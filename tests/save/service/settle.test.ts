@@ -13,7 +13,7 @@ import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, quarantineList, readRecord } from "@/services/save/storage";
 import type { GameEvent } from "@/core/events";
 import {
-  V11_PAYLOAD,
+  V12_PAYLOAD,
   freshIndexedDb,
   goldenText,
   installWriteSpy,
@@ -63,7 +63,7 @@ describe("settleRun — a real settle", () => {
     expect(spy.putsTo("profile")).toBe(1);
     expect(spy.putsTo("profile_backup")).toBe(1);
     // The event is the value applySettle BUILT — deep-equal, tick sentinel included (§11.1; 05).
-    const expected = applySettle(V11_PAYLOAD, RESULT);
+    const expected = applySettle(V12_PAYLOAD, RESULT);
     expect(expected.event).not.toBeNull();
     expect(committed).toHaveLength(1);
     expect(committed[0]).toStrictEqual(expected.event);
@@ -155,9 +155,9 @@ describe("settleRun — forced-abort pair (§8.4; §11.1)", () => {
       (await readRecord("profile", SAVE_LOCAL_KEY)) as string,
     );
     if (onDisk.ok)
-      expect(onDisk.envelope.payload.lastSettledRunId).toBe(V11_PAYLOAD.lastSettledRunId);
+      expect(onDisk.envelope.payload.lastSettledRunId).toBe(V12_PAYLOAD.lastSettledRunId);
     // Cache rolled back to the last committed snapshot (§8.4):
-    expect(service.peekProfile()?.lastSettledRunId).toBe(V11_PAYLOAD.lastSettledRunId);
+    expect(service.peekProfile()?.lastSettledRunId).toBe(V12_PAYLOAD.lastSettledRunId);
     expect(await quarantineList()).toHaveLength(0);
 
     // Retry path: the banked-once-or-zero-times contract (§11.3) — the SAME
@@ -178,7 +178,7 @@ describe("a failed write owns ONLY its own job (chained settles never phantom-re
     freshIndexedDb();
   });
 
-  const base = V11_PAYLOAD.currency.essenceBalance;
+  const base = V12_PAYLOAD.currency.essenceBalance;
 
   it("settle B folded while settle A's transaction is OPEN, and A FAILS: B rejects, nothing emits, nothing lands — cache == disk", async () => {
     const service = await seeded();
@@ -233,7 +233,7 @@ describe("a failed write owns ONLY its own job (chained settles never phantom-re
     );
     if (!stored.ok) throw new Error("fixture golden must still parse");
     expect(stored.envelope.payload.currency.essenceBalance).toBe(base); // neither settle landed
-    expect(stored.envelope.payload.lastSettledRunId).toBe(V11_PAYLOAD.lastSettledRunId);
+    expect(stored.envelope.payload.lastSettledRunId).toBe(V12_PAYLOAD.lastSettledRunId);
     // The whole-cache rollback may wipe B's fold ONLY because B was told:
     // cache == disk, and B's re-delivery re-banks (§11.3 zero-times, not twice).
     expect(service.peekProfile()?.currency.essenceBalance).toBe(base);

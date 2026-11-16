@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { parseEnvelope } from "@/services/save/envelope";
 import { canonicalPayload } from "@/services/save/canonical";
 import { fnv1a64Hex } from "@/services/save/integrity";
+import { SAVE_VERSION } from "@/services/save/migrations";
 import { SaveService } from "@/services/save/save-service";
 import { CONTENT_VERSION } from "@/content/registry";
 import {
@@ -31,8 +32,8 @@ import {
 } from "@/services/save/save-service";
 import {
   V10_ENVELOPE,
-  V11_ENVELOPE,
-  V11_PAYLOAD,
+  V12_ENVELOPE,
+  V12_PAYLOAD,
   envelopeText,
   freshIndexedDb,
   goldenText,
@@ -78,7 +79,7 @@ describe("F2 — garbage primary, GOOD backup", () => {
       const { load, doc } = await quietService().load();
       expect(load.class).toBe("recovered");
       expect(load.notice).toBe(NOTICE_F2_RECOVERED);
-      expect(doc).toEqual(V11_PAYLOAD); // the golden payload, unmutated
+      expect(doc).toEqual(V12_PAYLOAD); // the golden payload, unmutated
       expect(await quarantineList()).toHaveLength(0);
       expect(spy.putsTo("profile")).toBe(0); // "treat the primary as corrupt"  ≠ overwrite it
       expect(await readRaw("profile", SAVE_LOCAL_KEY)).toBe("this is not JSON {{{");
@@ -89,7 +90,7 @@ describe("F2 — garbage primary, GOOD backup", () => {
 
   it("integrity-mismatch primary with good backup is the same class — digest gate fires before the payload is trusted", async () => {
     const bad = JSON.stringify({
-      ...V11_ENVELOPE,
+      ...V12_ENVELOPE,
       integrity: { algo: "fnv1a64", value: "0000000000000000" },
     });
     await plant("profile", SAVE_LOCAL_KEY, bad);
@@ -106,7 +107,7 @@ describe("F3 — valid envelope, repairable payload (§7.1 step 7: repaired ⇒ 
 
   it("repairs the corrupt field, writes back ONCE, and the STORED bytes re-read clean with a recomputed digest", async () => {
     const corruptPayload = {
-      ...V11_PAYLOAD,
+      ...V12_PAYLOAD,
       currency: { essenceBalance: "742" }, // the §6.3.1 string-number case
     };
     await plant("profile", SAVE_LOCAL_KEY, envelopeText(corruptPayload));
@@ -155,13 +156,13 @@ describe("migration — v1.0 record through the chain (T4: migrated ⇒ write-ba
       );
       expect(stored.ok).toBe(true);
       if (stored.ok) {
-        expect(stored.envelope.saveVersion).toBe("1.1");
+        expect(stored.envelope.saveVersion).toBe(SAVE_VERSION);
         expect(stored.envelope.domainSchemas?.["characters"]).toBe("1.0"); // §6.7.5 "next write of a migrated record"
         expect(stored.envelope.integrity.value).toBe(
           fnv1a64Hex(canonicalPayload(stored.envelope.payload)),
         );
-        expect(stored.envelope.payload).toEqual(V11_PAYLOAD); // THE pair: migrate(v1_0) === v1_1, all domains
-        expect(doc).toEqual(V11_PAYLOAD);
+        expect(stored.envelope.payload).toEqual(V12_PAYLOAD); // THE pair: migrate(v1_0) === v1_1, all domains
+        expect(doc).toEqual(V12_PAYLOAD);
       }
     } finally {
       spy.restore();
@@ -175,7 +176,7 @@ describe("F4 — record newer than the build (§7.3)", () => {
   });
 
   it("refuses: quarantines a COPY with the stored bytes BYTE-IDENTICAL after, fresh default in memory, NO write anywhere", async () => {
-    const newer = envelopeText(V11_PAYLOAD, { saveVersion: "9.9" });
+    const newer = envelopeText(V12_PAYLOAD, { saveVersion: "9.9" });
     await plant("profile", SAVE_LOCAL_KEY, newer);
     const before = await readRaw("profile", SAVE_LOCAL_KEY);
     const spy = installWriteSpy();
@@ -203,7 +204,7 @@ describe("F5 — migration cannot run (§6.4)", () => {
   });
 
   it('chain gap: no step bridges 0.9 → build ⇒ quarantine reason "migration_failed" (the doc-NAMED literal), original record untouched, fresh default in memory', async () => {
-    const gapped = envelopeText(V11_PAYLOAD, { saveVersion: "0.9" });
+    const gapped = envelopeText(V12_PAYLOAD, { saveVersion: "0.9" });
     await plant("profile", SAVE_LOCAL_KEY, gapped);
     const spy = installWriteSpy();
     try {
@@ -222,7 +223,7 @@ describe("F5 — migration cannot run (§6.4)", () => {
   });
 
   it("step throw: a 1.0 record whose unlocks already carry ownedCreatureIds makes the migration step THROW — caught here and routed to F5 (runChain PROPAGATES by design)", async () => {
-    const payload = { ...V11_PAYLOAD }; // v1.0 shape but D3 field pre-present ⇒ step throws
+    const payload = { ...V12_PAYLOAD }; // v1.0 shape but D3 field pre-present ⇒ step throws
     await plant("profile", SAVE_LOCAL_KEY, envelopeText(payload, { saveVersion: "1.0" }));
     const spy = installWriteSpy();
     try {
@@ -268,7 +269,7 @@ describe("F6 — primary AND backup unreadable (§7.3; §9.3)", () => {
         await readRecord("profile", SAVE_LOCAL_KEY),
       );
       expect(stored.ok).toBe(true);
-      if (stored.ok) expect(stored.envelope.saveVersion).toBe("1.1");
+      if (stored.ok) expect(stored.envelope.saveVersion).toBe(SAVE_VERSION);
       expect(doc.currency.essenceBalance).toBe(0);
     } finally {
       spy.restore();
@@ -401,12 +402,12 @@ describe("§6.6.5 contentVersion mismatch: reported, not fatal — BOTH directio
     await plant(
       "profile",
       SAVE_LOCAL_KEY,
-      envelopeText(V11_PAYLOAD, { contentVersion: "v9-foreign-not-running" }),
+      envelopeText(V12_PAYLOAD, { contentVersion: "v9-foreign-not-running" }),
     );
     const service = new SaveService({ log: (e) => entries.push(e) });
     const { doc, load } = await service.load();
     expect(load.class).toBe("loaded"); // "reported, not fatal" — the mismatch never refuses the load
-    expect(doc).toEqual(V11_PAYLOAD);
+    expect(doc).toEqual(V12_PAYLOAD);
     const mismatches = entries.filter((e) => e["contentVersionMismatch"] === true);
     expect(mismatches).toHaveLength(1);
     expect(mismatches[0]).toMatchObject({
@@ -424,7 +425,7 @@ describe("§6.6.5 contentVersion mismatch: reported, not fatal — BOTH directio
     await plant(
       "profile",
       SAVE_LOCAL_KEY,
-      envelopeText(V11_PAYLOAD, { contentVersion: CONTENT_VERSION }),
+      envelopeText(V12_PAYLOAD, { contentVersion: CONTENT_VERSION }),
     );
     const entries: Record<string, unknown>[] = [];
     const service = new SaveService({ log: (e) => entries.push(e) });

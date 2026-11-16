@@ -54,7 +54,7 @@ import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRaw, readRecord } from "@/services/save/storage";
 import type { CharacterDoc, ProfileDoc } from "@/services/save/types";
 import {
-  V11_PAYLOAD,
+  V12_PAYLOAD,
   drainWriteQueue,
   envelopeText,
   freshIndexedDb,
@@ -155,10 +155,10 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
       const parsedProfile = parseEnvelope<ProfileDoc>(profileBytesAfter);
       expect(parsedProfile.ok).toBe(true);
       if (parsedProfile.ok) {
-        expect(parsedProfile.envelope.payload.lastSettledRunId).toBe(V11_PAYLOAD.lastSettledRunId);
+        expect(parsedProfile.envelope.payload.lastSettledRunId).toBe(V12_PAYLOAD.lastSettledRunId);
         expect(parsedProfile.envelope.payload.currency.essenceBalance).toBe(742);
         expect(parsedProfile.envelope.payload.statistics.totalRuns).toBe(
-          V11_PAYLOAD.statistics.totalRuns,
+          V12_PAYLOAD.statistics.totalRuns,
         );
       }
 
@@ -379,7 +379,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
       });
       expect(rank.written).toBe(true);
       expect(service.peekProfile()?.lastSettledRunId, "the guard field did not move").toBe(
-        V11_PAYLOAD.lastSettledRunId,
+        V12_PAYLOAD.lastSettledRunId,
       );
       expect(emitted, "and the rank write emitted nothing").toStrictEqual([]);
 
@@ -387,7 +387,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
       // never live: the id the planted record already holds is rejected before
       // anything else in this test runs.
       expect(
-        (await service.settleRun(makeResult({ runSeed: V11_PAYLOAD.lastSettledRunId })))
+        (await service.settleRun(makeResult({ runSeed: V12_PAYLOAD.lastSettledRunId })))
           .alreadySettled,
         "the already-settled id is rejected — the §11.1 guard is live",
       ).toBe(true);

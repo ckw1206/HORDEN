@@ -15,7 +15,7 @@ import { SaveService } from "@/services/save/save-service";
 import type { GameEvent } from "@/core/events";
 import type { ProfileDoc } from "@/services/save/types";
 import {
-  V11_PAYLOAD,
+  V12_PAYLOAD,
   clone,
   freshIndexedDb,
   goldenText,
@@ -95,7 +95,7 @@ describe("purchase — refusals write and emit NOTHING (both directions)", () =>
 
   it("maxed: level at META_UPGRADE_LEVEL_MAX → outcome maxed, cost null, zero puts, zero events", async () => {
     const service = await seeded();
-    const maxed = clone(V11_PAYLOAD);
+    const maxed = clone(V12_PAYLOAD);
     maxed.metaUpgrades.levels["vitality"] = META_UPGRADE_LEVEL_MAX;
     await service.saveProfile(maxed); // persists the crafted state through the real write path
     const spy = installWriteSpy();

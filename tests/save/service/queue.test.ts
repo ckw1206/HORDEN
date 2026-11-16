@@ -17,7 +17,7 @@ import type { ProfileDoc } from "@/services/save/types";
 import { parseEnvelope } from "@/services/save/envelope";
 import { defaultSettings } from "@/services/save/defaults";
 import {
-  V11_PAYLOAD,
+  V12_PAYLOAD,
   freshIndexedDb,
   goldenText,
   installTxSpy,
@@ -66,7 +66,7 @@ describe("§8.4 — concurrent settles serialize, coalesce, and lose nothing", (
         expect(stored.envelope.payload.currency.essenceBalance).toBe(742 + 60); // no lost update
         expect(stored.envelope.payload.lastSettledRunId).toBe(7003);
         expect(stored.envelope.payload.statistics.totalRuns).toBe(
-          V11_PAYLOAD.statistics.totalRuns + 3,
+          V12_PAYLOAD.statistics.totalRuns + 3,
         );
       }
     } finally {

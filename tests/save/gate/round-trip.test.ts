@@ -40,7 +40,7 @@ import {
   SETTINGS_DECLARED,
 } from "@/services/save/validate";
 import {
-  V11_PAYLOAD,
+  V12_PAYLOAD,
   freshIndexedDb,
   goldenText,
   installWriteSpy,
@@ -57,7 +57,7 @@ import {
  * form because the point of the arm that uses it is that it is NOT computed
  * by the code under test (see that arm's header).
  */
-const GOLDEN_V11_PAYLOAD_DIGEST = "53ad3e1f8885690b";
+const GOLDEN_V12_PAYLOAD_DIGEST = "53ad3e1f8885690b";
 
 /**
  * The digest of the record THIS file's settle writes (golden v1.1 + the
@@ -153,13 +153,13 @@ describe("M8 gate — round-trip field equality (whole-record, schema-covered)",
     // literal closes: the strings below are not computed by the code under
     // test — they are the fixture's own stored digest, and the digest this
     // exact settle puts on disk.
-    expect(fnv1a64Hex(canonicalPayload(V11_PAYLOAD))).toBe(GOLDEN_V11_PAYLOAD_DIGEST);
+    expect(fnv1a64Hex(canonicalPayload(V12_PAYLOAD))).toBe(GOLDEN_V12_PAYLOAD_DIGEST);
 
     await plant("profile", SAVE_LOCAL_KEY, goldenText());
     const planted = parseEnvelope<ProfileDoc>(await readRaw("profile", SAVE_LOCAL_KEY));
     expect(planted.ok).toBe(true);
     if (!planted.ok) return;
-    expect(planted.envelope.integrity.value).toBe(GOLDEN_V11_PAYLOAD_DIGEST);
+    expect(planted.envelope.integrity.value).toBe(GOLDEN_V12_PAYLOAD_DIGEST);
 
     const writer = quietService();
     await writer.load();
@@ -222,7 +222,7 @@ describe("M8 gate — clean load writes NOTHING (12 §6.8)", () => {
     // zero events while returning a different save than the one on disk. The
     // v1.1 golden needs no migration and no repair, so this is byte-for-byte
     // content, not a normalised comparison.
-    expect(result.doc).toStrictEqual(V11_PAYLOAD);
+    expect(result.doc).toStrictEqual(V12_PAYLOAD);
     let totalPuts = 0;
     for (const n of spy.putsByStore().values()) totalPuts += n;
     expect(totalPuts).toBe(0); // §6.8: "no write is forced" — every store, put AND add

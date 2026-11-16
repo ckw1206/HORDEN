@@ -16,19 +16,22 @@ import { writeRecord, type RecordStore } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import v10Fixture from "@/services/save/__fixtures__/profile_v1_0.json";
 import v11Fixture from "@/services/save/__fixtures__/profile_v1_1.json";
+import v12Fixture from "@/services/save/__fixtures__/profile_v1_2.json";
 
 export { freshIndexedDb } from "../storage/db-env";
 export { clone, deepFreeze, makeProfile, makeResult } from "../meta/fixtures";
 
 /** The v1.0 fixture envelope (legacy `…Unlocked` booleans — the chain's honest input). */
 export const V10_ENVELOPE = v10Fixture as unknown as Record<string, unknown>;
-/** The golden v1.1 envelope, parsed (its digest is `53ad3e1f8885690b`, pinned by the schema suite). */
+/** The v1.1 envelope, parsed (its digest is `53ad3e1f8885690b`, pinned by the schema suite): the chain's input for the 1.1 → 1.2 step. */
 export const V11_ENVELOPE = v11Fixture as unknown as Record<string, unknown>;
-export const V11_PAYLOAD = V11_ENVELOPE["payload"] as ProfileDoc;
+/** The golden current-version (1.2) envelope, parsed (its digest is `557490fa0eab54eb`, pinned by the schema suite). */
+export const V12_ENVELOPE = v12Fixture as unknown as Record<string, unknown>;
+export const V12_PAYLOAD = V12_ENVELOPE["payload"] as ProfileDoc;
 
-/** The golden envelope EXACTLY as the fixture holds it (byte-stable text for byte-identity asserts). */
+/** The golden current-version envelope EXACTLY as the fixture holds it (byte-stable text for byte-identity asserts). */
 export function goldenText(): string {
-  return JSON.stringify(V11_ENVELOPE);
+  return JSON.stringify(V12_ENVELOPE);
 }
 
 export interface PlantOptions {
@@ -44,14 +47,15 @@ export interface PlantOptions {
 /** A complete envelope text whose integrity is the REAL digest of `payload` unless overridden. */
 export function envelopeText(payload: unknown, over: PlantOptions = {}): string {
   return JSON.stringify({
-    saveVersion: over.saveVersion ?? "1.1",
+    saveVersion: over.saveVersion ?? "1.2",
     domainSchemas: {
-      currency: "1.0",
+      currency: "1.1",
       metaUpgrades: "1.0",
       unlocks: "1.1",
       statistics: "1.0",
       progress: "1.0",
       achievements: "1.0",
+      inventory: "1.0",
     },
     contentVersion: over.contentVersion ?? "c7a1f0e2",
     createdAt: over.createdAt ?? 1793040000000,

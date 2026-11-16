@@ -31,7 +31,7 @@ import { fnv1a64Hex } from "@/services/save/integrity";
 import { SAVE_LOCAL_KEY, quarantineList, readRaw } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
-  V11_PAYLOAD,
+  V12_PAYLOAD,
   drainWriteQueue,
   envelopeText,
   freshIndexedDb,
@@ -50,7 +50,7 @@ describe("M8 gate — Essence survives reload", () => {
   it("settle → RELOAD (fresh SaveService, same store): balance persists from the BYTES, and the run cannot bank twice", async () => {
     await plant("profile", SAVE_LOCAL_KEY, goldenText());
     const earned = 25;
-    const base = V11_PAYLOAD.currency.essenceBalance;
+    const base = V12_PAYLOAD.currency.essenceBalance;
 
     const writer = quietService();
     await writer.load();
@@ -100,7 +100,7 @@ describe("M8 gate — post-refusal RAW re-read (F4 non-overwrite asserted)", () 
   });
 
   it("future-version record: refusal + quarantine copy + stored bytes BYTE-IDENTICAL after, fresh default never written over it", async () => {
-    const future = envelopeText(V11_PAYLOAD, { saveVersion: "9.9" }); // real digest, future stamp
+    const future = envelopeText(V12_PAYLOAD, { saveVersion: "9.9" }); // real digest, future stamp
     await plant("profile", SAVE_LOCAL_KEY, future);
     const bytesBefore = await readRaw("profile", SAVE_LOCAL_KEY);
     expect(bytesBefore).toBe(future); // control: the planted future bytes are what we compare against

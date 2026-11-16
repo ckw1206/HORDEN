@@ -12,7 +12,7 @@
   "contentVersion": "c7a1f0e2",
   "createdAt": 1793040000000,
   "updatedAt": 1793040000000,
-  "integrity": { "algo": "fnv1a64", "value": "PLACEHOLDER" },
+  "integrity": { "algo": "fnv1a64", "value": "557490fa0eab54eb" },
   "payload": {
     "currency": { "essenceBalance": 742, "goldBalance": 0 },
     "metaUpgrades": {
