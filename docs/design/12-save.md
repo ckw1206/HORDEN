@@ -523,7 +523,7 @@ interface SettingsDoc {
 - **Why the other nine are not fields here.** The seven session-only settings (graphics tier, master/music/SFX volume, invert-Y, UI scale, damage numbers) are owned by `services/audio`, `services/input`, `ui/theme`, `13` and `09`, and every one has a harmless default, so losing it on reload is a non-event (the same reasoning §10.1 uses to isolate settings in the first place). They are **in-memory for the session and never serialised** — so no durable record can carry an undeclared key. Screen shake is the one **lossy** case: `08` §11.1 exposes two independent controls (Reduced motion, Screen shake) while this document persists a **single** `reduceMotion` bit, so the mapping rule is `true` when **either** control is on and `false` when both are off, and the loss is stated in the UI rather than hidden. **The mapping rule and the requirement that it be total and deterministic are `08` §11.1's** (it owns the two controls); this document's contribution is that the persisted side is and stays one boolean.
 - **Session-only settings.** `08` §11.1 marks seven of the settings session-only, records Screen shake as lossy, and labels each session-only control "not saved between sessions (not in this phase)", so no control appears to persist when it does not (`AGENTS.md` §5, no fake functionality). The persisted settings payload therefore has fewer fields than `08` §11.1 has rows; that is intended.
 - **If persistence is later wanted for any of the nine**, that is a `SettingsDoc` amendment — and the amendment belongs to this document, not to `08`. No implementer may write an undeclared key to the durable record in the meantime. A new field is additive with a default and, by §6.1's comparison rule and §6.7's precedent, **does not bump `saveVersion`**: a record without the field reads it as its default through §7.4's missing-field repair.
-- **The UI v2 fields (`locale`, `highContrastHud`), and why they do not bump `saveVersion`.** Both are read across a launch boundary: the locale before Start renders, the HUD toggle at every run. Both have a harmless default (`"en-US"`, `false`), so a record written before them loads with the defaults through §7.4's `missing-field-default` repair. An unknown `locale` value is an `enum-defaulted` repair to `"en-US"`, and a non-boolean `highContrastHud` is an `out-of-grammar-defaulted` repair to `false`. Each repair names its path (`settings.locale`, `settings.highContrastHud`) and this section, and the bad value is never stored. `SAVE_VERSION` stays `"1.1"` because of what the loaders do: `SAVE_VERSION` (`services/save/migrations`) is one number shared by the profile, settings and character records, and the settings and character loaders have an empty migration chain, so they accept only an **equal** version and refuse an older one as F5 (§7.3; `services/save/save-service.ts`, the empty-chain branch of the version check). A bump of any size would therefore refuse every existing settings record and drop every character record. This sits against §6.1 and §6.7, which treat adding a field as a change of the record's shape; that divergence is open for the owner (`## Deferred` item 16).
+- **The UI v2 fields (`locale`, `highContrastHud`), and why they do not bump `saveVersion`.** Both are read across a launch boundary: the locale before Start renders, the HUD toggle at every run. Both have a harmless default (`"en-US"`, `false`), so a record written before them loads with the defaults through §7.4's `missing-field-default` repair. An unknown `locale` value is an `enum-defaulted` repair to `"en-US"`, and a non-boolean `highContrastHud` is an `out-of-grammar-defaulted` repair to `false`. Each repair names its path (`settings.locale`, `settings.highContrastHud`) and this section, and the bad value is never stored. `SAVE_VERSION` stays `"1.1"` because of what the loaders do: `SAVE_VERSION` (`services/save/migrations`) is one number shared by the profile, settings and character records, and the settings and character loaders have an empty migration chain, so they accept only an **equal** version and refuse an older one as F5 (§7.3; `services/save/save-service.ts`, the empty-chain branch of the version check). A bump of any size would therefore refuse every existing settings record and drop every character record. This sits against §6.1 and §6.7, which treat adding a field as a change of the record's shape; `DECISIONS.md` D-475 settles it (`## Deferred` item 16): an additive field with a harmless default needs no bump, and a bump ships a step for every record kind, so the settings and character loaders follow it (§16.2, built in branch B4).
 
 ### 5.3 Default construction
 
@@ -1125,7 +1125,7 @@ Settings live in their **own record** (`settings` / `settings_backup`), not insi
 
 1. **Blast-radius isolation.** A corrupt or unmigratable settings record must **never** take progression with it, and vice versa. Because they are separate records with separate integrity checks and separate backups, a failure in one is contained: a bad settings record falls back to `defaultSettings()` and the profile loads untouched; a bad profile falls back to the backup while settings survive.
 2. **Different write cadence.** Settings change on a debounced UI cadence (T3); progression changes on discrete gameplay events (T1/T2). Different cadences, different coalescing rules (§8.2), different transactions — one record would force the debounce onto progression or the immediacy onto settings.
-3. **Different migration lines.** A settings-shape change (a new setting) should not bump the profile's `saveVersion` and drag progression through a migration; separate records give settings their own `saveVersion` and its own (usually empty) chain. *As built, the three record kinds share one `SAVE_VERSION`, and the settings loader accepts only an equal version, so an additive settings field is added without a bump (§5.2 A5, the UI v2 fields).*
+3. **Different migration lines.** A settings-shape change (a new setting) should not bump the profile's `saveVersion` and drag progression through a migration; separate records give settings their own `saveVersion` and its own (usually empty) chain. *The three record kinds share one `SAVE_VERSION`. As built, the settings loader accepts only an equal version, so an additive settings field is added without a bump (§5.2 A5, the UI v2 fields); from branch B4 each kind has its own chain and every bump ships an identity step for settings and characters (§16.2, D-475).*
 4. **Optionality.** Settings are the one domain with a *harmless* default for every field (R-4.2, R-11.5, R-14.11, §5.2 A5), so losing them is a non-event — which makes them exactly the data safe to isolate and reset independently.
 
 ### 10.2 The rule
@@ -1325,8 +1325,8 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 | D1 (changed) | `currency` | R-23.17 | gains `goldBalance`, int `0..GOLD_BALANCE_MAX`, default 0 |
 
 Both live in the `profile` record beside D1–D5 and D7 (§3.1), because both are account-wide
-(`05` §20.1) and because a gear upgrade or a tree allocation spends Essence (D1) in the same
-transaction (§8.3). They are not in the D8 store: D8 must stay failure-isolated (§6.10), and a
+(`05` §20.1) and because a gear upgrade spends gold and a tree allocation spends Essence, both D1,
+in the same transaction (§8.3). They are not in the D8 store: D8 must stay failure-isolated (§6.10), and a
 cross-record reference from an equipped slot to an inventory item would break that.
 
 ```ts
@@ -1360,18 +1360,46 @@ budget retune moves every item without a migration.
 
 ### 16.2 Migration
 
-Two steps, one per branch, each a pure function per §6.3:
+`SAVE_VERSION` is one number shared by the profile, settings and character records (§5.2 A5), so
+a bump that only the profile chain could follow would turn every existing settings record and
+character record into F5 (§7.3): settings back to defaults, every character's rank dropped. P4
+therefore gives each record kind its own chain (`DECISIONS.md` D-475), and every version bump
+ships one step per kind:
 
-| Step | Branch | Change |
-|---|---|---|
-| `migrate_1_1_to_1_2` | B4 | adds `currency.goldBalance = 0` and `domainSchemas.currency = "1.1"`; adds `inventory` with its default (`nextItemUid: 1`, no items, no quarantined items, every class's equipped set empty, materials 0) and `domainSchemas.inventory = "1.0"` |
-| `migrate_1_2_to_1_3` | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`) and `domainSchemas.skillTrees = "1.0"` |
+| Step | Branch | Profile | Settings | Character |
+|---|---|---|---|---|
+| `1.1 → 1.2` | B4 | adds `currency.goldBalance = 0` and `domainSchemas.currency = "1.1"`; adds `inventory` with its default (`nextItemUid: 1`, no items, no quarantined items, every class's equipped set empty, materials 0) and `domainSchemas.inventory = "1.0"` | identity: `saveVersion` only | identity: `saveVersion` only |
+| `1.2 → 1.3` | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`) and `domainSchemas.skillTrees = "1.0"` | identity | identity |
 
-These are `minor` bumps with a step, as `1.0 → 1.1` was (§6.5): the step makes a required domain
-present, so the validated document always has it. Each step has a literal before/after fixture
-(§13.3). `SAVE_VERSION` moves with each step. A `1.3` record read by a `1.1` build loses the two
-domains on that build's next write (§7.4's unknown-field rule); the downgrade is not supported, and
-the release note for B4 says so.
+- **Per-kind chains.** `services/save/migrations` holds three ordered chains, `profile`, `settings`
+  and `character`, each built by §6.3's rules. `planSteps` takes the chain to walk; the settings
+  and character loaders call it as the profile loader does, which replaces the loaders'
+  equal-version-only check (the "no chain bridges" branch). The settings and character chains
+  start at `"1.1"`, the oldest version a shipped build wrote for them; an older record stays F5, as
+  it is today.
+- **Identity steps.** A settings or character step returns the payload unchanged and moves only
+  `saveVersion`; `domainSchemas` is unchanged. A shape change to settings or a character record
+  that needs more than a default gets a real step in its own chain, by the same rule.
+- **No data loss.** A `1.1` settings record and a `1.1` character record load under a `1.3` build
+  with every field equal to the input; the profile keeps every `1.1` field and gains the new
+  domains at their defaults. Write-back follows §6.4: only after migrate → validate → repair
+  succeeds, as one atomic write per record.
+- **Idempotent.** Every step is pure (§6.3). A record already at `SAVE_VERSION` runs zero steps, so
+  loading, writing and loading again returns the same document; running a step's output through
+  the loader again changes nothing. A crash before write-back leaves the old record on disk, and
+  the next load migrates it again to the same result.
+- **Completeness check.** A test asserts that every boundary in the profile chain from `"1.1"`
+  upward has an entry with the same `from` and `to` in the settings and character chains, and
+  fails when one is missing. Each step has a literal before/after fixture (§13.3), including a
+  `1.1` settings record and a `1.1` character record walked to `1.3`.
+- **Downgrade.** A `1.3` record read by a `1.1` or `1.2` build is newer than that build: `planSteps`
+  returns `newer-than-build`, the record is F4 (§7.3), a copy is quarantined, the session runs on
+  an in-memory default, and every write to that record is refused, so the stored record is never
+  overwritten. A settings or character record follows its kind's F4 meaning (§6.10, §10.2).
+
+These are `minor` bumps with a step, as `1.0 → 1.1` was (§6.5): the profile step makes a required
+domain present, so the validated document always has it. Additive settings fields with a harmless
+default still need no bump (§5.2 A5).
 
 ### 16.3 Validation and repair
 
@@ -1381,6 +1409,9 @@ Per §7.4, plus these domain rules (logged and repaired, never thrown):
   not shown, so a content removal never deletes a player's item silently;
 - an equipped uid that names no item, or an item of another class in a class slot, is unequipped;
 - `upgradeLevel`, `q`, `rerolls`, `goldBalance` and material counts are clamped to their rule bounds;
+- more than `INVENTORY_CAPACITY` unequipped items (R-23.8) is logged and loaded as it is: repair never
+  removes an item, the Armory shows the count over the cap, and the next settle applies R-23.8's
+  overflow salvage to the whole unequipped set;
 - a class tree with any invalid allocation (an unknown node, a node not connected to the start
   node, more than `TREE_POINTS_MAX` nodes) is reset as R-22.4 resets it, refunding its whole
   `essenceSpent`, so repair never has to re-derive a price.
@@ -1415,7 +1446,7 @@ at `GOLD_BALANCE_MAX` (R-23.17).
 
 15. **The lane-D envelope's `tick` field — the sentinel's retype is the `core/events` owner's, recorded deferred.** The lane-D envelope carries the structurally-required `tick` field, and the save side publishes the sentinel `-1` for "no valid tick" — the built, tested behavior, unchanged by this item. The honest fix is retyping `GameEvent` so `tick` is absent for lane-D events, and **that retype belongs to the `core/events` owner** (`02` §8.2's catalogue and the `core/events` type declaration), not to `12`: this document neither declares nor retypes `GameEvent`. Until the retype lands, `-1` remains the published sentinel by the existing convention; the conflict this item records lives in the envelope type, and it is recorded here because the save side is the sentinel's publisher.
 
-16. **Adding `locale` and `highContrastHud` without a `saveVersion` bump.** §5.2 A5 keeps `SAVE_VERSION` at `"1.1"` because the settings and character loaders accept only an equal version, so any bump would refuse every existing settings record and drop every character record. §6.1 and §6.7 treat adding a field as a change of the record's shape, which would call for a bump. The owner decides which rule governs: keep A5 as shipped, or bump the version together with a settings and character migration step that the loaders can follow.
+16. **Adding `locale` and `highContrastHud` without a `saveVersion` bump.** §5.2 A5 keeps `SAVE_VERSION` at `"1.1"` because the settings and character loaders accept only an equal version, so any bump would refuse every existing settings record and drop every character record. §6.1 and §6.7 treat adding a field as a change of the record's shape, which would call for a bump. **Settled by `DECISIONS.md` D-475:** both rules hold. A5 stays for additive fields with a harmless default; a bump (the P4 domains, §16.2) ships a step for every record kind, and the settings and character loaders walk their own chains, so no bump refuses a settings record or drops a character record.
 
 ## Escalations (recorded for their owners — no new `R-*` ID is minted)
 

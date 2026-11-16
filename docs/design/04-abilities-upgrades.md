@@ -1093,6 +1093,11 @@ trait + ultimate, `R-5.1`/`R-5.2`/`R-5.15`), its **axis** (§17), and its **pool
 
 ### 11B.1 Summary table
 
+**P4 note (`DECISIONS.md` D-461, D-469; not built).** From branch B2 each creature's starting
+ability, ultimate and reachable pool are its class's (§15, R-21.1). The starting abilities,
+ultimates and exclusions below describe the build before that: `frost_shard` joins the Mage pool,
+so Emberling reaches it, and `bulwark_tide` and `verdant_maw` are retired.
+
 | | **Emberling** (`emberling`) | **Aquafin** (`aquafin`) | **Thornback** (`thornback`) |
 |---|---|---|---|
 | **Theme / element** | Fire (`R-6.5` Fire) — cinder and spread | Water (`R-6.5` Water) — depth and rebound | Earth (`R-6.5` Earth) — rooted bulk |
@@ -1690,7 +1695,7 @@ this section names the shapes and the registry entries.
 | `self_buff` | delivery | `sim/abilities/behaviors/self-buff.ts` | R-21.9 |
 | `returning` | projectile motion (`BehaviorKey`) | `sim/projectiles/motion/returning.ts` | R-21.7 |
 | `dash`, `blink`, `leap` | dash style (new registry, `content/classes`) | `sim/player/dash-styles/*.ts` | R-21.2–R-21.4 |
-| `hair_trigger`, `scattershot`, `overcharge`, `lingering_hex`, `bloodrush`, `bulwark_stance` | keystone effect (new registry) | `sim/build/keystones/*.ts` | R-22.7 |
+| `hair_trigger`, `splinterfletch`, `overcharge`, `lingering_hex`, `sapfury`, `bulwark_stance` | heartwood effect (new registry) | `sim/build/heartwoods/*.ts` | R-22.7 |
 
 Each delivery entry declares `isArea` (`03` §16.1). Existing entries: `aoe_burst`, `ground_zone`
 and `aura` are area; `projectile`, `melee_arc`, `chain` and `summon` are not. Bounce (R-21.6) and
@@ -1734,8 +1739,8 @@ Lance, Bramble Sweep), and are original (`AGENTS.md` §5). Existing records keep
 | Class | `mage` | Mage | 法師 |
 | Class | `warrior` | Warrior | 戰士 |
 | Dash style | `dash` | Dash | 衝刺 |
-| Dash style | `blink` | Blink | 閃現 |
-| Dash style | `leap` | Leap Slam | 躍擊 |
+| Dash style | `blink` | Emberstep | 燼步 |
+| Dash style | `leap` | Thornvault | 棘躍 |
 | Basic attack | `swiftshot` | Swiftshot | 迅矢 |
 | Basic attack | `ember_mote` | Ember Mote | 燼火微光 |
 | Basic attack | `cleave` | Cleave | 劈斬 |

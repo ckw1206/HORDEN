@@ -67,17 +67,17 @@ the linger lasts the zone's or buff's sim lifetime.
 | 18 | `pyre_cataclysm` | Mage | fire | `fire_pillar` | fire pillar rises from the player with a warm screen tint, 0.25 s | — | ring of fire columns bursts outward, 0.40 s | scorched ground ring, 0.6 s |
 | 19 | `blink` | Mage | arcane | `implode_burst` | particles pulled into the start point, 0.10 s | a thin magenta line from start to end, 0.05 s | burst out at the destination, 0.15 s | — |
 | 20 | `cleave` | Warrior | physical | `crescent` | — | wide steel-white crescent sweeping the arc, 0.12 s | spark on each target, 0.10 s | — |
-| 21 | `bramble_sweep` | Warrior | earth | `vine_whip` | — | green-brown thorny vine whipping the arc, 0.15 s | burst of leaves and thorns, 0.20 s | — |
+| 21 | `bramble_sweep` | Warrior | physical | `vine_whip` | — | pale thorned whip streaking the arc, 0.15 s | sparks and a scatter of thorns, 0.20 s | — |
 | 22 | `stone_eruption` | Warrior | earth | `stone_spikes` | crack spreads under the target point, 0.15 s | — | stone spikes rise with a dust plume | rubble settling, 0.6 s |
 | 23 | `thornstorm_flurry` | Warrior | physical | `multi_crescent` | — | four short crescents, one per hit, alternating angle and each higher than the last, with thorn petals spiralling up | spark on each target per hit, 0.08 s | — |
 | 24 | `cleaving_wave` | Warrior | physical | `ground_crescent` | blade flash, 0.08 s | three translucent crescent blades sliding along the ground, scratching a line behind them | cross-shaped slash mark, 0.20 s | — |
 | 25 | `wheeling_blade` | Warrior | physical | `spin_disc` | — | spinning steel disc with a circular blur ring; a faint pull line to the player on the way back | ring of sparks, 0.15 s | — |
 | 26 | `thornline_eruption` | Warrior | earth | `line_spikes` | crack runs forward along the line, 0.15 s | — | thorn spikes burst up one by one along the line, each on its eruption's tick, with brown dust | spikes sink back, 0.4 s |
 | 27 | `sundering_arc` | Warrior | physical | `giant_cone` | the blade glows during wind-up, 0.25 s | a giant cone-shaped crescent tears a ground decal | heavy dust burst with stun stars on stunned targets, 0.40 s | fissure decal, 0.6 s |
-| 28 | `leap` | Warrior | earth | `shockwave` | dust launch ring, 0.12 s | motion trail behind the player's arc | landing shockwave ring at the slam radius with flying rocks, 0.30 s | cracked ground, 0.5 s |
+| 28 | `leap` | Warrior | physical | `shockwave` | dust launch ring, 0.12 s | motion trail behind the player's arc | pale shockwave ring at the landing radius with sparks and dust, 0.30 s | scuffed ground, 0.5 s |
 | 29 | `inferno_maelstrom` | Mage (evolution) | fire | `fire_vortex` | — | — | flicker on each target, 0.15 s | rotating flame vortex around the player, sim |
 | 30 | `deep_current` | Archer (evolution) | water | `water_current` | — | — | bubble pop on each target, 0.15 s | circling water currents with bubbles, sim |
-| 31 | `root_network` | Warrior (evolution) | earth | `root_web` | roots sprout from the target point, 0.20 s | — | root snap on each target, 0.15 s | root lines spreading across the ground, sim |
+| 31 | `root_network` | Warrior (evolution) | poison | `root_web` | green roots sprout from the target point, 0.20 s | — | dripping root snap on each target, 0.15 s | green root lines spreading across the ground with rising mist, sim |
 | 32 | `umbral_tempest` | Archer (evolution) | shadow | `shadow_storm` | violet swirl, 0.15 s | swirling shadow orbs orbiting their flight path | smoke implosion, 0.25 s | — |
 
 Rows 29–32 belong to the class of each evolution's ingredient (R-21.1): `inferno_maelstrom` from
@@ -103,13 +103,15 @@ skill-effect draw calls and CPU time against R-25.5.
 - **Headless, registry (`tests/render/vfx/`).** Every skill a class can use (each class's basic
   attack, pool, ultimate and dash style, and each pool ability's evolution) maps to exactly one set;
   set ids are unique; shape keys are unique; every set has at least two phases; each set's colour
-  token matches its skill's element by R-25.2 (or is `wind` or `arcane` where the table says so);
+  token matches its skill's element by R-25.2 (`physical` for the leap, whose landing strike is Physical; `wind` or `arcane` for the other skills with no element; `poison` for an Earth skill whose main status is Poison);
   every authored phase lifetime is within R-25.3; every zone or buff linger is `lifetimeFrom: "sim"`.
   Each check is tested both ways: a duplicated shape, a missing set or an over-long cast must fail.
 - **Headless, pools.** The skill-effect pool's invariant test (allocate to capacity, release all,
   zero live), and the per-set cap recycling the oldest.
 - **Browser (`@P4-vfx`).** A dev-surface gallery (`app/dev`) plays every set in isolation on a grid
   and captures `artifacts/browser/P4-vfx-gallery.png`; the spec crops each cell at its impact time,
-  downsamples it to 8 × 8, and asserts no two cells are identical. Then one in-run screenshot per
+  downsamples it to 8 × 8, and asserts three things: the grid has exactly one cell per registered set
+  (a missing set fails), every cell differs from the same crop of an empty cell (a blank or
+  unrendered set fails), and no two cells are identical. Then one in-run screenshot per
   class with every class skill granted through the dev surface: `P4-vfx-archer.png`,
   `P4-vfx-mage.png`, `P4-vfx-warrior.png`.

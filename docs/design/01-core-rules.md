@@ -221,6 +221,7 @@ At most `SHAKE_IMPULSE_CAP` impulses are live; the oldest is dropped when exceed
 If a new-ability upgrade is offered while all active slots are full, the generator does not offer it as a "new ability" but may offer an "ability upgrade" for an owned ability (R-10.9).
 
 **R-5.2 — Starting loadout.** A run begins with the creature's starting ability at level 1 and its passive trait active. The ultimate is available from run start with cooldown ready.
+**Amendment (`DECISIONS.md` D-461; P4, not built).** From branch B2 the starting ability is the class's basic attack (R-20.6): `swiftshot`, `ember_mote` or `cleave`. `cinder_bolt`, `tide_lance` and `bramble_sweep` move to their class pools (R-21.1), and the ultimate is the class's (R-21.1).
 
 **R-5.3 — Attack interval vs cooldown.** Two mutually exclusive trigger semantics per ability:
 - **Interval trigger** (`trigger: "interval"`): the ability fires automatically every `attackIntervalS` seconds while a valid target exists (R-5.6) — the default for standard attacks.
@@ -393,6 +394,7 @@ _Why: bounds memory when the player sprints across a 140 m arena._
 **R-7.10 — Healing.** Instant heals apply immediately (`health = min(maxHealth, health + amount)`) and are clamped; they never overflow to shields. Healing effectiveness is scaled by the `healingEffectiveness` stat (default 1.0, raised by the Recovery permanent upgrade, R-15.5). A pending heal on an entity that dies the same tick is discarded (R-18.5).
 
 **R-7.11 — Player base health.** The player's `baseMaxHealth` is `PLAYER_BASE_HEALTH = 100.0` HP. It is the `baseMaxHealth` term of R-7.1's model — `maxHealth = PLAYER_BASE_HEALTH × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat` — with the stat sums supplied by upgrades and meta progression; with no upgrades the player's `maxHealth` is exactly `PLAYER_BASE_HEALTH`. The player begins a run at full health, and this is the value R-7.8's death rule is evaluated against.
+**Amendment (`DECISIONS.md` D-461; P4, not built).** From branch B2 `baseMaxHealth` is `PLAYER_BASE_HEALTH × CLASS_HEALTH_MULT` of the run's class (R-20.2), so an unupgraded Archer has 100 HP, a Mage 80 and a Warrior 130; `PLAYER_BASE_HEALTH` stays the reference value.
 _Why: R-7.8 specifies what happens at zero health and R-7.2 declares the player's base regen, but no rule declared where the player's health starts — so R-7.8 was unimplementable and every `maxHealthPct` upgrade in `content/upgrades` scaled a base that did not exist. `100.0` is sized from the rulebook's own numbers, not from playtest: against R-11.2's `basic_crawler` (6 damage) it is ~16 hits and against `tank_bulwark` (12 damage) ~5, and under R-11.5's ramp with R-11.6's scaling it survives the first elite wave (t = 60 s) and the first periodic boss (t = 180 s) while death stays reachable — a lower base would make the first early pull terminal regardless of skill, contradicting the learning window R-11.5's `D = 1.0` at t = 0 exists to create, and a higher one would make death unreachable, leaving R-1.12's Survival with no failure mode. It matches the rulebook's round-constant register (`PLAYER_MAX_SPEED_MPS = 6.0`, `PLAYER_CAPSULE_HEIGHT_M = 1.7`, `PLAYER_LEVEL_CAP = 50`), and it makes the existing `maxHealthPct` records meaningful immediately (`+8%` → +8 HP). It is a reasoned default with a named assumption, not a measured result, and is revisitable by a one-line amendment once playtest data exists._
 
 ---
@@ -872,6 +874,7 @@ Each upgrade's levels are bought individually; total cost to max one upgrade = `
 | `aquafin` | defeat `guardian_rootbeast` once |
 | `thornback` | complete a Classic run (victory) once |
 Unlocks are one-way booleans, persisted, and never revocable.
+**Amendment (`DECISIONS.md` D-461; P4, not built).** The three creatures keep these requirements and become the three classes (R-20.1): `emberling` the Mage, `aquafin` the Archer, `thornback` the Warrior. From branch B2 they no longer share one stat block or the starting abilities and ultimates of R-15.8's amendment; each takes its class's (R-20.2, R-20.6, R-21.1).
 
 **R-15.8 — Creature stat schema.** Each creature record provides: base max health, base move speed modifier, starting ability id, passive trait id, ultimate id, per-stat modifiers, tags, and unlock requirement. Modifiers are additive percentages applied in the same pools as upgrades (R-6.2). No creature may exceed `CREATURE_STAT_MULT_MAX = 1.30` on any single derived stat relative to `kinematics_default`.
 **Amendment (`DECISIONS.md` D-91).** The three MVP creature records (R-15.7) have the **same** base max health, base move speed modifier, per-stat modifiers and tags, and differ only in their starting ability and their ultimate. Until passive content exists, a record's passive trait id may be null: a null passive grants nothing (R-5.2's "its passive trait active" applies only to a non-null id), and the character-select screen shows it as "not in this phase" (`08` §2.4). The R-15.8 cap holds trivially while the records are equal.
@@ -920,6 +923,7 @@ _Why: this is the single most important determinism seam; state it explicitly so
 **R-16.4 — Iteration-order guarantees.** All entity iteration is ascending entity-index order (R-2.11); spatial-hash candidate lists are sorted by index before use; weighted-table draws walk in ascending id order. Float accumulation order is fixed by these rules.
 
 **R-16.5 — Replay state hash.** `stateHash` is a 64-bit FNV-1a (or xxHash64) over, in order: the tick counter; every component store in ascending entity-index order (only fields declared `=hashed`); the run state enum; the player level and XP; the round-system state (R-19.3); the five gameplay RNG stream states (indices 0–3 and 5); and the run's difficulty setting (R-11.5), which `02` §2.2 and §7.4 fold into the hash seed beside the content version (`DECISIONS.md` D-251). `STREAM_COSMETIC` is excluded (R-16.1). A replay test asserts the hash at a fixed tick for a recorded input tape (charter §2.6).
+**Amendment (`DECISIONS.md` D-467; P4, not built).** From branch B4 the hash folds stream 6, `STREAM_GEAR` (R-23.13), after stream 5, so six gameplay streams (0–3, 5, 6); the run loot ledger `world.loot` (R-23.14); and `RunConfig.weaponType` (R-23.3) as one byte after the difficulty setting, always folded. `RunConfig.buildEntries` and `RunConfig.heartwoods` are folded after it only when non-empty (R-22.8). The stream-6 fold moves every run's hash once, in B4, and the golden fixtures are re-recorded there (`15` §13).
 - **Physics artifact constraint (R-2.9).** *Dormant while no physics engine is adopted (R-2.9's amendment, `DECISIONS.md` D-90); it binds again if one is.* Because Rapier owns the player capsule, the static environment, platforms and ground detection (R-2.9), and because their state is hashed by this rule, **the physics artifact is provenance-bearing for `stateHash` and must be a determinism-bearing build.** The plain `@dimforge/rapier3d` package is **not** that build: upstream compiles and publishes its WASM in separate determinism variants, and its `non-deterministic` variant is the one named `rapier3d` — i.e. the artifact a plain `@dimforge/rapier3d` install resolves to. The determinism-bearing artifact is the separately published one built with the `enhanced-determinism` feature. **Which package name that is, and its exact version, is a dependency-pinning decision owned by `19-client-security.md` §4/§5, not by this rule** — this rule states only the constraint that the artifact must be determinism-bearing and that the plain package does not satisfy it.
   - *Source:* upstream builds every WASM variant from one template — `bindings/typescript/builds/prepare_builds/prepare_all_projects.sh` iterates `features=(non-deterministic deterministic simd)`, and `.../prepare_builds/src/main.rs` maps `FeatureSet::NonDeterministic => vec![]` (no `enhanced-determinism`) with `js_package_name = format!("rapier{dim}d")`, against `FeatureSet::Deterministic => vec!["enhanced-determinism"]` with `format!("rapier{dim}d-deterministic")` — https://github.com/dimforge/rapier/tree/master/bindings/typescript/builds/prepare_builds . Rapier's own docs state that cross-platform determinism requires the `enhanced-determinism` feature and is *not* the default (`"By default, Rapier is locally deterministic … However, doing this on two different computers may result in completely different results."`) — https://rapier.rs/docs/user_guides/rust/determinism . The registry confirms two distinct artifacts at the same version: `@dimforge/rapier3d@0.21.0` and `@dimforge/rapier3d-deterministic@0.21.0` ship **different** WASM binaries (sha256 `17cfa80e…f1dd4b`, 3 082 103 B vs `4e9890fd…e97551`, 3 105 893 B) — https://registry.npmjs.org/@dimforge/rapier3d , https://registry.npmjs.org/@dimforge/rapier3d-deterministic .
   - **What this does not claim.** It does not assert that Rapier's `sin`/`cos`/`atan2` are bit-identical across engines; R-16.6's exactness caveat stands unchanged. Satisfying this constraint buys the *same-engine* hash equality R-16.5 already requires, and removes the feature-configuration divergence that a non-deterministic build introduces.
@@ -1352,7 +1356,7 @@ The R-15.8 cap still binds: no class value lifts a derived stat above `CREATURE_
 - `basicAttackDamagePct` joins the R-6.2 percentage pool of damage instances from the basic attack (R-20.6) and from no other ability.
 - `basicAttackSpeedPct` sets the basic attack's interval to `attackIntervalS × Π(trackMult) / (1 + ΣbasicAttackSpeedPct)`, floored at `BASIC_ATTACK_INTERVAL_FLOOR_S`, rounded to whole ticks (R-1.1).
 - `skillCooldownPct` sets the cooldown of every `cooldown`-trigger ability and the ultimate (R-5.3, R-5.15) to `cooldownS × (1 − Σ)`, with `Σ` clamped to `[−SKILL_CDR_FLOOR, SKILL_CDR_CAP]`. It does not touch interval abilities or the dash.
-- `areaDamagePct` joins the percentage pool of every area-flagged instance: deliveries `aoe_burst`, `ground_zone`, `ground_line`, `aura`, and the leap slam (R-21.4).
+- `areaDamagePct` joins the percentage pool of every area-flagged instance: deliveries `aoe_burst`, `ground_zone`, `ground_line`, `aura`, and the leap landing (R-21.4).
 - `evadeChance` is R-21.5's.
 
 **R-20.5 — Class ordering invariant.** The owner fixed six orderings (D-460). The content validator checks them at load on the effective base values below, for every class and, for the Warrior, for each weapon type (R-23.3), with no tree, gear or upgrade applied. Every comparison is strict. A failure names the class file, the field and this rule.
@@ -1361,12 +1365,12 @@ The R-15.8 cap still binds: no class value lifts a derived stat above `CREATURE_
 |---|---|
 | HP and defence: Warrior > Archer > Mage | `PLAYER_BASE_HEALTH × CLASS_HEALTH_MULT`, and separately `CLASS_DR` |
 | Mobility: Archer > Mage > Warrior | `PLAYER_MAX_SPEED_MPS × CLASS_MOVE_MULT`, and separately the dash recharge period (R-3.16) |
-| AoE damage: Mage > Warrior > Archer | `1 + CLASS_AREA_DMG_PCT` |
+| AoE damage: Mage > Warrior > Archer | `1 + CLASS_AREA_DMG_PCT`, and separately R-20.9's peak and kit area scores |
 | Skill cast speed: Archer > Warrior > Mage | `1 / (1 − CLASS_SKILL_CDR_PCT)` |
 | Basic-attack speed: Archer > Warrior > Mage | `(1 + basicAttackSpeedPct) / attackIntervalS` of the basic attack, weapon type included |
 | Basic-attack damage: Warrior > Archer > Mage | `baseDamage × (1 + basicAttackDamagePct)` of the basic attack, weapon type included |
 
-The orderings bind the base class. The tree (R-22), gear (R-23) and in-run upgrades may cross them; that is a player's build, not a class property (D-462).
+The orderings bind the base class and are hard constraints there (D-460). At equal investment they hold too: tree nodes and gear lines are sized by the same R-22.5 weights for every class and enter additive pools, so the same entry added to every class keeps each single-stat ordering above; two classes can only tie, where a clamp or floor binds (`SKILL_CDR_CAP`, `BASIC_ATTACK_INTERVAL_FLOOR_S`, R-22.8). R-20.9's area scores are the exception and cannot be guaranteed at equal investment: the kits differ, so an `areaDamagePct` entry scales every Archer and Mage area tool but not the Warrior's `cleave`, and a large enough equal entry lifts the Archer's peak above the Warrior's. Unequal investment (one class's tree pushed into a stat) may cross any ordering; that is a player's build, not a class property (D-462).
 
 **R-20.6 — Basic attack.** The starting ability (R-5.1 slot 1, R-5.2) is the class's basic attack: `swiftshot` (Archer), `ember_mote` (Mage), `cleave` (Warrior), values in R-21.11. It is unremovable and is the only ability `basicAttack*` keys reach. `tide_lance`, `cinder_bolt` and `bramble_sweep` stop being starting abilities and join their class pools (R-21.1).
 
@@ -1387,7 +1391,34 @@ The orderings bind the base class. The tree (R-22), gear (R-23) and in-run upgra
 | `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
 | `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
 
-**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks: damage per hit Warrior `16 × 1.30 = 20.8` (axe `16 × 1.20 = 19.2`, greatsword `16 × 1.45 = 23.2`) > Archer `9` > Mage `7 × 0.85 = 5.95`; rate Archer `1.28 / 0.70 = 1.83/s` > Warrior `1.10 / 1.00 = 1.10/s` (axe `1.18`, greatsword `0.98`) > Mage `0.87 / 1.30 = 0.67/s`; dash period Archer `1.5 × 0.78 = 1.17 s` < Mage `1.5 s` < Warrior `1.8 s`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the axe): damage per hit Warrior axe `28 × 1.20 = 33.6`, greatsword `28 × 1.45 = 40.6` > Archer `32` > Mage `36 × 0.85 = 30.6`; rate Archer `1.28 / 0.80 = 1.60/s` > Warrior axe `1.18 / 1.00 = 1.18/s`, greatsword `0.98/s` > Mage `0.87 / 1.00 = 0.87/s`; dash period Archer `1.5 × 0.78 = 1.17 s` < Mage `1.5 s` < Warrior `1.8 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior axe `39.6`, greatsword `39.8`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+
+**R-20.9 — Area benchmark.** The AoE ordering of R-20.5 is also checked on real area damage. For each class (the Warrior once per weapon type) the validator takes every *area tool* of the base kit: the basic attack when its delivery is `melee_arc`, the leap's landing strike (R-21.4), and each class-pool ability at level 1 whose delivery is area-flagged (R-20.4), `melee_arc` or `chain`. The ultimate, evolutions, statuses, crits and knockback are left out. Each tool's *crowd DPS* is `D × m × E / P`:
+- `D`, damage per activation per enemy: `baseDamage` times the instances one enemy in the footprint takes (a zone's `floor(areaDurationS / areaTickIntervalS)` ticks, a flurry's hits; a `ground_line` counts each circle separately in `E`);
+- `m`, the class multipliers that reach it: `1 + areaDamagePct` for an area-flagged instance, `1 + basicAttackDamagePct` (weapon type included) for the basic attack, else 1;
+- `E`, enemies reached in a crowd of `AOE_BENCH_DENSITY` per m²: the footprint area times the density (a circle `πr²`, a sector `πr² × angleDeg / 360`, a line the sum of its circles), or `chainCount + 1` for a chain;
+- `P`, the period: the basic attack's interval by R-20.4, an interval ability's `attackIntervalS`, a cooldown `× (1 − CLASS_SKILL_CDR_PCT)`, the dash recharge period (R-3.16) for the landing strike.
+
+A class's *peak* score is its largest crowd DPS and its *kit* score the sum over its area tools. On both scores Mage > Warrior > Archer, each class's score at least `AOE_BENCH_MARGIN` × the next one's. Worked, at the values of R-20.7, R-21.11, R-21.13 and the existing records:
+
+| Class | Area tools: crowd DPS | Peak | Kit |
+|---|---|---|---|
+| Mage | `glacial_bloom` 200.8, `flame_nova` 139.2, `voltaic_arc` 28.9 | 200.8 | 368.9 |
+| Warrior, axe | `cleave` 81.4, landing strike 72.0, `stone_eruption` 66.8, `thornline_eruption` 46.6, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 81.4 | 309.9 |
+| Warrior, greatsword | as the axe, `cleave` 102.1 | 102.1 | 330.6 |
+| Archer | `skyfall_volley` 72.2 | 72.2 | 72.2 |
+
+Mage/Warrior: peak `200.8 / 102.1 = 1.97`, kit `368.9 / 330.6 = 1.12`; Warrior/Archer: peak `81.4 / 72.2 = 1.13`, kit `309.9 / 72.2 = 4.3`. The validator test (branch B3, once every pool record exists) asserts both scores and a mutated record that breaks each in turn; a failure names the class, the score and this rule.
+
+**R-20.10 — Starting damage floor.** Each class's basic attack alone, with its class block and each weapon type it can hold, deals at least `CLASS_START_DPS_MIN` single-target damage per second, `baseDamage × (1 + basicAttackDamagePct) × (1 + basicAttackSpeedPct) / attackIntervalS`. The floor is the starting weapon `DECISIONS.md` D-52 measured as enough for an idle player to survive round 1, `cinder_bolt` at 28 per 1.1 s. The validator checks it; a failure names the class file and this rule.
+
+**R-20.11 — Constants of R-20.9 and R-20.10.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `AOE_BENCH_DENSITY` | 0.25 | enemies per m² | R-20.9 |
+| `AOE_BENCH_MARGIN` | 1.10 | × | R-20.9 |
+| `CLASS_START_DPS_MIN` | 25.5 | damage per second | R-20.10 |
 
 ---
 
@@ -1409,7 +1440,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 **R-21.3 — Blink.** On its first tick the player moves up to `DASH_DISTANCE_M` along the dash direction in one swept move (R-2.9), stopping at the first solid contact, and keeps its vertical velocity. The player is invulnerable (R-7.5) for `BLINK_IFRAME_S` from that tick. The move takes one tick; the next dash can start on the following tick if a charge remains.
 
-**R-21.4 — Leap.** The player travels `LEAP_DISTANCE_M` along the dash direction at constant horizontal speed over `LEAP_DURATION_S`, swept against solids like a dash; gravity is suspended and the vertical velocity is held as R-3.17 holds it for an airborne dash. The player is invulnerable for the whole leap. On the last tick of the leap (or the tick it stops at a solid) a slam resolves: one Physical instance of `LEAP_SLAM_DAMAGE` to every enemy whose capsule meets a circle of `LEAP_SLAM_RADIUS_M` at the player (R-5.13), area-flagged (R-20.4), crit-eligible, with knockback `LEAP_SLAM_KNOCKBACK_MPS` (R-3.12). The slam's base damage passes through the player's pools like an ability's (R-6.2).
+**R-21.4 — Leap.** The player travels `LEAP_DISTANCE_M` along the dash direction at constant horizontal speed over `LEAP_DURATION_S`, swept against solids like a dash; gravity is suspended and the vertical velocity is held as R-3.17 holds it for an airborne dash. The player is invulnerable for the whole leap. On the last tick of the leap (or the tick it stops at a solid) a landing strike resolves: one Physical instance of `LEAP_LANDING_DAMAGE` to every enemy whose capsule meets a circle of `LEAP_LANDING_RADIUS_M` at the player (R-5.13), area-flagged (R-20.4), crit-eligible, with knockback `LEAP_LANDING_KNOCKBACK_MPS` (R-3.12). The landing strike's base damage passes through the player's pools like an ability's (R-6.2).
 
 **R-21.5 — Evasion.** A damage instance whose defender is the player and that comes from an enemy attack or projectile (not a status tick, not a hazard tick) rolls once against `evadeChance`, clamped to `[0, EVADE_CHANCE_CAP]`, from `STREAM_COMBAT` before step 1 (R-6.1). On success the instance is discarded as R-7.5 discards one, and the sim emits `DamageEvaded` (`02` §8.2) instead of `DamageDealt`. No draw is made while `evadeChance` is 0, so a run with no evasion keeps its stream sequence.
 
@@ -1427,16 +1458,16 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 | Id | Display name | Class | Delivery / motion | Element | Trigger | Damage | Range / radius | Other |
 |---|---|---|---|---|---|---|---|---|
-| `swiftshot` | Swiftshot | Archer | `projectile` / `straight` | Physical | interval 0.70 | 9 | 18 / — | speed 30 m/s, `nearest` |
-| `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.30 | 7 | 15 / — | speed 14 m/s, Burn 0.20 |
-| `cleave` | Cleave | Warrior | `melee_arc` | Physical | interval 1.00 | 16 | 2.8 / — | `angleDeg` 150, knockback 2 |
+| `swiftshot` | Swiftshot | Archer | `projectile` / `straight` | Physical | interval 0.80 | 32 | 18 / — | speed 30 m/s, `nearest` |
+| `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.00 | 36 | 15 / — | speed 14 m/s, Burn 0.20 |
+| `cleave` | Cleave | Warrior | `melee_arc` | Physical | interval 1.00 | 28 | 2.8 / — | `angleDeg` 120, knockback 2 |
 | `rime_arrow` | Rime Arrow | Archer | `projectile` / `straight` | Water | interval 1.40 | 11 | 18 / — | Freeze 0.20, Slow 0.50 |
 | `ember_arrow` | Cinderfletch Arrow | Archer | `projectile` / `straight` | Fire | interval 1.40 | 11 | 18 / — | Burn 0.45 |
 | `storm_arrow` | Stormfletch Arrow | Archer | `projectile` / `straight` | Lightning | interval 1.60 | 10 | 18 / — | Shock 0.35, `bounceCount` 3 |
 | `venom_arrow` | Blightfletch Arrow | Archer | `projectile` / `straight` | Earth | interval 1.50 | 8 | 18 / — | Poison 0.60 |
-| `skyfall_volley` | Skyfall Volley | Archer | `ground_zone`, `ground_targeted` | Physical | cooldown 7.0 | 6 per tick | 16 / 4.5 | area 1.5 s, tick 0.25 s |
+| `skyfall_volley` | Skyfall Volley | Archer | `ground_zone`, `ground_targeted` | Physical | cooldown 7.0 | 5 per tick | 16 / 4.5 | area 1.5 s, tick 0.25 s |
 | `quickening_gale` | Quickening Gale | Archer | `self_buff` | — | manual (R-5.15) | — | — | 6 s: `basicAttackSpeedPct` +0.60, `moveSpeedPct` +0.15, `evadeChance` +0.15 |
-| `glacial_bloom` | Glacial Bloom | Mage | `ground_zone`, `ground_targeted` | Water | cooldown 9.0 | 14 per tick | 15 / 5.0 | area 2.0 s, tick 0.5 s, Freeze 0.25, Slow 0.80 |
+| `glacial_bloom` | Glacial Bloom | Mage | `ground_zone`, `ground_targeted` | Water | cooldown 8.0 | 18 per tick | 15 / 5.0 | area 2.0 s, tick 0.5 s, Freeze 0.25, Slow 0.80 |
 | `creeping_blight` | Creeping Blight | Mage | `projectile` / `homing` | Earth | interval 1.80 | 8 | 15 / — | Poison 1.0, `contagion` |
 | `thornstorm_flurry` | Thornstorm Flurry | Warrior | `melee_arc` | Physical | cooldown 4.0 | 12 × 4 hits | 3.0 / — | `angleDeg` 120, hit interval 0.12 s, knockback 3 |
 | `cleaving_wave` | Cleaving Wave | Warrior | `projectile` / `straight` | Physical | cooldown 3.5 | 22 | 14 / — | speed 20 m/s, 3 projectiles (R-5.10), pierce 4 |
@@ -1454,9 +1485,9 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 | `BLINK_IFRAME_S` | 0.15 | s | R-21.3 |
 | `LEAP_DISTANCE_M` | 7.0 | m | R-21.4 |
 | `LEAP_DURATION_S` | 0.40 | s | R-21.4 |
-| `LEAP_SLAM_RADIUS_M` | 3.0 | m | R-21.4 |
-| `LEAP_SLAM_DAMAGE` | 30 | damage | R-21.4 |
-| `LEAP_SLAM_KNOCKBACK_MPS` | 4.0 | m/s | R-21.4 |
+| `LEAP_LANDING_RADIUS_M` | 2.5 | m | R-21.4 |
+| `LEAP_LANDING_DAMAGE` | 24 | damage | R-21.4 |
+| `LEAP_LANDING_KNOCKBACK_MPS` | 4.0 | m/s | R-21.4 |
 | `EVADE_CHANCE_CAP` | 0.50 | chance | R-21.5 |
 | `BOUNCE_RANGE_M` | 6.0 | m | R-21.6 |
 | `BOUNCE_DAMAGE_FALLOFF` | 0.85 | × per bounce | R-21.6 |
@@ -1471,7 +1502,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 **Status: designed for P4, not built.** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
 
-**R-22.1 — Tree shape.** Each class has one tree (`SkillTreeDef`): one free start node, `TREE_SMALL_NODES` small nodes, `TREE_NOTABLE_NODES` notables and `TREE_KEYSTONE_NODES` keystones. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every keystone at a shortest-path distance of at least `TREE_KEYSTONE_MIN_DEPTH` from it, naming the tree file, the node and this rule.
+**R-22.1 — Tree shape.** Each class has one tree (`SkillTreeDef`): one free start node, `TREE_BUD_NODES` bud nodes, `TREE_BLOOM_NODES` blooms and `TREE_HEARTWOOD_NODES` heartwoods. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every heartwood at a shortest-path distance of at least `TREE_HEARTWOOD_MIN_DEPTH` from it, naming the tree file, the node and this rule.
 
 **R-22.2 — Allocation.** The start node is always allocated. Another node may be allocated only when it links to an allocated node. A class holds at most `TREE_POINTS_MAX` allocated nodes besides the start node, so a tree cannot be completed and allocation is a choice. Allocation happens only at camp, never during a run.
 
@@ -1494,38 +1525,38 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 A stat key not in this table cannot appear on a node or an item.
 
-**R-22.6 — Node budgets.** A small node carries one stat entry of `TREE_SMALL_NODE_BP`; a notable carries up to three entries summing to `TREE_NOTABLE_BP`; a keystone carries one keystone effect (R-22.7) and no budget. The validator checks each node's sum against R-22.5 within `TREE_BUDGET_TOLERANCE`.
+**R-22.6 — Node budgets.** A bud node carries one stat entry of `TREE_BUD_BP`; a bloom carries up to three entries summing to `TREE_BLOOM_BP`; a heartwood carries one heartwood effect (R-22.7) and no budget. The validator checks each node's sum against R-22.5 within `TREE_BUDGET_TOLERANCE`.
 
-**R-22.7 — Keystones.** Keystone effects are registry keys. Two per class:
+**R-22.7 — Heartwoods.** Heartwood effects are registry keys. Two per class:
 
-| Class | Keystone id | Display name | Effect |
+| Class | Heartwood id | Display name | Effect |
 |---|---|---|---|
 | Archer | `hair_trigger` | Hair Trigger | `basicAttackSpeedPct` +0.40, `basicAttackDamagePct` −0.20 |
-| Archer | `scattershot` | Scattershot | basic attack `projectileCount` +2 (R-5.10), `basicAttackDamagePct` −0.30, `areaDamagePct` +0.25 |
+| Archer | `splinterfletch` | Splinterfletch | basic attack `projectileCount` +2 (R-5.10), `basicAttackDamagePct` −0.30, `areaDamagePct` +0.25 |
 | Mage | `overcharge` | Overcharge | `areaDamagePct` +0.30, `skillCooldownPct` −0.15 |
-| Mage | `lingering_hex` | Lingering Hex | durations of statuses the player applies × `KEYSTONE_HEX_DURATION_MULT`, `damagePct` −0.10 |
-| Warrior | `bloodrush` | Bloodrush | `basicAttackSpeedPct` +0.25, `damageReduction` −0.10 |
+| Mage | `lingering_hex` | Lingering Hex | durations of statuses the player applies × `HEARTWOOD_HEX_DURATION_MULT`, `damagePct` −0.10 |
+| Warrior | `sapfury` | Sapfury | `basicAttackSpeedPct` +0.25, `damageReduction` −0.10 |
 | Warrior | `bulwark_stance` | Bulwark Stance | `damageReduction` +0.10, `maxHealthPct` +0.20, `moveSpeedPct` −0.10 |
 
-**R-22.8 — The permanent-build term.** At run start the allocated nodes of the run's class and the equipped gear (R-23.15) are folded into one frozen run constant, `RunConfig.buildEntries` (stat entries) plus `RunConfig.keystones` (effect ids). Each entry joins the in-run pool of its stat (R-6.2) as a run-start entry, like a class entry (R-20.3). Per stat key, the sum of the tree and gear `pct` and chance entries is clamped to `[PERMANENT_BUILD_PCT_MIN, PERMANENT_BUILD_PCT_MAX]`, chance keys (`critChance`, `evadeChance`) to `[0, PERMANENT_BUILD_CHANCE_MAX]`, before it joins the pool. R-15.9 still caps the laboratory's meta term alone (D-465). Both fields are hashed run constants (R-16.5), folded only when non-empty, as `metaStats` is (R-15.13), so a run with an empty tree and no gear keeps its hash.
+**R-22.8 — The permanent-build term.** At run start the allocated nodes of the run's class and the equipped gear (R-23.15) are folded into one frozen run constant, `RunConfig.buildEntries` (stat entries) plus `RunConfig.heartwoods` (effect ids). Each entry joins the in-run pool of its stat (R-6.2) as a run-start entry, like a class entry (R-20.3). Per stat key, the sum of the tree and gear `pct` and chance entries is clamped to `[PERMANENT_BUILD_PCT_MIN, PERMANENT_BUILD_PCT_MAX]`, chance keys (`critChance`, `evadeChance`) to `[0, PERMANENT_BUILD_CHANCE_MAX]`, before it joins the pool. A heartwood's stat entries (R-22.7) count as tree entries and are clamped with them; its non-stat effect (a projectile add, a duration factor) is not a stat entry and is not clamped. R-15.9 still caps the laboratory's meta term alone (D-465). Both fields are hashed run constants (R-16.5), folded only when non-empty, as `metaStats` is (R-15.13), so a run with an empty tree and no gear keeps its hash.
 
 **R-22.9 — Constants of this section.**
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
-| `TREE_SMALL_NODES` | 30 | count per class | R-22.1 |
-| `TREE_NOTABLE_NODES` | 8 | count per class | R-22.1 |
-| `TREE_KEYSTONE_NODES` | 2 | count per class | R-22.1 |
-| `TREE_KEYSTONE_MIN_DEPTH` | 6 | links | R-22.1 |
+| `TREE_BUD_NODES` | 30 | count per class | R-22.1 |
+| `TREE_BLOOM_NODES` | 8 | count per class | R-22.1 |
+| `TREE_HEARTWOOD_NODES` | 2 | count per class | R-22.1 |
+| `TREE_HEARTWOOD_MIN_DEPTH` | 6 | links | R-22.1 |
 | `TREE_POINTS_MAX` | 24 | nodes | R-22.2 |
 | `TREE_COST_BASE` | 30 | Essence | R-22.3 |
 | `TREE_COST_STEP` | 10 | Essence per node held | R-22.3 |
-| `TREE_KIND_MULT` small / notable / keystone | 1 / 2 / 3 | × | R-22.3 |
+| `TREE_KIND_MULT` bud / bloom / heartwood | 1 / 2 / 3 | × | R-22.3 |
 | `TREE_RESPEC_REFUND_PCT` | 1.0 | fraction | R-22.4 |
-| `TREE_SMALL_NODE_BP` | 4 | BP | R-22.6 |
-| `TREE_NOTABLE_BP` | 12 | BP | R-22.6 |
+| `TREE_BUD_BP` | 4 | BP | R-22.6 |
+| `TREE_BLOOM_BP` | 12 | BP | R-22.6 |
 | `TREE_BUDGET_TOLERANCE` | 0.01 | BP | R-22.6 |
-| `KEYSTONE_HEX_DURATION_MULT` | 1.5 | × | R-22.7 |
+| `HEARTWOOD_HEX_DURATION_MULT` | 1.5 | × | R-22.7 |
 | `PERMANENT_BUILD_PCT_MIN` | −0.50 | fraction | R-22.8 |
 | `PERMANENT_BUILD_PCT_MAX` | 1.00 | fraction | R-22.8 |
 | `PERMANENT_BUILD_CHANCE_MAX` | 0.30 | chance | R-22.8 |
@@ -1571,7 +1602,7 @@ With no weapon equipped the class's default type applies (`bow`, `staff`, `axe`)
 
 Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_MULT[setting]` (clamped to 1) and each material quantity by `LOOT_QTY_MULT[setting]`, floored.
 
-**R-23.10 — Rarity draw.** Base weights `GEAR_RARITY_WEIGHT` common / rare / epic / ultimate. Every non-common weight is multiplied by `min(1 + GEAR_RARITY_ROUND_STEP × (roundIndex − 1), GEAR_RARITY_ROUND_MULT_MAX)` and by `GEAR_RARITY_DIFFICULTY_MULT[setting]`. One `u` from `STREAM_GEAR` walks the tiers in the order common, rare, epic, ultimate (R-16.4). A rarity floor raises a lower result to the floor.
+**R-23.10 — Rarity draw.** Base weights `GEAR_RARITY_WEIGHT` common / rare / epic / ultimate. Every non-common weight is multiplied by `min(1 + GEAR_RARITY_ROUND_STEP × (roundIndex − 1), GEAR_RARITY_ROUND_MULT_MAX)` and by `GEAR_RARITY_DIFFICULTY_MULT[setting]`. One `u` from `STREAM_GEAR` walks the tiers in ascending id, common, epic, rare, ultimate, as R-16.4 requires of a weighted draw; the weights alone set each tier's chance. A rarity floor raises a lower result to the floor.
 
 **R-23.11 — Slot and base draw.** One uniform draw picks the slot from the run class's slots in R-23.1's order (class slots, then universal). A Warrior weapon draws its type, `axe` or `greatsword`, uniformly. Each (slot, class, type) has exactly one base item (`20-equipment.md` §2), so the base follows. Every drop is for the run's class or a universal slot.
 
@@ -1665,8 +1696,15 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `GOLD_REROLL_BASE` | 150 | gold | R-23.20 |
 | `GOLD_REROLL_DOUBLINGS_MAX` | 4 | doublings | R-23.20 |
 | `REROLL_SHARDS` | 5 | shards | R-23.20 |
-| `GOLD_RUNS_TO_MAX_TARGET` | 12 | runs | R-23.21 |
-| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 8 / 16 | runs | R-23.21 |
+| `GOLD_RUNS_TO_MAX_TARGET` | 10 | runs | R-23.21 |
+| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 8 / 13 | runs | R-23.21 |
+
+**R-23.23 — Economy model.** Until branch B4 measures them, R-23.21's check uses one modelled Normal Classic victory: `GOLD_MODEL_KILLS` normal deaths, a mean kill amount of `GOLD_MODEL_KILL_AMOUNT_MEAN` (R-23.18's amounts weighted toward the Basic and Fast tiers), elites at R-11.18's `ELITE_RANDOM_CHANCE` of those deaths, and Gilded Imps at R-19.7's treasure weight over the rounds R-19.5 can draw it in (`EVENT_TREASURE_WEIGHT` of the catalogue's 100 total weight, rounds 2–10, so `0.25 × 9`). The model's run yields `320` round gold, `210` boss gold, `20 × 8 = 160` elite gold, `2.25 × 30 = 67` imp gold and `1,000 × 0.20 × 1.3 = 260` kill gold, about `1,017` in all, so one Ultimate at `+10` (`9,900` gold, `20-equipment.md` §6) takes about `9.7` runs, inside the band. B4's `tools/economy-report.mjs` replaces the two `GOLD_MODEL_*` values with measured medians; R-23.21 then retunes `GOLD_UPGRADE_BASE` alone if needed.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `GOLD_MODEL_KILLS` | 1,000 | deaths per run | R-23.23 |
+| `GOLD_MODEL_KILL_AMOUNT_MEAN` | 1.3 | gold | R-23.23 |
 
 ---
 

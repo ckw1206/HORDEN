@@ -139,12 +139,12 @@ clears, the Guardian and the final boss:
 - **Items:** about `0.30 × 10 = 3` round items, `1 + 2` boss items and a few elite items, so six to
   eight.
 - **Ember Shards:** round shards `Σ (2 + floor(r / 2))` for `r = 1…10` = 45, plus elite shards.
-- **Gold:** round gold `Σ (10 + 4r)` = 320; boss gold `60 + 150` = 210; elites about `10 × 8` = 80;
-  the Gilded Imp about `3 × 30` = 90; kill gold `kills × 0.20 × ~1.3`, about 260 at an assumed
-  1,000 kills. About 960 gold in all.
+- **Gold:** R-23.23's model: round gold `Σ (10 + 4r)` = 320; boss gold `60 + 150` = 210; elites
+  `20 × 8` = 160; the Gilded Imp `2.25 × 30` = 67; kill gold `1,000 × 0.20 × 1.3` = 260. About
+  1,017 gold in all.
 
-So one Ultimate at `+10` takes about three runs of shards and about ten runs of gold, inside R-23.21's
-band. The kill count is an assumption: branch B4 measures it with `tools/economy-report.mjs` and,
+So one Ultimate at `+10` takes about three runs of shards and about 9.7 runs of gold, at R-23.21's
+target of `GOLD_RUNS_TO_MAX_TARGET`. The kill count and mean kill amount are R-23.23's model values: branch B4 measures them with `tools/economy-report.mjs` and,
 if the runs-to-max figure leaves `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`, retunes
 `GOLD_UPGRADE_BASE` alone (R-23.21).
 

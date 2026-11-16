@@ -749,8 +749,8 @@ registry joins §8's table, in the branch that creates it; until then neither ex
 |---|---|---|---|
 | `content/classes` | L1 | `ClassDef` records, the dash-style key union, validation (R-20.5) | classes; dash styles |
 | `content/gear` | L1 | base items, affixes, materials, slots, weapon types, validation | gear bases; affixes |
-| `content/skill-trees` | L1 | tree records, keystone ids, validation | skill trees; keystone ids |
-| `sim/build` | L2 | the pure tree-and-gear fold, the R-22.8 clamp, keystone effects | keystone effects |
+| `content/skill-trees` | L1 | tree records, heartwood ids, validation | skill trees; heartwood ids |
+| `sim/build` | L2 | the pure tree-and-gear fold, the R-22.8 clamp, heartwood effects | heartwood effects |
 | `sim/loot` | L2 | the loot system, loot pickups, the run loot ledger | — |
 | `ui/hub/armory`, `ui/hub/tree` | L5 | the two hub screens (`08` §16) | — |
 | `render/effects` (extended) | L4 | the skill effect sets of `22-skill-vfx.md`, their shape union and pool | skill effect sets (inside the existing effect registry, `09` §6.2) |

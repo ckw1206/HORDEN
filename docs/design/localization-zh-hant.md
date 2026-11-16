@@ -301,7 +301,7 @@ nodes and stat labels `21` §3, gear, affixes, rarities and materials `20` §2 a
 | cooldown reduction | 冷卻縮減 | built on row 6 |
 | evasion / evade | 閃避率 / 閃避 | the floating `EVADE` reads 閃避 |
 | area damage | 範圍傷害 | row 35 |
-| skill tree | 技能樹 | node 節點, notable 要點, keystone 基石 |
+| skill tree | 技能樹 | node 節點, bud 芽節, bloom 花節, heartwood 心木 |
 | respec | 重置天賦 | row 21's 天賦 |
 | equipment / item | 裝備 / 道具 | row 44 |
 | upgrade (gear) | 強化 | row 12's empowerment sense; the gear level reads `+N` |

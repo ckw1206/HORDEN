@@ -2183,9 +2183,9 @@ classIds?: readonly ClassDef["id"][];           // R-21.12
 // content/skill-trees (R-22.1, 21 §2)
 interface SkillTreeDef { id: string; classId: ClassDef["id"]; startNodeId: string; nodes: readonly TreeNode[]; }
 interface TreeNode {
-  id: string; kind: "start" | "small" | "notable" | "keystone";
+  id: string; kind: "start" | "bud" | "bloom" | "heartwood";
   displayName: string; nameZhHant?: string; x: number; y: number;
-  links: readonly string[]; entries?: readonly StatModifier[]; keystoneId?: KeystoneId;
+  links: readonly string[]; entries?: readonly StatModifier[]; heartwoodId?: HeartwoodId;
 }
 
 // content/gear (R-23, 20 §2–§4)
@@ -2213,7 +2213,7 @@ Each failure names the file, the field and the rule:
 - R-15.8's cap on every class value; `startingAbilityId === basicAttackId`;
 - R-21.1's pool minimum per class; every `NewAbility` record carries `classIds`;
 - R-21.11's records match their table (the R-19.7 pattern: a test compares record to rule);
-- R-22.1 and R-22.6 on every tree; every `keystoneId` is registered;
+- R-22.1 and R-22.6 on every tree; every `heartwoodId` is registered;
 - `20` §2's base-item coverage and `20` §4's affix minimum per slot; every affix stat is in R-22.5's
   table.
 

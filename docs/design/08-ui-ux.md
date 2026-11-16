@@ -1307,8 +1307,8 @@ not equipped ("Warrior only").
 | Region | Content | Interaction | Source |
 |---|---|---|---|
 | Class switcher | as §16.2 | `←`/`→` | — |
-| Graph | the class tree (`21` §3) at its layout coordinates: allocated, allocatable (linked to an allocated node) and locked nodes in three distinct styles, keystones larger and notables ringed | pan, zoom, select a node | `content/skill-trees`, `skillTrees` domain |
-| Node card | name, kind, entries in stat units, keystone text with its drawback, price (R-22.3) | **Allocate** | R-22.3 |
+| Graph | the class tree (`21` §3) at its layout coordinates: allocated, allocatable (linked to an allocated node) and locked nodes in three distinct styles, heartwoods larger and blooms ringed | pan, zoom, select a node | `content/skill-trees`, `skillTrees` domain |
+| Node card | name, kind, entries in stat units, heartwood text with its drawback, price (R-22.3) | **Allocate** | R-22.3 |
 | Point counter | `n / TREE_POINTS_MAX` | read-only | R-22.2 |
 | Respec | **Reset tree** with the refund named (R-22.4), behind a confirm dialog | one profile write | `12` §16 |
 

@@ -1262,7 +1262,7 @@
 ## D-464 — Skill tree shape, cost and respec
 
 - **Date:** 2026-11-15. Owner to confirm.
-- **Decision:** R-22.1–R-22.7 and `21-skill-tree.md`: 30 small, 8 notable, 2 keystone nodes per class; a 24-node cap; escalating Essence cost by kind; a free full respec at camp with a full refund; no single-node refund.
+- **Decision:** R-22.1–R-22.7 and `21-skill-tree.md`: 30 bud, 8 bloom, 2 heartwood nodes per class; a 24-node cap; escalating Essence cost by kind; a free full respec at camp with a full refund; no single-node refund.
 - **Why:** the cap makes the tree a choice that cannot be completed; the escalating price makes it a long goal next to the laboratory; a free full respec makes experiments cheap without the bookkeeping of partial refunds.
 - **Open for the owner:** respec price (recommended: free, full refund), and whether points come from Essence alone (recommended) or from a level-based point grant.
 - **Reversal:** content and rulebook values only.
@@ -1301,7 +1301,7 @@
 ## D-469 — Class kits: new basic attacks, new behaviours, two retired ultimates
 
 - **Date:** 2026-11-15. Owner to confirm.
-- **Decision:** R-21.1–R-21.13 and `04` §15: class pools gated by `classIds`; new delivery keys `ground_line` and `self_buff`, motion `returning`, dash styles `dash`/`blink`/`leap`, evasion, bounce (resolving `04` Deferred 4) and contagion. The Warrior's leap slam is its dash, not an auto-cast ability, so the player always chooses when to jump. All names are original. `bulwark_tide` (Aquafin's ultimate, whose shield was never built) and `verdant_maw` (Thornback's, whose taunt was never built) are retired; the Archer gets `quickening_gale`, the Warrior `sundering_arc`.
+- **Decision:** R-21.1–R-21.13 and `04` §15: class pools gated by `classIds`; new delivery keys `ground_line` and `self_buff`, motion `returning`, dash styles `dash`/`blink`/`leap`, evasion, bounce (resolving `04` Deferred 4) and contagion. The Warrior's leap landing is its dash, not an auto-cast ability, so the player always chooses when to jump. All names are original. `bulwark_tide` (Aquafin's ultimate, whose shield was never built) and `verdant_maw` (Thornback's, whose taunt was never built) are retired; the Archer gets `quickening_gale`, the Warrior `sundering_arc`.
 - **Why:** an auto-cast leap would throw the player into the horde with no input; the dash is the one player-timed movement verb. The two retired ultimates have unbuilt halves and do not fit the class fantasies.
 - **Open for the owner:** retire or keep `bulwark_tide` and `verdant_maw` as class-pool offers (recommended: retire).
 - **Reversal:** restore the creature records' ultimates.
@@ -1313,10 +1313,10 @@
 - **Why:** size, glyph and motion separate a crit without colour; beams and pulses separate rarities without colour (`08` §12).
 - **Reversal:** presentation values only.
 
-## D-471 — P4 ships as five ordered branches
+## D-471 — P4 ships as six ordered branches
 
 - **Date:** 2026-11-15. Owner to confirm.
-- **Decision:** `15` §13: B1 combat feedback (parallel), then B2 classes, B3 class kits, B4 gear and loot, B5 skill tree, in that order, because B2–B5 each move the golden replay hash and the fixtures cannot have two writers; B6 skill effects after B1 and B3, beside B4 and B5 (D-474).
+- **Decision:** `15` §13: B1 combat feedback, then B2 classes, B3 class kits, B4 gear and loot, B5 skill tree, strictly in that order, because B2–B5 each move the golden replay hash and B1, B2 and B4 each write `src/core/events` and shared sim files, which have one writer at a time; B6 skill effects after B3, beside B4 and B5, with a write scope disjoint from theirs (D-474).
 - **Reversal:** re-plan `15` §13.
 
 ## D-472 — Gold is a new persistent currency for gear
@@ -1324,14 +1324,15 @@
 - **Date:** 2026-11-15. Owner decision, relayed by the coordinator: "gold is a new currency, use to upgrade equipment/weapon ... etc, you design it". Supersedes D-463.
 - **Decision:** gold is separate from Essence (R-23.17). Earned only as gold pickups — a 20% chance on a normal kill, always from elites, bosses and the Gilded Imp, and at every round clear — scaled by difficulty only (R-23.18), merged on the ground and collected like loot (R-23.19), credited at settle on every outcome. Spent only at camp: gear upgrades, whose price grows with the square of the level (R-23.6), and affix rerolls, whose price doubles per reroll on the same item (R-23.20). Salvage refunds a quarter of the gold spent on an item. No shop and no exchange with Essence. Saved as `currency.goldBalance` in the `1.1 → 1.2` step (`12` §16). Shown as a gold chip in camp, a run-gold counter in the HUD, a Loot line on results, and coin, pouch and heap pickups (R-24.9). Essence keeps the laboratory and the skill tree.
 - **Why the tree stays on Essence:** the tree, like the laboratory, buys account power from overall play, and gold is the gear economy's currency. Keeping the two sinks on two currencies lets each price be tuned without moving the other, and keeps gear from competing with the tree for one balance.
-- **Anti-inflation:** R-23.21. Income is linear (flat per kill and boss, linear per round, no build or meta multiplier); upgrade prices are quadratic in level and reroll prices geometric per item; the balance is capped. The tuning target is about 12 Normal Classic victories to max one Ultimate item, retuned through `GOLD_UPGRADE_BASE` alone if a measured economy report falls outside 8–16 runs.
+- **Anti-inflation:** R-23.21. Income is linear (flat per kill and boss, linear per round, no build or meta multiplier); upgrade prices are quadratic in level and reroll prices geometric per item; the balance is capped. The tuning target is 10 Normal Classic victories to max one Ultimate item (R-23.23's model gives 9.7), retuned through `GOLD_UPGRADE_BASE` alone if a measured economy report falls outside 8–13 runs.
 - **Owner-to-confirm within the design:** the amounts and prices; the decision itself is the owner's.
 - **Reversal:** remove the gold field, pickups and prices; restore an Essence term in R-23.6.
 
 ## D-473 — Every class name is original and given in English and zh-Hant
 
 - **Date:** 2026-11-15. Owner decision, relayed by the coordinator: "skill name is something you can design either". Decided, not owner-to-confirm.
-- **Decision:** the names in `04` §15.4 (classes, dash styles, skills, role lines), `21` §3 (branches, notables, keystones, start nodes, stat labels) and `20` §2 and §4 (base items, affixes, rarity words, materials), each with its zh-Hant form; the P4 terms are in `localization-zh-hant.md` §7. Names follow the catalogue's style (a nature or element word joined to an action or object). No name comes from, or translates a name from, the games the owner named as feel references. Names were checked against the shipped catalogue and renamed where they collided: the rising multi-hit combo is Thornstorm Flurry (not a "rising" name), and the pendant is the Emberheart Pendant because "Hearthstone" is the title of an existing game. The top gear rarity reads 至臻 in zh-Hant so it never reads as the ultimate skill (終極技).
+- **Renamed for original IP (review):** the tree's node kinds are bud, bloom and heartwood (芽節, 花節, 心木); branches Driftwind (漂風), Mossguard (苔盾), Quakeroot (震根); heartwoods Splinterfletch (裂羽), Sapfury (樹液狂怒); dash styles Emberstep (燼步) and Thornvault (棘躍), whose hit is the landing strike.
+- **Decision:** the names in `04` §15.4 (classes, dash styles, skills, role lines), `21` §3 (branches, blooms, heartwoods, start nodes, stat labels) and `20` §2 and §4 (base items, affixes, rarity words, materials), each with its zh-Hant form; the P4 terms are in `localization-zh-hant.md` §7. Names follow the catalogue's style (a nature or element word joined to an action or object). No name comes from, or translates a name from, the games the owner named as feel references. Names were checked against the shipped catalogue and renamed where they collided: the rising multi-hit combo is Thornstorm Flurry (not a "rising" name), and the pendant is the Emberheart Pendant because "Hearthstone" is the title of an existing game. The top gear rarity reads 至臻 in zh-Hant so it never reads as the ultimate skill (終極技).
 - **Reversal:** rename in content records; ids stay.
 
 ## D-474 — Every class skill has its own visual effect
@@ -1340,4 +1341,20 @@
 - **Decision:** R-25.1–R-25.7 and `22-skill-vfx.md`: one effect set per class skill (32 sets, including dash styles and the four evolutions), four phases (cast, travel, impact, linger), a unique shape key per set, an element colour and motion language, timing bounds, per-set and global caps on a new pool, a frame budget inside `PERF_VFX_BUDGET_MS`, reduced-motion rules, and tests: a headless registry check that every skill maps to one unique set, and a browser gallery whose cells must all differ, plus one screenshot per class. Built in branch B6, after B1 and B3.
 - **Why:** the unique shape key makes "no two skills share an effect" checkable by a test instead of by eye; tying lingers to the sim lifetime keeps effects honest about what the sim does.
 - **Reversal:** drop the sets; the generic `09` §6.4 bindings remain.
+
+## D-475 — Each save record kind has its own migration chain; a version bump ships a step for all three
+
+- **Date:** 2026-11-15. Decided in the P4 design; settles `12` Deferred 16.
+- **Decision:** `12` §16.2. `SAVE_VERSION` stays one number shared by the profile, settings and character records. From branch B4 `services/save/migrations` holds a chain per kind, and the settings and character loaders walk theirs instead of accepting only an equal version. `1.1 → 1.2` (B4) and `1.2 → 1.3` (B5) each ship a profile step and identity steps for settings and characters. `12` §5.2 A5 stays: an additive field with a harmless default needs no bump.
+- **Why:** as built, any bump refuses every settings record and drops every character record (`12` §5.2 A5; `services/save/save-service.ts`, the empty-chain branch). Identity steps cost three lines each and keep §6.1's rule that a required new domain bumps the version. The alternative, splitting the version per kind, changes the envelope's meaning for records already on disk.
+- **Checks:** a chain-completeness test (every profile boundary has a settings and a character entry), fixtures walking a `1.1` settings record and a `1.1` character record to `1.3` unchanged, and the load-twice idempotence test.
+- **Reversal:** none needed before B4; after it, removing a step turns that kind's older records into F5.
+
+## D-476 — The AoE ordering is checked on area DPS, and every class starts at D-52's damage floor
+
+- **Date:** 2026-11-15. Owner to confirm the values.
+- **Decision:** R-20.9–R-20.11. The AoE ordering (Mage > Warrior > Archer) is checked on two scores computed from the kit records, the best area tool's crowd DPS and the kit's sum, each with a 10% margin, as well as on the raw area multiplier. To make it hold: `glacial_bloom` 14 → 18 per tick and cooldown 9 → 8 s; `skyfall_volley` 6 → 5 per tick; the leap's landing strike 30 → 24 damage and radius 3.0 → 2.5 m; `cleave` arc 150° → 120°. Basic attacks are raised to D-52's scale: `swiftshot` 32 per 0.80 s, `ember_mote` 36 per 1.00 s, `cleave` 28 per 1.00 s, and R-20.10 requires every class's basic attack to reach `CLASS_START_DPS_MIN` (D-52's `cinder_bolt`, 28 per 1.1 s).
+- **Why:** on the first values the Warrior's landing strike (18.3 per enemy per second) and `cleave` out-damaged every Mage area tool (7.1), so the multiplier ordered the classes one way and play another; and the Mage started at about 4 damage per second, a sixth of the value D-52 measured as the least that survives round 1.
+- **Not guaranteed:** the area scores at equal tree or gear investment (R-20.5's closing paragraph says why). The single-stat orderings do hold at equal investment.
+- **Reversal:** restore the R-21.11 and R-21.13 values and delete R-20.9–R-20.11.
 

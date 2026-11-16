@@ -770,7 +770,7 @@ The five class stat keys (R-20.4) extend §4's modifier model without a new pool
 | Key | Pool it joins | Scope |
 |---|---|---|
 | `basicAttackDamagePct` | the R-6.2 percentage pool, step 2 | instances whose `abilityId` is the run's basic attack (R-20.6) |
-| `areaDamagePct` | the R-6.2 percentage pool, step 2 | area-flagged instances: deliveries `aoe_burst`, `ground_zone`, `ground_line`, `aura`, and the leap slam (R-21.4) |
+| `areaDamagePct` | the R-6.2 percentage pool, step 2 | area-flagged instances: deliveries `aoe_burst`, `ground_zone`, `ground_line`, `aura`, and the leap landing (R-21.4) |
 | `basicAttackSpeedPct` | not a damage pool | the basic attack's interval (R-20.4) |
 | `skillCooldownPct` | not a damage pool | cooldown-trigger abilities and the ultimate (R-20.4) |
 | `evadeChance` | not a damage pool | the evasion stage (§16.2) |
@@ -788,11 +788,11 @@ never to status ticks or hazard ticks. On a successful roll the instance is disc
 invulnerable one, and `DamageEvaded` replaces `DamageDealt` (`02` §8.2), so no on-hit trigger, no
 status and no shield change follow. The roll draws from `STREAM_COMBAT` only when `evadeChance > 0`.
 
-### 16.3 Dash styles and the leap slam
+### 16.3 Dash styles and the leap landing
 
-The three dash styles (R-21.2) are movement, not combat, except the leap: its slam is one combat
+The three dash styles (R-21.2) are movement, not combat, except the leap: its landing strike is one combat
 instance per enemy hit, resolved on the leap's last tick in ascending target id (R-5.13, R-16.4),
-with `abilityId` set to the class's dash-style id so `DamageDealt` consumers can name it. The slam
+with `abilityId` set to the class's dash-style id so `DamageDealt` consumers can name it. The landing strike
 is crit-eligible and area-flagged; it applies no status. Blink and leap invulnerability windows are
 R-7.5 windows.
 

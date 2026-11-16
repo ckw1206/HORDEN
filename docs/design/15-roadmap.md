@@ -615,7 +615,7 @@ interface layer only and adds no milestone rule.
 **Status:** designed, not started. The design is `01` §20–§24, `20-equipment.md`,
 `21-skill-tree.md`, `22-skill-vfx.md`, and the P4 sections of `02` (§8.2), `03` §16, `04` §15, `05` §20, `08` §16,
 `09` §15, `10` §13, `11` §13 and `12` §16. Every value is owner-to-confirm (`DECISIONS.md`
-D-460–D-474). P4 starts after the branches in flight when it was designed have landed on `dev`
+D-460–D-476). P4 starts after the branches in flight when it was designed have landed on `dev`
 (owner decision (d)).
 
 **Goal.** The three creatures play as Archer, Mage and Warrior with the owner's six stat orderings
@@ -626,22 +626,26 @@ own visual effect.
 
 ### 13.1 Branches, order and write scopes
 
-Six branches. B1 may run beside B2 and B3; B2 → B3 → B4 → B5 run in order, because each of them
-moves the golden replay hash (`14` §6) and the fixtures cannot have two writers. B6 runs after B1
-and B3 (it needs every skill and shares `13` §5.5 with B1) and beside B4 and B5: it moves no hash and its write scope is disjoint from
-theirs. Write scopes are
-disjoint between any two branches that may run at the same time. Every branch also amends the
-design docs its change makes untrue (`AGENTS.md` §5) and moves its P4 sections from "designed" to
-the built state.
+Six branches. B1 → B2 → B3 → B4 → B5 run strictly in order: B2–B5 each move the golden replay hash
+(`14` §6), whose fixtures cannot have two writers, and B1, B2 and B4 each write `src/core/events`
+and shared sim files, which have one writer at a time (`AGENTS.md` §2.2). B6 runs after B3 (it needs
+every skill, and B1's `13` §5.5 rows) and beside B4 and B5: it moves no hash, never writes
+`src/core/events`, and its write scope is disjoint from theirs. Every branch also amends the design
+docs its change makes untrue (`AGENTS.md` §5) and moves its P4 sections from "designed" to the
+built state.
 
 | Branch | Runs | Write scope | Rule IDs |
 |---|---|---|---|
-| **B1** `feat/combat-feedback` | any time; beside B2, B3 | `src/render/feedback/**` (new), the orb actor under `src/render/scene/**`, the `EssenceBanked` emission in the sim reward step and the orb `value` snapshot lane (`02` §9.1), `src/core/events` (two appended fields), `tests/render/feedback/**`, `tests/browser/p4-feedback.spec.ts`, docs `09`, `13` §5.5 (the wisp pool row) | R-24.1–R-24.6, R-24.7's XP, Essence and number rows |
-| **B2** `feat/classes` | first | `src/content/classes/**` (new), `src/content/creatures/**`, the five records `swiftshot`, `ember_mote`, `cleave`, `quickening_gale`, `sundering_arc` in `src/content/abilities/**`, `src/content/keys/index.ts` (appends), `classIds` on `src/content/upgrades/**` plus `windstep`, `src/sim/player/**` (dash styles), the evasion stage and the new pool keys in `src/sim/combat/**`, `self_buff` in `src/sim/abilities/behaviors/**`, class props under `src/render/models/**`, `tests/fixtures/replays/**`, matching tests, docs `16` (hand anchors) | R-20.1–R-20.8, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13 |
-| **B3** `feat/class-kits` | after B2 | the remaining R-21.11 records in `src/content/abilities/**`, `ground_line` and `returning` factories and registry lines, bounce in the projectile hit step, contagion in the status on-death step, `src/content/keys/index.ts` (appends), `tests/fixtures/replays/**`, matching tests | R-21.1, R-21.6–R-21.8, R-21.10, R-21.11 |
-| **B4** `feat/gear-loot` | after B3 | `src/content/gear/**`, `src/sim/loot/**`, `src/sim/build/**` (gear fold and clamp), `STREAM_GEAR` in the stream table, `src/services/save/**` (D1 `goldBalance`, D9, `1.1 → 1.2`, settle credit), `src/app/run/**` (the fold call), `src/ui/hub/armory/**`, the gold chip and run-gold counter, the results Loot panel, loot pickup actors under `src/render/scene/**`, `tests/fixtures/replays/**`, matching tests | R-22.5, R-22.8, R-23.1–R-23.22, R-24.7's drop and gold rows, R-24.9, R-24.10 |
-| **B6** `feat/skill-vfx` | after B1 and B3; beside B4, B5 | `src/render/effects/**` (the skill effect sets, shape union, pool), the gallery lab under `src/app/dev/**`, `tests/render/vfx/**`, `tests/browser/p4-vfx.spec.ts`, docs `09` §6.4, `13` §5.5 (the skill-effect pool row), `22` | R-25.1–R-25.7 |
-| **B5** `feat/skill-tree` | after B4 | `src/content/skill-trees/**`, `src/sim/build/**` (tree fold, keystone registry and effects), `src/services/save/**` (D10, `1.2 → 1.3`), `src/app/run/**` (tree inputs), `src/ui/hub/tree/**`, `tests/fixtures/replays/**`, matching tests | R-22.1–R-22.9 |
+| **B1** `feat/combat-feedback` | first | `src/render/feedback/**` (new), the orb actor under `src/render/scene/**`, `src/core/events` (`EssenceBanked` gains `x`, `z`), `src/sim/progression/essence-ledger.ts` (`bankEssence` takes the position and emits) and its callers `src/sim/boss/boss-system.ts`, `src/sim/stage/stage-fsm.ts`, `src/sim/systems/{stage-system,level-up-system}.ts`, `src/sim/progression/run-progression.ts`, `src/sim/round/effects/spawn-fleeing-enemy.ts`, the orb `value` snapshot lane (`02` §9.1), `tests/render/feedback/**`, `tests/browser/p4-feedback.spec.ts`, docs `09`, `13` §5.5 (the wisp pool row) | R-24.1–R-24.6, R-24.7's XP, Essence and number rows |
+| **B2** `feat/classes` | after B1 | `src/content/classes/**` (new), `src/content/creatures/**`, the five records `swiftshot`, `ember_mote`, `cleave`, `quickening_gale`, `sundering_arc` in `src/content/abilities/**`, `src/content/keys/index.ts` (appends), `classIds` on `src/content/upgrades/**` plus `windstep`, `src/sim/progression/derived-stats.ts` (the class block and the five stat keys), `src/sim/abilities/{instance,stats}.ts` (basic-attack pools, interval and cooldown scaling), `src/sim/abilities/behaviors/table.ts` (`isArea` on the existing deliveries) and `self_buff` under `src/sim/abilities/behaviors/**`, `src/sim/player/**` (dash styles, the landing strike), the evasion stage and the new pool keys in `src/sim/combat/**`, `src/core/events` (`DamageEvaded`), `src/sim/bootstrap.ts` (the class in the run start), class props under `src/render/models/**`, `tests/fixtures/replays/**`, matching tests, docs `16` (hand anchors) | R-20.1–R-20.8, R-20.10, R-20.11, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13 |
+| **B3** `feat/class-kits` | after B2 | the remaining R-21.11 records in `src/content/abilities/**`, the R-20.9 validator in `src/content/classes/**`, `ground_line` and `returning` factories and registry lines under `src/sim/abilities/behaviors/**` (with `isArea` in `table.ts`), bounce in the projectile hit step, contagion in the status on-death step, `src/sim/hash/**` (pending line circles in the zone fold), `src/content/keys/index.ts` (appends), `tests/fixtures/replays/**`, matching tests | R-20.9, R-21.1, R-21.6–R-21.8, R-21.10, R-21.11 |
+| **B4** `feat/gear-loot` | after B3 | `src/content/gear/**`, `src/sim/loot/**` and its drop hooks in `src/sim/combat/drops.ts`, `src/sim/boss/boss-rewards.ts` and `src/sim/round/**`, `src/sim/build/**` (gear fold and clamp), `src/sim/progression/derived-stats.ts` (the build entries), `src/core/rng/streams.ts` (`STREAM_GEAR`), `src/sim/hash/**` (stream 6, `world.loot`, `weaponType`, `buildEntries`), `src/sim/bootstrap.ts` (`RunConfig.buildEntries`, `weaponType`), `src/core/events` (`LootDropped`, `LootCollected`, `GoldMerged`), `src/services/save/**` (the per-kind chains of `12` §16.2, D1 `goldBalance`, D9, `1.1 → 1.2`, settle credit), `src/app/run/**` (the fold call), `src/ui/hub/armory/**`, the gold chip and run-gold counter, the results Loot panel, loot pickup actors under `src/render/scene/**`, `tests/fixtures/replays/**`, matching tests | R-22.5, R-22.8, R-23.1–R-23.23, R-24.7's drop and gold rows, R-24.9, R-24.10 |
+| **B6** `feat/skill-vfx` | after B3; beside B4, B5 | `src/render/effects/**` (the skill effect sets, shape union, pool), the gallery lab under `src/app/dev/**`, `tests/render/vfx/**`, `tests/browser/p4-vfx.spec.ts`, docs `09` §6.4, `13` §5.5 (the skill-effect pool row), `22` | R-25.1–R-25.7 |
+| **B5** `feat/skill-tree` | after B4 | `src/content/skill-trees/**`, `src/sim/build/**` (tree fold, heartwood registry and effects), `src/sim/bootstrap.ts` (`RunConfig.heartwoods`), `src/sim/hash/**` (the `heartwoods` fold), `src/services/save/**` (D10, `1.2 → 1.3` for all three kinds), `src/app/run/**` (tree inputs), `src/ui/hub/tree/**`, `tests/fixtures/replays/**`, matching tests | R-22.1–R-22.9 |
+
+`src/core/events` is written by B1, then B2, then B4, never by two at once and never by B3, B5 or
+B6. `src/sim/hash/**`, `src/sim/bootstrap.ts` and `src/sim/progression/derived-stats.ts` are written
+only by the ordered branches, one at a time.
 
 ### 13.2 What proves each branch
 
@@ -657,7 +661,8 @@ Every branch runs `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` and
   captures `artifacts/browser/P4-crit.png`, and asserts a crit number and a normal number are both
   on screen with different sizes; captures `P4-orbs.png` with the three orb tiers.
 - **B2.** The R-20.5 validator test: green on the shipped table, and red for a record mutated to
-  break each of the six orderings in turn (both directions, `AGENTS.md` §6). Headless tests that
+  break each of the six orderings in turn (both directions, `AGENTS.md` §6); the same for R-20.10's
+  starting damage floor. Headless tests that
   each class's derived max health, move speed, dash period, basic-attack interval and damage equal
   R-20.8's figures. Blink and leap sweeps against a wall stop at contact. Evasion: with
   `evadeChance` 0 the `STREAM_COMBAT` draw count is unchanged; with 1.0 every enemy hit is evaded
@@ -667,9 +672,14 @@ Every branch runs `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` and
 - **B3.** One headless test per behaviour that fails when its factory is deleted: a ground line
   stops at an obstacle; a returning blade hits a unit once per leg; a bounce never re-hits and
   despawns with no candidate; contagion spreads on death to at most `CONTAGION_MAX_TARGETS`, queued
-  a tick. A content test that R-21.11's table equals the records. The §11C pairwise difference test
+  a tick. A content test that R-21.11's table equals the records. The R-20.9 validator test: both
+  area scores green on the shipped records at R-20.9's worked figures, and red for a record mutated
+  to break each score for each neighbouring pair of classes. The §11C pairwise difference test
   re-run on the class pools. `@P4-kits`: each class offered only its own pool in ten level-ups.
-- **B4.** Migration step test `1.1 → 1.2` with literal fixtures; repair tests of `12` §16.3; drop
+- **B4.** Migration step tests `1.1 → 1.2` with literal fixtures for the profile, a settings record
+  and a character record (the last two unchanged but for `saveVersion`), the chain-completeness
+  test and the load-twice idempotence test of `12` §16.2, and a test that a `1.3` record on a `1.2`
+  build is F4 with the stored bytes untouched; repair tests of `12` §16.3; drop
   table tests that a fixed seed yields a fixed item sequence and that Hard yields more than Easy
   over many seeds; a settle test that loot is credited on failure, not for an unconverted guest,
   and that overflow is salvaged by R-23.8's order. Every round clear draws from `STREAM_GEAR`, so
@@ -682,15 +692,15 @@ Every branch runs `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` and
   matches element, timing bounds, zone lingers read the sim) each tested both ways, the pool invariant
   test, and `@P4-vfx` with its gallery distinctness check and one screenshot per class; the P3 render
   counters re-run with the skill-effect draw calls and CPU time reported against R-25.5.
-- **B5.** Migration step test `1.2 → 1.3`; tree validator tests (connected, keystone depth,
+- **B5.** Migration step tests `1.2 → 1.3` for all three record kinds; tree validator tests (connected, heartwood depth,
   budgets) green and red; cost and respec arithmetic against R-22.3 and R-22.4; the R-22.8 clamp
-  binds at its bounds; keystone effects each fail when deleted. `@P4-tree`: allocate three nodes,
+  binds at its bounds; heartwood effects each fail when deleted. `@P4-tree`: allocate three nodes,
   reload, start a run and assert the derived stat; reset and assert the refund; artifacts
   `P4-tree.png`, `P4-saved-tree.json`.
 
 **Status words.** Per `DESIGN-CHARTER.md` §6.5, per branch. P4 as a whole is complete only when all
 six branches have landed with their browser evidence and the owner has confirmed the owner-to-confirm
-entries among D-460–D-474.
+entries among D-460–D-476.
 
 **Non-goals.** A fourth class or creature; trading, a shop, crafting beyond upgrade and salvage;
 item sets or uniques; gem sockets; gear on enemies; any server or account work; audio.
