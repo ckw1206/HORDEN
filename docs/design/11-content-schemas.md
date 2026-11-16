@@ -2146,6 +2146,81 @@ Each in-scope R-ID maps to the section that expresses it and the module/file tha
 
 ---
 
+## 13. Class, kit, tree and gear schemas (P4)
+
+**Status:** designed for P4 (`15-roadmap.md` §13), not built. Numbers are `01` §20–§23's; the
+records are their definition sites.
+
+### 13.1 New and changed record types
+
+```ts
+// content/classes — one record per class (R-20.1)
+interface ClassDef {
+  id: "archer" | "mage" | "warrior";           // closed set, declared in content/keys
+  displayName: string; nameZhHant?: string;
+  roleLine: string; roleLineZhHant?: string;    // camp creature panel (08 §16.4)
+  healthMult: number; moveSpeedMult: number;    // R-20.2
+  statModifiers: readonly StatModifier[];       // R-20.2's pct rows; negative allowed here only
+  basicAttackId: AbilityDefId;                  // R-20.6
+  dashStyle: "dash" | "blink" | "leap";         // R-21.2, a registry key
+  slots: readonly GearSlot[];                   // R-23.1
+  weaponTypes: readonly WeaponType[];           // R-23.3; the first is the default
+  treeId: string;                               // R-22.1
+}
+
+// CharacterDef (§5.1) gains:
+classId: ClassDef["id"];                        // R-20.1; startingAbilityId must equal the class basicAttackId
+
+// AbilityDef (§5.2) gains, all optional:
+lineCount?: number; lineSpacingM?: number; lineStepS?: number;   // ground_line, R-21.8
+buffEntries?: readonly StatModifier[]; buffDurationS?: number;   // self_buff, R-21.9
+// StatusApplication gains: contagion?: boolean                  // R-21.10
+// UpgradeTrackEntry gains: bounceCountAdd?: number; lineCountAdd?: number   (04 §15.3)
+
+// UpgradeDef (§5.x) gains:
+classIds?: readonly ClassDef["id"][];           // R-21.12
+
+// content/skill-trees (R-22.1, 21 §2)
+interface SkillTreeDef { id: string; classId: ClassDef["id"]; startNodeId: string; nodes: readonly TreeNode[]; }
+interface TreeNode {
+  id: string; kind: "start" | "small" | "notable" | "keystone";
+  displayName: string; nameZhHant?: string; x: number; y: number;
+  links: readonly string[]; entries?: readonly StatModifier[]; keystoneId?: KeystoneId;
+}
+
+// content/gear (R-23, 20 §2–§4)
+interface GearBaseDef { id: string; displayName: string; nameZhHant?: string; slot: GearSlot;
+  classId: ClassDef["id"] | null; weaponType?: WeaponType; modelId: string; }
+interface AffixDef { id: string; display: string; displayZhHant?: string; stat: UpgradeStatKey;
+  element?: Element; slots: readonly GearSlot[]; }
+interface MaterialDef { id: "ember_shard" | "aether_core"; displayName: string; nameZhHant?: string; }
+```
+
+`UpgradeStatKey` (`content/keys`) appends `basicAttackDamagePct`, `basicAttackSpeedPct`,
+`skillCooldownPct`, `areaDamagePct` and `evadeChance` (R-20.4). `DeliveryKind` appends
+`ground_line` and `self_buff`; `BehaviorKey` appends `returning`. All appends are at the end of
+their unions (`content/keys` is append-only).
+
+### 13.2 Load-time validation added
+
+Each failure names the file, the field and the rule:
+
+- R-20.5's six orderings, per class and Warrior weapon type, strict;
+- R-15.8's cap on every class value; `startingAbilityId === basicAttackId`;
+- R-21.1's pool minimum per class; every `NewAbility` record carries `classIds`;
+- R-21.11's records match their table (the R-19.7 pattern: a test compares record to rule);
+- R-22.1 and R-22.6 on every tree; every `keystoneId` is registered;
+- `20` §2's base-item coverage and `20` §4's affix minimum per slot; every affix stat is in R-22.5's
+  table.
+
+### 13.3 Versioning
+
+The new collections start at `schemaVersion` `"1.0"`; `CharacterDef`, `AbilityDef` and `UpgradeDef`
+gain optional fields only, a minor bump each (§7.1). Every changed record moves `contentVersion`
+(R-16.8), so the golden replay hashes are re-recorded in the branch that changes them (`14` §6).
+
+---
+
 ## Deferred (needs a decision)
 
 Each item below is a field or type this document had to name because a sibling doc's example or rule required it but the sibling's field table never named it. The fix is a one-line addition to the sibling, after which this document's definition is authoritative and needs no change.

@@ -1312,6 +1312,83 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 - **Content records.** `11` owns `CharacterDef` and every other content record; this document keys a save by their ids (§3.3.3) and neither defines nor edits them.
 - **UI.** No screen, no settings panel, no recovery modal is designed here; §7.5 fixes the *message content*, not the surface. **No rank/leaderboard screen is designed here** — the local rank's storage is specified (§5.5), its presentation is not.
 
+## 16. The inventory and skill-tree domains (P4)
+
+**Status:** designed for P4 (`15-roadmap.md` §13), not built. Numbers are `01` §22–§23's.
+
+### 16.1 Two new profile domains
+
+| # | Domain key | Backing rule / owner | Record |
+|---|---|---|---|
+| D9 | `inventory` | R-23.1–R-23.8, R-23.14; `20` | items, equipped sets, materials, the next item uid |
+| D10 | `skillTrees` | R-22.2–R-22.4; `21` | per-class allocations and Essence spent |
+
+Both live in the `profile` record beside D1–D5 and D7 (§3.1), because both are account-wide
+(`05` §20.1) and because a gear upgrade or a tree allocation spends Essence (D1) in the same
+transaction (§8.3). They are not in the D8 store: D8 must stay failure-isolated (§6.10), and a
+cross-record reference from an equipped slot to an inventory item would break that.
+
+```ts
+/** D9 */
+interface InventoryDoc {
+  nextItemUid: number;                                  // int ≥ 1; monotone; assigned at settle
+  items: ItemRecord[];                                  // sorted by uid; unequipped ≤ INVENTORY_CAPACITY (R-23.8)
+  equipped: Record<ClassId, Partial<Record<GearSlot, number>>>;   // slot → item uid; R-23.1
+  materials: { ember_shard: number; aether_core: number };        // int 0..MATERIAL_STACK_MAX
+  quarantined: ItemRecord[];                            // §16.3; not shown, not counted, never written over
+}
+interface ItemRecord {
+  uid: number; baseId: string; rarity: "common" | "rare" | "epic" | "ultimate";
+  upgradeLevel: number;                                 // 0..GEAR_UPGRADE_MAX[rarity] (R-23.6)
+  affixes: { affixId: string; q: number }[];            // q in [GEAR_AFFIX_ROLL_MIN, 1] (R-23.5)
+  spent: { ember_shard: number; aether_core: number };  // for R-23.7's refund
+}
+
+/** D10 */
+interface SkillTreesDoc {
+  byClass: Record<ClassId, { allocated: string[]; essenceSpent: number }>;  // allocated sorted; start node implicit
+}
+```
+
+An item stores no stat values: values are recomputed from content and the rolls (R-23.4), so a
+budget retune moves every item without a migration.
+
+### 16.2 Migration
+
+Two steps, one per branch, each a pure function per §6.3:
+
+| Step | Branch | Change |
+|---|---|---|
+| `migrate_1_1_to_1_2` | B4 | adds `inventory` with its default (`nextItemUid: 1`, no items, every class's equipped set empty, materials 0) and `domainSchemas.inventory = "1.0"` |
+| `migrate_1_2_to_1_3` | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`) and `domainSchemas.skillTrees = "1.0"` |
+
+These are `minor` bumps with a step, as `1.0 → 1.1` was (§6.5): the step makes a required domain
+present, so the validated document always has it. Each step has a literal before/after fixture
+(§13.3). `SAVE_VERSION` moves with each step. A `1.3` record read by a `1.1` build loses the two
+domains on that build's next write (§7.4's unknown-field rule); the downgrade is not supported, and
+the release note for B4 says so.
+
+### 16.3 Validation and repair
+
+Per §7.4, plus these domain rules (logged and repaired, never thrown):
+
+- an item with an unknown `baseId` or `affixId` is moved to a quarantine list inside the domain and
+  not shown, so a content removal never deletes a player's item silently;
+- an equipped uid that names no item, or an item of another class in a class slot, is unequipped;
+- `upgradeLevel`, `q` and material counts are clamped to their rule bounds;
+- a class tree with any invalid allocation (an unknown node, a node not connected to the start
+  node, more than `TREE_POINTS_MAX` nodes) is reset as R-22.4 resets it, refunding its whole
+  `essenceSpent`, so repair never has to re-derive a price.
+
+### 16.4 Writes
+
+New trigger points for §8.1, each one atomic transaction over the profile record: equip or unequip;
+upgrade (item level, materials, `spent`, D1 Essence together); salvage; tree allocate (D10 and D1
+together); tree reset. The settle (T1, T6) gains R-23.14's credit and R-23.8's overflow in its
+existing single transaction (`05` §20.3).
+
+---
+
 ## Deferred (needs a decision)
 
 1. **Preserving unknown fields across a round-trip.** §7.4 currently **drops** an unknown (newer-build) field on the next write. A future requirement to preserve them (e.g. so a save can survive a downgrade-read/upgrade-write cycle) would need a decision on where the unvalidated tail is carried. **Owner:** 12/11. **MVP:** drop.

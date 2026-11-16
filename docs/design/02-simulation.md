@@ -688,6 +688,20 @@ Produced only by the L3 `SaveService`, on commit completion, outside the tick bu
 
 No screen-shake event exists: shake is pure render (R-4.5) and is derived by the render layer from `DamageDealt`/`BossDefeated`/`AbilityFired`. The sim emits gameplay facts, never presentation requests.
 
+**Classes, kits and loot (P4, `15-roadmap.md` §13; designed, not built)**
+
+Lane S, emitted by the named systems. They join this catalogue in the branch that first emits them.
+
+| Event | Payload |
+|---|---|
+| `DamageEvaded` | `sourceHandle, targetHandle, abilityId, tick` — the player evaded an instance (R-21.5); emitted instead of `DamageDealt` |
+| `LootDropped` | `lootIndex: u16, kind: LootKind, rarity: GearRarity \| null, x: f64, z: f64, tick` — a loot pickup spawned (R-23.12); `lootIndex` is its position in the run's drop order |
+| `LootCollected` | `lootIndex: u16, tick` — that pickup entered the run loot ledger (R-23.14) |
+
+`EssenceBanked` gains two appended fields, `x: f64, z: f64`: the world position of the award (the
+dead unit for a kill, the player for every other reason), read only by the Essence mote (R-24.6).
+`LootKind` is `gear | ember_shard | aether_core`, declared in `core` beside the payload.
+
 ### 8.3 Sync vs queued delivery
 
 - **Default: queued.** Events are appended to a single per-tick buffer; consumers drain the completed buffer after the tick's systems finish. Queuing keeps emission order independent of consumer speed and keeps the sim free of callbacks that could re-enter it.

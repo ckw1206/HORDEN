@@ -1663,6 +1663,66 @@ Coverage: **17 of 17 R-5.\* rules**, **5 of the in-scope R-9.\* rules** (9.6, 9.
 
 ---
 
+## 15. Class kits (P4)
+
+**Status:** designed for P4 (`15-roadmap.md` §13), not built. Every number is `01` §20–§21's;
+this section names the shapes and the registry entries.
+
+### 15.1 What a class changes in the build system
+
+- **Starting ability.** Each creature's starting ability becomes its class's basic attack
+  (R-20.6): `aquafin` → `swiftshot`, `emberling` → `ember_mote`, `thornback` → `cleave`. The old
+  starting abilities (`tide_lance`, `cinder_bolt`, `bramble_sweep`) become class-pool
+  `NewAbility` offers.
+- **Ultimate.** `aquafin` → `quickening_gale`, `emberling` → `pyre_cataclysm` (unchanged),
+  `thornback` → `sundering_arc`. `bulwark_tide` and `verdant_maw` are retired (D-469).
+- **Offers.** `NewAbility` records carry `classIds` (R-21.12), so §8's generator offers each class
+  only its own pool (R-21.1). Attributes, passives and specials stay universal, except `windstep`.
+- **Identity.** §11B's three build identities are re-read as class identities: the Archer is
+  speed and precision, the Mage area and control, the Warrior weight and reach. §11C's pairwise
+  difference test is re-run on the new kits in branch B3 (`15` §13).
+
+### 15.2 New behaviour-registry entries
+
+| Key | Registry | File (planned) | Rule |
+|---|---|---|---|
+| `ground_line` | delivery (`DeliveryKind`, §4) | `sim/abilities/behaviors/ground-line.ts` | R-21.8 |
+| `self_buff` | delivery | `sim/abilities/behaviors/self-buff.ts` | R-21.9 |
+| `returning` | projectile motion (`BehaviorKey`) | `sim/projectiles/motion/returning.ts` | R-21.7 |
+| `dash`, `blink`, `leap` | dash style (new registry, `content/classes`) | `sim/player/dash-styles/*.ts` | R-21.2–R-21.4 |
+| `hair_trigger`, `scattershot`, `overcharge`, `lingering_hex`, `bloodrush`, `bulwark_stance` | keystone effect (new registry) | `sim/build/keystones/*.ts` | R-22.7 |
+
+Each delivery entry declares `isArea` (`03` §16.1). Existing entries: `aoe_burst`, `ground_zone`
+and `aura` are area; `projectile`, `melee_arc`, `chain` and `summon` are not. Bounce (R-21.6) and
+contagion (R-21.10) are fields on existing shapes (`bounceCount`, which §2.7 already declares, and
+`StatusApplication.contagion`), not registry keys.
+
+### 15.3 Upgrade tracks of the new records
+
+Every new ability follows §6's five-level shape (R-21.11): L2 damage ×1.2, L5 damage ×1.35, and
+two signature steps:
+
+| Record | L3 | L4 |
+|---|---|---|
+| `swiftshot` | `projectileCountAdd` +1 | `critChanceAdd` +0.05 |
+| `ember_mote` | `statusChanceAdd` +0.15 | `projectileCountAdd` +1 |
+| `cleave` | `angleDegAdd` +20 | `knockbackAdd` +1 |
+| `rime_arrow`, `ember_arrow`, `venom_arrow` | `statusChanceAdd` +0.15 | `projectileCountAdd` +1 |
+| `storm_arrow` | bounce +1 (`bounceCount`) | `statusChanceAdd` +0.15 |
+| `skyfall_volley` | `radiusAdd` +1.0 | `areaDurationAddS` +0.5 |
+| `glacial_bloom` | `radiusAdd` +1.0 | `statusChanceAdd` +0.10 |
+| `creeping_blight` | `projectileCountAdd` +1 | `attackIntervalMult` 0.85 |
+| `skyward_rend` | `multiHitTicksAdd` +1 | `angleDegAdd` +20 |
+| `cleaving_wave` | `piercingAdd` +2 | `projectileCountAdd` +2 |
+| `wheeling_blade` | `rangeAdd` +2 | `projectileCountAdd` +1 |
+| `thornline_eruption` | line +2 eruptions | `radiusAdd` +0.4 |
+
+`storm_arrow` L3 and `thornline_eruption` L3 need two track fields that do not exist yet
+(`bounceCountAdd`, `lineCountAdd`); branch B3 appends them to the track shape (`11` §13). Ultimates
+have no track (§6).
+
+---
+
 ## Deferred (needs a decision)
 
 1. **Full evolution recipe list beyond the MVP entry.** The shape (R-10.12) and one entry (§9.5) are fixed. Additional recipes (e.g. `voltaic_arc` chain, `stone_eruption` zone evolutions) are content. Minimal default: ship the single `evo_inferno_maelstrom` entry for MVP.

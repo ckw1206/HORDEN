@@ -759,6 +759,56 @@ Every place combat touches randomness or iteration order, and what makes it dete
 
 ---
 
+## 16. Classes in the damage pipeline (P4)
+
+**Status:** designed for P4 (`15-roadmap.md` §13), not built. Numbers are `01` §20–§22's.
+
+### 16.1 New stat keys and where they sit
+
+The five class stat keys (R-20.4) extend §4's modifier model without a new pool:
+
+| Key | Pool it joins | Scope |
+|---|---|---|
+| `basicAttackDamagePct` | the R-6.2 percentage pool, step 2 | instances whose `abilityId` is the run's basic attack (R-20.6) |
+| `areaDamagePct` | the R-6.2 percentage pool, step 2 | area-flagged instances: deliveries `aoe_burst`, `ground_zone`, `ground_line`, `aura`, and the leap slam (R-21.4) |
+| `basicAttackSpeedPct` | not a damage pool | the basic attack's interval (R-20.4) |
+| `skillCooldownPct` | not a damage pool | cooldown-trigger abilities and the ultimate (R-20.4) |
+| `evadeChance` | not a damage pool | the evasion stage (§16.2) |
+
+The area flag is a property of the delivery registry entry (`04` §15.2), never a `switch` on the
+delivery kind (`AGENTS.md` §3). Class entries, tree and gear entries and weapon-type entries are all
+run-start entries in these pools (R-20.3, R-22.8, R-23.3); the laboratory's meta term stays a
+separate last factor (R-6.2's amendment, R-15.13).
+
+### 16.2 The evasion stage
+
+R-21.5 adds one stage before step 1, for the player as defender only: after the invulnerability
+discard (R-7.5) and before any arithmetic. It applies to enemy attack and projectile instances and
+never to status ticks or hazard ticks. On a successful roll the instance is discarded like an
+invulnerable one, and `DamageEvaded` replaces `DamageDealt` (`02` §8.2), so no on-hit trigger, no
+status and no shield change follow. The roll draws from `STREAM_COMBAT` only when `evadeChance > 0`.
+
+### 16.3 Dash styles and the leap slam
+
+The three dash styles (R-21.2) are movement, not combat, except the leap: its slam is one combat
+instance per enemy hit, resolved on the leap's last tick in ascending target id (R-5.13, R-16.4),
+with `abilityId` set to the class's dash-style id so `DamageDealt` consumers can name it. The slam
+is crit-eligible and area-flagged; it applies no status. Blink and leap invulnerability windows are
+R-7.5 windows.
+
+### 16.4 Bounce, returning and contagion in the projectile and status models
+
+- **Bounce** (R-21.6) extends §7's hit step: where a projectile would despawn on a unit hit and
+  `bounceCount` remains, it retargets through the targeting service's `nearest` query (§5),
+  excluding its own hit set.
+- **Returning** (R-21.7) is a new motion factory in §7's family; the one-time hit-set clear at the
+  turn is the only exception to R-18.1's once-per-instance rule, and it is scoped to that motion.
+- **Contagion** (R-21.10) is an on-death effect of a status instance: §11's trigger ordering puts it
+  in step 4 (defender on-death effects), queued to the next tick like every damage-bearing
+  follow-up (R-18.6).
+
+---
+
 ## Deferred (needs a decision)
 
 1. **Tier at death time.** The `EntityDied` payload carries no `tier` (the event is owned by `02-simulation.md` §8.2); run statistics that need the tier (`05-progression-meta.md` `killsByTier`) read it from the entity's definition at death-handling time rather than from a field on the event.

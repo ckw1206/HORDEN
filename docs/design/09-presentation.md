@@ -1066,6 +1066,65 @@ This document owns only: the render-tree composition, the per-entity-class rende
 
 ---
 
+## 15. Combat feedback and loot presentation (P4)
+
+**Status:** designed for P4 (`15-roadmap.md` §13), not built. Every number is `01` §24's. This
+section extends §7 and keeps its ownership line: world-space feedback is this document's, toasts
+and panels are `08`'s.
+
+### 15.1 Damage numbers
+
+§7.2's pooled, instanced number is the base; R-24.1–R-24.4 fix its sizes, motion, format and the
+crit style. Implementation shape:
+
+- **One instanced quad set** for all numbers, glyphs from one atlas (digits, `.`, `k`, `m`, `!`,
+  `EVADE`); per-instance attributes carry glyph indices, colour, scale and age, so normal, crit and
+  player-side numbers are one draw.
+- **Spawn** on `DamageDealt` (enemy targets), on `DamageDealt` with the player as target (hurt
+  style), and on `DamageEvaded` (`EVADE`). Position and jitter are derived from the event fields
+  only (R-24.1), never from a sim stream (R-16.1's `STREAM_COSMETIC` belongs to the sim).
+- **Crit**: scale, colour, `!`, outline and pop (R-24.2), plus §7.3's crit burst lasting
+  `CRIT_BURST_S`. Crits bypass aggregation; normal hits keep §7.2's.
+- **Caps and pool**: `13` §3 row 8 and §5.5 unchanged: the live cap is the tier's
+  `PERF_DAMAGE_NUMBERS_LIVE_MAX`, the pool `POOL_DAMAGE_NUMBER_CAPACITY`, and at the cap the newest
+  number is dropped and counted, crit or not. The pool's invariant test (`AGENTS.md` §4) covers the
+  crit path too.
+- **Off switch and motion**: the `08` §12 damage-number toggle hides all of them; reduced motion
+  replaces the rise and the crit pop with a fade at a fixed height.
+
+### 15.2 XP orbs and Essence motes
+
+- **XP orbs** pick one of three looks by value at spawn (R-24.5): size and colour change together,
+  one instanced mesh per tier. The render reads the orb's value from the snapshot (`02` §9.1 gains
+  an orb `value` lane in branch B1).
+- **Essence motes** (R-24.6) spawn on `EssenceBanked` events that carry a position (`02` §8.2), fly
+  to the player's interpolated position on an arc, and vanish. They are a pooled effect of capacity
+  `ESSENCE_MOTE_LIVE_MAX`, dropped-newest at the cap, with their own pool invariant test.
+
+### 15.3 Loot pickups
+
+Loot pickups (R-23.12) render from the snapshot like orbs, in instanced sets per (kind, rarity):
+
+- the item silhouette (one generic mesh per slot) in the rarity colour, slowly spinning and bobbing
+  (render-only, §10.10);
+- the rarity's light beam (R-24.7), an additive unlit cylinder of the rarity's height, absent for
+  common;
+- Epic pulses slowly; Ultimate pulses fast and adds a ground ring;
+- materials use their crystal meshes and colours.
+
+`LootCollected` triggers a short pull-in streak to the player and the `08` §16.4 toast. Colour
+tokens join §10.8's palette under the names of R-24.7. Beam height, pulse and silhouette carry the
+tier without colour (`08` §12).
+
+### 15.4 Class models
+
+The three creatures keep their models (owner decision (a)). Class identity is shown by the
+creature's held prop, attached at a hand anchor that branch B2 adds to each creature's spec in `16-object-specs.md`: a bow for the Archer, a staff
+for the Mage, and the equipped weapon type's axe or greatsword for the Warrior (R-23.3). The props
+are original procedural meshes (§11.11) until authored assets exist.
+
+---
+
 ## Deferred (needs a decision)
 
 One line each; the minimal default used inline is marked `[DEFAULT]`. Nothing here blocks the MVP; each is a seam to confirm during implementation.

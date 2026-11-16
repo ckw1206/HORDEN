@@ -875,6 +875,7 @@ Unlocks are one-way booleans, persisted, and never revocable.
 
 **R-15.8 — Creature stat schema.** Each creature record provides: base max health, base move speed modifier, starting ability id, passive trait id, ultimate id, per-stat modifiers, tags, and unlock requirement. Modifiers are additive percentages applied in the same pools as upgrades (R-6.2). No creature may exceed `CREATURE_STAT_MULT_MAX = 1.30` on any single derived stat relative to `kinematics_default`.
 **Amendment (`DECISIONS.md` D-91).** The three MVP creature records (R-15.7) have the **same** base max health, base move speed modifier, per-stat modifiers and tags, and differ only in their starting ability and their ultimate. Until passive content exists, a record's passive trait id may be null: a null passive grants nothing (R-5.2's "its passive trait active" applies only to a non-null id), and the character-select screen shows it as "not in this phase" (`08` §2.4). The R-15.8 cap holds trivially while the records are equal.
+**Amendment (`DECISIONS.md` D-462; P4, not built).** Once P4 lands, the class stat block of R-20.2 replaces D-91's equality: each creature record takes its class's values (R-20.1–R-20.3), and the R-15.8 cap binds them.
 
 **R-15.9 — Meta multiplier cap (the anti-trivialization rule).** The contribution of all permanent upgrades to any one derived stat is capped so that it never exceeds `META_STAT_MULT_CAP = 1.25` (i.e. at most +25% from meta on any single stat). The cap acts on the **sum of the per-level effects for that stat** (R-15.5), not on a product: `m_stat = clamp(Σ metaPct_for_stat, 0, META_STAT_MULT_CAP − 1)`. The result, `m_stat`, is applied as its own term **after** every in-run pool (R-15.13). With the R-15.5 values the clamp first binds at the level whose sum exceeds `META_STAT_MULT_CAP − 1`: `vitality` at level 7 (`0.04 × 7 = 0.28`; level 6 gives `0.24`, below the cap), `power` at level 9 (`0.27`), `recovery` at level 6 (`0.30`; level 5 equals the cap exactly), and never for `agility` or `precision` (their level-10 sums are `0.20` and `0.15`). `vitality` at level 10 would contribute `1 + 0.04×10 = 1.40` before the cap and contributes `1.25` after it.
 **Amendment (`DECISIONS.md` D-300, D-301).** The earlier text read `metaStatMult = min(1 + Σ metaPct_for_stat, META_STAT_MULT_CAP)` and said the cap "binds at level 6+ (`0.04 × 6 = 0.24`)". The arithmetic was wrong (0.24 is below the cap) and the product form has no meaning for an additive stat such as crit chance, so the clamp is on `Σ metaPct` for each stat (owner answer 2026-11-07).
@@ -909,6 +910,7 @@ _Why: R-6.2 puts every in-run bonus in one pool; R-15.9 and R-18.15 need the met
 | 5 | `STREAM_EVENT` | round-event draw, placement and rolls of round-event effects (R-19.4) |
 
 Index 5 is appended after the cosmetic stream, so the indices and seeds of streams 0–4 are unchanged.
+**Amendment (`DECISIONS.md` D-467; P4, not built).** `STREAM_GEAR` is appended as index 6 for the loot system (R-23.13), and `RNG_STREAM_COUNT` becomes 7. Streams 0–5 keep their indices and seeds.
 
 **R-16.2 — Why separate streams.** A system must not share a stream with another system, because the number of draws a system makes depends on runtime conditions (how many enemies are alive, how many crits are rolled). Sharing a stream would make one system's behaviour depend on another's draw count, breaking reproducibility of any individual subsystem and making unit tests non-deterministic.
 _Why: this is the single most important determinism seam; state it explicitly so no author merges streams "to save memory"._
@@ -1321,6 +1323,362 @@ All four allow both modes.
 **R-19.12 — Survival.** Rounds, events, bursts and round-end choices apply in Survival with R-19.1's time-derived index. Its difficulty scalar carries no round term (R-11.22). Survival gets the round loop (`DECISIONS.md` D-33).
 
 **R-19.13 — Event Essence.** Essence from an event is banked into the run ledger like a kill's (R-15.4), counts in `essenceEarned`, and is credited once at `RUN_RESULTS` (R-18.8). It never enters a choice pool.
+
+## 20. Classes
+
+**Status: designed for P4 (`15-roadmap.md` §13), not built.** The owner expanded the scope for classes, class kits, a class skill tree, persistent gear and loot (`DECISIONS.md` D-460). Every value in §20–§24 is owner-to-confirm (D-461–D-470). Until P4's branches land, the rules of §1–§19 describe the running game and these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
+
+**R-20.1 — Class roster.** Three classes: `archer`, `mage` and `warrior`. Each creature record names exactly one `classId` (`11` §13), and each class is played by exactly one MVP creature: `aquafin` is the Archer, `emberling` the Mage and `thornback` the Warrior (D-461). The creatures keep their ids, models and unlock requirements (R-15.7). A class record (`ClassDef`, `content/classes`) holds the class stat block (R-20.2), the basic attack (R-20.6), the dash style (R-21.2), the slot set and weapon types (R-23.1, R-23.3) and the tree id (R-22.1).
+
+**R-20.2 — Class stat block.** Base values per class. A `pct` value enters the stat's in-run pool as a run-start entry (R-20.3); a negative value is legal here and nowhere else in a creature record.
+
+| Stat | Constant | Archer | Mage | Warrior | Enters |
+|---|---|---|---|---|---|
+| health multiplier | `CLASS_HEALTH_MULT_{ARCHER,MAGE,WARRIOR}` | 1.00 | 0.80 | 1.30 | `baseMaxHealth = PLAYER_BASE_HEALTH × mult` (R-7.11) |
+| damage reduction | `CLASS_DR_{…}` | 0.05 | 0.00 | 0.12 | `defenderDR` sum (R-6.4, R-7.4) |
+| move speed multiplier | `CLASS_MOVE_MULT_{…}` | 1.15 | 1.00 | 0.90 | `baseMoveSpeedMult` (R-15.8, R-3.1) |
+| dash recharge | `CLASS_DASH_RECHARGE_PCT_{…}` | +0.22 | 0.00 | −0.20 | `ΣdashRechargePct` (R-3.16) |
+| area damage | `CLASS_AREA_DMG_PCT_{…}` | −0.10 | +0.25 | +0.10 | `areaDamagePct` (R-20.4) |
+| skill cooldown reduction | `CLASS_SKILL_CDR_PCT_{…}` | +0.15 | −0.10 | +0.05 | `skillCooldownPct` (R-20.4) |
+| basic-attack speed | `CLASS_BASIC_SPEED_PCT_{…}` | +0.28 | −0.13 | +0.10 | `basicAttackSpeedPct` (R-20.4) |
+| basic-attack damage | `CLASS_BASIC_DMG_PCT_{…}` | 0.00 | −0.15 | +0.30 | `basicAttackDamagePct` (R-20.4) |
+| evade chance | `CLASS_EVADE_{…}` | 0.08 | 0.00 | 0.00 | `evadeChance` (R-21.5) |
+
+The R-15.8 cap still binds: no class value lifts a derived stat above `CREATURE_STAT_MULT_MAX` (the largest are the Warrior's health and basic-attack damage, at the cap, and the Archer's basic-attack rate `1.28`). A value below the reference profile is not capped. This supersedes R-15.8's amendment (D-91): the three records are no longer equal.
+
+**R-20.3 — Run-start entries.** At run start the class block is folded into the run's derived stats once, as creature `statModifiers` (R-15.8) and the two base multipliers. These entries sit in the in-run pools of R-6.2 beside upgrades; they are not a meta term (R-15.13) and are not capped by R-15.9. They are part of the content record, so `contentVersion` (R-16.8) covers them and no new run constant is needed.
+
+**R-20.4 — Class stat keys.** Five stat keys are appended to the upgrade stat vocabulary (`11` §13):
+- `basicAttackDamagePct` joins the R-6.2 percentage pool of damage instances from the basic attack (R-20.6) and from no other ability.
+- `basicAttackSpeedPct` sets the basic attack's interval to `attackIntervalS × Π(trackMult) / (1 + ΣbasicAttackSpeedPct)`, floored at `BASIC_ATTACK_INTERVAL_FLOOR_S`, rounded to whole ticks (R-1.1).
+- `skillCooldownPct` sets the cooldown of every `cooldown`-trigger ability and the ultimate (R-5.3, R-5.15) to `cooldownS × (1 − Σ)`, with `Σ` clamped to `[−SKILL_CDR_FLOOR, SKILL_CDR_CAP]`. It does not touch interval abilities or the dash.
+- `areaDamagePct` joins the percentage pool of every area-flagged instance: deliveries `aoe_burst`, `ground_zone`, `ground_line`, `aura`, and the leap slam (R-21.4).
+- `evadeChance` is R-21.5's.
+
+**R-20.5 — Class ordering invariant.** The owner fixed six orderings (D-460). The content validator checks them at load on the effective base values below, for every class and, for the Warrior, for each weapon type (R-23.3), with no tree, gear or upgrade applied. Every comparison is strict. A failure names the class file, the field and this rule.
+
+| Ordering | Measured as |
+|---|---|
+| HP and defence: Warrior > Archer > Mage | `PLAYER_BASE_HEALTH × CLASS_HEALTH_MULT`, and separately `CLASS_DR` |
+| Mobility: Archer > Mage > Warrior | `PLAYER_MAX_SPEED_MPS × CLASS_MOVE_MULT`, and separately the dash recharge period (R-3.16) |
+| AoE damage: Mage > Warrior > Archer | `1 + CLASS_AREA_DMG_PCT` |
+| Skill cast speed: Archer > Warrior > Mage | `1 / (1 − CLASS_SKILL_CDR_PCT)` |
+| Basic-attack speed: Archer > Warrior > Mage | `(1 + basicAttackSpeedPct) / attackIntervalS` of the basic attack, weapon type included |
+| Basic-attack damage: Warrior > Archer > Mage | `baseDamage × (1 + basicAttackDamagePct)` of the basic attack, weapon type included |
+
+The orderings bind the base class. The tree (R-22), gear (R-23) and in-run upgrades may cross them; that is a player's build, not a class property (D-462).
+
+**R-20.6 — Basic attack.** The starting ability (R-5.1 slot 1, R-5.2) is the class's basic attack: `swiftshot` (Archer), `ember_mote` (Mage), `cleave` (Warrior), values in R-21.11. It is unremovable and is the only ability `basicAttack*` keys reach. `tide_lance`, `cinder_bolt` and `bramble_sweep` stop being starting abilities and join their class pools (R-21.1).
+
+**R-20.7 — Constants of this section.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `CLASS_HEALTH_MULT_ARCHER` / `_MAGE` / `_WARRIOR` | 1.00 / 0.80 / 1.30 | × | R-20.2 |
+| `CLASS_DR_ARCHER` / `_MAGE` / `_WARRIOR` | 0.05 / 0.00 / 0.12 | fraction | R-20.2 |
+| `CLASS_MOVE_MULT_ARCHER` / `_MAGE` / `_WARRIOR` | 1.15 / 1.00 / 0.90 | × | R-20.2 |
+| `CLASS_DASH_RECHARGE_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.22 / 0.00 / −0.20 | fraction | R-20.2 |
+| `CLASS_AREA_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | −0.10 / 0.25 / 0.10 | fraction | R-20.2 |
+| `CLASS_SKILL_CDR_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.15 / −0.10 / 0.05 | fraction | R-20.2 |
+| `CLASS_BASIC_SPEED_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.28 / −0.13 / 0.10 | fraction | R-20.2 |
+| `CLASS_BASIC_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.00 / −0.15 / 0.30 | fraction | R-20.2 |
+| `CLASS_EVADE_ARCHER` / `_MAGE` / `_WARRIOR` | 0.08 / 0.00 / 0.00 | chance | R-20.2 |
+| `BASIC_ATTACK_INTERVAL_FLOOR_S` | 0.20 | s | R-20.4 |
+| `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
+| `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
+
+**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks: damage per hit Warrior `16 × 1.30 = 20.8` (axe `16 × 1.20 = 19.2`, greatsword `16 × 1.45 = 23.2`) > Archer `9` > Mage `7 × 0.85 = 5.95`; rate Archer `1.28 / 0.70 = 1.83/s` > Warrior `1.10 / 1.00 = 1.10/s` (axe `1.18`, greatsword `0.98`) > Mage `0.87 / 1.30 = 0.67/s`; dash period Archer `1.5 × 0.78 = 1.17 s` < Mage `1.5 s` < Warrior `1.8 s`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+
+---
+
+## 21. Class kits and new ability behaviours
+
+**Status: designed for P4, not built.** Behaviours are registry keys (R-19.8's pattern, `AGENTS.md` §3): each new one is one factory file plus one registry line.
+
+**R-21.1 — Kit composition.** A class's kit is its basic attack (R-20.6), its ultimate (R-5.15), its dash style (R-21.2) and its class pool: the `NewAbility` upgrades whose `classIds` contain the class (R-21.12). Pools:
+
+| Class | Ultimate | Pool (existing records) | Pool (new records, R-21.11) |
+|---|---|---|---|
+| Archer | `quickening_gale` | `tide_lance`, `umbral_darts` | `rime_arrow`, `ember_arrow`, `storm_arrow`, `venom_arrow`, `skyfall_volley` |
+| Mage | `pyre_cataclysm` | `cinder_bolt`, `frost_shard`, `voltaic_arc`, `flame_nova` | `glacial_bloom`, `creeping_blight` |
+| Warrior | `sundering_arc` | `bramble_sweep`, `stone_eruption` | `skyward_rend`, `cleaving_wave`, `wheeling_blade`, `thornline_eruption` |
+
+Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. An evolution (R-10.12) belongs to the class of its ability ingredient. `bulwark_tide` and `verdant_maw` belong to no class and are retired from the creature records (D-469). R-10.15's `MVP_STANDARD_ABILITY_COUNT` counts the existing catalogue and is not raised by the new records.
+
+**R-21.2 — Dash styles.** The dash input (R-3.8) runs the class's dash style, a registry key: `dash` (Archer, R-3.8 unchanged), `blink` (Mage, R-21.3), `leap` (Warrior, R-21.4). Every style spends and recharges charges by R-3.9 and R-3.16, is blocked by `STUNNED` and `FROZEN`, and fixes its direction at its first tick (R-3.15).
+
+**R-21.3 — Blink.** On its first tick the player moves up to `DASH_DISTANCE_M` along the dash direction in one swept move (R-2.9), stopping at the first solid contact, and keeps its vertical velocity. The player is invulnerable (R-7.5) for `BLINK_IFRAME_S` from that tick. The move takes one tick; the next dash can start on the following tick if a charge remains.
+
+**R-21.4 — Leap.** The player travels `LEAP_DISTANCE_M` along the dash direction at constant horizontal speed over `LEAP_DURATION_S`, swept against solids like a dash; gravity is suspended and the vertical velocity is held as R-3.17 holds it for an airborne dash. The player is invulnerable for the whole leap. On the last tick of the leap (or the tick it stops at a solid) a slam resolves: one Physical instance of `LEAP_SLAM_DAMAGE` to every enemy whose capsule meets a circle of `LEAP_SLAM_RADIUS_M` at the player (R-5.13), area-flagged (R-20.4), crit-eligible, with knockback `LEAP_SLAM_KNOCKBACK_MPS` (R-3.12). The slam's base damage passes through the player's pools like an ability's (R-6.2).
+
+**R-21.5 — Evasion.** A damage instance whose defender is the player and that comes from an enemy attack or projectile (not a status tick, not a hazard tick) rolls once against `evadeChance`, clamped to `[0, EVADE_CHANCE_CAP]`, from `STREAM_COMBAT` before step 1 (R-6.1). On success the instance is discarded as R-7.5 discards one, and the sim emits `DamageEvaded` (`02` §8.2) instead of `DamageDealt`. No draw is made while `evadeChance` is 0, so a run with no evasion keeps its stream sequence.
+
+**R-21.6 — Bounce.** A projectile with `bounceCount > 0` that hits a unit and would despawn (pierce exhausted, R-5.11) instead retargets to the nearest living enemy within `BOUNCE_RANGE_M` of the hit point that it has not hit (lowest id on ties, R-5.6), turns its velocity toward that enemy's capsule centre at unchanged speed, spends one bounce, and multiplies its base damage by `BOUNCE_DAMAGE_FALLOFF` for each later hit. With no candidate it despawns. Its hit set (R-18.1) persists across bounces. This resolves `04` Deferred 4.
+
+**R-21.7 — Returning projectiles.** Motion key `returning` (appended to the R-5.8 family). The projectile flies straight to `range` from its origin, then turns and flies toward the player's current capsule centre at the same speed, steering fully each tick, and despawns within `RETURN_CATCH_RADIUS_M` of the player or at `DEFAULT_PROJECTILE_MAX_LIFETIME_S`. Its hit set is cleared once, at the turn, so a unit may be hit once on each leg. Pierce does not apply: a returning projectile never despawns on a unit hit.
+
+**R-21.8 — Ground line.** Delivery key `ground_line`. On fire it places `lineCount` circles of `radiusM` along the aim direction (R-14.7), the `i`-th (0-based) centred at `(i + 1) × lineSpacingM` from the player and resolving `i × lineStepS` after the fire tick; each deals one instance to every enemy it meets (R-5.13), area-flagged. The line stops at the first circle whose centre lies outside the region bounds or inside an obstacle (R-2.2); later circles are not placed. Pending circles live in the ability-zone store and are hashed with it.
+
+**R-21.9 — Self buff.** Delivery key `self_buff`. On fire it adds the record's `buffEntries` (stat key, `pct` or `flat`, value) to the player's in-run pools for `buffDurationS`, as R-19.7's Dawn Blessing adds its entries (recomputed at start and at end). A second fire while it is active restarts the duration and does not stack.
+
+**R-21.10 — Contagion.** A status application may carry `contagion: true`. When an enemy that carries at least one instance of that status from a contagious application dies, up to `CONTAGION_MAX_TARGETS` nearest living enemies within `CONTAGION_RADIUS_M` (ascending distance, lowest id on ties) each receive one new instance of that status with the dead enemy's largest `sourcePostMitDamage` among those instances, a fresh base duration, and `contagion: true`. The spread is queued to the next tick (R-5.14, R-18.6) and obeys the target's stacking rules (R-8.4).
+
+**R-21.11 — Kit catalogue.** Every number of the new records is here; the content records carry the same values at their definition site. Interval or cooldown in seconds; damage per instance; range and radius in metres. Upgrade tracks follow `04` §6's shape (L2 damage ×1.2, L3 the record's signature field, L4 a second signature step, L5 damage ×1.35), named per record in `04` §15.
+
+| Id | Display name | Class | Delivery / motion | Element | Trigger | Damage | Range / radius | Other |
+|---|---|---|---|---|---|---|---|---|
+| `swiftshot` | Swiftshot | Archer | `projectile` / `straight` | Physical | interval 0.70 | 9 | 18 / — | speed 30 m/s, `nearest` |
+| `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.30 | 7 | 15 / — | speed 14 m/s, Burn 0.20 |
+| `cleave` | Cleave | Warrior | `melee_arc` | Physical | interval 1.00 | 16 | 2.8 / — | `angleDeg` 150, knockback 2 |
+| `rime_arrow` | Rime Arrow | Archer | `projectile` / `straight` | Water | interval 1.40 | 11 | 18 / — | Freeze 0.20, Slow 0.50 |
+| `ember_arrow` | Cinderfletch Arrow | Archer | `projectile` / `straight` | Fire | interval 1.40 | 11 | 18 / — | Burn 0.45 |
+| `storm_arrow` | Stormfletch Arrow | Archer | `projectile` / `straight` | Lightning | interval 1.60 | 10 | 18 / — | Shock 0.35, `bounceCount` 3 |
+| `venom_arrow` | Blightfletch Arrow | Archer | `projectile` / `straight` | Earth | interval 1.50 | 8 | 18 / — | Poison 0.60 |
+| `skyfall_volley` | Skyfall Volley | Archer | `ground_zone`, `ground_targeted` | Physical | cooldown 7.0 | 6 per tick | 16 / 4.5 | area 1.5 s, tick 0.25 s |
+| `quickening_gale` | Quickening Gale | Archer | `self_buff` | — | manual (R-5.15) | — | — | 6 s: `basicAttackSpeedPct` +0.60, `moveSpeedPct` +0.15, `evadeChance` +0.15 |
+| `glacial_bloom` | Glacial Bloom | Mage | `ground_zone`, `ground_targeted` | Water | cooldown 9.0 | 14 per tick | 15 / 5.0 | area 2.0 s, tick 0.5 s, Freeze 0.25, Slow 0.80 |
+| `creeping_blight` | Creeping Blight | Mage | `projectile` / `homing` | Earth | interval 1.80 | 8 | 15 / — | Poison 1.0, `contagion` |
+| `skyward_rend` | Skyward Rend | Warrior | `melee_arc` | Physical | cooldown 4.0 | 12 × 4 hits | 3.0 / — | `angleDeg` 120, hit interval 0.12 s, knockback 3 |
+| `cleaving_wave` | Cleaving Wave | Warrior | `projectile` / `straight` | Physical | cooldown 3.5 | 22 | 14 / — | speed 20 m/s, 3 projectiles (R-5.10), pierce 4 |
+| `wheeling_blade` | Wheeling Blade | Warrior | `projectile` / `returning` | Physical | cooldown 3.0 | 15 | 10 / — | speed 16 m/s |
+| `thornline_eruption` | Thornline Eruption | Warrior | `ground_line` | Earth | cooldown 6.0 | 20 | — / 1.6 | `lineCount` 6, `lineSpacingM` 2.0, `lineStepS` 0.08, Slow 0.30 |
+| `sundering_arc` | Sundering Arc | Warrior | `aoe_burst`, cone | Physical | manual (R-5.15) | 120 | — / 8.0 | `angleDeg` 140, stun 0.50, knockback 6 |
+| `windstep` (passive upgrade) | Windstep | Archer | — | — | — | — | — | `evadeChance` +0.03 per level, 5 levels |
+
+**R-21.12 — Class-gated offers.** An upgrade record may carry `classIds`. An upgrade whose `classIds` is present and does not contain the run's class is ineligible (R-10.6); a record with no `classIds` is offered to every class. Every `NewAbility` record carries `classIds` (R-21.1); attributes, the existing passives and specials carry none, `windstep` carries `["archer"]`.
+
+**R-21.13 — Constants of this section.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `BLINK_IFRAME_S` | 0.15 | s | R-21.3 |
+| `LEAP_DISTANCE_M` | 7.0 | m | R-21.4 |
+| `LEAP_DURATION_S` | 0.40 | s | R-21.4 |
+| `LEAP_SLAM_RADIUS_M` | 3.0 | m | R-21.4 |
+| `LEAP_SLAM_DAMAGE` | 30 | damage | R-21.4 |
+| `LEAP_SLAM_KNOCKBACK_MPS` | 4.0 | m/s | R-21.4 |
+| `EVADE_CHANCE_CAP` | 0.50 | chance | R-21.5 |
+| `BOUNCE_RANGE_M` | 6.0 | m | R-21.6 |
+| `BOUNCE_DAMAGE_FALLOFF` | 0.85 | × per bounce | R-21.6 |
+| `RETURN_CATCH_RADIUS_M` | 0.8 | m | R-21.7 |
+| `CONTAGION_RADIUS_M` | 5.0 | m | R-21.10 |
+| `CONTAGION_MAX_TARGETS` | 3 | count | R-21.10 |
+| `CLASS_POOL_MIN_ABILITIES` | 6 | count | R-21.1 |
+
+---
+
+## 22. Class skill tree
+
+**Status: designed for P4, not built.** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
+
+**R-22.1 — Tree shape.** Each class has one tree (`SkillTreeDef`): one free start node, `TREE_SMALL_NODES` small nodes, `TREE_NOTABLE_NODES` notables and `TREE_KEYSTONE_NODES` keystones. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every keystone at a shortest-path distance of at least `TREE_KEYSTONE_MIN_DEPTH` from it, naming the tree file, the node and this rule.
+
+**R-22.2 — Allocation.** The start node is always allocated. Another node may be allocated only when it links to an allocated node. A class holds at most `TREE_POINTS_MAX` allocated nodes besides the start node, so a tree cannot be completed and allocation is a choice. Allocation happens only at camp, never during a run.
+
+**R-22.3 — Cost.** Allocating a node of kind `k` when the class already holds `n` allocated nodes (start excluded) costs `TREE_KIND_MULT[k] × (TREE_COST_BASE + TREE_COST_STEP × n)` Essence, paid from the account balance (D1). The purchase fails with no change when the balance is short.
+
+**R-22.4 — Respec.** At camp the player may reset one class's tree. Every node but the start node is cleared and `floor(TREE_RESPEC_REFUND_PCT × spent)` Essence is returned, where `spent` is the Essence that class's allocations cost. Single nodes are not refunded.
+
+**R-22.5 — Stat budget weights.** A *budget point* (BP) is the unit node and gear stats are sized in. One BP of each stat key is:
+
+| Stat key | 1 BP = | Stat key | 1 BP = |
+|---|---|---|---|
+| `damagePct` | 0.01 | `skillCooldownPct` | 0.006 |
+| `maxHealthPct` | 0.015 | `areaDamagePct` | 0.012 |
+| `maxHealthFlat` | 2 HP | `elementPct` (one element) | 0.015 |
+| `moveSpeedPct` | 0.005 | `damageReduction` | 0.003 |
+| `critChance` | 0.004 | `healthRegenPerSecond` | 0.1 HP/s |
+| `critMultiplier` | 0.02 | `pickupRadiusPct` | 0.02 |
+| `basicAttackDamagePct` | 0.015 | `evadeChance` | 0.003 |
+| `basicAttackSpeedPct` | 0.0075 | `dashRechargePct` | 0.008 |
+
+A stat key not in this table cannot appear on a node or an item.
+
+**R-22.6 — Node budgets.** A small node carries one stat entry of `TREE_SMALL_NODE_BP`; a notable carries up to three entries summing to `TREE_NOTABLE_BP`; a keystone carries one keystone effect (R-22.7) and no budget. The validator checks each node's sum against R-22.5 within `TREE_BUDGET_TOLERANCE`.
+
+**R-22.7 — Keystones.** Keystone effects are registry keys. Two per class:
+
+| Class | Keystone id | Display name | Effect |
+|---|---|---|---|
+| Archer | `hair_trigger` | Hair Trigger | `basicAttackSpeedPct` +0.40, `basicAttackDamagePct` −0.20 |
+| Archer | `scattershot` | Scattershot | basic attack `projectileCount` +2 (R-5.10), `basicAttackDamagePct` −0.30, `areaDamagePct` +0.25 |
+| Mage | `overcharge` | Overcharge | `areaDamagePct` +0.30, `skillCooldownPct` −0.15 |
+| Mage | `lingering_hex` | Lingering Hex | durations of statuses the player applies × `KEYSTONE_HEX_DURATION_MULT`, `damagePct` −0.10 |
+| Warrior | `bloodrush` | Bloodrush | `basicAttackSpeedPct` +0.25, `damageReduction` −0.10 |
+| Warrior | `bulwark_stance` | Bulwark Stance | `damageReduction` +0.10, `maxHealthPct` +0.20, `moveSpeedPct` −0.10 |
+
+**R-22.8 — The permanent-build term.** At run start the allocated nodes of the run's class and the equipped gear (R-23.15) are folded into one frozen run constant, `RunConfig.buildEntries` (stat entries) plus `RunConfig.keystones` (effect ids). Each entry joins the in-run pool of its stat (R-6.2) as a run-start entry, like a class entry (R-20.3). Per stat key, the sum of the tree and gear `pct` and chance entries is clamped to `[PERMANENT_BUILD_PCT_MIN, PERMANENT_BUILD_PCT_MAX]`, chance keys (`critChance`, `evadeChance`) to `[0, PERMANENT_BUILD_CHANCE_MAX]`, before it joins the pool. R-15.9 still caps the laboratory's meta term alone (D-465). Both fields are hashed run constants (R-16.5), folded only when non-empty, as `metaStats` is (R-15.13), so a run with an empty tree and no gear keeps its hash.
+
+**R-22.9 — Constants of this section.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `TREE_SMALL_NODES` | 30 | count per class | R-22.1 |
+| `TREE_NOTABLE_NODES` | 8 | count per class | R-22.1 |
+| `TREE_KEYSTONE_NODES` | 2 | count per class | R-22.1 |
+| `TREE_KEYSTONE_MIN_DEPTH` | 6 | links | R-22.1 |
+| `TREE_POINTS_MAX` | 24 | nodes | R-22.2 |
+| `TREE_COST_BASE` | 30 | Essence | R-22.3 |
+| `TREE_COST_STEP` | 10 | Essence per node held | R-22.3 |
+| `TREE_KIND_MULT` small / notable / keystone | 1 / 2 / 3 | × | R-22.3 |
+| `TREE_RESPEC_REFUND_PCT` | 1.0 | fraction | R-22.4 |
+| `TREE_SMALL_NODE_BP` | 4 | BP | R-22.6 |
+| `TREE_NOTABLE_BP` | 12 | BP | R-22.6 |
+| `TREE_BUDGET_TOLERANCE` | 0.01 | BP | R-22.6 |
+| `KEYSTONE_HEX_DURATION_MULT` | 1.5 | × | R-22.7 |
+| `PERMANENT_BUILD_PCT_MIN` | −0.50 | fraction | R-22.8 |
+| `PERMANENT_BUILD_PCT_MAX` | 1.00 | fraction | R-22.8 |
+| `PERMANENT_BUILD_CHANCE_MAX` | 0.30 | chance | R-22.8 |
+
+---
+
+## 23. Equipment, materials and loot
+
+**Status: designed for P4, not built.** Gear and materials persist across runs in a saved inventory, equipped and upgraded at camp (owner decision (c), D-460). The base items, affix pool and names are content (`20-equipment.md`).
+
+**R-23.1 — Slots.** Universal slots, open to every class: `gloves`, `earring`, `necklace`. Class slots, open only to items of that class: `weapon`, `hat`, `top`, `pants` for the Archer and the Warrior; `weapon`, `hat`, `robe` for the Mage, whose robe fills the top and the pants together. One item per slot. Each class has its own equipped set; the inventory is shared by the account.
+
+**R-23.2 — Gear rarity.** Four tiers, for every slot: `common`, `rare`, `epic`, `ultimate` (displayed Common, Rare, Epic, Ultimate). They are not R-10.2's upgrade rarities.
+
+**R-23.3 — Weapon types.** Archer: `bow`. Mage: `staff`. Warrior: `axe` or `greatsword`. A weapon type adds fixed basic-attack modifiers, as run-start entries outside the R-22.8 clamp:
+
+| Type | `basicAttackSpeedPct` | `basicAttackDamagePct` | basic-attack `angleDeg` |
+|---|---|---|---|
+| `bow`, `staff` | 0 | 0 | — |
+| `axe` | `AXE_SPEED_PCT` | `AXE_DAMAGE_PCT` | unchanged |
+| `greatsword` | `GREATSWORD_SPEED_PCT` | `GREATSWORD_DAMAGE_PCT` | `+ GREATSWORD_ARC_ADD_DEG` |
+
+With no weapon equipped the class's default type applies (`bow`, `staff`, `axe`).
+
+**R-23.4 — Item stats.** An item has one implicit stat fixed by its slot (`20-equipment.md` §3) and `GEAR_AFFIX_COUNT[rarity]` affixes. Its budget is `GEAR_RARITY_BP[rarity] × GEAR_SLOT_MULT[slot] × (1 + GEAR_UPGRADE_BP_PCT × upgradeLevel)` BP (R-22.5). The implicit takes `GEAR_IMPLICIT_SHARE` of it; the affixes split the rest equally, each scaled by its own roll quality `q`. A stat value is `BP share × q × weight` (R-22.5), recomputed whenever the level changes, so an upgrade scales every line.
+
+**R-23.5 — Affix roll.** At drop, affixes are drawn without replacement from the slot's affix list (`20-equipment.md` §4), excluding the implicit's stat, by uniform draws from `STREAM_GEAR` over the list in ascending affix id. Each affix then draws `q = GEAR_AFFIX_ROLL_MIN + (1 − GEAR_AFFIX_ROLL_MIN) × u`. The item stores its affix ids and `q` values; they never change after the drop.
+
+**R-23.6 — Upgrades.** An item's `upgradeLevel` runs from 0 to `GEAR_UPGRADE_MAX[rarity]`. Raising it from `L` to `L + 1` costs `UPGRADE_SHARD_BASE + UPGRADE_SHARD_STEP × L` Ember Shards, `max(0, L − UPGRADE_CORE_FROM_LEVEL + 1)` Aether Cores and `UPGRADE_ESSENCE_BASE × (L + 1) × GEAR_RARITY_COST_MULT[rarity]` Essence. An upgrade always succeeds and never destroys or downgrades an item. It happens only at camp.
+
+**R-23.7 — Salvage.** At camp an unequipped item may be salvaged. It returns `GEAR_SALVAGE_SHARDS[rarity]` shards and `GEAR_SALVAGE_CORES[rarity]` cores, plus `floor(SALVAGE_UPGRADE_REFUND_PCT × x)` of each material `x` spent on its upgrades. No Essence is returned.
+
+**R-23.8 — Inventory.** At most `INVENTORY_CAPACITY` unequipped items; equipped items do not count. Each material is a count capped at `MATERIAL_STACK_MAX`; excess is discarded. When a settle would exceed the capacity, the overflow is salvaged by R-23.7 at once, lowest rarity first, then latest drop first, and the results screen lists each salvaged item (`08` §16).
+
+**R-23.9 — Loot sources.** Rolls use `STREAM_GEAR` (R-23.13) in the order listed.
+
+| Source | When | Gear | Ember Shards | Aether Cores |
+|---|---|---|---|---|
+| Round clear | R-19.2 step 2, after `RoundCleared` | one item with chance `ROUND_GEAR_CHANCE` | `ROUND_SHARDS_BASE + floor(roundIndex / ROUND_SHARDS_EVERY)` | one with chance `min(ROUND_CORE_CHANCE_BASE + ROUND_CORE_CHANCE_STEP × roundIndex, ROUND_CORE_CHANCE_MAX)` |
+| Elite death | the reward step (R-5.14 step 4) | one item with chance `ELITE_GEAR_CHANCE` | `ELITE_SHARDS` | — |
+| Guardian or a Survival boss death | the reward step | `GUARDIAN_GEAR_COUNT` items, rarity at least `rare` | — | `GUARDIAN_CORES` |
+| Final boss death | the reward step | `FINAL_BOSS_GEAR_COUNT` items, rarity at least `epic` | — | `FINAL_BOSS_CORES` |
+
+Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_MULT[setting]` (clamped to 1) and each material quantity by `LOOT_QTY_MULT[setting]`, floored.
+
+**R-23.10 — Rarity draw.** Base weights `GEAR_RARITY_WEIGHT` common / rare / epic / ultimate. Every non-common weight is multiplied by `min(1 + GEAR_RARITY_ROUND_STEP × (roundIndex − 1), GEAR_RARITY_ROUND_MULT_MAX)` and by `GEAR_RARITY_DIFFICULTY_MULT[setting]`. One `u` from `STREAM_GEAR` walks the tiers in the order common, rare, epic, ultimate (R-16.4). A rarity floor raises a lower result to the floor.
+
+**R-23.11 — Slot and base draw.** One uniform draw picks the slot from the run class's slots in R-23.1's order (class slots, then universal). A Warrior weapon draws its type, `axe` or `greatsword`, uniformly. Each (slot, class, type) has exactly one base item (`20-equipment.md` §2), so the base follows. Every drop is for the run's class or a universal slot.
+
+**R-23.12 — Loot pickups.** A drop spawns a loot pickup on `LAYER_PICKUP`: at the dead unit's position, or for round-clear loot at the player's position offset by `LOOT_SCATTER_RADIUS_M` at an angle `2π × u` (R-16.6). One pickup holds one item or one material kind with its quantity. Pickups are collected by R-9.2's radius and pulled by R-9.4's magnet like orbs. At most `LOOT_PICKUP_LIVE_MAX` are live; spawning past the cap collects the oldest at once. Every live loot pickup is collected at each round clear (before that round's own drops spawn) and when the player enters a portal (R-13). A pickup still on the ground when the player dies is lost.
+
+**R-23.13 — `STREAM_GEAR`.** Stream index 6, appended after `STREAM_EVENT`, so `RNG_STREAM_COUNT` becomes 7 (R-16.1's amendment). Its one consumer is the loot system: every chance, rarity, slot, type, affix, quality and scatter draw of R-23.5 and R-23.9–R-23.12. Nothing else draws from it, and the loot system draws from no other gameplay stream (R-16.2).
+
+**R-23.14 — Run loot ledger.** Collected loot accumulates in `world.loot` (items with their rolls, material counts), hashed (R-16.5). It is credited to the inventory once, in the settle transaction at `RUN_RESULTS` (R-18.8), on every outcome, including failure and abandonment (R-15.10's spirit), on the same account lane as Essence: an unconverted guest run credits none of it (`12` §8.1.2).
+
+**R-23.15 — Gear in a run.** The items equipped by the run's class at launch are read once into `RunConfig.buildEntries` (R-22.8) with their implicit and affix values at their current level, and the weapon type into `RunConfig.weaponType` (R-23.3). Gear cannot change during a run.
+
+**R-23.16 — Constants of this section.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `AXE_SPEED_PCT` / `AXE_DAMAGE_PCT` | 0.08 / −0.10 | fraction | R-23.3 |
+| `GREATSWORD_SPEED_PCT` / `GREATSWORD_DAMAGE_PCT` | −0.12 / 0.15 | fraction | R-23.3 |
+| `GREATSWORD_ARC_ADD_DEG` | 30 | degrees | R-23.3 |
+| `GEAR_AFFIX_COUNT` common / rare / epic / ultimate | 1 / 2 / 3 / 4 | count | R-23.4 |
+| `GEAR_RARITY_BP` common / rare / epic / ultimate | 6 / 10 / 15 / 22 | BP | R-23.4 |
+| `GEAR_SLOT_MULT` weapon / robe / other | 1.5 / 2.0 / 1.0 | × | R-23.4 |
+| `GEAR_UPGRADE_BP_PCT` | 0.08 | fraction per level | R-23.4 |
+| `GEAR_IMPLICIT_SHARE` | 0.40 | fraction | R-23.4 |
+| `GEAR_AFFIX_ROLL_MIN` | 0.80 | fraction | R-23.5 |
+| `GEAR_UPGRADE_MAX` common / rare / epic / ultimate | 4 / 6 / 8 / 10 | level | R-23.6 |
+| `UPGRADE_SHARD_BASE` | 3 | shards | R-23.6 |
+| `UPGRADE_SHARD_STEP` | 2 | shards per level | R-23.6 |
+| `UPGRADE_CORE_FROM_LEVEL` | 5 | level | R-23.6 |
+| `UPGRADE_ESSENCE_BASE` | 20 | Essence | R-23.6 |
+| `GEAR_RARITY_COST_MULT` common / rare / epic / ultimate | 1 / 1.5 / 2 / 3 | × | R-23.6 |
+| `GEAR_SALVAGE_SHARDS` common / rare / epic / ultimate | 2 / 5 / 10 / 20 | shards | R-23.7 |
+| `GEAR_SALVAGE_CORES` common / rare / epic / ultimate | 0 / 0 / 1 / 3 | cores | R-23.7 |
+| `SALVAGE_UPGRADE_REFUND_PCT` | 0.5 | fraction | R-23.7 |
+| `INVENTORY_CAPACITY` | 60 | items | R-23.8 |
+| `MATERIAL_STACK_MAX` | 99999 | count | R-23.8 |
+| `ROUND_GEAR_CHANCE` | 0.30 | chance | R-23.9 |
+| `ROUND_SHARDS_BASE` | 2 | shards | R-23.9 |
+| `ROUND_SHARDS_EVERY` | 2 | rounds | R-23.9 |
+| `ROUND_CORE_CHANCE_BASE` / `_STEP` / `_MAX` | 0.04 / 0.01 / 0.25 | chance | R-23.9 |
+| `ELITE_GEAR_CHANCE` | 0.08 | chance | R-23.9 |
+| `ELITE_SHARDS` | 1 | shards | R-23.9 |
+| `GUARDIAN_GEAR_COUNT` / `GUARDIAN_CORES` | 1 / 1 | count | R-23.9 |
+| `FINAL_BOSS_GEAR_COUNT` / `FINAL_BOSS_CORES` | 2 / 3 | count | R-23.9 |
+| `LOOT_GEAR_CHANCE_MULT` easy / normal / hard | 0.8 / 1.0 / 1.25 | × | R-23.9 |
+| `LOOT_QTY_MULT` easy / normal / hard | 0.75 / 1.0 / 1.5 | × | R-23.9 |
+| `GEAR_RARITY_WEIGHT` common / rare / epic / ultimate | 60 / 28 / 10 / 2 | weight | R-23.10 |
+| `GEAR_RARITY_ROUND_STEP` | 0.04 | per round | R-23.10 |
+| `GEAR_RARITY_ROUND_MULT_MAX` | 2.0 | × | R-23.10 |
+| `GEAR_RARITY_DIFFICULTY_MULT` easy / normal / hard | 0.8 / 1.0 / 1.4 | × | R-23.10 |
+| `LOOT_SCATTER_RADIUS_M` | 1.5 | m | R-23.12 |
+| `LOOT_PICKUP_LIVE_MAX` | 24 | pickups | R-23.12 |
+
+---
+
+## 24. Combat feedback and drop presentation
+
+**Status: designed for P4, not built.** Presentation only (`09` §15): nothing here reads or writes sim state, draws from a sim stream, or changes the hash. Every effect is pooled and capped; `13`'s damage-number cap and overflow policy (`13` §3 row 8, §5.5) stand unchanged.
+
+**R-24.1 — Normal damage numbers.** One number per `DamageDealt` on an enemy, at the target's head, glyph height `DMG_NUM_HEIGHT_M`, rising `DMG_NUM_RISE_M` over `DMG_NUM_LIFETIME_S` and fading over the last `DMG_NUM_FADE_FRACTION` of it, tinted by element (`09` §10.8). A lateral offset of up to `DMG_NUM_JITTER_M` is derived from the target's index and the tick, not from any random stream. `09` §7.2's aggregation applies.
+
+**R-24.2 — Critical numbers.** A number whose `wasCrit` is true is drawn at `DMG_NUM_CRIT_SCALE` × the normal height in the crit colour (`R-24.7`), with a `!` glyph, an outline `DMG_NUM_CRIT_OUTLINE_PX` thicker, a pop that overshoots to `DMG_NUM_CRIT_POP_SCALE` × its size over `DMG_NUM_CRIT_POP_S` and settles, and a lifetime of `DMG_NUM_CRIT_LIFETIME_S`. It is never aggregated. The target gets a crit burst (`09` §7.3) of `CRIT_BURST_S`. The difference survives colour blindness: size, the `!` glyph and the pop all differ.
+
+**R-24.3 — Player-side numbers.** Damage the player takes shows above the player in the hurt colour at `DMG_NUM_PLAYER_SCALE`; an evaded hit (`DamageEvaded`, R-21.5) shows the word `EVADE` in the same style. Both obey the same cap.
+
+**R-24.4 — Number format.** Below 1,000 a number is `round(amount)` (R-6.8); from 1,000 it is one decimal and `k` (`12.3k`); from 1,000,000 one decimal and `m`.
+
+**R-24.5 — XP orb tiers.** An orb is drawn by its value at spawn (R-9.1): below `XP_ORB_TIER_MEDIUM` small, below `XP_ORB_TIER_LARGE` medium, else large, at scales `XP_ORB_SCALE` small / medium / large and the three XP orb colours (`R-24.7`). Size and colour change together. The collection radius stays R-9.2's for every tier.
+
+**R-24.6 — Essence motes.** Each `EssenceBanked` with a world position (`02` §8.2) spawns a mote that arcs from that position to the player over `ESSENCE_MOTE_FLIGHT_S` and disappears. It is the picture of an award already banked (R-9.3), not a pickup: it cannot be missed (D-463). Its size tier follows the amount: below `ESSENCE_MOTE_TIER_MEDIUM` small, below `ESSENCE_MOTE_TIER_LARGE` medium, else large with a sparkle trail. At most `ESSENCE_MOTE_LIVE_MAX` are live; past it the newest is dropped and counted.
+
+**R-24.7 — Drop colours and beams.** Loot pickups (R-23.12) glow in their rarity colour and carry a vertical light beam of their rarity's height; materials have their own shape and colour. Every tier differs in shape or beam height as well as colour (`08` §12).
+
+| Drop | Colour token | Hex | Beam height | Shape |
+|---|---|---|---|---|
+| Gear, common | `drop.common` | `#E8E4DA` | 0 m (no beam) | item silhouette |
+| Gear, rare | `drop.rare` | `#4DA3FF` | `DROP_BEAM_RARE_M` | item silhouette |
+| Gear, epic | `drop.epic` | `#B45CFF` | `DROP_BEAM_EPIC_M` | item silhouette, slow pulse |
+| Gear, ultimate | `drop.ultimate` | `#FFB21E` | `DROP_BEAM_ULTIMATE_M` | item silhouette, fast pulse and ground ring |
+| Ember Shard | `drop.shard` | `#3FD6C4` | 0 m | small crystal |
+| Aether Core | `drop.core` | `#E05BB5` | 0 m | large crystal |
+| XP orb small / medium / large | `xp.small` / `xp.medium` / `xp.large` | `#7FE3FF` / `#4CF08A` / `#C07BFF` | 0 m | sphere |
+| Essence mote | `essence` | `#FFD54A` | 0 m | coin-star |
+| Crit number | `dmg.crit` | `#FFC23A` | — | — |
+| Player-hurt number | `dmg.hurt` | `#FF5A4E` | — | — |
+
+**R-24.8 — Constants of this section.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `DMG_NUM_HEIGHT_M` | 0.45 | m | R-24.1 |
+| `DMG_NUM_RISE_M` | 0.9 | m | R-24.1 |
+| `DMG_NUM_LIFETIME_S` | 0.75 | s | R-24.1 |
+| `DMG_NUM_FADE_FRACTION` | 0.4 | fraction | R-24.1 |
+| `DMG_NUM_JITTER_M` | 0.3 | m | R-24.1 |
+| `DMG_NUM_CRIT_SCALE` | 1.7 | × | R-24.2 |
+| `DMG_NUM_CRIT_OUTLINE_PX` | 2 | px | R-24.2 |
+| `DMG_NUM_CRIT_POP_SCALE` | 1.3 | × | R-24.2 |
+| `DMG_NUM_CRIT_POP_S` | 0.08 | s | R-24.2 |
+| `DMG_NUM_CRIT_LIFETIME_S` | 0.95 | s | R-24.2 |
+| `CRIT_BURST_S` | 0.12 | s | R-24.2 |
+| `DMG_NUM_PLAYER_SCALE` | 0.9 | × | R-24.3 |
+| `XP_ORB_TIER_MEDIUM` / `XP_ORB_TIER_LARGE` | 5 / 25 | XP | R-24.5 |
+| `XP_ORB_SCALE` small / medium / large | 1.0 / 1.35 / 1.8 | × | R-24.5 |
+| `ESSENCE_MOTE_FLIGHT_S` | 0.5 | s | R-24.6 |
+| `ESSENCE_MOTE_TIER_MEDIUM` / `_LARGE` | 3 / 15 | Essence | R-24.6 |
+| `ESSENCE_MOTE_LIVE_MAX` | 32 | motes | R-24.6 |
+| `DROP_BEAM_RARE_M` / `_EPIC_M` / `_ULTIMATE_M` | 1.5 / 3.0 / 5.0 | m | R-24.7 |
 
 ## Deferred (needs a decision)
 

@@ -1365,6 +1365,59 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 
 ---
 
+## 20. Classes, the skill tree and gear in the meta loop (P4)
+
+**Status:** designed for P4 (`15-roadmap.md` §13), not built. Numbers are `01` §20–§23's.
+
+### 20.1 The two new durable things
+
+The owner added two durable progressions (D-460): the per-class skill tree (`21-skill-tree.md`) and
+the gear inventory with its materials (`20-equipment.md`). Both are **account-durable** (§1.1),
+in the profile record (`12` §16), not in the per-character tier (§16): the inventory is shared by
+every class, and a tree is keyed by class inside one account-wide domain. Neither is run state:
+a run reads them once, frozen, at launch (R-22.8, R-23.15), and credits loot once, at settle
+(R-23.14).
+
+### 20.2 Currency: "gold" is Essence
+
+The owner's word "gold" names Essence. No second currency is added (D-463). Essence already pays
+for every durable purchase, is earned by every kill and every mode, and has one ledger, one balance
+chip and one settle path (§7, §8). A second soft currency would split those, and each sink would
+need its own balance, its own save field and its own exchange story. The sinks after P4:
+
+| Sink | Spends | Rule |
+|---|---|---|
+| Laboratory (§9) | Essence | R-15.5 |
+| Skill tree | Essence | R-22.3 |
+| Gear upgrade | Essence, Ember Shards, Aether Cores | R-23.6 |
+
+Materials are not a currency: they are counts in the inventory domain, earned only from loot and
+salvage and spent only on upgrades. What the player sees as "gold on the ground" is the Essence mote
+(R-24.6): the picture of an award banked at the kill (R-9.3), which cannot be missed.
+
+### 20.3 The settle
+
+The settle transaction (§8.3, R-18.8) gains one step: append the run's loot ledger to the inventory
+and add its materials (R-23.14), then apply R-23.8's overflow salvage. The step runs in the same
+transaction as the Essence credit, so a run's Essence and loot land together or not at all.
+`RunResult` (§6) gains `lootCollected` (items and material counts) and `lootSalvaged` (the overflow,
+for the results screen, `08` §16.4). Guest runs follow §8.1.2 of `12` unchanged: the loot is an
+account-lane credit.
+
+### 20.4 Interaction with the laboratory cap
+
+R-15.9 caps the laboratory's meta term and nothing else. The tree and gear form the permanent-build
+term with their own clamp (R-22.8, D-465). The three layers stack in this order on a scaled stat:
+`(class base and run-start entries + in-run entries, one pool) × (1 + m_stat)`. The tree and gear
+entries are inside the one pool, so they add to in-run upgrades and do not multiply them.
+
+### 20.5 Statistics and unlocks
+
+No statistic is added; `R-15.1`'s list is unchanged. Unlock requirements (R-15.7) are unchanged:
+the class follows the creature.
+
+---
+
 ## Deferred (needs a decision)
 
 Each item below is a value or shape this document had to fix where the rulebook was silent; the doc uses the minimal default noted inline, and each is recorded here.

@@ -1173,6 +1173,14 @@
 - **Not built (proposals):** brief §8.3's "increased enemy damage", "increased enemy density", "restricted abilities" and "time-limited boss encounters" need hooks in `sim/spawn`, `sim/abilities` and `sim/boss`, which are outside this change's scope. A "bounce" modifier was also left out: a render-only bounce needs an animator change the scope did not grant, and a sim bounce changes knockback rules.
 - **Reversal:** delete `content/challenges`, the optional fields and their hooks, and restore R-1.3's original sentence and `08`'s two rows.
 
+## D-453 — The `verdant_maw` guardian taunt: reach, duration and priority, movement only
+
+- **Date:** 2026-11-15 (coordinator, under the owner's instruction to build the open gameplay items; **owner to confirm**).
+- **Decision:** a taunting summon is one whose ability record carries a cleave (a `summon` block with a positive `baseDamage` and `radiusM`; today only `verdant_maw`). Its taunt reach is the record's cleave `radiusM`, and it lasts for the summon's life (`summon.lifetimeS`, `R-5.16`): a summon that has expired is no longer in the `Summon` store. An enemy within that reach is drawn to the summon instead of the player. Priority: the nearest taunting summon in reach wins; equal distances break by ascending entity index (`R-2.11`). An enemy in no summon's reach chases the player. The taunt pulls enemy movement only (aggro distance and the behaviour module's target): attacks still target the player alone, and enemies cannot damage the guardian.
+- **State:** built. `EnemyAISystem` sets each enemy's think target from `sim/ai/taunt` before its think; `EnemyAttackSystem` is unchanged and measures range to the player. `tests/unit/ai/taunt-movement.test.ts` fails if the hook is removed and shows an enemy outside the reach still chasing the player. `04` §3.2's ultimates table and the `verdant_maw` record's header say the same.
+- **Why:** `04` §3.2 says the guardian "taunts and cleaves" and gives no number, and no rule gives a taunt's reach, duration or priority (D-273, D-280). Reusing the record's own cleave radius and the summon's lifetime adds no new value, so it is the smallest reversible option. No rule gives the guardian health, so letting enemies attack it would need an invented number; movement only keeps the record honest.
+- **Reversal:** delete `sim/ai/taunt`, its call in `EnemyAISystem` and their tests; restore `04` §3.2's "the taunt is not built" and D-273's and D-280's open notes.
+
 ## D-454 — Enemies are stunned and frozen; the `bulwark_tide` shield stays unbuilt
 
 - **Date:** 2026-11-14 (owner request to enrich skills; the coordinator widened the skills write scope to the two enemy AI systems). Owner to confirm.
@@ -1196,14 +1204,6 @@
 - **Why:** the two tracks have the same shape (L2 damage, L3 status chance, L5 damage), so the sibling's L4 is the nearest authored precedent.
 - **Reversal:** replace the level-4 entry in `src/content/abilities/frost-shard.ts`; a per-ability turn rate instead needs an `R-5.8` amendment.
 
-## D-453 — The `verdant_maw` guardian taunt: reach, duration and priority, movement only
-
-- **Date:** 2026-11-15 (coordinator, under the owner's instruction to build the open gameplay items; **owner to confirm**).
-- **Decision:** a taunting summon is one whose ability record carries a cleave (a `summon` block with a positive `baseDamage` and `radiusM`; today only `verdant_maw`). Its taunt reach is the record's cleave `radiusM`, and it lasts for the summon's life (`summon.lifetimeS`, `R-5.16`): a summon that has expired is no longer in the `Summon` store. An enemy within that reach is drawn to the summon instead of the player. Priority: the nearest taunting summon in reach wins; equal distances break by ascending entity index (`R-2.11`). An enemy in no summon's reach chases the player. The taunt pulls enemy movement only (aggro distance and the behaviour module's target): attacks still target the player alone, and enemies cannot damage the guardian.
-- **State:** built. `EnemyAISystem` sets each enemy's think target from `sim/ai/taunt` before its think; `EnemyAttackSystem` is unchanged and measures range to the player. `tests/unit/ai/taunt-movement.test.ts` fails if the hook is removed and shows an enemy outside the reach still chasing the player. `04` §3.2's ultimates table and the `verdant_maw` record's header say the same.
-- **Why:** `04` §3.2 says the guardian "taunts and cleaves" and gives no number, and no rule gives a taunt's reach, duration or priority (D-273, D-280). Reusing the record's own cleave radius and the summon's lifetime adds no new value, so it is the smallest reversible option. No rule gives the guardian health, so letting enemies attack it would need an invented number; movement only keeps the record honest.
-- **Reversal:** delete `sim/ai/taunt`, its call in `EnemyAISystem` and their tests; restore `04` §3.2's "the taunt is not built" and D-273's and D-280's open notes.
-
 ## D-457 — A `slamZone` eruption does not stun the player
 
 - **Date:** 2026-11-15 (coordinator, under the owner's instruction to build the open gameplay items; **owner to confirm**).
@@ -1224,3 +1224,96 @@
 - **Decision:** the owner ruled the question **accepted as shipped**. Focus loss pauses a live session only through `08` §10.3's pointer-lock exit edge: while a lock is held, the Pointer Lock standard forces the lock to exit when the user agent, window, or tab loses focus, the `pointerlockchange` fires, and §10.3's edge-detect treats an exit that arrives while the session is still in a live phase and was not issued by the app as the pause request — so that pause arrives **even while the tab stays visible** (an OS window switch, a screen lock). Focus loss while **no** pointer lock is held does **not** pause: the visible-unfocused window — the run keeps running with the player unable to aim — is the accepted shipped behaviour; the tab is still alive, focus loss itself never tears the run down — only document teardown (`12` §1.1) or the run's own death path does (or the run's own settled ending) — and `visibilitychange → hidden` remains the only trigger that pauses with no lock. `01` `R-14.5` is **not amended**: its single `visibilitychange → hidden` trigger is unchanged, handled by the clock service (`02` §3.3; the `R-14.5` row of `08` §14), never by a `blur` handler — the ruling decides **not** to request the amendment in either direction item 15 had opened (extending the trigger to `blur`, or having `R-14.5` state explicitly that `blur` alone does not pause); the clarification lives in `08` and this entry, not in the rulebook. The standing prohibitions are confirmed as ruling, not default: no implementer may add a `blur` pause handler, none may cite `blur` as a pause guarantee the app provides — in the locked case the `PAUSED` arrives through §10.3's lock edge, not from a blur path — and the focus-loss key-state-clear listeners stay input-service state hygiene that never requests a pause (`08` §10.7). `08-ui-ux.md` was amended in the same change: `## Deferred` item 15 carries the RESOLVED clause and keeps its number (`AGENTS.md` §1: no renumber), and the pointers in `08` §10.5.2, §10.7, §14 and §15 no longer present the question as open.
 - **Why:** the shipped shape already covers every case worth covering, and the uncovered window is the harmless one. The dangerous case — the player has actually gone away — pauses: with a lock held the lock edge fires even while the document stays visible, and a tab hide or a minimize is `R-14.5`'s own trigger; and a player who has gone away cannot keep aiming anyway, because without the lock there are no pointer deltas (`08` §10.7). What a `blur` trigger would add is a pause on benign focus changes — a click on a second monitor, a devtools switch — which the design judges worse than the window it closes, and it would be an amendment to an `01` rule `08` does not own (`AGENTS.md` §1). Accepting the shipped behaviour is also the smallest reversible half: it needs no rulebook change at all, `01` keeps exactly one trigger, and the ruling is recorded here and in `08` item 15.
 - **Reversal:** an owner ruling that `R-14.5` should gain a `blur` trigger — that is an `01` amendment with a decision entry of its own, and until it lands no code may add a `blur` pause path; or the visible-unfocused window being found intolerable in play, which is likewise an `01`-side question, since the only pause paths are `01`'s triggers and `08` §10.3's lock edge, and the `Esc` gesture and the live `P` stay the player's pause routes once a lock is held again — which needs a fresh canvas click (`08` §10.3, `## Deferred` item 21).
+
+## D-460 — The owner expands the scope: classes, a skill tree, gear, loot, damage numbers, drop visuals
+
+- **Date:** 2026-11-15 (owner request, relayed by the coordinator). Owner decision.
+- **Decision:** the init brief's scope ceiling (`AGENTS.md` §5) is raised for six items and only these: (1) a passive skill tree of the "large connected graph" kind; (2) floating damage numbers with critical hits clearly distinct; (3) three base classes with distinct kits — Archer (nimble evasion, arrow rain, elemental arrows, bouncing damage, an attack-speed build and an area build), Mage (blink, large elemental area damage, chaining, spreading damage, slow, freeze), Warrior (axe and greatsword, sweeping slashes, a leap slam, a ranged sword wave, a rising multi-hit combo, a returning blade, a ground-blade eruption); (4) equipment and upgrade materials dropping each round; (5) equipment slots — universal gloves, earring, necklace; class-specific top and pants (a full robe for the Mage), hat and weapon — with rarity tiers Common, Rare, Epic, Ultimate; (6) distinguishable ground drops, with rarity glow colours and XP and gold sized and coloured by amount. Six stat orderings are hard constraints: HP and defence Warrior > Archer > Mage; mobility Archer > Mage > Warrior; area damage Mage > Warrior > Archer; skill cast speed Archer > Warrior > Mage; basic-attack speed Archer > Warrior > Mage; basic-attack damage Warrior > Archer > Mage. The owner further decided: (a) the three existing creatures are re-roled as the classes, keeping their models; (b) the tree is a per-class meta tree bought between runs with meta currency and saved, and in-run level-up cards stay; (c) gear and materials persist across runs in a saved inventory, equipped and upgraded at camp, with a save migration; (d) the work ships as new branches after the in-flight branches land.
+- **Why:** the owner's request. The games the owner named as feel references are not cited, and no name, skill, design or lore is taken from them (`AGENTS.md` §5).
+- **Consequences:** `01` §20–§24, `20-equipment.md`, `21-skill-tree.md`, the P4 sections of `02`, `03`, `04`, `05`, `08`, `09`, `10`, `11`, `12`, and `15` §13. Values the owner did not set are D-461–D-471, each owner-to-confirm.
+- **Reversal:** drop P4 from `15` and delete the sections; nothing is built.
+
+## D-461 — Aquafin is the Archer, Emberling the Mage, Thornback the Warrior
+
+- **Date:** 2026-11-15 (design of D-460). Owner to confirm.
+- **Decision:** the mapping of R-20.1.
+- **Why:** Emberling is a fire spirit whose kit is already elemental area (`cinder_bolt`, `pyre_cataclysm`), the Mage's identity. Aquafin carries the `mobility` tag and a ranged piercing lance, the Archer's. Thornback is the melee sweeper with a summon-and-bulk identity, the Warrior's. The unlock order (R-15.7) stays: the Mage is the starter, the Archer unlocks from the Guardian, the Warrior from a Classic win.
+- **Alternatives:** any other permutation; it is a data change in three creature records.
+- **Reversal:** change `classId` in the three records.
+
+## D-462 — Class values, where they enter, and what the orderings bind
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** R-20.2's table, entered as run-start pool entries (R-20.3) through five new stat keys (R-20.4), with new basic attacks (R-20.6) because the existing starting abilities cannot satisfy the basic-attack orderings (`cinder_bolt` hits hardest of the three, so the Mage would lead basic damage). The six orderings are validated at load on the base class, per Warrior weapon type (R-20.5). They bind the base class only: tree, gear and in-run upgrades may cross them. Supersedes D-91's equal records.
+- **Why:** pool entries reuse R-6.2 and add no new pipeline term; R-15.8's cap still binds. Binding only the base keeps player builds free; binding every build would need a runtime clamp that fights the tree and gear.
+- **Open for the owner:** whether an ordering must also hold after the tree and gear (recommended: no, base only).
+- **Reversal:** restore D-91's equal records and the old starting abilities.
+
+## D-463 — "Gold" is Essence; no second currency
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** `05` §20.2. Essence pays for the laboratory, the tree and (with materials) gear upgrades. On the ground, gold is shown as the Essence mote (R-24.6), the picture of an award banked at the kill. Materials are inventory counts, not a currency.
+- **Why:** one balance, one ledger, one settle path, one chip; a second soft currency would duplicate all four and need an exchange story. Banking at the kill keeps R-15.10 (currency is never lost) intact.
+- **Alternatives:** a separate Gold currency dropped as real pickups and spent on gear, with Essence kept for the laboratory and tree. Costs a new save field, a new ledger line, a new HUD chip and a rule for uncollected gold.
+- **Open for the owner:** one currency or two (recommended: one).
+- **Reversal:** add a Gold domain and repoint R-23.6's Essence term.
+
+## D-464 — Skill tree shape, cost and respec
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** R-22.1–R-22.7 and `21-skill-tree.md`: 30 small, 8 notable, 2 keystone nodes per class; a 24-node cap; escalating Essence cost by kind; a free full respec at camp with a full refund; no single-node refund.
+- **Why:** the cap makes the tree a choice that cannot be completed; the escalating price makes it a long goal next to the laboratory; a free full respec makes experiments cheap without the bookkeeping of partial refunds.
+- **Open for the owner:** respec price (recommended: free, full refund), and whether points come from Essence alone (recommended) or from a level-based point grant.
+- **Reversal:** content and rulebook values only.
+
+## D-465 — Tree and gear are pool entries under their own clamp, not under the laboratory cap
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** R-22.8. Tree and gear entries join the in-run pools as run-start entries, clamped per stat to `[−0.50, +1.00]` (chances to `0.30`); R-15.9's 25% meta cap stays on the laboratory alone. Both are hashed run constants, folded only when non-empty.
+- **Why:** a tree and a gear game capped at +25% total would feel flat, and stacking them under the laboratory's cap would make the laboratory worthless once gear arrives. A separate, larger clamp keeps the anti-trivialisation intent (R-15.9's why) while letting builds matter.
+- **Open for the owner:** the clamp values.
+- **Reversal:** move the entries under R-15.9.
+
+## D-466 — Gear: one earring slot, the robe fills two slots, every slot uses the four rarities, upgrades never fail
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** R-23.1–R-23.8 and `20-equipment.md`: one earring slot; the Mage's robe fills top and pants with a doubled budget; Common, Rare, Epic and Ultimate apply to every slot, not only weapons; stats are sized in budget points (R-22.5); upgrades cost Ember Shards, Aether Cores and Essence and always succeed; salvage returns base materials plus half the upgrade spend; 60 unequipped items, with overflow salvaged at settle; the Warrior's weapon type is axe or greatsword with fixed basic-attack modifiers.
+- **Why:** the owner named rarity for weapons and a rarity glow for "gear", so one scale for all slots is the smaller design. A failure chance or item destruction on upgrade was not asked for and reads as gambling. Overflow salvage means a full inventory never loses value.
+- **Open for the owner:** one earring slot or two (recommended: one); whether rarity applies to all slots (recommended: yes).
+- **Reversal:** content and rulebook values only.
+
+## D-467 — Loot drops: round-clear and boss tables, real pickups, a seventh RNG stream
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** R-23.9–R-23.14. Every round clear drops shards, sometimes an item and sometimes a core; elites and bosses add to it; difficulty scales chances, quantities and rarity. Drops are pickups collected like orbs; round clears and portal entry collect all live ones; loot still on the ground at death is lost; collected loot is credited at settle on every outcome. All loot draws come from a new `STREAM_GEAR` (index 6) so no existing system's draws move (R-16.2).
+- **Why:** "each battle round can drop" maps to the round-clear hook that already exists (R-19.2); pickups give the owner's visible ground drops; the auto-collect at round clears limits the loss to one round's drops.
+- **Open for the owner:** whether drops should instead be banked directly (no pickup, no loss), and the drop rates.
+- **Reversal:** remove the stream and the loot system.
+
+## D-468 — Save: two profile domains, two minor steps
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** `12` §16: D9 `inventory` and D10 `skillTrees` in the profile record; `migrate_1_1_to_1_2` (B4) and `migrate_1_2_to_1_3` (B5), each a pure step with fixtures; item stats are not stored, only rolls; unknown bases quarantine instead of deleting; downgrade below 1.2 is not supported.
+- **Why:** both are account-wide and spend Essence in the same transaction; the D8 store must stay failure-isolated. One step per branch keeps each branch's save change self-contained.
+- **Reversal:** a step that removes the domains.
+
+## D-469 — Class kits: new basic attacks, new behaviours, two retired ultimates
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** R-21.1–R-21.13 and `04` §15: class pools gated by `classIds`; new delivery keys `ground_line` and `self_buff`, motion `returning`, dash styles `dash`/`blink`/`leap`, evasion, bounce (resolving `04` Deferred 4) and contagion. The Warrior's leap slam is its dash, not an auto-cast ability, so the player always chooses when to jump. All names are original. `bulwark_tide` (Aquafin's ultimate, whose shield was never built) and `verdant_maw` (Thornback's, whose taunt was never built) are retired; the Archer gets `quickening_gale`, the Warrior `sundering_arc`.
+- **Why:** an auto-cast leap would throw the player into the horde with no input; the dash is the one player-timed movement verb. The two retired ultimates have unbuilt halves and do not fit the class fantasies.
+- **Open for the owner:** retire or keep `bulwark_tide` and `verdant_maw` as class-pool offers (recommended: retire).
+- **Reversal:** restore the creature records' ultimates.
+
+## D-470 — Damage-number, crit and drop presentation values
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** R-24.1–R-24.8 and `09` §15: crits at 1.7× with a `!`, a pop and a gold colour, never aggregated; player-side numbers and `EVADE`; abbreviated large numbers; three XP orb tiers; Essence motes; rarity colours (white, blue, purple, orange-gold) with beams of 0, 1.5, 3 and 5 m. `13`'s damage-number cap and drop-newest policy are unchanged.
+- **Why:** size, glyph and motion separate a crit without colour; beams and pulses separate rarities without colour (`08` §12).
+- **Reversal:** presentation values only.
+
+## D-471 — P4 ships as five ordered branches
+
+- **Date:** 2026-11-15. Owner to confirm.
+- **Decision:** `15` §13: B1 combat feedback (parallel), then B2 classes, B3 class kits, B4 gear and loot, B5 skill tree, in that order, because B2–B5 each move the golden replay hash and the fixtures cannot have two writers.
+- **Reversal:** re-plan `15` §13.
