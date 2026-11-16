@@ -39,6 +39,8 @@ project-specific engineering rules they apply are §6 below; current project sta
 | `22-skill-vfx.md` | Per-skill visual effects: effect sets, colour language use, tests (P4) | skill effects |
 | `DECISIONS.md` | Decisions taken, one entry each, with context and reasoning | decision log |
 | `RESEARCH-browser-platform-facts.md` | Researched browser and platform facts, with sources | reference |
+| `localization-zh-hant.md` | zh-Hant-TW glossary, banned-word list and the no-Simplified-Chinese guarantee | localization (UI layer) |
+| `ui-v2/spec-v2.md` | UI v2: components, screens and features of the interface layer (`ui-v2/README.md` indexes the folder) | UI visual and layout layer |
 
 Outside `docs/design/`: `AGENTS.md` (general agent operating rules, roles and workflow),
 `docs/MAINTAINING-AGENTS.md` (how to change `AGENTS.md` and related instructions), `README.md`
@@ -144,7 +146,7 @@ or experimental versions (init brief §14.1). Choosing or pinning a dependency r
 
 ### 2.6 Determinism and testability seams
 
-- `stepSimulation(world, dtTicks, inputFrame)`: no DOM, no WebGL, no timers.
+- `stepSimulation(sim, dtTicks, input)`: no DOM, no WebGL, no timers.
 - `createSim(deps)` with injected `Rng`, `Clock` and content registry, so tests can pin the RNG
   and advance time manually.
 - A headless replay test feeds a recorded input tape and asserts a state hash (`R-16.5`). This is
@@ -203,10 +205,10 @@ built), not numbers.
 - **Browser hotkeys** (Esc, Enter and others) as part of the UI design (`08` §10).
 - **A development mode** for troubleshooting and testing (`15` §3.2).
 - **Browser evidence gates each milestone**, with Playwright (`14` §15; §6.5).
-- **Ready for co-op later:** keep the multiplayer seams true (`10` §16) and keep performance
+- **Ready for co-op later:** keep the multiplayer seams true (`17` §2) and keep performance
   headroom with that in mind (`13` §15a). The backend (login, session servers, one container per
   service under compose) is designed post-MVP only (`17`) and not built.
-- **i18n layer:** the owner chose to design it; it has no owning document yet (Q-10).
+- **i18n layer:** `08` C17, `ui-v2/spec-v2.md` F9 and `localization-zh-hant.md`.
 - **Look and the round loop** (P1.5): real models in an original bright anime-inspired fantasy-MMO style, demons that grow in number and strength each round, a random event with a reward or buff each round, and a pick-one reward after each round (`09` §10.7–§11.11, `16` §12, `01` §19, `15` §12; `DECISIONS.md` D-30–D-33). The owner left the design calls to the coordinator, overriding the init brief's scope ceiling for these items only.
 - **Classes, gear and a skill tree** (P4, designed, not built): the three creatures re-roled as Archer, Mage and Warrior with fixed stat orderings and class kits; a per-class meta skill tree bought with Essence; persistent gear and upgrade materials dropped in runs; gold, a second currency spent on gear; damage numbers with distinct crits; readable ground drops; an original name (with zh-Hant) for every class skill, tree node, rarity and affix; its own visual effect for every class skill (`01` §20–§25, `20`, `21`, `22`, `15` §13; `DECISIONS.md` D-460, D-472–D-474). The owner expanded the init brief's scope ceiling for these items only.
 - **Research before deciding** (`AGENTS.md` §10); **push at milestone completion** (§6.6).
@@ -264,15 +266,15 @@ that bind them to this project. On a project matter, this section overrides `AGE
   `Array.sort` ban's lack of an `R-*` ID, are open (Q-13, Q-14 in `docs/STATUS.md`).
 - The sim runs and is tested with no WebGL context and no browser. The renderer may interpolate,
   never in a way that feeds back into sim state.
-- `pnpm run test:determinism` replays the recorded tape (`tests/fixtures/replays/golden.bin`)
-  twice and compares the `R-16.5` hash, with a vacuity control: a mutated tick must change it.
+- `pnpm run test:determinism` replays the recorded tapes (`tests/fixtures/replays/golden.bin`
+  and `rich.bin`) twice each and compares the `R-16.5` hash, with a vacuity control: a mutated tick must change it.
 
 ### 6.4 Rendering, physics, pools, caps and validation
 
 - React owns menus, HUD and screens. It never owns entities or positions; no per-frame React
   state.
-- The physics engine is used only for the player character and the environment, never per enemy,
-  per projectile or per pickup; those use custom collision and spatial-hash queries.
+- No physics engine (§2.5): the player uses the custom kinematic controller (`DECISIONS.md`
+  D-90); enemies, projectiles and pickups use custom collision and spatial-hash queries.
 - Pooled, with explicit capacities and a full reset on release: enemies, projectiles, orbs, damage
   numbers, particles. A hot path is any code reached from the fixed-timestep update or the render
   loop; it does not allocate. Each pool has an invariant test.

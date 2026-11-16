@@ -83,7 +83,7 @@ src/content/
         └── index.ts             # the collection: exports the record array
 ```
 
-**Implementation status.** The shipped tree is flatter than this target pattern: `src/content/{abilities,balance,bosses,enemies,evolutions,hazards,keys,maps,player,registry,upgrades}/` hold kebab-case record files (e.g. `src/content/abilities/cinder-bolt.ts`) directly, with `types.ts`, `constants.ts` and an `index.ts` barrel beside them and no `schema.ts` / `data/` split. The `data/` layout, and the `creatures/`, `objects/`, `equipment/` and `skins/` directories, are the planned shape; paths in this document that name them are planned unless stated otherwise.
+**Implementation status.** The shipped tree is flatter than this target pattern: `src/content/{abilities,balance,bosses,challenges,creatures,enemies,events,evolutions,hazards,keys,maps,meta,player,registry,upgrades}/` hold kebab-case record files (`src/content/<type>/<kebab-id>.ts`, e.g. `src/content/abilities/cinder-bolt.ts`) directly, with `types.ts`, `constants.ts` and an `index.ts` barrel beside them. The registry and its validators are `src/content/registry/{registry,resolver,validate,validate-creature,validate-meta}.ts`; per-type validators sit at `<type>/validate.ts` in `bosses/`, `challenges/`, `events/`, `hazards/` and `maps/verdant_wilds/`. Not built: the `data/` split, `schema.ts`, the `validate/` directory, and the `objects/`, `equipment/` and `skins/` directories; paths in this document that name them are planned unless stated otherwise.
 
 Naming follows the sibling docs' content directories where they name them (`content/abilities/`, `content/upgrades/`, `content/evolutions/` in `04` §1; `content/enemies/` in `06` §12; `content/maps/verdant_wilds/` in `07` §3.1). The generic `<type>/` above is the *pattern*; the concrete directory names are: `creatures/`, `abilities/`, `ultimates/`, `upgrades/`, `evolutions/`, `statuses/`, `enemies/`, `elite-modifiers/`, `elites/` (§5.8a), `bosses/`, `boss-phases/` (§5.10 — phase scripts live with their boss's `data/`), `regions/`, `waves/`, `hazards/`, `drops/`, `meta/upgrades/` (§5.15), `meta/unlocks/` (§5.16), `maps/`, `objects/` (§5.18), `equipment/` (§5.19), `skins/` (§5.20).
 
@@ -96,6 +96,8 @@ Three mechanisms, all required:
 3. **A CI round-trip test.** A Vitest test loads every shipped record, runs its validator, and asserts **zero errors** and **zero unknown keys** (the validator rejects excess properties, §8 class "unknown field"). A second test asserts that removing any single required field from a fixture produces exactly one error at the expected path, so a field cannot be silently ignored. This is the test named in `14-testing.md`'s content-validation gate.
 
 Additionally, each `schema.ts` emits a JSON Schema fragment from the same field table it walks, written to `content-json-schema.json` in CI and diffed; a drifted fragment fails the build. The JSON Schema is a **reporting artefact** for editor autocomplete and external review — the TypeScript validator remains the runtime authority.
+
+**Implementation status.** Not built: `ValidatorOf<T>` (mechanism 2), the zero-unknown-keys round-trip (mechanism 3) and the `content-json-schema.json` artefact. Shipped records are typed TypeScript constants; the validators that exist return `ContentIssue` lists (`src/content/registry/validate.ts`) and `assertValid` throws on a non-empty report.
 
 ---
 
@@ -146,7 +148,7 @@ Every interface shown is the `types.ts` of its directory (§3.2); the validator 
 
 Owned by R-15.8 (`01` §15) and filled in by `05` §5.4, `05` §10.5, and `04` §7.1's `compatibleTags` read path. A character is the player creature record: base stats, starting ability, passive trait, ultimate, and unlock requirement.
 
-> *(Corrected: this section named the directory `characters/`, and named it so at §3.2, §5.1's heading, its example-record path, and three §11 traceability rows. `10-modules.md` is authoritative for the module map (`AGENTS.md` §1) and names it `content/creatures/` at `10`:70 and `10`:115; R-15.8 likewise says "**Creature** stat schema" and "each **creature** record". The directory is `creatures/`. **The type is deliberately still `CharacterDef`/`CharacterId`** — see §5.1.1's type-name ruling.)*
+> The directory is `creatures/` (`10-modules.md` is authoritative for the module map; R-15.8 says "creature" record). **The type is deliberately still `CharacterDef`/`CharacterId`** — see §5.1.1's type-name ruling.
 
 ```ts
 interface CharacterDef {
@@ -180,14 +182,14 @@ interface StatModifier {            // R-15.8 modifiers; same pools as upgrades 
 }
 ```
 
-**Example record** — `creatures/emberling/emberling.ts` (§5.1.1's directory-per-creature layout):
+**Example record** — `creatures/emberling.ts` (shipped flat; §5.1.1's directory-per-creature layout is not built):
 
 ```ts
 {
   id: "emberling",
   displayName: "Emberling",
   description: "A cinder-quick spark that burns what it cannot outrun.",
-  modelId: "mdl_emberling",
+  modelId: "creature_emberling",
   baseMaxHealth: 100,
   baseMoveSpeedMult: 1.05,
   statModifiers: [{ stat: "damage", mode: "pct", value: 0.05 }],
@@ -400,7 +402,7 @@ interface UpgradeTrackEntry {        // 04 §2.9, verbatim field set
 }
 ```
 
-**Example record** — `abilities/data/cinder_bolt.ts` (from `04` §3.1):
+**Example record** — `abilities/cinder-bolt.ts` (from `04` §3.1):
 
 ```ts
 {
@@ -450,7 +452,7 @@ type UltimateDef = AbilityDef & {
 
 `ultimates/schema.ts` runs the `AbilityDef` validator and then asserts the three constraints plus the R-5.15 CC rules: the def must declare its boss-CC interaction by carrying an `overrides`-compatible `deliveryKind`/`shape` and, where it applies a status, the status must be one a boss may receive (R-12.10) or the def must set a `bossCcImmuneSafe` flag. `[NEW — see Deferred]` `bossCcImmuneSafe: boolean` is added to `UltimateDef` (default `true`) so R-5.15's "ultimates declare their interaction with boss CC immunity" is expressible.
 
-**Example record** — `ultimates/data/pyre_cataclysm.ts` (from `04` §3.2):
+**Example record** — `abilities/pyre-cataclysm.ts` (ultimates ship as abilities; no `ultimates/` directory) (from `04` §3.2):
 
 ```ts
 {
@@ -518,7 +520,7 @@ type UpgradeEffect =                  // 04 §7.3, complete for MVP
 
 `TriggerEffect` is the data payload of a `grantTrigger`; it is a closed union mirroring R-5.14's trigger kinds and carries no logic (`04` §7.3): `{ kind: "dealDamage"; baseDamage; element; chance }`, `{ kind: "applyStatus"; statusKind; chance; durationS? }`, `{ kind: "grantShield"; amount; durationS }`, `{ kind: "heal"; amount }`. `[NEW — see Deferred]` the `TriggerEffect` member set is named here because `04` §7.3 references `TriggerEffect` as a type but does not enumerate it.
 
-**Example records** — one per category (`upgrades/data/`):
+**Example records** — one per category (`upgrades/`):
 
 ```ts
 // NewAbility (from 04 §7.6)
@@ -601,12 +603,12 @@ interface EvolutionDef {
                     | "area" | "trigger" | "summon" | "element")[];   // ≥1 required — the
                                      // machine-checkable encoding of R-10.12's "not simply damage"
   creditsRefundedLevels: number;     // levels returned to the pool on evolve;
-                                     // [NEW — see Deferred]: `04` gives it no rule
+                                     // [NEW — see Deferred]: `04` gives it no rule; not built
   effectText: string;                // UI copy for the evolution card
 }
 ```
 
-**Example record** — `evolutions/data/evo_inferno_maelstrom.ts` (from `04` §9.5, which is normative):
+**Example record** — `evolutions/evo-inferno-maelstrom.ts` (from `04` §9.5, which is normative):
 
 ```ts
 {
@@ -637,7 +639,7 @@ interface EvolutionDef {
 
 **Must resolve.** `recipe.ingredients[].abilityDefId` → `AbilityDef`s (§5.2); `recipe.requiredPassives[]` → `UpgradeDef`s of category `Passive` (§5.4); `recipe.outputAbilityDefId` → an `AbilityDef` (§5.2) — see the open question below; `ingredientUpgradeIds` → `UpgradeDef`s of category `Special`; the registry asserts a bijection: an ability is an `evolutionIngredientOf` an evolution iff the evolution lists it (so §5.2's `evolutionIngredientOf` is recomputed, not trusted); each `Special` upgrade's `evolution` effect → this record, and this record's `ingredientUpgradeIds` ⊇ that set.
 
-> **Open question — `recipe.outputAbilityDefId` has no definition site (escalated, not fixed here).** The MVP entry names `inferno_maelstrom`, and **no document defines it as an `AbilityDef` record** — every occurrence is a reference. So this section's `Must resolve` row above cannot be satisfied and the single required MVP evolution does not currently load. `04` §9.6 raises the same gap and, correctly, does not presume the owner's choice. This document does **not** invent the record: per `AGENTS.md` §8, silence is an amendment to the owner, not a licence for the consumer. Raised to the coordinator as an open question with the two candidate resolutions stated in `04` §9.6 ((a) author `inferno_maelstrom` as a real evolution-exclusive `AbilityDef`; (b) declare the output a synthetic instance built from the ingredient's base def plus `overrides`, which then requires every omitted field to have a stated default). Until the coordinator rules, the MVP evolution is **not authorable** and this is recorded here rather than papered over.
+> **`recipe.outputAbilityDefId` resolves.** The MVP entry's output `inferno_maelstrom` is a real evolution-exclusive `AbilityDef` (`abilities/inferno-maelstrom.ts`), the first of the two resolutions `04` §9.6 named.
 
 ### 5.6 StatusEffect definition (`statuses/`)
 
@@ -666,7 +668,7 @@ interface StatusDef {
 }
 ```
 
-**Example record** — `statuses/data/burn.ts` (R-8.6):
+**Example record** — `statuses/data/burn.ts` (R-8.6; not built: statuses live in the sim registry `src/sim/combat/status-effects/`, no `statuses/` content directory):
 
 ```ts
 {
@@ -687,7 +689,7 @@ interface StatusDef {
 
 The record's `behaviours` entries resolve to the behaviour registry (`04` §4.1 / R-18.16) and are validated here; the record itself never carries logic. Where this section needs to name a field, it names the field `06` §2.1 declares — never a rename and never a parallel field with the same meaning. In particular, the attack shape is **`06` §2.1's** inline intersection (`kind: "melee" | "ranged" | "detonate"`, with `windupS` / `activeS?` / `recoveryS?` / `requiresTelegraph`); the validator below checks *that* shape and there is no second `EnemyAttack` declaration in this document.
 
-**Example record** — `enemies/data/grunt_melee.ts` (from `06` §3.x example):
+**Example record** — illustrative, not a shipped record (shipped enemies: `enemies/<kebab-id>.ts`, e.g. `enemies/basic-crawler.ts`) (from `06` §3.x example):
 
 ```ts
 {
@@ -720,9 +722,9 @@ The record's `behaviours` entries resolve to the behaviour registry (`04` §4.1 
 
 **Owned by `06` §6.2.** `06` §6.2 is the definition site of the `EliteModifierDef` record and of the MVP modifier pool (`MVP_ELITE_MODIFIERS`): the record is `{ id, kind, params }`, where `kind` is `"stat" | "aura" | "onDeath" | "behaviourOverride"` and `params` is the modifier-type-specific bag (`Record<string, number | string>`) the generic applier reads. Per `AGENTS.md` §1 ("shared artifacts have exactly one owner… the owner wins and the consumers conform"), this section does not restate that shape in a second, drifting copy — the record is **cited**. **Read `06` §6.2 for the field set, the `kind` union and the pool.**
 
-An elite modifier **composes** onto a base `EnemyDef`; elites are not authored as enemy records — they are authored as `EliteDef` records (§5.8a), which reference both the base archetype and this modifier. §1 of this document still applies its four jobs to `elite-modifiers/` (validation, loading, registry, versioning), and where this section must name a field it uses the name and type `06` §6.2 declares — never a rename and never a parallel field with the same meaning.
+An elite modifier **composes** onto a base `EnemyDef`; elites are not authored as enemy records — they are authored as `EliteDef` records (§5.8a), which reference both the base archetype and this modifier. §1 of this document still applies its four jobs to `enemies/elites/modifiers/` (validation, loading, registry, versioning), and where this section must name a field it uses the name and type `06` §6.2 declares — never a rename and never a parallel field with the same meaning.
 
-**Example record** — `elite-modifiers/data/mod_volatile.ts`, the `06` §6.2 pool entry `mod_volatile` verbatim (the id namespace is `mod_*`, not `elite_*` — the id *is* the modifier, and an `elite_*` prefix would collide with the §5.8a type namespace):
+**Example record** — `enemies/elites/modifiers/mod-volatile.ts`, the `06` §6.2 pool entry `mod_volatile` verbatim (the id namespace is `mod_*`, not `elite_*` — the id *is* the modifier, and an `elite_*` prefix would collide with the §5.8a type namespace):
 
 ```ts
 {
@@ -733,54 +735,40 @@ An elite modifier **composes** onto a base `EnemyDef`; elites are not authored a
 
 **Validation rules that must fail.** A record missing any field `06` §6.2 declares; a `kind` outside the four-member union `stat|aura|onDeath|behaviourOverride`; a `params` value whose type is not `number | string`; a `params` bag that does not satisfy the schema of its own `kind` (e.g. `kind="stat"` with no recognised stat key); an id already claimed by an `EliteDef` (§5.8a) or an `EnemyDef` (§5.7) — one id namespace, one kind.
 
-**Must resolve.** Every `id` in the `06` §6.2 pool → the `EliteDef.modifierPool` (§5.8a) and `RegionDef.eliteModifierPool` (§5.16) entries that draw it; every `params.element` → an `Element`; the spawn director (`06` §7) asserts the active region's eligible pool is non-empty (R-16.4, `06` §6.2 selection).
+**Must resolve.** Every `id` in the `06` §6.2 pool → the `EliteDef.modifierPool` (§5.8a) entries that draw it; every `params.element` → an `Element`; the spawn director (`06` §7) asserts the active region's eligible pool is non-empty (R-16.4, `06` §6.2 selection).
 
 ### 5.8a Elite (`elites/`)
 
-**Owned by `06` §6.1.** `06` §6.1 is the definition site of the `EliteDef` record: its identity (`id: EliteDefId`, `displayName`), its promotion flags (`promotionOnly`, `statMultiplier`), its absolute-stat escape (`baseStatOverride?: Partial<Stats>`), its elite guarantees (`poise: 1`, `freezeImmunitySOverride?`), its `modifierPool` and its `rewardPremium`. Per `AGENTS.md` §1 ("shared artifacts have exactly one owner… the owner wins and the consumers conform"), this section does not restate that shape in a second, drifting copy — the record is **cited**. **Read `06` §6.1 for the field set.**
+**Owned by `06` §6.1.** `06` §6.1 is the definition site of the `EliteDef` record; the shipped type is `src/content/enemies/elites/types.ts`: its identity (`id: EnemyDefId`, `displayName`, `nameZhHant?`), its base archetype (`baseArchetypeId`) and R-9.1 `tier`, its promotion flags (`promotionOnly`, `statMultiplier`), its absolute-stat escape (`baseStatOverride?: Partial<EnemyStats>`), its elite guarantees (`poise: 1`, `freezeImmunityS`) and its `modifierPool`. Per `AGENTS.md` §1 ("shared artifacts have exactly one owner… the owner wins and the consumers conform"), this section does not restate that shape in a second, drifting copy — the record is **cited**. **Read `06` §6.1 for the field set.**
 
 Two elite **types** exist in the MVP (R-11.1, R-11.20): the promoted kind and the fixed kind. Both are **elite records, not base archetypes** (R-11.20) and both compose as *base archetype behaviour + exactly one `EliteModifier`* (R-11.3). The two kinds differ in **where their numbers come from**, and `06` §6.1 already carries that difference without a discriminator field: a **promoted** elite sets `statMultiplier` to `ELITE_STAT_MULT` (R-11.18) and leaves `baseStatOverride` absent; a **fixed** elite declares absolute stats in `baseStatOverride` (`06` §6.3, `elite_stormshell`). By R-11.20 both MVP elites are defined exhaustively, so absence of `baseStatOverride` is unambiguous — it is a promotion carrier, not "zero stats".
 
-§1 of this document still applies its four jobs to `elites/` (validation, loading, registry, versioning), and where this section must name a field it uses the name and type `06` §6.1 declares — never a rename and never a parallel field with the same meaning.
+§1 of this document still applies its four jobs to `enemies/elites/` (validation, loading, registry, versioning), and where this section must name a field it uses the name and type `06` §6.1 declares — never a rename and never a parallel field with the same meaning.
 
-**Example record** — `elites/data/elite_alpha.ts`, the promotion carrier (`06` §2.3, R-11.20). Field names and types are `06` §6.1's; `ELITE_STAT_MULT` and `FREEZE_IMMUNITY_ELITE_S` are R-11.18 values read from their single declaration site and never restated:
+**Example record** — `enemies/elites/elite-alpha.ts`, the promotion carrier (`06` §2.3, R-11.20). `ELITE_STAT_MULT` and `FREEZE_IMMUNITY_ELITE_S` are R-11.18 values read from their single declaration site and never restated:
 
 ```ts
 {
-  id: "elite_alpha" as EliteDefId,
+  id: "elite_alpha" as EliteDef["id"],
   displayName: "Gloomlord",
+  nameZhHant: "幽暗領主",
+  baseArchetypeId: "basic_crawler" as EliteDef["baseArchetypeId"],
+  tier: "elite",
   promotionOnly: true,               // never in the R-11.16 spawn-weight table
-  statMultiplier: ELITE_STAT_MULT,   // = ELITE_STAT_MULT for promotion (R-11.18)
+  statMultiplier: ELITE_STAT_MULT,   // R-11.18
   poise: 1,                          // R-11.11 / R-11.18 — stagger-immune
-  freezeImmunitySOverride: FREEZE_IMMUNITY_ELITE_S,   // R-11.18
+  freezeImmunityS: FREEZE_IMMUNITY_ELITE_S,   // R-11.18
   modifierPool: [                    // 06 §6.2's pool; exactly one rolled per spawn (R-11.3)
     "mod_volatile" as EliteModifierId,
     "mod_warded" as EliteModifierId,
     "mod_frenzied" as EliteModifierId,
   ],
-  rewardPremium: { healGlobeChance: ELITE_HEAL_GLOBE_CHANCE },   // R-9.3
 }
 ```
 
-**Example record** — `elites/data/elite_stormshell.ts`, the fixed-stat elite (`06` §6.3, R-11.20). The promoted/fixed difference is carried by `baseStatOverride`, which `06` §6.1 declares optional for exactly this reason:
+**Example record** — `enemies/elites/elite-stormshell.ts`, the fixed-stat elite (`06` §6.3, R-11.20): the same shape with `baseArchetypeId: "tank_bulwark"`, `promotionOnly: false` and absolute stats in `baseStatOverride` (`STORMSHELL_STATS`), which `06` §6.1 declares optional for exactly this reason.
 
-```ts
-{
-  id: "elite_stormshell" as EliteDefId,
-  displayName: "Thunderhorn",
-  promotionOnly: false,
-  statMultiplier: ELITE_STAT_MULT,   // 06 §6.1 declares it non-optional
-  baseStatOverride: { maxHealth: 260, damage: 22, moveSpeed: 2.4 },  // absolute, then × D per R-11.6
-  poise: 1,
-  freezeImmunitySOverride: FREEZE_IMMUNITY_ELITE_S,
-  modifierPool: ["mod_volatile" as EliteModifierId, "mod_warded" as EliteModifierId],
-  rewardPremium: { healGlobeChance: ELITE_HEAL_GLOBE_CHANCE },
-}
-```
-
-> **Two fields the shipped implementation carries that `06` §6.1 does not declare: `tier` and `freezeImmunityS`.** `src/content/enemies/elites/types.ts` types the id as `EnemyDefId` (not `EliteDefId`), adds `readonly tier: EnemyTier` (*"the R-9.1 tier row this elite scores against"*) and names the freeze field `freezeImmunityS` where `06` §6.1 declares `freezeImmunitySOverride`. These are **not** restated here as schema — this section cites `06` §6.1, and the divergence between the shipped code and its owner is a separate finding against `06`/`src`, not something `11` may paper over. Recorded as **Deferred item 35**.
-
-**Validation rules that must fail.** A record missing any field `06` §6.1 declares; `poise` not `1` (R-11.11/R-11.18 — elites are stagger-immune, so `0` must not compile); `statMultiplier ≤ 0` and not equal to `ELITE_STAT_MULT` where `06` §6.1's comment fixes it (R-11.18); any `baseStatOverride` value `≤ 0`; `baseStatOverride` present together with a `modifierPool` draw that `06` §6.3 assigns to promoted elites only — reported as an error, since `06` §6.1 gives a fixed elite absolute stats and no promoted derivation; a `modifierPool` empty or holding an id absent from `06` §6.2's `MVP_ELITE_MODIFIERS`; a `modifierPool` of length > 1 asserted as an authored *active* modifier (R-11.3 — exactly one is **rolled**, ascending by id per R-16.4); a `rewardPremium.healGlobeChance` outside `[0, 1]`; an `id` whose prefix is not `elite_`.
+**Validation rules that must fail.** A record missing any field `06` §6.1 declares; `poise` not `1` (R-11.11/R-11.18 — elites are stagger-immune, so `0` must not compile); `statMultiplier ≤ 0` and not equal to `ELITE_STAT_MULT` where `06` §6.1's comment fixes it (R-11.18); any `baseStatOverride` value `≤ 0`; `baseStatOverride` present together with a `modifierPool` draw that `06` §6.3 assigns to promoted elites only — reported as an error, since `06` §6.1 gives a fixed elite absolute stats and no promoted derivation; a `modifierPool` empty or holding an id absent from `06` §6.2's `MVP_ELITE_MODIFIERS`; a `modifierPool` of length > 1 asserted as an authored *active* modifier (R-11.3 — exactly one is **rolled**, ascending by id per R-16.4); an `id` whose prefix is not `elite_`.
 
 **Must resolve.** Every `modifierPool` member → an `EliteModifierDef` in `06` §6.2's pool (§5.8); every elite id → the spawn director's elite pool (`06` §7) and the statistics/unlock records that count elite kills (`EliteDefId` is also a `ContentKindRef` member, §5.18.2); `presentation.modelId`-bearing records → an `ObjectSpec` (§5.18.4) where the elite authors its own model. The registry asserts the R-11.1/R-11.20 minimum: **at least two distinct `EliteDef` records**, `elite_alpha` and `elite_stormshell`, so both MVP elite types are authorable and neither is reachable only by accident.
 
@@ -790,79 +778,69 @@ Two elite **types** exist in the MVP (R-11.1, R-11.20): the promoted kind and th
 
 ### 5.9 Boss (`bosses/`)
 
-Owned by `06` §9 (R-12.5–R-12.10) and `07` §5 (arena binding). A boss is a specialised `EnemyDef` whose health is phase-gated, whose move set is a ring of named `BossMoveDef`s, and whose phases are §5.10 scripts. Bosses are **not** spawned from the region's ordinary enemy pool; they bind to an arena (`07` §5.1).
+Owned by `06` §9 (R-12.1–R-12.14) and `07` §5 (arena binding). A boss is its own record kind (not an `EnemyDef`): health is phase-gated, each phase carries its own weighted move list, and arena mechanics are data. Bosses are **not** spawned from the region's ordinary enemy pool; they bind to an arena (`07` §5.1). The definition site is `src/content/bosses/types.ts`; boss move hit shapes are `BossMoveEffectDef` in `src/content/bosses/moves.ts` (R-12.14).
 
 ```ts
 interface BossDef {
-  id: string;                        // "guardian_" or "finalboss_" prefix (06 §2.3)
-  name: string;
-  modelId: string;
-  class: "guardian" | "finalboss";   // R-12.5 (guardian = region gate; finalboss = run end)
-  baseMaxHealth: number;             // HP; required; phase thresholds are fractions of this
-
-  radiusM: number;                   // m; required
-  mass: number;                      // knockback resistance (R-12.10: bosses are CC-immune to Freeze/Slow)
-  moveSpeed: number;                 // m/s; base traversal speed between scripted actions
-
-  element: Element;                  // default "Physical"
-  tags: string[];
-
-  moves: BossMoveDef[];              // the ring of moves the phase scripts select from (06 §9.2)
-  phases: BossPhaseScriptId[];       // ordered; §5.10
+  id: BossDefId;                     // "guardian_" or "finalboss_" prefix (06 §2.3)
+  displayName: string;
+  nameZhHant?: string;               // §4.9
   arenaId: string;                   // the arena this boss occupies (07 §5.1)
-  ccImmuneStatusKinds: StatusKind[]; // R-12.10; must include Freeze and Slow (#5.6 bossReceivable)
-
-  xpValue: number;                   // XP; R-9.3
-  essenceValue: number;              // Essence; R-9.4
-  dropTableId: DropTableId;          // required for a boss (guaranteed reward); §5.14
+  baseMaxHealth: number;             // HP; phase thresholds are fractions of this
+  baseDamage: number;                // damage; scaled per R-12.11
+  moveSpeedMps: number;              // m/s
+  addsEnemyDefId: string;            // the add archetype its summons and rifts realise
+  capsule: { radius: number; height: number };   // m (R-2.7)
+  element: Element;
+  cc: CcProfile;                     // "boss" (R-12.10)
+  damageCapPerHit: number;
+  phases: BossPhaseDef[];            // ordered, at most BOSS_PHASE_COUNT (R-12.3)
+  arenaMechanics: ArenaMechanicDef[];  // "slamZone" | "bossRift" (R-12.8)
+  summonBudgetPerPhase: number[];    // parallel to phases (R-12.12)
+  rewards: { essencePerTier: true; unlockId?: string };
+  isFinal: boolean;
+  tier: "guardian" | "finalboss";
+  telegraphStyle: TelegraphStyleId;
 }
 
-interface BossMoveDef {              // 06 §9.2 — one named action a phase may script
-  id: string;                        // unique within the boss, e.g. "move_slam"
-  telegraphS: number;                // s; windup (R-3.13, readable tell)
-  recoveryS: number;                 // s; punish window after the move
-  damage: number;                    // damage; default 0 for pure-movement moves
-  shape: "point" | "cone" | "circle" | "sphere";  // hit shape (R-5.13)
-  radiusM: number;                   // m; required for circle/sphere
-  angleDeg: number;                  // deg; required for cone; default DIRECTIONAL_CONE_DEG
-  offsetM: number;                   // m; forward offset of the shape from the boss origin; default 0
-  knockback: number;                 // m/s; default 0
-  statusApplications: StatusApplication[];   // default []; must respect R-12.10 immunity
-  spawnsEnemies: { enemyDefId: EnemyDefId; count: number }[];  // default []; summon adds (R-9.x pool)
-  spawnsHazardId?: HazardId | null;  // [NEW — see Deferred] default null; a move may drop a §5.13 hazard
-  projectileSpeed?: number;          // m/s; required when the move emits projectiles
-  projectiles: number;               // count; default 0; >0 makes the move ranged
+interface BossPhaseDef {
+  index: 1 | 2 | 3;
+  enterAtHpFrac: number;             // R-12.3
+  attackSpeedMult: number;
+  recoveryMult: number;
+  slowImmune: boolean;
+  moves: BossMoveDef[];
+  summonBurstOnEnter?: number;
+  onEnterHazards?: HazardHook[];
+  signature?: boolean;
 }
-```
 
-**Example record** — `bosses/data/guardian_verdant.ts` (from `06` §9.x):
-
-```ts
-{
-  id: "guardian_verdant", name: "The Rootbound",
-
-  modelId: "mdl_rootbound", class: "guardian", baseMaxHealth: 2600,
-  radiusM: 2.2, mass: 12, moveSpeed: 2.4,
-  element: "Earth", tags: ["boss", "rooted"],
-  moves: [
-    { id: "move_sweep", telegraphS: 0.8, recoveryS: 1.2, damage: 18, shape: "cone",
-      radiusM: 0, angleDeg: 90, offsetM: 0, knockback: 6, statusApplications: [], spawnsEnemies: [], projectiles: 0 },
-    { id: "move_thorn_volley", telegraphS: 0.6, recoveryS: 0.9, damage: 12, shape: "point",
-      radiusM: 0, angleDeg: 45, offsetM: 0, knockback: 0,
-      statusApplications: [{ kind: "Weaken", chance: 0.3 }], spawnsEnemies: [], projectiles: 7, projectileSpeed: 10 },
-  ],
-  phases: ["phase_guardian_p1", "phase_guardian_p2", "phase_guardian_p3"],
-  arenaId: "arena_verdant_gate",
-  ccImmuneStatusKinds: ["Freeze", "Slow"],
-  xpValue: 400, essenceValue: 120, dropTableId: "dt_boss_guardian",
+interface BossMoveDef {              // 06 §9.2 — one named action a phase may draw
+  id: string;
+  abilityRef: AbilityDefId;          // names a BossMoveEffectDef (R-12.14)
+  selectionWeight: number;           // > 0; ascending-id weighted draw (R-16.4)
+  minRangeM: number;                 // m
+  maxRangeM: number;                 // m
+  windupS: number;                   // s; floored by R-12.7
+  activeS: number;                   // s
+  recoveryS: number;                 // s
+  heavy: boolean;
+  requiresTelegraph: boolean;        // a heavy move must telegraph (R-12.6)
+  cooldownS: number;                 // s
+  spawnsHazard?: HazardHook;
+  summons?: { count: number; spread: number };   // count capped by R-12.12
 }
 ```
 
-**Validation rules that must fail.** Missing `baseMaxHealth`/`radiusM`; `moves` empty; a duplicate `moves[].id`; a move with `shape="circle"|"sphere"` and `radiusM ≤ 0`; a move with `shape="cone"` and `angleDeg` outside `(0,180]`; a move with `projectiles > 0` but no `projectileSpeed`; a move applying a status in `ccImmuneStatusKinds` (R-12.10); `phases` empty or lengths not matching the phase thresholds' chain (each phase's exit threshold must descend to 0 exactly once, checked against §5.10); `arenaId` not matching any arena the referenced region declares (`07` §5.1); `dropTableId` absent (a boss must guarantee a reward).
+**Example records** — `bosses/guardian-rootbeast.ts` (`guardian_rootbeast`, "Rootbeast") and `bosses/finalboss-rootheart.ts` (`finalboss_rootheart`, "Rootheart").
 
-**Must resolve.** `moves[].spawnsEnemies[].enemyDefId` → `EnemyDef`s; `moves[].spawnsHazardId` → a `Hazard` (§5.13); `arenaId` → an arena declared by a `RegionDef` (§5.11) or `MapDef` (§5.17); every `phases[]` id → a `BossPhaseScript` (§5.10); every `spawnsEnemies` enemy must not itself be tier `guardian|finalboss`.
+**Validation rules that must fail** (`src/content/bosses/validate.ts`). No phases, or more than R-12.3 allows; a phase `index` or `enterAtHpFrac` out of R-12.3's order; `summonBudgetPerPhase` not parallel to `phases` (R-12.12); a summon or summon burst above R-12.12's cap; a heavy move with `requiresTelegraph: false` (R-12.6); a move with `selectionWeight ≤ 0`; `windupS` below R-12.7's floor; `maxRangeM < minRangeM`; a non-positive or non-finite `moveSpeedMps`; no `addsEnemyDefId`; `cc` other than `"boss"` (R-12.10); a phase with no moves (R-12.3); a non-positive `attackSpeedMult` (R-12.4); a hazard hook whose kind has no matching `arenaMechanics` entry (R-12.8); a move whose `abilityRef` names no boss move effect (R-12.6).
+
+**Must resolve.** `moves[].abilityRef` → a `BossMoveEffectDef`; `addsEnemyDefId` → an `EnemyDef`; `rewards.unlockId` → an `UnlockDef`; `arenaId` → an arena declared by the boss's region.
 
 ### 5.10 BossPhaseScript (`boss-phases/`, data co-located with the boss)
+
+**Not built.** Shipped bosses carry their phases inline as `BossDef.phases` (`BossPhaseDef`, §5.9); there is no separate phase-script record. The design below is kept for reference.
 
 Owned by `06` §10. A phase script is a **data record**: a health-band entry condition, an ordered move-selection plan, and an exit transition. It contains no imperative logic — the boss system reads the plan and drives the ring of `BossMoveDef`s (R-12.7).
 
@@ -907,7 +885,7 @@ interface InvulnWindow {             // R-12.9
 }
 ```
 
-**Example record** — `bosses/data/guardian_verdant.data/phase_guardian_p2.ts`:
+**Example record** — `bosses/data/guardian_verdant.data/phase_guardian_p2.ts` (not built: no boss-phase content records):
 
 ```ts
 {
@@ -932,61 +910,39 @@ interface InvulnWindow {             // R-12.9
 
 ### 5.11 Region (`regions/`)
 
-Owned by `07` §2 (the map/region model, R-13.1) with wave linkage from `06` §8 and `06` §7. A region is a named slice of a map with a bounding volume, a hazard set, a spawn plan for its wave sequence, and a gate to the next region.
+Owned by `07` §2 (the map/region model, R-13.1). A region is a named slice of a map with a bounding volume, its terrain, its hazards, its spawn and portal anchors and, for a gate or final region, a boss arena. Shipped regions are TypeScript records under `maps/verdant_wilds/` (`region-verdant-outer.ts`, `region-verdant-deep.ts`, `region-rootheart-sanctum.ts`); the definition site is `src/content/maps/verdant_wilds/types.ts`. Spawn weights are `content/balance/spawn-weights.ts` (R-11.16), not a region field; the region order is `MapDef.regionOrder` (§5.17).
 
 ```ts
 interface RegionDef {
-  id: string;                        // "region_" prefix (R-13.1)
+  id: VerdantRegionId;               // "region_" prefix (R-13.1)
   displayName: string;
-  mapId: MapId;                      // the owning map (07 §2.1)
-  bounds: { min: Vec3; max: Vec3 };  // m; the world-space AABB of the playable region (R-13.2)
-
-  entryProfile: {                    // R-13.6 / R-15.6 per-region scaling
-    playerLevelTarget: number;       // the intended player level on entry
-    enemyStatScale: number;          // × ; multiplies every pooled enemy's stats
-    eliteChanceBonus: number;        // frac; added to the region's elite chance (R-12.3)
-  };
-
-  waveSetId: WaveSetId;              // the ordered wave sequence for this region (§5.12); required
-  enemyPool: { enemyDefId: EnemyDefId; weight: number }[];  // the spawn director's roster (06 §7.2)
-  eliteModifierPool: string[];       // EliteModifierDef ids eligible here (R-12.4)
-  hazardIds: HazardId[];             // hazards that may appear (07 §6, §5.13)
-  dropTableId: DropTableId | null;   // the region default drop table (§5.14); default null
-
-  gate: {                            // the region exit (R-12.6, 07 §5.2)
-    kind: "exit" | "boss" | "none";
-    bossId?: BossId | null;          // required when kind="boss"
-    nextRegionId?: RegionId | null;  // required when kind="exit"; null = run ends (finalboss region)
-  };
-  kind: "normal" | "boss" | "safe";  // spawn behaviour (07 §2); default "normal"
-  clearCondition: "waveSetComplete" | "bossDead";  // R-12.6; "bossDead" required when gate.kind="boss"
+  nameZhHant?: string;               // §4.9
+  mapId: string;                     // the owning map (07 §2.1)
+  regionIndex: 1 | 2 | 3;            // R-13.1
+  kind: "wave" | "wave_gate" | "final_boss";   // R-1.5
+  theme: string;
+  bounds: Bounds;                    // m; R-2.3
+  floorY: number;                    // m; R-2.5
+  wallHeightM: number;               // m; R-2.4
+  elevation: PlatformDef[];          // platforms and ramps (R-2.5, 07 §4)
+  obstacles: ObstacleDef[];          // R-2.5, R-2.7, 07 §5.6
+  hazards: HazardDef[];              // the hazards this region places (R-13.8, §5.13)
+  encounterVolumes: Volume[];        // 07 §2.4
+  spawnAnchors: Vec3[];              // R-11.15
+  portalAnchors: Vec3[];             // R-13.4
+  playerStart: Vec3;                 // R-13.5
+  bossArena?: BossArenaDef;          // R-13.6; gate and final regions
+  musicCueId: string;                // presentation-only
+  ambienceCueId: string;             // presentation-only
+  portalFxId: string;                // presentation-only
 }
 ```
 
-**Example record** — `regions/data/region_verdant_outer.ts` (from `07` §2.x):
+**Example record** — `maps/verdant_wilds/region-verdant-outer.ts` (`region_verdant_outer`).
 
-```ts
-{
-  id: "region_verdant_outer", displayName: "Thornwild Verge",
-  mapId: "map_verdant_wilds",
-  bounds: { min: [-40, 0, -40], max: [40, 8, 40] },
-  entryProfile: { playerLevelTarget: 1, enemyStatScale: 1.0, eliteChanceBonus: 0.0 },
-  waveSetId: "waves_verdant_outer",
-  enemyPool: [
-    { enemyDefId: "grunt_melee", weight: 3 },
-    { enemyDefId: "ranged_spitter", weight: 1 },
-  ],
-  eliteModifierPool: ["mod_volatile", "mod_warded"],
-  hazardIds: ["hazard_thorn_patch"],
-  dropTableId: "dt_region_verdant",
-  gate: { kind: "boss", bossId: "guardian_verdant", nextRegionId: null },
-  kind: "normal", clearCondition: "bossDead",
-}
-```
+**Validation rules that must fail** (`src/content/maps/verdant_wilds/validate.ts`). A `kind` that does not match the region's R-1.5 role or a `regionIndex` out of R-13.1's range; `bounds`, `floorY` or `wallHeightM` that break R-2.3–R-2.5; a platform above the elevation bound, outside the arena, with an invalid `riseAxis`, or enemy-reachable against R-11.8; an obstacle AABB that is degenerate, outside the arena, or with inconsistent blocking flags (R-2.5, R-2.7, R-5.7); a hazard set that breaks R-13.8 or names another map; portal anchors that break R-13.4 or R-1.4; a spawn anchor that breaks R-11.15; a `playerStart` that breaks R-13.5; a `bossArena` present or absent against R-1.5, or with a trigger radius that breaks R-13.6.
 
-**Validation rules that must fail.** `bounds.min` not component-wise `< bounds.max`; a negative `bounds` size below `MIN_REGION_EXTENT_M`; `entryProfile.enemyStatScale ≤ 0` or `playerLevelTarget < 1`; `eliteChanceBonus` outside `[0,1]`; `enemyPool` empty; a pool `weight ≤ 0`; a pool `duplicate` `enemyDefId`; `hazardIds` naming a hazard not declared for the owning map; `gate.kind="boss"` without `bossId`, or `gate.kind="exit"` without `nextRegionId` on a non-final region; `clearCondition="bossDead"` with `gate.kind≠"boss"`; a region whose `bounds` does not intersect the map's own bounds and lie within its walkable volume (`07` §3, profile validator).
-
-**Must resolve.** `mapId` → `MapDef` (§5.17); `waveSetId` → a `WaveSet` whose waves' `regionId` all equal this region (§5.12); every `enemyPool[].enemyDefId` → `EnemyDef` (§5.7); every `eliteModifierPool` id → `EliteModifierDef` (§5.8); every `hazardIds` member → a `Hazard` (§5.13); `dropTableId` → `DropTable`; `gate.bossId` → `BossDef`; `gate.nextRegionId` → a `RegionDef`; the registry asserts the region graph is acyclic and reachable from the run's start region.
+**Must resolve.** `mapId` → `MapDef` (§5.17); every `hazards[]` record has this region's `mapId`; the region appears in its map's `regionOrder`.
 
 ### 5.12 Wave and WaveSet (`waves/`)
 
@@ -1022,7 +978,7 @@ interface WaveDef {
 }
 ```
 
-**Example record** — `waves/data/waves_verdant_outer.ts`:
+**Example record** — `waves/data/waves_verdant_outer.ts` (not built: no `waves/` content directory):
 
 ```ts
 {
@@ -1051,47 +1007,34 @@ interface WaveDef {
 
 ### 5.13 Hazard (`hazards/`)
 
-Owned by `07` §6 (R-13.6 environment hazards) and consumed by regions/waves/bosses. A hazard is an authored environment volume with a periodic effect; it is activated by data (`WaveDef.hazardHooks`, `RegionDef.hazardIds`, `BossMoveDef.spawnsHazardId`, `PhaseAction.spawnHazard`) and contains no logic.
+Owned by `07` §6 and R-2.6 (the hazard model). A hazard is an authored environment volume with a periodic effect; it is placed by data (a region's `hazards` list, R-13.8) and contains no logic. The definition site is `src/content/hazards/types.ts`; the rulebook's R-2.6 fixes the shape and the per-kind numbers.
 
 ```ts
 interface HazardDef {
   id: string;                        // "hazard_" prefix
-  displayName: string;
-  mapId: MapId;                      // the map this hazard is authored for (regional scope)
-  kind: "damage_zone" | "slow_field" | "moving_hazard" | "collapsing_ground";   // 07 §6.2
-  shape: "circle" | "rect" | "capsule";  // footprint (07 §6.3)
-  size: { radiusM?: number; halfExtentsM?: [number, number]; lengthM?: number };
-  placement: "fixed" | "random_in_bounds" | "along_path";  // 07 §6.4
-  activeDurationS: number;           // s; how long the hazard persists; 0 = permanent
-  telegraphS: number;                // s; warning before activation; default HAZARD_TELEGRAPH_S
-  tickIntervalS: number;             // s; default 0.5; cadence while active
-  damagePerTick: number;             // damage; default 0
-  statusApplied: StatusApplication | null;  // default null (e.g. Slow field)
-  affects: "player" | "enemy" | "both";     // default "player" (07 §6.5)
-  movement?: {                       // required when kind="moving_hazard"
-    pattern: "linear" | "orbit";
-    speed: number;                   // m/s
-    axis?: Vec3;                     // orbit axis (orbit only)
-  } | null;
+  displayName: string;               // presentation-only
+  mapId: string;                     // the map this hazard is authored for (regional scope)
+  kind: "lava" | "spikes";           // R-2.6 MVP kinds; the tick registry's dispatch key
+  aabb: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };  // m (R-2.7 AABB)
+  tickDamage: number;                // damage per tick; R-2.6's per-kind value
+  tickIntervalS: number;             // s; R-2.6's per-kind cadence, converted to ticks at load
+  element: Element;                  // R-2.6's per-kind element
+  appliesTo: "player" | "enemy" | "both";   // must be "both" (07 §6.3)
+  telegraph: {                       // 07 §6.1, presentation-only
+    decalColorHex: string;
+    pulsePeriodS: number;            // s
+    windupS: number;                 // s; 0 for both MVP kinds (07 §6.2)
+    vfxId: string;
+    audioCueId: string;
+  };
 }
 ```
 
-**Example record** — `hazards/data/hazard_thorn_patch.ts`:
+**Example record** — `hazards/lava-patch.ts` (`hazard_lava_patch_1` … `_5`, R-13.8's five patches), built by a per-kind helper that reads R-2.6's numbers from `hazards/constants.ts`; each record authors only its id, display name, AABB and index.
 
-```ts
-{
-  id: "hazard_thorn_patch", displayName: "Thorn Patch", mapId: "map_verdant_wilds",
-  kind: "slow_field", shape: "circle", size: { radiusM: 3.0 },
-  placement: "random_in_bounds", activeDurationS: 8.0, telegraphS: 1.0,
-  tickIntervalS: 0.5, damagePerTick: 0,
-  statusApplied: { kind: "Slow", chance: 1.0, magnitudeOverride: 0.6, durationS: 0.6 },
-  affects: "player", movement: null,
-}
-```
+**Validation rules that must fail** (`src/content/hazards/validate.ts`). A `kind` outside R-2.6's set; an `element`, `tickDamage` or `tickIntervalS` that differs from R-2.6's row for its kind; `appliesTo` other than `"both"`; a non-zero `telegraph.windupS`; a non-finite or degenerate AABB extent; `aabb.maxY` above R-2.5's elevation bound; an empty `telegraph.vfxId`.
 
-**Validation rules that must fail.** `size` inconsistent with `shape` (a `circle` with no `radiusM`; a `rect` without two `halfExtentsM`; a `capsule` without `lengthM`); `damagePerTick < 0`; `activeDurationS < 0`; `tickIntervalS ≤ 0`; `kind="moving_hazard"` without a `movement` block or with `speed ≤ 0`; `movement.axis` absent for an `orbit` pattern; `statusApplied.kind` unresolvable; `affects="enemy"` on a hazard that also applies a status (a status on enemies is not expressible at MVP — reported as an error, listed in Deferred).
-
-**Must resolve.** `mapId` → `MapDef`; `statusApplied.kind` → a `StatusDef`; the hazard id → every `RegionDef.hazardIds`, `WaveDef.hazardHooks[].hazardId`, `BossMoveDef.spawnsHazardId`, and `PhaseAction.spawnHazard`; a hazard referenced by a region must have a `mapId` equal to that region's map.
+**Must resolve.** `mapId` → `MapDef`; every hazard a region places is a `HazardDef`; a hazard referenced by a region must have a `mapId` equal to that region's map.
 
 ### 5.14 DropTable (`drops/`)
 
@@ -1115,7 +1058,7 @@ interface DropEntry {
 }
 ```
 
-**Example record** — `drops/data/dt_elite_common.ts`:
+**Example record** — `drops/data/dt_elite_common.ts` (not built: no `drops/` content directory):
 
 ```ts
 {
@@ -1161,7 +1104,7 @@ interface MetaUpgradeDef {           // the shape of 05 §9.1, restated here as 
 }
 ```
 
-The earlier sketch (`category`, a `levels[]` ladder, `effect` kinds `startAbility`, `startItem` and `currencyMult`, `requiresUnlockId`, `characterId`) had no rule behind it: R-15.5 prices every level as `costBase × (level + 1)`, gives no prerequisites, and ships no starting-loadout or currency upgrade. Its `maxLevel: 5`, "+5 max health" and `30/70/130` example contradicted R-15.5. A `startAbility` or `currencyMult` effect would be a rulebook change first (`AGENTS.md` §4).
+R-15.5 prices every level as `costBase × (level + 1)`, gives no prerequisites, and ships no starting-loadout or currency upgrade. A `startAbility` or `currencyMult` effect would be a rulebook change first (`AGENTS.md` §4).
 
 **Validation rules that must fail.** An `id` set that is not exactly the five of R-15.5 (and so not equal to the D2 default keys of `12` §2.2); a duplicate `id`; `levelMax ≠ META_UPGRADE_LEVEL_MAX`; `effectPerLevel ≤ 0`; `costBase ≤ 0` or not an integer; a `stat` outside `MetaStatKey`; a `prerequisites` field present (`05` §9.4). The derived cost ladder is strictly increasing for any `costBase > 0`, so the test asserts it on the cost function itself, and fails if that function is replaced by a non-increasing one. The error names the file, the field and the rule ID (`AGENTS.md` §4).
 
@@ -1180,7 +1123,7 @@ interface UnlockDef {                // the shape of 05 §10.1
 }
 ```
 
-**Example record** — `meta/unlocks/unlock_aquafin.ts`:
+**Example record** — `meta/unlocks/unlock-aquafin.ts`:
 
 ```ts
 {
@@ -1190,7 +1133,7 @@ interface UnlockDef {                // the shape of 05 §10.1
 }
 ```
 
-The earlier sketch (`grants`, an `essenceTotal | runsCompleted | bossDefeated | regionReached | always` condition vocabulary, `permanent`, `hidden`) could not say "complete a Classic run" and let an unlock grant a meta-upgrade, a difficulty or an ability, none of which R-15.7 has. §5.19 and §5.20 name `UnlockDef.grants` for cosmetic records; those records are not built, and if they are, `grants` joins `05` §10.2's closed trigger vocabulary as a schema change there, not here.
+An unlock grants only its creature (R-15.7). §5.19 and §5.20 name `UnlockDef.grants` for cosmetic records; those records are not built, and if they are, `grants` joins `05` §10.2's closed trigger vocabulary as a schema change there, not here.
 
 **Validation rules that must fail.** A record whose `creatureId` is not a `CharacterDef`; two records for one creature; a creature with no record, or a record whose `id` is not the `unlockRequirementId` of its creature; `starter` on any creature but the one starter (`emberling`); a `bossDefeat` whose `bossId` does not resolve to a `BossDef`; a `stageCompletion` whose `mode` is not a `RunMode`; any `challenge`, `exploration`, `achievement` or `essencePurchase` trigger in the MVP (R-15.11); an empty `requirementText`. The set must equal R-15.7's table.
 
@@ -1235,7 +1178,7 @@ interface ArenaDef {                 // 07 §5.1
 }
 ```
 
-**Example record** — `maps/data/map_verdant_wilds.ts` (from `07` §2.x):
+**Example record** — `maps/verdant_wilds/map.ts` (from `07` §2.x):
 
 ```ts
 {
@@ -1395,7 +1338,7 @@ Three records, chosen to exercise each §5.18.4 branch. They use **`16` §4's ro
 ```ts
 {
   objectId: "guardian_rootbeast",          // 16 §4.4 — 01 R-11.2, 06 §2.3, 09 §3.1 all agree
-  displayName: "Briar Duke",
+  displayName: "Rootbeast",
   class: "boss",
   contentKind: { kind: "boss", id: "guardian_rootbeast" },
   modelId: "TBD",                          // 16 note ²: no boss modelId is authored anywhere yet.
@@ -1431,7 +1374,7 @@ Three records, chosen to exercise each §5.18.4 branch. They use **`16` §4's ro
   displayName: "Emberling",
   class: "player",
   contentKind: { kind: "character", id: "emberling" },
-  modelId: "mdl_emberling",                // the ONLY modelId the design fixes: §5.1's example
+  modelId: "creature_emberling",           // §5.1's example, the shipped record's modelId
                                            // (11:183) is the definition site, and 16 §4.1 note ¹
                                            // keys off it
   visualBoundsM: { width: 0.75, depth: 0.6, height: 1.55 },   // 16 D-4: shared player extents,
@@ -1460,10 +1403,7 @@ Three records, chosen to exercise each §5.18.4 branch. They use **`16` §4's ro
   displayName: "Gloomimp",
   class: "basic_enemy",
   contentKind: { kind: "enemy", id: "basic_crawler" },
-  modelId: "TBD",                          // 16 §4.2 note ²: 06 §2.3 gives ids and display names
-                                           // but NO modelId; 11 §5.7 requires the field. Its only
-                                           // example is grunt_melee/mdl_husk (11:646) — an archetype
-                                           // 16 D-17 records as NOT on the MVP roster. Not invented.
+  modelId: "mdl_groveller",                // the shipped record's presentation.modelId
   visualBoundsM: { width: 0.8, depth: 0.7, height: 1.08 },   // lateral ≥ 2×0.4 m (16 §3.1, hard);
                                            // height via 16 D-1 (OBJ_MESH_HEIGHT_FRAC_DEFAULT × 1.2)
   collisionShape: { kind: "capsule", radiusM: 0.4, heightM: 1.2, ruleId: "R-11.2" },
@@ -1477,11 +1417,11 @@ Three records, chosen to exercise each §5.18.4 branch. They use **`16` §4's ro
   placeholderTint: "dbg_enemy_ground",
   glbPath: "public/assets/models/enemies/basic_crawler.glb",
   status: "placeholder",
-  notes: "greybox; modelId TBD — owned by 11 §5.7 / 06 §2.3 (16 D-9, D-17)",
+  notes: "greybox",
 }
 ```
 
-> **Why two of the three carry `TBD`.** `16` notes ¹/² and D-9/D-10/D-16/D-17 record that the design fixes **exactly one** MVP `modelId` (`mdl_emberling`) and no enemy or boss one, while `11` §5.7/§5.9 mark the field **required**. That is a genuine, already-escalated content gap owned by this document's §5.1/§5.7/§5.9 and by `06` §2.3 — **not** something §5.18 may paper over by inventing `mdl_groveller`. The object record is still authorable and still useful today, because `09` §11.1 keys the GLB by **archetype id** (`basic_crawler.glb`), so `glbPath` resolves without a `modelId`; what is missing is the string that §5.7 requires. Recorded, not filled.
+> **Why the boss carries `TBD`.** The shipped creature and enemy records author their `modelId` (`creature_emberling`, `mdl_groveller`), and the examples above copy them. `BossDef` has no `modelId` field (§5.9), so the boss object's `modelId` stays `TBD` until a boss model is named; `09` §11.1 keys the GLB by content id, so `glbPath` resolves without it.
 
 #### 5.18.4 Validation
 
@@ -1602,7 +1542,7 @@ interface EquipmentAppearanceDef {
   id: "appearance_emberling_default",
   version: "1.0",
   characterId: "emberling",
-  skinId: null,                      // the base look — §5.1's `mdl_emberling`, unchanged
+  skinId: null,                      // the base look — §5.1's `creature_emberling`, unchanged
   defaultOwned: true,
   unlockRequirementId: null,         // legal: defaultOwned is true
   status: "placeholder",             // AGENTS.md §5 — legal, labelled, warn-class only
@@ -1739,7 +1679,7 @@ SkinDef.attachesTo.id  →  §5.1 / §5.7 / §5.8a / §5.9 record
 - **The §5.18 whole-set check covers skins with no new mechanism.** §5.18.4 already asserts "every `modelId` authored in the shipped content set resolves to an `ObjectSpec`". Because `SkinDef.modelId` is *the same field*, a skin's join is covered **for free**: the registry's `objectByModelId` index (§6.2) is keyed the same way and needs no skin-specific index.
 - **Intake is unchanged.** A new skin GLB crosses `09` §11.5's per-file gate and `16` §7.4's **IV-14** / **IV-15**. A skin is not a new class of asset and adds no intake rule.
 
-**The one honest caveat, recorded not papered over.** `16` D-9/D-10 record that **almost no MVP `modelId` value is authored yet** — the design fixes exactly one (`mdl_emberling`, §5.1's example). A skin's `modelId` inherits that gap, which is why the example above carries `"TBD"` and `status: "placeholder"`. The `"TBD"` mechanism is `16` §2.1's; this subsection **cites it rather than restating it**.
+**The one honest caveat.** The shipped creature and enemy records author their `modelId`s; no skin model exists yet, which is why the example above carries `"TBD"` and `status: "placeholder"`. The `"TBD"` mechanism is `16` §2.1's; this subsection **cites it rather than restating it**.
 
 #### 5.20.3 Cosmetic-only — and why a stat-carrying skin is rejected
 
@@ -1820,7 +1760,7 @@ interface RoundEventDef {
 }
 ```
 
-**Example record** — `events/data/demon-surge.ts`:
+**Example record** — `events/demon-surge.ts`:
 
 ```ts
 {
@@ -1888,9 +1828,11 @@ interface ContentRegistry {
 }
 ```
 
+**Implementation status.** The shipped `ContentRegistry` (`src/content/registry/registry.ts`) is `{ contentVersion, lookup(kind, id) }` over per-kind stores; `loadContent()` (`src/content/registry/resolver.ts`) builds the production one. The typed maps and derived indexes above are the target shape.
+
 ### 6.2 Keying
 
-Every map is keyed by the record's `id` (R-1.4 deterministic order is preserved separately — see §6.4). A `Map` guarantees unique keys; the builder inserts with an explicit duplicate check, so a duplicate id **aborts** (§8) rather than silently overwriting. The `ultimates` map is a **derived view**: every `AbilityDef` with `isUltimate:true`, re-keyed by the same id; it is not a separate collection and cannot contain records the `abilities` map does not.
+Every map is keyed by the record's `id` (R-16.4 deterministic order is preserved separately — see §6.4). A `Map` guarantees unique keys; the builder inserts with an explicit duplicate check, so a duplicate id **aborts** (§8) rather than silently overwriting. The `ultimates` map is a **derived view**: every `AbilityDef` with `isUltimate:true`, re-keyed by the same id; it is not a separate collection and cannot contain records the `abilities` map does not.
 
 **The `objects` map is keyed by `objectId`, not by `modelId` — and whether it is a registry map at all is an open question this document does not settle.** `objectId` is the record's identity and the sort/duplicate key (`16` §2.1, "THE key"); `modelId` is the string §5.1/§5.7/§5.9 carry and is therefore the **join**, per §5.18.2 and **Deferred item 25**. Keying by `modelId` would make the record unaddressable by anything except the join and would give a later one-to-many (a boss phase-swap set) no key of its own.
 
@@ -1915,18 +1857,19 @@ The dependency order is the order of the "Must resolve" lists and is acyclic by 
 
 ### 6.4 Determinism
 
-Maps preserve insertion order for iteration where the sim relies on it (R-1.4), and the builder **sorts each collection by `id`** before freezing so iteration order is a function of content, not of file discovery order. Where a system needs the rulebook's explicit tie-break (R-5.5, R-9.9), it sorts the live set, not the registry.
+Maps preserve insertion order for iteration where the sim relies on it (R-16.4), and the builder **sorts each collection by `id`** before freezing so iteration order is a function of content, not of file discovery order. Where a system needs the rulebook's explicit tie-break (R-5.5, R-9.9), it sorts the live set, not the registry.
 
 ### 6.5 The fixture-backed variant
 
 Tests never load the shipped catalogue. `02-simulation.md` §10.2 requires a fixture-backed registry so a test can assert exact numbers. The builder is parameterised by a **source** — an object of record arrays — so the same code path builds both:
 
 ```ts
-buildRegistry(source: ContentSource, schemaVersion: string): Result<ContentRegistry>
+buildContentRegistry(source: ContentRegistrySource): ContentRegistry
+// ContentRegistrySource = { contentVersion, stores }
 ```
 
-- **Production source** = the shipped collections under `content/*/data/`.
-- **Fixture source** = a test-local object; `content/test-fixtures.ts` exports `emptySource()` and small named fixtures (`fixtureMinimal` — one of everything, `fixtureTwoCharacters`, `fixtureBroken*` — one deliberately invalid record per error class for §8's tests).
+- **Production source** = the shipped collections, assembled by `loadContent()` (`src/content/registry/resolver.ts`).
+- **Fixture source** = a test-local object; `tests/harness/content-fixture.ts` exports `createFixtureSpec()` and `loadRealRegistry()`. The per-error-class broken fixtures (`fixtureBroken*`) are not built.
 - The **same validators** run on both, so a fixture that passes proves the validators accept it and a test's numbers are guaranteed to be the numbers the sim will see.
 
 The fixture registry is built once per test file (or per `beforeAll`) and passed to `createSim`; a test that needs a different content set builds its own. This keeps `14-testing.md`'s goal — tests that assert exact values against a known, small content set — achievable without shipping test content.
@@ -2040,7 +1983,7 @@ The inverse test proves the rule: if retuning `cinder_bolt` required editing a f
 
 ### 10.1 Where data files live
 
-Records live under `src/content/<type>/data/`, one directory per type (§3.2). The decision is **file-per-record**.
+Records live under `src/content/<type>/`, one directory per type, as `<kebab-id>.ts` files (§3.2; the `data/` sub-directory is not built). The decision is **file-per-record**.
 
 **File-per-record, not file-per-collection.** Justification: (1) a record is the unit of review — a PR that retunes one ability touches one file, so blame and diffs are per-record; (2) ids are stable and unique, so a filename equal to the id (`cinder_bolt.ts`) makes the record findable by `rg` and by the id alone; (3) the content validator reports *file paths*, which are then the exact fix location; (4) a merge conflict on two different records is impossible. The cost — many small files — is paid once by the `index.ts` barrel that collects them into an array; Vite tree-shakes and the collection is a static array, so there is no runtime cost. A large collection (e.g. a hundred attribute upgrades generated from a table) may use a single **generated** file-per-collection, provided the generator is itself deterministic and checked into the repo; the hand-authored default is file-per-record.
 
@@ -2074,11 +2017,11 @@ Each in-scope R-ID maps to the section that expresses it and the module/file tha
 
 | Rule ID(s) | Expressed in | Owning content file |
 |---|---|---|
-| R-1.1 (seconds/metres, never ticks) | §4.3 | `validate/validate.ts` (unit check), every `types.ts` |
-| R-1.3 (run modes) | §4.5, §5.16 | `unlocks/types.ts` (`UnlockGrant.difficulty`) |
-| R-1.4 (deterministic iteration) | §6.4 | `registry.ts` (sort-before-freeze) |
-| R-11.23 (archetype unlock round), R-19.5–R-19.8 (round events) | §5.7, §5.21 | `enemies/types.ts` (`spawn.unlockRound`, `directorEligible`), `events/types.ts` |
-| R-3.4 (collision radius), R-3.12 (knockback) | §5.2, §5.7, §5.9 | `abilities/types.ts`, `enemies/types.ts`, `bosses/types.ts` |
+| R-1.1 (seconds/metres, never ticks) | §4.3 | every `types.ts` (unit-suffixed fields) |
+| R-1.3 (run modes) | §4.5, §5.16 | `meta/types.ts` (`UnlockDef` trigger `mode`) |
+| R-16.4 (deterministic iteration) | §6.4 | `registry/registry.ts` (sort-before-freeze) |
+| R-11.23 (archetype unlock round), R-19.5–R-19.8 (round events) | §5.7, §5.21 | `enemies/types.ts` (`spawn.unlockRound`, `directorEligible`), `keys/round-events.ts` (`RoundEventDef`) |
+| R-2.7, R-11.2 (collision volumes, capsules), R-3.12 (knockback) | §5.2, §5.7, §5.9 | `abilities/types.ts`, `enemies/types.ts`, `bosses/types.ts` |
 | R-3.13 (cast/telegraph never roots) | §5.2, §5.7 | `abilities/types.ts` (`castTimeS`), `enemies/types.ts` (`telegraphS`) |
 | R-5.1–R-5.3 (slots, trigger, cadence) | §5.2, §5.1 | `abilities/types.ts`, `creatures/types.ts` |
 | R-5.5 (targeting tie-break) | §4.6, §5.2 | `abilities/types.ts` (`targetStrategy`) |
@@ -2086,43 +2029,43 @@ Each in-scope R-ID maps to the section that expresses it and the module/file tha
 | R-5.8–R-5.9 (motion, lifetime, speed) | §5.2 | `abilities/types.ts` |
 | R-5.10–R-5.13 (spread, pierce, multi-hit, geometry) | §5.2 | `abilities/types.ts` |
 | R-5.14 (trigger kinds) | §5.4 | `upgrades/types.ts` (`TriggerEffect`) |
-| R-5.15 (ultimates, cooldown, CC) | §5.3 | `ultimates/schema.ts` |
+| R-5.15 (ultimates, cooldown, CC) | §5.3 | `abilities/types.ts` (ultimates ship as abilities) |
 | R-5.16 (summon cap, replaces-oldest) | §5.2 | `abilities/types.ts` (`SummonDef`) |
 | R-6.1–R-6.4 (damage packet, crit) | §5.2 | `abilities/types.ts` |
-| R-6.5–R-6.7 (elements, default, status-by-element) | §4.5, §5.2, §5.6 | `core/content-enums`, `statuses/types.ts` |
-| R-8.1–R-8.11 (status roster, stacking, tick, expiry) + R-12.10 (boss immunity/CC) | §5.6 | `statuses/types.ts`, `statuses/schema.ts` |
+| R-6.5–R-6.7 (elements, default, status-by-element) | §4.5, §5.2, §5.6 | `core/content-enums`, `src/sim/combat/status-effects/def.ts` (sim registry) |
+| R-8.1–R-8.11 (status roster, stacking, tick, expiry) + R-12.10 (boss immunity/CC) | §5.6 | `src/sim/combat/status-effects/` (sim registry; no `statuses/` content) |
 | R-9.1 (enemy tiers) | §5.7 | `enemies/types.ts` (`tier`) |
-| R-9.3 (pickup/drop spawning) | §5.14 | `drops/types.ts` |
-| R-9.4 (Essence) | §5.7, §5.9, §5.15 | `enemies`, `bosses`, `meta-upgrades` types |
-| R-9.9 (reward tie-break) | §6.4 | `registry.ts` |
+| R-9.3 (pickup/drop spawning) | §5.14 | not built (no `drops/` content) |
+| R-15.2 (tier Essence) | §5.7, §5.9, §5.15 | `enemies/types.ts`, `bosses/types.ts`, `meta/types.ts` |
+| R-9.9 (reward tie-break) | §6.4 | `registry/registry.ts` |
 | R-9.11 (fallback pool) | §5.4 | `upgrades/types.ts` (`fallback`) + registry invariant |
 | R-10.1–R-10.2 (upgrade categories, rarity) | §4.5, §5.4 | `upgrades/types.ts`, `core/content-enums` |
 | R-10.6 (compatibleTags) | §4.6, §5.4, §5.1 | `upgrades/types.ts`, `creatures/types.ts` |
-| R-10.8 (level caps) | §5.4, §5.2 | `upgrades/schema.ts`, `abilities/schema.ts` |
+| R-10.8 (level caps) | §5.4, §5.2 | `registry/validate.ts` (`maxLevelForCategory`) |
 | R-10.10 (prerequisites) | §5.4 | `upgrades/types.ts` (`Prerequisite`) |
-| R-10.12–R-10.14 (evolution expressiveness, registry dispatch) | §5.5, §5.2, §3.1 | `evolutions/schema.ts`, `abilities/schema.ts` |
-| R-12.3–R-12.4 (elite promotion, modifiers) | §5.8 | `elite-modifiers/types.ts` |
-| R-12.5–R-12.10 (boss classes, phases, moves, immunity) | §5.9, §5.10 | `bosses/types.ts`, `bosses/schema.ts` |
-| R-12.6 (clear conditions, arena seal) | §5.11, §5.17 | `regions/types.ts`, `maps/types.ts` |
-| R-13.1–R-13.2 (map/region ids, bounds) | §4.1, §5.11, §5.17 | `regions/types.ts`, `maps/types.ts` |
-| R-13.6 (environment hazards) | §5.13 | `hazards/types.ts` |
+| R-10.12–R-10.14 (evolution expressiveness, registry dispatch) | §5.5, §5.2, §3.1 | `evolutions/types.ts`, `registry/validate.ts` (`validateEvolution`) |
+| R-11.18, R-11.20 (elite promotion, composition), R-11.3 (modifiers) | §5.8, §5.8a | `enemies/elites/types.ts`, `enemies/elites/modifiers/types.ts` |
+| R-12.1–R-12.14 (boss entity, phases, moves, immunity) | §5.9, §5.10 | `bosses/types.ts`, `bosses/moves.ts`, `bosses/validate.ts` |
+| R-1.8, R-13.2 (boss gate, region gating) | §5.11, §5.17 | `maps/verdant_wilds/types.ts` |
+| R-13.1 (map/region ids), R-2.3 (bounds) | §4.1, §5.11, §5.17 | `maps/verdant_wilds/types.ts` |
+| R-2.6, R-13.8 (hazard model, hazards by region) | §5.13 | `hazards/types.ts`, `hazards/validate.ts` |
 | R-14.7 (aim inheritance) | §5.2 | `abilities/types.ts` (`aimInherit`) |
-| R-15.4–R-15.5 (Essence cost, permanent upgrades) | §5.15 | `meta-upgrades/types.ts` |
-| R-15.6 (per-region scaling) | §5.11 | `regions/types.ts` (`entryProfile`) |
-| R-15.7–R-15.8 (unlocks, creature record) | §5.16, §5.1 | `unlocks/types.ts`, `creatures/types.ts` |
-| R-16.8 (content-version fingerprint) | §4.2, §7.1 | `registry.ts` (`contentVersion`) |
-| R-2.7 (collision volumes) | §5.18 | `objects/types.ts` (`collision`, checked **for equality** against the rulebook) |
-| R-11.2 (per-archetype enemy capsules) | §5.18 | `objects/schema.ts` (the equality check; value read from `01`, never restated) |
-| R-2.12, R-18.16 (render never writes sim; a missing asset never alters sim) | §5.18, §6.2 | `objects/types.ts` (`ObjectSpec` is the registry's only sim-unread collection) |
-| R-1.4 (deterministic iteration) | §6.4 | `registry.ts` (sort-before-freeze, applies to `objects` like every other map) |
-| R-18.3–R-18.4 (spawn placement, arena saturation) | §2.4 | `validate/profile.ts` (load), sim at runtime |
-| R-18.16 (behaviour-registry dispatch) | §2.2, §5.7 | `registry.ts` (`behaviourKeys`), `enemies/types.ts` |
+| R-15.4–R-15.5 (Essence cost, permanent upgrades) | §5.15 | `meta/types.ts` (`MetaUpgradeDef`) |
+| R-11.5, R-13.3 (per-region scaling) | §5.11 | none: `regionMult` is computed in `src/sim/spawn/difficulty.ts`, not a region field |
+| R-15.7–R-15.8 (unlocks, creature record) | §5.16, §5.1 | `meta/types.ts` (`UnlockDef`), `creatures/types.ts` |
+| R-16.8 (content-version fingerprint) | §4.2, §7.1 | `registry/resolver.ts` (`CONTENT_VERSION`) |
+| R-2.7 (collision volumes) | §5.18 | `objects/types.ts` (not built; `collision`, checked **for equality** against the rulebook) |
+| R-11.2 (per-archetype enemy capsules) | §5.18 | `objects/schema.ts` (not built; the equality check; value read from `01`, never restated) |
+| R-2.12, R-18.16 (render never writes sim; a missing asset never alters sim) | §5.18, §6.2 | `objects/types.ts` (not built; `ObjectSpec` is the registry's only sim-unread collection) |
+| R-16.4 (deterministic iteration) | §6.4 | `registry/registry.ts` (sort-before-freeze, applies to `objects` like every other map) |
+| R-18.3–R-18.4 (spawn placement, arena saturation) | §2.4 | `maps/verdant_wilds/validate.ts` (load), sim at runtime |
+| R-18.16 (behaviour-registry dispatch) | §2.2, §5.7 | `src/sim/ai/behaviours/registry.ts` (`validateBehaviourRefs`), `enemies/types.ts` |
 | R-18.17–R-18.18 (pool drop, NaN guard) | §2.4 | sim (not content; listed for boundary clarity) |
-| R-15.7 (unlocks gate a durable appearance) | §5.19, §5.20 | `equipment/types.ts` (`unlockRequirementId`), `skins/types.ts` |
-| R-15.8 (the creature record a skin and an appearance attach to) | §5.19, §5.20 | `equipment/types.ts` (`characterId`), `skins/types.ts` (`attachesTo`) |
-| R-2.12, R-18.16 (render never writes sim; content never alters sim state) | §5.19, §5.20, §6.2 | `equipment/types.ts`, `skins/types.ts` — both are presentation-tier collections the sim never reads |
-| R-16.8 (content-version fingerprint) | §5.19.5, §5.20.5, §7.1 | `registry.ts` (`contentVersion`) — the new collections move it; the per-record `version` is the stated §4.2 exception |
-| R-15.9 (meta stat cap — the rule that forbids stat-bearing cosmetics) | §5.19.3, §5.20.3 | `skins/schema.ts` (`cosmeticOnly: true`), `equipment/schema.ts` (no effect fields) |
+| R-15.7 (unlocks gate a durable appearance) | §5.19, §5.20 | not built: `equipment/types.ts` (`unlockRequirementId`), `skins/types.ts` |
+| R-15.8 (the creature record a skin and an appearance attach to) | §5.19, §5.20 | not built: `equipment/types.ts` (`characterId`), `skins/types.ts` (`attachesTo`) |
+| R-2.12, R-18.16 (render never writes sim; content never alters sim state) | §5.19, §5.20, §6.2 | not built: `equipment/types.ts`, `skins/types.ts` — both are presentation-tier collections the sim never reads |
+| R-16.8 (content-version fingerprint) | §5.19.5, §5.20.5, §7.1 | `registry/resolver.ts` (`CONTENT_VERSION`) — the new collections move it; the per-record `version` is the stated §4.2 exception |
+| R-15.9 (meta stat cap — the rule that forbids stat-bearing cosmetics) | §5.19.3, §5.20.3 | not built: `skins/schema.ts` (`cosmeticOnly: true`), `equipment/schema.ts` (no effect fields) |
 
 **Rules with no home that this section reports rather than invents.** The two new types add **no** `R-*` and claim none (`11` owns no rule IDs). Two rulebook gaps are visible from here and are escalated, not filled: the **durable ownership of an appearance selection** (§5.19.3 — `05` §1.1 / `12` §2) and the **palette-token vocabulary** `paletteId` validates against (§5.20.3 — `09` §10.3). Both are recorded in `## Deferred` as items 28 and 31.
 
@@ -2258,7 +2201,7 @@ Each item below is a field or type this document had to name because a sibling d
 24. **`ClipName` is a duplicate type with no rule binding it to `09` §11.3 — and it now exists three times**. §5.18.2 declares the union so the validator can reject `"walk"` at compile time; `16` §2.2 declares the **same union a second time**; `09` §11.3's table is the original prose. Nothing fails if `09` adds a clip and two of the three stale — the "two definitions of one artifact" defect `AGENTS.md` §1 forbids, in miniature. **Decision needed:** `09` §11.3 gains a machine-readable clip-name list that `11` and `16` import at build time (preferred — one definition), **or** `11`'s CI content gate (§8.4) asserts all three agree by parsing `09` §11.3. **Owner: `09`/`11`/`16` joint** — same shape as item 15. **Still open.**
 25. **The `modelId` join: `16`'s record has no key that §5.1/§5.7/§5.9 can be reached by**. `16` §2.1 declares `objectId` as "THE key" and states that for a content object it **equals** the content id (`BossDef.id`, `EnemyDef.id`, …). But §5.1/§5.7/§5.9 carry **`modelId`** (`mdl_rootbound`, `mdl_husk`, `mdl_emberling`) — those records have no `BossDef.id`-shaped presentation key, and `16` §4's own roster *names its objects by `modelId`*. As written, an `ObjectSpec` **cannot be joined from any field content has**, so §5.18.4's whole-set "every `modelId` resolves" check has nothing to resolve against. Two resolutions, and this document **does not choose** (`AGENTS.md` §8): **(a)** `16` adds `modelId: string` to its record (this section's form) — explicit join, `objectId` stays the content id; or **(b)** `16` rules that a content object's `objectId` **is** its `modelId`, so §5.1/§5.7/§5.9's string resolves directly and this section drops the field. **(b) is the smaller change and probably `16`'s intent**, but it must be *stated*, because under (b) `objectId` stops being the content id for content objects. Complicated by `16` D-9/D-10/D-16/D-17: almost no MVP `modelId` is authored yet, so either way **`11` §5.1/§5.7/§5.9 must first supply the strings**. This is the **companion** of `16`'s D-5/D-6 (who owns the record, and whether it is registry data): D-5/D-6 answer *where it lives*, item 25 answers *how it is reached*. **Owner: `16` (ruling) + `11` §5.1/§5.7/§5.9 (the values).** **Still open — the join is the one thing that makes this record reachable at all.**
 26. **The `source` import manifest may be redundant with `16` §7.3's converter**. The owner asked for "declared source scale/axis/pivot overrides (the import manifest)", and §5.18.2 provides `source.{format, sourceUpAxis, sourceUnitScale, overrides}` — but `16` §7.3's steps **C1–C6 derive** up-axis, unit scale, forward and pivot from the file and bake them, and `16` D-7 defers only the *toolchain* choice. If a per-object declaration is not wanted, this field should be **dropped rather than duplicated** — a second statement of the source frame is the same class of defect as item 18. **Decision needed:** does the record carry a per-object import manifest, or does the converter own it entirely (with the per-file clip map `16` §7.3 says is required and explicitly non-mechanical)? **Owner: `16`/`09`.** **Still open — flagged because `11` should not own a field `16`'s pipeline makes unnecessary.**
-27. **`guardian_verdant` vs `guardian_rootbeast` — a name discrepancy `16` D-16 escalated and this section reproduces**. §5.9's worked example is `guardian_verdant` / "The Rootbound" with `modelId: "mdl_rootbound"` (`11:838-840`), while `01` R-11.2, `06` §2.3 and `09` §3.1/§11.1 all use `guardian_rootbeast` / "Briar Duke" (`16` D-16). `16` §4.4 uses `guardian_rootbeast` because **three documents agree** and the fourth is an example. **Decision needed:** rename §5.9's example to `guardian_rootbeast`, or record `guardian_verdant` as a second, distinct boss — in which case `01` R-11.2 needs a capsule row for it. §5.18.3's worked example follows `16` §4.4. **Owner: `11` §5.9** (this document), **with `01` if a second boss is real.** **Still open.**
+27. **`guardian_verdant` vs `guardian_rootbeast` — a name discrepancy `16` D-16 escalated and this section reproduces**. §5.9's worked example is `guardian_verdant` / "The Rootbound" with `modelId: "mdl_rootbound"`, while `01` R-11.2, `06` §2.3 and `09` §3.1/§11.1 all use `guardian_rootbeast` / "Rootbeast" (`16` D-16). `16` §4.4 uses `guardian_rootbeast` because **three documents agree** and the fourth is an example. **Decision needed:** rename §5.9's example to `guardian_rootbeast`, or record `guardian_verdant` as a second, distinct boss — in which case `01` R-11.2 needs a capsule row for it. §5.18.3's worked example follows `16` §4.4. **Owner: `11` §5.9** (this document), **with `01` if a second boss is real.** **Still open.**
 
 28. **The run-scoped / durable "equipment" question — and whether a durable owned-appearance domain exists at all**. The owner instruction asked for *"two diff types of equipment/level/skill, one only in game and the other one will keep in the users charactor and account"*. §5.19.1 adjudicates that the run-scoped/durable split **already exists** (`05` §1.1) under the names the rulebook gave it — `UpgradeDef`/`AbilityDef` in-run, `MetaUpgradeDef`/`UnlockDef` durable — and that a stat-bearing `EquipmentDef` would be a reskinned `UpgradeDef` (the duplicate-definition defect `AGENTS.md` §1 forbids). §5.19.2 therefore adds **`EquipmentAppearanceDef`, an appearance-only record**. **Three things are escalated, not decided here:** **(a)** whether a **durable owned-appearance set** is admitted to `05` §1.1's durable column and `12` §2's closed domain set (`12` §2 declares *"Exactly the durable set … Nothing else"* and lists D1–D8; admitting a further set is `12`'s edit, not this document's); **(b)** whether the owner's "equipment" meant something **beyond** appearance — i.e. **slot-based, independently-acquired gear** — in which case the next step is an **init-brief §20.1 amendment** admitting loot/inventory to the MVP (`08-ui-ux.md:182` currently says *"No account or 'store' affordance"*, and init brief §20.1's Progression list contains no loot), plus a **rulebook gap report** because no `R-*` governs equipment slots and **`11` owns no rule IDs and must not mint one**; and **(c)** whether a durable appearance may carry stats — which would be a **rulebook change against R-15.9** (`META_STAT_MULT_CAP = 1.25` has no term for it), requiring the owner's approval per `AGENTS.md` §4, not a schema field. **Owner: the owner (b/c) via the coordinator; `05` §1.1 + `12` §2 (a).** **Still open — §5.19 designs no equipment record, and this item records why that is the finding rather than a gap.**
 

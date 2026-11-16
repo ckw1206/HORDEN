@@ -6,13 +6,13 @@
 
 ## 1. Scope and threat model
 
-The attack surface is small, and the document says so. The shipped artifact is a set of static files. The game makes no network request, takes no player-entered free text, holds no account, and persists one local IndexedDB database. The one runtime dependency today is `idb`.
+The attack surface is small, and the document says so. The shipped artifact is a set of static files. The game makes no network request, takes no player-entered free text, holds no account, and persists one local IndexedDB database. Runtime dependencies are exactly those in `package.json` `dependencies` (`idb`, `react`, `react-dom`, `three`, `zustand`).
 
 In scope: the integrity of what is built and shipped (dependencies), strings rendered into the DOM, data loaded from IndexedDB, and what the production bundle contains.
 
 Out of scope until a feature creates it: server and network security, accounts and authentication, anti-cheat, and player-to-player content. A client cannot keep a secret or enforce honest play, so those belong with a server design (`17-backend-and-services.md`), not with client hardening.
 
-Nothing here has been deployed. There is no CSP meta tag in `index.html`, no header configuration in the repo, and no CI (see §9).
+Nothing here has been deployed. There is no CSP meta tag in `index.html` and no header configuration in the repo (see §9). CI runs from `.github/workflows/ci.yml` and `browser.yml`.
 
 ## 2. Dependency policy: exact pins, a lockfile, an audit
 
@@ -30,7 +30,7 @@ Nothing here has been deployed. There is no CSP meta tag in `index.html`, no hea
 
 **Audit.** Run `pnpm audit` periodically and before shipping. Runtime (`--prod`) findings block shipping. Dev-only transitive findings are assessed by exposure (a lint tool over trusted local files is not attacker-reachable) and recorded rather than silenced.
 
-**Not yet enforced.** No test asserts that every specifier is exact; the repo follows the rule by convention. The check is one assertion over `package.json` (add it beside `tests/architecture/layers.test.ts`). Whether a dependency-install step runs in CI cannot be stated until CI exists.
+**Not yet enforced.** No test asserts that every specifier is exact; the repo follows the rule by convention. The check is one assertion over `package.json` (add it beside `tests/architecture/layers.test.ts`). CI installs with `pnpm install --frozen-lockfile` (`ci.yml`, `browser.yml`).
 
 **Known limitation.** `eslint` 8.57.1 is end-of-life upstream. It is a dev-only tool and ships nowhere, but it is the engine behind the layer and determinism lint rules (`AGENTS.md` §3, §4); migrating to a supported major is real work and is not scheduled here.
 
@@ -64,7 +64,7 @@ A save is read from IndexedDB, parsed, validated and migrated by `src/services/s
 - `JSON.parse` creates `__proto__` as an ordinary own data property; it does not pollute. The danger is later copying. The save code copies keys as own data properties and tests membership with `Object.prototype.hasOwnProperty.call` (`envelope.ts`, `validate.ts`, `canonical.ts`, the migration steps; `storage.ts` handles a character id of `"__proto__"` explicitly). Never assign through `target[key] = value` or spread/merge untrusted objects with a library that does.
 - Unknown and out-of-range fields follow the failure classes in `12-save.md` §7.
 
-**Recommended test (not yet present):** load and migrate an envelope containing `{"__proto__": {"polluted": 1}}` at the top level and in nested domain payloads, and assert `({}).polluted === undefined` afterwards and that the result is a clean failure or a clean load.
+**Test:** present for the top-level envelope (`tests/save/format/envelope.test.ts` asserts `({}).polluted` stays undefined) and for `__proto__` store keys (`tests/save/storage/records.test.ts`). **Not yet present:** the same check for a `__proto__` key inside a nested domain payload.
 
 ## 6. A save is not tamper-proof
 
@@ -76,9 +76,9 @@ Content records are validated at load for correctness and determinism, not as a 
 
 The debug overlay, feel and fight labs, and the save lab are reached only through a dynamic `import()` inside an `import.meta.env.DEV` guard in `src/app/main.tsx` (`DECISIONS.md` `D-11`). Vite replaces the flag with `false` in a production build, so the block and its imports are dropped. Dev-only window hooks and lab URL parameters live inside the same guard.
 
-State: a production build was inspected and contains no dev-lab, save-lab or hook markers; today the production bundle is a blank WebGL canvas. The guard rests solely on Vite's constant.
+State: a production build was inspected and contains no dev-lab, save-lab or hook markers; the production bundle is the game (the hub UI; no WebGL context until a run begins). The guard rests solely on Vite's constant.
 
-**Recommended test (not yet present):** build, then grep `dist/` for the dev markers (the overlay's marker string, `__feel`, lab names) and fail on any hit. Whether a shipped build should ever carry a dev surface is an owner decision (`D-11`).
+**Test:** `tests/harness/dev-overlay-build.test.ts` builds production and dev and greps the output for the overlay and harness markers in both directions. **Not yet asserted:** `__feel` and the lab names. Whether a shipped build should ever carry a dev surface is an owner decision (`D-11`).
 
 ## 8. URL parameters: a closed set
 
@@ -86,7 +86,7 @@ Query parameters are read only through `URLSearchParams(location.search)`, and o
 
 ## 9. Deferred until hosting is decided
 
-No host, header configuration or CI exists. The headers below are intentions, not current controls. Nothing here is validated against a real bundle or host.
+No host or header configuration exists. The headers below are intentions, not current controls. Nothing here is validated against a real bundle or host.
 
 | Header or control                                             | Intended value                                                                                                                                                                                                                                                                                                           | Trigger                                                           |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |

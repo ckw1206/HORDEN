@@ -62,7 +62,7 @@ export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): vo
 
 ```ts
 interface SimDeps {
-  rng: RngFactory;            // builds the 5 named streams from runSeed (R-16.1)
+  rng: RngFactory;            // builds the named streams from runSeed (R-16.1; §7.1)
   clock: SimClock;            // injected tick source; in tests, manual (R-14.12)
   content: ContentRegistry;   // frozen content, versioned (R-16.8)
   events: EventSink;          // typed, append-only per tick (R-14.3, §9)
@@ -82,17 +82,17 @@ The `World` is a plain data aggregate. It holds:
 | `stage` | `StageFsm` | the `07` §8 world-progression state machine (`R-1.5`, `R-1.6`, `R-1.10`, `R-1.12`, `R-13`): the stage state, the region index and id, the wave clock, the `R-1.10` award counter and the `R-1.9` portal charge. Hashed at `R-16.5` step 3 beside the run state (§7.4). **The single owner of `R-13`'s region index** |
 | `round` | `RoundState` | the round index, the active round event and its effect state, the previous event id, `pendingRoundChoice`, and the event-set modifiers (R-19.3). Hashed at `R-16.5` step 3 beside the stage machine (§7.4, step 3c) |
 | `stores` | `ComponentStores` | the SoA/AoS stores of §5 |
-| `handles` | `SparseSet<EntityMeta>` | index/generation + free-list (R-16.7) |
+| `handles` | `EntityHandles` | index/generation + free-list (R-16.7); the implementation is `EntityTable` (`sim/ecs/entity`) |
 | `rng` | `RngStreams` | the stream states (R-16.1) |
 | `spatialHash` | `SpatialHash` | uniform grid, rebuilt per tick (R-2.10) |
-| `pools` | `PoolRegistry` | enemy/projectile/orb/effect pools (R-18.17) |
+| `pools` | `PoolRegistry` | the registered pool-name list; currently empty. Each pool is owned by its store (`ProjectileStore`, `RunProgression`'s orb pool, `AbilityZoneStore`); enemies use the entity table, not a pool (R-18.17) |
 | `budget` | `SpawnBudgetState` | spawn accumulator (R-11.12, R-11.13) |
 | `spawnRequests` | `SpawnRequestBuffer` | the spawn requests the director funded and the drain realises on the next tick: archetype, placement, cost, promotion and the `R-11.5` `D` each enemy is scaled by (R-11.6, R-11.13). Carried across the tick boundary, so hashed at `R-16.5` step 2b (§7.4) |
 | `enemyAi` | `EnemyAiTable` | one AI record and one behaviour instance per enemy, by slot (`06` §3, R-11.7): aggro FSM, attack timers, scaled damage and move speed (R-11.6), stored intent, the neighbours its last think found, the module memory. Records hashed at `R-16.5` step 2b (§7.4); instances are not |
 | `input` | `InputFrame` | the latched frame for this frame's ticks (R-14.6) |
 | `queues` | `DeferredQueues` | damage, spawn, destroy, event queues (§5.4, §9) |
 | `progression` | `RunProgression` | the run-scoped progression state (`05` §1.1): level (R-9.6), XP (R-9.7), the level-up queue/FSM (R-9.8), the `R-10.11` applied-count map, the live XP orbs (R-9.2), and the run's frozen permanent-upgrade term `metaStats` (R-15.13, from `RunConfig.metaStats`, never written after run start). Hashed at `R-16.5` step 4 (§7.4) |
-| `slots` | `AbilitySlots` | the run's ability slot arrays (`04` §5.3, R-5.1/R-5.2): active, passive and ultimate instances; `null` until the run-start loadout is built. Hashed at the `R-16.5` step-4 tail (§7.4, `04` §1672) |
+| `slots` | `AbilitySlots` | the run's ability slot arrays (`04` §5.3, R-5.1/R-5.2): active, passive and ultimate instances; `null` until the run-start loadout is built. Hashed at the `R-16.5` step-4 tail (§7.4, `04` §12) |
 | `creatureTags` | `ReadonlyArray<string>` | the creature record's tag set (R-10.6), fixed at run start from `RunConfig.creatureId` and never written; not hashed, because it is a function of the run's config (`DECISIONS.md` D-250) |
 | `reduceMotion` | `boolean` | the run's `reduceMotion` flag (R-14.11), fixed at run start from `RunConfig`; its one sim reader is the `BOSS_INTRO` length (R-4.6, R-12.9). Not hashed, for the same reason as `creatureTags` (`DECISIONS.md` D-250) |
 | `difficultySetting` | `DifficultySetting` | the run's `R-11.5` difficulty setting, fixed at run start from `RunConfig.difficulty` and never written; every `D` the run computes reads it. Folded into the hash seed beside the content version (`DECISIONS.md` D-251) |
@@ -119,7 +119,7 @@ Driven by L3's frame clock. `stepSimulation` advances *whole ticks only*; the ac
 
 ```
 TICK_DURATION = 1 / TICKS_PER_SECOND          // R-1.1
-MAX_SUB_STEPS = 5                              // R-14.2
+MAX_SUB_STEPS                                  // value: R-14.2
 accumulator = 0
 
 function onFrame(realDeltaSeconds, inputFrame):
@@ -142,8 +142,8 @@ function onFrame(realDeltaSeconds, inputFrame):
 
 ### 3.2 The rules this encodes
 
-- **Fixed step.** `TICKS_PER_SECOND = 60`, step is exactly `1/60 s` (R-1.1).
-- **Accumulator clamp.** At most `MAX_SUB_STEPS` ticks per frame (83.3 ms); any frame longer than that has its excess **discarded, never carried** (R-14.2, charter §2.1). Discarding rather than banking is what prevents the spiral of death: the sim falls behind real time on a hitch and drops the debt instead of compounding it.
+- **Fixed step.** One tick is exactly `1 / TICKS_PER_SECOND` seconds (R-1.1).
+- **Accumulator clamp.** At most `MAX_SUB_STEPS` ticks per frame; any frame longer than that has its excess **discarded, never carried** (R-14.2, charter §2.1). Discarding rather than banking is what prevents the spiral of death: the sim falls behind real time on a hitch and drops the debt instead of compounding it.
 - **Sub-step count is frame-local.** `n` is recomputed each frame from the accumulator; no state survives a frame except `accumulator` itself.
 
 ### 3.3 Tab blur / visibility change
@@ -231,10 +231,10 @@ Removal cannot happen mid-iteration. Two reasons, both structural:
 
 So despawn is two-phase:
 
-- A system calls `world.destroy(handle)`, which appends the handle to the **destroy queue**.
+- A system calls `world.queues.destroy.destroy(handle)` (`DestroyQueue`, `sim/ecs/lifecycle`), which appends the handle to the **destroy queue**.
 - `CleanupSystem` (last in the tick, §6.2) drains the queue: finalises `DYING` entities whose `DEATH_DURATION_S` elapsed (R-7.6), runs each component's declared `reset()` (R-7.7), frees slots, and emits `EntityDespawned`.
 
-Death is distinct from destruction. Reaching `health ≤ 0` transitions an entity to `DYING` for `DEATH_DURATION_S = 0.4 s` (R-7.6): it stops acting, is excluded from targeting and collision, and its collider is disabled; `EntityDied` and reward resolution fire on the tick death is first observed. Actual despawn (pool return, generation bump) happens only in `CleanupSystem`.
+Death is distinct from destruction. Reaching `health ≤ 0` transitions an entity to `DYING` for `DEATH_DURATION_S` (R-7.6): it stops acting, is excluded from targeting and collision, and its collider is disabled; `EntityDied` and reward resolution fire on the tick death is first observed. Actual despawn (pool return, generation bump) happens only in `CleanupSystem`.
 
 ### 4.4 Dense-array (SoA) vs object-per-entity (AoS)
 
@@ -264,12 +264,7 @@ Criterion: a component is SoA if a system iterates *all* its rows every tick and
 | `KnockbackState` (immunityUntilTick) | **SoA** | One scalar read by knockback application each tick (R-3.12). |
 | `RewardTag` (essenceValue, xpValue, tier) | **SoA** | Fixed reward fields read once by the reward step on death (R-5.14, R-9.1). |
 
-**The `Player` row's columns (P2, `DECISIONS.md` D-100).** `controllerState` is the controller's discrete state code. `dashTicksLeft` counts the active dash's remaining ticks (`R-3.8`), `dashDirX` and `dashDirZ` hold its fixed horizontal direction (`R-3.15`), `dashCharges` the charges available and `dashRechargeTicks` the single chained recharge timer (`R-3.9`, `R-3.16`). `coyoteTicks` and `jumpBufferTicks` count the two jump windows down (`R-3.6`). `stunTicksLeft` counts the player's stun down (`R-8.9`): a boss move hit sets it to the larger of its value and `STUN_BASE_DURATION_S × (1 − playerStatusResist)` in ticks (`R-3.11`); each tick `PlayerMovementSystem` sets `controllerState`'s stunned bit while it is above zero and counts it down, and `AbilitySystem` fires nothing while that bit is set (cooldowns still tick). All are numeric columns and all are `=hashed` (§7.4.1). Their inert default is `0`; the controller that writes them is P2 T1, and until it lands no system reads or writes them, so a tape's hash moves only by the fold itself. The player's vertical velocity and ground flag are not columns of this row: like the horizontal velocity they are carried on `world.progression` (`playerVelY`, `playerGrounded`), beside the position the movement system already writes there.
-
-The rule: a component is **AoS only** when it is (a) low-count by construction (`Boss`, `Portal`, `HazardVolume`), or (b) has a large irregular payload. Everything else is SoA, because the tick sweeps it.
-
-## 5. System scheduler
-
+**The `Player` row's columns (P2, `DECISIONS.md` D-100).** `controllerState` is the controller's discrete state code. `dashTicksLeft` counts the active dash's remaining ticks (`R-3.8`), `dashDirX` and `dashDirZ` hold its fixed horizontal direction (`R-3.15`), `dashCharges` the charges available and `dashRechargeTicks` the single chained recharge timer (`R-3.9`, `R-3.16`). `coyoteTicks` and `jumpBufferTicks` count the two jump windows down (`R-3.6`). `stunTicksLeft` counts the player's stun down (`R-8.9`): a boss move hit sets it to the larger of its value and `STUN_BASE_DURATION_S × (1 − playerStatusResist)` in ticks (`R-3.11`); each tick `PlayerMovementSystem` sets `controllerState`'s stunned bit while it is above zero and counts it down, and `AbilitySystem` fires nothing while that bit is set (cooldowns still tick). All are numeric columns and all are `=hashed` (§7.4.1). Their inert default is `0`; `PlayerMovementSystem` (order 100) writes them through `sim/player/kinematics/controller`. The player's vertical velocity and ground flag are not columns of this row: like the horizontal velocity they are carried on `world.progression` (`playerVelY`, `playerGrounded`), beside the position the movement system already writes there.
 
 **`Enemy.archetypeId` encoding (elites and their modifier).** Elites are `EliteDef` records, not `EnemyDef` records (`11` §5.7), so an elite has no catalogue index. The column stays one integer and is a mixed-radix code, so no column is added to this hashed schema:
 
@@ -278,6 +273,10 @@ The rule: a component is **AoS only** when it is (a) low-count by construction (
 - elite with its `R-11.3` modifier: `code = baseCode + N × (eliteIndex + 1 + (E + 1) × (modifierIndex + 1))`, with `E = ELITE_DEFS.length` and `modifierIndex` an index into the elite-modifier registry.
 
 A plain archetype's code is unchanged, so a consumer that reads a base code keeps working; one that cares about elites decodes through `sim/combat/elite-codes`. The spawn drain is the only writer. The scaled stats that follow from the code and the difficulty scalar (`R-11.6`) are written once at realisation: `Health.maxHealth` (hashed) and the AI record's per-hit damage and move speed.
+
+The rule: a component is **AoS only** when it is (a) low-count by construction (`Boss`, `Portal`, `HazardVolume`), or (b) has a large irregular payload. Everything else is SoA, because the tick sweeps it.
+
+## 5. System scheduler
 
 ### 5.1 The SystemRegistry
 
@@ -292,12 +291,14 @@ interface SystemDef {
   run(sim: Sim, input: InputFrame): void;
 }
 
-// sim/systems/registry.ts
-const REGISTRY: SystemDef[] = [
-  InputSystem, PlayerMovementSystem, EnemyAISystem, SpawnSystem, TargetingSystem,
-  AbilitySystem, ProjectileSystem, CollisionSystem, DamageSystem, StatusEffectSystem,
-  ExperienceSystem, UpgradeSystem, BossSystem, StageSystem, RoundSystem, CleanupSystem,
-];
+// sim/systems/registry.ts — the registered systems, shown in ascending `order`.
+// The source array (`REGISTRY_DEFS`) is unordered; `createSystemRegistry` validates and sorts it.
+const REGISTRY: SystemRegistry = createSystemRegistry([
+  RunTimer, PlayerMovementSystem, EnemyAISystem, EnemyAttackSystem, BossStartSystem,
+  SpawnSystem, TargetingSystem, AbilitySystem, ProjectileSystem, CollisionSystem,
+  DamageSystem, HealthSystem, StatusEffectSystem, ExperienceSystem, LevelUpSystem,
+  BossSystem, StageSystem, RoundSystem, RewardSystem, RunTerminationSystem, CleanupSystem,
+]);
 ```
 
 ### 5.2 Ordering-key scheme and tie-break
@@ -310,51 +311,69 @@ const REGISTRY: SystemDef[] = [
 
 Every system in ascending `order`, with its rulebook responsibility. The `#` column is the **rank** — the order relation this table is authoritative for. This is the canonical order; §5.4 lists which are skipped per phase.
 
-**The `order` integer each landed system carries.** The rulebook names the *rank*; it does not name an integer, and `ORDER_GAP = 100` (§5.2) is the spacing the rank order permits, not a required key value. Two rows cannot take their arithmetic key, so **the integers are recorded here** (`AGENTS.md` §8: a silent design gap is an amendment, not a licence) and the two exceptions are justified beneath the table.
+**The `order` integer each landed system carries.** The rulebook names the *rank*; it does not name an integer, and `ORDER_GAP = 100` (§5.2) is the spacing the rank order permits, not a required key value. Several rows cannot take an `ORDER_GAP` multiple, so **the integers are recorded here** (`AGENTS.md` §8: a silent design gap is an amendment, not a licence) and the exceptions are justified beneath the table.
 
 | # | System | `order` | Rulebook responsibility |
 |---|---|---|---|
-| 1 | `InputSystem` | *(unlanded)* | Consume the latched `InputFrame`; latch `pressed` edges and clear after first read (R-14.6, R-18.2). |
+| 1 | `InputSystem` | — (not a registered system) | Consume the latched `InputFrame`; latch `pressed` edges and clear after first read (R-14.6, R-18.2). No system carries this rank: a system that reads edges takes them through `takeEdgesForTick` (`sim/input-edges`), and the kinematic controller dedupes by the `seq` it packs into `controllerState`. |
 | 2 | `RunTimer` | **50** | Advance `runTimeS` only when phase ∈ {`RUN_ACTIVE`,`BOSS_INTRO`} (R-1.15); feed spawn scaling (R-11.5). |
-| 3 | `PlayerMovementSystem` | *(unlanded)* | Resolve the player desire vector and integration order: stun/freeze gate → dash state → accel/decel → gravity → move-and-collide → ground snap (R-3.14, R-3.2, R-3.5). |
+| 3 | `PlayerMovementSystem` | 100 | Resolve the player desire vector and integration order: stun/freeze gate → dash state → accel/decel → gravity → move-and-collide → ground snap (R-3.14, R-3.2, R-3.5). |
 | 4 | `EnemyAISystem` | 200 | Steering, separation, local avoidance, staggered think every `AI_THINK_INTERVAL_TICKS` (R-11.7, R-11.8); stagger/windup (R-11.10, R-11.11). |
+| — | `EnemyAttackSystem` | 210 | The `06` §5.1 attack driver: resolves the wind-ups the AI think committed and queues their damage (R-11.10, R-11.11). Not a separate rank in this table. |
+| — | `BossStartSystem` | 250 | Drains `SpawnSystem`'s request buffer into `Enemy` entities (the `Enemy` store's only writer) and starts the gate encounter (R-1.8, R-13.6). Not a separate rank in this table. |
 | 5 | `SpawnSystem` | 300 | Budget accumulator, rate `spawnBudgetRate(t)`, placement, archetype pick, elite promotion, cull-by-distance (R-11.12–R-11.15, R-11.18, R-7.9). |
 | 6 | `TargetingSystem` | 600 | Build candidate sets from the spatial hash; resolve the 7 strategies with lowest-id tie-break (R-5.6, R-5.7). |
 | 7 | `AbilitySystem` | 700 | Interval/cooldown/manual triggers; resolve in slot order then def-id (R-5.3, R-5.5, R-5.15); emit projectiles/AoE (R-5.10, R-5.13). |
 | 8 | `ProjectileSystem` | 800 | Homing steer, integrate, lifetime, hard-despawn; queue hits (R-5.8, R-5.9). |
 | 9 | `CollisionSystem` | 900 | Capsule/AABB resolution, layer tests, arena clamp, hazard overlap (R-2.4, R-2.8, R-2.9); broad-phase via spatial hash (R-2.10). |
 | 10 | `DamageSystem` | 1000 | Drain the damage queue through pipeline steps 0–9 (R-6.1); enforce §5.5 deferred-trigger rule (R-18.6). |
+| — | `HealthSystem` | 1050 | Health regen (R-7.2) and the death check: an entity whose health reached `≤ 0` this tick enters `DYING` and emits `EntityDied` (R-7.6). Not a separate rank in this table. |
 | 11 | `StatusEffectSystem` | 1100 | Apply/tick/expire status instances in ascending creation order; freeze immunity (R-8.1, R-8.2, R-8.6). |
 | 12 | `ExperienceSystem` | 1125 | Magnet pull, orb collection, XP thresholds, level-up entry (R-9.2, R-9.4, R-9.5, R-9.8). |
 | — | `LevelUpSystem` | 1150 | The `R-9.8` level-up FSM observer (`05` §3): grace, offer generation, the `R-9.13` discard. Not a separate rank in this table; it sits between XP (12) and upgrades (13) because the offer screen is generated after the threshold is crossed and before a selection is applied. |
-| 13 | `UpgradeSystem` | *(unlanded)* | Generate candidates (R-9.9), apply a selection, run evolutions (R-10.11, R-10.12). |
+| 13 | `UpgradeSystem` | — (not a registered system) | Generate candidates (R-9.9), apply a selection, run evolutions (R-10.11, R-10.12). No system carries this rank: `LevelUpSystem` (1150) generates the offer, and a selection is applied through `sim/upgrades` (`apply`, `offer-generator`, `evolution`). |
 | 14 | `BossSystem` | 1300 | Boss FSM: intro framing gate, phases, telegraph windows, enrage, arena mechanics (R-12). |
 | 15 | `StageSystem` | **1350** | Wave progression, gate detection, portal spawn/charge, region transition (R-1.6, R-1.9, R-13.5, R-13.6). |
 | — | `RoundSystem` | 1375 | The round lifecycle: round start, the event draw and its effect `start`/`tick`/`end`, the round burst, the round-clear request for the round-end choice (R-19.2, R-19.5–R-19.9, R-11.24). Not a separate rank in this table; `1375` is `ORDER_GAP / 4` above `StageSystem`'s `1350` and below `RewardSystem`'s `1400`, so it reads the wave the stage machine just entered or completed on this tick. |
 | — | `RewardSystem` | 1400 | The `R-5.14`/`R-15.7` reward step: Essence and XP payloads on a death. Not a separate rank in this table; it runs after the stage machine so it reads the stage state that machine just moved. |
+| — | `RunTerminationSystem` | 1500 | The terminal `R-1.14` move into `RUN_RESULTS` on player death (`R-1.11(b)`) or manual exit (`R-1.11(c)`), the `RunEnded` emit (§8.2) and the frozen `RunResult` (R-14.10). Not a separate rank in this table. |
 | 16 | `CleanupSystem` | 1600 | Drain destroy queue, finalise `DYING`, free slots, emit `EntityDespawned` (R-7.6, R-7.7). |
 
-**The two off-gap keys, and why** — the only rows where `ORDER_GAP` is not the key:
+**The off-gap keys, and why** — the rows whose key is not a multiple of `ORDER_GAP`:
 
-- **`RunTimer` = 50.** Rank 2 requires a key strictly below the lowest occupied key, `EnemyAISystem`'s 200. The arithmetic key 100 would fit, but it would leave no room between itself and 200 for the ranks the table places before `EnemyAISystem` (Input at 1, PlayerMovement at 3) still to land. 50 is a multiple of `ORDER_GAP / 2`, collides with no occupied key, and keeps 50..150 free.
+- **`RunTimer` = 50.** Rank 2 requires a key strictly below `PlayerMovementSystem`'s 100, so every system sees the current tick's `runTimeS`. 50 is a multiple of `ORDER_GAP / 2` and collides with no occupied key.
 - **`StageSystem` = 1350.** The table places rank 15 between `BossSystem` (14, key 1300) and `CleanupSystem` (16, key 1600), and `RewardSystem` already holds 1400. 1350 is `ORDER_GAP / 2`, sits strictly inside the 1300–1400 window, and collides with nothing. The position is **load-bearing**, not cosmetic: after `BossSystem` so the stage machine reads *this tick's* boss death, and before the reward row so the reward step reads the stage state the machine just moved.
 
-The other twelve keys are the `ORDER_GAP` multiples their ranks imply, except `ExperienceSystem` (1125) and `HealthSystem` — the latter is a registered system with no `02` §5.3 rank of its own, ordered 1050 so the death check reads after damage (1000) and before any observer of `DYING`.
+- **`EnemyAttackSystem` = 210.** After `EnemyAISystem` (200), whose think produced this tick's intent and advanced the attack timers, and before `BossStartSystem` (250), so a wind-up that resolves this tick feeds the damage queue before `SpawnSystem` reads the population.
+- **`BossStartSystem` = 250.** After `EnemyAISystem` (200) and before `SpawnSystem` (300): it is the `Enemy` store's only writer, and `SpawnSystem` reads that population for `R-11.14`'s guard, so the drain must run first.
+- **`HealthSystem` = 1050.** After `DamageSystem` (1000) so the death check reads this tick's damage, and before `StatusEffectSystem` (1100).
+- **`ExperienceSystem` = 1125.** After `StatusEffectSystem` (1100) and before `LevelUpSystem` (1150), which holds the next free key, so the level-up FSM observes a threshold crossed this tick.
+- **`LevelUpSystem` = 1150** and **`RoundSystem` = 1375.** Justified in their rows above.
 
-**Ordering rationale.** Input → timer → player → enemies → spawn → target → abilities → projectiles → collision → damage → status → XP → upgrades → boss → stage → cleanup. Effects resolve after their causes within a single tick (projectiles move before they are collided; damage drains after collisions queue it; status ticks after damage applies). `CleanupSystem` is always last so nothing observes a freed slot mid-tick.
+The other thirteen keys are the `ORDER_GAP` multiples their ranks imply.
+
+**Ordering rationale.** Timer → player → enemy AI → enemy attacks → spawn drain and encounter start → spawn → target → abilities → projectiles → collision → damage → health → status → XP → level-up → boss → stage → round → reward → termination → cleanup. Input is latched before the tick (R-14.6) and read by the systems that need it. Effects resolve after their causes within a single tick (projectiles move before they are collided; damage drains after collisions queue it; status ticks after damage applies). `CleanupSystem` is always last so nothing observes a freed slot mid-tick.
 
 ### 5.4 Per-phase skipping
 
-Each `SystemDef` declares a `phaseMask` (bit per session phase). The scheduler executes a system only if `phaseMask` has the current phase's bit set. This implements the R-14.3 matrix exactly (mirrored in §6). Representative masks:
+Each `SystemDef` declares a `phaseMask` (bit per session phase). The scheduler executes a system only if `phaseMask` has the current phase's bit set. This implements the R-14.3 matrix exactly (mirrored in §6). The registered masks:
 
-- `InputSystem`: every phase, but input is *latched, not applied*, in `BOSS_INTRO` (R-14.3).
-- `PlayerMovementSystem`, `EnemyAISystem`, `TargetingSystem`, `AbilitySystem`, `ProjectileSystem`, `CollisionSystem`, `DamageSystem`, `StatusEffectSystem`, `ExperienceSystem`: `RUN_ACTIVE` only.
+- `PlayerMovementSystem`, `EnemyAISystem`, `EnemyAttackSystem`, `TargetingSystem`, `AbilitySystem`, `ProjectileSystem`, `CollisionSystem`, `DamageSystem`, `HealthSystem`, `StatusEffectSystem`, `ExperienceSystem`, `RewardSystem`: `RUN_ACTIVE` only.
 - `SpawnSystem`, `RunTimer`: `RUN_ACTIVE` + `BOSS_INTRO` (R-14.3, R-1.15).
+- `BossStartSystem`: `RUN_ACTIVE` + `BOSS_INTRO`.
 - `BossSystem`: `RUN_ACTIVE` + `BOSS_INTRO` (intro only).
 - `StageSystem`: `RUN_ACTIVE` + `BOSS_INTRO` + `REGION_TRANSITION`.
 - `RoundSystem`: `RUN_ACTIVE` only (R-14.3).
+- `LevelUpSystem`: `RUN_ACTIVE` + `LEVEL_UP` + `RUN_RESULTS` (R-14.4; the `R-9.13` discard runs in `RUN_RESULTS`).
+- `RunTerminationSystem`: `RUN_ACTIVE` + `BOSS_INTRO` + `PAUSED`.
+- `CleanupSystem`: **all** phases, `BOOTSTRAP` included (R-14.3).
+
+R-14.3 also names two rows that no registered system carries (§5.3 rows 1 and 13):
+
+- `InputSystem`: every phase, but input is *latched, not applied*, in `BOSS_INTRO` (R-14.3).
 - `UpgradeSystem`: `RUN_ACTIVE` (resolve) + `LEVEL_UP` (selection resolution only) + `REGION_TRANSITION` (forced choice) (R-14.3, R-1.10).
-- `CleanupSystem`: **all** phases (R-14.3).
+
+**The live phase is re-checked per system.** The scheduler runs a system only if its mask includes both the phase latched at the start of the tick and the session's live phase when its turn comes. A system earlier in the tick can move the session (a level-up opening `LEVEL_UP`), and every later system whose mask excludes the new phase stops from that point, not one tick late (`07` §8.4, R-19.11). `RewardSystem` is the exception: it settles deaths that already happened this tick (R-5.14, R-9.3), so it is gated on the latched phase only (`LATCHED_PHASE_ONLY_ID` in `sim/systems/registry`).
 
 ### 5.5 Deferred trigger rule
 
@@ -364,7 +383,7 @@ Damage triggered by a `DamageDealt`/`EntityDied` handler is **queued to the next
 
 The extensibility contract (charter §2.4) requires exactly two touches:
 
-1. **One new file** — `sim/systems/FooSystem.ts` exporting a `SystemDef`.
+1. **One new file** — `sim/systems/foo-system.ts` (or the owning module's `*-system.ts`, as `sim/abilities/ability-system.ts` and `sim/boss/boss-system.ts` are) exporting a `SystemDef` (the type is in `sim/systems/system-def`).
 2. **One registry line** — append the import + entry to `REGISTRY` in `sim/systems/registry.ts`.
 
 No existing system changes, no scheduler change, no ordering renumber (the 100-gap key makes insertions local). A Vitest registry test asserts the new system's `order` is unique and its `phaseMask` is non-empty.
@@ -395,6 +414,7 @@ Derived from R-14.3 (systems enabled by session state), R-14.4 (level-up redirec
 - `RUN_RESULTS`: sim frozen except `CleanupSystem`; statistics read from a final snapshot, no sim mutation (R-14.10).
 - `RoundSystem` is not a column above: it ticks in `RUN_ACTIVE` only (R-14.3) and is frozen in every other phase, so an event's ticks pause with the rest of the sim and a round-end choice (session `LEVEL_UP`, R-19.10) does not consume them.
 - `TAB_BLURRED`: not a phase R-1.14 names; the clock service forces `PAUSED` on hide (R-14.5). If hidden while `LEVEL_UP` was open, the session stays `LEVEL_UP`, not `PAUSED` (R-18.10), and the tab-blur time does not advance. On return, `accumulator = 0` (R-18.9).
+- **Columns and registered systems.** The `Input` and `Upgrade` columns are R-14.3's rows; no registered system carries them (§5.4). `EnemyAttackSystem`, `BossStartSystem`, `HealthSystem`, `LevelUpSystem`, `RewardSystem` and `RunTerminationSystem` have no column here; their masks are listed in §5.4. In `BOOTSTRAP`, which has no row here, only `CleanupSystem` ticks.
 
 No cell here introduces a value absent from R-14; the table is R-14.3 with the R-1.14 phase list as rows and the R-14.4/R-14.5/R-18.10 refinements folded in.
 
@@ -437,8 +457,8 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 3. the run state: the session-phase enum (R-1.14) followed by `runTimeS` (R-1.15), `outcome` (R-1.11) and `regionIndex` (R-13) — all four are the run FSM's state, so they fold together at the enum's step, not as separate steps (R-16.5 step 3);
 3b. the stage machine (`world.stage`, §2.2's row): the `07` §8 stage state, its `regionIndex` (`R-13` — the fourth step-3 sub-field above, and the **only** copy of that number: `RunState` does not carry one), and the machine's live fields (region id, mode, wave index and clock, inter-wave pause, the `R-1.10` award counter, the `R-13.6` gate latch and the `R-1.9` portal's liveness and charge). It folds at the same step as the run state and **not** as a seventh step, because §7.4's placement note already places the wave/boss/stage FSM state with the run state at steps 2–3; folding it twice would hash one number twice;
 3c. the round state (`world.round`, §2.2's row): the round index, the active event id and its remaining ticks and effect state (the treasure imp's handle, the next star tick, the live telegraph), the previous event id, `pendingRoundChoice`, and the event-set modifiers (`eventSpawnMult`, `eventXpMult`, the buff). It folds at step 3 beside the stage machine, not as a sixth step, for the reason 3b gives; `WORLD_FIELD_PLACEMENT` classifies the new `World` member there, and its `satisfies Record<keyof World, ...>` makes an unclassified member a type error;
-4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §1672, R-10.11), and the player's carried kinematic state on the same row: position, horizontal velocity, vertical velocity (`playerVelY`, `R-3.5`) and the ground flag (`playerGrounded`, `R-2.5`), which decide the next tick's jump, fall and coyote outcome (`DECISIONS.md` D-100); and the run constant `metaStats` (R-15.13), folded as its five fractions in the order `maxHealthPct`, `damagePct`, `moveSpeedPct`, `critChance`, `healingEffectivenessPct` after the other progression fields, and folded only when some fraction is non-zero, so a run with no permanent upgrades hashes as it did before the term existed;
-4b. the run's ability slot arrays (`world.slots`, §2.2's row, `04` §1672): the active, passive and ultimate `AbilityInstance`s, folded in the layout's own addressing order (active, then passive, then ultimate), each instance's `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17); then the ability-zone pool (`aoe_burst` waves, `aura`, `ground_zone`; `sim/hash/zone-fold`), per pool slot in ascending order: a free slot folds `0`, a live one `1` then its def id, owner, follow flag, centre, cadence, next wave tick, expiry, remaining waves and level-scaled damage, radius and crit bonus;
+4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §12, R-10.11), and the player's carried kinematic state on the same row: position, horizontal velocity, vertical velocity (`playerVelY`, `R-3.5`) and the ground flag (`playerGrounded`, `R-2.5`), which decide the next tick's jump, fall and coyote outcome (`DECISIONS.md` D-100); and the run constant `metaStats` (R-15.13), folded as its five fractions in the order `maxHealthPct`, `damagePct`, `moveSpeedPct`, `critChance`, `healingEffectivenessPct` after the other progression fields, and folded only when some fraction is non-zero, so a run with no permanent upgrades hashes as it did before the term existed;
+4b. the run's ability slot arrays (`world.slots`, §2.2's row, `04` §12): the active, passive and ultimate `AbilityInstance`s, folded in the layout's own addressing order (active, then passive, then ultimate), each instance's `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17); then the ability-zone pool (`aoe_burst` waves, `aura`, `ground_zone`; `sim/hash/zone-fold`), per pool slot in ascending order: a free slot folds `0`, a live one `1` then its def id, owner, follow flag, centre, cadence, next wave tick, expiry, remaining waves and level-scaled damage, radius and crit bonus;
 5. the five gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`), in that order.
 
 The seed (R-16.8) also carries `world.difficultySetting`, folded with the content version: two runs that differ only in difficulty are different runs, so their hashes differ from tick 0 (`DECISIONS.md` D-251).
@@ -447,13 +467,13 @@ The seed (R-16.8) also carries `world.difficultySetting`, folded with the conten
 
 The `=hashed` set below is the rule; the fold reads only stores exposing the slot-indexed accessor (§7.4.1's closing note).
 
-*(Placement.)* R-16.5 names five ordered hash inputs and folds "the run state enum" at step 3; the non-store `World` state above is not a sixth step. `runTimeS`, `outcome` and `regionIndex` are members of that run state and fold **with** the phase enum at step 3; the wave/boss/stage FSM state is the `Boss`/`run.phase` state folded at steps 2–3. The spawn budget accumulator has no home in the enum, so it folds immediately after the store block (step 2b) — the earliest point at which it is world state rather than run FSM state. The pending spawn requests and the enemy AI records are per-tick-carried world state that is not a §4.4 store either, so they fold at the same step 2b, after the accumulator. `world.progression` (§2.2) is `R-16.5` step 4's input; because it is a `World` member, the hash reads the run's real progression and **takes no caller-supplied progression argument** — a caller cannot hash a run without its progression by forgetting to pass one (task 48: both dev callers previously passed a hardcoded `{ level: 1, xp: 0 }`, so a run could level up 49 times without the hash moving). `WORLD_FIELD_PLACEMENT` in `sim/hash/hashed-fields` records each `World` member's step, and its `satisfies Record<keyof World, ...>` makes a new unclassified `World` field a type error, so the fold can never silently omit one again.
+*(Placement.)* R-16.5 names five ordered hash inputs and folds "the run state enum" at step 3; the non-store `World` state above is not a sixth step. `runTimeS`, `outcome` and `regionIndex` are members of that run state and fold **with** the phase enum at step 3; the wave/boss/stage FSM state is the `Boss`/`run.phase` state folded at steps 2–3. The spawn budget accumulator has no home in the enum, so it folds immediately after the store block (step 2b) — the earliest point at which it is world state rather than run FSM state. The pending spawn requests and the enemy AI records are per-tick-carried world state that is not a §4.4 store either, so they fold at the same step 2b, after the accumulator. `world.progression` (§2.2) is `R-16.5` step 4's input; because it is a `World` member, the hash reads the run's real progression and **takes no caller-supplied progression argument** — a caller cannot hash a run without its progression by forgetting to pass one. `WORLD_FIELD_PLACEMENT` in `sim/hash/hashed-fields` records each `World` member's step, and its `satisfies Record<keyof World, ...>` makes a new unclassified `World` field a type error, so the fold can never silently omit one again.
 
-*(Slot-array placement — task 49.)* `world.slots` (§2.2) is not a component store, so it cannot fold with step 2; and `R-16.5` enumerates step 4 as "the player level and XP" and names no ability-slot step at all. `04` §1672 places the slot arrays **alongside the per-run applied-count map**, and that map is part of `R-16.5` step 4's `world.progression` row — so the slot arrays fold at the step-4 tail (step 4b), immediately after progression and before the RNG streams, not as a sixth step. The two texts do not conflict: `04` §1672 is a subsystem restatement of `R-16.5`'s step-4 input (the run's progression state), so conforming to it means folding at step 4. Before this change the layout lived in a per-world `WeakMap` the hash could not see — a run could gain an ability, level it to 5 and evolve it without the replay hash moving (task 49; the same defect shape task 48 closed for the applied-count map). Within the fold, slots iterate in the layout's own addressing order (active array by index, then passive, then ultimate), the total order `R-5.5` fixes, never `Map`/object-key order.
+*(Slot-array placement.)* `world.slots` (§2.2) is not a component store, so it cannot fold with step 2; and `R-16.5` enumerates step 4 as "the player level and XP" and names no ability-slot step at all. `04` §12 places the slot arrays **alongside the per-run applied-count map**, and that map is part of `R-16.5` step 4's `world.progression` row — so the slot arrays fold at the step-4 tail (step 4b), immediately after progression and before the RNG streams, not as a sixth step. The two texts do not conflict: `04` §12 is a subsystem restatement of `R-16.5`'s step-4 input (the run's progression state), so conforming to it means folding at step 4. Within the fold, slots iterate in the layout's own addressing order (active array by index, then passive, then ultimate), the total order `R-5.5` fixes, never `Map`/object-key order.
 
 #### 7.4.1 Store-by-store hash decision, against the §4.4 table
 
-§4.4 declares exactly **21** component stores and this list covers **21 of 21**. R-16.5 hashes "only fields declared `=hashed`", so a store that affects a future tick but is not hashed lets two runs diverge **while the replay test still passes** — the failure mode `AGENTS.md` §4 closes with *"any value that differs between two runs of the same seed is a defect."* Every store therefore gets an explicit decision here; there are no silent omissions. *(Corrected: an earlier revision of this list named 13 of the 21 stores, leaving `Portal`, `HazardVolume`, `Invulnerability` and `KnockbackState` unhashed while all four feed a future tick.)*
+§4.4 declares exactly **21** component stores and this list covers **21 of 21**. R-16.5 hashes "only fields declared `=hashed`", so a store that affects a future tick but is not hashed lets two runs diverge **while the replay test still passes** — the failure mode `AGENTS.md` §4 closes with *"any value that differs between two runs of the same seed is a defect."* Every store therefore gets an explicit decision here; there are no silent omissions.
 
 | §4.4 store | Hashed? | Reason (one line) |
 |---|---|---|
@@ -491,9 +511,9 @@ The `=hashed` set below is the rule; the fold reads only stores exposing the slo
 
 A store added to §4.4 **must** be given a row here in the same change — an unclassified
 store is a hash blind spot by default, which is the defect this subsection exists to
-prevent. The `=hashed` marking mechanism itself is Deferred item 1.
+prevent. The `=hashed` marking mechanism is the parallel `HASHED_FIELDS` manifest in `sim/hash/hashed-fields` (Deferred item 1).
 
-**Which `=hashed` stores the fold reads.** The table above is the rule. The fold in `sim/hash/state-hash` reads a store only when it exposes the `{ slots(), get() }` shape (`asHashableStore`); of `Health`, `Projectile` and `StatusEffects`, `Health` and `StatusEffects` are folded. `StatusEffects` exposes `{ slots(), get() }`: `get` projects each entity's row with its instances flattened to primitives in a fixed per-instance order (`kind`, `stacks`, `remainingTicks`, `nextTickAt`, `magnitude`, `sourceDamage`, `element`, `sourceHandle`; `STATUS_INSTANCE_FOLD_FIELDS`). `Projectile` (`pos`/`vel` are `Vec3` objects, rows come from a `Pool` with no index read) is declared `=hashed` above and is owed: folding it needs a slot-indexed accessor. The gap is checked, not silent: `tests/determinism/combat-state-hash.test.ts` ("the foldable store set is exactly the stores STORE_STATUS calls built"). It does **not** weaken the `=hashed` intent.
+**Which `=hashed` stores the fold reads.** The table above is the rule. The fold in `sim/hash/state-hash` reads a store only when it exposes the `{ slots(), get() }` shape (`asHashableStore`). It folds the nine stores `STORE_STATUS` (`sim/hash/store-construction`) marks `built`: `Health`, `Summon`, `Boss`, `Enemy`, `Player`, `Transform`, `Velocity`, `StatusEffects`, `Target`. The `owed` ones (`Projectile`, `Movement`, `AbilityInstance`, `Lifetime`, `ExperiencePickup`, `Invulnerability`, `KnockbackState`, `HazardVolume`, `Portal`, `RewardTag`, plus the unhashed `RenderReference` and `SpawnAnchorRef`) are skipped by name, each with its reason in `OWED_STORES`. `StatusEffects` exposes `{ slots(), get() }`: `get` projects each entity's row with its instances flattened to primitives in a fixed per-instance order (`kind`, `stacks`, `remainingTicks`, `nextTickAt`, `magnitude`, `sourceDamage`, `element`, `sourceHandle`; `STATUS_INSTANCE_FOLD_FIELDS`). `Projectile` (`pos`/`vel` are `Vec3` objects, rows come from a `Pool` with no index read) is declared `=hashed` above and is owed: folding it needs a slot-indexed accessor. The gap is checked, not silent: `tests/determinism/combat-state-hash.test.ts` ("the foldable store set is exactly the stores STORE_STATUS calls built"). It does **not** weaken the `=hashed` intent.
 
 **Float tolerance.** Per R-16.6, only IEEE-754 basic ops (`+ - * / sqrt`) and the specified transcendentals are used in sim; the XP curve (`Math.pow`, R-9.5) is replaced by a precomputed integer table at content load so the curve is exact. On the **same engine**, two runs of the same input tape must produce **identical** hashes (zero tolerance). **Cross-engine** equality is required only to the extent basic ops are exact; the regression test asserts exact equality on the pinned CI engine and does not assert cross-engine bit-equality.
 
@@ -548,14 +568,14 @@ binding on sim code pending a rulebook rule of its own.
 Events are **the only cross-module signalling** (charter §2.4). Event names and payload types are declared in **`core/events`** (L0), versioned. Sim systems never subscribe to their own sink — within-tick triggers are direct calls on the deferred queues (§5.5), so the bus carries no re-entrancy and no ordering hazard back into the sim.
 
 ```ts
-// core/events/index.ts
+// core/events/index.ts (GameEvent) + core/contracts/index.ts (EventSink, EventSource)
 type GameEvent<K extends EventKind = EventKind> = { kind: K; tick: number } & EventPayload<K>;
 type EventSink = { emit<K extends EventKind>(e: GameEvent<K>): void };       // producer side (write)
 type EventSource = { subscribe<K extends EventKind>(k: K, fn: (e: GameEvent<K>) => void): Unsubscribe }; // consumer side (read)
 ```
 
-- **Typed only.** The sink's `emit` is parameterised by the `EventKind` union; there is no string-keyed `emit(anything)`. A new event = one file in `core/events/` + one union entry + **one row in §8.2's catalogue**. All three are one change: §8.2 owns the catalogue (`AGENTS.md` §1) and *"appending an event is the only way to add one"* (§8.2), so a new event that skips the §8.2 row is a defect even though it type-checks — the row is what makes the event visible to consumers and what assigns it a lane (§8.1.1).
-- **Versioned.** The event catalogue carries a version; a mismatch between a recorded replay's version and the running build is surfaced (paired with R-16.8's content version in the hash seed).
+- **Typed only.** The sink's `emit` is parameterised by the `EventKind` union; there is no string-keyed `emit(anything)`. A new event = one `EventKind` member + one `EventPayload` entry in `core/events/index.ts` + **one row in §8.2's catalogue**. All three are one change: §8.2 owns the catalogue (`AGENTS.md` §1) and *"appending an event is the only way to add one"* (§8.2), so a new event that skips the §8.2 row is a defect even though it type-checks — the row is what makes the event visible to consumers and what assigns it a lane (§8.1.1).
+- **Versioned.** The event catalogue is to carry a version, so a mismatch between a recorded replay's version and the running build is surfaced (paired with R-16.8's content version in the hash seed). Not built: the catalogue has no version yet (Deferred item 3).
 
 #### 8.1.1 Two producer lanes, and the boundary between them
 
@@ -742,14 +762,15 @@ interface RenderSnapshot {
   tick: number;                 // last completed tick
   alpha: number;                // ∈ [0,1), render-only interpolation factor (R-2.12)
   camera?: never;               // render owns the camera; sim never publishes one
-  entities: Float32Array;       // packed [handle, x, y, z, rotY, meshKind, tint] per row, ascending index
+  entities: Float32Array;       // packed [slotIndex, x, y, z, rotY, meshKind, tint] per row, ascending index
+  entityHandles: Float64Array;  // the packed R-16.7 handle of each entities row, aligned 1:1
   player: { handle, x, y, z, rotY, grounded };
   lockOnHandle: EntityHandle | null;  // sim-owned lock target (R-4.4); publish-only, render reads it
   bosses: { handle, hp, hpMax, phase }[];  // every bound boss, ascending slot index (R-2.11); Survival can hold several (R-1.12)
   regionIndex: number;          // 1-based current region (R-1.5); 0 where there is no region machine (R-1.12)
   portal: { x, y, z, chargeTicks, chargeTicksMax };  // the publisher carries it every frame; the values describe a live portal only while portalLive (R-1.9, R-13.4)
   portalLive: boolean;          // true while a portal is live (R-1.9, R-13.4)
-  telegraphs: Float32Array;     // packed [x, z, radius, startTick, endTick] per row, rows [0, telegraphCount), at most POOL_CAPACITIES.zone (13 §5.5)
+  telegraphs: Float32Array;     // packed [x, z, radius, startTick, endTick] per row, rows [0, telegraphCount), at most POOL_CAPACITIES.zone
   telegraphCount: number;
   bossIntro: { handle, ticksLeft, ticksTotal };       // the publisher carries it every frame; the intro runs while ticksLeft > 0 (R-12.9); handle is the lowest-slot boss in INTRO, NULL_HANDLE when none
   // prevTick transforms retained by render for interpolation — NOT in this payload
@@ -760,9 +781,9 @@ interface RenderSnapshot {
 - **Interpolation is render-side.** Render blends the previous snapshot's `pos/rotY` with the current one using `alpha` (R-2.12). The sim stores `prevPos/prevRotY` (`Transform`) precisely so a snapshot can carry enough for render to interpolate; it never computes an interpolated value itself.
 - **Packed, not object-per-entity.** The entity block is a flat `Float32Array`/`Uint32Array` so render can feed `InstancedMesh` without allocating a JS object per enemy (init brief §16.1, §16.2).
 - **The `meshKind` lane names a model.** Its values are declared once in `core/contracts/mesh-kind` and extended by appending (`16` §12.1 lists the roster values); `sim` writes one value per roster model (an enemy's value follows its `EnemyDef`'s `presentation.modelId`), and `render` selects the model recipe from it (`09` §11.11). An undefined lane draws as the fallback kind, never as another archetype.
-- **`lockOnHandle` is publish-only sim truth.** The sim resolves the R-4.4 lock once, via the `nearest` selection of `13` §4.4's `queryNearest` with R-5.6's ascending-index tie-break — the same resolution it already performs for gameplay, so publishing it is a copy of an existing value and adds no query, system or per-tick work. The field is the packed handle of R-16.7, not a raw index or pool slot, so a stale value can never match a recycled entity. It sits beside `player` — a single field, deliberately **not** a lane of the packed `entities` block, because it describes the lock *relationship* rather than an entity row. It is **publish-only**: the sim writes it, `render/camera` reads it to frame the sim's actual target, and nothing else reads it. No gameplay system may read it back, and render must never write it — the lock state itself already lives in the sim (R-4.4), so this field is a display mirror and could be deleted without changing any simulation outcome. That is exactly what keeps a render-side value out of the replay contract: `render` no longer needs to re-derive a target itself, and therefore has no reason to push one into `InputFrame`, where R-14.7 turns it into gameplay aim and R-14.8 hashes it.
-- **World fields (P2, `DECISIONS.md` D-230).** `regionIndex`, `portal`, `telegraphs`/`telegraphCount` and `bossIntro` are copies of values the sim already holds, written into the same reused blocks as the entity rows, so a publish allocates nothing. `player.y` and `player.grounded` are the run's `playerY` and `playerGrounded`, so a jump is visible. Telegraph rows come first from every bound boss's `slamZone` hazards, bosses in ascending slot order, still in their wind-up (`endTick` is the current tick plus the wind-up left, `startTick` is `endTick` minus the wind-up the hazard began with; R-12.8), then from the Star Fall telegraph in flight (impact tick `eventNextStarTick - intervalS + telegraphS`, in ticks; R-19.7), and stop at the zone pool's capacity. They are required in the type: the sim publisher always sets them, and a hand-built snapshot (a test fixture) supplies the empty values. The publisher never removes a property from a snapshot it has built: the snapshot objects live the whole run, and deleting a property from a long-lived object reshapes it every frame. So presence is a value: outside a live portal `portalLive` is false and the `portal` block says nothing; outside INTRO the `bossIntro` clock reads zero `ticksLeft`. Consumers gate on the flag (`portalLive`, `ticksLeft > 0`), never on a property vanishing.
-- **Type ownership.** Because `RenderSnapshot` is read by `render` (L4) but produced by `sim` (L2), `lockOnHandle` is declared here, in the L2 snapshot type, and imported downward by its consumers — satisfying `AGENTS.md` §3's rule that *types shared across a layer boundary are declared at or below the lowest layer that produces them*. A type declared in `render` and passed down would invert the layer direction and is not an option; §9.3 states the read-only direction this field relies on.
+- **`lockOnHandle` is publish-only sim truth.** The publisher copies it from the player's `Target` store row (`readLockOnHandle` in `sim/snapshot/publish-render-snapshot`), so publishing it is a copy of an existing value and adds no query, system or per-tick work. The field is the packed handle of R-16.7, not a raw index or pool slot, so a stale value can never match a recycled entity. It sits beside `player` — a single field, deliberately **not** a lane of the packed `entities` block, because it describes the lock *relationship* rather than an entity row. It is **publish-only**: the sim writes it, `render/camera` reads it to frame the sim's actual target, and nothing else reads it. No gameplay system may read it back, and render must never write it — the lock state itself already lives in the sim (R-4.4), so this field is a display mirror and could be deleted without changing any simulation outcome. That is exactly what keeps a render-side value out of the replay contract: `render` no longer needs to re-derive a target itself, and therefore has no reason to push one into `InputFrame`, where R-14.7 turns it into gameplay aim and R-14.8 hashes it.
+- **World fields (P2, `DECISIONS.md` D-230).** `regionIndex`, `portal`, `telegraphs`/`telegraphCount` and `bossIntro` are copies of values the sim already holds, written into the same reused blocks as the entity rows, so a publish allocates nothing. `player.y` and `player.grounded` are the run's `playerY` and `playerGrounded`, so a jump is visible. Telegraph rows come first from every bound boss's `slamZone` hazards, bosses in ascending slot order, still in their wind-up (`endTick` is the current tick plus the wind-up left, `startTick` is `endTick` minus the wind-up the hazard began with; R-12.8), then from the Star Fall telegraph in flight (impact tick `eventNextStarTick - intervalS + telegraphS`, in ticks; R-19.7), and stop at `POOL_CAPACITIES.zone`. They are required in the type: the sim publisher always sets them, and a hand-built snapshot (a test fixture) supplies the empty values. The publisher never removes a property from a snapshot it has built: the snapshot objects live the whole run, and deleting a property from a long-lived object reshapes it every frame. So presence is a value: outside a live portal `portalLive` is false and the `portal` block says nothing; outside INTRO the `bossIntro` clock reads zero `ticksLeft`. Consumers gate on the flag (`portalLive`, `ticksLeft > 0`), never on a property vanishing.
+- **Type ownership.** Because `RenderSnapshot` is read by `render` (L4) but produced by `sim` (L2), `RenderSnapshot` (and `lockOnHandle` in it) is declared in L0 `core/contracts`, below both its producer and its readers, and imported downward by its consumers — satisfying `AGENTS.md` §3's rule that *types shared across a layer boundary are declared at or below the lowest layer that produces them*. A type declared in `render` and passed down would invert the layer direction and is not an option; §9.3 states the read-only direction this field relies on.
 
 ### 9.2 UI: throttled state projection
 
@@ -790,10 +811,10 @@ interface UiState {
 
 - **What**: the HUD fields of init brief §12.3 (health, XP/level, run timer, region, objective, ability icons/levels, ultimate cooldown, run currency, boss bar) plus the level-up candidate set (init brief §12.4).
 - **Cadence**: on the **transition edges** that change them (HP band change, level change, phase change, cooldown-ready change, boss phase change) plus a low-frequency heartbeat (default **10 Hz**) while `RUN_ACTIVE`. It is never published per tick.
-- **How UI subscribes**: through Zustand. The projection push lives in **`ui/sim-bridge` (L5)** — the sole module that may name `sim` from `ui`, and only as a *type-only* import of `UiProjection` from `sim/index` (`10-modules.md` §3.2 LAY-1 / rule IR-5a). It writes the projection into `ui/store` with a shallow selector compare; React components subscribe to slices. Because the projection only changes on edges/heartbeat, React renders are decoupled from the 60 Hz tick rate (init brief §15.1). *(Corrected: this read "a dedicated `simBridge` in L3/L5". After LAY-1 the bridge is L5-only — a module that writes `ui/store` must be at or above `ui`, so siting it at L3 would be an upward import. `services/sim-bridge` never exists, per `10`:74 and C19.)* The sim itself publishes the projection unchanged and is unaware of the bridge; `sim` still imports nothing from `ui`.
+- **How UI subscribes**: through Zustand. The projection is produced by `sim/snapshot/ui-projection` (`publishUiProjectionIfDue`) and pushed into `ui/store` by L6 `app/run/run-driver` (through `app/run/projection-copy`); `ui` imports the `UiProjection` type from `core/contracts` only, never from `sim`. The store applies it with a shallow selector compare; React components subscribe to slices. Because the projection only changes on edges/heartbeat, React renders are decoupled from the 60 Hz tick rate (init brief §15.1). The sim itself publishes the projection unchanged and is unaware of the bridge; `sim` still imports nothing from `ui`.
 - **Round fields.** `round` carries the steady-state numbers the event banner and the HUD round counter read; the banner's arrival is the `RoundEventStarted` event (§8.2). `choice.source` tells the overlay whether it is a level-up or a round-end choice (R-19.10); `choice.level` is the player level for both, and `roundIndex` is present for `source: 'round'`. `UiProjection` in `core/contracts` follows this block: adding these fields is the `02` §9.2 amendment that `DECISIONS.md` D-19 names as the way to change it.
 - **Boss label and enrage (P2, `DECISIONS.md` D-230).** `boss.displayName` is `BossDef.displayName` and `boss.enraged` is the encounter's R-12.7 flag, so the bar (`08` §6.6) needs no `BossEnraged` reducer. Both are required whenever `boss` is present; the sim always sets them. A change in `waveIndex`, in the portal's presence, in `boss.enraged` or in `dash.charges` is a transition edge for the throttle; every other P2 field rides the heartbeat.
-- **P2 fields (`DECISIONS.md` D-94, G8).** `dash` mirrors the player's dash state for the dash pip (`08` §6.2 H14): `charges` of `chargesMax`, and the single chained recharge timer of R-3.16 as `rechargeLeft` of `rechargeMax`. `waveIndex` and `portal` replace the event reducers that `08` §6.2 H11 and H12 were built on, so those two HUD rows read the projection and no longer reduce `WaveStarted`, `WaveCompleted` and `PortalChargeChanged`; the events stay in the catalogue (§8.2) as the triggers for the banner and the portal's appearance. `portal` is absent until the portal exists; while it exists it is present, with `chargeTicks` at zero whenever the player stands outside the radius (R-1.9's reset), and it is absent again after activation. `regionNameKey` is a content key, not a display string, so the sim carries no presentation text; the existing `objective` string is unchanged. Every field is a copy of a value the sim already holds, so no system, query or per-tick work is added. Adding them is the `02` §9.2 amendment that `DECISIONS.md` D-19 names as the way to change `UiProjection`; the `UiProjection` type in `core/contracts` follows this block in task T0 (`15` §12).
+- **P2 fields (`DECISIONS.md` D-94, G8).** `dash` mirrors the player's dash state for the dash pip (`08` §6.2 H14): `charges` of `chargesMax`, and the single chained recharge timer of R-3.16 as `rechargeLeft` of `rechargeMax`. `waveIndex` and `portal` replace the event reducers that `08` §6.2 H11 and H12 were built on, so those two HUD rows read the projection and no longer reduce `WaveStarted`, `WaveCompleted` and `PortalChargeChanged`; the events stay in the catalogue (§8.2) as the triggers for the banner and the portal's appearance. `portal` is absent until the portal exists; while it exists it is present, with `chargeTicks` at zero whenever the player stands outside the radius (R-1.9's reset), and it is absent again after activation. `regionNameKey` is a content key, not a display string, so the sim carries no presentation text; the existing `objective` string is unchanged. Every field is a copy of a value the sim already holds, so no system, query or per-tick work is added. Adding them is the `02` §9.2 amendment that `DECISIONS.md` D-19 names as the way to change `UiProjection`; the `UiProjection` type in `core/contracts` follows this block.
 - **Event-driven pieces are separate.** Discrete moments (level-up offered, boss intro, run ended) arrive as events (§8) and are the trigger for opening overlays; the projection carries the steady-state numbers the overlay reads.
 
 ### 9.3 Render may only read, never write
@@ -809,31 +830,31 @@ interface UiState {
 The harness uses only the public entry points (charter §2.6, R-14.12) — no DOM, no WebGL, no timers.
 
 ```ts
-// 14-testing.md consumes this API from 02.
-interface HarnessOptions {
+// tests/harness/make-sim.ts — 14-testing.md consumes this API from 02.
+interface SimHarnessOptions {
   content: ContentRegistry | FixtureSpec;  // real registry or a stub (§10.2)
   runSeed: u32;
   mode: RunMode;
   creatureId: string;
   difficulty: 'Easy' | 'Normal' | 'Hard';
   reduceMotion?: boolean;
+  challengeId?: string;                    // the Challenge laid over the run (R-1.17)
+  answerLevelUps?: boolean;                // answer each open level-up screen with a skip
 }
 
-function makeHarness(opts: HarnessOptions): {
-  sim: Sim;
-  input: InputTape;
-  step(n: number, tape?: InputTape): void;   // advances n whole ticks (dtTicks = 1)
-  hash(): bigint;                            // R-16.5 state hash at the current tick
-  read: SimReader;                           // typed, ascending-index accessors over component stores
-  drainEvents(): GameEvent[];                // the completed tick buffer(s) (§8.3)
-};
+function makeSim(opts: SimHarnessOptions): SimHarness;
 
-interface InputTape { frames: InputFrame[]; at(frameSeq: number): InputFrame; }
+interface SimHarness {
+  readonly sim: Sim;
+  step(n: number, tape?: { at(seq: number): InputFrame }): void;  // advances n whole ticks (dtTicks = 1)
+  hash(): bigint;                            // R-16.5 state hash at the current tick
+  drainEvents(): GameEvent[];                // the completed tick buffer(s) (§8.3)
+}
 ```
 
 - **Scripted input tape.** A test builds an ordered `InputFrame[]` (R-14.6) and calls `step(N, tape)`; the harness feeds each tick the tape's current frame, advancing the frame index according to `seq`. Deterministic by construction (R-14.8).
 - **Manual time.** `Clock` is the injected manual clock (R-14.12); `step` advances it by whole ticks only, so no wall-clock enters.
-- **Reading state.** `read` returns typed views over the same SoA stores the systems use, iterated ascending index (R-2.11), so assertions are order-stable.
+- **Reading state.** The harness has no typed reader member; a test reads state through `sim`, iterating stores in ascending index (R-2.11) so assertions are order-stable.
 
 ### 10.2 Content in tests
 
@@ -850,8 +871,8 @@ Shape (charter §2.6, R-16.5, `14-testing.md`):
 
 ```
 test("replay hash is stable", () => {
-  const tape = loadTape("fixtures/replays/wave_region_1.bin");   // runSeed + content version + InputFrames
-  const h = makeHarness({ content: realRegistry, runSeed: tape.seed, mode: tape.mode, ... });
+  const tape = loadTape("tests/fixtures/replays/golden.bin");   // runSeed + content version + InputFrames
+  const h = makeSim({ content: realRegistry, runSeed: tape.seed, mode: tape.mode, ... });
   h.step(tape.length, tape.input);            // replay the whole tape
   expect(h.hash()).toBe(tape.expectedHash);    // exact equality on the pinned CI engine (R-16.6)
 });
@@ -869,7 +890,7 @@ The exact, exhaustive list of places where new content or behaviour plugs in **w
 
 | # | Extension | What you add | What you do not touch |
 |---|---|---|---|
-| 1 | **A new system** | one file `sim/systems/FooSystem.ts` + one line in `REGISTRY` (§5.6) | scheduler, ordering keys of others |
+| 1 | **A new system** | one `*-system.ts` file exporting a `SystemDef` + one line in `REGISTRY_DEFS` (§5.6) | scheduler, ordering keys of others |
 | 2 | **A new enemy archetype** | one content record + a `behaviorModule` reference | any system; behaviour is registry-keyed (R-11.3) |
 | 3 | **A new behaviour module** | one file exporting `kind → factory(ctx)` + one registry entry | AI system; no `switch` on kind outside the registry |
 | 4 | **A new ability** | one content record (trigger, targeting, range, projectile/AoE shape) | ability system (R-5.3, R-5.6, R-5.13) |
@@ -882,7 +903,7 @@ The exact, exhaustive list of places where new content or behaviour plugs in **w
 | 11 | **A new boss** | one archetype record + a phase/move script + telegraph defs, FSM driven by data | boss system FSM shell (R-12) |
 | 12 | **A new status effect** | one entry in the status roster + its stacking/tick behaviour via the status registry | status system shell (R-8.3, R-8.4) |
 | 13 | **A new targeting strategy** | one entry in the targeting-strategy registry | targeting system (R-5.6) |
-| 14 | **A new event** | one file in `core/events` + one union entry + one §8.2 catalogue row (§8.1) | any consumer that does not subscribe to it |
+| 14 | **A new event** | one `EventKind` member + one `EventPayload` entry in `core/events/index.ts` + one §8.2 catalogue row (§8.1) | any consumer that does not subscribe to it |
 | 15 | **A new RNG stream** | one entry in the stream layout (§7.1) — *discouraged*; only if a genuinely new consumer class appears | existing stream indices (R-16.1, R-16.2) |
 
 Every row is a **registry line or a data record**, never an edited branch (charter §2.4: "No `switch` on content kind anywhere outside the registry itself").
@@ -916,22 +937,22 @@ The sim owns a per-tick CPU budget that must leave room for render within the 16
 
 **Arithmetic check.** The fourteen fixed rows sum to 0.05 + 0.10 + 1.20 + 0.30 + 0.40 + 0.30 + 1.00 + 0.80 + 0.40 + 0.30 + 0.20 + 0.10 + 0.05 + 0.20 = **5.40 ms**. `Upgrades` is an *upper bound* (`<0.05`), so the total is at most 5.40 + 0.05 = **5.45 ms**, and strictly less if the row is ever nonzero-but-smaller or idle at 0. The binding figure is **5.45 ms**; `13-performance.md` §2.2 defers to this section as the single authority for the per-subsystem breakdown, so its `PERF_SIM_BUDGET_MS` must adopt this total.
 
-Rationale for the shape: AI + projectiles + collision dominate, which is why `AI_THINK_INTERVAL_TICKS = 6` staggers think cost (R-11.7) and why the spatial hash (R-2.10) exists — no system may iterate all entities to find neighbours when a radius query suffices (R-2.10, init brief §16.3).
+Rationale for the shape: AI + projectiles + collision dominate, which is why `AI_THINK_INTERVAL_TICKS` (R-11.7) staggers think cost (R-11.7) and why the spatial hash (R-2.10) exists — no system may iterate all entities to find neighbours when a radius query suffices (R-2.10, init brief §16.3).
 
 ### 12.2 Entity-count ceiling
 
 The sim must sustain, without dropping below the frame budget:
 
-- `MAX_ENEMIES_ALIVE = 250` alive enemies, counted over the rows of the `Enemy` store — summons stay outside it structurally (`R-5.16`), while a materialised boss is inside it (`R-12.1`); pool `POOL_ENEMY_CAPACITY = 320` (R-11.14);
-- `MAX_PROJECTILES_ALIVE = 900` projectiles; at cap, new projectile spawns are **dropped and counted**, never recycled from the live set (R-11.14, R-18.4);
-- summons capped at `SUMMON_MAX_ACTIVE = 6`, not counted toward the enemy cap (R-5.16);
-- boss adds capped at `BOSS_SUMMON_CAP = 12` and bounded by the global enemy cap (R-12.12).
+- `MAX_ENEMIES_ALIVE` alive enemies, counted over the rows of the `Enemy` store — summons stay outside it structurally (`R-5.16`), while a materialised boss is inside it (`R-12.1`); pool `POOL_ENEMY_CAPACITY` (R-11.14);
+- `MAX_PROJECTILES_ALIVE` projectiles; at cap, new projectile spawns are **dropped and counted**, never recycled from the live set (R-11.14, R-18.4);
+- summons capped at `SUMMON_MAX_ACTIVE`, not counted toward the enemy cap (R-5.16);
+- boss adds capped at `BOSS_SUMMON_CAP` and bounded by the global enemy cap (R-12.12).
 
 These ceilings are the rulebook's, not this doc's; this doc merely states that the sim architecture above is sized to sustain them. Pool exhaustion never allocates unbounded memory mid-tick — the request is dropped and counted (R-18.17).
 
 ### 12.3 Degradation seams owned here
 
-- The spawn budget backlog is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` (R-11.13), bounding post-pause spawn bursts.
+- The spawn budget backlog is clamped to `SPAWN_BUDGET_BACKLOG_MAX` (R-11.13), bounding post-pause spawn bursts.
 - Eligibility-driven work (targeting, LoS) resolves **at fire time only** (R-5.7); projectiles in flight are never re-validated.
 - Enemy cull-by-distance at `ENEMY_CULL_DISTANCE_M = 120.0` (R-7.9) bounds memory when the player sprints the arena.
 
@@ -944,54 +965,54 @@ Each rulebook R-ID in this document's scope, mapped to the section implementing 
 | R-ID | Section in this doc | Owning module/file |
 |---|---|---|
 | R-1.1 | §3.1, §3.2 | `core/time` (`TICKS_PER_SECOND`, `secondsToTicks`) |
-| R-1.2 | §2.2, §7.2 | `sim/run` (`runSeed`), `core/rng` |
+| R-1.2 | §2.2, §7.2 | `sim/bootstrap` (`RunState.runSeed`), `core/rng` |
 | R-1.14 | §2.2, §5.4, §6 | `sim/session` (phase FSM) |
-| R-1.15 | §5.3 (`RunTimer`) | `sim/systems/RunTimer.ts` |
-| R-2.9 | §5.3 (`CollisionSystem`) | `sim/physics` (Rapier adapter for player/env) |
+| R-1.15 | §5.3 (`RunTimer`) | `sim/systems/run-timer.ts` |
+| R-2.9 | §5.3 (`CollisionSystem`) | `sim/player/kinematics`, `sim/world` (no physics engine, `DECISIONS.md` D-90) |
 | R-2.10 | §2.2, §5.3, §12.1 | `sim/spatial/spatial-hash.ts` |
 | R-2.11 | §4.2, §5.2, §7.4 | `sim/ecs` (ascending-index iteration) |
 | R-2.12 | §3.4, §9.1 | `sim/snapshot` (alpha), `render` (blend) |
-| R-3.14 | §5.3 (`PlayerMovementSystem`) | `sim/systems/PlayerMovementSystem.ts` |
-| R-5.3 | §5.3 (`AbilitySystem`) | `sim/systems/AbilitySystem.ts` |
-| R-5.6 | §5.3 (`TargetingSystem`) | `sim/systems/TargetingSystem.ts` |
-| R-7.6 | §4.3, §5.3 (`CleanupSystem`) | `sim/ecs/lifecycle`, `sim/systems/CleanupSystem.ts` |
-| R-7.7 | §4.3 | `sim/pools` (`reset()`), `sim/ecs/Entity.ts` |
-| R-9.8 | §5.4, §6 | `sim/systems/UpgradeSystem.ts`, `sim/session` |
-| R-11.7 | §5.3 (`EnemyAISystem`), §12.1 | `sim/systems/EnemyAISystem.ts` |
-| R-11.12 | §2.2, §5.3 | `sim/systems/SpawnSystem.ts` (`SpawnBudgetState`) |
-| R-11.13 | §5.3, §12.3 | `sim/systems/SpawnSystem.ts` |
-| R-11.14 | §12.2 | `sim/pools/PoolRegistry.ts`, `sim/systems/SpawnSystem.ts` |
-| R-11.15 | §5.3, §7.1 | `sim/systems/SpawnSystem.ts` (placement) |
-| R-12.9 | §6 | `sim/systems/BossSystem.ts` (intro gate) |
-| R-13.4 | §5.3 (`StageSystem`) | `sim/systems/StageSystem.ts` (portal) |
-| R-13.5 | §6, §5.4 | `sim/systems/StageSystem.ts` (region swap) |
-| R-14.1 | §3.1 | `services/clock/SimLoop.ts` |
-| R-14.2 | §3.1, §3.2 | `services/clock/SimLoop.ts` (accumulator clamp) |
+| R-3.14 | §5.3 (`PlayerMovementSystem`) | `sim/systems/movement-system.ts` |
+| R-5.3 | §5.3 (`AbilitySystem`) | `sim/abilities/ability-system.ts` |
+| R-5.6 | §5.3 (`TargetingSystem`) | `sim/systems/targeting-system.ts` |
+| R-7.6 | §4.3, §5.3 (`CleanupSystem`) | `sim/ecs/lifecycle`, `sim/systems/cleanup-system.ts` |
+| R-7.7 | §4.3 | `sim/ecs/pools/pool.ts` (`reset()`), `sim/ecs/entity.ts` |
+| R-9.8 | §5.4, §6 | `sim/systems/level-up-system.ts`, `sim/upgrades/apply.ts`, `sim/session` |
+| R-11.7 | §5.3 (`EnemyAISystem`), §12.1 | `sim/ai/enemy-movement-system.ts` |
+| R-11.12 | §2.2, §5.3 | `sim/systems/spawn-system.ts`, `sim/spawn` (`SpawnBudgetState`) |
+| R-11.13 | §5.3, §12.3 | `sim/systems/spawn-system.ts`, `sim/spawn` |
+| R-11.14 | §12.2 | `sim/spawn/caps.ts`, `content/balance/caps.ts`, `sim/systems/spawn-system.ts` |
+| R-11.15 | §5.3, §7.1 | `sim/systems/spawn-system.ts`, `sim/spawn` (placement) |
+| R-12.9 | §6 | `sim/boss/boss-system.ts` (intro gate) |
+| R-13.4 | §5.3 (`StageSystem`) | `sim/systems/stage-system.ts` (portal) |
+| R-13.5 | §6, §5.4 | `sim/systems/stage-system.ts` (region swap) |
+| R-14.1 | §3.1 | `services/clock/sim-loop.ts` |
+| R-14.2 | §3.1, §3.2 | `services/clock/sim-loop.ts` (accumulator clamp) |
 | R-14.3 | §5.4, §6 | `sim/systems/registry.ts` (`phaseMask`) |
-| R-14.4 | §5.4, §6 | `sim/session` (grace ticks), `sim/systems/UpgradeSystem.ts` |
+| R-14.4 | §5.4, §6 | `sim/session` (grace ticks), `sim/systems/level-up-system.ts` |
 | R-14.5 | §3.3 | `services/clock` (visibilitychange), `sim/session` |
 | R-14.6 | §3.5 | `services/input`, `core/input` (`InputFrame`) |
-| R-14.7 | §3.5 | `sim/systems/InputSystem.ts` (aim derivation) |
-| R-14.8 | §3.5, §10.1 | `core/input`, `sim/sim` |
+| R-14.7 | §3.5 | `sim/player/kinematics/controller.ts` (aim derivation) |
+| R-14.8 | §3.5, §10.1 | `core/input`, `sim/bootstrap.ts` |
 | R-14.9 | §6 | `services/clock` (accumulator clear) |
 | R-14.10 | §6 | `sim/snapshot` (final read) |
-| R-14.11 | §2.3, §6 | `sim/sim` (`RunConfig.reduceMotion`) |
+| R-14.11 | §2.3, §6 | `sim/bootstrap.ts` (`RunConfig.reduceMotion`) |
 | R-14.12 | §2.1, §10.1 | `sim/index.ts` (`stepSimulation`, `createSim`) |
-| R-16.1 | §7.1, §7.2 | `core/rng` (`RngStreams`), `sim/sim` |
+| R-16.1 | §7.1, §7.2 | `core/rng` (`RngStreams`), `sim/bootstrap.ts` |
 | R-16.2 | §7.1 | `core/rng` (one consumer per stream) |
 | R-16.3 | §7.5 | lint rule; `core/rng`, `core/time` |
 | R-16.4 | §4.2, §5.2, §7.4 | `sim/ecs`, `sim/systems/registry.ts` |
 | R-16.5 | §7.4, §7.4.1, §10.3 | `sim/hash` (`stateHash`) |
-| R-16.6 | §7.4, §7.6 | `core/math`, `content/balance/xp-curve` (XP table; sim reads it, never ships it), `sim/spatial` (candidate scratch buffer) |
-| R-16.7 | §4.1, §4.2 | `sim/ecs/Entity.ts` (packed handle + free-list) |
+| R-16.6 | §7.4, §7.6 | `core/math`, `sim/progression/xp-curve.ts` (`XP_CURVE` in `sim/progression/constants.ts`; the precomputed XP table), `sim/spatial` (candidate scratch buffer) |
+| R-16.7 | §4.1, §4.2 | `sim/ecs/entity.ts`, `core/ecs` (packed handle + free-list) |
 | R-16.8 | §2.2, §7.2, §10.2 | `sim/hash` (content version seed) |
-| R-18.1 | §4.3 | `sim/systems/ProjectileSystem.ts` (hit-set) |
-| R-18.2 | §3.5 | `sim/systems/InputSystem.ts` (edge consumption) |
-| R-18.4 | §12.2 | `sim/systems/SpawnSystem.ts`, `sim/systems/ProjectileSystem.ts` |
-| R-18.6 | §5.5 | `sim/systems/DamageSystem.ts` (next-tick queue) |
+| R-18.1 | §4.3 | `sim/systems/projectile-system.ts` (hit-set) |
+| R-18.2 | §3.5 | `sim/input-edges.ts` (edge consumption) |
+| R-18.4 | §12.2 | `sim/systems/spawn-system.ts`, `sim/systems/projectile-system.ts` |
+| R-18.6 | §5.5 | `sim/systems/damage-system.ts` (next-tick queue) |
 | R-18.9 | §3.3, §10.3 | `sim/session`, `sim/hash` |
 | R-18.10 | §3.3, §6 | `sim/session` (blur policy) |
-| R-18.17 | §12.2 | `sim/pools/PoolRegistry.ts` |
+| R-18.17 | §12.2 | `sim/ecs/pools/registry.ts` |
 
 **Coverage:** 49 R-IDs mapped.
 
@@ -1023,11 +1044,11 @@ One line each; the minimal default used inline is marked `[DEFAULT]`.
 
 0. **A rulebook rule for the `Array.sort` ban, and the `01`/`AGENTS.md` transcendental-wording conflict.** §7.6 states the ban for sim code, but no `R-*` rule owns it and `01` R-16.6's allowlist reads against `AGENTS.md` §4's unqualified ban. `[ESCALATED — needs `01`/`AGENTS.md` owner]` sim follows §7.6 as written; the wording itself is not `02`'s to change.
 
-1. **Component-field `=hashed` annotation format.** Which exact fields are hash-included is stated in §7.4, but the syntactic marking mechanism (decorator, parallel manifest, or codegen) is not chosen. `[DEFAULT]` a parallel `hashedFields` manifest per store.
+1. **Component-field `=hashed` annotation format.** `[RESOLVED]` a parallel manifest, `HASHED_FIELDS` in `sim/hash/hashed-fields`.
 2. **UI projection heartbeat rate.** §9.2 uses 10 Hz as the idle heartbeat. `[DEFAULT]` 10 Hz; exact value is a `13-performance.md`/`08-ui-ux.md` tuning call.
 3. **Event catalogue version storage.** §8.1 says the catalogue is versioned, but where the version lives (a constant in `core/events` vs the save schema) is open. `[DEFAULT]` a `EVENTS_VERSION` constant in `core/events`.
 4. **Snapshot transport for enemies over a mesh-variant threshold.** §9.1 packs one entity block; whether distinct archetypes need separate packed blocks per `meshKind` for instancing is a render concern. `[DEFAULT]` one block with a `meshKind` lane.
 5. **Replay tape file format and location.** §10.3 shows `fixtures/replays/*.bin`; the encoding (struct-packed vs JSON) is not fixed. `[RESOLVED]` **struct-packed binary under `tests/fixtures/replays/`**, confirmed against `14` Deferred item 2's same default. The locked layout (`tests/determinism/replay-harness.ts` encodes it; the committed tape `tests/fixtures/replays/golden.bin` is the lock): a little-endian run-start-config prologue (`mode` u8, `difficulty` u8, length-prefixed `creatureId`, `reduceMotion` u8) followed by the `tests/harness/tape.ts` blob — `MAGIC('HRDT')` u32, `FORMAT_VERSION` u16, `runSeed` u32, length-prefixed `contentVersion`, `expectedHash` two u32, `frameCount` u32, then `frameCount` fixed-width frames (`move.x`/`move.y`/`aimYaw`/`aimPitch` f64, `buttons`/`pressed` u16, `seq` u32). The magic+version header makes a stale format fail loudly rather than be misread. `tests/harness/tape.ts` owns the frame encoding; the harness prologue carries the run-start config §7.3 names.
-6. **Whether the accumulator lives in `SimLoop` or a `Clock` service object.** §3.1 places it in the driver, not `World`; the exact owner (L3 `services/clock`) is settled in `10-modules.md`. `[DEFAULT]` `services/clock/SimLoop.ts`.
-7. **`dtTicks > 1` batch stepping.** §3.1 calls `stepSimulation` once per whole tick (`dtTicks = 1`); whether the API also accepts a batch count is open. `[DEFAULT]` the loop repeats `dtTicks = 1` calls; no batch parameter.
+6. **Whether the accumulator lives in `SimLoop` or a `Clock` service object.** `[RESOLVED]` the L3 loop in `services/clock/sim-loop.ts` owns it.
+7. **`dtTicks > 1` batch stepping.** `[RESOLVED]` `stepSimulation` (`sim/step.ts`) accepts a whole-tick batch count; the loop calls it with `dtTicks = 1` once per tick.
 8. **Lint enforcement package choice.** §7.5 relies on lint-enforced forbidden sources; the exact plugin set (eslint `no-restricted-globals`/custom rule) is a `10-modules.md` decision. `[DEFAULT]` a custom eslint rule banning `Math.random`/`Date.now`/`performance.now` under `sim/`.

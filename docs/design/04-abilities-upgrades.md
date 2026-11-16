@@ -19,8 +19,8 @@ The design obeys one structural rule that keeps "adding an ability" a **data-onl
 
 | Layer | What it is | Where it lives | Changes when… |
 |---|---|---|---|
-| **L1 `content`** | *Data definitions.* `AbilityDef`, `UpgradeDef`, `EvolutionDef`, `SummonDef` records, and the `BEHAVIOR_REGISTRY` key table. Plain data + a key→factory map. No control flow beyond the registry dispatch. | `content/abilities/`, `content/upgrades/`, `content/evolutions/` | a designer tunes numbers or authors a new ability/upgrade **using an existing behaviour kind** |
-| **L2 `sim`** | *Runtime.* The `AbilityInstance` component, `BehaviorFactory` implementations behind the registry, the `AbilitySystem` / `UpgradeSystem` / offer generator / evolution resolver. | `sim/abilities/`, `sim/upgrades/` | a **new behaviour kind** (a new delivery model) is needed, or a system rule changes |
+| **L1 `content`** | *Data definitions.* `AbilityDef`, `UpgradeDef`, `EvolutionDef`, `SummonDef` records. Plain data; a record names its behaviour by `deliveryKind` key. | `content/abilities/`, `content/upgrades/`, `content/evolutions/` | a designer tunes numbers or authors a new ability/upgrade **using an existing behaviour kind** |
+| **L2 `sim`** | *Runtime.* The `AbilityInstance` component, the behaviour table `PRODUCTION_BEHAVIOR_TABLE` (`sim/abilities/behaviors/table.ts`) and the `BehaviorFactory` implementations behind it, the `AbilitySystem` / `UpgradeSystem` / offer generator / evolution resolver. | `sim/abilities/`, `sim/upgrades/` | a **new behaviour kind** (a new delivery model) is needed, or a system rule changes |
 
 The consequence, stated as the contract: **authoring a new ability is a data-only change as long as it reuses an existing behaviour kind.** Adding a genuinely new delivery model is one new behaviour file + one registry entry (§4), never an edit to `AbilitySystem` or to any existing ability.
 
@@ -112,6 +112,10 @@ The packet is the ability's contribution to the pipeline; all mitigation, resist
 | `projectileCount` | integer | count | `1` | fan angles by `SPREAD_PER_EXTRA_PROJECTILE_DEG` (R-5.10) |
 | `spreadJitterDeg` | number | deg | `SPREAD_JITTER_DEG` | drawn from `STREAM_COMBAT` (R-5.10) |
 | `bounceCount` | integer | count | `0` | projectile retarget to nearest unhit enemy on hit `[DEFAULT]`; MVP uses 0 unless authored |
+| `knockback` | number | m/s | `0` | impulse applied on hit (R-3.12) |
+| `stunChance` | number | fraction | `0` | probability of a stun on hit (R-8.9) |
+| `chainCount` | integer | count | `0` | jump count for `deliveryKind="chain"` |
+| `chainRangeM` | number | m | `0` | maximum chain jump distance |
 
 ### 2.8 Summon
 
@@ -147,6 +151,11 @@ interface UpgradeTrackEntry {
   piercingAdd?: number;
   multiHitTicksAdd?: number;
   critChanceAdd?: number;     // fraction
+  angleDegAdd?: number;       // adds to the arc's total angleDeg
+  knockbackAdd?: number;      // adds to knockback
+  chainCountAdd?: number;     // adds to chainCount
+  chainRangeAddM?: number;    // metres, adds to chainRangeM
+  areaDurationAddS?: number;  // seconds, adds to areaDurationS
   statusChanceAdd?: number;   // per statusApplication index, parallel array
   effectText: string;         // card copy for this level
 }
@@ -240,7 +249,7 @@ trigger: "cooldown", cooldownS: 7.0
 targetStrategy: "ground_targeted", range: 14
 shape: "circle", radiusM: 3.5
 deliveryKind: "ground_zone", areaDurationS: 3.0, areaTickIntervalS: 0.5
-baseDamagePerTick: 7, element: "Earth"
+baseDamage: 7, element: "Earth"            // per zone tick
 statusApplications: [{ kind: "Slow", chance: 0.30 }]
 synergyTags: ["area", "dot"]
 upgradeTrack: L2 tick dmg×1.20 · L3 radius+0.75 · L4 areaDurationS+1.0 · L5 tick dmg×1.35
@@ -289,42 +298,30 @@ These seven keys are the complete MVP set. A future behaviour adds a row + a fil
 
 ### 4.2 Factory context
 
-Every factory is called once per `AbilityInstance` creation and returns a `Behavior`:
+Every factory is called once per `AbilityInstance` creation and returns a `Behavior` (`sim/abilities/behaviors/behavior.ts`):
 
 ```ts
-interface BehaviorFactoryCtx {
-  def: AbilityDef;                       // the immutable content record (L1)
-  instance: AbilityInstance;             // the live runtime state (§5)
-  world: World;                          // read/write handles, component stores
-  spatial: SpatialHash;                  // R-2.10 broad phase
-  rng: { combat: Rng; sim: Rng };        // named streams only (R-16.1/16.2)
-  content: ContentRegistry;              // read-only content snapshot
-  tick: number;                          // current tick (no wall clock, R-16.3)
+interface BehaviorContext {
+  readonly defId: string;                // the immutable content record the instance was built from
 }
-type BehaviorFactory = (ctx: BehaviorFactoryCtx) => Behavior;
+type BehaviorFactory = (ctx: BehaviorContext, instance: AbilityInstance) => Behavior;
 ```
+
+The world, spatial hash, named streams and tick reach a behaviour through the firing path, not through the factory context; no behaviour reads a wall clock (R-16.3).
 
 ### 4.3 Behaviour interface and per-tick contract
 
 ```ts
 interface Behavior {
-  /** True when the trigger condition is met this tick:
-   *  interval → attackIntervalTicks elapsed AND a valid target exists;
-   *  cooldown → cooldownTicks elapsed AND a valid target exists;
-   *  manual   → caller passes fire=true.                     (R-5.3, R-5.15) */
-  isReady(s: SimState): boolean;
-
-  /** Called at most once per tick when isReady() is true.
-   *  Emits entities/damage instances; must NOT recurse (R-18.6).
+  /** True when this instance's trigger is met this tick (R-5.3, R-5.15). */
+  isReady(instance: AbilityInstance): boolean;
+  /** At most once per tick when isReady() is true; must NOT recurse (R-18.6).
    *  Returns the ticks to set on the instance cooldown anchor. */
-  fire(s: SimState, target: TargetSelection | null): number;
-
-  /** Advance any internal state (projectile steers itself; zones tick).
-   *  Called every tick the AbilitySystem runs, ready or not (R-14.3). */
-  tick(s: SimState): void;
-
-  /** Optional: released on evolution/despawn so pooled resources return. */
-  teardown?(s: SimState): void;
+  fire(instance: AbilityInstance): number;
+  /** Advance internal state; called every tick the AbilitySystem runs, ready or not (R-14.3). */
+  tick(instance: AbilityInstance): void;
+  /** Optional: release pooled resources on evolution or despawn. */
+  teardown?(instance: AbilityInstance): void;
 }
 ```
 
@@ -336,14 +333,14 @@ Contract rules (each enforced by a unit test):
 
 ### 4.4 The no-switch rule
 
-**No module outside `sim/abilities/behaviors/registry.ts` may write a `switch`/`if` chain on `deliveryKind`, `category`, or any other content-kind string** (charter §2.4, R-10.14). `AbilitySystem` looks up `BEHAVIOR_REGISTRY[def.deliveryKind]` once and calls the interface. A content `kind` string that appears outside the registry is caught by the architecture test (`14-testing.md`) and by a lint rule. This is the enforcement that keeps §1's "data-only change" promise true.
+**No module outside `sim/abilities/behaviors/registry.ts` may write a `switch`/`if` chain on `deliveryKind`, `category`, or any other content-kind string** (charter §2.4, R-10.14). `AbilitySystem` looks up the factory for `def.deliveryKind` in the registry built by `createBehaviorRegistry(PRODUCTION_BEHAVIOR_TABLE)` once and calls the interface. A content `kind` string that appears outside the registry is caught by the architecture test (`14-testing.md`) and by a lint rule. This is the enforcement that keeps §1's "data-only change" promise true.
 
 ### 4.5 Recipe: adding a new behaviour
 
 | Step | File | Changes |
 |---|---|---|
 | 1 | `sim/abilities/behaviors/<kind>.ts` | **new** — implement `BehaviorFactory` |
-| 2 | `sim/abilities/behaviors/registry.ts` | **one line** — import + register |
+| 2 | `sim/abilities/behaviors/table.ts` | **one line** — import + add to `PRODUCTION_BEHAVIOR_TABLE` |
 | 3 | content data | **new/changed** — abilities referencing the new kind |
 | — | `AbilitySystem`, `UpgradeSystem`, any existing ability | **unchanged** |
 
@@ -359,37 +356,7 @@ An ability instance is a component on the **player entity** (and on summon entit
 
 ### 5.2 Component shape
 
-```ts
-interface AbilityInstance {
-  defId: string;              // -> AbilityDef in the content snapshot
-  slotIndex: number;          // 0 = starting (unremovable), 1..3 = active, -1 = passive slot,
-                              // -2 = ultimate slot. (R-5.1)
-  level: number;              // 1..levelMax (R-10.8)
-  cooldownRemainingTicks: number; // counts down only while RUN_ACTIVE/BOSS_INTRO (R-5.17, R-14.3)
-  intervalAnchorTick: number; // tick of last fire, for interval triggers (R-5.3)
-  evolved: boolean;           // set on evolution; unlocks level max (R-10.12)
-  evolutionOverrides: Partial<AbilityDef> | null; // behaviour deltas from EvolutionDef
-  modifiers: BehaviorModifiers;                      // accumulated in-run deltas (§6)
-  behavior: Behavior;         // the live factory product (not serialised to save)
-  appliedUpgradeCounts: Record<string, number>;      // per-run applied guard (R-10.11)
-  hitSet?: never;             // per-projectile hit-sets live on projectile entities, not here (R-18.1)
-}
-interface BehaviorModifiers {     // the resolved sum of all in-run sources, computed on apply (R-10.7)
-  baseDamageAdd: number;
-  baseDamageMult: number;         // folded into the attacker multiplicative pool (R-6.2)
-  attackIntervalMult: number;
-  cooldownMult: number;
-  rangeAdd: number;
-  radiusAdd: number;
-  projectileCountAdd: number;
-  piercingAdd: number;
-  multiHitTicksAdd: number;
-  critChanceAdd: number;
-  statusChanceAdd: number[];
-}
-```
-
-`behavior`, `hitSet` and any pooled handles are **not** hashed/saved; everything else (`defId`, `slotIndex`, `level`, `evolved`, `modifiers`, anchors) is deterministic run state and is included in the replay hash (R-16.5).
+`sim/abilities/instance.ts` `class AbilityInstance`, built by `createAbilityInstance`: `defId`, `slotIndex` (0 = starting, 1..3 = active, −1 = passive, −2 = ultimate; R-5.1), `trigger`, `firesAutomatically`, and accessors for `level`, `levelMax`, `cooldownRemainingTicks` (counts down only while `RUN_ACTIVE`/`BOSS_INTRO`; R-5.17, R-14.3) and `evolved` (R-10.12), over a private per-level cadence table. The per-run applied-count map is not on the instance: it lives on `world.progression` (R-10.11). Per-projectile hit-sets live on projectile entities (R-18.1). The slot arrays are folded into the replay hash (R-16.5, §12).
 
 ### 5.3 Creation
 
@@ -522,31 +489,31 @@ AbilitySlotManager {
 The implementation phase is complete for §7 when **every** row below exists as a validated record and passes its eligibility test.
 
 **Abilities — 8 standard + 3 ultimates (init brief §20.1)**
-- [ ] `cinder_bolt` (Emberling starting, Fire projectile)
-- [ ] `tide_lance` (Aquafin starting, Water projectile, pierce)
-- [ ] `bramble_sweep` (Thornback starting, Physical melee arc)
-- [ ] `flame_nova` (Fire self-AoE)
-- [ ] `frost_shard` (Water homing projectile, Freeze)
-- [ ] `voltaic_arc` (Lightning chain, Shock)
-- [ ] `stone_eruption` (Earth ground zone)
-- [ ] `umbral_darts` (Shadow spread projectiles)
-- [ ] `pyre_cataclysm` (Emberling ultimate)
-- [ ] `bulwark_tide` (Aquafin ultimate)
-- [ ] `verdant_maw` (Thornback ultimate)
+- [x] `cinder_bolt` (Emberling starting, Fire projectile)
+- [x] `tide_lance` (Aquafin starting, Water projectile, pierce)
+- [x] `bramble_sweep` (Thornback starting, Physical melee arc)
+- [x] `flame_nova` (Fire self-AoE)
+- [x] `frost_shard` (Water homing projectile, Freeze)
+- [x] `voltaic_arc` (Lightning chain, Shock)
+- [x] `stone_eruption` (Earth ground zone)
+- [x] `umbral_darts` (Shadow spread projectiles)
+- [x] `pyre_cataclysm` (Emberling ultimate)
+- [x] `bulwark_tide` (Aquafin ultimate)
+- [x] `verdant_maw` (Thornback ultimate)
 
 **Passives — 5 (init brief §20.1)**
-- [ ] `flame_core` (Fire / DoT — burn-on-hit, fire damage%)
-- [ ] `keen_edge` (crit chance + crit multiplier)
-- [ ] `swift_stride` (mobility — move speed%, dash recharge%; `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` = 0.06 dash recharge per level, R-3.16)
-- [ ] `stone_skin` (sustain — DR flat, HP regen)
-- [ ] `broodroot` (summoner — on-hit capped, draining shield, `summon` tag; no guardian, D-72)
+- [x] `flame_core` (Fire / DoT — burn-on-hit, fire damage%)
+- [x] `keen_edge` (crit chance + crit multiplier)
+- [x] `swift_stride` (mobility — move speed%, dash recharge%; `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` = 0.06 dash recharge per level, R-3.16)
+- [x] `stone_skin` (sustain — DR flat, HP regen)
+- [x] `broodroot` (summoner — on-hit capped, draining shield, `summon` tag; no guardian, D-72)
 
 **Other required records**
-- [ ] One `AbilityUpgrade` record per standard/starting ability (parameterised, §6.4) — 8 records
-- [ ] Attribute upgrades for the five base stats (damage, maxHP, moveSpeed, crit, area) — `ATTRIBUTE_LEVEL_MAX` cap (R-10.8)
-- [ ] ≥ 1 `Special` evolution entry (§9)
+- [x] One `AbilityUpgrade` record per standard/starting ability (parameterised, §6.4) — 8 records
+- [x] Attribute upgrades for the five base stats (damage, maxHP, moveSpeed, crit, area) — `ATTRIBUTE_LEVEL_MAX` cap (R-10.8)
+- [x] ≥ 1 `Special` evolution entry (§9)
 - [ ] Fallback pool (`fallback_heal`, `fallback_essence`) — R-9.11
-- [ ] Creature records binding starting ability + ultimate + passive trait for `emberling`, `aquafin`, `thornback` (R-15.8)
+- [x] Creature records binding starting ability + ultimate + passive trait for `emberling`, `aquafin`, `thornback` (R-15.8)
 
 The catalogue must support all eight build archetypes of §11.
 
@@ -577,11 +544,14 @@ p(t)             = w_raw(t) / Σ_t w_raw(t)          // normalised
 Written as a **pure function** so it is directly unit-testable and replay-deterministic. Signature:
 
 ```ts
+// sim/upgrades/offer-generator.ts
 function generateOffers(
-  input: OfferInput,          // immutable: player build, level, run applied-counts, flags
-  rng: ChoiceRng,             // a *copy* of the run's STREAM_CHOICE state
-  content: ContentRegistry,   // read-only
-): OfferResult;               // { offers, streamAfter, shortfallFilled }
+  input: OfferInput,                         // immutable: player build, level, run applied-counts, flags
+  rng: Rng,                                  // the run's live STREAM_CHOICE, advanced in place
+  synergy: SynergyContext,                   // tags already on the build (R-10.13)
+  defs: readonly UpgradeDef[] = UPGRADE_DEFS,
+  drawnThisScreen: readonly string[] = [],   // ids already offered this screen (R-9.9)
+): OfferResult;                              // { offers, drawn, shortfallFilled, unfilled }
 ```
 
 `generateOffers` draws **only** from `STREAM_CHOICE` and touches no other stream (R-16.1/16.2). Steps, in order:
@@ -597,14 +567,11 @@ function generateOffers(
    Ties in weight are broken by ascending `upgradeDefId` (R-9.9).
 5. **Degenerate case — fewer valid offers than `CHOICE_COUNT`** (R-9.11). If the eligible pool is exhausted before `CHOICE_COUNT` draws, fill the shortfall from the **fallback pool** in strict order: (1) any `Attribute` upgrade not at `ATTRIBUTE_LEVEL_MAX`, drawn by the same weight walk; (2) else `fallback_heal`; (3) else `fallback_essence`. `fallback_essence` has no cap and no eligibility constraint, so a shortfall is always fillable to exactly `CHOICE_COUNT`. Each fill consumes one `STREAM_CHOICE` draw in the same manner.
 6. **Order the result.** Candidate order in the output is **ascending drawn index** (R-9.9) — the UI renders in list order; the sim does not re-sort.
-7. **Return `streamAfter`** — the advanced `STREAM_CHOICE` state — so the caller writes it back to the run stream. This makes the whole screen reproducible from `(runSeed, input, drawsSoFar)`. *(Implementation note: the implementation advances the live `sim.world.rng.STREAM_CHOICE` in place and `OfferResult` carries no `streamAfter` field; the advance is folded by `R-16.5`. Owed: whichever milestone lands `R-10.9`/`R-9.10`'s reroll must restore either the field or this step's wording.)*
+7. **The stream.** The generator advances the live `STREAM_CHOICE` in place; `R-16.5` folds it. The screen is reproducible from `(runSeed, input, drawsSoFar)`, and `OfferResult.drawn` lists the offered ids in draw order.
 
 ### 8.3 Rerolls and banishes
 
-- **Reroll** (R-9.10): decrement `rerolls`; call `generateOffers` again with `drawnThisScreen = []` (a reroll is a **fresh draw**, nothing excluded) and the current stream state; the previous candidates are discarded.
-- **Banish** (R-9.10): permanently add the chosen id to `input.banished`; it is excluded from all future screens this run via step 1's banished predicate.
-- **Skip** (R-9.10): banks `SKIP_REFUND_XP` (no refund) and grants `SKIP_ESSENCE`; no upgrade applied. Reroll/banish counts are per-run.
-- **Reroll with empty pool** (R-18.20): if eligibility is empty, refund the reroll and fall through to R-9.11.
+Reroll calls `generateOffers` with `drawnThisScreen = []`; budgets and skip are `05` §4.5's. Reroll and banish are not reachable: their budgets are 0 (R-9.10) and the run UI bridge's actions are no-ops (`05` §3.4).
 
 ### 8.4 Determinism of the screen
 
@@ -644,6 +611,10 @@ interface EvolutionDef {
   outputStartLevel: number;            // default 1 (R-10.12)
   overrides: Partial<AbilityDef>;      // behaviour deltas — must be non-empty (R-10.12)
   priority: number;                    // tie-break when several resolve (§9.4)
+  ingredientUpgradeIds: string[];      // the Special carrier upgrade id(s) that offer it
+  compatibleTags: string[];            // character compatibility (R-10.6)
+  changedDimensions: EvolutionDimension[]; // dimensions `overrides` changes; ≥ 1 (R-10.12)
+  effectText: string;                  // evolution card copy
 }
 ```
 
@@ -746,8 +717,8 @@ inherited value, one of §9.5's five overrides, or a field the schema defaults.
   motion: "straight", homingTurnRateRadPerS: 0, ballistic: false,
   projectileSpeed: 0, lifetimeS: 0,  // aura delivery emits no projectile (R-5.9 is projectile-only)
 
-  baseDamage: 0, baseDamagePerTick: 7,   // zone-tick input (`11` §5.2 [NEW]); mirrors
-                                         // stone_eruption's per-tick shape (§3.1 #7)
+  baseDamage: 7,                         // per zone tick; the same field
+                                         // stone_eruption uses (§3.1 #7)
   critEligible: true, critChanceBonus: 0, critMultOverride: null,
   damageScalingPerLevel: [1, 1, 1, 1, 1, 1],
 
@@ -788,16 +759,16 @@ inherited value, one of §9.5's five overrides, or a field the schema defaults.
 | `rarity: "Legendary"` | inherited | §9.5 `rarity: "Legendary"` (R-10.2). |
 | `levelMax: 6` | rule | R-10.12 step 3 — `evolved = true` unlocks `ABILITY_LEVEL_MAX_EVOLVED`; the value lives in `01` (R-10.8/R-10.12). |
 | `upgradeTrack` levels 2–6 | derived | Required field (`11` §5.2). Levels 2–5 mirror `cinder_bolt`'s own track (§3.1 #1) as damage/radius deltas; level 6 exists because `levelMax` is 6 and `upgradeTrack[].level` must lie in `2..levelMax`. Magnitudes are content within the R-10.8 cap. |
-| `baseDamagePerTick: 7`, `baseDamage: 0` | **rulebook gap — flagged** | No `R-*` ID fixes an evolution output's per-tick damage. See the gap note below. |
+| `baseDamage: 7` (per zone tick) | **rulebook gap — flagged** | No `R-*` ID fixes an evolution output's per-tick damage. See the gap note below. |
 | `projectileSpeed: 0`, `lifetimeS: 0` | derived | `aura` spawns no projectile entity; R-5.9 governs projectiles only, so both are inert. Setting them avoids `11` §5.2's `projectileSpeed`-absent-while-`deliveryKind="projectile"` failure case. |
 
 **Rulebook gap — the output's damage numbers have no ID.** `R-6.1` fixes the damage *pipeline* and
 `R-5.13` fixes how zone ticks *resolve*, but no `R-*` ID fixes what an evolution-exclusive output's
-`baseDamagePerTick` (or its per-level multipliers) must be. §3.1's eight standard abilities inline
+`baseDamage` (or its per-level multipliers) must be. §3.1's eight standard abilities inline
 their own damage as content, and `11` §5.2 treats damage as a per-record authored value, so this
 record does the same — but the *evolution* case is worth stating because §9.5 gives the overrides
 **no damage value at all**, and §9.3 step 3 merges the overrides over a base def. What supplies
-`baseDamagePerTick` is therefore a design gap, not a formatting one: §9.5 named the output's
+`baseDamage` is therefore a design gap, not a formatting one: §9.5 named the output's
 behaviour but never its damage. Flagged rather than silently resolved — the values above are
 authored as content, consistent with §3.1, and are **not** proposed as a rulebook number.
 
@@ -848,23 +819,9 @@ A new recipe follows the same six steps, so adding one needs no new tuning decis
 
 ### 10.1 Vocabulary
 
-The tag vocabulary is **closed by R-10.13 and contains exactly eight members**. Nothing outside this
-set may be authored:
+The tag vocabulary is **closed by R-10.13** (`DECISIONS.md` D-480): one `element:*` tag per `R-6.5` damage element plus seven mechanic tags. `SYNERGY_TAGS` (`content/keys`) is the code's list. Nothing outside this set may be authored; `11` §4.6 (*"Tag arrays"*) closes the set at load.
 
-```
-element tags : element:fire
-mechanic tags: crit, summon, sustain, mobility, area, dot, multiElement
-```
-
-**`R-10.13` contains one element tag, not six.** `R-6.5` (`01:286`) declares six *damage* elements
-(`Physical`, `Fire`, `Water`, `Lightning`, `Earth`, `Shadow`), and it is tempting to read those six
-as six tag names. They are not: `R-6.5` owns resistance, `R-10.13` owns `synergyTags`, and the two
-sets have different cardinality and different membership. Only `element:fire` crosses between them.
-`element:water`, `element:earth`, `element:lightning` and `element:shadow` are **not members of
-`R-10.13`** and may not be authored: `11` §4.6 (*"Tag arrays"*) closes the set (`element:*` + the seven
-mechanics), and `11` §5.1's validation rules make a `tags` member outside that closed vocabulary a **load error** on
-`CharacterDef`. An `element:*` tag is therefore **not** how this document expresses per-creature build
-identity; §10.4.1 states what it uses instead, and §11E.4 E5 raises the rulebook gap that creates.
+An `element:*` tag is **not** how this document expresses per-creature build identity; §10.4.1 states what it uses instead.
 
 `Physical` abilities carry no element tag (Physical is the untyped default, R-6.6).
 
@@ -896,16 +853,20 @@ identity; §10.4.1 states what it uses instead, and §11E.4 E5 raises the rulebo
 | `swift_stride` (passive) | `mobility` |
 | `stone_skin` (passive) | `sustain` |
 | `broodroot` (passive) | `summon` |
+| `up_new_flame_nova` (NewAbility) | `area`, `dot` |
+| `up_new_frost_shard` (NewAbility) | `element:water` |
+| `up_new_voltaic_arc` (NewAbility) | `element:lightning` |
+| `up_new_stone_eruption` (NewAbility) | `area`, `element:earth` |
+| `up_new_umbral_darts` (NewAbility) | `element:shadow` |
 
 Every tag in the vocabulary is carried by at least one MVP record, so every archetype in §11 has a
 feeder. The table above authors no tag outside `R-10.13`.
 
 ### 10.4.1 Per-creature identity uses mechanic tags, not `element:*`
 
-`R-10.13` has exactly one element tag, so "three creatures with distinct *element* identity" is **not
-expressible** in the vocabulary as written. This document does not mint a tag to make it expressible
-(`AGENTS.md` §1 — `01` owns the vocabulary; §11E.4 E5 raises the gap instead). Identity is expressed
-with the eight **mechanic** tags, partitioned by the four-rule model in §10.4.2:
+Identity is expressed with the **mechanic** tags plus Emberling's `element:fire`, partitioned by the
+four-rule model in §10.4.2. The other element tags (`DECISIONS.md` D-480) are carried by upgrade
+records (§10.4), not by a creature's `tags` (§11E.4 E5):
 
 | Creature | Identity tags (`R-10.13` members) | Feeder records |
 |---|---|---|
@@ -919,7 +880,7 @@ element tag that exists **and** has a feeder; the other two creatures take no el
 which is the honest consequence of a one-element vocabulary rather than a cosmetic rename.
 
 > **Why `element:*` cannot be used as the identity key.** Under §11A's P-2 an upgrade is offered to a
-> creature when its `compatibleTags` intersects that creature's `tags` (`R-10.6`, `01:458` — a hard
+> creature when its `compatibleTags` intersects that creature's `tags` (`R-10.6` — a hard
 > gate). A creature declaring `element:water` would intersect **zero** records: `grep -c 'element:water'
 > docs/design/11-content-schemas.md` returns `0`. Its entire distinctive pool would be empty and it
 > could never be offered an element-keyed upgrade — the identity would be **inert**, not merely
@@ -933,8 +894,8 @@ authoring rules make that checkable rather than hopeful:
 
 | Rule | Statement | Basis |
 |---|---|---|
-| **T-1** | Every creature tag set is drawn **only** from `R-10.13`'s eight members. | `R-10.13`, `11` §4.6 |
-| **T-2** | Every creature tag is carried by **≥ 1 MVP record**, so no creature holds a tag that matches nothing. | `R-10.6`, `01:458` |
+| **T-1** | Every creature tag set is drawn **only** from `R-10.13`'s members. | `R-10.13`, `11` §4.6 |
+| **T-2** | Every creature tag is carried by **≥ 1 MVP record**, so no creature holds a tag that matches nothing. | `R-10.6` |
 | **T-3** | Each creature's primary identity tag is fed by a **creature-bound** record (its ultimate and/or trait), so the tag is reachable even before any pool upgrade is drawn. | §11E.2, §11E.3 |
 | **T-4** | The three sets are **pairwise distinct** on their first two tags. | §11C.1, §11C.3 |
 
@@ -950,7 +911,7 @@ none of its seven axes is a tag.
 > concern §11A.2 raises about `["any"]` flooding. Keeping the one legal element tag on the one creature
 > that owns the Fire kit is both legal (`R-10.13`) and identity-preserving.
 
-> **Vocabulary limit.** `R-10.13` defines exactly eight tags and one element tag (`element:fire`); `element:water`, `element:earth`, `element:lightning` and `element:shadow` are not tags. Because `R-10.6` makes `characterCompatible` a hard eligibility gate, a creature identity tag outside the eight would match no record and could never be offered an element-keyed upgrade. Identity is therefore built from mechanic tags (§10.4.1, §10.4.2); the vocabulary gap is raised in §11E.4 E5.
+> **Vocabulary note.** `R-10.13` carries one `element:*` tag per damage element (`DECISIONS.md` D-480). Because `R-10.6` makes `characterCompatible` a hard eligibility gate, a creature identity tag that no record's `compatibleTags` carries would match nothing (**T-2**). Identity is built from mechanic tags plus `element:fire` (§10.4.1, §10.4.2; §11E.4 E5).
 
 ---
 
@@ -981,12 +942,12 @@ Archetypes 1 and 8 overlap on Fire; the distinguishing axis is *instant burst vs
 
 | # | Question | Rule / line read | Verdict |
 |---|---|---|---|
-| 1 | Does an upgrade gate on the creature? | `R-10.6` (`01:458`): *"it is `characterCompatible` with the current creature (`compatibleTags` intersects the creature's tags or is `["any"]`)"* | **Yes — it is a hard gate**, one of seven conjunctive predicates |
+| 1 | Does an upgrade gate on the creature? | `R-10.6`: *"it is `characterCompatible` with the current creature (`compatibleTags` intersects the creature's tags or is `["any"]`)"* | **Yes — it is a hard gate**, one of seven conjunctive predicates |
 | 2 | Where does the creature's tag set come from? | `11` §5.1: *"`tags: string[];` — the creature's own tag set; the universe compatibleTags resolve against"* | One `tags` array per creature |
-| 3 | What is the closed membership? | `R-10.13` (`01:477`) + `11:163`: `element:*` + `crit｜summon｜sustain｜mobility｜area｜dot｜multiElement` | Eleven-member vocabulary |
-| 4 | Do tags *gate* or only *weight*? | `R-10.13` (`01:477`): *"Synergy tags drive eligibility weighting … **Tags do not gate eligibility**."* | `synergyTags` weight only; **`compatibleTags` is the gate** |
-| 5 | Is the filter coarse? | `R-9.9` (`01:417`) builds from *"all upgrades where `isEligible(playerState)` holds (R-10.6)"* | The gate is applied **before** the draw, so it really partitions the pool |
-| 6 | Does a filtered pool still produce three cards? | `R-9.11` (`01:425`), fallback ladder | Only if the filtered pool ≥ `CHOICE_COUNT`; see §11A.3 |
+| 3 | What is the closed membership? | `R-10.13` (`DECISIONS.md` D-480) + `11` §4.6: six `element:*` tags + `crit｜summon｜sustain｜mobility｜area｜dot｜multiElement` | Thirteen-member vocabulary |
+| 4 | Do tags *gate* or only *weight*? | `R-10.13`: *"Synergy tags drive eligibility weighting … **Tags do not gate eligibility**."* | `synergyTags` weight only; **`compatibleTags` is the gate** |
+| 5 | Is the filter coarse? | `R-9.9` builds from *"all upgrades where `isEligible(playerState)` holds (R-10.6)"* | The gate is applied **before** the draw, so it really partitions the pool |
+| 6 | Does a filtered pool still produce three cards? | `R-9.11`, fallback ladder | Only if the filtered pool ≥ `CHOICE_COUNT`; see §11A.3 |
 
 **Conclusion — the mechanism suffices, and it is the only mechanism needed.** `R-10.6`'s
 `characterCompatible` predicate is a genuine **hard partition** of the offer pool, evaluated before
@@ -1012,7 +973,7 @@ MVP catalogue authors `compatibleTags` per record, and the dominant authored val
   between creatures**.
 
 So the mechanism is correct but **inert unless the catalogue is authored to use it**. The partition
-model in §11A.3 is what makes it bite; the hand-off in §19.H1 is what makes `11` enforce it.
+model in §11A.3 is what makes it bite; the hand-off in §11E.1 is what makes `11` enforce it.
 
 A second, independent defect sits in the *same* predicate's vocabulary. Taking `11` §4.6 literally —
 *"`compatibleTags: string[]` — the character-compatibility vocabulary … Validated for membership
@@ -1044,15 +1005,15 @@ in the intersection, and the attribute tier is the common floor every creature s
 ### 11A.4 Escalation E1 — the two tag arrays are semantically crossed
 
 **What was found.** `compatibleTags` and `synergyTags` draw on the same vocabulary (`11` §4.6 vs
-`01:477`), so a tag cannot mean "this creature's identity" and "this build's theme"
+`R-10.13`), so a tag cannot mean "this creature's identity" and "this build's theme"
 at the same time. `04` §10.4 already authors `voltaic_arc` as `multiElement`, `umbral_darts` as
 `multiElement`+`crit`, and `broodroot` as `summon`, while `11`'s creature example
-(`11:194`) authors `emberling` as `["element:fire","dot"]`.
+(`11` §5.1) authors `emberling` as `["element:fire","dot"]`.
 
 **Why it matters.** A record cannot express *"offered only to Thornback"* distinctly from
 *"offered to anyone whose build is a DoT build"*, because the token is the same token. The
 practical consequence is that the three creatures' pools **overlap on every mechanic tag**, and
-there is **no** set of tags that partitions cleanly — `R-10.13` has only one element tag (§10.4.1). Identity therefore has to be built, not
+there is **no** set of tags that partitions cleanly (§10.4.1). Identity therefore has to be built, not
 inherited: §10.4.2's T-1…T-4 rules are that construction.
 
 **Escalation to `01`'s owner (rulebook gap — no new `R-*` ID proposed here).** Per `AGENTS.md` §8 and
@@ -1074,7 +1035,7 @@ invent a rule to fix it. Three candidate resolutions, all requiring an owner dec
 **This document's design proceeds on (a)** — because (a) needs no rulebook change, is reversible,
 **and is the minimal option (`AGENTS.md` §8: *"choose the smallest reversible option"*). §11B
 therefore builds each creature's identity from mechanic tags (`§10.4.2`), retaining `element:fire` on
-Emberling alone as the one element tag that exists **and** has a feeder, and gives Aquafin and
+Emberling alone as the one element tag a creature carries, and gives Aquafin and
 Thornback **no** element tag rather than an invented one. If the owner rules (b) or (c), §11B's
 playstyle, axis and evolution tables survive unchanged; only the `tags`/`compatibleTags` tokens
 change. Recorded as an open question, not silently decided.
@@ -1083,8 +1044,8 @@ change. Recorded as an open question, not silently decided.
 
 ## 11B. The three creature build identities
 
-> All three records are authored fully. The `CharacterDef` **record shape is `11` §5.1's** and the `modelId`/object spec is `16`'s; unlocks are `05` §10.6's.> `05` §10.6's. This section owns **which abilities exist, what tags they carry, which creatures can
-> draw them, and how evolutions gate** — nothing else. §19 lists exactly what each owner must add.
+> All three records are authored fully. The `CharacterDef` **record shape is `11` §5.1's** and the `modelId`/object spec is `16`'s; unlocks are `05` §10.6's. This section owns **which abilities exist, what tags they carry, which creatures can
+> draw them, and how evolutions gate** — nothing else. §11E lists exactly what each owner must add.
 
 Each creature is described by five things: its **theme** (an element from `R-6.5`), its **identity
 tag set** (`R-10.13` vocabulary, per P-1), its **starting kit** (starting ability slot 0 + passive
@@ -1155,13 +1116,10 @@ is the axis, not a flavour.
 every resource comes back, and the run is won by *never leaving* — sustained damage plus a
 defensive floor that turns a long fight into a won fight.
 
-- **Starting ability** — `tide_lance` (§3.1 #2: Water projectile, `piercing: 2`, Slow). **Note the
-  existing record's tag.** §3.1 #2 authors it `synergyTags: ["element:water","sustain"]` and §10.4
-  repeated that, but `element:water` is **not an `R-10.13` member** (§10.4.1) and its *mechanic* is
-  pierce-through-lines, which is not `sustain`. §11B.6/§10.4 correct the `synergyTags` to
-  `["multiElement","sustain"]`, which both feeds Aquafin's declared identity tag **and** is a legal
-  vocabulary member. **This is an internal consistency fix to `04`'s own §10.4 table, not a rulebook
-  change** — `synergyTags` is weighting-only (`R-10.13`), so it alters no eligibility.
+- **Starting ability** — `tide_lance` (§3.1 #2: Water projectile, `piercing: 2`, Slow). **Its
+  tags.** §3.1 #2 and §10.4 author `synergyTags: ["multiElement","sustain"]`, which feeds Aquafin's
+  declared identity tag (creature identity is mechanic-tagged, §10.4.1). `synergyTags` is
+  weighting-only (`R-10.13`), so this alters no eligibility.
 - **Passive trait** — `tide_attunement` (§11B.6, new).
 - **Ultimate** — `bulwark_tide` (§3.2: slow aura; the shield is not built, D-454).
 - **Why it is different.** Aquafin is the **only** creature whose pool contains a `sustain` line
@@ -1199,7 +1157,7 @@ hold ground, and let the fight come to them — damage arrives from the summon a
 the player's own swing is a deterrent rather than a kill.
 
 - **Starting ability** — `bramble_sweep` (§3.1 #3: Physical melee arc, knockback, stun).
-  **Identity tag.** `element:earth` is not an `R-10.13` member (§10.4.1), so Thornback's identity tag is `summon`Thornback's identity tag is now `summon`, fed by `broodroot` and by the two creature-bound
+  **Identity tag.** Creature identity is mechanic-tagged (§10.4.1), so Thornback's identity tag is `summon`, fed by `broodroot` and by the two creature-bound
   records in §11B.6 — legal vocabulary, real feeders, and no dependence on a rulebook change.
   `bramble_sweep` keeps `synergyTags: ["area","sustain"]` and its **damage element Physical**
   (`R-6.6`, unchanged); the `synergyTags`/`element` split is what §10.1 already permits — the tag is a
@@ -1249,10 +1207,10 @@ without any creature-specific system branch.
 | Aquafin | `evo_deep_current` | `tide_lance @ 5` | `up_tide_attunement` | `projectile → aura`, Slow magnitude up + Freeze, `piercing → 0`, `self_centered` |
 | Thornback | `evo_rootnetwork` | `bramble_sweep @ 5` | `up_root_attunement` | `melee_arc → ground_zone`, `summon` rider, Earth element |
 
-`evo_inferno_maelstrom` is the **only** entry that exists today (§9.5), and it is now **fully
-loadable**: its output ability is authored in §9.5.1, so its `recipe.outputAbilityDefId` resolves
-(`11` §5.5). The other three are specified here, each still needs an output `AbilityDef` no document
-defines, and they remain design-only per §11E.5. Each satisfies `R-10.12`'s shape (ingredients with
+**Four recipes ship** (§9.5 and §9.7): `evo_inferno_maelstrom`, `evo_deep_current`, `evo_root_network`
+and `evo_umbral_tempest`, gated by existing passives. **The per-creature gate in this table is not
+built:** the attunement passives and `evo_cinderstorm` do not exist, and §9.7's `evo_deep_current` and
+`evo_root_network` replace this table's Aquafin and Thornback rows without the summon rider or Freeze. Each satisfies `R-10.12`'s shape (ingredients with
 `minLevel`, a required passive, non-empty behaviour `overrides`), and each changes `deliveryKind`,
 so none is a
 numbers-only evolution — the `11` §5.5 validator rule (*"`changedDimensions` empty (a magnitude-only
@@ -1272,19 +1230,15 @@ and radius values are authored in content within the `R-10.8`/`R-15.8` caps.
 | `aqua_current` | `AbilityDef` | Water | `multiElement`, `sustain` | — | piercing line shot; high `piercing`, Slow |
 | `thorn_quagmire` | `AbilityDef` | Earth | `area`, `summon` | — | ground-denial zone at the melee anchor |
 
-**Every tag in this table is an `R-10.13` member** (`element:fire`, `crit`, `summon`, `sustain`,
-`mobility`, `area`, `dot`, `multiElement`) — checkable by reading `01:477`. **The `element` column is
-the `R-6.5` damage type and is not a tag**; it never appears in `synergyTags` or `compatibleTags`
-unless the damage element is Fire, which is the one value the two vocabularies share. `11` must not
+**Every tag in this table is an `R-10.13` member** — checkable by reading `R-10.13`. **The `element`
+column is the `R-6.5` damage type and is not a tag**; in this table it never appears in `synergyTags`
+or `compatibleTags` unless the damage element is Fire. `11` must not
 derive a `synergyTags` entry from the `element` column.
 
 **Two corrections to `04`'s own §10.4 table** (internal consistency, not a rulebook change):
 
-1. `tide_lance` and `frost_shard` are authored `synergyTags: ["element:water","sustain"]` (§3.1 #2,
-   §3.1 #5, and the §10.4 table before this correction). `element:water` is **not an `R-10.13`
-   member** — it was the defect. Corrected
-   to `["multiElement","sustain"]` in §10.4 and §3.1, which also makes true the earlier note that
-   Aquafin's starter should feed its declared identity tag.
+1. `tide_lance` and `frost_shard` carry `synergyTags: ["multiElement","sustain"]` (§3.1 #2, §3.1 #5,
+   §10.4), not an `element:water` tag, so Aquafin's starter feeds its declared identity tag (§10.4.1).
 2. `sustain` is not a mechanic either ability has (`R-10.13`'s `sustain` is the defensive-sustain
    archetype, §11 #5). It is **kept**, deliberately: `R-10.13` makes `synergyTags` non-gating and
    weighting-only, so it changes no eligibility, and a Slow-on-hit ability plausibly seeds the
@@ -1382,14 +1336,13 @@ construction. What had to be re-checked is the *tag* partition, which is what P-
 
 **Conclusion: (a) is sufficient, so (b) is not taken.** Per the dispatch, (b) is used only if (a)
 collapses two creatures into the same identity; it does not. The `01` escalation (§11E.4 E5) is
-therefore raised as a **rulebook gap to record**, not as a blocker this document waits on — the design
-is authorable and loadable today.
+resolved: R-10.13 lists every tag in `SYNERGY_TAGS` (`DECISIONS.md` D-480).
 
 ---
 
 ## 11D. Fallback-domination check (R-9.11)
 
-`R-9.11` (`01:425`) fills any shortfall below `CHOICE_COUNT` from a ladder: *(1) any attribute upgrade
+`R-9.11` fills any shortfall below `CHOICE_COUNT` from a ladder: *(1) any attribute upgrade
 not yet at max level; (2) `fallback_heal`; (3) `fallback_essence`.* A pool smaller than three would
 mean **the fallback is on every screen**, and the creature's identity would be invisible in play.
 The check below counts the **non-`["any"]` eligible** records per creature, then the **full** eligible
@@ -1402,17 +1355,17 @@ before any level-up).
 | **Aquafin** | 7 (§11B.3 table) | same | **≥ 20** | **0** | ✅ no domination |
 | **Thornback** | 7 (§11B.4 table) | same | **≥ 20** | **0** | ✅ no domination |
 
-**Why the `["any"]` tier may be counted, by citation.** `R-10.6` (`01:458`) makes an upgrade eligible
+**Why the `["any"]` tier may be counted, by citation.** `R-10.6` makes an upgrade eligible
 when its `compatibleTags` *"intersects the creature's tags **or is `["any"]`**"* — the disjunction is
 explicit, so a `["any"]` record is eligible for **every** creature. `04` §7.6 requires the attribute
 upgrades and the `R-9.11` fallback pair to exist, and `11` §5.4's worked rows author them
 `compatibleTags: ["any"]` (`up_attr_damage`, `fallback_heal` in `11` §5.4). Counting them is therefore not an optimistic
 assumption; it is what the predicate says. **P-3 restates it deliberately.**
 
-**The measurement, stated honestly.** The counts above are **≥** counts, not exact ones, because
-`04` §7.6 fixes the *roster* while the per-record `compatibleTags` for the attribute upgrades
-and the per-ability `AbilityUpgrade` records are **not yet authored as records** — §7.6 lists them as
-checklist rows. The margin is not close: even if **every** new record in §11B.6 were excluded and the
+**The measurement, stated honestly.** The counts above are **≥** counts, not exact ones: the attribute upgrades
+(`content/upgrades/attributes.ts`) and the per-ability `AbilityUpgrade` records
+(`content/upgrades/ability-upgrades.ts`) are authored, and these counts do not enumerate their
+`compatibleTags`. The margin is not close: even if **every** new record in §11B.6 were excluded and the
 `["any"]` tier were the *only* thing left, `5 attribute + 2 fallback = 7 ≥ CHOICE_COUNT = 3`, so the
 fallback ladder fills **zero** slots and cannot dominate **by construction**. The identity records
 only widen the pool.
@@ -1447,16 +1400,14 @@ optional. Emberling's would have been 4 and Thornback's 4.
    it becomes a load error.
 3. **`11` §5.1's closed-vocabulary check must be run on `synergyTags` too, not only on `tags`.**
    `11` §5.1 currently fails a `CharacterDef` whose `tags` contain *"a member outside the closed
-   R-10.13 vocabulary"*, and `11` §4.6 states the closure for `synergyTags` — but §11B.6's corrections
-   show the failure mode landed in **both** arrays (`tide_lance`'s and `frost_shard`'s `synergyTags`
-   carried the invented `element:water`). `11` §4.6 should assert the same membership check on
-   `AbilityDef.synergyTags` and `UpgradeDef.synergyTags` as a **load error**, so a non-member tag
-   cannot be authored here again. This is the check that would have caught this defect at load time;
-   without it the defect is only catchable by reading.
+   R-10.13 vocabulary"*, and `11` §4.6 states the closure for `synergyTags`. `11` §4.6 should assert
+   the same membership check on `AbilityDef.synergyTags` and `UpgradeDef.synergyTags` as a **load
+   error**, so a non-member tag cannot be authored in either array; without it a non-member tag is
+   only catchable by reading.
 
 ### 11E.2 Hand-off to `11` — the three `CharacterDef` records
 
-`11` §5.1 owns the record shape. **Add these three records** (`content/creatures/data/`); only the
+`11` §5.1 owns the record shape. The three records ship (`content/creatures/<id>.ts`); only the
 fields `04` owns are given here. `baseMaxHealth`, `baseMoveSpeedMult` and `statModifiers` are
 **`01`-owned numbers this document must not invent** — they are left to `11`/`01` (§11E.4, E2).
 
@@ -1465,10 +1416,10 @@ fields `04` owns are given here. `baseMaxHealth`, `baseMoveSpeedMult` and `statM
 | `id` | `emberling` *(exists, `11` §5.1's example record)* | `aquafin` | `thornback` |
 | `tags` | `["element:fire","dot","area"]` | `["multiElement","sustain","mobility"]` | `["summon","area","dot"]` |
 | `startingAbilityId` | `cinder_bolt` *(exists)* | `tide_lance` *(exists)* | `bramble_sweep` *(exists)* |
-| `passiveTraitId` | `ember_attunement` *(exists as a name, `11` §5.1's example — record missing)* | `tide_attunement` | `root_attunement` |
+| `passiveTraitId` | `null` (attunement passives not built, §11B.6) | `null` | `null` |
 | `ultimateId` | `pyre_cataclysm` *(exists)* | `bulwark_tide` *(exists)* | `verdant_maw` *(exists)* |
-| `unlockRequirementId` | `unlock_emberling` *(exists)* | `unlock_aquafin` | `unlock_thornback` |
-| `modelId` | `mdl_emberling` *(exists, `11` §5.1.1's example record)* | **`16`'s call** (`16` §4.1 marks it `TBD`) | **`16`'s call** |
+| `unlockRequirementId` | `unlock_emberling` | `unlock_aquafin` | `unlock_thornback` |
+| `modelId` | `creature_emberling` | `creature_aquafin` | `creature_thornback` |
 
 > **Note for `11`:** `11` §5.1's example currently sets `passiveTraitId: "ember_attunement"` on the Emberling
 > example, but **no `UpgradeDef` of category `Passive` with that id exists in any document**
@@ -1476,12 +1427,9 @@ fields `04` owns are given here. `baseMaxHealth`, `baseMoveSpeedMult` and `statM
 > *"`passiveTraitId` → an `UpgradeDef` of category `Passive`"*, so the existing example **does not
 > load**. §11B.6 authors the record.
 
-> **Note for `11` — the `tags` row is the corrected one.** Every member above is an `R-10.13` tag
-> (`01:477`). The previous values — `element:water` and `element:earth` — are **not** `R-10.13`
-> members, would have matched **zero** records under `R-10.6`'s intersection gate, and would have
-> failed `11` §5.1's closed-vocabulary check at load. `11` §5.1's universe assertion must be run against
+> **Note for `11` — the `tags` row.** Every member above is an `R-10.13` tag. `11` §5.1's universe assertion must be run against
 > **these** sets: see §11E.1 item 3, and note that the assertion is bidirectional — a creature tag no
-> record carries is now a design error (**T-2**, §10.4.2), not merely a dead entry.
+> record carries is a design error (**T-2**, §10.4.2), not merely a dead entry.
 
 ### 11E.3 Hand-off to `11` — the six new records `04` §11B authors
 
@@ -1498,22 +1446,22 @@ Every array above contains only `R-10.13` members. `compatibleTags` is given sep
 `synergyTags` where the two differ, because `11` §4.6 distinguishes them and `up_ember_spread`'s two
 arrays are deliberately not identical (it weights toward `dot` as well as gating on `area`).
 
-The three evolution `Special` carriers and `EvolutionDef` records (`evo_cinderstorm`,
-`evo_deep_current`, `evo_rootnetwork`) are `04` §9-owned; §11B.5 specifies their recipes and
-`11E.5` is the escalation that must clear before they can be authored.
+The shipped evolution `Special` carriers and `EvolutionDef` records are §9.5's and §9.7's
+(`content/upgrades/specials.ts`, `content/evolutions/`). §11B.5's `evo_cinderstorm` and the
+creature-gated variants are not built (§11E.5).
 
 ### 11E.4 Escalations to `01` (rulebook gaps — **no new `R-*` ID is proposed by this document**)
 
 **E1 — `compatibleTags` and `synergyTags` share one vocabulary.** Full statement in §11A.4.
-Quoted line: `01:477` *"The upgrade pool must support the eight archetypes in init brief §5.5 via
-`synergyTags` on upgrades (`element:fire`, `crit`, `summon`, …)"* against `11` §4.6
+Quoted line: `R-10.13` *"The upgrade pool must support the eight archetypes in init brief §5.5 via
+`synergyTags` on upgrades (…)"* against `11` §4.6
 *"`synergyTags: string[]` — the `04` §10 offer-weighting vocabulary. Closed set (`element:*` +
 `crit|summon|sustain|mobility|area|dot|multiElement`, R-10.13)."* Two arrays, one token space.
 **Design proceeds on resolution (a)** — mechanic tags as the identity key; see E5, which is the
 sharper form of the same gap.
 
-**E2 — no `01`-owned number exists for the three creatures' base stats.** `R-15.8` (`01:756`) fixes
-the *shape* and the cap (`CREATURE_STAT_MULT_MAX`, `01:1025`) but the per-creature values are content.
+**E2 — no `01`-owned number exists for the three creatures' base stats.** `R-15.8` fixes
+the *shape* and the cap (`CREATURE_STAT_MULT_MAX`) but the per-creature values are content.
 `11` §5.1 authors Emberling's as *example* values (`baseMaxHealth: 100`,
 `baseMoveSpeedMult: 1.05`). §11B deliberately **inlines no number** for `aquafin`/`thornback`.
 **Requested of `01`:** confirm whether `11`'s Emberling values are normative or illustrative, and
@@ -1526,63 +1474,29 @@ no such record exists (`grep` above). §11B.6 authors the **design**; `11` must 
 
 **E4 — `UnlockDef` ids for `aquafin`/`thornback`.** `05` §10.6 fixes the
 unlock *triggers* (`bossDefeat guardian_rootbeast`, `stageCompletion classic`) but the `UnlockDef`
-**ids** are `05`'s/`11` §5.16's. §11E.2 uses `unlock_aquafin`/`unlock_thornback` as placeholders
-pending `05`'s confirmation.
+**ids** are `05`'s/`11` §5.16's. Resolved: `content/meta/unlocks/unlock-aquafin.ts` and
+`unlock-thornback.ts` ship with those ids.
 
-**E5 — `R-10.13`'s tag vocabulary contains one element tag, which cannot express multi-creature
-element identity.** **No `R-*` ID is proposed and no tag name is invented here** (`AGENTS.md` §1 — `01` owns
-the vocabulary).
-
-*The gap.* `R-10.13` (`01:477`) defines **exactly eight** tags, verbatim: `element:fire`, `crit`,
-`summon`, `sustain`, `mobility`, `area`, `dot`, `multiElement`. `element:` occurs **once** in the
-whole rulebook, and it is `element:fire`. `R-6.5` (`01:286`) declares **six** damage elements
-(`Physical`, `Fire`, `Water`, `Lightning`, `Earth`, `Shadow`), and the brief requires **three**
-creatures (`R-15.7`) with distinct build identities. A one-member element vocabulary cannot
-name three distinct element identities, and `R-10.6` (`01:458`) makes `characterCompatible` a **hard
-gate** built from those tags — so a creature declaring an element tag outside the eight matches
-**zero** records (`R-10.9`, `01:464`) and can **never** be offered an element-keyed upgrade.
-
-*Why this is `01`'s decision and not this document's.* This document owns no rule ID (preamble:
-*"Rule IDs owned: none"*) and may not enlarge a closed vocabulary. `AGENTS.md` §1's rule for a missing
-**number** — *"If prose needs a value that has no ID, that is a rulebook gap — raise it"* — applies
-identically to a missing **term**.
-
-*Options for `01`'s owner. This document takes none of them; it proceeds on (a), which needs no
-decision.*
-
-| # | Option | Consequence | This document's status |
-|---|---|---|---|
-| **(a)** | Do nothing; express creature identity with the eight **mechanic** tags, and accept that only `Fire` has a tag | Legal today, no rulebook change, fully reversible. Cost: `element:*` is not an identity axis, so a creature cannot be identified *by element* in tags — only in fiction (`R-6.5` damage) | **Taken.** §10.4.1/§10.4.2, §11B; three distinct identities verified in §11C.3 |
-| **(b)** | Widen `R-10.13` with one tag per `R-6.5` damage element (or per element the owner wants nameable) | Makes multi-creature element identity expressible. Needs a decision on whether `element:*` mirrors `R-6.5` exactly, including `Physical` (which §10.1 treats as the untyped default carrying **no** tag) | **Escalated.** If ruled, only §11E.2/§11E.3 token arrays change; §11B's playstyle, axis and evolution tables survive unchanged |
-| **(c)** | Split the vocabularies — a per-creature identity namespace distinct from the eight archetype tags | Resolves §11A.4's crossed-arrays problem at the root (`R-10.13`'s membership is closed, so this is a rulebook change). Larger change surface: touches `11` §5.1/§5.4/§5.5 validators | **Escalated.** Not needed for the MVP to load; the identity partition holds without it |
-
-*What `04` asks of `01`, concretely:* rule on (a)/(b)/(c). **(a) is already implemented and the MVP
-loads under it**, so this escalation is **not** a blocker and `04` does not wait on it. If (b) or (c)
-is ruled, `04` §10.4.1/§10.4.2 are the sections to amend, and §11E.1's membership assertion is the
-check that must be updated with them.
-
-> **Requested of `01`, alongside the options above:** state the relation between `R-6.5`'s `Element` enum (a *damage* type, `11` §4.5) and `R-10.13`'s `synergyTags` (a *build-archetype* vocabulary); `element:fire` is a one-member overlap, not a naming convention.
+**E5 — `R-10.13`'s tag vocabulary and multi-creature element identity.** **Resolved by
+`DECISIONS.md` D-480 (option (b)):** `R-10.13` lists the thirteen tags of `SYNERGY_TAGS`. Creature
+identity keeps (a)'s mechanic-tag partition (§10.4.1, §10.4.2). The options were: (a) express creature identity with mechanic tags only; (b) one `element:*` tag
+per `R-6.5` damage element (taken); (c) a per-creature identity namespace distinct from the archetype
+tags. `R-6.5`'s `Element` enum (a damage type, `11` §4.5) and `R-10.13`'s `synergyTags` (a
+build-archetype vocabulary) stay separate vocabularies; `11` must not derive a tag from an element.
 
 ### 11E.5 Escalation that already exists and now blocks §11B.5 — the evolution output gap
 
-`04` §9.6 already raises that `recipe.outputAbilityDefId: "inferno_maelstrom"` has **no
-`AbilityDef` definition site** and that the MVP evolution therefore **cannot load**.
+`04` §9.6 requires each recipe's `recipe.outputAbilityDefId` to name an authored `AbilityDef`.
 
-**Resolved for the MVP entry, still open for the other three.** §9.5.1 now authors
-`inferno_maelstrom` as an evolution-exclusive `AbilityDef`, so the **one required MVP evolution**
-(§9.5, init brief §20.1) loads and M3's `Must resolve` (`11` §5.5) is satisfiable. That closes the
-MVP-reachability half of this escalation and **only** that half: §11B.5's `evo_cinderstorm`,
-`evo_deep_current` and `evo_rootnetwork` each still name an output `AbilityDef` that no document
-defines, and §11B.5 already marks them design-only pending §11E.5 and defer them as Phase-3 content
-(§14). Authoring those three outputs now would be **new scope** (`R-10.15` bounds the MVP's ability
-count and §11B.5 defers them), so this document does not author them; the escalation stands for
-them, narrowed to Phase-3 recipes.
+**Resolved by §9.5.1 and §9.7.** Four evolutions ship with authored outputs (`inferno_maelstrom`,
+`deep_current`, `root_network`, `umbral_tempest`). What stays open is §11B.5's per-creature gate:
+the attunement passives and `evo_cinderstorm` are not built (Phase-3 content, §14).
 
 ---
 
 ## 12. Determinism
 
-All randomness in this document draws from **named streams** of R-16.1, never a shared source (R-16.2, R-16.3). This document introduces **no new stream**. Stream names are reused verbatim from `01-core-rules.md` (R-16.1) — `02-simulation.md` does not yet exist; when it is written it must not renumber these.
+All randomness in this document draws from **named streams** of R-16.1, never a shared source (R-16.2, R-16.3). This document introduces **no new stream**. Stream names are reused verbatim from `01-core-rules.md` (R-16.1) — `02-simulation.md` must not renumber these.
 
 | Operation | Stream | Rule | Notes |
 |---|---|---|---|
@@ -1598,7 +1512,7 @@ All randomness in this document draws from **named streams** of R-16.1, never a 
 Determinism guarantees this document must uphold:
 - `generateOffers` is a pure function of `(input, STREAM_CHOICE copy, content)`; it returns the advanced stream state (§8.2 step 7).
 - Slot assignment, evolution resolution, and upgrade application are RNG-free and iterate in ascending id order (R-16.4).
-- The replay hash covers `AbilityInstance` deterministic fields, the slot arrays, and the per-run applied-count map (`world.progression.appliedCounts`, `R-16.5` step 4). **Satisfied (task 49):** the slot arrays live on `world.slots` (`02` §2.2) and fold at the `R-16.5` step-4 tail (`02` §7.4 step 4b), alongside the applied-count map; the `AbilityInstance` `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17) each fold.
+- The replay hash covers `AbilityInstance` deterministic fields, the slot arrays, and the per-run applied-count map (`world.progression.appliedCounts`, `R-16.5` step 4). **Satisfied:** the slot arrays live on `world.slots` (`02` §2.2) and fold at the `R-16.5` step-4 tail (`02` §7.4 step 4b), alongside the applied-count map; the `AbilityInstance` `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17) each fold.
 - Content version is folded into the hash seed (R-16.8), so a catalogue change invalidates old replays deliberately.
 - The ability-zone pool (`aoe_burst` waves, `aura`, `ground_zone`; `sim/systems/ability-zones`) folds at the step-4 tail after the slot arrays (`sim/hash/zone-fold`): per pool slot in ascending order, a free slot folds `0`; a live one folds `1`, its def id, owner, follow flag, centre, cadence, next wave tick, expiry, remaining waves, and level-scaled damage, radius and crit bonus.
 
@@ -1610,9 +1524,8 @@ Each in-scope rule ID → the section of this document that implements it → th
 
 | Rule ID | Subject | Section | Owning module / file |
 |---|---|---|---|
-| R-5.1 | ability slots | §5.2, §7.4 | `sim/upgrades/slot-manager.ts` |
-| R-5.2 | starting loadout | §5.3, §11B | `sim/abilities/instance-factory.ts` |
-| R-5.1 | ability slots (per-creature kit) | §5.2, §7.4, §11B.1 | `sim/upgrades/slot-manager.ts` |
+| R-5.1 | ability slots (incl. per-creature kit) | §5.2, §7.4, §11B.1 | `sim/abilities/slots.ts` |
+| R-5.2 | starting loadout | §5.3, §11B | `sim/abilities/slots.ts` (`createStartingLoadout`), `sim/abilities/instance.ts` (`createAbilityInstance`) |
 | R-5.3 | interval vs cooldown triggers | §2.2, §4.3 | `sim/abilities/behaviors/*` (per factory) |
 | R-5.4 | no global cooldown | §5.2 | `sim/abilities/ability-system.ts` |
 | R-5.5 | fire ordering | §4.3 (contract r2) | `sim/abilities/ability-system.ts` |
@@ -1623,28 +1536,28 @@ Each in-scope rule ID → the section of this document that implements it → th
 | R-5.10 | spread / count | §2.7, §4.1 | `sim/abilities/behaviors/projectile.ts` |
 | R-5.11 | pierce / collision | §2.7, §5.2 | `sim/abilities/behaviors/projectile.ts` |
 | R-5.12 | multi-hit | §2.7, §4.1 | `sim/abilities/behaviors/*` |
-| R-5.13 | area of effect | §2.4, §4.1 | `sim/abilities/behaviors/{aoe_burst,aura,ground_zone}.ts` |
+| R-5.13 | area of effect | §2.4, §4.1 | `sim/abilities/behaviors/{aoe-burst,aura,ground-zone}.ts` |
 | R-5.14 | trigger ordering | §4.3 (contract r1) | `sim/abilities/ability-system.ts` (events; `03-combat.md` owns pipeline) |
 | R-5.15 | ultimates | §2.2, §3.2 | `sim/abilities/ability-system.ts` |
 | R-5.16 | summons | §2.8, §4.1 | `sim/abilities/behaviors/summon.ts` |
 | R-5.17 | cooldown persistence | §5.2, §9.3 | `sim/abilities/ability-system.ts` |
-| R-9.6 | level cap (XP context) | §6.2 (ability cap only) | `sim/upgrades/level-cap.ts` |
+| R-9.6 | level cap (XP context) | §6.2 (ability cap only) | `sim/upgrades/eligibility.ts` (`belowLevelCap`) |
 | R-9.8 | level-up choice gen (trigger) | §8.2 | `sim/upgrades/offer-generator.ts` |
 | R-9.9 | choice generation | §8.2 | `sim/upgrades/offer-generator.ts` |
 | R-9.10 | rerolls / banishes / skips | §8.3 | `sim/upgrades/offer-generator.ts` |
 | R-9.11 | fewer than three valid choices | §8.2 step 5 | `sim/upgrades/offer-generator.ts` |
-| R-10.1 | upgrade categories | §7.2 | `content/upgrades/`, `sim/upgrades/upgrade-system.ts` |
+| R-10.1 | upgrade categories | §7.2 | `content/upgrades/`, `sim/upgrades/apply.ts` |
 | R-10.2 | rarity tiers | §8.1 | `content/upgrades/` |
 | R-10.3 | rarity weights | §8.1 | `sim/upgrades/rarity.ts` |
 | R-10.4 | fortune modifier | §8.1 | `sim/upgrades/rarity.ts` |
 | R-10.5 | draw algorithm | §8.2 | `sim/upgrades/offer-generator.ts` |
 | R-10.6 | eligibility predicates | §8.2 step 1, §7.5 | `sim/upgrades/eligibility.ts` |
-| R-10.7 | apply semantics | §6.3, §7.3 | `sim/upgrades/upgrade-system.ts` |
-| R-10.8 | level caps | §2.9, §6.2 | `content/`, `sim/upgrades/level-cap.ts` |
-| R-10.9 | slot-limit behaviour | §5.3, §7.4 | `sim/upgrades/slot-manager.ts` |
+| R-10.7 | apply semantics | §6.3, §7.3 | `sim/upgrades/apply.ts` |
+| R-10.8 | level caps | §2.9, §6.2 | `content/`, `sim/upgrades/eligibility.ts` (`belowLevelCap`) |
+| R-10.9 | slot-limit behaviour | §5.3, §7.4 | `sim/abilities/slots.ts` |
 | R-10.10 | prerequisites | §7.1, §7.5 | `sim/upgrades/eligibility.ts` |
-| R-10.11 | application | §6.3, §7.3 | `sim/upgrades/upgrade-system.ts` |
-| R-10.12 | evolution system | §9 | `sim/upgrades/evolution-resolver.ts` |
+| R-10.11 | application | §6.3, §7.3 | `sim/upgrades/apply.ts` |
+| R-10.12 | evolution system | §9 | `sim/upgrades/evolution.ts` |
 | R-10.13 | build archetypes / tags | §10, §10.4.1, §10.4.2, §11, §11A, §11B, §11C.3 | `sim/upgrades/offer-generator.ts` (weighting) |
 | R-10.14 | data-driven requirement | §1, §4.4 | `sim/abilities/behaviors/registry.ts` (enforcement) |
 | R-16.1/16.2 | RNG streams | §12 | `core/rng` (owned elsewhere; consumed here) |
@@ -1654,7 +1567,7 @@ Each in-scope rule ID → the section of this document that implements it → th
 
 Coverage: **17 of 17 R-5.\* rules**, **5 of the in-scope R-9.\* rules** (9.6, 9.8, 9.9, 9.10, 9.11), and **14 of the 15 R-10.\* rules** (`R-10.1`–`R-10.14`). Every row names a file; no rule this document claims is unimplemented by it.
 
-**`R-10.15` (MVP content counts) is covered in prose, not by a row — deliberately.** `01` §10 defines **15** `R-10.*` rules; this table carries **14** distinct rows. The missing one is `R-10.15` — *"**MVP content counts.** The MVP ships exactly `MVP_STANDARD_ABILITY_COUNT = 8` standard abilities and `MVP_PASSIVE_UPGRADE_COUNT = 5` passive upgrades"* (`01:481`). That rule is a **scope ceiling, not behaviour** (`01:481`: *"These are **scope ceilings, not behaviour**"*), so it has no implementation site in this document's two layers and correctly has no row here: the counts it bounds are the content-authoring budget §7.6's checklist consumes, and the catalogue size it fixes is checked at the Phase-2/3 exit gates, not in a module. If those counts are ever enforced in code, the owning module is `content/` validation (`11-content-schemas.md`), not `sim/`.
+**`R-10.15` (MVP content counts) is covered in prose, not by a row — deliberately.** `01` §10 defines **15** `R-10.*` rules; this table carries **14** distinct rows. The missing one is `R-10.15` — *"**MVP content counts.** The MVP ships exactly `MVP_STANDARD_ABILITY_COUNT = 8` standard abilities and `MVP_PASSIVE_UPGRADE_COUNT = 5` passive upgrades"*. That rule is a **scope ceiling, not behaviour** (`R-10.15`: *"These are **scope ceilings, not behaviour**"*), so it has no implementation site in this document's two layers and correctly has no row here: the counts it bounds are the content-authoring budget §7.6's checklist consumes, and the catalogue size it fixes is checked at the Phase-2/3 exit gates, not in a module. If those counts are ever enforced in code, the owning module is `content/` validation (`11-content-schemas.md`), not `sim/`.
 
 ---
 
@@ -1783,13 +1696,12 @@ name. Tree names are `21` §3; gear, affix, rarity and material names are `20` �
 
 ## Deferred (needs a decision)
 
-1. **Full evolution recipe list beyond the MVP entry.** The shape (R-10.12) and one entry (§9.5) are fixed. Additional recipes (e.g. `voltaic_arc` chain, `stone_eruption` zone evolutions) are content. Minimal default: ship the single `evo_inferno_maelstrom` entry for MVP.
+1. **Full evolution recipe list beyond the MVP entry.** The shape (R-10.12) and one entry (§9.5) are fixed. Additional recipes (e.g. `voltaic_arc` chain, `stone_eruption` zone evolutions) are content. Resolved by §9.7: four recipes ship.
 2. **Attribute upgrade roster and exact magnitudes.** Five base-stat attribute upgrades are required (§7.6) but their per-level values are not frozen here; they live in content and are capped by R-10.8. Needs the content pass to match `01-core-rules.md`'s scaling pools (R-6.2).
 3. **Per-ability `levelDescriptions` copy.** The `upgradeTrack` `effectText` strings are authored per ability; only the mechanism is specified (§2.9). Minimal default: generated from the track deltas.
 4. **`bounceCount` behaviour semantics.** The field exists (§2.7) with an MVP default of 0 (unused). Retarget rule for bouncing projectiles is deferred; needs a decision if a bouncing ability is added.
 5. **Charged-cooldown abilities.** `charges` is declared (default 1) but the MVP does not author an ability using >1 (R-5.3 defines single cooldown). Needs a decision before a charged ability ships.
-6. **Per-creature `compatibleTags`.** Specified in §11A–§11E: the three MVP creatures' identity tag sets, pools, exclusions, evolution paths and pairwise difference test (§11B–§11C); the `CharacterDef` records are handed to `11` (§11E.2) and the `compatibleTags` authoring rule to `11`'s validator (§11E.1). What remains open is not this document's: **E1** (§11A.4, the crossed tag vocabularies), **E2** (no `01`-owned base-stat numbers for `aquafin`/`thornback`), **E3** (`passiveTraitId` records undefined), **E4** (unlock ids), and **E5** (`R-10.13`'s one-element tag vocabulary cannot express multi-creature element identity; not blocking, since the design proceeds on option (a), which needs no rulebook change).
-7. **Second evolution per creature.** §11B.5 specifies four evolution recipes (one existing, three
-   new). `04` §9.6's output-`AbilityDef` gap (§11E.5) blocks all three new ones. Minimal default:
-   ship `evo_inferno_maelstrom` only, per §9.5, and treat the other three as Phase-3 content.
+6. **Per-creature `compatibleTags`.** Specified in §11A–§11E: the three MVP creatures' identity tag sets, pools, exclusions, evolution paths and pairwise difference test (§11B–§11C); the `CharacterDef` records are handed to `11` (§11E.2) and the `compatibleTags` authoring rule to `11`'s validator (§11E.1). What remains open is not this document's: **E1** (§11A.4, the crossed tag vocabularies), **E2** (no `01`-owned base-stat numbers for `aquafin`/`thornback`), **E3** (`passiveTraitId` records undefined), **E4** (unlock ids; resolved), and **E5** (resolved by `DECISIONS.md` D-480).
+7. **Second evolution per creature.** Four recipes ship (§9.7). Open: §11B.5's per-creature gate
+   (attunement passives, `evo_cinderstorm`) is not built; Phase-3 content (§11E.5).
 7. **Evolution offer rarity policy.** §9.1 marks evolutions Epic+ `[DEFAULT]`; whether an armed evolution is *guaranteed* on the next screen or merely weighted is not fixed by the rulebook. Minimal default: weighted like any `Special`.

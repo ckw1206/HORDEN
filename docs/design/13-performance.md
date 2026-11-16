@@ -3,8 +3,8 @@
 **Status:** authoritative for performance; complete for MVP.
 **Physics:** Rapier is **not adopted** (`DECISIONS.md` D-90): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
 **Owner layer(s):** cross-cutting — owns the **L2 `sim`** per-tick budget and the **L4 `render`** per-frame budget, and the pooling, spatial-partitioning, and degradation mechanisms that make both hold. Consumes `L0 core` contracts (time, ids, math) and constrains `L1 content` (budget validation at load).
-**Depends on:** `DESIGN-CHARTER.md` (binding: §2.1 fixed timestep + accumulator clamp, §2.3 layer model, §2.9 physics authority, §3 house style), `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none), `docs/horden_spec_and_development_plan_init.md` §16 (performance architecture) and §20 (MVP ceiling), `02-simulation.md` (§12 tick budget, entity memory layout, §14.2 accumulator clamp), `03-combat.md` (damage-instance/zone/projectile pooling mechanisms, collider shapes), `06-enemies-bosses.md` (spawn director, steering cost, enemy caps), `07-world-stages.md` (§3.3 static-obstacle grid, decoration draw budget).
-**Rule IDs owned:** **no new `R-*`** (the rulebook owns every `R-` number). This document owns the **performance tunables** that `02` §12.1 (tick budget), `02` Deferred item 2 (UI heartbeat rate), `03` (Deferred items 2–3, §Zone cap), `06` §06.1.2, and `07` §15 explicitly defer to it. Those tunables use `PERF_*` and `POOL_*` names and are each marked **new (this document)** where introduced.
+**Depends on:** `DESIGN-CHARTER.md` (binding: §2.1 fixed timestep + accumulator clamp, §2.3 layer model, §2.9 physics authority, §3 house style), `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none), `docs/horden_spec_and_development_plan_init.md` §16 (performance architecture) and §20 (MVP ceiling), `02-simulation.md` (§12 tick budget, §4.4 entity memory layout, §3.2 accumulator clamp), `03-combat.md` (damage-instance/zone/projectile pooling mechanisms, collider shapes), `06-enemies-bosses.md` (spawn director, steering cost, enemy caps), `07-world-stages.md` (§3.3 static-obstacle grid, decoration draw budget).
+**Rule IDs owned:** **no new `R-*`** (the rulebook owns every `R-` number). This document owns the **performance tunables** that `02` §12.1 (tick budget), `02` Deferred item 2 (UI heartbeat rate), `03` (Deferred items 2–3, §Zone cap), `06` §06.1.2, and `07` §13 explicitly defer to it. Those tunables use `PERF_*` and `POOL_*` names and are each marked **new (this document)** where introduced.
 
 ---
 
@@ -12,7 +12,7 @@
 
 ### 1.1 The target
 
-The init brief §16 fixes the target: **smooth 60 FPS on a modern desktop browser, with graceful degradation on lower-end devices.** 60 FPS means a **frame budget of 16.67 ms** (`1 / 60 s`, the same `TICKS_PER_SECOND = 60` base as the sim, R-1.1). The frame budget is spent every frame, no exceptions; §12 sets the pass/fail gates against it.
+The init brief §16 fixes the target: **smooth 60 FPS on a modern desktop browser, with graceful degradation on lower-end devices.** 60 FPS means a **frame budget of 16.67 ms** (`1 / 60 s`, the same `TICKS_PER_SECOND` base as the sim, R-1.1). The frame budget is spent every frame, no exceptions; §12 sets the pass/fail gates against it.
 
 The budget is enforced by **measurement, not hope.** A number in a table is a contract that `14-testing.md` automates against the §10 stress scene; a budget that is not measured on that scene does not exist. Every claim in this document is expressed as a millisecond target, an entity count, or a pass/fail threshold, and every one of them is observable through the §11 profiler.
 
@@ -51,7 +51,7 @@ The frame is one render frame. In steady state one render frame runs exactly **o
 
 | Phase | Budget (ms) | Scales with entity count? | Notes |
 |---|---:|---|---|
-| **Simulation tick** | **≤ 5.45** | **Yes — strongly** | Whole fixed step; subdivided in §2.2, adopted from `02` §12.1 (whose rows sum to 5.45 — derivation at §2.1 closing note). |
+| **Simulation tick** | **≤ 5.45** | **Yes — strongly** | Whole fixed step; subdivided in §2.2, adopted from `02` §12.1, which owns the per-subsystem rows and their sum. |
 | Render submission (three.js scene update, transform interpolation, instance-buffer writes, draw-call assembly) | ≤ 2.50 | **Yes** | One `InstancedMesh` buffer write per mesh kind, not per entity (§8.4). |
 | GPU frame (rasterization: world, units, VFX, UI composite) | ≤ 6.00 | Yes (triangles, overdraw, fill) | Measured as GPU time where available, else inferred from total frame time minus CPU phases. |
 | Animation (skinning + instanced motion) | ≤ 0.60 | Yes | Scales with *visible* animated instances only (§11.1). |
@@ -63,7 +63,7 @@ The frame is one render frame. In steady state one render frame runs exactly **o
 
 The seven phase lines sum to **15.25 ms** (5.45 + 2.50 + 6.00 + 0.60 + 0.50 + 0.15 + 0.05), so the residual is 16.67 − 15.25 = **1.42 ms**. The headroom row is that same residual, restated — it is not a budget line that can be spent twice. The per-line targets are **1-tick-frame** figures, and the Total row describes a frame running **exactly one** sim tick: in a multi-tick frame, only the sim line scales and the frame is over budget by construction (§2.3).
 
-`PERF_SIM_BUDGET_MS = 5.45` is **not a new tunable** — it is the binding cap over `02` §12.1's per-subsystem rows. `02` §12.1 classifies those rows as an *indicative allocation* and defers the authoritative cap to this document and R-11.14, so this document sets the cap and states its derivation rather than inheriting `02`'s rounded total. **[DERIVATION — verified on disk, this revision]** `02` §12.1's fifteen rows are 0.05, 0.10, 1.20, 0.30, 0.40, 0.30, 1.00, 0.80, 0.40, 0.30, 0.20, `<0.05`, 0.10, 0.05, 0.20. The fourteen exactly-bounded rows sum to **5.40**; the `Upgrades` row is an open upper bound (`<0.05`) whose round-up to a full 0.05 yields **5.45**. `02` §12.1's printed `Sim total` reads `≤ 5.5 ms`, which is that 5.45 rounded up a second time to one decimal — a further 0.05 of slack with no row behind it. This document takes **5.45**: it is the tightest figure the rows support, it is still a ceiling rather than a sum-to-beat (the 0.05 row is charged at full value even though it is idle most ticks), and it makes the cap and the rows agree instead of leaving a gate that sits 0.05 above its own decomposition. **Alignment is deliberate, not inherited:** if `02`'s owner later sets `Sim total` to some other value, `02` owns that total and this document conforms to it (AGENTS.md §1) — the number to reconcile against is whichever `02` publishes. `PERF_RENDER_SUBMIT_BUDGET_MS = 2.50`, `PERF_GPU_BUDGET_MS = 6.00`, `PERF_ANIMATION_BUDGET_MS = 0.60`, `PERF_VFX_BUDGET_MS = 0.50`, `PERF_AUDIO_BUDGET_MS = 0.15`, `PERF_PROFILER_BUDGET_MS = 0.05`, and `PERF_HEADROOM_MS = 1.42` are **new (this document)**.
+`PERF_SIM_BUDGET_MS = 5.45` is **not a new tunable** — it is the binding cap over `02` §12.1's per-subsystem rows, whose sum and its derivation `02` §12.1 owns; if `02` changes its `Sim total`, this cap conforms to it (AGENTS.md §1). `PERF_RENDER_SUBMIT_BUDGET_MS = 2.50`, `PERF_GPU_BUDGET_MS = 6.00`, `PERF_ANIMATION_BUDGET_MS = 0.60`, `PERF_VFX_BUDGET_MS = 0.50`, `PERF_AUDIO_BUDGET_MS = 0.15`, `PERF_PROFILER_BUDGET_MS = 0.05`, and `PERF_HEADROOM_MS = 1.42` are **new (this document)**.
 
 ### 2.2 The sim tick, subdivided (consistent with `02` §12.1)
 
@@ -81,7 +81,7 @@ The frame loop accumulates real elapsed time and runs `n = floor(accumulator / t
 Consequences this document owns:
 
 - **Steady state is 1 tick per frame.** At 60 FPS the render frame and the sim tick are 1:1; the frame budget above is the 1-tick frame.
-- **A 2-tick frame is over budget by construction.** Only the sim line scales with tick count, and the 15.25 ms 1-tick total **already contains one 5.45 ms sim line** (§2.1), so the derivation must subtract that line before adding two: `15.25 − 5.45 + (2 × 5.45)` = `9.80 + 10.90` = **20.70 ms** against the 16.67 ms budget — **4.03 ms over**, not "recovered" by headroom. The 2-tick sim cost is 10.90 ms against a 9.80 ms non-sim frame, where the non-sim part of a 2-tick frame stays 9.80 ms because only the sim phase repeats. (An earlier revision wrote `15.30 + (2 × 5.50) = 26.30 ms → 9.63 ms over`, which charges the sim line a third time instead of a second and overstates the miss by exactly one sim budget, 5.50 ms. The direction — over budget, no recovery — was always right; the magnitude is this one.) `PERF_HEADROOM_MS` is already *inside* the 15.25 ms of lines above it (§2.1): it is the residual of the 1-tick frame, so spending it on a second sub-step would double-count the same 1.42 ms. There is therefore **no intra-frame path back to 60 FPS once a frame runs 2 ticks**: the tick is already spent.
+- **A 2-tick frame is over budget by construction.** Only the sim line scales with tick count, and the 15.25 ms 1-tick total **already contains one 5.45 ms sim line** (§2.1), so the derivation must subtract that line before adding two: `15.25 − 5.45 + (2 × 5.45)` = `9.80 + 10.90` = **20.70 ms** against the 16.67 ms budget — **4.03 ms over**, not "recovered" by headroom. The 2-tick sim cost is 10.90 ms against a 9.80 ms non-sim frame, where the non-sim part of a 2-tick frame stays 9.80 ms because only the sim phase repeats. `PERF_HEADROOM_MS` is already *inside* the 15.25 ms of lines above it (§2.1): it is the residual of the 1-tick frame, so spending it on a second sub-step would double-count the same 1.42 ms. There is therefore **no intra-frame path back to 60 FPS once a frame runs 2 ticks**: the tick is already spent.
 - **This is exactly why the accumulator clamps rather than catches up.** Forcing `n` down to the clamp bound and discarding the remainder (**R-14.2**) is the mechanism that stops a missed frame from compounding: a frame that runs `n` ticks costs `n × PERF_SIM_BUDGET_MS` of sim, so an unclamped catch-up would schedule *more* work into the very frame that is already late — the spiral of death. The clamp converts a missed frame into discarded wall-clock time (the sim runs slower than real time, gameplay is unchanged) instead of into an ever-growing tick backlog.
 - **Sustained 2+ tick frames mean the process is already below 60 FPS** (frame time > 16.67 ms), because the accumulator only reaches 2 ticks when the real frame took longer than one tick's worth of wall time. Headroom cannot fix that; **only the degradation ladder (§11) can**, and it fixes it on the *render/GPU* lines, leaving the sim line at full fidelity so gameplay stays identical.
 - **A ≥ 3-tick frame** (> 33 ms real) falls through the tier ladder to §1.3 escalation 2 (resolution scale). The clamp bound (R-14.2, cited not restated) is the worst case the accumulator admits; it is a hitch to be *survived*, never a steady state — the clamp guarantees the sim never tries to run an unbounded catch-up burst (charter §2.1).
@@ -96,24 +96,24 @@ Consequences this document owns:
 
 | # | Cap | Value | Source | Backing pool | Overflow policy |
 |---:|---|---|---|---|---|
-| 1 | Enemies alive (`Enemy`-store rows; summons structurally out (`R-5.16`), materialised boss in (`R-12.1`)) | 250 | **R-11.14** `MAX_ENEMIES_ALIVE` | `POOL_ENEMY_CAPACITY` = 320 (R-11.14) | At cap: **spawns pause, budget accumulator holds (clamped)** — the director defers, drops nothing (R-11.14, R-18.4). |
-| 2 | Enemy pool capacity | 320 | **R-11.14** `POOL_ENEMY_CAPACITY` | — | Pool exhaustion: request **dropped + counted** (R-18.17). Room above 250 covers summons + boss adds. |
-| 3 | Summons (player-owned) | 6 | **R-5.16** `SUMMON_MAX_ACTIVE` | shares `POOL_ENEMY_CAPACITY` | Beyond cap: **replace the oldest summon** (R-5.16). |
-| 4 | Boss adds living | 12 | **R-12.12** `BOSS_SUMMON_CAP` | shares `POOL_ENEMY_CAPACITY` | Additionally bounded by cap #1 (R-12.12); at the global cap the summon is deferred. |
-| 5 | Projectiles alive | 900 | **R-11.14** `MAX_PROJECTILES_ALIVE` | `POOL_PROJECTILE_CAPACITY` = 900 (**new**, this doc §5.5) | At cap: **new spawns dropped + counted**, never recycle a live one (R-11.14, R-18.4). |
-| 6 | Zones (persistent AoE) alive | 32 | **new (this document)** `POOL_ZONE_CAPACITY` — `03` §8 (Area effects and persistent zones) defers it here | `POOL_ZONE_CAPACITY` = 32 | Pool exhaustion: **drop spawn + count** (R-18.17); live count is transitively bounded by the active-slot cap (R-5.1) × zones-per-ability. |
-| 7 | XP orbs live | 600 (soft) | **new (this document)** `PERF_ORB_LIVE_SOFT_CAP` | `POOL_ORB_CAPACITY` = 768 (**new**) | At soft cap: **oldest uncollected orb is force-collected** to the player (no XP lost) rather than dropped; pool exhaustion drops + counts. |
-| 8 | Damage numbers live | 64 | **new (this document)** `PERF_DAMAGE_NUMBERS_LIVE_MAX` (cap is perf; the widget is `08-ui-ux.md`) | `POOL_DAMAGE_NUMBER_CAPACITY` = 128 (**new**) | At cap: **newest dropped + counted**; existing numbers age out. |
-| 9 | Particles per effect | 64 | **new (this document)** `PERF_PARTICLES_PER_EFFECT_MAX` | shares `POOL_PARTICLE_CAPACITY` | Excess spawn requests per effect are dropped; the effect plays at reduced density. |
-| 10 | Total live particles | 4096 | **new (this document)** `PERF_PARTICLES_TOTAL_MAX` | `POOL_PARTICLE_CAPACITY` = 8192 (**new**) | At cap: **oldest particle recycled** (age-based eviction) + counted. |
+| 1 | Enemies alive (`Enemy`-store rows; summons structurally out (`R-5.16`), materialised boss in (`R-12.1`)) | see R-11.14 | **R-11.14** `MAX_ENEMIES_ALIVE` | `POOL_ENEMY_CAPACITY` (R-11.14) | At cap: **spawns pause, budget accumulator holds (clamped)** — the director defers, drops nothing (R-11.14, R-18.4). |
+| 2 | Enemy pool capacity | see R-11.14 | **R-11.14** `POOL_ENEMY_CAPACITY` | — | Pool exhaustion: request **dropped + counted** (R-18.17). Room above `MAX_ENEMIES_ALIVE` covers summons + boss adds. |
+| 3 | Summons (player-owned) | see R-5.16 | **R-5.16** `SUMMON_MAX_ACTIVE` | shares `POOL_ENEMY_CAPACITY` | Beyond cap: **replace the oldest summon** (R-5.16). |
+| 4 | Boss adds living | see R-12.12 | **R-12.12** `BOSS_SUMMON_CAP` | shares `POOL_ENEMY_CAPACITY` | Additionally bounded by cap #1 (R-12.12); at the global cap the summon is deferred. |
+| 5 | Projectiles alive | see R-11.14 | **R-11.14** `MAX_PROJECTILES_ALIVE` | `POOL_PROJECTILE_CAPACITY` = `MAX_PROJECTILES_ALIVE` (**new**, this doc §5.5) | At cap: **new spawns dropped + counted**, never recycle a live one (R-11.14, R-18.4). |
+| 6 | Zones (persistent AoE) alive | 64 | **new (this document)** `POOL_ZONE_CAPACITY`, the production zone store's capacity (`DECISIONS.md` D-480) — `03` §8 (Area effects and persistent zones) defers it here | `POOL_ZONE_CAPACITY` = 64 | Pool exhaustion: **drop spawn + count** (R-18.17); live count is transitively bounded by the active-slot cap (R-5.1) × zones-per-ability. |
+| 7 | XP orbs live | 600 (soft) | **new (this document)** `PERF_ORB_LIVE_SOFT_CAP` | `POOL_ORB_CAPACITY` = 768 (**new**) | At soft cap: **oldest uncollected orb is force-collected** to the player (no XP lost) rather than dropped; pool exhaustion drops + counts. The soft cap is not built: today an orb is dropped and counted only at pool exhaustion. |
+| 8 | Damage numbers live | 64 | **new (this document)** `PERF_DAMAGE_NUMBERS_LIVE_MAX` (cap is perf; the widget is `08-ui-ux.md`) | `POOL_DAMAGE_NUMBER_CAPACITY` = 128 (**new**) | At cap: **newest dropped + counted**; existing numbers age out. Not built (§5.6 item 7). |
+| 9 | Particles per effect | 64 | **new (this document)** `PERF_PARTICLES_PER_EFFECT_MAX` | shares `POOL_PARTICLE_CAPACITY` | Excess spawn requests per effect are dropped; the effect plays at reduced density. Not built (§5.6 item 6). |
+| 10 | Total live particles | 4096 | **new (this document)** `PERF_PARTICLES_TOTAL_MAX` | `POOL_PARTICLE_CAPACITY` = 8192 (**new**) | At cap: **oldest particle recycled** (age-based eviction) + counted. Not built (§5.6 item 6). |
 | 11 | Damage instances (pipeline) | 2048 | **new (this document)** `POOL_DAMAGE_INSTANCE_CAPACITY` — `03` Deferred item 2 defers it here | `POOL_DAMAGE_INSTANCE_CAPACITY` = 2048 | **Grow on exhaustion** (the single exception to drop-on-exhaustion). See §5.3. |
-| 12 | Status instances per entity | 12 | **R-8.1** `STATUS_MAX_INSTANCES` | inline 12-row array per entity (not pooled; `02` §4.4) | Stacking rules evict oldest (R-8.4); never a pool overflow. |
-| 13 | Player active ability slots | 4 | **R-5.1** `SLOTS_ACTIVE_MAX` | — | Value is the rulebook's (R-5.1); drives the zone/projectile live bound. Not a pool. |
-| 14 | Spatial-grid dynamic cells | (derived) | **R-2.10** cell 4.0 m | `Grid` bucket arrays (**new**, §5) | Buckets are preallocated to the arena's max cell occupancy; see §5.5. |
+| 12 | Status instances per entity | see R-8.1 | **R-8.1** `STATUS_MAX_INSTANCES` | inline `STATUS_MAX_INSTANCES`-row array per entity (not pooled; `02` §4.4) | Stacking rules evict oldest (R-8.4); never a pool overflow. |
+| 13 | Player active ability slots | see R-5.1 | **R-5.1** `SLOTS_ACTIVE_MAX` | — | Value is the rulebook's (R-5.1); drives the zone/projectile live bound. Not a pool. |
+| 14 | Spatial-grid dynamic cells | (derived) | **R-2.10** `SPATIAL_HASH_CELL_M` | `Grid` bucket arrays (**new**, §5) | Buckets are preallocated to the arena's max cell occupancy; see §5.5. |
 
 ### 3.1 Reconciliation note — `02` §12.2 and `06` §06.1.2
 
-`02` §12.2 and `06` §06.1.2 both list the same rulebook caps as *echoes* and both state they add none. This table **agrees with both**: rows 1–4 and 11 reproduce their values by citing the same `R-` IDs; the caps they classify as the rulebook's (250 / 320 / 900 / 6 / 12) are unchanged here. Rows 5–11 add the pool **capacities** that `03` and `02` explicitly deferred to this document; they are marked **new (this document)** and do not alter any rulebook value. Where `03` said the projectile pool capacity is "governed by the projectile cap" (R-11.14), row 5 fixes it as equal to that cap and notes it.
+`02` §12.2 and `06` §06.1.2 both list the same rulebook caps as *echoes* and both state they add none. This table **agrees with both**: rows 1–4 and 11 reproduce their values by citing the same `R-` IDs; the caps they classify as the rulebook's are unchanged here. Rows 5–11 add the pool **capacities** that `03` and `02` explicitly deferred to this document; they are marked **new (this document)** and do not alter any rulebook value. Where `03` said the projectile pool capacity is "governed by the projectile cap" (R-11.14), row 5 fixes it as equal to that cap and notes it.
 
 ---
 
@@ -121,40 +121,37 @@ Consequences this document owns:
 
 ### 4.1 One dynamic grid, one static grid
 
-- **Dynamic entity grid (broad phase).** `R-2.10` fixes the structure: a **uniform grid of cell size `SPATIAL_HASH_CELL_M = 4.0 m`**, keyed by XZ cell, **rebuilt each tick**. It stores every mobile entity (player, enemies, summons, projectiles, orbs) and is the *only* broad phase the sim uses for targeting (R-5.6), collision (R-5.11), separation (R-11.8), zone membership (`03` §8, Area effects and persistent zones), hazard contact, and spawn rejection (R-11.15). No system may iterate all entities to find neighbours when a radius query suffices (R-2.10).
+- **Dynamic entity grid (broad phase).** `R-2.10` fixes the structure: a **uniform grid of cell size `SPATIAL_HASH_CELL_M`**, keyed by XZ cell, **rebuilt each tick**. It stores every live `Transform`-store row that is not `DYING` or invulnerable (player, enemies, summons; projectiles and orbs are not inserted) and is the *only* broad phase the sim uses for targeting (R-5.6), collision (R-5.11), separation (R-11.8), zone membership (`03` §8, Area effects and persistent zones), hazard contact, and spawn rejection (R-11.15). No system may iterate all entities to find neighbours when a radius query suffices (R-2.10).
 - **Static obstacle grid.** `07` §3.3 fixes a **second, separate** grid for immutable static geometry (obstacle AABBs, platform AABBs, arena walls), built **once at region load**, same cell size `SPATIAL_HASH_CELL_M` (R-2.10), never rebuilt. Queries that ask "what *static* geometry is near (x,z)" — steering avoidance (R-11.8), projectile world-hit (R-5.11), LoS rays (R-5.7), spawn rejection (R-11.15) — read the static grid.
 
-**These are two distinct structures with the same cell size, not one merged structure.** Rationale (and the reconciliation with `07` §3.3, which owns the static grid): the dynamic grid is a *rebuild-every-tick bucketing of all movers*; the static grid is a *build-once bucketing of a fixed set*. Merging them would force the static AABBs to be re-inserted every tick for no benefit and would make the static occupancy unshareable between the sim (steering/projectiles) and the player's Rapier colliders (`07` §3.3: "Rapier is fed the same colliders"). Same cell size keeps radius queries across both grids comparable and lets a caller sample both at one coordinate. `07` §15 defers "static-grid allocation" to this document; §5.5 below sets it.
+**These are two distinct structures with the same cell size, not one merged structure.** Rationale (and the reconciliation with `07` §3.3, which owns the static grid): the dynamic grid is a *rebuild-every-tick bucketing of all movers*; the static grid is a *build-once bucketing of a fixed set*. Merging them would force the static AABBs to be re-inserted every tick for no benefit and would make the static occupancy unshareable between the sim (steering/projectiles) and the player's kinematic controller. Same cell size keeps radius queries across both grids comparable and lets a caller sample both at one coordinate. `07` §13 defers "static-grid allocation" to this document; §5.5 below sets it.
 
 ### 4.2 What is stored per cell
 
-Each dynamic cell bucket stores **packed entity handles** (`{ index: uint32, generation: uint16 }`, charter §2.2), held in `Uint32Array`s, **in ascending entity-index order** (R-2.11, R-16.4). A cell stores handles, not transforms: transforms live in the SoA `Transform` store (`02` §4.4), so a query dereferences the store, never copies a position. The static grid stores **obstacle-record indices**, not handles (static geometry is not an entity).
+Each dynamic cell bucket (`SpatialHashGrid`, `sim/spatial/spatial-hash`) is an array of `SpatialEntry` records — the packed `R-16.7` handle plus the entry's `x`, `z` at insert time. The buckets and the entry records are created once and reused: `clear()` empties the occupied buckets in place, and `insert()` borrows a pooled entry. The static grid stores **obstacle-record indices**, not handles (static geometry is not an entity).
 
-A radius query snapshots candidates directly into a **preallocated scratch `Uint32Array`** (§6.1 rule 4), ordered ascending by index before use by the explicit deterministic pass §6.1 rule 4 requires (never `Array.sort`) — that ordering is what makes weighted-table draws and `random_valid` targeting reproducible (R-5.6, R-16.4).
+A radius query writes its candidates into a caller-owned, reused `CandidateBuffer`, deduplicated and ordered ascending by entity index by a stable insertion pass (never `Array.sort`) — that ordering is what makes weighted-table draws and `random_valid` targeting reproducible (R-2.11, R-5.6, R-16.4).
 
 ### 4.3 Rebuild vs. incremental — the decision
 
-**Decision: full rebuild every tick (mandated by R-2.10), with a two-pass, allocation-free rebuild.** `R-2.10` states the hover over "rebuilt each tick", so this is **not a new tunable** — the rulebook fixes it. This document supplies the *justification* the rulebook's `_Why` leaves implicit, and the cost model:
+**Decision: full rebuild every tick (mandated by R-2.10), by `clear()` then one `insert()` per row (`rebuildSpatialHash`).** Each system that queries the grid rebuilds it before its first query so it reads this tick's positions: `EnemyAISystem`, `TargetingSystem`, `AbilitySystem`'s target gathering, `ProjectileSystem` and `CollisionSystem`, so the grid is rebuilt several times per tick. `R-2.10` states the hover over "rebuilt each tick", so this is **not a new tunable** — the rulebook fixes it. This document supplies the *justification* the rulebook's `_Why` leaves implicit, and the cost model:
 
-- **Why rebuild beats incremental here.** The population is almost entirely mobile: at the stress scene, ≥ 250 enemies and up to 900 projectiles move *every* tick, so an incremental structure (insert/remove on cell crossing) would touch a comparable number of entries to a rebuild while adding per-entry bookkeeping, error surface, and non-determinism risk. A rebuild is a **single linear pass** over contiguous SoA rows, which is cache-friendly and — critically — **order-stable and deterministic** (R-16.4): the same tick's census yields the same buckets on every engine and every replay (R-16.5). Incremental updates would need a tie-break rule to stay deterministic; a rebuild gets determinism for free.
-- **Rebuild cost.** `O(n)` over live movers (n ≤ ~1500 in the stress scene), two passes: pass 1 writes each mover's cell key into a per-mover scratch `Int32Array`; pass 2 counts per-cell occupancy, prefix-sums into bucket offsets, and fills the flat bucket array in ascending index order. No hashing, no `Map`, no per-cell allocation (§6.1 rules 1 and 4).
+- **Why rebuild beats incremental here.** The population is almost entirely mobile: at the stress scene, the capped enemy population (R-11.14) moves *every* tick, so an incremental structure (insert/remove on cell crossing) would touch a comparable number of entries to a rebuild while adding per-entry bookkeeping, error surface, and non-determinism risk. A rebuild is a **single linear pass** over contiguous SoA rows, which is cache-friendly and — critically — **order-stable and deterministic** (R-16.4): the same tick's census yields the same buckets on every engine and every replay (R-16.5). Incremental updates would need a tie-break rule to stay deterministic; a rebuild gets determinism for free.
+- **Rebuild cost.** `O(n)` over live `Transform` rows per rebuild, a single pass that pushes each row into its cell's bucket. No hashing, no `Map`, no per-cell allocation (§6.1 rules 1 and 4).
 - **Rebuild target:** ≤ **0.25 ms**/tick at the reference load. **This is a target owned here, not a `02` §12.1 row — the rebuild is currently UNBUDGETED.** `02` §12.1's fifteen rows contain no rebuild row, and the nearest row, `Targeting (spatial-hash queries)`, is a *query* line (§4.5 below charges it). The 0.25 ms rebuild cost therefore has no budget line of its own.** It is paid from the **1.42 ms `PERF_HEADROOM_MS` residual** (§2.1, §15a.2), which is the only unallocated per-tick CPU in the 1-tick frame. That is honest but tight: the rebuild is 17.6% of all the headroom the frame has, and §15a.2 already records that any future per-tick work competes for the same 1.42 ms. **[ESCALATED to `02`'s owner]** — if the rebuild deserves a row of its own in `02` §12.1, `02` owns that number and this document conforms to it (AGENTS.md §1); this document must not invent it. Until then, treat the 0.25 ms as headroom-funded, and a measured rebuild above 0.25 ms as a **headroom** regression rather than a `02` row overrun.
-- **The rebuild/query double-count question, answered plainly.** `grid.queryMs` counts the **grid queries** of §4.4 (`queryRadius`/`queryNearest`/`queryCone`/`queryRect`) — the cost charged against `02` §12.1's `Targeting` (0.40) + `Collision` + `Projectiles` subtotals. It does **not** count the per-tick rebuild pass of §4.3. The 0.25 ms rebuild is a separate phase and is deliberately **not** rolled into `grid.queryMs`, so the two are not the same 0.40 ms charged twice: the query counter sits inside `02`'s rows, the rebuild sits against headroom. To keep that distinction measurable rather than asserted, the §11 profiler exposes the rebuild under its **own** counter, `grid.rebuildMs` (§11.1) — separate reporting, and neither counter is a gate of its own (§12's note). **If `02`'s owner instead decides the rebuild belongs inside the `Targeting` row, then `grid.queryMs` must absorb it and `02` must raise that row above 0.40; that is `02`'s call, and it is escalated rather than assumed here.**
+- **The rebuild/query double-count question, answered plainly.** `grid.queryMs` counts the **grid queries** of §4.4 (`queryRadius`) — the cost charged against `02` §12.1's `Targeting` (0.40) + `Collision` + `Projectiles` subtotals. It does **not** count the per-tick rebuild pass of §4.3. The 0.25 ms rebuild is a separate phase and is deliberately **not** rolled into `grid.queryMs`, so the two are not the same 0.40 ms charged twice: the query counter sits inside `02`'s rows, the rebuild sits against headroom. To keep that distinction measurable rather than asserted, the §11 profiler exposes the rebuild under its **own** counter, `grid.rebuildMs` (§11.1) — separate reporting, and neither counter is a gate of its own (§12's note). **If `02`'s owner instead decides the rebuild belongs inside the `Targeting` row, then `grid.queryMs` must absorb it and `02` must raise that row above 0.40; that is `02`'s call, and it is escalated rather than assumed here.**
 
 ### 4.4 Query API
 
-| Query | Signature (design) | Returns | Used by |
+| Query | Signature | Returns | Used by |
 |---|---|---|---|
-| Radius | `queryRadius(x, z, r, layerMask, out: Uint32Array): number` | candidate handles within `r` on XZ, ascending index | targeting R-5.6, separation R-11.8, explosion R-11.10, zone membership |
-| Nearest | `queryNearest(x, z, r, filter): EntityHandle \| null` | lowest-index candidate within `r` (tie-break R-5.6) | lock-on R-4.4, `nearest` targeting |
-| Cone | `queryCone(origin, dir, halfAngleRad, r, out): number` | radius candidates filtered by angle | `directional` targeting R-5.6 |
-| Rect | `queryRect(aabb, layerMask, out): number` | candidates whose capsule AABB overlaps the rect | zone AABB, hazard contact, spawn rejection R-11.15 |
+| Radius | `queryRadius(x, z, radius, out: CandidateBuffer): CandidateBuffer` | entries within `radius` on XZ, deduplicated, ascending index | targeting R-5.6, separation R-11.8, explosion R-11.10, zone waves |
 
-All four iterate **only the cells overlapping the query shape's XZ extent** (plus a one-cell margin for radius queries so a capsule whose centre is in a neighbouring cell is not missed). Cost is `O(cells overlapped + candidates returned)` — **never** `O(entities)` (`03` §6, Collision; `02` §12.1). Each query writes into a caller-supplied `out` buffer and returns a count; nothing allocates.
+`queryRadius` is the only query: nearest, cone and rect selections are made by the caller over its radius candidates (`sim/combat/targeting`). It iterates **only the cells overlapping the query's XZ extent** (plus a one-cell margin so a capsule whose centre is in a neighbouring cell is not missed). Cost is `O(cells overlapped + candidates returned)` — **never** `O(entities)` (`03` §6, Collision; `02` §12.1). It writes into the caller-supplied buffer and allocates nothing.
 
 ### 4.5 Measured cost of a typical frame's queries (reference load)
 
-At the §10 stress scene (250 enemies, 900 projectiles), a typical tick runs roughly: ~40 radius queries (4 ability targetings firing on their intervals + summon/enemy ability queries), ~250 staggered separation queries (only the tick-modulo cohort, R-11.7), 900 projectile broad-phase probes, plus zone/hazard AABB queries. With cell size 4.0 m the mean candidate set per query is small (open arena, `SEPARATION_RADIUS_M = 0.9 m` ⇒ ≤ ~4 neighbours). Aggregate grid-query cost target: **within the `Targeting` + `Collision` + `Projectiles` subtotals of `02` §12.1**, observable as a `grid.queryMs` counter in the §11 profiler. **§12 gates this only indirectly.** `grid.queryMs` is *reported* (§11.1) but has no dedicated row in §12's gate table (`13` §12 lists A1–A12 and L1–L3; **no gate names `grid.queryMs`**). What catches a query-cost regression is **A5** — sim time per tick p95 ≤ 5.45 ms (`PERF_SIM_BUDGET_MS`, §2.1) — because grid-query cost is inside the sim line; the per-counter breakdown is a *diagnostic*, not a gate. There is deliberately **no** `grid.queryMs ≤ 0.4` gate: 0.40 ms is `02` §12.1's indicative `Targeting` row (an allocation, not a cap), and §1.1's rule that "a budget that is not measured on that scene does not exist" is satisfied by A5, which is measured on that scene. A per-counter gate would also be failable only by `02` moving its row, which this document does not own (see §4.3's escalation and §15). **Consistent with this, §11.1's metric table carries `grid.queryMs` as a reported metric and `grid.rebuildMs` as the separate rebuild counter (§4.3); neither is a gate.**
+At the §10 stress scene (enemies and projectiles at their R-11.14 caps), a typical tick runs roughly: ~40 radius queries (4 ability targetings firing on their intervals + summon/enemy ability queries), ~250 staggered separation queries (only the tick-modulo cohort, R-11.7), 900 projectile broad-phase probes, plus zone/hazard AABB queries. With `SPATIAL_HASH_CELL_M` cells (R-2.10) the mean candidate set per query is small (open arena, `SEPARATION_RADIUS_M`, R-11.8, ⇒ ≤ ~4 neighbours). Aggregate grid-query cost target: **within the `Targeting` + `Collision` + `Projectiles` subtotals of `02` §12.1**, observable as a `grid.queryMs` counter in the §11 profiler. **§12 gates this only indirectly.** `grid.queryMs` is *reported* (§11.1) but has no dedicated row in §12's gate table (`13` §12 lists A1–A12 and L1–L3; **no gate names `grid.queryMs`**). What catches a query-cost regression is **A5** — sim time per tick p95 ≤ 5.45 ms (`PERF_SIM_BUDGET_MS`, §2.1) — because grid-query cost is inside the sim line; the per-counter breakdown is a *diagnostic*, not a gate. There is deliberately **no** `grid.queryMs ≤ 0.4` gate: 0.40 ms is `02` §12.1's indicative `Targeting` row (an allocation, not a cap), and §1.1's rule that "a budget that is not measured on that scene does not exist" is satisfied by A5, which is measured on that scene. A per-counter gate would also be failable only by `02` moving its row, which this document does not own (see §4.3's escalation and §15). **Consistent with this, §11.1's metric table carries `grid.queryMs` as a reported metric and `grid.rebuildMs` as the separate rebuild counter (§4.3); neither is a gate.**
 
 ---
 
@@ -175,7 +172,7 @@ interface Pool<T> {
 }
 ```
 
-Pools live in `sim/ecs/pools` (`02` §13 maps `sim/ecs/pools/registry.ts` and `sim/ecs/pools` `reset()` here). The render-side counterparts (instanced buffers, particle systems) are separate pools in `render` and obey the same contract.
+The pool primitive and the capacity table live in `sim/ecs/pools` (`pool.ts`, `registry.ts`; `02` §13). Each store preallocates its own pool: `ProjectileStore` (`sim/combat/projectile-store`), the run's orb pool (`RunProgression.orbPool`) and `AbilityZoneStore`. `PoolRegistry` is not populated: `world.pools` lists no kinds. The render-side counterparts (instanced buffers, particle systems) are separate pools in `render` and obey the same contract.
 
 ### 5.2 Reset safety — the rule and its failure mode
 
@@ -183,19 +180,19 @@ Pools live in `sim/ecs/pools` (`02` §13 maps `sim/ecs/pools/registry.ts` and `s
 
 - **Failure mode of "release-only" or partial reset:** fields that are not rewritten by the next user of the slot retain the previous life's values and silently corrupt the new one. Concretely, a projectile slot that keeps a stale `hitSet` from its last life would refuse to damage a valid target (R-18.1 applied to the wrong entity); a stale `homingTarget` would steer a fresh projectile toward a dead entity; a stale `velocity` would launch a projectile in the wrong direction; a stale enemy `Target`/`Movement` row would make a fresh spawn chase a wrong position for one tick; a stale `RewardTag` would double-count a reward.
 - **Why the handle model already helps but does not suffice:** generation-checked handles (R-16.7) make a *stale handle* unable to match a recycled slot, which kills cross-life identity bugs — but it does **not** clear a copied value (e.g. a position, a scalar timer). Reset-on-acquire is therefore mandatory *in addition to* generation checks.
-- **The safety net:** `reset()` is defined per component (`02` §13, `sim/ecs/pools` `reset()`; R-7.7), and `14-testing.md` includes a **pool round-trip test**: every object is acquired, dirtied arbitrarily, released, re-acquired, and asserted equal to a pristine instance field-by-field. A missing `reset` line fails that test, not production.
+- **The safety net:** `reset()` is defined per component (`02` §13, `sim/ecs/pools/pool.ts` `reset()`; R-7.7), and `14-testing.md` includes a **pool round-trip test**: every object is acquired, dirtied arbitrarily, released, re-acquired, and asserted equal to a pristine instance field-by-field. A missing `reset` line fails that test, not production.
 
 ### 5.3 Capacity-and-growth policy
 
-**Default policy: fixed capacity, no growth.** Every pool is preallocated to its capacity at run start (§5.5) and never allocates again during the run (init brief §16.2; R-18.17). At capacity, the pool returns `null` from `acquire()` and the **caller applies the overflow policy from the §3 table** — drop+count for most pools, replace-oldest for summons, force-collect for orbs. No pool except #11 (damage instances) grows.
+**Default policy: fixed capacity, no growth.** Every pool is preallocated to its §5.5 capacity when it is built (§5.4) and never allocates again during the run (init brief §16.2; R-18.17). At capacity, the pool returns `null` from `acquire()` and the **caller applies the overflow policy from the §3 table** — drop+count for most pools, replace-oldest for summons, force-collect for orbs. No pool except #11 (damage instances) grows.
 
-**The one exception — the damage-instance pool (#11).** `03` fixes that damage instances are "pooled, never dropped". Dropping a damage instance would change combat arithmetic and break determinism; growing allocates only on exhaustion, never per tick. Resolution (§5.3, *The one exception*): the damage-instance pool is sized to be non-exhaustible in the stress scene (`POOL_DAMAGE_INSTANCE_CAPACITY = 2048`), and if it *is* exhausted the pool **grows** (doubles its capacity) with one `pool.grow` counter increment per doubling, rather than dropping; a pool exhausted again doubles again, so no instance is ever dropped. A grow in the stress scene is a **budget failure** (`14-testing.md` fails the run), but the fallback preserves correctness. This is the sole reconciliation of the generic drop-on-exhaustion rule (R-18.17) with `03`'s never-drop requirement.
+**The one exception — the damage-instance pool (#11).** `03` fixes that damage instances are "pooled, never dropped". Dropping a damage instance would change combat arithmetic and break determinism; growing allocates only on exhaustion, never per tick. Resolution (§5.3, *The one exception*): the damage-instance pool is sized to be non-exhaustible in the stress scene (`POOL_DAMAGE_INSTANCE_CAPACITY = 2048`), and if it *is* exhausted the pool **grows** (doubles its capacity) with one `poolGrowthEvents` counter increment per doubling, rather than dropping; a pool exhausted again doubles again, so no instance is ever dropped. A grow in the stress scene is a **budget failure** (`14-testing.md` fails the run), but the fallback preserves correctness. This is the sole reconciliation of the generic drop-on-exhaustion rule (R-18.17) with `03`'s never-drop requirement.
 
 ### 5.4 Preallocation and the memory implication
 
-All pools are allocated in `BOOTSTRAP` (R-1.14) and **retained across region transitions** (pools are not torn down on `REGION_TRANSITION`, R-13.5: "entities despawned, pools retained"). Pooled records are SoA rows (`02` §4.4), so a pool's footprint is *rows × stride*, not an object per slot — no per-entity JS object, no hidden-class churn (init brief §16.1, §16.2).
+Each pool is allocated when the world or its owning store is built (the zone store on first use), never per tick, and pools are **retained across region transitions** (pools are not torn down on `REGION_TRANSITION`, R-13.5: "entities despawned, pools retained"). Pooled records are SoA rows (`02` §4.4), so a pool's footprint is *rows × stride*, not an object per slot — no per-entity JS object, no hidden-class churn (init brief §16.1, §16.2).
 
-Preallocated **sim-side pool memory target: ≤ 24 MB** at the §5.5 capacities (dominated by the enemy pool's ~20 SoA component rows and the projectile pool's fixed field set). Render-side pools (instanced buffers, particle buffers) have a separate target in §7.7. The long-session leak gate (§13) asserts this figure is a *ceiling*, not a floor that creeps.
+Preallocated **sim-side pool memory target: ≤ 24 MB** at the §5.5 capacities. Enemies are not pooled: their SoA store columns grow to the high-water slot count, bounded by `POOL_ENEMY_CAPACITY` (R-11.14). Render-side pools (instanced buffers, particle buffers) have a separate target in §7.7. The long-session leak gate (§13) asserts this figure is a *ceiling*, not a floor that creeps.
 
 ### 5.5 The per-pool capacity table
 
@@ -203,21 +200,21 @@ Capacities cross-reference §3 (rows in parentheses). New capacities are **new (
 
 | Pool | Capacity | Backs cap | Growth | On exhaustion |
 |---|---:|---|---|---|
-| Enemy | 320 | §3 rows 1–4 | fixed | drop + count |
+| Enemy | see R-11.14 (`POOL_ENEMY_CAPACITY`; not a pool object, §5.6 item 1) | §3 rows 1–4 | fixed | drop + count |
 | Projectile | 900 | §3 row 5 | fixed | drop + count |
-| Zone | 32 | §3 row 6 | fixed | drop + count |
-| Orb (+ heal globes) | 768 | §3 row 7 | fixed | force-collect oldest / drop + count |
+| Zone | 64 (`DECISIONS.md` D-480) | §3 row 6 | fixed | drop + count |
+| Orb (+ heal globes) | 768 | §3 row 7 | fixed | force-collect oldest (not built) / drop + count |
 | Particle | 8192 | §3 rows 9–10 | fixed | recycle oldest |
 | Damage number | 128 | §3 row 8 | fixed | drop newest + count |
-| Damage instance | 2048 | §3 row 11 | **grow on exhaustion** | grow (doubling) + `pool.grow` count per doubling |
+| Damage instance | 2048 | §3 row 11 | **grow on exhaustion** | grow (doubling) + `poolGrowthEvents` count per doubling |
 | Grid buckets (`Grid`) | derived (arena cells × max occupancy) | §3 row 14 | fixed | bucket overflow is a `[13-*]` invariant violation (assert) |
 | Static-grid buckets | derived (region load) | §4.1 | fixed (region load) | n/a (immutable) |
 
 ### 5.6 The full pool inventory (enumerate every pool the game needs)
 
-1. **Enemy pool** — enemies, elites, bosses, boss adds, summons (`POOL_ENEMY_CAPACITY`, R-11.14).
+1. **Enemy pool** — enemies, elites, bosses, boss adds, summons (`POOL_ENEMY_CAPACITY`, R-11.14). Not a pool object in code: enemies are `EntityTable` slots, and the cap is enforced by count (`sim/spawn/caps`).
 2. **Projectile pool** — player- and enemy-faction projectiles (`MAX_PROJECTILES_ALIVE`, R-11.14).
-3. **Zone pool** — persistent AoE zones (`POOL_ZONE_CAPACITY`, new).
+3. **Zone pool** — persistent AoE zones (`POOL_ZONE_CAPACITY`, new); `AbilityZoneStore` in `sim/systems/ability-zones`.
 4. **Orb pool** — XP orbs and elite heal globes (R-9.2, R-9.3; capacity new).
 5. **Damage-instance pool** — pipeline instances (`03` §2, "Pooled versus allocated"; capacity new).
 6. **Particle pool** — CPU-simulated particles (init brief §16.2 "particle effects"; capacity new).
@@ -227,7 +224,7 @@ Capacities cross-reference §3 (rows in parentheses). New capacities are **new (
 10. **Render instance buffers** — per-mesh-kind `InstancedMesh` capacity (§8.4), allocated in `render`.
 11. **Audio voice pool** — bounded concurrent one-shot voices (`render`/`services` audio bus; §5.6 item 11).
 
-Pools 6–7 are presentation pools owned in `render`; 1–5 and 8–9 are sim pools owned in `sim`; 10–11 are render/service pools. All obey §5.2 reset safety.
+Pools 6–7 are presentation pools owned in `render`, and neither is built: there is no particle system, and damage numbers exist only in the dev lab (`render/harness`). 1–5 and 8–9 are sim pools owned in `sim`; 10–11 are render/service pools. All obey §5.2 reset safety.
 
 ---
 
@@ -253,7 +250,7 @@ Allocation is permitted **only outside the hot path**:
 ### 6.3 How a violation is caught
 
 1. **A test, not a code review.** `14-testing.md` includes an **allocation-guard test**: run the §10 stress scene headless for N ticks with the sim's allocation surface instrumented (a dev-only counter around the object-creation paths under test), and assert zero hot-path allocations. The test is deterministic (the scene is a fixed input tape) so it is a CI gate, not a flaky probe.
-2. **A profiler counter.** The §11 profiler exposes the `pool.grow` counter (should stay 0, §5.3). Being non-zero in the stress scene fails §12.
+2. **A profiler counter.** The §11 profiler exposes the `poolGrowthEvents` counter (should stay 0, §5.3). Being non-zero in the stress scene fails §12.
       > **No hot-path allocation counter.** A9 is asserted **at the primitive** by the allocation-guard tests named in clause 1 — `target-store-no-alloc.test.ts`, `targeting-no-alloc.test.ts` and the store-class guard — each of which states its own coverage boundary in the test file. No test asserts A9 across the whole sim, and this document does not claim one does.
 
 3. **The long-session leak gate (§13)** catches the *effect* of leakage (monotonic heap growth) even if a specific allocation escapes the guard.
@@ -323,37 +320,39 @@ Unlike the earlier state of the set, `09-presentation.md` is **present** and has
 
 ### 8.1 The player physics scope (Rapier not adopted)
 
-*Rapier is not adopted (`DECISIONS.md` D-90); the scope below belongs to the custom kinematic controller of `R-2.9`'s amendment, and "Rapier" in this section and §8.5 reads "the kinematic controller". The name `PERF_RAPIER_STEP_BUDGET_MS` is kept and budgets the controller's per-tick step, which gate A6 measures.*
+*Rapier is not adopted (`DECISIONS.md` D-90); the scope below belongs to the custom kinematic controller of `R-2.9`'s amendment. The name `PERF_RAPIER_STEP_BUDGET_MS` is kept and budgets the controller's per-tick step, which gate A6 measures.*
 
-Per `R-2.9` and charter §2.5, **Rapier owns exactly: the player capsule, the static environment, platforms, and ground detection** (`PLAYER_CAPSULE_*`, R-2.7). Rapier's world contains the player body and the region's static AABB colliders (`07` §3.3: "Rapier is fed the same colliders"). Nothing else.
+Per `R-2.9` and charter §2.5, **the kinematic controller (`sim/player/kinematics/controller`) owns exactly: the player capsule, the static environment, platforms, and ground detection** (`PLAYER_CAPSULE_*`, R-2.7). It resolves the player against the region's static AABB set (`sim/world/static`). Nothing else.
 
 ### 8.2 What is forbidden
 
-**A rigid body per entity is forbidden for: enemies, projectiles, pickups (XP orbs / heal globes), summons, and effects.** All of these use the custom collision system (R-2.9, `03` §6, Collision): capsule-vs-capsule and sphere-vs-capsule narrow phase, broad-phased by the §4 grids. This is the single biggest physics-cost decision in the game — 250 enemies + 900 projectiles (R-11.14) as Rapier bodies would dominate the tick; as custom collisions they are `O(candidates)` grid queries.
+**A rigid body per entity is forbidden for: enemies, projectiles, pickups (XP orbs / heal globes), summons, and effects.** All of these use the custom collision system (R-2.9, `03` §6, Collision): capsule-vs-capsule and sphere-vs-capsule narrow phase, broad-phased by the §4 grids. This is the single biggest physics-cost decision in the game — the capped enemy and projectile populations (R-11.14) as physics bodies would dominate the tick; as custom collisions they are `O(candidates)` grid queries.
 
 ### 8.3 Fixed-timestep interaction
 
-**Rapier's timestep is driven by the sim fixed step, never by the render loop** (R-2.9). Rapier is stepped **once per sim tick** with its own fixed step of exactly `1/60 s` (R-1.1), inside the `CollisionSystem`/player-movement portion of the tick (`02` §13 maps `sim/physics`). It is **never** stepped from `requestAnimationFrame` and **never** sub-stepped per render frame. When the accumulator runs multiple ticks in a frame (R-14.2), Rapier steps once per tick, in the same order as every other system — its world stays in lockstep with sim state, which is what keeps player physics reproducible from the input tape (R-14.8, R-16.5).
+**The controller is driven by the sim fixed step, never by the render loop** (R-2.9). It runs **once per sim tick** with the tick's fixed step (R-1.1), inside `PlayerMovementSystem` (`02` §13 maps `sim/player/kinematics`). It is **never** run from `requestAnimationFrame` and **never** sub-stepped per render frame. When the accumulator runs multiple ticks in a frame (R-14.2), the controller runs once per tick, in the same order as every other system — which is what keeps player movement reproducible from the input tape (R-14.8, R-16.5).
 
 ### 8.4 The cost boundary — when a custom check replaces a physics query
 
-Rapier may be queried **only** for the player capsule and static geometry. Any query that meets **any** of the following must be a **custom** check against the §4 grids:
+The kinematic controller resolves **only** the player capsule against static geometry. Any query that meets **any** of the following must be a **custom** check against the §4 grids:
 
 1. the subject is an enemy, summon, projectile, pickup, or effect (R-2.9);
 2. it is a broad-phase neighbour/AABB query (that is the dynamic grid's job, R-2.10);
 3. it is a capsule/AABB/sphere overlap or a ray against static geometry (the static grid + custom Prims, `03` §6, Collision).
 
-Concretely: player-vs-static, ground snapping, platform step-up → **Rapier**. Enemy movement/steering, projectile hits, orbs, zone containment, hazard contact, LoS rays → **custom**. The one place both meet is the player's own collision, which Rapier owns end to end.
+Concretely: player-vs-static, ground snapping, platform step-up → **the kinematic controller**. Enemy movement/steering, projectile hits, orbs, zone containment, hazard contact, LoS rays → **custom**. The one place both meet is the player's own collision, which the controller owns end to end.
 
 ### 8.5 Physics budget
 
-`PERF_RAPIER_STEP_BUDGET_MS = 0.30` (new): the Rapier step (one player body vs. static AABBs) must fit in ≤ 0.30 ms/tick, inside the `Player movement` + `Collision resolution` subtotals of `02` §12.1. Because Rapier's world holds one dynamic body and a few dozen static AABBs, this is comfortably met unless colliders are accidentally added for enemies — the §8.2 prohibition is what protects this budget.
+`PERF_RAPIER_STEP_BUDGET_MS = 0.30` (new; the name is kept, §8.1): the controller step (one player capsule vs. static AABBs) must fit in ≤ 0.30 ms/tick, inside the `Player movement` + `Collision resolution` subtotals of `02` §12.1. Because the controller resolves one capsule against a few dozen static AABBs, this is comfortably met unless colliders are accidentally added for enemies — the §8.2 prohibition is what protects this budget.
 
 ---
 
 ## 9. Degradation tiers
 
 ### 9.1 The tiers
+
+State: not built (§12.1). The run renderer is fixed at High.
 
 Four settings: **High, Medium, Low, Auto.** `Auto` (default) starts at High and steps through the ladder (§9.4). High/Medium/Low are also selectable explicitly in settings (`08-ui-ux.md`), and any explicit choice pins the tier (Auto's detector is disabled).
 
@@ -379,7 +378,7 @@ Tiers change **only presentation** (§11.5). Values are this document's (§7) un
 
 **Anti-aliasing and software GL.** Multisample anti-aliasing is requested only on a hardware GPU. When the context reports a software renderer (`isSoftwareRendered`, which reads `WEBGL_debug_renderer_info`), the renderer is created with MSAA off: a software rasteriser pays for every sample on the CPU, and the headless browser runs in CI and in the Docker image draw on one. The tier table above is unchanged by this; it is a device fact, not a tier.
 
-**Not changed by any tier:** enemies alive (250, R-11.14), projectiles alive (900, R-11.14), summons (6, R-5.16), boss adds (12, R-12.12), any spawn budget or rate (R-11.13), any damage/status/ability value, the fixed timestep, and `AI_THINK_INTERVAL_TICKS` (R-11.7). See §11.5.
+**Not changed by any tier:** enemies alive (R-11.14), projectiles alive (R-11.14), summons (R-5.16), boss adds (R-12.12), any spawn budget or rate (R-11.13), any damage/status/ability value, the fixed timestep, and `AI_THINK_INTERVAL_TICKS` (R-11.7). See §11.5.
 
 ### 9.3 Detection — the metric, the threshold, the window
 
@@ -415,10 +414,10 @@ Asymmetric: **step down fast, step up slow.**
 | **Mode / region** | Survival mode (`RUN_MODE_SURVIVAL`, R-1.12) on `region_verdant_outer`'s arena (`ARENA_EXTENT_MAIN`, 140 × 140 m, R-2.3), no portal, no gate. |
 | **Seed** | Fixed `runSeed = 1` (deterministic, R-1.2, R-16.5). |
 | **Player build** | Fixed loadout: `fireball` at level 5 (single-target projectile), one 4-projectile fan ability (spread, R-5.10), one **persistent zone** ability (AoE cadence, R-5.13), one **summon** ability at cap 6 (R-5.16), and the creature ultimate on manual cooldown (R-5.15). This maximises projectiles, zones, summons, and VFX simultaneously. **The content has no ability named `fireball`** (`DECISIONS.md` D-308): the build is chosen by role, the single-projectile starter at level 5 and one existing ability each for the fan, the zone and the summon, and the mapping is recorded in the stress tape's JSON sidecar (`14` §9). |
-| **Enemy mix and count** | Held at the concurrency cap **250** (`MAX_ENEMIES_ALIVE`, R-11.14), archetype distribution per the Survival weight column of R-11.16 (basic 35 / fast 25 / tank 15 / ranged 15 / explosive 10). |
-| **Elites** | One `elite_alpha` alive at all times (promoted, R-11.18), plus a survivor elite wave every `SURVIVAL_ELITE_PERIOD_S = 60` s (R-1.12). |
+| **Enemy mix and count** | Held at the concurrency cap `MAX_ENEMIES_ALIVE` (R-11.14), archetype distribution per the Survival weight column of R-11.16. |
+| **Elites** | One `elite_alpha` alive at all times (promoted, R-11.18), plus a survivor elite wave every `SURVIVAL_ELITE_PERIOD_S` (R-1.12). |
 | **Boss load** | **None inside the window.** Survival's first periodic boss arrives at `SURVIVAL_BOSS_PERIOD_S` (R-1.12), which is after the measured window below ends, so the scene measures no boss FSM, boss telegraphs, hazards or `BOSS_SUMMON_CAP` adds (R-12.12). Putting a boss inside the window needs either a longer window or a scripted boss invocation; that is an open scene-design choice (owner, `DECISIONS.md` D-458), not something this table may assume. |
-| **Projectile load** | Drive player abilities to hold **≥ 600 live projectiles** on average with peaks at the **900** cap (`MAX_PROJECTILES_ALIVE`, R-11.14); enemy ranged projectiles (`ranged_spitter`, R-11.11) contribute. |
+| **Projectile load** | Drive player abilities to hold **≥ 600 live projectiles** on average with peaks at the `MAX_PROJECTILES_ALIVE` cap (R-11.14); enemy ranged projectiles (`ranged_spitter`, R-11.11) contribute. |
 | **Effect density** | All four abilities firing continuously; total live particles driven to the **High-tier cap** (§3 row 10 = 4096). Heavy AoE VFX from explosions (`explosive_bloom`, R-11.10). |
 | **Hazards** | Region-1 hazard set (none, R-13.8) — the scene stresses entities/VFX, not hazard ticks. |
 | **Duration** | 10 s warmup (spawn ramp and pools reach steady state) then a **120 s measured window** (`t = 10 s … 130 s`). 120 s crosses two survivor elite waves (R-1.12) and is long enough to expose a slow leak. |
@@ -447,9 +446,9 @@ Per int brief §16.5, plus what this document needs:
 | Triangles | `renderer.info.render.triangles` | three.js |
 | Memory | `performance.memory.usedJSHeapSize` (Chromium) / leak trend where unavailable | browser |
 | Pool utilisation | `liveCount / capacity` per pool (§5.1) | `sim/ecs/pools`, `render` pools |
-| Grid query cost | `grid.queryMs` aggregate (queries only, §4.4) | §4.5 |
-| Grid rebuild cost | `grid.rebuildMs` aggregate (the per-tick bucket rebuild, §4.3) — reported, **not gated**; the rebuild is headroom-funded until `02` §12.1 gives it a row | §4.3 |
-| Overflow counters | drops per cap, `pool.grow` | §3, §5.3, §6.3 |
+| Grid query cost | `grid.queryMs` aggregate (queries only, §4.4) — not built: no grid timer exists | §4.5 |
+| Grid rebuild cost | `grid.rebuildMs` aggregate (the per-tick bucket rebuild, §4.3) — not built; when built, reported, **not gated**; the rebuild is headroom-funded until `02` §12.1 gives it a row | §4.3 |
+| Overflow counters | drops per cap, `poolGrowthEvents` | §3, §5.3, §6.3 |
 
 ### 11.2 Collecting without perturbing
 
@@ -458,6 +457,8 @@ Per int brief §16.5, plus what this document needs:
 - **The overlay is the only consumer.** Nothing in the hot path formats or displays a metric; the hot path only writes a number into the ring buffer.
 
 ### 11.3 The in-game overlay and its toggle
+
+State: not built (§12.1).
 
 A dev overlay draws the metrics table (frame time sparkline, phase breakdown, entity/projectile counts, draw calls, triangles, heap, per-pool utilisation, overflow counters). **Toggle:** the `F3` key, and the URL flag `?perf=1` (so an automated Playwright run can force it on or leave it off). The overlay is **off by default** and is a `render`/`ui` surface; it is excluded from shipping builds unless the dev flag is set. Cost with it on is the `PERF_PROFILER_BUDGET_MS = 0.05` line in §2.1.
 
@@ -481,12 +482,12 @@ These are the numeric gates `14-testing.md` automates against the §10 stress sc
 | A2 | Frame-time p95 | **≤ 20.0 ms** (`PERF_TIER_DOWN_P95_MS`) |
 | A3 | Frame-time p99 | **≤ 33.3 ms** (a dropped frame may occur, rarely) |
 | A4 | Dropped-frame budget | **≤ 1%** of frames > 33.3 ms |
-| A5 | Sim time (per tick) p95 | **≤ 5.45 ms** (`PERF_SIM_BUDGET_MS`, §2.1 — the binding cap over `02` §12.1's rows, derivation there) |
+| A5 | Sim time (per tick) p95 | **≤ 5.45 ms** (`PERF_SIM_BUDGET_MS`, §2.1 — the binding cap over `02` §12.1's rows, derived in `02` §12.1) |
 | A6 | Player kinematic step (the row's name follows `PERF_RAPIER_STEP_BUDGET_MS`, §8.1 note) | **≤ 0.30 ms**/tick (§8.5) |
 | A7 | Draw calls | **≤ 150** (§7.1, High) |
 | A8 | Triangles | **≤ 1,500,000** (§7.2, High) |
 | A9 | Hot-path allocations | **= 0** (asserted at the primitive by the allocation-guard tests, §6.3) |
-| A10 | Pool growth events | **= 0** (`pool.grow`, §5.3) |
+| A10 | Pool growth events | **= 0** (`poolGrowthEvents`, §5.3) |
 | A11 | Overflow counters | reported non-negative, and **no correctness-breaking drop** (damage instances never dropped, §5.3) |
 | A12 | Hold duration | A1–A11 hold for the **entire 120 s window**, and across **3 consecutive runs** of the scene (no run-to-run regression beyond noise) |
 
@@ -525,11 +526,11 @@ The degradation tiers of §9 and the dev `PerfOverlay` (`08` N13) are **not buil
 
 | # | Risk (what blows the budget) | Mitigation | The measurement that catches a regression |
 |---:|---|---|---|
-| R1 | **Many enemies steering** — separation is per-neighbour work for up to 250 enemies. | Think staggered over `AI_THINK_INTERVAL_TICKS = 6` and per-entity modulo (R-11.7); separation via grid radius query at `SEPARATION_RADIUS_M = 0.9 m` (R-11.8); `06` §4.3 budget statement bounds queries/tick. | `sim` AI subtotal + `grid.queryMs` (§11.1); gate A5. |
-| R2 | **Projectile count** — 900 projectiles motion + collision every tick. | Custom collision (never Rapier bodies, §8.2); grid broad phase; cheap sphere probe `PROJECTILE_PROBE_RADIUS_M` (R-2.7); dropped at cap (R-11.14). | `Projectiles` subtotal; projectile drop counter (§3 row 5); gate A5. |
+| R1 | **Many enemies steering** — separation is per-neighbour work for up to `MAX_ENEMIES_ALIVE` enemies (R-11.14). | Think staggered over `AI_THINK_INTERVAL_TICKS` and per-entity modulo (R-11.7); separation via grid radius query at `SEPARATION_RADIUS_M` (R-11.8); `06` §4.3 budget statement bounds queries/tick. | `sim` AI subtotal + `grid.queryMs` (§11.1); gate A5. |
+| R2 | **Projectile count** — up to `MAX_PROJECTILES_ALIVE` projectiles (R-11.14), motion + collision every tick. | Custom collision (never Rapier bodies, §8.2); grid broad phase; cheap sphere probe `PROJECTILE_PROBE_RADIUS_M` (R-2.7); dropped at cap (R-11.14). | `Projectiles` subtotal; projectile drop counter (§3 row 5); gate A5. |
 | R3 | **Damage numbers** — hundreds of floating labels. | Pooled + capped at 64 live (§3 row 8); batched/instanced text; older numbers age out; low tier cuts to 16. | `PERF_DAMAGE_NUMBERS_LIVE_MAX` eviction count; render-submit ms; gate A9. |
 | R4 | **Effect spam / overdraw** — AoE + explosion VFX stacking additively. | Global particle cap 4096 + per-effect 64 (§3 rows 9–10); overdraw ≤ 2.5× (§7.3); effect-density multiplier per tier (§9.2). | GPU frame ms + active-particle count; gate A2/A3. |
-| R5 | **Boss summons** — a phase spawning 12 adds on top of 250. | `BOSS_SUMMON_CAP = 12` (R-12.12) bounded by the global cap (R-11.14); spawn deferred, never bursts past the cap. | Enemy-count spike + sim ms around summon ticks; gate A5. |
+| R5 | **Boss summons** — a phase spawning `BOSS_SUMMON_CAP` adds on top of `MAX_ENEMIES_ALIVE`. | `BOSS_SUMMON_CAP` (R-12.12) bounded by the global cap (R-11.14); spawn deferred, never bursts past the cap. | Enemy-count spike + sim ms around summon ticks; gate A5. |
 | R6 | **GC pauses from hot-path allocation.** | Allocation discipline §6; all pools preallocated §5.4; event ring buffer §6.1. | The primitive allocation-guard tests (§6.3, gate A9); heap-growth trend (gate L1); long-task observation. |
 | R7 | **Overdraw from large telegraph fills.** | Telegraphs bounded in area/alpha (§7.3); `reduceMotion` halves framing (R-4.6) and shake is pure render (R-4.5). | GPU frame ms; gate A3. |
 | R8 | **Frame hitches crossing region transitions** (arena rebuild). | Pools retained (R-13.5); static grid built at load; the transition is a discrete state (R-1.14), not a steady frame. | Region-transition frame-time spike in the profiler; gate L3. |
@@ -542,28 +543,28 @@ Each in-scope `R-` ID mapped to the section here that implements it and the modu
 
 | R-ID | Section in this doc | Owning module/file |
 |---|---|---|
-| R-1.1 (timestep base) | §2.1 | `core/time`, `services/clock/SimLoop.ts` |
-| R-2.9 (physics authority) | §8 | `sim/physics` (Rapier adapter), `03` §6 (Collision) |
-| R-2.10 (spatial hash, cell 4.0 m) | §4.1, §4.3 | `sim/spatial/SpatialHash.ts` (`02` §13), `sim/spatial` (`07` §13) |
+| R-1.1 (timestep base) | §2.1 | `core/time`, `services/clock/sim-loop.ts` |
+| R-2.9 (physics authority) | §8 | `sim/player/kinematics`, `sim/world`, `03` §6 (Collision) |
+| R-2.10 (spatial hash, cell 4.0 m) | §4.1, §4.3 | `sim/spatial/spatial-hash.ts` (`02` §13) |
 | R-2.11 (ascending-index order) | §4.2, §4.4 | `sim/spatial`, `sim/ecs` |
 | R-2.12 (render interpolation) | §2.1, §2.3 | `sim/snapshot` (alpha), `render` blend |
-| R-5.1 (active slots → zone bound) | §3 row 13, §4.5 | `sim/systems/AbilitySystem.ts` |
-| R-5.6 (targeting queries) | §4.4 | `sim/systems/TargetingSystem.ts` |
-| R-5.16 (summon cap) | §3 row 3 | `sim/ecs/pools/registry.ts`, `sim/systems/AbilitySystem.ts` |
-| R-7.7 (reset on pool reclaim) | §5.2 | `sim/ecs/pools` `reset()`, `sim/ecs/Entity.ts` |
+| R-5.1 (active slots → zone bound) | §3 row 13, §4.5 | `sim/abilities/ability-system.ts` |
+| R-5.6 (targeting queries) | §4.4 | `sim/systems/targeting-system.ts`, `sim/combat/targeting.ts` |
+| R-5.16 (summon cap) | §3 row 3 | `sim/combat/summon-store.ts`, `sim/abilities/ability-system.ts` |
+| R-7.7 (reset on pool reclaim) | §5.2 | `sim/ecs/pools/pool.ts` `reset()`, `sim/ecs/entity.ts`, `core/ecs` |
 | R-7.9 (cull distance, not tier) | §7.5 | `sim/systems/CleanupSystem.ts` |
 | R-8.1 (status instances/entity) | §3 row 12 | `sim/ecs` (`StatusEffects` inline row) |
-| R-11.7 (think cadence) | §2.2, §9.2 | `sim/systems/EnemyAISystem.ts` |
-| R-11.14 (enemy/projectile caps) | §3 rows 1–5, §5.5 | `sim/ecs/pools/registry.ts`, `sim/systems/SpawnSystem.ts` |
-| R-11.15 (spawn rejection queries) | §4.4 | `sim/systems/SpawnSystem.ts` |
-| R-11.18 (elites) | §10 | `sim/systems/SpawnSystem.ts` |
-| R-12.12 (boss summon cap) | §3 row 4 | `sim/systems/BossSystem.ts` |
+| R-11.7 (think cadence) | §2.2, §9.2 | `sim/ai/enemy-movement-system.ts` |
+| R-11.14 (enemy/projectile caps) | §3 rows 1–5, §5.5 | `sim/spawn/caps.ts`, `content/balance/caps.ts`, `sim/systems/spawn-system.ts` |
+| R-11.15 (spawn rejection queries) | §4.4 | `sim/systems/spawn-system.ts`, `sim/spawn` |
+| R-11.18 (elites) | §10 | `sim/systems/spawn-system.ts`, `sim/spawn` |
+| R-12.12 (boss summon cap) | §3 row 4 | `sim/boss/boss-system.ts`, `sim/boss/boss-summons.ts` |
 | R-13.5 (pools retained on transition) | §5.4, §12 L3 | `sim/ecs/pools/registry.ts` |
-| R-14.1 (frame loop / accumulator) | §2.3 | `services/clock/SimLoop.ts` |
-| R-14.2 (sub-step clamp) | §2.3 | `services/clock/SimLoop.ts` |
+| R-14.1 (frame loop / accumulator) | §2.3 | `services/clock/sim-loop.ts` |
+| R-14.2 (sub-step clamp) | §2.3 | `services/clock/sim-loop.ts` |
 | R-16.5 / R-16.8 (state hash) | §6.3, §9.5 | `sim/hash` |
-| R-16.7 (handles, generations) | §4.2, §5.2 | `sim/ecs/Entity.ts` |
-| R-18.4 (cap saturation behaviour) | §3 rows 1, 5 | `sim/systems/SpawnSystem.ts`, `sim/systems/ProjectileSystem.ts` |
+| R-16.7 (handles, generations) | §4.2, §5.2 | `sim/ecs/entity.ts`, `core/ecs` |
+| R-18.4 (cap saturation behaviour) | §3 rows 1, 5 | `sim/systems/spawn-system.ts`, `sim/systems/projectile-system.ts`, `sim/combat/projectile-store.ts` |
 | R-18.17 (pool exhaustion) | §3, §5.3 | `sim/ecs/pools/registry.ts` |
 
 ---
@@ -587,8 +588,8 @@ This document owns only: the frame budget and its decomposition, the consolidate
 ## 15a. Performance and the multiplayer seam
 
 **Scope: this section makes the cost of a future realtime co-op mode *visible and bounded*. It
-adds no budget, no cap, no tier, no test, and no code.** The seam itself — which invariants must
-stay true — is owned by `10-modules.md` §16; this section owns only the **performance
+adds no budget, no cap, no tier, no test, and no code.** The seams the client keeps open are
+listed in `17-backend-and-services.md` §2; this section owns only the **performance
 consequences** of crossing it, because every number in this document was measured under an
 assumption that co-op would break.
 
@@ -598,9 +599,9 @@ Stated explicitly because they are currently implicit, and each one is load-bear
 
 | # | Assumption | Where it is baked in | Broken by co-op? |
 |---|---|---|---|
-| A1 | **One viewport.** §1.2 measures *"in a single foreground tab"* (`13:32`), and the render lines (submit 2.50, GPU 6.00, animation 0.60, VFX 0.50) are per-frame for one camera | §2.1's decomposition; §7's draw-call and triangle tiers | **Yes — directly.** N players on one screen means N viewports (split-screen) or N clients (netcode). Split-screen multiplies the **viewport-dependent** lines — render submit (2.50), GPU (6.00), animation (0.60) and VFX (0.50), which sum to 9.60 ms — and does **not** multiply the sim line. A 2-player split-screen frame is therefore `5.45 (sim) + 0.15 (audio) + 0.05 (profiler) + 2 × 9.60` = **24.85 ms** against a 16.67 ms budget — **8.18 ms over**, with no tier able to recover it. **No tier in §9 recovers this**: §9 degrades resolution and effects *within* one viewport's cost, not viewport count. (Derived from this document's own §2.1 lines; not a new measurement.) |
+| A1 | **One viewport.** §1.2 measures *"in a single foreground tab"*, and the render lines (submit 2.50, GPU 6.00, animation 0.60, VFX 0.50) are per-frame for one camera | §2.1's decomposition; §7's draw-call and triangle tiers | **Yes — directly.** N players on one screen means N viewports (split-screen) or N clients (netcode). Split-screen multiplies the **viewport-dependent** lines — render submit (2.50), GPU (6.00), animation (0.60) and VFX (0.50), which sum to 9.60 ms — and does **not** multiply the sim line. A 2-player split-screen frame is therefore `5.45 (sim) + 0.15 (audio) + 0.05 (profiler) + 2 × 9.60` = **24.85 ms** against a 16.67 ms budget — **8.18 ms over**, with no tier able to recover it. **No tier in §9 recovers this**: §9 degrades resolution and effects *within* one viewport's cost, not viewport count. (Derived from this document's own §2.1 lines; not a new measurement.) |
 | A2 | **One input frame per rendered frame, one player's worth of intent** | `01` R-14.6; `02` §2.2's `input` field | Yes — but **this one is nearly free.** `InputFrame` is a small POD latched once per frame; N of them is N latches, not N of anything expensive. The cost is in *transport*, not in the sim. |
-| A3 | **The sim's per-tick cost is independent of player count.** §3's caps (`MAX_ENEMIES_ALIVE` etc.) and `02` §12.1's per-subsystem rows assume exactly one player entity to move, one `PlayerMovementSystem` row, one aim derivation, one lock-on resolution | `02` §12.1; §2.1's 5.45 ms sim line | **Partially.** S1/§16.2 says `Player` is a store with *"exactly one live instance but hot every tick"* (`02:235`). A second player is a second row in that store — so the **marginal** sim cost per extra player is small, but it is **not zero**, and it comes out of a sim line that §2.1 already shows has **1.42 ms of headroom** (`PERF_HEADROOM_MS`) against a 5.45 ms budget. |
+| A3 | **The sim's per-tick cost is independent of player count.** §3's caps (`MAX_ENEMIES_ALIVE` etc.) and `02` §12.1's per-subsystem rows assume exactly one player entity to move, one `PlayerMovementSystem` row, one aim derivation, one lock-on resolution | `02` §12.1; §2.1's 5.45 ms sim line | **Partially.** `02` §4.4 says `Player` is a store with *"exactly one live instance but hot every tick"*. A second player is a second row in that store — so the **marginal** sim cost per extra player is small, but it is **not zero**, and it comes out of a sim line that §2.1 already shows has **1.42 ms of headroom** (`PERF_HEADROOM_MS`) against a 5.45 ms budget. |
 
 ### 15a.2 The honest numbers
 
@@ -631,20 +632,17 @@ Stated explicitly because they are currently implicit, and each one is load-bear
    assertion `AGENTS.md` §6 exists to prevent.
 3. **Gates A5 (sim ≤ 5.45 ms) and A1–A4 (frame/GPU)** are single-player gates. They stay valid and
    must keep passing — a co-op change that regresses them is a regression, not a trade.
-4. **Do not pre-optimise for co-op now.** Per `10` §16.2's cost-class column, **five of the eight
-   seams are `expensive-later` (S1, S3, S4, S6, S8) and three are `cheap-now` (S2, S5, S7)** — and
-   for the expensive five, nothing done today avoids that cost, so building for them would be pure
-   scope addition (`AGENTS.md` §5). The three cheap-now seams are exactly the ones to *preserve*,
-   which costs documentation rather than code. This section exists so the cost is *known* when the
-   decision
+4. **Do not pre-optimise for co-op now.** Building for a future co-op mode today would be pure
+   scope addition (`AGENTS.md` §5). The seams `17` §2 lists are the ones to *preserve*, which costs
+   documentation rather than code. This section exists so the cost is *known* when the decision
    comes, not so it is paid early.
 
 ### 15a.4 What this section does not do
 
 It adds **no** budget line, cap, pool, tier, gate, or test. There is no co-op performance test to
-write because there is no co-op (`14-testing.md:719`). The numbers above are **derived from this
-document's own §2.1** (`16.67 − 15.25 = 1.42`) and from `10` §16.2's seam table — they are not new
-measurements, and they are marked as derived.
+write because there is no co-op (`14-testing.md` §11). The numbers above are **derived from this
+document's own §2.1** (`16.67 − 15.25 = 1.42`) — they are not new measurements, and they are marked
+as derived.
 
 ---
 

@@ -1,8 +1,8 @@
 # 16 — Object specs (per-object records for models, placeholders and asset intake)
 
-**Status:** authoritative for the **per-object asset spec**; complete for the MVP roster. Each record here is a planning target and an intake gate, not a runtime value.
-**Owner layer(s):** none at runtime. This document is an **authoring contract** spanning L4 `render` (which resolves and draws the asset), L3 `services/assets` (which loads, sizes and falls back), and the art/production pipeline outside the codebase. It declares no module and writes no sim state.
-**Depends on:** `DESIGN-CHARTER.md` §2.1 (metres, Y-up, `1/60 s`), §2.3 (the layer model), §3 (house style — numbers cited, never restated); `AGENTS.md` §1 (one owner per shared artifact), §5 (no fake functionality), §8 (when the design is silent); `01-core-rules.md` R-2.7 (collision volumes), R-9.2 (orb radius), R-11.2 (the per-archetype capsule table), R-11.10, R-11.18, R-11.20, R-5.16, R-12.10; `09-presentation.md` §3 (per-entity-class strategy), §11.1 (folder layout), §11.3 (**the GLB contract and its per-class triangle/material/bone budget table — cited, never restated**), §11.4–§11.6 (the import pipeline: formats, conversion, validation, manifest), §11.8 (loading), §11.9 (failure fallback), §11.10 (placeholder strategy), §13 (its own "does not own" list); `11-content-schemas.md` §5.1 (`CharacterDef.modelId`), §5.7 (`EnemyDef.modelId`), §5.8/§5.8a (elite records), §5.9 (`BossDef.modelId`), §5.2 (`SummonDef`); `06-enemies-bosses.md` §2.3 (the MVP enemy roster table), §11 (MVP encounter list); `07-world-stages.md` §2.2 (`decoration[]`/`interactives[]`/`portalAnchors`), §5.6 (per-region prop counts), §9 (portal); `13-performance.md` §7.2 (the frame triangle ceiling), §7.4 (instancing threshold), §3 (caps); `15-roadmap.md` (phase gates).
+**Status:** authoritative for the **per-object asset spec**. §12 (procedural recipes) describes what is built; §2–§8 are the intake contract for a future GLB, which is not built. Each record here is a planning target and an intake gate, not a runtime value.
+**Owner layer(s):** none at runtime. This document is an **authoring contract** spanning L4 `render` (`render/models` builds and draws each object's procedural recipe, §12), a future L3 `services/assets` loader (not built), and the art/production pipeline outside the codebase. It declares no module and writes no sim state.
+**Depends on:** `DESIGN-CHARTER.md` §2.1 (metres, Y-up, `1/60 s`), §2.3 (the layer model), §3 (house style — numbers cited, never restated); `AGENTS.md` §1 (one owner per shared artifact), §5 (no fake functionality), §8 (when the design is silent); `01-core-rules.md` R-2.7 (collision volumes), R-9.2 (orb radius), R-11.2 (the per-archetype capsule table), R-11.10, R-11.18, R-11.20, R-5.16, R-12.10; `09-presentation.md` §3 (per-entity-class strategy), §11.1 (folder layout), §11.3 (**the GLB contract and its per-class triangle/material/bone budget table — cited, never restated**), §11.4–§11.6 (the import pipeline: formats, conversion, validation, manifest), §11.8 (loading), §11.9 (failure fallback), §11.10 (placeholder strategy), §13 (its own "does not own" list); `11-content-schemas.md` §5.1 (`CharacterDef.modelId`), §5.7 (`EnemyDef.modelId`), §5.8/§5.8a (elite records), §5.9 (`BossDef.modelId`), §5.2 (`SummonDef`); `06-enemies-bosses.md` §2.3 (the MVP enemy roster table), §11 (MVP encounter list); `07-world-stages.md` §2.2 (`portalAnchors`), §5.6 (per-region prop counts), §9 (portal); `13-performance.md` §7.2 (the frame triangle ceiling), §7.4 (instancing threshold), §3 (caps); `15-roadmap.md` (phase gates).
 **Rule IDs owned:** **none.** This document introduces no rulebook number and no new numeric rule. Every metre value below is either **read off `01` R-2.7 / R-11.2** (and cited), or is a **new presentation tunable prefixed `OBJ_`**, marked *new (this document)* and listed in the Deferred section. It restates no `13` number and no `09` §11.3 contract line; it **keys against them**.
 
 ---
@@ -208,7 +208,7 @@ Where an object has no override in §4, these are its defaults. Every `placehold
 | `summon` | `capsule` | the instantiated `EnemyDef`'s `R-11.2` capsule | `idle`,`move`,`attack`,`death` — **exemption requested of `09`**, see below (`D-20`) |
 | `projectile` | `sphere` | `PROJECTILE_PROBE_RADIUS_M` (`R-2.7`) | none (unskinned) |
 | `orb` | `sphere` | `ORB_RADIUS_M` (`R-9.2`) | none |
-| `prop` | `box` | from the region's `ObstacleDef.aabb` / decoration slot (`07` §2.2) | none |
+| `prop` | `box` | the prop recipe's own size (§12.4); props have no sim volume | none |
 | `portal` | `cylinder` + `quad` portal face | `OBJ_PORTAL_RADIUS_M` / `OBJ_PORTAL_HEIGHT_M` *(new, this document)* | none |
 
 **Two derivations worth calling out**, because they are the ones an implementer would otherwise invent:
@@ -252,84 +252,87 @@ Restating the asymmetry once, because it is the thing that gets misread:
 
 Every object the MVP needs. Ids are **taken from the docs, never invented** — the "Source" column names the file and section each id was read from. Where a `modelId` string is **not** fixed anywhere, the record says so and carries `status: placeholder` with a `TBD — needs a decision` note rather than a plausible-looking key (`AGENTS.md` §5).
 
+**No GLB exists.** Every object is drawn today from its procedural recipe (§12, `DECISIONS.md` D-31) under `render/models/recipes/`; `glbPath` is the target path for when a GLB lands.
+
 **Reading the tables.** `LOD0/LOD1`, `mats`, `bones` are **not printed** — they are `09` §11.3's row for the object's `class`, and are derived as §2.3 requires. The "clips" column prints only the **deviation** from §3.2's class default. `collisionShape` prints the `01` rule ID and points at the table row; it does not restate an `01` number beyond naming the rule.
 
 ### 4.1 Player characters (3)
 
-Source: `01` §15's unlock table (`01-core-rules.md:751-753`), `11` §5.1's `CharacterDef.id` doc-comment (`11-content-schemas.md:146`), `09` §11.1's `models/player/` listing (`09-presentation.md:540`). The three creature ids are `emberling`, `aquafin`, `thornback`.
+Source: `01` §15's unlock table, `11` §5.1's `CharacterDef.id` doc-comment, `09` §11.1's `models/player/` listing; the `modelId`s are the creature records' (`src/content/creatures/<id>.ts`). The three creature ids are `emberling`, `aquafin`, `thornback`.
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | `visualBoundsM` (w×d×h) | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|---|
-| `emberling` | Emberling | `player` | `capsule`, `ruleId: R-2.7` — `PLAYER_CAPSULE_*` | `capsule` + `box` facing marker | `OBJ_PLAYER_W_M` × `OBJ_PLAYER_D_M` × `OBJ_PLAYER_H_M` *(new)* | base 5 (`09` §11.3) | `public/assets/models/player/emberling.glb` | `mdl_emberling` — fixed at `11-content-schemas.md:183` | `placeholder` |
-| `aquafin` | Aquafin | `player` | `capsule`, `ruleId: R-2.7` | as above | as above | base 5 | `public/assets/models/player/aquafin.glb` | `TBD` — see note ¹ | `placeholder` |
-| `thornback` | Thornback | `player` | `capsule`, `ruleId: R-2.7` | as above | as above | base 5 | `public/assets/models/player/thornback.glb` | `TBD` — see note ¹ | `placeholder` |
+| `emberling` | Emberling | `player` | `capsule`, `ruleId: R-2.7` — `PLAYER_CAPSULE_*` | `capsule` + `box` facing marker | `OBJ_PLAYER_W_M` × `OBJ_PLAYER_D_M` × `OBJ_PLAYER_H_M` *(new)* | base 5 (`09` §11.3) | `public/assets/models/player/emberling.glb` | `creature_emberling` — see note ¹ | `placeholder` |
+| `aquafin` | Aquafin | `player` | `capsule`, `ruleId: R-2.7` | as above | as above | base 5 | `public/assets/models/player/aquafin.glb` | `creature_aquafin` — ¹ | `placeholder` |
+| `thornback` | Thornback | `player` | `capsule`, `ruleId: R-2.7` | as above | as above | base 5 | `public/assets/models/player/thornback.glb` | `creature_thornback` — ¹ | `placeholder` |
 
-¹ **Only `emberling`'s `modelId` is fixed in the design.** `11` §5.1's interface requires a `CharacterDef.modelId` and its worked example fills `mdl_emberling` (`11-content-schemas.md:149,183`); no `aquafin` or `thornback` record is written anywhere in the docs. `11` §5.1 is the **owner** of that field, so the key is `TBD — needs a decision` by `11`'s author, not invented here. **This is not a gap in this document; it is a not-yet-authored content record.** The `objectId` (`aquafin`, `thornback`) *is* fixed (`01` §15, `05` §10.6), which is what the GLB path and this record key off.
+¹ **The three `modelId`s are fixed in content**: the `modelId` field of each creature record (`src/content/creatures/emberling.ts`, `aquafin.ts`, `thornback.ts`). `11` §5.1's worked example fills `mdl_emberling`; that is an example, not the shipped key. The `objectId` (`emberling`, `aquafin`, `thornback`) is fixed by `01` §15 and `05` §10.6, and is what the GLB path and this record key off.
 
-Note: `mdl_emberling` follows the `mdl_` prefix convention visible in `11`'s examples (`mdl_emberling`, `mdl_husk`, `mdl_rootbound`), but the prefix is **not** a stated rule anywhere — `11` §5.1 types `modelId` as a plain `string`. It is recorded here as an observation, not a convention this document establishes.
+Note: the shipped keys use a `creature_` prefix for creatures and `mdl_` for enemies, but neither prefix is a stated rule — `11` §5.1 types `modelId` as a plain `string`. It is recorded here as an observation, not a convention this document establishes.
 
 **All three player characters share one collision capsule.** `01` R-2.7 gives `PLAYER_CAPSULE_RADIUS_M`/`PLAYER_CAPSULE_HEIGHT_M` once, not per creature, and `11` §5.1's `CharacterDef` carries **no** `radiusM` field — the creatures differ in `baseMaxHealth`, `baseMoveSpeedMult` and `statModifiers`, never in body size. So `OBJ_PLAYER_W_M`/`_D_M`/`_H_M` are **one** tunable set shared by all three, and a creature that wanted a different silhouette would need a rulebook change, not an object-spec override.
 
-### 4.2 Enemy archetypes (5)
+### 4.2 Enemy archetypes (6)
 
-Source: `06` §2.3's "MVP enemy roster" tables (`06-enemies-bosses.md:105-146`), which carry `id` and `displayName`; and `01` R-11.2's archetype-stats table (`01-core-rules.md:502-512`), which carries the capsule. `09` §3.1's strategy table (`09-presentation.md:89-92`) supplies the `class`.
+Source: `06` §2.3's "MVP enemy roster" tables, which carry `id` and `displayName`; `01` R-11.2's archetype-stats table, which carries the capsule; and `01` R-19.7 for the Gilded Imp. `09` §3.1's strategy table supplies the `class`. The `modelId`s are the enemy records' `presentation.modelId` (`src/content/enemies/<id>.ts`).
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
-| `basic_crawler` | Gloomimp | `basic_enemy` | `capsule`, `ruleId: R-11.2` — row `basic_crawler` | `capsule` | base 5 | `public/assets/models/enemies/basic_crawler.glb` | `TBD` — see note ² | `placeholder` |
-| `fast_skitter` | Flitfiend | `basic_enemy` | `capsule`, `ruleId: R-11.2` — row `fast_skitter` | `capsule` | base 5 | `public/assets/models/enemies/fast_skitter.glb` | `TBD` — ² | `placeholder` |
-| `tank_bulwark` | Obsidian Brute | `tank_enemy` | `capsule`, `ruleId: R-11.2` — row `tank_bulwark` | `capsule` | base 5 | `public/assets/models/enemies/tank_bulwark.glb` | `TBD` — ² | `placeholder` |
-| `ranged_spitter` | Bogcaster | `ranged_enemy` | `capsule`, `ruleId: R-11.2` — row `ranged_spitter` | `capsule` + `cone` muzzle marker | base 5 | `public/assets/models/enemies/ranged_spitter.glb` | `TBD` — ² | `placeholder` |
-| `explosive_bloom` | Blastling | `explosive_enemy` | `capsule`, `ruleId: R-11.2` — row `explosive_bloom` | `sphere` (radius = capsule radius) | `idle`,`move`,`death` — no `attack` (see §3.2) | `public/assets/models/enemies/explosive_bloom.glb` | `TBD` — ² | `placeholder` |
+| `basic_crawler` | Gloomimp | `basic_enemy` | `capsule`, `ruleId: R-11.2` — row `basic_crawler` | `capsule` | base 5 | `public/assets/models/enemies/basic_crawler.glb` | `mdl_groveller` | `placeholder` |
+| `fast_skitter` | Flitfiend | `basic_enemy` | `capsule`, `ruleId: R-11.2` — row `fast_skitter` | `capsule` | base 5 | `public/assets/models/enemies/fast_skitter.glb` | `mdl_skitterling` | `placeholder` |
+| `tank_bulwark` | Obsidian Brute | `tank_enemy` | `capsule`, `ruleId: R-11.2` — row `tank_bulwark` | `capsule` | base 5 | `public/assets/models/enemies/tank_bulwark.glb` | `mdl_stonehusk` | `placeholder` |
+| `ranged_spitter` | Bogcaster | `ranged_enemy` | `capsule`, `ruleId: R-11.2` — row `ranged_spitter` | `capsule` + `cone` muzzle marker | base 5 | `public/assets/models/enemies/ranged_spitter.glb` | `mdl_mire_spitter` | `placeholder` |
+| `explosive_bloom` | Blastling | `explosive_enemy` | `capsule`, `ruleId: R-11.2` — row `explosive_bloom` | `sphere` (radius = capsule radius) | `idle`,`move`,`death` — no `attack` (see §3.2) | `public/assets/models/enemies/explosive_bloom.glb` | `mdl_cinderpod` | `placeholder` |
+| `treasure_imp` | Gilded Imp | `basic_enemy` | `capsule`, `ruleId: R-19.7` — the Gilded Imp record's capsule | `capsule` | base 5 | `public/assets/models/enemies/treasure_imp.glb` | `mdl_gilded_imp` | `placeholder` |
 
-² **No enemy `modelId` is fixed in the docs.** `06` §2.3 gives every archetype an `id` and a `displayName` but no `modelId`; `11` §5.7's interface requires one (`11-content-schemas.md:597`) and its only example record is `grunt_melee`/`mdl_husk` (`11-content-schemas.md:646`) — an archetype that is **not** on `06` §2.3's MVP roster. `09` §11.1 keys the GLB by **archetype id**, not by `modelId` ("a file's name equals the content id it belongs to", `09-presentation.md:565`), so the GLB path is unambiguous today and the `modelId` string is a separate, unauthored field. Recorded `TBD`, owned by `11` §5.7 / `06` §2.3, **not invented**.
+² **Enemy `modelId`s are fixed in content** (the rows above). Elites, bosses, projectiles, orbs and the portal carry no `modelId` in content, so theirs stay `TBD`, owned by `11` §5.8a/§5.9 and **not invented**. `09` §11.1 keys the GLB by **content id**, not by `modelId` ("a file's name equals the content id it belongs to", `09` §11.2), so the GLB path is unambiguous either way.
 
 Note on `grunt_melee`: it appears only as `11` §5.7's example record and as `11` §5.10's example `spawnEnemies` target, and it is **not** on `06` §2.3's roster. It is therefore **not** an MVP object in this roster. If it is intended to be one, that is a `06` roster question — recorded in Deferred rather than silently added.
 
 ### 4.3 Elites (2)
 
-Source: `01` R-11.20 (`01-core-rules.md:577`) fixing `ELITE_TYPE_COUNT_MVP = 2` and naming both types; `06` §2.3's elite table (`06-enemies-bosses.md:135-141`); `11` §5.8a's `EliteDef` interface and worked examples (`11-content-schemas.md:716,755,770`).
+Source: `01` R-11.20 fixing the MVP elite count and naming both types; `06` §2.3's elite table; `11` §5.8a's `EliteDef` interface and worked examples; the elite records' `baseArchetypeId` (`src/content/enemies/elites/`).
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
 | `elite_alpha` | Gloomlord | `elite` | `capsule`, `ruleId: R-11.2` — base archetype's row × `EliteDef.presentation.scale` | `capsule`, scaled | base archetype's | `public/assets/models/enemies/elite_alpha.glb` | `TBD` — ² | `placeholder` |
-| `elite_stormshell` | Thunderhorn | `elite` | `capsule`, `ruleId: R-11.2` — base `shellback_brute` row × `presentation.scale` | `capsule`, scaled | base archetype's | `public/assets/models/enemies/elite_stormshell.glb` | `TBD` — ² | `placeholder` |
+| `elite_stormshell` | Thunderhorn | `elite` | `capsule`, `ruleId: R-11.2` — base `tank_bulwark` row × `presentation.scale` | `capsule`, scaled | base archetype's | `public/assets/models/enemies/elite_stormshell.glb` | `TBD` — ² | `placeholder` |
 
-Two conflicts to flag rather than paper over:
+One conflict to flag rather than paper over:
 
-- **`elite_stormshell`'s base archetype is not on the MVP roster.** `11` §5.8a's worked example gives `baseEnemyDefId: "shellback_brute"` (`11-content-schemas.md:756`), but `shellback_brute` is **not** among `01` R-11.2's eight archetype rows nor `06` §2.3's roster. `06` §2.3's elite table says `elite_stormshell` is a "promotion pool, second elite type" without naming a base. Consequences: **this object's capsule cannot be resolved from an `01` row**, so its `collisionShape` is `TBD` and its `placeholderDimensions` inherit an unresolved base. Recorded as a blocker for whoever owns `06`/`11`, per `AGENTS.md` §8.
-- **`11` §5.8a already notes that the second elite's record "still needs its definition authored"** (`11-content-schemas.md:783` says the *elite* record is written as an example; `06` §2.3's note at `06-enemies-bosses.md:143` says the definition record remains). This roster therefore records the **object** as real (`R-11.20` fixes the count and the ids) and its **dimensions** as `TBD`.
+- **`elite_stormshell`'s base archetype is `tank_bulwark`** (`06` §2.3's elite table, R-11.20; `baseArchetypeId` in `src/content/enemies/elites/elite-stormshell.ts`), so its capsule resolves from `01` R-11.2's `tank_bulwark` row. `11` §5.8a's worked example names `shellback_brute`, which is on no `01` R-11.2 row; that example is `11`'s to reconcile.
 
 Also note: `R-11.20` says both elites compose as "base archetype behavior + exactly one EliteModifier" (R-11.3), and `11` §5.8a distinguishes `statMode: "promoted"` (`elite_alpha`) from `"fixed"` (`elite_stormshell`). This matters to the **placeholder**: a promoted elite hosts an arbitrary base archetype's silhouette, so one greybox cannot serve every promotion. §5.3's shared-primitive rule handles this by keying the placeholder on the **resolved base archetype** at spawn, not on `elite_alpha`.
 
-**P1.5 supersedes two placeholder rules for elites.** Each elite has its own procedural model (§12.3), keyed by its own mesh-kind lane, not by the resolved base archetype; the shared-primitive rule above no longer applies, and `elite_stormshell`'s base capsule stays `TBD` as flagged (the model is authored against the `tank_bulwark` capsule until the record resolves, §12.3).
+**P1.5 supersedes two placeholder rules for elites.** Each elite has its own procedural model (§12.3), keyed by its own mesh-kind lane, not by the resolved base archetype; the shared-primitive rule above no longer applies, and `elite_stormshell`'s model is authored against its base `tank_bulwark` capsule (§12.3).
 
 ### 4.4 Bosses (2)
 
-Source: `01` R-11.2's boss rows (`01-core-rules.md:510-511`) for the capsules and the `06` §2.3 boss table (`06-enemies-bosses.md:151-155`) for ids/display names. `09` §3.1 (`09-presentation.md:94`) and `09` §11.1 (`09-presentation.md:543`) name both.
+Source: `01` R-11.2's boss rows for the capsules and the `06` §2.3 boss table for ids/display names; the display names are the boss records' `displayName`. `09` §3.1 and `09` §11.1 name both.
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
-| `guardian_rootbeast` | Briar Duke | `boss` | `capsule`, `ruleId: R-11.2` — row `guardian_rootbeast` | `box` torso + `capsule` legs | base 5 **+** `windup`,`active`,`recovery`,`phase_break` | `public/assets/models/bosses/guardian_rootbeast.glb` | `TBD` — ² | `placeholder` |
-| `finalboss_rootheart` | Heartroot Archfiend | `boss` | `capsule`, `ruleId: R-11.2` — row `finalboss_rootheart` | as above | base 5 **+** the four boss clips | `public/assets/models/bosses/finalboss_rootheart.glb` | `TBD` — ² | `placeholder` |
+| `guardian_rootbeast` | Rootbeast | `boss` | `capsule`, `ruleId: R-11.2` — row `guardian_rootbeast` | `box` torso + `capsule` legs | base 5 **+** `windup`,`active`,`recovery`,`phase_break` | `public/assets/models/bosses/guardian_rootbeast.glb` | `TBD` — ² | `placeholder` |
+| `finalboss_rootheart` | Rootheart | `boss` | `capsule`, `ruleId: R-11.2` — row `finalboss_rootheart` | as above | base 5 **+** the four boss clips | `public/assets/models/bosses/finalboss_rootheart.glb` | `TBD` — ² | `placeholder` |
 
-**A name discrepancy, flagged not resolved.** `11` §5.9's worked example is `guardian_verdant` / "The Rootbound" with `modelId: "mdl_rootbound"` (`11-content-schemas.md:838-840`), while `01` R-11.2, `06` §2.3 and `09` §3.1/§11.1 all use `guardian_rootbeast` / "Briar Duke". **This roster uses `guardian_rootbeast`** because three documents agree on it and the fourth is an example; whether `11`'s example should be renamed is an `11` question, raised in Deferred. The same shape applies to `finalboss_rootheart`, which appears in `01`/`06`/`09` with no conflicting example.
+**A name discrepancy, flagged not resolved.** `11` §5.9's worked example is `guardian_verdant` / "The Rootbound" with `modelId: "mdl_rootbound"`, while `01` R-11.2, `06` §2.3 and `09` §3.1/§11.1 all use `guardian_rootbeast` / "Rootbeast". **This roster uses `guardian_rootbeast`** because three documents agree on it and the fourth is an example; whether `11`'s example should be renamed is an `11` question, raised in Deferred. The same shape applies to `finalboss_rootheart`, which appears in `01`/`06`/`09` with no conflicting example.
 
-**Boss arenas are not objects.** `07` §5.1's `arenaId` and `07` §2.2's `BossArenaDef` are region geometry, not a model; the boss arena's *visuals* come from the region GLB (`09` §11.1), which this roster does not enumerate.
+**Boss arenas are not objects.** `07` §5.1's `arenaId` and `07` §2.2's `BossArenaDef` are region geometry, not a model; the boss arena's *visuals* are the region's boxes drawn by `render/world` (`07` §3.1), which this roster does not enumerate.
 
 ---
 
 ### 4.5 Projectiles
 
-Source: `09` §11.1's `models/projectiles/` listing naming `fireball` and `spitter_bolt` (`09-presentation.md:544`); `06` §2.3's note that `ranged_spitter` fires "the shared `spitter_bolt` ability" (`06-enemies-bosses.md:144`); `11` §5.2's worked `cinder_bolt` ability record, which is the player's projectile and whose `deliveryKind: "projectile"` (`11-content-schemas.md:321`) is the field that makes a projectile exist.
+Source: `09` §11.1's `models/projectiles/` listing naming `spitter_bolt`; `06` §2.3's note that `ranged_spitter` fires "the shared `spitter_bolt` ability"; `11` §5.2's worked `cinder_bolt` ability record, which is the player's projectile and whose `deliveryKind: "projectile"` is the field that makes a projectile exist.
 
-**The projectile roster is not closed.** A projectile's identity is the `AbilityDef` that emits it, and `11` §5.2's ability roster is explicitly not exhausted — `09` §11.1 writes `fireball, spitter_bolt, ...` with an ellipsis, and `13` §10's stress scene uses "`fireball` at level 5" plus "one 4-projectile fan ability" and "one persistent zone ability" (`13-performance.md:409`) without naming them. Rather than invent ids, this roster records the **two named projectiles** and the **rule for the rest**.
+**Built today:** render draws every projectile with one of two recipes, `bolt_friendly` (lane 0, tinted by element) and `bolt_hostile` (lane 16) (§12.4). The per-ability objects below are the target for when a GLB lands.
+
+**The projectile roster is not closed.** A projectile's identity is the `AbilityDef` that emits it, and `11` §5.2's ability roster is explicitly not exhausted — `09` §11.1 writes `fireball, spitter_bolt, ...` with an ellipsis, and `13` §10's stress scene uses "one 4-projectile fan ability" and "one persistent zone ability" without naming them. Rather than invent ids, this roster records the **two named projectiles** and the **rule for the rest**.
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
 | `spitter_bolt` | (none stated) | `projectile` | `sphere`, `ruleId: R-2.7` — `PROJECTILE_PROBE_RADIUS_M` | `sphere` | none | `public/assets/models/projectiles/spitter_bolt.glb` | `TBD` — ² | `placeholder` |
 | `cinder_bolt` | Cinder Bolt | `projectile` | `sphere`, `ruleId: R-2.7` — `PROJECTILE_PROBE_RADIUS_M` | `sphere` | none | `public/assets/models/projectiles/cinder_bolt.glb` | `TBD` — ² | `placeholder` |
-| `fireball` | (none stated) | `projectile` | `sphere`, `ruleId: R-2.7` — `PROJECTILE_PROBE_RADIUS_M` | `sphere` | none | `public/assets/models/projectiles/fireball.glb` | `TBD` — ² | `placeholder` |
 | *(any other projectile `AbilityDef`)* | — | `projectile` | `sphere`, `ruleId: R-2.7` | `sphere` | none | `public/assets/models/projectiles/<abilityId>.glb` | `TBD` | `placeholder` |
 
 **The rule for the open set (this is the part an implementer needs):**
@@ -340,11 +343,11 @@ Source: `09` §11.1's `models/projectiles/` listing naming `fireball` and `spitt
 4. **In the MVP, all projectiles share one placeholder**: the `sphere` at `PROJECTILE_PROBE_RADIUS_M`, tinted by element (`§5.2`). `09` §3.1 already states projectiles are "emissive unlit" and `09` §11.10 groups "orbs, projectiles, particles, decals, telegraphs" as procedural unlit primitives that "often survive into the final build". A per-projectile placeholder mesh would be work with no readability gain, so the MVP does not do it.
 5. **A projectile with no distinct look is not a defect.** Per `09` §11.10, elemental tint is the readable signal; distinct geometry is optional and arrives with `status: final`.
 
-`fireball` deserves one note: it appears in `09` §11.1's folder comment, in `01` R-10.12's evolution worked example (`fireball + flame_core + fireball@5 → inferno_storm`), and in `13` §10's stress scene, but **no `AbilityDef` record for it is written in `11`**. Its id is nonetheless fixed by three usages, so the object is recorded here; its content record is `11`'s to author.
+`fireball` is not a roster object: it appears only in worked examples (`09` §11.1's folder comment, `13` §10's stress scene), and no `AbilityDef` named `fireball` exists in content (`src/content/abilities/`).
 
 ### 4.6 Orbs, heal globes, and other pickups
 
-Source: `01` R-9.2 (`ORB_RADIUS_M`, `01-core-rules.md:394`) and R-9.3 (`ELITE_HEAL_GLOBE_CHANCE`, `01-core-rules.md:396`); `09` §3.1's orb/heal-globe rows (`09-presentation.md:97-98`).
+Source: `01` R-9.2 (`ORB_RADIUS_M`) and R-9.3 (`ELITE_HEAL_GLOBE_CHANCE`); `09` §3.1's orb/heal-globe rows.
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
@@ -359,7 +362,7 @@ Source: `01` R-9.2 (`ORB_RADIUS_M`, `01-core-rules.md:394`) and R-9.3 (`ELITE_HE
 
 ### 4.7 Summons
 
-Source: `01` R-5.16 (`SUMMON_MAX_ACTIVE`, `01-core-rules.md:256`); `11` §5.2's `SummonDef` (`11-content-schemas.md:285-290`), whose `summonEnemyDefId` is typed `EnemyDefId`; `09` §3.1's summon row (`09-presentation.md:95`).
+Source: `01` R-5.16 (`SUMMON_MAX_ACTIVE`); `11` §5.2's `SummonDef`, whose `summonEnemyDefId` is typed `EnemyDefId`; `09` §3.1's summon row.
 
 **A summon is not a new mesh — it is an `EnemyDef` rendered under a player-owned faction.** `11` §5.2 types `summonEnemyDefId` as `EnemyDefId`, so a summon resolves to an existing enemy record and therefore to an **existing** GLB. Consequences this roster records rather than duplicating:
 
@@ -369,8 +372,8 @@ Source: `01` R-5.16 (`SUMMON_MAX_ACTIVE`, `01-core-rules.md:256`); `11` §5.2's 
 
 **The MVP's summon-bearing abilities, as far as the docs fix them:**
 
-- `verdant_maw` (`thornback`'s ultimate) — `04` §7.1's ultimate table (`04-abilities-upgrades.md:265`) describes it as "summons a guardian entity that taunts and cleaves for its lifetime". **`04` gives no `SummonDef.summonEnemyDefId` for it**, so the concrete summon object is `TBD`.
-- `13` §10's stress scene requires "one **summon** ability at cap 6" but does not name it (`13-performance.md:409`).
+- `verdant_maw` (`thornback`'s ultimate) — `04` §7.1's ultimate table describes it as "summons a guardian entity that taunts and cleaves for its lifetime". **`04` gives no `SummonDef.summonEnemyDefId` for it**, so the concrete summon object is `TBD`.
+- `13` §10's stress scene requires "one **summon** ability at cap 6" but does not name it.
 
 Therefore **no concrete summon object id is fixed anywhere in the docs**, and this roster records the *mechanism* (summon ⇒ an `EnemyDef` ⇒ that `EnemyDef`'s object record) rather than inventing a summon id. **This is the single largest TBD in this document** and it is a content gap (`04`/`11`), not an object-spec gap. Raised in Deferred.
 
@@ -378,24 +381,21 @@ One consequence worth stating: a summon authored as a **new** `EnemyDef` (rather
 
 ### 4.8 Props and interactives
 
-Source: `07` §2.2's `decoration[]` and `interactives[]` (`07-world-stages.md:89,90`); `07` §5.6's per-region prop counts (`07-world-stages.md:309-315`); `09` §11.1's `models/props/` listing (`09-presentation.md:546`).
+Source: the prop recipes (`render/models/recipes/objects/props.ts`) and their placement (`render/scene/props.ts`, `PROP_CONFIG`); `09` §11.1's `models/props/` listing.
 
-**Props are not individually id'd in the docs.** `07` §2.2 types `decoration: DecorationDef[]` and `interactives: InteractiveDef[]` but neither `DecorationDef` nor `InteractiveDef` is expanded with a concrete id list in `07`; `07` §5.6 gives only per-region **counts** as "authoring guidance … not rules". `09` §3.1 calls props "`RegionDef.decoration[]` … instanced per prop mesh-kind".
+**Prop kinds are recipe ids.** The region record carries no `decoration[]` or `interactives[]` (`07` §2.2); render scatters props by a position hash. The kinds are `tree_round`, `rock`, `bush`, `crystal_cluster`, `flower_pink`, `flower_gold`, `flower_white` and `grass_tuft`. The MVP has no interactive objects.
 
 | `objectId` | resolution | `class` | `collisionShape` | placeholder | `glbPath` | `status` |
 |---|---|---|---|---|---|---|
-| `<propKindId>` — **not fixed** | a `DecorationDef`'s mesh-kind, per region | `prop` | `aabb`, `ruleId: R-2.7` — from the region's own `ObstacleDef`/decoration slot | `box` | `public/assets/models/props/<propKindId>.glb` | `placeholder` |
-| `<interactiveId>` — **not fixed** | an `InteractiveDef` (`07` §2.2) | `prop` | `aabb`, `ruleId: R-2.7` | `box` | `public/assets/models/props/<interactiveId>.glb` | `placeholder` |
+| `<propKindId>` — one of the kinds above | a prop recipe (§12.4) | `prop` | none: props are render-only and have no sim volume | the recipe (§12.4) | `public/assets/models/props/<propKindId>.glb` | `placeholder` |
 
-**Recorded as TBD because the ids genuinely do not exist.** `07` §2.2's field table Note ¹ says "Interactive objects in the MVP are decorative landmarks (ruins, braziers, vista markers)" — that is a *description*, not an id list. Inventing `prop_ruin_01` here would be exactly the `AGENTS.md` §8 escalation this document must not take.
+Each prop is sized by its recipe and placed by `PROP_CONFIG`'s hash scatter (§12.4); no region data sizes it.
 
-**What an implementer does instead of waiting:** `09` §11.10 already prescribes the MVP answer — "greybox arenas built directly from the region JSON's `obstacles`/`elevation` AABBs, with a flat region-palette ground and simple instanced box props in the decoration slots". So the prop placeholder is **`box`, sized to the decoration slot's AABB**, which is a value the region JSON already carries. No new number is needed and no id needs inventing for the greybox pass; ids are needed only when a prop gets real art.
-
-**Ground, walls and boundaries are not props and are not in this roster.** `09` §11.3's budget table carries a "Ground / walls" row marked "(region mesh; budgeted so the sum stays under the ceiling)" and `07` §3.1 makes the region GLB the visual source for all of it. Region meshes are per-region, not per-object, and this roster does not enumerate them.
+**Ground, walls and boundaries are not props and are not in this roster.** `09` §11.3's budget table carries a "Ground / walls" row marked "(region mesh; budgeted so the sum stays under the ceiling)", and `render/world` draws all of it from the region's collider set (`07` §3.1). Region meshes are per-region, not per-object, and this roster does not enumerate them.
 
 ### 4.9 Portal
 
-Source: `01` R-13.4 (cited by `09` §3.1's portal row); `07` §2.2's `portalAnchors` ("exactly one for wave regions", `07-world-stages.md:84`) and `portalFxId` (`07-world-stages.md:95`); `07` §9 (`07-world-stages.md:503-533`); `09` §11.3's budget table's Portal row.
+Source: `01` R-13.4 (cited by `09` §3.1's portal row); `07` §2.2's `portalAnchors` ("exactly one for wave regions") and `portalFxId`; `07` §9; `09` §11.3's budget table's Portal row.
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
@@ -409,18 +409,18 @@ Source: `01` R-13.4 (cited by `09` §3.1's portal row); `07` §2.2's `portalAnch
 
 | Group | Objects | Ids fixed? | `modelId` fixed? | Collision resolvable? |
 |---|---:|---|---|---|
-| Player characters | 3 | yes (`01` §15) | 1 of 3 (`11` §5.1 example) | yes (`R-2.7`) |
-| Enemy archetypes | 5 | yes (`06` §2.3, `01` R-11.2) | 0 of 5 | yes (`R-11.2`) |
-| Elites | 2 | yes (`R-11.20`) | 0 of 2 | 1 of 2 (`elite_stormshell` base unresolved) |
+| Player characters | 3 | yes (`01` §15) | 3 of 3 (content) | yes (`R-2.7`) |
+| Enemy archetypes | 6 | yes (`06` §2.3, `01` R-11.2, R-19.7) | 6 of 6 (content) | yes (`R-11.2`, R-19.7) |
+| Elites | 2 | yes (`R-11.20`) | 0 of 2 | yes (`R-11.2` base rows) |
 | Bosses | 2 | yes (`01` R-11.2, `06` §2.3) | 0 of 2 | yes (`R-11.2`) |
-| Projectiles | 3 named + open set | partially (`09` §11.1) | 0 | yes (`R-2.7`) |
+| Projectiles | 2 named + open set | partially (`09` §11.1) | 0 | yes (`R-2.7`) |
 | Orbs / heal globe | 2 | derived (no content id) | 0 | partially (³) |
 | Summons | **0 concrete** | no (`04`/`11` gap) | 0 | n/a |
-| Props / interactives | **open set, 0 concrete** | no (`07` §2.2 gap) | 0 | yes (region AABB) |
+| Props | 8 recipe kinds, not counted | yes (§4.8) | 0 | n/a (render-only) |
 | Portal | 1 | yes (`09` §11.1) | 0 | yes (`R-2.7`) |
-| **Total concrete, individually-named objects** | **18** | | **1 of 18** | |
+| **Total concrete, individually-named objects** | **18** | | **9 of 18** | |
 
-**18 concrete objects**, plus two open sets (projectiles-by-ability, props-by-decoration) that resolve by rule rather than by enumeration. Eleven of those 18 carry a `TBD` on at least one field, and every one of those TBDs is listed in the Deferred section with the document that owns it.
+**18 concrete objects**, plus the projectiles-by-ability open set and the prop kinds, which resolve by rule rather than by enumeration. Nine of those 18 carry a `TBD` on at least one field, and every one of those TBDs is listed in the Deferred section with the document that owns it.
 
 ---
 
@@ -447,17 +447,17 @@ One row per placeholder. Dimensions are absolute metres. `§` refers to the reco
 | `ranged_spitter` | `capsule` + `cone` muzzle | `R-11.2` `ranged_spitter` row; cone `OBJ_MUZZLE_LEN_M` at `+Z` | `tint_enemy_ranged` | feet centre |
 | `explosive_bloom` | `sphere` | `r` = `R-11.2` `explosive_bloom` row's capsule **radius** (rationale §3.2) | `tint_enemy_explosive` | feet centre |
 | `elite_alpha` | `capsule`, scaled | resolved base archetype's capsule × `EliteDef.presentation.scale` | `tint_elite_alpha` | feet centre |
-| `elite_stormshell` | `capsule`, scaled | **`TBD`** — base archetype unresolved (§4.3) | `tint_elite_storm` | feet centre |
+| `elite_stormshell` | `capsule`, scaled | base `tank_bulwark`'s capsule × `EliteDef.presentation.scale` (§4.3) | `tint_elite_storm` | feet centre |
 | `guardian_rootbeast` | `box` torso + `capsule` legs | `R-11.2` `guardian_rootbeast` row | `tint_boss_guardian` | feet centre |
 | `finalboss_rootheart` | `box` torso + `capsule` legs | `R-11.2` `finalboss_rootheart` row | `tint_boss_final` | feet centre |
 | any `projectile` ability | `sphere` | `r PROJECTILE_PROBE_RADIUS_M` (`R-2.7`) | by element (§5.2) | centre (pivot = feet centre collapses to centre for a sphere) |
 | `xp_orb` | `sphere` | `r ORB_RADIUS_M` (`R-9.2`) | `tint_orb_xp` | centre |
 | `heal_globe` | `sphere` | `r ORB_RADIUS_M` (see §4.6 note ³) | `tint_orb_heal` | centre |
 | any `summon` | the base `EnemyDef`'s placeholder | that record's | that record's tint | feet centre |
-| any `prop` / `interactive` | `box` | the decoration slot's AABB (`07` §2.2) | region palette | slot's ground centre |
+| any `prop` | `box` | the prop recipe's size (§12.4) | region palette | ground centre |
 | `portal` | `cylinder` + `quad` face | `r OBJ_PORTAL_RADIUS_M` × `h OBJ_PORTAL_HEIGHT_M` (both *new*) | `tint_portal` | ground centre |
 
-**New tunables in this table:** `OBJ_PLAYER_W_M`, `OBJ_PLAYER_D_M`, `OBJ_PLAYER_H_M`, `OBJ_PLAYER_MARKER_M`, `OBJ_MUZZLE_LEN_M`, `OBJ_PORTAL_RADIUS_M`, `OBJ_PORTAL_HEIGHT_M`. All are *new (this document)* and listed in Deferred.
+**New tunables in this table:** `OBJ_PLAYER_W_M`, `OBJ_PLAYER_D_M`, `OBJ_PLAYER_H_M`, `OBJ_PLAYER_MARKER_M`, `OBJ_MUZZLE_LEN_M`, `OBJ_PORTAL_RADIUS_M`, `OBJ_PORTAL_HEIGHT_M`. All are *new (this document)* and listed in Deferred. Only `OBJ_PORTAL_RADIUS_M` has a code constant (`render/models/recipes/objects/portal.ts`); the rest size the greybox sheet, which §12's recipes supersede.
 
 **Every other number in this table is a citation, never a value.** The enemy, elite and boss rows deliberately print **no metres at all** — they name the `R-11.2` row instead. Printing the capsule here would duplicate `01` and let the two drift (§2.3 no-drift rule). **Read the capsule from `01` R-11.2; read the mesh target from §3.2's derivation.**
 
@@ -472,7 +472,7 @@ One row per placeholder. Dimensions are absolute metres. `§` refers to the reco
 
 This is the **one rule this document adds to the placeholder strategy**, and it is a one-line separation of two states that `09` §11.9/§11.10 describe adjacently but never contrast. Recorded in Deferred for `09` to adopt if the owner prefers it owned there.
 
-The palette tokens (`tint_enemy_basic`, `tint_elite_storm`, …) follow the shape of the tokens `11` already uses (`tint_ember` in `11` §5.8's example at `11-content-schemas.md:694`, `tint_storm`/`tint_alpha` in `11` §5.8a's examples at `11-content-schemas.md:761,776`). **Only those three are defined in the docs**; the rest of the names in §5.1 are this document's proposal and are marked as such — the **palette owner is `09` §10** (art direction), and this document does not own a colour value.
+The palette tokens (`tint_enemy_basic`, `tint_elite_storm`, …) follow the shape of the tokens `11` already uses (`tint_ember` in `11` §5.8's example, `tint_storm`/`tint_alpha` in `11` §5.8a's examples). The names in §5.1 are this document's greybox proposal; the shipped palette tokens are `09` §10.8's (`render/models/palette.ts`, Deferred `D-18`), and this document does not own a colour value.
 
 ### 5.3 What "workable for testing" means, concretely
 
@@ -497,6 +497,8 @@ Per `AGENTS.md` §5 (no fake functionality) and `09` §11.10's own honesty requi
 ---
 
 ## 6. The swap contract
+
+**Not built.** No GLB has been imported; this section applies when the first one is.
 
 This is the owner's stated goal made mechanical: **a placeholder is replaced by a real model with no code change.** The mechanism is that everything the code reads is frozen at intake, and everything an artist wants to change is outside the code's view.
 
@@ -612,7 +614,9 @@ The things the owner's brief asked for are therefore answered **in `09`**, and t
 
 ### 7.4 The intake gate — IV-1…IV-15
 
-**This is the definition site for the `IV-*` ids**, and it is the correction of a real two-document hole: `11` §5.18.4 cites `16` **IV-1**, **IV-2**, **IV-5**, **IV-10** and **IV-12** by number, and `16` §8.2 cites **IV-6** — but until now this document defined only **IV-14**/**IV-15** (§7.2) and named IV-1…IV-13 nowhere. `11` §5.18.1(4) asserts that "the rejection gate IV-1…IV-13 — is **`16` §7.3/§7.4**" and that "`16` §7.4 already names the rules". That assertion was false on disk. It is now true.
+**Not built.** No intake tooling exists; the gate applies when the first GLB is imported.
+
+**This is the definition site for the `IV-*` ids**: `11` §5.18.4 cites `16` **IV-1**, **IV-2**, **IV-5**, **IV-10** and **IV-12** by number, `16` §8.2 cites **IV-6**, and §7.2 defines **IV-14**/**IV-15**.
 
 **The ownership split:**
 
@@ -682,20 +686,20 @@ The upper half is `09`'s and is cited. The per-object gate in the middle (**IV-1
 | Class (§2.2) | Objects in §4 | `09` §11.3 row used |
 |---|---:|---|
 | `player` | 3 | Player |
-| `basic_enemy` | 2 (`basic_crawler`, `fast_skitter`) | Basic enemy |
+| `basic_enemy` | 3 (`basic_crawler`, `fast_skitter`, `treasure_imp`) | Basic enemy |
 | `tank_enemy` | 1 (`tank_bulwark`) | Tank enemy |
 | `ranged_enemy` | 1 (`ranged_spitter`) | Ranged enemy |
 | `explosive_enemy` | 1 (`explosive_bloom`) | Explosive enemy |
 | `elite` | 2 | Elite |
 | `boss` | 2 | Boss |
-| `projectile` | 3 named + open set | Projectile |
+| `projectile` | 2 named + open set | Projectile |
 | `orb` | 2 | XP orb / heal globe |
 | `summon` | 0 concrete | Summon |
-| `prop` | open set | Prop (decoration) |
+| `prop` | 8 recipe kinds, not counted | Prop (decoration) |
 | `portal` | 1 | Portal |
 | **Named, individually-id'd objects** | **18** | |
 
-**`basic_enemy` has two objects, not three.** §4.2 has exactly **two** `basic_enemy` rows — `basic_crawler` and `fast_skitter`; `tank_bulwark`, `ranged_spitter` and `explosive_bloom` are their own classes and have their own rows here. The club of five is `09` §11.3's *enemy* budget family, not one class, and §4.10 above already prints "Enemy archetypes | **5**". **Sum check:** 3 + 2 + 1 + 1 + 1 + 2 + 2 + 3 + 2 + 0 + 1 = **18**, which is the total §4.10 and §8.3 both state. The open sets (projectiles-by-ability, props-by-decoration) are not counted as objects because they resolve by rule rather than by enumeration (§4.5, §4.8).
+**`basic_enemy` has three objects.** §4.2 has exactly **three** `basic_enemy` rows — `basic_crawler`, `fast_skitter` and `treasure_imp`; `tank_bulwark`, `ranged_spitter` and `explosive_bloom` are their own classes and have their own rows here. The club of six is `09` §11.3's *enemy* budget family, not one class, and §4.10 above prints "Enemy archetypes | **6**". **Sum check:** 3 + 3 + 1 + 1 + 1 + 2 + 2 + 2 + 2 + 0 + 1 = **18**, which is the total §4.10 and §8.3 both state. The projectiles-by-ability open set and the prop kinds are not counted as objects because they resolve by rule rather than by enumeration (§4.5, §4.8).
 
 **Every object in §4 lands on an existing `09` §11.3 row. No object in this roster requires a new budget row.** That is the reconciliation this document owes: it introduces no class that `09` §11.3 has not already budgeted, and therefore adds **no new term** to whatever arithmetic `09` §11.3 already performed against `13` §7.2.
 
@@ -770,16 +774,16 @@ One line each. Items marked `[DEFAULT]` used a default inline; the rest are gaps
 6. **`D-6` — whether §2.4's table becomes a build-time JSON.** §2.4 recommends **no** runtime registry entry. **Needs `10`/`11` to confirm** if an `objectSpecs/` content file is wanted; a runtime read would create a second source of truth for `glbPath`.
 7. **`D-7` — the FBX/import toolchain.** `09` §11.4.4's tool choice, deferred to `09`'s own Deferred item 10; this document raises no second item. Recorded here because `11` §5.18 cites `D-7` for it.
 8. **`D-8` — `OBJ_MUZZLE_LEN_M`.** §5.1 — the ranged placeholder's facing muzzle. **New (this document)**; exists only so a ranged unit's forward is readable in greybox.
-9. **`D-9` — no enemy `modelId` is fixed.** §4.2 note ² — `11` §5.7 requires the field, `06` §2.3 supplies no value, and `11`'s only example (`mdl_husk`) is a non-MVP archetype. **Needs `11`/`06` to author five keys.** Not invented here. *(Cited by `11` §5.18 for `basic_crawler.modelId: "TBD"`.)*
-10. **`D-10` — no `modelId` for `aquafin`, `thornback`, either elite, either boss, any projectile, orb or prop.** Same shape as `D-9`, across `11` §5.1/§5.7/§5.8a/§5.9. **Needs `11` to author.** The `objectId`s are fixed; the keys are not.
-11. **`D-11` — `elite_stormshell`'s base archetype is unresolvable.** §4.3 — `11` §5.8a's example names `shellback_brute`, which is on **no** `01` R-11.2 row and **no** `06` §2.3 roster entry, so this object's capsule and placeholder dimensions cannot be derived. **Needs `06`/`11` to name a real base archetype.** Blocks §5.1's row for this object.
+9. **`D-9` — RESOLVED: enemy `modelId`s.** §4.2 — every enemy record carries `presentation.modelId` in content (`src/content/enemies/<id>.ts`), and §4.2 prints them. *(Cited by `11` §5.18 for `basic_crawler.modelId`.)*
+10. **`D-10` — no `modelId` for either elite, either boss, any projectile, orb, prop or the portal.** The creatures' keys are fixed in content (§4.1). The rest carry no `modelId` in content, across `11` §5.8a/§5.9. **Needs `11` to author.** The `objectId`s are fixed; the keys are not.
+11. **`D-11` — RESOLVED: `elite_stormshell`'s base archetype is `tank_bulwark`.** §4.3 — `06` §2.3 and R-11.20 name it, and the record's `baseArchetypeId` carries it. `11` §5.8a's example still names `shellback_brute`; that is `11`'s example to reconcile.
 12. **`D-12` — no concrete summon object exists.** §4.7 — `04` §7.1's `verdant_maw` describes a summon but gives no `SummonDef.summonEnemyDefId`; `13` §10 needs a summon ability but names none. **Needs `04`/`11` to author the summon's `EnemyDef`.** The mechanism is specified; the object is not.
-13. **`D-13` — prop and interactive ids do not exist.** §4.8 — `07` §2.2 types `DecorationDef`/`InteractiveDef` but expands neither into a concrete id list; `07` §5.6 gives counts only. **Needs `07` to author the prop kinds.** The greybox pass needs no ids (the region AABB supplies the box); real prop art does.
-14. **`D-16` — `guardian_rootbeast` vs `guardian_verdant`.** §4.4 — `01`/`06`/`09` say `guardian_rootbeast`/Briar Duke; `11` §5.9's example says `guardian_verdant`/"The Rootbound" with `mdl_rootbound`. This roster follows the three-document majority. **Needs `11` to reconcile its example.** Not resolved here.
+13. **`D-13` — RESOLVED: prop ids.** §4.8 — the prop kinds are the recipe ids in `render/models/recipes/objects/props.ts`. The MVP has no interactive objects and the region record has no field for them (`07` §2.2).
+14. **`D-16` — `guardian_rootbeast` vs `guardian_verdant`.** §4.4 — `01`/`06`/`09` say `guardian_rootbeast`/Rootbeast; `11` §5.9's example says `guardian_verdant`/"The Rootbound" with `mdl_rootbound`. This roster follows the three-document majority. **Needs `11` to reconcile its example.** Not resolved here.
 15. **`D-17` — `grunt_melee` is off-roster.** §4.2 — it appears as `11` §5.7's and §5.10's example but is absent from `06` §2.3's MVP roster. **Needs `06` to state whether it is an MVP archetype.** If yes it gains an object record with no further decision.
 16. **`D-14` — the orb entity's collision primitive.** §4.6 note ³ — `R-2.7` says pickups are AABB; `R-9.2` says orbs have "sphere radius `ORB_RADIUS_M`". **Resolved in favour of `R-2.7`**: the entity is `AABB`, the collection test is `R-9.2`'s radius test, and `03` §5 corroborates both. **What remains open is narrow:** whether `R-2.7`'s one-word "pickups" was intended to cover orb entities or only static props, and whether the AABB's extent is `2 × ORB_RADIUS_M` on each axis. **Needs an `01` clarification** of that; the shape decision is no longer in doubt.
 17. **`D-15` — `heal_globe`'s size.** §4.6 — `R-9.3` fixes its drop chance and heal amount but no radius; the collection test borrows `ORB_RADIUS_M`. **Needs an `01` value** if it should differ. `[DEFAULT]` `ORB_RADIUS_M`.
-18. **`D-18` — the tint token list.** §5.2 — only `tint_ember`, `tint_storm`, `tint_alpha` exist in the docs (`11` §5.8/§5.8a's examples). The remaining §5.1 tokens are this document's proposal; the **palette is owned by `09` §10**. **Needs `09` to define the token set**, or to ratify these names.
+18. **`D-18` — RESOLVED: the tint token list.** §5.2 — the palette tokens are `09` §10.8's (`render/models/palette.ts`). The §5.1 greybox tints apply only to an object without a recipe.
 19. **`D-19` — the placeholder/failure tint separation.** §5.2 — this document holds that a working greybox must **not** use `09` §11.9's warning colour, so a healthy prototype is not mistaken for a failed load. **Needs `09` to adopt**, or to state its own rule.
 20. **`D-20` — the explosive/summon clip narrowing is a requested `09` §11.3 amendment.** §3.2 — this document's per-class defaults drop `attack` for `explosive_enemy` and `hit` for `summon`, but `09` §11.3's animation-naming row mandates `idle, move, attack, hit, death` with **no class exemption**, and §2.3 makes `requiredClips` a **derived** field. §2.3 also says only `09` may change that contract. **This is therefore a hand-off to `09`, not a change this document may make silently.** The requested amendment is: exempt `explosive_enemy` from `attack` (its fuse is a telegraph, `09` §8, and `R-11.10` makes the body itself the detonation — there is no melee swing to animate) and exempt `summon` from `hit` (`R-5.16` summons are short-lived and need no hit reaction). Until `09` rules, §3.2's rows stand as *this document's requested defaults* and intake (IV-4/IV-5) enforces §3.2 — a divergence from `09` §11.3 that is **labelled here rather than hidden**. If `09` declines, §3.2's two rows are corrected to the full five-clip set and `D-20` closes with that outcome.
 21. **`D-21` — `OBJ_PORTAL_RADIUS_M`, `OBJ_PORTAL_HEIGHT_M`.** §4.9/§5.1 — **no doc fixes the portal's size** (`R-13.4` governs spawn/activation, `07` §9.2 placement, `07` §9.4 the charge visual). The only objects in this roster with **no upstream owner** for their dimensions. **New (this document)**, proposed `[DEFAULT]`.
@@ -825,7 +829,7 @@ The model set for the look of `09` §10.7. Each recipe builds one merged geometr
 
 ### 12.1 Mesh-kind lanes
 
-Lane values live in `core/contracts/mesh-kind` and are extended by appending: 0–6 keep their meaning (`MESH_KIND` today), 7–16 are new.
+Lane values are `MESH_KIND` in `core/contracts/mesh-kind` and are extended by appending, never renumbered.
 
 | Lane | Constant | Model (`objectId`) |
 |---|---|---|
@@ -847,7 +851,7 @@ Lane values live in `core/contracts/mesh-kind` and are extended by appending: 0�
 | 15 | `PLAYER_THORNBACK` | `thornback` |
 | 16 | `PROJECTILE_HOSTILE` | `bolt_hostile` |
 
-The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the player's from the chosen creature, and a boss's from its `BossDef`. Today every enemy archetype shares lane 1; P1.5 gives each its own.
+The sim maps an enemy by its `EnemyDef` id, a boss by its `BossDef` id and the player by its creature's ultimate ability id (`LANE_BY_ENEMY_ID`, `LANE_BY_BOSS_ID`, `LANE_BY_CREATURE_ULTIMATE_ID` in `sim/snapshot/mesh-kind-lanes.ts`).
 
 ### 12.2 Creatures (3 familiars)
 
@@ -1004,7 +1008,7 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 
 **`elite_alpha` — Gloomlord.** A Gloomimp grown regal: the same silhouette class scaled by the elite record's `presentation.scale` (`11` §5.8a), plus a crown. `anim`: bobHz 1.2, squash 0.8, cyclesPerM 0.45, lean 0.7, waddle 1.1. Parts: the `basic_crawler` parts, and a crown ring (torus 0.80, 0.16, 0.80 at 0, 0.98, 0, tilted 90° about X) with three cones (0.12, 0.24, 0.12 at (0, 1.06, 0.30) and (±0.30, 1.05, 0)), shoulder pads (sphere 0.42, 0.30, 0.42 at ±0.55, 0.52, 0), all `elite_gold`. The Gloomimp parts include its fangs and belly; the Gloomlord adds a cape (wedge 0.90, 0.50, 0.08 at 0, 0.42, −0.50, `demon_tank`) and a crown gem (octahedron 0.12 at 0, 0.98, 0.42, `demon_glow`).
 
-**`elite_stormshell` — Thunderhorn.** A shelled demon crowned with lightning. The base capsule is unresolved (§4.3); until the record gives one the model is authored against the `tank_bulwark` capsule. `anim`: bobHz 0.9, squash 0.6, cyclesPerM 0.4, lean 0.5, waddle 1.3.
+**`elite_stormshell` — Thunderhorn.** A shelled demon crowned with lightning. Its base is `tank_bulwark` (§4.3), so the model is authored against that capsule. `anim`: bobHz 0.9, squash 0.6, cyclesPerM 0.4, lean 0.5, waddle 1.3.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -1020,7 +1024,7 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | tail | cone, tilted −70° about X | 0.18, 0.36, 0.18 | 0, 0.24, −0.62 | `stone` |
 | tail bolt | octahedron | 0.12, 0.18, 0.12 | 0, 0.30, −0.86 | `lightning` |
 
-**`guardian_rootbeast` — Briar Duke** (a thorned forest fiend). Outline `boss`. `anim`: bobHz 0.6, squash 0.4, cyclesPerM 0.25, lean 0.3, waddle 1.2. The renderer tints the instance by `bosses[].phase` (`09` §3.1), so no phase mesh exists.
+**`guardian_rootbeast` — Rootbeast** (a thorned forest fiend). Outline `boss`. `anim`: bobHz 0.6, squash 0.4, cyclesPerM 0.25, lean 0.3, waddle 1.2. The renderer tints the instance by `bosses[].phase` (`09` §3.1), so no phase mesh exists.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -1043,7 +1047,7 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | tail *(spike, detail)* | cone, tilted −60° about X | 0.12, 0.30, 0.12 | 0, 0.22, −0.50 | `boss_main` |
 | roses ×4 *(detail)* | octahedron | 0.08, 0.06, 0.08 | (±0.42, 0.30, 0.25), (±0.30, 0.30, −0.36) | `flower_pink` |
 
-**`finalboss_rootheart` — Heartroot Archfiend** (a crowned archfiend around a glowing root-heart). Outline `boss`. `anim`: bobHz 0.5, squash 0.3, cyclesPerM 0.22, lean 0.25, waddle 1.0.
+**`finalboss_rootheart` — Rootheart** (a crowned archfiend around a glowing root-heart). Outline `boss`. `anim`: bobHz 0.5, squash 0.3, cyclesPerM 0.22, lean 0.25, waddle 1.0.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -1079,13 +1083,13 @@ Pickups and projectiles are unlit with no outline (`09` §10.9). Sizes are fract
 
 `portal`: a torus ring of radius `OBJ_PORTAL_RADIUS_M`, a base cylinder, two crystal pillars (octahedra) beside it, and a face disc scaled by the charge fraction (`07` §9.4); tokens `sanctum_light`, `stone`, `sanctum_mid`, face `sky_horizon`. Outlined, an individual mesh (`09` §3.1).
 
-Props (instanced per kind, each fitting its decoration slot's AABB `(sx, sy, sz)`, `07` §2.2): **round tree** (trunk cylinder `0.2sx, 0.5sy` in `bark`; two crown spheres `0.9sx, 0.5sy` at `0.6sy` and `0.8sy` in `leaf_light` and `leaf_dark`); **rock** (icosahedron `sx, 0.8sy, sz`, `stone`); **bush** (three spheres of `0.6sx` in `leaf_light` and `leaf_dark`); **crystal cluster** for region 3 (three octahedra in `sanctum_light`); **flower dot** (a sphere `0.3sx` in a `flower_*` token); **grass tuft** (three crossed wedges in `grass_mid`). Outlined except tufts and flowers.
+Props (instanced per kind, each sized by its recipe's extents `(sx, sy, sz)` and placed by `PROP_CONFIG`'s hash scatter, `render/scene/props.ts`): **round tree** (trunk cylinder `0.2sx, 0.5sy` in `bark`; two crown spheres `0.9sx, 0.5sy` at `0.6sy` and `0.8sy` in `leaf_light` and `leaf_dark`); **rock** (icosahedron `sx, 0.8sy, sz`, `stone`); **bush** (three spheres of `0.6sx` in `leaf_light` and `leaf_dark`); **crystal cluster** for region 3 (three octahedra in `sanctum_light`); **flower dot** (`flower_pink`, `flower_gold`, `flower_white`: a sphere `0.3sx` in the matching `flower_*` token); **grass tuft** (three crossed wedges in `grass_mid`). Outlined except tufts and flowers.
 
 Ground and sky are `09` §10.9, not recipes.
 
 ### 12.5 Event and telegraph visuals
 
-The star telegraph's ground circle and falling star mesh (`flower_gold` octahedron with a white core) are render effects bound to `TelegraphStarted` (`09` §6.4), not mesh-kinds. The blessing ring is a flat torus in `flower_gold` that follows the player.
+Built: the Star Fall ground circle, drawn by `render/world/decals.ts` from the snapshot's `telegraphs` rows, not a mesh-kind. **Not built:** the falling star mesh (`flower_gold` octahedron with a white core) and the blessing ring (a flat torus in `flower_gold` that follows the player).
 
 ### 12.6 What §12 deliberately does not do
 

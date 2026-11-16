@@ -4,8 +4,8 @@ This guide gets a human developer from a fresh clone to a change that can land. 
 purpose and links to the documents that own each rule. The full operating manual, written for
 agent sessions but binding on every change, is [`AGENTS.md`](AGENTS.md).
 
-Before your first change, read [`docs/STATUS.md`](docs/STATUS.md): the game is not playable yet,
-and STATUS says what works, what does not and which questions are open.
+Before your first change, read [`docs/STATUS.md`](docs/STATUS.md): the game is playable from the
+production build, and STATUS says what works, what does not and which questions are open.
 
 ## Setup
 
@@ -56,14 +56,14 @@ If you would rather not install Node and Chromium on the host, [`docker-compose.
 builds everything from [`Dockerfile`](Dockerfile). The **Docker** section of
 [`README.md`](README.md#docker) is the reference; the short version:
 
-| Task                       | Command                                   |
-| -------------------------- | ----------------------------------------- |
-| Build the images           | `docker compose build`                    |
-| Dev server, hot reload     | `docker compose up dev`                   |
-| Serve the production build | `docker compose up preview`               |
-| The CI `check` job         | `docker compose run --rm --build check`   |
-| The CI `browser` job       | `docker compose run --rm --build browser` |
-| Stop                       | `docker compose down`                     |
+| Task                          | Command                                   |
+| ----------------------------- | ----------------------------------------- |
+| Build the images              | `docker compose build`                    |
+| Dev server, hot reload        | `docker compose up dev`                   |
+| Serve the production build    | `docker compose up preview`               |
+| The CI `static` + `unit` jobs | `docker compose run --rm --build check`   |
+| The CI `browser` job          | `docker compose run --rm --build browser` |
+| Stop                          | `docker compose down`                     |
 
 The `dev` and `preview` services use host networking and listen on `127.0.0.1` unless you set
 `HORDEN_HOST=0.0.0.0`. Read the README section before exposing them.
