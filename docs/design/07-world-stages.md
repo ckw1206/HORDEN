@@ -20,14 +20,14 @@ The MVP builds **ONE polished map containing THREE connected encounter regions**
 - One shared arena footprint (`ARENA_EXTENT_MAIN`, `R-2.3`) rebuilt per region with a different obstacle/hazard set, plus one smaller boss arena (`ARENA_EXTENT_BOSS`, `R-2.3`) for the final region.
 - Survival mode (`R-1.12`) reuses `map_verdant_wilds` region 1's arena as a single endless arena (§7.4).
 
-**The other regions named in the init brief are NOT designed here.** `Ashen Highlands`, `Frozen Expanse`, `Voidlands`, and `Celestial Realm` (init brief §11.2) are the long-term plan. They appear only as placeholder rows in §1.2 so their names are reserved and nobody builds them during the MVP. No arena, hazard, enemy, or lighting design for them exists in this document.
+**The other regions named in the init brief are NOT designed here.** `Frozen Expanse`, `Voidlands`, and `Celestial Realm` (init brief §11.2) are the long-term plan. `Ashen Highlands` has since been built as a second map (`07b-ashen-highlands.md`, `R-26.*`, D-500). The others appear only as placeholder rows in §1.2 so their names are reserved and nobody builds them during the MVP. No arena, hazard, enemy, or lighting design for them exists in this document.
 
-### 1.2 Placeholder region table (long-term plan — do not build)
+### 1.2 Region table (Verdant Wilds and Ashen Highlands built; the rest long-term plan — do not build)
 
 | Brief region | Status | Owning doc when built | MVP footprint here |
 |---|---|---|---|
 | Verdant Wilds | **MVP**, `map_verdant_wilds` | this document | full design (§8) |
-| Ashen Highlands | post-MVP | future `07b-ashen-highlands.md` | placeholder row only |
+| Ashen Highlands | **built**, `map_ashen_highlands` | `07b-ashen-highlands.md` | full design there; Verdant stays the default (`R-26.1`) |
 | Frozen Expanse | post-MVP | future `07c-frozen-expanse.md` | placeholder row only |
 | Voidlands | post-MVP | future `07d-voidlands.md` | placeholder row only |
 | Celestial Realm | post-MVP | future `07e-celestial-realm.md` | placeholder row only |
@@ -732,6 +732,7 @@ Each in-scope R-ID → the section of this document that implements it → the m
 | `R-13.8` (hazards by region) | §6.6, §7 | `content` `hazards` |
 | `R-14.3` (pause matrix alignment) | §8.3 | `sim/session` |
 | `R-18.12` (orbs at transition) | §9.6 | `sim/stage/transition.ts` |
+| `R-26.1`–`R-26.5` (the second map) | `07b` | `content/maps/ashen_highlands`; `content/maps/index.ts` |
 
 R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and only cited here (not implemented in 07): `R-1.7`/`R-11.16`/`R-11.17` (enemy budget, `06`), `R-12.*` boss scripts (`06`), `R-5.*` combat (`03`), `R-9.*` XP/level (`05`), `R-15.*` economy (`05`), `R-16.*` determinism (`02`).
 
@@ -765,4 +766,4 @@ R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and
 7. **Decorative interactives that mutate run state (§2.3).** The MVP's interactives are pure landmarks. Any future interactive object with a gameplay effect (a lever, a shrine) must become gameplay-authoritative and cite a rule; none exists in the MVP. Deferred.
 8. **Per-region camera biases (§2.2; the record has no `cameraBiases` field).** Only `R-4.6`'s boss framing is defined. Region-specific camera hints (e.g. opening a vista on entry) are undecided and default to none. Deferred.
 9. **Region name localisation and final naming pass.** `region_verdant_outer`, `region_verdant_deep`, `region_rootheart_sanctum` are original MVP names fixed by `R-13.1`; the display strings ("the outer reaches", "the deeper grove") are placeholders for a naming pass. Deferred to a content/localisation decision.
-10. **The remaining brief regions and a larger arena.** Building Ashen Highlands, Frozen Expanse, Voidlands or Celestial Realm (init brief §11.2) as playable stages moves existing rulebook values: `R-1.4` (`REGION_COUNT_CLASSIC`) and `R-13.1`'s region list for any extra Classic stage, `R-1.12` for a second Survival arena, `R-2.6` for a slippery or hostile surface (item 6), and `R-12` for each region's Guardian. A larger floor moves `R-2.3`'s `ARENA_EXTENT_MAIN`. None of these is built; the regions stay §1.2 placeholders until the owner moves those rules. Deferred.
+10. **The remaining brief regions and a larger arena.** Ashen Highlands is built as a second three-region map that moves no rulebook value (`07b-ashen-highlands.md`, `R-26.*`, D-500): its own regions, enemy columns drawn from `R-11.16` and the two existing Guardians. Building Frozen Expanse, Voidlands or Celestial Realm (init brief §11.2) as playable stages is not designed. A map of a different region count moves `R-1.4` (`REGION_COUNT_CLASSIC`); a second Survival arena moves `R-1.12`; a slippery or hostile surface moves `R-2.6` (item 6); a new Guardian moves `R-12`; a larger floor moves `R-2.3`'s `ARENA_EXTENT_MAIN`. Those stay §1.2 placeholders until the owner moves those rules. Deferred.

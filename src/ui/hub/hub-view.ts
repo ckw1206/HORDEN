@@ -6,7 +6,7 @@
 
 import { ABILITY_DEFS, type AbilityDef } from "@/content/abilities";
 import type { CharacterDef } from "@/content/creatures";
-import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
+import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import { UNLOCK_DEFS, type UnlockDef } from "@/content/meta";
 import { pickLocalized, type Locale } from "../root/kit";
 
@@ -103,9 +103,14 @@ export function buildCreatureCards(
   });
 }
 
-/** The display names of the single map's regions, in route order (`R-13.1`, `08` §5.3). */
-export function regionNames(locale: Locale = "en-US"): readonly string[] {
-  return VERDANT_REGIONS.map((region) =>
-    pickLocalized(locale, region.displayName, region.nameZhHant),
-  );
+/** The display names of a map's regions, in route order (`R-13.1`, `R-26.1`, `08` §5.3). */
+export function regionNames(
+  locale: Locale = "en-US",
+  mapId: string = DEFAULT_MAP_ID,
+): readonly string[] {
+  const map = requireMap(mapId);
+  return map.regionOrder.map((id) => {
+    const region = map.regions.get(id)!;
+    return pickLocalized(locale, region.displayName, region.nameZhHant);
+  });
 }

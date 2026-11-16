@@ -31,7 +31,7 @@
  * once below with the reasoning (`AGENTS.md` §8: smallest reversible option).
  */
 
-import type { Aabb, ColliderEntry, ColliderSet, RegionDef, VerdantRegionId } from "./types";
+import type { Aabb, ColliderEntry, ColliderSet, RegionDef, RegionKey } from "./types";
 
 /**
  * The thickness of an authored boundary wall, in metres.
@@ -195,6 +195,6 @@ export function assertColliderSetMatches(region: RegionDef, loaded: ColliderSet)
 }
 
 /** The region id a collider set belongs to (`07` §3.1 point 3's file name). */
-export function colliderFileName(regionId: VerdantRegionId): string {
+export function colliderFileName(regionId: RegionKey): string {
   return `colliders/${regionId}.colliders.json`;
 }

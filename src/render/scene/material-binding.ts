@@ -4,7 +4,7 @@
  * this file is the one place the run renderer picks them by id.
  */
 
-import type { VerdantRegionId } from "@/content/maps/verdant_wilds";
+import type { RegionKey } from "@/content/maps/verdant_wilds";
 import type { MaterialId } from "@/render/materials";
 import type { LaneClass } from "@/render/models";
 
@@ -17,10 +17,13 @@ export const LANE_MATERIAL: Readonly<Record<LaneClass, MaterialId>> = {
 };
 
 /** The floor material of each region (`09` §10.9: one ground look per region). */
-export const REGION_TERRAIN: Readonly<Record<VerdantRegionId, MaterialId>> = {
+export const REGION_TERRAIN: Readonly<Record<RegionKey, MaterialId>> = {
   region_verdant_outer: "terrain.meadow",
   region_verdant_deep: "terrain.grove",
   region_rootheart_sanctum: "terrain.sanctum",
+  region_ashen_foothills: "terrain.ashfield",
+  region_ashen_caldera: "terrain.basalt",
+  region_cinder_throne: "terrain.cinder",
 };
 
 /** The material of the region's box set (platforms, ramps, obstacles, walls) and portal. */

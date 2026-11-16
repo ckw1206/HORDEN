@@ -269,6 +269,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       creatureId: true,
       difficulty: true,
       challengeId: true,
+      mapId: true,
     };
     const port: Record<keyof HubPort, true> = {
       readProfile: true,
@@ -277,7 +278,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       purchaseUpgrade: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      5, 8, 4, 4,
+      5, 8, 5, 4,
     ]);
   });
 

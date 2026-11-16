@@ -6,7 +6,7 @@
  */
 
 import { PORTAL_ACTIVATION_RADIUS_M } from "@/content/hazards";
-import type { VerdantRegionId } from "@/content/maps/verdant_wilds";
+import type { RegionKey } from "@/content/maps/verdant_wilds";
 import type { PaletteToken } from "@/render/models";
 
 /** A region's three ground tokens, dark to light (`09` §10.8, §10.9). */
@@ -32,7 +32,7 @@ export interface RegionLook {
 }
 
 /** Region 1 `grass_*`, region 2 `grove_*`, region 3 `sanctum_*` (`09` §10.9). */
-export const REGION_LOOKS: Readonly<Record<VerdantRegionId, RegionLook>> = {
+export const REGION_LOOKS: Readonly<Record<RegionKey, RegionLook>> = {
   region_verdant_outer: {
     ground: { dark: "grass_dark", mid: "grass_mid", light: "grass_light" },
     platformTop: "grass_light",
@@ -56,6 +56,30 @@ export const REGION_LOOKS: Readonly<Record<VerdantRegionId, RegionLook>> = {
     rampTop: "path_sand",
     obstacle: "stone",
     wall: "sanctum_dark",
+  }, // Ashen Highlands (`07b` §6): ash, basalt, cinder.
+  region_ashen_foothills: {
+    ground: { dark: "ash_dark", mid: "ash_mid", light: "ash_light" },
+    platformTop: "ash_light",
+    platformSide: "ash_dark",
+    rampTop: "path_sand",
+    obstacle: "stone",
+    wall: "ash_dark",
+  },
+  region_ashen_caldera: {
+    ground: { dark: "basalt_dark", mid: "basalt_mid", light: "basalt_light" },
+    platformTop: "basalt_light",
+    platformSide: "basalt_dark",
+    rampTop: "path_sand",
+    obstacle: "stone",
+    wall: "basalt_dark",
+  },
+  region_cinder_throne: {
+    ground: { dark: "cinder_dark", mid: "cinder_mid", light: "cinder_light" },
+    platformTop: "cinder_light",
+    platformSide: "cinder_dark",
+    rampTop: "path_sand",
+    obstacle: "stone",
+    wall: "cinder_dark",
   },
 };
 

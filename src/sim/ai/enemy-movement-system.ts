@@ -54,7 +54,7 @@ import { idx, NULL_HANDLE } from "@/core/ecs";
 import type { Vec3 } from "@/core/math";
 import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
-import { loadRegion } from "@/content/maps/verdant_wilds";
+import { loadRegion } from "@/content/maps";
 import type { Sim } from "../bootstrap";
 import { isActive, type HealthRecord, type StatusStore } from "../combat";
 import { enemySolidsFor, probeBlocked, slideXZ, type Bounds, type SolidSet } from "@/sim/world";

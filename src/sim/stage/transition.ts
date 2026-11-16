@@ -41,7 +41,7 @@
  */
 
 import { BOSS_TRIGGER_RADIUS_M } from "@/content/hazards";
-import type { RegionDef, RegionKind, VerdantRegionId } from "@/content/maps/verdant_wilds";
+import type { RegionDef, RegionKind, RegionKey } from "@/content/maps/verdant_wilds";
 
 import { grantRegionClearAward, type StageFsm, type StageState } from "./stage-fsm";
 
@@ -81,13 +81,13 @@ const KIND_ENTRY_STATE: Readonly<Record<RegionKind, StageState>> = {
 export type TransitionEvent =
   | {
       readonly kind: "RegionTransitionStarted";
-      readonly fromRegion: VerdantRegionId;
-      readonly toRegion: VerdantRegionId;
+      readonly fromRegion: RegionKey;
+      readonly toRegion: RegionKey;
     }
   | {
       readonly kind: "RegionTransitionCompleted";
-      readonly fromRegion: VerdantRegionId;
-      readonly toRegion: VerdantRegionId;
+      readonly fromRegion: RegionKey;
+      readonly toRegion: RegionKey;
     };
 
 /**
@@ -112,9 +112,9 @@ export interface TransitionOutcome {
   /** Step 2 — the session phase the caller must set (`R-14.3`'s `REGION_TRANSITION`). */
   readonly sessionPhase: string;
   /** Step 3 — the region that was torn down. */
-  readonly tornDownRegionId: VerdantRegionId;
+  readonly tornDownRegionId: RegionKey;
   /** Step 4 — the region now loaded, and the anchor the player is placed at. */
-  readonly loadedRegionId: VerdantRegionId;
+  readonly loadedRegionId: RegionKey;
   readonly playerStart: { readonly x: number; readonly y: number; readonly z: number };
   /**
    * Step 5 — `R-1.10`'s forced level-up, or `null` when this transition is the

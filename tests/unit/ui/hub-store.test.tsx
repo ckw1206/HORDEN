@@ -82,7 +82,17 @@ describe("hub store: Start, Boot and Camp", () => {
       mode: "survival",
       difficulty: "Easy",
       challengeId: null,
+      mapId: "map_verdant_wilds",
     });
+  });
+
+  it("R-26.1: the map choice reaches the run setup, Verdant Wilds is the default and omitted", () => {
+    const store = atCamp();
+    expect(store.getState().selectedMapId).toBe("map_verdant_wilds");
+    store.getState().chooseMap("map_nowhere");
+    expect(store.getState().selectedMapId).toBe("map_verdant_wilds");
+    store.getState().chooseMap("map_ashen_highlands");
+    expect(store.getState().beginRun()).toMatchObject({ mapId: "map_ashen_highlands" });
   });
 
   it("F1: returning from a run lands on Camp with the last loadout selected", () => {

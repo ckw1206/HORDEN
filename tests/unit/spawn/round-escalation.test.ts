@@ -292,6 +292,41 @@ describe("R-11.23 archetype unlock by round", () => {
 });
 
 /* -------------------------------------------------------------------------- */
+/* R-26.4 — a region's named weight column                                      */
+/* -------------------------------------------------------------------------- */
+
+describe("R-26.4 region weight column", () => {
+  /** The archetype tally of 400 seeded director steps at round 5, region 1, under `weightColumn`. */
+  const tally = (weightColumn?: "region1" | "region2" | "region3"): Record<string, number> => {
+    const counts: Record<string, number> = {};
+    const rng = createRngStreams(11).STREAM_SIM;
+    for (let i = 0; i < 400; i += 1) {
+      const state = createSpawnDirectorState("classic", 1);
+      state.budget = SPAWN_BUDGET_BACKLOG_MAX;
+      const scratch = createSpawnDirectorScratch();
+      const world = directorWorld({
+        roundIndex: 5,
+        ...(weightColumn === undefined ? {} : { weightColumn }),
+      });
+      const n = stepSpawnDirector(state, world, 1, rng, scratch);
+      for (let r = 0; r < n; r += 1) {
+        const id = scratch.requests.archetypeIds[r] as string;
+        counts[id] = (counts[id] ?? 0) + 1;
+      }
+    }
+    return counts;
+  };
+
+  it("R-26.4: naming the region-index column changes nothing; naming a heavier column shifts the mix", () => {
+    expect(tally("region1")).toEqual(tally());
+    const heavy = tally("region3");
+    expect(heavy).not.toEqual(tally());
+    // region3's tank weight (25) exceeds region1's (15) in R-11.16.
+    expect(heavy.tank_bulwark ?? 0).toBeGreaterThan(tally().tank_bulwark ?? 0);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
 /* R-11.24 — the round burst                                                    */
 /* -------------------------------------------------------------------------- */
 

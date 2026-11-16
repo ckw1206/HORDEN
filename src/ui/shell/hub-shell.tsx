@@ -163,6 +163,8 @@ export function HubScreens({
           difficulty={state.selectedDifficulty}
           challengeId={state.selectedChallengeId}
           onChallenge={state.chooseChallenge}
+          mapId={state.selectedMapId}
+          onMap={state.chooseMap}
           regions={regions}
           locale={locale}
           onSelect={state.selectCreature}
@@ -212,7 +214,7 @@ export function HubShell(props: HubShellProps) {
   const root = useRef<HTMLDivElement>(null);
   const characters = props.characters ?? CHARACTER_DEFS;
   const locale = useStore(props.settingsStore, (s) => s.settings.locale);
-  const regions = regionNames(locale);
+  const regions = regionNames(locale, state.selectedMapId);
 
   useEffect(() => {
     if (root.current !== null) focusScreen(root.current);

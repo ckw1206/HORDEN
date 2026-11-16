@@ -55,7 +55,8 @@ import { NULL_HANDLE } from "@/core/ecs";
 // only `sim/combat` and `content`, never `sim/systems`, so this edge closes no
 // `IR-8` cycle with the registry.
 import { playerHandleOf } from "@/sim/player";
-import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
+import { type RegionDef } from "@/content/maps/verdant_wilds";
 import type { BossDef } from "@/content/bosses";
 import { SURVIVAL_BOSS_CYCLE, SURVIVAL_BOSS_PERIOD_S } from "@/content/balance";
 import { difficulty, survivalBossForCycleIndex } from "../spawn";

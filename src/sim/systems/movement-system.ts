@@ -36,7 +36,8 @@
  */
 
 import { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS } from "@/content/player";
-import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
+import { type RegionDef } from "@/content/maps/verdant_wilds";
 import { DASH_IFRAME_WINDOW_TICKS, setInvulnerable } from "@/sim/combat";
 import type { HealthStore, PlayerRow, PlayerStore, StatusStore } from "@/sim/combat";
 import {

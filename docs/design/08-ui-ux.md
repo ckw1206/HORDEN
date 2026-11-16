@@ -231,6 +231,7 @@ interface HubState {
   selectedMode: RunMode;                  // R-1.3
   selectedDifficulty: RunDifficulty;      // 'Easy' | 'Normal' | 'Hard', R-11.5
   selectedChallengeId: string | null;     // R-1.17
+  selectedMapId: string;                  // R-26.1; Verdant Wilds by default
   lastLoadout: Loadout | null;            // UI v2 F1
 }
 ```
@@ -431,9 +432,10 @@ Camp's launch bar (UI v2 §5.2) shows, for the highlighted creature:
 
 | Element | Options | Rule |
 |---|---|---|
+| **Map** | each registered map (`MapDef.displayName`, localized) in registry order, Verdant Wilds first and selected | R-26.1; Verdant Wilds sends no `mapId`; session memory like the mode (UI v2 F1) |
 | **Mode** | `Classic`, `Survival` | R-1.3 (co-op absent — out of MVP) |
 | **Challenge** | `None`, then each registered challenge (`ChallengeDef.displayName`, localized) in registry order; the chosen challenge's description shows under the control | R-1.17; laid over either mode; `None` sends no `challengeId`; session memory like the mode (UI v2 F1) |
-| **Region** (Classic only) | the three region display names of the single map, in order (`RegionDef.displayName`, `07` §2), **read-only text**: no control, nothing selectable, nothing disabled | `R-13.1`, `R-1.4`; the run always starts at region 1 — the row is a *preview of the route*, not a free pick (`DECISIONS.md` D-94, G10) |
+| **Region** (Classic only) | the three region display names of the selected map, in order (`RegionDef.displayName`, `07` §2), **read-only text**: no control, nothing selectable, nothing disabled | `R-13.1`, `R-1.4`; the run always starts at region 1 — the row is a *preview of the route*, not a free pick (`DECISIONS.md` D-94, G10) |
 | **Difficulty** | `Easy` / `Normal` / `Hard` | R-11.5 (`DIFFICULTY_SETTING_MULT_EASY` / `_NORMAL` / `_HARD`); a run-start setting (§11.4) |
 | Summary | the chosen creature, mode, difficulty, challenge | read-back: the details window and the three segmented controls show them |
 | **Begin run** | primary action | builds `SimDeps` and calls `createSim` (`02` §2.1) |

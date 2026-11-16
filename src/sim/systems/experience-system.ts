@@ -46,7 +46,8 @@ import { stepOrbCollection } from "../progression/run-progression";
 import { derivedStatBlock, runHealingEffectiveness } from "../progression/derived-stats";
 import { healPlayer } from "../player";
 import { enemySolidsFor } from "../world";
-import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
+import { type RegionDef } from "@/content/maps/verdant_wilds";
 
 /** One fixed step, in seconds (`02` §3.1: the timestep is `1 / TICKS_PER_SECOND`). */
 const DT_SECONDS = 1 / TICKS_PER_SECOND;

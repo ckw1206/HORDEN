@@ -37,6 +37,7 @@
 
 import type { RegionId } from "@/core/ids";
 import type { HazardDef } from "@/content/hazards";
+import type { RegionWeightKey } from "@/content/keys";
 
 /** A point in world metres (`07` §2.4's `Vec3`; `R-2.1`'s axes). */
 export interface Vec3 {
@@ -259,6 +260,17 @@ export type VerdantRegionId =
  * relying on iteration order for a gameplay-affecting result and the run order is
  * exactly that.
  */
+/**
+ * The three region ids of `map_ashen_highlands` (`R-26.1`, `07b` §3). Declared here so
+ * {@link RegionDef} can name every region of every map; the records live in
+ * `content/maps/ashen_highlands`.
+ */
+export type AshenRegionId =
+  "region_ashen_foothills" | "region_ashen_caldera" | "region_cinder_throne";
+
+/** Any region id of any map (`R-26.1`: a region id names exactly one map). */
+export type RegionKey = VerdantRegionId | AshenRegionId;
+
 export const VERDANT_REGION_ORDER: readonly VerdantRegionId[] = [
   "region_verdant_outer",
   "region_verdant_deep",
@@ -276,7 +288,7 @@ export const VERDANT_REGION_ORDER: readonly VerdantRegionId[] = [
  */
 export interface RegionDef {
   /** The region's id (`R-13.1`'s three). */
-  readonly id: VerdantRegionId;
+  readonly id: RegionKey;
   /** Human-readable name, presentation-only (`07` §2.2's `displayName`; `07` §Deferred item 9). */
   readonly displayName: string;
   /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
@@ -292,6 +304,12 @@ export interface RegionDef {
   readonly kind: RegionKind;
   /** The presentation-only theme tag (`07` §2.2's `ThemeId`). */
   readonly theme: string;
+  /**
+   * `R-26.4` — the `R-11.16` column this region's waves draw from. Absent means the column
+   * of the region's index, which is every Verdant Wilds region. Classic only; Survival
+   * keeps its own column.
+   */
+  readonly weightColumn?: RegionWeightKey;
 
   // --- gameplay-authoritative geometry (`07` §2.2/§2.3) ---
 
@@ -363,13 +381,13 @@ export interface MapDef {
    * The Classic run's region order (`R-13.1`, `07` §2.1). Gameplay-authoritative
    * and **the only field the sim reads for progression**.
    */
-  readonly regionOrder: readonly VerdantRegionId[];
+  readonly regionOrder: readonly RegionKey[];
   /** The region records, keyed by id so a lookup is order-independent (`R-16.4`). */
-  readonly regions: ReadonlyMap<VerdantRegionId, RegionDef>;
+  readonly regions: ReadonlyMap<RegionKey, RegionDef>;
   /** The map's whole AABB in metres. */
   readonly bounds: Bounds;
   /** The region a Classic run begins in; `R-13.1` makes it region 1. */
-  readonly startRegionId: VerdantRegionId;
+  readonly startRegionId: RegionKey;
   /** Every hazard authored for this map — the super-set the regions draw from. */
   readonly hazards: readonly HazardDef[];
   /** The nav-grid cell size in metres (`07` §3.3's static grid resolution). */
@@ -437,7 +455,7 @@ export interface ColliderEntry {
  */
 export interface ColliderSet {
   /** The region these colliders were generated for. */
-  readonly regionId: VerdantRegionId;
+  readonly regionId: RegionKey;
   /** The AABB entries, in a deterministic order. */
   readonly entries: readonly ColliderEntry[];
 }

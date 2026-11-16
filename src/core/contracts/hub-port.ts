@@ -44,6 +44,8 @@ export interface RunSetup {
   readonly difficulty: RunDifficulty;
   /** `R-1.17` — the `ChallengeDef.id` laid over the run; absent means no challenge. */
   readonly challengeId?: string;
+  /** `R-26.1` — the `MapDef.id` the run plays; absent means Verdant Wilds. */
+  readonly mapId?: string;
 }
 
 /**

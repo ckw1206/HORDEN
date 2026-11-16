@@ -15,6 +15,7 @@
  */
 
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { DEFAULT_MAP_ID, mapById } from "@/content/maps";
 import type { RunMode } from "@/core/content-enums";
 import type { ProfileReadModel, RunDifficulty, RunSetup } from "@/core/contracts";
 
@@ -51,6 +52,8 @@ export interface Loadout {
   readonly difficulty: RunDifficulty;
   /** `R-1.17` — the challenge laid over the run; `null` for none. */
   readonly challengeId: string | null;
+  /** `R-26.1` — the map of the run. */
+  readonly mapId: string;
 }
 
 /** What the store is created with. */
@@ -81,6 +84,8 @@ export interface HubState {
   readonly selectedDifficulty: RunDifficulty;
   /** `R-1.17` — the `ChallengeDef.id` laid over the next run; `null` for none. */
   readonly selectedChallengeId: string | null;
+  /** `R-26.1` — the `MapDef.id` the next run plays; Verdant Wilds by default. */
+  readonly selectedMapId: string;
   /**
    * UI v2 F1: the loadout of the last run begun, restored on Camp when the run ends. Session
    * memory only; of its four fields only the difficulty is durable, through
@@ -105,6 +110,7 @@ export interface HubState {
   chooseMode(mode: RunMode): void;
   chooseDifficulty(difficulty: RunDifficulty): void;
   chooseChallenge(challengeId: string | null): void;
+  chooseMap(mapId: string): void;
   /** `Camp` → `Run`; `null`, and no move, unless on Camp with an unlocked creature (`08` §5.4). */
   beginRun(): RunSetup | null;
   /** `Run` → `Camp`, with the profile as the run left it and the last loadout restored. */
@@ -131,6 +137,7 @@ export function createHubStore(seed: HubSeed): HubStore {
       selectedMode: "classic",
       selectedDifficulty: seed.difficulty,
       selectedChallengeId: null,
+      selectedMapId: DEFAULT_MAP_ID,
       lastLoadout: null,
 
       play: () => {
@@ -168,12 +175,16 @@ export function createHubStore(seed: HubSeed): HubStore {
       chooseChallenge: (challengeId) => {
         if (onCamp()) set({ selectedChallengeId: challengeId });
       },
+      chooseMap: (mapId) => {
+        if (onCamp() && mapById(mapId) !== undefined) set({ selectedMapId: mapId });
+      },
       beginRun: () => {
         const {
           selectedCreatureId,
           selectedMode,
           selectedDifficulty,
           selectedChallengeId,
+          selectedMapId,
           ownedCreatureIds,
         } = get();
         if (!onCamp() || !ownedCreatureIds.includes(selectedCreatureId)) return null;
@@ -182,6 +193,7 @@ export function createHubStore(seed: HubSeed): HubStore {
           mode: selectedMode,
           difficulty: selectedDifficulty,
           challengeId: selectedChallengeId,
+          mapId: selectedMapId,
         };
         set({ screen: "run", lastLoadout: loadout });
         return {
@@ -189,6 +201,7 @@ export function createHubStore(seed: HubSeed): HubStore {
           creatureId: selectedCreatureId,
           difficulty: selectedDifficulty,
           ...(selectedChallengeId === null ? {} : { challengeId: selectedChallengeId }),
+          ...(selectedMapId === DEFAULT_MAP_ID ? {} : { mapId: selectedMapId }),
         };
       },
       returnToMainMenu: (profile) => {
@@ -204,6 +217,7 @@ export function createHubStore(seed: HubSeed): HubStore {
                 selectedMode: lastLoadout.mode,
                 selectedDifficulty: lastLoadout.difficulty,
                 selectedChallengeId: lastLoadout.challengeId,
+                selectedMapId: lastLoadout.mapId,
               }),
         });
       },

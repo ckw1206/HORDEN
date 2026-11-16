@@ -28,13 +28,14 @@ import {
   validateRegion,
   type RegionContentIssue,
   type RegionDef,
+  type RegionKey,
   type RegionSource,
 } from "@/content/maps/verdant_wilds";
 
 /** The three regions keyed by id, for the rule tests below. */
 const BY_ID = regionsById();
 
-function region(id: (typeof VERDANT_REGION_ORDER)[number]): RegionDef {
+function region(id: RegionKey): RegionDef {
   const found = BY_ID.get(id);
   if (found === undefined) throw new Error(`test setup: no region ${id}`);
   return found;

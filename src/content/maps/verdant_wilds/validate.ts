@@ -50,7 +50,7 @@ import {
   PORTAL_MIN_ENEMY_CLEAR_M,
   PORTAL_ACTIVATION_RADIUS_M,
 } from "@/content/hazards";
-import type { MapDef, RegionDef, RegionKind } from "./types";
+import type { MapDef, RegionDef, RegionKey, RegionKind } from "./types";
 import { VERDANT_REGION_ORDER } from "./types";
 
 /**
@@ -191,7 +191,7 @@ export function validateRegion(source: RegionSource, issues: RegionContentIssue[
   }
 
   // `R-13.1` — the index matches the id's position in the classic order.
-  const orderedIndex = VERDANT_REGION_ORDER.indexOf(def.id);
+  const orderedIndex = (VERDANT_REGION_ORDER as readonly RegionKey[]).indexOf(def.id);
   if (orderedIndex >= 0 && orderedIndex + 1 !== def.regionIndex) {
     issues.push({
       file,
@@ -356,7 +356,11 @@ export function validateRegion(source: RegionSource, issues: RegionContentIssue[
   // `R-13.8` — the region places the hazard set its index is mapped to.
   // The expectation is a single keyed record (kind + count together), so neither
   // the count nor the kind is derived by comparing the record's own values.
-  const expectation = HAZARD_EXPECTATION_BY_REGION_INDEX.get(def.regionIndex);
+  // `R-13.8` is Verdant Wilds' mapping; another map checks its own (`R-26.3`).
+  const expectation =
+    def.mapId === "map_verdant_wilds"
+      ? HAZARD_EXPECTATION_BY_REGION_INDEX.get(def.regionIndex)
+      : undefined;
   if (expectation !== undefined) {
     const actualCount = def.hazards.length;
     if (actualCount !== expectation.count) {
@@ -529,33 +533,49 @@ export function validateRegion(source: RegionSource, issues: RegionContentIssue[
  * @param map the `MapDef`.
  * @param regions the three region records, each paired with its file.
  */
+/** What differs between maps in {@link validateMapAndRegions}: the order it is held to and where it is authored. */
+export interface MapProfile {
+  readonly mapFile: string;
+  readonly orderRuleId: string;
+  readonly expectedOrder: readonly RegionKey[];
+}
+
+const VERDANT_PROFILE: MapProfile = {
+  mapFile: "content/maps/verdant_wilds/map.ts",
+  orderRuleId: "R-13.1",
+  expectedOrder: VERDANT_REGION_ORDER,
+};
+
 export function validateMapAndRegions(
   map: MapDef,
   regions: readonly RegionSource[],
+  profile: MapProfile = VERDANT_PROFILE,
 ): RegionContentIssue[] {
   const issues: RegionContentIssue[] = [];
-  const mapFile = "content/maps/verdant_wilds/map.ts";
+  const mapFile = profile.mapFile;
+  const orderRuleId = profile.orderRuleId;
+  const expectedOrder = profile.expectedOrder;
 
   for (const source of regions) {
     validateRegion(source, issues);
   }
 
   // `R-13.1` — the order is exactly the three ids, in classic order.
-  if (map.regionOrder.length !== VERDANT_REGION_ORDER.length) {
+  if (map.regionOrder.length !== expectedOrder.length) {
     issues.push({
       file: mapFile,
       field: "regionOrder",
-      ruleId: "R-13.1",
-      message: `map declares ${map.regionOrder.length} region(s) in regionOrder; R-13.1 fixes the MVP at exactly three (${VERDANT_REGION_ORDER.join(", ")}).`,
+      ruleId: orderRuleId,
+      message: `map declares ${map.regionOrder.length} region(s) in regionOrder; R-13.1 fixes the MVP at exactly three (${expectedOrder.join(", ")}).`,
     });
   }
-  for (let i = 0; i < VERDANT_REGION_ORDER.length; i += 1) {
-    const expected = VERDANT_REGION_ORDER[i]!;
+  for (let i = 0; i < expectedOrder.length; i += 1) {
+    const expected = expectedOrder[i]!;
     if (map.regionOrder[i] !== expected) {
       issues.push({
         file: mapFile,
         field: `regionOrder[${i}]`,
-        ruleId: "R-13.1",
+        ruleId: orderRuleId,
         message: `regionOrder[${i}] is "${String(map.regionOrder[i])}"; R-13.1's classic order puts "${expected}" at position ${i + 1} — 07 §2.1 makes regionOrder the only field the sim reads for progression, so a wrong order runs the regions out of sequence.`,
       });
     }

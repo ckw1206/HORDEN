@@ -61,7 +61,7 @@ import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE, idx } from "@/core/ecs";
 import { secondsToTicks } from "@/core/time";
 import { roundEventDefById } from "@/content/events";
-import { requireRegion } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
 import type { Sim } from "../bootstrap";
 import type { BossStore } from "../boss";
 import { introTicksFor } from "../boss";
@@ -731,6 +731,7 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
   const world = sim.world;
   const stage = world.stage as Sim["world"]["stage"] | undefined;
   out.regionIndex = stage?.regionIndex ?? 0;
+  if (stage !== undefined) out.mapId = requireRegion(stage.regionId).mapId;
 
   if (stage?.portalLive === true) {
     const anchor = requireRegion(stage.regionId).portalAnchors[0];

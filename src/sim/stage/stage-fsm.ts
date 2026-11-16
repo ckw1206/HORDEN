@@ -31,8 +31,8 @@
  */
 
 import { INTER_WAVE_PAUSE_S, WAVES_PER_WAVE_REGION, WAVE_DURATION_S } from "@/content/balance";
-import type { RegionKind, VerdantRegionId } from "@/content/maps/verdant_wilds";
-import { VERDANT_REGION_ORDER } from "@/content/maps/verdant_wilds";
+import type { RegionKind, RegionKey } from "@/content/maps/verdant_wilds";
+import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import type { RunMode } from "@/core/content-enums";
 import { secondsToTicks } from "@/core/time";
 
@@ -142,7 +142,7 @@ export interface StageFsm {
    */
   regionIndex: number;
   /** The id of the region the machine is in. */
-  regionId: VerdantRegionId;
+  regionId: RegionKey;
   /** The run mode (`R-1.3`). Survival never enters the region machine (`R-1.12`). */
   mode: RunMode;
   /**
@@ -231,7 +231,7 @@ export const SURVIVAL_REACHABLE_STATES: readonly StageState[] = ["REGION_ENTER",
  * @param startRegionId the map's `startRegionId` (`07` §2.1); region 1 for
  *   Classic (`R-13.1`). Ignored for Survival, which has no region.
  */
-export function createStageFsm(mode: RunMode, startRegionId: VerdantRegionId): StageFsm {
+export function createStageFsm(mode: RunMode, startRegionId: RegionKey): StageFsm {
   if (mode === "survival") {
     // `R-1.12`: no regions, no portals. The id is carried for diagnostics only —
     // survival loads region 1's arena (`07` §10.6) but is not *in* region 1.
@@ -274,14 +274,16 @@ export function createStageFsm(mode: RunMode, startRegionId: VerdantRegionId): S
  * because the run order is gameplay-affecting and `R-16.4` forbids relying on
  * iteration order for such a result.
  *
+ * @param mapId the map whose order is read (`R-26.1`); Verdant Wilds when omitted.
  * @throws Error when the index has no region — a run that walked past its last
  *   region is a defect worth naming rather than reading `undefined`.
  */
-export function regionIdAt(index: number): VerdantRegionId {
-  const id = VERDANT_REGION_ORDER[index - 1];
+export function regionIdAt(index: number, mapId: string = DEFAULT_MAP_ID): RegionKey {
+  const order = requireMap(mapId).regionOrder;
+  const id = order[index - 1];
   if (id === undefined) {
     throw new Error(
-      `sim/stage: no region at index ${index} (violates R-13.1) — map_verdant_wilds' regionOrder has ${VERDANT_REGION_ORDER.length} entries, so a Classic run (R-1.4) ends at ${VERDANT_REGION_ORDER.length}.`,
+      `sim/stage: no region at index ${index} (violates R-13.1) — ${mapId}' regionOrder has ${order.length} entries, so a Classic run (R-1.4) ends at ${order.length}.`,
     );
   }
   return id;

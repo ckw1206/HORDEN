@@ -38,7 +38,8 @@
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
-import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
+import { type RegionDef } from "@/content/maps/verdant_wilds";
 import { PLAYER_CAPSULE_HEIGHT_M } from "@/content/player";
 import {
   createTargetResult,

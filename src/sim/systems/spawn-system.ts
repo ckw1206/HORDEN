@@ -51,7 +51,8 @@
  */
 
 import { ENEMY_DEFS } from "@/content/enemies";
-import { loadRegion } from "@/content/maps/verdant_wilds";
+import type { RegionWeightKey } from "@/content/keys";
+import { loadRegion } from "@/content/maps";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import { idx } from "@/core/ecs";
 import { ELITE_DEFS } from "@/content/enemies/elites";
@@ -130,6 +131,7 @@ const worldView = {
   stageWaveIndex: 0,
   roundIndex: 0,
   eventSpawnMult: 1,
+  weightColumn: undefined as RegionWeightKey | undefined,
   concurrentEnemiesAlive: 0,
   livePooledEnemies: 0,
   playerX: 0,
@@ -331,6 +333,17 @@ function drainStuckReleases(sim: Sim): void {
 }
 
 /**
+ * `R-26.4` — the `R-11.16` column the stage's region names for its waves, or `undefined` for the
+ * column of the region index. Survival never names one.
+ */
+export function regionWeightColumn(stage: {
+  readonly mode: string;
+  readonly regionId: Parameters<typeof loadRegion>[0];
+}): RegionWeightKey | undefined {
+  return stage.mode === "classic" ? loadRegion(stage.regionId)?.weightColumn : undefined;
+}
+
+/**
  * The `SpawnSystem` descriptor (`02` §5.1/§5.3 row 5). Its `run` advances the
  * `R-11.12` accumulator and fills the tick's spawn requests.
  */
@@ -366,6 +379,8 @@ export const SpawnSystem: SystemDef = {
     worldView.stageWaveIndex = world.stage.waveIndex;
     worldView.roundIndex = world.round.roundIndex;
     worldView.eventSpawnMult = world.round.eventSpawnMult;
+    // `R-26.4`: a Classic region may name the `R-11.16` column its waves draw from.
+    worldView.weightColumn = regionWeightColumn(world.stage);
 
     // `R-11.14`'s concurrency count and `R-18.17`'s pool count are now REAL, read
     // off the `Enemy` store that `BossStartSystem@250` populated earlier this tick

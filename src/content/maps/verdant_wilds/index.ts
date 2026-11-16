@@ -22,13 +22,15 @@
  */
 
 import { MAP_DEF, REGION_ENTRIES } from "./map";
-import type { MapDef, RegionDef, VerdantRegionId } from "./types";
+import type { MapDef, RegionDef, RegionKey } from "./types";
 
 export type {
   MapDef,
   RegionDef,
   RegionKind,
   VerdantRegionId,
+  AshenRegionId,
+  RegionKey,
   Vec3,
   Bounds,
   Aabb,
@@ -62,7 +64,7 @@ export {
 } from "./colliders";
 
 export { validateRegion, validateMapAndRegions, assertValidMapAndRegions } from "./validate";
-export type { RegionContentIssue, RegionSource } from "./validate";
+export type { MapProfile, RegionContentIssue, RegionSource } from "./validate";
 
 /** The regions each paired with the file that authors them (`AGENTS.md` §4 diagnostics). */
 export const REGION_SOURCES: readonly RegionSource[] = REGION_ENTRIES;
@@ -76,7 +78,7 @@ type RegionSource = { readonly file: string; readonly def: RegionDef };
  * because `11` §2 (11.2.2) forbids continuing with a bad or missing record. A caller
  * that needs a total function should use {@link requireRegion}.
  */
-export function loadRegion(id: VerdantRegionId, map: MapDef = MAP_DEF): RegionDef | undefined {
+export function loadRegion(id: RegionKey, map: MapDef = MAP_DEF): RegionDef | undefined {
   return map.regions.get(id);
 }
 
@@ -87,7 +89,7 @@ export function loadRegion(id: VerdantRegionId, map: MapDef = MAP_DEF): RegionDe
  * dangling loader call is diagnosable rather than a bare `undefined` dereference
  * (`AGENTS.md` §4: a failure names the file, the field and the rule).
  */
-export function requireRegion(id: VerdantRegionId, map: MapDef = MAP_DEF): RegionDef {
+export function requireRegion(id: RegionKey, map: MapDef = MAP_DEF): RegionDef {
   const region = loadRegion(id, map);
   if (region === undefined) {
     throw new Error(

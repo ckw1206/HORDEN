@@ -101,7 +101,7 @@ import {
   type TerminationScratch,
   type WorldSessionFsm,
 } from "./session";
-import { VERDANT_REGION_ORDER } from "@/content/maps/verdant_wilds";
+import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 // `sim/round/types` imports only `core`/`content` leaves, so there is no cycle.
 import { createRoundState, type RoundState } from "./round/types";
 
@@ -153,6 +153,11 @@ export interface RunConfig {
    * every modifier is neutral and the run hashes as it did before the layer existed.
    */
   readonly challengeId?: string;
+  /**
+   * The map the run plays (R-26.1), by `MapDef.id`. Absent means Verdant Wilds, and such a
+   * run is bit-for-bit the run it was before a second map existed.
+   */
+  readonly mapId?: string;
 }
 
 /**
@@ -596,7 +601,7 @@ export function bootstrapSim(deps: SimDeps): World {
     // `R-1.4`/`R-1.12`: Classic starts in region 1 and its wave graph; Survival
     // starts in the endless arena's `WAVE_ACTIVE` and never leaves it. The start
     // region is the map's `regionOrder[0]`, its declaration site's own head.
-    stage: createStageFsm(config.mode, VERDANT_REGION_ORDER[0]!),
+    stage: createStageFsm(config.mode, requireMap(config.mapId ?? DEFAULT_MAP_ID).regionOrder[0]!),
     round: createRoundState(),
     stores: { byName: createM2ComponentStores() },
     // The table frees through the world's store release: `free` releases

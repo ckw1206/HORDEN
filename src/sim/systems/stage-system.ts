@@ -81,12 +81,8 @@
  * reaches a gameplay-affecting result.
  */
 
-import {
-  requireRegion,
-  type RegionDef,
-  type RegionKind,
-  type Vec3,
-} from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
+import { type RegionDef, type RegionKind, type Vec3 } from "@/content/maps/verdant_wilds";
 import { BOSS_DEFS, type BossDef } from "@/content/bosses";
 import type { SessionPhase } from "@/core/content-enums";
 import type { Sim } from "../bootstrap";
@@ -495,7 +491,7 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   const { world } = sim;
   const fsm = world.stage;
   const from = currentRegion(fsm);
-  const to = requireRegion(regionIdAt(fsm.regionIndex + 1));
+  const to = requireRegion(regionIdAt(fsm.regionIndex + 1, from.mapId));
 
   // `transitionRegion` mutates the machine in place and returns the steps this
   // system applies (07 §10.1's sequence). It throws if `to` is not the next

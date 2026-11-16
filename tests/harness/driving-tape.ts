@@ -82,7 +82,7 @@
 
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "@/sim";
-import { requireRegion } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
 
 /**
  * Ticks spent closing on the nearest hostile in each cycle.

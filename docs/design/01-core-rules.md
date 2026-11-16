@@ -1820,6 +1820,26 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `VFX_ATLAS_PX` | 512 | px | R-25.5 |
 | `VFX_REDUCED_FLASH_MULT` | 0.3 | × | R-25.6 |
 
+## 26. Second map: Ashen Highlands
+
+**Status: built (`07b-ashen-highlands.md`, D-500).** Section 26 adds a second playable map as data. It moves no value of §1–§25: `R-1.4`, `R-2.3`, `R-11.16` and `R-13.1` hold as written and Verdant Wilds is unchanged. Its numbers are counts of authored records.
+
+**R-26.1 — Maps and the default.** Two maps exist: `map_verdant_wilds` and `map_ashen_highlands`. A run plays the map named by `RunConfig.mapId`; an absent `mapId` means `map_verdant_wilds`, and a run that names no map is bit-for-bit the run it was before the second map existed (R-16.5). A map has exactly `REGION_COUNT_CLASSIC` (R-1.4) regions, in its own `regionOrder`; a region id names exactly one map. Ashen Highlands' order:
+
+| # | id | kind | gate | arena |
+|---|---|---|---|---|
+| 1 | `region_ashen_foothills` | `wave` | none (wave clear) | ARENA_EXTENT_MAIN |
+| 2 | `region_ashen_caldera` | `wave_gate` | `guardian_rootbeast` | ARENA_EXTENT_MAIN |
+| 3 | `region_cinder_throne` | `final_boss` | `finalboss_rootheart` | ARENA_EXTENT_BOSS |
+
+**R-26.2 — Map-neutral world rules.** Every region of every map obeys the region rules by index and kind, not by map: arena extent by index (R-2.3), the elevation and obstacle rules (R-2.4, R-2.5, R-2.7), one portal in each non-final region and none in the final one (R-1.4, R-13.4), the boss trigger radius (R-13.6) and spawn-anchor clearance (R-13.4, R-11.15). The difficulty step and XP multiplier follow the region index (R-13.3).
+
+**R-26.3 — Hazards by region (Ashen Highlands).** Region 1 places 3 `lava` patches, region 2 places 4 `lava` patches, region 3 places 6 `spikes` clusters. Each uses the R-2.6 damage, interval and element; placement is data and no system branches on the region.
+
+**R-26.4 — Enemy mix by region.** A region may name the R-11.16 column its waves draw from (`RegionDef.weightColumn`); a region that names none uses the column of its region index. Ashen Highlands' regions 1, 2 and 3 draw from the `region2`, `region3` and `region3` columns. Survival uses its own column on every map. No R-11.16 value changes.
+
+**R-26.5 — Gates and Survival.** A region's gate boss is the one its kind runs (R-1.8): Ashen Highlands adds no boss record and runs `guardian_rootbeast` and `finalboss_rootheart` unchanged (R-12). Survival on a map plays in that map's region 1 arena (R-1.12).
+
 ## Deferred (needs a decision)
 
 Each item below is deliberately not fixed by this document; the rule text above uses the `[DEFAULT]` minimal default noted in the item.

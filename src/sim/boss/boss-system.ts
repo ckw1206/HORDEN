@@ -46,7 +46,7 @@ import {
   type BossTransformView,
 } from "./boss-movement";
 import { resolveBossMove } from "./boss-move-behaviours";
-import { loadRegion } from "@/content/maps/verdant_wilds";
+import { loadRegion } from "@/content/maps";
 import { solidsFor } from "../player";
 import { enemiesAlive } from "../spawn";
 import { BossStore } from "./boss-store";

@@ -20,12 +20,8 @@ import {
   type MeshToonMaterial,
   type PlaneGeometry,
 } from "three";
-import {
-  VERDANT_REGION_ORDER,
-  requireRegion,
-  type ColliderEntry,
-  type RegionDef,
-} from "@/content/maps/verdant_wilds";
+import { DEFAULT_MAP_ID, requireMap, requireRegion } from "@/content/maps";
+import type { ColliderEntry, RegionDef } from "@/content/maps/verdant_wilds";
 import {
   PORTAL_MODEL,
   buildModelGeometry,
@@ -104,7 +100,8 @@ export function createWorld(options: WorldOptions): World {
   root.add(floor, regionRoot, telegraphs.root, portalDecals.root, portalGroup);
 
   let regionIndex = 0;
-  let region: RegionDef = requireRegion(VERDANT_REGION_ORDER[0]!);
+  let mapId = DEFAULT_MAP_ID;
+  let region: RegionDef = requireRegion(requireMap(mapId).regionOrder[0]!);
   let entries: readonly ColliderEntry[] = [];
   let boxes: Float64Array = new Float64Array(0);
   let meshes: RegionMeshes | null = null;
@@ -121,10 +118,11 @@ export function createWorld(options: WorldOptions): World {
     hazards.dispose();
   };
 
-  const loadRegion = (index: number): void => {
+  const loadRegion = (index: number, onMap: string): void => {
     unloadRegion();
     regionIndex = index;
-    region = requireRegion(VERDANT_REGION_ORDER[index - 1]!);
+    mapId = onMap;
+    region = requireRegion(requireMap(onMap).regionOrder[index - 1]!);
     const set = buildBoxSet(region);
     entries = set.entries;
     boxes = set.boxes;
@@ -140,7 +138,7 @@ export function createWorld(options: WorldOptions): World {
     floor.position.y = region.floorY;
   };
 
-  loadRegion(1);
+  loadRegion(1, DEFAULT_MAP_ID);
 
   const world: World = {
     root,
@@ -164,15 +162,19 @@ export function createWorld(options: WorldOptions): World {
     update(frame: WorldFrame): boolean {
       if (disposed) return false;
       let changed = false;
-      const wanted = frame.regionIndex;
+      // A frame names its map (`R-26.1`); absent means Verdant Wilds. Region index 0 (Survival)
+      // keeps the arena the world already shows, which is region 1 of the map.
+      const wantedMap = frame.mapId ?? DEFAULT_MAP_ID;
+      const order = requireMap(wantedMap).regionOrder;
+      const wanted = frame.regionIndex === 0 && wantedMap !== mapId ? 1 : frame.regionIndex;
       if (
         wanted !== undefined &&
-        wanted !== regionIndex &&
+        (wanted !== regionIndex || wantedMap !== mapId) &&
         Number.isInteger(wanted) &&
         wanted >= 1 &&
-        wanted <= VERDANT_REGION_ORDER.length
+        wanted <= order.length
       ) {
-        loadRegion(wanted);
+        loadRegion(wanted, wantedMap);
         changed = true;
       }
 

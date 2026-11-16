@@ -5,17 +5,15 @@
 
 import { WAVES_PER_WAVE_REGION } from "@/content/balance";
 import { BOSS_DEFS, BOSS_PHASE_COUNT } from "@/content/bosses";
-import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
+import { MAP_DEFS, type RegionKey } from "@/content/maps";
 import { pickLocalized, type Locale } from "../root/kit";
 import { fillPercent } from "./hud-view";
 
 /** The display name of a `RegionDef.id` (`07` §2, H4) in `locale`, or `null` for an unknown or empty key. */
 export function regionDisplayName(regionNameKey: string, locale: Locale = "en-US"): string | null {
-  for (let i = 0; i < VERDANT_REGIONS.length; i += 1) {
-    const region = VERDANT_REGIONS[i];
-    if (region !== undefined && region.id === regionNameKey) {
-      return pickLocalized(locale, region.displayName, region.nameZhHant);
-    }
+  for (let m = 0; m < MAP_DEFS.length; m += 1) {
+    const region = MAP_DEFS[m]!.regions.get(regionNameKey as RegionKey);
+    if (region !== undefined) return pickLocalized(locale, region.displayName, region.nameZhHant);
   }
   return null;
 }

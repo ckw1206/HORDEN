@@ -21,6 +21,7 @@
  */
 
 import {
+  Color,
   DirectionalLight,
   DynamicDrawUsage,
   Fog,
@@ -58,6 +59,7 @@ import {
   type PlanarPoint,
   type WorldFrame,
 } from "@/render/world";
+import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import { createCameraRig } from "./camera-rig";
 import { lodPlan } from "./lod";
 import { isSoftwareRendered } from "./gpu-probe";
@@ -206,6 +208,25 @@ function assemble(
     LIGHT_CONFIG.keyPosition[2],
   );
   worldRoot.add(sky.mesh, world.root, hemisphere, sun);
+
+  // The look of the map in play (`07b` §6). Verdant Wilds keeps the palette-token look above;
+  // another map recolours the fog, sky tint, sun and ambient from its `worldLighting`.
+  const verdantSun = sun.color.clone();
+  const verdantAmbient = hemisphere.color.clone();
+  const verdantFog = horizon.clone();
+  const white = new Color(1, 1, 1);
+  let lookMapId = DEFAULT_MAP_ID;
+  const applyMapLook = (mapId: string): void => {
+    if (mapId === lookMapId) return;
+    lookMapId = mapId;
+    const lighting = mapId === DEFAULT_MAP_ID ? null : requireMap(mapId).worldLighting;
+    sun.color.copy(lighting === null ? verdantSun : new Color(lighting.sunColorHex));
+    hemisphere.color.copy(lighting === null ? verdantAmbient : new Color(lighting.ambientColorHex));
+    const fogColor = lighting === null ? verdantFog : new Color(lighting.fogColorHex);
+    (scene.background as Color).copy(fogColor);
+    (scene.fog as Fog).color.copy(fogColor);
+    sky.material.color.copy(lighting === null ? white : fogColor);
+  };
   for (let i = 0; i < props.meshes.length; i += 1) worldRoot.add(props.meshes[i]!);
 
   // --- Actors root: per lane, a body InstancedMesh and, when the recipe has an outline, a
@@ -438,6 +459,7 @@ function assemble(
       const frame: WorldFrame = snapshot;
       if (world.update(frame)) {
         bindTerrain();
+        applyMapLook(world.region.mapId);
         rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
       }
       const intro = frame.bossIntro;

@@ -34,7 +34,7 @@ import { MAP_HAZARD_DEFS } from "./map-hazards";
 import { regionVerdantOuter } from "./region-verdant-outer";
 import { regionVerdantDeep } from "./region-verdant-deep";
 import { regionRootheartSanctum } from "./region-rootheart-sanctum";
-import type { MapDef, RegionDef, VerdantRegionId } from "./types";
+import type { MapDef, RegionDef, RegionKey } from "./types";
 import { VERDANT_REGION_ORDER } from "./types";
 
 /** `R-2.3` — half of `ARENA_EXTENT_MAIN`; the map spans the largest region. */
@@ -74,8 +74,8 @@ export const VERDANT_REGIONS: readonly RegionDef[] = REGION_ENTRIES.map((e) => e
  */
 export function regionsById(
   regions: readonly RegionDef[] = VERDANT_REGIONS,
-): Map<VerdantRegionId, RegionDef> {
-  const byId = new Map<VerdantRegionId, RegionDef>();
+): Map<RegionKey, RegionDef> {
+  const byId = new Map<RegionKey, RegionDef>();
   for (const region of regions) {
     byId.set(region.id, region);
   }

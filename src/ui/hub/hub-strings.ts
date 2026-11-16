@@ -35,6 +35,7 @@ export const HUB_CATALOG = defineCatalog(
     moveSpeed: "Move speed",
     cooldown: "Cooldown",
 
+    map: "Map",
     mode: "Mode",
     mode_classic: "Classic",
     mode_survival: "Survival",
@@ -76,6 +77,7 @@ export const HUB_CATALOG = defineCatalog(
     moveSpeed: "移動速度",
     cooldown: "冷卻",
 
+    map: "地圖",
     mode: "模式",
     mode_classic: "經典",
     mode_survival: "生存",

@@ -39,7 +39,7 @@ import type { InputFrame } from "@/core/input";
 import { INPUT_BUTTON } from "@/core/input";
 import type { ContentRegistry } from "@/content/registry";
 import type { UpgradeDef } from "@/content/upgrades";
-import { requireRegion } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
 import { difficulty, roundWaveOf } from "@/sim/spawn";
 import { deliverLevelUpSelection } from "@/sim/progression";
 import { bossEncountersFor } from "@/sim/boss";

@@ -113,6 +113,11 @@ export interface SpawnDirectorWorld {
   readonly stageWaveIndex?: number;
   /** `world.round.roundIndex` (`R-19.1`); `0` before the first round. Omitted means round 1. */
   readonly roundIndex?: number;
+  /**
+   * `R-26.4` — the `R-11.16` column the current region names for its waves; omitted means the
+   * column of the region index. Never set in Survival.
+   */
+  readonly weightColumn?: RegionWeightKey | undefined;
   /** `world.round.eventSpawnMult` (`R-11.17`); omitted means `1.0`. */
   readonly eventSpawnMult?: number;
   /** Enemy rows alive (`R-11.14`; summons out per `R-5.16`, materialised boss in per `R-12.1`). */
@@ -297,7 +302,7 @@ export function stepSpawnDirector(
   requests.count = 0;
   state.spawnAttemptsThisTick = 0;
 
-  const column = weightColumnFor(state.mode, state.regionIndex);
+  const column = world.weightColumn ?? weightColumnFor(state.mode, state.regionIndex);
   const d = difficulty({
     runTimeS: world.runTimeS,
     regionIndex: state.regionIndex,

@@ -99,6 +99,11 @@ export interface RenderSnapshot {
    */
   regionIndex: number;
   /**
+   * The map the current region belongs to (`MapDef.id`, `R-26.1`). Optional; absent means
+   * Verdant Wilds. The world renderer picks its region records from it. Not hashed.
+   */
+  mapId?: string;
+  /**
    * The portal: its position and its charge (`R-1.9`, `R-13.4`). The publisher carries it on
    * every frame; the values describe a live portal only while `portalLive` is `true`.
    */

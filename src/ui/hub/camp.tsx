@@ -14,6 +14,7 @@ import type { RunDifficulty } from "@/core/contracts";
 import { CreatureChip } from "./collection/creature-chip";
 import { CreatureDetails, RosterStrip } from "./creature-details";
 import { DEFAULT_LOCALE, pickLocalized, type Locale } from "../root/kit";
+import { DEFAULT_MAP_ID, MAP_DEFS } from "@/content/maps";
 import { DIFFICULTY_CHOICES, hubStrings, MODE_CHOICES } from "./hub-strings";
 import type { CreatureCardView } from "./hub-view";
 import { CHALLENGE_DEFS } from "@/content/challenges";
@@ -34,6 +35,9 @@ export interface CampViewProps {
   readonly onMode: (mode: RunMode) => void;
   readonly onDifficulty: (difficulty: RunDifficulty) => void;
   readonly onChallenge?: (challengeId: string | null) => void;
+  /** `R-26.1` — the selected map id; Verdant Wilds when absent. */
+  readonly mapId?: string;
+  readonly onMap?: (mapId: string) => void;
   readonly onBegin: () => void;
   /** The settings store's locale; English when absent. */
   readonly locale?: Locale;
@@ -73,11 +77,13 @@ export function CampView({
   mode,
   difficulty,
   challengeId = null,
+  mapId = DEFAULT_MAP_ID,
   regions,
   onSelect,
   onMode,
   onDifficulty,
   onChallenge,
+  onMap,
   onBegin,
   locale = DEFAULT_LOCALE,
 }: CampViewProps) {
@@ -102,6 +108,19 @@ export function CampView({
       </section>
       {card === undefined ? null : <CreatureDetails card={card} strings={strings} />}
       <section className="hz-launch" data-testid="launch-bar">
+        {onMap === undefined ? null : (
+          <Segmented
+            legend={strings.map}
+            name="map"
+            testId="map-group"
+            options={MAP_DEFS.map((def) => ({
+              id: def.id,
+              label: pickLocalized(locale, def.displayName, def.nameZhHant),
+            }))}
+            value={mapId}
+            onChange={onMap}
+          />
+        )}
         <Segmented
           legend={strings.mode}
           name="mode"
