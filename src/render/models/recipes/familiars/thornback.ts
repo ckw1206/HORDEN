@@ -4,6 +4,7 @@
 
 import { MESH_KIND } from "@/core/contracts";
 import type { ModelRecipe } from "../../types";
+import { HAND_ANCHORS, axeParts } from "./props";
 import { mirrored, part } from "./scale";
 
 /** The `thornback` recipe, drawn in lane `PLAYER_THORNBACK`. */
@@ -25,6 +26,7 @@ export const THORNBACK: ModelRecipe = {
     part("torus", [1.12, 0.5, 0.05], [0, 0.2, -0.05], "thorn_belly", [90, 0, 0]),
     part("cone", [0.2, 0.22, 0.2], [0, 0.14, -0.62], "thorn_body", [-70, 0, 0]),
     part("cone", [0.12, 0.1, 0.12], [0, 0.24, -0.62], "leaf_light"),
+    ...axeParts(HAND_ANCHORS.thornback),
   ],
   outline: "unit",
   anim: { bobHz: 0.9, squash: 0.7, cyclesPerM: 0.4, lean: 0.6, waddle: 1.2 },

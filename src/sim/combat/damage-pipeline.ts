@@ -67,6 +67,29 @@ export function incomingMultiplier(shockStacks: number, vulnStacks: number): num
 }
 
 /**
+ * `R-21.5` — the evasion stage, for an instance whose defender is the player, after the
+ * `R-7.5` discard and before step 1. An enemy attack or projectile (an instance with an
+ * attacker, not a status or hazard tick) rolls once against `evadeChance` from
+ * `STREAM_COMBAT`; on success the instance is discarded as an invulnerable one is and the
+ * function returns `true`. No draw is made while `evadeChance` is `0`, so a run with no
+ * evasion keeps its stream sequence. Allocates nothing.
+ */
+export function rollEvasion(
+  instance: DamageInstance,
+  evadeChance: number,
+  combatRng: { nextFloat(): number },
+): boolean {
+  if (evadeChance <= 0) return false;
+  if (instance.sourceHandle === null || instance.ignoresAttackerPools || instance.friendlyFire) {
+    return false;
+  }
+  if (combatRng.nextFloat() >= evadeChance) return false;
+  instance.applied = true;
+  instance.finalDamage = 0;
+  return true;
+}
+
+/**
  * Run one instance through `R-6.1`'s stages `0`–`9` with `R-6.13`'s sub-stages
  * in place, **mutating `instance` in place and returning it**. Allocates nothing.
  *

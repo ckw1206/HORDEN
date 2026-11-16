@@ -13,6 +13,7 @@ import { spawnAbilityZone } from "../../systems/ability-zones";
 import type { AbilityInstance } from "../instance";
 import { createAbilityStats, fillAbilityStats } from "../stats";
 import type { Behavior, BehaviorContext, BehaviorFactory } from "./behavior";
+import { strikeSector } from "./melee-arc";
 import type { ProjectileBehaviorContext } from "./projectile";
 
 const LEVEL_ONE = createAbilityStats();
@@ -21,6 +22,7 @@ export const aoeBurstBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): 
   const pctx = ctx as ProjectileBehaviorContext;
   const def = pctx.def;
   const spacing = secondsToTicks(def.multiHitIntervalS);
+  const cone = def.shape === "cone";
   return {
     isReady(instance: AbilityInstance): boolean {
       return instance.firesAutomatically && instance.cooldownRemainingTicks === 0;
@@ -29,6 +31,11 @@ export const aoeBurstBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): 
       const area = pctx.area;
       if (area === null || area === undefined || area.sim === null) return 0;
       const stats = pctx.stats ?? fillAbilityStats(def, 1, LEVEL_ONE);
+      if (cone) {
+        // A cone burst resolves at once, about the caster's aim, with knockback and stun.
+        strikeSector(area.sim, def, area, stats, stats.radiusM);
+        return instance.cadenceTicks;
+      }
       spawnAbilityZone(area.sim, def, stats, area.ownerHandle, {
         x: area.originX,
         z: area.originZ,

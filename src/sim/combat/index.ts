@@ -124,6 +124,7 @@ export {
   SHOCK_DAMAGE_TAKEN_PCT,
   VULN_DAMAGE_TAKEN_PCT,
   incomingMultiplier,
+  rollEvasion,
   runPipeline,
 } from "./damage-pipeline";
 

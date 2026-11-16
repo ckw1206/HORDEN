@@ -30,6 +30,11 @@ import { umbralDarts } from "./umbral-darts";
 import { umbralTempest } from "./umbral-tempest";
 import { verdantMaw } from "./verdant-maw";
 import { voltaicArc } from "./voltaic-arc";
+import { swiftshot } from "./swiftshot";
+import { emberMote } from "./ember-mote";
+import { cleave } from "./cleave";
+import { quickeningGale } from "./quickening-gale";
+import { sunderingArc } from "./sundering-arc";
 
 export type {
   AbilityDef,
@@ -68,6 +73,11 @@ export { umbralDarts } from "./umbral-darts";
 export { umbralTempest } from "./umbral-tempest";
 export { verdantMaw } from "./verdant-maw";
 export { voltaicArc } from "./voltaic-arc";
+export { swiftshot } from "./swiftshot";
+export { emberMote } from "./ember-mote";
+export { cleave } from "./cleave";
+export { quickeningGale } from "./quickening-gale";
+export { sunderingArc } from "./sundering-arc";
 
 /**
  * Every authored ability record, in declaration order. Includes the three
@@ -91,6 +101,11 @@ export const ABILITY_DEFS: readonly AbilityDef[] = [
   deepCurrent,
   rootNetwork,
   umbralTempest,
+  swiftshot,
+  emberMote,
+  cleave,
+  quickeningGale,
+  sunderingArc,
 ];
 
 /**

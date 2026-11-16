@@ -71,6 +71,13 @@ export interface PlayerWorldSlice {
   readonly handles: { alloc(): EntityHandle };
   /** `02` §2.2/§4.4 — the per-world component stores, keyed by their §4.4 name. */
   readonly stores: { readonly byName: { get(name: string): unknown } };
+  /** `R-20.2` — the run's class block; absent or `null` reads the reference base health. */
+  readonly playerClass?: { readonly baseMaxHealth: number } | null;
+}
+
+/** `R-7.11`, `R-20.2` — the `baseMaxHealth` term of `R-7.1` for this run. */
+export function playerBaseMaxHealth(world: PlayerWorldSlice): number {
+  return world.playerClass?.baseMaxHealth ?? PLAYER_BASE_HEALTH;
 }
 
 /**
@@ -179,7 +186,7 @@ export function allocatePlayerEntity(
 
   // `R-7.11` + `R-7.1`: the base health, scaled by the run's stat sums and the meta term (`R-15.13`).
   const maxHealth = computeMaxHealth(
-    PLAYER_BASE_HEALTH,
+    playerBaseMaxHealth(world),
     maxHealthPctSum,
     maxHealthFlatSum,
     maxHealthMeta,

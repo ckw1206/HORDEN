@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
+import { classById } from "@/content/classes";
 import { CHARACTER_DEFS, CREATURE_STAT_MULT_MAX, charactersById } from "@/content/creatures";
 import type { CharacterDef } from "@/content/creatures";
 import { PLAYER_BASE_HEALTH } from "@/content/player";
@@ -44,13 +45,16 @@ describe("creature records (R-15.7, R-15.8, D-91)", () => {
     expect(charactersById().get("thornback")?.id).toBe("thornback");
   });
 
-  it("D-91: the records differ only in starting ability, ultimate and identity", () => {
+  it("D-462: each record takes its class's stat block (R-20.2), replacing D-91's equality", () => {
     for (const def of CHARACTER_DEFS) {
-      expect(def.baseMaxHealth).toBe(PLAYER_BASE_HEALTH);
-      expect(def.baseMoveSpeedMult).toBe(1);
-      expect(def.statModifiers).toEqual([]);
+      const cls = classById(def.classId)!;
+      expect(def.baseMaxHealth).toBe(PLAYER_BASE_HEALTH * cls.healthMult);
+      expect(def.baseMoveSpeedMult).toBe(cls.moveSpeedMult);
+      expect(def.statModifiers).toEqual(cls.statModifiers);
+      expect(def.startingAbilityId).toBe(cls.basicAttackId);
       expect(def.passiveTraitId).toBeNull();
     }
+    expect(CHARACTER_DEFS.map((d) => d.classId)).toEqual(["mage", "archer", "warrior"]);
     const starts = new Set(CHARACTER_DEFS.map((d) => d.startingAbilityId));
     const ults = new Set(CHARACTER_DEFS.map((d) => d.ultimateId));
     expect(starts.size).toBe(3);
@@ -104,7 +108,9 @@ describe("creature records (R-15.7, R-15.8, D-91)", () => {
       FILE,
       resolver,
     );
-    expect(missing.map((i) => i.field)).toEqual(["emberling.startingAbilityId"]);
+    // A missing ability is also not the class's basic attack (R-20.6).
+    expect(missing.map((i) => i.ruleId).sort()).toEqual(["R-20.6", "R-5.2"]);
+    expect(missing.every((i) => i.field === "emberling.startingAbilityId")).toBe(true);
   });
 });
 

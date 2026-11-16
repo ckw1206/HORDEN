@@ -97,12 +97,14 @@ export function buildOfferInput(
   slots: AbilitySlots | null,
   source: ChoiceSource = "level",
   creatureTags: readonly string[] = ["any"],
+  classId: string | null = null,
 ): OfferInput {
   const active = slots?.active ?? [];
   const passive = slots?.passive ?? [];
   return {
     source,
     creatureTags,
+    classId,
     ownedAbilities: ownedAbilities(slots),
     activeSlotsFull: active.every((s) => s !== null),
     passiveSlotsFull: passive.every((s) => s !== null),
@@ -325,6 +327,7 @@ export const LevelUpSystem: SystemDef = {
           abilitySlotsFor(sim.world),
           source,
           sim.world.creatureTags,
+          sim.world.playerClass?.classId ?? null,
         );
         // R-9.9/R-16.1/R-19.9: the draw comes only from STREAM_CHOICE, for both sources.
         const result = generateChoiceScreen(input, sim.world.rng.STREAM_CHOICE);

@@ -34,6 +34,7 @@ import {
   enterDying,
   isActive,
   isInvulnerable,
+  rollEvasion,
   runPipeline,
   runTriggerOrder,
   selectShockArcTarget,
@@ -53,6 +54,7 @@ import {
   fireGrantedTriggers,
   grantedShieldCap,
   runDamageReduction,
+  runEvadeChance,
   runHealingEffectiveness,
   type TriggerRuntime,
 } from "../progression";
@@ -347,6 +349,9 @@ export const DamageSystem: SystemDef = {
     // state cannot be reached must not silently behave as "no boss is here".
     const bossStore = bossStoreFor(world);
     const statusStore = statusStoreFor(world);
+    // R-21.5: the player's evade chance, read once per tick.
+    const playerHandle = playerHandleOf(world);
+    const evadeChance = runEvadeChance(world.progression);
     world.queues.damage.drain((instance) => {
       const record = store.peek(instance.targetHandle);
       // R-7.5: an invulnerable entity's instance is discarded before step 1 and
@@ -354,6 +359,14 @@ export const DamageSystem: SystemDef = {
       if (record !== undefined && isInvulnerable(record, nowTick)) {
         instance.applied = true;
         instance.finalDamage = 0;
+        return;
+      }
+      // R-21.5: an evaded enemy hit is discarded the same way, before step 1.
+      if (
+        instance.targetHandle === playerHandle &&
+        rollEvasion(instance, evadeChance, world.rng.STREAM_COMBAT)
+      ) {
+        emitDamageEvaded(sim, instance);
         return;
       }
 
@@ -486,6 +499,22 @@ function emitDamageDealt(sim: Sim, instance: DamageInstance): void {
     overkill: instance.overkill,
     element: instance.element,
     wasCrit: instance.wasCrit,
+    abilityId: instance.abilityId,
+  });
+}
+
+/**
+ * `R-21.5` — publish `DamageEvaded` for an instance the player evaded, in place of
+ * `DamageDealt`. The guard matches {@link emitDamageDealt}'s: an instance with no source or
+ * no ability publishes nothing.
+ */
+function emitDamageEvaded(sim: Sim, instance: DamageInstance): void {
+  if (instance.sourceHandle === null || instance.abilityId === null) return;
+  sim.events.emit({
+    kind: "DamageEvaded",
+    tick: instance.tick,
+    sourceHandle: instance.sourceHandle,
+    targetHandle: instance.targetHandle,
     abilityId: instance.abilityId,
   });
 }

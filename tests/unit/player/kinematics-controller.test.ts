@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import {
   CONTROLLER_STUNNED,
+  DASH_STARTED,
   stepPlayerKinematics,
   type KinematicBody,
   type KinematicEnv,
@@ -93,7 +94,7 @@ function rig(obstacles: { aabb: Box }[] = [], bonusCharges = 0): Rig {
           (f.jump === true ? INPUT_BUTTON.JUMP : 0) | (f.dash === true ? INPUT_BUTTON.DASH : 0),
         seq,
       };
-      return stepPlayerKinematics(r.body, r.row, frame, r.env);
+      return (stepPlayerKinematics(r.body, r.row, frame, r.env) & DASH_STARTED) !== 0;
     },
   };
   return r;

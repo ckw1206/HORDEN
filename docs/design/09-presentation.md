@@ -1085,7 +1085,7 @@ This document owns only: the render-tree composition, the per-entity-class rende
 **Status:** designed for P4 (`15-roadmap.md` §13). **B1: built** — the damage numbers of §15.1
 (normal, crit, player-hurt and `EVADE` styles, R-24.1–R-24.4) and the XP orb tiers of §15.2 (R-24.5), in
 `render/feedback`. The `EVADE` number of R-24.3 is drawn on a `DamageEvaded` event (the event is declared in
-`core/events`; the sim emits none until B2's evasion stage, R-21.5). **Not built yet:** the `08` §12
+`core/events`; the sim emits it from B2's evasion stage, R-21.5). **Not built yet:** the `08` §12
 damage-number off switch and tier selection (neither a settings control nor a graphics tier selector
 exists; the live cap is fixed at High's `PERF_DAMAGE_NUMBERS_LIVE_MAX`), and the items deferred to
 B6: element tint, §7.2's aggregation (the hit path carries no element or source yet), §7.3's crit

@@ -25,6 +25,7 @@ export const newFlameNova: UpgradeDef = {
   excludes: [],
   uniquePerRun: false,
   effects: [{ kind: "grantAbility", abilityId: "flame_nova" as AbilityDefId }],
+  classIds: ["mage"],
   fallback: false,
 };
 
@@ -45,6 +46,7 @@ export const newFrostShard: UpgradeDef = {
   excludes: [],
   uniquePerRun: false,
   effects: [{ kind: "grantAbility", abilityId: "frost_shard" as AbilityDefId }],
+  classIds: ["mage"],
   fallback: false,
 };
 
@@ -65,6 +67,7 @@ export const newVoltaicArc: UpgradeDef = {
   excludes: [],
   uniquePerRun: false,
   effects: [{ kind: "grantAbility", abilityId: "voltaic_arc" as AbilityDefId }],
+  classIds: ["mage"],
   fallback: false,
 };
 
@@ -85,6 +88,7 @@ export const newStoneEruption: UpgradeDef = {
   excludes: [],
   uniquePerRun: false,
   effects: [{ kind: "grantAbility", abilityId: "stone_eruption" as AbilityDefId }],
+  classIds: ["warrior"],
   fallback: false,
 };
 
@@ -105,6 +109,70 @@ export const newUmbralDarts: UpgradeDef = {
   excludes: [],
   uniquePerRun: false,
   effects: [{ kind: "grantAbility", abilityId: "umbral_darts" as AbilityDefId }],
+  classIds: ["archer"],
+  fallback: false,
+};
+
+/** `up_new_tide_lance` — grants `tide_lance` (`R-20.6`: a former starting ability, now a class-pool offer). */
+export const newTideLance: UpgradeDef = {
+  id: "up_new_tide_lance" as UpgradeDef["id"],
+  name: "Tide Lance",
+  description: "A piercing water lance for the weakest foe.",
+  nameZhHant: "潮汐之矛",
+  descriptionZhHant: "以穿透的水之長矛刺向最弱的敵人。",
+  iconId: "ico_tide_lance",
+  category: "NewAbility",
+  rarity: "Rare",
+  maxLevel: 1,
+  compatibleTags: ["any"],
+  synergyTags: ["multiElement", "sustain"],
+  prerequisites: [],
+  excludes: [],
+  uniquePerRun: false,
+  effects: [{ kind: "grantAbility", abilityId: "tide_lance" as AbilityDefId }],
+  classIds: ["archer"],
+  fallback: false,
+};
+
+/** `up_new_cinder_bolt` — grants `cinder_bolt` (`R-20.6`: a former starting ability, now a class-pool offer). */
+export const newCinderBolt: UpgradeDef = {
+  id: "up_new_cinder_bolt" as UpgradeDef["id"],
+  name: "Cinder Bolt",
+  description: "A bolt of embers that can set a foe alight.",
+  nameZhHant: "餘燼飛彈",
+  descriptionZhHant: "可能點燃敵人的餘燼飛彈。",
+  iconId: "ico_cinder_bolt",
+  category: "NewAbility",
+  rarity: "Rare",
+  maxLevel: 1,
+  compatibleTags: ["any"],
+  synergyTags: ["element:fire", "dot"],
+  prerequisites: [],
+  excludes: [],
+  uniquePerRun: false,
+  effects: [{ kind: "grantAbility", abilityId: "cinder_bolt" as AbilityDefId }],
+  classIds: ["mage"],
+  fallback: false,
+};
+
+/** `up_new_bramble_sweep` — grants `bramble_sweep` (`R-20.6`: a former starting ability, now a class-pool offer). */
+export const newBrambleSweep: UpgradeDef = {
+  id: "up_new_bramble_sweep" as UpgradeDef["id"],
+  name: "Bramble Sweep",
+  description: "A thorny arc that hurls foes back.",
+  nameZhHant: "荊棘橫掃",
+  descriptionZhHant: "將敵人擊退的尖刺扇形斬擊。",
+  iconId: "ico_bramble_sweep",
+  category: "NewAbility",
+  rarity: "Rare",
+  maxLevel: 1,
+  compatibleTags: ["any"],
+  synergyTags: ["area", "sustain"],
+  prerequisites: [],
+  excludes: [],
+  uniquePerRun: false,
+  effects: [{ kind: "grantAbility", abilityId: "bramble_sweep" as AbilityDefId }],
+  classIds: ["warrior"],
   fallback: false,
 };
 
@@ -115,4 +183,7 @@ export const NEW_ABILITY_UPGRADES: readonly UpgradeDef[] = [
   newVoltaicArc,
   newStoneEruption,
   newUmbralDarts,
+  newTideLance,
+  newCinderBolt,
+  newBrambleSweep,
 ];

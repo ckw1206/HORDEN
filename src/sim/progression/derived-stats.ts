@@ -11,11 +11,11 @@
  * - `fortune` ← the fortune stat (default 0), consumed by the rarity weights
  *   (`R-10.4`) — read when an offer screen is built.
  *
- * **The base is empty and that is deliberate.** `05` §5.3 step 1 supplies the
- * base from the creature record (`R-15.8`). The three MVP records carry no stat
- * modifiers and the reference health and move speed (`D-91`), so their base adds
- * nothing to any pool and this helper folds over an empty base and the in-run
- * modifier list only. A record with `statModifiers` would pass its base here.
+ * **The base is empty; the class block is a run-start entry list.** `R-20.3` folds the
+ * creature's class block into `run.modifiers` once at run start
+ * ({@link foldRunStartEntries}), beside the upgrades the run later applies, so this helper
+ * folds over an empty base and that one list. The two base multipliers (health, move speed)
+ * are not pool entries; the world's class block carries them.
  *
  * Determinism (`AGENTS.md` §4): `recomputeStatBlock` folds modifiers in
  * ascending `id` order over the run's array — no `Map`/`Set`, no key order, no
@@ -38,14 +38,18 @@ import {
   type StatKey,
   type StatModifier,
 } from "@/sim/combat";
+import {
+  BASIC_ATTACK_INTERVAL_FLOOR_S,
+  EVADE_CHANCE_CAP,
+  SKILL_CDR_CAP,
+  SKILL_CDR_FLOOR,
+} from "@/content/classes";
+import type { UpgradeStatKey } from "@/content/keys";
 import type { Element } from "@/core/content-enums";
+import { secondsToTicks } from "@/core/time";
 import type { RunProgression } from "./run-progression";
 
-/**
- * The empty creature base (every MVP record's `statModifiers` is empty, `D-91`). A named
- * constant rather than an inline literal so the one place a record's base would be
- * supplied is obvious.
- */
+/** The empty base: every creature entry is in `run.modifiers` (`R-20.3`). */
 const EMPTY_BASE: StatBase = Object.freeze({});
 
 /**
@@ -126,6 +130,7 @@ export function runDashRechargePct(run: RunProgression): number {
  * `damagePct` buff (`R-19.7`, `05` §5.4), a further entry of the same pool.
  * `element` adds the `elementPct` bonuses of the instance's own element to the
  * same pool (`R-6.2`); an instance of another element gains nothing from them.
+ * `classDamagePct` is the instance's share of the class keys ({@link runClassDamagePct}).
  *
  * The permanent-upgrade term is not in the pool: it multiplies the evaluated pool last,
  * `(in-run pool) × (1 + m_damage)` (`R-6.2` amendment, `R-15.13`).
@@ -134,6 +139,7 @@ export function runDamagePctPool(
   run: RunProgression,
   eventDamagePct = 0,
   element?: Element,
+  classDamagePct = 0,
 ): number {
   const elementSum =
     element === undefined ? 0 : sumRunModifiers(run, "elementPct", "pctAdd", element);
@@ -142,7 +148,7 @@ export function runDamagePctPool(
     sumRunModifiers(run, "abilityPct", "pctAdd") +
     sumRunModifiers(run, "evolutionPct", "pctAdd") +
     elementSum;
-  return (1 + sum + eventDamagePct) * (1 + run.metaStats.damagePct);
+  return (1 + sum + eventDamagePct + classDamagePct) * (1 + run.metaStats.damagePct);
 }
 
 /**
@@ -206,4 +212,124 @@ export function runMaxHealthMeta(run: RunProgression): number {
   // neutral k returns m untouched, so no float rounding moves a run with no challenge.
   const k = run.challenge.playerMaxHealthMult;
   return k === 1 ? run.metaStats.maxHealthPct : (1 + run.metaStats.maxHealthPct) * k - 1;
+}
+
+/** One content entry folded at run start or by a buff: a stat, its mode and its value. */
+export interface RunEntry {
+  readonly stat: UpgradeStatKey;
+  readonly mode: "flat" | "pct";
+  readonly value: number;
+}
+
+/** Append `entries` to the run's modifier list in order (`R-16.4`), each with the next id. */
+function pushEntries(
+  run: RunProgression,
+  entries: readonly RunEntry[],
+  sourceKind: StatModifier["sourceKind"],
+  sourceId: string,
+  expiresAtTick?: number,
+): void {
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i]!;
+    run.modifiers.push({
+      id: run.nextModifierId,
+      sourceKind,
+      sourceId,
+      stat: entry.stat,
+      op: entry.mode === "pct" ? "pctAdd" : "flat",
+      value: entry.value,
+      ...(expiresAtTick === undefined ? {} : { expiresAtTick }),
+    });
+    run.nextModifierId += 1;
+  }
+}
+
+/**
+ * `R-20.3` — fold a run-start entry list (the class block, the weapon type's entries) into
+ * the run's in-run pools, once, at run start.
+ */
+export function foldRunStartEntries(
+  run: RunProgression,
+  entries: readonly RunEntry[],
+  sourceId: string,
+): void {
+  pushEntries(run, entries, "content", sourceId);
+}
+
+/**
+ * `R-21.9` — add a self buff's entries until `expiresAtTick`. A second fire of the same
+ * buff while it is active restarts the duration and does not stack: the earlier entries
+ * are removed first.
+ */
+export function applyRunBuff(
+  run: RunProgression,
+  entries: readonly RunEntry[],
+  sourceId: string,
+  expiresAtTick: number,
+): void {
+  removeModifiers(run, sourceId, Infinity);
+  pushEntries(run, entries, "buff", sourceId, expiresAtTick);
+}
+
+/** `R-21.9` — drop every buff entry whose window has ended at `tick`. Allocates nothing. */
+export function expireRunBuffs(run: RunProgression, tick: number): void {
+  removeModifiers(run, null, tick);
+}
+
+/**
+ * Compact `run.modifiers` in place, dropping the buff entries of `sourceId` (every buff
+ * when `null`) that expire at or before `tick`. Order is kept (`R-16.4`).
+ */
+function removeModifiers(run: RunProgression, sourceId: string | null, tick: number): void {
+  const mods = run.modifiers;
+  let kept = 0;
+  for (let i = 0; i < mods.length; i += 1) {
+    const mod = mods[i]!;
+    const expired =
+      mod.sourceKind === "buff" &&
+      mod.expiresAtTick !== undefined &&
+      mod.expiresAtTick <= tick &&
+      (sourceId === null || mod.sourceId === sourceId);
+    if (expired) continue;
+    mods[kept] = mod;
+    kept += 1;
+  }
+  mods.length = kept;
+}
+
+/**
+ * `R-20.4` — the class keys' share of a player instance's `R-6.2` pool:
+ * `basicAttackDamagePct` for an instance of the basic attack and `areaDamagePct` for an
+ * area-flagged one.
+ */
+export function runClassDamagePct(run: RunProgression, isBasic: boolean, isArea: boolean): number {
+  return (
+    (isBasic ? sumRunModifiers(run, "basicAttackDamagePct", "pctAdd") : 0) +
+    (isArea ? sumRunModifiers(run, "areaDamagePct", "pctAdd") : 0)
+  );
+}
+
+/** `R-20.4` — the factor the basic attack's interval is multiplied by, `1 / (1 + Σ)`. */
+export function runBasicAttackIntervalFactor(run: RunProgression): number {
+  return 1 / (1 + sumRunModifiers(run, "basicAttackSpeedPct", "pctAdd"));
+}
+
+/** `R-20.4` — the basic attack's interval floor, in ticks. */
+export const BASIC_ATTACK_INTERVAL_FLOOR_TICKS = secondsToTicks(BASIC_ATTACK_INTERVAL_FLOOR_S);
+
+/**
+ * `R-20.4` — the factor a `cooldown`-trigger ability's and the ultimate's cooldown is
+ * multiplied by, `1 − Σ` with `Σ` clamped to `[−SKILL_CDR_FLOOR, SKILL_CDR_CAP]`.
+ */
+export function runSkillCooldownFactor(run: RunProgression): number {
+  const sum = sumRunModifiers(run, "skillCooldownPct", "pctAdd");
+  return (
+    1 - (sum < -SKILL_CDR_FLOOR ? -SKILL_CDR_FLOOR : sum > SKILL_CDR_CAP ? SKILL_CDR_CAP : sum)
+  );
+}
+
+/** `R-21.5` — the player's evade chance, clamped to `[0, EVADE_CHANCE_CAP]`. */
+export function runEvadeChance(run: RunProgression): number {
+  const value = sumRunModifiers(run, "evadeChance", "flat");
+  return value < 0 ? 0 : value > EVADE_CHANCE_CAP ? EVADE_CHANCE_CAP : value;
 }

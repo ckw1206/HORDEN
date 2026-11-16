@@ -54,8 +54,8 @@ export const LANE_BY_BOSS_ID: Readonly<Record<string, MeshKindId>> = {
  */
 export const LANE_BY_CREATURE_ULTIMATE_ID: Readonly<Record<string, MeshKindId>> = {
   pyre_cataclysm: MESH_KIND.PLAYER,
-  bulwark_tide: MESH_KIND.PLAYER_AQUAFIN,
-  verdant_maw: MESH_KIND.PLAYER_THORNBACK,
+  quickening_gale: MESH_KIND.PLAYER_AQUAFIN,
+  sundering_arc: MESH_KIND.PLAYER_THORNBACK,
 };
 
 /** A store whose row marks an entity as one kind. Checked in order. */

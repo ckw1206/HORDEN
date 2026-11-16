@@ -26,6 +26,7 @@ import { flameCore } from "./flame-core";
 import { keenEdge } from "./keen-edge";
 import { stoneSkin } from "./stone-skin";
 import { swiftStride } from "./swift-stride";
+import { windstep } from "./windstep";
 
 export type {
   Prerequisite,
@@ -50,9 +51,12 @@ export { abilityUpgrade, abilityUpgrade as makeAbilityUpgrade } from "./ability-
 export {
   abilityUpgradeBrambleSweep,
   abilityUpgradeCinderBolt,
+  abilityUpgradeCleave,
+  abilityUpgradeEmberMote,
   abilityUpgradeFlameNova,
   abilityUpgradeFrostShard,
   abilityUpgradeStoneEruption,
+  abilityUpgradeSwiftshot,
   abilityUpgradeTideLance,
   abilityUpgradeUmbralDarts,
   abilityUpgradeVoltaicArc,
@@ -64,10 +68,14 @@ export { flameCore } from "./flame-core";
 export { keenEdge } from "./keen-edge";
 export { stoneSkin } from "./stone-skin";
 export { swiftStride } from "./swift-stride";
+export { windstep } from "./windstep";
 export {
+  newBrambleSweep,
+  newCinderBolt,
   newFlameNova,
   newFrostShard,
   newStoneEruption,
+  newTideLance,
   newUmbralDarts,
   newVoltaicArc,
 } from "./new-abilities";
@@ -87,12 +95,16 @@ export const PASSIVE_UPGRADES: readonly UpgradeDef[] = [
   broodroot,
 ];
 
+/** The class-gated passives (`R-21.11`, `R-21.12`); `R-10.15`'s count does not include them. */
+export const CLASS_PASSIVE_UPGRADES: readonly UpgradeDef[] = [windstep];
+
 /** Every authored upgrade record, in declaration order. */
 export const UPGRADE_DEFS: readonly UpgradeDef[] = [
   ...ABILITY_UPGRADES,
   ...NEW_ABILITY_UPGRADES,
   ...ATTRIBUTE_UPGRADES,
   ...PASSIVE_UPGRADES,
+  ...CLASS_PASSIVE_UPGRADES,
   ...SPECIAL_UPGRADES,
   ...FALLBACK_UPGRADES,
 ];

@@ -38,14 +38,18 @@
 import { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS } from "@/content/player";
 import { requireRegion } from "@/content/maps";
 import { type RegionDef } from "@/content/maps/verdant_wilds";
-import { DASH_IFRAME_WINDOW_TICKS, setInvulnerable } from "@/sim/combat";
+import { setInvulnerable } from "@/sim/combat";
 import type { HealthStore, PlayerRow, PlayerStore, StatusStore } from "@/sim/combat";
 import {
   CONTROLLER_STUNNED,
+  DASH_ENDED,
+  DASH_STARTED,
+  DASH_STYLES,
   solidsFor,
   stepPlayerKinematics,
   type KinematicEnv,
 } from "@/sim/player";
+import { resolveLandingStrike } from "@/sim/player/dash-styles/landing-strike";
 import type { Sim } from "../bootstrap";
 import { runDashRechargePct, runMoveSpeedFactor } from "../progression";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -125,10 +129,16 @@ export const PlayerMovementSystem: SystemDef = {
     env.probe = sim.systemScratch.movement.position;
     env.solids = solidsFor(region);
     env.bounds = region.bounds;
+    // R-3.1, R-20.2: the class's base multiplier scales the reference speed.
+    const playerClass = world.playerClass;
     env.maxSpeed = Math.min(
-      PLAYER_MAX_SPEED_MPS * runMoveSpeedFactor(run),
+      PLAYER_MAX_SPEED_MPS * (playerClass?.moveSpeedMult ?? 1) * runMoveSpeedFactor(run),
       PLAYER_MAX_SPEED_CAP_MPS,
     );
+    // R-21.2: the dash input runs the class's dash style.
+    const styleKey = playerClass?.dashStyle ?? "dash";
+    const style = DASH_STYLES[styleKey];
+    env.dashStyle = style;
     env.dashRechargePct = runDashRechargePct(run);
     const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
     const container = statuses?.peek(rowSlot as Parameters<StatusStore["peek"]>[0]);
@@ -140,18 +150,28 @@ export const PlayerMovementSystem: SystemDef = {
     rowScratch.controllerState += (stunned ? CONTROLLER_STUNNED : 0) - flags;
     if (stunned) rowScratch.stunTicksLeft -= 1;
 
-    const dashStarted = stepPlayerKinematics(run, rowScratch, input, env);
+    const dash = stepPlayerKinematics(run, rowScratch, input, env);
     players.set(rowSlot, rowScratch);
 
-    if (dashStarted) {
-      // R-7.5: invulnerable for the dash's i-frame window, ticks `[tick, tick + window)`.
+    if ((dash & DASH_STARTED) !== 0) {
+      // R-7.5: invulnerable for the style's i-frame window, ticks `[tick, tick + window)`.
       const health = world.stores.byName.get("Health") as HealthStore | undefined;
       if (health !== undefined) {
         setInvulnerable(
           health.recordFor(rowSlot as Parameters<HealthStore["recordFor"]>[0]),
-          world.tick + DASH_IFRAME_WINDOW_TICKS,
+          world.tick + style.iframeTicks,
         );
       }
+    }
+    if ((dash & DASH_ENDED) !== 0 && style.landingStrike) {
+      // R-21.4: the landing strike resolves on the leap's last tick, at the player.
+      resolveLandingStrike(
+        sim,
+        rowSlot as Parameters<HealthStore["recordFor"]>[0],
+        styleKey,
+        run.playerX,
+        run.playerZ,
+      );
     }
   },
 };

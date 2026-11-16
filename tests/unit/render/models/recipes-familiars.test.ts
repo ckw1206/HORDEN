@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MESH_KIND } from "@/core/contracts";
 import type { ModelPart, ModelRecipe, ModelVec3 } from "@/render/models/types";
 import { FAMILIAR_RECIPES } from "@/render/models/recipes/familiars";
+import { HAND_ANCHORS, PROP_TOKENS, isPropPart } from "@/render/models/recipes/familiars/props";
 import {
   FAMILIAR_CAPSULE_HEIGHT_M,
   FAMILIAR_CAPSULE_RADIUS_M,
@@ -112,6 +113,9 @@ function headOf(recipe: ModelRecipe): ModelPart {
 
 const W = 2 * FAMILIAR_CAPSULE_RADIUS_M;
 
+/** Parts of each class's prop: bow (grip, two limbs, string), staff (shaft, head, flame), axe (haft, blade). */
+const PROP_PARTS: Readonly<Record<string, number>> = { aquafin: 4, emberling: 3, thornback: 2 };
+
 describe("familiar recipes (16 §12.2)", () => {
   it("R-2.7: the scale constants equal the rulebook's player capsule", () => {
     const text = readFileSync("docs/design/01-core-rules.md", "utf8");
@@ -127,9 +131,13 @@ describe("familiar recipes (16 §12.2)", () => {
     expect(new Set(FAMILIAR_RECIPES.map((r) => r.meshKind)).size).toBe(3);
   });
 
-  describe.each(FAMILIAR_RECIPES.map((r) => [r.id, r] as const))("%s", (id, recipe) => {
+  describe.each(FAMILIAR_RECIPES.map((r) => [r.id, r] as const))("%s", (id, full) => {
+    // The body is the creature without its held prop (`09` §15.5): the geometry rules below
+    // are about the creature; the prop has its own tests.
+    const recipe: ModelRecipe = { ...full, parts: full.parts.filter((p) => !isPropPart(p)) };
+
     it("09 §11.3: the triangle estimate is within the Player row", () => {
-      const total = recipe.parts.reduce((n, p) => n + triangles(p), 0);
+      const total = full.parts.reduce((n, p) => n + triangles(p), 0);
       expect(total).toBeGreaterThan(0);
       expect(total).toBeLessThanOrEqual(PLAYER_TRIANGLE_BUDGET);
     });
@@ -165,14 +173,32 @@ describe("familiar recipes (16 §12.2)", () => {
     });
 
     it("09 §10.8: colours are palette tokens of the familiar's own family, never hex", () => {
-      for (const p of recipe.parts) {
+      for (const p of full.parts) {
         expect(p.color.startsWith("#")).toBe(false);
-        expect(FAMILY_TOKENS[id]).toContain(p.color);
+        expect([...FAMILY_TOKENS[id]!, ...PROP_TOKENS]).toContain(p.color);
       }
+    });
+
+    it("09 §15.5: holds exactly its class's prop at its 16 §12.2 hand anchor", () => {
+      const prop = full.parts.filter(isPropPart);
+      expect(prop.length).toBeGreaterThan(0);
+      expect(prop.length).toBe(PROP_PARTS[id]);
+      const anchor = HAND_ANCHORS[id as keyof typeof HAND_ANCHORS];
+      // The prop is a small object about its grip: every part within 1.25 m of the anchor.
+      for (const p of prop) {
+        const dx = p.offset[0] - anchor[0] * W;
+        const dy = p.offset[1] - anchor[1] * FAMILIAR_CAPSULE_HEIGHT_M;
+        const dz = p.offset[2] - anchor[2] * W;
+        expect(Math.hypot(dx, dy, dz), `${id} prop part`).toBeLessThan(1.25);
+      }
+      // The grip sits on the creature's right (+x), forward of the body centre.
+      expect(anchor[0]).toBeGreaterThan(0);
+      expect(anchor[2]).toBeGreaterThan(0);
     });
 
     it("09 §10.9: draws the unit ink outline, with a mirrored left and right", () => {
       expect(recipe.outline).toBe("unit");
+      // The body mirrors; the one-handed prop is the only asymmetry.
       const sum = recipe.parts.reduce((a, p) => a + p.offset[0], 0);
       expect(Math.abs(sum)).toBeLessThan(1e-9);
     });

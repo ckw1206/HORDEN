@@ -18,8 +18,8 @@
  * Layer: L2 (`sim`), importing `sim/combat` through its barrel.
  */
 
-import { PLAYER_BASE_HEALTH, applyHeal, computeMaxHealth, type HealthStore } from "@/sim/combat";
-import { playerHandleOf, type PlayerWorldSlice } from "./player-entity";
+import { applyHeal, computeMaxHealth, type HealthStore } from "@/sim/combat";
+import { playerBaseMaxHealth, playerHandleOf, type PlayerWorldSlice } from "./player-entity";
 
 /** The player's `Health` record, or `undefined` before the player exists. */
 function playerHealthOf(world: PlayerWorldSlice) {
@@ -51,7 +51,7 @@ export function syncPlayerMaxHealth(
   const record = playerHealthOf(world);
   if (record === undefined) return;
   const maxHealth = computeMaxHealth(
-    PLAYER_BASE_HEALTH,
+    playerBaseMaxHealth(world),
     maxHealthPctSum,
     maxHealthFlatSum,
     maxHealthMeta,

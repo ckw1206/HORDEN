@@ -1054,7 +1054,7 @@ trait + ultimate, `R-5.1`/`R-5.2`/`R-5.15`), its **axis** (§17), and its **pool
 
 ### 11B.1 Summary table
 
-**P4 note (`DECISIONS.md` D-461, D-469; not built).** From branch B2 each creature's starting
+**P4 note (`DECISIONS.md` D-461, D-469; built in branch B2).** From branch B2 each creature's starting
 ability, ultimate and reachable pool are its class's (§15, R-21.1). The starting abilities,
 ultimates and exclusions below describe the build before that: `frost_shard` joins the Mage pool,
 so Emberling reaches it, and `bulwark_tide` and `verdant_maw` are retired.
@@ -1583,8 +1583,10 @@ Coverage: **17 of 17 R-5.\* rules**, **5 of the in-scope R-9.\* rules** (9.6, 9.
 
 ## 15. Class kits (P4)
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built. Every number is `01` §20–§21's;
-this section names the shapes and the registry entries.
+**Status:** branch B2 is built (the five records `swiftshot`, `ember_mote`, `cleave`,
+`quickening_gale` and `sundering_arc`, `self_buff`, the cone burst, class-gated offers); the
+rest is designed for B3, not built. Every number is `01` §20–§21's; this section names the
+shapes and the registry entries.
 
 ### 15.1 What a class changes in the build system
 

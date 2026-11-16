@@ -294,6 +294,7 @@ describe("11 §5.1 / R-15.8: the creature record", () => {
     displayName: "Fixture",
     description: "A fixture record.",
     modelId: "mdl_fixture",
+    classId: "mage",
     baseMaxHealth: 100,
     baseMoveSpeedMult: 1,
     statModifiers: [],

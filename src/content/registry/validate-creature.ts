@@ -4,6 +4,7 @@
  * (`AGENTS.md` §4). Pure: records in, issues out.
  */
 
+import { classById } from "@/content/classes";
 import type { CharacterDef } from "@/content/creatures";
 import { CREATURE_STAT_MULT_MAX } from "@/content/creatures";
 import { SYNERGY_TAGS } from "@/content/keys";
@@ -71,6 +72,21 @@ export function validateCreature(
     }
   });
 
+  // R-20.1, R-20.6: the record names one class and starts on that class's basic attack.
+  const playedClass = classById(def.classId);
+  if (playedClass === undefined) {
+    issues.push(issue(file, at("classId"), "R-20.1", `no class record "${def.classId}"`));
+  } else if (def.startingAbilityId !== playedClass.basicAttackId) {
+    issues.push(
+      issue(
+        file,
+        at("startingAbilityId"),
+        "R-20.6",
+        `the ${playedClass.id}'s starting ability must be its basic attack "${playedClass.basicAttackId}"`,
+      ),
+    );
+  }
+
   if (!resolver.hasAbility(def.startingAbilityId)) {
     issues.push(
       issue(file, at("startingAbilityId"), "R-5.2", `no ability record "${def.startingAbilityId}"`),
@@ -108,7 +124,15 @@ export function validateCreatureCatalog(
 ): ValidationReport {
   const issues: ContentIssue[] = [];
   const seen = new Set<string>();
+  const classes = new Set<string>();
   for (const { file, def } of entries) {
+    // R-20.1: each class is played by exactly one creature.
+    if (classes.has(def.classId)) {
+      issues.push(
+        issue(file, `${def.id}.classId`, "R-20.1", `class "${def.classId}" already has a creature`),
+      );
+    }
+    classes.add(def.classId);
     if (seen.has(def.id)) {
       issues.push(issue(file, `${def.id}.id`, "R-15.7", `duplicate creature id "${def.id}"`));
     }

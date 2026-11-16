@@ -59,6 +59,10 @@ export function CreatureDetails({
           {card.locked ? `${strings.locked}: ${card.requirement}` : `${strings.unlocked} ✓`}
         </span>
       </div>
+      <p className="hz-detail-class" data-testid="detail-class">
+        <strong>{card.className}</strong>
+        {card.roleLine === "" ? "" : ` — ${card.roleLine}`}
+      </p>
       <p className="hz-detail-description" data-testid="detail-description">
         {card.description}
       </p>

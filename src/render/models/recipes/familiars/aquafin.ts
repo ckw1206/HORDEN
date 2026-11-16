@@ -4,6 +4,7 @@
 
 import { MESH_KIND } from "@/core/contracts";
 import type { ModelRecipe } from "../../types";
+import { HAND_ANCHORS, bowParts } from "./props";
 import { mirrored, part } from "./scale";
 
 /** The `aquafin` recipe, drawn in lane `PLAYER_AQUAFIN`. */
@@ -24,6 +25,7 @@ export const AQUAFIN: ModelRecipe = {
     ...mirrored("sphere", [0.16, 0.04, 0.06], [0.42, 0.57, 0.42], "aqua_fin"),
     part("cylinder", [0.04, 0.14, 0.04], [0, 0.92, 0.25], "aqua_fin", [30, 0, 0]),
     part("octahedron", [0.14, 0.1, 0.14], [0, 0.99, 0.33], "aqua_pale"),
+    ...bowParts(HAND_ANCHORS.aquafin),
   ],
   outline: "unit",
   anim: { bobHz: 1.0, squash: 1.3, cyclesPerM: 0.45, lean: 0.8, waddle: 1.0 },

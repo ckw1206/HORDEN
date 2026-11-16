@@ -670,12 +670,12 @@ const RUN_TIME_S = 441 / 60;
 /** Measured `RunResult.score` of run `a`: R-1.13's Survival time term plus the score its five
  * kills earn (`src/app/dev/save-lab-run.test.ts` pins both runs' kills and scores). The hashed
  * AI and spawn state moved every seed's kill count, so the seeds were re-picked until run `a`
- * (5 kills, 123) was strictly ahead of run `b` (4 kills, 113); the
+ * (5 kills, 123) was strictly ahead of run `b` (3 kills, 103); the
  * drive is 440 ticks because run `a` levels up at about tick 460, which freezes its run time
  * and would make the two runs last different times. */
 const RUN_SCORE = 123;
-/** Measured `RunResult.score` of run `b` (4 kills; `src/app/dev/save-lab-run.test.ts`). */
-const RUN_SCORE_B = 113;
+/** Measured `RunResult.score` of run `b` (3 kills; `src/app/dev/save-lab-run.test.ts`). */
+const RUN_SCORE_B = 103;
 /** `R-15.6`: a Survival run's scoreboard Essence is `floor(score / 100)`; the lab runs are Survival. */
 const SURVIVAL_ESSENCE_DIVISOR = 100;
 /** What `tests/harness/lab-kill-essence` returns, named structurally. */

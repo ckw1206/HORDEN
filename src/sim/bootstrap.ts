@@ -47,6 +47,7 @@ import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./co
 // `sim/combat` and `content` only, never `bootstrap`, so this edge closes no
 // `IR-8` cycle — the same one-directional shape `sim/spawn` and `sim/stage` use.
 import { allocatePlayerEntity } from "./player";
+import { startRunClass, type RunClass } from "./player/run-class";
 import { createSystemScratch, type SystemScratch } from "./system-scratch";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
@@ -64,6 +65,7 @@ import { resolveChallenge } from "@/content/challenges";
 // `start-loadout-caller.ts` imports `World` as a **type only**, so this leaf edge
 // is genuinely acyclic rather than merely tolerated.
 import {
+  checkCreatureChoice,
   findCreatureLoadout,
   loadoutAbilitiesAreLoaded,
   publishStartingLoadout,
@@ -406,6 +408,13 @@ export interface World {
    */
   readonly creatureTags: readonly string[];
   /**
+   * The run's class block (`R-20.1`–`R-20.3`): base health, move-speed multiplier, basic
+   * attack and dash style, fixed at run start from the creature record. `null` for a run
+   * with no creature record (a fixture) or a creature the profile does not own. A run
+   * constant, never written after `bootstrapSim`, so the `R-16.5` hash has nothing to fold.
+   */
+  playerClass: RunClass | null;
+  /**
    * The run's `reduceMotion` flag (`R-14.11`), fixed at run start from `RunConfig`. Its one
    * sim reader is the `BOSS_INTRO` length (`R-4.6`, `R-12.9`); a run constant, so the
    * `R-16.5` hash has nothing to fold.
@@ -628,6 +637,7 @@ export function bootstrapSim(deps: SimDeps): World {
     slots: null,
     // R-10.6: the creature record's tags, or `["any"]` for an id with no record (a fixture).
     creatureTags: findCreatureLoadout(config.creatureId)?.record.tags ?? ["any"],
+    playerClass: null,
     reduceMotion: config.reduceMotion === true,
     difficultySetting: difficultySettingOf(config.difficulty),
     contentVersion: content.contentVersion,
@@ -653,6 +663,15 @@ export function bootstrapSim(deps: SimDeps): World {
   // health (`R-7.1`, `R-15.13`); the in-run sums are `0` at run start, and a fresh
   // profile's term is `0`, so `maxHealth` is then exactly `PLAYER_BASE_HEALTH`. A Challenge's
   // max-health multiplier joins that last factor (R-1.18).
+  //
+  // `R-20.3`: the class block is folded first, so the spawn health reads the class's base
+  // (`R-20.2`). A creature that cannot start the run (`R-15.7`) folds nothing.
+  world.playerClass = startRunClass(
+    world.progression,
+    checkCreatureChoice(config.creatureId, config.ownedCreatureIds) === "ok"
+      ? findCreatureLoadout(config.creatureId)?.record
+      : undefined,
+  );
   allocatePlayerEntity(world, 0, 0, runMaxHealthMeta(world.progression));
 
   // --- Publish the run's starting ability loadout (`R-5.2`). ---

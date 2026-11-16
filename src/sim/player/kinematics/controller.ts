@@ -29,8 +29,6 @@ import {
   DASH_CHARGES_BASE,
   DASH_CHARGE_RECHARGE_S,
   DASH_RECHARGE_FLOOR_MULT,
-  DASH_DISTANCE_M,
-  DASH_DURATION_S,
   GRAVITY_MPSS,
   GROUND_SNAP_TOLERANCE_M,
   JUMP_BUFFER_S,
@@ -55,6 +53,10 @@ import {
   type Bounds,
   type SolidSet,
 } from "@/sim/world";
+import { dashStyle as defaultDashStyle } from "../dash-styles/dash";
+import type { DashStyle } from "../dash-styles/types";
+
+export { DASH_DURATION_TICKS, DASH_SPEED_MPS } from "../dash-styles/dash";
 
 /** One fixed timestep in seconds (`R-1.1`). */
 export const KINEMATICS_DT_S = 1 / TICKS_PER_SECOND;
@@ -63,16 +65,16 @@ export const KINEMATICS_DT_S = 1 / TICKS_PER_SECOND;
 export const COYOTE_TICKS = secondsToTicks(COYOTE_TIME_S);
 /** `R-3.6` — jump buffer in ticks. */
 export const JUMP_BUFFER_TICKS = secondsToTicks(JUMP_BUFFER_S);
-/** `R-3.8` — dash duration in ticks. */
-export const DASH_DURATION_TICKS = secondsToTicks(DASH_DURATION_S);
 /** `R-3.16` — the chained recharge timer's period in ticks. */
 export const DASH_RECHARGE_TICKS = secondsToTicks(DASH_CHARGE_RECHARGE_S);
 /** `R-3.16` — the shortest recharge period, in ticks. */
 export const DASH_RECHARGE_MIN_TICKS = secondsToTicks(
   DASH_CHARGE_RECHARGE_S * DASH_RECHARGE_FLOOR_MULT,
 );
-/** `R-3.8` — dash speed, m/s (`DASH_DISTANCE_M / DASH_DURATION_S`). */
-export const DASH_SPEED_MPS = DASH_DISTANCE_M / DASH_DURATION_S;
+/** {@link stepPlayerKinematics} result bit: a dash started this tick. */
+export const DASH_STARTED = 1;
+/** {@link stepPlayerKinematics} result bit: a dash's travel ended this tick. */
+export const DASH_ENDED = 2;
 
 /** `controllerState` bit 0: the player is stunned (`R-8.9`). */
 export const CONTROLLER_STUNNED = 1;
@@ -114,6 +116,8 @@ export interface KinematicEnv {
   dashRechargePct: number;
   /** `R-8.6` — the player is frozen. */
   frozen: boolean;
+  /** `R-21.2` — the class's dash style; absent is the `R-3.8` dash. */
+  dashStyle?: DashStyle;
   /** Per-sim scratch for the `R-3.3` direction (`SystemScratch.movement.desiredDir`). */
   desired: Vec3;
   /** Per-sim scratch for the arena clamp's input position. */
@@ -138,17 +142,81 @@ function desiredInto(desired: Vec3, aimYaw: number, inputX: number, inputY: numb
 }
 
 /**
- * Advance the player one tick. Returns `true` on the tick a dash starts, so the caller can
- * grant the `R-7.5` i-frame window.
+ * Move the body horizontally by `(dx, dz)`: X, then Z (each swept), then the arena clamp
+ * (`R-2.9`). Returns whether anything stopped the move short. With `zeroVelocity` the
+ * velocity into a contacted surface is removed (`R-3.10`).
+ */
+function sweepHorizontal(
+  body: KinematicBody,
+  env: KinematicEnv,
+  dx: number,
+  dz: number,
+  zeroVelocity: boolean,
+): boolean {
+  const feet = body.playerY;
+  const r = PLAYER_CAPSULE_RADIUS_M;
+  const startX = body.playerX;
+  const startZ = body.playerZ;
+  const wantX = startX + dx;
+  let newX = sweepAxis(
+    env.solids,
+    "x",
+    startX,
+    startZ,
+    feet,
+    dx,
+    r,
+    PLAYER_CAPSULE_HEIGHT_M,
+    MAX_STEP_HEIGHT_M,
+  );
+  if (rampBlocks(env.solids, newX, startZ, feet, r, MAX_STEP_HEIGHT_M)) newX = startX;
+  const hitX = newX !== wantX;
+
+  const wantZ = startZ + dz;
+  let newZ = sweepAxis(
+    env.solids,
+    "z",
+    startZ,
+    newX,
+    feet,
+    dz,
+    r,
+    PLAYER_CAPSULE_HEIGHT_M,
+    MAX_STEP_HEIGHT_M,
+  );
+  if (rampBlocks(env.solids, newX, newZ, feet, r, MAX_STEP_HEIGHT_M)) newZ = startZ;
+  const hitZ = newZ !== wantZ;
+
+  const probe = env.probe;
+  probe.x = newX;
+  probe.y = feet;
+  probe.z = newZ;
+  const clamped = clampToBounds(probe, r, env.bounds);
+  const clampedX = clamped.x !== newX;
+  const clampedZ = clamped.z !== newZ;
+  if (zeroVelocity) {
+    if (hitX || clampedX) body.playerVelX = 0;
+    if (hitZ || clampedZ) body.playerVelZ = 0;
+  }
+  body.playerX = clamped.x;
+  body.playerZ = clamped.z;
+  return hitX || hitZ || clampedX || clampedZ;
+}
+
+/**
+ * Advance the player one tick. Returns a bit set: {@link DASH_STARTED} on the tick a dash
+ * starts, so the caller can grant the style's `R-7.5` i-frame window, and
+ * {@link DASH_ENDED} on the tick its travel ends (`R-21.4`'s landing tick).
  */
 export function stepPlayerKinematics(
   body: KinematicBody,
   row: KinematicRow,
   input: InputFrame,
   env: KinematicEnv,
-): boolean {
+): number {
   const dt = KINEMATICS_DT_S;
-  const { desired, probe } = env;
+  const { desired } = env;
+  const style = env.dashStyle ?? defaultDashStyle;
 
   // (1) Read the frame. `pressed` counts only on the first tick of a new frame (`R-14.6`).
   const stored = Math.floor(row.controllerState / SEQ_UNIT);
@@ -188,23 +256,33 @@ export function stepPlayerKinematics(
     row.dashRechargeTicks = 0;
   }
 
-  let dashStarted = false;
+  let result = 0;
   if (dashEdge && row.dashTicksLeft === 0 && row.dashCharges > 0) {
     row.dashCharges -= 1;
     if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = period;
-    row.dashTicksLeft = DASH_DURATION_TICKS;
+    row.dashTicksLeft = style.travelTicks;
     // R-3.15: the movement direction, else the aim direction; fixed for the whole dash.
     row.dashDirX = hasInput ? desired.x : Math.sin(input.aimYaw);
     row.dashDirZ = hasInput ? desired.z : Math.cos(input.aimYaw);
-    dashStarted = true;
+    result = DASH_STARTED;
+    if (style.instantDistanceM > 0) {
+      // R-21.3: one swept move, in capsule-radius steps so it stops at the first contact.
+      // Velocities are untouched, so the vertical velocity is kept.
+      const steps = Math.ceil(style.instantDistanceM / PLAYER_CAPSULE_RADIUS_M);
+      const stepM = style.instantDistanceM / steps;
+      for (let i = 0; i < steps; i += 1) {
+        if (sweepHorizontal(body, env, row.dashDirX * stepM, row.dashDirZ * stepM, false)) break;
+      }
+    }
+    if (style.travelTicks === 0) result += DASH_ENDED;
   }
   const dashing = row.dashTicksLeft > 0;
   const wasGrounded = body.playerGrounded;
 
   // (4) Horizontal velocity.
   if (dashing) {
-    body.playerVelX = row.dashDirX * DASH_SPEED_MPS;
-    body.playerVelZ = row.dashDirZ * DASH_SPEED_MPS;
+    body.playerVelX = row.dashDirX * style.speedMps;
+    body.playerVelZ = row.dashDirZ * style.speedMps;
   } else {
     // R-3.4: airborne authority is reduced.
     const speedMult = wasGrounded ? 1 : AIR_CONTROL_SPEED_MULT;
@@ -276,52 +354,13 @@ export function stepPlayerKinematics(
   // (6) Move and collide: X, then Z (each swept), then the arena clamp, then Y.
   const feet = body.playerY;
   const r = PLAYER_CAPSULE_RADIUS_M;
-  const startX = body.playerX;
-  const startZ = body.playerZ;
-  const wantX = startX + body.playerVelX * dt;
-  let newX = sweepAxis(
-    env.solids,
-    "x",
-    startX,
-    startZ,
-    feet,
-    body.playerVelX * dt,
-    r,
-    PLAYER_CAPSULE_HEIGHT_M,
-    MAX_STEP_HEIGHT_M,
-  );
-  if (rampBlocks(env.solids, newX, startZ, feet, r, MAX_STEP_HEIGHT_M)) newX = startX;
-  if (newX !== wantX) body.playerVelX = 0; // R-3.10: remove the velocity into the surface.
-
-  const wantZ = startZ + body.playerVelZ * dt;
-  let newZ = sweepAxis(
-    env.solids,
-    "z",
-    startZ,
-    newX,
-    feet,
-    body.playerVelZ * dt,
-    r,
-    PLAYER_CAPSULE_HEIGHT_M,
-    MAX_STEP_HEIGHT_M,
-  );
-  if (rampBlocks(env.solids, newX, newZ, feet, r, MAX_STEP_HEIGHT_M)) newZ = startZ;
-  if (newZ !== wantZ) body.playerVelZ = 0;
-
-  probe.x = newX;
-  probe.y = feet;
-  probe.z = newZ;
-  const clamped = clampToBounds(probe, r, env.bounds);
-  if (clamped.x !== newX) body.playerVelX = 0;
-  if (clamped.z !== newZ) body.playerVelZ = 0;
-  body.playerX = clamped.x;
-  body.playerZ = clamped.z;
+  const contact = sweepHorizontal(body, env, body.playerVelX * dt, body.playerVelZ * dt, true);
 
   // (6)/(7) Vertical move and ground snap (`R-2.5`, `R-2.13`).
   const support = sampleSupportHeight(
     env.solids,
-    clamped.x,
-    clamped.z,
+    body.playerX,
+    body.playerZ,
     r,
     feet + MAX_STEP_HEIGHT_M,
   );
@@ -359,10 +398,13 @@ export function stepPlayerKinematics(
   // A dash tick is spent; the last one hands back ground-speed momentum along the dash.
   if (row.dashTicksLeft > 0) {
     row.dashTicksLeft -= 1;
+    // R-21.4: a style that ends at a solid stops travelling on the contact tick.
+    if (contact && style.endsAtContact) row.dashTicksLeft = 0;
     if (row.dashTicksLeft === 0) {
       body.playerVelX = row.dashDirX * env.maxSpeed;
       body.playerVelZ = row.dashDirZ * env.maxSpeed;
+      result += DASH_ENDED;
     }
   }
-  return dashStarted;
+  return result;
 }

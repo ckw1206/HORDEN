@@ -1,0 +1,70 @@
+/**
+ * `sundering_arc` — the Warrior's ultimate (`R-21.1`, `R-21.11`, `R-5.15`).
+ * Physical · cone burst · `manual`.
+ */
+
+import type { AbilityDef } from "./types";
+import { ABILITY_LEVEL_MAX, ULTIMATE_COOLDOWN_S } from "./constants";
+
+export const sunderingArc: AbilityDef = {
+  id: "sundering_arc" as AbilityDef["id"],
+  name: "Sundering Arc",
+  description: "A crushing sweep that staggers and hurls back every foe before the caster.",
+  nameZhHant: "裂地弧斬",
+  descriptionZhHant: "毀滅性的橫掃，震懾並擊退施法者前方的所有敵人。",
+  iconId: "ico_sundering_arc",
+  element: "Physical",
+  category: "aoe",
+  synergyTags: ["element:physical", "area"],
+  rarity: "Legendary",
+
+  trigger: "manual",
+  ultimateCooldownS: ULTIMATE_COOLDOWN_S,
+  castTimeS: 0,
+  charges: 1,
+
+  targetStrategy: "self_centered",
+  targetFilter: "enemy",
+  range: 8,
+  requireLineOfSight: false,
+  aimInherit: true,
+
+  shape: "cone",
+  radiusM: 8,
+  angleDeg: 140,
+  areaDurationS: 0,
+  areaTickIntervalS: 0.5,
+
+  deliveryKind: "aoe_burst",
+  motion: "straight",
+  homingTurnRateRadPerS: 0,
+  ballistic: false,
+  projectileSpeed: 0,
+  lifetimeS: 3.0,
+
+  baseDamage: 120,
+  critEligible: true,
+  critChanceBonus: 0,
+  critMultOverride: null,
+  damageScalingPerLevel: [1],
+
+  statusApplications: [],
+  multiHitTicks: 1,
+  multiHitIntervalS: 0,
+  piercing: 0,
+  projectileCount: 1,
+  spreadJitterDeg: 2,
+  bounceCount: 0,
+  knockback: 6,
+  stunChance: 0.5,
+  chainCount: 0,
+  chainRangeM: 0,
+
+  summon: null,
+
+  levelDescriptions: [],
+  upgradeTrack: [],
+  levelMax: ABILITY_LEVEL_MAX,
+  evolutionIngredientOf: [],
+  isUltimate: true,
+};

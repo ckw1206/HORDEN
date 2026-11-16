@@ -69,7 +69,7 @@ import { makeSim, type SimHarness } from "../harness/make-sim";
 import { PlayBot } from "../harness/play-bot";
 
 /** The run seed both halves drive — same seed and fixture; once the region is quiet, the seeking tape is the only axis for the parking and the charge. */
-const RUN_SEED = 3;
+const RUN_SEED = 4;
 
 /**
  * Ticks both halves drive.

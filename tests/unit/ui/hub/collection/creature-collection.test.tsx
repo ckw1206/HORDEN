@@ -80,7 +80,10 @@ describe("CreatureCollection (08 §4.2, R-15.7)", () => {
   it("an owned creature's details show Unlocked, the starting ability and the ultimate", () => {
     const text = textOf(nodeOf(["emberling"], "emberling", "creature-detail"));
     expect(text).toContain("Unlocked");
-    expect(text).toContain("Cinder Bolt");
+    expect(text).toContain("Ember Mote");
+    // R-20.1: the class name and its role line (04 §15.4) show on the details window.
+    expect(text).toContain("Mage");
+    expect(text).toContain("Fragile, slow to cast, unmatched over an area.");
     expect(text).toContain("Pyre Cataclysm");
     expect(text).toContain("Passive — not in this phase");
   });

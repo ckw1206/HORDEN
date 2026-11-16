@@ -83,7 +83,14 @@ export const BEHAVIOR_KEYS: readonly BehaviorKey[] = ["straight", "homing", "bal
  * `content/keys` already owns, so the declaration lives here.
  */
 export type DeliveryKind =
-  "projectile" | "melee_arc" | "aoe_burst" | "aura" | "ground_zone" | "chain" | "summon";
+  | "projectile"
+  | "melee_arc"
+  | "aoe_burst"
+  | "aura"
+  | "ground_zone"
+  | "chain"
+  | "summon"
+  | "self_buff";
 
 /**
  * The delivery keys as a runtime list, in `04` §4.1's table order. The
@@ -99,6 +106,7 @@ export const DELIVERY_KINDS: readonly DeliveryKind[] = [
   "ground_zone",
   "chain",
   "summon",
+  "self_buff",
 ];
 
 /**
@@ -209,7 +217,12 @@ export type UpgradeStatKey =
   | "fortune"
   | "healingEffectiveness"
   | "statusResist"
-  | "poise";
+  | "poise"
+  | "basicAttackDamagePct"
+  | "basicAttackSpeedPct"
+  | "skillCooldownPct"
+  | "areaDamagePct"
+  | "evadeChance";
 
 /** The `StatModifier` stat keys as a runtime list, in `03` §4's table order. */
 export const UPGRADE_STAT_KEYS: readonly UpgradeStatKey[] = [
@@ -234,6 +247,11 @@ export const UPGRADE_STAT_KEYS: readonly UpgradeStatKey[] = [
   "healingEffectiveness",
   "statusResist",
   "poise",
+  "basicAttackDamagePct",
+  "basicAttackSpeedPct",
+  "skillCooldownPct",
+  "areaDamagePct",
+  "evadeChance",
 ];
 
 /**
@@ -445,3 +463,21 @@ export {
   type RoundEventId,
   type RoundEventMode,
 } from "./round-events";
+
+/**
+ * The class id union (`R-20.1`): the closed roster a creature record's `classId` and an
+ * upgrade record's `classIds` name. Append-only.
+ */
+export type ClassId = "archer" | "mage" | "warrior";
+
+/** The class ids as a runtime list, in `R-20.1`'s roster order. */
+export const CLASS_IDS: readonly ClassId[] = ["archer", "mage", "warrior"];
+
+/**
+ * The dash-style key union (`R-21.2`): the registry key a class record's `dashStyle`
+ * names and `sim/player/dash-styles` resolves. Append-only.
+ */
+export type DashStyleKey = "dash" | "blink" | "leap";
+
+/** The dash-style keys as a runtime list, in `R-21.2`'s order. */
+export const DASH_STYLE_KEYS: readonly DashStyleKey[] = ["dash", "blink", "leap"];

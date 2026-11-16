@@ -774,11 +774,11 @@ const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? [
 );
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2", () => {
-  it("02 §2.2 parses its twenty World members (non-vacuous)", () => {
+  it("02 §2.2 parses its twenty-one World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
     // the count so a zero-match parser fails here.
-    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 20 World members").toHaveLength(20);
+    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 21 World members").toHaveLength(21);
   });
 
   it("classifies exactly the 02 §2.2 World members, no extras", () => {

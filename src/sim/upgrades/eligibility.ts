@@ -58,6 +58,11 @@ export interface OfferInput {
   readonly source?: OfferSource;
   /** The current creature's character tags (`R-10.6`'s `compatibleTags` check). */
   readonly creatureTags: readonly string[];
+  /**
+   * `R-21.12` — the run's class. Absent or `null` (a run with no creature record) gates
+   * nothing: every upgrade is offered as before classes.
+   */
+  readonly classId?: string | null;
   /** Abilities the build owns, with their levels. */
   readonly ownedAbilities: readonly OwnedAbility[];
   /** True when every active ability slot is occupied (`R-10.9`). */
@@ -131,6 +136,11 @@ export function prerequisitesHold(def: UpgradeDef, input: OfferInput): boolean {
  * `"any"`, or intersects the creature's tags.
  */
 export function characterCompatible(def: UpgradeDef, input: OfferInput): boolean {
+  // R-21.12: a class-gated upgrade is offered only to the classes it names.
+  const classId = input.classId;
+  if (def.classIds !== undefined && classId !== undefined && classId !== null) {
+    if (!(def.classIds as readonly string[]).includes(classId)) return false;
+  }
   if (def.compatibleTags.includes("any")) return true;
   return def.compatibleTags.some((tag) => input.creatureTags.includes(tag));
 }

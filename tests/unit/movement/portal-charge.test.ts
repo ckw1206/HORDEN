@@ -52,7 +52,7 @@ import { makeSim } from "../../harness/make-sim";
 import { PlayBot } from "../../harness/play-bot";
 
 /** The run seed the probe drives (`R-1.2`, `R-16.1`). */
-const RUN_SEED = 0xc1a5_51c0;
+const RUN_SEED = 3;
 
 /**
  * Region 1's authored portal anchor, `{25, 0, -25}`

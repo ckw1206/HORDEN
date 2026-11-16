@@ -30,7 +30,7 @@
 import type { AbilityDef } from "@/content/abilities";
 import type { AbilityTrigger } from "@/content/keys";
 import { secondsToTicks } from "@/core/time";
-import { cadenceTicksAtLevel } from "./stats";
+import { cadenceMultiplierAt } from "./stats";
 
 /**
  * The seconds→ticks conversion for each trigger, as a **keyed table** rather than
@@ -56,6 +56,17 @@ const FIRES_AUTOMATICALLY: Readonly<Record<AbilityTrigger, boolean>> = {
   interval: true,
   cooldown: true,
   manual: false,
+};
+
+/**
+ * `R-20.4` — whether `skillCooldownPct` scales a trigger's cadence: `cooldown` abilities and
+ * the `manual` ultimate, never an `interval` ability. A keyed table, total over
+ * `AbilityTrigger`, read by the firing path instead of a comparison on the trigger.
+ */
+export const TRIGGER_USES_SKILL_COOLDOWN: Readonly<Record<AbilityTrigger, boolean>> = {
+  interval: false,
+  cooldown: true,
+  manual: true,
 };
 
 /**
@@ -121,16 +132,27 @@ export class AbilityInstance {
    * The ticks between fires for this instance's trigger (`R-5.3`, `R-5.15`).
    * Derived from the def's cadence and the track's cumulative
    * `attackIntervalMult`/`cooldownMult` at the current level (`04` §6.1), from a
-   * table built once at creation so a level-up allocates nothing.
+   * table built once at creation so a level-up allocates nothing, scaled by the
+   * last fire's `R-20.4` factor.
    */
   get cadenceTicks(): number {
-    const table = this.#cadenceByLevel;
+    const table = this.#cadenceSecondsByLevel;
     const at = this.#level - 1;
-    return table[at < 0 ? 0 : at >= table.length ? table.length - 1 : at]!;
+    const seconds = table[at < 0 ? 0 : at >= table.length ? table.length - 1 : at]!;
+    const ticks = secondsToTicks(seconds * this.#cadenceScale);
+    return ticks < this.#cadenceFloorTicks ? this.#cadenceFloorTicks : ticks;
   }
 
-  /** Cadence ticks for levels `1..def.levelMax` (`04` §6.1). */
-  readonly #cadenceByLevel: number[];
+  /** Cadence seconds for levels `1..def.levelMax` (`04` §6.1). */
+  readonly #cadenceSecondsByLevel: number[];
+
+  /**
+   * `R-20.4` — the factor and floor the last fire anchored its cadence with: the basic
+   * attack's `1 / (1 + ΣbasicAttackSpeedPct)` or a skill's `1 − ΣskillCooldownPct`. They
+   * are `1` and `0` until a fire supplies them.
+   */
+  #cadenceScale = 1;
+  #cadenceFloorTicks = 0;
 
   /**
    * `R-5.17` — ticks until this instance may fire again. `#`-private so nothing
@@ -159,9 +181,9 @@ export class AbilityInstance {
     this.firesAutomatically = FIRES_AUTOMATICALLY[def.trigger];
     const baseSeconds = CADENCE_SECONDS[def.trigger](def);
     const levels = def.levelMax < 1 ? 1 : def.levelMax;
-    this.#cadenceByLevel = [];
+    this.#cadenceSecondsByLevel = [];
     for (let lv = 1; lv <= levels; lv += 1) {
-      this.#cadenceByLevel.push(cadenceTicksAtLevel(def, baseSeconds, lv));
+      this.#cadenceSecondsByLevel.push(baseSeconds * cadenceMultiplierAt(def, lv));
     }
     this.#levelMax = def.levelMax;
     this.#level = level;
@@ -216,9 +238,13 @@ export class AbilityInstance {
 
   /**
    * `R-5.17`/`R-5.3` — anchor the cooldown at the trigger's cadence, the state a
-   * fire leaves behind. The firing path is the caller.
+   * fire leaves behind. The firing path is the caller. `scale` and `floorTicks` are the
+   * `R-20.4` factor and floor for this fire; the cadence is rounded to whole ticks after
+   * scaling (`R-1.1`).
    */
-  startCooldown(): void {
+  startCooldown(scale = 1, floorTicks = 0): void {
+    this.#cadenceScale = scale;
+    this.#cadenceFloorTicks = floorTicks;
     this.#cooldownRemainingTicks = this.cadenceTicks;
   }
 

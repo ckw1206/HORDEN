@@ -4,8 +4,8 @@
  * (`04` §4.1/§4.5, `R-10.14`, `R-18.16`; L2).
  *
  * `registry.ts` owns the *seam* — the `Behavior`/`BehaviorFactory` contract, the
- * totality check and the lookup. This file owns the *contents*: the seven rows of
- * `04` §4.1's table, each one factory file. All seven kinds are implemented, so
+ * totality check and the lookup. This file owns the *contents*: the rows of
+ * `04` §4.1's and §15.2's tables, each one factory file. Every kind is implemented, so
  * the table has no placeholder row. A new `DeliveryKind` member is a compile
  * error here until it has a factory (`10` §9 E2).
  */
@@ -17,6 +17,7 @@ import { chainBehaviorFactory } from "./chain";
 import { groundZoneBehaviorFactory } from "./ground-zone";
 import { meleeArcBehaviorFactory } from "./melee-arc";
 import { projectileBehaviorFactory } from "./projectile";
+import { selfBuffBehaviorFactory } from "./self-buff";
 import type { BehaviorFactoryTable } from "./registry";
 import { summonBehaviorFactory } from "./summon";
 
@@ -29,7 +30,11 @@ export const PRODUCTION_BEHAVIOR_TABLE: BehaviorFactoryTable = {
   ground_zone: groundZoneBehaviorFactory,
   chain: chainBehaviorFactory,
   summon: summonBehaviorFactory,
+  self_buff: selfBuffBehaviorFactory,
 };
+
+/** `R-20.4` — each delivery's area flag, declared beside the table (`04` §15.2). */
+export { DELIVERY_IS_AREA } from "./area-flags";
 
 /** The delivery kinds with a real behaviour implementation, in `04` §4.1 order. */
 export const IMPLEMENTED_DELIVERY_KINDS: readonly DeliveryKind[] = [
@@ -40,6 +45,7 @@ export const IMPLEMENTED_DELIVERY_KINDS: readonly DeliveryKind[] = [
   "ground_zone",
   "chain",
   "summon",
+  "self_buff",
 ];
 
 /**

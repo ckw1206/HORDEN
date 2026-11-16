@@ -18,7 +18,14 @@ import type { AbilityDefId, EntityHandle } from "@/core/ids";
 import type { Sim } from "../bootstrap";
 import { createDamageInstance } from "../combat";
 import type { DamageInstance } from "../combat";
-import { runCritChance, runCritMultiplier, runDamageFlat, runDamagePctPool } from "../progression";
+import {
+  runClassDamagePct,
+  runCritChance,
+  runCritMultiplier,
+  runDamageFlat,
+  runDamagePctPool,
+} from "../progression";
+import { DELIVERY_IS_AREA } from "../abilities/behaviors/area-flags";
 import { statusChanceAddAt } from "../abilities/stats";
 
 const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
@@ -59,8 +66,22 @@ export function abilityStatusChanceBonus(sim: Sim, abilityId: string, statusInde
 }
 
 /**
+ * `R-20.4` — the class keys' share of the pool for an instance of `abilityId`:
+ * `basicAttackDamagePct` when it is the run's basic attack (`R-20.6`), `areaDamagePct` when
+ * its delivery is area-flagged or `areaFlagged` says so (the leap landing, `R-21.4`).
+ */
+function classDamagePct(sim: Sim, abilityId: string | null, areaFlagged: boolean): number {
+  const world = sim.world;
+  const def = abilityId === null ? undefined : ABILITY_BY_ID.get(abilityId);
+  const isBasic = abilityId !== null && world.playerClass?.basicAttackId === abilityId;
+  const isArea = areaFlagged || (def !== undefined && DELIVERY_IS_AREA[def.deliveryKind]);
+  return runClassDamagePct(world.progression, isBasic, isArea);
+}
+
+/**
  * Stamp the player's damage terms onto `instance` (`R-6.1` flat, `R-6.2` pool,
- * `R-6.3` crit). The pipeline clamps the crit chance to its cap.
+ * `R-6.3` crit). The pipeline clamps the crit chance to its cap. The instance's
+ * `abilityId` must already be set: the class keys of `R-20.4` are resolved from it.
  */
 export function stampPlayerDamage(
   sim: Sim,
@@ -68,10 +89,16 @@ export function stampPlayerDamage(
   element: Element,
   critChanceBonus: number,
   critMultOverride: number | null,
+  areaFlagged = false,
 ): void {
   const run = sim.world.progression;
   instance.flatAdds = runDamageFlat(run);
-  instance.pctPool = runDamagePctPool(run, sim.world.round.buffDamagePct, element);
+  instance.pctPool = runDamagePctPool(
+    run,
+    sim.world.round.buffDamagePct,
+    element,
+    classDamagePct(sim, instance.abilityId, areaFlagged),
+  );
   instance.critChance = runCritChance(run) + critChanceBonus;
   instance.critMultiplier = critMultOverride === null ? runCritMultiplier(run) : critMultOverride;
 }

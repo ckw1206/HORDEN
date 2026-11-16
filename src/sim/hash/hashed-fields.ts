@@ -415,6 +415,12 @@ export const WORLD_FIELD_PLACEMENT = {
       "run constant from the creature record, fixed by RunConfig.creatureId at run start and " +
       "never written; two runs of one seed and config always agree (R-10.6)",
   },
+  playerClass: {
+    hashed: false,
+    excluded:
+      "run constant from the creature's class record, fixed by RunConfig.creatureId at run start " +
+      "and never written; its pool entries are folded with progression.modifiers (R-20.3)",
+  },
   reduceMotion: {
     hashed: false,
     excluded:
@@ -452,6 +458,7 @@ export const WORLD_FIELD_FOLD_ORDER = [
   "input",
   "queues",
   "creatureTags",
+  "playerClass",
   "reduceMotion",
   "difficultySetting",
   "contentVersion",

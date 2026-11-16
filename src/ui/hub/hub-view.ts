@@ -5,6 +5,7 @@
  */
 
 import { ABILITY_DEFS, type AbilityDef } from "@/content/abilities";
+import { classById } from "@/content/classes";
 import type { CharacterDef } from "@/content/creatures";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import { UNLOCK_DEFS, type UnlockDef } from "@/content/meta";
@@ -22,6 +23,10 @@ export interface CreatureCardView {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  /** The played class's display name (`R-20.1`). */
+  readonly className: string;
+  /** The played class's one-line role (`04` §15.4). */
+  readonly roleLine: string;
   /** `CharacterDef.modelId`; keys the chip palette. */
   readonly modelId: string;
   readonly locked: boolean;
@@ -86,10 +91,17 @@ export function buildCreatureCards(
 ): readonly CreatureCardView[] {
   return defs.map((def) => {
     const ultimate = abilityRow(abilities, def.ultimateId, locale);
+    const played = classById(def.classId);
     return {
       id: def.id,
       name: pickLocalized(locale, def.displayName, def.nameZhHant),
       description: pickLocalized(locale, def.description, def.descriptionZhHant),
+      className:
+        played === undefined
+          ? def.classId
+          : pickLocalized(locale, played.displayName, played.nameZhHant),
+      roleLine:
+        played === undefined ? "" : pickLocalized(locale, played.roleLine, played.roleLineZhHant),
       modelId: def.modelId,
       locked: !ownedCreatureIds.includes(def.id),
       requirement: unlockRequirementText(def.unlockRequirementId, UNLOCK_DEFS, locale),

@@ -4,6 +4,7 @@
 
 import { MESH_KIND } from "@/core/contracts";
 import type { ModelRecipe } from "../../types";
+import { HAND_ANCHORS, staffParts } from "./props";
 import { mirrored, part } from "./scale";
 
 /** The `emberling` recipe, drawn in lane `PLAYER`. */
@@ -26,6 +27,7 @@ export const EMBERLING: ModelRecipe = {
     ...mirrored("cone", [0.16, 0.13, 0.16], [0.38, 0.89, 0.08], "ember_cream"),
     ...mirrored("cone", [0.16, 0.16, 0.16], [0.56, 0.55, 0.1], "ember_flame", [0, 0, -70]),
     part("octahedron", [0.12, 0.22, 0.12], [0, 0.6, -0.92], "ember_flame"),
+    ...staffParts(HAND_ANCHORS.emberling),
   ],
   outline: "unit",
   anim: { bobHz: 1.4, squash: 1.0, cyclesPerM: 0.5, lean: 1.0, waddle: 0.6 },

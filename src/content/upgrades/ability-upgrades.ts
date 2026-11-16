@@ -115,8 +115,35 @@ export const abilityUpgradeUmbralDarts = abilityUpgrade(
   "暗影飛鏢 +",
   "強化暗影飛鏢。",
 );
+/** `up_ability_swiftshot`. */
+export const abilityUpgradeSwiftshot = abilityUpgrade(
+  "swiftshot",
+  "swiftshot",
+  "Swiftshot +",
+  "Improves Swiftshot.",
+  "迅矢 +",
+  "強化迅矢。",
+);
+/** `up_ability_ember_mote`. */
+export const abilityUpgradeEmberMote = abilityUpgrade(
+  "ember_mote",
+  "ember_mote",
+  "Ember Mote +",
+  "Improves Ember Mote.",
+  "燼火微光 +",
+  "強化燼火微光。",
+);
+/** `up_ability_cleave`. */
+export const abilityUpgradeCleave = abilityUpgrade(
+  "cleave",
+  "cleave",
+  "Cleave +",
+  "Improves Cleave.",
+  "劈斬 +",
+  "強化劈斬。",
+);
 
-/** The eight ability-upgrade records, in declaration order. */
+/** The ability-upgrade records, in declaration order. */
 export const ABILITY_UPGRADES: readonly UpgradeDef[] = [
   abilityUpgradeCinderBolt,
   abilityUpgradeTideLance,
@@ -126,4 +153,7 @@ export const ABILITY_UPGRADES: readonly UpgradeDef[] = [
   abilityUpgradeVoltaicArc,
   abilityUpgradeStoneEruption,
   abilityUpgradeUmbralDarts,
+  abilityUpgradeSwiftshot,
+  abilityUpgradeEmberMote,
+  abilityUpgradeCleave,
 ];

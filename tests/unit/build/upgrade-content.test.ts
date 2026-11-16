@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
+import { CLASS_DEFS } from "@/content/classes";
 import type { EvolutionDef } from "@/content/evolutions";
 import { EVOLUTION_DEFS } from "@/content/evolutions";
 import type { UpgradeDef } from "@/content/upgrades";
 import {
+  CLASS_PASSIVE_UPGRADES,
   MVP_PASSIVE_UPGRADE_COUNT,
   PASSIVE_UPGRADES,
   UPGRADE_DEFS,
@@ -45,7 +47,11 @@ describe("upgrade catalogue — R-10.1's five categories and R-10.2's four rarit
 
 describe("upgrade catalogue — R-10.15 MVP counts measured from the catalogue", () => {
   it("ships exactly MVP_PASSIVE_UPGRADE_COUNT passive upgrades", () => {
-    const measured = UPGRADE_DEFS.filter((d) => d.category === "Passive").length;
+    // R-10.15: the class-gated passives (R-21.12) are outside the MVP count.
+    const classPassives = new Set(CLASS_PASSIVE_UPGRADES.map((d) => d.id as string));
+    const measured = UPGRADE_DEFS.filter(
+      (d) => d.category === "Passive" && !classPassives.has(d.id as string),
+    ).length;
     expect(measured).toBe(MVP_PASSIVE_UPGRADE_COUNT);
   });
 
@@ -54,7 +60,12 @@ describe("upgrade catalogue — R-10.15 MVP counts measured from the catalogue",
     // the evolution-exclusive output (`04` §9.5.1), measured by category from
     // the catalogue — never a hardcoded literal (brief trap 6).
     const outputIds = new Set(EVOLUTION_DEFS.map((e) => e.recipe.outputAbilityDefId as string));
-    const standard = ABILITY_DEFS.filter((a) => !a.isUltimate && !outputIds.has(a.id as string));
+    // R-10.15 counts the existing catalogue; the classes' basic attacks (R-20.6) are not
+    // standard abilities.
+    const basicIds = new Set(CLASS_DEFS.map((c) => c.basicAttackId as string));
+    const standard = ABILITY_DEFS.filter(
+      (a) => !a.isUltimate && !outputIds.has(a.id as string) && !basicIds.has(a.id as string),
+    );
     expect(standard.length).toBe(8);
 
     const attributes = UPGRADE_DEFS.filter((d) => d.category === "Attribute" && !d.fallback);

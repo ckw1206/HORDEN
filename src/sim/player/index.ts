@@ -12,13 +12,18 @@
 export { PLAYER_INITIAL_ROW, allocatePlayerEntity, playerHandleOf } from "./player-entity";
 export type { PlayerWorldSlice } from "./player-entity";
 export { healPlayer, playerIsDowned, syncPlayerMaxHealth } from "./player-stats";
+export { DASH_STYLES } from "./dash-styles";
+export type { DashStyle } from "./dash-styles";
+export type { RunClass } from "./run-class";
 export {
   CONTROLLER_STUNNED,
   COYOTE_TICKS,
   DASH_DURATION_TICKS,
+  DASH_ENDED,
   DASH_RECHARGE_MIN_TICKS,
   DASH_RECHARGE_TICKS,
   DASH_SPEED_MPS,
+  DASH_STARTED,
   JUMP_BUFFER_TICKS,
   KINEMATICS_DT_S,
   solidsFor,

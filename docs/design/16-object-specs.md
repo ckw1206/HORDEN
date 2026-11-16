@@ -857,6 +857,25 @@ The sim maps an enemy by its `EnemyDef` id, a boss by its `BossDef` id and the p
 
 `W`, `H` from `R-2.7`. The head is at least `PRES_CHIBI_HEAD_FRAC` of the model's height.
 
+**Held props and hand anchors (`09` §15.5, `R-20.1`).** Each creature holds its class's prop, merged into its geometry (`render/models/recipes/familiars/props`). A *hand anchor* is the prop's grip point, in the same `(×W, ×H, ×W)` fractions as a part offset; the prop's parts are offsets from it. Props use the tokens `bark` (wood), `stone` (metal and string) and `fire` (the staff's flame), so a prop never takes a creature-family token. The creature's body is unchanged and stays symmetric; the prop is the only asymmetry. The Warrior holds the axe, the default weapon type (`R-23.3`); the greatsword prop arrives with the equipped weapon type in branch B4.
+
+| Creature | Class | Prop | Hand anchor |
+|---|---|---|---|
+| `aquafin` | Archer | bow | 0.62, 0.34, 0.30 |
+| `emberling` | Mage | staff | 0.60, 0.32, 0.30 |
+| `thornback` | Warrior | axe | 0.66, 0.34, 0.35 |
+
+| Prop part | Shape | Size | Offset from the anchor | Token |
+|---|---|---|---|---|
+| bow grip | cylinder | 0.05, 0.16, 0.05 | 0, 0, 0 | `bark` |
+| bow limbs ×2, tilted ∓18° about X | cylinder | 0.04, 0.30, 0.04 | 0, ±0.20, 0.03 | `bark` |
+| bow string | cylinder | 0.012, 0.62, 0.012 | 0, 0, −0.08 | `stone` |
+| staff shaft | cylinder | 0.05, 0.78, 0.05 | 0, 0.18, 0 | `bark` |
+| staff head | octahedron | 0.20, 0.16, 0.20 | 0, 0.62, 0 | `stone` |
+| staff flame | sphere | 0.16, 0.13, 0.16 | 0, 0.62, 0 | `fire` |
+| axe haft | cylinder | 0.055, 0.60, 0.055 | 0, 0.10, 0 | `bark` |
+| axe blade | wedge | 0.07, 0.20, 0.30 | 0, 0.34, 0.12 | `stone` |
+
 **`emberling`** — a fire-fox cub. `anim`: bobHz 1.4, squash 1.0, cyclesPerM 0.5, lean 1.0, waddle 0.6.
 
 | Part | Shape | Size | Offset | Token |

@@ -55,6 +55,7 @@ export const HUB_CSS = `
 .hz-v2 .hz-roster-card[data-selected="true"]{background:var(--hz-gold);box-shadow:0 0 0 3px var(--hz-cream),0 0 0 6px var(--hz-ink)}
 .hz-v2 .hz-roster-card .hz-silhouette{width:40px;height:40px}
 .hz-v2 .hz-detail{display:flex;flex-direction:column;gap:var(--hz-space-3)}
+.hz-v2 .hz-detail-class{margin:0;font-size:var(--hz-fs-16)}
 .hz-v2 .hz-detail-description{margin:0;font-family:var(--hz-font-flavour);font-style:italic;font-size:var(--hz-fs-16)}
 .hz-v2 .hz-detail-row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:var(--hz-fs-14)}
 .hz-v2 .hz-detail-label{min-width:9em;font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}

@@ -45,7 +45,15 @@ export type {
 export { advanceLevelUpFsm, openChoiceSource } from "./level-up";
 export type { ChoiceSource, LevelUpContext, SessionPhase } from "./level-up";
 export {
+  BASIC_ATTACK_INTERVAL_FLOOR_TICKS,
+  applyRunBuff,
   derivedStatBlock,
+  expireRunBuffs,
+  foldRunStartEntries,
+  runBasicAttackIntervalFactor,
+  runClassDamagePct,
+  runEvadeChance,
+  runSkillCooldownFactor,
   runCritChance,
   runCritMultiplier,
   runDamageFlat,
@@ -61,6 +69,7 @@ export {
   runMoveSpeedPct,
   sumRunModifiers,
 } from "./derived-stats";
+export type { RunEntry } from "./derived-stats";
 export {
   EMPTY_META_STATS,
   META_STAT_KEYS,

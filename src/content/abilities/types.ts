@@ -22,7 +22,13 @@
 
 import type { AbilityDefId, EnemyDefId } from "@/core/ids";
 import type { Element, Rarity, StatusKind } from "@/core/content-enums";
-import type { AbilityCategory, AbilityTrigger, DeliveryKind, TargetStrategy } from "@/content/keys";
+import type {
+  AbilityCategory,
+  AbilityTrigger,
+  DeliveryKind,
+  TargetStrategy,
+  UpgradeStatKey,
+} from "@/content/keys";
 
 /** The two targeting factions of `R-5.6`. */
 export type TargetFilter = "enemy" | "player";
@@ -223,6 +229,16 @@ export interface AbilityDef {
   // --- 2.8 summon ---
   /** Present iff `deliveryKind="summon"` (`R-5.16`). */
   readonly summon: SummonDef | null;
+
+  // --- 2.8b self buff (`self_buff`, `R-21.9`) ---
+  /** The entries a `self_buff` adds to the caster's in-run pools while it is active. */
+  readonly buffEntries?: readonly {
+    readonly stat: UpgradeStatKey;
+    readonly mode: "flat" | "pct";
+    readonly value: number;
+  }[];
+  /** How long the `buffEntries` stay, seconds. */
+  readonly buffDurationS?: number;
 
   // --- 2.9 upgrade track and evolution participation ---
   /** UI copy per level (`08-ui-ux`); `effectTextZhHant` follows `11` §4 (11.4.9). */

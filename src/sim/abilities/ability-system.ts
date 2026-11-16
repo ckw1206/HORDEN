@@ -44,6 +44,12 @@ import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import type { Sim, World } from "../bootstrap";
 import { RANGE_EPSILON_M } from "../combat/targeting";
 import { takeEdgesForTick } from "../input-edges";
+import {
+  BASIC_ATTACK_INTERVAL_FLOOR_TICKS,
+  expireRunBuffs,
+  runBasicAttackIntervalFactor,
+  runSkillCooldownFactor,
+} from "../progression/derived-stats";
 import { CONTROLLER_STUNNED } from "../player";
 import type { PlayerStore } from "../combat";
 import { idx } from "@/core/ecs";
@@ -59,7 +65,7 @@ import {
 } from "../systems/system-def";
 import { isUltimateUsable, planFires, tickAbilityCooldowns } from "./firing";
 import { expireSummons, summonStoreFor } from "./summon";
-import type { AbilityInstance } from "./instance";
+import { TRIGGER_USES_SKILL_COOLDOWN, type AbilityInstance } from "./instance";
 import { abilitySlotsFor, type AbilitySlots } from "./slots";
 import { fireInstance, fireScratchFor, type FireScratch } from "./behaviors/dispatch";
 import { homingTargetForMotion } from "./behaviors/projectile";
@@ -133,6 +139,9 @@ export const AbilitySystem: SystemDef = {
     // CleanupSystem drain. Runs whether or not a loadout exists, so a summon
     // already spawned is never stranded.
     expireSummons(summonStoreFor(sim.world), sim.world.queues.destroy);
+
+    // R-21.9: a self buff's entries leave the pools when their window ends.
+    expireRunBuffs(sim.world.progression, sim.world.tick);
 
     const slots = abilitySlotsFor(sim.world);
     if (slots === null) return;
@@ -230,8 +239,25 @@ function castInstance(
 
   fireInstance(instance, def, scratch);
   // `R-5.3`: "since its last fire", anchored after the fire from the instance's
-  // own (level-scaled) cadence.
-  instance.startCooldown();
+  // own (level-scaled) cadence, scaled by the run's `R-20.4` keys.
+  startScaledCooldown(sim, instance, def);
+}
+
+/**
+ * `R-20.4` — anchor `instance`'s cooldown after a fire: the basic attack's interval is
+ * divided by `1 + ΣbasicAttackSpeedPct` and floored; a `cooldown` ability's and the
+ * ultimate's cooldown is multiplied by `1 − ΣskillCooldownPct`; any other cadence is the
+ * record's own.
+ */
+function startScaledCooldown(sim: Sim, instance: AbilityInstance, def: AbilityDef): void {
+  const run = sim.world.progression;
+  if (sim.world.playerClass?.basicAttackId === def.id) {
+    instance.startCooldown(runBasicAttackIntervalFactor(run), BASIC_ATTACK_INTERVAL_FLOOR_TICKS);
+  } else if (TRIGGER_USES_SKILL_COOLDOWN[def.trigger]) {
+    instance.startCooldown(runSkillCooldownFactor(run));
+  } else {
+    instance.startCooldown();
+  }
 }
 
 /** Aim the scratch at the caster's own aim direction, with no target. */
@@ -276,7 +302,7 @@ function castUltimate(
   aimSelfCentered(scratch, input);
 
   fireInstance(ultimate, def, scratch);
-  ultimate.startCooldown();
+  startScaledCooldown(sim, ultimate, def);
   sim.events.emit({
     kind: "UltimateUsed",
     tick: sim.world.tick,

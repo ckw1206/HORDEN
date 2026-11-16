@@ -94,6 +94,7 @@ The `World` is a plain data aggregate. It holds:
 | `progression` | `RunProgression` | the run-scoped progression state (`05` §1.1): level (R-9.6), XP (R-9.7), the level-up queue/FSM (R-9.8), the `R-10.11` applied-count map, the live XP orbs (R-9.2), and the run's frozen permanent-upgrade term `metaStats` (R-15.13, from `RunConfig.metaStats`, never written after run start). Hashed at `R-16.5` step 4 (§7.4) |
 | `slots` | `AbilitySlots` | the run's ability slot arrays (`04` §5.3, R-5.1/R-5.2): active, passive and ultimate instances; `null` until the run-start loadout is built. Hashed at the `R-16.5` step-4 tail (§7.4, `04` §12) |
 | `creatureTags` | `ReadonlyArray<string>` | the creature record's tag set (R-10.6), fixed at run start from `RunConfig.creatureId` and never written; not hashed, because it is a function of the run's config (`DECISIONS.md` D-250) |
+| `playerClass` | `RunClass` | the run's class (`R-20.1`): its id, basic attack, dash style and move multiplier, resolved at run start from the creature record's `classId` and never written; `null` for a run with no creature. Not hashed, for the same reason as `creatureTags`: its pool entries are folded with `progression.modifiers` (`R-20.3`) |
 | `reduceMotion` | `boolean` | the run's `reduceMotion` flag (R-14.11), fixed at run start from `RunConfig`; its one sim reader is the `BOSS_INTRO` length (R-4.6, R-12.9). Not hashed, for the same reason as `creatureTags` (`DECISIONS.md` D-250) |
 | `difficultySetting` | `DifficultySetting` | the run's `R-11.5` difficulty setting, fixed at run start from `RunConfig.difficulty` and never written; every `D` the run computes reads it. Folded into the hash seed beside the content version (`DECISIONS.md` D-251) |
 | `contentVersion` | `string` | folded into the hash seed (R-16.8) |
@@ -709,9 +710,9 @@ Produced only by the L3 `SaveService`, on commit completion, outside the tick bu
 
 No screen-shake event exists: shake is pure render (R-4.5) and is derived by the render layer from `DamageDealt`/`BossDefeated`/`AbilityFired`. The sim emits gameplay facts, never presentation requests.
 
-**Classes, kits and loot (P4, `15-roadmap.md` §13; designed, not built)**
+**Classes, kits and loot (P4, `15-roadmap.md` §13)**
 
-Lane S, emitted by the named systems. They join this catalogue in the branch that first emits them.
+Lane S, emitted by the named systems. They join this catalogue in the branch that first emits them. `DamageEvaded` is emitted from branch B2; the loot events are designed, not built.
 
 | Event | Payload |
 |---|---|

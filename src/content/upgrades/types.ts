@@ -20,7 +20,7 @@ import type { AbilityDef } from "@/content/abilities";
 import type { AbilityDefId, UpgradeDefId } from "@/core/ids";
 import type { Rarity, UpgradeCategory } from "@/core/content-enums";
 import type { StatusKind } from "@/core/content-enums";
-import type { SynergyTag, TriggerOn, UpgradeStatKey } from "@/content/keys";
+import type { ClassId, SynergyTag, TriggerOn, UpgradeStatKey } from "@/content/keys";
 
 /** The effect a `grantTrigger` runs when its hook fires (`04` §7.3, `R-5.14`). */
 export type TriggerEffect =
@@ -113,4 +113,9 @@ export interface UpgradeDef {
   readonly effects: readonly UpgradeEffect[];
   /** True only for `R-9.11` fallback-pool members. */
   readonly fallback: boolean;
+  /**
+   * `R-21.12` — the classes the upgrade is offered to. Absent means every class; present
+   * and not containing the run's class makes the upgrade ineligible (`R-10.6`).
+   */
+  readonly classIds?: readonly ClassId[];
 }

@@ -17,6 +17,7 @@
 import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import { BOSS_DEFS } from "@/content/bosses";
+import { CLASS_DEFS, validateClasses } from "@/content/classes";
 import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
 import {
   META_UPGRADE_DEFS,
@@ -86,6 +87,9 @@ export function validateAuthoredContent(): void {
   const resolver = createContentResolver();
   assertValid(validateUpgradeCatalog(UPGRADE_SOURCES, resolver));
   assertValid(validateEvolutionCatalog(EVOLUTION_SOURCES, resolver));
+  // R-20.5, R-20.10: the class orderings and the starting damage floor.
+  const classIssues = validateClasses(CLASS_DEFS, abilityDefsById(ABILITY_DEFS));
+  assertValid({ issues: classIssues, ok: classIssues.length === 0 });
   assertValid(validateCreatureCatalog(CREATURE_SOURCES, resolver));
   assertValid(validateMetaUpgradeCatalog(META_UPGRADE_SOURCES));
   assertValid(

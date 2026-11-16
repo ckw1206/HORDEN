@@ -6,7 +6,7 @@
  * (`core/ids`); the record's `id` is its slug.
  */
 
-import type { UpgradeStatKey } from "@/content/keys";
+import type { ClassId, UpgradeStatKey } from "@/content/keys";
 import type { AbilityDefId } from "@/core/ids";
 
 /** `R-15.8` — one additive modifier a creature carries, in the pools of `R-6.2`. */
@@ -33,12 +33,14 @@ export interface CharacterDef {
   readonly descriptionZhHant?: string;
   /** The presentation key (`09`). */
   readonly modelId: string;
+  /** `R-20.1` — the class this creature plays; its stat block is the class's (`R-20.2`). */
+  readonly classId: ClassId;
 
   /** `R-15.8` — base max health. */
   readonly baseMaxHealth: number;
   /** `R-15.8` — base move speed multiplier; `1.0` is the reference profile. */
   readonly baseMoveSpeedMult: number;
-  /** `R-15.8` — additive modifiers, each within `CREATURE_STAT_MULT_MAX`. */
+  /** `R-15.8` — additive modifiers, each within `CREATURE_STAT_MULT_MAX`; the class block (`R-20.3`). */
   readonly statModifiers: readonly StatModifier[];
 
   /** Occupies active slot 0, unremovable (`R-5.1`, `R-5.2`). */

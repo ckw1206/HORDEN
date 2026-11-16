@@ -528,7 +528,7 @@ describe("R-5.2 the starting-loadout production caller", () => {
     const slots = abilitySlotsOf(sim);
     expect(slots).not.toBeNull();
     // `R-5.1`: the active slot 0 holds the creature's starting ability.
-    expect(slots!.active[0]!.defId).toBe("cinder_bolt");
+    expect(slots!.active[0]!.defId).toBe("ember_mote");
   });
 
   it("R-5.2: an undeclared creature id publishes nothing, never another kit", () => {
