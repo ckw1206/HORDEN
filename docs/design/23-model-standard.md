@@ -22,8 +22,8 @@ and the ground are not characters; they stay rigid and are governed by `09` §11
 | Tier | Used for | Authored as | Joints come from | Status |
 |---|---|---|---|---|
 | **Procedural jointed** | regular enemies, familiars | a `ModelRecipe` with `joints` (§5) | named parts swung in the vertex shader (§6) | built |
-| **glTF rigged** | player classes, bosses | a `.glb` with a skeleton and clips (§8) | skeleton bones, clips | built for the three player classes; bosses not authored |
-| **Rigid** | bosses until their glTF lands; everything that is not a character | a `ModelRecipe` without `joints` | none | built (bosses are `placeholder`, `16` §6) |
+| **glTF rigged** | player classes, bosses | a `.glb` with a skeleton and clips (§8) | skeleton bones, clips | built for the three player classes and both bosses |
+| **Rigid** | everything that is not a character; a boss whose glTF has not loaded (§8) | a `ModelRecipe` without `joints` | none | built (the boss recipes are the fallback, `16` §6) |
 
 `render/models/registry` decides which lanes must be jointed (`laneRequiresJoints`): every
 player lane and every enemy lane except the boss lanes (`R-27.6`). When a glTF replaces a
@@ -144,7 +144,7 @@ are removed, and the pose pool keeps the pool invariant.
 ## 8. The glTF tier (`R-27.4`, `R-27.5`)
 
 **Built for the three player classes** (Archer, Mage, Warrior: humans, `DECISIONS.md` D-513);
-the bosses are not authored yet. A conforming model follows `09` §11.3 (units, `+Z` forward,
+the two bosses are built the same way (below). A conforming model follows `09` §11.3 (units, `+Z` forward,
 feet pivot, uniform scale 1, triangle rows) and adds:
 
 - **Skeleton.** At most `MODEL_BONES_ENEMY_MAX` bones (a regular enemy) or
@@ -206,6 +206,18 @@ silhouette it replaces, `09` §15.3).
 flat picture is needed (`08` §3.2: HTML and CSS only, never a canvas). The camp portrait is
 the turntable of §8 below.
 
+**Bosses.** `guardian_rootbeast` (a hunched, thorned forest brute) and `finalboss_rootheart`
+(a tall crowned archfiend around a glowing root-heart) are built by
+`tools/models/bosses/<boss>.py` over `tools/models/bosses/boss_common.py` (`tools/models/bosses/build.sh`
+builds both into `public/assets/models/bosses/<boss>.glb`). Nothing is imported: the meshes are
+original, from tapered cones, spheres and boxes, each weighted to one bone, in four palette
+slots (the boss cap of `09` §11.3); the skeleton is generated from a table of points; the
+ten clips (`idle`, `move`, `attack`, `cast`, `hit`, `death`, `windup`, `active`, `recovery`,
+`phase_break`) are authored from poses, with the body lifted at every key so no vertex goes
+below the ground. As built: Rootbeast 1,892 triangles, 21 bones, about 209 KB (a three-bone
+`tail`); Rootheart 1,502 triangles, 18 bones, about 187 KB. `tests/unit/render/models/bosses-glb.test.ts`
+reads the committed files and runs the validator as a boss.
+
 **Runtime** (`09` §3.3 path 1: one player and one or two bosses are below
 `PERF_INSTANCE_THRESHOLD`, so each is an individual `SkinnedMesh` with its own
 `AnimationMixer`; no vertex bake is needed):
@@ -218,6 +230,10 @@ the turntable of §8 below.
   instanced fallback once the model has loaded; a model that has not loaded, or failed to,
   leaves the procedural model (`09` §11.9). It plays `idle` standing, `move` walking and
   `hit` for a hit cue.
+- `render/scene/boss-actors` draws each boss lane's model (`guardian_rootbeast` on `BOSS`,
+  `finalboss_rootheart` on `BOSS_FINAL`) and hides that lane's instanced placeholder while it
+  is drawn; a lane with two live bosses, or a model that has not loaded, keeps the placeholder
+  (`09` §11.9). The clips are inferred from the snapshot (§10).
 - `render/scene/character-preview` is a small turntable canvas for the camp portrait
   (`ui/hub/character-preview`): the same `.glb`, idling, turning slowly. The UI hands it a
   host element and a file name and reads nothing back.
@@ -257,6 +273,20 @@ by `02` §9; adding one is a contract change and is deliberately not done here (
 rule: animation never reads sim state it could change). The standard requires the six poses of
 a glTF model now so an authored model is complete when the signal arrives.
 
+**Boss clips.** The boss render row is the player's plus `bosses[]` (handle, HP, phase), the
+ground telegraphs and the intro; `boss-actors` plays what those show and nothing more:
+
+| Clip | Shown while |
+|---|---|
+| `idle`, `move` | standing, walking (the measured speed) |
+| `windup`, then `attack` | a ground telegraph near the boss is filling, then a short hold after it ends |
+| `hit` | the boss's HP fell (at most once per 1.5 s) |
+| `phase_break` | the phase number rose, and during the boss intro |
+| `death` | the boss row left the snapshot with its last HP at or under 15 % of max (the model stays about 3 s where it fell) |
+
+`cast`, `active` and `recovery` are authored and not played. A boss that leaves the snapshot
+healthy (the run ended) just disappears.
+
 ## 11. Imported third-party models
 
 Decorative props and, where the owner rules so, character parts may come from a third-party
@@ -287,7 +317,9 @@ pack instead of being built in code. The rules:
 
 - The mixer budget of the glTF draw path (`09` §3.3 path 1): unmeasured, needs a model.
 - A snapshot action state for the attack, cast and death poses.
-- Boss lanes remain rigid placeholders; `lod.ts` bounds them by the enemy cap, which caps a
-  boss recipe's triangles (`09` §11.11 rule 8).
+- The boss recipes remain as the fallback while a boss model loads; `lod.ts` bounds them by
+  the enemy cap, which caps a boss recipe's triangles (`09` §11.11 rule 8).
+- A boss action state in the snapshot would play `cast`, `active` and `recovery` and the true
+  `attack`; today they are inferred from telegraphs (§10).
 - Whether quadrupeds need a second leg pair (the standard has one `leg_l`/`leg_r` pair; the
   fox, the sprite and the cub are drawn as bipeds).

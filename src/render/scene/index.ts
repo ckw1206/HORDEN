@@ -13,6 +13,7 @@ export type {
 } from "./run-renderer";
 export { createRunRenderer } from "./create-run-renderer";
 export { CHARACTER_FILES, CHARACTER_FILE_OF_MODEL_ID } from "./character-actors";
+export { BOSS_FILES } from "./boss-actors";
 export { createCharacterPreview } from "./character-preview";
 export type { CharacterPreview } from "./character-preview";
 export {

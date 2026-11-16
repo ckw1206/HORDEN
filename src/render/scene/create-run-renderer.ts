@@ -98,6 +98,7 @@ import type {
 } from "./run-renderer";
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
+import { createBossActors } from "./boss-actors";
 import { createCharacterActors } from "./character-actors";
 import { createLootItemMeshes } from "./loot-item-meshes";
 import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
@@ -205,6 +206,11 @@ function assemble(
     gradientMap,
   );
   scene.add(characters.root); // after the three roots: scene.children[0..2] keep their roles
+  const bosses = createBossActors(
+    typeof (view as { fetch?: unknown }).fetch === "function" ? import.meta.env.BASE_URL : null,
+    gradientMap,
+  );
+  scene.add(bosses.root);
   const library = createMaterialLibrary(() => createToonMaterial(gradientMap));
   const outlineMaterial = createOutlineMaterial();
   const sky = createSky();
@@ -631,6 +637,7 @@ function assemble(
         characters.update(player.lane, player.x, player.y, player.z, player.rotY, dtSeconds)
           ? player.lane
           : -1;
+      if (bosses.ready) bosses.update(snapshot, dtSeconds);
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
       camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
       camera.lookAt(pose.pivotX, pose.pivotY, pose.pivotZ);
@@ -638,7 +645,8 @@ function assemble(
 
       for (let i = 0; i < meshes.length; i += 1) {
         // A lane whose rigged model is drawn has no instanced copy of the player.
-        const live = i === drawnLane ? 0 : bridge.pools[i]!.live;
+        const hide = i === drawnLane || bosses.drawn(VISUALS[i]!.meshKind);
+        const live = hide ? 0 : bridge.pools[i]!.live;
         const mesh = meshes[i]!;
         mesh.count = live;
         mesh.visible = live > 0;
@@ -657,7 +665,7 @@ function assemble(
         }
         const farMesh = farMeshes[i]!;
         if (farMesh !== null) {
-          const farLive = i === drawnLane ? 0 : bridge.farPools[i]!.live;
+          const farLive = hide ? 0 : bridge.farPools[i]!.live;
           farMesh.count = farLive;
           farMesh.visible = farLive > 0;
           if (farLive > 0) {
@@ -686,6 +694,7 @@ function assemble(
         farMeshes[i]?.dispose();
       }
       characters.dispose();
+      bosses.dispose();
       for (let i = 0; i < props.meshes.length; i += 1) props.meshes[i]!.dispose();
       for (let i = 0; i < geometries.length; i += 1) geometries[i]!.dispose();
       for (let i = 0; i < props.geometries.length; i += 1) props.geometries[i]!.dispose();
