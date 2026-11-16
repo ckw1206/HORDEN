@@ -30,7 +30,8 @@ import type { EntityHandle } from "@/core/ecs";
 import type { AbilityDefId } from "@/core/ids";
 import { createAbilityStats, type AbilityStats } from "../abilities/stats";
 import type { Sim } from "../bootstrap";
-import { ZONE_POOL_CAPACITY, createDamageInstance } from "../combat";
+import { createDamageInstance } from "../combat";
+import { POOL_CAPACITIES } from "../ecs/pools";
 import type { DamageInstance } from "../combat";
 import { applyAbilityStatuses } from "../abilities/status-application";
 import { enqueuePlayerHit } from "./ability-damage";
@@ -75,7 +76,7 @@ export class AbilityZoneStore {
   private dropped = 0;
   private live = 0;
 
-  constructor(capacity: number = ZONE_POOL_CAPACITY) {
+  constructor(capacity: number = POOL_CAPACITIES.zone) {
     for (let i = 0; i < capacity; i += 1) {
       this.records.push({
         live: false,

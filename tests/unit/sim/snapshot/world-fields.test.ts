@@ -8,6 +8,7 @@
  * Fall), `13` §5.5 (zone cap), `02` §9.1 (no per-call allocation).
  */
 
+import { POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { describe, expect, it } from "vitest";
 import { makeSim, type SimHarness } from "../../../harness/make-sim";
 import { createFixtureSpec } from "../../../harness/content-fixture";
@@ -266,18 +267,19 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
     expect(publishRenderSnapshot(h.sim, 0).telegraphCount).toBe(0);
   });
 
-  it("packs slam zones before the star, in order, and caps at 32 rows (13 §5.5)", () => {
+  it("packs slam zones before the star, in order, and caps at POOL_CAPACITIES.zone rows (13 §5.5)", () => {
     const h = run();
     h.step(1);
     const world = h.sim.world;
     const encounter = bossEncounter(h);
     const mechanic = encounter.def.arenaMechanics.find((m) => m.kind === "slamZone")!;
-    for (let i = 0; i < 40; i += 1) raiseSlamZone(encounter.arena, i, -i, mechanic);
+    const cap = POOL_CAPACITIES.zone;
+    for (let i = 0; i < cap + 8; i += 1) raiseSlamZone(encounter.arena, i, -i, mechanic);
     const snap = publishRenderSnapshot(h.sim, 0);
-    expect(snap.telegraphCount).toBe(32);
+    expect(snap.telegraphCount).toBe(cap);
     const packed = rows(snap);
-    expect(packed.map((r) => r[0])).toEqual(Array.from({ length: 32 }, (_, i) => i));
-    expect(packed.map((r) => r[1])).toEqual(Array.from({ length: 32 }, (_, i) => -i));
+    expect(packed.map((r) => r[0])).toEqual(Array.from({ length: cap }, (_, i) => i));
+    expect(packed.map((r) => r[1])).toEqual(Array.from({ length: cap }, (_, i) => -i));
 
     // Below the cap the star lands after the zones.
     encounter.arena.hazards.length = 2;

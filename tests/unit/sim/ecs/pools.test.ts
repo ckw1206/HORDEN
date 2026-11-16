@@ -229,7 +229,7 @@ describe("sim/ecs/pools POOL_CAPACITIES — each capacity traces to 13 §5.5", (
   it("records the fixed capacities from 13 §5.5", () => {
     expect(POOL_CAPACITIES.enemy).toBe(320); // 13 §5.5 row "Enemy"
     expect(POOL_CAPACITIES.projectile).toBe(900); // 13 §5.5 row "Projectile"
-    expect(POOL_CAPACITIES.zone).toBe(32); // 13 §5.5 row "Zone"
+    expect(POOL_CAPACITIES.zone).toBe(64); // 13 §5.5 row "Zone"
     expect(POOL_CAPACITIES.orb).toBe(768); // 13 §5.5 row "Orb (+ heal globes)"
     expect(POOL_CAPACITIES.particle).toBe(8192); // 13 §5.5 row "Particle"
     expect(POOL_CAPACITIES.damageNumber).toBe(128); // 13 §5.5 row "Damage number"

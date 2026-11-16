@@ -27,13 +27,7 @@
 import type { EntityHandle } from "@/core/ids";
 import type { Vec3 } from "@/core/math";
 import { Pool } from "../ecs/pools/pool";
-
-/**
- * The default zone-pool capacity. `03` §8 fixes the mechanism, not the number
- * ("The exact capacity is `[DEFAULT — see Deferred]`", a `13-performance.md`
- * tunable); this named default is the size a caller gets when it reads no value.
- */
-export const ZONE_POOL_CAPACITY = 64;
+import { POOL_CAPACITIES } from "../ecs/pools";
 
 /** A zone's shape (`R-5.13`): a circle on XZ, or a sphere in 3D. */
 export type ZoneShape = "circle" | "sphere";
@@ -232,7 +226,7 @@ export class ZonePool {
   /** `R-18.17`: spawns dropped because the pool was exhausted. */
   private droppedSpawns = 0;
 
-  constructor(capacity: number = ZONE_POOL_CAPACITY) {
+  constructor(capacity: number = POOL_CAPACITIES.zone) {
     this.pool = new Pool<Zone>({ capacity, create: createZone, reset: resetZone });
   }
 

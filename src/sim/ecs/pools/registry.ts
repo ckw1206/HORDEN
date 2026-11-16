@@ -33,8 +33,11 @@ export const POOL_CAPACITIES = {
   enemy: 320,
   /** `13` §5.5 "Projectile"; backs §3 row 5, `MAX_PROJECTILES_ALIVE` (R-11.14). */
   projectile: 900,
-  /** `13` §5.5 "Zone"; backs §3 row 6 (`POOL_ZONE_CAPACITY`, new in `13`). */
-  zone: 32,
+  /**
+   * `13` §5.5 "Zone"; backs §3 row 6 (`POOL_ZONE_CAPACITY`). The one declaration of
+   * the zone-pool size: the `ZonePool` and the ability-zone store default to it.
+   */
+  zone: 64,
   /** `13` §5.5 "Orb (+ heal globes)"; backs §3 row 7 (`POOL_ORB_CAPACITY`, new in `13`). */
   orb: 768,
   /** `13` §5.5 "Particle"; backs §3 rows 9–10 (`POOL_PARTICLE_CAPACITY`, new in `13`). */

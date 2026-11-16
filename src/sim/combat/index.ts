@@ -199,7 +199,6 @@ export type { MutableProjectileSpawn, ProjectileSpawn } from "./projectile-store
 
 export {
   AO_EPSILON_M,
-  ZONE_POOL_CAPACITY,
   ZonePool,
   advanceZoneCadence,
   aoeHitAppliesPierce,
