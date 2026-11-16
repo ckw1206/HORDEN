@@ -478,16 +478,17 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
         recordBossDefeated(run);
         // R-12.13/R-15.12: the boss tier's Essence is banked at its death, in
         // both modes.
-        bankEssence(run, "boss", rewards.essence);
-        // R-23.9/R-23.18: the boss's gold, gear and cores drop where it fell.
         const atBoss = transform?.xzOf(idx(bossHandle), distanceScratch) === true;
-        dropBossLoot(
-          sim.world,
-          sim.events,
-          def.isFinal,
-          atBoss ? distanceScratch.x : playerX,
-          atBoss ? distanceScratch.z : playerZ,
-        );
+        const bossX = atBoss ? distanceScratch.x : playerX;
+        const bossZ = atBoss ? distanceScratch.z : playerZ;
+        bankEssence(run, "boss", rewards.essence, {
+          emit: (event) => sim.events.emit(event),
+          tick: sim.world.tick,
+          x: bossX,
+          z: bossZ,
+        });
+        // R-23.9/R-23.18: the boss's gold, gear and cores drop where it fell.
+        dropBossLoot(sim.world, sim.events, def.isFinal, bossX, bossZ);
       }
     }
 

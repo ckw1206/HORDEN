@@ -172,7 +172,14 @@ export interface EventPayload {
   XpAwarded: { amount: number; convertedToEssence: number };
   LevelReached: { level: number };
   // Economy / meta
-  EssenceBanked: { amount: number; reason: EssenceReason; total: number };
+  /** `x`, `z`: the world position of the award, the dead unit for a kill and the player otherwise (`R-24.6`). */
+  EssenceBanked: {
+    amount: number;
+    reason: EssenceReason;
+    total: number;
+    x: number;
+    z: number;
+  };
   RewardGranted: { tier: EnemyTier; xpOrbs: number; essence: number };
   // World / stage
   WaveStarted: { regionIndex: number; waveIndex: number };

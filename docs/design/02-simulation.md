@@ -661,7 +661,7 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 
 | Event | Payload |
 |---|---|
-| `EssenceBanked` | `amount: f64, reason: EssenceReason, total: f64, tick` |
+| `EssenceBanked` | `amount: f64, reason: EssenceReason, total: f64, x: f64, z: f64, tick` |
 | `RewardGranted` | `tier: EnemyTier, xpOrbs: u16, essence: f64, tick` |
 
 **World / stage**
@@ -720,7 +720,7 @@ Lane S, emitted by the named systems. They join this catalogue in the branch tha
 | `LootCollected` | `lootIndex: u16, tick` — that pickup entered the run loot ledger (R-23.14) |
 | `GoldMerged` | `lootIndex: u16, amount: u32, tick` — a gold drop merged into live pickup `lootIndex`, whose amount is now `amount` (R-23.19) |
 
-`EssenceBanked` gains two appended fields, `x: f64, z: f64`: the world position of the award (the
+`EssenceBanked` gains two appended fields (built in branch B4), `x: f64, z: f64`: the world position of the award (the
 dead unit for a kill, the player for every other reason), read only by the Essence wisp (R-24.6).
 `LootKind` is `gear | ember_shard | aether_core | gold`, declared in `core` beside the payload; in `LootDropped` the field is `lootKind`. `rarity` is `GearRarity | null` (`null` for a material or gold).
 

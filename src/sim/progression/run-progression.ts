@@ -32,7 +32,7 @@ import { Pool, POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { xpToNext } from "./xp-curve";
 import { EMPTY_META_STATS, type ResolvedMetaStats } from "./meta-stats";
 import { NO_CHALLENGE, type ResolvedChallenge } from "@/content/challenges";
-import { bankEssence, createEssenceLedger } from "./essence-ledger";
+import { bankEssence, createEssenceLedger, type EssenceBankedAt } from "./essence-ledger";
 import {
   createOrb,
   dropCountFor,
@@ -325,7 +325,7 @@ export function awardXp(run: RunProgression, amount: number, emit?: EmitEvent): 
   if (run.level >= PLAYER_LEVEL_CAP) {
     // R-9.6: at the cap XP still counts, as Essence; no threshold is crossed.
     const converted = amount * XP_ORB_VALUE_TO_ESSENCE;
-    bankEssence(run, "xpCap", converted);
+    bankEssence(run, "xpCap", converted, essenceAt(run, emit));
     emitXpAwarded(amount, converted, emit);
     return;
   }
@@ -346,13 +346,19 @@ export function awardXp(run: RunProgression, amount: number, emit?: EmitEvent): 
   let converted = 0;
   if (run.level >= PLAYER_LEVEL_CAP && run.xpTotal > 0) {
     converted = run.xpTotal * XP_ORB_VALUE_TO_ESSENCE;
-    bankEssence(run, "xpCap", converted);
+    bankEssence(run, "xpCap", converted, essenceAt(run, emit));
     run.xpTotal = 0;
   }
 
   // R-9.8/`02` §8.2: exactly one `XpAwarded` per call, the conversion reported
   // on it (`convertedToEssence` is non-zero only at the cap).
   emitXpAwarded(amount, converted, emit);
+}
+
+/** Where an XP-cap conversion is announced: the player's position, or nowhere without a sink. */
+function essenceAt(run: RunProgression, emit: EmitEvent | undefined): EssenceBankedAt | undefined {
+  if (emit === undefined) return undefined;
+  return { emit, tick: 0, x: run.playerX, z: run.playerZ };
 }
 
 /** `02` §8.2 — `XpAwarded`; `convertedToEssence` is non-zero only at the cap. */

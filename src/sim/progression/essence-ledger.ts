@@ -20,7 +20,8 @@
  * no iteration over a keyed container.
  */
 
-import type { RunMode } from "@/core/content-enums";
+import type { EssenceReason, RunMode } from "@/core/content-enums";
+import type { GameEvent } from "@/core/events";
 
 /** `R-15.3` — completion bonus per region cleared (Classic victory only). */
 export const ESSENCE_RUN_COMPLETE_PER_REGION = 50;
@@ -95,10 +96,42 @@ export function essenceFor(
  * Bank `amount` Essence under `source`: raises the total and the source's slot.
  * A no-op once the run has settled (`05` §7.3, "the ledger is frozen after settle").
  */
-export function bankEssence(bank: EssenceBank, source: EssenceSource, amount: number): void {
+export function bankEssence(
+  bank: EssenceBank,
+  source: EssenceSource,
+  amount: number,
+  at?: EssenceBankedAt,
+): void {
   if (bank.essenceSettled || amount === 0) return;
   bank.essenceLedger[SLOT[source]] = (bank.essenceLedger[SLOT[source]] ?? 0) + amount;
   bank.essenceEarned += amount;
+  if (at !== undefined) emitEssenceBanked(at, source, amount, bank.essenceEarned);
+}
+
+/** Where and how an award is announced: the sink, the tick and the award's world position (`R-24.6`). */
+export interface EssenceBankedAt {
+  readonly emit: (event: GameEvent<"EssenceBanked">) => void;
+  readonly tick: number;
+  readonly x: number;
+  readonly z: number;
+}
+
+/** Emit `EssenceBanked` for an award of `amount` under `source`, `total` being the run total after it. */
+export function emitEssenceBanked(
+  at: EssenceBankedAt,
+  source: EssenceSource,
+  amount: number,
+  total: number,
+): void {
+  at.emit({
+    kind: "EssenceBanked",
+    tick: at.tick,
+    amount,
+    reason: source as EssenceReason,
+    total,
+    x: at.x,
+    z: at.z,
+  });
 }
 
 /**

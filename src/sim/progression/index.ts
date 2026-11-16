@@ -17,10 +17,16 @@ export {
   bankEssence,
   createEssenceLedger,
   essenceFor,
+  emitEssenceBanked,
   essenceLedgerTotal,
   settleRunEssence,
 } from "./essence-ledger";
-export type { EssenceBank, EssenceSettleInput, EssenceSource } from "./essence-ledger";
+export type {
+  EssenceBank,
+  EssenceBankedAt,
+  EssenceSettleInput,
+  EssenceSource,
+} from "./essence-ledger";
 export {
   awardXp,
   clearOffer,

@@ -516,7 +516,12 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   // returns `essenceBanked`, which is banked here into the run's ledger. Survival
   // has no region Essence (`R-15.12`), so the bank is Classic-only.
   if (world.stage.mode === "classic") {
-    bankEssence(progressionFor(world), "regionClear", outcome.essenceBanked);
+    bankEssence(progressionFor(world), "regionClear", outcome.essenceBanked, {
+      emit: (event) => sim.events.emit(event),
+      tick: world.tick,
+      x: world.progression.playerX,
+      z: world.progression.playerZ,
+    });
   }
   // R-1.10 / R-13.5: the forced level-up is queued here and opens through the
   // R-9.8 machine once the region's RUN_ACTIVE resumes (05 §3.2's entry).

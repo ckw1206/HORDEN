@@ -239,7 +239,12 @@ const LEVEL_UP_OUTCOME_HANDLERS: Record<
   skip: (_sim, run) => {
     // R-9.10, R-19.10: a skip applies no upgrade and banks SKIP_ESSENCE into the
     // run's Essence ledger; the level or round choice is consumed either way.
-    bankEssence(run, "skip", SKIP_ESSENCE);
+    bankEssence(run, "skip", SKIP_ESSENCE, {
+      emit: (event) => _sim.events.emit(event),
+      tick: _sim.world.tick,
+      x: run.playerX,
+      z: run.playerZ,
+    });
   },
   discard: (sim, run) => {
     discardLevelUp(run);

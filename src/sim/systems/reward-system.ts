@@ -58,6 +58,8 @@ import {
 } from "../combat/drops";
 import {
   attributeEssence,
+  emitEssenceBanked,
+  type EssenceBankedAt,
   progressionFor,
   recordKill,
   spawnHealGlobe,
@@ -78,6 +80,8 @@ interface RewardState {
   readonly ledger: RewardLedger;
   /** The claim overwritten for each kill. */
   readonly claim: WritableKillRewardClaim;
+  /** The announcement target of a kill's Essence, overwritten per kill (no allocation per death). */
+  readonly essenceAt: { emit: EssenceBankedAt["emit"]; tick: number; x: number; z: number };
   /** The sim the current sweep reads; set at the top of each `run`. */
   sim: Sim | null;
   /** The `Enemy` store of the current sweep, or `null` when the world has none. */
@@ -132,6 +136,7 @@ export function rewardStateFor(sim: Sim): RewardState {
   const state: RewardState = {
     ledger: createRewardLedger(),
     claim: createKillRewardClaim(),
+    essenceAt: { emit: (event) => state.sim?.events.emit(event), tick: 0, x: 0, z: 0 },
     sim: null,
     enemies: null,
     transforms: null,
@@ -216,7 +221,17 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
     state.spawnOrbs,
     spawnHealGlobe,
   );
-  attributeEssence(run, tier === "elite" ? "elite" : "kill", run.essenceEarned - essenceBefore);
+  const killSource = tier === "elite" ? "elite" : "kill";
+  const killEssence = run.essenceEarned - essenceBefore;
+  attributeEssence(run, killSource, killEssence);
+  if (killEssence !== 0) {
+    // R-24.6: the award is announced at the dead unit's position.
+    const at = state.essenceAt;
+    at.tick = sim.world.tick;
+    at.x = position.x;
+    at.z = position.z;
+    emitEssenceBanked(at, killSource, killEssence, run.essenceEarned);
+  }
 
   // `R-23.9`/`R-23.18`: the kill's loot, from `STREAM_GEAR`, after the Essence and XP.
   dropKillLoot(sim.world, sim.events, tier, def.id === TREASURE_IMP_DEF_ID, position.x, position.z);

@@ -19,7 +19,6 @@
 
 import type { EnemyDefId } from "@/core/ids";
 import type { EntityHandle } from "@/core/ids";
-import type { EssenceReason } from "@/core/content-enums";
 import {
   Promotion,
   canSpawnUnderConcurrencyCap,
@@ -64,13 +63,11 @@ function resolveKill(ctx: RoundEffectContext): void {
   if (handle === null || !impIsDead(sim, handle)) return;
   world.round.eventImpHandle = null;
   const amount = numberParam(def, "essence");
-  bankEssence(world.progression, "roundEvent", amount);
-  sim.events.emit({
-    kind: "EssenceBanked",
+  bankEssence(world.progression, "roundEvent", amount, {
+    emit: (event) => sim.events.emit(event),
     tick: world.tick,
-    amount,
-    reason: "roundEvent" as EssenceReason,
-    total: world.progression.essenceEarned,
+    x: world.progression.playerX,
+    z: world.progression.playerZ,
   });
 }
 
