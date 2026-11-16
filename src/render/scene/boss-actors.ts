@@ -34,6 +34,9 @@ export const BOSS_FILES: Readonly<Record<number, string>> = {
   [MESH_KIND.BOSS_FINAL]: "finalboss_rootheart",
 };
 
+/** The boss lanes, in a fixed order (iterated every frame without allocating). */
+const LANES: readonly number[] = Object.keys(BOSS_FILES).map(Number);
+
 /** Speed above which the move clip plays, metres per second. A presentation choice. */
 const MOVE_SPEED_MPS = 0.6;
 /** A step longer than this in one frame is a teleport, not a walk, metres. */
@@ -68,6 +71,8 @@ interface LaneState {
   handle: number;
   placed: Placed;
   hp: number;
+  /** The HP fell on the last frame the boss was seen: a kill that skipped the nearly-dead range. */
+  falling: boolean;
   hpMax: number;
   phase: number;
   seen: boolean;
@@ -143,7 +148,7 @@ export function createBossActors(
         console.warn(`render/scene: boss model "${file}" did not load`, error);
       });
   }
-  for (const lane of Object.keys(BOSS_FILES)) load(Number(lane), BOSS_FILES[Number(lane)]!);
+  for (let k = 0; k < LANES.length; k += 1) load(LANES[k]!, BOSS_FILES[LANES[k]!]!);
 
   function stateOf(lane: number, handle: number): LaneState {
     let s = states.get(lane);
@@ -152,6 +157,7 @@ export function createBossActors(
         handle,
         placed: { x: 0, y: 0, z: 0, rotY: 0, lane },
         hp: 0,
+        falling: false,
         hpMax: 1,
         phase: 0,
         seen: false,
@@ -269,6 +275,7 @@ export function createBossActors(
         const winding = telegraphNear(frame, p.x, p.z);
         if (!winding && s.winding) s.attackLeft = ATTACK_HOLD_S;
         s.winding = winding;
+        s.falling = boss.hp < s.hp;
         s.hp = boss.hp;
         s.hpMax = boss.hpMax;
         s.phase = boss.phase;
@@ -278,13 +285,17 @@ export function createBossActors(
         place(model, p, dt);
         shown.add(lane);
       }
-      // A boss that left the snapshot nearly dead plays its death clip where it fell.
-      for (const [lane, s] of states) {
-        if (shown.has(lane)) continue;
+      // A boss that left the snapshot nearly dead (or on a falling HP) plays its death clip where it fell.
+      for (let k = 0; k < LANES.length; k += 1) {
+        const lane = LANES[k]!;
+        const s = states.get(lane);
         const model = models.get(lane);
-        if (model === undefined) continue;
-        const died = s.hp <= s.hpMax * DEATH_HP_FRAC && s.seen;
-        if (s.seen && died) s.deathLeft = DEATH_HOLD_S;
+        if (s === undefined || model === undefined || shown.has(lane)) continue;
+        if (laneCount.has(lane) || isBound(frame, s.handle)) {
+          s.seen = false; // a live boss owns the lane (or its row is missing this frame): no ghost
+          continue;
+        }
+        if (s.seen && (s.hp <= s.hpMax * DEATH_HP_FRAC || s.falling)) s.deathLeft = DEATH_HOLD_S;
         s.seen = false;
         if (s.deathLeft > 0) {
           s.deathLeft -= dt;
@@ -295,16 +306,26 @@ export function createBossActors(
           }
         }
       }
-      for (const [lane, model] of models) model.root.visible = shown.has(lane);
+      for (let k = 0; k < LANES.length; k += 1) {
+        const model = models.get(LANES[k]!);
+        if (model !== undefined) model.root.visible = shown.has(LANES[k]!);
+      }
       root.visible = shown.size > 0;
     },
     dispose(): void {
       disposed = true;
-      for (const model of models.values()) model.dispose();
+      for (let k = 0; k < LANES.length; k += 1) models.get(LANES[k]!)?.dispose();
       models.clear();
       states.clear();
     },
   };
+
+  /** Whether `handle` is one of the frame's bound bosses. */
+  function isBound(frame: Pick<RenderSnapshot, "bosses">, handle: number): boolean {
+    for (let i = 0; i < frame.bosses.length; i += 1)
+      if (frame.bosses[i]!.handle === handle) return true;
+    return false;
+  }
 
   function place(model: CharacterModel, p: Placed, dt: number): void {
     model.root.position.set(p.x, p.y, p.z);

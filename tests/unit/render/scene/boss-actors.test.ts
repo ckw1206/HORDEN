@@ -181,3 +181,77 @@ describe("createBossActors — 23 §8, 23 §10", () => {
     expect(models.get("guardian_rootbeast")!.root.visible).toBe(false);
   });
 });
+
+describe("createBossActors — lane ownership, overlaps and edge frames", () => {
+  /** A frame with several bosses on one lane (handles 7, 8, ...). */
+  function many(hps: number[], tick = 0): Parameters<BossActors["update"]>[0] {
+    const rows = hps.flatMap((_, i) => [i + 1, i * 3, 0, 0, 0, MESH_KIND.BOSS, 0]);
+    return {
+      entities: Float32Array.from(rows),
+      entityHandles: Float64Array.from(hps.map((_, i) => 7 + i)),
+      bosses: hps.map((hp, i) => ({
+        handle: (7 + i) as unknown as EntityHandle,
+        hp,
+        hpMax: 100,
+        phase: 1,
+      })),
+      telegraphs: new Float32Array(5),
+      telegraphCount: 0,
+      tick,
+      bossIntro: { handle: 0 as unknown as EntityHandle, ticksLeft: 0, ticksTotal: 0 },
+    };
+  }
+
+  it("two live bosses on one lane keep the placeholder, and a nearly dead one does not leave a ghost over them", async () => {
+    const { actors } = await make();
+    actors.update(many([100, 100]), FRAME);
+    expect(actors.drawn(MESH_KIND.BOSS)).toBe(false);
+    const lone = await make();
+    lone.actors.update(many([5]), FRAME);
+    expect(lone.actors.drawn(MESH_KIND.BOSS)).toBe(true);
+    lone.actors.update(many([5, 100]), FRAME);
+    expect(lone.actors.drawn(MESH_KIND.BOSS)).toBe(false);
+    lone.actors.update(many([5, 100]), FRAME);
+    expect(lone.models.get("guardian_rootbeast")!.played).not.toContain("death");
+  });
+
+  it("a kill from above the nearly-dead range still plays death; a boss with no row yet is no ghost", async () => {
+    const { actors, models } = await make();
+    actors.update(frame({ hp: 40 }), FRAME);
+    actors.update(frame({ hp: 20 }), FRAME);
+    actors.update(frame({ gone: true }), FRAME);
+    expect(models.get("guardian_rootbeast")!.current).toBe("death");
+    const bound = await make();
+    bound.actors.update(frame({ hp: 5 }), FRAME);
+    const noRow = frame({ hp: 5 });
+    bound.actors.update(
+      { ...noRow, entities: new Float32Array(0), entityHandles: new Float64Array(0) },
+      FRAME,
+    );
+    expect(bound.models.get("guardian_rootbeast")!.played).not.toContain("death");
+  });
+
+  it("a new boss in the lane starts from idle; an ended telegraph is not a windup; a zero-length frame moves no clip", async () => {
+    const { actors, models } = await make();
+    const beast = models.get("guardian_rootbeast")!;
+    actors.update(frame({ hp: 50 }), FRAME);
+    actors.update(frame({ hp: 40 }), FRAME);
+    expect(beast.current).toBe("hit");
+    const fresh = { ...many([100], 0), entityHandles: Float64Array.from([9]) };
+    fresh.bosses = [{ ...fresh.bosses[0]!, handle: 9 as unknown as EntityHandle }];
+    actors.update(fresh, FRAME);
+    expect(beast.current).toBe("idle");
+    actors.update(frame({ tick: 50, telegraph: [0, 0, 5, 0, 30] }), FRAME);
+    expect(beast.current).toBe("idle");
+    const before = beast.played.length;
+    for (let i = 0; i < 5; i += 1) actors.update(frame({ tick: 51 }), 0);
+    expect(beast.played.length).toBe(before);
+  });
+
+  it("a phase rise outranks a hit", async () => {
+    const { actors, models } = await make();
+    actors.update(frame({ hp: 100 }), FRAME);
+    actors.update(frame({ hp: 60, phase: 2 }), FRAME);
+    expect(models.get("guardian_rootbeast")!.current).toBe("phase_break");
+  });
+});

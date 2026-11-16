@@ -282,7 +282,7 @@ ground telegraphs and the intro; `boss-actors` plays what those show and nothing
 | `windup`, then `attack` | a ground telegraph near the boss is filling, then a short hold after it ends |
 | `hit` | the boss's HP fell (at most once per 1.5 s) |
 | `phase_break` | the phase number rose, and during the boss intro |
-| `death` | the boss row left the snapshot with its last HP at or under 15 % of max (the model stays about 3 s where it fell) |
+| `death` | the boss row left the snapshot with its last HP at or under 15 % of max, or falling on its last frame (the model stays about 3 s where it fell); a lane that still holds a live boss never shows one |
 
 `cast`, `active` and `recovery` are authored and not played. A boss that leaves the snapshot
 healthy (the run ended) just disappears.
