@@ -2,7 +2,7 @@
   "tapeId": "M2-status-lab",
   "seed": 1592590338,
   "contentVersion": "feel-harness-m2",
-  "revisionNote": "Revised by enemy stun and Freeze, the status hash and the ability-zone fold (DECISIONS.md D-454, 02 §7.4 step 4b, §7.4.1): the StatusEffects rows (instances, stun and Freeze-Immunity end ticks) and the ability-zone pool fold into the R-16.5 hash, so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun, the function the feel driver's page calls, on linux/amd64.",
+  "revisionNote": "Revised by the player stun and the guardian taunt (R-8.9, R-3.11, DECISIONS.md D-453): the Player row gains the hashed stunTicksLeft column (02 §4.4, §7.4.1), so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun, the function the feel driver's page calls, on linux/amd64.",
   "progression": {
     "level": 1,
     "xp": 0
@@ -11,15 +11,15 @@
   "checkpoints": [
     {
       "tick": 0,
-      "hash": "0xc89689f807faa81b"
+      "hash": "0x5357fa3f3001c91e"
     },
     {
       "tick": 60,
-      "hash": "0x7b936dde4aa7b007"
+      "hash": "0x0c7c611b3995b1ea"
     },
     {
       "tick": 120,
-      "hash": "0xfdd53f9361e2c367"
+      "hash": "0xa6048a5c342f7e5e"
     }
   ]
 }
