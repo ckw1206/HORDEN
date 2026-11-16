@@ -29,8 +29,8 @@ function designLanes(): LaneRow[] {
 }
 
 describe("16 §12.1: the mesh-kind lanes", () => {
-  it("parses the seventeen design rows (non-vacuous)", () => {
-    expect(designLanes()).toHaveLength(17);
+  it("parses the twenty-six design rows (non-vacuous)", () => {
+    expect(designLanes()).toHaveLength(26);
   });
 
   it("MESH_KIND holds exactly the design's constants at the design's values", () => {
@@ -38,9 +38,9 @@ describe("16 §12.1: the mesh-kind lanes", () => {
     expect({ ...MESH_KIND }).toEqual(fromDesign);
   });
 
-  it("lane values are the contiguous integers 0..16, each used once", () => {
+  it("lane values are the contiguous integers 0..25, each used once", () => {
     const values = Object.values(MESH_KIND).sort((a, b) => a - b);
-    expect(values).toEqual(Array.from({ length: 17 }, (_, i) => i));
+    expect(values).toEqual(Array.from({ length: 26 }, (_, i) => i));
   });
 
   it("lanes 0-6 keep their P1 values (append-only)", () => {

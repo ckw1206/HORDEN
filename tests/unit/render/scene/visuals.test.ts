@@ -6,6 +6,7 @@ import {
   MESH_KIND_COUNT,
   MESH_KIND_IDS,
   PLAYER_INSTANCE_CAPACITY,
+  LOOT_INSTANCE_CAPACITY,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
   TINT_COUNT,
@@ -22,7 +23,7 @@ import {
 describe("mesh-kind registry — 10 §8 R14, 16 §12.1", () => {
   it("has a visual for every mesh kind the contract names, at the index equal to its lane", () => {
     const named = Object.values(MESH_KIND);
-    expect(named).toHaveLength(17);
+    expect(named).toHaveLength(26);
     expect(MESH_KIND_COUNT).toBe(named.length);
     expect(VISUALS).toHaveLength(named.length);
     for (const lane of named) {
@@ -41,6 +42,7 @@ describe("mesh-kind registry — 10 §8 R14, 16 §12.1", () => {
       enemy: ENEMY_INSTANCE_CAPACITY,
       projectile: PROJECTILE_INSTANCE_CAPACITY,
       pickup: POOL_ORB_CAPACITY,
+      loot: LOOT_INSTANCE_CAPACITY,
     } as const;
     for (const v of VISUALS) {
       ids.add(v.id);
@@ -75,7 +77,7 @@ describe("mesh-kind registry — 10 §8 R14, 16 §12.1", () => {
 
   it("draws a lane it does not define as kind 0 and a defined lane as itself", () => {
     for (const lane of MESH_KIND_IDS) expect(visualIndexForMeshKind(lane)).toBe(lane);
-    for (const bad of [-1, 17, 999, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const bad of [-1, 26, 999, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(visualIndexForMeshKind(bad), String(bad)).toBe(MESH_KIND.UNSPECIFIED_OR_PROJECTILE);
     }
   });

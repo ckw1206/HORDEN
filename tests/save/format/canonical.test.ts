@@ -508,7 +508,7 @@ describe("canonical throws at every spec-mandated error path", () => {
 // §4.2 — the FIELD SET is what must be complete, and the type annotation
 // enforces the §5.1/§5.2 shape at compile time).
 const BASE_PROFILE: ProfileDoc = {
-  currency: { essenceBalance: 742 },
+  currency: { essenceBalance: 742, goldBalance: 310 },
   metaUpgrades: { levels: { vitality: 3, power: 4, agility: 2, precision: 1, recovery: 0 } },
   unlocks: { ownedCreatureIds: ["aquafin", "emberling"] },
   statistics: {
@@ -529,6 +529,23 @@ const BASE_PROFILE: ProfileDoc = {
     },
   },
   achievements: {},
+  inventory: {
+    nextItemUid: 4,
+    items: [
+      {
+        uid: 3,
+        baseId: "windthread_longbow",
+        rarity: "rare",
+        upgradeLevel: 2,
+        affixes: [{ affixId: "honed", q: 0.9 }],
+        spent: { ember_shard: 8, aether_core: 1, gold: 69 },
+        rerolls: 1,
+      },
+    ],
+    equipped: { archer: { weapon: 3 }, mage: {}, warrior: {} },
+    materials: { ember_shard: 20, aether_core: 2 },
+    quarantined: [],
+  },
   lastSettledRunId: 2884109021,
 };
 
@@ -578,9 +595,10 @@ function enumeration<T extends object>(
 }
 
 describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", () => {
-  it("ProfileDoc: all 21 declared field paths change the digest (1+5+1+9+3+1+1)", () => {
+  it("ProfileDoc: all 38 declared field paths change the digest (2+5+1+9+3+1+16+1)", () => {
     const mutators: ReadonlyArray<[string, (doc: ProfileDoc) => unknown]> = [
       ["currency.essenceBalance", (d) => (d.currency.essenceBalance += 1)],
+      ["currency.goldBalance", (d) => (d.currency.goldBalance += 1)],
       ["metaUpgrades.levels.vitality", (d) => (d.metaUpgrades.levels.vitality += 1)],
       ["metaUpgrades.levels.power", (d) => (d.metaUpgrades.levels.power += 1)],
       ["metaUpgrades.levels.agility", (d) => (d.metaUpgrades.levels.agility += 1)],
@@ -621,12 +639,43 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         "achievements (new key)",
         (d) => ((d.achievements as Record<string, unknown>).a_first = true),
       ],
+      ["inventory.nextItemUid", (d) => (d.inventory.nextItemUid += 1)],
+      [
+        "inventory.items (new item)",
+        (d) => d.inventory.items.push({ ...structuredClone(d.inventory.items[0]!), uid: 9 }),
+      ],
+      ["inventory.items[0].uid", (d) => (d.inventory.items[0]!.uid += 1)],
+      ["inventory.items[0].baseId", (d) => (d.inventory.items[0]!.baseId = "ironroot_axe")],
+      ["inventory.items[0].rarity", (d) => (d.inventory.items[0]!.rarity = "epic")],
+      ["inventory.items[0].upgradeLevel", (d) => (d.inventory.items[0]!.upgradeLevel += 1)],
+      [
+        "inventory.items[0].affixes[0].affixId",
+        (d) => (d.inventory.items[0]!.affixes[0]!.affixId = "fierce"),
+      ],
+      ["inventory.items[0].affixes[0].q", (d) => (d.inventory.items[0]!.affixes[0]!.q = 0.95)],
+      [
+        "inventory.items[0].spent.ember_shard",
+        (d) => (d.inventory.items[0]!.spent.ember_shard += 1),
+      ],
+      [
+        "inventory.items[0].spent.aether_core",
+        (d) => (d.inventory.items[0]!.spent.aether_core += 1),
+      ],
+      ["inventory.items[0].spent.gold", (d) => (d.inventory.items[0]!.spent.gold += 1)],
+      ["inventory.items[0].rerolls", (d) => (d.inventory.items[0]!.rerolls += 1)],
+      ["inventory.equipped (new slot)", (d) => (d.inventory.equipped.mage.hat = 3)],
+      ["inventory.materials.ember_shard", (d) => (d.inventory.materials.ember_shard += 1)],
+      ["inventory.materials.aether_core", (d) => (d.inventory.materials.aether_core += 1)],
+      [
+        "inventory.quarantined (new item)",
+        (d) => d.inventory.quarantined.push(structuredClone(d.inventory.items[0]!)),
+      ],
       ["lastSettledRunId", (d) => (d.lastSettledRunId += 1)],
     ];
-    // 21: the progress/stages row covers 3 paths (new map key + the two D5
-    // leaves of `12-save.md`). SettingsDoc (3) and CharacterDoc (4) are flat
-    // records whose every declared field has its own mutator.
-    expect(mutators).toHaveLength(21); // the §5.3 default profile has exactly 21 field paths
+    // 38: the progress/stages row covers 3 paths (new map key + the two D5
+    // leaves of `12-save.md`) and the inventory rows 16 (§16.1). SettingsDoc (3) and
+    // CharacterDoc (4) are flat records whose every declared field has its own mutator.
+    expect(mutators).toHaveLength(38);
     enumeration(BASE_PROFILE, "ProfileDoc", mutators);
   });
 
@@ -660,7 +709,12 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         '"totalPlaytimeS":183420,"creaturesUnlocked":2,"stagesCompleted":47,"bossesDefeated":12,' +
         '"totalKills":841203,"totalRuns":391},"unlocks":{"ownedCreatureIds":["aquafin","emberling"]},' +
         '"metaUpgrades":{"levels":{"recovery":0,"precision":1,"agility":2,"power":4,"vitality":3}},' +
-        '"currency":{"essenceBalance":742}}',
+        '"inventory":{"quarantined":[],"materials":{"aether_core":2,"ember_shard":20},' +
+        '"equipped":{"warrior":{},"mage":{},"archer":{"weapon":3}},' +
+        '"items":[{"rerolls":1,"spent":{"gold":69,"aether_core":1,"ember_shard":8},' +
+        '"affixes":[{"q":0.9,"affixId":"honed"}],"upgradeLevel":2,"rarity":"rare",' +
+        '"baseId":"windthread_longbow","uid":3}],"nextItemUid":4},' +
+        '"currency":{"goldBalance":310,"essenceBalance":742}}',
     );
     expect([...canonicalPayload(viaParse)]).toEqual([...canonicalPayload(BASE_PROFILE)]);
   });

@@ -1116,6 +1116,8 @@ crit style. Implementation shape:
 
 ### 15.2 XP orbs, Essence wisps and gold
 
+**Status:** XP orb tiers are built; gold pickups are built in branch B4; Essence wisps are not built.
+
 - **XP orbs** pick one of three looks by value at spawn (R-24.5): size and colour change together.
   All tiers share the one XP orb instanced mesh; the tier sets each instance's scale and its
   instance colour, so the tiers cost no extra draw. The render reads the orb's value from the
@@ -1125,14 +1127,25 @@ crit style. Implementation shape:
   to the player's interpolated position on an arc, and vanish. They are a pooled effect of capacity
   `ESSENCE_WISP_LIVE_MAX`, dropped-newest at the cap, with their own pool invariant test.
 - **Gold pickups** (R-24.9) render from the snapshot like loot, in three instanced sets (coin, pouch,
-  heap) in the gold colours; a `GoldMerged` event swaps a pickup's set when its tier changes. No beam.
+  heap) in the gold colours at `GOLD_PICKUP_SCALE`. The snapshot row's lane is picked from the pickup's
+  current amount (`sim/snapshot/mesh-kind-lanes` `laneForLoot`), so a merge (R-23.19) that crosses a
+  tier moves the pickup to the next set on the next frame, with no event needed; `GoldMerged` is not
+  read by the renderer. The heap carries a pooled sparkle. No beam.
 
 ### 15.3 Loot pickups
 
-Loot pickups (R-23.12) render from the snapshot like orbs, in instanced sets per (kind, rarity):
+**Status:** pickup actors built in branch B4: the lanes, the pooled instances, the beams, the pulse, the
+Ultimate ground ring and the heap sparkle. The `LootCollected` pull-in streak and the `08` §16.4 toast
+are not built.
 
-- the item silhouette (one generic mesh per slot) in the rarity colour, slowly spinning and bobbing
-  (render-only, §10.10);
+Loot pickups (R-23.12) render from the snapshot like orbs, in instanced sets per (kind, rarity), nine
+`MESH_KIND` lanes in all (`core/contracts/mesh-kind.ts`), each pool holding `LOOT_PICKUP_LIVE_MAX` plus
+`GOLD_PICKUP_LIVE_MAX` instances. A pickup's row keys on its drop index, so the renderer matches it
+across ticks. Beams, rings and sparkles are three more pooled sets (`render/scene/loot-actors.ts`,
+`loot-meshes.ts`) filled each frame from the lane pools:
+
+- the item silhouette (one generic mesh for every slot and base, per rarity lane) in the rarity colour,
+  slowly spinning and bobbing (render-only, §10.10);
 - the rarity's light beam (R-24.7), an additive unlit cylinder of the rarity's height, absent for
   common;
 - Epic pulses slowly; Ultimate pulses fast and adds a ground ring;

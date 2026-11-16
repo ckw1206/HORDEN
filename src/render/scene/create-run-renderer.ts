@@ -77,6 +77,8 @@ import { lodPlan } from "./lod";
 import { isSoftwareRendered } from "./gpu-probe";
 import { patchNoise } from "./ground";
 import { COLOR_FLOATS, MATRIX_FLOATS } from "./instance-pool";
+import { createLootActors } from "./loot-actors";
+import { createLootMeshes } from "./loot-meshes";
 import { LANE_MATERIAL, PROP_MATERIAL, REGION_TERRAIN, WORLD_MATERIAL } from "./material-binding";
 import { createProps } from "./props";
 import {
@@ -332,6 +334,9 @@ function assemble(
   // Essence wisps (R-24.6), drawn by the same meshes.
   const wisps = createWispPool();
   effectsRoot.add(effectMesh.root);
+  // Loot beams, ground rings and heap sparkles (`09` §15.3, R-24.7, R-24.9).
+  const loot = createLootActors();
+  const lootMeshes = createLootMeshes(loot, effectsRoot);
   let frameSnapshot: Readonly<RenderSnapshot> | null = null;
   // The snapshot drawn last frame. A hit's target may already be gone from the snapshot about to
   // be drawn (a kill in the same tick batch), so a hit is anchored here first (R-24.1, R-24.3).
@@ -558,6 +563,8 @@ function assemble(
 
       animator.begin(dtSeconds);
       bridge.update(snapshot);
+      loot.update(bridge.pools, dtSeconds, reducedMotion);
+      lootMeshes.sync();
       numbers.update(dtSeconds);
       frameSnapshot = snapshot;
       numbers.flush(headOf, snapshot.tick);
@@ -631,6 +638,7 @@ function assemble(
       world.dispose();
       numberMesh.dispose();
       effectMesh.dispose();
+      lootMeshes.dispose();
       library.dispose();
       gradientMap.dispose();
       canvas.remove();

@@ -99,7 +99,10 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     const forward = planSteps("1.0", SAVE_VERSION, PROFILE_CHAIN);
     expect(forward.ok).toBe(true);
     if (forward.ok) {
-      expect(forward.steps.map((step) => `${step.from}>${step.to}`)).toEqual(["1.0>1.1", "1.1>1.2"]);
+      expect(forward.steps.map((step) => `${step.from}>${step.to}`)).toEqual([
+        "1.0>1.1",
+        "1.1>1.2",
+      ]);
     }
     const oneStep = planSteps("1.1", SAVE_VERSION, PROFILE_CHAIN);
     expect(oneStep.ok && oneStep.steps.length).toBe(1);

@@ -24,6 +24,7 @@ export {
   PRES_MAX_DPR,
   PROP_CONFIG,
   PLAYER_INSTANCE_CAPACITY,
+  LOOT_INSTANCE_CAPACITY,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
   RENDER_DISTANCE_M,
@@ -69,6 +70,8 @@ export type { SkyDome } from "./sky";
 export { buildGroundGeometry, createGround, groundColorAt, patchNoise } from "./ground";
 export { fixedTotal, fixedTriangles, laneTriangles, lodPlan, worstCaseTriangles } from "./lod";
 export type { FixedTriangles, LaneTriangles, LodPlan } from "./lod";
+export { LOOT_LANES, createLootActors } from "./loot-actors";
+export type { LootActors, LootLaneSpec } from "./loot-actors";
 export { LANE_MATERIAL, PROP_MATERIAL, REGION_TERRAIN, WORLD_MATERIAL } from "./material-binding";
 export { createProps, placeProps } from "./props";
 export type { PropField } from "./props";

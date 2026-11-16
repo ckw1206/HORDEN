@@ -84,9 +84,7 @@ describe("the chain itself", () => {
   });
 
   it("12 §16.2 completeness: every profile boundary from 1.1 up has a same-from/to entry in the settings and character chains", () => {
-    const boundaries = PROFILE_CHAIN.filter(
-      (entry) => compareSaveVersions(entry.from, "1.1") >= 0,
-    );
+    const boundaries = PROFILE_CHAIN.filter((entry) => compareSaveVersions(entry.from, "1.1") >= 0);
     expect(boundaries.length).toBeGreaterThan(0); // control: the check has something to check
     for (const chain of [SETTINGS_CHAIN, CHARACTER_CHAIN]) {
       for (const boundary of boundaries) {
@@ -99,13 +97,11 @@ describe("the chain itself", () => {
   });
 
   it("the completeness check can fail: a chain missing a boundary is detected", () => {
-    const boundaries = PROFILE_CHAIN.filter(
-      (entry) => compareSaveVersions(entry.from, "1.1") >= 0,
-    );
+    const boundaries = PROFILE_CHAIN.filter((entry) => compareSaveVersions(entry.from, "1.1") >= 0);
     const missing = SETTINGS_CHAIN.slice(1); // a settings chain with its 1.1 → 1.2 step removed
-    expect(
-      boundaries.every((b) => missing.some((e) => e.from === b.from && e.to === b.to)),
-    ).toBe(false);
+    expect(boundaries.every((b) => missing.some((e) => e.from === b.from && e.to === b.to))).toBe(
+      false,
+    );
   });
 
   it("every step moves exactly one minor version (S6.3.4)", () => {

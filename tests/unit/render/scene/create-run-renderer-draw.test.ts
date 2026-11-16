@@ -479,7 +479,9 @@ describe("createRunRenderer — registry materials (09 §10.13)", () => {
       expect(material).toBe(first);
     }
     const classes = new Set(VISUALS.map((v) => v.cls));
-    expect([...byName.keys()].sort()).toEqual([...classes].map((c) => LANE_MATERIAL[c]).sort());
+    expect([...byName.keys()].sort()).toEqual(
+      [...new Set([...classes].map((c) => LANE_MATERIAL[c]))].sort(),
+    );
     renderer.dispose();
   });
 

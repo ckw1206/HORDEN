@@ -712,7 +712,7 @@ No screen-shake event exists: shake is pure render (R-4.5) and is derived by the
 
 **Classes, kits and loot (P4, `15-roadmap.md` §13)**
 
-Lane S, emitted by the named systems. They join this catalogue in the branch that first emits them. `DamageEvaded` is emitted from branch B2; the loot events are designed, not built.
+Lane S, emitted by the named systems. They join this catalogue in the branch that first emits them. `DamageEvaded` is emitted from branch B2; the loot events are emitted from branch B4. A loot payload names its kind field `lootKind`, because `kind` is the envelope's discriminant (see the note under the table).
 
 | Event | Payload |
 |---|---|
@@ -722,7 +722,7 @@ Lane S, emitted by the named systems. They join this catalogue in the branch tha
 
 `EssenceBanked` gains two appended fields, `x: f64, z: f64`: the world position of the award (the
 dead unit for a kill, the player for every other reason), read only by the Essence wisp (R-24.6).
-`LootKind` is `gear | ember_shard | aether_core | gold`, declared in `core` beside the payload.
+`LootKind` is `gear | ember_shard | aether_core | gold`, declared in `core` beside the payload; in `LootDropped` the field is `lootKind`. `rarity` is `GearRarity | null` (`null` for a material or gold).
 
 ### 8.3 Sync vs queued delivery
 
@@ -781,7 +781,7 @@ interface RenderSnapshot {
 
 - **Double-buffered.** The sim writes into buffer A while render reads buffer B; the buffers swap after each completed tick batch. Render therefore never observes a partially-updated world.
 - **Interpolation is render-side.** Render blends the previous snapshot's `pos/rotY` with the current one using `alpha` (R-2.12). The sim stores `prevPos/prevRotY` (`Transform`) precisely so a snapshot can carry enough for render to interpolate; it never computes an interpolated value itself.
-- **`orbValues` is a parallel array, not a lane.** It sits beside `entities` and `entityHandles`, one float per row, so the packed row keeps its seven lanes. The publisher writes each XP orb's value at spawn and `0` for every other row; render reads it only to pick the orb's tier look (R-24.5, `09` §15.2). It is optional so a producer that publishes no orbs need not carry it, and it is never hashed (it is a copy of a value the sim already holds).
+- **`orbValues` is a parallel array, not a lane.** It sits beside `entities` and `entityHandles`, one float per row, so the packed row keeps its seven lanes. The publisher writes each XP orb's value at spawn and `0` for every other row; render reads it only to pick the orb's tier look (R-24.5, `09` §15.2). A loot pickup's row (R-23.12) also carries its current amount here (gold's tier look follows it, R-24.9); loot rows come after the orbs, with pseudo slots above the orb slots. It is optional so a producer that publishes no orbs need not carry it, and it is never hashed (it is a copy of a value the sim already holds).
 - **Packed, not object-per-entity.** The entity block is a flat `Float32Array`/`Uint32Array` so render can feed `InstancedMesh` without allocating a JS object per enemy (init brief §16.1, §16.2).
 - **The `meshKind` lane names a model.** Its values are declared once in `core/contracts/mesh-kind` and extended by appending (`16` §12.1 lists the roster values); `sim` writes one value per roster model (an enemy's value follows its `EnemyDef`'s `presentation.modelId`), and `render` selects the model recipe from it (`09` §11.11). An undefined lane draws as the fallback kind, never as another archetype.
 - **`lockOnHandle` is publish-only sim truth.** The publisher copies it from the player's `Target` store row (`readLockOnHandle` in `sim/snapshot/publish-render-snapshot`), so publishing it is a copy of an existing value and adds no query, system or per-tick work. The field is the packed handle of R-16.7, not a raw index or pool slot, so a stale value can never match a recycled entity. It sits beside `player` — a single field, deliberately **not** a lane of the packed `entities` block, because it describes the lock *relationship* rather than an entity row. It is **publish-only**: the sim writes it, `render/camera` reads it to frame the sim's actual target, and nothing else reads it. No gameplay system may read it back, and render must never write it — the lock state itself already lives in the sim (R-4.4), so this field is a display mirror and could be deleted without changing any simulation outcome. That is exactly what keeps a render-side value out of the replay contract: `render` no longer needs to re-derive a target itself, and therefore has no reason to push one into `InputFrame`, where R-14.7 turns it into gameplay aim and R-14.8 hashes it.

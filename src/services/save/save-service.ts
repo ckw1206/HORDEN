@@ -105,10 +105,11 @@ import {
 } from "./migrations";
 import { applyPurchase, type PurchaseResult } from "./meta";
 import {
-  unequippedItems,
   equipItem,
+  lootReportHasNews,
   rerollAffix,
   salvageItem,
+  unequippedItems,
   unequipSlot,
   upgradeItem,
   type CampResult,
@@ -202,7 +203,7 @@ export type SettleResult =
       readonly runId: number;
       readonly essenceAdded: number;
       readonly newBalance: number;
-      /** What the run's loot credit did (R-23.14); absent when the payload carried no `loot`. */
+      /** What the run's loot credit did (R-23.14); absent when it did nothing worth listing (an empty or missing ledger). */
       readonly loot?: LootCreditReport;
     }
   | { readonly alreadySettled: true };
@@ -997,7 +998,7 @@ export class SaveService implements SaveBoundary {
       runId: committedEvent.runId,
       essenceAdded: committedEvent.essenceAdded,
       newBalance: committedEvent.newBalance,
-      ...(settled.loot === null ? {} : { loot: settled.loot }),
+      ...(settled.loot === null || !lootReportHasNews(settled.loot) ? {} : { loot: settled.loot }),
     };
   }
 

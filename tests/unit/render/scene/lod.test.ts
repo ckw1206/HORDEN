@@ -56,10 +56,19 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
       [3360, 456],
       [3616, 440],
       [96, 96],
+      [24, 24],
+      [24, 24],
+      [24, 24],
+      [24, 24],
+      [8, 8],
+      [16, 16],
+      [32, 32],
+      [64, 64],
+      [128, 128],
     ]);
-    expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1003264);
-    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(799952);
-    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(399616);
+    expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1012480);
+    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(798688);
+    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(398352);
   });
 
   it("counts an outlined hull as a second copy of the body, and nothing where there is no hull", () => {

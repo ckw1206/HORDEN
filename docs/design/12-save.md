@@ -56,7 +56,7 @@ This goal is weaker than "nothing is ever lost" and is deliberately so — the a
 
 ## 2. What is persisted
 
-Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, and R-15.1. Nothing else. Eight domains, each with its own `schemaVersion` in the envelope (§4):
+Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, R-15.1 and, from P4, R-23 (§16). Nothing else. Eight domains (nine from `SAVE_VERSION` `"1.2"`: D9 `inventory`, §16.1), each with its own `schemaVersion` in the envelope (§4):
 
 | # | Domain key | Backing rule / owner | Record |
 |---|---|---|---|
@@ -69,7 +69,7 @@ Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, 
 | D7 | `achievements` | init brief §18; 05 §12 (out of MVP) | **reserved, empty** |
 | D8 | `characters` | owner decision; 05 owns *what* is durable and *when*, **not edited here** | **per-character durable tier** — a map keyed by character id, `§2.9` — **separate store** (§3.3) |
 
-D1–D5, D7 and D8 live in one `profile` record (§3). D6 lives in a separate `settings` record (§3, §10) because it must be isolable (§10.2).
+D1–D5, D7, D9 and the D8 map's account half live in one `profile` record (§3); D8 itself is its own store (§3.3). D6 lives in a separate `settings` record (§3, §10) because it must be isolable (§10.2).
 
 **Which lanes survive a guest run.** Guest data is kept only when it converts to an account after the session ends, and the rank is kept — *"guest data are only keep when it converts to an account after it ends the session"*, *"the rank can be keep, the rank board"*. This makes the eight domains above asymmetric on the guest path: **D1–D5 credit only when the run's account half is banked** — at T1 on a local-profile run, or at **T6** (§8.1's trigger table) when a guest run is converted at its results step — and an **unconverted** guest run credits none of them (§8.1.2). **D8 is the lane that survives unconverted**: the guest run's `characters[charId]` record is written at its settle and persists (§8.1.2). What the local rank *is* is `05` §17's to say and is cited there, not restated here; how it may be presented is `05` §17.7's rule, which this leaves untouched. D6 settings are unaffected — settings are not run-derived.
 
@@ -78,8 +78,9 @@ D1–D5, D7 and D8 live in one `profile` record (§3). D6 lives in a separate `s
 | Field | Type | Default | Rule |
 |---|---|---|---|
 | `essenceBalance` | `number` (integer ≥ 0) | `0` | R-15.4, R-15.10 |
+| `goldBalance` | `number` (integer `0..GOLD_BALANCE_MAX`) | `0` | R-23.17 (added at `"1.2"`, §16) |
 
-Essence is **never lost** on a failed run (R-15.10); the balance only ever increases via settle (05 §8.2) or decreases via a meta purchase (05 §9.4). Single scalar.
+Essence is **never lost** on a failed run (R-15.10); the balance only ever increases via settle (05 §8.2) or decreases via a meta purchase (05 §9.4). Gold is a second scalar with its own rules (R-23.17: earned only from pickups and salvage refunds, spent only at camp, capped).
 
 ### 2.2 D2 Permanent upgrades
 
@@ -452,7 +453,7 @@ The concrete shapes. §2 gave each field's type, default and rule in tables; thi
 // services/save/types.ts — type sketches only (no bodies)
 
 /** D1 */
-interface CurrencyDoc { essenceBalance: number; }                       // int ≥ 0; R-15.4, R-15.10
+interface CurrencyDoc { essenceBalance: number; goldBalance: number; }  // int ≥ 0; R-15.4, R-15.10; goldBalance int 0..GOLD_BALANCE_MAX, R-23.17
 
 /** D2 */
 interface MetaUpgradesDoc { levels: Record<MetaUpgradeId, number>; }    // int 0..META_UPGRADE_LEVEL_MAX; R-15.5
@@ -479,7 +480,7 @@ interface ProgressDoc { stages: Record<StageId, { completed: boolean; firstCompl
 /** D7 — reserved, empty in MVP (§2.7) */
 type AchievementsDoc = Record<never, never>;
 
-/** The profile payload: D1–D5 + D7 + the idempotency key (§11) */
+/** The profile payload: D1–D5 + D7 + D9 + the idempotency key (§11) */
 interface ProfileDoc {
   currency: CurrencyDoc;
   metaUpgrades: MetaUpgradesDoc;
@@ -487,6 +488,7 @@ interface ProfileDoc {
   statistics: StatisticsDoc;
   progress: ProgressDoc;
   achievements: AchievementsDoc;        // {}
+  inventory: InventoryDoc;              // D9, §16.1
   lastSettledRunId: number;             // u32; 0 = no run settled yet (§11)
 }
 
@@ -523,19 +525,21 @@ interface SettingsDoc {
 - **Why the other nine are not fields here.** The seven session-only settings (graphics tier, master/music/SFX volume, invert-Y, UI scale, damage numbers) are owned by `services/audio` (planned, not built), `services/input`, `services/settings` with `ui/root` (UI scale), `13` and `09`, and every one has a harmless default, so losing it on reload is a non-event (the same reasoning §10.1 uses to isolate settings in the first place). They are **in-memory for the session and never serialised** — so no durable record can carry an undeclared key. Screen shake is the one **lossy** case: `08` §11.1 exposes two independent controls (Reduced motion, Screen shake) while this document persists a **single** `reduceMotion` bit, so the mapping rule is `true` when **either** control is on and `false` when both are off, and the loss is stated in the UI rather than hidden. **The mapping rule and the requirement that it be total and deterministic are `08` §11.1's** (it owns the two controls); this document's contribution is that the persisted side is and stays one boolean.
 - **Session-only settings.** `08` §11.1 marks seven of the settings session-only, records Screen shake as lossy, and labels each session-only control "not saved between sessions (not in this phase)", so no control appears to persist when it does not (`AGENTS.md` §5, no fake functionality). The persisted settings payload therefore has fewer fields than `08` §11.1 has rows; that is intended.
 - **If persistence is later wanted for any of the nine**, that is a `SettingsDoc` amendment — and the amendment belongs to this document, not to `08`. No implementer may write an undeclared key to the durable record in the meantime. A new field is additive with a default and, by §6.1's comparison rule and §6.7's precedent, **does not bump `saveVersion`**: a record without the field reads it as its default through §7.4's missing-field repair.
-- **The UI v2 fields (`locale`, `highContrastHud`), and why they do not bump `saveVersion`.** Both are read across a launch boundary: the locale before Start renders, the HUD toggle at every run. Both have a harmless default (`"en-US"`, `false`), so a record written before them loads with the defaults through §7.4's `missing-field-default` repair. An unknown `locale` value is an `enum-defaulted` repair to `"en-US"`, and a non-boolean `highContrastHud` is an `out-of-grammar-defaulted` repair to `false`. Each repair names its path (`settings.locale`, `settings.highContrastHud`) and this section, and the bad value is never stored. `SAVE_VERSION` stays `"1.1"` because of what the loaders do: `SAVE_VERSION` (`services/save/migrations`) is one number shared by the profile, settings and character records, and the settings and character loaders have an empty migration chain, so they accept only an **equal** version and refuse an older one as F5 (§7.3; `services/save/save-service.ts`, the empty-chain branch of the version check). A bump of any size would therefore refuse every existing settings record and drop every character record. This sits against §6.1 and §6.7, which treat adding a field as a change of the record's shape; `DECISIONS.md` D-475 settles it (`## Deferred` item 16): an additive field with a harmless default needs no bump, and a bump ships a step for every record kind, so the settings and character loaders follow it (§16.2, built in branch B4).
+- **The UI v2 fields (`locale`, `highContrastHud`), and why they do not bump `saveVersion`.** Both are read across a launch boundary: the locale before Start renders, the HUD toggle at every run. Both have a harmless default (`"en-US"`, `false`), so a record written before them loads with the defaults through §7.4's `missing-field-default` repair. An unknown `locale` value is an `enum-defaulted` repair to `"en-US"`, and a non-boolean `highContrastHud` is an `out-of-grammar-defaulted` repair to `false`. Each repair names its path (`settings.locale`, `settings.highContrastHud`) and this section, and the bad value is never stored. `SAVE_VERSION` stayed `"1.1"` for them because of what the loaders then did: `SAVE_VERSION` (`services/save/migrations`) is one number shared by the profile, settings and character records, and the settings and character loaders had an empty migration chain, so they accepted only an **equal** version and refused an older one as F5 (§7.3). A bump of any size would therefore have refused every existing settings record and dropped every character record. Each record kind now has its own chain (§16.2), so that constraint no longer holds; the rule below still does. This sits against §6.1 and §6.7, which treat adding a field as a change of the record's shape; `DECISIONS.md` D-475 settles it (`## Deferred` item 16): an additive field with a harmless default needs no bump, and a bump ships a step for every record kind, so the settings and character loaders follow it (§16.2, built in branch B4).
 
 ### 5.3 Default construction
 
 A fresh profile is constructed by `defaultProfile()` (§7.2), not by patching a partial object. `defaultProfile()` yields:
 
 ```
-{ currency: { essenceBalance: 0 },
+{ currency: { essenceBalance: 0, goldBalance: 0 },
   metaUpgrades: { levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 } },
   unlocks: { ownedCreatureIds: ["emberling"] },          // the starter grant (05 §10.6, R-15.7)
   statistics: { …all 0, creaturesUnlocked: 1 },           // creaturesUnlocked == unlocks.size
   progress: { stages: {} },
   achievements: {},
+  inventory: { nextItemUid: 1, items: [], equipped: { archer: {}, mage: {}, warrior: {} },
+               materials: { ember_shard: 0, aether_core: 0 }, quarantined: [] },   // §16.1
   lastSettledRunId: 0 }
 ```
 
@@ -641,11 +645,14 @@ A migration is an ordered list of **pure, total functions**, each moving a recor
 // services/save/migrations/*.ts — one file per step, no side effects
 type MigrationStep = (prev: SaveEnvelope<unknown>) => SaveEnvelope<unknown>;
 
-// services/save/migrations/index.ts — the ordered chain (the only place steps are listed)
-const CHAIN: { from: string; to: string; step: MigrationStep }[] = [
+// services/save/migrations/index.ts — the ordered chains (the only place steps are listed)
+// One chain per record kind (§16.2); `planSteps(from, to, chain)` walks the one it is given.
+const PROFILE_CHAIN: { from: string; to: string; step: MigrationStep }[] = [
   { from: "1.0", to: "1.1", step: migrate_1_0_to_1_1 },
+  { from: "1.1", to: "1.2", step: migrate_1_1_to_1_2 },
   // … one entry per version boundary; adding a version = one new file + one line here
 ];
+// SETTINGS_CHAIN and CHARACTER_CHAIN start at "1.1" and hold one identity step per boundary (§16.2).
 ```
 
 **The rule for every step (S6.3):**
@@ -656,13 +663,13 @@ const CHAIN: { from: string; to: string; step: MigrationStep }[] = [
 4. **One version step.** A step moves `N → N+1` only. No step skips a version; a multi-version upgrade is the chain run end to end.
 5. **Composable and idempotent-safe by construction.** Because each step is pure and monotonic in `saveVersion`, running the chain from `V` to current is deterministic. Migrating an already-current record runs zero steps.
 
-**Where migrations live:** `services/save/migrations/`, one file per step, keyed and ordered by the `from`/`to` fields. Nothing outside `services/save` may import a migration (the barrel rule, 10-modules §4).
+**Where migrations live:** `services/save/migrations/`, one file per profile step (`step-1_0_to_1_1.ts`, `step-1_1_to_1_2.ts`) and one file for each version's settings and character identity steps (`identity-1_1_to_1_2.ts`), keyed and ordered by the `from`/`to` fields. Nothing outside `services/save` may import a migration (the barrel rule, 10-modules §4).
 
 ### 6.4 Migration on load, and the failure policy
 
 The rule (**S6.4**):
 
-- **Migrate on load.** The load pipeline (§7.1 step 4) detects the record's `saveVersion`; if it is **older** than the build's `SAVE_VERSION`, the chain runs from the record's version to current, step by step, in memory.
+- **Migrate on load.** The load pipeline (§7.1 step 4) detects the record's `saveVersion`; if it is **older** than the build's `SAVE_VERSION`, the chain of that record's kind (§16.2) runs from the record's version to current, step by step, in memory.
 - **Write back only after a successful migration.** The migrated record is **not** written during the migration itself. Write-back is enqueued as a normal profile write (§8) **only after** the full pipeline (migrate → validate → repair, §7) has produced a valid document, and it is a single atomic transaction (§8.3). **A failed migration writes nothing** — the on-disk record is left byte-for-byte untouched.
 - **A migration failure is refuse-and-start-fresh (§7.3 class F5).** If any step throws, or the chain cannot bridge the gap (a missing step, e.g. a record from a build whose step was later removed), the loader: (a) leaves the original record on disk untouched, (b) copies it to `quarantine` with `reason: "migration_failed"`, (c) starts a **fresh default profile**, and (d) tells the player plainly (§7.5). MVP has no partial-migration recovery.
 - **A record NEWER than the build is refused, not migrated (§7.3 class F4).** A `saveVersion` major above the build's cannot be run correctly (the running code does not know the newer shape); the loader refuses, does **not** overwrite the record, quarantines a copy, and starts a fresh profile. This is the downgrade guard.
@@ -762,6 +769,8 @@ The `characters` store adds a case beyond the field-valued ids above: a **record
 > **Note to 11 (recorded here, not diverged silently).** `11-content-schemas.md` §7.2 says "the run resumes if every id it references still resolves." In the MVP there is **no saved run to resume** (§1.1): a save persists no run state, so no `contentVersion` mismatch can block *resuming a run*. The mismatch affects only the **meta ids** above. 11's sentence is therefore correct in spirit (ids must resolve) but its "run resumes" clause is inapplicable to `12-save.md`'s artefact; see `## Deferred`.
 
 ### 6.7 Does the envelope `saveVersion` bump? — the decision, by §6.1's own rule
+
+> **Scope note.** This section records the D8 decision, which stands: D8 changed no record's shape and added no step. The `1.1 → 1.2` step that now exists is the P4 inventory domain's (§16.2), not D8's; where the text below says the chain "gains no entry" or `SAVE_VERSION` "stays where it is", it speaks of D8 and of the `"1.1"` build that shipped it.
 
 **Decision (S6.7): `saveVersion` does NOT bump for D8, and `SAVE_VERSION` stays where it is. The change is an additive `minor`-class change that §6.1's comparison rule already makes readable without a step.**
 
@@ -906,12 +915,13 @@ Each class states the outcome (repair-with-defaults / partial recovery / refuse-
 
 ### 8.1 Trigger points — the complete list
 
-A durable write happens on **exactly six** events, and no others:
+A durable write happens on **exactly six** events, and no others (T2′ is T2's camp twin: the same profile transaction and queue, a different action):
 
 | # | Trigger | Writes | Rule |
 |---|---|---|---|
-| T1 | **Run end** — `RUN_RESULTS` reached and `RunResult` frozen, handed to `SaveService.settleRun` | profile (D1–D5 + `lastSettledRunId`) **and** `characters[charId]` (D8); **on a guest-session run the account half is suppressed — `characters[charId]` only (§8.1.2)** | R-15.4, R-18.8; 05 §8.2; §6.9; guest rule (§8.1.2) |
+| T1 | **Run end** — `RUN_RESULTS` reached and `RunResult` frozen, handed to `SaveService.settleRun` | profile (D1–D5, D1 gold and D9 via the loot credit (§16.4), + `lastSettledRunId`) **and** `characters[charId]` (D8); **on a guest-session run the account half is suppressed — `characters[charId]` only (§8.1.2)** | R-15.4, R-18.8; 05 §8.2; §6.9; guest rule (§8.1.2) |
 | T2 | **Meta purchase** — a permanent upgrade is bought in the hub | profile (`essenceBalance` ↓, one `levels[id]` ↑) | 05 §9.4 |
+| T2′ | **Camp operation** — equip, unequip, upgrade, reroll or salvage an item in the Armory (§16.4) | profile (D9, and D1 gold for upgrade, reroll and salvage), one transaction each | R-23.1, R-23.6, R-23.7, R-23.20 |
 | T3 | **Settings change** — cam sensitivity, difficulty, reduce-motion, language, high-contrast HUD | settings record only | R-4.2, R-11.5, R-14.11, §5.2 A5 |
 | T4 | **Migration/repair write-back** — the load pipeline changed the document | profile (and/or settings), and **`characters[*]`** for any D8 entry the load repaired | §7.1 step 7 |
 | T5 | **Local rank / character-tier update** — a personal record or a per-character tier moves (a new best, a first completion, a tier crossing) | `characters[charId]` **only** | §2.9;  guest-run settles fire this row (§8.1.1, §8.1.2) |
@@ -1125,7 +1135,7 @@ Settings live in their **own record** (`settings` / `settings_backup`), not insi
 
 1. **Blast-radius isolation.** A corrupt or unmigratable settings record must **never** take progression with it, and vice versa. Because they are separate records with separate integrity checks and separate backups, a failure in one is contained: a bad settings record falls back to `defaultSettings()` and the profile loads untouched; a bad profile falls back to the backup while settings survive.
 2. **Different write cadence.** Settings change on a debounced UI cadence (T3); progression changes on discrete gameplay events (T1/T2). Different cadences, different coalescing rules (§8.2), different transactions — one record would force the debounce onto progression or the immediacy onto settings.
-3. **Different migration lines.** A settings-shape change (a new setting) should not bump the profile's `saveVersion` and drag progression through a migration; separate records give settings their own `saveVersion` and its own (usually empty) chain. *The three record kinds share one `SAVE_VERSION`. As built, the settings loader accepts only an equal version, so an additive settings field is added without a bump (§5.2 A5, the UI v2 fields); from branch B4 each kind has its own chain and every bump ships an identity step for settings and characters (§16.2, D-475).*
+3. **Different migration lines.** A settings-shape change (a new setting) should not bump the profile's `saveVersion` and drag progression through a migration; separate records give settings their own `saveVersion` and its own (usually empty) chain. *The three record kinds share one `SAVE_VERSION`. An additive settings field is still added without a bump (§5.2 A5, the UI v2 fields); each kind has its own chain (built in branch B4), and every bump ships an identity step for settings and characters (§16.2, D-475).*
 4. **Optionality.** Settings are the one domain with a *harmless* default for every field (R-4.2, R-11.5, R-14.11, §5.2 A5), so losing them is a non-event — which makes them exactly the data safe to isolate and reset independently.
 
 ### 10.2 The rule
@@ -1230,14 +1240,14 @@ SaveBoundary (shape, already defined in 10-modules §11):
 ### 13.2 Unit-testing migrations
 
 - **Each step is tested in isolation** (§6.3.2), because each step is a pure function: `expect(migrate_1_0_to_1_1(fixture_1_0)).toEqual(expected_1_1)`.
-- **Each step gets a golden fixture and golden expectation**, both literals committed beside the migration — at `services/save/__fixtures__/`, **§13.3's single fixtures home**; `src/services/save/__fixtures__/` holds `profile_v1_0.json` and `profile_v1_1.json`. The `1.0 → 1.1` worked example (§6.5) is exactly such a fixture pair.
-- **A chain test** runs the whole `CHAIN` from the oldest retained version to `SAVE_VERSION` and asserts the result validates against the current schema and equals a golden current-version document.
+- **Each step gets a golden fixture and golden expectation**, both literals committed beside the migration — at `services/save/__fixtures__/`, **§13.3's single fixtures home**; `src/services/save/__fixtures__/` holds `profile_v1_0.json`, `profile_v1_1.json`, `profile_v1_2.json` (the current golden), `settings_v1_1.json` and `character_v1_1.json`. The `1.0 → 1.1` worked example (§6.5) is exactly such a fixture pair.
+- **A chain test** runs the whole `PROFILE_CHAIN` from the oldest retained version to `SAVE_VERSION` (and the settings and character chains from their own start, `"1.1"`) and asserts the result validates against the current schema and equals a golden current-version document.
 - **Purity is asserted operationally:** a step is called twice with the same input and the outputs are deep-equal, and a step is asserted not to touch the injected adapter (a spy that throws on any call). A step that reads a clock or the store fails the test.
 - **The "does it test anything" rule applies** (AGENTS.md §4): deleting a step's body must fail its test. A migration test that passes with the step body emptied is a defect.
 
 ### 13.3 Fixtures and factories — real historical shapes for every version
 
-- **Every supported `saveVersion` has a real, historical-shaped fixture** on disk: `services/save/__fixtures__/profile_v1_0.json`, `profile_v1_1.json`, … Each is a **literal record as that version actually wrote it** (not a regenerated "ideal" — regenerating from the current schema would defeat the purpose by never containing the historical shape). The `1.0` fixture, for instance, must contain the `emberlingUnlocked`-style booleans of §6.5, not the `1.1` set.
+- **Every supported `saveVersion` has a real, historical-shaped fixture** on disk: `services/save/__fixtures__/profile_v1_0.json`, `profile_v1_1.json`, `profile_v1_2.json`, `settings_v1_1.json`, `character_v1_1.json`, … Each is a **literal record as that version actually wrote it** (not a regenerated "ideal" — regenerating from the current schema would defeat the purpose by never containing the historical shape). The `1.0` fixture, for instance, must contain the `emberlingUnlocked`-style booleans of §6.5, not the `1.1` set.
 - **A fixture is frozen** once its version is retired: it is the historical record and must not be edited to track schema changes.
 - **Factories build current-version documents** for write-path tests: `makeProfile(overrides)` fills every field with its §2 default so a test states only what it varies. Factories are for the **current** version; historical fixtures are for **past** versions — the two are never conflated.
 - **The pipeline's F-classes are each backed by a fixture:** a truncated `profile` (F2), a `profile` with a newer `saveVersion` (F4), a `profile` whose chain has no step (F5), a bad primary + bad backup pair (F6), a `profile` with a missing domain and an out-of-range value (F3 repair).
@@ -1308,14 +1318,14 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built. Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10) and the `1.2 → 1.3` step are designed for branch B5, not built. Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 
 | # | Domain key | Backing rule / owner | Record |
 |---|---|---|---|
 | D9 | `inventory` | R-23.1–R-23.8, R-23.14; `20` | items, equipped sets, materials, the next item uid |
-| D10 | `skillTrees` | R-22.2–R-22.4; `21` | per-class allocations and Essence spent |
+| D10 | `skillTrees` | R-22.2–R-22.4; `21` | per-class allocations and Essence spent (branch B5, not built) |
 | D1 (changed) | `currency` | R-23.17 | gains `goldBalance`, int `0..GOLD_BALANCE_MAX`, default 0 |
 
 Both live in the `profile` record beside D1–D5 and D7 (§3.1), because both are account-wide
@@ -1365,15 +1375,17 @@ ships one step per kind:
 | `1.1 → 1.2` | B4 | adds `currency.goldBalance = 0` and `domainSchemas.currency = "1.1"`; adds `inventory` with its default (`nextItemUid: 1`, no items, no quarantined items, every class's equipped set empty, materials 0) and `domainSchemas.inventory = "1.0"` | identity: `saveVersion` only | identity: `saveVersion` only |
 | `1.2 → 1.3` | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`) and `domainSchemas.skillTrees = "1.0"` | identity | identity |
 
-- **Per-kind chains.** `services/save/migrations` holds three ordered chains, `profile`, `settings`
-  and `character`, each built by §6.3's rules. `planSteps` takes the chain to walk; the settings
-  and character loaders call it as the profile loader does, which replaces the loaders'
-  equal-version-only check (the "no chain bridges" branch). The settings and character chains
+- **Per-kind chains (built).** `services/save/migrations` holds three ordered chains,
+  `PROFILE_CHAIN`, `SETTINGS_CHAIN` and `CHARACTER_CHAIN`, each built by §6.3's rules.
+  `planSteps(from, to, chain)` takes the chain to walk, and `attemptRecord` passes each record
+  kind its own, which replaced the settings and character loaders' equal-version-only check. The settings and character chains
   start at `"1.1"`, the oldest version a shipped build wrote for them; an older record stays F5, as
   it is today.
 - **Identity steps.** A settings or character step returns the payload unchanged and moves only
   `saveVersion`; `domainSchemas` is unchanged. A shape change to settings or a character record
   that needs more than a default gets a real step in its own chain, by the same rule.
+- **The profile step.** `migrate_1_1_to_1_2` adds `currency.goldBalance = 0` only when `currency` is an object and carries no `goldBalance` already, and never overwrites one. It adds `inventory` with its default and sets `domainSchemas.currency = "1.1"` and `domainSchemas.inventory = "1.0"`. Every envelope key, payload key, `currency` key and `domainSchemas` entry survives verbatim. It throws (F5, §6.4) where no honest result exists: an `inventory` already present on a `1.1` record, or a `domainSchemas` that is not an object. A missing or non-object `currency` is left for §7.4's repair to fill with the default.
+- **A migrated character record is written back** like a migrated profile or settings record: `getCharacter` writes the migrated record when a step ran, not only when repair changed it.
 - **No data loss.** A `1.1` settings record and a `1.1` character record load under a `1.3` build
   with every field equal to the input; the profile keeps every `1.1` field and gains the new
   domains at their defaults. Write-back follows §6.4: only after migrate → validate → repair
@@ -1402,13 +1414,14 @@ default still need no bump (§5.2 A5).
 
 ### 16.3 Validation and repair
 
-Per §7.4, plus these domain rules (logged and repaired, never thrown):
+Per §7.4, plus these domain rules (logged and repaired, never thrown; built in `validate.ts`):
 
 - an item with an unknown `baseId` or `affixId` is moved to a quarantine list inside the domain and
   not shown, so a content removal never deletes a player's item silently;
-- an equipped uid that names no item, or an item of another class in a class slot, is unequipped;
+- an equipped uid that names no item (or a quarantined one), an item of another class in a class slot, an item whose base slot is not the slot it sits in, a slot the class does not hold, or an item equipped twice (the first in class order, then slot order, keeps it) is unequipped and logged;
 - `upgradeLevel`, `q`, `rerolls`, `goldBalance` and material counts are clamped to their rule bounds;
-- more than `INVENTORY_CAPACITY` unequipped items (R-23.8) is logged and loaded as it is: repair never
+- an entry outside the item grammar (not an object, a `uid` that is not an int ≥ 1, a `rarity` outside R-23.2's four, a non-list `affixes`, an affix with no string id) or a repeated `uid` is dropped and logged: it has no honest per-field repair. `items` is sorted by `uid`, and `nextItemUid` is raised past every `uid` held (including quarantined ones) so a `uid` is never reused. Items already in `quarantined` are validated for grammar only, never re-judged against content;
+- more than `INVENTORY_CAPACITY` unequipped items (R-23.8) is logged (`inventoryOverCapacity`, at install) and loaded as it is: repair never
   removes an item, the Armory shows the count over the cap, and the next settle applies R-23.8's
   overflow salvage to the whole unequipped set;
 - a class tree with any invalid allocation (an unknown node, a node not connected to the start
@@ -1416,6 +1429,14 @@ Per §7.4, plus these domain rules (logged and repaired, never thrown):
   `essenceSpent`, so repair never has to re-derive a price.
 
 ### 16.4 Writes
+
+*Built in `services/save/inventory.ts` (pure) and `SaveService` (writes).* The logic is a set of pure functions over `ProfileDoc`; a camp operation returns `{ ok: true, doc, … }` or `{ ok: false, reason }` and never throws, and `SaveService` wraps each in the same read-modify-write, queue and rollback path as `purchase` (§8.3, §8.4), emitting no lane-D event. Choices the rulebook does not fix, taken as the smallest reversible option:
+
+- **Gold price rounding.** R-23.6's price `15 × mult × (L + 1)(L + 2) / 2` is fractional for a Rare item at every odd step (`22.5` at `+0`), but `goldBalance` is a whole number (R-23.17). An upgrade charges the price rounded **up** to a whole gold (`Math.ceil`, in `inventory.ts`), and `spent.gold` records what was charged. `20-equipment.md` §6's Rare total of 1,260 is the unrounded sum; the rounded total differs by a few gold. Reroll prices are whole already.
+- **One item, one equipped set.** An item may sit in at most one class's equipped set: equipping a universal item that another class holds is refused (`equipped-elsewhere`) rather than moved. R-23.1 does not say; the validator unequips a duplicate the same way.
+- **Unequip at capacity.** Unequipping into an inventory already at `INVENTORY_CAPACITY` is refused (`inventory-full`), since R-23.8 allows at most that many unequipped items.
+- **Reroll.** R-23.20's generator is R-16.1's SplitMix64 stream with initial state `uid × 2^20 + n`; each draw is the stream's 53-bit float. The first draw picks the affix by `floor(u × candidates)` over `rollableAffixes` in ascending id, the second gives `q`. The replaced affix's own stat is a candidate; the implicit and the other affixes' stats (element-aware) are not. Cost: `rerollGold` and `REROLL_SHARDS`; only the gold joins `spent.gold` (R-23.7 refunds upgrade materials, not reroll shards).
+- **The credit report.** `creditLoot` returns the new document and a report `{ added, salvaged, goldDiscarded, materialsDiscarded }` for the results screen; `settleRun`'s result carries it as `loot` when it has anything to list.
 
 New trigger points for §8.1, each one atomic transaction over the profile record: equip or unequip;
 upgrade (item level, materials, `spent`, D1 gold together); reroll (the affix, `rerolls`, `spent`,
@@ -1445,7 +1466,7 @@ at `GOLD_BALANCE_MAX` (R-23.17).
 
 15. **The lane-D envelope's `tick` field — the sentinel's retype is the `core/events` owner's, recorded deferred.** The lane-D envelope carries the structurally-required `tick` field, and the save side publishes the sentinel `-1` for "no valid tick" — the built, tested behavior, unchanged by this item. The honest fix is retyping `GameEvent` so `tick` is absent for lane-D events, and **that retype belongs to the `core/events` owner** (`02` §8.2's catalogue and the `core/events` type declaration), not to `12`: this document neither declares nor retypes `GameEvent`. Until the retype lands, `-1` remains the published sentinel by the existing convention; the conflict this item records lives in the envelope type, and it is recorded here because the save side is the sentinel's publisher.
 
-16. **Adding `locale` and `highContrastHud` without a `saveVersion` bump.** §5.2 A5 keeps `SAVE_VERSION` at `"1.1"` because the settings and character loaders accept only an equal version, so any bump would refuse every existing settings record and drop every character record. §6.1 and §6.7 treat adding a field as a change of the record's shape, which would call for a bump. **Settled by `DECISIONS.md` D-475:** both rules hold. A5 stays for additive fields with a harmless default; a bump (the P4 domains, §16.2) ships a step for every record kind, and the settings and character loaders walk their own chains, so no bump refuses a settings record or drops a character record.
+16. **Adding `locale` and `highContrastHud` without a `saveVersion` bump.** §5.2 A5 kept `SAVE_VERSION` at `"1.1"` because the settings and character loaders then accepted only an equal version, so any bump would have refused every existing settings record and dropped every character record. §6.1 and §6.7 treat adding a field as a change of the record's shape, which would call for a bump. **Settled by `DECISIONS.md` D-475:** both rules hold. A5 stays for additive fields with a harmless default; a bump (the P4 domains, §16.2) ships a step for every record kind, and the settings and character loaders walk their own chains, so no bump refuses a settings record or drops a character record.
 
 ## Escalations (recorded for their owners — no new `R-*` ID is minted)
 

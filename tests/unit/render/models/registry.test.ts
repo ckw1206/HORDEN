@@ -19,8 +19,8 @@ describe("model registry — 16 §12.1", () => {
       .slice()
       .sort((a, b) => a - b);
     expect([...LANE_IDS]).toEqual(named);
-    expect(LANE_COUNT).toBe(17);
-    expect(LANE_MODELS).toHaveLength(17);
+    expect(LANE_COUNT).toBe(26);
+    expect(LANE_MODELS).toHaveLength(26);
     LANE_MODELS.forEach((model, index) => {
       expect(model.meshKind).toBe(index);
       expect(model.recipe.meshKind).toBe(index);
@@ -31,7 +31,7 @@ describe("model registry — 16 §12.1", () => {
   });
 
   it("draws a lane that is not defined as lane 0, never as another archetype", () => {
-    for (const bad of [-1, 17, 18, 100, 2.5, Number.NaN, Number.NEGATIVE_INFINITY]) {
+    for (const bad of [-1, 26, 27, 100, 2.5, Number.NaN, Number.NEGATIVE_INFINITY]) {
       expect(laneIndexForMeshKind(bad), String(bad)).toBe(MESH_KIND.UNSPECIFIED_OR_PROJECTILE);
     }
     for (const lane of LANE_IDS) expect(laneIndexForMeshKind(lane)).toBe(lane);
@@ -46,7 +46,9 @@ describe("model registry — 16 §12.1", () => {
         centred ? extent.max - extent.min : extent.max,
         9,
       );
-      expect(centred, model.recipe.id).toBe(model.cls === "projectile" || model.cls === "pickup");
+      expect(centred, model.recipe.id).toBe(
+        model.cls === "projectile" || model.cls === "pickup" || model.cls === "loot",
+      );
       if (centred) expect(model.liftM).toBe(CENTRED_LIFT_M);
     }
   });

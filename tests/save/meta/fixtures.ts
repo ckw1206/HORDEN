@@ -10,6 +10,7 @@
  * `run-result.ts/`.
  */
 
+import { EMPTY_LOOT_LEDGER } from "@/core/contracts";
 import { defaultProfile } from "@/services/save/defaults";
 import type { MetaUpgradeId, ProfileDoc, ProgressDoc, StatisticsDoc } from "@/services/save/types";
 import type { EnemyTier } from "@/core/content-enums";
@@ -75,6 +76,7 @@ export function makeResult(overrides: Partial<RunResult> = {}): RunResult {
     },
     essenceEarned: 40,
     unlocksEarned: [],
+    loot: EMPTY_LOOT_LEDGER, // R-23.14: a run with nothing collected
     ...overrides,
   };
 }

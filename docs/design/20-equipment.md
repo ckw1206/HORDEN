@@ -1,6 +1,6 @@
 # 20 — Equipment, materials and loot
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built. Every value is owner-to-confirm
+**Status:** built in branch B4 (`15-roadmap.md` §13). Every value is owner-to-confirm
 (`DECISIONS.md` D-466, D-467); gold is the owner's decision (D-472) and the names are decided (D-473).
 **Owner layer(s):** L1 `content` (base items, affixes, materials), L2 `sim` (loot drops, pickups,
 the run loot ledger), L3 `services/save` (the inventory domain), L5 `ui` (the Armory screen).

@@ -110,6 +110,15 @@ describe("object recipes (16 §12.4)", () => {
       ["bolt_hostile", MESH_KIND.PROJECTILE_HOSTILE],
       ["xp_orb", MESH_KIND.XP_ORB],
       ["heal_globe", MESH_KIND.HEAL_GLOBE],
+      ["loot_gear_common", MESH_KIND.LOOT_GEAR_COMMON],
+      ["loot_gear_rare", MESH_KIND.LOOT_GEAR_RARE],
+      ["loot_gear_epic", MESH_KIND.LOOT_GEAR_EPIC],
+      ["loot_gear_ultimate", MESH_KIND.LOOT_GEAR_ULTIMATE],
+      ["loot_ember_shard", MESH_KIND.LOOT_EMBER_SHARD],
+      ["loot_aether_core", MESH_KIND.LOOT_AETHER_CORE],
+      ["gold_coin", MESH_KIND.GOLD_COIN],
+      ["gold_pouch", MESH_KIND.GOLD_POUCH],
+      ["gold_heap", MESH_KIND.GOLD_HEAP],
     ]);
   });
 

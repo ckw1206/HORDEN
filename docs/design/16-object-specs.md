@@ -850,6 +850,15 @@ Lane values are `MESH_KIND` in `core/contracts/mesh-kind` and are extended by ap
 | 14 | `PLAYER_AQUAFIN` | `aquafin` |
 | 15 | `PLAYER_THORNBACK` | `thornback` |
 | 16 | `PROJECTILE_HOSTILE` | `bolt_hostile` |
+| 17 | `LOOT_GEAR_COMMON` | `loot_gear_common` |
+| 18 | `LOOT_GEAR_RARE` | `loot_gear_rare` |
+| 19 | `LOOT_GEAR_EPIC` | `loot_gear_epic` |
+| 20 | `LOOT_GEAR_ULTIMATE` | `loot_gear_ultimate` |
+| 21 | `LOOT_EMBER_SHARD` | `loot_ember_shard` |
+| 22 | `LOOT_AETHER_CORE` | `loot_aether_core` |
+| 23 | `GOLD_COIN` | `gold_coin` |
+| 24 | `GOLD_POUCH` | `gold_pouch` |
+| 25 | `GOLD_HEAP` | `gold_heap` |
 
 The sim maps an enemy by its `EnemyDef` id, a boss by its `BossDef` id and the player by its creature's ultimate ability id (`LANE_BY_ENEMY_ID`, `LANE_BY_BOSS_ID`, `LANE_BY_CREATURE_ULTIMATE_ID` in `sim/snapshot/mesh-kind-lanes.ts`).
 

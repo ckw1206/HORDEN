@@ -68,6 +68,17 @@ export interface LootCreditReport extends DiscardReport {
   readonly salvaged: readonly SalvagedItem[];
 }
 
+/** Whether a credit report has anything for the results screen: items added, items salvaged, or anything discarded at a cap. */
+export function lootReportHasNews(report: LootCreditReport): boolean {
+  return (
+    report.added.length > 0 ||
+    report.salvaged.length > 0 ||
+    report.goldDiscarded > 0 ||
+    report.materialsDiscarded.ember_shard > 0 ||
+    report.materialsDiscarded.aether_core > 0
+  );
+}
+
 export type LootCredit = { readonly doc: ProfileDoc; readonly report: LootCreditReport };
 
 /** A camp operation's outcome: the next document, or a refusal that changed nothing. */

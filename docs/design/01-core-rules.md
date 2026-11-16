@@ -1330,7 +1330,7 @@ All four allow both modes.
 
 ## 20. Classes
 
-**Status: P4 (`15-roadmap.md` §13), built in part.** Branch B2 is built: the class roster and stat block (§20, R-20.1–R-20.8, R-20.10, R-20.11), the dash styles, evasion and the self buff, class-gated offers (§21, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13) and the weapon-type rows of R-23.3. Branch B3 is built: the area benchmark (R-20.9) and the rest of the class kits (R-21.6–R-21.8, R-21.10, R-21.11). The rest of §20–§25 is designed, not built. The owner expanded the scope for classes, class kits, a class skill tree, persistent gear, gold and loot, combat feedback and per-skill visual effects (`DECISIONS.md` D-460). Three things in §20–§25 are owner decisions: gold as a separate currency (D-472), the names (D-473) and the requirement of a distinct effect per skill (D-474). Every value in §20–§25 is owner-to-confirm (D-461–D-474). Until P4's branches land, the rules of §1–§19 describe the running game and the unbuilt parts of these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
+**Status: P4 (`15-roadmap.md` §13), built in part.** Branch B2 is built: the class roster and stat block (§20, R-20.1–R-20.8, R-20.10, R-20.11), the dash styles, evasion and the self buff, class-gated offers (§21, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13) and the weapon-type rows of R-23.3. Branch B3 is built: the area benchmark (R-20.9) and the rest of the class kits (R-21.6–R-21.8, R-21.10, R-21.11). Branch B4 is built: gear, loot and gold (§23, R-23.1–R-23.23), the budget weights and the permanent-build clamp (R-22.5, R-22.8; the tree half of R-22.8 arrives with B5), and the drop and gold presentation (R-24.7's drop and gold rows, R-24.9, R-24.10). The rest of §20–§25 is designed, not built. The owner expanded the scope for classes, class kits, a class skill tree, persistent gear, gold and loot, combat feedback and per-skill visual effects (`DECISIONS.md` D-460). Three things in §20–§25 are owner decisions: gold as a separate currency (D-472), the names (D-473) and the requirement of a distinct effect per skill (D-474). Every value in §20–§25 is owner-to-confirm (D-461–D-474). Until P4's branches land, the rules of §1–§19 describe the running game and the unbuilt parts of these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
 
 **R-20.1 — Class roster.** Three classes: `archer`, `mage` and `warrior`. Each creature record names exactly one `classId` (`11` §13), and each class is played by exactly one MVP creature: `aquafin` is the Archer, `emberling` the Mage and `thornback` the Warrior (D-461). The creatures keep their ids, models and unlock requirements (R-15.7). A class record (`ClassDef`, `content/classes`) holds the class stat block (R-20.2), the basic attack (R-20.6), the dash style (R-21.2), the weapon types (R-23.3), the slot set (R-23.1, added by branch B4) and the tree id (R-22.1, added by branch B5).
 
@@ -1508,7 +1508,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 ## 22. Class skill tree
 
-**Status: designed for P4, not built.** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
+**Status: designed for P4, not built, except R-22.5 and R-22.8 (gear half), which branch B4 builds.** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
 
 **R-22.1 — Tree shape.** Each class has one tree (`SkillTreeDef`): one free start node, `TREE_BUD_NODES` bud nodes, `TREE_BLOOM_NODES` blooms and `TREE_HEARTWOOD_NODES` heartwoods. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every heartwood at a shortest-path distance of at least `TREE_HEARTWOOD_MIN_DEPTH` from it, naming the tree file, the node and this rule.
 
@@ -1573,7 +1573,7 @@ A stat key not in this table cannot appear on a node or an item.
 
 ## 23. Equipment, materials and loot
 
-**Status: designed for P4, not built.** Gear and materials persist across runs in a saved inventory, equipped and upgraded at camp (owner decision (c), D-460). The base items, affix pool and names are content (`20-equipment.md`).
+**Status: built in branch B4.** Gear and materials persist across runs in a saved inventory, equipped and upgraded at camp (owner decision (c), D-460). The base items, affix pool and names are content (`20-equipment.md`).
 
 **R-23.1 — Slots.** Universal slots, open to every class: `gloves`, `earring`, `necklace`. Class slots, open only to items of that class: `weapon`, `hat`, `top`, `pants` for the Archer and the Warrior; `weapon`, `hat`, `robe` for the Mage, whose robe fills the top and the pants together. One item per slot. Each class has its own equipped set; the inventory is shared by the account.
 
@@ -1718,7 +1718,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 
 ## 24. Combat feedback and drop presentation
 
-**Status: designed for P4, not built.** Presentation only (`09` §15): nothing here reads or writes sim state, draws from a sim stream, or changes the hash. Every effect is pooled and capped; `13`'s damage-number cap and overflow policy (`13` §3 row 8, §5.5) stand unchanged.
+**Status: built in part.** Branch B1 built the damage and XP rows; branch B4 builds the drop and gold rows (R-24.7's drop and gold rows, R-24.9, R-24.10). The rest is designed, not built. Presentation only (`09` §15): nothing here reads or writes sim state, draws from a sim stream, or changes the hash. Every effect is pooled and capped; `13`'s damage-number cap and overflow policy (`13` §3 row 8, §5.5) stand unchanged.
 
 **R-24.1 — Normal damage numbers.** One number per `DamageDealt` on an enemy, at the target's head, glyph height `DMG_NUM_HEIGHT_M`, rising `DMG_NUM_RISE_M` over `DMG_NUM_LIFETIME_S` and fading over the last `DMG_NUM_FADE_FRACTION` of it, tinted by element (`09` §10.8). A lateral offset of up to `DMG_NUM_JITTER_M` is derived from the target's index and the tick, not from any random stream. `09` §7.2's aggregation applies (R-24.11).
 
