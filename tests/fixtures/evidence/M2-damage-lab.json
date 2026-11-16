@@ -2,7 +2,7 @@
   "tapeId": "M2-damage-lab",
   "seed": 1592590338,
   "contentVersion": "feel-harness-m2",
-  "revisionNote": "Revised by the class kits (R-21.6-R-21.10): the status row gains the contagion flag and the ability-zone store gains the sector aim, range, arc and knockback, so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun on linux/amd64.",
+  "revisionNote": "Revised by branch B4 (R-16.5, R-23.13, R-23.14, R-23.15, R-22.8): the hash folds STREAM_GEAR, the run loot, the weapon type and the permanent build, so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun on linux/amd64.",
   "progression": {
     "level": 1,
     "xp": 0
@@ -11,15 +11,15 @@
   "checkpoints": [
     {
       "tick": 0,
-      "hash": "0x24b9284fd33b1940"
+      "hash": "0xb71def80ac1cb573"
     },
     {
       "tick": 60,
-      "hash": "0x2b8deb4d7cb71f24"
+      "hash": "0x4d97e8206266f6df"
     },
     {
       "tick": 120,
-      "hash": "0xbce5aeda2dd5b843"
+      "hash": "0x03223eedb35509d4"
     }
   ]
 }
