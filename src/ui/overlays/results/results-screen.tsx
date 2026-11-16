@@ -37,7 +37,13 @@ import {
   type RevealState,
 } from "./results-reveal";
 import { STEP_RAIL } from "./results-strings";
-import { buildResultsView, type ResultsRow, type ResultsView } from "./results-view";
+import {
+  buildLootSettleLines,
+  buildResultsView,
+  type ResultsLootSettle,
+  type ResultsRow,
+  type ResultsView,
+} from "./results-view";
 
 /** Where this run's progress stands (`08` §2.5.5, §8.4); fed by the run owner. */
 export interface ResultsPersistence {
@@ -49,6 +55,8 @@ export interface ResultsPersistence {
   readonly kept: boolean;
   /** The committed balance from `RunResultCommitted`, once it arrived (`08` §8.4 step 3). */
   readonly balance?: number;
+  /** What the loot credit did at the cap, once the loot is banked (`08` §16.4). */
+  readonly loot?: ResultsLootSettle;
 }
 
 const NO_PICKS: readonly BuildPick[] = [];
@@ -117,6 +125,8 @@ export function ResultsScreenView(props: {
   // flight, never against a lane that has nothing to save.
   const showChip = (!guest && persistence.saving) || (guest && keepRequested && !persistence.kept);
   const canKeep = guest && !persistence.kept;
+  const settleLines =
+    persistence.loot === undefined ? [] : buildLootSettleLines(persistence.loot, view.locale);
   const register = (element: HTMLButtonElement | null): void => {
     props.registerPrimary?.(element);
   };
@@ -210,6 +220,68 @@ export function ResultsScreenView(props: {
                   <span data-testid="results-essence-total">{essenceTotal}</span>
                 </dd>
               </div>
+            </div>
+          </section>
+        ) : null}
+
+        {stage >= 2 && view.loot !== null ? (
+          <section className="hz-window" data-testid="results-loot" aria-labelledby="hz-r-loot">
+            <div className="hz-window-bar">
+              <h3 id="hz-r-loot" className="hz-window-title">
+                {t.lootHeading}
+              </h3>
+            </div>
+            <div className="hz-window-body">
+              <dl className="hz-ledger">
+                <div className="hz-ledger-row" data-testid="results-loot-gold">
+                  <dt>{t.lootGold}</dt>
+                  <dd>
+                    <span className="hz-coin" aria-hidden="true" /> {view.loot.gold}
+                  </dd>
+                </div>
+              </dl>
+              <h4 className="hz-results-sub">{t.lootItems}</h4>
+              {view.loot.items.length === 0 ? (
+                <p className="hz-results-none" data-testid="results-loot-no-items">
+                  {t.lootNoItems}
+                </p>
+              ) : (
+                <ul className="hz-results-loot-items" data-testid="results-loot-items">
+                  {view.loot.items.map((item) => (
+                    <li
+                      key={item.id}
+                      className="hz-results-loot-item"
+                      data-rarity={item.rarity}
+                      data-testid="results-loot-item"
+                    >
+                      <span>{item.name}</span>
+                      <span className="hz-tag" data-testid="results-loot-rarity">
+                        {item.rarityWord}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {view.loot.materials === null ? null : (
+                <dl className="hz-ledger">
+                  <div className="hz-ledger-row" data-testid="results-loot-materials">
+                    <dt>{t.lootMaterials}</dt>
+                    <dd>{view.loot.materials}</dd>
+                  </div>
+                </dl>
+              )}
+              {settleLines.length === 0 ? null : (
+                <ul className="hz-results-loot-notes" data-testid="results-loot-settle">
+                  {settleLines.map((row) => (
+                    <li key={row.id} data-testid={`results-${row.id}`}>
+                      {row.value}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {guest && view.loot.any && !persistence.kept ? (
+                <Notice text={t.unbanked} testId="results-loot-unbanked" />
+              ) : null}
             </div>
           </section>
         ) : null}

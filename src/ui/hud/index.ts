@@ -18,6 +18,12 @@ export {
   eventCopy,
   RoundIndicatorView,
 } from "./event-banner";
+export {
+  ConnectedLootToasts,
+  LootToastsView,
+  lootToastText,
+  LOOT_TOASTS_SHOWN,
+} from "./loot-toasts";
 export { HUD_CATALOG, HUD_STRINGS, hudStrings } from "./hud-strings";
 export type { HudStrings } from "./hud-strings";
 export { buildHudView, fillPercent, formatRunTimer, formatWhole } from "./hud-view";

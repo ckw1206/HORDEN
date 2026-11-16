@@ -1,0 +1,549 @@
+/**
+ * Armory (`08` §16.2). Rules: R-23.1 (slots, equip), R-23.2 and R-24.7 (rarity as colour and
+ * word), R-23.4 (stat lines and the next level), R-23.6 (upgrade cost and its disabled reasons),
+ * R-23.7 (salvage refund), R-23.8 (inventory count), R-23.17 (gold), R-23.20 (reroll cost and
+ * reason). The view is a hook-free tree, so the tests expand it and read the real handler props;
+ * the store is driven against a fake port that commits through the pure inventory operations.
+ */
+import type { ReactElement, ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { createCampSeam } from "../../../app/hub/camp-seam";
+import { CLASS_DEFS, classById } from "@/content/classes";
+import {
+  GEAR_UPGRADE_MAX,
+  INVENTORY_CAPACITY,
+  itemStatEntries,
+  REROLL_SHARDS,
+  rerollGold,
+  upgradeCost,
+} from "@/content/gear";
+import { createHubPort } from "@/app/hub";
+import { salvageRefund } from "@/services/save";
+import { rerollAffix, upgradeItem } from "@/services/save/inventory";
+import {
+  ARMORY_CATALOG,
+  armoryDoneText,
+  ArmoryTabView,
+  buildArmoryView,
+  createArmoryStore,
+  refundOf,
+  spentOf,
+  type ArmoryActions,
+  type ArmoryView,
+} from "@/ui/hub/armory";
+import { gearAmountsText, missingKeys, type Locale } from "@/ui/root/kit";
+import { gearDoc, gearProfile, itemRecord, sampleItems } from "../../gear-profile";
+
+type El = ReactElement<Record<string, unknown>>;
+
+function expand(node: ReactNode, out: El[] = []): El[] {
+  if (Array.isArray(node)) {
+    for (const child of node) expand(child as ReactNode, out);
+    return out;
+  }
+  if (typeof node !== "object" || node === null || !("props" in node)) return out;
+  const el = node as El;
+  if (typeof el.type === "function") {
+    return expand((el.type as (props: unknown) => ReactNode)(el.props), out);
+  }
+  if (typeof el.type !== "symbol") out.push(el);
+  expand(el.props["children"] as ReactNode, out);
+  return out;
+}
+
+function textOf(node: ReactNode): string {
+  if (Array.isArray(node)) return node.map((child) => textOf(child as ReactNode)).join("");
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (typeof node !== "object" || node === null || !("props" in node)) return "";
+  const el = node as El;
+  if (typeof el.type === "function")
+    return textOf((el.type as (p: unknown) => ReactNode)(el.props));
+  return textOf(el.props["children"] as ReactNode);
+}
+
+const NO_ACTIONS: ArmoryActions = {
+  onClass: () => undefined,
+  onSelectItem: () => undefined,
+  onEmptySlot: () => undefined,
+  onSlotFilter: () => undefined,
+  onRarityFilter: () => undefined,
+  onEquip: () => undefined,
+  onUnequip: () => undefined,
+  onUpgrade: () => undefined,
+  onSelectAffix: () => undefined,
+  onReroll: () => undefined,
+  onSalvage: () => undefined,
+  onConfirmSalvage: () => undefined,
+  onCancelSalvage: () => undefined,
+};
+
+interface ViewState {
+  profile: ReturnType<typeof gearProfile>;
+  classId: string;
+  selectedUid: number | null;
+  slotFilter: null;
+  rarityFilter: null;
+  rerollIndex: number | null;
+  confirming: boolean;
+}
+
+function state(over: Partial<ViewState> = {}): ViewState {
+  return {
+    profile: gearProfile(sampleItems(), {
+      gold: 1000,
+      shards: 100,
+      cores: 5,
+      equipped: { archer: { weapon: 1 }, mage: {}, warrior: {} },
+    }),
+    classId: "archer",
+    selectedUid: null,
+    slotFilter: null,
+    rarityFilter: null,
+    rerollIndex: null,
+    confirming: false,
+    ...over,
+  };
+}
+
+function render(view: ArmoryView, actions: ArmoryActions = NO_ACTIONS, extra = {}) {
+  const els = expand(
+    ArmoryTabView({
+      view,
+      actions,
+      slotFilter: null,
+      rarityFilter: null,
+      rerollIndex: null,
+      toast: null,
+      refusal: null,
+      pending: false,
+      ...extra,
+    }),
+  );
+  const byId = (id: string): El => {
+    const found = els.find((el) => el.props["data-testid"] === id);
+    if (found === undefined) throw new Error(`no element ${id}`);
+    return found;
+  };
+  return {
+    byId,
+    has: (id: string) => els.some((el) => el.props["data-testid"] === id),
+    text: (id: string) => textOf(byId(id)),
+    els,
+  };
+}
+
+describe("slot grid and class switcher (R-23.1)", () => {
+  it("R-23.1: the grid holds exactly the class's slots and shows the equipped item in its slot", () => {
+    for (const def of CLASS_DEFS) {
+      const view = buildArmoryView(state({ classId: def.id }));
+      expect(view.slots.map((cell) => cell.slot)).toEqual(def.slots);
+    }
+    expect(classById("mage")?.slots).toHaveLength(6);
+    const archer = buildArmoryView(state());
+    expect(archer.slots.find((cell) => cell.slot === "weapon")?.item?.name).toBe(
+      "Windthread Longbow",
+    );
+    expect(archer.slots.find((cell) => cell.slot === "hat")?.item).toBeNull();
+    expect(archer.classes.filter((c) => c.selected).map((c) => c.id)).toEqual(["archer"]);
+  });
+
+  it("R-23.1: an equipped item stays on its class's doll and leaves the inventory list", () => {
+    const view = buildArmoryView(state());
+    expect(view.inventory.map((chip) => chip.uid)).not.toContain(1);
+    const warrior = buildArmoryView(state({ classId: "warrior" }));
+    expect(warrior.slots.every((cell) => cell.item === null)).toBe(true);
+  });
+
+  it("R-23.1: the class radios and the empty-slot cell call back", () => {
+    const onClass = vi.fn();
+    const onEmptySlot = vi.fn();
+    const ui = render(buildArmoryView(state()), { ...NO_ACTIONS, onClass, onEmptySlot });
+    const radio = ui.byId("armory-class-mage");
+    (radio.props["onChange"] as () => void)();
+    expect(onClass).toHaveBeenCalledWith("mage");
+    (ui.byId("armory-slot-hat-empty").props["onClick"] as () => void)();
+    expect(onEmptySlot).toHaveBeenCalledWith("hat");
+  });
+});
+
+describe("inventory list (R-23.8, R-23.2)", () => {
+  it("R-23.8: shows n / INVENTORY_CAPACITY and the over-capacity tag only above it", () => {
+    const view = buildArmoryView(state());
+    expect(view.countText).toBe(`3 / ${INVENTORY_CAPACITY}`);
+    expect(view.over).toBe(false);
+    expect(render(view).has("armory-over")).toBe(false);
+    const many = Array.from({ length: INVENTORY_CAPACITY + 2 }, (_, i) => itemRecord(i + 1));
+    const over = buildArmoryView(state({ profile: gearProfile(many) }));
+    expect(over.over).toBe(true);
+    expect(over.countText).toBe(`${INVENTORY_CAPACITY + 2} / ${INVENTORY_CAPACITY}`);
+    expect(render(over).has("armory-over")).toBe(true);
+  });
+
+  it("08 §16.2: sorts by rarity, best first, then drop order, and filters by slot and rarity", () => {
+    const view = buildArmoryView(state());
+    expect(view.inventory.map((chip) => chip.rarity)).toEqual(["ultimate", "epic", "common"]);
+    const gloves = buildArmoryView(state({ slotFilter: "gloves" } as never));
+    expect(gloves.inventory.map((chip) => chip.uid)).toEqual([3]);
+    const epic = buildArmoryView(state({ rarityFilter: "epic" } as never));
+    expect(epic.inventory.map((chip) => chip.uid)).toEqual([2]);
+  });
+
+  it("R-23.2, R-24.7: every item shows its rarity as a word as well as the colour key", () => {
+    const ui = render(buildArmoryView(state()));
+    for (const uid of [2, 3, 4]) {
+      const cell = ui.byId(`armory-item-${uid}`);
+      expect(cell.props["data-rarity"]).toBeTypeOf("string");
+      expect(textOf(cell)).toMatch(/Common|Epic|Ultimate/);
+    }
+    expect(ui.text("armory-item-4")).toContain("Ultimate");
+    const zh = render(buildArmoryView(state(), "zh-Hant-TW"));
+    expect(zh.text("armory-item-4")).toContain("至臻");
+  });
+});
+
+describe("item card (R-23.4)", () => {
+  it("R-23.4: lists the implicit then each affix as word · label +value, from itemStatEntries", () => {
+    const profile = state().profile;
+    const bow = profile.inventory.items.find((i) => i.uid === 1)!;
+    const view = buildArmoryView(state({ selectedUid: 1 }));
+    const card = view.card!;
+    const entries = itemStatEntries(bow);
+    expect(card.lines).toHaveLength(entries.length);
+    expect(card.lines[0]).toMatchObject({ word: null, label: "Basic Attack Damage" });
+    expect(card.lines[1]).toMatchObject({ word: "Fierce", label: "Damage" });
+    expect(card.lines[2]).toMatchObject({ word: "Honed", label: "Crit Rate" });
+    const ui = render(view);
+    expect(ui.text("armory-line-affix-0")).toContain("Fierce");
+    expect(ui.text("armory-line-affix-0")).toContain("· Damage +");
+    expect(ui.text("armory-line-affix-0")).toContain("Next level:");
+    expect(card.levelText).toContain(`+0 / ${GEAR_UPGRADE_MAX.rare}`);
+  });
+
+  it("R-23.4: the next-level values exceed the current ones and vanish at the maximum", () => {
+    const view = buildArmoryView(state({ selectedUid: 1 }));
+    const line = view.card!.lines[0]!;
+    expect(parseFloat(line.next!.replace("+", ""))).toBeGreaterThan(
+      parseFloat(line.value.replace("+", "")),
+    );
+    const maxed = gearProfile([
+      itemRecord(1, { rarity: "common", upgradeLevel: GEAR_UPGRADE_MAX.common }),
+    ]);
+    const card = buildArmoryView(state({ profile: maxed, selectedUid: 1 })).card!;
+    expect(card.maxed).toBe(true);
+    expect(card.lines.every((l) => l.next === null)).toBe(true);
+  });
+
+  it("08 §16.2: names the class and weapon type, and the other class's item reads 'Warrior only'", () => {
+    const card = buildArmoryView(state({ selectedUid: 2 })).card!;
+    expect(card.classText).toBe("Warrior only");
+    expect(card.weaponWord).toBe("Axe");
+    expect(card.equip.enabled).toBe(false);
+    expect(card.equip.reason).toBe("Warrior only");
+    const asWarrior = buildArmoryView(state({ selectedUid: 2, classId: "warrior" })).card!;
+    expect(asWarrior.equip).toMatchObject({ enabled: true, mode: "equip" });
+    const universal = buildArmoryView(state({ selectedUid: 3 })).card!;
+    expect(universal.classText).toBe("Any class");
+    expect(universal.equip.enabled).toBe(true);
+  });
+
+  it("R-23.1: an equipped item offers Unequip, and one held by another class names that class", () => {
+    const view = buildArmoryView(state({ selectedUid: 1 }));
+    expect(view.card!.equip).toMatchObject({ mode: "unequip", enabled: true, slot: "weapon" });
+    expect(view.card!.equippedHere).toBe(true);
+    const profile = gearProfile(sampleItems(), {
+      equipped: { archer: {}, mage: {}, warrior: { gloves: 3 } },
+    });
+    const other = buildArmoryView(state({ profile, selectedUid: 3 })).card!;
+    expect(other.equip.enabled).toBe(false);
+    expect(other.equip.reason).toBe("Equipped by Warrior");
+  });
+
+  it("R-23.8: Unequip is disabled with a reason while the inventory is full", () => {
+    const filler = Array.from({ length: INVENTORY_CAPACITY }, (_, i) => itemRecord(i + 10));
+    const profile = gearProfile([sampleItems()[0]!, ...filler], {
+      equipped: { archer: { weapon: 1 }, mage: {}, warrior: {} },
+    });
+    const card = buildArmoryView(state({ profile, selectedUid: 1 })).card!;
+    expect(card.equip).toMatchObject({ enabled: false, reason: "Inventory full" });
+  });
+});
+
+describe("upgrade (R-23.6)", () => {
+  it("R-23.6: shows the full cost and is enabled when every balance covers it", () => {
+    const view = buildArmoryView(state({ selectedUid: 1 }));
+    const step = upgradeCost("rare", 0)!;
+    expect(view.card!.upgrade.enabled).toBe(true);
+    expect(view.card!.upgrade.amountText).toBe(
+      gearAmountsText(
+        {
+          ember_shard: step.ember_shard,
+          aether_core: step.aether_core,
+          gold: Math.ceil(step.gold),
+        },
+        "en-US",
+      ),
+    );
+    expect(view.card!.upgrade.reason).toBeNull();
+  });
+
+  it("R-23.6: a shortfall is named in the reason, per missing unit", () => {
+    const poor = gearProfile(sampleItems(), { gold: 0, shards: 1 });
+    const card = buildArmoryView(state({ profile: poor, selectedUid: 3 })).card!;
+    const step = upgradeCost("common", 0)!;
+    expect(card.upgrade.enabled).toBe(false);
+    expect(card.upgrade.reason).toBe(
+      `Need ${step.ember_shard - 1} more Ember Shards and ${Math.ceil(step.gold)} more Gold`,
+    );
+  });
+
+  it("R-23.6: at the rarity's maximum the control reads Max level and is disabled", () => {
+    const maxed = gearProfile([itemRecord(1, { upgradeLevel: GEAR_UPGRADE_MAX.common })], {
+      gold: 9999,
+      shards: 999,
+      cores: 99,
+    });
+    const card = buildArmoryView(state({ profile: maxed, selectedUid: 1 })).card!;
+    expect(card.upgrade).toMatchObject({ enabled: false, label: "Max level" });
+    const ui = render(buildArmoryView(state({ profile: maxed, selectedUid: 1 })));
+    expect(ui.byId("armory-upgrade").props["disabled"]).toBe(true);
+    expect(ui.byId("armory-upgrade").props["onClick"]).toBeUndefined();
+  });
+
+  it("R-23.6: an enabled Upgrade calls back with the uid, a disabled one has no handler", () => {
+    const onUpgrade = vi.fn();
+    const ui = render(buildArmoryView(state({ selectedUid: 1 })), { ...NO_ACTIONS, onUpgrade });
+    (ui.byId("armory-upgrade").props["onClick"] as () => void)();
+    expect(onUpgrade).toHaveBeenCalledWith(1);
+    const idle = render(buildArmoryView(state({ selectedUid: 1 })), NO_ACTIONS, { pending: true });
+    expect(idle.byId("armory-upgrade").props["onClick"]).toBeUndefined();
+  });
+});
+
+describe("reroll (R-23.20)", () => {
+  it("R-23.20: asks for an affix first, then shows the cost of the item's next reroll", () => {
+    const base = buildArmoryView(state({ selectedUid: 1 }));
+    expect(base.card!.reroll).toMatchObject({
+      enabled: false,
+      reason: "Select an affix to reroll",
+    });
+    const picked = buildArmoryView(state({ selectedUid: 1, rerollIndex: 0 })).card!;
+    expect(picked.reroll.enabled).toBe(true);
+    expect(picked.reroll.amountText).toBe(
+      gearAmountsText(
+        { ember_shard: REROLL_SHARDS, aether_core: 0, gold: Math.ceil(rerollGold("rare", 0)) },
+        "en-US",
+      ),
+    );
+  });
+
+  it("R-23.20: the price doubles with each reroll already made on the item", () => {
+    const profile = gearProfile(
+      [sampleItems()[0]!].map((i) => ({ ...i, rerolls: 2 })),
+      { gold: 5000, shards: 50 },
+    );
+    const card = buildArmoryView(state({ profile, selectedUid: 1, rerollIndex: 1 })).card!;
+    expect(card.reroll.amountText).toContain(String(Math.ceil(rerollGold("rare", 2))));
+    expect(Math.ceil(rerollGold("rare", 2))).toBe(2 * Math.ceil(rerollGold("rare", 1)));
+  });
+
+  it("R-23.20: names what is missing, and the implicit line has no reroll pick", () => {
+    const poor = gearProfile(sampleItems(), { gold: 10, shards: 1 });
+    const card = buildArmoryView(state({ profile: poor, selectedUid: 1, rerollIndex: 0 })).card!;
+    expect(card.reroll.enabled).toBe(false);
+    expect(card.reroll.reason).toMatch(/^Need \d+ more Ember Shards and \d+ more Gold$/);
+    const ui = render(buildArmoryView(state({ selectedUid: 1 })));
+    expect(ui.has("armory-affix-pick-0")).toBe(true);
+    expect(ui.has("armory-affix-pick-1")).toBe(true);
+    expect(ui.has("armory-affix-pick-2")).toBe(false);
+  });
+});
+
+describe("salvage (R-23.7)", () => {
+  it("R-23.7: the refund shown equals the save's, after upgrades and a reroll", () => {
+    let doc = gearDoc([sampleItems()[1]!], { gold: 100000, shards: 500, cores: 50 });
+    for (let i = 0; i < 3; i += 1) {
+      const up = upgradeItem(doc, 2);
+      if (!up.ok) throw new Error("upgrade refused");
+      doc = up.doc;
+    }
+    const re = rerollAffix(doc, 2, 1);
+    if (!re.ok) throw new Error("reroll refused");
+    doc = re.doc;
+    const record = doc.inventory.items[0]!;
+    const readItem = gearProfile([record]).inventory.items[0]!;
+    expect(spentOf(readItem)).toEqual(record.spent);
+    expect(refundOf(readItem)).toEqual(salvageRefund(record));
+  });
+
+  it("R-23.7: an equipped item cannot be salvaged and says so; an unequipped one shows its refund", () => {
+    const equipped = buildArmoryView(state({ selectedUid: 1 })).card!;
+    expect(equipped.salvage).toMatchObject({ enabled: false, reason: "Unequip to salvage" });
+    const loose = buildArmoryView(state({ selectedUid: 3 })).card!;
+    expect(loose.salvage.enabled).toBe(true);
+    expect(loose.salvage.amountText).toBe(
+      gearAmountsText({ ember_shard: 2, aether_core: 0, gold: 0 }, "en-US"),
+    );
+  });
+
+  it("08 §16.2: Epic and Ultimate ask first; a common item salvages at once", () => {
+    expect(buildArmoryView(state({ selectedUid: 4 })).card!.salvage.confirm).toBe(true);
+    expect(buildArmoryView(state({ selectedUid: 2 })).card!.salvage.confirm).toBe(true);
+    expect(buildArmoryView(state({ selectedUid: 3 })).card!.salvage.confirm).toBe(false);
+    const onSalvage = vi.fn();
+    const ui = render(buildArmoryView(state({ selectedUid: 4 })), { ...NO_ACTIONS, onSalvage });
+    (ui.byId("armory-salvage").props["onClick"] as () => void)();
+    expect(onSalvage).toHaveBeenCalledWith(4, true);
+  });
+
+  it("R-23.7: the confirm dialog names the item and the refund, and its safe choice is the first", () => {
+    const view = buildArmoryView(state({ selectedUid: 4, confirming: true }));
+    expect(view.card!.confirmMessage).toContain("Emberheart Pendant");
+    const onCancel = vi.fn();
+    const onConfirm = vi.fn();
+    const ui = render(view, {
+      ...NO_ACTIONS,
+      onCancelSalvage: onCancel,
+      onConfirmSalvage: onConfirm,
+    });
+    expect(ui.byId("confirm-safe").props["onClick"]).toBe(onCancel);
+    (ui.byId("confirm-danger").props["onClick"] as () => void)();
+    expect(onConfirm).toHaveBeenCalledWith(4);
+  });
+});
+
+describe("materials bar and gold (R-23.17)", () => {
+  it("R-23.17: shows gold, Ember Shards and Aether Cores from the profile", () => {
+    const ui = render(
+      buildArmoryView(state({ profile: gearProfile([], { gold: 1234, shards: 56, cores: 7 }) })),
+    );
+    expect(ui.text("armory-gold")).toBe("Gold 1,234");
+    expect(ui.text("armory-shards")).toBe("Ember Shards 56");
+    expect(ui.text("armory-cores")).toBe("Aether Cores 7");
+  });
+});
+
+describe("armory store (R-23.1, R-23.6, R-23.7, R-23.20)", () => {
+  function rig(
+    options: { gold?: number; shards?: number; live?: boolean; failWrite?: boolean } = {},
+  ) {
+    const holder = {
+      doc: gearDoc(sampleItems(), {
+        gold: options.gold ?? 1000,
+        shards: options.shards ?? 100,
+        cores: 5,
+        equipped: { archer: { weapon: 1 }, mage: {}, warrior: {} },
+      }),
+    };
+    const save = {
+      load: () => Promise.reject(new Error("unused")),
+      peekProfile: () => holder.doc,
+      purchase: () => Promise.reject(new Error("unused")),
+      ...createCampSeam(
+        () => holder.doc,
+        (doc) => {
+          holder.doc = doc;
+        },
+        { failWrite: () => options.failWrite === true },
+      ),
+    };
+    const port = createHubPort({
+      save,
+      settings: { read: vi.fn(), write: vi.fn() },
+      isRunLive: () => options.live === true,
+    });
+    const store = createArmoryStore(
+      port,
+      gearProfile(sampleItems(), {
+        gold: options.gold ?? 1000,
+        shards: options.shards ?? 100,
+        cores: 5,
+        equipped: { archer: { weapon: 1 }, mage: {}, warrior: {} },
+      }),
+      "archer",
+    );
+    return { store, holder };
+  }
+
+  it("R-23.1: equip puts the item in its slot, unequip returns it, and the profile is re-read", async () => {
+    const { store, holder } = rig();
+    await store.getState().equip(3);
+    expect(holder.doc.inventory.equipped.archer.gloves).toBe(3);
+    expect(store.getState().profile.inventory.equipped["archer"]?.["gloves"]).toBe(3);
+    expect(store.getState().done).toMatchObject({ kind: "equipped" });
+    await store.getState().unequip("gloves");
+    expect(holder.doc.inventory.equipped.archer.gloves).toBeUndefined();
+    expect(store.getState().done).toMatchObject({ kind: "unequipped" });
+  });
+
+  it("R-23.6: upgrade spends the cost and raises the level; a shortfall is a refusal that changes nothing", async () => {
+    const { store, holder } = rig();
+    await store.getState().upgrade(3);
+    const step = upgradeCost("common", 0)!;
+    expect(holder.doc.inventory.items.find((i) => i.uid === 3)?.upgradeLevel).toBe(1);
+    expect(holder.doc.inventory.materials.ember_shard).toBe(100 - step.ember_shard);
+    expect(store.getState().done).toMatchObject({ kind: "upgraded", level: 1 });
+    const poor = rig({ gold: 0 });
+    const before = JSON.stringify(poor.holder.doc);
+    await poor.store.getState().upgrade(3);
+    expect(poor.store.getState().refusal).toBe("INSUFFICIENT_GOLD");
+    expect(JSON.stringify(poor.holder.doc)).toBe(before);
+  });
+
+  it("R-23.20: reroll replaces the picked affix, spends the cost and reports from → to", async () => {
+    const { store, holder } = rig();
+    store.getState().selectItem(1);
+    store.getState().selectAffix(0);
+    await store.getState().reroll(1);
+    const item = holder.doc.inventory.items.find((i) => i.uid === 1)!;
+    expect(item.rerolls).toBe(1);
+    expect(holder.doc.inventory.materials.ember_shard).toBe(100 - REROLL_SHARDS);
+    const done = store.getState().done;
+    expect(done).toMatchObject({ kind: "rerolled", from: "fierce", to: item.affixes[0]!.affixId });
+    expect(armoryDoneText(done!, "en-US")).toContain("Rerolled Fierce into");
+  });
+
+  it("R-23.7: salvage removes the item, banks the refund and clears the selection", async () => {
+    const { store, holder } = rig();
+    store.getState().selectItem(3);
+    await store.getState().salvage(3);
+    expect(holder.doc.inventory.items.some((i) => i.uid === 3)).toBe(false);
+    expect(store.getState().selectedUid).toBeNull();
+    expect(store.getState().done).toMatchObject({ kind: "salvaged" });
+    expect(holder.doc.inventory.materials.ember_shard).toBe(102);
+  });
+
+  it("R-18.15: every action is refused while a run is live, and a failed write reports WRITE_FAILED", async () => {
+    const live = rig({ live: true });
+    await live.store.getState().upgrade(3);
+    expect(live.store.getState().refusal).toBe("RUN_LIVE");
+    const failing = rig({ failWrite: true });
+    await failing.store.getState().upgrade(3);
+    expect(failing.store.getState().refusal).toBe("WRITE_FAILED");
+    expect(failing.holder.doc.inventory.items.find((i) => i.uid === 3)?.upgradeLevel).toBe(0);
+  });
+
+  it("R-23.1: selecting a class clears the item selection", () => {
+    const { store } = rig();
+    store.getState().selectItem(3);
+    store.getState().selectClass("mage");
+    expect(store.getState().classId).toBe("mage");
+    expect(store.getState().selectedUid).toBeNull();
+    store.getState().selectClass("nobody");
+    expect(store.getState().classId).toBe("mage");
+  });
+});
+
+describe("copy (UI v2 F9)", () => {
+  it("R-23.2: the zh-Hant-TW catalog covers every Armory key", () => {
+    for (const locale of ["zh-Hant-TW"] as Locale[]) {
+      expect(missingKeys(ARMORY_CATALOG, locale)).toEqual([]);
+    }
+  });
+
+  it("R-23.4: a zh-Hant card names the item, affix word and stat in Chinese", () => {
+    const card = buildArmoryView(state({ selectedUid: 1 }), "zh-Hant-TW").card!;
+    expect(card.name).toBe("風弦長弓");
+    expect(card.lines[1]).toMatchObject({ word: "兇猛", label: "傷害" });
+    expect(card.rarityWord).toBe("稀有");
+  });
+});

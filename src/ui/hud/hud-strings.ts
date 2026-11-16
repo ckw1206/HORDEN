@@ -20,6 +20,10 @@ const EN = {
   time: "Time",
   /** H8: the run-currency label, the Essence banked this run (`08` §6.2). */
   essence: "Essence",
+  /** Loot toast words (`08` §9.3, §16.4). */
+  lootGear: "{rarity} gear",
+  lootMaterial: "+{amount} {name}",
+  lootLabel: "Loot",
   /** The round indicator label; the index follows it (`R-19.1`). */
   round: "Round",
   /** H9/H10: the boss bar label and phase readout (`08` §6.6). */
@@ -60,6 +64,9 @@ export const HUD_CATALOG = defineCatalog(EN, {
   xpMax: "MAX",
   time: "時間",
   essence: "精華",
+  lootGear: "{rarity}裝備",
+  lootMaterial: "+{amount} {name}",
+  lootLabel: "戰利品",
   round: "回合",
   boss: "頭目",
   phase: "階段",

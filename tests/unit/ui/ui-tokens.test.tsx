@@ -21,6 +21,15 @@ describe("run UI colour tokens — 09 §10.8", () => {
     }
   });
 
+  it("R-24.7: the gold and rarity properties are the rule's tokens: gold.medium and drop.common … drop.ultimate", () => {
+    const css = buildUiCustomProperties();
+    expect(css).toContain("--hz-coin:#ffc83d");
+    expect(css).toContain("--hz-rarity-common:#e8e4da");
+    expect(css).toContain("--hz-rarity-rare:#4da3ff");
+    expect(css).toContain("--hz-rarity-epic:#b45cff");
+    expect(css).toContain("--hz-rarity-ultimate:#ffb21e");
+  });
+
   it("carries no hex colour literal outside the generated properties", () => {
     const withoutProperties = RUN_UI_CSS.replace(buildUiCustomProperties(), "");
     expect(withoutProperties).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

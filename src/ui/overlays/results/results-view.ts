@@ -13,7 +13,19 @@ import type { RunResultSummary, RunSummaryOutcome } from "@/core/contracts";
 import { formatRunTimer } from "../../hud";
 import type { BuildPick } from "../../store";
 import { localizeUpgradeCopy, type UpgradeCopyResolver } from "../level-up/upgrade-copy";
-import { formatNumber, monogram, type Locale } from "../../root/kit";
+import { baseItemById } from "@/content/gear";
+import type { GearRarity } from "@/content/keys";
+import {
+  fill as fillTemplate,
+  formatNumber,
+  gearAmountsText,
+  gearRarityWord,
+  gearStrings,
+  monogram,
+  pickLocalized,
+  type GearAmounts,
+  type Locale,
+} from "../../root/kit";
 import { fill, MODE_KEYS, OUTCOME_KEYS, overlayStrings } from "../overlay-strings";
 import {
   ESSENCE_SOURCE_KEYS,
@@ -46,6 +58,115 @@ export interface ResultsPick {
   readonly name: string;
 }
 
+/** One collected item of the Loot panel: the name, the rarity colour key and the rarity word. */
+export interface ResultsLootItem {
+  readonly id: string;
+  readonly name: string;
+  readonly rarity: GearRarity;
+  readonly rarityWord: string;
+}
+
+/** The Loot panel's collected figures (`08` §16.4, `R-23.14`), from the run's ledger. */
+export interface ResultsLootView {
+  readonly gold: string;
+  readonly items: readonly ResultsLootItem[];
+  /** The materials as "3 Ember Shards, 1 Aether Cores", or `null` when none were collected. */
+  readonly materials: string | null;
+  /** True when the run collected anything: the unbanked notice only matters then. */
+  readonly any: boolean;
+}
+
+/**
+ * What the settle credit did with the loot (`R-23.8`, `R-23.17`), as the save service reports
+ * it; `app/run` hands it over once the loot is banked. Declared here as the fields the panel
+ * reads, so the report is assignable with no mapping.
+ */
+export interface ResultsLootSettle {
+  /** Items the inventory cap salvaged at once, each with its return (`R-23.8`). */
+  readonly salvaged: readonly {
+    readonly item: { readonly baseId: string; readonly rarity: GearRarity };
+    readonly refund: GearAmounts;
+  }[];
+  /** Gold past `GOLD_BALANCE_MAX` that was discarded (`R-23.17`). */
+  readonly goldDiscarded: number;
+  /** Materials past `MATERIAL_STACK_MAX` that were discarded (`R-23.8`). */
+  readonly materialsDiscarded: { readonly ember_shard: number; readonly aether_core: number };
+}
+
+/** The Loot panel's collected figures, or `null` for a summary that carries no ledger. */
+export function buildLootView(
+  summary: RunResultSummary,
+  locale: Locale = "en-US",
+): ResultsLootView | null {
+  const ledger = summary.loot;
+  if (ledger === undefined) return null;
+  const items = ledger.items.map((drop, index) => {
+    const base = baseItemById(drop.baseId);
+    return {
+      id: `${index}`,
+      name:
+        base === undefined ? drop.baseId : pickLocalized(locale, base.displayName, base.nameZhHant),
+      rarity: drop.rarity,
+      rarityWord: gearRarityWord(drop.rarity, locale),
+    };
+  });
+  const materials = gearAmountsText(
+    { ember_shard: ledger.emberShards, aether_core: ledger.aetherCores, gold: 0 },
+    locale,
+  );
+  return {
+    gold: formatNumber(ledger.gold, locale),
+    items,
+    materials: ledger.emberShards > 0 || ledger.aetherCores > 0 ? materials : null,
+    any: ledger.gold > 0 || ledger.emberShards > 0 || ledger.aetherCores > 0 || items.length > 0,
+  };
+}
+
+/** The settle's own lines: gold and materials discarded at a cap, then each overflow salvage. */
+export function buildLootSettleLines(
+  settle: ResultsLootSettle,
+  locale: Locale = "en-US",
+): readonly ResultsRow[] {
+  const t = resultsStrings(locale);
+  const gear = gearStrings(locale);
+  const rows: ResultsRow[] = [];
+  if (settle.goldDiscarded > 0) {
+    rows.push({
+      id: "loot-discarded-gold",
+      label: "",
+      value: fillTemplate(t.lootDiscardedGold, {
+        amount: formatNumber(settle.goldDiscarded, locale),
+      }),
+    });
+  }
+  const materials = [
+    ["ember_shard", gear.emberShards],
+    ["aether_core", gear.aetherCores],
+  ] as const;
+  for (const [id, name] of materials) {
+    const amount = settle.materialsDiscarded[id];
+    if (amount <= 0) continue;
+    rows.push({
+      id: `loot-discarded-${id}`,
+      label: "",
+      value: fillTemplate(t.lootDiscardedMaterial, { amount: formatNumber(amount, locale), name }),
+    });
+  }
+  settle.salvaged.forEach((entry, index) => {
+    const base = baseItemById(entry.item.baseId);
+    const name =
+      base === undefined
+        ? entry.item.baseId
+        : pickLocalized(locale, base.displayName, base.nameZhHant);
+    rows.push({
+      id: `loot-salvaged-${index}`,
+      label: "",
+      value: fillTemplate(t.lootSalvaged, { name, refund: gearAmountsText(entry.refund, locale) }),
+    });
+  });
+  return rows;
+}
+
 /** How many recap marks show before the rest fold into "+N" (UI v2 §5.7). */
 export const RECAP_SHOWN = 5;
 
@@ -74,6 +195,8 @@ export interface ResultsView {
   readonly recapMore: number;
   /** Seed, mode and content version, for reproducibility (`R-16.8`). */
   readonly identity: readonly ResultsRow[];
+  /** The Loot panel's collected figures; `null` when the summary carries no loot ledger. */
+  readonly loot: ResultsLootView | null;
   /** The collapsed zero-source line, or `null` when every source earned something. */
   readonly essenceZeroLabel: string | null;
   readonly locale: Locale;
@@ -122,6 +245,7 @@ export function buildResultsView(
       recap: [],
       recapMore: 0,
       identity: [],
+      loot: null,
       essenceZeroLabel: null,
       locale,
       strings: t,
@@ -216,6 +340,7 @@ export function buildResultsView(
         value: summary.contentVersion,
       },
     ],
+    loot: buildLootView(summary, locale),
     essenceZeroLabel:
       essenceZeroCount === 0
         ? null

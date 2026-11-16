@@ -10,7 +10,7 @@
 
 import type { Rarity, RunMode, UpgradeCategory } from "@/core/content-enums";
 import type { RunSummaryOutcome } from "@/core/contracts";
-import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
+import { defineCatalog, fill, resolveStrings, type Locale, type Strings } from "../root/kit";
 
 export const OVERLAY_CATALOG = defineCatalog(
   {
@@ -85,12 +85,8 @@ export function overlayStrings(locale: Locale): OverlayStrings {
   return resolveStrings(OVERLAY_CATALOG, locale);
 }
 
-/** Replace each `{name}` in `template` with `values[name]`. */
-export function fill(template: string, values: Readonly<Record<string, string | number>>): string {
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in values ? String(values[name]) : match,
-  );
-}
+/** Replace each `{name}` in `template` with `values[name]` (the kit's). */
+export { fill };
 
 /** `08` §7.2: a rarity is a label word plus a shape glyph, never colour alone (UI v2 C7). */
 export const RARITY_GLYPHS: Readonly<Record<Rarity, string>> = {

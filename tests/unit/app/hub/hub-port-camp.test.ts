@@ -1,0 +1,171 @@
+/**
+ * `app/hub/hub-port` — the profile's gold and inventory and the four camp operations
+ * (`12` §16.4). Rules: R-23.17 (gold balance), R-23.8 (inventory, materials), R-23.1 (equip,
+ * unequip), R-23.6 (upgrade), R-23.7 (salvage), R-23.20 (reroll), R-18.15 (hub-only).
+ */
+
+import { describe, expect, it, vi } from "vitest";
+import { createHubPort, toProfileReadModel, type HubPortSave } from "@/app/hub";
+import type { ProfileReadModel } from "@/core/contracts";
+import type { ProfileDoc } from "@/services/save";
+import { gearDoc, itemRecord, sampleItems } from "../../ui/gear-profile";
+import { createCampSeam } from "./camp-seam";
+
+function rig(doc: ProfileDoc, options: { live?: boolean; failWrite?: boolean } = {}) {
+  const held = { doc };
+  const seam = createCampSeam(
+    () => held.doc,
+    (next) => {
+      held.doc = next;
+    },
+    { failWrite: () => options.failWrite === true },
+  );
+  const save: HubPortSave = {
+    load: () => Promise.reject(new Error("unused")),
+    peekProfile: () => held.doc,
+    purchase: () => Promise.reject(new Error("unused")),
+    ...seam,
+  };
+  const changed = vi.fn<(profile: ProfileReadModel) => void>();
+  const port = createHubPort({
+    save,
+    settings: { read: vi.fn(), write: vi.fn() },
+    isRunLive: () => options.live === true,
+    onProfileChanged: changed,
+  });
+  return { port, held, seam, changed };
+}
+
+const EQUIPPED = { archer: { weapon: 1 }, mage: {}, warrior: {} } as const;
+
+describe("profile read model (R-23.17, R-23.8)", () => {
+  it("R-23.17: carries the gold balance, and R-23.8 the materials", () => {
+    const model = toProfileReadModel(gearDoc([], { gold: 4321, shards: 12, cores: 3 }));
+    expect(model.goldBalance).toBe(4321);
+    expect(model.inventory).toMatchObject({ emberShards: 12, aetherCores: 3, items: [] });
+  });
+
+  it("R-23.1: lists items by ascending uid with the equipped set per class", () => {
+    const items = sampleItems().reverse();
+    const model = toProfileReadModel(gearDoc(items, { equipped: EQUIPPED }));
+    expect(model.inventory.items.map((item) => item.uid)).toEqual([1, 2, 3, 4]);
+    expect(model.inventory.equipped["archer"]).toEqual({ weapon: 1 });
+    expect(model.inventory.equipped["mage"]).toEqual({});
+    expect(model.inventory.items[0]).toMatchObject({
+      baseId: "windthread_longbow",
+      rarity: "rare",
+    });
+  });
+
+  it("R-23.8: never shows a quarantined item", () => {
+    const doc = gearDoc([itemRecord(1)]);
+    doc.inventory.quarantined.push(itemRecord(9, { baseId: "retired_base" }));
+    expect(toProfileReadModel(doc).inventory.items.map((item) => item.uid)).toEqual([1]);
+  });
+
+  it("R-23.17: readProfile returns the cached document's gold and inventory", async () => {
+    const r = rig(gearDoc(sampleItems(), { gold: 77 }));
+    const model = await r.port.readProfile();
+    expect(model.goldBalance).toBe(77);
+    expect(model.inventory.items).toHaveLength(4);
+  });
+});
+
+describe("camp operations commit and re-publish the profile", () => {
+  it("R-23.1: equipItem equips, and a null uid unequips the slot", async () => {
+    const r = rig(gearDoc(sampleItems(), { equipped: EQUIPPED }));
+    expect(await r.port.equipItem("archer", "gloves", 3)).toEqual({ ok: true });
+    expect(r.held.doc.inventory.equipped.archer.gloves).toBe(3);
+    expect(r.changed).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        inventory: expect.objectContaining({
+          equipped: expect.objectContaining({ archer: { weapon: 1, gloves: 3 } }),
+        }),
+      }),
+    );
+    expect(await r.port.equipItem("archer", "gloves", null)).toEqual({ ok: true });
+    expect(r.held.doc.inventory.equipped.archer.gloves).toBeUndefined();
+    expect(r.changed).toHaveBeenCalledTimes(2);
+  });
+
+  it("R-23.6: upgradeItem spends and publishes the new gold and level", async () => {
+    const r = rig(gearDoc(sampleItems(), { gold: 1000, shards: 100 }));
+    expect(await r.port.upgradeItem(3)).toEqual({ ok: true });
+    const published = r.changed.mock.calls[0]![0];
+    expect(published.goldBalance).toBeLessThan(1000);
+    expect(published.inventory.items.find((item) => item.uid === 3)?.upgradeLevel).toBe(1);
+  });
+
+  it("R-23.20: rerollAffix replaces the affix and counts the reroll", async () => {
+    const r = rig(gearDoc(sampleItems(), { gold: 1000, shards: 100 }));
+    expect(await r.port.rerollAffix(1, 0)).toEqual({ ok: true });
+    expect(r.changed.mock.calls[0]![0].inventory.items.find((i) => i.uid === 1)?.rerolls).toBe(1);
+  });
+
+  it("R-23.7: salvageItem removes the item and credits the refund", async () => {
+    const r = rig(gearDoc(sampleItems(), { shards: 1 }));
+    expect(await r.port.salvageItem(3)).toEqual({ ok: true });
+    const published = r.changed.mock.calls[0]![0];
+    expect(published.inventory.items.map((i) => i.uid)).not.toContain(3);
+    expect(published.inventory.emberShards).toBeGreaterThan(1);
+  });
+});
+
+describe("refusals change nothing (R-23.1, R-23.6, R-23.7)", () => {
+  it("R-18.15: every operation is refused with RUN_LIVE before reaching the save", async () => {
+    const r = rig(gearDoc(sampleItems(), { gold: 1000, shards: 100 }), { live: true });
+    expect(await r.port.equipItem("archer", "gloves", 3)).toEqual({
+      ok: false,
+      reason: "RUN_LIVE",
+    });
+    expect(await r.port.equipItem("archer", "gloves", null)).toEqual({
+      ok: false,
+      reason: "RUN_LIVE",
+    });
+    expect(await r.port.upgradeItem(3)).toEqual({ ok: false, reason: "RUN_LIVE" });
+    expect(await r.port.rerollAffix(1, 0)).toEqual({ ok: false, reason: "RUN_LIVE" });
+    expect(await r.port.salvageItem(3)).toEqual({ ok: false, reason: "RUN_LIVE" });
+    expect(r.seam.calls).toBe(0);
+    expect(r.changed).not.toHaveBeenCalled();
+  });
+
+  it("R-23.6: a rejected write is WRITE_FAILED and publishes nothing", async () => {
+    const r = rig(gearDoc(sampleItems(), { gold: 1000, shards: 100 }), { failWrite: true });
+    expect(await r.port.upgradeItem(3)).toEqual({ ok: false, reason: "WRITE_FAILED" });
+    expect(r.changed).not.toHaveBeenCalled();
+    expect(r.held.doc.inventory.items.find((i) => i.uid === 3)?.upgradeLevel).toBe(0);
+  });
+
+  it("R-23.6: names gold, materials and the maximum level apart", async () => {
+    const noGold = rig(gearDoc(sampleItems(), { gold: 0, shards: 100 }));
+    expect(await noGold.port.upgradeItem(3)).toEqual({ ok: false, reason: "INSUFFICIENT_GOLD" });
+    const noShards = rig(gearDoc(sampleItems(), { gold: 1000, shards: 0 }));
+    expect(await noShards.port.upgradeItem(3)).toEqual({
+      ok: false,
+      reason: "INSUFFICIENT_MATERIALS",
+    });
+    const maxed = rig(gearDoc([itemRecord(3, { upgradeLevel: 4 })], { gold: 9999, shards: 999 }));
+    expect(await maxed.port.upgradeItem(3)).toEqual({ ok: false, reason: "MAX_LEVEL" });
+    expect(noGold.changed).not.toHaveBeenCalled();
+  });
+
+  it("R-23.7: an equipped item cannot be salvaged; an unknown uid is NOT_FOUND", async () => {
+    const r = rig(gearDoc(sampleItems(), { equipped: EQUIPPED }));
+    expect(await r.port.salvageItem(1)).toEqual({ ok: false, reason: "NOT_ALLOWED" });
+    expect(await r.port.salvageItem(99)).toEqual({ ok: false, reason: "NOT_FOUND" });
+    expect(await r.port.upgradeItem(99)).toEqual({ ok: false, reason: "NOT_FOUND" });
+  });
+
+  it("R-23.1: another class's item is NOT_ALLOWED, and an empty slot is NOT_FOUND", async () => {
+    const r = rig(gearDoc(sampleItems(), { equipped: EQUIPPED }));
+    expect(await r.port.equipItem("archer", "weapon", 2)).toEqual({
+      ok: false,
+      reason: "NOT_ALLOWED",
+    });
+    expect(await r.port.equipItem("archer", "hat", null)).toEqual({
+      ok: false,
+      reason: "NOT_FOUND",
+    });
+    expect(r.changed).not.toHaveBeenCalled();
+  });
+});

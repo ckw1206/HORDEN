@@ -5,8 +5,8 @@
  * creature, a screen that is not Camp) refuses and changes nothing, so a control cannot
  * bypass the rule by being enabled by mistake.
  *
- * The screens are the pre-route pair (`start`, `boot`), the five hub tabs (Camp is N1 and
- * merges the former N2 and N3; Collection, Laboratory, Statistics and Settings are N4–N7) and
+ * The screens are the pre-route pair (`start`, `boot`), the six hub tabs (Camp is N1 and
+ * merges the former N2 and N3; Collection, Laboratory, Armory, Statistics and Settings) and
  * `run`, the node the app owns (N8). The tabs have no history: every tab reaches every other
  * one, and Esc on a tab other than Camp returns to Camp (`08` §2.2). The profile read model the
  * tabs draw lives here and is refreshed after a purchase and after a run, so the next run starts
@@ -20,7 +20,14 @@ import type { RunMode } from "@/core/content-enums";
 import type { ProfileReadModel, RunDifficulty, RunSetup } from "@/core/contracts";
 
 /** The hub's tabs, in top-bar order (`08` §4.1); `Q`/`E` cycle in this order (UI v2 §6). */
-export const HUB_TABS = ["camp", "collection", "laboratory", "statistics", "settings"] as const;
+export const HUB_TABS = [
+  "camp",
+  "collection",
+  "laboratory",
+  "armory",
+  "statistics",
+  "settings",
+] as const;
 
 /** One hub tab (`08` §3.1 `HubScreen`). */
 export type HubTab = (typeof HUB_TABS)[number];
@@ -35,12 +42,13 @@ export const BACK_TARGET: Readonly<Record<ShellScreen, ShellScreen | null>> = {
   camp: null,
   collection: "camp",
   laboratory: "camp",
+  armory: "camp",
   statistics: "camp",
   settings: "camp",
   run: null,
 };
 
-/** True for the five hub tabs. */
+/** True for the hub tabs. */
 export function isHubTab(screen: ShellScreen): screen is HubTab {
   return (HUB_TABS as readonly ShellScreen[]).includes(screen);
 }
@@ -71,6 +79,8 @@ export interface HubState {
   readonly ownedCreatureIds: readonly string[];
   /** `R-15.4` — the Essence balance shown on the top bar. */
   readonly essenceBalance: number;
+  /** `R-23.17` — the gold balance shown beside the Essence chip on every tab. */
+  readonly goldBalance: number;
   /**
    * The durable profile as last read (`08` §4.6): `null` until Boot reads it. The Laboratory
    * and Statistics draw from it and a run reads its meta levels once, at its start (`R-15.13`).
@@ -126,12 +136,14 @@ export function createHubStore(seed: HubSeed): HubStore {
     const withProfile = (profile: ProfileReadModel) => ({
       ownedCreatureIds: profile.ownedCreatureIds,
       essenceBalance: profile.essenceBalance,
+      goldBalance: profile.goldBalance,
       profile,
     });
     return {
       screen: "start",
       ownedCreatureIds: [],
       essenceBalance: 0,
+      goldBalance: 0,
       profile: null,
       selectedCreatureId: seed.defaultCreatureId,
       selectedMode: "classic",

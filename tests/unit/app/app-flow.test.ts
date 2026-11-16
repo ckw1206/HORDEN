@@ -34,6 +34,8 @@ import {
   type RunSurface,
 } from "@/app/run";
 import type { RunSetup } from "@/core/contracts";
+import { createCampSeam } from "./hub/camp-seam";
+import { itemRecord } from "../ui/gear-profile";
 import type { InputFrame } from "@/core/input";
 import type { RunRenderer } from "@/render/scene";
 import {
@@ -61,6 +63,10 @@ function flush(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+type SettleLoot = NonNullable<
+  Extract<Awaited<ReturnType<AppSave["settleRun"]>>, { alreadySettled: false }>["loot"]
+>;
+
 interface FakeSave extends AppSave {
   readonly profile: ProfileDoc;
   readonly rankWrites: Array<{ id: string; doc: CharacterDoc }>;
@@ -79,11 +85,15 @@ function createFakeSave(
     failSettings?: boolean;
     /** Holds the settings read until this resolves. */
     settingsGate?: Promise<void>;
+    /** What the fake settle reports as its loot credit (`R-23.14`). */
+    loot?: SettleLoot;
+    gold?: number;
   } = {},
 ): FakeSave {
   const profile = defaultProfile();
   profile.unlocks.ownedCreatureIds = [...(options.owned ?? ["emberling"])];
   profile.currency.essenceBalance = options.essence ?? 50;
+  profile.currency.goldBalance = options.gold ?? 0;
   let loaded = false;
   const save: FakeSave = {
     profile,
@@ -102,6 +112,10 @@ function createFakeSave(
       if (result.outcome === "ok") Object.assign(profile, result.doc);
       return Promise.resolve(result);
     },
+    ...createCampSeam(
+      () => profile,
+      (doc) => Object.assign(profile, doc),
+    ),
     loadSettings: () =>
       options.failSettings === true
         ? Promise.reject(new Error("settings store unavailable"))
@@ -132,6 +146,7 @@ function createFakeSave(
         runId: result.runSeed,
         essenceAdded: FAKE_BANKED,
         newBalance: profile.currency.essenceBalance,
+        ...(options.loot === undefined ? {} : { loot: options.loot }),
       });
     },
   };
@@ -348,6 +363,31 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     expect(h.controller.activeRun()).toBeNull();
     expect(h.controller.hubStore.getState().screen).toBe("camp");
     expect(h.controller.hubStore.getState().essenceBalance).toBe(50 + FAKE_BANKED);
+  });
+
+  it("R-23.8, R-23.17: Keep progress hands the settle's cap report to the results persistence", async () => {
+    const loot = {
+      added: [],
+      salvaged: [
+        {
+          item: itemRecord(9, { baseId: "wildgrip_gloves", rarity: "common" }),
+          refund: { ember_shard: 2, aether_core: 0, gold: 0 },
+        },
+      ],
+      goldDiscarded: 40,
+      materialsDiscarded: { ember_shard: 0, aether_core: 0 },
+    };
+    const h = createHarness({ save: createFakeSave({ loot }) });
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.run(3);
+    h.endRun();
+    await flush();
+    const lifecycle = h.controller.activeRun()!;
+    expect(lifecycle.persistence().loot).toBeUndefined();
+    lifecycle.bridge.keepProgress();
+    await flush();
+    expect(lifecycle.persistence().loot).toBe(loot);
   });
 
   it("quit without keeping returns the profile unchanged, and the run's rank is still written", async () => {
@@ -780,6 +820,23 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
     beginFromMenu(h);
     expect(startingMaxHealth(h)).toBeCloseTo(base * (1 + 2 * vitality.effectPerLevel), 6);
     expect(startingMaxHealth(h)).toBeGreaterThan(base);
+  });
+
+  it("R-23.17: a camp action refreshes the hub's gold chip, and is refused while a run is live (R-18.15)", async () => {
+    const h = createHarness({ save: createFakeSave({ gold: 500 }) });
+    await toCamp(h);
+    const hub = h.controller.hubStore;
+    expect(hub.getState().goldBalance).toBe(500);
+    h.save.profile.inventory.items.push(itemRecord(1));
+    h.save.profile.inventory.nextItemUid = 2;
+    h.save.profile.inventory.materials.ember_shard = 50;
+    expect(await h.controller.port.upgradeItem(1)).toEqual({ ok: true });
+    expect(hub.getState().goldBalance).toBeLessThan(500);
+    expect(hub.getState().profile?.inventory.items[0]?.upgradeLevel).toBe(1);
+    beginFromMenu(h);
+    h.run(3);
+    expect(await h.controller.port.upgradeItem(1)).toEqual({ ok: false, reason: "RUN_LIVE" });
+    expect(h.save.profile.inventory.items[0]?.upgradeLevel).toBe(1);
   });
 
   it("R-15.5: after a purchase the hub's profile shows the new level and balance without a reboot", async () => {

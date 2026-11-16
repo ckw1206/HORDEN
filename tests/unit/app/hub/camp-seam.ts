@@ -1,0 +1,50 @@
+/**
+ * A fake of the save service's camp operations (`12` §16.4) over the pure inventory functions:
+ * each one folds the held profile, commits an `ok` result to it, and can be made to reject the
+ * way a failed durable write does.
+ */
+
+import type { HubPortSave } from "@/app/hub";
+import type { ProfileDoc } from "@/services/save";
+import {
+  equipItem,
+  rerollAffix,
+  salvageItem,
+  unequipSlot,
+  upgradeItem,
+} from "@/services/save/inventory";
+
+type CampMethods = Pick<
+  HubPortSave,
+  "equipItem" | "unequipSlot" | "upgradeItem" | "rerollAffix" | "salvageItem"
+>;
+
+export interface CampSeam extends CampMethods {
+  /** How many camp operations reached the seam. */
+  calls: number;
+}
+
+/** The camp methods over `profile()`; `commit` receives each committed document. */
+export function createCampSeam(
+  profile: () => ProfileDoc,
+  commit: (doc: ProfileDoc) => void,
+  options: { failWrite?: () => boolean } = {},
+): CampSeam {
+  const seam: CampSeam = {
+    calls: 0,
+    equipItem: (classId, uid) => run(() => equipItem(profile(), classId, uid)),
+    unequipSlot: (classId, slot) => run(() => unequipSlot(profile(), classId, slot)),
+    upgradeItem: (uid) => run(() => upgradeItem(profile(), uid)),
+    rerollAffix: (uid, index) => run(() => rerollAffix(profile(), uid, index)),
+    salvageItem: (uid) => run(() => salvageItem(profile(), uid)),
+  };
+  function run<T extends { ok: boolean; doc?: ProfileDoc }>(op: () => T): Promise<T> {
+    seam.calls += 1;
+    const result = op();
+    if (!result.ok) return Promise.resolve(result);
+    if (options.failWrite?.() === true) return Promise.reject(new Error("write failed"));
+    if (result.doc !== undefined) commit(result.doc);
+    return Promise.resolve(result);
+  }
+  return seam;
+}

@@ -13,9 +13,11 @@ import { createAnimator, type AnimProfile } from "@/render/models";
 import { VISUALS, applyEnemyScale } from "@/render/scene";
 import { CampView } from "@/ui/hub";
 import { createHubStore } from "@/ui/store/hub-store";
+import { GEAR_PROFILE_FIELDS } from "../ui/fixtures";
 
 const PROFILE: ProfileReadModel = {
   essenceBalance: 0,
+  ...GEAR_PROFILE_FIELDS,
   ownedCreatureIds: ["emberling"],
   bestRunScore: 0,
   metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },

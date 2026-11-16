@@ -31,6 +31,13 @@ export const RESULTS_CSS = `
 .hz-ledger-zero{opacity:.6}
 .hz-ledger-total{border-bottom:0;border-top:3px solid var(--hz-ink);font-weight:800}
 .hz-results-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-family:var(--hz-font-flavour);font-style:italic;text-decoration:underline}
+.hz-results-loot-items,.hz-results-loot-notes{display:flex;flex-direction:column;gap:var(--hz-space-1);margin:0;padding:0;list-style:none}
+.hz-results-loot-item{display:flex;align-items:center;gap:var(--hz-space-2);padding:2px var(--hz-space-2);border-left:10px solid var(--hz-ink)}
+.hz-results-loot-item[data-rarity="common"]{border-left-color:var(--hz-rarity-common)}
+.hz-results-loot-item[data-rarity="rare"]{border-left-color:var(--hz-rarity-rare)}
+.hz-results-loot-item[data-rarity="epic"]{border-left-color:var(--hz-rarity-epic)}
+.hz-results-loot-item[data-rarity="ultimate"]{border-left-color:var(--hz-rarity-ultimate)}
+.hz-results-window .hz-coin,.hz-results .hz-coin{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--hz-coin);border:2px solid var(--hz-ink)}
 .hz-results-none{margin:0;font-family:var(--hz-font-flavour);font-style:italic}
 .hz-results-cards{display:flex;flex-direction:column;gap:var(--hz-space-2);margin:0;padding:0;list-style:none}
 .hz-results-card{display:flex;justify-content:space-between;align-items:center;gap:var(--hz-space-2);padding:var(--hz-space-2);background:var(--hz-gold-pale);border:3px solid var(--hz-ink)}

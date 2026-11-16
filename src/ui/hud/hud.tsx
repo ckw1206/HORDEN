@@ -7,6 +7,7 @@
  * no element is focusable (`08` §10.7).
  */
 
+import { gearStrings } from "../root/kit";
 import { useShallow } from "zustand/react/shallow";
 import type { ReactNode } from "react";
 import {
@@ -19,6 +20,7 @@ import {
 import { HUD_STRINGS } from "./hud-strings";
 import { useHudLocale, useHudStrings } from "./hud-context";
 import { ConnectedAbilityBar, ConnectedUltimate } from "./ability-bar";
+import { ConnectedLootToasts } from "./loot-toasts";
 import { ConnectedEventBanner, ConnectedRoundIndicator } from "./event-banner";
 import { buildHudView, type HudView } from "./hud-view";
 import {
@@ -37,6 +39,8 @@ export interface HudSlots {
   /** Drawn under the boss bar, so the two never overlap (`08` §6.5). */
   readonly banner?: ReactNode;
   readonly portal?: ReactNode;
+  /** The loot toasts (`08` §16.4). */
+  readonly loot?: ReactNode;
   readonly statuses?: ReactNode;
   readonly dash?: ReactNode;
   readonly abilities?: ReactNode;
@@ -63,12 +67,17 @@ export function HudBars({
         <div className="hz-essence" data-testid="hud-essence">
           <span className="hz-label">{strings.essence}</span> {view.essenceText}
         </div>
+        <div className="hz-gold-run" data-testid="hud-gold">
+          <span className="hz-coin" aria-hidden="true" />
+          <span className="hz-label">{gearStrings(locale).gold}</span> {view.goldText}
+        </div>
         {slots.round}
       </div>
       <div className="hz-hud-top-centre">
         {slots.boss}
         {slots.banner}
       </div>
+      {slots.loot}
       <div className="hz-dock hz-hud-window" data-testid="hud-dock">
         {slots.portal}
         <div className="hz-xp" data-testid="hud-xp">
@@ -156,6 +165,7 @@ export function ConnectedHud() {
         round: <ConnectedRoundIndicator />,
         boss: <ConnectedBossBar />,
         banner: <ConnectedEventBanner />,
+        loot: <ConnectedLootToasts />,
         portal: <ConnectedPortalPrompt />,
         statuses: <ConnectedStatusChips />,
         dash: <ConnectedDashPips />,

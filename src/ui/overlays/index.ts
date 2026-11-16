@@ -38,7 +38,15 @@ export { CONTROL_BINDINGS, ControlsList, SettingsOverlay } from "./settings";
 export { createResultsActions } from "./results/results-actions";
 export type { ResultsActions } from "./results/results-actions";
 export { buildResultsView } from "./results/results-view";
-export type { ResultsRow, ResultsUnlock, ResultsView } from "./results/results-view";
+export { buildLootSettleLines, buildLootView } from "./results/results-view";
+export type {
+  ResultsLootItem,
+  ResultsLootSettle,
+  ResultsLootView,
+  ResultsRow,
+  ResultsUnlock,
+  ResultsView,
+} from "./results/results-view";
 export {
   CATEGORY_KEYS,
   fill,

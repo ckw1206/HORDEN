@@ -5,6 +5,7 @@
  * real handler props. A disabled control is unreachable by keyboard, so the driver refuses
  * to activate one.
  */
+import { GEAR_PROFILE_FIELDS } from "./fixtures";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement, ReactNode } from "react";
@@ -23,6 +24,7 @@ import {
   STATISTICS_CSS,
   SettingsScreen,
   UpgradeLaboratory,
+  Armory,
 } from "@/ui/hub";
 import { CONTENT_VERSION } from "@/content/registry";
 import { LocaleMenu, missingKeys, WINDOW_CSS } from "@/ui/root/kit";
@@ -49,6 +51,7 @@ const OPAQUE: readonly unknown[] = [
   LocaleMenu,
   SettingsScreen,
   UpgradeLaboratory,
+  Armory,
 ];
 
 function expand(node: ReactNode, out: El[] = []): El[] {
@@ -90,6 +93,7 @@ const SETTINGS: SettingsModel = {
 
 const OWNED: ProfileReadModel = {
   essenceBalance: 120,
+  ...GEAR_PROFILE_FIELDS,
   ownedCreatureIds: ["emberling", "aquafin"],
   bestRunScore: 0,
   metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
@@ -124,6 +128,10 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     readSettings: () => settingsStore.getState().settings,
     writeSettings: vi.fn(),
     purchaseUpgrade: vi.fn(() => Promise.resolve({ ok: true as const })),
+    equipItem: vi.fn(() => Promise.resolve({ ok: true as const })),
+    upgradeItem: vi.fn(() => Promise.resolve({ ok: true as const })),
+    rerollAffix: vi.fn(() => Promise.resolve({ ok: true as const })),
+    salvageItem: vi.fn(() => Promise.resolve({ ok: true as const })),
   };
   const onBeginRun = vi.fn<(setup: RunSetup) => void>();
   const load = vi.fn<() => Promise<void>>(loadContent ?? (() => Promise.resolve()));
@@ -295,6 +303,35 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
     }
     activate(r.byId("tab-laboratory"));
     expect(r.store.getState().screen).toBe("laboratory");
+    activate(r.byId("tab-camp"));
+    expect(r.store.getState().screen).toBe("camp");
+  });
+
+  it("R-23.17: the gold chip sits beside the Essence chip on every hub tab and follows a refresh", async () => {
+    const r = rig({ ...OWNED, goldBalance: 12_345 });
+    await toCamp(r);
+    for (const tab of HUB_TABS) {
+      r.store.getState().setScreen(tab);
+      expect(textOf(r.byId("hub-gold"))).toContain("12,345");
+      expect(textOf(r.byId("hub-essence"))).toContain("120");
+    }
+    r.store.getState().profileRefreshed({ ...OWNED, goldBalance: 99 });
+    expect(textOf(r.byId("hub-gold"))).toContain("99");
+    expect(textOf(r.byId("hub-gold"))).not.toContain("12,345");
+  });
+
+  it("mounts the Armory on the hub's profile and port, opened on the highlighted creature's class (08 §16.2)", async () => {
+    const r = rig();
+    await toCamp(r);
+    r.store.getState().selectCreature("emberling");
+    r.store.getState().setScreen("armory");
+    const armory = r.screen().find((el) => el.type === Armory);
+    expect(armory?.props["port"]).toBe(r.port);
+    expect(armory?.props["classId"]).toBe(
+      CHARACTER_DEFS.find((d) => d.id === "emberling")?.classId,
+    );
+    r.store.getState().setScreen("camp");
+    r.store.getState().setScreen("armory");
     activate(r.byId("tab-camp"));
     expect(r.store.getState().screen).toBe("camp");
   });

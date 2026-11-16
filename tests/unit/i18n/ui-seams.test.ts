@@ -54,6 +54,7 @@ const tally: RunTallySnapshot = {
   frozen: false,
   statuses: [],
   runSeed: null,
+  lootFeed: [],
 };
 
 type LevelUpBuild = NonNullable<Parameters<typeof buildLevelUpView>[2]>;

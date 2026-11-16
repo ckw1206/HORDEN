@@ -55,6 +55,14 @@ export const HUD_CSS = `
 
 .hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
 .hz-timer{font-family:var(--hz-font-label);font-size:var(--hz-fs-22);font-variant-numeric:tabular-nums}
+.hz-gold-run{display:flex;align-items:center;gap:6px;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
+.hz-gold-run .hz-coin{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--hz-coin);border:2px solid var(--hz-ink)}
+.hz-loot-toasts{position:absolute;right:var(--hz-safe);top:30%;display:flex;flex-direction:column;gap:var(--hz-space-1);align-items:flex-end;pointer-events:none}
+.hz-loot-toast{display:flex;align-items:center;gap:8px;padding:4px 10px;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);background:var(--hz-cream);border:3px solid var(--hz-ink);border-left-width:10px}
+.hz-loot-toast[data-rarity="common"]{border-left-color:var(--hz-rarity-common)}
+.hz-loot-toast[data-rarity="rare"]{border-left-color:var(--hz-rarity-rare)}
+.hz-loot-toast[data-rarity="epic"]{border-left-color:var(--hz-rarity-epic)}
+.hz-loot-toast[data-rarity="ultimate"]{border-left-color:var(--hz-rarity-ultimate)}
 .hz-essence,.hz-round{font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
 
 .hz-hud-top-centre{position:absolute;top:var(--hz-safe);left:50%;transform:translateX(-50%);width:42%;display:flex;flex-direction:column;align-items:center;gap:var(--hz-space-2)}

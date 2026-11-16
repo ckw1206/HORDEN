@@ -4,6 +4,7 @@
  * hook-free tree, so these tests expand it and read the real handler props; the store is
  * driven against a fake port.
  */
+import { GEAR_PROFILE_FIELDS } from "../../fixtures";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement, ReactNode } from "react";
@@ -52,6 +53,7 @@ function profile(
 ): ProfileReadModel {
   return {
     essenceBalance,
+    ...GEAR_PROFILE_FIELDS,
     ownedCreatureIds: ["sproutling"],
     bestRunScore: 0,
     metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0, ...levels },

@@ -8,6 +8,11 @@
  *   `+1` on `StatusApplied`, `-1` on `StatusExpired` (which carries no stack count), so a chip
  *   leaves when its last instance expires. A display of what the events said, never the
  *   stacking rule itself (`R-8.3`).
+ * - **Loot feed** (`08` §9.3, §16.4): the pickups the player collected, for the loot toast. A
+ *   `LootCollected` carries only the pickup's index, so each `LootDropped` is remembered by
+ *   index (and a `GoldMerged` grows its amount) until its collect names it. A gear pickup is
+ *   one entry; materials of one kind collapse into one entry per round (`RoundStarted`).
+ *   Gold feeds the HUD counter through the projection, not the toast.
  * - **Frozen at `RunEnded`**: later events change nothing, so the Results recap (F5) reads
  *   the build as it stood when the run ended.
  *
@@ -23,6 +28,7 @@
  * UI-only state: reset at each run (`Run` mount), reads nothing from `sim`.
  */
 
+import type { GearRarity } from "@/content/keys";
 import type { StatusKind, UpgradeCategory } from "@/core/content-enums";
 import type { EventKind, GameEvent } from "@/core/events";
 import type { AbilityDefId, EntityHandle, UpgradeDefId } from "@/core/ids";
@@ -45,6 +51,22 @@ export interface StatusCount {
   readonly kind: StatusKind;
   readonly stacks: number;
 }
+
+/** One collected pickup the loot toast shows (`08` §16.4). */
+export interface LootFeedEntry {
+  /** Grows on every new or updated entry, so a toast restarts when its entry changes. */
+  readonly seq: number;
+  readonly kind: "gear" | "ember_shard" | "aether_core";
+  /** The gear's rarity; `null` for a material. */
+  readonly rarity: GearRarity | null;
+  /** `1` for gear; the round's collected count for a material. */
+  readonly amount: number;
+  /** The round the pickup was collected in (`0` before the first round). */
+  readonly round: number;
+}
+
+/** How many feed entries the snapshot keeps; older ones have long left the screen. */
+export const LOOT_FEED_MAX = 8;
 
 /** The status roster in `R-8.3` order: the chips' display order. */
 const STATUS_ORDER = [
@@ -73,6 +95,8 @@ export interface RunTallySnapshot {
   readonly statuses: readonly StatusCount[];
   /** The run seed the run owner started with (`R-1.2`), for the pause header's short-id. */
   readonly runSeed: number | null;
+  /** The collected pickups, oldest first, at most {@link LOOT_FEED_MAX} (`08` §16.4). */
+  readonly lootFeed: readonly LootFeedEntry[];
 }
 
 /** The reducer the run owner feeds. */
@@ -94,6 +118,7 @@ export const EMPTY_RUN_TALLY: RunTallySnapshot = {
   frozen: false,
   statuses: [],
   runSeed: null,
+  lootFeed: [],
 };
 
 interface TallyState {
@@ -111,6 +136,15 @@ interface TallyState {
   buildDirty: boolean;
   /** The status counts changed since the last snapshot. */
   statusesDirty: boolean;
+  /** Dropped pickups not yet collected, by `lootIndex`. */
+  pickups: Map<
+    number,
+    { kind: LootFeedEntry["kind"] | "gold"; rarity: GearRarity | null; amount: number }
+  >;
+  feed: LootFeedEntry[];
+  feedSeq: number;
+  feedDirty: boolean;
+  round: number;
 }
 
 function zeroStatuses(): Record<StatusKind, number> {
@@ -162,6 +196,47 @@ const HANDLERS: Handlers = {
     state.statusCounts[event.statusKind] = left > 0 ? left : 0;
     state.statusesDirty = true;
   },
+  RoundStarted(state, event) {
+    state.round = event.roundIndex;
+  },
+  LootDropped(state, event) {
+    state.pickups.set(event.lootIndex, {
+      kind: event.lootKind,
+      rarity: event.rarity,
+      amount: event.amount,
+    });
+  },
+  GoldMerged(state, event) {
+    const pickup = state.pickups.get(event.lootIndex);
+    if (pickup !== undefined) pickup.amount += event.amount;
+  },
+  LootCollected(state, event) {
+    const pickup = state.pickups.get(event.lootIndex);
+    if (pickup === undefined) return;
+    state.pickups.delete(event.lootIndex);
+    if (pickup.kind === "gold") return;
+    state.feedSeq += 1;
+    state.feedDirty = true;
+    const entry: LootFeedEntry = {
+      seq: state.feedSeq,
+      kind: pickup.kind,
+      rarity: pickup.rarity,
+      amount: pickup.kind === "gear" ? 1 : pickup.amount,
+      round: state.round,
+    };
+    if (pickup.kind !== "gear") {
+      // Materials collapse: the round's entry of this kind grows and restarts its toast.
+      for (let i = state.feed.length - 1; i >= 0; i -= 1) {
+        const earlier = state.feed[i]!;
+        if (earlier.kind === pickup.kind && earlier.round === state.round) {
+          state.feed[i] = { ...entry, amount: earlier.amount + entry.amount };
+          return;
+        }
+      }
+    }
+    state.feed.push(entry);
+    if (state.feed.length > LOOT_FEED_MAX) state.feed.shift();
+  },
   RunEnded(state) {
     state.frozen = true;
   },
@@ -182,6 +257,11 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
     dirty: false,
     buildDirty: false,
     statusesDirty: false,
+    pickups: new Map(),
+    feed: [],
+    feedSeq: 0,
+    feedDirty: false,
+    round: 0,
   };
   let cached: RunTallySnapshot = EMPTY_RUN_TALLY;
   return {
@@ -198,8 +278,10 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
       const picks = state.buildDirty ? state.picks.slice() : cached.picks;
       const evolutions = state.buildDirty ? state.evolutions.slice() : cached.evolutions;
       const statuses = state.statusesDirty ? liveStatuses(state.statusCounts) : cached.statuses;
+      const lootFeed = state.feedDirty ? state.feed.slice() : cached.lootFeed;
       state.buildDirty = false;
       state.statusesDirty = false;
+      state.feedDirty = false;
       cached = {
         picks,
         evolutions,
@@ -209,6 +291,7 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
         frozen: state.frozen,
         statuses,
         runSeed: state.runSeed,
+        lootFeed,
       };
       return cached;
     },
@@ -225,6 +308,11 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
       state.dirty = true;
       state.buildDirty = true;
       state.statusesDirty = true;
+      state.pickups.clear();
+      state.feed = [];
+      state.feedSeq = 0;
+      state.feedDirty = false;
+      state.round = 0;
       cached = EMPTY_RUN_TALLY;
     },
   };

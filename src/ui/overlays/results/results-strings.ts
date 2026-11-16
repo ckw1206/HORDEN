@@ -80,6 +80,15 @@ export const RESULTS_CATALOG = defineCatalog(
     essenceRunComplete: "Run completion",
     essenceSurvivalScore: "Survival score",
     essenceRoundEvent: "Round events",
+    /** The Loot panel (`08` §16.4). */
+    lootHeading: "Loot",
+    lootGold: "Gold collected",
+    lootItems: "Gear collected",
+    lootNoItems: "No gear collected",
+    lootMaterials: "Materials",
+    lootDiscardedGold: "Gold discarded at the cap: {amount}",
+    lootDiscardedMaterial: "{amount} {name} discarded at the cap",
+    lootSalvaged: "Inventory full — salvaged {name} into {refund}",
   },
   {
     fallbackHeadline: "冒險結束",
@@ -144,6 +153,14 @@ export const RESULTS_CATALOG = defineCatalog(
     essenceRunComplete: "完成冒險",
     essenceSurvivalScore: "生存分數",
     essenceRoundEvent: "回合事件",
+    lootHeading: "戰利品",
+    lootGold: "獲得金幣",
+    lootItems: "獲得裝備",
+    lootNoItems: "沒有獲得裝備",
+    lootMaterials: "材料",
+    lootDiscardedGold: "超出上限而捨棄的金幣：{amount}",
+    lootDiscardedMaterial: "超出上限而捨棄 {amount} {name}",
+    lootSalvaged: "背包已滿 — 已將{name}分解為 {refund}",
   },
 );
 

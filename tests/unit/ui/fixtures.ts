@@ -2,9 +2,20 @@
 
 import { vi } from "vitest";
 import type { ReactElement, ReactNode } from "react";
-import type { RunResultSummary, RunUiBridge, UiProjection } from "@/core/contracts";
+import type {
+  ProfileReadModel,
+  RunResultSummary,
+  RunUiBridge,
+  UiProjection,
+} from "@/core/contracts";
 import type { UpgradeDefId } from "@/core/ids";
 import type { UpgradeCopyResolver } from "@/ui/overlays";
+
+/** The gold and inventory fields of a profile read model with nothing owned (`R-23.1`, `R-23.17`). */
+export const GEAR_PROFILE_FIELDS = {
+  goldBalance: 0,
+  inventory: { items: [], equipped: {}, emberShards: 0, aetherCores: 0 },
+} as const satisfies Pick<ProfileReadModel, "goldBalance" | "inventory">;
 
 export function uid(slug: string): UpgradeDefId {
   return slug as UpgradeDefId;
@@ -23,6 +34,7 @@ export function projection(over: Partial<UiProjection> = {}): UiProjection {
     regionIndex: 0,
     objective: "",
     essenceRunTotal: 0,
+    goldRunTotal: 0,
     activeAbilities: [],
     ultimate: { abilityId: "ult", cooldownLeft: 0, cooldownMax: 10, ready: true },
     dash: { charges: 1, chargesMax: 1, rechargeLeft: 0, rechargeMax: 0 },

@@ -71,6 +71,13 @@ export function resolveStrings<K extends string>(catalog: Catalog<K>, locale: Lo
   return out;
 }
 
+/** Replace each `{name}` in `template` with `values[name]`; an unknown name stays as written. */
+export function fill(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in values ? String(values[name]) : match,
+  );
+}
+
 /**
  * The display text of a content record for `locale`: its localized text when the record
  * carries one, else the English text (`11` §4 (11.4.9)). English stays byte-identical.

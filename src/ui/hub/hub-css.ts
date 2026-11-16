@@ -41,6 +41,8 @@ export const HUB_CSS = `
 .hz-v2 .hz-tab-btn[aria-current="page"]{background:var(--hz-gold);border-color:var(--hz-ink)}
 .hz-v2 .hz-tab-btn:focus-visible,.hz-v2 .hz-roster-card:focus-within,.hz-v2 .hz-seg-option:focus-within{outline:3px solid var(--hz-go);outline-offset:2px}
 .hz-v2 .hz-essence{margin:0;padding:6px 12px;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);background:var(--hz-sand);border:3px solid var(--hz-ink);border-radius:0;font-variant-numeric:tabular-nums}
+.hz-v2 .hz-gold{margin:0;padding:6px 12px;display:inline-flex;align-items:center;gap:6px;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);background:var(--hz-sand);border:3px solid var(--hz-ink);border-radius:0;font-variant-numeric:tabular-nums}
+.hz-v2 .hz-coin{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--hz-coin);border:2px solid var(--hz-ink)}
 .hz-v2 .hz-tab{flex:1;display:flex;flex-direction:column;gap:var(--hz-space-4);padding:var(--hz-space-5) var(--hz-safe)}
 .hz-v2 .hz-panel{background:var(--hz-cream);border:3px solid var(--hz-ink);border-radius:0;box-shadow:var(--hz-shadow);padding:var(--hz-space-4)}
 .hz-v2 .hz-subtitle{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-20);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}

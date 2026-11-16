@@ -14,11 +14,13 @@ export const HUB_CATALOG = defineCatalog(
   {
     title: "HORDEN",
     essence: "Essence",
+    gold: "Gold",
     tabs: "Hub",
     back: "Back",
     tab_camp: "Camp",
     tab_collection: "Collection",
     tab_laboratory: "Laboratory",
+    tab_armory: "Armory",
     tab_statistics: "Statistics",
     tab_settings: "Settings",
 
@@ -56,11 +58,13 @@ export const HUB_CATALOG = defineCatalog(
   {
     title: "HORDEN",
     essence: "精華",
+    gold: "金幣",
     tabs: "營地分頁",
     back: "返回",
     tab_camp: "營地",
     tab_collection: "圖鑑",
     tab_laboratory: "研究室",
+    tab_armory: "軍械庫",
     tab_statistics: "統計",
     tab_settings: "設定",
 

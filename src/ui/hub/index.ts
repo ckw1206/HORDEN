@@ -12,6 +12,8 @@ export {
   CreatureCollectionView,
 } from "./collection";
 export type { CreatureCollectionViewProps } from "./collection";
+export { ARMORY_CSS, Armory } from "./armory";
+export type { ArmoryProps } from "./armory";
 export { LAB_CSS, UpgradeLaboratory } from "./lab";
 export type { UpgradeLaboratoryProps } from "./lab";
 export { STATISTICS_CSS, StatisticsScreen } from "./statistics";

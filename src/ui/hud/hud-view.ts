@@ -19,6 +19,8 @@ export interface HudView {
   readonly timerText: string;
   /** H8: the Essence banked so far this run, as text (`08` §6.2, `R-15.4`). */
   readonly essenceText: string;
+  /** The gold collected so far this run, as text (`08` §16.4, `R-23.14`). */
+  readonly goldText: string;
 }
 
 /** `value / max` as a percentage clamped to `[0, 100]`; `0` when `max` is not positive. */
@@ -58,5 +60,6 @@ export function buildHudView(fields: HudFields, maxLabel: string): HudView {
     xpMaxed,
     timerText: formatRunTimer(fields.runTimeS),
     essenceText: formatWhole(fields.essenceRunTotal),
+    goldText: formatWhole(fields.goldRunTotal),
   };
 }

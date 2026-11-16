@@ -4,6 +4,7 @@
 export {
   DEFAULT_LOCALE,
   defineCatalog,
+  fill,
   formatClock,
   formatNumber,
   isLocale,
@@ -16,6 +17,8 @@ export {
 } from "./i18n";
 export type { Catalog, Locale, Strings } from "./i18n";
 export { KIT_CATALOG, LANGUAGE_MENU_TITLE, LOCALE_CODES, LOCALE_ENDONYMS } from "./kit-strings";
+export { GEAR_TEXT_CATALOG, gearAmountsText, gearRarityWord, gearStrings } from "./gear-text";
+export type { GearAmounts, GearTextStrings } from "./gear-text";
 export { FONT_FACE_CSS, WINDOW_CSS } from "./window-css";
 export { Notice, scheduleDismiss, Toast, TOAST_DISMISS_MS, ToastView } from "./notice";
 export type { NoticeProps, NoticeTone, ToastProps, ToastViewProps } from "./notice";

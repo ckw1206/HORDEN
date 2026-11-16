@@ -9,9 +9,12 @@
 
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useStore } from "zustand";
+import { CLASS_DEFS } from "@/content/classes";
 import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
 import type { HubPort, RunSetup } from "@/core/contracts";
 import {
+  ARMORY_CSS,
+  Armory,
   buildCreatureCards,
   CampView,
   COLLECTION_CSS,
@@ -46,6 +49,9 @@ export interface ShellKeyContext {
   /** True when Ctrl, Alt or Meta is held: such a chord is unbound here and never swallowed (`08` §10.8). */
   readonly modified?: boolean;
 }
+
+/** The Armory's class when no creature is highlighted (`R-20.1`'s first class). */
+const DEFAULT_ARMORY_CLASS = CLASS_DEFS[0]?.id ?? "archer";
 
 const NO_CONTEXT: ShellKeyContext = { creatureIds: [], inField: false };
 
@@ -151,6 +157,7 @@ export function HubScreens({
       <TopBar
         active={tab}
         essenceBalance={state.essenceBalance}
+        goldBalance={state.goldBalance}
         onTab={state.setScreen}
         locale={locale}
         onLocale={onLocale}
@@ -185,6 +192,18 @@ export function HubScreens({
         <UpgradeLaboratory
           port={port}
           profile={state.profile}
+          locale={locale}
+          onProfileChange={state.profileRefreshed}
+        />
+      ) : null}
+      {tab === "armory" && state.profile !== null ? (
+        <Armory
+          port={port}
+          profile={state.profile}
+          classId={
+            characters.find((def) => def.id === state.selectedCreatureId)?.classId ??
+            DEFAULT_ARMORY_CLASS
+          }
           locale={locale}
           onProfileChange={state.profileRefreshed}
         />
@@ -250,7 +269,14 @@ export function HubShell(props: HubShellProps) {
       }}
     >
       <style>
-        {RUN_UI_CSS + WINDOW_CSS + HUB_CSS + START_CSS + COLLECTION_CSS + LAB_CSS + STATISTICS_CSS}
+        {RUN_UI_CSS +
+          WINDOW_CSS +
+          HUB_CSS +
+          START_CSS +
+          COLLECTION_CSS +
+          LAB_CSS +
+          ARMORY_CSS +
+          STATISTICS_CSS}
       </style>
       <HubScreens {...props} state={state} regions={regions} locale={locale} />
     </div>

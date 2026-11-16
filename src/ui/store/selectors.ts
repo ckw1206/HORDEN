@@ -9,7 +9,7 @@
 import type { RunResultSummary, UiProjection } from "@/core/contracts";
 import { eventBannerVisible } from "./event-banner";
 import type { RunUiState } from "./run-ui-store";
-import type { RunTallySnapshot, StatusCount } from "./run-tally";
+import type { LootFeedEntry, RunTallySnapshot, StatusCount } from "./run-tally";
 
 type Choice = NonNullable<UiProjection["choice"]>;
 
@@ -27,6 +27,8 @@ export interface HudFields {
   readonly runTimeS: number;
   /** The run ledger's Essence, as the projection mirrors it (`08` §6.2 H8, `R-15.4`). */
   readonly essenceRunTotal: number;
+  /** The run loot ledger's gold, as the projection mirrors it (`08` §16.4, `R-23.14`). */
+  readonly goldRunTotal: number;
 }
 
 /** The session phase, or `null` before the first projection. */
@@ -47,6 +49,7 @@ export function selectHudView(state: RunUiState): HudFields | null {
     xpToNext: p.xpToNext,
     runTimeS: Math.floor(p.runTimeS),
     essenceRunTotal: p.essenceRunTotal,
+    goldRunTotal: p.goldRunTotal,
   };
 }
 
@@ -130,6 +133,11 @@ export function selectDash(state: RunUiState): UiProjection["dash"] | null {
 /** The F2 build and run-stat figures (`08` §8.1); frozen at `RunEnded` for the F5 recap. */
 export function selectTally(state: RunUiState): RunTallySnapshot {
   return state.tally;
+}
+
+/** The collected pickups for the loot toast (`08` §16.4); the tally's own array. */
+export function selectLootFeed(state: RunUiState): readonly LootFeedEntry[] {
+  return state.tally.lootFeed;
 }
 
 /** H13: the player's live status counts (`08` §6.2 note); the tally's own array. */

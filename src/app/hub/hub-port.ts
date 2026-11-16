@@ -2,15 +2,30 @@
  * `app/hub/hub-port` — the {@link HubPort} the hub screens hold, implemented over the save
  * service and the settings service (`08` §2.2, §5, §11). L6.
  *
- * The profile half is a read-only model of the durable profile: the Essence balance, the owned
+ * The profile half is a read-only model of the durable profile: the Essence and gold balances, the inventory, the owned
  * creature ids, the best run score, the meta levels and the statistics counters. A purchase
- * goes through `SaveService.purchase` and is refused while a run is live (`R-18.15`). It reads the save service's cache, which is the read
+ * goes through `SaveService.purchase` and is refused while a run is live (`R-18.15`). The camp inventory
+ * operations (`R-23.1`, `R-23.6`, `R-23.7`, `R-23.20`) follow the same rule. It reads the save service's cache, which is the read
  * path for the loaded profile (`12` §3.4), so a settle that has begun is already visible. The
  * settings half is the settings service itself.
  */
 
-import type { HubPort, MetaUpgradeId, ProfileReadModel, PurchaseOutcome } from "@/core/contracts";
-import type { LoadResult, ProfileDoc, PurchaseResult } from "@/services/save";
+import type {
+  CampOutcome,
+  HubPort,
+  InventoryReadModel,
+  MetaUpgradeId,
+  ProfileReadModel,
+  PurchaseOutcome,
+} from "@/core/contracts";
+import type { GearSlot } from "@/content/keys";
+import type {
+  CampRefusal,
+  CampResult,
+  LoadResult,
+  ProfileDoc,
+  PurchaseResult,
+} from "@/services/save";
 import type { SettingsService } from "@/services/settings";
 
 /** The part of `SaveService` the port reads. */
@@ -19,6 +34,12 @@ export interface HubPortSave {
   peekProfile(): ProfileDoc | null;
   /** `R-15.5` purchase over the durable profile; rejects when the write fails. */
   purchase(upgradeId: MetaUpgradeId): Promise<PurchaseResult>;
+  /** `R-23.1` — each camp operation is one atomic profile write; a refusal changes nothing, a failed write rejects. */
+  equipItem(classId: string, uid: number): Promise<CampResult>;
+  unequipSlot(classId: string, slot: GearSlot): Promise<CampResult>;
+  upgradeItem(uid: number): Promise<CampResult>;
+  rerollAffix(uid: number, affixIndex: number): Promise<CampResult>;
+  salvageItem(uid: number): Promise<CampResult>;
 }
 
 /** What the port is built from. */
@@ -31,10 +52,36 @@ export interface HubPortDeps {
   readonly onProfileChanged?: (profile: ProfileReadModel) => void;
 }
 
+/** The inventory figures of `doc` (`R-23.1`–`R-23.8`): items ascending by uid, never the quarantined ones (`12` §16.3). */
+function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
+  const inv = doc.inventory;
+  const equipped: Record<string, Record<string, number>> = {};
+  for (const [classId, slots] of Object.entries(inv.equipped)) {
+    equipped[classId] = { ...(slots as Record<string, number>) };
+  }
+  return {
+    items: inv.items
+      .map((item) => ({
+        uid: item.uid,
+        baseId: item.baseId,
+        rarity: item.rarity,
+        upgradeLevel: item.upgradeLevel,
+        affixes: item.affixes.map((affix) => ({ affixId: affix.affixId, q: affix.q })),
+        rerolls: item.rerolls,
+      }))
+      .sort((a, b) => a.uid - b.uid),
+    equipped,
+    emberShards: inv.materials.ember_shard,
+    aetherCores: inv.materials.aether_core,
+  };
+}
+
 /** The read model of `doc` (`08` §3.1, §5.1). */
 export function toProfileReadModel(doc: ProfileDoc): ProfileReadModel {
   return {
     essenceBalance: doc.currency.essenceBalance,
+    goldBalance: doc.currency.goldBalance,
+    inventory: toInventoryReadModel(doc),
     ownedCreatureIds: doc.unlocks.ownedCreatureIds.slice(),
     bestRunScore: doc.statistics.bestRunScore,
     metaLevels: { ...doc.metaUpgrades.levels },
@@ -42,8 +89,47 @@ export function toProfileReadModel(doc: ProfileDoc): ProfileReadModel {
   };
 }
 
+/** `12` §16.4 — a save refusal as the reason the Armory words. */
+const CAMP_REASON: Readonly<Record<CampRefusal, Extract<CampOutcome, { ok: false }>["reason"]>> = {
+  "unknown-class": "NOT_ALLOWED",
+  "no-such-item": "NOT_FOUND",
+  "slot-not-held": "NOT_ALLOWED",
+  "wrong-class": "NOT_ALLOWED",
+  "equipped-elsewhere": "NOT_ALLOWED",
+  "empty-slot": "NOT_FOUND",
+  "inventory-full": "NOT_ALLOWED",
+  "max-level": "MAX_LEVEL",
+  insufficient: "INSUFFICIENT_MATERIALS",
+  "bad-affix-index": "NOT_ALLOWED",
+  "no-affix-candidate": "NOT_ALLOWED",
+  "item-equipped": "NOT_ALLOWED",
+};
+
 /** Build the port over `deps`. */
 export function createHubPort(deps: HubPortDeps): HubPort {
+  /** One camp operation: refused while a run is live, a rejected write is `WRITE_FAILED`, a commit re-publishes the profile. */
+  async function camp(op: () => Promise<CampResult>): Promise<CampOutcome> {
+    if (deps.isRunLive()) return { ok: false, reason: "RUN_LIVE" };
+    let result: CampResult;
+    try {
+      result = await op();
+    } catch {
+      return { ok: false, reason: "WRITE_FAILED" };
+    }
+    if (!result.ok) {
+      // `insufficient` is gold when only gold is short, materials otherwise.
+      const goldOnly =
+        result.reason === "insufficient" &&
+        result.shortfall !== undefined &&
+        result.shortfall.gold > 0 &&
+        result.shortfall.ember_shard === 0 &&
+        result.shortfall.aether_core === 0;
+      return { ok: false, reason: goldOnly ? "INSUFFICIENT_GOLD" : CAMP_REASON[result.reason] };
+    }
+    deps.onProfileChanged?.(toProfileReadModel(result.doc));
+    return { ok: true };
+  }
+
   return {
     async readProfile(): Promise<ProfileReadModel> {
       const cached = deps.save.peekProfile();
@@ -68,5 +154,14 @@ export function createHubPort(deps: HubPortDeps): HubPort {
         reason: result.outcome === "maxed" ? "MAX_LEVEL" : "INSUFFICIENT_ESSENCE",
       };
     },
+    equipItem: (classId, slot, uid) =>
+      camp(() =>
+        uid === null
+          ? deps.save.unequipSlot(classId, slot as GearSlot)
+          : deps.save.equipItem(classId, uid),
+      ),
+    upgradeItem: (uid) => camp(() => deps.save.upgradeItem(uid)),
+    rerollAffix: (uid, affixIndex) => camp(() => deps.save.rerollAffix(uid, affixIndex)),
+    salvageItem: (uid) => camp(() => deps.save.salvageItem(uid)),
   };
 }

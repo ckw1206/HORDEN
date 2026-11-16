@@ -12,6 +12,7 @@ import { META_UPGRADE_LEVEL_MAX } from "@/services/save/validate";
 import { applyPurchase, type PurchaseResult } from "@/services/save/meta";
 import type { ProfileDoc } from "@/services/save";
 
+import { createCampSeam } from "./camp-seam";
 import { clone, makeProfile, type ProfileOptions } from "../../../save/meta/fixtures";
 
 interface Rig {
@@ -37,6 +38,12 @@ function rig(options: ProfileOptions, live: () => boolean, failWrite = false): R
     load: () => Promise.reject(new Error("unused")),
     peekProfile: () => store.profile,
     purchase,
+    ...createCampSeam(
+      () => store.profile,
+      (doc) => {
+        store.profile = doc;
+      },
+    ),
   };
   const settings = { read: vi.fn(), write: vi.fn() };
   const port = createHubPort({ save, settings, isRunLive: live });

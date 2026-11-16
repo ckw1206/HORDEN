@@ -1,6 +1,6 @@
 # 08 — UI and UX
 
-**Status:** authoritative for the interface design. **Build status:** built. The production page mounts `src/app/shell` (`Start`, `Boot` and the five hub tabs, drawn by `ui/shell`, `ui/start`, `ui/hub`) and, once a run begins, `src/app/run` (the canvas plus `ui/root`, `ui/hud`, `ui/overlays`). Not built: `PerfOverlay` (N13), the §13 viewport banner and refusal, the damage-number render path, and audio (`docs/STATUS.md`). **Adopted stack** (`DECISIONS.md` D-14): React for menus, HUD and screens, a Zustand UI view-model store fed by the render-layer snapshot, three.js rendering; Tailwind is deferred. Module paths below are the shipped ones unless marked planned.
+**Status:** authoritative for the interface design. **Build status:** built. The production page mounts `src/app/shell` (`Start`, `Boot` and the six hub tabs, drawn by `ui/shell`, `ui/start`, `ui/hub`) and, once a run begins, `src/app/run` (the canvas plus `ui/root`, `ui/hud`, `ui/overlays`). Not built: `PerfOverlay` (N13), the §13 viewport banner and refusal, the damage-number render path, and audio (`docs/STATUS.md`). **Adopted stack** (`DECISIONS.md` D-14): React for menus, HUD and screens, a Zustand UI view-model store fed by the render-layer snapshot, three.js rendering; Tailwind is deferred. Module paths below are the shipped ones unless marked planned.
 **Owner layer(s):** L5 `ui` (owner: screens, HUD, overlays, input mapping consumed by UI, settings surfaces, accessibility), with L6 `app` (`app/shell`, `app/hub`, `app/run` — composition and screen flow) and L3 `services` (`services/input`, `services/settings`) as the named seams it depends on. The projection is pushed into the `ui/store` run store by `app/run` (`run-driver.ts`); `ui/sim-bridge` (IR-5a) is not built, and `services/sim-bridge` never exists (`10-modules.md` §3.2 LAY-1).
 **Depends on:** `DESIGN-CHARTER.md` §2 (binding: layer model, the "UI reads a view-model, never per-frame sim state" rule, §3 house style); `01-core-rules.md` (all numbers, cited by `R-*` and never restated — this document states no game values); `02-simulation.md` (§3.5 `InputFrame`, §6 pause matrix, §8.2 the frozen event catalogue, §9.2 the throttled UI-state projection); `05-progression-meta.md` (the level-up FSM §3, the run-result payload §6, the laboratory §9, unlocks §10, statistics §11); `07-world-stages.md` (region names, portal prompt, the events the HUD consumes); `10-modules.md` (§3 module map — every screen named here lives in a module that document already defines); `13-performance.md` (§9 degradation tiers, §3 row 8 damage-number cap); `docs/horden_spec_and_development_plan_init.md` §12 (UI subject matter) and §20 (the MVP ceiling); `AGENTS.md` §3 (§ no per-frame React state) and §5 (no fake functionality).
 **Rule IDs owned:** none. Every number lives in `01-core-rules.md`; this document implements and cites `R-*`. Where it must fix a value the rulebook leaves open (default key bindings, UI scale bounds, minimum viewport), that value is marked `[DEFAULT — see §Deferred]` and recorded in the trailing `## Deferred` section.
@@ -68,7 +68,7 @@ Every screen the MVP needs, as nodes; every legal move between them, as edges. A
 | N12 | `RunResults` | `ui/overlays` | full-screen over frozen `Run` | `Run` (session enters `RUN_RESULTS`, R-1.14) | Retry → `Run` (new run); Camp → `Camp`; neither is a dead end |
 | N13 | `PerfOverlay` | `render`/`ui` (dev only) | modal, dev-gated | `Run`, `F3` or `?perf=1` (`13-performance.md` §11.3); planned, not built (the dev overlay is `?debug=1`, `ui/debug`) | `F3` again closes it |
 
-**The hub is one screen with five tabs (UI v2 §5.0).** `Camp` (N1) merges the former main menu, character select and mode/region select; `CreatureCollection`, `UpgradeLaboratory`, `Statistics` and `SettingsHub` (N4–N7) are tabs of its top bar, with no Back chain. N2 and N3 are retired IDs, kept so citations elsewhere resolve; they name no screen.
+**The hub is one screen with six tabs (UI v2 §5.0, §16.1).** `Camp` (N1) merges the former main menu, character select and mode/region select; `CreatureCollection`, `UpgradeLaboratory`, the Armory (§16.2), `Statistics` and `SettingsHub` (N4–N7) are tabs of its top bar, with no Back chain. N2 and N3 are retired IDs, kept so citations elsewhere resolve; they name no screen.
 
 The **boss health bar** and the **region/wave progress indicator** are not nodes: they are HUD elements that appear and disappear inside `Run` (§6.6, §6.7). The **level-up "forced choice" at a region transition** (R-1.10) reuses `N9` unchanged — the session is `REGION_TRANSITION` and the same overlay opens (`05-progression-meta.md` §3.1).
 
@@ -306,7 +306,7 @@ interface RunUiBridge {
 
 ## 4. Camp and the meta screens
 
-All five hub tabs are full-screen, live in `ui/hub`, read durable state through `services/save`, and never touch a sim.
+All six hub tabs are full-screen, live in `ui/hub`, read durable state through `services/save`, and never touch a sim.
 
 ### 4.1 `Camp` (N1)
 
@@ -317,8 +317,9 @@ All five hub tabs are full-screen, live in `ui/hub`, read durable state through 
 | Region | Content | Interaction | Source |
 |---|---|---|---|
 | Top bar: identity | game name, original-IP wordmark | none | static |
-| Top bar: tabs (replaces the meta row) | **Camp**, **Collection**, **Laboratory**, **Statistics**, **Settings**; the active tab is gold | one tab each → its screen; `Q`/`E` cycle; present on every hub tab | — |
+| Top bar: tabs (replaces the meta row) | **Camp**, **Collection**, **Laboratory**, **Armory** (§16.2), **Statistics**, **Settings**; the active tab is gold | one tab each → its screen; `Q`/`E` cycle; present on every hub tab | — |
 | Top bar: language | the C17 language button (UI v2 F9) | opens the language menu | settings store `locale` (§11.1) |
+| Top bar: gold chip | current **gold** balance (`R-23.17`, §16.4), beside the Essence chip | read-only | durable balance (`CurrencyDoc.goldBalance`) |
 | Top bar: currency chip | current **Essence** balance, at the right end of the bar | read-only | durable balance (`R-15.1` tracks `totalEssenceEarned`; the balance is the save's Essence field, `05` §8) |
 | Primary action | **Begin run**, in the launch bar | → `Run` (§5.3) | — |
 | Build version | `CONTENT_VERSION` string | read-only; shown bottom-centre on `Start` (UI v2 §5.1) and in the results seed row (§8.3) | `R-16.8` |
@@ -478,6 +479,7 @@ Numbers that a row displays are always `UiState` fields or event payload fields;
 | H6 | **Ability icons + levels** | one slot per active ability: icon, `level`, and a radial cooldown sweep | projection `activeAbilities[]` = `{slotIndex, abilityId, level, cooldownLeft, cooldownMax}` (`R-5.1`, `R-5.17`) | projection (edge on cooldown-ready change + heartbeat) | bottom-centre | empty slots render as **empty sockets** up to the slot cap (`R-5.1`); never a fake ability |
 | H7 | **Ultimate cooldown** | ultimate icon + radial cooldown + "ready" state | projection `ultimate` = `{abilityId, cooldownLeft, cooldownMax, ready}` (`R-5.15`) | projection (edge on ready change + heartbeat) | bottom-right | never hidden; shows the ultimate ready glow when `ready` |
 | H8 | **Run currency** | Essence earned **this run** | projection `essenceRunTotal` | projection (heartbeat) | top-right, under the timer | never hidden; shows `0` at run start |
+| H8g | **Run gold** | gold collected **this run**, with a coin icon | projection `goldRunTotal` (the loot ledger's gold, `R-23.14`) | projection (heartbeat) | top-right, under H8; its own element, not the dash pips (H14) | never hidden; shows `0` at run start |
 | H9 | **Boss health bar** | boss `hp` / `hpMax` | projection `boss` = `{handle, phase, hp, hpMax}` (`R-12.1`) | projection (edge on boss phase change + heartbeat) | top-centre, below the XP bar | **hidden when `boss` is `undefined`** (no boss alive) — present only during a boss encounter |
 | H10 | **Boss phase pips** | "Phase n / `BOSS_PHASE_COUNT`" and lit pips | projection `boss.phase`; transitions from `BossPhaseChanged` | projection (edge on `BossPhaseChanged`) | on the boss bar | hidden with H9 |
 | H11 | **Region/wave progress** | wave `k` of `WAVES_PER_WAVE_REGION` (wave regions) | projection `waveIndex` with `regionIndex` (`R-1.6`) | projection | top-left, under the objective | hidden in the final-boss region and in Survival (no waves) |
@@ -691,6 +693,7 @@ Its layout is UI v2 §5.7: three windows (This run, Essence, Unlocked · Recap) 
 | Score | `score` (`R-1.13` `score` formula) | Classic vs Survival scores are not compared (they use different formulas, `R-1.13`) |
 | Essence earned | `essenceEarned`, plus `essenceBySource` | the ledger split (`R-15.4`) — kills, objectives, bosses, survival bonus |
 | Unlocks earned | `unlocksEarned` | the creature ids unlocked this run (`R-15.7`) |
+| Loot (§16.4) | `loot` (the run loot ledger, `R-23.14`) | the Loot window: gold, each item with its rarity word, the materials; after Keep progress also the gold or materials discarded at a cap and each overflow salvage (`R-23.8`, `R-23.17`) |
 | Loot | `loot` | the run loot ledger (`R-23.14`): gold, items, material counts; the Loot panel of §16.4 |
 | Seed | `runSeed`, `mode`, `contentVersion` | shown for reproducibility (`R-16.8`) |
 
@@ -754,7 +757,7 @@ The tier change is driven by the same degradation controller `13` defines; the U
 
 ### 9.3 Floating UI text (this doc's own layer)
 
-Floating UI text that is *not* world-anchored (level-up banners, Essence-earned toasts, unlock banners, region-entry title cards) is:
+Floating UI text that is *not* world-anchored (level-up banners, Essence-earned toasts, unlock banners, region-entry title cards, loot toasts (§16.4)) is:
 
 - **screen-space**, anchored to a HUD region, not to an entity;
 - **event-driven** (one toast per event, never per frame);
@@ -1283,15 +1286,16 @@ Stated plainly so no reader looks here for it:
 
 ## 16. Classes, the Armory and the Skill Tree (P4)
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built. Every displayed number comes from a
-rule ID or from the save; this section fixes layout, flow and states.
+**Status:** the Armory (§16.2) and the HUD, results and camp read-outs (§16.4) are built in branch B4
+(`15-roadmap.md` §13); the Skill Tree (§16.3) is designed, not built (branch B5). Every displayed
+number comes from a rule ID or from the save; this section fixes layout, flow and states.
 
 ### 16.1 Hub tabs
 
 The hub gains two tabs after **Laboratory**: **Armory** (§16.2) and **Skill Tree** (§16.3), making
-seven; `Q`/`E` cycle all seven (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
+seven (six while the Skill Tree is unbuilt: Camp, Collection, Laboratory, Armory, Statistics, Settings); `Q`/`E` cycle all seven (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
 state through `services/save`, and never touch a sim. Each is added in the branch that builds its
-data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGENTS.md` §5).
+data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGENTS.md` §5). The Armory is built (`ui/hub/armory`, branch B4): the class switcher opens on the highlighted creature's class, the slot grid is the class's slots, and every control of §16.2 works: Equip, Unequip, Upgrade, Reroll on a selected affix, Salvage (Epic and Ultimate behind the confirm dialog) and the slot and rarity filters. A control the profile cannot afford is a native disabled button with its reason beside it ("Need 4 more Ember Shards", "Max level", "Select an affix to reroll", "Warrior only", "Inventory full", "Unequip to salvage"). Every action is one profile write through `HubPort` and is refused while a run is live (`R-18.15`). Stat values are `itemStatEntries` formatted as a percentage, except Max HP (points) and HP Regen (per second); the card's refund and cost lines are derived from the item's level and reroll count with the `content/gear` formulas.
 
 ### 16.2 Armory
 
@@ -1325,18 +1329,23 @@ Allocation states: **Allocate** is disabled with the reason ("Not connected", "N
 
 ### 16.4 HUD, results and camp read-outs
 
-- **Top bar (§4.1).** A gold chip sits beside the Essence chip on every hub tab: coin icon, `goldBalance`
+- **Top bar (§4.1)** (built in branch B4). A gold chip sits beside the Essence chip on every hub tab: coin icon, `goldBalance`
   with thousands separators, gold colour (R-24.7). Essence keeps its chip and its place.
 - **Camp creature panel (§5.1)** shows the class name and its role line under the creature name.
 - **HUD.** Dash charges show the class's dash style icon (branch B6, `15` §13.1): `DashPipsView` draws a distinct icon for each dash style (chevrons, diamond, arc) from its `dashStyle` prop. The connected pips read the style from the run UI store's `dashStyle`, which the run driver sets from the run's class at the start of each run. A run-gold counter (coin icon, gold collected
-  this run, from the projection's loot ledger) sits beside the run-Essence counter and ticks up on
-  `LootCollected` of kind `gold`. Loot collection
-  shows a screen-space toast (§9.3): rarity colour, item name, slot; materials collapse into one
-  "+n Ember Shards" toast per round.
-- **Results (§8.3)** gain a **Loot** panel: gold collected, items collected (rarity-coloured), material counts, any
+  this run, from the projection's `goldRunTotal`) sits beside the run-Essence counter as its own element and ticks up
+  with the projection (built in branch B4). Loot collection
+  shows a screen-space toast (§9.3): the rarity colour and the rarity word; materials collapse into one
+  "+n Ember Shards" toast per round (built in branch B4). **Gap:** `LootCollected` carries only the pickup's index and
+  `LootDropped` carries the rarity but no base id, so the toast reads "<Rarity> gear" and cannot name the item or its
+  slot until the event catalogue (`02` §8.2) carries the base id; the results Loot panel names each item. At most
+  `LOOT_TOASTS_SHOWN` toasts show at once, each for the C13 toast time (the §9.3 cap, `## Deferred` item 8).
+- **Results (§8.3)** gain a **Loot** panel (built in branch B4, shown from the Essence step on): gold collected, items collected (rarity-coloured), material counts, any
   gold discarded at `GOLD_BALANCE_MAX` (R-23.17), and
   any overflow salvage (R-23.8) listed as "Inventory full — salvaged into …". On an unconverted
-  guest run the panel carries the existing unbanked notice (§2.5).
+  guest run the panel carries the existing unbanked notice (§2.5). The collected figures come from the run's
+  `RunResultSummary.loot`; the discard and overflow-salvage lines come from the settle report and appear once
+  Keep progress has banked the loot.
 - **Settings (§11).** No new setting: damage numbers keep their existing toggle (§12); crit and
   drop visuals follow it and reduced motion (R-24.2's pop is a fade under reduced motion).
 

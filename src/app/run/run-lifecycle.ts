@@ -32,7 +32,7 @@ import type { GearLevelled } from "@/content/gear";
 import type { ContentRegistry } from "@/content/registry";
 import type { SettingsModel } from "@/core/contracts";
 import type { RunResult, Sim } from "@/sim";
-import type { ResultsPersistence } from "@/ui/overlays";
+import type { ResultsLootSettle, ResultsPersistence } from "@/ui/overlays";
 import { createRunUiStore, type RunUiStore } from "@/ui";
 import { createRunSim, loadRunContent } from "./create-run-sim";
 import { createRunDriver, type RunDriverDeps } from "./run-driver";
@@ -111,6 +111,8 @@ interface RunState {
   keep: "idle" | "saving" | "kept";
   /** The profile balance the conversion committed (`08` §8.4 step 3); unknown until then. */
   balance: number | undefined;
+  /** What the loot credit did at the caps (`R-23.8`, `R-23.17`); unknown until the conversion commits. */
+  loot: ResultsLootSettle | undefined;
 }
 
 /** What `start` fixed for this route: the setup the driver rebuilds from on every Retry. */
@@ -138,7 +140,8 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       next.guest === persistence.guest &&
       next.saving === persistence.saving &&
       next.kept === persistence.kept &&
-      next.balance === persistence.balance
+      next.balance === persistence.balance &&
+      next.loot === persistence.loot
     ) {
       return;
     }
@@ -154,6 +157,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       saving: state.keep === "saving",
       kept: state.keep === "kept",
       ...(state.balance === undefined ? {} : { balance: state.balance }),
+      ...(state.loot === undefined ? {} : { loot: state.loot }),
     });
   }
 
@@ -201,6 +205,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       rankStarted: false,
       keep: "idle",
       balance: undefined,
+      loot: undefined,
     };
     setPersistence(GUEST_IDLE);
     return sim;
@@ -216,7 +221,10 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       (committed) => {
         state.keep = "kept";
         // A re-delivered conversion commits nothing and reports no balance (`12` §8.1.2).
-        if (!committed.alreadySettled) state.balance = committed.newBalance;
+        if (!committed.alreadySettled) {
+          state.balance = committed.newBalance;
+          state.loot = committed.loot;
+        }
         publish(state);
       },
       () => {

@@ -28,6 +28,7 @@ const fields = (over: Partial<Parameters<typeof hudViewFromFields>[0]> = {}) => 
   xpToNext: 100,
   runTimeS: 75,
   essenceRunTotal: 0,
+  goldRunTotal: 0,
   ...over,
 });
 

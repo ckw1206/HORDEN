@@ -17,13 +17,15 @@ export {
   selectResultsOpen,
   selectRoundIndex,
   selectStatuses,
+  selectLootFeed,
   selectTally,
   selectWaveIndex,
 } from "./selectors";
-export { createRunTally, EMPTY_RUN_TALLY } from "./run-tally";
+export { createRunTally, EMPTY_RUN_TALLY, LOOT_FEED_MAX } from "./run-tally";
 export type {
   BuildEvolution,
   BuildPick,
+  LootFeedEntry,
   RunTally,
   RunTallySnapshot,
   StatusCount,

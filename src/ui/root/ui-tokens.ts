@@ -23,6 +23,12 @@ export const UI_COLOR_TOKENS: Readonly<Record<string, PaletteToken>> = {
   boss: "boss_main",
   danger: "warning",
   ground: "sun_warm",
+  // R-24.7 — the gold currency and the four gear rarities, under the rule's token names.
+  coin: "gold.medium",
+  "rarity-common": "drop.common",
+  "rarity-rare": "drop.rare",
+  "rarity-epic": "drop.epic",
+  "rarity-ultimate": "drop.ultimate",
 };
 
 /**

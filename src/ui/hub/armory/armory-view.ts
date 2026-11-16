@@ -1,0 +1,424 @@
+/**
+ * `ui/hub/armory/armory-view` — the view-model of the Armory tab (`08` §16.2), built from the
+ * durable profile, the selections and `content/gear`. Stat values are `itemStatEntries`
+ * formatted for display (`R-23.4`); costs, refunds and the disabled reasons come from
+ * {@link ./armory-model}. A control's reason is its label's companion text, so a disabled
+ * button names what is missing (`08` §12: never colour alone).
+ */
+
+import { CLASS_DEFS, classById } from "@/content/classes";
+import {
+  affixById,
+  baseItemById,
+  GEAR_UPGRADE_MAX,
+  INVENTORY_CAPACITY,
+  itemStatEntries,
+  type BuildEntry,
+} from "@/content/gear";
+import { GEAR_RARITIES, GEAR_SLOTS, type GearRarity, type GearSlot } from "@/content/keys";
+import type { GearItemView, ProfileReadModel } from "@/core/contracts";
+import {
+  DEFAULT_LOCALE,
+  fill,
+  formatNumber,
+  gearAmountsText,
+  gearRarityWord,
+  gearStrings,
+  pickLocalized,
+  type Locale,
+} from "../../root/kit";
+import {
+  balancesOf,
+  refundOf,
+  rerollCostOf,
+  shortfallOf,
+  upgradeCostOf,
+  type Amounts,
+} from "./armory-model";
+import type { ArmoryDone, ArmoryState } from "./armory-store";
+import { armoryStrings, type ArmoryStrings } from "./armory-strings";
+
+/** One item as a list row or a doll cell shows it. */
+export interface ArmoryChip {
+  readonly uid: number;
+  readonly name: string;
+  readonly rarity: GearRarity;
+  /** The rarity as a word: colour never carries it alone (`08` §12). */
+  readonly rarityWord: string;
+  readonly slotWord: string;
+  readonly level: number;
+  readonly selected: boolean;
+}
+
+export interface ArmorySlotView {
+  readonly slot: GearSlot;
+  readonly label: string;
+  readonly item: ArmoryChip | null;
+  readonly selected: boolean;
+}
+
+/** One stat line of the card: `word · label +value`, with the next level's value greyed. */
+export interface ArmoryLineView {
+  readonly id: string;
+  /** The affix word, or `null` for the implicit line. */
+  readonly word: string | null;
+  readonly label: string;
+  readonly value: string;
+  /** The next level's value, or `null` at the maximum. */
+  readonly next: string | null;
+  /** The index a reroll replaces, or `null` for the implicit (it is never rerolled). */
+  readonly affixIndex: number | null;
+}
+
+/** A card control: enabled, its label, and why it is not enabled. */
+export interface ArmoryActionView {
+  readonly enabled: boolean;
+  readonly label: string;
+  readonly reason: string | null;
+  /** The price or the refund line shown beside the control, or `null`. */
+  readonly amountText: string | null;
+}
+
+export interface ArmoryCardView {
+  readonly uid: number;
+  readonly name: string;
+  readonly rarity: GearRarity;
+  readonly rarityWord: string;
+  readonly slotWord: string;
+  readonly classText: string;
+  readonly weaponWord: string | null;
+  readonly levelText: string;
+  readonly maxed: boolean;
+  readonly equippedHere: boolean;
+  readonly lines: readonly ArmoryLineView[];
+  readonly rerollsText: string;
+  /** `Equip` or `Unequip`, whichever applies. */
+  readonly equip: ArmoryActionView & {
+    readonly mode: "equip" | "unequip";
+    readonly slot: GearSlot;
+  };
+  readonly upgrade: ArmoryActionView;
+  readonly reroll: ArmoryActionView;
+  readonly salvage: ArmoryActionView & { readonly confirm: boolean };
+  /** The salvage confirm dialog's sentence, while it is open. */
+  readonly confirmMessage: string | null;
+}
+
+export interface ArmoryView {
+  readonly classes: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly selected: boolean;
+  }[];
+  readonly slots: readonly ArmorySlotView[];
+  readonly inventory: readonly ArmoryChip[];
+  /** `n / INVENTORY_CAPACITY`. */
+  readonly countText: string;
+  readonly over: boolean;
+  readonly slotOptions: readonly { readonly id: string; readonly label: string }[];
+  readonly rarityOptions: readonly { readonly id: string; readonly label: string }[];
+  readonly gold: string;
+  readonly shards: string;
+  readonly cores: string;
+  readonly card: ArmoryCardView | null;
+}
+
+export const FILTER_ALL = "all";
+
+function baseName(baseId: string, locale: Locale): string {
+  const base = baseItemById(baseId);
+  return base === undefined ? baseId : pickLocalized(locale, base.displayName, base.nameZhHant);
+}
+
+function className(classId: string, locale: Locale): string {
+  const def = classById(classId);
+  return def === undefined ? classId : pickLocalized(locale, def.displayName, def.nameZhHant);
+}
+
+/** The stat's label (`21` §3.5); an element line names its element. */
+function statLabel(entry: BuildEntry, t: ArmoryStrings): string {
+  const key =
+    entry.stat === "elementPct" && entry.element !== undefined
+      ? `element_${entry.element}`
+      : `stat_${entry.stat}`;
+  return (t as Readonly<Record<string, string>>)[key] ?? entry.stat;
+}
+
+/**
+ * A stat value for display: a flat Max HP in points, HP regen per second, every other stat as a
+ * percentage (a chance and the crit multiplier are fractions; `R-22.5`).
+ */
+function statValue(entry: BuildEntry, locale: Locale): string {
+  const round1 = (n: number): string => formatNumber(Math.round(n * 10) / 10, locale);
+  if (entry.stat === "maxHealthFlat") return `+${round1(entry.value)}`;
+  if (entry.stat === "healthRegenPerSecond") return `+${round1(entry.value)}/s`;
+  return `+${round1(entry.value * 100)}%`;
+}
+
+/** "Need 4 more Ember Shards and 10 more Gold" for what `need` lacks. */
+function shortfallText(need: Amounts, t: ArmoryStrings, locale: Locale): string {
+  const g = gearStrings(locale);
+  const parts: string[] = [];
+  const add = (amount: number, what: string): void => {
+    if (amount > 0) parts.push(fill(t.moreOf, { amount: formatNumber(amount, locale), what }));
+  };
+  add(need.ember_shard, g.emberShards);
+  add(need.aether_core, g.aetherCores);
+  add(need.gold, g.gold);
+  return fill(t.need, { list: parts.join(t.and) });
+}
+
+function chip(
+  item: GearItemView,
+  selectedUid: number | null,
+  t: ArmoryStrings,
+  locale: Locale,
+): ArmoryChip {
+  const base = baseItemById(item.baseId);
+  return {
+    uid: item.uid,
+    name: baseName(item.baseId, locale),
+    rarity: item.rarity,
+    rarityWord: gearRarityWord(item.rarity, locale),
+    slotWord: base === undefined ? "" : t[`slot_${base.slot}`],
+    level: item.upgradeLevel,
+    selected: item.uid === selectedUid,
+  };
+}
+
+/** Every uid held in any class's equipped set, with the class that holds it. */
+function holderOf(profile: ProfileReadModel, uid: number): string | null {
+  for (const [classId, slots] of Object.entries(profile.inventory.equipped)) {
+    if (Object.values(slots).includes(uid)) return classId;
+  }
+  return null;
+}
+
+function linesOf(item: GearItemView, t: ArmoryStrings, locale: Locale): ArmoryLineView[] {
+  const now = itemStatEntries(item);
+  const max = GEAR_UPGRADE_MAX[item.rarity];
+  const next =
+    item.upgradeLevel < max
+      ? itemStatEntries({ ...item, upgradeLevel: item.upgradeLevel + 1 })
+      : null;
+  const lines: ArmoryLineView[] = [];
+  let entryIndex = 0;
+  const first = now[0];
+  if (first !== undefined) {
+    const nextEntry = next?.[0];
+    lines.push({
+      id: "implicit",
+      word: null,
+      label: statLabel(first, t),
+      value: statValue(first, locale),
+      next: nextEntry === undefined ? null : statValue(nextEntry, locale),
+      affixIndex: null,
+    });
+    entryIndex = 1;
+  }
+  item.affixes.forEach((roll, index) => {
+    const affix = affixById(roll.affixId);
+    const entry = now[entryIndex];
+    if (affix === undefined || entry === undefined) return;
+    const nextEntry = next?.[entryIndex];
+    entryIndex += 1;
+    lines.push({
+      id: `affix-${index}`,
+      word: pickLocalized(locale, affix.displayName, affix.nameZhHant),
+      label: statLabel(entry, t),
+      value: statValue(entry, locale),
+      next: nextEntry === undefined ? null : statValue(nextEntry, locale),
+      affixIndex: index,
+    });
+  });
+  return lines;
+}
+
+function unequippedCount(profile: ProfileReadModel): number {
+  const held = new Set<number>();
+  for (const slots of Object.values(profile.inventory.equipped)) {
+    for (const uid of Object.values(slots)) held.add(uid);
+  }
+  return profile.inventory.items.filter((item) => !held.has(item.uid)).length;
+}
+
+function cardOf(
+  item: GearItemView,
+  profile: ProfileReadModel,
+  state: Pick<ArmoryState, "classId" | "rerollIndex" | "confirming">,
+  t: ArmoryStrings,
+  locale: Locale,
+): ArmoryCardView {
+  const base = baseItemById(item.baseId);
+  const slot = base?.slot ?? "weapon";
+  const holder = holderOf(profile, item.uid);
+  const equippedHere = holder === state.classId;
+  const held = balancesOf(profile.inventory, profile.goldBalance);
+  const maxed = item.upgradeLevel >= GEAR_UPGRADE_MAX[item.rarity];
+  const name = baseName(item.baseId, locale);
+
+  let equipReason: string | null = null;
+  if (equippedHere) {
+    if (unequippedCount(profile) >= INVENTORY_CAPACITY) equipReason = t.inventoryFull;
+  } else if (holder !== null) {
+    equipReason = fill(t.equippedBy, { class: className(holder, locale) });
+  } else if (base?.classId !== undefined && base.classId !== state.classId) {
+    equipReason = fill(t.classOnly, { class: className(base.classId, locale) });
+  }
+
+  const upCost = upgradeCostOf(item);
+  const upShort = upCost === null ? null : shortfallOf(upCost, held);
+  const rrCost = rerollCostOf(item);
+  const rrShort = shortfallOf(rrCost, held);
+  const rerollReason =
+    state.rerollIndex === null
+      ? t.rerollSelect
+      : rrShort === null
+        ? null
+        : shortfallText(rrShort, t, locale);
+  const refund = refundOf(item);
+  const refundText = gearAmountsText(refund, locale);
+
+  return {
+    uid: item.uid,
+    name,
+    rarity: item.rarity,
+    rarityWord: gearRarityWord(item.rarity, locale),
+    slotWord: t[`slot_${slot}`],
+    classText:
+      base?.classId === undefined
+        ? t.anyClass
+        : fill(t.classOnly, { class: className(base.classId, locale) }),
+    weaponWord: base?.weaponType === undefined ? null : t[`weapon_${base.weaponType}`],
+    levelText: `${t.levelShort} +${item.upgradeLevel} / ${GEAR_UPGRADE_MAX[item.rarity]}`,
+    maxed,
+    equippedHere,
+    lines: linesOf(item, t, locale),
+    rerollsText: `${t.rerolls}: ${item.rerolls}`,
+    equip: {
+      mode: equippedHere ? "unequip" : "equip",
+      slot,
+      enabled: equipReason === null,
+      label: equippedHere ? t.unequip : t.equip,
+      reason: equipReason,
+      amountText: null,
+    },
+    upgrade: {
+      enabled: upCost !== null && upShort === null,
+      label: upCost === null ? t.upgradeMax : t.upgrade,
+      reason: upCost === null ? null : upShort === null ? null : shortfallText(upShort, t, locale),
+      amountText: upCost === null ? null : gearAmountsText(upCost, locale),
+    },
+    reroll: {
+      enabled: rerollReason === null,
+      label: t.reroll,
+      reason: rerollReason,
+      amountText: gearAmountsText(rrCost, locale),
+    },
+    salvage: {
+      enabled: holder === null,
+      label: t.salvage,
+      reason: holder === null ? null : t.salvageEquipped,
+      amountText: refundText,
+      // `08` §16.2: Epic and Ultimate items ask for confirmation.
+      confirm: item.rarity === "epic" || item.rarity === "ultimate",
+    },
+    confirmMessage: state.confirming ? fill(t.confirmMessage, { name, refund: refundText }) : null,
+  };
+}
+
+/** The whole tab for `state`. */
+export function buildArmoryView(
+  state: Pick<
+    ArmoryState,
+    | "profile"
+    | "classId"
+    | "selectedUid"
+    | "slotFilter"
+    | "rarityFilter"
+    | "rerollIndex"
+    | "confirming"
+  >,
+  locale: Locale = DEFAULT_LOCALE,
+): ArmoryView {
+  const t = armoryStrings(locale);
+  const { profile, classId } = state;
+  const equipped = profile.inventory.equipped[classId] ?? {};
+  const byUid = new Map(profile.inventory.items.map((item) => [item.uid, item] as const));
+  const slots: ArmorySlotView[] = (classById(classId)?.slots ?? []).map((slot) => {
+    const uid = (equipped as Readonly<Record<string, number>>)[slot];
+    const item = uid === undefined ? undefined : byUid.get(uid);
+    return {
+      slot,
+      label: t[`slot_${slot}`],
+      item: item === undefined ? null : chip(item, state.selectedUid, t, locale),
+      selected: item !== undefined && item.uid === state.selectedUid,
+    };
+  });
+
+  const held = new Set<number>();
+  for (const set of Object.values(profile.inventory.equipped)) {
+    for (const uid of Object.values(set)) held.add(uid);
+  }
+  const unequipped = profile.inventory.items.filter((item) => !held.has(item.uid));
+  const inventory = unequipped
+    .filter((item) => {
+      if (state.rarityFilter !== null && item.rarity !== state.rarityFilter) return false;
+      return state.slotFilter === null || baseItemById(item.baseId)?.slot === state.slotFilter;
+    })
+    // `08` §16.2: rarity first (best first), then drop order (ascending uid).
+    .sort(
+      (a, b) => GEAR_RARITIES.indexOf(b.rarity) - GEAR_RARITIES.indexOf(a.rarity) || a.uid - b.uid,
+    )
+    .map((item) => chip(item, state.selectedUid, t, locale));
+
+  const selected = state.selectedUid === null ? undefined : byUid.get(state.selectedUid);
+  return {
+    classes: CLASS_DEFS.map((def) => ({
+      id: def.id,
+      name: pickLocalized(locale, def.displayName, def.nameZhHant),
+      selected: def.id === classId,
+    })),
+    slots,
+    inventory,
+    countText: `${formatNumber(unequipped.length, locale)} / ${formatNumber(INVENTORY_CAPACITY, locale)}`,
+    over: unequipped.length > INVENTORY_CAPACITY,
+    slotOptions: [
+      { id: FILTER_ALL, label: t.filterAll },
+      ...GEAR_SLOTS.map((slot) => ({ id: slot, label: t[`slot_${slot}`] })),
+    ],
+    rarityOptions: [
+      { id: FILTER_ALL, label: t.filterAll },
+      ...GEAR_RARITIES.map((rarity) => ({ id: rarity, label: gearRarityWord(rarity, locale) })),
+    ],
+    gold: formatNumber(profile.goldBalance, locale),
+    shards: formatNumber(profile.inventory.emberShards, locale),
+    cores: formatNumber(profile.inventory.aetherCores, locale),
+    card: selected === undefined ? null : cardOf(selected, profile, state, t, locale),
+  };
+}
+
+/** The toast sentence after a committed action. */
+export function armoryDoneText(done: ArmoryDone, locale: Locale = DEFAULT_LOCALE): string {
+  const t = armoryStrings(locale);
+  const name = baseName(done.baseId, locale);
+  switch (done.kind) {
+    case "equipped":
+      return fill(t.toastEquipped, { name });
+    case "unequipped":
+      return fill(t.toastUnequipped, { name });
+    case "upgraded":
+      return fill(t.toastUpgraded, { name, level: done.level });
+    case "rerolled": {
+      const word = (id: string): string => {
+        const affix = affixById(id);
+        return affix === undefined
+          ? id
+          : pickLocalized(locale, affix.displayName, affix.nameZhHant);
+      };
+      return fill(t.toastRerolled, { from: word(done.from), to: word(done.to) });
+    }
+    case "salvaged":
+      return fill(t.toastSalvaged, { name, refund: gearAmountsText(done.refund, locale) });
+  }
+}

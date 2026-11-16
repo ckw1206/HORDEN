@@ -6,9 +6,11 @@
 import { describe, expect, it } from "vitest";
 import type { ProfileReadModel } from "@/core/contracts";
 import { BACK_TARGET, createHubStore, HUB_TABS } from "@/ui/store/hub-store";
+import { GEAR_PROFILE_FIELDS } from "./fixtures";
 
 const PROFILE: ProfileReadModel = {
   essenceBalance: 5,
+  ...GEAR_PROFILE_FIELDS,
   ownedCreatureIds: ["emberling", "aquafin"],
   bestRunScore: 0,
   metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
@@ -142,6 +144,7 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       camp: null,
       collection: "camp",
       laboratory: "camp",
+      armory: "camp",
       statistics: "camp",
       settings: "camp",
       run: null,
@@ -168,7 +171,7 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       store.getState().cycleTab(1);
       seen.push(store.getState().screen);
     }
-    expect(seen).toEqual(["collection", "laboratory", "statistics", "settings", "camp"]);
+    expect(seen).toEqual(["collection", "laboratory", "armory", "statistics", "settings", "camp"]);
     store.getState().cycleTab(-1);
     expect(store.getState().screen).toBe("settings");
   });
