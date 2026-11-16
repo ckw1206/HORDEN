@@ -1,10 +1,12 @@
 /**
- * `render/effects/layout` — turn the pool's live instances into per-primitive instance matrices
- * and colours (`22` §4). L4, headless: writes plain Float32Arrays, so the look is testable
- * without a GPU. Reads {@link ShapeDef} rows only; no branch on a skill id (R-25.1).
+ * `render/effects/layout` — turn the pool's live instances into per-primitive instance matrices,
+ * colours and effect parameters (`22` §4). L4, headless: writes plain Float32Arrays, so the look
+ * is testable without a GPU. Reads {@link Layer} rows only; no branch on a skill id (R-25.1).
  */
 
 import {
+  PHASE_CAST,
+  PHASE_IMPACT,
   PHASE_LINGER,
   PHASE_TRAVEL,
   VFX_COLOURS,
@@ -20,7 +22,16 @@ import {
   type WispPool,
 } from "@/render/feedback";
 import type { EffectPool } from "./pool";
-import { VFX_PARTS_MAX, VFX_PRIMS, VFX_SHAPES, type ShapeDef, type VfxShapeKey } from "./shapes";
+import {
+  PRIM_AXIS,
+  VFX_BURSTS,
+  VFX_MUZZLES,
+  VFX_PRIMS,
+  VFX_SHAPES,
+  type Layer,
+  type ShapeDef,
+  type VfxShapeKey,
+} from "./shapes";
 
 /** Shape keys in table order: the pool stores an index into this list. */
 export const VFX_SHAPE_KEYS = Object.keys(VFX_SHAPES) as VfxShapeKey[];
@@ -31,135 +42,227 @@ export function shapeIndex(key: VfxShapeKey): number {
   return VFX_SHAPE_KEYS.indexOf(key);
 }
 
-/** Phase index → how the shape is played: size factor, whether the anchor travels. */
-const PHASE_SIZE = [0.7, 1, 1, 0.9] as const;
-/** Presentation choices (no rule IDs): an overall size factor and the thinnest a bar draws, metres. */
-const SIZE_BOOST = 1.5;
-const BAR_MIN_M = 0.1;
-
-/** Instances one primitive can hold. */
-export const PRIM_CAPACITY_FACTOR = VFX_PARTS_MAX;
-
-/** An sRGB hex as three linear floats: instance colours are linear, the output converts back. */
-function linear(hex: number): [number, number, number] {
-  const c = (v: number): number => Math.pow(v / 255, 2.2);
-  return [c((hex >> 16) & 0xff), c((hex >> 8) & 0xff), c(hex & 0xff)];
+/** The layers a shape draws in each phase: its own override, else the element's table (R-25.2). */
+export function layersOf(shapeIdx: number, colourIdx: number, phase: number): readonly Layer[] {
+  const def = SHAPE_DEFS[shapeIdx]!;
+  const token = VFX_COLOUR_TOKENS[colourIdx]!;
+  if (phase === PHASE_CAST) return def.cast ?? VFX_MUZZLES[token];
+  if (phase === PHASE_IMPACT) return def.hit ?? VFX_BURSTS[token];
+  return def.body;
 }
-const RGB_PRIMARY = VFX_COLOUR_TOKENS.map((t) => linear(VFX_COLOURS[t].primary));
-const RGB_ACCENT = VFX_COLOUR_TOKENS.map((t) => linear(VFX_COLOURS[t].accent));
 
-/** Matrix floats and colour floats per instance. */
+/** Presentation choice (R-25.8): the overall size factor. */
+const SIZE_BOOST = 1.8;
+const PRIM_INDEX: Readonly<Record<string, number>> = Object.fromEntries(
+  VFX_PRIMS.map((p, i) => [p, i]),
+);
+/** The shared smoke grey, sRGB. */
+const SMOKE_RGB: readonly [number, number, number] = [0.62, 0.58, 0.64];
+
+/** An sRGB hex as three floats; the effect shader writes them to the canvas as they are. */
+function rgbOf(hex: number): [number, number, number] {
+  return [((hex >> 16) & 0xff) / 255, ((hex >> 8) & 0xff) / 255, (hex & 0xff) / 255];
+}
+const RGB_PRIMARY = VFX_COLOUR_TOKENS.map((t) => rgbOf(VFX_COLOURS[t].primary));
+const RGB_ACCENT = VFX_COLOUR_TOKENS.map((t) => rgbOf(VFX_COLOURS[t].accent));
+
+/** Floats per instance in the matrix, colour and effect-parameter buffers. */
 export const MATRIX_FLOATS = 16;
 export const RGB_FLOATS = 3;
+/** Effect parameters: opacity, age in seconds, a per-part seed and the flicker amount. */
+export const FX_FLOATS = 4;
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
 /**
- * Write every live part into `mats[prim]` / `cols[prim]` and its count into `counts[prim]`
- * (primitive order is {@link VFX_PRIMS}'). A part fades by shrinking, so the meshes can be opaque. Under `reducedMotion` nothing spins and short flashes shrink
+ * Write one part into primitive `prim`'s buffers. The part's length axis points along `ang`
+ * tilted nose-down by `pitch`; `sx`, `sy`, `sw` scale its side, up and length axes.
+ */
+function put(
+  mats: readonly Float32Array[],
+  cols: readonly Float32Array[],
+  fxs: readonly Float32Array[],
+  counts: Int32Array,
+  prim: number,
+  px: number,
+  py: number,
+  pz: number,
+  ang: number,
+  pitch: number,
+  sx: number,
+  sy: number,
+  sw: number,
+  rgb: readonly number[],
+  alpha: number,
+  age: number,
+  seed: number,
+  flicker: number,
+): void {
+  const buf = mats[prim]!;
+  const i = counts[prim]!;
+  const o = i * MATRIX_FLOATS;
+  if (o + MATRIX_FLOATS > buf.length) return;
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  const cp = pitch === 0 ? 1 : Math.cos(pitch);
+  const sp = pitch === 0 ? 0 : Math.sin(pitch);
+  buf[o] = c * sx;
+  buf[o + 1] = 0;
+  buf[o + 2] = -s * sx;
+  buf[o + 3] = 0;
+  buf[o + 4] = s * sp * sy;
+  buf[o + 5] = cp * sy;
+  buf[o + 6] = c * sp * sy;
+  buf[o + 7] = 0;
+  buf[o + 8] = s * cp * sw;
+  buf[o + 9] = -sp * sw;
+  buf[o + 10] = c * cp * sw;
+  buf[o + 11] = 0;
+  buf[o + 12] = px;
+  buf[o + 13] = py;
+  buf[o + 14] = pz;
+  buf[o + 15] = 1;
+  const co = i * RGB_FLOATS;
+  const col = cols[prim]!;
+  col[co] = rgb[0]!;
+  col[co + 1] = rgb[1]!;
+  col[co + 2] = rgb[2]!;
+  const fo = i * FX_FLOATS;
+  const fx = fxs[prim]!;
+  fx[fo] = alpha;
+  fx[fo + 1] = age;
+  fx[fo + 2] = seed;
+  fx[fo + 3] = flicker;
+  counts[prim] = i + 1;
+}
+
+/**
+ * Write every live part into `mats[prim]` / `cols[prim]` / `fxs[prim]` and its count into
+ * `counts[prim]` (primitive order is {@link VFX_PRIMS}). A part fades by shrinking and by its
+ * opacity. Under `reducedMotion` nothing spins, repeats or flickers and short flashes shrink
  * (R-25.6).
  */
 export function layoutEffects(
   pool: EffectPool,
   mats: readonly Float32Array[],
   cols: readonly Float32Array[],
+  fxs: readonly Float32Array[],
   counts: Int32Array,
   reducedMotion: boolean,
 ): void {
   counts.fill(0);
   for (let e = 0; e < pool.live; e += 1) {
-    const def = SHAPE_DEFS[pool.shapeIdx[e]!]!;
-    const prim = VFX_PRIMS.indexOf(def.prim);
     const ph = pool.phase[e]!;
+    const colourIdx = pool.colourIdx[e]!;
+    const layers = layersOf(pool.shapeIdx[e]!, colourIdx, ph);
     const life = pool.life[e]!;
-    const t = clamp01(pool.age[e]! / life);
-    // R-25.6: a flash is an effect no longer than the crit burst; the opaque meshes shrink it.
+    const age = pool.age[e]!;
+    const t = clamp01(age / life);
+    // R-25.6: a flash is an effect no longer than the crit burst; it shrinks.
     const flash = reducedMotion && life <= CRIT_BURST_S ? VFX_REDUCED_FLASH_MULT : 1;
-    const size = pool.scale[e]! * PHASE_SIZE[ph]! * SIZE_BOOST * flash;
+    const size = pool.scale[e]! * SIZE_BOOST * flash;
     const travel = ph === PHASE_TRAVEL;
-    const spin = reducedMotion ? 0 : def.spin;
     const heading = pool.yaw[e]!;
     const hx = Math.sin(heading);
     const hz = Math.cos(heading);
     const ax = pool.x[e]! + (travel ? pool.dx[e]! * t : 0);
     const az = pool.z[e]! + (travel ? pool.dz[e]! * t : 0);
-    const full = def.spread >= 6.2;
-    const n = def.parts;
-    const buf = mats[prim]!;
-    const col = cols[prim]!;
-    for (let k = 0; k < n; k += 1) {
-      const off = n > 1 ? (def.stagger * k) / n : 0;
-      const lt = clamp01((t - off) / (1 - off));
-      if (t < off) continue;
-      const frac = n > 1 ? k / (n - 1) : 0;
-      const a =
-        def.angle0 +
-        (n > 1 ? (full ? (def.spread * k) / n : def.spread * (frac - 0.5)) : 0) +
-        spin * pool.age[e]!;
-      const ang = heading + a;
-      const r = def.r0 + (def.r1 - def.r0) * lt;
-      const flat = prim === 2 || prim === 3; // ring, crescent: centred on the anchor
-      const along = def.along * frac * (travel ? -1 : 1);
-      const dirX = Math.sin(ang);
-      const dirZ = Math.cos(ang);
-      const px = ax + (flat ? 0 : dirX * r) + hx * along;
-      const pz = az + (flat ? 0 : dirZ * r) + hz * along;
-      const py = pool.y[e]! + def.y0 + def.rise * lt;
-      // A part fades by shrinking: the meshes are opaque, so a colour fade would read as a
-      // dark smudge against a bright ground. Flat shapes hold their size until the last quarter.
-      const fade = ph === PHASE_LINGER ? Math.min(1, (1 - lt) * 4) : Math.pow(1 - lt, def.fadePow);
-      const hold = flat ? Math.min(1, fade * 4) : fade;
-      const sz = (def.size0 + (def.size1 - def.size0) * lt) * size * hold;
-      let sx = sz;
-      let sy = sz;
-      let sw = sz;
-      if (prim === 1) {
-        sw = sz * def.aspect * 6;
-        sx = sy = Math.max(sz, BAR_MIN_M);
-      } else if (prim === 4) sy = sz * def.aspect;
-      else if (flat) {
-        const rr = Math.max(r * (1 - 0.18 * k) * hold, 0.02) * size;
-        sx = rr;
-        sy = 1;
-        sw = rr;
+    const ground = pool.y[e]!;
+    for (let li = 0; li < layers.length; li += 1) {
+      const lay = layers[li]!;
+      const prim = PRIM_INDEX[lay.prim]!;
+      const axis = PRIM_AXIS[lay.prim];
+      const flat = axis === "flat";
+      const n = lay.parts;
+      const full = lay.spread >= 6.2;
+      const repeats = lay.loop > 0 && !reducedMotion;
+      const spin = reducedMotion ? 0 : lay.spin;
+      const flicker = reducedMotion ? 0 : lay.flicker;
+      const grow = lay.grow > 0 ? clamp01(age / lay.grow) : 1;
+      const growEase = 1 - (1 - grow) * (1 - grow);
+      const baseRgb =
+        lay.tint === "smoke"
+          ? SMOKE_RGB
+          : lay.tint === "accent"
+            ? RGB_ACCENT[colourIdx]!
+            : RGB_PRIMARY[colourIdx]!;
+      for (let k = 0; k < n; k += 1) {
+        const off = n > 1 && !repeats ? (lay.stagger * k) / n : 0;
+        if (t < off) continue;
+        let lt = clamp01((t - off) / (1 - off));
+        const frac = n > 1 ? k / (n - 1) : 0;
+        if (repeats) {
+          const x = age / lay.loop + k / n;
+          lt = x - Math.floor(x);
+        }
+        const a =
+          lay.angle0 +
+          (n > 1 ? (full ? (lay.spread * k) / n : lay.spread * (frac - 0.5)) : 0) +
+          spin * age;
+        const ang = heading + a;
+        const r = lay.r0 + (lay.r1 - lay.r0) * lt;
+        const along = lay.along * frac * (travel ? -1 : 1);
+        const dirX = Math.sin(ang);
+        const dirZ = Math.cos(ang);
+        const px = ax + (flat ? 0 : dirX * r) + hx * along;
+        const pz = az + (flat ? 0 : dirZ * r) + hz * along;
+        const secs = repeats ? lt * lay.loop : lt * life;
+        let py = ground + lay.y0 + lay.rise * lt - 0.5 * lay.gravity * secs * secs;
+        if (py < ground + 0.04) py = ground + 0.04;
+        // A part fades by shrinking and by opacity; a repeating part fades in and out.
+        let fade = repeats
+          ? Math.pow(Math.sin(Math.PI * lt), lay.fadePow)
+          : ph === PHASE_LINGER
+            ? Math.min(1, (1 - lt) * 4)
+            : Math.pow(1 - lt, lay.fadePow);
+        if (fade < 0) fade = 0;
+        const hold = flat ? Math.min(1, fade * 4) : fade;
+        const wob = flicker > 0 ? 1 + flicker * 0.22 * Math.sin(age * 37 + k * 2.1 + e * 1.3) : 1;
+        const sz = (lay.size0 + (lay.size1 - lay.size0) * lt) * size * hold * growEase * wob;
+        let sx = sz;
+        let sy = sz;
+        let sw = sz;
+        if (flat) {
+          const rr = Math.max(r * (1 - 0.18 * k) * hold * growEase, 0.02) * size;
+          sx = rr;
+          sy = 1;
+          sw = rr;
+        } else if (axis === "length") {
+          sx = sy = sz;
+          sw = sz * lay.aspect;
+        } else if (axis === "height") sy = sz * lay.aspect;
+        const rgb =
+          lay.accentEvery > 0 && k % lay.accentEvery === lay.accentEvery - 1
+            ? RGB_ACCENT[colourIdx]!
+            : baseRgb;
+        put(
+          mats,
+          cols,
+          fxs,
+          counts,
+          prim,
+          px,
+          py,
+          pz,
+          ang + lay.face,
+          lay.pitch,
+          sx,
+          sy,
+          sw,
+          rgb,
+          lay.alpha * Math.min(1, fade * 2.5) * flash,
+          age,
+          k * 1.7 + e * 0.61,
+          flicker,
+        );
       }
-      const c = Math.cos(prim === 1 || prim === 3 ? ang : 0);
-      const s = Math.sin(prim === 1 || prim === 3 ? ang : 0);
-      const i = counts[prim]!;
-      if (i >= pool.capacity * PRIM_CAPACITY_FACTOR) continue;
-      const o = i * MATRIX_FLOATS;
-      buf[o] = c * sx;
-      buf[o + 1] = 0;
-      buf[o + 2] = -s * sx;
-      buf[o + 3] = 0;
-      buf[o + 4] = 0;
-      buf[o + 5] = sy;
-      buf[o + 6] = 0;
-      buf[o + 7] = 0;
-      buf[o + 8] = s * sw;
-      buf[o + 9] = 0;
-      buf[o + 10] = c * sw;
-      buf[o + 11] = 0;
-      buf[o + 12] = px;
-      buf[o + 13] = py;
-      buf[o + 14] = pz;
-      buf[o + 15] = 1;
-      const rgb =
-        def.accentEvery > 0 && k % def.accentEvery === def.accentEvery - 1
-          ? RGB_ACCENT[pool.colourIdx[e]!]!
-          : RGB_PRIMARY[pool.colourIdx[e]!]!;
-      const co = i * RGB_FLOATS;
-      col[co] = rgb[0]!;
-      col[co + 1] = rgb[1]!;
-      col[co + 2] = rgb[2]!;
-      counts[prim] = i + 1;
     }
   }
 }
 
-const WISP_RGB = linear(VFX_COLOURS.arcane.primary);
+const WISP_RGB = rgbOf(VFX_COLOURS.arcane.primary);
 
 /**
  * R-24.6 — append every live wisp to the orb primitive's buffers (`counts[0]`): a wisp arcs from
@@ -173,10 +276,12 @@ export function layoutWisps(
   pz: number,
   mats: readonly Float32Array[],
   cols: readonly Float32Array[],
+  fxs: readonly Float32Array[],
   counts: Int32Array,
 ): void {
   const buf = mats[0]!;
   const col = cols[0]!;
+  const fx = fxs[0]!;
   for (let w = 0; w < wisps.live; w += 1) {
     const orbs = wisps.tier[w] === 2 ? 1 + WISP_TRAIL_ORBS : 1;
     for (let k = 0; k < orbs; k += 1) {
@@ -197,6 +302,11 @@ export function layoutWisps(
       col[co] = WISP_RGB[0];
       col[co + 1] = WISP_RGB[1];
       col[co + 2] = WISP_RGB[2];
+      const fo = i * FX_FLOATS;
+      fx[fo] = 1;
+      fx[fo + 1] = wisps.age[w]!;
+      fx[fo + 2] = k;
+      fx[fo + 3] = 0;
       counts[0] = i + 1;
     }
   }

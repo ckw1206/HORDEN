@@ -89,10 +89,19 @@ from `umbral_darts` (`content/evolutions`).
 
 ## 4. Building blocks
 
-Every effect is assembled from the few `09` §6.1 kinds — particles, afterimage, decal, trail, and an
-instanced mesh (crescents, spikes, discs, petals, crystals, rings) — tinted by R-25.2's tokens. The
-meshes are procedural (`09` §11.11) and reuse the material library (`09` §10.13). A new skill's set
-is one record plus one registry line; a new shape key is one entry in the shape union.
+Every effect is assembled from *layers* (R-25.8): each layer is one of thirteen primitives (R-25.9) —
+orb, bar, ring, crescent, spike, **arrow**, **glow**, **streak** (a camera-facing ribbon: a trail, a spark, a
+rain line), **bolt** (a jagged ribbon: lightning, thorned whips, roots), **flame** and **comet** (a flickering
+teardrop), **crystal** (a faceted prism) and **saw** (a toothed disc) — arranged by one row of numbers and tinted by
+R-25.2's tokens. A skill's look is a record of layers in `render/effects/shapes`: a projectile is typically an
+arrow or comet, a trail ribbon behind it and a glow around it; a zone is a ground ring plus the pieces that
+grow, orbit or fall. A cast with no layers of its own draws its element's *muzzle* and an impact its element's
+*burst* (R-25.2's motion signatures: embers and flames rise, droplets fall and ripple, bolts fork and flash,
+spikes and dust throw up, bubbles rise, shadow implodes), so every skill has a cast and an impact flourish and a
+skill overrides only where its row of §3 says otherwise (ice shatters into crystals, thorns scatter, stone spikes
+rise). The meshes are procedural (`09` §11.11) and each has a small shader (`material.ts`): faceted shading with
+a dark rim so a pale part reads on bright ground, an additive-leaning radial glow, flickering flame, soft ribbons.
+A new skill's set is one record plus one registry line; a new look is one entry in the shape table.
 
 ## 5. Budget
 
@@ -122,18 +131,20 @@ skill-effect draw calls and CPU time against R-25.5.
 ## 7. Build status (branch B6)
 
 **Built.** `src/render/effects`: `constants` (R-25.7 and the colour tokens of R-25.2), `shapes` (the
-shape union: one layout row per key), `sets` (the registry: one `VfxSetDef` per skill, looked up by
+shape union: one record of layers per key, and the element muzzle and burst tables, R-25.8), `sets` (the registry: one `VfxSetDef` per skill, looked up by
 skill id), `pool` (R-25.4's pool, per-set recycling, live cap and coalescing), `layout` (turns live
-instances into per-primitive matrices; a part fades by shrinking), `play` (starts a set's phases) and
-`mesh` (five opaque instanced meshes, five draw calls). The gallery lab is `src/app/dev/vfx-gallery.ts`
+instances into per-primitive matrices, colours and effect parameters; a part fades by shrinking and by opacity), `geometry` and `material` (the thirteen procedural meshes and their shaders, R-25.9), `play` (starts a set's phases) and
+`mesh` (thirteen instanced meshes, thirteen draw calls at most, R-25.9). The gallery lab is `src/app/dev/vfx-gallery.ts`
 (`?vfx=1` in a dev build). Sets exist for all 32 skills of §3: the abilities and evolutions in the catalogue and the three
 dash styles.
 
-**Differences from §3, all presentation.** The shapes are procedural from five primitives (orb, bar,
-ring, crescent, spike), so a row's prose is approximated by layout, not drawn literally: a "fork" is
-a spread of bars, a "decal" a flat ring. The look of each set is the shape's layout row plus its
-colour; the registry test refuses two keys with an identical row. `stone_eruption` is a ground zone, so
-its linger is `sim` (R-25.3), not the 0.6 s of its §3 row.
+**Differences from §3, all presentation.** The shapes are procedural from thirteen primitives (§4), so a
+row's prose is approximated by layers, not drawn literally: a "decal" is a flat ring, a "fork" a jagged
+ribbon, "droplets" are small orbs under gravity. The look of each set is the shape's layers plus its colour;
+the registry test refuses two keys that draw the same picture. `stone_eruption` is a ground zone, so
+its linger is `sim` (R-25.3), not the 0.6 s of its §3 row. Physical skills keep R-25.2's steel-white token;
+they read by a gold accent, a dark rim and their sparks, not by hue. Choices the design left open are in
+`DECISIONS.md` D-520.
 
 **Also built (owner's rulings, `DECISIONS.md` D-503).** Zone and buff lingers take their lifetime from the
 content record (`areaDurationS`, else `buffDurationS`) and start at the cast: a ground zone at the target,

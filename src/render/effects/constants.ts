@@ -23,6 +23,15 @@ export const VFX_SKILL_DRAW_CALLS_MAX = 32;
 /** `R-25.7` `VFX_REDUCED_FLASH_MULT`: the flash multiplier under reduced motion. */
 export const VFX_REDUCED_FLASH_MULT = 0.3;
 
+/** `R-25.10` `VFX_PARTS_MAX`: most parts one layer draws. */
+export const VFX_PARTS_MAX = 8;
+/** `R-25.10` `VFX_LAYERS_MAX`: most layers one phase draws. */
+export const VFX_LAYERS_MAX = 4;
+/** `R-25.10` `VFX_PRIM_INSTANCES_PER_EFFECT_MAX`: most parts one primitive holds per pooled effect. */
+export const VFX_PRIM_INSTANCES_PER_EFFECT_MAX = 16;
+/** `R-25.10` `VFX_PRIM_KINDS`: the primitive meshes, one draw call each. */
+export const VFX_PRIM_KINDS = 13;
+
 /** R-25.2 colour tokens. */
 export const VFX_COLOUR_TOKENS = [
   "physical",

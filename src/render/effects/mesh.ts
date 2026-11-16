@@ -1,25 +1,23 @@
 /**
- * `render/effects/mesh` — draws the effect pool as one opaque instanced mesh per primitive
- * (R-25.5: five draw calls, far under `VFX_SKILL_DRAW_CALLS_MAX`). L4, browser (three.js).
- * Geometry is procedural; colour comes from R-25.2's tokens through the instance colour, and
- * a fade is a shrinking part.
+ * `render/effects/mesh` — draws the effect pool as one instanced mesh per primitive
+ * (R-25.5, R-25.9: thirteen draw calls, far under `VFX_SKILL_DRAW_CALLS_MAX`). L4, browser
+ * (three.js). Geometry is procedural; colour comes from R-25.2's tokens through the instance
+ * colour, and opacity, age and flicker through the instance's effect parameters.
  */
 
 import {
   BufferGeometry,
-  ConeGeometry,
-  DoubleSide,
   DynamicDrawUsage,
   Group,
-  IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
-  MeshBasicMaterial,
-  RingGeometry,
-  BoxGeometry,
+  type ShaderMaterial,
 } from "three";
 import { ESSENCE_WISP_LIVE_MAX, WISP_TRAIL_ORBS, type WispPool } from "@/render/feedback";
-import { layoutEffects, layoutWisps, PRIM_CAPACITY_FACTOR, RGB_FLOATS } from "./layout";
+import { geometryFor } from "./geometry";
+import { VFX_PRIM_INSTANCES_PER_EFFECT_MAX } from "./constants";
+import { FX_FLOATS, layoutEffects, layoutWisps, RGB_FLOATS } from "./layout";
+import { materialFor, PRIM_RENDER_ORDER } from "./material";
 import type { EffectPool } from "./pool";
 import { VFX_PRIMS } from "./shapes";
 
@@ -38,59 +36,56 @@ export interface EffectMesh {
   dispose(): void;
 }
 
-function geometryFor(prim: (typeof VFX_PRIMS)[number]): BufferGeometry {
-  switch (prim) {
-    case "orb":
-      return new IcosahedronGeometry(0.5, 0);
-    case "bar":
-      return new BoxGeometry(1, 1, 1);
-    case "ring":
-      return new RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2);
-    case "crescent":
-      // A 140° sweep of a thick arc, opening along +Z.
-      return new RingGeometry(0.6, 1, 24, 1, Math.PI / 2 - 1.22, 2.44).rotateX(-Math.PI / 2);
-    case "spike":
-      return new ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0);
-  }
+/** Mark only the first `n` instances of an attribute for upload. */
+function upload(attr: InstancedBufferAttribute, n: number): void {
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(0, n * attr.itemSize);
+  attr.needsUpdate = true;
 }
 
 export function createEffectMesh(capacity: number): EffectMesh {
-  const per = capacity * PRIM_CAPACITY_FACTOR + ESSENCE_WISP_LIVE_MAX * (1 + WISP_TRAIL_ORBS);
-  const material = new MeshBasicMaterial({
-    color: 0xffffff,
-    side: DoubleSide,
-    toneMapped: false,
-  });
+  const per =
+    capacity * VFX_PRIM_INSTANCES_PER_EFFECT_MAX + ESSENCE_WISP_LIVE_MAX * (1 + WISP_TRAIL_ORBS);
   const root = new Group();
   const geometries: BufferGeometry[] = [];
+  const materials: ShaderMaterial[] = [];
   const meshes: InstancedMesh[] = [];
   const mats: Float32Array[] = [];
   const cols: Float32Array[] = [];
+  const fxs: Float32Array[] = [];
   for (const prim of VFX_PRIMS) {
     const geometry = geometryFor(prim);
+    const material = materialFor(prim);
     const mesh = new InstancedMesh(geometry, material, per);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     const colour = new Float32Array(per * RGB_FLOATS);
     mesh.instanceColor = new InstancedBufferAttribute(colour, RGB_FLOATS).setUsage(
       DynamicDrawUsage,
     );
+    const fx = new Float32Array(per * FX_FLOATS);
+    geometry.setAttribute(
+      "aFx",
+      new InstancedBufferAttribute(fx, FX_FLOATS).setUsage(DynamicDrawUsage),
+    );
     mesh.count = 0;
     mesh.frustumCulled = false;
-    mesh.renderOrder = 9;
+    mesh.renderOrder = PRIM_RENDER_ORDER[prim];
     mesh.visible = false;
     root.add(mesh);
     geometries.push(geometry);
+    materials.push(material);
     meshes.push(mesh);
     mats.push(mesh.instanceMatrix.array as Float32Array);
     cols.push(colour);
+    fxs.push(fx);
   }
   const counts = new Int32Array(VFX_PRIMS.length);
   const result: EffectMesh = {
     root,
     drawCalls: 0,
     update(pool, reducedMotion, wisps, player): void {
-      layoutEffects(pool, mats, cols, counts, reducedMotion);
-      layoutWisps(wisps, player.x, player.y, player.z, mats, cols, counts);
+      layoutEffects(pool, mats, cols, fxs, counts, reducedMotion);
+      layoutWisps(wisps, player.x, player.y, player.z, mats, cols, fxs, counts);
       let calls = 0;
       for (let p = 0; p < meshes.length; p += 1) {
         const mesh = meshes[p]!;
@@ -98,8 +93,9 @@ export function createEffectMesh(capacity: number): EffectMesh {
         mesh.count = n;
         mesh.visible = n > 0;
         if (n > 0) {
-          mesh.instanceMatrix.needsUpdate = true;
-          mesh.instanceColor!.needsUpdate = true;
+          upload(mesh.instanceMatrix, n);
+          upload(mesh.instanceColor!, n);
+          upload(geometries[p]!.getAttribute("aFx") as InstancedBufferAttribute, n);
           calls += 1;
         }
       }
@@ -107,7 +103,7 @@ export function createEffectMesh(capacity: number): EffectMesh {
     },
     dispose(): void {
       for (const g of geometries) g.dispose();
-      material.dispose();
+      for (const m of materials) m.dispose();
     },
   };
   return result;

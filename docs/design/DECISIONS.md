@@ -1469,3 +1469,17 @@
   11. Save: a duplicate node id, an unconnected node, an unknown node or more than `TREE_POINTS_MAX` nodes resets the whole class tree and refunds its `essenceSpent` into the balance; a class with `essenceSpent > 0` and no nodes is also reset and refunded, so no Essence is stranded; unsorted valid `allocated` is sorted on load. Refusal reasons are `checkAllocate`'s plus `unknown-class` and `nothing-to-reset`.
   12. Locked tree nodes stay selectable (the Allocate control names why: "Not connected"); they differ in fill and outline, not in focusability.
 
+
+
+## D-520 — Skill VFX look pass: layered looks, one blend, thirteen primitives
+
+- **Source:** the owner's complaint that every skill effect read as a white primitive; render-only work in `src/render/effects`.
+- **Finding:** the colours were never the bug. `layout` wrote each element's token into the instance colour and the run renderer drew it (verified in the run renderer with synthetic casts: orange, blue, green and yellow all reach the screen). The look was poor because every part was a tiny flat opaque primitive on one row per skill, the same row for every phase, with no glow, trail or impact, and the steel-white physical token on bright grass. A regression test now fails if instance colours stop carrying the element (`tests/render/vfx/layout.test.ts`, `mesh.test.ts`).
+- **Decision:** all **owner to confirm**.
+  1. A look is a record of layers (R-25.8) and every cast and impact falls back to an element muzzle and burst table (R-25.2's motion signatures), so every skill has a flourish and a skill overrides only where its `22` §3 row differs. Reversal: drop the fallback by giving every record its own `cast` and `hit`.
+  2. Thirteen primitive kinds, one draw call each, with a shader per family and no texture (R-25.9). Reversal: the `FAMILY` and geometry tables in `material.ts` and `geometry.ts`.
+  3. One premultiplied blend for all (solid, glow and ribbon alike), no depth write, no sort. Chosen over additive-only because additive light disappears on the bright grass.
+  4. Instance colours are written as sRGB and the shader writes them to the canvas untouched; the old gamma round-trip is gone.
+  5. Physical keeps `#D8DEE6` (R-25.2 is binding); a dark rim in the solid shader and the gold accent carry it. If the owner wants a hue, that is a rulebook change to R-25.2, not a render one.
+  6. The size factor (`SIZE_BOOST` in `layout.ts`) is 1.8: effects must read from the run camera, which sits behind and above the player.
+- **Reversal:** each item is a record or a function in `src/render/effects`; no sim, content or snapshot file changes, and the golden hash does not move.

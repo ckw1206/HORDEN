@@ -1,120 +1,267 @@
-// `22` §3: every skill's effect draws something, and no two skills draw the same thing.
+// `22` §3–§4, R-25.1, R-25.2, R-25.8: every skill's effect draws, in its element's colours, and no
+// two skills draw the same thing.
 import { describe, expect, it } from "vitest";
 import {
+  FX_FLOATS,
+  MATRIX_FLOATS,
+  PHASE_CAST,
   PHASE_IMPACT,
+  PHASE_LINGER,
   PHASE_TRAVEL,
   POOL_SKILL_VFX_CAPACITY,
+  VFX_PRIM_INSTANCES_PER_EFFECT_MAX,
+  RGB_FLOATS,
+  VFX_BURSTS,
+  VFX_COLOURS,
+  VFX_COLOUR_TOKENS,
+  VFX_LAYERS_MAX,
+  VFX_MUZZLES,
   VFX_PARTS_MAX,
   VFX_PRIMS,
   VFX_SETS,
+  VFX_SHAPES,
   VFX_SHAPE_KEYS,
   createEffectPool,
+  layersOf,
   layoutEffects,
   shapeIndex,
+  type VfxColourToken,
 } from "@/render/effects";
 
 function buffers() {
-  const cap = POOL_SKILL_VFX_CAPACITY * VFX_PARTS_MAX;
+  const cap = POOL_SKILL_VFX_CAPACITY * VFX_PRIM_INSTANCES_PER_EFFECT_MAX;
   return {
-    mats: VFX_PRIMS.map(() => new Float32Array(cap * 16)),
-    cols: VFX_PRIMS.map(() => new Float32Array(cap * 3)),
+    mats: VFX_PRIMS.map(() => new Float32Array(cap * MATRIX_FLOATS)),
+    cols: VFX_PRIMS.map(() => new Float32Array(cap * RGB_FLOATS)),
+    fxs: VFX_PRIMS.map(() => new Float32Array(cap * FX_FLOATS)),
     counts: new Int32Array(VFX_PRIMS.length),
   };
 }
 
-/** The layout of one shape played as an impact at its mid-life, as a comparable string. */
-function fingerprint(shape: string, phase: number, tNow: number): string {
+function run(
+  shape: string,
+  colour: number,
+  phase: number,
+  tNow: number,
+  reduced = false,
+  life = 1,
+) {
   const pool = createEffectPool();
-  pool.spawn(0, shapeIndex(shape as never), 1, phase, 1, 0, 0, 0, 3, 0, 0, 1, -1, false);
+  pool.spawn(0, shapeIndex(shape as never), colour, phase, life, 0, 0, 0, 3, 0, 0, 1, -1, false);
   pool.update(tNow);
   const b = buffers();
-  layoutEffects(pool, b.mats, b.cols, b.counts, false);
+  layoutEffects(pool, b.mats, b.cols, b.fxs, b.counts, reduced);
+  return b;
+}
+
+/** The layout of one shape played in one phase, as a comparable string. */
+function fingerprint(shape: string, colour: number, phase: number, tNow: number): string {
+  const b = run(shape, colour, phase, tNow);
   const out: number[] = [];
   b.counts.forEach((n, p) => {
     out.push(p, n);
     for (let i = 0; i < n; i += 1) {
       out.push(
-        ...Array.from(b.mats[p]!.slice(i * 16, i * 16 + 16)),
-        ...Array.from(b.cols[p]!.slice(i * 3, i * 3 + 3)),
+        ...Array.from(b.mats[p]!.slice(i * MATRIX_FLOATS, (i + 1) * MATRIX_FLOATS)),
+        ...Array.from(b.cols[p]!.slice(i * RGB_FLOATS, (i + 1) * RGB_FLOATS)),
       );
     }
   });
   return out.map((v) => v.toFixed(3)).join(",");
 }
 
+const hex = (v: number): number[] =>
+  [(v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff].map((c) => c / 255);
+const near = (a: ArrayLike<number>, o: number, want: number[]): boolean =>
+  want.every((w, k) => Math.abs(a[o + k]! - w) < 1e-6);
+const SMOKE = [0.62, 0.58, 0.64];
+
 describe("effect layout", () => {
-  it("every set's shape draws at least one part, finite and brighter than black", () => {
+  it("every set's shape draws something in every phase it plays, finite", () => {
     for (const s of VFX_SETS) {
-      const pool = createEffectPool();
-      pool.spawn(0, shapeIndex(s.shape), 0, PHASE_IMPACT, 1, 0, 0, 0, 0, 0, 0, 1, -1, false);
-      pool.update(0.3);
-      const b = buffers();
-      layoutEffects(pool, b.mats, b.cols, b.counts, false);
-      const total = b.counts.reduce((a, n) => a + n, 0);
-      expect(total, s.id).toBeGreaterThan(0);
-      for (let p = 0; p < VFX_PRIMS.length; p += 1) {
-        for (let i = 0; i < b.counts[p]! * 16; i += 1)
-          expect(Number.isFinite(b.mats[p]![i])).toBe(true);
-        for (let i = 0; i < b.counts[p]! * 3; i += 1)
-          expect(b.cols[p]![i]).toBeGreaterThanOrEqual(0);
+      const colour = VFX_COLOUR_TOKENS.indexOf(s.colour);
+      for (const phase of [PHASE_CAST, PHASE_TRAVEL, PHASE_IMPACT, PHASE_LINGER]) {
+        const b = run(s.shape, colour, phase, 0.12, false, 0.4);
+        const total = b.counts.reduce((a, n) => a + n, 0);
+        expect(total, `${s.id} phase ${phase}`).toBeGreaterThan(0);
+        for (let p = 0; p < VFX_PRIMS.length; p += 1) {
+          for (let i = 0; i < b.counts[p]! * MATRIX_FLOATS; i += 1)
+            expect(Number.isFinite(b.mats[p]![i])).toBe(true);
+          for (let i = 0; i < b.counts[p]! * FX_FLOATS; i += 1)
+            expect(Number.isFinite(b.fxs[p]![i])).toBe(true);
+        }
       }
     }
   });
 
-  it("no two shapes draw the same picture, in any playable phase", () => {
-    for (const phase of [PHASE_TRAVEL, PHASE_IMPACT]) {
-      const seen = new Map<string, string>();
-      for (const key of VFX_SHAPE_KEYS) {
-        const fp = fingerprint(key, phase, 0.4);
-        expect(seen.get(fp), `${key} == ${seen.get(fp)}`).toBeUndefined();
-        seen.set(fp, key);
+  it("R-25.2: every instance is drawn in its element's colours, never a stray white", () => {
+    // The regression this guards: instance colours that do not reach the buffer, or are all one
+    // colour, draw every skill white. Each non-physical element's primary must be written, and
+    // nothing outside the token's primary, accent and the shared smoke grey may be.
+    for (const token of VFX_COLOUR_TOKENS) {
+      const idx = VFX_COLOUR_TOKENS.indexOf(token);
+      const allowed = [hex(VFX_COLOURS[token].primary), hex(VFX_COLOURS[token].accent), SMOKE];
+      for (const set of VFX_SETS.filter((s) => s.colour === token)) {
+        let primary = 0;
+        for (const phase of [PHASE_CAST, PHASE_TRAVEL, PHASE_IMPACT, PHASE_LINGER]) {
+          const b = run(set.shape, idx, phase, 0.1, false, 0.4);
+          for (let p = 0; p < VFX_PRIMS.length; p += 1) {
+            for (let i = 0; i < b.counts[p]!; i += 1) {
+              expect(
+                allowed.some((c) => near(b.cols[p]!, i * RGB_FLOATS, c)),
+                `${set.id} phase ${phase}`,
+              ).toBe(true);
+              if (near(b.cols[p]!, i * RGB_FLOATS, allowed[0]!)) primary += 1;
+            }
+          }
+        }
+        expect(primary, `${set.id} draws its element's primary colour`).toBeGreaterThan(0);
       }
+    }
+    // Both directions: a fire effect is not the water colour.
+    const fire = run("smoke_bolt", VFX_COLOUR_TOKENS.indexOf("fire"), PHASE_TRAVEL, 0.1);
+    expect(near(fire.cols[VFX_PRIMS.indexOf("comet")]!, 0, hex(VFX_COLOURS.water.primary))).toBe(
+      false,
+    );
+  });
+
+  it("R-25.8: look records stay within the layer, part and per-primitive caps", () => {
+    for (const key of VFX_SHAPE_KEYS) {
+      const def = VFX_SHAPES[key];
+      for (let c = 0; c < VFX_COLOUR_TOKENS.length; c += 1) {
+        for (const phase of [PHASE_CAST, PHASE_TRAVEL, PHASE_IMPACT, PHASE_LINGER]) {
+          const layers = layersOf(shapeIndex(key), c, phase);
+          expect(layers.length, `${key}/${phase}`).toBeLessThanOrEqual(VFX_LAYERS_MAX);
+          const perPrim = new Map<string, number>();
+          for (const l of layers) {
+            expect(l.parts).toBeGreaterThanOrEqual(1);
+            expect(l.parts).toBeLessThanOrEqual(VFX_PARTS_MAX);
+            expect(l.alpha).toBeLessThanOrEqual(1);
+            perPrim.set(l.prim, (perPrim.get(l.prim) ?? 0) + l.parts);
+          }
+          for (const [prim, n] of perPrim)
+            expect(n, `${key}/${phase} ${prim}`).toBeLessThanOrEqual(
+              VFX_PRIM_INSTANCES_PER_EFFECT_MAX,
+            );
+        }
+      }
+      expect(def.body.length).toBeGreaterThan(0);
+    }
+    for (const table of [VFX_MUZZLES, VFX_BURSTS]) {
+      for (const token of VFX_COLOUR_TOKENS)
+        expect(table[token].length).toBeLessThanOrEqual(VFX_LAYERS_MAX);
+    }
+  });
+
+  it("R-25.2: each element's burst and muzzle carry its motion signature and differ", () => {
+    const sig: Record<VfxColourToken, string> = {
+      physical: "streak",
+      fire: "flame",
+      water: "ring",
+      lightning: "bolt",
+      earth: "spike",
+      poison: "orb",
+      shadow: "orb",
+      wind: "streak",
+      arcane: "glow",
+    };
+    for (const token of VFX_COLOUR_TOKENS) {
+      expect(
+        VFX_BURSTS[token].some((l) => l.prim === sig[token]),
+        `${token} burst`,
+      ).toBe(true);
+    }
+    for (const table of [VFX_BURSTS, VFX_MUZZLES]) {
+      const rows = VFX_COLOUR_TOKENS.map((t) => JSON.stringify(table[t]));
+      expect(new Set(rows).size).toBe(rows.length);
+    }
+    // Fire lifts (a rising part); water falls (gravity); lightning flickers; shadow pulls inward.
+    expect(VFX_BURSTS.fire.some((l) => l.rise > 0)).toBe(true);
+    expect(VFX_BURSTS.water.some((l) => l.gravity > 0)).toBe(true);
+    expect(VFX_BURSTS.lightning.some((l) => l.flicker > 0)).toBe(true);
+    expect(VFX_BURSTS.shadow.some((l) => l.r1 < l.r0)).toBe(true);
+  });
+
+  it("an impact with no override of its own draws the element's burst, not the body", () => {
+    const fire = VFX_COLOUR_TOKENS.indexOf("fire");
+    expect(layersOf(shapeIndex("needle"), fire, PHASE_IMPACT)).toBe(VFX_BURSTS.fire);
+    expect(layersOf(shapeIndex("needle"), fire, PHASE_CAST)).toBe(VFX_MUZZLES.fire);
+    expect(layersOf(shapeIndex("needle"), fire, PHASE_TRAVEL)).toBe(VFX_SHAPES.needle.body);
+    expect(layersOf(shapeIndex("ice_crystal"), fire, PHASE_IMPACT)).toBe(
+      VFX_SHAPES.ice_crystal.hit,
+    );
+  });
+
+  it("no two skills draw the same picture", () => {
+    const seen = new Map<string, string>();
+    for (const key of VFX_SHAPE_KEYS) {
+      const fp = [PHASE_CAST, PHASE_TRAVEL, PHASE_IMPACT]
+        .map((ph) => fingerprint(key, 1, ph, 0.3))
+        .join("|");
+      expect(seen.get(fp), `${key} == ${seen.get(fp)}`).toBeUndefined();
+      seen.set(fp, key);
+    }
+    // The body alone tells the sets apart.
+    const bodies = new Set(VFX_SHAPE_KEYS.map((k) => fingerprint(k, 1, PHASE_TRAVEL, 0.4)));
+    expect(bodies.size).toBe(VFX_SHAPE_KEYS.length);
+  });
+
+  it("a projectile draws an arrow, a glow and a trail", () => {
+    const b = run("needle", 0, PHASE_TRAVEL, 0.3);
+    for (const prim of ["arrow", "glow", "streak"]) {
+      expect(b.counts[VFX_PRIMS.indexOf(prim as never)], prim).toBeGreaterThan(0);
     }
   });
 
   it("an effect fades out: its parts shrink toward the end of the life", () => {
+    const flame = VFX_PRIMS.indexOf("flame");
     const pool = createEffectPool();
-    pool.spawn(0, shapeIndex("fire_pillar"), 1, PHASE_IMPACT, 1, 0, 0, 0, 0, 0, 0, 1, -1, false);
+    pool.spawn(0, shapeIndex("fire_pillar"), 1, PHASE_LINGER, 1, 0, 0, 0, 0, 0, 0, 1, -1, false);
     pool.update(0.3);
     const b = buffers();
-    layoutEffects(pool, b.mats, b.cols, b.counts, false);
-    // A spike's height is the matrix's y scale.
-    const early = b.mats[4]![5]!;
+    layoutEffects(pool, b.mats, b.cols, b.fxs, b.counts, false);
+    // A flame's height is the matrix's y scale; its opacity is the first effect parameter.
+    const early = b.mats[flame]![5]!;
+    const earlyA = b.fxs[flame]![0]!;
     pool.update(0.6);
-    layoutEffects(pool, b.mats, b.cols, b.counts, false);
-    expect(b.mats[4]![5]!).toBeLessThan(early);
+    layoutEffects(pool, b.mats, b.cols, b.fxs, b.counts, false);
+    expect(b.mats[flame]![5]!).toBeLessThan(early);
+    expect(b.fxs[flame]![0]!).toBeLessThanOrEqual(earlyA);
     pool.update(0.2);
-    layoutEffects(pool, b.mats, b.cols, b.counts, false);
-    expect(b.counts[4]).toBe(0);
+    layoutEffects(pool, b.mats, b.cols, b.fxs, b.counts, false);
+    expect(b.counts[flame]).toBe(0);
   });
 
-  it("R-25.6: reduced motion stops the spin and shrinks short flashes", () => {
-    const run = (reduced: boolean) => {
-      const pool = createEffectPool();
-      pool.spawn(
-        0,
-        shapeIndex("spin_shard"),
-        2,
-        PHASE_IMPACT,
-        0.08,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        -1,
-        false,
-      );
-      pool.update(0.04);
-      const b = buffers();
-      layoutEffects(pool, b.mats, b.cols, b.counts, reduced);
-      return { m: Array.from(b.mats[4]!.slice(0, 16)), c: b.cols[4]![0]! };
+  it("R-25.6: reduced motion stops the spin, the flicker and shrinks short flashes", () => {
+    const go = (reduced: boolean) => {
+      const b = run("spin_shard", 2, PHASE_TRAVEL, 0.04, reduced, 0.08);
+      const crystal = VFX_PRIMS.indexOf("crystal");
+      return {
+        m: Array.from(b.mats[crystal]!.slice(0, MATRIX_FLOATS)),
+        f: b.fxs[VFX_PRIMS.indexOf("streak")]![3]!,
+      };
     };
-    const full = run(false);
-    const reduced = run(true);
+    const full = go(false);
+    const reduced = go(true);
     expect(reduced.m).not.toEqual(full.m);
     expect(reduced.m[5]!).toBeLessThan(full.m[5]!);
+    const fl = (reduce: boolean) =>
+      run("ember_orb", 1, PHASE_TRAVEL, 0.1, reduce).fxs[VFX_PRIMS.indexOf("comet")]![3]!;
+    expect(fl(false)).toBeGreaterThan(0);
+    expect(fl(true)).toBe(0);
+  });
+
+  it("a repeating layer cycles and a growing layer starts small", () => {
+    const early = run("arrow_rain", 0, PHASE_LINGER, 0.1, false, 4);
+    const late = run("arrow_rain", 0, PHASE_LINGER, 1.7, false, 4);
+    const arrow = VFX_PRIMS.indexOf("arrow");
+    expect(early.counts[arrow]).toBeGreaterThan(0);
+    expect(Array.from(early.mats[arrow]!.slice(12, 15))).not.toEqual(
+      Array.from(late.mats[arrow]!.slice(12, 15)),
+    );
+    const grow0 = run("ice_flower", 2, PHASE_LINGER, 0.05, false, 4);
+    const grow1 = run("ice_flower", 2, PHASE_LINGER, 1.2, false, 4);
+    const crystal = VFX_PRIMS.indexOf("crystal");
+    expect(grow0.mats[crystal]![5]!).toBeLessThan(grow1.mats[crystal]![5]!);
   });
 });

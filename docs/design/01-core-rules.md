@@ -1835,6 +1835,19 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `VFX_ATLAS_PX` | 512 | px | R-25.5 |
 | `VFX_REDUCED_FLASH_MULT` | 0.3 | × | R-25.6 |
 
+**R-25.8 — Look records.** A shape key (`22` §3) is one record in `render/effects/shapes`: the *layers* its body draws (travel and linger) and, optionally, layers of its own for its cast and its impact. A cast or impact with no layers of its own draws its element's muzzle or burst table, which carries R-25.2's motion signature: fire lifts, water falls, lightning flickers in jagged forks, earth throws spikes and dust, poison bubbles, shadow pulls inward. A layer is one primitive and one row of arrangement numbers; a phase draws at most `VFX_LAYERS_MAX` layers of at most `VFX_PARTS_MAX` parts each, and the layers of one phase put at most `VFX_PRIM_INSTANCES_PER_EFFECT_MAX` parts in any one primitive. A layer's numbers are presentation data owned by its record and are not restated elsewhere (`AGENTS.md` §1). A repeating layer (rain, vortex) and a growing layer (a zone's petals, spikes) are fields of the row, not code per skill.
+
+**R-25.9 — Primitives and materials.** Skill effects draw through `VFX_PRIM_KINDS` instanced meshes, one per primitive kind, each its own draw call (R-25.5): orb, bar, ring, crescent, spike, arrow, glow, streak, bolt, flame, comet, crystal, saw. Each has one procedural low-poly mesh and one small shader (a family per kind: solid, billboard glow, camera-facing ribbon, flame, ring, crescent). Every material blends the same way: the fragment writes its colour already multiplied by its opacity and the blend keeps what is behind it by one minus that opacity, so one part can be solid, a glow that adds light, or in between, with no sort and no depth write. Colour, opacity, age, a per-part seed and flicker are per-instance attributes written by the layout; a shader never branches on a skill. Textures: none (a glow is a radial falloff in the shader), which is within R-25.5's atlas allowance. Under reduced motion (R-25.6) flicker is zero, nothing spins or repeats, and a glow is static.
+
+**R-25.10 — Constants of R-25.8 and R-25.9.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `VFX_PARTS_MAX` | 8 | parts per layer | R-25.8 |
+| `VFX_LAYERS_MAX` | 4 | layers per phase | R-25.8 |
+| `VFX_PRIM_INSTANCES_PER_EFFECT_MAX` | 16 | parts per primitive per effect | R-25.8 |
+| `VFX_PRIM_KINDS` | 13 | meshes | R-25.9 |
+
 ## 26. Second map: Ashen Highlands
 
 **Status: built (`07b-ashen-highlands.md`, D-500).** Section 26 adds a second playable map as data. It moves no value of §1–§25: `R-1.4`, `R-2.3`, `R-11.16` and `R-13.1` hold as written and Verdant Wilds is unchanged. Its numbers are counts of authored records.
