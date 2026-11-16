@@ -1,5 +1,5 @@
 /**
- * `sim/ai/taunt` — the guardian taunt (`04` §7.1, `DECISIONS.md` D-453).
+ * `sim/ai/taunt` — the guardian taunt (`04` §3.2, `DECISIONS.md` D-453).
  *
  * A taunting summon is one whose ability record carries a cleave: a `summon` block with a
  * positive `baseDamage` and `radiusM` (today `verdant_maw`'s thorned guardian). An enemy

@@ -1,5 +1,5 @@
 /**
- * `sim/ai/taunt` (`04` §7.1, `DECISIONS.md` D-453): a summon whose record carries a cleave
+ * `sim/ai/taunt` (`04` §3.2, `DECISIONS.md` D-453): a summon whose record carries a cleave
  * taunts enemies within its `radiusM`; the nearest wins, ties by ascending entity index, and an
  * enemy out of every reach is not taunted.
  */

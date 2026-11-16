@@ -10,6 +10,8 @@ import { idx, type EntityHandle } from "@/core/ecs";
 import type { AbilityDefId, EnemyDefId } from "@/core/ids";
 import type { SummonStore } from "@/sim/combat";
 import { EnemyAISystem } from "@/sim/ai/enemy-movement-system";
+import { AI_THINK_INTERVAL_TICKS, ENEMY_DETECT_RADIUS_M } from "@/sim/ai/enemy-ai-core";
+import { aiRecordFor } from "@/sim/ai/enemy-ai-registry";
 import { playerHandleOf } from "@/sim/player";
 import { createSpawnRequestBuffer, drainSpawnRequests } from "@/sim/spawn";
 import { createFixtureSpec } from "../../harness/content-fixture";
@@ -111,5 +113,40 @@ describe("guardian taunt in enemy movement (D-453)", () => {
     const taunted = run(true).far;
     expect(taunted.z).toBeGreaterThan(-7.5);
     expect(taunted).toEqual(control);
+  });
+
+  it("each enemy's think target is reset: one thinking after a taunted enemy on the same tick chases the player", () => {
+    const followers = (guardian: boolean) => {
+      const h = build();
+      const near = spawnCrawler(h, 9, 0);
+      const out: EntityHandle[] = [];
+      for (let i = 0; i < 12; i += 1) out.push(spawnCrawler(h, -12 + 2 * i, -10 - (i % 3)));
+      if (guardian) spawnGuardian(h, 11, 0);
+      // Enemies in the taunted one's stagger slot, after it in the walk: they think on the
+      // same tick and read the target it was handed (`R-11.7`, `R-2.11`).
+      const slot = idx(near) % AI_THINK_INTERVAL_TICKS;
+      const sharing = out.filter(
+        (e) => idx(e) > idx(near) && idx(e) % AI_THINK_INTERVAL_TICKS === slot,
+      );
+      stepAi(h, 60);
+      return { sharing: sharing.length, positions: out.map((e) => positionOf(h, e)) };
+    };
+    const control = followers(false);
+    const taunted = followers(true);
+    expect(taunted.sharing).toBeGreaterThanOrEqual(2);
+    expect(taunted.positions).toEqual(control.positions);
+  });
+
+  it("the aggro distance is measured to the guardian: one beyond detection range of the player engages", () => {
+    const aggro = (guardian: boolean): string => {
+      const h = build();
+      const crawler = spawnCrawler(h, 40, 0);
+      if (guardian) spawnGuardian(h, 42, 0);
+      stepAi(h, 60);
+      return aiRecordFor(h.sim.world, crawler)!.aggro;
+    };
+    expect(40).toBeGreaterThan(ENEMY_DETECT_RADIUS_M);
+    expect(aggro(false), "control: beyond detection range, no guardian").toBe("IDLE");
+    expect(aggro(true), "taunted: within the guardian's reach").not.toBe("IDLE");
   });
 });

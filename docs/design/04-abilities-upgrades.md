@@ -1326,8 +1326,9 @@ Conversely Thornback with Emberling's pool is a melee character with no defensiv
 a build but a death. **Not cosmetic.**
 
 **Aquafin ↔ Thornback.** A player notices **within one wave**. Both are defensive, but one defends by
-*not dying* (`stone_skin`, Slow, shield ultimate) and the other by *not being targeted* (`verdant_maw`'s
-taunt, held ground). Swapping pools gives Aquafin no summon line at all — `broodroot` is
+*not dying* (`stone_skin`, Slow, shield ultimate) and the other by *not being reached* (`verdant_maw`'s
+taunt pulls nearby enemies onto the guardian, which holds ground; enemies in reach still attack
+the player, `DECISIONS.md` D-453). Swapping pools gives Aquafin no summon line at all — `broodroot` is
 `compatibleTags: ["summon"]` and Aquafin's tags contain no `summon` — and gives Thornback a Freeze/Slow
 line it cannot exploit from 2.6 m of melee range. The felt difference is *"I out-sustain it"* vs
 *"my ally out-sustains it for me"*. **Not cosmetic.**
