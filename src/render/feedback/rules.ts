@@ -4,6 +4,8 @@
  * XP orb tiers (R-24.5). L4, headless: no three.js, so every rule is unit-testable.
  */
 
+import { PALETTE_HEX } from "@/render/models";
+
 /** `R-24.8` `DMG_NUM_HEIGHT_M`: a normal glyph's height, metres. */
 export const DMG_NUM_HEIGHT_M = 0.45;
 /** `R-24.8` `DMG_NUM_RISE_M`: how far a number rises over its lifetime, metres. */
@@ -63,17 +65,15 @@ export const FEEDBACK_COLORS = {
 } as const;
 
 /**
- * R-24.1 — the tint of a normal number by `DamageDealt.element`: R-25.2's primary colour of the
- * element's token. Physical stays the untinted white. `0` means no tint (an unknown element).
+ * R-24.1 — the tint of a normal number by `DamageDealt.element`: the element's colour token of
+ * `09` §10.8. `0` means no tint (an unknown element).
  */
-const ELEMENT_TINT: Readonly<Record<string, number>> = {
-  Physical: 0xffffff,
-  Fire: 0xff6a1f,
-  Water: 0x5fd3ff,
-  Lightning: 0xf5f06a,
-  Earth: 0xa57a4a,
-  Shadow: 0x8e5bff,
-};
+const ELEMENT_TINT: Readonly<Record<string, number>> = Object.fromEntries(
+  ["Physical", "Fire", "Water", "Lightning", "Earth", "Shadow"].map((element) => [
+    element,
+    parseInt(PALETTE_HEX[element.toLowerCase() as "fire"].slice(1), 16),
+  ]),
+);
 export function elementTint(element: string): number {
   return ELEMENT_TINT[element] ?? 0;
 }

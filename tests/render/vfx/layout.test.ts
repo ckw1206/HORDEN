@@ -88,7 +88,7 @@ describe("effect layout", () => {
     expect(b.counts[4]).toBe(0);
   });
 
-  it("R-25.6: reduced motion stops the spin and dims short flashes", () => {
+  it("R-25.6: reduced motion stops the spin and shrinks short flashes", () => {
     const run = (reduced: boolean) => {
       const pool = createEffectPool();
       pool.spawn(
@@ -115,6 +115,6 @@ describe("effect layout", () => {
     const full = run(false);
     const reduced = run(true);
     expect(reduced.m).not.toEqual(full.m);
-    expect(reduced.c).toBeLessThan(full.c);
+    expect(reduced.m[5]!).toBeLessThan(full.m[5]!);
   });
 });

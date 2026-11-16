@@ -1,6 +1,5 @@
 /**
- * `render/effects/constants` — the constants of `01` §25 (R-25.7), the colour tokens of R-25.2
- *. L4, headless: no three.js.
+ * `render/effects/constants` — the constants of `01` §25 (R-25.7), the colour tokens of R-25.2. L4, headless: no three.js.
  */
 
 /** `R-25.7` `VFX_CAST_MAX_S`: the longest cast phase, seconds. */

@@ -58,7 +58,7 @@ const overlong = (sets: readonly VfxSetDef[]): string[] =>
     .map((s) => s.id);
 
 describe("R-25.1 one set per skill", () => {
-  it("every ability (bar the unused legacy ultimates) and dash style has exactly one set", () => {
+  it("R-25.1: every ability (bar the unused legacy ultimates) and dash style has exactly one set", () => {
     expect(missing(VFX_SETS)).toEqual([]);
     expect(NO_SET.size).toBe(2);
     for (const c of CHARACTER_DEFS) expect(NO_SET.has(c.ultimateId)).toBe(false);
@@ -101,7 +101,7 @@ describe("R-25.1 one set per skill", () => {
 });
 
 describe("R-25.2 colour language", () => {
-  it("each set's token matches its skill's element", () => {
+  it("R-25.2: each set's token matches its skill's element", () => {
     for (const s of VFX_SETS) {
       expect(VFX_COLOUR_TOKENS).toContain(s.colour);
       expect(TOKENS_OF[elementOf(s.skillId)], s.id).toContain(s.colour);
@@ -112,7 +112,7 @@ describe("R-25.2 colour language", () => {
 });
 
 describe("R-25.3 phase timing", () => {
-  it("every authored phase is within its bound", () => {
+  it("R-25.3: every authored phase is within its bound", () => {
     expect(overlong(VFX_SETS)).toEqual([]);
     expect(overlong([{ ...VFX_SETS[0]!, castS: VFX_CAST_MAX_S + 0.01 }])).toHaveLength(1);
     expect(overlong([{ ...VFX_SETS[0]!, impactS: VFX_IMPACT_MAX_S + 0.01 }])).toHaveLength(1);

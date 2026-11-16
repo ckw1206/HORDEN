@@ -16,7 +16,7 @@ import {
 import { CRIT_BURST_S } from "@/render/feedback";
 
 describe("R-25.4 effect pool", () => {
-  it("allocate to the cap, release all: zero live, every column reset", () => {
+  it("R-25.4: allocate to the cap, release all: zero live, every column reset", () => {
     const pool = createEffectPool();
     expect(pool.capacity).toBe(POOL_SKILL_VFX_CAPACITY);
     // One set's cap is 16, so spread over sets to reach the live cap.

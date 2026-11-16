@@ -846,11 +846,13 @@ describe("createRunRenderer — kill shots, element tint and skill effects (R-24
     };
     const fire = rgbOf({ element: "Fire" });
     const water = rgbOf({ element: "Water" });
-    expect(fire[0]).toBeCloseTo(1, 2); // 0xff6a1f
-    expect(fire[2]).toBeLessThan(0.2);
-    expect(water[2]).toBeCloseTo(1, 2); // 0x5fd3ff
-    expect(water[0]).toBeLessThan(0.5);
-    expect(rgbOf({ element: "Physical" })).toEqual([1, 1, 1]);
+    // 09 §10.8: fire #ff9040, water #4fb9ff, physical #f6f2ea.
+    expect(fire[0]).toBeCloseTo(1, 2);
+    expect(fire[1]).toBeCloseTo(0x90 / 255, 2);
+    expect(fire[2]).toBeCloseTo(0x40 / 255, 2);
+    expect(water[2]).toBeCloseTo(1, 2);
+    expect(water[0]).toBeCloseTo(0x4f / 255, 2);
+    expect(rgbOf({ element: "Physical" })[2]).toBeCloseTo(0xea / 255, 2);
     // A crit is the crit colour whatever the element (R-24.2).
     expect(rgbOf({ element: "Water", wasCrit: true })[0]).toBeCloseTo(1, 2);
     expect(rgbOf({ element: "Water", wasCrit: true })[2]).toBeLessThan(0.3);

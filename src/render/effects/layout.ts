@@ -11,6 +11,7 @@ import {
   VFX_COLOUR_TOKENS,
   VFX_REDUCED_FLASH_MULT,
 } from "./constants";
+import { CRIT_BURST_S } from "@/render/feedback";
 import type { EffectPool } from "./pool";
 import { VFX_PARTS_MAX, VFX_PRIMS, VFX_SHAPES, type ShapeDef, type VfxShapeKey } from "./shapes";
 
@@ -50,7 +51,7 @@ function clamp01(v: number): number {
 
 /**
  * Write every live part into `mats[prim]` / `cols[prim]` and its count into `counts[prim]`
- * (primitive order is {@link VFX_PRIMS}'). A part fades by shrinking, so the meshes can be opaque. Under `reducedMotion` nothing spins and short flashes are dimmed
+ * (primitive order is {@link VFX_PRIMS}'). A part fades by shrinking, so the meshes can be opaque. Under `reducedMotion` nothing spins and short flashes shrink
  * (R-25.6).
  */
 export function layoutEffects(
@@ -67,8 +68,9 @@ export function layoutEffects(
     const ph = pool.phase[e]!;
     const life = pool.life[e]!;
     const t = clamp01(pool.age[e]! / life);
-    const size = pool.scale[e]! * PHASE_SIZE[ph]! * SIZE_BOOST;
-    const flash = reducedMotion && life <= 0.1 ? VFX_REDUCED_FLASH_MULT : 1;
+    // R-25.6: a flash is an effect no longer than the crit burst; the opaque meshes shrink it.
+    const flash = reducedMotion && life <= CRIT_BURST_S ? VFX_REDUCED_FLASH_MULT : 1;
+    const size = pool.scale[e]! * PHASE_SIZE[ph]! * SIZE_BOOST * flash;
     const travel = ph === PHASE_TRAVEL;
     const spin = reducedMotion ? 0 : def.spin;
     const heading = pool.yaw[e]!;
@@ -141,11 +143,10 @@ export function layoutEffects(
         def.accentEvery > 0 && k % def.accentEvery === def.accentEvery - 1
           ? RGB_ACCENT[pool.colourIdx[e]!]!
           : RGB_PRIMARY[pool.colourIdx[e]!]!;
-      const m = flash;
       const co = i * RGB_FLOATS;
-      col[co] = rgb[0]! * m;
-      col[co + 1] = rgb[1]! * m;
-      col[co + 2] = rgb[2]! * m;
+      col[co] = rgb[0]!;
+      col[co + 1] = rgb[1]!;
+      col[co + 2] = rgb[2]!;
       counts[prim] = i + 1;
     }
   }
