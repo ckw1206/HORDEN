@@ -174,6 +174,9 @@ describe("R-15.3/R-15.10: the run-end awards by outcome", () => {
     usePortal(h);
     usePortal(h);
     const run = h.sim.world.progression;
+    // Abandon is reachable only from PAUSED (R-1.11 c), never with a level-up open, so the
+    // forced region-clear level-ups (R-1.10) queued by the portals are not part of this case.
+    run.pendingLevelCount = 0;
     bankEssence(run, "skip", SKIP_ESSENCE);
     const before = run.essenceEarned;
     const result = endRun(h, "abandoned");

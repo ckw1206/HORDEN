@@ -172,8 +172,12 @@ describe("round-end choice queueing behind XP level-ups (R-19.10)", () => {
     const harness = newHarness();
     const { world } = harness.sim;
     const run = ensureProgression(world);
+    // RoundSystem runs through the grace ticks (R-14.4), so the queued index must be the
+    // one the stage machine is already on, or it would restart the round mid-grace.
+    harness.step(1);
+    const roundIndex = world.round.roundIndex;
     run.pendingLevelCount = 2;
-    requestRoundChoice(harness, 5);
+    requestRoundChoice(harness, roundIndex);
 
     const phases = new Set<string>();
     const sources: string[] = [];
@@ -208,10 +212,9 @@ describe("round-end choice queueing behind XP level-ups (R-19.10)", () => {
     const events = harness.drainEvents();
     expect(kinds(events, "LevelUpOffered")).toHaveLength(2);
     expect(kinds(events, "RoundChoiceOffered")).toHaveLength(1);
-    // The choice screen freezes RoundSystem from the tick it opens (R-19.11), so it never runs
-    // before the offer and the offer carries the index the request was made with.
-    expect(world.round.roundIndex).toBe(5);
-    expect(kinds(events, "RoundChoiceOffered")[0]).toMatchObject({ roundIndex: 5 });
+    // The offer carries the index the request was made with; the grace ticks did not move it.
+    expect(world.round.roundIndex).toBe(roundIndex);
+    expect(kinds(events, "RoundChoiceOffered")[0]).toMatchObject({ roundIndex });
 
     deliverLevelUpSelection(run, { kind: "skip" });
     watch(2);

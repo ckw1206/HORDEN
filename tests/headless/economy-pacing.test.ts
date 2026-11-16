@@ -132,6 +132,9 @@ function runOne(scenario: Scenario, seed: number): Sample {
     endRunManually(sim.terminationScratch);
     for (let i = 0; i < ABANDON_SETTLE_TICKS && !sim.terminationScratch.ended; i += 1) {
       stepSimulation(sim, 1, bot.frame(w.tick));
+      // A region clear queues a forced level-up (R-1.10); termination is frozen while it is
+      // open (R-14.3), so it is answered here exactly as `driveRun` answers one.
+      bot.answerChoice();
     }
     endedBy = "stopped";
   }

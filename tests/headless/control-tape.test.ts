@@ -69,7 +69,7 @@ import { makeSim, type SimHarness } from "../harness/make-sim";
 import { PlayBot } from "../harness/play-bot";
 
 /** The run seed both halves drive — same seed and fixture; once the region is quiet, the seeking tape is the only axis for the parking and the charge. */
-const RUN_SEED = 0xc1a5_51c0;
+const RUN_SEED = 3;
 
 /**
  * Ticks both halves drive.
@@ -78,11 +78,11 @@ const RUN_SEED = 0xc1a5_51c0;
  * printed fields. `07` §8's region-1 wave clock alone is
  * `WAVES_PER_WAVE_REGION × (WAVE_DURATION_TICKS + INTER_WAVE_PAUSE_TICKS)` =
  * `5 × (1800 + 180)` = **9900** ticks before `REGION_COMPLETE`, and the print's
- * `spawnTick` puts the portal live on tick **9952**: a window ending before the
+ * `spawnTick` puts the portal live on tick **9928**: a window ending before the
  * spawn would measure `maxCharge=0` however correct the tape's aim. The quiet
- * handoff lands far later — `handoffTick` **16228**, the first tick with no
- * live `Enemy` row, `handoffDistanceM` **46.82** m to the anchor; the walk-in
- * plus the `R-1.9` charge then peaks on tick **16975** (`peakTick`), and the
+ * handoff lands far later — `handoffTick` **16945**, the first tick with no
+ * live `Enemy` row, `handoffDistanceM` **70.45** m to the anchor; the walk-in
+ * plus the `R-1.9` charge then peaks on tick **17970** (`peakTick`), and the
  * 90th charge tick releases the portal one tick later. The window must span
  * the whole drive, so the budget runs past the release with margin.
  */
