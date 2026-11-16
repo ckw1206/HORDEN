@@ -15,6 +15,7 @@ import {
   GLYPH_BANG,
   NUMBER_KIND,
   POOL_DAMAGE_NUMBER_CAPACITY,
+  PRES_DMG_NUM_AGGREGATE_S,
   fadeAlpha,
   jitterM,
   numberStyle,
@@ -57,7 +58,7 @@ export interface DamageNumberPool {
   readonly age: Float32Array;
   readonly lifetime: Float32Array;
   /** Queue a hit on `handle`; it becomes a number at the next {@link flush}. */
-  enqueue(handle: number, amount: number, kind: NumberKind, tint?: number): void;
+  enqueue(handle: number, amount: number, kind: NumberKind, tint?: number, source?: number): void;
   /** Turn the queue into numbers, resolving each target's head with `lookup` at `tick`. */
   flush(lookup: HeadLookup, tick: number): void;
   /** Spawn one number at a world point; returns `false` when dropped at the cap. */
@@ -69,7 +70,14 @@ export interface DamageNumberPool {
     kind: NumberKind,
     jitter: number,
     tint?: number,
+    target?: number,
+    source?: number,
   ): boolean;
+  /**
+   * R-24.11: add `amount` to the live normal number of the same `target`, `source` and tint still
+   * inside the aggregation window; returns `false` when there is none (the caller spawns).
+   */
+  merge(target: number, source: number, amount: number, tint: number): boolean;
   /** Age every live number by `dtSeconds` and release the expired ones. */
   update(dtSeconds: number): void;
   /**
@@ -104,6 +112,12 @@ export function createDamageNumberPool(
   const qAmount = new Float64Array(capacity);
   const qKind = new Uint8Array(capacity);
   const qTint = new Uint32Array(capacity);
+  const qSource = new Float64Array(capacity);
+  // R-24.11: the aggregation key and the running sum of each live number.
+  const tgt = new Float64Array(capacity);
+  const src = new Float64Array(capacity);
+  const sum = new Float64Array(capacity);
+  const tintOf = new Uint32Array(capacity);
   let queued = 0;
   let live = 0;
   let dropped = 0;
@@ -132,6 +146,10 @@ export function createDamageNumberPool(
       outlineRow[i] = outlineRow[last]!;
       pop[i] = pop[last]!;
       glyphCount[i] = glyphCount[last]!;
+      tgt[i] = tgt[last]!;
+      src[i] = src[last]!;
+      sum[i] = sum[last]!;
+      tintOf[i] = tintOf[last]!;
       glyphs.copyWithin(i * MAX_GLYPHS, last * MAX_GLYPHS, (last + 1) * MAX_GLYPHS);
     }
     // Full reset of the freed slot.
@@ -147,6 +165,10 @@ export function createDamageNumberPool(
     outlineRow[last] = 0;
     pop[last] = 0;
     glyphCount[last] = 0;
+    tgt[last] = 0;
+    src[last] = 0;
+    sum[last] = 0;
+    tintOf[last] = 0;
     live = last;
   }
 
@@ -164,7 +186,7 @@ export function createDamageNumberPool(
     age,
     lifetime,
 
-    enqueue(handle, amount, k, tint = 0): void {
+    enqueue(handle, amount, k, tint = 0, source = -1): void {
       if (queued >= capacity) {
         dropped += 1;
         return;
@@ -173,6 +195,7 @@ export function createDamageNumberPool(
       qAmount[queued] = amount;
       qKind[queued] = k;
       qTint[queued] = tint;
+      qSource[queued] = source;
       queued += 1;
     },
 
@@ -180,6 +203,12 @@ export function createDamageNumberPool(
       for (let i = 0; i < queued; i += 1) {
         if (!lookup(qHandle[i]!, head)) {
           dropped += 1;
+          continue;
+        }
+        if (
+          qKind[i] === NUMBER_KIND.normal &&
+          pool.merge(qHandle[i]!, qSource[i]!, qAmount[i]!, qTint[i]!)
+        ) {
           continue;
         }
         pool.spawn(
@@ -190,12 +219,14 @@ export function createDamageNumberPool(
           qKind[i]! as NumberKind,
           jitterM(head.index, tick),
           qTint[i]!,
+          qHandle[i]!,
+          qSource[i]!,
         );
       }
       queued = 0;
     },
 
-    spawn(px, py, pz, amount, k, j, tint = 0): boolean {
+    spawn(px, py, pz, amount, k, j, tint = 0, target = -1, source = -1): boolean {
       if (live >= pool.liveCap) {
         dropped += 1;
         return false;
@@ -223,8 +254,25 @@ export function createDamageNumberPool(
         n += 1;
       }
       glyphCount[i] = n;
+      tgt[i] = target;
+      src[i] = source;
+      sum[i] = amount;
+      tintOf[i] = tint;
       live += 1;
       return true;
+    },
+
+    merge(target, source, amount, tint): boolean {
+      if (target < 0 || source < 0) return false;
+      for (let i = 0; i < live; i += 1) {
+        if (kind[i] !== NUMBER_KIND.normal) continue;
+        if (tgt[i] !== target || src[i] !== source || tintOf[i] !== tint) continue;
+        if (age[i]! >= PRES_DMG_NUM_AGGREGATE_S) continue;
+        sum[i] = sum[i]! + amount;
+        glyphCount[i] = writeAmountGlyphs(sum[i]!, glyphs, i * MAX_GLYPHS);
+        return true;
+      }
+      return false;
     },
 
     update(dt): void {

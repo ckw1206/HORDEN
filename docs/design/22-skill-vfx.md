@@ -4,6 +4,7 @@
 names are built (branch B3, `04` §15), with no new events: a bounce shows as the next `DamageDealt` of the
 same `abilityId`, a contagion spread as a `StatusApplied` on the target the tick after the death. The
 requirement is the
+owner's (`DECISIONS.md` D-474); the effect designs are owner-to-confirm.
 **Owner layer(s):** L4 `render` (`render/effects`), L6 `app/dev` (the gallery lab).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` §25 (every number and the colour
 language), `09-presentation.md` §6 (the effect registry, emitters, budget and overflow policy),
@@ -135,17 +136,21 @@ a spread of bars, a "decal" a flat ring. The look of each set is the shape's lay
 colour; the registry test refuses two keys with an identical row. `stone_eruption` is a ground zone, so
 its linger is `sim` (R-25.3), not the 0.6 s of its §3 row.
 
+**Also built (owner's rulings, `DECISIONS.md` D-503).** Zone and buff lingers take their lifetime from the
+content record (`areaDurationS`, else `buffDurationS`) and start at the cast: a ground zone at the target,
+every other linger at the origin. Number aggregation (R-24.11) merges normal hits keyed by target and
+source. Essence wisps (R-24.6) spawn from a positioned `EssenceBanked` and are drawn by the orb mesh; the
+event carries no position until branch B4, so none spawns today. The dash pips show the run class's
+dash-style icon (`08` §16.4).
+
 **Not built, and why.**
-- *Zone and buff lingers* (`quickening_gale`, `inferno_maelstrom`, `deep_current`, `root_network`,
-  `stone_eruption`): R-25.3 reads the lifetime from the snapshot, which carries none. `playLinger`
-  starts one when given the lifetime; the run renderer is not given one.
-- *Dash-style effects* (`dash`, `blink`, `leap`): no event marks a dash, so nothing cues the set in a
-  run. The gallery plays them.
+- *Dash-style effects* (`dash`, `blink`, `leap`): the snapshot exposes no dash state (the player row
+  carries only position, heading and `grounded`) and no event marks a dash, so nothing cues the set in
+  a run. The gallery plays them.
 - *Travel is a flight, not a projectile attachment.* The snapshot rows carry no ability id, so travel
   flies from the cast origin to the target's position at the cast over the set's travel time.
-- *Not placed on a target the previous frame did not draw* (a target that spawns and is hit in one
-  frame): its number still draws (from the frame being drawn); its impact and crit burst do not.
-- *Number aggregation and the Essence wisps* of the B1 leftovers: see `DECISIONS.md`.
+- *A target the previous frame did not draw* (it spawns and is hit in one frame): its number still
+  draws, from the frame being drawn; its impact and crit burst do not.
 - *In-run browser screenshots* drive the run renderer with synthetic snapshots through `skillCast` and
   `flashHit`; the dev surface cannot yet grant a class's skills in a live run.
 - *Frame budget (§5)* is not yet measured against R-25.5 with the P3 counters.

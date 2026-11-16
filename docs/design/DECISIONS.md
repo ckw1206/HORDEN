@@ -1419,3 +1419,15 @@
   8. Owner to confirm: the contagion spread goes through the same status gate as an ability's application, so an invulnerable enemy takes none (R-8.2).
   9. Owner to confirm (the owner's ruling, relayed by the coordinator): `thornstorm_flurry` sweeps four times from the fire tick's origin and aim, at ticks 0, 7, 14 and 21 (`multiHitIntervalS` 0.12 s in whole ticks), each with the record's knockback. Hits 2–4 are sector waves in the ability-zone store; `ZoneRecord` gains `sector`, `aimX` and `aimZ`, which the zone fold covers. **Alternative (B):** each later sweep re-reads the caster's position and aim at its own tick; it needs per-instance pending state in the hash, which `AbilityInstance` does not have.
 - **Reversal:** each choice is a value edit in the file named: `src/sim/combat/projectiles.ts` (items 1 and 2), `src/sim/abilities/behaviors/ground-line.ts` (3), `src/sim/systems/status-contagion.ts` (4, 8), `src/content/keys/index.ts` (5), the record files (6) and `src/content/classes/area-benchmark.ts` (7), `src/sim/abilities/behaviors/melee-arc.ts` and the sector branch of `src/sim/systems/ability-zones.ts` (9).
+
+## D-503 — Skill VFX (branch B6): four owner rulings and two build choices
+
+- **Source:** owner rulings relayed by the coordinator on issue #40.
+- **Decision:** all **owner to confirm**.
+  1. Number aggregation is built; `PRES_DMG_NUM_AGGREGATE_S = 0.25 s` is rule `R-24.11` (`01` §24).
+  2. Essence wisps are built and read `x` and `z` from `EssenceBanked` when present, and spawn nothing when absent. Branch B4 adds the fields and the emit; B6 does not touch `core/events`.
+  3. A zone's or buff's linger lifetime is read from the content record (`areaDurationS`, else `buffDurationS`), not the snapshot: no sim or snapshot change. It starts at the cast.
+  4. The dash icon is wired: the run UI store carries `dashStyle`, set by the run driver from the run's class. The dash-style effects are not cued, because the snapshot exposes no dash state and no new event is allowed; `22` §7 and `09` §15.4 list them as not built.
+  5. Travel is a flight from the cast origin to the target's position at the cast (snapshot rows carry no ability id).
+  6. `stone_eruption`'s linger is `sim` (it is a ground zone, R-25.3), not the 0.6 s of its `22` §3 row.
+- **Reversal:** each is a record or a function in `src/render/effects` (`sets.ts`, `play.ts`) or `src/render/feedback`; removing R-24.11 removes `PRES_DMG_NUM_AGGREGATE_S` and the pool's `merge`.

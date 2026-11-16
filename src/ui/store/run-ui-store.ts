@@ -25,6 +25,9 @@ export interface RunUiState {
   readonly result: RunResultSummary | null;
   /** The F2 build and run-stat figures (`08` §8.1), published by the run owner once per frame. */
   readonly tally: RunTallySnapshot;
+  /** The run's dash style key (`R-21.2`), for the dash pips' icon (`08` §16.4); `null` with no class. */
+  readonly dashStyle: string | null;
+  setDashStyle(dashStyle: string | null): void;
   /** Replace the projection. Called by the frame owner, at most once per frame. */
   setProjection(projection: UiProjection): void;
   /** Hand over (or clear) the run-end figures. */
@@ -48,6 +51,7 @@ export interface RunUiSeed {
   readonly projection?: UiProjection;
   readonly result?: RunResultSummary;
   readonly tally?: RunTallySnapshot;
+  readonly dashStyle?: string;
 }
 
 /** Create an empty store, or one seeded with a projection and/or a result. */
@@ -56,10 +60,12 @@ export function createRunUiStore(seed: RunUiSeed = {}): RunUiStore {
     projection: seed.projection ?? null,
     result: seed.result ?? null,
     tally: seed.tally ?? EMPTY_RUN_TALLY,
+    dashStyle: seed.dashStyle ?? null,
+    setDashStyle: (dashStyle) => set({ dashStyle }),
     setProjection: (projection) => set({ projection }),
     setResult: (result) => set({ result }),
     setProjectionAndResult: (projection, result) => set({ projection, result }),
     setTally: (tally) => set((state) => (state.tally === tally ? state : { tally })),
-    reset: () => set({ projection: null, result: null, tally: EMPTY_RUN_TALLY }),
+    reset: () => set({ projection: null, result: null, tally: EMPTY_RUN_TALLY, dashStyle: null }),
   }));
 }

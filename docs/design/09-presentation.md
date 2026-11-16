@@ -1088,11 +1088,9 @@ This document owns only: the render-tree composition, the per-entity-class rende
 **Status:** designed for P4 (`15-roadmap.md` §13). **B1: built** — the damage numbers of §15.1
 (normal, crit, player-hurt and `EVADE` styles, R-24.1–R-24.4) and the XP orb tiers of §15.2 (R-24.5), in
 `render/feedback`. The `EVADE` number of R-24.3 is drawn on a `DamageEvaded` event (the event is declared in
-`core/events`; the sim emits it from B2's evasion stage, R-21.5). **Not built yet:** the `08` §12
+`core/events`; the sim emits it from B2's evasion stage, R-21.5). **Built in B6:** the element tint (R-24.1), §7.2's aggregation (R-24.11), §7.3's crit burst of `CRIT_BURST_S` and the Essence wisps of R-24.6. **Not built yet:** the `08` §12
 damage-number off switch and tier selection (neither a settings control nor a graphics tier selector
-exists; the live cap is fixed at High's `PERF_DAMAGE_NUMBERS_LIVE_MAX`), and the items deferred to
-B6: element tint, §7.2's aggregation (the hit path carries no element or source yet), §7.3's crit
-burst of `CRIT_BURST_S`, and the Essence wisps of R-24.6. Every number is `01` §24's. This
+exists; the live cap is fixed at High's `PERF_DAMAGE_NUMBERS_LIVE_MAX`). Every number is `01` §24's. This
 section extends §7 and keeps its ownership line: world-space feedback is this document's, toasts
 and panels are `08`'s.
 
@@ -1146,7 +1144,7 @@ tier without colour (`08` §12).
 
 ### 15.4 Skill effects
 
-**Built (branch B6), in part.** `render/effects` holds the pool (`POOL_SKILL_VFX_CAPACITY`), the shape union and one set per skill in the catalogue; the run renderer plays cast and travel on `skillCast` and impact and the crit burst on `flashHit`, both fed by the app's hit sink from `AbilityFired` and `DamageDealt`. The B6 items of the §15 intro: the element tint (R-24.1) and the crit burst (R-24.2) are built, and a hit is anchored at its target's position in the snapshot drawn last frame, so a hit that kills its target in the same tick batch still shows its number. Not built: §7.2's aggregation, the Essence wisps (R-24.6), the dash-style effects' trigger (no event marks a dash) and the zone and buff lingers (the snapshot carries no sim lifetime); see `22` §7.
+**Built (branch B6), in part.** `render/effects` holds the pool (`POOL_SKILL_VFX_CAPACITY`), the shape union and one set per skill in the catalogue. The run renderer plays cast, travel and linger on `skillCast`, and impact and the crit burst on `flashHit`, both fed by the app's hit sink from `AbilityFired` and `DamageDealt`. A zone's or buff's linger lasts the content record's `areaDurationS` or `buffDurationS` (R-25.3); a ground zone lingers at the target, every other linger at the origin, all starting at the cast. Essence wisps spawn on an `EssenceBanked` that carries `x` and `z` and nothing otherwise; the event gains those fields in branch B4. A hit is anchored at its target's position in the snapshot drawn last frame, so a hit that kills its target in the same tick batch still shows its number. Not built: the dash-style effects' trigger (the snapshot exposes no dash, blink or leap state and no event marks one); see `22` §7.
 
 Every class skill has its own effect set (R-25.1–R-25.7). The per-skill specification, the data shape,
 the event bindings that extend §6.4 and the tests are `22-skill-vfx.md`; this document's §6 registry,

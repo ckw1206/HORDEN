@@ -298,6 +298,7 @@ export function ConnectedPortalPrompt() {
 /** H14. */
 export function ConnectedDashPips() {
   const dash = useRunUiSelector(useShallow(selectDash));
+  const dashStyle = useRunUiSelector((state) => state.dashStyle);
   if (dash === null || !(dash.chargesMax > 0)) return null;
-  return <DashPipsView dash={dash} />;
+  return <DashPipsView dash={dash} {...(dashStyle === null ? {} : { dashStyle })} />;
 }

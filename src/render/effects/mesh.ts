@@ -18,7 +18,8 @@ import {
   RingGeometry,
   BoxGeometry,
 } from "three";
-import { layoutEffects, PRIM_CAPACITY_FACTOR, RGB_FLOATS } from "./layout";
+import { ESSENCE_WISP_LIVE_MAX, WISP_TRAIL_ORBS, type WispPool } from "@/render/feedback";
+import { layoutEffects, layoutWisps, PRIM_CAPACITY_FACTOR, RGB_FLOATS } from "./layout";
 import type { EffectPool } from "./pool";
 import { VFX_PRIMS } from "./shapes";
 
@@ -26,7 +27,12 @@ import { VFX_PRIMS } from "./shapes";
 export interface EffectMesh {
   readonly root: Group;
   /** Lay the pool out and upload it. Allocation-free. */
-  update(pool: EffectPool, reducedMotion: boolean): void;
+  update(
+    pool: EffectPool,
+    reducedMotion: boolean,
+    wisps: WispPool,
+    player: { x: number; y: number; z: number },
+  ): void;
   /** Draw calls the effects cost this frame: primitives with at least one instance. */
   readonly drawCalls: number;
   dispose(): void;
@@ -49,7 +55,7 @@ function geometryFor(prim: (typeof VFX_PRIMS)[number]): BufferGeometry {
 }
 
 export function createEffectMesh(capacity: number): EffectMesh {
-  const per = capacity * PRIM_CAPACITY_FACTOR;
+  const per = capacity * PRIM_CAPACITY_FACTOR + ESSENCE_WISP_LIVE_MAX * (1 + WISP_TRAIL_ORBS);
   const material = new MeshBasicMaterial({
     color: 0xffffff,
     side: DoubleSide,
@@ -82,8 +88,9 @@ export function createEffectMesh(capacity: number): EffectMesh {
   const result: EffectMesh = {
     root,
     drawCalls: 0,
-    update(pool, reducedMotion): void {
+    update(pool, reducedMotion, wisps, player): void {
       layoutEffects(pool, mats, cols, counts, reducedMotion);
+      layoutWisps(wisps, player.x, player.y, player.z, mats, cols, counts);
       let calls = 0;
       for (let p = 0; p < meshes.length; p += 1) {
         const mesh = meshes[p]!;

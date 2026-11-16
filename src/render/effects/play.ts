@@ -12,6 +12,7 @@ import {
   VFX_COLOUR_TOKENS,
   type VfxColourToken,
 } from "./constants";
+import { ABILITY_DEFS } from "@/content/abilities";
 import { CRIT_BURST_S } from "@/render/feedback";
 import { shapeIndex } from "./layout";
 import type { EffectPool } from "./pool";
@@ -171,5 +172,41 @@ export function playCritBurst(
     1,
     -1,
     false,
+  );
+}
+
+/**
+ * The sim lifetime of a zone's or buff's linger (R-25.3), read from the skill's content record:
+ * the area duration of a zone or aura, else the buff duration. `0` for a skill with neither.
+ */
+const SIM_LINGER_S = new Map<string, number>();
+const ZONE_SKILLS = new Set<string>();
+for (const def of ABILITY_DEFS) {
+  SIM_LINGER_S.set(def.id, def.areaDurationS > 0 ? def.areaDurationS : (def.buffDurationS ?? 0));
+  if (def.deliveryKind === "ground_zone") ZONE_SKILLS.add(def.id);
+}
+
+/**
+ * `AbilityFired`: start the set's linger. A ground zone lingers at the target `(tx, tz)` when one
+ * is known; every other linger (an aura, a buff, an after-effect of a burst) at the origin.
+ */
+export function playLingerAtCast(
+  pool: EffectPool,
+  skillId: string,
+  x: number,
+  y: number,
+  z: number,
+  tx: number,
+  tz: number,
+  hasTarget: boolean,
+): boolean {
+  const atTarget = hasTarget && ZONE_SKILLS.has(skillId);
+  return playLinger(
+    pool,
+    skillId,
+    atTarget ? tx : x,
+    y,
+    atTarget ? tz : z,
+    SIM_LINGER_S.get(skillId) ?? 0,
   );
 }

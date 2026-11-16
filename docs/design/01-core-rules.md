@@ -1720,7 +1720,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 
 **Status: designed for P4, not built.** Presentation only (`09` §15): nothing here reads or writes sim state, draws from a sim stream, or changes the hash. Every effect is pooled and capped; `13`'s damage-number cap and overflow policy (`13` §3 row 8, §5.5) stand unchanged.
 
-**R-24.1 — Normal damage numbers.** One number per `DamageDealt` on an enemy, at the target's head, glyph height `DMG_NUM_HEIGHT_M`, rising `DMG_NUM_RISE_M` over `DMG_NUM_LIFETIME_S` and fading over the last `DMG_NUM_FADE_FRACTION` of it, tinted by element (`09` §10.8). A lateral offset of up to `DMG_NUM_JITTER_M` is derived from the target's index and the tick, not from any random stream. `09` §7.2's aggregation applies.
+**R-24.1 — Normal damage numbers.** One number per `DamageDealt` on an enemy, at the target's head, glyph height `DMG_NUM_HEIGHT_M`, rising `DMG_NUM_RISE_M` over `DMG_NUM_LIFETIME_S` and fading over the last `DMG_NUM_FADE_FRACTION` of it, tinted by element (`09` §10.8). A lateral offset of up to `DMG_NUM_JITTER_M` is derived from the target's index and the tick, not from any random stream. `09` §7.2's aggregation applies (R-24.11).
 
 **R-24.2 — Critical numbers.** A number whose `wasCrit` is true is drawn at `DMG_NUM_CRIT_SCALE` × the normal height in the crit colour (`R-24.7`), with a `!` glyph, an outline `DMG_NUM_CRIT_OUTLINE_PX` thicker, a pop that overshoots to `DMG_NUM_CRIT_POP_SCALE` × its size over `DMG_NUM_CRIT_POP_S` and settles, and a lifetime of `DMG_NUM_CRIT_LIFETIME_S`. It is never aggregated. The target gets a crit burst (`09` §7.3) of `CRIT_BURST_S`. The difference survives colour blindness: size, the `!` glyph and the pop all differ.
 
@@ -1779,6 +1779,12 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 |---|---|---|---|
 | `GOLD_TIER_MEDIUM` / `GOLD_TIER_LARGE` | 5 / 25 | gold | R-24.9 |
 | `GOLD_PICKUP_SCALE` small / medium / large | 1.0 / 1.4 / 1.9 | × | R-24.9 |
+
+**R-24.11 — Number aggregation.** Normal (non-crit) damage numbers from one source on one target that arrive within `PRES_DMG_NUM_AGGREGATE_S` of the first of them merge into one number showing their sum: the merged number keeps its age, so it neither restarts nor outlives its lifetime. A crit, a player-side number and an `EVADE` are never merged. Aggregation is a render-side merge keyed by (target, source) and changes no damage the sim applied (`09` §7.2).
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `PRES_DMG_NUM_AGGREGATE_S` | 0.25 | s | R-24.11 |
 
 ---
 

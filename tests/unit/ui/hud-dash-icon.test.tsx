@@ -5,6 +5,9 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DashPipsView } from "@/ui/hud";
+import { RunUiRoot } from "@/ui/root";
+import { createRunUiStore } from "@/ui/store";
+import { fakeBridge, projection } from "./fixtures";
 
 const DASH = { charges: 2, chargesMax: 3, rechargeLeft: 1, rechargeMax: 2 };
 const iconPath = (style?: string): string | null => {
@@ -30,5 +33,25 @@ describe("H14 dash-style icon", () => {
     expect(iconPath("not_a_style")).toBeNull();
     const html = renderToString(<DashPipsView dash={DASH} />);
     expect(html).toContain('data-testid="hud-dash-pip-3"');
+  });
+});
+
+describe("08 §16.4: the run's dash style reaches the connected pips", () => {
+  const html = (style: string | null): string => {
+    const store = createRunUiStore({
+      projection: projection({}),
+      ...(style === null ? {} : { dashStyle: style }),
+    });
+    return renderToString(<RunUiRoot store={store} bridge={fakeBridge()} />);
+  };
+
+  it("draws the stored style's icon, none without one, and a reset clears it", () => {
+    expect(html("blink")).toContain('data-dash-style="blink"');
+    expect(html("leap")).toContain('data-dash-style="leap"');
+    expect(html(null)).not.toContain("hud-dash-icon");
+    const store = createRunUiStore();
+    store.getState().setDashStyle("dash");
+    store.getState().reset();
+    expect(store.getState().dashStyle).toBeNull();
   });
 });

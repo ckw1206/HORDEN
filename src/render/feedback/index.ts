@@ -3,6 +3,11 @@
 export {
   ATLAS_COLS,
   CRIT_BURST_S,
+  ESSENCE_WISP_FLIGHT_S,
+  ESSENCE_WISP_LIVE_MAX,
+  ESSENCE_WISP_TIER_LARGE,
+  ESSENCE_WISP_TIER_MEDIUM,
+  PRES_DMG_NUM_AGGREGATE_S,
   DMG_NUM_CRIT_SCALE,
   DMG_NUM_HEIGHT_M,
   DMG_NUM_JITTER_M,
@@ -27,5 +32,7 @@ export {
 export type { NumberKind, NumberStyle } from "./rules";
 export { GLYPH_FLOATS, createDamageNumberPool } from "./damage-numbers";
 export type { DamageNumberPool, HeadLookup, HeadPoint } from "./damage-numbers";
+export { WISP_ARC_M, WISP_SIZE_M, WISP_TRAIL_ORBS, createWispPool, wispTier } from "./wisps";
+export type { WispPool } from "./wisps";
 export { createNumberMesh } from "./number-mesh";
 export type { NumberMesh } from "./number-mesh";

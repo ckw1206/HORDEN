@@ -45,12 +45,14 @@ import {
   playCast,
   playCritBurst,
   playImpact,
+  playLingerAtCast,
 } from "@/render/effects";
 import {
   NUMBER_KIND,
   PERF_DAMAGE_NUMBERS_LIVE_MAX,
   createDamageNumberPool,
   createNumberMesh,
+  createWispPool,
   elementTint,
   jitterM,
   type HeadPoint,
@@ -85,7 +87,13 @@ import {
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
 } from "./scene-config";
-import type { CreateRunRenderer, HitFlashInfo, RunRenderer, SkillCastInfo } from "./run-renderer";
+import type {
+  CreateRunRenderer,
+  HitFlashInfo,
+  RunRenderer,
+  SkillCastInfo,
+  EssenceWispInfo,
+} from "./run-renderer";
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
 import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
@@ -321,6 +329,8 @@ function assemble(
   // Skill effects (`22`, R-25.1–R-25.7): one pooled set of instanced meshes for every skill.
   const effects = createEffectPool();
   const effectMesh = createEffectMesh(effects.capacity);
+  // Essence wisps (R-24.6), drawn by the same meshes.
+  const wisps = createWispPool();
   effectsRoot.add(effectMesh.root);
   let frameSnapshot: Readonly<RenderSnapshot> | null = null;
   // The snapshot drawn last frame. A hit's target may already be gone from the snapshot about to
@@ -459,7 +469,11 @@ function assemble(
           ? NUMBER_KIND.crit
           : NUMBER_KIND.normal;
       const tint = elementTint(info.element ?? "");
-      if (placed) {
+      const source = info.sourceHandle ?? -1;
+      // R-24.11: a normal hit joins the live number of the same source and target.
+      if (kind === NUMBER_KIND.normal && numbers.merge(handle, source, info.amount, tint)) {
+        // merged into the number already showing
+      } else if (placed) {
         numbers.spawn(
           hitHead.x,
           hitHead.y,
@@ -468,9 +482,11 @@ function assemble(
           kind,
           jitterM(hitHead.index, snap.tick),
           tint,
+          handle,
+          source,
         );
       } else {
-        numbers.enqueue(handle, info.amount, kind, tint);
+        numbers.enqueue(handle, info.amount, kind, tint, source);
       }
       if (placed && !info.self) {
         const ground = snap.player.y;
@@ -499,18 +515,34 @@ function assemble(
       }
     },
 
+    essenceBanked(info: EssenceWispInfo): void {
+      if (!disposed) wisps.spawn(info.x, info.z, info.amount);
+    },
+
     skillCast(info: SkillCastInfo): void {
       if (disposed) return;
       const snap = lastDrawn;
       let dx = 0;
       let dz = 0;
+      let hasTarget = false;
       let yaw = snap === null ? 0 : snap.player.rotY;
       if (snap !== null && headIn(snap, info.targetHandle, castTarget)) {
+        hasTarget = true;
         dx = castTarget.x - info.x;
         dz = castTarget.z - info.z;
         yaw = Math.atan2(dx, dz);
       }
       playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
+      playLingerAtCast(
+        effects,
+        info.skillId,
+        info.x,
+        info.y,
+        info.z,
+        info.x + dx,
+        info.z + dz,
+        hasTarget,
+      );
     },
 
     draw(
@@ -533,7 +565,8 @@ function assemble(
       lastDrawn = snapshot;
       numberMesh.update(numbers, reducedMotion);
       effects.update(dtSeconds);
-      effectMesh.update(effects, reducedMotion);
+      wisps.update(dtSeconds);
+      effectMesh.update(effects, reducedMotion, wisps, snapshot.player);
       const frame: WorldFrame = snapshot;
       if (world.update(frame)) {
         bindTerrain();

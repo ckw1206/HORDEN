@@ -29,6 +29,7 @@ import {
   type EffectPool,
   type VfxSetDef,
 } from "@/render/effects";
+import { createWispPool } from "@/render/feedback";
 
 /** Presentation choices (no rule IDs): the grid and the lab's clock. */
 const COLUMNS = 6;
@@ -38,6 +39,7 @@ const LOOP_S = 2.4;
 /** The sim lifetime a zone's or buff's linger plays for in the lab. */
 const LAB_SIM_LINGER_S = 1.2;
 const SAMPLE_PX = 8;
+const NO_PLAYER = { x: 0, y: 0, z: 0 };
 const TARGET_KEY = 1;
 
 /** One cell of the grid: its set (or none), centre and its rectangle in canvas pixels. */
@@ -129,6 +131,7 @@ export function createVfxGallery(host: HTMLElement, width = 1280, height = 720):
 
   const pool: EffectPool = createEffectPool();
   const effects = createEffectMesh(pool.capacity);
+  const wisps = createWispPool();
   scene.add(effects.root);
 
   /** Replay the listed cells from time 0 to `t`, leaving the pool as it stands at `t`. */
@@ -151,7 +154,7 @@ export function createVfxGallery(host: HTMLElement, width = 1280, height = 720):
       }
       if (s < steps) pool.update(STEP_S);
     }
-    effects.update(pool, false);
+    effects.update(pool, false, wisps, NO_PLAYER);
     renderer.render(scene, camera);
   }
 
@@ -179,7 +182,7 @@ export function createVfxGallery(host: HTMLElement, width = 1280, height = 720):
         if (def === undefined) {
           // The empty cell: nothing plays.
           pool.releaseAll();
-          effects.update(pool, false);
+          effects.update(pool, false, wisps, NO_PLAYER);
           renderer.render(scene, camera);
         } else {
           simulate([i], sampleTime(def));

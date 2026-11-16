@@ -38,6 +38,13 @@ export interface HitFlashRecord {
   abilityId: string | null;
 }
 
+/** What one queued `EssenceBanked` with a position carries to the wisp (R-24.6). */
+export interface WispRecord {
+  amount: number;
+  x: number;
+  z: number;
+}
+
 /** What one queued `AbilityFired` carries to the skill cast effect (R-25.1). One reused record. */
 export interface CastRecord {
   skillId: string;
@@ -51,8 +58,24 @@ export interface CastRecord {
 export interface HitFlashSink extends EventSink {
   /** Pass every queued target and its hit record to `flash`, then empty the queue. */
   drain(flash: (handle: number, info: HitFlashRecord) => void): void;
+  /** Pass every queued positioned `EssenceBanked` to `wisp`, then empty that queue. */
+  drainWisps(wisp: (info: WispRecord) => void): void;
   /** Pass every queued `AbilityFired` to `cast`, then empty that queue. */
   drainCasts(cast: (info: CastRecord) => void): void;
+}
+
+/**
+ * Structural guard for an `EssenceBanked` that carries its world position (`02` §8.2's appended
+ * `x`, `z`); one without a position is not a wisp (R-24.6).
+ */
+function isPositionedEssence(event: GameEvent): boolean {
+  const e = event as { x?: unknown; z?: unknown; amount?: unknown; total?: unknown };
+  return (
+    typeof e.x === "number" &&
+    typeof e.z === "number" &&
+    typeof e.amount === "number" &&
+    typeof e.total === "number"
+  );
 }
 
 /** Structural guard for `AbilityFired` (the only event with an `origin`); `core/events` owns the kinds. */
@@ -84,11 +107,25 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const castPos = new Float64Array(capacity * 3);
   const castTarget = new Float64Array(capacity);
   const castRecord: CastRecord = { skillId: "", x: 0, y: 0, z: 0, targetHandle: 0 };
+  const wispAmount = new Float64Array(capacity);
+  const wispX = new Float64Array(capacity);
+  const wispZ = new Float64Array(capacity);
+  const wispRecord: WispRecord = { amount: 0, x: 0, z: 0 };
+  let wisps = 0;
   let casts = 0;
   let count = 0;
   return {
     emit<K extends EventKind>(event: GameEvent<K>): void {
       // The sanctioned structural narrowing (NS-1: no branch on `.kind` outside a registry).
+      if (isPositionedEssence(event)) {
+        if (wisps >= capacity) return;
+        const e = event as unknown as { amount: number; x: number; z: number };
+        wispAmount[wisps] = e.amount;
+        wispX[wisps] = e.x;
+        wispZ[wisps] = e.z;
+        wisps += 1;
+        return;
+      }
       if (isAbilityFired(event)) {
         if (casts >= capacity) return;
         castSkill[casts] = event.abilityId;
@@ -133,6 +170,15 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         flash(targets[i]!, record);
       }
       count = 0;
+    },
+    drainWisps(wisp: (info: WispRecord) => void): void {
+      for (let i = 0; i < wisps; i += 1) {
+        wispRecord.amount = wispAmount[i]!;
+        wispRecord.x = wispX[i]!;
+        wispRecord.z = wispZ[i]!;
+        wisp(wispRecord);
+      }
+      wisps = 0;
     },
     drainCasts(cast: (info: CastRecord) => void): void {
       for (let i = 0; i < casts; i += 1) {

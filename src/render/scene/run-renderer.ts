@@ -33,6 +33,8 @@ export interface HitFlashInfo {
   readonly element?: string;
   /** `DamageDealt.abilityId`: the skill whose impact effect plays on the target (R-25.1). */
   readonly abilityId?: string | null;
+  /** The packed handle of the hit's source, the other half of R-24.11's aggregation key. */
+  readonly sourceHandle?: number;
 }
 
 /** One `AbilityFired`, for the skill's cast and travel effects (R-25.1). */
@@ -44,6 +46,13 @@ export interface SkillCastInfo {
   readonly z: number;
   /** The packed handle of the cast's target; a handle that is not drawn aims along the player. */
   readonly targetHandle: number;
+}
+
+/** One `EssenceBanked` that carries a world position (R-24.6). */
+export interface EssenceWispInfo {
+  readonly amount: number;
+  readonly x: number;
+  readonly z: number;
 }
 
 export interface RunRenderer {
@@ -75,6 +84,8 @@ export interface RunRenderer {
    * with no effect set is ignored.
    */
   skillCast?(info: SkillCastInfo): void;
+  /** Spawn the Essence wisp of an award at its world position (R-24.6). */
+  essenceBanked?(info: EssenceWispInfo): void;
   /**
    * Tell the renderer whether the player asked for reduced motion (`R-14.11`). It skips the
    * boss-intro camera framing while on (`R-4.6`). Presentation only; off until set.

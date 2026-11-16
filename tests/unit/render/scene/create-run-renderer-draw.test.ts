@@ -858,6 +858,37 @@ describe("createRunRenderer — kill shots, element tint and skill effects (R-24
     expect(rgbOf({ element: "Water", wasCrit: true })[2]).toBeLessThan(0.3);
   });
 
+  it("R-24.11: normal hits from one source on one target show one summed number", () => {
+    const glyphsFor = (sources: number[]): number => {
+      const renderer = mount();
+      const snap = withEnemy();
+      renderer.draw(snap, 0, null);
+      for (const sourceHandle of sources) {
+        renderer.flashHit?.(snap.entityHandles[0]!, hit({ amount: 5, sourceHandle }));
+      }
+      renderer.draw(snap, 0, null);
+      const n = numberMesh().count;
+      renderer.dispose();
+      return n;
+    };
+    expect(glyphsFor([3, 3])).toBe(2); // "10"
+    expect(glyphsFor([3, 4])).toBe(2); // "5" and "5"
+    expect(glyphsFor([3])).toBe(1);
+  });
+
+  it("R-24.6: an Essence wisp draws while it flies and is gone after its flight", () => {
+    const renderer = mount();
+    const snap = withEnemy();
+    renderer.draw(snap, 0, null);
+    renderer.essenceBanked?.({ amount: 20, x: 3, z: 4 });
+    renderer.draw(snap, 0.1, null);
+    // A large wisp: itself and its trail, in the orb mesh.
+    expect(effectMeshes().map((m) => m.count)).toEqual([4]);
+    renderer.draw(snap, 0.5, null);
+    expect(effectMeshes()).toHaveLength(0);
+    renderer.dispose();
+  });
+
   it("R-24.2: a crit draws the crit burst; a plain hit with no skill draws no effect", () => {
     const renderer = mount();
     const snap = withEnemy();
@@ -875,14 +906,14 @@ describe("createRunRenderer — kill shots, element tint and skill effects (R-24
   });
 
   it("R-25.1: a skill's cast and impact draw its own effect; an unknown skill draws nothing", () => {
-    const meshesFor = (skillId: string): number[] => {
+    const meshesFor = (skillId: string): string[] => {
       const renderer = mount();
       const snap = withEnemy();
       renderer.draw(snap, 0, null);
       renderer.skillCast?.({ skillId, x: 0, y: 0, z: 0, targetHandle: snap.entityHandles[0]! });
       renderer.flashHit?.(snap.entityHandles[0]!, hit({ element: "Fire", abilityId: skillId }));
       renderer.draw(snap, 0.05, null);
-      const out = effectMeshes().map((m) => m.count);
+      const out = effectMeshes().map((m) => `${m.geometry.type}:${m.count}`);
       renderer.dispose();
       return out;
     };

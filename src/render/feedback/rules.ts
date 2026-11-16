@@ -28,6 +28,15 @@ export const DMG_NUM_CRIT_POP_S = 0.08;
 export const DMG_NUM_CRIT_LIFETIME_S = 0.95;
 /** `R-24.8` `CRIT_BURST_S`: a crit burst's lifetime, seconds (R-24.2). */
 export const CRIT_BURST_S = 0.12;
+/** `R-24.11` `PRES_DMG_NUM_AGGREGATE_S`: the window normal hits from one source merge in, seconds. */
+export const PRES_DMG_NUM_AGGREGATE_S = 0.25;
+/** `R-24.8` `ESSENCE_WISP_FLIGHT_S`: a wisp's flight, seconds (R-24.6). */
+export const ESSENCE_WISP_FLIGHT_S = 0.5;
+/** `R-24.8` `ESSENCE_WISP_TIER_MEDIUM` / `_LARGE`: Essence amounts (R-24.6). */
+export const ESSENCE_WISP_TIER_MEDIUM = 3;
+export const ESSENCE_WISP_TIER_LARGE = 15;
+/** `R-24.8` `ESSENCE_WISP_LIVE_MAX`: live wisps (R-24.6). */
+export const ESSENCE_WISP_LIVE_MAX = 32;
 /** `R-24.8` `DMG_NUM_PLAYER_SCALE`: a player-side number's size against a normal one. */
 export const DMG_NUM_PLAYER_SCALE = 0.9;
 /** `R-24.8` `XP_ORB_TIER_MEDIUM` / `XP_ORB_TIER_LARGE`, XP. */

@@ -26,7 +26,14 @@ export { VFX_SETS, colourTokenOfElement, vfxSetIndex } from "./sets";
 export type { VfxLinger, VfxSetDef } from "./sets";
 export { createEffectPool } from "./pool";
 export type { EffectPool } from "./pool";
-export { VFX_SHAPE_KEYS, layoutEffects, shapeIndex } from "./layout";
-export { SYSTEM_SET, playCast, playCritBurst, playImpact, playLinger } from "./play";
+export { VFX_SHAPE_KEYS, layoutEffects, layoutWisps, shapeIndex } from "./layout";
+export {
+  SYSTEM_SET,
+  playCast,
+  playCritBurst,
+  playImpact,
+  playLinger,
+  playLingerAtCast,
+} from "./play";
 export { createEffectMesh } from "./mesh";
 export type { EffectMesh } from "./mesh";

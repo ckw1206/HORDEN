@@ -43,6 +43,7 @@ import {
   type CastRecord,
   type HitFlashRecord,
   type HitFlashSink,
+  type WispRecord,
 } from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
@@ -120,6 +121,7 @@ interface ActiveRun {
    */
   readonly flashTarget: (handle: number, info: HitFlashRecord) => void;
   readonly castSkill: (info: CastRecord) => void;
+  readonly bankEssence: (info: WispRecord) => void;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -226,6 +228,7 @@ export function createRunDriver(
 
     run.hits.drain(run.flashTarget);
     run.hits.drainCasts(run.castSkill);
+    run.hits.drainWisps(run.bankEssence);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
     // A clamped delta means the gap the springs would have eased across is gone; snap the
     // rig instead (`09` §5.2).
@@ -253,6 +256,8 @@ export function createRunDriver(
         tally.ingest(event);
       },
     });
+    // `08` §16.4: the dash pips show the run's class's dash style.
+    store.getState().setDashStyle(sim.world.playerClass?.dashStyle ?? null);
     // The sim emits nothing while it is built, so the player exists before the first event.
     const playerHandle = playerHandleOf(sim.world);
     // A built sim always has its player; without one the tally cannot split damage or deaths
@@ -278,6 +283,7 @@ export function createRunDriver(
       evaded: false,
       element: "",
       abilityId: null as string | null,
+      sourceHandle: -1,
     };
     const loop = createSimLoop({
       step: (dtTicks, latched) => stepSimulation(sim, dtTicks, latched),
@@ -306,10 +312,12 @@ export function createRunDriver(
         flashInfo.evaded = info.evaded;
         flashInfo.element = info.element;
         flashInfo.abilityId = info.abilityId;
+        flashInfo.sourceHandle = info.sourceHandle;
         flashInfo.self = handle === playerHandle;
         renderer.flashHit?.(handle, flashInfo);
       },
       castSkill: (info) => renderer.skillCast?.(info),
+      bankEssence: (info) => renderer.essenceBanked?.(info),
       frameToken: null,
       lastFrameMs: null,
       disposed: false,

@@ -11,7 +11,14 @@ import {
   VFX_COLOUR_TOKENS,
   VFX_REDUCED_FLASH_MULT,
 } from "./constants";
-import { CRIT_BURST_S } from "@/render/feedback";
+import {
+  CRIT_BURST_S,
+  ESSENCE_WISP_FLIGHT_S,
+  WISP_ARC_M,
+  WISP_TRAIL_ORBS,
+  WISP_SIZE_M,
+  type WispPool,
+} from "@/render/feedback";
 import type { EffectPool } from "./pool";
 import { VFX_PARTS_MAX, VFX_PRIMS, VFX_SHAPES, type ShapeDef, type VfxShapeKey } from "./shapes";
 
@@ -148,6 +155,49 @@ export function layoutEffects(
       col[co + 1] = rgb[1]!;
       col[co + 2] = rgb[2]!;
       counts[prim] = i + 1;
+    }
+  }
+}
+
+const WISP_RGB = linear(VFX_COLOURS.arcane.primary);
+
+/**
+ * R-24.6 — append every live wisp to the orb primitive's buffers (`counts[0]`): a wisp arcs from
+ * its start to `(px, py, pz)`, and a large one trails sparkle orbs behind it. Returns nothing;
+ * the orb count grows.
+ */
+export function layoutWisps(
+  wisps: WispPool,
+  px: number,
+  py: number,
+  pz: number,
+  mats: readonly Float32Array[],
+  cols: readonly Float32Array[],
+  counts: Int32Array,
+): void {
+  const buf = mats[0]!;
+  const col = cols[0]!;
+  for (let w = 0; w < wisps.live; w += 1) {
+    const orbs = wisps.tier[w] === 2 ? 1 + WISP_TRAIL_ORBS : 1;
+    for (let k = 0; k < orbs; k += 1) {
+      const t = clamp01(wisps.age[w]! / ESSENCE_WISP_FLIGHT_S - k * 0.07);
+      const i = counts[0]!;
+      if (i * MATRIX_FLOATS + MATRIX_FLOATS > buf.length) return;
+      const size = WISP_SIZE_M[wisps.tier[w]!]! * (k === 0 ? 1 : 0.6 - k * 0.12);
+      const o = i * MATRIX_FLOATS;
+      buf.fill(0, o, o + MATRIX_FLOATS);
+      buf[o] = size;
+      buf[o + 5] = size;
+      buf[o + 10] = size;
+      buf[o + 12] = wisps.x[w]! + (px - wisps.x[w]!) * t;
+      buf[o + 13] = py + 0.4 + (1 - 0.4) * t + WISP_ARC_M * 4 * t * (1 - t);
+      buf[o + 14] = wisps.z[w]! + (pz - wisps.z[w]!) * t;
+      buf[o + 15] = 1;
+      const co = i * RGB_FLOATS;
+      col[co] = WISP_RGB[0];
+      col[co + 1] = WISP_RGB[1];
+      col[co + 2] = WISP_RGB[2];
+      counts[0] = i + 1;
     }
   }
 }

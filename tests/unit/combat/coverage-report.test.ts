@@ -65,7 +65,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
     "R-23.23",
     "R-24.4",
     "R-24.5",
-    "R-24.6",
     "R-24.7",
     "R-24.8",
     "R-24.9",

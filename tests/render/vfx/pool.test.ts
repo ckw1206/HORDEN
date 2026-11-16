@@ -12,6 +12,7 @@ import {
   playCritBurst,
   playImpact,
   playLinger,
+  playLingerAtCast,
 } from "@/render/effects";
 import { CRIT_BURST_S } from "@/render/feedback";
 
@@ -99,5 +100,31 @@ describe("R-25.1 / R-25.3 playing a set", () => {
     expect(playCritBurst(pool, "fire", 0, 0, 0)).toBe(true);
     expect(pool.life[0]).toBeCloseTo(CRIT_BURST_S);
     expect(pool.phase[0]).toBe(PHASE_IMPACT);
+  });
+});
+
+describe("R-25.3 linger lifetimes come from the content record", () => {
+  it("a buff lingers for its buff duration, an aura or zone for its area duration", () => {
+    const life = (skill: string, tx = 0, tz = 0, has = false): number => {
+      const pool = createEffectPool();
+      expect(playLingerAtCast(pool, skill, 0, 0, 0, tx, tz, has)).toBe(true);
+      return pool.life[0]!;
+    };
+    expect(life("quickening_gale")).toBeCloseTo(6);
+    expect(life("deep_current")).toBeCloseTo(4);
+    expect(life("stone_eruption")).toBeCloseTo(3);
+    expect(life("flame_nova")).toBeCloseTo(0.4); // authored
+  });
+
+  it("a ground zone lingers at the target, every other linger at the origin", () => {
+    const at = (skill: string): number => {
+      const pool = createEffectPool();
+      playLingerAtCast(pool, skill, 1, 0, 1, 9, 9, true);
+      return pool.x[0]!;
+    };
+    expect(at("stone_eruption")).toBe(9);
+    expect(at("deep_current")).toBe(1);
+    const pool = createEffectPool();
+    expect(playLingerAtCast(pool, "swiftshot", 0, 0, 0, 0, 0, false)).toBe(false);
   });
 });
