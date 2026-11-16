@@ -289,6 +289,18 @@ function killLevelUpAnswers(fromTick: number, toTick: number): ScriptStep[] {
   return steps;
 }
 
+/**
+ * Restore the player to full health. The level-up grace ticks and the boss intro
+ * run the world as `R-14.4` and `R-12.9` say, which leaves the scripted player
+ * close to death late in the fight; the run must stay live to its last tick.
+ */
+function restorePlayerHealth(sim: Sim): void {
+  const handle = playerHandleOf(sim.world);
+  if (handle === undefined) return;
+  const record = (sim.world.stores.byName.get("Health") as HealthStore).peek(handle);
+  if (record !== undefined) record.health = record.maxHealth;
+}
+
 /** The scenario's explicit steps, in ascending tick order. */
 const SCENARIO_STEPS: readonly ScriptStep[] = [
   { tick: 300, apply: dropOrbs("basic", 4, 1) },
@@ -322,6 +334,8 @@ const SCENARIO_STEPS: readonly ScriptStep[] = [
   { tick: 3000, apply: answerLevelUp({ kind: "skip" }) },
   { tick: 3010, apply: answerLevelUp({ kind: "skip" }) },
   { tick: 3020, apply: answerLevelUp({ kind: "skip" }) },
+  { tick: 3040, apply: restorePlayerHealth },
+  { tick: 3400, apply: restorePlayerHealth },
   // A late Shock with an arc victim in range: by now other enemies are alive near the boss.
   { tick: 3500, apply: hitFirstEnemy(30, 1, true) },
 ];

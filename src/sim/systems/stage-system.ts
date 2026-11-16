@@ -116,7 +116,7 @@ import {
   type SurvivalBossAdvance,
   type SurvivalCadenceState,
 } from "../spawn";
-import { bankEssence, progressionFor } from "../progression";
+import { bankEssence, forceLevelUp, progressionFor } from "../progression";
 import { idx as idxOf, type EntityHandle } from "@/core/ecs";
 import type { PlayerRow, PlayerStore } from "../combat";
 import { releaseEntity } from "./cleanup-system";
@@ -514,6 +514,9 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   if (world.stage.mode === "classic") {
     bankEssence(progressionFor(world), "regionClear", outcome.essenceBanked);
   }
+  // R-1.10 / R-13.5: the forced level-up is queued here and opens through the
+  // R-9.8 machine once the region's RUN_ACTIVE resumes (05 §3.2's entry).
+  if (outcome.forcedLevelUp) forceLevelUp(progressionFor(world));
 
   // The portal is consumed by the activation (R-13.4/R-1.9); the machine's own
   // `portalLive`/`portalChargeTicks` are reset by `transitionRegion`.

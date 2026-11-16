@@ -302,6 +302,14 @@ export function createRunProgression(
 }
 
 /**
+ * `R-1.10` / `R-13.7` — the region clear's forced level-up: one more choice in the
+ * `R-9.8` queue, with no XP and no level gained (`05` §3.2's second entry).
+ */
+export function forceLevelUp(run: RunProgression): void {
+  run.pendingLevelCount += 1;
+}
+
+/**
  * `R-9.7`/`R-9.6`/`R-9.8` — award `amount` XP (`05` §2.5). At the level cap the
  * award converts to Essence at `XP_ORB_VALUE_TO_ESSENCE` and no level-up occurs
  * (R-9.6). Otherwise the XP is banked and the threshold loop runs: each crossed

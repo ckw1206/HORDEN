@@ -27,6 +27,7 @@ export {
   createRunProgression,
   deliverLevelUpSelection,
   discardLevelUp,
+  forceLevelUp,
   recordBossDefeated,
   recordKill,
   retainOffer,
