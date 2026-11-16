@@ -1491,3 +1491,14 @@
 - **Values (design silent, smallest reversible option):** `BOSS_FEELER_LENGTH_M = 4.0` and `BOSS_STEER_COMMIT_TICKS = 30` have no source in the issue; the angles are the issue's own example. All three are proposals, one constant each in `content/bosses/constants.ts`.
 - **Consequences:** the replay hash moves (new hashed fields, and boss walks change); the fixtures are re-recorded on linux/amd64 after the last rebase. On linux/amd64 (Node 26.13.0) `golden.bin` and both M2 lab recordings re-derive unchanged and only `rich.bin` is re-recorded. The Ashen Highlands gate test is unchanged. The Classic whole-run gate takes seed 7: of seeds 1 to 12, seed 7 alone wins and lands a boss-move hit once bosses steer. `07` §4.4's root-ring "known limit" paragraph is replaced.
 - **Reversal:** remove the feeler pass and the two row fields, restore the older paragraph in `07`, re-record the fixtures.
+
+## D-521 — Skill VFX sprites: the Kenney Particle Pack (CC0) as one 512-px atlas
+
+- **Source:** the owner's approval, relayed by the coordinator; pack "Particle Pack 1.1" by Kenney Vleugels, https://kenney.nl/assets/particle-pack. The owner downloaded the official zip themselves; its `License.txt` reads Creative Commons Zero (CC0), commercial use allowed, credit optional. The licence text is committed beside the atlas.
+- **Decision:** all **owner to confirm**.
+  1. Sixteen sprites of the "Black background" set are downscaled to 128 px and packed 4 × 4 into one greyscale 512 × 512 PNG, `src/render/effects/assets/kenney/atlas.png` (about 70 KB), with `License.txt` beside it. Source files: `circle_05`, `light_01`, `spark_05`, `star_04`, `smoke_05`, `flame_03`, `flame_05`, `magic_03`, `slash_02`, `trace_02`, `muzzle_03`, `twirl_02`, `scorch_02`, `dirt_02`, `star_08`, `flare_01`. Greyscale is coverage; the shader tints it with the effect's element colour. This is the one texture R-25.5 allows (`VFX_ATLAS_PX`).
+  2. The sprites are a fourteenth primitive, `sprite` (R-25.9), in our own pooled instanced system: sparkles, smoke, lightning, debris and swirls on every element's muzzle and burst, lightning heads on the chain and fork looks, and cold sparkles on ice. Ice shards remain code-built crystal meshes. No dependency and no particle library.
+  3. Why: the flat primitives could not draw smoke, lightning, flares or debris; a sprite does, for one draw call and one small texture.
+  4. Packed here rather than committed whole so the repository carries about 70 KB, not the 15 MB pack. The atlas was built with a throwaway script outside the repository.
+- **Reversal:** delete the `sprite` layers and kind; nothing outside `src/render/effects` changes.
+

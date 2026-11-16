@@ -89,10 +89,10 @@ from `umbral_darts` (`content/evolutions`).
 
 ## 4. Building blocks
 
-Every effect is assembled from *layers* (R-25.8): each layer is one of thirteen primitives (R-25.9) —
+Every effect is assembled from *layers* (R-25.8): each layer is one of fourteen primitives (R-25.9) —
 orb, bar, ring, crescent, spike, **arrow**, **glow**, **streak** (a camera-facing ribbon: a trail, a spark, a
 rain line), **bolt** (a jagged ribbon: lightning, thorned whips, roots), **flame** and **comet** (a flickering
-teardrop), **crystal** (a faceted prism) and **saw** (a toothed disc) — arranged by one row of numbers and tinted by
+teardrop), **crystal** (a faceted prism) **saw** (a toothed disc) and **sprite** (a camera-facing quad of one cell of the CC0 Kenney Particle Pack atlas: sparkles, smoke, lightning, debris, swirls, bursts) — arranged by one row of numbers and tinted by
 R-25.2's tokens. A skill's look is a record of layers in `render/effects/shapes`: a projectile is typically an
 arrow or comet, a trail ribbon behind it and a glow around it; a zone is a ground ring plus the pieces that
 grow, orbit or fall. A cast with no layers of its own draws its element's *muzzle* and an impact its element's
@@ -133,12 +133,12 @@ skill-effect draw calls and CPU time against R-25.5.
 **Built.** `src/render/effects`: `constants` (R-25.7 and the colour tokens of R-25.2), `shapes` (the
 shape union: one record of layers per key, and the element muzzle and burst tables, R-25.8), `sets` (the registry: one `VfxSetDef` per skill, looked up by
 skill id), `pool` (R-25.4's pool, per-set recycling, live cap and coalescing), `layout` (turns live
-instances into per-primitive matrices, colours and effect parameters; a part fades by shrinking and by opacity), `geometry` and `material` (the thirteen procedural meshes and their shaders, R-25.9), `play` (starts a set's phases) and
-`mesh` (thirteen instanced meshes, thirteen draw calls at most, R-25.9). The gallery lab is `src/app/dev/vfx-gallery.ts`
+instances into per-primitive matrices, colours and effect parameters; a part fades by shrinking and by opacity), `geometry` and `material` (the fourteen meshes and their shaders, R-25.9; the sprite atlas is `assets/kenney/atlas.png` with its `License.txt`), `play` (starts a set's phases) and
+`mesh` (fourteen instanced meshes, fourteen draw calls at most, R-25.9). The gallery lab is `src/app/dev/vfx-gallery.ts`
 (`?vfx=1` in a dev build). Sets exist for all 32 skills of §3: the abilities and evolutions in the catalogue and the three
 dash styles.
 
-**Differences from §3, all presentation.** The shapes are procedural from thirteen primitives (§4), so a
+**Differences from §3, all presentation.** The shapes are procedural from fourteen primitives (§4), so a
 row's prose is approximated by layers, not drawn literally: a "decal" is a flat ring, a "fork" a jagged
 ribbon, "droplets" are small orbs under gravity. The look of each set is the shape's layers plus its colour;
 the registry test refuses two keys that draw the same picture. `stone_eruption` is a ground zone, so

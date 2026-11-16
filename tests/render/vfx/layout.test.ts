@@ -1,5 +1,8 @@
 // `22` §3–§4, R-25.1, R-25.2, R-25.8: every skill's effect draws, in its element's colours, and no
 // two skills draw the same thing.
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   FX_FLOATS,
@@ -12,6 +15,7 @@ import {
   VFX_PRIM_INSTANCES_PER_EFFECT_MAX,
   RGB_FLOATS,
   VFX_BURSTS,
+  VFX_ATLAS_PX,
   VFX_COLOURS,
   VFX_COLOUR_TOKENS,
   VFX_LAYERS_MAX,
@@ -21,6 +25,7 @@ import {
   VFX_SETS,
   VFX_SHAPES,
   VFX_SHAPE_KEYS,
+  VFX_SPRITES,
   createEffectPool,
   layersOf,
   layoutEffects,
@@ -263,5 +268,51 @@ describe("effect layout", () => {
     const grow1 = run("ice_flower", 2, PHASE_LINGER, 1.2, false, 4);
     const crystal = VFX_PRIMS.indexOf("crystal");
     expect(grow0.mats[crystal]![5]!).toBeLessThan(grow1.mats[crystal]![5]!);
+  });
+});
+
+describe("R-25.9 sprite atlas", () => {
+  const dir = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../src/render/effects/assets/kenney",
+  );
+
+  it("the atlas is one small 512-px greyscale PNG with a CC0 licence beside it", () => {
+    const png = readFileSync(resolve(dir, "atlas.png"));
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([VFX_ATLAS_PX, VFX_ATLAS_PX]);
+    expect(png.length).toBeLessThan(150_000);
+    expect(readFileSync(resolve(dir, "License.txt"), "utf8")).toContain("CC0");
+  });
+
+  it("every sprite layer names a cell of the atlas, and the layout writes it per instance", () => {
+    const tables = [...Object.values(VFX_MUZZLES), ...Object.values(VFX_BURSTS)];
+    const layers = [
+      ...tables.flat(),
+      ...Object.values(VFX_SHAPES).flatMap((d) => [
+        ...d.body,
+        ...(("hit" in d ? d.hit : undefined) ?? []),
+      ]),
+    ].filter((l) => l.prim === "sprite");
+    expect(layers.length).toBeGreaterThan(15);
+    for (const l of layers) {
+      expect(Number.isInteger(l.sprite)).toBe(true);
+      expect(l.sprite).toBeGreaterThanOrEqual(0);
+      expect(l.sprite).toBeLessThan(VFX_SPRITES.length);
+    }
+    const b = run("needle", VFX_COLOUR_TOKENS.indexOf("lightning"), PHASE_IMPACT, 0.05, false, 0.4);
+    const sprite = VFX_PRIMS.indexOf("sprite");
+    expect(b.counts[sprite]).toBeGreaterThan(0);
+    expect(b.fxs[sprite]![3]).toBe(VFX_SPRITES.indexOf("lightning"));
+  });
+
+  it("ice shatters into code-built crystal shards and cold sparkle sprites", () => {
+    for (const key of ["spin_shard", "ice_crystal", "ice_flower"] as const) {
+      const hit = VFX_SHAPES[key].hit ?? [];
+      expect(hit.some((l) => l.prim === "crystal") || key === "ice_flower", key).toBe(true);
+      expect(
+        hit.some((l) => l.prim === "sprite" && l.sprite === VFX_SPRITES.indexOf("sparkle")),
+      ).toBe(true);
+    }
   });
 });

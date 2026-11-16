@@ -6,6 +6,7 @@ export {
   PHASE_LINGER,
   PHASE_TRAVEL,
   POOL_SKILL_VFX_CAPACITY,
+  VFX_ATLAS_PX,
   VFX_CAST_MAX_S,
   VFX_COLOURS,
   VFX_COLOUR_TOKENS,
@@ -24,7 +25,7 @@ export {
   VFX_SKILL_LIVE_MAX,
 } from "./constants";
 export type { VfxColourToken, VfxPhase } from "./constants";
-export { PRIM_AXIS, VFX_BURSTS, VFX_MUZZLES, VFX_PRIMS, VFX_SHAPES } from "./shapes";
+export { PRIM_AXIS, VFX_BURSTS, VFX_MUZZLES, VFX_PRIMS, VFX_SHAPES, VFX_SPRITES } from "./shapes";
 export type { Layer, ShapeDef, VfxPrim, VfxShapeKey } from "./shapes";
 export { VFX_SETS, colourTokenOfElement, vfxSetIndex } from "./sets";
 export type { VfxLinger, VfxSetDef } from "./sets";

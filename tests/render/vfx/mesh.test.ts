@@ -42,7 +42,7 @@ describe("effect meshes", () => {
       VFX_LAYERS_MAX,
       VFX_PRIM_INSTANCES_PER_EFFECT_MAX,
       VFX_PRIM_KINDS,
-    ]).toEqual([8, 4, 16, 13]);
+    ]).toEqual([8, 4, 16, 14]);
   });
 
   it("R-25.2: a fire skill's instance colours are fire's, not the default white", () => {

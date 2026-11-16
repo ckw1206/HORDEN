@@ -12,8 +12,16 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   type ShaderMaterial,
+  DataTexture,
+  LinearMipmapLinearFilter,
+  RedFormat,
+  type Texture,
+  TextureLoader,
+  UnsignedByteType,
 } from "three";
 import { ESSENCE_WISP_LIVE_MAX, WISP_TRAIL_ORBS, type WispPool } from "@/render/feedback";
+const ATLAS_URL = new URL("./assets/kenney/atlas.png", import.meta.url).href;
+
 import { geometryFor } from "./geometry";
 import { VFX_PRIM_INSTANCES_PER_EFFECT_MAX } from "./constants";
 import { FX_FLOATS, layoutEffects, layoutWisps, RGB_FLOATS } from "./layout";
@@ -44,10 +52,25 @@ function upload(attr: InstancedBufferAttribute, n: number): void {
   attr.needsUpdate = true;
 }
 
+/** The sprite atlas: empty until the browser has loaded it, so a sprite draws nothing meanwhile. */
+function loadAtlas(): Texture {
+  const blank = new DataTexture(new Uint8Array([0]), 1, 1, RedFormat, UnsignedByteType);
+  blank.needsUpdate = true;
+  if (typeof document === "undefined") return blank;
+  const loaded = new TextureLoader().load(ATLAS_URL, (tex) => {
+    tex.minFilter = LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+  });
+  blank.dispose();
+  return loaded;
+}
+
 export function createEffectMesh(capacity: number): EffectMesh {
   const per =
     capacity * VFX_PRIM_INSTANCES_PER_EFFECT_MAX + ESSENCE_WISP_LIVE_MAX * (1 + WISP_TRAIL_ORBS);
   const root = new Group();
+  const atlas = loadAtlas();
   const geometries: BufferGeometry[] = [];
   const materials: ShaderMaterial[] = [];
   const meshes: InstancedMesh[] = [];
@@ -56,7 +79,7 @@ export function createEffectMesh(capacity: number): EffectMesh {
   const fxs: Float32Array[] = [];
   for (const prim of VFX_PRIMS) {
     const geometry = geometryFor(prim);
-    const material = materialFor(prim);
+    const material = materialFor(prim, atlas);
     const mesh = new InstancedMesh(geometry, material, per);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     const colour = new Float32Array(per * RGB_FLOATS);
@@ -105,6 +128,7 @@ export function createEffectMesh(capacity: number): EffectMesh {
     dispose(): void {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
+      atlas.dispose();
     },
   };
   return result;

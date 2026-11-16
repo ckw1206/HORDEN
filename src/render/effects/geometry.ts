@@ -137,6 +137,7 @@ export function geometryFor(prim: VfxPrim): BufferGeometry {
     case "arrow":
       return arrowGeometry();
     case "glow":
+    case "sprite":
       return new PlaneGeometry(1, 1);
     case "streak":
       return ribbon([0, 0], 0.5);

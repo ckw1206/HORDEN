@@ -13,6 +13,7 @@ import {
   OneFactor,
   OneMinusSrcAlphaFactor,
   ShaderMaterial,
+  type Texture,
 } from "three";
 import { CRESCENT_HALF_SWEEP, CRESCENT_INNER, RING_INNER } from "./geometry";
 import type { VfxPrim } from "./shapes";
@@ -25,6 +26,7 @@ const MODE = {
   flame: 3,
   ring: 4,
   crescent: 5,
+  sprite: 6,
 } as const;
 
 const FAMILY: Readonly<Record<VfxPrim, { mode: number; defines?: Record<string, string> }>> = {
@@ -41,11 +43,13 @@ const FAMILY: Readonly<Record<VfxPrim, { mode: number; defines?: Record<string, 
   comet: { mode: MODE.flame, defines: { COMET: "1" } },
   ring: { mode: MODE.ring },
   crescent: { mode: MODE.crescent },
+  sprite: { mode: MODE.sprite },
 };
 
 /** Draw order: light first, then ribbons and flames, solid parts last so they sit over their glow. */
 export const PRIM_RENDER_ORDER: Readonly<Record<VfxPrim, number>> = {
   glow: 8,
+  sprite: 8,
   ring: 8,
   crescent: 8,
   streak: 9,
@@ -83,6 +87,15 @@ void main() {
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   float sc = length(instanceMatrix[0].xyz);
   mv = viewMatrix * vec4(c + (right * position.x + up * position.y) * sc, 1.0);
+#elif MODE == 6
+  vec3 c = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  float rc = cos(aFx.z);
+  float rs = sin(aFx.z);
+  vec2 q = vec2(position.x * rc - position.y * rs, position.x * rs + position.y * rc);
+  q *= vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+  mv = viewMatrix * vec4(c + right * q.x + up * q.y, 1.0);
 #elif MODE == 2
   vec3 c = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
   vec3 axis = (modelMatrix * vec4(instanceMatrix[2].xyz, 0.0)).xyz;
@@ -120,6 +133,7 @@ varying vec2 vUv;
 varying float vTone;
 varying vec3 vViewPos;
 varying vec3 vN;
+uniform sampler2D uAtlas;
 
 const float PI = 3.14159265;
 
@@ -131,6 +145,12 @@ void main() {
   float g = pow(clamp(1.0 - d, 0.0, 1.0), 1.8);
   float k = g * a * (1.0 + vFx.w * 0.25 * sin(vFx.y * 41.0 + vFx.z));
   outc = vec4(vCol * k * 1.15, k * 0.45);
+#elif MODE == 6
+  float cell = floor(vFx.w + 0.5);
+  vec2 origin = vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0));
+  float cov = texture2D(uAtlas, (origin + vUv) * 0.25).r;
+  float k = cov * a;
+  outc = vec4(vCol * k * 1.25, k * 0.8);
 #elif MODE == 2
   float across = abs(vUv.x * 2.0 - 1.0);
   float edge = 1.0 - across * across;
@@ -196,10 +216,11 @@ void main() {
 `;
 
 /** The material of a primitive. Opaque to the depth buffer, premultiplied over the scene. */
-export function materialFor(prim: VfxPrim): ShaderMaterial {
+export function materialFor(prim: VfxPrim, atlas: Texture): ShaderMaterial {
   const fam = FAMILY[prim];
   return new ShaderMaterial({
     defines: { MODE: String(fam.mode), ...fam.defines },
+    uniforms: { uAtlas: { value: atlas } },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     transparent: true,

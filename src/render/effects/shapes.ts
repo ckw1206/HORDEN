@@ -30,11 +30,12 @@ export const VFX_PRIMS = [
   "comet",
   "crystal",
   "saw",
+  "sprite",
 ] as const;
 export type VfxPrim = (typeof VFX_PRIMS)[number];
 
 /** How a primitive's matrix scales: its length along the heading, its height, all axes, or a flat radius. */
-export type PrimAxis = "uniform" | "length" | "height" | "flat";
+export type PrimAxis = "uniform" | "length" | "height" | "flat" | "sprite";
 export const PRIM_AXIS: Readonly<Record<VfxPrim, PrimAxis>> = {
   orb: "uniform",
   glow: "uniform",
@@ -49,7 +50,33 @@ export const PRIM_AXIS: Readonly<Record<VfxPrim, PrimAxis>> = {
   ring: "flat",
   crescent: "flat",
   saw: "flat",
+  sprite: "sprite",
 };
+
+/**
+ * The cells of the sprite atlas (`assets/kenney/atlas.png`, 4 × 4, row by row from the top), by
+ * name: a sprite layer picks one by index. The atlas is greyscale coverage; the shader tints it.
+ */
+export const VFX_SPRITES = [
+  "glow",
+  "halo",
+  "lightning",
+  "star",
+  "smoke",
+  "wisp",
+  "flame",
+  "ring",
+  "crescent",
+  "streak",
+  "burst",
+  "swirl",
+  "scorch",
+  "debris",
+  "sparkle",
+  "flare",
+] as const;
+export type VfxSprite = (typeof VFX_SPRITES)[number];
+const SPR = Object.fromEntries(VFX_SPRITES.map((n, i) => [n, i])) as Record<VfxSprite, number>;
 
 /** One layer's arrangement. Angles are radians about the heading, lengths metres. */
 export interface Layer {
@@ -95,6 +122,8 @@ export interface Layer {
   loop: number;
   /** Seconds the layer takes to reach full size; 0 starts full. */
   grow: number;
+  /** The atlas cell a `sprite` layer draws (an index into {@link VFX_SPRITES}). */
+  sprite: number;
 }
 
 function L(o: Partial<Layer> & Pick<Layer, "prim">): Layer {
@@ -122,6 +151,7 @@ function L(o: Partial<Layer> & Pick<Layer, "prim">): Layer {
     face: 0,
     loop: 0,
     grow: 0,
+    sprite: 0,
     ...o,
   };
 }
@@ -157,6 +187,15 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       aspect: 5,
       alpha: 0.9,
     }),
+    L({
+      prim: "sprite",
+      sprite: SPR.star,
+      y0: 1,
+      size0: 1.1,
+      size1: 0.3,
+      tint: "accent",
+      alpha: 0.9,
+    }),
   ],
   fire: [
     L({ prim: "glow", size0: 1.1, size1: 0.3, tint: "accent", alpha: 0.9 }),
@@ -184,6 +223,7 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       size1: 0.03,
       tint: "accent",
     }),
+    L({ prim: "sprite", sprite: SPR.burst, size0: 1.4, size1: 0.5, alpha: 0.9, tint: "accent" }),
   ],
   water: [
     L({ prim: "glow", size0: 0.9, size1: 0.3, tint: "accent", alpha: 0.8 }),
@@ -200,6 +240,18 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       size1: 0.04,
       tint: "accent",
     }),
+    L({
+      prim: "sprite",
+      sprite: SPR.sparkle,
+      parts: 3,
+      spread: 1.6,
+      r0: 0.1,
+      r1: 0.7,
+      size0: 0.5,
+      size1: 0.2,
+      tint: "accent",
+      alpha: 0.9,
+    }),
   ],
   lightning: [
     L({ prim: "glow", size0: 1, size1: 0.2, tint: "accent", alpha: 1 }),
@@ -213,6 +265,18 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       aspect: 7,
       flicker: 1,
       fadePow: 0.4,
+    }),
+    L({
+      prim: "sprite",
+      sprite: SPR.lightning,
+      parts: 2,
+      spread: 1.4,
+      r0: 0.2,
+      r1: 0.8,
+      size0: 0.9,
+      aspect: 1.4,
+      tint: "accent",
+      alpha: 0.9,
     }),
   ],
   earth: [
@@ -230,6 +294,16 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       alpha: 0.7,
     }),
     L({ prim: "spike", parts: 3, spread: 1.2, r0: 0.2, r1: 0.4, y0: 0, size0: 0.12, aspect: 2 }),
+    L({
+      prim: "sprite",
+      sprite: SPR.debris,
+      size0: 0.9,
+      size1: 1.4,
+      y0: 0.4,
+      rise: 0.4,
+      tint: "accent",
+      alpha: 0.8,
+    }),
   ],
   poison: [
     L({ prim: "glow", size0: 0.8, size1: 0.3, alpha: 0.8 }),
@@ -245,6 +319,7 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       flicker: 1,
       alpha: 0.9,
     }),
+    L({ prim: "sprite", sprite: SPR.smoke, size0: 0.5, size1: 1.1, rise: 0.4, alpha: 0.6 }),
   ],
   shadow: [
     L({ prim: "glow", size0: 0.3, size1: 1.0, alpha: 0.9 }),
@@ -259,6 +334,7 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       accentEvery: 2,
       alpha: 0.9,
     }),
+    L({ prim: "sprite", sprite: SPR.swirl, size0: 0.4, size1: 1.5, alpha: 0.8 }),
   ],
   wind: [
     L({ prim: "ring", r0: 0.2, r1: 1.1, y0: 0.9, size0: 1, alpha: 0.7 }),
@@ -275,6 +351,15 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       alpha: 0.8,
       tint: "accent",
     }),
+    L({
+      prim: "sprite",
+      sprite: SPR.swirl,
+      size0: 0.5,
+      size1: 1.4,
+      spin: 6,
+      alpha: 0.7,
+      tint: "accent",
+    }),
   ],
   arcane: [
     L({ prim: "glow", size0: 0.3, size1: 1.0, alpha: 0.9 }),
@@ -288,6 +373,7 @@ export const VFX_MUZZLES: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       size1: 0.05,
       tint: "accent",
     }),
+    L({ prim: "sprite", sprite: SPR.sparkle, size0: 0.6, size1: 1.4, alpha: 0.9, tint: "accent" }),
   ],
 };
 
@@ -321,6 +407,7 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       tint: "smoke",
       alpha: 0.5,
     }),
+    L({ prim: "sprite", sprite: SPR.sparkle, size0: 1.6, size1: 0.5, tint: "accent", alpha: 0.9 }),
   ],
   fire: [
     L({ prim: "glow", size0: 1.8, size1: 0.4, tint: "accent", alpha: 1, fadePow: 2 }),
@@ -351,6 +438,7 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       size1: 0.03,
       accentEvery: 2,
     }),
+    L({ prim: "sprite", sprite: SPR.burst, size0: 1.8, size1: 0.7, alpha: 0.9, tint: "accent" }),
   ],
   water: [
     L({ prim: "glow", size0: 1.2, size1: 0.3, tint: "accent", alpha: 0.8 }),
@@ -368,6 +456,7 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       size1: 0.06,
       accentEvery: 3,
     }),
+    L({ prim: "sprite", sprite: SPR.star, size0: 1.3, size1: 0.4, tint: "accent", alpha: 0.9 }),
   ],
   lightning: [
     L({ prim: "glow", size0: 1.6, size1: 0.3, tint: "accent", alpha: 1, fadePow: 2 }),
@@ -395,6 +484,17 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       size0: 0.04,
       aspect: 5,
       tint: "accent",
+    }),
+    L({
+      prim: "sprite",
+      sprite: SPR.lightning,
+      parts: 3,
+      spread: 6.28,
+      r0: 0.1,
+      r1: 0.6,
+      size0: 1.4,
+      aspect: 1.4,
+      alpha: 1,
     }),
   ],
   earth: [
@@ -424,6 +524,16 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       stagger: 0.2,
     }),
     L({ prim: "ring", r0: 0.1, r1: 1.2, y0: 0.05, size0: 1, tint: "accent", alpha: 0.6 }),
+    L({
+      prim: "sprite",
+      sprite: SPR.debris,
+      size0: 1.1,
+      size1: 1.8,
+      y0: 0.5,
+      rise: 0.4,
+      tint: "accent",
+      alpha: 0.85,
+    }),
   ],
   poison: [
     L({ prim: "ring", r0: 0.1, r1: 0.9, y0: 0.05, size0: 1, alpha: 0.8 }),
@@ -443,6 +553,7 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       accentEvery: 3,
     }),
     L({ prim: "glow", size0: 1, size1: 0.3, alpha: 0.7 }),
+    L({ prim: "sprite", sprite: SPR.smoke, size0: 0.6, size1: 1.3, rise: 0.6, alpha: 0.55 }),
   ],
   shadow: [
     L({ prim: "glow", size0: 0.4, size1: 1.4, alpha: 1 }),
@@ -458,6 +569,7 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       accentEvery: 2,
       fadePow: 0.7,
     }),
+    L({ prim: "sprite", sprite: SPR.swirl, size0: 0.5, size1: 1.8, alpha: 0.85 }),
   ],
   wind: [
     L({ prim: "ring", r0: 0.1, r1: 1.4, y0: 0.5, size0: 1, alpha: 0.8 }),
@@ -473,6 +585,15 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       face: Math.PI / 2,
       spin: 7,
       tint: "accent",
+    }),
+    L({
+      prim: "sprite",
+      sprite: SPR.swirl,
+      size0: 0.6,
+      size1: 1.6,
+      spin: 7,
+      tint: "accent",
+      alpha: 0.7,
     }),
   ],
   arcane: [
@@ -500,6 +621,7 @@ export const VFX_BURSTS: Readonly<Record<VfxColourToken, readonly Layer[]>> = {
       aspect: 5,
       tint: "accent",
     }),
+    L({ prim: "sprite", sprite: SPR.sparkle, size0: 1.0, size1: 1.8, tint: "accent", alpha: 0.9 }),
   ],
 };
 
@@ -760,6 +882,19 @@ export const VFX_SHAPES = {
         pitch: 0.7,
       }),
       L({ prim: "ring", r0: 0.1, r1: 1.1, y0: 0.1, size0: 1, alpha: 0.8 }),
+      L({
+        prim: "sprite",
+        sprite: SPR.sparkle,
+        parts: 3,
+        spread: 6.28,
+        r0: 0.2,
+        r1: 0.9,
+        y0: 0.8,
+        size0: 0.6,
+        size1: 0.2,
+        tint: "accent",
+        alpha: 0.95,
+      }),
     ],
   }),
   chain_beam: s({
@@ -789,6 +924,17 @@ export const VFX_SHAPES = {
         r1: 1.8,
       }),
       L({ prim: "glow", size0: 0.9, size1: 0.6, tint: "accent", alpha: 0.8, flicker: 1 }),
+      L({
+        prim: "sprite",
+        sprite: SPR.lightning,
+        parts: 3,
+        spread: 0.4,
+        r0: 0.2,
+        r1: 1.6,
+        size0: 1.0,
+        aspect: 1.4,
+        alpha: 0.9,
+      }),
     ],
   }),
   fire_ring: s({
@@ -889,6 +1035,19 @@ export const VFX_SHAPES = {
         stagger: 0.2,
       }),
       L({ prim: "glow", size0: 1, size1: 0.3, tint: "accent", alpha: 0.8 }),
+      L({
+        prim: "sprite",
+        sprite: SPR.sparkle,
+        parts: 4,
+        spread: 6.28,
+        r0: 0.2,
+        r1: 1.0,
+        y0: 0.8,
+        size0: 0.6,
+        size1: 0.2,
+        tint: "accent",
+        alpha: 0.95,
+      }),
     ],
   }),
   spore_tendril: s({
@@ -1531,6 +1690,19 @@ export const VFX_SHAPES = {
         pitch: 0.8,
       }),
       L({ prim: "ring", r0: 0.1, r1: 1.2, y0: 0.1, size0: 1, alpha: 0.85, tint: "accent" }),
+      L({
+        prim: "sprite",
+        sprite: SPR.sparkle,
+        parts: 3,
+        spread: 6.28,
+        r0: 0.2,
+        r1: 0.9,
+        y0: 0.8,
+        size0: 0.6,
+        size1: 0.2,
+        tint: "accent",
+        alpha: 0.95,
+      }),
     ],
   }),
   flame_arrow: s({
@@ -1580,6 +1752,14 @@ export const VFX_SHAPES = {
         accentEvery: 2,
       }),
       L({ prim: "glow", size0: 0.9, size1: 0.7, tint: "accent", alpha: 0.75, flicker: 1 }),
+      L({
+        prim: "sprite",
+        sprite: SPR.lightning,
+        size0: 1.1,
+        aspect: 1.4,
+        tint: "accent",
+        alpha: 0.9,
+      }),
     ],
   }),
   drip: s({

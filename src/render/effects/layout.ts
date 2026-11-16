@@ -233,6 +233,7 @@ export function layoutEffects(
           sx = sy = sz;
           sw = sz * lay.aspect;
         } else if (axis === "height") sy = sz * lay.aspect;
+        else if (axis === "sprite") sy = sz * lay.aspect;
         const rgb =
           lay.accentEvery > 0 && k % lay.accentEvery === lay.accentEvery - 1
             ? RGB_ACCENT[colourIdx]!
@@ -254,8 +255,8 @@ export function layoutEffects(
           rgb,
           lay.alpha * Math.min(1, fade * 2.5) * flash,
           age,
-          k * 1.7 + e * 0.61,
-          flicker,
+          axis === "sprite" ? ang : k * 1.7 + e * 0.61,
+          axis === "sprite" ? lay.sprite : flicker,
         );
       }
     }
