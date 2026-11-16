@@ -23,6 +23,7 @@
  * per `R-16.8`.
  */
 
+import { buildProjection, lootProjection, weaponTypeByte } from "./loot-fold";
 import type { StoreName } from "@/sim/ecs";
 import type { RunState, World } from "@/sim/bootstrap";
 import type { RoundState } from "@/sim/round/types";
@@ -317,6 +318,15 @@ export const WORLD_FIELD_PLACEMENT = {
       ["round", "buffRegenPerS"],
     ],
   },
+  // `R-23.14`: the run loot (pickups on the ground and the ledger), folded at `step3-run`
+  // after the round state. Every field is a future-tick input: a pickup is collected or
+  // merged into, and the ledger is credited at the settle.
+  loot: {
+    hashed: true,
+    step: "step3-run",
+    paths: [["loot"]],
+    reader: (world: World): unknown => lootProjection(world.loot),
+  },
   stores: { hashed: true, step: "stores", paths: [] },
   handles: {
     hashed: false,
@@ -345,6 +355,7 @@ export const WORLD_FIELD_PLACEMENT = {
       ["STREAM_LOOT"],
       ["STREAM_CHOICE"],
       ["STREAM_EVENT"],
+      ["STREAM_GEAR"],
     ],
     reader: (world, path) =>
       (world.rng as unknown as { peekState(name: string): bigint }).peekState(path[0]!),
@@ -427,7 +438,16 @@ export const WORLD_FIELD_PLACEMENT = {
       "run constant from RunConfig, fixed at run start and never written; it is part of the " +
       "run's input, not state a tick produces (R-14.11)",
   },
-  difficultySetting: { hashed: true, step: "seed", paths: [["difficultySetting"]] },
+  // The weapon type (`R-23.15`) folds as one byte after the difficulty setting, always.
+  difficultySetting: {
+    hashed: true,
+    step: "seed",
+    paths: [["difficultySetting"], ["weaponType"]],
+    reader: (world: World, path: WorldFieldPath): unknown =>
+      path[0] === "weaponType"
+        ? weaponTypeByte(world.playerClass?.weaponType)
+        : world.difficultySetting,
+  },
   contentVersion: { hashed: true, step: "seed", paths: [["contentVersion"]] },
 } as const satisfies Record<keyof World, WorldMemberPlacement>;
 
@@ -445,6 +465,7 @@ export const WORLD_FIELD_FOLD_ORDER = [
   "run",
   "stage",
   "round",
+  "loot",
   "stores",
   "handles",
   "rng",
@@ -823,6 +844,14 @@ export const RUN_PROGRESSION_PLACEMENT = {
     reader: (run: RunProgression) => run.challenge.vector,
     foldWhen: (run: RunProgression) => !run.challenge.isNone,
   },
+  // The run's frozen permanent build (`R-22.8`): gear lines as `stat, mode, element, value`
+  // quads in `foldBuildEntries` order. Folded only when non-empty, so a run with no gear keeps
+  // its hash, as `metaStats` does.
+  buildEntries: {
+    hashed: true,
+    reader: (run: RunProgression) => buildProjection(run.buildEntries),
+    foldWhen: (run: RunProgression) => run.buildEntries.length > 0,
+  },
   killsByTier: {
     hashed: false,
     excluded:
@@ -908,6 +937,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "playerZ",
   "metaStats",
   "challenge",
+  "buildEntries",
 ] as const;
 
 /** The element union of {@link RUN_PROGRESSION_FOLD_ORDER}. */

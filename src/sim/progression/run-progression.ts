@@ -23,6 +23,7 @@
  * allocates no objects.
  */
 
+import type { BuildEntry } from "@/content/gear";
 import type { EnemyTier } from "@/core/content-enums";
 import type { ChoiceCandidate, GameEvent } from "@/core/events";
 import type { StatModifier } from "@/sim/combat";
@@ -131,6 +132,11 @@ export interface RunProgression {
    * active, so a run with none keeps its hash.
    */
   readonly challenge: ResolvedChallenge;
+  /**
+   * `R-22.8` — the run's frozen permanent build, set once at run start from `RunConfig.buildEntries`
+   * and never written after. Hashed (`R-16.5`) only when non-empty.
+   */
+  buildEntries: readonly BuildEntry[];
   /** `R-9.6` — the player's current level, `1..PLAYER_LEVEL_CAP`. */
   level: number;
   /** `R-9.7` — XP banked toward the next level (float; never rounded). */
@@ -267,6 +273,7 @@ export function createRunProgression(
   return {
     metaStats,
     challenge,
+    buildEntries: [],
     level: 1,
     xpTotal: 0,
     pendingLevelCount: 0,

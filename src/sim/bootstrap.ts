@@ -701,6 +701,7 @@ export function bootstrapSim(deps: SimDeps): World {
   // `R-22.8`: the permanent build joins the in-run pools after the class block (`R-20.3`).
   if (config.buildEntries !== undefined && world.playerClass !== null) {
     foldRunStartEntries(world.progression, config.buildEntries, "build");
+    world.progression.buildEntries = config.buildEntries;
   }
   // The build's max-health lines (`R-22.8`) raise the spawn health like any in-run entry (`R-7.1`).
   allocatePlayerEntity(

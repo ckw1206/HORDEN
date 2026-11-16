@@ -26,6 +26,8 @@ export interface RunClass {
   readonly basicAttackId: string;
   /** `R-21.2` — the dash-style registry key. */
   readonly dashStyle: DashStyleKey;
+  /** `R-23.3`, `R-23.15` — the weapon type in effect: the equipped weapon's, else the class default. */
+  readonly weaponType: WeaponType | undefined;
 }
 
 /**
@@ -54,5 +56,6 @@ export function startRunClass(
     moveSpeedMult: creature.baseMoveSpeedMult,
     basicAttackId: creature.startingAbilityId,
     dashStyle: def.dashStyle,
+    weaponType: weapon,
   };
 }

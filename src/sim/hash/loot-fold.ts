@@ -1,0 +1,87 @@
+/**
+ * `sim/hash/loot-fold` — the projections the `R-16.5` hash folds for the gear layer: the run
+ * loot (`world.loot`, `R-23.14`), the equipped weapon type (`R-23.15`) and the permanent build
+ * (`R-22.8`). Each is a flat array of numbers in a fixed order, never key order.
+ */
+
+import { UPGRADE_STAT_KEYS } from "@/content/keys";
+import type { BuildEntry } from "@/content/gear";
+import type { Element } from "@/core/content-enums";
+import type { WeaponType } from "@/content/classes";
+import type { LootState } from "../loot";
+
+const LOOT_KIND_INDEX: Readonly<Record<string, number>> = {
+  gear: 0,
+  ember_shard: 1,
+  aether_core: 2,
+  gold: 3,
+};
+const RARITY_INDEX: Readonly<Record<string, number>> = { common: 0, rare: 1, epic: 2, ultimate: 3 };
+const ELEMENT_ORDER: readonly Element[] = [
+  "Physical",
+  "Fire",
+  "Water",
+  "Lightning",
+  "Earth",
+  "Shadow",
+];
+
+/** `R-23.3` — the weapon types in a fixed order; `0` is "no class weapon" (a run with no class). */
+const WEAPON_TYPES: readonly WeaponType[] = ["bow", "staff", "axe", "greatsword"];
+
+/** The weapon type as the one byte the hash folds after the difficulty setting (`R-16.5`). */
+export function weaponTypeByte(weaponType: WeaponType | undefined): number {
+  return weaponType === undefined ? 0 : WEAPON_TYPES.indexOf(weaponType) + 1;
+}
+
+/**
+ * `R-23.14` — the live pickups in list order, then the ledger. A pickup contributes its index,
+ * kind, amount, rarity, base, affixes in use, magnet state and position; the ledger its items
+ * in collection order and its three totals.
+ */
+export function lootProjection(loot: LootState): number[] {
+  const out: number[] = [loot.nextIndex, loot.pickups.length];
+  for (const p of loot.pickups) {
+    out.push(p.index, LOOT_INDEX_KIND(p.lootKind), p.amount, RARITY_INDEX[p.rarity]!, p.baseIndex);
+    out.push(p.affixCount);
+    for (let i = 0; i < p.affixCount; i += 1) out.push(p.affixIndex[i]!, p.affixQ[i]!);
+    out.push(p.magnetState === "pulled" ? 1 : 0, p.x, p.y, p.z);
+  }
+  const ledger = loot.ledger;
+  out.push(ledger.items.length);
+  for (const item of ledger.items) {
+    out.push(RARITY_INDEX[item.rarity]!, item.affixes.length);
+    for (const a of item.affixes) out.push(hashString(a.affixId), a.q);
+    out.push(hashString(item.baseId));
+  }
+  out.push(ledger.emberShards, ledger.aetherCores, ledger.gold);
+  return out;
+}
+
+function LOOT_INDEX_KIND(kind: string): number {
+  return LOOT_KIND_INDEX[kind]!;
+}
+
+/** A small stable string digest (UTF-16 code units, FNV-1a 32), so an id folds as a number. */
+function hashString(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+}
+
+/** `R-22.8` — the build entries as `stat index, mode, element index, value` quads. */
+export function buildProjection(entries: readonly BuildEntry[]): number[] {
+  const out: number[] = [];
+  for (const e of entries) {
+    out.push(
+      UPGRADE_STAT_KEYS.indexOf(e.stat),
+      e.mode === "pct" ? 1 : 0,
+      e.element === undefined ? 0 : ELEMENT_ORDER.indexOf(e.element) + 1,
+      e.value,
+    );
+  }
+  return out;
+}
