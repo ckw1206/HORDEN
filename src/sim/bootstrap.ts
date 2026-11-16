@@ -106,6 +106,7 @@ import {
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 // `sim/round/types` imports only `core`/`content` leaves, so there is no cycle.
 import { createRoundState, type RoundState } from "./round/types";
+import { createLootState, type LootState } from "./loot";
 
 /** `RunConfig.difficulty` in the sim's lowercase `R-11.5` form. */
 function difficultySettingOf(difficulty: RunConfig["difficulty"]): DifficultySetting {
@@ -337,6 +338,11 @@ export interface World {
    * the stage machine.
    */
   round: RoundState;
+  /**
+   * The run loot (`R-23.12`, `R-23.14`): the pooled pickups on the ground and the ledger of what
+   * has been collected. `sim/loot` is the single writer. Hashed at `R-16.5` (`R-23.14`).
+   */
+  loot: LootState;
   /** The SoA/AoS component stores (§4.4). */
   stores: ComponentStores;
   /** Index/generation + free-list; a free is a store release (R-16.7). */
@@ -612,6 +618,7 @@ export function bootstrapSim(deps: SimDeps): World {
     // region is the map's `regionOrder[0]`, its declaration site's own head.
     stage: createStageFsm(config.mode, requireMap(config.mapId ?? DEFAULT_MAP_ID).regionOrder[0]!),
     round: createRoundState(),
+    loot: createLootState(),
     stores: { byName: createM2ComponentStores() },
     // The table frees through the world's store release: `free` releases
     // the handle's per-entity stores before the slot is recycled, so a direct

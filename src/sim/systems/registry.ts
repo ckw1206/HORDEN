@@ -32,6 +32,7 @@ import { DamageSystem } from "./damage-system";
 import { CollisionSystem } from "./collision-system";
 import { CleanupSystem } from "./cleanup-system";
 import { ExperienceSystem } from "./experience-system";
+import { LootSystem } from "./loot-system";
 import { HealthSystem } from "./health-system";
 import { ProjectileSystem } from "./projectile-system";
 import { StatusEffectSystem } from "./status-effect-system";
@@ -203,6 +204,7 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   LevelUpSystem,
   StatusEffectSystem,
   ExperienceSystem,
+  LootSystem,
   BossSystem,
   CleanupSystem,
   // --- Run clock and stage machine.

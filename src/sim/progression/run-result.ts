@@ -83,6 +83,8 @@ import type { EnemyTier, RunMode } from "@/core/content-enums";
 // this exact table.
 import { TIER_VALUES } from "@/content/enemies";
 import type { World } from "../bootstrap";
+import type { RunLootLedger } from "@/core/contracts";
+import { lootLedgerSnapshot } from "../loot";
 // `R-1.13`'s scoreboard constant, from its single declaration site in this
 // module's own subtree (`./constants`) rather than restated here (`AGENTS.md` §1).
 import { SURVIVAL_SCORE_PER_SECOND } from "./constants";
@@ -266,6 +268,10 @@ export interface RunResult {
   // --- unlocks ------------------------------------------------------------
   /** `R-15.7` — creature ids unlocked this run (`aquafin`, `thornback`). */
   readonly unlocksEarned: readonly string[];
+
+  // --- loot ---------------------------------------------------------------
+  /** `R-23.14` — what the run collected, credited at the settle on every outcome. */
+  readonly loot: RunLootLedger;
 }
 
 /**
@@ -459,6 +465,8 @@ export function buildRunResult(input: BuildRunResultInput): RunResult {
     essenceEarned,
 
     unlocksEarned: Object.freeze([...(input.unlocksEarned ?? [])]),
+
+    loot: lootLedgerSnapshot(world.loot),
   });
 }
 

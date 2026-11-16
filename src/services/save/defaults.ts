@@ -23,7 +23,7 @@
  * events (T1/T5, §8.1) may store one.
  */
 
-import type { CharacterDoc, ProfileDoc, SettingsDoc } from "./types";
+import type { CharacterDoc, InventoryDoc, ProfileDoc, SettingsDoc } from "./types";
 // The starter creature's ONE spelling in this codebase (R-15.7 / 05 §10.6;
 // "the starter grant", `12-save.md`, table). `unlocks.ts` imports
 // nothing, so this edge adds no cycle. `validate.ts` reads the same import —
@@ -31,14 +31,25 @@ import type { CharacterDoc, ProfileDoc, SettingsDoc } from "./types";
 //, not a coincidence of two literals pinned by test.
 import { STARTER_CREATURE_ID } from "./unlocks";
 
+/** D9's default (`12-save.md` §16.1): no items, every class's equipped set empty, materials 0. */
+export function defaultInventory(): InventoryDoc {
+  return {
+    nextItemUid: 1,
+    items: [],
+    equipped: { archer: {}, mage: {}, warrior: {} },
+    materials: { ember_shard: 0, aether_core: 0 },
+    quarantined: [],
+  };
+}
+
 /**
- * The D1–D5 + D7 default profile — the literal of §5.3 (`12-save.md`)
+ * The D1–D5, D7 and D9 default profile — the literal of §5.3 (`12-save.md`)
  * transcribed field for field:
- * `{ currency: { essenceBalance: 0 }, metaUpgrades: { levels: { vitality: 0,
+ * `{ currency: { essenceBalance: 0, goldBalance: 0 }, metaUpgrades: { levels: { vitality: 0,
  * power: 0, agility: 0, precision: 0, recovery: 0 } }, unlocks:
  * { ownedCreatureIds: ["emberling"] }, statistics: { …all 0,
  * creaturesUnlocked: 1 }, progress: { stages: {} }, achievements: {},
- * lastSettledRunId: 0 }`.
+ * inventory: defaultInventory(), lastSettledRunId: 0 }`.
  *
  * Rulebook-minimal per §7.2 (`12-save.md`): Essence `0` (R-15.4, table
  * `12-save.md`); every meta level `0` (R-15.5, table); unlocks
@@ -55,7 +66,7 @@ import { STARTER_CREATURE_ID } from "./unlocks";
  */
 export function defaultProfile(): ProfileDoc {
   return {
-    currency: { essenceBalance: 0 },
+    currency: { essenceBalance: 0, goldBalance: 0 },
     metaUpgrades: {
       levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
     },
@@ -76,6 +87,7 @@ export function defaultProfile(): ProfileDoc {
     },
     progress: { stages: {} },
     achievements: {},
+    inventory: defaultInventory(),
     lastSettledRunId: 0,
   };
 }

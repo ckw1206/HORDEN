@@ -67,6 +67,8 @@ import {
   type RunProgression,
 } from "../progression";
 import { enemyDefForArchetypeCode } from "../spawn";
+import { dropKillLoot } from "../loot";
+import { TREASURE_IMP_DEF_ID } from "@/content/balance";
 import { phaseMask, type SystemDef } from "./system-def";
 
 export { xpRegionIndex };
@@ -215,6 +217,9 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
     spawnHealGlobe,
   );
   attributeEssence(run, tier === "elite" ? "elite" : "kill", run.essenceEarned - essenceBefore);
+
+  // `R-23.9`/`R-23.18`: the kill's loot, from `STREAM_GEAR`, after the Essence and XP.
+  dropKillLoot(sim.world, sim.events, tier, def.id === TREASURE_IMP_DEF_ID, position.x, position.z);
 }
 
 /**

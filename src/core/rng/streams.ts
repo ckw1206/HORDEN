@@ -15,6 +15,8 @@
  *   - `STREAM_COSMETIC` — VFX/audio jitter; excluded from the state hash.
  *   - `STREAM_EVENT`    — the round-event pick and the placement and rolls inside
  *                         round-event effects (R-19.4).
+ *   - `STREAM_GEAR`     — every loot draw: chance, rarity, slot, affix, quality, scatter and the
+ *                         kill-gold roll (R-23.13).
  *
  * L0 (`core/rng`): this module imports only its sibling `splitmix64`.
  */
@@ -25,6 +27,7 @@ import {
   STREAM_COMBAT,
   STREAM_COSMETIC,
   STREAM_EVENT,
+  STREAM_GEAR,
   STREAM_LOOT,
   STREAM_SIM,
   type RngStreamName,
@@ -43,6 +46,7 @@ export const RNG_STREAM_NAMES: readonly RngStreamName[] = [
   STREAM_CHOICE,
   STREAM_COSMETIC,
   STREAM_EVENT,
+  STREAM_GEAR,
 ];
 
 /**

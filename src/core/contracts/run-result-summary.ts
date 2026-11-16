@@ -19,6 +19,7 @@
 
 import type { EnemyTier, RunMode } from "@/core/content-enums";
 import type { EventPayload } from "@/core/events";
+import type { RunLootLedger } from "./loot";
 
 /** `R-1.11` outcome vocabulary, taken from the `RunEnded` catalogue row (`02` §8.2). */
 export type RunSummaryOutcome = EventPayload["RunEnded"]["outcome"];

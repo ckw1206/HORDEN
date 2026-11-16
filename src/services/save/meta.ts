@@ -23,6 +23,7 @@
  */
 
 import { META_UPGRADE_DEFS, META_UPGRADE_LEVEL_MAX } from "@/content/meta";
+import { cloneInventory } from "./inventory";
 import type { MetaUpgradeId, ProfileDoc } from "./types";
 
 /** `costBase` per upgrade id, read from the content records once at load. */
@@ -117,7 +118,7 @@ export function applyPurchase(profile: ProfileDoc, upgradeId: MetaUpgradeId): Pu
   // EXPLICITLY, never spread, so a future ProfileDoc field is a compile error
   // here rather than a silent aliasing regression.
   const doc: ProfileDoc = {
-    currency: { essenceBalance: profile.currency.essenceBalance - cost },
+    currency: { ...profile.currency, essenceBalance: profile.currency.essenceBalance - cost },
     metaUpgrades: {
       levels: { ...profile.metaUpgrades.levels, [upgradeId]: currentLevel + 1 },
     },
@@ -125,6 +126,7 @@ export function applyPurchase(profile: ProfileDoc, upgradeId: MetaUpgradeId): Pu
     statistics: { ...profile.statistics },
     progress: { stages: { ...profile.progress.stages } },
     achievements: { ...profile.achievements },
+    inventory: cloneInventory(profile.inventory),
     lastSettledRunId: profile.lastSettledRunId,
   };
 

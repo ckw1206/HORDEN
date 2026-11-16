@@ -66,12 +66,24 @@
  */
 
 import type { UiLocale } from "@/core/contracts";
-import { defaultCharacter, defaultProfile, defaultSettings } from "./defaults";
+import {
+  affixById,
+  baseItemById,
+  GEAR_AFFIX_ROLL_MIN,
+  GEAR_UPGRADE_MAX,
+  GOLD_BALANCE_MAX,
+  MATERIAL_STACK_MAX,
+} from "@/content/gear";
+import { CLASS_IDS, GEAR_RARITIES, GEAR_SLOTS, type GearRarity } from "@/content/keys";
+import { defaultCharacter, defaultInventory, defaultProfile, defaultSettings } from "./defaults";
+import { itemFitsSlot } from "./inventory";
 import type {
   AchievementsDoc,
   CharacterDoc,
   CurrencyDoc,
   Difficulty,
+  InventoryDoc,
+  ItemRecord,
   MetaUpgradeId,
   MetaUpgradesDoc,
   ProfileDoc,
@@ -127,7 +139,9 @@ export type SaveRepairAction =
   /** The starter re-added — "starter is never revocable, R-15.7" (§5.4, `12-save.md`). */
   | "starter-restored"
   /** A derived counter recomputed from its authority (§5.4 rows/; §2.5 fixes the direction). */
-  | "derived-recomputed";
+  | "derived-recomputed"
+  /** An item whose base or affix id the running content does not know, moved to `inventory.quarantined` (§16.3). */
+  | "entry-quarantined";
 
 /** One applied repair: field path + action + before/after (§7.5 diagnostics spirit, `12-save.md`). */
 export interface SaveRepair {
@@ -372,7 +386,7 @@ function rejectWholeRecord(label: string, raw: unknown): SaveValidationOutcome<n
  * D1 — currency (§2.1, 12-save.md)                              *
  * ------------------------------------------------------------------ */
 
-const CURRENCY_DECLARED = ["essenceBalance"] as const;
+const CURRENCY_DECLARED = ["essenceBalance", "goldBalance"] as const;
 
 function buildCurrencyDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): CurrencyDoc {
   const defaults = defaultProfile().currency; // §7.2 — the constructor owns the default.
@@ -389,7 +403,23 @@ function buildCurrencyDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
     },
     repairs,
   );
-  const entries: [string, unknown][] = [["essenceBalance", essenceBalance]];
+  const goldBalance = repairNumericField(
+    "currency",
+    raw,
+    "goldBalance",
+    {
+      int: true,
+      min: 0,
+      max: GOLD_BALANCE_MAX,
+      default: defaults.goldBalance,
+      rule: "12-save.md §16.1 (R-23.17)",
+    },
+    repairs,
+  );
+  const entries: [string, unknown][] = [
+    ["essenceBalance", essenceBalance],
+    ["goldBalance", goldBalance],
+  ];
   collectUnknownKeys(raw, CURRENCY_DECLARED, entries);
   return Object.fromEntries(entries) as unknown as CurrencyDoc;
 }
@@ -408,6 +438,333 @@ export function validateCurrencyDoc(raw: unknown): SaveValidationOutcome<Currenc
       return defaultProfile().currency;
     }
     return buildCurrencyDoc(raw, repairs);
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * D9 — inventory (§16.1, §16.3, 12-save.md; R-23.1–R-23.8)            *
+ * ------------------------------------------------------------------ */
+
+const INVENTORY_DECLARED = [
+  "nextItemUid",
+  "items",
+  "equipped",
+  "materials",
+  "quarantined",
+] as const;
+const ITEM_DECLARED = [
+  "uid",
+  "baseId",
+  "rarity",
+  "upgradeLevel",
+  "affixes",
+  "spent",
+  "rerolls",
+] as const;
+const AFFIX_DECLARED = ["affixId", "q"] as const;
+const SPENT_DECLARED = ["ember_shard", "aether_core", "gold"] as const;
+const MATERIAL_KEYS = ["ember_shard", "aether_core"] as const;
+const INVENTORY_RULE = "12-save.md §16.3";
+
+/** An int ≥ 0 with no declared ceiling (the safe-integer ceiling still applies). */
+function openCount(rule: string): NumericFieldRule {
+  return { int: true, min: 0, max: Number.POSITIVE_INFINITY, default: 0, rule };
+}
+
+/** An item entry outside the declared grammar has no honest per-field repair: it is removed and logged (§7.3). */
+function dropEntry(path: string, from: unknown, why: string, repairs: SaveRepair[]): null {
+  repairs.push({
+    path,
+    action: "entry-dropped",
+    rule: `${INVENTORY_RULE}; ${why}`,
+    from,
+    to: undefined,
+  });
+  return null;
+}
+
+/**
+ * One `ItemRecord` out of raw data: structure first (so a dropped item logs one repair and no
+ * stray field repairs), then the numeric clamps of R-23.5, R-23.6 and R-23.20. Content ids are
+ * NOT checked here.
+ */
+function buildItemRecord(raw: unknown, path: string, repairs: SaveRepair[]): ItemRecord | null {
+  if (!isRecord(raw)) return dropEntry(path, raw, "an item is an object", repairs);
+  const uid = raw["uid"];
+  if (typeof uid !== "number" || !Number.isSafeInteger(uid) || uid < 1) {
+    return dropEntry(path, raw, "uid is an int ≥ 1", repairs);
+  }
+  if (typeof raw["baseId"] !== "string") return dropEntry(path, raw, "baseId is a string", repairs);
+  const rarity = raw["rarity"];
+  if (typeof rarity !== "string" || !GEAR_RARITIES.includes(rarity as GearRarity)) {
+    return dropEntry(path, raw, "rarity is one of R-23.2's four", repairs);
+  }
+  const affixesRaw = raw["affixes"];
+  if (
+    !Array.isArray(affixesRaw) ||
+    !affixesRaw.every((a) => isRecord(a) && typeof a["affixId"] === "string")
+  ) {
+    return dropEntry(path, raw, "affixes is a list of { affixId, q }", repairs);
+  }
+
+  const affixes = (affixesRaw as Record<string, unknown>[]).map((a, i) => {
+    const q = repairNumericField(
+      `${path}.affixes[${i}]`,
+      a,
+      "q",
+      {
+        int: false,
+        min: GEAR_AFFIX_ROLL_MIN,
+        max: 1,
+        default: GEAR_AFFIX_ROLL_MIN,
+        rule: "R-23.5",
+      },
+      repairs,
+    );
+    const entries: [string, unknown][] = [
+      ["affixId", a["affixId"]],
+      ["q", q],
+    ];
+    collectUnknownKeys(a, AFFIX_DECLARED, entries);
+    return Object.fromEntries(entries) as { affixId: string; q: number };
+  });
+
+  const upgradeLevel = repairNumericField(
+    path,
+    raw,
+    "upgradeLevel",
+    { int: true, min: 0, max: GEAR_UPGRADE_MAX[rarity as GearRarity], default: 0, rule: "R-23.6" },
+    repairs,
+  );
+  const rerolls = repairNumericField(`${path}`, raw, "rerolls", openCount("R-23.20"), repairs);
+
+  let spent: Record<string, unknown>;
+  const spentRaw = raw["spent"];
+  if (isRecord(spentRaw)) {
+    const entries: [string, unknown][] = SPENT_DECLARED.map((key) => [
+      key,
+      repairNumericField(`${path}.spent`, spentRaw, key, openCount("R-23.7"), repairs),
+    ]);
+    collectUnknownKeys(spentRaw, SPENT_DECLARED, entries);
+    spent = Object.fromEntries(entries);
+  } else {
+    repairs.push({
+      path: `${path}.spent`,
+      action: "missing-domain-default",
+      rule: `12-save.md §7.4; R-23.7`,
+      from: spentRaw,
+      to: { ember_shard: 0, aether_core: 0, gold: 0 },
+    });
+    spent = { ember_shard: 0, aether_core: 0, gold: 0 };
+  }
+
+  const entries: [string, unknown][] = [
+    ["uid", uid],
+    ["baseId", raw["baseId"]],
+    ["rarity", rarity],
+    ["upgradeLevel", upgradeLevel],
+    ["affixes", affixes],
+    ["spent", spent],
+    ["rerolls", rerolls],
+  ];
+  collectUnknownKeys(raw, ITEM_DECLARED, entries);
+  return Object.fromEntries(entries) as unknown as ItemRecord;
+}
+
+/** Whether the running content knows an item's base and every affix (§16.3's first bullet). */
+function itemIdsResolve(item: ItemRecord): boolean {
+  return (
+    baseItemById(item.baseId) !== undefined &&
+    item.affixes.every((affix) => affixById(affix.affixId) !== undefined)
+  );
+}
+
+function buildInventoryDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): InventoryDoc {
+  // — items and the quarantine list —
+  const itemsRaw = raw["items"];
+  const quarantinedRaw = raw["quarantined"];
+  const listOf = (value: unknown, key: string): unknown[] => {
+    if (Array.isArray(value)) return value;
+    repairs.push({
+      path: `inventory.${key}`,
+      action: hasOwn(raw, key) ? "out-of-grammar-defaulted" : "missing-field-default",
+      rule: `12-save.md §7.4; ${INVENTORY_RULE}`,
+      from: value,
+      to: [],
+    });
+    return [];
+  };
+  const seenUids: number[] = [];
+  const claim = (item: ItemRecord, path: string): boolean => {
+    if (seenUids.includes(item.uid)) {
+      dropEntry(path, item, "uids are unique across items and quarantined", repairs);
+      return false;
+    }
+    seenUids.push(item.uid);
+    return true;
+  };
+
+  const items: ItemRecord[] = [];
+  const quarantined: ItemRecord[] = [];
+  listOf(quarantinedRaw, "quarantined").forEach((entry, i) => {
+    const path = `inventory.quarantined[${i}]`;
+    const item = buildItemRecord(entry, path, repairs);
+    if (item !== null && claim(item, path)) quarantined.push(item);
+  });
+  const newlyQuarantined: ItemRecord[] = [];
+  listOf(itemsRaw, "items").forEach((entry, i) => {
+    const path = `inventory.items[${i}]`;
+    const item = buildItemRecord(entry, path, repairs);
+    if (item === null || !claim(item, path)) return;
+    if (itemIdsResolve(item)) {
+      items.push(item);
+    } else {
+      repairs.push({
+        path,
+        action: "entry-quarantined",
+        rule: `${INVENTORY_RULE} (content removal never deletes an item silently)`,
+        from: item.baseId,
+        to: "inventory.quarantined",
+      });
+      newlyQuarantined.push(item);
+    }
+  });
+  if (items.some((item, i) => i > 0 && (items[i - 1] as ItemRecord).uid > item.uid)) {
+    items.sort((a, b) => a.uid - b.uid);
+    repairs.push({
+      path: "inventory.items",
+      action: "sorted-deduped",
+      rule: "12-save.md §16.1 (sorted by uid)",
+      from: "unsorted",
+      to: "sorted",
+    });
+  }
+  newlyQuarantined.sort((a, b) => a.uid - b.uid);
+  quarantined.push(...newlyQuarantined);
+
+  // — nextItemUid: monotone, so past every uid ever held —
+  const nextRaw = repairNumericField(
+    "inventory",
+    raw,
+    "nextItemUid",
+    {
+      int: true,
+      min: 1,
+      max: Number.MAX_SAFE_INTEGER,
+      default: 1,
+      rule: "12-save.md §16.1",
+    },
+    repairs,
+  );
+  const highestUid = seenUids.reduce((max, uid) => (uid > max ? uid : max), 0);
+  let nextItemUid = nextRaw;
+  if (nextItemUid <= highestUid) {
+    nextItemUid = highestUid + 1;
+    repairs.push({
+      path: "inventory.nextItemUid",
+      action: "derived-recomputed",
+      rule: "12-save.md §16.1 (monotone: a uid is never reused)",
+      from: nextRaw,
+      to: nextItemUid,
+    });
+  }
+
+  // — equipped: R-23.1 —
+  const equippedRaw = raw["equipped"];
+  const equippedIn = isRecord(equippedRaw) ? equippedRaw : {};
+  if (!isRecord(equippedRaw)) {
+    repairs.push({
+      path: "inventory.equipped",
+      action: hasOwn(raw, "equipped") ? "out-of-grammar-defaulted" : "missing-field-default",
+      rule: `12-save.md §7.4; ${INVENTORY_RULE}`,
+      from: equippedRaw,
+      to: defaultInventory().equipped,
+    });
+  }
+  const equippedUids: number[] = [];
+  const equippedEntries: [string, unknown][] = CLASS_IDS.map((classId) => {
+    const setRaw = isRecord(equippedIn[classId])
+      ? (equippedIn[classId] as Record<string, unknown>)
+      : {};
+    const setEntries: [string, unknown][] = [];
+    for (const slot of GEAR_SLOTS) {
+      if (!hasOwn(setRaw, slot)) continue;
+      const uid = setRaw[slot];
+      const item = items.find((candidate) => candidate.uid === uid);
+      if (
+        item !== undefined &&
+        itemFitsSlot(item, classId, slot) &&
+        !equippedUids.includes(item.uid)
+      ) {
+        equippedUids.push(item.uid);
+        setEntries.push([slot, item.uid]);
+      } else {
+        repairs.push({
+          path: `inventory.equipped.${classId}.${slot}`,
+          action: "entry-dropped",
+          rule: `${INVENTORY_RULE} (an uid that names no item, a wrong-class or wrong-slot item, or an item already equipped is unequipped)`,
+          from: uid,
+          to: undefined,
+        });
+      }
+    }
+    collectUnknownKeys(setRaw, GEAR_SLOTS, setEntries);
+    return [classId, Object.fromEntries(setEntries)];
+  });
+  collectUnknownKeys(equippedIn, CLASS_IDS, equippedEntries);
+
+  // — materials: R-23.8 —
+  const materialsRaw = raw["materials"];
+  let materials: Record<string, unknown>;
+  if (isRecord(materialsRaw)) {
+    const entries: [string, unknown][] = MATERIAL_KEYS.map((key) => [
+      key,
+      repairNumericField(
+        "inventory.materials",
+        materialsRaw,
+        key,
+        { int: true, min: 0, max: MATERIAL_STACK_MAX, default: 0, rule: "R-23.8" },
+        repairs,
+      ),
+    ]);
+    collectUnknownKeys(materialsRaw, MATERIAL_KEYS, entries);
+    materials = Object.fromEntries(entries);
+  } else {
+    materials = defaultInventory().materials;
+    repairs.push({
+      path: "inventory.materials",
+      action: hasOwn(raw, "materials") ? "missing-domain-default" : "missing-field-default",
+      rule: `12-save.md §7.4; R-23.8`,
+      from: materialsRaw,
+      to: materials,
+    });
+  }
+
+  const entries: [string, unknown][] = [
+    ["nextItemUid", nextItemUid],
+    ["items", items],
+    ["equipped", Object.fromEntries(equippedEntries)],
+    ["materials", materials],
+    ["quarantined", quarantined],
+  ];
+  collectUnknownKeys(raw, INVENTORY_DECLARED, entries);
+  return Object.fromEntries(entries) as unknown as InventoryDoc;
+}
+
+/** D9 validator (sub-domain): missing/wrong-typed domain → default (§7.4). */
+export function validateInventoryDoc(raw: unknown): SaveValidationOutcome<InventoryDoc> {
+  return guard("inventory", (repairs) => {
+    if (!isRecord(raw)) {
+      repairs.push({
+        path: "inventory",
+        action: "missing-domain-default",
+        rule: "12-save.md §7.4",
+        from: raw,
+        to: defaultInventory(),
+      });
+      return defaultInventory();
+    }
+    return buildInventoryDoc(raw, repairs);
   });
 }
 
@@ -1035,6 +1392,7 @@ export const PROFILE_DOMAINS_DECLARED: Record<
   statistics: STATISTICS_DECLARED,
   progress: PROGRESS_DECLARED,
   achievements: ACHIEVEMENTS_DECLARED,
+  inventory: INVENTORY_DECLARED,
 };
 
 /** The declared NON-domain leaves of the profile payload — the idempotency key (§5.1). */
@@ -1180,6 +1538,14 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       repairs,
     );
 
+    const inventory = domainOr(
+      raw["inventory"],
+      "inventory",
+      profileDefaults.inventory,
+      buildInventoryDoc,
+      repairs,
+    );
+
     const lastSettledRunId = repairNumericField(
       "profile",
       raw,
@@ -1205,6 +1571,7 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       statistics,
       progress,
       achievements,
+      inventory,
       lastSettledRunId,
     };
     const entries: [string, unknown][] = PROFILE_DECLARED.map((key) => [key, built[key]]);

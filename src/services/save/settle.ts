@@ -91,9 +91,11 @@
  * `GameEvent` for lane D is `core/events`' owner's call, not this layer's.
  */
 
+import type { RunLootLedger } from "@/core/contracts";
 import type { GameEvent } from "@/core/events";
 import { MAP_DEF } from "@/content/maps/verdant_wilds";
 import type { RunResult } from "@/sim";
+import { cloneInventory, creditLoot, type LootCreditReport } from "./inventory";
 import { mergeUnlocks } from "./unlocks";
 import { foldStatistics } from "./stats";
 import type { ProfileDoc, ProgressDoc, StageId } from "./types";
@@ -119,7 +121,15 @@ export const LANE_D_NO_TICK = -1;
 export interface SettleOutcome {
   doc: ProfileDoc;
   event: GameEvent<"RunResultCommitted"> | null;
+  /** What the loot credit did (R-23.14), for the results screen; `null` for a duplicate or a payload with no `loot`. */
+  loot: LootCreditReport | null;
 }
+
+/**
+ * A run result as the settle reads it: `RunResult` plus the optional loot ledger (R-23.14) the
+ * sim fills. A payload without `loot` (a lab or fixture) credits nothing.
+ */
+export type SettleInput = RunResult & { readonly loot?: RunLootLedger };
 
 /**
  * The D5 half of the settle: `stages` carried forward, plus the completion
@@ -150,7 +160,8 @@ function stagesAfterSettlement(
  * (`12-save.md`), and run seeds are non-zero by §11.1, so a fresh
  * profile can never false-positive the guard for a legal payload.
  *
- * First settle: D1 balance += `essenceEarned` (05 §8.2, R-15.4), D3 =
+ * First settle: D1 balance += `essenceEarned` (05 §8.2, R-15.4), the run's loot ledger credited
+ * to D1 gold and D9 (R-23.14, R-23.8, R-23.17; `inventory.ts`), D3 =
  * `mergeUnlocks` of `unlocksEarned` (sorted/unique/starter in
  * `unlocks.ts`), D5 = `stagesAfterSettlement` (the Classic-victory completion,
  * §2.5/§2.8), D4 = `foldStatistics` reading the post-settle D3 and
@@ -164,10 +175,10 @@ function stagesAfterSettlement(
  * between input and output; the input is never mutated (purity asserted by
  * `tests/save/meta/settle.test.ts`).
  */
-export function applySettle(profile: ProfileDoc, result: RunResult): SettleOutcome {
+export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOutcome {
   // §11.1 — guarded BEFORE it mutates; the id alone keys the no-op.
   if (result.runSeed === profile.lastSettledRunId) {
-    return { doc: profile, event: null };
+    return { doc: profile, event: null, loot: null };
   }
 
   // Step 3 (05): D1 essence delta. R-15.4 (01) — the whole earned
@@ -187,15 +198,21 @@ export function applySettle(profile: ProfileDoc, result: RunResult): SettleOutco
   // read the post-settle D3/D5 (citations in stats.ts).
   const statistics = foldStatistics(profile.statistics, result, ownedCreatureIds, stages);
 
-  const doc: ProfileDoc = {
-    currency: { essenceBalance: newBalance },
+  const folded: ProfileDoc = {
+    currency: { ...profile.currency, essenceBalance: newBalance },
     metaUpgrades: { levels: { ...profile.metaUpgrades.levels } },
     unlocks: { ownedCreatureIds },
     statistics,
     progress: { stages },
     achievements: { ...profile.achievements },
+    inventory: cloneInventory(profile.inventory),
     lastSettledRunId: result.runSeed,
   };
+
+  // R-23.14: the run's loot rides the same transaction and the same account lane as Essence, on
+  // every outcome (the fold above does not branch on `outcome`).
+  const credit = result.loot === undefined ? null : creditLoot(folded, result.loot);
+  const doc = credit === null ? folded : credit.doc;
 
   // Step 7's VALUE (05), emitted by the service only after the commit.
   // runId == runSeed (05). tick: the no-tick sentinel — header.
@@ -207,5 +224,5 @@ export function applySettle(profile: ProfileDoc, result: RunResult): SettleOutco
     newBalance,
   };
 
-  return { doc, event };
+  return { doc, event, loot: credit === null ? null : credit.report };
 }

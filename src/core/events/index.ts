@@ -34,6 +34,12 @@ export interface ChoiceCandidate {
   drawnIndex: number;
 }
 
+/** `R-23.12` — what a loot pickup holds (`02` §8.2). */
+export type LootKind = "gear" | "ember_shard" | "aether_core" | "gold";
+
+/** `R-23.2` — the gear rarity tiers, as the events name them. */
+export type GearRarity = "common" | "rare" | "epic" | "ultimate";
+
 /**
  * Every event in the catalogue (`02` §8.2). Appending a member here plus a
  * payload interface plus a `02` §8.2 row is the only way to add an event.
@@ -91,6 +97,10 @@ export type EventKind =
   | "RoundEventEnded"
   | "RoundCleared"
   | "RoundChoiceOffered"
+  // Loot (`02` §8.2, R-23.12, R-23.14, R-23.19)
+  | "LootDropped"
+  | "LootCollected"
+  | "GoldMerged"
   // Durable outcomes (lane D)
   | "RunResultCommitted"
   | "MetaUpgradePurchased"
@@ -185,6 +195,17 @@ export interface EventPayload {
   RoundEventEnded: { eventId: string };
   RoundCleared: { roundIndex: number };
   RoundChoiceOffered: { roundIndex: number; candidates: ChoiceCandidate[] };
+  // Loot (lane S, R-23.12, R-23.14, R-23.19)
+  LootDropped: {
+    lootIndex: number;
+    lootKind: LootKind;
+    rarity: GearRarity | null;
+    amount: number;
+    x: number;
+    z: number;
+  };
+  LootCollected: { lootIndex: number };
+  GoldMerged: { lootIndex: number; amount: number };
   // Durable outcomes (lane D, §8.1.1) — no tick
   RunResultCommitted: { runId: number; essenceAdded: number; newBalance: number };
   MetaUpgradePurchased: {

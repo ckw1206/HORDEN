@@ -4,18 +4,15 @@
  * place steps are listed)"; "adding a version = one new file + one line here"). "Where migrations live: services/save/migrations/, one file per
  * step … Nothing outside services/save may import a migration" (§6.3).
  *
- * `SAVE_VERSION = "1.1"` lives here: the build's current save version sits with the chain it gates
- * (§6.4's "the build's `SAVE_VERSION`", `12-save.md`). It is the save's
- * own number line — never a content `schemaVersion`, never interchangeable
- * (S6.1.2–S6.1.3, `12-save.md`).
+ * `SAVE_VERSION = "1.2"` lives here: the build's current save version sits with the chains it gates
+ * (§6.4's "the build's `SAVE_VERSION`", `12-save.md`). It is the save's own number line — never
+ * a content `schemaVersion`, never interchangeable (S6.1.2–S6.1.3, `12-save.md`).
  *
- * The chain ships EXACTLY ONE step (§6.3 sketch, `12-save.md`):
- * D8's introduction did NOT bump `saveVersion` and authored no step (S6.7 —
- * "`saveVersion` does NOT bump for D8, and `SAVE_VERSION` stays where it is",
- * `12-save.md`; "an existing v-current record … runs zero steps",
- * `12-save.md`/§6.8). A step that transforms nothing "is not a
- * step", and a fabricated version would have no honest §13.3
- * fixture ("a literal record as that version actually wrote it").
+ * Three chains, one per record kind (`12-save.md` §16.2, D-475): `PROFILE_CHAIN`,
+ * `SETTINGS_CHAIN` and `CHARACTER_CHAIN`. Every version bump ships one step per kind, so a bump
+ * that changes only the profile still carries the other two kinds across it. The settings and
+ * character chains start at `"1.1"`, the oldest version a shipped build wrote for them; an
+ * older record of those kinds is a chain gap (F5).
  *
  * Forward-only, per §6.4 + §7.1 step 3 (`12-save.md`): a record NEWER
  * than the build is refused, not migrated (§7.3 F4) — **the refusal
@@ -27,16 +24,19 @@
 
 import type { SaveEnvelope, SaveVersion } from "../types";
 import { migrate_1_0_to_1_1, type MigrationStep } from "./step-1_0_to_1_1";
+import { migrate_1_1_to_1_2 } from "./step-1_1_to_1_2";
+import { migrate_character_1_1_to_1_2, migrate_settings_1_1_to_1_2 } from "./identity-1_1_to_1_2";
 
 export type { MigrationStep };
-export { migrate_1_0_to_1_1 };
+export {
+  migrate_1_0_to_1_1,
+  migrate_1_1_to_1_2,
+  migrate_character_1_1_to_1_2,
+  migrate_settings_1_1_to_1_2,
+};
 
-/**
- * The build's current save version (§4 `saveVersion`; S6.1 format
- * `12-save.md`). Unchanged by D8 per S6.7
- * (`12-save.md`).
- */
-export const SAVE_VERSION: SaveVersion = "1.1";
+/** The build's current save version (§4 `saveVersion`; S6.1 format `12-save.md`; §16.2). */
+export const SAVE_VERSION: SaveVersion = "1.2";
 
 /** One chain entry — the §6.3 sketch shape `{ from, to, step }` (`12-save.md`). */
 export interface MigrationChainEntry {
@@ -46,11 +46,23 @@ export interface MigrationChainEntry {
 }
 
 /**
- * The ordered chain (`12-save.md`). One-version-per-step (§6.3.4), listed exactly once. Extending it: a new step file plus
- * one entry here.
+ * The profile chain (`12-save.md` §6.3, §16.2). One version per step (§6.3.4), listed exactly
+ * once. Extending it: a new step file plus one entry here, and one entry in each of the other
+ * two chains.
  */
-export const CHAIN: readonly MigrationChainEntry[] = [
+export const PROFILE_CHAIN: readonly MigrationChainEntry[] = [
   { from: "1.0", to: "1.1", step: migrate_1_0_to_1_1 },
+  { from: "1.1", to: "1.2", step: migrate_1_1_to_1_2 },
+];
+
+/** The settings chain (§16.2): starts at `"1.1"`; every later boundary is an identity step. */
+export const SETTINGS_CHAIN: readonly MigrationChainEntry[] = [
+  { from: "1.1", to: "1.2", step: migrate_settings_1_1_to_1_2 },
+];
+
+/** The character chain (§16.2): starts at `"1.1"`; every later boundary is an identity step. */
+export const CHARACTER_CHAIN: readonly MigrationChainEntry[] = [
+  { from: "1.1", to: "1.2", step: migrate_character_1_1_to_1_2 },
 ];
 
 /* ------------------------------------------------------------------ *
@@ -125,15 +137,19 @@ export type MigrationPlan =
   | { readonly ok: false; readonly reason: "invalid-version"; readonly value: string };
 
 /**
- * Plan the chain walk from `from` (a record's `saveVersion`) to `to` (the
- * build's, normally `SAVE_VERSION`). Steps are returned in execution order;
+ * Plan the walk over `chain` (one record kind's, §16.2) from `from` (a record's
+ * `saveVersion`) to `to` (the build's, normally `SAVE_VERSION`). Steps are returned in execution order;
  * running them end to end moves the record current (§6.3.4: "a multi-version
  * upgrade is the chain run end to end", `12-save.md`). A visited set
  * makes the walk terminate even against a malformed chain entry; an entry
  * that would land numerically above the target is reported as a gap, not
  * run past.
  */
-export function planSteps(from: string, to: string): MigrationPlan {
+export function planSteps(
+  from: string,
+  to: string,
+  chain: readonly MigrationChainEntry[],
+): MigrationPlan {
   const target = parseSaveVersion(to);
   if (target === null) return { ok: false, reason: "invalid-version", value: to };
   const source = parseSaveVersion(from);
@@ -149,7 +165,7 @@ export function planSteps(from: string, to: string): MigrationPlan {
   const visited = new Set<string>([from]);
   let current = from;
   while (compareSaveVersions(current, to) < 0) {
-    const entry = CHAIN.find((candidate) => candidate.from === current);
+    const entry = chain.find((candidate) => candidate.from === current);
     if (entry === undefined) {
       return { ok: false, reason: "chain-gap", from: current, buildVersion: to };
     }

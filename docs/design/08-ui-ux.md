@@ -691,6 +691,7 @@ Its layout is UI v2 §5.7: three windows (This run, Essence, Unlocked · Recap) 
 | Score | `score` (`R-1.13` `score` formula) | Classic vs Survival scores are not compared (they use different formulas, `R-1.13`) |
 | Essence earned | `essenceEarned`, plus `essenceBySource` | the ledger split (`R-15.4`) — kills, objectives, bosses, survival bonus |
 | Unlocks earned | `unlocksEarned` | the creature ids unlocked this run (`R-15.7`) |
+| Loot | `loot` | the run loot ledger (`R-23.14`): gold, items, material counts; the Loot panel of §16.4 |
 | Seed | `runSeed`, `mode`, `contentVersion` | shown for reproducibility (`R-16.8`) |
 
 ### 8.4 The reward / unlock reveal sequence

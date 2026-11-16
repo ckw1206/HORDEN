@@ -137,7 +137,7 @@ function distanceXZ(ax: number, az: number, bx: number, bz: number): number {
  * the same tick.
  */
 export function stepOrbMagnetAndPickup(
-  orb: OrbState,
+  orb: Pick<OrbState, "magnetState" | "x" | "z">,
   playerX: number,
   playerZ: number,
   pickupRadiusPct: number,

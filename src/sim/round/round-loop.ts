@@ -24,6 +24,7 @@ import type { RoundEventDef } from "@/content/keys";
 import { applyRoundBurst } from "../spawn";
 import { INTER_WAVE_PAUSE_TICKS } from "../stage";
 import type { Sim } from "../bootstrap";
+import { collectAllLoot, dropRoundClearLoot } from "../loot";
 import { drawRoundEvent } from "./event-draw";
 import { ROUND_EVENT_EFFECTS } from "./effects/registry";
 import type { RoundScratch } from "./effects/scratch";
@@ -74,6 +75,9 @@ function clearRound(sim: Sim, defs: readonly RoundEventDef[], scratch: RoundScra
   const { world } = sim;
   endEvent(sim, defs, scratch);
   sim.events.emit({ kind: "RoundCleared", tick: world.tick, roundIndex: world.round.roundIndex });
+  // R-23.12: every live pickup is collected first, then this round's own loot spawns (R-23.9).
+  collectAllLoot(world.loot, world.tick, sim.events);
+  dropRoundClearLoot(world, sim.events);
   if (roundChoiceDue(world.round.roundIndex)) world.round.pendingRoundChoice = true;
 }
 

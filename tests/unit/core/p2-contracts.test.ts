@@ -189,6 +189,7 @@ describe("08 §8.3: RunResultSummary is RunResult's results-screen fields, name 
       essenceBySource: true,
       essenceEarned: true,
       unlocksEarned: true,
+      loot: true,
     };
     const listed = [
       ...table.matchAll(

@@ -116,6 +116,7 @@ import {
   type SurvivalBossAdvance,
   type SurvivalCadenceState,
 } from "../spawn";
+import { collectAllLoot } from "../loot";
 import { bankEssence, forceLevelUp, progressionFor } from "../progression";
 import { idx as idxOf, type EntityHandle } from "@/core/ecs";
 import type { PlayerRow, PlayerStore } from "../combat";
@@ -498,6 +499,9 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   // region in R-13.1's order, which is the check that keeps R-1.10's
   // exactly-twice arithmetic provable.
   const outcome = transitionRegion(fsm, from, to);
+
+  // `R-23.12`: entering the portal collects every live loot pickup.
+  collectAllLoot(world.loot, world.tick, sim.events);
 
   // `R-13.5` steps 3 and 4: the old region's entities go and the player is placed.
   applyRegionEntry(sim, scratch, outcome.playerStart);

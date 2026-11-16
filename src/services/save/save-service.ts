@@ -61,10 +61,10 @@
  * names `charId` because `RunResult` carries none (`settle.ts`'s D8 note, `05`
  * Deferred Q-5.O).
  *
- * **Silences taken minimally (all escalated in the report):** settings/
- * character records get no migration chain (§10.1 says "its own
- * (usually empty) chain" — an empty chain turns any older record into §7.3
- * F5's "no step bridges the gap"); F4/F5 never overwrite `profile`
+ * **Silences taken minimally (all escalated in the report):** each record
+ * kind walks its own migration chain (§16.2; the settings and character chains
+ * start at `"1.1"`, so an older record of those kinds is §7.3 F5's "no step
+ * bridges the gap"); F4/F5 never overwrite `profile`
  * (§6.4 "byte-for-byte untouched"; the service STARTS "not-loaded" and
  * refuses every profile write until a load installs a result that READ the
  * record (or found it genuinely absent) — so a write issued before or during
@@ -92,9 +92,27 @@ import { canonicalPayload } from "./canonical";
 import { defaultCharacter, defaultProfile, defaultSettings } from "./defaults";
 import { constructEnvelope, parseEnvelope, type ParsedEnvelope } from "./envelope";
 import { fnv1a64Hex } from "./integrity";
-import { SAVE_VERSION, compareSaveVersions, planSteps, runChain } from "./migrations";
+import {
+  CHARACTER_CHAIN,
+  PROFILE_CHAIN,
+  SAVE_VERSION,
+  SETTINGS_CHAIN,
+  planSteps,
+  runChain,
+  type MigrationChainEntry,
+} from "./migrations";
 import { applyPurchase, type PurchaseResult } from "./meta";
-import { applySettle, LANE_D_NO_TICK } from "./settle";
+import {
+  unequippedItems,
+  equipItem,
+  rerollAffix,
+  salvageItem,
+  unequipSlot,
+  upgradeItem,
+  type CampResult,
+  type LootCreditReport,
+} from "./inventory";
+import { applySettle, LANE_D_NO_TICK, type SettleInput } from "./settle";
 import {
   BACKUP_OF,
   SAVE_LOCAL_KEY,
@@ -182,6 +200,8 @@ export type SettleResult =
       readonly runId: number;
       readonly essenceAdded: number;
       readonly newBalance: number;
+      /** What the run's loot credit did (R-23.14); absent when the payload carried no `loot`. */
+      readonly loot?: LootCreditReport;
     }
   | { readonly alreadySettled: true };
 
@@ -431,8 +451,8 @@ interface AttemptOptions {
     payload: Record<string, unknown>;
     dropped: readonly string[];
   };
-  /** Run the migration chain (profile only); absent = empty chain (settings/character, §10.1). */
-  chain?: boolean;
+  /** The record kind's migration chain (§16.2): every kind walks its own. */
+  chain: readonly MigrationChainEntry[];
 }
 
 /**
@@ -481,81 +501,50 @@ function attemptRecord<T>(raw: string, options: AttemptOptions): Attempt<T> {
   let envelopeOut: ParsedEnvelope<unknown> = envelope;
   let migratedFrom: string | null = null;
 
-  if (options.chain) {
-    const plan = planSteps(envelope.saveVersion, SAVE_VERSION);
-    if (!plan.ok) {
-      if (plan.reason === "newer-than-build") {
-        return {
-          ok: false,
-          fail: "newer",
-          detail: `record ${plan.saveVersion} > build ${plan.buildVersion}`,
-          saveVersion: plan.saveVersion,
-        };
-      }
-      if (plan.reason === "chain-gap") {
-        return {
-          ok: false,
-          fail: "chain-gap",
-          detail: `no step bridges ${plan.from} → ${plan.buildVersion}`,
-        };
-      }
-      return {
-        ok: false,
-        fail: "decode",
-        detail: `unparseable saveVersion ${JSON.stringify(plan.value)}`,
-      };
-    }
-    if (plan.steps.length > 0) {
-      try {
-        // runChain returns ok for an ok-plan (a failure arm can only restate
-        // the plan's failure, excluded above) and deliberately PROPAGATES a
-        // step throw — catching and routing it to F5 is this loader's §6.4
-        // duty (`migrations/index.ts` runChain header).
-        const run = runChain(envelope as SaveEnvelope<unknown>, plan);
-        if (!run.ok) {
-          // Unreachable for an ok-plan (runChain's failure arms restate the
-          // plan's failure, excluded above) — kept for the total-function
-          // contract rather than cast away.
-          return { ok: false, fail: "chain-gap", detail: `chain refused mid-walk: ${run.reason}` };
-        }
-        migratedFrom = envelope.saveVersion;
-        envelopeOut = run.envelope as unknown as ParsedEnvelope<unknown>;
-        payload = run.envelope.payload;
-      } catch (error) {
-        return {
-          ok: false,
-          fail: "step-threw",
-          detail: error instanceof Error ? error.message : String(error),
-        };
-      }
-    }
-  } else {
-    // Empty chain (settings/character): version must be EQUAL; older is
-    // §7.3 F5's "no step bridges the gap" — escalated silence,
-    // module header. `compareSaveVersions` throws on malformed → decode.
-    let cmp: number;
-    try {
-      cmp = compareSaveVersions(envelope.saveVersion, SAVE_VERSION);
-    } catch {
-      return {
-        ok: false,
-        fail: "decode",
-        detail: `unparseable saveVersion ${JSON.stringify(envelope.saveVersion)}`,
-      };
-    }
-    if (cmp > 0) {
+  const plan = planSteps(envelope.saveVersion, SAVE_VERSION, options.chain);
+  if (!plan.ok) {
+    if (plan.reason === "newer-than-build") {
       return {
         ok: false,
         fail: "newer",
-        detail: `record ${envelope.saveVersion} > build ${SAVE_VERSION}`,
-        saveVersion: envelope.saveVersion,
+        detail: `record ${plan.saveVersion} > build ${plan.buildVersion}`,
+        saveVersion: plan.saveVersion,
       };
     }
-    if (cmp < 0) {
+    if (plan.reason === "chain-gap") {
       return {
         ok: false,
         fail: "chain-gap",
-        detail: `no chain bridges ${envelope.saveVersion} → ${SAVE_VERSION}`,
+        detail: `no step bridges ${plan.from} → ${plan.buildVersion}`,
+      };
+    }
+    return {
+      ok: false,
+      fail: "decode",
+      detail: `unparseable saveVersion ${JSON.stringify(plan.value)}`,
+    };
+  }
+  if (plan.steps.length > 0) {
+    try {
+      // runChain returns ok for an ok-plan (a failure arm can only restate
+      // the plan's failure, excluded above) and deliberately PROPAGATES a
+      // step throw — catching and routing it to F5 is this loader's §6.4
+      // duty (`migrations/index.ts` runChain header).
+      const run = runChain(envelope as SaveEnvelope<unknown>, plan);
+      if (!run.ok) {
+        // Unreachable for an ok-plan (runChain's failure arms restate the
+        // plan's failure, excluded above) — kept for the total-function
+        // contract rather than cast away.
+        return { ok: false, fail: "chain-gap", detail: `chain refused mid-walk: ${run.reason}` };
+      }
+      migratedFrom = envelope.saveVersion;
+      envelopeOut = run.envelope as unknown as ParsedEnvelope<unknown>;
+      payload = run.envelope.payload;
+    } catch (error) {
+      return {
+        ok: false,
+        fail: "step-threw",
+        detail: error instanceof Error ? error.message : String(error),
       };
     }
   }
@@ -969,7 +958,7 @@ export class SaveService implements SaveBoundary {
    * {@link settleCharacterRank} with the creature id the caller started the
    * run with. The tier inside that record stays as read (module header).
    */
-  async settleRun(result: RunResult): Promise<SettleResult> {
+  async settleRun(result: SettleInput): Promise<SettleResult> {
     // Read-modify-write WITHOUT an interleaved await: the cache is read
     // synchronously here and written synchronously below, so a synchronous
     // burst of settles chains its folds through the cache (three bankings,
@@ -1006,6 +995,7 @@ export class SaveService implements SaveBoundary {
       runId: committedEvent.runId,
       essenceAdded: committedEvent.essenceAdded,
       newBalance: committedEvent.newBalance,
+      ...(settled.loot === null ? {} : { loot: settled.loot }),
     };
   }
 
@@ -1038,6 +1028,49 @@ export class SaveService implements SaveBoundary {
     await this.requestWrite("profile");
     this.notifyProfileChange();
     return result;
+  }
+
+  /* ================= camp operations (§16.4): equip, upgrade, reroll, salvage ================= */
+
+  /**
+   * One camp operation as one atomic profile write (§16.4, §8.3), through the same
+   * read-modify-write contract and queue as {@link purchase}: a refusal changes and writes
+   * nothing; an `ok` result replaces the cached document and rides one profile transaction.
+   * No lane-D event is emitted (§16.4 names none).
+   */
+  private async applyCampOp<T extends CampResult>(op: (base: ProfileDoc) => T): Promise<T> {
+    if (this.profile === null) await this.load();
+    const result = op(this.profile as ProfileDoc);
+    if (!result.ok) return result;
+    this.profile = result.doc;
+    await this.requestWrite("profile");
+    this.notifyProfileChange();
+    return result;
+  }
+
+  /** R-23.1 — equip item `uid` for `classId`. */
+  equipItem(classId: string, uid: number): Promise<ReturnType<typeof equipItem>> {
+    return this.applyCampOp((base) => equipItem(base, classId, uid));
+  }
+
+  /** R-23.1 — empty a slot of `classId`'s equipped set. */
+  unequipSlot(classId: string, slot: GearSlot): Promise<ReturnType<typeof unequipSlot>> {
+    return this.applyCampOp((base) => unequipSlot(base, classId, slot));
+  }
+
+  /** R-23.6 — raise item `uid` one level. */
+  upgradeItem(uid: number): Promise<ReturnType<typeof upgradeItem>> {
+    return this.applyCampOp((base) => upgradeItem(base, uid));
+  }
+
+  /** R-23.20 — reroll affix `affixIndex` of item `uid`. */
+  rerollAffix(uid: number, affixIndex: number): Promise<ReturnType<typeof rerollAffix>> {
+    return this.applyCampOp((base) => rerollAffix(base, uid, affixIndex));
+  }
+
+  /** R-23.7 — salvage unequipped item `uid`. */
+  salvageItem(uid: number): Promise<ReturnType<typeof salvageItem>> {
+    return this.applyCampOp((base) => salvageItem(base, uid));
   }
 
   /** `SaveBoundary.saveProfile` (10 §11, "called ONLY by services/save") — real queue write, no extra policy. */
@@ -1497,18 +1530,18 @@ export class SaveService implements SaveBoundary {
 
   private profileAttemptOptions(): AttemptOptions {
     return {
-      chain: true,
+      chain: PROFILE_CHAIN,
       validate: (raw) => validateProfileDoc(raw),
       idPass: (payload) => this.profileIdPass(payload),
     };
   }
 
   private settingsAttemptOptions(): AttemptOptions {
-    return { validate: (raw) => validateSettingsDoc(raw) };
+    return { chain: SETTINGS_CHAIN, validate: (raw) => validateSettingsDoc(raw) };
   }
 
   private characterAttemptOptions(): AttemptOptions {
-    return { validate: (raw) => validateCharacterDoc(raw) };
+    return { chain: CHARACTER_CHAIN, validate: (raw) => validateCharacterDoc(raw) };
   }
 
   /**
@@ -2159,12 +2192,13 @@ function characterEqualsDefault(doc: CharacterDoc): boolean {
   return characterDocsEqual(doc, defaultCharacter());
 }
 
-/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step). */
+/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` and inventory `"1.0"` since the §16.2 step). */
 const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
-  currency: "1.0",
+  currency: "1.1",
   metaUpgrades: "1.0",
   unlocks: "1.1",
   statistics: "1.0",
   progress: "1.0",
   achievements: "1.0",
+  inventory: "1.0",
 };

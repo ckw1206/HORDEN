@@ -1,0 +1,266 @@
+/**
+ * `sim/loot/sources` — what each source drops (`R-23.9`, `R-23.18`): kill, boss and round
+ * clear. Every draw is from `STREAM_GEAR` (`R-23.13`). The sources take a structural
+ * {@link LootWorld} so this module imports nothing above `sim`'s leaves.
+ *
+ * Draw order within one source follows the order the rule table lists its columns, and each
+ * pickup draws its scatter angle (round-clear drops only, `R-23.12`) right after the draws
+ * that decide it.
+ */
+
+import type { EventSink } from "@/core/contracts";
+import type { ClassId, GearRarity } from "@/content/keys";
+import {
+  ELITE_GEAR_CHANCE,
+  ELITE_SHARDS,
+  FINAL_BOSS_CORES,
+  FINAL_BOSS_GEAR_COUNT,
+  GOLD_DIFFICULTY_MULT,
+  GOLD_ELITE,
+  GOLD_FINAL_BOSS,
+  GOLD_GUARDIAN,
+  GOLD_KILL_AMOUNT_HEAVY,
+  GOLD_KILL_AMOUNT_LIGHT,
+  GOLD_KILL_CHANCE,
+  GOLD_ROUND_BASE,
+  GOLD_ROUND_STEP,
+  GOLD_TREASURE_IMP,
+  GUARDIAN_CORES,
+  GUARDIAN_GEAR_COUNT,
+  LOOT_GEAR_CHANCE_MULT,
+  LOOT_QTY_MULT,
+  LOOT_SCATTER_RADIUS_M,
+  ROUND_CORE_CHANCE_BASE,
+  ROUND_CORE_CHANCE_MAX,
+  ROUND_CORE_CHANCE_STEP,
+  ROUND_GEAR_CHANCE,
+  ROUND_SHARDS_BASE,
+  ROUND_SHARDS_EVERY,
+} from "@/content/gear";
+import { acquireGear, announceGear, discardGear, spawnGold, spawnMaterial } from "./pickups";
+import { rollGearInto, type GearRng } from "./rolls";
+import type { LootState } from "./types";
+
+type Setting = "easy" | "normal" | "hard";
+
+/** What the sources read of the `World`; `World` satisfies it structurally. */
+export interface LootWorld {
+  readonly tick: number;
+  readonly loot: LootState;
+  readonly rng: { readonly STREAM_GEAR: GearRng };
+  readonly playerClass: { readonly classId: ClassId } | null;
+  readonly difficultySetting: Setting;
+  readonly round: { readonly roundIndex: number };
+  readonly progression: { readonly playerX: number; readonly playerZ: number };
+}
+
+type Emit = Pick<EventSink, "emit">;
+
+/** `R-23.18` — scale a gold amount by difficulty, floor, minimum 1. */
+function goldAmount(base: number, setting: Setting): number {
+  const scaled = Math.floor(base * GOLD_DIFFICULTY_MULT[setting]);
+  return scaled < 1 ? 1 : scaled;
+}
+
+/** `R-23.9` — scale a material quantity by difficulty, floored. */
+function quantity(base: number, setting: Setting): number {
+  return Math.floor(base * LOOT_QTY_MULT[setting]);
+}
+
+/** `R-23.9` — a gear chance after difficulty, clamped to 1. */
+function gearChance(base: number, setting: Setting): number {
+  const c = base * LOOT_GEAR_CHANCE_MULT[setting];
+  return c > 1 ? 1 : c;
+}
+
+/** Roll and spawn one item at (`x`,`z`); `scatter` offsets it around the player (`R-23.12`). */
+function dropGear(
+  world: LootWorld,
+  events: Emit,
+  x: number,
+  z: number,
+  scatter: boolean,
+  floor: GearRarity,
+): void {
+  const classId = world.playerClass?.classId;
+  if (classId === undefined) return;
+  const loot = world.loot;
+  const slot = acquireGear(loot, world.tick, events);
+  if (slot === null) return;
+  const rng = world.rng.STREAM_GEAR;
+  if (
+    !rollGearInto(
+      slot,
+      rng,
+      classId,
+      world.round.roundIndex,
+      world.difficultySetting,
+      floor,
+      loot.affixScratch,
+    )
+  ) {
+    discardGear(loot, slot);
+    return;
+  }
+  let px = x;
+  let pz = z;
+  if (scatter) {
+    const angle = 2 * Math.PI * rng.nextFloat();
+    px += LOOT_SCATTER_RADIUS_M * Math.cos(angle);
+    pz += LOOT_SCATTER_RADIUS_M * Math.sin(angle);
+  }
+  announceGear(loot, slot, px, pz, world.tick, events);
+}
+
+function dropMaterial(
+  world: LootWorld,
+  events: Emit,
+  kind: "ember_shard" | "aether_core",
+  qty: number,
+  x: number,
+  z: number,
+  scatter: boolean,
+): void {
+  if (qty <= 0) return;
+  let px = x;
+  let pz = z;
+  if (scatter) {
+    const angle = 2 * Math.PI * world.rng.STREAM_GEAR.nextFloat();
+    px += LOOT_SCATTER_RADIUS_M * Math.cos(angle);
+    pz += LOOT_SCATTER_RADIUS_M * Math.sin(angle);
+  }
+  spawnMaterial(world.loot, kind, qty, px, pz, world.tick, events);
+}
+
+function dropGold(
+  world: LootWorld,
+  events: Emit,
+  amount: number,
+  x: number,
+  z: number,
+  scatter: boolean,
+): void {
+  let px = x;
+  let pz = z;
+  if (scatter) {
+    const angle = 2 * Math.PI * world.rng.STREAM_GEAR.nextFloat();
+    px += LOOT_SCATTER_RADIUS_M * Math.cos(angle);
+    pz += LOOT_SCATTER_RADIUS_M * Math.sin(angle);
+  }
+  spawnGold(world.loot, amount, px, pz, world.tick, events);
+}
+
+/**
+ * `R-23.18`, `R-23.9` — an enemy death at (`x`,`z`). `tier` is the dying unit's tier row
+ * (`R-9.1`); `treasureImp` marks the Gilded Imp, which pays its fixed gold in place of the
+ * normal-death roll (`R-23.18`).
+ */
+export function dropKillLoot(
+  world: LootWorld,
+  events: Emit,
+  tier: string,
+  treasureImp: boolean,
+  x: number,
+  z: number,
+): void {
+  const setting = world.difficultySetting;
+  const rng = world.rng.STREAM_GEAR;
+  if (treasureImp) {
+    dropGold(world, events, goldAmount(GOLD_TREASURE_IMP, setting), x, z, false);
+    return;
+  }
+  switch (tier) {
+    case "basic":
+    case "fast":
+    case "tank":
+    case "ranged":
+    case "explosive":
+      if (rng.nextFloat() < GOLD_KILL_CHANCE) {
+        const base =
+          tier === "basic" || tier === "fast" ? GOLD_KILL_AMOUNT_LIGHT : GOLD_KILL_AMOUNT_HEAVY;
+        dropGold(world, events, goldAmount(base, setting), x, z, false);
+      }
+      return;
+    case "elite":
+      dropGold(world, events, goldAmount(GOLD_ELITE, setting), x, z, false);
+      if (rng.nextFloat() < gearChance(ELITE_GEAR_CHANCE, setting)) {
+        dropGear(world, events, x, z, false, "common");
+      }
+      dropMaterial(world, events, "ember_shard", quantity(ELITE_SHARDS, setting), x, z, false);
+      return;
+    default:
+      return;
+  }
+}
+
+/**
+ * `R-23.9`, `R-23.18` — a boss death at (`x`,`z`): `final` is the final boss, otherwise a
+ * Guardian or a Survival boss.
+ */
+export function dropBossLoot(
+  world: LootWorld,
+  events: Emit,
+  final: boolean,
+  x: number,
+  z: number,
+): void {
+  const setting = world.difficultySetting;
+  dropGold(
+    world,
+    events,
+    goldAmount(final ? GOLD_FINAL_BOSS : GOLD_GUARDIAN, setting),
+    x,
+    z,
+    false,
+  );
+  const count = final ? FINAL_BOSS_GEAR_COUNT : GUARDIAN_GEAR_COUNT;
+  const floor: GearRarity = final ? "epic" : "rare";
+  for (let i = 0; i < count; i += 1) dropGear(world, events, x, z, false, floor);
+  dropMaterial(
+    world,
+    events,
+    "aether_core",
+    quantity(final ? FINAL_BOSS_CORES : GUARDIAN_CORES, setting),
+    x,
+    z,
+    false,
+  );
+}
+
+/**
+ * `R-23.18`, `R-23.9` — a round clear: gold first, then the gear roll, the shards and the
+ * core roll, each placed around the player (`R-23.12`).
+ */
+export function dropRoundClearLoot(world: LootWorld, events: Emit): void {
+  const setting = world.difficultySetting;
+  const rng = world.rng.STREAM_GEAR;
+  const round = world.round.roundIndex;
+  const { playerX, playerZ } = world.progression;
+  dropGold(
+    world,
+    events,
+    goldAmount(GOLD_ROUND_BASE + GOLD_ROUND_STEP * round, setting),
+    playerX,
+    playerZ,
+    true,
+  );
+  if (rng.nextFloat() < gearChance(ROUND_GEAR_CHANCE, setting)) {
+    dropGear(world, events, playerX, playerZ, true, "common");
+  }
+  dropMaterial(
+    world,
+    events,
+    "ember_shard",
+    quantity(ROUND_SHARDS_BASE + Math.floor(round / ROUND_SHARDS_EVERY), setting),
+    playerX,
+    playerZ,
+    true,
+  );
+  const coreChance = Math.min(
+    ROUND_CORE_CHANCE_BASE + ROUND_CORE_CHANCE_STEP * round,
+    ROUND_CORE_CHANCE_MAX,
+  );
+  if (rng.nextFloat() < coreChance) {
+    dropMaterial(world, events, "aether_core", quantity(1, setting), playerX, playerZ, true);
+  }
+}

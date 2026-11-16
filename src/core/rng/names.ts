@@ -26,6 +26,9 @@ export const STREAM_COSMETIC = "STREAM_COSMETIC";
  */
 export const STREAM_EVENT = "STREAM_EVENT";
 
+/** `R-23.13` — stream index 6: the loot system's draws. */
+export const STREAM_GEAR = "STREAM_GEAR";
+
 /**
  * The stream names, in R-16.1 index order. A fixed union rather than a
  * numerically-sized array: the count is the rulebook's (`RNG_STREAM_COUNT`,
@@ -37,4 +40,5 @@ export type RngStreamName =
   | typeof STREAM_LOOT
   | typeof STREAM_CHOICE
   | typeof STREAM_COSMETIC
-  | typeof STREAM_EVENT;
+  | typeof STREAM_EVENT
+  | typeof STREAM_GEAR;

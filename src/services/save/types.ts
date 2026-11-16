@@ -17,6 +17,7 @@
  */
 
 import type { MetaUpgradeId, UiLocale } from "@/core/contracts";
+import type { ClassId, GearRarity, GearSlot } from "@/content/keys";
 
 /* ------------------------------------------------------------------ *
  * §6.1 — version strings                                              *
@@ -63,6 +64,7 @@ export type DomainId =
   | "progress"
   | "settings"
   | "achievements"
+  | "inventory"
   | "characters";
 
 /* ------------------------------------------------------------------ *
@@ -160,11 +162,13 @@ export interface SaveEnvelope<T> {
 
 /**
  * D1 currency (§2.1, `12-save.md`; sketch):
- * `essenceBalance` is `int ≥ 0` (R-15.4, R-15.10 — cited, not restated).
+ * `essenceBalance` is `int ≥ 0` (R-15.4, R-15.10 — cited, not restated); `goldBalance` is R-23.17's.
  */
 export interface CurrencyDoc {
   /** int ≥ 0 (R-15.4, R-15.10; `12-save.md`). */
   essenceBalance: number;
+  /** int `0..GOLD_BALANCE_MAX`, default 0 (R-23.17; `12-save.md` §16.1). */
+  goldBalance: number;
 }
 
 /**
@@ -234,6 +238,36 @@ export type AchievementsDoc = Record<never, never>;
  * §11.1 makes it the anti-double-commit key, written inside the same
  * transaction as the balance change (`12-save.md`).
  */
+/** One owned item (R-23.4–R-23.7, R-23.20; `12-save.md` §16.1). Stores no stat values: they are recomputed from content and the rolls. */
+export interface ItemRecord {
+  /** Assigned at settle from `InventoryDoc.nextItemUid`; monotone. */
+  uid: number;
+  baseId: string;
+  rarity: GearRarity;
+  /** `0..GEAR_UPGRADE_MAX[rarity]` (R-23.6). */
+  upgradeLevel: number;
+  /** `q` in `[GEAR_AFFIX_ROLL_MIN, 1]` (R-23.5). */
+  affixes: { affixId: string; q: number }[];
+  /** What upgrades and rerolls cost, for R-23.7's refund; `gold` includes rerolls. */
+  spent: { ember_shard: number; aether_core: number; gold: number };
+  /** R-23.20's `n`: rerolls made so far. */
+  rerolls: number;
+}
+
+/** D9 (`12-save.md` §16.1). */
+export interface InventoryDoc {
+  /** int ≥ 1; monotone. */
+  nextItemUid: number;
+  /** Sorted by uid; unequipped count is held to `INVENTORY_CAPACITY` by the settle (R-23.8). */
+  items: ItemRecord[];
+  /** Slot → item uid, per class (R-23.1). */
+  equipped: Record<ClassId, Partial<Record<GearSlot, number>>>;
+  /** Each int `0..MATERIAL_STACK_MAX` (R-23.8). */
+  materials: { ember_shard: number; aether_core: number };
+  /** Items whose base or affix id the running content no longer knows; never shown, never counted, never written over (`12-save.md` §16.3). */
+  quarantined: ItemRecord[];
+}
+
 export interface ProfileDoc {
   currency: CurrencyDoc;
   metaUpgrades: MetaUpgradesDoc;
@@ -242,6 +276,7 @@ export interface ProfileDoc {
   progress: ProgressDoc;
   /** `{}` in MVP — reserved (§2.7). */
   achievements: AchievementsDoc;
+  inventory: InventoryDoc;
   lastSettledRunId: number;
 }
 

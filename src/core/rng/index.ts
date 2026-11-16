@@ -30,6 +30,7 @@ export {
   STREAM_CHOICE,
   STREAM_COSMETIC,
   STREAM_EVENT,
+  STREAM_GEAR,
   type RngStreamName,
 } from "./names";
 

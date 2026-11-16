@@ -31,6 +31,8 @@ export const ROUND_BURST_BASE_POINTS = 4;
 /** `R-11.24` — extra burst points per round after the first. */
 export const ROUND_BURST_STEP_POINTS = 1;
 
+/** `R-19.7` — the Gilded Imp's enemy record id; `R-23.18` pays its death a fixed gold amount. */
+export const TREASURE_IMP_DEF_ID = "treasure_imp";
 /** `R-19.7` — the Gilded Imp's maximum health. */
 export const TREASURE_IMP_HP = 30;
 /** `R-19.7` — the Gilded Imp's move speed, m/s. */
