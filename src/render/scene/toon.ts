@@ -85,7 +85,7 @@ export function patchRimShader(
  * `jointPivot` and `jointSwing` are static per-vertex attributes written by the model
  * builder (a torso vertex carries zeros, so it does not move); `instancePose` is the
  * per-instance `(walkPhase, walkAmount, hitFraction, idlePhase)`. A mesh with none of these
- * attributes reads them as zero and is unchanged. The same stage runs in the outline hull's
+ * attributes reads the default attribute value, which gives an angle of zero, and is unchanged. The same stage runs in the outline hull's
  * shader so the hull follows the body.
  */
 const JOINT_VERTEX_DECL = `attribute vec3 jointPivot;

@@ -110,8 +110,8 @@ One draw per lane, as before (`09` §11.11 rule 1, `13` §7.1: the draw budget i
    and zeroed with the pool (`13` §5.5).
 3. **Per vertex (GPU).** The toon material's and the outline hull's vertex shaders turn each
    vertex and its normal about its pivot by the joint angle, before the instance matrix. A mesh
-   without the attributes reads zeros and is unchanged, so props and rigid lanes need no
-   branch. The hull follows the body because it runs the same stage.
+   without the attributes reads the graphics API's default attribute value (no motion, because
+   the angle is zero for it), so props and rigid lanes need no branch. The hull follows the body because it runs the same stage.
 4. **LOD.** The coarse level keeps every joint and drops only `detail` parts (`R-27.5`); the
    far pool carries poses too, so a far crowd still walks.
 
@@ -162,11 +162,12 @@ materials and texture rules, triangle rows) and adds:
 - **Loading.** `loadCharacterGltf` uses three's `GLTFLoader`; `cloneCharacter` uses
   `SkeletonUtils.clone` so no two entities share a skeleton. No decoders are wired: a
   conforming model has no authored textures (`09` §10.12).
-- **Swap.** The registry lane for a glTF model carries no recipe; instancing a skinned mesh
-  needs a per-entity skeleton, so the glTF path draws characters near the camera as skinned
-  meshes and keeps the recipe's cheap form (or a coarse proxy) for the far crowd. That choice,
-  the pooling of skinned meshes and the `AnimationMixer` plan are **open** until a model
-  exists to measure (§11).
+- **Draw path.** `09` §3.3 settles it: a character with at most `PERF_INSTANCE_THRESHOLD`
+  concurrent instances (the player, the bosses) is an individual `SkinnedMesh` with its own
+  `AnimationMixer`; an archetype above it needs a vertex-animation bake, which no glTF
+  character here needs (one player, one or two bosses). The registry lane of a glTF model
+  carries no recipe. The mixer's cost against `PERF_ANIMATION_BUDGET_MS` is **open** until a
+  model exists to measure (§12).
 
 ## 9. Files, palette slots and "add a model = one file + one registry entry"
 
@@ -200,10 +201,35 @@ by `02` §9; adding one is a contract change and is deliberately not done here (
 rule: animation never reads sim state it could change). The standard requires the six poses of
 a glTF model now so an authored model is complete when the signal arrives.
 
-## 11. Open items
+## 11. Imported third-party models
 
-- The glTF draw path (skinned meshes near, proxy far), pooling and mixer budget: unmeasured,
-  needs a model.
+Decorative props and, where the owner rules so, character parts may come from a third-party
+pack instead of being built in code. The rules:
+
+- **Licence.** CC0 only, unless the owner rules otherwise for one pack in `DECISIONS.md`.
+  Anything with an attribution, share-alike or no-commercial term is refused.
+- **Provenance record.** Each pack gets one folder, `public/assets/models/<pack>/`, holding the
+  pack's licence file verbatim (`LICENSE.txt`) and a `SOURCE.md` with the pack's official URL,
+  the version or download date, the files taken and what was changed. A `DECISIONS.md` entry
+  names the pack, the licence and the owner's approval. An import without all three is refused.
+- **Normalisation.** An imported `.glb` is brought to §3's frame before it is committed, by a
+  committed script (`tools/models/<pack>.py`, Blender in background mode), never by hand and
+  never at run time: metres and uniform scale 1; Y up; the front on `+Z`; the pivot at the
+  feet centre (props: the base centre); no authored textures kept. Colour comes from the
+  palette: each material is re-assigned to a palette token (`09` §10.8) so the model draws
+  through the shared toon material and the outline hull like a code-built one. A prop's
+  triangles stay inside `09` §11.3's Prop row.
+- **Instancing.** A static prop draws as one `InstancedMesh` per distinct model, with its
+  placements in the instance matrix (`09` §3.1, `13` §7.4); it is never a scene-graph object
+  per prop.
+- **Render-only.** An imported prop is decoration. It is never a sim obstacle, a collider or
+  a pathing input; any blocking shape comes from the sim's own region data (`07`).
+- **Original IP.** The pack's licence does not waive `09` §10.6: nothing recognisably from a
+  franchise is imported.
+
+## 12. Open items
+
+- The mixer budget of the glTF draw path (`09` §3.3 path 1): unmeasured, needs a model.
 - A snapshot action state for the attack, cast and death poses.
 - Boss lanes remain rigid placeholders; `lod.ts` bounds them by the enemy cap, which caps a
   boss recipe's triangles (`09` §11.11 rule 8).

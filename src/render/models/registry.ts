@@ -116,7 +116,10 @@ function recipeFile(recipe: ModelRecipe): string {
     : DEMON_RECIPES.includes(recipe)
       ? "demons"
       : "objects";
-  return `src/render/models/recipes/${dir}/${recipe.id.replace(/_/g, "-")}.ts`;
+  // Object recipes share files by kind, so name the directory for them.
+  return dir === "objects"
+    ? "src/render/models/recipes/objects/"
+    : `src/render/models/recipes/${dir}/${recipe.id.replace(/_/g, "-")}.ts`;
 }
 
 /** The recipes the registry reads, in lane-independent order. */

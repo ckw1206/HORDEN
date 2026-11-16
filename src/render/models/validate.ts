@@ -38,7 +38,11 @@ const REQUIRED_JOINTS: readonly JointName[] = ["head", "leg_l", "leg_r"];
 
 const DEG_TO_RAD = Math.PI / 180;
 
-/** The axis-aligned bounds of one part, rotation included (a box bound: it never under-reports). */
+/**
+ * The axis-aligned bounds of one part, rotation included: exact for a box-like part, and
+ * the ellipsoid's bounds for a sphere or capsule, whose rotated box would over-report how far
+ * it reaches.
+ */
 export function partBounds(part: ModelPart): {
   min: [number, number, number];
   max: [number, number, number];
@@ -57,10 +61,13 @@ export function partBounds(part: ModelPart): {
     [Math.abs(sx * sz - cx * sy * cz), Math.abs(sx * cz + cx * sy * sz), Math.abs(cx * cy)],
   ];
   const half = [part.size[0] / 2, part.size[1] / 2, part.size[2] / 2];
+  const round = part.shape === "sphere" || part.shape === "capsule";
   const min: [number, number, number] = [0, 0, 0];
   const max: [number, number, number] = [0, 0, 0];
   for (let i = 0; i < 3; i += 1) {
-    const extent = m[i]![0]! * half[0]! + m[i]![1]! * half[1]! + m[i]![2]! * half[2]!;
+    const extent = round
+      ? Math.hypot(m[i]![0]! * half[0]!, m[i]![1]! * half[1]!, m[i]![2]! * half[2]!)
+      : m[i]![0]! * half[0]! + m[i]![1]! * half[1]! + m[i]![2]! * half[2]!;
     min[i] = part.offset[i]! - extent;
     max[i] = part.offset[i]! + extent;
   }
@@ -85,7 +92,8 @@ export function validateModel(recipe: ModelRecipe, context: ModelCheckContext): 
     }
   }
   if ((joints.arm_l === undefined) !== (joints.arm_r === undefined)) {
-    fail("joints.arm_l", "R-27.6", "arm_l and arm_r come as a pair");
+    const missing = joints.arm_l === undefined ? "arm_l" : "arm_r";
+    fail(`joints.${missing}`, "R-27.6", "arm_l and arm_r come as a pair");
   }
   if (declared.length > 0 && recipe.parts.length > MODEL_PROC_PARTS_MAX) {
     fail("parts", "R-27.5", `${recipe.parts.length} parts exceed ${MODEL_PROC_PARTS_MAX}`);
@@ -124,15 +132,18 @@ export function validateModel(recipe: ModelRecipe, context: ModelCheckContext): 
       fail(`joints.${name}`, "R-27.6", "the joint has no part");
       continue;
     }
+    let outside = 0;
     for (let i = 0; i < 3; i += 1) {
       const v = spec.pivot[i]!;
-      if (v < lo[i]! - MODEL_PIVOT_TOL_M || v > hi[i]! + MODEL_PIVOT_TOL_M) {
-        fail(
-          `joints.${name}.pivot`,
-          "R-27.6",
-          `axis ${"xyz"[i]}: pivot ${v} is outside the part bounds [${lo[i]!.toFixed(3)}, ${hi[i]!.toFixed(3)}] by more than ${MODEL_PIVOT_TOL_M} m`,
-        );
-      }
+      const gap = Math.max(lo[i]! - v, v - hi[i]!, 0);
+      outside += gap * gap;
+    }
+    if (Math.sqrt(outside) > MODEL_PIVOT_TOL_M) {
+      fail(
+        `joints.${name}.pivot`,
+        "R-27.6",
+        `the pivot is ${Math.sqrt(outside).toFixed(3)} m outside its parts' bounds, more than ${MODEL_PIVOT_TOL_M} m`,
+      );
     }
     if (name.endsWith("_l") && sumX / count <= 0) {
       fail(`joints.${name}`, "R-27.6", "a left joint's parts sit at +x (R-27.1)");
@@ -140,11 +151,11 @@ export function validateModel(recipe: ModelRecipe, context: ModelCheckContext): 
     if (name.endsWith("_r") && sumX / count >= 0) {
       fail(`joints.${name}`, "R-27.6", "a right joint's parts sit at -x (R-27.1)");
     }
-    if (name.startsWith("leg_") && lo[1]! > MODEL_FOOT_TOL_M) {
+    if (name.startsWith("leg_") && Math.abs(lo[1]!) > MODEL_FOOT_TOL_M) {
       fail(
         `joints.${name}`,
         "R-27.6",
-        `the lowest leg point ${lo[1]!.toFixed(3)} m is more than ${MODEL_FOOT_TOL_M} m above the ground`,
+        `the lowest leg point ${lo[1]!.toFixed(3)} m is more than ${MODEL_FOOT_TOL_M} m from the ground`,
       );
     }
   }

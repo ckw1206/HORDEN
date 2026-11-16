@@ -103,7 +103,7 @@ describe("R-27.6: validateModel — good and bad cases", () => {
     ["a rigid recipe where joints are required", rigidOf(GOOD), "joints.head", "R-27.6"],
     ["no head", without("head"), "joints.head", "R-27.6"],
     ["no left leg", without("leg_l"), "joints.leg_l", "R-27.6"],
-    ["a lone arm", without("arm_r"), "joints.arm_l", "R-27.6"],
+    ["a lone arm", without("arm_r"), "joints.arm_r", "R-27.6"],
     [
       "an unknown joint name",
       {

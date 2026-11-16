@@ -1532,7 +1532,7 @@
 ## D-511 — Only the idle, walk and hit poses are driven; the work reached into `render/scene`
 
 - **Source:** `23` §10; coordinator granted the write scope; **owner to confirm**.
-- **Decision:** attack, cast and death are required of a glTF model but are "not in this phase" for the procedural tier: the render row carries no per-entity action state (`02` §9.1) and a dead entity leaves the snapshot the same tick, so a drive would be faked. Adding the signal is a snapshot contract change, left to the owner. Wiring the pose touched `render/scene/{snapshot-bridge,instance-pool,create-run-renderer,toon}.ts` and the pinned per-lane triangle table in `tests/unit/render/scene/lod.test.ts` (the heaviest enemy lane rose from 3648 to 4032 body-plus-hull triangles; the High worst case is 1,187,136 against the 1,500,000 budget).
+- **Decision:** attack, cast and death are required of a glTF model but are "not in this phase" for the procedural tier: the render row carries no per-entity action state (`02` §9.1) and a dead entity leaves the snapshot the same tick, so a drive would be faked. Adding the signal is a snapshot contract change, left to the owner. Wiring the pose touched `render/scene/{snapshot-bridge,instance-pool,create-run-renderer,toon}.ts` and the pinned per-lane triangle table in `tests/unit/render/scene/lod.test.ts` (the heaviest enemy-class lane, the Gloomlord, rose from 2464 to 3008 body-plus-hull triangles, and the heaviest player lane to 4224; the High worst case is 1,187,136 against the 1,500,000 budget).
 - **Reversal:** each is a file in the list above.
 
 ## D-512 — Choices the standard leaves open, as built

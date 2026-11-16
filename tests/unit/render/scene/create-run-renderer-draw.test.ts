@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BackSide,
   BufferGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
   Material,
   Mesh,
@@ -241,6 +242,57 @@ describe("createRunRenderer — the world (09 §10.9)", () => {
     // A kind carries its colour on the instance, multiplying the vertex colours.
     for (const m of actors.filter((a) => !hulls.includes(a)))
       expect(m.instanceColor).not.toBeNull();
+    renderer.dispose();
+  });
+
+  it("R-27.3: a jointed lane's body, hull and coarse body share their pose attribute and upload its live prefix", () => {
+    const renderer = mount();
+    const jointed = VISUALS.filter((v) => v.recipe.joints !== undefined && v.cls !== "player");
+    renderer.draw(
+      makeSnapshot(
+        rows(
+          2,
+          jointed.map((v) => v.meshKind),
+          1,
+        ),
+        {
+          tick: 1,
+          alpha: 0,
+          player: { index: 3000 },
+        },
+      ),
+      1 / 60,
+      null,
+    );
+    const actors = seen.scene!.children[1]!.children as InstancedMesh[];
+    let cursor = 0;
+    for (const visual of VISUALS) {
+      const body = actors[cursor]!;
+      cursor += 1;
+      const hull = visual.recipe.outline === "none" ? null : actors[cursor]!;
+      if (hull !== null) cursor += 1;
+      const far = visual.hasLod ? actors[cursor]! : null;
+      if (far !== null) cursor += 1;
+      const pose = body.geometry.getAttribute("instancePose") as
+        InstancedBufferAttribute | undefined;
+      if (visual.recipe.joints === undefined) {
+        expect(pose, visual.id).toBeUndefined();
+        continue;
+      }
+      expect(pose, visual.id).toBeInstanceOf(InstancedBufferAttribute);
+      expect(pose!.itemSize).toBe(4);
+      expect(hull!.geometry.getAttribute("instancePose"), visual.id).toBe(pose);
+      expect(body.geometry.getAttribute("jointPivot"), visual.id).toBeDefined();
+      expect(far!.geometry.getAttribute("instancePose"), visual.id).toBeInstanceOf(
+        InstancedBufferAttribute,
+      );
+      if (jointed.includes(visual)) {
+        expect(body.count, visual.id).toBeGreaterThan(0);
+        // The live prefix is marked for upload, as the matrices and colours are.
+        const range = pose!.updateRanges[0]!;
+        expect(range.count, visual.id).toBe(body.count * 4);
+      }
+    }
     renderer.dispose();
   });
 
