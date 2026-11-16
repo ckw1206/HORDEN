@@ -49,7 +49,14 @@ const DEFAULT_CHARACTER: CharacterDoc = {
 };
 
 const DEFAULT_PROFILE: ProfileDoc = {
-  currency: { essenceBalance: 0 },
+  currency: { essenceBalance: 0, goldBalance: 0 },
+  inventory: {
+    nextItemUid: 1,
+    items: [],
+    equipped: { archer: {}, mage: {}, warrior: {} },
+    materials: { ember_shard: 0, aether_core: 0 },
+    quarantined: [],
+  },
   metaUpgrades: { levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 } },
   unlocks: { ownedCreatureIds: [SAVE_LAB_CREATURE_ID] },
   statistics: {
@@ -235,7 +242,7 @@ describe("S-M8.1 profileFieldDiff — the enumeration behind 'differs in precise
     const before = DEFAULT_PROFILE;
     const after: typeof before = {
       ...structuredClone(before),
-      currency: { essenceBalance: 3 },
+      currency: { essenceBalance: 3, goldBalance: 0 },
       statistics: { ...before.statistics, totalRuns: 1, totalPlaytimeS: 10 },
       lastSettledRunId: 0x5ab10001,
     };
