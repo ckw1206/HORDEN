@@ -3,7 +3,7 @@
  * effect, and each effect's class owns the node's tree.
  */
 import { describe, expect, it } from "vitest";
-import { SKILL_TREE_DEFS } from "@/content/skill-trees";
+import { HEARTWOOD_IDS as CONTENT_IDS, SKILL_TREE_DEFS } from "@/content/skill-trees";
 import {
   HEARTWOOD_EFFECTS,
   HEARTWOOD_HEX_DURATION_MULT,
@@ -23,6 +23,7 @@ describe("heartwood registry", () => {
     }
     expect([...nodeIds].sort()).toEqual([...HEARTWOOD_IDS].sort());
     expect(HEARTWOOD_EFFECTS).toHaveLength(6);
+    expect([...CONTENT_IDS].sort()).toEqual([...HEARTWOOD_IDS].sort());
   });
 
   it("carries the R-22.7 numbers", () => {

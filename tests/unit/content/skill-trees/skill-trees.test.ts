@@ -12,13 +12,23 @@ import {
   nodeCost,
   respecRefund,
   SKILL_TREE_DEFS,
+  TREE_BLOOM_BP,
+  TREE_BLOOM_NODES,
+  TREE_BUD_BP,
+  TREE_BUD_NODES,
+  TREE_BUDGET_TOLERANCE,
+  TREE_COST_BASE,
+  TREE_COST_STEP,
+  TREE_HEARTWOOD_MIN_DEPTH,
+  TREE_HEARTWOOD_NODES,
   TREE_POINTS_MAX,
+  TREE_RESPEC_REFUND_PCT,
   treeByClass,
   validateSkillTrees,
   type SkillTreeDef,
   type TreeNode,
 } from "@/content/skill-trees";
-import { HEARTWOOD_IDS } from "@/sim/heartwoods";
+import { HEARTWOOD_IDS } from "@/content/skill-trees";
 
 const ARCHER = treeByClass("archer") as SkillTreeDef;
 
@@ -44,12 +54,64 @@ describe("shipped trees", () => {
     }
   });
 
-  it("put each heartwood 15 links from the start, per 21 §3.1", () => {
+  it("put each heartwood exactly 15 links from the start, per 21 §3.1", () => {
     for (const tree of SKILL_TREE_DEFS) {
       const dist = distancesFrom(tree, tree.startNodeId);
-      for (const n of tree.nodes)
-        if (n.kind === "heartwood") expect(dist[n.id]).toBeLessThanOrEqual(15);
+      for (const n of tree.nodes) if (n.kind === "heartwood") expect(dist[n.id]).toBe(15);
     }
+  });
+
+  it("follow the 21 §3.1 chain order, three start links and six cross-links in every tree", () => {
+    const sym = (n: TreeNode) => (n.kind === "bud" ? "b" : n.kind === "bloom" ? "l" : "h");
+    for (const tree of SKILL_TREE_DEFS) {
+      const byId = Object.fromEntries(tree.nodes.map((n) => [n.id, n]));
+      expect((byId[tree.startNodeId] as TreeNode).links).toHaveLength(3);
+      const branchOf = (n: TreeNode): string => {
+        if (n.kind !== "heartwood") return n.id.split("_")[1] as string;
+        const bud = n.links.find((l) => byId[l]?.kind === "bud") as string;
+        return (byId[bud] as TreeNode).id.split("_")[1] as string;
+      };
+      const chains: Record<string, TreeNode[]> = {};
+      for (const n of tree.nodes) if (n.kind !== "start") (chains[branchOf(n)] ??= []).push(n);
+      const strings = Object.values(chains).map((nodes) =>
+        [...nodes]
+          .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
+          .map(sym)
+          .join(""),
+      );
+      expect(strings.sort()).toEqual(["bbblbbbblb", "bbblbbblbbblbbh", "bbblbbblbbblbbh"]);
+      const cross = new Set<string>();
+      for (const n of tree.nodes) {
+        for (const l of n.links) {
+          const o = byId[l] as TreeNode;
+          if (n.kind === "bud" && o.kind === "bud" && branchOf(n) !== branchOf(o)) {
+            cross.add([n.id, l].sort().join("|"));
+          }
+        }
+      }
+      expect(cross.size).toBe(6);
+      for (const pair of cross) for (const id of pair.split("|")) expect(id).toMatch(/_b(4|8)$/);
+    }
+  });
+
+  it("names every non-bud node and entry as 21 §3.3–§3.4 lists them", () => {
+    const rows = SKILL_TREE_DEFS.flatMap((t) =>
+      t.nodes
+        .filter((n) => n.kind !== "bud")
+        .map(
+          (n) =>
+            `${n.id}:${n.displayName}:${n.nameZhHant}:${(n.entries ?? []).map((e) => `${e.stat}${e.element ?? ""}=${e.value}`).join(",")}`,
+        ),
+    );
+    expect(rows).toMatchSnapshot();
+  });
+
+  it("rotates bud stats through the branch theme (21 §3.2)", () => {
+    const stat = (id: string) => (ARCHER.nodes.find((n) => n.id === id) as TreeNode).entries?.[0];
+    expect(stat("archer_skysquall_b1")?.stat).toBe("areaDamagePct");
+    expect(stat("archer_skysquall_b3")).toMatchObject({ stat: "elementPct", element: "Water" });
+    expect(stat("archer_skysquall_b6")?.stat).toBe("areaDamagePct");
+    expect(stat("archer_driftwind_b5")?.stat).toBe("moveSpeedPct");
   });
 
   it("size a bud as 4 BP and a Steady Draw bloom as 8+4 BP of its stats (R-22.5, R-22.6)", () => {
@@ -130,12 +192,92 @@ describe("validator rejects (R-22.1, R-22.3, R-22.5–R-22.7)", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("a wrong node count", () => {
-    expect(rules([{ ...ARCHER, nodes: ARCHER.nodes.slice(0, -1) }])).toContain("R-22.1:nodes");
+  it("a wrong count of each kind", () => {
+    const messages = (nodes: TreeNode[]) =>
+      validateSkillTrees([{ ...ARCHER, nodes }], HEARTWOOD_IDS)
+        .filter((i) => i.field === "nodes")
+        .map((i) => i.message);
+    const drop = (kind: string) =>
+      ARCHER.nodes.filter(
+        (n, i) => !(n.kind === kind && i === ARCHER.nodes.findIndex((x) => x.kind === kind)),
+      );
+    expect(messages(drop("bud")).join()).toContain("bud nodes");
+    expect(messages(drop("bloom")).join()).toContain("blooms");
+    expect(messages(drop("heartwood")).join()).toContain("heartwoods");
+    const twoStarts = [...ARCHER.nodes, { ...(ARCHER.nodes[0] as TreeNode), id: "x_start2" }];
+    expect(messages(twoStarts).join()).toContain("start nodes");
+  });
+
+  it("a duplicate link, a wrong entry count, an element mismatch and a start with a payload", () => {
+    const m = (tree: SkillTreeDef) =>
+      validateSkillTrees([tree], HEARTWOOD_IDS)
+        .map((i) => i.message)
+        .join("|");
+    expect(
+      m(
+        withNode(ARCHER, "archer_start", {
+          links: [
+            ...(ARCHER.nodes[0] as TreeNode).links,
+            (ARCHER.nodes[0] as TreeNode).links[0] as string,
+          ],
+        }),
+      ),
+    ).toContain("duplicate link");
+    const budEntry = { stat: "damagePct" as const, value: 0.02 };
+    expect(m(withNode(ARCHER, "archer_quickdraw_b1", { entries: [budEntry, budEntry] }))).toContain(
+      "a bud carries one entry",
+    );
+    const bloom = ARCHER.nodes.find((n) => n.id === "archer_quickdraw_l1") as TreeNode;
+    const q = { stat: "damagePct" as const, value: 0.03 };
+    expect(m(withNode(ARCHER, bloom.id, { entries: [q, q, q, q] }))).toContain(
+      "up to three entries",
+    );
+    expect(
+      m(
+        withNode(ARCHER, "archer_quickdraw_b1", { entries: [{ stat: "elementPct", value: 0.06 }] }),
+      ),
+    ).toContain("element must be set");
+    expect(
+      m(
+        withNode(ARCHER, "archer_quickdraw_b1", {
+          entries: [{ stat: "damagePct", element: "Fire", value: 0.04 }],
+        }),
+      ),
+    ).toContain("element must be set");
+    expect(m(withNode(ARCHER, "archer_start", { entries: [budEntry] }))).toContain(
+      "must not have entries",
+    );
+    expect(m(withNode(ARCHER, "archer_start", { kind: "bud" }))).toContain("not a start node");
+  });
+
+  it("a non-positive price (R-22.3)", () => {
+    const issues = validateSkillTrees([ARCHER], HEARTWOOD_IDS, () => 0).map((i) => i.field);
+    expect(issues).toEqual(["cost.bud", "cost.bloom", "cost.heartwood"]);
   });
 });
 
 describe("allocation, price and respec (R-22.2, R-22.3, R-22.4)", () => {
+  it("carries the R-22.9 constants", () => {
+    expect([
+      TREE_BUD_NODES,
+      TREE_BLOOM_NODES,
+      TREE_HEARTWOOD_NODES,
+      TREE_HEARTWOOD_MIN_DEPTH,
+      TREE_POINTS_MAX,
+    ]).toEqual([30, 8, 2, 6, 24]);
+    expect([
+      TREE_COST_BASE,
+      TREE_COST_STEP,
+      TREE_RESPEC_REFUND_PCT,
+      TREE_BUD_BP,
+      TREE_BLOOM_BP,
+      TREE_BUDGET_TOLERANCE,
+    ]).toEqual([30, 10, 1, 4, 12, 0.01]);
+    expect([nodeCost("bud", 0), nodeCost("bloom", 0), nodeCost("heartwood", 0)]).toEqual([
+      30, 60, 90,
+    ]);
+  });
+
   it("prices the n-th node as kind × (30 + 10n): 30, 120, 260 for buds; ×2 bloom, ×3 heartwood", () => {
     expect(nodeCost("bud", 0)).toBe(30);
     expect(nodeCost("bud", 9)).toBe(120);
@@ -147,7 +289,7 @@ describe("allocation, price and respec (R-22.2, R-22.3, R-22.4)", () => {
     expect(all).toBe(3480);
   });
 
-  it("allocates only a node linked to the start or an allocated node, and refuses by rule order", () => {
+  it("allocates only a node linked to the start or an allocated node, and refuses by rule order (R-22.2)", () => {
     expect(checkAllocate(ARCHER, [], "archer_quickdraw_b1", 30)).toEqual({ ok: true, cost: 30 });
     expect(checkAllocate(ARCHER, [], "archer_quickdraw_b2", 999)).toEqual({
       ok: false,
@@ -185,8 +327,9 @@ describe("allocation, price and respec (R-22.2, R-22.3, R-22.4)", () => {
     expect(checkAllocate(ARCHER, held, next, 1e9)).toEqual({ ok: false, reason: "POINTS_MAX" });
   });
 
-  it("refunds floor(pct × spent) on respec", () => {
+  it("refunds floor(pct × spent) on respec (R-22.4)", () => {
     expect(respecRefund(0)).toBe(0);
     expect(respecRefund(1234)).toBe(1234);
+    expect(respecRefund(7, 0.5)).toBe(3);
   });
 });

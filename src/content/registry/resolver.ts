@@ -18,6 +18,7 @@ import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import { BOSS_DEFS } from "@/content/bosses";
 import { CLASS_DEFS, classPools, validateClasses, validateKits } from "@/content/classes";
+import { HEARTWOOD_IDS, SKILL_TREE_DEFS, validateSkillTrees } from "@/content/skill-trees";
 import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
 import {
   META_UPGRADE_DEFS,
@@ -94,6 +95,9 @@ export function validateAuthoredContent(): void {
   const abilities = abilityDefsById(ABILITY_DEFS);
   const kitIssues = validateKits(CLASS_DEFS, abilities, classPools(UPGRADE_DEFS, abilities));
   assertValid({ issues: kitIssues, ok: kitIssues.length === 0 });
+  // R-22.1, R-22.3, R-22.5–R-22.7: the class trees.
+  const treeIssues = validateSkillTrees(SKILL_TREE_DEFS, HEARTWOOD_IDS);
+  assertValid({ issues: treeIssues, ok: treeIssues.length === 0 });
   assertValid(validateCreatureCatalog(CREATURE_SOURCES, resolver));
   assertValid(validateMetaUpgradeCatalog(META_UPGRADE_SOURCES));
   assertValid(

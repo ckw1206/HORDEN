@@ -52,6 +52,7 @@ export function distancesFrom(
 export function validateSkillTrees(
   trees: readonly SkillTreeDef[],
   heartwoodIds: readonly string[],
+  cost: typeof nodeCost = nodeCost,
 ): readonly TreeIssue[] {
   const issues: TreeIssue[] = [];
   for (const tree of trees) {
@@ -109,7 +110,7 @@ export function validateSkillTrees(
     // R-22.3: every price a node of each kind can cost must be positive.
     for (const kind of KINDS) {
       for (let n = 0; n < TREE_POINTS_MAX; n++) {
-        if (!(nodeCost(kind, n) > 0)) {
+        if (!(cost(kind, n) > 0)) {
           add(`cost.${kind}`, "R-22.3", `cost of a ${kind} at n=${n} is not positive`);
           break;
         }

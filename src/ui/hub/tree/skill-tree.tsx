@@ -95,6 +95,7 @@ export function SkillTreeView(props: SkillTreeViewProps) {
           <h1 id="hz-tree-title" className="hz-window-title" tabIndex={-1}>
             {strings.heading}
           </h1>
+          <span className="hz-tree-caption">{strings.caption}</span>
           <span className="hz-tree-num" data-testid="tree-points">
             {strings.points} {view.pointsText}
           </span>

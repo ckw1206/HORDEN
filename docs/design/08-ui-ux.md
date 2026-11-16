@@ -1318,8 +1318,8 @@ not equipped ("Warrior only").
 
 | Region | Content | Interaction | Source |
 |---|---|---|---|
-| Class switcher | as §16.2 | `←`/`→` | — |
-| Graph | the class tree (`21` §3) at its layout coordinates: allocated, allocatable (linked to an allocated node) and locked nodes in three distinct styles, heartwoods larger and blooms ringed | pan, zoom, select a node | `content/skill-trees`, `skillTrees` domain |
+| Class switcher | as §16.2; added with the hub wiring after B4, the Tree view itself shows one class | `←`/`→` | — |
+| Graph | the class tree (`21` §3) at its layout coordinates: allocated, allocatable (linked to an allocated node) and locked nodes in three distinct styles, heartwoods larger and blooms ringed | select a node; arrow keys move to the linked neighbour in that direction, Enter or Space selects (§10); no pan or zoom, the graph fits one view | `content/skill-trees`, `skillTrees` domain |
 | Node card | name, kind, entries in stat units, heartwood text with its drawback, price (R-22.3) | **Allocate** | R-22.3 |
 | Point counter | `n / TREE_POINTS_MAX` | read-only | R-22.2 |
 | Respec | **Reset tree** with the refund named (R-22.4), behind a confirm dialog | one profile write | `12` §16 |

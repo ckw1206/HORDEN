@@ -13,6 +13,7 @@ export { isKind } from "./types";
 export type { SkillTreeDef, TreeEntry, TreeNode, TreeNodeKind } from "./types";
 export {
   BP_WEIGHT,
+  HEARTWOOD_IDS,
   TREE_BLOOM_BP,
   TREE_BLOOM_NODES,
   TREE_BUD_BP,

@@ -21,6 +21,7 @@ export const TREE_CSS = `
 .hz-v2 .hz-tree-card{display:flex;flex-direction:column;gap:var(--hz-space-2)}
 .hz-v2 .hz-tree-card-name{font:600 var(--hz-fs-20)/1.2 var(--hz-font-body)}
 .hz-v2 .hz-tree-card-lines{margin:0;padding:0;list-style:none;font:500 var(--hz-fs-16)/1.4 var(--hz-font-body)}
+.hz-v2 .hz-tree-caption{font-size:var(--hz-fs-11);opacity:.8}
 .hz-v2 .hz-tree-num{font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
 .hz-v2 .hz-tree-notice{display:flex;justify-content:center;min-height:44px;margin-top:var(--hz-space-3)}
 @media (max-width:900px){.hz-v2 .hz-tree-body{grid-template-columns:1fr}}

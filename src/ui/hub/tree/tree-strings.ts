@@ -34,8 +34,6 @@ export const TREE_CATALOG = defineCatalog(
     respecKeep: "Keep tree",
     respecConfirm: "Reset and refund",
     respecNothing: "Nothing to reset",
-    purchased: "Node allocated",
-    refusalWriteFailed: "The change could not be saved. Nothing was spent.",
     graphLabel: "Skill tree graph",
   },
   {
@@ -65,8 +63,6 @@ export const TREE_CATALOG = defineCatalog(
     respecKeep: "保留技能樹",
     respecConfirm: "重置並退還",
     respecNothing: "沒有可重置的節點",
-    purchased: "節點已配置",
-    refusalWriteFailed: "變更未能儲存，未花費任何精華。",
     graphLabel: "技能樹圖",
   },
 );

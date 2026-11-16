@@ -21,7 +21,7 @@ the build is a choice; the respec (R-22.4) lets the player change it.
 `SkillTreeDef { id, classId, startNodeId, nodes }`. A node is
 `{ id, kind: "start" | "bud" | "bloom" | "heartwood", displayName, x, y, links, entries?, heartwoodId? }`:
 `x` and `y` are layout coordinates for the Tree screen only (no sim meaning), `links` are node
-ids, `entries` are stat entries (`{ stat, value }`, the value in stat units, sized by R-22.5 and
+ids, `entries` are stat entries (`{ stat, element?, value }`, `element` set exactly for `elementPct`, the value in stat units, sized by R-22.5 and
 R-22.6), and `heartwoodId` names an R-22.7 effect. Validation is R-22.1 and R-22.6, plus: ids
 unique, every link names a node of the same tree, and a node's kind matches its payload (entries on
 bud and bloom nodes only, `heartwoodId` on heartwoods only).

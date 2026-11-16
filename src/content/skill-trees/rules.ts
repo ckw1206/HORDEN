@@ -56,6 +56,6 @@ export function checkAllocate(
 }
 
 /** `R-22.4` — the Essence a respec returns for `spent`. */
-export function respecRefund(spent: number): number {
-  return Math.floor(TREE_RESPEC_REFUND_PCT * spent);
+export function respecRefund(spent: number, pct: number = TREE_RESPEC_REFUND_PCT): number {
+  return Math.floor(pct * spent);
 }

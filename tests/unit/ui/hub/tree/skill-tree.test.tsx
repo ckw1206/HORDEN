@@ -32,6 +32,12 @@ function expand(node: ReactNode, out: El[] = []): El[] {
   expand(el.props["children"] as ReactNode, out);
   return out;
 }
+function textOf(node: ReactNode): string {
+  if (Array.isArray(node)) return node.map((c) => textOf(c as ReactNode)).join("");
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (typeof node !== "object" || node === null || !("props" in node)) return "";
+  return textOf((node as El).props["children"] as ReactNode);
+}
 const byTest = (els: El[], id: string) => els.find((e) => e.props["data-testid"] === id);
 
 const TREE = treeByClass("mage") as SkillTreeDef;
@@ -154,20 +160,77 @@ describe("SkillTreeView", () => {
     expect(locked.props["onClick"]).toBeUndefined();
   });
 
-  it("puts the confirm dialog, with the refund named, in front of respec (R-22.4)", () => {
+  it("keeps Reset disabled with nothing allocated, and enabled with a handler otherwise (R-22.4)", () => {
+    const off = byTest(expand(SkillTreeView(props())), "tree-respec")!;
+    expect(off.props["disabled"]).toBe(true);
+    expect(off.props["onClick"]).toBeUndefined();
+    const onRespecAsk = vi.fn();
     const view = buildTreeView(input({ allocated: ["mage_pyreheart_b1"], spent: 30 }));
-    expect(byTest(expand(SkillTreeView(props({ view }))), "tree-respec-confirm")).toBeUndefined();
-    const els = expand(SkillTreeView(props({ view, confirmingRespec: true })));
-    const dialog = byTest(els, "tree-respec-confirm")!;
-    expect(String(dialog.props["aria-labelledby"] ?? "")).toContain("tree-respec-confirm");
+    const on = byTest(expand(SkillTreeView(props({ view, onRespecAsk }))), "tree-respec")!;
+    expect(on.props["disabled"]).toBe(false);
+    (on.props["onClick"] as () => void)();
+    expect(onRespecAsk).toHaveBeenCalledOnce();
+  });
+
+  it("names the refund in the confirm message and wires both choices (R-22.4)", () => {
+    const view = buildTreeView(input({ allocated: ["mage_pyreheart_b1"], spent: 30 }));
+    const onRespecConfirm = vi.fn();
+    const onRespecCancel = vi.fn();
+    const confirm = expand(
+      SkillTreeView(props({ view, confirmingRespec: true, onRespecConfirm, onRespecCancel })),
+    ).find((e) => e.props["role"] === "dialog")!;
+    expect(String(confirm.props["aria-labelledby"])).toContain("tree-respec-confirm");
+    const buttons = expand(confirm).filter((e) => e.type === "button");
+    expect(buttons).toHaveLength(2);
+    for (const b of buttons) (b.props["onClick"] as () => void)();
+    expect(onRespecConfirm).toHaveBeenCalledOnce();
+    expect(onRespecCancel).toHaveBeenCalledOnce();
     expect(
-      String(
-        expand(SkillTreeView(props({ view, confirmingRespec: true })))
-          .map((e) => e.props["children"])
-          .flat()
-          .join(" "),
-      ),
-    ).toContain("30");
+      expand(confirm)
+        .map((e) => textOf(e.props["children"] as ReactNode))
+        .join(" "),
+    ).toContain("◆ 30");
+  });
+
+  it("moves and selects by keyboard on a node (08 §10)", () => {
+    const onSelect = vi.fn();
+    const focus = vi.fn();
+    const pressed = (id: string, key: string) => {
+      const node = byTest(expand(SkillTreeView(props({ onSelect }))), `tree-node-${id}`)!;
+      const event = {
+        key,
+        preventDefault: vi.fn(),
+        currentTarget: { ownerSVGElement: { querySelector: () => ({ focus }) } },
+      };
+      (node.props["onKeyDown"] as (e: unknown) => void)(event);
+      return event;
+    };
+    pressed("mage_pyreheart_b1", "ArrowDown");
+    expect(onSelect).toHaveBeenLastCalledWith("mage_start");
+    pressed("mage_start", "ArrowUp");
+    expect(onSelect).toHaveBeenLastCalledWith("mage_pyreheart_b1");
+    expect(focus).toHaveBeenCalledTimes(2);
+    pressed("mage_start", "Enter");
+    expect(onSelect).toHaveBeenLastCalledWith("mage_start");
+    pressed("mage_pyreheart_b1", " ");
+    expect(onSelect).toHaveBeenLastCalledWith("mage_pyreheart_b1");
+    const calls = onSelect.mock.calls.length;
+    pressed("mage_pyreheart_b1", "Escape");
+    expect(onSelect.mock.calls.length).toBe(calls);
+    const ev = pressed("mage_pyreheart_b1", "ArrowRight");
+    expect(ev.preventDefault).toHaveBeenCalled();
+    expect(onSelect.mock.calls.length).toBe(calls);
+  });
+
+  it("writes Splinterfletch's projectile add and the zh Need-N reason (R-22.7, R-22.3)", () => {
+    const archer = treeByClass("archer") as SkillTreeDef;
+    const sp = buildTreeView({ ...input({ selectedId: "splinterfletch" }), tree: archer }).card!;
+    expect(sp.lines).toContain("+2 projectiles per basic attack");
+    const zh = buildTreeView(
+      input({ selectedId: "mage_pyreheart_b1", essenceBalance: 10 }),
+      "zh-Hant-TW",
+    );
+    expect(zh.card?.allocateLabel).toBe("需要 30 精華");
   });
 
   it("has a complete zh-Hant catalog", () => {

@@ -29,13 +29,7 @@ function laterBranch(reason: string, ids: readonly string[]): Record<string, str
 
 /** Rules with no test naming them yet, each with the reason. */
 const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
-  ...laterBranch("not implemented: lands with branch B5 (skill tree)", [
-    "R-22.2",
-    "R-22.3",
-    "R-22.4",
-    "R-22.8",
-    "R-22.9",
-  ]),
+  ...laterBranch("not implemented: lands with branch B5 (skill tree)", ["R-22.8"]),
   ...laterBranch("not implemented: lands with branch B4 (gear and loot)", [
     "R-24.4",
     "R-24.5",

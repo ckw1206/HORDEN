@@ -54,3 +54,13 @@ export const BP_WEIGHT: Readonly<Partial<Record<UpgradeStatKey, number>>> = {
   evadeChance: 0.003,
   dashRechargePct: 0.008,
 };
+
+/** `R-22.7` — the heartwood effect ids a tree may name; the sim registry holds exactly these. */
+export const HEARTWOOD_IDS: readonly string[] = [
+  "hair_trigger",
+  "splinterfletch",
+  "overcharge",
+  "lingering_hex",
+  "sapfury",
+  "bulwark_stance",
+];
