@@ -181,6 +181,14 @@ export class BossStore {
     for (let i = 0; i < this.entries.length; i += 1) yield this.entries[i]!.index;
   }
 
+  /** Whether any bound encounter's FSM is in `state`, read without an iterator. */
+  anyInState(state: BossFsmStateLike["state"]): boolean {
+    for (let i = 0; i < this.entries.length; i += 1) {
+      if (this.entries[i]!.encounter.fsm.state === state) return true;
+    }
+    return false;
+  }
+
   /** Rows in ascending entity slot-index order. */
   *rows(): Iterable<BossRow> {
     for (let i = 0; i < this.entries.length; i += 1) {

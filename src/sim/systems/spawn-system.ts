@@ -350,7 +350,7 @@ export function regionWeightColumn(stage: {
 export const SpawnSystem: SystemDef = {
   id: "SpawnSystem",
   order: 300,
-  phaseMask: phaseMask("RUN_ACTIVE"), // 02 §5.4: RUN_ACTIVE only
+  phaseMask: phaseMask("RUN_ACTIVE", "BOSS_INTRO"), // R-14.3: spawns continue through the boss intro
   needsRender: false,
   run(sim: Sim): void {
     const { world } = sim;

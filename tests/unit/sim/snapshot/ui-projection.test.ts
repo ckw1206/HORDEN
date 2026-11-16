@@ -313,6 +313,10 @@ describe("publishUiProjection — the boss bar (R-12.2, R-12.3)", () => {
     const gated = createUiProjection();
     expect(publishUiProjectionIfDue(h.sim, gated)).toBe(true);
     h.step(1);
+    // That tick's trigger moved the session into BOSS_INTRO (R-12.9): a phase edge.
+    expect(h.sim.world.run.phase).toBe("BOSS_INTRO");
+    expect(publishUiProjectionIfDue(h.sim, gated)).toBe(true);
+    h.step(1);
     expect(publishUiProjectionIfDue(h.sim, gated)).toBe(false);
     encounter.fsm.phaseIndex += 1;
     expect(publishUiProjectionIfDue(h.sim, gated)).toBe(true);

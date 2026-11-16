@@ -691,6 +691,21 @@ export function armEncounterMechanics(encounter: BossEncounter): void {
 }
 
 /**
+ * `R-12.9` / `R-1.14` — the session is in `BOSS_INTRO` exactly while an encounter's
+ * FSM is in `INTRO`: the encounter trigger moves `RUN_ACTIVE → BOSS_INTRO`, and the
+ * intro's end moves `BOSS_INTRO → RUN_ACTIVE`. A pause taken during the intro
+ * resumes to `RUN_ACTIVE` (`PAUSED`'s one live exit), and the next boss tick
+ * re-enters `BOSS_INTRO` for the intro ticks left.
+ */
+export function syncBossIntroPhase(sim: Sim): void {
+  const phase = sim.world.run.phase;
+  if (phase !== "RUN_ACTIVE" && phase !== "BOSS_INTRO") return;
+  const intro = bossStoreFor(sim.world).anyInState("INTRO");
+  if (intro && phase === "RUN_ACTIVE") sim.session.tryTransition("BOSS_INTRO");
+  else if (!intro && phase === "BOSS_INTRO") sim.session.tryTransition("RUN_ACTIVE");
+}
+
+/**
  * `BossSystem`'s phase mask (`R-14.3`, `02` §5.3 row 14): `tick` in `RUN_ACTIVE`,
  * `tick (intro only)` in `BOSS_INTRO`, frozen in the other five phases.
  */
@@ -715,5 +730,6 @@ export const BossSystem: SystemDef = {
   // read as "this system consumes input" while consuming none.
   run(sim: Sim): void {
     stepBossEncounters(sim, 1);
+    syncBossIntroPhase(sim);
   },
 };

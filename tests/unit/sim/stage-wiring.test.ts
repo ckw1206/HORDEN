@@ -556,7 +556,8 @@ describe("adjudication 2.5 — the Survival BOSS cadence is wired, and the ELITE
   it("the survival cadence is NOT advanced once the phase freezes the system (R-14.3, both directions)", () => {
     const h = survival();
     keepStageWindowAlive(h);
-    h.step(181 * 60);
+    // Past the first periodic boss's R-12.9 intro, whose only exit is RUN_ACTIVE.
+    h.step(184 * 60);
     const nextAt = h.sim.world.budget.nextSurvivalBossAtS;
     const cycle = h.sim.world.budget.bossCycleIndex;
     const runTimeS = h.sim.world.run.runTimeS;
@@ -564,7 +565,7 @@ describe("adjudication 2.5 — the Survival BOSS cadence is wired, and the ELITE
 
     // PAUSED is not in StageSystem's mask, so neither the clock nor the cadence
     // can move — the frozen direction.
-    h.sim.world.run.phase = "PAUSED";
+    h.sim.session.transition("PAUSED");
     h.step(400 * 60);
     expect(h.sim.world.run.runTimeS).toBe(runTimeS);
     expect(h.sim.world.budget.nextSurvivalBossAtS).toBe(nextAt);
@@ -577,7 +578,7 @@ describe("adjudication 2.5 — the Survival BOSS cadence is wired, and the ELITE
     // the modulo makes the index alone a weak signal. The window is one period,
     // not more: a simulated survival run costs more per tick the longer it runs,
     // so a longer window only added time, not evidence.
-    h.sim.world.run.phase = "RUN_ACTIVE";
+    h.sim.session.transition("RUN_ACTIVE");
     h.step(181 * 60);
     expect(h.sim.world.run.runTimeS).toBeGreaterThan(runTimeS);
     expect(h.sim.world.budget.nextSurvivalBossAtS).toBe(540);
@@ -682,6 +683,9 @@ describe("fix 5 (S1-F1) — the R-1.11(a) victory is offered, not forced", () =>
     const bossHandle = world.handles.alloc();
     const encounter = startBossEncounter(world, finalBoss, 1, NULL_HANDLE, bossHandle);
     encounter.fsm.health = 0; // `gateBossDefeated`'s own predicate.
+    // Past its R-12.9 intro: a dead boss is never in INTRO, so the session stays RUN_ACTIVE.
+    encounter.fsm.state = "DEAD";
+    encounter.fsm.deathTicksLeft = 120; // its R-7.6 death sequence outlasts the window below
 
     // **The refusal half.** The offer is made and turned down; NOTHING is written.
     // (`SystemDef.run`'s declared arity is `(sim, input)` — `registry.ts`
