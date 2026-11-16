@@ -125,6 +125,8 @@ const TWO_POW_32 = 4294967296;
 
 /** The interpolated player pose the camera follows. */
 export interface PlayerPose {
+  /** The visual lane the player row was drawn in. */
+  lane: number;
   x: number;
   y: number;
   z: number;
@@ -291,7 +293,7 @@ export function createSnapshotBridge(
   const headingPrev = new Float64Array(MAX_SNAPSHOT_ROWS);
   const headingTick = new Int32Array(MAX_SNAPSHOT_ROWS).fill(-1);
 
-  const player: PlayerPose = { x: 0, y: 0, z: 0, rotY: 0 };
+  const player: PlayerPose = { lane: 0, x: 0, y: 0, z: 0, rotY: 0 };
   const stats: BridgeStats = {
     drawn: 0,
     culled: 0,
@@ -497,6 +499,7 @@ export function createSnapshotBridge(
           player.z = z;
           player.rotY = rotY;
           const lane = VISUALS[visualIndex]!.cls === "player" ? visualIndex : playerVisual;
+          player.lane = lane;
           if (emit(pools[lane]!, lane, handle, x, y, z, rotY, 0)) stats.drawn += 1;
           else stats.dropped += 1;
           continue;
@@ -539,6 +542,7 @@ export function createSnapshotBridge(
         player.y = sp.y;
         player.z = sp.z;
         player.rotY = sp.rotY;
+        player.lane = playerVisual;
         if (emit(pools[playerVisual]!, playerVisual, playerHandle, sp.x, sp.y, sp.z, sp.rotY, 0))
           stats.drawn += 1;
         else stats.dropped += 1;

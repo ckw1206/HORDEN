@@ -1547,3 +1547,23 @@
   6. The rulebook section is `R-27`; if another branch also claims it, renumber this one (nothing outside `01`, `23` and the tests cites it by number but the validator's messages and the constants' comments).
 - **Reversal:** each is a value or a line in the recipe files, `recipes/rig.ts` or `registry.ts`.
 
+## D-513 — The player classes are human rigged glTF models, built by committed Blender scripts from three CC0 packs
+
+- **Source:** owner decisions relayed by the coordinator ("1: yes 2: yes", patch missing clips, resize); the repository owner downloaded the three packs; all **owner to confirm**.
+- **Decision:** Archer, Mage and Warrior draw as humans. Packs, all CC0 1.0 (licence files committed beside the models): Universal Base Characters [Standard], Modular Character Outfits – Fantasy [Standard], Universal Animation Library [Standard] (`UAL1_Standard.glb`), by Quaternius; pages and use in `public/assets/models/characters/SOURCES.md`. The free tier has two bodies and a Peasant and a Ranger outfit, so: Archer = male body in the Ranger outfit; Warrior = male body in the Peasant outfit with the Ranger pauldron (mirrored and enlarged); Mage = female body in the Peasant outfit with the Ranger hood. Mapping of lanes: Emberling's lane is the Mage, Aquafin's the Archer, Thornback's the Warrior (`09` §15.5). The scripts are `tools/models/{common,warrior,archer,mage}.py`, run by `tools/models/build.sh` under Blender 5.3 in background mode; the script, not the `.glb`, is the source.
+- **Patched:** the library has no bow clip, so the Archer's `attack` is authored in `archer.py` (draw, hold, release, on the same rig, by aiming the arm bones). All gear is original and built in the scripts: Warrior cuirass, helm, sword, shield, bracers, greaves, belt; Archer bow, quiver, arrows; Mage robe, sash, staff, glowing focus. The other clips are library clips renamed to the standard's (`idle` Idle_Loop, `move` Jog_Fwd_Loop, `hit` Hit_Chest, `death` Death01; Warrior `attack` Sword_Attack and `cast` Punch_Cross; Mage `attack` Spell_Simple_Shoot and `cast` Spell_Simple_Idle_Loop; Archer `cast` Spell_Simple_Shoot).
+- **Resized:** fingers and leaf bones folded into the hands (65 bones to 23); textures dropped for one flat colour per palette slot; each piece decimated; meshopt-compressed. Final: Warrior 6,891 triangles and 311,364 bytes; Archer 7,079 and 341,380; Mage 6,140 and 320,180 (the Player row of `09` §11.3 is 8,000). Meshopt was chosen over DRACO because its decoder is a module inside three and needs no served file; no npm dependency was added.
+- **Reversal:** delete `public/assets/models/characters/` and `character-actors`'s files: the lanes fall back to the procedural familiars (`09` §11.9).
+
+## D-514 — The in-run player is a `SkinnedMesh` per `09` §3.3; the camp portrait is a small canvas of the same file
+
+- **Source:** coordinator ruling (render preview "through the render layer", UI reads a view-model); **owner to confirm**.
+- **Decision:** `render/scene/character-actors` draws the player's model and hides the lane's instanced copy once loaded; a failed or pending load leaves the procedural model. Only idle, move and hit are played (no action state in the render row, `23` §10). The camp portrait (`ui/hub/character-preview`, in `ui/hub`, one step outside the armory folder the ruling named, because the coloured circles live in `camp.tsx`) mounts `render/scene/character-preview`, which owns a small canvas, renderer and loop and draws only while mounted. A locked creature's model is shown desaturated, like its chip; the flat chip shows while loading and without WebGL.
+- **Reversal:** each is a file in the list above.
+
+## D-515 — "Stronger Warrior", and open-source weapons and equipment
+
+- **Source:** the repository owner, in chat: "make the warrior look a bit stronger, just a bit"; "for weapons, equipments, look for open source too".
+- **Decision:** the Warrior gets a larger pauldron pair (x1.35), a rounder and wider cuirass, bracers, shin guards, knee plates and a broad belt (`warrior.py`). For weapons and equipment, candidate CC0 packs found, none downloaded yet: KayKit Fantasy Weapons Bits (Creative Commons Zero v1.0, free tier 3.2 MB, glTF; swords, axes, hammers, bows, staves, wands, shields: https://kaylousberg.itch.io/fantasy-weapons-bits) and Quaternius Fantasy Props MegaKit (CC0, Standard tier 94 assets, 143 MB; https://quaternius.itch.io/fantasy-props-megakit). The build scripts' hand-made props are the working defaults until the owner downloads a pack and a script swaps a prop in (`23` §11 rules apply).
+- **Reversal:** values in `warrior.py`.
+

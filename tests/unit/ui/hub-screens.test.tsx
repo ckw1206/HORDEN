@@ -42,12 +42,14 @@ import { SETTINGS_CSS } from "@/ui/settings";
 import { START_CSS } from "@/ui/start";
 import { createHubStore, HUB_TABS, type HubStore, type ShellScreen } from "@/ui/store/hub-store";
 import { createSettingsStore } from "@/ui/store/settings-store";
+import { CharacterPortrait } from "@/ui/hub/character-preview";
 
 type El = ReactElement<Record<string, unknown>>;
 
 /** Components that use hooks stay opaque; everything else expands to host elements. */
 const OPAQUE: readonly unknown[] = [
   BootGate,
+  CharacterPortrait,
   CreatureCollection,
   LocaleMenu,
   SettingsScreen,

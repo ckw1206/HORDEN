@@ -98,6 +98,7 @@ import type {
 } from "./run-renderer";
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
+import { createCharacterActors } from "./character-actors";
 import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
 import { computeDrawingBuffer, type DrawingBufferSize } from "./viewport";
 import {
@@ -197,6 +198,12 @@ function assemble(
   scene.add(worldRoot, actorsRoot, effectsRoot);
 
   const gradientMap = createGradientMap();
+  // The player's rigged model (`23` §8); a host without `fetch` (a headless test) loads none.
+  const characters = createCharacterActors(
+    typeof (view as { fetch?: unknown }).fetch === "function" ? import.meta.env.BASE_URL : null,
+    gradientMap,
+  );
+  scene.add(characters.root); // after the three roots: scene.children[0..2] keep their roles
   const library = createMaterialLibrary(() => createToonMaterial(gradientMap));
   const outlineMaterial = createOutlineMaterial();
   const sky = createSky();
@@ -473,6 +480,7 @@ function assemble(
     flashHit(handle: number, info: HitFlashInfo): void {
       if (disposed) return;
       const snap = lastDrawn;
+      if (snap !== null && handle === snap.player.handle) characters.cueHit();
       const placed = snap !== null && headIn(snap, handle, hitHead);
       if (info.evaded) {
         if (placed) {
@@ -608,13 +616,24 @@ function assemble(
         findEntityPosition(snapshot, intro.handle, bossPoint);
       rig.setBossFocus(framing, bossPoint.x, bossPoint.z);
       const player = bridge.player;
+      const drawnLane = characters.update(
+        player.lane,
+        player.x,
+        player.y,
+        player.z,
+        player.rotY,
+        dtSeconds,
+      )
+        ? player.lane
+        : -1;
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
       camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
       camera.lookAt(pose.pivotX, pose.pivotY, pose.pivotZ);
       sky.mesh.position.set(camera.position.x, 0, camera.position.z);
 
       for (let i = 0; i < meshes.length; i += 1) {
-        const live = bridge.pools[i]!.live;
+        // A lane whose rigged model is drawn has no instanced copy of the player.
+        const live = i === drawnLane ? 0 : bridge.pools[i]!.live;
         const mesh = meshes[i]!;
         mesh.count = live;
         mesh.visible = live > 0;
@@ -633,7 +652,7 @@ function assemble(
         }
         const farMesh = farMeshes[i]!;
         if (farMesh !== null) {
-          const farLive = bridge.farPools[i]!.live;
+          const farLive = i === drawnLane ? 0 : bridge.farPools[i]!.live;
           farMesh.count = farLive;
           farMesh.visible = farLive > 0;
           if (farLive > 0) {
@@ -661,6 +680,7 @@ function assemble(
         outlines[i]?.dispose();
         farMeshes[i]?.dispose();
       }
+      characters.dispose();
       for (let i = 0; i < props.meshes.length; i += 1) props.meshes[i]!.dispose();
       for (let i = 0; i < geometries.length; i += 1) geometries[i]!.dispose();
       for (let i = 0; i < props.geometries.length; i += 1) props.geometries[i]!.dispose();

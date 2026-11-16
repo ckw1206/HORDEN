@@ -1169,7 +1169,9 @@ emitters and overflow policy apply to them unchanged.
 
 ### 15.5 Class models
 
-The three creatures keep their models (owner decision (a)). Class identity is shown by the
+The three player classes are human rigged glTF models (`23` §8, `DECISIONS.md` D-513); the
+creatures keep their procedural models as familiars. The text below describes the creature models and
+still holds for them. Class identity is shown by the
 creature's held prop, attached at a hand anchor that branch B2 adds to each creature's spec in `16-object-specs.md`: a bow for the Archer, a staff
 for the Mage, and the equipped weapon type's axe or greatsword for the Warrior (R-23.3). The props
 are original procedural meshes (§11.11) until authored assets exist.

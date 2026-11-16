@@ -47,6 +47,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | P1 and P1.5 gates | `pnpm exec playwright test --project=production` (builds and serves `dist/` itself; `@P1` and `@P15` write `artifacts/browser/`) |
 | P3 render counters | `pnpm exec playwright test --project production --grep "@P3-perf"` (production build; counts draw calls and triangles at the stress load, with two controls; writes `artifacts/perf/P3-render-counters.json`; takes several minutes on software GL) |
 | P3 target-hardware timings (owner, GPU machine) | `P3_TARGET_HW=1 pnpm exec playwright test --project production --grep "@P3-perf" --headed` (also asserts rows A1 to A4 of `13` §12 over `13` §10's measured window from the frame last drawn when the spec's poll first sees the enemy lane at the cap (possibly a few frames after the first frame at the cap), and writes `artifacts/perf/P3-target-timings.json` with that window's load profile; fails at once on a software renderer) |
+| Build the class models | `tools/models/build.sh <base dir> <outfits dir> <UAL1_Standard.glb> [preview dir]` (Blender 5; `docs/design/23-model-standard.md` §8; writes `public/assets/models/characters/*.glb`) |
 | Typecheck | `pnpm run typecheck` |
 | Lint | `pnpm run lint` (eslint incl. layer and comment rules, `pnpm run depcruise`, `prettier --check`) |
 | Format check | `pnpm run format` |

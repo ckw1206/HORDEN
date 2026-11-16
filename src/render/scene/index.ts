@@ -12,6 +12,9 @@ export type {
   SkillCastInfo,
 } from "./run-renderer";
 export { createRunRenderer } from "./create-run-renderer";
+export { CHARACTER_FILES, CHARACTER_FILE_OF_MODEL_ID } from "./character-actors";
+export { createCharacterPreview } from "./character-preview";
+export type { CharacterPreview } from "./character-preview";
 export {
   ARENA_HALF_EXTENT_M,
   CAMERA_CONFIG,

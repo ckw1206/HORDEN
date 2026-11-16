@@ -11,8 +11,8 @@
  * - {@link loadCharacterGltf} loads and validates a `.glb`, and {@link cloneCharacter}
  *   gives each entity its own skeleton (`SkeletonUtils.clone`).
  *
- * The decoders (DRACO, Meshopt, KTX2) are not wired: a conforming model needs none
- * (`09` §11.3, no authored textures).
+ * The meshopt decoder ships inside three and is wired; DRACO and KTX2 are not (a conforming
+ * model has no authored textures, `09` §11.3).
  */
 
 import { Box3, type AnimationClip, type Bone, type Group, type Object3D } from "three";
@@ -134,7 +134,8 @@ export interface LoadedCharacter {
  */
 export async function loadCharacterGltf(url: string, role: GltfRole): Promise<LoadedCharacter> {
   const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
-  const gltf = await new GLTFLoader().loadAsync(url);
+  const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   const summary = summarizeGltf(gltf);
   const violations = validateGltfCharacter(summary, { file: url, role });
   if (violations.length > 0) {

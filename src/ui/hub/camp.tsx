@@ -11,7 +11,7 @@
 
 import type { RunMode } from "@/core/content-enums";
 import type { RunDifficulty } from "@/core/contracts";
-import { CreatureChip } from "./collection/creature-chip";
+import { CharacterPortrait } from "./character-preview";
 import { CreatureDetails, RosterStrip } from "./creature-details";
 import { DEFAULT_LOCALE, pickLocalized, type Locale } from "../root/kit";
 import { DEFAULT_MAP_ID, MAP_DEFS } from "@/content/maps";
@@ -94,7 +94,9 @@ export function CampView({
     <main lang={locale} className="hz-tab hz-camp" data-testid="camp" aria-label={strings.tab_camp}>
       <section className="hz-camp-roster">
         <div className="hz-portrait" data-testid="camp-portrait">
-          {card === undefined ? null : <CreatureChip modelId={card.modelId} locked={card.locked} />}
+          {card === undefined ? null : (
+            <CharacterPortrait modelId={card.modelId} locked={card.locked} />
+          )}
         </div>
         <RosterStrip
           cards={cards}

@@ -142,3 +142,41 @@ export function createOutlineMaterial(): MeshBasicMaterial {
   material.customProgramCacheKey = (): string => "horden-outline-joints";
   return material;
 }
+
+/**
+ * The body material of a loaded character model (`23` §8): one flat palette-slot colour read
+ * from the file, the ramp and the rim, lit like every other model. An emissive slot (a
+ * spell focus) keeps its glow.
+ */
+export function createCharacterToonMaterial(
+  gradientMap: DataTexture,
+  color: Color,
+  emissive: Color,
+): MeshToonMaterial {
+  const material = new MeshToonMaterial({ color, emissive, gradientMap });
+  const rimColor = tokenColor("sun_warm");
+  material.onBeforeCompile = (shader): void => {
+    patchRimShader(shader, rimColor, PRES_RIM_STRENGTH);
+  };
+  material.customProgramCacheKey = (): string => "horden-character-toon-rim";
+  return material;
+}
+
+/**
+ * The outline of a skinned character: back faces in `ink`, pushed out along the skinned
+ * normal by `widthM` after the skin is applied, so the line follows every pose (`09` §10.9).
+ */
+export function createCharacterOutlineMaterial(widthM: number): MeshBasicMaterial {
+  const material = new MeshBasicMaterial({ color: tokenColor("ink"), side: BackSide });
+  material.onBeforeCompile = (shader): void => {
+    shader.uniforms.uOutlineWidth = { value: widthM };
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "uniform float uOutlineWidth;\nvoid main() {")
+      .replace(
+        "#include <skinning_vertex>",
+        "#include <skinning_vertex>\n\ttransformed += normalize( objectNormal ) * uOutlineWidth;",
+      );
+  };
+  material.customProgramCacheKey = (): string => "horden-character-outline";
+  return material;
+}

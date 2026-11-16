@@ -22,7 +22,7 @@ and the ground are not characters; they stay rigid and are governed by `09` §11
 | Tier | Used for | Authored as | Joints come from | Status |
 |---|---|---|---|---|
 | **Procedural jointed** | regular enemies, familiars | a `ModelRecipe` with `joints` (§5) | named parts swung in the vertex shader (§6) | built |
-| **glTF rigged** | player classes, bosses | a `.glb` with a skeleton and clips (§8) | skeleton bones, clips | seam built (§8); **no model authored** |
+| **glTF rigged** | player classes, bosses | a `.glb` with a skeleton and clips (§8) | skeleton bones, clips | built for the three player classes; bosses not authored |
 | **Rigid** | bosses until their glTF lands; everything that is not a character | a `ModelRecipe` without `joints` | none | built (bosses are `placeholder`, `16` §6) |
 
 `render/models/registry` decides which lanes must be jointed (`laneRequiresJoints`): every
@@ -143,31 +143,63 @@ are removed, and the pose pool keeps the pool invariant.
 
 ## 8. The glTF tier (`R-27.4`, `R-27.5`)
 
-**Not authored.** No glTF character exists and none is started: authoring waits for the owner
-to pick a tool. What exists is the seam, `render/models/gltf`, which loads and validates a
-`.glb` and clones it per entity, and nothing in the registry reads it yet.
-
-A conforming model follows `09` §11.3 (units, `+Z` forward, feet pivot, uniform scale 1,
-materials and texture rules, triangle rows) and adds:
+**Built for the three player classes** (Archer, Mage, Warrior: humans, `DECISIONS.md` D-513);
+the bosses are not authored yet. A conforming model follows `09` §11.3 (units, `+Z` forward,
+feet pivot, uniform scale 1, triangle rows) and adds:
 
 - **Skeleton.** At most `MODEL_BONES_ENEMY_MAX` bones (a regular enemy) or
   `MODEL_BONES_HERO_MAX` (a player class or a boss). Bones named `head`, `leg_l` and `leg_r`
   exist; `arm_l`/`arm_r` come as a pair; `tail` is optional. Other bones are free (spine,
-  forearm, fingers); the six names are reserved for the standard joints, so a future code path
-  (a prop attached to `arm_l`, a hit recoil on `head`) finds them by the same names.
+  forearm); the six names are reserved for the standard joints, so a code path (a hit recoil
+  on `head`, a prop on `arm_l`) finds them by the same names.
 - **Clips.** One clip per pose, named `idle`, `move` (the walk pose), `attack`, `cast`, `hit`
   and `death`; bosses add `windup`, `active`, `recovery`, `phase_break` (`09` §11.3). No two
   clips share a name.
+- **Materials.** No authored textures. One flat colour per palette slot, named `slot_<name>`,
+  at most `MODEL_GLTF_MATERIALS_MAX`; the runtime draws each through the game's toon material
+  and an outline hull, so a loaded character looks like a code-built one (`09` §10.9).
 - **Frame.** Lowest point of the bind pose within `MODEL_FOOT_TOL_M` of `y = 0`; root scale 1.
-- **Loading.** `loadCharacterGltf` uses three's `GLTFLoader`; `cloneCharacter` uses
-  `SkeletonUtils.clone` so no two entities share a skeleton. No decoders are wired: a
-  conforming model has no authored textures (`09` §10.12).
-- **Draw path.** `09` §3.3 settles it: a character with at most `PERF_INSTANCE_THRESHOLD`
-  concurrent instances (the player, the bosses) is an individual `SkinnedMesh` with its own
-  `AnimationMixer`; an archetype above it needs a vertex-animation bake, which no glTF
-  character here needs (one player, one or two bosses). The registry lane of a glTF model
-  carries no recipe. The mixer's cost against `PERF_ANIMATION_BUDGET_MS` is **open** until a
-  model exists to measure (§12).
+- **Compression.** `EXT_meshopt_compression`; the decoder ships inside three and needs no
+  file served. DRACO and KTX2 are not used.
+
+**Source is the script.** A `.glb` is built, never hand-edited: `tools/models/<class>.py`
+runs under Blender (`--background`) and `tools/models/common.py` holds the shared pipeline.
+It combines three CC0 packs (sources and licences: `public/assets/models/characters/SOURCES.md`),
+drops fingers and leaf bones, renames the joint bones, flattens materials to palette slots,
+decimates to the Player row of `09` §11.3, builds the class gear (armour, weapons, robe,
+bow) from low-poly primitives weighted to one bone each, authors a clip the library lacks
+(the Archer's bow draw), and exports. The command (needs Blender 5 and the three packs
+unzipped by hand; nothing is fetched):
+
+```text
+tools/models/build.sh "<Universal Base Characters [Standard] dir>" \
+  "<Modular Character Outfits - Fantasy [Standard] dir>" "<UAL1_Standard.glb>" [preview dir]
+```
+
+As built: Warrior 6,891 triangles, 311 KB; Archer 7,079, 341 KB; Mage 6,140, 320 KB; each
+with 23 bones and the six clips. `tests/unit/render/models/characters-glb.test.ts` reads the
+committed files and runs the validator, the triangle row, the material rule and the size
+bound; `tests/unit/render/scene/character-model.test.ts` decodes them and checks the toon
+dressing, the outline, the clips and separate skeletons.
+
+**Runtime** (`09` §3.3 path 1: one player and one or two bosses are below
+`PERF_INSTANCE_THRESHOLD`, so each is an individual `SkinnedMesh` with its own
+`AnimationMixer`; no vertex bake is needed):
+
+- `render/models/gltf` loads and validates a `.glb` (`loadCharacterGltf`) and clones it
+  (`cloneCharacter`, `SkeletonUtils.clone`, so no two entities share a skeleton).
+- `render/scene/character-model` dresses a clone in toon materials and an outline hull and
+  plays its clips with a cross-fade.
+- `render/scene/character-actors` draws the player's model in a run and hides the lane's
+  instanced fallback once the model has loaded; a model that has not loaded, or failed to,
+  leaves the procedural model (`09` §11.9). It plays `idle` standing, `move` walking and
+  `hit` for a hit cue.
+- `render/scene/character-preview` is a small turntable canvas for the camp portrait
+  (`ui/hub/character-preview`): the same `.glb`, idling, turning slowly. The UI hands it a
+  host element and a file name and reads nothing back.
+
+The creatures (Emberling, Aquafin, Thornback) remain procedural jointed models (§5); the
+player lane of each class draws that class's human model.
 
 ## 9. Files, palette slots and "add a model = one file + one registry entry"
 
@@ -189,12 +221,12 @@ model, change its `amp`.
 
 | Pose | glTF clip | Procedural jointed |
 |---|---|---|
-| idle | `idle` | driven (idle channel) |
-| walk | `move` | driven (walk channel) |
-| hit | `hit` | driven (hit channel; with the flash and punch of `09` §10.10) |
-| attack | `attack` | **not in this phase**: the render row carries no per-entity action state |
-| cast | `cast` | **not in this phase**: same reason |
-| death | `death` | **not in this phase**: a dead entity leaves the snapshot the same tick |
+| idle | `idle` | driven (idle channel); the class models play it |
+| walk | `move` | driven (walk channel); the class models play it |
+| hit | `hit` | driven (hit channel; with the flash and punch of `09` §10.10); the class models play it on a hit |
+| attack | `attack` | **not played in this phase**: the render row carries no per-entity action state |
+| cast | `cast` | **not played in this phase**: same reason |
+| death | `death` | **not played in this phase**: a dead entity leaves the snapshot the same tick |
 
 The three missing poses need a render-snapshot field (an action id and its start tick) owned
 by `02` §9; adding one is a contract change and is deliberately not done here (`09` §10.10
