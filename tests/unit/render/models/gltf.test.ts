@@ -50,6 +50,7 @@ describe("validateGltfCharacter", () => {
       { ...GOOD, boneNames: GOOD.boneNames.filter((b) => b !== "arm_r") },
       "skeleton.arm_l|R-27.6",
     ],
+    ["too many materials", { ...GOOD, materialCount: 11 }, "materials|R-27.5"],
     ["feet off the ground", { ...GOOD, minY: 0.4 }, "scene|R-27.1"],
     ["a scaled root", { ...GOOD, rootScale: [1, 100, 1] as const }, "scene.scale|R-27.1"],
   ] as const)(

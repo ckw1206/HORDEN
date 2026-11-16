@@ -16,7 +16,12 @@
  */
 
 import { Box3, type AnimationClip, type Bone, type Group, type Object3D } from "three";
-import { MODEL_BONES_ENEMY_MAX, MODEL_BONES_HERO_MAX, MODEL_FOOT_TOL_M } from "./joints";
+import {
+  MODEL_BONES_ENEMY_MAX,
+  MODEL_BONES_HERO_MAX,
+  MODEL_FOOT_TOL_M,
+  MODEL_GLTF_MATERIALS_MAX,
+} from "./joints";
 import type { ModelViolation } from "./validate";
 
 /** Clips every character carries (`R-27.4`); `move` is the walk pose (`09` §11.3). */
@@ -36,6 +41,8 @@ export interface GltfSummary {
   readonly minY: number;
   /** The root's scale on each axis; the standard is uniform 1 (`R-27.1`). */
   readonly rootScale: readonly [number, number, number];
+  /** Materials in the file; absent is not checked. */
+  readonly materialCount?: number;
 }
 
 /** What a model is for: a boss carries extra clips and a larger bone budget (`R-27.5`). */
@@ -95,6 +102,13 @@ export function validateGltfCharacter(
     fail("skeleton.arm_l", "R-27.6", "arm_l and arm_r come as a pair");
   }
 
+  if (summary.materialCount !== undefined && summary.materialCount > MODEL_GLTF_MATERIALS_MAX) {
+    fail(
+      "materials",
+      "R-27.5",
+      `${summary.materialCount} materials exceed ${MODEL_GLTF_MATERIALS_MAX}`,
+    );
+  }
   if (Math.abs(summary.minY) > MODEL_FOOT_TOL_M) {
     fail(
       "scene",
