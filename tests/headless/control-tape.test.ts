@@ -61,7 +61,7 @@
 import { describe, expect, it } from "vitest";
 import type { InputFrame } from "@/core/input";
 import { PORTAL_ACTIVATION_RADIUS_M } from "@/content/hazards/constants";
-import { requireRegion } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
 import { PORTAL_CHARGE_TICKS_REQUIRED } from "@/sim/stage";
 import { seekingTape } from "../harness/input-tape";
 import { createFixtureSpec } from "../harness/content-fixture";

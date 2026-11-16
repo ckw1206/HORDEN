@@ -14,7 +14,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BOSS_DEFS } from "@/content/bosses";
-import { requireRegion } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { introTicksFor, startBossEncounter } from "@/sim/boss";
 import { NULL_HANDLE } from "@/core/ecs";
