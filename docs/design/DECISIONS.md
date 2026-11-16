@@ -1431,3 +1431,23 @@
   5. Travel is a flight from the cast origin to the target's position at the cast (snapshot rows carry no ability id).
   6. `stone_eruption`'s linger is `sim` (it is a ground zone, R-25.3), not the 0.6 s of its `22` §3 row.
 - **Reversal:** each is a record or a function in `src/render/effects` (`sets.ts`, `play.ts`) or `src/render/feedback`; removing R-24.11 removes `PRES_DMG_NUM_AGGREGATE_S` and the pool's `merge`.
+
+## D-505 — Choices the gear, loot and gold design leaves open, as built in branch B4
+
+- **Source:** branch B4 (`feat/gear-loot`). Where `01` §22–§24, `20` and `12` §16 give no value or no reading, B4 ships the choices below. Each is **owner to confirm**; the owner's rulings on items 8–10 are recorded where they arrive.
+- **Decision:**
+  1. R-22.8 clamps `pct` entries and chance keys only. `maxHealthFlat`, `healthRegenPerSecond`, `critMultiplier` and `damageReduction` are summed and not clamped; `elementPct` is clamped per element.
+  2. Stat-key modes: `maxHealthFlat`, `healthRegenPerSecond`, `critChance`, `critMultiplier`, `damageReduction` and `evadeChance` add `flat`; every other key adds `pct` (`src/content/gear/stats.ts`).
+  3. Draw order (R-23.5, R-23.9, R-23.12): rarity, slot, weapon type, all affix ids, then each affix's quality; a pickup's scatter angle is drawn right after its own rolls; a round clear draws gold, the gear chance, shards, then the core chance; an elite draws the gear chance after its gold.
+  4. R-23.10's walk order is the alphabetical order the rule lists: common, epic, rare, ultimate. A rarity floor compares quality order.
+  5. R-23.9's "Guardian or a Survival boss" is `BossDef.tier === "guardian"`; `finalboss` is the final boss.
+  6. A material quantity is floored after the difficulty multiplier and a quantity of 0 spawns no pickup; gold keeps R-23.18's minimum of 1.
+  7. The Gilded Imp is identified by its enemy record id `treasure_imp` (`TREASURE_IMP_DEF_ID`); a run with no class drops no gear; a boss's loot drops at the boss's position.
+  8. Gold prices: each upgrade step is rounded up to a whole number in the save (R-23.17 says gold is whole), so a Rare total is 1,262, not `20` §6's 1,260.
+  9. A universal item may be equipped by one class at a time (`equipped-elsewhere`); an unequip at `INVENTORY_CAPACITY` is refused (`inventory-full`).
+  10. `LootDropped` names its kind field `lootKind` (`kind` is the envelope's discriminant) and carries no base id, so the loot toast reads "<Rarity> gear" and the item is named on the results Loot panel.
+  11. Build entries raise the spawn health through `allocatePlayerEntity` like any in-run entry; `startRunClass` takes the weapon type and ignores one the class cannot hold.
+  12. `sim/loot` imports `sim/ecs`'s `Pool`; `LootSystem` (order 1130) owns the magnet step so `sim/loot` stays free of `sim/progression`. `10` §3 says `sim/loot` imports `content` and `core` only; the pool is the one exception.
+  13. The ledger record of a collected item is allocated at collection, once per item, the one allocation on the tick path in `sim/loot`.
+  14. The loot actors' spin, bob, pulse and opacity values are presentation tunables without rule IDs (`src/render/scene/loot-actors.ts`, `loot-meshes.ts`).
+- **Reversal:** each item is a value or one-line condition in the file named, or a doc line; none moves a rulebook number.
