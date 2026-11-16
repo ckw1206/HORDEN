@@ -1453,7 +1453,7 @@
 - **Reversal:** each item is a value or one-line condition in the file named, or a doc line; none moves a rulebook number.
 ## D-506 — Where the B5 tree code lives, and what the validator checks
 
-- **Decision (owner to confirm):**
+- **Decision (owner confirmed items 1–4 as built, relayed by the coordinator; the heartwood registry stays in `sim/heartwoods` unless B4's layout makes the fold awkward):**
   1. Heartwood effect records and their registry live in `src/sim/heartwoods/`, not `sim/build` (`21` §7), because `sim/build` is B4's until it lands. Moving them is a file move.
   2. The pure allocate, price and respec rules (R-22.2–R-22.4) live in `src/content/skill-trees/rules.ts`, so the save service and the Tree screen share one price function.
   3. A tree entry carries an optional `element` field, set exactly for `elementPct`; `21` §2 shows `{ stat, value }` only.
