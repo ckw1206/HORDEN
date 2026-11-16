@@ -56,7 +56,7 @@ export interface StatusCount {
 export interface LootFeedEntry {
   /** Grows on every new or updated entry, so a toast restarts when its entry changes. */
   readonly seq: number;
-  readonly kind: "gear" | "ember_shard" | "aether_core";
+  readonly lootKind: "gear" | "ember_shard" | "aether_core";
   /** The gear's rarity; `null` for a material. */
   readonly rarity: GearRarity | null;
   /** `1` for gear; the round's collected count for a material. */
@@ -139,7 +139,7 @@ interface TallyState {
   /** Dropped pickups not yet collected, by `lootIndex`. */
   pickups: Map<
     number,
-    { kind: LootFeedEntry["kind"] | "gold"; rarity: GearRarity | null; amount: number }
+    { lootKind: LootFeedEntry["lootKind"] | "gold"; rarity: GearRarity | null; amount: number }
   >;
   feed: LootFeedEntry[];
   feedSeq: number;
@@ -201,7 +201,7 @@ const HANDLERS: Handlers = {
   },
   LootDropped(state, event) {
     state.pickups.set(event.lootIndex, {
-      kind: event.lootKind,
+      lootKind: event.lootKind,
       rarity: event.rarity,
       amount: event.amount,
     });
@@ -214,21 +214,21 @@ const HANDLERS: Handlers = {
     const pickup = state.pickups.get(event.lootIndex);
     if (pickup === undefined) return;
     state.pickups.delete(event.lootIndex);
-    if (pickup.kind === "gold") return;
+    if (pickup.lootKind === "gold") return;
     state.feedSeq += 1;
     state.feedDirty = true;
     const entry: LootFeedEntry = {
       seq: state.feedSeq,
-      kind: pickup.kind,
+      lootKind: pickup.lootKind,
       rarity: pickup.rarity,
-      amount: pickup.kind === "gear" ? 1 : pickup.amount,
+      amount: pickup.lootKind === "gear" ? 1 : pickup.amount,
       round: state.round,
     };
-    if (pickup.kind !== "gear") {
+    if (pickup.lootKind !== "gear") {
       // Materials collapse: the round's entry of this kind grows and restarts its toast.
       for (let i = state.feed.length - 1; i >= 0; i -= 1) {
         const earlier = state.feed[i]!;
-        if (earlier.kind === pickup.kind && earlier.round === state.round) {
+        if (earlier.lootKind === pickup.lootKind && earlier.round === state.round) {
           state.feed[i] = { ...entry, amount: earlier.amount + entry.amount };
           return;
         }

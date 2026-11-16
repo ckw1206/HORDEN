@@ -39,8 +39,8 @@ export function weaponTypeByte(weaponType: WeaponType | undefined): number {
  * kind, amount, rarity, base, affixes in use, magnet state and position; the ledger its items
  * in collection order and its three totals.
  */
-export function lootProjection(loot: LootState): number[] {
-  const out: number[] = [loot.nextIndex, loot.pickups.length];
+export function lootProjection(loot: LootState): (number | string)[] {
+  const out: (number | string)[] = [loot.nextIndex, loot.pickups.length];
   for (const p of loot.pickups) {
     out.push(p.index, LOOT_INDEX_KIND(p.lootKind), p.amount, RARITY_INDEX[p.rarity]!, p.baseIndex);
     out.push(p.affixCount);
@@ -51,8 +51,8 @@ export function lootProjection(loot: LootState): number[] {
   out.push(ledger.items.length);
   for (const item of ledger.items) {
     out.push(RARITY_INDEX[item.rarity]!, item.affixes.length);
-    for (const a of item.affixes) out.push(hashString(a.affixId), a.q);
-    out.push(hashString(item.baseId));
+    for (const a of item.affixes) out.push(a.affixId, a.q);
+    out.push(item.baseId);
   }
   out.push(ledger.emberShards, ledger.aetherCores, ledger.gold);
   return out;
@@ -60,16 +60,6 @@ export function lootProjection(loot: LootState): number[] {
 
 function LOOT_INDEX_KIND(kind: string): number {
   return LOOT_KIND_INDEX[kind]!;
-}
-
-/** A small stable string digest (UTF-16 code units, FNV-1a 32), so an id folds as a number. */
-function hashString(text: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h;
 }
 
 /** `R-22.8` — the build entries as `stat index, mode, element index, value` quads. */

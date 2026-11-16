@@ -107,7 +107,7 @@ describe("loot feed (R-23.12, 08 §16.4)", () => {
     expect(t.snapshot().lootFeed).toEqual([]);
     t.ingest(collected(3));
     expect(t.snapshot().lootFeed).toEqual([
-      { seq: 1, kind: "gear", rarity: "epic", amount: 1, round: 0 },
+      { seq: 1, lootKind: "gear", rarity: "epic", amount: 1, round: 0 },
     ]);
     // The index is spent: a second collect of it names nothing.
     t.ingest(collected(3));
@@ -132,7 +132,7 @@ describe("loot feed (R-23.12, 08 §16.4)", () => {
     t.ingest(collected(2));
     t.ingest(collected(3));
     const feed = t.snapshot().lootFeed;
-    expect(feed.map((e) => [e.kind, e.amount])).toEqual([
+    expect(feed.map((e) => [e.lootKind, e.amount])).toEqual([
       ["ember_shard", 7],
       ["aether_core", 1],
     ]);
@@ -144,7 +144,7 @@ describe("loot feed (R-23.12, 08 §16.4)", () => {
     expect(
       t
         .snapshot()
-        .lootFeed.filter((e) => e.kind === "ember_shard")
+        .lootFeed.filter((e) => e.lootKind === "ember_shard")
         .map((e) => e.amount),
     ).toEqual([7, 2]);
   });
@@ -166,7 +166,7 @@ describe("loot feed (R-23.12, 08 §16.4)", () => {
 describe("loot toast (R-24.7, 08 §12, §16.4)", () => {
   const gear = (rarity: NonNullable<LootFeedEntry["rarity"]>, seq: number): LootFeedEntry => ({
     seq,
-    kind: "gear",
+    lootKind: "gear",
     rarity,
     amount: 1,
     round: 1,
@@ -184,8 +184,20 @@ describe("loot toast (R-24.7, 08 §12, §16.4)", () => {
   });
 
   it("R-23.12: a material reads '+n Ember Shards', in both locales", () => {
-    const shard: LootFeedEntry = { seq: 1, kind: "ember_shard", rarity: null, amount: 7, round: 1 };
-    const core: LootFeedEntry = { seq: 2, kind: "aether_core", rarity: null, amount: 2, round: 1 };
+    const shard: LootFeedEntry = {
+      seq: 1,
+      lootKind: "ember_shard",
+      rarity: null,
+      amount: 7,
+      round: 1,
+    };
+    const core: LootFeedEntry = {
+      seq: 2,
+      lootKind: "aether_core",
+      rarity: null,
+      amount: 2,
+      round: 1,
+    };
     expect(lootToastText(shard, HUD_STRINGS, "en-US")).toBe("+7 Ember Shards");
     expect(lootToastText(core, HUD_STRINGS, "en-US")).toBe("+2 Aether Cores");
     expect(lootToastText(shard, HUD_STRINGS, "zh-Hant-TW")).toBe("+7 燼晶碎片");

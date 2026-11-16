@@ -126,7 +126,7 @@ export function upgradeCost(rarity: GearLevelled["rarity"], level: number): Upgr
 /** `R-23.20` — the gold price of an item's next reroll, given `n` rerolls already made. */
 export function rerollGold(rarity: GearLevelled["rarity"], n: number): number {
   return (
-    GOLD_REROLL_BASE * GEAR_RARITY_COST_MULT[rarity] * 2 ** Math.min(n, GOLD_REROLL_DOUBLINGS_MAX)
+    GOLD_REROLL_BASE * GEAR_RARITY_COST_MULT[rarity] * (1 << Math.min(n, GOLD_REROLL_DOUBLINGS_MAX))
   );
 }
 

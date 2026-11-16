@@ -95,8 +95,8 @@ describe("R-24.6 Essence wisps", () => {
       reason: "enemyKill" as never,
       total: 9,
     };
-    sink.emit(base);
-    sink.emit({ ...base, x: 3, z: -2 } as never);
+    sink.emit(base as never);
+    sink.emit({ ...base, x: 3, z: -2 });
     const seen: number[][] = [];
     sink.drainWisps((w) => seen.push([w.amount, w.x, w.z]));
     expect(seen).toEqual([[4, 3, -2]]);

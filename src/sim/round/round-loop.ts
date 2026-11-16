@@ -75,7 +75,7 @@ function clearRound(sim: Sim, defs: readonly RoundEventDef[], scratch: RoundScra
   const { world } = sim;
   endEvent(sim, defs, scratch);
   sim.events.emit({ kind: "RoundCleared", tick: world.tick, roundIndex: world.round.roundIndex });
-  // R-23.12: every live pickup is collected first, then this round's own loot spawns (R-23.9).
+  // R-23.12: every live pickup is collected first, then the clear's own loot spawns (R-23.9).
   collectAllLoot(world.loot, world.tick, sim.events);
   dropRoundClearLoot(world, sim.events);
   if (roundChoiceDue(world.round.roundIndex)) world.round.pendingRoundChoice = true;

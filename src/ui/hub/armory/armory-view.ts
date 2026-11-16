@@ -398,27 +398,35 @@ export function buildArmoryView(
   };
 }
 
+/** The toast sentence of each committed action, looked up by the action's kind (NS-1). */
+const DONE_TEXT: {
+  readonly [K in ArmoryDone["kind"]]: (
+    done: Extract<ArmoryDone, { kind: K }>,
+    name: string,
+    locale: Locale,
+  ) => string;
+} = {
+  equipped: (_done, name, locale) => fill(armoryStrings(locale).toastEquipped, { name }),
+  unequipped: (_done, name, locale) => fill(armoryStrings(locale).toastUnequipped, { name }),
+  upgraded: (done, name, locale) =>
+    fill(armoryStrings(locale).toastUpgraded, { name, level: done.level }),
+  rerolled: (done, _name, locale) => {
+    const word = (id: string): string => {
+      const affix = affixById(id);
+      return affix === undefined ? id : pickLocalized(locale, affix.displayName, affix.nameZhHant);
+    };
+    return fill(armoryStrings(locale).toastRerolled, { from: word(done.from), to: word(done.to) });
+  },
+  salvaged: (done, name, locale) =>
+    fill(armoryStrings(locale).toastSalvaged, {
+      name,
+      refund: gearAmountsText(done.refund, locale),
+    }),
+};
+
 /** The toast sentence after a committed action. */
 export function armoryDoneText(done: ArmoryDone, locale: Locale = DEFAULT_LOCALE): string {
-  const t = armoryStrings(locale);
   const name = baseName(done.baseId, locale);
-  switch (done.kind) {
-    case "equipped":
-      return fill(t.toastEquipped, { name });
-    case "unequipped":
-      return fill(t.toastUnequipped, { name });
-    case "upgraded":
-      return fill(t.toastUpgraded, { name, level: done.level });
-    case "rerolled": {
-      const word = (id: string): string => {
-        const affix = affixById(id);
-        return affix === undefined
-          ? id
-          : pickLocalized(locale, affix.displayName, affix.nameZhHant);
-      };
-      return fill(t.toastRerolled, { from: word(done.from), to: word(done.to) });
-    }
-    case "salvaged":
-      return fill(t.toastSalvaged, { name, refund: gearAmountsText(done.refund, locale) });
-  }
+  const text = DONE_TEXT[done.kind] as (d: ArmoryDone, n: string, l: Locale) => string;
+  return text(done, name, locale);
 }

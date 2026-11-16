@@ -25,13 +25,13 @@ export const LOOT_TOASTS_SHOWN = 4;
 
 /** The words of one entry. */
 export function lootToastText(entry: LootFeedEntry, strings: HudStrings, locale: Locale): string {
-  if (entry.kind === "gear") {
+  if (entry.lootKind === "gear") {
     return fill(strings.lootGear, { rarity: gearRarityWord(entry.rarity ?? "common", locale) });
   }
   const gear = gearStrings(locale);
   return fill(strings.lootMaterial, {
     amount: entry.amount,
-    name: entry.kind === "ember_shard" ? gear.emberShards : gear.aetherCores,
+    name: entry.lootKind === "ember_shard" ? gear.emberShards : gear.aetherCores,
   });
 }
 
@@ -53,7 +53,7 @@ export function LootToastsView({ entries }: { readonly entries: readonly LootFee
           key={entry.seq}
           className="hz-loot-toast"
           data-testid="hud-loot-toast"
-          data-kind={entry.kind}
+          data-kind={entry.lootKind}
           data-rarity={entry.rarity ?? "none"}
         >
           {lootToastText(entry, strings, locale)}

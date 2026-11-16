@@ -119,7 +119,7 @@ describe("gate predicates in both directions (AGENTS.md §6)", () => {
 });
 
 describe("debug host — driving stepSimulation, never mutating sim state", () => {
-  it("builds a view-model from a real sim: tick, hash, and the five stream states", () => {
+  it("builds a view-model from a real sim: tick, hash, and the six stream states", () => {
     const host = createDebugHost();
     const vm = host.current();
     expect(vm.tick).toBe(0);
@@ -131,6 +131,7 @@ describe("debug host — driving stepSimulation, never mutating sim state", () =
       "STREAM_CHOICE",
       "STREAM_COSMETIC",
       "STREAM_EVENT",
+      "STREAM_GEAR",
     ]);
   });
 
