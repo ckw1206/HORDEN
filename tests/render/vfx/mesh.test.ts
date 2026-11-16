@@ -13,6 +13,10 @@ import {
   VFX_PARTS_MAX,
   VFX_PRIM_INSTANCES_PER_EFFECT_MAX,
   VFX_PRIM_KINDS,
+  FX_FLOATS,
+  MATRIX_FLOATS,
+  RGB_FLOATS,
+  layoutEffects,
   VFX_SKILL_DRAW_CALLS_MAX,
   createEffectMesh,
   createEffectPool,
@@ -100,7 +104,22 @@ describe("effect meshes", () => {
     for (const child of mesh.root.children) {
       const m = child as import("three").InstancedMesh;
       expect(m.count).toBeLessThanOrEqual(m.instanceMatrix.count);
+      expect(m.visible).toBe(m.count > 0);
     }
+    const expected = new Int32Array(VFX_PRIMS.length);
+    const per = pool.capacity * VFX_PRIM_INSTANCES_PER_EFFECT_MAX;
+    layoutEffects(
+      pool,
+      VFX_PRIMS.map(() => new Float32Array(per * MATRIX_FLOATS)),
+      VFX_PRIMS.map(() => new Float32Array(per * RGB_FLOATS)),
+      VFX_PRIMS.map(() => new Float32Array(per * FX_FLOATS)),
+      expected,
+      false,
+    );
+    expect(expected.reduce((a, n) => a + n, 0)).toBeGreaterThan(100);
+    mesh.root.children.forEach((c, p) =>
+      expect((c as import("three").InstancedMesh).count).toBe(expected[p]),
+    );
     expect(VFX_COLOUR_TOKENS.length).toBe(9);
   });
 });

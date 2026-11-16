@@ -38,8 +38,9 @@ export interface EffectMesh {
 
 /** Mark only the first `n` instances of an attribute for upload. */
 function upload(attr: InstancedBufferAttribute, n: number): void {
-  attr.clearUpdateRanges();
-  attr.addUpdateRange(0, n * attr.itemSize);
+  // The range is created once and then edited in place: no allocation per frame.
+  if (attr.updateRanges.length === 0) attr.addUpdateRange(0, n * attr.itemSize);
+  else attr.updateRanges[0]!.count = n * attr.itemSize;
   attr.needsUpdate = true;
 }
 
