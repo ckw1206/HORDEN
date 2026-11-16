@@ -89,4 +89,9 @@ export interface RunResultSummary {
   readonly essenceEarned: number;
   /** `R-15.7` — creature ids unlocked this run. */
   readonly unlocksEarned: readonly string[];
+  /**
+   * `R-23.14` — what the run collected. Absent for a payload built without a run (a lab or
+   * fixture), which credits nothing.
+   */
+  readonly loot?: RunLootLedger;
 }
