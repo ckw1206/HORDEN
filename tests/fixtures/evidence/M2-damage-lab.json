@@ -2,7 +2,7 @@
   "tapeId": "M2-damage-lab",
   "seed": 1592590338,
   "contentVersion": "feel-harness-m2",
-  "revisionNote": "Revised by the player stun and the guardian taunt (R-8.9, R-3.11, DECISIONS.md D-453): the Player row gains the hashed stunTicksLeft column (02 §4.4, §7.4.1), so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun, the function the feel driver's page calls, on linux/amd64.",
+  "revisionNote": "Revised by the compliance fixes (R-14.4, R-12.9, R-1.10, R-6.5, R-8.3, R-3.12, 13 section 5.5): grace ticks run gameplay, boss intros hold BOSS_INTRO, resistance and Slow apply and the KnockbackState store joins the hash, so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun on linux/amd64.",
   "progression": {
     "level": 1,
     "xp": 0
@@ -11,15 +11,15 @@
   "checkpoints": [
     {
       "tick": 0,
-      "hash": "0x5357fa3f3001c91e"
+      "hash": "0x24b9284fd33b1940"
     },
     {
       "tick": 60,
-      "hash": "0x2be7f4ff73acdba2"
+      "hash": "0x2b8deb4d7cb71f24"
     },
     {
       "tick": 120,
-      "hash": "0x0181c2e03b48a121"
+      "hash": "0xbce5aeda2dd5b843"
     }
   ]
 }
