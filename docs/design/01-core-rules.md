@@ -1332,7 +1332,7 @@ All four allow both modes.
 
 **Status: designed for P4 (`15-roadmap.md` §13), not built.** The owner expanded the scope for classes, class kits, a class skill tree, persistent gear, gold and loot, combat feedback and per-skill visual effects (`DECISIONS.md` D-460). Three things in §20–§25 are owner decisions: gold as a separate currency (D-472), the names (D-473) and the requirement of a distinct effect per skill (D-474). Every value in §20–§25 is owner-to-confirm (D-461–D-474). Until P4's branches land, the rules of §1–§19 describe the running game and these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
 
-**R-20.1 — Class roster.** Three classes: `archer`, `mage` and `warrior`. Each creature record names exactly one `classId` (`11` §13), and each class is played by exactly one MVP creature: `aquafin` is the Archer, `emberling` the Mage and `thornback` the Warrior (D-461). The creatures keep their ids, models and unlock requirements (R-15.7). A class record (`ClassDef`, `content/classes`) holds the class stat block (R-20.2), the basic attack (R-20.6), the dash style (R-21.2), the slot set and weapon types (R-23.1, R-23.3) and the tree id (R-22.1).
+**R-20.1 — Class roster.** Three classes: `archer`, `mage` and `warrior`. Each creature record names exactly one `classId` (`11` §13), and each class is played by exactly one MVP creature: `aquafin` is the Archer, `emberling` the Mage and `thornback` the Warrior (D-461). The creatures keep their ids, models and unlock requirements (R-15.7). A class record (`ClassDef`, `content/classes`) holds the class stat block (R-20.2), the basic attack (R-20.6), the dash style (R-21.2), the weapon types (R-23.3), the slot set (R-23.1, added by branch B4) and the tree id (R-22.1, added by branch B5).
 
 **R-20.2 — Class stat block.** Base values per class. A `pct` value enters the stat's in-run pool as a run-start entry (R-20.3); a negative value is legal here and nowhere else in a creature record.
 
@@ -1579,7 +1579,7 @@ A stat key not in this table cannot appear on a node or an item.
 | `axe` | `AXE_SPEED_PCT` | `AXE_DAMAGE_PCT` | unchanged |
 | `greatsword` | `GREATSWORD_SPEED_PCT` | `GREATSWORD_DAMAGE_PCT` | `+ GREATSWORD_ARC_ADD_DEG` |
 
-With no weapon equipped the class's default type applies (`bow`, `staff`, `axe`).
+With no weapon equipped the class's default type applies (`bow`, `staff`, `axe`). The `WeaponType` union and these four rows are declared in `content/classes`, and from branch B2 a run applies its class's default type. Gear and `RunConfig.weaponType` (R-23.15) arrive with branch B4, which lets an equipped weapon replace the default; `content/gear` reads the rows and never redeclares them.
 
 **R-23.4 — Item stats.** An item has one implicit stat fixed by its slot (`20-equipment.md` §3) and `GEAR_AFFIX_COUNT[rarity]` affixes. Its budget is `GEAR_RARITY_BP[rarity] × GEAR_SLOT_MULT[slot] × (1 + GEAR_UPGRADE_BP_PCT × upgradeLevel)` BP (R-22.5). The implicit takes `GEAR_IMPLICIT_SHARE` of it; the affixes split the rest equally, each scaled by its own roll quality `q`. A stat value is `BP share × q × weight` (R-22.5), recomputed whenever the level changes, so an upgrade scales every line.
 

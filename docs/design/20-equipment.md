@@ -167,10 +167,11 @@ if the runs-to-max figure leaves `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`,
 
 | Module | Holds | Layer |
 |---|---|---|
-| `content/gear` | base items, affixes, materials, slot sets, weapon-type modifiers, validation | L1 |
+| `content/gear` | base items, affixes, materials, slot sets, validation | L1 |
+| `content/classes` | the `WeaponType` union and R-23.3's modifier rows (declared in branch B2); `ClassDef.slots` (B4) | L1 |
 | `sim/loot` | the loot system, the pickup spawn and collection, the ledger | L2 |
 | `services/save` | the `inventory` domain, its migration step and the settle credit | L3 |
 | `ui/hub/armory` | the Armory screen | L5 |
 
-`content/gear` is the registry for slots and weapon types: no `switch` on a slot or a type outside
-it (`AGENTS.md` §3).
+`content/gear` is the registry for slots and `content/classes` for weapon types (R-23.3): no `switch` on a slot or a type outside
+its registry (`AGENTS.md` §3).

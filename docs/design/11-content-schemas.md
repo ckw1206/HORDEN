@@ -2163,9 +2163,9 @@ interface ClassDef {
   statModifiers: readonly StatModifier[];       // R-20.2's pct rows; negative allowed here only
   basicAttackId: AbilityDefId;                  // R-20.6
   dashStyle: "dash" | "blink" | "leap";         // R-21.2, a registry key
-  slots: readonly GearSlot[];                   // R-23.1
-  weaponTypes: readonly WeaponType[];           // R-23.3; the first is the default
-  treeId: string;                               // R-22.1
+  weaponTypes: readonly WeaponType[];           // R-23.3; the first is the default; declared here in B2
+  slots: readonly GearSlot[];                   // R-23.1; added by branch B4
+  treeId: string;                               // R-22.1; added by branch B5
 }
 
 // CharacterDef (§5.1) gains:
