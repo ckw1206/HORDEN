@@ -1,6 +1,6 @@
 /**
  * `render/effects/mesh` — draws the effect pool as one instanced mesh per primitive
- * (R-25.5, R-25.9: thirteen draw calls, far under `VFX_SKILL_DRAW_CALLS_MAX`). L4, browser
+ * (R-25.5, R-25.9: fourteen draw calls, far under `VFX_SKILL_DRAW_CALLS_MAX`). L4, browser
  * (three.js). Geometry is procedural; colour comes from R-25.2's tokens through the instance
  * colour, and opacity, age and flicker through the instance's effect parameters.
  */
@@ -13,15 +13,12 @@ import {
   InstancedMesh,
   type ShaderMaterial,
   DataTexture,
-  LinearMipmapLinearFilter,
   RedFormat,
   type Texture,
   TextureLoader,
   UnsignedByteType,
 } from "three";
 import { ESSENCE_WISP_LIVE_MAX, WISP_TRAIL_ORBS, type WispPool } from "@/render/feedback";
-const ATLAS_URL = new URL("./assets/kenney/atlas.png", import.meta.url).href;
-
 import { geometryFor } from "./geometry";
 import { VFX_PRIM_INSTANCES_PER_EFFECT_MAX } from "./constants";
 import { FX_FLOATS, layoutEffects, layoutWisps, RGB_FLOATS } from "./layout";
@@ -52,14 +49,14 @@ function upload(attr: InstancedBufferAttribute, n: number): void {
   attr.needsUpdate = true;
 }
 
+const ATLAS_URL = new URL("./assets/kenney/atlas.png", import.meta.url).href;
+
 /** The sprite atlas: empty until the browser has loaded it, so a sprite draws nothing meanwhile. */
 function loadAtlas(): Texture {
   const blank = new DataTexture(new Uint8Array([0]), 1, 1, RedFormat, UnsignedByteType);
   blank.needsUpdate = true;
   if (typeof document === "undefined") return blank;
   const loaded = new TextureLoader().load(ATLAS_URL, (tex) => {
-    tex.minFilter = LinearMipmapLinearFilter;
-    tex.generateMipmaps = true;
     tex.needsUpdate = true;
   });
   blank.dispose();

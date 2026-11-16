@@ -304,12 +304,32 @@ describe("R-25.9 sprite atlas", () => {
     const sprite = VFX_PRIMS.indexOf("sprite");
     expect(b.counts[sprite]).toBeGreaterThan(0);
     expect(b.fxs[sprite]![3]).toBe(VFX_SPRITES.indexOf("lightning"));
+    // A sprite's rotation is the part's heading; every other primitive keeps its seed and flicker.
+    const flame = run("ember_orb", VFX_COLOUR_TOKENS.indexOf("fire"), PHASE_TRAVEL, 0.1);
+    const comet = VFX_PRIMS.indexOf("comet");
+    expect(flame.fxs[comet]![3]).toBeGreaterThan(0);
+    expect(flame.fxs[comet]![3]).toBeLessThanOrEqual(1);
+    expect(flame.fxs[comet]![3]).not.toBe(VFX_SPRITES.indexOf("lightning"));
+    // The same layer under two headings rotates the sprite and nothing else.
+    const turned = (yaw: number) => {
+      const pool = createEffectPool();
+      pool.spawn(0, shapeIndex("needle"), 3, PHASE_IMPACT, 0.4, 0, 0, 0, 0, 0, yaw, 1, -1, false);
+      pool.update(0.05);
+      const bb = buffers();
+      layoutEffects(pool, bb.mats, bb.cols, bb.fxs, bb.counts, false);
+      return bb.fxs[sprite]![2]!;
+    };
+    expect(turned(1)).toBeCloseTo(turned(0) + 1, 5);
   });
 
   it("ice shatters into code-built crystal shards and cold sparkle sprites", () => {
     for (const key of ["spin_shard", "ice_crystal", "ice_flower"] as const) {
       const hit = VFX_SHAPES[key].hit ?? [];
-      expect(hit.some((l) => l.prim === "crystal") || key === "ice_flower", key).toBe(true);
+      expect(
+        hit.some((l) => l.prim === "crystal") ||
+          VFX_SHAPES[key].body.some((l) => l.prim === "crystal"),
+        key,
+      ).toBe(true);
       expect(
         hit.some((l) => l.prim === "sprite" && l.sprite === VFX_SPRITES.indexOf("sparkle")),
       ).toBe(true);
