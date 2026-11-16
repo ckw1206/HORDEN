@@ -126,9 +126,8 @@ shape union: one layout row per key), `sets` (the registry: one `VfxSetDef` per 
 skill id), `pool` (R-25.4's pool, per-set recycling, live cap and coalescing), `layout` (turns live
 instances into per-primitive matrices; a part fades by shrinking), `play` (starts a set's phases) and
 `mesh` (five opaque instanced meshes, five draw calls). The gallery lab is `src/app/dev/vfx-gallery.ts`
-(`?vfx=1` in a dev build). Sets exist for the 21 skills in the catalogue: rows 1–3, 9–15, 18–22 and 27–32 of §3 (the
-abilities and evolutions on the base, and the three dash styles). Rows 4–8, 16, 17 and 23–26 arrive
-with B3's skills, one record and one shape entry each.
+(`?vfx=1` in a dev build). Sets exist for all 32 skills of §3: the abilities and evolutions in the catalogue and the three
+dash styles.
 
 **Differences from §3, all presentation.** The shapes are procedural from five primitives (orb, bar,
 ring, crescent, spike), so a row's prose is approximated by layout, not drawn literally: a "fork" is

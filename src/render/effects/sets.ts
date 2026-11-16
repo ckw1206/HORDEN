@@ -81,6 +81,41 @@ export const VFX_SETS: readonly VfxSetDef[] = [
   set("deep_current", "water_current", "water", { impactS: 0.15, linger: SIM }),
   set("root_network", "root_web", "poison", { castS: 0.2, impactS: 0.15, linger: SIM }),
   set("umbral_tempest", "shadow_storm", "shadow", { castS: 0.15, travelS: 0.3, impactS: 0.25 }),
+  set("rime_arrow", "ice_crystal", "water", {
+    castS: 0.08,
+    travelS: 0.25,
+    impactS: 0.35,
+    linger: authored(0.5),
+  }),
+  set("ember_arrow", "flame_arrow", "fire", {
+    castS: 0.08,
+    travelS: 0.25,
+    impactS: 0.3,
+    linger: authored(0.5),
+  }),
+  set("storm_arrow", "fork", "lightning", { castS: 0.1, travelS: 0.25, impactS: 0.1 }),
+  set("venom_arrow", "drip", "poison", {
+    castS: 0.1,
+    travelS: 0.25,
+    impactS: 0.35,
+    linger: authored(0.6),
+  }),
+  set("skyfall_volley", "arrow_rain", "physical", { castS: 0.2, impactS: 0.2, linger: SIM }),
+  set("glacial_bloom", "ice_flower", "water", { castS: 0.2, impactS: 0.25, linger: SIM }),
+  set("creeping_blight", "spore_tendril", "poison", {
+    castS: 0.1,
+    travelS: 0.3,
+    impactS: 0.2,
+    linger: authored(0.3),
+  }),
+  set("thornstorm_flurry", "multi_crescent", "physical", { travelS: 0.15, impactS: 0.08 }),
+  set("cleaving_wave", "ground_crescent", "physical", { castS: 0.08, travelS: 0.3, impactS: 0.2 }),
+  set("wheeling_blade", "spin_disc", "physical", { travelS: 0.4, impactS: 0.15 }),
+  set("thornline_eruption", "line_spikes", "earth", {
+    castS: 0.15,
+    impactS: 0.35,
+    linger: authored(0.4),
+  }),
 ];
 
 const BY_SKILL = new Map<string, number>();

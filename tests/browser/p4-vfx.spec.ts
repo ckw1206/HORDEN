@@ -88,7 +88,7 @@ test.describe("[P4] skill effects", () => {
     expect(statSync(png).size).toBeGreaterThan(0);
     const empty = result.samples[result.samples.length - 1]!;
     expect(result.ids[result.ids.length - 1], "the last cell is the empty one").toBe("");
-    // One cell per registered set (21 on this branch's base) plus the empty cell.
+    // One cell per registered set plus the empty cell.
     expect(result.ids.length - 1).toBe(new Set(result.ids.slice(0, -1)).size);
     expect(result.ids.slice(0, -1).every((id) => id.startsWith("vfx_"))).toBe(true);
 
