@@ -20,7 +20,7 @@
 import { CHARACTER_DEFS } from "@/content/creatures";
 import type { HubPort, RunSetup, SettingsModel } from "@/core/contracts";
 import type { CreateInputService } from "@/services/input";
-import type { RunDriverDeps } from "@/app/run";
+import { equippedGearFor, type RunDriverDeps } from "@/app/run";
 import {
   createRunLifecycle,
   loadRunContent,
@@ -226,7 +226,15 @@ export function createAppController(deps: AppControllerDeps): AppController {
       route = { surface, lifecycle };
       try {
         const { ownedCreatureIds, profile } = hubStore.getState();
-        lifecycle.start(setup, ownedCreatureIds, profile?.metaLevels ?? {});
+        const classId = CHARACTER_DEFS.find((def) => def.id === setup.creatureId)?.classId;
+        lifecycle.start(
+          setup,
+          ownedCreatureIds,
+          profile?.metaLevels ?? {},
+          profile === null || profile === undefined
+            ? []
+            : equippedGearFor(profile.inventory, classId),
+        );
         surface.attach(lifecycle, { settings: { store: settingsStore, port } });
       } catch (error) {
         failRun(error);

@@ -4,7 +4,12 @@
  * from the creature record and never written afterwards.
  */
 
-import { classById, WEAPON_TYPE_MODIFIERS, type ClassDef } from "@/content/classes";
+import {
+  classById,
+  WEAPON_TYPE_MODIFIERS,
+  type ClassDef,
+  type WeaponType,
+} from "@/content/classes";
 import type { CharacterDef } from "@/content/creatures";
 import type { ClassId, DashStyleKey } from "@/content/keys";
 import { foldRunStartEntries } from "../progression/derived-stats";
@@ -25,18 +30,23 @@ export interface RunClass {
 
 /**
  * Resolve `creature`'s class block and fold its run-start entries into `run` (`R-20.3`):
- * the creature's `statModifiers`, then the class's default weapon type's entries
- * (`R-23.3`). Returns `null`, folding nothing, for no creature or an unknown class.
+ * the creature's `statModifiers`, then the weapon type's entries (`R-23.3`): `weaponType` when
+ * the class holds it, else the class's default. Returns `null`, folding nothing, for no creature or an unknown class.
  */
 export function startRunClass(
   run: RunProgression,
   creature: CharacterDef | undefined,
+  weaponType?: WeaponType,
 ): RunClass | null {
   if (creature === undefined) return null;
   const def: ClassDef | undefined = classById(creature.classId);
   if (def === undefined) return null;
   foldRunStartEntries(run, creature.statModifiers, creature.id);
-  const weapon = def.weaponTypes[0];
+  // `R-23.15`: an equipped weapon's type replaces the class default, when the class holds it.
+  const weapon =
+    weaponType !== undefined && def.weaponTypes.includes(weaponType)
+      ? weaponType
+      : def.weaponTypes[0];
   if (weapon !== undefined) foldRunStartEntries(run, WEAPON_TYPE_MODIFIERS[weapon], weapon);
   return {
     classId: def.id,

@@ -76,10 +76,54 @@ export type PurchaseOutcome =
       readonly reason: "MAX_LEVEL" | "INSUFFICIENT_ESSENCE" | "RUN_LIVE" | "WRITE_FAILED";
     };
 
+/**
+ * One owned item as the Armory shows it (`R-23.4`, `12` §16.1). `classId`, `slot`, `baseId` and
+ * `affixId` are content ids; the UI resolves names and stat lines from `content/gear`, so a
+ * budget retune moves every item without a migration.
+ */
+export interface GearItemView {
+  readonly uid: number;
+  readonly baseId: string;
+  readonly rarity: "common" | "rare" | "epic" | "ultimate";
+  readonly upgradeLevel: number;
+  readonly affixes: readonly { readonly affixId: string; readonly q: number }[];
+  /** `R-23.20` — rerolls already made on this item. */
+  readonly rerolls: number;
+}
+
+/** The inventory figures the Armory shows (`R-23.8`, `12` §16.1); a read-only view. */
+export interface InventoryReadModel {
+  /** Every item, equipped or not, ascending uid. */
+  readonly items: readonly GearItemView[];
+  /** Per class id, slot id → equipped item uid (`R-23.1`). */
+  readonly equipped: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly emberShards: number;
+  readonly aetherCores: number;
+}
+
+/** `12` §16.4 — the result of a camp inventory action. A refusal changes nothing. */
+export type CampOutcome =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason:
+        | "RUN_LIVE"
+        | "WRITE_FAILED"
+        | "NOT_FOUND"
+        | "NOT_ALLOWED"
+        | "MAX_LEVEL"
+        | "INSUFFICIENT_MATERIALS"
+        | "INSUFFICIENT_GOLD";
+    };
+
 /** The profile figures the hub screens show (`08` §3.1, §5.1); a read-only view. */
 export interface ProfileReadModel {
   /** `R-15.4` — the durable Essence balance (`CurrencyDoc.essenceBalance`). */
   readonly essenceBalance: number;
+  /** `R-23.17` — the durable gold balance (`CurrencyDoc.goldBalance`). */
+  readonly goldBalance: number;
+  /** `R-23.1`–`R-23.8` — the saved inventory (D9, `12` §16). */
+  readonly inventory: InventoryReadModel;
   /** `R-15.7` — the `CharacterDef.id`s the profile owns. */
   readonly ownedCreatureIds: readonly string[];
   /** `R-1.13` — the best run score (`StatisticsDoc.bestRunScore`). */
@@ -132,4 +176,12 @@ export interface HubPort {
    * then nothing is written (`R-18.15`); a refusal never changes the profile.
    */
   purchaseUpgrade(id: MetaUpgradeId): Promise<PurchaseOutcome>;
+  /** Equip item `uid` in its slot for `classId`, or unequip the slot when `uid` is `null` (`R-23.1`). */
+  equipItem(classId: string, slot: string, uid: number | null): Promise<CampOutcome>;
+  /** Raise item `uid` one level (`R-23.6`). */
+  upgradeItem(uid: number): Promise<CampOutcome>;
+  /** Reroll the affix at `affixIndex` of item `uid` (`R-23.20`). */
+  rerollAffix(uid: number, affixIndex: number): Promise<CampOutcome>;
+  /** Salvage the unequipped item `uid` (`R-23.7`). */
+  salvageItem(uid: number): Promise<CampOutcome>;
 }

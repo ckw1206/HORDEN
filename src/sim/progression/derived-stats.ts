@@ -219,6 +219,8 @@ export interface RunEntry {
   readonly stat: UpgradeStatKey;
   readonly mode: "flat" | "pct";
   readonly value: number;
+  /** Set for `elementPct` only (`R-22.5`): the element the entry applies to. */
+  readonly element?: Element;
 }
 
 /** Append `entries` to the run's modifier list in order (`R-16.4`), each with the next id. */
@@ -238,6 +240,7 @@ function pushEntries(
       stat: entry.stat,
       op: entry.mode === "pct" ? "pctAdd" : "flat",
       value: entry.value,
+      ...(entry.element === undefined ? {} : { element: entry.element }),
       ...(expiresAtTick === undefined ? {} : { expiresAtTick }),
     });
     run.nextModifierId += 1;
@@ -245,8 +248,8 @@ function pushEntries(
 }
 
 /**
- * `R-20.3` — fold a run-start entry list (the class block, the weapon type's entries) into
- * the run's in-run pools, once, at run start.
+ * `R-20.3`, `R-22.8` — fold a run-start entry list (the class block, the weapon type's
+ * entries, the permanent build) into the run's in-run pools, once, at run start.
  */
 export function foldRunStartEntries(
   run: RunProgression,

@@ -25,6 +25,7 @@ import {
 } from "@/content/gear";
 import type { GameEvent } from "@/core/events";
 import type { ClassId } from "@/content/keys";
+import type { EventSink } from "@/core/contracts";
 
 type Setting = "easy" | "normal" | "hard";
 
@@ -33,10 +34,14 @@ function makeWorld(
   classId: ClassId | null = "archer",
   setting: Setting = "normal",
   roundIndex = 1,
-): { world: LootWorld; events: GameEvent[]; emit: { emit(e: GameEvent): void } } {
+): {
+  world: { -readonly [K in keyof LootWorld]: LootWorld[K] };
+  events: GameEvent[];
+  emit: EventSink;
+} {
   const streams = createRngStreams(seed);
   const events: GameEvent[] = [];
-  const world: LootWorld = {
+  const world: { -readonly [K in keyof LootWorld]: LootWorld[K] } = {
     tick: 7,
     loot: createLootState(),
     rng: { STREAM_GEAR: streams.STREAM_GEAR },
@@ -45,7 +50,7 @@ function makeWorld(
     round: { roundIndex },
     progression: { playerX: 10, playerZ: 20 },
   };
-  return { world, events, emit: { emit: (e) => void events.push(e as GameEvent) } };
+  return { world, events, emit: { emit: (e) => void events.push(e as unknown as GameEvent) } };
 }
 
 /** A stub stream returning the queued values in order. */

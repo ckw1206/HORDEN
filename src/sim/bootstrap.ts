@@ -52,7 +52,14 @@ import { createSystemScratch, type SystemScratch } from "./system-scratch";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
 import { resolveMetaStats } from "./progression/meta-stats";
-import { runMaxHealthMeta } from "./progression/derived-stats";
+import {
+  foldRunStartEntries,
+  runMaxHealthFlat,
+  runMaxHealthMeta,
+  runMaxHealthPct,
+} from "./progression/derived-stats";
+import type { WeaponType } from "@/content/classes";
+import type { BuildEntry } from "@/content/gear";
 import { resolveChallenge } from "@/content/challenges";
 // The run-start loadout publication and its load-time catalogue predicate
 // (`R-5.2`).
@@ -161,6 +168,17 @@ export interface RunConfig {
    * run is bit-for-bit the run it was before a second map existed.
    */
   readonly mapId?: string;
+  /**
+   * `R-22.8`, `R-23.15` — the permanent build folded from the class's equipped gear at launch:
+   * clamped stat lines joined to the in-run pools at run start. Absent or empty means no gear,
+   * and such a run keeps the hash it had before gear existed. Hashed when non-empty (`R-22.8`).
+   */
+  readonly buildEntries?: readonly BuildEntry[];
+  /**
+   * `R-23.3`, `R-23.15` — the equipped weapon's type; absent means the class default. Always
+   * hashed, as one byte after the difficulty setting (`R-16.5`).
+   */
+  readonly weaponType?: WeaponType;
 }
 
 /**
@@ -678,8 +696,19 @@ export function bootstrapSim(deps: SimDeps): World {
     checkCreatureChoice(config.creatureId, config.ownedCreatureIds) === "ok"
       ? findCreatureLoadout(config.creatureId)?.record
       : undefined,
+    config.weaponType,
   );
-  allocatePlayerEntity(world, 0, 0, runMaxHealthMeta(world.progression));
+  // `R-22.8`: the permanent build joins the in-run pools after the class block (`R-20.3`).
+  if (config.buildEntries !== undefined && world.playerClass !== null) {
+    foldRunStartEntries(world.progression, config.buildEntries, "build");
+  }
+  // The build's max-health lines (`R-22.8`) raise the spawn health like any in-run entry (`R-7.1`).
+  allocatePlayerEntity(
+    world,
+    runMaxHealthPct(world.progression),
+    runMaxHealthFlat(world.progression),
+    runMaxHealthMeta(world.progression),
+  );
 
   // --- Publish the run's starting ability loadout (`R-5.2`). ---
   //

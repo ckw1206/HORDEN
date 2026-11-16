@@ -85,6 +85,8 @@
 
 import type { GameEvent, Unsubscribe } from "@/core/events";
 import type { CreatureId, UpgradeDefId } from "@/core/ids";
+import { INVENTORY_CAPACITY } from "@/content/gear";
+import type { GearSlot } from "@/content/keys";
 import { CONTENT_VERSION } from "@/content/registry";
 import type { RunResult } from "@/sim";
 
@@ -1663,6 +1665,12 @@ export class SaveService implements SaveBoundary {
     this.lastCommittedProfile = doc;
     this.savedContentVersion = savedContentVersion;
     this.profileWriteRefusal = refusal;
+    // §16.3: repair never removes an item; an inventory over R-23.8's capacity is logged and
+    // loaded as it is, and the next settle's overflow salvage brings it back under.
+    const unequipped = unequippedItems(doc.inventory).length;
+    if (unequipped > INVENTORY_CAPACITY) {
+      this.log({ where: "installProfile", inventoryOverCapacity: unequipped });
+    }
   }
 
   /**

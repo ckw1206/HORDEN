@@ -93,7 +93,10 @@ export interface ProfileOptions {
 export function makeProfile(options: ProfileOptions = {}): ProfileDoc {
   const base = defaultProfile();
   return {
-    currency: { essenceBalance: options.balance ?? base.currency.essenceBalance },
+    currency: {
+      essenceBalance: options.balance ?? base.currency.essenceBalance,
+      goldBalance: base.currency.goldBalance,
+    },
     metaUpgrades: { levels: { ...base.metaUpgrades.levels, ...options.levels } },
     unlocks: {
       ownedCreatureIds: options.ownedCreatureIds ?? [...base.unlocks.ownedCreatureIds],
@@ -101,6 +104,7 @@ export function makeProfile(options: ProfileOptions = {}): ProfileDoc {
     statistics: { ...base.statistics, ...options.statistics },
     progress: { stages: options.stages ?? { ...base.progress.stages } },
     achievements: {},
+    inventory: base.inventory,
     lastSettledRunId: options.lastSettledRunId ?? base.lastSettledRunId,
   };
 }

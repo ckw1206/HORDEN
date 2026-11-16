@@ -228,6 +228,9 @@ export type { RunUiBridge } from "./run-ui-bridge";
 export { CAM_SENSITIVITY_RANGE } from "./hub-port";
 export type {
   HubPort,
+  CampOutcome,
+  GearItemView,
+  InventoryReadModel,
   ProfileReadModel,
   PurchaseOutcome,
   RunDifficulty,

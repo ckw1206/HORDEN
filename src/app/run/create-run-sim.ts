@@ -19,6 +19,8 @@ import { createRngStreams } from "@/core/rng";
 import type { SimClock } from "@/core/time";
 import { createSim, type Sim, type SimDeps } from "@/sim";
 import { metaStatsFromLevels } from "@/sim/progression";
+import { foldEquippedGear } from "@/sim/build";
+import type { GearLevelled } from "@/content/gear";
 
 /**
  * What a run is built from: the hub's {@link RunSetup} and a seed. The seed is the only
@@ -54,6 +56,13 @@ export interface RunBuildOptions {
    * Dev labs build their own sims and pass an empty record.
    */
   readonly metaLevels?: Readonly<Partial<Record<MetaUpgradeId, number>>>;
+  /**
+   * `R-23.15` — the items the run's class has equipped, each at its current level. They are
+   * folded once, here, into `RunConfig.buildEntries` and `RunConfig.weaponType` and are a run
+   * constant after that (`R-22.8`): the sim never reads the inventory. Absent, the run carries
+   * no gear.
+   */
+  readonly equippedGear?: readonly GearLevelled[];
   /** R-14.11: reaches the sim only through the boss intro length (R-4.6). */
   readonly reduceMotion?: boolean;
 }
@@ -95,6 +104,11 @@ export function createRunSim(
       throw new RunStartRefusedError(setup.creatureId, "locked");
     }
   }
+  const classId = CHARACTER_DEFS.find((def) => def.id === setup.creatureId)?.classId;
+  const gear =
+    classId === undefined || options.equippedGear === undefined
+      ? undefined
+      : foldEquippedGear(classId, options.equippedGear);
   // The clock must report the world's tick, which does not exist until `createSim` returns;
   // the closure reads it lazily.
   let sim: Sim | null = null;
@@ -118,6 +132,10 @@ export function createRunSim(
         : { ownedCreatureIds: options.ownedCreatureIds }),
       runSeed: setup.runSeed,
       metaStats: metaStatsFromLevels(options.metaLevels ?? {}),
+      ...(gear === undefined || gear.buildEntries.length === 0
+        ? {}
+        : { buildEntries: gear.buildEntries }),
+      ...(gear?.weaponType === undefined ? {} : { weaponType: gear.weaponType }),
       ...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion }),
       ...(setup.challengeId === undefined ? {} : { challengeId: setup.challengeId }),
       ...(setup.mapId === undefined ? {} : { mapId: setup.mapId }),

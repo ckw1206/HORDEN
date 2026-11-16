@@ -28,6 +28,7 @@ import type {
   RunSetup,
   RunUiBridge,
 } from "@/core/contracts";
+import type { GearLevelled } from "@/content/gear";
 import type { ContentRegistry } from "@/content/registry";
 import type { SettingsModel } from "@/core/contracts";
 import type { RunResult, Sim } from "@/sim";
@@ -88,6 +89,7 @@ export interface RunLifecycle {
     setup: RunSetup,
     ownedCreatureIds: readonly string[],
     metaLevels?: Readonly<Partial<Record<MetaUpgradeId, number>>>,
+    equippedGear?: readonly GearLevelled[],
   ): void;
   /** Ask the live run's input service for the pointer lock (a user gesture's job). */
   requestPointerLock(): void;
@@ -118,6 +120,8 @@ interface StartedConfig {
   readonly reduceMotion: boolean;
   /** `R-15.5` — the profile's levels as read at start; a Retry reuses them (`R-18.15`). */
   readonly metaLevels: Readonly<Partial<Record<MetaUpgradeId, number>>>;
+  /** `R-23.15` — the class's equipped items as read at start; a Retry reuses them. */
+  readonly equippedGear: readonly GearLevelled[];
 }
 
 /** Build the lifecycle over `host`, the element that holds the canvas and takes input. */
@@ -186,6 +190,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
         ownedCreatureIds: started.ownedCreatureIds,
         reduceMotion: started.reduceMotion,
         metaLevels: started.metaLevels,
+        equippedGear: started.equippedGear,
       },
     );
     // Only a sim that was built is a run: a refused creature leaves the previous state alone.
@@ -268,7 +273,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     },
     setup: () => started?.setup ?? null,
     reduceMotion: () => started?.reduceMotion ?? false,
-    start(setup, ownedCreatureIds, metaLevels = {}) {
+    start(setup, ownedCreatureIds, metaLevels = {}, equippedGear = []) {
       if (disposed) return;
       const settings = deps.settings();
       const difficulty: RunDifficulty = settings.difficulty;
@@ -277,6 +282,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
         ownedCreatureIds,
         reduceMotion: settings.reducedMotion,
         metaLevels: { ...metaLevels },
+        equippedGear: equippedGear.slice(),
       };
       driver.start();
     },

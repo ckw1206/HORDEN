@@ -40,8 +40,20 @@ export { QUARANTINE_REASONS, type QuarantineReason } from "./quarantine";
  * reached through the barrel so no consumer deep-imports `meta.ts`. */
 export { priceOf } from "./meta";
 
+export { itemFitsSlot, salvageRefund, unequippedItems } from "./inventory";
+export type {
+  CampRefusal,
+  CampResult,
+  DiscardReport,
+  GearAmounts,
+  LootCreditReport,
+  SalvagedItem,
+} from "./inventory";
+
 export type {
   CharacterDoc,
+  InventoryDoc,
+  ItemRecord,
   MetaUpgradeId,
   ProfileDoc,
   SaveEnvelope,

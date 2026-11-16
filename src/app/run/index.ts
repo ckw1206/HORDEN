@@ -17,3 +17,4 @@ export { createRunUiBridge } from "./run-ui-bridge";
 export type { BridgeHost } from "./run-ui-bridge";
 export { newRunSeed } from "./run-seed";
 export { copyProjection } from "./projection-copy";
+export { equippedGearFor } from "./equipped-gear";

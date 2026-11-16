@@ -152,7 +152,11 @@ function sanitizeCount(value: number): number {
 }
 
 /** `current + add` held to `cap`; the excess is the discard. */
-function addCapped(current: number, add: number, cap: number): { value: number; discarded: number } {
+function addCapped(
+  current: number,
+  add: number,
+  cap: number,
+): { value: number; discarded: number } {
   const sum = current + add;
   return sum > cap ? { value: cap, discarded: sum - cap } : { value: sum, discarded: 0 };
 }
@@ -365,7 +369,11 @@ export function upgradeItem(
   item.spent.gold += cost.gold;
   inv.materials.ember_shard -= cost.ember_shard;
   inv.materials.aether_core -= cost.aether_core;
-  return { ok: true, doc: withInventory(profile, inv, profile.currency.goldBalance - cost.gold), cost };
+  return {
+    ok: true,
+    doc: withInventory(profile, inv, profile.currency.goldBalance - cost.gold),
+    cost,
+  };
 }
 
 /* ------------------------------------------------------------------ *
@@ -410,7 +418,11 @@ export function rerollAffix(
   profile: ProfileDoc,
   uid: number,
   affixIndex: number,
-): CampResult<{ readonly cost: GearAmounts; readonly replaced: string; readonly rolled: { affixId: string; q: number } }> {
+): CampResult<{
+  readonly cost: GearAmounts;
+  readonly replaced: string;
+  readonly rolled: { affixId: string; q: number };
+}> {
   const found = profile.inventory.items.find((candidate) => candidate.uid === uid);
   if (found === undefined) return { ok: false, reason: "no-such-item" };
   if (!Number.isInteger(affixIndex) || affixIndex < 0 || affixIndex >= found.affixes.length) {
@@ -437,7 +449,8 @@ export function rerollAffix(
   if (candidates.length === 0) return { ok: false, reason: "no-affix-candidate" };
 
   const draw = rerollDraws(found.uid, found.rerolls);
-  const picked = candidates[Math.min(candidates.length - 1, Math.floor(draw() * candidates.length))];
+  const picked =
+    candidates[Math.min(candidates.length - 1, Math.floor(draw() * candidates.length))];
   const rolled = {
     affixId: (picked as { id: string }).id,
     q: GEAR_AFFIX_ROLL_MIN + (1 - GEAR_AFFIX_ROLL_MIN) * draw(),
