@@ -62,7 +62,9 @@ describe("palette — 09 §10.8", () => {
       for (const name of readdirSync(dir)) {
         const path = join(dir, name);
         if (statSync(path).isDirectory()) walk(path);
+        // Source files only: a binary asset (a PNG atlas) can hold `#` and hex digits by chance.
         else if (
+          /\.(?:ts|tsx|css)$/.test(path) &&
           hex.test(readFileSync(path, "utf8")) &&
           !path.endsWith("palette.ts") &&
           // UI v2 C17: national flag colours are not palette colours; the one exception.
