@@ -71,6 +71,8 @@ export type { HealthRow } from "./health-store";
 export { PLAYER_STORE_FIELDS, PlayerStore } from "./player-store";
 export type { PlayerRow } from "./player-store";
 export { TARGET_STORE_FIELDS, TargetStore } from "./target-store";
+export { KNOCKBACK_STATE_FIELDS, KnockbackStateStore } from "./knockback-store";
+export type { KnockbackStateRow } from "./knockback-store";
 export type { TargetRow } from "./target-store";
 // The `Transform` store `02` §4.4 declares and §7.4.1 marks
 // `=hashed`. Its row is flat (`x`/`y`/`z`/`rotY`, plus the `R-2.12` `prev*`
@@ -95,6 +97,7 @@ export {
 } from "./elite-codes";
 export {
   enemyArmorDR,
+  enemyResistance,
   enemyAttackIntervalS,
   enemyModifierSpeedMult,
   enemyPoise,

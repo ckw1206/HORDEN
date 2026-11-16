@@ -29,6 +29,7 @@ import {
   TriggerBus,
   absorbShield,
   enemyArmorDR,
+  enemyResistance,
   grantShield,
   enterDying,
   isActive,
@@ -389,7 +390,11 @@ export const DamageSystem: SystemDef = {
       // the pipeline only computes the output and the ordering emits it once.
       // `R-6.4`: an enemy's flat damage reduction (archetype plus elite modifier).
       const enemyCode = enemyCodeOf(world, instance.targetHandle);
-      if (enemyCode !== undefined) instance.defenderDR = enemyArmorDR(enemyCode);
+      if (enemyCode !== undefined) {
+        instance.defenderDR = enemyArmorDR(enemyCode);
+        // `R-6.5`: the defender's resistance to this instance's one element (R-6.6).
+        instance.defenderResistance = enemyResistance(enemyCode, instance.element);
+      }
       // `R-6.4`: the player's flat damage reduction comes from its run modifiers.
       else if (instance.targetHandle === playerHandleOf(world)) {
         instance.defenderDR = runDamageReduction(world.progression);

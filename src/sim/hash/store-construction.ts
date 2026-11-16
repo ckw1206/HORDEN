@@ -133,7 +133,7 @@ export const STORE_STATUS = {
   Lifetime: "owed",
   ExperiencePickup: "owed",
   Invulnerability: "owed",
-  KnockbackState: "owed",
+  KnockbackState: "built",
   HazardVolume: "owed",
   Portal: "owed",
   RewardTag: "owed",
@@ -180,7 +180,6 @@ export const OWED_STORES: Readonly<Record<string, string>> = {
   Lifetime: "entity system — no writer yet",
   ExperiencePickup: "pickup store — not yet built",
   Invulnerability: "entity system — no writer yet",
-  KnockbackState: "entity system — no writer yet",
   RewardTag: "reward store — not yet built",
 
   // `02` §7.4.1's explicit No decisions — no store object is required.

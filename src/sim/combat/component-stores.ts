@@ -44,6 +44,7 @@ import { EnemyStore } from "./enemy-store";
 // the store through `world.stores.byName` rather than through this module.
 import { PlayerStore } from "./player-store";
 import { TargetStore } from "./target-store";
+import { KnockbackStateStore } from "./knockback-store";
 // The `Transform` store `02` §4.4 declares and §7.4.1 marks
 // `=hashed`. Declared beside the other stores this subtree owns; its writers are
 // `sim/spawn`'s drain and `sim/player/player-entity`, both of which read the store
@@ -111,6 +112,9 @@ export const M2_STORE_KEYING = {
   // now occupies that index, or at a handle whose generation has moved on
   // (`R-16.7`).
   Target: "entity-index",
+  // The `KnockbackState` store `02` §4.4 declares and §7.4.1 marks `=hashed`
+  // (`immunityUntilTick`, `R-3.12`); a recycled slot must not inherit the window.
+  KnockbackState: "entity-index",
 } as const satisfies Record<string, StoreKeying>;
 
 /**
@@ -260,6 +264,15 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
       (host.stores.byName.get("Target") as TargetStore | undefined)?.remove(idx(handle));
     },
   },
+  {
+    // `R-3.12`: a recycled slot must not inherit the dead entity's immunity window.
+    name: "KnockbackState",
+    remove: (host, handle) => {
+      (host.stores.byName.get("KnockbackState") as KnockbackStateStore | undefined)?.remove(
+        idx(handle),
+      );
+    },
+  },
 ];
 
 /**
@@ -317,6 +330,9 @@ export function createM2ComponentStores(): Map<string, unknown> {
     // targeting pass would **discard every target it computes**, and
     // `AbilitySystem`'s `hasResolvedTarget` would report no target forever.
     ["Target", new TargetStore()],
+    // The `KnockbackState` store: `R-3.12`'s immunity window, written by
+    // `applyKnockback` and folded by the hash (`02` §7.4.1).
+    ["KnockbackState", new KnockbackStateStore()],
     // The `Player` store: declared `=hashed` in `HASHED_FIELDS` and named in
     // `HASH_STORE_ORDER`. The player entity bootstrap is its writer; the fold
     // covers the controller/dash/coyote/buffer state the movement path reads on

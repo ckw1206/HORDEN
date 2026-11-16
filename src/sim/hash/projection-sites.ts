@@ -177,7 +177,7 @@ export const STORE_ROW_SITES = {
   KnockbackState: {
     verdict: "exception",
     description: "02 §4.4 KnockbackState row (immunityUntilTick)",
-    detail: "no KnockbackStateRow interface exists at M3 (store not built)",
+    detail: "KnockbackStateRow is the one-field SoA row KNOCKBACK_STATE_FIELDS declares",
   },
   RewardTag: {
     verdict: "exception",

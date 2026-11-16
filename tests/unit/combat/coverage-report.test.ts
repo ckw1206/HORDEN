@@ -26,7 +26,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-1.3": "implemented; existing tests cite it outside their titles",
   "R-2.2": "implemented in src (arena bounds, placement); no test cites it",
-  "R-3.12": "not implemented: knockback model (an ability content field only)",
   "R-3.13": "holds by absence (no cast roots or slows movement); no test names it",
   "R-4.1": "render camera constants; no unit test names the rig (browser evidence owns it)",
   "R-4.3": "not implemented: camera collision push-in",

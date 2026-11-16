@@ -11,11 +11,17 @@
 
 import type { EntityHandle } from "@/core/ecs";
 import { idx } from "@/core/ecs";
+import { secondsToTicks } from "@/core/time";
 import type { Sim } from "../../bootstrap";
+import type { KnockbackStateStore } from "../../combat";
 import { createHostileList, type HostileList } from "../../systems/ability-targets";
 
 /** The `R-12.10` knockback cap, metres per second (`R-3.12`'s `KNOCKBACK_MAX_MPS`). */
 const KNOCKBACK_MAX_MPS = 18.0;
+
+/** `R-3.12` — `KNOCKBACK_IMMUNITY_S`: after a knockback the victim ignores further knockback this long. */
+const KNOCKBACK_IMMUNITY_S = 0.5;
+const KNOCKBACK_IMMUNITY_TICKS = secondsToTicks(KNOCKBACK_IMMUNITY_S);
 
 /** The chain hit set never exceeds this many units (`chainCount` + 1 stays well below). */
 export const CHAIN_HIT_CAPACITY = 16;
@@ -69,7 +75,8 @@ interface VelocityColumns {
 
 /**
  * `R-3.12` — a knockback impulse of `force` m/s (capped) along `(dirX, dirZ)`,
- * added to the target's carried velocity. A boss is immune (`R-12.10`).
+ * added to the target's carried velocity. A boss is immune (`R-12.10`), and a
+ * target inside its `KNOCKBACK_IMMUNITY_S` window ignores the shove.
  *
  * A shove that landed is announced to render as `KnockbackApplied` (`02` §8.2)
  * carrying the impulse the unit actually received, so the cue is published after
@@ -91,8 +98,12 @@ export function applyKnockback(
   if (boss !== undefined && boss.has(index)) return;
   const velocity = sim.world.stores.byName.get("Velocity") as VelocityColumns | undefined;
   if (velocity === undefined || !velocity.has(index)) return;
+  const immunity = sim.world.stores.byName.get("KnockbackState") as KnockbackStateStore | undefined;
+  const tick = sim.world.tick;
+  if (immunity !== undefined && immunity.isImmune(index, tick)) return;
   const k = force > KNOCKBACK_MAX_MPS ? KNOCKBACK_MAX_MPS : force;
   velocity.setXZ(index, velocity.vxOf(index) + dirX * k, velocity.vzOf(index) + dirZ * k);
+  immunity?.startImmunity(index, tick + KNOCKBACK_IMMUNITY_TICKS);
   if (source !== null) {
     sim.events.emit({
       kind: "KnockbackApplied",

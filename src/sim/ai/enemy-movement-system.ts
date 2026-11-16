@@ -56,7 +56,7 @@ import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { loadRegion } from "@/content/maps";
 import type { Sim } from "../bootstrap";
-import { isActive, type HealthRecord, type StatusStore } from "../combat";
+import { isActive, slowMagnitude, type HealthRecord, type StatusStore } from "../combat";
 import { enemySolidsFor, probeBlocked, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
 import type { BehaviourInstance } from "./behaviours/behaviour";
 // The AI record table and its attach/detach lifecycle live in a leaf module so
@@ -261,7 +261,10 @@ function runEnemyAi(sim: Sim): void {
     }
 
     // --- application: `R-11.8`'s pipeline, every tick ---
-    applyMovement(scratch, record, env, selfX, selfZ, transform, velocity, index);
+    // R-8.3: the strongest live Slow scales the enemy's movement speed.
+    const container = statuses?.peek(record.handle);
+    const speedMult = container === undefined ? 1 : 1 - slowMagnitude(container);
+    applyMovement(scratch, record, env, selfX, selfZ, transform, velocity, index, speedMult);
     record.lastTick = tick;
   }
 }
@@ -456,13 +459,14 @@ function applyMovement(
   transform: StoreView,
   velocity: VelocityView | undefined,
   index: number,
+  speedMult: number,
 ): void {
   const desired = motionIntentXZInto(record, scratch.desired);
 
   const steerInput = scratch.steerInput;
   steerInput.selfX = selfX;
   steerInput.selfZ = selfZ;
-  steerInput.moveSpeed = record.moveSpeed;
+  steerInput.moveSpeed = record.moveSpeed * speedMult;
   steerInput.desiredX = desired.x;
   steerInput.desiredZ = desired.z;
   // The avoidance trio (`06` §4.3 term 3) is the think tick's probe verdict,

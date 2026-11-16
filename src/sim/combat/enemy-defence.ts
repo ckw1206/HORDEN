@@ -11,6 +11,7 @@
  */
 
 import { ENEMY_ATTACK_INTERVAL_FLOOR_S } from "@/content/balance";
+import type { Element } from "@/core/content-enums";
 import { ENEMY_DEFS } from "@/content/enemies";
 import { modifierParam } from "@/content/enemies/elites";
 import {
@@ -30,6 +31,18 @@ export function enemyArmorDR(code: number): number {
   const own = elite?.baseStatOverride?.armorDR ?? base;
   const modifier = eliteModifierForArchetypeCode(code);
   return own + (modifier === undefined ? 0 : modifierParam(modifier, "armorDRAdd"));
+}
+
+/**
+ * `R-6.5`/`R-6.6`: the enemy's resistance to `element` — its archetype's
+ * `resistances` row (an elite fixed record's `baseStatOverride` wins). The
+ * pipeline clamps it to `[RESIST_FLOOR, RESIST_CAP]`. `0` for an unknown code.
+ */
+export function enemyResistance(code: number, element: Element): number {
+  const elite = eliteDefForArchetypeCode(code);
+  const own =
+    elite?.baseStatOverride?.resistances ?? ENEMY_DEFS[baseArchetypeCode(code)]?.stats.resistances;
+  return own?.[element] ?? 0;
 }
 
 /**

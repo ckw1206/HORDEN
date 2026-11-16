@@ -356,6 +356,7 @@ describe("store defect class — enumerated by mechanism, not by instance", () =
       "Boss",
       "Enemy",
       "Health",
+      "KnockbackState",
       "Player",
       "Projectile",
       "StatusEffects",
@@ -369,8 +370,8 @@ describe("store defect class — enumerated by mechanism, not by instance", () =
     // `createM2ComponentStores()` and `STORE_STORAGE_SIDE` at runtime, so it is a
     // check rather than a restatement of a table.
     expect(built.size).toBe(builtNames.length);
-    expect(built.size).toBe(10);
-    expect(absent.length).toBe(11);
+    expect(built.size).toBe(11);
+    expect(absent.length).toBe(10);
 
     // All six of the class's named instances are now BUILT — `Boss`, `Enemy`,
     // `Player`, `Transform`, `Target` and `Velocity` (`DECISIONS.md` D-34: the enemy
