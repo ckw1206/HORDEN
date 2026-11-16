@@ -769,7 +769,7 @@ The reasoning, applied from this document's own rules rather than invented:
 
 1. **§6.1's comparison rule is the test.** *"A `major` difference is **breaking** (a migration step is required, §6.3). A `minor` difference is **additive** (a new optional field with a default; readable without a step)."* D8 is, for the **existing** `ProfileDoc`, **no change at all** — see point 2. For the new store it is a **new record kind that simply does not exist in an older save**, which is exactly the §7.4 *"a **missing whole domain** … is filled with its default"* case, and exactly what the `1.0 → 1.1` worked example (§6.5) does for `progress` and `achievements`.
 2. **`ProfileDoc`'s shape is unchanged.** D8 is **not** a field of `ProfileDoc` (§3.3.1). An existing v-current `profile` record is byte-for-byte the shape the current build expects. **There is nothing for a migration step to do to it.** A step exists to *transform* a shape; a step that transforms nothing is not a step.
-3. **§6.3.4 forbids a no-op step anyway.** *"A step moves `N → N+1` only."* Inventing `migrate_1_1_to_1_2` that copies its input unchanged and adds an empty store would (a) violate §6.4's *"migrating an already-current record runs zero steps"* spirit, (b) put a version in the chain that no shipped build ever wrote, and (c) create a `1.1` record variant that never existed on disk — the §13.3 fixture rule says a fixture is *"a literal record as that version actually wrote it"*, and a fabricated version has no honest fixture.
+3. **§6.3.4 forbids a no-op step anyway.** *"A step moves `N → N+1` only."* Inventing `migrate_1_1_to_1_2` that copies its input unchanged and adds an empty store would (a) violate §6.4's *"migrating an already-current record runs zero steps"* spirit, (b) put a version in the chain that no shipped build ever wrote, and (c) create a `1.1` record variant that never existed on disk — the §13.3 fixture rule says a fixture is *"a literal record as that version actually wrote it"*, and a fabricated version has no honest fixture. **Scope of this ban (`DECISIONS.md` D-475):** it covers a bump invented for a record whose shape, and every other record kind's shape, is unchanged. It does not cover an identity step in one kind's chain when another kind's shape change moves the shared `SAVE_VERSION` (§16.2): that version is written by a shipped build, the step's fixture is a real record of the older version, and without the step the loader would refuse the record.
 4. **The one thing that genuinely changes a shape is a *future* per-character field** — and §6.1's rule governs it then. A field added to `CharacterDoc` later is a `minor` add (default-filled, readable without a step); a field *removed* or *retyped* is a `major` bump and a step. **D8's introduction is neither**: it introduces a record kind that a reader either finds (and reads) or does not find (and defaults).
 5. **What *does* move is `domainSchemas` — and only for the new domain.** Per §6.2, *"a domain's `schemaVersion` starts at `"1.0"` and changes when that domain's **shape** changes."* The `characters` domain therefore appears in `domainSchemas` as `"characters": "1.0"` on the next write of a **migrated or newly-written** record. Existing `profile` records keep their existing map; `domainSchemas` is *"informational/diagnostic in MVP"* (§6.2) and its absence of a `characters` key can never fail a load.
 
@@ -1393,9 +1393,14 @@ ships one step per kind:
   fails when one is missing. Each step has a literal before/after fixture (§13.3), including a
   `1.1` settings record and a `1.1` character record walked to `1.3`.
 - **Downgrade.** A `1.3` record read by a `1.1` or `1.2` build is newer than that build: `planSteps`
-  returns `newer-than-build`, the record is F4 (§7.3), a copy is quarantined, the session runs on
-  an in-memory default, and every write to that record is refused, so the stored record is never
-  overwritten. A settings or character record follows its kind's F4 meaning (§6.10, §10.2).
+  returns `newer-than-build`, and the outcome differs by record kind. **Profile and settings:** F4 (§7.3, §10.2), a copy is
+  quarantined, the session runs on an in-memory default, and every write to that record is refused,
+  so the stored record is never overwritten. **Character records are not left untouched:** §6.10's
+  per-record F4 copies the record to quarantine and then deletes it from the `characters` store, and
+  the character reads as its default. Quarantine keeps only `SAVE_QUARANTINE_MAX` entries for the
+  whole store (§9.6), so a downgrade with more character records than that loses the oldest copies:
+  rank and personal bests for those characters are gone. Downgrading is not supported, and B4's
+  release note says so.
 
 These are `minor` bumps with a step, as `1.0 → 1.1` was (§6.5): the profile step makes a required
 domain present, so the validated document always has it. Additive settings fields with a harmless

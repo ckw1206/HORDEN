@@ -648,6 +648,12 @@ B6. B1 is render and UI feedback only: the gold and gear drop visuals (R-24.7's 
 rows, R-24.9, R-24.10) are B4's, because they need B4's loot data. `src/sim/hash/**`, `src/sim/bootstrap.ts` and `src/sim/progression/derived-stats.ts` are written
 only by the ordered branches, one at a time.
 
+**Doc edits while B6 runs beside B4 and B5.** B4 and B5 are ordered, so their doc edits are too.
+B6 edits only `22`, `09` §6.4 and §15.4, `13` §5.5's skill-effect pool row, `01` §25's status line
+and its own row and proof bullet here; B4 and B5 edit none of those. If B6 still meets a conflict
+in `09`, `01` or this document, it rebases onto `dev` after B4 and B5 have landed and keeps their
+text.
+
 ### 13.2 What proves each branch
 
 Every branch runs `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` and
@@ -679,8 +685,9 @@ Every branch runs `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` and
   re-run on the class pools. `@P4-kits`: each class offered only its own pool in ten level-ups.
 - **B4.** Migration step tests `1.1 → 1.2` with literal fixtures for the profile, a settings record
   and a character record (the last two unchanged but for `saveVersion`), the chain-completeness
-  test and the load-twice idempotence test of `12` §16.2, and a test that a `1.3` record on a `1.2`
-  build is F4 with the stored bytes untouched; repair tests of `12` §16.3; drop
+  test and the load-twice idempotence test of `12` §16.2, and the downgrade behaviour per record kind
+  (`12` §16.2): a newer profile record and a newer settings record are F4 with the stored bytes
+  untouched and writes refused; a newer character record is quarantined and dropped; repair tests of `12` §16.3; drop
   table tests that a fixed seed yields a fixed item sequence and that Hard yields more than Easy
   over many seeds; a settle test that loot is credited on failure, not for an unconverted guest,
   and that overflow is salvaged by R-23.8's order. Every round clear draws from `STREAM_GEAR`, so

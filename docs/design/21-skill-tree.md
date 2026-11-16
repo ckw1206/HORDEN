@@ -32,30 +32,30 @@ bud and bloom nodes only, `heartwoodId` on heartwoods only).
 
 Each tree has three branches leaving the start node. Two branches run past three blooms to a
 heartwood; the third holds two blooms and no heartwood. Counts per class are R-22.1's: 11 + 11 + 8
-bud nodes, 3 + 3 + 2 blooms, two heartwoods. Each branch is a chain in this order (`S` bud,
-`N` bloom, `K` heartwood):
+bud nodes, 3 + 3 + 2 blooms, two heartwoods. Each branch is a chain in this order (`b` bud,
+`l` bloom, `h` heartwood):
 
-- heartwood branch: `S1 S2 S3 N1 S4 S5 S6 N2 S7 S8 S9 N3 S10 S11 K` (the heartwood is 15 links from
+- heartwood branch: `b1 b2 b3 l1 b4 b5 b6 l2 b7 b8 b9 l3 b10 b11 h` (the heartwood is 15 links from
   the start, past R-22.1's minimum depth);
-- third branch: `S1 S2 S3 N1 S4 S5 S6 S7 N2 S8`.
+- third branch: `b1 b2 b3 l1 b4 b5 b6 b7 l2 b8`.
 
-The start node links to every branch's `S1`. Neighbouring branches (first↔second, second↔third,
-third↔first) are cross-linked at their `S4` nodes and at their `S8` nodes, six cross-links in all, so
-a build can bend from one branch into the next. Node ids are `<class>_<branch>_s<k>`,
-`<class>_<branch>_n<k>`, and the heartwood's own id (R-22.7); the start node is `<class>_start`.
-Layout coordinates are presentation only: branch `b` (0, 1, 2 in table order) points at
-`90° + 120° × b`, and the `k`-th node of its chain sits `k` layout units from the start along it.
+The start node links to every branch's `b1`. Neighbouring branches (first↔second, second↔third,
+third↔first) are cross-linked at their `b4` nodes and at their `b8` nodes, six cross-links in all, so
+a build can bend from one branch into the next. Node ids are `<class>_<branch>_b<k>`,
+`<class>_<branch>_l<k>`, and the heartwood's own id (R-22.7); the start node is `<class>_start`.
+Layout coordinates are presentation only: branch `i` (0, 1, 2 in table order) points at
+`90° + 120° × i`, and the `k`-th node of its chain sits `k` layout units from the start along it.
 
 ### 3.2 Branches and bud nodes
 
-A bud node's one entry is its branch's theme stats in rotation: `S1` takes the first stat, `S2`
+A bud node's one entry is its branch's theme stats in rotation: `b1` takes the first stat, `b2`
 the second, and so on, wrapping. Its value is `TREE_BUD_BP` (R-22.6) times the stat's R-22.5
 weight. Its display name is the stat's label (§3.5).
 
 | Class | Branch id | Name | zh-Hant | Theme stats, in rotation |
 |---|---|---|---|---|
 | Archer | `quickdraw` | Quickdraw | 迅弦 | `basicAttackSpeedPct`, `critChance`, `basicAttackDamagePct` |
-| Archer | `stormfall` | Stormfall | 驟雨 | `areaDamagePct`, `elementPct` Fire, `elementPct` Water, `elementPct` Lightning, `elementPct` Earth |
+| Archer | `skysquall` | Skysquall | 驟雨 | `areaDamagePct`, `elementPct` Fire, `elementPct` Water, `elementPct` Lightning, `elementPct` Earth |
 | Archer | `driftwind` | Driftwind | 漂風 | `moveSpeedPct`, `evadeChance`, `maxHealthPct`, `dashRechargePct` |
 | Mage | `pyreheart` | Pyreheart | 焚心 | `areaDamagePct`, `elementPct` Fire, `skillCooldownPct` |
 | Mage | `rimeweaver` | Rimeweaver | 織霜 | `elementPct` Water, `elementPct` Earth, `skillCooldownPct` |
@@ -71,30 +71,30 @@ sums to `TREE_BLOOM_BP`.
 
 | Class | Branch | Slot | Name | zh-Hant | Entries (BP) |
 |---|---|---|---|---|---|
-| Archer | quickdraw | N1 | Steady Draw | 穩弦 | `basicAttackSpeedPct` 8, `critChance` 4 |
-| Archer | quickdraw | N2 | Nocking Rhythm | 搭箭律動 | `basicAttackSpeedPct` 6, `basicAttackDamagePct` 6 |
-| Archer | quickdraw | N3 | Far Sight | 遠望 | `critChance` 6, `critMultiplier` 6 |
-| Archer | stormfall | N1 | Volley Discipline | 齊射紀律 | `areaDamagePct` 8, `damagePct` 4 |
-| Archer | stormfall | N2 | Sky Rain | 天降箭雨 | `areaDamagePct` 6, `skillCooldownPct` 6 |
-| Archer | stormfall | N3 | Stormfletcher | 風暴箭匠 | `elementPct` Lightning 6, `elementPct` Fire 3, `elementPct` Water 3 |
-| Archer | driftwind | N1 | Windborne | 乘風 | `moveSpeedPct` 6, `dashRechargePct` 6 |
-| Archer | driftwind | N2 | Second Wind | 再起之息 | `maxHealthPct` 6, `healthRegenPerSecond` 6 |
-| Mage | pyreheart | N1 | Kindled Mind | 燃念 | `areaDamagePct` 8, `skillCooldownPct` 4 |
-| Mage | pyreheart | N2 | Wildfire Sigil | 野火印記 | `elementPct` Fire 8, `areaDamagePct` 4 |
-| Mage | pyreheart | N3 | Searing Halo | 灼光環 | `areaDamagePct` 6, `damagePct` 6 |
-| Mage | rimeweaver | N1 | Deep Chill | 深寒 | `elementPct` Water 8, `skillCooldownPct` 4 |
-| Mage | rimeweaver | N2 | Creeping Rot | 蔓生腐蝕 | `elementPct` Earth 8, `damagePct` 4 |
-| Mage | rimeweaver | N3 | Still Waters | 靜水 | `skillCooldownPct` 8, `maxHealthPct` 4 |
-| Mage | ward | N1 | Inner Hearth | 內爐 | `maxHealthPct` 6, `healthRegenPerSecond` 6 |
-| Mage | ward | N2 | Mirror Skin | 鏡膚 | `damageReduction` 8, `evadeChance` 4 |
-| Warrior | wildfury | N1 | Whetted Edge | 磨鋒 | `basicAttackDamagePct` 8, `critChance` 4 |
-| Warrior | wildfury | N2 | Rising Fury | 怒火漸燃 | `basicAttackSpeedPct` 8, `damagePct` 4 |
-| Warrior | wildfury | N3 | Heavy Hands | 沉手 | `basicAttackDamagePct` 6, `critMultiplier` 6 |
-| Warrior | mossguard | N1 | Old Growth | 古木 | `maxHealthPct` 8, `healthRegenPerSecond` 4 |
-| Warrior | mossguard | N2 | Barkhide | 樹皮甲 | `damageReduction` 8, `maxHealthFlat` 4 |
-| Warrior | mossguard | N3 | Unbroken | 不屈 | `maxHealthPct` 6, `damageReduction` 6 |
-| Warrior | quakeroot | N1 | Quaking Step | 震步 | `areaDamagePct` 8, `moveSpeedPct` 4 |
-| Warrior | quakeroot | N2 | Fault Lines | 地裂紋 | `elementPct` Earth 6, `areaDamagePct` 6 |
+| Archer | quickdraw | l1 | Steady Draw | 穩弦 | `basicAttackSpeedPct` 8, `critChance` 4 |
+| Archer | quickdraw | l2 | Nocking Rhythm | 搭箭律動 | `basicAttackSpeedPct` 6, `basicAttackDamagePct` 6 |
+| Archer | quickdraw | l3 | Far Sight | 遠望 | `critChance` 6, `critMultiplier` 6 |
+| Archer | skysquall | l1 | Volley Discipline | 齊射紀律 | `areaDamagePct` 8, `damagePct` 4 |
+| Archer | skysquall | l2 | Sky Rain | 天降箭雨 | `areaDamagePct` 6, `skillCooldownPct` 6 |
+| Archer | skysquall | l3 | Stormfletcher | 風暴箭匠 | `elementPct` Lightning 6, `elementPct` Fire 3, `elementPct` Water 3 |
+| Archer | driftwind | l1 | Windborne | 乘風 | `moveSpeedPct` 6, `dashRechargePct` 6 |
+| Archer | driftwind | l2 | Second Wind | 再起之息 | `maxHealthPct` 6, `healthRegenPerSecond` 6 |
+| Mage | pyreheart | l1 | Kindled Mind | 燃念 | `areaDamagePct` 8, `skillCooldownPct` 4 |
+| Mage | pyreheart | l2 | Wildfire Sigil | 野火印記 | `elementPct` Fire 8, `areaDamagePct` 4 |
+| Mage | pyreheart | l3 | Searing Halo | 灼光環 | `areaDamagePct` 6, `damagePct` 6 |
+| Mage | rimeweaver | l1 | Deep Chill | 深寒 | `elementPct` Water 8, `skillCooldownPct` 4 |
+| Mage | rimeweaver | l2 | Creeping Rot | 蔓生腐蝕 | `elementPct` Earth 8, `damagePct` 4 |
+| Mage | rimeweaver | l3 | Still Waters | 靜水 | `skillCooldownPct` 8, `maxHealthPct` 4 |
+| Mage | ward | l1 | Inner Hearth | 內爐 | `maxHealthPct` 6, `healthRegenPerSecond` 6 |
+| Mage | ward | l2 | Mirror Skin | 鏡膚 | `damageReduction` 8, `evadeChance` 4 |
+| Warrior | wildfury | l1 | Whetted Edge | 磨鋒 | `basicAttackDamagePct` 8, `critChance` 4 |
+| Warrior | wildfury | l2 | Rising Fury | 怒火漸燃 | `basicAttackSpeedPct` 8, `damagePct` 4 |
+| Warrior | wildfury | l3 | Heavy Hands | 沉手 | `basicAttackDamagePct` 6, `critMultiplier` 6 |
+| Warrior | mossguard | l1 | Old Growth | 古木 | `maxHealthPct` 8, `healthRegenPerSecond` 4 |
+| Warrior | mossguard | l2 | Barkhide | 樹皮甲 | `damageReduction` 8, `maxHealthFlat` 4 |
+| Warrior | mossguard | l3 | Unbroken | 不屈 | `maxHealthPct` 6, `damageReduction` 6 |
+| Warrior | quakeroot | l1 | Quaking Step | 震步 | `areaDamagePct` 8, `moveSpeedPct` 4 |
+| Warrior | quakeroot | l2 | Fault Lines | 地裂紋 | `elementPct` Earth 6, `areaDamagePct` 6 |
 
 ### 3.4 Heartwoods
 
@@ -103,7 +103,7 @@ The heartwood of each heartwood branch, effects in R-22.7:
 | Class | Branch | Heartwood id | Name | zh-Hant |
 |---|---|---|---|---|
 | Archer | quickdraw | `hair_trigger` | Hair Trigger | 一觸即發 |
-| Archer | stormfall | `splinterfletch` | Splinterfletch | 裂羽 |
+| Archer | skysquall | `splinterfletch` | Splinterfletch | 裂羽 |
 | Mage | pyreheart | `overcharge` | Overcharge | 超載 |
 | Mage | rimeweaver | `lingering_hex` | Lingering Hex | 纏咒 |
 | Warrior | wildfury | `sapfury` | Sapfury | 樹液狂怒 |

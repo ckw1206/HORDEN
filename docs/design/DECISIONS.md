@@ -1294,8 +1294,8 @@
 ## D-468 — Save: two profile domains, two minor steps
 
 - **Date:** 2026-11-15. Owner to confirm.
-- **Decision:** `12` §16: D9 `inventory` and D10 `skillTrees` in the profile record; `migrate_1_1_to_1_2` (B4) and `migrate_1_2_to_1_3` (B5), each a pure step with fixtures; item stats are not stored, only rolls; unknown bases quarantine instead of deleting; downgrade below 1.2 is not supported.
-- **Why:** both are account-wide and spend Essence in the same transaction; the D8 store must stay failure-isolated. One step per branch keeps each branch's save change self-contained.
+- **Decision:** `12` §16: D9 `inventory` and D10 `skillTrees` in the profile record; `migrate_1_1_to_1_2` (B4) and `migrate_1_2_to_1_3` (B5), each a pure step with fixtures; item stats are not stored, only rolls; unknown bases quarantine instead of deleting; downgrade below 1.2 is not supported. Each step ships with identity steps for the settings and character records, and the downgrade outcome per record kind is stated, in D-475 and `12` §16.2.
+- **Why:** both are account-wide and spend gold or Essence in the same transaction; the D8 store must stay failure-isolated. One step per branch keeps each branch's save change self-contained.
 - **Reversal:** a step that removes the domains.
 
 ## D-469 — Class kits: new basic attacks, new behaviours, two retired ultimates
@@ -1345,7 +1345,7 @@
 ## D-475 — Each save record kind has its own migration chain; a version bump ships a step for all three
 
 - **Date:** 2026-11-15. Decided in the P4 design; settles `12` Deferred 16.
-- **Decision:** `12` §16.2. `SAVE_VERSION` stays one number shared by the profile, settings and character records. From branch B4 `services/save/migrations` holds a chain per kind, and the settings and character loaders walk theirs instead of accepting only an equal version. `1.1 → 1.2` (B4) and `1.2 → 1.3` (B5) each ship a profile step and identity steps for settings and characters. `12` §5.2 A5 stays: an additive field with a harmless default needs no bump.
+- **Decision:** `12` §16.2. `SAVE_VERSION` stays one number shared by the profile, settings and character records. From branch B4 `services/save/migrations` holds a chain per kind, and the settings and character loaders walk theirs instead of accepting only an equal version. `1.1 → 1.2` (B4) and `1.2 → 1.3` (B5) each ship a profile step and identity steps for settings and characters. `12` §5.2 A5 stays: an additive field with a harmless default needs no bump. `12` §6.7's ban on a no-op step is scoped to a bump no record kind needs; an identity step that follows another kind's shape change is allowed.
 - **Why:** as built, any bump refuses every settings record and drops every character record (`12` §5.2 A5; `services/save/save-service.ts`, the empty-chain branch). Identity steps cost three lines each and keep §6.1's rule that a required new domain bumps the version. The alternative, splitting the version per kind, changes the envelope's meaning for records already on disk.
 - **Checks:** a chain-completeness test (every profile boundary has a settings and a character entry), fixtures walking a `1.1` settings record and a `1.1` character record to `1.3` unchanged, and the load-twice idempotence test.
 - **Reversal:** none needed before B4; after it, removing a step turns that kind's older records into F5.
