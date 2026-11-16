@@ -266,3 +266,36 @@ describe("RunDriver hit flash", () => {
     driver.dispose();
   });
 });
+
+describe("createHitFlashSink — element, ability and casts (R-24.1, R-25.1)", () => {
+  it("carries the element and ability of a hit, and nothing stale after a drain", () => {
+    const sink = createHitFlashSink(4);
+    sink.emit({ ...damageDealt(7), element: "Fire" as never, abilityId: "cinder_bolt" as never });
+    const seen: [string, string | null][] = [];
+    sink.drain((_h, info) => seen.push([info.element, info.abilityId]));
+    expect(seen).toEqual([["Fire", "cinder_bolt"]]);
+  });
+
+  it("queues an AbilityFired for the cast effect and empties on drain", () => {
+    const sink = createHitFlashSink(4);
+    sink.emit({
+      kind: "AbilityFired",
+      tick: 1,
+      ownerHandle: 1 as EntityHandle,
+      abilityId: "swiftshot" as never,
+      slotIndex: 0,
+      targetHandle: 9 as EntityHandle,
+      origin: { x: 1, y: 2, z: 3 },
+    });
+    sink.emit(damageDealt(7));
+    const casts: [string, number, number, number, number][] = [];
+    sink.drainCasts((c) => casts.push([c.skillId, c.x, c.y, c.z, c.targetHandle]));
+    expect(casts).toEqual([["swiftshot", 1, 2, 3, 9]]);
+    sink.drainCasts((c) => casts.push([c.skillId, 0, 0, 0, 0]));
+    expect(casts).toHaveLength(1);
+    // The hit was not swallowed by the cast branch.
+    const seen: number[] = [];
+    sink.drain((h) => seen.push(h));
+    expect(seen).toEqual([7]);
+  });
+});

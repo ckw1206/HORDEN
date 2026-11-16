@@ -1784,7 +1784,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 
 ## 25. Skill visual effects
 
-**Status: designed for P4, not built.** Presentation only, like §24: nothing here reads or writes sim state or draws from a sim stream. The owner requires every class skill to have its own visual effect, distinct from all others, with a readable colour language per element (`DECISIONS.md` D-474). The per-skill table is `22-skill-vfx.md`.
+**Status: P4 (`15-roadmap.md` §13), built in part (branch B6).** The effect pool, the shape union and the effect sets of the skills in the catalogue are built in `render/effects`; sets for skills added later are one record each (`22` §2). Presentation only, like §24: nothing here reads or writes sim state or draws from a sim stream. The owner requires every class skill to have its own visual effect, distinct from all others, with a readable colour language per element (`DECISIONS.md` D-474). The per-skill table is `22-skill-vfx.md`.
 
 **R-25.1 — One effect set per skill.** Every skill a class can use has exactly one effect set, `vfx_<skillId>`: each basic attack, each class-pool ability, each evolution of a class-pool ability, each ultimate, and each dash style (R-21.2). A set has four phases: *cast* (on `AbilityFired`, or the dash's first tick), *travel* (attached to the projectile, the moving player or the chain segment), *impact* (on each `DamageDealt` whose `abilityId` is the skill, or each zone resolution) and *linger* (a zone's or buff's lifetime, or an after-effect). At least two phases are non-empty. Each set declares one `shape` key from `22-skill-vfx.md` §3, and no two sets share a shape key, so no two skills share an effect.
 

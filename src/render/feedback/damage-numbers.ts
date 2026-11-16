@@ -57,11 +57,19 @@ export interface DamageNumberPool {
   readonly age: Float32Array;
   readonly lifetime: Float32Array;
   /** Queue a hit on `handle`; it becomes a number at the next {@link flush}. */
-  enqueue(handle: number, amount: number, kind: NumberKind): void;
+  enqueue(handle: number, amount: number, kind: NumberKind, tint?: number): void;
   /** Turn the queue into numbers, resolving each target's head with `lookup` at `tick`. */
   flush(lookup: HeadLookup, tick: number): void;
   /** Spawn one number at a world point; returns `false` when dropped at the cap. */
-  spawn(x: number, y: number, z: number, amount: number, kind: NumberKind, jitter: number): boolean;
+  spawn(
+    x: number,
+    y: number,
+    z: number,
+    amount: number,
+    kind: NumberKind,
+    jitter: number,
+    tint?: number,
+  ): boolean;
   /** Age every live number by `dtSeconds` and release the expired ones. */
   update(dtSeconds: number): void;
   /**
@@ -95,6 +103,7 @@ export function createDamageNumberPool(
   const qHandle = new Float64Array(capacity);
   const qAmount = new Float64Array(capacity);
   const qKind = new Uint8Array(capacity);
+  const qTint = new Uint32Array(capacity);
   let queued = 0;
   let live = 0;
   let dropped = 0;
@@ -155,7 +164,7 @@ export function createDamageNumberPool(
     age,
     lifetime,
 
-    enqueue(handle, amount, k): void {
+    enqueue(handle, amount, k, tint = 0): void {
       if (queued >= capacity) {
         dropped += 1;
         return;
@@ -163,6 +172,7 @@ export function createDamageNumberPool(
       qHandle[queued] = handle;
       qAmount[queued] = amount;
       qKind[queued] = k;
+      qTint[queued] = tint;
       queued += 1;
     },
 
@@ -179,12 +189,13 @@ export function createDamageNumberPool(
           qAmount[i]!,
           qKind[i]! as NumberKind,
           jitterM(head.index, tick),
+          qTint[i]!,
         );
       }
       queued = 0;
     },
 
-    spawn(px, py, pz, amount, k, j): boolean {
+    spawn(px, py, pz, amount, k, j, tint = 0): boolean {
       if (live >= pool.liveCap) {
         dropped += 1;
         return false;
@@ -198,7 +209,8 @@ export function createDamageNumberPool(
       age[i] = 0;
       lifetime[i] = style.lifetimeS;
       height[i] = style.height;
-      color[i] = style.color;
+      // R-24.1: only a normal number takes the element tint; crit and hurt keep their tokens.
+      color[i] = k === NUMBER_KIND.normal && tint !== 0 ? tint : style.color;
       kind[i] = k;
       outlineRow[i] = style.outlineRow;
       pop[i] = style.pop ? 1 : 0;

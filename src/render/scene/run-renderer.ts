@@ -29,6 +29,21 @@ export interface HitFlashInfo {
   readonly self: boolean;
   /** The hit was evaded (R-21.5): the player shows `EVADE` (R-24.3) and no flash plays. */
   readonly evaded: boolean;
+  /** `DamageDealt.element`, for the number's tint (R-24.1) and the crit burst's colour. */
+  readonly element?: string;
+  /** `DamageDealt.abilityId`: the skill whose impact effect plays on the target (R-25.1). */
+  readonly abilityId?: string | null;
+}
+
+/** One `AbilityFired`, for the skill's cast and travel effects (R-25.1). */
+export interface SkillCastInfo {
+  readonly skillId: string;
+  /** The cast origin, world metres. */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** The packed handle of the cast's target; a handle that is not drawn aims along the player. */
+  readonly targetHandle: number;
 }
 
 export interface RunRenderer {
@@ -55,6 +70,11 @@ export interface RunRenderer {
    * ignored. `info` picks the tier of the cue and the number's style (`09` §7.1).
    */
   flashHit?(handle: number, info: HitFlashInfo): void;
+  /**
+   * Play the cast and travel phases of the skill that fired (`22`, R-25.1). Render only; a skill
+   * with no effect set is ignored.
+   */
+  skillCast?(info: SkillCastInfo): void;
   /**
    * Tell the renderer whether the player asked for reduced motion (`R-14.11`). It skips the
    * boss-intro camera framing while on (`R-4.6`). Presentation only; off until set.

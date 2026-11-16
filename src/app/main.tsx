@@ -67,12 +67,15 @@ if (rootElement !== null) {
         urlRequestsOverlay,
         urlRequestsSaveLab,
         urlRequestsHarness,
+        urlRequestsVfxGallery,
+        mountVfxGallery,
       }) => {
         const labSearch = new URLSearchParams(location.search);
         if (
           !urlRequestsOverlay(labSearch) &&
           !urlRequestsSaveLab(labSearch) &&
-          !urlRequestsHarness(labSearch)
+          !urlRequestsHarness(labSearch) &&
+          !urlRequestsVfxGallery(labSearch)
         ) {
           // No lab was asked for: this is the game, exactly as production mounts it.
           if (game === null) game = mount(rootElement);
@@ -93,6 +96,7 @@ if (rootElement !== null) {
         // (`?feel=1`) decides whether it renders, and the dynamic import keeps its
         // graph out of a production bundle. The harness is not reachable from the
         // shipping entry point (`15` §11.3.1): this block is DEV-only.
+        mountVfxGallery(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
         const search = new URLSearchParams(location.search);
         const mounted = mountFeelHarness(rootElement, import.meta.env.DEV, search);
         // The headless `pnpm feel` driver (tools/feel-lab.mjs) reads the lab's

@@ -100,3 +100,13 @@ export {
   type SaveLab,
   type SaveLabWriteAccounting,
 } from "./save-lab";
+
+// The B6 skill-effect gallery lab (`22` §6): one cell per effect set, behind `?vfx=1`.
+export {
+  VFX_GALLERY_PARAM,
+  createVfxGallery,
+  mountVfxGallery,
+  urlRequestsVfxGallery,
+  type GalleryCell,
+  type VfxGallery,
+} from "./vfx-gallery";

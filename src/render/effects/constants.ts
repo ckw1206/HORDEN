@@ -1,0 +1,62 @@
+/**
+ * `render/effects/constants` — the constants of `01` §25 (R-25.7), the colour tokens of R-25.2
+ *. L4, headless: no three.js.
+ */
+
+/** `R-25.7` `VFX_CAST_MAX_S`: the longest cast phase, seconds. */
+export const VFX_CAST_MAX_S = 0.25;
+/** `R-25.7` `VFX_IMPACT_MAX_S`: the longest impact phase, seconds. */
+export const VFX_IMPACT_MAX_S = 0.4;
+/** `R-25.7` `VFX_LINGER_MAX_S`: the longest authored linger phase, seconds. */
+export const VFX_LINGER_MAX_S = 0.6;
+/** `R-25.7` `VFX_INSTANCES_PER_SET_MAX`: live instances of one set. */
+export const VFX_INSTANCES_PER_SET_MAX = 16;
+/** `R-25.7` `VFX_SKILL_LIVE_MAX`: live skill-effect instances in all. */
+export const VFX_SKILL_LIVE_MAX = 128;
+/** `R-25.7` `POOL_SKILL_VFX_CAPACITY`: the skill-effect pool (`13` §5.5). */
+export const POOL_SKILL_VFX_CAPACITY = 160;
+/** `R-25.7` `VFX_IMPACT_COALESCE_S`: impacts of one set on one target within it play once. */
+export const VFX_IMPACT_COALESCE_S = 0.05;
+/** `R-25.7` `VFX_SKILL_CPU_MS`: the skill effects' share of the VFX CPU budget, ms. */
+export const VFX_SKILL_CPU_MS = 0.3;
+/** `R-25.7` `VFX_SKILL_DRAW_CALLS_MAX`: the skill effects' draw calls. */
+export const VFX_SKILL_DRAW_CALLS_MAX = 32;
+/** `R-25.7` `VFX_REDUCED_FLASH_MULT`: the flash multiplier under reduced motion. */
+export const VFX_REDUCED_FLASH_MULT = 0.3;
+
+/** R-25.2 colour tokens. */
+export const VFX_COLOUR_TOKENS = [
+  "physical",
+  "fire",
+  "water",
+  "lightning",
+  "earth",
+  "poison",
+  "shadow",
+  "wind",
+  "arcane",
+] as const;
+export type VfxColourToken = (typeof VFX_COLOUR_TOKENS)[number];
+
+/** R-25.2: primary and accent colour of each token, sRGB hex, indexed like `VFX_COLOUR_TOKENS`. */
+export const VFX_COLOURS: Readonly<Record<VfxColourToken, { primary: number; accent: number }>> = {
+  physical: { primary: 0xd8dee6, accent: 0xfff3c4 },
+  fire: { primary: 0xff6a1f, accent: 0xffd23f },
+  water: { primary: 0x5fd3ff, accent: 0xe8fbff },
+  lightning: { primary: 0xf5f06a, accent: 0x9fb8ff },
+  earth: { primary: 0xa57a4a, accent: 0xd9c49a },
+  poison: { primary: 0x7bd34a, accent: 0x3e7d2a },
+  shadow: { primary: 0x8e5bff, accent: 0x2a1640 },
+  wind: { primary: 0xbfffe8, accent: 0xffffff },
+  arcane: { primary: 0xff7bea, accent: 0xffffff },
+};
+
+/** The four phases of a set (R-25.1). */
+export const VFX_PHASES = ["cast", "travel", "impact", "linger"] as const;
+export type VfxPhase = (typeof VFX_PHASES)[number];
+
+/** Phase indices as the pool stores them, in `VFX_PHASES` order. */
+export const PHASE_CAST = 0;
+export const PHASE_TRAVEL = 1;
+export const PHASE_IMPACT = 2;
+export const PHASE_LINGER = 3;

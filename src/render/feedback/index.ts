@@ -2,6 +2,7 @@
 // XP orb tiers (`09` §15, R-24.1–R-24.5).
 export {
   ATLAS_COLS,
+  CRIT_BURST_S,
   DMG_NUM_CRIT_SCALE,
   DMG_NUM_HEIGHT_M,
   DMG_NUM_JITTER_M,
@@ -14,6 +15,7 @@ export {
   POOL_DAMAGE_NUMBER_CAPACITY,
   XP_ORB_COLORS,
   XP_ORB_SCALE,
+  elementTint,
   fadeAlpha,
   jitterM,
   numberStyle,

@@ -793,3 +793,100 @@ describe("createRunRenderer — setEnemyScale reaches the enemy lanes (R-1.18)",
     );
   });
 });
+
+describe("createRunRenderer — kill shots, element tint and skill effects (R-24.1, R-24.2, R-25.1)", () => {
+  const withEnemy = (): RenderSnapshot =>
+    makeSnapshot(rows(1, [MESH_KIND.ENEMY_BASIC], 1), { tick: 1, alpha: 0 });
+  /** Pool-drawn instance counts and colours of the damage-number mesh. */
+  const numberMesh = (): { count: number; rgb: number[][] } => {
+    const mesh = seen.scene!.children[2]!.children[0] as Mesh;
+    const geometry = mesh.geometry as BufferGeometry & { instanceCount: number };
+    const color = geometry.getAttribute("iColor");
+    const rgb: number[][] = [];
+    for (let i = 0; i < geometry.instanceCount; i += 1) {
+      rgb.push([color.getX(i), color.getY(i), color.getZ(i)]);
+    }
+    return { count: geometry.instanceCount, rgb };
+  };
+  /** The visible skill-effect meshes (the second child of the effects root). */
+  const effectMeshes = (): InstancedMesh[] =>
+    (seen.scene!.children[2]!.children[1]!.children as InstancedMesh[]).filter((m) => m.visible);
+  const hit = (extra: Record<string, unknown> = {}) => ({
+    amount: 42,
+    wasCrit: false,
+    self: false,
+    evaded: false,
+    ...extra,
+  });
+
+  it("R-24.1: a hit that kills its target in the same tick batch still shows its number", () => {
+    const renderer = mount();
+    const alive = withEnemy();
+    const handle = alive.entityHandles[0]!;
+    renderer.draw(alive, 0, null);
+    // The enemy is gone from the snapshot about to be drawn: the kill's tick batch removed it.
+    const dead = makeSnapshot([], { tick: 2, alpha: 0 });
+    expect(dead.entityHandles).not.toContain(handle);
+    renderer.flashHit?.(handle, hit());
+    renderer.draw(dead, 0, null);
+    expect(numberMesh().count).toBe(2);
+    renderer.dispose();
+  });
+
+  it("R-24.1: a normal number takes its element's tint; a crit keeps the crit colour", () => {
+    const rgbOf = (info: Record<string, unknown>): number[] => {
+      const renderer = mount();
+      const snap = withEnemy();
+      renderer.draw(snap, 0, null);
+      renderer.flashHit?.(snap.entityHandles[0]!, hit(info));
+      renderer.draw(snap, 0, null);
+      const out = numberMesh().rgb[0]!;
+      renderer.dispose();
+      return out;
+    };
+    const fire = rgbOf({ element: "Fire" });
+    const water = rgbOf({ element: "Water" });
+    expect(fire[0]).toBeCloseTo(1, 2); // 0xff6a1f
+    expect(fire[2]).toBeLessThan(0.2);
+    expect(water[2]).toBeCloseTo(1, 2); // 0x5fd3ff
+    expect(water[0]).toBeLessThan(0.5);
+    expect(rgbOf({ element: "Physical" })).toEqual([1, 1, 1]);
+    // A crit is the crit colour whatever the element (R-24.2).
+    expect(rgbOf({ element: "Water", wasCrit: true })[0]).toBeCloseTo(1, 2);
+    expect(rgbOf({ element: "Water", wasCrit: true })[2]).toBeLessThan(0.3);
+  });
+
+  it("R-24.2: a crit draws the crit burst; a plain hit with no skill draws no effect", () => {
+    const renderer = mount();
+    const snap = withEnemy();
+    renderer.draw(snap, 0, null);
+    renderer.flashHit?.(snap.entityHandles[0]!, hit({ element: "Fire" }));
+    renderer.draw(snap, 0, null);
+    expect(effectMeshes()).toHaveLength(0);
+    renderer.flashHit?.(snap.entityHandles[0]!, hit({ element: "Fire", wasCrit: true }));
+    renderer.draw(snap, 0, null);
+    expect(effectMeshes().length).toBeGreaterThan(0);
+    // The burst is gone after CRIT_BURST_S.
+    renderer.draw(snap, 0.2, null);
+    expect(effectMeshes()).toHaveLength(0);
+    renderer.dispose();
+  });
+
+  it("R-25.1: a skill's cast and impact draw its own effect; an unknown skill draws nothing", () => {
+    const meshesFor = (skillId: string): number[] => {
+      const renderer = mount();
+      const snap = withEnemy();
+      renderer.draw(snap, 0, null);
+      renderer.skillCast?.({ skillId, x: 0, y: 0, z: 0, targetHandle: snap.entityHandles[0]! });
+      renderer.flashHit?.(snap.entityHandles[0]!, hit({ element: "Fire", abilityId: skillId }));
+      renderer.draw(snap, 0.05, null);
+      const out = effectMeshes().map((m) => m.count);
+      renderer.dispose();
+      return out;
+    };
+    expect(meshesFor("cinder_bolt").length).toBeGreaterThan(0);
+    expect(meshesFor("goblin_spit")).toEqual([]);
+    // Two different skills draw different things.
+    expect(meshesFor("cinder_bolt")).not.toEqual(meshesFor("flame_nova"));
+  });
+});

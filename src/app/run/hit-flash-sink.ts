@@ -32,12 +32,32 @@ export interface HitFlashRecord {
   sourceHandle: number;
   /** The hit was evaded (`DamageEvaded`, R-21.5): `amount` is 0 and `wasCrit` false. */
   evaded: boolean;
+  /** `DamageDealt.element` (`""` for an evaded hit), for R-24.1's tint. */
+  element: string;
+  /** `DamageEvaded.abilityId` / `DamageDealt.abilityId` (`null` for an enemy melee hit). */
+  abilityId: string | null;
+}
+
+/** What one queued `AbilityFired` carries to the skill cast effect (R-25.1). One reused record. */
+export interface CastRecord {
+  skillId: string;
+  x: number;
+  y: number;
+  z: number;
+  targetHandle: number;
 }
 
 /** An event sink that queues `DamageDealt` and `DamageEvaded` hits until drained. */
 export interface HitFlashSink extends EventSink {
   /** Pass every queued target and its hit record to `flash`, then empty the queue. */
   drain(flash: (handle: number, info: HitFlashRecord) => void): void;
+  /** Pass every queued `AbilityFired` to `cast`, then empty that queue. */
+  drainCasts(cast: (info: CastRecord) => void): void;
+}
+
+/** Structural guard for `AbilityFired` (the only event with an `origin`); `core/events` owns the kinds. */
+function isAbilityFired(event: GameEvent): event is GameEvent<"AbilityFired"> {
+  return "origin" in event && "ownerHandle" in event && "slotIndex" in event;
 }
 
 /** Build a sink with a fixed-capacity queue. */
@@ -49,11 +69,36 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const sources = new Float64Array(capacity);
   const crits = new Uint8Array(capacity);
   const evades = new Uint8Array(capacity);
-  const record: HitFlashRecord = { amount: 0, wasCrit: false, sourceHandle: 0, evaded: false };
+  // Strings are held by reference: assigning one allocates nothing.
+  const elements: string[] = new Array<string>(capacity).fill("");
+  const abilities: (string | null)[] = new Array<string | null>(capacity).fill(null);
+  const record: HitFlashRecord = {
+    amount: 0,
+    wasCrit: false,
+    sourceHandle: 0,
+    evaded: false,
+    element: "",
+    abilityId: null,
+  };
+  const castSkill: string[] = new Array<string>(capacity).fill("");
+  const castPos = new Float64Array(capacity * 3);
+  const castTarget = new Float64Array(capacity);
+  const castRecord: CastRecord = { skillId: "", x: 0, y: 0, z: 0, targetHandle: 0 };
+  let casts = 0;
   let count = 0;
   return {
     emit<K extends EventKind>(event: GameEvent<K>): void {
       // The sanctioned structural narrowing (NS-1: no branch on `.kind` outside a registry).
+      if (isAbilityFired(event)) {
+        if (casts >= capacity) return;
+        castSkill[casts] = event.abilityId;
+        castPos[casts * 3] = event.origin.x;
+        castPos[casts * 3 + 1] = event.origin.y;
+        castPos[casts * 3 + 2] = event.origin.z;
+        castTarget[casts] = event.targetHandle;
+        casts += 1;
+        return;
+      }
       if (count >= capacity) return;
       if (isDamageEvaded(event)) {
         targets[count] = event.targetHandle;
@@ -61,6 +106,8 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         sources[count] = event.sourceHandle;
         crits[count] = 0;
         evades[count] = 1;
+        elements[count] = "";
+        abilities[count] = event.abilityId;
         count += 1;
         return;
       }
@@ -71,6 +118,8 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
       amounts[i] = event.amount;
       sources[i] = event.sourceHandle;
       crits[i] = event.wasCrit ? 1 : 0;
+      elements[i] = event.element;
+      abilities[i] = event.abilityId;
       count += 1;
     },
     drain(flash: (handle: number, info: HitFlashRecord) => void): void {
@@ -79,9 +128,22 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         record.wasCrit = crits[i] === 1;
         record.sourceHandle = sources[i]!;
         record.evaded = evades[i] === 1;
+        record.element = elements[i]!;
+        record.abilityId = abilities[i]!;
         flash(targets[i]!, record);
       }
       count = 0;
+    },
+    drainCasts(cast: (info: CastRecord) => void): void {
+      for (let i = 0; i < casts; i += 1) {
+        castRecord.skillId = castSkill[i]!;
+        castRecord.x = castPos[i * 3]!;
+        castRecord.y = castPos[i * 3 + 1]!;
+        castRecord.z = castPos[i * 3 + 2]!;
+        castRecord.targetHandle = castTarget[i]!;
+        cast(castRecord);
+      }
+      casts = 0;
     },
   };
 }

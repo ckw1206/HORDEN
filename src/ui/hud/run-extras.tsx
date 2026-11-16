@@ -187,10 +187,23 @@ export function StatusChipsView({ chips }: { readonly chips: readonly StatusChip
   );
 }
 
+/**
+ * The dash style's icon (`08` §16.4): three chevrons for the dash, a diamond for the blink, an
+ * arc for the leap. Each is a distinct shape, so the read does not rest on colour.
+ */
+const DASH_ICON_PATHS: Readonly<Record<string, string>> = {
+  dash: "M2 4l4 4-4 4M7 4l4 4-4 4M12 4l4 4-4 4",
+  blink: "M9 2l6 6-6 6-6-6z M9 6l2 2-2 2-2-2z",
+  leap: "M2 13q7-12 14 0 M13 8l3 5-5-1",
+};
+
 /** H14: one pip per dash charge; the next pip carries the recharge sweep. */
 export function DashPipsView({
   dash,
+  dashStyle,
 }: {
+  /** The class's dash style key (`R-21.2`); no icon is drawn when it is absent or unknown. */
+  readonly dashStyle?: string;
   readonly dash: {
     readonly charges: number;
     readonly chargesMax: number;
@@ -208,6 +221,24 @@ export function DashPipsView({
       data-testid="hud-dash"
     >
       <span className="hz-label">{strings.dash}</span>
+      {dashStyle !== undefined && DASH_ICON_PATHS[dashStyle] !== undefined ? (
+        <svg
+          className="hz-dash-icon"
+          viewBox="0 0 18 16"
+          width="18"
+          height="16"
+          aria-hidden="true"
+          data-testid="hud-dash-icon"
+          data-dash-style={dashStyle}
+        >
+          <path
+            d={DASH_ICON_PATHS[dashStyle]}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          />
+        </svg>
+      ) : null}
       {view.pips.map((state, i) => (
         <span
           key={i}

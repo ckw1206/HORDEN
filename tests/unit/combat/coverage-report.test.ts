@@ -72,12 +72,10 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
     "R-24.10",
   ]),
   ...laterBranch("not implemented: lands with branch B6 (skill effects)", [
-    "R-25.1",
     "R-25.2",
     "R-25.3",
     "R-25.4",
     "R-25.5",
-    "R-25.6",
     "R-25.7",
   ]),
   "R-1.3": "implemented; existing tests cite it outside their titles",

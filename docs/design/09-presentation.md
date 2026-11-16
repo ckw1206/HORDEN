@@ -293,6 +293,9 @@ Limits are **adopted from `13`** and never re-invented:
 
 | Triggering event (`02` §8.2) | Effect (registry id) | Priority | Attachment |
 |---|---|---|---|
+| `AbilityFired` (a skill with an effect set, `22`) | `vfx_<skillId>` cast phase, then its travel phase | 1 | scene-anchored at `origin`, the travel flying to the target's position at the cast |
+| `DamageDealt` (a skill with an effect set, `22`) | `vfx_<skillId>` impact phase; impacts of one set on one target within `VFX_IMPACT_COALESCE_S` play once (R-25.4) | 1 | scene-anchored at the target's position in the snapshot drawn last frame |
+| `DamageDealt` with `wasCrit` | the crit burst of R-24.2, `CRIT_BURST_S` long, in the hit element's colour | 1 | as above |
 | `AbilityFired` | `fx_<abilityId>_cast` (muzzle + emissive flash at `origin`) | 1 | scene-anchored at `origin`; not entity-attached |
 | `AbilityFired` (projectile-spawning) | `fx_trail_<element>` (afterimage/trail) | 1 | attached to the projectile entity by handle |
 | `EntityDied` | `fx_death_<archetype>` (dissolve/puff at the entity's last transform) | 1 | scene-anchored at the death position (survives the entity, §6.6) |
@@ -1142,6 +1145,8 @@ tokens join §10.8's palette under the names of R-24.7. Beam height, pulse and s
 tier without colour (`08` §12).
 
 ### 15.4 Skill effects
+
+**Built (branch B6), in part.** `render/effects` holds the pool (`POOL_SKILL_VFX_CAPACITY`), the shape union and one set per skill in the catalogue; the run renderer plays cast and travel on `skillCast` and impact and the crit burst on `flashHit`, both fed by the app's hit sink from `AbilityFired` and `DamageDealt`. The B6 items of the §15 intro: the element tint (R-24.1) and the crit burst (R-24.2) are built, and a hit is anchored at its target's position in the snapshot drawn last frame, so a hit that kills its target in the same tick batch still shows its number. Not built: §7.2's aggregation, the Essence wisps (R-24.6), the dash-style effects' trigger (no event marks a dash) and the zone and buff lingers (the snapshot carries no sim lifetime); see `22` §7.
 
 Every class skill has its own effect set (R-25.1–R-25.7). The per-skill specification, the data shape,
 the event bindings that extend §6.4 and the tests are `22-skill-vfx.md`; this document's §6 registry,

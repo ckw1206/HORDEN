@@ -1,7 +1,9 @@
 # 22 — Skill visual effects
 
-**Status:** designed for P4 (`15-roadmap.md` §13, branch B6), not built; the skills it names are built (branch B3, `04` §15), with no new events: a bounce shows as the next `DamageDealt` of the same `abilityId`, a contagion spread as a `StatusApplied` on the target the tick after the death. The requirement is the
-owner's (`DECISIONS.md` D-474); the effect designs are owner-to-confirm.
+**Status:** P4 (`15-roadmap.md` §13, branch B6), built in part: §7 says what is built. The skills it
+names are built (branch B3, `04` §15), with no new events: a bounce shows as the next `DamageDealt` of the
+same `abilityId`, a contagion spread as a `StatusApplied` on the target the tick after the death. The
+requirement is the
 **Owner layer(s):** L4 `render` (`render/effects`), L6 `app/dev` (the gallery lab).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` §25 (every number and the colour
 language), `09-presentation.md` §6 (the effect registry, emitters, budget and overflow policy),
@@ -68,7 +70,7 @@ the linger lasts the zone's or buff's sim lifetime.
 | 19 | `blink` | Mage | arcane | `implode_burst` | particles pulled into the start point, 0.10 s | a thin magenta line from start to end, 0.05 s | burst out at the destination, 0.15 s | — |
 | 20 | `cleave` | Warrior | physical | `crescent` | — | wide steel-white crescent sweeping the arc, 0.12 s | spark on each target, 0.10 s | — |
 | 21 | `bramble_sweep` | Warrior | physical | `vine_whip` | — | pale thorned whip streaking the arc, 0.15 s | sparks and a scatter of thorns, 0.20 s | — |
-| 22 | `stone_eruption` | Warrior | earth | `stone_spikes` | crack spreads under the target point, 0.15 s | — | stone spikes rise with a dust plume | rubble settling, 0.6 s |
+| 22 | `stone_eruption` | Warrior | earth | `stone_spikes` | crack spreads under the target point, 0.15 s | — | stone spikes rise with a dust plume | rubble settling, sim (a ground zone, R-25.3) |
 | 23 | `thornstorm_flurry` | Warrior | physical | `multi_crescent` | — | four short crescents, one per hit, alternating angle and each higher than the last, with thorn petals spiralling up | spark on each target per hit, 0.08 s | — |
 | 24 | `cleaving_wave` | Warrior | physical | `ground_crescent` | blade flash, 0.08 s | three translucent crescent blades sliding along the ground, scratching a line behind them | cross-shaped slash mark, 0.20 s | — |
 | 25 | `wheeling_blade` | Warrior | physical | `spin_disc` | — | spinning steel disc with a circular blur ring; a faint pull line to the player on the way back | ring of sparks, 0.15 s | — |
@@ -115,3 +117,35 @@ skill-effect draw calls and CPU time against R-25.5.
   unrendered set fails), and no two cells are identical. Then one in-run screenshot per
   class with every class skill granted through the dev surface: `P4-vfx-archer.png`,
   `P4-vfx-mage.png`, `P4-vfx-warrior.png`.
+
+## 7. Build status (branch B6)
+
+**Built.** `src/render/effects`: `constants` (R-25.7 and the colour tokens of R-25.2), `shapes` (the
+shape union: one layout row per key), `sets` (the registry: one `VfxSetDef` per skill, looked up by
+skill id), `pool` (R-25.4's pool, per-set recycling, live cap and coalescing), `layout` (turns live
+instances into per-primitive matrices; a part fades by shrinking), `play` (starts a set's phases) and
+`mesh` (five opaque instanced meshes, five draw calls). The gallery lab is `src/app/dev/vfx-gallery.ts`
+(`?vfx=1` in a dev build). Sets exist for the 21 skills in the catalogue: rows 1–3, 9–15, 18–22 and 27–32 of §3 (the
+abilities and evolutions on the base, and the three dash styles). Rows 4–8, 16, 17 and 23–26 arrive
+with B3's skills, one record and one shape entry each.
+
+**Differences from §3, all presentation.** The shapes are procedural from five primitives (orb, bar,
+ring, crescent, spike), so a row's prose is approximated by layout, not drawn literally: a "fork" is
+a spread of bars, a "decal" a flat ring. The look of each set is the shape's layout row plus its
+colour; the registry test refuses two keys with an identical row. `stone_eruption` is a ground zone, so
+its linger is `sim` (R-25.3), not the 0.6 s of its §3 row.
+
+**Not built, and why.**
+- *Zone and buff lingers* (`quickening_gale`, `inferno_maelstrom`, `deep_current`, `root_network`,
+  `stone_eruption`): R-25.3 reads the lifetime from the snapshot, which carries none. `playLinger`
+  starts one when given the lifetime; the run renderer is not given one.
+- *Dash-style effects* (`dash`, `blink`, `leap`): no event marks a dash, so nothing cues the set in a
+  run. The gallery plays them.
+- *Travel is a flight, not a projectile attachment.* The snapshot rows carry no ability id, so travel
+  flies from the cast origin to the target's position at the cast over the set's travel time.
+- *Not placed on a target the previous frame did not draw* (a target that spawns and is hit in one
+  frame): its number still draws (from the frame being drawn); its impact and crit burst do not.
+- *Number aggregation and the Essence wisps* of the B1 leftovers: see `DECISIONS.md`.
+- *In-run browser screenshots* drive the run renderer with synthetic snapshots through `skillCast` and
+  `flashHit`; the dev surface cannot yet grant a class's skills in a live run.
+- *Frame budget (§5)* is not yet measured against R-25.5 with the P3 counters.

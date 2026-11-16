@@ -39,10 +39,20 @@ import {
 import type { RenderSnapshot } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import {
+  colourTokenOfElement,
+  createEffectMesh,
+  createEffectPool,
+  playCast,
+  playCritBurst,
+  playImpact,
+} from "@/render/effects";
+import {
   NUMBER_KIND,
   PERF_DAMAGE_NUMBERS_LIVE_MAX,
   createDamageNumberPool,
   createNumberMesh,
+  elementTint,
+  jitterM,
   type HeadPoint,
 } from "@/render/feedback";
 import { createMaterialLibrary } from "@/render/materials";
@@ -75,7 +85,7 @@ import {
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
 } from "./scene-config";
-import type { CreateRunRenderer, HitFlashInfo, RunRenderer } from "./run-renderer";
+import type { CreateRunRenderer, HitFlashInfo, RunRenderer, SkillCastInfo } from "./run-renderer";
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
 import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
@@ -308,11 +318,18 @@ function assemble(
   const numbers = createDamageNumberPool(PERF_DAMAGE_NUMBERS_LIVE_MAX.high);
   const numberMesh = createNumberMesh(host.ownerDocument, numbers.capacity);
   effectsRoot.add(numberMesh.mesh);
+  // Skill effects (`22`, R-25.1–R-25.7): one pooled set of instanced meshes for every skill.
+  const effects = createEffectPool();
+  const effectMesh = createEffectMesh(effects.capacity);
+  effectsRoot.add(effectMesh.root);
   let frameSnapshot: Readonly<RenderSnapshot> | null = null;
-  // A hit's anchor: the target's head in the snapshot being drawn (R-24.1, R-24.3).
-  const headOf = (handle: number, out: HeadPoint): boolean => {
-    const snap = frameSnapshot;
-    if (snap === null) return false;
+  // The snapshot drawn last frame. A hit's target may already be gone from the snapshot about to
+  // be drawn (a kill in the same tick batch), so a hit is anchored here first (R-24.1, R-24.3).
+  let lastDrawn: Readonly<RenderSnapshot> | null = null;
+  const hitHead: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
+  const castTarget: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
+  // A hit's anchor: the target's head in `snap` (R-24.1, R-24.3).
+  const headIn = (snap: Readonly<RenderSnapshot>, handle: number, out: HeadPoint): boolean => {
     const handles = snap.entityHandles;
     const lanes = snap.entities;
     for (let i = 0; i < handles.length; i += 1) {
@@ -335,6 +352,8 @@ function assemble(
     }
     return false;
   };
+  const headOf = (handle: number, out: HeadPoint): boolean =>
+    frameSnapshot !== null && headIn(frameSnapshot, handle, out);
 
   const camera = new PerspectiveCamera(
     CAMERA_CONFIG.fovDeg,
@@ -416,16 +435,58 @@ function assemble(
 
     flashHit(handle: number, info: HitFlashInfo): void {
       if (disposed) return;
+      const snap = lastDrawn;
+      const placed = snap !== null && headIn(snap, handle, hitHead);
       if (info.evaded) {
-        numbers.enqueue(handle, 0, NUMBER_KIND.evade);
+        if (placed) {
+          numbers.spawn(
+            hitHead.x,
+            hitHead.y,
+            hitHead.z,
+            0,
+            NUMBER_KIND.evade,
+            jitterM(hitHead.index, snap.tick),
+          );
+        } else {
+          numbers.enqueue(handle, 0, NUMBER_KIND.evade);
+        }
         return;
       }
       // R-24.2, R-24.3: the hurt style on the player, the crit style on a crit, else plain.
-      numbers.enqueue(
-        handle,
-        info.amount,
-        info.self ? NUMBER_KIND.hurt : info.wasCrit ? NUMBER_KIND.crit : NUMBER_KIND.normal,
-      );
+      const kind = info.self
+        ? NUMBER_KIND.hurt
+        : info.wasCrit
+          ? NUMBER_KIND.crit
+          : NUMBER_KIND.normal;
+      const tint = elementTint(info.element ?? "");
+      if (placed) {
+        numbers.spawn(
+          hitHead.x,
+          hitHead.y,
+          hitHead.z,
+          info.amount,
+          kind,
+          jitterM(hitHead.index, snap.tick),
+          tint,
+        );
+      } else {
+        numbers.enqueue(handle, info.amount, kind, tint);
+      }
+      if (placed && !info.self) {
+        const ground = snap.player.y;
+        if (info.wasCrit)
+          playCritBurst(
+            effects,
+            colourTokenOfElement(info.element ?? ""),
+            hitHead.x,
+            ground,
+            hitHead.z,
+          );
+        if (info.abilityId !== undefined && info.abilityId !== null) {
+          const yaw = Math.atan2(hitHead.x - snap.player.x, hitHead.z - snap.player.z);
+          playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
+        }
+      }
       // The tier of the cue: the player taking a hit ranks above a critical the player
       // dealt, which ranks above a plain hit (`09` §7.1, §7.3). The brightness of each tier
       // is render/models' own table.
@@ -436,6 +497,20 @@ function assemble(
       } else {
         animator.flash(handle);
       }
+    },
+
+    skillCast(info: SkillCastInfo): void {
+      if (disposed) return;
+      const snap = lastDrawn;
+      let dx = 0;
+      let dz = 0;
+      let yaw = snap === null ? 0 : snap.player.rotY;
+      if (snap !== null && headIn(snap, info.targetHandle, castTarget)) {
+        dx = castTarget.x - info.x;
+        dz = castTarget.z - info.z;
+        yaw = Math.atan2(dx, dz);
+      }
+      playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
     },
 
     draw(
@@ -455,7 +530,10 @@ function assemble(
       frameSnapshot = snapshot;
       numbers.flush(headOf, snapshot.tick);
       frameSnapshot = null;
+      lastDrawn = snapshot;
       numberMesh.update(numbers, reducedMotion);
+      effects.update(dtSeconds);
+      effectMesh.update(effects, reducedMotion);
       const frame: WorldFrame = snapshot;
       if (world.update(frame)) {
         bindTerrain();
@@ -519,6 +597,7 @@ function assemble(
       for (let i = 0; i < materials.length; i += 1) materials[i]!.dispose();
       world.dispose();
       numberMesh.dispose();
+      effectMesh.dispose();
       library.dispose();
       gradientMap.dispose();
       canvas.remove();

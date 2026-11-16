@@ -4,7 +4,7 @@
 // so headless tests reach them through this entrypoint.
 export { mountCanvas, BACKGROUND_COLOR } from "./canvas-host";
 export type { CanvasHost } from "./canvas-host";
-export type { CreateRunRenderer, RunRenderer } from "./run-renderer";
+export type { CreateRunRenderer, HitFlashInfo, RunRenderer, SkillCastInfo } from "./run-renderer";
 export { createRunRenderer } from "./create-run-renderer";
 export {
   ARENA_HALF_EXTENT_M,

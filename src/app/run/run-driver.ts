@@ -38,7 +38,12 @@ import { CAMERA_CONFIG, type CreateRunRenderer, type RunRenderer } from "@/rende
 import { playerHandleOf } from "@/sim/player";
 import type { EntityHandle } from "@/core/ids";
 import { createRunTally, type RunUiStore } from "@/ui";
-import { createHitFlashSink, type HitFlashRecord, type HitFlashSink } from "./hit-flash-sink";
+import {
+  createHitFlashSink,
+  type CastRecord,
+  type HitFlashRecord,
+  type HitFlashSink,
+} from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
 import { createRunUiBridge, type BridgeHost } from "./run-ui-bridge";
@@ -114,6 +119,7 @@ interface ActiveRun {
    * nothing (AGENTS.md §4).
    */
   readonly flashTarget: (handle: number, info: HitFlashRecord) => void;
+  readonly castSkill: (info: CastRecord) => void;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -219,6 +225,7 @@ export function createRunDriver(
     run.input.setSessionPhase(sim.world.run.phase);
 
     run.hits.drain(run.flashTarget);
+    run.hits.drainCasts(run.castSkill);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
     // A clamped delta means the gap the springs would have eased across is gone; snap the
     // rig instead (`09` §5.2).
@@ -264,7 +271,14 @@ export function createRunDriver(
       renderer.dispose();
       throw error;
     }
-    const flashInfo = { amount: 0, wasCrit: false, self: false, evaded: false };
+    const flashInfo = {
+      amount: 0,
+      wasCrit: false,
+      self: false,
+      evaded: false,
+      element: "",
+      abilityId: null as string | null,
+    };
     const loop = createSimLoop({
       step: (dtTicks, latched) => stepSimulation(sim, dtTicks, latched),
       session: {
@@ -290,9 +304,12 @@ export function createRunDriver(
         flashInfo.amount = info.amount;
         flashInfo.wasCrit = info.wasCrit;
         flashInfo.evaded = info.evaded;
+        flashInfo.element = info.element;
+        flashInfo.abilityId = info.abilityId;
         flashInfo.self = handle === playerHandle;
         renderer.flashHit?.(handle, flashInfo);
       },
+      castSkill: (info) => renderer.skillCast?.(info),
       frameToken: null,
       lastFrameMs: null,
       disposed: false,

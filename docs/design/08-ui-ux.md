@@ -1327,7 +1327,7 @@ Allocation states: **Allocate** is disabled with the reason ("Not connected", "N
 - **Top bar (§4.1).** A gold chip sits beside the Essence chip on every hub tab: coin icon, `goldBalance`
   with thousands separators, gold colour (R-24.7). Essence keeps its chip and its place.
 - **Camp creature panel (§5.1)** shows the class name and its role line under the creature name.
-- **HUD.** Dash charges show the class's dash style icon (built in branch B6, `15` §13.1). A run-gold counter (coin icon, gold collected
+- **HUD.** Dash charges show the class's dash style icon (branch B6, `15` §13.1): `DashPipsView` draws a distinct icon for each dash style (chevrons, diamond, arc) from its `dashStyle` prop. The connected pips pass no style yet, because the run UI store carries no class or dash style; until it does the icon is not drawn in a run. A run-gold counter (coin icon, gold collected
   this run, from the projection's loot ledger) sits beside the run-Essence counter and ticks up on
   `LootCollected` of kind `gold`. Loot collection
   shows a screen-space toast (§9.3): rarity colour, item name, slot; materials collapse into one

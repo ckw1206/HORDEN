@@ -24,6 +24,8 @@ export const DMG_NUM_CRIT_POP_SCALE = 1.3;
 export const DMG_NUM_CRIT_POP_S = 0.08;
 /** `R-24.8` `DMG_NUM_CRIT_LIFETIME_S`: a crit number's lifetime, seconds. */
 export const DMG_NUM_CRIT_LIFETIME_S = 0.95;
+/** `R-24.8` `CRIT_BURST_S`: a crit burst's lifetime, seconds (R-24.2). */
+export const CRIT_BURST_S = 0.12;
 /** `R-24.8` `DMG_NUM_PLAYER_SCALE`: a player-side number's size against a normal one. */
 export const DMG_NUM_PLAYER_SCALE = 0.9;
 /** `R-24.8` `XP_ORB_TIER_MEDIUM` / `XP_ORB_TIER_LARGE`, XP. */
@@ -59,6 +61,22 @@ export const FEEDBACK_COLORS = {
   xpMedium: 0x4cf08a,
   xpLarge: 0xc07bff,
 } as const;
+
+/**
+ * R-24.1 — the tint of a normal number by `DamageDealt.element`: R-25.2's primary colour of the
+ * element's token. Physical stays the untinted white. `0` means no tint (an unknown element).
+ */
+const ELEMENT_TINT: Readonly<Record<string, number>> = {
+  Physical: 0xffffff,
+  Fire: 0xff6a1f,
+  Water: 0x5fd3ff,
+  Lightning: 0xf5f06a,
+  Earth: 0xa57a4a,
+  Shadow: 0x8e5bff,
+};
+export function elementTint(element: string): number {
+  return ELEMENT_TINT[element] ?? 0;
+}
 
 /** The glyph cells of the atlas, in cell order (`09` §15.1). */
 export const GLYPHS = "0123456789.km!EVAD";

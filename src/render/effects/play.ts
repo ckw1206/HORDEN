@@ -1,0 +1,175 @@
+/**
+ * `render/effects/play` — start a set's phases in the pool from the events that cue them
+ * (`22` §2, R-25.1, R-25.3). L4, headless. The caller resolves positions; this module picks the
+ * set by skill id from the registry and never branches on the id.
+ */
+
+import {
+  PHASE_CAST,
+  PHASE_IMPACT,
+  PHASE_LINGER,
+  PHASE_TRAVEL,
+  VFX_COLOUR_TOKENS,
+  type VfxColourToken,
+} from "./constants";
+import { CRIT_BURST_S } from "@/render/feedback";
+import { shapeIndex } from "./layout";
+import type { EffectPool } from "./pool";
+import { VFX_SETS, vfxSetIndex } from "./sets";
+
+const SET_SHAPE = VFX_SETS.map((d) => shapeIndex(d.shape));
+const SET_COLOUR = VFX_SETS.map((d) => VFX_COLOUR_TOKENS.indexOf(d.colour));
+const CRIT_SHAPE = shapeIndex("crit_burst");
+/** The set slot system effects count against: one past the last skill set. */
+export const SYSTEM_SET = VFX_SETS.length;
+
+/**
+ * `AbilityFired`: the set's cast at `(x, y, z)` and, when it has a travel phase, a flight from
+ * there by `(dx, dz)`. `yaw` is the heading. Returns whether the skill has a set.
+ */
+export function playCast(
+  pool: EffectPool,
+  skillId: string,
+  x: number,
+  y: number,
+  z: number,
+  dx: number,
+  dz: number,
+  yaw: number,
+): boolean {
+  const i = vfxSetIndex(skillId);
+  if (i < 0) return false;
+  const def = VFX_SETS[i]!;
+  if (def.castS !== undefined) {
+    pool.spawn(
+      i,
+      SET_SHAPE[i]!,
+      SET_COLOUR[i]!,
+      PHASE_CAST,
+      def.castS,
+      x,
+      y,
+      z,
+      0,
+      0,
+      yaw,
+      1,
+      -1,
+      false,
+    );
+  }
+  if (def.travelS !== undefined) {
+    pool.spawn(
+      i,
+      SET_SHAPE[i]!,
+      SET_COLOUR[i]!,
+      PHASE_TRAVEL,
+      def.travelS,
+      x,
+      y,
+      z,
+      dx,
+      dz,
+      yaw,
+      1,
+      -1,
+      false,
+    );
+  }
+  return true;
+}
+
+/** `DamageDealt` with a set: its impact on the target `key` at `(x, y, z)`, coalesced (R-25.4). */
+export function playImpact(
+  pool: EffectPool,
+  skillId: string,
+  key: number,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+): boolean {
+  const i = vfxSetIndex(skillId);
+  if (i < 0) return false;
+  const def = VFX_SETS[i]!;
+  if (def.impactS === undefined) return false;
+  return pool.spawn(
+    i,
+    SET_SHAPE[i]!,
+    SET_COLOUR[i]!,
+    PHASE_IMPACT,
+    def.impactS,
+    x,
+    y,
+    z,
+    0,
+    0,
+    yaw,
+    1,
+    key,
+    true,
+  );
+}
+
+/**
+ * A set's linger at `(x, y, z)`. An authored linger plays its authored length; a zone's or
+ * buff's linger plays `simLifetimeS`, the sim lifetime the caller read (R-25.3), and is not
+ * started without one.
+ */
+export function playLinger(
+  pool: EffectPool,
+  skillId: string,
+  x: number,
+  y: number,
+  z: number,
+  simLifetimeS: number,
+): boolean {
+  const i = vfxSetIndex(skillId);
+  if (i < 0) return false;
+  const linger = VFX_SETS[i]!.linger;
+  if (linger === undefined) return false;
+  const life = linger.lifetimeFrom === "sim" ? simLifetimeS : linger.lifetimeS;
+  if (!(life > 0)) return false;
+  return pool.spawn(
+    i,
+    SET_SHAPE[i]!,
+    SET_COLOUR[i]!,
+    PHASE_LINGER,
+    life,
+    x,
+    y,
+    z,
+    0,
+    0,
+    0,
+    1,
+    -1,
+    false,
+  );
+}
+
+/** R-24.2: the crit burst on a target, `CRIT_BURST_S` long, tinted by `colour`. */
+export function playCritBurst(
+  pool: EffectPool,
+  colour: VfxColourToken,
+  x: number,
+  y: number,
+  z: number,
+): boolean {
+  return pool.spawn(
+    SYSTEM_SET,
+    CRIT_SHAPE,
+    VFX_COLOUR_TOKENS.indexOf(colour),
+    PHASE_IMPACT,
+    CRIT_BURST_S,
+    x,
+    y,
+    z,
+    0,
+    0,
+    0,
+    1,
+    -1,
+    false,
+  );
+}

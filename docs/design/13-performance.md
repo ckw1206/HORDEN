@@ -206,6 +206,7 @@ Capacities cross-reference §3 (rows in parentheses). New capacities are **new (
 | Orb (+ heal globes) | 768 | §3 row 7 | fixed | force-collect oldest (not built) / drop + count |
 | Particle | 8192 | §3 rows 9–10 | fixed | recycle oldest |
 | Damage number | 128 | §3 row 8 | fixed | drop newest + count |
+| Skill effect (`POOL_SKILL_VFX_CAPACITY`, R-25.4) | 160 | §3 rows 9–10 | fixed | past `VFX_SKILL_LIVE_MAX` drop + count; past a set's `VFX_INSTANCES_PER_SET_MAX` recycle that set's oldest |
 | Damage instance | 2048 | §3 row 11 | **grow on exhaustion** | grow (doubling) + `poolGrowthEvents` count per doubling |
 | Grid buckets (`Grid`) | derived (arena cells × max occupancy) | §3 row 14 | fixed | bucket overflow is a `[13-*]` invariant violation (assert) |
 | Static-grid buckets | derived (region load) | §4.1 | fixed (region load) | n/a (immutable) |
