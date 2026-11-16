@@ -19,4 +19,5 @@ export const mage: ClassDef = {
   basicAttackId: emberMote.id,
   dashStyle: "blink",
   weaponTypes: ["staff"],
+  slots: ["weapon", "hat", "robe", "gloves", "earring", "necklace"],
 };

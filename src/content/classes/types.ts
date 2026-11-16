@@ -2,7 +2,7 @@
  * `content/classes/types` — the class record (`11` §13.1, `R-20.1`).
  */
 
-import type { ClassId, DashStyleKey, UpgradeStatKey } from "@/content/keys";
+import type { ClassId, DashStyleKey, GearSlot, UpgradeStatKey } from "@/content/keys";
 import type { AbilityDefId } from "@/core/ids";
 
 /** One class stat entry (`R-20.2`), in the pools of `R-6.2`. A negative value is legal. */
@@ -36,4 +36,6 @@ export interface ClassDef {
   readonly dashStyle: DashStyleKey;
   /** `R-23.3` — the weapon types the class can hold; the first is the default. */
   readonly weaponTypes: readonly WeaponType[];
+  /** `R-23.1` — the gear slots the class holds: its class slots, then the universal ones. */
+  readonly slots: readonly GearSlot[];
 }

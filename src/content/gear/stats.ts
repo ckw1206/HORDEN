@@ -1,0 +1,159 @@
+/**
+ * `content/gear/stats` — pure formulas over gear records: the item budget and stat lines
+ * (`R-23.4`), the upgrade, reroll and salvage costs (`R-23.6`, `R-23.7`, `R-23.20`) and the
+ * registry lookups. No clock, no randomness, no state.
+ */
+
+import type { GearSlot, UpgradeStatKey } from "@/content/keys";
+import {
+  BP_WEIGHT,
+  GEAR_AFFIX_COUNT,
+  GEAR_IMPLICIT_SHARE,
+  GEAR_RARITY_BP,
+  GEAR_RARITY_COST_MULT,
+  GEAR_SLOT_MULT,
+  GEAR_UPGRADE_BP_PCT,
+  GEAR_UPGRADE_MAX,
+  GOLD_REROLL_BASE,
+  GOLD_REROLL_DOUBLINGS_MAX,
+  GOLD_UPGRADE_BASE,
+  UPGRADE_CORE_FROM_LEVEL,
+  UPGRADE_SHARD_BASE,
+  UPGRADE_SHARD_STEP,
+} from "./constants";
+import { AFFIXES, IMPLICIT_STAT } from "./affixes";
+import { BASE_ITEMS } from "./bases";
+import type {
+  AffixDef,
+  BaseItemDef,
+  BuildEntry,
+  BuildStatKey,
+  GearLevelled,
+  GearRoll,
+} from "./types";
+
+/** The base item for `id`, or `undefined`. */
+export function baseItemById(id: string): BaseItemDef | undefined {
+  for (const base of BASE_ITEMS) if (base.id === id) return base;
+  return undefined;
+}
+
+/** The affix for `id`, or `undefined`. */
+export function affixById(id: string): AffixDef | undefined {
+  for (const affix of AFFIXES) if (affix.id === id) return affix;
+  return undefined;
+}
+
+/** `R-22.5`/`R-22.8` — the entry mode of each stat key: chance and flat-unit keys add flat. */
+export function entryModeOf(stat: BuildStatKey): "flat" | "pct" {
+  switch (stat) {
+    case "maxHealthFlat":
+    case "healthRegenPerSecond":
+    case "critChance":
+    case "critMultiplier":
+    case "damageReduction":
+    case "evadeChance":
+      return "flat";
+    default:
+      return "pct";
+  }
+}
+
+/** `R-22.8` — a chance key (clamped to `[0, PERMANENT_BUILD_CHANCE_MAX]`). */
+export function isChanceStat(stat: UpgradeStatKey): boolean {
+  return stat === "critChance" || stat === "evadeChance";
+}
+
+/** `R-23.4` — the item's budget in BP at its level. */
+export function itemBudgetBp(
+  slot: GearSlot,
+  rarity: GearLevelled["rarity"],
+  level: number,
+): number {
+  return GEAR_RARITY_BP[rarity] * GEAR_SLOT_MULT[slot] * (1 + GEAR_UPGRADE_BP_PCT * level);
+}
+
+/**
+ * `R-23.4` — an item's stat lines: the implicit, then each affix in stored order.
+ * Returns `[]` for an item whose base is unknown. Allocates; camp and run-start only.
+ */
+export function itemStatEntries(item: GearLevelled): BuildEntry[] {
+  const base = baseItemById(item.baseId);
+  if (base === undefined) return [];
+  const budget = itemBudgetBp(base.slot, item.rarity, item.upgradeLevel);
+  const implicitBp = GEAR_IMPLICIT_SHARE * budget;
+  const implicit = IMPLICIT_STAT[base.slot];
+  const out: BuildEntry[] = [
+    {
+      stat: implicit.stat,
+      mode: entryModeOf(implicit.stat),
+      value: implicitBp * BP_WEIGHT[implicit.stat],
+    },
+  ];
+  const affixBp =
+    item.affixes.length === 0 ? 0 : (budget - implicitBp) / GEAR_AFFIX_COUNT[item.rarity];
+  for (const roll of item.affixes) {
+    const affix = affixById(roll.affixId);
+    if (affix === undefined) continue;
+    const entry: BuildEntry = {
+      stat: affix.stat,
+      mode: entryModeOf(affix.stat),
+      value: affixBp * roll.q * BP_WEIGHT[affix.stat],
+      ...(affix.element === undefined ? {} : { element: affix.element }),
+    };
+    out.push(entry);
+  }
+  return out;
+}
+
+/** `R-23.6` — the cost of raising an item from `level` to `level + 1`. */
+export interface UpgradeCost {
+  readonly ember_shard: number;
+  readonly aether_core: number;
+  readonly gold: number;
+}
+
+/** `R-23.6` — the cost of the step `level → level + 1`, or `null` at the rarity's maximum. */
+export function upgradeCost(rarity: GearLevelled["rarity"], level: number): UpgradeCost | null {
+  if (level >= GEAR_UPGRADE_MAX[rarity]) return null;
+  return {
+    ember_shard: UPGRADE_SHARD_BASE + UPGRADE_SHARD_STEP * level,
+    aether_core: Math.max(0, level - UPGRADE_CORE_FROM_LEVEL + 1),
+    gold: (GOLD_UPGRADE_BASE * GEAR_RARITY_COST_MULT[rarity] * (level + 1) * (level + 2)) / 2,
+  };
+}
+
+/** `R-23.20` — the gold price of an item's next reroll, given `n` rerolls already made. */
+export function rerollGold(rarity: GearLevelled["rarity"], n: number): number {
+  return (
+    GOLD_REROLL_BASE * GEAR_RARITY_COST_MULT[rarity] * 2 ** Math.min(n, GOLD_REROLL_DOUBLINGS_MAX)
+  );
+}
+
+/** The affixes rollable on `slot`, in ascending id, excluding any stat in `excluded` (`R-23.5`). */
+export function rollableAffixes(
+  slot: GearSlot,
+  excluded: readonly GearStatKey[],
+  list: readonly AffixDef[] = AFFIXES,
+): AffixDef[] {
+  const out: AffixDef[] = [];
+  for (const affix of list) {
+    if (!affix.slots.includes(slot)) continue;
+    if (excluded.some((e) => e.stat === affix.stat && e.element === affix.element)) continue;
+    out.push(affix);
+  }
+  return out;
+}
+
+/** A stat identity for exclusion: the key plus its element (`R-23.20`). */
+export interface GearStatKey {
+  readonly stat: BuildStatKey;
+  readonly element?: AffixDef["element"];
+}
+
+/** The implicit stat of `slot` as an exclusion key. */
+export function implicitKey(slot: GearSlot): GearStatKey {
+  return IMPLICIT_STAT[slot];
+}
+
+export type { GearRoll };

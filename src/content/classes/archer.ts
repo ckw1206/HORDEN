@@ -21,4 +21,5 @@ export const archer: ClassDef = {
   basicAttackId: swiftshot.id,
   dashStyle: "dash",
   weaponTypes: ["bow"],
+  slots: ["weapon", "hat", "top", "pants", "gloves", "earring", "necklace"],
 };

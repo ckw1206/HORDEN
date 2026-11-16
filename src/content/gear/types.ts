@@ -1,0 +1,91 @@
+/**
+ * `content/gear/types` — the gear records (`20-equipment.md` §2–§4, `R-23.1`–`R-23.5`).
+ */
+
+import type { ClassId, GearRarity, GearSlot, UpgradeStatKey } from "@/content/keys";
+import type { WeaponType } from "@/content/classes";
+import type { Element } from "@/core/content-enums";
+
+/** `R-22.5` — the stat keys a gear line (and a tree node) may carry. */
+export type BuildStatKey =
+  | "damagePct"
+  | "maxHealthPct"
+  | "maxHealthFlat"
+  | "moveSpeedPct"
+  | "critChance"
+  | "critMultiplier"
+  | "basicAttackDamagePct"
+  | "basicAttackSpeedPct"
+  | "skillCooldownPct"
+  | "areaDamagePct"
+  | "elementPct"
+  | "damageReduction"
+  | "healthRegenPerSecond"
+  | "pickupRadiusPct"
+  | "evadeChance"
+  | "dashRechargePct";
+
+/** The material kinds (`R-23.6`). */
+export type MaterialId = "ember_shard" | "aether_core";
+
+/** One stat line of an item or a tree node: a stat key, its mode and its value. */
+export interface BuildEntry {
+  readonly stat: UpgradeStatKey;
+  readonly mode: "flat" | "pct";
+  readonly value: number;
+  /** Set for `elementPct` only (`R-22.5`: one element per line). */
+  readonly element?: Element;
+}
+
+/** A stat key plus, for `elementPct`, the element it applies to (`20` §4). */
+export interface GearStat {
+  readonly stat: BuildStatKey;
+  readonly element?: Element;
+}
+
+/** One base item (`20` §2): one per (slot, class, weapon type) (`R-23.11`). */
+export interface BaseItemDef {
+  readonly id: string;
+  readonly displayName: string;
+  readonly nameZhHant: string;
+  readonly slot: GearSlot;
+  /** `undefined` for a universal slot (any class). */
+  readonly classId?: ClassId;
+  /** Set on a weapon only. */
+  readonly weaponType?: WeaponType;
+}
+
+/** One affix (`20` §4): a stat plus a display word, rollable on the listed slots. */
+export interface AffixDef {
+  readonly id: string;
+  readonly displayName: string;
+  readonly nameZhHant: string;
+  readonly stat: BuildStatKey;
+  readonly element?: Element;
+  readonly slots: readonly GearSlot[];
+}
+
+/** One rolled affix on an item (`R-23.5`): the id and the quality never change after the drop. */
+export interface AffixRoll {
+  readonly affixId: string;
+  /** In `[GEAR_AFFIX_ROLL_MIN, 1]`. */
+  readonly q: number;
+}
+
+/** What an item is before it has a uid or an upgrade history: the drop (`R-23.5`). */
+export interface GearRoll {
+  readonly baseId: string;
+  readonly rarity: GearRarity;
+  readonly affixes: readonly AffixRoll[];
+}
+
+/** The fields the stat and cost formulas read (`R-23.4`, `R-23.6`). */
+export interface GearLevelled extends GearRoll {
+  readonly upgradeLevel: number;
+}
+
+export interface MaterialDef {
+  readonly id: MaterialId;
+  readonly displayName: string;
+  readonly nameZhHant: string;
+}

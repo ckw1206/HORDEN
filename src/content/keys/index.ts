@@ -506,3 +506,28 @@ export type DashStyleKey = "dash" | "blink" | "leap";
 
 /** The dash-style keys as a runtime list, in `R-21.2`'s order. */
 export const DASH_STYLE_KEYS: readonly DashStyleKey[] = ["dash", "blink", "leap"];
+
+/**
+ * The gear slot union (`R-23.1`): `gloves`, `earring` and `necklace` are open to every class;
+ * `weapon`, `hat`, `top`, `pants` and `robe` are class slots. Append-only.
+ */
+export type GearSlot =
+  "weapon" | "hat" | "top" | "pants" | "robe" | "gloves" | "earring" | "necklace";
+
+/** The gear slots as a runtime list, in `R-23.1`'s order (class slots, then universal). */
+export const GEAR_SLOTS: readonly GearSlot[] = [
+  "weapon",
+  "hat",
+  "top",
+  "pants",
+  "robe",
+  "gloves",
+  "earring",
+  "necklace",
+];
+
+/** `R-23.2` — the gear rarity tiers; not `R-10.2`'s upgrade rarities. Ascending quality. */
+export type GearRarity = "common" | "rare" | "epic" | "ultimate";
+
+/** The gear rarities as a runtime list, in ascending quality. */
+export const GEAR_RARITIES: readonly GearRarity[] = ["common", "rare", "epic", "ultimate"];
