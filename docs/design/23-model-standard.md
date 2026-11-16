@@ -189,11 +189,19 @@ is built in the script (the pack has none).
 `dagger`) are built by `tools/models/loot.py` from the same pack into
 `public/assets/models/loot/`: static, centred on the pivot, flat palette slots, at most
 `MODEL_LOOT_TRIANGLES_MAX` triangles. `render/models/loot-items` is the registry (a lookup,
-no switch). Nothing draws them yet: the loot snapshot row carries the rarity lane, not the
-item, so naming the item is a render-snapshot contract change (`02`), left to the owner. `tests/unit/render/models/characters-glb.test.ts` reads the
-committed files and runs the validator, the triangle row, the material rule and the size
-bound; `tests/unit/render/scene/character-model.test.ts` decodes them and checks the toon
-dressing, the outline, the clips and separate skeletons.
+no switch): a gear base item id gives a mesh key, and an item with no entry keeps the rarity
+marker (`R-24.7`). The render snapshot's loot row names its item through the optional
+`lootItems` lane (`02` §9.1, a read-only projection: no sim state, not in the `R-16.5`
+fold). `render/scene/loot-item-meshes` loads the meshes; the bridge routes a gear pickup whose
+item has an enabled mesh into that mesh's pool and collapses the rarity silhouette of its
+row (the beam and ring keep the row's position); a mesh that has not loaded is never
+enabled, so the marker stays. Today three base items have a mesh (the longbow, the axe, the
+greatsword); the shield, hammer and dagger meshes wait for base items that use them.
+
+**Class icons.** The build also renders a 128-pixel head-and-shoulders still of each class
+(`<class>-icon.png`, transparent) for the camp roster and the creature collection, where a
+flat picture is needed (`08` §3.2: HTML and CSS only, never a canvas). The camp portrait is
+the turntable of §8 below.
 
 **Runtime** (`09` §3.3 path 1: one player and one or two bosses are below
 `PERF_INSTANCE_THRESHOLD`, so each is an individual `SkinnedMesh` with its own

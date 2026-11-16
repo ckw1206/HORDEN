@@ -50,6 +50,7 @@ import {
   createInstancePool,
   type InstancePool,
 } from "./instance-pool";
+import { LOOT_ITEM_KEYS, LOOT_ITEM_OF_ROW } from "./loot-item-meshes";
 import { writeTintColor } from "./palette";
 import {
   ENEMY_INSTANCE_CAPACITY,
@@ -162,6 +163,13 @@ export interface SnapshotBridge {
    * none (`13` §7.5).
    */
   readonly farPools: readonly (InstancePool | null)[];
+  /**
+   * One pool per loot item mesh (`LOOT_ITEM_KEYS` order): a gear pickup whose item has a mesh
+   * is routed here while {@link SnapshotBridge.itemEnabled} is `1` for it (`23` §8).
+   */
+  readonly itemPools: readonly InstancePool[];
+  /** `1` per item mesh index once the renderer has the mesh; `0` keeps the rarity silhouette. */
+  readonly itemEnabled: Uint8Array;
   /** The player's pose from the last update. */
   readonly player: Readonly<PlayerPose>;
   readonly stats: Readonly<BridgeStats>;
@@ -273,6 +281,8 @@ export function createSnapshotBridge(
     pools.push(createInstancePool(visual.capacity));
     farPools.push(visual.hasLod ? createInstancePool(visual.capacity) : null);
   }
+  const itemPools = LOOT_ITEM_KEYS.map(() => createInstancePool(LOOT_INSTANCE_CAPACITY));
+  const itemEnabled = new Uint8Array(LOOT_ITEM_KEYS.length);
   const lodDistanceSq = lod.distanceM * lod.distanceM;
   const playerVisual: number = MESH_KIND.PLAYER;
   const xpOrbVisual: number = MESH_KIND.XP_ORB;
@@ -354,6 +364,8 @@ export function createSnapshotBridge(
     animator,
     pools,
     farPools,
+    itemPools,
+    itemEnabled,
     player,
     stats,
 
@@ -403,6 +415,8 @@ export function createSnapshotBridge(
         pools[v]!.releaseAll();
         farPools[v]?.releaseAll();
       }
+      for (let k = 0; k < itemPools.length; k += 1) itemPools[k]!.releaseAll();
+      const lootItems = snapshot.lootItems;
       let nearEnemyRows = 0;
       stats.drawn = 0;
       stats.coarse = 0;
@@ -529,6 +543,20 @@ export function createSnapshotBridge(
         if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!)) {
           if (visualIndex === xpOrbVisual && orbValues !== undefined) {
             applyXpOrbTier(pool, orbValues[i] ?? 0);
+          }
+          // A gear pickup whose item has a mesh draws that mesh: the rarity lane keeps the row's
+          // translation (the beam and ring read it) with its silhouette collapsed, and the item
+          // pool gets the same pose (`23` §8).
+          if (lootItems !== undefined && VISUALS[visualIndex]!.cls === "loot") {
+            const k = LOOT_ITEM_OF_ROW[lootItems[i] ?? 0] ?? -1;
+            if (k >= 0 && itemEnabled[k] === 1) {
+              const slot = pool.live - 1;
+              const from = slot * MATRIX_FLOATS;
+              const itemPool = itemPools[k]!;
+              if (emit(itemPool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!)) {
+                pool.matrices.fill(0, from, from + 12);
+              }
+            }
           }
           stats.drawn += 1;
           if (pool === farPool) stats.coarse += 1;

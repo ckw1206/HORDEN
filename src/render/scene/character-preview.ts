@@ -20,7 +20,7 @@ import {
 } from "three";
 import { loadCharacterGltf, type LoadedCharacter } from "@/render/models";
 import { createCharacterModel, type CharacterModel } from "./character-model";
-import { createGradientMap } from "./toon";
+import { createGradientMap, tokenColor } from "./toon";
 
 /** Turn rate, radians per second. A presentation choice with no rule ID. */
 const TURN_RAD_PER_S = 0.6;
@@ -67,8 +67,11 @@ export function createCharacterPreview(
   host.appendChild(canvas);
 
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xffffff, 0x8899aa, 1.6), new AmbientLight(0xffffff, 0.4));
-  const sun = new DirectionalLight(0xfff2dd, 2.2);
+  scene.add(
+    new HemisphereLight(tokenColor("sky_horizon"), tokenColor("grass_mid"), 1.6),
+    new AmbientLight(tokenColor("flower_white"), 0.4),
+  );
+  const sun = new DirectionalLight(tokenColor("sun_warm"), 2.2);
   sun.position.set(2, 4, 3);
   scene.add(sun);
   const camera = new PerspectiveCamera(30, size.width / size.height, 0.1, 20);

@@ -64,11 +64,12 @@ export {
   GLTF_REQUIRED_BONES,
   cloneCharacter,
   loadCharacterGltf,
+  loadGltfAsset,
   summarizeGltf,
   validateGltfCharacter,
 } from "./gltf";
 export type { GltfRole, GltfSummary, LoadedCharacter, LoadedGltf } from "./gltf";
-export { LOOT_ITEM_FILES, lootItemFile } from "./loot-items";
+export { LOOT_ITEM_FILES, lootItemKey } from "./loot-items";
 export { assertModel, partBounds, validateModel } from "./validate";
 export type { ModelCheckContext, ModelViolation } from "./validate";
 export { ANIM_SLOTS, createAnimator, hash01 } from "./animate";

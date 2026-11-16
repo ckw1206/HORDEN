@@ -510,10 +510,21 @@ def export(path, arm_obj, mesh_obj):
     )
 
 
+# ---------------------------------------------------------------- icons and previews
+
+
+def render_icon(arm_obj, action, path, size=128, yaw_deg=25.0):
+    """A transparent head-and-shoulders still of the posed character: the camp roster icon."""
+    scene = bpy.context.scene
+    scene.render.film_transparent = True
+    render_preview(arm_obj, action, 1, path, yaw_deg=yaw_deg, size=(size, size), ortho=0.95, centre_z=1.38)
+    scene.render.film_transparent = False
+
+
 # ---------------------------------------------------------------- previews (not part of the export)
 
 
-def render_preview(arm_obj, action, frame, path, yaw_deg=0.0, size=(480, 640)):
+def render_preview(arm_obj, action, frame, path, yaw_deg=0.0, size=(480, 640), ortho=2.6, centre_z=1.0):
     """Workbench render of the posed character, to check the build by eye."""
     import mathutils
     scene = bpy.context.scene
@@ -530,17 +541,20 @@ def render_preview(arm_obj, action, frame, path, yaw_deg=0.0, size=(480, 640)):
         arm_obj.animation_data.action_slot = action.slots[0]
     for t in arm_obj.animation_data.nla_tracks:
         t.mute = True
+    scene.frame_set(frame + 1)
     scene.frame_set(frame)
+    bpy.context.view_layer.update()
     cam = bpy.data.objects.get("PreviewCam")
     if cam is None:
         cd = bpy.data.cameras.new("PreviewCam")
         cd.type = "ORTHO"
-        cd.ortho_scale = 2.6
+        cd.ortho_scale = ortho
         cam = bpy.data.objects.new("PreviewCam", cd)
         bpy.context.collection.objects.link(cam)
     scene.camera = cam
     yaw = math.radians(yaw_deg)
-    cam.location = (4.0 * math.sin(yaw), -4.0 * math.cos(yaw), 1.0)
+    cam.data.ortho_scale = ortho
+    cam.location = (4.0 * math.sin(yaw), -4.0 * math.cos(yaw), centre_z)
     cam.rotation_euler = (math.radians(90), 0, yaw)
     bpy.ops.render.render(write_still=True)
     for t in arm_obj.animation_data.nla_tracks:
@@ -636,6 +650,7 @@ def build_class(a, spec):
         for clip, frame, yaw in spec.get("previews", (("idle", 1, 0), ("idle", 1, 90), ("attack", 12, 60))):
             render_preview(arm, actions[clip], frame,
                            os.path.join(a.preview, "%s_%s_%d_%d.png" % (spec["id"], clip, frame, yaw)), yaw_deg=yaw)
+    render_icon(arm, actions["idle"], os.path.join(os.path.dirname(os.path.abspath(a.out)), spec["id"] + "-icon.png"))
     to_nla(arm, actions)
     export(a.out, arm, mesh)
     print("OUT", a.out, os.path.getsize(a.out))

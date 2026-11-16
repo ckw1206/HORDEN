@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { LOOT_ITEM_FILES, lootItemFile } from "@/render/models";
+import { LOOT_ITEM_FILES, lootItemKey } from "@/render/models";
 import { MODEL_GLTF_MATERIALS_MAX, MODEL_LOOT_TRIANGLES_MAX } from "@/render/models/joints";
 
 /** R-27.5 for the loot-drop meshes (`23` §8): the committed files, read as bytes. */
@@ -26,7 +26,7 @@ function read(file: string): { json: Gltf; bytes: number } {
   };
 }
 
-describe.each(Object.entries(LOOT_ITEM_FILES))("loot mesh %s", (key, file) => {
+describe.each(Object.entries(LOOT_ITEM_FILES))("loot mesh %s", (_key, file) => {
   const { json, bytes } = read(file);
   const prims = json.meshes.flatMap((m) => m.primitives);
 
@@ -55,14 +55,16 @@ describe.each(Object.entries(LOOT_ITEM_FILES))("loot mesh %s", (key, file) => {
     for (let i = 0; i < 3; i += 1) expect(Math.abs((lo[i]! + hi[i]!) / 2)).toBeLessThan(0.02);
     // A pickup is small: its longest side is well under a metre.
     expect(Math.max(...hi.map((h, i) => h - lo[i]!))).toBeLessThan(0.8);
-    expect(lootItemFile(key)).toBe(file);
   });
 });
 
 describe("the loot registry", () => {
-  it("looks up a mesh by key and returns null for a gear key with none (no switch on the item)", () => {
-    expect(lootItemFile("sword")).toBe("loot_sword");
-    expect(lootItemFile("robe")).toBeNull();
+  it("maps a gear base item to its mesh key and returns null for one with none (no switch on the item)", () => {
+    expect(lootItemKey("windthread_longbow")).toBe("bow");
+    expect(lootItemKey("ironroot_axe")).toBe("axe");
+    expect(lootItemKey("dawnsplitter_greatsword")).toBe("sword");
+    expect(lootItemKey("ashweave_robe")).toBeNull();
+    expect(lootItemKey("no_such_item")).toBeNull();
     expect(Object.keys(LOOT_ITEM_FILES).sort()).toEqual([
       "axe",
       "bow",

@@ -55,6 +55,9 @@ export const HUB_CSS = `
 .hz-v2 .hz-portrait-stack{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:240px}
 .hz-v2 .hz-portrait-model{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .hz-v2 .hz-portrait-locked{filter:grayscale(.85) brightness(.85)}
+.hz-v2 .hz-silhouette.hz-has-icon{position:relative;background:none;border:0;overflow:visible}
+.hz-v2 .hz-silhouette.hz-has-icon>span{display:none}
+.hz-v2 .hz-silhouette.hz-has-icon>.hz-class-icon{display:block;width:100%;height:100%;object-fit:contain}
 .hz-v2 .hz-roster{display:flex;flex-wrap:wrap;gap:var(--hz-space-2);justify-content:flex-start}
 .hz-v2 .hz-roster-card{display:flex;align-items:center;gap:var(--hz-space-2);min-height:44px;padding:6px 10px;background:var(--hz-cream);border:3px solid var(--hz-ink);border-radius:0;cursor:pointer;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);text-transform:var(--hz-label-case)}
 .hz-v2 .hz-roster-card[data-selected="true"]{background:var(--hz-gold);box-shadow:0 0 0 3px var(--hz-cream),0 0 0 6px var(--hz-ink)}

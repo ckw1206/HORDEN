@@ -1574,3 +1574,10 @@
 - **Loot meshes:** `tools/models/loot.py` exports sword, shield, bow, axe, hammer and dagger (about 200 to 260 triangles, 8.6 to 11.7 KB each) to `public/assets/models/loot/`; `MODEL_LOOT_TRIANGLES_MAX` (`R-27.7`) bounds them; `render/models/loot-items` is the lookup (no switch). **Not hooked into `loot-meshes.ts`:** the render snapshot's loot row carries the rarity lane and not the item, so drawing the item needs a snapshot field (a `02` contract change), which this render-only branch does not make. Owner decision needed.
 - **Reversal:** delete the `loot/` folder and `loot-items.ts`; the weapons are one `import_weapon` line each in the class scripts.
 
+## D-517 — The snapshot loot row names its item; loot meshes are drawn; the character select shows class pictures, not circles
+
+- **Source:** coordinator rulings relayed from the repository owner's complaint ("the character select preview just shows coloured circles"); **owner to confirm**.
+- **Decision:** `RenderSnapshot` gains the optional `lootItems` lane (`02` §9.1, `core/contracts`): a gear pickup's `BASE_ITEMS` index plus one, `0` for every other row, written by `sim/snapshot/publish-render-snapshot` from the pickup the sim already holds. It is a read-only projection into a render buffer: no sim state is written and it is not in the `R-16.5` fold; `test:determinism` is compared by name with the base (the arm64 golden trio is red on both). The bridge routes a gear pickup whose item has an enabled mesh into that mesh's pool; an item with no mesh, or a mesh that has not loaded, keeps its rarity silhouette (`R-24.7`). Only the longbow, the axe and the greatsword have meshes today.
+- **Character select:** the camp portrait is the class's turntable (D-514) and the roster cards and the collection chips show the class's committed icon (`<class>-icon.png`, rendered by the build script) in place of the coloured circle; the CSS silhouette remains the fallback for a creature with no class model. The armory picks a class by text tabs and has no circles.
+- **Reversal:** drop the `lootItems` lane and `loot-item-meshes`; delete the icon `<img>` from `creature-chip.tsx`.
+

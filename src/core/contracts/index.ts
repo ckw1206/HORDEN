@@ -78,6 +78,14 @@ export interface RenderSnapshot {
    * that publishes no orbs.
    */
   orbValues?: Float32Array;
+  /**
+   * Each row's gear item, aligned 1:1 with `entities`: the `content/gear` base-item index plus
+   * one for a gear pickup (`R-23.11`, `BASE_ITEMS` order), `0` for every other row. Render picks
+   * a drop's mesh from it (`23` §8); a pickup whose item has no mesh keeps its rarity marker
+   * (`R-24.7`). A read-only projection of the pickup the sim already holds: it feeds no sim
+   * state and is not in the `R-16.5` fold. Absent from a producer that publishes no loot.
+   */
+  lootItems?: Uint8Array;
   player: {
     handle: EntityHandle;
     x: number;

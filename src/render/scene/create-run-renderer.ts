@@ -99,6 +99,7 @@ import type {
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
 import { createCharacterActors } from "./character-actors";
+import { createLootItemMeshes } from "./loot-item-meshes";
 import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
 import { computeDrawingBuffer, type DrawingBufferSize } from "./viewport";
 import {
@@ -364,6 +365,14 @@ function assemble(
   const wisps = createWispPool();
   effectsRoot.add(effectMesh.root);
   // Loot beams, ground rings and heap sparkles (`09` §15.3, R-24.7, R-24.9).
+  // Loot item meshes (`23` §8): a gear pickup with a mesh draws it; the pools are the bridge's.
+  const lootItemMeshes = createLootItemMeshes(
+    typeof (view as { fetch?: unknown }).fetch === "function" ? import.meta.env.BASE_URL : null,
+    scene,
+    bridge.itemPools,
+    library.get(LANE_MATERIAL.loot),
+    bridge.itemEnabled,
+  );
   const loot = createLootActors();
   const lootMeshes = createLootMeshes(loot, effectsRoot);
   let frameSnapshot: Readonly<RenderSnapshot> | null = null;
@@ -595,6 +604,7 @@ function assemble(
       bridge.update(snapshot);
       loot.update(bridge.pools, dtSeconds, reducedMotion);
       lootMeshes.sync();
+      lootItemMeshes.sync(bridge.itemPools);
       numbers.update(dtSeconds);
       frameSnapshot = snapshot;
       numbers.flush(headOf, snapshot.tick);
@@ -684,6 +694,7 @@ function assemble(
       numberMesh.dispose();
       effectMesh.dispose();
       lootMeshes.dispose();
+      lootItemMeshes.dispose();
       library.dispose();
       gradientMap.dispose();
       canvas.remove();

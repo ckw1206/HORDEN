@@ -769,6 +769,7 @@ interface RenderSnapshot {
   entities: Float32Array;       // packed [slotIndex, x, y, z, rotY, meshKind, tint] per row, ascending index
   entityHandles: Float64Array;  // the packed R-16.7 handle of each entities row, aligned 1:1
   orbValues?: Float32Array;     // per entity row, aligned 1:1: an XP orb's value at spawn (R-9.1), 0 for any other row (R-24.5)
+  lootItems?: Uint8Array;       // per entity row, aligned 1:1: a gear pickup's BASE_ITEMS index + 1 (R-23.11), 0 for any other row; render picks the drop's mesh from it (23 §8). A read-only projection: no sim state, not in the R-16.5 fold
   player: { handle, x, y, z, rotY, grounded };
   lockOnHandle: EntityHandle | null;  // sim-owned lock target (R-4.4); publish-only, render reads it
   bosses: { handle, hp, hpMax, phase }[];  // every bound boss, ascending slot index (R-2.11); Survival can hold several (R-1.12)

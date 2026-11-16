@@ -147,6 +147,16 @@ export async function loadCharacterGltf(url: string, role: GltfRole): Promise<Lo
   return { gltf, summary };
 }
 
+/**
+ * Load a static `.glb` (a loot mesh, a prop) with the meshopt decoder wired. It checks
+ * nothing: a character goes through {@link loadCharacterGltf}.
+ */
+export async function loadGltfAsset(url: string): Promise<LoadedGltf> {
+  const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+  const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+}
+
 /** A copy of a loaded character with its own skeleton, for one entity (`SkeletonUtils.clone`). */
 export async function cloneCharacter(character: LoadedCharacter): Promise<Object3D> {
   const { clone } = await import("three/examples/jsm/utils/SkeletonUtils.js");
