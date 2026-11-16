@@ -51,6 +51,7 @@ export const MODEL_BONES_HERO_MAX = 80;
 export const MODEL_PIVOT_TOL_M = 0.05;
 export const MODEL_FOOT_TOL_M = 0.06;
 export const MODEL_GLTF_MATERIALS_MAX = 10;
+export const MODEL_LOOT_TRIANGLES_MAX = 300;
 
 /**
  * `R-27.3`: the table, with the gait signs folded into the degrees: the left leg and the

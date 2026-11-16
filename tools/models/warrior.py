@@ -9,14 +9,7 @@ import bpy  # noqa: E402,F401
 from mathutils import Matrix  # noqa: E402
 import common as c  # noqa: E402
 
-SWORD_ROT = {
-    "+Z": (0, 0, 0), "-Z": (3.14159, 0, 0), "+Y": (-1.5708, 0, 0), "-Y": (1.5708, 0, 0),
-    "+X": (0, 1.5708, 0), "-X": (0, -1.5708, 0),
-}
-SWORD_DEFAULT = "+Y"
-
-
-def build_gear(arm, P):
+def build_gear(arm, P, a):
     """Cuirass, helm, sword and shield: original low-poly parts, weighted to one bone each."""
     from math import pi
     g = []
@@ -39,21 +32,15 @@ def build_gear(arm, P):
         g.append(c.prim("sphere", "knee_" + side, c.local_xf(arm, "calf_" + side, (0, 0.01, 0.05)), (0.13, 0.13, 0.11), P["metal"], "calf_" + side, arm, seg=6))
     g.append(c.prim("cyl", "belt", c.local_xf(arm, "pelvis", (0, 0.07, -0.02), (-pi / 2, 0, 0)), (0.37, 0.27, 0.07), P["leather"], "pelvis", arm, seg=12))
     g.append(c.prim("box", "buckle", c.local_xf(arm, "pelvis", (0, 0.07, 0.125)), (0.07, 0.065, 0.03), P["gold"], "pelvis", arm))
-    # sword in the right hand: the grip is the hand's own axis, the blade leaves along SWORD_AXIS
-    hand = "hand_r"
-    rot = SWORD_ROT[os.environ.get("SWORD_AXIS", SWORD_DEFAULT)]
-    def sx(z):
-        return c.local_xf(arm, hand, (0, 0.035, 0), rot) @ Matrix.Translation((0, 0, z))
-    g.append(c.prim("cyl", "grip", sx(0.0), (0.034, 0.034, 0.15), P["leather"], hand, arm, seg=6))
-    g.append(c.prim("box", "guard", sx(0.09), (0.13, 0.02, 0.025), P["gold"], hand, arm))
-    g.append(c.prim("box", "blade", sx(0.48), (0.06, 0.012, 0.74), P["metal"], hand, arm))
-    g.append(c.prim("cone", "tip", sx(0.87), (0.06, 0.012, 0.09), P["metal"], hand, arm, seg=4))
-    g.append(c.prim("sphere", "pommel", sx(-0.09), (0.05, 0.05, 0.05), P["gold"], hand, arm, seg=6))
-    # round shield on the left forearm
-    fa = "lowerarm_l"
-    g.append(c.prim("cyl", "shield", c.local_xf(arm, fa, (0, 0.12, 0.09)), (0.40, 0.40, 0.045), P["metal_dark"], fa, arm, seg=12))
-    g.append(c.prim("cyl", "shield_rim", c.local_xf(arm, fa, (0, 0.12, 0.085)), (0.43, 0.43, 0.03), P["gold"], fa, arm, seg=12))
-    g.append(c.prim("sphere", "shield_boss", c.local_xf(arm, fa, (0, 0.12, 0.13)), (0.14, 0.14, 0.08), P["metal"], fa, arm, seg=8))
+    # sword in the right hand and heater shield on the left forearm (Quaternius Medieval Weapons,
+    # CC0): the blade leaves along the fingers, the shield faces forward on the forearm
+    sword = c.import_weapon(a.weapons, "Sword", P, 420, 2, 1.0)
+    g.append(c.attach_weapon(sword, arm, "hand_r",
+                             c.local_xf(arm, "hand_r", (0, 0.035, 0), (-pi / 2, 0, 0))))
+    shield = c.import_weapon(a.weapons, "Shield_Heater", P, 420, 0, 0.46)
+    to_forearm = c.axes((0, 1, 0), (0, 0, -1), (-1, 0, 0))
+    g.append(c.attach_weapon(shield, arm, "lowerarm_l",
+                             c.local_xf(arm, "lowerarm_l", (0, 0.12, 0.09)) @ to_forearm))
     return g
 
 
@@ -66,7 +53,7 @@ SPEC = {
     "head_budget": 1500,
     "palette": {
         "skin": "#d9a07a", "eye": "#1b1a22", "cloth_a": "#9b2f2f", "leather": "#4a3322",
-        "metal": "#b9c2cc", "metal_dark": "#6f7b89", "gold": "#d8b04a", "wood": "#6b4a2b",
+        "metal": "#b9c2cc", "metal_dark": "#6f7b89", "gold": "#d8b04a", "wood": "#7a5530",
     },
     "clips": {  # standard clip -> library action
         "idle": "Idle_Loop", "move": "Jog_Fwd_Loop", "attack": "Sword_Attack",

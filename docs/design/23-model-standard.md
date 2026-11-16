@@ -173,11 +173,24 @@ unzipped by hand; nothing is fetched):
 
 ```text
 tools/models/build.sh "<Universal Base Characters [Standard] dir>" \
-  "<Modular Character Outfits - Fantasy [Standard] dir>" "<UAL1_Standard.glb>" [preview dir]
+  "<Modular Character Outfits - Fantasy [Standard] dir>" "<UAL1_Standard.glb>" "<Medieval Weapons dir>" [preview dir]
 ```
 
-As built: Warrior 6,891 triangles, 311 KB; Archer 7,079, 341 KB; Mage 6,140, 320 KB; each
-with 23 bones and the six clips. `tests/unit/render/models/characters-glb.test.ts` reads the
+As built: Warrior 7,521 triangles, 325 KB; Archer 7,587, 347 KB; Mage 6,140, 320 KB; each
+with 23 bones and the six clips.
+
+**Attach points.** A held or worn prop is baked into the class `.glb`, skinned to one named
+bone, so it follows every clip: a one-handed weapon to `hand_r`, a bow to `hand_l`, a shield
+to `lowerarm_l`, a quiver and anything worn on the back to `spine_03`, a helm to `head`.
+Weapons and shields come from the CC0 Medieval Weapons pack (`SOURCES.md`); the Mage's staff
+is built in the script (the pack has none).
+
+**Loot-drop meshes.** Six weapon pickups (`sword`, `shield`, `bow`, `axe`, `hammer`,
+`dagger`) are built by `tools/models/loot.py` from the same pack into
+`public/assets/models/loot/`: static, centred on the pivot, flat palette slots, at most
+`MODEL_LOOT_TRIANGLES_MAX` triangles. `render/models/loot-items` is the registry (a lookup,
+no switch). Nothing draws them yet: the loot snapshot row carries the rarity lane, not the
+item, so naming the item is a render-snapshot contract change (`02`), left to the owner. `tests/unit/render/models/characters-glb.test.ts` reads the
 committed files and runs the validator, the triangle row, the material rule and the size
 bound; `tests/unit/render/scene/character-model.test.ts` decodes them and checks the toon
 dressing, the outline, the clips and separate skeletons.

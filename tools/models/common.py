@@ -37,6 +37,7 @@ def parse_args():
     p.add_argument("--outfits", required=True, help="Modular Character Outfits [Standard] folder")
     p.add_argument("--ual", required=True, help="UAL1_Standard.glb")
     p.add_argument("--out", required=True, help="output .glb")
+    p.add_argument("--weapons", required=True, help="Medieval Weapons folder (holds FBX/)")
     p.add_argument("--preview", default="", help="optional folder for preview PNGs")
     return p.parse_args(argv)
 
@@ -372,6 +373,65 @@ def prim(kind, name, xf, size, mat, bone, arm, seg=8, bell_top=0.55, weights=Non
     return obj
 
 
+# ---------------------------------------------------------------- imported weapon props (CC0 pack)
+
+# the pack's material names -> palette slots (a class palette names each slot)
+WEAPON_SLOTS = {
+    "Steel": "metal", "LightSteel": "metal", "DarkSteel": "metal_dark", "Gold": "gold",
+    "LightWood": "wood", "DarkWood": "leather", "White": "metal", "Red": "cloth_a",
+}
+
+
+def weapon_gltf_dir(root):
+    return os.path.join(root, "FBX")
+
+
+def import_weapon(root, name, P, tris, along, length_m):
+    """Import `FBX/<name>.fbx` (Quaternius Medieval Weapons, CC0), paint it with the class
+    palette, decimate it and scale it so its extent along axis `along` (0, 1 or 2) is `length_m`.
+    The object keeps the pack's axes; attach_weapon() places it."""
+    objs = import_fbx(os.path.join(weapon_gltf_dir(root), name + ".fbx"))
+    found = [o for o in objs if o.type == "MESH"]
+    obj = join(found, name) if len(found) > 1 else found[0]
+    select_only(obj)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    me = obj.data
+    for i, m in enumerate(me.materials):
+        me.materials[i] = P[WEAPON_SLOTS[m.name.split(".")[0]]]
+    decimate(obj, tris)
+    scale = length_m / obj.dimensions[along]
+    me.transform(Matrix.Scale(scale, 4))
+    me.update()
+    return obj
+
+
+def import_fbx(path):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=path)
+    return [o for o in bpy.data.objects if o not in before]
+
+
+def attach_weapon(obj, arm, bone, xf):
+    """Place a prop by `xf` (armature space, applied to its vertices) and skin it to `bone`."""
+    obj.data.transform(xf)
+    obj.data.update()
+    obj.vertex_groups.clear()
+    vg = obj.vertex_groups.new(name=bone)
+    vg.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+    obj.modifiers.clear()
+    mod = obj.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+    obj.parent = arm
+    obj.matrix_world = Matrix.Identity(4)
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+    return obj
+
+
+def axes(x, y, z):
+    """A 4x4 whose columns are the images of the prop's X, Y and Z axes."""
+    return Matrix(((x[0], y[0], z[0], 0), (x[1], y[1], z[1], 0), (x[2], y[2], z[2], 0), (0, 0, 0, 1)))
+
+
 def bone_pos(arm, name, tail=False):
     b = arm.data.bones[name]
     return Vector(b.tail_local if tail else b.head_local)
@@ -564,7 +624,7 @@ def build_class(a, spec):
     for obj, budget, _r, _s in parts.values():
         decimate(obj, budget)
 
-    pieces = keep + spec["gear"](arm, P)
+    pieces = keep + spec["gear"](arm, P, a)
     mesh = join(pieces, spec["mesh_name"])
     strip_uvs_and_attrs(mesh)
     limit_weights(mesh)

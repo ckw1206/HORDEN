@@ -17,7 +17,7 @@ def smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def build_gear(arm, P):
+def build_gear(arm, P, a):
     g = []
     # robe skirt: pelvis at the waist, easing onto the two legs toward the hem (split by side)
     top = c.bone_pos(arm, "pelvis").z + 0.1

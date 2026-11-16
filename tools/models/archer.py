@@ -15,39 +15,22 @@ import common as c  # noqa: E402
 # ---------------------------------------------------------------- the bow
 
 
-def build_gear(arm, P):
+def build_gear(arm, P, a):
     g = []
-    hand = "hand_l"
-
-    def bx(y, z):  # a point of the bow in the left hand's frame: z along the grip, y toward the archer
-        return c.local_xf(arm, hand, (0, 0.035 + y, z))
-
-    segs = [(0.0, 0.0, 0.12), (-0.05, 0.19, 0.2), (-0.15, 0.4, 0.22), (-0.27, 0.58, 0.18)]
-    prev = None
-    for sign in (1, -1):
-        for i, (y, z, length) in enumerate(segs):
-            nxt = segs[i + 1] if i + 1 < len(segs) else None
-            if nxt is None:
-                break
-            y0, z0 = y, z
-            y1, z1 = nxt[0], nxt[1]
-            mid_y, mid_z = (y0 + y1) / 2, (z0 + z1) / 2
-            seg_len = ((y1 - y0) ** 2 + (z1 - z0) ** 2) ** 0.5
-            from math import atan2
-            tilt = atan2(y1 - y0, z1 - z0)  # about X: turns the part's Z toward -Y as it goes up
-            xf = bx(mid_y, sign * mid_z) @ Matrix.Rotation(-sign * tilt, 4, "X")
-            g.append(c.prim("box", "limb", xf, (0.035, 0.03, seg_len + 0.01), P["wood"], hand, arm))
-    g.append(c.prim("box", "grip_wrap", bx(0, 0), (0.045, 0.045, 0.11), P["leather"], hand, arm))
-    g.append(c.prim("box", "string", bx(-0.27, 0), (0.008, 0.008, 1.16), P["string"], hand, arm))
-    g.append(c.prim("sphere", "nock_l", bx(-0.27, 0.58), (0.03, 0.03, 0.03), P["gold"], hand, arm, seg=4))
-    g.append(c.prim("sphere", "nock_r", bx(-0.27, -0.58), (0.03, 0.03, 0.03), P["gold"], hand, arm, seg=4))
-    # quiver on the back with three fletched arrows
+    # bow in the left hand (Quaternius Medieval Weapons, CC0): the grip is the hand's own Z,
+    # the limbs run up and down it, the belly faces the target
+    bow = c.import_weapon(a.weapons, "Bow_Wooden", P, 420, 2, 1.15)
+    scale = 1.15 / 5.436
+    to_hand = c.axes((0, 1, 0), (-1, 0, 0), (0, 0, 1))
+    g.append(c.attach_weapon(bow, arm, "hand_l",
+                             c.local_xf(arm, "hand_l", (0, 0.035 - 1.0 * scale, 0)) @ to_hand))
+    # quiver on the back with three arrows from the same pack
     q = c.local_xf(arm, "spine_03", (-0.06, 0.08, -0.15), (0.35, 0, 0.25))
     g.append(c.prim("cyl", "quiver", q, (0.1, 0.1, 0.34), P["leather"], "spine_03", arm, seg=8))
-    for k, dx in enumerate((-0.025, 0.0, 0.025)):
-        xf = c.local_xf(arm, "spine_03", (-0.06 + dx, 0.08, -0.15), (0.35, 0, 0.25)) @ Matrix.Translation((dx, 0.0, 0.21))
-        g.append(c.prim("cyl", "arrow", xf, (0.012, 0.012, 0.16), P["wood"], "spine_03", arm, seg=4))
-        g.append(c.prim("cone", "fletch", xf @ Matrix.Translation((0, 0, 0.1)), (0.04, 0.012, 0.06), P["cloth_b"], "spine_03", arm, seg=4))
+    for dx in (-0.025, 0.0, 0.025):
+        arrow = c.import_weapon(a.weapons, "Arrow", P, 90, 1, 0.5)
+        up = c.axes((1, 0, 0), (0, 0, -1), (0, 1, 0))
+        g.append(c.attach_weapon(arrow, arm, "spine_03", q @ Matrix.Translation((dx, 0.0, 0.12)) @ up))
     return g
 
 
@@ -150,7 +133,7 @@ SPEC = {
     "head_budget": 1500,
     "palette": {
         "skin": "#d9a07a", "eye": "#1b1a22", "cloth_a": "#3f6b3a", "cloth_b": "#c9a23a",
-        "leather": "#5a3b24", "gold": "#d8b04a", "wood": "#8a5a2e", "string": "#e6dcc0",
+        "leather": "#5a3b24", "gold": "#d8b04a", "wood": "#8a5a2e", "metal": "#b9c2cc", "metal_dark": "#6f7b89",
     },
     "clips": {
         "idle": "Idle_Loop", "move": "Jog_Fwd_Loop", "attack": "Pistol_Shoot",

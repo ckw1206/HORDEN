@@ -1922,6 +1922,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `MODEL_PIVOT_TOL_M` | 0.05 | m | R-27.6 |
 | `MODEL_FOOT_TOL_M` | 0.06 | m | R-27.6 |
 | `MODEL_GLTF_MATERIALS_MAX` | 10 | materials | R-27.5 (a player class: one flat colour per palette slot, `23` §8) |
+| `MODEL_LOOT_TRIANGLES_MAX` | 300 | triangles | R-27.5 (a loot-drop mesh, `23` §8) |
 
 ## Deferred (needs a decision)
 
