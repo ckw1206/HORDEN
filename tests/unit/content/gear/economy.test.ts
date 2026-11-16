@@ -3,7 +3,7 @@ import * as gear from "@/content/gear";
 import { upgradeCost } from "@/content/gear";
 
 describe("R-23.16 constants of the gear section", () => {
-  it("match the rulebook's table", () => {
+  it("R-23.16: match the rulebook's table", () => {
     expect([
       gear.GEAR_AFFIX_COUNT.common,
       gear.GEAR_AFFIX_COUNT.rare,
@@ -63,7 +63,7 @@ describe("R-23.16 constants of the gear section", () => {
 });
 
 describe("R-23.22 constants of the gold rules", () => {
-  it("match the rulebook's table", () => {
+  it("R-23.22: match the rulebook's table", () => {
     expect(gear.GOLD_BALANCE_MAX).toBe(9_999_999);
     expect([
       gear.GOLD_KILL_CHANCE,

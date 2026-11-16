@@ -21,7 +21,7 @@ const gloves: GearLevelled = {
 };
 
 describe("R-22.8 the permanent-build clamp", () => {
-  it("sums lines per stat key and clamps pct keys to [PERMANENT_BUILD_PCT_MIN, PERMANENT_BUILD_PCT_MAX]", () => {
+  it("R-22.8: sums lines per stat key and clamps pct keys to [PERMANENT_BUILD_PCT_MIN, PERMANENT_BUILD_PCT_MAX]", () => {
     const out = foldBuildEntries([
       { stat: "damagePct", mode: "pct", value: 0.7 },
       { stat: "damagePct", mode: "pct", value: 0.6 },
@@ -34,7 +34,7 @@ describe("R-22.8 the permanent-build clamp", () => {
       { stat: "areaDamagePct", mode: "pct", value: 0.25 },
     ]);
   });
-  it("clamps a chance key to [0, PERMANENT_BUILD_CHANCE_MAX] and leaves flat-unit keys unclamped", () => {
+  it("R-22.8: clamps a chance key to [0, PERMANENT_BUILD_CHANCE_MAX] and leaves flat-unit keys unclamped", () => {
     const out = foldBuildEntries([
       { stat: "critChance", mode: "flat", value: 0.2 },
       { stat: "critChance", mode: "flat", value: 0.2 },
@@ -47,7 +47,7 @@ describe("R-22.8 the permanent-build clamp", () => {
       { stat: "evadeChance", mode: "flat", value: 0 },
     ]);
   });
-  it("clamps each element of elementPct on its own and orders the output by stat key, then element", () => {
+  it("R-22.8: clamps each element of elementPct on its own and orders the output by stat key, then element", () => {
     const out = foldBuildEntries([
       { stat: "elementPct", mode: "pct", value: 0.8, element: "Water" },
       { stat: "elementPct", mode: "pct", value: 0.8, element: "Water" },
@@ -60,7 +60,7 @@ describe("R-22.8 the permanent-build clamp", () => {
       ["elementPct", "Water", PERMANENT_BUILD_PCT_MAX],
     ]);
   });
-  it("is deterministic: the same lines in a different order fold to the same entries", () => {
+  it("R-22.8: is deterministic: the same lines in a different order fold to the same entries", () => {
     const a = foldBuildEntries([
       { stat: "damagePct", mode: "pct", value: 0.1 },
       { stat: "critChance", mode: "flat", value: 0.05 },
@@ -74,7 +74,7 @@ describe("R-22.8 the permanent-build clamp", () => {
 });
 
 describe("R-23.15 gear in a run", () => {
-  it("folds the equipped items' implicit and affix values at their current level", () => {
+  it("R-23.15: folds the equipped items' implicit and affix values at their current level", () => {
     const { buildEntries, weaponType } = foldEquippedGear("archer", [gloves]);
     expect(weaponType).toBeUndefined();
     const speed = buildEntries.find((e) => e.stat === "basicAttackSpeedPct")!;
@@ -86,7 +86,7 @@ describe("R-23.15 gear in a run", () => {
       "areaDamagePct",
     ]);
   });
-  it("the equipped weapon's type is the run's weapon type (R-23.3)", () => {
+  it("R-23.15: the equipped weapon's type is the run's weapon type (R-23.3)", () => {
     const sword: GearLevelled = {
       baseId: "dawnsplitter_greatsword",
       rarity: "common",
@@ -95,7 +95,7 @@ describe("R-23.15 gear in a run", () => {
     };
     expect(foldEquippedGear("warrior", [sword]).weaponType).toBe("greatsword");
   });
-  it("an item of another class, of an unknown base or of a slot the class lacks is ignored", () => {
+  it("R-23.15: an item of another class, of an unknown base or of a slot the class lacks is ignored", () => {
     const robe: GearLevelled = {
       baseId: "ashweave_robe",
       rarity: "common",
@@ -114,7 +114,7 @@ describe("R-23.15 gear in a run", () => {
       weaponType: undefined,
     });
   });
-  it("a run built with equipped gear carries the lines in its pools and spawns with the extra health", () => {
+  it("R-23.15: a run built with equipped gear carries the lines in its pools and spawns with the extra health", () => {
     const plain = createRunSim({ ...P1_RUN_SETUP, runSeed: 5 });
     const geared = createRunSim({ ...P1_RUN_SETUP, runSeed: 5 }, undefined, undefined, {
       equippedGear: [

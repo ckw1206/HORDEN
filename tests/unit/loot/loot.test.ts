@@ -60,7 +60,7 @@ function fixed(values: number[]): { nextFloat(): number } {
 }
 
 describe("R-23.13 STREAM_GEAR is stream index 6", () => {
-  it("is the seventh stream and drawing from it leaves the other streams alone", () => {
+  it("R-23.13: is the seventh stream and drawing from it leaves the other streams alone", () => {
     expect(RNG_STREAM_COUNT).toBe(7);
     expect(RNG_STREAM_NAMES[6]).toBe("STREAM_GEAR");
     const a = createRngStreams(99);
@@ -74,7 +74,7 @@ describe("R-23.13 STREAM_GEAR is stream index 6", () => {
 });
 
 describe("R-23.10 rarity draw", () => {
-  it("walks common, epic, rare, ultimate over weights 60 / 10 / 28 / 2 at round 1 Normal", () => {
+  it("R-23.10: walks common, epic, rare, ultimate over weights 60 / 10 / 28 / 2 at round 1 Normal", () => {
     const pick = (u: number) => rollRarity(fixed([u]), 1, "normal", "common");
     expect([0, 0.59, 0.61, 0.69, 0.71, 0.97, 0.99].map(pick)).toEqual([
       "common",
@@ -86,11 +86,11 @@ describe("R-23.10 rarity draw", () => {
       "ultimate",
     ]);
   });
-  it("a rarity floor raises a lower result to it, and never lowers a higher one", () => {
+  it("R-23.10: a rarity floor raises a lower result to it, and never lowers a higher one", () => {
     expect(rollRarity(fixed([0]), 1, "normal", "epic")).toBe("epic");
     expect(rollRarity(fixed([0.99]), 1, "normal", "rare")).toBe("ultimate");
   });
-  it("round growth and the difficulty multiplier shift weight to the non-common tiers", () => {
+  it("R-23.10: round growth and the difficulty multiplier shift weight to the non-common tiers", () => {
     // Hard, round 11: growth min(1.4, 2) × 1.4 = 1.96; total = 60 + 1.96 × 40 = 138.4; common = 60.
     expect(rollRarity(fixed([59 / 138.4]), 11, "hard", "common")).toBe("common");
     expect(rollRarity(fixed([61 / 138.4]), 11, "hard", "common")).toBe("epic");
@@ -192,7 +192,7 @@ describe("R-23.19 gold pickups merge", () => {
       { kind: "GoldMerged", tick: 7, lootIndex: gold[0]!.index, amount: 60 },
     ]);
   });
-  it("gold has its own cap: past GOLD_PICKUP_LIVE_MAX the oldest gold pickup is collected at once", () => {
+  it("R-23.19: gold has its own cap: past GOLD_PICKUP_LIVE_MAX the oldest gold pickup is collected at once", () => {
     const { world, events, emit } = makeWorld(1);
     for (let i = 0; i < GOLD_PICKUP_LIVE_MAX + 1; i += 1)
       dropKillLoot(world, emit, "basic", true, i * 5, 0);
@@ -306,7 +306,7 @@ describe("R-23.18 gold drops", () => {
 });
 
 describe("R-23.9 loot sources", () => {
-  it("a round clear drops shards of ROUND_SHARDS_BASE + floor(round / 2) and an item at ROUND_GEAR_CHANCE", () => {
+  it("R-23.9: a round clear drops shards of ROUND_SHARDS_BASE + floor(round / 2) and an item at ROUND_GEAR_CHANCE", () => {
     const hit = makeWorld(1, "archer", "normal", 7);
     hit.world.rng = { STREAM_GEAR: createRngStreams(1).STREAM_GEAR };
     let gear = 0;
@@ -322,7 +322,7 @@ describe("R-23.9 loot sources", () => {
     expect(gear / rounds).toBeGreaterThan(0.26);
     expect(gear / rounds).toBeLessThan(0.34);
   });
-  it("a Guardian drops one item of at least rare and one core; the final boss two items of at least epic and three cores", () => {
+  it("R-23.9: a Guardian drops one item of at least rare and one core; the final boss two items of at least epic and three cores", () => {
     const g = makeWorld(3);
     dropBossLoot(g.world, g.emit, false, 0, 0);
     const gear = g.world.loot.pickups.filter((p) => p.lootKind === "gear");
@@ -337,7 +337,7 @@ describe("R-23.9 loot sources", () => {
     for (const p of fg) expect(["epic", "ultimate"]).toContain(p.rarity);
     expect(f.world.loot.pickups.find((p) => p.lootKind === "aether_core")!.amount).toBe(3);
   });
-  it("difficulty floors each material quantity: Easy's Guardian core is floor(1 × 0.75) = 0, so none spawns", () => {
+  it("R-23.9: difficulty floors each material quantity: Easy's Guardian core is floor(1 × 0.75) = 0, so none spawns", () => {
     const e = makeWorld(3, "archer", "easy");
     dropBossLoot(e.world, e.emit, false, 0, 0);
     expect(e.world.loot.pickups.some((p) => p.lootKind === "aether_core")).toBe(false);

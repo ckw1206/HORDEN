@@ -52,7 +52,7 @@ describe("R-23.1 slots and R-23.11 one base per (slot, class, type)", () => {
 });
 
 describe("R-23.2 four gear rarities", () => {
-  it("are common, rare, epic, ultimate, each with an affix count and a max level", () => {
+  it("R-23.2: are common, rare, epic, ultimate, each with an affix count and a max level", () => {
     expect(GEAR_RARITIES).toEqual(["common", "rare", "epic", "ultimate"]);
     expect(GEAR_RARITIES.map((r) => GEAR_AFFIX_COUNT[r])).toEqual([1, 2, 3, 4]);
     expect(GEAR_RARITIES.map((r) => GEAR_UPGRADE_MAX[r])).toEqual([4, 6, 8, 10]);
@@ -60,7 +60,7 @@ describe("R-23.2 four gear rarities", () => {
 });
 
 describe("R-22.5 budget weights", () => {
-  it("every affix and implicit stat has a weight", () => {
+  it("R-22.5: every affix and implicit stat has a weight", () => {
     for (const a of AFFIXES) expect(BP_WEIGHT[a.stat]).toBeGreaterThan(0);
     for (const slot of GEAR_SLOTS) expect(BP_WEIGHT[IMPLICIT_STAT[slot].stat]).toBeGreaterThan(0);
   });
@@ -77,7 +77,7 @@ describe("R-23.4 item stats (the 20-equipment.md §5 worked example)", () => {
       { affixId: "sweeping", q: 0.85 },
     ],
   };
-  it("matches the document's values", () => {
+  it("R-23.4: matches the document's values", () => {
     const [implicit, honed, fierce, sweeping] = itemStatEntries(item);
     expect(implicit).toMatchObject({ stat: "basicAttackSpeedPct", mode: "pct" });
     expect(implicit!.value).toBeCloseTo(0.0558, 4);
