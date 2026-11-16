@@ -285,3 +285,31 @@ headings only); S8/S9/S10/S11/S12/S13/S14 evidence arrived as search snippets be
 outage; S19 is title-level only; S22 returned navigation only. Rows graded **U** are
 translator-knowledge conventions with no fetched source — deliberately marked, not smoothed
 over. The 重抽 recommendation is reasoned, not shipped-string-backed (§ 2.3).
+
+## 7. P4 terms (classes, gear, skill tree)
+
+Terms the P4 design (`15-roadmap.md` §13) adds, chosen from the §2.1 register. Every P4 content name
+and its zh-Hant form is listed where the content is designed: skills and classes `04` §15.4, tree
+nodes and stat labels `21` §3, gear, affixes, rarities and materials `20` §2 and §4. Grade **U**
+(translator convention, no fetched source), like §2.4's kept coinages.
+
+| English | zh-Hant | Note |
+|---|---|---|
+| gold (currency) | 金幣 | §2.1 row 32; now shipped as a currency (`01` R-23.17) |
+| class | 職業 | Archer 弓箭手, Mage 法師, Warrior 戰士 |
+| basic attack | 普攻 (full: 普通攻擊) | compact form in stat labels |
+| cooldown reduction | 冷卻縮減 | built on row 6 |
+| evasion / evade | 閃避率 / 閃避 | the floating `EVADE` reads 閃避 |
+| area damage | 範圍傷害 | row 35 |
+| skill tree | 技能樹 | node 節點, notable 要點, keystone 基石 |
+| respec | 重置天賦 | row 21's 天賦 |
+| equipment / item | 裝備 / 道具 | row 44 |
+| upgrade (gear) | 強化 | row 12's empowerment sense; the gear level reads `+N` |
+| reroll (affix) | 重鑄 | distinct from the level-up 重抽 (row 22): rerolling an affix re-forges an item |
+| salvage | 分解 | |
+| inventory | 背包 | |
+| rarity tiers | 普通 / 稀有 / 史詩 / 至臻 | 至臻 so the top tier never reads as 終極技 (§2.5 Q4) |
+| Armory (hub tab) | 軍械庫 | |
+| Skill Tree (hub tab) | 技能樹 | |
+
+None of the §3 banned words appears in any P4 name.

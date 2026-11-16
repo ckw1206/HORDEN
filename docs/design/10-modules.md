@@ -741,7 +741,8 @@ Consequently the test pyramid is: many headless `sim`/`content` unit tests (fast
 
 ## 13. P4 modules and registries (classes, gear, skill tree)
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built. Each module joins §3's map, and each
+**Status:** designed for P4 (`15-roadmap.md` §13), not built. The feature set is specified in
+`01-core-rules.md` §20–§25, `20-equipment.md`, `21-skill-tree.md` and `22-skill-vfx.md`. Each module joins §3's map, and each
 registry joins §8's table, in the branch that creates it; until then neither exists (`AGENTS.md` §5).
 
 | Module | Layer | Public entrypoint holds | Registry it owns |
@@ -752,10 +753,12 @@ registry joins §8's table, in the branch that creates it; until then neither ex
 | `sim/build` | L2 | the pure tree-and-gear fold, the R-22.8 clamp, keystone effects | keystone effects |
 | `sim/loot` | L2 | the loot system, loot pickups, the run loot ledger | — |
 | `ui/hub/armory`, `ui/hub/tree` | L5 | the two hub screens (`08` §16) | — |
+| `render/effects` (extended) | L4 | the skill effect sets of `22-skill-vfx.md`, their shape union and pool | skill effect sets (inside the existing effect registry, `09` §6.2) |
 
 Existing modules gain registry entries only: `sim/abilities/behaviors` (`ground_line`,
 `self_buff`), the projectile motion family (`returning`), `sim/player` (the dash-style factories).
-`services/save` gains the D9 and D10 domains and two migration steps (`12` §16). No new import
+`services/save` gains `currency.goldBalance`, the D9 and D10 domains and two migration steps
+(`12` §16). No new import
 direction is needed: `sim/build` and `sim/loot` import `content` and `core` only; `app/run` hands
 saved data to `sim/build` as plain values; `ui` reaches the save through the existing hub meta port
 (`08` §4.6).

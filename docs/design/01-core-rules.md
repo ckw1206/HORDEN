@@ -1326,7 +1326,7 @@ All four allow both modes.
 
 ## 20. Classes
 
-**Status: designed for P4 (`15-roadmap.md` §13), not built.** The owner expanded the scope for classes, class kits, a class skill tree, persistent gear and loot (`DECISIONS.md` D-460). Every value in §20–§24 is owner-to-confirm (D-461–D-470). Until P4's branches land, the rules of §1–§19 describe the running game and these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
+**Status: designed for P4 (`15-roadmap.md` §13), not built.** The owner expanded the scope for classes, class kits, a class skill tree, persistent gear, gold and loot, combat feedback and per-skill visual effects (`DECISIONS.md` D-460). Three things in §20–§25 are owner decisions: gold as a separate currency (D-472), the names (D-473) and the requirement of a distinct effect per skill (D-474). Every value in §20–§25 is owner-to-confirm (D-461–D-474). Until P4's branches land, the rules of §1–§19 describe the running game and these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
 
 **R-20.1 — Class roster.** Three classes: `archer`, `mage` and `warrior`. Each creature record names exactly one `classId` (`11` §13), and each class is played by exactly one MVP creature: `aquafin` is the Archer, `emberling` the Mage and `thornback` the Warrior (D-461). The creatures keep their ids, models and unlock requirements (R-15.7). A class record (`ClassDef`, `content/classes`) holds the class stat block (R-20.2), the basic attack (R-20.6), the dash style (R-21.2), the slot set and weapon types (R-23.1, R-23.3) and the tree id (R-22.1).
 
@@ -1401,7 +1401,7 @@ The orderings bind the base class. The tree (R-22), gear (R-23) and in-run upgra
 |---|---|---|---|
 | Archer | `quickening_gale` | `tide_lance`, `umbral_darts` | `rime_arrow`, `ember_arrow`, `storm_arrow`, `venom_arrow`, `skyfall_volley` |
 | Mage | `pyre_cataclysm` | `cinder_bolt`, `frost_shard`, `voltaic_arc`, `flame_nova` | `glacial_bloom`, `creeping_blight` |
-| Warrior | `sundering_arc` | `bramble_sweep`, `stone_eruption` | `skyward_rend`, `cleaving_wave`, `wheeling_blade`, `thornline_eruption` |
+| Warrior | `sundering_arc` | `bramble_sweep`, `stone_eruption` | `thornstorm_flurry`, `cleaving_wave`, `wheeling_blade`, `thornline_eruption` |
 
 Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. An evolution (R-10.12) belongs to the class of its ability ingredient. `bulwark_tide` and `verdant_maw` belong to no class and are retired from the creature records (D-469). R-10.15's `MVP_STANDARD_ABILITY_COUNT` counts the existing catalogue and is not raised by the new records.
 
@@ -1438,7 +1438,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 | `quickening_gale` | Quickening Gale | Archer | `self_buff` | — | manual (R-5.15) | — | — | 6 s: `basicAttackSpeedPct` +0.60, `moveSpeedPct` +0.15, `evadeChance` +0.15 |
 | `glacial_bloom` | Glacial Bloom | Mage | `ground_zone`, `ground_targeted` | Water | cooldown 9.0 | 14 per tick | 15 / 5.0 | area 2.0 s, tick 0.5 s, Freeze 0.25, Slow 0.80 |
 | `creeping_blight` | Creeping Blight | Mage | `projectile` / `homing` | Earth | interval 1.80 | 8 | 15 / — | Poison 1.0, `contagion` |
-| `skyward_rend` | Skyward Rend | Warrior | `melee_arc` | Physical | cooldown 4.0 | 12 × 4 hits | 3.0 / — | `angleDeg` 120, hit interval 0.12 s, knockback 3 |
+| `thornstorm_flurry` | Thornstorm Flurry | Warrior | `melee_arc` | Physical | cooldown 4.0 | 12 × 4 hits | 3.0 / — | `angleDeg` 120, hit interval 0.12 s, knockback 3 |
 | `cleaving_wave` | Cleaving Wave | Warrior | `projectile` / `straight` | Physical | cooldown 3.5 | 22 | 14 / — | speed 20 m/s, 3 projectiles (R-5.10), pierce 4 |
 | `wheeling_blade` | Wheeling Blade | Warrior | `projectile` / `returning` | Physical | cooldown 3.0 | 15 | 10 / — | speed 16 m/s |
 | `thornline_eruption` | Thornline Eruption | Warrior | `ground_line` | Earth | cooldown 6.0 | 20 | — / 1.6 | `lineCount` 6, `lineSpacingM` 2.0, `lineStepS` 0.08, Slow 0.30 |
@@ -1554,9 +1554,9 @@ With no weapon equipped the class's default type applies (`bow`, `staff`, `axe`)
 
 **R-23.5 — Affix roll.** At drop, affixes are drawn without replacement from the slot's affix list (`20-equipment.md` §4), excluding the implicit's stat, by uniform draws from `STREAM_GEAR` over the list in ascending affix id. Each affix then draws `q = GEAR_AFFIX_ROLL_MIN + (1 − GEAR_AFFIX_ROLL_MIN) × u`. The item stores its affix ids and `q` values; they never change after the drop.
 
-**R-23.6 — Upgrades.** An item's `upgradeLevel` runs from 0 to `GEAR_UPGRADE_MAX[rarity]`. Raising it from `L` to `L + 1` costs `UPGRADE_SHARD_BASE + UPGRADE_SHARD_STEP × L` Ember Shards, `max(0, L − UPGRADE_CORE_FROM_LEVEL + 1)` Aether Cores and `UPGRADE_ESSENCE_BASE × (L + 1) × GEAR_RARITY_COST_MULT[rarity]` Essence. An upgrade always succeeds and never destroys or downgrades an item. It happens only at camp.
+**R-23.6 — Upgrades.** An item's `upgradeLevel` runs from 0 to `GEAR_UPGRADE_MAX[rarity]`. Raising it from `L` to `L + 1` costs `UPGRADE_SHARD_BASE + UPGRADE_SHARD_STEP × L` Ember Shards, `max(0, L − UPGRADE_CORE_FROM_LEVEL + 1)` Aether Cores and `GOLD_UPGRADE_BASE × GEAR_RARITY_COST_MULT[rarity] × (L + 1) × (L + 2) / 2` gold (R-23.17), a price that grows with the square of the level (R-23.21). An upgrade always succeeds and never destroys or downgrades an item. It happens only at camp.
 
-**R-23.7 — Salvage.** At camp an unequipped item may be salvaged. It returns `GEAR_SALVAGE_SHARDS[rarity]` shards and `GEAR_SALVAGE_CORES[rarity]` cores, plus `floor(SALVAGE_UPGRADE_REFUND_PCT × x)` of each material `x` spent on its upgrades. No Essence is returned.
+**R-23.7 — Salvage.** At camp an unequipped item may be salvaged. It returns `GEAR_SALVAGE_SHARDS[rarity]` shards and `GEAR_SALVAGE_CORES[rarity]` cores, plus `floor(SALVAGE_UPGRADE_REFUND_PCT × x)` of each material `x` spent on its upgrades, and `floor(SALVAGE_GOLD_REFUND_PCT × g)` gold, where `g` is the gold spent on its upgrades and rerolls (R-23.20). No Essence is returned.
 
 **R-23.8 — Inventory.** At most `INVENTORY_CAPACITY` unequipped items; equipped items do not count. Each material is a count capped at `MATERIAL_STACK_MAX`; excess is discarded. When a settle would exceed the capacity, the overflow is salvaged by R-23.7 at once, lowest rarity first, then latest drop first, and the results screen lists each salvaged item (`08` §16).
 
@@ -1575,11 +1575,11 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 
 **R-23.11 — Slot and base draw.** One uniform draw picks the slot from the run class's slots in R-23.1's order (class slots, then universal). A Warrior weapon draws its type, `axe` or `greatsword`, uniformly. Each (slot, class, type) has exactly one base item (`20-equipment.md` §2), so the base follows. Every drop is for the run's class or a universal slot.
 
-**R-23.12 — Loot pickups.** A drop spawns a loot pickup on `LAYER_PICKUP`: at the dead unit's position, or for round-clear loot at the player's position offset by `LOOT_SCATTER_RADIUS_M` at an angle `2π × u` (R-16.6). One pickup holds one item or one material kind with its quantity. Pickups are collected by R-9.2's radius and pulled by R-9.4's magnet like orbs. At most `LOOT_PICKUP_LIVE_MAX` are live; spawning past the cap collects the oldest at once. Every live loot pickup is collected at each round clear (before that round's own drops spawn) and when the player enters a portal (R-13). A pickup still on the ground when the player dies is lost.
+**R-23.12 — Loot pickups.** A drop spawns a loot pickup on `LAYER_PICKUP`: at the dead unit's position, or for round-clear loot at the player's position offset by `LOOT_SCATTER_RADIUS_M` at an angle `2π × u` (R-16.6). One pickup holds one item, one material kind with its quantity, or a gold amount (R-23.19). Pickups are collected by R-9.2's radius and pulled by R-9.4's magnet like orbs. At most `LOOT_PICKUP_LIVE_MAX` are live; spawning past the cap collects the oldest at once. Every live loot pickup is collected at each round clear (before that round's own drops spawn) and when the player enters a portal (R-13). A pickup still on the ground when the player dies is lost.
 
-**R-23.13 — `STREAM_GEAR`.** Stream index 6, appended after `STREAM_EVENT`, so `RNG_STREAM_COUNT` becomes 7 (R-16.1's amendment). Its one consumer is the loot system: every chance, rarity, slot, type, affix, quality and scatter draw of R-23.5 and R-23.9–R-23.12. Nothing else draws from it, and the loot system draws from no other gameplay stream (R-16.2).
+**R-23.13 — `STREAM_GEAR`.** Stream index 6, appended after `STREAM_EVENT`, so `RNG_STREAM_COUNT` becomes 7 (R-16.1's amendment). Its one consumer is the loot system: every chance, rarity, slot, type, affix, quality and scatter draw of R-23.5 and R-23.9–R-23.12, and the kill-gold roll of R-23.18. Nothing else draws from it, and the loot system draws from no other gameplay stream (R-16.2).
 
-**R-23.14 — Run loot ledger.** Collected loot accumulates in `world.loot` (items with their rolls, material counts), hashed (R-16.5). It is credited to the inventory once, in the settle transaction at `RUN_RESULTS` (R-18.8), on every outcome, including failure and abandonment (R-15.10's spirit), on the same account lane as Essence: an unconverted guest run credits none of it (`12` §8.1.2).
+**R-23.14 — Run loot ledger.** Collected loot accumulates in `world.loot` (items with their rolls, material counts, gold), hashed (R-16.5). It is credited to the inventory once, in the settle transaction at `RUN_RESULTS` (R-18.8), on every outcome, including failure and abandonment (R-15.10's spirit), on the same account lane as Essence: an unconverted guest run credits none of it (`12` §8.1.2).
 
 **R-23.15 — Gear in a run.** The items equipped by the run's class at launch are read once into `RunConfig.buildEntries` (R-22.8) with their implicit and affix values at their current level, and the weapon type into `RunConfig.weaponType` (R-23.3). Gear cannot change during a run.
 
@@ -1600,11 +1600,12 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 | `UPGRADE_SHARD_BASE` | 3 | shards | R-23.6 |
 | `UPGRADE_SHARD_STEP` | 2 | shards per level | R-23.6 |
 | `UPGRADE_CORE_FROM_LEVEL` | 5 | level | R-23.6 |
-| `UPGRADE_ESSENCE_BASE` | 20 | Essence | R-23.6 |
+| `GOLD_UPGRADE_BASE` | 15 | gold | R-23.6 |
 | `GEAR_RARITY_COST_MULT` common / rare / epic / ultimate | 1 / 1.5 / 2 / 3 | × | R-23.6 |
 | `GEAR_SALVAGE_SHARDS` common / rare / epic / ultimate | 2 / 5 / 10 / 20 | shards | R-23.7 |
 | `GEAR_SALVAGE_CORES` common / rare / epic / ultimate | 0 / 0 / 1 / 3 | cores | R-23.7 |
 | `SALVAGE_UPGRADE_REFUND_PCT` | 0.5 | fraction | R-23.7 |
+| `SALVAGE_GOLD_REFUND_PCT` | 0.25 | fraction | R-23.7 |
 | `INVENTORY_CAPACITY` | 60 | items | R-23.8 |
 | `MATERIAL_STACK_MAX` | 99999 | count | R-23.8 |
 | `ROUND_GEAR_CHANCE` | 0.30 | chance | R-23.9 |
@@ -1624,6 +1625,49 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 | `LOOT_SCATTER_RADIUS_M` | 1.5 | m | R-23.12 |
 | `LOOT_PICKUP_LIVE_MAX` | 24 | pickups | R-23.12 |
 
+**R-23.17 — Gold.** Gold is a persistent currency, separate from Essence (owner decision, `DECISIONS.md` D-472). It is a whole number `≥ 0`, held in the profile as `currency.goldBalance` (`12` §16), and capped at `GOLD_BALANCE_MAX`; gold credited past the cap is discarded and the results screen says so. It is earned only from gold pickups (R-23.18, R-23.19) and salvage refunds (R-23.7), and spent only at camp on gear upgrades (R-23.6) and affix rerolls (R-23.20). There is no shop, no exchange between gold and Essence, and no stat key raises gold income: `fortune`, the laboratory, the tree and gear never touch it. Essence keeps its roles: the laboratory (R-15.5) and the skill tree (R-22.3).
+
+**R-23.18 — Gold drops.** Each source spawns one gold pickup of the amount shown, multiplied by `GOLD_DIFFICULTY_MULT[setting]` (R-11.5's setting) and floored, minimum 1:
+
+| Source | When | Amount |
+|---|---|---|
+| Normal enemy death (Basic, Fast, Tank, Ranged, Explosive) | the reward step (R-5.14 step 4), only if a `STREAM_GEAR` draw `u < GOLD_KILL_CHANCE` | `GOLD_KILL_AMOUNT[tier]` |
+| Gilded Imp death (R-19.7) | the reward step, always, in place of the normal-death roll | `GOLD_TREASURE_IMP` |
+| Elite death | the reward step, always | `GOLD_ELITE` |
+| Guardian or Survival boss death | the reward step | `GOLD_GUARDIAN` |
+| Final boss death | the reward step | `GOLD_FINAL_BOSS` |
+| Round clear | R-19.2 step 2, before the R-23.9 round roll | `GOLD_ROUND_BASE + GOLD_ROUND_STEP × roundIndex` |
+
+No region, round-event or modifier multiplier applies to gold. A death drop spawns at the dead unit; a round-clear drop as R-23.12 places round-clear loot.
+
+**R-23.19 — Gold pickups.** A gold pickup is a loot pickup (R-23.12) of kind `gold` carrying its amount, collected, pulled and auto-collected exactly as loot pickups are, and credited through the run loot ledger (R-23.14) on every outcome. Two differences: (1) a new gold drop that would spawn within `GOLD_MERGE_RADIUS_M` of a live gold pickup adds its amount to that pickup instead (the lowest-index live pickup in range wins, R-16.4), and the pickup's look follows its new amount (R-24.9); (2) gold pickups have their own live cap, `GOLD_PICKUP_LIVE_MAX`, apart from `LOOT_PICKUP_LIVE_MAX`; spawning past it collects the oldest gold pickup at once.
+
+**R-23.20 — Affix reroll.** At camp the player may reroll one affix of any item, equipped or not. The affix's id and quality `q` are drawn again by R-23.5, excluding the item's implicit stat and its other affixes' stats. The cost is `GOLD_REROLL_BASE × GEAR_RARITY_COST_MULT[rarity] × 2^min(n, GOLD_REROLL_DOUBLINGS_MAX)` gold plus `REROLL_SHARDS` Ember Shards, where `n` is the number of rerolls already made on that item. The draws come from a camp-side generator seeded with `SplitMix64(uid × 2^20 + n)` (R-16.1's mixer), so reloading the page cannot change a reroll's result. The item keeps `n` (`12` §16).
+
+**R-23.21 — Anti-inflation curve.** Three rules keep gold from piling up: income is linear (a flat amount per kill and per boss, a round amount linear in `roundIndex`, and no multiplier from any build, R-23.17); upgrade prices grow with the square of the level (R-23.6) and reroll prices double per reroll on the same item (R-23.20); and the balance is capped (R-23.17). The tuning target is that maxing one Ultimate item from `+0` to `+10` costs the gold of `GOLD_RUNS_TO_MAX_TARGET` Normal Classic victories; if a measured economy report (`20` §7) puts it outside `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`, a balance pass retunes `GOLD_UPGRADE_BASE` alone.
+
+**R-23.22 — Constants of the gold rules.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `GOLD_BALANCE_MAX` | 9,999,999 | gold | R-23.17 |
+| `GOLD_KILL_CHANCE` | 0.20 | chance | R-23.18 |
+| `GOLD_KILL_AMOUNT` basic, fast / tank, ranged, explosive | 1 / 2 | gold | R-23.18 |
+| `GOLD_TREASURE_IMP` | 30 | gold | R-23.18 |
+| `GOLD_ELITE` | 8 | gold | R-23.18 |
+| `GOLD_GUARDIAN` | 60 | gold | R-23.18 |
+| `GOLD_FINAL_BOSS` | 150 | gold | R-23.18 |
+| `GOLD_ROUND_BASE` | 10 | gold | R-23.18 |
+| `GOLD_ROUND_STEP` | 4 | gold per round | R-23.18 |
+| `GOLD_DIFFICULTY_MULT` easy / normal / hard | 0.8 / 1.0 / 1.4 | × | R-23.18 |
+| `GOLD_MERGE_RADIUS_M` | 1.0 | m | R-23.19 |
+| `GOLD_PICKUP_LIVE_MAX` | 48 | pickups | R-23.19 |
+| `GOLD_REROLL_BASE` | 150 | gold | R-23.20 |
+| `GOLD_REROLL_DOUBLINGS_MAX` | 4 | doublings | R-23.20 |
+| `REROLL_SHARDS` | 5 | shards | R-23.20 |
+| `GOLD_RUNS_TO_MAX_TARGET` | 12 | runs | R-23.21 |
+| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 8 / 16 | runs | R-23.21 |
+
 ---
 
 ## 24. Combat feedback and drop presentation
@@ -1640,7 +1684,7 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 
 **R-24.5 — XP orb tiers.** An orb is drawn by its value at spawn (R-9.1): below `XP_ORB_TIER_MEDIUM` small, below `XP_ORB_TIER_LARGE` medium, else large, at scales `XP_ORB_SCALE` small / medium / large and the three XP orb colours (`R-24.7`). Size and colour change together. The collection radius stays R-9.2's for every tier.
 
-**R-24.6 — Essence motes.** Each `EssenceBanked` with a world position (`02` §8.2) spawns a mote that arcs from that position to the player over `ESSENCE_MOTE_FLIGHT_S` and disappears. It is the picture of an award already banked (R-9.3), not a pickup: it cannot be missed (D-463). Its size tier follows the amount: below `ESSENCE_MOTE_TIER_MEDIUM` small, below `ESSENCE_MOTE_TIER_LARGE` medium, else large with a sparkle trail. At most `ESSENCE_MOTE_LIVE_MAX` are live; past it the newest is dropped and counted.
+**R-24.6 — Essence wisps.** Each `EssenceBanked` with a world position (`02` §8.2) spawns a wisp that arcs from that position to the player over `ESSENCE_WISP_FLIGHT_S` and disappears. It is the picture of an award already banked (R-9.3), not a pickup, and it never touches the ground, so it cannot be mistaken for gold (R-24.9). Its size tier follows the amount: below `ESSENCE_WISP_TIER_MEDIUM` small, below `ESSENCE_WISP_TIER_LARGE` medium, else large with a sparkle trail. At most `ESSENCE_WISP_LIVE_MAX` are live; past it the newest is dropped and counted.
 
 **R-24.7 — Drop colours and beams.** Loot pickups (R-23.12) glow in their rarity colour and carry a vertical light beam of their rarity's height; materials have their own shape and colour. Every tier differs in shape or beam height as well as colour (`08` §12).
 
@@ -1653,8 +1697,9 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 | Ember Shard | `drop.shard` | `#3FD6C4` | 0 m | small crystal |
 | Aether Core | `drop.core` | `#E05BB5` | 0 m | large crystal |
 | XP orb small / medium / large | `xp.small` / `xp.medium` / `xp.large` | `#7FE3FF` / `#4CF08A` / `#C07BFF` | 0 m | sphere |
-| Essence mote | `essence` | `#FFD54A` | 0 m | coin-star |
-| Crit number | `dmg.crit` | `#FFC23A` | — | — |
+| Essence wisp | `essence` | `#FFF6E0` core, `#A98BFF` trail | 0 m | flying wisp, never grounded |
+| Gold, small / medium / large | `gold.small` / `gold.medium` / `gold.large` | `#E0A040` / `#FFC83D` / `#FFE680` | 0 m | coin / pouch / heap with sparkle (R-24.9) |
+| Crit number | `dmg.crit` | `#FF8A2A` | — | — |
 | Player-hurt number | `dmg.hurt` | `#FF5A4E` | — | — |
 
 **R-24.8 — Constants of this section.**
@@ -1675,10 +1720,67 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 | `DMG_NUM_PLAYER_SCALE` | 0.9 | × | R-24.3 |
 | `XP_ORB_TIER_MEDIUM` / `XP_ORB_TIER_LARGE` | 5 / 25 | XP | R-24.5 |
 | `XP_ORB_SCALE` small / medium / large | 1.0 / 1.35 / 1.8 | × | R-24.5 |
-| `ESSENCE_MOTE_FLIGHT_S` | 0.5 | s | R-24.6 |
-| `ESSENCE_MOTE_TIER_MEDIUM` / `_LARGE` | 3 / 15 | Essence | R-24.6 |
-| `ESSENCE_MOTE_LIVE_MAX` | 32 | motes | R-24.6 |
+| `ESSENCE_WISP_FLIGHT_S` | 0.5 | s | R-24.6 |
+| `ESSENCE_WISP_TIER_MEDIUM` / `_LARGE` | 3 / 15 | Essence | R-24.6 |
+| `ESSENCE_WISP_LIVE_MAX` | 32 | wisps | R-24.6 |
 | `DROP_BEAM_RARE_M` / `_EPIC_M` / `_ULTIMATE_M` | 1.5 / 3.0 / 5.0 | m | R-24.7 |
+
+**R-24.9 — Gold pickups.** A gold pickup (R-23.19) is drawn by its current amount: below `GOLD_TIER_MEDIUM` a single coin, below `GOLD_TIER_LARGE` a pouch, else a heap with a sparkle, at scales `GOLD_PICKUP_SCALE` small / medium / large in the three gold colours of R-24.7. Size, shape and colour change together; a merge (R-23.19) can move a pickup up a tier. On collection the HUD's run-gold counter ticks up (`08` §16.4). Gold has no beam, so it never reads as gear.
+
+**R-24.10 — Constants of R-24.9.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `GOLD_TIER_MEDIUM` / `GOLD_TIER_LARGE` | 5 / 25 | gold | R-24.9 |
+| `GOLD_PICKUP_SCALE` small / medium / large | 1.0 / 1.4 / 1.9 | × | R-24.9 |
+
+---
+
+## 25. Skill visual effects
+
+**Status: designed for P4, not built.** Presentation only, like §24: nothing here reads or writes sim state or draws from a sim stream. The owner requires every class skill to have its own visual effect, distinct from all others, with a readable colour language per element (`DECISIONS.md` D-474). The per-skill table is `22-skill-vfx.md`.
+
+**R-25.1 — One effect set per skill.** Every skill a class can use has exactly one effect set, `vfx_<skillId>`: each basic attack, each class-pool ability, each evolution of a class-pool ability, each ultimate, and each dash style (R-21.2). A set has four phases: *cast* (on `AbilityFired`, or the dash's first tick), *travel* (attached to the projectile, the moving player or the chain segment), *impact* (on each `DamageDealt` whose `abilityId` is the skill, or each zone resolution) and *linger* (a zone's or buff's lifetime, or an after-effect). At least two phases are non-empty. Each set declares one `shape` key from `22-skill-vfx.md` §3, and no two sets share a shape key, so no two skills share an effect.
+
+**R-25.2 — Element colour language.** A set's primary colour is its element's, its secondary colour that element's accent, and its motion follows the element's motion signature:
+
+| Element or kind | Token | Primary | Accent | Motion signature |
+|---|---|---|---|---|
+| Physical | `vfx.physical` | `#D8DEE6` | `#FFF3C4` | slash streaks, sparks, dust |
+| Fire | `vfx.fire` | `#FF6A1F` | `#FFD23F` | flicker, rising embers, smoke |
+| Water (frost and ice) | `vfx.water` | `#5FD3FF` | `#E8FBFF` | crystals, shatter, slow falling flakes |
+| Lightning | `vfx.lightning` | `#F5F06A` | `#9FB8FF` | jagged forks, single-frame flashes, jitter |
+| Earth (stone) | `vfx.earth` | `#A57A4A` | `#D9C49A` | chunks, spikes, dust plumes |
+| Poison (an Earth skill whose main status is Poison) | `vfx.poison` | `#7BD34A` | `#3E7D2A` | bubbles, drips, mist |
+| Shadow | `vfx.shadow` | `#8E5BFF` | `#2A1640` | swirling smoke, inward pull |
+| Wind (buffs and movement with no element) | `vfx.wind` | `#BFFFE8` | `#FFFFFF` | ribbons, afterimages |
+| Arcane (the Mage's blink) | `vfx.arcane` | `#FF7BEA` | `#FFFFFF` | implode, burst |
+
+Ice reads by shape (crystals) as well as colour, fire by upward motion, lightning by jagged single-frame lines, poison by dripping blobs: every element differs in motion as well as hue (`08` §12).
+
+**R-25.3 — Phase timing.** A cast phase lasts at most `VFX_CAST_MAX_S`, an impact phase at most `VFX_IMPACT_MAX_S`. A zone's or buff's linger phase lasts exactly the sim lifetime it shows (read from the snapshot, never authored); any other linger lasts at most `VFX_LINGER_MAX_S`. A travel phase lives as long as its projectile or movement.
+
+**R-25.4 — Caps and pools.** Every phase instance is one pooled effect: per-effect particles obey `PERF_PARTICLES_PER_EFFECT_MAX` and the total `PERF_PARTICLES_TOTAL_MAX` (`13` §3 rows 9–10), scaled by `PERF_EFFECT_DENSITY`. At most `VFX_INSTANCES_PER_SET_MAX` instances of one set are live; past it the oldest instance of that set is recycled. At most `VFX_SKILL_LIVE_MAX` skill-effect instances are live in all, from a pool of `POOL_SKILL_VFX_CAPACITY`; past the live cap the request is dropped and counted. Impacts of one set on one target within `VFX_IMPACT_COALESCE_S` play once. Skill effects have priority 1 under `09` §6.5, ultimate cast phases priority 2.
+
+**R-25.5 — Frame budget.** Skill effects spend at most `VFX_SKILL_CPU_MS` of `PERF_VFX_BUDGET_MS` (`13` §2) per frame and at most `VFX_SKILL_DRAW_CALLS_MAX` draw calls (one instanced set per mesh kind and blend mode). They use the procedural material library (`09` §10.13) and one shared particle atlas of `VFX_ATLAS_PX` square; no other texture.
+
+**R-25.6 — Reduced motion.** With reduced motion on, flashes are multiplied by `VFX_REDUCED_FLASH_MULT`, no skill effect flashes the screen, and spinning or orbiting motion is replaced by a static glow.
+
+**R-25.7 — Constants of this section.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `VFX_CAST_MAX_S` | 0.25 | s | R-25.3 |
+| `VFX_IMPACT_MAX_S` | 0.40 | s | R-25.3 |
+| `VFX_LINGER_MAX_S` | 0.60 | s | R-25.3 |
+| `VFX_INSTANCES_PER_SET_MAX` | 16 | instances | R-25.4 |
+| `VFX_SKILL_LIVE_MAX` | 128 | instances | R-25.4 |
+| `POOL_SKILL_VFX_CAPACITY` | 160 | instances | R-25.4 |
+| `VFX_IMPACT_COALESCE_S` | 0.05 | s | R-25.4 |
+| `VFX_SKILL_CPU_MS` | 0.30 | ms | R-25.5 |
+| `VFX_SKILL_DRAW_CALLS_MAX` | 32 | draw calls | R-25.5 |
+| `VFX_ATLAS_PX` | 512 | px | R-25.5 |
+| `VFX_REDUCED_FLASH_MULT` | 0.3 | × | R-25.6 |
 
 ## Deferred (needs a decision)
 

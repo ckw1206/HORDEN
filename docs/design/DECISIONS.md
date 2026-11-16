@@ -1230,7 +1230,7 @@
 - **Date:** 2026-11-15 (owner request, relayed by the coordinator). Owner decision.
 - **Decision:** the init brief's scope ceiling (`AGENTS.md` §5) is raised for six items and only these: (1) a passive skill tree of the "large connected graph" kind; (2) floating damage numbers with critical hits clearly distinct; (3) three base classes with distinct kits — Archer (nimble evasion, arrow rain, elemental arrows, bouncing damage, an attack-speed build and an area build), Mage (blink, large elemental area damage, chaining, spreading damage, slow, freeze), Warrior (axe and greatsword, sweeping slashes, a leap slam, a ranged sword wave, a rising multi-hit combo, a returning blade, a ground-blade eruption); (4) equipment and upgrade materials dropping each round; (5) equipment slots — universal gloves, earring, necklace; class-specific top and pants (a full robe for the Mage), hat and weapon — with rarity tiers Common, Rare, Epic, Ultimate; (6) distinguishable ground drops, with rarity glow colours and XP and gold sized and coloured by amount. Six stat orderings are hard constraints: HP and defence Warrior > Archer > Mage; mobility Archer > Mage > Warrior; area damage Mage > Warrior > Archer; skill cast speed Archer > Warrior > Mage; basic-attack speed Archer > Warrior > Mage; basic-attack damage Warrior > Archer > Mage. The owner further decided: (a) the three existing creatures are re-roled as the classes, keeping their models; (b) the tree is a per-class meta tree bought between runs with meta currency and saved, and in-run level-up cards stay; (c) gear and materials persist across runs in a saved inventory, equipped and upgraded at camp, with a save migration; (d) the work ships as new branches after the in-flight branches land.
 - **Why:** the owner's request. The games the owner named as feel references are not cited, and no name, skill, design or lore is taken from them (`AGENTS.md` §5).
-- **Consequences:** `01` §20–§24, `20-equipment.md`, `21-skill-tree.md`, the P4 sections of `02`, `03`, `04`, `05`, `08`, `09`, `10`, `11`, `12`, and `15` §13. Values the owner did not set are D-461–D-471, each owner-to-confirm.
+- **Consequences:** `01` §20–§25, `20-equipment.md`, `21-skill-tree.md`, `22-skill-vfx.md`, the P4 sections of `02`, `03`, `04`, `05`, `08`, `09`, `10`, `11`, `12`, `localization-zh-hant.md` §7, and `15` §13. Later owner decisions: gold (D-472), names (D-473), per-skill effects (D-474). Values the owner did not set are in D-461–D-474, each owner-to-confirm.
 - **Reversal:** drop P4 from `15` and delete the sections; nothing is built.
 
 ## D-461 — Aquafin is the Archer, Emberling the Mage, Thornback the Warrior
@@ -1251,6 +1251,7 @@
 
 ## D-463 — "Gold" is Essence; no second currency
 
+- **Superseded by D-472:** the owner decided gold is a new currency. Kept for the record only.
 - **Date:** 2026-11-15. Owner to confirm.
 - **Decision:** `05` §20.2. Essence pays for the laboratory, the tree and (with materials) gear upgrades. On the ground, gold is shown as the Essence mote (R-24.6), the picture of an award banked at the kill. Materials are inventory counts, not a currency.
 - **Why:** one balance, one ledger, one settle path, one chip; a second soft currency would duplicate all four and need an exchange story. Banking at the kill keeps R-15.10 (currency is never lost) intact.
@@ -1308,12 +1309,35 @@
 ## D-470 — Damage-number, crit and drop presentation values
 
 - **Date:** 2026-11-15. Owner to confirm.
-- **Decision:** R-24.1–R-24.8 and `09` §15: crits at 1.7× with a `!`, a pop and a gold colour, never aggregated; player-side numbers and `EVADE`; abbreviated large numbers; three XP orb tiers; Essence motes; rarity colours (white, blue, purple, orange-gold) with beams of 0, 1.5, 3 and 5 m. `13`'s damage-number cap and drop-newest policy are unchanged.
+- **Decision:** R-24.1–R-24.10 and `09` §15: crits at 1.7× with a `!`, a pop and an orange colour, never aggregated; player-side numbers and `EVADE`; abbreviated large numbers; three XP orb tiers; Essence wisps (renamed from motes so they never share a word with the `ember_mote` basic attack, and recoloured pearl-and-violet so they never read as gold); three gold pickup tiers; rarity colours (white, blue, purple, orange-gold) with beams of 0, 1.5, 3 and 5 m. `13`'s damage-number cap and drop-newest policy are unchanged.
 - **Why:** size, glyph and motion separate a crit without colour; beams and pulses separate rarities without colour (`08` §12).
 - **Reversal:** presentation values only.
 
 ## D-471 — P4 ships as five ordered branches
 
 - **Date:** 2026-11-15. Owner to confirm.
-- **Decision:** `15` §13: B1 combat feedback (parallel), then B2 classes, B3 class kits, B4 gear and loot, B5 skill tree, in that order, because B2–B5 each move the golden replay hash and the fixtures cannot have two writers.
+- **Decision:** `15` §13: B1 combat feedback (parallel), then B2 classes, B3 class kits, B4 gear and loot, B5 skill tree, in that order, because B2–B5 each move the golden replay hash and the fixtures cannot have two writers; B6 skill effects after B1 and B3, beside B4 and B5 (D-474).
 - **Reversal:** re-plan `15` §13.
+
+## D-472 — Gold is a new persistent currency for gear
+
+- **Date:** 2026-11-15. Owner decision, relayed by the coordinator: "gold is a new currency, use to upgrade equipment/weapon ... etc, you design it". Supersedes D-463.
+- **Decision:** gold is separate from Essence (R-23.17). Earned only as gold pickups — a 20% chance on a normal kill, always from elites, bosses and the Gilded Imp, and at every round clear — scaled by difficulty only (R-23.18), merged on the ground and collected like loot (R-23.19), credited at settle on every outcome. Spent only at camp: gear upgrades, whose price grows with the square of the level (R-23.6), and affix rerolls, whose price doubles per reroll on the same item (R-23.20). Salvage refunds a quarter of the gold spent on an item. No shop and no exchange with Essence. Saved as `currency.goldBalance` in the `1.1 → 1.2` step (`12` §16). Shown as a gold chip in camp, a run-gold counter in the HUD, a Loot line on results, and coin, pouch and heap pickups (R-24.9). Essence keeps the laboratory and the skill tree.
+- **Why the tree stays on Essence:** the tree, like the laboratory, buys account power from overall play, and gold is the gear economy's currency. Keeping the two sinks on two currencies lets each price be tuned without moving the other, and keeps gear from competing with the tree for one balance.
+- **Anti-inflation:** R-23.21. Income is linear (flat per kill and boss, linear per round, no build or meta multiplier); upgrade prices are quadratic in level and reroll prices geometric per item; the balance is capped. The tuning target is about 12 Normal Classic victories to max one Ultimate item, retuned through `GOLD_UPGRADE_BASE` alone if a measured economy report falls outside 8–16 runs.
+- **Owner-to-confirm within the design:** the amounts and prices; the decision itself is the owner's.
+- **Reversal:** remove the gold field, pickups and prices; restore an Essence term in R-23.6.
+
+## D-473 — Every class name is original and given in English and zh-Hant
+
+- **Date:** 2026-11-15. Owner decision, relayed by the coordinator: "skill name is something you can design either". Decided, not owner-to-confirm.
+- **Decision:** the names in `04` §15.4 (classes, dash styles, skills, role lines), `21` §3 (branches, notables, keystones, start nodes, stat labels) and `20` §2 and §4 (base items, affixes, rarity words, materials), each with its zh-Hant form; the P4 terms are in `localization-zh-hant.md` §7. Names follow the catalogue's style (a nature or element word joined to an action or object). No name comes from, or translates a name from, the games the owner named as feel references. Names were checked against the shipped catalogue and renamed where they collided: the rising multi-hit combo is Thornstorm Flurry (not a "rising" name), and the pendant is the Emberheart Pendant because "Hearthstone" is the title of an existing game. The top gear rarity reads 至臻 in zh-Hant so it never reads as the ultimate skill (終極技).
+- **Reversal:** rename in content records; ids stay.
+
+## D-474 — Every class skill has its own visual effect
+
+- **Date:** 2026-11-15. Owner requirement, relayed by the coordinator: "we need real 特效 (visual effects) for each skills, can be simple but needs different". The requirement is decided; the effect designs are owner-to-confirm.
+- **Decision:** R-25.1–R-25.7 and `22-skill-vfx.md`: one effect set per class skill (32 sets, including dash styles and the four evolutions), four phases (cast, travel, impact, linger), a unique shape key per set, an element colour and motion language, timing bounds, per-set and global caps on a new pool, a frame budget inside `PERF_VFX_BUDGET_MS`, reduced-motion rules, and tests: a headless registry check that every skill maps to one unique set, and a browser gallery whose cells must all differ, plus one screenshot per class. Built in branch B6, after B1 and B3.
+- **Why:** the unique shape key makes "no two skills share an effect" checkable by a test instead of by eye; tying lingers to the sim lifetime keeps effects honest about what the sim does.
+- **Reversal:** drop the sets; the generic `09` §6.4 bindings remain.
+

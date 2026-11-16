@@ -1,7 +1,7 @@
 # 21 — Class skill tree
 
 **Status:** designed for P4 (`15-roadmap.md` §13), not built. Every value is owner-to-confirm
-(`DECISIONS.md` D-464, D-465).
+(`DECISIONS.md` D-464, D-465); the names are decided (D-473).
 **Owner layer(s):** L1 `content` (tree graphs, keystones), L3 `services/save` (allocations),
 L5 `ui` (the Tree screen), L6 `app` (the run-start fold).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` §20 and §22 (every number),
@@ -28,26 +28,114 @@ small and notable nodes only, `keystoneId` on keystones only).
 
 ## 3. The three trees
 
+### 3.1 Shape and layout
+
 Each tree has three branches leaving the start node. Two branches run past three notables to a
 keystone; the third holds two notables and no keystone. Counts per class are R-22.1's: 11 + 11 + 8
-small nodes, 3 + 3 + 2 notables, two keystones. Neighbouring branches are cross-linked at their
-fourth and eighth small nodes, so a build can bend from one branch into the next.
+small nodes, 3 + 3 + 2 notables, two keystones. Each branch is a chain in this order (`S` small,
+`N` notable, `K` keystone):
 
-| Class | Branch | Theme | Notables (12 BP each) | Keystone |
+- keystone branch: `S1 S2 S3 N1 S4 S5 S6 N2 S7 S8 S9 N3 S10 S11 K` (the keystone is 15 links from
+  the start, past R-22.1's minimum depth);
+- third branch: `S1 S2 S3 N1 S4 S5 S6 S7 N2 S8`.
+
+The start node links to every branch's `S1`. Neighbouring branches (first↔second, second↔third,
+third↔first) are cross-linked at their `S4` nodes and at their `S8` nodes, six cross-links in all, so
+a build can bend from one branch into the next. Node ids are `<class>_<branch>_s<k>`,
+`<class>_<branch>_n<k>`, and the keystone's own id (R-22.7); the start node is `<class>_start`.
+Layout coordinates are presentation only: branch `b` (0, 1, 2 in table order) points at
+`90° + 120° × b`, and the `k`-th node of its chain sits `k` layout units from the start along it.
+
+### 3.2 Branches and small nodes
+
+A small node's one entry is its branch's theme stats in rotation: `S1` takes the first stat, `S2`
+the second, and so on, wrapping. Its value is `TREE_SMALL_NODE_BP` (R-22.6) times the stat's R-22.5
+weight. Its display name is the stat's label (§3.5).
+
+| Class | Branch id | Name | zh-Hant | Theme stats, in rotation |
 |---|---|---|---|---|
-| Archer | Quickdraw | basic-attack speed and crit | Steady Draw, Nocking Rhythm, Hawk's Eye | `hair_trigger` |
-| Archer | Stormfall | area and elemental arrows | Volley Discipline, Sky Rain, Stormfletcher | `scattershot` |
-| Archer | Windrunner | move speed, evasion, health | Light Feet, Second Wind | — |
-| Mage | Pyreheart | area damage, Fire | Kindled Mind, Wildfire Sigil, Searing Halo | `overcharge` |
-| Mage | Rimeweaver | Water and Earth, status chance | Deep Chill, Creeping Rot, Still Waters | `lingering_hex` |
-| Mage | Ward | health, damage reduction, regen | Inner Hearth, Mirror Skin | — |
-| Warrior | Wildfury | basic-attack speed and damage | Tempered Edge, Rising Fury, Heavy Hands | `bloodrush` |
-| Warrior | Ironbark | health and damage reduction | Old Growth, Barkskin, Unbroken | `bulwark_stance` |
-| Warrior | Earthshaker | area damage, Earth | Quaking Step, Fault Lines | — |
+| Archer | `quickdraw` | Quickdraw | 迅弦 | `basicAttackSpeedPct`, `critChance`, `basicAttackDamagePct` |
+| Archer | `stormfall` | Stormfall | 驟雨 | `areaDamagePct`, `elementPct` Fire, `elementPct` Water, `elementPct` Lightning, `elementPct` Earth |
+| Archer | `windrunner` | Windrunner | 逐風 | `moveSpeedPct`, `evadeChance`, `maxHealthPct`, `dashRechargePct` |
+| Mage | `pyreheart` | Pyreheart | 焚心 | `areaDamagePct`, `elementPct` Fire, `skillCooldownPct` |
+| Mage | `rimeweaver` | Rimeweaver | 織霜 | `elementPct` Water, `elementPct` Earth, `skillCooldownPct` |
+| Mage | `ward` | Ward | 秘護 | `maxHealthPct`, `damageReduction`, `healthRegenPerSecond` |
+| Warrior | `wildfury` | Wildfury | 狂野 | `basicAttackSpeedPct`, `basicAttackDamagePct`, `critMultiplier` |
+| Warrior | `ironbark` | Ironbark | 鐵樹皮 | `maxHealthPct`, `damageReduction`, `maxHealthFlat` |
+| Warrior | `earthshaker` | Earthshaker | 撼地 | `areaDamagePct`, `elementPct` Earth, `damagePct` |
 
-A notable's entries come from its branch's theme stats and sum to `TREE_NOTABLE_BP` (R-22.6). A
-small node's one entry is a theme stat at `TREE_SMALL_NODE_BP`. The content pass authors the node
-records; the validator holds them to these budgets.
+### 3.3 Notables
+
+Each notable's entries, in budget points; each value is BP × the stat's R-22.5 weight, and every row
+sums to `TREE_NOTABLE_BP`.
+
+| Class | Branch | Slot | Name | zh-Hant | Entries (BP) |
+|---|---|---|---|---|---|
+| Archer | quickdraw | N1 | Steady Draw | 穩弦 | `basicAttackSpeedPct` 8, `critChance` 4 |
+| Archer | quickdraw | N2 | Nocking Rhythm | 搭箭律動 | `basicAttackSpeedPct` 6, `basicAttackDamagePct` 6 |
+| Archer | quickdraw | N3 | Far Sight | 遠望 | `critChance` 6, `critMultiplier` 6 |
+| Archer | stormfall | N1 | Volley Discipline | 齊射紀律 | `areaDamagePct` 8, `damagePct` 4 |
+| Archer | stormfall | N2 | Sky Rain | 天降箭雨 | `areaDamagePct` 6, `skillCooldownPct` 6 |
+| Archer | stormfall | N3 | Stormfletcher | 風暴箭匠 | `elementPct` Lightning 6, `elementPct` Fire 3, `elementPct` Water 3 |
+| Archer | windrunner | N1 | Windborne | 乘風 | `moveSpeedPct` 6, `dashRechargePct` 6 |
+| Archer | windrunner | N2 | Second Wind | 再起之息 | `maxHealthPct` 6, `healthRegenPerSecond` 6 |
+| Mage | pyreheart | N1 | Kindled Mind | 燃念 | `areaDamagePct` 8, `skillCooldownPct` 4 |
+| Mage | pyreheart | N2 | Wildfire Sigil | 野火印記 | `elementPct` Fire 8, `areaDamagePct` 4 |
+| Mage | pyreheart | N3 | Searing Halo | 灼光環 | `areaDamagePct` 6, `damagePct` 6 |
+| Mage | rimeweaver | N1 | Deep Chill | 深寒 | `elementPct` Water 8, `skillCooldownPct` 4 |
+| Mage | rimeweaver | N2 | Creeping Rot | 蔓生腐蝕 | `elementPct` Earth 8, `damagePct` 4 |
+| Mage | rimeweaver | N3 | Still Waters | 靜水 | `skillCooldownPct` 8, `maxHealthPct` 4 |
+| Mage | ward | N1 | Inner Hearth | 內爐 | `maxHealthPct` 6, `healthRegenPerSecond` 6 |
+| Mage | ward | N2 | Mirror Skin | 鏡膚 | `damageReduction` 8, `evadeChance` 4 |
+| Warrior | wildfury | N1 | Whetted Edge | 磨鋒 | `basicAttackDamagePct` 8, `critChance` 4 |
+| Warrior | wildfury | N2 | Rising Fury | 怒火漸燃 | `basicAttackSpeedPct` 8, `damagePct` 4 |
+| Warrior | wildfury | N3 | Heavy Hands | 沉手 | `basicAttackDamagePct` 6, `critMultiplier` 6 |
+| Warrior | ironbark | N1 | Old Growth | 古木 | `maxHealthPct` 8, `healthRegenPerSecond` 4 |
+| Warrior | ironbark | N2 | Barkhide | 樹皮甲 | `damageReduction` 8, `maxHealthFlat` 4 |
+| Warrior | ironbark | N3 | Unbroken | 不屈 | `maxHealthPct` 6, `damageReduction` 6 |
+| Warrior | earthshaker | N1 | Quaking Step | 震步 | `areaDamagePct` 8, `moveSpeedPct` 4 |
+| Warrior | earthshaker | N2 | Fault Lines | 地裂紋 | `elementPct` Earth 6, `areaDamagePct` 6 |
+
+### 3.4 Keystones
+
+The keystone of each keystone branch, effects in R-22.7:
+
+| Class | Branch | Keystone id | Name | zh-Hant |
+|---|---|---|---|---|
+| Archer | quickdraw | `hair_trigger` | Hair Trigger | 一觸即發 |
+| Archer | stormfall | `scattershot` | Scattershot | 散射 |
+| Mage | pyreheart | `overcharge` | Overcharge | 超載 |
+| Mage | rimeweaver | `lingering_hex` | Lingering Hex | 纏咒 |
+| Warrior | wildfury | `bloodrush` | Bloodrush | 血湧 |
+| Warrior | ironbark | `bulwark_stance` | Bulwark Stance | 壁壘架勢 |
+
+The start node is named for its class: Archer's Mark (弓手印記), Mage's Mark (法師印記), Warrior's Mark
+(戰士印記).
+
+### 3.5 Stat labels
+
+The one label set for small nodes, notable and item lines, tooltips and the Armory (`08` §16). The
+zh-Hant terms follow `localization-zh-hant.md` §2.1 (爆擊, 攻擊速度, 冷卻, 範圍傷害, 生命值上限,
+移動速度) and its §7.
+
+| Stat key | Label | zh-Hant |
+|---|---|---|
+| `damagePct` | Damage | 傷害 |
+| `maxHealthPct` | Max HP % | 生命值上限 % |
+| `maxHealthFlat` | Max HP | 生命值上限 |
+| `moveSpeedPct` | Movement Speed | 移動速度 |
+| `critChance` | Crit Rate | 爆擊率 |
+| `critMultiplier` | Crit Damage | 爆擊傷害 |
+| `basicAttackDamagePct` | Basic Attack Damage | 普攻傷害 |
+| `basicAttackSpeedPct` | Attack Speed | 攻擊速度 |
+| `skillCooldownPct` | Cooldown Reduction | 冷卻縮減 |
+| `areaDamagePct` | Area Damage | 範圍傷害 |
+| `elementPct` Fire / Water / Lightning / Earth | Fire / Water / Lightning / Earth Damage | 火焰 / 水 / 雷電 / 大地傷害 |
+| `damageReduction` | Damage Reduction | 傷害減免 |
+| `healthRegenPerSecond` | HP Regen | 生命回復 |
+| `pickupRadiusPct` | Pickup Radius | 拾取範圍 |
+| `evadeChance` | Evasion | 閃避率 |
+| `dashRechargePct` | Dash Recharge | 衝刺充能 |
 
 ## 4. Cost, worked
 

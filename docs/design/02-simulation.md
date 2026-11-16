@@ -695,12 +695,13 @@ Lane S, emitted by the named systems. They join this catalogue in the branch tha
 | Event | Payload |
 |---|---|
 | `DamageEvaded` | `sourceHandle, targetHandle, abilityId, tick` — the player evaded an instance (R-21.5); emitted instead of `DamageDealt` |
-| `LootDropped` | `lootIndex: u16, kind: LootKind, rarity: GearRarity \| null, x: f64, z: f64, tick` — a loot pickup spawned (R-23.12); `lootIndex` is its position in the run's drop order |
+| `LootDropped` | `lootIndex: u16, kind: LootKind, rarity: GearRarity \| null, amount: u32, x: f64, z: f64, tick` — a loot pickup spawned (R-23.12); `lootIndex` is its position in the run's drop order; `amount` is 1 for gear, the quantity for a material, the gold for gold |
 | `LootCollected` | `lootIndex: u16, tick` — that pickup entered the run loot ledger (R-23.14) |
+| `GoldMerged` | `lootIndex: u16, amount: u32, tick` — a gold drop merged into live pickup `lootIndex`, whose amount is now `amount` (R-23.19) |
 
 `EssenceBanked` gains two appended fields, `x: f64, z: f64`: the world position of the award (the
-dead unit for a kill, the player for every other reason), read only by the Essence mote (R-24.6).
-`LootKind` is `gear | ember_shard | aether_core`, declared in `core` beside the payload.
+dead unit for a kill, the player for every other reason), read only by the Essence wisp (R-24.6).
+`LootKind` is `gear | ember_shard | aether_core | gold`, declared in `core` beside the payload.
 
 ### 8.3 Sync vs queued delivery
 

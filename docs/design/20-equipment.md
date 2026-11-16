@@ -1,17 +1,18 @@
 # 20 — Equipment, materials and loot
 
 **Status:** designed for P4 (`15-roadmap.md` §13), not built. Every value is owner-to-confirm
-(`DECISIONS.md` D-466, D-467).
+(`DECISIONS.md` D-466, D-467); gold is the owner's decision (D-472) and the names are decided (D-473).
 **Owner layer(s):** L1 `content` (base items, affixes, materials), L2 `sim` (loot drops, pickups,
 the run loot ledger), L3 `services/save` (the inventory domain), L5 `ui` (the Armory screen).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` §20–§24 (every number),
 `05-progression-meta.md` §20 (the meta loop), `12-save.md` §16 (the inventory domain),
 `08-ui-ux.md` §16 (the Armory screen), `09-presentation.md` §15 (drop visuals).
-**Rule IDs owned:** none. Every number is in `01-core-rules.md` §22–§24 and cited by ID.
+**Rule IDs owned:** none. Every number is in `01-core-rules.md` §22–§24 and cited by ID; the gold
+rules are R-23.17–R-23.22 and R-24.9–R-24.10.
 
 ## 1. Purpose and boundary
 
-Gear and upgrade materials drop during a run, are collected as pickups, are credited to a saved
+Gear, upgrade materials and gold drop during a run, are collected as pickups, are credited to a saved
 inventory when the run settles, and are equipped, upgraded and salvaged at camp (owner decision
 (c), D-460). This document owns the content that fills R-23: the base items, the implicit and
 affix lists, the material kinds and the loot flow. It owns no number.
@@ -23,26 +24,31 @@ inventory, and the save never reads the sim.
 
 One base item per (slot, class, weapon type) (R-23.11). Names are original (`AGENTS.md` §5).
 
-| Base id | Display name | Slot | Class | Weapon type |
-|---|---|---|---|---|
-| `windthread_longbow` | Windthread Longbow | `weapon` | `archer` | `bow` |
-| `ranger_leafcap` | Ranger's Leafcap | `hat` | `archer` | — |
-| `feathermail_jerkin` | Feathermail Jerkin | `top` | `archer` | — |
-| `swiftstride_leggings` | Swiftstride Leggings | `pants` | `archer` | — |
-| `emberwood_staff` | Emberwood Staff | `weapon` | `mage` | `staff` |
-| `starlit_circlet` | Starlit Circlet | `hat` | `mage` | — |
-| `ashweave_robe` | Ashweave Robe | `robe` | `mage` | — |
-| `ironroot_axe` | Ironroot Axe | `weapon` | `warrior` | `axe` |
-| `dawnsplitter_greatsword` | Dawnsplitter Greatsword | `weapon` | `warrior` | `greatsword` |
-| `bramblehelm` | Bramblehelm | `hat` | `warrior` | — |
-| `thornplate_cuirass` | Thornplate Cuirass | `top` | `warrior` | — |
-| `bulwark_greaves` | Bulwark Greaves | `pants` | `warrior` | — |
-| `wildgrip_gloves` | Wildgrip Gloves | `gloves` | any | — |
-| `moonbead_earring` | Moonbead Earring | `earring` | any | — |
-| `hearthstone_pendant` | Hearthstone Pendant | `necklace` | any | — |
+| Base id | Display name | zh-Hant | Slot | Class | Weapon type |
+|---|---|---|---|---|---|
+| `windthread_longbow` | Windthread Longbow | 風弦長弓 | `weapon` | `archer` | `bow` |
+| `ranger_leafcap` | Ranger's Leafcap | 遊俠葉帽 | `hat` | `archer` | — |
+| `feathermail_jerkin` | Feathermail Jerkin | 羽甲短衫 | `top` | `archer` | — |
+| `fernstride_leggings` | Fernstride Leggings | 蕨行護腿 | `pants` | `archer` | — |
+| `emberwood_staff` | Emberwood Staff | 燼木法杖 | `weapon` | `mage` | `staff` |
+| `starlit_circlet` | Starlit Circlet | 星輝頭環 | `hat` | `mage` | — |
+| `ashweave_robe` | Ashweave Robe | 灰織法袍 | `robe` | `mage` | — |
+| `ironroot_axe` | Ironroot Axe | 鐵根戰斧 | `weapon` | `warrior` | `axe` |
+| `dawnsplitter_greatsword` | Dawnsplitter Greatsword | 破曉巨劍 | `weapon` | `warrior` | `greatsword` |
+| `bramblehelm` | Bramblehelm | 荊棘盔 | `hat` | `warrior` | — |
+| `thornplate_cuirass` | Thornplate Cuirass | 棘板胸甲 | `top` | `warrior` | — |
+| `bouldershin_greaves` | Bouldershin Greaves | 磐石脛甲 | `pants` | `warrior` | — |
+| `wildgrip_gloves` | Wildgrip Gloves | 野握手套 | `gloves` | any | — |
+| `moonbead_earring` | Moonbead Earring | 月珠耳環 | `earring` | any | — |
+| `emberheart_pendant` | Emberheart Pendant | 燼心墜飾 | `necklace` | any | — |
 
-Materials: `ember_shard` (Ember Shard), the common upgrade material, and `aether_core` (Aether
-Core), the rare one (R-23.6).
+Materials: `ember_shard` (Ember Shard, 燼晶碎片), the common upgrade material, and `aether_core`
+(Aether Core, 以太核心), the rare one (R-23.6). The currency is gold (金幣, R-23.17).
+
+Rarity display names (R-23.2): Common 普通, Rare 稀有, Epic 史詩, Ultimate 至臻. The zh-Hant word for
+the Ultimate tier is 至臻, not 終極技, so an item tier never reads as the ultimate skill (終極技,
+`localization-zh-hant.md` §2.5). An item's display name is its base name; its tier shows as the
+rarity colour (R-24.7) and the rarity word on the item card.
 
 The validator checks: every class slot of R-23.1 has exactly one base per weapon type (two for the
 Warrior's weapon), every universal slot has one base with no class, and every id is unique.
@@ -62,77 +68,97 @@ Warrior's weapon), every universal slot has one base with no class, and every id
 
 ## 4. Affix lists
 
-An affix is a stat key plus a display word. Each slot lists the affixes it may roll; the implicit's
+An affix is a stat key plus a display word. On the item card each affix is one line, the word in
+small type then the stat label and value ("Honed · Crit Rate +1.3%", zh-Hant "精磨 · 爆擊率 +1.3%");
+labels are `21` §3.5's. Each slot lists the affixes it may roll; the implicit's
 stat is excluded at the draw (R-23.5). Every list holds at least four affixes, so an Ultimate item
 can always roll four distinct ones (the validator checks it).
 
-| Affix id | Display | Stat key | Slots |
-|---|---|---|---|
-| `fierce` | Fierce | `damagePct` | weapon, gloves |
-| `keen` | Keen | `critChance` | weapon, gloves, earring |
-| `cruel` | Cruel | `critMultiplier` | weapon, hat, necklace |
-| `hasty` | Hasty | `basicAttackSpeedPct` | weapon |
-| `heavy` | Heavy | `basicAttackDamagePct` | gloves |
-| `sweeping` | Sweeping | `areaDamagePct` | weapon, gloves, necklace |
-| `of_cinders` | of Cinders | `elementPct` (Fire) | weapon, earring, necklace |
-| `of_tides` | of Tides | `elementPct` (Water) | weapon, earring, necklace |
-| `of_storms` | of Storms | `elementPct` (Lightning) | weapon, earring, necklace |
-| `of_roots` | of Roots | `elementPct` (Earth) | weapon, earring, necklace |
-| `focused` | Focused | `skillCooldownPct` | hat |
-| `stout` | Stout | `maxHealthPct` | hat, top, robe, necklace |
-| `sturdy` | Sturdy | `maxHealthFlat` | pants |
-| `warded` | Warded | `damageReduction` | hat, top, robe, pants |
-| `mending` | Mending | `healthRegenPerSecond` | hat, top, robe, necklace |
-| `fleet` | Fleet | `dashRechargePct` | pants |
-| `elusive` | Elusive | `evadeChance` | top, robe, pants, earring |
-| `gleaning` | Gleaning | `pickupRadiusPct` | pants, earring |
+| Affix id | Display | zh-Hant | Stat key | Slots |
+|---|---|---|---|---|
+| `fierce` | Fierce | 兇猛 | `damagePct` | weapon, gloves |
+| `honed` | Honed | 精磨 | `critChance` | weapon, gloves, earring |
+| `cruel` | Cruel | 殘酷 | `critMultiplier` | weapon, hat, necklace |
+| `hasty` | Hasty | 急速 | `basicAttackSpeedPct` | weapon |
+| `heavy` | Heavy | 沉重 | `basicAttackDamagePct` | gloves |
+| `sweeping` | Sweeping | 橫掃 | `areaDamagePct` | weapon, gloves, necklace |
+| `of_cinders` | of Cinders | 餘燼之 | `elementPct` (Fire) | weapon, earring, necklace |
+| `of_tides` | of Tides | 潮汐之 | `elementPct` (Water) | weapon, earring, necklace |
+| `of_storms` | of Storms | 風暴之 | `elementPct` (Lightning) | weapon, earring, necklace |
+| `of_roots` | of Roots | 根脈之 | `elementPct` (Earth) | weapon, earring, necklace |
+| `focused` | Focused | 專注 | `skillCooldownPct` | hat |
+| `stout` | Stout | 健壯 | `maxHealthPct` | hat, top, robe, necklace |
+| `sturdy` | Sturdy | 堅實 | `maxHealthFlat` | pants |
+| `warded` | Warded | 守護 | `damageReduction` | hat, top, robe, pants |
+| `verdant` | Verdant | 回春 | `healthRegenPerSecond` | hat, top, robe, necklace |
+| `gusting` | Gusting | 疾風 | `dashRechargePct` | pants |
+| `elusive` | Elusive | 飄忽 | `evadeChance` | top, robe, pants, earring |
+| `gleaning` | Gleaning | 拾穗 | `pickupRadiusPct` | pants, earring |
 
 ## 5. Worked example
 
-An Epic `wildgrip_gloves` at `+3` with affixes `keen` (`q = 0.90`), `fierce` (`q = 1.00`) and
+An Epic `wildgrip_gloves` at `+3` with affixes `honed` (`q = 0.90`), `fierce` (`q = 1.00`) and
 `sweeping` (`q = 0.85`):
 
 - Budget: `GEAR_RARITY_BP[epic] × GEAR_SLOT_MULT[other] × (1 + GEAR_UPGRADE_BP_PCT × 3)`
   (R-23.4) = `15 × 1.0 × 1.24 = 18.6` BP.
 - Implicit: `GEAR_IMPLICIT_SHARE × 18.6 = 7.44` BP of `basicAttackSpeedPct`, `7.44 × 0.0075 = +5.6%`.
-- Each affix's share: `(18.6 − 7.44) / 3 = 3.72` BP. `keen`: `3.72 × 0.90 × 0.004 = +1.34%`
+- Each affix's share: `(18.6 − 7.44) / 3 = 3.72` BP. `honed`: `3.72 × 0.90 × 0.004 = +1.34%`
   crit chance; `fierce`: `3.72 × 1.00 × 0.01 = +3.7%` damage; `sweeping`:
   `3.72 × 0.85 × 0.012 = +3.8%` area damage.
 
 The same item at `+4` recomputes every line from the new budget; the rolls `q` never change.
 
-## 6. Upgrade and salvage totals
+## 6. Upgrade, reroll and salvage totals
 
-Totals to raise a fresh item to its maximum level, from R-23.6:
+Totals to raise a fresh item to its maximum level, from R-23.6 (gold is
+`15 × GEAR_RARITY_COST_MULT × Σ (L + 1)(L + 2) / 2`):
 
-| Rarity | Max level | Ember Shards | Aether Cores | Essence |
+| Rarity | Max level | Ember Shards | Aether Cores | Gold |
 |---|---|---|---|---|
-| Common | 4 | 24 | 0 | 200 |
-| Rare | 6 | 48 | 1 | 630 |
-| Epic | 8 | 80 | 6 | 1,440 |
-| Ultimate | 10 | 120 | 15 | 3,300 |
+| Common | 4 | 24 | 0 | 300 |
+| Rare | 6 | 48 | 1 | 1,260 |
+| Epic | 8 | 80 | 6 | 3,600 |
+| Ultimate | 10 | 120 | 15 | 9,900 |
 
-Salvage (R-23.7) returns the rarity's base materials plus half of what was spent on upgrades,
-rounded down per material. Equipped items cannot be salvaged.
+Per-level gold for an Ultimate: 45, 135, 270, 450, 675, 945, 1,260, 1,620, 2,025, 2,475. The quadratic
+price is the upgrade half of R-23.21's anti-inflation curve.
 
-## 7. Expected loot per run
+Affix rerolls (R-23.20) cost `150 × GEAR_RARITY_COST_MULT × 2^min(n, 4)` gold and 5 Ember Shards:
+an Ultimate's first reroll costs 450 gold, its fifth and every later one 7,200.
 
-A sanity check of R-23.9 on Normal, not a rule. A Classic victory holds ten round clears, the
-Guardian and the final boss: about `0.30 × 10 = 3` round items, `1 + 2` boss items and a few
-elite items, so six to eight items. Round shards are `Σ (2 + floor(r / 2))` for `r = 1…10` = 45,
-plus elite shards. Raising one Ultimate to `+10` therefore takes about three full runs of shards.
-A balance pass re-measures this with `tools/economy-report.mjs` once branch B4 lands (`15` §13).
+Salvage (R-23.7) returns the rarity's base materials, half of the materials spent on upgrades and a
+quarter of the gold spent on upgrades and rerolls, each rounded down. Equipped items cannot be
+salvaged.
+
+## 7. Expected loot and gold per run
+
+A sanity check of R-23.9 and R-23.18 on Normal, not a rule. A Classic victory holds ten round
+clears, the Guardian and the final boss:
+
+- **Items:** about `0.30 × 10 = 3` round items, `1 + 2` boss items and a few elite items, so six to
+  eight.
+- **Ember Shards:** round shards `Σ (2 + floor(r / 2))` for `r = 1…10` = 45, plus elite shards.
+- **Gold:** round gold `Σ (10 + 4r)` = 320; boss gold `60 + 150` = 210; elites about `10 × 8` = 80;
+  the Gilded Imp about `3 × 30` = 90; kill gold `kills × 0.20 × ~1.3`, about 260 at an assumed
+  1,000 kills. About 960 gold in all.
+
+So one Ultimate at `+10` takes about three runs of shards and about ten runs of gold, inside R-23.21's
+band. The kill count is an assumption: branch B4 measures it with `tools/economy-report.mjs` and,
+if the runs-to-max figure leaves `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`, retunes
+`GOLD_UPGRADE_BASE` alone (R-23.21).
 
 ## 8. Loot flow
 
-1. **Drop (sim).** At a round clear or a qualifying death, the loot system rolls R-23.9–R-23.11 from
-   `STREAM_GEAR` and spawns pickups (R-23.12). Each spawn emits `LootDropped` (`02` §8.2).
+1. **Drop (sim).** At a round clear or a qualifying death, the loot system rolls R-23.9–R-23.11 and
+   R-23.18 from `STREAM_GEAR` and spawns pickups (R-23.12, R-23.19; gold may merge into a live gold
+   pickup). Each spawn emits `LootDropped` (`02` §8.2).
 2. **Collect (sim).** A pickup inside the pickup radius is collected into `world.loot`
    (R-23.14) and emits `LootCollected`. Round clears and portal entry collect every live pickup.
 3. **Settle (services).** At `RUN_RESULTS` the settle transaction (R-18.8) appends the ledger's
-   items to the inventory with fresh `uid`s (`12` §16) and adds the materials, then applies
+   items to the inventory with fresh `uid`s (`12` §16), adds the materials and the gold, then applies
    R-23.8's overflow salvage. An unconverted guest run credits nothing (`12` §8.1.2).
-4. **Camp (ui → services).** The Armory equips, upgrades and salvages (`08` §16); each action is
+4. **Camp (ui → services).** The Armory equips, upgrades, rerolls and salvages (`08` §16); each action is
    one profile write (`12` §8).
 5. **Next run (app → sim).** The launch folds the class's equipped items into
    `RunConfig.buildEntries` and `RunConfig.weaponType` (R-22.8, R-23.15).

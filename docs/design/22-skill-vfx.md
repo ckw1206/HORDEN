@@ -1,0 +1,115 @@
+# 22 — Skill visual effects
+
+**Status:** designed for P4 (`15-roadmap.md` §13, branch B6), not built. The requirement is the
+owner's (`DECISIONS.md` D-474); the effect designs are owner-to-confirm.
+**Owner layer(s):** L4 `render` (`render/effects`), L6 `app/dev` (the gallery lab).
+**Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` §25 (every number and the colour
+language), `09-presentation.md` §6 (the effect registry, emitters, budget and overflow policy),
+§10.13 (the material library), `13-performance.md` §3 rows 9–10 and §9, `04` §15 (the skills).
+**Rule IDs owned:** none. Every number is in `01-core-rules.md` §25 and cited by ID.
+
+## 1. Purpose
+
+Every class skill looks like itself. Effects are simple — procedural meshes, decals and particles
+from the shared material library — but no two skills share one, and each element reads at a glance
+by colour and by motion (R-25.1, R-25.2). This document is the per-skill specification an
+implementer builds from.
+
+## 2. Data shape
+
+A skill's effect set is a record in the presentation effect registry (`09` §6.1–§6.2), keyed by
+`vfx_<skillId>`:
+
+```ts
+interface VfxSetDef {
+  id: `vfx_${string}`;            // vfx_<skillId>; R-25.1
+  skillId: string;                // an ability id or a dash-style id
+  shape: VfxShapeKey;             // §3; unique across all sets (R-25.1)
+  colour: VfxColourToken;         // R-25.2's token
+  cast?: EffectDef;               // 09 §6.1 shape; lifetimeS ≤ VFX_CAST_MAX_S (R-25.3)
+  travel?: EffectDef;             // lives with its projectile or movement
+  impact?: EffectDef;             // lifetimeS ≤ VFX_IMPACT_MAX_S
+  linger?: EffectDef & { lifetimeFrom: "sim" | "authored" };  // "sim" for zones and buffs (R-25.3)
+}
+```
+
+Event bindings extend `09` §6.4. For a skill with a set: `AbilityFired` plays `cast` and starts
+`travel` on the spawned projectile or movement; `DamageDealt` with that `abilityId` plays `impact`
+on the target (coalesced per R-25.4); a zone, buff or line plays `linger` for its sim lifetime. The
+generic `fx_<abilityId>_cast`, `fx_trail_<element>` and `fx_hit_<element>` bindings of `09` §6.4
+remain for damage with no skill set (enemy attacks, hazards, round-event stars). Status effects keep
+`fx_status_<kind>`.
+
+## 3. The effect table
+
+One row per skill; 32 sets. "—" is an empty phase. Durations are within R-25.3's bounds; "sim" means
+the linger lasts the zone's or buff's sim lifetime.
+
+| # | Skill | Class | Colour | Shape key | Cast | Travel | Impact | Linger |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `swiftshot` | Archer | physical | `needle` | bowstring glint, a thin white arc, 0.06 s | thin white streak with a short fading trail | four sparks and a chip of dust, 0.12 s | — |
+| 2 | `tide_lance` | Archer | water | `spear` | water ring at the bow, 0.12 s | elongated water spear trailing spiralling droplets | splash crown rising and falling, 0.25 s | — |
+| 3 | `umbral_darts` | Archer | shadow | `dart_fan` | three violet puffs in a fan, 0.10 s | three smoke-tailed darts that wobble | smoke implodes into the target, 0.20 s | — |
+| 4 | `rime_arrow` | Archer | water | `ice_crystal` | frost glint at the arrowhead, 0.08 s | arrow shedding falling ice flakes | hexagonal ice crystal bursts and shatters, 0.35 s | frost decal fading, 0.5 s |
+| 5 | `ember_arrow` | Archer | fire | `flame_arrow` | ember spark at the bow, 0.08 s | burning arrow with embers rising off its trail | flame puff, 0.30 s | scorch decal, 0.5 s |
+| 6 | `storm_arrow` | Archer | lightning | `fork` | crackle at the bow, 0.10 s | yellow arrow with a jittering arc; on each bounce a forked bolt from the hit point to the next target, one frame on, 0.08 s fade | star flash, 0.10 s | — |
+| 7 | `venom_arrow` | Archer | poison | `drip` | green drip from the bow, 0.10 s | arrow dripping green droplets that fall under gravity | bubbling splat, 0.35 s | small green puddle, 0.6 s |
+| 8 | `skyfall_volley` | Archer | physical | `arrow_rain` | five streaks shoot straight up from the player, 0.20 s | — | each tick, arrows fall as vertical streaks into the circle, dust puffs where they land | dashed white-gold ground ring at the zone radius, sim |
+| 9 | `quickening_gale` | Archer | wind | `orbit_ribbons` | spiral wind burst around the player, 0.25 s | — | — | two mint ribbons orbit the player and the bow leaves an afterimage on each shot, sim (the buff) |
+| 10 | `dash` (Archer) | Archer | wind | `afterimage` | dust kick at the start, 0.10 s | three fading silhouettes along the path | — | — |
+| 11 | `ember_mote` | Mage | fire | `ember_orb` | small orange orb pops from the hand, 0.08 s | slow homing orb with a curling flicker trail | tiny ember pop, 0.15 s | — |
+| 12 | `cinder_bolt` | Mage | fire | `smoke_bolt` | hand flare, 0.10 s | fast fire bolt with a dense grey smoke trail | fire burst with scattered embers, 0.30 s | — |
+| 13 | `frost_shard` | Mage | water | `spin_shard` | crystal grows at the hand, 0.15 s | spinning ice shard | shard shatters into fragments, 0.30 s | — |
+| 14 | `voltaic_arc` | Mage | lightning | `chain_beam` | hand spark, 0.08 s | jagged arc segments between chain targets, each lit one frame then fading 0.12 s, staggered | blue-white flash on each target, 0.10 s | — |
+| 15 | `flame_nova` | Mage | fire | `fire_ring` | flame drawn inward to the player, 0.20 s | fire ring expands along the ground to the radius, 0.30 s | flicker on each target, 0.15 s | heat-shimmer ring, 0.4 s |
+| 16 | `glacial_bloom` | Mage | water | `ice_flower` | blue glyph at the target point, 0.20 s | — | ice petals erupt in a flower pattern each tick | frosted circle with growing petals, sim |
+| 17 | `creeping_blight` | Mage | poison | `spore_tendril` | green mist puff, 0.10 s | wobbling spore orb | spore pop, 0.20 s | on each contagion spread, a green tendril from the dead enemy to each new target, 0.3 s |
+| 18 | `pyre_cataclysm` | Mage | fire | `fire_pillar` | fire pillar rises from the player with a warm screen tint, 0.25 s | — | ring of fire columns bursts outward, 0.40 s | scorched ground ring, 0.6 s |
+| 19 | `blink` | Mage | arcane | `implode_burst` | particles pulled into the start point, 0.10 s | a thin magenta line from start to end, 0.05 s | burst out at the destination, 0.15 s | — |
+| 20 | `cleave` | Warrior | physical | `crescent` | — | wide steel-white crescent sweeping the arc, 0.12 s | spark on each target, 0.10 s | — |
+| 21 | `bramble_sweep` | Warrior | earth | `vine_whip` | — | green-brown thorny vine whipping the arc, 0.15 s | burst of leaves and thorns, 0.20 s | — |
+| 22 | `stone_eruption` | Warrior | earth | `stone_spikes` | crack spreads under the target point, 0.15 s | — | stone spikes rise with a dust plume | rubble settling, 0.6 s |
+| 23 | `thornstorm_flurry` | Warrior | physical | `multi_crescent` | — | four short crescents, one per hit, alternating angle and each higher than the last, with thorn petals spiralling up | spark on each target per hit, 0.08 s | — |
+| 24 | `cleaving_wave` | Warrior | physical | `ground_crescent` | blade flash, 0.08 s | three translucent crescent blades sliding along the ground, scratching a line behind them | cross-shaped slash mark, 0.20 s | — |
+| 25 | `wheeling_blade` | Warrior | physical | `spin_disc` | — | spinning steel disc with a circular blur ring; a faint pull line to the player on the way back | ring of sparks, 0.15 s | — |
+| 26 | `thornline_eruption` | Warrior | earth | `line_spikes` | crack runs forward along the line, 0.15 s | — | thorn spikes burst up one by one along the line, each on its eruption's tick, with brown dust | spikes sink back, 0.4 s |
+| 27 | `sundering_arc` | Warrior | physical | `giant_cone` | the blade glows during wind-up, 0.25 s | a giant cone-shaped crescent tears a ground decal | heavy dust burst with stun stars on stunned targets, 0.40 s | fissure decal, 0.6 s |
+| 28 | `leap` | Warrior | earth | `shockwave` | dust launch ring, 0.12 s | motion trail behind the player's arc | landing shockwave ring at the slam radius with flying rocks, 0.30 s | cracked ground, 0.5 s |
+| 29 | `inferno_maelstrom` | Mage (evolution) | fire | `fire_vortex` | — | — | flicker on each target, 0.15 s | rotating flame vortex around the player, sim |
+| 30 | `deep_current` | Archer (evolution) | water | `water_current` | — | — | bubble pop on each target, 0.15 s | circling water currents with bubbles, sim |
+| 31 | `root_network` | Warrior (evolution) | earth | `root_web` | roots sprout from the target point, 0.20 s | — | root snap on each target, 0.15 s | root lines spreading across the ground, sim |
+| 32 | `umbral_tempest` | Archer (evolution) | shadow | `shadow_storm` | violet swirl, 0.15 s | swirling shadow orbs orbiting their flight path | smoke implosion, 0.25 s | — |
+
+Rows 29–32 belong to the class of each evolution's ingredient (R-21.1): `inferno_maelstrom` from
+`cinder_bolt`, `deep_current` from `tide_lance`, `root_network` from `bramble_sweep`, `umbral_tempest`
+from `umbral_darts` (`content/evolutions`).
+
+## 4. Building blocks
+
+Every effect is assembled from the few `09` §6.1 kinds — particles, afterimage, decal, trail, and an
+instanced mesh (crescents, spikes, discs, petals, crystals, rings) — tinted by R-25.2's tokens. The
+meshes are procedural (`09` §11.11) and reuse the material library (`09` §10.13). A new skill's set
+is one record plus one registry line; a new shape key is one entry in the shape union.
+
+## 5. Budget
+
+Per frame, skill effects stay within R-25.5's CPU and draw-call share. The worst case is the
+Warrior's `thornline_eruption` plus `stone_eruption` plus the leap landing at the `13` §10 stress
+load; branch B6 measures it with the P3 render counters (`README.md` commands table) and reports the
+skill-effect draw calls and CPU time against R-25.5.
+
+## 6. Tests
+
+- **Headless, registry (`tests/render/vfx/`).** Every skill a class can use (each class's basic
+  attack, pool, ultimate and dash style, and each pool ability's evolution) maps to exactly one set;
+  set ids are unique; shape keys are unique; every set has at least two phases; each set's colour
+  token matches its skill's element by R-25.2 (or is `wind` or `arcane` where the table says so);
+  every authored phase lifetime is within R-25.3; every zone or buff linger is `lifetimeFrom: "sim"`.
+  Each check is tested both ways: a duplicated shape, a missing set or an over-long cast must fail.
+- **Headless, pools.** The skill-effect pool's invariant test (allocate to capacity, release all,
+  zero live), and the per-set cap recycling the oldest.
+- **Browser (`@P4-vfx`).** A dev-surface gallery (`app/dev`) plays every set in isolation on a grid
+  and captures `artifacts/browser/P4-vfx-gallery.png`; the spec crops each cell at its impact time,
+  downsamples it to 8 × 8, and asserts no two cells are identical. Then one in-run screenshot per
+  class with every class skill granted through the dev surface: `P4-vfx-archer.png`,
+  `P4-vfx-mage.png`, `P4-vfx-warrior.png`.

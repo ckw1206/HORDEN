@@ -1712,7 +1712,7 @@ two signature steps:
 | `skyfall_volley` | `radiusAdd` +1.0 | `areaDurationAddS` +0.5 |
 | `glacial_bloom` | `radiusAdd` +1.0 | `statusChanceAdd` +0.10 |
 | `creeping_blight` | `projectileCountAdd` +1 | `attackIntervalMult` 0.85 |
-| `skyward_rend` | `multiHitTicksAdd` +1 | `angleDegAdd` +20 |
+| `thornstorm_flurry` | `multiHitTicksAdd` +1 | `angleDegAdd` +20 |
 | `cleaving_wave` | `piercingAdd` +2 | `projectileCountAdd` +2 |
 | `wheeling_blade` | `rangeAdd` +2 | `projectileCountAdd` +1 |
 | `thornline_eruption` | line +2 eruptions | `radiusAdd` +0.4 |
@@ -1720,6 +1720,59 @@ two signature steps:
 `storm_arrow` L3 and `thornline_eruption` L3 need two track fields that do not exist yet
 (`bounceCountAdd`, `lineCountAdd`); branch B3 appends them to the track shape (`11` §13). Ultimates
 have no track (§6).
+
+
+### 15.4 Names
+
+Every class-facing name, with its zh-Hant form (owner decision, D-473). Names follow the catalogue's
+existing style, a nature or element word joined to a concrete action or object (Cinder Bolt, Tide
+Lance, Bramble Sweep), and are original (`AGENTS.md` §5). Existing records keep their shipped names.
+
+| Kind | Id | Name | zh-Hant |
+|---|---|---|---|
+| Class | `archer` | Archer | 弓箭手 |
+| Class | `mage` | Mage | 法師 |
+| Class | `warrior` | Warrior | 戰士 |
+| Dash style | `dash` | Dash | 衝刺 |
+| Dash style | `blink` | Blink | 閃現 |
+| Dash style | `leap` | Leap Slam | 躍擊 |
+| Basic attack | `swiftshot` | Swiftshot | 迅矢 |
+| Basic attack | `ember_mote` | Ember Mote | 燼火微光 |
+| Basic attack | `cleave` | Cleave | 劈斬 |
+| Archer pool | `tide_lance` | Tide Lance | 潮汐之矛 |
+| Archer pool | `umbral_darts` | Umbral Darts | 暗影飛鏢 |
+| Archer pool | `rime_arrow` | Rime Arrow | 霜凝箭 |
+| Archer pool | `ember_arrow` | Cinderfletch Arrow | 燼羽箭 |
+| Archer pool | `storm_arrow` | Stormfletch Arrow | 雷羽箭 |
+| Archer pool | `venom_arrow` | Blightfletch Arrow | 枯羽箭 |
+| Archer pool | `skyfall_volley` | Skyfall Volley | 天墜箭雨 |
+| Archer passive | `windstep` | Windstep | 踏風 |
+| Archer ultimate | `quickening_gale` | Quickening Gale | 迅流疾風 |
+| Mage pool | `cinder_bolt` | Cinder Bolt | 餘燼飛彈 |
+| Mage pool | `frost_shard` | Frost Shard | 冰霜碎片 |
+| Mage pool | `voltaic_arc` | Voltaic Arc | 伏特電弧 |
+| Mage pool | `flame_nova` | Flame Nova | 烈焰新星 |
+| Mage pool | `glacial_bloom` | Glacial Bloom | 冰川綻放 |
+| Mage pool | `creeping_blight` | Creeping Blight | 蔓延枯萎 |
+| Mage ultimate | `pyre_cataclysm` | Pyre Cataclysm | 焚天浩劫 |
+| Warrior pool | `bramble_sweep` | Bramble Sweep | 荊棘橫掃 |
+| Warrior pool | `stone_eruption` | Stone Eruption | 岩石爆發 |
+| Warrior pool | `thornstorm_flurry` | Thornstorm Flurry | 棘嵐連斬 |
+| Warrior pool | `cleaving_wave` | Cleaving Wave | 劈浪劍氣 |
+| Warrior pool | `wheeling_blade` | Wheeling Blade | 迴旋刃 |
+| Warrior pool | `thornline_eruption` | Thornline Eruption | 荊線地刺 |
+| Warrior ultimate | `sundering_arc` | Sundering Arc | 裂地弧斬 |
+
+Class role lines (`ClassDef.roleLine`, shown under the creature name on Camp, `08` §16.4):
+
+| Class | Role line | zh-Hant |
+|---|---|---|
+| Archer | Swift and precise: fastest feet, fastest shots. | 迅捷精準：腳步最快，出手最快。 |
+| Mage | Fragile, slow to cast, unmatched over an area. | 脆弱、施法緩慢，範圍傷害無人能及。 |
+| Warrior | Toughest hide, heaviest blows, slowest stride. | 最堅韌、出手最重、步伐最慢。 |
+
+Names checked against the shipped catalogue so none repeats an existing upgrade, ability or enemy
+name. Tree names are `21` §3; gear, affix, rarity and material names are `20` §2 and §4.
 
 ---
 

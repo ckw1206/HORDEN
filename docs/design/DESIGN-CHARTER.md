@@ -36,6 +36,7 @@ project-specific engineering rules they apply are §6 below; current project sta
 | `19-client-security.md` | Client threat model, browser policy, dependency pinning | client security |
 | `20-equipment.md` | Gear slots, base items, affixes, materials, upgrades, loot flow (P4) | equipment |
 | `21-skill-tree.md` | The per-class skill tree: graph, branches, cost, respec, run-start fold (P4) | skill tree |
+| `22-skill-vfx.md` | Per-skill visual effects: effect sets, colour language use, tests (P4) | skill effects |
 | `DECISIONS.md` | Decisions taken, one entry each, with context and reasoning | decision log |
 | `RESEARCH-browser-platform-facts.md` | Researched browser and platform facts, with sources | reference |
 
@@ -207,7 +208,7 @@ built), not numbers.
   service under compose) is designed post-MVP only (`17`) and not built.
 - **i18n layer:** the owner chose to design it; it has no owning document yet (Q-10).
 - **Look and the round loop** (P1.5): real models in an original bright anime-inspired fantasy-MMO style, demons that grow in number and strength each round, a random event with a reward or buff each round, and a pick-one reward after each round (`09` §10.7–§11.11, `16` §12, `01` §19, `15` §12; `DECISIONS.md` D-30–D-33). The owner left the design calls to the coordinator, overriding the init brief's scope ceiling for these items only.
-- **Classes, gear and a skill tree** (P4, designed, not built): the three creatures re-roled as Archer, Mage and Warrior with fixed stat orderings and class kits; a per-class meta skill tree bought with Essence; persistent gear and upgrade materials dropped in runs; damage numbers with distinct crits; readable ground drops (`01` §20–§24, `20`, `21`, `15` §13; `DECISIONS.md` D-460). The owner expanded the init brief's scope ceiling for these items only.
+- **Classes, gear and a skill tree** (P4, designed, not built): the three creatures re-roled as Archer, Mage and Warrior with fixed stat orderings and class kits; a per-class meta skill tree bought with Essence; persistent gear and upgrade materials dropped in runs; gold, a second currency spent on gear; damage numbers with distinct crits; readable ground drops; an original name (with zh-Hant) for every class skill, tree node, rarity and affix; its own visual effect for every class skill (`01` §20–§25, `20`, `21`, `22`, `15` §13; `DECISIONS.md` D-460, D-472–D-474). The owner expanded the init brief's scope ceiling for these items only.
 - **Research before deciding** (`AGENTS.md` §10); **push at milestone completion** (§6.6).
 
 **Not requested, so not built:** monetisation or stores, an accounts backend in the MVP, gamepad,

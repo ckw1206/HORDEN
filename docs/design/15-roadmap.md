@@ -613,30 +613,34 @@ interface layer only and adds no milestone rule.
 ## 13. P4 — Classes, gear and the skill tree (owner-requested)
 
 **Status:** designed, not started. The design is `01` §20–§24, `20-equipment.md`,
-`21-skill-tree.md`, and the P4 sections of `02` (§8.2), `03` §16, `04` §15, `05` §20, `08` §16,
+`21-skill-tree.md`, `22-skill-vfx.md`, and the P4 sections of `02` (§8.2), `03` §16, `04` §15, `05` §20, `08` §16,
 `09` §15, `10` §13, `11` §13 and `12` §16. Every value is owner-to-confirm (`DECISIONS.md`
-D-460–D-471). P4 starts after the branches in flight when it was designed have landed on `dev`
+D-460–D-474). P4 starts after the branches in flight when it was designed have landed on `dev`
 (owner decision (d)).
 
 **Goal.** The three creatures play as Archer, Mage and Warrior with the owner's six stat orderings
 and their own kits; runs drop gear and materials that persist and are equipped and upgraded at
 camp; each class has a skill tree bought with Essence; damage numbers show crits plainly and
-ground drops read at a glance.
+ground drops read at a glance; gold is a second currency spent on gear; every class skill has its
+own visual effect.
 
 ### 13.1 Branches, order and write scopes
 
-Five branches. B1 may run beside B2 and B3; B2 → B3 → B4 → B5 run in order, because each of them
-moves the golden replay hash (`14` §6) and the fixtures cannot have two writers. Write scopes are
+Six branches. B1 may run beside B2 and B3; B2 → B3 → B4 → B5 run in order, because each of them
+moves the golden replay hash (`14` §6) and the fixtures cannot have two writers. B6 runs after B1
+and B3 (it needs every skill and shares `13` §5.5 with B1) and beside B4 and B5: it moves no hash and its write scope is disjoint from
+theirs. Write scopes are
 disjoint between any two branches that may run at the same time. Every branch also amends the
 design docs its change makes untrue (`AGENTS.md` §5) and moves its P4 sections from "designed" to
 the built state.
 
 | Branch | Runs | Write scope | Rule IDs |
 |---|---|---|---|
-| **B1** `feat/combat-feedback` | any time; beside B2, B3 | `src/render/feedback/**` (new), the orb actor under `src/render/scene/**`, the `EssenceBanked` emission in the sim reward step and the orb `value` snapshot lane (`02` §9.1), `src/core/events` (two appended fields), `tests/render/feedback/**`, `tests/browser/p4-feedback.spec.ts`, docs `09`, `13` §5.5 (the mote pool row) | R-24.1–R-24.6, R-24.7's XP, Essence and number rows |
+| **B1** `feat/combat-feedback` | any time; beside B2, B3 | `src/render/feedback/**` (new), the orb actor under `src/render/scene/**`, the `EssenceBanked` emission in the sim reward step and the orb `value` snapshot lane (`02` §9.1), `src/core/events` (two appended fields), `tests/render/feedback/**`, `tests/browser/p4-feedback.spec.ts`, docs `09`, `13` §5.5 (the wisp pool row) | R-24.1–R-24.6, R-24.7's XP, Essence and number rows |
 | **B2** `feat/classes` | first | `src/content/classes/**` (new), `src/content/creatures/**`, the five records `swiftshot`, `ember_mote`, `cleave`, `quickening_gale`, `sundering_arc` in `src/content/abilities/**`, `src/content/keys/index.ts` (appends), `classIds` on `src/content/upgrades/**` plus `windstep`, `src/sim/player/**` (dash styles), the evasion stage and the new pool keys in `src/sim/combat/**`, `self_buff` in `src/sim/abilities/behaviors/**`, class props under `src/render/models/**`, `tests/fixtures/replays/**`, matching tests, docs `16` (hand anchors) | R-20.1–R-20.8, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13 |
 | **B3** `feat/class-kits` | after B2 | the remaining R-21.11 records in `src/content/abilities/**`, `ground_line` and `returning` factories and registry lines, bounce in the projectile hit step, contagion in the status on-death step, `src/content/keys/index.ts` (appends), `tests/fixtures/replays/**`, matching tests | R-21.1, R-21.6–R-21.8, R-21.10, R-21.11 |
-| **B4** `feat/gear-loot` | after B3 | `src/content/gear/**`, `src/sim/loot/**`, `src/sim/build/**` (gear fold and clamp), `STREAM_GEAR` in the stream table, `src/services/save/**` (D9, `1.1 → 1.2`, settle credit), `src/app/run/**` (the fold call), `src/ui/hub/armory/**`, the results Loot panel, loot pickup actors under `src/render/scene/**`, `tests/fixtures/replays/**`, matching tests | R-22.5, R-22.8, R-23.1–R-23.16, R-24.7's drop rows |
+| **B4** `feat/gear-loot` | after B3 | `src/content/gear/**`, `src/sim/loot/**`, `src/sim/build/**` (gear fold and clamp), `STREAM_GEAR` in the stream table, `src/services/save/**` (D1 `goldBalance`, D9, `1.1 → 1.2`, settle credit), `src/app/run/**` (the fold call), `src/ui/hub/armory/**`, the gold chip and run-gold counter, the results Loot panel, loot pickup actors under `src/render/scene/**`, `tests/fixtures/replays/**`, matching tests | R-22.5, R-22.8, R-23.1–R-23.22, R-24.7's drop and gold rows, R-24.9, R-24.10 |
+| **B6** `feat/skill-vfx` | after B1 and B3; beside B4, B5 | `src/render/effects/**` (the skill effect sets, shape union, pool), the gallery lab under `src/app/dev/**`, `tests/render/vfx/**`, `tests/browser/p4-vfx.spec.ts`, docs `09` §6.4, `13` §5.5 (the skill-effect pool row), `22` | R-25.1–R-25.7 |
 | **B5** `feat/skill-tree` | after B4 | `src/content/skill-trees/**`, `src/sim/build/**` (tree fold, keystone registry and effects), `src/services/save/**` (D10, `1.2 → 1.3`), `src/app/run/**` (tree inputs), `src/ui/hub/tree/**`, `tests/fixtures/replays/**`, matching tests | R-22.1–R-22.9 |
 
 ### 13.2 What proves each branch
@@ -645,7 +649,7 @@ Every branch runs `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` and
 `pnpm run test:determinism`, each exiting 0, and classifies any red against `dev` by test name
 (`AGENTS.md` §6). Beyond that:
 
-- **B1.** Pool invariant tests for the damage-number and mote pools (allocate, release all, zero
+- **B1.** Pool invariant tests for the damage-number and Essence-wisp pools (allocate, release all, zero
   live). A unit test that a crit and a normal hit of the same amount yield different scale, colour
   and glyph sets, and that deleting the crit branch fails it. A unit test of R-24.4's format at
   999, 1,000 and 1,000,000. A test that the R-16.5 hash of the golden tape is unchanged (the branch
@@ -671,8 +675,13 @@ Every branch runs `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` and
   and that overflow is salvaged by R-23.8's order. Every round clear draws from `STREAM_GEAR`, so
   every run's hash moves: the golden fixtures are re-recorded on the pinned engine with the reason
   recorded (`14` §6). `@P4-gear`: play to a round clear, collect a drop, reach
-  results, equip it in the Armory, upgrade it once, reload, and assert it persisted and that the
-  next run's derived stat moved; artifacts `P4-armory.png`, `P4-drops.png`, `P4-saved-gear.json`.
+  results, equip it in the Armory, upgrade it once with gold, reroll one affix, reload, and assert the item, the reroll
+  and the gold balance persisted and that the next run's derived stat moved; assert the HUD run-gold
+  counter and the camp gold chip agree with the settle; artifacts `P4-armory.png`, `P4-drops.png`, `P4-saved-gear.json`.
+- **B6.** `22-skill-vfx.md` §6: the registry tests (every skill has one set, shape keys unique, colour
+  matches element, timing bounds, zone lingers read the sim) each tested both ways, the pool invariant
+  test, and `@P4-vfx` with its gallery distinctness check and one screenshot per class; the P3 render
+  counters re-run with the skill-effect draw calls and CPU time reported against R-25.5.
 - **B5.** Migration step test `1.2 → 1.3`; tree validator tests (connected, keystone depth,
   budgets) green and red; cost and respec arithmetic against R-22.3 and R-22.4; the R-22.8 clamp
   binds at its bounds; keystone effects each fail when deleted. `@P4-tree`: allocate three nodes,
@@ -680,7 +689,8 @@ Every branch runs `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` and
   `P4-tree.png`, `P4-saved-tree.json`.
 
 **Status words.** Per `DESIGN-CHARTER.md` §6.5, per branch. P4 as a whole is complete only when all
-five branches have landed with their browser evidence and the owner has confirmed D-460–D-471.
+six branches have landed with their browser evidence and the owner has confirmed the owner-to-confirm
+entries among D-460–D-474.
 
 **Non-goals.** A fourth class or creature; trading, a shop, crafting beyond upgrade and salvage;
 item sets or uniques; gem sockets; gear on enemies; any server or account work; audio.

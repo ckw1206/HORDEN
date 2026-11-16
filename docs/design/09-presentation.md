@@ -1092,14 +1092,16 @@ crit style. Implementation shape:
 - **Off switch and motion**: the `08` §12 damage-number toggle hides all of them; reduced motion
   replaces the rise and the crit pop with a fade at a fixed height.
 
-### 15.2 XP orbs and Essence motes
+### 15.2 XP orbs, Essence wisps and gold
 
 - **XP orbs** pick one of three looks by value at spawn (R-24.5): size and colour change together,
   one instanced mesh per tier. The render reads the orb's value from the snapshot (`02` §9.1 gains
   an orb `value` lane in branch B1).
-- **Essence motes** (R-24.6) spawn on `EssenceBanked` events that carry a position (`02` §8.2), fly
+- **Essence wisps** (R-24.6) spawn on `EssenceBanked` events that carry a position (`02` §8.2), fly
   to the player's interpolated position on an arc, and vanish. They are a pooled effect of capacity
-  `ESSENCE_MOTE_LIVE_MAX`, dropped-newest at the cap, with their own pool invariant test.
+  `ESSENCE_WISP_LIVE_MAX`, dropped-newest at the cap, with their own pool invariant test.
+- **Gold pickups** (R-24.9) render from the snapshot like loot, in three instanced sets (coin, pouch,
+  heap) in the gold colours; a `GoldMerged` event swaps a pickup's set when its tier changes. No beam.
 
 ### 15.3 Loot pickups
 
@@ -1116,7 +1118,13 @@ Loot pickups (R-23.12) render from the snapshot like orbs, in instanced sets per
 tokens join §10.8's palette under the names of R-24.7. Beam height, pulse and silhouette carry the
 tier without colour (`08` §12).
 
-### 15.4 Class models
+### 15.4 Skill effects
+
+Every class skill has its own effect set (R-25.1–R-25.7). The per-skill specification, the data shape,
+the event bindings that extend §6.4 and the tests are `22-skill-vfx.md`; this document's §6 registry,
+emitters and overflow policy apply to them unchanged.
+
+### 15.5 Class models
 
 The three creatures keep their models (owner decision (a)). Class identity is shown by the
 creature's held prop, attached at a hand anchor that branch B2 adds to each creature's spec in `16-object-specs.md`: a bow for the Archer, a staff

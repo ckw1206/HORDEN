@@ -1369,38 +1369,43 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 
 **Status:** designed for P4 (`15-roadmap.md` §13), not built. Numbers are `01` §20–§23's.
 
-### 20.1 The two new durable things
+### 20.1 The three new durable things
 
-The owner added two durable progressions (D-460): the per-class skill tree (`21-skill-tree.md`) and
-the gear inventory with its materials (`20-equipment.md`). Both are **account-durable** (§1.1),
+The owner added three durable things (D-460, D-472): the per-class skill tree (`21-skill-tree.md`),
+the gear inventory with its materials (`20-equipment.md`), and the gold balance (R-23.17). All three
+are **account-durable** (§1.1),
 in the profile record (`12` §16), not in the per-character tier (§16): the inventory is shared by
-every class, and a tree is keyed by class inside one account-wide domain. Neither is run state:
-a run reads them once, frozen, at launch (R-22.8, R-23.15), and credits loot once, at settle
-(R-23.14).
+every class, a tree is keyed by class inside one account-wide domain, and gold sits beside Essence
+in D1. None is run state: a run reads the tree and the equipped gear once, frozen, at launch (R-22.8,
+R-23.15), never reads the gold balance, and credits loot and gold once, at settle (R-23.14).
 
-### 20.2 Currency: "gold" is Essence
+### 20.2 Currencies: Essence and gold
 
-The owner's word "gold" names Essence. No second currency is added (D-463). Essence already pays
-for every durable purchase, is earned by every kill and every mode, and has one ledger, one balance
-chip and one settle path (§7, §8). A second soft currency would split those, and each sink would
-need its own balance, its own save field and its own exchange story. The sinks after P4:
+Gold is a second persistent currency, separate from Essence (owner decision, D-472; R-23.17). The two
+never convert into each other, and each has its own sinks:
 
-| Sink | Spends | Rule |
-|---|---|---|
-| Laboratory (§9) | Essence | R-15.5 |
-| Skill tree | Essence | R-22.3 |
-| Gear upgrade | Essence, Ember Shards, Aether Cores | R-23.6 |
+| Currency | Earned from | Spent on | Rule |
+|---|---|---|---|
+| Essence | kills, bosses, regions, run completion, Survival score, events (§7) | the laboratory (§9); skill-tree nodes | R-15.3–R-15.5, R-22.3 |
+| Gold | gold pickups: kills, elites, bosses, the Gilded Imp, round clears; salvage refunds | gear upgrades; affix rerolls | R-23.6, R-23.17–R-23.20 |
 
-Materials are not a currency: they are counts in the inventory domain, earned only from loot and
-salvage and spent only on upgrades. What the player sees as "gold on the ground" is the Essence mote
-(R-24.6): the picture of an award banked at the kill (R-9.3), which cannot be missed.
+Essence stays banked at the kill (R-9.3) and is shown on the way in as the Essence wisp (R-24.6),
+which never touches the ground. Gold is a real pickup (R-23.19) collected like loot, so gold left on
+the ground at death is lost; round clears and portals collect it. The skill tree stays on Essence:
+the tree, like the laboratory, is account power bought from overall play, while gold is the gear
+economy's currency, and splitting them keeps each sink's price tunable on its own (D-472). Ember
+Shards and Aether Cores are materials, not currencies: counts in the inventory domain spent only on
+upgrades and rerolls.
+
+Anti-inflation is R-23.21: linear income with no build multiplier, prices quadratic in upgrade level
+and doubling per reroll, and a capped balance.
 
 ### 20.3 The settle
 
-The settle transaction (§8.3, R-18.8) gains one step: append the run's loot ledger to the inventory
-and add its materials (R-23.14), then apply R-23.8's overflow salvage. The step runs in the same
+The settle transaction (§8.3, R-18.8) gains one step: append the run's loot ledger to the inventory,
+add its materials and add its gold to `goldBalance` (R-23.14, R-23.17), then apply R-23.8's overflow salvage. The step runs in the same
 transaction as the Essence credit, so a run's Essence and loot land together or not at all.
-`RunResult` (§6) gains `lootCollected` (items and material counts) and `lootSalvaged` (the overflow,
+`RunResult` (§6) gains `lootCollected` (items, material counts and gold) and `lootSalvaged` (the overflow,
 for the results screen, `08` §16.4). Guest runs follow §8.1.2 of `12` unchanged: the loot is an
 account-lane credit.
 

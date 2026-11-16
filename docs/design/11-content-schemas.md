@@ -2158,7 +2158,7 @@ records are their definition sites.
 interface ClassDef {
   id: "archer" | "mage" | "warrior";           // closed set, declared in content/keys
   displayName: string; nameZhHant?: string;
-  roleLine: string; roleLineZhHant?: string;    // camp creature panel (08 §16.4)
+  roleLine: string; roleLineZhHant?: string;    // camp creature panel (08 §16.4); text in 04 §15.4
   healthMult: number; moveSpeedMult: number;    // R-20.2
   statModifiers: readonly StatModifier[];       // R-20.2's pct rows; negative allowed here only
   basicAttackId: AbilityDefId;                  // R-20.6
@@ -2195,6 +2195,10 @@ interface AffixDef { id: string; display: string; displayZhHant?: string; stat: 
   element?: Element; slots: readonly GearSlot[]; }
 interface MaterialDef { id: "ember_shard" | "aether_core"; displayName: string; nameZhHant?: string; }
 ```
+
+Every display name and zh-Hant name is fixed by `04` §15.4 (classes, dash styles, skills), `21` §3
+(tree) and `20` §2 and §4 (gear). Skill effect sets are presentation records, not content: their
+shape is `22-skill-vfx.md` §2.
 
 `UpgradeStatKey` (`content/keys`) appends `basicAttackDamagePct`, `basicAttackSpeedPct`,
 `skillCooldownPct`, `areaDamagePct` and `evadeChance` (R-20.4). `DeliveryKind` appends

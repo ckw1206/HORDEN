@@ -1293,12 +1293,13 @@ data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGEN
 | Paper doll | the class's slots (R-23.1): seven, or six for the Mage | select a slot | inventory domain |
 | Inventory grid | unequipped items, filterable by slot and rarity, sorted by rarity then drop order; count `n / INVENTORY_CAPACITY` | select an item | inventory domain |
 | Item card | name in rarity colour (R-24.7), slot, class, weapon type, `+level`, the implicit and each affix with its current value, and the next level's values greyed | — | R-23.4 |
-| Actions | **Equip** / **Unequip**; **Upgrade** with its full cost (R-23.6); **Salvage** with its yield (R-23.7) | each one profile write | `12` §16 |
-| Materials bar | Ember Shards, Aether Cores, Essence | read-only | inventory domain, D1 |
+| Actions | **Equip** / **Unequip**; **Upgrade** with its full cost in gold and materials (R-23.6); **Reroll** on a selected affix with its cost (R-23.20); **Salvage** with its yield (R-23.7) | each one profile write | `12` §16 |
+| Materials bar | Gold, Ember Shards, Aether Cores | read-only | D1 `goldBalance`, inventory domain |
 
 States: **Upgrade** is disabled with the shortfall named ("Need 4 more Ember Shards") when a cost is
 not met, and reads "Max level" at R-23.6's cap. **Salvage** is disabled for an equipped item and
-asks for confirmation for Epic and Ultimate items. An item of another class can be inspected but
+asks for confirmation for Epic and Ultimate items. **Reroll** names the affix it replaces, shows the
+cost of the next reroll on that item, and reveals the result in place; there is no undo. An item of another class can be inspected but
 not equipped ("Warrior only").
 
 ### 16.3 Skill Tree
@@ -1316,11 +1317,16 @@ Allocation states: **Allocate** is disabled with the reason ("Not connected", "N
 
 ### 16.4 HUD, results and camp read-outs
 
+- **Top bar (§4.1).** A gold chip sits beside the Essence chip on every hub tab: coin icon, `goldBalance`
+  with thousands separators, gold colour (R-24.7). Essence keeps its chip and its place.
 - **Camp creature panel (§5.1)** shows the class name and its role line under the creature name.
-- **HUD.** Unchanged except that dash charges show the class's dash style icon. Loot collection
+- **HUD.** Dash charges show the class's dash style icon. A run-gold counter (coin icon, gold collected
+  this run, from the projection's loot ledger) sits beside the run-Essence counter and ticks up on
+  `LootCollected` of kind `gold`. Loot collection
   shows a screen-space toast (§9.3): rarity colour, item name, slot; materials collapse into one
   "+n Ember Shards" toast per round.
-- **Results (§8.3)** gain a **Loot** panel: items collected (rarity-coloured), material counts, and
+- **Results (§8.3)** gain a **Loot** panel: gold collected, items collected (rarity-coloured), material counts, any
+  gold discarded at `GOLD_BALANCE_MAX` (R-23.17), and
   any overflow salvage (R-23.8) listed as "Inventory full — salvaged into …". On an unconverted
   guest run the panel carries the existing unbanked notice (§2.5).
 - **Settings (§11).** No new setting: damage numbers keep their existing toggle (§12); crit and
