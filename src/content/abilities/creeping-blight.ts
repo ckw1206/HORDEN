@@ -1,0 +1,96 @@
+/**
+ * `creeping_blight` — class-pool ability of the Mage (`R-21.1`, `R-21.11`).
+ * Earth · projectile · interval.
+ */
+
+import type { AbilityDef } from "./types";
+import { ABILITY_LEVEL_MAX } from "./constants";
+
+export const creepingBlight: AbilityDef = {
+  id: "creeping_blight" as AbilityDef["id"],
+  name: "Creeping Blight",
+  description:
+    "A homing spore that poisons its mark; the poison leaps to nearby foes when the mark dies.",
+  nameZhHant: "蔓延枯萎",
+  descriptionZhHant: "追蹤的孢子使目標中毒；目標死亡時毒素會蔓延到附近的敵人。",
+  iconId: "ico_creeping_blight",
+  element: "Earth",
+  category: "projectile",
+  synergyTags: ["element:earth", "dot"],
+  rarity: "Rare",
+
+  trigger: "interval",
+  attackIntervalS: 1.8,
+  castTimeS: 0,
+  charges: 1,
+
+  targetStrategy: "nearest",
+  targetFilter: "enemy",
+  range: 15,
+  requireLineOfSight: false,
+  aimInherit: false,
+
+  shape: "point",
+  radiusM: 0,
+  angleDeg: 45,
+  areaDurationS: 0,
+  areaTickIntervalS: 0.5,
+
+  deliveryKind: "projectile",
+  motion: "homing",
+  homingTurnRateRadPerS: 3.5,
+  ballistic: false,
+  projectileSpeed: 14,
+  lifetimeS: 3.0,
+
+  baseDamage: 8,
+  critEligible: true,
+  critChanceBonus: 0,
+  critMultOverride: null,
+  damageScalingPerLevel: [1, 1.2, 1.2, 1.2, 1.62],
+
+  statusApplications: [{ kind: "Poison", chance: 1.0, contagion: true }],
+  multiHitTicks: 1,
+  multiHitIntervalS: 0,
+  piercing: 0,
+  projectileCount: 1,
+  spreadJitterDeg: 2,
+  bounceCount: 0,
+  knockback: 0,
+  stunChance: 0,
+  chainCount: 0,
+  chainRangeM: 0,
+
+  summon: null,
+
+  levelDescriptions: [],
+  upgradeTrack: [
+    {
+      level: 2,
+      baseDamageMult: 1.2,
+      effectText: "Creeping Blight damage +20%.",
+      effectTextZhHant: "蔓延枯萎傷害 +20%。",
+    },
+    {
+      level: 3,
+      projectileCountAdd: 1,
+      effectText: "Looses one more spore.",
+      effectTextZhHant: "多射出一顆孢子。",
+    },
+    {
+      level: 4,
+      attackIntervalMult: 0.85,
+      effectText: "Casts 15% faster.",
+      effectTextZhHant: "施放速度加快 15%。",
+    },
+    {
+      level: 5,
+      baseDamageMult: 1.35,
+      effectText: "Creeping Blight damage +35%.",
+      effectTextZhHant: "蔓延枯萎傷害 +35%。",
+    },
+  ],
+  levelMax: ABILITY_LEVEL_MAX,
+  evolutionIngredientOf: [],
+  isUltimate: false,
+};

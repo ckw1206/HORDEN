@@ -760,7 +760,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 
 ## 16. Classes in the damage pipeline (P4)
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built. Numbers are `01` §20–§22's.
+**Status:** designed for P4 (`15-roadmap.md` §13). Built in branch B3: §16.4 (bounce, returning, contagion). The rest is not built. Numbers are `01` §20–§22's.
 
 ### 16.1 New stat keys and where they sit
 
@@ -798,13 +798,15 @@ R-7.5 windows.
 ### 16.4 Bounce, returning and contagion in the projectile and status models
 
 - **Bounce** (R-21.6) extends §7's hit step: where a projectile would despawn on a unit hit and
-  `bounceCount` remains, it retargets through the targeting service's `nearest` query (§5),
-  excluding its own hit set.
+  `bounceCount` remains, it retargets to the nearest living unit not in its own hit set, found
+  through the projectile system's spatial-hash query (the targeting service's strategies resolve
+  per ability slot, so none serves a projectile in flight).
 - **Returning** (R-21.7) is a new motion factory in §7's family; the one-time hit-set clear at the
   turn is the only exception to R-18.1's once-per-instance rule, and it is scoped to that motion.
 - **Contagion** (R-21.10) is an on-death effect of a status instance: §11's trigger ordering puts it
-  in step 4 (defender on-death effects), queued to the next tick like every damage-bearing
-  follow-up (R-18.6).
+  in step 4 (defender on-death effects), one tick after the death like every follow-up (R-18.6).
+  It runs at the start of `DamageSystem`, from the corpse's status container; no pending list holds
+  it between ticks.
 
 ---
 

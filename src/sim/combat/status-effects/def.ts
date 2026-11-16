@@ -52,6 +52,8 @@ export interface StatusInstance {
   nextTickAt: number;
   /** Slow magnitude (`R-8.3`/`R-8.8`); `0` for every non-Slow kind. */
   magnitude: number;
+  /** `R-21.10`: the instance spreads to nearby enemies when its bearer dies. */
+  contagion: boolean;
 }
 
 /**

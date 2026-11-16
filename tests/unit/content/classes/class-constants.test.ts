@@ -115,10 +115,32 @@ describe("R-21.1 kit composition", () => {
       .flatMap((e) => (e.kind === "grantAbility" ? [e.abilityId as string] : []))
       .sort();
 
-  it("R-21.1: each class's pool of existing records, ultimate, dash style and basic attack", () => {
-    expect(poolOf("archer")).toEqual(["tide_lance", "umbral_darts"]);
-    expect(poolOf("mage")).toEqual(["cinder_bolt", "flame_nova", "frost_shard", "voltaic_arc"]);
-    expect(poolOf("warrior")).toEqual(["bramble_sweep", "stone_eruption"]);
+  it("R-21.1: each class's pool, ultimate, dash style and basic attack", () => {
+    expect(poolOf("archer")).toEqual([
+      "ember_arrow",
+      "rime_arrow",
+      "skyfall_volley",
+      "storm_arrow",
+      "tide_lance",
+      "umbral_darts",
+      "venom_arrow",
+    ]);
+    expect(poolOf("mage")).toEqual([
+      "cinder_bolt",
+      "creeping_blight",
+      "flame_nova",
+      "frost_shard",
+      "glacial_bloom",
+      "voltaic_arc",
+    ]);
+    expect(poolOf("warrior")).toEqual([
+      "bramble_sweep",
+      "cleaving_wave",
+      "stone_eruption",
+      "thornline_eruption",
+      "thornstorm_flurry",
+      "wheeling_blade",
+    ]);
     const kit = Object.fromEntries(
       CHARACTER_DEFS.map((c) => [c.classId, [c.startingAbilityId, c.ultimateId]]),
     );

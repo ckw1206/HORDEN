@@ -2118,7 +2118,8 @@ classId: ClassDef["id"];                        // R-20.1; startingAbilityId mus
 lineCount?: number; lineSpacingM?: number; lineStepS?: number;   // ground_line, R-21.8
 buffEntries?: readonly StatModifier[]; buffDurationS?: number;   // self_buff, R-21.9
 // StatusApplication gains: contagion?: boolean                  // R-21.10
-// UpgradeTrackEntry gains: bounceCountAdd?: number; lineCountAdd?: number   (04 §15.3)
+// UpgradeTrackEntry gains: bounceCountAdd?: number; lineCountAdd?: number   (04 §15.3; built in B3,
+//   with `ground_line` in DeliveryKind, `returning` in BehaviorKey and `returning` in ProjectileMotion)
 
 // UpgradeDef (§5.x) gains:
 classIds?: readonly ClassDef["id"][];           // R-21.12

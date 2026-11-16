@@ -14,6 +14,7 @@ import type { DeliveryKind } from "@/content/keys";
 import { aoeBurstBehaviorFactory } from "./aoe-burst";
 import { auraBehaviorFactory } from "./aura";
 import { chainBehaviorFactory } from "./chain";
+import { groundLineBehaviorFactory } from "./ground-line";
 import { groundZoneBehaviorFactory } from "./ground-zone";
 import { meleeArcBehaviorFactory } from "./melee-arc";
 import { projectileBehaviorFactory } from "./projectile";
@@ -31,6 +32,7 @@ export const PRODUCTION_BEHAVIOR_TABLE: BehaviorFactoryTable = {
   chain: chainBehaviorFactory,
   summon: summonBehaviorFactory,
   self_buff: selfBuffBehaviorFactory,
+  ground_line: groundLineBehaviorFactory,
 };
 
 /** `R-20.4` — each delivery's area flag, declared beside the table (`04` §15.2). */
@@ -46,6 +48,7 @@ export const IMPLEMENTED_DELIVERY_KINDS: readonly DeliveryKind[] = [
   "chain",
   "summon",
   "self_buff",
+  "ground_line",
 ];
 
 /**

@@ -35,6 +35,17 @@ import { emberMote } from "./ember-mote";
 import { cleave } from "./cleave";
 import { quickeningGale } from "./quickening-gale";
 import { sunderingArc } from "./sundering-arc";
+import { rimeArrow } from "./rime-arrow";
+import { emberArrow } from "./ember-arrow";
+import { stormArrow } from "./storm-arrow";
+import { venomArrow } from "./venom-arrow";
+import { skyfallVolley } from "./skyfall-volley";
+import { glacialBloom } from "./glacial-bloom";
+import { creepingBlight } from "./creeping-blight";
+import { thornstormFlurry } from "./thornstorm-flurry";
+import { cleavingWave } from "./cleaving-wave";
+import { wheelingBlade } from "./wheeling-blade";
+import { thornlineEruption } from "./thornline-eruption";
 
 export type {
   AbilityDef,
@@ -78,6 +89,17 @@ export { emberMote } from "./ember-mote";
 export { cleave } from "./cleave";
 export { quickeningGale } from "./quickening-gale";
 export { sunderingArc } from "./sundering-arc";
+export { rimeArrow } from "./rime-arrow";
+export { emberArrow } from "./ember-arrow";
+export { stormArrow } from "./storm-arrow";
+export { venomArrow } from "./venom-arrow";
+export { skyfallVolley } from "./skyfall-volley";
+export { glacialBloom } from "./glacial-bloom";
+export { creepingBlight } from "./creeping-blight";
+export { thornstormFlurry } from "./thornstorm-flurry";
+export { cleavingWave } from "./cleaving-wave";
+export { wheelingBlade } from "./wheeling-blade";
+export { thornlineEruption } from "./thornline-eruption";
 
 /**
  * Every authored ability record, in declaration order. Includes the three
@@ -106,6 +128,17 @@ export const ABILITY_DEFS: readonly AbilityDef[] = [
   cleave,
   quickeningGale,
   sunderingArc,
+  rimeArrow,
+  emberArrow,
+  stormArrow,
+  venomArrow,
+  skyfallVolley,
+  glacialBloom,
+  creepingBlight,
+  thornstormFlurry,
+  cleavingWave,
+  wheelingBlade,
+  thornlineEruption,
 ];
 
 /**

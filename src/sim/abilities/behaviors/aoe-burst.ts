@@ -13,7 +13,7 @@ import { spawnAbilityZone } from "../../systems/ability-zones";
 import type { AbilityInstance } from "../instance";
 import { createAbilityStats, fillAbilityStats } from "../stats";
 import type { Behavior, BehaviorContext, BehaviorFactory } from "./behavior";
-import { strikeSector } from "./melee-arc";
+import { strikeSector } from "./sector-strike";
 import type { ProjectileBehaviorContext } from "./projectile";
 
 const LEVEL_ONE = createAbilityStats();

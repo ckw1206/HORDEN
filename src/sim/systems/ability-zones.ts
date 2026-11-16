@@ -34,6 +34,8 @@ import { createDamageInstance } from "../combat";
 import { POOL_CAPACITIES } from "../ecs/pools";
 import type { DamageInstance } from "../combat";
 import { applyAbilityStatuses } from "../abilities/status-application";
+import { createAreaFire } from "../abilities/behaviors/area";
+import { strikeSector } from "../abilities/behaviors/sector-strike";
 import { enqueuePlayerHit } from "./ability-damage";
 import { createHostileList, gatherHostiles, type HostileList } from "./ability-targets";
 import { statusApplicationContext } from "./damage-system";
@@ -53,6 +55,11 @@ export interface ZoneSpawn {
   intervalTicks: number;
   /** Re-cast of the same ability refreshes the live zone instead of adding one. */
   refresh: boolean;
+  /** Ticks after the cast before the first wave; `0` or absent lands it on the cast tick. */
+  startDelayTicks?: number;
+  /** A sector zone: the unit aim its waves sweep about (`R-21.11` `thornstorm_flurry`). */
+  aimX?: number;
+  aimZ?: number;
 }
 
 export interface ZoneRecord {
@@ -67,6 +74,10 @@ export interface ZoneRecord {
   nextTickAt: number;
   expiresAtTick: number;
   hitsRemaining: number;
+  /** True for a sector zone: each wave is a `melee_arc` sweep about `(aimX, aimZ)`. */
+  sector: boolean;
+  aimX: number;
+  aimZ: number;
 }
 
 /** The per-world zone pool. */
@@ -90,6 +101,9 @@ export class AbilityZoneStore {
         nextTickAt: 0,
         expiresAtTick: -1,
         hitsRemaining: -1,
+        sector: false,
+        aimX: 0,
+        aimZ: 0,
       });
     }
   }
@@ -186,9 +200,12 @@ export function spawnAbilityZone(
   record.x = spec.x;
   record.z = spec.z;
   record.intervalTicks = spec.intervalTicks < 1 ? 1 : spec.intervalTicks;
-  record.nextTickAt = now;
+  record.nextTickAt = now + (spec.startDelayTicks ?? 0);
   record.expiresAtTick = spec.durationTicks < 0 ? -1 : now + spec.durationTicks;
   record.hitsRemaining = spec.hits;
+  record.sector = spec.aimX !== undefined;
+  record.aimX = spec.aimX ?? 0;
+  record.aimZ = spec.aimZ ?? 0;
   return true;
 }
 
@@ -205,6 +222,8 @@ function copyStats(from: AbilityStats, to: AbilityStats): void {
   to.knockback = from.knockback;
   to.chainCount = from.chainCount;
   to.chainRangeM = from.chainRangeM;
+  to.bounceCount = from.bounceCount;
+  to.lineCount = from.lineCount;
 }
 
 /** Reused instance for a status-only application (never enqueued). */
@@ -229,9 +248,22 @@ export function applyStatusesOnly(
   applyAbilityStatuses(statusCarrier, statusApplicationContext(sim));
 }
 
+/** The fire record a sector wave sweeps with; refilled per wave. */
+const sectorFire = createAreaFire();
+
 /** Deliver one wave to every hostile whose capsule meets the zone circle. */
 function deliverWave(sim: Sim, store: AbilityZoneStore, zone: ZoneRecord): void {
   const def = zone.def!;
+  if (zone.sector) {
+    // A `melee_arc` sweep about the recorded aim, with its knockback and stun roll.
+    sectorFire.ownerHandle = zone.owner;
+    sectorFire.originX = zone.x;
+    sectorFire.originZ = zone.z;
+    sectorFire.aimX = zone.aimX;
+    sectorFire.aimZ = zone.aimZ;
+    strikeSector(sim, def, sectorFire, zone.stats, zone.stats.range);
+    return;
+  }
   const list = store.hostiles;
   const radius = zone.stats.radiusM;
   gatherHostiles(sim, zone.x, zone.z, radius, list);

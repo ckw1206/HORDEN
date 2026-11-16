@@ -116,6 +116,7 @@ describe("R-3.8 start charge and R-3.9 gating in a sim", () => {
       element: "Water",
       remainingTicks: 600,
       nextTickAt: -1,
+      contagion: false,
       magnitude: 0,
     });
     h.step(3, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });

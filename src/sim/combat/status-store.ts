@@ -33,6 +33,7 @@ export const STATUS_INSTANCE_FOLD_FIELDS = [
   "sourceDamage",
   "element",
   "sourceHandle",
+  "contagion",
 ] as const satisfies readonly (keyof StatusInstance)[];
 
 /** The hashed `StatusEffects` row (`02` §7.4.1). */
@@ -142,7 +143,15 @@ export class StatusStore {
       const inst = container.instances[i]!;
       for (let f = 0; f < STATUS_INSTANCE_FOLD_FIELDS.length; f += 1) {
         const value = inst[STATUS_INSTANCE_FOLD_FIELDS[f]!];
-        flat.push(value === null ? -1 : (value as string | number));
+        flat.push(
+          value === null
+            ? -1
+            : typeof value === "boolean"
+              ? value
+                ? 1
+                : 0
+              : (value as string | number),
+        );
       }
     }
     row.count = container.instances.length;

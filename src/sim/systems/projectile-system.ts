@@ -54,8 +54,11 @@ import {
   ProjectileStore,
   stepProjectile,
 } from "../combat";
+import { hitSetHas } from "../combat/projectiles";
 import type { CapsuleXZ, Projectile, ProjectileStepContext } from "../combat";
+import { BOUNCE_RANGE_M } from "@/content/classes";
 import { createCandidateBuffer } from "../spatial";
+import { playerHandleOf } from "../player";
 import { abilityCritBonus, stampPlayerDamage } from "./ability-damage";
 import { rebuildSpatialHash } from "./collision-system";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -139,6 +142,8 @@ function stepContext(sim: Sim): ProjectileStepContext {
     // with no further allocation (`AGENTS.md` §4).
     unitsInProbe: probeUnits,
     worldHit: false,
+    bounceTarget: (projectile) => nearestUnhitEnemy(sim, projectile),
+    ownerCentre: (projectile) => ownerCentreOf(sim, projectile),
     applyDamage: (projectile, target) => {
       const instance = createDamageInstance();
       instance.sourceHandle = projectile.ownerHandle;
@@ -251,6 +256,64 @@ function fillProbeUnits(sim: Sim, projectile: Projectile): void {
       },
     });
   }
+}
+
+/** Reused result of {@link ownerCentreOf}; the caller reads it before the next call. */
+const ownerCentre = { x: 0, y: 0, z: 0 };
+
+/**
+ * `R-21.7` — where the projectile's owner is. The player has no `Transform` row, so its
+ * position is the run's (`progression.playerX/Y/Z`); any other owner reads its row.
+ */
+function ownerCentreOf(
+  sim: Sim,
+  projectile: Projectile,
+): { x: number; y: number; z: number } | null {
+  if (projectile.ownerHandle !== playerHandleOf(sim.world)) {
+    return capsuleCentreOf(sim, projectile.ownerHandle);
+  }
+  const run = sim.world.progression;
+  ownerCentre.x = run.playerX;
+  ownerCentre.y = run.playerY;
+  ownerCentre.z = run.playerZ;
+  return ownerCentre;
+}
+
+/** The broad-phase buffer the bounce search fills (separate from the probe's). */
+const bounceBuffer = createCandidateBuffer();
+
+/**
+ * `R-21.6` — the nearest living enemy within `BOUNCE_RANGE_M` of `projectile` (its hit point)
+ * that it has not hit. Candidates come from the grid ascending by entity index and only a
+ * strictly nearer one replaces the best, so the lowest index wins a tie. The faction test is
+ * the probe's (`R-2.8`). The grid holds no unit that is `DYING` (`R-7.6`).
+ */
+function nearestUnhitEnemy(sim: Sim, projectile: Projectile): EntityHandle | null {
+  const enemy = sim.world.stores.byName.get("Enemy") as
+    { get(index: number): Record<string, number> | undefined } | undefined;
+  if (enemy === undefined) return null;
+  const px = projectile.position.x;
+  const pz = projectile.position.z;
+  sim.world.spatialHash.queryRadius(px, pz, BOUNCE_RANGE_M, bounceBuffer);
+  const targetsPlayer = projectile.ownerFaction === "enemy";
+  let best: EntityHandle | null = null;
+  let bestD2 = BOUNCE_RANGE_M * BOUNCE_RANGE_M;
+  const entries = bounceBuffer.entries;
+  for (let i = 0; i < bounceBuffer.length; i += 1) {
+    const entry = entries[i]!;
+    const row = enemy.get(idx(entry.handle));
+    if (row === undefined) continue;
+    if (((row["faction"] ?? 0) === 0) === targetsPlayer) continue;
+    if (hitSetHas(projectile.hitHandles, entry.handle)) continue;
+    const dx = entry.x - px;
+    const dz = entry.z - pz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > bestD2) continue;
+    if (best !== null && d2 === bestD2) continue;
+    best = entry.handle;
+    bestD2 = d2;
+  }
+  return best;
 }
 
 /**

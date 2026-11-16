@@ -78,6 +78,17 @@ export {
   newTideLance,
   newUmbralDarts,
   newVoltaicArc,
+  newRimeArrow,
+  newEmberArrow,
+  newStormArrow,
+  newVenomArrow,
+  newSkyfallVolley,
+  newGlacialBloom,
+  newCreepingBlight,
+  newThornstormFlurry,
+  newCleavingWave,
+  newWheelingBlade,
+  newThornlineEruption,
 } from "./new-abilities";
 export { evoInfernoMaelstromUpgrade } from "./specials";
 export { ABILITY_UPGRADES } from "./ability-upgrades";

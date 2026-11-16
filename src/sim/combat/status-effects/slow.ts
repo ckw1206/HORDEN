@@ -40,6 +40,7 @@ function slowStackInto({ existing, incoming }: StatusStackArgs): void {
   current.remainingTicks = incoming.remainingTicks;
   current.sourceHandle = incoming.sourceHandle;
   current.sourceDamage = incoming.sourceDamage;
+  current.contagion = incoming.contagion;
 }
 
 /** The `Slow` descriptor (`R-8.3`, `R-8.4`, `R-8.8`). */

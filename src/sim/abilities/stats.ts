@@ -28,6 +28,10 @@ export interface AbilityStats {
   knockback: number;
   chainCount: number;
   chainRangeM: number;
+  /** `R-21.6`: bounces a projectile may spend. */
+  bounceCount: number;
+  /** `R-21.8`: circles a `ground_line` places. */
+  lineCount: number;
 }
 
 /** A zeroed {@link AbilityStats}, built once per world or module. */
@@ -45,6 +49,8 @@ export function createAbilityStats(): AbilityStats {
     knockback: 0,
     chainCount: 0,
     chainRangeM: 0,
+    bounceCount: 0,
+    lineCount: 0,
   };
 }
 
@@ -66,6 +72,8 @@ export function fillAbilityStats(def: AbilityDef, level: number, out: AbilitySta
   out.knockback = def.knockback;
   out.chainCount = def.chainCount;
   out.chainRangeM = def.chainRangeM;
+  out.bounceCount = def.bounceCount;
+  out.lineCount = def.lineCount ?? 0;
   const track = def.upgradeTrack;
   for (let i = 0; i < track.length; i += 1) {
     const entry = track[i]!;
@@ -82,6 +90,8 @@ export function fillAbilityStats(def: AbilityDef, level: number, out: AbilitySta
     if (entry.knockbackAdd !== undefined) out.knockback += entry.knockbackAdd;
     if (entry.chainCountAdd !== undefined) out.chainCount += entry.chainCountAdd;
     if (entry.chainRangeAddM !== undefined) out.chainRangeM += entry.chainRangeAddM;
+    if (entry.bounceCountAdd !== undefined) out.bounceCount += entry.bounceCountAdd;
+    if (entry.lineCountAdd !== undefined) out.lineCount += entry.lineCountAdd;
   }
   out.baseDamage = def.baseDamage * damageMult;
   return out;

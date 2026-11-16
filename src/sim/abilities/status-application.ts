@@ -55,6 +55,7 @@ export type ApplyStatusSink = (
     nowTick: number;
     element: Element;
     magnitude?: number;
+    contagion?: boolean;
   },
 ) => void;
 
@@ -119,6 +120,7 @@ export function applyAbilityStatuses(
       nowTick: ctx.nowTick,
       element: instance.element,
       ...(magnitude === undefined ? {} : { magnitude }),
+      ...(application.contagion === true ? { contagion: true } : {}),
     });
     applied += 1;
   }

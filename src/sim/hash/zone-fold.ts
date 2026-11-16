@@ -40,26 +40,31 @@ export const ZONE_RECORD_FOLD = {
   nextTickAt: "folded",
   expiresAtTick: "folded",
   hitsRemaining: "folded",
+  sector: "folded",
+  aimX: "folded",
+  aimZ: "folded",
 } as const satisfies Record<keyof ZoneRecord, "marker" | "folded" | "stats">;
 
 /**
- * Which level-scaled numbers a zone folds. A zone's wave reads only its damage,
- * its radius and its crit bonus (`deliverWave`); the others are copied with the
- * stats record but never read by a zone, so they cannot change a future tick.
+ * Which level-scaled numbers a zone folds. A circle wave reads its damage, radius and crit
+ * bonus, and a sector wave also its range, arc and knockback (`deliverWave`); the others are
+ * copied with the stats record but never read by a zone, so they cannot change a future tick.
  */
 export const ZONE_STATS_FOLD = {
   baseDamage: "folded",
   radiusM: "folded",
   critChanceBonus: "folded",
-  range: "unread",
-  angleDeg: "unread",
+  range: "folded",
+  angleDeg: "folded",
   areaDurationS: "unread",
   projectileCount: "unread",
   piercing: "unread",
   multiHitTicks: "unread",
-  knockback: "unread",
+  knockback: "folded",
   chainCount: "unread",
   chainRangeM: "unread",
+  bounceCount: "unread",
+  lineCount: "unread",
 } as const satisfies Record<keyof AbilityStats, "folded" | "unread">;
 
 /** The `"folded"` `ZoneRecord` fields, in fold order. */
@@ -73,6 +78,9 @@ export const ZONE_RECORD_FOLD_ORDER = [
   "nextTickAt",
   "expiresAtTick",
   "hitsRemaining",
+  "sector",
+  "aimX",
+  "aimZ",
 ] as const satisfies readonly (keyof ZoneRecord)[];
 
 /** The `"folded"` `AbilityStats` fields, in fold order. */
@@ -80,6 +88,9 @@ export const ZONE_STATS_FOLD_ORDER = [
   "baseDamage",
   "radiusM",
   "critChanceBonus",
+  "range",
+  "angleDeg",
+  "knockback",
 ] as const satisfies readonly (keyof AbilityStats)[];
 
 function foldField(h: bigint, value: unknown): bigint {

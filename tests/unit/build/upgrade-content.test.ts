@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import { CLASS_DEFS } from "@/content/classes";
 import type { EvolutionDef } from "@/content/evolutions";
@@ -63,8 +64,28 @@ describe("upgrade catalogue — R-10.15 MVP counts measured from the catalogue",
     // R-10.15 counts the existing catalogue; the classes' basic attacks (R-20.6) are not
     // standard abilities.
     const basicIds = new Set(CLASS_DEFS.map((c) => c.basicAttackId as string));
+    // R-21.1: the class-pool records `R-21.11` adds are outside `MVP_STANDARD_ABILITY_COUNT`. They
+    // are the last column of the rulebook's kit table.
+    const rulebook = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../../docs/design/01-core-rules.md"),
+      "utf8",
+    );
+    const kitRows = rulebook
+      .slice(rulebook.indexOf("**R-21.1 — Kit composition.**"), rulebook.indexOf("**R-21.2 —"))
+      .split("\n")
+      .filter((line) => /^\| (Archer|Mage|Warrior) \| `/.test(line));
+    const kitIds = new Set(
+      kitRows.flatMap((row) =>
+        [...(row.split("|")[4] ?? "").matchAll(/`(\w+)`/g)].map((m) => m[1]!),
+      ),
+    );
+    expect(kitIds.size).toBe(11);
     const standard = ABILITY_DEFS.filter(
-      (a) => !a.isUltimate && !outputIds.has(a.id as string) && !basicIds.has(a.id as string),
+      (a) =>
+        !a.isUltimate &&
+        !outputIds.has(a.id as string) &&
+        !basicIds.has(a.id as string) &&
+        !kitIds.has(a.id as string),
     );
     expect(standard.length).toBe(8);
 

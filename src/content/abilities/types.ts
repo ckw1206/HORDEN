@@ -37,7 +37,7 @@ export type TargetFilter = "enemy" | "player";
 export type AbilityShape = "point" | "cone" | "circle" | "sphere" | "arc";
 
 /** Projectile motion models of `R-5.8` (`04` §2.5). */
-export type ProjectileMotion = "straight" | "homing" | "ballistic";
+export type ProjectileMotion = "straight" | "homing" | "ballistic" | "returning";
 
 /** A single status application (`04` §2.7, `R-8`). */
 export interface StatusApplication {
@@ -51,6 +51,8 @@ export interface StatusApplication {
   readonly durationS?: number;
   /** Stack count; default 1 (`R-8.2`). */
   readonly stacks?: number;
+  /** `R-21.10`: the instance spreads to nearby enemies when its bearer dies. */
+  readonly contagion?: boolean;
 }
 
 /** The summon configuration (`04` §2.8, `R-5.16`); present iff `deliveryKind="summon"`. */
@@ -98,6 +100,10 @@ export interface UpgradeTrackEntry {
   readonly knockbackAdd?: number;
   /** Adds to `chainCount` (`04` §3.1 #6). */
   readonly chainCountAdd?: number;
+  /** Adds to `bounceCount` (`R-21.6`, `04` §15.3). */
+  readonly bounceCountAdd?: number;
+  /** Adds to `lineCount` (`R-21.8`, `04` §15.3). */
+  readonly lineCountAdd?: number;
   /** Adds to `chainRangeM`, metres (`04` §3.1 #6). */
   readonly chainRangeAddM?: number;
   /** Adds to `areaDurationS`, seconds (`04` §3.1 #7). */
@@ -239,6 +245,14 @@ export interface AbilityDef {
   }[];
   /** How long the `buffEntries` stay, seconds. */
   readonly buffDurationS?: number;
+
+  // --- 2.8c ground line (`ground_line`, `R-21.8`) ---
+  /** Circles placed along the aim; present iff `deliveryKind="ground_line"`. */
+  readonly lineCount?: number;
+  /** Distance between circle centres and from the caster to the first, metres. */
+  readonly lineSpacingM?: number;
+  /** Delay between one circle resolving and the next, seconds. */
+  readonly lineStepS?: number;
 
   // --- 2.9 upgrade track and evolution participation ---
   /** UI copy per level (`08-ui-ux`); `effectTextZhHant` follows `11` §4 (11.4.9). */

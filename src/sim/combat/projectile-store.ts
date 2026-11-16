@@ -42,6 +42,10 @@ export interface ProjectileSpawn {
   readonly homingTarget: EntityHandle | null;
   readonly ballistic: boolean;
   readonly damage: ProjectileDamage;
+  /** `R-21.6`: bounces the projectile may spend. */
+  readonly bounceRemaining?: number;
+  /** `R-21.7`: the distance flown before a `returning` projectile turns, metres. */
+  readonly returnRangeM?: number;
 }
 
 /**
@@ -74,6 +78,8 @@ export interface MutableProjectileSpawn {
   homingTarget: EntityHandle | null;
   ballistic: boolean;
   damage: ProjectileDamage;
+  bounceRemaining: number;
+  returnRangeM: number;
 }
 
 /**
@@ -95,6 +101,8 @@ export function createSpawnTemplate(): MutableProjectileSpawn {
     homingTarget: null,
     ballistic: false,
     damage: { baseDamage: 0, element: "Physical", critEligible: false, bypassShield: false },
+    bounceRemaining: 0,
+    returnRangeM: 0,
   } satisfies ProjectileSpawn & MutableProjectileSpawn;
 }
 
@@ -157,6 +165,10 @@ export class ProjectileStore {
     projectile.damage.element = spec.damage.element;
     projectile.damage.critEligible = spec.damage.critEligible;
     projectile.damage.bypassShield = spec.damage.bypassShield;
+    projectile.bounceRemaining = spec.bounceRemaining ?? 0;
+    projectile.originX = spec.position.x;
+    projectile.originZ = spec.position.z;
+    projectile.returnRangeM = spec.returnRangeM ?? 0;
     return projectile;
   }
 

@@ -1,6 +1,6 @@
 # 21 — Class skill tree
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built. Every value is owner-to-confirm
+**Status:** designed for P4 (`15-roadmap.md` §13), not built; the skills the nodes name are built (branch B3, `04` §15). Every value is owner-to-confirm
 (`DECISIONS.md` D-464, D-465); the names are decided (D-473).
 **Owner layer(s):** L1 `content` (tree graphs, heartwoods), L3 `services/save` (allocations),
 L5 `ui` (the Tree screen), L6 `app` (the run-start fold).

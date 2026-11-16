@@ -38,6 +38,7 @@ function freezeStackInto({ existing, incoming, freezeImmune, applyAs }: StatusSt
   current.remainingTicks = incoming.remainingTicks;
   current.sourceHandle = incoming.sourceHandle;
   current.sourceDamage = incoming.sourceDamage;
+  current.contagion = incoming.contagion;
 }
 
 /** `R-8.6`: a Freeze expiry grants the Freeze-Immunity flag on the target. */

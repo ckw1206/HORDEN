@@ -1583,9 +1583,8 @@ Coverage: **17 of 17 R-5.\* rules**, **5 of the in-scope R-9.\* rules** (9.6, 9.
 
 ## 15. Class kits (P4)
 
-**Status:** branch B2 is built (the five records `swiftshot`, `ember_mote`, `cleave`,
-`quickening_gale` and `sundering_arc`, `self_buff`, the cone burst, class-gated offers); the
-rest is designed for B3, not built. Every number is `01` §20–§21's; this section names the
+**Status:** built (branches B2 and B3): the five B2 records, the eleven records of B3, every
+behaviour below, the class pools and class-gated offers. Every number is `01` §20–§21's; this section names the
 shapes and the registry entries.
 
 ### 15.1 What a class changes in the build system
@@ -1600,7 +1599,7 @@ shapes and the registry entries.
   only its own pool (R-21.1). Attributes, passives and specials stay universal, except `windstep`.
 - **Identity.** §11B's three build identities are re-read as class identities: the Archer is
   speed and precision, the Mage area and control, the Warrior weight and reach. §11C's pairwise
-  difference test is re-run on the new kits in branch B3 (`15` §13).
+  difference test is re-run on the new kits (`tests/unit/content/classes/kit-catalogue.test.ts`).
 
 ### 15.2 New behaviour-registry entries
 
@@ -1608,12 +1607,14 @@ shapes and the registry entries.
 |---|---|---|---|
 | `ground_line` | delivery (`DeliveryKind`, §4) | `sim/abilities/behaviors/ground-line.ts` | R-21.8 |
 | `self_buff` | delivery | `sim/abilities/behaviors/self-buff.ts` | R-21.9 |
-| `returning` | projectile motion (`BehaviorKey`) | `sim/projectiles/motion/returning.ts` | R-21.7 |
+| `returning` | projectile motion (`BehaviorKey`) | the `MOTIONS` table in `sim/combat/projectiles.ts` | R-21.7 |
 | `dash`, `blink`, `leap` | dash style (new registry, `content/classes`) | `sim/player/dash-styles/*.ts` | R-21.2–R-21.4 |
 | `hair_trigger`, `splinterfletch`, `overcharge`, `lingering_hex`, `sapfury`, `bulwark_stance` | heartwood effect (new registry) | `sim/build/heartwoods/*.ts` | R-22.7 |
 
-Each delivery entry declares `isArea` (`03` §16.1). Existing entries: `aoe_burst`, `ground_zone`
-and `aura` are area; `projectile`, `melee_arc`, `chain` and `summon` are not. Bounce (R-21.6) and
+Each delivery entry declares `isArea` (`03` §16.1), in `DELIVERY_IS_AREA` beside the `DeliveryKind` union
+in `content/keys` (the class validator reads it too); `sim/abilities/behaviors/table.ts` re-exports it.
+`aoe_burst`, `ground_zone`, `aura` and `ground_line` are area; `projectile`, `melee_arc`, `chain`,
+`summon` and `self_buff` are not. Bounce (R-21.6) and
 contagion (R-21.10) are fields on existing shapes (`bounceCount`, which §2.7 already declares, and
 `StatusApplication.contagion`), not registry keys.
 
@@ -1637,8 +1638,9 @@ two signature steps:
 | `wheeling_blade` | `rangeAdd` +2 | `projectileCountAdd` +1 |
 | `thornline_eruption` | line +2 eruptions | `radiusAdd` +0.4 |
 
-`storm_arrow` L3 and `thornline_eruption` L3 need two track fields that do not exist yet
-(`bounceCountAdd`, `lineCountAdd`); branch B3 appends them to the track shape (`11` §13). Ultimates
+`storm_arrow` L3 and `thornline_eruption` L3 use two track fields, `bounceCountAdd` and
+`lineCountAdd`, appended to the track shape in branch B3 (`11` §13). A `statusChanceAdd` step on a
+record with two statuses adds to the first (`rime_arrow` and `glacial_bloom`: Freeze). Ultimates
 have no track (§6).
 
 
@@ -1701,7 +1703,7 @@ name. Tree names are `21` §3; gear, affix, rarity and material names are `20` �
 1. **Full evolution recipe list beyond the MVP entry.** The shape (R-10.12) and one entry (§9.5) are fixed. Additional recipes (e.g. `voltaic_arc` chain, `stone_eruption` zone evolutions) are content. Resolved by §9.7: four recipes ship.
 2. **Attribute upgrade roster and exact magnitudes.** Five base-stat attribute upgrades are required (§7.6) but their per-level values are not frozen here; they live in content and are capped by R-10.8. Needs the content pass to match `01-core-rules.md`'s scaling pools (R-6.2).
 3. **Per-ability `levelDescriptions` copy.** The `upgradeTrack` `effectText` strings are authored per ability; only the mechanism is specified (§2.9). Minimal default: generated from the track deltas.
-4. **`bounceCount` behaviour semantics.** The field exists (§2.7) with an MVP default of 0 (unused). Retarget rule for bouncing projectiles is deferred; needs a decision if a bouncing ability is added.
+4. **[RESOLVED] `bounceCount` behaviour semantics.** R-21.6 fixes the retarget rule; `storm_arrow` is the bouncing ability (§15.3). Built in branch B3.
 5. **Charged-cooldown abilities.** `charges` is declared (default 1) but the MVP does not author an ability using >1 (R-5.3 defines single cooldown). Needs a decision before a charged ability ships.
 6. **Per-creature `compatibleTags`.** Specified in §11A–§11E: the three MVP creatures' identity tag sets, pools, exclusions, evolution paths and pairwise difference test (§11B–§11C); the `CharacterDef` records are handed to `11` (§11E.2) and the `compatibleTags` authoring rule to `11`'s validator (§11E.1). What remains open is not this document's: **E1** (§11A.4, the crossed tag vocabularies), **E2** (no `01`-owned base-stat numbers for `aquafin`/`thornback`), **E3** (`passiveTraitId` records undefined), **E4** (unlock ids; resolved), and **E5** (resolved by `DECISIONS.md` D-480).
 7. **Second evolution per creature.** Four recipes ship (§9.7). Open: §11B.5's per-creature gate

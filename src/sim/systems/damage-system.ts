@@ -45,6 +45,7 @@ import { createCandidateBuffer } from "../spatial";
 import { applyAbilityStatuses } from "../abilities/status-application";
 import type { StatusApplicationContext } from "../abilities/status-application";
 import { abilityStatusChanceBonus } from "./ability-damage";
+import { spreadContagion } from "./status-contagion";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
 import { burstOnEliteDeath, enemyCodeOf, staggerEnemyOnHit } from "../ai/enemy-hit-effects";
 import { healthStoreFor } from "./health-system";
@@ -343,6 +344,8 @@ export const DamageSystem: SystemDef = {
     const store = healthStoreFor(world);
     const bus = triggerBusFor(world);
     const nowTick = world.tick;
+    // `R-21.10`: the contagious statuses of last tick's deaths pass on before this tick's damage.
+    spreadContagion(sim, statusApplicationContext(sim));
     // The boss bridge's two lookups, resolved once per tick rather than once per
     // instance. `bossStoreFor` throws when the world has no `Boss` store, which is
     // the same loud failure `bossEncountersFor` relies on — a world whose boss

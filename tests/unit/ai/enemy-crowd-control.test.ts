@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { brambleSweep } from "@/content/abilities";
 import { BOSS_DEFS } from "@/content/bosses";
 import { startBossEncounter, type BossStore } from "@/sim/boss";
-import { rollStun } from "@/sim/abilities/behaviors/melee-arc";
+import { rollStun } from "@/sim/abilities/behaviors/sector-strike";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { EnemyDefId } from "@/core/ids";
 import { STUN_BASE_DURATION_TICKS, type StatusStore } from "@/sim/combat";

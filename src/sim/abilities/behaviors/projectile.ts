@@ -77,6 +77,7 @@ const MOTION_BEHAVIOR_KEY: Readonly<Record<AbilityDef["motion"], BehaviorKey>> =
   straight: "straight",
   homing: "homing",
   ballistic: "ballistic",
+  returning: "returning",
 };
 
 /**
@@ -92,6 +93,18 @@ const MOTION_HOMING: Readonly<Record<AbilityDef["motion"], boolean>> = {
   straight: false,
   homing: true,
   ballistic: false,
+  returning: false,
+};
+
+/**
+ * `R-21.7` — whether a motion flies until the hard lifetime cap instead of its authored
+ * `lifetimeS`: a returning projectile lives until it is caught.
+ */
+const MOTION_RUNS_TO_HARD_CAP: Readonly<Record<AbilityDef["motion"], boolean>> = {
+  straight: false,
+  homing: false,
+  ballistic: false,
+  returning: true,
 };
 
 /**
@@ -115,6 +128,7 @@ export function homingTargetForMotion<T>(motion: AbilityDef["motion"], target: T
  * rather than spawning a record `stepProjectile` would cull on its first tick.
  */
 export function projectileLifetimeTicks(def: AbilityDef): number {
+  if (MOTION_RUNS_TO_HARD_CAP[def.motion]) return HARD_MAX_LIFETIME_TICKS;
   const authored = def.lifetimeS ?? DEFAULT_PROJECTILE_LIFETIME_S;
   const ticks = lifetimeSecondsToTicks(authored);
   return ticks > HARD_MAX_LIFETIME_TICKS ? HARD_MAX_LIFETIME_TICKS : ticks;
@@ -306,6 +320,9 @@ function emitFan(
     template.damage.element = def.element;
     template.damage.critEligible = def.critEligible;
     template.damage.bypassShield = false;
+    // `R-21.6`/`R-21.7`: the bounce budget and the distance a returning projectile flies out.
+    template.bounceRemaining = stats.bounceCount;
+    template.returnRangeM = stats.range;
     // `R-11.14`/`R-18.4`: at the live cap the store drops the spawn and counts it.
     // That is the store's policy and this factory does not override it by
     // recycling the oldest projectile.

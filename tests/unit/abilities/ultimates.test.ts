@@ -118,6 +118,7 @@ describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
       remainingTicks: 600,
       nextTickAt: 1_000_000,
       magnitude: 0,
+      contagion: false,
     });
     h.drainEvents();
     h.step(5, pressAt([h.sim.world.tick + 1, h.sim.world.tick + 2]));

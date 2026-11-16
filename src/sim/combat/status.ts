@@ -76,6 +76,8 @@ export interface StatusSource {
   readonly element: Element;
   /** Slow's magnitude (`R-8.3`/`R-8.8`); ignored by every non-Slow kind. */
   readonly magnitude?: number;
+  /** `R-21.10`: the new instance carries the contagion flag. */
+  readonly contagion?: boolean;
 }
 
 /**
@@ -332,6 +334,7 @@ export class StatusContainer {
       remainingTicks: def.baseDurationTicks,
       nextTickAt: def.tickIntervalTicks === null ? -1 : source.nowTick + def.tickIntervalTicks,
       magnitude: source.magnitude ?? def.defaultMagnitude,
+      contagion: source.contagion === true,
     };
     this.nextId += 1;
     return instance;

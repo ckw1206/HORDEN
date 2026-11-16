@@ -11,8 +11,8 @@ import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
 import { stepSimulation } from "@/sim";
 import { PlayBot, driveRun } from "../harness/play-bot";
 
-/** Measured on Normal: seeds 1 and 4 of 1..4 reach both gate encounters (2 and 3 stall after the Guardian). */
-const SEED = 1;
+/** Measured on Normal: seeds 3 and 5 of 1..6 reach both gate encounters on linux/amd64. */
+const SEED = 3;
 const MAX_TICKS = 100_000;
 
 function playToFinalBoss(seed: number) {

@@ -1,6 +1,6 @@
 # 22 — Skill visual effects
 
-**Status:** designed for P4 (`15-roadmap.md` §13, branch B6), not built. The requirement is the
+**Status:** designed for P4 (`15-roadmap.md` §13, branch B6), not built; the skills it names are built (branch B3, `04` §15), with no new events: a bounce shows as the next `DamageDealt` of the same `abilityId`, a contagion spread as a `StatusApplied` on the target the tick after the death. The requirement is the
 owner's (`DECISIONS.md` D-474); the effect designs are owner-to-confirm.
 **Owner layer(s):** L4 `render` (`render/effects`), L6 `app/dev` (the gallery lab).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` §25 (every number and the colour

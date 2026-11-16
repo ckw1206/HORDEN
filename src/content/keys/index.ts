@@ -55,7 +55,7 @@ export const EFFECT_KINDS: readonly EffectKind[] = [
  * "append-only"): M3/M4 share `content/keys`, so the projectile key is added at
  * the end and nothing above it moves.
  */
-export type BehaviorKey = "straight" | "homing" | "ballistic";
+export type BehaviorKey = "straight" | "homing" | "ballistic" | "returning";
 
 /**
  * The behaviour keys as a runtime list, in `R-5.8`'s roster order. The
@@ -63,7 +63,12 @@ export type BehaviorKey = "straight" | "homing" | "ballistic";
  * missing member is a compile error), and this list is the enumerable form a
  * test can iterate.
  */
-export const BEHAVIOR_KEYS: readonly BehaviorKey[] = ["straight", "homing", "ballistic"];
+export const BEHAVIOR_KEYS: readonly BehaviorKey[] = [
+  "straight",
+  "homing",
+  "ballistic",
+  "returning",
+];
 
 /**
  * The **ability delivery** key union (`04` §4.1, `R-10.14`, `R-18.16`). This is
@@ -90,7 +95,8 @@ export type DeliveryKind =
   | "ground_zone"
   | "chain"
   | "summon"
-  | "self_buff";
+  | "self_buff"
+  | "ground_line";
 
 /**
  * The delivery keys as a runtime list, in `04` §4.1's table order. The
@@ -107,7 +113,26 @@ export const DELIVERY_KINDS: readonly DeliveryKind[] = [
   "chain",
   "summon",
   "self_buff",
+  "ground_line",
 ];
+
+/**
+ * `R-20.4` — which deliveries are area-flagged: `areaDamagePct` reaches the instances of
+ * the deliveries flagged `true` (`04` §15.2). Declared with the key so the load-time class
+ * validator (`R-20.9`) and the sim's damage stamp read one table; total over `DeliveryKind`,
+ * so a new kind is a compile error until it declares its flag.
+ */
+export const DELIVERY_IS_AREA: Readonly<Record<DeliveryKind, boolean>> = {
+  projectile: false,
+  melee_arc: false,
+  aoe_burst: true,
+  aura: true,
+  ground_zone: true,
+  chain: false,
+  summon: false,
+  self_buff: false,
+  ground_line: true,
+};
 
 /**
  * The ability **trigger** union (`R-5.3`, `R-5.15`): exactly one of `interval`,

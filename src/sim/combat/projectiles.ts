@@ -38,6 +38,7 @@ import type { Vec3 } from "@/core/math";
 import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { BehaviorKey } from "@/content/keys";
+import { BOUNCE_DAMAGE_FALLOFF, RETURN_CATCH_RADIUS_M } from "@/content/classes";
 import { Pool } from "../ecs/pools/pool";
 import { COLLISION_LAYER, sphereOverlapsCapsuleXZ, type CapsuleXZ } from "./collision";
 
@@ -126,6 +127,15 @@ export interface Projectile {
   ballistic: boolean;
   /** `R-5.11`/`R-18.1`: packed handles already damaged, **ascending**. */
   hitHandles: EntityHandle[];
+  /** `R-21.6`: bounces still available; `0` for a projectile that never bounces. */
+  bounceRemaining: number;
+  /** `R-21.7`: where the projectile started, metres on XZ (the `returning` motion's origin). */
+  originX: number;
+  originZ: number;
+  /** `R-21.7`: the distance flown before the turn, metres. */
+  returnRangeM: number;
+  /** `R-21.7`: true once a `returning` projectile has turned back. */
+  turned: boolean;
   /** The damage packet this projectile lands (`R-6`). */
   damage: ProjectileDamage;
   /** Lifecycle state (`03` §7). Not a gameplay input; a pool reset clears it. */
@@ -166,6 +176,11 @@ export function createProjectile(): Projectile {
     homingTarget: null,
     ballistic: false,
     hitHandles: [],
+    bounceRemaining: 0,
+    originX: 0,
+    originZ: 0,
+    returnRangeM: 0,
+    turned: false,
     damage: { baseDamage: 0, element: "Physical", critEligible: true, bypassShield: false },
     state: "active",
   };
@@ -197,6 +212,11 @@ export function resetProjectile(projectile: Projectile): void {
   projectile.homingTarget = null;
   projectile.ballistic = false;
   projectile.hitHandles.length = 0;
+  projectile.bounceRemaining = 0;
+  projectile.originX = 0;
+  projectile.originZ = 0;
+  projectile.returnRangeM = 0;
+  projectile.turned = false;
   projectile.damage.baseDamage = 0;
   projectile.damage.element = "Physical";
   projectile.damage.critEligible = true;
@@ -268,10 +288,21 @@ export interface ProjectileStepContext {
   readonly worldHit: boolean;
   /** Queue one damage instance against a unit hit (`R-6`). */
   readonly applyDamage: (projectile: Projectile, target: EntityHandle) => void;
+  /**
+   * `R-21.6`: the nearest living enemy within `BOUNCE_RANGE_M` of the projectile that is
+   * not in its hit set (lowest entity index on ties), or `null`. Absent when the caller
+   * supplies no bounce.
+   */
+  readonly bounceTarget?: (projectile: Projectile) => EntityHandle | null;
+  /**
+   * `R-21.7`: where the projectile's owner is now. The player has no `Transform` row, so the
+   * caller reads it from the run's position; absent, `capsuleCentreOf(ownerHandle)` is used.
+   */
+  readonly ownerCentre?: (projectile: Projectile) => Vec3 | null;
 }
 
 /** Why a projectile stopped; the caller decides pool release. */
-export type ProjectileDespawn = "lifetime" | "hard-cap" | "world" | "pierce" | null;
+export type ProjectileDespawn = "lifetime" | "hard-cap" | "world" | "pierce" | "caught" | null;
 
 /**
  * The `R-5.8` per-tick update, in the rule's written order. Returns the despawn
@@ -291,9 +322,8 @@ export function stepProjectile(
   //     most HOMING_TURN_RATE_RAD_PER_S × dt. Done BEFORE integrating, so the
   //     turn uses the pre-move position and the projectile cannot turn and move
   //     in the same tick on the post-move position (R-5.8).
-  if (projectile.homingTarget !== null) {
-    steerToward(projectile, ctx.capsuleCentreOf(projectile.homingTarget));
-  }
+  const caught = MOTIONS[projectile.behaviorKind].steer(projectile, ctx);
+  if (caught !== null) return caught;
 
   // (2) Integrate.
   if (projectile.ballistic) {
@@ -414,10 +444,111 @@ function resolveUnitHits(projectile: Projectile, ctx: ProjectileStepContext): Pr
     }
     ctx.applyDamage(projectile, unit.handle);
     insertHandleAscending(projectile.hitHandles, unit.handle);
+    if (MOTIONS[projectile.behaviorKind].ignoresPierce) continue;
     projectile.pierceRemaining -= 1;
-    if (projectile.pierceRemaining < 0) return "pierce";
+    if (projectile.pierceRemaining < 0) {
+      // `R-21.6`: a projectile that would despawn here bounces on while it can.
+      if (tryBounce(projectile, ctx)) return null;
+      return "pierce";
+    }
   }
   return null;
+}
+
+/**
+ * `R-21.6` — retarget `projectile` to the nearest unhit enemy within range: turn its
+ * velocity toward that enemy's capsule centre at unchanged speed, spend one bounce, scale
+ * its base damage by `BOUNCE_DAMAGE_FALLOFF` and restart its pierce count. Returns false
+ * (the projectile despawns) with no bounce left or no candidate.
+ */
+function tryBounce(projectile: Projectile, ctx: ProjectileStepContext): boolean {
+  if (projectile.bounceRemaining <= 0 || ctx.bounceTarget === undefined) return false;
+  const next = ctx.bounceTarget(projectile);
+  if (next === null) return false;
+  const centre = ctx.capsuleCentreOf(next);
+  if (centre === null) return false;
+  const toX = centre.x - projectile.position.x;
+  const toY = centre.y - projectile.position.y;
+  const toZ = centre.z - projectile.position.z;
+  const toLen = Math.sqrt(toX * toX + toY * toY + toZ * toZ); // R-16.6: sqrt, not hypot
+  const speed = Math.sqrt(
+    projectile.velocity.x * projectile.velocity.x +
+      projectile.velocity.y * projectile.velocity.y +
+      projectile.velocity.z * projectile.velocity.z,
+  ); // R-16.6: sqrt, not hypot
+  if (toLen < EPS_NORM) return false;
+  projectile.velocity.x = (toX / toLen) * speed;
+  projectile.velocity.y = (toY / toLen) * speed;
+  projectile.velocity.z = (toZ / toLen) * speed;
+  projectile.bounceRemaining -= 1;
+  projectile.damage.baseDamage *= BOUNCE_DAMAGE_FALLOFF;
+  projectile.pierceRemaining = 0;
+  return true;
+}
+
+/**
+ * `R-21.7` — the `returning` steer. Until the projectile has flown `returnRangeM` from its
+ * origin it goes straight; at that tick it turns, its hit set is cleared once, and every
+ * tick after it points at the player's current position at unchanged speed. It is caught
+ * (despawns) within `RETURN_CATCH_RADIUS_M` of the player. A missing player keeps the
+ * heading. Distances are on the XZ plane and the flight stays level.
+ */
+function steerReturning(projectile: Projectile, ctx: ProjectileStepContext): ProjectileDespawn {
+  if (!projectile.turned) {
+    const dx = projectile.position.x - projectile.originX;
+    const dz = projectile.position.z - projectile.originZ;
+    if (dx * dx + dz * dz < projectile.returnRangeM * projectile.returnRangeM) return null;
+    projectile.turned = true;
+    projectile.hitHandles.length = 0;
+  }
+  const player =
+    ctx.ownerCentre === undefined
+      ? ctx.capsuleCentreOf(projectile.ownerHandle)
+      : ctx.ownerCentre(projectile);
+  if (player === null) return null;
+  const toX = player.x - projectile.position.x;
+  const toZ = player.z - projectile.position.z;
+  const toLen = Math.sqrt(toX * toX + toZ * toZ); // R-16.6: sqrt, not hypot
+  if (toLen <= RETURN_CATCH_RADIUS_M) return "caught";
+  const speed = Math.sqrt(
+    projectile.velocity.x * projectile.velocity.x +
+      projectile.velocity.y * projectile.velocity.y +
+      projectile.velocity.z * projectile.velocity.z,
+  ); // R-16.6: sqrt, not hypot
+  projectile.velocity.x = (toX / toLen) * speed;
+  projectile.velocity.y = 0;
+  projectile.velocity.z = (toZ / toLen) * speed;
+  return null;
+}
+
+/** The `R-5.8` homing steer shared by the straight, homing and ballistic keys. */
+function steerHoming(projectile: Projectile, ctx: ProjectileStepContext): ProjectileDespawn {
+  if (projectile.homingTarget !== null) {
+    steerToward(projectile, ctx.capsuleCentreOf(projectile.homingTarget));
+  }
+  return null;
+}
+
+/** What differs between motion keys: the pre-move steer, and whether a unit hit spends pierce. */
+interface MotionTraits {
+  readonly steer: (projectile: Projectile, ctx: ProjectileStepContext) => ProjectileDespawn;
+  readonly ignoresPierce: boolean;
+}
+
+/**
+ * `R-5.8`'s motion family as a keyed table (`AGENTS.md` §3: no `switch` on a motion key).
+ * Total over `BehaviorKey`, so a new key is a compile error until it has a row.
+ */
+const MOTIONS: Readonly<Record<BehaviorKey, MotionTraits>> = {
+  straight: { steer: steerHoming, ignoresPierce: false },
+  homing: { steer: steerHoming, ignoresPierce: false },
+  ballistic: { steer: steerHoming, ignoresPierce: false },
+  returning: { steer: steerReturning, ignoresPierce: true },
+};
+
+/** Whether `handles` (ascending) holds `handle`; the bounce search skips such units. */
+export function hitSetHas(handles: readonly EntityHandle[], handle: EntityHandle): boolean {
+  return containsHandle(handles, handle);
 }
 
 /** Whether `handles` (ascending) contains `handle`, by binary search. */
