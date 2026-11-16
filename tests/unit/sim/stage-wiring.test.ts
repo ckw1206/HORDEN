@@ -13,6 +13,7 @@
  * failure points at the decision it violates rather than at a line.
  */
 
+import { dropBossLoot } from "@/sim/loot";
 import { describe, expect, it } from "vitest";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
@@ -711,5 +712,38 @@ describe("fix 5 (S1-F1) — the R-1.11(a) victory is offered, not forced", () =>
     expect(world.run.outcome).toBe("won");
     expect(world.run.phase).toBe("RUN_RESULTS");
     expect(world.stage.state).toBe("RUN_COMPLETE");
+  });
+
+  it("R-23.12, R-23.14: the final boss's drops are collected into the ledger when the victory lands", () => {
+    const h = makeSim({
+      content: createFixtureSpec().build(),
+      runSeed: 0x5eed05f2,
+      mode: "classic",
+      creatureId: "fix_creature",
+      difficulty: "Normal",
+      answerLevelUps: true,
+    });
+    const world = h.sim.world;
+    h.step(1);
+    world.stage.regionId = "region_rootheart_sanctum";
+    world.stage.state = "FINAL_REGION";
+    world.progression.playerX = -36;
+    world.progression.playerZ = 0;
+    const finalBoss = BOSS_DEFS.find((def) => def.isFinal);
+    if (finalBoss === undefined) throw new Error("fixture lost the final boss record");
+    const bossHandle = world.handles.alloc();
+    const encounter = startBossEncounter(world, finalBoss, 1, NULL_HANDLE, bossHandle);
+    encounter.fsm.health = 0;
+    encounter.fsm.state = "DEAD";
+    encounter.fsm.deathTicksLeft = 120;
+    // The boss's drops lie far from the player, outside any pickup radius.
+    dropBossLoot(world, h.sim.events, true, 0, 0);
+    expect(world.loot.pickups.length).toBeGreaterThan(0);
+    expect(world.loot.ledger.gold).toBe(0);
+    h.step(60);
+    expect(world.run.outcome).toBe("won");
+    expect(world.loot.pickups.length).toBe(0);
+    expect(world.loot.ledger.gold).toBeGreaterThanOrEqual(150);
+    expect(world.loot.ledger.aetherCores).toBeGreaterThanOrEqual(3);
   });
 });

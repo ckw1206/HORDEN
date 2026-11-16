@@ -655,6 +655,9 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
   // existing tree's and reconciling them is not this change's scope). Declared
   // rather than silently translated.
   sim.world.run.outcome = "won";
+  // R-23.12, R-23.14: the final boss's own drops lie where it fell and the run ends this tick, so
+  // everything still on the ground is collected into the ledger before the result is built.
+  collectAllLoot(sim.world.loot, sim.world.tick, sim.events);
   // `R-1.11(a)`/`02` §8.2: the run ends here, so `RunEnded` and the payload are
   // produced on this tick, with the completion bonus settled into the ledger.
   endRunAsVictory(sim);
