@@ -26,7 +26,7 @@ function deepFreeze<T extends object>(value: T): T {
  * ------------------------------------------------------------------ */
 
 const EXPECTED_PROFILE: ProfileDoc = deepFreeze({
-  currency: { essenceBalance: 0 }, // §2.1 table, §5.3
+  currency: { essenceBalance: 0, goldBalance: 0 }, // §2.1 table, §5.3; §16.1 (R-23.17)
   metaUpgrades: {
     levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 }, // §5.3
   },
@@ -44,6 +44,13 @@ const EXPECTED_PROFILE: ProfileDoc = deepFreeze({
   }),
   progress: { stages: {} }, // §5.3
   achievements: {}, // §5.3; §2.7 "always-empty"
+  inventory: {
+    nextItemUid: 1, // §16.1: monotone, starts at 1
+    items: [],
+    equipped: { archer: {}, mage: {}, warrior: {} },
+    materials: { ember_shard: 0, aether_core: 0 },
+    quarantined: [],
+  },
   lastSettledRunId: 0, // §5.3; §5.1 "0 = no run settled yet"
 });
 
@@ -168,6 +175,19 @@ describe("constructors hand out fresh objects, never shared state", () => {
     first.progress.stages.some_stage = { completed: true };
     (first.achievements as Record<string, unknown>).retired_achievement = true;
     first.lastSettledRunId = 1;
+    first.currency.goldBalance = 5;
+    first.inventory.nextItemUid = 9;
+    first.inventory.equipped.archer.weapon = 3;
+    first.inventory.materials.ember_shard = 8;
+    first.inventory.items.push({
+      uid: 1,
+      baseId: "x",
+      rarity: "common",
+      upgradeLevel: 0,
+      affixes: [],
+      spent: { ember_shard: 0, aether_core: 0, gold: 0 },
+      rerolls: 0,
+    });
     expect(defaultProfile()).toEqual(EXPECTED_PROFILE);
   });
 

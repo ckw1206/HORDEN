@@ -23,6 +23,7 @@ export function copyProjection(source: Readonly<UiProjection>): UiProjection {
     regionIndex: source.regionIndex,
     objective: source.objective,
     essenceRunTotal: source.essenceRunTotal,
+    goldRunTotal: source.goldRunTotal,
     activeAbilities: source.activeAbilities.map((row) => ({ ...row })),
     ultimate: { ...source.ultimate },
     dash: { ...source.dash },

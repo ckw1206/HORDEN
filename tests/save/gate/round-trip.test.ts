@@ -50,23 +50,23 @@ import {
 } from "../service/env";
 
 /**
- * The golden v1.1 payload's digest as a FIXED hex literal — the bytes at
- * `src/services/save/__fixtures__/profile_v1_1.json`, recomputed by the
+ * The golden v1.2 payload's digest as a FIXED hex literal — the bytes at
+ * `src/services/save/__fixtures__/profile_v1_2.json`, recomputed by the
  * canonical serialiser + FNV fold and pinned at the same value by
  * `chain.test.ts` and `migration.test.ts`. It lives here in LITERAL
  * form because the point of the arm that uses it is that it is NOT computed
  * by the code under test (see that arm's header).
  */
-const GOLDEN_V12_PAYLOAD_DIGEST = "53ad3e1f8885690b";
+const GOLDEN_V12_PAYLOAD_DIGEST = "557490fa0eab54eb";
 
 /**
- * The digest of the record THIS file's settle writes (golden v1.1 + the
+ * The digest of the record THIS file's settle writes (golden v1.2 + the
  * runSeed/essenceEarned pair used below), pinned as a literal for the same
  * reason. Provenance: measured from the durable record's own
  * `integrity.value` for those exact inputs — the real pipeline's value, not a
  * hand computation.
  */
-const SETTLED_61002_PAYLOAD_DIGEST = "ffccc86aefde1158";
+const SETTLED_61002_PAYLOAD_DIGEST = "d42479af9ae49b50";
 
 describe("M8 gate — round-trip field equality (whole-record, schema-covered)", () => {
   beforeEach(() => {
@@ -188,8 +188,7 @@ describe("M8 gate — round-trip field equality (whole-record, schema-covered)",
     expect(raw2).toStrictEqual(raw1);
     expect(fnv1a64Hex(canonicalPayload(reloaded.doc))).toBe(digestWritten);
     // Mutation check: re-planting a MUTATED payload (statistics.totalRuns +
-    // 1) under a recomputed-valid digest fails the integrity/digest pins —
-    // `expected 'dbfe27d499b8976b' to be 'ffccc86aefde1158'` — while the data
+    // 1) under a recomputed-valid digest fails the integrity/digest pins while the data
     // stays otherwise equal: only the hash-level check catches a
     // mutated-in-flight record whose own integrity field was recomputed.
   });
@@ -200,7 +199,7 @@ describe("M8 gate — clean load writes NOTHING (12 §6.8)", () => {
     freshIndexedDb();
   });
 
-  it("§6.8 clean load of the golden v1.1 record: ZERO puts on EVERY store, ZERO lane-D events", async () => {
+  it("§6.8 clean load of the golden v1.2 record: ZERO puts on EVERY store, ZERO lane-D events", async () => {
     await plant("profile", SAVE_LOCAL_KEY, goldenText());
     const spy = installWriteSpy(); // installed AFTER seeding (env rule) — counts store ops, not bookkeeping
     const service = quietService();
@@ -220,7 +219,7 @@ describe("M8 gate — clean load writes NOTHING (12 §6.8)", () => {
     // see what came back: a clean-load return replaced with a canned
     // `defaultProfile()` would still report class "loaded" with zero puts and
     // zero events while returning a different save than the one on disk. The
-    // v1.1 golden needs no migration and no repair, so this is byte-for-byte
+    // v1.2 golden needs no migration and no repair, so this is byte-for-byte
     // content, not a normalised comparison.
     expect(result.doc).toStrictEqual(V12_PAYLOAD);
     let totalPuts = 0;

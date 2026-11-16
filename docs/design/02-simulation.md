@@ -800,6 +800,7 @@ interface UiState {
   runTimeS: f64;                  // R-1.15
   regionIndex: u8; objective: string;
   essenceRunTotal: f64;
+  goldRunTotal: f64;                  // R-23.14: gold collected this run, for the HUD counter (`08` §16.4)
   activeAbilities: { slotIndex: u8; abilityId; level: u8; cooldownLeft: f64; cooldownMax: f64 }[];
   ultimate: { abilityId; cooldownLeft: f64; cooldownMax: f64; ready: bool };
   boss?: { handle; phase: u8; hp: f64; hpMax: f64; displayName: string; enraged: bool };  // the lowest-slot bound boss (R-12.3); displayName and enraged are the bar's label and enrage marker (08 §6.6, R-12.7)

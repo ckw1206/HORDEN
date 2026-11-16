@@ -53,7 +53,7 @@ const STAGE_OPEN = "m8_gate_stage_beta";
  */
 function sentinelProfile(): ProfileDoc {
   return {
-    currency: { essenceBalance: 111_111 },
+    currency: { essenceBalance: 111_111, goldBalance: 222_222 },
     metaUpgrades: { levels: { vitality: 1, power: 2, agility: 3, precision: 4, recovery: 5 } },
     unlocks: { ownedCreatureIds: ["aquafin", "emberling"] },
     statistics: {
@@ -74,6 +74,23 @@ function sentinelProfile(): ProfileDoc {
       },
     },
     achievements: {}, // empty BY DECLARATION (§2.7) — the key is the fact
+    inventory: {
+      nextItemUid: 8,
+      items: [
+        {
+          uid: 5,
+          baseId: "wildgrip_gloves",
+          rarity: "common",
+          upgradeLevel: 2,
+          affixes: [{ affixId: "fierce", q: 0.9 }],
+          spent: { ember_shard: 8, aether_core: 0, gold: 45 },
+          rerolls: 1,
+        },
+      ],
+      equipped: { archer: { gloves: 5 }, mage: {}, warrior: {} },
+      materials: { ember_shard: 41, aether_core: 3 },
+      quarantined: [],
+    },
     lastSettledRunId: 0,
   };
 }
@@ -128,6 +145,10 @@ describe("M8 gate — the profile folds emit EXACTLY the declared field set", ()
     expect(doc.metaUpgrades.levels).toStrictEqual(profile.metaUpgrades.levels);
     expect(doc.progress.stages).toStrictEqual(profile.progress.stages);
     expect(doc.achievements).toStrictEqual({});
+    // D1 gold and D9 ride through a loot-less settle untouched, and share nothing with the input (§16.1).
+    expect(doc.currency.goldBalance).toBe(222_222);
+    expect(doc.inventory).toStrictEqual(profile.inventory);
+    expect(doc.inventory).not.toBe(profile.inventory);
     // Source-level mutation check: deleting `achievements` from
     // `settle.ts`'s fold literal fails this arm —
     // `settle: expected [ Array(6) ] to strictly equal [ 'achievements',
@@ -151,6 +172,9 @@ describe("M8 gate — the profile folds emit EXACTLY the declared field set", ()
     expect(result.doc.metaUpgrades.levels.agility).toBe(4);
     expect(result.doc.unlocks.ownedCreatureIds).toStrictEqual(["aquafin", "emberling"]);
     expect(result.doc.progress.stages).toStrictEqual(profile.progress.stages);
+    expect(result.doc.currency.goldBalance).toBe(222_222); // the purchase spends Essence, never gold (R-23.17)
+    expect(result.doc.inventory).toStrictEqual(profile.inventory);
+    expect(result.doc.inventory).not.toBe(profile.inventory);
     // Source-level mutation check: the same deletion applied to
     // `meta.ts`'s fold literal instead fails THIS arm
     // — `purchase: expected [ Array(6) ] to strictly equal [ 'achievements',

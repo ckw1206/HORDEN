@@ -97,6 +97,7 @@ describe("publishUiProjection — HUD fields from a real run (02 §9.2)", () => 
     expect(out.regionIndex).toBe(world.stage.regionIndex); // R-13.1
     expect(out.regionIndex).toBe(1);
     expect(out.essenceRunTotal).toBe(world.progression.essenceEarned); // R-15.4
+    expect(out.goldRunTotal).toBe(world.loot.ledger.gold); // R-23.14
     expect(out.choice).toBeUndefined();
     expect(out.boss).toBeUndefined();
 

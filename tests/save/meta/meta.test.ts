@@ -79,7 +79,7 @@ describe("applyPurchase — the ok path (05 §9.4 deduct + increment)", () => {
     const outcome = applyPurchase(profile, "precision");
     expect(outcome.doc).toEqual({
       ...clone(profile),
-      currency: { essenceBalance: 1000 - 60 },
+      currency: { ...clone(profile).currency, essenceBalance: 1000 - 60 },
       metaUpgrades: { levels: { ...clone(profile).metaUpgrades.levels, precision: 1 } },
     });
   });

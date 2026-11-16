@@ -108,7 +108,7 @@ describe("F3 — valid envelope, repairable payload (§7.1 step 7: repaired ⇒ 
   it("repairs the corrupt field, writes back ONCE, and the STORED bytes re-read clean with a recomputed digest", async () => {
     const corruptPayload = {
       ...V12_PAYLOAD,
-      currency: { essenceBalance: "742" }, // the §6.3.1 string-number case
+      currency: { essenceBalance: "742", goldBalance: 0 }, // the §6.3.1 string-number case
     };
     await plant("profile", SAVE_LOCAL_KEY, envelopeText(corruptPayload));
     const spy = installWriteSpy();
@@ -124,7 +124,7 @@ describe("F3 — valid envelope, repairable payload (§7.1 step 7: repaired ⇒ 
       const parsed = parseEnvelope<Record<string, unknown>>(stored as string);
       expect(parsed.ok).toBe(true);
       if (parsed.ok) {
-        expect(parsed.envelope.payload["currency"]).toEqual({ essenceBalance: 0 });
+        expect(parsed.envelope.payload["currency"]).toEqual({ essenceBalance: 0, goldBalance: 0 });
         expect(parsed.envelope.integrity.value).toBe(
           fnv1a64Hex(canonicalPayload(parsed.envelope.payload)),
         ); // integrity recomputed INSIDE the tx (§8.3), verified post-commit

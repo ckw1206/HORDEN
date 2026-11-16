@@ -119,6 +119,7 @@ export function createUiProjection(): UiProjection {
     regionIndex: 0,
     objective: "",
     essenceRunTotal: 0,
+    goldRunTotal: 0,
     activeAbilities: [],
     ultimate: { abilityId: "", cooldownLeft: 0, cooldownMax: 0, ready: false },
     dash: { charges: 0, chargesMax: 0, rechargeLeft: 0, rechargeMax: 0 },
@@ -190,6 +191,7 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   out.regionIndex = world.stage.regionIndex; // R-13.1; 0 in Survival (R-1.12)
   out.objective = ""; // no sim source (module header)
   out.essenceRunTotal = run.essenceEarned; // R-15.4
+  out.goldRunTotal = world.loot.ledger.gold; // R-23.14
 
   fillDash(player, run, out, scratch);
   fillStage(world.stage, out, scratch);

@@ -1,0 +1,14 @@
+{
+  "saveVersion": "1.1",
+  "domainSchemas": {},
+  "contentVersion": "c7a1f0e2",
+  "createdAt": 1793040000000,
+  "updatedAt": 1793040500000,
+  "integrity": { "algo": "fnv1a64", "value": "PLACEHOLDER" },
+  "payload": {
+    "bestRunScore": 9800,
+    "bestSurvivalTimeS": 612,
+    "runsCompleted": 9,
+    "tier": 2
+  }
+}

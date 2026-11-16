@@ -47,6 +47,7 @@ const PROJECTION_KEYS = {
   regionIndex: true,
   objective: true,
   essenceRunTotal: true,
+  goldRunTotal: true,
   activeAbilities: true,
   ultimate: true,
   boss: true,
@@ -110,6 +111,7 @@ describe("02 §9.2 P2 fields: the projection carries them with the doc's shapes"
       regionIndex: 0,
       objective: "",
       essenceRunTotal: 0,
+      goldRunTotal: 0,
       activeAbilities: [],
       ultimate: { abilityId: "", cooldownLeft: 0, cooldownMax: 0, ready: false },
       dash: { charges: 1, chargesMax: 2, rechargeLeft: 0.5, rechargeMax: 1 },
@@ -250,6 +252,8 @@ describe("hub port: the profile read model, the settings model and the run setup
   it("each type has the fields 08 names", () => {
     const profile: Record<keyof ProfileReadModel, true> = {
       essenceBalance: true,
+      goldBalance: true,
+      inventory: true,
       ownedCreatureIds: true,
       bestRunScore: true,
       metaLevels: true,
@@ -277,9 +281,13 @@ describe("hub port: the profile read model, the settings model and the run setup
       readSettings: true,
       writeSettings: true,
       purchaseUpgrade: true,
+      equipItem: true,
+      upgradeItem: true,
+      rerollAffix: true,
+      salvageItem: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      5, 8, 5, 4,
+      7, 8, 5, 8,
     ]);
   });
 

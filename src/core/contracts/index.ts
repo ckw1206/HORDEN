@@ -153,6 +153,8 @@ export interface UiProjection {
   regionIndex: number;
   objective: string;
   essenceRunTotal: number;
+  /** `R-23.14` — the gold collected this run (the loot ledger's gold), for the HUD counter (`08` §16.4). */
+  goldRunTotal: number;
   activeAbilities: {
     slotIndex: number;
     abilityId: string;
