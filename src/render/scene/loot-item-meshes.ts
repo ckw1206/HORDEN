@@ -28,7 +28,15 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { COLOR_FLOATS, MATRIX_FLOATS, type InstancePool } from "./instance-pool";
 
 /** The mesh keys, in a fixed order: an item's index here is its pool's index in the bridge. */
-export const LOOT_ITEM_KEYS: readonly string[] = Object.keys(LOOT_ITEM_FILES);
+/** Only meshes some base item uses: the others are not loaded (`23` §8). */
+export const LOOT_ITEM_KEYS: readonly string[] = [
+  ...new Set(
+    BASE_ITEMS.flatMap((base) => {
+      const key = lootItemKey(base.id);
+      return key === null ? [] : [key];
+    }),
+  ),
+];
 
 /**
  * The mesh index of each `lootItems` value (a base item's `BASE_ITEMS` index plus one), or
@@ -82,8 +90,7 @@ function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferG
 }
 
 /**
- * Load every loot mesh and add one `InstancedMesh` each to `root`, reading `pools[k]`.
-
+ * Load every loot mesh in use and add one `InstancedMesh` each to `root`, reading `pools[k]`.
  * `baseUrl` is where the files are served from; `null` loads nothing (a headless host).
  * `enabled` is the bridge's flag per mesh index; it is set to `1` once the mesh has loaded, and
  * the bridge routes only to such meshes.

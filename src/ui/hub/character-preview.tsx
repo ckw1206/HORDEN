@@ -16,8 +16,8 @@ export function CharacterPortrait(props: { readonly modelId: string; readonly lo
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const element = host.current;
-    if (element === null || file === undefined) return;
     setReady(false);
+    if (element === null || file === undefined) return;
     const preview = createCharacterPreview(element, file, import.meta.env.BASE_URL, undefined, () =>
       setReady(true),
     );

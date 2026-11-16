@@ -18,7 +18,7 @@ November 2026.
 ## What the scripts change
 
 - Heads are cut from the base body; hair is not used.
-- Fingers and leaf bones are folded into the hands (65 bones become 23); the joint bones are
+- Fingers and leaf bones are folded into the hands (65 bones become 23 or 24); the joint bones are
   renamed to the standard's names (`head`, `arm_l`, `arm_r`, `leg_l`, `leg_r`).
 - Textures are dropped; every piece takes one flat palette-slot colour (`slot_<name>`).
 - Each piece is decimated so a model is about 7,000 triangles or fewer.

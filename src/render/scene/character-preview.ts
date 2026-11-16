@@ -121,6 +121,7 @@ export function createCharacterPreview(
       model?.dispose();
       gradient.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       canvas.remove();
     },
   };

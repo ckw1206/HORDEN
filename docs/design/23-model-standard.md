@@ -176,8 +176,9 @@ tools/models/build.sh "<Universal Base Characters [Standard] dir>" \
   "<Modular Character Outfits - Fantasy [Standard] dir>" "<UAL1_Standard.glb>" "<Medieval Weapons dir>" [preview dir]
 ```
 
-As built: Warrior 7,521 triangles, 325 KB; Archer 7,587, 347 KB; Mage 6,140, 320 KB; each
-with 23 bones and the six clips.
+As built (measured from the committed files; `characters-glb.test.ts` is the source of
+truth): Warrior 7,487 triangles, 325 KB, 23 bones; Archer 7,587, 347 KB, 23; Mage 6,140,
+320 KB, 24; each with the six clips.
 
 **Attach points.** A held or worn prop is baked into the class `.glb`, skinned to one named
 bone, so it follows every clip: a one-handed weapon to `hand_r`, a bow to `hand_l`, a shield
@@ -196,7 +197,9 @@ fold). `render/scene/loot-item-meshes` loads the meshes; the bridge routes a gea
 item has an enabled mesh into that mesh's pool and collapses the rarity silhouette of its
 row (the beam and ring keep the row's position); a mesh that has not loaded is never
 enabled, so the marker stays. Today three base items have a mesh (the longbow, the axe, the
-greatsword); the shield, hammer and dagger meshes wait for base items that use them.
+greatsword); the shield, hammer and dagger meshes are built but not loaded until a base item
+uses them. An item mesh is drawn still for now (it does not yet spin or bob like the rarity
+silhouette it replaces, `09` §15.3).
 
 **Class icons.** The build also renders a 128-pixel head-and-shoulders still of each class
 (`<class>-icon.png`, transparent) for the camp roster and the creature collection, where a

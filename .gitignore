@@ -52,3 +52,5 @@ Thumbs.db
 
 # Local agent worktrees and tool state
 .claude/
+__pycache__/
+*.pyc
