@@ -9,6 +9,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRunRenderer } from "@/render/scene";
+import { fake2dContext } from "./fake-2d-context";
 
 interface StubGl {
   setSizeCalls: Array<[number, number, boolean | undefined]>;
@@ -99,7 +100,7 @@ function fixture(width: number, height: number, devicePixelRatio: number): Fixtu
   const canvas = {
     removed: 0,
     style: {} as Record<string, string>,
-    getContext: () => ({ fillStyle: "", fillRect: () => undefined }),
+    getContext: () => fake2dContext(),
     remove(): void {
       canvas.removed += 1;
     },

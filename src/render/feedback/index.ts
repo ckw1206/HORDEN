@@ -1,0 +1,29 @@
+// `render/feedback` barrel (10-modules.md §13, §4.1): combat feedback, damage numbers and the
+// XP orb tiers (`09` §15, R-24.1–R-24.5).
+export {
+  ATLAS_COLS,
+  DMG_NUM_CRIT_SCALE,
+  DMG_NUM_HEIGHT_M,
+  DMG_NUM_JITTER_M,
+  DMG_NUM_PLAYER_SCALE,
+  FEEDBACK_COLORS,
+  GLYPHS,
+  MAX_GLYPHS,
+  NUMBER_KIND,
+  PERF_DAMAGE_NUMBERS_LIVE_MAX,
+  POOL_DAMAGE_NUMBER_CAPACITY,
+  XP_ORB_COLORS,
+  XP_ORB_SCALE,
+  fadeAlpha,
+  jitterM,
+  numberStyle,
+  popFactor,
+  writeAmountGlyphs,
+  writeEvadeGlyphs,
+  xpOrbTier,
+} from "./rules";
+export type { NumberKind, NumberStyle } from "./rules";
+export { GLYPH_FLOATS, createDamageNumberPool } from "./damage-numbers";
+export type { DamageNumberPool, HeadLookup, HeadPoint } from "./damage-numbers";
+export { createNumberMesh } from "./number-mesh";
+export type { NumberMesh } from "./number-mesh";

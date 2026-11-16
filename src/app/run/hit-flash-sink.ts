@@ -12,7 +12,7 @@
  */
 
 import type { EventKind, GameEvent } from "@/core/events";
-import { isDamageDealt } from "@/core/events";
+import { isDamageDealt, isDamageEvaded } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 
 /** Hits one frame can queue; later hits in the same frame are not flashed. */
@@ -30,9 +30,11 @@ export interface HitFlashRecord {
   wasCrit: boolean;
   /** The packed handle of the entity that dealt the hit (R-16.7). */
   sourceHandle: number;
+  /** The hit was evaded (`DamageEvaded`, R-21.5): `amount` is 0 and `wasCrit` false. */
+  evaded: boolean;
 }
 
-/** An event sink that queues `DamageDealt` hits until drained. */
+/** An event sink that queues `DamageDealt` and `DamageEvaded` hits until drained. */
 export interface HitFlashSink extends EventSink {
   /** Pass every queued target and its hit record to `flash`, then empty the queue. */
   drain(flash: (handle: number, info: HitFlashRecord) => void): void;
@@ -46,13 +48,25 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const amounts = new Float64Array(capacity);
   const sources = new Float64Array(capacity);
   const crits = new Uint8Array(capacity);
-  const record: HitFlashRecord = { amount: 0, wasCrit: false, sourceHandle: 0 };
+  const evades = new Uint8Array(capacity);
+  const record: HitFlashRecord = { amount: 0, wasCrit: false, sourceHandle: 0, evaded: false };
   let count = 0;
   return {
     emit<K extends EventKind>(event: GameEvent<K>): void {
       // The sanctioned structural narrowing (NS-1: no branch on `.kind` outside a registry).
-      if (count >= capacity || !isDamageDealt(event)) return;
+      if (count >= capacity) return;
+      if (isDamageEvaded(event)) {
+        targets[count] = event.targetHandle;
+        amounts[count] = 0;
+        sources[count] = event.sourceHandle;
+        crits[count] = 0;
+        evades[count] = 1;
+        count += 1;
+        return;
+      }
+      if (!isDamageDealt(event)) return;
       const i = count;
+      evades[i] = 0;
       targets[i] = event.targetHandle;
       amounts[i] = event.amount;
       sources[i] = event.sourceHandle;
@@ -64,6 +78,7 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         record.amount = amounts[i]!;
         record.wasCrit = crits[i] === 1;
         record.sourceHandle = sources[i]!;
+        record.evaded = evades[i] === 1;
         flash(targets[i]!, record);
       }
       count = 0;

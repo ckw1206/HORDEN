@@ -18,8 +18,7 @@ import type { InputFrame } from "@/core/input";
  *
  * The app layer computes `self`: only the run knows which handle is the player's, and the
  * renderer must be told whether the model it is flashing is the player taking a hit.
- * `amount` travels with the hit for the cues that read a magnitude (`09` §5.6); the flash
- * tiers do not read it today.
+ * `amount` is the number the hit draws (R-24.1, R-24.4); the flash tiers do not read it.
  */
 export interface HitFlashInfo {
   /** The damage the hit dealt (`DamageDealt.amount`). */
@@ -28,6 +27,8 @@ export interface HitFlashInfo {
   readonly wasCrit: boolean;
   /** The flashed model is the player's own. */
   readonly self: boolean;
+  /** The hit was evaded (R-21.5): the player shows `EVADE` (R-24.3) and no flash plays. */
+  readonly evaded: boolean;
 }
 
 export interface RunRenderer {
@@ -48,9 +49,10 @@ export interface RunRenderer {
     input: Readonly<InputFrame> | null,
   ): void;
   /**
-   * Flash the model of `handle` white for a moment (`09` §7.3, §10.10). Render only: it
-   * changes the instance colour and nothing the sim reads. A handle that is not drawn
-   * is ignored. `info` picks the tier of the cue (`09` §7.1).
+   * Flash the model of `handle` white for a moment (`09` §7.3, §10.10) and float the hit's
+   * damage number over it (`09` §15.1, R-24.1–R-24.3). Render only: it changes the instance
+   * colour and its own effect pool, nothing the sim reads. A handle that is not drawn is
+   * ignored. `info` picks the tier of the cue and the number's style (`09` §7.1).
    */
   flashHit?(handle: number, info: HitFlashInfo): void;
   /**

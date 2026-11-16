@@ -131,6 +131,8 @@ interface ScoutRow {
   rotY: number;
   meshKind: number;
   tint: number;
+  /** An XP orb's value at spawn (R-9.1); `0` for every other row (`02` §9.1, R-24.5). */
+  value: number;
 }
 
 /** The store shapes this producer reads, structurally (never a concrete class). */
@@ -185,6 +187,7 @@ interface SnapshotBuffer {
   bossRows: BossRowBlock[];
   entities: Float32Array;
   entityHandles: Float64Array;
+  orbValues: Float32Array;
   /**
    * The exact-count views handed to render. `subarray` allocates a small view
    * object, so it is cached here and rebuilt only when the row count changes —
@@ -194,6 +197,7 @@ interface SnapshotBuffer {
   rows: number;
   entitiesView: Float32Array;
   handlesView: Float64Array;
+  valuesView: Float32Array;
 }
 
 /** The per-sim double-buffered publisher state. */
@@ -284,6 +288,7 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   const backSnapshot = state.snapshots[state.front ^ 1]!;
   const entities = back.entities;
   const entityHandles = back.entityHandles;
+  const orbValues = back.orbValues;
 
   for (let i = 0; i < count; i += 1) {
     // A preallocated per-slot copy: distinct per row, never the store's reused
@@ -300,6 +305,7 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
     // Lossless `R-16.7` handle: index (low 32) plus the slot's generation, read
     // from the handle table so a recycled slot carries its bumped generation.
     entityHandles[i] = row.handle;
+    orbValues[i] = row.value;
   }
 
   // Expose exactly the row count: a longer view would hand render stale rows
@@ -308,6 +314,7 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   if (back.rows !== count) {
     back.entitiesView = entities.subarray(0, count * LANES_PER_ENTITY);
     back.handlesView = entityHandles.subarray(0, count);
+    back.valuesView = orbValues.subarray(0, count);
     back.rows = count;
   }
   const liveEntities = back.entitiesView;
@@ -319,6 +326,7 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   backSnapshot.alpha = alpha;
   backSnapshot.entities = liveEntities;
   backSnapshot.entityHandles = liveHandles;
+  backSnapshot.orbValues = back.valuesView;
   // Reuse the snapshot's existing `player` object and write its fields in place:
   // replacing it with a fresh literal would allocate one object per frame, and
   // this path is reached from the render loop (`AGENTS.md` §4: no allocation on
@@ -514,6 +522,7 @@ function scoutFor(sim: Sim): Scout {
         slot.rotY = 0;
         slot.meshKind = (orb.healAmount ?? 0) > 0 ? LANE_FOR_HEAL_GLOBE : LANE_FOR_ORB;
         slot.tint = 0;
+        slot.value = orb.value;
       },
     };
     growScout(made, DEFAULT_SNAPSHOT_CAPACITY);
@@ -539,6 +548,7 @@ function growScout(scout: Scout, capacity: number): void {
       rotY: 0,
       meshKind: 0,
       tint: 0,
+      value: 0,
     };
   }
 }
@@ -547,6 +557,7 @@ function growScout(scout: Scout, capacity: number): void {
 function nextRow(scout: Scout): ScoutRow {
   if (scout.count >= scout.rows.length) growScout(scout, scout.rows.length * 2);
   const row = scout.rows[scout.count]!;
+  row.value = 0;
   scout.count += 1;
   return row;
 }
@@ -610,9 +621,11 @@ function grow(state: RenderSnapshotState, count: number): void {
   for (const buffer of state.buffers) {
     buffer.entities = new Float32Array(capacity * LANES_PER_ENTITY);
     buffer.entityHandles = new Float64Array(capacity);
+    buffer.orbValues = new Float32Array(capacity);
     buffer.rows = -1;
     buffer.entitiesView = buffer.entities.subarray(0, 0);
     buffer.handlesView = buffer.entityHandles.subarray(0, 0);
+    buffer.valuesView = buffer.orbValues.subarray(0, 0);
   }
   state.capacity = capacity;
   state.growthEvents += 1;
@@ -626,9 +639,12 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
   const makeBuffer = (): SnapshotBuffer => {
     const entities = new Float32Array(capacity * LANES_PER_ENTITY);
     const entityHandles = new Float64Array(capacity);
+    const orbValues = new Float32Array(capacity);
     return {
       entities,
       entityHandles,
+      orbValues,
+      valuesView: orbValues.subarray(0, 0),
       rows: 0,
       entitiesView: entities.subarray(0, 0),
       handlesView: entityHandles.subarray(0, 0),
@@ -643,6 +659,7 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
     alpha: 0,
     entities: buffer.entitiesView,
     entityHandles: buffer.handlesView,
+    orbValues: buffer.valuesView,
     player: { handle: NULL_HANDLE, x: 0, y: 0, z: 0, rotY: 0, grounded: true },
     lockOnHandle: null,
     bosses: [],

@@ -70,6 +70,7 @@ export {
   ENTITY_LANES,
   MAX_SNAPSHOT_ROWS,
   angleLerp,
+  applyXpOrbTier,
   composeInstanceMatrix,
   createSnapshotBridge,
   headingFromDelta,

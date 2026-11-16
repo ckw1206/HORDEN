@@ -264,7 +264,7 @@ export function createRunDriver(
       renderer.dispose();
       throw error;
     }
-    const flashInfo = { amount: 0, wasCrit: false, self: false };
+    const flashInfo = { amount: 0, wasCrit: false, self: false, evaded: false };
     const loop = createSimLoop({
       step: (dtTicks, latched) => stepSimulation(sim, dtTicks, latched),
       session: {
@@ -289,6 +289,7 @@ export function createRunDriver(
       flashTarget: (handle, info) => {
         flashInfo.amount = info.amount;
         flashInfo.wasCrit = info.wasCrit;
+        flashInfo.evaded = info.evaded;
         flashInfo.self = handle === playerHandle;
         renderer.flashHit?.(handle, flashInfo);
       },

@@ -1372,3 +1372,10 @@
   - Boss names: the guardian is Rootbeast and the final boss is Rootheart in every doc, as `displayName` in `src/content/bosses/guardian-rootbeast.ts` and `src/content/bosses/finalboss-rootheart.ts` gives them. D-30's earlier names are superseded.
 - **Why:** the shipped content is what the play-bot gates and balance measurements ran against (D-276, D-448), so the code values are the tested ones; restoring the old rulebook numbers would retune two bosses and the elite without a measurement.
 - **Reversal:** an `01` amendment that restores the earlier values, with the matching content edits in the files named above and a re-run of the Classic and Survival gates.
+
+## D-481 — B1 ships without the damage-number off switch and tier selection; Essence wisps, element tint, aggregation and the crit burst move to B6
+
+- **Date:** 2026-11-16. Owner to confirm.
+- **Decision:** B1 builds R-24.1–R-24.5, the `EVADE` number of R-24.3 (the renderer draws it on `DamageEvaded`; B2's evasion stage emits it, R-21.5) and the XP and number rows of R-24.7. It does not build the `08` §12 damage-number toggle or a live-cap tier selector. The Essence wisps (R-24.6), element tint, `09` §7.2 aggregation and §7.3 crit burst are scheduled in B6 (`15` §13.1).
+- **Why:** the toggle would add a persisted setting (a settings-save change, D-475) and the tier selector would add a graphics-tier control that no screen has; each is a control with no consumer in this phase (`AGENTS.md` §5). Tint and aggregation need an element and a source on the hit path, and the wisps need `EssenceBanked` positions from the sim, all of which belong with B6's effect work.
+- **Reversal:** build the toggle with the settings record and pass its value to the pool's `liveCap` and the mesh's `visible`; the pool already takes a live cap per tier.

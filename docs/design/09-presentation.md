@@ -1,6 +1,6 @@
 # 09 — Presentation (rendering, VFX, audio, art direction, asset pipeline)
 
-**Status:** authoritative for the presentation design. **Build status:** built: the three.js run renderer (`src/render/scene/`: instanced actors from the snapshot, the camera rig, sky, ground and props), the procedural per-lane models (`src/render/models/`), the material library (`src/render/materials/`), the static world with hazard, portal and telegraph decals (`src/render/world/`), the shake controller (`src/render/shake/`, not wired to events), the hit flash (`src/app/run/hit-flash-sink.ts`), the input and settings services (`src/services/input/`, `src/services/settings/`), the in-run React UI (`src/ui/`), the run composition (`src/app/run/`), the lab renderer (`src/render/harness/`) and the debug overlay. **Not built:** effects and particles (§6), damage numbers (§7.2), audio (§9, out of scope under `DECISIONS.md` D-32), the asset pipeline and loader (§11.1–§11.9), `services/audio`, `services/assets`, shadows and post-processing, and lock-on (`docs/STATUS.md`). **Adopted stack** (`DECISIONS.md` D-14, D-18): three.js used directly (no `@react-three/*`), React for menus/HUD with a Zustand view-model store; Rapier is not adopted (D-90).
+**Status:** authoritative for the presentation design. **Build status:** built: the three.js run renderer (`src/render/scene/`: instanced actors from the snapshot, the camera rig, sky, ground and props), the procedural per-lane models (`src/render/models/`), the material library (`src/render/materials/`), the static world with hazard, portal and telegraph decals (`src/render/world/`), the shake controller (`src/render/shake/`, not wired to events), the hit flash (`src/app/run/hit-flash-sink.ts`), the input and settings services (`src/services/input/`, `src/services/settings/`), the in-run React UI (`src/ui/`), the run composition (`src/app/run/`), the lab renderer (`src/render/harness/`) and the debug overlay. **Not built:** effects and particles (§6), damage-number aggregation (§7.2; the numbers themselves are built, §15.1), audio (§9, out of scope under `DECISIONS.md` D-32), the asset pipeline and loader (§11.1–§11.9), `services/audio`, `services/assets`, shadows and post-processing, and lock-on (`docs/STATUS.md`). **Adopted stack** (`DECISIONS.md` D-14, D-18): three.js used directly (no `@react-three/*`), React for menus/HUD with a Zustand view-model store; Rapier is not adopted (D-90).
 **Owner layer(s):** L4 `render` (owner) and the L3 `services` modules it consumes (`services/input`, `services/settings`; `services/audio` and `services/assets` are not built). Consumes L0 `core` contracts and the L2 `sim` read-only projections (`RenderSnapshot`, `UiProjection`, `EventSource`). Owns no simulation state. The UI projection is pushed into `ui/store` by **`ui/sim-bridge` (L5)**, never by a `services`-layer module (`10` §3.2 LAY-1, IR-5a); this doc names it only because §2 reads the same snapshot cadence.
 **Depends on:** `DESIGN-CHARTER.md` §2.1 (metres, Y-up, `1/60 s`, seconds/metres authoring), §2.3 (the layer model — `render` sits *above* `sim`), §2.5 (pinned stack), §3 (house style); `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none); `docs/horden_spec_and_development_plan_init.md` §13 (visual and audio direction), §16.1–§16.2 (entity rendering, pooling), §20 (MVP ceiling); `02-simulation.md` §9.1 (snapshot + interpolation model), §8.2 (the **frozen** event catalogue — names used verbatim), §7.1 (RNG streams; `STREAM_COSMETIC` excluded from the state hash), §7.4 (what is not hashed); `13-performance.md` §7 (the rendering-cost numbers this doc **adopts**), §3 (the consolidated caps table), §9 (degradation tiers); `03-combat.md` §6 (Collision — collision layers, shapes per entity class); `07-world-stages.md` §2 (the region data model and its presentation-only fields), §3 (authoring, the region record); `10-modules.md` (the module map this doc places its modules in).
 
@@ -1082,7 +1082,14 @@ This document owns only: the render-tree composition, the per-entity-class rende
 
 ## 15. Combat feedback and loot presentation (P4)
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built. Every number is `01` §24's. This
+**Status:** designed for P4 (`15-roadmap.md` §13). **B1: built** — the damage numbers of §15.1
+(normal, crit, player-hurt and `EVADE` styles, R-24.1–R-24.4) and the XP orb tiers of §15.2 (R-24.5), in
+`render/feedback`. The `EVADE` number of R-24.3 is drawn on a `DamageEvaded` event (the event is declared in
+`core/events`; the sim emits none until B2's evasion stage, R-21.5). **Not built yet:** the `08` §12
+damage-number off switch and tier selection (neither a settings control nor a graphics tier selector
+exists; the live cap is fixed at High's `PERF_DAMAGE_NUMBERS_LIVE_MAX`), and the items deferred to
+B6: element tint, §7.2's aggregation (the hit path carries no element or source yet), §7.3's crit
+burst of `CRIT_BURST_S`, and the Essence wisps of R-24.6. Every number is `01` §24's. This
 section extends §7 and keeps its ownership line: world-space feedback is this document's, toasts
 and panels are `08`'s.
 
@@ -1095,8 +1102,8 @@ crit style. Implementation shape:
   `EVADE`); per-instance attributes carry glyph indices, colour, scale and age, so normal, crit and
   player-side numbers are one draw.
 - **Spawn** on `DamageDealt` (enemy targets), on `DamageDealt` with the player as target (hurt
-  style), and on `DamageEvaded` (`EVADE`). Position and jitter are derived from the event fields
-  only (R-24.1), never from a sim stream (R-16.1's `STREAM_COSMETIC` belongs to the sim).
+  style), and on `DamageEvaded` (`EVADE`). Position is the target's head in the snapshot being drawn and the jitter is derived from the target's slot index and
+  the tick (R-24.1), never from a sim stream (R-16.1's `STREAM_COSMETIC` belongs to the sim).
 - **Crit**: scale, colour, `!`, outline and pop (R-24.2), plus §7.3's crit burst lasting
   `CRIT_BURST_S`. Crits bypass aggregation; normal hits keep §7.2's.
 - **Caps and pool**: `13` §3 row 8 and §5.5 unchanged: the live cap is the tier's
@@ -1108,9 +1115,11 @@ crit style. Implementation shape:
 
 ### 15.2 XP orbs, Essence wisps and gold
 
-- **XP orbs** pick one of three looks by value at spawn (R-24.5): size and colour change together,
-  one instanced mesh per tier. The render reads the orb's value from the snapshot (`02` §9.1 gains
-  an orb `value` lane in branch B1).
+- **XP orbs** pick one of three looks by value at spawn (R-24.5): size and colour change together.
+  All tiers share the one XP orb instanced mesh; the tier sets each instance's scale and its
+  instance colour, so the tiers cost no extra draw. The render reads the orb's value from the
+  snapshot's optional `orbValues` array (`02` §9.1), parallel to the entity rows, not a lane of the
+  packed row.
 - **Essence wisps** (R-24.6) spawn on `EssenceBanked` events that carry a position (`02` §8.2), fly
   to the player's interpolated position on an arc, and vanish. They are a pooled effect of capacity
   `ESSENCE_WISP_LIVE_MAX`, dropped-newest at the cap, with their own pool invariant test.

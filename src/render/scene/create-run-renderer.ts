@@ -11,8 +11,8 @@
  * a coarse body `InstancedMesh` (no hull) over its far pool, which rows beyond the LOD distance
  * fill (`13` §7.5). The world is a gradient sky dome, a
  * vertex-coloured grass field and scattered props, lit by a warm key light and a hemisphere
- * light under horizon fog. The scene is three roots, as `09` §2.4 names them: the world and the
- * actors; effects arrive with a later phase.
+ * light under horizon fog. The scene is three roots, as `09` §2.4 names them: the world, the
+ * actors and the effects, which hold the pooled damage numbers (`09` §15.1).
  *
  * The host needs a definite size (the app gives it the window). The canvas is `100% × 100%`, so
  * a host that sizes itself from its content would be sized by the canvas in turn.
@@ -37,6 +37,13 @@ import {
 } from "three";
 import type { RenderSnapshot } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
+import {
+  NUMBER_KIND,
+  PERF_DAMAGE_NUMBERS_LIVE_MAX,
+  createDamageNumberPool,
+  createNumberMesh,
+  type HeadPoint,
+} from "@/render/feedback";
 import { createMaterialLibrary } from "@/render/materials";
 import {
   buildModelGeometry,
@@ -68,10 +75,16 @@ import {
 } from "./scene-config";
 import type { CreateRunRenderer, HitFlashInfo, RunRenderer } from "./run-renderer";
 import { createSky } from "./sky";
-import { MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
+import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
 import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
 import { computeDrawingBuffer, type DrawingBufferSize } from "./viewport";
-import { ANIM_PROFILES, VISUALS, applyEnemyScale } from "./visuals";
+import {
+  ANIM_PROFILES,
+  MESH_KIND,
+  VISUALS,
+  applyEnemyScale,
+  visualIndexForMeshKind,
+} from "./visuals";
 
 /**
  * Create the run renderer in `host`. Throws when the host has no window or WebGL is
@@ -158,7 +171,8 @@ function assemble(
   );
   const worldRoot = new Group();
   const actorsRoot = new Group();
-  scene.add(worldRoot, actorsRoot);
+  const effectsRoot = new Group();
+  scene.add(worldRoot, actorsRoot, effectsRoot);
 
   const gradientMap = createGradientMap();
   const library = createMaterialLibrary(() => createToonMaterial(gradientMap));
@@ -268,6 +282,39 @@ function assemble(
     mesh === null ? null : { start: 0, count: 0 },
   );
 
+  // --- Effects root: damage numbers (`09` §7.2, §15.1, R-24.1–R-24.4). The run renderer is
+  // fixed at the High tier, so its live cap is High's (`13` §3 row 8). ---
+  const numbers = createDamageNumberPool(PERF_DAMAGE_NUMBERS_LIVE_MAX.high);
+  const numberMesh = createNumberMesh(host.ownerDocument, numbers.capacity);
+  effectsRoot.add(numberMesh.mesh);
+  let frameSnapshot: Readonly<RenderSnapshot> | null = null;
+  // A hit's anchor: the target's head in the snapshot being drawn (R-24.1, R-24.3).
+  const headOf = (handle: number, out: HeadPoint): boolean => {
+    const snap = frameSnapshot;
+    if (snap === null) return false;
+    const handles = snap.entityHandles;
+    const lanes = snap.entities;
+    for (let i = 0; i < handles.length; i += 1) {
+      if (handles[i] !== handle) continue;
+      const base = i * ENTITY_LANES;
+      const visual = VISUALS[visualIndexForMeshKind(lanes[base + 5]!)]!;
+      out.x = lanes[base + 1]!;
+      out.y = lanes[base + 2]! + visual.liftM + visual.heightM;
+      out.z = lanes[base + 3]!;
+      out.index = lanes[base]!;
+      return true;
+    }
+    if (handle === snap.player.handle) {
+      const visual = VISUALS[MESH_KIND.PLAYER]!;
+      out.x = snap.player.x;
+      out.y = snap.player.y + visual.liftM + visual.heightM;
+      out.z = snap.player.z;
+      out.index = 0;
+      return true;
+    }
+    return false;
+  };
+
   const camera = new PerspectiveCamera(
     CAMERA_CONFIG.fovDeg,
     1,
@@ -348,9 +395,19 @@ function assemble(
 
     flashHit(handle: number, info: HitFlashInfo): void {
       if (disposed) return;
+      if (info.evaded) {
+        numbers.enqueue(handle, 0, NUMBER_KIND.evade);
+        return;
+      }
+      // R-24.2, R-24.3: the hurt style on the player, the crit style on a crit, else plain.
+      numbers.enqueue(
+        handle,
+        info.amount,
+        info.self ? NUMBER_KIND.hurt : info.wasCrit ? NUMBER_KIND.crit : NUMBER_KIND.normal,
+      );
       // The tier of the cue: the player taking a hit ranks above a critical the player
       // dealt, which ranks above a plain hit (`09` §7.1, §7.3). The brightness of each tier
-      // is render/models' own table; `amount` is not read by the flash.
+      // is render/models' own table.
       if (info.self) {
         animator.flash(handle, "self");
       } else if (info.wasCrit) {
@@ -373,6 +430,11 @@ function assemble(
 
       animator.begin(dtSeconds);
       bridge.update(snapshot);
+      numbers.update(dtSeconds);
+      frameSnapshot = snapshot;
+      numbers.flush(headOf, snapshot.tick);
+      frameSnapshot = null;
+      numberMesh.update(numbers, reducedMotion);
       const frame: WorldFrame = snapshot;
       if (world.update(frame)) {
         bindTerrain();
@@ -434,6 +496,7 @@ function assemble(
       for (let i = 0; i < props.geometries.length; i += 1) props.geometries[i]!.dispose();
       for (let i = 0; i < materials.length; i += 1) materials[i]!.dispose();
       world.dispose();
+      numberMesh.dispose();
       library.dispose();
       gradientMap.dispose();
       canvas.remove();

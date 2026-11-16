@@ -224,7 +224,7 @@ Capacities cross-reference §3 (rows in parentheses). New capacities are **new (
 10. **Render instance buffers** — per-mesh-kind `InstancedMesh` capacity (§8.4), allocated in `render`.
 11. **Audio voice pool** — bounded concurrent one-shot voices (`render`/`services` audio bus; §5.6 item 11).
 
-Pools 6–7 are presentation pools owned in `render`, and neither is built: there is no particle system, and damage numbers exist only in the dev lab (`render/harness`). 1–5 and 8–9 are sim pools owned in `sim`; 10–11 are render/service pools. All obey §5.2 reset safety.
+Pools 6–7 are presentation pools owned in `render`, and neither is built: there is no particle system, and the damage-number pool is built (`render/feedback`, `09` §15.1). 1–5 and 8–9 are sim pools owned in `sim`; 10–11 are render/service pools. All obey §5.2 reset safety.
 
 ---
 

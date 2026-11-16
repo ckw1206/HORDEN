@@ -41,7 +41,8 @@
  */
 
 import type { RenderSnapshot } from "@/core/contracts";
-import type { Animator } from "@/render/models";
+import { XP_ORB_COLORS, XP_ORB_SCALE, xpOrbTier } from "@/render/feedback";
+import { PALETTE_LINEAR, srgbToLinear, type Animator } from "@/render/models";
 import {
   COLOR_FLOATS,
   MATRIX_FLOATS,
@@ -67,6 +68,42 @@ const DEFAULT_LOD_PLAN: LodPlan = {
   distanceM: lodDistanceM(PERF_TIERS.high.lodBias),
   nearCap: ENEMY_INSTANCE_CAPACITY,
 };
+
+/**
+ * R-24.5 — per XP orb tier, the instance colour that turns the orb's `orb_xp` body into the
+ * tier's colour (the instance colour multiplies the vertex colour), three linear floats each.
+ */
+const XP_TIER_TINT: Float32Array = (() => {
+  const out = new Float32Array(XP_ORB_COLORS.length * 3);
+  const body = PALETTE_LINEAR.orb_xp;
+  for (let t = 0; t < XP_ORB_COLORS.length; t += 1) {
+    const hex = XP_ORB_COLORS[t]!;
+    out[t * 3] = srgbToLinear(((hex >> 16) & 0xff) / 255) / body[0];
+    out[t * 3 + 1] = srgbToLinear(((hex >> 8) & 0xff) / 255) / body[1];
+    out[t * 3 + 2] = srgbToLinear((hex & 0xff) / 255) / body[2];
+  }
+  return out;
+})();
+
+/**
+ * R-24.5 — draw the orb in `pool`'s last acquired slot at its tier: the tier's scale on the
+ * instance matrix and the tier's colour on the instance colour, together. The collection
+ * radius is the sim's and does not change.
+ */
+export function applyXpOrbTier(pool: InstancePool, value: number): void {
+  const slot = pool.live - 1;
+  if (slot < 0) return;
+  const tier = xpOrbTier(value);
+  const scale = XP_ORB_SCALE[tier]!;
+  const m = slot * MATRIX_FLOATS;
+  for (let k = 0; k < 11; k += 1) {
+    if (k !== 3 && k !== 7) pool.matrices[m + k] = pool.matrices[m + k]! * scale;
+  }
+  const c = slot * COLOR_FLOATS;
+  pool.colors[c] = pool.colors[c]! * XP_TIER_TINT[tier * 3]!;
+  pool.colors[c + 1] = pool.colors[c + 1]! * XP_TIER_TINT[tier * 3 + 1]!;
+  pool.colors[c + 2] = pool.colors[c + 2]! * XP_TIER_TINT[tier * 3 + 2]!;
+}
 
 /** Lanes per packed entity row: `[index, x, y, z, rotY, meshKind, tint]` (`02` §9.1). */
 export const ENTITY_LANES = 7;
@@ -233,6 +270,7 @@ export function createSnapshotBridge(
   }
   const lodDistanceSq = lod.distanceM * lod.distanceM;
   const playerVisual: number = MESH_KIND.PLAYER;
+  const xpOrbVisual: number = MESH_KIND.XP_ORB;
 
   let prev = createTickBlock(rowCapacity);
   let last = createTickBlock(rowCapacity);
@@ -327,6 +365,7 @@ export function createSnapshotBridge(
     update(snapshot: Readonly<RenderSnapshot>, cullDistanceM: number = RENDER_DISTANCE_M): void {
       const lanes = snapshot.entities;
       const handles = snapshot.entityHandles;
+      const orbValues = snapshot.orbValues;
       const rows = Math.min(Math.floor(lanes.length / ENTITY_LANES), handles.length);
       const count = Math.min(rows, rowCapacity);
       const alphaRaw = snapshot.alpha;
@@ -480,6 +519,9 @@ export function createSnapshotBridge(
           }
         }
         if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!)) {
+          if (visualIndex === xpOrbVisual && orbValues !== undefined) {
+            applyXpOrbTier(pool, orbValues[i] ?? 0);
+          }
           stats.drawn += 1;
           if (pool === farPool) stats.coarse += 1;
         } else stats.dropped += 1;

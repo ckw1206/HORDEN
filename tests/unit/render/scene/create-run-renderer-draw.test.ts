@@ -26,6 +26,12 @@ import {
 } from "three";
 import { MESH_KIND, type RenderSnapshot } from "@/core/contracts";
 import { allocHandle, NULL_HANDLE } from "@/core/ecs";
+import {
+  ATLAS_COLS,
+  DMG_NUM_CRIT_SCALE,
+  DMG_NUM_HEIGHT_M,
+  DMG_NUM_PLAYER_SCALE,
+} from "@/render/feedback";
 import { triangleCount } from "@/render/models";
 import {
   ENEMY_INSTANCE_CAPACITY,
@@ -43,6 +49,7 @@ import {
   type RunRenderer,
 } from "@/render/scene";
 import { minAllocatedBytesPerCall } from "../alloc-guard";
+import { fake2dContext } from "./fake-2d-context";
 import { makeSnapshot, type RowSpec } from "./snapshot-fixture";
 
 const seen = vi.hoisted(() => ({ scene: null as null | Scene, camera: null as null | Camera }));
@@ -82,7 +89,11 @@ function mount(): RunRenderer {
     ResizeObserver: StubResizeObserver,
     matchMedia: () => ({ addEventListener: () => undefined, removeEventListener: () => undefined }),
   };
-  const canvas = { style: {} as Record<string, string>, remove: () => undefined };
+  const canvas = {
+    style: {} as Record<string, string>,
+    getContext: () => fake2dContext(),
+    remove: () => undefined,
+  };
   const host = {
     ownerDocument: { defaultView: view, createElement: () => canvas },
     clientWidth: 800,
@@ -353,9 +364,9 @@ describe("createRunRenderer — LOD (13 §7.5)", () => {
  * The hit info the flash cue reads (`09` §7.1). One object per tier, declared here so the
  * frame path under the allocation guard allocates none of its own.
  */
-const NORMAL_HIT = { amount: 1, wasCrit: false, self: false };
-const CRIT_HIT = { amount: 1, wasCrit: true, self: false };
-const SELF_HIT = { amount: 1, wasCrit: false, self: true };
+const NORMAL_HIT = { amount: 1, wasCrit: false, self: false, evaded: false };
+const CRIT_HIT = { amount: 1, wasCrit: true, self: false, evaded: false };
+const SELF_HIT = { amount: 1, wasCrit: false, self: true, evaded: false };
 
 describe("createRunRenderer — frame path (09 §4.4, §10.10)", () => {
   it("allocates next to nothing per frame, and the instance buffers keep their identity", () => {
@@ -743,5 +754,42 @@ describe("createRunRenderer — setEnemyScale reaches the enemy lanes (R-1.18)",
     expect(plain).toBeGreaterThan(0);
     expect(enemyInstanceScale(1.6) / plain).toBeCloseTo(1.6, 5);
     expect(enemyInstanceScale(1) / plain).toBeCloseTo(1, 9);
+  });
+  it("a crit through flashHit takes the crit number style, a normal hit the plain one (R-24.2)", () => {
+    const numbersOf = (wasCrit: boolean, evaded = false) => {
+      const renderer = mount();
+      const base = makeSnapshot(rows(1, [MESH_KIND.ENEMY_BASIC], 1), { tick: 1, alpha: 0 });
+      renderer.draw(base, 0, null);
+      renderer.flashHit?.(base.entityHandles[0]!, { amount: 42, wasCrit, self: evaded, evaded });
+      renderer.draw(base, 0, null);
+      // The effects root (`09` §2.4) holds the one damage-number mesh.
+      const mesh = seen.scene!.children[2]!.children[0] as Mesh;
+      const geometry = mesh.geometry as BufferGeometry & { instanceCount: number };
+      const cells = geometry.getAttribute("iCell");
+      const sizes = geometry.getAttribute("iOffsetSize");
+      const out = { cells: [] as number[], sizes: [] as number[], visible: mesh.visible };
+      for (let i = 0; i < geometry.instanceCount; i += 1) {
+        out.cells.push(cells.getX(i));
+        out.sizes.push(sizes.getZ(i));
+      }
+      renderer.dispose();
+      return out;
+    };
+    const normal = numbersOf(false);
+    const crit = numbersOf(true);
+    expect(normal.visible && crit.visible).toBe(true);
+    // Glyph cells: "42" on the plain atlas row; "42!" on the thicker-outline row.
+    expect(normal.cells).toEqual([4, 2]);
+    expect(crit.cells).toEqual([ATLAS_COLS + 4, ATLAS_COLS + 2, ATLAS_COLS + 13]);
+    // R-24.3: an evaded hit shows the word EVADE (E V A D E) at the player-side size, no amount.
+    const evade = numbersOf(false, true);
+    expect(evade.cells).toEqual([14, 15, 16, 17, 14]);
+    evade.sizes.forEach((size) =>
+      expect(size).toBeCloseTo(DMG_NUM_HEIGHT_M * DMG_NUM_PLAYER_SCALE, 5),
+    );
+    normal.sizes.forEach((size) => expect(size).toBeCloseTo(DMG_NUM_HEIGHT_M, 5));
+    crit.sizes.forEach((size) =>
+      expect(size).toBeCloseTo(DMG_NUM_HEIGHT_M * DMG_NUM_CRIT_SCALE, 5),
+    );
   });
 });

@@ -72,6 +72,12 @@ export interface RenderSnapshot {
    * object-per-entity"; `09` §3.2 matching by the packed `handle` lane; `R-16.7`).
    */
   entityHandles: Float64Array;
+  /**
+   * Each row's XP orb value at spawn (R-9.1), aligned 1:1 with `entities`; `0` for a row that
+   * is not an XP orb. Render picks the orb's look from it (R-24.5). Absent from a producer
+   * that publishes no orbs.
+   */
+  orbValues?: Float32Array;
   player: {
     handle: EntityHandle;
     x: number;

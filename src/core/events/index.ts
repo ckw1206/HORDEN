@@ -49,6 +49,7 @@ export type EventKind =
   | "EntityDespawned"
   // Combat
   | "DamageDealt"
+  | "DamageEvaded"
   | "KnockbackApplied"
   | "StatusApplied"
   | "StatusExpired"
@@ -125,6 +126,7 @@ export interface EventPayload {
     wasCrit: boolean;
     abilityId: AbilityDefId;
   };
+  DamageEvaded: { sourceHandle: EntityHandle; targetHandle: EntityHandle; abilityId: AbilityDefId };
   KnockbackApplied: { targetHandle: EntityHandle; sourceHandle: EntityHandle; impulse: number };
   StatusApplied: {
     targetHandle: EntityHandle;
@@ -215,6 +217,14 @@ export type GameEvent<K extends EventKind = EventKind> = {
  */
 export function isDamageDealt(event: GameEvent): event is GameEvent<"DamageDealt"> {
   return "wasCrit" in event && "amount" in event;
+}
+
+/**
+ * Narrow an event to `DamageEvaded` (R-21.5), structurally like {@link isDamageDealt}: it is the
+ * only event carrying `sourceHandle` and `abilityId` but no `amount` (`02` §8.2).
+ */
+export function isDamageEvaded(event: GameEvent): event is GameEvent<"DamageEvaded"> {
+  return "sourceHandle" in event && "abilityId" in event && !("amount" in event);
 }
 
 /** Unsubscribe handle returned by `EventSource.subscribe` (`02` §8.1). */

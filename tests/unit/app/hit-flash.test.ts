@@ -47,6 +47,26 @@ describe("createHitFlashSink", () => {
     expect(seen).toHaveLength(2);
   });
 
+  it("queues a DamageEvaded on the player as an evaded record with no amount (R-21.5, R-24.3)", () => {
+    const sink = createHitFlashSink(4);
+    sink.emit({
+      kind: "DamageEvaded",
+      tick: 1,
+      sourceHandle: 3 as EntityHandle,
+      targetHandle: 8 as EntityHandle,
+      abilityId: "a" as never,
+    });
+    sink.emit(damageDealt(9));
+    const seen: [number, number, boolean, boolean][] = [];
+    sink.drain((handle, info) => {
+      seen.push([handle, info.amount, info.wasCrit, info.evaded]);
+    });
+    expect(seen).toEqual([
+      [8, 0, false, true],
+      [9, expect.any(Number), expect.any(Boolean), false],
+    ]);
+  });
+
   it("hands the amount, the crit flag and the source handle of every hit", () => {
     const sink = createHitFlashSink(4);
     sink.emit({ ...damageDealt(7), amount: 12.5, wasCrit: true, sourceHandle: 3 as EntityHandle });
@@ -161,6 +181,7 @@ describe("RunDriver hit flash", () => {
       amount: number;
       wasCrit: boolean;
       self: boolean;
+      evaded: boolean;
     }[] = [];
     const frame: InputFrame = {
       move: { x: 0, y: 0 },
@@ -184,7 +205,13 @@ describe("RunDriver hit flash", () => {
         resize() {},
         dispose() {},
         flashHit: (handle, info) => {
-          calls.push({ handle, amount: info.amount, wasCrit: info.wasCrit, self: info.self });
+          calls.push({
+            handle,
+            amount: info.amount,
+            wasCrit: info.wasCrit,
+            self: info.self,
+            evaded: info.evaded,
+          });
         },
       }),
       reduceMotion: () => false,
@@ -233,8 +260,8 @@ describe("RunDriver hit flash", () => {
     onFrame(0);
 
     expect(calls).toEqual([
-      { handle: player, amount: 9, wasCrit: false, self: true },
-      { handle: 43, amount: 17, wasCrit: true, self: false },
+      { handle: player, amount: 9, wasCrit: false, self: true, evaded: false },
+      { handle: 43, amount: 17, wasCrit: true, self: false, evaded: false },
     ]);
     driver.dispose();
   });

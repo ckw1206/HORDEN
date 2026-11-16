@@ -748,6 +748,7 @@ registry joins §8's table, in the branch that creates it; until then neither ex
 | `sim/build` | L2 | the pure tree-and-gear fold, the R-22.8 clamp, heartwood effects | heartwood effects |
 | `sim/loot` | L2 | the loot system, loot pickups, the run loot ledger | — |
 | `ui/hub/armory`, `ui/hub/tree` | L5 | the two hub screens (`08` §16) | — |
+| `render/feedback` (B1, built) | L4 | the damage-number pool and its glyph mesh, the number format and styles, the XP orb tiers (`09` §15.1, §15.2) | — |
 | `render/effects` (extended) | L4 | the skill effect sets of `22-skill-vfx.md`, their shape union and pool | skill effect sets (inside the existing effect registry, `09` §6.2) |
 
 Existing modules gain registry entries only: `sim/abilities/behaviors` (`ground_line`,
