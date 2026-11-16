@@ -29,6 +29,12 @@ function playerHealthOf(world: PlayerWorldSlice) {
   return store?.peek(handle);
 }
 
+/** `R-7.6` — whether the player's health has reached 0 (the `DYING` window or later). */
+export function playerIsDowned(world: PlayerWorldSlice): boolean {
+  const record = playerHealthOf(world);
+  return record !== undefined && record.health <= 0;
+}
+
 /**
  * `R-7.1` — set the player's `maxHealth` to
  * `(PLAYER_BASE_HEALTH × (1 + maxHealthPctSum) + maxHealthFlatSum) × (1 + maxHealthMeta)`, the

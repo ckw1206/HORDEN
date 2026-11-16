@@ -18,7 +18,7 @@
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "./bootstrap";
 import { REGISTRY } from "./systems/registry";
-import { runTimerAdvances } from "./systems/system-def";
+import { inLevelUpGrace, runTimerAdvances, schedulingPhase } from "./systems/system-def";
 
 // Re-exported so the run-timer predicate keeps its public path (`sim/step`)
 // although it lives in the `system-def` leaf. The predicate's production caller
@@ -62,6 +62,33 @@ export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): vo
     // to the `R-14.3` phase matrix: the scheduler could not freeze it. `RunTimer`
     // sits at order 50 — below every gameplay row — so the clock still advances
     // before any system reads it.
-    REGISTRY.run(sim, input, world.run.phase);
+    // R-14.4: the level-up grace ticks run as RUN_ACTIVE with the input withheld.
+    REGISTRY.run(sim, inLevelUpGrace(sim) ? graceInput(input) : input, schedulingPhase(sim));
   }
+}
+
+/** Reused by {@link graceInput}; written in full on every grace tick. */
+const graceFrame: InputFrame = {
+  move: { x: 0, y: 0 },
+  aimYaw: 0,
+  aimPitch: 0,
+  buttons: 0,
+  pressed: 0,
+  seq: 0,
+};
+
+/**
+ * `R-14.4` — the frame a grace tick runs on: no movement, no held or pressed
+ * buttons. The aim and `seq` are carried over, so the camera is not snapped and a
+ * press latched during grace is consumed by grace (R-18.2) rather than replayed.
+ */
+function graceInput(input: InputFrame): InputFrame {
+  graceFrame.move.x = 0;
+  graceFrame.move.y = 0;
+  graceFrame.aimYaw = input.aimYaw;
+  graceFrame.aimPitch = input.aimPitch;
+  graceFrame.buttons = 0;
+  graceFrame.pressed = 0;
+  graceFrame.seq = input.seq;
+  return graceFrame;
 }

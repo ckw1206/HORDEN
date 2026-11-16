@@ -68,7 +68,7 @@ import { BossStartSystem } from "./boss-start-system";
 import { RunTerminationSystem } from "./run-termination-system";
 // `02` §5.3: the round lifecycle (key 1375, `01` §19).
 import { RoundSystem } from "./round-system";
-import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
+import { maskIncludes, schedulingPhase, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
 // name `SystemDef`/`phaseMask` without importing this table (which imports the
@@ -169,7 +169,7 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
         // this tick (R-5.14 step 4, R-9.3), so it runs on the latched phase alone.
         if (
           maskIncludes(def.phaseMask, phase) &&
-          (def.id === LATCHED_PHASE_ONLY_ID || maskIncludes(def.phaseMask, sim.world.run.phase))
+          (def.id === LATCHED_PHASE_ONLY_ID || maskIncludes(def.phaseMask, schedulingPhase(sim)))
         ) {
           def.run(sim, input);
         }

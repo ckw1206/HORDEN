@@ -12,7 +12,9 @@ const INPUT = { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, presse
 describe("R-19.11 the tick that opens a choice", () => {
   it("R-19.11: a system masked to RUN_ACTIVE does not run after an earlier system opens LEVEL_UP", () => {
     const ran: string[] = [];
-    const sim = { world: { run: { phase: "RUN_ACTIVE" } } } as unknown as Sim;
+    const sim = {
+      world: { run: { phase: "RUN_ACTIVE" }, progression: { levelUpState: "LU_PRESENT" } },
+    } as unknown as Sim;
     const opener: SystemDef = {
       id: "LevelUpSystem" as SystemDef["id"],
       order: 10,
@@ -38,7 +40,9 @@ describe("R-19.11 the tick that opens a choice", () => {
 
   it("R-19.11: a system whose mask includes the new phase still runs", () => {
     const ran: string[] = [];
-    const sim = { world: { run: { phase: "RUN_ACTIVE" } } } as unknown as Sim;
+    const sim = {
+      world: { run: { phase: "RUN_ACTIVE" }, progression: { levelUpState: "LU_PRESENT" } },
+    } as unknown as Sim;
     const opener: SystemDef = {
       id: "LevelUpSystem" as SystemDef["id"],
       order: 10,

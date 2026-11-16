@@ -26,7 +26,7 @@ import type { Sim } from "../bootstrap";
 import type { SessionPhase } from "@/core/content-enums";
 import { phaseMask, type SystemDef } from "./system-def";
 import { abilitySlotsFor, type AbilitySlots } from "../abilities";
-import { healPlayer, syncPlayerMaxHealth } from "../player";
+import { healPlayer, playerIsDowned, syncPlayerMaxHealth } from "../player";
 import {
   advanceLevelUpFsm,
   bankEssence,
@@ -351,6 +351,20 @@ export const LevelUpSystem: SystemDef = {
     // required seam so no end-of-level-up path bypasses it.
     if (sim.world.run.phase === "RUN_RESULTS") {
       ctx.applySelection(run, { kind: "discard" });
+      return;
+    }
+
+    // R-18.7 / 05 §3.2: a death during the grace ticks (R-14.4), or with a level
+    // still queued, discards the level-up. The session leaves LEVEL_UP by its one
+    // legal exit, so the run can then enter RUN_RESULTS (R-1.14).
+    if (
+      playerIsDowned(sim.world) &&
+      (run.levelUpState === "LU_GRACE" ||
+        (run.levelUpState === "LU_IDLE" && run.pendingLevelCount > 0))
+    ) {
+      const inLevelUp = sim.world.run.phase === "LEVEL_UP";
+      ctx.applySelection(run, { kind: "discard" });
+      if (inLevelUp) setSessionPhase(sim, "RUN_ACTIVE");
       return;
     }
 

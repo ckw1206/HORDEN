@@ -51,7 +51,12 @@ import { gatherHostiles } from "../systems/ability-targets";
 import { tickAbilityZones } from "../systems/ability-zones";
 import { projectileStoreFor } from "../systems/projectile-system";
 import { statusStoreFor } from "../systems/status-effect-system";
-import { phaseMask, runTimerAdvances, type SystemDef } from "../systems/system-def";
+import {
+  phaseMask,
+  runTimerAdvances,
+  schedulingPhase,
+  type SystemDef,
+} from "../systems/system-def";
 import { isUltimateUsable, planFires, tickAbilityCooldowns } from "./firing";
 import { expireSummons, summonStoreFor } from "./summon";
 import type { AbilityInstance } from "./instance";
@@ -133,7 +138,7 @@ export const AbilitySystem: SystemDef = {
     if (slots === null) return;
 
     // R-14.3: cooldowns tick only while the run timer advances.
-    tickAbilityCooldowns(slots, sim.world.run.phase, runTimerAdvances);
+    tickAbilityCooldowns(slots, schedulingPhase(sim), runTimerAdvances);
 
     // R-5.6: enqueue this tick's targeting requests (resolved next tick — the
     // design's own row order, one tick of latency per target refresh).

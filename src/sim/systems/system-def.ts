@@ -108,3 +108,22 @@ export function maskIncludes(mask: SessionPhaseMask, phase: SessionPhase): boole
 export function runTimerAdvances(phase: SessionPhase): boolean {
   return phase === "RUN_ACTIVE" || phase === "BOSS_INTRO";
 }
+
+/**
+ * `R-14.4` / `R-9.8` step 2 — whether the session is in the level-up grace window:
+ * `LEVEL_UP` with the level-up FSM in `LU_GRACE` (`05` §3.3).
+ */
+export function inLevelUpGrace(sim: Pick<Sim, "world">): boolean {
+  const world = sim.world;
+  return world.run.phase === "LEVEL_UP" && world.progression.levelUpState === "LU_GRACE";
+}
+
+/**
+ * The phase the scheduler runs a tick in (`R-14.3`, `R-14.4`). It is the live
+ * session phase, except that the `LEVEL_UP_GRACE_TICKS` grace ticks run gameplay
+ * systems as in `RUN_ACTIVE`; `sim/step` withholds the player's input on those
+ * ticks. Once grace ends the live phase governs and gameplay freezes.
+ */
+export function schedulingPhase(sim: Pick<Sim, "world">): SessionPhase {
+  return inLevelUpGrace(sim) ? "RUN_ACTIVE" : sim.world.run.phase;
+}

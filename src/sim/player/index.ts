@@ -11,7 +11,7 @@
 
 export { PLAYER_INITIAL_ROW, allocatePlayerEntity, playerHandleOf } from "./player-entity";
 export type { PlayerWorldSlice } from "./player-entity";
-export { healPlayer, syncPlayerMaxHealth } from "./player-stats";
+export { healPlayer, playerIsDowned, syncPlayerMaxHealth } from "./player-stats";
 export {
   CONTROLLER_STUNNED,
   COYOTE_TICKS,

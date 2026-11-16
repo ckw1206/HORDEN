@@ -84,7 +84,7 @@
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim } from "../bootstrap";
 import type { RunClockScratch } from "../system-scratch";
-import { phaseMask, runTimerAdvances, type SystemDef } from "./system-def";
+import { phaseMask, runTimerAdvances, schedulingPhase, type SystemDef } from "./system-def";
 
 /** The seconds-per-tick step `runTimeS` advances by (`R-1.1`, `R-1.15`). */
 const SECONDS_PER_TICK = 1 / TICKS_PER_SECOND;
@@ -129,7 +129,7 @@ export const RunTimer: SystemDef = {
   phaseMask: phaseMask("RUN_ACTIVE", "BOSS_INTRO"), // R-14.3 / R-1.15
   needsRender: false,
   run(sim: Sim): void {
-    const phase = sim.world.run.phase;
+    const phase = schedulingPhase(sim);
 
     // `R-1.15`: `runTimeS` accumulates only in `RUN_ACTIVE` and `BOSS_INTRO`, and
     // the predicate that owns that rule is `sim/systems/system-def`'s.
