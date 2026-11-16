@@ -207,6 +207,15 @@ export class SummonStore {
   }
 
   /**
+   * The entity slot of the live summon at `rank` in ascending slot order, for `rank` in
+   * `[0, liveCount())`: the allocation-free walk the tick path uses where `slots()` would
+   * allocate an iterator (`AGENTS.md` §4).
+   */
+  slotAt(rank: number): number {
+    return this.entries[rank]!.index;
+  }
+
+  /**
    * The `02` §4.4 `Summon` row for entity slot `index`, or `undefined` if the
    * slot holds no summon. The row carries the field names `02` §7.4.1 marks
    * `=hashed` (`ownerHandle`, `purpose`), so the fold reads the store by the

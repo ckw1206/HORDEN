@@ -15,8 +15,8 @@
  * entity index (`R-2.11`). An enemy in no summon's reach chases the player as before.
  *
  * Determinism and allocation (`AGENTS.md` §4): {@link collectTaunters} runs once per tick and
- * walks the `Summon` store's slots ascending into a per-world preallocated set; a tick with no
- * live summon returns before the walk and allocates nothing. {@link tauntTargetInto} runs per
+ * walks the `Summon` store's live slots ascending by rank (`slotAt`) into a per-world
+ * preallocated set, so it allocates nothing after the set's first build. {@link tauntTargetInto} runs per
  * enemy think, reads that set by index, uses `+ - *` only and allocates nothing.
  */
 
@@ -35,7 +35,7 @@ export interface TauntSet {
 /** The store reads the collection needs (`Summon`, `Transform`). */
 interface SummonSlots {
   liveCount(): number;
-  slots(): Iterable<number>;
+  slotAt(rank: number): number;
   get(index: number): { readonly purpose: string } | undefined;
 }
 interface TransformXZ {
@@ -69,9 +69,10 @@ export function collectTaunters(world: {
   set.count = 0;
   const summons = world.stores.byName.get("Summon") as SummonSlots | undefined;
   const transforms = world.stores.byName.get("Transform") as TransformXZ | undefined;
-  if (summons === undefined || transforms === undefined || summons.liveCount() === 0) return set;
-  for (const index of summons.slots()) {
-    if (set.count === SUMMON_MAX_ACTIVE) break;
+  if (summons === undefined || transforms === undefined) return set;
+  const live = summons.liveCount();
+  for (let rank = 0; rank < live && set.count < SUMMON_MAX_ACTIVE; rank += 1) {
+    const index = summons.slotAt(rank);
     const row = summons.get(index);
     if (row === undefined) continue;
     const radius = tauntRadiusOf(row.purpose);

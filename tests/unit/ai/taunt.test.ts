@@ -6,6 +6,9 @@
 import { describe, expect, it } from "vitest";
 import { cinderBolt, verdantMaw } from "@/content/abilities";
 import { collectTaunters, tauntRadiusOf, tauntTargetInto } from "@/sim/ai/taunt";
+import { SummonStore } from "@/sim/combat";
+import { EntityTable, RELEASE_NO_STORES } from "@/sim/ecs";
+import type { AbilityDefId } from "@/core/ids";
 
 /** A world with `Summon` and `Transform` stubs; summons are `[slot, purpose, x, z]`. */
 function world(summons: readonly (readonly [number, string, number, number])[]) {
@@ -15,7 +18,7 @@ function world(summons: readonly (readonly [number, string, number, number])[]) 
       "Summon",
       {
         liveCount: () => sorted.length,
-        slots: () => sorted.map((s) => s[0]),
+        slotAt: (rank: number) => sorted[rank]![0],
         get: (i: number) => {
           const s = sorted.find((r) => r[0] === i);
           return s === undefined ? undefined : { purpose: s[1] };
@@ -86,5 +89,40 @@ describe("guardian taunt (D-453)", () => {
     expect(set.count).toBe(0);
     expect(tauntTargetInto(set, 0, 0, { x: 0, z: 0 })).toBe(false);
     expect(collectTaunters({ stores: { byName: new Map() } }).count).toBe(0);
+  });
+
+  it("AGENTS.md §4: with a guardian live, the walk reuses one set and never calls slots()", () => {
+    const store = new SummonStore();
+    const handles = new EntityTable(RELEASE_NO_STORES);
+    const guardian = handles.alloc();
+    store.spawn({
+      ownerHandle: handles.alloc(),
+      summonHandle: guardian,
+      purpose: MAW as AbilityDefId,
+      lifetimeTicks: 100,
+    });
+    store.slots = () => {
+      throw new Error("slots() allocates an iterator on the tick path");
+    };
+    const live = {
+      stores: {
+        byName: new Map<string, unknown>([
+          ["Summon", store],
+          [
+            "Transform",
+            {
+              xzOf: (_i: number, out: { x: number; z: number }) => {
+                out.x = 2;
+                out.z = 0;
+                return true;
+              },
+            },
+          ],
+        ]),
+      },
+    };
+    const first = collectTaunters(live);
+    expect(first.count).toBe(1);
+    expect(collectTaunters(live), "the per-world set is reused").toBe(first);
   });
 });
