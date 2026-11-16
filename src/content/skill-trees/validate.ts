@@ -5,8 +5,8 @@
  * because content cannot import sim.
  */
 
+import { BP_WEIGHT } from "@/content/gear";
 import {
-  BP_WEIGHT,
   TREE_BLOOM_BP,
   TREE_BLOOM_NODES,
   TREE_BUD_BP,

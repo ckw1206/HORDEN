@@ -1,6 +1,6 @@
 # 21 — Class skill tree
 
-**Status:** partly built in branch B5 (the skills the nodes name are built in B3, `04` §15): the tree records, validator, allocation rules, heartwood registry and the Tree screen's view-model and view are built and tested; the run-start fold, the `skillTrees` save domain, its 1.2 → 1.3 migration and the hash fold wait on B4 and are not built. Every value is owner-to-confirm
+**Status:** built in branch B5 (the skills the nodes name are built in B3, `04` §15): the tree records, validator, allocation rules, heartwood registry and effects, the run-start fold, the `skillTrees` save domain with its `1.2 → 1.3` migration, the hash fold and the Tree tab. Every value is owner-to-confirm
 (`DECISIONS.md` D-464, D-465); the names are decided (D-473).
 **Owner layer(s):** L1 `content` (tree graphs, heartwoods), L3 `services/save` (allocations),
 L5 `ui` (the Tree screen), L6 `app` (the run-start fold).
@@ -169,7 +169,8 @@ touches a run in progress (the tree is camp-only, R-22.2).
 | Module | Holds | Layer |
 |---|---|---|
 | `content/skill-trees` | the three tree records, the heartwood ids, validation | L1 |
-| `sim/build` | the pure tree-and-gear fold, the R-22.8 clamp, the heartwood effect registry | L2 |
+| `sim/build` | the pure tree-and-gear fold and the R-22.8 clamp | L2 |
+| `sim/heartwoods` | the heartwood effect registry (one record file per effect) | L2 |
 | `services/save` | the `skillTrees` domain and its migration step | L3 |
 | `ui/hub/tree` | the Tree screen | L5 |
 | `app/run` | reads the save and hands the fold its inputs; writes the result into `RunConfig` | L6 |

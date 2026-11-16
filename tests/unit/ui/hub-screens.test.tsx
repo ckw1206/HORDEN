@@ -25,6 +25,7 @@ import {
   SettingsScreen,
   UpgradeLaboratory,
   Armory,
+  SkillTree,
 } from "@/ui/hub";
 import { CONTENT_VERSION } from "@/content/registry";
 import { LocaleMenu, missingKeys, WINDOW_CSS } from "@/ui/root/kit";
@@ -52,6 +53,7 @@ const OPAQUE: readonly unknown[] = [
   SettingsScreen,
   UpgradeLaboratory,
   Armory,
+  SkillTree,
 ];
 
 function expand(node: ReactNode, out: El[] = []): El[] {
@@ -132,6 +134,8 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     upgradeItem: vi.fn(() => Promise.resolve({ ok: true as const })),
     rerollAffix: vi.fn(() => Promise.resolve({ ok: true as const })),
     salvageItem: vi.fn(() => Promise.resolve({ ok: true as const })),
+    allocateTreeNode: vi.fn(() => Promise.resolve({ ok: true as const })),
+    resetSkillTree: vi.fn(() => Promise.resolve({ ok: true as const })),
   };
   const onBeginRun = vi.fn<(setup: RunSetup) => void>();
   const load = vi.fn<() => Promise<void>>(loadContent ?? (() => Promise.resolve()));
@@ -334,6 +338,17 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
     r.store.getState().setScreen("armory");
     activate(r.byId("tab-camp"));
     expect(r.store.getState().screen).toBe("camp");
+  });
+
+  it("mounts the Skill Tree on the hub's profile and port, opened on the highlighted creature's class (08 §16.3)", async () => {
+    const r = rig();
+    await toCamp(r);
+    r.store.getState().selectCreature("emberling");
+    r.store.getState().setScreen("tree");
+    const tree = r.screen().find((el) => el.type === SkillTree);
+    expect(tree?.props["port"]).toBe(r.port);
+    expect(tree?.props["classId"]).toBe(CHARACTER_DEFS.find((d) => d.id === "emberling")?.classId);
+    expect(tree?.props["profile"]).toBe(r.store.getState().profile);
   });
 
   it("mounts the real Laboratory, Statistics and Settings on the hub's profile and port", async () => {

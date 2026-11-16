@@ -21,6 +21,7 @@ export const HUB_CATALOG = defineCatalog(
     tab_collection: "Collection",
     tab_laboratory: "Laboratory",
     tab_armory: "Armory",
+    tab_tree: "Skill Tree",
     tab_statistics: "Statistics",
     tab_settings: "Settings",
 
@@ -65,6 +66,7 @@ export const HUB_CATALOG = defineCatalog(
     tab_collection: "圖鑑",
     tab_laboratory: "研究室",
     tab_armory: "軍械庫",
+    tab_tree: "技能樹",
     tab_statistics: "統計",
     tab_settings: "設定",
 

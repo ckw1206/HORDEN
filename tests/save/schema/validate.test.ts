@@ -31,7 +31,7 @@ import {
  * helpers                                                             *
  * ------------------------------------------------------------------ */
 
-/** The §4.3 profile example payload (`12-save.md`), at the current shape (§16.1: gold and the empty inventory) — a legal document. */
+/** The §4.3 profile example payload (`12-save.md`), at the current shape (§16.1: gold, the empty inventory and the empty trees) — a legal document. */
 function doc43(): Record<string, unknown> {
   return {
     currency: { essenceBalance: 742, goldBalance: 0 },
@@ -59,6 +59,7 @@ function doc43(): Record<string, unknown> {
       materials: { ember_shard: 0, aether_core: 0 },
       quarantined: [],
     },
+    skillTrees: defaultProfile().skillTrees,
     lastSettledRunId: 2884109021,
   };
 }

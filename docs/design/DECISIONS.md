@@ -1460,4 +1460,12 @@
   4. The validator checks symmetric links, connectivity from the start, node counts, heartwood depth, budgets, payload per kind and heartwood ids. It does not check "acyclic": the six cross-links of `21` §3.1 make the undirected graph cyclic, and R-22.1 does not ask for it.
   5. The Tree screen is a view-model plus a hook-free view with no pan or zoom: the graph fits one viewBox.
 - **Reversal:** each item is a file move or a one-line change in the file named.
+- **Also built in B5 (owner to confirm):**
+  6. The heartwood ids a tree may name are listed once in `content/skill-trees` (`HEARTWOOD_IDS`), so the load-time validator needs no sim import; a sim test checks the registry holds exactly those ids.
+  7. The tree fold ignores node ids that name no node of the class's tree, the start node and repeats. Connectivity and the point cap are the save layer's rule (`12` §16.3), not the fold's.
+  8. A tree entry takes the same entry mode as a gear line of that stat (`entryModeOf`: chance and flat-unit keys add flat), and tree and gear lines share one clamp per stat key and element (R-22.8).
+  9. `statusDurationMult` scales the duration of a status when its source is the player, applied where the status instance is formed; a status applied to the player is never scaled. The projectile add applies to the class's basic attack only, in `castInstance`; the fan scratch is sized for the largest add.
+  10. `heartwoods` folds after `buildEntries`, each id as its index in `HEARTWOOD_IDS`, only when non-empty.
+  11. Save: a duplicate node id, an unconnected node, an unknown node or more than `TREE_POINTS_MAX` nodes resets the whole class tree and refunds its `essenceSpent` into the balance; a class with `essenceSpent > 0` and no nodes is also reset and refunded, so no Essence is stranded; unsorted valid `allocated` is sorted on load. Refusal reasons are `checkAllocate`'s plus `unknown-class` and `nothing-to-reset`.
+  12. Locked tree nodes stay selectable (the Allocate control names why: "Not connected"); they differ in fill and outline, not in focusability.
 

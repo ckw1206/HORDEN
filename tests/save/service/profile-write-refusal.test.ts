@@ -24,7 +24,7 @@ import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
-  V12_PAYLOAD,
+  V13_PAYLOAD,
   drainWriteQueue,
   envelopeText,
   freshIndexedDb,
@@ -37,7 +37,7 @@ import {
   quietService,
 } from "./env";
 
-const BACKUP_TEXT = envelopeText(V12_PAYLOAD, {
+const BACKUP_TEXT = envelopeText(V13_PAYLOAD, {
   createdAt: 1793000000000,
   updatedAt: 1793000000001,
 });
@@ -72,7 +72,7 @@ const SCENARIOS: readonly Scenario[] = [
     name: "F4 saveVersion newer than the build",
     expectedClass: "F4-refused",
     arrange: async () => {
-      const primary = envelopeText(V12_PAYLOAD, { saveVersion: "9.9" });
+      const primary = envelopeText(V13_PAYLOAD, { saveVersion: "9.9" });
       await plant("profile", SAVE_LOCAL_KEY, primary);
       await plant("profile_backup", SAVE_LOCAL_KEY, BACKUP_TEXT);
       const service = quietService();
@@ -84,7 +84,7 @@ const SCENARIOS: readonly Scenario[] = [
     name: "F5 chain gap",
     expectedClass: "F5-refused",
     arrange: async () => {
-      const primary = envelopeText(V12_PAYLOAD, { saveVersion: "0.9" });
+      const primary = envelopeText(V13_PAYLOAD, { saveVersion: "0.9" });
       await plant("profile", SAVE_LOCAL_KEY, primary);
       await plant("profile_backup", SAVE_LOCAL_KEY, BACKUP_TEXT);
       const service = quietService();
@@ -96,7 +96,7 @@ const SCENARIOS: readonly Scenario[] = [
     name: "F5 step throw",
     expectedClass: "F5-refused",
     arrange: async () => {
-      const primary = envelopeText({ ...V12_PAYLOAD }, { saveVersion: "1.0" });
+      const primary = envelopeText({ ...V13_PAYLOAD }, { saveVersion: "1.0" });
       await plant("profile", SAVE_LOCAL_KEY, primary);
       await plant("profile_backup", SAVE_LOCAL_KEY, BACKUP_TEXT);
       const service = quietService();
@@ -160,11 +160,11 @@ describe("profile writes after a load that did not read the record (§6.4, §7.3
     await expect(service.settleRun(makeResult({ runSeed: 779 }))).rejects.toThrow(/refus/i);
     const { load, doc } = await service.load(); // store healthy now
     expect(load.class).toBe("loaded");
-    expect(doc.currency.essenceBalance).toBe(V12_PAYLOAD.currency.essenceBalance);
+    expect(doc.currency.essenceBalance).toBe(V13_PAYLOAD.currency.essenceBalance);
     const settled = await service.settleRun(makeResult({ runSeed: 779, essenceEarned: 40 }));
     expect(settled).toMatchObject({ alreadySettled: false });
     expect(service.peekProfile()?.currency.essenceBalance).toBeGreaterThan(
-      V12_PAYLOAD.currency.essenceBalance,
+      V13_PAYLOAD.currency.essenceBalance,
     );
   });
 

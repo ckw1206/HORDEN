@@ -107,6 +107,7 @@ export function makeProfile(options: ProfileOptions = {}): ProfileDoc {
     progress: { stages: options.stages ?? { ...base.progress.stages } },
     achievements: {},
     inventory: base.inventory,
+    skillTrees: base.skillTrees,
     lastSettledRunId: options.lastSettledRunId ?? base.lastSettledRunId,
   };
 }

@@ -5,8 +5,8 @@
  * creature, a screen that is not Camp) refuses and changes nothing, so a control cannot
  * bypass the rule by being enabled by mistake.
  *
- * The screens are the pre-route pair (`start`, `boot`), the six hub tabs (Camp is N1 and
- * merges the former N2 and N3; Collection, Laboratory, Armory, Statistics and Settings) and
+ * The screens are the pre-route pair (`start`, `boot`), the seven hub tabs (Camp is N1 and
+ * merges the former N2 and N3; Collection, Laboratory, Armory, Skill Tree, Statistics and Settings) and
  * `run`, the node the app owns (N8). The tabs have no history: every tab reaches every other
  * one, and Esc on a tab other than Camp returns to Camp (`08` §2.2). The profile read model the
  * tabs draw lives here and is refreshed after a purchase and after a run, so the next run starts
@@ -25,6 +25,7 @@ export const HUB_TABS = [
   "collection",
   "laboratory",
   "armory",
+  "tree",
   "statistics",
   "settings",
 ] as const;
@@ -43,6 +44,7 @@ export const BACK_TARGET: Readonly<Record<ShellScreen, ShellScreen | null>> = {
   collection: "camp",
   laboratory: "camp",
   armory: "camp",
+  tree: "camp",
   statistics: "camp",
   settings: "camp",
   run: null,

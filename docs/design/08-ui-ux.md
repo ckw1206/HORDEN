@@ -1287,13 +1287,13 @@ Stated plainly so no reader looks here for it:
 ## 16. Classes, the Armory and the Skill Tree (P4)
 
 **Status:** the Armory (§16.2) and the HUD, results and camp read-outs (§16.4) are built in branch B4
-(`15-roadmap.md` §13); the Skill Tree (§16.3) is designed, not built (branch B5). Every displayed
+(`15-roadmap.md` §13); the Skill Tree (§16.3) is built (`ui/hub/tree`, branch B5). Every displayed
 number comes from a rule ID or from the save; this section fixes layout, flow and states.
 
 ### 16.1 Hub tabs
 
 The hub gains two tabs after **Laboratory**: **Armory** (§16.2) and **Skill Tree** (§16.3), making
-seven (six while the Skill Tree is unbuilt: Camp, Collection, Laboratory, Armory, Statistics, Settings); `Q`/`E` cycle all seven (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
+seven (Camp, Collection, Laboratory, Armory, Skill Tree, Statistics, Settings); `Q`/`E` cycle all seven (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
 state through `services/save`, and never touch a sim. Each is added in the branch that builds its
 data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGENTS.md` §5). The Armory is built (`ui/hub/armory`, branch B4): the class switcher opens on the highlighted creature's class, the slot grid is the class's slots, and every control of §16.2 works: Equip, Unequip, Upgrade, Reroll on a selected affix, Salvage (Epic and Ultimate behind the confirm dialog) and the slot and rarity filters. A control the profile cannot afford is a native disabled button with its reason beside it ("Need 4 more Ember Shards", "Max level", "Select an affix to reroll", "Warrior only", "Inventory full", "Unequip to salvage"). Every action is one profile write through `HubPort` and is refused while a run is live (`R-18.15`). Stat values are `itemStatEntries` formatted as a percentage, except Max HP (points) and HP Regen (per second); the card's refund and cost lines are derived from the item's level and reroll count with the `content/gear` formulas.
 

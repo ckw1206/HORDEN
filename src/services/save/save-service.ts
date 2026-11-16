@@ -112,9 +112,9 @@ import {
   unequippedItems,
   unequipSlot,
   upgradeItem,
-  type CampResult,
   type LootCreditReport,
 } from "./inventory";
+import { allocateTreeNode, resetSkillTree } from "./skill-tree";
 import { applySettle, LANE_D_NO_TICK, type SettleInput } from "./settle";
 import {
   BACKUP_OF,
@@ -1041,7 +1041,9 @@ export class SaveService implements SaveBoundary {
    * nothing; an `ok` result replaces the cached document and rides one profile transaction.
    * No lane-D event is emitted (§16.4 names none).
    */
-  private async applyCampOp<T extends CampResult>(op: (base: ProfileDoc) => T): Promise<T> {
+  private async applyCampOp<
+    T extends { readonly ok: true; readonly doc: ProfileDoc } | { readonly ok: false },
+  >(op: (base: ProfileDoc) => T): Promise<T> {
     if (this.profile === null) await this.load();
     const result = op(this.profile as ProfileDoc);
     if (!result.ok) return result;
@@ -1074,6 +1076,16 @@ export class SaveService implements SaveBoundary {
   /** R-23.7 — salvage unequipped item `uid`. */
   salvageItem(uid: number): Promise<ReturnType<typeof salvageItem>> {
     return this.applyCampOp((base) => salvageItem(base, uid));
+  }
+
+  /** R-22.2, R-22.3 — allocate node `nodeId` of `classId`'s tree, paying Essence. */
+  allocateTreeNode(classId: string, nodeId: string): Promise<ReturnType<typeof allocateTreeNode>> {
+    return this.applyCampOp((base) => allocateTreeNode(base, classId, nodeId));
+  }
+
+  /** R-22.4 — reset `classId`'s tree and refund its Essence. */
+  resetSkillTree(classId: string): Promise<ReturnType<typeof resetSkillTree>> {
+    return this.applyCampOp((base) => resetSkillTree(base, classId));
   }
 
   /** `SaveBoundary.saveProfile` (10 §11, "called ONLY by services/save") — real queue write, no extra policy. */
@@ -2210,7 +2222,7 @@ function characterEqualsDefault(doc: CharacterDoc): boolean {
   return characterDocsEqual(doc, defaultCharacter());
 }
 
-/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` and inventory `"1.0"` since the §16.2 step). */
+/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` inventory `"1.0"` since the 1.1 → 1.2 step, skillTrees `"1.0"` since the 1.2 → 1.3 step). */
 const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
   currency: "1.1",
   metaUpgrades: "1.0",
@@ -2219,4 +2231,5 @@ const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
   progress: "1.0",
   achievements: "1.0",
   inventory: "1.0",
+  skillTrees: "1.0",
 };

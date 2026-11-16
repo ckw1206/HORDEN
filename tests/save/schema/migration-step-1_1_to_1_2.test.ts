@@ -106,9 +106,13 @@ describe("migrate_1_1_to_1_2 — the §16.2 profile step", () => {
     expect(b.payload.inventory.items).toEqual([]);
   });
 
-  it("idempotent through the loader's rule: the step's output validates clean and is at 1.2 (planSteps runs zero steps on it)", () => {
+  it("idempotent through the loader's rule: the step's output is at 1.2 and the validator's only repair is the 1.3 domain it lacks", () => {
     const out = step(clone(v11));
-    expect(validateProfileDoc(out.payload).status).toBe("ok");
+    const validated = validateProfileDoc(out.payload);
+    expect(validated.status).toBe("repaired");
+    if (validated.status === "repaired") {
+      expect(validated.repairs.map((r) => r.path)).toEqual(["skillTrees"]);
+    }
     expect(out.saveVersion).toBe("1.2");
   });
 

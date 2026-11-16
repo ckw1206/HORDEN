@@ -12,6 +12,7 @@ import { useStore } from "zustand";
 import { CLASS_DEFS } from "@/content/classes";
 import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
 import type { HubPort, RunSetup } from "@/core/contracts";
+import type { HeartwoodInfo } from "../hub";
 import {
   ARMORY_CSS,
   Armory,
@@ -23,8 +24,10 @@ import {
   LAB_CSS,
   regionNames,
   SettingsScreen,
+  SkillTree,
   STATISTICS_CSS,
   StatisticsScreen,
+  TREE_CSS,
   UpgradeLaboratory,
 } from "../hub";
 import { RUN_UI_CSS } from "../root";
@@ -52,6 +55,8 @@ export interface ShellKeyContext {
 
 /** The Armory's class when no creature is highlighted (`R-20.1`'s first class). */
 const DEFAULT_ARMORY_CLASS = CLASS_DEFS[0]?.id ?? "archer";
+
+const NO_HEARTWOODS: Readonly<Record<string, HeartwoodInfo>> = {};
 
 const NO_CONTEXT: ShellKeyContext = { creatureIds: [], inField: false };
 
@@ -110,6 +115,8 @@ export interface HubShellProps {
   readonly onBeginRun: (setup: RunSetup) => void;
   /** Creature records; the shipped catalogue by default. */
   readonly characters?: readonly CharacterDef[];
+  /** The heartwood effects by id, for the Tree tab's node card (`R-22.7`); the app reads them from the sim registry. */
+  readonly heartwoods?: Readonly<Record<string, HeartwoodInfo>>;
 }
 
 /** The screen `state.screen` names, wired to the store and the port. Hook-free: the markup depends only on its props. */
@@ -121,6 +128,7 @@ export function HubScreens({
   loadContent,
   onBeginRun,
   characters = CHARACTER_DEFS,
+  heartwoods = NO_HEARTWOODS,
   regions,
   locale,
 }: HubShellProps & {
@@ -208,6 +216,19 @@ export function HubScreens({
           onProfileChange={state.profileRefreshed}
         />
       ) : null}
+      {tab === "tree" && state.profile !== null ? (
+        <SkillTree
+          port={port}
+          profile={state.profile}
+          classId={
+            characters.find((def) => def.id === state.selectedCreatureId)?.classId ??
+            DEFAULT_ARMORY_CLASS
+          }
+          heartwoods={heartwoods}
+          locale={locale}
+          onProfileChange={state.profileRefreshed}
+        />
+      ) : null}
       {tab === "statistics" && state.profile !== null ? (
         <StatisticsScreen statistics={state.profile.statistics} locale={locale} />
       ) : null}
@@ -276,6 +297,7 @@ export function HubShell(props: HubShellProps) {
           COLLECTION_CSS +
           LAB_CSS +
           ARMORY_CSS +
+          TREE_CSS +
           STATISTICS_CSS}
       </style>
       <HubScreens {...props} state={state} regions={regions} locale={locale} />

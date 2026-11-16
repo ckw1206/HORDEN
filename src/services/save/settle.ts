@@ -96,6 +96,7 @@ import type { GameEvent } from "@/core/events";
 import { MAP_DEF } from "@/content/maps/verdant_wilds";
 import type { RunResult } from "@/sim";
 import { cloneInventory, creditLoot, type LootCreditReport } from "./inventory";
+import { cloneSkillTrees } from "./skill-tree";
 import { mergeUnlocks } from "./unlocks";
 import { foldStatistics } from "./stats";
 import type { ProfileDoc, ProgressDoc, StageId } from "./types";
@@ -206,6 +207,7 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
     progress: { stages },
     achievements: { ...profile.achievements },
     inventory: cloneInventory(profile.inventory),
+    skillTrees: cloneSkillTrees(profile.skillTrees),
     lastSettledRunId: result.runSeed,
   };
 

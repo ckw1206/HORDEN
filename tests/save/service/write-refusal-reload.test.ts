@@ -27,7 +27,7 @@ import {
 } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
 import {
-  V12_PAYLOAD,
+  V13_PAYLOAD,
   drainWriteQueue,
   envelopeText,
   freshIndexedDb,
@@ -41,7 +41,7 @@ import {
   track,
 } from "./env";
 
-const PROFILE_BACKUP = envelopeText(V12_PAYLOAD, {
+const PROFILE_BACKUP = envelopeText(V13_PAYLOAD, {
   createdAt: 1793000000000,
   updatedAt: 1793000000001,
 });
@@ -92,7 +92,7 @@ function recordText(kind: Kind, saveVersion?: string): string {
   return kind === "profile"
     ? saveVersion === undefined
       ? goldenText()
-      : envelopeText(V12_PAYLOAD, { saveVersion })
+      : envelopeText(V13_PAYLOAD, { saveVersion })
     : saveVersion === undefined
       ? SETTINGS_GOOD
       : envelopeText({ ...defaultSettings(), camSensitivity: 0.2 }, { saveVersion });

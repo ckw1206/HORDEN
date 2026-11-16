@@ -13,12 +13,16 @@ import { createRoot } from "react-dom/client";
 import { createRunRenderer } from "@/render/scene";
 import { createInputService } from "@/services/input";
 import { SaveService } from "@/services/save";
+import { HEARTWOOD_EFFECTS } from "@/sim/heartwoods";
 import { HubShell } from "@/ui/shell";
 import { createRunSurface, newRunSeed } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
 import { mountNotices } from "./notices";
 
 /** A mounted app. */
+/** `R-22.7` — the heartwood effects by id, for the Tree tab's node card. */
+const HEARTWOOD_INFO = Object.fromEntries(HEARTWOOD_EFFECTS.map((effect) => [effect.id, effect]));
+
 export interface AppHandle {
   /** Stop any run, unmount the hub and remove everything the app mounted. */
   dispose(): void;
@@ -98,6 +102,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
           settingsStore={controller.settingsStore}
           loadContent={controller.loadContent}
           onBeginRun={controller.beginRun}
+          heartwoods={HEARTWOOD_INFO}
         />,
       ),
     () => !disposed,

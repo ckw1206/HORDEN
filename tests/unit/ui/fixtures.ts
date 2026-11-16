@@ -15,7 +15,8 @@ import type { UpgradeCopyResolver } from "@/ui/overlays";
 export const GEAR_PROFILE_FIELDS = {
   goldBalance: 0,
   inventory: { items: [], equipped: {}, emberShards: 0, aetherCores: 0 },
-} as const satisfies Pick<ProfileReadModel, "goldBalance" | "inventory">;
+  skillTrees: {},
+} as const satisfies Pick<ProfileReadModel, "goldBalance" | "inventory" | "skillTrees">;
 
 export function uid(slug: string): UpgradeDefId {
   return slug as UpgradeDefId;

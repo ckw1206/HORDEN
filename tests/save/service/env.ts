@@ -17,6 +17,7 @@ import type { ProfileDoc } from "@/services/save/types";
 import v10Fixture from "@/services/save/__fixtures__/profile_v1_0.json";
 import v11Fixture from "@/services/save/__fixtures__/profile_v1_1.json";
 import v12Fixture from "@/services/save/__fixtures__/profile_v1_2.json";
+import v13Fixture from "@/services/save/__fixtures__/profile_v1_3.json";
 
 export { freshIndexedDb } from "../storage/db-env";
 export { clone, deepFreeze, makeProfile, makeResult } from "../meta/fixtures";
@@ -25,13 +26,15 @@ export { clone, deepFreeze, makeProfile, makeResult } from "../meta/fixtures";
 export const V10_ENVELOPE = v10Fixture as unknown as Record<string, unknown>;
 /** The v1.1 envelope, parsed (its digest is `53ad3e1f8885690b`, pinned by the schema suite): the chain's input for the 1.1 → 1.2 step. */
 export const V11_ENVELOPE = v11Fixture as unknown as Record<string, unknown>;
-/** The golden current-version (1.2) envelope, parsed (its digest is `557490fa0eab54eb`, pinned by the schema suite). */
+/** The 1.2 envelope, parsed (its digest is `557490fa0eab54eb`, pinned by the schema suite): the chain's input for the 1.2 → 1.3 step. */
 export const V12_ENVELOPE = v12Fixture as unknown as Record<string, unknown>;
-export const V12_PAYLOAD = V12_ENVELOPE["payload"] as ProfileDoc;
+/** The golden current-version (1.3) envelope, parsed (its digest is `aaeeb2d3a860244a`, pinned by the schema suite). */
+export const V13_ENVELOPE = v13Fixture as unknown as Record<string, unknown>;
+export const V13_PAYLOAD = V13_ENVELOPE["payload"] as ProfileDoc;
 
 /** The golden current-version envelope EXACTLY as the fixture holds it (byte-stable text for byte-identity asserts). */
 export function goldenText(): string {
-  return JSON.stringify(V12_ENVELOPE);
+  return JSON.stringify(V13_ENVELOPE);
 }
 
 export interface PlantOptions {
@@ -47,7 +50,7 @@ export interface PlantOptions {
 /** A complete envelope text whose integrity is the REAL digest of `payload` unless overridden. */
 export function envelopeText(payload: unknown, over: PlantOptions = {}): string {
   return JSON.stringify({
-    saveVersion: over.saveVersion ?? "1.2",
+    saveVersion: over.saveVersion ?? "1.3",
     domainSchemas: {
       currency: "1.1",
       metaUpgrades: "1.0",
@@ -56,6 +59,7 @@ export function envelopeText(payload: unknown, over: PlantOptions = {}): string 
       progress: "1.0",
       achievements: "1.0",
       inventory: "1.0",
+      skillTrees: "1.0",
     },
     contentVersion: over.contentVersion ?? "c7a1f0e2",
     createdAt: over.createdAt ?? 1793040000000,

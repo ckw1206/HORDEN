@@ -65,6 +65,7 @@ export type DomainId =
   | "settings"
   | "achievements"
   | "inventory"
+  | "skillTrees"
   | "characters";
 
 /* ------------------------------------------------------------------ *
@@ -268,6 +269,11 @@ export interface InventoryDoc {
   quarantined: ItemRecord[];
 }
 
+/** D10 (`12-save.md` §16.1): one entry per class; `allocated` sorted ascending, the start node implicit. */
+export interface SkillTreesDoc {
+  byClass: Record<ClassId, { allocated: string[]; essenceSpent: number }>;
+}
+
 export interface ProfileDoc {
   currency: CurrencyDoc;
   metaUpgrades: MetaUpgradesDoc;
@@ -277,6 +283,7 @@ export interface ProfileDoc {
   /** `{}` in MVP — reserved (§2.7). */
   achievements: AchievementsDoc;
   inventory: InventoryDoc;
+  skillTrees: SkillTreesDoc;
   lastSettledRunId: number;
 }
 

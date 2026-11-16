@@ -137,6 +137,11 @@ export interface RunProgression {
    * and never written after. Hashed (`R-16.5`) only when non-empty.
    */
   buildEntries: readonly BuildEntry[];
+  /**
+   * `R-22.7`, `R-22.8` — the run's frozen heartwood ids (ascending), set once at run start from
+   * `RunConfig.heartwoods` and never written after. Hashed (`R-16.5`) only when non-empty.
+   */
+  heartwoods: readonly string[];
   /** `R-9.6` — the player's current level, `1..PLAYER_LEVEL_CAP`. */
   level: number;
   /** `R-9.7` — XP banked toward the next level (float; never rounded). */
@@ -274,6 +279,7 @@ export function createRunProgression(
     metaStats,
     challenge,
     buildEntries: [],
+    heartwoods: [],
     level: 1,
     xpTotal: 0,
     pendingLevelCount: 0,

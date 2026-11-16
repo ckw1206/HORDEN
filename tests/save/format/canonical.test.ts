@@ -546,6 +546,13 @@ const BASE_PROFILE: ProfileDoc = {
     materials: { ember_shard: 20, aether_core: 2 },
     quarantined: [],
   },
+  skillTrees: {
+    byClass: {
+      archer: { allocated: ["a1", "a2"], essenceSpent: 70 },
+      mage: { allocated: [], essenceSpent: 0 },
+      warrior: { allocated: ["w1"], essenceSpent: 30 },
+    },
+  },
   lastSettledRunId: 2884109021,
 };
 
@@ -670,12 +677,33 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         "inventory.quarantined (new item)",
         (d) => d.inventory.quarantined.push(structuredClone(d.inventory.items[0]!)),
       ],
+      [
+        "skillTrees.byClass.archer.allocated",
+        (d) => d.skillTrees.byClass.archer.allocated.push("a3"),
+      ],
+      [
+        "skillTrees.byClass.archer.essenceSpent",
+        (d) => (d.skillTrees.byClass.archer.essenceSpent += 1),
+      ],
+      ["skillTrees.byClass.mage.allocated", (d) => d.skillTrees.byClass.mage.allocated.push("m1")],
+      [
+        "skillTrees.byClass.mage.essenceSpent",
+        (d) => (d.skillTrees.byClass.mage.essenceSpent += 1),
+      ],
+      [
+        "skillTrees.byClass.warrior.allocated",
+        (d) => d.skillTrees.byClass.warrior.allocated.push("w2"),
+      ],
+      [
+        "skillTrees.byClass.warrior.essenceSpent",
+        (d) => (d.skillTrees.byClass.warrior.essenceSpent += 1),
+      ],
       ["lastSettledRunId", (d) => (d.lastSettledRunId += 1)],
     ];
     // 38: the progress/stages row covers 3 paths (new map key + the two D5
-    // leaves of `12-save.md`) and the inventory rows 16 (§16.1). SettingsDoc (3) and
+    // leaves of `12-save.md`) the inventory rows 16 (§16.1) and the skillTrees rows 6 (§16.1). SettingsDoc (3) and
     // CharacterDoc (4) are flat records whose every declared field has its own mutator.
-    expect(mutators).toHaveLength(38);
+    expect(mutators).toHaveLength(44);
     enumeration(BASE_PROFILE, "ProfileDoc", mutators);
   });
 
@@ -714,6 +742,8 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         '"items":[{"rerolls":1,"spent":{"gold":69,"aether_core":1,"ember_shard":8},' +
         '"affixes":[{"q":0.9,"affixId":"honed"}],"upgradeLevel":2,"rarity":"rare",' +
         '"baseId":"windthread_longbow","uid":3}],"nextItemUid":4},' +
+        '"skillTrees":{"byClass":{"warrior":{"essenceSpent":30,"allocated":["w1"]},' +
+        '"mage":{"essenceSpent":0,"allocated":[]},"archer":{"essenceSpent":70,"allocated":["a1","a2"]}}},' +
         '"currency":{"goldBalance":310,"essenceBalance":742}}',
     );
     expect([...canonicalPayload(viaParse)]).toEqual([...canonicalPayload(BASE_PROFILE)]);

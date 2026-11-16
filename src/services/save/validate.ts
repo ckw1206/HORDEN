@@ -75,8 +75,16 @@ import {
   MATERIAL_STACK_MAX,
 } from "@/content/gear";
 import { CLASS_IDS, GEAR_RARITIES, GEAR_SLOTS, type GearRarity } from "@/content/keys";
-import { defaultCharacter, defaultInventory, defaultProfile, defaultSettings } from "./defaults";
+import { TREE_POINTS_MAX, treeByClass } from "@/content/skill-trees";
+import {
+  defaultCharacter,
+  defaultInventory,
+  defaultProfile,
+  defaultSettings,
+  defaultSkillTrees,
+} from "./defaults";
 import { itemFitsSlot } from "./inventory";
+import { isConnectedAllocation } from "./skill-tree";
 import type {
   AchievementsDoc,
   CharacterDoc,
@@ -89,6 +97,7 @@ import type {
   ProfileDoc,
   ProgressDoc,
   SettingsDoc,
+  SkillTreesDoc,
   StatisticsDoc,
   UnlocksDoc,
 } from "./types";
@@ -769,6 +778,111 @@ export function validateInventoryDoc(raw: unknown): SaveValidationOutcome<Invent
 }
 
 /* ------------------------------------------------------------------ *
+ * D10 — skillTrees (§16.1, §16.3, 12-save.md; R-22.2–R-22.4)          *
+ * ------------------------------------------------------------------ */
+
+const SKILL_TREES_DECLARED = ["byClass"] as const;
+const TREE_ENTRY_DECLARED = ["allocated", "essenceSpent"] as const;
+const SKILL_TREES_RULE = "12-save.md §16.3 (R-22.2–R-22.4)";
+
+/** Why a class's allocation list is not a legal allocation, or `null` when it is (R-22.2). */
+function allocationFault(classId: string, allocated: unknown): string | null {
+  const tree = treeByClass(classId);
+  if (tree === undefined) return "the class has no tree";
+  if (!Array.isArray(allocated)) return "allocated is a list";
+  if (allocated.length > TREE_POINTS_MAX) return "more than TREE_POINTS_MAX nodes";
+  if (!allocated.every((id) => typeof id === "string")) return "a node id is a string";
+  if (!isConnectedAllocation(tree, allocated as string[])) {
+    return "an allocation is a known, unrepeated node connected to the start node";
+  }
+  return null;
+}
+
+/**
+ * D10 out of raw data. A class whose allocation is illegal is reset as R-22.4 resets it and its
+ * whole `essenceSpent` is returned in `refund`, for the caller to add to D1; repair never
+ * re-derives a price.
+ */
+function buildSkillTreesDoc(
+  raw: Record<string, unknown>,
+  repairs: SaveRepair[],
+): { doc: SkillTreesDoc; refund: number } {
+  const defaults = defaultSkillTrees();
+  const rawByClass = raw["byClass"];
+  if (!isRecord(rawByClass)) {
+    repairs.push({
+      path: "skillTrees.byClass",
+      action: "missing-domain-default",
+      rule: `12-save.md §7.4; ${SKILL_TREES_RULE}`,
+      from: rawByClass,
+      to: defaults.byClass,
+    });
+    return { doc: defaults, refund: 0 };
+  }
+  let refund = 0;
+  const byClass: [string, unknown][] = [];
+  for (const classId of CLASS_IDS) {
+    const path = `skillTrees.byClass.${classId}`;
+    const rawEntry = rawByClass[classId];
+    if (!isRecord(rawEntry)) {
+      repairs.push({
+        path,
+        action: "missing-domain-default",
+        rule: `12-save.md §7.4; ${SKILL_TREES_RULE}`,
+        from: rawEntry,
+        to: defaults.byClass[classId],
+      });
+      byClass.push([classId, defaults.byClass[classId]]);
+      continue;
+    }
+    const essenceSpent = repairNumericField(
+      path,
+      rawEntry,
+      "essenceSpent",
+      { int: true, min: 0, max: Number.POSITIVE_INFINITY, default: 0, rule: SKILL_TREES_RULE },
+      repairs,
+    );
+    const allocated = rawEntry["allocated"];
+    const fault =
+      allocationFault(classId, allocated) ??
+      (essenceSpent > 0 && (allocated as unknown[]).length === 0
+        ? "Essence is spent only on allocated nodes"
+        : null);
+    const entries: [string, unknown][] = [];
+    if (fault !== null) {
+      repairs.push({
+        path,
+        action: "out-of-grammar-defaulted",
+        rule: `${SKILL_TREES_RULE}; ${fault}; the tree is reset and its essenceSpent refunded`,
+        from: { allocated, essenceSpent },
+        to: { allocated: [], essenceSpent: 0 },
+      });
+      refund += essenceSpent;
+      entries.push(["allocated", []], ["essenceSpent", 0]);
+    } else {
+      const held = allocated as string[];
+      const sorted = [...held].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      if (sorted.some((id, i) => id !== held[i])) {
+        repairs.push({
+          path: `${path}.allocated`,
+          action: "sorted-deduped",
+          rule: `${SKILL_TREES_RULE}; allocated is sorted ascending`,
+          from: held,
+          to: sorted,
+        });
+      }
+      entries.push(["allocated", sorted], ["essenceSpent", essenceSpent]);
+    }
+    collectUnknownKeys(rawEntry, TREE_ENTRY_DECLARED, entries);
+    byClass.push([classId, Object.fromEntries(entries)]);
+  }
+  collectUnknownKeys(rawByClass, CLASS_IDS, byClass);
+  const entries: [string, unknown][] = [["byClass", Object.fromEntries(byClass)]];
+  collectUnknownKeys(raw, SKILL_TREES_DECLARED, entries);
+  return { doc: Object.fromEntries(entries) as unknown as SkillTreesDoc, refund };
+}
+
+/* ------------------------------------------------------------------ *
  * D2 — metaUpgrades (§2.2, 12-save.md; R-15.5)                  *
  * ------------------------------------------------------------------ */
 
@@ -1393,6 +1507,7 @@ export const PROFILE_DOMAINS_DECLARED: Record<
   progress: PROGRESS_DECLARED,
   achievements: ACHIEVEMENTS_DECLARED,
   inventory: INVENTORY_DECLARED,
+  skillTrees: SKILL_TREES_DECLARED,
 };
 
 /** The declared NON-domain leaves of the profile payload — the idempotency key (§5.1). */
@@ -1546,6 +1661,22 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       repairs,
     );
 
+    let skillTrees: SkillTreesDoc;
+    if (isRecord(raw["skillTrees"])) {
+      const built = buildSkillTreesDoc(raw["skillTrees"], repairs);
+      skillTrees = built.doc;
+      currency.essenceBalance += built.refund;
+    } else {
+      repairs.push({
+        path: "skillTrees",
+        action: "missing-domain-default",
+        rule: "12-save.md §7.4",
+        from: raw["skillTrees"],
+        to: profileDefaults.skillTrees,
+      });
+      skillTrees = profileDefaults.skillTrees;
+    }
+
     const lastSettledRunId = repairNumericField(
       "profile",
       raw,
@@ -1572,6 +1703,7 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       progress,
       achievements,
       inventory,
+      skillTrees,
       lastSettledRunId,
     };
     const entries: [string, unknown][] = PROFILE_DECLARED.map((key) => [key, built[key]]);

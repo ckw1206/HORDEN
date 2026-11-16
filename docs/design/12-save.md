@@ -1318,14 +1318,14 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10) and the `1.2 → 1.3` step are designed for branch B5, not built. Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 
 | # | Domain key | Backing rule / owner | Record |
 |---|---|---|---|
 | D9 | `inventory` | R-23.1–R-23.8, R-23.14; `20` | items, equipped sets, materials, the next item uid |
-| D10 | `skillTrees` | R-22.2–R-22.4; `21` | per-class allocations and Essence spent (branch B5, not built) |
+| D10 | `skillTrees` | R-22.2–R-22.4; `21` | per-class allocations and Essence spent (branch B5) |
 | D1 (changed) | `currency` | R-23.17 | gains `goldBalance`, int `0..GOLD_BALANCE_MAX`, default 0 |
 
 Both live in the `profile` record beside D1–D5 and D7 (§3.1), because both are account-wide
@@ -1373,7 +1373,7 @@ ships one step per kind:
 | Step | Branch | Profile | Settings | Character |
 |---|---|---|---|---|
 | `1.1 → 1.2` | B4 | adds `currency.goldBalance = 0` and `domainSchemas.currency = "1.1"`; adds `inventory` with its default (`nextItemUid: 1`, no items, no quarantined items, every class's equipped set empty, materials 0) and `domainSchemas.inventory = "1.0"` | identity: `saveVersion` only | identity: `saveVersion` only |
-| `1.2 → 1.3` | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`) and `domainSchemas.skillTrees = "1.0"` | identity | identity |
+| `1.2 → 1.3` (built) | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`) and `domainSchemas.skillTrees = "1.0"` | identity | identity |
 
 - **Per-kind chains (built).** `services/save/migrations` holds three ordered chains,
   `PROFILE_CHAIN`, `SETTINGS_CHAIN` and `CHARACTER_CHAIN`, each built by §6.3's rules.
@@ -1430,13 +1430,16 @@ Per §7.4, plus these domain rules (logged and repaired, never thrown; built in 
 
 ### 16.4 Writes
 
-*Built in `services/save/inventory.ts` (pure) and `SaveService` (writes).* The logic is a set of pure functions over `ProfileDoc`; a camp operation returns `{ ok: true, doc, … }` or `{ ok: false, reason }` and never throws, and `SaveService` wraps each in the same read-modify-write, queue and rollback path as `purchase` (§8.3, §8.4), emitting no lane-D event. Choices the rulebook does not fix, taken as the smallest reversible option:
+*Built in `services/save/inventory.ts` and `services/save/skill-tree.ts` (pure) and `SaveService` (writes).* The logic is a set of pure functions over `ProfileDoc`; a camp operation returns `{ ok: true, doc, … }` or `{ ok: false, reason }` and never throws, and `SaveService` wraps each in the same read-modify-write, queue and rollback path as `purchase` (§8.3, §8.4), emitting no lane-D event. Choices the rulebook does not fix, taken as the smallest reversible option:
 
 - **Gold price rounding.** R-23.6's price `15 × mult × (L + 1)(L + 2) / 2` is fractional for a Rare item at every odd step (`22.5` at `+0`), but `goldBalance` is a whole number (R-23.17). An upgrade charges the price rounded **up** to a whole gold (`Math.ceil`, in `inventory.ts`), and `spent.gold` records what was charged. `20-equipment.md` §6's Rare total of 1,260 is the unrounded sum; the rounded total differs by a few gold. Reroll prices are whole already.
 - **One item, one equipped set.** An item may sit in at most one class's equipped set: equipping a universal item that another class holds is refused (`equipped-elsewhere`) rather than moved. R-23.1 does not say; the validator unequips a duplicate the same way.
 - **Unequip at capacity.** Unequipping into an inventory already at `INVENTORY_CAPACITY` is refused (`inventory-full`), since R-23.8 allows at most that many unequipped items.
 - **Reroll.** R-23.20's generator is R-16.1's SplitMix64 stream with initial state `uid × 2^20 + n`; each draw is the stream's 53-bit float. The first draw picks the affix by `floor(u × candidates)` over `rollableAffixes` in ascending id, the second gives `q`. The replaced affix's own stat is a candidate; the implicit and the other affixes' stats (element-aware) are not. Cost: `rerollGold` and `REROLL_SHARDS`; only the gold joins `spent.gold` (R-23.7 refunds upgrade materials, not reroll shards).
 - **The credit report.** `creditLoot` returns the new document and a report `{ added, salvaged, goldDiscarded, materialsDiscarded }` for the results screen; `settleRun`'s result carries it as `loot` when it has anything to list.
+
+- **Tree operations.** `allocateTreeNode(doc, classId, nodeId)` returns `{ ok: true, doc }` or `{ ok: false, reason }`, where `reason` is one of `checkAllocate`'s refusals (`UNKNOWN_NODE`, `ALREADY_ALLOCATED`, `NOT_LINKED`, `POINTS_MAX`, `INSUFFICIENT_ESSENCE`) or `unknown-class`; on success it deducts the price from `essenceBalance`, adds it to the class's `essenceSpent` and inserts the node id in sorted order. `resetSkillTree(doc, classId)` clears the class, adds `respecRefund(essenceSpent)` to `essenceBalance`, zeroes `essenceSpent`, and refuses `nothing-to-reset` when `allocated` is empty. Repair (§16.3) also resets a class that holds `essenceSpent > 0` with no allocated node, since R-22.4's reset would refuse it.
+- **domainSchemas on a migrated write.** `composeWriteText` carries the prior record's `domainSchemas`, so the first write after a migration keeps the old record's map and not the step's; the entry appears once a record is written from a map that has it. This is the existing behaviour for the `1.1 → 1.2` entries too.
 
 New trigger points for §8.1, each one atomic transaction over the profile record: equip or unequip;
 upgrade (item level, materials, `spent`, D1 gold together); reroll (the affix, `rerolls`, `spent`,

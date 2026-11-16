@@ -1509,7 +1509,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 ## 22. Class skill tree
 
-**Status: partly built (branch B5): R-22.1–R-22.7 and R-22.9 are built; R-22.8's tree fold and hash are not (its gear half is built in B4).** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
+**Status: built (branch B5; R-22.5 and the gear half of R-22.8 in B4).** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
 
 **R-22.1 — Tree shape.** Each class has one tree (`SkillTreeDef`): one free start node, `TREE_BUD_NODES` bud nodes, `TREE_BLOOM_NODES` blooms and `TREE_HEARTWOOD_NODES` heartwoods. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every heartwood at a shortest-path distance of at least `TREE_HEARTWOOD_MIN_DEPTH` from it, naming the tree file, the node and this rule.
 

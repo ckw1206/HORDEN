@@ -254,6 +254,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       essenceBalance: true,
       goldBalance: true,
       inventory: true,
+      skillTrees: true,
       ownedCreatureIds: true,
       bestRunScore: true,
       metaLevels: true,
@@ -285,9 +286,11 @@ describe("hub port: the profile read model, the settings model and the run setup
       upgradeItem: true,
       rerollAffix: true,
       salvageItem: true,
+      allocateTreeNode: true,
+      resetSkillTree: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      7, 8, 5, 8,
+      8, 8, 5, 10,
     ]);
   });
 

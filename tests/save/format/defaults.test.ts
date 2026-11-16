@@ -11,7 +11,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import { defaultCharacter, defaultProfile, defaultSettings } from "@/services/save/defaults";
+import {
+  defaultCharacter,
+  defaultProfile,
+  defaultSettings,
+  defaultSkillTrees,
+} from "@/services/save/defaults";
 import type { CharacterDoc, ProfileDoc, SettingsDoc } from "@/services/save/types";
 
 function deepFreeze<T extends object>(value: T): T {
@@ -50,6 +55,13 @@ const EXPECTED_PROFILE: ProfileDoc = deepFreeze({
     equipped: { archer: {}, mage: {}, warrior: {} },
     materials: { ember_shard: 0, aether_core: 0 },
     quarantined: [],
+  },
+  skillTrees: {
+    byClass: {
+      archer: { allocated: [], essenceSpent: 0 }, // §16.1: start node implicit, never stored
+      mage: { allocated: [], essenceSpent: 0 },
+      warrior: { allocated: [], essenceSpent: 0 },
+    },
   },
   lastSettledRunId: 0, // §5.3; §5.1 "0 = no run settled yet"
 });
@@ -202,5 +214,25 @@ describe("constructors hand out fresh objects, never shared state", () => {
     character.tier = 3;
     character.bestRunScore = 100;
     expect(defaultCharacter()).toEqual(EXPECTED_CHARACTER);
+  });
+});
+
+describe("defaultSkillTrees() — D10 (§16.1, R-22.2)", () => {
+  it("every class empty with nothing spent, one entry per class, and defaultProfile carries it", () => {
+    expect(defaultSkillTrees()).toEqual({
+      byClass: {
+        archer: { allocated: [], essenceSpent: 0 },
+        mage: { allocated: [], essenceSpent: 0 },
+        warrior: { allocated: [], essenceSpent: 0 },
+      },
+    });
+    expect(defaultProfile().skillTrees).toEqual(defaultSkillTrees());
+  });
+
+  it("returns a fresh object per call (mutating one never reaches the next)", () => {
+    const a = defaultSkillTrees();
+    a.byClass.archer.allocated.push("x");
+    expect(defaultSkillTrees().byClass.archer.allocated).toEqual([]);
+    expect(defaultProfile().skillTrees).not.toBe(defaultProfile().skillTrees);
   });
 });

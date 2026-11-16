@@ -19,13 +19,16 @@ import {
   PERMANENT_BUILD_PCT_MAX,
   PERMANENT_BUILD_PCT_MIN,
   baseItemById,
+  entryModeOf,
   isChanceStat,
   itemStatEntries,
   type BuildEntry,
   type GearLevelled,
 } from "@/content/gear";
 import { UPGRADE_STAT_KEYS, type ClassId } from "@/content/keys";
+import { isKind, treeByClass, type TreeEntry } from "@/content/skill-trees";
 import type { Element } from "@/core/content-enums";
+import { heartwoodById } from "@/sim/heartwoods";
 
 /** `Element`'s declaration order, the tie-break for the per-element `elementPct` lines. */
 const ELEMENT_ORDER: readonly Element[] = [
@@ -71,16 +74,84 @@ export interface GearFold {
   readonly weaponType: WeaponType | undefined;
 }
 
+/** What a launch folds from the equipped gear and the allocated tree nodes. */
+export interface BuildFold extends GearFold {
+  /** `R-22.8` — `RunConfig.heartwoods`: the allocated heartwood ids, ascending. */
+  readonly heartwoods: readonly string[];
+}
+
+function treeLine(entry: TreeEntry): BuildEntry {
+  const mode = entryModeOf(entry.stat);
+  return entry.element === undefined
+    ? { stat: entry.stat, mode, value: entry.value }
+    : { stat: entry.stat, mode, value: entry.value, element: entry.element };
+}
+
 /**
- * `R-23.15` — fold the items `classId` has equipped, each at its current level. An item whose
- * base is unknown, whose class is another class's, or whose slot the class does not hold is
- * ignored: the sim never sees an item the class could not wear.
+ * `R-22.8` — the stat lines and heartwood ids of the nodes `classId` has allocated. A node id
+ * that names no node of the class's tree, the start node and a repeated id are ignored, so the
+ * sim never sees a node the tree does not hold. A heartwood's stat entries join the node lines
+ * (inside the clamp); its id is listed in ascending order.
  */
-export function foldEquippedGear(classId: ClassId, items: readonly GearLevelled[]): GearFold {
-  const def = classById(classId);
+export function foldTreeNodes(
+  classId: ClassId,
+  allocated: readonly string[],
+  lines: BuildEntry[],
+): string[] {
+  const tree = treeByClass(classId);
+  const heartwoods: string[] = [];
+  if (tree === undefined) return heartwoods;
+  const seen: string[] = [];
+  for (const id of allocated) {
+    if (seen.includes(id)) continue;
+    const node = tree.nodes.find((n) => n.id === id);
+    if (node === undefined || isKind(node, "start")) continue;
+    seen.push(id);
+    for (const entry of node.entries ?? []) lines.push(treeLine(entry));
+    if (node.heartwoodId === undefined) continue;
+    const effect = heartwoodById(node.heartwoodId);
+    if (effect === undefined) continue;
+    for (const entry of effect.entries) lines.push(treeLine(entry));
+    heartwoods.push(effect.id);
+  }
+  return heartwoods.sort();
+}
+
+/**
+ * `R-22.8`, `R-23.15` — the whole permanent build: equipped gear and allocated tree nodes
+ * folded into one clamped entry list, plus the weapon type and the heartwood ids.
+ */
+export function foldBuild(
+  classId: ClassId,
+  items: readonly GearLevelled[],
+  allocated: readonly string[],
+): BuildFold {
   const lines: BuildEntry[] = [];
+  const gear = gearLines(classId, items, lines);
+  const heartwoods = foldTreeNodes(classId, allocated, lines);
+  return { buildEntries: foldBuildEntries(lines), weaponType: gear, heartwoods };
+}
+
+/** `R-23.15` — fold the gear alone (no tree). */
+export function foldEquippedGear(classId: ClassId, items: readonly GearLevelled[]): GearFold {
+  const { buildEntries, weaponType } = foldBuild(classId, items, []);
+  return { buildEntries, weaponType };
+}
+
+/**
+ * `R-23.15` — push the lines of the items `classId` has equipped, each at its current level,
+ * and return the weapon type. An item whose base is unknown, whose class is another class's,
+ * or whose slot the class does not hold is ignored: the sim never sees an item the class
+ * could not wear.
+ */
+function gearLines(
+  classId: ClassId,
+  items: readonly GearLevelled[],
+  lines: BuildEntry[],
+): WeaponType | undefined {
+  const def = classById(classId);
   let weaponType: WeaponType | undefined;
-  if (def === undefined) return { buildEntries: [], weaponType };
+  if (def === undefined) return weaponType;
   for (const item of items) {
     const base = baseItemById(item.baseId);
     if (base === undefined) continue;
@@ -89,5 +160,5 @@ export function foldEquippedGear(classId: ClassId, items: readonly GearLevelled[
     if (base.slot === "weapon" && base.weaponType !== undefined) weaponType = base.weaponType;
     for (const line of itemStatEntries(item)) lines.push(line);
   }
-  return { buildEntries: foldBuildEntries(lines), weaponType };
+  return weaponType;
 }

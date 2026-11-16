@@ -145,6 +145,7 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       collection: "camp",
       laboratory: "camp",
       armory: "camp",
+      tree: "camp",
       statistics: "camp",
       settings: "camp",
       run: null,
@@ -171,7 +172,15 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       store.getState().cycleTab(1);
       seen.push(store.getState().screen);
     }
-    expect(seen).toEqual(["collection", "laboratory", "armory", "statistics", "settings", "camp"]);
+    expect(seen).toEqual([
+      "collection",
+      "laboratory",
+      "armory",
+      "tree",
+      "statistics",
+      "settings",
+      "camp",
+    ]);
     store.getState().cycleTab(-1);
     expect(store.getState().screen).toBe("settings");
   });

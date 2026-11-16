@@ -17,6 +17,7 @@ import {
   type TreeNode,
   type TreeNodeKind,
 } from "@/content/skill-trees";
+import { CLASS_DEFS } from "@/content/classes";
 import { DEFAULT_LOCALE, formatNumber, pickLocalized, type Locale } from "../../root/kit";
 import { treeStrings, type TreeStrings } from "./tree-strings";
 
@@ -64,8 +65,16 @@ export interface TreeCardView {
   readonly canAllocate: boolean;
 }
 
+export interface ClassTabView {
+  readonly id: string;
+  readonly name: string;
+  readonly active: boolean;
+}
+
 export interface TreeView {
   readonly classId: SkillTreeDef["classId"];
+  /** The class switcher, in roster order (`R-20.1`). */
+  readonly classes: readonly ClassTabView[];
   readonly nodes: readonly TreeNodeView[];
   readonly card: TreeCardView | null;
   /** "n / TREE_POINTS_MAX". */
@@ -204,6 +213,11 @@ export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE)
   const refund = respecRefund(input.spent);
   return {
     classId: tree.classId,
+    classes: CLASS_DEFS.map((def) => ({
+      id: def.id,
+      name: pickLocalized(locale, def.displayName, def.nameZhHant),
+      active: def.id === tree.classId,
+    })),
     nodes,
     card:
       selected === undefined ? null : cardFor(selected, stateOf(selected), input, strings, locale),

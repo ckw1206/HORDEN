@@ -23,7 +23,7 @@
  * events (T1/T5, §8.1) may store one.
  */
 
-import type { CharacterDoc, InventoryDoc, ProfileDoc, SettingsDoc } from "./types";
+import type { CharacterDoc, InventoryDoc, ProfileDoc, SettingsDoc, SkillTreesDoc } from "./types";
 // The starter creature's ONE spelling in this codebase (R-15.7 / 05 §10.6;
 // "the starter grant", `12-save.md`, table). `unlocks.ts` imports
 // nothing, so this edge adds no cycle. `validate.ts` reads the same import —
@@ -42,14 +42,25 @@ export function defaultInventory(): InventoryDoc {
   };
 }
 
+/** D10's default (`12-save.md` §16.1): every class's tree empty, nothing spent. */
+export function defaultSkillTrees(): SkillTreesDoc {
+  return {
+    byClass: {
+      archer: { allocated: [], essenceSpent: 0 },
+      mage: { allocated: [], essenceSpent: 0 },
+      warrior: { allocated: [], essenceSpent: 0 },
+    },
+  };
+}
+
 /**
- * The D1–D5, D7 and D9 default profile — the literal of §5.3 (`12-save.md`)
+ * The D1–D5, D7, D9 and D10 default profile — the literal of §5.3 (`12-save.md`)
  * transcribed field for field:
  * `{ currency: { essenceBalance: 0, goldBalance: 0 }, metaUpgrades: { levels: { vitality: 0,
  * power: 0, agility: 0, precision: 0, recovery: 0 } }, unlocks:
  * { ownedCreatureIds: ["emberling"] }, statistics: { …all 0,
  * creaturesUnlocked: 1 }, progress: { stages: {} }, achievements: {},
- * inventory: defaultInventory(), lastSettledRunId: 0 }`.
+ * inventory: defaultInventory(), skillTrees: defaultSkillTrees(), lastSettledRunId: 0 }`.
  *
  * Rulebook-minimal per §7.2 (`12-save.md`): Essence `0` (R-15.4, table
  * `12-save.md`); every meta level `0` (R-15.5, table); unlocks
@@ -88,6 +99,7 @@ export function defaultProfile(): ProfileDoc {
     progress: { stages: {} },
     achievements: {},
     inventory: defaultInventory(),
+    skillTrees: defaultSkillTrees(),
     lastSettledRunId: 0,
   };
 }

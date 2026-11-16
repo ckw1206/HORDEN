@@ -36,6 +36,7 @@
  * key order. The fire order is `R-5.5`'s, computed in `firing`.
  */
 
+import { heartwoodProjectileAdd } from "@/sim/heartwoods";
 import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import type { EffectKind } from "@/content/keys";
@@ -208,6 +209,10 @@ function castInstance(
   const aim = scratch.aim;
   const emission = scratch.emission;
   fillAbilityStats(def, instance.level, scratch.stats);
+  // `R-22.7`: a heartwood adds projectiles to the class's basic attack only.
+  if (sim.world.playerClass?.basicAttackId === def.id) {
+    scratch.stats.projectileCount += heartwoodProjectileAdd(sim.world.progression.heartwoods);
+  }
   scratch.context.stats = scratch.stats;
 
   if (strategyUsesTargetRow(def.targetStrategy)) {

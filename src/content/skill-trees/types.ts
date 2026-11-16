@@ -2,14 +2,15 @@
  * `content/skill-trees/types` — the tree record (`21` §2, `R-22.1`).
  */
 
-import type { ClassId, UpgradeStatKey } from "@/content/keys";
+import type { BuildStatKey } from "@/content/gear";
+import type { ClassId } from "@/content/keys";
 import type { Element } from "@/core/content-enums";
 
 export type TreeNodeKind = "start" | "bud" | "bloom" | "heartwood";
 
 /** One stat entry a node grants (`R-22.5`); `element` is set for `elementPct` only. */
 export interface TreeEntry {
-  readonly stat: UpgradeStatKey;
+  readonly stat: BuildStatKey;
   readonly element?: Element;
   /** In the stat's own unit, sized by BP × the stat's `R-22.5` weight. */
   readonly value: number;

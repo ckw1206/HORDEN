@@ -203,7 +203,7 @@ describe("R-16.5: the fold order is an explicit list, never Object.keys", () => 
     // The first and last entries pin the tuple as a literal in declaration order,
     // so a reordering that changed every hash is a deliberate, visible edit.
     expect(RUN_PROGRESSION_FOLD_ORDER[0]).toBe("level");
-    expect(RUN_PROGRESSION_FOLD_ORDER[RUN_PROGRESSION_FOLD_ORDER.length - 1]).toBe("buildEntries");
+    expect(RUN_PROGRESSION_FOLD_ORDER[RUN_PROGRESSION_FOLD_ORDER.length - 1]).toBe("heartwoods");
   });
 
   it("R-16.5: WORLD_FIELD_FOLD_ORDER and ABILITY_SLOTS_FOLD_ORDER cover their manifests", () => {

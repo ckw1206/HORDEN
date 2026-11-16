@@ -4,8 +4,6 @@
  * declared once, here.
  */
 
-import type { UpgradeStatKey } from "@/content/keys";
-
 /** `R-22.1` — bud nodes per tree. */
 export const TREE_BUD_NODES = 30;
 /** `R-22.1` — blooms per tree. */
@@ -34,26 +32,6 @@ export const TREE_BUD_BP = 4;
 export const TREE_BLOOM_BP = 12;
 /** `R-22.6` — how far a node's summed BP may sit from its budget. */
 export const TREE_BUDGET_TOLERANCE = 0.01;
-
-/** `R-22.5` — the value of one budget point for each stat key a node or item may carry. */
-export const BP_WEIGHT: Readonly<Partial<Record<UpgradeStatKey, number>>> = {
-  damagePct: 0.01,
-  maxHealthPct: 0.015,
-  maxHealthFlat: 2,
-  moveSpeedPct: 0.005,
-  critChance: 0.004,
-  critMultiplier: 0.02,
-  basicAttackDamagePct: 0.015,
-  basicAttackSpeedPct: 0.0075,
-  skillCooldownPct: 0.006,
-  areaDamagePct: 0.012,
-  elementPct: 0.015,
-  damageReduction: 0.003,
-  healthRegenPerSecond: 0.1,
-  pickupRadiusPct: 0.02,
-  evadeChance: 0.003,
-  dashRechargePct: 0.008,
-};
 
 /** `R-22.7` — the heartwood effect ids a tree may name; the sim registry holds exactly these. */
 export const HEARTWOOD_IDS: readonly string[] = [

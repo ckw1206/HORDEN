@@ -243,9 +243,10 @@ export class StatusContainer {
     kind: EffectKind,
     source: StatusSource,
     hooks?: StatusWorldHooks,
+    durationMult = 1,
   ): StatusInstance | null {
     const def = statusEffectDef(kind);
-    const incoming = this.formInstance(kind, source);
+    const incoming = this.formInstance(kind, source, durationMult);
 
     let substituted: StatusInstance | null = null;
     const existing = this.instancesOf(kind);
@@ -255,7 +256,7 @@ export class StatusContainer {
       freezeImmune: this.isFreezeImmune(source.nowTick),
       nowTick: source.nowTick,
       applyAs: (other: EffectKind): void => {
-        substituted = this.applyStatus(other, source, hooks);
+        substituted = this.applyStatus(other, source, hooks, durationMult);
       },
     };
     def.stackInto(args);
@@ -322,7 +323,11 @@ export class StatusContainer {
   }
 
   /** The gross damage one periodic tick of `instance` deals (`R-8.5`). */
-  private formInstance(kind: EffectKind, source: StatusSource): StatusInstance {
+  private formInstance(
+    kind: EffectKind,
+    source: StatusSource,
+    durationMult: number,
+  ): StatusInstance {
     const def = statusEffectDef(kind);
     const instance: StatusInstance = {
       id: this.nextId,
@@ -331,7 +336,11 @@ export class StatusContainer {
       sourceHandle: source.sourceHandle,
       sourceDamage: source.sourceDamage,
       element: def.element ?? source.element,
-      remainingTicks: def.baseDurationTicks,
+      // `R-22.7`: a factor of 1 leaves the base duration exactly as authored.
+      remainingTicks:
+        durationMult === 1
+          ? def.baseDurationTicks
+          : Math.round(def.baseDurationTicks * durationMult),
       nextTickAt: def.tickIntervalTicks === null ? -1 : source.nowTick + def.tickIntervalTicks,
       magnitude: source.magnitude ?? def.defaultMagnitude,
       contagion: source.contagion === true,

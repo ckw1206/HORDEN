@@ -32,6 +32,8 @@ import type { Sim } from "../bootstrap";
 import { createDamageInstance, StatusStore } from "../combat";
 import type { StatusInstance, StatusSource, StatusWorldHooks } from "../combat";
 import { canReceiveStatus } from "../combat";
+import { heartwoodStatusDurationMult } from "../heartwoods";
+import { playerHandleOf } from "../player";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /** The status store for `world`, read from the world's own store set. */
@@ -91,7 +93,12 @@ export function applyStatusToEntity(
   if (!canReceiveStatus(flags) || flags.cappedToZero) return null;
   const store = statusStoreFor(sim.world);
   const container = store.containerFor(handle);
-  const instance = container.applyStatus(kind, source, hooks);
+  // `R-22.7`: a heartwood lengthens the statuses the player applies, never ones applied to the player.
+  const durationMult =
+    source.sourceHandle !== null && source.sourceHandle === playerHandleOf(sim.world)
+      ? heartwoodStatusDurationMult(sim.world.progression.heartwoods)
+      : 1;
+  const instance = container.applyStatus(kind, source, hooks, durationMult);
   if (instance !== null) {
     // `StatusApplied`'s payload names its status kind `statusKind` (`02` §8.2): the field is not named `kind` because `GameEvent`
     // intersects the envelope's discriminant `kind` with the payload, collapsing

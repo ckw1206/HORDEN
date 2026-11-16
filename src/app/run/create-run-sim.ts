@@ -19,7 +19,7 @@ import { createRngStreams } from "@/core/rng";
 import type { SimClock } from "@/core/time";
 import { createSim, type Sim, type SimDeps } from "@/sim";
 import { metaStatsFromLevels } from "@/sim/progression";
-import { foldEquippedGear } from "@/sim/build";
+import { foldBuild } from "@/sim/build";
 import type { GearLevelled } from "@/content/gear";
 
 /**
@@ -63,6 +63,12 @@ export interface RunBuildOptions {
    * no gear.
    */
   readonly equippedGear?: readonly GearLevelled[];
+  /**
+   * `R-22.8` — the node ids the run's class has allocated in its skill tree (the start node is
+   * implicit). They are folded with the gear into `RunConfig.buildEntries` and
+   * `RunConfig.heartwoods` and are a run constant after that. Absent, the run carries no tree.
+   */
+  readonly allocatedNodes?: readonly string[];
   /** R-14.11: reaches the sim only through the boss intro length (R-4.6). */
   readonly reduceMotion?: boolean;
 }
@@ -106,9 +112,10 @@ export function createRunSim(
   }
   const classId = CHARACTER_DEFS.find((def) => def.id === setup.creatureId)?.classId;
   const gear =
-    classId === undefined || options.equippedGear === undefined
+    classId === undefined ||
+    (options.equippedGear === undefined && options.allocatedNodes === undefined)
       ? undefined
-      : foldEquippedGear(classId, options.equippedGear);
+      : foldBuild(classId, options.equippedGear ?? [], options.allocatedNodes ?? []);
   // The clock must report the world's tick, which does not exist until `createSim` returns;
   // the closure reads it lazily.
   let sim: Sim | null = null;
@@ -136,6 +143,9 @@ export function createRunSim(
         ? {}
         : { buildEntries: gear.buildEntries }),
       ...(gear?.weaponType === undefined ? {} : { weaponType: gear.weaponType }),
+      ...(gear === undefined || gear.heartwoods.length === 0
+        ? {}
+        : { heartwoods: gear.heartwoods }),
       ...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion }),
       ...(setup.challengeId === undefined ? {} : { challengeId: setup.challengeId }),
       ...(setup.mapId === undefined ? {} : { mapId: setup.mapId }),

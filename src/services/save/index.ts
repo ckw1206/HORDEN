@@ -41,6 +41,8 @@ export { QUARANTINE_REASONS, type QuarantineReason } from "./quarantine";
 export { priceOf } from "./meta";
 
 export { itemFitsSlot, salvageRefund, unequippedItems } from "./inventory";
+export { allocateTreeNode, resetSkillTree } from "./skill-tree";
+export type { TreeRefusal, TreeResult } from "./skill-tree";
 export type {
   CampRefusal,
   CampResult,
@@ -59,5 +61,6 @@ export type {
   SaveEnvelope,
   SaveVersion,
   SettingsDoc,
+  SkillTreesDoc,
 } from "./types";
 export type { PurchaseResult } from "./meta";

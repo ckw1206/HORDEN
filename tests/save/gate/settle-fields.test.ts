@@ -91,6 +91,13 @@ function sentinelProfile(): ProfileDoc {
       materials: { ember_shard: 41, aether_core: 3 },
       quarantined: [],
     },
+    skillTrees: {
+      byClass: {
+        archer: { allocated: ["archer_quickdraw_b1"], essenceSpent: 30 },
+        mage: { allocated: [], essenceSpent: 0 },
+        warrior: { allocated: [], essenceSpent: 0 },
+      },
+    },
     lastSettledRunId: 0,
   };
 }
@@ -149,6 +156,9 @@ describe("M8 gate — the profile folds emit EXACTLY the declared field set", ()
     expect(doc.currency.goldBalance).toBe(222_222);
     expect(doc.inventory).toStrictEqual(profile.inventory);
     expect(doc.inventory).not.toBe(profile.inventory);
+    // D10 rides through untouched and shares nothing with the input (§16.1).
+    expect(doc.skillTrees).toStrictEqual(profile.skillTrees);
+    expect(doc.skillTrees).not.toBe(profile.skillTrees);
     // Source-level mutation check: deleting `achievements` from
     // `settle.ts`'s fold literal fails this arm —
     // `settle: expected [ Array(6) ] to strictly equal [ 'achievements',

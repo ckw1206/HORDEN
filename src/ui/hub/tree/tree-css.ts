@@ -7,6 +7,7 @@
 export const TREE_CSS = `
 .hz-v2.hz-tree{align-items:stretch;padding:var(--hz-space-5) max(8cqw,var(--hz-space-4))}
 .hz-v2 .hz-tree-window{width:100%;max-width:1100px;margin:0 auto}
+.hz-v2 .hz-tree-classes{display:flex;gap:var(--hz-space-2);padding:var(--hz-space-2) var(--hz-space-3)}
 .hz-v2 .hz-tree-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(16em,22em);gap:var(--hz-space-4)}
 .hz-v2 .hz-tree-graph{width:100%;height:auto;max-height:70vh;background:var(--hz-cream);border:2px solid var(--hz-ink)}
 .hz-v2 .hz-tree-link{stroke:var(--hz-ink);stroke-width:.08;opacity:.45}

@@ -57,6 +57,13 @@ const DEFAULT_PROFILE: ProfileDoc = {
     materials: { ember_shard: 0, aether_core: 0 },
     quarantined: [],
   },
+  skillTrees: {
+    byClass: {
+      archer: { allocated: [], essenceSpent: 0 },
+      mage: { allocated: [], essenceSpent: 0 },
+      warrior: { allocated: [], essenceSpent: 0 },
+    },
+  },
   metaUpgrades: { levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 } },
   unlocks: { ownedCreatureIds: [SAVE_LAB_CREATURE_ID] },
   statistics: {

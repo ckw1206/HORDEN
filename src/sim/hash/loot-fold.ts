@@ -1,13 +1,14 @@
 /**
  * `sim/hash/loot-fold` — the projections the `R-16.5` hash folds for the gear layer: the run
  * loot (`world.loot`, `R-23.14`), the equipped weapon type (`R-23.15`) and the permanent build
- * (`R-22.8`). Each is a flat array of numbers in a fixed order, never key order.
+ * (`R-22.8`) and its heartwood ids. Each is a flat array of numbers in a fixed order, never key order.
  */
 
 import { UPGRADE_STAT_KEYS } from "@/content/keys";
 import type { BuildEntry } from "@/content/gear";
 import type { Element } from "@/core/content-enums";
 import type { WeaponType } from "@/content/classes";
+import { HEARTWOOD_IDS } from "@/content/skill-trees";
 import type { LootState } from "../loot";
 
 const LOOT_KIND_INDEX: Readonly<Record<string, number>> = {
@@ -73,5 +74,12 @@ export function buildProjection(entries: readonly BuildEntry[]): number[] {
       e.value,
     );
   }
+  return out;
+}
+
+/** `R-22.8` — the heartwood ids as their indices in the content id list (`-1` for an unknown id). */
+export function heartwoodProjection(ids: readonly string[]): number[] {
+  const out: number[] = [];
+  for (const id of ids) out.push(HEARTWOOD_IDS.indexOf(id));
   return out;
 }

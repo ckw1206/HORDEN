@@ -231,6 +231,8 @@ export { CAM_SENSITIVITY_RANGE } from "./hub-port";
 export type {
   HubPort,
   CampOutcome,
+  ClassTreeReadModel,
+  TreeOutcome,
   GearItemView,
   InventoryReadModel,
   ProfileReadModel,

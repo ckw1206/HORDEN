@@ -23,7 +23,7 @@
  * per `R-16.8`.
  */
 
-import { buildProjection, lootProjection, weaponTypeByte } from "./loot-fold";
+import { buildProjection, heartwoodProjection, lootProjection, weaponTypeByte } from "./loot-fold";
 import type { StoreName } from "@/sim/ecs";
 import type { RunState, World } from "@/sim/bootstrap";
 import type { RoundState } from "@/sim/round/types";
@@ -852,6 +852,13 @@ export const RUN_PROGRESSION_PLACEMENT = {
     reader: (run: RunProgression) => buildProjection(run.buildEntries),
     foldWhen: (run: RunProgression) => run.buildEntries.length > 0,
   },
+  // The run's frozen heartwood ids (`R-22.8`): each as its index in the content id list. Folded
+  // only when non-empty, so a run with no heartwood keeps its hash.
+  heartwoods: {
+    hashed: true,
+    reader: (run: RunProgression) => heartwoodProjection(run.heartwoods),
+    foldWhen: (run: RunProgression) => run.heartwoods.length > 0,
+  },
   killsByTier: {
     hashed: false,
     excluded:
@@ -938,6 +945,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "metaStats",
   "challenge",
   "buildEntries",
+  "heartwoods",
 ] as const;
 
 /** The element union of {@link RUN_PROGRESSION_FOLD_ORDER}. */

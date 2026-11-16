@@ -175,6 +175,13 @@ export interface RunConfig {
    */
   readonly buildEntries?: readonly BuildEntry[];
   /**
+   * `R-22.7`, `R-22.8` — the heartwood ids the class's allocated tree nodes grant, ascending. The
+   * heartwoods' stat entries are inside `buildEntries`; the ids carry the non-stat effects (a
+   * projectile add, a status-duration factor). Absent or empty means none, and such a run keeps
+   * the hash it had before the tree existed. Hashed when non-empty (`R-22.8`).
+   */
+  readonly heartwoods?: readonly string[];
+  /**
    * `R-23.3`, `R-23.15` — the equipped weapon's type; absent means the class default. Always
    * hashed, as one byte after the difficulty setting (`R-16.5`).
    */
@@ -702,6 +709,9 @@ export function bootstrapSim(deps: SimDeps): World {
   if (config.buildEntries !== undefined && world.playerClass !== null) {
     foldRunStartEntries(world.progression, config.buildEntries, "build");
     world.progression.buildEntries = config.buildEntries;
+  }
+  if (config.heartwoods !== undefined && world.playerClass !== null) {
+    world.progression.heartwoods = config.heartwoods;
   }
   // The build's max-health lines (`R-22.8`) raise the spawn health like any in-run entry (`R-7.1`).
   allocatePlayerEntity(

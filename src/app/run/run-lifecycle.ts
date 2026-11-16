@@ -90,6 +90,7 @@ export interface RunLifecycle {
     ownedCreatureIds: readonly string[],
     metaLevels?: Readonly<Partial<Record<MetaUpgradeId, number>>>,
     equippedGear?: readonly GearLevelled[],
+    allocatedNodes?: readonly string[],
   ): void;
   /** Ask the live run's input service for the pointer lock (a user gesture's job). */
   requestPointerLock(): void;
@@ -124,6 +125,8 @@ interface StartedConfig {
   readonly metaLevels: Readonly<Partial<Record<MetaUpgradeId, number>>>;
   /** `R-23.15` — the class's equipped items as read at start; a Retry reuses them. */
   readonly equippedGear: readonly GearLevelled[];
+  /** `R-22.8` — the class's allocated tree node ids as read at start; a Retry reuses them. */
+  readonly allocatedNodes: readonly string[];
 }
 
 /** Build the lifecycle over `host`, the element that holds the canvas and takes input. */
@@ -195,6 +198,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
         reduceMotion: started.reduceMotion,
         metaLevels: started.metaLevels,
         equippedGear: started.equippedGear,
+        allocatedNodes: started.allocatedNodes,
       },
     );
     // Only a sim that was built is a run: a refused creature leaves the previous state alone.
@@ -281,7 +285,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     },
     setup: () => started?.setup ?? null,
     reduceMotion: () => started?.reduceMotion ?? false,
-    start(setup, ownedCreatureIds, metaLevels = {}, equippedGear = []) {
+    start(setup, ownedCreatureIds, metaLevels = {}, equippedGear = [], allocatedNodes = []) {
       if (disposed) return;
       const settings = deps.settings();
       const difficulty: RunDifficulty = settings.difficulty;
@@ -291,6 +295,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
         reduceMotion: settings.reducedMotion,
         metaLevels: { ...metaLevels },
         equippedGear: equippedGear.slice(),
+        allocatedNodes: allocatedNodes.slice(),
       };
       driver.start();
     },

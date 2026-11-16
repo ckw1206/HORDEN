@@ -40,7 +40,7 @@ import {
 } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY } from "@/services/save/storage";
 import type { SettingsDoc } from "@/services/save/types";
-import { V12_PAYLOAD, envelopeText, freshIndexedDb, goldenText, plant } from "./env";
+import { V13_PAYLOAD, envelopeText, freshIndexedDb, goldenText, plant } from "./env";
 
 type Entry = Record<string, unknown>;
 interface RepairLine {
@@ -78,7 +78,7 @@ describe("§7.5 / §7.4 — an applied F3 repair names its field paths — BOTH 
     // `currency` is a NUMBER here: not a record, so the §7.4
     // wrong-type-arm restores D1's default — a real per-field repair with a
     // real path, not a migration.
-    await plant("profile", SAVE_LOCAL_KEY, envelopeText({ ...V12_PAYLOAD, currency: 42 }));
+    await plant("profile", SAVE_LOCAL_KEY, envelopeText({ ...V13_PAYLOAD, currency: 42 }));
     const { entries, service } = capturing();
     const { load } = await service.load();
     expect(load.class).toBe("repaired"); // control: the repair DID happen
@@ -105,7 +105,7 @@ describe("§7.5 / §7.4 — an applied F3 repair names its field paths — BOTH 
 
   it("profile via backup: the recovered-repaired arm attributes the repair to the backup slot", async () => {
     await plant("profile", SAVE_LOCAL_KEY, UNPARSEABLE);
-    await plant("profile_backup", SAVE_LOCAL_KEY, envelopeText({ ...V12_PAYLOAD, unlocks: 7 }));
+    await plant("profile_backup", SAVE_LOCAL_KEY, envelopeText({ ...V13_PAYLOAD, unlocks: 7 }));
     const { entries, service } = capturing();
     const { load } = await service.load();
     expect(load.class).toBe("recovered-repaired");

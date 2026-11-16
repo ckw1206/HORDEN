@@ -48,7 +48,7 @@ import { applySettle } from "@/services/save/settle";
 import { countCompletedStages } from "@/services/save/stats";
 import { SAVE_LOCAL_KEY, readRecord } from "@/services/save/storage";
 import {
-  V12_PAYLOAD,
+  V13_PAYLOAD,
   freshIndexedDb,
   goldenText,
   makeProfile,
@@ -186,9 +186,9 @@ describe("stage completion in the durable record — what a reload will read (§
     // The drive landed (control): the same settle the service tests pin.
     expect(payload.lastSettledRunId).toBe(777_201);
     expect(payload.currency.essenceBalance).toBe(
-      V12_PAYLOAD.currency.essenceBalance + 40, // makeResult's tallied essenceEarned
+      V13_PAYLOAD.currency.essenceBalance + 40, // makeResult's tallied essenceEarned
     );
-    expect(payload.statistics.totalRuns).toBe(V12_PAYLOAD.statistics.totalRuns + 1);
+    expect(payload.statistics.totalRuns).toBe(V13_PAYLOAD.statistics.totalRuns + 1);
 
     // §2.5 on disk: the victory wrote the canonical entry…
     expectMvpCompletion(payload.progress.stages);

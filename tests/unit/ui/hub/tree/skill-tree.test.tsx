@@ -128,6 +128,7 @@ describe("SkillTreeView", () => {
     confirmingRespec: false,
     notice: null,
     onSelect: vi.fn(),
+    onClass: vi.fn(),
     onAllocate: vi.fn(),
     onRespecAsk: vi.fn(),
     onRespecCancel: vi.fn(),
@@ -231,6 +232,30 @@ describe("SkillTreeView", () => {
       "zh-Hant-TW",
     );
     expect(zh.card?.allocateLabel).toBe("需要 30 精華");
+  });
+
+  it("shows the class switcher, marks the active class and moves with the arrow keys (08 §16.3)", () => {
+    const onClass = vi.fn();
+    const els = expand(SkillTreeView(props({ onClass })));
+    const tabs = ["archer", "mage", "warrior"].map((id) => byTest(els, `tree-class-${id}`)!);
+    expect(tabs.map((t) => t.props["aria-pressed"])).toEqual([false, true, false]);
+    (tabs[2]!.props["onClick"] as () => void)();
+    expect(onClass).toHaveBeenLastCalledWith("warrior");
+    const key = (el: El, k: string) =>
+      (el.props["onKeyDown"] as (e: unknown) => void)({ key: k, preventDefault: vi.fn() });
+    key(tabs[1]!, "ArrowRight");
+    expect(onClass).toHaveBeenLastCalledWith("warrior");
+    key(tabs[1]!, "ArrowLeft");
+    expect(onClass).toHaveBeenLastCalledWith("archer");
+    key(tabs[0]!, "ArrowLeft");
+    expect(onClass).toHaveBeenLastCalledWith("warrior");
+  });
+
+  it("shows the toast and the refusal line", () => {
+    const els = expand(SkillTreeView(props({ toast: "Node allocated", notice: "Nope" })));
+    expect(byTest(els, "tree-toast")).toBeDefined();
+    expect(byTest(els, "tree-refusal")).toBeDefined();
+    expect(byTest(expand(SkillTreeView(props())), "tree-toast")).toBeUndefined();
   });
 
   it("has a complete zh-Hant catalog", () => {

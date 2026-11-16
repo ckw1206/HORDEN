@@ -13,10 +13,17 @@ import {
   unequipSlot,
   upgradeItem,
 } from "@/services/save/inventory";
+import { allocateTreeNode, resetSkillTree } from "@/services/save/skill-tree";
 
 type CampMethods = Pick<
   HubPortSave,
-  "equipItem" | "unequipSlot" | "upgradeItem" | "rerollAffix" | "salvageItem"
+  | "equipItem"
+  | "unequipSlot"
+  | "upgradeItem"
+  | "rerollAffix"
+  | "salvageItem"
+  | "allocateTreeNode"
+  | "resetSkillTree"
 >;
 
 export interface CampSeam extends CampMethods {
@@ -37,6 +44,8 @@ export function createCampSeam(
     upgradeItem: (uid) => run(() => upgradeItem(profile(), uid)),
     rerollAffix: (uid, index) => run(() => rerollAffix(profile(), uid, index)),
     salvageItem: (uid) => run(() => salvageItem(profile(), uid)),
+    allocateTreeNode: (classId, nodeId) => run(() => allocateTreeNode(profile(), classId, nodeId)),
+    resetSkillTree: (classId) => run(() => resetSkillTree(profile(), classId)),
   };
   function run<T extends { ok: boolean; doc?: ProfileDoc }>(op: () => T): Promise<T> {
     seam.calls += 1;

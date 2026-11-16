@@ -169,6 +169,10 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
   buildEntries: (run) => {
     run.buildEntries = [{ stat: "damagePct", mode: "pct", value: 0.1 }];
   },
+  // R-22.8: the run's frozen heartwood ids; folded only when non-empty.
+  heartwoods: (run) => {
+    run.heartwoods = ["hair_trigger"];
+  },
   orbs: (run) => {
     run.orbs.push({ value: 1, magnetState: "idle", x: 1, y: 0, z: 0 });
   },

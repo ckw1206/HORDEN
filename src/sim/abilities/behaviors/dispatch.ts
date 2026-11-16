@@ -31,6 +31,7 @@
 import type { AbilityDef } from "@/content/abilities";
 import type { AbilityDefId } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
+import { heartwoodProjectileAddMax } from "@/sim/heartwoods";
 import { createSpawnTemplate, type MutableProjectileSpawn } from "@/sim/combat/projectile-store";
 import type { FireAim } from "../targeting-side";
 import { createAbilityStats, type AbilityStats } from "../stats";
@@ -96,7 +97,8 @@ export function createFireScratch(defs: readonly AbilityDef[]): FireScratch {
     }
     if (count > widest) widest = count;
   }
-  const spreadAngles = new Array<number>(widest).fill(0);
+  // `R-22.7`: a heartwood may add projectiles to the basic attack on top of its track.
+  const spreadAngles = new Array<number>(widest + heartwoodProjectileAddMax()).fill(0);
   const spawnTemplate = createSpawnTemplate();
 
   // The emission record is complete here — every field points at real reused

@@ -6,11 +6,28 @@
  * container owns the selection and the reset dialog and calls the host's handlers.
  */
 
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { useStore } from "zustand";
 import { isKind } from "@/content/skill-trees";
-import { Confirm, DEFAULT_LOCALE, Notice, type Locale } from "../../root/kit";
-import { treeStrings } from "./tree-strings";
-import { neighbourInDirection, type TreeNodeView, type TreeView } from "./tree-view";
+import type { HubPort, ProfileReadModel } from "@/core/contracts";
+import { treeByClass } from "@/content/skill-trees";
+import {
+  Confirm,
+  DEFAULT_LOCALE,
+  Notice,
+  scheduleDismiss,
+  ToastView,
+  type Locale,
+} from "../../root/kit";
+import { createTreeStore } from "./tree-store";
+import { TREE_REFUSAL_KEY, treeStrings } from "./tree-strings";
+import {
+  buildTreeView,
+  neighbourInDirection,
+  type HeartwoodInfo,
+  type TreeNodeView,
+  type TreeView,
+} from "./tree-view";
 
 export interface SkillTreeViewProps {
   readonly view: TreeView;
@@ -20,6 +37,9 @@ export interface SkillTreeViewProps {
   readonly confirmingRespec: boolean;
   /** A refusal line to show, or `null`. */
   readonly notice: string | null;
+  /** The toast after a committed action, or `null`. */
+  readonly toast?: string | null;
+  readonly onClass: (classId: string) => void;
   readonly onSelect: (id: string) => void;
   readonly onAllocate: (id: string) => void;
   readonly onRespecAsk: () => void;
@@ -100,6 +120,34 @@ export function SkillTreeView(props: SkillTreeViewProps) {
             {strings.points} {view.pointsText}
           </span>
         </header>
+        <div
+          className="hz-tree-classes"
+          role="group"
+          aria-label={strings.classes}
+          data-testid="tree-classes"
+        >
+          {view.classes.map((entry, index) => (
+            <button
+              key={entry.id}
+              type="button"
+              className="hz-btn"
+              data-variant={entry.active ? "primary" : "secondary"}
+              data-testid={`tree-class-${entry.id}`}
+              aria-pressed={entry.active}
+              onClick={() => props.onClass(entry.id)}
+              onKeyDown={(event) => {
+                const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+                if (step === 0) return;
+                event.preventDefault();
+                const next =
+                  view.classes[(index + step + view.classes.length) % view.classes.length];
+                if (next !== undefined) props.onClass(next.id);
+              }}
+            >
+              {entry.name}
+            </button>
+          ))}
+        </div>
         <div className="hz-window-body hz-tree-body">
           <svg
             className="hz-tree-graph"
@@ -136,7 +184,6 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                 tabIndex={node.id === focusId ? 0 : -1}
                 aria-label={`${node.name} — ${stateText[node.state]}`}
                 aria-pressed={node.selected}
-                aria-disabled={node.state === "locked" ? "true" : undefined}
                 data-node-id={node.id}
                 data-testid={`tree-node-${node.id}`}
                 data-kind={node.kind}
@@ -191,6 +238,9 @@ export function SkillTreeView(props: SkillTreeViewProps) {
         </div>
       </section>
       <div className="hz-tree-notice" aria-live="polite" data-testid="tree-notice">
+        {props.toast === undefined || props.toast === null ? null : (
+          <ToastView text={`✓ ${props.toast}`} testId="tree-toast" />
+        )}
         {notice === null ? null : <Notice text={notice} tone="warning" testId="tree-refusal" />}
       </div>
       {confirmingRespec ? (
@@ -209,35 +259,66 @@ export function SkillTreeView(props: SkillTreeViewProps) {
 }
 
 export interface SkillTreeProps {
-  readonly view: (selectedId: string | null) => TreeView;
+  readonly port: Pick<HubPort, "allocateTreeNode" | "resetSkillTree" | "readProfile">;
+  readonly profile: ProfileReadModel;
+  /** The class whose tree opens first. */
+  readonly classId: string;
+  /** The heartwood effects by id, for the node card's text. */
+  readonly heartwoods: Readonly<Record<string, HeartwoodInfo>>;
   readonly locale?: Locale;
-  readonly notice?: string | null;
-  /** The host performs the save write and re-renders with the new allocation. */
-  readonly onAllocate: (id: string) => void;
-  readonly onRespec: () => void;
+  /** The re-read durable profile after each committed action, for the host's Essence chip. */
+  readonly onProfileChange?: (profile: ProfileReadModel) => void;
 }
 
-/** The screen with its local selection and reset dialog; `view` builds the model per selection. */
-export function SkillTree({ view, locale, notice = null, onAllocate, onRespec }: SkillTreeProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const model = view(selectedId);
-  const start = model.nodes.find((n) => isKind(n, "start"))?.id ?? "";
+/** The Tree screen bound to a port; every figure is re-read after each committed action. */
+export function SkillTree({
+  port,
+  profile,
+  classId,
+  heartwoods,
+  locale = DEFAULT_LOCALE,
+  onProfileChange,
+}: SkillTreeProps) {
+  const [store] = useState(() => createTreeStore(port, profile, classId));
+  const state = useStore(store);
+  const { done, dismiss } = state;
+  useEffect(() => (done === null ? undefined : scheduleDismiss(dismiss)), [done, dismiss]);
+  const strings = treeStrings(locale);
+  const tree = treeByClass(state.classId) ?? treeByClass(classId);
+  if (tree === undefined) return null;
+  const saved = state.profile.skillTrees[tree.classId];
+  const view = buildTreeView(
+    {
+      tree,
+      allocated: saved?.allocated ?? [],
+      spent: saved?.essenceSpent ?? 0,
+      essenceBalance: state.profile.essenceBalance,
+      selectedId: state.selectedId,
+      heartwoods,
+    },
+    locale,
+  );
+  const start = tree.startNodeId;
+  const commit = async (action: () => Promise<void>): Promise<void> => {
+    await action();
+    if (store.getState().done !== null) onProfileChange?.(store.getState().profile);
+  };
   return (
     <SkillTreeView
-      view={model}
-      {...(locale === undefined ? {} : { locale })}
-      focusId={selectedId ?? start}
-      confirmingRespec={confirming}
-      notice={notice}
-      onSelect={setSelectedId}
-      onAllocate={onAllocate}
-      onRespecAsk={() => setConfirming(true)}
-      onRespecCancel={() => setConfirming(false)}
-      onRespecConfirm={() => {
-        setConfirming(false);
-        onRespec();
-      }}
+      view={view}
+      locale={locale}
+      focusId={state.selectedId ?? start}
+      confirmingRespec={state.confirming}
+      notice={state.refusal === null ? null : strings[TREE_REFUSAL_KEY[state.refusal]]}
+      toast={
+        done === null ? null : done === "allocated" ? strings.allocatedToast : strings.resetToast
+      }
+      onClass={state.selectClass}
+      onSelect={state.selectNode}
+      onAllocate={(id) => void commit(() => state.allocate(id))}
+      onRespecAsk={state.askRespec}
+      onRespecCancel={state.cancelRespec}
+      onRespecConfirm={() => void commit(() => state.respec())}
     />
   );
 }

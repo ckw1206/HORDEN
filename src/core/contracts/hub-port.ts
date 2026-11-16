@@ -116,6 +116,27 @@ export type CampOutcome =
         | "INSUFFICIENT_GOLD";
     };
 
+/** `12` §16.1 — one class's saved tree: the allocated node ids (start excluded) and the Essence they cost. */
+export interface ClassTreeReadModel {
+  readonly allocated: readonly string[];
+  readonly essenceSpent: number;
+}
+
+/** `R-22.2`–`R-22.4` — the result of a camp tree action. A refusal changes nothing. */
+export type TreeOutcome =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason:
+        | "RUN_LIVE"
+        | "WRITE_FAILED"
+        | "NOT_ALLOWED"
+        | "NOT_CONNECTED"
+        | "POINTS_MAX"
+        | "INSUFFICIENT_ESSENCE"
+        | "NOTHING_TO_RESET";
+    };
+
 /** The profile figures the hub screens show (`08` §3.1, §5.1); a read-only view. */
 export interface ProfileReadModel {
   /** `R-15.4` — the durable Essence balance (`CurrencyDoc.essenceBalance`). */
@@ -124,6 +145,8 @@ export interface ProfileReadModel {
   readonly goldBalance: number;
   /** `R-23.1`–`R-23.8` — the saved inventory (D9, `12` §16). */
   readonly inventory: InventoryReadModel;
+  /** `R-22.2` — the saved skill trees (D10, `12` §16), per class id. */
+  readonly skillTrees: Readonly<Record<string, ClassTreeReadModel>>;
   /** `R-15.7` — the `CharacterDef.id`s the profile owns. */
   readonly ownedCreatureIds: readonly string[];
   /** `R-1.13` — the best run score (`StatisticsDoc.bestRunScore`). */
@@ -184,4 +207,8 @@ export interface HubPort {
   rerollAffix(uid: number, affixIndex: number): Promise<CampOutcome>;
   /** Salvage the unequipped item `uid` (`R-23.7`). */
   salvageItem(uid: number): Promise<CampOutcome>;
+  /** Allocate node `nodeId` of `classId`'s tree, paying its Essence price (`R-22.2`, `R-22.3`). */
+  allocateTreeNode(classId: string, nodeId: string): Promise<TreeOutcome>;
+  /** Reset `classId`'s tree and refund its Essence (`R-22.4`). */
+  resetSkillTree(classId: string): Promise<TreeOutcome>;
 }

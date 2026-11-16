@@ -12,17 +12,21 @@
 
 import type {
   CampOutcome,
+  ClassTreeReadModel,
   HubPort,
   InventoryReadModel,
   MetaUpgradeId,
   ProfileReadModel,
   PurchaseOutcome,
+  TreeOutcome,
 } from "@/core/contracts";
 import type { GearSlot } from "@/content/keys";
 import type {
   CampRefusal,
   CampResult,
   LoadResult,
+  TreeResult,
+  TreeRefusal,
   ProfileDoc,
   PurchaseResult,
 } from "@/services/save";
@@ -40,6 +44,9 @@ export interface HubPortSave {
   upgradeItem(uid: number): Promise<CampResult>;
   rerollAffix(uid: number, affixIndex: number): Promise<CampResult>;
   salvageItem(uid: number): Promise<CampResult>;
+  /** `R-22.3`, `R-22.4` — a tree action is one atomic profile write, like a camp operation. */
+  allocateTreeNode(classId: string, nodeId: string): Promise<TreeResult>;
+  resetSkillTree(classId: string): Promise<TreeResult>;
 }
 
 /** What the port is built from. */
@@ -76,12 +83,22 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
   };
 }
 
+/** The saved trees of `doc` (`R-22.2`, `12` §16.1), per class id. */
+function toSkillTreesReadModel(doc: ProfileDoc): Record<string, ClassTreeReadModel> {
+  const out: Record<string, ClassTreeReadModel> = {};
+  for (const [classId, tree] of Object.entries(doc.skillTrees.byClass)) {
+    out[classId] = { allocated: tree.allocated.slice(), essenceSpent: tree.essenceSpent };
+  }
+  return out;
+}
+
 /** The read model of `doc` (`08` §3.1, §5.1). */
 export function toProfileReadModel(doc: ProfileDoc): ProfileReadModel {
   return {
     essenceBalance: doc.currency.essenceBalance,
     goldBalance: doc.currency.goldBalance,
     inventory: toInventoryReadModel(doc),
+    skillTrees: toSkillTreesReadModel(doc),
     ownedCreatureIds: doc.unlocks.ownedCreatureIds.slice(),
     bestRunScore: doc.statistics.bestRunScore,
     metaLevels: { ...doc.metaUpgrades.levels },
@@ -105,6 +122,17 @@ const CAMP_REASON: Readonly<Record<CampRefusal, Extract<CampOutcome, { ok: false
   "item-equipped": "NOT_ALLOWED",
 };
 
+/** `12` §16.4 — a tree refusal as the reason the Tree screen words. */
+const TREE_REASON: Readonly<Record<TreeRefusal, Extract<TreeOutcome, { ok: false }>["reason"]>> = {
+  UNKNOWN_NODE: "NOT_ALLOWED",
+  ALREADY_ALLOCATED: "NOT_ALLOWED",
+  NOT_LINKED: "NOT_CONNECTED",
+  POINTS_MAX: "POINTS_MAX",
+  INSUFFICIENT_ESSENCE: "INSUFFICIENT_ESSENCE",
+  "unknown-class": "NOT_ALLOWED",
+  "nothing-to-reset": "NOTHING_TO_RESET",
+};
+
 /** Build the port over `deps`. */
 export function createHubPort(deps: HubPortDeps): HubPort {
   /** One camp operation: refused while a run is live, a rejected write is `WRITE_FAILED`, a commit re-publishes the profile. */
@@ -126,6 +154,20 @@ export function createHubPort(deps: HubPortDeps): HubPort {
         result.shortfall.aether_core === 0;
       return { ok: false, reason: goldOnly ? "INSUFFICIENT_GOLD" : CAMP_REASON[result.reason] };
     }
+    deps.onProfileChanged?.(toProfileReadModel(result.doc));
+    return { ok: true };
+  }
+
+  /** One tree action: refused while a run is live, a rejected write is `WRITE_FAILED`, a commit re-publishes the profile. */
+  async function tree(op: () => Promise<TreeResult>): Promise<TreeOutcome> {
+    if (deps.isRunLive()) return { ok: false, reason: "RUN_LIVE" };
+    let result: TreeResult;
+    try {
+      result = await op();
+    } catch {
+      return { ok: false, reason: "WRITE_FAILED" };
+    }
+    if (!result.ok) return { ok: false, reason: TREE_REASON[result.reason] };
     deps.onProfileChanged?.(toProfileReadModel(result.doc));
     return { ok: true };
   }
@@ -163,5 +205,7 @@ export function createHubPort(deps: HubPortDeps): HubPort {
     upgradeItem: (uid) => camp(() => deps.save.upgradeItem(uid)),
     rerollAffix: (uid, affixIndex) => camp(() => deps.save.rerollAffix(uid, affixIndex)),
     salvageItem: (uid) => camp(() => deps.save.salvageItem(uid)),
+    allocateTreeNode: (classId, nodeId) => tree(() => deps.save.allocateTreeNode(classId, nodeId)),
+    resetSkillTree: (classId) => tree(() => deps.save.resetSkillTree(classId)),
   };
 }

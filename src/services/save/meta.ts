@@ -24,6 +24,7 @@
 
 import { META_UPGRADE_DEFS, META_UPGRADE_LEVEL_MAX } from "@/content/meta";
 import { cloneInventory } from "./inventory";
+import { cloneSkillTrees } from "./skill-tree";
 import type { MetaUpgradeId, ProfileDoc } from "./types";
 
 /** `costBase` per upgrade id, read from the content records once at load. */
@@ -127,6 +128,7 @@ export function applyPurchase(profile: ProfileDoc, upgradeId: MetaUpgradeId): Pu
     progress: { stages: { ...profile.progress.stages } },
     achievements: { ...profile.achievements },
     inventory: cloneInventory(profile.inventory),
+    skillTrees: cloneSkillTrees(profile.skillTrees),
     lastSettledRunId: profile.lastSettledRunId,
   };
 

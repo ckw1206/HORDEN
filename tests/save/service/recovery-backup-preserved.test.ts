@@ -17,8 +17,8 @@ import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
-  V12_ENVELOPE,
-  V12_PAYLOAD,
+  V13_ENVELOPE,
+  V13_PAYLOAD,
   envelopeText,
   freshIndexedDb,
   goldenText,
@@ -34,7 +34,7 @@ const CORRUPT_PRIMARIES: ReadonlyArray<readonly [string, string]> = [
   ["undecodable text", "this is not JSON {{{"],
   [
     "digest mismatch",
-    JSON.stringify({ ...V12_ENVELOPE, integrity: { algo: "fnv1a64", value: "0000000000000000" } }),
+    JSON.stringify({ ...V13_ENVELOPE, integrity: { algo: "fnv1a64", value: "0000000000000000" } }),
   ],
 ];
 
@@ -89,7 +89,7 @@ describe("F2 recovery then a write (§9.2, §9.3)", () => {
   });
 
   it("control: a clean primary still rotates into the backup on write (§8.3 step 2)", async () => {
-    const primary = envelopeText(V12_PAYLOAD, { updatedAt: 1793000000009 });
+    const primary = envelopeText(V13_PAYLOAD, { updatedAt: 1793000000009 });
     await plant("profile", SAVE_LOCAL_KEY, primary);
     await plant("profile_backup", SAVE_LOCAL_KEY, GOOD_BACKUP);
     const service = quietService();

@@ -5,14 +5,15 @@
  * validator (`validate.ts`) checks the product, not the spec.
  */
 
-import type { ClassId, UpgradeStatKey } from "@/content/keys";
+import { BP_WEIGHT, type BuildStatKey } from "@/content/gear";
+import type { ClassId } from "@/content/keys";
 import type { Element } from "@/core/content-enums";
-import { BP_WEIGHT, TREE_BUD_BP } from "./constants";
+import { TREE_BUD_BP } from "./constants";
 import { statLabel } from "./labels";
 import type { SkillTreeDef, TreeEntry, TreeNode } from "./types";
 
 export interface StatRef {
-  readonly stat: UpgradeStatKey;
+  readonly stat: BuildStatKey;
   readonly element?: Element;
 }
 
@@ -52,7 +53,7 @@ const DIRECTIONS: readonly (readonly [number, number])[] = [
 const CROSS_LINK_BUDS = [4, 8];
 
 function entryOf(ref: StatRef, bp: number): TreeEntry {
-  const weight = BP_WEIGHT[ref.stat] ?? NaN;
+  const weight = BP_WEIGHT[ref.stat];
   const value = Math.round(bp * weight * 1e6) / 1e6;
   return ref.element === undefined
     ? { stat: ref.stat, value }

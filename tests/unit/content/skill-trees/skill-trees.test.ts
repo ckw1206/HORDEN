@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { CLASS_DEFS } from "@/content/classes";
+import { BP_WEIGHT } from "@/content/gear";
 import {
-  BP_WEIGHT,
   checkAllocate,
   distancesFrom,
   nodeCost,
@@ -159,7 +159,9 @@ describe("validator rejects (R-22.1, R-22.3, R-22.5–R-22.7)", () => {
     ).toContain("R-22.6:nodes.archer_quickdraw_b1.entries");
     expect(
       rules([
-        withNode(ARCHER, "archer_quickdraw_b1", { entries: [{ stat: "fortune", value: 1 }] }),
+        withNode(ARCHER, "archer_quickdraw_b1", {
+          entries: [{ stat: "fortune" as never, value: 1 }],
+        }),
       ]),
     ).toContain("R-22.5:nodes.archer_quickdraw_b1.entries");
     const { entries: _drop, ...noEntries } = ARCHER.nodes.find(
