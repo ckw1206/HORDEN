@@ -81,7 +81,7 @@ def meshes(b, D):
 
 # Style: the beast slouches, so the clips are heavy: wide stomps, little speed, both fists slam.
 BEAST = {
-    "stride": 28, "arm_swing": 14, "knee": 28, "twist": 6, "bob": 0.09, "breath": 3, "idle_bob": 0.03,
+    "stride": 28, "arm_swing": 5, "knee": 28, "twist": 6, "bob": 0.09, "breath": 3, "idle_bob": 0.03,
     # both fists up and back, then down into the ground
     "raised": sym({"arm_l": (-150, -18, 0), "forearm_l": (-30, 0, 0), "spine_01": (-16, 0, 0),
                    "spine_02": (-12, 0, 0), "head": (-10, 0, 0), "_dz": 0.12}),
@@ -102,7 +102,7 @@ BEAST = {
                  "spine_02": (-18, 0, 0), "head": (-34, 0, 0), "_dz": 0.1}),
     "roar_shake": sym({"arm_l": (5, -5, 0), "head": (-3, 0, 6), "spine_02": (2, 0, 0)}),
 }
-BEAST["fallen"] = add(BEAST["kneel"], {"root": (0, 82, 0), "head": (10, 0, 0)})
+BEAST["fallen"] = add(BEAST["kneel"], {"root": (0, 82, 0), "head": (10, 0, 0), "_rz": 0.0})
 
 SPEC = {
     "id": "guardian_rootbeast", "mesh_name": "Rootbeast", "dims": DIMS, "palette": PALETTE,

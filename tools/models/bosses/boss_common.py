@@ -173,7 +173,7 @@ def add(a, b, k=1.0):
     """Pose a plus k times pose b."""
     out = dict(a)
     for n, v in b.items():
-        if n == "_dz":
+        if n in ("_dz", "_rz"):
             out[n] = out.get(n, 0.0) + k * v
         else:
             o = out.get(n, (0, 0, 0))
@@ -181,25 +181,54 @@ def add(a, b, k=1.0):
     return out
 
 
-def author_clip(arm, name, keys, tail=False):
-    """One action named `name` from `keys` = [(frame, pose)], every bone keyed at every frame."""
+def lowest(mesh):
+    """The lowest z of the posed skinned mesh."""
+    ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    z = min(v.co.z for v in me.vertices)
+    ev.to_mesh_clear()
+    return z
+
+
+def author_clip(arm, mesh, name, keys):
+    """One action named `name` from `keys` = [(frame, pose)], every bone keyed at every frame.
+
+    At each key the body is lifted until the lowest vertex rests on the ground: the pelvis for
+    a standing pose, the root bone for a pose with "_rz" (a body toppled onto its side lies on
+    the floor, not in it). A stride, a bob or a kneel therefore never pushes the mesh through
+    the floor.
+    """
     ad = arm.animation_data_create()
     act = bpy.data.actions.new(name)
     ad.action = act
-    names = {n for _f, p in keys for n in p if n != "_dz"}
+    names = {n for _f, p in keys for n in p if n not in ("_dz", "_rz")}
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
-    for frame, pose in keys:
+
+    def apply(pose, dz, rz):
         for pb in arm.pose.bones:
             rest = pb.bone.matrix_local.to_3x3()
-            rx, ry, rz = pose.get(pb.name, (0, 0, 0))
-            ra = Euler((math.radians(rx), math.radians(ry), math.radians(rz)), "XYZ").to_matrix()
+            rx, ry, rzz = pose.get(pb.name, (0, 0, 0))
+            ra = Euler((math.radians(rx), math.radians(ry), math.radians(rzz)), "XYZ").to_matrix()
             pb.rotation_quaternion = (rest.inverted() @ ra @ rest).to_quaternion()
-            dz = pose.get("_dz", 0.0) if pb.name == "pelvis" else 0.0
-            pb.location = rest.inverted() @ Vector((0, 0, dz))
-            if pb.name in names or pb.name == "pelvis":
+            up = dz if pb.name == "pelvis" else rz if pb.name == "root" else 0.0
+            pb.location = rest.inverted() @ Vector((0, 0, up))
+        bpy.context.view_layer.update()
+
+    for frame, pose in keys:
+        dz, rz = pose.get("_dz", 0.0), pose.get("_rz", 0.0)
+        apply(pose, dz, rz)
+        low = lowest(mesh)
+        if low < 0:
+            if "_rz" in pose:
+                rz -= low
+            else:
+                dz -= low
+            apply(pose, dz, rz)
+        for pb in arm.pose.bones:
+            if pb.name in names or pb.name in ("pelvis", "root"):
                 pb.keyframe_insert("rotation_quaternion", frame=frame, group=pb.name)
-                if pb.name == "pelvis":
+                if pb.name in ("pelvis", "root"):
                     pb.keyframe_insert("location", frame=frame, group=pb.name)
     ad.action = None
     return act
@@ -216,10 +245,13 @@ def stand(S):
             "arm_l": (-a, 0, 0), "arm_r": (a, 0, 0), "spine_02": (0, 0, S["twist"]), "_dz": -S["bob"]}
     mid_r = {"leg_l": (0, 0, 0), "shin_l": (0, 0, 0), "leg_r": (0, 0, 0), "shin_r": (k, 0, 0),
              "arm_l": (0, 0, 0), "arm_r": (0, 0, 0), "_dz": 0.0}
+    for pose in (fwd, mid_l, back, mid_r):  # feet stay flat: undo the leg and shin pitch
+        for side in ("_l", "_r"):
+            pose["foot" + side] = (-(pose["leg" + side][0] + pose["shin" + side][0]), 0, 0)
     return fwd, mid_l, back, mid_r
 
 
-def make_clips(arm, S):
+def make_clips(arm, mesh, S):
     """The ten clips of a boss (R-27.4, 09 section 11.3) from the style table `S`."""
     I = {}  # the bind pose
     breathe = {"spine_02": (S["breath"], 0, 0), "head": (-S["breath"], 0, 0),
@@ -230,6 +262,9 @@ def make_clips(arm, S):
         breathe["tail_02"] = (0, 0, 10)
     fwd, mid_l, back, mid_r = stand(S)
     raised, strike = S["raised"], S["strike"]
+    # halfway through the topple the body is tilted 41 degrees: lift it by sin(41) of the full lift
+    topple = add(S["kneel"], add(S["fallen"], S["kneel"], -1.0), 0.5)
+    topple["_rz"] = 0.66 * S["fallen"]["_rz"]
     clips = {
         "idle": [(1, I), (25, breathe), (49, I)],
         "move": [(1, fwd), (7, mid_l), (13, back), (19, mid_r), (25, fwd)],
@@ -240,13 +275,13 @@ def make_clips(arm, S):
         "cast": [(1, I), (11, S["cast_up"]), (27, add(S["cast_up"], S["cast_shake"])),
                  (33, S["cast_up"]), (41, I)],
         "hit": [(1, I), (4, S["recoil"]), (13, I)],
-        "death": [(1, I), (10, S["stagger"]), (26, S["kneel"]), (46, S["fallen"])],
+        "death": [(1, I), (10, S["stagger"]), (26, S["kneel"]), (36, topple), (46, S["fallen"])],
         "phase_break": [(1, I), (10, S["roar"]), (20, add(S["roar"], S["roar_shake"])),
                         (30, S["roar"]), (40, add(S["roar"], S["roar_shake"])), (50, I)],
     }
     out = {}
     for name in CLIPS:
-        out[name] = author_clip(arm, name, clips[name])
+        out[name] = author_clip(arm, mesh, name, clips[name])
     return out
 
 
@@ -295,7 +330,7 @@ def build_boss(a, spec):
     spec["meshes"](b, D)
     mesh = b.finish(spec["mesh_name"])
     S = dict(spec["style"], tail=bool(D.get("tail")))
-    actions = make_clips(arm, S)
+    actions = make_clips(arm, mesh, S)
     print("TRIS", c.tri_count(mesh), "BONES", len(arm.data.bones), "CLIPS", sorted(actions))
     if a.preview:
         os.makedirs(a.preview, exist_ok=True)

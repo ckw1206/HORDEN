@@ -97,7 +97,7 @@ LORD = {
                  "spine_02": (-16, 0, 0), "head": (-34, 0, 0), "_dz": 0.12}),
     "roar_shake": sym({"arm_l": (5, -5, 0), "head": (-3, 0, 6), "spine_02": (2, 0, 0)}),
 }
-LORD["fallen"] = add(LORD["kneel"], {"root": (0, 82, 0), "head": (10, 0, 0)})
+LORD["fallen"] = add(LORD["kneel"], {"root": (0, 82, 0), "head": (10, 0, 0), "_rz": 0.0})
 
 SPEC = {
     "id": "finalboss_rootheart", "mesh_name": "Rootheart", "dims": DIMS, "palette": PALETTE,

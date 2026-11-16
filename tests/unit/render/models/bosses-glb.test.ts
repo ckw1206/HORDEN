@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Mesh } from "three";
+import { Mesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it } from "vitest";
@@ -48,6 +48,20 @@ describe.each(BOSSES)("%s.glb", (id) => {
     expect(materials.size).toBeLessThanOrEqual(BOSS_MATERIALS_MAX);
     expect([...materials].every((n) => n.startsWith("slot_"))).toBe(true);
     expect(bytes).toBeLessThan(MAX_FILE_BYTES);
+  });
+
+  it("R-27.1: the character's left (leg_l, arm_l) is on +X and the right on -X", async () => {
+    const { gltf } = await load(id);
+    gltf.scene.updateMatrixWorld(true);
+    const x = (name: string): number => {
+      const bone = gltf.scene.getObjectByName(name);
+      expect(bone, name).toBeDefined();
+      return bone!.getWorldPosition(new Vector3()).x;
+    };
+    expect(x("leg_l")).toBeGreaterThan(0.1);
+    expect(x("arm_l")).toBeGreaterThan(0.1);
+    expect(x("leg_r")).toBeLessThan(-0.1);
+    expect(x("arm_r")).toBeLessThan(-0.1);
   });
 
   it("R-27.4: the validator fails this model without a boss clip (negative control)", async () => {
