@@ -9,7 +9,7 @@ The visual reference is the "HORDEN UI v3" design canvas, with eight artboards: 
 feedback states, icons, Level-up, Pause, Results, Start and Camp. Its numbers and effect text are
 placeholders.
 
-Built on `feat/ui-v3`: §4 and §5.4 in full, plus the icons on Level-up, Pause, Results and the
+Built: §4 and §5.4 in full, plus the icons on Level-up, Pause, Results and the
 Laboratory. Everything tagged _Proposed_ or _Needs owner_ in the spec is not built.
 
 Decision record: `../DECISIONS.md` D-523.

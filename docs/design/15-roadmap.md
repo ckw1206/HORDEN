@@ -619,7 +619,7 @@ The owner asked for a better UI and HUD in the same look, reusing open-source as
 (`DECISIONS.md` D-523). Interface layer only; no milestone rule.
 
 - **Goal.** `ui-v3/spec-v3.md` §4 (icons from game-icons.net and Pixelarticons, monogram fallback)
-  and §5.4 (the compact Dock HUD), on branch `feat/ui-v3`. Built.
+  and §5.4 (the compact Dock HUD). Built.
 - **Next, owner's call.** The _Proposed_ rows of `ui-v3/spec-v3.md` §5 and its §7 questions.
 - **Non-goals.** F7 until its threshold exists; any rulebook value, save field or projection field;
   any npm dependency (icons are vendored path data).

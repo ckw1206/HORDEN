@@ -154,6 +154,17 @@ describe("sections (UI v2 §5.3)", () => {
     expect(html).toContain('data-testid="controls-list"');
     expect(html).toContain('<kbd class="hz-key">W A S D</kbd>');
   });
+
+  it("the panel carries the icon credit the CC BY 3.0 and MIT licences ask for (UI v3 §4.2)", () => {
+    const sections: SettingsSection[] = ["controls", "display", "accessibility"];
+    const credited = sections
+      .map((s) => plain(renderToString(setup({}, false, s).view)))
+      .filter((html) => html.includes('data-testid="settings-credits"'));
+    expect(credited.length).toBeGreaterThan(0);
+    expect(credited[0]).toContain("game-icons.net");
+    expect(credited[0]).toContain("CC BY 3.0");
+    expect(credited[0]).toContain("Pixelarticons");
+  });
 });
 
 describe("C9 toggles always read ON or OFF, and write the store then the port", () => {
