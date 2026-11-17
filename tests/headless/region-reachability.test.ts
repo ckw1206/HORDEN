@@ -1,5 +1,5 @@
 /**
- * `07` §4.4, `06` §4.4, D-451, D-525: every region stays traversable with its prop colliders.
+ * `07` §4.4, `06` §4.4, D-451, D-526: every region stays traversable with its prop colliders.
  * A chaser starting at each spawn anchor reaches the player start through the real
  * `EnemyAISystem`; a boss walks from each anchor to the player start through the real boss
  * movement. A blocking prop that walled an anchor off, or a pocket round the start, fails here.

@@ -1642,6 +1642,8 @@
 
 ## D-525 — Big props block; the director places on the real region; enemies are drawn on platforms; projectiles stop at the arena wall
 
+## D-526 — Big props block; the director places on the real region; enemies are drawn on platforms; projectiles stop at the arena wall
+
 - **Source:** the owner's report that enemies pass through walls and trees ("need a review for all physical settings", 2026-11-16), the collision review (`docs/handoff/collision-review.md`) and its repro suite (`tests/headless/collision-repro.test.ts`), and the owner's ruling relayed by the coordinator: big props (trees, large rocks, cliffs) block movement, grass, flowers and small stones stay decoration. All values and choices below are **owner to confirm**.
 - **Root cause of enemies crossing walls.** The spawn director placed enemies against a stub surface with no obstacles and fixed ±70 m bounds, so an enemy could be placed inside a rock or a root wall (11 of 107 spawns in Verdant Deep over eight seeds, 4 of 116 in Ashen Foothills). The movement sweep only blocks a body that starts outside a solid's footprint grown by its radius, so such an enemy walked out the far side. The sweep itself does not tunnel (about 2.3 million legal-start steps of up to 12 m, none ended inside a solid).
 - **Decision:**
