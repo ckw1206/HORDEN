@@ -151,10 +151,9 @@ export function createCharacterActors(
         backward +=
           ((along < -BACKWARD_FRACTION * step ? 1 : 0) - backward) *
           Math.min(1, dtSeconds * SPEED_SMOOTH_PER_S);
-      model.play(
-        hitLeft > 0 ? "hit" : speed > MOVE_SPEED_MPS ? "move" : "idle",
-        backward > 0.5 ? -1 : 1,
-      );
+      const clip = hitLeft > 0 ? "hit" : speed > MOVE_SPEED_MPS ? "move" : "idle";
+      // Only the walk runs backwards: idle and a hit cue always play forwards.
+      model.play(clip, clip === "move" && backward > 0.5 ? -1 : 1);
       model.root.position.set(x, y, z);
       model.root.rotation.y = rotY;
       model.update(dtSeconds);

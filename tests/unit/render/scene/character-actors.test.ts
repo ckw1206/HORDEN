@@ -133,6 +133,13 @@ describe("createCharacterActors — 23 §8", () => {
     expect([mage.current, mage.rate]).toEqual(["move", 1]);
     for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, 3 - i * 0.1, 0, FRAME);
     expect([mage.current, mage.rate]).toEqual(["move", -1]);
+    // Standing after a backward walk: idle plays forwards, and so does a hit cue.
+    for (let i = 0; i < 90; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, 0, 0, FRAME);
+    expect([mage.current, mage.rate]).toEqual(["idle", 1]);
+    actors.cueHit();
+    actors.update(MESH_KIND.PLAYER, 0, 0, 0, 0, FRAME);
+    expect([mage.current, mage.rate]).toEqual(["hit", 1]);
+    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, i * 0.1, 0, FRAME);
     // A sideways step is not backward.
     for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, i * 0.1, 0, 0, 0, FRAME);
     expect(mage.rate).toBe(1);
