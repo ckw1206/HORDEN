@@ -40,7 +40,7 @@ import { heartwoodProjectileAdd } from "@/sim/heartwoods";
 import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import type { EffectKind } from "@/content/keys";
-import type { AbilityDefId } from "@/core/ids";
+import type { AbilityDefId, EntityHandle } from "@/core/ids";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import type { Sim, World } from "../bootstrap";
 import { RANGE_EPSILON_M } from "../combat/targeting";
@@ -243,9 +243,37 @@ function castInstance(
   }
 
   fireInstance(instance, def, scratch);
+  emitAbilityFired(sim, scratch, instance, def);
   // `R-5.3`: "since its last fire", anchored after the fire from the instance's
   // own (level-scaled) cadence, scaled by the run's `R-20.4` keys.
   startScaledCooldown(sim, instance, def);
+}
+
+/** `AbilityFired.slotIndex` for a cast from outside the active slots. */
+const NOT_AN_ACTIVE_SLOT = 0xff;
+
+/**
+ * The cast cue: `AbilityFired` names the skill, its slot, the caster, the muzzle and the
+ * target the aim chose (`0` for none). Presentation reads it for the skill's cast effects
+ * (`22`); no system reads it back.
+ */
+function emitAbilityFired(
+  sim: Sim,
+  scratch: FireScratch,
+  instance: AbilityInstance,
+  def: AbilityDef,
+): void {
+  const area = scratch.area;
+  sim.events.emit({
+    kind: "AbilityFired",
+    tick: sim.world.tick,
+    ownerHandle: area.ownerHandle!,
+    abilityId: def.id as AbilityDefId,
+    // The contract's `slotIndex` is a u8: the ultimate and passive slots are not active slots.
+    slotIndex: instance.slotIndex < 0 ? NOT_AN_ACTIVE_SLOT : instance.slotIndex,
+    targetHandle: area.targetHandle ?? (0 as EntityHandle),
+    origin: { x: area.originX, y: area.originY, z: area.originZ },
+  });
 }
 
 /**
@@ -307,6 +335,7 @@ function castUltimate(
   aimSelfCentered(scratch, input);
 
   fireInstance(ultimate, def, scratch);
+  emitAbilityFired(sim, scratch, ultimate, def);
   startScaledCooldown(sim, ultimate, def);
   sim.events.emit({
     kind: "UltimateUsed",

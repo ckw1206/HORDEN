@@ -1629,9 +1629,12 @@
 
 ## D-524 — The class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
 
+## D-524 — Skill casts reach the renderer; the class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
+
 - **Source:** the owner saw flickering pickups, one walk animation for forward and backward movement, and the old player model at the start of a run (2026-11-16).
 - **Decision:**
   1. The class `.glb` files carry one walk clip (`move`, D-509). A step whose component against the player's facing exceeds 0.4 of the step plays `move` at time scale −1; a forward or sideways step plays it forwards. No new clip is exported, so a true strafe pose is not drawn. The direction is smoothed, so a one-frame wobble does not flip it.
   2. A pickup's spin and bob phase is seeded from its entity handle (the pool records it per slot), not from its row slot, so a pickup does not jump when an earlier pickup is added or collected. A gear item mesh's row spins and bobs like the rarity silhouette it replaces.
   3. A player lane that has a class model keeps its instanced rows at zero size from the first frame until that model's load settles: while it draws, and while it loads. Only a failed load draws the procedural player (`09` §11.9).
-- **Reversal:** (1) the `BACKWARD_FRACTION` constant and the rate argument in `character-actors`; (2) the `ids` pool field; (3) `CharacterActors.awaiting`.
+  4. The ability system emits `AbilityFired` (the contract `core/events` already declares, unchanged) once per fire, for an automatic skill and for the ultimate, from `castInstance` and `castUltimate`. Before this nothing in the sim emitted it, so no skill's cast, travel or linger effect ever played in a run; only impacts did, through `DamageDealt`. The event is not read by any sim system; the determinism gate (134 tests, linux/amd64, Node 26.13.0, pnpm 10.33.0) passes on the committed fixtures with it.
+- **Reversal:** (4) delete `emitAbilityFired` and its two calls; (1) the `BACKWARD_FRACTION` constant and the rate argument in `character-actors`; (2) the `ids` pool field; (3) `CharacterActors.awaiting`.

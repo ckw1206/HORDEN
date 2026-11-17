@@ -43,6 +43,12 @@ an intentional fallback (model standard `23`, `09` §11.9) or needs a ruling. Ev
 7. **No dead exports were checked** with a tool: `knip` and `ts-prune` are not installed here, and adding
    one is a dependency change (AGENTS §8). A hand grep found none in `src/render`.
 
+## Follow-up (deferred, coordinator ruling)
+
+The friendly projectile body still draws white (`bolt-friendly`; its tint lane is 0). Tinting it by the
+skill's colour needs `onProjectile` in `publish-render-snapshot.ts` to publish a tint, which waits for the
+physics branch. Decide after the screenshots whether the white body still reads badly beside the effects.
+
 ## Not verified
 
 The four bug fixes are covered by unit tests (`tests/unit/render/scene`, 695 tests pass) and
