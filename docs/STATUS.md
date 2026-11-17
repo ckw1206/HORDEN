@@ -45,8 +45,11 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   - The allocation test failed on amd64 too. The loot pickup pass boxed a double per effect
     row in a call the compiler did not inline; the next commit fixes it (now about 300–800
     bytes a frame against a 2,048 limit, five runs out of five).
-- **Browser specs:** not re-run at this head. The specs each branch touched passed on that
-  branch.
+- **Production browser gates (p1, p1.5, p2, p3):** 16 of 16 pass locally after two fixes. Since
+  the rigged player model landed, the lane's instanced copy was hidden, so the gates' WebGL
+  probe never saw the player move; the copy is now drawn at zero size and still uploads the
+  position. The p1 Retry check expected 100 HP, but the default Mage has 80 (`R-20.2`); it now
+  checks current equal to max.
 
 ## Owner to confirm
 
