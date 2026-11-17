@@ -36,6 +36,8 @@ const MOVE_SPEED_MPS = 0.6;
 const HIT_HOLD_S = 0.45;
 /** A step longer than this in one frame is a teleport, not a walk, metres. */
 const TELEPORT_STEP_M = 3;
+/** A step whose component against the facing exceeds this fraction of it plays the walk backwards. */
+const BACKWARD_FRACTION = 0.4;
 /** Smoothing of the measured speed, per second. */
 const SPEED_SMOOTH_PER_S = 12;
 
@@ -44,6 +46,12 @@ export interface CharacterActors {
   readonly root: Group;
   /** Whether any model has loaded; until then {@link update} has nothing to do and need not be called. */
   readonly ready: boolean;
+  /**
+   * Whether `lane`'s class model is still loading. The caller draws nothing of the lane's
+   * instanced model meanwhile, so the procedural model never shows before the class model;
+   * it shows only once the load has failed (`09` §11.9).
+   */
+  awaiting(lane: number): boolean;
   /** Pose and animate the model of `lane`; `true` when it is drawn (the caller hides the lane's instances). */
   update(lane: number, x: number, y: number, z: number, rotY: number, dtSeconds: number): boolean;
   /** The player was hit: play the hit clip. */
@@ -70,12 +78,14 @@ export function createCharacterActors(
   root.visible = false;
   const models = new Map<string, CharacterModel>();
   const loading = new Set<string>();
+  const failed = new Set<string>();
   let disposed = false;
   let active: CharacterModel | null = null;
   let lastX = 0;
   let lastZ = 0;
   let seen = false;
   let speed = 0;
+  let backward = 0;
   let hitLeft = 0;
 
   function load(file: string): void {
@@ -90,6 +100,7 @@ export function createCharacterActors(
         models.set(file, model);
       })
       .catch((error: unknown) => {
+        failed.add(file);
         // The lane keeps its procedural model (`09` §11.9); say so once.
         console.warn(`render/scene: character model "${file}" did not load`, error);
       });
@@ -100,6 +111,10 @@ export function createCharacterActors(
     root,
     get ready(): boolean {
       return models.size > 0;
+    },
+    awaiting(lane): boolean {
+      const file = CHARACTER_FILES[lane];
+      return file !== undefined && loading.has(file) && !models.has(file) && !failed.has(file);
     },
     update(lane, x, y, z, rotY, dtSeconds): boolean {
       const file = CHARACTER_FILES[lane];
@@ -129,7 +144,17 @@ export function createCharacterActors(
         speed += (step / dtSeconds - speed) * Math.min(1, dtSeconds * SPEED_SMOOTH_PER_S);
         if (hitLeft > 0) hitLeft -= dtSeconds;
       }
-      model.play(hitLeft > 0 ? "hit" : speed > MOVE_SPEED_MPS ? "move" : "idle");
+      // The files carry one walk clip (D-509); a step against the facing plays it backwards.
+      // Forward is (sin rotY, cos rotY), the instance matrices' local +Z.
+      const along = stepX * Math.sin(rotY) + stepZ * Math.cos(rotY);
+      if (step > 0)
+        backward +=
+          ((along < -BACKWARD_FRACTION * step ? 1 : 0) - backward) *
+          Math.min(1, dtSeconds * SPEED_SMOOTH_PER_S);
+      model.play(
+        hitLeft > 0 ? "hit" : speed > MOVE_SPEED_MPS ? "move" : "idle",
+        backward > 0.5 ? -1 : 1,
+      );
       model.root.position.set(x, y, z);
       model.root.rotation.y = rotY;
       model.update(dtSeconds);

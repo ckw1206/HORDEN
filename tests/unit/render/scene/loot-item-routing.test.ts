@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BASE_ITEMS } from "@/content/gear";
-import { MESH_KIND, createSnapshotBridge } from "@/render/scene";
+import { MESH_KIND, createLootActors, createSnapshotBridge } from "@/render/scene";
 import { LOOT_ITEM_KEYS, LOOT_ITEM_OF_ROW } from "@/render/scene/loot-item-meshes";
 import { makeSnapshot } from "./snapshot-fixture";
 
@@ -90,5 +90,31 @@ describe("the bridge routes item pickups — 23 §8", () => {
       }),
     );
     expect(b.itemPools.every((p) => p.live === 0)).toBe(true);
+  });
+});
+
+describe("an item mesh spins and bobs like its pickup — 23 §8, 09 §15.3", () => {
+  it("rotates the item row over time and keeps its translation x and z", () => {
+    const b = bridge();
+    b.itemEnabled[LOOT_ITEM_KEYS.indexOf("bow")] = 1;
+    const actors = createLootActors();
+    const bow = INDEX("windthread_longbow") + 1;
+    const snap = withItems([{ index: 5, lane: MESH_KIND.LOOT_GEAR_RARE, item: bow }]);
+    const pool = b.itemPools[LOOT_ITEM_KEYS.indexOf("bow")]!;
+    const yaw = (): number => Math.atan2(-pool.matrices[2]!, pool.matrices[0]!);
+    b.update(snap);
+    actors.update(b.pools, 0.1, false, b.itemPools);
+    const first = yaw();
+    b.update(snap);
+    actors.update(b.pools, 0.5, false, b.itemPools);
+    expect(yaw()).not.toBeCloseTo(first, 2);
+    expect(pool.matrices[12]).toBeCloseTo(5, 5);
+    // Reduced motion: a still item.
+    b.update(snap);
+    actors.update(b.pools, 0.5, true, b.itemPools);
+    const still = yaw();
+    b.update(snap);
+    actors.update(b.pools, 0.5, true, b.itemPools);
+    expect(yaw()).toBeCloseTo(still, 6);
   });
 });

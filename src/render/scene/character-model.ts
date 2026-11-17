@@ -38,8 +38,12 @@ export interface CharacterModel {
   readonly clips: readonly string[];
   /** The clip playing now. */
   readonly current: string;
-  /** Fade to `clip` (looping, or once for a one-shot clip). A clip already playing is left alone. */
-  play(clip: string): void;
+  /**
+   * Fade to `clip` (looping, or once for a one-shot clip). A clip already playing is left alone
+   * except for its `rate`: the playback speed, `-1` to run the clip backwards (a walk played
+   * in reverse reads as a backward step).
+   */
+  play(clip: string, rate?: number): void;
   /** Advance the mixer by `dtSeconds`. */
   update(dtSeconds: number): void;
   dispose(): void;
@@ -98,11 +102,15 @@ export async function createCharacterModel(
     get current(): string {
       return current;
     },
-    play(clip: string): void {
-      if (clip === current) return;
+    play(clip: string, rate = 1): void {
       const next = actions.get(clip);
       if (next === undefined) return;
+      if (clip === current) {
+        next.timeScale = rate;
+        return;
+      }
       next.reset();
+      next.timeScale = rate;
       next.setLoop(ONE_SHOT.has(clip) ? LoopOnce : LoopRepeat, Infinity);
       next.clampWhenFinished = ONE_SHOT.has(clip);
       next.play();

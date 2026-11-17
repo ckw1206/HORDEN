@@ -33,6 +33,9 @@ import {
 import { TWO_PI } from "./scene-config";
 import { VISUALS } from "./visuals";
 
+/** Entity indices wrap here before they seed a phase. */
+const TWO_POW_32 = 4294967296;
+
 /** Presentation choice (no rule ID): the pickups' spin, radians per second ("slow spin", `09` §15.3). */
 export const LOOT_SPIN_RAD_S = 1.2;
 /** Presentation choice (no rule ID): the bob's height either side of rest, metres. */
@@ -109,9 +112,16 @@ export interface LootActors {
   readonly sparkles: InstancePool;
   /**
    * Advance the cosmetic clock by `dtSeconds`, then move and light every live instance of the
-   * loot lanes in `pools` (the bridge's pools, indexed by lane). Allocates nothing.
+   * loot lanes in `pools` (the bridge's pools, indexed by lane). `itemPools` are the gear item
+   * meshes' pools: their rows spin and bob with the same motion. A pickup's phase keys on its
+   * entity handle, so it does not jump when another pickup is added or collected. Allocates nothing.
    */
-  update(pools: readonly InstancePool[], dtSeconds: number, reducedMotion: boolean): void;
+  update(
+    pools: readonly InstancePool[],
+    dtSeconds: number,
+    reducedMotion: boolean,
+    itemPools?: readonly InstancePool[],
+  ): void;
 }
 
 function writeToken(out: Float32Array, offset: number, token: PaletteToken): void {
@@ -163,7 +173,7 @@ export function createLootActors(): LootActors {
     rings,
     sparkles,
 
-    update(pools, dtSeconds, reducedMotion): void {
+    update(pools, dtSeconds, reducedMotion, itemPools): void {
       if (dtSeconds > 0 && Number.isFinite(dtSeconds)) clock[0] = clock[0]! + dtSeconds;
       const t = clock[0]!;
       beams.releaseAll();
@@ -188,7 +198,7 @@ export function createLootActors(): LootActors {
           const sz = Math.sqrt(
             m[o + 8]! * m[o + 8]! + m[o + 9]! * m[o + 9]! + m[o + 10]! * m[o + 10]!,
           );
-          const phase = hash01(s.lane * 128 + slot) * TWO_PI;
+          const phase = hash01((pool.ids[slot]! % TWO_POW_32) + s.lane) * TWO_PI;
           const moving = !reducedMotion;
           const spin = moving ? t * LOOT_SPIN_RAD_S + phase : 0;
           const bob = moving ? LOOT_BOB_AMP_M * Math.sin(TWO_PI * LOOT_BOB_HZ * t + phase) : 0;
@@ -248,6 +258,27 @@ export function createLootActors(): LootActors {
               writeToken(sparkles.colors, p * COLOR_FLOATS, "gold.large");
             }
           }
+        }
+      }
+
+      if (itemPools === undefined) return;
+      for (let k = 0; k < itemPools.length; k += 1) {
+        const pool = itemPools[k]!;
+        const m = pool.matrices;
+        for (let slot = 0; slot < pool.live; slot += 1) {
+          const o = slot * MATRIX_FLOATS;
+          const phase =
+            hash01((pool.ids[slot]! % TWO_POW_32) + MESH_KIND.LOOT_GEAR_COMMON) * TWO_PI;
+          FX[0] = m[o + 12]!;
+          FX[1] =
+            m[o + 13]! +
+            (reducedMotion ? 0 : LOOT_BOB_AMP_M * Math.sin(TWO_PI * LOOT_BOB_HZ * t + phase));
+          FX[2] = m[o + 14]!;
+          FX[3] = reducedMotion ? 0 : t * LOOT_SPIN_RAD_S + phase;
+          FX[4] = Math.hypot(m[o]!, m[o + 1]!, m[o + 2]!);
+          FX[5] = Math.hypot(m[o + 4]!, m[o + 5]!, m[o + 6]!);
+          FX[6] = Math.hypot(m[o + 8]!, m[o + 9]!, m[o + 10]!);
+          composeFx(m, o);
         }
       }
     },

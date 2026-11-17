@@ -15,6 +15,7 @@ import { makeSnapshot } from "./snapshot-fixture";
 
 interface Fake extends CharacterModel {
   played: string[];
+  rate: number;
   updates: number;
   disposed: boolean;
 }
@@ -25,9 +26,11 @@ function fakeModel(): Fake {
     clips: ["idle", "move", "hit"],
     current: "",
     played: [],
+    rate: 1,
     updates: 0,
     disposed: false,
-    play(clip) {
+    play(clip, rate = 1) {
+      model.rate = rate;
       if (clip !== model.current) model.played.push(clip);
       (model as { current: string }).current = clip;
     },
@@ -105,6 +108,46 @@ describe("createCharacterActors — 23 §8", () => {
     // A teleport is not a walk: standing at the new place plays idle again.
     for (let i = 0; i < 90; i += 1) actors.update(MESH_KIND.PLAYER, 80, 0, 80, 0, FRAME);
     expect(mage.current).toBe("idle");
+  });
+
+  it("plays the walk backwards when the step runs against the facing, forwards otherwise, and awaiting is true only while loading", async () => {
+    const models = new Map<string, Fake>();
+    let finish: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (finish = resolve));
+    const actors = createCharacterActors("/", GRADIENT, async (file) => {
+      await gate;
+      const m = fakeModel();
+      models.set(file, m);
+      return m;
+    });
+    // Loading: the lane's instanced copy is held back, not shown (23 §8).
+    expect(actors.awaiting(MESH_KIND.PLAYER)).toBe(true);
+    expect(actors.awaiting(MESH_KIND.ENEMY_BASIC)).toBe(false);
+    finish();
+    await settle();
+    expect(actors.awaiting(MESH_KIND.PLAYER)).toBe(false);
+    const mage = models.get("mage")!;
+    // Facing +Z (rotY 0): walking toward -Z is a backward step, toward +Z a forward one.
+    actors.update(MESH_KIND.PLAYER, 0, 0, 0, 0, FRAME);
+    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, i * 0.1, 0, FRAME);
+    expect([mage.current, mage.rate]).toEqual(["move", 1]);
+    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, 3 - i * 0.1, 0, FRAME);
+    expect([mage.current, mage.rate]).toEqual(["move", -1]);
+    // A sideways step is not backward.
+    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, i * 0.1, 0, 0, 0, FRAME);
+    expect(mage.rate).toBe(1);
+    // The same walk against a turned facing: facing -Z (rotY π), moving +X is sideways; moving +Z is backward.
+    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 3, 0, i * 0.1, Math.PI, FRAME);
+    expect(mage.rate).toBe(-1);
+  });
+
+  it("keeps awaiting false after a failed load, so the procedural model is the fallback (09 §11.9)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const actors = createCharacterActors("/", GRADIENT, () => Promise.reject(new Error("404")));
+    expect(actors.awaiting(MESH_KIND.PLAYER)).toBe(true);
+    await settle();
+    expect(actors.awaiting(MESH_KIND.PLAYER)).toBe(false);
+    warn.mockRestore();
   });
 
   it("switches model with the lane, and a lane with no model is not drawn", async () => {

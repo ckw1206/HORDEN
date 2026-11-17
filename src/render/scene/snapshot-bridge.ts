@@ -327,6 +327,7 @@ export function createSnapshotBridge(
   ): boolean {
     const slot = pool.acquire();
     if (slot < 0) return false;
+    pool.ids[slot] = handle;
     const colorBase = slot * COLOR_FLOATS;
     writeTintColor(pool.colors, colorBase, tint);
     if (animator !== null) {

@@ -637,7 +637,7 @@ function assemble(
 
       animator.begin(dtSeconds);
       bridge.update(snapshot);
-      loot.update(bridge.pools, dtSeconds, reducedMotion);
+      loot.update(bridge.pools, dtSeconds, reducedMotion, bridge.itemPools);
       lootMeshes.sync();
       lootItemMeshes.sync(bridge.itemPools);
       numbers.update(dtSeconds);
@@ -661,9 +661,12 @@ function assemble(
         findEntityPosition(snapshot, intro.handle, bossPoint);
       rig.setBossFocus(framing, bossPoint.x, bossPoint.z);
       const player = bridge.player;
+      // The lane's instanced model stays at zero size while its class model draws, and while
+      // that model is still loading, so the procedural player is never seen first (`23` §8).
       const drawnLane =
-        characters.ready &&
-        characters.update(player.lane, player.x, player.y, player.z, player.rotY, dtSeconds)
+        (characters.ready &&
+          characters.update(player.lane, player.x, player.y, player.z, player.rotY, dtSeconds)) ||
+        characters.awaiting(player.lane)
           ? player.lane
           : -1;
       if (bosses.ready) bosses.update(snapshot, dtSeconds);

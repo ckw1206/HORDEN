@@ -35,6 +35,11 @@ export interface InstancePool {
   readonly colors: Float32Array;
   /** Instance poses, `capacity × 4` floats (`POSE_FLOATS`); all zero for a model with no joints. */
   readonly poses: Float32Array;
+  /**
+   * The entity handle each live slot was emitted for, `capacity` values: a render-only motion
+   * that must stay with one entity as rows come and go keys on it, not on the slot.
+   */
+  readonly ids: Float64Array;
   /** Take the next free slot, or `-1` when the pool is full. */
   acquire(): number;
   /** Release every slot and clear what they held. */
@@ -49,6 +54,7 @@ export function createInstancePool(capacity: number): InstancePool {
   const matrices = new Float32Array(capacity * MATRIX_FLOATS);
   const colors = new Float32Array(capacity * COLOR_FLOATS);
   const poses = new Float32Array(capacity * POSE_FLOATS);
+  const ids = new Float64Array(capacity);
   let live = 0;
   let dropped = 0;
 
@@ -63,6 +69,7 @@ export function createInstancePool(capacity: number): InstancePool {
     matrices,
     colors,
     poses,
+    ids,
     acquire(): number {
       if (live >= capacity) {
         dropped += 1;
@@ -77,6 +84,7 @@ export function createInstancePool(capacity: number): InstancePool {
       matrices.fill(0, 0, live * MATRIX_FLOATS);
       colors.fill(0, 0, live * COLOR_FLOATS);
       poses.fill(0, 0, live * POSE_FLOATS);
+      ids.fill(0, 0, live);
       live = 0;
       dropped = 0;
     },

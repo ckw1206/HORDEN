@@ -107,7 +107,7 @@ The table is the **target representation once a GLB lands**; what is drawn today
 | **Portals** (`R-13.4`, one per wave region) | Individual mesh + a glow shader-free billboard | unlit emissive | snapshot `portal` (position, `chargeTicks / chargeTicksMax`) while `portalLive` | none (single) | never culled when charged |
 | **Projectile trails / afterimages** | Screen-space afterimage / additive trail ribbon mesh-kind, pooled | unlit additive | per-trail vertex ring | none | frustum |
 
-**Representation until a GLB lands.** Every row above names the target representation for an imported GLB. Until a rig-bearing GLB replaces a recipe (§11.4), each class is drawn from its procedural model (§11.11): one rigid merged geometry per mesh-kind with a toon material (§10.9, `render/scene/toon.ts`), one `InstancedMesh` for the body and one for its outline, animated by the instance matrix (§10.10). The lanes are `MESH_KIND` (`core/contracts/mesh-kind.ts`). Not built: the explosive and elite overlay mesh-kinds, a summon lane, damage-number sprites, projectile trails and glow sprites, and PBR materials. The portal is drawn by `render/world` from the snapshot's `portal`/`portalLive`. Props are scattered by `render/scene/props.ts`. That includes the player and the bosses, whose count is below the §3.2 threshold: the threshold says when instancing is required, not when it is forbidden. The `SkinnedMesh` and vertex-bake paths of §3.3 apply only once a GLB with a skeleton is imported.
+**Representation.** Every row above names the target representation for an imported GLB. The three player classes and the two bosses are drawn from their rigged `.glb` models (`23` §8), loaded at run start; their lane's instanced copy stays at zero size while the model draws or loads, and a lane whose model failed to load keeps its procedural model (§11.9). Every other kind is drawn from its procedural model (§11.11): one rigid merged geometry per mesh-kind with a toon material (§10.9, `render/scene/toon.ts`), one `InstancedMesh` for the body and one for its outline, animated by the instance matrix (§10.10). The lanes are `MESH_KIND` (`core/contracts/mesh-kind.ts`). Not built: the explosive and elite overlay mesh-kinds, a summon lane, damage-number sprites, projectile trails and glow sprites, and PBR materials. The portal is drawn by `render/world` from the snapshot's `portal`/`portalLive`. Props are scattered by `render/scene/props.ts`. That includes the player and the bosses, whose count is below the §3.2 threshold: the threshold says when instancing is required, not when it is forbidden. The `SkinnedMesh` and vertex-bake paths of §3.3 apply only once a GLB with a skeleton is imported.
 
 ### 3.2 Justifying the instancing choices
 
@@ -246,7 +246,7 @@ The budget is exactly R-4.5: impulses are additive, at most `SHAKE_IMPULSE_CAP` 
 
 ## 6. VFX system
 
-**Not built.** There is no effect registry, no particle system and no `render/effects` module; this section is the design for them.
+**Built in part** (§15.4; `22` for the skill sets): `render/effects` holds the effect pool, the shapes and the sprite atlas. The generic registry, particle system and post-processing pass of this section are the design for what is not built.
 
 ### 6.1 Effect definition shape
 
@@ -678,7 +678,7 @@ Surface detail comes from a small set of shared materials, each a §10.9 body ma
 
 ## 11. Asset pipeline
 
-**Not built.** Models are procedural (§11.11, `DECISIONS.md` D-31); there are no asset files, no intake tooling and no loader, and `public/` holds only `fonts/`. §11.1–§11.9 are the contract a future GLB must meet.
+**Built in part.** The player classes, the bosses, the gear loot and the two maps' props are committed `.glb` files under `public/assets/models` (`23`), loaded by `render/models/gltf`; every other model is procedural (§11.11, `DECISIONS.md` D-31). The manifest, intake tooling and loading strategy of §11.1–§11.9 are not built; they are the contract a future GLB must meet.
 
 ### 11.1 Folder layout under `public/assets`
 

@@ -8,7 +8,7 @@ import { makeSnapshot } from "./snapshot-fixture";
 /** `23` §8, `09` §11.9: while a class model is drawn, its lane's instanced copy of the player is not. */
 
 const seen = vi.hoisted(() => ({ scene: null as null | Scene, camera: null as null | Camera }));
-const actors = vi.hoisted(() => ({ ready: true, drawn: [] as number[] }));
+const actors = vi.hoisted(() => ({ ready: true, awaiting: false, drawn: [] as number[] }));
 
 vi.mock("three", async (importOriginal) => {
   const actual = await importOriginal<typeof import("three")>();
@@ -34,6 +34,9 @@ vi.mock("@/render/scene/character-actors", async (importOriginal) => {
       root: new Group(),
       get ready(): boolean {
         return actors.ready;
+      },
+      awaiting(): boolean {
+        return actors.awaiting;
       },
       update(lane: number): boolean {
         actors.drawn.push(lane);
@@ -85,6 +88,7 @@ function laneMeshes(scene: Scene, meshKind: number): InstancedMesh[] {
 
 beforeEach(() => {
   actors.ready = true;
+  actors.awaiting = false;
   actors.drawn.length = 0;
 });
 
@@ -142,7 +146,17 @@ describe("the player lane while its class model is drawn — 23 §8", () => {
     expect(m[14]).toBeCloseTo(-2);
   });
 
-  it("draws the instanced player as before when no model has loaded (the fallback)", () => {
+  it("draws the lane at zero size from the first frame while its class model is still loading", () => {
+    actors.ready = false;
+    actors.awaiting = true;
+    const meshes = draw();
+    expect(actors.drawn).toEqual([]);
+    const m = meshes[0]!.instanceMatrix.array;
+    for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) expect(m[k]).toBe(0);
+    expect(m[15]).toBe(1);
+  });
+
+  it("draws the instanced player as before when no model has loaded and none is loading (the fallback)", () => {
     actors.ready = false;
     const meshes = draw();
     expect(actors.drawn).toEqual([]);

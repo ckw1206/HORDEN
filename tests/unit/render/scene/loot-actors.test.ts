@@ -258,3 +258,40 @@ describe("loot pools: allocate, release, zero live (R-23.12, R-23.19)", () => {
     expect(actors.sparkles.matrices.every((v) => v === 0)).toBe(true);
   });
 });
+
+describe("loot motion keys on the entity, not the row slot (09 §15.3)", () => {
+  const spinOf = (m: Float32Array, o: number): number => Math.atan2(-m[o + 2]!, m[o]!);
+
+  function frame(indices: readonly number[], itemPools = false) {
+    const bridge = createSnapshotBridge();
+    const actors = createLootActors();
+    const rows = indices.map((index) => ({
+      index,
+      x: 0,
+      z: 5,
+      meshKind: MESH_KIND.LOOT_GEAR_RARE,
+    }));
+    const snap = makeSnapshot(rows, { tick: 1, alpha: 1, player: PLAYER });
+    for (let i = 0; i < 30; i += 1) {
+      bridge.update(snap);
+      actors.update(bridge.pools, 1 / 60, false, itemPools ? bridge.itemPools : undefined);
+    }
+    return bridge.pools[MESH_KIND.LOOT_GEAR_RARE]!;
+  }
+
+  it("a pickup keeps its spin and bob when an earlier pickup is collected", () => {
+    const a = LOOT_SLOT_BASE + 1;
+    const b = LOOT_SLOT_BASE + 2;
+    const both = frame([a, b]);
+    const alone = frame([b]);
+    // The player row sorts first or last in the fixture; find b's row by its slot order.
+    const bBoth = both.live - 1;
+    expect(spinOf(alone.matrices, 0)).toBeCloseTo(spinOf(both.matrices, bBoth * MATRIX_FLOATS), 5);
+    expect(alone.matrices[13]).toBeCloseTo(both.matrices[bBoth * MATRIX_FLOATS + 13]!, 5);
+  });
+
+  it("two pickups do not share a phase", () => {
+    const pool = frame([LOOT_SLOT_BASE + 1, LOOT_SLOT_BASE + 2]);
+    expect(spinOf(pool.matrices, 0)).not.toBeCloseTo(spinOf(pool.matrices, MATRIX_FLOATS), 3);
+  });
+});
