@@ -13,6 +13,7 @@
 import { MAX_PROJECTILES_ALIVE, POOL_ENEMY_CAPACITY } from "@/content/balance";
 import { GOLD_PICKUP_LIVE_MAX, LOOT_PICKUP_LIVE_MAX } from "@/content/gear";
 import { ARENA_EXTENT_MAIN_M } from "@/content/hazards";
+import { PROP_CLEAR_RADIUS_M, PROP_SPREAD_M } from "@/content/maps";
 import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 
 /** Degrees to radians. */
@@ -210,8 +211,8 @@ export const LIGHT_CONFIG = {
  * region 3 prop). Tufts stay within `PRES_GRASS_TUFT_MAX` (`09` §10.10).
  */
 export const PROP_CONFIG = {
-  clearRadiusM: 6,
-  spreadM: 110,
+  clearRadiusM: PROP_CLEAR_RADIUS_M,
+  spreadM: PROP_SPREAD_M,
   kinds: {
     tree_round: { count: 55, minScale: 3, maxScale: 5 },
     rock: { count: 35, minScale: 0.9, maxScale: 2.2 },

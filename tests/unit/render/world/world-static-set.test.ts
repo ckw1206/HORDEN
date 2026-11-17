@@ -9,6 +9,7 @@ import {
   type Aabb,
   type RegionDef,
 } from "@/content/maps/verdant_wilds";
+import { requireRegion } from "@/content/maps";
 import { PALETTE_LINEAR, type PaletteToken } from "@/render/models";
 import { VERTS_PER_BOX, REGION_LOOKS } from "@/render/world";
 import { makeFrame, makeWorld } from "./world-fixture";
@@ -89,15 +90,16 @@ describe("render/world static set — 07 §3.2, R-2.3, R-2.4", () => {
     const { world } = makeWorld();
     for (let i = 0; i < VERDANT_REGIONS.length; i += 1) {
       world.update(makeFrame({ regionIndex: i + 1 }));
-      expectDrawnSetEquals(VERDANT_REGIONS[i]!, world);
+      // The played region: the authored record plus its generated prop colliders.
+      const played = requireRegion(VERDANT_REGIONS[i]!.id);
+      expectDrawnSetEquals(played, world);
       const sources = world.entries.map((e) => e.source);
       expect(sources.filter((s) => s === "wall")).toHaveLength(4);
       expect(sources.filter((s) => s === "elevation").length).toBe(
         VERDANT_REGIONS[i]!.elevation.length,
       );
-      expect(sources.filter((s) => s === "obstacle").length).toBe(
-        VERDANT_REGIONS[i]!.obstacles.length,
-      );
+      expect(sources.filter((s) => s === "obstacle").length).toBe(played.obstacles.length);
+      expect(played.obstacles.length).toBeGreaterThanOrEqual(VERDANT_REGIONS[i]!.obstacles.length);
     }
     world.dispose();
   });

@@ -59,7 +59,13 @@ describe("R-26.1: the map registry", () => {
   });
 
   it("R-26.1: resolves a region id to its record on either map, and to nothing otherwise", () => {
-    for (const r of [...VERDANT_REGIONS, ...ASHEN_REGIONS]) expect(requireRegion(r.id)).toBe(r);
+    for (const r of [...VERDANT_REGIONS, ...ASHEN_REGIONS]) {
+      const played = requireRegion(r.id);
+      expect(played.id).toBe(r.id);
+      // The played region is the authored one plus the generated prop colliders, after the authored obstacles.
+      expect(played.obstacles.slice(0, r.obstacles.length)).toEqual(r.obstacles);
+      expect(played.elevation).toBe(r.elevation);
+    }
     expect(loadRegion("region_nowhere" as never)).toBeUndefined();
   });
 

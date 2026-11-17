@@ -43,3 +43,18 @@ export function normalize(v: Vec2): Vec2 {
   if (magnitude < EPS_NORM) return { x: 0, y: 0 };
   return { x: v.x / magnitude, y: v.y / magnitude };
 }
+
+const TWO_POW_32 = 4294967296;
+
+/**
+ * A hash of the integer `n` into `[0, 1)`. Pure and integer-only (`Math.imul`, shifts), so a
+ * position drawn from it is the same on every engine; scattered props are placed by it from
+ * both `content/maps` (their colliders) and `render` (their meshes).
+ */
+export function hash01(n: number): number {
+  let h = Math.imul(n + 1, 0x9e3779b1);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  return (h >>> 0) / TWO_POW_32;
+}

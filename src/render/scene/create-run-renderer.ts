@@ -291,6 +291,7 @@ function assemble(
   };
   for (let i = 0; i < props.meshes.length; i += 1) worldRoot.add(props.meshes[i]!);
   natureProps.setMap(DEFAULT_MAP_ID);
+  natureProps.setRegion(world.region);
 
   // --- Actors root: per lane, a body InstancedMesh and, when the recipe has an outline, a
   // hull InstancedMesh sharing the body's instance matrices; both read the bridge's pools. ---
@@ -650,9 +651,12 @@ function assemble(
       wisps.update(dtSeconds);
       effectMesh.update(effects, reducedMotion, wisps, snapshot.player);
       const frame: WorldFrame = snapshot;
+      // The stone boxes of the authored tree and rock obstacles give way once their models draw.
+      world.setObstacleModelsDrawn(natureProps.obstaclesDrawn);
       if (world.update(frame)) {
         bindTerrain();
         applyMapLook(world.region.mapId);
+        natureProps.setRegion(world.region);
         rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
       }
       const intro = frame.bossIntro;

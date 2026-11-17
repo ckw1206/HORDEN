@@ -286,6 +286,18 @@ export interface ProjectileStepContext {
   readonly unitsInProbe: readonly { readonly handle: EntityHandle; readonly capsule: CapsuleXZ }[];
   /** Whether the probe overlaps a `LAYER_WORLD` blocker this tick (`R-5.11`). */
   readonly worldHit: boolean;
+  /**
+   * The arena rectangle (`R-2.4`): a projectile whose position leaves it hits the boundary wall
+   * and despawns as a world hit (`R-5.11`). Absent in a world with no authored region.
+   */
+  readonly arenaBounds?:
+    | {
+        readonly minX: number;
+        readonly maxX: number;
+        readonly minZ: number;
+        readonly maxZ: number;
+      }
+    | undefined;
   /** Queue one damage instance against a unit hit (`R-6`). */
   readonly applyDamage: (projectile: Projectile, target: EntityHandle) => void;
   /**
@@ -336,6 +348,16 @@ export function stepProjectile(
   // (3) Resolve collision (R-5.11). World hit despawns; unit hit damages once,
   //     decrements pierce and despawns when it goes negative.
   if (ctx.worldHit) return "world";
+  const arena = ctx.arenaBounds;
+  if (
+    arena !== undefined &&
+    (projectile.position.x < arena.minX ||
+      projectile.position.x > arena.maxX ||
+      projectile.position.z < arena.minZ ||
+      projectile.position.z > arena.maxZ)
+  ) {
+    return "world";
+  }
   const pierceReason = resolveUnitHits(projectile, ctx);
   if (pierceReason !== null) return pierceReason;
 

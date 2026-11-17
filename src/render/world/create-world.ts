@@ -26,6 +26,7 @@ import {
   PORTAL_MODEL,
   buildModelGeometry,
   buildOutlineGeometry,
+  obstacleModelsOf,
   outlineWidthM,
 } from "@/render/models";
 import { buildBoxSet } from "./boxes";
@@ -70,6 +71,11 @@ export interface World {
    * caller can hand the camera the new static set. Allocates nothing unless the region changes.
    */
   update(frame: WorldFrame): boolean;
+  /**
+   * Whether the models of the region's authored tree and rock obstacles are on screen: when they
+   * are, the stone boxes they replace are hidden; until then those boxes are drawn.
+   */
+  setObstacleModelsDrawn(drawn: boolean): void;
   /** Remove the world from its parent and free every geometry and material it created. */
   dispose(): void;
 }
@@ -78,6 +84,8 @@ export interface World {
 interface RegionMeshes {
   readonly boxMesh: Mesh;
   readonly hullMesh: Mesh;
+  /** The boxes a model stands in for, and their hull; drawn until the models are. */
+  readonly replaceableMeshes: readonly Mesh[];
   readonly geometries: readonly BufferGeometry[];
 }
 
@@ -107,10 +115,11 @@ export function createWorld(options: WorldOptions): World {
   let meshes: RegionMeshes | null = null;
   let hazards: HazardDecals = createHazardDecals([]);
   let disposed = false;
+  let modelsDrawn = false;
 
   const unloadRegion = (): void => {
     if (meshes !== null) {
-      regionRoot.remove(meshes.boxMesh, meshes.hullMesh);
+      regionRoot.remove(meshes.boxMesh, meshes.hullMesh, ...meshes.replaceableMeshes);
       for (let i = 0; i < meshes.geometries.length; i += 1) meshes.geometries[i]!.dispose();
       meshes = null;
     }
@@ -123,7 +132,13 @@ export function createWorld(options: WorldOptions): World {
     regionIndex = index;
     mapId = onMap;
     region = requireRegion(requireMap(onMap).regionOrder[index - 1]!);
-    const set = buildBoxSet(region);
+    const modelled = new Set(
+      obstacleModelsOf(
+        region.mapId,
+        region.obstacles.map((o) => o.id),
+      ).map((m) => m.obstacleId),
+    );
+    const set = buildBoxSet(region, (id) => modelled.has(id));
     entries = set.entries;
     boxes = set.boxes;
     const hull = buildOutlineGeometry(set.geometry, outlineWidthM("unit"));
@@ -131,9 +146,23 @@ export function createWorld(options: WorldOptions): World {
     const hullMesh = new Mesh(hull, options.outline);
     boxMesh.frustumCulled = false;
     hullMesh.frustumCulled = false;
-    meshes = { boxMesh, hullMesh, geometries: [set.geometry, hull] };
+    const replaceableMeshes: Mesh[] = [];
+    const geometries = [set.geometry, hull];
+    if (set.replaceable !== null) {
+      const replaceableHull = buildOutlineGeometry(set.replaceable, outlineWidthM("unit"));
+      geometries.push(set.replaceable, replaceableHull);
+      replaceableMeshes.push(
+        new Mesh(set.replaceable, options.body),
+        new Mesh(replaceableHull, options.outline),
+      );
+      for (const mesh of replaceableMeshes) {
+        mesh.frustumCulled = false;
+        mesh.visible = !modelsDrawn;
+      }
+    }
+    meshes = { boxMesh, hullMesh, replaceableMeshes, geometries };
     hazards = createHazardDecals(region.hazards);
-    regionRoot.add(boxMesh, hullMesh, hazards.root);
+    regionRoot.add(boxMesh, hullMesh, ...replaceableMeshes, hazards.root);
     paintFloor(floorGeometry, region, options.floor);
     floor.position.y = region.floorY;
   };
@@ -157,6 +186,12 @@ export function createWorld(options: WorldOptions): World {
     },
     get hazards(): HazardDecals {
       return hazards;
+    },
+
+    setObstacleModelsDrawn(drawn: boolean): void {
+      modelsDrawn = drawn;
+      if (meshes === null) return;
+      for (const mesh of meshes.replaceableMeshes) mesh.visible = !drawn;
     },
 
     update(frame: WorldFrame): boolean {

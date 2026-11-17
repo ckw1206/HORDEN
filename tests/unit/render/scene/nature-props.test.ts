@@ -4,6 +4,12 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it, vi } from "vitest";
 import { NATURE_KIND_BASE, NATURE_PROPS, natureTriangles, type LoadedGltf } from "@/render/models";
+import {
+  PROP_OBSTACLE_ID_PREFIX,
+  requireMap,
+  requireRegion,
+  solidPropInstances,
+} from "@/content/maps";
 import { createNatureProps } from "@/render/scene/nature-props";
 import { PROP_CONFIG } from "@/render/scene/scene-config";
 import { createOutlineMaterial, createGradientMap, createToonMaterial } from "@/render/scene/toon";
@@ -71,7 +77,14 @@ describe("createNatureProps", () => {
     expect(meshes.every((m) => m.visible)).toBe(true);
     expect(fallback.every((m) => !m.visible)).toBe(true);
     const bodies = meshes.filter((m) => m.material instanceof MeshToonMaterial);
-    expect(bodies.map((m) => m.count)).toEqual(verdant.map((p) => p.count));
+    // A big kind draws the instances the sim keeps as colliders (so at most its hash count); the rest draw all.
+    expect(bodies.map((m) => m.count)).toEqual(
+      verdant.map((p, i) =>
+        p.solid === undefined
+          ? p.count
+          : solidPropInstances(requireMap(VERDANT)).filter((s) => s.kindIndex === i).length,
+      ),
+    );
 
     nature.setMap(ASHEN);
     await settle();
@@ -108,12 +121,19 @@ describe("createNatureProps", () => {
     const { root, nature } = setup("/", fromDisk);
     nature.setMap(VERDANT);
     await settle();
-    const first = (root.children as InstancedMesh[])[0]!;
-    const prop = NATURE_PROPS[VERDANT]![0]!;
+    // The first kind that is not a big prop (bushes): every hash instance is drawn.
+    const kind = NATURE_PROPS[VERDANT]!.findIndex((p) => p.solid === undefined);
+    const prop = NATURE_PROPS[VERDANT]![kind]!;
+    // One body (and, when outlined, one hull) per earlier kind come first in the scene.
+    const offset = NATURE_PROPS[VERDANT]!.slice(0, kind).reduce(
+      (n, p) => n + (p.outline ? 2 : 1),
+      0,
+    );
+    const first = (root.children as InstancedMesh[])[offset]!;
     const again = new Float32Array(prop.count * 16);
     placeProps(
       again,
-      NATURE_KIND_BASE[VERDANT]!,
+      NATURE_KIND_BASE[VERDANT]! + kind,
       prop.count,
       prop.minScale,
       prop.maxScale,
@@ -127,6 +147,76 @@ describe("createNatureProps", () => {
       expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(PROP_CONFIG.clearRadiusM);
       expect(Math.abs(x)).toBeLessThanOrEqual(PROP_CONFIG.spreadM);
     }
+    nature.dispose();
+  });
+
+  it("D-524: draws exactly the big props the sim has as colliders, at the same places", async () => {
+    for (const mapId of [VERDANT, ASHEN]) {
+      const { root, nature } = setup("/", fromDisk);
+      nature.setMap(mapId);
+      await settle();
+      const map = requireMap(mapId);
+      const kept = solidPropInstances(map);
+      const props = NATURE_PROPS[mapId]!;
+      const meshes = root.children as InstancedMesh[];
+      let offset = 0;
+      props.forEach((p, i) => {
+        const mesh = meshes[offset]!;
+        offset += p.outline ? 2 : 1;
+        if (p.solid === undefined) return;
+        const mine = kept.filter((k) => k.kindIndex === i);
+        expect(mesh.count, p.id).toBe(mine.length);
+        mine.forEach((k, j) => {
+          expect(mesh.instanceMatrix.array[j * 16 + 12], p.id).toBeCloseTo(k.x, 4);
+          expect(mesh.instanceMatrix.array[j * 16 + 14], p.id).toBeCloseTo(k.z, 4);
+        });
+      });
+      // every collider the sim generates for a region is one of those drawn instances
+      let generated = 0;
+      for (const regionId of map.regionOrder) {
+        for (const o of requireRegion(regionId).obstacles) {
+          if (!o.id.startsWith(PROP_OBSTACLE_ID_PREFIX)) continue;
+          generated += 1;
+          const k = kept.find(
+            (c) => o.id === `${PROP_OBSTACLE_ID_PREFIX}${c.kindId}_${c.instance}`,
+          );
+          expect(k, o.id).toBeDefined();
+          expect((o.aabb.minX + o.aabb.maxX) / 2).toBeCloseTo(k!.x, 6);
+          expect((o.aabb.minZ + o.aabb.maxZ) / 2).toBeCloseTo(k!.z, 6);
+        }
+      }
+      expect(generated, "the comparison is not vacuous").toBeGreaterThan(0);
+      nature.dispose();
+    }
+  });
+
+  it("F5a: the authored tree and rock obstacles are drawn by a model once the set has loaded, and the box gives way", async () => {
+    const { root, nature } = setup("/", fromDisk);
+    nature.setMap(VERDANT);
+    const outer = requireRegion("region_verdant_outer" as never);
+    nature.setRegion(outer);
+    expect(nature.obstaclesDrawn).toBe(false); // still loading
+    await settle();
+    expect(nature.obstaclesDrawn).toBe(true);
+    const bodies = (root.children as InstancedMesh[]).filter(
+      (m) => m.material instanceof MeshToonMaterial,
+    );
+    const drawnNow = bodies.reduce((n, m) => n + m.count, 0);
+    const scatter = NATURE_PROPS[VERDANT]!.reduce(
+      (n, p, i) =>
+        n +
+        (p.solid === undefined
+          ? p.count
+          : solidPropInstances(requireMap(VERDANT)).filter((k) => k.kindIndex === i).length),
+      0,
+    );
+    const authoredModelled = outer.obstacles.filter((o) => /^(tree_|rock_)/.test(o.id)).length;
+    expect(authoredModelled).toBeGreaterThan(0);
+    expect(drawnNow).toBe(scatter + authoredModelled);
+    nature.setRegion(requireRegion("region_rootheart_sanctum" as never)); // a region with no tree or rock obstacle
+    expect(nature.obstaclesDrawn).toBe(true);
+    nature.setMap(ASHEN);
+    expect(nature.obstaclesDrawn).toBe(false); // the region is not on that map
     nature.dispose();
   });
 

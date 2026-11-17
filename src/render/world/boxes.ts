@@ -10,6 +10,7 @@
 
 import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute } from "three";
 import { buildColliderSet } from "@/content/maps/verdant_wilds";
+import { PROP_OBSTACLE_ID_PREFIX } from "@/content/maps";
 import type { Aabb, ColliderEntry, RegionDef } from "@/content/maps/verdant_wilds";
 import { PALETTE_LINEAR } from "@/render/models";
 import type { PaletteToken } from "@/render/models";
@@ -27,6 +28,12 @@ export interface BoxSet {
   readonly entries: readonly ColliderEntry[];
   /** One geometry of `entries.length × VERTS_PER_BOX` vertices with `position`, `normal`, `color`. */
   readonly geometry: BufferGeometry;
+  /**
+   * The boxes a model stands in for when its mesh set is loaded (an authored tree or rock
+   * obstacle): the same vertices as {@link geometry}, drawn only while that model is not. `null`
+   * when no box has a model. A prop collider is in neither geometry: its mesh is the model.
+   */
+  readonly replaceable: BufferGeometry | null;
   /** Every box's AABB, `BOX_FLOATS` each, in entry order: the camera's static set (`R-4.3`). */
   readonly boxes: Float64Array;
 }
@@ -106,13 +113,19 @@ function entryTokens(
 }
 
 /** Build the region's box geometry. The caller owns the geometry and disposes it. */
-export function buildBoxSet(region: RegionDef): BoxSet {
+export function buildBoxSet(
+  region: RegionDef,
+  hasModel: (obstacleId: string) => boolean = () => false,
+): BoxSet {
   const entries = buildColliderSet(region).entries;
   const count = entries.length;
   const position = new Float32Array(count * VERTS_PER_BOX * 3);
   const normal = new Float32Array(count * VERTS_PER_BOX * 3);
   const color = new Float32Array(count * VERTS_PER_BOX * 3);
   const index = new Uint32Array(count * 36);
+  const replaceableIndex = new Uint32Array(count * 36);
+  let indexLength = 0;
+  let replaceableLength = 0;
   const boxes = new Float64Array(count * BOX_FLOATS);
 
   for (let b = 0; b < count; b += 1) {
@@ -125,6 +138,10 @@ export function buildBoxSet(region: RegionDef): BoxSet {
     boxes[b * BOX_FLOATS + 4] = a.maxY;
     boxes[b * BOX_FLOATS + 5] = a.maxZ;
     const [topToken, sideToken] = entryTokens(region, entry, b);
+    // A prop collider is drawn by its model alone; an authored obstacle with a model is drawn as
+    // a box only until that model's set has loaded.
+    const hidden = entry.source === "obstacle" && entry.id.startsWith(PROP_OBSTACLE_ID_PREFIX);
+    const replaced = entry.source === "obstacle" && !hidden && hasModel(entry.id);
     for (let f = 0; f < FACES.length; f += 1) {
       const face = FACES[f]!;
       const rgb = PALETTE_LINEAR[f === 0 ? topToken : sideToken];
@@ -141,14 +158,17 @@ export function buildBoxSet(region: RegionDef): BoxSet {
         color[v * 3 + 1] = rgb[1];
         color[v * 3 + 2] = rgb[2];
       }
-      const first = b * VERTS_PER_BOX + f * 4;
-      const at = b * 36 + f * 6;
-      index[at] = first;
-      index[at + 1] = first + 1;
-      index[at + 2] = first + 2;
-      index[at + 3] = first;
-      index[at + 4] = first + 2;
-      index[at + 5] = first + 3;
+      if (hidden) continue;
+      const out = replaced ? replaceableIndex : index;
+      const at = replaced ? replaceableLength : indexLength;
+      out[at] = b * VERTS_PER_BOX + f * 4;
+      out[at + 1] = b * VERTS_PER_BOX + f * 4 + 1;
+      out[at + 2] = b * VERTS_PER_BOX + f * 4 + 2;
+      out[at + 3] = b * VERTS_PER_BOX + f * 4;
+      out[at + 4] = b * VERTS_PER_BOX + f * 4 + 2;
+      out[at + 5] = b * VERTS_PER_BOX + f * 4 + 3;
+      if (replaced) replaceableLength += 6;
+      else indexLength += 6;
     }
   }
 
@@ -156,6 +176,16 @@ export function buildBoxSet(region: RegionDef): BoxSet {
   geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
   geometry.setAttribute("normal", new Float32BufferAttribute(normal, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(color, 3));
-  geometry.setIndex(new Uint32BufferAttribute(index, 1));
-  return { entries, geometry, boxes };
+  geometry.setIndex(new Uint32BufferAttribute(index.slice(0, indexLength), 1));
+  let replaceable: BufferGeometry | null = null;
+  if (replaceableLength > 0) {
+    replaceable = new BufferGeometry();
+    replaceable.setAttribute("position", geometry.getAttribute("position"));
+    replaceable.setAttribute("normal", geometry.getAttribute("normal"));
+    replaceable.setAttribute("color", geometry.getAttribute("color"));
+    replaceable.setIndex(
+      new Uint32BufferAttribute(replaceableIndex.slice(0, replaceableLength), 1),
+    );
+  }
+  return { entries, geometry, replaceable, boxes };
 }

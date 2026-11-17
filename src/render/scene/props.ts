@@ -19,9 +19,9 @@ import {
   PRES_GRASS_TUFT_MAX,
   buildModelGeometry,
   buildOutlineGeometry,
-  hash01,
   outlineWidthM,
 } from "@/render/models";
+import { placeProp, type PropPlacement } from "@/content/maps";
 import { PROP_CONFIG } from "./scene-config";
 import { MATRIX_FLOATS } from "./instance-pool";
 import { composeInstanceMatrix } from "./snapshot-bridge";
@@ -33,17 +33,11 @@ interface PropPlacementConfig {
   readonly maxScale: number;
 }
 
-/** Tries at a position clear of the origin before the last one is taken as it falls. */
-const PLACEMENT_TRIES = 8;
-
-/** Prime strides that decorrelate the hash streams of the position, yaw and scale draws. */
-const STREAM_STRIDE = 7919;
-const KIND_STRIDE = 100003;
-
 /**
- * Write `count` instance matrices of kind `kindIndex` into `out`, from the hash alone.
- * Positions fall in a square of half-width `spreadM` round the origin and outside
- * `clearRadiusM` of it. Deterministic: the result is a function of the arguments.
+ * Write `count` instance matrices of kind `kindIndex` into `out`, from the hash alone
+ * (`content/maps`' {@link placeProp}, which the sim reads for the colliders of the big props).
+ * Positions fall in a square of half-width `spreadM` round the origin and outside `clearRadiusM`
+ * of it. Deterministic: the result is a function of the arguments.
  */
 export function placeProps(
   out: Float32Array,
@@ -54,18 +48,20 @@ export function placeProps(
   spreadM: number,
   clearRadiusM: number,
 ): void {
+  const at: PropPlacement = { x: 0, z: 0, yaw: 0, scale: 1 };
   for (let i = 0; i < count; i += 1) {
-    const seed = kindIndex * KIND_STRIDE + i * 11;
-    let x = 0;
-    let z = 0;
-    for (let attempt = 0; attempt < PLACEMENT_TRIES; attempt += 1) {
-      x = (hash01(seed + attempt * STREAM_STRIDE) * 2 - 1) * spreadM;
-      z = (hash01(seed + attempt * STREAM_STRIDE + 1) * 2 - 1) * spreadM;
-      if (x * x + z * z >= clearRadiusM * clearRadiusM) break;
-    }
-    const yaw = hash01(seed + 2) * Math.PI * 2;
-    const scale = minScale + (maxScale - minScale) * hash01(seed + 3);
-    composeInstanceMatrix(out, i * MATRIX_FLOATS, x, 0, z, yaw, scale, scale, scale);
+    placeProp(at, kindIndex, i, minScale, maxScale, spreadM, clearRadiusM);
+    composeInstanceMatrix(
+      out,
+      i * MATRIX_FLOATS,
+      at.x,
+      0,
+      at.z,
+      at.yaw,
+      at.scale,
+      at.scale,
+      at.scale,
+    );
   }
 }
 

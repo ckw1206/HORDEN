@@ -91,30 +91,15 @@ const ARCHETYPE_CANDIDATES: readonly ArchetypeCandidate[] = ENEMY_DEFS.map((def)
 const ELITE_IDS: ReadonlySet<string> = new Set(ELITE_DEFS.map((def) => def.id as string));
 
 /**
- * The arena surface placement reads (`R-11.15`).
- *
- * **Known seam, reported rather than faked.** `R-2.2`'s `ArenaDef`
- * wants `bounds`, `obstacles` and ranked `spawnAnchors`, and `R-2.3` fixes
- * `ARENA_EXTENT_MAIN = 140 × 140 m` centred on origin. **No `ArenaDef` content
- * exists in the tree and no sim module reads arena bounds today** — measured:
- * `grep -rn ARENA_EXTENT_MAIN src/` matches only a comment in
- * `sim/spatial/spatial-hash.ts`, and `CollisionSystem` (which `R-2.4` assigns the
- * world-boundary clamp) does not read them either. So there is no owner to read
- * this from, and inventing numbers here would be fabrication.
- *
- * The bounds used are `R-2.3`'s own `ARENA_EXTENT_MAIN` values, cited by ID and
- * written once here so they are not scattered; the obstacle and anchor lists are
- * empty because no content supplies them. That is **safe by design**, not
- * silently broken: when every placement try fails, `R-18.3` makes the director
- * skip the spawn and keep the budget, so an obstacle-free arena yields legal ring
- * placement rather than a crash or a wrong spawn. Wiring the real `ArenaDef` is
- * the follow-up, and it replaces this object rather than changing the director.
+ * The surface placement reads in a world with no authored region (a bare test world): `R-2.3`'s
+ * main arena extent, no obstacles and no anchors. A live run places on its region's own surface
+ * ({@link surfaceFor}).
  */
-const ARENA_SURFACE = {
+const NO_REGION_SURFACE: PlacementSurface = {
   // `R-2.3`: ARENA_EXTENT_MAIN is 140 × 140 m centred on origin.
   bounds: { minX: -70, maxX: 70, minZ: -70, maxZ: 70 },
-  obstacles: [] as const,
-  anchors: [] as const,
+  obstacles: [],
+  anchors: [],
 };
 
 /**
@@ -136,7 +121,7 @@ const worldView = {
   livePooledEnemies: 0,
   playerX: 0,
   playerZ: 0,
-  surface: ARENA_SURFACE,
+  surface: NO_REGION_SURFACE,
   candidates: ARCHETYPE_CANDIDATES,
   registryHas: (id: EnemyDefId): boolean => ELITE_IDS.has(id as string),
 };
@@ -208,45 +193,51 @@ function livePooledEnemiesFor(sim: Sim): number {
 // ---------------------------------------------------------------------------
 
 /**
- * The placement surface of each loaded region: the same authored solids the
- * movers respect (`R-2.7`), reduced to the boxes an enemy cannot step over
- * (`R-2.5`) — a ring point on a low platform is a legal placement, one inside a
- * rock is a trap. The region record is immutable, so the surface is built once
- * per record and cached; nothing here is run state.
+ * The largest enemy capsule radius of the roster, metres (`R-11.2`). A ring point must clear every
+ * blocker by this much, so a legal point is also a legal standing place for any archetype: the
+ * movement sweep only blocks a body that starts outside a solid's grown footprint (`R-3.10`).
  */
-const stuckSurfaceByRegion = new WeakMap<object, PlacementSurface>();
+const MAX_ENEMY_RADIUS_M = ENEMY_DEFS.reduce(
+  (m, def) => (def.stats.capsule.radius > m ? def.stats.capsule.radius : m),
+  0,
+);
 
-function stuckSurfaceFor(region: NonNullable<ReturnType<typeof loadRegion>>): PlacementSurface {
-  const hit = stuckSurfaceByRegion.get(region);
+/**
+ * The placement surface of each loaded region (`R-11.15`, `R-18.3`): its real bounds and ranked
+ * spawn anchors, and the boxes an enemy cannot step over (`R-2.5`) grown by
+ * {@link MAX_ENEMY_RADIUS_M} — the same authored solids the movers respect (`R-2.7`), prop
+ * colliders included. A ring point on a low platform is a legal placement, one inside a rock is
+ * a trap. The region record is immutable, so the surface is built once per record and cached;
+ * nothing here is run state.
+ */
+const surfaceByRegion = new WeakMap<object, PlacementSurface>();
+
+function surfaceFor(region: NonNullable<ReturnType<typeof loadRegion>>): PlacementSurface {
+  const hit = surfaceByRegion.get(region);
   if (hit !== undefined) return hit;
   const solids = enemySolidsFor(region);
   const obstacles = solids.boxes
     .filter((box) => box.maxY - solids.floorY > MAX_STEP_HEIGHT_M)
-    .map((box) => ({ minX: box.minX, maxX: box.maxX, minZ: box.minZ, maxZ: box.maxZ }));
+    .map((box) => ({
+      minX: box.minX - MAX_ENEMY_RADIUS_M,
+      maxX: box.maxX + MAX_ENEMY_RADIUS_M,
+      minZ: box.minZ - MAX_ENEMY_RADIUS_M,
+      maxZ: box.maxZ + MAX_ENEMY_RADIUS_M,
+    }));
   const built: PlacementSurface = {
     bounds: region.bounds,
     obstacles,
     anchors: region.spawnAnchors,
   };
-  stuckSurfaceByRegion.set(region, built);
+  surfaceByRegion.set(region, built);
   return built;
 }
 
-/** Whether a capsule of `radius` standing at `(x, z)` overlaps one of `surface`'s blockers. */
-function capsuleOverlaps(surface: PlacementSurface, x: number, z: number, radius: number): boolean {
-  const boxes = surface.obstacles;
-  for (let i = 0; i < boxes.length; i += 1) {
-    const box = boxes[i]!;
-    if (
-      x > box.minX - radius &&
-      x < box.maxX + radius &&
-      z > box.minZ - radius &&
-      z < box.maxZ + radius
-    ) {
-      return true;
-    }
-  }
-  return false;
+/** The surface the director places on this tick: the loaded region's, or the bare-world default. */
+function surfaceOfStage(stage: { readonly regionId?: string } | undefined): PlacementSurface {
+  if (stage?.regionId === undefined) return NO_REGION_SURFACE;
+  const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
+  return region === undefined ? NO_REGION_SURFACE : surfaceFor(region);
 }
 
 /** The scratch placement record and position the drain writes into (§4: no hot-path allocation). */
@@ -305,26 +296,13 @@ function drainStuckReleases(sim: Sim): void {
   const run = world.progression as { playerX: number; playerZ: number } | undefined;
   const playerX = run?.playerX ?? 0;
   const playerZ = run?.playerZ ?? 0;
-  const surface = stuckSurfaceFor(region);
+  const surface = surfaceFor(region);
 
   for (let index = 0; index < records.length; index += 1) {
     const record = records[index];
     if (record === undefined || !record.stuckReleasePending) continue;
     placeSpawn(stuckPlacementScratch, surface, playerX, playerZ, world.rng.STREAM_SIM);
     if (!stuckPlacementScratch.ok) continue;
-    // The ring test checks the point; a release must also clear the capsule, or the enemy
-    // would start inside a blocker and walk through it (`06` §4.5, `R-18.3`). A rejected
-    // release stays pending and draws again next tick.
-    if (
-      capsuleOverlaps(
-        surface,
-        stuckPlacementScratch.pos.x,
-        stuckPlacementScratch.pos.z,
-        record.capsuleRadiusM,
-      )
-    ) {
-      continue;
-    }
     stuckPosition.x = stuckPlacementScratch.pos.x;
     stuckPosition.z = stuckPlacementScratch.pos.z;
     transform.place(idx(record.handle), stuckPosition, 0);
@@ -381,6 +359,8 @@ export const SpawnSystem: SystemDef = {
     worldView.eventSpawnMult = world.round.eventSpawnMult;
     // `R-26.4`: a Classic region may name the `R-11.16` column its waves draw from.
     worldView.weightColumn = regionWeightColumn(world.stage);
+    // `R-11.15`, `R-18.3`: the ring is tested against the loaded region, never an empty arena.
+    worldView.surface = surfaceOfStage(world.stage as { readonly regionId?: string } | undefined);
 
     // `R-11.14`'s concurrency count and `R-18.17`'s pool count are now REAL, read
     // off the `Enemy` store that `BossStartSystem@250` populated earlier this tick

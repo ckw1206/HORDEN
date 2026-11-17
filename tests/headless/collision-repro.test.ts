@@ -10,13 +10,13 @@
  * bug exists and starts failing once it is fixed, at which point drop the `.fails`.
  *   - SPAWN_MARGIN, SPAWN_CENTRE  : an enemy placed within its capsule radius of a solid, or
  *     inside it, walks through (`sim/world/sweep.ts` ignores a box the mover already overlaps).
- *   - DIRECTOR_SPAWN              : the live director places enemies inside solids (it is fed a
- *     stub surface with no obstacles, `sim/systems/spawn-system.ts`).
+ *   - DIRECTOR_SPAWN              : was a bug (the director was fed a stub surface with no
+ *     obstacles); fixed, so it is a plain test now.
  *   - PLATFORM                    : an enemy crosses a raised platform at y = 0 (`enemySolidsFor`
  *     drops platforms and no enemy y is written).
  *   - PROJECTILE                  : a projectile passes through an obstacle (`worldHit` is
  *     hard-coded false in `sim/systems/projectile-system.ts`).
- * LEGAL_START passes today and guards against regressions.
+ * LEGAL_START and DIRECTOR_SPAWN pass today and guard against regressions.
  */
 
 import { describe, expect, it } from "vitest";
@@ -34,7 +34,7 @@ import type {
   BehaviourIntent,
   BehaviourSpawnCtx,
 } from "@/sim/ai/behaviours/behaviour";
-import { MAP_DEFS } from "@/content/maps";
+import { MAP_DEFS, requireRegion } from "@/content/maps";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 
 // --- scenario data --------------------------------------------------------------------------
@@ -73,10 +73,11 @@ interface Box {
 const SEED = 999;
 const RADIUS_M = 0.4;
 const HEIGHT_M = 1.2;
+// The regions as played: the authored record plus the colliders of its big props.
 const regions = MAP_DEFS.flatMap((m) =>
-  [...m.regions.values()].map((region) => ({
-    region,
-    regionIndex: m.regionOrder.indexOf(region.id) + 1,
+  m.regionOrder.map((id) => ({
+    region: requireRegion(id),
+    regionIndex: m.regionOrder.indexOf(id) + 1,
   })),
 );
 
@@ -412,17 +413,11 @@ describe("PROJECTILE: a player projectile stops at a blocking obstacle (fails to
   }
 });
 
-describe("DIRECTOR_SPAWN: no enemy the live director spawns starts inside a solid (fails today in the three obstacle-heavy regions)", () => {
+describe("DIRECTOR_SPAWN: no enemy the live director spawns starts within its radius of a solid (passes: the director places on the region's surface)", () => {
   const SEEDS = [3, 4, 999];
   for (const { region } of regions) {
     const solids = blockers(region);
-    // Verdant Deep, Verdant Outer and Ashen Foothills show it on these seeds; the others have too little blocker area to hit
-    const reproducesToday = [
-      "region_verdant_deep",
-      "region_verdant_outer",
-      "region_ashen_foothills",
-    ].includes(region.id);
-    (reproducesToday ? it.fails : it)(`${region.id}`, () => {
+    it(`${region.id}`, () => {
       const bad: string[] = [];
       for (const seed of SEEDS) {
         const h = simIn(seed, region.id);

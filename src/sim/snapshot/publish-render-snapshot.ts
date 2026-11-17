@@ -61,7 +61,8 @@ import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE, idx } from "@/core/ecs";
 import { secondsToTicks } from "@/core/time";
 import { roundEventDefById } from "@/content/events";
-import { requireRegion } from "@/content/maps";
+import { loadRegion, requireRegion } from "@/content/maps";
+import { sampleGroundHeight, type GroundSurface } from "../world";
 import type { Sim } from "../bootstrap";
 import type { BossStore } from "../boss";
 import { introTicksFor } from "../boss";
@@ -239,6 +240,8 @@ const STATE = new WeakMap<object, RenderSnapshotState>();
 interface Scout {
   rows: ScoutRow[];
   count: number;
+  /** The loaded region's walkable surface, which lifts a drawn enemy onto a platform or ramp. */
+  ground: GroundSurface | undefined;
   stores: ReadonlyMap<string, unknown> | undefined;
   renderRef: RenderRefReadStore | undefined;
   /** The run's ability slots, whose ultimate names the player's creature lane. */
@@ -484,6 +487,28 @@ export function renderSnapshotState(sim: Sim): RenderSnapshotState {
   return stateFor(sim);
 }
 
+const groundByRegion = new WeakMap<object, GroundSurface>();
+
+/** The walkable surface of the stage's region (the authored platforms and ramps), or `undefined`. */
+function groundOf(stage: { readonly regionId?: string } | undefined): GroundSurface | undefined {
+  if (stage?.regionId === undefined) return undefined;
+  const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
+  if (region === undefined) return undefined;
+  let ground = groundByRegion.get(region);
+  if (ground === undefined) {
+    ground = {
+      floorY: region.floorY,
+      elevation: region.elevation.map((p) => ({
+        ...p.aabb,
+        isRamp: p.isRamp,
+        riseAxis: p.riseAxis,
+      })),
+    };
+    groundByRegion.set(region, ground);
+  }
+  return ground;
+}
+
 /** Get or create the per-sim row scratch, reused so `collectRows` allocates nothing. */
 function scoutFor(sim: Sim): Scout {
   let scout = SCOUTS.get(sim);
@@ -491,6 +516,7 @@ function scoutFor(sim: Sim): Scout {
     const made: Scout = {
       rows: [],
       count: 0,
+      ground: undefined,
       stores: undefined,
       renderRef: undefined,
       slots: undefined,
@@ -518,6 +544,18 @@ function scoutFor(sim: Sim): Scout {
         slot.x = row.x ?? 0;
         slot.y = row.y ?? 0;
         slot.z = row.z ?? 0;
+        // An enemy's simulated height stays on the floor (it never blocks on a platform, `07`
+        // §4.4), so it is drawn at the surface under it: a walker crossing a raised platform or
+        // ramp is on it, not buried inside it. Publish-only; the hash never sees this value.
+        if (
+          made.ground !== undefined &&
+          (made.stores?.get("Enemy") as { has?(i: number): boolean } | undefined)?.has?.(index) ===
+            true &&
+          (made.stores?.get("Boss") as { has?(i: number): boolean } | undefined)?.has?.(index) !==
+            true
+        ) {
+          slot.y = sampleGroundHeight(made.ground, slot.x, slot.z);
+        }
         slot.rotY = row.rotY ?? 0;
         slot.meshKind = kind;
         slot.tint = ref?.tint ?? 0;
@@ -623,6 +661,7 @@ function collectRows(
   scout: Scout,
 ): number {
   scout.count = 0;
+  scout.ground = groundOf(world.stage as { readonly regionId?: string } | undefined);
   const stores = scout.stores;
 
   if (

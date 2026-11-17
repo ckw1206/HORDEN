@@ -21,6 +21,9 @@ import {
   PRES_WADDLE_MAX_DEG,
   PRES_WALK_SQUASH_FRAC,
 } from "./presentation";
+import { hash01 } from "@/core/math";
+
+export { hash01 };
 
 /** State slots; entity slot indices wrap onto them, which can only blur an effect, never the sim. */
 export const ANIM_SLOTS = 4096;
@@ -116,15 +119,6 @@ export interface Animator {
   reset(): void;
   /** The state arrays, for an allocation-identity check. */
   readonly buffers: readonly (Float32Array | Float64Array)[];
-}
-
-/** A hash of `n` into `[0, 1)`. */
-export function hash01(n: number): number {
-  let h = Math.imul(n + 1, 0x9e3779b1);
-  h ^= h >>> 15;
-  h = Math.imul(h, 0x85ebca6b);
-  h ^= h >>> 13;
-  return (h >>> 0) / TWO_POW_32;
 }
 
 /** Build a driver for the lanes described by `profiles`. */

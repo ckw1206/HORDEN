@@ -45,6 +45,7 @@
  */
 
 import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
+import { loadRegion } from "@/content/maps";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { World } from "../bootstrap";
 import type { Sim } from "../bootstrap";
@@ -133,6 +134,13 @@ export const ProjectileSystem: SystemDef = {
  * index**, and `resolveUnitHits` relies on that order for its ascending hit-set
  * insertion. Nothing here reorders or sorts for a gameplay result.
  */
+function arenaBoundsOf(
+  stage: { readonly regionId?: string } | undefined,
+): ProjectileStepContext["arenaBounds"] {
+  if (stage?.regionId === undefined) return undefined;
+  return loadRegion(stage.regionId as Parameters<typeof loadRegion>[0])?.bounds;
+}
+
 function stepContext(sim: Sim): ProjectileStepContext {
   return {
     capsuleCentreOf: (handle) => capsuleCentreOf(sim, handle),
@@ -141,7 +149,10 @@ function stepContext(sim: Sim): ProjectileStepContext {
     // value rather than a per-tick one. The array is stable, so the step reads it
     // with no further allocation (`AGENTS.md` §4).
     unitsInProbe: probeUnits,
+    // Only the arena boundary stops a projectile here; obstacle hits are not resolved in this step
+    // (`R-5.11`, `R-2.4`).
     worldHit: false,
+    arenaBounds: arenaBoundsOf(sim.world.stage as { readonly regionId?: string } | undefined),
     bounceTarget: (projectile) => nearestUnhitEnemy(sim, projectile),
     ownerCentre: (projectile) => ownerCentreOf(sim, projectile),
     applyDamage: (projectile, target) => {
