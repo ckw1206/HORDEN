@@ -25,6 +25,13 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   | Model standard (`23`), jointed enemies and familiars, human player classes, weapons, loot meshes, 3D class portrait | `589e672` | D-507–D-518 |
   | Boss models (Rootbeast, Rootheart) | `f1db087` | D-518 |
   | Nature Kit map props (Verdant, Ashen) | `012b5cf` | D-522 |
+  | Frame-allocation fix (loot pickups) | `b73021c` | — |
+  | UI v3: open-source icons, compact Dock HUD | `35bd6ae` | D-523 |
+  | Browser-gate probe fix (rigged lane drawn at zero size) | `06afa25` | — |
+  | UI v3 gap pass: seven-tab top bar, hub tabs, flow states, aligned to the canvas | `ada1c93` | D-524 |
+  | Stress-scene ring made literal (cross-platform hash) | `5c41d90` | — |
+  | Render bugs: skill casts reach the renderer (`AbilityFired`), backward walk, loot phase, no old model at run start, boss placeholder hidden, HUD shine slash, bolt tinted by skill | `65ff237`, `edb05bd`, `61692a0` | D-525 |
+  | Collision: spawns on the real region, big props block (4.5 m boss lane), shots stop at walls and props (R-5.11), enemies drawn on platforms; gate seeds re-picked, golden re-recorded on amd64 | `e22c9a0` | D-526 |
 
 - Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
   licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Quaternius Universal
@@ -71,6 +78,9 @@ Taken as the smallest reversible option while the owner was away; each is record
   Warrior a Sword and Shield_Heater, and the Mage a script-built staff. The `R-27` constants are
   untuned defaults.
 - D-520–D-522: VFX primitives and sprite atlas; prop selection per map.
+- D-524: UI gap-pass choices, including "Creatures unlocked" as n / N and 3D class portraits over the canvas blobs.
+- D-525: the `AbilityFired` emit, backward walk by reversing `move`, the bolt tint.
+- D-526: solid big props and the 4.5 m clearance (owner ruled), shots blocked by walls (owner ruled), R-27.8 amended, and the new seeds: control-tape 8, p2-classic-victory 11, p2-gate 0xc1a551c1, p15-gate 0xc1a551c3. The browser seed evidence is one run each.
 - The design values D-460–D-476 from the earlier design pass.
 
 ## Open
@@ -82,6 +92,14 @@ Taken as the smallest reversible option while the owner was away; each is record
   earlier did not reproduce.
 - **Mipmap bleed.** The Kenney atlas cells have no padding, so neighbouring cells can bleed at
   heavy minification (cosmetic).
+- **Physics engine.** The Rapier spike (branch `wip/physics-engine-1e780b`,
+  `docs/design/research/physics-engine-spike.md`) found Rapier deterministic and in budget, but
+  needed only for non-box geometry. It's a conditional go, and the decision is the owner's; D-90
+  stands until then.
+- **Open collision repros** (`it.fails` in `tests/headless/collision-repro.test.ts`): enemies
+  still walk through raised platforms at y = 0 (07 §4.4, sim-side y not built), and spawn-margin
+  depenetration (F2) is not built.
+- **Arena props are sparse** at the 4.5 m clearance. Owner playtest.
 - **Older items from the previous status that still stand:**
   - no Verdant Maw taunt;
   - no player stun source (R-8.9, R-3.11);
