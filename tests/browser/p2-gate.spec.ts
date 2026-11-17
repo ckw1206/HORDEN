@@ -50,8 +50,12 @@ import { decodePngStats } from "./png-decode";
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/browser");
 const COUNTERS = resolve(ARTIFACTS, "P2-counters.json");
 
-/** The run seed the page's entropy source returns. */
-const PINNED_SEED = 0xc1a5_51c0;
+/**
+ * The run seed the page's entropy source returns. Seed 0xc1a551c1, chosen from 0xc1a551c0 upward
+ * on the production build once big props block and the director places on the region (D-526):
+ * the survival drive died before the first boss on 0xc1a551c0.
+ */
+const PINNED_SEED = 0xc1a5_51c1;
 
 /** Float lengths of the instance-matrix buffers, one per lane class (`09` §3.1). */
 const ENEMY_FLOATS = ENEMY_INSTANCE_CAPACITY * 16;
