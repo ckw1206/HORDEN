@@ -13,7 +13,9 @@
 
 import {
   PRES_GRASS_TUFT_MAX,
+  NATURE_PROPS,
   PROP_MODELS,
+  natureTriangles,
   buildModelGeometry,
   buildOutlineGeometry,
   outlineWidthM,
@@ -112,6 +114,8 @@ export function fixedTriangles(): FixedTriangles {
     body.dispose();
     props += count * perInstance;
   }
+  // The imported sets draw instead of the code-built props; the budget holds for the larger.
+  for (const mapId of Object.keys(NATURE_PROPS)) props = Math.max(props, natureTriangles(mapId));
   const groundGeometry = buildGroundGeometry();
   const ground = triangleCount(groundGeometry);
   groundGeometry.dispose();

@@ -58,34 +58,45 @@ export interface LootItemMeshes {
   dispose(): void;
 }
 
-/** A static glTF's meshes as one geometry with a linear vertex colour from each material. */
-function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferGeometry {
+/**
+ * A static glTF's meshes as one geometry with a linear vertex colour from each material: a mesh
+ * with several materials (a prop's palette slots) colours each material group from its own.
+ */
+export function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferGeometry {
   const parts: BufferGeometry[] = [];
   scene.traverse((node) => {
     const mesh = node as Mesh;
     if (mesh.isMesh !== true) return;
-    const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as
-      MeshStandardMaterial | undefined;
-    const geometry = mesh.geometry.clone();
+    const materials = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (
+      MeshStandardMaterial | undefined
+    )[];
+    const source = mesh.geometry.clone();
     mesh.updateWorldMatrix(true, false);
-    geometry.applyMatrix4(mesh.matrixWorld);
-    for (const name of Object.keys(geometry.attributes)) {
-      if (name !== "position" && name !== "normal") geometry.deleteAttribute(name);
+    source.applyMatrix4(mesh.matrixWorld);
+    for (const name of Object.keys(source.attributes)) {
+      if (name !== "position" && name !== "normal") source.deleteAttribute(name);
     }
+    const geometry = source.index === null ? source : source.toNonIndexed();
     const count = geometry.getAttribute("position").count;
     const colors = new Float32Array(count * 3);
-    const c = material?.color;
-    for (let i = 0; i < count; i += 1) {
-      colors[i * 3] = c?.r ?? 1;
-      colors[i * 3 + 1] = c?.g ?? 1;
-      colors[i * 3 + 2] = c?.b ?? 1;
+    const groups =
+      geometry.groups.length > 0 ? geometry.groups : [{ start: 0, count, materialIndex: 0 }];
+    for (const group of groups) {
+      const c = materials[group.materialIndex ?? 0]?.color;
+      const end = Math.min(count, group.start + group.count);
+      for (let i = group.start; i < end; i += 1) {
+        colors[i * 3] = c?.r ?? 1;
+        colors[i * 3 + 1] = c?.g ?? 1;
+        colors[i * 3 + 2] = c?.b ?? 1;
+      }
     }
+    geometry.clearGroups();
     geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
-    parts.push(geometry.index === null ? geometry : geometry.toNonIndexed());
+    parts.push(geometry);
   });
   const merged = mergeGeometries(parts, false);
   for (const part of parts) part.dispose();
-  if (merged === null) throw new Error("render/scene: a loot mesh could not be merged");
+  if (merged === null) throw new Error("render/scene: a mesh could not be merged");
   return merged;
 }
 

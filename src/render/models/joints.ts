@@ -52,6 +52,11 @@ export const MODEL_PIVOT_TOL_M = 0.05;
 export const MODEL_FOOT_TOL_M = 0.06;
 export const MODEL_GLTF_MATERIALS_MAX = 10;
 export const MODEL_LOOT_TRIANGLES_MAX = 300;
+export const MODEL_PROP_TRIANGLES_MAX = 250;
+export const MODEL_PROP_BYTES_MAX = 8000;
+export const MODEL_PROP_SET_MIN = 8;
+export const MODEL_PROP_SET_MAX = 15;
+export const MODEL_PROP_DRAWS_MAX = 30;
 
 /**
  * `R-27.3`: the table, with the gait signs folded into the degrees: the left leg and the

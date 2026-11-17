@@ -80,6 +80,7 @@ import { COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
 import { createLootActors } from "./loot-actors";
 import { createLootMeshes } from "./loot-meshes";
 import { LANE_MATERIAL, PROP_MATERIAL, REGION_TERRAIN, WORLD_MATERIAL } from "./material-binding";
+import { createNatureProps } from "./nature-props";
 import { createProps } from "./props";
 import {
   CAMERA_CONFIG,
@@ -230,6 +231,14 @@ function assemble(
   };
   bindTerrain();
   const props = createProps(library.get(PROP_MATERIAL), outlineMaterial);
+  // The map's imported props (`23` §11); the code-built ones above draw until a set has loaded.
+  const natureProps = createNatureProps(
+    typeof (view as { fetch?: unknown }).fetch === "function" ? import.meta.env.BASE_URL : null,
+    worldRoot,
+    library.get(PROP_MATERIAL),
+    outlineMaterial,
+    props.meshes,
+  );
   const hemisphere = new HemisphereLight(
     tokenColor("sky_horizon"),
     tokenColor("grass_dark"),
@@ -251,6 +260,7 @@ function assemble(
   const white = new Color(1, 1, 1);
   let lookMapId = DEFAULT_MAP_ID;
   const applyMapLook = (mapId: string): void => {
+    natureProps.setMap(mapId);
     if (mapId === lookMapId) return;
     lookMapId = mapId;
     const lighting = mapId === DEFAULT_MAP_ID ? null : requireMap(mapId).worldLighting;
@@ -262,6 +272,7 @@ function assemble(
     sky.material.color.copy(lighting === null ? white : fogColor);
   };
   for (let i = 0; i < props.meshes.length; i += 1) worldRoot.add(props.meshes[i]!);
+  natureProps.setMap(DEFAULT_MAP_ID);
 
   // --- Actors root: per lane, a body InstancedMesh and, when the recipe has an outline, a
   // hull InstancedMesh sharing the body's instance matrices; both read the bridge's pools. ---
@@ -695,6 +706,7 @@ function assemble(
       }
       characters.dispose();
       bosses.dispose();
+      natureProps.dispose();
       for (let i = 0; i < props.meshes.length; i += 1) props.meshes[i]!.dispose();
       for (let i = 0; i < geometries.length; i += 1) geometries[i]!.dispose();
       for (let i = 0; i < props.geometries.length; i += 1) props.geometries[i]!.dispose();

@@ -316,7 +316,7 @@ The sim never reads a mesh; the render layer never writes an AABB.
 | `region_verdant_deep` | 26 | 10 | ~150 instanced |
 | `region_rootheart_sanctum` | 8 | 4 | ~70 instanced |
 
-Counts are authoring guidance for arena readability (init brief §1.3 pillar 2), not rules; the generator enforces only the bounds/elevation constraints of §3.2.
+The props are render-only decoration, never obstacles: the maps' own sets are imported models (`23` §11, `R-27.8`) and their counts are `render/models/nature-props`, not this table. Counts are authoring guidance for arena readability (init brief §1.3 pillar 2), not rules; the generator enforces only the bounds/elevation constraints of §3.2.
 
 ---
 

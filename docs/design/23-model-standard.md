@@ -313,6 +313,12 @@ pack instead of being built in code. The rules:
 - **Original IP.** The pack's licence does not waive `09` §10.6: nothing recognisably from a
   franchise is imported.
 
+**Built:** the Kenney Nature Kit (CC0) props of the Verdant Wilds and the Ashen Highlands
+(`DECISIONS.md` D-522, `R-27.8`). `tools/models/props/nature.py` is the script,
+`public/assets/models/props/` the files and the provenance record, `render/models/nature-props` the
+per-map registry and `render/scene/nature-props` the loader. A map's props load on first use; until
+a set has loaded (or when it cannot) the code-built props of `09` §10.9 draw.
+
 ## 12. Open items
 
 - The mixer budget of the glTF draw path (`09` §3.3 path 1): unmeasured, needs a model.

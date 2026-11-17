@@ -51,6 +51,14 @@ export {
   modelExtentY,
 } from "./registry";
 export type { LaneClass, LaneModel } from "./registry";
+export type { NatureProp } from "./nature-props";
+export {
+  NATURE_KIND_BASE,
+  NATURE_PROPS,
+  natureDrawCalls,
+  naturePropsOf,
+  natureTriangles,
+} from "./nature-props";
 export {
   JOINT_NAMES,
   MODEL_JOINT_AMP_MAX,
