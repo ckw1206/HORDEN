@@ -135,7 +135,7 @@ itself waits for the milestone that needs it.
 | React | installed (P1) | menus, HUD, overlays (`ui`, L5) |
 | Zustand | installed (P1) | the UI view-model store |
 | `@react-three/fiber`, `@react-three/drei` | **undecided** | named by the init brief §14.1; the 2026-11-07 decision names three.js and React only. Owner to confirm. |
-| Rapier | **not adopted** (`DECISIONS.md` D-90) | P2 resolved player physics (jump, dash, terrain) with a custom kinematic controller in `sim`, swept per axis against the AABB colliders (`R-2.9`'s amendment). Adopting a physics engine later needs research, a pin and a new decision. |
+| Rapier | **adopted, migrating in phases** (`DECISIONS.md` D-527, reverses D-90; `docs/design/research/physics-engine-spike.md` §7) | `@dimforge/rapier3d-deterministic-compat` 0.21.0, pinned exact (`R-16.5`'s physics artifact constraint). Phase 1 pins it and proves cross-platform determinism; the engine is not in the tick yet, and the custom kinematic controller of D-90 stays the authority until a later phase moves an entity. |
 | Tailwind | deferred | decided when menu styling needs it |
 | Audio library | not decided | init brief §14.1 suggests Howler or Web Audio; no audio module exists |
 
@@ -274,8 +274,10 @@ that bind them to this project. On a project matter, this section overrides `AGE
 
 - React owns menus, HUD and screens. It never owns entities or positions; no per-frame React
   state.
-- No physics engine (§2.5): the player uses the custom kinematic controller (`DECISIONS.md`
-  D-90); enemies, projectiles and pickups use custom collision and spatial-hash queries.
+- Physics engine (§2.5): adopted, migrating in phases (`DECISIONS.md` D-527). Until a phase moves
+  an entity onto it, the player uses the custom kinematic controller (`DECISIONS.md` D-90) and
+  enemies, projectiles and pickups use custom collision and spatial-hash queries. The engine never
+  enters a hot path before the phase-3 reusable-vector wrapper exists (`AGENTS.md` §4).
 - Pooled, with explicit capacities and a full reset on release: enemies, projectiles, orbs, damage
   numbers, particles. A hot path is any code reached from the fixed-timestep update or the render
   loop; it does not allocate. Each pool has an invariant test.

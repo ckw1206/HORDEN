@@ -21,8 +21,8 @@ next milestones: **[`docs/STATUS.md`](docs/STATUS.md)**.
 
 TypeScript (strict) on Vite, Vitest for headless tests, Playwright for browser tests, `idb` for
 IndexedDB saves. **three.js** (rendering, used directly), **React** (HUD and overlays) and
-**Zustand** (UI view-model store) are in the tree. Rapier is not adopted (`DECISIONS.md`
-D-90); Tailwind is deferred to the milestone that needs it. Source of truth:
+**Zustand** (UI view-model store) are in the tree. Rapier is adopted and migrating in phases
+(`DECISIONS.md` D-527; not in the tick yet); Tailwind is deferred to the milestone that needs it. Source of truth:
 [`DESIGN-CHARTER.md`](docs/design/DESIGN-CHARTER.md) §2.5.
 
 ## Commands
