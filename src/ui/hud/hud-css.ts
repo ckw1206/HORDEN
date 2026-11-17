@@ -142,7 +142,7 @@ export const HUD_CSS = `
 .hz-slot-ult .hz-slot-sweep{overflow:hidden}
 .hz-ult[data-ready="true"] .hz-slot-ult{background:var(--hz-gold);box-shadow:0 0 0 3px var(--hz-gold),0 0 0 5px var(--hz-ink)}
 .hz-ult[data-ready="true"] .hz-slot-ult::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,var(--hz-cream) 50%,transparent 65%);transform:translateX(-120%);animation:hz-ult-shine .4s steps(8) 1 forwards}
-@keyframes hz-ult-shine{to{transform:translateX(120%)}}
+@keyframes hz-ult-shine{to{transform:translateX(120%);opacity:0}}
 .hz-ult-caption{min-height:14px;font-family:var(--hz-font-label);font-size:var(--hz-fs-11);${LABEL}}
 .hz-hud-portal{position:absolute;bottom:calc(100% + var(--hz-space-4));left:50%;transform:translateX(-50%)}
 .hz-portal{display:flex;align-items:center;gap:var(--hz-space-2);white-space:nowrap}

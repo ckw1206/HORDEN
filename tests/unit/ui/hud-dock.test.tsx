@@ -93,6 +93,14 @@ describe("H7 ultimate (R-5.15)", () => {
   });
 });
 
+describe("the ultimate's ready shine (UI v3)", () => {
+  it("ends transparent, so the parked bar is not left beside the dock", () => {
+    const keyframes = /@keyframes hz-ult-shine\{to\{([^}]*)\}\}/.exec(HUD_CSS);
+    expect(keyframes?.[1]).toContain("translateX(120%)");
+    expect(keyframes?.[1]).toContain("opacity:0");
+  });
+});
+
 describe("Dock layout (08 §6.5, UI v3 §5.4)", () => {
   it("puts the vitals (health with dash, then XP) before the slots and the ultimate in one window", () => {
     const html = render({ activeAbilities: [] });
