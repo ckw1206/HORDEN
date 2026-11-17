@@ -60,6 +60,8 @@ export interface TreeCardView {
   readonly kindLabel: string;
   /** Entries and heartwood effect lines in stat units, e.g. "+6% Attack Speed". */
   readonly lines: readonly string[];
+  /** The label over `lines`: "Effect" for a heartwood, "Entries" for the rest. */
+  readonly linesLabel: "effect" | "entries";
   /** A heartwood's negative entries (`R-22.7`), one per line; empty for every other node. */
   readonly drawback: readonly string[];
   /** The price as shown; "—" for an allocated node or the start node. */
@@ -158,6 +160,7 @@ function cardFor(
     state,
     kindLabel: kindLabel(node.kind, strings),
     lines: text.lines,
+    linesLabel: (node.heartwoodId === undefined ? "entries" : "effect") as "entries" | "effect",
     drawback: text.drawback,
   };
   if (isKind(node, "start")) {

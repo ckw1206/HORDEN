@@ -302,9 +302,7 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                 </strong>
                 {card.lines.length === 0 ? null : (
                   <>
-                    <span className="hz-tree-card-label">
-                      {card.kind === "heartwood" ? strings.effect : strings.entries}
-                    </span>
+                    <span className="hz-tree-card-label">{strings[card.linesLabel]}</span>
                     <ul className="hz-tree-card-lines" data-testid="tree-card-lines">
                       {card.lines.map((line) => (
                         <li key={line}>{line}</li>
