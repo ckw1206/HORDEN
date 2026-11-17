@@ -88,6 +88,22 @@ describe("createNatureProps", () => {
     nature.dispose();
   });
 
+  it("adds nothing to the scene when disposed before a pending load resolves", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { root, nature } = setup("/", async (url) => {
+      await gate;
+      return fromDisk(url);
+    });
+    nature.setMap(VERDANT);
+    nature.dispose();
+    release();
+    await settle();
+    expect(root.children).toHaveLength(0);
+  });
+
   it("places each kind from the hash alone: outside the clear radius, inside the spread, the same twice", async () => {
     const { root, nature } = setup("/", fromDisk);
     nature.setMap(VERDANT);
