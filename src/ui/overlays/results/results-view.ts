@@ -54,8 +54,11 @@ export interface ResultsUnlock {
 
 /** One F5 recap entry: a two-letter mark and the full name for its title. */
 export interface ResultsPick {
+  /** The monogram, drawn when the pick has no icon (UI v3 §4.2). */
   readonly mark: string;
   readonly name: string;
+  /** The pick's icon, or `null`. */
+  readonly iconId: string | null;
 }
 
 /** One collected item of the Loot panel: the name, the rarity colour key and the rarity word. */
@@ -295,7 +298,7 @@ export function buildResultsView(
     const record = resolveCopy(pick.upgradeDefId);
     const name =
       record === undefined ? pick.upgradeDefId : localizeUpgradeCopy(record, locale).name;
-    return { mark: monogram(name), name };
+    return { mark: monogram(name), name, iconId: record?.iconId ?? null };
   });
 
   const essenceRows: ResultsRow[] = [];

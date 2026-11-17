@@ -22,7 +22,7 @@ import {
   useRunUiBridge,
   useRunUiSelector,
 } from "../../store";
-import { monogram, type Locale } from "../../root/kit";
+import { GameIcon, type Locale } from "../../root/kit";
 import { LEVEL_UP_CSS } from "./level-up-css";
 import { createLevelUpActions, type LevelUpActions } from "./level-up-actions";
 import { clampIndex, handleLevelUpKey, type LevelUpKeyContext } from "./level-up-keys";
@@ -95,7 +95,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
             </span>
             <span className="hz-card-id">
               <span className="hz-card-icon" aria-hidden="true">
-                {monogram(card.name)}
+                <GameIcon iconId={card.iconId} name={card.name} size={40} />
               </span>
               <span className="hz-card-name">{card.name}</span>
               {card.levelLine !== null ? (

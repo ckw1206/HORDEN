@@ -34,6 +34,8 @@ export type {
 } from "./tooltip";
 export { LaterShelf } from "./later-shelf";
 export { monogram } from "./monogram";
+export { firstDrawnIcon, GameIcon, Glyph, hasGameIcon } from "./icons";
+export type { GameIconProps, GlyphName, GlyphProps } from "./icons";
 export type { LaterItem, LaterShelfProps } from "./later-shelf";
 export { LocaleMenu, LocaleMenuView, moveLocaleFocus } from "./locale-menu";
 export type { LocaleMenuProps, LocaleMenuViewProps } from "./locale-menu";

@@ -29,6 +29,11 @@ export const UI_COLOR_TOKENS: Readonly<Record<string, PaletteToken>> = {
   "rarity-rare": "drop.rare",
   "rarity-epic": "drop.epic",
   "rarity-ultimate": "drop.ultimate",
+  // UI v3 §3.1 — the element colours, for status icon tiles (and only behind an icon, never text).
+  "el-fire": "fire",
+  "el-water": "water",
+  "el-lightning": "lightning",
+  "el-shadow": "shadow",
 };
 
 /**
@@ -87,6 +92,8 @@ export function buildUiCustomProperties(): string {
     `--hz-scrim:${rgba("ink", 0.55)}`,
     `--hz-track:${rgba("ink", 0.18)}`,
     "--hz-edge:var(--hz-ink)",
+    "--hz-essence:var(--hz-accent)",
+    "--hz-ink-outline:-2px -2px 0 var(--hz-ink),2px -2px 0 var(--hz-ink),-2px 2px 0 var(--hz-ink),2px 2px 0 var(--hz-ink)",
     "--hz-outline:-1px -1px 0 var(--hz-cream),1px -1px 0 var(--hz-cream),-1px 1px 0 var(--hz-cream),1px 1px 0 var(--hz-cream)",
     "--hz-bar:color-mix(in srgb,var(--hz-bark) 55%,var(--hz-sand))",
     `--hz-shadow:4px 4px 0 ${rgba("ink", 0.25)}`,

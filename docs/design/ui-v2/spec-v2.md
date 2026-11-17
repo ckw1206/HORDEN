@@ -13,13 +13,13 @@ means a section of this spec; a section of `08-ui-ux.md` is written "08 §n".
 
 | Field | Value |
 | --- | --- |
-| Status | Approved for build; §10 amendments applied to `08-ui-ux.md` (`DECISIONS.md` D-440) |
+| Status | Approved for build; §10 amendments applied to `08-ui-ux.md` (`DECISIONS.md` D-440). **Partly superseded by UI v3** (`../ui-v3/spec-v3.md`, `DECISIONS.md` D-523): §3.3's iconography row and §5.4's HUD layout are v3's; every other section stands. |
 | Supersedes | The visual, layout and flow layer of `docs/design/08-ui-ux.md`. Every rule source, number source and honesty constraint in 08 stands unless §10 lists an amendment. |
 | Owner layer | L5 `ui` (screens, HUD, overlays); L6 `app` (`app/shell`) for screen-flow changes in §5.0 |
 | Reads | `src/ui/**`, `render/models/palette.ts`, `content/**` on `dev` |
 
 **Placeholders, not values.** Creature portraits (flat swatches), ability icons (two-letter
-monograms), every em-dash stat and every illustrative number in the mockups (costs, kills, Essence,
+monograms; replaced by open-source icons in UI v3 §4), every em-dash stat and every illustrative number in the mockups (costs, kills, Essence,
 times, levels, the content version) are placeholders. All values come from content and the
 projection; this spec states no game numbers. Numbers come from `01-core-rules.md` by rule ID.
 
@@ -372,6 +372,14 @@ Notes:
 7. Stat numbers come from `CHARACTER_DEFS`. The em-dashes are placeholders; this spec states no game
    values.
 
+
+**Shipped since this section was written.** The top bar carries seven tabs, `CAMP · COLLECTION ·
+LABORATORY · ARMORY · TREE · STATISTICS · SETTINGS` (the Armory is B4's gear screen,
+`20-equipment.md`; the Tree is B5's skill tree, `21-skill-tree.md`),
+and a gold chip beside the Essence chip (08 §16.4). The creatures carry their class (Archer, Mage,
+Warrior; `01` §20) and the launch bar has a `MAP` choice (Verdant Wilds, Ashen Highlands;
+`07b-ashen-highlands.md`). UI v3 §5.2 draws these.
+
 ### 5.3 Hub tabs: Laboratory (drawn), Collection, Statistics, Settings
 
 **Mockup (Laboratory).** The same top bar as Camp. A centred window (12cqw side margins, from 8cqw)
@@ -427,6 +435,9 @@ bottom-right (7cqw square); the XP bar `LV 8` top-centre (30cqw wide, at 16cqw).
 
 Notes:
 
+_Superseded by UI v3 §5.4: the dock is now 56% wide (at least 620px) and two columns, vitals and
+slots, with icons in the slots and no names under them. The notes below record the v2 layout._
+
 1. **Dock** (bottom-centre, 62% width): an XP strip on top, then health with shield, status chips
    (H13) and dash pips (H14), then four ability slots (H6), then the ultimate (H7) with its keycap.
 2. Top-left: region (H4), objective (H5) and wave strip (H11) with the Elite tag. Top-right: timer
@@ -465,7 +476,7 @@ Notes:
 3. The **F3 compare row** (dashed) answers "what changes?": _Now → Next_ for upgrades, free slots
    for a new ability, and the replaced ability for an evolution.
 4. Reroll and Banish show disabled with their "No …" label while the budget is 0 (08 §7.3).
-   `level-up-overlay.tsx` currently hides them; align the code with 08.
+   Built: `level-up-overlay.tsx` renders both, disabled with the "No …" label at a budget of 0.
 5. There is no close; `Esc` skips the offer (08 §7.4). Queued levels reopen with no entry animation
    (08 §7.6).
 
@@ -489,8 +500,8 @@ Notes:
    (08 §10.3).
 2. Exit run is destructive: it opens the C14 confirm, whose default focus is _Keep playing_.
 3. The right window is **F2**: the build inspector and run-so-far, fed by the UI-side reducers
-   08 §8.1 already specifies. Until F2 ships, both tabs render as C16 shelf entries with their exact
-   labels.
+   08 §8.1 already specifies. Built: both tabs are live (`ui/overlays/pause`); the C16 shelf entries
+   for them are gone.
 4. Hovering a build entry shows a C15 tooltip with its current and next effect text.
 
 ### 5.7 Run results (N12)

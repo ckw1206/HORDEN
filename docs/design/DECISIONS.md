@@ -1598,3 +1598,16 @@
 - **Render only:** no change to `src/sim`, `content/maps` shapes or colliders, or the hash; props allocate nothing per frame (a map change flips `visible`).
 - **Named risks:** placement is still the old square scatter of `PROP_CONFIG`, so a prop can stand inside an obstacle box or outside the arena (as the code-built ones did); the three dead trees are bare trunks (the kit has no dead-tree model); the Ashen set has no cliff pieces (the kit's cliffs are slabs); `.glb` sizes depend on the Blender build (5.3.0); the x64 and GPU frame cost of the added draw calls is unmeasured.
 - **Reversal:** delete `nature-props.ts` (scene and models), its wiring in `create-run-renderer.ts` and `lod.ts`, `public/assets/models/props/` and `tools/models/props/`; the code-built props draw again.
+
+## D-523 — UI v3: open-source icons and the compact Dock HUD
+
+- **Source:** the owner asked for a better UI and HUD in the existing look, with open-source assets reused where possible (2026-11-16). Design: `ui-v3/spec-v3.md`; mockups on the "HORDEN UI v3" design canvas.
+- **Decision:**
+  1. Icons come from two open-source sets, vendored as SVG path data only (no package, no raster): game-icons.net (CC BY 3.0) for every content `iconId`, status kind and gear slot, and the Pixelarticons free set (MIT) for interface glyphs. `tools/icons/build-icon-data.mjs` holds the one id → icon map and regenerates `src/ui/root/kit/icons/icon-data.ts`; the notices sit beside it, and the Settings panel shows the CC BY attribution line.
+  2. An `iconId` with no drawn icon falls back to the UI v2 monogram, so a content gap stays visible. A level-up card with no icon of its own uses its ability's.
+  3. The dock is 56% wide (at least 620px) and two columns: vitals (health head row with the dash pips, the bar, then level and XP) and the slots with the ultimate. Slots draw icons and no names; the name is the slot's accessible name.
+  4. Only the ultimate shows a number while it cools (whole seconds, rounded up). Slots show the sweep only, since interval abilities would flicker a number every heartbeat.
+  5. No external design system is used, by the owner's instruction: the look is the game's own tokens, type and fonts (v2 §3).
+  6. New UI tokens: `--hz-el-fire`, `--hz-el-water`, `--hz-el-lightning`, `--hz-el-shadow` (status icon tiles, only behind an icon), `--hz-essence` (the accent) and `--hz-ink-outline`.
+- **Not decided, owner to rule:** the F7 low-health threshold (needs a new `R-*` value); a hurt flash and a level-reached flash (need an edge the projection does not publish); the icon choices row by row.
+- **Reversal:** delete the icon kit and restore the monogram calls; the dock layout is `hud.tsx` and `hud-css.ts` only. No rulebook number moves.

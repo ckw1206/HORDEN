@@ -3,6 +3,7 @@
  * objective and H11 wave strip (top-left window), H9 boss bar with H10 phase pips and the
  * Enraged tag (top-centre), H12 portal prompt (above the dock), H13 status chips and H14 dash
  * pips (inside the dock). Each hides when its source is absent. Read-only: nothing takes focus.
+ * UI v3 §5.4 adds a map-pin glyph to H4, a skull plate to H9 and a status icon to each H13 chip.
  */
 
 import type { CSSProperties } from "react";
@@ -17,6 +18,7 @@ import {
   useRunUiSelector,
   type RunUiState,
 } from "../store";
+import { GameIcon, Glyph } from "../root/kit";
 import { useHudLocale, useHudStrings } from "./hud-context";
 import {
   buildBossBarView,
@@ -32,6 +34,7 @@ export function RegionNameView({ regionNameKey }: { readonly regionNameKey: stri
   if (name === null) return null;
   return (
     <div className="hz-region-name" data-testid="hud-region-name">
+      <Glyph name="mapPin" size={16} />
       {name}
     </div>
   );
@@ -94,6 +97,9 @@ export function BossBarView({ boss }: { readonly boss: Parameters<typeof buildBo
       data-enraged={view.enraged ? "true" : "false"}
     >
       <div className="hz-boss-head">
+        <span className="hz-boss-plate" aria-hidden="true">
+          <Glyph name="skull" size={16} />
+        </span>
         <span className="hz-label" data-testid="hud-boss-name">
           {view.name ?? strings.boss}
         </span>
@@ -179,6 +185,13 @@ export function StatusChipsView({ chips }: { readonly chips: readonly StatusChip
           data-testid={`hud-status-${chip.kind}`}
           data-stacks={chip.stacks}
         >
+          <span className="hz-status-icon" aria-hidden="true">
+            <GameIcon
+              iconId={`status_${chip.kind}`}
+              name={strings[`status${chip.kind}`]}
+              size={14}
+            />
+          </span>
           {strings[`status${chip.kind}`]}
           {chip.stacks > 1 ? ` ×${chip.stacks}` : null}
         </span>

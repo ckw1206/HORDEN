@@ -318,6 +318,9 @@ export function SettingsPanelView({
           locale={settings.locale}
           testId="settings-later"
         />
+        <p className="hz-settings-credits" data-testid="settings-credits">
+          {strings.iconCredits}
+        </p>
       </div>
     </section>
   );

@@ -14,11 +14,13 @@ import type { UpgradeDefId } from "@/core/ids";
 import { ABILITY_DEFS } from "@/content/abilities";
 import { EVOLUTION_DEFS } from "@/content/evolutions";
 import { UPGRADE_DEFS } from "@/content/upgrades";
-import { pickLocalized, type Locale } from "../../root/kit";
+import { firstDrawnIcon, pickLocalized, type Locale } from "../../root/kit";
 
 /** The ability an upgrade touches, as the compare row shows it. */
 export interface AbilityTrackCopy {
   readonly abilityId: string;
+  /** The ability's content `iconId` (`AbilityDef.iconId`). */
+  readonly iconId: string;
   readonly name: string;
   /** The zh-Hant-TW name, when the record carries one (`11` §4 (11.4.9)). */
   readonly nameZhHant?: string;
@@ -36,6 +38,12 @@ export interface UpgradeCopy {
   readonly nameZhHant?: string;
   readonly descriptionZhHant?: string;
   readonly category: UpgradeCategory;
+  /**
+   * The icon the card draws (UI v3 §4.2): the upgrade's own `iconId` when it has a drawn icon,
+   * else the icon of the ability it grants or levels, else `null` (the card shows the monogram).
+   * Absent on a hand-built record, which reads as `null`.
+   */
+  readonly iconId?: string | null;
   /** The ability this upgrade grants or levels, or `null`. */
   readonly ability: AbilityTrackCopy | null;
   /** The ingredient abilities an evolution consumes (`R-10.12`); empty otherwise. */
@@ -62,6 +70,7 @@ function buildCopy(): ReadonlyMap<string, UpgradeCopy> {
     }
     abilities.set(def.id, {
       abilityId: def.id,
+      iconId: def.iconId,
       name: def.name,
       ...(def.nameZhHant === undefined ? {} : { nameZhHant: def.nameZhHant }),
       effectByLevel,
@@ -101,6 +110,7 @@ function buildCopy(): ReadonlyMap<string, UpgradeCopy> {
       ...(def.nameZhHant === undefined ? {} : { nameZhHant: def.nameZhHant }),
       ...(def.descriptionZhHant === undefined ? {} : { descriptionZhHant: def.descriptionZhHant }),
       category: def.category,
+      iconId: firstDrawnIcon(def.iconId, ability?.iconId),
       ability,
       replaces,
       replacesZhHant,

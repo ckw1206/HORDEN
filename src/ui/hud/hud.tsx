@@ -1,13 +1,15 @@
 /**
- * `ui/hud/hud` — the in-run HUD in the Dock layout (`08` §6.5, UI v2 §5.4). The dock at
- * bottom-centre holds H2 XP, H1 health with shield, H13 status chips, H14 dash pips, H6 ability
- * slots and the H7 ultimate; the top-left window holds H4/H5/H11; the top-right window holds
- * H3 timer, H8 run Essence and the round indicator; top-centre holds the boss bar (H9/H10) with
- * the round banner under it; the portal prompt (H12) floats above the dock, positioned from inside it. Read-only display:
- * no element is focusable (`08` §10.7).
+ * `ui/hud/hud` — the in-run HUD in the compact Dock layout (`08` §6.5, UI v3 §5.4). The dock at
+ * bottom-centre is two columns: the vitals (H1 health with its shield and the H14 dash pips in
+ * one head row, the bar under it, then H2 level and XP) and, past a rule, the H6 ability slots
+ * and the H7 ultimate. H13 status chips sit on the dock's top-left edge and the H12 portal prompt
+ * floats above its centre, both positioned from inside it. The top-left window holds H4/H5/H11;
+ * the top-right window holds H3 timer, H8 run Essence, H8g run gold and the round indicator;
+ * top-centre holds the boss bar (H9/H10) with the round banner under it. Read-only display: no
+ * element is focusable (`08` §10.7).
  */
 
-import { gearStrings } from "../root/kit";
+import { gearStrings, Glyph } from "../root/kit";
 import { useShallow } from "zustand/react/shallow";
 import type { ReactNode } from "react";
 import {
@@ -62,14 +64,22 @@ export function HudBars({
       {slots.topLeft}
       <div className="hz-hud-top-right hz-hud-window">
         <div className="hz-timer" data-testid="hud-timer">
+          <Glyph name="clock" size={20} />
           <span className="hz-label">{strings.time}</span> {view.timerText}
         </div>
-        <div className="hz-essence" data-testid="hud-essence">
-          <span className="hz-label">{strings.essence}</span> {view.essenceText}
-        </div>
-        <div className="hz-gold-run" data-testid="hud-gold">
-          <span className="hz-coin" aria-hidden="true" />
-          <span className="hz-label">{gearStrings(locale).gold}</span> {view.goldText}
+        <div className="hz-hud-chips">
+          <div className="hz-hud-chip hz-essence" data-testid="hud-essence">
+            <span className="hz-chip-glyph" data-kind="essence">
+              <Glyph name="essence" />
+            </span>
+            <span className="hz-label">{strings.essence}</span> {view.essenceText}
+          </div>
+          <div className="hz-hud-chip hz-gold-run" data-testid="hud-gold">
+            <span className="hz-chip-glyph" data-kind="gold">
+              <Glyph name="coins" />
+            </span>
+            <span className="hz-label">{gearStrings(locale).gold}</span> {view.goldText}
+          </div>
         </div>
         {slots.round}
       </div>
@@ -80,28 +90,28 @@ export function HudBars({
       {slots.loot}
       <div className="hz-dock hz-hud-window" data-testid="hud-dock">
         {slots.portal}
-        <div className="hz-xp" data-testid="hud-xp">
-          <span className="hz-level" data-testid="hud-level">
-            <span className="hz-label">{strings.levelShort}</span> {view.levelText}
-          </span>
-          <div
-            className="hz-bar hz-bar-xp"
-            role="progressbar"
-            aria-label={strings.xp}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(view.xpFillPct)}
-            data-maxed={view.xpMaxed ? "true" : "false"}
-          >
-            <div className="hz-bar-fill" style={{ width: `${view.xpFillPct}%` }} />
-          </div>
-          <span className="hz-bar-text" data-testid="hud-xp-text">
-            {view.xpMaxed ? strings.xpMax : view.xpText}
-          </span>
-        </div>
-        <div className="hz-dock-row">
+        {slots.statuses !== undefined ? (
+          <div className="hz-dock-status">{slots.statuses}</div>
+        ) : null}
+        <div className="hz-dock-vitals">
           <div className="hz-health" data-testid="hud-health">
-            <span className="hz-label">{strings.health}</span>
+            <div className="hz-health-head">
+              <span className="hz-heart" aria-hidden="true">
+                <Glyph name="heart" size={18} />
+              </span>
+              <span className="hz-label">{strings.health}</span>
+              <span className="hz-bar-text hz-hp-text" data-testid="hud-hp-text">
+                {view.hpText}
+              </span>
+              {view.shieldText !== null ? (
+                <span className="hz-tag hz-shield-text" data-testid="hud-shield-text">
+                  <Glyph name="shield" size={12} />
+                  {strings.shield} {view.shieldText}
+                </span>
+              ) : null}
+              <span className="hz-health-spacer" />
+              {slots.dash}
+            </div>
             <div
               className="hz-bar hz-bar-health"
               role="progressbar"
@@ -120,19 +130,29 @@ export function HudBars({
                 />
               ) : null}
             </div>
-            <span className="hz-bar-text" data-testid="hud-hp-text">
-              {view.hpText}
-            </span>
-            {view.shieldText !== null ? (
-              <span className="hz-bar-text hz-shield-text" data-testid="hud-shield-text">
-                {strings.shield} {view.shieldText}
-              </span>
-            ) : null}
           </div>
-          {slots.statuses}
-          {slots.dash}
+          <div className="hz-xp" data-testid="hud-xp">
+            <span className="hz-level" data-testid="hud-level">
+              <span className="hz-label">{strings.levelShort}</span> {view.levelText}
+            </span>
+            <div
+              className="hz-bar hz-bar-xp"
+              role="progressbar"
+              aria-label={strings.xp}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(view.xpFillPct)}
+              data-maxed={view.xpMaxed ? "true" : "false"}
+            >
+              <div className="hz-bar-fill" style={{ width: `${view.xpFillPct}%` }} />
+            </div>
+            <span className="hz-bar-text" data-testid="hud-xp-text">
+              {view.xpMaxed ? strings.xpMax : view.xpText}
+            </span>
+          </div>
         </div>
-        <div className="hz-dock-row hz-dock-abilities">
+        <span className="hz-dock-rule" aria-hidden="true" />
+        <div className="hz-dock-abilities">
           {slots.abilities}
           {slots.ultimate}
         </div>

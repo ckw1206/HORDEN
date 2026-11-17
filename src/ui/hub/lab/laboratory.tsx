@@ -10,7 +10,14 @@
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import type { HubPort, ProfileReadModel } from "@/core/contracts";
-import { DEFAULT_LOCALE, Notice, scheduleDismiss, ToastView, type Locale } from "../../root/kit";
+import {
+  DEFAULT_LOCALE,
+  GameIcon,
+  Notice,
+  scheduleDismiss,
+  ToastView,
+  type Locale,
+} from "../../root/kit";
 import { labStrings } from "./lab-strings";
 import { createLabStore } from "./lab-store";
 import {
@@ -81,7 +88,7 @@ export function UpgradeLaboratoryView({
                 data-state={row.state}
               >
                 <span className="hz-slot" aria-hidden="true" data-icon={row.iconId}>
-                  {row.monogram}
+                  <GameIcon iconId={row.iconId} name={row.name} size={32} />
                 </span>
                 <div className="hz-lab-info">
                   <strong className="hz-lab-name" data-testid={`lab-name-${row.id}`}>

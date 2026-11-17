@@ -1,5 +1,9 @@
 # UI/UX v2 — the cozy storybook interface
 
+> **UI v3 polishes this design** (`../ui-v3/`, `DECISIONS.md` D-523): open-source icons replace the
+> monograms and the HUD dock is compacted. v2 stays the reference for everything v3 does not
+> restate.
+
 This folder holds the design for HORDEN's interface layer, version 2: the Start screen with Boot
 inline, a merged **Camp** hub with tabs, the in-run Dock HUD, Level-up, Pause and Results, a
 seventeen-component library (C1–C17) and ten features (F1–F10), one of which is a language menu
@@ -57,7 +61,8 @@ scaled by the UI-scale setting.
   `src/render/models/palette.ts`. The only non-palette colours are the C17 flags.
 - Fonts: Silkscreen, Pixelify Sans, Lora and Cubic 11, self-hosted as OFL files. No npm font
   package and no Google Fonts link (`DECISIONS.md` D-443).
-- No raster assets. Icons resolve through each def's `iconId`; flags are CSS gradients.
+- No raster assets. Icons resolve through each def's `iconId` to inline SVG paths (UI v3 §4);
+  flags are CSS gradients.
 
 ## What shipped where
 
@@ -70,7 +75,9 @@ The final class and file names are recorded in `spec-v2.md` §11. In short:
   `character-select.tsx`) shared with the Collection; the Settings tab is `settings-screen.tsx`
   (was `main-menu.tsx`).
 - The Dock HUD: `src/ui/hud/` (`.hz-dock`, `.hz-hud-window`, `.hz-slot`, `.hz-slot-ult`, `.hz-ult`,
-  `.hz-bar-ghost`, `.hz-status-chip`).
+  `.hz-bar-ghost`, `.hz-status-chip`); its v3 layout adds `.hz-dock-vitals`, `.hz-dock-abilities`
+  and `.hz-slot-art`.
+- The icons: `src/ui/root/kit/icons/` (`GameIcon`, `Glyph`, generated `icon-data.ts`, `NOTICE.md`).
 - Each stylesheet loads once, from its host: the hub shell carries the hub tabs' sheets and
   `WINDOW_CSS`; the run root carries the HUD's and the settings panel's.
 

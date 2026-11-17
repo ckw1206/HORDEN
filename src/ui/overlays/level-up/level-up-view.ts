@@ -43,6 +43,8 @@ export interface LevelUpCardView {
   readonly name: string;
   readonly description: string;
   readonly rarity: Rarity;
+  /** The card's icon (UI v3 §4.2), or `null` for the monogram fallback. */
+  readonly iconId: string | null;
   readonly rarityGlyph: string;
   /** The rarity word in the active locale (`08` §7.2). */
   readonly rarityLabel: string;
@@ -178,6 +180,7 @@ export function buildLevelUpView(
       name: copy?.name ?? candidate.upgradeDefId,
       description: copy?.description ?? "",
       rarity: candidate.rarity,
+      iconId: copy?.iconId ?? null,
       rarityGlyph: RARITY_GLYPHS[candidate.rarity],
       rarityLabel: t[RARITY_KEYS[candidate.rarity]],
       category: copy?.category ?? null,

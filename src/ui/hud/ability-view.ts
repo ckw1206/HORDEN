@@ -2,7 +2,8 @@
  * `ui/hud/ability-view` — the ability bar's view-model (`08` §6.2 H6): one slot per active
  * ability with its name, level and cooldown sweep, and empty sockets up to the slot cap
  * (`R-5.1`). The bar formats projection values and computes no game state (`08` §6.1); the
- * sweep is the display ratio `cooldownLeft / cooldownMax`.
+ * sweep is the display ratio `cooldownLeft / cooldownMax`. Icons resolve through each def's `iconId`
+ * (UI v3 §4.2); the monogram stays as the fallback for an id with no drawn icon.
  */
 
 import type { UiProjection } from "@/core/contracts";
@@ -22,8 +23,10 @@ export interface AbilitySlotView {
   readonly abilityId: string;
   /** Display name, or `""` for an empty socket. */
   readonly name: string;
-  /** The two-letter stand-in for the icon (UI v2 §3.3), or `""` for an empty socket. */
+  /** The two-letter fallback when the ability has no drawn icon (UI v3 §4.2), or `""` for an empty socket. */
   readonly monogram: string;
+  /** The ability's content `iconId`, or `null` for an empty socket or an unknown ability. */
+  readonly iconId: string | null;
   /** The ability's level, or `0` for an empty socket. */
   readonly level: number;
   /** Percentage of the cooldown still to run, `0..100`; `0` when ready. */
@@ -33,6 +36,7 @@ export interface AbilitySlotView {
 interface AbilityNameRecord {
   readonly name: string;
   readonly nameZhHant?: string;
+  readonly iconId: string;
 }
 
 let namesById: ReadonlyMap<string, AbilityNameRecord> | null = null;
@@ -42,20 +46,29 @@ let namesById: ReadonlyMap<string, AbilityNameRecord> | null = null;
  * record exists, so a content gap shows.
  */
 export function abilityName(id: string, locale: Locale = "en-US"): string {
+  const record = abilityRecord(id);
+  return record === undefined ? id : pickLocalized(locale, record.name, record.nameZhHant);
+}
+
+/** The ability's content `iconId` (`AbilityDef.iconId`), or `null` when no record exists. */
+export function abilityIconId(id: string): string | null {
+  return abilityRecord(id)?.iconId ?? null;
+}
+
+function abilityRecord(id: string): AbilityNameRecord | undefined {
   if (namesById === null) {
     const built = new Map<string, AbilityNameRecord>();
     for (const def of ABILITY_DEFS) {
       built.set(
         def.id,
         def.nameZhHant === undefined
-          ? { name: def.name }
-          : { name: def.name, nameZhHant: def.nameZhHant },
+          ? { name: def.name, iconId: def.iconId }
+          : { name: def.name, nameZhHant: def.nameZhHant, iconId: def.iconId },
       );
     }
     namesById = built;
   }
-  const record = namesById.get(id);
-  return record === undefined ? id : pickLocalized(locale, record.name, record.nameZhHant);
+  return namesById.get(id);
 }
 
 /** `left / max` as a percentage clamped to `[0, 100]`; `0` when `max` is not positive. */
@@ -86,13 +99,23 @@ export function buildAbilityBarView(
     }
     slots.push(
       row === undefined
-        ? { index, state: "empty", abilityId: "", name: "", monogram: "", level: 0, cooldownPct: 0 }
+        ? {
+            index,
+            state: "empty",
+            abilityId: "",
+            name: "",
+            monogram: "",
+            iconId: null,
+            level: 0,
+            cooldownPct: 0,
+          }
         : {
             index,
             state: "filled",
             abilityId: row.abilityId,
             name: abilityName(row.abilityId, locale),
             monogram: monogram(abilityName(row.abilityId, locale)),
+            iconId: abilityIconId(row.abilityId),
             level: row.level,
             cooldownPct: cooldownPercent(row.cooldownLeft, row.cooldownMax),
           },
@@ -106,8 +129,15 @@ export interface UltimateView {
   readonly abilityId: string;
   readonly name: string;
   readonly monogram: string;
+  /** The ultimate's content `iconId`, or `null` when the ability has no record. */
+  readonly iconId: string | null;
   /** Percentage of the cooldown still to run, `0..100`; `0` when ready. */
   readonly cooldownPct: number;
+  /**
+   * The cooldown left as whole seconds, rounded up so it never reads `0` while cooling, or
+   * `null` when ready (UI v3 §5.4: only the ultimate shows a number; slots sweep only).
+   */
+  readonly secondsText: string | null;
   /** The projection's own `ready` flag; the UI never derives it from the cooldown. */
   readonly ready: boolean;
 }
@@ -121,7 +151,12 @@ export function buildUltimateView(
     abilityId: ultimate.abilityId,
     name,
     monogram: monogram(name),
+    iconId: abilityIconId(ultimate.abilityId),
     cooldownPct: ultimate.ready ? 0 : cooldownPercent(ultimate.cooldownLeft, ultimate.cooldownMax),
+    secondsText:
+      ultimate.ready || !(ultimate.cooldownLeft > 0)
+        ? null
+        : String(Math.ceil(ultimate.cooldownLeft)),
     ready: ultimate.ready,
   };
 }

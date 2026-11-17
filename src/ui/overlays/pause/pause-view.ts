@@ -23,6 +23,8 @@ import { pauseStrings, type PauseStrings } from "./pause-strings";
 /** One active ability row. */
 export interface PauseActiveRow {
   readonly abilityId: string;
+  /** The ability's icon (UI v3 §4.2), or `null` for the monogram fallback. */
+  readonly iconId: string | null;
   readonly name: string;
   readonly level: number;
   /** "Next Lv n", "Evolves →" or "Max". */
@@ -73,6 +75,7 @@ const CHIP_CATEGORY: Readonly<Record<UpgradeCategory, boolean>> = {
 interface AbilityFacts {
   readonly name: string;
   readonly nameZhHant?: string;
+  readonly iconId: string;
   readonly levelMax: number;
   readonly evolves: boolean;
   readonly effectByLevel: ReadonlyMap<number, string>;
@@ -92,6 +95,7 @@ function factsFor(id: string): AbilityFacts | undefined {
       built.set(def.id, {
         name: def.name,
         ...(def.nameZhHant === undefined ? {} : { nameZhHant: def.nameZhHant }),
+        iconId: def.iconId,
         levelMax: def.levelMax,
         evolves: def.evolutionIngredientOf.length > 0,
         effectByLevel: new Map(def.upgradeTrack.map((e) => [e.level, e.effectText])),
@@ -138,6 +142,7 @@ function activeRow(
     : fill(t.nextLevel, { level: active.level + 1 });
   return {
     abilityId: active.abilityId,
+    iconId: facts?.iconId ?? null,
     name:
       facts === undefined ? active.abilityId : pickLocalized(locale, facts.name, facts.nameZhHant),
     level: active.level,

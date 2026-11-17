@@ -20,6 +20,8 @@ export const PAUSE_CSS = `
 .hz-pause-sub{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}
 .hz-pause-actives,.hz-pause-chips{display:flex;flex-direction:column;gap:var(--hz-space-1);margin:0;padding:0;list-style:none}
 .hz-pause-chips{flex-direction:row;flex-wrap:wrap}
+.hz-pause-icon{flex:none;display:grid;place-items:center;width:40px;height:40px;box-sizing:border-box;color:var(--hz-ink);background:var(--hz-cream);border:2px solid var(--hz-ink)}
+.hz-pause-name{flex:1}
 .hz-pause-active{display:flex;min-height:44px;align-items:center;justify-content:space-between;gap:var(--hz-space-2);padding:var(--hz-space-2);background:var(--hz-sand);border:3px solid var(--hz-ink)}
 .hz-pause-name{font-weight:800}
 .hz-pause-level{font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case)}

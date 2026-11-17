@@ -15,7 +15,7 @@ export const LEVEL_UP_CSS = `
 .hz-level-up .hz-card-head{display:flex;align-items:center;justify-content:space-between;gap:var(--hz-space-2);padding:6px 10px;background:var(--hz-bar);border-bottom:3px solid var(--hz-ink)}
 .hz-level-up .hz-card[data-rarity="Legendary"] .hz-card-head{background:var(--hz-gold)}
 .hz-level-up .hz-card-id{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:var(--hz-space-2);padding:0 var(--hz-space-3)}
-.hz-level-up .hz-card-icon{grid-row:span 2;display:grid;place-items:center;width:40px;height:40px;font-family:var(--hz-font-label);font-size:var(--hz-fs-14);background:var(--hz-sand);border:3px solid var(--hz-ink)}
+.hz-level-up .hz-card-icon{grid-row:span 2;display:grid;place-items:center;width:56px;height:56px;box-sizing:border-box;color:var(--hz-ink);font-family:var(--hz-font-label);font-size:var(--hz-fs-14);background:var(--hz-sand);border:3px solid var(--hz-ink)}
 .hz-level-up .hz-card-name{font-weight:800;font-size:var(--hz-fs-16)}
 .hz-level-up .hz-card-level{font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}
 .hz-level-up .hz-card-effect{margin:0 var(--hz-space-3);padding:var(--hz-space-2);font-size:var(--hz-fs-16);font-weight:700;background:var(--hz-sand);box-shadow:var(--hz-well-inset)}

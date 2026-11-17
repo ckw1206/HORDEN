@@ -93,17 +93,42 @@ describe("H7 ultimate (R-5.15)", () => {
   });
 });
 
-describe("Dock layout (08 §6.5)", () => {
-  it("stacks XP, then health, then the slots and the ultimate inside one bottom-centre window", () => {
+describe("Dock layout (08 §6.5, UI v3 §5.4)", () => {
+  it("puts the vitals (health with dash, then XP) before the slots and the ultimate in one window", () => {
     const html = render({ activeAbilities: [] });
     const at = (id: string) => html.indexOf(`data-testid="${id}"`);
     expect(at("hud-dock")).toBeGreaterThan(-1);
-    expect(at("hud-xp")).toBeGreaterThan(at("hud-dock"));
-    expect(at("hud-health")).toBeGreaterThan(at("hud-xp"));
+    expect(at("hud-health")).toBeGreaterThan(at("hud-dock"));
     expect(at("hud-dash")).toBeGreaterThan(at("hud-health"));
-    expect(at("hud-abilities")).toBeGreaterThan(at("hud-dash"));
+    expect(at("hud-xp")).toBeGreaterThan(at("hud-dash"));
+    expect(at("hud-abilities")).toBeGreaterThan(at("hud-xp"));
     expect(at("hud-ultimate")).toBeGreaterThan(at("hud-abilities"));
-    expect(HUD_CSS).toMatch(/\.hz-dock\{[^}]*bottom:var\(--hz-safe\)[^}]*width:62%/);
+    expect(html.indexOf("hz-dock-vitals")).toBeLessThan(html.indexOf("hz-dock-abilities"));
+    expect(HUD_CSS).toMatch(
+      /\.hz-dock\{[^}]*bottom:var\(--hz-safe\)[^}]*width:56%;min-width:620px[^}]*display:flex/,
+    );
+  });
+
+  it("draws each slot's icon from the def's iconId and names the ability only for assistive tech", () => {
+    const html = render({
+      activeAbilities: [
+        { slotIndex: 0, abilityId: "cinder_bolt", level: 2, cooldownLeft: 0, cooldownMax: 1 },
+      ],
+    });
+    const slot = html.slice(html.indexOf('data-testid="hud-ability-slot-0"'));
+    expect(html).toMatch(/aria-label="[^"]+, Lv 2" data-testid="hud-ability-slot-0"/);
+    expect(slot.slice(0, slot.indexOf("</div>"))).toContain('data-icon="ico_cinder_bolt"');
+    expect(html).not.toContain("hz-slot-name");
+  });
+
+  it("shows the ultimate's whole seconds left while it cools, and its keycap on the slot", () => {
+    const cooling = render({
+      ultimate: ult({ ready: false, cooldownLeft: 17.2, cooldownMax: 60 }),
+    });
+    expect(cooling).toMatch(/data-testid="hud-ultimate-seconds"[^>]*>18</);
+    expect(buildUltimateView(ult()).secondsText).toBeNull();
+    expect(render({ ultimate: ult() })).not.toContain("hud-ultimate-seconds");
+    expect(cooling).toMatch(/class="hz-key hz-slot-key"[^>]*data-testid="hud-ultimate-key"/);
   });
 
   it("places timer, Essence and the round in the top-right window", () => {
@@ -195,8 +220,10 @@ describe("H13 status chips (08 §6.2 note)", () => {
         />,
       ),
     );
-    expect(html).toMatch(/data-testid="hud-status-Burn"[^>]*>Burn ×2</);
-    expect(html).toMatch(/data-testid="hud-status-Slow"[^>]*>Slow</);
+    expect(html).toMatch(
+      /data-testid="hud-status-Burn"[^>]*>.*data-icon="status_Burn".*<\/span>Burn ×2</,
+    );
+    expect(html).toMatch(/data-testid="hud-status-Slow"[^>]*>.*<\/span>Slow</);
     expect(renderToString(<StatusChipsView chips={[]} />)).toBe("");
   });
 });

@@ -20,7 +20,7 @@ import {
 } from "../../store";
 import { contentUpgradeCopy } from "../level-up/upgrade-copy";
 import { fill } from "../overlay-strings";
-import { formatNumber, Notice, type Locale } from "../../root/kit";
+import { formatNumber, GameIcon, Notice, type Locale } from "../../root/kit";
 import {
   createResultsActions,
   handleResultsKey,
@@ -323,7 +323,7 @@ export function ResultsScreenView(props: {
                     {view.recap.map((pick, index) => (
                       <li key={`${pick.mark}-${index}`} title={pick.name}>
                         <span className="hz-results-mark" aria-hidden="true">
-                          {pick.mark}
+                          <GameIcon iconId={pick.iconId} name={pick.name} size={22} />
                         </span>
                         <span className="hz-visually-hidden">{pick.name}</span>
                       </li>

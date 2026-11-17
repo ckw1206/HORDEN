@@ -1,8 +1,9 @@
 /**
- * The Dock HUD in a live run (`08` §6.5, UI v2 §5.4): the dock is one bottom-centre window at
- * 62% of the width inside the safe margin, the top-left and top-right windows sit at the safe
- * margin, nothing overlaps the dock, and the ultimate's keycap reads the binding table
- * (`R-5.15`). At 1024×600 the ability names drop and the keycap stays (UI v2 §3.3). Writes
+ * The compact Dock HUD in a live run (`08` §6.5, UI v3 §5.4): the dock is one bottom-centre
+ * window at 56% of the width (at least 620px) inside the safe margin, vitals on the left and the
+ * slots on the right, the top-left and top-right windows sit at the safe margin, nothing overlaps
+ * the dock, and the ultimate's keycap reads the binding table (`R-5.15`). Slots draw icons, not
+ * names, at every size; at 1024×600 the dock still fits and the keycap stays. Writes
  * `artifacts/ui-v2/hud-dock.png` and `artifacts/ui-v2/hud-dock-1024.png`.
  */
 
@@ -30,7 +31,7 @@ test("@UIv2-hud the Dock layout in a live run, at 1280×720 and 1024×600", asyn
   const dock = page.getByTestId("hud-dock");
   await expect(dock).toBeVisible();
   const d = await box(dock);
-  expect(Math.abs(d.width - 1280 * 0.62), "dock is 62% wide").toBeLessThanOrEqual(2);
+  expect(Math.abs(d.width - 1280 * 0.56), "dock is 56% wide").toBeLessThanOrEqual(2);
   expect(Math.abs(d.x + d.width / 2 - 640), "dock is centred").toBeLessThanOrEqual(2);
   expect(
     Math.abs(720 - (d.y + d.height) - SAFE),
@@ -40,8 +41,8 @@ test("@UIv2-hud the Dock layout in a live run, at 1280×720 and 1024×600", asyn
   const xp = await box(page.getByTestId("hud-xp"));
   const health = await box(page.getByTestId("hud-health"));
   const slots = await box(page.getByTestId("hud-abilities"));
-  expect(xp.y, "XP strip on top").toBeLessThan(health.y);
-  expect(health.y, "slots under health").toBeLessThan(slots.y);
+  expect(health.y, "health above XP").toBeLessThan(xp.y);
+  expect(slots.x, "slots right of the vitals").toBeGreaterThan(health.x + health.width);
   await expect(page.locator("[data-testid^='hud-ability-slot-']")).toHaveCount(4);
   await expect(page.getByTestId("hud-ultimate-key")).toHaveText("R");
 
@@ -56,13 +57,14 @@ test("@UIv2-hud the Dock layout in a live run, at 1280×720 and 1024×600", asyn
   }
   expect(topRight.y + topRight.height, "top-right window clears the dock").toBeLessThan(d.y);
 
-  await expect(page.locator(".hz-slot-name").first()).toBeVisible();
+  await expect(page.locator(".hz-slot-name")).toHaveCount(0);
+  await expect(page.locator("[data-testid='hud-ability-slot-0'] .hz-slot-art")).toBeVisible();
   await page.screenshot({ path: resolve(ARTIFACTS, "hud-dock.png") });
 
   await page.setViewportSize({ width: 1024, height: 600 });
-  await expect(page.locator(".hz-slot-name").first()).toBeHidden();
   await expect(page.getByTestId("hud-ultimate-key")).toBeVisible();
   const small = await box(dock);
   expect(small.y, "dock fits the 1024×600 viewport").toBeGreaterThan(0);
+  expect(small.x, "dock keeps inside the width").toBeGreaterThanOrEqual(0);
   await page.screenshot({ path: resolve(ARTIFACTS, "hud-dock-1024.png") });
 });

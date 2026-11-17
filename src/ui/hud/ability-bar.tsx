@@ -1,13 +1,16 @@
 /**
- * `ui/hud/ability-bar` — the dock's slot row (`08` §6.2 H6, H7; UI v2 C5): one 56px slot per
- * active ability with its monogram, level badge and ink cooldown sweep, dashed empty sockets
- * up to `SLOTS_ACTIVE_MAX` (`R-5.1`), and the 72px ultimate slot whose keycap reads the
- * binding table (`08` §10.2, `R-5.15`). Read-only display: no slot is focusable (`08` §10.7).
+ * `ui/hud/ability-bar` — the dock's slot row (`08` §6.2 H6, H7; UI v3 §5.4): one 56px slot per
+ * active ability with its icon (the monogram when the def has none, UI v3 §4.2), level badge
+ * and ink cooldown sweep, dashed empty sockets up to `SLOTS_ACTIVE_MAX` (`R-5.1`), and the
+ * 72px ultimate slot with its keycap on the corner, read from the binding table (`08` §10.2,
+ * `R-5.15`), and its whole seconds left under it while it cools. The ability's name is the
+ * slot's accessible name, not drawn text. Read-only display: no slot is focusable (`08` §10.7).
  */
 
 import type { CSSProperties } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import { GameIcon } from "../root/kit";
 import { selectActiveAbilities, useRunUiSelector, type RunUiState } from "../store";
 import { useHudLocale, useHudStrings, useUltimateKey } from "./hud-context";
 import {
@@ -49,14 +52,13 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
             data-level={slot.level}
             style={{ "--hz-cooldown": slot.cooldownPct } as CSSProperties}
           >
-            <span className="hz-slot-sweep" aria-hidden="true" />
-            <span className="hz-slot-mono" aria-hidden="true">
-              {slot.monogram}
+            <span className="hz-slot-art" aria-hidden="true">
+              <GameIcon iconId={slot.iconId} name={slot.name} size={36} />
             </span>
+            <span className="hz-slot-sweep" aria-hidden="true" />
             <span className="hz-slot-badge" aria-hidden="true">
               {slot.level}
             </span>
-            <span className="hz-slot-name">{slot.name}</span>
           </div>
         ),
       )}
@@ -73,7 +75,11 @@ export function UltimateSlotView({
   readonly keyLabel: string;
 }) {
   const strings = useHudStrings();
-  const state = view.ready ? strings.ready : strings.cooldown;
+  const state = view.ready
+    ? strings.ready
+    : view.secondsText === null
+      ? strings.cooldown
+      : `${strings.cooldown} ${view.secondsText}`;
   return (
     <div
       className="hz-ult"
@@ -87,15 +93,20 @@ export function UltimateSlotView({
         className="hz-slot hz-slot-ult"
         style={{ "--hz-cooldown": view.cooldownPct } as CSSProperties}
       >
-        <span className="hz-slot-sweep" aria-hidden="true" />
-        <span className="hz-slot-mono" aria-hidden="true">
-          {view.monogram}
+        <span className="hz-slot-art" aria-hidden="true">
+          <GameIcon iconId={view.iconId} name={view.name} size={46} />
         </span>
-      </div>
-      <span className="hz-ult-caption" aria-hidden="true">
-        <kbd className="hz-key" data-testid="hud-ultimate-key">
+        <span className="hz-slot-sweep" aria-hidden="true" />
+        {view.secondsText !== null ? (
+          <span className="hz-slot-seconds" aria-hidden="true" data-testid="hud-ultimate-seconds">
+            {view.secondsText}
+          </span>
+        ) : null}
+        <kbd className="hz-key hz-slot-key" aria-hidden="true" data-testid="hud-ultimate-key">
           {keyLabel}
         </kbd>
+      </div>
+      <span className="hz-ult-caption" aria-hidden="true">
         {view.ready ? <span className="hz-ult-state">{strings.ready}</span> : null}
       </span>
     </div>

@@ -23,6 +23,7 @@ export const SETTINGS_CSS = `
 .hz-v2 .hz-control-row{display:flex;justify-content:space-between;align-items:center;gap:var(--hz-space-2);font:500 var(--hz-fs-14)/1.3 var(--hz-font-body)}
 .hz-v2 .hz-control-row dd{margin:0}
 .hz-v2 .hz-settings .hz-later{margin-top:var(--hz-space-2)}
+.hz-v2 .hz-settings-credits{margin:var(--hz-space-2) 0 0;font-size:var(--hz-fs-13);color:var(--hz-ink-soft)}
 .hz-v2 .hz-settings .hz-later-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(18em,1fr))}
 @media (max-width:720px){.hz-v2 .hz-settings-layout{grid-template-columns:1fr}.hz-v2 .hz-settings-nav{flex-direction:row;flex-wrap:wrap}}
 `;

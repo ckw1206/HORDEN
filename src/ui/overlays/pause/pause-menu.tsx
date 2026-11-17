@@ -21,7 +21,7 @@ import {
   type PauseStep,
 } from "./pause-actions";
 import { PAUSE_CSS } from "./pause-css";
-import { Confirm, Tooltip, type Locale } from "../../root/kit";
+import { Confirm, GameIcon, Tooltip, type Locale } from "../../root/kit";
 import { buildPauseView, type PauseView } from "./pause-view";
 
 /** The two F2 tabs of the right-hand window (UI v2 §5.6). */
@@ -51,6 +51,9 @@ function BuildTab(props: { readonly view: PauseView }) {
                 tabIndex={0}
                 aria-describedby={`hz-pause-tip-${row.abilityId}`}
               >
+                <span className="hz-slot hz-pause-icon" aria-hidden="true">
+                  <GameIcon iconId={row.iconId} name={row.name} size={30} />
+                </span>
                 <span className="hz-pause-name">{row.name}</span>
                 <span className="hz-pause-level">{row.levelLine}</span>
               </span>

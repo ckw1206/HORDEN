@@ -66,11 +66,11 @@ React only mounts the canvas host; `createRunRenderer` builds the scene once, im
 
 ### 2.4 The scene-graph roots
 
-The design has three top-level children under the scene root, which keeps the draw structure legible and the tiers easy to apply. Two are built (`create-run-renderer.ts`); `EffectsRoot` is not.
+The design has three top-level children under the scene root, which keeps the draw structure legible and the tiers easy to apply. All three are built (`create-run-renderer.ts`); the post-processing pass under `EffectsRoot` is not.
 
 1. **`WorldRoot`** — sky, lights, the region's world (`render/world`: floor, walls, platform and obstacle boxes, hazard patches, portal, telegraph decals) and the props. The world is drawn from the region's collider set (`buildColliderSet`) and its hazard AABBs and is rebuilt when the snapshot's `regionIndex` changes; lighting comes from `LIGHT_CONFIG`; props are scattered by a position hash (`PROP_CONFIG`). Draws inside `13` §7.1's draw budget.
 2. **`ActorsRoot`** — the `InstancedMesh` set for dynamic entities (player, enemies, elites, bosses, projectiles, orbs, heal globes). One `InstancedMesh` per mesh-kind (§3), all driven by the instance data bridge (§4).
-3. **`EffectsRoot`** (not built) — VFX particle systems, damage-number sprites, and the post-processing pass (§6, §7).
+3. **`EffectsRoot`** — the damage-number mesh (`render/feedback`, §7), the skill effect sets (`render/effects`, §6.4) and the ground-loot meshes. The post-processing pass (§6) is not built.
 
 The camera rig (`render/scene/camera-rig.ts`) and the shake controller (`render/shake`) sit outside `WorldRoot` (they transform the camera, not the world).
 

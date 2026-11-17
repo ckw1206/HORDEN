@@ -43,6 +43,9 @@ export const SETTINGS_CATALOG = defineCatalog(
     difficultyEasy: "Easy",
     difficultyNormal: "Normal",
     difficultyHard: "Hard",
+    /** UI v3 §4.2: the attribution the icon licences ask for (CC BY 3.0, MIT). */
+    iconCredits:
+      "Icons: game-icons.net by Lorc, Delapouite and contributors (CC BY 3.0); Pixelarticons by Gerrit Halfmann (MIT).",
   },
   {
     heading: "設定",
@@ -75,6 +78,8 @@ export const SETTINGS_CATALOG = defineCatalog(
     difficultyEasy: "簡單",
     difficultyNormal: "普通",
     difficultyHard: "困難",
+    iconCredits:
+      "圖示：game-icons.net，作者 Lorc、Delapouite 與貢獻者（CC BY 3.0）；Pixelarticons，作者 Gerrit Halfmann（MIT）。",
   },
 );
 
