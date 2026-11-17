@@ -8,7 +8,7 @@ an intentional fallback (model standard `23`, `09` §11.9) or needs a ruling. Ev
 
 | Item | Where | Why it stays |
 |---|---|---|
-| Player lanes' procedural recipes (Emberling, Aquafin, Thornback) | `src/render/models/recipes/familiars/*`, `registry.ts` | The drawn lane for a class whose `.glb` failed to load (`09` §11.9). Also the creatures' own model (D-510). The lane is now held at zero size while the class model loads or draws (D-525). |
+| Player lanes' procedural recipes (Emberling, Aquafin, Thornback) | `src/render/models/recipes/familiars/*`, `registry.ts` | The drawn lane for a class whose `.glb` failed to load (`09` §11.9). Also the creatures' own model (D-510). The lane is now held at zero size while the class model loads or draws (D-526). |
 | Boss recipes `guardian-rootbeast`, `finalboss-rootheart` | `recipes/demons/` | Fallback while a boss `.glb` is missing, and for a lane holding two bosses (`23` §8). |
 | Code-built props | `src/render/scene/props.ts` | Fallback for a map with no Nature Kit set, or a set that failed to load (`23` §11). Both shipped maps have a set. Physics session owns this file. |
 | Generic loot silhouettes | `recipes/objects/loot.ts`, `loot-actors` | Every pickup that is not a meshed gear item: common to ultimate gear without a mesh, shards, cores, gold. The rarity beam and ring read their rows. |

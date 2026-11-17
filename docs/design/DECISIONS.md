@@ -1633,6 +1633,8 @@
 
 ## D-525 — Skill casts reach the renderer; the class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
 
+## D-526 — Skill casts reach the renderer; the class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
+
 - **Source:** the owner saw flickering pickups, one walk animation for forward and backward movement, and the old player model at the start of a run (2026-11-16).
 - **Decision:**
   1. The class `.glb` files carry one walk clip (`move`, D-509). A step whose component against the player's facing exceeds 0.4 of the step plays `move` at time scale −1; a forward or sideways step plays it forwards. No new clip is exported, so a true strafe pose is not drawn. The direction is smoothed, so a one-frame wobble does not flip it.
