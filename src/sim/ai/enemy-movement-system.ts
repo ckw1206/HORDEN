@@ -57,7 +57,15 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import { loadRegion } from "@/content/maps";
 import type { Sim } from "../bootstrap";
 import { isActive, slowMagnitude, type HealthRecord, type StatusStore } from "../combat";
-import { enemySolidsFor, probeBlocked, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
+import {
+  enemyMoveBackend,
+  enemySolidsFor,
+  probeBlocked,
+  slideXZ,
+  type Bounds,
+  type RegionGeometry,
+  type SolidSet,
+} from "@/sim/world";
 import type { BehaviourInstance } from "./behaviours/behaviour";
 // The AI record table and its attach/detach lifecycle live in a leaf module so
 // `sim/spawn`'s drain can reach `attachEnemy` without closing an `IR-8` cycle
@@ -131,6 +139,8 @@ export {
 interface EnemyMoveEnv {
   readonly solids: SolidSet;
   readonly bounds: Bounds;
+  /** The region record the solids derive from, handed to an installed move backend. */
+  readonly region: RegionGeometry;
 }
 
 /** The env derived from each immutable region record; it holds no run state. */
@@ -150,7 +160,7 @@ function moveEnvFor(world: Sim["world"]): EnemyMoveEnv | undefined {
   if (region === undefined) return undefined;
   let env = moveEnvByRegion.get(region);
   if (env === undefined) {
-    env = { solids: enemySolidsFor(region), bounds: region.bounds };
+    env = { solids: enemySolidsFor(region), bounds: region.bounds, region };
     moveEnvByRegion.set(region, env);
   }
   return env;
@@ -556,17 +566,33 @@ function applyMovement(
     scratch.slideOut.x = rawX;
     scratch.slideOut.z = rawZ;
   } else {
-    slideXZ(
-      env.solids,
-      env.bounds,
-      selfX,
-      selfZ,
-      rawX,
-      rawZ,
-      record.capsuleRadiusM,
-      record.capsuleHeightM,
-      scratch.slideOut,
-    );
+    const backend = enemyMoveBackend();
+    if (backend !== null) {
+      backend.move(
+        index,
+        env.region,
+        env.bounds,
+        selfX,
+        selfZ,
+        rawX,
+        rawZ,
+        record.capsuleRadiusM,
+        record.capsuleHeightM,
+        scratch.slideOut,
+      );
+    } else {
+      slideXZ(
+        env.solids,
+        env.bounds,
+        selfX,
+        selfZ,
+        rawX,
+        rawZ,
+        record.capsuleRadiusM,
+        record.capsuleHeightM,
+        scratch.slideOut,
+      );
+    }
   }
 
   // **The write must go through the store, not through the row `get()` returned.**

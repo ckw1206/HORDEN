@@ -164,3 +164,19 @@ Result today: 9 pass, 27 `it.fails` (each confirmed, with `.fails` removed, to f
 - `it.fails`, PROJECTILE ×6: a 30 m/s player shot passes through every blocker (tick 6).
 - `it.fails`, DIRECTOR_SPAWN ×3 (Verdant Outer, Verdant Deep, Ashen Foothills; seeds 3, 4, 999): the live director spawns an enemy within its radius of a solid.
 When a fix lands, the matching `.fails` starts failing: drop it.
+
+## 1a. Collision pairs on the engine backend (D-528)
+
+The static world of `sim/physics` answers each pair below behind the enemy-move seam; the stock system is unchanged and is still what a run uses. "Engine" is what the repro suite asserts with the backend installed (`tests/headless/collision-repro.test.ts`, 36 scenarios on each backend; the engine run passes all 36, the custom run has 18 expected failures: SPAWN_MARGIN, SPAWN_CENTRE and PLATFORM in six regions each).
+
+| Pair | Stock system | Engine backend | Evidence |
+|---|---|---|---|
+| Enemy -> obstacles, legal start | slides, OK | slides, OK | LEGAL_START passes on both |
+| Enemy -> obstacle it already overlaps (spawn within a capsule radius, or inside) | walks through (no penetration correction) | pushed out along the contact normal, then slides | SPAWN_MARGIN, SPAWN_CENTRE: engine passes; `physics-static-world.test.ts` starts a capsule inside the largest rock |
+| Enemy -> platforms | never blocks (D-451), y stays 0 | platform sides block (ramps are not colliders) | PLATFORM: engine passes; owner to confirm whether enemies should be blocked (D-528 item 1) |
+| Enemy -> map bounds | clamp after the slide | clamp after the slide, plus four boundary colliders for casts | `physics-static-world.test.ts` (cast stops at the wall) |
+| Projectile -> obstacles and walls | custom sphere probe (D-526) | swept sphere cast per step | PROJECTILE passes on both |
+| Enemy spawn -> solids | the director places on the region's real surface (D-526) | unchanged; a spawn that lands inside is pushed out on its first move | DIRECTOR_SPAWN passes on both |
+| Solid props | obstacles generated from `MAP_PROP_SETS` | the same obstacles as colliders, last in creation order | `physics-static-world.test.ts` (a cast stops at every solid prop) |
+| Player, boss, pickups, LoS | custom | not moved to the engine yet | not covered |
+

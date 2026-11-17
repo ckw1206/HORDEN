@@ -1,7 +1,8 @@
 // R-16.5's physics artifact constraint and 19 §2's pin rule, for the physics engine adopted by
 // DECISIONS.md D-527. Protects: the exact version, the determinism-bearing package name, the wasm
-// bytes (by SHA-256, both the file and the copy inlined in the -compat JS) and that no `src` file
-// imports the engine yet (phase 1 does not wire it into the tick).
+// bytes (by SHA-256, both the file and the copy inlined in the -compat JS), that one `src` file
+// imports the engine, and that nothing outside `sim/physics` imports that module (the tick stays on
+// the custom system until a later migration step moves an entity).
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -57,20 +58,26 @@ describe("physics artifact pin (R-16.5, 19 §2, D-527)", () => {
     expect(sha(inlined)).toBe(WASM_SHA256);
   });
 
-  it("is not imported by any src file in phase 1 (the engine is not in the tick)", () => {
-    const hits: string[] = [];
+  it("is imported by exactly one src file, and the tick does not import sim/physics (D-528)", () => {
+    const engineImports: string[] = [];
+    const physicsImports: string[] = [];
     const walk = (d: string): void => {
       for (const e of readdirSync(d, { withFileTypes: true })) {
-        const p = join(d, e.name);
+        const p = join(d, e.name).split("\\").join("/");
         if (e.isDirectory()) walk(p);
-        else if (
-          /\.(ts|tsx)$/.test(e.name) &&
-          /rapier/i.test(readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""))
-        )
-          hits.push(p);
+        else if (/\.(ts|tsx)$/.test(e.name)) {
+          const text = readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+          if (/@dimforge\//.test(text)) engineImports.push(p);
+          if (!p.startsWith("src/sim/physics/") && /sim\/physics/.test(text))
+            physicsImports.push(p);
+        }
       }
     };
     walk("src");
-    expect(hits).toEqual([]);
+    expect(engineImports).toEqual(["src/sim/physics/engine.ts"]);
+    expect(
+      physicsImports,
+      "no src file outside sim/physics imports it yet (the tick stays custom)",
+    ).toEqual([]);
   });
 });

@@ -63,11 +63,27 @@ module.exports = {
     {
       name: "sim-no-browser-libs",
       severity: "error",
-      comment: "IR-10: sim must stay headless (three/react/zustand/idb/rapier direct).",
+      comment: "IR-10: sim must stay headless (three/react/zustand/idb).",
       from: { path: "^src/sim/" },
       to: {
-        path: "node_modules/(three|@react-three|react|react-dom|zustand|idb|@dimforge/rapier3d-deterministic/)",
+        path: "node_modules/(three|@react-three|react|react-dom|zustand|idb)/",
       },
+    },
+    {
+      // D-527/D-528: the physics engine package is imported by exactly one file, and by no
+      // module outside `sim/physics`. `sim/physics` is reached through its barrel only.
+      name: "engine-package-one-importer",
+      severity: "error",
+      comment: "D-528: only src/sim/physics/engine.ts imports the physics engine package.",
+      from: { path: "^src/", pathNot: "^src/sim/physics/engine\\.ts$" },
+      to: { path: "node_modules/@dimforge/" },
+    },
+    {
+      name: "physics-sim-only",
+      severity: "error",
+      comment: "D-528: render, ui and services never import the sim's physics module.",
+      from: { path: "^src/(render|ui|services)/" },
+      to: { path: "^src/sim/physics/" },
     },
     {
       // IR-10, the services half: the ban is stated for every module outside
@@ -83,7 +99,7 @@ module.exports = {
         "IR-10: services must not import three/react/zustand/rapier-direct (idb only in save).",
       from: { path: "^src/services/" },
       to: {
-        path: "node_modules/(three|@react-three|react|react-dom|zustand|@dimforge/rapier3d-deterministic/)",
+        path: "node_modules/(three|@react-three|react|react-dom|zustand)/",
       },
     },
     {

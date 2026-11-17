@@ -2,9 +2,11 @@
  * Collision repros: a body must never end up on the far side of an authored solid.
  *
  * Every scenario is data (a seed, a region id and positions) and every assertion has one shape:
- * the body's trace never reaches the far side of, or inside, solid X. `driveSim` is the only
- * code that knows the current custom collision system; a different physics backend replaces
- * that one adapter and keeps the scenarios and assertions.
+ * the body's trace never reaches the far side of, or inside, solid X. `driveEnemy` and
+ * `driveProjectile` are the only code that knows the collision system; the file runs every
+ * scenario twice, once on the custom system and once with the engine's static world installed
+ * behind the enemy-move seam (`DECISIONS.md` D-528). The custom run keeps its `it.fails` marks;
+ * the engine run asserts every scenario plainly.
  *
  * `it.fails` marks a scenario that reproduces a bug present today: the test passes while the
  * bug exists and starts failing once it is fixed, at which point drop the `.fails`.
@@ -19,7 +21,7 @@
  * LEGAL_START and DIRECTOR_SPAWN pass today and guard against regressions.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { idx, type EntityHandle } from "@/core/ecs";
 import { makeSim } from "../harness/make-sim";
 import { createFixtureSpec } from "../harness/content-fixture";
@@ -36,6 +38,12 @@ import type {
 } from "@/sim/ai/behaviours/behaviour";
 import { MAP_DEFS, requireRegion } from "@/content/maps";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { setEnemyMoveBackend } from "@/sim/world";
+import { EngineEnemyMoveBackend, initPhysics } from "@/sim/physics";
+
+/** Which collision system the scenarios below run on; set by the backend loop at the end of the file. */
+let engineOn = false;
+const engineBackend = new EngineEnemyMoveBackend();
 
 // --- scenario data --------------------------------------------------------------------------
 
@@ -241,8 +249,31 @@ function driveEnemy(s: WalkScenario): Trace {
   return { positions };
 }
 
+/** The engine adapter for a straight shot: a swept 0.15 m sphere per tick against the static world, stopping at the first hit. */
+function driveProjectileEngine(s: WalkScenario): Trace {
+  const region = requireRegion(s.regionId as Parameters<typeof requireRegion>[0]);
+  const world = engineBackend.worldFor(region, region.bounds);
+  const shotHeight = Math.min(1, obstacleBox(s).maxY / 2);
+  const dx = s.to.x - s.from.x;
+  const dz = s.to.z - s.from.z;
+  const len = Math.sqrt(dx * dx + dz * dz);
+  const stepX = ((dx / len) * s.speedMps) / 60;
+  const stepZ = ((dz / len) * s.speedMps) / 60;
+  const positions: Trace["positions"] = [];
+  let x = s.from.x;
+  let z = s.from.z;
+  for (let t = 1; t <= s.ticks; t += 1) {
+    if (world.castSphere(x, shotHeight, z, x + stepX, z + stepZ, 0.15)) break;
+    x += stepX;
+    z += stepZ;
+    positions.push({ x, y: shotHeight, z });
+  }
+  return { positions };
+}
+
 /** Fire one player projectile from `from` toward `to`; the trace is where it is each tick until it despawns. */
 function driveProjectile(s: WalkScenario): Trace {
+  if (engineOn) return driveProjectileEngine(s);
   const h = simIn(s.seed, s.regionId);
   const sim = h.sim;
   const store = projectileStoreFor(sim.world);
@@ -297,12 +328,20 @@ function firstOnOrPastSolid(
   for (let i = 0; i < trace.positions.length; i += 1) {
     const p = trace.positions[i]!;
     const r = s.inflated === false ? 0 : s.radiusM;
-    const inside =
-      i >= (s.graceTicks ?? 0) &&
+    // The engine's capsule is round: at a box corner it sits inside the square-inflated footprint
+    // without touching the box. Judge the engine run by the true capsule-to-box distance (5 mm
+    // tolerance); the custom sweep is axis-aligned and keeps the square test.
+    const ex = Math.max(box.minX - p.x, 0, p.x - box.maxX);
+    const ez = Math.max(box.minZ - p.z, 0, p.z - box.maxZ);
+    const rr = r - 0.005;
+    const squareInside =
       p.x > box.minX - r + 1e-9 &&
       p.x < box.maxX + r - 1e-9 &&
       p.z > box.minZ - r + 1e-9 &&
       p.z < box.maxZ + r - 1e-9;
+    const inside =
+      i >= (s.graceTicks ?? 0) &&
+      (engineOn && r > 0 && !useFarSide ? ex * ex + ez * ez < rr * rr : squareInside);
     const farSide = alongX
       ? s.to.x > s.from.x
         ? p.x >= box.maxX
@@ -342,117 +381,144 @@ const elevationBox = (s: WalkScenario): Box =>
   regions.find((r) => r.region.id === s.regionId)!.region.elevation.find((p) => p.id === s.solidId)!
     .aabb as Box;
 
-// --- scenarios ------------------------------------------------------------------------------
+const BACKENDS = [
+  { name: "custom", engine: false },
+  { name: "engine", engine: true },
+] as const;
 
-describe("LEGAL_START: an enemy that starts clear of a solid never reaches it (passes today)", () => {
-  for (const { regionId, scenarios } of crossings("3 m clear", 3, (all) => all, 8)) {
-    it(`${regionId}`, () => expectNeverPast(scenarios, driveEnemy, obstacleBox));
-  }
-});
-
-describe("SPAWN_MARGIN: an enemy 0.1 m outside a face (inside its capsule radius) never gets its centre into the solid (fails today)", () => {
-  for (const { regionId, scenarios } of crossings("0.1 m from face", 0.1, (all) => all, 4, {
-    inflated: false,
-    graceTicks: 1,
-  })) {
-    it.fails(`${regionId}`, () => expectNeverPast(scenarios, driveEnemy, obstacleBox));
-  }
-});
-
-describe("SPAWN_CENTRE: an enemy placed inside a solid is out of it within 30 ticks (fails today)", () => {
-  for (const { region } of regions) {
-    const scenarios: WalkScenario[] = blockers(region)
-      .map(({ id, box }) => {
-        const c = { x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2 };
-        return {
-          name: `centre of ${id}`,
-          seed: SEED,
-          regionId: region.id,
-          solidId: id,
-          from: { x: box.minX + 0.5, z: c.z },
-          to: { x: box.maxX + 4, z: c.z },
-          radiusM: RADIUS_M,
-          speedMps: 4,
-          ticks: 500,
-          inflated: false,
-          graceTicks: 30,
-        };
-      })
-      .filter((s) => inBounds(region, s.to));
-    it.fails(`${region.id}`, () => expectNeverPast(scenarios, driveEnemy, obstacleBox));
-  }
-});
-
-describe("PLATFORM: an enemy does not walk through a raised platform at floor height (fails today)", () => {
-  for (const { region } of regions) {
-    const scenarios: WalkScenario[] = region.elevation
-      .filter((p) => !p.isRamp && p.aabb.maxY > MAX_STEP_HEIGHT_M)
-      .map((p) => {
-        const cz = (p.aabb.minZ + p.aabb.maxZ) / 2;
-        return {
-          name: `across ${p.id}`,
-          seed: SEED,
-          regionId: region.id,
-          solidId: p.id,
-          from: { x: p.aabb.minX - 3, z: cz },
-          to: { x: p.aabb.maxX + 3, z: cz },
-          radiusM: 0,
-          speedMps: 4,
-          ticks: 900,
-        };
-      })
-      .filter((s) => inBounds(region, s.from) && inBounds(region, s.to));
-    // below the platform top inside its footprint is "through"; standing on top (y at the top) is allowed
-    it.fails(`${region.id}`, () => expectNeverPast(scenarios, driveEnemy, elevationBox));
-  }
-});
-
-describe("PROJECTILE: a player projectile stops at a blocking obstacle (passes: walls block shots, R-5.11)", () => {
-  for (const { regionId, scenarios } of crossings("shot from 3 m", 3, (all) => all, 30)) {
-    it(`${regionId}`, () => expectNeverPast(scenarios, driveProjectile, obstacleBox, true, true));
-  }
-});
-
-describe("DIRECTOR_SPAWN: no enemy the live director spawns starts within its radius of a solid (passes: the director places on the region's surface)", () => {
-  const SEEDS = [3, 4, 999];
-  for (const { region } of regions) {
-    const solids = blockers(region);
-    it(`${region.id}`, () => {
-      const bad: string[] = [];
-      for (const seed of SEEDS) {
-        const h = simIn(seed, region.id);
-        h.sim.world.progression.playerX = region.playerStart.x;
-        h.sim.world.progression.playerZ = region.playerStart.z;
-        const transform = h.sim.world.stores.byName.get("Transform") as unknown as {
-          positionOf(i: number): Xz | undefined;
-        };
-        const enemy = h.sim.world.stores.byName.get("Enemy") as { slots(): Iterable<number> };
-        const seen = new Set<number>();
-        for (let t = 0; t < 3000; t += 1) {
-          h.step(1);
-          const records = aiRecordsFor(h.sim.world);
-          for (const slot of enemy.slots()) {
-            const p = transform.positionOf(slot);
-            if (p === undefined) continue;
-            const r = records[slot]?.capsuleRadiusM ?? RADIUS_M;
-            const first = !seen.has(slot);
-            seen.add(slot);
-            if (!first) continue; // a reused slot is a new spawn only if absent a tick; first sight is enough here
-            const hit = solids.find(
-              (o) =>
-                p.x > o.box.minX - r &&
-                p.x < o.box.maxX + r &&
-                p.z > o.box.minZ - r &&
-                p.z < o.box.maxZ + r,
-            );
-            if (hit !== undefined)
-              bad.push(
-                `seed ${seed} tick ${t}: slot ${slot} spawned at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) within ${r} m of ${hit.id}`,
-              );
-          }
-        }
+for (const backend of BACKENDS) {
+  describe(`collision repros on the ${backend.name} backend`, () => {
+    beforeAll(async () => {
+      engineOn = backend.engine;
+      if (backend.engine) {
+        await initPhysics();
+        setEnemyMoveBackend(engineBackend);
       }
-      expect(bad, bad.slice(0, 6).join("\n")).toEqual([]);
     });
-  }
-});
+    afterAll(() => {
+      setEnemyMoveBackend(null);
+      engineOn = false;
+    });
+    /** A scenario that reproduces a bug on the custom system today passes plainly on the engine. */
+    const failsToday = (name: string, fn: () => void): void => {
+      if (backend.engine) it(name, fn);
+      else it.fails(name, fn);
+    };
+
+    // --- scenarios ------------------------------------------------------------------------------
+
+    describe("LEGAL_START: an enemy that starts clear of a solid never reaches it (passes today)", () => {
+      for (const { regionId, scenarios } of crossings("3 m clear", 3, (all) => all, 8)) {
+        it(`${regionId}`, () => expectNeverPast(scenarios, driveEnemy, obstacleBox));
+      }
+    });
+
+    describe("SPAWN_MARGIN: an enemy 0.1 m outside a face (inside its capsule radius) never gets its centre into the solid (fails today)", () => {
+      for (const { regionId, scenarios } of crossings("0.1 m from face", 0.1, (all) => all, 4, {
+        inflated: false,
+        graceTicks: 1,
+      })) {
+        failsToday(`${regionId}`, () => expectNeverPast(scenarios, driveEnemy, obstacleBox));
+      }
+    });
+
+    describe("SPAWN_CENTRE: an enemy placed inside a solid is out of it within 30 ticks (fails today)", () => {
+      for (const { region } of regions) {
+        const scenarios: WalkScenario[] = blockers(region)
+          .map(({ id, box }) => {
+            const c = { x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2 };
+            return {
+              name: `centre of ${id}`,
+              seed: SEED,
+              regionId: region.id,
+              solidId: id,
+              from: { x: box.minX + 0.5, z: c.z },
+              to: { x: box.maxX + 4, z: c.z },
+              radiusM: RADIUS_M,
+              speedMps: 4,
+              ticks: 500,
+              inflated: false,
+              graceTicks: 30,
+            };
+          })
+          .filter((s) => inBounds(region, s.to));
+        failsToday(`${region.id}`, () => expectNeverPast(scenarios, driveEnemy, obstacleBox));
+      }
+    });
+
+    describe("PLATFORM: an enemy does not walk through a raised platform at floor height (fails today)", () => {
+      for (const { region } of regions) {
+        const scenarios: WalkScenario[] = region.elevation
+          .filter((p) => !p.isRamp && p.aabb.maxY > MAX_STEP_HEIGHT_M)
+          .map((p) => {
+            const cz = (p.aabb.minZ + p.aabb.maxZ) / 2;
+            return {
+              name: `across ${p.id}`,
+              seed: SEED,
+              regionId: region.id,
+              solidId: p.id,
+              from: { x: p.aabb.minX - 3, z: cz },
+              to: { x: p.aabb.maxX + 3, z: cz },
+              radiusM: 0,
+              speedMps: 4,
+              ticks: 900,
+            };
+          })
+          .filter((s) => inBounds(region, s.from) && inBounds(region, s.to));
+        // below the platform top inside its footprint is "through"; standing on top (y at the top) is allowed
+        failsToday(`${region.id}`, () => expectNeverPast(scenarios, driveEnemy, elevationBox));
+      }
+    });
+
+    describe("PROJECTILE: a player projectile stops at a blocking obstacle (passes: walls block shots, R-5.11)", () => {
+      for (const { regionId, scenarios } of crossings("shot from 3 m", 3, (all) => all, 30)) {
+        it(`${regionId}`, () =>
+          expectNeverPast(scenarios, driveProjectile, obstacleBox, true, true));
+      }
+    });
+
+    describe("DIRECTOR_SPAWN: no enemy the live director spawns starts within its radius of a solid (passes: the director places on the region's surface)", () => {
+      const SEEDS = [3, 4, 999];
+      for (const { region } of regions) {
+        const solids = blockers(region);
+        it(`${region.id}`, () => {
+          const bad: string[] = [];
+          for (const seed of SEEDS) {
+            const h = simIn(seed, region.id);
+            h.sim.world.progression.playerX = region.playerStart.x;
+            h.sim.world.progression.playerZ = region.playerStart.z;
+            const transform = h.sim.world.stores.byName.get("Transform") as unknown as {
+              positionOf(i: number): Xz | undefined;
+            };
+            const enemy = h.sim.world.stores.byName.get("Enemy") as { slots(): Iterable<number> };
+            const seen = new Set<number>();
+            for (let t = 0; t < 3000; t += 1) {
+              h.step(1);
+              const records = aiRecordsFor(h.sim.world);
+              for (const slot of enemy.slots()) {
+                const p = transform.positionOf(slot);
+                if (p === undefined) continue;
+                const r = records[slot]?.capsuleRadiusM ?? RADIUS_M;
+                const first = !seen.has(slot);
+                seen.add(slot);
+                if (!first) continue; // a reused slot is a new spawn only if absent a tick; first sight is enough here
+                const hit = solids.find(
+                  (o) =>
+                    p.x > o.box.minX - r &&
+                    p.x < o.box.maxX + r &&
+                    p.z > o.box.minZ - r &&
+                    p.z < o.box.maxZ + r,
+                );
+                if (hit !== undefined)
+                  bad.push(
+                    `seed ${seed} tick ${t}: slot ${slot} spawned at (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) within ${r} m of ${hit.id}`,
+                  );
+              }
+            }
+          }
+          expect(bad, bad.slice(0, 6).join("\n")).toEqual([]);
+        });
+      }
+    });
+  });
+}

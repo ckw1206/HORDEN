@@ -31,6 +31,9 @@ export { buildSolidSet, rampBlocks, sampleSupportHeight, sweepAxis } from "./swe
 export type { SolidBox, SolidSet, SweepAxis } from "./sweep";
 
 export { enemySolidsFor, solidsFor } from "./solids";
+export type { RegionGeometry } from "./solids";
+export { enemyMoveBackend, setEnemyMoveBackend } from "./move-backend";
+export type { EnemyMoveBackend } from "./move-backend";
 export { probeBlocked, segmentBlocked, slideXZ } from "./slide";
 export type { SlideOut } from "./slide";
 

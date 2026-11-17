@@ -355,3 +355,21 @@ pnpm exec vitest run tests/headless/collision-repro-engine.test.ts
 
 Linux: copy the tree without `node_modules` into a `node:26.13.0-slim` (linux/amd64) container,
 `npm i -g pnpm@10.33.0`, `pnpm install --frozen-lockfile`, run the same commands, then `diff` the hash files.
+
+## 10. Migration phase 2 (World colliders): what landed and what it costs
+
+Landed by `DECISIONS.md` D-528 on `feat/rapier-phase2`: the module `src/sim/physics` (the one importer of the engine package), the enemy-move seam in `sim/world`, the static world built from the region's solids and solid props, the repro suite on both backends, and the platform-safe-math ratchet. No entity uses the engine in a run; every existing hash is unchanged.
+
+Cost, `tools/perf-sim.mjs --engine off|build|slide` on the `13` §10 stress scene (120 s window, 245 to 250 enemies, projectiles at cap), six interleaved rounds on a quiet host (load average about 3, an Apple arm64 laptop, Node 26.13.1; not the target machine, `13` §1.2). `PERF_SIM_BUDGET_MS` is 5.45.
+
+| Mode | Median p50 (ms) | Median p95 (ms) | Worst p95 of 6 (ms) |
+|---|---|---|---|
+| `off` (stock slide) | 0.749 | 0.839 | 0.842 |
+| `build` (init and world build timed outside the tick, stock slide) | 0.753 | 0.842 | 0.848 |
+| `slide` (all enemies resolved in the engine's world, with push-out) | 1.138 | 1.266 | 1.298 |
+
+- Engine slide adds about 0.39 ms at p50 and 0.43 ms at p95, far under the budget.
+- World build, Verdant Outer, 35 colliders (platforms and obstacles including solid props, plus four walls): median 0.14 ms warm, about 26 ms for the first build in a process (cold). Region transitions build one world per region record, once.
+- `initPhysics()`: 15 to 30 ms in Node.
+- Not measured here: the browser load of the 4.4 MB module (spike §4d: about 50 ms in headless Chromium), a build in a run's loading phase, and any hot-path allocation cost (the binding allocates per call; D-528 owner-to-confirm item 4).
+

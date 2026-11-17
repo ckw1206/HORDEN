@@ -4,6 +4,8 @@
 //   node tools/perf-sim.mjs --write-tape    regenerate tests/fixtures/replays/stress.bin and stress.json
 //   node tools/perf-sim.mjs --out <file>    write the timing JSON somewhere else
 //   node tools/perf-sim.mjs --ticks <n>     measured ticks (default: the 120 s window)
+//   node tools/perf-sim.mjs --engine build  also time the engine's wasm init and the region's static-world build
+//   node tools/perf-sim.mjs --engine slide  as `build`, and move enemies through the engine's world during the run
 //
 // The timing is real time on whatever machine runs it, not the target class (`13` §12.1): the
 // output says so, names the host, and carries no pass/fail. Only `sim/step` is timed; the load
@@ -21,12 +23,13 @@ const SCENE = "/tests/fixtures/replays/stress.scene.ts";
 const DEFAULT_OUT = resolve(REPO, "artifacts/perf/P3-sim-timing.json");
 
 function parseArgs(argv) {
-  const out = { writeTape: false, out: DEFAULT_OUT, ticks: null };
+  const out = { writeTape: false, out: DEFAULT_OUT, ticks: null, engine: "off" };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--write-tape") out.writeTape = true;
     else if (a === "--out") out.out = resolve(String(argv[++i]));
     else if (a === "--ticks") out.ticks = Number(argv[++i]);
+    else if (a === "--engine") out.engine = String(argv[++i]);
     else throw new Error(`perf-sim: unknown argument ${a}`);
   }
   return out;
@@ -108,6 +111,33 @@ async function main() {
     const sc = scene.buildStressScene(scene.STRESS_LOAD_ON);
     const windowTicks = args.ticks ?? scene.STRESS_WINDOW_TICKS;
 
+    // Engine cost outside the tick: the wasm init and the region's static-world build (D-528).
+    let engineCost = null;
+    if (args.engine !== "off") {
+      const physics = await server.ssrLoadModule("/src/sim/physics/index.ts");
+      const world = await server.ssrLoadModule("/src/sim/world/index.ts");
+      const maps = await server.ssrLoadModule("/src/content/maps/index.ts");
+      const region = maps.requireRegion(sc.sim.world.stage.regionId);
+      const t0 = process.hrtime.bigint();
+      await physics.initPhysics();
+      const initMs = Number(process.hrtime.bigint() - t0) / 1e6;
+      const backend = new physics.EngineEnemyMoveBackend();
+      const builds = [];
+      for (let i = 0; i < 9; i += 1) {
+        const b0 = process.hrtime.bigint();
+        const w = new physics.StaticWorld(world.solidsFor(region), region.bounds);
+        builds.push(Number(process.hrtime.bigint() - b0) / 1e6);
+        if (i === 0) engineCost = { regionId: region.id, colliders: w.colliderCount };
+        w.dispose();
+      }
+      builds.sort((x, y) => x - y);
+      engineCost = { ...engineCost, initMs, firstBuildMs: undefined, buildMsMedian: builds[4], buildMsMax: builds[8], builds: builds.map((v) => Math.round(v * 1000) / 1000) };
+      if (args.engine === "slide") {
+        backend.worldFor(region, region.bounds);
+        world.setEnemyMoveBackend(backend);
+      } else if (args.engine !== "build") throw new Error(`perf-sim: unknown --engine ${args.engine}`);
+    }
+
     for (let i = 0; i < scene.STRESS_WARMUP_TICKS; i += 1) scene.stepStress(sc, tape);
 
     const samples = new Float64Array(windowTicks);
@@ -140,6 +170,7 @@ async function main() {
 
     const result = {
       label: "host-measured (arm64 server), not target",
+      engine: { mode: args.engine, cost: engineCost },
       rows: {
         A5: {
           what: "sim time per tick (stepSimulation only)",
