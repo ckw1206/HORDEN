@@ -475,7 +475,8 @@ test.describe("[P1] first playable, production build", () => {
     await page.getByTestId("results-restart").click();
     await expect(page.getByTestId("results-screen")).toHaveCount(0);
     await expect(page.locator("canvas")).toHaveCount(1);
-    await expect.poll(async () => (await hud(page)).hp).toBe("100 / 100");
+    // Full health is current = max; the max is the class's (`R-20.2`), so it is not a constant.
+    await expect.poll(async () => (await hud(page)).hp).toMatch(/^(\d+) \/ \1$/);
     await expect.poll(async () => (await hud(page)).timer, { timeout: 10_000 }).toMatch(/00:0\d$/);
     assertNoErrors(diagnostics);
   });
