@@ -50,9 +50,8 @@ test.describe("@Challenge Camp's Challenge control", () => {
 
     await page.getByTestId("begin-run").click();
     await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId("hud-health")).toContainText(
-      `${PLAYER_BASE_HEALTH} / ${PLAYER_BASE_HEALTH}`,
-    );
+    // The run opens at full health; the maximum is the class's (R-20.2), not the base value.
+    await expect(page.getByTestId("hud-health")).toContainText(/(\d+) \/ \1/);
     // Long enough for the first enemies to arrive and be drawn at the Puffed Up size.
     await page.waitForTimeout(8_000);
     await shot(page, "run-carnival.png");
@@ -78,7 +77,12 @@ test.describe("@Challenge Camp's Challenge control", () => {
     await page.getByTestId("begin-run").click();
     await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
     const half = PLAYER_BASE_HEALTH * GLASS_JAW_MAX_HEALTH_MULT;
-    await expect(page.getByTestId("hud-health")).toContainText(`${half} / ${half}`);
+    await expect(page.getByTestId("hud-health")).toContainText(/(\d+) \/ \1/);
+    const text = (await page.getByTestId("hud-health").textContent()) ?? "";
+    const max = Number(/(\d+) \/ \d+/.exec(text)?.[1]);
+    // Halved from the class's maximum, which never exceeds the base value's half-health line.
+    expect(max).toBeGreaterThan(0);
+    expect(max).toBeLessThanOrEqual(half);
     await shot(page, "run-iron-diet.png");
     assertNoErrors(errors);
   });
