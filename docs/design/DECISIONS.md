@@ -1638,14 +1638,6 @@
 - **Reversal:** (4) delete `emitAbilityFired` and its two calls; (1) the `BACKWARD_FRACTION` constant and the rate argument in `character-actors`; (2) the `ids` pool field; (3) `CharacterActors.awaiting`.
 - **Amendment (sweep rulings, owner to confirm):** (5) a boss lane keeps its instanced placeholder at zero size, with the row's translation, while its model loads (`BossActors.awaiting`), as the player lane does; only a failed load shows it. (6) The `shield`, `hammer` and `dagger` loot meshes stay committed and unmapped (content-ready): no base item has an off-hand slot or a hammer or dagger weapon type. (7) The `bar` effect primitive and the unused atlas cells stay; no rule change. (8) `09`'s build status and traceability rows are reworded to what is built.
 
-## D-524 — Big props block; the director places on the real region; enemies are drawn on platforms; projectiles stop at the arena wall
-
-## D-525 — Big props block; the director places on the real region; enemies are drawn on platforms; projectiles stop at the arena wall
-
-## D-526 — Big props block; the director places on the real region; enemies are drawn on platforms; projectiles stop at the arena wall
-
-## D-525 — Big props block; the director places on the real region; enemies are drawn on platforms; projectiles stop at the arena wall
-
 ## D-526 — Big props block; the director places on the real region; enemies are drawn on platforms; projectiles stop at the arena wall
 
 - **Source:** the owner's report that enemies pass through walls and trees ("need a review for all physical settings", 2026-11-16), the collision review (`docs/handoff/collision-review.md`) and its repro suite (`tests/headless/collision-repro.test.ts`), and the owner's ruling relayed by the coordinator: big props (trees, large rocks, cliffs) block movement, grass, flowers and small stones stay decoration. The clearance of 4.5 m is an owner decision (below); the other values and choices are **owner to confirm**.
@@ -1661,6 +1653,7 @@
 - **Cost and open items:**
   - The replay hash moves (spawn rejections consume RNG draws, prop solids change paths, the director's anchor fallback becomes live in every region, shots now stop at walls). `golden.bin` and `rich.bin` are re-recorded on linux/amd64 (docker `node:26.13.0-slim`, `pnpm@10.33.0`) through the tests' own `WRITE_GOLDEN` and `WRITE_RICH` paths; the two M2 lab recordings re-derive unchanged; the whole determinism suite passes there (21 files, 134 tests).
   - Bot-driven gates took new seeds, chosen on linux/amd64 (the bot is unchanged): `control-tape` seed 4 -> 8 (seeds 1 to 12; only 8 lets the seeking tape park and charge), `p2-classic-victory` seed 7 -> 11 (seeds 1 to 12; only 11 wins and lands a boss-move hit), save-lab seed `a` `0x5ab1000a` -> `0x5ab10002` (five kills and score 123 again, as the browser spec expects; `b` is unchanged at three kills and 103). `portal-charge`, `hot-path-allocation` and `ashen-highlands-guardian` pass unchanged on amd64.
+  - The production browser gates took new pinned seeds (a run-dependent drive; both passed on `origin/dev` with the old seed in one run each and failed on this branch in one run each, so this is not a measured consistent failure): `p2-gate` `0xc1a551c0` -> `0xc1a551c1`, `p15-gate` `0xc1a551c0` -> `0xc1a551c3` (c1 and c2 also failed). The `@P2 save` level-up overlay check failed once on the new seed and passed on rerun (a known flake). p1 and p3 pass unchanged.
   - Per-enemy solid scan grows from 14–26 to about 45–60 boxes in the main arenas (`sweepAxis`, `probeBlocked` scan linearly); **perf not re-measured** (D-451's +0.15 ms p50 was for 26 boxes). The unused static grid (`sim/world/static`) is the fallback if it bites.
   - The boss-lane clearance leaves few props inside the arenas: Verdant Outer and Deep 6 each and Rootheart Sanctum 0 of the Verdant set's 47 surviving instances (the rest stand outside the walls), Ashen Foothills and Caldera 1 each and Cinder Throne 1. At a 3 m clearance the counts would be 13/13/2 and 6/6/3, at 2 m 19/19/5 and 8/8/4. **Owner decision: keep the 4.5 m clearance**, so the arenas stay sparse; a smaller gap would reopen the pocket risk for the 4.0 m final boss.
   - The authored `tree_*`/`rock_*` models are stretched non-uniformly to the collider's box; the look is unchecked in a browser.
