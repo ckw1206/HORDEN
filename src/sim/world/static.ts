@@ -302,3 +302,65 @@ function insertAscendingIndex(out: StaticCandidateBuffer, index: number): void {
   out.indices[at] = index;
   out.length += 1;
 }
+
+const segmentCandidates: StaticCandidateBuffer = { indices: [], length: 0 };
+const segmentBox = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+
+/**
+ * Whether the segment `(ax, ay, az)` to `(bx, by, bz)`, swept by a sphere of `radiusM`, enters a
+ * volume that blocks projectiles (`R-5.11`, `07` §5.5). Broad phase is the static grid over the
+ * segment's box; narrow phase is a slab test against each candidate grown by the radius, so a
+ * step longer than a wall's thickness cannot pass through it. Arithmetic is `+ - * /` and
+ * comparisons; candidates come back in ascending record order; nothing is allocated.
+ */
+export function segmentHitsProjectileBlocker(
+  set: StaticSet,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  radiusM: number,
+): boolean {
+  segmentBox.minX = (ax < bx ? ax : bx) - radiusM;
+  segmentBox.maxX = (ax < bx ? bx : ax) + radiusM;
+  segmentBox.minZ = (az < bz ? az : bz) - radiusM;
+  segmentBox.maxZ = (az < bz ? bz : az) + radiusM;
+  queryStatic(set, segmentBox, segmentCandidates, "blocksProjectiles");
+  const d = [bx - ax, by - ay, bz - az] as const;
+  for (let i = 0; i < segmentCandidates.length; i += 1) {
+    const v = set.volumes[segmentCandidates.indices[i]!]!;
+    let tEnter = 0;
+    let tExit = 1;
+    const lo = [v.minX - radiusM, v.minY - radiusM, v.minZ - radiusM] as const;
+    const hi = [v.maxX + radiusM, v.maxY + radiusM, v.maxZ + radiusM] as const;
+    const from = [ax, ay, az] as const;
+    let hit = true;
+    for (let axis = 0; axis < 3; axis += 1) {
+      const delta = d[axis]!;
+      if (delta === 0) {
+        if (from[axis]! < lo[axis]! || from[axis]! > hi[axis]!) {
+          hit = false;
+          break;
+        }
+        continue;
+      }
+      let t0 = (lo[axis]! - from[axis]!) / delta;
+      let t1 = (hi[axis]! - from[axis]!) / delta;
+      if (t0 > t1) {
+        const swap = t0;
+        t0 = t1;
+        t1 = swap;
+      }
+      if (t0 > tEnter) tEnter = t0;
+      if (t1 < tExit) tExit = t1;
+      if (tEnter > tExit) {
+        hit = false;
+        break;
+      }
+    }
+    if (hit) return true;
+  }
+  return false;
+}

@@ -30,13 +30,10 @@
  * `resolveUnitHits` iterate nothing, `applyDamage` would never be called, and
  * **a projectile would pass through every enemy, including the final boss**.
  *
- * `worldHit` is **`false`**, and that is honest: no static
- * `LAYER_WORLD` AABB store exists in the tree (measured: `world.stores.byName`
- * holds `Health`, `Projectile`, `StatusEffects`, `Summon`, `Boss`, `Enemy`,
- * `Player`, `Transform`, `Target` — no obstacle geometry). A projectile therefore
- * does not yet collide with terrain; supplying that is the world module's task
- * (`07` §4/§5), and inventing geometry here would be fake functionality
- * (`AGENTS.md` §5).
+ * **World hits (`R-5.11`, `07` §5.5).** A projectile despawns when its sphere probe, swept over
+ * the tick's move, enters an obstacle that blocks projectiles (the region's static grid, built
+ * once per region record, prop colliders included) or when it leaves the arena bounds.
+ * `worldHit` itself stays `false`: the world test is `worldBlocks`.
  *
  * **Hot-path discipline (`AGENTS.md` §4).** The body reuses one caller-owned
  * `CandidateBuffer` and one `ProbeUnit` list — both refilled in place per
@@ -46,6 +43,7 @@
 
 import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
 import { loadRegion } from "@/content/maps";
+import { StaticSet, segmentHitsProjectileBlocker } from "../world";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { World } from "../bootstrap";
 import type { Sim } from "../bootstrap";
@@ -134,6 +132,33 @@ export const ProjectileSystem: SystemDef = {
  * index**, and `resolveUnitHits` relies on that order for its ascending hit-set
  * insertion. Nothing here reorders or sorts for a gameplay result.
  */
+const staticByRegion = new WeakMap<object, StaticSet>();
+
+/** The step's world test for the loaded region, or `undefined` with no authored region. */
+function worldBlocksOf(
+  stage: { readonly regionId?: string } | undefined,
+): ProjectileStepContext["worldBlocks"] {
+  if (stage?.regionId === undefined) return undefined;
+  const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
+  if (region === undefined) return undefined;
+  let set = staticByRegion.get(region);
+  if (set === undefined) {
+    set = new StaticSet(
+      region.bounds,
+      region.wallHeightM,
+      region.obstacles.map((o) => ({
+        ...o.aabb,
+        blocksLineOfSight: o.blocksLineOfSight,
+        blocksProjectiles: o.blocksProjectiles,
+      })),
+    );
+    staticByRegion.set(region, set);
+  }
+  const built = set;
+  return (ax, ay, az, bx, by, bz, r) =>
+    segmentHitsProjectileBlocker(built, ax, ay, az, bx, by, bz, r);
+}
+
 function arenaBoundsOf(
   stage: { readonly regionId?: string } | undefined,
 ): ProjectileStepContext["arenaBounds"] {
@@ -149,9 +174,8 @@ function stepContext(sim: Sim): ProjectileStepContext {
     // value rather than a per-tick one. The array is stable, so the step reads it
     // with no further allocation (`AGENTS.md` §4).
     unitsInProbe: probeUnits,
-    // Only the arena boundary stops a projectile here; obstacle hits are not resolved in this step
-    // (`R-5.11`, `R-2.4`).
     worldHit: false,
+    worldBlocks: worldBlocksOf(sim.world.stage as { readonly regionId?: string } | undefined),
     arenaBounds: arenaBoundsOf(sim.world.stage as { readonly regionId?: string } | undefined),
     bounceTarget: (projectile) => nearestUnhitEnemy(sim, projectile),
     ownerCentre: (projectile) => ownerCentreOf(sim, projectile),
@@ -219,14 +243,6 @@ const probeBuffer = createCandidateBuffer();
  * or invulnerable entity from the grid — its collider is disabled — so a corpse in
  * its death window cannot be hit a second time, and it is not re-checked here.
  *
- * **What this cannot supply, stated rather than faked.** `worldHit` stays `false`:
- * the static `LAYER_WORLD` AABB set is owned by the world module (`07` §4/§5) and
- * no such store exists in the tree (measured: `world.stores.byName` holds
- * `Health`, `Projectile`, `StatusEffects`, `Summon`, `Boss`, `Enemy`, `Player`,
- * `Transform`, `Target` — no obstacle geometry). A projectile therefore does not
- * yet collide with terrain. Supplying that is the world module's task, not
- * something this resolver may invent without fabricating geometry (`AGENTS.md`
- * §5).
  */
 function fillProbeUnits(sim: Sim, projectile: Projectile): void {
   probeUnits.length = 0;

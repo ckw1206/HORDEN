@@ -298,6 +298,21 @@ export interface ProjectileStepContext {
         readonly maxZ: number;
       }
     | undefined;
+  /**
+   * Whether the sphere probe swept from `(ax, ay, az)` to `(bx, by, bz)` this tick enters a
+   * volume that blocks projectiles (`R-5.11`). Absent in a world with no authored region.
+   */
+  readonly worldBlocks?:
+    | ((
+        ax: number,
+        ay: number,
+        az: number,
+        bx: number,
+        by: number,
+        bz: number,
+        radiusM: number,
+      ) => boolean)
+    | undefined;
   /** Queue one damage instance against a unit hit (`R-6`). */
   readonly applyDamage: (projectile: Projectile, target: EntityHandle) => void;
   /**
@@ -338,6 +353,9 @@ export function stepProjectile(
   if (caught !== null) return caught;
 
   // (2) Integrate.
+  const fromX = projectile.position.x;
+  const fromY = projectile.position.y;
+  const fromZ = projectile.position.z;
   if (projectile.ballistic) {
     projectile.velocity.y += GRAVITY_MPSS * DT_S;
   }
@@ -348,6 +366,20 @@ export function stepProjectile(
   // (3) Resolve collision (R-5.11). World hit despawns; unit hit damages once,
   //     decrements pierce and despawns when it goes negative.
   if (ctx.worldHit) return "world";
+  if (
+    ctx.worldBlocks !== undefined &&
+    ctx.worldBlocks(
+      fromX,
+      fromY,
+      fromZ,
+      projectile.position.x,
+      projectile.position.y,
+      projectile.position.z,
+      projectile.probeRadius,
+    )
+  ) {
+    return "world";
+  }
   const arena = ctx.arenaBounds;
   if (
     arena !== undefined &&

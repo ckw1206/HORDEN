@@ -42,6 +42,7 @@ export {
   StaticSet,
   createStaticCandidateBuffer,
   queryStatic,
+  segmentHitsProjectileBlocker,
   staticCellIndex,
 } from "./static";
 export type {

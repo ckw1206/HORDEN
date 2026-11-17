@@ -1,5 +1,5 @@
 /**
- * `07` §4.4, `06` §4.4, D-451, D-524: every region stays traversable with its prop colliders.
+ * `07` §4.4, `06` §4.4, D-451, D-525: every region stays traversable with its prop colliders.
  * A chaser starting at each spawn anchor reaches the player start through the real
  * `EnemyAISystem`; a boss walks from each anchor to the player start through the real boss
  * movement. A blocking prop that walled an anchor off, or a pocket round the start, fails here.
@@ -125,11 +125,7 @@ describe("a boss walks from every spawn anchor to the player start (R-12.14)", (
       const region = requireRegion(id);
       const env: BossMoveEnv = { solids: solidsFor(region), bounds: region.bounds };
       for (const def of BOSS_DEFS) {
-        // BOSS_POCKET (open, reported in D-524): once a prop deflects its path, the final boss
-        // from the north-east anchor of Verdant Deep ends in the pocket between `rock_deep_08` and
-        // `root_wall_deep_e1` and never leaves it (feeler steering, D-504). Drop `.fails` when fixed.
-        const knownOpen = id === "region_verdant_deep" && def.id === "finalboss_rootheart";
-        (knownOpen ? it.fails : it)(`${id}: ${def.id}`, () => {
+        it(`${id}: ${def.id}`, () => {
           const stuck: string[] = [];
           for (const a of region.spawnAnchors) {
             const pos = { x: a.x, z: a.z };

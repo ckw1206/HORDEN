@@ -21,7 +21,9 @@ function frame(seq: number): InputFrame {
 }
 const TAPE = { at: frame };
 
-const FIGHT_TICKS = 900;
+// The Guardian walks round the region's prop colliders to reach the player at the centre, so the
+// first swipe lands later than on the bare arena; the window spans the walk and several moves.
+const FIGHT_TICKS = 1500;
 
 function fight(seed: number): {
   hashes: bigint[];

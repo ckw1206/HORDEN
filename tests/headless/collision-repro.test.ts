@@ -14,8 +14,8 @@
  *     obstacles); fixed, so it is a plain test now.
  *   - PLATFORM                    : an enemy crosses a raised platform at y = 0 (`enemySolidsFor`
  *     drops platforms and no enemy y is written).
- *   - PROJECTILE                  : a projectile passes through an obstacle (`worldHit` is
- *     hard-coded false in `sim/systems/projectile-system.ts`).
+ *   - PROJECTILE                  : was a bug (`worldHit` was hard-coded false); fixed, a plain
+ *     test now.
  * LEGAL_START and DIRECTOR_SPAWN pass today and guard against regressions.
  */
 
@@ -246,6 +246,8 @@ function driveProjectile(s: WalkScenario): Trace {
   const h = simIn(s.seed, s.regionId);
   const sim = h.sim;
   const store = projectileStoreFor(sim.world);
+  // fired at chest height, or at half the solid's height when it is lower (a low rock is shot over)
+  const shotHeight = Math.min(1, obstacleBox(s).maxY / 2);
   const dx = s.to.x - s.from.x;
   const dz = s.to.z - s.from.z;
   const len = Math.sqrt(dx * dx + dz * dz);
@@ -255,7 +257,7 @@ function driveProjectile(s: WalkScenario): Trace {
     ownerHandle: owner,
     ownerFaction: "player",
     behaviorKind: "straight",
-    position: { x: s.from.x, y: 1, z: s.from.z },
+    position: { x: s.from.x, y: shotHeight, z: s.from.z },
     velocity: { x: (dx / len) * s.speedMps, y: 0, z: (dz / len) * s.speedMps },
     lifetimeTicks: s.ticks,
     pierceRemaining: 0,
@@ -405,11 +407,9 @@ describe("PLATFORM: an enemy does not walk through a raised platform at floor he
   }
 });
 
-describe("PROJECTILE: a player projectile stops at a blocking obstacle (fails today)", () => {
+describe("PROJECTILE: a player projectile stops at a blocking obstacle (passes: walls block shots, R-5.11)", () => {
   for (const { regionId, scenarios } of crossings("shot from 3 m", 3, (all) => all, 30)) {
-    it.fails(`${regionId}`, () =>
-      expectNeverPast(scenarios, driveProjectile, obstacleBox, true, true),
-    );
+    it(`${regionId}`, () => expectNeverPast(scenarios, driveProjectile, obstacleBox, true, true));
   }
 });
 

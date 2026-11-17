@@ -1,5 +1,5 @@
 /**
- * `07` §5.6, `DECISIONS.md` D-524: the big nature props are colliders, generated from the same
+ * `07` §5.6, `DECISIONS.md` D-525: the big nature props are colliders, generated from the same
  * hash placement `render` draws. Each test names the rule it protects and would fail if the
  * generator were deleted or its filter loosened.
  */
@@ -13,6 +13,7 @@ import {
   PROP_CLEAR_RADIUS_M,
   PROP_OBSTACLE_ID_PREFIX,
   PROP_POINT_CLEAR_M,
+  PROP_PROP_CLEAR_M,
   PROP_SPREAD_M,
   PROP_WALL_CLEAR_M,
   placeProp,
@@ -86,7 +87,7 @@ describe("the generated obstacles", () => {
           expect(o.aabb.maxY - o.aabb.minY, o.id).toBeGreaterThan(MAX_STEP_HEIGHT_M);
         }
       }
-      expect(total, "the generator produced colliders").toBeGreaterThan(10);
+      expect(total, "the generator produced colliders").toBeGreaterThanOrEqual(3);
     });
 
     it(`${map.id}: every prop collider lies inside its region's bounds`, () => {
@@ -161,12 +162,30 @@ describe("the generated obstacles", () => {
       }
     });
 
+    it(`${map.id}: two surviving props are at least a boss lane apart`, () => {
+      const kept = solidPropInstances(map);
+      for (let i = 0; i < kept.length; i += 1) {
+        for (let j = i + 1; j < kept.length; j += 1) {
+          const a = kept[i]!;
+          const b = kept[j]!;
+          const gap = Math.max(
+            Math.abs(a.x - b.x) - a.halfM - b.halfM,
+            Math.abs(a.z - b.z) - a.halfM - b.halfM,
+          );
+          expect(
+            gap,
+            `${a.kindId}#${a.instance} vs ${b.kindId}#${b.instance}`,
+          ).toBeGreaterThanOrEqual(PROP_PROP_CLEAR_M);
+        }
+      }
+    });
+
     it(`${map.id}: the filter does drop props (it is not vacuous), and a survivor is one object for every region`, () => {
       const set = MAP_PROP_SETS[map.id]!;
       const all = set.kinds.reduce((n, k) => n + (k.solid === undefined ? 0 : k.count), 0);
       const kept = solidPropInstances(map);
       expect(kept.length).toBeLessThan(all);
-      expect(kept.length).toBeGreaterThan(all / 2);
+      expect(kept.length).toBeGreaterThan(all / 4);
       expect(solidPropInstances(map)).toBe(kept);
     });
   }

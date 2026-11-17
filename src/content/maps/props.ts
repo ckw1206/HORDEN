@@ -1,6 +1,6 @@
 /**
  * `content/maps/props` — the scattered nature props of each map and the colliders of the big
- * ones (`07` §5.6, `23` §11, `R-27.8`, `DECISIONS.md` D-524). L1.
+ * ones (`07` §5.6, `23` §11, `R-27.8`, `DECISIONS.md` D-525). L1.
  *
  * **One placement, two readers.** A prop's position is a pure function of `(kind index, instance
  * index)` ({@link placeProp}, drawing only from `core/math`'s `hash01`). `render` draws a mesh at
@@ -14,7 +14,7 @@
  * **Placement is region-independent, so the filter is per map.** A prop is dropped when its
  * footprint, grown by {@link PROP_AUTHORED_CLEAR_M}, touches an authored obstacle, platform, ramp
  * or hazard of **any** region of the map, comes within {@link PROP_WALL_CLEAR_M} of any region's
- * arena wall, or lies within {@link PROP_POINT_CLEAR_M} of any
+ * arena wall, comes within {@link PROP_PROP_CLEAR_M} of an earlier surviving prop, or lies within {@link PROP_POINT_CLEAR_M} of any
  * region's player start, spawn anchor or portal anchor. A prop that survives is therefore the
  * same in every region of the map, which lets `render` build one mesh set per map. A region then
  * takes the survivors whose footprint lies wholly inside its `bounds` as obstacles
@@ -35,25 +35,34 @@ export const PROP_SPREAD_M = 110;
 export const PROP_CLEAR_RADIUS_M = 6;
 
 /**
- * The gap kept between a blocking prop's footprint and any authored solid or hazard, metres:
- * wider than the largest enemy capsule's diameter (`R-11.2`, 0.55 m radius), so a prop never
- * pinches a lane shut. Owner to confirm (`DECISIONS.md` D-524).
+ * The gap kept between a blocking prop's footprint and any authored solid or hazard, metres: the
+ * largest boss's capsule diameter (`R-12`, radius 2.0 m) plus half a metre, so no pocket narrower
+ * than a boss can form between a prop and an authored solid (`R-27.8`). Owner to confirm
+ * (`DECISIONS.md` D-525).
  */
-export const PROP_AUTHORED_CLEAR_M = 1.5;
+export const PROP_AUTHORED_CLEAR_M = 4.5;
 
 /**
  * The gap kept between a blocking prop's footprint and a player start, spawn anchor or portal
- * anchor, metres. Owner to confirm (`DECISIONS.md` D-524).
+ * anchor, metres. Owner to confirm (`DECISIONS.md` D-525).
  */
 export const PROP_POINT_CLEAR_M = 4;
 
 /**
- * The gap kept between a blocking prop's footprint and the arena wall of any region, metres:
- * wider than twice the largest capsule radius a mover may have, because the arena clamp
- * (`R-2.4`) runs after the solid sweep and would otherwise push a mover into a prop standing
- * within a radius of the wall. Owner to confirm (`DECISIONS.md` D-524).
+ * The gap kept between a blocking prop's footprint and the arena wall of any region, metres: the
+ * same boss lane as {@link PROP_AUTHORED_CLEAR_M}, and more than twice the largest capsule radius
+ * of any mover, because the arena clamp (`R-2.4`) runs after the solid sweep and would otherwise
+ * push a mover into a prop standing within a radius of the wall (`R-27.8`). Owner to confirm
+ * (`DECISIONS.md` D-525).
  */
-export const PROP_WALL_CLEAR_M = 2;
+export const PROP_WALL_CLEAR_M = 4.5;
+
+/**
+ * The gap kept between two blocking props' footprints, metres: a boss lane, so a cluster of props
+ * cannot make a pocket narrower than a boss (`R-27.8`). A later instance in `(kind, instance)`
+ * order yields to an earlier survivor. Owner to confirm (`DECISIONS.md` D-525).
+ */
+export const PROP_PROP_CLEAR_M = 4.5;
 
 /** Prefix of a generated obstacle id; `render` skips these when it draws the authored boxes. */
 export const PROP_OBSTACLE_ID_PREFIX = "prop_";
@@ -292,6 +301,14 @@ export function solidPropInstances(map: MapDef): readonly SolidProp[] {
         );
         const halfM = kind.solid.halfM * at.scale;
         if (blockedByAuthored(regions, at.x, at.z, halfM)) continue;
+        let crowded = false;
+        for (let j = 0; j < out.length && !crowded; j += 1) {
+          const other = out[j]!;
+          crowded =
+            Math.abs(at.x - other.x) < halfM + other.halfM + PROP_PROP_CLEAR_M &&
+            Math.abs(at.z - other.z) < halfM + other.halfM + PROP_PROP_CLEAR_M;
+        }
+        if (crowded) continue;
         out.push({
           kindId: kind.id,
           kindIndex: k,
