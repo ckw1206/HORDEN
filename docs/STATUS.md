@@ -33,6 +33,7 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   | Render bugs: skill casts reach the renderer (`AbilityFired`), backward walk, loot phase, no old model at run start, boss placeholder hidden, HUD shine slash, bolt tinted by skill | `65ff237`, `edb05bd`, `61692a0` | D-525 |
   | Collision: spawns on the real region, big props block (4.5 m boss lane), shots stop at walls and props (R-5.11), enemies drawn on platforms; gate seeds re-picked, golden re-recorded on amd64 | `e22c9a0` | D-526 |
   | Rapier adopted, migration phase 1: `@dimforge/rapier3d-deterministic-compat` 0.21.0 pinned with its wasm SHA (R-16.5), cross-platform hash gate `pnpm run test:physics-hash`; engine not yet in `src` or the tick | `1fe757f` | D-527 |
+  | Rapier phase 2: `src/sim/physics` static world (region solids, solid props, arena walls) behind the enemy-move seam, uninstalled in runs; repro suite passes 36/36 on the engine backend; R-16.6 platform-safe set with a ratchet over ten files | `c90aa63` | D-528 |
 
 - Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
   licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Quaternius Universal
@@ -83,6 +84,7 @@ Taken as the smallest reversible option while the owner was away; each is record
 - D-525: the `AbilityFired` emit, backward walk by reversing `move`, the bolt tint.
 - D-526: solid big props and the 4.5 m clearance (owner ruled), shots blocked by walls (owner ruled), R-27.8 amended, and the new seeds: control-tape 8, p2-classic-victory 11, p2-gate 0xc1a551c1, p15-gate 0xc1a551c3. The browser seed evidence is one run each.
 - D-527: Rapier adopted (owner ruled); `-compat` package with the wasm inlined, the amd64 gate run emulated in docker (native amd64 and browser hash runs unverified), the hot-path vector wrapper deferred to phase 3, and `sin`/`cos`/`atan2` to be kept out of every value fed to the engine from phase 2.
+- D-528: the engine backend stays uninstalled until phase 3; ramps are not colliders; the seam passes the region record; the ten-file `sin`/`cos`/`atan2` ratchet.
 - The design values D-460–D-476 from the earlier design pass.
 
 ## Open
@@ -94,8 +96,8 @@ Taken as the smallest reversible option while the owner was away; each is record
   earlier did not reproduce.
 - **Mipmap bleed.** The Kenney atlas cells have no padding, so neighbouring cells can bleed at
   heavy minification (cosmetic).
-- **Physics engine migration (D-527).** Phase 1 (pin and prove) is on `dev`. Phases 2–6 of
-  `docs/design/research/physics-engine-spike.md` §7 (world colliders, enemies and bosses, player,
+- **Physics engine migration (D-527).** Phases 1 (pin and prove) and 2 (static world behind the seam) are on `dev`. Phases 3–6 of
+  `docs/design/research/physics-engine-spike.md` §7 (enemies and bosses, player,
   projectiles and pickups, retire the custom path) are not started; D-90's custom collision still
   runs the game.
 - **Open collision repros** (`it.fails` in `tests/headless/collision-repro.test.ts`): enemies
