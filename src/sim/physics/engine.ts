@@ -3,9 +3,10 @@
  * D-527, D-528; R-16.5's physics artifact constraint). Everything else in `sim/physics` reaches the
  * engine through `RAPIER` here, so the import is one grep and one dependency-cruiser rule.
  *
- * The wasm loads asynchronously and never on a tick: a caller awaits {@link initPhysics} before it
- * builds a world (the app before a run starts, a headless test in its setup). Building a world
- * before then throws, naming the missing call.
+ * The wasm loads asynchronously and never on a tick: a caller awaits `initPhysics` (the barrel's
+ * wrapper around {@link initEngine}, which also installs the enemy mover) before it builds a world
+ * (the app before a run starts, a headless test in its setup). Building a world before then
+ * throws, naming the missing call.
  */
 
 import RAPIER from "@dimforge/rapier3d-deterministic-compat";
@@ -16,7 +17,7 @@ let ready: Promise<void> | null = null;
 let initialised = false;
 
 /** Load and compile the engine's wasm once. Safe to call again: later calls share the first load. */
-export function initPhysics(): Promise<void> {
+export function initEngine(): Promise<void> {
   if (ready === null) {
     ready = RAPIER.init().then(() => {
       initialised = true;
@@ -25,7 +26,7 @@ export function initPhysics(): Promise<void> {
   return ready;
 }
 
-/** Whether {@link initPhysics} has resolved. */
+/** Whether {@link initEngine} has resolved. */
 export function physicsReady(): boolean {
   return initialised;
 }

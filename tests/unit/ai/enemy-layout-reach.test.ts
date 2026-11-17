@@ -37,7 +37,6 @@ const SPEED = def.stats.moveSpeed;
 const CHASE_TICKS = 1800;
 /** How close the chaser must end to the player, metres. */
 const REACH_M = 1.0;
-const EPS_HAIR = 1e-9;
 
 const spawnCtx: BehaviourSpawnCtx = {
   def: {} as BehaviourSpawnCtx["def"],
@@ -175,13 +174,11 @@ function drive(c: Case): { end: { x: number; z: number }; inside: string[] } {
     if (at === undefined) throw new Error("the enemy lost its transform row");
     end = { x: at.x, z: at.z };
     for (const b of boxes) {
-      if (
-        inside.length < 4 &&
-        end.x > b.minX - RADIUS + EPS_HAIR &&
-        end.x < b.maxX + RADIUS - EPS_HAIR &&
-        end.z > b.minZ - RADIUS + EPS_HAIR &&
-        end.z < b.maxZ + RADIUS - EPS_HAIR
-      ) {
+      // The capsule is round: at a box corner its centre sits inside the square-inflated footprint
+      // without touching the box, so the test is the true capsule-to-box distance (5 mm tolerance).
+      const ex = Math.max(b.minX - end.x, 0, end.x - b.maxX);
+      const ez = Math.max(b.minZ - end.z, 0, end.z - b.maxZ);
+      if (inside.length < 4 && ex * ex + ez * ez < (RADIUS - 0.005) * (RADIUS - 0.005)) {
         inside.push(`tick ${t}: (${end.x.toFixed(2)}, ${end.z.toFixed(2)})`);
       }
     }
@@ -207,39 +204,47 @@ describe("enemies reach the player across the authored layouts (07 §4.4, D-451)
   }
 });
 
-describe("a boss walks into the root ring's clearing from every spawn anchor (R-12.14 (5))", () => {
-  const deep = requireRegion("region_verdant_deep" as VerdantRegionId);
-  const env: BossMoveEnv = { solids: solidsFor(deep), bounds: deep.bounds };
-  for (const def of BOSS_DEFS) {
-    it(`${def.id} reaches playerStart`, () => {
-      const stuck: string[] = [];
-      for (const a of deep.spawnAnchors) {
-        const pos = { x: a.x, z: a.z };
-        const view: BossTransformView = {
-          xzOf: (_i, out) => {
-            out.x = pos.x;
-            out.z = pos.z;
-            return true;
-          },
-          moveTo: (_i, nx, nz) => {
-            pos.x = nx;
-            pos.z = nz;
-          },
-          setFacing: () => {},
-        };
-        const fsm = createBossFsmState(def, 1000);
-        fsm.state = "ACTIVE";
-        const reach = stopDistanceFor(def, 1);
-        const target = deep.playerStart;
-        for (let t = 0; t < 6000; t += 1) {
-          if (Math.hypot(target.x - pos.x, target.z - pos.z) <= reach + 1e-6) break;
-          stepBossMovement(view, 1, def, fsm, target.x, target.z, 1, env);
+describe.each([
+  ["on the stock sweep", false],
+  ["on the engine's feelers and slide (D-529)", true],
+])(
+  "a boss walks into the root ring's clearing from every spawn anchor (R-12.14 (5)) %s",
+  (_name, engine) => {
+    const deep = requireRegion("region_verdant_deep" as VerdantRegionId);
+    const env: BossMoveEnv = engine
+      ? { solids: solidsFor(deep), bounds: deep.bounds, region: deep }
+      : { solids: solidsFor(deep), bounds: deep.bounds };
+    for (const def of BOSS_DEFS) {
+      it(`${def.id} reaches playerStart`, () => {
+        const stuck: string[] = [];
+        for (const a of deep.spawnAnchors) {
+          const pos = { x: a.x, z: a.z };
+          const view: BossTransformView = {
+            xzOf: (_i, out) => {
+              out.x = pos.x;
+              out.z = pos.z;
+              return true;
+            },
+            moveTo: (_i, nx, nz) => {
+              pos.x = nx;
+              pos.z = nz;
+            },
+            setFacing: () => {},
+          };
+          const fsm = createBossFsmState(def, 1000);
+          fsm.state = "ACTIVE";
+          const reach = stopDistanceFor(def, 1);
+          const target = deep.playerStart;
+          for (let t = 0; t < 6000; t += 1) {
+            if (Math.hypot(target.x - pos.x, target.z - pos.z) <= reach + 1e-6) break;
+            stepBossMovement(view, 1, def, fsm, target.x, target.z, 1, env);
+          }
+          const d = Math.hypot(target.x - pos.x, target.z - pos.z);
+          if (d > reach + 0.5)
+            stuck.push(`from (${a.x}, ${a.z}) stuck at (${pos.x.toFixed(1)}, ${pos.z.toFixed(1)})`);
         }
-        const d = Math.hypot(target.x - pos.x, target.z - pos.z);
-        if (d > reach + 0.5)
-          stuck.push(`from (${a.x}, ${a.z}) stuck at (${pos.x.toFixed(1)}, ${pos.z.toFixed(1)})`);
-      }
-      expect(stuck).toEqual([]);
-    });
-  }
-});
+        expect(stuck).toEqual([]);
+      });
+    }
+  },
+);

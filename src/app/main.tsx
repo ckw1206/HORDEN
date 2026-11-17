@@ -56,7 +56,7 @@ if (rootElement !== null) {
     // now rather than after the dev graph has loaded.
     if (location.search === "") game = mount(rootElement);
     void import("./dev").then(
-      ({
+      async ({
         mountDevOverlay,
         mountFeelHarness,
         mountSaveLab,
@@ -81,6 +81,9 @@ if (rootElement !== null) {
           if (game === null) game = mount(rootElement);
           return;
         }
+        // A lab owns its own sim and builds it through the same movers a run uses, so the
+        // engine loads before the lab mounts (`DECISIONS.md` D-529).
+        await (await import("@/sim/physics")).initPhysics();
         // A lab owns its own sim, so the game does not start beside it. A lab page is the
         // M0 shell — one blank WebGL2 canvas — with the lab mounted over it.
         document.documentElement.setAttribute("data-lab", "");

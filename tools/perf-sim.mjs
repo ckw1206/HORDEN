@@ -4,8 +4,8 @@
 //   node tools/perf-sim.mjs --write-tape    regenerate tests/fixtures/replays/stress.bin and stress.json
 //   node tools/perf-sim.mjs --out <file>    write the timing JSON somewhere else
 //   node tools/perf-sim.mjs --ticks <n>     measured ticks (default: the 120 s window)
-//   node tools/perf-sim.mjs --engine build  also time the engine's wasm init and the region's static-world build
-//   node tools/perf-sim.mjs --engine slide  as `build`, and move enemies through the engine's world during the run
+//   node tools/perf-sim.mjs --engine stock  run on the stock slide (default: the engine mover, installed by initPhysics)
+//   node tools/perf-sim.mjs --meter         count enemy landings inside a blocking box and moves that began outside and ended inside
 //
 // The timing is real time on whatever machine runs it, not the target class (`13` §12.1): the
 // output says so, names the host, and carries no pass/fail. Only `sim/step` is timed; the load
@@ -23,13 +23,14 @@ const SCENE = "/tests/fixtures/replays/stress.scene.ts";
 const DEFAULT_OUT = resolve(REPO, "artifacts/perf/P3-sim-timing.json");
 
 function parseArgs(argv) {
-  const out = { writeTape: false, out: DEFAULT_OUT, ticks: null, engine: "off" };
+  const out = { writeTape: false, out: DEFAULT_OUT, ticks: null, engine: "engine", meter: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--write-tape") out.writeTape = true;
     else if (a === "--out") out.out = resolve(String(argv[++i]));
     else if (a === "--ticks") out.ticks = Number(argv[++i]);
     else if (a === "--engine") out.engine = String(argv[++i]);
+    else if (a === "--meter") out.meter = true;
     else throw new Error(`perf-sim: unknown argument ${a}`);
   }
   return out;
@@ -111,9 +112,12 @@ async function main() {
     const sc = scene.buildStressScene(scene.STRESS_LOAD_ON);
     const windowTicks = args.ticks ?? scene.STRESS_WINDOW_TICKS;
 
-    // Engine cost outside the tick: the wasm init and the region's static-world build (D-528).
+    // The engine mover is installed behind the enemy-move seam by `initPhysics` (D-529). Its wasm
+    // init and the region's static-world build are timed outside the tick. `--engine stock` removes
+    // the mover afterwards, so the same code runs on the stock slide for comparison.
     let engineCost = null;
-    if (args.engine !== "off") {
+    let meter = null;
+    {
       const physics = await server.ssrLoadModule("/src/sim/physics/index.ts");
       const world = await server.ssrLoadModule("/src/sim/world/index.ts");
       const maps = await server.ssrLoadModule("/src/content/maps/index.ts");
@@ -121,21 +125,40 @@ async function main() {
       const t0 = process.hrtime.bigint();
       await physics.initPhysics();
       const initMs = Number(process.hrtime.bigint() - t0) / 1e6;
-      const backend = new physics.EngineEnemyMoveBackend();
       const builds = [];
       for (let i = 0; i < 9; i += 1) {
         const b0 = process.hrtime.bigint();
-        const w = new physics.StaticWorld(world.solidsFor(region), region.bounds);
+        const w = new physics.StaticWorld(world.solidsFor(region), region.bounds, region.elevation.length);
         builds.push(Number(process.hrtime.bigint() - b0) / 1e6);
-        if (i === 0) engineCost = { regionId: region.id, colliders: w.colliderCount };
         w.dispose();
       }
       builds.sort((x, y) => x - y);
-      engineCost = { ...engineCost, initMs, firstBuildMs: undefined, buildMsMedian: builds[4], buildMsMax: builds[8], builds: builds.map((v) => Math.round(v * 1000) / 1000) };
-      if (args.engine === "slide") {
-        backend.worldFor(region, region.bounds);
-        world.setEnemyMoveBackend(backend);
-      } else if (args.engine !== "build") throw new Error(`perf-sim: unknown --engine ${args.engine}`);
+      engineCost = { regionId: region.id, initMs, buildMsMedian: builds[4], buildMsMax: builds[8] };
+      if (args.engine === "stock") world.setEnemyMoveBackend(null);
+      else if (args.engine !== "engine") throw new Error(`perf-sim: unknown --engine ${args.engine}`);
+      if (args.meter) {
+        // Counts enemy landings inside a blocking box (a tall obstacle or solid prop): every move,
+        // whichever mover runs, and the moves that began outside every box and ended inside one.
+        const inner = world.enemyMoveBackend();
+        const boxes = world.enemySolidsFor(region).boxes.filter((b) => !b.isRamp && b.maxY > 0.4);
+        const inside = (x, z) => boxes.some((b) => Math.min(x - b.minX, b.maxX - x) > 0.05 && Math.min(z - b.minZ, b.maxZ - z) > 0.05);
+        meter = { moves: 0, landingsInside: 0, entriesFromOutside: 0 };
+        const stock = (idx, reg, bounds, fx, fz, tx, tz, r, h, out) =>
+          world.slideXZ(world.enemySolidsFor(reg), bounds, fx, fz, tx, tz, r, h, out);
+        world.setEnemyMoveBackend({
+          move(idx, reg, bounds, fx, fz, tx, tz, r, h, out) {
+            const was = inside(fx, fz);
+            if (inner === null) stock(idx, reg, bounds, fx, fz, tx, tz, r, h, out);
+            else inner.move(idx, reg, bounds, fx, fz, tx, tz, r, h, out);
+            meter.moves += 1;
+            const now = inside(out.x, out.z);
+            if (now) meter.landingsInside += 1;
+            if (!was && now) meter.entriesFromOutside += 1;
+          },
+          moveBoss: (...a) => inner?.moveBoss(...a),
+          bossFeelerBlocked: (...a) => inner?.bossFeelerBlocked(...a),
+        });
+      }
     }
 
     for (let i = 0; i < scene.STRESS_WARMUP_TICKS; i += 1) scene.stepStress(sc, tape);
@@ -170,7 +193,7 @@ async function main() {
 
     const result = {
       label: "host-measured (arm64 server), not target",
-      engine: { mode: args.engine, cost: engineCost },
+      engine: { mode: args.engine, cost: engineCost, meter },
       rows: {
         A5: {
           what: "sim time per tick (stepSimulation only)",

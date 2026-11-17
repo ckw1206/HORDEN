@@ -48,7 +48,6 @@ const RATCHET: Readonly<Record<string, readonly string[]>> = {
   "src/sim/loot/sources.ts": ["cos", "sin"],
   "src/sim/player/kinematics/controller.ts": ["cos", "sin"],
   "src/sim/round/effects/hazard-rain.ts": ["cos", "sin"],
-  "src/sim/spawn/placement.ts": ["cos", "sin"],
 };
 
 describe("platform-safe math for engine inputs (R-16.6, D-528)", () => {
@@ -82,7 +81,7 @@ describe("platform-safe math for engine inputs (R-16.6, D-528)", () => {
   });
 
   it("the detector sees a banned call and ignores prose (the control)", () => {
-    expect(bannedIn("src/sim/spawn/placement.ts")).toEqual(["cos", "sin"]);
+    expect(bannedIn("src/sim/combat/projectiles.ts")).toEqual(["atan2", "sin"]);
     expect(bannedIn("src/sim/physics/static-world.ts")).toEqual([]);
   });
 });

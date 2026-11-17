@@ -4,7 +4,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { MAP_DEFS, requireRegion, solidPropInstances } from "@/content/maps";
 import { slideXZ, solidsFor, type SolidBox } from "@/sim/world";
-import { StaticWorld, initPhysics } from "@/sim/physics";
+import { SEES_BOSS, SEES_ENEMY, StaticWorld, initPhysics } from "@/sim/physics";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 
 type RegionId = Parameters<typeof requireRegion>[0];
 const regions = MAP_DEFS.flatMap((m) =>
@@ -13,7 +14,10 @@ const regions = MAP_DEFS.flatMap((m) =>
 
 function worldOf(id: string): { world: StaticWorld; region: ReturnType<typeof requireRegion> } {
   const region = requireRegion(id as RegionId);
-  return { world: new StaticWorld(solidsFor(region), region.bounds), region };
+  return {
+    world: new StaticWorld(solidsFor(region), region.bounds, region.elevation.length),
+    region,
+  };
 }
 
 const area = (b: SolidBox): number => (b.maxX - b.minX) * (b.maxZ - b.minZ);
@@ -27,14 +31,21 @@ describe("sim/physics static world (D-528)", () => {
     vi.resetModules();
     const fresh = await import("@/sim/physics");
     const region = requireRegion("region_verdant_outer" as RegionId);
-    expect(() => new fresh.StaticWorld(solidsFor(region), region.bounds)).toThrow(/initPhysics/);
+    expect(
+      () => new fresh.StaticWorld(solidsFor(region), region.bounds, region.elevation.length),
+    ).toThrow(/initPhysics/);
   });
 
   for (const { region } of regions) {
-    it(`${region.id}: one collider per platform and obstacle (ramps excluded) plus four walls`, () => {
+    it(`${region.id}: one collider per platform and taller-than-a-step obstacle (ramps excluded) plus four walls`, () => {
       const solids = solidsFor(region);
-      const expected = solids.boxes.filter((b) => !b.isRamp).length + 4;
-      const world = new StaticWorld(solids, region.bounds);
+      const expected =
+        solids.boxes.filter(
+          (b, i) =>
+            !b.isRamp &&
+            (i < region.elevation.length || b.maxY - solids.floorY > MAX_STEP_HEIGHT_M),
+        ).length + 4;
+      const world = new StaticWorld(solids, region.bounds, region.elevation.length);
       expect(world.colliderCount).toBe(expected);
       // every obstacle the region lists, generated solid props included, is a collider
       expect(solids.boxes.length).toBe(region.elevation.length + region.obstacles.length);
@@ -79,42 +90,142 @@ describe("sim/physics static world (D-528)", () => {
     world.dispose();
   });
 
-  describe("a capsule that starts inside a collider", () => {
-    const { region } = { region: requireRegion("region_verdant_outer" as RegionId) };
-    const solids = solidsFor(region);
-    const rock = solids.boxes
-      .filter((b) => !b.isRamp && b.maxY > 1)
-      .sort((a, b) => area(b) - area(a))[0]!;
-    const cx = (rock.minX + rock.maxX) / 2;
-    const cz = (rock.minZ + rock.maxZ) / 2;
-    const depth = (x: number, z: number): number =>
-      Math.max(0, Math.min(x - rock.minX, rock.maxX - x, z - rock.minZ, rock.maxZ - z));
-    const cases: readonly [string, number, number, number][] = [
-      ["0.5 m inside, walking out", rock.minX + 0.5, -1, 0],
-      ["0.5 m inside, walking deeper", rock.minX + 0.5, 1, 0],
-      ["at the centre, walking", cx, 1, 0],
-      ["at the centre, standing still", cx, 0, 0],
+  describe("a capsule that starts inside a blocker leaves it (every blocker kind, every region)", () => {
+    const out = { x: 0, z: 0 };
+    const depthIn = (b: SolidBox, x: number, z: number): number =>
+      Math.max(0, Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z));
+    const starts: readonly [string, (b: SolidBox) => [number, number]][] = [
+      ["0.5 m inside a face", (b) => [b.minX + 0.5, (b.minZ + b.maxZ) / 2]],
+      ["at the centre", (b) => [(b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2]],
     ];
-    for (const [label, startX, dirX, dirZ] of cases) {
-      it(`the engine resolves it (${label})`, () => {
-        const world = new StaticWorld(solids, region.bounds);
-        const out = { x: 0, z: 0 };
-        let x = startX;
-        let z = cz;
-        for (let t = 0; t < 300; t += 1) {
-          world.slide(region.bounds, x, z, x + (dirX * 3) / 60, z + (dirZ * 3) / 60, 0.4, 1.7, out);
-          x = out.x;
-          z = out.z;
-        }
-        expect(depth(x, z), `ended ${depth(x, z)} m inside`).toBe(0);
-        world.dispose();
+    const moves: readonly [string, number][] = [
+      ["standing still", 0],
+      ["walking toward +x", 1],
+      ["walking toward -x", -1],
+    ];
+    for (const { region } of regions) {
+      const solids = solidsFor(region);
+      // authored obstacles and solid props are `STATIC` (an enemy sees them); platforms are
+      // `PLATFORM` (a boss sees them); a step-height box is walked over and is no blocker
+      const kinds: { kind: string; sees: number; boxes: SolidBox[] }[] = [
+        { kind: "obstacle", sees: SEES_ENEMY, boxes: [] },
+        { kind: "solid prop", sees: SEES_ENEMY, boxes: [] },
+        { kind: "platform", sees: SEES_BOSS, boxes: [] },
+      ];
+      solids.boxes.forEach((b, i) => {
+        if (b.isRamp || b.maxY <= MAX_STEP_HEIGHT_M) return;
+        if (i < region.elevation.length) kinds[2]!.boxes.push(b);
+        else if (region.obstacles[i - region.elevation.length]!.id.startsWith("prop_"))
+          kinds[1]!.boxes.push(b);
+        else kinds[0]!.boxes.push(b);
       });
+      for (const { kind, sees, boxes } of kinds) {
+        if (boxes.length === 0) continue;
+        it(`${region.id}: ${kind} (${boxes.length} boxes)`, () => {
+          const world = new StaticWorld(solids, region.bounds, region.elevation.length);
+          const bad: string[] = [];
+          for (const b of boxes) {
+            for (const [startName, at] of starts) {
+              for (const [moveName, dir] of moves) {
+                let [x, z] = at(b);
+                for (let t = 0; t < 120; t += 1) {
+                  world.slide(region.bounds, sees, x, z, x + dir / 20, z, 0.4, 1.7, out);
+                  x = out.x;
+                  z = out.z;
+                }
+                const depth = depthIn(b, x, z);
+                if (depth > 0.05)
+                  bad.push(
+                    `${JSON.stringify(b)} ${startName}, ${moveName}: ended ${depth.toFixed(2)} m inside`,
+                  );
+              }
+            }
+          }
+          expect(bad).toEqual([]);
+          world.dispose();
+        });
+      }
     }
 
-    it("control: the stock slide leaves a capsule standing at the centre inside the box", () => {
-      const out = { x: 0, z: 0 };
+    it("control: an enemy does not see a platform, so a capsule inside one stays (the group filter works)", () => {
+      const region = requireRegion("region_verdant_outer" as RegionId);
+      const solids = solidsFor(region);
+      const platform = solids.boxes.find(
+        (b, i) => i < region.elevation.length && !b.isRamp && b.maxY > 1,
+      )!;
+      const world = new StaticWorld(solids, region.bounds, region.elevation.length);
+      const x = (platform.minX + platform.maxX) / 2;
+      const z = (platform.minZ + platform.maxZ) / 2;
+      world.slide(region.bounds, SEES_ENEMY, x, z, x, z, 0.4, 1.7, out);
+      expect(depthIn(platform, out.x, out.z)).toBeGreaterThan(1);
+      world.slide(region.bounds, SEES_BOSS, x, z, x, z, 0.4, 1.7, out);
+      expect(depthIn(platform, out.x, out.z)).toBe(0);
+      world.dispose();
+    });
+
+    it("control: the stock slide leaves a capsule standing at a rock's centre inside it", () => {
+      const region = requireRegion("region_verdant_outer" as RegionId);
+      const solids = solidsFor(region);
+      const rock = solids.boxes
+        .filter((b, i) => i >= region.elevation.length && !b.isRamp && b.maxY > 1)
+        .sort((a, b) => area(b) - area(a))[0]!;
+      const cx = (rock.minX + rock.maxX) / 2;
+      const cz = (rock.minZ + rock.maxZ) / 2;
       slideXZ(solids, region.bounds, cx, cz, cx, cz, 0.4, 1.7, out);
-      expect(depth(out.x, out.z)).toBeGreaterThan(1);
+      expect(depthIn(rock, out.x, out.z)).toBeGreaterThan(1);
+    });
+  });
+
+  describe("the groups and the broad phase", () => {
+    it("a platform's side stops a boss's feeler cast and not an enemy's slide", () => {
+      const region = requireRegion("region_verdant_outer" as RegionId);
+      const solids = solidsFor(region);
+      const platform = solids.boxes.find(
+        (b, i) => i < region.elevation.length && !b.isRamp && b.maxY > 1,
+      )!;
+      const world = new StaticWorld(solids, region.bounds, region.elevation.length);
+      const z = (platform.minZ + platform.maxZ) / 2;
+      const x = platform.minX - 3;
+      expect(world.castCapsuleBlocked(SEES_BOSS, x, z, 6, 0, 0.4, 1.7, 0.999)).toBe(true);
+      expect(world.castCapsuleBlocked(SEES_ENEMY, x, z, 6, 0, 0.4, 1.7, 0.999)).toBe(false);
+      world.dispose();
+    });
+
+    it("the arena edge alone does not block a feeler (the walls are not in a mover's groups)", () => {
+      const region = requireRegion("region_verdant_outer" as RegionId);
+      const world = new StaticWorld(solidsFor(region), region.bounds, region.elevation.length);
+      const b = region.bounds;
+      // along the west wall, clear of obstacles, toward the wall's face but not past the inset
+      expect(
+        world.castCapsuleBlocked(SEES_BOSS, b.minX + 3, b.minZ + 1.5, -2.5, 0, 0.4, 1.7, 0.999),
+      ).toBe(false);
+      world.dispose();
+    });
+
+    it("open ground never reaches the engine; a step beside a rock does", () => {
+      const region = requireRegion("region_verdant_outer" as RegionId);
+      const world = new StaticWorld(solidsFor(region), region.bounds, region.elevation.length);
+      const out = { x: 0, z: 0 };
+      const b = region.bounds;
+      world.slide(b, SEES_ENEMY, b.minX + 1, b.minZ + 1, b.minX + 1.1, b.minZ + 1.1, 0.4, 1.2, out);
+      expect(world.engineSlides).toBe(0);
+      expect(out.x).toBeCloseTo(b.minX + 1.1, 12);
+      const rock = solidsFor(region).boxes.find(
+        (bx, i) => i >= region.elevation.length && bx.maxY > 1,
+      )!;
+      world.slide(
+        b,
+        SEES_ENEMY,
+        rock.minX - 0.6,
+        (rock.minZ + rock.maxZ) / 2,
+        rock.minX - 0.5,
+        (rock.minZ + rock.maxZ) / 2,
+        0.4,
+        1.2,
+        out,
+      );
+      expect(world.engineSlides).toBe(1);
+      world.dispose();
     });
   });
 });

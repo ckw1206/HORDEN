@@ -1,0 +1,156 @@
+/**
+ * `AGENTS.md` §4 hot-path allocation control for the engine mover (`DECISIONS.md` D-529).
+ *
+ * The instrument is V8's `total_allocated_bytes`: the monotonic count of heap bytes allocated, read
+ * around the calls under test, so a collection between reads cannot hide an allocation.
+ *
+ * Three claims:
+ *  1. The open-ground path (a step no solid is near) allocates nothing: the broad phase answers
+ *     with arithmetic over preallocated arrays. The ceiling is a few bytes per call, the same as a
+ *     bare loop writing two doubles into an object (measured at the same time as the control).
+ *  2. A step that reaches the engine allocates what the engine's JS binding allocates for its
+ *     vector, shape and result wrappers. Measured on the stress region: about 1.2 KB for a slide near
+ *     a rock, 5.7 KB for a push-out, 1.9 KB for a feeler cast. The ceilings below are those
+ *     measurements rounded up by about a third.
+ *  3. Over 300 ticks of the `13` §10 stress scene the engine mover's whole cost stays inside the
+ *     stock tick's own allocation noise: stock allocates 0.75 to 0.96 MB per tick across repeats
+ *     (the simulation's own allocation, a 25% spread run to run), and the engine run is held to
+ *     stock plus the bytes of the engine calls it made, at the per-call ceilings.
+ */
+
+import { getHeapStatistics } from "node:v8";
+import { describe, expect, it } from "vitest";
+import { requireRegion } from "@/content/maps";
+import { enemyMoveBackend, setEnemyMoveBackend, solidsFor } from "@/sim/world";
+import { EngineEnemyMoveBackend, SEES_BOSS, SEES_ENEMY, StaticWorld } from "@/sim/physics";
+import {
+  STRESS_LOAD_ON,
+  buildStressScene,
+  driveLoad,
+  loadStressTape,
+  settleLevelUp,
+  stepSimOnly,
+  stepStress,
+} from "../fixtures/replays/stress.scene";
+
+/** `total_allocated_bytes` is in Node's `v8.getHeapStatistics()` but not in its type declarations. */
+const allocated = (): number =>
+  (getHeapStatistics() as unknown as { total_allocated_bytes: number }).total_allocated_bytes;
+
+/**
+ * Bytes allocated per call of `fn`: the smallest of five timed windows after a warm-up, so one
+ * window the optimiser spent deoptimising (a compile allocates) cannot fail a path that does not
+ * allocate in steady state.
+ */
+function bytesPerCall(fn: () => void, calls: number): number {
+  for (let i = 0; i < 5000; i += 1) fn();
+  let best = Infinity;
+  for (let window = 0; window < 5; window += 1) {
+    const before = allocated();
+    for (let i = 0; i < calls; i += 1) fn();
+    best = Math.min(best, (allocated() - before) / calls);
+  }
+  return best;
+}
+
+/** Ceilings, bytes per call: the binding's wrapper allocation, measured and rounded up. */
+const OPEN_CEILING = 16;
+const NEAR_SLIDE_CEILING = 1600;
+const PUSH_OUT_CEILING = 8000;
+const FEELER_CEILING = 2500;
+
+describe("engine mover hot path (AGENTS §4, D-529)", () => {
+  const region = requireRegion("region_verdant_outer" as Parameters<typeof requireRegion>[0]);
+  const solids = solidsFor(region);
+  const b = region.bounds;
+  const rock = solids.boxes.find((bx, i) => i >= region.elevation.length && bx.maxY > 1)!;
+  const zc = (rock.minZ + rock.maxZ) / 2;
+  const out = { x: 0, z: 0 };
+  const world = new StaticWorld(solids, b, region.elevation.length);
+
+  it("the open-ground path allocates nothing, against a bare-loop control", () => {
+    const open = bytesPerCall(
+      () =>
+        world.slide(
+          b,
+          SEES_ENEMY,
+          b.minX + 1,
+          b.minZ + 1,
+          b.minX + 1.1,
+          b.minZ + 1.1,
+          0.4,
+          1.2,
+          out,
+        ),
+      100_000,
+    );
+    let i = 0;
+    const control = bytesPerCall(() => {
+      i += 1;
+      out.x = i * 0.5;
+      out.z = i * 0.25;
+    }, 100_000);
+    expect(open).toBeLessThan(OPEN_CEILING);
+    expect(open - control, "no more than the control loop's own writes").toBeLessThan(OPEN_CEILING);
+    expect(world.engineSlides, "the open path never reached the engine").toBe(0);
+  });
+
+  it("an engine slide, a push-out and a feeler cast stay under their measured ceilings", () => {
+    const near = bytesPerCall(
+      () => world.slide(b, SEES_ENEMY, rock.minX - 0.6, zc, rock.minX - 0.5, zc, 0.4, 1.2, out),
+      20_000,
+    );
+    const inside = bytesPerCall(
+      () => world.slide(b, SEES_ENEMY, rock.minX + 0.5, zc, rock.minX + 0.6, zc, 0.4, 1.2, out),
+      20_000,
+    );
+    const feeler = bytesPerCall(
+      () => world.castCapsuleBlocked(SEES_BOSS, rock.minX - 3, zc, 6, 0, 1.0, 3, 0.999),
+      20_000,
+    );
+    expect(near).toBeLessThan(NEAR_SLIDE_CEILING);
+    expect(inside).toBeLessThan(PUSH_OUT_CEILING);
+    expect(feeler).toBeLessThan(FEELER_CEILING);
+    // the control: an engine call does allocate, so the instrument can see the difference
+    expect(near).toBeGreaterThan(OPEN_CEILING);
+  });
+
+  it("300 stress ticks: the engine run stays within stock plus its own engine calls", () => {
+    const installed = enemyMoveBackend();
+    const run = (engine: boolean): { perTick: number; engineCalls: number } => {
+      const backend = new EngineEnemyMoveBackend();
+      setEnemyMoveBackend(engine ? backend : null);
+      const { tape } = loadStressTape();
+      const scene = buildStressScene(STRESS_LOAD_ON);
+      for (let i = 0; i < 600; i += 1) stepStress(scene, tape);
+      let bytes = 0;
+      for (let i = 0; i < 300; i += 1) {
+        driveLoad(scene);
+        const before = allocated();
+        stepSimOnly(scene, tape);
+        bytes += allocated() - before;
+        settleLevelUp(scene);
+      }
+      const w = backend.worldFor(region, b);
+      return { perTick: bytes / 300, engineCalls: engine ? w.engineSlides : 0 };
+    };
+    try {
+      const stock = [run(false), run(false), run(false)]
+        .map((r) => r.perTick)
+        .sort((x, y) => x - y);
+      const engine = [run(true), run(true), run(true)];
+      const engineBytes = engine.map((r) => r.perTick).sort((x, y) => x - y);
+      const calls = Math.max(...engine.map((r) => r.engineCalls));
+      // The stock minimum is the quietest tick stream; the engine run may exceed it by the
+      // stock's own run-to-run spread plus the engine calls at their push-out ceiling.
+      const spread = stock[2]! - stock[0]!;
+      const budget = stock[0]! + spread + (calls / 900) * PUSH_OUT_CEILING;
+      expect(engineBytes[0], `engine ${engineBytes[0]} B/tick, budget ${budget}`).toBeLessThan(
+        budget,
+      );
+      expect(calls, "the stress run did reach the engine (the control is live)").toBeGreaterThan(0);
+    } finally {
+      setEnemyMoveBackend(installed);
+    }
+  }, 600_000);
+});

@@ -1,8 +1,8 @@
 // R-16.5's physics artifact constraint and 19 §2's pin rule, for the physics engine adopted by
 // DECISIONS.md D-527. Protects: the exact version, the determinism-bearing package name, the wasm
 // bytes (by SHA-256, both the file and the copy inlined in the -compat JS), that one `src` file
-// imports the engine, and that nothing outside `sim/physics` imports that module (the tick stays on
-// the custom system until a later migration step moves an entity).
+// imports the engine, and that nothing outside `sim/physics` imports that module except the app's
+// boot, which loads it (the tick reaches the engine through the enemy-move seam).
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -58,7 +58,7 @@ describe("physics artifact pin (R-16.5, 19 §2, D-527)", () => {
     expect(sha(inlined)).toBe(WASM_SHA256);
   });
 
-  it("is imported by exactly one src file, and the tick does not import sim/physics (D-528)", () => {
+  it("is imported by exactly one src file, and only the app boot and the dev lab mount import sim/physics (D-528, D-529)", () => {
     const engineImports: string[] = [];
     const physicsImports: string[] = [];
     const walk = (d: string): void => {
@@ -76,8 +76,8 @@ describe("physics artifact pin (R-16.5, 19 §2, D-527)", () => {
     walk("src");
     expect(engineImports).toEqual(["src/sim/physics/engine.ts"]);
     expect(
-      physicsImports,
-      "no src file outside sim/physics imports it yet (the tick stays custom)",
-    ).toEqual([]);
+      physicsImports.sort(),
+      "only the app boot and the dev lab mount import sim/physics; the tick reaches the engine through the enemy-move seam",
+    ).toEqual(["src/app/main.tsx", "src/app/shell/app-controller.ts"]);
   });
 });

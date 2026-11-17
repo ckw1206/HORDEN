@@ -43,6 +43,7 @@ async function runNative(out, n) {
     const stress = await server.ssrLoadModule("/tests/fixtures/replays/stress.scene.ts");
     const { stateHash } = await server.ssrLoadModule("/src/sim/hash/index.ts");
     const eng = await server.ssrLoadModule("/tests/fixtures/physics/engine-scenario.ts");
+    // Loads the engine and installs the enemy mover, so the sim column below runs on the engine (D-529).
     await eng.initEngine();
     const { tape } = stress.loadStressTape();
     const sc = stress.buildStressScene(stress.STRESS_LOAD_ON);

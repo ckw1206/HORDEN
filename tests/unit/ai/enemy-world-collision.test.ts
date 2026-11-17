@@ -88,14 +88,16 @@ function blockingBoxes(): Box[] {
 
 const BOXES = blockingBoxes();
 
-/** Whether the centre point is strictly inside the box grown by the capsule radius. */
+/**
+ * Whether the capsule's centre is closer to the box than its radius (5 mm tolerance): the true
+ * round-capsule overlap. At a box corner a capsule sits inside the square-inflated footprint
+ * without touching the box, so the square test would flag a legal slide round a corner.
+ */
 function insideInflated(x: number, z: number, b: Box): boolean {
-  return (
-    x > b.minX - RADIUS + EPS_HAIR &&
-    x < b.maxX + RADIUS - EPS_HAIR &&
-    z > b.minZ - RADIUS + EPS_HAIR &&
-    z < b.maxZ + RADIUS - EPS_HAIR
-  );
+  const ex = Math.max(b.minX - x, 0, x - b.maxX);
+  const ez = Math.max(b.minZ - z, 0, z - b.maxZ);
+  const reach = RADIUS - 0.005;
+  return ex * ex + ez * ez < reach * reach;
 }
 
 /** Asserts a planned standing point sits clear of every blocker. */

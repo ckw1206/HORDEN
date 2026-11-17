@@ -58,3 +58,5 @@ export function hash01(n: number): number {
   h ^= h >>> 13;
   return (h >>> 0) / TWO_POW_32;
 }
+
+export { UNIT_CIRCLE_STEPS, unitCircleIndex, unitCircleX, unitCircleZ } from "./unit-circle";

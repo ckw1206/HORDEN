@@ -16,11 +16,10 @@
  * reports failure; it never retries within a tick.
  *
  * **Angle draws use `STREAM_SIM`.** `R-11.15` names that stream for the ring
- * angle, and `R-16.2` makes it the spawn consumer's stream. `sin`/`cos` are
- * permitted transcendentals here explicitly (`R-16.6`: *"`sin`/`cos` cover
- * angle-to-vector conversion … `R-11.15`'s ring spawn placement"*), and no
- * selection or tie-break is derived from their low bits — the accept/reject test
- * is a geometric containment test, not a float-ordering one.
+ * angle, and `R-16.2` makes it the spawn consumer's stream. The draw picks an entry of
+ * `core/math`'s unit-circle table, built with basic operations only: a ring point becomes an
+ * enemy's position, which the physics engine resolves, so it must not come from `sin`/`cos`
+ * (`R-16.6`'s platform-safe set, `DECISIONS.md` D-529). One draw per attempt, as before.
  *
  * **No off-camera rejection.** `06` §7.3 is explicit: a spawn is *not* rejected
  * for being on-camera, because that would couple the director to camera state,
@@ -30,7 +29,7 @@
  * returns a primitive; the per-tick path builds no objects.
  */
 
-import type { Vec3 } from "@/core/math";
+import { unitCircleIndex, unitCircleX, unitCircleZ, type Vec3 } from "@/core/math";
 import type { EntityHandle } from "@/core/ids";
 import type { Rng } from "@/core/rng";
 import { TICKS_PER_SECOND } from "@/core/time";
@@ -134,10 +133,10 @@ export function placeSpawn(
   // 1. Ring spawn (`R-11.15`): uniform angle, radius in the declared band.
   for (let attempt = 0; attempt < SPAWN_PLACEMENT_MAX_TRIES; attempt += 1) {
     out.tries = attempt + 1;
-    const angle = rng.nextFloat() * (2 * Math.PI);
+    const direction = unitCircleIndex(rng.nextFloat());
     const radius = SPAWN_RING_MIN_M + rng.nextFloat() * (SPAWN_RING_MAX_M - SPAWN_RING_MIN_M);
-    const x = playerX + Math.cos(angle) * radius;
-    const z = playerZ + Math.sin(angle) * radius;
+    const x = playerX + unitCircleX(direction) * radius;
+    const z = playerZ + unitCircleZ(direction) * radius;
 
     if (!isLegalRingPoint(surface, x, z, playerX, playerZ)) continue;
 

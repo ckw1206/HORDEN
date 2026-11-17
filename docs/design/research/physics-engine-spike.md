@@ -373,3 +373,16 @@ Cost, `tools/perf-sim.mjs --engine off|build|slide` on the `13` §10 stress scen
 - `initPhysics()`: 15 to 30 ms in Node.
 - Not measured here: the browser load of the 4.4 MB module (spike §4d: about 50 ms in headless Chromium), a build in a run's loading phase, and any hot-path allocation cost (the binding allocates per call; D-528 owner-to-confirm item 4).
 
+## 11. Migration phase 3 (Enemies and bosses): what landed and what it costs
+
+Landed by `DECISIONS.md` D-529: enemy and boss movement resolve in the engine's static world in every run (the mover is installed by `initPhysics`, awaited at app boot, in each lab mount and in the headless test setup); boss feelers are capsule casts; the ring spawn reads a table instead of `sin`/`cos`; the goldens, the two M2 lab recordings and the bot-driven gate seeds were re-made on linux/amd64.
+
+Cost on the `13` §10 stress scene, six interleaved rounds (load average 2.5 to 3.1, Apple arm64 laptop, Node 26.13.1; not the target machine, `13` §1.2; `PERF_SIM_BUDGET_MS` is 5.45):
+
+| Mover | Median p50 (ms) | Median p95 (ms) | Worst p95 of 6 (ms) |
+|---|---|---|---|
+| Stock slide | 0.750 | 0.844 | 0.852 |
+| Engine mover (broad phase, then the engine near a solid) | 0.802 | 0.909 | 0.917 |
+
+The broad phase is why phase 2's 0.39 ms (every enemy step asked the engine) fell to 0.05 ms: a step no solid can touch never reaches the engine. Hot-path allocation of the engine paths is in D-529 item 4; the engine's JS binding allocates a wrapper per call, so only near-solid steps pay it.
+

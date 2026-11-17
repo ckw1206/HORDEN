@@ -26,7 +26,14 @@ import {
   BOSS_STEER_COMMIT_TICKS,
   type BossDef,
 } from "@/content/bosses";
-import { sweepAxis, type Bounds, type SolidSet } from "../world";
+import {
+  enemyMoveBackend,
+  sweepAxis,
+  type Bounds,
+  type RegionGeometry,
+  type SlideOut,
+  type SolidSet,
+} from "../world";
 import { enrageSpeedMult, phaseAt, type BossFsmState } from "./boss-fsm";
 
 /** The slice of the `Transform` store a boss mover needs. */
@@ -134,6 +141,12 @@ export function aimBossDuringWindup(
 export interface BossMoveEnv {
   readonly solids: SolidSet;
   readonly bounds: Bounds;
+  /**
+   * The region record the solids derive from. With it and an installed move backend, a step and a
+   * feeler resolve in the engine's world; without it (a pure-function fixture) they resolve on the
+   * stock sweep.
+   */
+  readonly region?: RegionGeometry;
 }
 
 /** How far one probe step along a wall is, metres. */
@@ -150,6 +163,7 @@ const WALK_FRACTION = BOSS_FACE_WALK_FRACTION;
 
 const candidateScratch = { x: 0, z: 0 };
 const probeScratch = { x: 0, z: 0 };
+const slideScratch: SlideOut = { x: 0, z: 0 };
 
 /**
  * Move `step` metres along the unit direction `(nx, nz)`, swept against the obstacles axis by
@@ -256,23 +270,11 @@ function pickFeeler(
       if (pass === 0 && raySide !== side) continue;
       const c = BOSS_FEELER_COS[i]!;
       const sn = BOSS_FEELER_SIN[i]!;
-      sweepCandidate(
-        sx,
-        sz,
-        (nx * c - nz * sn) * len,
-        (nx * sn + nz * c) * len,
-        radius,
-        heightM,
-        env,
-      );
       // A ray the arena edge alone shortens is clear: only solids block a feeler.
       const b = env.bounds;
       const wantX = clamp(sx + (nx * c - nz * sn) * len, b.minX + radius, b.maxX - radius);
       const wantZ = clamp(sz + (nx * sn + nz * c) * len, b.minZ + radius, b.maxZ - radius);
-      if (
-        distanceBetween(candidateScratch.x, candidateScratch.z, wantX, wantZ) <=
-        len * (1 - FREE_FRACTION)
-      ) {
+      if (feelerClear(sx, sz, wantX, wantZ, len, radius, heightM, env)) {
         chosen = i;
         break;
       }
@@ -338,6 +340,43 @@ function stepsAroundFace(
   return Infinity;
 }
 
+/**
+ * Whether the capsule can walk from `(sx, sz)` to the feeler's end `(wantX, wantZ)`, the whole
+ * length (R-12.15). In the engine's world the feeler is a capsule shape cast that is clear when no
+ * blocker lies within the first `FREE_FRACTION` of the way; on the stock sweep it is clear when the
+ * slide lands within a thousandth of the length of the end.
+ */
+function feelerClear(
+  sx: number,
+  sz: number,
+  wantX: number,
+  wantZ: number,
+  len: number,
+  radius: number,
+  heightM: number,
+  env: BossMoveEnv,
+): boolean {
+  const backend = env.region === undefined ? null : enemyMoveBackend();
+  if (backend !== null) {
+    return !backend.bossFeelerBlocked(
+      env.region!,
+      env.bounds,
+      sx,
+      sz,
+      wantX - sx,
+      wantZ - sz,
+      radius,
+      heightM,
+      FREE_FRACTION,
+    );
+  }
+  sweepCandidate(sx, sz, wantX - sx, wantZ - sz, radius, heightM, env);
+  return (
+    distanceBetween(candidateScratch.x, candidateScratch.z, wantX, wantZ) <=
+    len * (1 - FREE_FRACTION)
+  );
+}
+
 function distanceBetween(ax: number, az: number, bx: number, bz: number): number {
   const dx = ax - bx;
   const dz = az - bz;
@@ -354,6 +393,23 @@ function sweepCandidate(
   heightM: number,
   env: BossMoveEnv,
 ): void {
+  const backend = env.region === undefined ? null : enemyMoveBackend();
+  if (backend !== null) {
+    backend.moveBoss(
+      env.region!,
+      env.bounds,
+      sx,
+      sz,
+      sx + mx,
+      sz + mz,
+      radius,
+      heightM,
+      slideScratch,
+    );
+    candidateScratch.x = slideScratch.x;
+    candidateScratch.z = slideScratch.z;
+    return;
+  }
   const newX = sweepAxis(
     env.solids,
     "x",

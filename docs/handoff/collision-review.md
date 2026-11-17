@@ -180,3 +180,18 @@ The static world of `sim/physics` answers each pair below behind the enemy-move 
 | Solid props | obstacles generated from `MAP_PROP_SETS` | the same obstacles as colliders, last in creation order | `physics-static-world.test.ts` (a cast stops at every solid prop) |
 | Player, boss, pickups, LoS | custom | not moved to the engine yet | not covered |
 
+## 1b. Collision pairs after enemies and bosses moved to the engine (D-529)
+
+Every run now resolves enemy and boss steps through the engine's static world (the seam is installed by `initPhysics`). What each pair does in a run:
+
+| Pair | Before | Now | Evidence |
+|---|---|---|---|
+| Enemy -> obstacles and solid props | custom slide; walked through a solid it began inside | engine slide, 1 cm skin, push-out of a capsule that begins inside | repro suite on both backends; meter: 0 of 1.74 M landings inside (stock 7,432, 28 entries from outside); `physics-static-world.test.ts` starts inside every blocker kind in every region |
+| Enemy -> step-height obstacle | walked over | walked over (not a collider) | `physics-static-world.test.ts` (collider count) |
+| Enemy -> platforms | never blocks (D-451) | never blocks: a platform is in a group an enemy does not see | PLATFORM scenarios stay expected failures on both backends; `physics-static-world.test.ts` (group control) |
+| Enemy -> map bounds | clamp after the slide | clamp after the slide (the walls are not in a mover's groups) | repro suite |
+| Boss -> obstacles, props, platform sides | per-axis sweep, feelers by sweep | controller slide, feelers by capsule cast | `enemy-layout-reach.test.ts` (both movers); boss run and determinism tests |
+| Boss feeler vs the arena edge | the edge alone never blocks | unchanged: the walls are not in a feeler's groups | `physics-static-world.test.ts` |
+| Enemy spawn ring point | `sin`/`cos` of a drawn angle | one of 1,024 table directions | `tests/unit/core/unit-circle.test.ts`; `engine-input-math.test.ts` |
+| Projectile, player, pickups, LoS | custom | custom (later steps) | not covered |
+

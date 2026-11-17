@@ -71,9 +71,8 @@ export interface EngineScenario {
   free(): void;
 }
 
-export async function initEngine(): Promise<void> {
-  await RAPIER.init();
-}
+/** Load the engine and install the mover (`initPhysics`); the scenario shares the one engine instance. */
+export { initPhysics as initEngine } from "@/sim/physics";
 
 /** Build the scenario. `initEngine()` must have resolved. `seed` selects the whole input sequence. */
 export function createEngineScenario(seed: number, snapshotEvery = 60): EngineScenario {

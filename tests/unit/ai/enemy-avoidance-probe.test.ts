@@ -53,7 +53,6 @@ const SPEED = def.stats.moveSpeed;
 const CHASE_TICKS = 420;
 /** Lateral travel along the face that proves a slide, not a freeze. */
 const LATERAL_M = 0.5;
-const EPS_HAIR = 1e-9;
 
 interface Box {
   readonly minX: number;
@@ -90,13 +89,16 @@ function blockingBoxes(): Box[] {
 
 const BOXES = blockingBoxes();
 
+/**
+ * Whether the capsule's centre is closer to the box than its radius (5 mm tolerance): the true
+ * round-capsule overlap. At a box corner a capsule sits inside the square-inflated footprint
+ * without touching the box, so the square test would flag a legal slide round a corner.
+ */
 function insideInflated(x: number, z: number, b: Box): boolean {
-  return (
-    x > b.minX - RADIUS + EPS_HAIR &&
-    x < b.maxX + RADIUS - EPS_HAIR &&
-    z > b.minZ - RADIUS + EPS_HAIR &&
-    z < b.maxZ + RADIUS - EPS_HAIR
-  );
+  const ex = Math.max(b.minX - x, 0, x - b.maxX);
+  const ez = Math.max(b.minZ - z, 0, z - b.maxZ);
+  const reach = RADIUS - 0.005;
+  return ex * ex + ez * ez < reach * reach;
 }
 
 // --- harness ----------------------------------------------------------------
@@ -216,7 +218,7 @@ describe("R-11.8's avoidance limb steers around a blocked face (06 §4.3)", () =
     const crossings: string[] = [];
     driveChase(playerX, playerZ, enemyX, enemyZ, true, CHASE_TICKS, (x, z, t) => {
       // While the enemy stands within the wall's x span it may not be past the face.
-      const inSpan = x > box.minX - RADIUS + EPS_HAIR && x < box.maxX + RADIUS - EPS_HAIR;
+      const inSpan = x > box.minX && x < box.maxX;
       if (inSpan && z < faceZ - 1e-6 && crossings.length < 4) {
         crossings.push(
           `tick ${t}: (${x.toFixed(2)}, ${z.toFixed(2)}) crossed face z=${faceZ.toFixed(2)}`,

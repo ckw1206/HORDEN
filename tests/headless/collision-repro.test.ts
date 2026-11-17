@@ -6,7 +6,8 @@
  * `driveProjectile` are the only code that knows the collision system; the file runs every
  * scenario twice, once on the custom system and once with the engine's static world installed
  * behind the enemy-move seam (`DECISIONS.md` D-528). The custom run keeps its `it.fails` marks;
- * the engine run asserts every scenario plainly.
+ * the engine run asserts every scenario plainly except PLATFORM, which stays an expected failure on
+ * both backends (D-529: enemies ignore a platform's side).
  *
  * `it.fails` marks a scenario that reproduces a bug present today: the test passes while the
  * bug exists and starts failing once it is fixed, at which point drop the `.fails`.
@@ -38,7 +39,7 @@ import type {
 } from "@/sim/ai/behaviours/behaviour";
 import { MAP_DEFS, requireRegion } from "@/content/maps";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
-import { setEnemyMoveBackend } from "@/sim/world";
+import { enemyMoveBackend, setEnemyMoveBackend } from "@/sim/world";
 import { EngineEnemyMoveBackend, initPhysics } from "@/sim/physics";
 
 /** Which collision system the scenarios below run on; set by the backend loop at the end of the file. */
@@ -388,15 +389,15 @@ const BACKENDS = [
 
 for (const backend of BACKENDS) {
   describe(`collision repros on the ${backend.name} backend`, () => {
+    const installed = enemyMoveBackend();
     beforeAll(async () => {
       engineOn = backend.engine;
-      if (backend.engine) {
-        await initPhysics();
-        setEnemyMoveBackend(engineBackend);
-      }
+      await initPhysics();
+      // The engine run uses the engine mover; the custom run installs none, so the stock slide runs.
+      setEnemyMoveBackend(backend.engine ? engineBackend : null);
     });
     afterAll(() => {
-      setEnemyMoveBackend(null);
+      setEnemyMoveBackend(installed);
       engineOn = false;
     });
     /** A scenario that reproduces a bug on the custom system today passes plainly on the engine. */
@@ -466,7 +467,9 @@ for (const backend of BACKENDS) {
           })
           .filter((s) => inBounds(region, s.from) && inBounds(region, s.to));
         // below the platform top inside its footprint is "through"; standing on top (y at the top) is allowed
-        failsToday(`${region.id}`, () => expectNeverPast(scenarios, driveEnemy, elevationBox));
+        // Enemies ignore a platform's side on both backends until the sim writes an enemy height
+        // (D-529), so this scenario still fails on both.
+        it.fails(`${region.id}`, () => expectNeverPast(scenarios, driveEnemy, elevationBox));
       }
     });
 

@@ -8,6 +8,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Loads the physics engine and installs its mover before each test file (D-529).
+    setupFiles: ["./tests/setup/physics.ts"],
     // Playwright owns `tests/browser/**` (`pnpm run test:browser`); vitest stays off it.
     //
     // `.agents/**` and `.pnpm-store/**` each hold a whole second copy of this repo

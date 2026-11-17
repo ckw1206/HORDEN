@@ -60,6 +60,8 @@ export interface AppControllerDeps extends Pick<
   readonly onNotice: (text: string) => void;
   /** Validate the content at boot; throws to show the Boot failure panel. */
   readonly validateContent?: () => void;
+  /** Loads the physics engine before the Start screen is usable; defaults to the real loader (D-529). */
+  readonly initPhysics?: () => Promise<void>;
   /** Report an error that is also shown to the player (the console, in the browser). */
   readonly onError?: (error: unknown) => void;
 }
@@ -148,8 +150,14 @@ export function createAppController(deps: AppControllerDeps): AppController {
     void returnToMenu();
   }
 
+  /** The engine is its own lazy chunk: the Start screen does not wait on its download until boot. */
+  const loadPhysics = async (): Promise<void> => (await import("@/sim/physics")).initPhysics();
+
   async function boot(): Promise<void> {
     (deps.validateContent ?? (() => void loadRunContent()))();
+    // The physics engine's wasm loads here, in the content-loading phase the Start screen already
+    // waits on, so a run never starts before it (D-529).
+    await (deps.initPhysics ?? loadPhysics)();
     const loaded = await deps.save.load();
     refusalNotice = loaded.load.notice;
     writable = !refusesWrites(loaded.load);

@@ -560,7 +560,7 @@ function moveEnvFor(sim: Sim): BossMoveEnv | undefined {
   if (region === undefined) return undefined;
   let env = moveEnvByRegion.get(region);
   if (env === undefined) {
-    env = { solids: solidsFor(region), bounds: region.bounds };
+    env = { solids: solidsFor(region), bounds: region.bounds, region };
     moveEnvByRegion.set(region, env);
   }
   return env;

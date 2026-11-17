@@ -1,7 +1,7 @@
 /**
- * `sim/physics/enemy-backend` — an {@link EnemyMoveBackend} that resolves each enemy step in the
- * engine's static world (`DECISIONS.md` D-528). Install it with `setEnemyMoveBackend`; the stock
- * run never does, so nothing changes until a caller opts in.
+ * `sim/physics/enemy-backend` — the engine's {@link EnemyMoveBackend}: enemy slides, boss slides and
+ * boss feeler casts, resolved in the region's {@link StaticWorld} (`DECISIONS.md` D-528, D-529).
+ * `initPhysics` installs it, so every run after the wasm loads uses it.
  *
  * One {@link StaticWorld} per region record, built on first use and cached by record identity. The
  * world holds only a value derived from immutable content, never run state.
@@ -14,7 +14,7 @@ import {
   type RegionGeometry,
   type SlideOut,
 } from "@/sim/world";
-import { StaticWorld } from "./static-world";
+import { SEES_BOSS, SEES_ENEMY, StaticWorld } from "./static-world";
 
 export class EngineEnemyMoveBackend implements EnemyMoveBackend {
   private readonly worlds = new WeakMap<object, StaticWorld>();
@@ -23,7 +23,7 @@ export class EngineEnemyMoveBackend implements EnemyMoveBackend {
   worldFor(region: RegionGeometry, bounds: Bounds): StaticWorld {
     let world = this.worlds.get(region);
     if (world === undefined) {
-      world = new StaticWorld(solidsFor(region), bounds);
+      world = new StaticWorld(solidsFor(region), bounds, region.elevation.length);
       this.worlds.set(region, world);
     }
     return world;
@@ -41,6 +41,63 @@ export class EngineEnemyMoveBackend implements EnemyMoveBackend {
     height: number,
     out: SlideOut,
   ): void {
-    this.worldFor(region, bounds).slide(bounds, fromX, fromZ, toX, toZ, radius, height, out);
+    this.worldFor(region, bounds).slide(
+      bounds,
+      SEES_ENEMY,
+      fromX,
+      fromZ,
+      toX,
+      toZ,
+      radius,
+      height,
+      out,
+    );
+  }
+
+  moveBoss(
+    region: RegionGeometry,
+    bounds: Bounds,
+    fromX: number,
+    fromZ: number,
+    toX: number,
+    toZ: number,
+    radius: number,
+    height: number,
+    out: SlideOut,
+  ): void {
+    this.worldFor(region, bounds).slide(
+      bounds,
+      SEES_BOSS,
+      fromX,
+      fromZ,
+      toX,
+      toZ,
+      radius,
+      height,
+      out,
+    );
+  }
+
+  bossFeelerBlocked(
+    region: RegionGeometry,
+    bounds: Bounds,
+    x: number,
+    z: number,
+    mx: number,
+    mz: number,
+    radius: number,
+    height: number,
+    fraction: number,
+  ): boolean {
+    return this.worldFor(region, bounds).castCapsuleBlocked(
+      SEES_BOSS,
+      x,
+      z,
+      mx,
+      mz,
+      radius,
+      height,
+      fraction,
+    );
   }
 }
