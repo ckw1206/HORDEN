@@ -230,7 +230,7 @@ reads the committed files and runs the validator as a boss.
   instanced copy at zero size while the model draws and while it is still loading, so the
   procedural player is never seen before the class model; only a model whose load failed
   leaves the procedural model (`09` §11.9). It plays `idle` standing, `move` walking and
-  `hit` for a hit cue. A step against the facing plays `move` backwards (D-526).
+  `hit` for a hit cue. A step against the facing plays `move` backwards (D-525).
 - `render/scene/boss-actors` draws each boss lane's model (`guardian_rootbeast` on `BOSS`,
   `finalboss_rootheart` on `BOSS_FINAL`) and hides that lane's instanced placeholder while it
   is drawn; a lane with two live bosses, or a model that has not loaded, keeps the placeholder
@@ -263,7 +263,7 @@ model, change its `amp`.
 | Pose | glTF clip | Procedural jointed |
 |---|---|---|
 | idle | `idle` | driven (idle channel); the class models play it |
-| walk | `move` | driven (walk channel); the class models play it, backwards for a step against the facing (D-526) |
+| walk | `move` | driven (walk channel); the class models play it, backwards for a step against the facing (D-525) |
 | hit | `hit` | driven (hit channel; with the flash and punch of `09` §10.10); the class models play it on a hit |
 | attack | `attack` | **not played in this phase**: the render row carries no per-entity action state |
 | cast | `cast` | **not played in this phase**: same reason |
