@@ -42,8 +42,9 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   - `create-run-renderer-draw` "allocates next to nothing per frame" also fails.
 - **linux/amd64 container**, determinism plus those two tests: 167 passed, 1 failed.
   - All of determinism (134 tests) and `p2-classic-victory` pass.
-  - The allocation test fails on amd64 too. It was intermittent on earlier revisions, but it
-    failed on both runs at `012b5cf`, so treat it as a real red to fix, not a flake.
+  - The allocation test failed on amd64 too. The loot pickup pass boxed a double per effect
+    row in a call the compiler did not inline; the next commit fixes it (now about 300–800
+    bytes a frame against a 2,048 limit, five runs out of five).
 - **Browser specs:** not re-run at this head. The specs each branch touched passed on that
   branch.
 
@@ -78,10 +79,6 @@ Taken as the smallest reversible option while the owner was away; each is record
   earlier did not reproduce.
 - **Mipmap bleed.** The Kenney atlas cells have no padding, so neighbouring cells can bleed at
   heavy minification (cosmetic).
-- **Per-frame allocation red.** `create-run-renderer-draw`'s allocation test reads about 2,100
-  against a 2,048 limit. It was intermittent before, but at `012b5cf` it failed on both arm64 and
-  amd64. Next fix: find which render path allocates (the rigged player, boss actors or prop
-  loads are the new candidates).
 - **Older items from the previous status that still stand:**
   - no Verdant Maw taunt;
   - no player stun source (R-8.9, R-3.11);

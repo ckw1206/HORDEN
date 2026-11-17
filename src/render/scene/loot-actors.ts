@@ -31,7 +31,6 @@ import {
   type InstancePool,
 } from "./instance-pool";
 import { TWO_PI } from "./scene-config";
-import { composeInstanceMatrix } from "./snapshot-bridge";
 import { VISUALS } from "./visuals";
 
 /** Presentation choice (no rule ID): the pickups' spin, radians per second ("slow spin", `09` §15.3). */
@@ -122,6 +121,35 @@ function writeToken(out: Float32Array, offset: number, token: PaletteToken): voi
   out[offset + 2] = rgb[2];
 }
 
+/**
+ * The transform of a loot row or one of its effects, passed through a typed array. These
+ * writes run once per live pickup per frame; a double handed to a call the compiler does not
+ * inline is boxed on every call, which allocates (`09` §4.4). {@link composeFx} writes the same
+ * matrix as `composeInstanceMatrix` from the slots x, y, z, rotY, sx, sy, sz.
+ */
+const FX = new Float64Array(7);
+
+function composeFx(out: Float32Array, offset: number): void {
+  const c = Math.cos(FX[3]!);
+  const s = Math.sin(FX[3]!);
+  out[offset] = c * FX[4]!;
+  out[offset + 1] = 0;
+  out[offset + 2] = -s * FX[4]!;
+  out[offset + 3] = 0;
+  out[offset + 4] = 0;
+  out[offset + 5] = FX[5]!;
+  out[offset + 6] = 0;
+  out[offset + 7] = 0;
+  out[offset + 8] = s * FX[6]!;
+  out[offset + 9] = 0;
+  out[offset + 10] = c * FX[6]!;
+  out[offset + 11] = 0;
+  out[offset + 12] = FX[0]!;
+  out[offset + 13] = FX[1]!;
+  out[offset + 14] = FX[2]!;
+  out[offset + 15] = 1;
+}
+
 /** Build the effect pools, sized from `R-23.12` and `R-23.19`'s live caps. */
 export function createLootActors(): LootActors {
   const beams = createInstancePool(LOOT_PICKUP_LIVE_MAX);
@@ -167,40 +195,41 @@ export function createLootActors(): LootActors {
           const pulse =
             moving && s.pulseHz > 0 ? 1 + LOOT_PULSE_AMP * Math.sin(TWO_PI * s.pulseHz * t) : 1;
           const size = s.scale * pulse;
-          composeInstanceMatrix(m, o, x, y + bob, z, spin, sx * size, sy * size, sz * size);
+          FX[0] = x;
+          FX[1] = y + bob;
+          FX[2] = z;
+          FX[3] = spin;
+          FX[4] = sx * size;
+          FX[5] = sy * size;
+          FX[6] = sz * size;
+          composeFx(m, o);
 
           const groundY = y - lift;
           if (s.beamM > 0 && s.beamToken !== null) {
             const b = beams.acquire();
             if (b >= 0) {
-              composeInstanceMatrix(
-                beams.matrices,
-                b * MATRIX_FLOATS,
-                x,
-                groundY + s.beamM / 2,
-                z,
-                0,
-                pulse,
-                s.beamM,
-                pulse,
-              );
+              FX[0] = x;
+              FX[1] = groundY + s.beamM / 2;
+              FX[2] = z;
+              FX[3] = 0;
+              FX[4] = pulse;
+              FX[5] = s.beamM;
+              FX[6] = pulse;
+              composeFx(beams.matrices, b * MATRIX_FLOATS);
               writeToken(beams.colors, b * COLOR_FLOATS, s.beamToken);
             }
           }
           if (s.ring && s.beamToken !== null) {
             const r = rings.acquire();
             if (r >= 0) {
-              composeInstanceMatrix(
-                rings.matrices,
-                r * MATRIX_FLOATS,
-                x,
-                groundY + LOOT_RING_LIFT_M,
-                z,
-                0,
-                pulse,
-                1,
-                pulse,
-              );
+              FX[0] = x;
+              FX[1] = groundY + LOOT_RING_LIFT_M;
+              FX[2] = z;
+              FX[3] = 0;
+              FX[4] = pulse;
+              FX[5] = 1;
+              FX[6] = pulse;
+              composeFx(rings.matrices, r * MATRIX_FLOATS);
               writeToken(rings.colors, r * COLOR_FLOATS, s.beamToken);
             }
           }
@@ -208,17 +237,14 @@ export function createLootActors(): LootActors {
             const p = sparkles.acquire();
             if (p >= 0) {
               const blink = moving ? 0.5 + 0.5 * Math.sin(TWO_PI * LOOT_SPARKLE_HZ * t + phase) : 1;
-              composeInstanceMatrix(
-                sparkles.matrices,
-                p * MATRIX_FLOATS,
-                x,
-                y + LOOT_SPARKLE_LIFT_M * s.scale,
-                z,
-                spin,
-                blink,
-                blink,
-                blink,
-              );
+              FX[0] = x;
+              FX[1] = y + LOOT_SPARKLE_LIFT_M * s.scale;
+              FX[2] = z;
+              FX[3] = spin;
+              FX[4] = blink;
+              FX[5] = blink;
+              FX[6] = blink;
+              composeFx(sparkles.matrices, p * MATRIX_FLOATS);
               writeToken(sparkles.colors, p * COLOR_FLOATS, "gold.large");
             }
           }
