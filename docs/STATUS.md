@@ -1,81 +1,112 @@
 # HORDEN status
 
-Overwritten each session (`AGENTS.md` §2.1). Measured 2026-11-15 on `dev` @ `3519e0a`: local
-arm64 runs, browsers and `test:feel` inside the repo's own `horden-check` image. Older
-notes: git history and `docs/handoff/notes-*` (archived, not maintained).
+Overwritten each session (`AGENTS.md` §2.1). Measured 2026-11-17 on `dev` @ `012b5cf`: local
+arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
+`node:26.13.0-slim` container. Older notes: git history and `docs/handoff/notes-*`.
 
 ## Headline
 
-- **PR #31 is merged** (`3519e0a`): input-frame plumbing (each latched frame's press edge is
-  consumed once per tick, frames stamped with their tick) and physical-key bindings across
-  the overlay screens (`event.code` rows; the hub's Q/E and arrows stay character-matched),
-  plus `docs/design/08-ui-ux.md` realigned line-by-line with the shipped key behaviour
-  (skip set, Tab, lock-exit pause edge, reserved-key inventory).
-- **GitHub Actions free quota is exhausted.** Every job of every run still fails at
-  preparation on every ref. The x64 verdict for `3519e0a` has NOT run. Owner action:
-  disable the workflow files in the Actions UI until quota returns.
-- x64 determinism carries by inheritance as far as the fold can: the local golden-hash
-  fold was byte-identical across #31 (branch ≡ base at `8956383929555496797n`), and the
-  fold is pinned to Linux x64 (`R-16.6`), so the x64 re-confirmation of the merged head
-  remains outstanding until CI returns.
-- Local replication at the merged head: typecheck and lint green; unit 3 failed | 5021
-  passed and determinism 130 failed-matching 3 — the red names are exactly the arm64
-  golden-hash platform trio that fails identically on the `dev` baseline; browser splits
-  show only the known-flaky set below; `test:feel` green in-image.
+- Every open branch and issue from the 2026-11-16 handoff is built and on `dev`, fast-forward
+  only, with no PRs and no GitHub CI. In order of landing:
 
-## Where the ladder stands (`15-roadmap.md` §12)
+  | Item | Commit | Decision |
+  |---|---|---|
+  | #34 design docs | `f85eaa5` | D-480 |
+  | #35 B1 combat feedback | `be3f042` | D-481 |
+  | #41 Ashen Highlands map | `665b724` | D-500 |
+  | #36 rule compliance | `6775855` | — |
+  | #43 B2 class roles | `b0d2613` | D-501 |
+  | #37 B3 class skill kits | `2517a59` | D-502 |
+  | #40 B6 per-skill VFX | `6576750` | D-503 |
+  | #38 B4 gear, gold, inventory, save 1.2 | `d365a8b` | D-505 |
+  | #39 B5 skill tree, save 1.3 | `25eb342` | D-506 |
+  | #42 boss probe-and-steer | `a23b2ac` | D-504 |
+  | Skill VFX look pass + Kenney Particle Pack sprites | `03bd32e`, `7f0c238` | D-520, D-521 |
+  | Model standard (`23`), jointed enemies and familiars, human player classes, weapons, loot meshes, 3D class portrait | `589e672` | D-507–D-518 |
+  | Boss models (Rootbeast, Rootheart) | `f1db087` | D-518 |
+  | Nature Kit map props (Verdant, Ashen) | `012b5cf` | D-522 |
 
-| Milestone | Status |
-|---|---|
-| P1 walk, fight, level, die | complete-sim and browser-gated; owner playtest pending |
-| P1.5 models, escalation, round events | PARTIAL: `p15-gate:248` still flakes; owner playtest pending |
-| P2 a whole run | PARTIAL: Classic victory passes headless; `@P2` browser job green |
-| P3 meta loop, feel, performance | PARTIAL: meta screens on `dev`; `p3-perf:240` flaky (bot dies mid-drive at the stress load; D-451 plausibly raises the flake rate — watch) |
+- Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
+  licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Quaternius Universal
+  Base Characters, Modular Character Outfits – Fantasy, Universal Animation Library and Medieval
+  Weapons (free tiers only). Models are built by committed Blender scripts under `tools/models/`
+  (Blender 5.3, `/Applications/Blender.app/Contents/MacOS/Blender --background --python`).
+- GitHub Actions stays off (quota). All verdicts below are local.
 
-## Browser reds (known-flaky set; all pass on rerun)
+## Verification at `012b5cf`
 
-| Spec | Seen | Cause |
-|---|---|---|
-| `p15-gate.spec.ts:248` | most x64 runs; also local | bot dies mid-drive, framed peak below 30 |
-| `p3-perf.spec.ts:240` | some runs | bot dies mid-drive at the stress load (`p15-bot.ts:673` error) |
-| `p2-gate.spec.ts:756` survival | some runs pre-#30 | pinned-bot cause; #30's stuck-detector fix |
-| `m0-controls.spec.ts:66` | occasional | Start button not stable within 30 s; flake, passes on rerun |
+- **Typecheck and lint:** both exit 0 (lint includes depcruise and prettier).
+- **Full `vitest run`, arm64:** 5 failed | 6188 passed, across 484 files.
+  - The three golden-hash platform tests (`golden-tape`, `replay`, `store-fold`) and
+    `p2-classic-victory` (seed 7 is pinned on x64) fail only on arm64.
+  - `create-run-renderer-draw` "allocates next to nothing per frame" also fails.
+- **linux/amd64 container**, determinism plus those two tests: 167 passed, 1 failed.
+  - All of determinism (134 tests) and `p2-classic-victory` pass.
+  - The allocation test fails on amd64 too. It was intermittent on earlier revisions, but it
+    failed on both runs at `012b5cf`, so treat it as a real red to fix, not a flake.
+- **Browser specs:** not re-run at this head. The specs each branch touched passed on that
+  branch.
 
-Read a red set by test name, never by count (`AGENTS.md` §6), and compare it with the base revision.
+## Owner to confirm
 
-## Open PRs
+Taken as the smallest reversible option while the owner was away; each is recorded in
+`DECISIONS.md`:
 
-None. (The session's PAT cannot close issues: **#28 landed via #31 but needs the owner to
-close it**; #27 ship or drop `fix/mouse-view`; #29 rebalance the `production` browser job.)
+- D-481: no damage-number off switch and no tier selection.
+- D-500: Ashen Highlands shares one stage id, so an Ashen win counts as Verdant.
+- D-501: the nine B2 class choices; `DamageEvaded.abilityId` may be null.
+- D-502: Thornstorm Flurry is a fixed-origin sweep at ticks 0/7/14/21.
+- D-503: damage-number aggregation at 0.25 s (R-24); lingers from content durations; dash icon
+  wired, dash cue not built (no dash state in the snapshot).
+- D-504: boss feelers 4.0 m, 30-tick commit; the Classic headless gate moved to seed 7.
+- D-505: gold rounds up per upgrade step; a universal item sits in one class at a time.
+- D-506: an invalid saved allocation resets and refunds the whole class tree; locked nodes stay
+  selectable.
+- D-507–D-518: model standard choices. Joints turn in the vertex shader (one draw per lane);
+  Warrior and Archer use the male base body and the Mage the female one; Archer carries Bow_Wooden,
+  Warrior a Sword and Shield_Heater, and the Mage a script-built staff. The `R-27` constants are
+  untuned defaults.
+- D-520–D-522: VFX primitives and sprite atlas; prop selection per map.
+- The design values D-460–D-476 from the earlier design pass.
 
 ## Open
 
-- Input follow-ups noted in the #31 review, none blocking: the hub dispatcher
-  `preventDefault()`s Q/E/arrows without a modifier guard (`hub-shell.tsx`, §10.8 territory);
-  the shared `systemScratch.inputEdges` record consumes the whole press mask — a second
-  consumer needs its own record; the zero-tick-frame latch case predates #31.
-- **D-504 owner confirmations**: boss feeler length (4.0 m), commit time (30 ticks) and angles (`R-12.15`). Bosses now steer round blockers; fixtures re-recorded last on amd64.
-- **D-451 owner confirmations**: the obstacle-only enemy solid set versus ramp traversal
-  with pathfinding; and whether a contested handoff deserves a rule note (a zero-input
-  approach into a live region is terminal — measured: death at tick 10,190, charge frozen
-  at 63 of 90, zero resets).
-- Gameplay: Verdant Maw taunt not built; no player stun source (R-8.9, R-3.11); `bulwark_tide`
-  grants no shield while `04` and its doc comment still say it does; Bramble `stunChance` is
-  never rolled; Frost Shard has no L4 track entry; the headless Classic win is seed-pinned
-  (seed 4).
-- Determinism/perf: ability zones not in the R-16.5 fold; `poolGrowthEvents` has no producer;
-  `DamageQueue` is a plain array, bounded only by its pool.
-- Docs and contracts: `13` §10 says the boss comes at 60 s, but R-1.12 says 180 s; render
-  snapshot and boss fields are still optional (`regionIndex`, `portal`, `telegraphs`,
-  `bossIntro`, `displayName`, `enraged`); only the lowest-slot boss is projected.
-- `08` Deferred item 15 still asks the owner: whether focus loss *while no pointer lock is
-  held* should pause; live-and-locked focus loss already pauses through §10.3's lock edge.
-- `hasLineOfSight: () => true` in `src/sim/systems/targeting-system.ts` is still a permissive
-  stub.
-- Owner-only: playtests of P1–P3, the M8 verdict, GPU frame timings (`README.md` commands
-  table, "P3 target-hardware timings"), audio; disabling the seven CI workflow files in the
-  Actions UI (a PAT cannot); closing #28.
-- Local runs are not authoritative (arm64, no amd64 emulation — the golden-hash tests fail
-  on every ref here). x64 CI is the verdict, and it is currently out of quota. Until it
-  returns, browser checks run in the `horden-check` image — still arm64, so they classify
-  a change against a same-image `dev` baseline, not against the x64 CI class.
+- **`bulwark_tide` grants no shield.** The design gives no value for it; it was not built.
+- **Untuned visuals.** No owner playtest has judged the new character models, boss models, VFX or
+  props. The `R-27` values are defaults.
+- **Boss-steering ramp test.** It does not exercise steering (Medium). The Ashen seed stall seen
+  earlier did not reproduce.
+- **Mipmap bleed.** The Kenney atlas cells have no padding, so neighbouring cells can bleed at
+  heavy minification (cosmetic).
+- **Per-frame allocation red.** `create-run-renderer-draw`'s allocation test reads about 2,100
+  against a 2,048 limit. It was intermittent before, but at `012b5cf` it failed on both arm64 and
+  amd64. Next fix: find which render path allocates (the rigged player, boss actors or prop
+  loads are the new candidates).
+- **Older items from the previous status that still stand:**
+  - no Verdant Maw taunt;
+  - no player stun source (R-8.9, R-3.11);
+  - Frost Shard has no L4 track entry;
+  - ability zones are not in the R-16.5 fold;
+  - `poolGrowthEvents` has no producer;
+  - `13` §10 says the boss comes at 60 s, but R-1.12 says 180 s;
+  - `hasLineOfSight: () => true` is a permissive stub;
+  - `08` Deferred item 15 (focus loss without pointer lock).
+- **Owner-only:**
+  - playtests of P1–P3 and of the new art;
+  - closing #28;
+  - disabling the CI workflow files in the Actions UI, and Dependabot if wanted;
+  - GPU frame timings;
+  - audio.
+- **Browser reds** (known-flaky set; all pass on rerun): `p15-gate.spec.ts:248`,
+  `p3-perf.spec.ts:240`, `p2-gate.spec.ts:756`, `m0-controls.spec.ts:66`. Read a red set by test
+  name, never by count, and compare it with the base revision.
+
+## Rules overridden this session (owner instruction)
+
+- `AGENTS.md` §7: branches went straight to `dev` by fast-forward, without PRs.
+- `AGENTS.md` §2.3: one review round per branch; the coordinator re-checked fixes itself instead
+  of running a second round.
+- `AGENTS.md` §5: branches ran out of strict phase order, in parallel where their write scopes
+  were disjoint.
+- Lighter gate: typecheck, lint, the unit and render suites, determinism and the touched browser
+  specs, not the full browser matrix.
