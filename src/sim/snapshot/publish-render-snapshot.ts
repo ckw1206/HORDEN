@@ -60,6 +60,7 @@ import type { RenderSnapshot } from "@/core/contracts";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE, idx } from "@/core/ecs";
 import { secondsToTicks } from "@/core/time";
+import { abilityRowOf } from "@/content/abilities";
 import { roundEventDefById } from "@/content/events";
 import { loadRegion, requireRegion } from "@/content/maps";
 import { sampleGroundHeight, type GroundSurface } from "../world";
@@ -569,7 +570,9 @@ function scoutFor(sim: Sim): Scout {
         slot.z = projectile.position.z;
         slot.rotY = 0;
         slot.meshKind = LANE_FOR_PROJECTILE;
-        slot.tint = 0;
+        // The emitting skill's row in the ability table plus one (`0`: none or unknown); the
+        // renderer maps it to the skill's colour.
+        slot.tint = projectile.abilityId === null ? 0 : abilityRowOf(projectile.abilityId) + 1;
       },
       onOrb: (orb, slotIndex) => {
         const slot = nextRow(made);

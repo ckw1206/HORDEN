@@ -52,6 +52,7 @@ import {
 } from "./instance-pool";
 import { LOOT_ITEM_KEYS, LOOT_ITEM_OF_ROW } from "./loot-item-meshes";
 import { writeTintColor } from "./palette";
+import { writeProjectileTint } from "./projectile-tint";
 import {
   ENEMY_INSTANCE_CAPACITY,
   LOOT_INSTANCE_CAPACITY,
@@ -286,6 +287,7 @@ export function createSnapshotBridge(
   const lodDistanceSq = lod.distanceM * lod.distanceM;
   const playerVisual: number = MESH_KIND.PLAYER;
   const xpOrbVisual: number = MESH_KIND.XP_ORB;
+  const projectileVisual: number = MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
 
   let prev = createTickBlock(rowCapacity);
   let last = createTickBlock(rowCapacity);
@@ -542,6 +544,9 @@ export function createSnapshotBridge(
           }
         }
         if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!)) {
+          if (visualIndex === projectileVisual) {
+            writeProjectileTint(pool.colors, (pool.live - 1) * COLOR_FLOATS, lanes[base + 6]!);
+          }
           if (visualIndex === xpOrbVisual && orbValues !== undefined) {
             applyXpOrbTier(pool, orbValues[i] ?? 0);
           }

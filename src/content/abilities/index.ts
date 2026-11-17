@@ -141,6 +141,19 @@ export const ABILITY_DEFS: readonly AbilityDef[] = [
   thornlineEruption,
 ];
 
+const ABILITY_ROW_OF: ReadonlyMap<string, number> = new Map(
+  ABILITY_DEFS.map((def, row) => [def.id, row]),
+);
+
+/**
+ * The position of ability `id` in {@link ABILITY_DEFS}, or `-1`. A stable small number the
+ * render snapshot carries for a projectile, so presentation can look up the emitting skill
+ * without the snapshot carrying a string.
+ */
+export function abilityRowOf(id: string): number {
+  return ABILITY_ROW_OF.get(id) ?? -1;
+}
+
 /**
  * Build the `id → AbilityDef` map the content registry stores. Keying by the
  * record's own `id` (not by array position) is what makes a lookup independent
