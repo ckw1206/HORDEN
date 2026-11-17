@@ -42,10 +42,23 @@ export interface LevelUpOverlayViewProps {
   readonly dealIn?: boolean;
 }
 
+/**
+ * An XP level-up heading ends in the level, which the canvas draws as a gold chip; a heading
+ * that does not end in it (a round-end line, another locale's word order) stays whole.
+ */
+function splitLevelHeading(view: LevelUpView): { title: string; level: string | null } {
+  const level = String(view.level);
+  if (view.source !== "level" || !view.heading.endsWith(` ${level}`)) {
+    return { title: view.heading, level: null };
+  }
+  return { title: view.heading.slice(0, -level.length - 1), level };
+}
+
 /** Render the overlay for a view. Every control calls the handler in `actions`. */
 export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
   const { view, actions } = props;
   const focused = view.cards[clampIndex(props.focusedIndex, view.cards.length)];
+  const headingParts = splitLevelHeading(view);
   return (
     <div
       className="hz-overlay hz-level-up hz-v2"
@@ -59,7 +72,13 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
       <style>{LEVEL_UP_CSS}</style>
       <header className="hz-level-up-head">
         <h2 id="hz-level-up-title" className="hz-level-up-title" data-testid="level-up-title">
-          {view.heading}
+          {headingParts.title}
+          {headingParts.level === null ? null : (
+            <>
+              {" "}
+              <span className="hz-level-up-level">{headingParts.level}</span>
+            </>
+          )}
         </h2>
         {view.prompt === null ? null : <p className="hz-level-up-prompt">{view.prompt}</p>}
       </header>
@@ -95,11 +114,15 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
             </span>
             <span className="hz-card-id">
               <span className="hz-card-icon" aria-hidden="true">
-                <GameIcon iconId={card.iconId} name={card.name} size={40} />
+                <GameIcon iconId={card.iconId} name={card.name} size={52} />
               </span>
               <span className="hz-card-name">{card.name}</span>
               {card.levelLine !== null ? (
-                <span className="hz-card-level" data-testid={`level-up-level-${index}`}>
+                <span
+                  className="hz-card-level"
+                  data-kind={card.levelKind ?? undefined}
+                  data-testid={`level-up-level-${index}`}
+                >
                   {card.levelLine}
                 </span>
               ) : null}

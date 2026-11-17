@@ -5,7 +5,8 @@
  */
 
 import { ABILITY_DEFS, type AbilityDef } from "@/content/abilities";
-import { classById } from "@/content/classes";
+import { classById, type WeaponType } from "@/content/classes";
+import type { DashStyleKey } from "@/content/keys";
 import type { CharacterDef } from "@/content/creatures";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import { UNLOCK_DEFS, type UnlockDef } from "@/content/meta";
@@ -16,6 +17,8 @@ export interface AbilityRowView {
   readonly name: string;
   readonly element: string;
   readonly description: string;
+  /** The ability record's icon id; `null` when no record exists. */
+  readonly iconId: string | null;
 }
 
 /** One creature, as the roster and the detail panel draw it. */
@@ -34,6 +37,14 @@ export interface CreatureCardView {
   readonly requirement: string;
   readonly maxHealth: string;
   readonly moveSpeed: string;
+  /** Max health as a fraction of the roster's largest (the bar length; `R-15.8`). */
+  readonly maxHealthRatio: number;
+  /** Move speed as a fraction of the roster's largest (the bar length; `R-15.8`). */
+  readonly moveSpeedRatio: number;
+  /** `R-21.2` — the played class's dash style; `null` when the class has no record. */
+  readonly dashStyle: DashStyleKey | null;
+  /** `R-23.3` — the played class's default weapon type; `null` when the class has no record. */
+  readonly weaponType: WeaponType | null;
   /** One line per `statModifiers` entry. */
   readonly modifiers: readonly string[];
   readonly startingAbility: AbilityRowView;
@@ -66,12 +77,14 @@ function abilityRow(
   readonly cooldown: string;
 } {
   const def = abilities.find((candidate) => candidate.id === id);
-  if (def === undefined) return { name: id, element: "", description: "", cooldown: "" };
+  if (def === undefined)
+    return { name: id, element: "", description: "", iconId: null, cooldown: "" };
   const seconds = def.ultimateCooldownS ?? def.cooldownS;
   return {
     name: pickLocalized(locale, def.name, def.nameZhHant),
     element: def.element,
     description: pickLocalized(locale, def.description, def.descriptionZhHant),
+    iconId: def.iconId,
     cooldown: seconds === undefined ? "" : `${seconds} s`,
   };
 }
@@ -89,6 +102,8 @@ export function buildCreatureCards(
   abilities: readonly AbilityDef[] = ABILITY_DEFS,
   locale: Locale = "en-US",
 ): readonly CreatureCardView[] {
+  const healthMax = Math.max(...defs.map((def) => def.baseMaxHealth));
+  const speedMax = Math.max(...defs.map((def) => def.baseMoveSpeedMult));
   return defs.map((def) => {
     const ultimate = abilityRow(abilities, def.ultimateId, locale);
     const played = classById(def.classId);
@@ -107,6 +122,10 @@ export function buildCreatureCards(
       requirement: unlockRequirementText(def.unlockRequirementId, UNLOCK_DEFS, locale),
       maxHealth: String(def.baseMaxHealth),
       moveSpeed: `×${def.baseMoveSpeedMult.toFixed(2)}`,
+      maxHealthRatio: def.baseMaxHealth / healthMax,
+      moveSpeedRatio: def.baseMoveSpeedMult / speedMax,
+      dashStyle: played?.dashStyle ?? null,
+      weaponType: played?.weaponTypes[0] ?? null,
       modifiers: def.statModifiers.map(modifierLine),
       startingAbility: abilityRow(abilities, def.startingAbilityId, locale),
       passive: def.passiveTraitId,

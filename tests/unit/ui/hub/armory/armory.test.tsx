@@ -214,7 +214,7 @@ describe("item card (R-23.4)", () => {
     expect(card.lines[2]).toMatchObject({ word: "Honed", label: "Crit Rate" });
     const ui = render(view);
     expect(ui.text("armory-line-affix-0")).toContain("Fierce");
-    expect(ui.text("armory-line-affix-0")).toContain("· Damage +");
+    expect(ui.text("armory-line-affix-0")).toMatch(/Fierce.*Damage\+/);
     expect(ui.text("armory-line-affix-0")).toContain("Next level:");
     expect(card.levelText).toContain(`+0 / ${GEAR_UPGRADE_MAX.rare}`);
   });
@@ -660,7 +660,7 @@ describe("UI v3 drawn states (08 §16.2)", () => {
     );
     expect(group).toBeDefined();
     expect(textOf(group)).not.toContain("Implicit");
-    expect(ui.text("armory-line-implicit")).toContain("Implicit");
+    expect(ui.text("armory-lines")).toContain("Implicit");
     const line = ui.text("armory-line-affix-0");
     expect(line.indexOf("Damage +")).toBeLessThan(line.indexOf("→"));
     expect(line.indexOf("→")).toBeLessThan(line.indexOf("Next level:"));
@@ -674,9 +674,10 @@ describe("UI v3 drawn states (08 §16.2)", () => {
     expect(ui.byId("armory-affix-pick-0").props["checked"]).toBe(false);
     expect(ui.byId("armory-line-affix-1").props["data-selected"]).toBe("true");
     expect(ui.byId("armory-line-affix-0").props["data-selected"]).toBe("false");
-    expect(ui.text("armory-reroll")).toBe("Reroll affix: Honed");
+    expect(ui.text("armory-reroll")).toContain("Reroll affix: Honed");
     const none = render(buildArmoryView(state({ selectedUid: 1 })));
-    expect(none.text("armory-reroll")).toBe("Reroll affix");
+    expect(none.text("armory-reroll")).toContain("Reroll affix");
+    expect(none.text("armory-reroll")).not.toContain("Honed");
   });
 
   it("08 §16.2: selecting an affix calls back with its index", () => {

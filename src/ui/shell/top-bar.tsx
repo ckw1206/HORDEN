@@ -1,7 +1,7 @@
 /**
  * `ui/shell/top-bar` — the hub's top bar (`08` §4.1, §16.1; UI v3 §5.2): the wordmark, the Q and E
  * keycaps flanking one button per tab with the active one marked, the language menu (C17) and the
- * Essence and gold chips (`08` §16.4), each led by a glyph tile. It is drawn on every hub tab;
+ * Essence and gold chips (`08` §16.4), each led by a glyph tile and showing the figure alone (the word is read by a screen reader only). The language button closes the bar. It is drawn on every hub tab;
  * `Q`/`E` cycle the same tabs from the keyboard. The tab strip scrolls sideways when the labels
  * do not fit (a larger UI scale) and keeps the active tab in view; a label never wraps or clips.
  */
@@ -65,21 +65,24 @@ export function TopBar({
       <kbd className="hz-key" data-testid="tab-key-next" aria-hidden="true">
         E
       </kbd>
-      {onLocale === undefined ? null : (
-        <LocaleMenu locale={locale} onChange={onLocale} testId="hub-locale" />
-      )}
+      <span className="hz-topbar-spacer" />
       <p className="hz-chip hz-essence" data-testid="hub-essence">
         <span className="hz-chip-tile" data-kind="essence">
-          <Glyph name="essence" size={16} />
+          <Glyph name="essence" size={14} />
         </span>
-        {formatNumber(essenceBalance, locale)} {strings.essence}
+        {formatNumber(essenceBalance, locale)}
+        <span className="hz-visually-hidden"> {strings.essence}</span>
       </p>
       <p className="hz-chip hz-gold" data-testid="hub-gold">
         <span className="hz-chip-tile" data-kind="gold">
-          <Glyph name="coins" size={16} />
+          <Glyph name="coins" size={14} />
         </span>
-        {formatNumber(goldBalance, locale)} {strings.gold}
+        {formatNumber(goldBalance, locale)}
+        <span className="hz-visually-hidden"> {strings.gold}</span>
       </p>
+      {onLocale === undefined ? null : (
+        <LocaleMenu locale={locale} onChange={onLocale} testId="hub-locale" />
+      )}
     </header>
   );
 }

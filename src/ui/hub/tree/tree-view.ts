@@ -245,7 +245,7 @@ export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE)
 
 /**
  * Arrow-key navigation (`08` §10): the linked node whose direction from `fromId` best matches
- * `(dx, dy)` in screen terms (`dy` up is positive, as the layout's `y`), or `null` when no
+ * `(dx, dy)` in screen terms (`dy` as the record's `y`, which the graph draws downward), or `null` when no
  * linked node lies within 90° of it. Ties break by the node's order in the record.
  */
 export function neighbourInDirection(
@@ -272,6 +272,16 @@ export function neighbourInDirection(
   return best;
 }
 
+/**
+ * The node the card shows before the player picks one: the first node of the record that is
+ * linked to the allocation and not yet allocated (`R-22.2`), else the start node.
+ */
+export function defaultSelection(tree: SkillTreeDef, allocated: readonly string[]): string {
+  const held = (id: string): boolean => id === tree.startNodeId || allocated.includes(id);
+  const next = tree.nodes.find((n) => !held(n.id) && n.links.some(held));
+  return next?.id ?? tree.startNodeId;
+}
+
 export interface GraphPoint {
   readonly x: number;
   readonly y: number;
@@ -290,12 +300,12 @@ export interface GraphLayout {
 }
 
 /** The graph window's width in px (`08` §16.3). */
-export const GRAPH_WIDTH = 836;
-const GRAPH_HEIGHT = 560;
-const GRAPH_PAD = 56;
+export const GRAPH_WIDTH = 830;
+const GRAPH_HEIGHT = 470;
+const GRAPH_PAD = 48;
 
 /**
- * The tree at its layout coordinates (`y` up in the record) scaled to fit the graph window and
+ * The tree at its layout coordinates (`y` up in the record, drawn downward so the first spoke runs toward the bottom) scaled to fit the graph window and
  * centred in it. Each spoke is named by its branch id, read from its first bud's id
  * (`<class>_<branch>_b1`), and the label sits beside the spoke's third node, away from the axis.
  */
@@ -315,9 +325,9 @@ export function graphLayout(nodes: readonly TreeNodeView[]): GraphLayout {
     (GRAPH_HEIGHT - 2 * GRAPH_PAD) / Math.max(maxY - minY, 1),
   );
   const cx = GRAPH_WIDTH / 2 - ((minX + maxX) / 2) * scale;
-  const cy = GRAPH_HEIGHT / 2 + ((minY + maxY) / 2) * scale;
+  const cy = GRAPH_HEIGHT / 2 - ((minY + maxY) / 2) * scale;
   const at: Record<string, GraphPoint> = {};
-  for (const n of nodes) at[n.id] = { x: cx + n.x * scale, y: cy - n.y * scale };
+  for (const n of nodes) at[n.id] = { x: cx + n.x * scale, y: cy + n.y * scale };
   const branches: BranchLabel[] = [];
   for (const n of nodes) {
     const match = /^[a-z]+_([a-z]+)_b3$/.exec(n.id);

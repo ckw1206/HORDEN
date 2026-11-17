@@ -33,6 +33,7 @@ export function StatisticsScreen({
     >
       <section className="hz-window hz-stats-window">
         <header className="hz-window-bar">
+          <Glyph name="chart" size={16} />
           <h1 id="hz-stats-title" className="hz-window-title" tabIndex={-1}>
             {strings.heading}
           </h1>

@@ -23,6 +23,7 @@ import { createTreeStore } from "./tree-store";
 import { TREE_REFUSAL_KEY, treeStrings } from "./tree-strings";
 import {
   buildTreeView,
+  defaultSelection,
   graphLayout,
   neighbourInDirection,
   type HeartwoodInfo,
@@ -49,11 +50,12 @@ export interface SkillTreeViewProps {
   readonly onRespecConfirm: () => void;
 }
 
+/** Screen directions as record `(dx, dy)`: the graph draws the record's `y` downward. */
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowRight: [1, 0],
   ArrowLeft: [-1, 0],
-  ArrowUp: [0, 1],
-  ArrowDown: [0, -1],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
 };
 
 /** Corner points of a hexagon of circumradius `r`, flat top. */
@@ -130,6 +132,7 @@ export function SkillTreeView(props: SkillTreeViewProps) {
     }
   };
   const card = view.card;
+  const activeClass = view.classes.find((entry) => entry.active)?.name ?? "";
   const layout = graphLayout(view.nodes);
   const linkState = (a: TreeNodeView, b: TreeNodeView): "allocated" | "frontier" | "locked" =>
     a.state === "allocated" && b.state === "allocated"
@@ -152,160 +155,174 @@ export function SkillTreeView(props: SkillTreeViewProps) {
       data-testid="skill-tree"
       aria-labelledby="hz-tree-title"
     >
-      <section className="hz-window hz-tree-window">
-        <header className="hz-window-bar">
-          <h1 id="hz-tree-title" className="hz-window-title" tabIndex={-1}>
-            {strings.heading}
-          </h1>
-          <span className="hz-tree-caption">{strings.caption}</span>
-        </header>
-        <div className="hz-tree-head">
-          <div
-            className="hz-seg hz-tree-classes"
-            role="group"
-            aria-label={strings.classes}
-            data-testid="tree-classes"
-          >
-            {view.classes.map((entry, index) => (
-              <button
-                key={entry.id}
-                type="button"
-                data-testid={`tree-class-${entry.id}`}
-                aria-pressed={entry.active}
-                onClick={() => props.onClass(entry.id)}
-                onKeyDown={(event) => {
-                  const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-                  if (step === 0) return;
-                  event.preventDefault();
-                  const next =
-                    view.classes[(index + step + view.classes.length) % view.classes.length];
-                  if (next !== undefined) props.onClass(next.id);
-                }}
-              >
-                {entry.name}
-              </button>
-            ))}
-          </div>
-          <span className="hz-tree-caption" aria-label={strings.classKeys}>
-            <kbd className="hz-key">←</kbd> <kbd className="hz-key">→</kbd>
-          </span>
-          <span className="hz-tree-grow" />
-          <span className="hz-tree-chip hz-tree-num" data-testid="tree-points">
-            {strings.points} {view.pointsText}
-          </span>
-          <button
-            type="button"
-            className="hz-btn"
-            data-variant="secondary"
-            data-testid="tree-respec"
-            disabled={!view.canRespec}
-            onClick={view.canRespec ? props.onRespecAsk : undefined}
-          >
-            {view.canRespec ? `${strings.respec} (+◆ ${view.refundText})` : strings.respecNothing}
-          </button>
-        </div>
-        <div className="hz-window-body hz-tree-body">
-          <div>
-            <svg
-              className="hz-tree-graph"
-              viewBox={`0 0 ${layout.width} ${layout.height}`}
-              role="group"
-              aria-label={strings.graphLabel}
-              data-testid="tree-graph"
+      <div className="hz-tree-head">
+        <span className="hz-tree-label">{strings.classes}</span>
+        <div
+          className="hz-seg hz-tree-classes"
+          role="group"
+          aria-label={strings.classes}
+          data-testid="tree-classes"
+        >
+          {view.classes.map((entry, index) => (
+            <button
+              key={entry.id}
+              type="button"
+              data-testid={`tree-class-${entry.id}`}
+              aria-pressed={entry.active}
+              onClick={() => props.onClass(entry.id)}
+              onKeyDown={(event) => {
+                const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+                if (step === 0) return;
+                event.preventDefault();
+                const next =
+                  view.classes[(index + step + view.classes.length) % view.classes.length];
+                if (next !== undefined) props.onClass(next.id);
+              }}
             >
-              {view.nodes.map((node) =>
-                node.links.map((id) => {
-                  const other = byId[id];
-                  const from = layout.at[node.id];
-                  const to = layout.at[id];
-                  if (
-                    id <= node.id ||
-                    other === undefined ||
-                    from === undefined ||
-                    to === undefined
-                  )
-                    return null;
-                  return (
-                    <line
-                      key={`${node.id}|${id}`}
-                      className="hz-tree-link"
-                      data-link={linkState(node, other)}
-                      x1={from.x}
-                      y1={from.y}
-                      x2={to.x}
-                      y2={to.y}
-                    />
-                  );
-                }),
-              )}
-              {layout.branches.map((branch) => (
-                <text
-                  key={branch.name}
-                  className="hz-tree-branch"
-                  x={branch.x}
-                  y={branch.y}
-                  textAnchor={branch.x > layout.width / 2 ? "start" : "end"}
-                  data-testid={`tree-branch-${branch.name.toLowerCase()}`}
-                >
-                  {branch.name}
-                </text>
-              ))}
-              {view.nodes.map((node) => {
-                const at = layout.at[node.id] ?? { x: 0, y: 0 };
+              {entry.name}
+            </button>
+          ))}
+        </div>
+        <span className="hz-tree-caption" aria-label={strings.classKeys}>
+          <kbd className="hz-key">←</kbd> <kbd className="hz-key">→</kbd>
+        </span>
+        <span className="hz-tree-grow" />
+        <span className="hz-tree-chip hz-tree-num" data-testid="tree-points">
+          {strings.points} {view.pointsText}
+        </span>
+        <button
+          type="button"
+          className="hz-btn"
+          data-variant="secondary"
+          data-testid="tree-respec"
+          disabled={!view.canRespec}
+          onClick={view.canRespec ? props.onRespecAsk : undefined}
+        >
+          {view.canRespec ? (
+            <>
+              {strings.respec}{" "}
+              <span className="hz-tree-num hz-tree-refund">
+                {strings.refund} ◆ {view.refundText}
+              </span>
+            </>
+          ) : (
+            strings.respecNothing
+          )}
+        </button>
+      </div>
+      <div className="hz-tree-body">
+        <section className="hz-window hz-tree-window">
+          <header className="hz-window-bar">
+            <h1 id="hz-tree-title" className="hz-window-title" tabIndex={-1}>
+              {strings.heading} · {activeClass}
+            </h1>
+            <span className="hz-tree-grow" />
+            <span className="hz-tree-caption">{strings.graphHint}</span>
+          </header>
+          <svg
+            className="hz-tree-graph"
+            viewBox={`0 0 ${layout.width} ${layout.height}`}
+            role="group"
+            aria-label={strings.graphLabel}
+            data-testid="tree-graph"
+          >
+            {view.nodes.map((node) =>
+              node.links.map((id) => {
+                const other = byId[id];
+                const from = layout.at[node.id];
+                const to = layout.at[id];
+                if (id <= node.id || other === undefined || from === undefined || to === undefined)
+                  return null;
                 return (
-                  <g
-                    key={node.id}
-                    className="hz-tree-node"
-                    transform={`translate(${at.x} ${at.y})`}
-                    role="button"
-                    tabIndex={node.id === focusId ? 0 : -1}
-                    aria-label={`${node.name} — ${stateText[node.state]}`}
-                    aria-pressed={node.selected}
-                    data-node-id={node.id}
-                    data-testid={`tree-node-${node.id}`}
-                    data-kind={node.kind}
-                    data-state={node.state}
-                    data-selected={node.selected ? "true" : "false"}
-                    onClick={() => props.onSelect(node.id)}
-                    onKeyDown={(event) => onKey(event, node)}
-                  >
-                    <circle className="hz-sel" r={SELECT_RADIUS[node.kind]} />
-                    <Shape kind={node.kind} state={node.state} />
-                  </g>
+                  <line
+                    key={`${node.id}|${id}`}
+                    className="hz-tree-link"
+                    data-link={linkState(node, other)}
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                  />
                 );
-              })}
-            </svg>
-            <ul className="hz-tree-legend" aria-label={strings.legend} data-testid="tree-legend">
-              {legend.map(([kind, state, text]) => (
-                <li key={text}>
-                  <svg width="32" height="32" viewBox="-16 -16 32 32" aria-hidden="true">
-                    <Shape kind={kind} state={state} />
-                  </svg>
-                  {text}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <aside className="hz-tree-card" data-testid="tree-card">
-            {card === null ? null : (
-              <>
-                <div className="hz-tree-card-tags">
-                  <span className="hz-tag" data-kind="category" data-testid="tree-card-kind">
-                    {card.kindLabel}
-                  </span>
-                  <span className="hz-tag" data-kind="status" data-testid="tree-card-state">
-                    {stateText[card.state]}
-                  </span>
-                </div>
+              }),
+            )}
+            {layout.branches.map((branch) => (
+              <text
+                key={branch.name}
+                className="hz-tree-branch"
+                x={branch.x}
+                y={branch.y}
+                textAnchor={branch.x > layout.width / 2 ? "start" : "end"}
+                data-testid={`tree-branch-${branch.name.toLowerCase()}`}
+              >
+                {branch.name}
+              </text>
+            ))}
+            {view.nodes.map((node) => {
+              const at = layout.at[node.id] ?? { x: 0, y: 0 };
+              return (
+                <g
+                  key={node.id}
+                  className="hz-tree-node"
+                  transform={`translate(${at.x} ${at.y})`}
+                  role="button"
+                  tabIndex={node.id === focusId ? 0 : -1}
+                  aria-label={`${node.name} — ${stateText[node.state]}`}
+                  aria-pressed={node.selected}
+                  data-node-id={node.id}
+                  data-testid={`tree-node-${node.id}`}
+                  data-kind={node.kind}
+                  data-state={node.state}
+                  data-selected={node.selected ? "true" : "false"}
+                  onClick={() => props.onSelect(node.id)}
+                  onKeyDown={(event) => onKey(event, node)}
+                >
+                  <circle className="hz-sel" r={SELECT_RADIUS[node.kind]} />
+                  <Shape kind={node.kind} state={node.state} />
+                </g>
+              );
+            })}
+          </svg>
+          <ul className="hz-tree-legend" aria-label={strings.legend} data-testid="tree-legend">
+            {legend.map(([kind, state, text]) => (
+              <li key={text}>
+                <svg width="32" height="32" viewBox="-16 -16 32 32" aria-hidden="true">
+                  <Shape kind={kind} state={state} />
+                </svg>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <aside className="hz-window hz-tree-card" data-testid="tree-card">
+          {card === null ? null : (
+            <>
+              <header className="hz-window-bar">
                 <strong className="hz-tree-card-name" data-testid="tree-card-name">
                   {card.name}
                 </strong>
+                <span className="hz-tree-grow" />
+                <span className="hz-tag" data-kind="category" data-testid="tree-card-kind">
+                  {card.kindLabel}
+                </span>
+              </header>
+              <div className="hz-tree-card-body">
+                <span
+                  className="hz-tag hz-tree-state"
+                  data-state={card.state}
+                  data-testid="tree-card-state"
+                >
+                  {stateText[card.state]}
+                </span>
                 {card.lines.length === 0 ? null : (
                   <>
                     <span className="hz-tree-card-label">{strings[card.linesLabel]}</span>
                     <ul className="hz-tree-card-lines" data-testid="tree-card-lines">
                       {card.lines.map((line) => (
-                        <li key={line}>{line}</li>
+                        <li key={line}>
+                          <span className="hz-tree-num">{line.slice(0, line.indexOf(" "))}</span>{" "}
+                          <span>{line.slice(line.indexOf(" ") + 1)}</span>
+                        </li>
                       ))}
                     </ul>
                   </>
@@ -325,16 +342,16 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                   </>
                 )}
                 <span className="hz-tree-price hz-tree-num" data-testid="tree-card-price">
-                  {strings.price}
+                  <span>{strings.price}</span>
                   {card.priceText === "—" ? (
-                    " —"
+                    <span>—</span>
                   ) : (
-                    <>
+                    <span className="hz-tree-amount">
                       <span className="hz-tree-tile">
-                        <Glyph name="essence" size={16} />
+                        <Glyph name="essence" size={13} />
                       </span>
                       {card.priceText}
-                    </>
+                    </span>
                   )}
                 </span>
                 <div className="hz-tree-allocate">
@@ -350,11 +367,11 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                   </button>
                   {card.canAllocate ? <kbd className="hz-key">{strings.allocateKey}</kbd> : null}
                 </div>
-              </>
-            )}
-          </aside>
-        </div>
-      </section>
+              </div>
+            </>
+          )}
+        </aside>
+      </div>
       <div className="hz-tree-notice" aria-live="polite" data-testid="tree-notice">
         {props.toast === undefined || props.toast === null ? null : (
           <ToastView text={`✓ ${props.toast}`} testId="tree-toast" />
@@ -405,18 +422,19 @@ export function SkillTree({
   const tree = treeByClass(state.classId) ?? treeByClass(classId);
   if (tree === undefined) return null;
   const saved = state.profile.skillTrees[tree.classId];
+  const allocated = saved?.allocated ?? [];
+  const selectedId = state.selectedId ?? defaultSelection(tree, allocated);
   const view = buildTreeView(
     {
       tree,
-      allocated: saved?.allocated ?? [],
+      allocated,
       spent: saved?.essenceSpent ?? 0,
       essenceBalance: state.profile.essenceBalance,
-      selectedId: state.selectedId,
+      selectedId,
       heartwoods,
     },
     locale,
   );
-  const start = tree.startNodeId;
   const commit = async (action: () => Promise<void>): Promise<void> => {
     await action();
     if (store.getState().done !== null) onProfileChange?.(store.getState().profile);
@@ -425,7 +443,7 @@ export function SkillTree({
     <SkillTreeView
       view={view}
       locale={locale}
-      focusId={state.selectedId ?? start}
+      focusId={selectedId}
       confirmingRespec={state.confirming}
       notice={state.refusal === null ? null : strings[TREE_REFUSAL_KEY[state.refusal]]}
       toast={

@@ -49,8 +49,8 @@ describe("top bar (UI v3 §5.2, 08 §16.1)", () => {
     expect(e).toBeGreaterThan(html.indexOf("</nav>"));
     expect(html).toMatch(/data-kind="essence"[^>]*><svg[^>]*data-glyph="essence"/);
     expect(html).toMatch(/data-kind="gold"[^>]*><svg[^>]*data-glyph="coins"/);
-    expect(html).toContain("1,234 Essence");
-    expect(html).toContain("56 Gold");
+    expect(html).toMatch(/1,234<span[^>]*> Essence<\/span>/);
+    expect(html).toMatch(/56<span[^>]*> Gold<\/span>/);
   });
 
   it("scrolls the strip sideways and never wraps or shrinks a label", () => {
@@ -168,15 +168,55 @@ describe("Boot states (UI v3 §5.8, 08 §2.3)", () => {
 describe("dialog and overlay styling (UI v3 §5.8)", () => {
   it("the confirm dialog's title strip is ember, the toast's bar green or danger", () => {
     expect(WINDOW_CSS).toContain(".hz-confirm .hz-window-bar{background:var(--hz-ember)}");
-    expect(WINDOW_CSS).toMatch(/\.hz-toast\{[^}]*border-left:10px solid var\(--hz-go\)/);
+    expect(WINDOW_CSS).toMatch(/\.hz-toast::before\{[^}]*width:10px[^}]*background:var\(--hz-go\)/);
     expect(WINDOW_CSS).toContain(
-      '.hz-toast[data-tone="danger"]{border-left-color:var(--hz-danger)}',
+      '.hz-toast[data-tone="danger"]::before{background:var(--hz-danger)}',
     );
   });
 
   it("the round-end header is gold outlined caps", () => {
     expect(LEVEL_UP_CSS).toContain(
-      '.hz-level-up[data-source="round"] .hz-level-up-title{color:var(--hz-gold);text-shadow:var(--hz-ink-outline)}',
+      '.hz-level-up[data-source="round"] .hz-level-up-title{color:var(--hz-gold)}',
     );
+    expect(LEVEL_UP_CSS).toMatch(/\.hz-level-up-title\{[^}]*text-shadow:var\(--hz-ink-outline\)/);
+  });
+});
+
+describe("creature details window (UI v3 §5.2, R-15.8, R-20.1, R-21.2, R-23.3)", () => {
+  const cards = buildCreatureCards(CHARACTER_DEFS, ["emberling"]);
+
+  it("scales each stat bar by the roster's best and prints the real value", () => {
+    const healthMax = Math.max(...CHARACTER_DEFS.map((def) => def.baseMaxHealth));
+    for (const card of cards) {
+      const def = CHARACTER_DEFS.find((d) => d.id === card.id)!;
+      expect(card.maxHealthRatio).toBeCloseTo(def.baseMaxHealth / healthMax, 10);
+      expect(card.maxHealth).toBe(String(def.baseMaxHealth));
+      expect(card.moveSpeedRatio).toBeLessThanOrEqual(1);
+    }
+    expect(Math.max(...cards.map((c) => c.maxHealthRatio))).toBe(1);
+  });
+
+  it("draws the four icon tiles from the class record, and the dash and weapon words", () => {
+    const html = renderToStaticMarkup(
+      <CampView
+        cards={cards}
+        selectedId="emberling"
+        mode="classic"
+        difficulty="Normal"
+        regions={[]}
+        onSelect={vi.fn()}
+        onMode={vi.fn()}
+        onDifficulty={vi.fn()}
+        onBegin={vi.fn()}
+      />,
+    );
+    for (const id of ["starting-ability", "ultimate", "dash", "weapon"]) {
+      expect(html).toContain(`data-testid="detail-${id}"`);
+    }
+    const emberling = cards.find((c) => c.id === "emberling")!;
+    expect(emberling.dashStyle).not.toBeNull();
+    expect(emberling.weaponType).not.toBeNull();
+    expect(html).toMatch(/Weapon<\/span><strong[^>]*>(Bow|Staff|Axe|Greatsword)</);
+    expect(html).toMatch(/style="width:\d+%"/);
   });
 });

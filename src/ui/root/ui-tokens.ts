@@ -24,6 +24,8 @@ export const UI_COLOR_TOKENS: Readonly<Record<string, PaletteToken>> = {
   danger: "warning",
   ember: "ember_body",
   ground: "sun_warm",
+  meadow: "grass_light",
+  "meadow-edge": "grass_dark",
   // R-24.7 — the gold currency and the four gear rarities, under the rule's token names.
   coin: "gold.medium",
   "rarity-common": "drop.common",

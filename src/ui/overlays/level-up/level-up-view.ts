@@ -31,6 +31,8 @@ import { localizeUpgradeCopy } from "./upgrade-copy";
 /** The offer as published in the projection (`02` §9.2, `R-9.9`). */
 export type LevelUpChoice = NonNullable<UiProjection["choice"]>;
 
+export type LevelKind = "level" | "new" | "evolve";
+
 /** The F3 compare row: what the card changes, as `now → next` or one line. */
 export interface CompareRow {
   readonly now: string | null;
@@ -55,6 +57,8 @@ export interface LevelUpCardView {
   readonly hotkey: string | null;
   /** _Lv c → n_, _New_ or _Evolve_ (`08` §7.1), or `null` with no record. */
   readonly levelLine: string | null;
+  /** Which of the three the line is, so the card can colour a first pick apart from a level. */
+  readonly levelKind: LevelKind | null;
   /** The new level's track text for an ability upgrade (`04` §6), else `null`. */
   readonly effectText: string | null;
   readonly compare: CompareRow | null;
@@ -91,6 +95,7 @@ const NO_BUILD: LevelUpBuild = { activeAbilities: [], picks: [] };
 
 interface CardFacts {
   readonly levelLine: string;
+  readonly levelKind: LevelKind;
   readonly effectText: string | null;
   readonly compare: CompareRow | null;
 }
@@ -117,6 +122,7 @@ const stackable: FactsFor = (_copy, id, build, t) => {
   const current = pickedLevel(build, id);
   return {
     levelLine: current === 0 ? t.levelNew : fill(t.levels, { current, next: current + 1 }),
+    levelKind: current === 0 ? "new" : "level",
     effectText: null,
     compare: null,
   };
@@ -130,6 +136,7 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
     const nextText = track?.effectByLevel[next] ?? null;
     return {
       levelLine: fill(t.levels, { current, next }),
+      levelKind: "level",
       effectText: nextText,
       compare: {
         now: track?.effectByLevel[current] ?? fill(t.levelOnly, { level: current }),
@@ -141,6 +148,7 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
     const free = Math.max(0, SLOTS_ACTIVE_MAX - build.activeAbilities.length);
     return {
       levelLine: t.levelNew,
+      levelKind: "new",
       effectText: null,
       compare: { now: null, next: fill(t.freeSlots, { free, max: SLOTS_ACTIVE_MAX }) },
     };
@@ -148,6 +156,7 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
   Special(copy, _id, _build, t) {
     return {
       levelLine: t.levelEvolve,
+      levelKind: "evolve",
       effectText: null,
       compare:
         copy.replaces.length === 0
@@ -188,6 +197,7 @@ export function buildLevelUpView(
       drawnIndex: candidate.drawnIndex,
       hotkey: index < 9 ? String(index + 1) : null,
       levelLine: facts?.levelLine ?? null,
+      levelKind: facts?.levelKind ?? null,
       effectText: facts?.effectText ?? null,
       compare: facts?.compare ?? null,
     };

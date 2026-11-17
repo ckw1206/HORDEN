@@ -70,7 +70,12 @@ describe("08 §4.4 the Statistics view-model shows exactly the nine R-15.1 rows"
     expect(values["totalKills"]).toBe("1,480");
     expect(values["bestRunScore"]).toBe("9,120");
     expect(values["totalEssenceEarned"]).toBe("642");
-    expect(values["creaturesUnlocked"]).toBe("2");
+    expect(values["creaturesUnlocked"]).toBe("2 / 3");
+  });
+
+  it("takes N of n / N from the creature total it is given", () => {
+    const rows = buildStatisticsRows(SAMPLE, "en-US", 12);
+    expect(rows.find((row) => row.key === "creaturesUnlocked")?.value).toBe("2 / 12");
   });
 
   it("shows zeros on a fresh profile, with 00:00:00 for the two times", () => {
@@ -82,7 +87,7 @@ describe("08 §4.4 the Statistics view-model shows exactly the nine R-15.1 rows"
       totalKills: "0",
       bossesDefeated: "0",
       stagesCompleted: "0",
-      creaturesUnlocked: "0",
+      creaturesUnlocked: "0 / 3",
       totalPlaytimeS: "00:00:00",
       bestSurvivalTimeS: "00:00:00",
       bestRunScore: "0",

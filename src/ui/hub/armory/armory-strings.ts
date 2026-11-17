@@ -29,6 +29,9 @@ export const ARMORY_CATALOG = defineCatalog(
     noSelection: "Select an item or a slot.",
     materials: "Materials",
     implicit: "Implicit",
+    affixesHead: "Affixes · select one to reroll",
+    sortNote:
+      "Sorted by rarity, then drop order. A corner letter marks another class's item: inspectable, never equippable.",
     nextLevel: "Next level",
     maxLevelLine: "Max level reached",
     anyClass: "Any class",
@@ -119,6 +122,8 @@ export const ARMORY_CATALOG = defineCatalog(
     noSelection: "請選擇物品或部位。",
     materials: "材料",
     implicit: "基礎",
+    affixesHead: "詞綴 · 選擇一項重鑄",
+    sortNote: "依稀有度排序，再依掉落順序。角標字母表示其他職業的物品：可檢視，無法裝備。",
     nextLevel: "下一級",
     maxLevelLine: "已達最高等級",
     anyClass: "任何職業",

@@ -16,12 +16,17 @@ export const RESULTS_CSS = `
 .hz-results-rail{display:flex;gap:var(--hz-space-2);margin:0;padding:0;list-style:none;align-self:start;color:var(--hz-cream);font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case)}
 .hz-results-rail li{opacity:.6}
 .hz-results-rail li[data-state="current"],.hz-results-rail li[data-state="done"]{opacity:1}
-.hz-results-rail li[data-state="current"] .hz-results-rail-n{background:var(--hz-gold);color:var(--hz-ink)}
+.hz-results-rail li[data-state="current"] .hz-results-rail li[data-state="done"] .hz-results-rail-n{background:var(--hz-go);border-color:var(--hz-ink);color:var(--hz-ink)}
+.hz-results-rail-n{background:var(--hz-gold);color:var(--hz-ink)}
+.hz-results-rail li[data-state="done"] .hz-results-rail-n{background:var(--hz-go);border-color:var(--hz-ink);color:var(--hz-ink)}
 .hz-results-rail-n{display:inline-block;min-width:18px;padding:1px 4px;text-align:center;border:2px solid var(--hz-cream)}
-.hz-results-windows{grid-column:1 / -1;display:grid;grid-template-columns:30fr 28fr 28fr;gap:2cqw;align-items:start}
-@container (max-width:760px){.hz-results-windows{grid-template-columns:1fr}}
+.hz-results-windows{grid-column:1 / -1;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2cqw;align-items:stretch}
+.hz-results-windows>.hz-window{min-height:420px}
+.hz-results-windows>.hz-window>.hz-window-body{flex:1}
+.hz-results-windows .hz-ledger-total{margin-top:auto}
+@container (max-width:760px){.hz-results-windows{grid-auto-flow:row;grid-auto-columns:1fr}}
 .hz-results-cells{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--hz-space-2);margin:0}
-.hz-results .hz-stat{margin:0;padding:var(--hz-space-2);background:var(--hz-sand);box-shadow:var(--hz-well-inset)}
+.hz-results .hz-stat{display:flex;flex-direction:column;justify-content:flex-start;gap:var(--hz-space-1);border:0;margin:0;padding:var(--hz-space-2);background:var(--hz-sand);box-shadow:var(--hz-well-inset)}
 .hz-results .hz-stat dt,.hz-results-sub{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}
 .hz-results .hz-stat dd{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-20);font-variant-numeric:tabular-nums}
 .hz-ledger{margin:0}

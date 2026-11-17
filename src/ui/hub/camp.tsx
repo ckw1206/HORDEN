@@ -5,7 +5,7 @@
  * Classic only; Survival has no regions (`R-1.12`), so the row is absent. Begin run is the one
  * primary control and takes initial focus, so `Enter` begins the run; on a locked creature it is
  * disabled, carries the requirement text as its label and has no click handler (`08` §5.4).
- * The launch bar is two rows (UI v3 §5.2): the map, mode, difficulty, route and Begin run, then
+ * The meadow band behind the launch bar and the window looks are the stylesheet's. The launch bar is two rows (UI v3 §5.2): the map, mode, difficulty, route and Begin run, then
  * the Challenge chip group, which lays an optional modifier set over either mode (`R-1.17`); the
  * chosen challenge's description is shown under it.
  */
@@ -55,19 +55,21 @@ function Segmented<T extends string>(props: {
   return (
     <fieldset className="hz-seg" data-testid={props.testId}>
       <legend className="hz-seg-legend">{props.legend}</legend>
-      {props.options.map((option) => (
-        <label key={option.id} className="hz-seg-option" data-checked={option.id === props.value}>
-          <input
-            type="radio"
-            className="hz-visually-hidden"
-            name={props.name}
-            checked={option.id === props.value}
-            data-testid={`${props.name}-${option.id}`}
-            onChange={() => props.onChange(option.id)}
-          />
-          {option.label}
-        </label>
-      ))}
+      <div className="hz-seg-track">
+        {props.options.map((option) => (
+          <label key={option.id} className="hz-seg-option" data-checked={option.id === props.value}>
+            <input
+              type="radio"
+              className="hz-visually-hidden"
+              name={props.name}
+              checked={option.id === props.value}
+              data-testid={`${props.name}-${option.id}`}
+              onChange={() => props.onChange(option.id)}
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }
@@ -84,19 +86,21 @@ function ChipGroup(props: {
   return (
     <fieldset className="hz-chips" data-testid={props.testId}>
       <legend className="hz-seg-legend">{props.legend}</legend>
-      {props.options.map((option) => (
-        <label key={option.id} className="hz-chip-opt" data-checked={option.id === props.value}>
-          <input
-            type="radio"
-            className="hz-visually-hidden"
-            name={props.name}
-            checked={option.id === props.value}
-            data-testid={`${props.name}-${option.id}`}
-            onChange={() => props.onChange(option.id)}
-          />
-          {option.label}
-        </label>
-      ))}
+      <div className="hz-chips-track">
+        {props.options.map((option) => (
+          <label key={option.id} className="hz-chip-opt" data-checked={option.id === props.value}>
+            <input
+              type="radio"
+              className="hz-visually-hidden"
+              name={props.name}
+              checked={option.id === props.value}
+              data-testid={`${props.name}-${option.id}`}
+              onChange={() => props.onChange(option.id)}
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }
@@ -136,7 +140,10 @@ export function CampView({
           onSelect={onSelect}
           strings={strings}
         />
-        <p className="hz-help">{strings.rosterHint}</p>
+        <p className="hz-help hz-roster-hint">
+          <kbd className="hz-key">←</kbd>
+          <kbd className="hz-key">→</kbd> {strings.rosterHint}
+        </p>
       </section>
       {card === undefined ? null : <CreatureDetails card={card} strings={strings} />}
       <section className="hz-launch" data-testid="launch-bar">

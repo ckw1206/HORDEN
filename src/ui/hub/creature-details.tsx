@@ -1,102 +1,183 @@
 /**
  * `ui/hub/creature-details` — the creature details window of Camp and the Collection
- * (`08` §4.2, §5.1, §5.2; UI v2 §5.2). Read-only: a locked creature is fully inspectable, with
- * its requirement text in place of "Unlocked". The passive row of a creature with no passive
- * is the `08` §2.4 label. Also the roster strip of creature chips, a native radio group, so the
+ * (`08` §4.2, §5.1, §5.2; UI v3 §5.2): a sand title strip with the name, the class tag and the
+ * unlock state, the two stat bars, and a 2x2 grid of icon tiles (basic attack, ultimate, dash,
+ * weapon). Read-only: a locked creature is fully inspectable, with its requirement text in
+ * place of "Unlocked". The passive row of a creature with no passive is the `08` §2.4 label. Also the roster strip of creature chips, a native radio group, so the
  * arrow keys move the selection and Tab enters and leaves it. Chips are 2D; no canvas exists
  * outside the run (`08` §3.2).
  */
 
+import type { ReactNode } from "react";
+import { GameIcon, Glyph } from "../root/kit";
 import { CreatureChip } from "./collection/creature-chip";
 import type { HubStrings } from "./hub-strings";
 import type { AbilityRowView, CreatureCardView } from "./hub-view";
 
-function AbilityRow(props: {
+/** One stat row: the label, a bar whose length is the creature's share of the roster's best, and the value. */
+function StatRow(props: {
   readonly label: string;
-  readonly ability: AbilityRowView;
+  readonly value: string;
+  readonly ratio: number;
   readonly testId: string;
-  readonly cooldownLabel: string;
-  readonly cooldown?: string;
 }) {
-  const { name, element, description } = props.ability;
   return (
-    <div className="hz-detail-row" data-testid={props.testId}>
+    <div className="hz-detail-stat" data-testid={props.testId}>
       <span className="hz-detail-label">{props.label}</span>
-      <span>
-        <strong>{name}</strong>
-        {element === "" ? "" : ` · ${element}`}
-        {props.cooldown === undefined || props.cooldown === ""
-          ? ""
-          : ` · ${props.cooldownLabel} ${props.cooldown}`}
-        <br />
-        {description}
+      <div className="hz-bar" aria-hidden="true">
+        <i style={{ width: `${Math.round(props.ratio * 100)}%` }} />
+      </div>
+      <span className="hz-detail-stat-value">{props.value}</span>
+    </div>
+  );
+}
+
+/** One tile of the 2x2 grid: an icon in a slot, the label and the name (and element or cooldown when known). */
+function AbilityTile(props: {
+  readonly label: string;
+  readonly name: string;
+  readonly testId: string;
+  readonly icon: ReactNode;
+  readonly sub?: string;
+  readonly title?: string;
+  readonly featured?: boolean;
+}) {
+  return (
+    <div className="hz-ability-tile" data-testid={props.testId} title={props.title}>
+      <div className="hz-slot" data-featured={props.featured === true ? "true" : undefined}>
+        {props.icon}
+      </div>
+      <span className="hz-ability-text">
+        <span className="hz-detail-label">{props.label}</span>
+        <strong className="hz-ability-name">{props.name}</strong>
+        {props.sub === undefined || props.sub === "" ? null : (
+          <span className="hz-ability-sub">{props.sub}</span>
+        )}
       </span>
     </div>
   );
 }
 
-/** The details window of one creature. */
+function abilitySub(ability: AbilityRowView, cooldownLabel: string, cooldown?: string): string {
+  const parts = [ability.element];
+  if (cooldown !== undefined && cooldown !== "") parts.push(`${cooldownLabel} ${cooldown}`);
+  return parts.filter((part) => part !== "").join(" · ");
+}
+
+/**
+ * The details window of one creature. `readOnly` adds the Collection's read-only mark to the
+ * title strip (`08` §4.2).
+ */
 export function CreatureDetails({
   card,
   strings,
+  readOnly = false,
 }: {
   readonly card: CreatureCardView;
   readonly strings: HubStrings;
+  readonly readOnly?: boolean;
 }) {
   return (
     <section
-      className="hz-panel hz-detail"
+      className="hz-window hz-detail"
       data-testid="creature-detail"
       data-creature={card.id}
       data-locked={card.locked ? "true" : "false"}
       aria-labelledby={`hz-detail-${card.id}`}
     >
-      <div className="hz-row">
-        <h2 id={`hz-detail-${card.id}`} className="hz-subtitle" data-testid="detail-name">
+      <header className="hz-window-bar">
+        <h2 id={`hz-detail-${card.id}`} className="hz-detail-name" data-testid="detail-name">
           {card.name}
         </h2>
-        <span className="hz-tag" data-testid="detail-status">
+        <span className="hz-tag" data-kind="category" data-testid="detail-class-tag">
+          {card.className}
+        </span>
+        <span
+          className="hz-tag"
+          data-state={card.locked ? "locked" : "unlocked"}
+          data-testid="detail-status"
+        >
           {card.locked ? `${strings.locked}: ${card.requirement}` : `${strings.unlocked} ✓`}
         </span>
-      </div>
-      <p className="hz-detail-class" data-testid="detail-class">
-        <strong>{card.className}</strong>
-        {card.roleLine === "" ? "" : ` — ${card.roleLine}`}
-      </p>
-      <p className="hz-detail-description" data-testid="detail-description">
-        {card.description}
-      </p>
-      <div className="hz-detail-row" data-testid="detail-stats">
-        <span className="hz-detail-label">{strings.maxHealth}</span>
-        <span>{card.maxHealth}</span>
-        <span className="hz-detail-label">{strings.moveSpeed}</span>
-        <span>{card.moveSpeed}</span>
-        {card.modifiers.map((line) => (
-          <span key={line}>{line}</span>
-        ))}
-      </div>
-      <AbilityRow
-        label={strings.startingAbility}
-        testId="detail-starting-ability"
-        cooldownLabel={strings.cooldown}
-        ability={card.startingAbility}
-      />
-      <AbilityRow
-        label={strings.ultimate}
-        testId="detail-ultimate"
-        cooldownLabel={strings.cooldown}
-        ability={card.ultimate}
-        cooldown={card.ultimate.cooldown}
-      />
-      <div className="hz-detail-row" data-testid="detail-passive">
-        {card.passive === null ? (
-          <span className="hz-detail-label">{strings.passiveNotInPhase}</span>
-        ) : (
-          <>
-            <span className="hz-detail-label">{strings.passive}</span>
-            <span>{card.passive}</span>
-          </>
-        )}
+        {readOnly ? (
+          <span className="hz-detail-readonly" data-testid="collection-readonly">
+            {strings.readOnlyCaption}
+          </span>
+        ) : null}
+      </header>
+      <div className="hz-window-body">
+        <p className="hz-detail-class" data-testid="detail-class">
+          <strong>{card.className}</strong>
+          {card.roleLine === "" ? "" : ` — ${card.roleLine}`}
+        </p>
+        <p className="hz-detail-description" data-testid="detail-description">
+          {card.description}
+        </p>
+        <div className="hz-stats" data-testid="detail-stats">
+          <StatRow
+            label={strings.maxHealth}
+            value={card.maxHealth}
+            ratio={card.maxHealthRatio}
+            testId="detail-max-health"
+          />
+          <StatRow
+            label={strings.moveSpeed}
+            value={card.moveSpeed}
+            ratio={card.moveSpeedRatio}
+            testId="detail-move-speed"
+          />
+        </div>
+        <div className="hz-ability-grid">
+          <AbilityTile
+            label={strings.basicAttack}
+            name={card.startingAbility.name}
+            testId="detail-starting-ability"
+            sub={abilitySub(card.startingAbility, strings.cooldown)}
+            title={card.startingAbility.description}
+            icon={
+              <GameIcon
+                iconId={card.startingAbility.iconId}
+                name={card.startingAbility.name}
+                size={33}
+              />
+            }
+          />
+          <AbilityTile
+            label={strings.ultimate}
+            name={card.ultimate.name}
+            testId="detail-ultimate"
+            sub={abilitySub(card.ultimate, strings.cooldown, card.ultimate.cooldown)}
+            title={card.ultimate.description}
+            featured
+            icon={<GameIcon iconId={card.ultimate.iconId} name={card.ultimate.name} size={33} />}
+          />
+          {card.dashStyle === null ? null : (
+            <AbilityTile
+              label={strings.dash}
+              name={strings[`dash_${card.dashStyle}`]}
+              testId="detail-dash"
+              icon={<span className="hz-dash-mark" aria-hidden="true" />}
+            />
+          )}
+          {card.weaponType === null ? null : (
+            <AbilityTile
+              label={strings.weapon}
+              name={strings[`weapon_${card.weaponType}`]}
+              testId="detail-weapon"
+              icon={<GameIcon iconId="gear_weapon" name={strings.weapon} size={33} />}
+            />
+          )}
+        </div>
+        <div className="hz-detail-passive" data-testid="detail-passive">
+          {card.passive === null ? (
+            <span className="hz-detail-label">{strings.passiveNotInPhase}</span>
+          ) : (
+            <>
+              <span className="hz-detail-label">{strings.passive}</span>
+              <span>{card.passive}</span>
+            </>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -131,6 +212,7 @@ export function RosterStrip({
         <label
           key={entry.id}
           className="hz-roster-card"
+          title={entry.locked ? `${strings.locked}: ${entry.requirement}` : undefined}
           data-testid={`${prefix}-${entry.id}`}
           data-locked={entry.locked ? "true" : "false"}
           data-selected={entry.id === selectedId ? "true" : "false"}
@@ -144,10 +226,15 @@ export function RosterStrip({
             data-testid={`${prefix}-${entry.id}-radio`}
             onChange={() => onSelect(entry.id)}
           />
+          {entry.locked ? (
+            <span className="hz-roster-lock">
+              <Glyph name="lock" size={16} label={strings.locked} />
+            </span>
+          ) : null}
           <CreatureChip modelId={entry.modelId} locked={entry.locked} />
-          <span className="hz-roster-name">
-            {entry.locked ? "🔒︎ " : ""}
-            {entry.name}
+          <span className="hz-roster-name">{entry.name}</span>
+          <span className="hz-tag" data-kind="category">
+            {entry.className}
           </span>
         </label>
       ))}

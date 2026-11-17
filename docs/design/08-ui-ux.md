@@ -373,13 +373,13 @@ Renders exactly the persisted set of `R-15.1` / `05` §11.1, and nothing else (n
 | Total kills | `totalKills` |
 | Bosses defeated | `bossesDefeated` |
 | Stages completed | `stagesCompleted` |
-| Creatures unlocked | `creaturesUnlocked` (derived from the unlock-set size, `05` §11.4) |
+| Creatures unlocked | `creaturesUnlocked` (derived from the unlock-set size, `05` §11.4), shown as `n / N`: `N` is the number of creature records (`CHARACTER_DEFS`) |
 | Total playtime | `totalPlaytimeS`, formatted hh:mm:ss |
 | Best survival time | `bestSurvivalTimeS` |
 | Best run score | `bestRunScore` |
 | Total Essence earned | `totalEssenceEarned` |
 
-The nine rows are the whole screen: the local rank and the per-character record (`12` D8) are not shown (`DECISIONS.md` D-304). `totalPlaytimeS` and `bestSurvivalTimeS` format as `hh:mm:ss`; the integer counters show as integers; a fresh profile shows every row as zero (`00:00:00` for the two times). The values come from the port's `StatisticsReadModel` (§4.6), which carries the durable `StatisticsDoc` fields and no more.
+The nine rows are the whole screen: the local rank and the per-character record (`12` D8) are not shown (`DECISIONS.md` D-304). `totalPlaytimeS` and `bestSurvivalTimeS` format as `hh:mm:ss`; the other integer counters show as integers and `Creatures unlocked` shows `n / N` (owned of total creatures); a fresh profile shows every row as zero (`00:00:00` for the two times, `0 / N` for creatures). The values come from the port's `StatisticsReadModel` (§4.6), which carries the durable `StatisticsDoc` fields and no more.
 
 This screen has no "clear statistics" control: nothing in the rulebook grants one and adding it would be scope creep (`AGENTS.md` §5).
 

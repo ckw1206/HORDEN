@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { CreatureDetails } from "../creature-details";
 import { CollectionChips } from "./collection-chips";
-import { DEFAULT_LOCALE, LaterShelf, type Locale } from "../../root/kit";
+import { DEFAULT_LOCALE, Glyph, LaterShelf, type Locale } from "../../root/kit";
 import { collectionProgress, hubStrings, type HubStrings } from "../hub-strings";
 import type { CreatureCardView } from "../hub-view";
 
@@ -45,27 +45,30 @@ export function CreatureCollectionView({
     >
       <section className="hz-window hz-collection-grid">
         <header className="hz-window-bar">
+          <Glyph name="backpack" size={16} />
           <h1 id="hz-collection-title" className="hz-window-title">
             {strings.collectionHeading}
           </h1>
         </header>
         <div className="hz-window-body">
-          <p className="hz-help" data-testid="collection-progress">
-            {collectionProgress(strings, owned, cards.length)}
-          </p>
-          <div
-            className="hz-collection-bar"
-            role="progressbar"
-            aria-label={strings.collectionHeading}
-            aria-valuemin={0}
-            aria-valuemax={cards.length}
-            aria-valuenow={owned}
-            data-testid="collection-bar"
-          >
-            <span
-              className="hz-collection-fill"
-              style={{ width: `${cards.length === 0 ? 0 : (owned / cards.length) * 100}%` }}
-            />
+          <div className="hz-collection-progress">
+            <div
+              className="hz-bar"
+              role="progressbar"
+              aria-label={strings.collectionHeading}
+              aria-valuemin={0}
+              aria-valuemax={cards.length}
+              aria-valuenow={owned}
+              data-testid="collection-bar"
+            >
+              <i
+                className="hz-collection-fill"
+                style={{ width: `${cards.length === 0 ? 0 : (owned / cards.length) * 100}%` }}
+              />
+            </div>
+            <span className="hz-collection-count" data-testid="collection-progress">
+              {collectionProgress(strings, owned, cards.length)}
+            </span>
           </div>
           <CollectionChips
             cards={cards}
@@ -74,17 +77,10 @@ export function CreatureCollectionView({
             strings={strings}
             autofocus
           />
+          <LaterShelf locale={locale} testId="collection-later" items={collectionLater(strings)} />
         </div>
       </section>
-      {card === undefined ? null : (
-        <div className="hz-collection-detail">
-          <p className="hz-window-caption" data-testid="collection-readonly">
-            {strings.readOnlyCaption}
-          </p>
-          <CreatureDetails card={card} strings={strings} />
-        </div>
-      )}
-      <LaterShelf locale={locale} testId="collection-later" items={collectionLater(strings)} />
+      {card === undefined ? null : <CreatureDetails card={card} strings={strings} readOnly />}
     </main>
   );
 }

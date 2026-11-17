@@ -10,7 +10,8 @@ import { defineCatalog, resolveStrings, type Locale, type Strings } from "../../
 export const TREE_CATALOG = defineCatalog(
   {
     heading: "Skill Tree",
-    caption: "Permanent · Hub only",
+    graphHint: "Arrows move to a linked node · Enter selects",
+    refund: "refund",
     points: "Points",
     allocate: "Allocate",
     entries: "Entries",
@@ -55,7 +56,8 @@ export const TREE_CATALOG = defineCatalog(
   },
   {
     heading: "技能樹",
-    caption: "永久 · 僅限營地",
+    graphHint: "方向鍵移至相連節點 · Enter 選取",
+    refund: "退還",
     points: "點數",
     allocate: "配置",
     entries: "效果",

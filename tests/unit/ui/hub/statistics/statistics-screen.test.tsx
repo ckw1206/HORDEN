@@ -123,13 +123,13 @@ describe("UI v3 §5.3 Statistics window (08 §4.4)", () => {
     const html = renderToString(<StatisticsScreen statistics={FRESH} />);
     expect(html).toMatch(/data-testid="statistics-caption"[^>]*>Profile · This device</);
     expect(html.match(/class="hz-stat-tile"/g)).toHaveLength(9);
-    expect(html.match(/<svg[^>]*data-glyph=/g)).toHaveLength(9);
+    expect(html.match(/class="hz-stat-tile"[^>]*><svg[^>]*data-glyph=/g)).toHaveLength(9);
   });
 
   it("a fresh profile shows zeros and 00:00:00 in all nine cells, never blank", () => {
     const rows = buildStatisticsRows(FRESH);
     expect(rows).toHaveLength(9);
-    for (const r of rows) expect(r.value).toMatch(/^(0|00:00:00)$/);
+    for (const r of rows) expect(r.value).toMatch(/^(0|0 \/ 3|00:00:00)$/);
     expect(rows.every((r) => r.glyph.length > 0)).toBe(true);
   });
 });

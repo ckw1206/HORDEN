@@ -54,7 +54,12 @@ export function CollectionChips({
           >
             {entry.className}
           </span>
-          <span className="hz-tag" data-kind="status" data-testid={`collection-status-${entry.id}`}>
+          <span
+            className="hz-tag"
+            data-kind="status"
+            data-state={entry.locked ? "locked" : "unlocked"}
+            data-testid={`collection-status-${entry.id}`}
+          >
             {entry.locked ? <Glyph name="lock" size={12} /> : null}
             {entry.locked ? strings.locked : strings.unlocked}
           </span>

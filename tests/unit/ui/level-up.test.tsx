@@ -445,3 +445,22 @@ describe("keyboard (08 §7.4, §10.6, §10.8)", () => {
     for (const fn of Object.values(bridge)) expect(fn).not.toHaveBeenCalled();
   });
 });
+
+describe("canvas look (08 §7.1, §7.8)", () => {
+  const html = (over: Parameters<typeof levelUpProjection>[0] = {}) =>
+    rootHtml(levelUpProjection(over));
+
+  it("an XP level-up draws its level as a chip after the title; a round-end heading stays whole", () => {
+    expect(html()).toMatch(/level-up-title">Level up <span class="hz-level-up-level">4<\/span>/);
+    expect(html({ source: "round", roundIndex: 2 })).not.toContain('class="hz-level-up-level"');
+  });
+
+  it("a first pick is marked kind=new and a level step kind=level on the card's level tag", () => {
+    const view = viewFor();
+    expect(view.cards.map((c) => c.levelKind)).toEqual(
+      view.cards.map((c) => (c.levelLine === "New" ? "new" : c.levelKind)),
+    );
+    expect(view.cards.every((c) => c.levelKind !== null)).toBe(true);
+    expect(html()).toContain('data-kind="new"');
+  });
+});

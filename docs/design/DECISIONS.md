@@ -1620,6 +1620,9 @@
   2. Camp's launch bar is two rows; Challenge is a wrapping radio-chip group (a segmented control does not fit seven options at 1280px) that keeps the `challenge-group` radiogroup contract (`R-1.17`).
   3. Collection, Laboratory, Armory, Skill Tree, Statistics and Settings take the §5.3 drawings; Boot, the round-end header, the guest results step, C14 and C13 take §5.8.
   4. Every number shown comes from the existing records and rule IDs; the canvas values are placeholders.
+  5. Rulings (owner to confirm), from the artboard comparison: the Statistics "Creatures unlocked" cell reads `n / N`, `0 / N` on a fresh profile (`08` §4.4 amended); creature and class portraits are the shipped 3D class portrait and class icons, not the canvas blobs; where the canvas, the doc and the code disagree, the canvas sets the look and the data sets the values.
+  6. Canvas elements with no data behind them are not drawn (AGENTS.md §5): the Power stat bar, the Collection and Camp placeholder annotations, the Fresh-profile panel, the rarity toast, the doll caption, the Disabled-labels legend, the Start scene blobs and the Q/E hint and Seed on Pause.
+  7. Kept from the code against the canvas: the details window's passive line (`08` §2.4), Back on Boot loading, the gold safe button on confirm, the per-section Settings tabs, Difficulty under Controls, one pip per level (the data's maximum), the Challenge chips of the records that exist, and the Skill Tree graph drawn y-flipped with the Up/Down arrows swapped to match.
 - **Not changed:** `src/sim`, the save schema, the rulebook, content and the hash. No new game value, no dependency.
 - **Not built:** the spec's "Needs owner" rows (F7 low-health, hurt flash, level flash).
 - **Reversal:** revert the gap-pass commit(s); the shipped v2/v3 tab layouts return. Nothing else depends on them.

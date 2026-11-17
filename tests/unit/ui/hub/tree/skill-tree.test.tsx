@@ -207,9 +207,9 @@ describe("SkillTreeView", () => {
       (node.props["onKeyDown"] as (e: unknown) => void)(event);
       return event;
     };
-    pressed("mage_pyreheart_b1", "ArrowDown");
+    pressed("mage_pyreheart_b1", "ArrowUp");
     expect(onSelect).toHaveBeenLastCalledWith("mage_start");
-    pressed("mage_start", "ArrowUp");
+    pressed("mage_start", "ArrowDown");
     expect(onSelect).toHaveBeenLastCalledWith("mage_pyreheart_b1");
     expect(focus).toHaveBeenCalledTimes(2);
     pressed("mage_start", "Enter");

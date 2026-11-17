@@ -338,6 +338,7 @@ export function SettingsPanelView({
             ))}
           </nav>
           <div className="hz-settings-rows" data-testid={`settings-rows-${section}`}>
+            <h3 className="hz-settings-group">{strings[SECTION_KEY[section]]}</h3>
             <Rows settings={settings} actions={actions} inRun={inRun} strings={strings} />
           </div>
           <div className="hz-settings-later">

@@ -4,6 +4,7 @@
  * rows are exactly the nine `R-15.1` counters, in `08` §4.4's table order.
  */
 
+import { CHARACTER_DEFS } from "@/content/creatures";
 import type { StatisticsReadModel } from "@/core/contracts";
 import { DEFAULT_LOCALE, formatNumber, type GlyphName, type Locale } from "../../root/kit";
 import { statisticsStrings } from "./statistics-strings";
@@ -34,12 +35,12 @@ const ROW_KEYS: readonly (keyof StatisticsReadModel)[] = [
 const GLYPH_OF: Readonly<Record<keyof StatisticsReadModel, GlyphName>> = {
   totalRuns: "play",
   totalKills: "skull",
-  bossesDefeated: "shield",
-  stagesCompleted: "chart",
-  creaturesUnlocked: "heart",
+  bossesDefeated: "trophy",
+  stagesCompleted: "mapPin",
+  creaturesUnlocked: "backpack",
   totalPlaytimeS: "clock",
   bestSurvivalTimeS: "clock",
-  bestRunScore: "trophy",
+  bestRunScore: "chart",
   totalEssenceEarned: "essence",
 };
 
@@ -70,18 +71,21 @@ export const NO_VALUE = "—";
 
 /**
  * The nine rows, in `08` §4.4 order. Integer counters show as integers in the locale's
- * grouping; a value below zero renders as {@link NO_VALUE} (UI v2 C12).
+ * grouping; Creatures unlocked reads `n / N` (`08` §4.4); a value below zero renders as {@link NO_VALUE} (UI v2 C12).
  */
 export function buildStatisticsRows(
   statistics: StatisticsReadModel,
   locale: Locale = DEFAULT_LOCALE,
+  creatureTotal: number = CHARACTER_DEFS.length,
 ): readonly StatisticsRowView[] {
   const strings = statisticsStrings(locale);
   return ROW_KEYS.map((key) => {
     const raw = statistics[key];
     let value: string;
     if (raw < 0) value = NO_VALUE;
-    else value = TIME_KEYS.has(key) ? formatDurationHms(raw) : formatNumber(raw, locale);
+    else if (key === "creaturesUnlocked") {
+      value = `${formatNumber(raw, locale)} / ${formatNumber(creatureTotal, locale)}`;
+    } else value = TIME_KEYS.has(key) ? formatDurationHms(raw) : formatNumber(raw, locale);
     return { key, label: strings[key], value, glyph: GLYPH_OF[key] };
   });
 }

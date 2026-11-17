@@ -73,6 +73,7 @@ export function UpgradeLaboratoryView({
     >
       <section className="hz-window hz-lab-window">
         <header className="hz-window-bar">
+          <Glyph name="settings" size={16} />
           <h1 id="hz-lab-title" className="hz-window-title" tabIndex={-1}>
             {strings.heading}
           </h1>
