@@ -678,7 +678,10 @@ function assemble(
       for (let i = 0; i < meshes.length; i += 1) {
         // A lane whose rigged model is drawn keeps its instanced rows at zero size: nothing of
         // them shows, and the uploaded transforms still carry each row's position (`23` §8).
-        const hide = i === drawnLane || bosses.drawn(VISUALS[i]!.meshKind);
+        const hide =
+          i === drawnLane ||
+          bosses.drawn(VISUALS[i]!.meshKind) ||
+          bosses.awaiting(VISUALS[i]!.meshKind);
         const live = bridge.pools[i]!.live;
         if (hide) collapseRows(bridge.pools[i]!.matrices, live);
         const mesh = meshes[i]!;

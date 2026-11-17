@@ -106,6 +106,12 @@ export interface BossActors {
   ): void;
   /** Whether `lane`'s model is drawn this frame (the caller hides the lane's instances). */
   drawn(lane: number): boolean;
+  /**
+   * Whether `lane`'s model is still loading. The caller keeps the lane's instanced placeholder
+   * at zero size meanwhile, so no placeholder boss shows before the model (`09` §11.9: only a
+   * failed load leaves it).
+   */
+  awaiting(lane: number): boolean;
   dispose(): void;
 }
 
@@ -125,6 +131,7 @@ export function createBossActors(
   root.visible = false;
   const models = new Map<number, CharacterModel>();
   const loading = new Set<number>();
+  const failed = new Set<number>();
   const states = new Map<number, LaneState>();
   const shown = new Set<number>();
   const laneCount = new Map<number, number>();
@@ -144,6 +151,7 @@ export function createBossActors(
         root.add(model.root);
       })
       .catch((error: unknown) => {
+        failed.add(lane);
         // The lane keeps its procedural model (`09` §11.9); say so once.
         console.warn(`render/scene: boss model "${file}" did not load`, error);
       });
@@ -216,6 +224,9 @@ export function createBossActors(
     },
     drawn(lane): boolean {
       return shown.has(lane);
+    },
+    awaiting(lane): boolean {
+      return loading.has(lane) && !models.has(lane) && !failed.has(lane);
     },
     update(frame, dt): void {
       shown.clear();

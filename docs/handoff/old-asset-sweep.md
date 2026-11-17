@@ -43,6 +43,13 @@ an intentional fallback (model standard `23`, `09` §11.9) or needs a ruling. Ev
 7. **No dead exports were checked** with a tool: `knip` and `ts-prune` are not installed here, and adding
    one is a dependency change (AGENTS §8). A hand grep found none in `src/render`.
 
+## Rulings applied (coordinator, owner to confirm)
+
+Shield, hammer and dagger: kept, unmapped, content-ready (no off-hand slot, no hammer or dagger weapon
+type in `BASE_ITEMS`). `bar` primitive and atlas cells: kept. `09` build status and traceability rows:
+reworded. Handoff notes: kept. Boss lane: zero size while its model loads. The white slash beside the
+dock is the ultimate's shine (`src/ui/hud/hud-css.ts:144`), reported to the coordinator.
+
 ## Follow-up (deferred, coordinator ruling)
 
 The friendly projectile body still draws white (`bolt-friendly`; its tint lane is 0). Tinting it by the

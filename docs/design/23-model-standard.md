@@ -233,8 +233,8 @@ reads the committed files and runs the validator as a boss.
   `hit` for a hit cue. A step against the facing plays `move` backwards (D-525).
 - `render/scene/boss-actors` draws each boss lane's model (`guardian_rootbeast` on `BOSS`,
   `finalboss_rootheart` on `BOSS_FINAL`) and hides that lane's instanced placeholder while it
-  is drawn; a lane with two live bosses, or a model that has not loaded, keeps the placeholder
-  (`09` §11.9). The clips are inferred from the snapshot (§10).
+  is drawn or loading (at zero size, keeping the row's translation); a lane with two live
+  bosses, or a model whose load failed, keeps the placeholder (`09` §11.9). The clips are inferred from the snapshot (§10).
 - `render/scene/character-preview` is a small turntable canvas for the camp portrait
   (`ui/hub/character-preview`): the same `.glb`, idling, turning slowly. The UI hands it a
   host element and a file name and reads nothing back.

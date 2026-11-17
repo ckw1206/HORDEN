@@ -112,6 +112,19 @@ describe("createBossActors — 23 §8, 23 §10", () => {
     warn.mockRestore();
   });
 
+  it("awaiting is true only while a boss model loads: not with no host, not after a failure", async () => {
+    expect(createBossActors(null, GRADIENT, vi.fn()).awaiting(MESH_KIND.BOSS)).toBe(false);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const failing = createBossActors("/", GRADIENT, () => Promise.reject(new Error("404")));
+    expect(failing.awaiting(MESH_KIND.BOSS)).toBe(true);
+    expect(failing.awaiting(MESH_KIND.PLAYER)).toBe(false);
+    await settle();
+    expect(failing.awaiting(MESH_KIND.BOSS)).toBe(false);
+    warn.mockRestore();
+    const { actors } = await make();
+    expect(actors.awaiting(MESH_KIND.BOSS)).toBe(false);
+  });
+
   it("places the model on its row, hides only that lane's instances, and plays idle then move", async () => {
     const { actors, models } = await make();
     const beast = models.get("guardian_rootbeast")!;

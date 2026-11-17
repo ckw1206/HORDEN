@@ -8,7 +8,12 @@ import { makeSnapshot } from "./snapshot-fixture";
 /** `23` §8, `09` §11.9: while a class model is drawn, its lane's instanced copy of the player is not. */
 
 const seen = vi.hoisted(() => ({ scene: null as null | Scene, camera: null as null | Camera }));
-const actors = vi.hoisted(() => ({ ready: true, awaiting: false, drawn: [] as number[] }));
+const actors = vi.hoisted(() => ({
+  ready: true,
+  awaiting: false,
+  bossAwaiting: false,
+  drawn: [] as number[],
+}));
 
 vi.mock("three", async (importOriginal) => {
   const actual = await importOriginal<typeof import("three")>();
@@ -43,6 +48,21 @@ vi.mock("@/render/scene/character-actors", async (importOriginal) => {
         return true;
       },
       cueHit(): void {},
+      dispose(): void {},
+    }),
+  };
+});
+
+vi.mock("@/render/scene/boss-actors", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/render/scene/boss-actors")>();
+  return {
+    ...actual,
+    createBossActors: () => ({
+      root: new Group(),
+      ready: false,
+      update(): void {},
+      drawn: () => false,
+      awaiting: () => actors.bossAwaiting,
       dispose(): void {},
     }),
   };
@@ -89,6 +109,7 @@ function laneMeshes(scene: Scene, meshKind: number): InstancedMesh[] {
 beforeEach(() => {
   actors.ready = true;
   actors.awaiting = false;
+  actors.bossAwaiting = false;
   actors.drawn.length = 0;
 });
 
@@ -162,5 +183,39 @@ describe("the player lane while its class model is drawn — 23 §8", () => {
     expect(actors.drawn).toEqual([]);
     expect(meshes[0]!.count).toBe(1);
     expect(meshes[0]!.visible).toBe(true);
+  });
+});
+
+describe("the boss lane while its model loads — 23 §8", () => {
+  const drawBoss = (): InstancedMesh => {
+    const renderer = mount();
+    renderer.draw(
+      makeSnapshot(
+        [
+          { index: 7, x: 0, z: 0, meshKind: MESH_KIND.PLAYER },
+          { index: 9, x: 3, z: -2, meshKind: MESH_KIND.BOSS },
+        ],
+        { tick: 1, alpha: 0, player: { index: 7 } },
+      ),
+      1 / 60,
+      null,
+    );
+    const body = laneMeshes(seen.scene!, MESH_KIND.BOSS)[0]!;
+    renderer.dispose();
+    return body;
+  };
+
+  it("draws the placeholder at zero size, keeping the row's position, while the model loads", () => {
+    actors.bossAwaiting = true;
+    const m = drawBoss().instanceMatrix.array;
+    for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) expect(m[k]).toBe(0);
+    expect(m[12]).toBeCloseTo(3);
+    expect(m[14]).toBeCloseTo(-2);
+  });
+
+  it("draws the placeholder as before once the load has settled without a model (the fallback)", () => {
+    actors.bossAwaiting = false;
+    const m = drawBoss().instanceMatrix.array;
+    expect(Math.abs(m[0]!)).toBeGreaterThan(0);
   });
 });
