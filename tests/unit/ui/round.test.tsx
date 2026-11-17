@@ -112,7 +112,8 @@ describe("round-end overlay (R-19.9, R-19.10)", () => {
     expect(round).toContain("Round 3 cleared — choose a reward");
     expect(round).not.toContain("Level up");
     const level = rootHtml(offer("level"));
-    expect(level).toContain("Level up 4");
+    // The XP heading draws the level in its own chip, so read the text between the tags.
+    expect(level.replace(/<[^>]*>/g, "")).toContain("Level up 4");
     expect(level).not.toContain("cleared");
   });
 
