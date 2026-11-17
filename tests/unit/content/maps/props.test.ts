@@ -1,5 +1,5 @@
 /**
- * `07` §5.6, `DECISIONS.md` D-525: the big nature props are colliders, generated from the same
+ * `07` §5.6, `DECISIONS.md` D-526: the big nature props are colliders, generated from the same
  * hash placement `render` draws. Each test names the rule it protects and would fail if the
  * generator were deleted or its filter loosened.
  */

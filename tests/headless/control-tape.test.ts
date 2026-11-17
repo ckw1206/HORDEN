@@ -69,7 +69,7 @@ import { makeSim, type SimHarness } from "../harness/make-sim";
 import { PlayBot } from "../harness/play-bot";
 
 /** The run seed both halves drive — same seed and fixture; once the region is quiet, the seeking tape is the only axis for the parking and the charge. */
-// Seed 8, chosen from seeds 1 to 12 on linux/amd64 once big props block (D-525); it was seed 4. Only
+// Seed 8, chosen from seeds 1 to 12 on linux/amd64 once big props block (D-526); it was seed 4. Only
 // seed 8 left the seeking tape able to park and charge.
 const RUN_SEED = 8;
 

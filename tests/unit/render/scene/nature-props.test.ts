@@ -150,7 +150,7 @@ describe("createNatureProps", () => {
     nature.dispose();
   });
 
-  it("D-525: draws exactly the big props the sim has as colliders, at the same places", async () => {
+  it("D-526: draws exactly the big props the sim has as colliders, at the same places", async () => {
     for (const mapId of [VERDANT, ASHEN]) {
       const { root, nature } = setup("/", fromDisk);
       nature.setMap(mapId);
