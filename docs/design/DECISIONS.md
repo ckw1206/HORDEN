@@ -1627,14 +1627,6 @@
 - **Not built:** the spec's "Needs owner" rows (F7 low-health, hurt flash, level flash).
 - **Reversal:** revert the gap-pass commit(s); the shipped v2/v3 tab layouts return. Nothing else depends on them.
 
-## D-524 — The class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
-
-## D-524 — Skill casts reach the renderer; the class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
-
-## D-525 — Skill casts reach the renderer; the class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
-
-## D-526 — Skill casts reach the renderer; the class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
-
 ## D-525 — Skill casts reach the renderer; the class models walk backwards by reversing `move`; loot motion keys on the entity; the lane's instanced copy is held back while the class model loads
 
 - **Source:** the owner saw flickering pickups, one walk animation for forward and backward movement, and the old player model at the start of a run (2026-11-16).
