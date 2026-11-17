@@ -3,7 +3,8 @@
  *
  * A notice is a one-line, non-modal message with a 6px left accent (`08` §7.5's class); its
  * tone picks the accent and never carries meaning alone, since the line itself says it. A
- * toast is an ink chip announced through `role="status"` that asks to be dismissed
+ * toast (C13, UI v3 §5.8) is a cream window with a 10px state bar, announced through
+ * `role="status"` (`role="alert"` for a refusal), that asks to be dismissed
  * {@link TOAST_DISMISS_MS} after it appears; the host removes it in `onDismiss`.
  */
 
@@ -28,15 +29,24 @@ export function Notice({ text, tone = "neutral", testId }: NoticeProps) {
   );
 }
 
+/** `success` is a status line; `danger` is a refusal and is announced as an alert. */
+export type ToastTone = "success" | "danger";
+
 export interface ToastViewProps {
   readonly text: string;
   readonly testId?: string;
+  readonly tone?: ToastTone;
 }
 
 /** The toast's markup, hook-free. */
-export function ToastView({ text, testId }: ToastViewProps) {
+export function ToastView({ text, testId, tone = "success" }: ToastViewProps) {
   return (
-    <div className="hz-toast" role="status" data-testid={testId}>
+    <div
+      className="hz-toast"
+      role={tone === "danger" ? "alert" : "status"}
+      data-tone={tone}
+      data-testid={testId}
+    >
       {text}
     </div>
   );
@@ -57,7 +67,13 @@ export interface ToastProps extends ToastViewProps {
 }
 
 /** A toast that dismisses itself; a new `text` restarts its timer. */
-export function Toast({ text, testId, onDismiss }: ToastProps) {
+export function Toast({ text, testId, tone, onDismiss }: ToastProps) {
   useEffect(() => scheduleDismiss(onDismiss), [text, onDismiss]);
-  return <ToastView text={text} {...(testId === undefined ? {} : { testId })} />;
+  return (
+    <ToastView
+      text={text}
+      {...(testId === undefined ? {} : { testId })}
+      {...(tone === undefined ? {} : { tone })}
+    />
+  );
 }

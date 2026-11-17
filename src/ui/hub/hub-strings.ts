@@ -44,6 +44,7 @@ export const HUB_CATALOG = defineCatalog(
     mode_survival: "Survival",
     challenge: "Challenge",
     challenge_none: "None",
+    challengeHint: "Optional, laid over either mode",
     difficulty: "Difficulty",
     difficulty_Easy: "Easy",
     difficulty_Normal: "Normal",
@@ -52,6 +53,7 @@ export const HUB_CATALOG = defineCatalog(
     beginRun: "Begin run",
 
     collectionHeading: "Creature collection",
+    readOnlyCaption: "Read-only",
     /** The progress line over the grid (`08` §4.2); `{owned}` and `{total}` are filled in. */
     collectionProgress: "{owned} / {total} creatures",
     bestiaryNotInPhase: "Bestiary — not in this phase",
@@ -89,6 +91,7 @@ export const HUB_CATALOG = defineCatalog(
     mode_survival: "生存",
     challenge: "挑戰",
     challenge_none: "無",
+    challengeHint: "選用，可疊加於任一模式",
     difficulty: "難度",
     difficulty_Easy: "簡單",
     difficulty_Normal: "普通",
@@ -97,6 +100,7 @@ export const HUB_CATALOG = defineCatalog(
     beginRun: "開始冒險",
 
     collectionHeading: "生物圖鑑",
+    readOnlyCaption: "唯讀",
     collectionProgress: "{owned} / {total} 隻生物",
     bestiaryNotInPhase: "怪物圖鑑 — 本階段尚未開放",
   },

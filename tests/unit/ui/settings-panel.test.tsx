@@ -194,6 +194,37 @@ describe("C9 toggles always read ON or OFF, and write the store then the port", 
   });
 });
 
+describe("two-column panel, caption and SESSION ONLY tags (08 Deferred 12, 12 §5.2)", () => {
+  const tag = (section: SettingsSection, id: string) =>
+    setup({}, false, section).els.find((el) => el.props["data-testid"] === id);
+
+  it("tags exactly the session-only rows: Invert Y and UI scale", () => {
+    expect(tag("controls", "setting-invert-y-session")?.props["children"]).toBe("Session only");
+    expect(tag("display", "setting-ui-scale-session")?.props["children"]).toBe("Session only");
+    expect(tag("display", "setting-language-session")).toBeUndefined();
+    expect(tag("display", "setting-screen-shake-session")).toBeUndefined();
+    expect(tag("controls", "setting-cam-sensitivity-session")).toBeUndefined();
+    expect(tag("controls", "setting-difficulty-session")).toBeUndefined();
+    expect(tag("accessibility", "setting-high-contrast-hud-session")).toBeUndefined();
+  });
+
+  it("names the saved-on-this-device caption and puts the shelf in the left column", () => {
+    const { els } = setup();
+    expect(byId(els, "settings-caption").props["children"]).toBe("Saved on this device");
+    const layout = els.find((el) => el.props["className"] === "hz-settings-layout")!;
+    const inLayout = hostElements(layout.props["children"] as ReactNode);
+    expect(inLayout.some((el) => el.props["data-testid"] === "settings-later")).toBe(true);
+    expect(inLayout.some((el) => el.props["data-testid"] === "settings-credits")).toBe(false);
+  });
+
+  it("splits each row into label text and control", () => {
+    const { els } = setup({}, false, "accessibility");
+    const row = els.find((el) => el.props["data-testid"] === "setting-reduced-motion")!;
+    const kids = (row.props["children"] as El[]).map((c) => c.props["className"]);
+    expect(kids).toEqual(["hz-setting-text", "hz-toggle"]);
+  });
+});
+
 describe("C9 slider: sensitivity (R-4.2)", () => {
   it("writes a change and shows its value", () => {
     const { store, port, els } = setup({ camSensitivity: 1.5 });

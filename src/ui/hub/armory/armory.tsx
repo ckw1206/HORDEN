@@ -15,6 +15,7 @@ import type { HubPort, ProfileReadModel } from "@/core/contracts";
 import {
   Confirm,
   DEFAULT_LOCALE,
+  GameIcon,
   gearStrings,
   Notice,
   scheduleDismiss,
@@ -29,6 +30,7 @@ import {
   FILTER_ALL,
   type ArmoryActionView,
   type ArmoryChip,
+  type ArmoryLineView,
   type ArmoryView,
 } from "./armory-view";
 
@@ -73,7 +75,8 @@ function RarityTag({ rarity, word }: { readonly rarity: GearRarity; readonly wor
   );
 }
 
-function Cell(props: {
+/** A 56px rarity-tiled item button: icon, `+level` badge, corner class letter for another class's item. */
+function Tile(props: {
   readonly chip: ArmoryChip;
   readonly testId: string;
   readonly onClick: () => void;
@@ -82,19 +85,50 @@ function Cell(props: {
   return (
     <button
       type="button"
-      className="hz-armory-cell"
+      className="hz-armory-tile"
       data-rarity={chip.rarity}
       data-selected={chip.selected ? "true" : "false"}
+      data-other-class={chip.otherClassLetter === null ? undefined : "true"}
       data-testid={props.testId}
       aria-pressed={chip.selected}
       onClick={props.onClick}
     >
-      <span className="hz-armory-slotword">{chip.slotWord}</span>
-      <span className="hz-armory-itemname">
-        {chip.name} +{chip.level}
+      <GameIcon iconId={chip.iconId} name={chip.name} size={32} />
+      <span className="hz-armory-badge" aria-hidden="true">
+        +{chip.level}
       </span>
-      <RarityTag rarity={chip.rarity} word={chip.rarityWord} />
+      {chip.otherClassLetter === null ? null : (
+        <span className="hz-armory-corner" aria-hidden="true">
+          {chip.otherClassLetter}
+        </span>
+      )}
+      <span className="hz-visually-hidden">
+        {chip.name} +{chip.level} <RarityTag rarity={chip.rarity} word={chip.rarityWord} />
+      </span>
     </button>
+  );
+}
+
+/** One Equipped row: the tile, the slot word, the item name and the rarity mark with its word. */
+function DollRow(props: {
+  readonly chip: ArmoryChip;
+  readonly testId: string;
+  readonly onClick: () => void;
+}) {
+  const { chip } = props;
+  return (
+    <div className="hz-armory-row">
+      <Tile chip={chip} testId={props.testId} onClick={props.onClick} />
+      <span className="hz-armory-rowtext">
+        <span className="hz-armory-slotword">{chip.slotWord}</span>
+        <span className="hz-armory-itemname">
+          {chip.name} +{chip.level}
+        </span>
+        <span className="hz-armory-mark" data-testid="armory-row-mark">
+          <span aria-hidden="true">{chip.rarityMark}</span> {chip.rarityWord}
+        </span>
+      </span>
+    </div>
   );
 }
 
@@ -132,6 +166,30 @@ function Action(props: {
   );
 }
 
+/** The current value, then the greyed next-level value once there is one. */
+function LineValue({
+  line,
+  nextWord,
+}: {
+  readonly line: ArmoryLineView;
+  readonly nextWord: string;
+}) {
+  return (
+    <>
+      <span>
+        {line.label} {line.value}
+      </span>
+      {line.next === null ? null : (
+        <span className="hz-armory-next" data-testid={`armory-next-${line.id}`}>
+          <span aria-hidden="true">→ </span>
+          <span className="hz-visually-hidden">{nextWord}: </span>
+          {line.next}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function ArmoryTabView({
   view,
   actions,
@@ -146,6 +204,11 @@ export function ArmoryTabView({
   const t = armoryStrings(locale);
   const gear = gearStrings(locale);
   const card = view.card;
+  const at = view.classes.findIndex((entry) => entry.selected);
+  const step = (by: number): void => {
+    const target = view.classes[(at + by + view.classes.length) % view.classes.length];
+    if (target !== undefined) actions.onClass(target.id);
+  };
   return (
     <main
       className="hz-screen hz-v2 hz-armory"
@@ -153,123 +216,165 @@ export function ArmoryTabView({
       data-testid="armory"
       aria-labelledby="hz-armory-title"
     >
-      <section className="hz-window hz-armory-window">
-        <header className="hz-window-bar">
-          <h1 id="hz-armory-title" className="hz-window-title" tabIndex={-1}>
-            {t.heading}
-          </h1>
-          <span className="hz-lab-caption">{t.caption}</span>
-        </header>
-        <div className="hz-window-body hz-armory-body">
-          <div className="hz-armory-left">
-            <fieldset className="hz-armory-class-group" data-testid="armory-class-group">
-              <legend className="hz-visually-hidden">{t.classLegend}</legend>
-              {view.classes.map((entry) => (
-                <label
-                  key={entry.id}
-                  className="hz-armory-class"
-                  data-checked={entry.selected ? "true" : "false"}
-                >
-                  <input
-                    type="radio"
-                    className="hz-visually-hidden"
-                    name="armory-class"
-                    checked={entry.selected}
-                    data-testid={`armory-class-${entry.id}`}
-                    data-autofocus={entry.selected ? "true" : undefined}
-                    onChange={() => actions.onClass(entry.id)}
-                  />
-                  {entry.name}
-                </label>
-              ))}
-            </fieldset>
-            <h2 className="hz-armory-sub">{t.paperDoll}</h2>
-            <ul className="hz-armory-doll" data-testid="armory-doll">
-              {view.slots.map((cell) => (
-                <li key={cell.slot} data-testid={`armory-slot-${cell.slot}`}>
-                  {cell.item === null ? (
-                    <button
-                      type="button"
-                      className="hz-armory-cell"
-                      data-selected="false"
-                      data-testid={`armory-slot-${cell.slot}-empty`}
-                      onClick={() => actions.onEmptySlot(cell.slot)}
-                    >
+      <div className="hz-armory-header">
+        <h1 id="hz-armory-title" className="hz-armory-title" tabIndex={-1}>
+          {t.heading}
+        </h1>
+        <button
+          type="button"
+          className="hz-btn hz-armory-step"
+          data-testid="armory-class-prev"
+          aria-label={t.classPrev}
+          onClick={() => step(-1)}
+        >
+          ←
+        </button>
+        <fieldset className="hz-armory-class-group" data-testid="armory-class-group">
+          <legend className="hz-visually-hidden">{t.classLegend}</legend>
+          {view.classes.map((entry) => (
+            <label
+              key={entry.id}
+              className="hz-armory-class"
+              data-checked={entry.selected ? "true" : "false"}
+            >
+              <input
+                type="radio"
+                className="hz-visually-hidden"
+                name="armory-class"
+                checked={entry.selected}
+                data-testid={`armory-class-${entry.id}`}
+                data-autofocus={entry.selected ? "true" : undefined}
+                onChange={() => actions.onClass(entry.id)}
+              />
+              {entry.name}
+            </label>
+          ))}
+        </fieldset>
+        <button
+          type="button"
+          className="hz-btn hz-armory-step"
+          data-testid="armory-class-next"
+          aria-label={t.classNext}
+          onClick={() => step(1)}
+        >
+          →
+        </button>
+        <p className="hz-armory-bar" data-testid="armory-materials" aria-label={t.materials}>
+          <span className="hz-armory-chip" data-shape="gold" data-testid="armory-gold">
+            <i aria-hidden="true" />
+            {gear.gold} {view.gold}
+          </span>
+          <span className="hz-armory-chip" data-shape="diamond" data-testid="armory-shards">
+            <i aria-hidden="true" />
+            {gear.emberShards} {view.shards}
+          </span>
+          <span className="hz-armory-chip" data-shape="round" data-testid="armory-cores">
+            <i aria-hidden="true" />
+            {gear.aetherCores} {view.cores}
+          </span>
+        </p>
+      </div>
+      <div className="hz-armory-body">
+        <section className="hz-window hz-armory-equipped" aria-labelledby="hz-armory-equipped">
+          <header className="hz-window-bar">
+            <h2 id="hz-armory-equipped" className="hz-window-title">
+              {t.paperDoll}
+            </h2>
+          </header>
+          <ul className="hz-window-body hz-armory-doll" data-testid="armory-doll">
+            {view.slots.map((cell) => (
+              <li key={cell.slot} data-testid={`armory-slot-${cell.slot}`}>
+                {cell.item === null ? (
+                  <button
+                    type="button"
+                    className="hz-armory-row hz-armory-empty"
+                    data-testid={`armory-slot-${cell.slot}-empty`}
+                    onClick={() => actions.onEmptySlot(cell.slot)}
+                  >
+                    <span className="hz-armory-tile" aria-hidden="true" />
+                    <span className="hz-armory-rowtext">
                       <span className="hz-armory-slotword">{cell.label}</span>
                       <span className="hz-armory-itemname">{t.slotEmpty}</span>
-                    </button>
-                  ) : (
-                    <Cell
-                      chip={cell.item}
-                      testId={`armory-slot-${cell.slot}-item`}
-                      onClick={() => actions.onSelectItem(cell.item?.uid ?? 0)}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-            <h2 className="hz-armory-sub">
-              {t.inventory}{" "}
-              <span
-                className="hz-armory-count"
-                data-over={view.over ? "true" : "false"}
-                data-testid="armory-count"
-              >
-                {view.countText}
-              </span>
-              {view.over ? (
-                <span className="hz-tag" data-kind="status" data-testid="armory-over">
-                  {t.inventoryOver}
-                </span>
-              ) : null}
+                    </span>
+                  </button>
+                ) : (
+                  <DollRow
+                    chip={cell.item}
+                    testId={`armory-slot-${cell.slot}-item`}
+                    onClick={() => actions.onSelectItem(cell.item?.uid ?? 0)}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="hz-window hz-armory-inventory" aria-labelledby="hz-armory-inventory">
+          <header className="hz-window-bar">
+            <h2 id="hz-armory-inventory" className="hz-window-title">
+              {t.inventory}
             </h2>
+            <span
+              className="hz-armory-count"
+              data-over={view.over ? "true" : "false"}
+              data-testid="armory-count"
+            >
+              {view.countText}
+            </span>
+          </header>
+          <div className="hz-window-body">
+            {view.over ? (
+              <span className="hz-tag" data-kind="status" data-testid="armory-over">
+                {t.inventoryOver}
+              </span>
+            ) : null}
             <div className="hz-armory-filters">
-              <label>
-                {t.filterSlot}
-                <select
-                  data-testid="armory-filter-slot"
-                  value={slotFilter ?? FILTER_ALL}
-                  onChange={(event) =>
-                    actions.onSlotFilter(
-                      event.target.value === FILTER_ALL ? null : (event.target.value as GearSlot),
-                    )
-                  }
-                >
-                  {view.slotOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t.filterRarity}
-                <select
-                  data-testid="armory-filter-rarity"
-                  value={rarityFilter ?? FILTER_ALL}
-                  onChange={(event) =>
-                    actions.onRarityFilter(
-                      event.target.value === FILTER_ALL ? null : (event.target.value as GearRarity),
-                    )
-                  }
-                >
-                  {view.rarityOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <button
+                type="button"
+                className="hz-btn"
+                data-testid="armory-filter-slot"
+                data-active={slotFilter === null ? "false" : "true"}
+                onClick={() => actions.onSlotFilter(view.slotNext)}
+              >
+                {view.slotFilterText}
+              </button>
+              <div
+                className="hz-seg"
+                role="radiogroup"
+                aria-label={t.filterRarity}
+                data-testid="armory-filter-rarity"
+              >
+                {view.rarityOptions.map((option) => {
+                  const checked = (rarityFilter ?? FILTER_ALL) === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      aria-label={option.label}
+                      title={option.label}
+                      data-testid={`armory-filter-rarity-${option.id}`}
+                      onClick={() =>
+                        actions.onRarityFilter(
+                          option.id === FILTER_ALL ? null : (option.id as GearRarity),
+                        )
+                      }
+                    >
+                      {option.mark}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             {view.inventory.length === 0 ? (
               <p className="hz-help" data-testid="armory-empty">
                 {t.inventoryEmpty}
               </p>
             ) : (
-              <ul className="hz-armory-list" data-testid="armory-list">
+              <ul className="hz-armory-grid" data-testid="armory-list">
                 {view.inventory.map((chip) => (
                   <li key={chip.uid}>
-                    <Cell
+                    <Tile
                       chip={chip}
                       testId={`armory-item-${chip.uid}`}
                       onClick={() => actions.onSelectItem(chip.uid)}
@@ -279,56 +384,71 @@ export function ArmoryTabView({
               </ul>
             )}
           </div>
-          <div className="hz-armory-right">
-            <p className="hz-armory-bar" data-testid="armory-materials" aria-label={t.materials}>
-              <span data-testid="armory-gold">
-                {gear.gold} {view.gold}
-              </span>
-              <span data-testid="armory-shards">
-                {gear.emberShards} {view.shards}
-              </span>
-              <span data-testid="armory-cores">
-                {gear.aetherCores} {view.cores}
-              </span>
-            </p>
+        </section>
+        <section className="hz-window hz-armory-cardwin" aria-label={t.heading}>
+          <div className="hz-window-body">
             {card === null ? (
               <p className="hz-help" data-testid="armory-no-selection">
                 {t.noSelection}
               </p>
             ) : (
               <article className="hz-armory-card" data-testid="armory-card" data-uid={card.uid}>
-                <div className="hz-armory-card-head">
-                  <span data-testid="armory-card-name">{card.name}</span>
-                  <RarityTag rarity={card.rarity} word={card.rarityWord} />
+                <div className="hz-armory-card-head" data-rarity={card.rarity}>
+                  <span className="hz-armory-icon" aria-hidden="true">
+                    <GameIcon iconId={card.iconId} name={card.name} size={40} />
+                  </span>
+                  <span className="hz-armory-card-title">
+                    <span data-testid="armory-card-name">{card.name}</span>
+                    <span className="hz-armory-card-sub" data-testid="armory-card-meta">
+                      <span aria-hidden="true">{card.rarityMark}</span>{" "}
+                      <RarityTag rarity={card.rarity} word={card.rarityWord} /> · {card.slotWord} ·
+                      +{card.level}
+                    </span>
+                  </span>
                   {card.equippedHere ? (
                     <span className="hz-tag" data-kind="status" data-testid="armory-card-equipped">
                       {t.equipped}
                     </span>
                   ) : null}
                 </div>
-                <p className="hz-armory-meta" data-testid="armory-card-meta">
-                  {[card.slotWord, card.classText, card.weaponWord, card.levelText]
-                    .filter((part) => part !== null)
-                    .join(" · ")}
-                </p>
-                <ul className="hz-armory-lines" data-testid="armory-lines">
-                  {card.lines.map((line) => (
-                    <li
-                      key={line.id}
-                      className="hz-armory-line"
-                      data-testid={`armory-line-${line.id}`}
-                    >
-                      {line.affixIndex === null ? (
-                        <>
-                          <span className="hz-armory-word">{t.implicit}</span>
-                          <span>
-                            {line.label} {line.value}
-                          </span>
-                        </>
-                      ) : (
-                        <label>
+                <div className="hz-armory-tags">
+                  <span className="hz-tag" data-kind="category">
+                    {card.classText}
+                  </span>
+                  {card.weaponWord === null ? null : (
+                    <span className="hz-tag">{card.weaponWord}</span>
+                  )}
+                  <span className="hz-tag">{card.levelText}</span>
+                  <span className="hz-tag" data-testid="armory-rerolls">
+                    {card.rerollsText}
+                  </span>
+                </div>
+                <div className="hz-armory-lines" data-testid="armory-lines">
+                  {card.lines
+                    .filter((line) => line.affixIndex === null)
+                    .map((line) => (
+                      <p
+                        key={line.id}
+                        className="hz-armory-line"
+                        data-testid={`armory-line-${line.id}`}
+                      >
+                        <span className="hz-armory-word">{t.implicit}</span>
+                        <LineValue line={line} nextWord={t.nextLevel} />
+                      </p>
+                    ))}
+                  <div role="radiogroup" aria-label={t.rerollPick} className="hz-armory-affixes">
+                    {card.lines
+                      .filter((line) => line.affixIndex !== null)
+                      .map((line) => (
+                        <label
+                          key={line.id}
+                          className="hz-armory-line hz-armory-affix"
+                          data-selected={rerollIndex === line.affixIndex ? "true" : "false"}
+                          data-testid={`armory-line-${line.id}`}
+                        >
                           <input
                             type="radio"
+                            className="hz-visually-hidden"
                             name="armory-affix"
                             checked={rerollIndex === line.affixIndex}
                             aria-label={`${t.rerollPick}: ${line.word ?? ""}`}
@@ -336,24 +456,13 @@ export function ArmoryTabView({
                             onChange={() => actions.onSelectAffix(line.affixIndex ?? 0)}
                           />
                           <span className="hz-armory-word">{line.word}</span>
-                          <span>
-                            {"· "}
-                            {line.label} {line.value}
-                          </span>
+                          <span>{"· "}</span>
+                          <LineValue line={line} nextWord={t.nextLevel} />
                         </label>
-                      )}
-                      {line.next === null ? null : (
-                        <span className="hz-armory-next" data-testid={`armory-next-${line.id}`}>
-                          {t.nextLevel}: {line.next}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                      ))}
+                  </div>
+                </div>
                 {card.maxed ? <p className="hz-armory-meta">{t.maxLevelLine}</p> : null}
-                <p className="hz-armory-meta" data-testid="armory-rerolls">
-                  {card.rerollsText}
-                </p>
                 <div className="hz-armory-actions">
                   <Action
                     id="equip"
@@ -400,8 +509,8 @@ export function ArmoryTabView({
               </article>
             )}
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
       <div className="hz-armory-notice" aria-live="polite" data-testid="armory-notice">
         {toast === null ? null : <ToastView text={`✓ ${toast}`} testId="armory-toast" />}
         {refusal === null ? null : <Notice text={refusal} tone="warning" testId="armory-refusal" />}

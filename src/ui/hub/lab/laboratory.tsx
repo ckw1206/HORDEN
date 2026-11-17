@@ -13,6 +13,7 @@ import type { HubPort, ProfileReadModel } from "@/core/contracts";
 import {
   DEFAULT_LOCALE,
   GameIcon,
+  Glyph,
   Notice,
   scheduleDismiss,
   ToastView,
@@ -78,7 +79,7 @@ export function UpgradeLaboratoryView({
           <span className="hz-lab-caption">{strings.caption}</span>
         </header>
         <ul className="hz-window-body hz-lab-list">
-          {view.rows.map((row, index) => {
+          {view.rows.map((row) => {
             const enabled = row.state === "purchasable" && !pending;
             return (
               <li
@@ -86,6 +87,7 @@ export function UpgradeLaboratoryView({
                 className="hz-lab-row"
                 data-testid={`lab-row-${row.id}`}
                 data-state={row.state}
+                data-primary={row.primary ? "true" : "false"}
               >
                 <span className="hz-slot" aria-hidden="true" data-icon={row.iconId}>
                   <GameIcon iconId={row.iconId} name={row.name} size={32} />
@@ -113,24 +115,33 @@ export function UpgradeLaboratoryView({
                 <span className="hz-lab-level" data-testid={`lab-level-${row.id}`}>
                   <Pips row={row} />
                   <span className="hz-lab-num">
-                    <span className="hz-visually-hidden">{strings.level} </span>
-                    {row.level} / {row.levelMax}
+                    {strings.levelShort} {row.level} / {row.levelMax}
                   </span>
                 </span>
                 <span className="hz-lab-num hz-lab-price" data-testid={`lab-price-${row.id}`}>
                   <span className="hz-visually-hidden">{strings.price} </span>
-                  {row.price === null ? row.priceText : `◆ ${row.priceText}`}
+                  {row.price === null ? null : (
+                    <span className="hz-lab-essence" aria-hidden="true">
+                      <Glyph name="essence" size={16} />
+                    </span>
+                  )}
+                  {row.priceText}
                 </span>
                 <button
                   type="button"
                   className="hz-btn"
                   data-variant={row.primary ? "primary" : "secondary"}
                   data-testid={`lab-buy-${row.id}`}
-                  data-autofocus={index === 0 ? "true" : undefined}
+                  data-autofocus={row.primary ? "true" : undefined}
                   disabled={!enabled}
                   onClick={enabled ? () => onBuy(row.id) : undefined}
                 >
                   {row.buyLabel}
+                  {row.primary ? (
+                    <kbd className="hz-key" data-testid={`lab-enter-${row.id}`}>
+                      {strings.enterKey}
+                    </kbd>
+                  ) : null}
                 </button>
               </li>
             );

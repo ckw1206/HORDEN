@@ -1,0 +1,182 @@
+/**
+ * The UI v3 gap pass (`spec-v3.md` §5.2, §5.8; `08` §4.1, §16.1; R-1.17): the seven-tab top bar,
+ * Camp's role line and two-row launch bar with the Challenge chip group, the Boot states and the
+ * round-end overlay header. Rendered to static markup, so every assertion reads what a player
+ * and a screen reader get.
+ */
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { CHALLENGE_DEFS } from "@/content/challenges";
+import { CHARACTER_DEFS } from "@/content/creatures";
+import { CampView, HUB_CSS, HUB_STRINGS, tabLabel } from "@/ui/hub";
+import { buildCreatureCards } from "@/ui/hub/hub-view";
+import { WINDOW_CSS } from "@/ui/root/kit";
+import { TopBar } from "@/ui/shell";
+import { BootScreenView } from "@/ui/start";
+import { START_CSS } from "@/ui/start";
+import { LEVEL_UP_CSS } from "@/ui/overlays/level-up/level-up-css";
+import { HUB_TABS } from "@/ui/store";
+
+const bar = (active: (typeof HUB_TABS)[number]) =>
+  renderToStaticMarkup(
+    <TopBar active={active} essenceBalance={1234} goldBalance={56} onTab={vi.fn()} />,
+  );
+
+describe("top bar (UI v3 §5.2, 08 §16.1)", () => {
+  it("draws seven tabs in the 08 §16.1 order, Skill Tree among them", () => {
+    expect(HUB_TABS).toHaveLength(7);
+    const html = bar("camp");
+    const labels = [...html.matchAll(/data-testid="tab-([a-z]+)"[^>]*>([^<]+)</g)].map((m) => m[2]);
+    expect(labels).toEqual(HUB_TABS.map((tab) => tabLabel(HUB_STRINGS, tab)));
+    expect(labels).toContain("Skill Tree");
+  });
+
+  it("marks exactly the active tab aria-current=page, whichever it is", () => {
+    for (const tab of HUB_TABS) {
+      const html = bar(tab);
+      expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+      expect(html).toMatch(new RegExp(`aria-current="page"[^>]*data-testid="tab-${tab}"`));
+    }
+  });
+
+  it("flanks the tab strip with the Q and E keycaps, and leads each chip with a glyph tile", () => {
+    const html = bar("camp");
+    const q = html.indexOf(">Q<");
+    const nav = html.indexOf("<nav");
+    const e = html.indexOf(">E<");
+    expect(q).toBeGreaterThan(-1);
+    expect(q).toBeLessThan(nav);
+    expect(e).toBeGreaterThan(html.indexOf("</nav>"));
+    expect(html).toMatch(/data-kind="essence"[^>]*><svg[^>]*data-glyph="essence"/);
+    expect(html).toMatch(/data-kind="gold"[^>]*><svg[^>]*data-glyph="coins"/);
+    expect(html).toContain("1,234 Essence");
+    expect(html).toContain("56 Gold");
+  });
+
+  it("scrolls the strip sideways and never wraps or shrinks a label", () => {
+    expect(HUB_CSS).toMatch(/\.hz-tabs\{[^}]*flex-wrap:nowrap[^}]*overflow-x:auto/);
+    expect(HUB_CSS).toMatch(/\.hz-tab-btn\{[^}]*flex:none;white-space:nowrap/);
+    expect(HUB_CSS).toMatch(/\.hz-tab-btn\{[^}]*padding:8px 9px;[^}]*font-size:var\(--hz-fs-11\)/);
+    expect(HUB_CSS).toMatch(
+      /aria-current="page"\]\{background:var\(--hz-gold\);border-color:var\(--hz-ink\)/,
+    );
+  });
+});
+
+describe("Camp (UI v3 §5.2, R-1.17, 08 §16.4)", () => {
+  const cards = buildCreatureCards(CHARACTER_DEFS, ["emberling"]);
+  const camp = (challengeId: string | null) =>
+    renderToStaticMarkup(
+      <CampView
+        cards={cards}
+        selectedId="emberling"
+        mode="classic"
+        difficulty="Normal"
+        challengeId={challengeId}
+        regions={["A", "B", "C"]}
+        onSelect={vi.fn()}
+        onMode={vi.fn()}
+        onDifficulty={vi.fn()}
+        onChallenge={vi.fn()}
+        onBegin={vi.fn()}
+      />,
+    );
+
+  it("shows the class role line under the name", () => {
+    const html = camp(null);
+    const card = cards.find((c) => c.id === "emberling");
+    expect(card?.roleLine).not.toBe("");
+    expect(html).toContain(`<strong>${card?.className}</strong> — ${card?.roleLine}`);
+  });
+
+  it("lays the launch bar out in two rows, Begin run in the first and Challenge in the second", () => {
+    const html = camp(null);
+    const row2 = html.indexOf('data-testid="challenge-row"');
+    expect(row2).toBeGreaterThan(html.indexOf('data-testid="begin-run"'));
+    expect(html.indexOf('data-testid="mode-group"')).toBeLessThan(row2);
+    expect(html.indexOf('data-testid="challenge-group"')).toBeGreaterThan(row2);
+  });
+
+  it("draws None plus every challenge in registry order as one radio group, one checked", () => {
+    const html = camp("carnival");
+    const ids = [...html.matchAll(/data-testid="challenge-([a-z_]+)"/g)]
+      .map((m) => m[1])
+      .filter((id) => id !== "group" && id !== "row" && id !== "description");
+    expect(ids).toEqual(["none", ...CHALLENGE_DEFS.map((def) => def.id)]);
+    const group = html.slice(html.indexOf('data-testid="challenge-group"'));
+    expect(group.match(/type="radio"/g)).toHaveLength(CHALLENGE_DEFS.length + 1);
+    expect(group.match(/checked=""/g)).toHaveLength(1);
+    expect(group).toMatch(/data-testid="challenge-carnival"[^>]*checked=""/);
+    expect(html).toContain("Challenge · Optional, laid over either mode");
+  });
+
+  it("shows the chosen challenge's description, and none for None", () => {
+    const carnival = CHALLENGE_DEFS.find((def) => def.id === "carnival");
+    expect(carnival).toBeDefined();
+    expect(camp("carnival")).toContain(
+      `data-testid="challenge-description">${carnival?.description.replace(/'/g, "&#x27;")}`,
+    );
+    expect(camp(null)).not.toContain("challenge-description");
+  });
+
+  it("is absent without a handler, like the other launch controls", () => {
+    expect(
+      renderToStaticMarkup(
+        <CampView
+          cards={cards}
+          selectedId="emberling"
+          mode="survival"
+          difficulty="Normal"
+          regions={[]}
+          onSelect={vi.fn()}
+          onMode={vi.fn()}
+          onDifficulty={vi.fn()}
+          onBegin={vi.fn()}
+        />,
+      ),
+    ).not.toContain("challenge-group");
+  });
+});
+
+describe("Boot states (UI v3 §5.8, 08 §2.3)", () => {
+  it("loading: a status line and a progress bar, Back with its Esc keycap", () => {
+    const html = renderToStaticMarkup(
+      <BootScreenView status="loading" message="" onRetry={vi.fn()} onBack={vi.fn()} />,
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Loading content…");
+    expect(html).toContain("<progress");
+    expect(html).not.toContain('role="alert"');
+    expect(html).toMatch(/Back <kbd[^>]*>Esc<\/kbd>/);
+  });
+
+  it("failed: an alert with the two lines, Retry with Enter and Back with Esc", () => {
+    const html = renderToStaticMarkup(
+      <BootScreenView status="failed" message="bad" onRetry={vi.fn()} onBack={vi.fn()} />,
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("The game could not start");
+    expect(html).toContain("The content did not load.");
+    expect(html).toMatch(/Retry <kbd[^>]*>Enter<\/kbd>/);
+    expect(html).toMatch(/Back <kbd[^>]*>Esc<\/kbd>/);
+    expect(START_CSS).toContain(
+      '.hz-boot[data-status="failed"]) .hz-window-bar{background:var(--hz-ember)',
+    );
+  });
+});
+
+describe("dialog and overlay styling (UI v3 §5.8)", () => {
+  it("the confirm dialog's title strip is ember, the toast's bar green or danger", () => {
+    expect(WINDOW_CSS).toContain(".hz-confirm .hz-window-bar{background:var(--hz-ember)}");
+    expect(WINDOW_CSS).toMatch(/\.hz-toast\{[^}]*border-left:10px solid var\(--hz-go\)/);
+    expect(WINDOW_CSS).toContain(
+      '.hz-toast[data-tone="danger"]{border-left-color:var(--hz-danger)}',
+    );
+  });
+
+  it("the round-end header is gold outlined caps", () => {
+    expect(LEVEL_UP_CSS).toContain(
+      '.hz-level-up[data-source="round"] .hz-level-up-title{color:var(--hz-gold);text-shadow:var(--hz-ink-outline)}',
+    );
+  });
+});

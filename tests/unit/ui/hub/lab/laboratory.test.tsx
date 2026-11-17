@@ -115,9 +115,9 @@ describe("rows (R-15.5)", () => {
   it("shows name, level, effect and next price from durable state", () => {
     const ui = render(buildLabView(profile(1000, { vitality: 2 })));
     expect(ui.text("lab-name-vitality")).toBe("Hardened Vessel");
-    expect(ui.text("lab-level-vitality")).toBe("Level 2 / 10");
+    expect(ui.text("lab-level-vitality")).toBe("Lv 2 / 10");
     expect(ui.text("lab-effect-vitality")).toContain("+4%");
-    expect(ui.text("lab-price-vitality")).toBe("Price ◆ 150");
+    expect(ui.text("lab-price-vitality")).toBe("Price 150");
   });
 
   it("has no Back control when the host gives none (tabs have no history, UI v2 §5.3)", () => {
@@ -145,6 +145,32 @@ describe("one primary action (UI v2 §5.3)", () => {
     expect(buildLabView(profile(0)).rows.some((r) => r.primary)).toBe(false);
   });
 
+  it("only the primary row carries the Enter keycap, the row tint flag and the initial focus (UI v3 §5.3)", () => {
+    const view = buildLabView(profile(1000, { vitality: 10 }));
+    const ui = render(view);
+    const primary = view.rows.find((r) => r.primary);
+    expect(primary?.id).toBe("power");
+    for (const r of view.rows) {
+      expect(ui.has(`lab-enter-${r.id}`)).toBe(r.primary);
+      expect(ui.byId(`lab-row-${r.id}`).props["data-primary"]).toBe(r.primary ? "true" : "false");
+      expect(ui.byId(`lab-buy-${r.id}`).props["data-autofocus"]).toBe(
+        r.primary ? "true" : undefined,
+      );
+    }
+  });
+
+  it("the cost cell is an essence tile plus the bare number; a maxed row has no tile", () => {
+    const view = buildLabView(profile(1000, { vitality: 10 }));
+    const ui = render(view);
+    expect(ui.text("lab-price-power")).toBe("Price 50");
+    const tile = (id: string) =>
+      expand(ui.byId(`lab-price-${id}`)).some((e) => e.props["data-glyph"] === "essence");
+    expect(tile("power")).toBe(true);
+    expect(tile("vitality")).toBe(false);
+    expect(textOf(ui.byId("lab-price-power"))).not.toContain("◆");
+    expect(ui.text("lab-price-vitality")).toBe("Price —");
+  });
+
   it("each slot shows the two-letter monogram of its name", () => {
     expect(row(profile(0), "vitality").monogram).toBe("HV");
   });
@@ -156,7 +182,7 @@ describe("purchase states (05 §9.4 order)", () => {
     const ui = render(buildLabView(profile(50)), { onBuy });
     const buy = ui.byId("lab-buy-vitality");
     expect(buy.props["disabled"]).toBe(false);
-    expect(ui.text("lab-buy-vitality")).toBe("Purchase");
+    expect(ui.text("lab-buy-vitality")).toBe("PurchaseEnter");
     (buy.props["onClick"] as () => void)();
     expect(onBuy).toHaveBeenCalledWith("vitality");
   });
@@ -255,7 +281,7 @@ describe("store outcomes (08 §4.6, R-18.15)", () => {
     await store.getState().buy("vitality");
     const state = store.getState();
     const ui = render(buildLabView(state.profile));
-    expect(ui.text("lab-level-vitality")).toBe("Level 1 / 10");
+    expect(ui.text("lab-level-vitality")).toBe("Lv 1 / 10");
     expect(state.profile.essenceBalance).toBe(150);
     expect(state.purchased).toBe("vitality");
     expect(state.refusal).toBeNull();

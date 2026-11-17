@@ -1611,3 +1611,15 @@
   6. New UI tokens: `--hz-el-fire`, `--hz-el-water`, `--hz-el-lightning`, `--hz-el-shadow` (status icon tiles, only behind an icon), `--hz-essence` (the accent) and `--hz-ink-outline`.
 - **Not decided, owner to rule:** the F7 low-health threshold (needs a new `R-*` value); a hurt flash and a level-reached flash (need an edge the projection does not publish); the icon choices row by row.
 - **Reversal:** delete the icon kit and restore the monogram calls; the dock layout is `hud.tsx` and `hud-css.ts` only. No rulebook number moves.
+
+## D-524 — UI v3 gap pass: hub tabs and flow states drawn; proposals below
+
+- **Source:** the owner's gap-pass handoff (2026-11-16): UI v3 did not draw the seven-tab top bar, the Challenge control, the class role line, the six hub tabs or the boot, round-end, guest, confirm and toast states. Design: `ui-v3/spec-v3.md` §5.2 (amended), §5.3, §5.8; the "HORDEN UI v3" canvas.
+- **Decision:**
+  1. The top bar is seven Silkscreen 11px tabs with Q and E keycaps and glyph-tiled Essence and gold chips; the strip scrolls sideways and keeps the active tab in view.
+  2. Camp's launch bar is two rows; Challenge is a wrapping radio-chip group (a segmented control does not fit seven options at 1280px) that keeps the `challenge-group` radiogroup contract (`R-1.17`).
+  3. Collection, Laboratory, Armory, Skill Tree, Statistics and Settings take the §5.3 drawings; Boot, the round-end header, the guest results step, C14 and C13 take §5.8.
+  4. Every number shown comes from the existing records and rule IDs; the canvas values are placeholders.
+- **Not changed:** `src/sim`, the save schema, the rulebook, content and the hash. No new game value, no dependency.
+- **Not built:** the spec's "Needs owner" rows (F7 low-health, hurt flash, level flash).
+- **Reversal:** revert the gap-pass commit(s); the shipped v2/v3 tab layouts return. Nothing else depends on them.

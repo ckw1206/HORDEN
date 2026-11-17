@@ -55,9 +55,13 @@ export interface TreeNodeView {
 export interface TreeCardView {
   readonly id: string;
   readonly name: string;
+  readonly kind: TreeNodeKind;
+  readonly state: TreeNodeState;
   readonly kindLabel: string;
-  /** Entries and heartwood lines in stat units, e.g. "+6% Attack Speed". */
+  /** Entries and heartwood effect lines in stat units, e.g. "+6% Attack Speed". */
   readonly lines: readonly string[];
+  /** A heartwood's negative entries (`R-22.7`), one per line; empty for every other node. */
+  readonly drawback: readonly string[];
   /** The price as shown; "—" for an allocated node or the start node. */
   readonly priceText: string;
   /** The Allocate control's label: "Allocate", "Allocated" or the refusal reason. */
@@ -117,11 +121,13 @@ function cardLines(
   input: TreeInput,
   strings: TreeStrings,
   locale: Locale,
-): string[] {
+): { readonly lines: string[]; readonly drawback: string[] } {
   const lines: string[] = [];
+  const drawback: string[] = [];
   const heartwood = node.heartwoodId === undefined ? undefined : input.heartwoods[node.heartwoodId];
-  for (const entry of [...(node.entries ?? []), ...(heartwood?.entries ?? [])]) {
-    lines.push(formatEntry(entry, locale));
+  for (const entry of node.entries ?? []) lines.push(formatEntry(entry, locale));
+  for (const entry of heartwood?.entries ?? []) {
+    (entry.value < 0 ? drawback : lines).push(formatEntry(entry, locale));
   }
   if (heartwood !== undefined) {
     if (heartwood.projectileCountAdd !== 0) {
@@ -133,7 +139,7 @@ function cardLines(
       );
     }
   }
-  return lines;
+  return { lines, drawback };
 }
 
 function cardFor(
@@ -144,25 +150,31 @@ function cardFor(
   locale: Locale,
 ): TreeCardView {
   const name = pickLocalized(locale, node.displayName, node.nameZhHant);
-  const base = { id: node.id, name, kindLabel: kindLabel(node.kind, strings) };
-  const lines = cardLines(node, input, strings, locale);
+  const text = cardLines(node, input, strings, locale);
+  const base = {
+    id: node.id,
+    name,
+    kind: node.kind,
+    state,
+    kindLabel: kindLabel(node.kind, strings),
+    lines: text.lines,
+    drawback: text.drawback,
+  };
   if (isKind(node, "start")) {
     return {
       ...base,
-      lines,
       priceText: "—",
       allocateLabel: strings.reasonStart,
       canAllocate: false,
     };
   }
   if (state === "allocated") {
-    return { ...base, lines, priceText: "—", allocateLabel: strings.allocated, canAllocate: false };
+    return { ...base, priceText: "—", allocateLabel: strings.allocated, canAllocate: false };
   }
   const check = checkAllocate(input.tree, input.allocated, node.id, input.essenceBalance);
   if (check.ok) {
     return {
       ...base,
-      lines,
       priceText: formatNumber(check.cost, locale),
       allocateLabel: strings.allocate,
       canAllocate: true,
@@ -178,7 +190,6 @@ function cardFor(
   };
   return {
     ...base,
-    lines,
     priceText: price === null ? "—" : formatNumber(price, locale),
     allocateLabel: reasons[check.reason],
     canAllocate: false,
@@ -256,4 +267,66 @@ export function neighbourInDirection(
     }
   }
   return best;
+}
+
+export interface GraphPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface BranchLabel extends GraphPoint {
+  readonly name: string;
+}
+
+export interface GraphLayout {
+  readonly width: number;
+  readonly height: number;
+  /** Screen position of each node id, the record's layout scaled to fit. */
+  readonly at: Readonly<Record<string, GraphPoint>>;
+  readonly branches: readonly BranchLabel[];
+}
+
+/** The graph window's width in px (`08` §16.3). */
+export const GRAPH_WIDTH = 836;
+const GRAPH_HEIGHT = 560;
+const GRAPH_PAD = 56;
+
+/**
+ * The tree at its layout coordinates (`y` up in the record) scaled to fit the graph window and
+ * centred in it. Each spoke is named by its branch id, read from its first bud's id
+ * (`<class>_<branch>_b1`), and the label sits beside the spoke's third node, away from the axis.
+ */
+export function graphLayout(nodes: readonly TreeNodeView[]): GraphLayout {
+  let minX = 0;
+  let maxX = 0;
+  let minY = 0;
+  let maxY = 0;
+  for (const n of nodes) {
+    minX = Math.min(minX, n.x);
+    maxX = Math.max(maxX, n.x);
+    minY = Math.min(minY, n.y);
+    maxY = Math.max(maxY, n.y);
+  }
+  const scale = Math.min(
+    (GRAPH_WIDTH - 2 * GRAPH_PAD) / Math.max(maxX - minX, 1),
+    (GRAPH_HEIGHT - 2 * GRAPH_PAD) / Math.max(maxY - minY, 1),
+  );
+  const cx = GRAPH_WIDTH / 2 - ((minX + maxX) / 2) * scale;
+  const cy = GRAPH_HEIGHT / 2 + ((minY + maxY) / 2) * scale;
+  const at: Record<string, GraphPoint> = {};
+  for (const n of nodes) at[n.id] = { x: cx + n.x * scale, y: cy - n.y * scale };
+  const branches: BranchLabel[] = [];
+  for (const n of nodes) {
+    const match = /^[a-z]+_([a-z]+)_b3$/.exec(n.id);
+    const point = at[n.id];
+    if (match === null || point === undefined) continue;
+    const word = match[1] as string;
+    const side = n.x > 0 ? 1 : n.x < 0 ? -1 : 1;
+    branches.push({
+      name: word.charAt(0).toUpperCase() + word.slice(1),
+      x: point.x + side * 24,
+      y: point.y,
+    });
+  }
+  return { width: GRAPH_WIDTH, height: GRAPH_HEIGHT, at, branches };
 }

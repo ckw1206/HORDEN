@@ -373,7 +373,7 @@ describe("Start in a locale — the worked example", () => {
         locale="zh-Hant-TW"
       />,
     );
-    expect(textOf(byTestId(zh, "boot-retry"))).toBe("重試");
+    expect(textOf(byTestId(zh, "boot-retry"))).toBe("重試 Enter");
   });
 });
 
@@ -385,7 +385,11 @@ describe("C13 notice and toast", () => {
       '<p class="hz-notice" data-tone="kept">Kept.</p>',
     );
     expect(plain(renderToString(<ToastView text="Bought" />))).toBe(
-      '<div class="hz-toast" role="status">Bought</div>',
+      '<div class="hz-toast" role="status" data-tone="success">Bought</div>',
+    );
+    // UI v3 §5.8: a refusal toast is announced as an alert and takes the danger bar.
+    expect(plain(renderToString(<ToastView text="Not saved" tone="danger" />))).toBe(
+      '<div class="hz-toast" role="alert" data-tone="danger">Not saved</div>',
     );
   });
 

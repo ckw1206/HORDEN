@@ -41,6 +41,8 @@ export const RESULTS_CSS = `
 .hz-results-none{margin:0;font-family:var(--hz-font-flavour);font-style:italic}
 .hz-results-cards{display:flex;flex-direction:column;gap:var(--hz-space-2);margin:0;padding:0;list-style:none}
 .hz-results-card{display:flex;justify-content:space-between;align-items:center;gap:var(--hz-space-2);padding:var(--hz-space-2);background:var(--hz-gold-pale);border:3px solid var(--hz-ink)}
+.hz-results-card[data-state="unkept"]{border-style:dashed}
+.hz-results-notes .hz-notice[data-tone="neutral"]{border-left:8px solid var(--hz-ink)}
 .hz-results-recap{display:flex;flex-wrap:wrap;gap:var(--hz-space-1);align-items:center;margin:var(--hz-space-1) 0 0;padding:0;list-style:none}
 .hz-results-recap li+li::before{content:"›";margin-right:var(--hz-space-1)}
 .hz-results-mark,.hz-results-more{display:inline-grid;place-items:center;min-width:32px;height:32px;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);background:var(--hz-sand);border:3px solid var(--hz-ink)}

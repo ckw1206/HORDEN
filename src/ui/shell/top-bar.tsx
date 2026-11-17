@@ -1,11 +1,13 @@
 /**
- * `ui/shell/top-bar` — the hub's top bar (`08` §4.1; UI v2 §5.2): the wordmark, one button per
- * tab with the active one marked, the language menu (C17) and the Essence and gold chips at the right end (`08` §16.4).
- * It is drawn on every hub tab; `Q`/`E` cycle the same tabs from the keyboard.
+ * `ui/shell/top-bar` — the hub's top bar (`08` §4.1, §16.1; UI v3 §5.2): the wordmark, the Q and E
+ * keycaps flanking one button per tab with the active one marked, the language menu (C17) and the
+ * Essence and gold chips (`08` §16.4), each led by a glyph tile. It is drawn on every hub tab;
+ * `Q`/`E` cycle the same tabs from the keyboard. The tab strip scrolls sideways when the labels
+ * do not fit (a larger UI scale) and keeps the active tab in view; a label never wraps or clips.
  */
 
 import { hubStrings, tabLabel } from "../hub";
-import { DEFAULT_LOCALE, formatNumber, LocaleMenu, type Locale } from "../root/kit";
+import { DEFAULT_LOCALE, formatNumber, Glyph, LocaleMenu, type Locale } from "../root/kit";
 import { HUB_TABS, type HubTab } from "../store";
 
 export interface TopBarProps {
@@ -30,10 +32,23 @@ export function TopBar({
   onLocale,
 }: TopBarProps) {
   const strings = hubStrings(locale);
+  // A callback ref, not an effect: the screens are hook-free trees. It runs on every commit, so
+  // the active tab is brought into view after each tab change. The strip scrolls, never the page.
+  const keepActiveInView = (el: HTMLElement | null): void => {
+    const current = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el === null || el === undefined || current === null || current === undefined) return;
+    if (current.offsetLeft < el.scrollLeft) el.scrollLeft = current.offsetLeft;
+    else if (current.offsetLeft + current.offsetWidth > el.scrollLeft + el.clientWidth) {
+      el.scrollLeft = current.offsetLeft + current.offsetWidth - el.clientWidth;
+    }
+  };
   return (
     <header className="hz-topbar" data-testid="hub-top-bar">
       <span className="hz-topbar-mark">{strings.title}</span>
-      <nav className="hz-tabs" aria-label={strings.tabs}>
+      <kbd className="hz-key" data-testid="tab-key-prev" aria-hidden="true">
+        Q
+      </kbd>
+      <nav className="hz-tabs" aria-label={strings.tabs} ref={keepActiveInView}>
         {HUB_TABS.map((tab) => (
           <button
             key={tab}
@@ -47,14 +62,22 @@ export function TopBar({
           </button>
         ))}
       </nav>
+      <kbd className="hz-key" data-testid="tab-key-next" aria-hidden="true">
+        E
+      </kbd>
       {onLocale === undefined ? null : (
         <LocaleMenu locale={locale} onChange={onLocale} testId="hub-locale" />
       )}
       <p className="hz-chip hz-essence" data-testid="hub-essence">
-        ◆ {formatNumber(essenceBalance, locale)} {strings.essence}
+        <span className="hz-chip-tile" data-kind="essence">
+          <Glyph name="essence" size={16} />
+        </span>
+        {formatNumber(essenceBalance, locale)} {strings.essence}
       </p>
       <p className="hz-chip hz-gold" data-testid="hub-gold">
-        <span className="hz-coin" aria-hidden="true" />
+        <span className="hz-chip-tile" data-kind="gold">
+          <Glyph name="coins" size={16} />
+        </span>
         {formatNumber(goldBalance, locale)} {strings.gold}
       </p>
     </header>

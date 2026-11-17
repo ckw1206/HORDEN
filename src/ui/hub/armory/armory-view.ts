@@ -46,8 +46,15 @@ export interface ArmoryChip {
   /** The rarity as a word: colour never carries it alone (`08` §12). */
   readonly rarityWord: string;
   readonly slotWord: string;
+  readonly slot: GearSlot;
+  /** The drawn gear-slot icon id (`gear_<slot>`). */
+  readonly iconId: string;
+  /** The rarity's mark glyph (`RARITY_MARK`). */
+  readonly rarityMark: string;
   readonly level: number;
   readonly selected: boolean;
+  /** The first letter of the class an item of another class belongs to, else `null`. */
+  readonly otherClassLetter: string | null;
 }
 
 export interface ArmorySlotView {
@@ -84,10 +91,13 @@ export interface ArmoryCardView {
   readonly name: string;
   readonly rarity: GearRarity;
   readonly rarityWord: string;
+  readonly rarityMark: string;
+  readonly iconId: string;
   readonly slotWord: string;
   readonly classText: string;
   readonly weaponWord: string | null;
   readonly levelText: string;
+  readonly level: number;
   readonly maxed: boolean;
   readonly equippedHere: boolean;
   readonly lines: readonly ArmoryLineView[];
@@ -115,8 +125,16 @@ export interface ArmoryView {
   /** `n / INVENTORY_CAPACITY`. */
   readonly countText: string;
   readonly over: boolean;
+  /** The Slot filter button's text, `Slot: <current>`. */
+  readonly slotFilterText: string;
+  /** The slot the Slot filter button selects next (`null` wraps to All). */
+  readonly slotNext: GearSlot | null;
   readonly slotOptions: readonly { readonly id: string; readonly label: string }[];
-  readonly rarityOptions: readonly { readonly id: string; readonly label: string }[];
+  readonly rarityOptions: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly mark: string;
+  }[];
   readonly gold: string;
   readonly shards: string;
   readonly cores: string;
@@ -124,6 +142,14 @@ export interface ArmoryView {
 }
 
 export const FILTER_ALL = "all";
+
+/** The rarity chip marks of `08` §16.2; the rarity word always travels with them. */
+export const RARITY_MARK: Readonly<Record<GearRarity, string>> = {
+  common: "◇",
+  rare: "◆",
+  epic: "✦",
+  ultimate: "★",
+};
 
 function baseName(baseId: string, locale: Locale): string {
   const base = baseItemById(baseId);
@@ -171,18 +197,27 @@ function shortfallText(need: Amounts, t: ArmoryStrings, locale: Locale): string 
 function chip(
   item: GearItemView,
   selectedUid: number | null,
+  classId: string,
   t: ArmoryStrings,
   locale: Locale,
 ): ArmoryChip {
   const base = baseItemById(item.baseId);
+  const owner = base?.classId;
   return {
     uid: item.uid,
     name: baseName(item.baseId, locale),
     rarity: item.rarity,
     rarityWord: gearRarityWord(item.rarity, locale),
     slotWord: base === undefined ? "" : t[`slot_${base.slot}`],
+    slot: base?.slot ?? "weapon",
+    iconId: `gear_${base?.slot ?? "weapon"}`,
+    rarityMark: RARITY_MARK[item.rarity],
     level: item.upgradeLevel,
     selected: item.uid === selectedUid,
+    otherClassLetter:
+      owner === undefined || owner === classId
+        ? null
+        : className(owner, locale).charAt(0).toUpperCase(),
   };
 }
 
@@ -276,6 +311,8 @@ function cardOf(
       : rrShort === null
         ? null
         : shortfallText(rrShort, t, locale);
+  const lines = linesOf(item, t, locale);
+  const pickedWord = lines.find((line) => line.affixIndex === state.rerollIndex)?.word ?? null;
   const refund = refundOf(item);
   const refundText = gearAmountsText(refund, locale);
 
@@ -284,16 +321,19 @@ function cardOf(
     name,
     rarity: item.rarity,
     rarityWord: gearRarityWord(item.rarity, locale),
+    rarityMark: RARITY_MARK[item.rarity],
+    iconId: `gear_${slot}`,
     slotWord: t[`slot_${slot}`],
     classText:
       base?.classId === undefined
         ? t.anyClass
         : fill(t.classOnly, { class: className(base.classId, locale) }),
     weaponWord: base?.weaponType === undefined ? null : t[`weapon_${base.weaponType}`],
+    level: item.upgradeLevel,
     levelText: `${t.levelShort} +${item.upgradeLevel} / ${GEAR_UPGRADE_MAX[item.rarity]}`,
     maxed,
     equippedHere,
-    lines: linesOf(item, t, locale),
+    lines,
     rerollsText: `${t.rerolls}: ${item.rerolls}`,
     equip: {
       mode: equippedHere ? "unequip" : "equip",
@@ -311,7 +351,7 @@ function cardOf(
     },
     reroll: {
       enabled: rerollReason === null,
-      label: t.reroll,
+      label: pickedWord === null ? t.reroll : `${t.reroll}: ${pickedWord}`,
       reason: rerollReason,
       amountText: gearAmountsText(rrCost, locale),
     },
@@ -351,7 +391,7 @@ export function buildArmoryView(
     return {
       slot,
       label: t[`slot_${slot}`],
-      item: item === undefined ? null : chip(item, state.selectedUid, t, locale),
+      item: item === undefined ? null : chip(item, state.selectedUid, classId, t, locale),
       selected: item !== undefined && item.uid === state.selectedUid,
     };
   });
@@ -370,7 +410,7 @@ export function buildArmoryView(
     .sort(
       (a, b) => GEAR_RARITIES.indexOf(b.rarity) - GEAR_RARITIES.indexOf(a.rarity) || a.uid - b.uid,
     )
-    .map((item) => chip(item, state.selectedUid, t, locale));
+    .map((item) => chip(item, state.selectedUid, classId, t, locale));
 
   const selected = state.selectedUid === null ? undefined : byUid.get(state.selectedUid);
   return {
@@ -383,13 +423,24 @@ export function buildArmoryView(
     inventory,
     countText: `${formatNumber(unequipped.length, locale)} / ${formatNumber(INVENTORY_CAPACITY, locale)}`,
     over: unequipped.length > INVENTORY_CAPACITY,
+    slotFilterText: `${t.filterSlot}: ${
+      state.slotFilter === null ? t.filterAll : t[`slot_${state.slotFilter}`]
+    }`,
+    slotNext:
+      state.slotFilter === null
+        ? (GEAR_SLOTS[0] ?? null)
+        : (GEAR_SLOTS[GEAR_SLOTS.indexOf(state.slotFilter) + 1] ?? null),
     slotOptions: [
       { id: FILTER_ALL, label: t.filterAll },
       ...GEAR_SLOTS.map((slot) => ({ id: slot, label: t[`slot_${slot}`] })),
     ],
     rarityOptions: [
-      { id: FILTER_ALL, label: t.filterAll },
-      ...GEAR_RARITIES.map((rarity) => ({ id: rarity, label: gearRarityWord(rarity, locale) })),
+      { id: FILTER_ALL, label: t.filterAll, mark: t.filterAll },
+      ...GEAR_RARITIES.map((rarity) => ({
+        id: rarity,
+        label: gearRarityWord(rarity, locale),
+        mark: RARITY_MARK[rarity],
+      })),
     ],
     gold: formatNumber(profile.goldBalance, locale),
     shards: formatNumber(profile.inventory.emberShards, locale),

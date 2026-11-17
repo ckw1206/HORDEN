@@ -18,4 +18,10 @@ ${buildChipCss()}
 .hz-silhouette-belly{position:absolute;left:22px;right:22px;bottom:12px;height:14px;background:var(--hz-chip-pale);border-radius:50%}
 .hz-collection-card summary{cursor:pointer;font-weight:800}
 .hz-collection-card summary:focus-visible{outline:3px solid var(--hz-accent);outline-offset:2px}
+.hz-v2 .hz-collection-bar{height:16px;background:var(--hz-cream);border:3px solid var(--hz-ink);box-shadow:var(--hz-well-inset)}
+.hz-v2 .hz-collection-fill{display:block;height:100%;background:var(--hz-go)}
+.hz-v2 .hz-collection-chip{align-items:flex-start;text-align:left}
+.hz-v2 .hz-collection-chip .hz-tag{align-self:flex-start}
+.hz-v2 .hz-collection-req{font-family:var(--hz-font-body);font-size:var(--hz-fs-13);text-transform:none;letter-spacing:0}
+.hz-v2 .hz-collection-detail{display:flex;flex-direction:column;gap:var(--hz-space-2)}
 `;

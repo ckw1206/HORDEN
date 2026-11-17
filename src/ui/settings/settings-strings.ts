@@ -13,6 +13,8 @@ export const NOT_IN_PHASE = "not in this phase";
 export const SETTINGS_CATALOG = defineCatalog(
   {
     heading: "Settings",
+    caption: "Saved on this device",
+    sessionOnly: "Session only",
     sections: "Sections",
     sectionControls: "Controls",
     sectionDisplay: "Display",
@@ -49,6 +51,8 @@ export const SETTINGS_CATALOG = defineCatalog(
   },
   {
     heading: "設定",
+    caption: "儲存於此裝置",
+    sessionOnly: "僅限本次",
     sections: "分類",
     sectionControls: "操作",
     sectionDisplay: "顯示",

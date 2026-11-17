@@ -379,6 +379,13 @@ describe("guest path (08 §2.5.5, §8.4)", () => {
     expect(html).not.toContain("Saving…");
     expect(html).not.toContain("results-saving");
     expect(html).toContain("Earned, not kept yet");
+    // UI v3 §5.8: the unkept unlock card is dashed; once kept it is not.
+    expect(html).toContain('data-state="unkept">');
+    const kept = screen(
+      { unlocksEarned: ["aquafin"] },
+      { persistence: { guest: true, saving: false, kept: true } },
+    ).html;
+    expect(kept).not.toContain('data-state="unkept">');
   });
 
   it("the profile path shows neither notice", () => {

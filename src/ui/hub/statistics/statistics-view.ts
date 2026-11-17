@@ -5,7 +5,7 @@
  */
 
 import type { StatisticsReadModel } from "@/core/contracts";
-import { DEFAULT_LOCALE, formatNumber, type Locale } from "../../root/kit";
+import { DEFAULT_LOCALE, formatNumber, type GlyphName, type Locale } from "../../root/kit";
 import { statisticsStrings } from "./statistics-strings";
 
 /** One row of the screen: a `08` §4.4 label and its formatted value. */
@@ -13,6 +13,8 @@ export interface StatisticsRowView {
   readonly key: keyof StatisticsReadModel;
   readonly label: string;
   readonly value: string;
+  /** The interface glyph on the cell's 40px tile. */
+  readonly glyph: GlyphName;
 }
 
 /** The nine `R-15.1` fields, in `08` §4.4's table order. */
@@ -27,6 +29,19 @@ const ROW_KEYS: readonly (keyof StatisticsReadModel)[] = [
   "bestRunScore",
   "totalEssenceEarned",
 ];
+
+/** The glyph of each counter's tile. */
+const GLYPH_OF: Readonly<Record<keyof StatisticsReadModel, GlyphName>> = {
+  totalRuns: "play",
+  totalKills: "skull",
+  bossesDefeated: "shield",
+  stagesCompleted: "chart",
+  creaturesUnlocked: "heart",
+  totalPlaytimeS: "clock",
+  bestSurvivalTimeS: "clock",
+  bestRunScore: "trophy",
+  totalEssenceEarned: "essence",
+};
 
 /** The two counters `08` §4.4 formats as `hh:mm:ss`. */
 const TIME_KEYS: ReadonlySet<keyof StatisticsReadModel> = new Set<keyof StatisticsReadModel>([
@@ -67,6 +82,6 @@ export function buildStatisticsRows(
     let value: string;
     if (raw < 0) value = NO_VALUE;
     else value = TIME_KEYS.has(key) ? formatDurationHms(raw) : formatNumber(raw, locale);
-    return { key, label: strings[key], value };
+    return { key, label: strings[key], value, glyph: GLYPH_OF[key] };
   });
 }

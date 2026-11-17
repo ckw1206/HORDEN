@@ -10,6 +10,7 @@ import { defineCatalog, resolveStrings, type Locale, type Strings } from "../../
 export const STATISTICS_CATALOG = defineCatalog(
   {
     heading: "Statistics",
+    caption: "Profile · This device",
     back: "Back",
     totalRuns: "Total runs",
     totalKills: "Total kills",
@@ -23,6 +24,7 @@ export const STATISTICS_CATALOG = defineCatalog(
   },
   {
     heading: "統計",
+    caption: "個人檔案 · 本裝置",
     back: "返回",
     totalRuns: "冒險總次數",
     totalKills: "擊倒總數",

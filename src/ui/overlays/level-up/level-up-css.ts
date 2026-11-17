@@ -8,6 +8,7 @@ export const LEVEL_UP_CSS = `
 .hz-level-up.hz-v2{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--hz-space-5);padding:var(--hz-safe);background:var(--hz-scrim);container-type:inline-size}
 .hz-level-up-head{text-align:center;color:var(--hz-cream)}
 .hz-level-up-title{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-32);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}
+.hz-level-up[data-source="round"] .hz-level-up-title{color:var(--hz-gold);text-shadow:var(--hz-ink-outline)}
 .hz-level-up-prompt{margin:var(--hz-space-1) 0 0;font-family:var(--hz-font-flavour);font-style:italic;font-size:var(--hz-fs-16)}
 .hz-level-up .hz-cards{display:flex;gap:2cqw;justify-content:center;align-items:stretch;flex-wrap:wrap}
 .hz-level-up .hz-card{display:flex;flex-direction:column;gap:var(--hz-space-2);width:max(220px,25cqw);padding:0 0 var(--hz-space-3);text-align:left;font:inherit;color:var(--hz-ink);background:var(--hz-cream);border:3px solid var(--hz-ink);box-shadow:var(--hz-shadow-scrim);cursor:pointer;transition:transform 60ms steps(2)}

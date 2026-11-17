@@ -53,7 +53,7 @@ export function BootScreenView({
               data-testid="boot-retry"
               onClick={onRetry}
             >
-              {strings.retry}
+              {strings.retry} <kbd className="hz-key">Enter</kbd>
             </button>
             <button
               type="button"
@@ -62,7 +62,7 @@ export function BootScreenView({
               data-testid="boot-back"
               onClick={onBack}
             >
-              {strings.back}
+              {strings.back} <kbd className="hz-key">Esc</kbd>
             </button>
           </div>
         </section>
@@ -81,7 +81,7 @@ export function BootScreenView({
               data-testid="boot-back"
               onClick={onBack}
             >
-              {strings.back}
+              {strings.back} <kbd className="hz-key">Esc</kbd>
             </button>
           </div>
         </>

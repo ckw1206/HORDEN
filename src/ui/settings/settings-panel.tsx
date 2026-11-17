@@ -51,17 +51,36 @@ interface ToggleProps {
   readonly strings: SettingsStrings;
   readonly onChange: (value: boolean) => void;
   readonly help?: string;
+  /** Marks a value that lives for the session only (`08` Deferred 12). */
+  readonly sessionOnly?: boolean;
+}
+
+/** The SESSION ONLY tag of a row whose value is not saved (`08` Deferred 12). */
+function SessionTag({ id, strings }: { readonly id: string; readonly strings: SettingsStrings }) {
+  return (
+    <span className="hz-tag" data-kind="status" data-testid={`setting-${id}-session`}>
+      {strings.sessionOnly}
+    </span>
+  );
 }
 
 /** C9 toggle: a pressed button whose text is always ON or OFF. */
-function Toggle({ id, label, value, strings, onChange, help }: ToggleProps) {
+function Toggle({ id, label, value, strings, onChange, help, sessionOnly }: ToggleProps) {
   const controlId = `hz-set-${id}`;
   const helpId = `${controlId}-help`;
   return (
     <div className="hz-setting" data-testid={`setting-${id}`}>
-      <label htmlFor={controlId} className="hz-setting-label">
-        {label}
-      </label>
+      <div className="hz-setting-text">
+        <label htmlFor={controlId} className="hz-setting-label">
+          {label}
+        </label>
+        {sessionOnly === true ? <SessionTag id={id} strings={strings} /> : null}
+        {help === undefined ? null : (
+          <p id={helpId} className="hz-help">
+            {help}
+          </p>
+        )}
+      </div>
       <button
         id={controlId}
         type="button"
@@ -73,11 +92,6 @@ function Toggle({ id, label, value, strings, onChange, help }: ToggleProps) {
       >
         {value ? strings.on : strings.off}
       </button>
-      {help === undefined ? null : (
-        <p id={helpId} className="hz-help">
-          {help}
-        </p>
-      )}
     </div>
   );
 }
@@ -92,6 +106,8 @@ interface SegmentedProps<T extends string | number> {
   readonly note?: string;
   /** The visible text of each choice; the choice itself when absent. */
   readonly labels?: Readonly<Record<string, string>>;
+  /** Set to tag the row SESSION ONLY. */
+  readonly sessionTag?: SettingsStrings;
 }
 
 /** C8 segmented: radio buttons in one group; ←/→ move the choice. */
@@ -103,6 +119,7 @@ function Segmented<T extends string | number>({
   onChange,
   note,
   labels,
+  sessionTag,
 }: SegmentedProps<T>) {
   const labelId = `hz-set-${id}-label`;
   const onKeyDown =
@@ -124,9 +141,17 @@ function Segmented<T extends string | number>({
       data-testid={`setting-${id}`}
       data-disabled={onChange === null ? "true" : "false"}
     >
-      <span id={labelId} className="hz-setting-label">
-        {label}
-      </span>
+      <div className="hz-setting-text">
+        <span id={labelId} className="hz-setting-label">
+          {label}
+        </span>
+        {sessionTag === undefined ? null : <SessionTag id={id} strings={sessionTag} />}
+        {note === undefined ? null : (
+          <p className="hz-help" data-testid={`setting-${id}-note`}>
+            {note}
+          </p>
+        )}
+      </div>
       <div className="hz-seg" role="radiogroup" aria-labelledby={labelId} onKeyDown={onKeyDown}>
         {choices.map((choice) => {
           const checked = choice === value;
@@ -147,11 +172,6 @@ function Segmented<T extends string | number>({
           );
         })}
       </div>
-      {note === undefined ? null : (
-        <p className="hz-help" data-testid={`setting-${id}-note`}>
-          {note}
-        </p>
-      )}
     </div>
   );
 }
@@ -160,23 +180,27 @@ function ControlsRows({ settings, actions, inRun, strings }: RowsProps) {
   return (
     <>
       <div className="hz-setting" data-testid="setting-cam-sensitivity">
-        <label htmlFor="hz-set-cam-sensitivity" className="hz-setting-label">
-          {strings.camSensitivity}
-        </label>
-        <input
-          id="hz-set-cam-sensitivity"
-          className="hz-slider"
-          type="range"
-          min={CAM_SENSITIVITY_RANGE.min}
-          max={CAM_SENSITIVITY_RANGE.max}
-          step={CAM_SENSITIVITY_RANGE.step}
-          value={settings.camSensitivity}
-          data-testid="setting-cam-sensitivity-control"
-          onChange={(event) => actions.setCamSensitivity(event.currentTarget.valueAsNumber)}
-        />
-        <output htmlFor="hz-set-cam-sensitivity" className="hz-slider-value">
-          {formatNumber(settings.camSensitivity, settings.locale)}
-        </output>
+        <div className="hz-setting-text">
+          <label htmlFor="hz-set-cam-sensitivity" className="hz-setting-label">
+            {strings.camSensitivity}
+          </label>
+        </div>
+        <div className="hz-setting-slider">
+          <input
+            id="hz-set-cam-sensitivity"
+            className="hz-slider"
+            type="range"
+            min={CAM_SENSITIVITY_RANGE.min}
+            max={CAM_SENSITIVITY_RANGE.max}
+            step={CAM_SENSITIVITY_RANGE.step}
+            value={settings.camSensitivity}
+            data-testid="setting-cam-sensitivity-control"
+            onChange={(event) => actions.setCamSensitivity(event.currentTarget.valueAsNumber)}
+          />
+          <output htmlFor="hz-set-cam-sensitivity" className="hz-slider-value">
+            {formatNumber(settings.camSensitivity, settings.locale)}
+          </output>
+        </div>
       </div>
       <Toggle
         id="invert-y"
@@ -184,6 +208,7 @@ function ControlsRows({ settings, actions, inRun, strings }: RowsProps) {
         value={settings.invertY}
         strings={strings}
         onChange={actions.setInvertY}
+        sessionOnly
       />
       <Segmented<RunDifficulty>
         id="difficulty"
@@ -207,7 +232,9 @@ function DisplayRows({ settings, actions, strings }: RowsProps) {
   return (
     <>
       <div className="hz-setting" data-testid="setting-language">
-        <span className="hz-setting-label">{strings.language}</span>
+        <div className="hz-setting-text">
+          <span className="hz-setting-label">{strings.language}</span>
+        </div>
         <LocaleMenu
           locale={settings.locale}
           onChange={actions.setLocale}
@@ -220,6 +247,7 @@ function DisplayRows({ settings, actions, strings }: RowsProps) {
         choices={UI_SCALE_CHOICES}
         value={settings.uiScale}
         onChange={actions.setUiScale}
+        sessionTag={strings}
       />
       <Toggle
         id="screen-shake"
@@ -289,6 +317,9 @@ export function SettingsPanelView({
         <h2 id="hz-settings-title" className="hz-window-title">
           {strings.heading}
         </h2>
+        <span className="hz-settings-caption" data-testid="settings-caption">
+          {strings.caption}
+        </span>
       </header>
       <div className="hz-window-body">
         <div className="hz-settings-layout">
@@ -309,15 +340,17 @@ export function SettingsPanelView({
           <div className="hz-settings-rows" data-testid={`settings-rows-${section}`}>
             <Rows settings={settings} actions={actions} inRun={inRun} strings={strings} />
           </div>
+          <div className="hz-settings-later">
+            <LaterShelf
+              items={LATER_ROWS.map((row) => ({
+                label: strings[row.key],
+                testId: `setting-${row.id}-control`,
+              }))}
+              locale={settings.locale}
+              testId="settings-later"
+            />
+          </div>
         </div>
-        <LaterShelf
-          items={LATER_ROWS.map((row) => ({
-            label: strings[row.key],
-            testId: `setting-${row.id}-control`,
-          }))}
-          locale={settings.locale}
-          testId="settings-later"
-        />
         <p className="hz-settings-credits" data-testid="settings-credits">
           {strings.iconCredits}
         </p>

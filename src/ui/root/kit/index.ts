@@ -21,7 +21,7 @@ export { GEAR_TEXT_CATALOG, gearAmountsText, gearRarityWord, gearStrings } from 
 export type { GearAmounts, GearTextStrings } from "./gear-text";
 export { FONT_FACE_CSS, WINDOW_CSS } from "./window-css";
 export { Notice, scheduleDismiss, Toast, TOAST_DISMISS_MS, ToastView } from "./notice";
-export type { NoticeProps, NoticeTone, ToastProps, ToastViewProps } from "./notice";
+export type { NoticeProps, NoticeTone, ToastProps, ToastTone, ToastViewProps } from "./notice";
 export { Confirm, handleConfirmKey } from "./confirm";
 export type { ConfirmProps } from "./confirm";
 export { Tooltip, TOOLTIP_DELAY_MS, tooltipPlacement, TooltipView } from "./tooltip";

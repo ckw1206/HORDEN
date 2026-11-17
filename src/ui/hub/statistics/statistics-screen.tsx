@@ -6,7 +6,7 @@
  */
 
 import type { StatisticsReadModel } from "@/core/contracts";
-import { DEFAULT_LOCALE, type Locale } from "../../root/kit";
+import { DEFAULT_LOCALE, Glyph, type Locale } from "../../root/kit";
 import { statisticsStrings } from "./statistics-strings";
 import { buildStatisticsRows } from "./statistics-view";
 
@@ -36,10 +36,16 @@ export function StatisticsScreen({
           <h1 id="hz-stats-title" className="hz-window-title" tabIndex={-1}>
             {strings.heading}
           </h1>
+          <span className="hz-window-caption" data-testid="statistics-caption">
+            {strings.caption}
+          </span>
         </header>
         <dl className="hz-window-body hz-stat-grid" data-testid="statistics-rows">
           {rows.map((row) => (
             <div key={row.key} className="hz-stat-cell" data-testid={`statistics-row-${row.key}`}>
+              <span className="hz-stat-tile" data-glyph={row.glyph} aria-hidden="true">
+                <Glyph name={row.glyph} size={24} />
+              </span>
               <dt className="hz-stat-label">{row.label}</dt>
               <dd className="hz-stat-value" data-testid={`statistics-value-${row.key}`}>
                 {row.value}

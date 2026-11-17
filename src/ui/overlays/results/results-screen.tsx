@@ -301,6 +301,7 @@ export function ResultsScreenView(props: {
                       className="hz-results-card"
                       key={unlock.id}
                       data-testid={`results-unlock-${unlock.id}`}
+                      data-state={guest && !persistence.kept ? "unkept" : undefined}
                     >
                       <strong>{unlock.name}</strong>
                       <span className="hz-tag" data-kind={persistence.kept ? "kept" : undefined}>

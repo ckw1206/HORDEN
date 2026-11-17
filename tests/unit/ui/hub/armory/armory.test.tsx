@@ -547,3 +547,182 @@ describe("copy (UI v2 F9)", () => {
     expect(card.rarityWord).toBe("稀有");
   });
 });
+
+describe("UI v3 drawn states (08 §16.2)", () => {
+  const classOf = (id: string): string => classById(id)?.displayName.charAt(0) ?? "";
+
+  it("08 §16.2: the Equipped rows carry the slot word, the item name and the rarity mark with its word", () => {
+    const ui = render(buildArmoryView(state()));
+    const row = ui.text("armory-slot-weapon");
+    expect(row).toContain("Weapon");
+    expect(row).toContain("Windthread Longbow +0");
+    expect(row).toContain("◆ Rare");
+    // An empty slot is a native button naming the slot and "Empty".
+    expect(ui.byId("armory-slot-hat-empty").type).toBe("button");
+    expect(ui.text("armory-slot-hat-empty")).toContain("Empty");
+  });
+
+  it("08 §16.2: a selected slot's tile is pressed, and no other tile is", () => {
+    const ui = render(buildArmoryView(state({ selectedUid: 1 })));
+    expect(ui.byId("armory-slot-weapon-item").props["aria-pressed"]).toBe(true);
+    expect(ui.byId("armory-item-3").props["aria-pressed"]).toBe(false);
+  });
+
+  it("08 §16.2: a selected inventory item is pressed and the card opens on it", () => {
+    const ui = render(buildArmoryView(state({ selectedUid: 3 })));
+    expect(ui.byId("armory-item-3").props["aria-pressed"]).toBe(true);
+    expect(ui.byId("armory-card").props["data-uid"]).toBe(3);
+    expect(ui.has("armory-no-selection")).toBe(false);
+    expect(render(buildArmoryView(state())).has("armory-no-selection")).toBe(true);
+  });
+
+  it("08 §16.2: another class's item is marked at 70% with its class letter; the class's own and universal items are not", () => {
+    const view = buildArmoryView(state());
+    const byUid = (uid: number) => view.inventory.find((chip) => chip.uid === uid)!;
+    expect(byUid(2).otherClassLetter).toBe(classOf("warrior"));
+    expect(byUid(3).otherClassLetter).toBeNull();
+    const ui = render(view);
+    expect(ui.byId("armory-item-2").props["data-other-class"]).toBe("true");
+    expect(ui.byId("armory-item-3").props["data-other-class"]).toBeUndefined();
+    const warrior = buildArmoryView(state({ classId: "warrior" }));
+    expect(warrior.inventory.find((chip) => chip.uid === 2)?.otherClassLetter).toBeNull();
+  });
+
+  it("08 §16.2: the Rarity filter is a radiogroup of All and the four marks, one checked", () => {
+    const ui = render(buildArmoryView(state()), NO_ACTIONS, { rarityFilter: "epic" });
+    expect(ui.byId("armory-filter-rarity").props["role"]).toBe("radiogroup");
+    const marks = ["all", "common", "rare", "epic", "ultimate"].map((id) =>
+      ui.byId(`armory-filter-rarity-${id}`),
+    );
+    expect(marks.map((el) => textOf(el))).toEqual(["All", "◇", "◆", "✦", "★"]);
+    expect(marks.map((el) => el.props["aria-checked"])).toEqual([false, false, false, true, false]);
+    expect(marks.map((el) => el.props["aria-label"])).toEqual([
+      "All",
+      "Common",
+      "Rare",
+      "Epic",
+      "Ultimate",
+    ]);
+  });
+
+  it("08 §16.2: the rarity chips and the Slot filter button call back; Slot cycles All, each slot, All", () => {
+    const onRarityFilter = vi.fn();
+    const onSlotFilter = vi.fn();
+    const view = buildArmoryView(state());
+    const ui = render(view, { ...NO_ACTIONS, onRarityFilter, onSlotFilter });
+    (ui.byId("armory-filter-rarity-epic").props["onClick"] as () => void)();
+    (ui.byId("armory-filter-rarity-all").props["onClick"] as () => void)();
+    expect(onRarityFilter.mock.calls).toEqual([["epic"], [null]]);
+    expect(ui.text("armory-filter-slot")).toBe("Slot: All");
+    expect(ui.byId("armory-filter-slot").type).toBe("button");
+    (ui.byId("armory-filter-slot").props["onClick"] as () => void)();
+    expect(onSlotFilter).toHaveBeenCalledWith(view.slotNext);
+    expect(view.slotNext).toBe("weapon");
+    const gloves = buildArmoryView(state({ slotFilter: "gloves" } as never));
+    expect(gloves.slotFilterText).toBe("Slot: Gloves");
+    expect(gloves.slotNext).toBe("earring");
+    const last = buildArmoryView(state({ slotFilter: "necklace" } as never));
+    expect(last.slotNext).toBeNull();
+  });
+
+  it("08 §16.2: the header holds the class radios, ← and → buttons that step the class (wrapping), and the three material chips", () => {
+    const onClass = vi.fn();
+    const ui = render(buildArmoryView(state()), { ...NO_ACTIONS, onClass });
+    expect(ui.text("armory-class-prev")).toBe("←");
+    expect(ui.byId("armory-class-prev").props["aria-label"]).toBe("Previous class");
+    (ui.byId("armory-class-next").props["onClick"] as () => void)();
+    (ui.byId("armory-class-prev").props["onClick"] as () => void)();
+    const ids = CLASS_DEFS.map((def) => def.id);
+    const at = ids.indexOf("archer");
+    expect(onClass.mock.calls).toEqual([
+      [ids[(at + 1) % ids.length]],
+      [ids[(at - 1 + ids.length) % ids.length]],
+    ]);
+    expect(ui.byId("armory-gold").props["data-shape"]).toBe("gold");
+    expect(ui.byId("armory-shards").props["data-shape"]).toBe("diamond");
+    expect(ui.byId("armory-cores").props["data-shape"]).toBe("round");
+    // The chip shapes are drawn, never glyph characters.
+    expect(ui.text("armory-shards")).not.toMatch(/[◆⬤●]/);
+  });
+
+  it("08 §16.2: the card header names <mark> <Rarity> · <Slot> · +n and tags the class and the rerolls made", () => {
+    const ui = render(buildArmoryView(state({ selectedUid: 1 })));
+    expect(ui.text("armory-card-meta").replace(/\s+/g, " ")).toBe("◆ Rare · Weapon · +0");
+    expect(ui.text("armory-rerolls")).toBe("Rerolls made: 0");
+    expect(textOf(ui.byId("armory-card"))).toContain("Archer only");
+    expect(ui.byId("armory-card").props["data-uid"]).toBe(1);
+  });
+
+  it("08 §16.2: the affix rows are a radiogroup; the implicit row is not in it; current → next with next after", () => {
+    const ui = render(buildArmoryView(state({ selectedUid: 1 })));
+    const group = ui.els.find(
+      (el) => el.props["role"] === "radiogroup" && el.props["aria-label"] === "Reroll this affix",
+    );
+    expect(group).toBeDefined();
+    expect(textOf(group)).not.toContain("Implicit");
+    expect(ui.text("armory-line-implicit")).toContain("Implicit");
+    const line = ui.text("armory-line-affix-0");
+    expect(line.indexOf("Damage +")).toBeLessThan(line.indexOf("→"));
+    expect(line.indexOf("→")).toBeLessThan(line.indexOf("Next level:"));
+    expect(ui.byId("armory-next-affix-0").props["className"]).toBe("hz-armory-next");
+  });
+
+  it("08 §16.2: the selected affix is checked and outlined, the others are not, and the Reroll button names it", () => {
+    const view = buildArmoryView(state({ selectedUid: 1, rerollIndex: 1 }));
+    const ui = render(view, NO_ACTIONS, { rerollIndex: 1 });
+    expect(ui.byId("armory-affix-pick-1").props["checked"]).toBe(true);
+    expect(ui.byId("armory-affix-pick-0").props["checked"]).toBe(false);
+    expect(ui.byId("armory-line-affix-1").props["data-selected"]).toBe("true");
+    expect(ui.byId("armory-line-affix-0").props["data-selected"]).toBe("false");
+    expect(ui.text("armory-reroll")).toBe("Reroll affix: Honed");
+    const none = render(buildArmoryView(state({ selectedUid: 1 })));
+    expect(none.text("armory-reroll")).toBe("Reroll affix");
+  });
+
+  it("08 §16.2: selecting an affix calls back with its index", () => {
+    const onSelectAffix = vi.fn();
+    const ui = render(buildArmoryView(state({ selectedUid: 1 })), { ...NO_ACTIONS, onSelectAffix });
+    (ui.byId("armory-affix-pick-1").props["onChange"] as () => void)();
+    expect(onSelectAffix).toHaveBeenCalledWith(1);
+  });
+
+  it("08 §16.2: the card actions are Equip (primary), Upgrade, Reroll and Salvage (danger), with costs and the refund", () => {
+    const ui = render(buildArmoryView(state({ selectedUid: 3 })));
+    expect(ui.byId("armory-equip").props["data-variant"]).toBe("primary");
+    expect(ui.byId("armory-salvage").props["data-variant"]).toBe("danger");
+    expect(ui.text("armory-equip")).toBe("Equip");
+    for (const id of ["upgrade", "reroll", "salvage"]) {
+      expect(ui.has(`armory-${id}-amount`)).toBe(true);
+    }
+  });
+
+  it("08 §16.2: the five disabled labels are all drawn, each on a disabled button with its reason", () => {
+    const poor = gearProfile(sampleItems(), { gold: 0, shards: 1 });
+    // Need N more X: Upgrade and Reroll.
+    const need = render(buildArmoryView(state({ profile: poor, selectedUid: 3, rerollIndex: 0 })));
+    expect(need.byId("armory-upgrade").props["disabled"]).toBe(true);
+    expect(need.text("armory-upgrade-reason")).toMatch(/^Need \d+ more Ember Shards/);
+    // Max level.
+    const maxed = gearProfile([itemRecord(1, { upgradeLevel: GEAR_UPGRADE_MAX.common })]);
+    const max = render(buildArmoryView(state({ profile: maxed, selectedUid: 1 })));
+    expect(max.text("armory-upgrade")).toBe("Max level");
+    expect(max.byId("armory-upgrade").props["disabled"]).toBe(true);
+    // Unequip to salvage.
+    const held = render(buildArmoryView(state({ selectedUid: 1 })));
+    expect(held.text("armory-salvage-reason")).toBe("Unequip to salvage");
+    expect(held.byId("armory-salvage").props["disabled"]).toBe(true);
+    // "<Class> only".
+    const onlyView = buildArmoryView(state({ classId: "archer", selectedUid: 2 }));
+    const only = render(onlyView);
+    expect(only.text("armory-equip-reason")).toBe("Warrior only");
+    expect(only.byId("armory-equip").props["disabled"]).toBe(true);
+    // Inventory full.
+    const filler = Array.from({ length: INVENTORY_CAPACITY }, (_, i) => itemRecord(i + 10));
+    const full = gearProfile([sampleItems()[0]!, ...filler], {
+      equipped: { archer: { weapon: 1 }, mage: {}, warrior: {} },
+    });
+    const fullUi = render(buildArmoryView(state({ profile: full, selectedUid: 1 })));
+    expect(fullUi.text("armory-equip-reason")).toBe("Inventory full");
+    expect(fullUi.byId("armory-equip").props["disabled"]).toBe(true);
+  });
+});

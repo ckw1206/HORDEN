@@ -103,7 +103,8 @@ describe("buildTreeView", () => {
       "+4.8% Area Damage",
     ]);
     const hw = buildTreeView(input({ selectedId: "lingering_hex" })).card!;
-    expect(hw.lines).toEqual(["−10% Damage", "×1.5 status duration"]);
+    expect(hw.lines).toEqual(["×1.5 status duration"]);
+    expect(hw.drawback).toEqual(["−10% Damage"]);
     expect(hw.kindLabel).toBe("Heartwood");
   });
 
@@ -256,6 +257,86 @@ describe("SkillTreeView", () => {
     expect(byTest(els, "tree-toast")).toBeDefined();
     expect(byTest(els, "tree-refusal")).toBeDefined();
     expect(byTest(expand(SkillTreeView(props())), "tree-toast")).toBeUndefined();
+  });
+
+  it("draws one shape per kind and one look per state, never colour alone (08 §12, R-22.2)", () => {
+    const els = expand(SkillTreeView(props()));
+    const nodeShapes = (id: string) => {
+      const g = byTest(els, `tree-node-${id}`)!;
+      return expand(g.props["children"] as ReactNode).filter(
+        (e) => e.props["data-kind"] !== undefined,
+      );
+    };
+    const bud = nodeShapes("mage_pyreheart_b1")[0]!;
+    expect(bud.type).toBe("rect");
+    expect([bud.props["width"], bud.props["height"]]).toEqual([12, 12]);
+    const bloom = expand(
+      byTest(els, "tree-node-mage_pyreheart_l1")!.props["children"] as ReactNode,
+    );
+    expect(
+      bloom.filter((e) => e.type === "circle" && e.props["className"] !== "hz-sel"),
+    ).toHaveLength(2);
+    expect(nodeShapes("lingering_hex")[0]!.type).toBe("polygon");
+    expect(String(nodeShapes("lingering_hex")[0]!.props["points"]).split(" ")).toHaveLength(6);
+    expect(nodeShapes("mage_start")[0]!.props["points"]).toBe("0,-14 14,0 0,14 -14,0");
+    const states = ["mage_start", "mage_pyreheart_b1", "mage_pyreheart_b2"].map(
+      (id) => nodeShapes(id)[0]!.props["data-state"],
+    );
+    expect(states).toEqual(["allocated", "allocatable", "locked"]);
+    const cores = (id: string) =>
+      expand(byTest(els, `tree-node-${id}`)!.props["children"] as ReactNode).filter(
+        (e) => e.props["className"] === "hz-core",
+      );
+    expect(cores("mage_pyreheart_b1")).toHaveLength(1);
+    expect(cores("mage_pyreheart_b2")).toHaveLength(0);
+  });
+
+  it("marks the selected node and styles links allocated, frontier or locked (08 §16.3)", () => {
+    const view = buildTreeView(
+      input({ allocated: ["mage_pyreheart_b1"], spent: 30, selectedId: "mage_pyreheart_b1" }),
+    );
+    const els = expand(SkillTreeView(props({ view })));
+    expect(byTest(els, "tree-node-mage_pyreheart_b1")?.props["data-selected"]).toBe("true");
+    expect(byTest(els, "tree-node-mage_start")?.props["data-selected"]).toBe("false");
+    const links = els.filter((e) => e.props["className"] === "hz-tree-link");
+    const kinds = new Set(links.map((l) => l.props["data-link"]));
+    expect([...kinds].sort()).toEqual(["allocated", "frontier", "locked"]);
+  });
+
+  it("allocates on Enter only for the selected, allocatable node (08 §16.3)", () => {
+    const onAllocate = vi.fn();
+    const onSelect = vi.fn();
+    const key = (id: string, k: string) => {
+      const node = byTest(
+        expand(SkillTreeView(props({ onAllocate, onSelect }))),
+        `tree-node-${id}`,
+      )!;
+      (node.props["onKeyDown"] as (e: unknown) => void)({ key: k, preventDefault: vi.fn() });
+    };
+    key("mage_pyreheart_b1", "Enter");
+    expect(onAllocate).toHaveBeenCalledWith("mage_pyreheart_b1");
+    key("mage_start", "Enter");
+    expect(onAllocate).toHaveBeenCalledOnce();
+    expect(onSelect).toHaveBeenCalledWith("mage_start");
+  });
+
+  it("tags the card with kind and state, and puts a heartwood drawback on its own line (R-22.7)", () => {
+    const view = buildTreeView(input({ selectedId: "lingering_hex" }));
+    const els = expand(SkillTreeView(props({ view })));
+    expect(textOf(byTest(els, "tree-card-kind")!)).toBe("Heartwood");
+    expect(textOf(byTest(els, "tree-card-state")!)).toBe("locked");
+    expect(textOf(byTest(els, "tree-card-lines")!)).toBe("×1.5 status duration");
+    expect(textOf(byTest(els, "tree-card-drawback")!)).toBe("−10% Damage");
+    expect(byTest(expand(SkillTreeView(props())), "tree-card-drawback")).toBeUndefined();
+  });
+
+  it("names each spoke and draws the legend (08 §16.3)", () => {
+    const els = expand(SkillTreeView(props()));
+    expect(
+      els.filter((e) => String(e.props["data-testid"]).startsWith("tree-branch-")),
+    ).toHaveLength(3);
+    expect(byTest(els, "tree-branch-pyreheart")).toBeDefined();
+    expect(expand(byTest(els, "tree-legend")!).filter((e) => e.type === "li")).toHaveLength(6);
   });
 
   it("has a complete zh-Hant catalog", () => {

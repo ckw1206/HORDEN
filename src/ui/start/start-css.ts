@@ -17,6 +17,7 @@ export const START_CSS = `
 .hz-v2 .hz-start-locale{position:absolute;top:var(--hz-safe);right:var(--hz-safe)}
 .hz-v2 .hz-boot{display:flex;flex-direction:column;gap:var(--hz-space-3)}
 .hz-v2 .hz-boot-heading{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-16);text-transform:var(--hz-label-case)}
+.hz-v2 .hz-start-window:has(.hz-boot[data-status="failed"]) .hz-window-bar{background:var(--hz-ember)}
 .hz-v2 .hz-boot-progress{width:100%;height:16px;accent-color:var(--hz-go)}
 @media (max-width:900px){.hz-v2.hz-start{grid-template-columns:1fr}}
 `;

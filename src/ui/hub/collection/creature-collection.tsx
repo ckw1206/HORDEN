@@ -7,7 +7,8 @@
  */
 
 import { useState } from "react";
-import { CreatureDetails, RosterStrip } from "../creature-details";
+import { CreatureDetails } from "../creature-details";
+import { CollectionChips } from "./collection-chips";
 import { DEFAULT_LOCALE, LaterShelf, type Locale } from "../../root/kit";
 import { collectionProgress, hubStrings, type HubStrings } from "../hub-strings";
 import type { CreatureCardView } from "../hub-view";
@@ -42,24 +43,47 @@ export function CreatureCollectionView({
       data-testid="creature-collection"
       aria-labelledby="hz-collection-title"
     >
-      <section className="hz-panel hz-collection-grid">
-        <h1 id="hz-collection-title" className="hz-subtitle">
-          {strings.collectionHeading}
-        </h1>
-        <p className="hz-help" data-testid="collection-progress">
-          {collectionProgress(strings, owned, cards.length)}
-        </p>
-        <RosterStrip
-          cards={cards}
-          selectedId={card?.id ?? viewedId}
-          name="hz-collection"
-          prefix="collection"
-          onSelect={onView}
-          strings={strings}
-          autofocus
-        />
+      <section className="hz-window hz-collection-grid">
+        <header className="hz-window-bar">
+          <h1 id="hz-collection-title" className="hz-window-title">
+            {strings.collectionHeading}
+          </h1>
+        </header>
+        <div className="hz-window-body">
+          <p className="hz-help" data-testid="collection-progress">
+            {collectionProgress(strings, owned, cards.length)}
+          </p>
+          <div
+            className="hz-collection-bar"
+            role="progressbar"
+            aria-label={strings.collectionHeading}
+            aria-valuemin={0}
+            aria-valuemax={cards.length}
+            aria-valuenow={owned}
+            data-testid="collection-bar"
+          >
+            <span
+              className="hz-collection-fill"
+              style={{ width: `${cards.length === 0 ? 0 : (owned / cards.length) * 100}%` }}
+            />
+          </div>
+          <CollectionChips
+            cards={cards}
+            selectedId={card?.id ?? viewedId}
+            onSelect={onView}
+            strings={strings}
+            autofocus
+          />
+        </div>
       </section>
-      {card === undefined ? null : <CreatureDetails card={card} strings={strings} />}
+      {card === undefined ? null : (
+        <div className="hz-collection-detail">
+          <p className="hz-window-caption" data-testid="collection-readonly">
+            {strings.readOnlyCaption}
+          </p>
+          <CreatureDetails card={card} strings={strings} />
+        </div>
+      )}
       <LaterShelf locale={locale} testId="collection-later" items={collectionLater(strings)} />
     </main>
   );

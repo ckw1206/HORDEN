@@ -166,13 +166,45 @@ between Essence and Unlocked, with a rarity tile and an item icon per row, and a
 The v2 layout with a 96px wordmark and a gold offset shadow, a play glyph on the Play button and
 three creature silhouettes in the flat-ground placeholder for F8. No behaviour change.
 
-### 5.2 Camp (N1–N3) — Proposed
+### 5.2 Camp (N1–N3) — Proposed, amended by the gap pass
 
 The shipped content drawn: the tabs including Armory (and the Tree tab, shipped in B5 after the
 canvas was drawn), the Essence and gold chips with icons, each creature chip with its class tag
 (`MAGE`, `ARCHER`, `WARRIOR`; the chips already show class pictures, D-517), and the details window
 showing the basic attack, ultimate, dash style and weapon type with icons. The launch bar adds the
 shipped `MAP` segmented control before Mode and Difficulty.
+
+#### 5.2 amendments (gap pass)
+
+Top bar (all hub tabs): seven tabs CAMP · COLLECTION · LABORATORY · ARMORY · SKILL TREE · STATISTICS · SETTINGS at Silkscreen 11px, 9px side padding, the active tab gold with 3px ink side rules and `aria-current="page"`. Q and E keycaps flank the tab strip (they cycle tabs, `08` §16.1). Wordmark 18px. Then the Essence chip (accent tile and the essence glyph), the gold chip (gold tile and the coins glyph) and the language menu. At UI scale above 1 the tab strip scrolls horizontally and keeps the active tab in view; it never wraps or truncates a label.
+
+Details window: under the name row, `<Class> — <roleLine>` from the class record (`08` §16.4).
+
+The launch bar is two rows. Row 1: Map, Mode, Difficulty, Route, Begin run. Row 2, under a dashed rule: the label CHALLENGE · OPTIONAL, LAID OVER EITHER MODE, a wrapping radio-chip group (None, then each `ChallengeDef.displayName` in registry order; the selected chip ink-filled) and the chosen challenge's description in Lora italic under it. A segmented control does not fit seven options at 1280px; the chip group keeps the radiogroup semantics and keyboard model of the shipped control (`challenge-group`).
+
+### 5.3 Hub tabs (N4–N7, `08` §16.2–16.3) — Proposed, built in the gap pass
+
+All tabs: the §5.2 top bar, the sun-warm ground with a grass band, C1 windows with the sand title strip and a right-aligned caption.
+
+| Tab | Layout | States drawn |
+| --- | --- | --- |
+| Collection (N4) | Left window "Creature collection": progress bar n / N creatures, 3-column grid of large C11 chips (portrait, name, class tag, Unlocked/Locked tag; a locked chip shows the lock glyph and its requirementText), a C16 Later shelf "Bestiary — not in this phase". Right: Camp's details window, captioned READ-ONLY, with no launch bar. | selected, unlocked, locked |
+| Laboratory (N5) | Centred window "Upgrade Laboratory", caption PERMANENT · HUB ONLY. Row: 52px icon slot (`MetaUpgradeDef.iconId`), name and next-delta line, level pips with Lv L / max, cost (essence tile and number, right-aligned), 250px action button. The first purchasable row gets a pale-gold row tint and the one gold Purchase with Enter. | purchasable, Max level, Insufficient Essence — need N, Effect capped badge, purchase toast |
+| Armory (`08` §16.2) | Header row: Class segmented and ←/→; materials bar right (Gold, Ember Shards as a teal diamond, Aether Cores as a magenta round chip: shapes, not glyph characters). Three windows: Equipped (paper doll, 2-column slot list: 56px rarity-tiled slot, slot word, item name, rarity mark; empty slots dashed at 60%); Inventory (n / `INVENTORY_CAPACITY` in the caption; Slot filter button, Rarity chip filter All ◇ ◆ ✦ ★; 6-column grid of 56px rarity tiles with a +level badge; another class's item at 70% with a corner class letter); Item card (header band in the rarity colour with ink text at 18px bold or larger, icon tile, `<mark> <Rarity> · <Slot> · +n`; tags for class and rerolls made; Implicit row; Affix rows as a radiogroup, each current → next with next greyed; the selected affix outlined and named on the Reroll button; actions Equip (gold), Upgrade with cost, Reroll with cost, Salvage (danger) with refund). | selected slot, selected item, selected affix, the five disabled labels (Need N more X, Max level, Unequip to salvage, only, Inventory full) |
+| Skill Tree (`08` §16.3) | Header: Class segmented and ←/→, Points n / `TREE_POINTS_MAX` chip, Reset tree with the refund. Graph window (836px): the tree at its layout coordinates scaled to fit, start node a gold diamond, branch names in 11px label caps near each spoke. Node shapes by kind: bud 12px square, bloom 20px ringed circle, heartwood 30px hexagon. Node styles by state (shape fill and stroke, never colour alone): allocated = ink fill with a gold core; available = cream fill with a dashed ink stroke and an ink core; locked = sand fill, grey stroke, 75% opacity. Links: allocated 5px ink, frontier 2px dashed ink, locked 2px grey. Selected node: gold disc with an ink ring behind it. Legend strip under the graph. Right: node card (name, kind tag, state tag, Entries in stat units, Price with essence tile, gold Allocate with Enter, disabled-reason labels). A heartwood card adds the rule text, then its drawback on its own line. | allocated / available / locked, selected, three disabled reasons |
+| Statistics (N6) | Window "Statistics", caption PROFILE · THIS DEVICE, 3×3 grid of C12 cells: 40px glyph tile, label and a Silkscreen 26px value, exactly the nine `08` §4.4 fields. | populated; a fresh profile shows 0 and 00:00:00, never blanks |
+| Settings (N7; same panel as N11) | One window, caption SAVED ON THIS DEVICE. Left: section nav (Controls, Display, Accessibility; current one gold), then the C16 Later shelf with the seven exact "— not in this phase" strings. Right: grouped rows (label and help text left, control right). Rows whose value is session-only (`08` Deferred 12: invert-Y, UI scale) carry a SESSION ONLY tag. Footer: the icon credit line. In-run (N11) the same panel opens over Pause and Difficulty reads "set at run start". | toggles on/off, session-only tags |
+
+### 5.8 Flow and dialog states — Proposed, built in the gap pass
+
+| State | Presentation |
+| --- | --- |
+| Boot · loading (N0 B) | The Start BEGIN window body swaps in place: "Loading content…" and a green progress bar; `role="status"`. |
+| Boot · failed (N0 C) | Same window, title strip in `ember_body`; "The game could not start" / "The content did not load."; Retry (gold, Enter) and Back (Esc); `role="alert"`. |
+| Round-end choice (`08` §7.8) | The Level-up overlay with the header "Round N cleared — choose a reward" in gold outlined caps and no prompt line; the three cards keep the §5.5 rarity band and level tag. |
+| Results · guest (T6) | Unlock card tagged EARNED, NOT KEPT YET (dashed); the C4 notice with an 8px ink left edge; the C3 rank line; a gold Keep progress? button; then Saving… → Progress kept. |
+| Confirm (C14) | Scrim; dialog with an `ember_body` title strip; focus opens on the safe choice (Keep item / Keep tree); the destructive action is the danger button. Salvage (Epic, Ultimate) and Reset tree use it. |
+| Toasts and notices (C13) | Cream window with a 10px state bar: green for success, the rarity colour for loot ("✦ Epic gear", drawn by the HUD loot toast), danger for a refusal (`role="alert"`, e.g. "The change could not be saved. Nothing was spent."). A failed Retry uses the one-line ink notice class (`08` §8.5). |
 
 ## §6 Accessibility
 
@@ -193,6 +225,7 @@ v2 §8 stands. Added by v3:
 4. **Credits surface:** the Settings footer line meets CC BY's "reasonable manner"; a credits
    screen is the alternative.
 5. **Proposed screens (§5.1, §5.2, the rest of §5.5–§5.7):** which to build next.
+6. **Challenge control at 1280px:** the two-row launch bar with a wrapping chip group (§5.2), or a dropdown. The canvas draws the chip group.
 
 ## §8 Engineering record
 

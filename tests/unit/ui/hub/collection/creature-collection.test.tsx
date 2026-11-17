@@ -88,6 +88,49 @@ describe("CreatureCollection (08 §4.2, R-15.7)", () => {
     expect(text).toContain("Passive — not in this phase");
   });
 
+  it("UI v3 §5.3: each chip shows the class tag and an Unlocked or Locked tag; only a locked chip shows the lock glyph and its requirementText (R-15.7)", () => {
+    const owned = ["emberling"];
+    const els = expand(screenOf(owned, "emberling"));
+    const find = (id: string) => els.find((e) => e.props["data-testid"] === id);
+    for (const def of CHARACTER_DEFS) {
+      const locked = !owned.includes(def.id);
+      const status = find(`collection-status-${def.id}`);
+      expect(textOf(status)).toBe(locked ? "Locked" : "Unlocked");
+      expect(textOf(find(`collection-class-${def.id}`))).not.toBe("");
+      const lock = expand(status).some((e) => e.props["data-glyph"] === "lock");
+      expect(lock).toBe(locked);
+      const req = find(`collection-req-${def.id}`);
+      if (!locked) expect(req).toBeUndefined();
+      else {
+        const text = UNLOCK_DEFS.find((d) => d.id === def.unlockRequirementId)?.requirementText;
+        expect(text).toBeTruthy();
+        expect(textOf(req)).toBe(text);
+      }
+    }
+  });
+
+  it("UI v3 §5.3: the selected chip is the only checked radio and the bar reports owned of total", () => {
+    const els = expand(screenOf(["emberling", "aquafin"], "aquafin"));
+    const radios = els.filter((e) => e.type === "input" && e.props["type"] === "radio");
+    expect(radios.filter((e) => e.props["checked"] === true)).toHaveLength(1);
+    expect(radios.find((e) => e.props["checked"] === true)?.props["data-testid"]).toBe(
+      "collection-aquafin-radio",
+    );
+    const bar = els.find((e) => e.props["data-testid"] === "collection-bar");
+    expect(bar?.props["role"]).toBe("progressbar");
+    expect(bar?.props["aria-valuenow"]).toBe(2);
+    expect(bar?.props["aria-valuemax"]).toBe(3);
+  });
+
+  it("UI v3 §5.3: the details window is captioned Read-only and the Bestiary shelf entry is not in this phase", () => {
+    const els = expand(screenOf(["emberling"], "emberling"));
+    const cap = els.find((e) => e.props["data-testid"] === "collection-readonly");
+    expect(textOf(cap)).toBe("Read-only");
+    expect(textOf(els.find((e) => e.props["data-testid"] === "later-bestiary"))).toContain(
+      "Bestiary — not in this phase",
+    );
+  });
+
   it("the chip is a plain element: no canvas on the screen", () => {
     const els = expand(screenOf([]));
     expect(els.some((e) => e.type === "canvas")).toBe(false);
