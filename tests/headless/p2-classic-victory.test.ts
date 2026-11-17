@@ -22,7 +22,7 @@ import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
  * health), on Normal. The victory run asserts a boss-move hit (R-12.14) and the milestone run
  * asserts the bot was hurt before region 3, so the gate takes a seed that wins and satisfies
  * both: seed 11, chosen from seeds 1 to 12 on linux/amd64 (only seed 11 qualified once big props
- * block, D-526; it was seed 7 once bosses steered, R-12.15, D-504). A whole run's path can differ in the last bit of a
+ * block, D-525; it was seed 7 once bosses steered, R-12.15, D-504). A whole run's path can differ in the last bit of a
  * transcendental between engines (R-16.6); the choice was measured on linux/amd64, the pinned engine. No rule is weakened and the player is never invulnerable.
  */
 const SEED = 11;

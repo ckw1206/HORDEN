@@ -1,6 +1,6 @@
 /**
  * `content/maps/props` — the scattered nature props of each map and the colliders of the big
- * ones (`07` §5.6, `23` §11, `R-27.8`, `DECISIONS.md` D-526). L1.
+ * ones (`07` §5.6, `23` §11, `R-27.8`, `DECISIONS.md` D-525). L1.
  *
  * **One placement, two readers.** A prop's position is a pure function of `(kind index, instance
  * index)` ({@link placeProp}, drawing only from `core/math`'s `hash01`). `render` draws a mesh at
@@ -38,13 +38,13 @@ export const PROP_CLEAR_RADIUS_M = 6;
  * The gap kept between a blocking prop's footprint and any authored solid or hazard, metres: the
  * largest boss's capsule diameter (`R-12`, radius 2.0 m) plus half a metre, so no pocket narrower
  * than a boss can form between a prop and an authored solid (`R-27.8`). Owner to confirm
- * (`DECISIONS.md` D-526).
+ * (`DECISIONS.md` D-525).
  */
 export const PROP_AUTHORED_CLEAR_M = 4.5;
 
 /**
  * The gap kept between a blocking prop's footprint and a player start, spawn anchor or portal
- * anchor, metres. Owner to confirm (`DECISIONS.md` D-526).
+ * anchor, metres. Owner to confirm (`DECISIONS.md` D-525).
  */
 export const PROP_POINT_CLEAR_M = 4;
 
@@ -53,14 +53,14 @@ export const PROP_POINT_CLEAR_M = 4;
  * same boss lane as {@link PROP_AUTHORED_CLEAR_M}, and more than twice the largest capsule radius
  * of any mover, because the arena clamp (`R-2.4`) runs after the solid sweep and would otherwise
  * push a mover into a prop standing within a radius of the wall (`R-27.8`). Owner to confirm
- * (`DECISIONS.md` D-526).
+ * (`DECISIONS.md` D-525).
  */
 export const PROP_WALL_CLEAR_M = 4.5;
 
 /**
  * The gap kept between two blocking props' footprints, metres: a boss lane, so a cluster of props
  * cannot make a pocket narrower than a boss (`R-27.8`). A later instance in `(kind, instance)`
- * order yields to an earlier survivor. Owner to confirm (`DECISIONS.md` D-526).
+ * order yields to an earlier survivor. Owner to confirm (`DECISIONS.md` D-525).
  */
 export const PROP_PROP_CLEAR_M = 4.5;
 
