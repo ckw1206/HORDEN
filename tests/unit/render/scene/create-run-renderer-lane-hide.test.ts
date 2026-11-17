@@ -106,14 +106,40 @@ describe("the player lane while its class model is drawn — 23 §8", () => {
     return meshes;
   };
 
-  it("hides every instanced mesh of the lane (body, hull and coarse) and still draws other lanes", () => {
+  it("draws the lane's instanced rows at zero size, keeping the row's position (body, hull and coarse)", () => {
     const meshes = draw();
     expect(actors.drawn).toEqual([lane]);
     expect(meshes.length).toBeGreaterThanOrEqual(2);
-    for (const m of meshes) {
-      expect(m.count).toBe(0);
-      expect(m.visible).toBe(false);
+    const body = meshes[0]!;
+    expect(body.count).toBe(1);
+    const m = body.instanceMatrix.array;
+    // Scale and rotation are zero, so nothing of the instanced copy shows.
+    for (const k of [0, 1, 2, 4, 5, 6, 8, 9, 10]) expect(m[k]).toBe(0);
+    // The translation stays: the uploaded row still says where the player is.
+    expect(m[15]).toBe(1);
+    for (const mesh of meshes.slice(1)) {
+      // The hull shares the body's matrices; the coarse mesh draws nothing.
+      expect(mesh.count).toBe(mesh.instanceMatrix === body.instanceMatrix ? 1 : 0);
     }
+  });
+
+  it("keeps a drawn row's position in the collapsed matrix", () => {
+    const renderer = mount();
+    renderer.draw(
+      makeSnapshot([{ index: 7, x: 3, z: -2, meshKind: lane }], {
+        tick: 1,
+        alpha: 0,
+        player: { index: 7 },
+      }),
+      1 / 60,
+      null,
+    );
+    const body = laneMeshes(seen.scene!, lane)[0]!;
+    renderer.dispose();
+    const m = body.instanceMatrix.array;
+    expect(m[0]).toBe(0);
+    expect(m[12]).toBeCloseTo(3);
+    expect(m[14]).toBeCloseTo(-2);
   });
 
   it("draws the instanced player as before when no model has loaded (the fallback)", () => {

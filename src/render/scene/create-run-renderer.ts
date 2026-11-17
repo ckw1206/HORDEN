@@ -159,6 +159,24 @@ interface LiveRange {
 }
 
 /**
+ * Zero the scale and rotation of the first `live` rows, keeping each row's translation, so a
+ * lane drawn by its rigged model shows nothing of its instanced copy (`23` §8).
+ */
+function collapseRows(m: Float32Array, live: number): void {
+  for (let o = 0; o < live * MATRIX_FLOATS; o += MATRIX_FLOATS) {
+    m[o] = 0;
+    m[o + 1] = 0;
+    m[o + 2] = 0;
+    m[o + 4] = 0;
+    m[o + 5] = 0;
+    m[o + 6] = 0;
+    m[o + 8] = 0;
+    m[o + 9] = 0;
+    m[o + 10] = 0;
+  }
+}
+
+/**
  * Upload only the live prefix of an instance attribute. The pool hands out rows as
  * `slot = live; live += 1` and `reset()` zeroes `[0, live)`, so this frame's rows are
  * exactly slots `0..live-1` and nothing outside that prefix is drawn below `mesh.count`.
@@ -655,9 +673,11 @@ function assemble(
       sky.mesh.position.set(camera.position.x, 0, camera.position.z);
 
       for (let i = 0; i < meshes.length; i += 1) {
-        // A lane whose rigged model is drawn has no instanced copy of the player.
+        // A lane whose rigged model is drawn keeps its instanced rows at zero size: nothing of
+        // them shows, and the uploaded transforms still carry each row's position (`23` §8).
         const hide = i === drawnLane || bosses.drawn(VISUALS[i]!.meshKind);
-        const live = hide ? 0 : bridge.pools[i]!.live;
+        const live = bridge.pools[i]!.live;
+        if (hide) collapseRows(bridge.pools[i]!.matrices, live);
         const mesh = meshes[i]!;
         mesh.count = live;
         mesh.visible = live > 0;
