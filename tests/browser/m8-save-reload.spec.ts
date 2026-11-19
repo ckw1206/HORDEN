@@ -127,9 +127,9 @@ import { decodePngStats, type PngStats } from "./png-decode";
  *   ONLY when a resolver is wired, and this lab wires none — the same caveat, and the
  *   same loud `loaded`-not-`repaired` guard, as `FIXTURE_SECOND_CREATURE_ID` below.
  * - `settings` (the whole `saved().settings` document) — **discriminates**:
- *   all three D6 fields differ from `defaultSettings()`
- *   (`defaults.ts` — `1.5 ≠ 1.0`, `"hard" ≠ "normal"`, `true ≠ false`), each inside
- *   the §2.6 grammar. Settings drive real code paths (§2.6: the camera reads
+ *   every D6 field differs from `defaultSettings()`
+ *   (`defaults.ts` — `1.5 ≠ 1.0`, `"hard" ≠ "normal"`, `true ≠ false`, and each
+ *   R-31.2 audio setting off its default), each inside the §2.6 grammar. Settings drive real code paths (§2.6: the camera reads
  *   `camSensitivity`, and via the run-start `RunConfig` only `reduceMotion` reaches
  *   the sim — R-4.2/R-11.5/R-14.11), and this gate ran and MEASURED unchanged: the
  *   lab's driven runs build their fixture from `SAVE_LAB_FIXTURES`' hardcoded
@@ -311,19 +311,38 @@ const FIXTURE_SECOND_CREATURE_ID = "m8-fixture-second-creature";
  * overwritten by it. */
 const FIXTURE_CREATED_AT_MS = 1_750_000_000_000;
 const FIXTURE_UPDATED_AT_MS = 1_750_000_000_000;
-/** The `domainSchemas` map a real profile write carries: the six-domain map of
- * `save-service.ts` plus the `characters: "1.0"` entry
+/** The `domainSchemas` map a real profile write carries: the eight-domain map of
+ * `save-service.ts` (with `12-save.md` §16.2's `currency`, `inventory` and
+ * `skillTrees` entries) plus the `characters: "1.0"` entry
  * `composeWriteText` adds to every profile write (§6.7.5). The
  * parser tolerates its absence (§6.5's pre-1.1 records) — the fixture carries it
  * because the real write carries it. */
 const FIXTURE_DOMAIN_SCHEMAS: Readonly<Record<string, string>> = {
-  currency: "1.0",
+  currency: "1.1",
   metaUpgrades: "1.0",
   unlocks: "1.1",
   statistics: "1.0",
   progress: "1.0",
   achievements: "1.0",
+  inventory: "1.0",
+  skillTrees: "1.1",
   characters: "1.0",
+};
+/** D9 and D10 at their `12-save.md` §16.1 defaults: the record is a whole
+ * current-version profile, so the loader has nothing to add and nothing to repair. */
+const FIXTURE_INVENTORY = {
+  nextItemUid: 1,
+  items: [],
+  equipped: { archer: {}, mage: {}, warrior: {} },
+  materials: { ember_shard: 0, aether_core: 0 },
+  quarantined: [],
+};
+const FIXTURE_SKILL_TREES = {
+  byClass: {
+    archer: { allocated: {}, essenceSpent: 0 },
+    mage: { allocated: {}, essenceSpent: 0 },
+    warrior: { allocated: {}, essenceSpent: 0 },
+  },
 };
 /** The statistics the fixture seeds: every field at its §2.4/§5.3 rulebook value
  * EXCEPT `creaturesUnlocked`, which `12-save.md` §5.4's derivation row derives from
@@ -388,12 +407,17 @@ const FIXTURE_SETTINGS: Readonly<Record<string, unknown>> = {
   reduceMotion: true,
   locale: "zh-Hant-TW",
   highContrastHud: true,
+  // R-31.2's audio settings: each slider inside `[0, 1]`, the mute a boolean.
+  masterVolume: 0.5,
+  musicVolume: 0.25,
+  sfxVolume: 0.75,
+  audioMuted: true,
 };
 /** The `domainSchemas` map a real SETTINGS write carries: `composeWriteText` gives a
  * settings-kind record `{ ...(prior?.domainSchemas ?? {}) }` — an EMPTY map, because
  * "settings/character records invent no domain keys (§6.2's domain set is the
  * profile's)" (`save-service.ts`). The fixture carries the empty map for
- * the same reason the profile fixture carries the seven-entry one: shape parity with
+ * the same reason the profile fixture carries the nine-entry one: shape parity with
  * what the product writes, not parser tolerance (the parser accepts its absence). */
 const FIXTURE_SETTINGS_DOMAIN_SCHEMAS: Readonly<Record<string, string>> = {};
 
@@ -444,17 +468,23 @@ const F1_FRESH_SETTINGS: Readonly<Record<string, unknown>> = {
   reduceMotion: false,
   locale: "en-US",
   highContrastHud: false,
+  masterVolume: 0.8,
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  audioMuted: false,
 };
 /** What `saved()` must read back for the profile on every read of the pre-run
  * baseline: the fixture accepted UNCHANGED. If the loader repaired anything, this
  * comparison is what says so. */
 const FIXTURE_PROFILE: Readonly<Record<string, unknown>> = {
-  currency: { essenceBalance: FIXTURE_ESSENCE_BALANCE },
+  currency: { essenceBalance: FIXTURE_ESSENCE_BALANCE, goldBalance: 0 },
   metaUpgrades: { levels: FIXTURE_META_LEVELS },
   unlocks: { ownedCreatureIds: FIXTURE_OWNED_IDS },
   statistics: FIXTURE_STATISTICS,
   progress: FIXTURE_PROGRESS,
   achievements: {},
+  inventory: FIXTURE_INVENTORY,
+  skillTrees: FIXTURE_SKILL_TREES,
   lastSettledRunId: 0,
 };
 
@@ -529,7 +559,7 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
       ]);
 
       const payload = {
-        currency: { essenceBalance: fixture.essenceBalance },
+        currency: { essenceBalance: fixture.essenceBalance, goldBalance: 0 },
         metaUpgrades: { levels: fixture.metaLevels },
         unlocks: {
           ownedCreatureIds: [unlocksModule.STARTER_CREATURE_ID, fixture.secondCreatureId],
@@ -537,6 +567,8 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
         statistics: fixture.statistics,
         progress: { stages: { ...fixture.progressStages } },
         achievements: {},
+        inventory: fixture.inventory,
+        skillTrees: fixture.skillTrees,
         lastSettledRunId: fixture.lastSettledRunId,
       };
       const envelopeText: string = JSON.stringify(
@@ -614,6 +646,8 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
       settingsDomainSchemas: FIXTURE_SETTINGS_DOMAIN_SCHEMAS,
       lastSettledRunId: 0,
       domainSchemas: FIXTURE_DOMAIN_SCHEMAS,
+      inventory: FIXTURE_INVENTORY,
+      skillTrees: FIXTURE_SKILL_TREES,
       createdAt: FIXTURE_CREATED_AT_MS,
       updatedAt: FIXTURE_UPDATED_AT_MS,
     },
@@ -1189,7 +1223,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(seeded.starterId, "F1_FRESH_STARTER_ID is the product's STARTER_CREATURE_ID").toBe(
         F1_FRESH_STARTER_ID,
       );
-      expect(seeded.saveVersion, "the fixture is stamped at the build's SAVE_VERSION").toBe("1.1");
+      expect(seeded.saveVersion, "the fixture is stamped at the build's SAVE_VERSION").toBe("1.4");
       expect(seeded.contentVersion, "the record carries the running registry fingerprint").toBe(
         "m3-1",
       );
