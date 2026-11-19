@@ -84,7 +84,7 @@ varying float vWy;
 
 // The instance colour is an sRGB token; the frame is linear HDR (R-29.1, R-29.4).
 vec3 srgbToLinear(vec3 c) {
-  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+  return mix(c / 12.92, pow(max((c + 0.055) / 1.055, 0.0), vec3(2.4)), step(0.04045, c));
 }
 
 void main() {
@@ -144,9 +144,10 @@ void main() {
 }
 `;
 
-// R-29.13: every pow() base is clamped at 0 where it is computed. At t = 1 the float PI is past
-// pi, so sin(PI * t) is a hair under 0, and a multisampled pixel can shade outside its primitive,
-// where vUv leaves [0, 1]; a negative base gives NaN on a real GPU, and the bloom spreads it.
+// R-29.13: every pow() base is clamped at 0 where it is computed, and no normalize() or atan()
+// is fed a zero vector. At t = 1 the float PI is past pi, so sin(PI * t) is a hair under 0, and a
+// multisampled pixel can shade outside its primitive, where vUv leaves [0, 1]; a negative base
+// gives NaN on a real GPU, and the bloom spreads it.
 const FRAGMENT = /* glsl */ `
 varying vec3 vCol;
 varying vec4 vFx;
@@ -232,7 +233,9 @@ void main() {
 #elif MODE == 5
   vec2 q = vUv - 0.5;
   float d = length(q) * 2.0;
-  float da = clamp(abs(atan(q.y, q.x) - 1.5708) / ${CRESCENT_HALF_SWEEP.toFixed(2)}, 0.0, 1.0);
+  // atan(0, 0) is undefined; at the centre t is 0, so any finite angle gives the same pixel.
+  float ang = length(q) > 1.0e-6 ? atan(q.y, q.x) : 1.5708;
+  float da = clamp(abs(ang - 1.5708) / ${CRESCENT_HALF_SWEEP.toFixed(2)}, 0.0, 1.0);
   float tap = 1.0 - da * da * da;
   float inner = ${CRESCENT_INNER.toFixed(2)} + da * da * 0.4;
   float t = clamp((d - inner) / (1.0 - inner), 0.0, 1.0);
@@ -242,7 +245,10 @@ void main() {
 #else
   vec3 ns = normalize(vN);
   #if defined(CRYSTAL) || defined(SAW) || defined(FACETED)
-    vec3 n = normalize(cross(dFdx(vViewPos), dFdy(vViewPos)));
+    // A degenerate facet has no face normal; it keeps the interpolated one.
+    vec3 fc = cross(dFdx(vViewPos), dFdy(vViewPos));
+    float fl = length(fc);
+    vec3 n = fl > 1.0e-10 ? fc / fl : ns;
   #else
     vec3 n = ns;
   #endif

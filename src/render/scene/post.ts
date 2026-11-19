@@ -120,8 +120,14 @@ class ScenePass extends Pass {
  * one for a harmless value; the brightest channel is what clips. `R-29.13`, a backstop: a texel
  * that is NaN or infinite enters the bloom as black, because the blur would spread one such pixel
  * over the whole frame. The fix belongs in the shader that wrote it; this only bounds the damage
- * to that pixel. Throws when the stock shader text has changed.
+ * to that pixel. The test reads the exponent bits, all ones only for NaN and infinity, because
+ * GLSL ES 3.00 lets `isnan` and `isinf` fold to false under fast math. Throws when the stock
+ * shader text has changed.
  */
+/** The bright-pass line that zeroes a texel with any NaN or infinite channel (R-29.13). */
+const NON_FINITE_GUARD =
+  "if ( any( equal( floatBitsToUint( texel ) & 0x7f800000u, uvec4( 0x7f800000u ) ) ) ) texel = vec4( 0.0 );";
+
 export function patchBrightPass(fragment: string): string {
   const keyed = fragment.replace(
     "luminance( texel.xyz )",
@@ -129,7 +135,7 @@ export function patchBrightPass(fragment: string): string {
   );
   const patched = keyed.replace(
     "vec4 texel = texture2D( tDiffuse, vUv );",
-    "vec4 texel = texture2D( tDiffuse, vUv );\n\t\t\tif ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 );",
+    `vec4 texel = texture2D( tDiffuse, vUv );\n\t\t\t${NON_FINITE_GUARD}`,
   );
   if (keyed === fragment || patched === keyed) {
     throw new Error("render/scene/post: the bright-pass shader no longer matches its patch.");

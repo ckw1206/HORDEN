@@ -101,7 +101,7 @@ spikes and dust throw up, bubbles rise, shadow implodes), so every skill has a c
 skill overrides only where its row of §3 says otherwise (ice shatters into crystals, thorns scatter, stone spikes
 rise). The meshes are procedural (`09` §11.11) and each has a small shader (`material.ts`): faceted shading with
 a dark rim so a pale part reads on bright ground, an additive-leaning radial glow, flickering flame, soft ribbons. Every
-value the shader writes is finite: each `pow()` base is clamped at 0 (R-29.13).
+value the shader writes is finite: each `pow()` base is clamped at 0, and no `normalize()` or `atan()` takes a zero vector (R-29.13).
 A new skill's set is one record plus one registry line; a new look is one entry in the shape table.
 
 ## 5. Budget
@@ -120,7 +120,8 @@ skill-effect draw calls and CPU time against R-25.5.
   every authored phase lifetime is within R-25.3; every zone or buff linger is `lifetimeFrom: "sim"`.
   Each check is tested both ways: a duplicated shape, a missing set or an over-long cast must fail.
 - **Headless, finite output (`tests/unit/render/effects/material-finite.test.ts`).** Every `pow()` base in
-  every family's fragment shader is clamped at 0 (R-29.13); the check is tested both ways.
+  every family's vertex and fragment shader is clamped at 0, and no `normalize()` or `atan()` takes a
+  vector that can be zero (R-29.13); the check is tested both ways.
 - **Headless, pools.** The skill-effect pool's invariant test (allocate to capacity, release all,
   zero live), and the per-set cap recycling the oldest.
 - **Browser (`@P4-vfx`).** A dev-surface gallery (`app/dev`) plays every set in isolation on a grid
@@ -132,8 +133,9 @@ skill-effect draw calls and CPU time against R-25.5.
   `P4-vfx-mage.png`, `P4-vfx-warrior.png`.
 - **Browser (`@black-flicker`).** The Archer fires its basic attack and two projectile skills into a
   crowd for 320 consecutive frames, post forced on and off; no frame may be flat or mostly the page's
-  clear colour (R-29.13). It catches the fault on a GPU only: a software rasteriser does not return NaN
-  where a GPU does, so in CI the headless check above is the guard.
+  clear colour (R-29.13). GPU-only evidence, run with `GPU_EVIDENCE=1` and skipped otherwise: a
+  software rasteriser does not return NaN where a GPU does, so it passes there with or without the
+  fix, and the headless check above is the guard.
 
 ## 7. Build status (branch B6)
 

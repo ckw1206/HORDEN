@@ -278,9 +278,11 @@ describe("the bright pass — R-29.2", () => {
   it("R-29.13: a non-finite texel enters the bloom as black, before anything reads it", () => {
     const shader = patchBrightPass(LuminosityHighPassShader.fragmentShader);
     const read = shader.indexOf("vec4 texel = texture2D( tDiffuse, vUv );");
+    // Exponent bits all ones = NaN or infinity; isnan/isinf may fold to false under fast math.
     const guard = shader.indexOf(
-      "if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 );",
+      "if ( any( equal( floatBitsToUint( texel ) & 0x7f800000u, uvec4( 0x7f800000u ) ) ) ) texel = vec4( 0.0 );",
     );
+    expect(shader).not.toMatch(/isnan|isinf/);
     expect(read).toBeGreaterThanOrEqual(0);
     expect(guard).toBeGreaterThan(read);
     expect(shader.indexOf("max( texel.r", guard)).toBeGreaterThan(guard);

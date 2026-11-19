@@ -4,6 +4,10 @@
  * forced off (R-29.7), and no frame is flat or mostly the page's clear colour. A NaN in the HDR
  * target, spread by the bloom, shows as exactly that: a transparent canvas over the page.
  * Writes `artifacts/black-flicker/<TAG>-run-post-{on,off}.{png,json}`.
+ *
+ * GPU-only evidence, not a guard: SwiftShader computes the effect shaders finitely with or without
+ * the R-29.13 clamps, so there this spec passes either way. It runs only with `GPU_EVIDENCE=1`, on
+ * a machine with a GPU (`--headed`); the headless shader-text tests are what hold R-29.13.
  */
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -25,6 +29,8 @@ interface FrameReport {
   hurt: boolean;
   renderer: string;
 }
+
+test.skip(!process.env.GPU_EVIDENCE, "GPU-only evidence: set GPU_EVIDENCE=1 and run --headed");
 
 for (const post of ["on", "off"] as const) {
   test(`@black-flicker post ${post}: no blank frame while the Archer attacks`, async ({ page }) => {
