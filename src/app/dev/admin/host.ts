@@ -70,7 +70,15 @@ export interface AdminTestState {
     readonly maxHealth: number;
     readonly health: number;
   }[];
-  readonly readout: { readonly tick: number; readonly enemies: number; readonly live: boolean };
+  readonly readout: {
+    readonly tick: number;
+    readonly enemies: number;
+    readonly live: boolean;
+    /** Enemies carrying at least one status effect. */
+    readonly statused: number;
+    /** Enemies in an attack wind-up (the telegraphs of `R-30`). */
+    readonly windingUp: number;
+  };
 }
 
 /** A sink the host hands a file to (the browser download), so tests can read it. */
@@ -627,6 +635,8 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
     testState() {
       const sim = handle?.sim;
       const enemies: { archetype: number; maxHealth: number; health: number }[] = [];
+      let statused = 0;
+      let windingUp = 0;
       if (sim !== undefined) {
         const enemy = sim.world.stores.byName.get("Enemy") as
           | { slots(): Iterable<number>; get(i: number): { archetypeId: number } | undefined }
@@ -635,6 +645,13 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
           { recordAt(i: number): { maxHealth: number; health: number } | undefined } | undefined;
         for (const slot of enemy?.slots() ?? []) {
           const h = health?.recordAt(slot);
+          const statuses = sim.world.stores.byName.get("StatusEffects") as
+            { get(index: number): { count: number } | undefined } | undefined;
+          if ((statuses?.get(slot)?.count ?? 0) > 0) statused += 1;
+          const ai = (
+            sim.world as { enemyAi?: { records: ({ windupTicksLeft: number } | undefined)[] } }
+          ).enemyAi;
+          if ((ai?.records[slot]?.windupTicksLeft ?? 0) > 0) windingUp += 1;
           if (h !== undefined)
             enemies.push({
               archetype: baseArchetypeCode(enemy!.get(slot)!.archetypeId),
@@ -648,7 +665,13 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
         modified: modifiedReasons().length > 0,
         overrides: { ...store.state().values },
         enemies,
-        readout: { tick: sim?.world.tick ?? 0, enemies: enemies.length, live: sim !== undefined },
+        readout: {
+          tick: sim?.world.tick ?? 0,
+          enemies: enemies.length,
+          live: sim !== undefined,
+          statused,
+          windingUp,
+        },
       };
     },
     dispose() {

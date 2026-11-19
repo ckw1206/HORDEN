@@ -24,15 +24,18 @@ const TAG = process.env.SHOT_TAG ?? "AFTER";
 interface Admin {
   actions: {
     spawn(id: string, count: number, distM: number): void;
+    setFlag(flag: "godMode", on: boolean): void;
     setNextRun(patch: { mapId?: string | null; seed?: number | null }): void;
     restart(): void;
   };
-  state(): { readout: { tick: number } };
+  state(): { readout: { tick: number; statused: number; windingUp: number } };
 }
 
 interface Frame {
   t: number;
   tick: number;
+  statused: number;
+  windingUp: number;
   hud: boolean;
   results: boolean;
   hp: string;
@@ -55,7 +58,10 @@ function installRecorder(): void {
       ctx.drawImage(host, 0, 0, 640, 360);
       w.__frames.push({
         t: performance.now(),
-        tick: admin.state().readout.tick,
+        ...(() => {
+          const r = admin.state().readout;
+          return { tick: r.tick, statused: r.statused, windingUp: r.windingUp };
+        })(),
         hud: document.querySelector('[data-testid="hud"]') !== null,
         results: document.querySelector('[data-testid="results-screen"]') !== null,
         hp: document.querySelector('[data-testid="hud-hp-text"]')?.textContent ?? "",
@@ -77,14 +83,30 @@ async function capture(page: Page, mapId: string): Promise<Frame[]> {
   await page.locator("[data-game-host]").focus();
   await page.waitForTimeout(1_500);
   await page.evaluate(installRecorder);
+  // God mode while the ring closes in, until an enemy is burning (the player's own attacks), then off: the player dies with both on the bodies around it,
+  // so the run-end clearing has a status sprite and a telegraph decal to take with each (`R-28.14`).
   await page.evaluate(() => {
     const w = window as unknown as { __rec: boolean; __hordenAdmin: Admin };
     w.__rec = true;
+    w.__hordenAdmin.actions.setFlag("godMode", true);
     // A dense ring close in, tall ones among the small: the crowd stands between the camera and
     // the player on every side.
     w.__hordenAdmin.actions.spawn("basic_crawler", 70, 2.5);
     w.__hordenAdmin.actions.spawn("tank_bulwark", 8, 3.5);
   });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const r = (window as unknown as { __hordenAdmin: Admin }).__hordenAdmin.state().readout;
+          return r.statused > 0;
+        }),
+      { timeout: 90_000, intervals: [50] },
+    )
+    .toBe(true);
+  await page.evaluate(() =>
+    (window as unknown as { __hordenAdmin: Admin }).__hordenAdmin.actions.setFlag("godMode", false),
+  );
   await expect(page.getByTestId("results-screen")).toBeVisible({ timeout: 120_000 });
   await page.waitForTimeout(400);
   return page.evaluate(() => {
@@ -104,7 +126,7 @@ for (const map of MAP_DEFS) {
     await beginRun(page);
     const frames = await capture(page, map.id);
     expect(frames.length, "frames were recorded").toBeGreaterThan(10);
-    const rows: string[] = ["frame,ms,tick,hud,results,hp"];
+    const rows: string[] = ["frame,ms,tick,statused,windingUp,hud,results,hp"];
     const t0 = frames[0]!.t;
     frames.forEach((f, i) => {
       const n = String(i).padStart(3, "0");
@@ -112,9 +134,25 @@ for (const map of MAP_DEFS) {
         resolve(OUT, `${TAG}-${map.id}-${n}.jpg`),
         Buffer.from(f.jpg.split(",")[1]!, "base64"),
       );
-      rows.push(`${n},${(f.t - t0).toFixed(0)},${f.tick},${f.hud},${f.results},"${f.hp}"`);
+      rows.push(
+        `${n},${(f.t - t0).toFixed(0)},${f.tick},${f.statused},${f.windingUp},${f.hud},${f.results},"${f.hp}"`,
+      );
     });
     writeFileSync(resolve(OUT, `${TAG}-${map.id}-timeline.csv`), rows.join("\n"));
+    // The run-end clearing must meet what is drawn for an enemy body (`R-28.14`): the player dies
+    // while an enemy is winding up an attack and another carries a status, in the frames around the
+    // death, so the frames below show telegraph decals and status sprites following their bodies.
+    const died = frames.findIndex((f) => /^\s*0\s*\//.test(f.hp));
+    expect(died, "the player died").toBeGreaterThan(0);
+    const around = frames.slice(Math.max(0, died - 8), died + 3);
+    expect(
+      Math.max(...around.map((f) => f.windingUp)),
+      "an enemy was telegraphing an attack at the death",
+    ).toBeGreaterThan(0);
+    expect(
+      Math.max(...around.map((f) => f.statused)),
+      "an enemy carried a status at the death",
+    ).toBeGreaterThan(0);
     assertNoErrors(diagnostics);
   });
 }

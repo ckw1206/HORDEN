@@ -88,6 +88,51 @@ export function crowdDensity(
   return (n - CAM_DENSITY_LOW) / (CAM_DENSITY_HIGH - CAM_DENSITY_LOW);
 }
 
+/** Entity slots the clearing table keys (a handle's index modulo this, checked against the handle). */
+const CLEAR_SLOTS = 4096;
+
+/**
+ * `R-28.14`: the factor `k` each cleared body was drawn at this frame, by entity handle, so what is
+ * drawn for a body (status sprites, a telegraph decal) follows the body. {@link clearCrowdAround}
+ * is the one place `k` is decided; the others only read it through {@link CrowdClear.scaleOf}.
+ */
+export interface CrowdClear {
+  /** The body's share of whole size this frame: `1` for any handle not cleared. */
+  readonly scaleOf: (handle: number) => number;
+  /** Forget every factor (a new run, or a frame with no clearing). A no-op when none is held. */
+  reset(): void;
+}
+
+interface CrowdClearTable extends CrowdClear {
+  set(handle: number, k: number): void;
+}
+
+/** Build the table (allocates once). */
+export function createCrowdClear(): CrowdClear {
+  const handles = new Float64Array(CLEAR_SLOTS);
+  const factors = new Float32Array(CLEAR_SLOTS);
+  let dirty = false;
+  const slotOf = (handle: number): number => (handle % 4294967296) & (CLEAR_SLOTS - 1);
+  const table: CrowdClearTable = {
+    scaleOf(handle: number): number {
+      const slot = slotOf(handle);
+      return handles[slot] === handle ? factors[slot]! : 1;
+    },
+    set(handle: number, k: number): void {
+      const slot = slotOf(handle);
+      handles[slot] = handle;
+      factors[slot] = k;
+      dirty = true;
+    },
+    reset(): void {
+      if (!dirty) return;
+      handles.fill(0);
+      dirty = false;
+    },
+  };
+  return table;
+}
+
 /** Shadow rows already shrunk in this call, so two stacked bodies take two shadows (allocated once). */
 const SHADOW_TAKEN = new Uint8Array(SHADOW_INSTANCES_MAX);
 
@@ -109,7 +154,9 @@ function scaleShadowRow(m: Float32Array, o: number, k: number): void {
  * between the eye and the fallen player and the ring's edge eases out. The body's blob shadow
  * (`R-28.1`, written by the bridge into `shadows` at the body's own ground position, with no link
  * back to the row) is shrunk by the same `k` in the same step, so a cleared body leaves no shadow
- * behind: the shadow whose centre is the body's `(x, z)` is the one taken, once. The rows are the
+ * behind: the shadow whose centre is the body's `(x, z)` is the one taken, once. `k` is also
+ * recorded under the body's handle in `clear`, which the status sprites and the telegraph decals
+ * read, so nothing drawn for a cleared enemy is left floating where it stood. The rows are the
  * bridge's, rebuilt every drawn frame, so nothing is remembered and the next run's rows are whole;
  * the caller must not apply it to a held frame, which redraws rows already shrunk. Returns how many
  * bodies were shrunk. Allocates nothing.
@@ -118,6 +165,7 @@ export function clearCrowdAround(
   pools: readonly (InstancePool | null)[],
   farPools: readonly (InstancePool | null)[],
   shadows: InstancePool | null,
+  clear: CrowdClear | null,
   px: number,
   pz: number,
   progress: number,
@@ -155,6 +203,7 @@ export function clearCrowdAround(
         m[o + 9] = m[o + 9]! * k;
         m[o + 10] = m[o + 10]! * k;
         shrunk += 1;
+        if (clear !== null) (clear as CrowdClearTable).set(pool.ids[slot]!, k);
         if (shadows === null) continue;
         const sm = shadows.matrices;
         const limit = Math.min(shadows.live, SHADOW_TAKEN.length);

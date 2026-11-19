@@ -42,6 +42,8 @@ import {
 import { VFX_SPRITES } from "./shapes";
 
 const SLOTS = 4096;
+/** A body shrunk below this share of whole (`R-28.14`) draws no status sprite. */
+const STATUS_FX_MIN_SCALE = 0.02;
 const TWO_POW_32 = 4294967296;
 const ENTITY_LANES = 7;
 const KINDS = STATUS_KINDS.length;
@@ -74,8 +76,16 @@ export interface StatusFx {
   expired(handle: number, kind: StatusKind): void;
   /** Forget every status (a new run). */
   reset(): void;
-  /** Lay out and upload the sprites of the frame. Allocation-free. */
-  update(frame: Readonly<StatusFrame>, clockS: number): void;
+  /**
+   * Lay out and upload the sprites of the frame. Allocation-free. `scaleOf` is the drawn size of an
+   * entity's body as a share of whole (`R-28.14`: a body shrunk away by the run-end clearing); a
+   * sprite follows it, and none is drawn for a body shrunk to nothing.
+   */
+  update(
+    frame: Readonly<StatusFrame>,
+    clockS: number,
+    scaleOf?: ((handle: number) => number) | null,
+  ): void;
   /** The statuses `handle` carries, as a bit set over `STATUS_KINDS`; `0` when none. */
   maskOf(handle: number): number;
   /** Write the glow of `handle`'s statuses into `out`; `false` when it carries none. */
@@ -307,7 +317,7 @@ export function createStatusFx(
       out.amount = GLOW_AMOUNT;
       return true;
     },
-    update(frame, clockS): void {
+    update(frame, clockS, scaleOf = null): void {
       clockNow[0] = clockS;
       let n = 0;
       const handles = frame.entityHandles;
@@ -337,6 +347,8 @@ export function createStatusFx(
             mask[slot] = bits;
             refresh(slot, handle);
           }
+          const follow = scaleOf === null ? 1 : scaleOf(handle);
+          if (!(follow > STATUS_FX_MIN_SCALE)) continue;
           const height = heightOf(lanes[base + 5]!);
           let drawn = 0;
           for (
@@ -347,7 +359,7 @@ export function createStatusFx(
             const k = byPriority[p]!;
             if ((bits & (1 << k)) === 0) continue;
             const phase = (clockS / lookLoop[k]! + slot * 0.37 + k * 0.21) % 1;
-            const size = lookSize[k]!;
+            const size = lookSize[k]! * follow;
             const o = n * 16;
             matrices[o] = size;
             matrices[o + 1] = 0;
@@ -362,7 +374,8 @@ export function createStatusFx(
             matrices[o + 10] = 1;
             matrices[o + 11] = 0;
             matrices[o + 12] = x;
-            matrices[o + 13] = lanes[base + 2]! + height * lookHeight[k]! + lookRise[k]! * phase;
+            matrices[o + 13] =
+              lanes[base + 2]! + (height * lookHeight[k]! + lookRise[k]! * phase) * follow;
             matrices[o + 14] = z;
             matrices[o + 15] = 1;
             colour[n * 3] = lookRgb[k * 3]!;

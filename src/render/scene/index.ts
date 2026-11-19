@@ -66,12 +66,13 @@ export {
   RUN_END_KIND,
   bendXpOrbs,
   clearCrowdAround,
+  createCrowdClear,
   createRateLimiter,
   createRunEndBeat,
   crowdDensity,
   runEndBeatS,
 } from "./feel";
-export type { RateLimiter, RunEndBeat, RunEndKind } from "./feel";
+export type { CrowdClear, RateLimiter, RunEndBeat, RunEndKind } from "./feel";
 export { ANIM_ROLL_DETECT_MPS, ANIM_TELEPORT_STEP_M, isDashStep } from "./player-animation";
 export { createHitPause } from "./hit-pause";
 export type { HitPause } from "./hit-pause";

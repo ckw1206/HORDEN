@@ -100,6 +100,7 @@ import {
   RUN_END_KIND,
   bendXpOrbs,
   clearCrowdAround,
+  createCrowdClear,
   createRateLimiter,
   createRunEndBeat,
   crowdDensity,
@@ -554,6 +555,8 @@ function assemble(
   effectsRoot.add(statusFx.root);
   const playerGlow = { r: 0, g: 0, b: 0, amount: 0 };
   const statusTick = new Float64Array(1);
+  // R-28.14: the factor each body is cleared at, for what is drawn for it.
+  const crowdClear = createCrowdClear();
   // The attacker's tell (`R-30.6`): one callback for the renderer's life.
   animator.setTellTint(TELL_TINT_MULT[0], TELL_TINT_MULT[1], TELL_TINT_MULT[2]);
   const tellVisit = (handle: number, fraction: number): void => {
@@ -987,11 +990,13 @@ function assemble(
         bendXpOrbs(bridge.pools[XP_ORB_LANE]!, bridge.player.x, bridge.player.z);
       // R-28.14: the run-end beat shrinks the crowd out of the eye's line to the fallen player.
       // A held frame redraws rows already shrunk, so it must not shrink them again.
+      if (!held && !(beat.pushIn > 0)) crowdClear.reset();
       if (!held && beat.pushIn > 0) {
         clearCrowdAround(
           bridge.pools,
           bridge.farPools,
           bridge.shadows,
+          crowdClear,
           bridge.player.x,
           bridge.player.z,
           beat.pushIn,
@@ -1009,11 +1014,11 @@ function assemble(
       marks.update(animDt);
       wisps.update(animDt);
       effectMesh.update(effects, reducedMotion, wisps, snapshot.player, bridge.attached, clock[0]!);
-      statusFx.update(snapshot, clock[0]!);
+      statusFx.update(snapshot, clock[0]!, crowdClear.scaleOf);
       const frame: WorldFrame = snapshot;
       // The stone boxes of the authored tree and rock obstacles give way once their models draw.
       world.setObstacleModelsDrawn(natureProps.obstaclesDrawn);
-      if (world.update(frame)) {
+      if (world.update(frame, crowdClear.scaleOf)) {
         bindTerrain();
         applyMapLook(world.region.mapId);
         natureProps.setRegion(world.region);

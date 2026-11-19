@@ -66,7 +66,7 @@ export interface World {
    * telegraphs and the portal. Returns `true` when the region changed this call, so the
    * caller can hand the camera the new static set. Allocates nothing unless the region changes.
    */
-  update(frame: WorldFrame): boolean;
+  update(frame: WorldFrame, scaleOf?: ((handle: number) => number) | null): boolean;
   /**
    * Whether the models of the region's authored tree and rock obstacles are on screen: when they
    * are, the stone boxes they replace are hidden; until then those boxes are drawn.
@@ -190,7 +190,7 @@ export function createWorld(options: WorldOptions): World {
       for (const mesh of meshes.replaceableMeshes) mesh.visible = !drawn;
     },
 
-    update(frame: WorldFrame): boolean {
+    update(frame: WorldFrame, scaleOf = null): boolean {
       if (disposed) return false;
       let changed = false;
       // A frame names its map (`R-26.1`); absent means Verdant Wilds. Region index 0 (Survival)
@@ -211,7 +211,7 @@ export function createWorld(options: WorldOptions): World {
 
       hazards.update(frame.tick);
       const surfaceY = region.floorY + DECAL_CONFIG.liftM;
-      telegraphs.update(frame, surfaceY);
+      telegraphs.update(frame, surfaceY, scaleOf);
 
       const portal = frame.portal;
       if (frame.portalLive !== true || portal === undefined) {

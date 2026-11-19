@@ -50,6 +50,8 @@ import {
 import { TELEGRAPH_ROW_FLOATS } from "./config";
 
 const DECAL_RENDER_ORDER = 1;
+/** The smallest share of its reach a telegraph keeps when its attacker is shrunk away (`R-28.14`). */
+const TELEGRAPH_MIN_SCALE = 0.001;
 const ENTITY_LANES = 7;
 const TWO_PI = Math.PI * 2;
 
@@ -92,7 +94,11 @@ export interface TelegraphDecals {
   /** Decals evicted at the cap since creation (`R-30.5`). */
   readonly evicted: number;
   /** Draw the frame's telegraphs at `tick + alpha`; `y` is the ground surface for the ground rows. */
-  update(frame: Readonly<TelegraphFrame>, y: number): void;
+  update(
+    frame: Readonly<TelegraphFrame>,
+    y: number,
+    scaleOf?: ((handle: number) => number) | null,
+  ): void;
   dispose(): void;
 }
 
@@ -465,7 +471,7 @@ export function createTelegraphDecals(): TelegraphDecals {
     get evicted(): number {
       return tally[EVICTED]!;
     },
-    update(frame, y): void {
+    update(frame, y, scaleOf = null): void {
       inp[IN_NOW] = frame.tick + frame.alpha;
       seen.fill(0);
 
@@ -512,7 +518,12 @@ export function createTelegraphDecals(): TelegraphDecals {
               (frame.player?.z ?? 0) - rows![at + ATTACK_ROW.Z]!,
             )
           : yaw;
-        inp[IN_REACH] = rows![at + ATTACK_ROW.REACH_M]!;
+        // `R-28.14`: an attacker shrunk away by the run-end clearing takes its decal with it; the
+        // reach never reaches zero, which would be a degenerate instance.
+        const follow = scaleOf === null || handle === 0 ? 1 : scaleOf(handle);
+        inp[IN_REACH] =
+          rows![at + ATTACK_ROW.REACH_M]! *
+          (follow > TELEGRAPH_MIN_SCALE ? follow : TELEGRAPH_MIN_SCALE);
         inp[IN_SHAPE] = rows![at + ATTACK_ROW.SHAPE]!;
         place(telegraphIndex(keys![r]!));
       }
