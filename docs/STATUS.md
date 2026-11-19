@@ -38,6 +38,8 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   | Grounding and impact: blob shadows under every actor, death ghosts and puffs, screen shake wired to hurt/crit/ultimate/boss events, hit pause, eased enemy recoil, damped enemy turning, per-enemy walk phase (R-28) | `e23bc9e` | D-531 |
   | Player animation: 12 clips per class at 30 fps, a state machine (ground, jump, roll, death), gait blend matched to ground speed, hips turned to the heading with the chest on the aim, upper-body attack/cast/hit layers (R-27.9–R-27.15); death clip not yet triggered in a run | `5ba9f8d` | D-532 |
   | Rapier phase 4: the player's engine path is built and tested but not installed (58 of 62 contract cases; 4 wall contacts rest 1 cm short), so the player stays on the stock sweep; aim yaw to direction through a table-based `sinCosOf` (platform-safe); `golden.bin` re-recorded on amd64 | `b5e41bb` | D-530 |
+  | Stale-content cleanup: handoff notes, research pack, ui-v2 canvas export and dead exports removed; docs corrected; duplicate-decision test | `7dfee66` | D-534 |
+  | Model build fixes: Mage robe follows the legs (23 bones, no stray bone), hard edges past 35° with split normals on classes, bosses and loot, piece seams welded, unmapped loot meshes removed, player death clip cued, dash roll tested (R-27.16) | `5d8947a` | D-535 |
 
 - Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
   licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Quaternius Universal
@@ -93,6 +95,7 @@ Taken as the smallest reversible option while the owner was away; each is record
 - D-531: blob shadows instead of shadow maps; hit pause on crit kills, crit hits on a boss and boss defeat only; a heavy hit is `KnockbackApplied` on the player; every R-28 number. Props, loot and ghosts have no shadow.
 - D-532: `melee_arc` and `projectile` skills play `attack`, every other delivery plays `cast`; Mage blink plays no roll; R-27.15 thresholds and fades tuned by eye.
 - D-530: keep the stock player sweep, or accept the engine's 1 cm skin (change four expected contact values and install the region).
+- D-535: the 35° edge angle and 4 mm weld; no fingers on the Warrior and Archer (sources exceed the 8,000-triangle Player row); the Mage's raised piece budgets; the three unmapped loot meshes deleted. The Warrior still shows torn, jagged geometry around the shield arm, and the death clip has no end-to-end evidence in a real run.
 - The design values D-460–D-476 from the earlier design pass.
 
 ## Open
