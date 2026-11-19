@@ -180,9 +180,21 @@ tools/models/build.sh "<Universal Base Characters [Standard] dir>" \
 ```
 
 As built (measured from the committed files; `characters-glb.test.ts` is the source of
-truth): Warrior 7,487 triangles, 482 KB, 23 bones; Archer 7,587, 504 KB, 23; Mage 6,140,
-475 KB, 24; each with the twelve clips of `R-27.9` (the extra six clips cost about 150 KB a
-class; the file-size ceiling of 600 KB holds).
+truth): Warrior 7,386 triangles, 8,240 vertices, 502 KB, 23 bones; Archer 7,436, 8,820,
+516 KB, 23; Mage 7,286, 7,110, 503 KB, 23; each with the twelve clips of `R-27.9` (the extra
+six clips cost about 150 KB a class; the file-size ceiling of 600 KB holds). There is no vertex
+budget; the split normals of `R-27.16` cost vertices, and the seam weld gives some back.
+`characters-skin.test.ts` checks that each file has exactly the 23 standard bones and every
+vertex a total weight of 1 (the Mage once carried a stray `neutral_bone`, from robe weights on
+bone names the renamed rig no longer had).
+
+**Shading and seams (`R-27.16`).** Every mesh the scripts build (classes, bosses, loot) is
+exported with hard edges past 35 degrees and split normals; the outline hull in
+`render/scene/character-model` is built from a clone with merged positions and recomputed
+smooth normals. The pieces of a class are still decimated one by one (head, bodice, sleeves,
+boots keep their budgets, the Mage's a little more of them, as the Mage has the room), so the
+fingers stay folded into the hands' coarse geometry: the Player budget has no room for them
+on the Warrior or the Archer. Open-edge vertices of different pieces within 4 mm are welded.
 
 **Attach points.** A held or worn prop is baked into the class `.glb`, skinned to one named
 bone, so it follows every clip: a one-handed weapon to `hand_r`, a bow to `hand_l`, a shield
@@ -190,8 +202,7 @@ to `lowerarm_l`, a quiver and anything worn on the back to `spine_03`, a helm to
 Weapons and shields come from the CC0 Medieval Weapons pack (`SOURCES.md`); the Mage's staff
 is built in the script (the pack has none).
 
-**Loot-drop meshes.** Six weapon pickups (`sword`, `shield`, `bow`, `axe`, `hammer`,
-`dagger`) are built by `tools/models/loot.py` from the same pack into
+**Loot-drop meshes.** Three weapon pickups (`sword`, `bow`, `axe`) are built by `tools/models/loot.py` from the same pack into
 `public/assets/models/loot/`: static, centred on the pivot, flat palette slots, at most
 `MODEL_LOOT_TRIANGLES_MAX` triangles. `render/models/loot-items` is the registry (a lookup,
 no switch): a gear base item id gives a mesh key, and an item with no entry keeps the rarity
@@ -200,9 +211,9 @@ marker (`R-24.7`). The render snapshot's loot row names its item through the opt
 fold). `render/scene/loot-item-meshes` loads the meshes; the bridge routes a gear pickup whose
 item has an enabled mesh into that mesh's pool and collapses the rarity silhouette of its
 row (the beam and ring keep the row's position); a mesh that has not loaded is never
-enabled, so the marker stays. Today three base items have a mesh (the longbow, the axe, the
-greatsword); the shield, hammer and dagger meshes are built but not loaded until a base item
-uses them. An item mesh is drawn still for now (it does not yet spin or bob like the rarity
+enabled, so the marker stays. Three base items have a mesh (the longbow, the axe, the
+greatsword); a shield, hammer or dagger mesh is built when a base item needs one (none has an
+off-hand slot or such a weapon type). An item mesh is drawn still for now (it does not yet spin or bob like the rarity
 silhouette it replaces, `09` §15.3).
 
 **Class icons.** The build also renders a 128-pixel head-and-shoulders still of each class
@@ -218,8 +229,8 @@ original, from tapered cones, spheres and boxes, each weighted to one bone, in f
 slots (the boss cap of `09` §11.3); the skeleton is generated from a table of points; the
 ten clips (`idle`, `move`, `attack`, `cast`, `hit`, `death`, `windup`, `active`, `recovery`,
 `phase_break`) are authored from poses, with the body lifted at every key so no vertex goes
-below the ground. As built: Rootbeast 1,892 triangles, 21 bones, about 209 KB (a three-bone
-`tail`); Rootheart 1,502 triangles, 18 bones, about 187 KB. `tests/unit/render/models/bosses-glb.test.ts`
+below the ground. As built: Rootbeast 1,892 triangles, 21 bones, about 220 KB (a three-bone
+`tail`); Rootheart 1,502 triangles, 18 bones, about 198 KB. `tests/unit/render/models/bosses-glb.test.ts`
 reads the committed files and runs the validator as a boss.
 
 **Runtime** (`09` §3.3 path 1: one player and one or two bosses are below

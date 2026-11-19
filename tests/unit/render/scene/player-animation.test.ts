@@ -508,3 +508,67 @@ describe("R-27.14 layers", () => {
     expect(r.weight("idle")).toBeGreaterThan(0.99);
   });
 });
+
+describe("R-27.13 the real dash profile (R-3.8, R-21.4)", () => {
+  /** Run the profile at `fps` frames a second: `lead` seconds at `from` m/s, `dash` seconds at `speed`, then `from` again. */
+  function profile(fps: number, from: number, speed: number, dash: number) {
+    const r = new Rig();
+    const dt = 1 / fps;
+    const states: string[] = [];
+    const rollAt: number[] = [];
+    const go = (seconds: number, v: number): void => {
+      for (let i = 0; i < Math.round(seconds * fps); i += 1) {
+        r.f.z += v * dt;
+        r.anim.step(r.f, dt);
+        states.push(r.anim.state);
+        rollAt.push(r.weight("roll"));
+      }
+    };
+    go(1, from);
+    const start = states.length;
+    go(dash, speed);
+    const end = states.length;
+    go(0.8, from);
+    return { r, states, rollAt, start, end, dt };
+  }
+
+  it.each([
+    [144, 0],
+    [60, 0],
+    [60, 6],
+    [30, 6],
+    [20, 6],
+  ])(
+    "a 40 m/s, 0.2 s dash at %i fps from %i m/s rolls promptly, plays the whole window and returns to the run",
+    (fps, from) => {
+      const { states, rollAt, start, end, dt } = profile(fps, from, 40, 0.2);
+      // the roll starts on the dash's first frame and has taken the pose within the roll's fade
+      expect(states[start]).toBe("roll");
+      expect(rollAt[start + Math.ceil(0.06 / dt)]).toBeGreaterThan(0.99);
+      // it plays through the dash and does not leave the roll before its window is played
+      expect(states.slice(start, end).every((s) => s === "roll")).toBe(true);
+      const staysFor = states.slice(start).findIndex((s) => s !== "roll") * dt;
+      expect(staysFor).toBeGreaterThanOrEqual(ANIM_ROLL_PLAY_S - dt);
+      expect(staysFor).toBeLessThanOrEqual(ANIM_ROLL_PLAY_S + 0.2 + dt);
+      // and is back on the ground, off the roll, within a second
+      expect(states[states.length - 1]).toBe("ground");
+      expect(rollAt[rollAt.length - 1]).toBe(0);
+    },
+  );
+
+  it("a 17.5 m/s, 0.4 s leap rolls for as long as it lasts", () => {
+    const { states, start, end } = profile(60, 6, 17.5, 0.4);
+    expect(states.slice(start, end).every((s) => s === "roll")).toBe(true);
+    expect(states[states.length - 1]).toBe("ground");
+  });
+
+  it("the dash does not leave the gait in the sprint band afterwards", () => {
+    const { r } = profile(60, 6, 40, 0.2);
+    expect(r.anim.speed).toBeLessThan(6.5);
+  });
+
+  it("a frame rate so low that one dash step passes the teleport limit plays no roll (10 fps)", () => {
+    const { states } = profile(10, 6, 40, 0.2);
+    expect(states.includes("roll")).toBe(false);
+  });
+});

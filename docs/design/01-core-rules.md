@@ -1998,6 +1998,13 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `ANIM_HIT_FADE_IN_S` | 0.04 | s | R-27.14 |
 | `ANIM_HIT_FADE_OUT_S` | 0.12 | s | R-27.14 |
 
+**R-27.16 — Model build shading and seams.** A class, boss or loot mesh is exported with smooth shading and a hard edge wherever two faces meet at more than `BUILD_SHARP_DEG` degrees, so the file carries split normals along its corners and a box, a plate or a helm keeps them; a limb or a robe stays round. The outline hull is drawn from the same positions with one normal per position, because a hull pushed out along split normals tears open at every hard edge. After a class's pieces are joined, vertices on open edges that lie within `BUILD_SEAM_WELD_M` of each other are merged, closing the cracks that separate decimation leaves along a shared cut (neck, wrists, waist, ankles); closed parts are never moved. Every vertex group on a gear piece names a bone of the rig, or the build fails (a group no bone names exports as a stray bone). The triangle rows of R-27.5 are unchanged and no vertex budget exists; the build prints and the model standard records the counts.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `BUILD_SHARP_DEG` | 35 | deg | R-27.16 |
+| `BUILD_SEAM_WELD_M` | 0.004 | m | R-27.16 |
+
 ## 28. Grounding and impact
 
 **Status: built.** Presentation only (`09` §15): nothing here reads sim state beyond the published snapshot and events, draws from a sim stream, or changes the hash. Every effect is pooled and capped, and every per-frame path allocates nothing (`AGENTS.md` §4). The `reduceMotion` setting (R-14.11) turns shake and hit pause off; the rest is a picture of state and stays on.

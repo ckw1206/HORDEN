@@ -26,8 +26,9 @@ def build_gear(arm, P, a):
 
     def skirt_weights(co):
         t = smooth((top - co.z) / height)  # 0 at the waist, 1 at the hem
-        left = min(1.0, max(0.0, 0.5 + co.x / 0.1))
-        return {"pelvis": 1 - t, "thigh_l": t * left, "thigh_r": t * (1 - left)}
+        left = min(1.0, max(0.0, 0.5 + co.x / 0.3))
+        t *= 0.8  # the hem keeps a fifth on the hips, so the robe never tears open between the legs
+        return {"pelvis": 1 - t, "leg_l": t * left, "leg_r": t * (1 - left)}
 
     g.append(c.prim("bell", "robe", Matrix.Translation(Vector((0, 0.03, hem + height / 2))), (0.62, 0.5, height),
                     P["cloth_a"], "pelvis", arm, seg=12, bell_top=0.5, weights=skirt_weights))
@@ -51,7 +52,7 @@ SPEC = {
     "mesh_name": "Mage",
     "body": "Superhero_Female_FullBody.gltf",
     "body_prefix": "Superhero_Female",
-    "head_budget": 1500,
+    "head_budget": 1900,
     "brow": "hair",
     "palette": {
         "skin": "#e3b196", "eye": "#1b2233", "hair": "#d9dde8", "cloth_a": "#5a3d9a",
@@ -64,11 +65,11 @@ SPEC = {
         "cast": [("Spell_Simple_Enter", 0, None), ("Spell_Simple_Exit", 0, None)],
     },
     "outfit": [
-        {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Body", "slot": "cloth_b", "budget": 1100},
-        {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Arms", "slot": "cloth_b", "budget": 1100},
+        {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Body", "slot": "cloth_b", "budget": 1400},
+        {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Arms", "slot": "cloth_b", "budget": 1500},
         {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Legs", "slot": "cloth_a", "budget": 700},
-        {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Feet", "slot": "leather", "budget": 400},
-        {"file": "Female_Ranger.gltf", "mesh": "Female_Ranger_Head_Hood", "slot": "cloth_a", "budget": 900},
+        {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Feet", "slot": "leather", "budget": 500},
+        {"file": "Female_Ranger.gltf", "mesh": "Female_Ranger_Head_Hood", "slot": "cloth_a", "budget": 1100},
     ],
     "regions": {"Female_Peasant_Arms": [{"bones": ["hand_l", "hand_r"], "slot": "skin"}]},
     "gear": build_gear,

@@ -65,13 +65,6 @@ describe("the loot registry", () => {
     expect(lootItemKey("dawnsplitter_greatsword")).toBe("sword");
     expect(lootItemKey("ashweave_robe")).toBeNull();
     expect(lootItemKey("no_such_item")).toBeNull();
-    expect(Object.keys(LOOT_ITEM_FILES).sort()).toEqual([
-      "axe",
-      "bow",
-      "dagger",
-      "hammer",
-      "shield",
-      "sword",
-    ]);
+    expect(Object.keys(LOOT_ITEM_FILES).sort()).toEqual(["axe", "bow", "sword"]);
   });
 });

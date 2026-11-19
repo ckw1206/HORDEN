@@ -9,16 +9,14 @@
  */
 
 /**
- * The loot meshes: key to file (without extension). `shield`, `hammer` and `dagger` are content-ready:
- * no base item has an off-hand slot or a hammer or dagger weapon type yet, so none maps to them.
+ * The loot meshes: key to file (without extension), one per gear base item that has a mesh.
+ * A shield, hammer or dagger mesh is added with the first base item that needs it (no base item
+ * has an off-hand slot or a hammer or dagger weapon type).
  */
 export const LOOT_ITEM_FILES: Readonly<Record<string, string>> = {
   sword: "loot_sword",
-  shield: "loot_shield",
   bow: "loot_bow",
   axe: "loot_axe",
-  hammer: "loot_hammer",
-  dagger: "loot_dagger",
 };
 
 /** The mesh key of each `content/gear` base item that has one (`20` §2): the longbow, the axe, the greatsword. */

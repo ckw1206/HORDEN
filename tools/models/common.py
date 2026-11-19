@@ -29,6 +29,12 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
+# The angle past which two faces keep a hard edge (mark_sharp): BUILD_SHARP_DEG, R-27.16.
+SHARP_DEGREES = 35.0
+# The distance within which open-edge vertices of two pieces are merged (weld_seams), metres:
+# BUILD_SEAM_WELD_M, R-27.16.
+SEAM_WELD_M = 0.004
+
 # ---------------------------------------------------------------- arguments
 
 
@@ -319,6 +325,23 @@ def decimate(obj, target):
     return tri_count(obj)
 
 
+def weld_seams(obj, distance=SEAM_WELD_M):
+    """Close the cracks between pieces: merge open-edge vertices that lie within `distance`.
+
+    Each piece is decimated on its own, so two pieces cut along one line (the head and the
+    collar, a sleeve and a glove, a bodice and a belt) end up with different vertices along it.
+    Only vertices on an open edge are merged, so a closed part (an eye, a plate) never moves.
+    """
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    border = [v for v in bm.verts if any(len(e.link_faces) == 1 for e in v.link_edges)]
+    before = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=border, dist=distance)
+    bm.to_mesh(obj.data)
+    bm.free()
+    print("WELD", obj.name, before, "->", len(obj.data.vertices), "of", len(border), "open-edge vertices")
+
+
 def mirror_copy(obj, name):
     """A copy of `obj` mirrored across x = 0, its left/right vertex groups swapped."""
     me = obj.data.copy()
@@ -393,6 +416,8 @@ def prim(kind, name, xf, size, mat, bone, arm, seg=8, bell_top=0.55, weights=Non
     bpy.context.collection.objects.link(obj)
     me.materials.append(mat)
     if weights is None:
+        if bone not in arm.data.bones:
+            raise ValueError("%s: bound to %r, which is not a bone of the rig" % (name, bone))
         vg = obj.vertex_groups.new(name=bone)
         vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
     else:  # weights(vertex_position) -> {bone: weight}
@@ -400,6 +425,8 @@ def prim(kind, name, xf, size, mat, bone, arm, seg=8, bell_top=0.55, weights=Non
         for v in me.vertices:
             for b, w in weights(v.co).items():
                 if w > 0.001:
+                    if b not in arm.data.bones:  # a group no bone names exports as a stray bone
+                        raise ValueError("%s: weight on %r, which is not a bone of the rig" % (name, b))
                     groups.setdefault(b, obj.vertex_groups.new(name=b) if b not in obj.vertex_groups else obj.vertex_groups[b]).add([v.index], w, "REPLACE")
     mod = obj.modifiers.new("Armature", "ARMATURE")
     mod.object = arm
@@ -492,9 +519,24 @@ def strip_uvs_and_attrs(obj):
         me.uv_layers.remove(me.uv_layers[0])
     for a in list(me.color_attributes):
         me.color_attributes.remove(a)
-    # one smooth shading, normals from the faces
-    for p in me.polygons:
-        p.use_smooth = True
+    mark_sharp(obj)
+
+
+def mark_sharp(obj, degrees=SHARP_DEGREES):
+    """Smooth shading with a hard edge wherever two faces meet at more than `degrees`.
+
+    The exporter writes split normals along sharp edges, so a box, a helm or a plate keeps its
+    corners while a limb or a robe stays round.
+    """
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    limit = math.radians(degrees)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0.0) > limit)
+    bm.to_mesh(obj.data)
+    bm.free()
 
 
 def limit_weights(obj, count=4):
@@ -746,6 +788,7 @@ def build_class(a, spec):
 
     pieces = keep + spec["gear"](arm, P, a)
     mesh = join(pieces, spec["mesh_name"])
+    weld_seams(mesh)
     strip_uvs_and_attrs(mesh)
     limit_weights(mesh)
     print("OBJS", [(o.name, o.type) for o in bpy.data.objects if o.type in ("MESH","ARMATURE")])

@@ -586,7 +586,11 @@ function assemble(
       const snap = lastDrawn;
       switch (info.cause) {
         case IMPACT_KIND.DIED: {
-          if (snap === null || info.self || !rowIn(snap, info.handle)) return;
+          if (info.self) {
+            characters.cueDeath();
+            return;
+          }
+          if (snap === null || !rowIn(snap, info.handle)) return;
           const visual = VISUALS[deathRow.lane]!;
           if (visual.cls !== "enemy" || visual.boss) return;
           if (!ghosts.spawn(info.handle, deathRow.lane, bridge.pools, bridge.farPools)) return;

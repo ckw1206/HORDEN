@@ -25,6 +25,7 @@ import {
   type MeshStandardMaterial,
   type Object3D,
 } from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PRES_OUTLINE_WIDTH_M, cloneCharacter, type LoadedCharacter } from "@/render/models";
 import {
   PLAYER_CLIPS,
@@ -126,11 +127,12 @@ export async function createCharacterModel(
     });
     mesh.material = Array.isArray(source) ? mapped : mapped[0]!;
     mesh.frustumCulled = false;
-    const hull = new SkinnedMesh(mesh.geometry, outline);
+    const hullGeometry = smoothedHull(mesh.geometry);
+    const hull = new SkinnedMesh(hullGeometry, outline);
     hull.bind(mesh.skeleton, mesh.bindMatrix);
     hull.frustumCulled = false;
     mesh.parent?.add(hull);
-    geometries.push(mesh.geometry);
+    geometries.push(mesh.geometry, hullGeometry);
   }
 
   const mixer = new AnimationMixer(root);
@@ -177,6 +179,18 @@ export async function createCharacterModel(
       for (const g of geometries) g.dispose();
     },
   };
+}
+
+/**
+ * The outline hull pushes each vertex out along its normal, so it needs one normal per position:
+ * the body's hard edges (split normals, `23` §8) would tear the hull open along them.
+ */
+function smoothedHull(geometry: BufferGeometry): BufferGeometry {
+  const copy = geometry.clone();
+  copy.deleteAttribute("normal");
+  const merged = mergeVertices(copy, 1e-4);
+  merged.computeVertexNormals();
+  return merged;
 }
 
 /** The tracks of `clip` on the upper-body bones (`upper`) or on every other bone. */
