@@ -6,6 +6,7 @@
  * state (the canvas) are covered by the markup tests and the browser spec.
  */
 import type { ReactElement, ReactNode } from "react";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -24,6 +25,7 @@ import {
   TreeCanvas,
   treeStrings,
   TREE_CATALOG,
+  TREE_PHONE_MAX_WIDTH,
   type SkillTreeViewProps,
   type TreeInput,
 } from "@/ui/hub/tree";
@@ -508,5 +510,14 @@ describe("SkillTreeView markup (R-22.10)", () => {
     ]) {
       expect(out).not.toContain(word);
     }
+  });
+});
+
+describe("phone view width (R-22.11)", () => {
+  it("R-22.20: pins TREE_PHONE_MAX_WIDTH to its rulebook row", () => {
+    const rulebook = readFileSync("docs/design/01-core-rules.md", "utf8");
+    const line = rulebook.split("\n").find((l) => l.startsWith("| `TREE_PHONE_MAX_WIDTH`"));
+    expect(line, "no TREE_PHONE_MAX_WIDTH row").toBeDefined();
+    expect(Number((line?.split("|")[2] ?? "").trim())).toBe(TREE_PHONE_MAX_WIDTH);
   });
 });

@@ -38,7 +38,6 @@ import {
   type TreeNode,
 } from "@/content/skill-trees";
 import { UPGRADE_DEFS } from "@/content/upgrades";
-import { TREE_PHONE_MAX_WIDTH } from "@/ui/hub/tree";
 
 const ARCHER = treeByClass("archer") as SkillTreeDef;
 
@@ -517,7 +516,6 @@ describe("R-22.20 constants are the rulebook's table", () => {
       ["TREE_GUARANTEE_MAX", TREE_GUARANTEE_MAX],
     ];
     for (const [name, value] of pins) expect(Number(valueOf(name)), name).toBe(value);
-    expect(Number(valueOf("TREE_PHONE_MAX_WIDTH"))).toBe(TREE_PHONE_MAX_WIDTH);
     expect(valueOf("TREE_KIND_MULT")).toBe("1 / 2 / 2 / 3");
     expect([
       nodeCost("passive", 0),
