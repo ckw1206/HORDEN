@@ -14,6 +14,7 @@ import {
   RUN_END_CLEAR_OUTER_M,
   RUN_END_PITCH_RAD,
   clearCrowdAround,
+  createCrowdClear,
   createCameraRig,
   createRunEndBeat,
   RUN_END_KIND,
@@ -176,6 +177,37 @@ describe("R-28.14 clearCrowdAround", () => {
     );
     expect(pool.matrices[mid]).toBeCloseTo(0.5, 5);
     expect(pool.matrices[far]).toBe(1);
+  });
+
+  it("R-28.14: the factor table holds this frame's factors only, so a body that left the ring is whole again", () => {
+    const pool = createInstancePool(1);
+    const slot = pool.acquire();
+    const handle = 2 ** 32 + 7;
+    pool.ids[slot] = handle;
+    const place = (x: number): void => {
+      const o = slot * MATRIX_FLOATS;
+      pool.matrices.fill(0, o, o + MATRIX_FLOATS);
+      pool.matrices[o] = 1;
+      pool.matrices[o + 5] = 1;
+      pool.matrices[o + 10] = 1;
+      pool.matrices[o + 12] = x;
+      pool.matrices[o + 15] = 1;
+    };
+    const table = createCrowdClear();
+    const pools = poolsWith(pool);
+    place(RUN_END_CLEAR_INNER_M - 0.5);
+    clearCrowdAround(pools, NONE, null, table, 0, 0, 1);
+    expect(table.scaleOf(handle), "cleared inside the ring").toBe(0);
+    // Knocked out past the ring the next frame, the beat still running.
+    place(RUN_END_CLEAR_OUTER_M + 1);
+    clearCrowdAround(pools, NONE, null, table, 0, 0, 1);
+    expect(table.scaleOf(handle), "drawn whole, so everything drawn for it is whole").toBe(1);
+    // And with no progress at all (a beat that has not pushed in).
+    place(RUN_END_CLEAR_INNER_M - 0.5);
+    clearCrowdAround(pools, NONE, null, table, 0, 0, 1);
+    place(RUN_END_CLEAR_INNER_M - 0.5);
+    clearCrowdAround(pools, NONE, null, table, 0, 0, 0);
+    expect(table.scaleOf(handle)).toBe(1);
   });
 
   it("leaves a boss lane and a non-crowd lane alone, and skips an absent far pool", () => {

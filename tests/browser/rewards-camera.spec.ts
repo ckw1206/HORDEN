@@ -11,6 +11,7 @@ import {
   LEVEL_UP_BEAT_S,
   RUN_END_BEAT_DEFEAT_S,
 } from "@/render/scene";
+import { PLAYER_DEATH_LOCKOUT_S } from "@/content/hazards";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { calibrateAxes, fleeUntil } from "./p15-bot";
 import { installProbe, readPositions } from "./p15-probe";
@@ -166,6 +167,9 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     // results open with the HUD going away and no further hold.
     expect(end.hpZero, "the health reached zero").toBeDefined();
     expect(end.results! - end.hpZero!).toBeGreaterThanOrEqual(RUN_END_BEAT_DEFEAT_S * 1000 - 100);
+    // And not a beat late: the results open within the lockout (`R-7.8`) of the death, with a margin
+    // for the frame the readout trails by.
+    expect(end.results! - end.hpZero!).toBeLessThanOrEqual(PLAYER_DEATH_LOCKOUT_S * 1000 + 400);
     expect(endBeatMs).toBeLessThan(2_000);
     assertNoErrors(diagnostics);
   });

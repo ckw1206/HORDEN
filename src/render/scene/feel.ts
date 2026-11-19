@@ -92,7 +92,8 @@ export function crowdDensity(
 const CLEAR_SLOTS = 4096;
 
 /**
- * `R-28.14`: the factor `k` each cleared body was drawn at this frame, by entity handle, so what is
+ * `R-28.14`: the factor `k` each cleared body was drawn at this frame, by entity handle (this
+ * frame's only: {@link clearCrowdAround} empties the table first), so what is
  * drawn for a body (status sprites, a telegraph decal) follows the body. {@link clearCrowdAround}
  * is the one place `k` is decided; the others only read it through {@link CrowdClear.scaleOf}.
  */
@@ -157,9 +158,10 @@ function scaleShadowRow(m: Float32Array, o: number, k: number): void {
  * behind: the shadow whose centre is the body's `(x, z)` is the one taken, once. `k` is also
  * recorded under the body's handle in `clear`, which the status sprites and the telegraph decals
  * read, so nothing drawn for a cleared enemy is left floating where it stood. The rows are the
- * bridge's, rebuilt every drawn frame, so nothing is remembered and the next run's rows are whole;
- * the caller must not apply it to a held frame, which redraws rows already shrunk. Returns how many
- * bodies were shrunk. Allocates nothing.
+ * bridge's, rebuilt every drawn frame, so the next run's rows are whole; the table is emptied at the
+ * start of every call, so it holds this frame's factors only and a body that has left the ring is
+ * back at whole size for everything drawn for it. The caller must not apply it to a held frame,
+ * which redraws rows already shrunk. Returns how many bodies were shrunk. Allocates nothing.
  */
 export function clearCrowdAround(
   pools: readonly (InstancePool | null)[],
@@ -170,6 +172,7 @@ export function clearCrowdAround(
   pz: number,
   progress: number,
 ): number {
+  clear?.reset();
   if (!(progress > 0)) return 0;
   const outer2 = RUN_END_CLEAR_OUTER_M * RUN_END_CLEAR_OUTER_M;
   const span = RUN_END_CLEAR_OUTER_M - RUN_END_CLEAR_INNER_M;

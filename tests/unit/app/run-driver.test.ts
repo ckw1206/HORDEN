@@ -931,6 +931,30 @@ describe("RunDriver — the beat before an overlay (R-28.9, R-28.12)", () => {
     h.driver.dispose();
   });
 
+  it("R-28.14: the player's death event starts the beat's clock, so a run that reaches RUN_RESULTS a beat later opens its results at once; without it the hold is a whole beat", () => {
+    const reach = (diesFirst: boolean) => {
+      const h = createHarness();
+      h.driver.start();
+      if (diesFirst) {
+        const player = playerHandleOf(h.sims[0]!.world) as EntityHandle;
+        h.sinks[0]!.emit({ kind: "EntityDied", tick: 1, handle: player, sourceHandle: player });
+      }
+      // The lockout between the death and RUN_RESULTS (R-7.8) is longer than the beat (R-28.14).
+      h.run(Math.ceil(RUN_END_BEAT_DEFEAT_S * 60) + 6);
+      h.driver.bridge.abandonRun();
+      let frames = 0;
+      while (h.store.getState().projection?.phase !== "RUN_RESULTS" && frames < 600) {
+        h.run(1);
+        frames += 1;
+      }
+      const hold = h.store.getState().hold;
+      h.driver.dispose();
+      return hold;
+    };
+    expect(reach(true), "the death was a beat ago: nothing is left to hold").toBe("none");
+    expect(reach(false), "control: no death event, a whole beat is held").toBe("run_end");
+  });
+
   it("R-28.9: a level-up opens its overlay only after LEVEL_UP_BEAT_S, with the sim frozen throughout", () => {
     const h = createHarness();
     h.driver.start();

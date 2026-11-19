@@ -41,7 +41,6 @@ import {
   RUN_END_LOS_STEP_M,
   RUN_END_LOW_POINT_M,
   RUN_END_PITCH_RAD,
-  RUN_END_PIVOT_HEIGHT_M,
   RUN_END_PUSH_IN_M,
 } from "./feel-rules";
 import { CAMERA_CONFIG, TWO_PI } from "./scene-config";
@@ -419,15 +418,10 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
       }
 
       const targetX = playerX + (lookX + biasX) * lookFade + toBossX * 0.5 * ease + endBlendX;
-      // The pivot comes down to the player's centre over the beat (`R-28.14`): a steeper look from
-      // a pivot above the chest would carry the player off the middle of the frame.
-      // A boss focus moves the pivot along the ground instead, and keeps the frame bound by a
-      // level look (`R-28.12`): the rise is for a beat with nothing to frame but the player.
+      // A boss focus keeps R-28.12's frame bound by a level look, so the run-end rise (`R-28.14`)
+      // is for a beat with nothing to frame but the player.
       const rise = endFocus ? 0 : endProgress;
-      const targetY =
-        playerY +
-        CAMERA_CONFIG.heightM -
-        Math.max(0, CAMERA_CONFIG.heightM - RUN_END_PIVOT_HEIGHT_M) * rise;
+      const targetY = playerY + CAMERA_CONFIG.heightM;
       const targetZ = playerZ + (lookZ + biasZ) * lookFade + toBossZ * 0.5 * ease + endBlendZ;
       const targetYaw = baseYaw + shortestAngleDelta(baseYaw, bossYaw) * ease;
       const framedPitch = basePitch + (CAMERA_CONFIG.bossFramePitchRad - basePitch) * ease;

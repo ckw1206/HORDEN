@@ -588,7 +588,8 @@ function assemble(
       const base = i * ENTITY_LANES;
       const visual = VISUALS[visualIndexForMeshKind(lanes[base + 5]!)]!;
       out.x = lanes[base + 1]!;
-      out.y = lanes[base + 2]! + visual.liftM + visual.heightM;
+      // A body shrunk by the run-end clearing (`R-28.14`) has its head at the same share of its height.
+      out.y = lanes[base + 2]! + (visual.liftM + visual.heightM) * crowdClear.scaleOf(handle);
       out.z = lanes[base + 3]!;
       out.index = lanes[base]!;
       return true;
@@ -734,8 +735,8 @@ function assemble(
         case IMPACT_KIND.DIED: {
           if (info.self) {
             characters.cueDeath();
-            // R-28.14: the defeat beat starts on the tick the player dies, not 1.2 s later when the
-            // session reaches `RUN_RESULTS` (R-7.8); `runEnded` then finds it already running.
+            // R-28.14: the defeat beat starts on the tick the player dies, not `PLAYER_DEATH_LOCKOUT_S`
+            // later when the session reaches `RUN_RESULTS` (R-7.8); `runEnded` then finds it running.
             beat.start(RUN_END_KIND.DEFEAT, reducedMotion);
             return;
           }

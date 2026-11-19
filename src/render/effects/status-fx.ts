@@ -42,7 +42,7 @@ import {
 import { VFX_SPRITES } from "./shapes";
 
 const SLOTS = 4096;
-/** A body shrunk below this share of whole (`R-28.14`) draws no status sprite. */
+/** Presentation choice (no rule ID): a body shrunk below this share of whole (`R-28.14`) draws no status sprite. */
 const STATUS_FX_MIN_SCALE = 0.02;
 const TWO_POW_32 = 4294967296;
 const ENTITY_LANES = 7;

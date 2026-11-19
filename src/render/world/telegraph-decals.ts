@@ -50,7 +50,7 @@ import {
 import { TELEGRAPH_ROW_FLOATS } from "./config";
 
 const DECAL_RENDER_ORDER = 1;
-/** The smallest share of its reach a telegraph keeps when its attacker is shrunk away (`R-28.14`). */
+/** Presentation choice (no rule ID): the smallest share of its reach a telegraph keeps when its attacker is shrunk away (`R-28.14`), so a decal is never a zero-size instance. */
 const TELEGRAPH_MIN_SCALE = 0.001;
 const ENTITY_LANES = 7;
 const TWO_PI = Math.PI * 2;

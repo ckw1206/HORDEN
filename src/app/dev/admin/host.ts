@@ -20,6 +20,7 @@ import type { SeededRunSetup } from "@/app/run/create-run-sim";
 import type { RunDevHandle, RunDevTap } from "@/app/run/run-dev-tap";
 import { setRunModified } from "@/app/run/run-modified";
 import type { Sim } from "@/sim";
+import { aiRecordsFor, type EnemyAiHost } from "@/sim/ai";
 import { baseArchetypeCode, setInvulnerable } from "@/sim/combat";
 import { playerHandleOf } from "@/sim/player";
 import { PLAYER_LEVEL_CAP, xpToNext } from "@/sim/progression";
@@ -643,15 +644,16 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
           | undefined;
         const health = sim.world.stores.byName.get("Health") as
           { recordAt(i: number): { maxHealth: number; health: number } | undefined } | undefined;
+        const statuses = sim.world.stores.byName.get("StatusEffects") as
+          { get(index: number): { count: number } | undefined } | undefined;
+        const ai =
+          (sim.world as Partial<EnemyAiHost>).enemyAi === undefined
+            ? undefined
+            : aiRecordsFor(sim.world as EnemyAiHost);
         for (const slot of enemy?.slots() ?? []) {
           const h = health?.recordAt(slot);
-          const statuses = sim.world.stores.byName.get("StatusEffects") as
-            { get(index: number): { count: number } | undefined } | undefined;
           if ((statuses?.get(slot)?.count ?? 0) > 0) statused += 1;
-          const ai = (
-            sim.world as { enemyAi?: { records: ({ windupTicksLeft: number } | undefined)[] } }
-          ).enemyAi;
-          if ((ai?.records[slot]?.windupTicksLeft ?? 0) > 0) windingUp += 1;
+          if ((ai?.[slot]?.windupTicksLeft ?? 0) > 0) windingUp += 1;
           if (h !== undefined)
             enemies.push({
               archetype: baseArchetypeCode(enemy!.get(slot)!.archetypeId),
