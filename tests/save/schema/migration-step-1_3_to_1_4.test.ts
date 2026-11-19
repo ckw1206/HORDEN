@@ -54,6 +54,20 @@ describe("migrate_1_3_to_1_4 (12 §16.2)", () => {
     expect((out["domainSchemas"] as Record<string, string>)["skillTrees"]).toBe("1.1");
   });
 
+  it("§16.3: carries a class entry with no tree over unchanged and refunds nothing for it", () => {
+    const env = clone(V13_ENVELOPE) as unknown as Env;
+    (env.payload["skillTrees"] as { byClass: Record<string, unknown> }).byClass["druid"] = { x: 1 };
+    const balance = (env.payload["currency"] as { essenceBalance: number }).essenceBalance;
+    const out = migrate_1_3_to_1_4(env as unknown as SaveEnvelope<unknown>) as unknown as Env;
+    const payload = out.payload as {
+      currency: { essenceBalance: number };
+      skillTrees: { byClass: Record<string, unknown> };
+    };
+    expect(payload.skillTrees.byClass["druid"]).toEqual({ x: 1 });
+    expect(payload.currency.essenceBalance).toBe(balance);
+    expect(out["saveVersion"]).toBe("1.4");
+  });
+
   it("keeps every other payload and envelope key byte-equal and does not mutate its input", () => {
     const input = deepFreeze(oldSave());
     const out = migrate_1_3_to_1_4(input) as unknown as Env;

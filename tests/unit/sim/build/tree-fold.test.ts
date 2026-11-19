@@ -167,6 +167,33 @@ describe("R-22.17 the guaranteed offers", () => {
     expect(heavier).toEqual(["up_new_tide_lance", "up_new_umbral_darts"]);
     expect(heavier).toHaveLength(2);
   });
+
+  it("R-22.17: orders by the clamped ranks: a rank above the maximum counts as the maximum, a NaN rank as 0", () => {
+    // Raw, driftwind would hold 99 points and lead; clamped it holds 1 + 2, behind skysquall's 1 + 2 + 2.
+    const clampedHigh = foldBuild("archer", [], {
+      [sig("quickdraw")]: 1,
+      [sig("skysquall")]: 1,
+      archer_skysquall_t1: 2,
+      archer_skysquall_t2: 2,
+      [sig("driftwind")]: 1,
+      archer_driftwind_t1: 99,
+    }).guaranteedOffers;
+    expect(clampedHigh).toEqual(["up_new_skyfall_volley", "up_new_tide_lance"]);
+    const nan = foldBuild("archer", [], {
+      [sig("quickdraw")]: 1,
+      [sig("skysquall")]: 1,
+      [sig("driftwind")]: 1,
+      archer_driftwind_t1: Number.NaN,
+    });
+    expect(nan.guaranteedOffers).toEqual(["up_new_umbral_darts", "up_new_skyfall_volley"]);
+    expect(nan).toEqual(
+      foldBuild("archer", [], {
+        [sig("quickdraw")]: 1,
+        [sig("skysquall")]: 1,
+        [sig("driftwind")]: 1,
+      }),
+    );
+  });
 });
 
 describe("R-22.19 a run with allocated ranks", () => {

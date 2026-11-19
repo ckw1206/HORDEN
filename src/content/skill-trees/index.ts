@@ -42,7 +42,9 @@ export { directionLabel, statLabel } from "./labels";
 export type { DirectionLabel } from "./labels";
 export {
   checkAllocate,
+  clampedRank,
   directionPoints,
+  guaranteedSignatures,
   nodeCost,
   pointsHeld,
   rankOf,

@@ -15,14 +15,15 @@ export const TREE_CATALOG = defineCatalog(
     prerequisites: "Needs one linked node",
     lane: "Direction",
     gatePoints: "Keystone: needs {n} points in this direction (you have {h})",
-    signatureLine: "Guarantees {a} in your first level-up offer",
+    signatureLine:
+      "{a} is one of up to {n} guaranteed picks in your first level-up offer, the directions with the most points first",
     descStart: "The free starting node of every direction. It is always allocated.",
     descPassive:
       "A small permanent bonus, applied at the start of every run. Each rank adds it again.",
     descTuning: "Changes one of your abilities for the whole run, whenever you own it.",
     descBundle: "A bundle of permanent bonuses, applied at the start of every run.",
     descSignature:
-      "Marks this direction as yours: its signature ability is guaranteed in your first level-up offer.",
+      "Invests in this direction: its signature ability is one of up to {n} guaranteed in your first level-up offer, the directions with the most points first.",
     descCrossing:
       "A crossing between two directions: a bundle of permanent bonuses that enables a hybrid build.",
     descKeystone:
@@ -111,12 +112,13 @@ export const TREE_CATALOG = defineCatalog(
     prerequisites: "需要一個相連節點",
     lane: "方向",
     gatePoints: "核心：此方向需先投入 {n} 點（目前 {h} 點）",
-    signatureLine: "保證 {a} 出現在第一次升級選項中",
+    signatureLine: "{a} 是第一次升級選項中最多 {n} 個保證項目之一，點數最多的方向優先",
     descStart: "每個方向共用的免費起點，永遠已配置。",
     descPassive: "小型永久加成，每次冒險開始時生效；每一階都會再加一次。",
     descTuning: "只要你擁有該技能，整場冒險都會改變它。",
     descBundle: "一組永久加成，每次冒險開始時生效。",
-    descSignature: "標記這個方向為你的專長：它的招牌技能保證出現在第一次升級選項中。",
+    descSignature:
+      "投入這個方向：它的招牌技能是第一次升級選項中最多 {n} 個保證項目之一，點數最多的方向優先。",
     descCrossing: "兩個方向之間的交會：一組永久加成，讓混搭構築成為可能。",
     descKeystone: "改變你的構築規則的核心節點，附帶代價。每次冒險開始時生效。",
     refundNode: "退還節點",

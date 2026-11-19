@@ -15,11 +15,11 @@ A per-class tree bought between runs with Essence and saved to the profile (owne
 `{ id, kind: "start" | "passive" | "skill" | "crossing" | "keystone", displayName, nameZhHant, direction?, branch?, links, maxRank, entries?, tunings?, heartwoodId?, signatureUpgradeId? }`.
 `direction` is the direction id and `branch` is `trunk`, `a`, `b` or `key` (absent for the start node and crossings). `entries` are stat entries per rank (a bundle once), sized by R-22.5 and R-22.15; `tunings` are `(ability ids, field, value)` per rank (R-22.16); `heartwoodId` names an R-22.7 / R-22.18 effect and is the keystone's node id; `signatureUpgradeId` names the class-pool upgrade a signature skill guarantees (R-22.17). There are no layout coordinates: the screen derives its layout from `direction`, `branch` and the links (§8).
 
-Node ids are `<class>_<direction>_<slot>` with slot `t1`, `t2`, `sig`, `a1` to `a3`, `b1` to `b3`; a keystone's id is its heartwood id; a crossing's is `<class>_x_<name>`; the start node is `<class>_start`. The validator (R-22.12 and R-22.15 to R-22.18) checks symmetric links, a connected graph, the counts, the keystone depth, each node's payload and budget, tuning applicability and the signatures, naming the tree file, the node and the rule.
+Node ids are `<class>_<direction>_<slot>` with slot `t1`, `t2`, `sig`, `a1` to `a3`, `b1` to `b3`; a keystone's id is its heartwood id; a crossing's is `<class>_x_<name>`; the start node is `<class>_start`. The validator (R-22.12 and R-22.15 to R-22.18) checks symmetric links, a connected graph, the counts, the keystone depth, each node's payload and budget, tuning applicability and the signatures, naming the tree file, the node and the rule. It also checks the shape the screen's layout reads (R-22.12, R-22.15, R-22.17): every direction node's id ends in one of the slots above and sits on that slot's branch; the trunk chain start → `T1` → `T2` → `SIG`; both branches leaving `SIG`; the keystone linked to `A3` and `B3`; the signature on `SIG`; a bundle skill of one rank; and crossing `i` linking exactly `B2` of direction `i` and `A2` of direction `i + 1`, with two stats and no direction.
 
 ## 3. The three trees
 
-Each class has three directions. A direction is a trunk (`T1`, `T2`, `SIG`), two branches of three (`A`, offence; `B`, utility) and a keystone `K` linked to `A3` and `B3`; the three crossings join the facing branches' middle skills in a ring (R-22.12). Passives rank up to 2 (`TREE_PASSIVE_MAX_RANK`); one rank is `TREE_PASSIVE_RANK_BP` of the stat. A tuning is one signature step of an ability's track (`04` §15.3). Values below are per rank. "Signature" is the class-pool ability the direction's `SIG` skill guarantees in the first level-up offer (R-22.17).
+Each class has three directions. A direction is a trunk (`T1`, `T2`, `SIG`), two branches of three (`A`, offence; `B`, utility) and a keystone `K` linked to `A3` and `B3`; the three crossings join the facing branches' middle skills in a ring (R-22.12). Passives rank up to 2 (`TREE_PASSIVE_MAX_RANK`); one rank is `TREE_PASSIVE_RANK_BP` of the stat. A tuning is one signature step of an ability's track (`04` §15.3). Values below are per rank. "Signature" is the class-pool ability the direction's `SIG` skill can guarantee in the first level-up offer: only the first `TREE_GUARANTEE_MAX` invested directions, by points held, are guaranteed (R-22.17). A `statusChanceAdd` tuning raises the chance of the ability's first status application only (R-22.16).
 
 
 
@@ -31,7 +31,7 @@ Today: swift and precise: fastest feet, fastest shots. Basic attack `swiftshot`;
 |---|---|---|---|---|---|
 | Quickdraw (`quickdraw`) | 迅弦 | Every arrow a heartbeat apart. | 箭箭只隔一次心跳。 | `umbral_darts` | Hair Trigger |
 | Skysquall (`skysquall`) | 驟雨 | The quiver answers to the sky. | 箭袋聽從天空的召喚。 | `skyfall_volley` | Splinterfletch |
-| Driftwind (`driftwind`) | 漂風 | Never where the enemy aims. | 永遠不在敵人瞄準之處。 | `tide_lance` | Windwalker |
+| Driftwind (`driftwind`) | 漂風 | Never where the enemy aims. | 永遠不在敵人瞄準之處。 | `tide_lance` | Thistledrift |
 
 #### Quickdraw · 迅弦
 
@@ -80,7 +80,7 @@ Branch A is **Elements · 元素** (A1–A3, offence); branch B is **Barrage · 
 | B1 | passive | Hardy | 強韌 | +6% Max HP % per rank | 2 | SIG |
 | B2 | skill | Second Wind | 再起之息 | bundle (12 BP): Max HP % 6 BP (+9%), HP Regen 6 BP (+0.6 HP/s) | 1 | B1 |
 | B3 | passive | Mist Cloak | 霧披 | +1.2% Damage Reduction per rank | 2 | B2 |
-| K | keystone | Windwalker | 風行者 | NEW heartwood `windwalker`: move speed +20%, dash recharge +25%, max HP −15% | 1 | A3 or B3 (either); needs 8 points in this direction |
+| K | keystone | Thistledrift | 飄絮 | NEW heartwood `windwalker`: move speed +20%, dash recharge +25%, max HP −15% | 1 | A3 or B3 (either); needs 8 points in this direction |
 
 Branch A is **Skirmish · 游擊** (A1–A3, offence); branch B is **Evasion · 閃避** (B1–B3, utility). Both leave the signature skill SIG and rejoin at the keystone K.
 
@@ -162,7 +162,7 @@ Branch A is **Shatter · 碎冰** (A1–A3, offence); branch B is **Blight · �
 |---|---|---|---|---|---|---|
 | T1 | passive | Inner Hearth | 內爐 | +6% Max HP % per rank | 2 | start node |
 | T2 | passive | Mirror Skin | 鏡膚 | +1.2% Damage Reduction per rank | 2 | T1 |
-| SIG | skill | Arc Ward | 弧盾 | signature: guarantees `voltaic_arc` in the first level-up offer (R-22.16); `voltaic_arc` statusChanceAdd +0.15 | 1 | T2 |
+| SIG | skill | Arc Ward | 弧盾 | signature: can guarantee `voltaic_arc` in the first level-up offer (R-22.17); `voltaic_arc` statusChanceAdd +0.15 | 1 | T2 |
 | A1 | passive | Warm Embers | 餘溫 | +0.4 HP/s HP Regen per rank | 2 | SIG |
 | A2 | skill | Second Skin | 第二層皮 | bundle (12 BP): Damage Reduction 6 BP (+1.8%), Max HP % 6 BP (+9%) | 1 | A1 |
 | A3 | passive | Stone Will | 石意 | +8 HP Max HP per rank | 2 | A2 |
@@ -222,7 +222,7 @@ Today: toughest hide, heaviest blows, slowest stride. Basic attack `cleave`; ult
 | A2 | skill | Wide Arc | 廣弧 | `cleave` angleDegAdd +20 per rank | 2 | A1 |
 | A3 | passive | Keen Fury | 銳怒 | +1.6% Crit Rate per rank | 2 | A2 |
 | B1 | passive | Hammer Grip | 錘握 | +4% Damage per rank | 2 | SIG |
-| B2 | skill | Hammerfall | 重錘 | `cleave` knockbackAdd +1 per rank | 2 | B1 |
+| B2 | skill | Driving Blow | 推擊 | `cleave` knockbackAdd +1 per rank | 2 | B1 |
 | B3 | passive | Bruiser's Breath | 蠻力 | +6% Max HP % per rank | 2 | B2 |
 | K | keystone | Sapfury | 樹液狂怒 | existing heartwood `sapfury`: attack speed +25%, damage reduction −10% | 1 | A3 or B3 (either); needs 8 points in this direction |
 
@@ -268,7 +268,7 @@ Branch A is **Cataclysm · 天崩** (A1–A3, offence); branch B is **Reach · �
 |---|---|---|---|---|
 | Retaliation | 反擊 | Wildfury B2 and Mossguard A2 | Basic Attack Damage 6 BP (+9%), Damage Reduction 6 BP (+1.8%) | a bruiser that trades blows and wins |
 | Rooted Fortress | 根壘 | Mossguard B2 and Quakeroot A2 | Max HP % 6 BP (+9%), Earth Damage 6 BP (+9%) | a tank whose ground eruptions do the damage |
-| Earthshaker | 撼地 | Quakeroot B2 and Wildfury A2 | Area Damage 6 BP (+7.2%), Attack Speed 6 BP (+4.5%) | fast cleaves that carry area damage |
+| Quakeswing | 震揮 | Quakeroot B2 and Wildfury A2 | Area Damage 6 BP (+7.2%), Attack Speed 6 BP (+4.5%) | fast cleaves that carry area damage |
 
 #### Layout sketch
 
@@ -284,7 +284,7 @@ Branch A is **Cataclysm · 天崩** (A1–A3, offence); branch B is **Reach · �
         .-(A1)-[A2]-(A3)-.
           (T1)-(T2)-[SIG]-<  Quakeroot   >--<K>
         '-(B1)-[B2]-(B3)-'
-            ~~ X: Earthshaker (arc) links Quakeroot B2 and Wildfury A2, under Mossguard ~~
+            ~~ X: Quakeswing (arc) links Quakeroot B2 and Wildfury A2, under Mossguard ~~
 ```
 `(o)` passive, `[#]` skill (shown `[ ]`), `<K>` keystone; the three lanes stack top to bottom as drawn in the screen, start node at the left.
 
@@ -350,6 +350,8 @@ Code: `src/ui/hub/tree/`. Rules: R-22.10 (what is drawn), R-22.11 (zoom and pan)
 **Tiers and icons.** Start and keystones are octagons, skills and crossings rounded squares, passives circles, at three radii. A passive draws its stat's glyph (an original 12 × 12 pixel glyph); a bundle skill and a crossing their first stat's glyph with the second as a badge; a tuning skill the game icon of the ability it changes (the one the player sees in the run, `ui/root/kit/icons`) with a glyph of the tuned field as a badge; a keystone and the start node an original 16 × 16 pixel emblem. Held, available and locked differ by fill, ring and mark (tick when every rank is held, dashed ring, padlock), and every node but the start carries a rank `n/max`.
 
 **Camera.** `tree-camera` maps world to screen with `screen = world × scale + offset`, every function returning a clamped camera. `tree-canvas` wires wheel, pointer drag, two-pointer pinch and the keys of R-22.11 to it.
+
+**Phone view (R-22.11).** A window at most `TREE_PHONE_MAX_WIDTH` CSS px wide (R-22.20; `skill-tree` reads `window.innerWidth`) shows one direction at a time: `focusLayout` keeps the lane's ten nodes, the start node and the two crossings linked to the lane, with only the links and labels between them, framed tight. The lane shown (`focusLane`) is the selected node's direction; with the start node or a crossing selected it is the last lane chip picked, at first the first lane. The lane chips become toggles (`aria-pressed`): each switches the lane shown and selects that lane's `T1`. The view opens at the start node's end of the lane, at the opening zoom of R-22.11, and the player pans along it. A phone is portrait, so the lane runs down: measured from `focusLayout` for every class, the middle lane is about 400 × 1,100 world px and an outer lane, which also carries the ring-closing crossing at the far end, about 480–500 × 1,270, so the lane's width fits the phone at the opening zoom and its length is panned.
 
 **Persistence and reset.** Unchanged from §5 and `12` §16: the port writes the ranks and the `essenceSpent` counter on every action, the screen re-reads the profile after each, and a reload shows the saved tree. **Reset tree** is R-22.4 behind a confirm that names the refund. **Refund node** is shown disabled with the rule's reason: R-22.4 refunds only a whole-tree reset.
 

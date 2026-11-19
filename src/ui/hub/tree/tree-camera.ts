@@ -99,7 +99,7 @@ export function openCamera(
   const base = clampScale(Math.max(TREE_OPEN_ZOOM_MIN, Math.min(TREE_OPEN_ZOOM_MAX, crossFit)));
   const at = (scale: number, shift: number): Camera => {
     const x = across
-      ? TREE_PAN_SLACK / 2 - bounds.x * scale + (across ? shift : 0)
+      ? TREE_PAN_SLACK / 2 - bounds.x * scale + shift
       : (view.w - bounds.w * scale) / 2 - bounds.x * scale;
     const y = across
       ? (view.h - bounds.h * scale) / 2 - bounds.y * scale

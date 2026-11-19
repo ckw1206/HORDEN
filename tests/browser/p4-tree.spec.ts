@@ -6,7 +6,7 @@ import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRunFromCamp, openCamp } from "./p2-flow";
 
 /**
- * `@P4-tree` — the Skill Tree in a real browser (`08` §16.3; R-22.2, R-22.3, R-22.4, R-22.8;
+ * `@P4-tree` — the Skill Tree in a real browser (`08` §16.3; R-22.13, R-22.14, R-22.4, R-22.8;
  * `15-roadmap.md` B5's proof bullet).
  *
  * The profile is seeded through the product's own save service with an Essence balance. Run 1
@@ -156,7 +156,7 @@ test.describe("@P4-tree Skill Tree", () => {
     await expect(page.getByTestId("tree-allocate")).toBeDisabled();
     await expect(page.getByTestId("tree-allocate")).toHaveText("Not connected");
 
-    // Allocate the first Ward node: R-22.3's first price, the chip follows.
+    // Allocate the first Ward node: R-22.14's first price, the chip follows.
     await page.getByTestId(`tree-node-${NODE}`).click();
     await expect(page.getByTestId("tree-card-name")).toHaveText("Inner Hearth");
     await expect(page.getByTestId("tree-card-price")).toContainText(`${PRICE}`);

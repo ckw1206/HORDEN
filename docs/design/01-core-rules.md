@@ -1600,39 +1600,39 @@ A stat key not in this table cannot appear on a node or an item.
 
 **R-22.8 — The permanent-build term.** At run start the allocated nodes of the run's class and the equipped gear (R-23.15) are folded into one frozen run constant, `RunConfig.buildEntries` (stat entries) plus `RunConfig.heartwoods` (effect ids). Each entry joins the in-run pool of its stat (R-6.2) as a run-start entry, like a class entry (R-20.3). Per stat key, the sum of the tree and gear `pct` and chance entries is clamped to `[PERMANENT_BUILD_PCT_MIN, PERMANENT_BUILD_PCT_MAX]`, chance keys (`critChance`, `evadeChance`) to `[0, PERMANENT_BUILD_CHANCE_MAX]`, before it joins the pool. A heartwood's stat entries (R-22.7) count as tree entries and are clamped with them; its non-stat effect (a projectile add, a duration factor) is not a stat entry and is not clamped. R-15.9 still caps the laboratory's meta term alone (D-465). Both fields are hashed run constants (R-16.5), folded only when non-empty, as `metaStats` is (R-15.13), so a run with an empty tree and no gear keeps its hash.
 
-**R-22.9 — Constants of this section.** *(The tree-shape and budget constants below are retired by R-22.20; the stat-clamp and heartwood constants stay.)*
+**R-22.9 — Constants of this section.** *(The tree-shape, cost and budget rows below are retired tombstones: each constant's live row is in R-22.20, or it no longer applies. The stat-clamp and heartwood constants stay live here.)*
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
-| `TREE_BUD_NODES` | 30 | count per class | R-22.1 |
-| `TREE_BLOOM_NODES` | 8 | count per class | R-22.1 |
-| `TREE_HEARTWOOD_NODES` | 2 | count per class | R-22.1 |
-| `TREE_HEARTWOOD_MIN_DEPTH` | 6 | links | R-22.1 |
-| `TREE_POINTS_MAX` | 24 | nodes | R-22.2 |
-| `TREE_COST_BASE` | 30 | Essence | R-22.3 |
-| `TREE_COST_STEP` | 10 | Essence per node held | R-22.3 |
-| `TREE_KIND_MULT` bud / bloom / heartwood | 1 / 2 / 3 | × | R-22.3 |
-| `TREE_RESPEC_REFUND_PCT` | 1.0 | fraction | R-22.4 |
-| `TREE_BUD_BP` | 4 | BP | R-22.6 |
-| `TREE_BLOOM_BP` | 12 | BP | R-22.6 |
-| `TREE_BUDGET_TOLERANCE` | 0.01 | BP | R-22.6 |
+| `TREE_BUD_NODES` | RETIRED | tombstone: no longer applies (R-22.20) | R-22.1 |
+| `TREE_BLOOM_NODES` | RETIRED | tombstone: no longer applies (R-22.20) | R-22.1 |
+| `TREE_HEARTWOOD_NODES` | RETIRED | tombstone: no longer applies (R-22.20) | R-22.1 |
+| `TREE_HEARTWOOD_MIN_DEPTH` | RETIRED | tombstone: no longer applies (R-22.20) | R-22.1 |
+| `TREE_POINTS_MAX` | RETIRED | tombstone: see R-22.20 | R-22.2 |
+| `TREE_COST_BASE` | RETIRED | tombstone: see R-22.20 | R-22.3 |
+| `TREE_COST_STEP` | RETIRED | tombstone: see R-22.20 | R-22.3 |
+| `TREE_KIND_MULT` bud / bloom / heartwood | RETIRED | tombstone: see R-22.20 | R-22.3 |
+| `TREE_RESPEC_REFUND_PCT` | RETIRED | tombstone: see R-22.20 | R-22.4 |
+| `TREE_BUD_BP` | RETIRED | tombstone: no longer applies (R-22.20) | R-22.6 |
+| `TREE_BLOOM_BP` | RETIRED | tombstone: no longer applies (R-22.20) | R-22.6 |
+| `TREE_BUDGET_TOLERANCE` | RETIRED | tombstone: see R-22.20 | R-22.6 |
 | `HEARTWOOD_HEX_DURATION_MULT` | 1.5 | × | R-22.7 |
 | `PERMANENT_BUILD_PCT_MIN` | −0.50 | fraction | R-22.8 |
 | `PERMANENT_BUILD_PCT_MAX` | 1.00 | fraction | R-22.8 |
 | `PERMANENT_BUILD_CHANCE_MAX` | 0.30 | chance | R-22.8 |
 
-**R-22.10 — The Tree screen.** The screen draws one class's tree as lanes and is a view of R-22.1 to R-22.7; it owns no number of the tree.
+**R-22.10 — The Tree screen.** The screen draws one class's tree (R-22.12) as lanes and is a view of R-22.12 to R-22.19; it owns no number of the tree.
 
-1. *Lanes.* Each subtree that hangs off a neighbour of the start node is one lane, a core growth direction (`21` §3.2); a tree has three. A link between two nodes at the same distance from the start is a *bridge* (a place where directions interweave); every other link is a chain step. The lane with the fewest nodes sits in the middle, so the bridge between the two outer lanes is the only arc and it bends away from the start. The layout reads only the links, never the record's `x`/`y`.
-2. *Tiers.* The start node and a heartwood are *core* (largest, octagonal), a bloom is a *skill* (medium, square), a bud is a *passive* (smallest, round). The three radii differ.
-3. *Every node* shows its own icon and a rank `n/max`, where `max` is 1 (R-22.2 allocates a node once). One icon per distinct skill: a bud shows its stat's glyph, a bloom its first stat's glyph with its second stat as a badge, a heartwood and the start node an emblem of their own. All icons are original art made for the game.
-4. *State is never colour alone.* Allocated: filled, solid ring, tick. Available (linked to an allocated node, R-22.2): dashed ring. Locked: dark, padlock. A node's name is drawn on the map only for core nodes and lanes; every other name is in the detail panel.
+1. *Lanes.* Each direction (R-22.12) is one lane, a core growth direction (`21` §3.2); a tree has three, in the tree's direction order. The lane is built from each node's `direction` and `branch` and the links, never from coordinates: the trunk (`T1`, `T2`, `SIG`) on the lane's axis, branch `A` and branch `B` either side of it from `SIG`, and the keystone `K` on the axis where they rejoin. A crossing sits between the facing branches of neighbouring lanes (`B2` of one, `A2` of the next) at their depth; the crossing that closes the ring (the last lane's `B2` to the first lane's `A2`) sits past the keystones at the far end and its links loop around the outside of the tree, so no link passes through the middle lane.
+2. *Tiers.* The start node and a keystone are *core* (largest, octagonal), a skill and a crossing are *medium* (rounded square), a passive is *small* (round). The three radii differ.
+3. *Every node* but the start node shows its own icon and a rank `n/max`, where `max` is the node's `maxRank` (R-22.13). A passive shows its stat's glyph; a bundle skill and a crossing their first stat's glyph with the second stat as a badge; a tuning skill (R-22.16) the icon of the ability it changes with the tuned field as a badge; a keystone and the start node an emblem of their own. All icons are original art made for the game.
+4. *State is never colour alone.* Held: filled, solid ring, a tick when every rank is held. Available (linked to the start node or a held node, R-22.13): dashed ring. Locked: dark, padlock. A node's name is drawn on the map only for the start node and keystones, and each lane's name on its header; every other name is in the detail panel.
 5. *No overlap.* No two nodes overlap, no connector passes through another node, and no connector passes through a label (lane header, core name, rank counter).
-6. *Detail panel* (hover is not needed; select by pointer, key or tap): icon, name, kind, state, rank, lane, a sentence saying what the node is, the effect lines in stat units (R-22.6, R-22.7) with a heartwood's drawback on its own line, the linked nodes and which are allocated (R-22.2), the price (R-22.3) and **Allocate**, whose label is the refusal reason when disabled. **Refund node** is shown for an allocated node, disabled, with R-22.4's reason: single nodes are not refunded.
-7. *Header.* Class tabs for every class, `n / TREE_POINTS_MAX` points used and the points left (R-22.2), **Reset tree** naming the refund (R-22.4) behind a confirm, and the line "Saved automatically": every allocation and reset is written to the profile before the screen shows it, and a refused or failed write changes nothing (`12` §16).
-8. *Language.* Every string, including branch names, comes from the active locale's catalog.
+6. *Detail panel* (hover is not needed; select by pointer, key or tap): icon, name, kind, state, rank, direction, a sentence saying what the node is, the effect lines per rank in stat units (R-22.15, R-22.16, R-22.18) with a keystone's drawback on its own line, the ability a signature skill puts among the guaranteed offers (R-22.17), a keystone's gate (R-22.13), the linked nodes and which are held, the price of the next point (R-22.14) and **Allocate** (**Rank up** on a held node), whose label is the refusal reason when disabled. **Refund node** is shown for a held node, disabled, with R-22.4's reason: single points are not refunded.
+7. *Header.* Class tabs for every class, `n / TREE_POINTS_MAX` points used and the points left (R-22.13), **Reset tree** naming the refund (R-22.4) behind a confirm, and the line "Saved automatically": every allocation and reset is written to the profile before the screen shows it, and a refused or failed write changes nothing (`12` §16).
+8. *Language.* Every string, including direction and node names, comes from the active locale's catalog.
 
-**R-22.11 — Zoom and pan.** The graph can be zoomed about the pointer or the pinch, dragged, and reset. Wheel, pinch and the buttons clamp the zoom to `TREE_ZOOM_MIN`…`TREE_ZOOM_MAX`; a drag cannot carry the tree more than `TREE_PAN_SLACK` px past a viewport edge, and a tree smaller than the view stays wholly inside it. The opening view shows every lane across the view, from the start node's end, at a zoom between `TREE_OPEN_ZOOM_MIN` and `TREE_OPEN_ZOOM_MAX`: a view too narrow for that opens at the floor and the player pans. Keys: `+`, `-`, `0` (fit all), `Home` (opening view), Shift+arrows pan; arrow keys move to the linked node in that direction and the view follows the focus (`08` §10).
+**R-22.11 — Zoom and pan.** The graph can be zoomed about the pointer or the pinch, dragged, and reset. Wheel, pinch and the buttons clamp the zoom to `TREE_ZOOM_MIN`…`TREE_ZOOM_MAX`; a drag cannot carry the tree more than `TREE_PAN_SLACK` px past a viewport edge, and a tree smaller than the view stays wholly inside it. The opening view shows every lane across the view, from the start node's end, at a zoom between `TREE_OPEN_ZOOM_MIN` and `TREE_OPEN_ZOOM_MAX`: a view too narrow for that opens at the floor and the player pans. Keys: `+`, `-`, `0` (fit all), `Home` (opening view), Shift+arrows pan; arrow keys move to the linked node in that direction and the view follows the focus (`08` §10). *Phone view.* A window at most `TREE_PHONE_MAX_WIDTH` CSS px wide (R-22.20) does not show every lane: it shows one direction at a time, with the start node and the crossings linked to that direction, and the rest of this rule applies to that one lane. The lane shown is the direction of the selected node; with a node of no direction selected (the start node or a crossing) it is the last lane picked, at first the first lane. Each lane chip switches the lane shown and selects that lane's first trunk node. The view opens at the lane's start-node end and the player pans along the lane.
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
@@ -1652,7 +1652,7 @@ A stat key not in this table cannot appear on a node or an item.
 
 **R-22.15 — Node budgets.** A passive carries one stat entry of `TREE_PASSIVE_RANK_BP` per rank, so a rank adds `TREE_PASSIVE_RANK_BP` × the stat's weight (R-22.5). A skill carries either a bundle (entries summing to `TREE_BUNDLE_BP`, one rank) or tunings (R-22.16) and no stat budget. A crossing carries a bundle of `TREE_BUNDLE_BP` from two stats. A keystone carries a heartwood effect (R-22.7, R-22.18) and no budget. The validator checks each node's sum against R-22.5 within `TREE_BUDGET_TOLERANCE`.
 
-**R-22.16 — Tunings.** A skill may carry *tunings*: `(ability ids, field, value)` where the field is one of the ability track fields (`rangeAdd`, `radiusAdd`, `projectileCountAdd`, `piercingAdd`, `multiHitTicksAdd`, `critChanceAdd`, `angleDegAdd`, `knockbackAdd`, `chainCountAdd`, `bounceCountAdd`, `lineCountAdd`, `areaDurationAddS`, `statusChanceAdd`, `cooldownMult`, `04` §15.3). Each rank applies the tuning once: an `*Add` field adds `value × rank`, `cooldownMult` multiplies `value^rank`. A tuning applies to an ability only when the run owns that ability (the basic attack, the ultimate or a pool ability). `cooldownMult` multiplies the cadence after the class's cooldown keys and their floor (R-20.4), so it is not floored again. The field must be honoured by the ability's delivery (the validator carries the table `TUNING_FIELD_DELIVERIES`); an ability id must name an ability of the tree's class kit (R-21.1). A tuning's value is one signature step of the ability's track (`04` §15.3) and is balanced by the same measurement.
+**R-22.16 — Tunings.** A skill may carry *tunings*: `(ability ids, field, value)` where the field is one of the ability track fields (`rangeAdd`, `radiusAdd`, `projectileCountAdd`, `piercingAdd`, `multiHitTicksAdd`, `critChanceAdd`, `angleDegAdd`, `knockbackAdd`, `chainCountAdd`, `bounceCountAdd`, `lineCountAdd`, `areaDurationAddS`, `statusChanceAdd`, `cooldownMult`, `04` §15.3). Each rank applies the tuning once: an `*Add` field adds `value × rank`, `cooldownMult` multiplies `value^rank`. A tuning applies to an ability only when the run owns that ability (the basic attack, the ultimate or a pool ability). `statusChanceAdd` raises the chance of the ability's first status application (`statusApplications[0]`) only. `cooldownMult` multiplies the cadence after the class's cooldown keys and their floor (R-20.4), so it is not floored again. The field must be honoured by the ability's delivery (the validator carries the table `TUNING_FIELD_DELIVERIES`); an ability id must name an ability of the tree's class kit (R-21.1). A tuning's value is one signature step of the ability's track (`04` §15.3) and is balanced by the same measurement.
 
 **R-22.17 — Signature guarantee.** Each direction names a *signature ability*: a `NewAbility` upgrade of the class pool (R-21.1, R-21.12) that its `SIG` node carries. Holding `SIG` at rank 1 *invests* the direction. At run start the invested directions are ordered by points held in the direction, descending, ties by direction order in the tree, and the first `TREE_GUARANTEE_MAX` signatures become `RunConfig.guaranteedOffers` (frozen, hashed only when non-empty, R-22.19). In the first execution of the choice generator (R-9.9) for an XP level-up of the run, each guaranteed upgrade that is eligible (R-10.6) takes the next drawn index from 0 and consumes no random draw; the remaining slots are drawn as R-9.9 says from the pool without those upgrades. A guaranteed upgrade ignores its rarity weight and keeps its rarity for display; one that is ineligible frees its slot. A reroll of that screen keeps the guaranteed slots and redraws the others; a skip spends the guarantee. Later screens and round-end choices (R-19.9) are unchanged; when a round-end choice comes before the first XP level-up, the guarantee waits for that level-up. Amends R-9.9 (a note there points here).
 
@@ -1660,7 +1660,7 @@ A stat key not in this table cannot appear on a node or an item.
 
 | Class | Heartwood id | Display name | Effect |
 |---|---|---|---|
-| Archer | `windwalker` | Windwalker | `moveSpeedPct` +0.20, `dashRechargePct` +0.25, `maxHealthPct` −0.15 |
+| Archer | `windwalker` | Thistledrift | `moveSpeedPct` +0.20, `dashRechargePct` +0.25, `maxHealthPct` −0.15 |
 | Mage | `aegis_mind` | Aegis Mind | `damageReduction` +0.12, `maxHealthPct` +0.15, `damagePct` −0.12 |
 | Warrior | `faultbreaker` | Faultbreaker | `areaDamagePct` +0.30, `elementPct` Earth +0.20, `basicAttackDamagePct` −0.20 |
 
@@ -1686,6 +1686,7 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_BUNDLE_BP` | 12 | BP | R-22.15 |
 | `TREE_BUDGET_TOLERANCE` | 0.01 | BP | R-22.15 |
 | `TREE_GUARANTEE_MAX` | 2 | upgrades | R-22.17 |
+| `TREE_PHONE_MAX_WIDTH` | 600 | CSS px of window width | R-22.11 |
 
 `TREE_BUD_NODES`, `TREE_BLOOM_NODES`, `TREE_HEARTWOOD_NODES`, `TREE_HEARTWOOD_MIN_DEPTH`, `TREE_BUD_BP`, `TREE_BLOOM_BP` and `TREE_KIND_MULT` bud / bloom / heartwood of R-22.9 are retired.
 

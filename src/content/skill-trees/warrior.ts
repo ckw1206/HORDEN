@@ -26,7 +26,7 @@ export const warriorTree = buildTree({
       ],
       b: [
         passive("Hammer Grip", "錘握", "damagePct"),
-        skill("Hammerfall", "重錘", 2, tune("cleave", "knockbackAdd", 1)),
+        skill("Driving Blow", "推擊", 2, tune("cleave", "knockbackAdd", 1)),
         passive("Bruiser's Breath", "蠻力", "maxHealthPct"),
       ],
       keystone: { id: "sapfury", name: "Sapfury", zh: "樹液狂怒" },
@@ -108,9 +108,9 @@ export const warriorTree = buildTree({
       ],
     },
     {
-      id: "earthshaker",
-      name: "Earthshaker",
-      zh: "撼地",
+      id: "quakeswing",
+      name: "Quakeswing",
+      zh: "震揮",
       bundle: [
         { stat: "areaDamagePct", bp: 6 },
         { stat: "basicAttackSpeedPct", bp: 6 },

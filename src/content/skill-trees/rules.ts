@@ -8,6 +8,7 @@ import {
   TREE_COST_BASE,
   TREE_COST_STEP,
   TREE_CROSSING_MULT,
+  TREE_GUARANTEE_MAX,
   TREE_KEYSTONE_GATE,
   TREE_KEYSTONE_MULT,
   TREE_PASSIVE_MULT,
@@ -15,7 +16,7 @@ import {
   TREE_RESPEC_REFUND_PCT,
   TREE_SKILL_MULT,
 } from "./constants";
-import { isKind, type SkillTreeDef, type TreeNodeKind } from "./types";
+import { isKind, type SkillTreeDef, type TreeNode, type TreeNodeKind } from "./types";
 
 /** The ranks a class holds: node id to rank, the start node excluded (`R-22.13`). */
 export type TreeAllocation = Readonly<Record<string, number>>;
@@ -107,4 +108,31 @@ export function checkAllocate(
 /** `R-22.4` — the Essence a respec returns for `spent`. */
 export function respecRefund(spent: number, pct: number = TREE_RESPEC_REFUND_PCT): number {
   return Math.floor(pct * spent);
+}
+
+/** A held rank as the run reads it: whole, at most the node's maximum; a NaN or a rank below 1 is 0. */
+export function clampedRank(allocation: TreeAllocation, node: TreeNode): number {
+  const held = Math.floor(rankOf(allocation, node.id));
+  if (!(held >= 1)) return 0;
+  return held > node.maxRank ? node.maxRank : held;
+}
+
+/**
+ * `R-22.17` — the signature nodes whose upgrades the run guarantees: the invested directions
+ * (`SIG` held), ordered by clamped points held in the direction, descending, ties by direction
+ * order in the tree, the first `TREE_GUARANTEE_MAX` of them.
+ */
+export function guaranteedSignatures(tree: SkillTreeDef, allocation: TreeAllocation): TreeNode[] {
+  const invested: { node: TreeNode; points: number; order: number }[] = [];
+  for (const node of tree.nodes) {
+    if (node.signatureUpgradeId === undefined || node.direction === undefined) continue;
+    if (clampedRank(allocation, node) < 1) continue;
+    let points = 0;
+    for (const other of tree.nodes) {
+      if (other.direction === node.direction) points += clampedRank(allocation, other);
+    }
+    invested.push({ node, points, order: tree.directions.indexOf(node.direction) });
+  }
+  invested.sort((a, b) => b.points - a.points || a.order - b.order);
+  return invested.slice(0, TREE_GUARANTEE_MAX).map((i) => i.node);
 }

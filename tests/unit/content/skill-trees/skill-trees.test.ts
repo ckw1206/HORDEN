@@ -38,6 +38,7 @@ import {
   type TreeNode,
 } from "@/content/skill-trees";
 import { UPGRADE_DEFS } from "@/content/upgrades";
+import { TREE_PHONE_MAX_WIDTH } from "@/ui/hub/tree";
 
 const ARCHER = treeByClass("archer") as SkillTreeDef;
 
@@ -184,7 +185,7 @@ describe("shipped trees", () => {
     }
   });
 
-  it("R-22.3's tuning anchor: a tuning is no larger than one ability-track step of its field (04 §15.3)", () => {
+  it("R-22.16's tuning anchor: a tuning is no larger than one ability-track step of its field (04 §15.3)", () => {
     const stepOf: Record<string, number> = {
       projectileCountAdd: 1,
       piercingAdd: 2,
@@ -260,6 +261,108 @@ describe("the validator rejects (R-22.12 to R-22.17), naming the rule and the no
   it("a keystone naming an unregistered heartwood (R-22.7)", () => {
     const bad = withNode(ARCHER, "hair_trigger", { heartwoodId: "ghost" });
     expect(rules([bad])).toContain("R-22.7:nodes.hair_trigger.heartwoodId");
+  });
+});
+
+describe("the validator checks the structure the layout reads (R-22.12, R-22.15, R-22.17)", () => {
+  const issues = (trees: readonly SkillTreeDef[]) =>
+    validateSkillTrees(trees, HEARTWOOD_IDS).map((i) => `${i.ruleId}:${i.field}:${i.message}`);
+  const has = (trees: readonly SkillTreeDef[], prefix: string, text: string): boolean =>
+    issues(trees).some((i) => i.startsWith(prefix) && i.includes(text));
+  /** Remove the link between `a` and `b` on both ends. */
+  const unlink = (tree: SkillTreeDef, a: string, b: string): SkillTreeDef => ({
+    ...tree,
+    nodes: tree.nodes.map((n) =>
+      n.id === a || n.id === b ? { ...n, links: n.links.filter((l) => l !== a && l !== b) } : n,
+    ),
+  });
+  /** Add a link between `a` and `b` on both ends. */
+  const relink = (tree: SkillTreeDef, a: string, b: string): SkillTreeDef => ({
+    ...tree,
+    nodes: tree.nodes.map((n) =>
+      n.id === a
+        ? { ...n, links: [...n.links, b] }
+        : n.id === b
+          ? { ...n, links: [...n.links, a] }
+          : n,
+    ),
+  });
+  const rename = (tree: SkillTreeDef, from: string, to: string): SkillTreeDef => ({
+    ...tree,
+    nodes: tree.nodes.map((n) => ({
+      ...n,
+      id: n.id === from ? to : n.id,
+      links: n.links.map((l) => (l === from ? to : l)),
+    })),
+  });
+  const [d0, d1, d2] = ARCHER.directions as [string, string, string];
+  const id = (d: string, slot: string) => `archer_${d}_${slot}`;
+  const crossing0 = ARCHER.nodes.filter((n) => n.kind === "crossing")[0] as TreeNode;
+  const keystone0 = ARCHER.nodes.find((n) => n.kind === "keystone" && n.direction === d0)!;
+
+  it("good content: every shipped tree has the shape", () => {
+    for (const tree of SKILL_TREE_DEFS) expect(issues([tree])).toEqual([]);
+  });
+
+  it("R-22.12: a broken T1 to T2 to SIG chain", () => {
+    expect(
+      has(
+        [unlink(ARCHER, id(d0, "t2"), id(d0, "sig"))],
+        `R-22.12:directions.${d0}`,
+        "T2 does not link to SIG",
+      ),
+    ).toBe(true);
+  });
+
+  it("R-22.12: a branch that does not leave SIG", () => {
+    const moved = relink(unlink(ARCHER, id(d0, "sig"), id(d0, "b1")), id(d0, "t2"), id(d0, "b1"));
+    expect(has([moved], `R-22.12:directions.${d0}`, "SIG does not link to B1")).toBe(true);
+  });
+
+  it("R-22.12: a keystone not linked to both A3 and B3", () => {
+    const one = unlink(ARCHER, id(d0, "b3"), keystone0.id);
+    expect(has([one], `R-22.12:directions.${d0}`, "B3 does not link to K")).toBe(true);
+  });
+
+  it("R-22.12: crossing i joined to anything but B2(i) and A2(i + 1)", () => {
+    const wrong = relink(unlink(ARCHER, crossing0.id, id(d1, "a2")), crossing0.id, id(d2, "a2"));
+    expect(
+      has([wrong], `R-22.12:nodes.${crossing0.id}.links`, "crossing 0 must link exactly"),
+    ).toBe(true);
+  });
+
+  it("R-22.15, R-22.13: a crossing with one stat twice, or with a direction", () => {
+    const e = crossing0.entries![0]!;
+    const oneStat = withNode(ARCHER, crossing0.id, { entries: [e, e] });
+    expect(has([oneStat], `R-22.15:nodes.${crossing0.id}.entries`, "two stats")).toBe(true);
+    const owned = withNode(ARCHER, crossing0.id, { direction: d0 });
+    expect(has([owned], `R-22.13:nodes.${crossing0.id}.direction`, "no direction")).toBe(true);
+  });
+
+  it("R-22.17: a signature that is not on SIG", () => {
+    const { signatureUpgradeId, ...bare } = ARCHER.nodes.find((n) => n.id === id(d0, "sig"))!;
+    const moved = withNode(
+      { ...ARCHER, nodes: ARCHER.nodes.map((n) => (n.id === bare.id ? bare : n)) },
+      id(d0, "a2"),
+      { signatureUpgradeId: signatureUpgradeId! },
+    );
+    expect(has([moved], `R-22.17:nodes.${id(d0, "a2")}.signatureUpgradeId`, "SIG node")).toBe(true);
+    expect(has([moved], `R-22.17:directions.${d0}`, "carries no signature")).toBe(true);
+  });
+
+  it("R-22.15: a bundle skill with more than one rank", () => {
+    const warrior = treeByClass("warrior") as SkillTreeDef;
+    const bundle = warrior.nodes.find((n) => n.kind === "skill" && n.entries !== undefined)!;
+    const two = withNode(warrior, bundle.id, { maxRank: 2 });
+    expect(has([two], `R-22.15:nodes.${bundle.id}.maxRank`, "one rank")).toBe(true);
+  });
+
+  it("R-22.12: an id suffix the layout does not know, or a slot on the wrong branch", () => {
+    const odd = rename(ARCHER, id(d0, "a3"), id(d0, "a4"));
+    expect(has([odd], `R-22.12:nodes.${id(d0, "a4")}.id`, "slot one of")).toBe(true);
+    expect(has([odd], `R-22.12:directions.${d0}`, "no a3 node")).toBe(true);
+    const branch = withNode(ARCHER, id(d0, "t1"), { branch: "a" });
+    expect(has([branch], `R-22.12:nodes.${id(d0, "t1")}.branch`, "branch trunk")).toBe(true);
   });
 });
 
@@ -354,6 +457,36 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
   });
 });
 
+describe("§22 constants tables and R-22.10 cite only live rules", () => {
+  const rulebook = readFileSync("docs/design/01-core-rules.md", "utf8");
+  const section22 = rulebook.slice(
+    rulebook.indexOf("## 22."),
+    rulebook.indexOf("## 23.", rulebook.indexOf("## 22.")),
+  );
+
+  it("R-22.20: every constant has exactly one live row across the §22 tables", () => {
+    const live = new Map<string, number>();
+    for (const line of section22.split("\n")) {
+      const m = /^\| `([A-Z][A-Z0-9_]+)`/.exec(line);
+      if (m === null || line.includes("| RETIRED |")) continue;
+      live.set(m[1]!, (live.get(m[1]!) ?? 0) + 1);
+    }
+    expect(live.size).toBeGreaterThan(20);
+    expect([...live].filter(([, n]) => n !== 1)).toEqual([]);
+    expect(live.get("TREE_POINTS_MAX")).toBe(1);
+  });
+
+  it("R-22.10: cites none of the retired rules and none of the retired node terms", () => {
+    const start = rulebook.indexOf("**R-22.10");
+    const text = rulebook.slice(start, rulebook.indexOf("**R-22.11", start));
+    expect(text.length).toBeGreaterThan(500);
+    expect(text.match(/R-22\.(1|2|3|6)(?![0-9])/g)).toBeNull();
+    expect(text.match(/\b(bud|bloom)s?\b/gi)).toBeNull();
+    for (const id of ["R-22.12", "R-22.13", "R-22.14", "R-22.16", "R-22.17"])
+      expect(text).toContain(id);
+  });
+});
+
 describe("R-22.20 constants are the rulebook's table", () => {
   const rulebook = readFileSync("docs/design/01-core-rules.md", "utf8");
   const section = rulebook.slice(
@@ -384,6 +517,7 @@ describe("R-22.20 constants are the rulebook's table", () => {
       ["TREE_GUARANTEE_MAX", TREE_GUARANTEE_MAX],
     ];
     for (const [name, value] of pins) expect(Number(valueOf(name)), name).toBe(value);
+    expect(Number(valueOf("TREE_PHONE_MAX_WIDTH"))).toBe(TREE_PHONE_MAX_WIDTH);
     expect(valueOf("TREE_KIND_MULT")).toBe("1 / 2 / 2 / 3");
     expect([
       nodeCost("passive", 0),

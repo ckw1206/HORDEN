@@ -1,5 +1,5 @@
 // `ui/hub/tree` module barrel (`10` §4.1). Re-exports only, by name.
-export { SkillTree, SkillTreeView } from "./skill-tree";
+export { SkillTree, SkillTreeView, TREE_PHONE_MAX_WIDTH } from "./skill-tree";
 export type { SkillTreeProps, SkillTreeViewProps } from "./skill-tree";
 export { PixelIcon, TreeCanvas } from "./tree-canvas";
 export { buildTreeView, formatEntry, neighbourInDirection } from "./tree-view";

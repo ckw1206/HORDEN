@@ -288,6 +288,11 @@ describe.each(SKILL_TREE_DEFS.map((t) => [t] as const))("focusLayout %# (R-22.10
       const own = tree.nodes.filter((n) => n.direction === tree.directions[lane]).map((n) => n.id);
       for (const id of own) expect(ids).toContain(id);
       expect(ids).toContain(tree.startNodeId);
+      const linkedCrossings = tree.nodes.filter(
+        (n) => n.kind === "crossing" && n.links.some((l) => own.includes(l)),
+      );
+      expect(linkedCrossings).toHaveLength(2);
+      for (const c of linkedCrossings) expect(ids).toContain(c.id);
       for (const id of ids) {
         const n = tree.nodes.find((x) => x.id === id);
         const ok =

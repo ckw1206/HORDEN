@@ -188,10 +188,16 @@ describe("R-22.13 refusals change nothing", () => {
       if (out.ok) doc = out.doc;
     }
     expect(pointsHeld(doc.skillTrees.byClass.archer.allocated)).toBe(TREE_POINTS_MAX);
-    const next = order.find((id) => allocateTreeNode(doc, "archer", id).ok === false)!;
-    expect(next).toBeDefined();
-    const refusal = allocateTreeNode(doc, "archer", "archer_skysquall_t1");
-    expect(refusal.ok).toBe(false);
+    // A node the cap alone refuses: not at its max rank, and held or linked to a held node.
+    const held = doc.skillTrees.byClass.archer.allocated;
+    const rankOfId = (id: string): number => held[id] ?? 0;
+    const open = order.find((id) => {
+      const node = tree.nodes.find((n) => n.id === id)!;
+      if (rankOfId(id) >= node.maxRank) return false;
+      return rankOfId(id) > 0 || node.links.some((l) => l === tree.startNodeId || rankOfId(l) > 0);
+    });
+    expect(open).toBeDefined();
+    expect(allocateTreeNode(doc, "archer", open!)).toEqual({ ok: false, reason: "POINTS_MAX" });
   });
 
   it("a refusal is never a throw and never changes the input document", () => {

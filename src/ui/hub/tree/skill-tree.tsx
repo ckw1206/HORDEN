@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import type { HubPort, ProfileReadModel } from "@/core/contracts";
-import { treeByClass } from "@/content/skill-trees";
+import { TREE_GUARANTEE_MAX, treeByClass } from "@/content/skill-trees";
 import {
   Confirm,
   DEFAULT_LOCALE,
@@ -148,7 +148,7 @@ export function SkillTreeView(props: SkillTreeViewProps) {
               <strong>{lane.name}</strong>
               <span className="hz-tree-lane-theme">{lane.fantasy}</span>
               <span className="hz-tree-num">
-                {lane.invested ? "★ " : ""}
+                {lane.guaranteed ? "★ " : ""}
                 {lane.points} / {lane.maxPoints}
               </span>
             </button>
@@ -246,7 +246,9 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                 )}
                 {card.signature === null ? null : (
                   <p className="hz-tree-card-signature" data-testid="tree-card-signature">
-                    ★ {strings.signatureLine.replace("{a}", card.signature)}
+                    {strings.signatureLine
+                      .replace("{n}", String(TREE_GUARANTEE_MAX))
+                      .replace("{a}", card.signature)}
                   </p>
                 )}
                 {card.gate === null ? null : (
@@ -358,10 +360,14 @@ function useOrientation(): Orientation {
   return value;
 }
 
-/** Phones show one direction at a time (the tree is too wide for three lanes side by side). */
-export const PHONE_MAX_WIDTH = 600;
+/**
+ * R-22.11 (value in R-22.20) — the widest window, CSS px, that shows one direction at a time:
+ * three lanes side by side do not fit a phone.
+ */
+export const TREE_PHONE_MAX_WIDTH = 600;
 function usePhone(): boolean {
-  const read = (): boolean => typeof window !== "undefined" && window.innerWidth <= PHONE_MAX_WIDTH;
+  const read = (): boolean =>
+    typeof window !== "undefined" && window.innerWidth <= TREE_PHONE_MAX_WIDTH;
   const [value, setValue] = useState<boolean>(read);
   useEffect(() => {
     const onResize = () => setValue(read());

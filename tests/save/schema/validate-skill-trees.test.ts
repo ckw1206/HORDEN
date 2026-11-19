@@ -116,6 +116,18 @@ describe("D10 skillTrees — an invalid allocation resets the class tree and ref
     });
   }
 
+  for (const [name, allocated] of [
+    ["a rank above the node's maximum", { [ARCHER]: 3 }],
+    ["more than TREE_POINTS_MAX points", connected("archer", TREE_POINTS_MAX + 1)],
+  ] as const) {
+    it(`${name}: the repair's rule names 12-save.md §16.3 and R-22.13`, () => {
+      const out = validate(profileWith({ allocated, essenceSpent: 60 }, 100));
+      const repair = out.repairs.find((r) => r.path === "skillTrees.byClass.archer");
+      expect(repair?.rule).toContain("12-save.md §16.3");
+      expect(repair?.rule).toMatch(/\bR-22\.13\b/);
+    });
+  }
+
   it("only the invalid class resets: a valid class beside it keeps its ranks and its spend, and its Essence is not refunded", () => {
     const raw = profileWith({ allocated: { archer_no_such_node: 1 }, essenceSpent: 60 }, 100);
     const mageHeld = connected("mage", 2);

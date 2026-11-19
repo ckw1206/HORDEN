@@ -156,8 +156,20 @@ describe("opening camera leaves no node box cut (R-22.11)", () => {
   it("R-22.11: no box is cut at the opening camera, and the start box stays whole", () => {
     const cam = openCamera(view, bounds, true, boxes);
     expect(boxes.filter((b) => isCut(b, cam, view))).toEqual([]);
-    expect(isCut(boxes[0] as never, cam, view)).toBe(false);
+    expect(rectInView(boxes[0] as never, cam, view)).toBe(true);
     expect(boxes.some((b) => !isCut(b, cam, view) && b.x * cam.scale + cam.x >= 0)).toBe(true);
+  });
+  it("R-22.11: the search never settles on an offset that pushes the start box off screen", () => {
+    // Every shift near the base cuts a box; the nearest uncut one moves the small start box
+    // off the left edge, so only the start-box condition sends the search on.
+    const tight = [
+      { x: 18, y: 100, w: 20, h: 40 },
+      { x: 333, y: 100, w: 131, h: 40 },
+      { x: 269, y: 100, w: 137, h: 40 },
+    ];
+    const cam = openCamera(view, bounds, true, tight);
+    expect(rectInView(tight[0] as never, cam, view)).toBe(true);
+    expect(tight.filter((b) => isCut(b, cam, view))).toEqual([]);
   });
   it("R-22.11: isCut tells a straddling box from a whole one and an off-screen one", () => {
     const cam = { scale: 1, x: 0, y: 0 };

@@ -20,6 +20,13 @@ import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim } from "../../../harness/make-sim";
 import { inputFor, makeDef } from "../../build/offer-fixtures";
 import type { BuildTuning } from "@/content/skill-trees";
+import { flameNova, quickeningGale } from "@/content/abilities";
+import { INPUT_BUTTON, type InputFrame } from "@/core/input";
+import { BASIC_ATTACK_INTERVAL_FLOOR_TICKS } from "@/sim/progression";
+import { abilitySlotsFor } from "@/sim/abilities/slots";
+import type { AbilityInstance } from "@/sim/abilities";
+import { equip, spawnDummy } from "../../abilities/ability-harness";
+import { answerOpenLevelUp } from "../../../harness/level-up-responder";
 
 const BY_ID = abilityDefsById(ABILITY_DEFS);
 const tune = (abilityId: string, field: BuildTuning["field"], value: number): BuildTuning => ({
@@ -99,11 +106,108 @@ describe("R-22.16 a tuning changes the ability's numbers", () => {
       difficulty: "Normal",
     });
     const before = abilityStatusChanceBonus(h.sim, "ember_arrow", 0);
+    const beforeSecond = abilityStatusChanceBonus(h.sim, "ember_arrow", 1);
     h.sim.world.progression.tunings = [tune("ember_arrow", "statusChanceAdd", 0.2)];
     expect(abilityStatusChanceBonus(h.sim, "ember_arrow", 0)).toBeCloseTo(before + 0.2, 9);
-    expect(abilityStatusChanceBonus(h.sim, "ember_arrow", 1)).toBe(
-      abilityStatusChanceBonus(h.sim, "ember_arrow", 1),
-    );
+    expect(abilityStatusChanceBonus(h.sim, "ember_arrow", 1)).toBe(beforeSecond);
+  });
+});
+
+describe("R-22.16 cooldownMult reaches the real cooldown", () => {
+  /** A tape that holds the ultimate button down with a fresh edge every tick. */
+  const ultimateTape = {
+    at: (seq: number): InputFrame => ({
+      move: { x: 0, y: 0 },
+      aimYaw: 0,
+      aimPitch: 0,
+      buttons: INPUT_BUTTON.ULTIMATE,
+      pressed: INPUT_BUTTON.ULTIMATE,
+      seq,
+    }),
+  };
+
+  /**
+   * Run an Archer (basic attack `swiftshot`) with a dummy in reach until `pick` fires once,
+   * and return the cooldown it was left with. `setup` installs a loadout or modifiers.
+   */
+  function firstCooldown(
+    tunings: readonly BuildTuning[],
+    pick: (h: ReturnType<typeof makeSim>) => AbilityInstance,
+    setup: (h: ReturnType<typeof makeSim>) => void = () => {},
+  ): number {
+    const h = makeSim({
+      content: createFixtureSpec().build(),
+      runSeed: 0xc001,
+      mode: "classic",
+      creatureId: "aquafin",
+      difficulty: "Normal",
+    });
+    spawnDummy(h.sim, 3, 0);
+    setup(h);
+    h.sim.world.progression.tunings = tunings;
+    const instance = pick(h);
+    for (let t = 0; t < 600; t += 1) {
+      h.step(1, ultimateTape);
+      if (instance.cooldownRemainingTicks > 0) return instance.cooldownRemainingTicks;
+    }
+    throw new Error(`${instance.defId} never fired`);
+  }
+
+  const basic = (h: ReturnType<typeof makeSim>): AbilityInstance =>
+    abilitySlotsFor(h.sim.world)!.active[0]!;
+
+  it("R-22.16: a cooldownMult of 0.5 halves the basic attack's cooldown", () => {
+    const plain = firstCooldown([], basic);
+    const tuned = firstCooldown([tune("swiftshot", "cooldownMult", 0.5)], basic);
+    expect(plain).toBeGreaterThan(4);
+    expect(Math.abs(tuned - plain / 2)).toBeLessThanOrEqual(1);
+  });
+
+  it("R-22.16: a basic attack already at its R-20.4 floor is still shortened by the tuning", () => {
+    const fast = (h: ReturnType<typeof makeSim>): void => {
+      h.sim.world.progression.modifiers.push({
+        id: 1_000_000,
+        sourceKind: "creature",
+        sourceId: "test.fast",
+        stat: "basicAttackSpeedPct",
+        op: "pctAdd",
+        value: 50,
+      } as never);
+    };
+    const plain = firstCooldown([], basic, fast);
+    const tuned = firstCooldown([tune("swiftshot", "cooldownMult", 0.5)], basic, fast);
+    expect(plain).toBe(BASIC_ATTACK_INTERVAL_FLOOR_TICKS);
+    expect(tuned).toBeLessThan(plain);
+    expect(Math.abs(tuned - plain / 2)).toBeLessThanOrEqual(1);
+  });
+
+  it("R-22.16: a cooldownMult of 0.5 halves a cooldown skill's cooldown", () => {
+    const skill = (h: ReturnType<typeof makeSim>): AbilityInstance =>
+      equip(h.sim, [flameNova]).active[0]!;
+    const plain = firstCooldown([], skill);
+    const tuned = firstCooldown([tune("flame_nova", "cooldownMult", 0.5)], skill);
+    expect(plain).toBeGreaterThan(60);
+    expect(Math.abs(tuned - plain / 2)).toBeLessThanOrEqual(1);
+  });
+
+  it("R-22.16: a cooldownMult of 0.5 halves the ultimate's cooldown", () => {
+    const ult = (h: ReturnType<typeof makeSim>): AbilityInstance =>
+      abilitySlotsFor(h.sim.world)!.ultimate!;
+    expect(
+      ult(
+        makeSim({
+          content: createFixtureSpec().build(),
+          runSeed: 1,
+          mode: "classic",
+          creatureId: "aquafin",
+          difficulty: "Normal",
+        }),
+      ).defId,
+    ).toBe(quickeningGale.id);
+    const plain = firstCooldown([], ult);
+    const tuned = firstCooldown([tune(quickeningGale.id, "cooldownMult", 0.5)], ult);
+    expect(plain).toBeGreaterThan(60);
+    expect(Math.abs(tuned - plain / 2)).toBeLessThanOrEqual(1);
   });
 });
 
@@ -174,6 +278,36 @@ describe("R-22.17 the guaranteed offers", () => {
     expect(run.guaranteeSpent).toBe(false);
     for (let i = 0; i < 40 && run.openOffer.length === 0; i += 1) h.step(1);
     expect(run.openOffer.map((c) => c.upgradeDefId)).toContain("up_new_skyfall_volley");
+    expect(run.openOffer[0]?.upgradeDefId).toBe("up_new_skyfall_volley");
+    expect(run.guaranteeSpent).toBe(true);
+  });
+});
+
+describe("R-22.17 a round-end choice before the first XP level-up", () => {
+  it("R-22.17: does not spend the guarantee, and the following XP level-up still carries it", () => {
+    const h = makeSim({
+      content: createFixtureSpec().build(),
+      runSeed: 0xbeef,
+      mode: "classic",
+      creatureId: "aquafin",
+      difficulty: "Normal",
+    });
+    const run = h.sim.world.progression;
+    run.guaranteedOffers = ["up_new_skyfall_volley"];
+    run.pendingLevelCount = 0;
+    h.sim.world.round.pendingRoundChoice = true;
+    for (let i = 0; i < 40 && run.openOffer.length === 0; i += 1) h.step(1);
+    expect(run.openOfferSource).toBe("round");
+    expect(run.openOffer.length).toBeGreaterThan(0);
+    expect(run.openOffer.map((c) => c.upgradeDefId)).not.toContain("up_new_skyfall_volley");
+    expect(run.guaranteeSpent).toBe(false);
+    expect(answerOpenLevelUp(h.sim)).toBe(true);
+    for (let i = 0; i < 40 && run.levelUpState !== "LU_IDLE"; i += 1) h.step(1);
+    expect(run.levelUpState).toBe("LU_IDLE");
+    expect(run.guaranteeSpent).toBe(false);
+    run.pendingLevelCount = 1;
+    for (let i = 0; i < 80 && run.openOffer.length === 0; i += 1) h.step(1);
+    expect(run.openOfferSource).toBe("level");
     expect(run.openOffer[0]?.upgradeDefId).toBe("up_new_skyfall_volley");
     expect(run.guaranteeSpent).toBe(true);
   });

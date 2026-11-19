@@ -1,5 +1,5 @@
 /**
- * Tree store (`08` §16.3). Rules: R-22.2 and R-22.3 (an allocation re-reads the durable
+ * Tree store (`08` §16.3). Rules: R-22.13 and R-22.14 (an allocation re-reads the durable
  * profile, a refusal changes nothing), R-22.4 (reset), R-18.15 (a refusal reason is shown).
  */
 import { describe, expect, it, vi } from "vitest";
@@ -18,7 +18,7 @@ function port(outcome: TreeOutcome, fresh = profile(70)) {
 }
 
 describe("createTreeStore", () => {
-  it("R-22.3: a committed allocation re-reads the durable profile and reports it done", async () => {
+  it("R-22.14: a committed allocation re-reads the durable profile and reports it done", async () => {
     const p = port({ ok: true });
     const store = createTreeStore(p, profile(100), "archer");
     await store.getState().allocate("archer_quickdraw_t1");
@@ -27,7 +27,7 @@ describe("createTreeStore", () => {
     expect(store.getState()).toMatchObject({ done: "allocated", refusal: null, pending: false });
   });
 
-  it("R-22.2: a refusal keeps the profile, names the reason and does not re-read", async () => {
+  it("R-22.13: a refusal keeps the profile, names the reason and does not re-read", async () => {
     const p = port({ ok: false, reason: "NOT_CONNECTED" });
     const store = createTreeStore(p, profile(100), "archer");
     await store.getState().allocate("archer_quickdraw_b9");

@@ -27,11 +27,10 @@ import {
 } from "@/content/gear";
 import { UPGRADE_STAT_KEYS, type ClassId } from "@/content/keys";
 import {
-  directionPoints,
+  clampedRank,
+  guaranteedSignatures,
   isKind,
-  rankOf,
   treeByClass,
-  TREE_GUARANTEE_MAX,
   type BuildTuning,
   type TreeAllocation,
   type TreeEntry,
@@ -122,11 +121,9 @@ export function foldTreeNodes(
   const out = { heartwoods, tunings: [] as BuildTuning[], guaranteedOffers: [] as string[] };
   const tree = treeByClass(classId);
   if (tree === undefined) return out;
-  const invested: { direction: number; points: number; upgradeId: string }[] = [];
   for (const node of tree.nodes) {
     if (isKind(node, "start")) continue;
-    const held = rankOf(allocation, node.id);
-    const rank = Math.min(Math.max(Math.floor(held), 0), node.maxRank);
+    const rank = clampedRank(allocation, node);
     if (rank < 1) continue;
     for (const entry of node.entries ?? []) {
       const times = isKind(node, "passive") ? rank : 1;
@@ -149,13 +146,6 @@ export function foldTreeNodes(
         sums.set(key, { abilityId, field: tuning.field, value: folded });
       }
     }
-    if (node.signatureUpgradeId !== undefined && node.direction !== undefined) {
-      invested.push({
-        direction: tree.directions.indexOf(node.direction),
-        points: directionPoints(tree, allocation, node.direction),
-        upgradeId: node.signatureUpgradeId,
-      });
-    }
     if (node.heartwoodId === undefined) continue;
     const effect = heartwoodById(node.heartwoodId);
     if (effect === undefined) continue;
@@ -166,8 +156,9 @@ export function foldTreeNodes(
   out.tunings = [...sums.values()].sort(
     (a, b) => byCodeUnit(a.abilityId, b.abilityId) || byCodeUnit(a.field, b.field),
   );
-  invested.sort((a, b) => b.points - a.points || a.direction - b.direction);
-  out.guaranteedOffers = invested.slice(0, TREE_GUARANTEE_MAX).map((i) => i.upgradeId);
+  out.guaranteedOffers = guaranteedSignatures(tree, allocation).map(
+    (n) => n.signatureUpgradeId as string,
+  );
   return out;
 }
 

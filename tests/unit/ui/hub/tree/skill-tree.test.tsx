@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   SKILL_TREE_DEFS,
   treeByClass,
+  TREE_GUARANTEE_MAX,
   TREE_KEYSTONE_GATE,
   TREE_POINTS_MAX,
   type SkillTreeDef,
@@ -237,7 +238,7 @@ describe("buildTreeView", () => {
       }),
     );
     expect(v.lanes.map((l) => l.name)).toEqual(["Pyreheart", "Rimeweaver", "Ward"]);
-    expect(v.lanes.map((l) => [l.points, l.invested])).toEqual([
+    expect(v.lanes.map((l) => [l.points, l.guaranteed])).toEqual([
       [4, true],
       [0, false],
       [0, false],
@@ -381,6 +382,35 @@ describe("SkillTreeView", () => {
     expect(textOf(byTest(els, "tree-card-drawback")!)).toBe("−10% Damage");
     expect(textOf(byTest(els, "tree-card-gate")!)).toContain("needs 8 points");
     expect(byTest(expand(SkillTreeView(props())), "tree-card-drawback")).toBeUndefined();
+  });
+
+  it("R-22.17: with three signatures held, only the first TREE_GUARANTEE_MAX directions by points are marked", () => {
+    const v = buildTreeView(
+      input({
+        allocated: {
+          mage_pyreheart_sig: 1,
+          mage_rimeweaver_sig: 1,
+          mage_ward_sig: 1,
+          mage_ward_t1: 2,
+        },
+        spent: 400,
+      }),
+    );
+    expect(v.lanes.map((l) => l.guaranteed)).toEqual([true, false, true]);
+    const chips = expand(SkillTreeView(props({ view: v })));
+    const stars = [0, 1, 2].map((i) => textOf(byTest(chips, `tree-lane-chip-${i}`)!).includes("★"));
+    expect(stars).toEqual([true, false, true]);
+  });
+
+  it("R-22.17: the signature copy says the guarantee holds for up to TREE_GUARANTEE_MAX directions", () => {
+    const view = buildTreeView(input({ selectedId: "mage_pyreheart_sig" }));
+    const els = expand(SkillTreeView(props({ view })));
+    expect(textOf(byTest(els, "tree-card-signature")!)).toContain(
+      `one of up to ${TREE_GUARANTEE_MAX} guaranteed`,
+    );
+    expect(view.card?.description ?? "").toContain(`up to ${TREE_GUARANTEE_MAX} guaranteed`);
+    const zh = buildTreeView(input({ selectedId: "mage_pyreheart_sig" }), "zh-Hant-TW");
+    expect(zh.card?.description ?? "").toContain(`最多 ${TREE_GUARANTEE_MAX} 個`);
   });
 
   it("R-22.17: a signature card says which ability it guarantees", () => {

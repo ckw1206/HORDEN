@@ -13,11 +13,13 @@ import {
   checkAllocate,
   directionLabel,
   directionPoints,
+  guaranteedSignatures,
   isKind,
   pointsHeld,
   rankOf,
   respecRefund,
   statLabel,
+  TREE_GUARANTEE_MAX,
   TREE_KEYSTONE_GATE,
   TREE_POINTS_MAX,
   type SkillTreeDef,
@@ -97,8 +99,11 @@ export interface LaneView {
   /** Points held in the direction and the most it can hold. */
   readonly points: number;
   readonly maxPoints: number;
-  /** The signature skill is held, so the direction's ability is guaranteed (`R-22.17`). */
-  readonly invested: boolean;
+  /**
+   * The direction's signature ability is guaranteed: its signature skill is held and the
+   * direction is among the first `TREE_GUARANTEE_MAX` invested ones in `R-22.17`'s order.
+   */
+  readonly guaranteed: boolean;
 }
 
 export interface Prerequisite {
@@ -242,7 +247,7 @@ function describe(node: TreeNode, strings: TreeStrings): string {
   if (isKind(node, "crossing")) return strings.descCrossing;
   if (isKind(node, "keystone")) return strings.descKeystone;
   return node.signatureUpgradeId !== undefined
-    ? strings.descSignature
+    ? strings.descSignature.replace("{n}", String(TREE_GUARANTEE_MAX))
     : node.tunings !== undefined
       ? strings.descTuning
       : strings.descBundle;
@@ -438,6 +443,7 @@ export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE)
         maxRank: isStart ? 1 : node.maxRank,
       };
     });
+  const guaranteedDirs = guaranteedSignatures(tree, allocated).map((n) => n.direction);
   const lanes = tree.directions.map((directionId, index): LaneView => {
     const members = tree.nodes.filter((n) => n.direction === directionId);
     const label = directionLabel(directionId);
@@ -448,9 +454,7 @@ export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE)
       fantasy: pickLocalized(locale, label.fantasy.en, label.fantasy.zh),
       points: directionPoints(tree, allocated, directionId),
       maxPoints: members.reduce((sum, n) => sum + n.maxRank, 0),
-      invested: members.some(
-        (n) => n.signatureUpgradeId !== undefined && rankOf(allocated, n.id) > 0,
-      ),
+      guaranteed: guaranteedDirs.includes(directionId),
     };
   });
   const selected = tree.nodes.find((node) => node.id === input.selectedId);

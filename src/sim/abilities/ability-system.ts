@@ -286,12 +286,14 @@ function emitAbilityFired(
  */
 function startScaledCooldown(sim: Sim, instance: AbilityInstance, def: AbilityDef): void {
   const run = sim.world.progression;
-  // `R-22.16`: a tree tuning's `cooldownMult` shortens any ability's cadence, on top of the class keys.
+  // `R-22.16`: a tree tuning's `cooldownMult` shortens any ability's cadence after the class
+  // keys and their floor (`R-20.4`), so it is not floored again.
   const tuned = tuningCooldownMult(run.tunings, def.id);
   if (sim.world.playerClass?.basicAttackId === def.id) {
     instance.startCooldown(
-      runBasicAttackIntervalFactor(run) * tuned,
+      runBasicAttackIntervalFactor(run),
       BASIC_ATTACK_INTERVAL_FLOOR_TICKS,
+      tuned,
     );
   } else if (TRIGGER_USES_SKILL_COOLDOWN[def.trigger]) {
     instance.startCooldown(runSkillCooldownFactor(run) * tuned);

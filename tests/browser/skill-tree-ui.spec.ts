@@ -7,7 +7,7 @@ import { openCamp } from "./p2-flow";
 
 /**
  * `@P22-tree-ui` — the redesigned Skill Tree in a real browser (`08` §16.3, `21` §8;
- * R-22.2, R-22.4, R-22.10, R-22.11). For each class, at 1280×720 and a phone viewport: the
+ * R-22.13, R-22.4, R-22.10, R-22.11). For each class, at 1280×720 and a phone viewport: the
  * default view, the view zoomed in with the detail panel open, and the zoomed-out view, saved
  * under `artifacts/skill-tree-ui/`. Then: wheel zoom about the cursor, drag pan, the zoom limits, the keyboard, and
  * allocate → reload → reset through the page's own controls.
@@ -283,7 +283,9 @@ test.describe("@P22-tree-ui Skill Tree screen", () => {
     expect(await scaleOf(page)).toBeLessThan(1);
   });
 
-  test("allocate, reload, reset round-trip through the save (R-22.2, R-22.4)", async ({ page }) => {
+  test("allocate, reload, reset round-trip through the save (R-22.13, R-22.4)", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto("/");
     await expect(page.getByTestId("start-play")).toBeVisible({ timeout: 60_000 });

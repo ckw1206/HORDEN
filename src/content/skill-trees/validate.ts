@@ -26,6 +26,7 @@ import {
   isKind,
   TUNING_FIELD_DELIVERIES,
   type SkillTreeDef,
+  type TreeBranch,
   type TreeNode,
   type TreeNodeKind,
 } from "./types";
@@ -154,6 +155,7 @@ export function validateSkillTrees(
         );
       }
     }
+    validateStructure(tree, byId, add);
     for (const direction of tree.directions) {
       const members = tree.nodes.filter((n) => n.direction === direction);
       const signatures = members.filter((n) => n.signatureUpgradeId !== undefined);
@@ -173,6 +175,108 @@ export function validateSkillTrees(
     }
   }
   return issues;
+}
+
+/** The slots of a direction's non-keystone nodes, as the id suffix and the branch they sit on (`R-22.12`). */
+const DIRECTION_SLOTS: readonly (readonly [string, TreeBranch])[] = [
+  ["t1", "trunk"],
+  ["t2", "trunk"],
+  ["sig", "trunk"],
+  ["a1", "a"],
+  ["a2", "a"],
+  ["a3", "a"],
+  ["b1", "b"],
+  ["b2", "b"],
+  ["b3", "b"],
+];
+
+/** The links `R-22.12` requires inside a direction, by slot; `k` is the keystone. */
+const DIRECTION_LINKS: readonly (readonly [string, string])[] = [
+  ["t1", "t2"],
+  ["t2", "sig"],
+  ["sig", "a1"],
+  ["a1", "a2"],
+  ["a2", "a3"],
+  ["sig", "b1"],
+  ["b1", "b2"],
+  ["b2", "b3"],
+  ["a3", "k"],
+  ["b3", "k"],
+];
+
+/**
+ * The shape the Tree screen's layout reads (`R-22.12`, `R-22.15`, `R-22.17`): every direction
+ * node's id ends in a known slot that matches its branch, the trunk chain from the start, the
+ * two branches leaving `SIG`, the keystone on `A3` and `B3`, the signature on `SIG`, a bundle
+ * skill of one rank, and crossing `i` joining `B2(i)` to `A2(i + 1)` with two stats.
+ */
+function validateStructure(
+  tree: SkillTreeDef,
+  byId: Readonly<Record<string, TreeNode>>,
+  add: (field: string, ruleId: string, message: string) => void,
+): void {
+  const slotNode = (direction: string, slot: string): TreeNode | undefined => {
+    if (slot !== "k") return byId[`${tree.classId}_${direction}_${slot}`];
+    return tree.nodes.find((n) => n.direction === direction && isKind(n, "keystone"));
+  };
+  const linked = (a: TreeNode, b: TreeNode): boolean => a.links.includes(b.id);
+  for (const node of tree.nodes) {
+    const at = `nodes.${node.id}`;
+    if (isKind(node, "skill") && node.entries !== undefined && node.maxRank !== 1)
+      add(`${at}.maxRank`, "R-22.15", `a bundle skill holds one rank, not ${node.maxRank}`);
+    if (node.direction === undefined || isKind(node, "keystone")) continue;
+    const prefix = `${tree.classId}_${node.direction}_`;
+    const slot = DIRECTION_SLOTS.find(([suffix]) => node.id === prefix + suffix);
+    if (slot === undefined)
+      add(`${at}.id`, "R-22.12", `id must be ${prefix}<slot>, slot one of t1 t2 sig a1-a3 b1-b3`);
+    else if (node.branch !== slot[1])
+      add(
+        `${at}.branch`,
+        "R-22.12",
+        `slot ${slot[0]} sits on branch ${slot[1]}, not ${String(node.branch)}`,
+      );
+    if (node.signatureUpgradeId !== undefined && slot?.[0] !== "sig")
+      add(`${at}.signatureUpgradeId`, "R-22.17", "the signature sits on the direction's SIG node");
+  }
+  const start = byId[tree.startNodeId] as TreeNode;
+  tree.directions.forEach((direction, i) => {
+    const field = `directions.${direction}`;
+    for (const [suffix] of DIRECTION_SLOTS)
+      if (slotNode(direction, suffix) === undefined)
+        add(field, "R-22.12", `no ${suffix} node (${tree.classId}_${direction}_${suffix})`);
+    const t1 = slotNode(direction, "t1");
+    if (t1 !== undefined && !linked(start, t1))
+      add(field, "R-22.12", `the start node does not link to ${t1.id}`);
+    for (const [from, to] of DIRECTION_LINKS) {
+      const a = slotNode(direction, from);
+      const b = slotNode(direction, to);
+      if (a !== undefined && b !== undefined && !linked(a, b))
+        add(field, "R-22.12", `${from.toUpperCase()} does not link to ${to.toUpperCase()}`);
+    }
+    const sig = slotNode(direction, "sig");
+    if (sig !== undefined && sig.signatureUpgradeId === undefined)
+      add(field, "R-22.17", "the SIG node carries no signature");
+    const crossing = tree.nodes.filter((n) => isKind(n, "crossing"))[i];
+    if (crossing === undefined) return;
+    const at = `nodes.${crossing.id}`;
+    const b2 = slotNode(direction, "b2");
+    const a2 = slotNode(tree.directions[(i + 1) % tree.directions.length] as string, "a2");
+    const ends = [b2?.id, a2?.id];
+    if (
+      crossing.links.length !== 2 ||
+      !ends.every((id) => id !== undefined && crossing.links.includes(id))
+    )
+      add(
+        `${at}.links`,
+        "R-22.12",
+        `crossing ${i} must link exactly ${String(ends[0])} and ${String(ends[1])}`,
+      );
+    if (crossing.direction !== undefined)
+      add(`${at}.direction`, "R-22.13", "a crossing belongs to no direction");
+    const stats = new Set((crossing.entries ?? []).map((e) => `${e.stat}:${e.element ?? ""}`));
+    if ((crossing.entries ?? []).length !== 2 || stats.size !== 2)
+      add(`${at}.entries`, "R-22.15", "a crossing's bundle is two stats");
+  });
 }
 
 function validatePayload(

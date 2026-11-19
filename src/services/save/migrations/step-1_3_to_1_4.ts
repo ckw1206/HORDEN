@@ -2,14 +2,17 @@
  * `services/save/migrations/step-1_3_to_1_4.ts` — the profile step that moves the D10
  * skill-tree domain to ranks (`12-save.md` §16.2, `R-22.13`). A `1.3` tree holds a list of
  * node ids of the retired 41-node trees; the new trees have other nodes and ranks, so no old
- * id can be carried. Each class's tree is reset as R-22.4 resets it: its `essenceSpent` is
- * added to `currency.essenceBalance` in full and its allocation is cleared to the new shape
- * (node id to rank). §6.3 in force: pure; total over 1.3 (every read guarded); nothing
- * dropped (envelope keys, payload keys and unknown tree keys survive verbatim); rejects where
- * no honest result exists (a `skillTrees` that is not an object, a class entry with an
- * `allocated` that is already a rank map, a balance that is not a number); one version step only.
+ * id can be carried. Each class tree is reset: its `essenceSpent` is added to
+ * `currency.essenceBalance` always in full (`12-save.md` §16.2), whatever R-22.4's refund
+ * percentage, and its allocation is cleared to the new shape (node id to rank). An entry whose
+ * class has no tree is carried over unchanged and refunds nothing, as §16.3's validator keeps it.
+ * §6.3 in force: pure; total over 1.3 (every read guarded); nothing dropped (envelope keys,
+ * payload keys and unknown tree keys survive verbatim); rejects where no honest result exists
+ * (a `skillTrees` that is not an object, a class entry with an `allocated` that is already a
+ * rank map, a balance that is not a number); one version step only.
  */
 
+import { treeByClass } from "@/content/skill-trees";
 import type { SaveEnvelope } from "../types";
 import type { MigrationStep } from "./step-1_0_to_1_1";
 
@@ -62,6 +65,10 @@ export const migrate_1_3_to_1_4: MigrationStep = (
   let refund = 0;
   const byClassOut: Record<string, unknown> = {};
   for (const [classId, entry] of Object.entries(trees["byClass"])) {
+    if (treeByClass(classId) === undefined) {
+      byClassOut[classId] = entry;
+      continue;
+    }
     if (!isRecord(entry)) {
       throw new Error(
         `migrate_1_3_to_1_4: skillTrees.byClass.${classId} is not an object — refusing (12-save.md §6.4)`,

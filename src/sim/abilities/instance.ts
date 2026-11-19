@@ -140,7 +140,9 @@ export class AbilityInstance {
     const at = this.#level - 1;
     const seconds = table[at < 0 ? 0 : at >= table.length ? table.length - 1 : at]!;
     const ticks = secondsToTicks(seconds * this.#cadenceScale);
-    return ticks < this.#cadenceFloorTicks ? this.#cadenceFloorTicks : ticks;
+    const floored = ticks < this.#cadenceFloorTicks ? this.#cadenceFloorTicks : ticks;
+    // `R-22.16`: a tree tuning's `cooldownMult` applies after the floor and is not floored again.
+    return this.#cadenceTuneMult === 1 ? floored : Math.round(floored * this.#cadenceTuneMult);
   }
 
   /** Cadence seconds for levels `1..def.levelMax` (`04` §6.1). */
@@ -153,6 +155,8 @@ export class AbilityInstance {
    */
   #cadenceScale = 1;
   #cadenceFloorTicks = 0;
+  /** `R-22.16` — the tree tunings' `cooldownMult` the last fire applied after the floor; `1` until then. */
+  #cadenceTuneMult = 1;
 
   /**
    * `R-5.17` — ticks until this instance may fire again. `#`-private so nothing
@@ -240,11 +244,12 @@ export class AbilityInstance {
    * `R-5.17`/`R-5.3` — anchor the cooldown at the trigger's cadence, the state a
    * fire leaves behind. The firing path is the caller. `scale` and `floorTicks` are the
    * `R-20.4` factor and floor for this fire; the cadence is rounded to whole ticks after
-   * scaling (`R-1.1`).
+   * scaling (`R-1.1`). `tuneMult` is the `R-22.16` tuning factor, applied after the floor.
    */
-  startCooldown(scale = 1, floorTicks = 0): void {
+  startCooldown(scale = 1, floorTicks = 0, tuneMult = 1): void {
     this.#cadenceScale = scale;
     this.#cadenceFloorTicks = floorTicks;
+    this.#cadenceTuneMult = tuneMult;
     this.#cooldownRemainingTicks = this.cadenceTicks;
   }
 
