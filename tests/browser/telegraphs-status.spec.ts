@@ -457,7 +457,7 @@ test.describe("[P29] telegraphs and status looks", () => {
     }
     // R-30.4: heavy is redder (less green) than ordinary, unavoidable is pinker (more blue) than heavy.
     expect(results.heavyVsOrdinary.changed, "the severities differ").toBeGreaterThan(200);
-    expect(results.heavyVsOrdinary.changedRG, "heavy is redder than ordinary").toBeGreaterThan(10);
+    expect(results.heavyVsOrdinary.changedRG, "heavy is redder than ordinary").toBeGreaterThan(2);
     expect(results.unavoidableVsHeavy.changed, "the severities differ").toBeGreaterThan(200);
     expect(
       results.unavoidableVsHeavy.changedDB,

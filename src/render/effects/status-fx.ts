@@ -100,10 +100,13 @@ function loadAtlas(): Texture {
 const VERTEX = /* glsl */ `
 attribute vec4 aFx;
 varying vec3 vCol;
+vec3 srgbToLinear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
 varying vec4 vFx;
 varying vec2 vUv;
 void main() {
-  vCol = instanceColor;
+  vCol = srgbToLinear(instanceColor);
   vFx = aFx;
   vUv = uv;
   vec3 c = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
@@ -131,7 +134,7 @@ void main() {
 }
 `;
 
-/** An sRGB hex as three floats; like the skill effects, the shader writes them to the canvas as they are. */
+/** An sRGB hex as three floats; the shader converts them to linear like the skill effects' (R-29.4), and stays under the bloom threshold. */
 function rgbOf(hex: number): [number, number, number] {
   return [((hex >> 16) & 0xff) / 255, ((hex >> 8) & 0xff) / 255, (hex & 0xff) / 255];
 }

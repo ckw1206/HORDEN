@@ -156,13 +156,13 @@ void main() {
   float fillA = ${TELEGRAPH_FILL_ALPHA.toFixed(3)} * (filled * (0.7 + 0.3 * lead) + (1.0 - filled) * 0.16);
   float rimA = rim * ${TELEGRAPH_RIM_ALPHA.toFixed(3)} * (1.0 - ${TELEGRAPH_PULSE_DEPTH.toFixed(3)} * (1.0 - pulse));
   float a = max(fillA, rimA);
-  vec3 col = vCol * (1.0 + 0.55 * lead + 0.5 * rim * pulse + 1.2 * flash * rim);
+  vec3 col = vCol * (1.0 + 0.25 * lead + 0.2 * rim * pulse + 0.5 * flash * rim);
   if (burstAge >= 0.0) {
     float k = 1.0 - burstAge;
     float wave = 1.0 - smoothstep(0.0, 0.16, abs(along - burstAge));
     a = max(a, ${TELEGRAPH_FILL_ALPHA.toFixed(3)} + 0.45 * k);
     a = max(a, wave * 0.9 * k);
-    col = vCol * (1.0 + 2.2 * k + 1.5 * wave);
+    col = vCol * (1.0 + 0.3 * k + 0.2 * wave);
     a *= (0.25 + 0.75 * k);
   }
   a *= vFx.z;

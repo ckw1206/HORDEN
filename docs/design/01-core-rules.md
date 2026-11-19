@@ -2124,6 +2124,7 @@ The player's own hits on enemies shake only when critical. Shake is off under `r
 | `GRADE_ASHEN_LUMA_RETAIN_MIN` | 0.85 | share | R-29.9 |
 | `SHADOW_BLEND_EXP` | 2.2 | exponent | R-29.10 |
 | `AMBIENT_LUMA_FLOOR` | 0.4 | linear luminance | R-29.11 |
+
 ## 30. Attack telegraphs and status looks
 
 **Status: built.** Presentation only (`09` §8, §15): nothing here reads sim state beyond the published snapshot and events, draws from a sim stream, or changes the hash. Every effect is pooled and capped, and every per-frame path allocates nothing (`AGENTS.md` §4). Colours are named tokens in `render/world/telegraph-config` and `render/effects/status-looks`, so the lighting and grading can re-balance them in one place.
