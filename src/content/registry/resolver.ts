@@ -95,7 +95,7 @@ export function validateAuthoredContent(): void {
   const abilities = abilityDefsById(ABILITY_DEFS);
   const kitIssues = validateKits(CLASS_DEFS, abilities, classPools(UPGRADE_DEFS, abilities));
   assertValid({ issues: kitIssues, ok: kitIssues.length === 0 });
-  // R-22.12, R-22.14, R-22.5–R-22.7: the class trees.
+  // R-22.12, R-22.14, R-22.15, R-22.5, R-22.7: the class trees.
   const treeIssues = validateSkillTrees(SKILL_TREE_DEFS, HEARTWOOD_IDS);
   assertValid({ issues: treeIssues, ok: treeIssues.length === 0 });
   assertValid(validateCreatureCatalog(CREATURE_SOURCES, resolver));

@@ -2157,7 +2157,7 @@ Each failure names the file, the field and the rule:
 - R-15.8's cap on every class value; `startingAbilityId === basicAttackId`;
 - R-21.1's pool minimum per class; every `NewAbility` record carries `classIds`;
 - R-21.11's records match their table (the R-19.7 pattern: a test compares record to rule);
-- R-22.1 and R-22.6 on every tree; every `heartwoodId` is registered;
+- R-22.12 and R-22.15 on every tree; every `heartwoodId` is registered;
 - `20` §2's base-item coverage and `20` §4's affix minimum per slot; every affix stat is in R-22.5's
   table.
 

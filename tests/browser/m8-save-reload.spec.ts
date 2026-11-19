@@ -2,6 +2,11 @@ import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  AUDIO_DEFAULT_MASTER,
+  AUDIO_DEFAULT_MUSIC,
+  AUDIO_DEFAULT_SFX,
+} from "@/core/contracts/audio";
 import { collectErrors, assertNoErrors, type PageDiagnostics } from "./m0-canvas.assert";
 import { decodePngStats, type PngStats } from "./png-decode";
 
@@ -468,9 +473,9 @@ const F1_FRESH_SETTINGS: Readonly<Record<string, unknown>> = {
   reduceMotion: false,
   locale: "en-US",
   highContrastHud: false,
-  masterVolume: 0.8,
-  musicVolume: 0.6,
-  sfxVolume: 0.8,
+  masterVolume: AUDIO_DEFAULT_MASTER,
+  musicVolume: AUDIO_DEFAULT_MUSIC,
+  sfxVolume: AUDIO_DEFAULT_SFX,
   audioMuted: false,
 };
 /** What `saved()` must read back for the profile on every read of the pre-run
