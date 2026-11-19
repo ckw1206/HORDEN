@@ -9,11 +9,14 @@
 /** `PRES_TOON_BANDS`: discrete light bands in the ramp. */
 export const PRES_TOON_BANDS = 3;
 
-/** The ramp's texel values, one per band, dark to light (`09` §10.10 `PRES_TOON_BANDS` row). */
-export const PRES_TOON_RAMP: readonly number[] = [0.55, 0.8, 1.0];
+/**
+ * `R-29.5` `TOON_RAMP_SHADOW`, `TOON_RAMP_MID`, `TOON_RAMP_LIT`: the ramp's texel values, one per
+ * band, dark to light (`09` §10.10 `PRES_TOON_BANDS` row).
+ */
+export const PRES_TOON_RAMP: readonly number[] = [0.3, 0.65, 1.0];
 
-/** `PRES_RIM_STRENGTH`: the rim term's weight. */
-export const PRES_RIM_STRENGTH = 0.25;
+/** `R-29.5` `RIM_STRENGTH` (`PRES_RIM_STRENGTH`): the rim term's weight. */
+export const PRES_RIM_STRENGTH = 0.35;
 
 /** `PRES_OUTLINE_WIDTH_M`: the unit outline width, metres. */
 export const PRES_OUTLINE_WIDTH_M = 0.035;

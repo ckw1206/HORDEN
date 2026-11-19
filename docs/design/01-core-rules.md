@@ -2068,6 +2068,61 @@ The player's own hits on enemies shake only when critical. Shake is off under `r
 | `HIT_PAUSE_BOSS_DEFEAT_S` | 0.08 | s | R-28.8 |
 | `HIT_PAUSE_COOLDOWN_S` | 0.4 | s | R-28.8 |
 
+## 29. Output pipeline and lighting grade
+
+**Status: built.** Presentation only (`09` §10.9, §10.9b): nothing here reads sim state, draws from a sim stream or changes the hash. The picture is tone mapped in every run; the post chain adds glow and a vignette on the High plan (`13` §9.2). `D-533` records the choices and sources.
+
+**R-29.1 — Pipeline order.** With post on, a frame is: the scene into a multisampled half-float target of `POST_MSAA_SAMPLES` samples (copied into the composer's own half-float buffer once resolved), then bloom (R-29.2), then one output pass that applies the vignette (R-29.3), then the renderer's tone mapping (`NeutralToneMapping`, exposure R-29.6) and the sRGB transfer, onto the canvas. Everything before the output pass is linear HDR; a value above 1 is legal and is what drives the bloom. The damage numbers (R-24) and nothing else are drawn after the output pass, straight onto the canvas, so they are neither tone mapped, bloomed nor vignetted. With post off the scene draws straight to the canvas with the same tone mapping and sRGB output, numbers included in the same pass. The pass chain allocates nothing per frame and frees every target on dispose; a resize resizes every target.
+
+**R-29.2 — Bloom.** Thresholded, at half resolution (the bloom pass's own bright-pass target), added to the HDR frame before tone mapping. A pixel whose brightest channel is under `BLOOM_THRESHOLD` adds nothing (a saturated fire or lightning colour clips on one channel long before its luminance is high), so the toon-lit world (whose lit values stay under it, R-29.5) does not glow; effects, emissive slots and loot beams (R-29.4) do. Strength `BLOOM_STRENGTH`, radius `BLOOM_RADIUS`.
+
+**R-29.3 — Vignette.** The output pass multiplies the linear colour by `1 − VIGNETTE_STRENGTH × smoothstep(VIGNETTE_INNER, 1, d)`, `d` being the distance from the screen centre as a share of the half-diagonal.
+
+**R-29.4 — HDR effects.** The skill-effect shader (`22` §4) converts its instance colour from sRGB to linear; its opacity and blend are unchanged. The effect's bodies (a ring, a crescent, a flame's body, a ribbon, a solid part, a glow's halo) are not scaled: they keep the colour they had on the LDR path and stay under `BLOOM_THRESHOLD`. Only the hot cores pass 1: the centre of a glow, a ribbon's centre line and a flame's core, which is `FX_CORE_GAIN` × its colour, and a flame's core is mixed `FX_CORE_WHITE` of the way to white (a small hot core, not a pale body). So bloom comes from cores and sparks, never from a ground ring or decal as a whole, and the hue of an effect survives tone mapping. A material's `glow` slot (`09` §10.13) adds `glow × its colour` as emissive light, and an emissive slot of a loaded character model (`23` §8) adds its emissive colour scaled by `EMISSIVE_GAIN`. Loot beams, rings and sparkles are additive at their own opacity, so they are scaled by `LOOT_LIGHT_GAIN` to pass 1 after it. The hit flash keeps its own gain (`09` §10.10).
+
+**R-29.5 — Lighting grade.** The key light has intensity `KEY_INTENSITY`, the hemisphere light `HEMISPHERE_INTENSITY` with the sky colour `AMBIENT_SKY_HEX` (a cooler ambient than the horizon token) over `grass_dark`. The toon ramp's three texels are `TOON_RAMP_SHADOW`, `TOON_RAMP_MID` and `TOON_RAMP_LIT`; the rim term has strength `RIM_STRENGTH`. The fully lit value of a mid-tone albedo stays under `BLOOM_THRESHOLD`.
+
+**R-29.6 — Map look.** A map's `worldLighting` is read in full: `sunDir` points the key light (the light travels along it), `fogNearM` and `fogFarM` set the fog range, `exposure` sets the renderer's tone-mapping exposure. A map without `worldLighting` (Verdant Wilds) uses `KEY_DIR_DEFAULT`, the fog range `FOG_NEAR_FRAC` and `FOG_FAR_FRAC` of the render distance (`13` §7.5) and exposure `EXPOSURE_DEFAULT`. Changing region onto another map applies its look at once. A map's ambient colour is lifted (hue kept) until its linear luminance reaches `AMBIENT_LUMA_FLOOR` (R-29.11).
+
+**R-29.7 — Quality switch.** Post is on when the context is WebGL2 and not software-rendered (the High plan, `13` §9.2) and off otherwise (the Low plan). The query `?post=on` or `?post=off` overrides the choice (a test and capture aid, never a settings screen). With post off the main canvas keeps its own multisampling (as before, off on a software rasteriser); with post on the target carries it and the canvas has none.
+
+**R-29.8 — Damage-number atlas.** Cells are `NUMBER_ATLAS_CELL_PX` square, drawn in the HUD's Silkscreen Bold, with the R-24.2 outlines scaled by the cell size over 64 px. The atlas is drawn once at mount and once more when the font has loaded; a failed load leaves the fallback face.
+
+**R-29.9 — Effect legibility.** A staged effect (a fire, a frost and a lightning effect, a loot beam) drawn through the post chain keeps what it looked like on the pre-change renderer, measured on the pixels the effect made clearly brighter: the mean hue stays within `FX_HUE_SHIFT_MAX_DEG` of the pre-change value, the mean saturation keeps `FX_SAT_RETAIN_MIN` of it, and no more than `FX_WHITE_MAX_FRAC` of those pixels are near white (every channel at or above 215 of 255). The player standing inside the effect keeps `FX_PLAYER_CONTRAST_RETAIN_MIN` of the luma standard deviation of its own region. Ashen Highlands keeps `GRADE_ASHEN_LUMA_RETAIN_MIN` of its pre-change mean frame luma. The browser spec `@P29-glow` holds these, with the pre-change numbers it compares against written beside them.
+
+**R-29.10 — Shadow blend.** With the post chain on, a blob shadow (R-28.1) blends in linear light, where the same alpha reads lighter than in the sRGB framebuffer; its alpha is re-weighted to `1 − (1 − a)^SHADOW_BLEND_EXP`, so the disc reads as dark as before. With post off nothing changes.
+
+**R-29.11 — Ambient floor.** A map's `ambientColorHex` is scaled up, hue kept, until its linear luminance (0.2126 R + 0.7152 G + 0.0722 B) is `AMBIENT_LUMA_FLOOR`, when it is below it. The grade (R-29.5) lowered the hemisphere intensity, and a dark rust ambient (Ashen Highlands) would otherwise lose the readability it had.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `POST_MSAA_SAMPLES` | 4 | samples | R-29.1 |
+| `BLOOM_THRESHOLD` | 1.5 | brightest channel, linear | R-29.2 |
+| `BLOOM_STRENGTH` | 0.25 | × | R-29.2 |
+| `BLOOM_RADIUS` | 0.0 | factor | R-29.2 |
+| `VIGNETTE_STRENGTH` | 0.3 | fraction at the corner | R-29.3 |
+| `VIGNETTE_INNER` | 0.5 | share of half-diagonal | R-29.3 |
+| `FX_CORE_GAIN` | 2.0 | × | R-29.4 |
+| `FX_CORE_WHITE` | 0.2 | share toward white | R-29.4 |
+| `EMISSIVE_GAIN` | 2.0 | × | R-29.4 |
+| `LOOT_LIGHT_GAIN` | 3.0 | × | R-29.4 |
+| `KEY_INTENSITY` | 2.4 | light units | R-29.5 |
+| `HEMISPHERE_INTENSITY` | 1.0 | light units | R-29.5 |
+| `AMBIENT_SKY_HEX` | `#a9c2ee` | colour | R-29.5 |
+| `TOON_RAMP_SHADOW` / `_MID` / `_LIT` | 0.3 / 0.65 / 1.0 | × | R-29.5 |
+| `RIM_STRENGTH` | 0.35 | × | R-29.5 |
+| `KEY_DIR_DEFAULT` | (−30, −60, −20) | direction | R-29.6 |
+| `FOG_NEAR_FRAC` / `FOG_FAR_FRAC` | 0.6 / 1.05 | × render distance | R-29.6 |
+| `EXPOSURE_DEFAULT` | 1.0 | × | R-29.6 |
+| `NUMBER_ATLAS_CELL_PX` | 128 | px | R-29.8 |
+| `FX_HUE_SHIFT_MAX_DEG` | 25 | deg | R-29.9 |
+| `FX_SAT_RETAIN_MIN` | 0.8 | share | R-29.9 |
+| `FX_WHITE_MAX_FRAC` | 0.05 | share (0.15 for a loot beam, which was 13.5 % before the change) | R-29.9 |
+| `FX_PLAYER_CONTRAST_RETAIN_MIN` | 0.6 | share | R-29.9 |
+| `GRADE_ASHEN_LUMA_RETAIN_MIN` | 0.85 | share | R-29.9 |
+| `SHADOW_BLEND_EXP` | 2.2 | exponent | R-29.10 |
+| `AMBIENT_LUMA_FLOOR` | 0.4 | linear luminance | R-29.11 |
+
 ## Deferred (needs a decision)
 
 Each item below is deliberately not fixed by this document; the rule text above uses the `[DEFAULT]` minimal default noted in the item.

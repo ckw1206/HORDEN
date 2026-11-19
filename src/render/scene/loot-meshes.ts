@@ -6,6 +6,7 @@
  */
 
 import {
+  Color,
   AdditiveBlending,
   CylinderGeometry,
   DoubleSide,
@@ -18,6 +19,7 @@ import {
   type BufferGeometry,
   type Group,
 } from "three";
+import { LOOT_LIGHT_GAIN } from "./scene-config";
 import { COLOR_FLOATS, MATRIX_FLOATS, type InstancePool } from "./instance-pool";
 import { LOOT_BEAM_RADIUS_M, LOOT_RING_RADIUS_M, type LootActors } from "./loot-actors";
 
@@ -40,6 +42,8 @@ export interface LootMeshes {
 
 function additiveMaterial(opacity: number): MeshBasicMaterial {
   return new MeshBasicMaterial({
+    // R-29.4: above 1, so a beam, ring or sparkle blooms.
+    color: new Color(LOOT_LIGHT_GAIN, LOOT_LIGHT_GAIN, LOOT_LIGHT_GAIN),
     transparent: true,
     opacity,
     blending: AdditiveBlending,

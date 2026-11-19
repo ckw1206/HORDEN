@@ -179,7 +179,7 @@ export const GROUND_CONFIG = {
   edgeBandM: 4,
 } as const;
 
-/** Fog start and end as fractions of {@link RENDER_DISTANCE_M}: distant rows fade into the horizon colour. */
+/** `R-29.6` `FOG_NEAR_FRAC` and `FOG_FAR_FRAC`: Verdant Wilds' fog range as fractions of {@link RENDER_DISTANCE_M}. */
 export const FOG_CONFIG = { nearFraction: 0.6, farFraction: 1.05 } as const;
 
 /**
@@ -189,14 +189,36 @@ export const FOG_CONFIG = { nearFraction: 0.6, farFraction: 1.05 } as const;
 export const SKY_CONFIG = { radiusM: 350, segments: 24, rings: 8 } as const;
 
 /**
- * Presentation choices (no rule IDs) for the lights (`09` §10.9). Toon lighting divides by
- * pi in three.js, so the intensities sit near pi for a lit band to reach the vertex colour.
+ * `R-29.5`, `R-29.6`: the lights (`09` §10.9). Toon lighting divides by pi in three.js, so a fully
+ * lit mid-tone albedo lands just under `BLOOM_THRESHOLD`. `keyDirDefault` is the direction the key
+ * light travels on a map with no `worldLighting` (`KEY_DIR_DEFAULT`); `exposureDefault` is
+ * `EXPOSURE_DEFAULT`; `keyDistanceM` is a presentation choice: how far the light sits from the origin.
  */
 export const LIGHT_CONFIG = {
-  keyIntensity: 2.2,
-  hemisphereIntensity: 1.7,
-  keyPosition: [30, 60, 20],
+  keyIntensity: 2.4,
+  hemisphereIntensity: 1.0,
+  hemisphereSkyHex: 0xa9c2ee,
+  keyDirDefault: [-30, -60, -20],
+  keyDistanceM: 70,
+  exposureDefault: 1.0,
+  /** `R-29.11` `AMBIENT_LUMA_FLOOR`: the least linear luminance of a map's ambient colour. */
+  ambientLumaFloor: 0.4,
 } as const;
+
+/** `R-29.2`: the thresholded half-resolution bloom. */
+export const BLOOM_THRESHOLD = 1.5;
+/** `R-29.2`. */
+export const BLOOM_STRENGTH = 0.25;
+/** `R-29.2`. */
+export const BLOOM_RADIUS = 0.0;
+/** `R-29.3`: the vignette's darkening at the corner. */
+export const VIGNETTE_STRENGTH = 0.3;
+/** `R-29.3`: where the vignette starts, as a share of the half-diagonal. */
+export const VIGNETTE_INNER = 0.5;
+/** `R-29.1`: samples of the post chain's multisampled half-float target. */
+export const POST_MSAA_SAMPLES = 4;
+/** `R-29.4`: gain of loot beams and rings. */
+export const LOOT_LIGHT_GAIN = 3.0;
 
 /**
  * Presentation choices (no rule IDs) for the scattered decoration: how many of each prop
@@ -234,6 +256,9 @@ export const SHADOW_FADE_HEIGHT_M = 2.4;
 export const SHADOW_HEIGHT_SHRINK = 0.35;
 /** `R-28.1` `SHADOW_INSTANCES_MAX`: the most shadow discs drawn. */
 export const SHADOW_INSTANCES_MAX = ENEMY_INSTANCE_CAPACITY + PLAYER_INSTANCE_CAPACITY;
+
+/** `R-29.10` `SHADOW_BLEND_EXP`: the exponent that keeps a blob shadow as dark in linear light as it was in sRGB. */
+export const SHADOW_BLEND_EXP = 2.2;
 
 /** `R-28.2` `DEATH_GHOST_POOL_MAX`: live death ghosts, the oldest dropped past it. */
 export const DEATH_GHOST_POOL_MAX = 48;

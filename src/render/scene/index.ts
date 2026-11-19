@@ -12,6 +12,7 @@ export type {
   ImpactInfo,
   ImpactKind,
   ImpactStats,
+  PostStats,
   RunRenderer,
   SkillCastInfo,
 } from "./run-renderer";
@@ -22,11 +23,21 @@ export type { DeathGhosts } from "./death-ghosts";
 export { footprintRadiusM } from "./visuals";
 export { createRunRenderer } from "./create-run-renderer";
 export { CHARACTER_FILES, CHARACTER_FILE_OF_MODEL_ID } from "./character-actors";
+export { createPostChain, patchBrightPass, patchOutputShader, selectPostPlan } from "./post";
+export type { PostChain } from "./post";
 export { BOSS_FILES } from "./boss-actors";
 export { createCharacterPreview } from "./character-preview";
 export type { CharacterPreview } from "./character-preview";
 export {
   ARENA_HALF_EXTENT_M,
+  BLOOM_RADIUS,
+  BLOOM_STRENGTH,
+  BLOOM_THRESHOLD,
+  LOOT_LIGHT_GAIN,
+  POST_MSAA_SAMPLES,
+  SHADOW_BLEND_EXP,
+  VIGNETTE_INNER,
+  VIGNETTE_STRENGTH,
   CAMERA_CONFIG,
   DEATH_GHOST_POOL_MAX,
   DEATH_GHOST_S,
@@ -89,10 +100,13 @@ export {
   createGradientMap,
   createOutlineMaterial,
   createToonMaterial,
+  liftAmbient,
   patchRimShader,
   tokenColor,
 } from "./toon";
-export { isSoftwareRendered, isSoftwareRendererName } from "./gpu-probe";
+export { isSoftwareRendered, isSoftwareRendererName, probeGpu } from "./gpu-probe";
+export { createGpuTimer } from "./gpu-timer";
+export type { GpuTimer } from "./gpu-timer";
 export { createSky } from "./sky";
 export type { SkyDome } from "./sky";
 export { buildGroundGeometry, createGround, groundColorAt, patchNoise } from "./ground";

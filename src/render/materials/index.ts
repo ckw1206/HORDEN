@@ -10,5 +10,5 @@ export {
   samplePattern,
 } from "./textures";
 export type { DetailPattern } from "./textures";
-export { createMaterialLibrary, patchDetailShader } from "./library";
+export { EMISSIVE_GAIN, createMaterialLibrary, patchDetailShader } from "./library";
 export type { MaterialLibrary } from "./library";

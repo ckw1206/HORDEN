@@ -72,3 +72,11 @@ export const PHASE_CAST = 0;
 export const PHASE_TRAVEL = 1;
 export const PHASE_IMPACT = 2;
 export const PHASE_LINGER = 3;
+
+/**
+ * `R-29.4` `FX_CORE_GAIN`: how far an effect's hot core exceeds 1 (the glow's centre, the flame's
+ * hot core, a ribbon's centre line). The bodies of an effect are not scaled.
+ */
+export const FX_CORE_GAIN = 2.0;
+/** `R-29.4` `FX_CORE_WHITE`: how far a flame's hot core is mixed toward white (a small hot core, not a pale body). */
+export const FX_CORE_WHITE = 0.2;

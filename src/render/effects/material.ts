@@ -15,6 +15,7 @@ import {
   ShaderMaterial,
   type Texture,
 } from "three";
+import { FX_CORE_GAIN, FX_CORE_WHITE } from "./constants";
 import { CRESCENT_HALF_SWEEP, CRESCENT_INNER, RING_INNER } from "./geometry";
 import type { VfxPrim } from "./shapes";
 
@@ -74,8 +75,13 @@ varying float vTone;
 varying vec3 vViewPos;
 varying vec3 vN;
 
+// The instance colour is an sRGB token; the frame is linear HDR (R-29.1, R-29.4).
+vec3 srgbToLinear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+
 void main() {
-  vCol = instanceColor;
+  vCol = srgbToLinear(instanceColor);
   vFx = aFx;
   vUv = uv;
   vTone = aTone;
@@ -134,6 +140,7 @@ varying float vTone;
 varying vec3 vViewPos;
 varying vec3 vN;
 uniform sampler2D uAtlas;
+uniform float uCore;
 
 const float PI = 3.14159265;
 
@@ -144,7 +151,9 @@ void main() {
   float d = length(vUv - 0.5) * 2.0;
   float g = pow(clamp(1.0 - d, 0.0, 1.0), 1.8);
   float k = g * a * (1.0 + vFx.w * 0.25 * sin(vFx.y * 41.0 + vFx.z));
-  outc = vec4(vCol * k * 1.15, k * 0.45);
+  // R-29.4: only the centre of the glow passes 1.
+  float hotCore = pow(clamp(1.0 - d, 0.0, 1.0), 4.0);
+  outc = vec4(vCol * k * 1.15 * (1.0 + (uCore - 1.0) * hotCore), k * 0.45);
 #elif MODE == 6
   float cell = floor(vFx.w + 0.5);
   vec2 origin = vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0));
@@ -162,7 +171,7 @@ void main() {
     float flick = 1.0;
   #endif
   float k = edge * along * a * flick;
-  outc = vec4(vCol * (1.0 + 0.5 * pow(edge, 3.0)) * k, k * 0.9);
+  outc = vec4(vCol * (1.0 + 0.5 * uCore * pow(edge, 3.0)) * k, k * 0.9);
 #elif MODE == 3
   #ifdef COMET
     float tip = 1.0 - vUv.y;
@@ -171,8 +180,10 @@ void main() {
   #endif
   float ndv = clamp(abs(vN.z), 0.0, 1.0);
   float core = pow(ndv, 1.5) * (1.0 - 0.6 * tip);
-  vec3 hot = mix(vCol, vec3(1.0), 0.5);
+  vec3 hot = mix(vCol, vec3(1.0), ${FX_CORE_WHITE.toFixed(2)});
   vec3 col = mix(vCol * 0.92, hot, core);
+  // R-29.4: only the very centre of the flame passes 1.
+  col *= 1.0 + (uCore - 1.0) * pow(core, 6.0);
   float flick = 1.0 - vFx.w * 0.18 * (0.5 + 0.5 * sin(vFx.y * 30.0 + vFx.z + tip * 6.0));
   float al = a * flick * (1.0 - smoothstep(0.5, 1.0, tip) * 0.75) * (0.5 + 0.5 * ndv);
   outc = vec4(col * al * 1.15, al * 0.92);
@@ -212,21 +223,29 @@ void main() {
   outc = vec4(col * a, a);
 #endif
   gl_FragColor = outc;
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }
 `;
 
-/** The material of a primitive. Opaque to the depth buffer, premultiplied over the scene. */
+/**
+ * The material of a primitive. Opaque to the depth buffer, premultiplied over the scene. It
+ * writes linear HDR (`R-29.4`): rendered to the post chain's target it is tone mapped by the
+ * output pass, and drawn straight to the canvas the includes tone map and encode it (`R-29.1`).
+ */
 export function materialFor(prim: VfxPrim, atlas: Texture): ShaderMaterial {
   const fam = FAMILY[prim];
   return new ShaderMaterial({
     defines: { MODE: String(fam.mode), ...fam.defines },
-    uniforms: { uAtlas: { value: atlas } },
+    uniforms: {
+      uAtlas: { value: atlas },
+      uCore: { value: FX_CORE_GAIN },
+    },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
-    toneMapped: false,
     blending: CustomBlending,
     blendEquation: AddEquation,
     blendSrc: OneFactor,

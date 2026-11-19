@@ -95,6 +95,18 @@ export interface ImpactStats {
   heldFrames: number;
 }
 
+/** The output pipeline's state (`R-29.1`, `R-29.7`), for tests, the capture tools and the perf notes. */
+export interface PostStats {
+  /** The post chain draws the frame (bloom, vignette, tone mapping); off draws straight to the canvas. */
+  readonly active: boolean;
+  /** Samples of the HDR target (0 with post off). */
+  readonly msaaSamples: number;
+  /** GPU milliseconds of the last timed frame; `-1` when no timer is running (`?gputime=1` on a GPU with the query extension). */
+  gpuMs: number;
+  /** Timed frames collected. */
+  gpuFrames: number;
+}
+
 export interface RunRenderer {
   /** The canvas the renderer appended to its host. */
   readonly canvas: HTMLCanvasElement;
@@ -129,6 +141,8 @@ export interface RunRenderer {
    * (`R-28`). Render only; an event about a handle that is not drawn is ignored.
    */
   impact?(info: ImpactInfo): void;
+  /** The output pipeline's state (`R-29`). */
+  readonly post?: Readonly<PostStats>;
   /** The grounding and impact counters, for tests and the debug overlay. */
   readonly stats?: Readonly<ImpactStats>;
   /**

@@ -49,8 +49,11 @@ const DETAIL_FRAGMENT = `#include <color_fragment>
 	}
 	#endif`;
 
+/** `R-29.4` `EMISSIVE_GAIN`: how far a glow or emissive slot's light is scaled, so it can pass 1 and bloom. */
+export const EMISSIVE_GAIN = 2.0;
+
 const GLOW_FRAGMENT = `#include <emissivemap_fragment>
-	totalEmissiveRadiance += diffuseColor.rgb * uDetailGlow;`;
+	totalEmissiveRadiance += diffuseColor.rgb * uDetailGlow * ${EMISSIVE_GAIN.toFixed(1)};`;
 
 /**
  * Patch a toon shader with `def`'s detail projection and glow. Exported so a headless test

@@ -31,8 +31,12 @@ import {
 /** Atlas grid: `ATLAS_COLS` cells across, one row per outline weight. */
 const COLS = ATLAS_COLS;
 const ROWS = 2;
-/** Presentation choice (no rule ID): atlas cell size, pixels. */
-const CELL_PX = 64;
+/** `R-29.8` `NUMBER_ATLAS_CELL_PX`: atlas cell size, pixels. */
+const CELL_PX = 128;
+/** The cell size the R-24.2 outline widths are written for, pixels. */
+const OUTLINE_BASE_CELL_PX = 64;
+/** The HUD's face (`R-29.8`); `sans-serif` draws until it has loaded. */
+const FONT_FAMILY = '"Silkscreen", sans-serif';
 
 /** The mounted number mesh. */
 export interface NumberMesh {
@@ -42,13 +46,12 @@ export interface NumberMesh {
   dispose(): void;
 }
 
-function drawAtlas(doc: Document): HTMLCanvasElement {
-  const canvas = doc.createElement("canvas");
-  canvas.width = COLS * CELL_PX;
-  canvas.height = ROWS * CELL_PX;
+/** Draw the glyph cells into `canvas` (sized once); called again when the face has loaded. */
+function drawAtlas(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext("2d");
   if (ctx === null) throw new Error("render/feedback: no 2D context for the number atlas.");
-  ctx.font = `900 ${Math.round(CELL_PX * 0.78)}px sans-serif`;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.font = `700 ${Math.round(CELL_PX * 0.7)}px ${FONT_FAMILY}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -56,7 +59,7 @@ function drawAtlas(doc: Document): HTMLCanvasElement {
   ctx.fillStyle = "white";
   for (let row = 0; row < ROWS; row += 1) {
     const outline = DMG_NUM_OUTLINE_PX + row * DMG_NUM_CRIT_OUTLINE_PX;
-    ctx.lineWidth = outline * 2;
+    ctx.lineWidth = outline * 2 * (CELL_PX / OUTLINE_BASE_CELL_PX);
     for (let c = 0; c < GLYPHS.length; c += 1) {
       const cx = c * CELL_PX + CELL_PX / 2;
       const cy = row * CELL_PX + CELL_PX / 2;
@@ -64,7 +67,6 @@ function drawAtlas(doc: Document): HTMLCanvasElement {
       ctx.fillText(GLYPHS[c]!, cx, cy);
     }
   }
-  return canvas;
 }
 
 const VERTEX = /* glsl */ `
@@ -124,7 +126,11 @@ export function createNumberMesh(doc: Document, capacity: number): NumberMesh {
   geometry.setAttribute("iColor", aColor);
   geometry.instanceCount = 0;
 
-  const texture = new CanvasTexture(drawAtlas(doc));
+  const atlas = doc.createElement("canvas");
+  atlas.width = COLS * CELL_PX;
+  atlas.height = ROWS * CELL_PX;
+  drawAtlas(atlas);
+  const texture = new CanvasTexture(atlas);
   texture.minFilter = LinearFilter;
   texture.generateMipmaps = false;
   const material = new ShaderMaterial({
@@ -135,6 +141,16 @@ export function createNumberMesh(doc: Document, capacity: number): NumberMesh {
     depthTest: false,
     depthWrite: false,
   });
+  // R-29.8: the HUD's face may not be loaded yet; draw the atlas again once it is.
+  let disposed = false;
+  void doc.fonts
+    ?.load(`700 ${CELL_PX}px "Silkscreen"`)
+    .then(() => {
+      if (disposed) return;
+      drawAtlas(atlas);
+      texture.needsUpdate = true;
+    })
+    .catch(() => {});
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 10;
@@ -168,6 +184,7 @@ export function createNumberMesh(doc: Document, capacity: number): NumberMesh {
       }
     },
     dispose(): void {
+      disposed = true;
       base.dispose();
       geometry.dispose();
       material.dispose();

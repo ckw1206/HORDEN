@@ -20,10 +20,19 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from "three";
+import { SHADOW_BLEND_EXP } from "./scene-config";
 import { COLOR_FLOATS, MATRIX_FLOATS, type InstancePool } from "./instance-pool";
 
 /** Edge of the radial alpha texture, texels. */
 const TEXTURE_PX = 64;
+
+/**
+ * `R-29.10`: a disc blended in linear light (the post chain's target) reads lighter than the same
+ * alpha blended in the sRGB framebuffer, because black over a mid grey loses less of its
+ * brightness once encoded. The exponent re-weights the alpha so the disc reads as dark as before:
+ * `1 - (1 - a)^SHADOW_BLEND_EXP`.
+ */
+const LINEAR_BLEND_FRAGMENT = `\n\tdiffuseColor.a = 1.0 - pow( 1.0 - diffuseColor.a, ${SHADOW_BLEND_EXP.toFixed(1)} );`;
 
 /** The shadow mesh and what it owns. */
 export interface ShadowMesh {
@@ -55,7 +64,7 @@ function createDiscTexture(): DataTexture {
 }
 
 /** Build the mesh over `pool`'s matrices and colours. */
-export function createShadowMesh(pool: InstancePool): ShadowMesh {
+export function createShadowMesh(pool: InstancePool, linearBlend: boolean): ShadowMesh {
   const geometry = new PlaneGeometry(2, 2);
   geometry.rotateX(-Math.PI / 2);
   const texture = createDiscTexture();
@@ -71,10 +80,11 @@ export function createShadowMesh(pool: InstancePool): ShadowMesh {
   material.onBeforeCompile = (shader): void => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <color_fragment>",
-      "#include <color_fragment>\n\tdiffuseColor.a *= vColor.r;\n\tdiffuseColor.rgb = vec3( 0.0 );",
+      `#include <color_fragment>\n\tdiffuseColor.a *= vColor.r;\n\tdiffuseColor.rgb = vec3( 0.0 );${linearBlend ? LINEAR_BLEND_FRAGMENT : ""}`,
     );
   };
-  material.customProgramCacheKey = (): string => "horden-blob-shadow";
+  material.customProgramCacheKey = (): string =>
+    linearBlend ? "horden-blob-shadow-linear" : "horden-blob-shadow";
   const mesh = new InstancedMesh(geometry, material, pool.capacity);
   mesh.instanceMatrix = new InstancedBufferAttribute(pool.matrices, MATRIX_FLOATS);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);

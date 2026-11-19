@@ -14,6 +14,7 @@ export interface Fake2dContext {
   /** Glyphs drawn with `fillText`, in call order. */
   readonly filled: string[];
   fillRect(): void;
+  clearRect(): void;
   strokeText(): void;
   fillText(text: string): void;
 }
@@ -30,6 +31,7 @@ export function fake2dContext(): Fake2dContext {
     fillStyle: "",
     filled,
     fillRect: () => undefined,
+    clearRect: () => undefined,
     strokeText: () => undefined,
     fillText: (text: string) => {
       filled.push(text);

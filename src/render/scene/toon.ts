@@ -21,6 +21,8 @@ import {
   UnsignedByteType,
   type WebGLProgramParametersWithUniforms,
 } from "three";
+import { EMISSIVE_GAIN } from "@/render/materials";
+import { LIGHT_CONFIG } from "./scene-config";
 import {
   PALETTE_LINEAR,
   PRES_RIM_STRENGTH,
@@ -33,6 +35,18 @@ import {
 export function tokenColor(token: PaletteToken): Color {
   const [r, g, b] = PALETTE_LINEAR[token];
   return new Color(r, g, b);
+}
+
+/**
+ * `R-29.11`: a map's ambient colour, scaled up (hue kept) until its linear luminance reaches
+ * `AMBIENT_LUMA_FLOOR`, so a dark map such as Ashen Highlands is as readable as Verdant Wilds.
+ */
+export function liftAmbient(color: Color): Color {
+  const luma = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+  if (luma > 0 && luma < LIGHT_CONFIG.ambientLumaFloor) {
+    color.multiplyScalar(LIGHT_CONFIG.ambientLumaFloor / luma);
+  }
+  return color;
 }
 
 /** The nearest-filtered `PRES_TOON_BANDS`-texel ramp. The caller disposes it. */
@@ -153,7 +167,11 @@ export function createCharacterToonMaterial(
   color: Color,
   emissive: Color,
 ): MeshToonMaterial {
-  const material = new MeshToonMaterial({ color, emissive, gradientMap });
+  const material = new MeshToonMaterial({
+    color,
+    emissive: emissive.clone().multiplyScalar(EMISSIVE_GAIN),
+    gradientMap,
+  });
   const rimColor = tokenColor("sun_warm");
   material.onBeforeCompile = (shader): void => {
     patchRimShader(shader, rimColor, PRES_RIM_STRENGTH);

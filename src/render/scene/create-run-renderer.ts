@@ -29,8 +29,10 @@ import {
   HemisphereLight,
   InstancedBufferAttribute,
   InstancedMesh,
+  NeutralToneMapping,
   PerspectiveCamera,
   Scene,
+  Vector3,
   WebGLRenderer,
   type BufferAttribute,
   type BufferGeometry,
@@ -79,7 +81,9 @@ import { createDeathGhosts } from "./death-ghosts";
 import { createHitPause } from "./hit-pause";
 import { createShadowMesh } from "./shadow-mesh";
 import { lodPlan } from "./lod";
-import { isSoftwareRendered } from "./gpu-probe";
+import { probeGpu } from "./gpu-probe";
+import { createGpuTimer, type GpuTimer } from "./gpu-timer";
+import { createPostChain, selectPostPlan, type PostChain } from "./post";
 import { patchNoise } from "./ground";
 import { COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
 import { createLootActors } from "./loot-actors";
@@ -95,6 +99,7 @@ import {
   HIT_PAUSE_BOSS_HIT_S,
   HIT_PAUSE_CRIT_KILL_S,
   LIGHT_CONFIG,
+  POST_MSAA_SAMPLES,
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
 } from "./scene-config";
@@ -103,6 +108,7 @@ import type {
   HitFlashInfo,
   ImpactInfo,
   ImpactStats,
+  PostStats,
   RunRenderer,
   SkillCastInfo,
   EssenceWispInfo,
@@ -113,7 +119,13 @@ import { IMPACT_KIND } from "./run-renderer";
 import { createBossActors } from "./boss-actors";
 import { createCharacterActors } from "./character-actors";
 import { createLootItemMeshes } from "./loot-item-meshes";
-import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
+import {
+  createGradientMap,
+  createOutlineMaterial,
+  createToonMaterial,
+  liftAmbient,
+  tokenColor,
+} from "./toon";
 import { computeDrawingBuffer, type DrawingBufferSize } from "./viewport";
 import {
   ANIM_PROFILES,
@@ -139,11 +151,21 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
   canvas.style.height = "100%";
   canvas.style.display = "block";
 
+  // R-29.7: the plan is chosen before the context, because the post chain carries the
+  // multisampling and the canvas then needs none.
+  const gpu = probeGpu(doc);
+  const software = gpu.software;
+  const params = new URLSearchParams(view.location?.search ?? "");
+  const wantsPost = selectPostPlan({
+    webgl2: gpu.webgl2,
+    software,
+    override: params.get("post"),
+  });
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({
       canvas,
-      antialias: !isSoftwareRendered(doc),
+      antialias: !software && !wantsPost,
       powerPreference: "high-performance",
     });
   } catch (cause) {
@@ -152,9 +174,13 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
     });
   }
   renderer.setPixelRatio(1);
+  // R-29.1: tone mapped in every run, with or without the post chain; the output pass and the
+  // materials both read it from here.
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = LIGHT_CONFIG.exposureDefault;
 
   try {
-    return assemble(host, view, canvas, renderer);
+    return assemble(host, view, canvas, renderer, wantsPost, params.get("gputime") === "1");
   } catch (error) {
     // Anything that fails after the context exists must not leak it.
     renderer.dispose();
@@ -162,6 +188,12 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
     throw error;
   }
 };
+
+/** The camera layer the damage numbers are on (`R-29.1`). */
+const NUMBER_LAYER = 1;
+/** Camera layer masks: the scene without the numbers, the numbers alone, both. */
+const LAYERS_SCENE = 1 << 0;
+const LAYERS_NUMBERS = 1 << NUMBER_LAYER;
 
 /** One upload-range record, shaped like `three`'s `{ start, count }` range entries. */
 interface LiveRange {
@@ -213,6 +245,8 @@ function assemble(
   view: Window & typeof globalThis,
   canvas: HTMLCanvasElement,
   renderer: WebGLRenderer,
+  wantsPost: boolean,
+  wantsGpuTime: boolean,
 ): RunRenderer {
   const horizon = tokenColor("sky_horizon");
 
@@ -269,15 +303,21 @@ function assemble(
     props.meshes,
   );
   const hemisphere = new HemisphereLight(
-    tokenColor("sky_horizon"),
+    new Color(LIGHT_CONFIG.hemisphereSkyHex),
     tokenColor("grass_dark"),
     LIGHT_CONFIG.hemisphereIntensity,
   );
   const sun = new DirectionalLight(tokenColor("sun_warm"), LIGHT_CONFIG.keyIntensity);
-  sun.position.set(
-    LIGHT_CONFIG.keyPosition[0],
-    LIGHT_CONFIG.keyPosition[1],
-    LIGHT_CONFIG.keyPosition[2],
+  const keyToSun = new Vector3();
+  /** R-29.6: put the key light where a light travelling along `(dx, dy, dz)` comes from. */
+  const aimSun = (dx: number, dy: number, dz: number): void => {
+    keyToSun.set(-dx, -dy, -dz).normalize().multiplyScalar(LIGHT_CONFIG.keyDistanceM);
+    sun.position.copy(keyToSun);
+  };
+  aimSun(
+    LIGHT_CONFIG.keyDirDefault[0],
+    LIGHT_CONFIG.keyDirDefault[1],
+    LIGHT_CONFIG.keyDirDefault[2],
   );
   worldRoot.add(sky.mesh, world.root, hemisphere, sun);
 
@@ -287,14 +327,33 @@ function assemble(
   const verdantAmbient = hemisphere.color.clone();
   const verdantFog = horizon.clone();
   const white = new Color(1, 1, 1);
+  const fog = scene.fog as Fog;
   let lookMapId = DEFAULT_MAP_ID;
   const applyMapLook = (mapId: string): void => {
     natureProps.setMap(mapId);
     if (mapId === lookMapId) return;
     lookMapId = mapId;
     const lighting = mapId === DEFAULT_MAP_ID ? null : requireMap(mapId).worldLighting;
+    // R-29.6: the whole of a map's look, not only its colours.
+    if (lighting === null) {
+      aimSun(
+        LIGHT_CONFIG.keyDirDefault[0],
+        LIGHT_CONFIG.keyDirDefault[1],
+        LIGHT_CONFIG.keyDirDefault[2],
+      );
+      fog.near = RENDER_DISTANCE_M * FOG_CONFIG.nearFraction;
+      fog.far = RENDER_DISTANCE_M * FOG_CONFIG.farFraction;
+      renderer.toneMappingExposure = LIGHT_CONFIG.exposureDefault;
+    } else {
+      aimSun(lighting.sunDir.x, lighting.sunDir.y, lighting.sunDir.z);
+      fog.near = lighting.fogNearM;
+      fog.far = lighting.fogFarM;
+      renderer.toneMappingExposure = lighting.exposure;
+    }
     sun.color.copy(lighting === null ? verdantSun : new Color(lighting.sunColorHex));
-    hemisphere.color.copy(lighting === null ? verdantAmbient : new Color(lighting.ambientColorHex));
+    hemisphere.color.copy(
+      lighting === null ? verdantAmbient : liftAmbient(new Color(lighting.ambientColorHex)),
+    );
     const fogColor = lighting === null ? verdantFog : new Color(lighting.fogColorHex);
     (scene.background as Color).copy(fogColor);
     (scene.fog as Fog).color.copy(fogColor);
@@ -309,7 +368,7 @@ function assemble(
   const animator = createAnimator(ANIM_PROFILES);
   const bridge = createSnapshotBridge(MAX_SNAPSHOT_ROWS, animator, lodPlan("high"));
   // Grounding and impact (R-28): the blob shadow lane, the death ghosts, the shake and the hit pause.
-  const shadowMesh = createShadowMesh(bridge.shadows);
+  const shadowMesh = createShadowMesh(bridge.shadows, wantsPost);
   const ghosts = createDeathGhosts();
   const shake = createShakeController();
   const cues = createShakeCues(shake);
@@ -426,6 +485,9 @@ function assemble(
   // fixed at the High tier, so its live cap is High's (`13` §3 row 8). ---
   const numbers = createDamageNumberPool(PERF_DAMAGE_NUMBERS_LIVE_MAX.high);
   const numberMesh = createNumberMesh(host.ownerDocument, numbers.capacity);
+  // R-29.1: the numbers are on layer 1, so the post chain can draw the scene without them and
+  // the canvas pass draw them after the output pass. With post off both layers draw at once.
+  numberMesh.mesh.layers.set(NUMBER_LAYER);
   effectsRoot.add(numberMesh.mesh);
   // Skill effects (`22`, R-25.1–R-25.7): one pooled set of instanced meshes for every skill.
   const effects = createEffectPool();
@@ -483,6 +545,19 @@ function assemble(
     CAMERA_CONFIG.nearM,
     CAMERA_CONFIG.farM,
   );
+  // R-29.1, R-29.7: the output pipeline. The chain is built once; with post off the scene draws
+  // straight to the canvas with the renderer's tone mapping.
+  camera.layers.mask = LAYERS_SCENE | LAYERS_NUMBERS;
+  const post: PostChain | null = wantsPost ? createPostChain(renderer, scene, camera) : null;
+  if (post !== null) renderer.info.autoReset = false;
+  const postStats: PostStats = {
+    active: post !== null,
+    msaaSamples: post === null ? 0 : POST_MSAA_SAMPLES,
+    gpuMs: -1,
+    gpuFrames: 0,
+  };
+  // GPU timing is opt-in (`?gputime=1`): queries cost a little and only a real GPU has them.
+  const gpuTimer: GpuTimer | null = wantsGpuTime ? createGpuTimer(renderer.getContext()) : null;
   const rig = createCameraRig();
   rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
   const bossPoint: PlanarPoint = { x: 0, z: 0 };
@@ -534,6 +609,7 @@ function assemble(
     appliedWidth = size.width;
     appliedHeight = size.height;
     renderer.setSize(size.width, size.height, false);
+    post?.setSize(size.width, size.height);
     camera.aspect = size.aspect;
     camera.updateProjectionMatrix();
   };
@@ -580,6 +656,8 @@ function assemble(
     },
 
     stats,
+
+    post: postStats,
 
     impact(info: ImpactInfo): void {
       if (disposed) return;
@@ -874,7 +952,29 @@ function assemble(
         }
       }
 
-      renderer.render(scene, camera);
+      gpuTimer?.begin();
+      if (post === null) {
+        renderer.render(scene, camera);
+      } else {
+        // The info counters sum the chain's calls and the number pass: reset once a frame.
+        renderer.info.reset();
+        camera.layers.mask = LAYERS_SCENE;
+        post.render();
+        // The numbers go straight onto the canvas, past tone mapping, bloom and the vignette.
+        camera.layers.mask = LAYERS_NUMBERS;
+        // A colour background clears the canvas even with `autoClear` off, so it is lifted for this pass.
+        renderer.autoClear = false;
+        scene.background = null;
+        renderer.render(scene, camera);
+        scene.background = horizon;
+        renderer.autoClear = true;
+        camera.layers.mask = LAYERS_SCENE | LAYERS_NUMBERS;
+      }
+      if (gpuTimer !== null) {
+        gpuTimer.end();
+        postStats.gpuMs = gpuTimer.lastMs;
+        postStats.gpuFrames = gpuTimer.samples;
+      }
     },
 
     dispose(): void {
@@ -888,6 +988,8 @@ function assemble(
         outlines[i]?.dispose();
         farMeshes[i]?.dispose();
       }
+      post?.dispose();
+      gpuTimer?.dispose();
       characters.dispose();
       bosses.dispose();
       natureProps.dispose();

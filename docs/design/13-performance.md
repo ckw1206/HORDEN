@@ -374,10 +374,12 @@ Tiers change **only presentation** (§11.5). Values are this document's (§7) un
 | Particles per effect (§3 row 9) | 64 | 32 | 16 |
 | Damage numbers live (§3 row 8) | 64 | 32 | 16 |
 | Shadows | on (single cascade) | on (reduced radius, half res) | off |
-| Post-processing (bloom/vignette) | on | bloom on, others off | all off |
+| Post-processing (bloom/vignette) | on (built, `01` R-29.7) | bloom on, others off (not built) | all off (built: the software and non-WebGL2 path) |
 | Effect density multiplier (`PERF_EFFECT_DENSITY`, new) | 1.0 | 0.6 | 0.35 |
 
-**Anti-aliasing and software GL.** Multisample anti-aliasing is requested only on a hardware GPU. When the context reports a software renderer (`isSoftwareRendered`, which reads `WEBGL_debug_renderer_info`), the renderer is created with MSAA off: a software rasteriser pays for every sample on the CPU, and the headless browser runs in CI and in the Docker image draw on one. The tier table above is unchanged by this; it is a device fact, not a tier.
+**Output pipeline and the tier switch (`01` §29).** Tone mapping is on in every plan. The post chain (a multisampled half-float scene target, half-resolution bloom, vignette) runs on a WebGL2 GPU and is off on a software rasteriser; the Medium row's bloom-only plan is not built. The chain carries the multisampling, so the canvas then asks for none. Cost is measured, where the machine has a GPU timer, with `?gputime=1` (`EXT_disjoint_timer_query_webgl2`, read by `RunRenderer.post.gpuMs`); `D-533` records the numbers and what could not be measured.
+
+**Anti-aliasing and software GL.** Multisample anti-aliasing is requested only on a hardware GPU, and only when the post chain is off. When the context reports a software renderer (`isSoftwareRendered`, which reads `WEBGL_debug_renderer_info`), the renderer is created with MSAA off: a software rasteriser pays for every sample on the CPU, and the headless browser runs in CI and in the Docker image draw on one. The tier table above is unchanged by this; it is a device fact, not a tier.
 
 **Not changed by any tier:** enemies alive (R-11.14), projectiles alive (R-11.14), summons (R-5.16), boss adds (R-12.12), any spawn budget or rate (R-11.13), any damage/status/ability value, the fixed timestep, and `AI_THINK_INTERVAL_TICKS` (R-11.7). See §11.5.
 

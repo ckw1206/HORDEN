@@ -17,6 +17,7 @@ import {
   Texture,
 } from "three";
 import {
+  EMISSIVE_GAIN,
   DETAIL_PATTERNS,
   MATERIAL_DEFS,
   MATERIAL_IDS,
@@ -155,7 +156,9 @@ describe("patchDetailShader — 09 §10.13", () => {
     expect(f.indexOf("diffuseColor.rgb *= 1.0 + uDetailStrength")).toBeLessThan(
       f.indexOf("#include <emissivemap_fragment>"),
     );
-    expect(f).toContain("totalEmissiveRadiance += diffuseColor.rgb * uDetailGlow;");
+    expect(f).toContain(
+      `totalEmissiveRadiance += diffuseColor.rgb * uDetailGlow * ${EMISSIVE_GAIN.toFixed(1)};`,
+    );
     map.dispose();
   });
 
@@ -168,7 +171,7 @@ describe("patchDetailShader — 09 §10.13", () => {
     expect(shader.vertexShader).toBe(vertex);
     expect(shader.uniforms.uDetailGlow!.value).toBe(MATERIAL_DEFS["vfx.projectile"].glow);
     expect(shader.fragmentShader).toContain(
-      "totalEmissiveRadiance += diffuseColor.rgb * uDetailGlow;",
+      `totalEmissiveRadiance += diffuseColor.rgb * uDetailGlow * ${EMISSIVE_GAIN.toFixed(1)};`,
     );
   });
 });
