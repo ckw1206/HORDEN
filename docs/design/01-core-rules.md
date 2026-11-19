@@ -2094,6 +2094,8 @@ The player's own hits on enemies shake only when critical. Shake is off under `r
 
 **R-29.11 — Ambient floor.** A map's `ambientColorHex` is scaled up, hue kept, until its linear luminance (0.2126 R + 0.7152 G + 0.0722 B) is `AMBIENT_LUMA_FLOOR`, when it is below it. The grade (R-29.5) lowered the hemisphere intensity, and a dark rust ambient (Ashen Highlands) would otherwise lose the readability it had.
 
+**R-29.12 — Constants pinned.** Every constant of the table below is held equal to the code by `tests/unit/render/scene/post-rules.test.ts` (and the R-29.9 limits by the pixel spec's `glow-limits`), so a value cannot move on one side only. A constant added to the table is added to that test.
+
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
 | `POST_MSAA_SAMPLES` | 4 | samples | R-29.1 |

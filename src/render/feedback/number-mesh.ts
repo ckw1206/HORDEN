@@ -32,7 +32,8 @@ import {
 const COLS = ATLAS_COLS;
 const ROWS = 2;
 /** `R-29.8` `NUMBER_ATLAS_CELL_PX`: atlas cell size, pixels. */
-const CELL_PX = 128;
+export const NUMBER_ATLAS_CELL_PX = 128;
+const CELL_PX = NUMBER_ATLAS_CELL_PX;
 /** The cell size the R-24.2 outline widths are written for, pixels. */
 const OUTLINE_BASE_CELL_PX = 64;
 /** The HUD's face (`R-29.8`); `sans-serif` draws until it has loaded. */
