@@ -68,7 +68,7 @@ Every screen the MVP needs, as nodes; every legal move between them, as edges. A
 | N12 | `RunResults` | `ui/overlays` | full-screen over frozen `Run` | `Run` (session enters `RUN_RESULTS`, R-1.14) | Retry → `Run` (new run); Camp → `Camp`; neither is a dead end |
 | N13 | `PerfOverlay` | `render`/`ui` (dev only) | modal, dev-gated | `Run`, `F3` or `?perf=1` (`13-performance.md` §11.3); planned, not built (the dev overlay is `?debug=1`, `ui/debug`) | `F3` again closes it |
 
-**The hub is one screen with six tabs (UI v2 §5.0, §16.1).** `Camp` (N1) merges the former main menu, character select and mode/region select; `CreatureCollection`, `UpgradeLaboratory`, the Armory (§16.2), `Statistics` and `SettingsHub` (N4–N7) are tabs of its top bar, with no Back chain. N2 and N3 are retired IDs, kept so citations elsewhere resolve; they name no screen.
+**The hub is one screen with seven tabs (UI v2 §5.0, §16.1; `HUB_TABS` in `src/ui/store/hub-store.ts`).** `Camp` (N1) merges the former main menu, character select and mode/region select; `CreatureCollection`, `UpgradeLaboratory`, the Armory (§16.2), the Skill Tree (§16.3), `Statistics` and `SettingsHub` (N4–N7) are tabs of its top bar, with no Back chain. N2 and N3 are retired IDs, kept so citations elsewhere resolve; they name no screen.
 
 The **boss health bar** and the **region/wave progress indicator** are not nodes: they are HUD elements that appear and disappear inside `Run` (§6.6, §6.7). The **level-up "forced choice" at a region transition** (R-1.10) reuses `N9` unchanged — the session is `REGION_TRANSITION` and the same overlay opens (`05-progression-meta.md` §3.1).
 

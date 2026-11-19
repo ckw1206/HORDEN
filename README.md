@@ -40,6 +40,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` and the long `rich.bin` run twice each, compares the `R-16.5` hash, plus mutated-tick controls) |
 | Feel-harness exit test | `pnpm run test:feel` (needs headless Chromium) |
 | Feel lab, headless capture | `pnpm feel --lab <lab>` (`tools/feel-lab.mjs`: drives the lab in headless Chromium, prints its numbers, writes the artifact, exits) |
+| Balance / economy probes | `pnpm balance:probe [--seeds 10 …]`, `pnpm economy:report [--run]` (headless bot runs; the numbers cited in `01` and `20`) |
 | Feel lab, interactive | `pnpm feel:serve --lab <lab>` (dev server opened at `?feel=1&lab=<lab>`; default lab `damage`) |
 | Rule-coverage report | `pnpm run rule-coverage` (every `01-core-rules.md` rule ID named by a test or listed as known-uncovered) |
 | Perf smoke (headless) | `pnpm run test:perf:smoke` (the `13` §10 stress scene: the 10 s smoke and the ten wave pool cycles; sim timing harness: `node tools/perf-sim.mjs`) |
@@ -57,7 +58,6 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 CI runs on push to and pull requests against `dev`, in two workflows. `.github/workflows/ci.yml`:
 job `static` runs typecheck, lint and the build; job `unit` runs the headless tests as 3 Vitest
 shards, which together are `pnpm run test` and so include the determinism gate (`tests/determinism`).
-`ci.yml` skips a change confined to `docs/research/**` or `docs/handoff/notes-*/**`, which no gate reads.
 `.github/workflows/browser.yml`: job `browser` runs the Playwright suite as 5 runners with no
 `needs`, so in parallel with `ci.yml` (the P2 gate; the P1.5 gate; the P3 render counters; the
 other production-build specs, where a new production spec lands; the dev-server specs plus the
@@ -127,7 +127,8 @@ src/
   app/       L6 entry (main.tsx), the app shell (shell/), the hub port (hub/), the run driver
              (run/) and dev-only labs (dev/)
 tests/       architecture, unit, headless, determinism, save, browser, fixtures, harness
-tools/       feel-lab.mjs (the `pnpm feel` launcher), sortdec.py (DECISIONS.md conflict sorter)
+tools/       feel-lab.mjs (`pnpm feel`), balance-probe.mjs and economy-report.mjs (`pnpm balance:probe`,
+             `pnpm economy:report`), sortdec.py (DECISIONS.md conflict sorter)
 docs/        STATUS.md, design/, the init brief
 ```
 
@@ -145,7 +146,7 @@ Imports go strictly downward (`core` → … → `app`), enforced by `pnpm run l
 | [`docs/design/01-core-rules.md`](docs/design/01-core-rules.md) | The rulebook: every number, with stable `R-*` IDs |
 | `docs/design/02`…`14`, `16`, `19` | Subsystem designs (index in the charter §1) |
 | [`docs/design/15-roadmap.md`](docs/design/15-roadmap.md) | Milestones, status, gates and commands |
-| [`docs/design/ui-v2/spec-v2.md`](docs/design/ui-v2/spec-v2.md) | UI/UX v2: the interface's visual and layout layer (tokens, components C1–C17, screens, motion); the HTML reference is beside it |
+| [`docs/design/ui-v2/spec-v2.md`](docs/design/ui-v2/spec-v2.md) | UI/UX v2: the interface's visual and layout layer (tokens, components C1–C17, screens, motion) |
 | [`docs/design/localization-zh-hant.md`](docs/design/localization-zh-hant.md) | zh-Hant-TW glossary and the no-Simplified-Chinese guarantee |
 | [`docs/design/RESEARCH-browser-platform-facts.md`](docs/design/RESEARCH-browser-platform-facts.md) | Researched browser and platform facts, with sources |
 | [`docs/design/17-backend-and-services.md`](docs/design/17-backend-and-services.md) | Post-MVP backend design; not built |

@@ -15,7 +15,6 @@
 import { TREASURE_IMP_ESSENCE, WAVE_DURATION_S } from "@/content/balance";
 import {
   ROUND_EVENT_EFFECT_KEYS,
-  ROUND_EVENT_IDS,
   type RoundEventDef,
   type RoundEventEffectKey,
   type RoundEventMode,
@@ -306,6 +305,3 @@ export function assertValidRoundEventCatalog(sources: readonly RoundEventSource[
     `content/events: ${issues.length} validation failure(s) (AGENTS.md §4):\n${lines.join("\n")}`,
   );
 }
-
-/** The R-19.7 ids, for a test that wants to assert coverage. */
-export const R197_EVENT_IDS: readonly string[] = ROUND_EVENT_IDS;

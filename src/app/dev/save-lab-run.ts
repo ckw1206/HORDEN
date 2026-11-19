@@ -43,7 +43,7 @@
  * names. `a` is that duplicate arm; `b` is the arm that must credit.
  */
 
-import { stepSimulation, type RunResult, type Sim } from "@/sim";
+import { stepSimulation, type RunResult } from "@/sim";
 import { deliverLevelUpSelection } from "@/sim/progression";
 import { endRunManually } from "@/sim/session";
 import { LAB_NEUTRAL_INPUT } from "./feel-harness";
@@ -224,6 +224,3 @@ export function driveSaveLabRunTwiceIdentically(key: SaveLabRunKey): {
   const second = JSON.stringify(driveSaveLabRun(key).result);
   return { json: first, identical: first === second };
 }
-
-/** The `Sim` type is re-exported for the mount's own signatures (L6 may name it). */
-export type { Sim as SaveLabSim };

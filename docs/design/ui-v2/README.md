@@ -9,11 +9,8 @@ inline, a merged **Camp** hub with tabs, the in-run Dock HUD, Level-up, Pause an
 seventeen-component library (C1–C17) and ten features (F1–F10), one of which is a language menu
 with English and 繁體中文.
 
-| File                           | What it is                                                                                     |
-| ------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `spec-v2.md`                   | The spec, §1–§11, in Markdown. The text an implementer reads and cites.                        |
-| `HORDEN UI-UX Spec v2.dc.html` | The original spec with its screen mockups: the visual reference.                               |
-| `support.js`                   | The runtime that renders the HTML. Keep it beside the HTML.                                    |
+`spec-v2.md` is the spec, §1–§11, in Markdown: the text an implementer reads and cites. The
+original HTML design canvas (screen mockups) was removed; it is in git history.
 
 ## Where it sits among the design docs
 
@@ -30,25 +27,10 @@ with English and 繁體中文.
 - Where `spec-v2.md` and `08` disagree on behaviour, `08` wins and the spec is fixed (charter
   over a subsystem doc, `AGENTS.md` §1).
 
-## Viewing the HTML
-
-Open `HORDEN UI-UX Spec v2.dc.html` in a browser with `support.js` in the same folder.
-`support.js` fetches React, ReactDOM and Babel from unpkg, and the page fetches Silkscreen and
-Pixelify Sans from Google Fonts; both are for viewing the reference only and are not dependencies
-of the game. The page also links a document stylesheet (`_ds/…`) that is not in this folder, so the
-document chrome (headings, captions, tables) renders unstyled. That chrome was never part of the
-game: only the pixel/parchment windows are the target look.
-
-The page has three toggles ("Tweaks", props on the page):
-
-- `hudLayout`: `dock` | `corners`, to compare the Dock against the earlier 08 §6.5 layout.
-- `guestRun`: shows the Results guest path.
-- `lockedCreature`: shows Camp with a locked creature.
-
 ## Fidelity
 
 **High fidelity** for visual language, components, colours, type and layout proportions. The
-mockups are drawn on a 1000px-wide artboard in `cqw` units (1cqw ≈ 10px at 1000px, or 12.8px at
+original mockups were drawn on a 1000px-wide artboard in `cqw` units (1cqw ≈ 10px at 1000px, or 12.8px at
 1280px), so proportions are exact and absolute px values scale. Implement at a 1280×720 base,
 scaled by the UI-scale setting.
 

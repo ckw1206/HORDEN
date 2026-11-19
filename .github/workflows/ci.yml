@@ -1,21 +1,13 @@
 name: CI
 
-# A change confined to the archived notes skips this workflow: no gate reads them (prettier
-# ignores `docs/`, and the section-citation test excludes `docs/research` and
-# `docs/handoff/notes-*`). Every other doc is read by a gate (the rulebook-parsing tests, the
-# section-citation test, `prettier --check` on the root `.md` files), so a docs-only change still
-# runs here. The browser jobs live in `browser.yml`, which skips docs-only changes.
+# Every doc is read by a gate (the rulebook-parsing tests, the section-citation test,
+# `prettier --check` on the root `.md` files), so a docs-only change still runs here. The browser
+# jobs live in `browser.yml`, which skips docs-only changes.
 on:
   push:
     branches: [dev]
-    paths-ignore:
-      - "docs/research/**"
-      - "docs/handoff/notes-*/**"
   pull_request:
     branches: [dev]
-    paths-ignore:
-      - "docs/research/**"
-      - "docs/handoff/notes-*/**"
 
 concurrency:
   group: ci-${{ github.ref }}

@@ -417,7 +417,7 @@
 - **Consequences:** a granted ability has its own `Target` row and fire position. `apply-upgrade.test.ts` pins `slotIndex` against the slot. The goldens do not move, as no tape grants an ability.
 - **Reversal:** construct at `0` again.
 
-## D-90 — Player physics is a custom kinematic controller; Rapier is not adopted
+## D-90 — Player physics is a custom kinematic controller; Rapier is not adopted (Superseded by D-527)
 
 - **Date:** 2026-11-07 (owner decision, P2).
 - **Decision:** the player capsule, the static environment, platforms and ground detection are resolved by `sim` code against the AABB collider set, moving one axis at a time with a continuous sweep, so a dash cannot tunnel through a collider. `R-2.9` is amended by appending the controller's contract. Rapier is marked "not adopted" in the charter §2.5 row, `07` §4.2 and §5.3, `10` §3.2 and `10` §5's IR-10 row, and the status lines of `02`, `03`, `07`, `13` and `14`.
@@ -1783,3 +1783,15 @@
   4. **Death is not wired.** Hooking `cueDeath` needs a player-death signal in the renderer interface (`run-renderer.ts`, `run-driver.ts`, the hit-flash sink); it is a small follow-up once the shadows/shake/death-effects change has landed.
   5. The hit reaction is the library's `Hit_Chest` over the upper body, not additive; `Hit_Head` and the sword-idle stance are not used.
 - **Reversal:** restore the `ONE_SHOT`-driven `play` path in `character-actors.ts` (the previous ternary is in git history), delete `player-animation.ts`, `skill-action.ts`, the `rig` in `character-model.ts` and the two hook lines, rebuild the `.glb` files from the previous scripts, and drop `R-27.9` to `R-27.15`.
+
+## D-534 — Stale-content cleanup: handoff notes, research pack, design-canvas export, dead tools and docs that contradicted the code
+
+- **Source:** the owner approved a stale-content cleanup as part of a quality pass; the coordinator ruled on each item; **owner to confirm**.
+- **Decision:**
+  1. **Deleted** (history is in git): `docs/handoff/notes-2026-11-07/` and `notes-2026-11-13/` (process history), `docs/handoff/old-asset-sweep.md` (a sweep report nothing cites; its stale-doc findings are fixed here), `docs/research/roguelike-rpg/` (pre-design research; no live doc linked into it), the `ui-v2` HTML design-canvas export and its `support.js` (nothing read them; `spec-v2.md` is the transcription and now says so), `tools/p2-run-probe.mjs` (no references). `docs/handoff/collision-review.md` stays: D-528, D-529 and `docs/design/research/physics-engine-spike.md` cite it for the collision-pair table.
+  2. **Kept and made discoverable:** `tools/balance-probe.mjs` and `tools/economy-report.mjs` (the rulebook and `20` cite them as how numbers were measured) get the scripts `balance:probe` and `economy:report` and a README row; `tools/sortdec.py` was already in the README.
+  3. **Fixed:** `08` §3.1 (the hub has seven tabs, the Skill Tree was missing), `09` (Rapier adopted by D-527; the procedural recipes are the fallback and the non-class models, not "the player models"; damage numbers and the death visual are built), `23` §8 (the creatures' procedural models are only the fallback), D-90's heading ("Superseded by D-527"). `13` §10 already cited `SURVIVAL_BOSS_PERIOD_S` (R-1.12) and needed no change.
+  4. **Dead code:** a knip or ts-prune install was refused (network), so a one-off script on the repo's own TypeScript walked every import, re-export and dynamic import in `src`, `tests` and `tools`. Barrel re-exports are the public entrypoints (`AGENTS.md` §3) and were not counted as dead. Only exports with no reference anywhere (not even inside their own file) were removed: `R197_EVENT_IDS` and `SaveLabSim`. `DomainId` (`services/save/types.ts`) is also unreferenced and was kept as the documented closed set. No file outside the entry points, barrels and tests lacks an importer.
+  5. **`tests/architecture/decisions-unique.test.ts`** fails on a duplicate `## D-n` heading in `DECISIONS.md`.
+  6. **CI:** the `paths-ignore` entries for the deleted directories are gone, as are the matching `section-citations` exclusions.
+- **Reversal:** `git revert` of the commit; each deletion is also recoverable from history.

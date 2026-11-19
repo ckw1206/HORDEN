@@ -3,10 +3,9 @@
 A cozy storybook interface for a horde-survivor: components, screens, interaction and the features
 worth building next.
 
-This file is the Markdown transcription of `HORDEN UI-UX Spec v2.dc.html` (kept beside it as the
-visual reference; open it with `support.js` in the same folder). Every section §1–§11 of the HTML
-is reproduced here. Mockups are described in prose under a **Mockup** heading; where a mockup and
-this text disagree, the HTML is the visual truth and this text is the behavioural truth. Section
+This file is the Markdown transcription of the original v2 design canvas (an HTML export, removed
+from the repository; it is in git history). Every section §1–§11 of the canvas is reproduced here.
+Mockups are described in prose under a **Mockup** heading. Section
 numbers (§1–§11), component IDs (C1–C17), feature IDs (F1–F10) and review IDs (R1–R7) are the
 spec's own labels and are cited by other files; never renumber them. A bare "§n" in this file
 means a section of this spec; a section of `08-ui-ux.md` is written "08 §n".
@@ -26,10 +25,9 @@ projection; this spec states no game numbers. Numbers come from `01-core-rules.m
 **Artboard.** Screen mockups are drawn on a 16:9 artboard 1000 units wide in `cqw` units
 (1cqw ≈ 10px at 1000px, 12.8px at 1280px), so proportions are exact and absolute px values scale.
 Implement at a 1280×720 base, scaled by the UI-scale setting (08 §11). Positions below are given in
-cqw on that artboard (100cqw wide, 56.25cqw tall). The document chrome of the HTML (editorial serif
-headings, captions) is not part of the game; only the pixel/parchment windows are the target look.
+cqw on that artboard (100cqw wide, 56.25cqw tall). Only the pixel/parchment windows are the target look.
 
-**Mockup variants.** The HTML has three toggles ("Tweaks"): `hudLayout` (`dock` | `corners`),
+**Mockup variants.** The original canvas had three toggles ("Tweaks"): `hudLayout` (`dock` | `corners`),
 `guestRun` (Results guest path vs profile path) and `lockedCreature` (Camp with a locked creature).
 Both sides of each toggle are described below.
 
@@ -114,8 +112,7 @@ flags in C17: US #b22234 / #ffffff / #3c3b6e and ROC #fe0000 / #000095 / #ffffff
   _Cubic 11_ (俐方體11號, an open-source pixel CJK font) at ≥14px, with no uppercase and no tracking.
   Silkscreen stays for digits and keycaps.
 
-Fonts are self-hosted OFL files (`DECISIONS.md` D-443); the HTML reference loads them from Google
-Fonts only for viewing.
+Fonts are self-hosted OFL files (`DECISIONS.md` D-443).
 
 ### 3.3 Space, edges, elevation, scale
 
