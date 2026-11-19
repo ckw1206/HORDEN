@@ -137,18 +137,6 @@ for (const mode of MODES) {
     afterAll(() => {
       engineMode = false;
     });
-    /**
-     * The four assertions below put the player exactly at a wall's contact (`wall - radius`, to a
-     * billionth). The engine's character controller rests a capsule one skin (1 cm) short of a
-     * surface, and a capsule placed on the contact is inside the skin and is let through, so the
-     * engine run cannot meet them (D-530). They stay assertions on the stock sweep and are expected
-     * failures on the engine world; the player is on the stock sweep in a run.
-     */
-    const contactIt = (name: string, fn: () => void): void => {
-      if (mode.engine) it.fails(name, fn);
-      else it(name, fn);
-    };
-
     describe("R-3.6 jump arc", () => {
       it("R-3.6: a held jump peaks at v²/(2|g|) = 1.80 m about 0.405 s after the press", () => {
         const { maxY, apexTick } = jumpArc(200);
@@ -334,25 +322,22 @@ for (const mode of MODES) {
         expect(Math.abs(r.body.playerZ)).toBeLessThan(1e-6);
       });
 
-      contactIt(
-        "R-3.8: a 40 m/s dash into a 0.5 m wall stops at the wall instead of tunnelling",
-        () => {
-          const r = rig([box(3, 3.5, 2)]);
-          let farthest = 0;
-          r.tick({ moveX: 1, dash: true });
-          for (let t = 1; t < 20; t += 1) {
-            r.tick({ moveX: 1 });
-            farthest = Math.max(farthest, r.body.playerX);
-          }
-          expect(farthest).toBeLessThanOrEqual(3 - 0.4 + 1e-9);
-          expect(r.body.playerX).toBeCloseTo(3 - 0.4, 9);
-          // Control: without the wall the same dash reaches 8 m.
-          const free = rig();
-          free.tick({ moveX: 1, dash: true });
-          for (let t = 1; t < 12; t += 1) free.tick({ moveX: 1 });
-          expect(free.body.playerX).toBeGreaterThan(7.9);
-        },
-      );
+      it("R-3.8: a 40 m/s dash into a 0.5 m wall stops at the wall instead of tunnelling", () => {
+        const r = rig([box(3, 3.5, 2)]);
+        let farthest = 0;
+        r.tick({ moveX: 1, dash: true });
+        for (let t = 1; t < 20; t += 1) {
+          r.tick({ moveX: 1 });
+          farthest = Math.max(farthest, r.body.playerX);
+        }
+        expect(farthest).toBeLessThanOrEqual(3 - 0.4 + 1e-9);
+        expect(r.body.playerX).toBeCloseTo(3 - 0.4, 9);
+        // Control: without the wall the same dash reaches 8 m.
+        const free = rig();
+        free.tick({ moveX: 1, dash: true });
+        for (let t = 1; t < 12; t += 1) free.tick({ moveX: 1 });
+        expect(free.body.playerX).toBeGreaterThan(7.9);
+      });
     });
 
     describe("R-3.9 dash charges and R-3.16 recharge", () => {
@@ -488,25 +473,22 @@ for (const mode of MODES) {
         expect(on.body.playerGrounded).toBe(true);
       });
 
-      contactIt("R-2.5: an obstacle 0.41 m tall blocks", () => {
+      it("R-2.5: an obstacle 0.41 m tall blocks", () => {
         const r = walkInto(0.41);
         expect(r.body.playerX).toBeCloseTo(2 - 0.4, 9);
         expect(r.body.playerY).toBe(0);
       });
 
-      contactIt(
-        "R-3.10: sliding along a wall keeps the tangential velocity and drops the normal one",
-        () => {
-          const r = rig([box(5, 6, 3)]);
-          for (let t = 0; t < 120; t += 1) r.tick({ moveX: 1, moveY: 1 });
-          expect(r.body.playerX).toBeCloseTo(5 - 0.4, 9);
-          expect(r.body.playerVelX).toBe(0);
-          const z0 = r.body.playerZ;
-          r.tick({ moveX: 1, moveY: 1 });
-          expect(r.body.playerVelZ).toBeCloseTo(6 / Math.SQRT2, 9);
-          expect(r.body.playerZ - z0).toBeCloseTo((6 / Math.SQRT2) * DT, 9);
-        },
-      );
+      it("R-3.10: sliding along a wall keeps the tangential velocity and drops the normal one", () => {
+        const r = rig([box(5, 6, 3)]);
+        for (let t = 0; t < 120; t += 1) r.tick({ moveX: 1, moveY: 1 });
+        expect(r.body.playerX).toBeCloseTo(5 - 0.4, 9);
+        expect(r.body.playerVelX).toBe(0);
+        const z0 = r.body.playerZ;
+        r.tick({ moveX: 1, moveY: 1 });
+        expect(r.body.playerVelZ).toBeCloseTo(6 / Math.SQRT2, 9);
+        expect(r.body.playerZ - z0).toBeCloseTo((6 / Math.SQRT2) * DT, 9);
+      });
     });
 
     describe("R-2.13 obstacle tops are standable", () => {
@@ -525,7 +507,7 @@ for (const mode of MODES) {
         expect(r.body.playerX).toBeGreaterThan(3);
       });
 
-      contactIt("R-2.13: an obstacle taller than the jump plus a step cannot be climbed", () => {
+      it("R-2.13: an obstacle taller than the jump plus a step cannot be climbed", () => {
         const r = jumpOnto(2.5);
         expect(r.body.playerY).toBe(0);
         expect(r.body.playerX).toBeCloseTo(3 - 0.4, 9);

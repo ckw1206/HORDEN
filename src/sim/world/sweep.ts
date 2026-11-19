@@ -139,20 +139,41 @@ export function sweepAxis(
   if (delta === 0) return result;
   const boxes = set.boxes;
   for (let i = 0; i < boxes.length; i += 1) {
-    const box = boxes[i]!;
-    if (box.isRamp) continue;
-    if (box.maxY - feetY <= stepM) continue;
-    if (feetY + heightM <= box.minY) continue;
-    const lo = (axis === "x" ? box.minX : box.minZ) - radius;
-    const hi = (axis === "x" ? box.maxX : box.maxZ) + radius;
-    const otherLo = (axis === "x" ? box.minZ : box.minX) - radius;
-    const otherHi = (axis === "x" ? box.maxZ : box.maxX) + radius;
-    if (!(other > otherLo && other < otherHi)) continue;
-    if (delta > 0) {
-      if (start <= lo && result > lo) result = lo;
-    } else if (start >= hi && result < hi) {
-      result = hi;
-    }
+    result = clipByBox(boxes[i]!, axis, start, other, feetY, delta, radius, heightM, stepM, result);
+  }
+  return result;
+}
+
+/**
+ * One box's clip of a sweep in progress: `result` (the coordinate reached so far) pulled back to
+ * the box's expanded face when the box blocks, else returned unchanged. {@link sweepAxis} folds
+ * this over every box; a caller that already knows which boxes can matter folds it over those
+ * (the result is the minimum or maximum over boxes, so the order does not change it).
+ */
+export function clipByBox(
+  box: SolidBox,
+  axis: SweepAxis,
+  start: number,
+  other: number,
+  feetY: number,
+  delta: number,
+  radius: number,
+  heightM: number,
+  stepM: number,
+  result: number,
+): number {
+  if (box.isRamp) return result;
+  if (box.maxY - feetY <= stepM) return result;
+  if (feetY + heightM <= box.minY) return result;
+  const lo = (axis === "x" ? box.minX : box.minZ) - radius;
+  const hi = (axis === "x" ? box.maxX : box.maxZ) + radius;
+  const otherLo = (axis === "x" ? box.minZ : box.minX) - radius;
+  const otherHi = (axis === "x" ? box.maxZ : box.maxX) + radius;
+  if (!(other > otherLo && other < otherHi)) return result;
+  if (delta > 0) {
+    if (start <= lo && result > lo) return lo;
+  } else if (start >= hi && result < hi) {
+    return hi;
   }
   return result;
 }

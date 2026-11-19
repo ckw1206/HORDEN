@@ -195,7 +195,9 @@ Every run now resolves enemy and boss steps through the engine's static world (t
 | Enemy spawn ring point | `sin`/`cos` of a drawn angle | one of 1,024 table directions | `tests/unit/core/unit-circle.test.ts`; `engine-input-math.test.ts` |
 | Projectile, player, pickups, LoS | custom | custom (later steps) | not covered |
 
-## 1c. The player (D-530)
+## 1c. The player (D-530, superseded by D-550)
+
+Superseded: the player's step now goes through the installed mover (`env.region` is set). The engine's broad phase returns the boxes whose bounds meet the step's swept, expanded box; the contact is the stock sweep's per-box clip in double precision (D-550). The character controller is not used, so a capsule still rests exactly at `wall - radius`. The table below is the D-530 state, kept for the record.
 
 | Pair | In a run | On the engine world (tested, not installed) |
 |---|---|---|

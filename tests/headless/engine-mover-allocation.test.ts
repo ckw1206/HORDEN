@@ -22,7 +22,13 @@ import { getHeapStatistics } from "node:v8";
 import { describe, expect, it } from "vitest";
 import { requireRegion } from "@/content/maps";
 import { enemyMoveBackend, setEnemyMoveBackend, solidsFor } from "@/sim/world";
-import { EngineEnemyMoveBackend, SEES_BOSS, SEES_ENEMY, StaticWorld } from "@/sim/physics";
+import {
+  EngineEnemyMoveBackend,
+  SEES_BOSS,
+  SEES_ENEMY,
+  SEES_PLAYER,
+  StaticWorld,
+} from "@/sim/physics";
 import {
   STRESS_LOAD_ON,
   buildStressScene,
@@ -56,6 +62,8 @@ function bytesPerCall(fn: () => void, calls: number): number {
 /** Ceilings, bytes per call: the binding's wrapper allocation, measured and rounded up. */
 const OPEN_CEILING = 16;
 const NEAR_SLIDE_CEILING = 1600;
+const PLAYER_STEP_CEILING = 1100;
+const OWN_STEP_CEILING = 16;
 const PUSH_OUT_CEILING = 8000;
 const FEELER_CEILING = 2500;
 
@@ -93,6 +101,50 @@ describe("engine mover hot path (AGENTS §4, D-529)", () => {
     expect(open).toBeLessThan(OPEN_CEILING);
     expect(open - control, "no more than the control loop's own writes").toBeLessThan(OPEN_CEILING);
     expect(world.engineSlides, "the open path never reached the engine").toBe(0);
+  });
+
+  it("a player axis step asks the engine's broad phase and stays under its measured ceiling (D-550)", () => {
+    const step = (fromX: number, dx: number, feet: number): number =>
+      bytesPerCall(
+        () => world.slidePlayerAxis(SEES_PLAYER, fromX, feet, zc, dx, 0, 0.4, 1.8, out),
+        20_000,
+      );
+    const into = step(rock.minX - 0.6, 0.2, 0);
+    const over = step(rock.minX - 0.6, 0.2, rock.maxY);
+    const open = step(b.minX + 1, 0.1, 0);
+    // Measured: 794 B into the rock, 795 B over its top, 499 B in open ground (the binding's vector
+    // wrappers for the query's two arguments and callback); the enemy slide near a rock is about 1.2 KB.
+    expect(into, "a step into the rock").toBeLessThan(PLAYER_STEP_CEILING);
+    expect(over, "a step over its top").toBeLessThan(PLAYER_STEP_CEILING);
+    expect(open, "a step in open ground").toBeLessThan(PLAYER_STEP_CEILING);
+    expect(into, "the query allocates, so the instrument sees the call").toBeGreaterThan(
+      OPEN_CEILING,
+    );
+    expect(world.engineSlides, "the player never reaches the character controller").toBe(0);
+  });
+
+  it("our share of a player axis step, with the engine's query stubbed to a no-op, allocates at most 16 B", () => {
+    const own = new StaticWorld(solids, b, region.elevation.length);
+    const engine = (own as unknown as { world: { collidersWithAabbIntersectingAabb: unknown } })
+      .world;
+    let calls = 0;
+    engine.collidersWithAabbIntersectingAabb = (): void => {
+      calls += 1;
+    };
+    // The arguments are computed once: a double computed at the call site and passed to a function
+    // too big to inline is a new heap number (16 B), the caller's allocation and not the step's.
+    const fromX = rock.minX - 0.6;
+    const bytes = bytesPerCall(
+      () => own.slidePlayerAxis(SEES_PLAYER, fromX, 0, zc, 0.2, 0, 0.4, 1.8, out),
+      100_000,
+    );
+    const zAxis = bytesPerCall(
+      () => own.slidePlayerAxis(SEES_PLAYER, fromX, 0, zc, 0, 0.17, 0.4, 1.8, out),
+      100_000,
+    );
+    expect(calls, "the stub stood in for the engine's query").toBeGreaterThan(100_000);
+    expect(bytes, "x axis").toBeLessThan(OWN_STEP_CEILING);
+    expect(zAxis, "z axis").toBeLessThan(OWN_STEP_CEILING);
   });
 
   it("an engine slide, a push-out and a feeler cast stay under their measured ceilings", () => {

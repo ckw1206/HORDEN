@@ -1,7 +1,9 @@
 /**
  * `sim/physics/static-world` — the engine's static world for one region: its solid boxes as fixed
  * cuboid colliders, queried by character-controller slides, capsule feeler casts and sphere casts
- * (`DECISIONS.md` D-528, D-529, R-2.7, R-2.9, R-5.11, R-12.15).
+ * (`DECISIONS.md` D-528, D-529, R-2.7, R-2.9, R-5.11, R-12.15). The player's axis step uses the
+ * engine's broad phase for its candidate boxes and the rulebook's square-cornered contact in
+ * double precision for the contact, without the engine's controller (D-550).
  *
  * **One world, three collision groups.** Obstacles and the generated solid-prop obstacles are
  * `STATIC`; raised platforms are `PLATFORM`; the four arena walls are `WALL`. A query names the
@@ -29,7 +31,8 @@
  * (`computedMovement`, `contactCollider`); the vectors it takes by value are module-level scratch.
  */
 
-import type { Bounds, SolidSet } from "@/sim/world";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { clipByBox, type Bounds, type SolidSet } from "@/sim/world";
 import { RAPIER, requirePhysics } from "./engine";
 
 /** Collision groups. A collider's membership; a query's filter is the OR of the groups it sees. */
@@ -52,8 +55,6 @@ const NOT_KINEMATIC_OR_SENSOR =
 
 /** Distance the controller keeps from a surface, metres. */
 const SKIN_M = 0.01;
-/** Highest step a mover climbs without a jump (`MAX_STEP_HEIGHT_M`, R-2.5). */
-const STEP_M = 0.4;
 /** Narrowest tread the controller steps onto, metres. */
 const STEP_MIN_WIDTH_M = 0.05;
 /** Height of the boundary walls, metres. */
@@ -64,14 +65,28 @@ const PUSH_OUT_PASSES = 4;
 const PUSH_OUT_MIN_DEPTH_M = 1e-4;
 /** A contact normal whose horizontal part is shorter than this is treated as vertical for the push-out. */
 const PUSH_OUT_MIN_HORIZONTAL = 0.5;
-/**
- * A step the engine shortens by less than this is not blocked: the engine works in single
- * precision, so a free step differs from the double-precision plan by about a millionth, and a
- * tenth of a millimetre is far below any wall's skin.
- */
-const BLOCK_EPS_M = 1e-4;
+/** Slack added to the player's broad-phase box so single-precision bounds never drop a box the exact sweep would clip, metres. */
+const AABB_SLACK_M = 0.01;
 /** Reach added to a capsule's radius when asking whether any box is near a step, metres. */
 const BROAD_MARGIN_M = 0.1;
+/** A vector whose components are read from `values[at]` to `values[at + 2]`. */
+function readVector(
+  values: Float64Array,
+  at: number,
+): { readonly x: number; readonly y: number; readonly z: number } {
+  return {
+    get x(): number {
+      return values[at]!;
+    },
+    get y(): number {
+      return values[at + 1]!;
+    },
+    get z(): number {
+      return values[at + 2]!;
+    },
+  };
+}
+
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
@@ -141,12 +156,41 @@ export class StaticWorld {
     { x: 0, y: 0, z: 0 },
   );
   private readonly balls = new Map<number, RAPIER.Ball>();
+  private readonly solids: SolidSet;
+  /** Solid index of each box collider, by collider handle; probes and walls are absent. */
+  private readonly solidOfCollider = new Map<number, number>();
+  /** The collision group of each solid index (0 for a ramp or a walked-over obstacle). */
+  private readonly groupOfSolid: Int32Array;
+  /** The player's broad-phase result: solid indices, sorted ascending before use. */
+  private readonly candidates: Int32Array;
+  private candidateCount = 0;
+  private candidateSees = 0;
+  /**
+   * The broad-phase box's centre and half-extents. The binding reads `x`, `y` and `z` off the
+   * object it is handed; the values live in a typed array and the two objects read them through
+   * getters, because a computed double stored into an object field is boxed in a new heap number
+   * on every store (16 B each; five stores measured 80 B a call) and a typed-array store is not.
+   */
+  private readonly aabb = new Float64Array(6);
+  private readonly aabbCentre = readVector(this.aabb, 0);
+  private readonly aabbHalf = readVector(this.aabb, 3);
+  private readonly collectCandidate = (collider: RAPIER.Collider): boolean => {
+    const solid = this.solidOfCollider.get(collider.handle);
+    if (solid !== undefined && (this.groupOfSolid[solid]! & this.candidateSees) !== 0) {
+      this.candidates[this.candidateCount] = solid;
+      this.candidateCount += 1;
+    }
+    return true;
+  };
   private readonly staticBoxes: Footprints;
   private readonly platformBoxes: Footprints;
   /** How many boxes became colliders (platforms and obstacles, ramps excluded) plus the four walls. */
   readonly colliderCount: number;
   /** How many `slide` calls reached the engine rather than the broad phase's plain step (a test reads it). */
   engineSlides = 0;
+  /** How many player steps asked the engine's broad phase, and how many candidate boxes it returned in all (a test reads them). */
+  playerQueries = 0;
+  playerCandidates = 0;
 
   /**
    * @param solids the region's `solidsFor` set: `platformCount` platforms first, then obstacles.
@@ -154,6 +198,9 @@ export class StaticWorld {
    */
   constructor(solids: SolidSet, bounds: Bounds, platformCount: number) {
     requirePhysics();
+    this.solids = solids;
+    this.groupOfSolid = new Int32Array(solids.boxes.length);
+    this.candidates = new Int32Array(solids.boxes.length);
     this.staticBoxes = new Footprints(solids.boxes.length);
     this.platformBoxes = new Footprints(solids.boxes.length);
     const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
@@ -163,10 +210,12 @@ export class StaticWorld {
       if (b.isRamp) continue;
       const platform = i < platformCount;
       // A step-height obstacle is walked over (R-2.5, `07` §5.1), so it is no collider.
-      if (!platform && b.maxY - solids.floorY <= STEP_M) continue;
-      addBox(
+      if (!platform && b.maxY - solids.floorY <= MAX_STEP_HEIGHT_M) continue;
+      const group = platform ? GROUP_PLATFORM : GROUP_STATIC;
+      this.groupOfSolid[i] = group;
+      const handle = addBox(
         world,
-        platform ? GROUP_PLATFORM : GROUP_STATIC,
+        group,
         (b.minX + b.maxX) / 2,
         (b.minY + b.maxY) / 2,
         (b.minZ + b.maxZ) / 2,
@@ -174,6 +223,7 @@ export class StaticWorld {
         (b.maxY - b.minY) / 2,
         (b.maxZ - b.minZ) / 2,
       );
+      this.solidOfCollider.set(handle, i);
       (platform ? this.platformBoxes : this.staticBoxes).add(b.minX, b.maxX, b.minZ, b.maxZ);
       count += 1;
     }
@@ -188,7 +238,7 @@ export class StaticWorld {
     addBox(world, GROUP_WALL, cx, hy, bounds.maxZ + 0.5, hx + 1, hy, 0.5);
     world.step(); // builds the query structure over the static set; the world is never stepped again
     const controller = world.createCharacterController(SKIN_M);
-    controller.enableAutostep(STEP_M, STEP_MIN_WIDTH_M, false);
+    controller.enableAutostep(MAX_STEP_HEIGHT_M, STEP_MIN_WIDTH_M, false);
     controller.setSlideEnabled(true);
     controller.setApplyImpulsesToDynamicBodies(false);
     this.world = world;
@@ -281,13 +331,16 @@ export class StaticWorld {
 
   /**
    * One axis-aligned step of the player's capsule, feet at `feetY`, from `(fromX, fromZ)` by
-   * `(dx, dz)`: the controller slides along what it meets and stops short of a wall by its skin,
-   * climbing an edge no higher than a step. There is no arena clamp (the caller applies it after
-   * both axes, R-2.4) and no push-out (the player is never placed inside a solid). The landing is
-   * exactly `from + delta` when the engine reports no blocking of at least {@link BLOCK_EPS_M}, so
-   * a step beside a solid that does not touch it is the plain step. Returns whether the step was
-   * blocked. Only height `feetY` and above is tested: a surface under the feet is the ground, which
-   * the caller reads from the analytic support height.
+   * `(dx, dz)` (one of them zero), against the groups `sees` names. The contact is the rulebook's
+   * (R-2.9, R-3.8, R-3.10): the capsule radius against each box expanded by that radius, a
+   * square-cornered box, in double precision, which is the stock sweep's per-box clip
+   * (`clipByBox`). The engine's broad phase picks the boxes: the colliders whose bounds meet the
+   * step's swept, expanded box, sorted by solid index so no engine order reaches the result. The
+   * engine's character controller is not used: its rounded capsule, skin and single-precision
+   * landing are not this contact (`DECISIONS.md` D-550). No arena clamp (the caller clamps after
+   * both axes, R-2.4) and no push-out. A box no higher than a step above the feet or wholly above
+   * the head does not block (R-2.5). Ramps are the caller's. Returns whether the step was
+   * shortened.
    */
   slidePlayerAxis(
     sees: number,
@@ -300,35 +353,84 @@ export class StaticWorld {
     height: number,
     out: SlideResult,
   ): boolean {
-    out.x = fromX + dx;
-    out.z = fromZ + dz;
-    if (!this.mayTouch(sees, fromX, fromZ, out.x, out.z, radius)) return false;
-    this.engineSlides += 1;
-    const probe = this.probeFor(radius, height);
-    this.place(probe, fromX, feetY + height / 2, fromZ);
-    this.delta.x = dx;
-    this.delta.y = 0;
-    this.delta.z = dz;
-    this.controller.computeColliderMovement(
-      probe.collider,
-      this.delta,
-      RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
-      groups(GROUP_MOVER, sees),
-    );
-    const m = this.controller.computedMovement(this.movement);
-    const shortX = dx - m.x;
-    const shortZ = dz - m.z;
-    if (
-      shortX < BLOCK_EPS_M &&
-      shortX > -BLOCK_EPS_M &&
-      shortZ < BLOCK_EPS_M &&
-      shortZ > -BLOCK_EPS_M
-    ) {
-      return false;
+    const alongX = dx !== 0;
+    const delta = alongX ? dx : dz;
+    const start = alongX ? fromX : fromZ;
+    const other = alongX ? fromZ : fromX;
+    let result = start + delta;
+    if (delta !== 0) {
+      const reach = radius + AABB_SLACK_M;
+      let lo: number;
+      let hi: number;
+      if (delta < 0) {
+        lo = result - reach;
+        hi = start + reach;
+      } else {
+        lo = start - reach;
+        hi = result + reach;
+      }
+      const halfY = height / 2 + AABB_SLACK_M;
+      const box = this.aabb;
+      box[1] = feetY + height / 2;
+      box[4] = halfY;
+      // Branches, not conditional expressions: `a ? (lo + hi) / 2 : other` joins a fresh double
+      // with a boxed argument and allocates a heap number for the double (16 B, measured).
+      if (alongX) {
+        box[0] = (lo + hi) / 2;
+        box[2] = other;
+        box[3] = (hi - lo) / 2;
+        box[5] = reach;
+      } else {
+        box[0] = other;
+        box[2] = (lo + hi) / 2;
+        box[3] = reach;
+        box[5] = (hi - lo) / 2;
+      }
+      this.candidateCount = 0;
+      this.candidateSees = sees;
+      this.world.collidersWithAabbIntersectingAabb(
+        this.aabbCentre,
+        this.aabbHalf,
+        this.collectCandidate,
+      );
+      const n = this.candidateCount;
+      const c = this.candidates;
+      for (let i = 1; i < n; i += 1) {
+        const v = c[i]!;
+        let k = i - 1;
+        while (k >= 0 && c[k]! > v) {
+          c[k + 1] = c[k]!;
+          k -= 1;
+        }
+        c[k + 1] = v;
+      }
+      this.playerQueries += 1;
+      this.playerCandidates += n;
+      const axis = alongX ? "x" : "z";
+      const boxes = this.solids.boxes;
+      for (let i = 0; i < n; i += 1) {
+        result = clipByBox(
+          boxes[c[i]!]!,
+          axis,
+          start,
+          other,
+          feetY,
+          delta,
+          radius,
+          height,
+          MAX_STEP_HEIGHT_M,
+          result,
+        );
+      }
     }
-    out.x = fromX + m.x;
-    out.z = fromZ + m.z;
-    return true;
+    if (alongX) {
+      out.x = result;
+      out.z = fromZ + dz;
+    } else {
+      out.x = fromX + dx;
+      out.z = result;
+    }
+    return result !== start + delta;
   }
 
   /**
@@ -466,10 +568,10 @@ function addBox(
   hx: number,
   hy: number,
   hz: number,
-): void {
-  world.createCollider(
+): number {
+  return world.createCollider(
     RAPIER.ColliderDesc.cuboid(hx, hy, hz)
       .setTranslation(x, y, z)
       .setCollisionGroups(groups(member, 0xffff)),
-  );
+  ).handle;
 }

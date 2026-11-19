@@ -129,9 +129,8 @@ export const PlayerMovementSystem: SystemDef = {
     env.desired = sim.systemScratch.movement.desiredDir;
     env.probe = sim.systemScratch.movement.position;
     env.solids = solidsFor(region);
-    // `env.region` stays unset: the player resolves on the stock sweep, not the engine's world,
-    // because the engine rests a capsule 1 cm short of a wall and the player's contract puts it on
-    // the contact (`DECISIONS.md` D-530).
+    // The player's step goes through the installed mover, which answers it on the rulebook's contact (D-550).
+    env.region = region;
     env.bounds = region.bounds;
     // R-3.1, R-20.2: the class's base multiplier scales the reference speed.
     const playerClass = world.playerClass;
