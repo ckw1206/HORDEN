@@ -2,7 +2,7 @@
 
 Overwritten each session (`AGENTS.md` §2.1). Measured 2026-11-17 on `dev` @ `012b5cf`: local
 arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
-`node:26.13.0-slim` container. Older notes: git history and `docs/handoff/notes-*`.
+`node:26.13.0-slim` container. Older notes: git history.
 
 ## Headline
 
@@ -37,6 +37,7 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   | Rapier phase 3: enemies and bosses move in the engine's static world in every run (group-filtered slides, boss feeler casts, push-out); 0 landings inside solids over 1.74 M moves (stock: 7,432); p95 0.91 ms; golden, rich and M2 labs re-recorded on amd64; bot seeds p2-classic-victory 2, control-tape 3, ashen-highlands-guardian 1 | `3e56a66` | D-529 |
   | Grounding and impact: blob shadows under every actor, death ghosts and puffs, screen shake wired to hurt/crit/ultimate/boss events, hit pause, eased enemy recoil, damped enemy turning, per-enemy walk phase (R-28) | `e23bc9e` | D-531 |
   | Player animation: 12 clips per class at 30 fps, a state machine (ground, jump, roll, death), gait blend matched to ground speed, hips turned to the heading with the chest on the aim, upper-body attack/cast/hit layers (R-27.9–R-27.15); death clip not yet triggered in a run | `5ba9f8d` | D-532 |
+  | Rapier phase 4: the player's engine path is built and tested but not installed (58 of 62 contract cases; 4 wall contacts rest 1 cm short), so the player stays on the stock sweep; aim yaw to direction through a table-based `sinCosOf` (platform-safe); `golden.bin` re-recorded on amd64 | `b5e41bb` | D-530 |
 
 - Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
   licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Quaternius Universal
@@ -91,6 +92,7 @@ Taken as the smallest reversible option while the owner was away; each is record
 - D-529: enemies pass platform sides (no enemy height yet); step-height obstacles are not colliders; spawn directions quantised to 1,024 steps; a 1 cm controller skin; the boss uses the controller's slide; the engine binding still allocates about 1.2–5.7 KB per near-solid call (`AGENTS.md` §4 deviation, bounded by `engine-mover-allocation.test.ts`); re-picked bot seeds.
 - D-531: blob shadows instead of shadow maps; hit pause on crit kills, crit hits on a boss and boss defeat only; a heavy hit is `KnockbackApplied` on the player; every R-28 number. Props, loot and ghosts have no shadow.
 - D-532: `melee_arc` and `projectile` skills play `attack`, every other delivery plays `cast`; Mage blink plays no roll; R-27.15 thresholds and fades tuned by eye.
+- D-530: keep the stock player sweep, or accept the engine's 1 cm skin (change four expected contact values and install the region).
 - The design values D-460–D-476 from the earlier design pass.
 
 ## Open
@@ -102,10 +104,10 @@ Taken as the smallest reversible option while the owner was away; each is record
   earlier did not reproduce.
 - **Mipmap bleed.** The Kenney atlas cells have no padding, so neighbouring cells can bleed at
   heavy minification (cosmetic).
-- **Physics engine migration (D-527).** Phases 1–3 (pin and prove, static world, enemies and bosses) are on `dev`. Phases 4–6 of
-  `docs/design/research/physics-engine-spike.md` §7 (player,
-  projectiles and pickups, retire the custom path) are not started; the player, projectiles and
-  pickups still use the custom collision.
+- **Physics engine migration (D-527).** Phases 1–4 are on `dev`. Enemies and bosses move in the
+  engine; the player stays on the custom sweep (D-530). Phases 5–6 (projectiles and pickups,
+  retire the custom path) are paused by the coordinator while the visual quality pass runs; owner
+  to confirm.
 - **Open collision repros** (`it.fails` in `tests/headless/collision-repro.test.ts`): enemies
   still walk through raised platforms at y = 0 (07 §4.4, sim-side y not built), and spawn-margin
   depenetration (F2) is not built.
