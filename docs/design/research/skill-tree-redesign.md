@@ -62,7 +62,7 @@ Today: swift and precise: fastest feet, fastest shots. Basic attack `swiftshot`;
 |---|---|---|---|---|---|
 | Quickdraw (`quickdraw`) | 迅弦 | Every arrow a heartbeat apart. | 箭箭只隔一次心跳。 | `umbral_darts` | Hair Trigger |
 | Skysquall (`skysquall`) | 驟雨 | The quiver answers to the sky. | 箭袋聽從天空的召喚。 | `skyfall_volley` | Splinterfletch |
-| Driftwind (`driftwind`) | 漂風 | Never where the enemy aims. | 永遠不在敵人瞄準之處。 | `tide_lance` | Windwalker |
+| Driftwind (`driftwind`) | 漂風 | Never where the enemy aims. | 永遠不在敵人瞄準之處。 | `tide_lance` | Thistledrift |
 
 #### Quickdraw · 迅弦
 
@@ -111,7 +111,7 @@ Branch A is **Elements · 元素** (A1–A3, offence); branch B is **Barrage · 
 | B1 | passive | Hardy | 強韌 | +6% Max HP % per rank | 2 | SIG |
 | B2 | skill | Second Wind | 再起之息 | bundle (12 BP): Max HP % 6 BP (+9%), HP Regen 6 BP (+0.6 HP/s) | 1 | B1 |
 | B3 | passive | Mist Cloak | 霧披 | +1.2% Damage Reduction per rank | 2 | B2 |
-| K | keystone | Windwalker | 風行者 | NEW heartwood `windwalker`: move speed +20%, dash recharge +25%, max HP −15% | 1 | A3 or B3 (either); needs 8 points in this direction |
+| K | keystone | Thistledrift | 飄絮 | NEW heartwood `windwalker`: move speed +20%, dash recharge +25%, max HP −15% | 1 | A3 or B3 (either); needs 8 points in this direction |
 
 Branch A is **Skirmish · 游擊** (A1–A3, offence); branch B is **Evasion · 閃避** (B1–B3, utility). Both leave the signature skill SIG and rejoin at the keystone K.
 
@@ -253,7 +253,7 @@ Today: toughest hide, heaviest blows, slowest stride. Basic attack `cleave`; ult
 | A2 | skill | Wide Arc | 廣弧 | `cleave` angleDegAdd +20 per rank | 2 | A1 |
 | A3 | passive | Keen Fury | 銳怒 | +1.6% Crit Rate per rank | 2 | A2 |
 | B1 | passive | Hammer Grip | 錘握 | +4% Damage per rank | 2 | SIG |
-| B2 | skill | Hammerfall | 重錘 | `cleave` knockbackAdd +1 per rank | 2 | B1 |
+| B2 | skill | Driving Blow | 推擊 | `cleave` knockbackAdd +1 per rank | 2 | B1 |
 | B3 | passive | Bruiser's Breath | 蠻力 | +6% Max HP % per rank | 2 | B2 |
 | K | keystone | Sapfury | 樹液狂怒 | existing heartwood `sapfury`: attack speed +25%, damage reduction −10% | 1 | A3 or B3 (either); needs 8 points in this direction |
 
@@ -299,7 +299,7 @@ Branch A is **Cataclysm · 天崩** (A1–A3, offence); branch B is **Reach · �
 |---|---|---|---|---|
 | Retaliation | 反擊 | Wildfury B2 and Mossguard A2 | Basic Attack Damage 6 BP (+9%), Damage Reduction 6 BP (+1.8%) | a bruiser that trades blows and wins |
 | Rooted Fortress | 根壘 | Mossguard B2 and Quakeroot A2 | Max HP % 6 BP (+9%), Earth Damage 6 BP (+9%) | a tank whose ground eruptions do the damage |
-| Earthshaker | 撼地 | Quakeroot B2 and Wildfury A2 | Area Damage 6 BP (+7.2%), Attack Speed 6 BP (+4.5%) | fast cleaves that carry area damage |
+| Quakeswing | 震揮 | Quakeroot B2 and Wildfury A2 | Area Damage 6 BP (+7.2%), Attack Speed 6 BP (+4.5%) | fast cleaves that carry area damage |
 
 #### Layout sketch
 
@@ -315,7 +315,7 @@ Branch A is **Cataclysm · 天崩** (A1–A3, offence); branch B is **Reach · �
         .-(A1)-[A2]-(A3)-.
           (T1)-(T2)-[SIG]-<  Quakeroot   >--<K>
         '-(B1)-[B2]-(B3)-'
-            ~~ X: Earthshaker (arc) links Quakeroot B2 and Wildfury A2, under Mossguard ~~
+            ~~ X: Quakeswing (arc) links Quakeroot B2 and Wildfury A2, under Mossguard ~~
 ```
 `(o)` passive, `[#]` skill (shown `[ ]`), `<K>` keystone; the three lanes stack top to bottom as drawn in the screen, start node at the left.
 
