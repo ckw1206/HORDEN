@@ -22,4 +22,10 @@ export {
   WINDOW_CSS,
 } from "./kit";
 export type { Catalog, LaterItem, Locale, Strings } from "./kit";
-export { UI_FONT_STACKS, UI_SAFE_MARGIN_PX, UI_SPACE, UI_TYPE_SIZES } from "./ui-tokens";
+export {
+  buildUiCustomProperties,
+  UI_FONT_STACKS,
+  UI_SAFE_MARGIN_PX,
+  UI_SPACE,
+  UI_TYPE_SIZES,
+} from "./ui-tokens";

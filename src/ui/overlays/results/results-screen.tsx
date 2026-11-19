@@ -57,6 +57,8 @@ export interface ResultsPersistence {
   readonly balance?: number;
   /** What the loot credit did at the cap, once the loot is banked (`08` §16.4). */
   readonly loot?: ResultsLootSettle;
+  /** Set when the run was modified by the dev admin overlay: the line to show, and no Keep progress (`D-541`). */
+  readonly modifiedNotice?: string;
 }
 
 const NO_PICKS: readonly BuildPick[] = [];
@@ -124,7 +126,7 @@ export function ResultsScreenView(props: {
   // `08` §2.5.5: on the guest path the chip renders only while an accepted conversion is in
   // flight, never against a lane that has nothing to save.
   const showChip = (!guest && persistence.saving) || (guest && keepRequested && !persistence.kept);
-  const canKeep = guest && !persistence.kept;
+  const canKeep = guest && !persistence.kept && persistence.modifiedNotice === undefined;
   const settleLines =
     persistence.loot === undefined ? [] : buildLootSettleLines(persistence.loot, view.locale);
   const register = (element: HTMLButtonElement | null): void => {
@@ -343,7 +345,10 @@ export function ResultsScreenView(props: {
       </div>
 
       <div className="hz-results-actions" data-testid="results-actions">
-        {guest && stage >= 3 ? (
+        {persistence.modifiedNotice === undefined ? null : (
+          <Notice text={persistence.modifiedNotice} testId="results-modified" />
+        )}
+        {guest && stage >= 3 && persistence.modifiedNotice === undefined ? (
           <div className="hz-results-notes" data-testid="results-guest-notes">
             <Notice text={t.rankKept} tone="kept" testId="results-rank-kept" />
             {persistence.kept ? null : <Notice text={t.unbanked} testId="results-unbanked" />}
@@ -472,7 +477,11 @@ export function ResultsScreen(props: {
   const keyContext = useRef<ResultsKeyContext | null>(null);
   keyContext.current = {
     finished: reveal.stage >= REVEAL_FINAL_STAGE,
-    canKeep: props.persistence?.guest === true && !props.persistence.kept && !keepRequested,
+    canKeep:
+      props.persistence?.guest === true &&
+      !props.persistence.kept &&
+      props.persistence.modifiedNotice === undefined &&
+      !keepRequested,
     actions: wired,
     skip,
   };

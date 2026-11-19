@@ -39,7 +39,7 @@ import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
-import { DASH_CHARGES_BASE } from "@/content/player";
+import { LIVE_TUNING } from "@/content/tuning";
 import { ROUND_EVENT_DEFS } from "@/content/events";
 import type { Sim } from "../bootstrap";
 import type { AbilityInstance } from "../abilities";
@@ -241,7 +241,7 @@ function fillDash(
   let period = Math.round(DASH_RECHARGE_TICKS * (1 - runDashRechargePct(run)));
   if (period < DASH_RECHARGE_MIN_TICKS) period = DASH_RECHARGE_MIN_TICKS;
   dash.charges = scratch.dashCharges;
-  dash.chargesMax = bound ? DASH_CHARGES_BASE : 0;
+  dash.chargesMax = bound ? LIVE_TUNING.dashChargesBase : 0;
   dash.rechargeLeft = ticksToSeconds(scratch.dashRechargeTicks);
   dash.rechargeMax = bound ? ticksToSeconds(period) : 0;
 }

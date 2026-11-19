@@ -87,6 +87,7 @@ src/
     rng/              SplitMix64 and the named streams (R-16.1)
     time/             tick/time helpers
   content/     L1
+    tuning/           the live-tuning seam: `LIVE_TUNING` read by the sim, cache rebuilders (D-541)
     abilities/ upgrades/ evolutions/ enemies/(+elites/) bosses/ hazards/ player/ balance/
     events/           RoundEventDef records and their index (11 §5.21)
     maps/verdant_wilds/   region data
@@ -135,6 +136,7 @@ src/
     (planned) actors, effects, telegraphs, audio playback
   ui/          L5
     debug/            dev overlay and its view-model (no React)
+    admin/            dev admin overlay panel: React over a published view-model (D-541; not re-exported by `ui`, so a production page never reaches it)
     store/ hud/ overlays/ root/
                       Zustand view-model store, in-run HUD, level-up, pause and results overlays, mount
       root/kit/       (UI v2) the component kit: window/button/tag styles (WINDOW_CSS), Notice, Toast,
@@ -155,6 +157,7 @@ src/
                       which refuses while a run is live, R-18.15)
     shell/            app shell and run lifecycle
     dev/              feel/fight/save labs and fixtures (dev only; DECISIONS.md D-11)
+    dev/admin/        dev admin overlay host, tunables registry, override store, commands, presets (dev only; D-541)
     (planned) routes
 ```
 

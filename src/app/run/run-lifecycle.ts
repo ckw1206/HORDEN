@@ -36,6 +36,8 @@ import type { ResultsLootSettle, ResultsPersistence } from "@/ui/overlays";
 import { createRunUiStore, type RunUiStore } from "@/ui";
 import { createRunSim, loadRunContent } from "./create-run-sim";
 import { createRunDriver, type RunDriverDeps } from "./run-driver";
+import { currentRunDevTap } from "./run-dev-tap";
+import { isRunModified, NOTICE_MODIFIED_RUN, subscribeRunModified } from "./run-modified";
 import {
   foldCharacterRank,
   NOTICE_KEEP_FAILED,
@@ -138,8 +140,17 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
   let persistence: ResultsPersistence = GUEST_IDLE;
   let disposed = false;
 
-  function setPersistence(next: ResultsPersistence): void {
+  /** The persistence as the run state set it, before the modified-run notice is added. */
+  let basePersistence: ResultsPersistence = GUEST_IDLE;
+
+  function setPersistence(base: ResultsPersistence): void {
+    basePersistence = base;
+    // A modified run says so on its results screen and offers no Keep progress (`D-541`).
+    const next: ResultsPersistence = isRunModified()
+      ? { ...base, modifiedNotice: NOTICE_MODIFIED_RUN }
+      : base;
     if (
+      next.modifiedNotice === persistence.modifiedNotice &&
       next.guest === persistence.guest &&
       next.saving === persistence.saving &&
       next.kept === persistence.kept &&
@@ -165,6 +176,12 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
   }
 
   function refusedWrite(): boolean {
+    // A modified run (the dev admin overlay applied an override or a command) saves nothing and
+    // unlocks nothing (`DECISIONS.md` D-541).
+    if (isRunModified()) {
+      deps.onNotice(NOTICE_MODIFIED_RUN);
+      return true;
+    }
     if (deps.saveWritable()) return false;
     const line = deps.saveRefusalNotice();
     if (line !== null) deps.onNotice(line);
@@ -189,18 +206,22 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
 
   function buildSim(runSeed: number, events: EventSink): Sim {
     if (started === null) throw new Error("RunLifecycle: a run was built before start()");
-    const sim = createRunSim(
-      { ...started.setup, runSeed },
-      deps.content ?? loadRunContent(),
-      events,
-      {
-        ownedCreatureIds: started.ownedCreatureIds,
-        reduceMotion: started.reduceMotion,
-        metaLevels: started.metaLevels,
-        equippedGear: started.equippedGear,
-        allocatedNodes: started.allocatedNodes,
-      },
-    );
+    const tap = currentRunDevTap();
+    const setup =
+      tap === null ? { ...started.setup, runSeed } : tap.adjustSetup({ ...started.setup, runSeed });
+    // A class the dev admin overlay chose is the overlay's to grant: that run is modified, so it
+    // saves nothing (`DECISIONS.md` D-541). Production passes the profile's list untouched.
+    const owned =
+      tap === null || started.ownedCreatureIds.includes(setup.creatureId)
+        ? started.ownedCreatureIds
+        : [...started.ownedCreatureIds, setup.creatureId];
+    const sim = createRunSim(setup, deps.content ?? loadRunContent(), events, {
+      ownedCreatureIds: owned,
+      reduceMotion: started.reduceMotion,
+      metaLevels: started.metaLevels,
+      equippedGear: started.equippedGear,
+      allocatedNodes: started.allocatedNodes,
+    });
     // Only a sim that was built is a run: a refused creature leaves the previous state alone.
     run = {
       seed: runSeed,
@@ -261,6 +282,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
 
   // The run's result reaches the store once, atomically with its projection. That edge is the
   // results step: the rank is settled from a microtask, outside the frame that crossed it.
+  const unsubscribeModified = subscribeRunModified(() => setPersistence(basePersistence));
   const unsubscribe = store.subscribe((state, previous) => {
     if (state.result === null || previous.result !== null) return;
     const live = run;
@@ -306,6 +328,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       if (disposed) return;
       disposed = true;
       unsubscribe();
+      unsubscribeModified();
       listeners.clear();
       driver.dispose();
       run = null;

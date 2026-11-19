@@ -39,11 +39,11 @@
 
 import {
   SURVIVAL_BOSS_CYCLE,
-  SURVIVAL_BOSS_PERIOD_S,
   SURVIVAL_ELITE_PERIOD_S,
   SURVIVAL_ELITE_WINDOW_S,
   type SurvivalBossId,
 } from "@/content/balance";
+import { LIVE_TUNING } from "@/content/tuning";
 import { SURVIVAL_BOSS_ENRAGE_AFTER_S } from "@/content/bosses";
 import type { RunMode } from "@/core/content-enums";
 import { stepSurvivalEliteWindow, survivalEliteWindowMult } from "./wave-controller";
@@ -172,7 +172,7 @@ export function createSurvivalCadenceState(director?: {
     survivalElitePeriodS: 0,
     eliteWindowMult: 1.0,
     // Since tick 0, a boss is due at each multiple of the period.
-    nextSurvivalBossAtS: SURVIVAL_BOSS_PERIOD_S,
+    nextSurvivalBossAtS: LIVE_TUNING.survivalBossPeriodS,
     bossCycleIndex: director?.bossCycleIndex ?? 0,
     bossesSpawned: 0,
   };
@@ -247,7 +247,7 @@ export function stepSurvivalBossCadence(
   const due = state.nextSurvivalBossAtS;
   if (runTimeS < due) return result;
 
-  const periods = Math.floor((runTimeS - due) / SURVIVAL_BOSS_PERIOD_S) + 1;
+  const periods = Math.floor((runTimeS - due) / LIVE_TUNING.survivalBossPeriodS) + 1;
 
   // Draw the ids in cycle order, one per period, advancing the index each time.
   // The **last** period crossed is the boss this tick reports; the earlier ones
@@ -272,11 +272,11 @@ export function stepSurvivalBossCadence(
 
   // The run second the reported boss was due at — the last period boundary this
   // call crossed, not the (later) current run time.
-  const spawnedAtS = due + (periods - 1) * SURVIVAL_BOSS_PERIOD_S;
+  const spawnedAtS = due + (periods - 1) * LIVE_TUNING.survivalBossPeriodS;
 
   state.bossCycleIndex = index % SURVIVAL_BOSS_CYCLE.length;
   state.bossesSpawned += periods;
-  state.nextSurvivalBossAtS = due + periods * SURVIVAL_BOSS_PERIOD_S;
+  state.nextSurvivalBossAtS = due + periods * LIVE_TUNING.survivalBossPeriodS;
 
   result.spawned = true;
   result.count = periods;

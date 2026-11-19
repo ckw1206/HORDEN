@@ -1,0 +1,246 @@
+/**
+ * The run driver's dev tap and the run lifecycle's modified-run block (`DECISIONS.md` D-541
+ * decisions 2 and 3a). Protects:
+ * - R-14.2 / R-14.6: the sim still sees whole ticks; time scale scales the frame delta, hold
+ *   (pause while open) steps none, and a single step runs exactly one tick;
+ * - R-14.9: losing the pointer lock while the panel is open is not a pause request, and is one
+ *   when it is closed;
+ * - the tick boundary: a queued command runs before the frame's ticks, never inside one;
+ * - the modified-run flag blocks the rank write and Keep progress (no save, no unlocks), and an
+ *   unmodified run writes both (the control that makes the block mean something);
+ * - D-541 decision 2: a `next run` value is written when the next run is built, not before.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRunLifecycle, installRunDevTap, isRunModified, setRunModified } from "@/app/run";
+import { createAdminHost } from "@/app/dev/admin";
+import { restoreDefaults } from "@/app/dev/admin/overrides";
+import { LIVE_TUNING } from "@/content/tuning";
+import type { InputFrame } from "@/core/input";
+import type { InputService, InputServiceDeps } from "@/services/input";
+import type { RunRenderer } from "@/render/scene";
+import type { SettingsModel } from "@/core/contracts";
+
+const FRAME_MS = 1000 / 60;
+/** Let the lifecycle's microtask and its awaited save calls run. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+function createEnv() {
+  const pending = new Map<number, (nowMs: number) => void>();
+  let next = 1;
+  let clock = 0;
+  const inputs: { deps: InputServiceDeps }[] = [];
+  const renderer = (): RunRenderer =>
+    ({
+      canvas: {} as HTMLCanvasElement,
+      draw() {},
+      setReducedMotion() {},
+      setEnemyScale() {},
+      resetView() {},
+      resize() {},
+      dispose() {},
+    }) as unknown as RunRenderer;
+  const input = (deps: InputServiceDeps): InputService => {
+    const frame: InputFrame = {
+      move: { x: 0, y: 0 },
+      aimYaw: 0,
+      aimPitch: 0,
+      buttons: 0,
+      pressed: 0,
+      seq: 0,
+    };
+    inputs.push({ deps });
+    return {
+      sampleFrame: () => ((frame.seq += 1), frame),
+      noteTicksStepped() {},
+      setSessionPhase() {},
+      setCamSensitivity() {},
+      setInvertY() {},
+      requestPointerLock: () => Promise.resolve(),
+      releasePointerLock() {},
+      dispose() {},
+    } as unknown as InputService;
+  };
+  const save = {
+    getCharacter: vi.fn(() => Promise.resolve({ load: { notice: null }, doc: {} } as never)),
+    settleCharacterRank: vi.fn(() => Promise.resolve({ written: true } as never)),
+    settleRun: vi.fn(() =>
+      Promise.resolve({ alreadySettled: false, newBalance: 1, loot: undefined } as never),
+    ),
+  };
+  const notices: string[] = [];
+  const lifecycle = createRunLifecycle({ focus() {} } as unknown as HTMLElement, {
+    createRenderer: renderer,
+    createInput: input,
+    newSeed: () => 0x1234_5678,
+    requestFrame: (cb) => (pending.set(next, cb), next++),
+    cancelFrame: (t) => void pending.delete(t),
+    save,
+    saveWritable: () => true,
+    saveRefusalNotice: () => null,
+    settings: () =>
+      ({
+        difficulty: "Normal",
+        reducedMotion: false,
+        screenShake: true,
+      }) as unknown as SettingsModel,
+    onNotice: (t) => notices.push(t),
+    onQuitToMenu() {},
+  });
+  const frames = (n: number): void => {
+    for (let i = 0; i < n; i += 1) {
+      clock += FRAME_MS;
+      const due = [...pending.entries()];
+      pending.clear();
+      for (const [, cb] of due) cb(clock);
+    }
+  };
+  const begin = (): void =>
+    lifecycle.start({ mode: "classic", creatureId: "emberling", difficulty: "Normal" }, [
+      "emberling",
+    ]);
+  return { lifecycle, frames, begin, save, notices, inputs };
+}
+
+function setup() {
+  const env = createEnv();
+  const released = vi.fn();
+  const host = createAdminHost({ releasePointerLock: released, download: () => {} });
+  installRunDevTap(host.tap);
+  return { ...env, host, released };
+}
+
+afterEach(() => {
+  installRunDevTap(null);
+  setRunModified(false);
+  restoreDefaults();
+});
+
+describe("run driver tap", () => {
+  it("scales the frame delta, holds while the panel is open and single-steps", () => {
+    const t = setup();
+    t.begin();
+    const ticks = (): number => t.host.testState().readout.tick;
+    t.frames(30);
+    const base = ticks();
+    expect(base).toBeGreaterThan(20);
+    t.host.actions.setTimeScale(2);
+    t.frames(30);
+    const fast = ticks() - base;
+    expect(fast).toBeGreaterThan(base * 1.6);
+    t.host.actions.setTimeScale(1);
+    t.host.actions.setOpen(true);
+    const held = ticks();
+    t.frames(30);
+    expect(ticks()).toBe(held);
+    t.host.actions.step(1);
+    t.frames(1);
+    expect(ticks()).toBe(held + 1);
+    t.host.actions.setFlag("pauseWhileOpen", false);
+    t.frames(10);
+    expect(ticks()).toBeGreaterThan(held + 1);
+  });
+
+  it("does not pause on pointer-lock loss while the panel is open, and does when closed", () => {
+    const t = setup();
+    t.begin();
+    t.frames(5);
+    const requestPause = (): void => t.inputs.at(-1)!.deps.onPauseRequest();
+    const phase = (): string => t.host.getSnapshot().readout.phase;
+    t.host.actions.setOpen(true);
+    requestPause();
+    t.frames(2);
+    expect(t.released).toHaveBeenCalled();
+    expect(phase()).not.toBe("PAUSED");
+    t.host.actions.setOpen(false);
+    requestPause();
+    // The readout refreshes every 250 ms of frame time.
+    t.frames(20);
+    expect(phase()).toBe("PAUSED");
+  });
+
+  it("runs a queued command at the tick boundary, before the frame's ticks", () => {
+    const t = setup();
+    t.begin();
+    t.frames(2);
+    t.host.actions.spawn("basic_crawler", 5, 20);
+    expect(t.host.testState().enemies.length).toBe(0);
+    t.frames(1);
+    expect(t.host.testState().enemies.length).toBeGreaterThanOrEqual(5);
+    expect(t.host.getSnapshot().log.at(-1)).toMatch(/Spawned 5/);
+  });
+
+  it("writes a 'next run' value only when the next run is built", () => {
+    const t = setup();
+    t.begin();
+    t.frames(2);
+    const base = LIVE_TUNING.waveDurationS;
+    t.host.actions.setValue("timing.waveDurationS", base + 10);
+    t.frames(2);
+    expect(LIVE_TUNING.waveDurationS).toBe(base);
+    expect(t.host.getSnapshot().needsRestart).toBe(true);
+    t.lifecycle.bridge.restartRun();
+    expect(LIVE_TUNING.waveDurationS).toBe(base + 10);
+    expect(t.host.getSnapshot().needsRestart).toBe(false);
+  });
+
+  it("uses the asked seed and class for one run, then draws fresh again", () => {
+    const t = setup();
+    t.begin();
+    t.host.actions.setNextRun({ seed: 4242, creatureId: "aquafin" });
+    t.lifecycle.bridge.restartRun();
+    expect(t.host.getSnapshot().readout.seed).toBe(4242);
+    expect(t.host.getSnapshot().nextRun.seed).toBeNull();
+    t.lifecycle.bridge.restartRun();
+    expect(t.host.getSnapshot().readout.seed).not.toBe(4242);
+  });
+});
+
+describe("modified run", () => {
+  it("is set by an override and by a debug command, and a new unmodified run clears it", () => {
+    const t = setup();
+    t.begin();
+    expect(isRunModified()).toBe(false);
+    t.host.actions.setValue("spawn.baseRate", 3);
+    expect(isRunModified()).toBe(true);
+    t.host.actions.resetAll();
+    expect(isRunModified()).toBe(false);
+    t.host.actions.killAll();
+    expect(isRunModified()).toBe(true);
+    t.lifecycle.bridge.restartRun();
+    expect(isRunModified()).toBe(false);
+    t.host.actions.setFlag("godMode", true);
+    expect(t.host.getSnapshot().modifiedReasons).toContain("god mode");
+  });
+
+  it("blocks the rank write and Keep progress, and an unmodified run writes both", async () => {
+    const modified = setup();
+    modified.begin();
+    modified.host.actions.setValue("spawn.baseRate", 3);
+    modified.lifecycle.bridge.abandonRun();
+    modified.frames(120);
+    await settle();
+    expect(
+      modified.lifecycle.store.getState().result,
+      "the run reached its results",
+    ).not.toBeNull();
+    expect(modified.save.getCharacter).not.toHaveBeenCalled();
+    modified.lifecycle.bridge.keepProgress?.();
+    expect(modified.save.settleRun).not.toHaveBeenCalled();
+    expect(modified.notices).toContain("Modified run: progress was not saved.");
+    expect(modified.lifecycle.persistence().modifiedNotice).toBeDefined();
+    modified.lifecycle.dispose();
+
+    installRunDevTap(null);
+    setRunModified(false);
+    restoreDefaults();
+    const clean = createEnv();
+    clean.begin();
+    clean.lifecycle.bridge.abandonRun();
+    clean.frames(120);
+    await settle();
+    expect(clean.save.getCharacter).toHaveBeenCalled();
+    clean.lifecycle.bridge.keepProgress?.();
+    expect(clean.save.settleRun).toHaveBeenCalled();
+    expect(clean.lifecycle.persistence().modifiedNotice).toBeUndefined();
+  });
+});

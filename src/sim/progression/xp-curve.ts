@@ -11,6 +11,7 @@
  * Layer: L2 (`sim`), importing `core` downward only.
  */
 
+import { LIVE_TUNING } from "@/content/tuning";
 import { PLAYER_LEVEL_CAP, XP_CURVE } from "./constants";
 
 export { XP_CURVE } from "./constants";
@@ -23,5 +24,5 @@ export { XP_CURVE } from "./constants";
  */
 export function xpToNext(level: number): number {
   const clamped = level < 1 ? 1 : level > PLAYER_LEVEL_CAP ? PLAYER_LEVEL_CAP : level;
-  return XP_CURVE[clamped] ?? 0;
+  return (XP_CURVE[clamped] ?? 0) * LIVE_TUNING.xpCurveMult;
 }

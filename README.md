@@ -44,6 +44,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Feel lab, interactive | `pnpm feel:serve --lab <lab>` (dev server opened at `?feel=1&lab=<lab>`; default lab `damage`) |
 | Rule-coverage report | `pnpm run rule-coverage` (every `01-core-rules.md` rule ID named by a test or listed as known-uncovered) |
 | Perf smoke (headless) | `pnpm run test:perf:smoke` (the `13` §10 stress scene: the 10 s smoke and the ten wave pool cycles; sim timing harness: `node tools/perf-sim.mjs`) |
+| Admin overlay browser spec | `pnpm exec playwright test tests/browser/admin-overlay.spec.ts --project=chromium` (dev build; writes `artifacts/admin-overlay/`) |
 | Browser tests | `pnpm run test:browser` (Playwright; starts `pnpm run dev` itself); one milestone: `pnpm exec playwright test --grep "@M8"` |
 | P1 and P1.5 gates | `pnpm exec playwright test --project=production` (builds and serves `dist/` itself; `@P1` and `@P15` write `artifacts/browser/`) |
 | Output pipeline capture | `pnpm exec playwright test --project=chromium --grep "@P29-glow"` (forces the post chain on and off by `?post=`; writes `artifacts/browser/glow-AFTER-post-{on,off}.png` and `artifacts/perf/glow-cost-post-{on,off}.json`; GPU timing needs `?gputime=1` on a GPU machine, `01` §29) |
@@ -68,7 +69,39 @@ and shard is its own verdict. Node version: `.nvmrc`.
 
 Before reporting, a session runs typecheck, lint, headless tests and the determinism gate
 (`AGENTS.md` §6). Do not add a row for a command that was never run. Dev-only surfaces in the
-dev server: `?debug=1` (sim overlay), `?feel=1&lab=damage` (feel-check lab), `?save=1` (save lab).
+dev server: `?debug=1` (sim overlay), `?feel=1&lab=damage` (feel-check lab), `?save=1` (save lab), and the admin overlay on a plain `/` page (below).
+
+## Dev admin overlay
+
+`DECISIONS.md` D-541. A dev-only panel for adjusting balance values, running debug commands and
+toggling content while playing. It is in the dev server only: a production build does not contain
+it (`tests/harness/admin-overlay-build.test.ts` builds both and greps).
+
+- **Open it:** run `pnpm run dev`, open `http://localhost:5173/`, begin a run and press the
+  backtick key (`` ` ``, shown in the panel header). Press it again or Escape to close. Dock it left
+  or right; sections collapse; the search box filters values by id, name, group or rule. While it is
+  closed it takes no input and no pointer lock. "Pause while open" (default on) holds the sim; with
+  it off the sim keeps running and losing the pointer lock does not pause the game.
+- **Balance values** come from one registry (`src/app/dev/admin/tunables.ts`) built from the content
+  tables: each has a rulebook rule, a range, its rulebook default and when it takes effect (`live`,
+  `next spawn`, or `next run`, which needs Restart run). Values past a rulebook range or cap are
+  clamped and the log names the rule. Changes are remembered in this browser and re-applied at the next
+  run start.
+- **Modified run:** a run that has any value changed, content toggled, debug command used, debug
+  flag on, time scale other than 1, or its seed, class or map overridden is a *modified run*. The
+  MODIFIED RUN badge shows on the page, even with the panel closed. A modified run saves no rank,
+  cannot Keep progress and unlocks nothing; its results screen says so. Reset all (or Restart run
+  with everything reset) makes the next run unmodified.
+- **Presets:** save named presets in the browser, or Export a file
+  (`horden-admin-preset`, version 1). The file holds only the values that differ from the
+  defaults, each with its default and the rulebook rule it belongs to, and the game commit.
+  Import refuses a file with a newer version, an unknown id or a value out of range.
+- **From a preset to the rulebook:** a preset is a proposal and the overlay never writes into the
+  repo. To adopt one, open a change that, for each exported `rule`, edits the number in
+  `docs/design/01-core-rules.md` and the single declaration site the rule names, with a measured
+  reason (`AGENTS.md` §8: a change to a rulebook value is the owner's decision), then records it in
+  `DECISIONS.md`. A value that cites a safety range (not a rule's own range) needs the rulebook to
+  fix a valid range first.
 
 ## Docker
 

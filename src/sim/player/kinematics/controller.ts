@@ -26,14 +26,12 @@ import {
   AIR_CONTROL_ACCEL_MPSS,
   AIR_CONTROL_SPEED_MULT,
   COYOTE_TIME_S,
-  DASH_CHARGES_BASE,
   DASH_CHARGE_RECHARGE_S,
   DASH_RECHARGE_FLOOR_MULT,
   GRAVITY_MPSS,
   GROUND_SNAP_TOLERANCE_M,
   JUMP_BUFFER_S,
   JUMP_RELEASE_VELOCITY_MPS,
-  JUMP_VELOCITY_MPS,
   PLAYER_ACCEL_MPSS,
   PLAYER_CAPSULE_HEIGHT_M,
   PLAYER_CAPSULE_RADIUS_M,
@@ -42,6 +40,7 @@ import {
   TERMINAL_FALL_MPS,
 } from "@/content/player";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { LIVE_TUNING } from "@/content/tuning";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { moveTowards, sinCosOf, type SinCos, type Vec3 } from "@/core/math";
 import { TICKS_PER_SECOND, secondsToTicks } from "@/core/time";
@@ -292,10 +291,10 @@ export function stepPlayerKinematics(
   const hasInput = desired.x !== 0 || desired.z !== 0;
 
   // (3) Dash state: the chained recharge timer (`R-3.16`), then the start test.
-  const maxCharges = DASH_CHARGES_BASE + env.bonusCharges;
+  const maxCharges = LIVE_TUNING.dashChargesBase + env.bonusCharges;
   // R-3.16: the period shrinks by `ΣdashRechargePct`, never below the floor.
-  let period = Math.round(DASH_RECHARGE_TICKS * (1 - env.dashRechargePct));
-  if (period < DASH_RECHARGE_MIN_TICKS) period = DASH_RECHARGE_MIN_TICKS;
+  let period = Math.round(LIVE_TUNING.dashRechargeTicks * (1 - env.dashRechargePct));
+  if (period < LIVE_TUNING.dashRechargeMinTicks) period = LIVE_TUNING.dashRechargeMinTicks;
   if (row.dashCharges > maxCharges) row.dashCharges = maxCharges;
   if (row.dashCharges < maxCharges) {
     if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = period;
@@ -380,7 +379,7 @@ export function stepPlayerKinematics(
   let grounded = wasGrounded;
   if (row.jumpBufferTicks > 0) {
     if (!dashing && !blocked && (grounded || row.coyoteTicks > 0)) {
-      body.playerVelY = JUMP_VELOCITY_MPS;
+      body.playerVelY = LIVE_TUNING.jumpVelocityMps;
       grounded = false;
       row.coyoteTicks = 0;
       row.jumpBufferTicks = 0;

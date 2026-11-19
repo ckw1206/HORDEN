@@ -36,6 +36,7 @@
  */
 
 import { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS } from "@/content/player";
+import { LIVE_TUNING } from "@/content/tuning";
 import { requireRegion } from "@/content/maps";
 import { type RegionDef } from "@/content/maps/verdant_wilds";
 import { setInvulnerable } from "@/sim/combat";
@@ -89,7 +90,7 @@ function visitPlayerRow(index: number, row: PlayerRow): void {
 const env: KinematicEnv = {
   solids: { floorY: 0, boxes: [] },
   bounds: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
-  maxSpeed: PLAYER_MAX_SPEED_MPS,
+  maxSpeed: LIVE_TUNING.playerMaxSpeedMps,
   bonusCharges: 0,
   dashRechargePct: 0,
   frozen: false,
@@ -135,7 +136,7 @@ export const PlayerMovementSystem: SystemDef = {
     // R-3.1, R-20.2: the class's base multiplier scales the reference speed.
     const playerClass = world.playerClass;
     env.maxSpeed = Math.min(
-      PLAYER_MAX_SPEED_MPS * (playerClass?.moveSpeedMult ?? 1) * runMoveSpeedFactor(run),
+      LIVE_TUNING.playerMaxSpeedMps * (playerClass?.moveSpeedMult ?? 1) * runMoveSpeedFactor(run),
       PLAYER_MAX_SPEED_CAP_MPS,
     );
     // R-21.2: the dash input runs the class's dash style.

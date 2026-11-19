@@ -65,6 +65,7 @@ import { idx, type EntityHandle } from "@/core/ecs";
 import type { EnemyDefId } from "@/core/ids";
 import type { EnemyTier } from "@/core/content-enums";
 import { ARCHETYPE_STATS, ENEMY_DEFS, type EnemyDef } from "@/content/enemies";
+import { onTuningApplied } from "@/content/tuning";
 import {
   ELITE_DEFS,
   ELITE_MODIFIER_DEFS,
@@ -234,21 +235,29 @@ interface ArchetypeRow {
   readonly elitePromotable: boolean;
 }
 
-const ARCHETYPE_ROWS: readonly ArchetypeRow[] = ENEMY_DEFS.map((def, code) => ({
-  id: def.id,
-  code,
-  elitePromotable: def.flags.elitePromotable,
-  tier: ENEMY_TIER_CODES[def.tier],
-  maxHealth: def.stats.maxHealth,
-  damage: ARCHETYPE_STATS.get(def.id)?.damage ?? def.stats.damage,
-  moveSpeed: def.stats.moveSpeed,
-  capsuleRadiusM: def.stats.capsule.radius,
-  capsuleHeightM: def.stats.capsule.height,
-  // `06` §3.3: modules compose by priority order and the **first** entry is the
-  // module that owns the velocity intent for every MVP archetype (each record in
-  // `06` §2.3 declares exactly one). Read at module load, never per tick.
-  behaviourKey: def.behaviours.length > 0 ? def.behaviours[0]!.key : undefined,
-}));
+/** Builds the rows from the content records; rebuilt when the dev overlay patches them (`D-541`). */
+function buildArchetypeRows(): ArchetypeRow[] {
+  return ENEMY_DEFS.map((def, code) => ({
+    id: def.id,
+    code,
+    elitePromotable: def.flags.elitePromotable,
+    tier: ENEMY_TIER_CODES[def.tier],
+    maxHealth: def.stats.maxHealth,
+    damage: ARCHETYPE_STATS.get(def.id)?.damage ?? def.stats.damage,
+    moveSpeed: def.stats.moveSpeed,
+    capsuleRadiusM: def.stats.capsule.radius,
+    capsuleHeightM: def.stats.capsule.height,
+    // `06` §3.3: modules compose by priority order and the **first** entry is the
+    // module that owns the velocity intent for every MVP archetype (each record in
+    // `06` §2.3 declares exactly one). Read at module load, never per tick.
+    behaviourKey: def.behaviours.length > 0 ? def.behaviours[0]!.key : undefined,
+  }));
+}
+
+const ARCHETYPE_ROWS: ArchetypeRow[] = buildArchetypeRows();
+onTuningApplied(() => {
+  ARCHETYPE_ROWS.splice(0, ARCHETYPE_ROWS.length, ...buildArchetypeRows());
+});
 
 /** An `EliteDef` and its index in `ELITE_DEFS` (the index the `archetypeId` encoding carries). */
 interface EliteRow {

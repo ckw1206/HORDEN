@@ -22,7 +22,7 @@
 import { ROUND_CHOICE_EVERY_N_ROUNDS } from "@/content/balance";
 import type { RoundEventDef } from "@/content/keys";
 import { applyRoundBurst } from "../spawn";
-import { INTER_WAVE_PAUSE_TICKS } from "../stage";
+import { LIVE_TUNING } from "@/content/tuning";
 import type { Sim } from "../bootstrap";
 import { collectAllLoot, dropRoundClearLoot } from "../loot";
 import { drawRoundEvent } from "./event-draw";
@@ -153,7 +153,7 @@ export function stepRound(sim: Sim, defs: readonly RoundEventDef[], scratch: Rou
     const index = classicRoundIndex(stage);
     cleared =
       stage.state === "WAVE_COMPLETE" &&
-      stage.interWavePauseTicks === INTER_WAVE_PAUSE_TICKS &&
+      stage.interWavePauseTicks === LIVE_TUNING.interWavePauseTicks &&
       round.roundIndex === index;
     if (stage.state === "WAVE_ACTIVE" && index !== round.roundIndex) startIndex = index;
   }

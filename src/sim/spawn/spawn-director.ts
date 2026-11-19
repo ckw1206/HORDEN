@@ -38,7 +38,8 @@
 import type { Rng } from "@/core/rng";
 import type { RunMode } from "@/core/content-enums";
 import { TICKS_PER_SECOND } from "@/core/time";
-import { ELITE_TYPE_IDS, SPAWN_BASE_RATE, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
+import { ELITE_TYPE_IDS, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
+import { LIVE_TUNING } from "@/content/tuning";
 import type { RegionWeightKey } from "@/content/keys";
 import type { EnemyDefId } from "@/core/ids";
 import { difficulty, roundWaveOf } from "./difficulty";
@@ -331,7 +332,7 @@ export function stepSpawnDirector(
 
     // `R-11.13`: accrue, then clamp — excess is discarded, never banked.
     // `R-11.17`: effective rate is `spawnBudgetRate × waveSpawnMult × eventSpawnMult`.
-    const rate = SPAWN_BASE_RATE * d * scratch.throttle.rateMultiplier * eventSpawnMult;
+    const rate = LIVE_TUNING.spawnBaseRate * d * scratch.throttle.rateMultiplier * eventSpawnMult;
     const accrued = state.budget + rate / TICKS_PER_SECOND;
     state.budget = accrued > SPAWN_BUDGET_BACKLOG_MAX ? SPAWN_BUDGET_BACKLOG_MAX : accrued;
 

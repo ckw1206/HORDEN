@@ -55,6 +55,14 @@ if (rootElement !== null) {
     // Every lab is asked for by a URL parameter, so a page with none is the game: start it
     // now rather than after the dev graph has loaded.
     if (location.search === "") game = mount(rootElement);
+    // The dev admin overlay (`DECISIONS.md` D-541): a plain game page carries it, opened with a
+    // key. It sits behind the same `import.meta.env.DEV` guard, so a production bundle drops it.
+    if (location.search === "") {
+      void import("./dev/admin").then(({ installAdminOverlay }) => {
+        const installed = installAdminOverlay(document);
+        import.meta.hot?.dispose(() => installed.dispose());
+      });
+    }
     void import("./dev").then(
       async ({
         mountDevOverlay,

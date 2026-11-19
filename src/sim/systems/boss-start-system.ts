@@ -58,7 +58,8 @@ import { playerHandleOf } from "@/sim/player";
 import { requireRegion } from "@/content/maps";
 import { type RegionDef } from "@/content/maps/verdant_wilds";
 import type { BossDef } from "@/content/bosses";
-import { SURVIVAL_BOSS_CYCLE, SURVIVAL_BOSS_PERIOD_S } from "@/content/balance";
+import { SURVIVAL_BOSS_CYCLE } from "@/content/balance";
+import { LIVE_TUNING } from "@/content/tuning";
 import { difficulty, survivalBossForCycleIndex } from "../spawn";
 import { bossToStart, gateBossForKind } from "../spawn/boss-invocation";
 // The boss's entity materialisation (`R-12.1`, `R-16.7`). Imported
@@ -194,7 +195,7 @@ function startDueSurvivalBoss(sim: Sim): void {
   const { world } = sim;
   let seen = survivalSeenByWorld.get(world);
   if (seen === undefined) {
-    seen = { nextAtS: SURVIVAL_BOSS_PERIOD_S };
+    seen = { nextAtS: LIVE_TUNING.survivalBossPeriodS };
     survivalSeenByWorld.set(world, seen);
   }
   const mirror = world.budget.nextSurvivalBossAtS;
@@ -206,7 +207,7 @@ function startDueSurvivalBoss(sim: Sim): void {
   const def = bossDefById(survivalBossForCycleIndex(consumedIndex));
   if (def === undefined) return;
 
-  const dueAtS = mirror - SURVIVAL_BOSS_PERIOD_S;
+  const dueAtS = mirror - LIVE_TUNING.survivalBossPeriodS;
   const d = difficulty({
     runTimeS: dueAtS,
     regionIndex: 0,

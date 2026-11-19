@@ -53,6 +53,7 @@ import {
 } from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
+import { currentRunDevTap } from "./run-dev-tap";
 import { createRunUiBridge, type BridgeHost } from "./run-ui-bridge";
 
 /** The seams a {@link RunDriver} is built from. */
@@ -173,6 +174,7 @@ export function createRunDriver(
   function disposeRun(run: ActiveRun): void {
     if (run.disposed) return;
     run.disposed = true;
+    currentRunDevTap()?.runEnded();
     if (run.frameToken !== null) deps.cancelFrame(run.frameToken);
     run.frameToken = null;
     run.loop.dispose();
@@ -216,13 +218,18 @@ export function createRunDriver(
   function frame(run: ActiveRun, nowMs: number): void {
     if (run.disposed) return;
     run.frameToken = null;
-    const deltaSeconds =
+    const rawDeltaSeconds =
       run.lastFrameMs === null ? 0 : Math.max(0, (nowMs - run.lastFrameMs) / 1000);
     run.lastFrameMs = nowMs;
+    // The dev admin overlay (absent in production) scales or holds the sim's time here and runs
+    // its queued work at this tick boundary (`DECISIONS.md` D-541).
+    const tap = currentRunDevTap();
+    const plan = tap === null ? null : tap.beforeFrame(run.sim);
+    const deltaSeconds = plan === null ? rawDeltaSeconds : rawDeltaSeconds * plan.timeScale;
     // The presentation sees at most the `09` §5.2 ceiling: a long stall must not move the
     // follow springs or the framing blend a whole step. The loop keeps the raw delta —
     // its sub-step clamp and discard policy are owned by `services/clock` (`R-14.2`).
-    const drawDt = Math.min(CAMERA_CONFIG.maxDrawDtS, deltaSeconds);
+    const drawDt = Math.min(CAMERA_CONFIG.maxDrawDtS, rawDeltaSeconds);
 
     const sim = run.sim;
     run.input.setSessionPhase(sim.world.run.phase);
@@ -230,7 +237,12 @@ export function createRunDriver(
     // The stepped-tick count goes straight back to the service: a frame that
     // stepped no tick read no `pressed` edge, and its edges must reappear in the
     // next sample so the press still reaches exactly one tick (R-14.6, R-18.2).
-    run.input.noteTicksStepped(run.loop.frame(deltaSeconds, input));
+    let stepped = run.loop.frame(deltaSeconds, input);
+    if (plan !== null && plan.stepTicks > 0) {
+      stepSimulation(sim, plan.stepTicks, input);
+      stepped += plan.stepTicks;
+    }
+    run.input.noteTicksStepped(stepped);
     // The tick batch may have changed the phase (a level-up opens, the player dies); the
     // service releases the pointer lock on leaving a live phase, so tell it before the draw.
     run.input.setSessionPhase(sim.world.run.phase);
@@ -244,10 +256,11 @@ export function createRunDriver(
     run.renderer.setScreenShake?.(deps.screenShake?.() ?? true);
     // A clamped delta means the gap the springs would have eased across is gone; snap the
     // rig instead (`09` §5.2).
-    if (drawDt < deltaSeconds) run.renderer.resetView?.();
+    if (drawDt < rawDeltaSeconds) run.renderer.resetView?.();
     run.renderer.draw(publishRenderSnapshot(sim, run.loop.alpha), drawDt, input);
 
     publishToStore(run);
+    tap?.afterFrame(sim, rawDeltaSeconds * 1000);
 
     // The frame's own work (a UI callback it triggered) may have disposed the run.
     if (!run.disposed) run.frameToken = deps.requestFrame(run.onFrame);
@@ -283,7 +296,14 @@ export function createRunDriver(
     renderer.setEnemyScale?.(sim.world.progression.challenge.enemyRenderScale);
     let input: InputService;
     try {
-      input = deps.createInput({ target: host, onPauseRequest: () => bridge.pause() });
+      input = deps.createInput({
+        target: host,
+        onPauseRequest: () => {
+          // The admin panel releases the pointer lock to be clickable; that is not a pause.
+          if (currentRunDevTap()?.suppressLockPause() === true) return;
+          bridge.pause();
+        },
+      });
     } catch (error) {
       renderer.dispose();
       throw error;
@@ -299,7 +319,19 @@ export function createRunDriver(
     };
     const impactInfo = { cause: 0 as ImpactKind, handle: 0, self: false };
     const loop = createSimLoop({
-      step: (dtTicks, latched) => stepSimulation(sim, dtTicks, latched),
+      step: (dtTicks, latched) => {
+        const tap = currentRunDevTap();
+        if (tap === null) {
+          stepSimulation(sim, dtTicks, latched);
+          return;
+        }
+        // One tick at a time, so the tap's per-tick modifiers run at every tick boundary.
+        for (let i = 0; i < dtTicks; i += 1) {
+          tap.beforeTick(sim);
+          stepSimulation(sim, 1, latched);
+          tap.afterTick(sim);
+        }
+      },
       session: {
         get phase() {
           return sim.world.run.phase;
@@ -345,6 +377,13 @@ export function createRunDriver(
     current = run;
     host.focus();
     run.frameToken = deps.requestFrame(run.onFrame);
+    currentRunDevTap()?.runStarted({
+      sim,
+      restart: restartRun,
+      requestPointerLock: () => {
+        void input.requestPointerLock().catch(() => undefined);
+      },
+    });
   }
 
   /** A Retry from the UI: a run that cannot be built is reported to the page, not thrown into a click. */

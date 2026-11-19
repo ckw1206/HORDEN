@@ -51,6 +51,7 @@
  */
 
 import { ENEMY_DEFS } from "@/content/enemies";
+import { onTuningApplied } from "@/content/tuning";
 import type { RegionWeightKey } from "@/content/keys";
 import { loadRegion } from "@/content/maps";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
@@ -77,15 +78,23 @@ import { phaseMask, type SystemDef } from "./system-def";
  * gameplay-affecting results computed per tick, not about a one-time catalogue
  * projection whose output order is then frozen.
  */
-const ARCHETYPE_CANDIDATES: readonly ArchetypeCandidate[] = ENEMY_DEFS.map((def) => ({
-  id: def.id,
-  spawnCost: def.spawn.spawnCost,
-  unlockAtRunTimeS: def.spawn.unlockAtRunTimeS,
-  unlockRound: def.spawn.unlockRound,
-  directorEligible: def.spawn.directorEligible,
-}))
-  .slice()
-  .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+/** Builds the candidates from the content records; rebuilt when the dev overlay patches them (`D-541`). */
+function buildArchetypeCandidates(): ArchetypeCandidate[] {
+  return ENEMY_DEFS.map((def) => ({
+    id: def.id,
+    spawnCost: def.spawn.spawnCost,
+    unlockAtRunTimeS: def.spawn.unlockAtRunTimeS,
+    unlockRound: def.spawn.unlockRound,
+    directorEligible: def.spawn.directorEligible,
+  }))
+    .slice()
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+const ARCHETYPE_CANDIDATES: ArchetypeCandidate[] = buildArchetypeCandidates();
+onTuningApplied(() => {
+  ARCHETYPE_CANDIDATES.splice(0, ARCHETYPE_CANDIDATES.length, ...buildArchetypeCandidates());
+});
 
 /** The elite ids the active content provides, for `R-18.14`'s registry check. */
 const ELITE_IDS: ReadonlySet<string> = new Set(ELITE_DEFS.map((def) => def.id as string));

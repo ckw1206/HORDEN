@@ -18,3 +18,11 @@ export type { BridgeHost } from "./run-ui-bridge";
 export { newRunSeed } from "./run-seed";
 export { copyProjection } from "./projection-copy";
 export { equippedGearFor } from "./equipped-gear";
+export { currentRunDevTap, installRunDevTap } from "./run-dev-tap";
+export type { RunDevHandle, RunDevTap } from "./run-dev-tap";
+export {
+  isRunModified,
+  NOTICE_MODIFIED_RUN,
+  setRunModified,
+  subscribeRunModified,
+} from "./run-modified";

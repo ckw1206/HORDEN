@@ -150,3 +150,12 @@ export const RunTimer: SystemDef = {
     sim.world.run.runTimeS = seconds;
   },
 };
+
+/**
+ * Move the run clock to `seconds` (`R-1.15`'s one owner is this file). Used by the dev admin
+ * overlay's "jump to time" at a tick boundary (`DECISIONS.md` D-541); `RunTimer` resynchronises its
+ * tick accumulator from the world's value on its next run, so the clock continues from `seconds`.
+ */
+export function setRunTimeS(sim: Sim, seconds: number): void {
+  sim.world.run.runTimeS = seconds;
+}

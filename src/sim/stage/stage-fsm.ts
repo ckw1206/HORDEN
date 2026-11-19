@@ -31,6 +31,7 @@
  */
 
 import { INTER_WAVE_PAUSE_S, WAVES_PER_WAVE_REGION, WAVE_DURATION_S } from "@/content/balance";
+import { LIVE_TUNING } from "@/content/tuning";
 import type { RegionKind, RegionKey } from "@/content/maps/verdant_wilds";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import type { RunMode } from "@/core/content-enums";
@@ -371,20 +372,20 @@ export function stepWaveClock(fsm: StageFsm, dtTicks: number): number {
     }
 
     // Inside a running wave. Consume what is left of it.
-    const waveRemaining = WAVE_DURATION_TICKS - fsm.waveElapsedTicks;
+    const waveRemaining = LIVE_TUNING.waveDurationTicks - fsm.waveElapsedTicks;
     if (remaining < waveRemaining) {
       fsm.waveElapsedTicks += remaining;
       break;
     }
     remaining -= waveRemaining;
-    fsm.waveElapsedTicks = WAVE_DURATION_TICKS;
+    fsm.waveElapsedTicks = LIVE_TUNING.waveDurationTicks;
     wavesCompleted += 1;
 
     // The wave ended: enter `R-11.17`'s zero-rate pause (`07` §8.1's
     // `WAVE_ACTIVE → WAVE_COMPLETE`). The pause is honoured whether or not this
     // was the final wave, because it is where the player sweeps orbs (`07` §9.6).
     fsm.state = "WAVE_COMPLETE";
-    fsm.interWavePauseTicks = INTER_WAVE_PAUSE_TICKS;
+    fsm.interWavePauseTicks = LIVE_TUNING.interWavePauseTicks;
   }
 
   return wavesCompleted;

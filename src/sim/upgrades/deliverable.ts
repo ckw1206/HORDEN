@@ -21,6 +21,7 @@ import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import { EVOLUTION_DEFS, evolutionsById } from "@/content/evolutions";
 import type { EvolutionDef } from "@/content/evolutions";
 import type { UpgradeDef, UpgradeEffect } from "@/content/upgrades";
+import { LIVE_TUNING } from "@/content/tuning";
 import { deliveryKindIsImplemented, strategyYieldsTarget } from "@/sim/abilities";
 
 const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
@@ -36,6 +37,8 @@ function canFire(
 
 /** Whether the ability `id` can fire: delivery implemented and a target resolves (unknown ids pass). */
 function abilityFires(id: string): boolean {
+  // The dev admin overlay's skill toggle: a disabled skill is never offered (`D-541`).
+  if (LIVE_TUNING.disabledAbilityIds.has(id)) return false;
   const def = ABILITY_BY_ID.get(id);
   return def === undefined || canFire(def.deliveryKind, def.targetStrategy);
 }

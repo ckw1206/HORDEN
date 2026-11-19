@@ -70,6 +70,7 @@
 import { idx } from "@/core/ecs";
 import type { EntityHandle } from "@/core/ecs";
 import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
+import { onTuningApplied } from "@/content/tuning";
 import type { EnemyAttack, EnemyDef } from "@/content/enemies";
 import type { Sim } from "../bootstrap";
 import {
@@ -128,19 +129,27 @@ interface AttackRow {
   readonly attack: EnemyAttack | null;
 }
 
-const ATTACK_ROWS: readonly AttackRow[] = ENEMY_DEFS.map((def) => {
-  const stat = ARCHETYPE_STATS.get(def.id);
-  return {
-    // `R-11.2` is the single declaration site for all four columns. A def with no
-    // row cannot be authored (`archetypeStatRow` throws at load), so these
-    // fallbacks are unreachable for a catalogue that passed load validation; they
-    // exist to keep the projection total rather than to supply a plausible value.
-    attackRangeM: stat?.attackRangeM ?? 0,
-    attackIntervalS: stat?.attackIntervalS ?? 0,
-    damage: stat?.damage ?? 0,
-    element: stat?.element ?? "Physical",
-    attack: def.attack,
-  };
+/** Builds the rows from the content records; rebuilt when the dev overlay patches them (`D-541`). */
+function buildAttackRows(): AttackRow[] {
+  return ENEMY_DEFS.map((def) => {
+    const stat = ARCHETYPE_STATS.get(def.id);
+    return {
+      // `R-11.2` is the single declaration site for all four columns. A def with no
+      // row cannot be authored (`archetypeStatRow` throws at load), so these
+      // fallbacks are unreachable for a catalogue that passed load validation; they
+      // exist to keep the projection total rather than to supply a plausible value.
+      attackRangeM: stat?.attackRangeM ?? 0,
+      attackIntervalS: stat?.attackIntervalS ?? 0,
+      damage: stat?.damage ?? 0,
+      element: stat?.element ?? "Physical",
+      attack: def.attack,
+    };
+  });
+}
+
+const ATTACK_ROWS: AttackRow[] = buildAttackRows();
+onTuningApplied(() => {
+  ATTACK_ROWS.splice(0, ATTACK_ROWS.length, ...buildAttackRows());
 });
 
 /**

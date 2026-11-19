@@ -7,7 +7,8 @@
  */
 
 import { TICKS_PER_SECOND } from "@/core/time";
-import { WAVES_PER_WAVE_REGION, WAVE_DURATION_TICKS, type StageFsm } from "../stage";
+import { LIVE_TUNING } from "@/content/tuning";
+import { WAVES_PER_WAVE_REGION, type StageFsm } from "../stage";
 
 /** R-19.1's Classic index for the stage machine's current region and wave. */
 export function classicRoundIndex(stage: StageFsm): number {
@@ -21,5 +22,5 @@ export function classicRoundIndex(stage: StageFsm): number {
  */
 export function survivalRoundIndex(runTimeS: number): number {
   const ticks = Math.round(runTimeS * TICKS_PER_SECOND);
-  return 1 + Math.floor(ticks / WAVE_DURATION_TICKS);
+  return 1 + Math.floor(ticks / LIVE_TUNING.waveDurationTicks);
 }

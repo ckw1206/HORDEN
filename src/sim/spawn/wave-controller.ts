@@ -16,13 +16,12 @@
 import {
   ELITE_WAVE_BUDGET_MULT,
   ELITE_WAVE_GUARANTEED_ELITES,
-  INTER_WAVE_PAUSE_S,
   SURVIVAL_ELITE_BUDGET_MULT,
   SURVIVAL_ELITE_PERIOD_S,
   SURVIVAL_ELITE_WINDOW_S,
   WAVES_PER_WAVE_REGION,
-  WAVE_DURATION_S,
 } from "@/content/balance";
+import { LIVE_TUNING } from "@/content/tuning";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { RunMode } from "@/core/content-enums";
 
@@ -130,7 +129,7 @@ export function stepWaveClock(
   // region's waves are complete, and the wave multiplier while a wave runs.
   out.waveSpawnMult = waveSpawnMult(mode, state.waveIndex);
   const regionComplete =
-    state.waveIndex >= WAVES_PER_WAVE_REGION && state.waveElapsedS >= WAVE_DURATION_S;
+    state.waveIndex >= WAVES_PER_WAVE_REGION && state.waveElapsedS >= LIVE_TUNING.waveDurationS;
   out.rateMultiplier = state.interWavePauseS > 0 || regionComplete ? 0 : out.waveSpawnMult;
 }
 
@@ -171,9 +170,9 @@ function consumeWaveTime(state: WaveClockState, dtS: number): void {
     if (
       state.waveIndex >= WAVES_PER_WAVE_REGION &&
       state.interWavePauseS <= 0 &&
-      state.waveElapsedS >= WAVE_DURATION_S
+      state.waveElapsedS >= LIVE_TUNING.waveDurationS
     ) {
-      state.waveElapsedS = WAVE_DURATION_S;
+      state.waveElapsedS = LIVE_TUNING.waveDurationS;
       return;
     }
 
@@ -199,13 +198,13 @@ function consumeWaveTime(state: WaveClockState, dtS: number): void {
     }
 
     // Inside a running wave. Consume what is left of it.
-    const waveRemaining = WAVE_DURATION_S - state.waveElapsedS;
+    const waveRemaining = LIVE_TUNING.waveDurationS - state.waveElapsedS;
     if (remaining < waveRemaining) {
       state.waveElapsedS += remaining;
       return;
     }
     remaining -= waveRemaining;
-    state.waveElapsedS = WAVE_DURATION_S;
+    state.waveElapsedS = LIVE_TUNING.waveDurationS;
 
     if (state.waveIndex >= WAVES_PER_WAVE_REGION) {
       // The last wave has ended; the region's waves are complete. `waveElapsedS`
@@ -214,7 +213,7 @@ function consumeWaveTime(state: WaveClockState, dtS: number): void {
       return;
     }
     // The wave ended: enter the pause (`R-11.17`).
-    state.interWavePauseS = INTER_WAVE_PAUSE_S;
+    state.interWavePauseS = LIVE_TUNING.interWavePauseS;
   }
 }
 
