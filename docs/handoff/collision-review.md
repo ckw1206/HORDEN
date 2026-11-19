@@ -195,3 +195,13 @@ Every run now resolves enemy and boss steps through the engine's static world (t
 | Enemy spawn ring point | `sin`/`cos` of a drawn angle | one of 1,024 table directions | `tests/unit/core/unit-circle.test.ts`; `engine-input-math.test.ts` |
 | Projectile, player, pickups, LoS | custom | custom (later steps) | not covered |
 
+## 1c. The player (D-530)
+
+| Pair | In a run | On the engine world (tested, not installed) |
+|---|---|---|
+| Player -> obstacles, solid props, platform sides | stock per-axis sweep (X then Z), contact exactly at `wall - radius` | per-axis engine slide; rests 1 cm short of a wall |
+| Player -> ramps | analytic: a ramp side blocks when the slope at the target exceeds a step; support height analytic | unchanged (ramps are not colliders) |
+| Player -> platform tops, ground | analytic `sampleSupportHeight` (exact closed forms for `y`) | unchanged |
+| Player -> map bounds | clamp after both axes | unchanged |
+| Aim yaw -> direction | `sinCosOf` (platform-safe) | the same |
+

@@ -1432,6 +1432,14 @@
   6. `stone_eruption`'s linger is `sim` (it is a ground zone, R-25.3), not the 0.6 s of its `22` §3 row.
 - **Reversal:** each is a record or a function in `src/render/effects` (`sets.ts`, `play.ts`) or `src/render/feedback`; removing R-24.11 removes `PRES_DMG_NUM_AGGREGATE_S` and the pool's `merge`.
 
+## D-504 — Bosses probe ahead with fixed feelers and steer round blockers (the D-451 follow-up)
+
+- **Date:** 2026-11-16 (issue #42; the coordinator built it under the owner's instruction; **owner to confirm** the three values below).
+- **Decision:** a walking boss casts the fixed fan of `R-12.15` each tick: five feeler rays (forward, ±30°, ±60°), a literal cosine/sine table with no runtime trigonometry. It walks the first clear ray in ascending index, commits to the side it chose for a fixed number of ticks, and when all rays are blocked walks along the face toward its committed side (the older face probe, `stepsAroundFace`, only picks the side when none is committed). The steering memory is two `Boss` row fields, `steerSide` and `steerTicksLeft`, and both are hashed (`R-16.5`), because they decide later ticks.
+- **Values (design silent, smallest reversible option):** `BOSS_FEELER_LENGTH_M = 4.0` and `BOSS_STEER_COMMIT_TICKS = 30` have no source in the issue; the angles are the issue's own example. All three are proposals, one constant each in `content/bosses/constants.ts`.
+- **Consequences:** the replay hash moves (new hashed fields, and boss walks change); the fixtures are re-recorded on linux/amd64 after the last rebase. On linux/amd64 (Node 26.13.0) `golden.bin` and both M2 lab recordings re-derive unchanged and only `rich.bin` is re-recorded. The Ashen Highlands gate test is unchanged. The Classic whole-run gate takes seed 7: of seeds 1 to 12, seed 7 alone wins and lands a boss-move hit once bosses steer. `07` §4.4's root-ring "known limit" paragraph is replaced.
+- **Reversal:** remove the feeler pass and the two row fields, restore the older paragraph in `07`, re-record the fixtures.
+
 ## D-505 — Choices the gear, loot and gold design leaves open, as built in branch B4
 
 - **Source:** branch B4 (`feat/gear-loot`). Where `01` §22–§24, `20` and `12` §16 give no value or no reading, B4 ships the choices below. Each is **owner to confirm**; the owner's rulings on items 8–10 are recorded where they arrive.
@@ -1451,6 +1459,7 @@
   13. The ledger record of a collected item is allocated at collection, once per item, the one allocation on the tick path in `sim/loot`.
   14. The loot actors' spin, bob, pulse and opacity values are presentation tunables without rule IDs (`src/render/scene/loot-actors.ts`, `loot-meshes.ts`).
 - **Reversal:** each item is a value or one-line condition in the file named, or a doc line; none moves a rulebook number.
+
 ## D-506 — Where the B5 tree code lives, and what the validator checks
 
 - **Decision (owner confirmed items 1–4 as built, relayed by the coordinator; the heartwood registry stays in `sim/heartwoods` unless B4's layout makes the fold awkward):**
@@ -1468,39 +1477,6 @@
   10. `heartwoods` folds after `buildEntries`, each id as its index in `HEARTWOOD_IDS`, only when non-empty.
   11. Save: a duplicate node id, an unconnected node, an unknown node or more than `TREE_POINTS_MAX` nodes resets the whole class tree and refunds its `essenceSpent` into the balance; a class with `essenceSpent > 0` and no nodes is also reset and refunded, so no Essence is stranded; unsorted valid `allocated` is sorted on load. Refusal reasons are `checkAllocate`'s plus `unknown-class` and `nothing-to-reset`.
   12. Locked tree nodes stay selectable (the Allocate control names why: "Not connected"); they differ in fill and outline, not in focusability.
-
-
-
-## D-520 — Skill VFX look pass: layered looks, one blend, thirteen primitives
-
-- **Source:** the owner's complaint that every skill effect read as a white primitive; render-only work in `src/render/effects`.
-- **Finding:** the colours were never the bug. `layout` wrote each element's token into the instance colour and the run renderer drew it (verified in the run renderer with synthetic casts: orange, blue, green and yellow all reach the screen). The look was poor because every part was a tiny flat opaque primitive on one row per skill, the same row for every phase, with no glow, trail or impact, and the steel-white physical token on bright grass. A regression test now fails if instance colours stop carrying the element (`tests/render/vfx/layout.test.ts`, `mesh.test.ts`).
-- **Decision:** all **owner to confirm**.
-  1. A look is a record of layers (R-25.8) and every cast and impact falls back to an element muzzle and burst table (R-25.2's motion signatures), so every skill has a flourish and a skill overrides only where its `22` §3 row differs. Reversal: drop the fallback by giving every record its own `cast` and `hit`.
-  2. Thirteen primitive kinds, one draw call each, with a shader per family and no texture (R-25.9). Reversal: the `FAMILY` and geometry tables in `material.ts` and `geometry.ts`.
-  3. One premultiplied blend for all (solid, glow and ribbon alike), no depth write, no sort. Chosen over additive-only because additive light disappears on the bright grass.
-  4. Instance colours are written as sRGB and the shader writes them to the canvas untouched; the old gamma round-trip is gone.
-  5. Physical keeps `#D8DEE6` (R-25.2 is binding); a dark rim in the solid shader and the gold accent carry it. If the owner wants a hue, that is a rulebook change to R-25.2, not a render one.
-  6. The size factor (`SIZE_BOOST` in `layout.ts`) is 1.8: effects must read from the run camera, which sits behind and above the player.
-- **Reversal:** each item is a record or a function in `src/render/effects`; no sim, content or snapshot file changes, and the golden hash does not move.
-
-## D-504 — Bosses probe ahead with fixed feelers and steer round blockers (the D-451 follow-up)
-
-- **Date:** 2026-11-16 (issue #42; the coordinator built it under the owner's instruction; **owner to confirm** the three values below).
-- **Decision:** a walking boss casts the fixed fan of `R-12.15` each tick: five feeler rays (forward, ±30°, ±60°), a literal cosine/sine table with no runtime trigonometry. It walks the first clear ray in ascending index, commits to the side it chose for a fixed number of ticks, and when all rays are blocked walks along the face toward its committed side (the older face probe, `stepsAroundFace`, only picks the side when none is committed). The steering memory is two `Boss` row fields, `steerSide` and `steerTicksLeft`, and both are hashed (`R-16.5`), because they decide later ticks.
-- **Values (design silent, smallest reversible option):** `BOSS_FEELER_LENGTH_M = 4.0` and `BOSS_STEER_COMMIT_TICKS = 30` have no source in the issue; the angles are the issue's own example. All three are proposals, one constant each in `content/bosses/constants.ts`.
-- **Consequences:** the replay hash moves (new hashed fields, and boss walks change); the fixtures are re-recorded on linux/amd64 after the last rebase. On linux/amd64 (Node 26.13.0) `golden.bin` and both M2 lab recordings re-derive unchanged and only `rich.bin` is re-recorded. The Ashen Highlands gate test is unchanged. The Classic whole-run gate takes seed 7: of seeds 1 to 12, seed 7 alone wins and lands a boss-move hit once bosses steer. `07` §4.4's root-ring "known limit" paragraph is replaced.
-- **Reversal:** remove the feeler pass and the two row fields, restore the older paragraph in `07`, re-record the fixtures.
-
-## D-521 — Skill VFX sprites: the Kenney Particle Pack (CC0) as one 512-px atlas
-
-- **Source:** the owner's approval, relayed by the coordinator; pack "Particle Pack 1.1" by Kenney Vleugels, https://kenney.nl/assets/particle-pack. The owner downloaded the official zip themselves; its `License.txt` reads Creative Commons Zero (CC0), commercial use allowed, credit optional. The licence text is committed beside the atlas.
-- **Decision:** all **owner to confirm**.
-  1. Sixteen sprites of the "Black background" set are downscaled to 128 px and packed 4 × 4 into one greyscale 512 × 512 PNG, `src/render/effects/assets/kenney/atlas.png` (about 70 KB), with `License.txt` beside it. Source files: `circle_05`, `light_01`, `spark_05`, `star_04`, `smoke_05`, `flame_03`, `flame_05`, `magic_03`, `slash_02`, `trace_02`, `muzzle_03`, `twirl_02`, `scorch_02`, `dirt_02`, `star_08`, `flare_01`. Greyscale is coverage; the shader tints it with the effect's element colour. This is the one texture R-25.5 allows (`VFX_ATLAS_PX`).
-  2. The sprites are a fourteenth primitive, `sprite` (R-25.9), in our own pooled instanced system: sparkles, smoke, lightning, debris and swirls on every element's muzzle and burst, lightning heads on the chain and fork looks, and cold sparkles on ice. Ice shards remain code-built crystal meshes. No dependency and no particle library.
-  3. Why: the flat primitives could not draw smoke, lightning, flares or debris; a sprite does, for one draw call and one small texture.
-  4. Packed here rather than committed whole so the repository carries about 70 KB, not the 15 MB pack. The atlas was built with a throwaway script outside the repository.
-- **Reversal:** delete the `sprite` layers and kind; nothing outside `src/render/effects` changes.
 
 ## D-507 — Characters get joints by turning named parts in the vertex shader: one draw per lane
 
@@ -1588,6 +1564,29 @@
 - **Runtime:** `render/scene/boss-actors` draws the model on its boss lane and hides the lane's placeholder; with no model loaded, or two bosses on one lane, the placeholder stays (`09` §11.9). No sim or snapshot change: the render row carries no action state (`23` §10), so `windup`/`attack` follow a nearby ground telegraph, `hit` an HP drop (1.5 s cooldown), `phase_break` a phase rise and the intro, `death` a row that leaves with at most 15 % HP or a falling HP (the 15 % and the other holds are presentation choices, no rule ID). `cast`, `active` and `recovery` are authored and not played.
 - **Named risks:** the boss recipes remain as fallback; the Rootbeast `.glb` bytes differ slightly between rebuilds (cause not found; a rebuild shows as a modified file).
 - **Reversal:** delete `boss-actors.ts`, its three lines in `create-run-renderer.ts` and the `bosses/` folders; the boss lanes draw their recipes again.
+
+## D-520 — Skill VFX look pass: layered looks, one blend, thirteen primitives
+
+- **Source:** the owner's complaint that every skill effect read as a white primitive; render-only work in `src/render/effects`.
+- **Finding:** the colours were never the bug. `layout` wrote each element's token into the instance colour and the run renderer drew it (verified in the run renderer with synthetic casts: orange, blue, green and yellow all reach the screen). The look was poor because every part was a tiny flat opaque primitive on one row per skill, the same row for every phase, with no glow, trail or impact, and the steel-white physical token on bright grass. A regression test now fails if instance colours stop carrying the element (`tests/render/vfx/layout.test.ts`, `mesh.test.ts`).
+- **Decision:** all **owner to confirm**.
+  1. A look is a record of layers (R-25.8) and every cast and impact falls back to an element muzzle and burst table (R-25.2's motion signatures), so every skill has a flourish and a skill overrides only where its `22` §3 row differs. Reversal: drop the fallback by giving every record its own `cast` and `hit`.
+  2. Thirteen primitive kinds, one draw call each, with a shader per family and no texture (R-25.9). Reversal: the `FAMILY` and geometry tables in `material.ts` and `geometry.ts`.
+  3. One premultiplied blend for all (solid, glow and ribbon alike), no depth write, no sort. Chosen over additive-only because additive light disappears on the bright grass.
+  4. Instance colours are written as sRGB and the shader writes them to the canvas untouched; the old gamma round-trip is gone.
+  5. Physical keeps `#D8DEE6` (R-25.2 is binding); a dark rim in the solid shader and the gold accent carry it. If the owner wants a hue, that is a rulebook change to R-25.2, not a render one.
+  6. The size factor (`SIZE_BOOST` in `layout.ts`) is 1.8: effects must read from the run camera, which sits behind and above the player.
+- **Reversal:** each item is a record or a function in `src/render/effects`; no sim, content or snapshot file changes, and the golden hash does not move.
+
+## D-521 — Skill VFX sprites: the Kenney Particle Pack (CC0) as one 512-px atlas
+
+- **Source:** the owner's approval, relayed by the coordinator; pack "Particle Pack 1.1" by Kenney Vleugels, https://kenney.nl/assets/particle-pack. The owner downloaded the official zip themselves; its `License.txt` reads Creative Commons Zero (CC0), commercial use allowed, credit optional. The licence text is committed beside the atlas.
+- **Decision:** all **owner to confirm**.
+  1. Sixteen sprites of the "Black background" set are downscaled to 128 px and packed 4 × 4 into one greyscale 512 × 512 PNG, `src/render/effects/assets/kenney/atlas.png` (about 70 KB), with `License.txt` beside it. Source files: `circle_05`, `light_01`, `spark_05`, `star_04`, `smoke_05`, `flame_03`, `flame_05`, `magic_03`, `slash_02`, `trace_02`, `muzzle_03`, `twirl_02`, `scorch_02`, `dirt_02`, `star_08`, `flare_01`. Greyscale is coverage; the shader tints it with the effect's element colour. This is the one texture R-25.5 allows (`VFX_ATLAS_PX`).
+  2. The sprites are a fourteenth primitive, `sprite` (R-25.9), in our own pooled instanced system: sparkles, smoke, lightning, debris and swirls on every element's muzzle and burst, lightning heads on the chain and fork looks, and cold sparkles on ice. Ice shards remain code-built crystal meshes. No dependency and no particle library.
+  3. Why: the flat primitives could not draw smoke, lightning, flares or debris; a sprite does, for one draw call and one small texture.
+  4. Packed here rather than committed whole so the repository carries about 70 KB, not the 15 MB pack. The atlas was built with a throwaway script outside the repository.
+- **Reversal:** delete the `sprite` layers and kind; nothing outside `src/render/effects` changes.
 
 ## D-522 — The two maps' decorative props are Kenney Nature Kit models, normalised by script and drawn instanced
 
@@ -1723,6 +1722,29 @@
   7. **Nine files stay on the ratchet list**; the aim, projectile, loot, player, hazard and targeting files keep `sin`/`cos`/`atan2` until their phases.
 - **Reversal:** remove the `moveBoss` and `bossFeelerBlocked` calls in `boss-movement.ts` and the installed mover (`initPhysics`'s install line and the app's and the lab's awaits), restore the platform group handling, and re-record the fixtures; the unit-circle table and the broad phase can stay.
 
+## D-530 — Migration phase 4: the player stays on the stock sweep; the engine path is built and tested, not installed
+
+- **Date:** 2026-11-18 (the coordinator session made these calls while the owner was away; each is owner to confirm). Builds on D-527 to D-529.
+- **Decision:**
+  1. **The player is not moved onto the engine.** The controller's contract puts the player exactly on a wall's contact (`wall - radius`, asserted to a billionth in four tests); the engine's character controller rests a capsule one skin (1 cm) short of a surface, and a capsule placed on the contact is inside the skin and is let through. Two attempts (below) could not meet the contract, so under `AGENTS.md` §8 and the coordinator's rule the player stays on the stock sweep in every run, behind the seam, and parity is not faked. `movement-system.ts` leaves `env.region` unset, which is the switch.
+  2. **What was built, and tested:** `KinematicEnv.region` (optional); the seam method `slidePlayerAxis` and its engine implementation (`StaticWorld.slidePlayerAxis`, group `SEES_PLAYER` = obstacles, solid props and platform sides); the controller's `sweepHorizontal` calls it per axis when a region and a backend are present, then applies the stock `rampBlocks` and the stock analytic ground (`sampleSupportHeight`: ramps and platform tops are not colliders, and `y` has exact closed forms). `tests/unit/player/kinematics-controller.test.ts` now runs every case twice, on the stock sweep and on the engine world built from the same obstacles: 62 cases, 58 of which pass on the engine and the 4 below are expected failures there.
+  3. **The one change that is live:** the aim yaw becomes a direction through `core/math`'s `sinCosOf` (cubic Hermite over the unit-circle table, basic operations and `Math.floor` only, error below a billionth) instead of `Math.sin` and `Math.cos`, so the player's movement and dash direction are the same bits on every platform and the ratchet leaves `player/kinematics/controller.ts` (nine files to eight). It is what the engine path needs and it removes a platform divergence from the player's own controller whether or not the engine is used.
+  4. **Allocation.** The stock player path allocates nothing and has no engine call; `sinCosOf` writes into a module-level scratch read in the same call. The engine path, if installed, reuses the phase-3 broad phase and costs what an enemy slide costs near a solid (D-529 item 4).
+- **The four contact assertions the engine run fails (engine value against the contract's, attempt 1: the controller's landing, skin kept):**
+  1. `R-3.8: a 40 m/s dash into a 0.5 m wall stops at the wall instead of tunnelling`: ends at x = 2.5899 against 2.6 (3 - 0.4), 0.0101 m short.
+  2. `R-2.5: an obstacle 0.41 m tall blocks`: ends at x = 1.5899 against 1.6, 0.0101 m short.
+  3. `R-3.10: sliding along a wall keeps the tangential velocity and drops the normal one`: ends at x = 4.5902 against 4.6, 0.0098 m short.
+  4. `R-2.13: an obstacle taller than the jump plus a step cannot be climbed`: ends at x = 2.5901 against 2.6, 0.0099 m short.
+  Attempt 2 added the skin back so the capsule rests on the contact: it then tunnels, because the next tick starts inside the skin (dash: x = 2.758 against 2.6; `0.41 m`: 4.436 against 1.6; slide: 5.105 against 4.6; climb: 2.699 against 2.6). The other 58 cases pass on the engine: the jump arc, variable height, coyote and buffer, air control, dash distance and charges, recharge, stun and freeze, airborne dash, the 0.4 m step-up, standing on tops, and walking off an edge.
+- **Per-case deltas from the live change (`sinCosOf` against the exact `sin`/`cos`; host arm64):** jump apex 1.800000 m at tick 23, landing tick 48, unchanged (vertical motion does not read the yaw). Dash end point after 12 ticks: yaw 0 exactly (0, 8), difference 0; yaw 1.571 7.2e-14 m; yaw 1.000 3.4e-13 m; yaw 2.500, -1.200 and 5.900 about 2.9e-11 m. Walk 60 ticks on move input alone: x = 5.620000000, velocity 6.000000000, unchanged. Ramp climb and standing heights are analytic and unchanged.
+- **Fixtures (re-recorded once, on linux/amd64 in `node:26.13.0-slim`, `horden-phase4`):** only `golden.bin` moved (the golden tape drives the aim yaw); `rich.bin`, the two M2 lab recordings and `stress.bin` did not. The determinism suite passes in the container (21 files, 134 tests) and on arm64, and every bot-driven gate keeps its seed (all five re-run in the container at their current seeds).
+- **Cost:** the stress scene, 8 interleaved rounds at a load average of 3.7 to 5 (a noisy machine; the player path is unchanged apart from `sinCosOf`): median p50 1.53 ms and p95 2.07 ms on the first column, 1.65 ms and 2.42 ms on the second (worst p95 4.66 ms), under `PERF_SIM_BUDGET_MS` 5.45. The two columns differ only in the enemy mover (`--engine stock` and the default), as in D-529, and the earlier quiet-machine numbers (0.75 and 0.80 ms p50) are in D-529.
+- **Feel:** `pnpm run test:feel` passes. The human feel review (`pnpm feel`) is owner-only and **not verified**.
+- **Owner to confirm / options:**
+  1. **Accept the skin as the player's wall contact.** If a 1 cm gap at a wall is acceptable, the four assertions change their expected `x` by 0.01 m (a rulebook-visible number: R-3.8's stop distance and R-3.10's contact), `movement-system.ts` passes `env.region`, and the player resolves in the engine; then `golden.bin`, `rich.bin`, the labs and the bot seeds are re-recorded and re-picked. Or tune the controller's skin: it cannot be zero, and the contact cannot be exact in single precision.
+  2. **Keep the player on the stock sweep** (what ships). The engine path stays tested in the contract suite as a drop-in.
+  3. **Ramps and vertical motion on the engine** were not attempted: ramps are not colliders, and `y` keeps exact closed forms; a ramp as a rotated cuboid built from `sqrt`-only angles is the route if the owner wants the vertical half on the engine.
+- **Reversal:** delete `slidePlayerAxis` (seam, backend, world), the controller's engine branch and `KinematicEnv.region`, and the engine half of the controller test; `sinCosOf` and the re-recorded `golden.bin` can stay.
 
 ## D-531 — Grounding and impact: blob shadows, death ghosts, shake, hit pause, recoil, turning
 

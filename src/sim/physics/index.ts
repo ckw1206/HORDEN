@@ -30,6 +30,7 @@ export {
   GROUP_WALL,
   SEES_BOSS,
   SEES_ENEMY,
+  SEES_PLAYER,
   SEES_PROJECTILE,
   StaticWorld,
 } from "./static-world";

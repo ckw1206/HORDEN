@@ -38,6 +38,7 @@ describe("the engine mover is installed for every run (D-529)", () => {
       },
       moveBoss: (...a) => inner.moveBoss(...a),
       bossFeelerBlocked: (...a) => inner.bossFeelerBlocked(...a),
+      slidePlayerAxis: (...a) => inner.slidePlayerAxis(...a),
     });
     const { tape } = loadStressTape();
     const scene = buildStressScene(STRESS_LOAD_ON);

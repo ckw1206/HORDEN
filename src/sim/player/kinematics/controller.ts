@@ -43,14 +43,17 @@ import {
 } from "@/content/player";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
-import { moveTowards, type Vec3 } from "@/core/math";
+import { moveTowards, sinCosOf, type SinCos, type Vec3 } from "@/core/math";
 import { TICKS_PER_SECOND, secondsToTicks } from "@/core/time";
 import {
   clampToBounds,
+  enemyMoveBackend,
   rampBlocks,
   sampleSupportHeight,
   sweepAxis,
   type Bounds,
+  type RegionGeometry,
+  type SlideOut,
   type SolidSet,
 } from "@/sim/world";
 import { dashStyle as defaultDashStyle } from "../dash-styles/dash";
@@ -107,6 +110,12 @@ export interface KinematicRow {
 /** What the tick needs from the world; one reusable object per caller. */
 export interface KinematicEnv {
   solids: SolidSet;
+  /**
+   * The region record the solids derive from. With it and an installed move backend, each axis of
+   * the horizontal step resolves in the engine's static world; without it (a pure-function
+   * fixture) the stock sweep resolves it. Ramps and the ground height stay analytic either way.
+   */
+  region?: RegionGeometry;
   bounds: Bounds;
   /** `R-3.1` — the speed cap for this tick, m/s. */
   maxSpeed: number;
@@ -125,9 +134,16 @@ export interface KinematicEnv {
 }
 
 /** The `R-3.3` camera-relative unit direction; zero when the input is zero. */
+/**
+ * Scratch for `sinCosOf`: written and read inside one call, never held across one, so the sims that
+ * share this module cannot interleave on it.
+ */
+const trig: SinCos = { sin: 0, cos: 0 };
+
 function desiredInto(desired: Vec3, aimYaw: number, inputX: number, inputY: number): void {
-  const forwardX = Math.sin(aimYaw);
-  const forwardZ = Math.cos(aimYaw);
+  sinCosOf(aimYaw, trig);
+  const forwardX = trig.sin;
+  const forwardZ = trig.cos;
   const x = forwardX * inputY + forwardZ * inputX;
   const z = forwardZ * inputY - forwardX * inputX;
   const lengthSq = x * x + z * z;
@@ -158,32 +174,68 @@ function sweepHorizontal(
   const startX = body.playerX;
   const startZ = body.playerZ;
   const wantX = startX + dx;
-  let newX = sweepAxis(
-    env.solids,
-    "x",
-    startX,
-    startZ,
-    feet,
-    dx,
-    r,
-    PLAYER_CAPSULE_HEIGHT_M,
-    MAX_STEP_HEIGHT_M,
-  );
+  const backend = env.region === undefined ? null : enemyMoveBackend();
+  const slid = env.probe as SlideOut;
+  let newX: number;
+  if (backend !== null) {
+    backend.slidePlayerAxis(
+      env.region!,
+      env.bounds,
+      startX,
+      feet,
+      startZ,
+      dx,
+      0,
+      r,
+      PLAYER_CAPSULE_HEIGHT_M,
+      slid,
+    );
+    newX = slid.x;
+  } else {
+    newX = sweepAxis(
+      env.solids,
+      "x",
+      startX,
+      startZ,
+      feet,
+      dx,
+      r,
+      PLAYER_CAPSULE_HEIGHT_M,
+      MAX_STEP_HEIGHT_M,
+    );
+  }
   if (rampBlocks(env.solids, newX, startZ, feet, r, MAX_STEP_HEIGHT_M)) newX = startX;
   const hitX = newX !== wantX;
 
   const wantZ = startZ + dz;
-  let newZ = sweepAxis(
-    env.solids,
-    "z",
-    startZ,
-    newX,
-    feet,
-    dz,
-    r,
-    PLAYER_CAPSULE_HEIGHT_M,
-    MAX_STEP_HEIGHT_M,
-  );
+  let newZ: number;
+  if (backend !== null) {
+    backend.slidePlayerAxis(
+      env.region!,
+      env.bounds,
+      newX,
+      feet,
+      startZ,
+      0,
+      dz,
+      r,
+      PLAYER_CAPSULE_HEIGHT_M,
+      slid,
+    );
+    newZ = slid.z;
+  } else {
+    newZ = sweepAxis(
+      env.solids,
+      "z",
+      startZ,
+      newX,
+      feet,
+      dz,
+      r,
+      PLAYER_CAPSULE_HEIGHT_M,
+      MAX_STEP_HEIGHT_M,
+    );
+  }
   if (rampBlocks(env.solids, newX, newZ, feet, r, MAX_STEP_HEIGHT_M)) newZ = startZ;
   const hitZ = newZ !== wantZ;
 
@@ -262,8 +314,14 @@ export function stepPlayerKinematics(
     if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = period;
     row.dashTicksLeft = style.travelTicks;
     // R-3.15: the movement direction, else the aim direction; fixed for the whole dash.
-    row.dashDirX = hasInput ? desired.x : Math.sin(input.aimYaw);
-    row.dashDirZ = hasInput ? desired.z : Math.cos(input.aimYaw);
+    if (hasInput) {
+      row.dashDirX = desired.x;
+      row.dashDirZ = desired.z;
+    } else {
+      sinCosOf(input.aimYaw, trig);
+      row.dashDirX = trig.sin;
+      row.dashDirZ = trig.cos;
+    }
     result = DASH_STARTED;
     if (style.instantDistanceM > 0) {
       // R-21.3: one swept move, in capsule-radius steps so it stops at the first contact.

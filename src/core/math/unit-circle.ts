@@ -46,3 +46,41 @@ export function unitCircleIndex(u: number): number {
   const i = Math.floor(u * UNIT_CIRCLE_STEPS);
   return i < UNIT_CIRCLE_STEPS ? i : UNIT_CIRCLE_STEPS - 1;
 }
+
+/** The full turn in radians, as a literal (`2 * Math.PI` written out so no platform function is involved). */
+const TWO_PI = 6.283185307179586;
+const STEP_RAD = TWO_PI / UNIT_CIRCLE_STEPS;
+
+/** The sine and cosine of an angle, written by {@link sinCosOf}. */
+export interface SinCos {
+  sin: number;
+  cos: number;
+}
+
+/**
+ * Sine and cosine of `radians` by cubic Hermite interpolation between the table's entries, which
+ * give the value and, as the other function, the derivative at each node. Basic operations and
+ * `Math.floor` only, so the result is the same bits on every platform (`R-16.6`'s platform-safe
+ * set, `DECISIONS.md` D-530). The interpolation error is below a billionth.
+ *
+ * An angle that feeds a direction the physics engine resolves (a player's aim yaw turned into a
+ * movement or dash direction) comes from here, not from `Math.sin` and `Math.cos`.
+ */
+export function sinCosOf(radians: number, out: SinCos): SinCos {
+  const t = radians / STEP_RAD;
+  const whole = Math.floor(t);
+  const f = t - whole;
+  const wrapped = whole - Math.floor(whole / UNIT_CIRCLE_STEPS) * UNIT_CIRCLE_STEPS;
+  const k0 = wrapped;
+  const k1 = k0 + 1 === UNIT_CIRCLE_STEPS ? 0 : k0 + 1;
+  const f2 = f * f;
+  const f3 = f2 * f;
+  const h00 = 2 * f3 - 3 * f2 + 1;
+  const h10 = (f3 - 2 * f2 + f) * STEP_RAD;
+  const h01 = -2 * f3 + 3 * f2;
+  const h11 = (f3 - f2) * STEP_RAD;
+  // sin: value Z, derivative X (= cos). cos: value X, derivative -Z (= -sin).
+  out.sin = h00 * Z[k0]! + h10 * X[k0]! + h01 * Z[k1]! + h11 * X[k1]!;
+  out.cos = h00 * X[k0]! - h10 * Z[k0]! + h01 * X[k1]! - h11 * Z[k1]!;
+  return out;
+}

@@ -46,7 +46,6 @@ const RATCHET: Readonly<Record<string, readonly string[]>> = {
   "src/sim/combat/projectiles.ts": ["atan2", "sin"],
   "src/sim/combat/targeting.ts": ["cos"],
   "src/sim/loot/sources.ts": ["cos", "sin"],
-  "src/sim/player/kinematics/controller.ts": ["cos", "sin"],
   "src/sim/round/effects/hazard-rain.ts": ["cos", "sin"],
 };
 

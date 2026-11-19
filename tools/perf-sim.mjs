@@ -157,6 +157,7 @@ async function main() {
           },
           moveBoss: (...a) => inner?.moveBoss(...a),
           bossFeelerBlocked: (...a) => inner?.bossFeelerBlocked(...a),
+          slidePlayerAxis: (...a) => inner?.slidePlayerAxis(...a),
         });
       }
     }

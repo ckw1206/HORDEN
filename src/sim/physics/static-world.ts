@@ -41,6 +41,8 @@ const GROUP_MOVER = 0x0008;
 /** What a mover sees: an enemy sees obstacles and props; a boss also sees platform sides. */
 export const SEES_ENEMY = GROUP_STATIC;
 export const SEES_BOSS = GROUP_STATIC | GROUP_PLATFORM;
+/** The player sees what a boss sees: obstacles, solid props and platform sides. */
+export const SEES_PLAYER = SEES_BOSS;
 /** What a projectile sees: everything solid, the arena walls included. */
 export const SEES_PROJECTILE = GROUP_STATIC | GROUP_PLATFORM | GROUP_WALL;
 
@@ -62,6 +64,12 @@ const PUSH_OUT_PASSES = 4;
 const PUSH_OUT_MIN_DEPTH_M = 1e-4;
 /** A contact normal whose horizontal part is shorter than this is treated as vertical for the push-out. */
 const PUSH_OUT_MIN_HORIZONTAL = 0.5;
+/**
+ * A step the engine shortens by less than this is not blocked: the engine works in single
+ * precision, so a free step differs from the double-precision plan by about a millionth, and a
+ * tenth of a millimetre is far below any wall's skin.
+ */
+const BLOCK_EPS_M = 1e-4;
 /** Reach added to a capsule's radius when asking whether any box is near a step, metres. */
 const BROAD_MARGIN_M = 0.1;
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
@@ -269,6 +277,58 @@ export class StaticWorld {
     out.x = clamp(x + m.x, bounds.minX + radius, bounds.maxX - radius);
     out.z = clamp(z + m.z, bounds.minZ + radius, bounds.maxZ - radius);
     return out;
+  }
+
+  /**
+   * One axis-aligned step of the player's capsule, feet at `feetY`, from `(fromX, fromZ)` by
+   * `(dx, dz)`: the controller slides along what it meets and stops short of a wall by its skin,
+   * climbing an edge no higher than a step. There is no arena clamp (the caller applies it after
+   * both axes, R-2.4) and no push-out (the player is never placed inside a solid). The landing is
+   * exactly `from + delta` when the engine reports no blocking of at least {@link BLOCK_EPS_M}, so
+   * a step beside a solid that does not touch it is the plain step. Returns whether the step was
+   * blocked. Only height `feetY` and above is tested: a surface under the feet is the ground, which
+   * the caller reads from the analytic support height.
+   */
+  slidePlayerAxis(
+    sees: number,
+    fromX: number,
+    feetY: number,
+    fromZ: number,
+    dx: number,
+    dz: number,
+    radius: number,
+    height: number,
+    out: SlideResult,
+  ): boolean {
+    out.x = fromX + dx;
+    out.z = fromZ + dz;
+    if (!this.mayTouch(sees, fromX, fromZ, out.x, out.z, radius)) return false;
+    this.engineSlides += 1;
+    const probe = this.probeFor(radius, height);
+    this.place(probe, fromX, feetY + height / 2, fromZ);
+    this.delta.x = dx;
+    this.delta.y = 0;
+    this.delta.z = dz;
+    this.controller.computeColliderMovement(
+      probe.collider,
+      this.delta,
+      RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
+      groups(GROUP_MOVER, sees),
+    );
+    const m = this.controller.computedMovement(this.movement);
+    const shortX = dx - m.x;
+    const shortZ = dz - m.z;
+    if (
+      shortX < BLOCK_EPS_M &&
+      shortX > -BLOCK_EPS_M &&
+      shortZ < BLOCK_EPS_M &&
+      shortZ > -BLOCK_EPS_M
+    ) {
+      return false;
+    }
+    out.x = fromX + m.x;
+    out.z = fromZ + m.z;
+    return true;
   }
 
   /**

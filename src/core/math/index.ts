@@ -59,4 +59,11 @@ export function hash01(n: number): number {
   return (h >>> 0) / TWO_POW_32;
 }
 
-export { UNIT_CIRCLE_STEPS, unitCircleIndex, unitCircleX, unitCircleZ } from "./unit-circle";
+export {
+  UNIT_CIRCLE_STEPS,
+  sinCosOf,
+  unitCircleIndex,
+  unitCircleX,
+  unitCircleZ,
+} from "./unit-circle";
+export type { SinCos } from "./unit-circle";

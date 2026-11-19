@@ -2,7 +2,13 @@
 // it is the same bits on every platform. Protects: its size, its unit length, its quarter turns,
 // the exact bits (a hash of the doubles), the index mapping, and that it matches the true circle.
 import { describe, expect, it } from "vitest";
-import { UNIT_CIRCLE_STEPS, unitCircleIndex, unitCircleX, unitCircleZ } from "@/core/math";
+import {
+  UNIT_CIRCLE_STEPS,
+  sinCosOf,
+  unitCircleIndex,
+  unitCircleX,
+  unitCircleZ,
+} from "@/core/math";
 
 /** FNV-1a over the table's IEEE-754 bytes, as 32-bit halves of two interleaved passes. */
 function tableHash(): number {
@@ -57,4 +63,51 @@ describe("core/math unit-circle table (R-16.6, D-529)", () => {
   });
 });
 
+describe("core/math sinCosOf (R-16.6, D-530)", () => {
+  const out = { sin: 0, cos: 0 };
+
+  it("agrees with the true sine and cosine to a billionth over many angles, negative and past a turn", () => {
+    for (let i = -4000; i <= 4000; i += 7) {
+      const a = i * 0.0137;
+      sinCosOf(a, out);
+      expect(Math.abs(out.sin - Math.sin(a))).toBeLessThan(1e-9);
+      expect(Math.abs(out.cos - Math.cos(a))).toBeLessThan(1e-9);
+    }
+  });
+
+  it("lands on the axes at the quarter turns and on a table node exactly", () => {
+    sinCosOf(0, out);
+    expect(out.sin).toBe(0);
+    expect(out.cos).toBe(1);
+    sinCosOf(Math.PI / 2, out);
+    expect(out.sin).toBeCloseTo(1, 12);
+    expect(out.cos).toBeCloseTo(0, 12);
+    sinCosOf(Math.PI, out);
+    expect(out.cos).toBeCloseTo(-1, 12);
+  });
+
+  it("is periodic and keeps unit length", () => {
+    const a = { sin: 0, cos: 0 };
+    const b = { sin: 0, cos: 0 };
+    sinCosOf(1.234, a);
+    sinCosOf(1.234 + 6.283185307179586 * 3, b);
+    expect(Math.abs(a.sin - b.sin)).toBeLessThan(1e-9);
+    expect(Math.abs(Math.hypot(a.sin, a.cos) - 1)).toBeLessThan(1e-9);
+  });
+
+  it("pins exact bits at a few angles (a libm-dependent version would change them)", () => {
+    const bits = new DataView(new ArrayBuffer(8));
+    let h = 0x811c9dc5;
+    for (const angle of [0.5, 1, 2, 3.7, -0.9]) {
+      sinCosOf(angle, out);
+      for (const v of [out.sin, out.cos]) {
+        bits.setFloat64(0, v);
+        for (let k = 0; k < 8; k += 1) h = Math.imul(h ^ bits.getUint8(k), 0x01000193);
+      }
+    }
+    expect(h >>> 0).toBe(SINCOS_FNV);
+  });
+});
+
+const SINCOS_FNV = 3475124100;
 const TABLE_FNV = 2221840118;

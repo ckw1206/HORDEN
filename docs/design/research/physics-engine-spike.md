@@ -386,3 +386,7 @@ Cost on the `13` §10 stress scene, six interleaved rounds (load average 2.5 to 
 
 The broad phase is why phase 2's 0.39 ms (every enemy step asked the engine) fell to 0.05 ms: a step no solid can touch never reaches the engine. Hot-path allocation of the engine paths is in D-529 item 4; the engine's JS binding allocates a wrapper per call, so only near-solid steps pay it.
 
+## 12. Migration phase 4 (Player): the result and why
+
+Outcome (`DECISIONS.md` D-530): the player stays on the stock sweep. The engine path was built (per-axis character-controller slide for the horizontal step, analytic ground and ramps) and holds 58 of the 62 player-contract cases, but the engine rests a capsule 1 cm short of a wall and cannot rest exactly on the contact the contract asserts to a billionth, and putting it on the contact lets the capsule through on the next tick (the skin). The four failing assertions and their values are in D-530. What shipped: the platform-safe aim-yaw conversion (`sinCosOf`), the tested drop-in engine path, a re-recorded `golden.bin`. Whether to accept the skin as the contact (a rulebook-visible 1 cm) is the owner's decision; the vertical half (ramps as rotated cuboids, `y` from engine contacts) was not attempted.
+

@@ -14,7 +14,7 @@ import {
   type RegionGeometry,
   type SlideOut,
 } from "@/sim/world";
-import { SEES_BOSS, SEES_ENEMY, StaticWorld } from "./static-world";
+import { SEES_BOSS, SEES_ENEMY, SEES_PLAYER, StaticWorld } from "./static-world";
 
 export class EngineEnemyMoveBackend implements EnemyMoveBackend {
   private readonly worlds = new WeakMap<object, StaticWorld>();
@@ -98,6 +98,31 @@ export class EngineEnemyMoveBackend implements EnemyMoveBackend {
       radius,
       height,
       fraction,
+    );
+  }
+
+  slidePlayerAxis(
+    region: RegionGeometry,
+    bounds: Bounds,
+    fromX: number,
+    feetY: number,
+    fromZ: number,
+    dx: number,
+    dz: number,
+    radius: number,
+    height: number,
+    out: SlideOut,
+  ): boolean {
+    return this.worldFor(region, bounds).slidePlayerAxis(
+      SEES_PLAYER,
+      fromX,
+      feetY,
+      fromZ,
+      dx,
+      dz,
+      radius,
+      height,
+      out,
     );
   }
 }
