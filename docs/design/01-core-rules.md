@@ -521,7 +521,7 @@ _Why: the survivor curve wants super-linear but not explosive growth; exponent 1
 5. On selection the upgrade applies (R-10.11), then if another threshold is crossed (multi-level from one orb) the state loops to step 3 immediately with the remaining XP.
 6. On the last unspent level, the sim returns to `RUN_ACTIVE`.
 
-**R-9.9 — Choice generation.** The generator builds the candidate pool from all upgrades where `isEligible(playerState)` holds (R-10.6), removes duplicates already offered this screen, then samples without replacement by rarity weight (R-10.5). Candidate order in the UI is ascending by drawn index; ties in weight are broken by ascending `upgradeDefId`. A round-end choice (R-19.9) uses this generator with a restricted pool and a positional composition.
+**R-9.9 — Choice generation.** The generator builds the candidate pool from all upgrades where `isEligible(playerState)` holds (R-10.6), removes duplicates already offered this screen, then samples without replacement by rarity weight (R-10.5). Candidate order in the UI is ascending by drawn index; ties in weight are broken by ascending `upgradeDefId`. A round-end choice (R-19.9) uses this generator with a restricted pool and a positional composition. *Amended by R-22.17:* the run's first XP level-up screen first places the tree's guaranteed signature upgrades, which consume no random draw.
 
 **R-9.10 — Rerolls, banishes, skips.**
 - `REROLLS_BASE = 0`; the Fortune skill line may grant `rerolls`. A reroll regenerates all candidates from the same eligibility set, excluding nothing already seen this screen (reroll is a fresh draw).
@@ -1560,13 +1560,13 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 ## 22. Class skill tree
 
-**Status: built (branch B5; R-22.5 and the gear half of R-22.8 in B4; the screen of R-22.10 and R-22.11 in D-545).** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
+**Status: built (branch B5; R-22.5 and the gear half of R-22.8 in B4); redesigned in D-545 (R-22.10 and R-22.11 the screen, R-22.12 to R-22.20 the tree, ranks, tunings and the signature guarantee).** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
 
-**R-22.1 — Tree shape.** Each class has one tree (`SkillTreeDef`): one free start node, `TREE_BUD_NODES` bud nodes, `TREE_BLOOM_NODES` blooms and `TREE_HEARTWOOD_NODES` heartwoods. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every heartwood at a shortest-path distance of at least `TREE_HEARTWOOD_MIN_DEPTH` from it, naming the tree file, the node and this rule.
+**R-22.1 — Tree shape. RETIRED (tombstone).** Replaced by R-22.12 (one tree of three forked directions, crossings and a start node). The 30-bud, 8-bloom, 2-heartwood shape, `TREE_BUD_NODES`, `TREE_BLOOM_NODES`, `TREE_HEARTWOOD_NODES` and `TREE_HEARTWOOD_MIN_DEPTH` no longer apply.
 
-**R-22.2 — Allocation.** The start node is always allocated. Another node may be allocated only when it links to an allocated node. A class holds at most `TREE_POINTS_MAX` allocated nodes besides the start node, so a tree cannot be completed and allocation is a choice. Allocation happens only at camp, never during a run.
+**R-22.2 — Allocation. RETIRED (tombstone).** Replaced by R-22.13. The start node is still always held and allocation is still camp-only.
 
-**R-22.3 — Cost.** Allocating a node of kind `k` when the class already holds `n` allocated nodes (start excluded) costs `TREE_KIND_MULT[k] × (TREE_COST_BASE + TREE_COST_STEP × n)` Essence, paid from the account balance (D1). The purchase fails with no change when the balance is short.
+**R-22.3 — Cost. RETIRED (tombstone).** Replaced by R-22.14.
 
 **R-22.4 — Respec.** At camp the player may reset one class's tree. Every node but the start node is cleared and `floor(TREE_RESPEC_REFUND_PCT × spent)` Essence is returned, where `spent` is the Essence that class's allocations cost. Single nodes are not refunded.
 
@@ -1585,9 +1585,9 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 A stat key not in this table cannot appear on a node or an item.
 
-**R-22.6 — Node budgets.** A bud node carries one stat entry of `TREE_BUD_BP`; a bloom carries up to three entries summing to `TREE_BLOOM_BP`; a heartwood carries one heartwood effect (R-22.7) and no budget. The validator checks each node's sum against R-22.5 within `TREE_BUDGET_TOLERANCE`.
+**R-22.6 — Node budgets. RETIRED (tombstone).** Replaced by R-22.15; `TREE_BUD_BP` and `TREE_BLOOM_BP` no longer apply.
 
-**R-22.7 — Heartwoods.** Heartwood effects are registry keys. Two per class:
+**R-22.7 — Heartwoods.** Heartwood effects are registry keys; the keystone of a direction (R-22.12) holds one. R-22.18 lists the three new ones and the nine in all. The first two per class, kept unchanged:
 
 | Class | Heartwood id | Display name | Effect |
 |---|---|---|---|
@@ -1600,7 +1600,7 @@ A stat key not in this table cannot appear on a node or an item.
 
 **R-22.8 — The permanent-build term.** At run start the allocated nodes of the run's class and the equipped gear (R-23.15) are folded into one frozen run constant, `RunConfig.buildEntries` (stat entries) plus `RunConfig.heartwoods` (effect ids). Each entry joins the in-run pool of its stat (R-6.2) as a run-start entry, like a class entry (R-20.3). Per stat key, the sum of the tree and gear `pct` and chance entries is clamped to `[PERMANENT_BUILD_PCT_MIN, PERMANENT_BUILD_PCT_MAX]`, chance keys (`critChance`, `evadeChance`) to `[0, PERMANENT_BUILD_CHANCE_MAX]`, before it joins the pool. A heartwood's stat entries (R-22.7) count as tree entries and are clamped with them; its non-stat effect (a projectile add, a duration factor) is not a stat entry and is not clamped. R-15.9 still caps the laboratory's meta term alone (D-465). Both fields are hashed run constants (R-16.5), folded only when non-empty, as `metaStats` is (R-15.13), so a run with an empty tree and no gear keeps its hash.
 
-**R-22.9 — Constants of this section.**
+**R-22.9 — Constants of this section.** *(The tree-shape and budget constants below are retired by R-22.20; the stat-clamp and heartwood constants stay.)*
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
@@ -1643,6 +1643,51 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_PAN_SLACK` | 80 | screen px | R-22.11 |
 | `TREE_OPEN_ZOOM_MAX` | 1 | × | R-22.11 |
 | `TREE_OPEN_ZOOM_MIN` | 0.75 | × | R-22.11 |
+
+**R-22.12 — Tree shape.** Each class has one tree (`SkillTreeDef`): the free start node, three directions and three crossings. A direction is ten nodes: a trunk `T1`, `T2`, `SIG`; two branches of three, `A1`–`A3` (offence) and `B1`–`B3` (utility), each leaving `SIG`; and a keystone `K` linked to `A3` and to `B3`. `T1`, `T2`, `A1`, `A3`, `B1`, `B3` are *passives*, `SIG`, `A2`, `B2` are *skills*, `K` is a *keystone*. A crossing links the `B2` of one direction and the `A2` of the next (in the tree's direction order, wrapping); the three directions and three crossings form a ring. Per class besides the start node: `TREE_PASSIVE_NODES` passives, `TREE_SKILL_NODES` skills, `TREE_KEYSTONE_NODES` keystones, `TREE_CROSSING_NODES` crossings. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every keystone at a shortest-path distance of at least `TREE_KEYSTONE_MIN_DEPTH` from it, naming the tree file, the node and this rule.
+
+**R-22.13 — Allocation and ranks.** The start node is always held. A node is bought at rank 1 only when it links to the start node or to a held node (rank at least 1). A held node gains one rank per purchase up to its `maxRank` (a passive `TREE_PASSIVE_MAX_RANK`; any other node as its record says, one or two). A class holds at most `TREE_POINTS_MAX` *points* (the sum of ranks held, the start node excluded). A keystone may be bought only when the class holds at least `TREE_KEYSTONE_GATE` points in the keystone's own direction (the sum of ranks of that direction's nodes). A crossing belongs to no direction and counts for none. Allocation happens only at camp, never during a run.
+
+**R-22.14 — Cost.** Buying one point (a first rank or a further rank) of a node of kind `k` when the class already holds `n` points costs `TREE_KIND_MULT[k] × (TREE_COST_BASE + TREE_COST_STEP × n)` Essence, paid from the account balance (D1). The purchase fails with no change when the balance is short. R-22.4 (respec) is unchanged: every point is refunded in full and single points are not refunded.
+
+**R-22.15 — Node budgets.** A passive carries one stat entry of `TREE_PASSIVE_RANK_BP` per rank, so a rank adds `TREE_PASSIVE_RANK_BP` × the stat's weight (R-22.5). A skill carries either a bundle (entries summing to `TREE_BUNDLE_BP`, one rank) or tunings (R-22.16) and no stat budget. A crossing carries a bundle of `TREE_BUNDLE_BP` from two stats. A keystone carries a heartwood effect (R-22.7, R-22.18) and no budget. The validator checks each node's sum against R-22.5 within `TREE_BUDGET_TOLERANCE`.
+
+**R-22.16 — Tunings.** A skill may carry *tunings*: `(ability ids, field, value)` where the field is one of the ability track fields (`rangeAdd`, `radiusAdd`, `projectileCountAdd`, `piercingAdd`, `multiHitTicksAdd`, `critChanceAdd`, `angleDegAdd`, `knockbackAdd`, `chainCountAdd`, `bounceCountAdd`, `lineCountAdd`, `areaDurationAddS`, `statusChanceAdd`, `cooldownMult`, `04` §15.3). Each rank applies the tuning once: an `*Add` field adds `value × rank`, `cooldownMult` multiplies `value^rank`. A tuning applies to an ability only when the run owns that ability (the basic attack, the ultimate or a pool ability). `cooldownMult` multiplies the cadence after the class's cooldown keys and their floor (R-20.4), so it is not floored again. The field must be honoured by the ability's delivery (the validator carries the table `TUNING_FIELD_DELIVERIES`); an ability id must name an ability of the tree's class kit (R-21.1). A tuning's value is one signature step of the ability's track (`04` §15.3) and is balanced by the same measurement.
+
+**R-22.17 — Signature guarantee.** Each direction names a *signature ability*: a `NewAbility` upgrade of the class pool (R-21.1, R-21.12) that its `SIG` node carries. Holding `SIG` at rank 1 *invests* the direction. At run start the invested directions are ordered by points held in the direction, descending, ties by direction order in the tree, and the first `TREE_GUARANTEE_MAX` signatures become `RunConfig.guaranteedOffers` (frozen, hashed only when non-empty, R-22.19). In the first execution of the choice generator (R-9.9) for an XP level-up of the run, each guaranteed upgrade that is eligible (R-10.6) takes the next drawn index from 0 and consumes no random draw; the remaining slots are drawn as R-9.9 says from the pool without those upgrades. A guaranteed upgrade ignores its rarity weight and keeps its rarity for display; one that is ineligible frees its slot. A reroll of that screen keeps the guaranteed slots and redraws the others; a skip spends the guarantee. Later screens and round-end choices (R-19.9) are unchanged; when a round-end choice comes before the first XP level-up, the guarantee waits for that level-up. Amends R-9.9 (a note there points here).
+
+**R-22.18 — Keystones.** Nine heartwood effects, three per class. The six of R-22.7 are unchanged. The three new ones carry stat entries only (no non-stat effect):
+
+| Class | Heartwood id | Display name | Effect |
+|---|---|---|---|
+| Archer | `windwalker` | Windwalker | `moveSpeedPct` +0.20, `dashRechargePct` +0.25, `maxHealthPct` −0.15 |
+| Mage | `aegis_mind` | Aegis Mind | `damageReduction` +0.12, `maxHealthPct` +0.15, `damagePct` −0.12 |
+| Warrior | `faultbreaker` | Faultbreaker | `areaDamagePct` +0.30, `elementPct` Earth +0.20, `basicAttackDamagePct` −0.20 |
+
+**R-22.19 — The fold of the redesigned tree.** Extends R-22.8. The held nodes' stat entries are folded as before, a rank counting as that many copies of a passive's entry (and a bundle once). A keystone's stat entries join the tree entries inside the clamp. The tunings of held skills are folded, ranks applied, into the frozen `RunConfig.buildTunings`: one record `(abilityId, field, value)` per ability and field, in ascending ability id then field order; `*Add` values are summed, `cooldownMult` values multiplied. `RunConfig.guaranteedOffers` is the ordered list of R-22.17. Both fields are hashed run constants (R-16.5) folded only when non-empty, so a run with an empty tree keeps its hash.
+
+**R-22.20 — Constants of the redesigned tree.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `TREE_PASSIVE_NODES` | 18 | count per class | R-22.12 |
+| `TREE_SKILL_NODES` | 9 | count per class | R-22.12 |
+| `TREE_KEYSTONE_NODES` | 3 | count per class | R-22.12 |
+| `TREE_CROSSING_NODES` | 3 | count per class | R-22.12 |
+| `TREE_KEYSTONE_MIN_DEPTH` | 6 | links | R-22.12 |
+| `TREE_POINTS_MAX` | 30 | points | R-22.13 |
+| `TREE_KEYSTONE_GATE` | 8 | points in the direction | R-22.13 |
+| `TREE_PASSIVE_MAX_RANK` | 2 | ranks | R-22.13 |
+| `TREE_COST_BASE` | 30 | Essence | R-22.14 |
+| `TREE_COST_STEP` | 10 | Essence per point held | R-22.14 |
+| `TREE_KIND_MULT` passive / skill / crossing / keystone | 1 / 2 / 2 / 3 | × | R-22.14 |
+| `TREE_RESPEC_REFUND_PCT` | 1.0 | fraction | R-22.4 |
+| `TREE_PASSIVE_RANK_BP` | 4 | BP per rank | R-22.15 |
+| `TREE_BUNDLE_BP` | 12 | BP | R-22.15 |
+| `TREE_BUDGET_TOLERANCE` | 0.01 | BP | R-22.15 |
+| `TREE_GUARANTEE_MAX` | 2 | upgrades | R-22.17 |
+
+`TREE_BUD_NODES`, `TREE_BLOOM_NODES`, `TREE_HEARTWOOD_NODES`, `TREE_HEARTWOOD_MIN_DEPTH`, `TREE_BUD_BP`, `TREE_BLOOM_BP` and `TREE_KIND_MULT` bud / bloom / heartwood of R-22.9 are retired.
 
 ---
 

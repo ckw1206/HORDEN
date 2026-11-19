@@ -1330,16 +1330,16 @@ not equipped ("Warrior only").
 
 ### 16.3 Skill Tree
 
-Redesigned in D-545; the rules are R-22.10 and R-22.11, the design `21` §8.
+Redesigned in D-545; the rules are R-22.10 and R-22.11 (the screen) and R-22.12 to R-22.17 (the tree it shows), the design `21` §8.
 
 | Region | Content | Interaction | Source |
 |---|---|---|---|
 | Header | class tabs for every class; points used `n / TREE_POINTS_MAX` and points left; **Reset tree** with the refund named (R-22.4), behind a confirm dialog; "Saved automatically" | `←`/`→` on the tabs; one profile write per action | R-22.2, R-22.4 |
-| Lane strip | one chip per core growth direction: name, its theme stats, nodes held `n / total` | select the lane's first node; the view follows | `21` §3.2 |
-| Graph | the class tree as three lanes with bridges where they interweave; core, skill and passive nodes at three sizes, each with its own icon and a rank `n/max`; owned, available and locked differ by fill, ring and mark (tick, dashed ring, padlock), not colour alone | wheel or pinch zoom about the pointer, drag to pan, `+` `-` `0` `Home`, Shift+arrows pan, arrow keys move to the linked node in that direction and Enter or Space selects (§10), the zoom buttons and level; the view cannot be lost (R-22.11) | R-22.10, R-22.11 |
-| Detail panel | icon, name, kind, state, rank, lane, what the node is, effect lines with a heartwood's drawback, the linked nodes and which are held, the price (R-22.3) | **Allocate** (Enter on the selected node); **Refund node**, disabled with R-22.4's reason; below 900 px wide the panel sits under the graph | R-22.3, R-22.4, R-22.7 |
+| Lane strip | one chip per core growth direction: name, its one-line fantasy, points held `n / max` and a ★ when its signature skill is held | select the lane's first node; the view follows | `21` §3.2 |
+| Graph | the class tree as three lanes, each forking after its trunk into two branches that rejoin at the keystone, with crossings between the facing branches and one at the far end closing the ring; keystone and start (core), skill and crossing (medium) and passive (small) nodes, each with its own icon and a rank `n/max` (a tuning skill draws the icon of the ability it changes with its field as a badge); held, available and locked differ by fill, ring and mark (tick when maxed, dashed ring, padlock), not colour alone | wheel or pinch zoom about the pointer, drag to pan, `+` `-` `0` `Home`, Shift+arrows pan, arrow keys move to the linked node in that direction and Enter or Space selects (§10), the zoom buttons and level; the view cannot be lost (R-22.11) | R-22.10, R-22.11 |
+| Detail panel | icon, name, kind, state, rank, direction, what the node is, effect lines (per rank) with a keystone's drawback, the ability a signature skill guarantees, a keystone's gate, the linked nodes and which are held, the price of the next point (R-22.14) | **Allocate** (Enter on the selected node); **Refund node**, disabled with R-22.4's reason; below 900 px wide the panel sits under the graph | R-22.14, R-22.4, R-22.7 |
 
-Allocation states: **Allocate** is disabled with the reason ("Not connected", "Need N Essence", "All points spent"). Landscape views run each lane across the screen, portrait views down it. There is no legend: the detail panel names the state of the selected node. The hub has no gamepad support, so none is added here.
+Allocation states: **Allocate** (**Rank up** on a held node) is disabled with the reason ("Not connected", "Need N Essence", "Needs 8 points in this direction", "Maxed", "All points spent"). Landscape views run each lane across the screen, portrait views down it. There is no legend: the detail panel names the state of the selected node. The hub has no gamepad support, so none is added here.
 
 ### 16.4 HUD, results and camp read-outs
 

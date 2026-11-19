@@ -1326,14 +1326,14 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step and the `1.3 → 1.4` rank step (D-545), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 
 | # | Domain key | Backing rule / owner | Record |
 |---|---|---|---|
 | D9 | `inventory` | R-23.1–R-23.8, R-23.14; `20` | items, equipped sets, materials, the next item uid |
-| D10 | `skillTrees` | R-22.2–R-22.4; `21` | per-class allocations and Essence spent (branch B5) |
+| D10 | `skillTrees` | R-22.4, R-22.13, R-22.14; `21` | per-class ranks by node id and Essence spent (branch B5; ranks since `1.4`, D-545) |
 | D1 (changed) | `currency` | R-23.17 | gains `goldBalance`, int `0..GOLD_BALANCE_MAX`, default 0 |
 
 Both live in the `profile` record beside D1–D5 and D7 (§3.1), because both are account-wide
@@ -1363,7 +1363,7 @@ interface ItemRecord {
 
 /** D10 */
 interface SkillTreesDoc {
-  byClass: Record<ClassId, { allocated: string[]; essenceSpent: number }>;  // allocated sorted; start node implicit
+  byClass: Record<ClassId, { allocated: Record<string, number>; essenceSpent: number }>;  // node id to rank, keys sorted ascending; start node implicit
 }
 ```
 
@@ -1381,7 +1381,8 @@ ships one step per kind:
 | Step | Branch | Profile | Settings | Character |
 |---|---|---|---|---|
 | `1.1 → 1.2` | B4 | adds `currency.goldBalance = 0` and `domainSchemas.currency = "1.1"`; adds `inventory` with its default (`nextItemUid: 1`, no items, no quarantined items, every class's equipped set empty, materials 0) and `domainSchemas.inventory = "1.0"` | identity: `saveVersion` only | identity: `saveVersion` only |
-| `1.2 → 1.3` (built) | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`) and `domainSchemas.skillTrees = "1.0"` | identity | identity |
+| `1.2 → 1.3` (built) | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`, `allocated` a list of node ids as `1.3` wrote it) and `domainSchemas.skillTrees = "1.0"` | identity | identity |
+| `1.3 → 1.4` (built) | D-545 | resets every class tree as R-22.4 resets it: adds each class's `essenceSpent` to `currency.essenceBalance` in full, writes `allocated: {}` (node id to rank) and `essenceSpent: 0`, sets `domainSchemas.skillTrees = "1.1"`; rejects a `skillTrees` or `currency` it cannot read, an `allocated` that is not a list, or an `essenceSpent` that is not a count | identity | identity |
 
 - **Per-kind chains (built).** `services/save/migrations` holds three ordered chains,
   `PROFILE_CHAIN`, `SETTINGS_CHAIN` and `CHARACTER_CHAIN`, each built by §6.3's rules.
@@ -1432,9 +1433,9 @@ Per §7.4, plus these domain rules (logged and repaired, never thrown; built in 
 - more than `INVENTORY_CAPACITY` unequipped items (R-23.8) is logged (`inventoryOverCapacity`, at install) and loaded as it is: repair never
   removes an item, the Armory shows the count over the cap, and the next settle applies R-23.8's
   overflow salvage to the whole unequipped set;
-- a class tree with any invalid allocation (an unknown node, a node not connected to the start
-  node, more than `TREE_POINTS_MAX` nodes) is reset as R-22.4 resets it, refunding its whole
-  `essenceSpent`, so repair never has to re-derive a price.
+- a class tree with any invalid allocation (an `allocated` that is not a map of node id to rank, an unknown node, a rank outside `1..maxRank`, a node not connected to the start
+  node through held nodes, more than `TREE_POINTS_MAX` points, a keystone held without `TREE_KEYSTONE_GATE` points in its direction; an old list-shaped `allocated` is the same fault) is reset as R-22.4 resets it, refunding its whole
+  `essenceSpent`, so repair never has to re-derive a price. A map whose keys are out of order is sorted and logged.
 
 ### 16.4 Writes
 
@@ -1446,7 +1447,7 @@ Per §7.4, plus these domain rules (logged and repaired, never thrown; built in 
 - **Reroll.** R-23.20's generator is R-16.1's SplitMix64 stream with initial state `uid × 2^20 + n`; each draw is the stream's 53-bit float. The first draw picks the affix by `floor(u × candidates)` over `rollableAffixes` in ascending id, the second gives `q`. The replaced affix's own stat is a candidate; the implicit and the other affixes' stats (element-aware) are not. Cost: `rerollGold` and `REROLL_SHARDS`; only the gold joins `spent.gold` (R-23.7 refunds upgrade materials, not reroll shards).
 - **The credit report.** `creditLoot` returns the new document and a report `{ added, salvaged, goldDiscarded, materialsDiscarded }` for the results screen; `settleRun`'s result carries it as `loot` when it has anything to list.
 
-- **Tree operations.** `allocateTreeNode(doc, classId, nodeId)` returns `{ ok: true, doc }` or `{ ok: false, reason }`, where `reason` is one of `checkAllocate`'s refusals (`UNKNOWN_NODE`, `ALREADY_ALLOCATED`, `NOT_LINKED`, `POINTS_MAX`, `INSUFFICIENT_ESSENCE`) or `unknown-class`; on success it deducts the price from `essenceBalance`, adds it to the class's `essenceSpent` and inserts the node id in sorted order. `resetSkillTree(doc, classId)` clears the class, adds `respecRefund(essenceSpent)` to `essenceBalance`, zeroes `essenceSpent`, and refuses `nothing-to-reset` when `allocated` is empty. Repair (§16.3) also resets a class that holds `essenceSpent > 0` with no allocated node, since R-22.4's reset would refuse it.
+- **Tree operations.** `allocateTreeNode(doc, classId, nodeId)` buys one more point (R-22.13, R-22.14) and returns `{ ok: true, doc }` or `{ ok: false, reason }`, where `reason` is one of `checkAllocate`'s refusals (`UNKNOWN_NODE`, `MAX_RANK`, `NOT_LINKED`, `KEYSTONE_GATE`, `POINTS_MAX`, `INSUFFICIENT_ESSENCE`) or `unknown-class`; on success it raises the node's rank by one with the keys kept sorted, adds the price to `essenceSpent` and deducts it from Essence in the same document. `resetSkillTree` clears the class (`allocated: {}`, `essenceSpent: 0`) and refunds R-22.4's share; it refuses `nothing-to-reset` on an empty tree. Neither throws or mutates its input.
 - **domainSchemas on a migrated write.** `composeWriteText` carries the prior record's `domainSchemas`, so the first write after a migration keeps the old record's map and not the step's; the entry appears once a record is written from a map that has it. This is the existing behaviour for the `1.1 → 1.2` entries too.
 
 New trigger points for §8.1, each one atomic transaction over the profile record: equip or unequip;
