@@ -94,3 +94,5 @@ export const RUN_END_PITCH_RAD = (60 * Math.PI) / 180;
 export const RUN_END_CLEAR_INNER_M = 1.9;
 /** `R-28.14` `RUN_END_CLEAR_OUTER_M`, metres: the shrink fades out to nothing at this ground distance. */
 export const RUN_END_CLEAR_OUTER_M = 2.8;
+/** `R-28.14` `RUN_END_PIVOT_HEIGHT_M`, metres: the height above the player's feet the pivot comes down to over the beat, the player's centre, so the rise in pitch keeps the player at the middle of the frame. */
+export const RUN_END_PIVOT_HEIGHT_M = 0.9;

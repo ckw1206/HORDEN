@@ -41,6 +41,7 @@ import {
   RUN_END_LOS_STEP_M,
   RUN_END_LOW_POINT_M,
   RUN_END_PITCH_RAD,
+  RUN_END_PIVOT_HEIGHT_M,
   RUN_END_PUSH_IN_M,
 } from "./feel-rules";
 import { CAMERA_CONFIG, TWO_PI } from "./scene-config";
@@ -418,14 +419,22 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
       }
 
       const targetX = playerX + (lookX + biasX) * lookFade + toBossX * 0.5 * ease + endBlendX;
-      const targetY = playerY + CAMERA_CONFIG.heightM;
+      // The pivot comes down to the player's centre over the beat (`R-28.14`): a steeper look from
+      // a pivot above the chest would carry the player off the middle of the frame.
+      // A boss focus moves the pivot along the ground instead, and keeps the frame bound by a
+      // level look (`R-28.12`): the rise is for a beat with nothing to frame but the player.
+      const rise = endFocus ? 0 : endProgress;
+      const targetY =
+        playerY +
+        CAMERA_CONFIG.heightM -
+        Math.max(0, CAMERA_CONFIG.heightM - RUN_END_PIVOT_HEIGHT_M) * rise;
       const targetZ = playerZ + (lookZ + biasZ) * lookFade + toBossZ * 0.5 * ease + endBlendZ;
       const targetYaw = baseYaw + shortestAngleDelta(baseYaw, bossYaw) * ease;
       const framedPitch = basePitch + (CAMERA_CONFIG.bossFramePitchRad - basePitch) * ease;
       // Run-end rise (`R-28.14`): the eye climbs to `RUN_END_PITCH_RAD` over the beat (never lower
       // than it already looks), so the line to the fallen player passes over the crowd around them.
       const targetPitch =
-        framedPitch + (Math.max(framedPitch, RUN_END_PITCH_RAD) - framedPitch) * endProgress;
+        framedPitch + (Math.max(framedPitch, RUN_END_PITCH_RAD) - framedPitch) * rise;
       // Density pull-back (`R-4.10`) and the run-end push-in (`R-28.12`) move the wanted distance.
       const densityNow = motionOn ? densityGoal : 0;
       density = settled
