@@ -36,6 +36,7 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   | Rapier phase 2: `src/sim/physics` static world (region solids, solid props, arena walls) behind the enemy-move seam, uninstalled in runs; repro suite passes 36/36 on the engine backend; R-16.6 platform-safe set with a ratchet over ten files | `c90aa63` | D-528 |
   | Rapier phase 3: enemies and bosses move in the engine's static world in every run (group-filtered slides, boss feeler casts, push-out); 0 landings inside solids over 1.74 M moves (stock: 7,432); p95 0.91 ms; golden, rich and M2 labs re-recorded on amd64; bot seeds p2-classic-victory 2, control-tape 3, ashen-highlands-guardian 1 | `3e56a66` | D-529 |
   | Grounding and impact: blob shadows under every actor, death ghosts and puffs, screen shake wired to hurt/crit/ultimate/boss events, hit pause, eased enemy recoil, damped enemy turning, per-enemy walk phase (R-28) | `e23bc9e` | D-531 |
+  | Player animation: 12 clips per class at 30 fps, a state machine (ground, jump, roll, death), gait blend matched to ground speed, hips turned to the heading with the chest on the aim, upper-body attack/cast/hit layers (R-27.9–R-27.15); death clip not yet triggered in a run | `5ba9f8d` | D-532 |
 
 - Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
   licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Quaternius Universal
@@ -89,6 +90,7 @@ Taken as the smallest reversible option while the owner was away; each is record
 - D-528: the engine backend stays uninstalled until phase 3; ramps are not colliders; the seam passes the region record; the ten-file `sin`/`cos`/`atan2` ratchet.
 - D-529: enemies pass platform sides (no enemy height yet); step-height obstacles are not colliders; spawn directions quantised to 1,024 steps; a 1 cm controller skin; the boss uses the controller's slide; the engine binding still allocates about 1.2–5.7 KB per near-solid call (`AGENTS.md` §4 deviation, bounded by `engine-mover-allocation.test.ts`); re-picked bot seeds.
 - D-531: blob shadows instead of shadow maps; hit pause on crit kills, crit hits on a boss and boss defeat only; a heavy hit is `KnockbackApplied` on the player; every R-28 number. Props, loot and ghosts have no shadow.
+- D-532: `melee_arc` and `projectile` skills play `attack`, every other delivery plays `cast`; Mage blink plays no roll; R-27.15 thresholds and fades tuned by eye.
 - The design values D-460–D-476 from the earlier design pass.
 
 ## Open
