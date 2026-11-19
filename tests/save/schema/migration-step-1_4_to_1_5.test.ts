@@ -90,24 +90,43 @@ describe("migrate_1_4_to_1_5 (12 §16.2, D-549)", () => {
     expect(allocationFault(ARCHER, keystoneAllocation())).toBeNull();
   });
 
-  it("renames windwalker to thistledrift at the same rank, keeps the keys sorted, and changes nothing else", () => {
-    const allocation = keystoneAllocation();
-    const input = deepFreeze(v14With(as14(allocation)));
-    expect(
-      Object.keys((input.payload["skillTrees"] as Trees).byClass["archer"]!.allocated),
-    ).toContain("windwalker");
-    const out = migrate_1_4_to_1_5(input as unknown as SaveEnvelope<unknown>) as unknown as Env;
+  it("renames windwalker to thistledrift at the same rank, keeps the keys sorted, and changes nothing else (literal 1.4 to 1.5)", () => {
+    const before = {
+      saveVersion: "1.4",
+      domainSchemas: { skillTrees: "1.1" },
+      payload: {
+        currency: { essenceBalance: 7, goldBalance: 0 },
+        skillTrees: {
+          byClass: {
+            archer: { allocated: { archer_x: 2, windwalker: 1 }, essenceSpent: 30 },
+            mage: { allocated: { windwalker: 3 }, essenceSpent: 10 },
+          },
+        },
+      },
+    };
+    const after = {
+      saveVersion: "1.5",
+      domainSchemas: { skillTrees: "1.1" },
+      payload: {
+        currency: { essenceBalance: 7, goldBalance: 0 },
+        skillTrees: {
+          byClass: {
+            archer: { allocated: { archer_x: 2, thistledrift: 1 }, essenceSpent: 30 },
+            mage: { allocated: { windwalker: 3 }, essenceSpent: 10 },
+          },
+        },
+      },
+    };
+    const input = deepFreeze(clone(before));
+    expect(migrate_1_4_to_1_5(input as unknown as SaveEnvelope<unknown>)).toEqual(after);
+  });
 
+  it("sorts the renamed key by code unit: a key between the two ids moves past it (§16.1)", () => {
+    const out = migrate_1_4_to_1_5(
+      v14With({ archer_x: 1, uu: 1, windwalker: 1 }) as unknown as SaveEnvelope<unknown>,
+    ) as unknown as Env;
     const archer = (out.payload["skillTrees"] as Trees).byClass["archer"]!.allocated;
-    expect(archer).toEqual(allocation);
-    expect(archer["thistledrift"]).toBe(1);
-    expect(Object.keys(archer)).toEqual(Object.keys(allocation));
-    expect(Object.keys(archer)).toEqual([...Object.keys(archer)].sort());
-
-    const expected = clone(input) as unknown as Env;
-    expected["saveVersion"] = "1.5";
-    (expected.payload["skillTrees"] as Trees).byClass["archer"]!.allocated = allocation;
-    expect(out).toEqual(expected);
+    expect(Object.keys(archer)).toEqual(["archer_x", "thistledrift", "uu"]);
   });
 
   it("a record without the old id moves saveVersion alone", () => {
@@ -116,11 +135,10 @@ describe("migrate_1_4_to_1_5 (12 §16.2, D-549)", () => {
     expect(out).toEqual({ ...input, saveVersion: "1.5" });
   });
 
-  it("§6.4 refuses a record holding both ids, rather than choosing a rank", () => {
-    const input = v14With({ thistledrift: 1, windwalker: 1 });
-    expect(() => migrate_1_4_to_1_5(input as unknown as SaveEnvelope<unknown>)).toThrow(
-      /both windwalker and thistledrift/,
-    );
+  it("a record holding both ids is left as stored, for §16.3 to reset that tree (R-22.4)", () => {
+    const input = deepFreeze(v14With({ thistledrift: 1, windwalker: 1 }));
+    const out = migrate_1_4_to_1_5(input as unknown as SaveEnvelope<unknown>) as unknown as Env;
+    expect(out).toEqual({ ...input, saveVersion: "1.5" });
   });
 
   it("the settings and character steps move saveVersion alone", () => {
@@ -155,5 +173,20 @@ describe("a 1.4 save holding the keystone, through the real service (R-22.7, R-2
       "dashRechargePct",
       "maxHealthPct",
     ]);
+  });
+
+  it("a 1.4 archer holding both ids loads with the archer tree reset and the essence kept (§16.3)", async () => {
+    const payload = clone(V14_PAYLOAD) as unknown as Record<string, unknown>;
+    (payload["currency"] as { essenceBalance: number }).essenceBalance = 999;
+    (payload["skillTrees"] as Trees).byClass["archer"]!.allocated = {
+      thistledrift: 1,
+      windwalker: 1,
+    };
+    await plant("profile", SAVE_LOCAL_KEY, envelopeText(payload, { saveVersion: "1.4" }));
+
+    const { doc } = await quietService().load();
+    expect(doc.currency.essenceBalance).toBe(999);
+    expect(doc.skillTrees.byClass.archer.allocated).toEqual({});
+    expect(doc.skillTrees.byClass.archer.essenceSpent).toBe(0);
   });
 });

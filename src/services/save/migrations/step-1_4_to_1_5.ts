@@ -6,7 +6,8 @@
  * registry, so a later content change does not change how an old `1.4` save migrates.
  * §6.3 in force: pure; total over 1.4 (a record without the key, or with a domain shape the step
  * does not recognise, moves only `saveVersion` and is left to §16.3's validator); nothing dropped;
- * rejects where no honest result exists (both ids held at once); one version step only.
+ * a class holding both ids is left as stored, so §16.3's repair resets that one tree (R-22.4)
+ * and the rest of the profile loads; one version step only.
  */
 
 import type { SaveEnvelope } from "../types";
@@ -65,11 +66,7 @@ export const migrate_1_4_to_1_5: MigrationStep = (
     if (!isRecord(entry)) continue;
     const allocated = entry["allocated"];
     if (!isRecord(allocated) || !hasOwn(allocated, from)) continue;
-    if (hasOwn(allocated, to)) {
-      throw new Error(
-        `migrate_1_4_to_1_5: skillTrees.byClass.${classId}.allocated holds both ${from} and ${to} — refusing rather than choosing a rank (12-save.md §6.4)`,
-      );
-    }
+    if (hasOwn(allocated, to)) continue;
     const next = copyOf(entry);
     next["allocated"] = renamedSorted(allocated, from, to);
     byClassOut ??= copyOf(byClass);

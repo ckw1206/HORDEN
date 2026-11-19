@@ -778,7 +778,7 @@ export function validateInventoryDoc(raw: unknown): SaveValidationOutcome<Invent
 }
 
 /* ------------------------------------------------------------------ *
- * D10 — skillTrees (§16.1, §16.3, 12-save.md; R-22.13, R-22.14, R-22.4) *
+ * D10 — skillTrees (§16.1, §16.3; R-22.13, R-22.14, R-22.4)          *
  * ------------------------------------------------------------------ */
 
 const SKILL_TREES_DECLARED = ["byClass"] as const;

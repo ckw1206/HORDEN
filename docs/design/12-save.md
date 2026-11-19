@@ -1326,7 +1326,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step the `1.3 → 1.4` rank step (D-545) and the `1.4 → 1.5` keystone id step (D-549), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545) and the `1.4 → 1.5` keystone id step (D-549), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 
@@ -1383,7 +1383,7 @@ ships one step per kind:
 | `1.1 → 1.2` | B4 | adds `currency.goldBalance = 0` and `domainSchemas.currency = "1.1"`; adds `inventory` with its default (`nextItemUid: 1`, no items, no quarantined items, every class's equipped set empty, materials 0) and `domainSchemas.inventory = "1.0"` | identity: `saveVersion` only | identity: `saveVersion` only |
 | `1.2 → 1.3` (built) | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`, `allocated` a list of node ids as `1.3` wrote it) and `domainSchemas.skillTrees = "1.0"` | identity | identity |
 | `1.3 → 1.4` (built) | D-545 | resets every class tree as R-22.4 resets it: adds each class's `essenceSpent` to `currency.essenceBalance` in full, writes `allocated: {}` (node id to rank) and `essenceSpent: 0`; carries a `byClass` entry for a class that had no tree when `1.4` shipped over unchanged and refunds nothing for it, as §16.3 keeps an unknown class (the step holds that class list frozen and never reads the content registry, so a class given a tree later does not change how a `1.3` save migrates); sets `domainSchemas.skillTrees = "1.1"`; rejects a `skillTrees` or `currency` it cannot read, an `allocated` that is not a list, or an `essenceSpent` that is not a count | identity | identity |
-| `1.4 → 1.5` (built) | D-549 | renames the archer keystone's node id `windwalker` to `thistledrift` in `skillTrees.byClass.archer.allocated`, keeping its rank, with the keys sorted as §16.1 keeps them; the step holds both ids frozen and never reads the content registry; a record without the old id moves `saveVersion` only; rejects a record holding both ids; `domainSchemas` unchanged | identity | identity |
+| `1.4 → 1.5` (built) | D-549 | renames the archer keystone's node id `windwalker` to `thistledrift` in `skillTrees.byClass.archer.allocated`, keeping its rank, with the keys sorted as §16.1 keeps them; the step holds both ids frozen and never reads the content registry; a record without the old id moves `saveVersion` only; a class holding both ids is left as stored, so §16.3's repair resets that one tree (R-22.4, refunding its `essenceSpent`) and the rest of the profile loads; `domainSchemas` unchanged | identity | identity |
 
 - **Per-kind chains (built).** `services/save/migrations` holds three ordered chains,
   `PROFILE_CHAIN`, `SETTINGS_CHAIN` and `CHARACTER_CHAIN`, each built by §6.3's rules.

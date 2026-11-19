@@ -141,6 +141,14 @@ module.exports = {
       },
     },
     {
+      name: "migrations-no-content",
+      severity: "error",
+      comment:
+        "12-save.md S6.3: a migration step freezes the ids it needs as literals and never reads the content registry, so a content change cannot change how an old save migrates.",
+      from: { path: "^src/services/save/migrations/" },
+      to: { path: "^src/content/" },
+    },
+    {
       name: "services-sim-barrel-only",
       severity: "error",
       comment: "IR-3a: services may reach sim only through sim/index.ts (SIM_BARREL, not BARREL).",
