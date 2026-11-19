@@ -260,5 +260,18 @@ export function isDamageEvaded(event: GameEvent): event is GameEvent<"DamageEvad
   return "sourceHandle" in event && "abilityId" in event && !("amount" in event);
 }
 
+/**
+ * Narrow an event to `StatusApplied`, structurally like {@link isDamageDealt}: it is the only
+ * event carrying `statusKind` and `stacks` (`02` §8.2).
+ */
+export function isStatusApplied(event: GameEvent): event is GameEvent<"StatusApplied"> {
+  return "statusKind" in event && "stacks" in event;
+}
+
+/** Narrow an event to `StatusExpired`: the only event carrying `statusKind` without `stacks` (`02` §8.2). */
+export function isStatusExpired(event: GameEvent): event is GameEvent<"StatusExpired"> {
+  return "statusKind" in event && !("stacks" in event);
+}
+
 /** Unsubscribe handle returned by `EventSource.subscribe` (`02` §8.1). */
 export type Unsubscribe = () => void;

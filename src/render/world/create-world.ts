@@ -31,13 +31,9 @@ import {
 } from "@/render/models";
 import { buildBoxSet } from "./boxes";
 import { DECAL_CONFIG, PORTAL_SPIN_RAD_PER_TICK } from "./config";
-import {
-  createHazardDecals,
-  createPortalDecals,
-  createTelegraphDecals,
-  type HazardDecals,
-} from "./decals";
+import { createHazardDecals, createPortalDecals, type HazardDecals } from "./decals";
 import { buildFloorGeometry, paintFloor, type FloorStyle } from "./floor";
+import { createTelegraphDecals } from "./telegraph-decals";
 import type { WorldFrame } from "./types";
 
 /** What {@link createWorld} needs from the scene. */
@@ -215,13 +211,7 @@ export function createWorld(options: WorldOptions): World {
 
       hazards.update(frame.tick);
       const surfaceY = region.floorY + DECAL_CONFIG.liftM;
-      telegraphs.update(
-        frame.telegraphs,
-        frame.telegraphCount ?? 0,
-        frame.tick,
-        frame.alpha,
-        surfaceY,
-      );
+      telegraphs.update(frame, surfaceY);
 
       const portal = frame.portal;
       if (frame.portalLive !== true || portal === undefined) {

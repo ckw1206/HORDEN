@@ -12,7 +12,8 @@
  */
 
 import type { EventKind, GameEvent } from "@/core/events";
-import { isDamageDealt, isDamageEvaded } from "@/core/events";
+import { isDamageDealt, isDamageEvaded, isStatusApplied, isStatusExpired } from "@/core/events";
+import type { StatusKind } from "@/core/content-enums";
 import type { EventSink } from "@/core/contracts";
 import { IMPACT_KIND } from "@/render/scene";
 
@@ -63,6 +64,15 @@ export interface ImpactRecord {
   handle: number;
 }
 
+/** What one queued `StatusApplied` or `StatusExpired` carries to the renderer (`R-30.7`). One reused record. */
+export interface StatusRecord {
+  /** The packed handle of the afflicted entity. */
+  handle: number;
+  statusKind: StatusKind;
+  /** `true` for `StatusApplied`, `false` for `StatusExpired`. */
+  applied: boolean;
+}
+
 /** An event sink that queues `DamageDealt` and `DamageEvaded` hits until drained. */
 export interface HitFlashSink extends EventSink {
   /** Pass every queued target and its hit record to `flash`, then empty the queue. */
@@ -73,6 +83,8 @@ export interface HitFlashSink extends EventSink {
   drainCasts(cast: (info: CastRecord) => void): void;
   /** Pass every queued death, knockback, boss defeat and ultimate to `impact`, then empty that queue. */
   drainImpacts(impact: (info: ImpactRecord) => void): void;
+  /** Pass every queued status applied or expired, in arrival order, to `status`, then empty that queue. */
+  drainStatuses(status: (info: StatusRecord) => void): void;
 }
 
 /**
@@ -142,6 +154,11 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const wispX = new Float64Array(capacity);
   const wispZ = new Float64Array(capacity);
   const wispRecord: WispRecord = { amount: 0, x: 0, z: 0 };
+  const statusHandles = new Float64Array(capacity);
+  const statusKinds: StatusKind[] = new Array<StatusKind>(capacity).fill("Burn");
+  const statusApplied = new Uint8Array(capacity);
+  const statusRecord: StatusRecord = { handle: 0, statusKind: "Burn", applied: true };
+  let statuses = 0;
   let wisps = 0;
   let casts = 0;
   let count = 0;
@@ -178,6 +195,14 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         impactKinds[impacts] = impact;
         impactHandles[impacts] = e.handle ?? e.targetHandle ?? e.ownerHandle ?? -1;
         impacts += 1;
+        return;
+      }
+      if (isStatusApplied(event) || isStatusExpired(event)) {
+        if (statuses >= capacity) return;
+        statusHandles[statuses] = event.targetHandle;
+        statusKinds[statuses] = event.statusKind;
+        statusApplied[statuses] = isStatusApplied(event) ? 1 : 0;
+        statuses += 1;
         return;
       }
       if (count >= capacity) return;
@@ -231,6 +256,15 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         impact(impactRecord);
       }
       impacts = 0;
+    },
+    drainStatuses(status: (info: StatusRecord) => void): void {
+      for (let i = 0; i < statuses; i += 1) {
+        statusRecord.handle = statusHandles[i]!;
+        statusRecord.statusKind = statusKinds[i]!;
+        statusRecord.applied = statusApplied[i] === 1;
+        status(statusRecord);
+      }
+      statuses = 0;
     },
     drainCasts(cast: (info: CastRecord) => void): void {
       for (let i = 0; i < casts; i += 1) {

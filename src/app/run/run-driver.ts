@@ -50,6 +50,7 @@ import {
   type HitFlashRecord,
   type HitFlashSink,
   type ImpactRecord,
+  type StatusRecord,
   type WispRecord,
 } from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
@@ -137,6 +138,7 @@ interface ActiveRun {
   readonly impact: (info: ImpactRecord) => void;
   /** The run's audio queue; `null` when the host wires no audio. */
   readonly audio: RunAudio | null;
+  readonly status: (info: StatusRecord) => void;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -258,6 +260,7 @@ export function createRunDriver(
     run.hits.drainWisps(run.bankEssence);
     // After the hits, so a critical hit that killed a unit is known when its death arrives.
     run.hits.drainImpacts(run.impact);
+    run.hits.drainStatuses(run.status);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
     run.renderer.setScreenShake?.(deps.screenShake?.() ?? true);
     // A clamped delta means the gap the springs would have eased across is gone; snap the
@@ -373,6 +376,7 @@ export function createRunDriver(
         renderer.flashHit?.(handle, flashInfo);
       },
       castSkill: (info) => renderer.skillCast?.(info),
+      status: (info) => renderer.statusChanged?.(info),
       bankEssence: (info) => renderer.essenceBanked?.(info),
       // One record per run, like `flashInfo`: the drain runs on the render path.
       impact: (info) => {

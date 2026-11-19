@@ -14,7 +14,7 @@
  * | Clip | Shown while |
  * |---|---|
  * | `idle`, `move` | standing, walking (the measured speed) |
- * | `windup`, `attack` | a ground telegraph near the boss is filling, then a short hold after it ends |
+ * | `windup`, `attack` | a ground telegraph near the boss is filling or its attack row is in a wind-up, then a short hold after it ends |
  * | `hit` | the boss's HP fell (at most once per {@link HIT_COOLDOWN_S}) |
  * | `phase_break` | the phase number rose, and while the boss intro runs |
  * | `death` | after the boss row has gone with its last HP at or under {@link DEATH_HP_FRAC} of max |
@@ -23,10 +23,14 @@
  * them. A boss that disappears for another reason (the run ends) just disappears.
  */
 
-import { Group, type DataTexture } from "three";
+import { Color, Group, type DataTexture } from "three";
 import { loadCharacterGltf } from "@/render/models";
 import { MESH_KIND, type RenderSnapshot } from "@/core/contracts";
+import { TELL_EMISSIVE, attackTellOf } from "@/render/world";
 import { createCharacterModel, type CharacterModel } from "./character-model";
+
+/** `R-30.6`: the linear colour a boss glows toward the end of a wind-up. */
+const TELL_GLOW = new Color(TELL_EMISSIVE);
 
 /** The model file of each boss lane (`16` §6: the lane's `objectId`). */
 export const BOSS_FILES: Readonly<Record<number, string>> = {
@@ -101,7 +105,8 @@ export interface BossActors {
       | "telegraphCount"
       | "tick"
       | "bossIntro"
-    >,
+    > &
+      Partial<Pick<RenderSnapshot, "alpha" | "attackRows" | "attackKeys" | "attackCount">>,
     dtSeconds: number,
   ): void;
   /** Whether `lane`'s model is drawn this frame (the caller hides the lane's instances). */
@@ -283,7 +288,8 @@ export function createBossActors(
         if (frame.bossIntro.handle === boss.handle && frame.bossIntro.ticksLeft > 0) {
           s.phaseLeft = Math.max(s.phaseLeft, 0.25);
         }
-        const winding = telegraphNear(frame, p.x, p.z);
+        const tell = attackTellOf(frame, boss.handle);
+        const winding = tell > 0 || telegraphNear(frame, p.x, p.z);
         if (!winding && s.winding) s.attackLeft = ATTACK_HOLD_S;
         s.winding = winding;
         s.falling = boss.hp < s.hp;
@@ -292,6 +298,8 @@ export function createBossActors(
         s.phase = boss.phase;
         s.seen = true;
         s.deathLeft = 0;
+        // R-30.6: the model's own emissive rises with the wind-up (squared, like the instance tint).
+        model.setGlow?.(TELL_GLOW.r, TELL_GLOW.g, TELL_GLOW.b, tell * tell);
         play(model, s);
         place(model, p, dt);
         shown.add(lane);

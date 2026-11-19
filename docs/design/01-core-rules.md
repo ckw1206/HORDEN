@@ -2124,6 +2124,50 @@ The player's own hits on enemies shake only when critical. Shake is off under `r
 | `GRADE_ASHEN_LUMA_RETAIN_MIN` | 0.85 | share | R-29.9 |
 | `SHADOW_BLEND_EXP` | 2.2 | exponent | R-29.10 |
 | `AMBIENT_LUMA_FLOOR` | 0.4 | linear luminance | R-29.11 |
+## 30. Attack telegraphs and status looks
+
+**Status: built.** Presentation only (`09` §8, §15): nothing here reads sim state beyond the published snapshot and events, draws from a sim stream, or changes the hash. Every effect is pooled and capped, and every per-frame path allocates nothing (`AGENTS.md` §4). Colours are named tokens in `render/world/telegraph-config` and `render/effects/status-looks`, so the lighting and grading can re-balance them in one place.
+
+**R-30.1 — Attack rows.** The publisher adds one row per attack in its wind-up to `RenderSnapshot.attackRows` (`ATTACK_ROW`, `core/contracts`), with the key of its registry entry in `attackKeys`: a boss's phase transition (key `boss_phase_transition`) or its move's wind-up (the move id; a move that raises a `slamZone` hazard publishes a row with no reach, because its ground row draws the shape and this one drives the tell), then every enemy wind-up within `TELEGRAPH_ENEMY_RANGE_M` of the player (key: the enemy record's `telegraphStyle`), in ascending slot order (R-2.11), at most `TELEGRAPH_ATTACK_ROWS_MAX` rows. The ground rows of `telegraphs` carry a key in `telegraphKeys` (`slam_zone`, `starfall`). The reach is the attack's own: an enemy's `R-11.2` attack range, an explosive's `R-11.10` detonation radius, a boss move's `reachM`, `arcCosHalf` and `widthM` (`content/bosses/moves`), a summon's `spread`. A value of 0 reads as the registry default (R-30.3). The rows are a read-only projection: no sim state, no hash input, and the determinism fixtures are unchanged.
+
+**R-30.2 — Fill and timing.** A telegraph's fill fraction is `(tick + alpha − startTick) / (endTick − startTick)` clamped to `[0, 1]`, from the row's ticks and never a clock (`09` §8.1). It sweeps from the attack's origin outward (a circle, a ring and a cone radially, a line along its length), with a bright leading edge. The rim pulses with period `TELEGRAPH_PULSE_PERIOD_TICKS` and depth `TELEGRAPH_PULSE_DEPTH`, and flashes for `TELEGRAPH_START_FLASH_TICKS` when it appears. When a row ends with the fill at 1 the attack has landed: the decal plays an eruption burst for `TELEGRAPH_BURST_TICKS`. When a row ends early (a stagger or a death) the decal fades over `TELEGRAPH_CANCEL_FADE_TICKS` with no burst.
+
+**R-30.3 — Shapes and the registry.** There are four shapes: circle, cone, line and ring. The registry `TELEGRAPH_STYLES` (`render/world/telegraph-registry`) holds one entry per key: its shape, its severity, and the defaults for a size the row leaves 0. Adding an attack is one entry; no code branches on a key or a content kind outside the registry. Every `telegraphStyle` in the enemy records, every move id of every boss phase and every key of R-30.1 has an entry (a test walks the content). A cone's half angle is `acos(arcCosHalf)`; a line's `SHAPE` is its width. An enemy's melee reach is a range test around the attacker (R-11.9), so `tlg_melee_arc` draws the sector the enemy faces, `TELEGRAPH_MELEE_ARC_HALF_DEG` either side of the bearing to the player. `tlg_ranged_aim` is a line of `TELEGRAPH_AIM_WIDTH_M` along the aim for the enemy's attack range. A ring's inner radius is `TELEGRAPH_RING_INNER_FRAC` of its outer. A phase transition draws a ring of radius `TELEGRAPH_TRANSITION_RADIUS_M`.
+
+**R-30.4 — Severity colours.** Three tokens: `ordinary` (an enemy's attack, `TELEGRAPH_COLOUR_ORDINARY`), `heavy` (a boss's attack, `TELEGRAPH_COLOUR_HEAVY`, the `warning` token's hue) and `unavoidable` (an attack that lands wherever it was placed and is escaped only by leaving it: Star Fall, a slam zone, a detonation, a phase transition, `TELEGRAPH_COLOUR_UNAVOIDABLE`). All three stay in the warning band (`09` §10.3). The fill's opacity is `TELEGRAPH_FILL_ALPHA` and the rim's `TELEGRAPH_RIM_ALPHA`, bounded so a telegraph never covers the scene (`13` §7.3).
+
+**R-30.5 — Pool.** One pool of `TELEGRAPH_DECAL_CAP` decals backs all shapes, drawn in one instanced mesh per shape, above the ground and the blob shadows (R-28.1) and below the actors, with depth writes off. A row is matched to its decal by its key and the tick it started; a new row at the cap takes the oldest decal. Decals never allocate after construction.
+
+**R-30.6 — Attacker tell.** While an attacker winds up, its colour is multiplied toward `TELL_TINT_MULT` by the fill fraction squared, so the body brightens and reddens as the hit nears. It is a per-frame multiplier on the drawn instance (a rigged boss model gets the emissive `TELL_EMISSIVE` at the same strength) and is dropped when the row ends.
+
+**R-30.7 — Status looks.** Each status of R-8.3 has a look in `STATUS_LOOKS`: a colour multiplier (`tint`), a pulse amount, an atlas sprite cell, a sprite colour and size, and a priority. A `StatusApplied` sets the status's bit on the target and a `StatusExpired` clears it. The enemy's drawn colour is multiplied by the mean of the multipliers of its statuses, except that Freeze overrides the others, so a frozen enemy reads as one flat icy colour. Each affected entity within `STATUS_FX_RANGE_M` of the player draws a sprite for each of its `STATUS_FX_PER_ENTITY_MAX` highest-priority statuses, up to `STATUS_FX_LIVE_MAX` sprites in all, the player's first and then in snapshot order. The sprites loop on the render clock. A slot whose entity handle changes starts with no status.
+
+### Constants (section 30)
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `TELEGRAPH_ATTACK_ROWS_MAX` | 32 | rows | R-30.1 |
+| `TELEGRAPH_ENEMY_RANGE_M` | 16 | m | R-30.1 |
+| `TELEGRAPH_DECAL_CAP` | 64 | decals | R-30.5 |
+| `TELEGRAPH_PULSE_PERIOD_TICKS` | 24 | ticks | R-30.2 |
+| `TELEGRAPH_PULSE_DEPTH` | 0.35 | fraction | R-30.2 |
+| `TELEGRAPH_START_FLASH_TICKS` | 8 | ticks | R-30.2 |
+| `TELEGRAPH_BURST_TICKS` | 14 | ticks | R-30.2 |
+| `TELEGRAPH_CANCEL_FADE_TICKS` | 6 | ticks | R-30.2 |
+| `TELEGRAPH_MELEE_ARC_HALF_DEG` | 70 | deg | R-30.3 |
+| `TELEGRAPH_AIM_WIDTH_M` | 0.6 | m | R-30.3 |
+| `TELEGRAPH_RING_INNER_FRAC` | 0.72 | × outer radius | R-30.3 |
+| `TELEGRAPH_TRANSITION_RADIUS_M` | 8 | m | R-30.3 |
+| `TELEGRAPH_COLOUR_ORDINARY` | `#ffb03a` | sRGB | R-30.4 |
+| `TELEGRAPH_COLOUR_HEAVY` | `#ff4a2e` | sRGB | R-30.4 |
+| `TELEGRAPH_COLOUR_UNAVOIDABLE` | `#ff2d78` | sRGB | R-30.4 |
+| `TELEGRAPH_FILL_ALPHA` | 0.55 | opacity | R-30.4 |
+| `TELEGRAPH_RIM_ALPHA` | 0.95 | opacity | R-30.4 |
+| `TELL_TINT_MULT` | (2.4, 0.5, 0.4) | × colour at full | R-30.6 |
+| `TELL_EMISSIVE` | `#ff4a2e` | sRGB | R-30.6 |
+| `STATUS_FX_LIVE_MAX` | 96 | sprites | R-30.7 |
+| `STATUS_FX_RANGE_M` | 24 | m | R-30.7 |
+| `STATUS_FX_PER_ENTITY_MAX` | 2 | sprites | R-30.7 |
 
 ## 31. Audio
 

@@ -57,6 +57,9 @@ export const HIT_FLASH_GAIN_TIERS: Readonly<Record<HitFlashTier, number>> = {
   crit: FLASH_GAIN,
   self: FLASH_GAIN,
 };
+/** Presentation choices (no rule ID): how hard a status's flicker swings the colour, and how fast. */
+const STATUS_FLICKER = 0.22;
+const STATUS_FLICKER_HZ = 14;
 const WALK_FADE_SPEED_MPS = 1;
 const SPEED_SMOOTH_PER_S = 12;
 const TELEPORT_STEP_M = 3;
@@ -92,6 +95,25 @@ export interface Animator {
    * hit. The tier's brightness comes from {@link HIT_FLASH_GAIN_TIERS}.
    */
   flash(handle: number, tier?: HitFlashTier): void;
+  /**
+   * Set the colour multiplier an attacker reaches at the end of its wind-up (`R-30.6`
+   * `TELL_TINT_MULT`); the default changes nothing.
+   */
+  setTellTint(r: number, g: number, b: number): void;
+  /**
+   * Tell the row of `handle` it is `fraction` of the way through an attack wind-up this frame
+   * (`R-30.6`): its colour is multiplied toward the tell tint by `fraction²`. It lasts for the
+   * frame of the call only, so a row that stops winding up stops glowing with no clear call.
+   */
+  tell(handle: number, fraction: number): void;
+  /**
+   * Set the standing colour multiplier of the row of `handle` (`R-30.7`): `(r, g, b)` at full, with
+   * a flicker of `pulse` in `[0, 1]`. It stays until {@link Animator.clearStatusTint} or until a
+   * different entity takes the slot.
+   */
+  setStatusTint(handle: number, r: number, g: number, b: number, pulse: number): void;
+  /** Remove the standing colour multiplier of the row of `handle`. */
+  clearStatusTint(handle: number): void;
   /**
    * Write the animated matrix into `matrices[matrixOffset..+15]` and scale the row's colour
    * in `colors[colorOffset..+2]` by its flash. `lane` indexes the profiles; `(x, y, z, rotY)`
@@ -153,15 +175,23 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
   const flashUntil = new Float64Array(ANIM_SLOTS);
   const flashGain = new Float32Array(ANIM_SLOTS);
   const recoilUntil = new Float64Array(ANIM_SLOTS);
+  // R-30.6, R-30.7: the attacker's tell (this frame only) and the standing status multiplier.
+  const tellFrame = new Float64Array(ANIM_SLOTS);
+  const tellAmount = new Float32Array(ANIM_SLOTS);
+  const tellMul = new Float32Array([1, 1, 1]);
+  const statusOn = new Uint8Array(ANIM_SLOTS);
+  const statusMul = new Float32Array(ANIM_SLOTS * 3);
+  const statusPulse = new Float32Array(ANIM_SLOTS);
   const popStart = new Float64Array(ANIM_SLOTS);
   const bobPhase = new Float32Array(ANIM_SLOTS);
   const seen = new Uint8Array(ANIM_SLOTS);
 
   // The render clock and the frame time live in a typed array: a double held in a closure
   // variable is boxed again on every write, which would allocate each frame.
-  const time = new Float64Array(2);
+  const time = new Float64Array(3);
   const CLOCK = 0;
   const DT = 1;
+  const FRAME = 2;
   const leanMaxRad = PRES_LEAN_MAX_DEG * DEG_TO_RAD;
   const waddleMaxRad = PRES_WADDLE_MAX_DEG * DEG_TO_RAD;
 
@@ -178,6 +208,8 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
     flashUntil[slot] = 0;
     recoilUntil[slot] = 0;
     flashGain[slot] = 0;
+    tellFrame[slot] = -1;
+    statusOn[slot] = 0;
     popStart[slot] = time[CLOCK]!;
     bobPhase[slot] = hash01(slot) * TWO_PI;
   }
@@ -196,6 +228,8 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       flashUntil,
       flashGain,
       recoilUntil,
+      tellFrame,
+      statusPulse,
       popStart,
       bobPhase,
     ],
@@ -204,6 +238,37 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       const step = dtSeconds > 0 && Number.isFinite(dtSeconds) ? dtSeconds : 0;
       time[DT] = step;
       time[CLOCK] = time[CLOCK]! + step;
+      time[FRAME] = time[FRAME]! + 1;
+    },
+
+    setTellTint(r: number, g: number, b: number): void {
+      tellMul[0] = r;
+      tellMul[1] = g;
+      tellMul[2] = b;
+    },
+
+    tell(handle: number, fraction: number): void {
+      const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
+      if (seen[slot] !== 1 || handleOf[slot] !== handle) {
+        claim(slot, handle, lastX[slot]!, lastZ[slot]!);
+      }
+      tellFrame[slot] = time[FRAME]!;
+      tellAmount[slot] = fraction * fraction;
+    },
+
+    setStatusTint(handle: number, r: number, g: number, b: number, pulse: number): void {
+      const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
+      claim(slot, handle, lastX[slot]!, lastZ[slot]!);
+      statusOn[slot] = 1;
+      statusMul[slot * 3] = r;
+      statusMul[slot * 3 + 1] = g;
+      statusMul[slot * 3 + 2] = b;
+      statusPulse[slot] = pulse;
+    },
+
+    clearStatusTint(handle: number): void {
+      const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
+      if (seen[slot] === 1 && handleOf[slot] === handle) statusOn[slot] = 0;
     },
 
     flash(handle: number, tier?: HitFlashTier): void {
@@ -327,6 +392,22 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
         colors[colorOffset] = colors[colorOffset]! * gain;
         colors[colorOffset + 1] = colors[colorOffset + 1]! * gain;
         colors[colorOffset + 2] = colors[colorOffset + 2]! * gain;
+      }
+      if (statusOn[slot] === 1) {
+        const flicker =
+          1 +
+          statusPulse[slot]! *
+            STATUS_FLICKER *
+            Math.sin(STATUS_FLICKER_HZ * clock + bobPhase[slot]!);
+        colors[colorOffset] = colors[colorOffset]! * statusMul[slot * 3]! * flicker;
+        colors[colorOffset + 1] = colors[colorOffset + 1]! * statusMul[slot * 3 + 1]! * flicker;
+        colors[colorOffset + 2] = colors[colorOffset + 2]! * statusMul[slot * 3 + 2]! * flicker;
+      }
+      if (tellFrame[slot] === time[FRAME]) {
+        const t = tellAmount[slot]!;
+        colors[colorOffset] = colors[colorOffset]! * (1 + t * (tellMul[0]! - 1));
+        colors[colorOffset + 1] = colors[colorOffset + 1]! * (1 + t * (tellMul[1]! - 1));
+        colors[colorOffset + 2] = colors[colorOffset + 2]! * (1 + t * (tellMul[2]! - 1));
       }
     },
 

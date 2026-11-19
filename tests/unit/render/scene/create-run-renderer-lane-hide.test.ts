@@ -48,6 +48,7 @@ vi.mock("@/render/scene/character-actors", async (importOriginal) => {
         return true;
       },
       cueHit(): void {},
+      glow(): void {},
       dispose(): void {},
     }),
   };

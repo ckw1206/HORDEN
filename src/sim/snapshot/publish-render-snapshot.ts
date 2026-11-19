@@ -56,17 +56,22 @@
  * is copied through unchanged and never written back into sim state (R-2.12).
  */
 
-import type { RenderSnapshot } from "@/core/contracts";
+import { ATTACK_ROW, ATTACK_ROW_FLOATS, type RenderSnapshot } from "@/core/contracts";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE, idx } from "@/core/ecs";
 import { secondsToTicks } from "@/core/time";
 import { abilityRowOf } from "@/content/abilities";
 import { roundEventDefById } from "@/content/events";
 import { loadRegion, requireRegion } from "@/content/maps";
+import { ENEMY_DEFS, ARCHETYPE_STATS } from "@/content/enemies";
+import { bossMoveEffectFor } from "@/content/bosses";
 import { sampleGroundHeight, type GroundSurface } from "../world";
 import type { Sim } from "../bootstrap";
 import type { BossStore } from "../boss";
-import { introTicksFor } from "../boss";
+import { BOSS_TRANSITION_TICKS, introTicksFor, phaseAt } from "../boss";
+import { aiRecordsFor, type EnemyAiHost } from "../ai/enemy-ai-registry";
+import type { EnemyAiRecord } from "../ai/enemy-ai-core";
+import { baseArchetypeCode } from "../combat";
 import { POOL_CAPACITIES } from "../ecs/pools";
 import { PORTAL_CHARGE_TICKS } from "../stage";
 import type { Projectile } from "../combat";
@@ -85,6 +90,40 @@ const TELEGRAPH_ROW_FLOATS = 5;
 
 /** The most telegraph rows published: the zone pool's capacity (`13` §5.5). */
 const TELEGRAPH_CAP = POOL_CAPACITIES.zone;
+
+/** `R-30.1` `TELEGRAPH_ATTACK_ROWS_MAX`: the most attack rows published. */
+const ATTACK_CAP = 32;
+
+/** `R-30.1` `TELEGRAPH_ENEMY_RANGE_M`: an enemy wind-up farther than this from the player is not published. */
+const ATTACK_ENEMY_RANGE_M = 16;
+
+const NO_RECORDS: readonly (EnemyAiRecord | undefined)[] = [];
+
+/** The key of a boss phase transition's telegraph (`R-30.1`); the render registry holds its entry. */
+const PHASE_TRANSITION_KEY = "boss_phase_transition";
+
+/** The key of a ground telegraph row (`telegraphs`) that is a boss `slamZone` (`R-12.8`). */
+const SLAM_ZONE_KEY = "slam_zone";
+
+/** The key of the Star Fall ground telegraph row (`R-19.7`). */
+const STAR_FALL_KEY = "starfall";
+
+/**
+ * Each enemy archetype's telegraph key and sizes, projected once at load (`R-30.1`): the
+ * `telegraphStyle` of its record, and the reach and detonation radius `R-11.2` and `R-11.10`
+ * give it. Indexed by the catalogue's archetype code, like the attack driver's own rows.
+ */
+const ENEMY_ATTACK_LOOKS: readonly {
+  readonly key: string;
+  readonly reachM: number;
+}[] = ENEMY_DEFS.map((def) => {
+  const attack = def.attack;
+  const range = ARCHETYPE_STATS.get(def.id)?.attackRangeM ?? 0;
+  return {
+    key: attack === null ? "" : (def.presentation.telegraphStyle ?? ""),
+    reachM: attack !== null && "radius" in attack ? attack.radius : range,
+  };
+});
 
 type PortalBlock = NonNullable<RenderSnapshot["portal"]>;
 type IntroBlock = RenderSnapshot["bossIntro"];
@@ -189,6 +228,11 @@ interface HandlesReadStore {
 interface SnapshotBuffer {
   /** Packed telegraph rows, `TELEGRAPH_CAP` rows of `TELEGRAPH_ROW_FLOATS`; render reads `[0, telegraphCount)`. */
   telegraphs: Float32Array;
+  /** The key of each `telegraphs` row's registry entry (`R-30.1`), parallel to `telegraphs`. */
+  telegraphKeys: string[];
+  /** Attack rows, `ATTACK_CAP` rows of `ATTACK_ROW_FLOATS` (`R-30.1`), and the key of each row's registry entry. */
+  attackRows: Float32Array;
+  attackKeys: string[];
   /** The portal and intro blocks this buffer's snapshot points at while they are live. */
   portal: PortalBlock;
   bossIntro: IntroBlock;
@@ -738,6 +782,9 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
       entitiesView: entities.subarray(0, 0),
       handlesView: entityHandles.subarray(0, 0),
       telegraphs: new Float32Array(TELEGRAPH_CAP * TELEGRAPH_ROW_FLOATS),
+      telegraphKeys: new Array<string>(TELEGRAPH_CAP).fill(""),
+      attackRows: new Float32Array(ATTACK_CAP * ATTACK_ROW_FLOATS),
+      attackKeys: new Array<string>(ATTACK_CAP).fill(""),
       portal: { x: 0, y: 0, z: 0, chargeTicks: 0, chargeTicksMax: PORTAL_CHARGE_TICKS },
       bossIntro: { handle: NULL_HANDLE, ticksLeft: 0, ticksTotal: 0 },
       bossRows: [],
@@ -758,6 +805,10 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
     portalLive: false,
     telegraphs: buffer.telegraphs,
     telegraphCount: 0,
+    telegraphKeys: buffer.telegraphKeys,
+    attackRows: buffer.attackRows,
+    attackKeys: buffer.attackKeys,
+    attackCount: 0,
     bossIntro: buffer.bossIntro,
   });
   const bufferA = makeBuffer();
@@ -780,6 +831,8 @@ function starTelegraphIndex(round: Sim["world"]["round"] | undefined): number {
 /** Append one telegraph row; returns the new row count, or the old one at the cap. */
 function pushTelegraph(
   rows: Float32Array,
+  keys: string[],
+  key: string,
   count: number,
   x: number,
   z: number,
@@ -789,12 +842,163 @@ function pushTelegraph(
 ): number {
   if (count >= TELEGRAPH_CAP) return count;
   const base = count * TELEGRAPH_ROW_FLOATS;
+  keys[count] = key;
   rows[base + 0] = x;
   rows[base + 1] = z;
   rows[base + 2] = radius;
   rows[base + 3] = startTick;
   rows[base + 4] = endTick;
   return count + 1;
+}
+
+/** Write one attack row at `count`; returns the new count, or the old one at the cap. */
+function pushAttack(
+  back: SnapshotBuffer,
+  count: number,
+  key: string,
+  entityRow: number,
+  startTick: number,
+  endTick: number,
+  x: number,
+  z: number,
+  yaw: number,
+  reachM: number,
+  shape: number,
+): number {
+  if (count >= ATTACK_CAP) return count;
+  const rows = back.attackRows;
+  const at = count * ATTACK_ROW_FLOATS;
+  back.attackKeys[count] = key;
+  rows[at + ATTACK_ROW.ENTITY_ROW] = entityRow;
+  rows[at + ATTACK_ROW.START_TICK] = startTick;
+  rows[at + ATTACK_ROW.END_TICK] = endTick;
+  rows[at + ATTACK_ROW.X] = x;
+  rows[at + ATTACK_ROW.Z] = z;
+  rows[at + ATTACK_ROW.YAW] = yaw;
+  rows[at + ATTACK_ROW.REACH_M] = reachM;
+  rows[at + ATTACK_ROW.SHAPE] = shape;
+  return count + 1;
+}
+
+/**
+ * The attack rows (`R-30.1`): every attack in its wind-up, read from state the sim already
+ * holds, written into `back`'s reused block, in the order
+ * 1. each bound boss's phase transition or move wind-up, bosses in ascending slot order
+ *    (`R-2.11`); a move that raises a `slamZone` hazard publishes a row with no reach (its ground
+ *    row draws the shape, this one drives the attacker's tell);
+ * 2. enemy wind-ups within `TELEGRAPH_ENEMY_RANGE_M` of the player, in ascending slot order,
+ *    at most `TELEGRAPH_ATTACK_ROWS_MAX` rows in all.
+ * An enemy faces the player for the whole of its committed wind-up (`R-11.10`), so its row's yaw is
+ * NaN: the renderer reads that as the bearing to the player. Nothing here writes sim state or enters the hash.
+ */
+function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: RenderSnapshot): void {
+  const world = sim.world;
+  let count = 0;
+  const bossStore = world.stores.byName.get("Boss") as BossStore | undefined;
+  const bossCount = bossStore?.size ?? 0;
+  for (let b = 0; b < bossCount; b += 1) {
+    const entry = bossStore!.entryAtRank(b)!;
+    const fsm = entry.encounter.fsm;
+    const slot = idx(entry.handle);
+    let rowIndex = -1;
+    for (let r = 0; r < scout.count; r += 1) {
+      if (scout.rows[r]!.slot === slot) {
+        rowIndex = r;
+        break;
+      }
+    }
+    if (rowIndex < 0) continue;
+    const row = scout.rows[rowIndex]!;
+    if (fsm.state === "PHASE_TRANSITION") {
+      const end = world.tick + fsm.stateTicksLeft;
+      count = pushAttack(
+        back,
+        count,
+        PHASE_TRANSITION_KEY,
+        rowIndex,
+        end - BOSS_TRANSITION_TICKS,
+        end,
+        row.x,
+        row.z,
+        row.rotY,
+        0,
+        0,
+      );
+      continue;
+    }
+    if (fsm.state !== "ACTIVE" || fsm.movePhase !== "windup" || fsm.currentMoveId === null)
+      continue;
+    const phase = phaseAt(entry.encounter.def, fsm.phaseIndex);
+    if (phase === undefined) continue;
+    for (let m = 0; m < phase.moves.length; m += 1) {
+      const move = phase.moves[m]!;
+      if (move.id !== fsm.currentMoveId) continue;
+      const effect = bossMoveEffectFor(move.abilityRef);
+      let reach = 0;
+      let shape = 0;
+      if (effect !== undefined && effect.reachM > 0) {
+        // A line carries a width, an arc a half-angle cosine, a circle neither.
+        reach = effect.reachM;
+        shape = effect.widthM > 0 ? effect.widthM : effect.arcCosHalf;
+      } else if (move.summons !== undefined) {
+        reach = move.summons.spread;
+      }
+      const end = world.tick + fsm.moveTicksLeft;
+      count = pushAttack(
+        back,
+        count,
+        move.id,
+        rowIndex,
+        end - fsm.moveTicksTotal,
+        end,
+        row.x,
+        row.z,
+        row.rotY,
+        reach,
+        shape,
+      );
+      break;
+    }
+  }
+
+  // A world without an AI table (a stub) has no enemy wind-ups.
+  const records =
+    (world as Partial<EnemyAiHost>).enemyAi === undefined ? NO_RECORDS : aiRecordsFor(world);
+  const enemyStore = world.stores.byName.get("Enemy") as
+    { archetypeCodeAt?(index: number): number | undefined } | undefined;
+  const px = out.player.x;
+  const pz = out.player.z;
+  const rangeSq = ATTACK_ENEMY_RANGE_M * ATTACK_ENEMY_RANGE_M;
+  for (let r = 0; r < scout.count && count < ATTACK_CAP; r += 1) {
+    const row = scout.rows[r]!;
+    if (row.slot >= records.length) continue;
+    const record = records[row.slot];
+    if (record === undefined || record.windupTicksLeft <= 0 || idx(record.handle) !== row.slot)
+      continue;
+    const dx = px - row.x;
+    const dz = pz - row.z;
+    if (dx * dx + dz * dz > rangeSq) continue;
+    const look =
+      ENEMY_ATTACK_LOOKS[baseArchetypeCode(enemyStore?.archetypeCodeAt?.(row.slot) ?? -1)];
+    if (look === undefined || look.key === "") continue;
+    const end = world.tick + record.windupTicksLeft;
+    count = pushAttack(
+      back,
+      count,
+      look.key,
+      r,
+      end - record.windupTicksTotal,
+      end,
+      row.x,
+      row.z,
+      Number.NaN,
+      look.reachM,
+      0,
+    );
+  }
+  out.attackRows = back.attackRows;
+  out.attackKeys = back.attackKeys;
+  out.attackCount = count;
 }
 
 /** A numeric effect parameter of the active round event, or `0` when it is not a number. */
@@ -865,7 +1069,17 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
       if (hazard.erupted) continue;
       const end = world.tick + hazard.windupTicksLeft;
       const start = end - hazard.windupTicksTotal;
-      count = pushTelegraph(rows, count, hazard.x, hazard.z, hazard.radiusM, start, end);
+      count = pushTelegraph(
+        rows,
+        back.telegraphKeys,
+        SLAM_ZONE_KEY,
+        count,
+        hazard.x,
+        hazard.z,
+        hazard.radiusM,
+        start,
+        end,
+      );
     }
   }
   const round = world.round as Sim["world"]["round"] | undefined;
@@ -876,11 +1090,23 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
       const interval = secondsToTicks(eventParam(params, "intervalS"));
       const end = round.eventNextStarTick - interval + windup;
       const radius = eventParam(params, "impactRadiusM");
-      count = pushTelegraph(rows, count, scout.starX, scout.starZ, radius, end - windup, end);
+      count = pushTelegraph(
+        rows,
+        back.telegraphKeys,
+        STAR_FALL_KEY,
+        count,
+        scout.starX,
+        scout.starZ,
+        radius,
+        end - windup,
+        end,
+      );
     }
   }
   out.telegraphs = rows;
   out.telegraphCount = count;
+  out.telegraphKeys = back.telegraphKeys;
+  fillAttackRows(sim, scout, back, out);
 
   const intro = back.bossIntro;
   if (introBoss !== undefined) {

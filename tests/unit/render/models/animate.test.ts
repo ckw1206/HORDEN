@@ -496,3 +496,88 @@ describe("walk waddle — 09 §10.10", () => {
     expect(Math.abs(w.m[1]!)).toBe(0);
   });
 });
+
+describe("attacker tell and status tint — R-30.6, R-30.7", () => {
+  const MULT: [number, number, number] = [2.4, 0.5, 0.4];
+
+  it("a tell multiplies the colour by 1 + fraction² × (mult − 1) for the frame it is cued, and not the next", () => {
+    const a = createAnimator([STILL]);
+    const r = rig();
+    a.begin(FRAME);
+    a.setTellTint(...MULT);
+    a.tell(101, 0.5);
+    draw(a, r, 0, 101, 0, 0);
+    expect(r.c[0]).toBeCloseTo(1 + 0.25 * 1.4, 5);
+    expect(r.c[1]).toBeCloseTo(1 + 0.25 * -0.5, 5);
+    expect(r.c[2]).toBeCloseTo(1 + 0.25 * -0.6, 5);
+    a.begin(FRAME);
+    draw(a, r, 0, 101, 0, 0);
+    expect([r.c[0], r.c[1], r.c[2]]).toEqual([1, 1, 1]);
+  });
+
+  it("the tell grows with the fraction and only touches the row it names", () => {
+    const a = createAnimator([STILL]);
+    const r = rig();
+    let last = 1;
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      a.begin(FRAME);
+      a.setTellTint(...MULT);
+      a.tell(101, f);
+      draw(a, r, 0, 101, 0, 0);
+      expect(r.c[0]).toBeGreaterThanOrEqual(last);
+      last = r.c[0]!;
+    }
+    expect(last).toBeCloseTo(MULT[0], 5);
+    draw(a, r, 0, 202, 1, 1);
+    expect(r.c[0]).toBe(1);
+  });
+
+  it("a standing status tint holds across frames until cleared, and a new entity in the slot has none", () => {
+    const a = createAnimator([STILL]);
+    const r = rig();
+    a.setStatusTint(101, 2, 0.5, 0.25, 0);
+    for (let i = 0; i < 3; i += 1) {
+      a.begin(FRAME);
+      draw(a, r, 0, 101, 0, 0);
+      expect([r.c[0], r.c[1], r.c[2]]).toEqual([2, 0.5, 0.25]);
+    }
+    a.clearStatusTint(101);
+    a.begin(FRAME);
+    draw(a, r, 0, 101, 0, 0);
+    expect([r.c[0], r.c[1], r.c[2]]).toEqual([1, 1, 1]);
+    a.setStatusTint(101, 2, 0.5, 0.25, 0);
+    a.begin(FRAME);
+    draw(a, r, 0, 101 + ANIM_SLOTS, 0, 0);
+    expect([r.c[0], r.c[1], r.c[2]]).toEqual([1, 1, 1]);
+  });
+
+  it("a flickering tint swings around its value and stays within the flicker depth", () => {
+    const a = createAnimator([STILL]);
+    const r = rig();
+    a.setStatusTint(101, 2, 2, 2, 1);
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < 200; i += 1) {
+      a.begin(FRAME);
+      draw(a, r, 0, 101, 0, 0);
+      lo = Math.min(lo, r.c[0]!);
+      hi = Math.max(hi, r.c[0]!);
+    }
+    expect(hi - lo).toBeGreaterThan(0.3);
+    expect(lo).toBeGreaterThan(2 * 0.77);
+    expect(hi).toBeLessThan(2 * 1.23);
+  });
+
+  it("a tell call allocates nothing (revert: add an array literal to tell)", () => {
+    const a = createAnimator([STILL]);
+    const r = rig();
+    let i = 0;
+    const bytes = minAllocatedBytesPerCall(() => {
+      a.begin(FRAME);
+      a.tell(100 + (i & 63), 0.5);
+      draw(a, r, 0, 100 + (i & 63), 0, 0);
+      i += 1;
+    }, 2000);
+    expect(bytes).toBeLessThan(100);
+  });
+});

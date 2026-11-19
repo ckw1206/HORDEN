@@ -11,6 +11,7 @@
 
 import type { RenderSnapshot } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
+import type { StatusKind } from "@/core/content-enums";
 
 /** One mounted run renderer. */
 /**
@@ -46,6 +47,15 @@ export interface SkillCastInfo {
   readonly z: number;
   /** The packed handle of the cast's target; a handle that is not drawn aims along the player. */
   readonly targetHandle: number;
+}
+
+/** One `StatusApplied` or `StatusExpired`, for the status looks (`R-30.7`). */
+export interface StatusChangeInfo {
+  /** The packed handle of the afflicted entity. */
+  readonly handle: number;
+  readonly statusKind: StatusKind;
+  /** `true` when the status was applied, `false` when it expired. */
+  readonly applied: boolean;
 }
 
 /** One `EssenceBanked` that carries a world position (R-24.6). */
@@ -136,6 +146,11 @@ export interface RunRenderer {
    * with no effect set is ignored.
    */
   skillCast?(info: SkillCastInfo): void;
+  /**
+   * A status was applied to or expired from an entity (`R-30.7`): the body takes the status's
+   * colour and, within range of the player, its looping sprite. Render only.
+   */
+  statusChanged?(info: StatusChangeInfo): void;
   /**
    * Turn one impact event into presentation: a death ghost, puff and hit pause, a shake impulse
    * (`R-28`). Render only; an event about a handle that is not drawn is ignored.

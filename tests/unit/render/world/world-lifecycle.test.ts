@@ -5,7 +5,10 @@
 import { describe, expect, it } from "vitest";
 import { BufferGeometry, Material, type Object3D } from "three";
 import { minAllocatedBytesPerCall } from "../alloc-guard";
-import { TELEGRAPH_CAPACITY, TELEGRAPH_ROW_FLOATS } from "@/render/world";
+import { TELEGRAPH_ROW_FLOATS } from "@/render/world";
+
+/** `13` §5.5 `POOL_CAPACITIES.zone`: the ground rows the publisher writes. */
+const GROUND_ROWS = 32;
 import { makeFrame, makeWorld } from "./world-fixture";
 
 /** Allowed bytes per frame: double boxing in three.js setters, independent of the row count. */
@@ -14,15 +17,15 @@ const MAX_FRAME_BYTES = 400;
 describe("render/world per-frame allocation", () => {
   it("update allocates no per-row or per-hazard memory with 32 telegraphs, a portal and hazards live", () => {
     const { world } = makeWorld();
-    const rows = new Float32Array(TELEGRAPH_CAPACITY * TELEGRAPH_ROW_FLOATS);
-    for (let i = 0; i < TELEGRAPH_CAPACITY; i += 1) rows.set([i, -i, 4, 0, 60 + i], i * 5);
+    const rows = new Float32Array(GROUND_ROWS * TELEGRAPH_ROW_FLOATS);
+    for (let i = 0; i < GROUND_ROWS; i += 1) rows.set([i, -i, 4, 0, 60 + i], i * 5);
     const portal = { x: 25, y: 0, z: -25, chargeTicks: 30, chargeTicksMax: 90 };
     const frames = [0, 1, 2, 3].map((t) =>
       makeFrame(
         {
           regionIndex: 2,
           telegraphs: rows,
-          telegraphCount: TELEGRAPH_CAPACITY,
+          telegraphCount: GROUND_ROWS,
           portal,
           portalLive: true,
         },

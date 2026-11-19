@@ -69,3 +69,13 @@ export {
 } from "./play";
 export { createEffectMesh } from "./mesh";
 export type { EffectMesh } from "./mesh";
+export {
+  STATUS_KINDS,
+  STATUS_LOOKS,
+  STATUS_FX_LIVE_MAX,
+  STATUS_FX_PER_ENTITY_MAX,
+  STATUS_FX_RANGE_M,
+} from "./status-looks";
+export type { StatusLook } from "./status-looks";
+export { createStatusFx } from "./status-fx";
+export type { StatusFx, StatusFrame, StatusGlow, StatusTintTarget } from "./status-fx";

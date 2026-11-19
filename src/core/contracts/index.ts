@@ -127,6 +127,18 @@ export interface RenderSnapshot {
   telegraphs: Float32Array;
   telegraphCount: number;
   /**
+   * Attacks in their wind-up, `ATTACK_ROW_FLOATS` floats per row (`ATTACK_ROW`), rows
+   * `[0, attackCount)`, with `attackKeys[i]` naming row `i`'s telegraph registry entry (an enemy's
+   * `telegraphStyle`, a boss move id or a phase-transition key). Sources: every enemy wind-up near
+   * the player, every boss move wind-up without a hazard row, every boss phase transition
+   * (`R-30.1`). A read-only projection, not hashed; absent from a producer that publishes none.
+   */
+  /** The registry key of each `telegraphs` row (`slam_zone`, `starfall`), parallel to it (`R-30.1`). */
+  telegraphKeys?: string[];
+  attackRows?: Float32Array;
+  attackKeys?: string[];
+  attackCount?: number;
+  /**
    * The boss intro's clock (`R-12.9`). The publisher carries it on every frame; the intro runs
    * while `ticksLeft > 0`. `ticksTotal` is halved by `reduceMotion` (`R-4.6`). `handle` is
    * the boss whose intro runs (the lowest slot in `INTRO`), `NULL_HANDLE` when none does.
@@ -227,6 +239,7 @@ export interface UiProjectionReader {
 }
 // `SaveBoundary` (`10` §11) is declared in `services/save/save-service.ts`, not here: its signatures name `ProfileDoc` (L3) and `RunResult` (L2), which core may not import (this header's scope note), so the boundary lives with its producer per AGENTS §3.
 
+export { ATTACK_ROW, ATTACK_ROW_FLOATS } from "./attack-rows";
 export { MESH_KIND } from "./mesh-kind";
 export type { MeshKindId } from "./mesh-kind";
 export type {

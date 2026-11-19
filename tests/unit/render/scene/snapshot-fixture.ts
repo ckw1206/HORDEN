@@ -6,7 +6,16 @@ import type { InstancePool } from "@/render/scene";
 /** The world fields of a frame with no region machine, no portal, no telegraph and no intro. */
 export function emptyWorldFields(): Pick<
   RenderSnapshot,
-  "regionIndex" | "portal" | "portalLive" | "telegraphs" | "telegraphCount" | "bossIntro"
+  | "regionIndex"
+  | "portal"
+  | "portalLive"
+  | "telegraphs"
+  | "telegraphCount"
+  | "telegraphKeys"
+  | "attackRows"
+  | "attackKeys"
+  | "attackCount"
+  | "bossIntro"
 > {
   return {
     regionIndex: 0,
@@ -14,6 +23,11 @@ export function emptyWorldFields(): Pick<
     portalLive: false,
     telegraphs: new Float32Array(0),
     telegraphCount: 0,
+    // The publisher always sets the attack fields, so a frame always has them (one object shape).
+    telegraphKeys: [],
+    attackRows: new Float32Array(0),
+    attackKeys: [],
+    attackCount: 0,
     bossIntro: { handle: NULL_HANDLE, ticksLeft: 0, ticksTotal: 0 },
   };
 }

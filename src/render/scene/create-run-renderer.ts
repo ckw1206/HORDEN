@@ -44,6 +44,7 @@ import {
   colourTokenOfElement,
   createEffectMesh,
   createEffectPool,
+  createStatusFx,
   playCast,
   playCritBurst,
   playDeathPuff,
@@ -74,6 +75,8 @@ import {
   bossFramingActive,
   createWorld,
   findEntityPosition,
+  forEachAttackTell,
+  TELL_TINT_MULT,
   type PlanarPoint,
   type WorldFrame,
 } from "@/render/world";
@@ -113,6 +116,7 @@ import type {
   PostStats,
   RunRenderer,
   SkillCastInfo,
+  StatusChangeInfo,
   EssenceWispInfo,
 } from "./run-renderer";
 import { createSky } from "./sky";
@@ -499,6 +503,19 @@ function assemble(
   // Essence wisps (R-24.6), drawn by the same meshes.
   const wisps = createWispPool();
   effectsRoot.add(effectMesh.root);
+  // Status looks (`R-30.7`): the body tint rides the animator, the looping sprites are one mesh.
+  const statusFx = createStatusFx(
+    animator,
+    (meshKind) => VISUALS[visualIndexForMeshKind(meshKind)]!.heightM,
+  );
+  effectsRoot.add(statusFx.root);
+  const playerGlow = { r: 0, g: 0, b: 0, amount: 0 };
+  const statusTick = new Float64Array(1);
+  // The attacker's tell (`R-30.6`): one callback for the renderer's life.
+  animator.setTellTint(TELL_TINT_MULT[0], TELL_TINT_MULT[1], TELL_TINT_MULT[2]);
+  const tellVisit = (handle: number, fraction: number): void => {
+    animator.tell(handle, fraction);
+  };
   // Loot beams, ground rings and heap sparkles (`09` §15.3, R-24.7, R-24.9).
   // Loot item meshes (`23` §8): a gear pickup with a mesh draws it; the pools are the bridge's.
   const lootItemMeshes = createLootItemMeshes(
@@ -798,6 +815,12 @@ function assemble(
       if (!disposed) wisps.spawn(info.x, info.z, info.amount);
     },
 
+    statusChanged(info: StatusChangeInfo): void {
+      if (disposed) return;
+      if (info.applied) statusFx.applied(info.handle, info.statusKind);
+      else statusFx.expired(info.handle, info.statusKind);
+    },
+
     skillCast(info: SkillCastInfo): void {
       if (disposed) return;
       characters.cueSkill(info.skillId);
@@ -846,6 +869,10 @@ function assemble(
       shake.step(dtSeconds);
 
       animator.begin(animDt);
+      // A tick that goes backwards is a new run: no status carries over (`R-30.7`).
+      if (snapshot.tick < statusTick[0]!) statusFx.reset();
+      statusTick[0] = snapshot.tick;
+      forEachAttackTell(snapshot, tellVisit);
       if (!held) {
         bridge.update(snapshot, RENDER_DISTANCE_M, dtSeconds);
         ghosts.step(dtSeconds);
@@ -870,6 +897,7 @@ function assemble(
       marks.update(animDt);
       wisps.update(animDt);
       effectMesh.update(effects, reducedMotion, wisps, snapshot.player, bridge.attached, clock[0]!);
+      statusFx.update(snapshot, clock[0]!);
       const frame: WorldFrame = snapshot;
       // The stone boxes of the authored tree and rock obstacles give way once their models draw.
       world.setObstacleModelsDrawn(natureProps.obstaclesDrawn);
@@ -904,6 +932,11 @@ function assemble(
             ? player.lane
             : -1;
         if (bosses.ready) bosses.update(snapshot, dtSeconds);
+        if (statusFx.glowOf(snapshot.player.handle, playerGlow)) {
+          characters.glow(playerGlow.r, playerGlow.g, playerGlow.b, playerGlow.amount);
+        } else {
+          characters.glow(0, 0, 0, 0);
+        }
       }
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
       // The shake rides a copy of the eye and yaw: the rig's pose is its own smoothed state.
@@ -1006,6 +1039,7 @@ function assemble(
       world.dispose();
       numberMesh.dispose();
       effectMesh.dispose();
+      statusFx.dispose();
       shadowMesh.dispose();
       lootMeshes.dispose();
       lootItemMeshes.dispose();

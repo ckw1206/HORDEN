@@ -105,9 +105,6 @@ export const DECAL_CONFIG = {
   segments: 48,
 } as const;
 
-/** `13` §5.5 `POOL_ZONE_CAPACITY`: telegraph circles drawn at once. No importable declaration site exists. */
-export const TELEGRAPH_CAPACITY = 32;
-
 /** Floats per packed telegraph row: `[x, z, radius, startTick, endTick]` (`09` §8.1). */
 export const TELEGRAPH_ROW_FLOATS = 5;
 

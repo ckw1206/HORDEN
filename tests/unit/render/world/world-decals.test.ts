@@ -1,67 +1,17 @@
 /**
- * Telegraph circles read their progress from ticks (09 §8.1, R-12.6), hazard and telegraph
- * decals use the reserved `warning` token and nothing else does (09 §10.3), and the portal
- * and its charge ring follow the snapshot (R-1.9, R-13.4).
+ * Hazard decals use the reserved `warning` token and nothing else does (09 §10.3), and the portal
+ * and its charge ring follow the snapshot (R-1.9, R-13.4). The telegraphs are tested in
+ * `telegraph-decals.test.ts` (R-30).
  */
 import { describe, expect, it } from "vitest";
 import { Color, MeshBasicMaterial, type Mesh } from "three";
 import { PALETTE_LINEAR } from "@/render/models";
-import { PORTAL_RING_RADIUS_M, TELEGRAPH_CAPACITY, TELEGRAPH_ROW_FLOATS } from "@/render/world";
+import { PORTAL_RING_RADIUS_M } from "@/render/world";
 import { makeFrame, makeWorld } from "./world-fixture";
 
 const WARNING = PALETTE_LINEAR.warning;
 
-/** The fill's X scale and translation of instance `i`. */
-function fillInstance(world: ReturnType<typeof makeWorld>["world"], i: number) {
-  const fill = world.root.children.flatMap((c) => c.children).find((c) => "isInstancedMesh" in c);
-  const m = (fill as unknown as { instanceMatrix: { array: Float32Array } }).instanceMatrix.array;
-  return { scale: m[i * 16]!, x: m[i * 16 + 12]!, y: m[i * 16 + 13]!, z: m[i * 16 + 14]! };
-}
-
-function rows(...r: number[][]): Float32Array {
-  const out = new Float32Array(r.length * TELEGRAPH_ROW_FLOATS);
-  r.forEach((row, i) => out.set(row, i * TELEGRAPH_ROW_FLOATS));
-  return out;
-}
-
-describe("render/world telegraphs — 09 §8.1, §8.2, R-12.6, R-12.8", () => {
-  it("fills by (tick + alpha - start) / (end - start), from ticks only", () => {
-    const { world } = makeWorld();
-    const r = rows([4, -6, 5, 100, 160]);
-    world.update(makeFrame({ telegraphs: r, telegraphCount: 1 }, 100, 0));
-    expect(fillInstance(world, 0).scale).toBeCloseTo(0, 6);
-    world.update(makeFrame({ telegraphs: r, telegraphCount: 1 }, 130, 0));
-    expect(fillInstance(world, 0).scale).toBeCloseTo(5 * 0.5, 5);
-    // alpha interpolates inside a tick step: tick 129 + 0.5 is 29.5 of 60 ticks in.
-    world.update(makeFrame({ telegraphs: r, telegraphCount: 1 }, 129, 0.5));
-    expect(fillInstance(world, 0).scale).toBeCloseTo(5 * (29.5 / 60), 5);
-    world.update(makeFrame({ telegraphs: r, telegraphCount: 1 }, 160, 0));
-    expect(fillInstance(world, 0).scale).toBeCloseTo(5, 5);
-    // Past the end it stays full; the circle sits at its row's position.
-    world.update(makeFrame({ telegraphs: r, telegraphCount: 1 }, 999, 0));
-    const done = fillInstance(world, 0);
-    expect(done.scale).toBeCloseTo(5, 5);
-    expect([done.x, done.z]).toEqual([4, -6]);
-    world.dispose();
-  });
-
-  it("draws one circle per row, hides them with none, and drops rows past the pool", () => {
-    const { world } = makeWorld();
-    const many = new Float32Array((TELEGRAPH_CAPACITY + 8) * TELEGRAPH_ROW_FLOATS);
-    for (let i = 0; i < TELEGRAPH_CAPACITY + 8; i += 1) many.set([i, i, 1, 0, 10], i * 5);
-    const meshes = world.root.children
-      .flatMap((c) => c.children)
-      .filter((c) => "isInstancedMesh" in c) as unknown as { count: number; visible: boolean }[];
-    world.update(makeFrame({ telegraphs: many, telegraphCount: TELEGRAPH_CAPACITY + 8 }, 5));
-    expect(meshes.map((m) => m.count)).toEqual([TELEGRAPH_CAPACITY, TELEGRAPH_CAPACITY]);
-    world.update(makeFrame({ telegraphs: many, telegraphCount: 3 }, 5));
-    expect(meshes.map((m) => m.count)).toEqual([3, 3]);
-    world.update(makeFrame({}, 5));
-    expect(meshes.map((m) => m.count)).toEqual([0, 0]);
-    expect(meshes.every((m) => !m.visible)).toBe(true);
-    world.dispose();
-  });
-
+describe("render/world hazard and portal decals — 09 §8.2, R-12.8", () => {
   it("colours telegraphs and hazards with the warning token, and the portal ring with no warning", () => {
     const { world, body, outline } = makeWorld();
     world.update(
@@ -82,8 +32,8 @@ describe("render/world telegraphs — 09 §8.1, §8.2, R-12.6, R-12.8", () => {
       Math.abs(c.g - WARNING[1]) < 1e-6 &&
       Math.abs(c.b - WARNING[2]) < 1e-6;
     const warning = decal.filter((m) => isWarning(m.color));
-    // Two telegraph materials plus one per hazard; the two portal materials are not warning.
-    expect(warning).toHaveLength(2 + world.hazards.meshes.length);
+    // One per hazard (the telegraphs are shaded by severity, R-30.4); the two portal materials are not warning.
+    expect(warning).toHaveLength(world.hazards.meshes.length);
     expect(decal.length - warning.length).toBe(2);
     expect(isWarning(body.color)).toBe(false);
     world.dispose();

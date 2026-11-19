@@ -23,6 +23,7 @@ import {
   type DataTexture,
   type Material,
   type MeshStandardMaterial,
+  type MeshToonMaterial,
   type Object3D,
 } from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -87,6 +88,12 @@ export interface CharacterModel {
    * in reverse reads as a backward step).
    */
   play(clip: string, rate?: number): void;
+  /**
+   * Add `amount` of the linear colour `(r, g, b)` to every body material's own emissive (`R-30.6`
+   * the attacker's tell, `R-30.7` a status's glow); `0` restores the file's emissive. Allocates
+   * nothing.
+   */
+  setGlow?(r: number, g: number, b: number, amount: number): void;
   /** Advance the mixer by `dtSeconds`. */
   update(dtSeconds: number): void;
   dispose(): void;
@@ -101,6 +108,7 @@ export async function createCharacterModel(
   const materials = new Map<Material, Material>();
   const outline = createCharacterOutlineMaterial(PRES_OUTLINE_WIDTH_M);
   const owned: Material[] = [outline];
+  const glowing: { readonly material: MeshToonMaterial; readonly base: Color }[] = [];
   const geometries: BufferGeometry[] = [];
   const skinned: SkinnedMesh[] = [];
 
@@ -120,6 +128,10 @@ export async function createCharacterModel(
           standard.emissive?.clone() ?? new Color(0, 0, 0),
         );
         toon.name = m.name;
+        glowing.push({
+          material: toon as MeshToonMaterial,
+          base: (toon as MeshToonMaterial).emissive.clone(),
+        });
         materials.set(m, toon);
         owned.push(toon);
       }
@@ -152,6 +164,12 @@ export async function createCharacterModel(
     clips: [...actions.keys()],
     get current(): string {
       return current;
+    },
+    setGlow(r: number, g: number, b: number, amount: number): void {
+      for (let i = 0; i < glowing.length; i += 1) {
+        const { material, base } = glowing[i]!;
+        material.emissive.setRGB(base.r + r * amount, base.g + g * amount, base.b + b * amount);
+      }
     },
     play(clip: string, rate = 1): void {
       const next = actions.get(clip);

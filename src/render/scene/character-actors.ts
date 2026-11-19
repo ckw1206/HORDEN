@@ -63,6 +63,8 @@ export interface CharacterActors {
   cueSkill(skillId: string): void;
   /** The player died: play the death clip and hold its last pose (`R-27.13`). */
   cueDeath(): void;
+  /** Glow the drawn class model toward the linear colour `(r, g, b)` by `amount`; `0` clears it (`R-30.7`). */
+  glow(r: number, g: number, b: number, amount: number): void;
   dispose(): void;
 }
 
@@ -167,6 +169,9 @@ export function createCharacterActors(
     },
     cueDeath(): void {
       animator?.cueDeath();
+    },
+    glow(r, g, b, amount): void {
+      active?.setGlow?.(r, g, b, amount);
     },
     dispose(): void {
       disposed = true;
