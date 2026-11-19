@@ -79,11 +79,15 @@ describe("R-25.4 effect pool", () => {
 describe("R-25.1 / R-25.3 playing a set", () => {
   it("a cast plays cast and travel phases; an unknown skill plays nothing", () => {
     const pool = createEffectPool();
-    expect(playCast(pool, "swiftshot", 0, 0, 0, 3, 0, 0)).toBe(true);
+    // A melee or burst skill with a travel phase flies it; a projectile skill draws its body on the
+    // projectile instead (R-32.2), so only its cast plays here.
+    expect(playCast(pool, "sundering_arc", 0, 0, 0, 3, 0, 0)).toBe(true);
     expect(pool.live).toBe(2);
+    expect(playCast(pool, "swiftshot", 0, 0, 0, 3, 0, 0)).toBe(true);
+    expect(pool.live).toBe(3);
     expect(playCast(pool, "goblin_spit", 0, 0, 0, 3, 0, 0)).toBe(false);
     expect(playImpact(pool, "goblin_spit", 1, 0, 0, 0, 0)).toBe(false);
-    expect(pool.live).toBe(2);
+    expect(pool.live).toBe(3);
   });
 
   it("an authored linger plays its authored length; a sim linger needs the sim's lifetime", () => {

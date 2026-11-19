@@ -73,6 +73,24 @@ export const PHASE_TRAVEL = 1;
 export const PHASE_IMPACT = 2;
 export const PHASE_LINGER = 3;
 
+/** `R-32.1` `FLIPBOOK_ATLAS_PX`: the flipbook atlas, square, in pixels. */
+export const FLIPBOOK_ATLAS_PX = 2048;
+/** `R-32.1` `FLIPBOOK_CELL_PX`: one flipbook frame's cell, in pixels. */
+export const FLIPBOOK_CELL_PX = 256;
+/** `R-32.1` `FLIPBOOK_PAD_PX`: the transparent gutter inside each cell, in pixels. */
+export const FLIPBOOK_PAD_PX = 2;
+/** `R-32.1` `FLIPBOOK_FRAMES_MAX`: the most frames one flipbook layer may play. */
+export const FLIPBOOK_FRAMES_MAX = 15;
+/** `R-32.1` `FLIPBOOK_FPS_MAX`: the fastest a flipbook layer may play, frames per second. */
+export const FLIPBOOK_FPS_MAX = 63;
+
+/** `R-32.4` `SOFT_FADE_M`: the height above the ground over which a glow or sprite fades in, metres. */
+export const SOFT_FADE_M = 0.4;
+/** `R-32.5` `MARK_LIVE_MAX`: live ground marks (their own pool, apart from the skill effects and the telegraph decals). */
+export const MARK_LIVE_MAX = 24;
+/** `R-32.5` `MARK_S`: how long a ground mark lasts, seconds. */
+export const MARK_S = 2.5;
+
 /**
  * `R-29.4` `FX_CORE_GAIN`: how far an effect's hot core exceeds 1 (the glow's centre, the flame's
  * hot core, a ribbon's centre line). The bodies of an effect are not scaled.

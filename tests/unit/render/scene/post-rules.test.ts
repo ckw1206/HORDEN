@@ -25,7 +25,7 @@ import { LIMITS } from "../../../browser/glow-limits";
 
 const RULES = readFileSync("docs/design/01-core-rules.md", "utf8");
 const START = RULES.indexOf("## 29. Output pipeline and lighting grade");
-const SECTION = RULES.slice(START, RULES.indexOf("## Deferred (needs a decision)", START));
+const SECTION = RULES.slice(START, START + RULES.slice(START).search(/\n## (?!29\.)/));
 const ROWS = new Map(
   [...SECTION.matchAll(/^\| `([A-Z_ /`]+)` \| ([^|]+) \|/gm)].map(
     (m) => [m[1]!.replaceAll("`", "").replaceAll(" / ", "/"), m[2]!.trim()] as const,

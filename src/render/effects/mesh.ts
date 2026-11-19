@@ -13,6 +13,7 @@ import {
   InstancedMesh,
   type ShaderMaterial,
   DataTexture,
+  NoColorSpace,
   RedFormat,
   type Texture,
   TextureLoader,
@@ -21,7 +22,8 @@ import {
 import { ESSENCE_WISP_LIVE_MAX, WISP_TRAIL_ORBS, type WispPool } from "@/render/feedback";
 import { geometryFor } from "./geometry";
 import { VFX_PRIM_INSTANCES_PER_EFFECT_MAX } from "./constants";
-import { FX_FLOATS, layoutEffects, layoutWisps, RGB_FLOATS } from "./layout";
+import type { AttachedBodies } from "./attached";
+import { FX_FLOATS, layoutAttached, layoutEffects, layoutWisps, RGB_FLOATS } from "./layout";
 import { materialFor, PRIM_RENDER_ORDER } from "./material";
 import type { EffectPool } from "./pool";
 import { VFX_PRIMS } from "./shapes";
@@ -35,6 +37,9 @@ export interface EffectMesh {
     reducedMotion: boolean,
     wisps: WispPool,
     player: { x: number; y: number; z: number },
+    attached?: AttachedBodies,
+    clock?: number,
+    marks?: EffectPool,
   ): void;
   /** Draw calls the effects cost this frame: primitives with at least one instance. */
   readonly drawCalls: number;
@@ -50,6 +55,7 @@ function upload(attr: InstancedBufferAttribute, n: number): void {
 }
 
 const ATLAS_URL = new URL("./assets/kenney/atlas.png", import.meta.url).href;
+const FLIPBOOK_URL = new URL("./assets/flipbook/flipbook.png", import.meta.url).href;
 
 /** The sprite atlas: empty until the browser has loaded it, so a sprite draws nothing meanwhile. */
 function loadAtlas(): Texture {
@@ -63,11 +69,25 @@ function loadAtlas(): Texture {
   return loaded;
 }
 
+/** The flipbook atlas (R-32.1): linear coverage, empty until loaded. */
+function loadFlipbook(): Texture {
+  const blank = new DataTexture(new Uint8Array([0]), 1, 1, RedFormat, UnsignedByteType);
+  blank.needsUpdate = true;
+  if (typeof document === "undefined") return blank;
+  const loaded = new TextureLoader().load(FLIPBOOK_URL, (tex) => {
+    tex.needsUpdate = true;
+  });
+  loaded.colorSpace = NoColorSpace;
+  blank.dispose();
+  return loaded;
+}
+
 export function createEffectMesh(capacity: number): EffectMesh {
   const per =
     capacity * VFX_PRIM_INSTANCES_PER_EFFECT_MAX + ESSENCE_WISP_LIVE_MAX * (1 + WISP_TRAIL_ORBS);
   const root = new Group();
   const atlas = loadAtlas();
+  const flipbook = loadFlipbook();
   const geometries: BufferGeometry[] = [];
   const materials: ShaderMaterial[] = [];
   const meshes: InstancedMesh[] = [];
@@ -76,7 +96,7 @@ export function createEffectMesh(capacity: number): EffectMesh {
   const fxs: Float32Array[] = [];
   for (const prim of VFX_PRIMS) {
     const geometry = geometryFor(prim);
-    const material = materialFor(prim, atlas);
+    const material = materialFor(prim, atlas, flipbook);
     const mesh = new InstancedMesh(geometry, material, per);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     const colour = new Float32Array(per * RGB_FLOATS);
@@ -104,8 +124,16 @@ export function createEffectMesh(capacity: number): EffectMesh {
   const result: EffectMesh = {
     root,
     drawCalls: 0,
-    update(pool, reducedMotion, wisps, player): void {
+    update(pool, reducedMotion, wisps, player, attached, clock = 0, marks): void {
       layoutEffects(pool, mats, cols, fxs, counts, reducedMotion);
+      if (marks !== undefined) layoutEffects(marks, mats, cols, fxs, counts, reducedMotion, true);
+      // R-32.4: glows and sprites fade in over the ground, taken as the player's height.
+      for (let m = 0; m < materials.length; m += 1) {
+        materials[m]!.uniforms.uGroundY!.value = player.y;
+      }
+      if (attached !== undefined) {
+        layoutAttached(attached, mats, cols, fxs, counts, reducedMotion, clock);
+      }
       layoutWisps(wisps, player.x, player.y, player.z, mats, cols, fxs, counts);
       let calls = 0;
       for (let p = 0; p < meshes.length; p += 1) {
@@ -126,6 +154,7 @@ export function createEffectMesh(capacity: number): EffectMesh {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       atlas.dispose();
+      flipbook.dispose();
     },
   };
   return result;

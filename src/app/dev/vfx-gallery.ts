@@ -55,6 +55,8 @@ export interface VfxGallery {
   seek(timeS: number): void;
   /** Render cell `index` alone at its impact time (the lab's closer look). */
   renderCell(index: number): void;
+  /** Render cell `index` alone at `timeS` of its loop (the contact sheets crop its cell). */
+  renderAt(index: number, timeS: number): void;
   /** Render each cell alone at its impact time; returns its 8 × 8 RGB downsample (192 values). */
   sampleCells(): number[][];
   /** The time each set's impact is sampled at. */
@@ -146,7 +148,7 @@ export function createVfxGallery(host: HTMLElement, width = 1280, height = 720):
         if (def === undefined) continue;
         const c = centre(i);
         const at = (when: number): boolean => now >= when - 1e-9 && now < when + STEP_S - 1e-9;
-        if (at(0)) playCast(pool, def.skillId, c.x - 1.6, 0, c.z, 3.2, 0, heading);
+        if (at(0)) playCast(pool, def.skillId, c.x - 1.6, 0, c.z, 3.2, 0, heading, true);
         if (at(impactStartS(def)))
           playImpact(pool, def.skillId, TARGET_KEY + i, c.x + 1.6, 0, c.z, heading);
         if (at(lingerStartS(def)))
@@ -173,6 +175,9 @@ export function createVfxGallery(host: HTMLElement, width = 1280, height = 720):
     renderCell(index): void {
       const def = VFX_SETS[index];
       if (def !== undefined) simulate([index], sampleTime(def));
+    },
+    renderAt(index, timeS): void {
+      if (VFX_SETS[index] !== undefined) simulate([index], timeS);
     },
     sampleTimeS: sampleTime,
     sampleCells(): number[][] {

@@ -2236,6 +2236,33 @@ The player's own hits on enemies shake only when critical. Shake is off under `r
 | `AUDIO_PRELOAD_CONCURRENCY` | 6 | files | R-31.13 |
 | `AUDIO_QUEUE_CAPACITY` | 512 | events | R-31.13 |
 
+## 32. Skill effect upgrade
+
+**Status: built, in part.** Presentation only (`09` §6, `22`): nothing here reads sim state beyond the published snapshot and events, draws from a sim stream or changes the hash. Every path allocates nothing per frame (`AGENTS.md` §4) and the R-25.7 caps and the R-25.9 draw-call count (fourteen) still hold: no primitive was added. `D-538` records the choices; the two parts of the brief that are not built are named in R-32.4 and in the status paragraph of `22` §7.
+
+**R-32.1 — Flipbooks.** A `sprite` layer may play a sequence instead of drawing one cell: `frames` (at most `FLIPBOOK_FRAMES_MAX`) from a first cell of the flipbook atlas, at `fps` (at most twice `FLIPBOOK_FPS_MAX`: the layout packs the cell, `64 ×` the frames and `1024 ×` the fps into the one float the shader reads). The shader plays from the instance's age, blends the frame it is leaving into the next, and holds the last frame. The flipbook atlas is `FLIPBOOK_ATLAS_PX` square, 8 × 8 cells of `FLIPBOOK_CELL_PX`, one eight-frame sequence per row (smoke, flame, explosion, spark, magic, slash, pulse, glint), with a transparent gutter of `FLIPBOOK_PAD_PX` inside every cell, so a mip level never mixes one frame into its neighbour. It is drawn by `tools/vfx/pack-flipbook.mjs`, from hashed noise and simple shapes (original work, no third-party source, deterministic: the test re-runs the script and compares bytes). The single-cell atlas of R-25.7 is unchanged.
+
+**R-32.2 — Projectile-attached bodies.** A skill whose `deliveryKind` is `projectile` and that has a travel phase draws its travel layers on the real projectile, at the projectile's snapshot position and heading every frame (the layers read as a body with its trail, at a fixed point of the flight), instead of flying them from the cast origin to where the target was. The generic bolt's own row is collapsed for it (its translation is kept) so only the skill's body draws. A projectile with no skill, or a skill with no set, keeps the generic bolt. Instant, melee, burst, zone and chain skills keep the flight. The projectile row's tint lane already carries the ability row (D-525); the snapshot contract is unchanged.
+
+**R-32.3 — Per-skill identity.** Every skill's cast and impact is its own: no set draws its element's shared muzzle or burst, and no two sets draw the same cast or the same impact. A skill's look is a row of numbers (which flipbook, its size, its speed, what flies off and how many, a ring); the shape's own authored phase wins where it has one. The element tables stay as the fallback for effects that have no skill (enemy attacks, hazards, round events).
+
+**R-32.4 — Soft ground fade.** A glow or sprite fades in over the first `SOFT_FADE_M` of height above the ground (taken as the player's height), so a billboard does not cut a hard line into the floor. A depth-texture soft particle (fading by the distance to the scene's depth) is not built: the effects draw in the same pass as the scene whose depth they would read, and reading an attachment that is being written is undefined in WebGL; it needs a depth copy before the effect pass.
+
+**R-32.5 — Ground marks.** A hit of a fire skill leaves a scorch, of a water skill frost, of an earth skill cracks: flat dark or pale rings on the ground for `MARK_S`, fading over the last quarter. They come from a pool of their own of `MARK_LIVE_MAX`, apart from the skill effects (R-25.7) and from the telegraph decals (`09` §8.2), so a crowd of marks never takes a live effect's slot.
+
+**R-32.6 — Constants pinned.** Every constant of the table below is held equal to the code by `tests/unit/render/scene/fx-rules.test.ts`.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `FLIPBOOK_ATLAS_PX` | 2048 | px | R-32.1 |
+| `FLIPBOOK_CELL_PX` | 256 | px | R-32.1 |
+| `FLIPBOOK_PAD_PX` | 2 | px | R-32.1 |
+| `FLIPBOOK_FRAMES_MAX` | 15 | frames | R-32.1 |
+| `FLIPBOOK_FPS_MAX` | 63 | frames per second | R-32.1 |
+| `SOFT_FADE_M` | 0.4 | m | R-32.4 |
+| `MARK_LIVE_MAX` | 24 | marks | R-32.5 |
+| `MARK_S` | 2.5 | s | R-32.5 |
+
 ## Deferred (needs a decision)
 
 Each item below is deliberately not fixed by this document; the rule text above uses the `[DEFAULT]` minimal default noted in the item.

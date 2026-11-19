@@ -138,6 +138,8 @@ instances into per-primitive matrices, colours and effect parameters; a part fad
 (`?vfx=1` in a dev build). Sets exist for all 32 skills of §3: the abilities and evolutions in the catalogue and the three
 dash styles.
 
+**Since the skill-effect upgrade (`01` §32, `DECISIONS.md` D-538).** A `sprite` layer can play a flipbook (R-32.1, `assets/flipbook/flipbook.png`, drawn by `tools/vfx/pack-flipbook.mjs`); projectile skills ride their projectile (R-32.2); every skill has its own cast and impact from `render/effects/looks` (R-32.3); glows and sprites fade in over the ground (R-32.4); fire, water and earth hits leave ground marks (R-32.5). Not built: depth-texture soft particles and point lights for ultimates (D-538 says why).
+
 **Differences from §3, all presentation.** The shapes are procedural from fourteen primitives (§4), so a
 row's prose is approximated by layers, not drawn literally: a "decal" is a flat ring, a "fork" a jagged
 ribbon, "droplets" are small orbs under gravity. The look of each set is the shape's layers plus its colour;
@@ -157,8 +159,7 @@ dash-style icon (`08` §16.4).
 - *Dash-style effects* (`dash`, `blink`, `leap`): the snapshot exposes no dash state (the player row
   carries only position, heading and `grounded`) and no event marks a dash, so nothing cues the set in
   a run. The gallery plays them.
-- *Travel is a flight, not a projectile attachment.* The snapshot rows carry no ability id, so travel
-  flies from the cast origin to the target's position at the cast over the set's travel time.
+- *Travel of an instant or melee skill is a flight.* It flies from the cast origin to the target's position at the cast over the set's travel time. A projectile skill is different since `01` R-32.2: the projectile row's tint lane carries the ability row (D-525), so the skill's travel layers are drawn on the real projectile every frame and the generic bolt is hidden for it.
 - *A target the previous frame did not draw* (it spawns and is hit in one frame): its number still
   draws, from the frame being drawn; its impact and crit burst do not.
 - *In-run browser screenshots* drive the run renderer with synthetic snapshots through `skillCast` and

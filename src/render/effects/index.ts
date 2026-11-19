@@ -10,6 +10,14 @@ export {
   VFX_CAST_MAX_S,
   VFX_COLOURS,
   VFX_COLOUR_TOKENS,
+  FLIPBOOK_ATLAS_PX,
+  MARK_LIVE_MAX,
+  MARK_S,
+  SOFT_FADE_M,
+  FLIPBOOK_CELL_PX,
+  FLIPBOOK_FPS_MAX,
+  FLIPBOOK_FRAMES_MAX,
+  FLIPBOOK_PAD_PX,
   FX_CORE_GAIN,
   FX_CORE_WHITE,
   VFX_IMPACT_COALESCE_S,
@@ -26,6 +34,10 @@ export {
   VFX_SKILL_DRAW_CALLS_MAX,
   VFX_SKILL_LIVE_MAX,
 } from "./constants";
+export { createAttachedBodies } from "./attached";
+export { FLIP, FLIP_FRAMES, VFX_FLIPS } from "./layer";
+export { VFX_LOOKS, castLayers, hitLayers, withLooks } from "./looks";
+export type { AttachedBodies } from "./attached";
 export type { VfxColourToken, VfxPhase } from "./constants";
 export { PRIM_AXIS, VFX_BURSTS, VFX_MUZZLES, VFX_PRIMS, VFX_SHAPES, VFX_SPRITES } from "./shapes";
 export type { Layer, ShapeDef, VfxPrim, VfxShapeKey } from "./shapes";
@@ -39,12 +51,15 @@ export {
   RGB_FLOATS,
   VFX_SHAPE_KEYS,
   layersOf,
+  layoutAttached,
   layoutEffects,
   layoutWisps,
   shapeIndex,
 } from "./layout";
 export {
   SYSTEM_SET,
+  SET_ATTACHED,
+  playMark,
   playCast,
   playCritBurst,
   playDeathPuff,

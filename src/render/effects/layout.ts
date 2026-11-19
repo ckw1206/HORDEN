@@ -21,7 +21,9 @@ import {
   WISP_SIZE_M,
   type WispPool,
 } from "@/render/feedback";
+import type { AttachedBodies } from "./attached";
 import type { EffectPool } from "./pool";
+import { VFX_SETS } from "./sets";
 import {
   PRIM_AXIS,
   VFX_BURSTS,
@@ -51,6 +53,10 @@ export function layersOf(shapeIdx: number, colourIdx: number, phase: number): re
   return def.body;
 }
 
+/** The shape and colour index of each set slot, for bodies that name only the set. */
+const SET_SHAPE_IDX = VFX_SETS.map((d) => VFX_SHAPE_KEYS.indexOf(d.shape));
+const SET_COLOUR_IDX = VFX_SETS.map((d) => VFX_COLOUR_TOKENS.indexOf(d.colour));
+
 /** Presentation choice (R-25.8): the overall size factor. */
 const SIZE_BOOST = 1.8;
 const PRIM_INDEX: Readonly<Record<string, number>> = Object.fromEntries(
@@ -58,6 +64,8 @@ const PRIM_INDEX: Readonly<Record<string, number>> = Object.fromEntries(
 );
 /** The shared smoke grey, sRGB. */
 const SMOKE_RGB: readonly [number, number, number] = [0.62, 0.58, 0.64];
+/** The scorch and crack colour of a ground mark (R-32.5), sRGB. */
+const DARK_RGB: readonly [number, number, number] = [0.1, 0.08, 0.08];
 
 /** An sRGB hex as three floats; the effect shader writes them to the canvas as they are. */
 function rgbOf(hex: number): [number, number, number] {
@@ -71,6 +79,14 @@ export const MATRIX_FLOATS = 16;
 export const RGB_FLOATS = 3;
 /** Effect parameters: opacity, age in seconds, a per-part seed and the flicker amount. */
 export const FX_FLOATS = 4;
+
+/**
+ * The sprite word of a layer, one float: the cell, plus 64 × the flipbook frame count and 1024 ×
+ * its fps (R-32.1). A single-cell sprite is its cell number (under 64), so the word is its own.
+ */
+function spriteCode(lay: Layer): number {
+  return lay.frames > 0 ? lay.sprite + 64 * lay.frames + 1024 * lay.fps : lay.sprite;
+}
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -151,114 +167,201 @@ export function layoutEffects(
   fxs: readonly Float32Array[],
   counts: Int32Array,
   reducedMotion: boolean,
+  append = false,
 ): void {
-  counts.fill(0);
+  if (!append) counts.fill(0);
   for (let e = 0; e < pool.live; e += 1) {
-    const ph = pool.phase[e]!;
-    const colourIdx = pool.colourIdx[e]!;
-    const layers = layersOf(pool.shapeIdx[e]!, colourIdx, ph);
-    const life = pool.life[e]!;
-    const age = pool.age[e]!;
-    const t = clamp01(age / life);
-    // R-25.6: a flash is an effect no longer than the crit burst; it shrinks.
-    const flash = reducedMotion && life <= CRIT_BURST_S ? VFX_REDUCED_FLASH_MULT : 1;
-    const size = pool.scale[e]! * SIZE_BOOST * flash;
-    const travel = ph === PHASE_TRAVEL;
-    const heading = pool.yaw[e]!;
-    const hx = Math.sin(heading);
-    const hz = Math.cos(heading);
-    const ax = pool.x[e]! + (travel ? pool.dx[e]! * t : 0);
-    const az = pool.z[e]! + (travel ? pool.dz[e]! * t : 0);
-    const ground = pool.y[e]!;
-    for (let li = 0; li < layers.length; li += 1) {
-      const lay = layers[li]!;
-      const prim = PRIM_INDEX[lay.prim]!;
-      const axis = PRIM_AXIS[lay.prim];
-      const flat = axis === "flat";
-      const n = lay.parts;
-      const full = lay.spread >= 6.2;
-      const repeats = lay.loop > 0 && !reducedMotion;
-      const spin = reducedMotion ? 0 : lay.spin;
-      const flicker = reducedMotion ? 0 : lay.flicker;
-      const grow = lay.grow > 0 ? clamp01(age / lay.grow) : 1;
-      const growEase = 1 - (1 - grow) * (1 - grow);
-      const baseRgb =
-        lay.tint === "smoke"
-          ? SMOKE_RGB
+    layoutOne(
+      mats,
+      cols,
+      fxs,
+      counts,
+      reducedMotion,
+      e,
+      pool.shapeIdx[e]!,
+      pool.colourIdx[e]!,
+      pool.phase[e]!,
+      pool.life[e]!,
+      pool.age[e]!,
+      -1,
+      pool.scale[e]!,
+      pool.x[e]!,
+      pool.y[e]!,
+      pool.z[e]!,
+      pool.dx[e]!,
+      pool.dz[e]!,
+      pool.yaw[e]!,
+    );
+  }
+}
+
+/** The point of its flight an attached body is drawn at: a trail behind a head, mid-flight (R-32.2). */
+const ATTACHED_T = 0.35;
+
+/**
+ * R-32.2: append the travel layers of every projectile body at the projectile's own position
+ * (after {@link layoutEffects}, which zeroes the counts). `clock` is the render clock in seconds:
+ * the body's flicker, spin and repeats run on it, and a flipbook plays from it. Does not allocate.
+ */
+export function layoutAttached(
+  bodies: AttachedBodies,
+  mats: readonly Float32Array[],
+  cols: readonly Float32Array[],
+  fxs: readonly Float32Array[],
+  counts: Int32Array,
+  reducedMotion: boolean,
+  clock: number,
+): void {
+  for (let b = 0; b < bodies.count; b += 1) {
+    const set = bodies.setIdx[b]!;
+    layoutOne(
+      mats,
+      cols,
+      fxs,
+      counts,
+      reducedMotion,
+      b + 1000,
+      SET_SHAPE_IDX[set]!,
+      SET_COLOUR_IDX[set]!,
+      PHASE_TRAVEL,
+      1,
+      clock,
+      ATTACHED_T,
+      1,
+      bodies.x[b]!,
+      bodies.y[b]!,
+      bodies.z[b]!,
+      0,
+      0,
+      bodies.yaw[b]!,
+    );
+  }
+}
+
+/** One instance's layers: the body of {@link layoutEffects}. `tFixed >= 0` pins the life fraction. */
+function layoutOne(
+  mats: readonly Float32Array[],
+  cols: readonly Float32Array[],
+  fxs: readonly Float32Array[],
+  counts: Int32Array,
+  reducedMotion: boolean,
+  e: number,
+  shapeIdx: number,
+  colourIdx: number,
+  ph: number,
+  life: number,
+  age: number,
+  tFixed: number,
+  scale: number,
+  x: number,
+  y: number,
+  z: number,
+  dx: number,
+  dz: number,
+  yaw: number,
+): void {
+  const layers = layersOf(shapeIdx, colourIdx, ph);
+  const t = tFixed >= 0 ? tFixed : clamp01(age / life);
+  // R-25.6: a flash is an effect no longer than the crit burst; it shrinks.
+  const flash = reducedMotion && life <= CRIT_BURST_S ? VFX_REDUCED_FLASH_MULT : 1;
+  const size = scale * SIZE_BOOST * flash;
+  const travel = ph === PHASE_TRAVEL;
+  const heading = yaw;
+  const hx = Math.sin(heading);
+  const hz = Math.cos(heading);
+  const ax = x + (travel ? dx * t : 0);
+  const az = z + (travel ? dz * t : 0);
+  const ground = y;
+  for (let li = 0; li < layers.length; li += 1) {
+    const lay = layers[li]!;
+    const prim = PRIM_INDEX[lay.prim]!;
+    const axis = PRIM_AXIS[lay.prim];
+    const flat = axis === "flat";
+    const n = lay.parts;
+    const full = lay.spread >= 6.2;
+    const repeats = lay.loop > 0 && !reducedMotion;
+    const spin = reducedMotion ? 0 : lay.spin;
+    const flicker = reducedMotion ? 0 : lay.flicker;
+    const grow = lay.grow > 0 ? clamp01(age / lay.grow) : 1;
+    const growEase = 1 - (1 - grow) * (1 - grow);
+    const baseRgb =
+      lay.tint === "smoke"
+        ? SMOKE_RGB
+        : lay.tint === "dark"
+          ? DARK_RGB
           : lay.tint === "accent"
             ? RGB_ACCENT[colourIdx]!
             : RGB_PRIMARY[colourIdx]!;
-      for (let k = 0; k < n; k += 1) {
-        const off = n > 1 && !repeats ? (lay.stagger * k) / n : 0;
-        if (t < off) continue;
-        let lt = clamp01((t - off) / (1 - off));
-        const frac = n > 1 ? k / (n - 1) : 0;
-        if (repeats) {
-          const x = age / lay.loop + k / n;
-          lt = x - Math.floor(x);
-        }
-        const a =
-          lay.angle0 +
-          (n > 1 ? (full ? (lay.spread * k) / n : lay.spread * (frac - 0.5)) : 0) +
-          spin * age;
-        const ang = heading + a;
-        const r = lay.r0 + (lay.r1 - lay.r0) * lt;
-        const along = lay.along * frac * (travel ? -1 : 1);
-        const dirX = Math.sin(ang);
-        const dirZ = Math.cos(ang);
-        const px = ax + (flat ? 0 : dirX * r) + hx * along;
-        const pz = az + (flat ? 0 : dirZ * r) + hz * along;
-        const secs = repeats ? lt * lay.loop : lt * life;
-        let py = ground + lay.y0 + lay.rise * lt - 0.5 * lay.gravity * secs * secs;
-        if (py < ground + 0.04) py = ground + 0.04;
-        // A part fades by shrinking and by opacity; a repeating part fades in and out.
-        let fade = repeats
-          ? Math.pow(Math.sin(Math.PI * lt), lay.fadePow)
-          : ph === PHASE_LINGER
-            ? Math.min(1, (1 - lt) * 4)
-            : Math.pow(1 - lt, lay.fadePow);
-        if (fade < 0) fade = 0;
-        const hold = flat ? Math.min(1, fade * 4) : fade;
-        const wob = flicker > 0 ? 1 + flicker * 0.22 * Math.sin(age * 37 + k * 2.1 + e * 1.3) : 1;
-        const sz = (lay.size0 + (lay.size1 - lay.size0) * lt) * size * hold * growEase * wob;
-        let sx = sz;
-        let sy = sz;
-        let sw = sz;
-        if (flat) {
-          const rr = Math.max(r * (1 - 0.18 * k) * hold * growEase, 0.02) * size;
-          sx = rr;
-          sy = 1;
-          sw = rr;
-        } else if (axis === "length") {
-          sx = sy = sz;
-          sw = sz * lay.aspect;
-        } else if (axis === "height") sy = sz * lay.aspect;
-        else if (axis === "sprite") sy = sz * lay.aspect;
-        const rgb =
-          lay.accentEvery > 0 && k % lay.accentEvery === lay.accentEvery - 1
-            ? RGB_ACCENT[colourIdx]!
-            : baseRgb;
-        put(
-          mats,
-          cols,
-          fxs,
-          counts,
-          prim,
-          px,
-          py,
-          pz,
-          ang + lay.face,
-          lay.pitch,
-          sx,
-          sy,
-          sw,
-          rgb,
-          lay.alpha * Math.min(1, fade * 2.5) * flash,
-          age,
-          axis === "sprite" ? ang : k * 1.7 + e * 0.61,
-          axis === "sprite" ? lay.sprite : flicker,
-        );
+    for (let k = 0; k < n; k += 1) {
+      const off = n > 1 && !repeats ? (lay.stagger * k) / n : 0;
+      if (t < off) continue;
+      let lt = clamp01((t - off) / (1 - off));
+      const frac = n > 1 ? k / (n - 1) : 0;
+      if (repeats) {
+        const x = age / lay.loop + k / n;
+        lt = x - Math.floor(x);
       }
+      const a =
+        lay.angle0 +
+        (n > 1 ? (full ? (lay.spread * k) / n : lay.spread * (frac - 0.5)) : 0) +
+        spin * age;
+      const ang = heading + a;
+      const r = lay.r0 + (lay.r1 - lay.r0) * lt;
+      const along = lay.along * frac * (travel ? -1 : 1);
+      const dirX = Math.sin(ang);
+      const dirZ = Math.cos(ang);
+      const px = ax + (flat ? 0 : dirX * r) + hx * along;
+      const pz = az + (flat ? 0 : dirZ * r) + hz * along;
+      const secs = repeats ? lt * lay.loop : lt * life;
+      let py = ground + lay.y0 + lay.rise * lt - 0.5 * lay.gravity * secs * secs;
+      if (py < ground + 0.04) py = ground + 0.04;
+      // A part fades by shrinking and by opacity; a repeating part fades in and out.
+      let fade = repeats
+        ? Math.pow(Math.sin(Math.PI * lt), lay.fadePow)
+        : ph === PHASE_LINGER
+          ? Math.min(1, (1 - lt) * 4)
+          : Math.pow(1 - lt, lay.fadePow);
+      if (fade < 0) fade = 0;
+      const hold = flat ? Math.min(1, fade * 4) : fade;
+      const wob = flicker > 0 ? 1 + flicker * 0.22 * Math.sin(age * 37 + k * 2.1 + e * 1.3) : 1;
+      const sz = (lay.size0 + (lay.size1 - lay.size0) * lt) * size * hold * growEase * wob;
+      let sx = sz;
+      let sy = sz;
+      let sw = sz;
+      if (flat) {
+        const rr = Math.max(r * (1 - 0.18 * k) * hold * growEase, 0.02) * size;
+        sx = rr;
+        sy = 1;
+        sw = rr;
+      } else if (axis === "length") {
+        sx = sy = sz;
+        sw = sz * lay.aspect;
+      } else if (axis === "height") sy = sz * lay.aspect;
+      else if (axis === "sprite") sy = sz * lay.aspect;
+      const rgb =
+        lay.accentEvery > 0 && k % lay.accentEvery === lay.accentEvery - 1
+          ? RGB_ACCENT[colourIdx]!
+          : baseRgb;
+      put(
+        mats,
+        cols,
+        fxs,
+        counts,
+        prim,
+        px,
+        py,
+        pz,
+        ang + lay.face,
+        lay.pitch,
+        sx,
+        sy,
+        sw,
+        rgb,
+        lay.alpha * Math.min(1, fade * 2.5) * flash,
+        age,
+        axis === "sprite" ? ang : k * 1.7 + e * 0.61,
+        axis === "sprite" ? spriteCode(lay) : flicker,
+      );
     }
   }
 }

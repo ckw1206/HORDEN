@@ -11,28 +11,12 @@
  */
 
 import type { VfxColourToken } from "./constants";
+import { FLIP, FLIP_FRAMES, L, VFX_FLIPS, VFX_PRIMS } from "./layer";
+import { withLooks } from "./looks";
+import type { Layer, VfxFlip, VfxPrim } from "./layer";
 
-/**
- * The primitive meshes, one instanced draw each (R-25.5, R-25.9). The first is the orb: wisps
- * draw into it.
- */
-export const VFX_PRIMS = [
-  "orb",
-  "bar",
-  "ring",
-  "crescent",
-  "spike",
-  "arrow",
-  "glow",
-  "streak",
-  "bolt",
-  "flame",
-  "comet",
-  "crystal",
-  "saw",
-  "sprite",
-] as const;
-export type VfxPrim = (typeof VFX_PRIMS)[number];
+export { FLIP, FLIP_FRAMES, L, VFX_FLIPS, VFX_PRIMS };
+export type { Layer, VfxFlip, VfxPrim };
 
 /** How a primitive's matrix scales: its length along the heading, its height, all axes, or a flat radius. */
 export type PrimAxis = "uniform" | "length" | "height" | "flat" | "sprite";
@@ -77,84 +61,6 @@ export const VFX_SPRITES = [
 ] as const;
 export type VfxSprite = (typeof VFX_SPRITES)[number];
 const SPR = Object.fromEntries(VFX_SPRITES.map((n, i) => [n, i])) as Record<VfxSprite, number>;
-
-/** One layer's arrangement. Angles are radians about the heading, lengths metres. */
-export interface Layer {
-  prim: VfxPrim;
-  /** Parts, 1..`VFX_PARTS_MAX` (R-25.8). */
-  parts: number;
-  /** Heading offset of the first part, and the total fan the parts spread over (≥ 6.2 is a full circle). */
-  angle0: number;
-  spread: number;
-  /** Distance from the anchor at the start and the end of the life; a flat part's radius. */
-  r0: number;
-  r1: number;
-  /** Length the parts line up behind the head in flight (a trail), or ahead of the anchor otherwise. */
-  along: number;
-  /** Height at the start, the rise over the life, and the downward pull in m/s² (a negative one lifts). */
-  y0: number;
-  rise: number;
-  gravity: number;
-  /** Angular speed of the arrangement, radians per second. */
-  spin: number;
-  /** Part size at the start and the end of the life; the width of a ribbon or arrow. */
-  size0: number;
-  size1: number;
-  /** Stretch: length (or height) is size × aspect. */
-  aspect: number;
-  /** Fraction of the life over which later parts start late. */
-  stagger: number;
-  /** Every n-th part takes the accent colour; 0 for none. */
-  accentEvery: number;
-  /** Which colour the layer draws in; `smoke` is the shared grey. */
-  tint: "primary" | "accent" | "smoke";
-  /** Fade exponent: higher holds brightness longer. */
-  fadePow: number;
-  /** Size wobble and shader flicker, 0..1. */
-  flicker: number;
-  /** Peak opacity, 0..1. */
-  alpha: number;
-  /** Nose-down tilt of the part's length axis, radians (negative points it up). */
-  pitch: number;
-  /** Extra turn of the part about the vertical, radians (π/2 faces a ribbon along its orbit). */
-  face: number;
-  /** Seconds one cycle takes for a part that repeats (rain, vortex); 0 plays the life once. */
-  loop: number;
-  /** Seconds the layer takes to reach full size; 0 starts full. */
-  grow: number;
-  /** The atlas cell a `sprite` layer draws (an index into {@link VFX_SPRITES}). */
-  sprite: number;
-}
-
-function L(o: Partial<Layer> & Pick<Layer, "prim">): Layer {
-  return {
-    parts: 1,
-    angle0: 0,
-    spread: 0,
-    r0: 0,
-    r1: 0,
-    along: 0,
-    y0: 1,
-    rise: 0,
-    gravity: 0,
-    spin: 0,
-    size0: 0.2,
-    size1: 0.2,
-    aspect: 1,
-    stagger: 0,
-    accentEvery: 0,
-    tint: "primary",
-    fadePow: 1,
-    flicker: 0,
-    alpha: 1,
-    pitch: 0,
-    face: 0,
-    loop: 0,
-    grow: 0,
-    sprite: 0,
-    ...o,
-  };
-}
 
 const FULL = 6.28;
 const UP = -Math.PI / 2;
@@ -675,7 +581,7 @@ const DEATH_PUFF_LAYERS: readonly Layer[] = [
   }),
 ];
 
-export const VFX_SHAPES = {
+const BASE_SHAPES = {
   // --- Archer ---
   needle: s({
     body: [
@@ -1898,9 +1804,50 @@ export const VFX_SHAPES = {
     ],
   }),
   // --- Crit ---
+  // R-32.5: the marks a hit leaves on the ground, from their own small pool.
+  mark_scorch: s({
+    body: [
+      L({ prim: "ring", parts: 4, r0: 0.95, r1: 1.0, y0: 0.05, tint: "dark", alpha: 0.55 }),
+      L({
+        prim: "ring",
+        parts: 2,
+        r0: 0.5,
+        r1: 0.55,
+        y0: 0.05,
+        tint: "accent",
+        alpha: 0.25,
+        fadePow: 2,
+      }),
+    ],
+  }),
+  mark_frost: s({
+    body: [
+      L({ prim: "ring", parts: 3, r0: 1.0, r1: 1.05, y0: 0.05, tint: "accent", alpha: 0.45 }),
+      L({ prim: "crescent", parts: 6, spread: 6.28, r0: 0.8, r1: 0.85, y0: 0.05, alpha: 0.55 }),
+    ],
+  }),
+  mark_crack: s({
+    body: [
+      L({
+        prim: "crescent",
+        parts: 7,
+        spread: 6.28,
+        r0: 0.9,
+        r1: 0.95,
+        y0: 0.05,
+        tint: "dark",
+        alpha: 0.6,
+        face: 0.4,
+      }),
+      L({ prim: "ring", parts: 2, r0: 0.35, r1: 0.4, y0: 0.05, tint: "dark", alpha: 0.4 }),
+    ],
+  }),
   crit_burst: s({ body: CRIT_LAYERS, hit: CRIT_LAYERS }),
   // --- Death ---
   death_puff: s({ body: DEATH_PUFF_LAYERS, hit: DEATH_PUFF_LAYERS }),
 } as const satisfies Record<string, ShapeDef>;
 
-export type VfxShapeKey = keyof typeof VFX_SHAPES;
+export type VfxShapeKey = keyof typeof BASE_SHAPES;
+
+/** Every shape: the authored records with each skill's own cast and impact laid over (`looks`, R-32.3). */
+export const VFX_SHAPES: Readonly<Record<VfxShapeKey, ShapeDef>> = withLooks(BASE_SHAPES);

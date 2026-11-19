@@ -6,6 +6,7 @@
 
 import {
   DEATH_PUFF_S,
+  MARK_S,
   PHASE_CAST,
   PHASE_IMPACT,
   PHASE_LINGER,
@@ -24,6 +25,63 @@ const SET_COLOUR = VFX_SETS.map((d) => VFX_COLOUR_TOKENS.indexOf(d.colour));
 const CRIT_SHAPE = shapeIndex("crit_burst");
 const DEATH_PUFF_SHAPE = shapeIndex("death_puff");
 const DEATH_PUFF_COLOUR = VFX_COLOUR_TOKENS.indexOf("earth");
+/**
+ * `R-32.2`: `1` for the sets whose skill fires a real projectile (`deliveryKind` `projectile`)
+ * and has a travel phase: their travel layers are drawn on the projectile each frame
+ * (`layoutAttached`), so {@link playCast} does not fly them. Instant and melee skills keep the flight.
+ */
+export const SET_ATTACHED: Uint8Array = (() => {
+  const out = new Uint8Array(VFX_SETS.length);
+  for (const def of ABILITY_DEFS) {
+    const i = vfxSetIndex(def.id);
+    if (i >= 0 && def.deliveryKind === "projectile" && VFX_SETS[i]!.travelS !== undefined) {
+      out[i] = 1;
+    }
+  }
+  return out;
+})();
+
+const MARK_SHAPE: Readonly<Record<string, number>> = {
+  fire: shapeIndex("mark_scorch"),
+  water: shapeIndex("mark_frost"),
+  earth: shapeIndex("mark_crack"),
+};
+
+/**
+ * R-32.5: the ground mark a hit of `skillId` leaves at `(x, y, z)`: a scorch from fire, frost from
+ * water, cracks from earth. Spawned into `marks`, the marks' own pool, so it never takes a skill
+ * effect's slot. Returns whether a mark was started.
+ */
+export function playMark(
+  marks: EffectPool,
+  skillId: string,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+): boolean {
+  const i = vfxSetIndex(skillId);
+  if (i < 0) return false;
+  const shape = MARK_SHAPE[VFX_SETS[i]!.colour];
+  if (shape === undefined) return false;
+  return marks.spawn(
+    i,
+    shape,
+    SET_COLOUR[i]!,
+    PHASE_LINGER,
+    MARK_S,
+    x,
+    y,
+    z,
+    0,
+    0,
+    yaw,
+    1,
+    -1,
+    false,
+  );
+}
+
 /** The set slot system effects count against: one past the last skill set. */
 export const SYSTEM_SET = VFX_SETS.length;
 
@@ -40,6 +98,7 @@ export function playCast(
   dx: number,
   dz: number,
   yaw: number,
+  forceFlight = false,
 ): boolean {
   const i = vfxSetIndex(skillId);
   if (i < 0) return false;
@@ -62,7 +121,7 @@ export function playCast(
       false,
     );
   }
-  if (def.travelS !== undefined) {
+  if (def.travelS !== undefined && (forceFlight || SET_ATTACHED[i] === 0)) {
     pool.spawn(
       i,
       SET_SHAPE[i]!,

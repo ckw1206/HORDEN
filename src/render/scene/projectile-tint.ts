@@ -9,7 +9,13 @@
  */
 
 import { ABILITY_DEFS } from "@/content/abilities";
-import { VFX_COLOURS, VFX_COLOUR_TOKENS, VFX_SETS, vfxSetIndex } from "@/render/effects";
+import {
+  SET_ATTACHED,
+  VFX_COLOURS,
+  VFX_COLOUR_TOKENS,
+  VFX_SETS,
+  vfxSetIndex,
+} from "@/render/effects";
 import { srgbToLinear } from "./palette";
 
 /** Linear RGB per published tint value (`0` = none, then ability row + 1), three floats each. */
@@ -24,6 +30,19 @@ export const PROJECTILE_TINT_LINEAR: Float32Array = (() => {
     out[(row + 1) * 3] = srgbToLinear(((hex >> 16) & 255) / 255);
     out[(row + 1) * 3 + 1] = srgbToLinear(((hex >> 8) & 255) / 255);
     out[(row + 1) * 3 + 2] = srgbToLinear((hex & 255) / 255);
+  });
+  return out;
+})();
+
+/**
+ * `R-32.2`: the effect set slot whose body rides a projectile row, by published tint value
+ * (`0` = none, then ability row + 1), or `-1` for a row with no attached body (the generic bolt draws).
+ */
+export const PROJECTILE_SET_OF_TINT: Int16Array = (() => {
+  const out = new Int16Array(ABILITY_DEFS.length + 1).fill(-1);
+  ABILITY_DEFS.forEach((def, row) => {
+    const set = vfxSetIndex(def.id);
+    if (set >= 0 && SET_ATTACHED[set] === 1) out[row + 1] = set;
   });
   return out;
 })();

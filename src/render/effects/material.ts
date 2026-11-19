@@ -15,7 +15,13 @@ import {
   ShaderMaterial,
   type Texture,
 } from "three";
-import { FX_CORE_GAIN, FX_CORE_WHITE } from "./constants";
+import {
+  FLIPBOOK_CELL_PX,
+  FLIPBOOK_PAD_PX,
+  FX_CORE_GAIN,
+  FX_CORE_WHITE,
+  SOFT_FADE_M,
+} from "./constants";
 import { CRESCENT_HALF_SWEEP, CRESCENT_INNER, RING_INNER } from "./geometry";
 import type { VfxPrim } from "./shapes";
 
@@ -74,6 +80,7 @@ varying vec2 vUv;
 varying float vTone;
 varying vec3 vViewPos;
 varying vec3 vN;
+varying float vWy;
 
 // The instance colour is an sRGB token; the frame is linear HDR (R-29.1, R-29.4).
 vec3 srgbToLinear(vec3 c) {
@@ -86,13 +93,16 @@ void main() {
   vUv = uv;
   vTone = aTone;
   vN = vec3(0.0, 0.0, 1.0);
+  vWy = 1.0e4;
   vec4 mv;
 #if MODE == 1
   vec3 c = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   float sc = length(instanceMatrix[0].xyz);
-  mv = viewMatrix * vec4(c + (right * position.x + up * position.y) * sc, 1.0);
+  vec3 wp = c + (right * position.x + up * position.y) * sc;
+  vWy = wp.y;
+  mv = viewMatrix * vec4(wp, 1.0);
 #elif MODE == 6
   vec3 c = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
@@ -101,7 +111,9 @@ void main() {
   float rs = sin(aFx.z);
   vec2 q = vec2(position.x * rc - position.y * rs, position.x * rs + position.y * rc);
   q *= vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
-  mv = viewMatrix * vec4(c + right * q.x + up * q.y, 1.0);
+  vec3 wp = c + right * q.x + up * q.y;
+  vWy = wp.y;
+  mv = viewMatrix * vec4(wp, 1.0);
 #elif MODE == 2
   vec3 c = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
   vec3 axis = (modelMatrix * vec4(instanceMatrix[2].xyz, 0.0)).xyz;
@@ -139,7 +151,10 @@ varying vec2 vUv;
 varying float vTone;
 varying vec3 vViewPos;
 varying vec3 vN;
+varying float vWy;
+uniform float uGroundY;
 uniform sampler2D uAtlas;
+uniform sampler2D uFlip;
 uniform float uCore;
 
 const float PI = 3.14159265;
@@ -155,9 +170,28 @@ void main() {
   float hotCore = pow(clamp(1.0 - d, 0.0, 1.0), 4.0);
   outc = vec4(vCol * k * 1.15 * (1.0 + (uCore - 1.0) * hotCore), k * 0.45);
 #elif MODE == 6
-  float cell = floor(vFx.w + 0.5);
-  vec2 origin = vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0));
-  float cov = texture2D(uAtlas, (origin + vUv) * 0.25).r;
+  float code = floor(vFx.w + 0.5);
+  float fps = floor(code / 1024.0);
+  float rest = code - fps * 1024.0;
+  float frames = floor(rest / 64.0);
+  float cell = rest - frames * 64.0;
+  float cov;
+  if (frames < 0.5) {
+    vec2 origin = vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0));
+    cov = texture2D(uAtlas, (origin + vUv) * 0.25).r;
+  } else {
+    // R-32.1: a flipbook plays from its first cell at fps frames a second, holds its last frame,
+    // and blends the frame it is leaving into the next one. The gutter keeps mips apart.
+    float f = min(vFx.y * fps, frames - 1.0);
+    float i0 = floor(f);
+    float i1 = min(i0 + 1.0, frames - 1.0);
+    vec2 inner = (vec2(FLIP_PAD) + vUv * (FLIP_CELL - 2.0 * FLIP_PAD)) / FLIP_CELL;
+    float c0 = cell + i0;
+    float c1 = cell + i1;
+    float a0 = texture2D(uFlip, (vec2(mod(c0, 8.0), 7.0 - floor(c0 / 8.0)) + inner) * 0.125).r;
+    float a1 = texture2D(uFlip, (vec2(mod(c1, 8.0), 7.0 - floor(c1 / 8.0)) + inner) * 0.125).r;
+    cov = mix(a0, a1, f - i0);
+  }
   float k = cov * a;
   outc = vec4(vCol * k * 1.25, k * 0.8);
 #elif MODE == 2
@@ -222,6 +256,10 @@ void main() {
   #endif
   outc = vec4(col * a, a);
 #endif
+#if MODE == 1 || MODE == 6
+  // R-32.4: a billboard fades in over the ground instead of cutting into it.
+  outc *= smoothstep(0.0, SOFT_FADE, vWy - uGroundY);
+#endif
   gl_FragColor = outc;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -233,12 +271,24 @@ void main() {
  * writes linear HDR (`R-29.4`): rendered to the post chain's target it is tone mapped by the
  * output pass, and drawn straight to the canvas the includes tone map and encode it (`R-29.1`).
  */
-export function materialFor(prim: VfxPrim, atlas: Texture): ShaderMaterial {
+export function materialFor(
+  prim: VfxPrim,
+  atlas: Texture,
+  flipbook: Texture = atlas,
+): ShaderMaterial {
   const fam = FAMILY[prim];
   return new ShaderMaterial({
-    defines: { MODE: String(fam.mode), ...fam.defines },
+    defines: {
+      MODE: String(fam.mode),
+      FLIP_CELL: `${FLIPBOOK_CELL_PX}.0`,
+      FLIP_PAD: `${FLIPBOOK_PAD_PX}.0`,
+      SOFT_FADE: SOFT_FADE_M.toFixed(2),
+      ...fam.defines,
+    },
     uniforms: {
       uAtlas: { value: atlas },
+      uFlip: { value: flipbook },
+      uGroundY: { value: 0 },
       uCore: { value: FX_CORE_GAIN },
     },
     vertexShader: VERTEX,

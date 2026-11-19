@@ -19,8 +19,11 @@ import {
   layoutEffects,
   VFX_SKILL_DRAW_CALLS_MAX,
   createEffectMesh,
+  SET_ATTACHED,
+  createAttachedBodies,
   createEffectPool,
   playCast,
+  vfxSetIndex,
 } from "@/render/effects";
 
 const hex = (v: number): number[] =>
@@ -31,7 +34,11 @@ function drawSkill(skillId: string) {
   const mesh = createEffectMesh(pool.capacity);
   playCast(pool, skillId, 0, 0, 0, 3, 0, 0);
   pool.update(0.08);
-  mesh.update(pool, false, createWispPool(), { x: 0, y: 0, z: 0 });
+  // R-32.2: a projectile skill's body is drawn on the projectile, not flown from the origin.
+  const bodies = createAttachedBodies(4);
+  const set = vfxSetIndex(skillId);
+  if (SET_ATTACHED[set] === 1) bodies.add(set, 0, 1, 3, 0);
+  mesh.update(pool, false, createWispPool(), { x: 0, y: 0, z: 0 }, bodies, 0.5);
   return { pool, mesh };
 }
 

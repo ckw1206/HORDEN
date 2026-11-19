@@ -71,7 +71,8 @@ import {
 } from "./instance-pool";
 import { LOOT_ITEM_KEYS, LOOT_ITEM_OF_ROW } from "./loot-item-meshes";
 import { writeTintColor } from "./palette";
-import { writeProjectileTint } from "./projectile-tint";
+import { PROJECTILE_SET_OF_TINT, writeProjectileTint } from "./projectile-tint";
+import { createAttachedBodies, type AttachedBodies } from "@/render/effects";
 import {
   ENEMY_INSTANCE_CAPACITY,
   LOOT_INSTANCE_CAPACITY,
@@ -203,6 +204,12 @@ export interface SnapshotBridge {
    * unit disc on the ground and the red channel of its colour is the disc's opacity.
    */
   readonly shadows: InstancePool;
+  /**
+   * The projectile bodies of the last update (`R-32.2`): one per drawn projectile row whose skill
+   * has an attached effect body, at the row's position and heading. The generic bolt's own row is
+   * collapsed so only the body draws.
+   */
+  readonly attached: AttachedBodies;
   /** The player's pose from the last update. */
   readonly player: Readonly<PlayerPose>;
   readonly stats: Readonly<BridgeStats>;
@@ -349,6 +356,7 @@ export function createSnapshotBridge(
   const yawDeadzoneRad = (YAW_DEADZONE_DEG * Math.PI) / 180;
 
   const shadows = createInstancePool(SHADOW_INSTANCES_MAX);
+  const attached = createAttachedBodies(PROJECTILE_INSTANCE_CAPACITY);
   // The player's ground height: its height on the last grounded tick, held through a jump.
   const ground = new Float64Array(2);
   const GROUND_Y = 0;
@@ -511,6 +519,7 @@ export function createSnapshotBridge(
     itemPools,
     itemEnabled,
     shadows,
+    attached,
     player,
     stats,
 
@@ -571,6 +580,7 @@ export function createSnapshotBridge(
       }
       for (let k = 0; k < itemPools.length; k += 1) itemPools[k]!.releaseAll();
       shadows.releaseAll();
+      attached.clear();
       const lootItems = snapshot.lootItems;
       let nearEnemyRows = 0;
       stats.drawn = 0;
@@ -705,6 +715,15 @@ export function createSnapshotBridge(
         if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!, y)) {
           if (visualIndex === projectileVisual) {
             writeProjectileTint(pool.colors, (pool.live - 1) * COLOR_FLOATS, lanes[base + 6]!);
+            const body = PROJECTILE_SET_OF_TINT[lanes[base + 6]!] ?? -1;
+            if (body >= 0 && attached.add(body, x, y, z, rotY)) {
+              // The skill's own body draws; the generic bolt keeps its translation, nothing else.
+              pool.matrices.fill(
+                0,
+                (pool.live - 1) * MATRIX_FLOATS,
+                (pool.live - 1) * MATRIX_FLOATS + 12,
+              );
+            }
           }
           if (visualIndex === xpOrbVisual && orbValues !== undefined) {
             applyXpOrbTier(pool, orbValues[i] ?? 0);

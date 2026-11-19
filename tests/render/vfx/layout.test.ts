@@ -187,10 +187,12 @@ describe("effect layout", () => {
     expect(VFX_BURSTS.shadow.some((l) => l.r1 < l.r0)).toBe(true);
   });
 
-  it("an impact with no override of its own draws the element's burst, not the body", () => {
+  it("R-32.3: a cast and an impact are the skill's own look, not the element's muzzle and burst", () => {
     const fire = VFX_COLOUR_TOKENS.indexOf("fire");
-    expect(layersOf(shapeIndex("needle"), fire, PHASE_IMPACT)).toBe(VFX_BURSTS.fire);
-    expect(layersOf(shapeIndex("needle"), fire, PHASE_CAST)).toBe(VFX_MUZZLES.fire);
+    expect(layersOf(shapeIndex("needle"), fire, PHASE_IMPACT)).toBe(VFX_SHAPES.needle.hit);
+    expect(layersOf(shapeIndex("needle"), fire, PHASE_CAST)).toBe(VFX_SHAPES.needle.cast);
+    expect(VFX_SHAPES.needle.hit).not.toBe(VFX_BURSTS.fire);
+    expect(VFX_SHAPES.needle.cast).not.toBe(VFX_MUZZLES.fire);
     expect(layersOf(shapeIndex("needle"), fire, PHASE_TRAVEL)).toBe(VFX_SHAPES.needle.body);
     expect(layersOf(shapeIndex("ice_crystal"), fire, PHASE_IMPACT)).toBe(
       VFX_SHAPES.ice_crystal.hit,
@@ -298,12 +300,18 @@ describe("R-25.9 sprite atlas", () => {
     for (const l of layers) {
       expect(Number.isInteger(l.sprite)).toBe(true);
       expect(l.sprite).toBeGreaterThanOrEqual(0);
-      expect(l.sprite).toBeLessThan(VFX_SPRITES.length);
+      // A flipbook layer names the first of its frames in the flipbook atlas (R-32.1).
+      if (l.frames > 0) expect(l.sprite + l.frames).toBeLessThanOrEqual(64);
+      else expect(l.sprite).toBeLessThan(VFX_SPRITES.length);
     }
     const b = run("needle", VFX_COLOUR_TOKENS.indexOf("lightning"), PHASE_IMPACT, 0.05, false, 0.4);
     const sprite = VFX_PRIMS.indexOf("sprite");
     expect(b.counts[sprite]).toBeGreaterThan(0);
-    expect(b.fxs[sprite]![3]).toBe(VFX_SPRITES.indexOf("lightning"));
+    // The needle's impact plays the spark flipbook: the word is its first cell, 64 × the frames and
+    // 1024 × the fps (R-32.1).
+    const spark = VFX_SHAPES.needle.hit!.find((l) => l.prim === "sprite")!;
+    expect(b.fxs[sprite]![3]).toBe(spark.sprite + 64 * spark.frames + 1024 * spark.fps);
+    expect(spark.frames).toBeGreaterThan(0);
     // A sprite's rotation is the part's heading; every other primitive keeps its seed and flicker.
     const flame = run("ember_orb", VFX_COLOUR_TOKENS.indexOf("fire"), PHASE_TRAVEL, 0.1);
     const comet = VFX_PRIMS.indexOf("comet");

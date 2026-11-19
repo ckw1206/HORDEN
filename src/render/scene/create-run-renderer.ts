@@ -49,6 +49,8 @@ import {
   playDeathPuff,
   playImpact,
   playLingerAtCast,
+  playMark,
+  MARK_LIVE_MAX,
 } from "@/render/effects";
 import {
   NUMBER_KIND,
@@ -491,6 +493,8 @@ function assemble(
   effectsRoot.add(numberMesh.mesh);
   // Skill effects (`22`, R-25.1–R-25.7): one pooled set of instanced meshes for every skill.
   const effects = createEffectPool();
+  // R-32.5: the ground marks of hits, a pool of their own.
+  const marks = createEffectPool(MARK_LIVE_MAX, MARK_LIVE_MAX);
   const effectMesh = createEffectMesh(effects.capacity);
   // Essence wisps (R-24.6), drawn by the same meshes.
   const wisps = createWispPool();
@@ -765,6 +769,7 @@ function assemble(
         if (info.abilityId !== undefined && info.abilityId !== null) {
           const yaw = Math.atan2(hitHead.x - snap.player.x, hitHead.z - snap.player.z);
           playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
+          playMark(marks, info.abilityId, hitHead.x, ground, hitHead.z, yaw);
         }
       }
       // R-28.4, R-28.8: the player hurt shakes by the hit; a critical hit the player lands shakes
@@ -862,8 +867,9 @@ function assemble(
       frameSnapshot = null;
       numberMesh.update(numbers, reducedMotion);
       effects.update(animDt);
+      marks.update(animDt);
       wisps.update(animDt);
-      effectMesh.update(effects, reducedMotion, wisps, snapshot.player);
+      effectMesh.update(effects, reducedMotion, wisps, snapshot.player, bridge.attached, clock[0]!);
       const frame: WorldFrame = snapshot;
       // The stone boxes of the authored tree and rock obstacles give way once their models draw.
       world.setObstacleModelsDrawn(natureProps.obstaclesDrawn);
