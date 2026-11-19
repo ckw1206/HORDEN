@@ -28,6 +28,10 @@ export {
   PRES_TOON_RAMP,
   PRES_WADDLE_MAX_DEG,
   PRES_WALK_SQUASH_FRAC,
+  RECOIL_S,
+  YAW_DEADZONE_DEG,
+  YAW_RATE_MAX_DEG_S,
+  YAW_SMOOTH_S,
 } from "./presentation";
 export type { LodLevel } from "./build";
 export {
@@ -82,6 +86,6 @@ export type { GltfRole, GltfSummary, LoadedCharacter, LoadedGltf } from "./gltf"
 export { LOOT_ITEM_FILES, lootItemKey } from "./loot-items";
 export { assertModel, partBounds, validateModel } from "./validate";
 export type { ModelCheckContext, ModelViolation } from "./validate";
-export { ANIM_SLOTS, createAnimator, hash01 } from "./animate";
+export { ANIM_SLOTS, HIT_FLASH_GAIN_TIERS, createAnimator, hash01 } from "./animate";
 export type { AnimProfile, Animator } from "./animate";
 export type { UnlanedRecipe } from "./recipes/objects";

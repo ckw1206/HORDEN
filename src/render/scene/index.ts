@@ -4,13 +4,22 @@
 // so headless tests reach them through this entrypoint.
 export { mountCanvas, BACKGROUND_COLOR } from "./canvas-host";
 export type { CanvasHost } from "./canvas-host";
+export { IMPACT_KIND } from "./run-renderer";
 export type {
   CreateRunRenderer,
   EssenceWispInfo,
   HitFlashInfo,
+  ImpactInfo,
+  ImpactKind,
+  ImpactStats,
   RunRenderer,
   SkillCastInfo,
 } from "./run-renderer";
+export { createHitPause } from "./hit-pause";
+export type { HitPause } from "./hit-pause";
+export { createDeathGhosts } from "./death-ghosts";
+export type { DeathGhosts } from "./death-ghosts";
+export { footprintRadiusM } from "./visuals";
 export { createRunRenderer } from "./create-run-renderer";
 export { CHARACTER_FILES, CHARACTER_FILE_OF_MODEL_ID } from "./character-actors";
 export { BOSS_FILES } from "./boss-actors";
@@ -19,9 +28,16 @@ export type { CharacterPreview } from "./character-preview";
 export {
   ARENA_HALF_EXTENT_M,
   CAMERA_CONFIG,
+  DEATH_GHOST_POOL_MAX,
+  DEATH_GHOST_S,
+  DEATH_GHOST_WIDEN,
   ENEMY_INSTANCE_CAPACITY,
   FOG_CONFIG,
   GROUND_CONFIG,
+  HIT_PAUSE_BOSS_DEFEAT_S,
+  HIT_PAUSE_BOSS_HIT_S,
+  HIT_PAUSE_COOLDOWN_S,
+  HIT_PAUSE_CRIT_KILL_S,
   LIGHT_CONFIG,
   LOD_BASE_DISTANCE_M,
   PERF_TIERS,
@@ -37,6 +53,14 @@ export {
   SHAKE_IMPULSE_CAP,
   SHAKE_MAX_AMPLITUDE_M,
   SHAKE_MAX_YAW_RAD,
+  SHADOW_FADE_HEIGHT_M,
+  SHADOW_HEIGHT_SHRINK,
+  SHADOW_INSTANCES_MAX,
+  SHADOW_LIFT_M,
+  SHADOW_OPACITY,
+  SHADOW_RADIUS_FRAC,
+  SHADOW_RADIUS_MAX_M,
+  SHADOW_RADIUS_MIN_M,
   SKY_CONFIG,
   lodDistanceM,
 } from "./scene-config";

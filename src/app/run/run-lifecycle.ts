@@ -245,6 +245,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     createRenderer: deps.createRenderer,
     createInput: deps.createInput,
     reduceMotion: () => deps.settings().reducedMotion,
+    screenShake: () => deps.settings().screenShake,
     newSeed: deps.newSeed,
     requestFrame: deps.requestFrame,
     cancelFrame: deps.cancelFrame,

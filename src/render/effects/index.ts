@@ -45,6 +45,7 @@ export {
   SYSTEM_SET,
   playCast,
   playCritBurst,
+  playDeathPuff,
   playImpact,
   playLinger,
   playLingerAtCast,

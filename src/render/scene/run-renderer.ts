@@ -55,6 +55,46 @@ export interface EssenceWispInfo {
   readonly z: number;
 }
 
+/** What happened, for {@link RunRenderer.impact} (`R-28.2`, `R-28.4`, `R-28.8`). */
+export const IMPACT_KIND = {
+  /** An `EntityDied`: a death ghost and puff, and a hit pause when a critical hit killed it. */
+  DIED: 0,
+  /** A `KnockbackApplied`: a heavy-hit shake when it landed on the player. */
+  KNOCKBACK: 1,
+  /** A `BossDefeated`. */
+  BOSS_DEFEATED: 2,
+  /** An `UltimateUsed`. */
+  ULTIMATE: 3,
+} as const;
+
+/** One of the {@link IMPACT_KIND} values. */
+export type ImpactKind = (typeof IMPACT_KIND)[keyof typeof IMPACT_KIND];
+
+/** One impact event the renderer turns into presentation (`R-28`). */
+export interface ImpactInfo {
+  readonly cause: ImpactKind;
+  /** The packed handle the event is about (the dead unit, the knocked-back target, the boss, the caster). */
+  readonly handle: number;
+  /** The handle is the player's. */
+  readonly self: boolean;
+}
+
+/** Counters of the grounding and impact layer, rewritten in place each frame (`R-28`). */
+export interface ImpactStats {
+  /** Blob shadow discs drawn last frame (`R-28.1`). */
+  shadows: number;
+  /** Death ghosts alive (`R-28.2`). */
+  ghosts: number;
+  /** Death ghosts started since the renderer was built. */
+  ghostsSpawned: number;
+  /** Death puffs started since the renderer was built (`R-28.3`). */
+  puffs: number;
+  /** Shake impulses live (`R-4.5`). */
+  shakeImpulses: number;
+  /** Frames held by a hit pause since the renderer was built (`R-28.8`). */
+  heldFrames: number;
+}
+
 export interface RunRenderer {
   /** The canvas the renderer appended to its host. */
   readonly canvas: HTMLCanvasElement;
@@ -84,6 +124,18 @@ export interface RunRenderer {
    * with no effect set is ignored.
    */
   skillCast?(info: SkillCastInfo): void;
+  /**
+   * Turn one impact event into presentation: a death ghost, puff and hit pause, a shake impulse
+   * (`R-28`). Render only; an event about a handle that is not drawn is ignored.
+   */
+  impact?(info: ImpactInfo): void;
+  /** The grounding and impact counters, for tests and the debug overlay. */
+  readonly stats?: Readonly<ImpactStats>;
+  /**
+   * Tell the renderer whether the `screenShake` setting is on (`R-28.4`); on until set. Shake is
+   * also off under reduced motion.
+   */
+  setScreenShake?(on: boolean): void;
   /** Spawn the Essence wisp of an award at its world position (R-24.6). */
   essenceBanked?(info: EssenceWispInfo): void;
   /**

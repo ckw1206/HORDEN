@@ -129,7 +129,7 @@ src/
     scene/            three.js run renderer (instanced actors, camera rig, ground), canvas host; toon material, outline pass, sky, and the mesh-kind registry that consumes models/
     models/           procedural model recipes, the geometry builder and the model registry (09 §11.11, 16 §12)
     materials/        the material registry, the procedural detail textures and the shared material library (09 §10.13)
-    shake/            camera shake controller
+    shake/            camera shake controller and cue table (R-4.5, R-28.4); below `scene`, which imports it and re-exports its budget
     world/            static world meshes (floor, boxes), decals, the boss intro
     harness/          lab renderer/driver used by the dev labs
     (planned) actors, effects, telegraphs, audio playback

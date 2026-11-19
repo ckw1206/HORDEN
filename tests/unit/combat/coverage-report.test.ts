@@ -39,7 +39,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-3.13": "holds by absence (no cast roots or slows movement); no test names it",
   "R-4.1": "render camera constants; no unit test names the rig (browser evidence owns it)",
   "R-4.3": "not implemented: camera collision push-in",
-  "R-4.5": "not implemented: screen shake",
   "R-4.7": "render camera is read-only by construction; no test names the invariant",
   "R-11.19": "no MVP encounter spawns a mini-boss; existing tests cite it outside their titles",
   "R-12.6": "validated at content load; existing tests cite it outside their titles",

@@ -86,21 +86,15 @@ export const CAMERA_CONFIG = {
 } as const;
 
 /**
- * The shake budget (`R-4.5`, `09` §5.6). `render/shake` spends these; nothing here
- * decides when a shake happens, because no shake event exists (`02` §8.2).
+ * The shake budget (`R-4.5`, `09` §5.6) is owned by `render/shake`, which spends it; it is
+ * re-exported here so the scene's public surface keeps naming it.
  */
-
-/** `R-4.5` `SHAKE_MAX_AMPLITUDE_M`, metres: the most a shake may move the eye. */
-export const SHAKE_MAX_AMPLITUDE_M = 0.35;
-
-/** `R-4.5` `SHAKE_MAX_YAW_RAD`, radians: the most a shake may turn the view. */
-export const SHAKE_MAX_YAW_RAD = 0.0175;
-
-/** `R-4.5` `SHAKE_DECAY_S`, seconds: the exponential decay every live impulse runs on. */
-export const SHAKE_DECAY_S = 0.35;
-
-/** `R-4.5` `SHAKE_IMPULSE_CAP`: live impulses at once, the oldest dropped past the cap. */
-export const SHAKE_IMPULSE_CAP = 8;
+export {
+  SHAKE_DECAY_S,
+  SHAKE_IMPULSE_CAP,
+  SHAKE_MAX_AMPLITUDE_M,
+  SHAKE_MAX_YAW_RAD,
+} from "@/render/shake";
 
 /** A performance tier's render-side knobs (`13` §9.2). */
 export interface PerfTierConfig {
@@ -223,3 +217,36 @@ export const PROP_CONFIG = {
     grass_tuft: { count: 320, minScale: 0.8, maxScale: 1.4 },
   },
 } as const;
+
+/** `R-28.1` `SHADOW_LIFT_M`, metres: a blob shadow's height above the ground under it. */
+export const SHADOW_LIFT_M = 0.03;
+/** `R-28.1` `SHADOW_RADIUS_FRAC`: a shadow's radius as a share of the model's footprint radius. */
+export const SHADOW_RADIUS_FRAC = 1.3;
+/** `R-28.1` `SHADOW_RADIUS_MIN_M`, metres: the smallest base shadow radius. */
+export const SHADOW_RADIUS_MIN_M = 0.25;
+/** `R-28.1` `SHADOW_RADIUS_MAX_M`, metres: the largest base shadow radius. */
+export const SHADOW_RADIUS_MAX_M = 4.0;
+/** `R-28.1` `SHADOW_OPACITY`: a shadow's opacity on the ground. */
+export const SHADOW_OPACITY = 0.45;
+/** `R-28.1` `SHADOW_FADE_HEIGHT_M`, metres: the height above the ground at which a shadow is gone. */
+export const SHADOW_FADE_HEIGHT_M = 2.4;
+/** `R-28.1` `SHADOW_HEIGHT_SHRINK`: how much of its radius a shadow loses by the fade height. */
+export const SHADOW_HEIGHT_SHRINK = 0.35;
+/** `R-28.1` `SHADOW_INSTANCES_MAX`: the most shadow discs drawn. */
+export const SHADOW_INSTANCES_MAX = ENEMY_INSTANCE_CAPACITY + PLAYER_INSTANCE_CAPACITY;
+
+/** `R-28.2` `DEATH_GHOST_POOL_MAX`: live death ghosts, the oldest dropped past it. */
+export const DEATH_GHOST_POOL_MAX = 48;
+/** `R-28.2` `DEATH_GHOST_S`, seconds: how long a death ghost lasts. */
+export const DEATH_GHOST_S = 0.3;
+/** `R-28.2` `DEATH_GHOST_WIDEN`: how far past its width a death ghost spreads as it flattens. */
+export const DEATH_GHOST_WIDEN = 1.25;
+
+/** `R-28.8` `HIT_PAUSE_CRIT_KILL_S`, seconds: the picture's hold on a player crit kill. */
+export const HIT_PAUSE_CRIT_KILL_S = 0.06;
+/** `R-28.8` `HIT_PAUSE_BOSS_HIT_S`, seconds: the hold on a critical hit on a boss. */
+export const HIT_PAUSE_BOSS_HIT_S = 0.04;
+/** `R-28.8` `HIT_PAUSE_BOSS_DEFEAT_S`, seconds: the hold when a boss is defeated. */
+export const HIT_PAUSE_BOSS_DEFEAT_S = 0.08;
+/** `R-28.8` `HIT_PAUSE_COOLDOWN_S`, seconds: the least between two pauses starting. */
+export const HIT_PAUSE_COOLDOWN_S = 0.4;

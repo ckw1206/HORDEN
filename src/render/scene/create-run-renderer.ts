@@ -44,6 +44,7 @@ import {
   createEffectPool,
   playCast,
   playCritBurst,
+  playDeathPuff,
   playImpact,
   playLingerAtCast,
 } from "@/render/effects";
@@ -58,6 +59,7 @@ import {
   type HeadPoint,
 } from "@/render/feedback";
 import { createMaterialLibrary } from "@/render/materials";
+import { createShakeController, createShakeCues } from "@/render/shake";
 import {
   buildModelGeometry,
   buildOutlineGeometry,
@@ -73,6 +75,9 @@ import {
 } from "@/render/world";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import { createCameraRig } from "./camera-rig";
+import { createDeathGhosts } from "./death-ghosts";
+import { createHitPause } from "./hit-pause";
+import { createShadowMesh } from "./shadow-mesh";
 import { lodPlan } from "./lod";
 import { isSoftwareRendered } from "./gpu-probe";
 import { patchNoise } from "./ground";
@@ -86,6 +91,9 @@ import {
   CAMERA_CONFIG,
   FOG_CONFIG,
   GROUND_CONFIG,
+  HIT_PAUSE_BOSS_DEFEAT_S,
+  HIT_PAUSE_BOSS_HIT_S,
+  HIT_PAUSE_CRIT_KILL_S,
   LIGHT_CONFIG,
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
@@ -93,12 +101,15 @@ import {
 import type {
   CreateRunRenderer,
   HitFlashInfo,
+  ImpactInfo,
+  ImpactStats,
   RunRenderer,
   SkillCastInfo,
   EssenceWispInfo,
 } from "./run-renderer";
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
+import { IMPACT_KIND } from "./run-renderer";
 import { createBossActors } from "./boss-actors";
 import { createCharacterActors } from "./character-actors";
 import { createLootItemMeshes } from "./loot-item-meshes";
@@ -297,6 +308,28 @@ function assemble(
   // hull InstancedMesh sharing the body's instance matrices; both read the bridge's pools. ---
   const animator = createAnimator(ANIM_PROFILES);
   const bridge = createSnapshotBridge(MAX_SNAPSHOT_ROWS, animator, lodPlan("high"));
+  // Grounding and impact (R-28): the blob shadow lane, the death ghosts, the shake and the hit pause.
+  const shadowMesh = createShadowMesh(bridge.shadows);
+  const ghosts = createDeathGhosts();
+  const shake = createShakeController();
+  const cues = createShakeCues(shake);
+  const hitPause = createHitPause();
+  const shakePose = { eyeX: 0, eyeY: 0, eyeZ: 0, yaw: 0 };
+  const stats: ImpactStats = {
+    shadows: 0,
+    ghosts: 0,
+    ghostsSpawned: 0,
+    puffs: 0,
+    shakeImpulses: 0,
+    heldFrames: 0,
+  };
+  // Real frame time summed (the cooldowns of R-28.4 and R-28.8 run on it) and the targets of the
+  // player's recent critical hits, so a kill can tell it was one (R-28.8).
+  const clock = new Float64Array(1);
+  const critTargets = new Float64Array(16).fill(-1);
+  let critNext = 0;
+  let screenShakeOn = true;
+  let drawnLane = -1;
   const geometries: BufferGeometry[] = [sky.geometry];
   const materials: Material[] = [outlineMaterial, sky.material];
   const meshes: InstancedMesh[] = [];
@@ -454,6 +487,30 @@ function assemble(
   rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
   const bossPoint: PlanarPoint = { x: 0, z: 0 };
   let reducedMotion = false;
+  const applyMotionSettings = (): void => {
+    shake.setEnabled(!reducedMotion && screenShakeOn);
+    hitPause.setEnabled(!reducedMotion);
+  };
+  const deathRow = { x: 0, y: 0, z: 0, lane: 0 };
+  /** The row of `handle` in the snapshot drawn last: its lane and ground position (R-28.2). */
+  const rowIn = (snap: Readonly<RenderSnapshot>, handle: number): boolean => {
+    const handles = snap.entityHandles;
+    for (let i = 0; i < handles.length; i += 1) {
+      if (handles[i] !== handle) continue;
+      const base = i * ENTITY_LANES;
+      deathRow.lane = visualIndexForMeshKind(snap.entities[base + 5]!);
+      deathRow.x = snap.entities[base + 1]!;
+      deathRow.y = snap.entities[base + 2]!;
+      deathRow.z = snap.entities[base + 3]!;
+      return true;
+    }
+    return false;
+  };
+  const isBoss = (snap: Readonly<RenderSnapshot>, handle: number): boolean => {
+    for (let i = 0; i < snap.bosses.length; i += 1)
+      if (snap.bosses[i]!.handle === handle) return true;
+    return false;
+  };
   let aimYaw = 0;
   let aimPitch: number = CAMERA_CONFIG.defaultPitchRad;
 
@@ -502,6 +559,8 @@ function assemble(
 
   host.appendChild(canvas);
   resize();
+  // Last in the scene, so the roots and the models above keep their positions among its children.
+  scene.add(shadowMesh.mesh);
 
   return {
     canvas,
@@ -509,7 +568,50 @@ function assemble(
     resize,
 
     setReducedMotion(on: boolean): void {
+      if (on === reducedMotion) return;
       reducedMotion = on;
+      applyMotionSettings();
+    },
+
+    setScreenShake(on: boolean): void {
+      if (on === screenShakeOn) return;
+      screenShakeOn = on;
+      applyMotionSettings();
+    },
+
+    stats,
+
+    impact(info: ImpactInfo): void {
+      if (disposed) return;
+      const snap = lastDrawn;
+      switch (info.cause) {
+        case IMPACT_KIND.DIED: {
+          if (snap === null || info.self || !rowIn(snap, info.handle)) return;
+          const visual = VISUALS[deathRow.lane]!;
+          if (visual.cls !== "enemy" || visual.boss) return;
+          if (!ghosts.spawn(info.handle, deathRow.lane, bridge.pools, bridge.farPools)) return;
+          stats.ghostsSpawned = ghosts.spawned;
+          playDeathPuff(effects, deathRow.x, deathRow.y, deathRow.z);
+          stats.puffs += 1;
+          for (let i = 0; i < critTargets.length; i += 1) {
+            if (critTargets[i] === info.handle) {
+              hitPause.request(HIT_PAUSE_CRIT_KILL_S);
+              break;
+            }
+          }
+          return;
+        }
+        case IMPACT_KIND.KNOCKBACK:
+          if (info.self) cues.heavyHit(clock[0]!);
+          return;
+        case IMPACT_KIND.BOSS_DEFEATED:
+          cues.bossDefeated();
+          hitPause.request(HIT_PAUSE_BOSS_DEFEAT_S);
+          return;
+        case IMPACT_KIND.ULTIMATE:
+          cues.ultimate();
+          return;
+      }
     },
 
     setEnemyScale(scale: number): void {
@@ -583,6 +685,16 @@ function assemble(
           playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
         }
       }
+      // R-28.4, R-28.8: the player hurt shakes by the hit; a critical hit the player lands shakes
+      // a little, is remembered so a kill can pause the picture, and pauses it on a boss.
+      if (info.self) {
+        cues.playerHurt(info.amount, clock[0]!);
+      } else if (info.wasCrit) {
+        cues.crit(clock[0]!);
+        critTargets[critNext] = handle;
+        critNext = critNext + 1 >= critTargets.length ? 0 : critNext + 1;
+        if (snap !== null && isBoss(snap, handle)) hitPause.request(HIT_PAUSE_BOSS_HIT_S);
+      }
       // The tier of the cue: the player taking a hit ranks above a critical the player
       // dealt, which ranks above a plain hit (`09` §7.1, §7.3). The brightness of each tier
       // is render/models' own table.
@@ -636,19 +748,38 @@ function assemble(
         aimPitch = input.aimPitch;
       }
 
-      animator.begin(dtSeconds);
-      bridge.update(snapshot);
-      loot.update(bridge.pools, dtSeconds, reducedMotion, bridge.itemPools);
+      // R-28.8: a held frame draws the last frame's instances again, with every clock held; the
+      // sim is not involved and the camera shake still runs on real time.
+      clock[0] = clock[0]! + (dtSeconds > 0 ? dtSeconds : 0);
+      hitPause.advance(dtSeconds);
+      const held = hitPause.held;
+      if (held) stats.heldFrames += 1;
+      const animDt = held ? 0 : dtSeconds;
+      shake.step(dtSeconds);
+
+      animator.begin(animDt);
+      if (!held) {
+        bridge.update(snapshot, RENDER_DISTANCE_M, dtSeconds);
+        ghosts.step(dtSeconds);
+        ghosts.emit(bridge.pools, bridge.farPools);
+        lastDrawn = snapshot;
+        critTargets.fill(-1);
+        critNext = 0;
+      }
+      shadowMesh.sync(bridge.shadows.live);
+      stats.shadows = bridge.shadows.live;
+      stats.ghosts = ghosts.live;
+      stats.shakeImpulses = shake.liveImpulses;
+      loot.update(bridge.pools, animDt, reducedMotion, bridge.itemPools);
       lootMeshes.sync();
       lootItemMeshes.sync(bridge.itemPools);
-      numbers.update(dtSeconds);
+      numbers.update(animDt);
       frameSnapshot = snapshot;
       numbers.flush(headOf, snapshot.tick);
       frameSnapshot = null;
-      lastDrawn = snapshot;
       numberMesh.update(numbers, reducedMotion);
-      effects.update(dtSeconds);
-      wisps.update(dtSeconds);
+      effects.update(animDt);
+      wisps.update(animDt);
       effectMesh.update(effects, reducedMotion, wisps, snapshot.player);
       const frame: WorldFrame = snapshot;
       // The stone boxes of the authored tree and rock obstacles give way once their models draw.
@@ -667,16 +798,26 @@ function assemble(
       const player = bridge.player;
       // The lane's instanced model stays at zero size while its class model draws, and while
       // that model is still loading, so the procedural player is never seen first (`23` §8).
-      const drawnLane =
-        (characters.ready &&
-          characters.update(player.lane, player.x, player.y, player.z, player.rotY, dtSeconds)) ||
-        characters.awaiting(player.lane)
-          ? player.lane
-          : -1;
-      if (bosses.ready) bosses.update(snapshot, dtSeconds);
+      // A held frame leaves the class and boss models where the last frame put them.
+      if (!held) {
+        drawnLane =
+          (characters.ready &&
+            characters.update(player.lane, player.x, player.y, player.z, player.rotY, dtSeconds)) ||
+          characters.awaiting(player.lane)
+            ? player.lane
+            : -1;
+        if (bosses.ready) bosses.update(snapshot, dtSeconds);
+      }
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
-      camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
+      // The shake rides a copy of the eye and yaw: the rig's pose is its own smoothed state.
+      shakePose.eyeX = pose.eyeX;
+      shakePose.eyeY = pose.eyeY;
+      shakePose.eyeZ = pose.eyeZ;
+      shakePose.yaw = pose.yaw;
+      shake.apply(shakePose);
+      camera.position.set(shakePose.eyeX, shakePose.eyeY, shakePose.eyeZ);
       camera.lookAt(pose.pivotX, pose.pivotY, pose.pivotZ);
+      camera.rotateY(shakePose.yaw - pose.yaw);
       sky.mesh.position.set(camera.position.x, 0, camera.position.z);
 
       for (let i = 0; i < meshes.length; i += 1) {
@@ -744,6 +885,7 @@ function assemble(
       world.dispose();
       numberMesh.dispose();
       effectMesh.dispose();
+      shadowMesh.dispose();
       lootMeshes.dispose();
       lootItemMeshes.dispose();
       library.dispose();

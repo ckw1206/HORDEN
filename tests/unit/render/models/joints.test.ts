@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   JOINT_NAMES,
   LANE_MODELS,
+  RECOIL_S,
   assertModel,
   buildModelGeometry,
   createAnimator,
@@ -360,7 +361,7 @@ describe("R-27.3: the animator publishes the pose of a row", () => {
     expect(q.p[1]).toBe(0);
   });
 
-  it("R-27.3: a hit sets the hit fraction and it decays to zero", () => {
+  it("R-27.3, R-28.5: a hit sets the hit fraction and it decays to zero over RECOIL_S", () => {
     const a = createAnimator([profile]);
     const r = row();
     a.begin(1 / 60);
@@ -368,7 +369,7 @@ describe("R-27.3: the animator publishes the pose of a row", () => {
     a.flash(9);
     a.apply(r.m, 0, r.c, 0, 0, 9, 0, 0, 0, 0, r.p, 0);
     expect(r.p[2]).toBeGreaterThan(0.9);
-    for (let f = 0; f < 12; f += 1) {
+    for (let f = 0; f < Math.ceil(RECOIL_S * 60) + 1; f += 1) {
       a.begin(1 / 60);
       a.apply(r.m, 0, r.c, 0, 0, 9, 0, 0, 0, 0, r.p, 0);
     }

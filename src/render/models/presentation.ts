@@ -44,3 +44,15 @@ export const PRES_HIT_PUNCH_FRAC = 0.15;
 
 /** `PRES_WADDLE_MAX_DEG`: the most a walking model rolls side to side, degrees. */
 export const PRES_WADDLE_MAX_DEG = 6;
+
+/** `R-28.5` `RECOIL_S`: how long a hit's recoil and squash last, seconds. */
+export const RECOIL_S = 0.22;
+
+/** `R-28.6` `YAW_SMOOTH_S`: the time constant of an enemy's turn spring, seconds. */
+export const YAW_SMOOTH_S = 0.08;
+
+/** `R-28.6` `YAW_RATE_MAX_DEG_S`: the fastest an enemy turns, degrees per second. */
+export const YAW_RATE_MAX_DEG_S = 630;
+
+/** `R-28.6` `YAW_DEADZONE_DEG`: a heading change smaller than this does not retarget the turn, degrees. */
+export const YAW_DEADZONE_DEG = 3;

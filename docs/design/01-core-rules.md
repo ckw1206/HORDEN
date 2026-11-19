@@ -1893,7 +1893,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 
 **R-27.2 — Joint names.** The only joint names are `head`, `arm_l`, `arm_r`, `leg_l`, `leg_r` and `tail`. The hierarchy is two levels: the root is the feet-centre pivot, the implicit `torso` is its only child and carries every part that names no joint, and each joint is a child of the torso. The torso's own motion is the instance transform of `09` §10.10 (bob, squash, lean, waddle), which every joint inherits. A skeleton in a glTF model uses the same names for its bones (`23` §8).
 
-**R-27.3 — Swing.** A joint turns about one axis through its pivot by `walk × walkAmp × sin(walkPhase) + idleAmp × sin(idlePhase) + hit × hitAmp`, each amplitude `MODEL_<JOINT>_<CHANNEL>_DEG × the recipe's joint multiplier`. `walk` is the faded-in walk amount of `09` §10.10 and `walkPhase` its walk phase (so feet do not skate); `idlePhase` is the idle bob's phase; `hit` is the hit-flash fraction left (`PRES_HIT_FLASH_S`). Axes: `head` and the arms and legs turn about `X` (a positive angle turns `+Y` toward `+Z`, the right-hand rotation), `tail` about `Y`. The walk sign alternates so that `leg_l` and `arm_r` swing together, opposite `leg_r` and `arm_l`; on a hit the head turns back (`+Y` away from `+Z`) and the arms fling back. The amplitude table:
+**R-27.3 — Swing.** A joint turns about one axis through its pivot by `walk × walkAmp × sin(walkPhase) + idleAmp × sin(idlePhase) + hit × hitAmp`, each amplitude `MODEL_<JOINT>_<CHANNEL>_DEG × the recipe's joint multiplier`. `walk` is the faded-in walk amount of `09` §10.10 and `walkPhase` its walk phase (so feet do not skate); `idlePhase` is the idle bob's phase; `hit` is the eased recoil fraction left (R-28.5). Axes: `head` and the arms and legs turn about `X` (a positive angle turns `+Y` toward `+Z`, the right-hand rotation), `tail` about `Y`. The walk sign alternates so that `leg_l` and `arm_r` swing together, opposite `leg_r` and `arm_l`; on a hit the head turns back (`+Y` away from `+Z`) and the arms fling back. The amplitude table:
 
 | Joint | Walk (deg) | Idle (deg) | Hit (deg) |
 |---|---|---|---|
@@ -1943,6 +1943,69 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `PROP_WALL_CLEAR_M` | 4.5 | m | R-27.8 (gap between a blocking prop and any region's arena wall) |
 | `PROP_PROP_CLEAR_M` | 4.5 | m | R-27.8 (gap between two blocking props) |
 | `PROP_POINT_CLEAR_M` | 4.0 | m | R-27.8 (gap between a blocking prop and a player start, spawn anchor or portal anchor) |
+
+## 28. Grounding and impact
+
+**Status: built.** Presentation only (`09` §15): nothing here reads sim state beyond the published snapshot and events, draws from a sim stream, or changes the hash. Every effect is pooled and capped, and every per-frame path allocates nothing (`AGENTS.md` §4). The `reduceMotion` setting (R-14.11) turns shake and hit pause off; the rest is a picture of state and stays on.
+
+**R-28.1 — Blob shadows.** Every drawn player and enemy row (a boss included) has one soft dark disc on the ground under it, all of them in one instanced draw call with depth writes off. The disc sits `SHADOW_LIFT_M` above the row's ground height, so it neither fights the ground nor the decals (`09` §8.2), and its radius is the model's footprint radius (the mean of its parts' widest reach along X and along Z) × `SHADOW_RADIUS_FRAC`, clamped to `[SHADOW_RADIUS_MIN_M, SHADOW_RADIUS_MAX_M]`, × the row's drawn horizontal scale (so a spawn pop, a hit squash and Puffed Up, R-1.18, scale it). Its opacity is `SHADOW_OPACITY` at the ground and falls linearly to 0 at `SHADOW_FADE_HEIGHT_M` above it, while its radius shrinks by up to `SHADOW_HEIGHT_SHRINK`. An enemy's ground height is its row's; the player's is the height of its last grounded tick (`RenderSnapshot.player.grounded`), so a jump leaves the shadow behind on the ground. At most `SHADOW_INSTANCES_MAX` discs are drawn; a row past it has none.
+
+**R-28.2 — Death ghost.** An `EntityDied` of a drawn non-boss enemy starts a ghost at the row's last drawn position, heading and lane: the enemy's own model, drawn in its lane's pool, that widens to `DEATH_GHOST_WIDEN` × its width while it flattens and then shrinks to nothing over `DEATH_GHOST_S`, flashing white at the start. The ghosts are a fixed pool of `DEATH_GHOST_POOL_MAX`; a death past the cap drops the oldest ghost. A released ghost is fully reset. A ghost is a picture only: it is not an entity, not targetable and not in the snapshot, and it never extends the entity's life (`09` §6.6). A boss keeps the dying model its own actor already draws (`23` §8).
+
+**R-28.3 — Death puff.** Each death also plays a puff of the `death_puff` effect shape (smoke and debris sprites from the Kenney atlas, `22`) at the position, `DEATH_PUFF_S` long, tinted by the `earth` token. It is a system effect of the skill-effect pool (R-25.7) and obeys its caps.
+
+**R-28.4 — Shake cues.** The render sink turns these events into shake impulses (R-4.5); each cue is rate-limited by its own cooldown so a crowd cannot flush the larger impulses out of the ring:
+
+| Cue | Source | Impulse | Cooldown |
+|---|---|---|---|
+| Player hurt | `DamageDealt` on the player | `SHAKE_HURT_MIN` rising to `SHAKE_HURT_MAX` as the damage rises to `SHAKE_HURT_FULL_AMOUNT` | `SHAKE_HURT_COOLDOWN_S` |
+| Heavy hit | `KnockbackApplied` on the player (a boss slam, a charge) | `SHAKE_HEAVY` | `SHAKE_HEAVY_COOLDOWN_S` |
+| Crit | `DamageDealt` by the player with `wasCrit` | `SHAKE_CRIT` | `SHAKE_CRIT_COOLDOWN_S` |
+| Ultimate | `UltimateUsed` | `SHAKE_ULTIMATE` | none |
+| Boss defeated | `BossDefeated` | `SHAKE_BOSS_DEFEAT` | none |
+
+The player's own hits on enemies shake only when critical. Shake is off under `reduceMotion` (R-4.5) and under the `screenShake` setting.
+
+**R-28.5 — Hit recoil.** A hit starts a recoil timer of `RECOIL_S` on the row's entity, separate from the flash timer of `PRES_HIT_FLASH_S` (`09` §10.10). The recoil fraction `f` (1 at the hit, 0 at `RECOIL_S`) is eased by `f² × (3 − 2f)`; the eased value is the `hit` channel of R-27.3, and the model squashes by `PRES_HIT_PUNCH_FRAC × the eased value` (`Y × (1 − p)`, `XZ × (1 + p/2)`). The flash colour stays on its own, shorter timer.
+
+**R-28.6 — Enemy turning.** A non-boss enemy's drawn yaw follows its movement heading through a critically damped spring of time constant `YAW_SMOOTH_S`, its turn rate capped at `YAW_RATE_MAX_DEG_S`. A heading that moves less than `YAW_DEADZONE_DEG` from the one held does not retarget, so a nearly straight walk does not jitter. A row seen for the first time faces its heading at once. A frame with no time step (the first frame) snaps to the held heading.
+
+**R-28.7 — Walk phase.** An enemy's walk phase starts at `2π × hash01(slot + ANIM_SLOTS)`, not 0, so a wave spawned together does not march in step. It is drawn from the slot hash, never from a random stream.
+
+**R-28.8 — Hit pause.** The picture holds still for `HIT_PAUSE_CRIT_KILL_S` when a player critical hit kills an enemy, `HIT_PAUSE_BOSS_HIT_S` on a critical hit on a boss, and `HIT_PAUSE_BOSS_DEFEAT_S` when a boss is defeated. While paused the renderer draws the last frame's instances again, with the animation clock, the interpolation, the effects and the damage numbers held; the camera shake still runs. The sim is never paused and no tick is skipped: the picture catches up when the pause ends. A pause cannot start within `HIT_PAUSE_COOLDOWN_S` of the last one starting, and a longer pending pause replaces a shorter one. Hit pause is off under `reduceMotion`.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `SHADOW_LIFT_M` | 0.03 | m | R-28.1 |
+| `SHADOW_RADIUS_FRAC` | 1.3 | × footprint radius | R-28.1 |
+| `SHADOW_RADIUS_MIN_M` | 0.25 | m | R-28.1 |
+| `SHADOW_RADIUS_MAX_M` | 4.0 | m | R-28.1 |
+| `SHADOW_OPACITY` | 0.45 | opacity | R-28.1 |
+| `SHADOW_FADE_HEIGHT_M` | 2.4 | m | R-28.1 (above the player's 1.8 m jump) |
+| `SHADOW_HEIGHT_SHRINK` | 0.35 | fraction | R-28.1 |
+| `SHADOW_INSTANCES_MAX` | 321 | discs | R-28.1 (`POOL_ENEMY_CAPACITY` plus the player's one row) |
+| `DEATH_GHOST_POOL_MAX` | 48 | ghosts | R-28.2 |
+| `DEATH_GHOST_S` | 0.3 | s | R-28.2 |
+| `DEATH_GHOST_WIDEN` | 1.25 | × width | R-28.2 |
+| `DEATH_PUFF_S` | 0.38 | s | R-28.3 (within `VFX_IMPACT_MAX_S`) |
+| `SHAKE_HURT_MIN` | 0.06 | impulse | R-28.4 |
+| `SHAKE_HURT_MAX` | 0.22 | impulse | R-28.4 |
+| `SHAKE_HURT_FULL_AMOUNT` | 40 | damage | R-28.4 |
+| `SHAKE_HURT_COOLDOWN_S` | 0.1 | s | R-28.4 |
+| `SHAKE_HEAVY` | 0.2 | impulse | R-28.4 |
+| `SHAKE_HEAVY_COOLDOWN_S` | 0.25 | s | R-28.4 |
+| `SHAKE_CRIT` | 0.04 | impulse | R-28.4 |
+| `SHAKE_CRIT_COOLDOWN_S` | 0.15 | s | R-28.4 |
+| `SHAKE_ULTIMATE` | 0.3 | impulse | R-28.4 |
+| `SHAKE_BOSS_DEFEAT` | 0.35 | impulse | R-28.4 |
+| `RECOIL_S` | 0.22 | s | R-28.5 |
+| `YAW_SMOOTH_S` | 0.08 | s | R-28.6 |
+| `YAW_RATE_MAX_DEG_S` | 630 | deg/s | R-28.6 |
+| `YAW_DEADZONE_DEG` | 3 | deg | R-28.6 |
+| `HIT_PAUSE_CRIT_KILL_S` | 0.06 | s | R-28.8 |
+| `HIT_PAUSE_BOSS_HIT_S` | 0.04 | s | R-28.8 |
+| `HIT_PAUSE_BOSS_DEFEAT_S` | 0.08 | s | R-28.8 |
+| `HIT_PAUSE_COOLDOWN_S` | 0.4 | s | R-28.8 |
 
 ## Deferred (needs a decision)
 

@@ -8,6 +8,8 @@ export const VFX_CAST_MAX_S = 0.25;
 export const VFX_IMPACT_MAX_S = 0.4;
 /** `R-25.7` `VFX_LINGER_MAX_S`: the longest authored linger phase, seconds. */
 export const VFX_LINGER_MAX_S = 0.6;
+/** `R-28.3` `DEATH_PUFF_S`: the death puff's length, seconds (within `VFX_IMPACT_MAX_S`). */
+export const DEATH_PUFF_S = 0.38;
 /** `R-25.7` `VFX_INSTANCES_PER_SET_MAX`: live instances of one set. */
 export const VFX_INSTANCES_PER_SET_MAX = 16;
 /** `R-25.7` `VFX_SKILL_LIVE_MAX`: live skill-effect instances in all. */

@@ -9,6 +9,7 @@ import {
   PRES_SPAWN_POP_S,
   PRES_WADDLE_MAX_DEG,
   PRES_WALK_SQUASH_FRAC,
+  RECOIL_S,
   createAnimator,
   hash01,
   type AnimProfile,
@@ -388,25 +389,65 @@ describe("allocation — 09 §4.4, AGENTS.md §4", () => {
 const axisScale = (m: Float32Array, col: number): number =>
   Math.hypot(m[col * 4]!, m[col * 4 + 1]!, m[col * 4 + 2]!);
 
-describe("hit punch — 09 §10.10", () => {
-  it("squashes a hit model by PRES_HIT_PUNCH_FRAC and springs back when the flash ends", () => {
+describe("hit recoil — R-28.5", () => {
+  /** A rig past its spawn pop, drawn twice so the scale is settled. */
+  const settled = (): { a: ReturnType<typeof createAnimator>; r: Rig } => {
     const a = createAnimator([STILL]);
     const r = rig();
     a.begin(PRES_SPAWN_POP_S * 2); // past the spawn pop
     draw(a, r, 0, 9, 0, 0);
     a.begin(PRES_SPAWN_POP_S * 2);
     draw(a, r, 0, 9, 0, 0);
+    return { a, r };
+  };
+
+  it("R-28.5: a hit squashes by PRES_HIT_PUNCH_FRAC, eased back over RECOIL_S", () => {
+    const { a, r } = settled();
     expect(axisScale(r.m, 1)).toBeCloseTo(1, 6);
     a.flash(9);
     draw(a, r, 0, 9, 0, 0);
     expect(axisScale(r.m, 1)).toBeCloseTo(1 - PRES_HIT_PUNCH_FRAC, 6);
     expect(axisScale(r.m, 0)).toBeCloseTo(1 + PRES_HIT_PUNCH_FRAC / 2, 6);
-    a.begin(PRES_HIT_FLASH_S / 2);
+    // Halfway through the window the smoothstep is at one half.
+    a.begin(RECOIL_S / 2);
     draw(a, r, 0, 9, 0, 0);
     expect(axisScale(r.m, 1)).toBeCloseTo(1 - PRES_HIT_PUNCH_FRAC / 2, 6);
-    a.begin(PRES_HIT_FLASH_S);
+    a.begin(RECOIL_S / 2);
     draw(a, r, 0, 9, 0, 0);
     expect(axisScale(r.m, 1)).toBeCloseTo(1, 6);
+  });
+
+  it("R-28.5: the recoil runs on its own timer, outlasting the colour flash", () => {
+    const { a, r } = settled();
+    a.flash(9);
+    r.c.set([1, 1, 1]);
+    draw(a, r, 0, 9, 0, 0);
+    expect(r.c[0]!).toBeGreaterThan(1);
+    // Past the flash window, well inside the recoil window.
+    a.begin(PRES_HIT_FLASH_S * 1.5);
+    r.c.set([1, 1, 1]);
+    draw(a, r, 0, 9, 0, 0);
+    expect(r.c[0]!).toBe(1);
+    expect(axisScale(r.m, 1)).toBeLessThan(1 - 0.25 * PRES_HIT_PUNCH_FRAC);
+    expect(RECOIL_S).toBeGreaterThan(PRES_HIT_FLASH_S);
+  });
+});
+
+describe("walk phase seed — R-28.7", () => {
+  it("R-28.7: entities first drawn together start their walk at different phases", () => {
+    const WALK: AnimProfile = { ...WALKER, squash: 1, lean: 0, bobHz: 0 };
+    const a = createAnimator([WALK]);
+    const phases = new Set<number>();
+    for (let handle = 1; handle <= 8; handle += 1) {
+      const r = rig();
+      const poses = new Float32Array(4);
+      a.begin(FRAME);
+      // Standing still: the phase stays at its seed.
+      a.apply(r.m, 0, r.c, 0, 0, handle, 0, 0, 0, 0, poses, 0);
+      phases.add(poses[0]!);
+    }
+    expect(phases.size).toBe(8);
+    for (const p of phases) expect(p).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -447,11 +488,11 @@ describe("walk waddle — 09 §10.10", () => {
     for (let i = 0; i < 60; i += 1) {
       standing.begin(FRAME);
       draw(standing, r, 0, 4, 1, 1);
-      expect(r.m[1]!).toBe(0);
+      expect(Math.abs(r.m[1]!)).toBe(0);
     }
     const none = createAnimator([{ ...WADDLER, waddle: 0 }]);
     const w = rig();
     walk(none, w, 0, 4, 3, 120);
-    expect(w.m[1]!).toBe(0);
+    expect(Math.abs(w.m[1]!)).toBe(0);
   });
 });

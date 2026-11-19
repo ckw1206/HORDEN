@@ -34,7 +34,12 @@ import {
 import type { RunResult, Sim } from "@/sim";
 import { createSimLoop, type SimLoop } from "@/services/clock";
 import type { CreateInputService, InputService } from "@/services/input";
-import { CAMERA_CONFIG, type CreateRunRenderer, type RunRenderer } from "@/render/scene";
+import {
+  CAMERA_CONFIG,
+  type CreateRunRenderer,
+  type ImpactKind,
+  type RunRenderer,
+} from "@/render/scene";
 import { playerHandleOf } from "@/sim/player";
 import type { EntityHandle } from "@/core/ids";
 import { createRunTally, type RunUiStore } from "@/ui";
@@ -43,6 +48,7 @@ import {
   type CastRecord,
   type HitFlashRecord,
   type HitFlashSink,
+  type ImpactRecord,
   type WispRecord,
 } from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
@@ -61,6 +67,8 @@ export interface RunDriverDeps {
    * copy is frozen at run start (`R-4.6`, `R-14.11`).
    */
   readonly reduceMotion: () => boolean;
+  /** Whether the `screenShake` setting is on, read live like `reduceMotion` (`R-28.4`); on when absent. */
+  readonly screenShake?: () => boolean;
   /** A new u32 run seed, from the session RNG (R-1.2). */
   readonly newSeed: () => number;
   /**
@@ -122,6 +130,7 @@ interface ActiveRun {
   readonly flashTarget: (handle: number, info: HitFlashRecord) => void;
   readonly castSkill: (info: CastRecord) => void;
   readonly bankEssence: (info: WispRecord) => void;
+  readonly impact: (info: ImpactRecord) => void;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -229,7 +238,10 @@ export function createRunDriver(
     run.hits.drain(run.flashTarget);
     run.hits.drainCasts(run.castSkill);
     run.hits.drainWisps(run.bankEssence);
+    // After the hits, so a critical hit that killed a unit is known when its death arrives.
+    run.hits.drainImpacts(run.impact);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
+    run.renderer.setScreenShake?.(deps.screenShake?.() ?? true);
     // A clamped delta means the gap the springs would have eased across is gone; snap the
     // rig instead (`09` §5.2).
     if (drawDt < deltaSeconds) run.renderer.resetView?.();
@@ -285,6 +297,7 @@ export function createRunDriver(
       abilityId: null as string | null,
       sourceHandle: -1,
     };
+    const impactInfo = { cause: 0 as ImpactKind, handle: 0, self: false };
     const loop = createSimLoop({
       step: (dtTicks, latched) => stepSimulation(sim, dtTicks, latched),
       session: {
@@ -318,6 +331,13 @@ export function createRunDriver(
       },
       castSkill: (info) => renderer.skillCast?.(info),
       bankEssence: (info) => renderer.essenceBanked?.(info),
+      // One record per run, like `flashInfo`: the drain runs on the render path.
+      impact: (info) => {
+        impactInfo.cause = info.cause as ImpactKind;
+        impactInfo.handle = info.handle;
+        impactInfo.self = info.handle === playerHandle;
+        renderer.impact?.(impactInfo);
+      },
       frameToken: null,
       lastFrameMs: null,
       disposed: false,

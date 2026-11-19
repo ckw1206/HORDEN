@@ -45,6 +45,11 @@ export interface VisualSpec {
   readonly capacity: number;
   /** Top of the model above its pivot, metres. */
   readonly heightM: number;
+  /**
+   * Radius of the model's ground footprint, metres: the mean of its parts' widest reach along
+   * X and along Z (rotations ignored), the size a blob shadow is drawn from (`R-28.1`).
+   */
+  readonly footprintM: number;
   /** Lift above the entity's ground position, metres (`0` for a feet-pivot model). */
   readonly liftM: number;
   /** Whether the lane declares a coarse level and so owns a far instance pool (`13` §7.5). */
@@ -64,6 +69,17 @@ const CLASS_CAPACITY: Readonly<Record<LaneClass, number>> = {
   loot: LOOT_INSTANCE_CAPACITY, // R-23.12 LOOT_PICKUP_LIVE_MAX + R-23.19 GOLD_PICKUP_LIVE_MAX
 };
 
+/** The footprint radius of a recipe (`R-28.1`): the mean of its widest reach along X and along Z. */
+export function footprintRadiusM(recipe: Pick<ModelRecipe, "parts">): number {
+  let reachX = 0;
+  let reachZ = 0;
+  for (const part of recipe.parts) {
+    reachX = Math.max(reachX, Math.abs(part.offset[0]) + part.size[0] / 2);
+    reachZ = Math.max(reachZ, Math.abs(part.offset[2]) + part.size[2] / 2);
+  }
+  return (reachX + reachZ) / 2;
+}
+
 /** The registry, indexed by `meshKind` lane value. */
 export const VISUALS: readonly VisualSpec[] = LANE_MODELS.map((lane) => ({
   meshKind: lane.meshKind,
@@ -73,6 +89,7 @@ export const VISUALS: readonly VisualSpec[] = LANE_MODELS.map((lane) => ({
   recipe: lane.recipe,
   capacity: CLASS_CAPACITY[lane.cls],
   heightM: lane.heightM,
+  footprintM: footprintRadiusM(lane.recipe),
   liftM: lane.liftM,
   hasLod: lane.hasLod,
   bodyTriangles: lane.bodyTriangles,

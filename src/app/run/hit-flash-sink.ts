@@ -14,6 +14,7 @@
 import type { EventKind, GameEvent } from "@/core/events";
 import { isDamageDealt, isDamageEvaded } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
+import { IMPACT_KIND } from "@/render/scene";
 
 /** Hits one frame can queue; later hits in the same frame are not flashed. */
 export const HIT_FLASH_QUEUE_CAPACITY = 1024;
@@ -54,6 +55,14 @@ export interface CastRecord {
   targetHandle: number;
 }
 
+/** What one queued impact event carries to the renderer (`R-28`): its cause and the handle it is about. One reused record. */
+export interface ImpactRecord {
+  /** An `IMPACT_KIND` value. */
+  cause: number;
+  /** The dead unit, the knocked-back target, the defeated boss or the ultimate's caster. */
+  handle: number;
+}
+
 /** An event sink that queues `DamageDealt` and `DamageEvaded` hits until drained. */
 export interface HitFlashSink extends EventSink {
   /** Pass every queued target and its hit record to `flash`, then empty the queue. */
@@ -62,6 +71,8 @@ export interface HitFlashSink extends EventSink {
   drainWisps(wisp: (info: WispRecord) => void): void;
   /** Pass every queued `AbilityFired` to `cast`, then empty that queue. */
   drainCasts(cast: (info: CastRecord) => void): void;
+  /** Pass every queued death, knockback, boss defeat and ultimate to `impact`, then empty that queue. */
+  drainImpacts(impact: (info: ImpactRecord) => void): void;
 }
 
 /**
@@ -81,6 +92,22 @@ function isPositionedEssence(event: GameEvent): boolean {
 /** Structural guard for `AbilityFired` (the only event with an `origin`); `core/events` owns the kinds. */
 function isAbilityFired(event: GameEvent): event is GameEvent<"AbilityFired"> {
   return "origin" in event && "ownerHandle" in event && "slotIndex" in event;
+}
+
+/**
+ * Structural guards for the four impact events of `R-28`, like the guards above (NS-1: no
+ * comparison on `.kind`). `EntityDied` is the one event with `handle` and `sourceHandle`;
+ * `BossDefeated` the one with `handle` and `tier`; `KnockbackApplied` the one with `impulse`;
+ * `UltimateUsed` carries `ownerHandle` and `abilityId` but, unlike `AbilityFired`, no `origin`.
+ */
+function impactOf(event: GameEvent): number {
+  if ("handle" in event && "sourceHandle" in event) return IMPACT_KIND.DIED;
+  if ("handle" in event && "tier" in event) return IMPACT_KIND.BOSS_DEFEATED;
+  if ("impulse" in event) return IMPACT_KIND.KNOCKBACK;
+  if ("ownerHandle" in event && "abilityId" in event && !("origin" in event)) {
+    return IMPACT_KIND.ULTIMATE;
+  }
+  return -1;
 }
 
 /** Build a sink with a fixed-capacity queue. */
@@ -107,6 +134,10 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const castPos = new Float64Array(capacity * 3);
   const castTarget = new Float64Array(capacity);
   const castRecord: CastRecord = { skillId: "", x: 0, y: 0, z: 0, targetHandle: 0 };
+  const impactKinds = new Uint8Array(capacity);
+  const impactHandles = new Float64Array(capacity);
+  const impactRecord: ImpactRecord = { cause: 0, handle: 0 };
+  let impacts = 0;
   const wispAmount = new Float64Array(capacity);
   const wispX = new Float64Array(capacity);
   const wispZ = new Float64Array(capacity);
@@ -134,6 +165,19 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         castPos[casts * 3 + 2] = event.origin.z;
         castTarget[casts] = event.targetHandle;
         casts += 1;
+        return;
+      }
+      const impact = impactOf(event);
+      if (impact >= 0) {
+        if (impacts >= capacity) return;
+        const e = event as unknown as {
+          handle?: number;
+          targetHandle?: number;
+          ownerHandle?: number;
+        };
+        impactKinds[impacts] = impact;
+        impactHandles[impacts] = e.handle ?? e.targetHandle ?? e.ownerHandle ?? -1;
+        impacts += 1;
         return;
       }
       if (count >= capacity) return;
@@ -179,6 +223,14 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         wisp(wispRecord);
       }
       wisps = 0;
+    },
+    drainImpacts(impact: (info: ImpactRecord) => void): void {
+      for (let i = 0; i < impacts; i += 1) {
+        impactRecord.cause = impactKinds[i]!;
+        impactRecord.handle = impactHandles[i]!;
+        impact(impactRecord);
+      }
+      impacts = 0;
     },
     drainCasts(cast: (info: CastRecord) => void): void {
       for (let i = 0; i < casts; i += 1) {

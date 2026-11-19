@@ -5,6 +5,7 @@
  */
 
 import {
+  DEATH_PUFF_S,
   PHASE_CAST,
   PHASE_IMPACT,
   PHASE_LINGER,
@@ -21,6 +22,8 @@ import { VFX_SETS, vfxSetIndex } from "./sets";
 const SET_SHAPE = VFX_SETS.map((d) => shapeIndex(d.shape));
 const SET_COLOUR = VFX_SETS.map((d) => VFX_COLOUR_TOKENS.indexOf(d.colour));
 const CRIT_SHAPE = shapeIndex("crit_burst");
+const DEATH_PUFF_SHAPE = shapeIndex("death_puff");
+const DEATH_PUFF_COLOUR = VFX_COLOUR_TOKENS.indexOf("earth");
 /** The set slot system effects count against: one past the last skill set. */
 export const SYSTEM_SET = VFX_SETS.length;
 
@@ -163,6 +166,26 @@ export function playCritBurst(
     VFX_COLOUR_TOKENS.indexOf(colour),
     PHASE_IMPACT,
     CRIT_BURST_S,
+    x,
+    y,
+    z,
+    0,
+    0,
+    0,
+    1,
+    -1,
+    false,
+  );
+}
+
+/** R-28.3: the puff of a killed enemy at `(x, y, z)`, `DEATH_PUFF_S` long. */
+export function playDeathPuff(pool: EffectPool, x: number, y: number, z: number): boolean {
+  return pool.spawn(
+    SYSTEM_SET,
+    DEATH_PUFF_SHAPE,
+    DEATH_PUFF_COLOUR,
+    PHASE_IMPACT,
+    DEATH_PUFF_S,
     x,
     y,
     z,

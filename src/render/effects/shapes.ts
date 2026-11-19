@@ -640,6 +640,41 @@ const CRIT_LAYERS: readonly Layer[] = [
   }),
 ];
 
+/** `R-28.3`: the puff a killed enemy leaves: a few smoke puffs and flung debris. */
+const DEATH_PUFF_LAYERS: readonly Layer[] = [
+  L({
+    prim: "sprite",
+    sprite: SPR.smoke,
+    parts: 4,
+    spread: FULL,
+    r0: 0.1,
+    r1: 0.7,
+    y0: 0.4,
+    rise: 0.7,
+    size0: 0.9,
+    size1: 1.7,
+    tint: "smoke",
+    alpha: 0.85,
+    fadePow: 1,
+  }),
+  L({
+    prim: "sprite",
+    sprite: SPR.debris,
+    parts: 6,
+    angle0: 0.4,
+    spread: FULL,
+    r0: 0.15,
+    r1: 1.1,
+    y0: 0.5,
+    rise: 0.6,
+    gravity: 9,
+    size0: 0.4,
+    size1: 0.25,
+    alpha: 1,
+    fadePow: 0.6,
+  }),
+];
+
 export const VFX_SHAPES = {
   // --- Archer ---
   needle: s({
@@ -1864,6 +1899,8 @@ export const VFX_SHAPES = {
   }),
   // --- Crit ---
   crit_burst: s({ body: CRIT_LAYERS, hit: CRIT_LAYERS }),
+  // --- Death ---
+  death_puff: s({ body: DEATH_PUFF_LAYERS, hit: DEATH_PUFF_LAYERS }),
 } as const satisfies Record<string, ShapeDef>;
 
 export type VfxShapeKey = keyof typeof VFX_SHAPES;

@@ -28,7 +28,19 @@
  * lane's published yaw column is drawn as-is. This is view math; it never feeds back into
  * core state.
  *
+ * An enemy's drawn yaw then follows that heading through a critically damped spring with a
+ * rate cap and a dead-zone (`R-28.6`), once per frame per slot, so a mesh turns instead of
+ * snapping. A frame with no time step snaps to the heading.
+ *
+ * ## Shadows
+ *
+ * Every drawn player and enemy row also writes one disc into the bridge's shadow pool (`R-28.1`):
+ * at the row's ground height, sized from its model's footprint and its drawn width, faded and
+ * shrunk by its height above the ground. The renderer draws the pool as one instanced mesh.
+ *
  * ## Animation
+ *
+ * (The animator's work follows.)
  *
  * With an {@link Animator} the bridge hands it each drawn row's interpolated pose, and the
  * animator writes the instance matrix (idle bob, walk squash, lean, spawn pop) and scales
@@ -42,7 +54,14 @@
 
 import type { RenderSnapshot } from "@/core/contracts";
 import { XP_ORB_COLORS, XP_ORB_SCALE, xpOrbTier } from "@/render/feedback";
-import { PALETTE_LINEAR, srgbToLinear, type Animator } from "@/render/models";
+import {
+  PALETTE_LINEAR,
+  YAW_DEADZONE_DEG,
+  YAW_RATE_MAX_DEG_S,
+  YAW_SMOOTH_S,
+  srgbToLinear,
+  type Animator,
+} from "@/render/models";
 import {
   COLOR_FLOATS,
   MATRIX_FLOATS,
@@ -61,6 +80,14 @@ import {
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
   RENDER_DISTANCE_M,
+  SHADOW_FADE_HEIGHT_M,
+  SHADOW_HEIGHT_SHRINK,
+  SHADOW_INSTANCES_MAX,
+  SHADOW_LIFT_M,
+  SHADOW_OPACITY,
+  SHADOW_RADIUS_FRAC,
+  SHADOW_RADIUS_MAX_M,
+  SHADOW_RADIUS_MIN_M,
   TWO_PI,
   lodDistanceM,
 } from "./scene-config";
@@ -171,14 +198,21 @@ export interface SnapshotBridge {
   readonly itemPools: readonly InstancePool[];
   /** `1` per item mesh index once the renderer has the mesh; `0` keeps the rarity silhouette. */
   readonly itemEnabled: Uint8Array;
+  /**
+   * The blob shadow discs of the last update (`R-28.1`): each slot's matrix places and sizes a
+   * unit disc on the ground and the red channel of its colour is the disc's opacity.
+   */
+  readonly shadows: InstancePool;
   /** The player's pose from the last update. */
   readonly player: Readonly<PlayerPose>;
   readonly stats: Readonly<BridgeStats>;
   /**
    * Rebuild every pool from `snapshot`, interpolating with `snapshot.alpha`. Rows farther
    * than `cullDistanceM` from the player are skipped; the player is never culled.
+   * `dtSeconds` is the frame time the enemy turn spring advances by (`R-28.6`); without one
+   * the yaw snaps to the heading.
    */
-  update(snapshot: Readonly<RenderSnapshot>, cullDistanceM?: number): void;
+  update(snapshot: Readonly<RenderSnapshot>, cullDistanceM?: number, dtSeconds?: number): void;
   /** Forget the previous ticks (a new run). */
   reset(): void;
 }
@@ -305,6 +339,28 @@ export function createSnapshotBridge(
   const headingPrev = new Float64Array(MAX_SNAPSHOT_ROWS);
   const headingTick = new Int32Array(MAX_SNAPSHOT_ROWS).fill(-1);
 
+  // The turn spring of each enemy slot (`R-28.6`): the drawn yaw, its angular speed, the held
+  // goal heading and whether the slot has been drawn since it was claimed.
+  const yawCur = new Float64Array(MAX_SNAPSHOT_ROWS);
+  const yawVel = new Float64Array(MAX_SNAPSHOT_ROWS);
+  const yawGoal = new Float64Array(MAX_SNAPSHOT_ROWS);
+  const yawSeen = new Uint8Array(MAX_SNAPSHOT_ROWS);
+  const yawMaxRad = (YAW_RATE_MAX_DEG_S * Math.PI) / 180;
+  const yawDeadzoneRad = (YAW_DEADZONE_DEG * Math.PI) / 180;
+
+  const shadows = createInstancePool(SHADOW_INSTANCES_MAX);
+  // The player's ground height: its height on the last grounded tick, held through a jump.
+  const ground = new Float64Array(2);
+  const GROUND_Y = 0;
+  const GROUND_SET = 1;
+  const shadowRadiusOf = new Float32Array(VISUALS.length);
+  for (let i = 0; i < VISUALS.length; i += 1) {
+    shadowRadiusOf[i] = Math.min(
+      SHADOW_RADIUS_MAX_M,
+      Math.max(SHADOW_RADIUS_MIN_M, VISUALS[i]!.footprintM * SHADOW_RADIUS_FRAC),
+    );
+  }
+
   const player: PlayerPose = { lane: 0, x: 0, y: 0, z: 0, rotY: 0 };
   const stats: BridgeStats = {
     drawn: 0,
@@ -316,6 +372,88 @@ export function createSnapshotBridge(
     spawned: 0,
   };
 
+  /**
+   * Advance the turn spring of `slot` toward the heading `target` by `dt` seconds and return
+   * nothing: the drawn yaw is left in `yawCur[slot]` (`R-28.6`). A critically damped spring of
+   * time constant `YAW_SMOOTH_S`, its speed capped at `YAW_RATE_MAX_DEG_S`; a target within the
+   * dead-zone of the held goal does not move the goal. No time step, or a slot not yet seen,
+   * snaps.
+   */
+  function turn(slot: number, target: number, dt: number): void {
+    if (yawSeen[slot] === 0 || !(dt > 0)) {
+      yawSeen[slot] = 1;
+      yawCur[slot] = target;
+      yawGoal[slot] = target;
+      yawVel[slot] = 0;
+      return;
+    }
+    let gap = target - yawGoal[slot]!;
+    gap -= TWO_PI * Math.round(gap / TWO_PI);
+    if (gap > yawDeadzoneRad || gap < -yawDeadzoneRad) yawGoal[slot] = target;
+    const cur = yawCur[slot]!;
+    let toGoal = yawGoal[slot]! - cur;
+    toGoal -= TWO_PI * Math.round(toGoal / TWO_PI);
+    const goal = cur + toGoal;
+    // Critically damped spring (the closed form of a smooth-damp step).
+    const omega = 2 / YAW_SMOOTH_S;
+    const x = omega * dt;
+    const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const maxChange = yawMaxRad * YAW_SMOOTH_S;
+    let change = cur - goal;
+    change = change > maxChange ? maxChange : change < -maxChange ? -maxChange : change;
+    const aim = cur - change;
+    const temp = (yawVel[slot]! + omega * change) * dt;
+    yawVel[slot] = (yawVel[slot]! - omega * temp) * decay;
+    let out = aim + (change + temp) * decay;
+    if (goal - cur > 0 === out > goal) {
+      out = goal;
+      yawVel[slot] = 0;
+    }
+    yawCur[slot] = out - TWO_PI * Math.round(out / TWO_PI);
+  }
+
+  /**
+   * `R-28.1`: write the blob shadow of the row just drawn in `pool`'s slot `slot` for lane
+   * `visualIndex`, standing on `groundY`. Its width is the drawn width of the row (the length of
+   * the matrix's first column, so a pop, a squash and `R-1.18`'s scale carry over); its opacity
+   * and radius fall with the height above the ground.
+   */
+  function writeShadow(
+    pool: InstancePool,
+    slot: number,
+    visualIndex: number,
+    x: number,
+    y: number,
+    z: number,
+    groundY: number,
+  ): void {
+    const d = shadows.acquire();
+    if (d < 0) return;
+    const m = slot * MATRIX_FLOATS;
+    const a = pool.matrices[m]!;
+    const b = pool.matrices[m + 1]!;
+    const c = pool.matrices[m + 2]!;
+    const width = Math.sqrt(a * a + b * b + c * c);
+    const above = y - groundY;
+    const fade = above <= 0 ? 0 : above >= SHADOW_FADE_HEIGHT_M ? 1 : above / SHADOW_FADE_HEIGHT_M;
+    const r = shadowRadiusOf[visualIndex]! * width * (1 - SHADOW_HEIGHT_SHRINK * fade);
+    composeInstanceMatrix(
+      shadows.matrices,
+      d * MATRIX_FLOATS,
+      x,
+      groundY + SHADOW_LIFT_M,
+      z,
+      0,
+      r,
+      1,
+      r,
+    );
+    const k = d * COLOR_FLOATS;
+    shadows.colors[k] = SHADOW_OPACITY * (1 - fade);
+    shadows.colors[k + 1] = 0;
+    shadows.colors[k + 2] = 0;
+  }
+
   /** Write one drawn row into `pool` (a lane's near or far pool); returns whether a slot was free. */
   function emit(
     pool: InstancePool,
@@ -326,6 +464,7 @@ export function createSnapshotBridge(
     z: number,
     rotY: number,
     tint: number,
+    groundY: number,
   ): boolean {
     const slot = pool.acquire();
     if (slot < 0) return false;
@@ -360,6 +499,8 @@ export function createSnapshotBridge(
         1,
       );
     }
+    const cls = VISUALS[visualIndex]!.cls;
+    if (cls === "enemy" || cls === "player") writeShadow(pool, slot, visualIndex, x, y, z, groundY);
     return true;
   }
 
@@ -369,6 +510,7 @@ export function createSnapshotBridge(
     farPools,
     itemPools,
     itemEnabled,
+    shadows,
     player,
     stats,
 
@@ -382,9 +524,16 @@ export function createSnapshotBridge(
       headingHeld.fill(0);
       headingPrev.fill(0);
       headingTick.fill(-1);
+      yawSeen.fill(0);
+      ground[GROUND_SET] = 0;
+      shadows.releaseAll();
     },
 
-    update(snapshot: Readonly<RenderSnapshot>, cullDistanceM: number = RENDER_DISTANCE_M): void {
+    update(
+      snapshot: Readonly<RenderSnapshot>,
+      cullDistanceM: number = RENDER_DISTANCE_M,
+      dtSeconds: number = 0,
+    ): void {
       const lanes = snapshot.entities;
       const handles = snapshot.entityHandles;
       const orbValues = snapshot.orbValues;
@@ -401,6 +550,8 @@ export function createSnapshotBridge(
         headingHeld.fill(0);
         headingPrev.fill(0);
         headingTick.fill(-1);
+        yawSeen.fill(0);
+        ground[GROUND_SET] = 0;
       }
       if (!hasLast || snapshot.tick !== lastTick) {
         const recycled = prev;
@@ -419,6 +570,7 @@ export function createSnapshotBridge(
         farPools[v]?.releaseAll();
       }
       for (let k = 0; k < itemPools.length; k += 1) itemPools[k]!.releaseAll();
+      shadows.releaseAll();
       const lootItems = snapshot.lootItems;
       let nearEnemyRows = 0;
       stats.drawn = 0;
@@ -503,9 +655,11 @@ export function createSnapshotBridge(
               // published yaw until a movement delta exists.
               headingHeld[slot] = rotY;
               headingPrev[slot] = rotY;
+              yawSeen[slot] = 0;
             }
           }
-          rotY = angleLerp(headingPrev[slot]!, headingHeld[slot]!, alpha);
+          turn(slot, angleLerp(headingPrev[slot]!, headingHeld[slot]!, alpha), dtSeconds);
+          rotY = yawCur[slot]!;
         }
 
         const isPlayer = handle === playerHandle;
@@ -517,7 +671,12 @@ export function createSnapshotBridge(
           player.rotY = rotY;
           const lane = VISUALS[visualIndex]!.cls === "player" ? visualIndex : playerVisual;
           player.lane = lane;
-          if (emit(pools[lane]!, lane, handle, x, y, z, rotY, 0)) stats.drawn += 1;
+          if (snapshot.player.grounded || ground[GROUND_SET] === 0) {
+            ground[GROUND_Y] = y;
+            ground[GROUND_SET] = 1;
+          }
+          if (emit(pools[lane]!, lane, handle, x, y, z, rotY, 0, ground[GROUND_Y]!))
+            stats.drawn += 1;
           else stats.dropped += 1;
           continue;
         }
@@ -543,7 +702,7 @@ export function createSnapshotBridge(
             nearEnemyRows += 1;
           }
         }
-        if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!)) {
+        if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!, y)) {
           if (visualIndex === projectileVisual) {
             writeProjectileTint(pool.colors, (pool.live - 1) * COLOR_FLOATS, lanes[base + 6]!);
           }
@@ -559,7 +718,7 @@ export function createSnapshotBridge(
               const slot = pool.live - 1;
               const from = slot * MATRIX_FLOATS;
               const itemPool = itemPools[k]!;
-              if (emit(itemPool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!)) {
+              if (emit(itemPool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!, y)) {
                 pool.matrices.fill(0, from, from + 12);
               }
             }
@@ -577,7 +736,23 @@ export function createSnapshotBridge(
         player.z = sp.z;
         player.rotY = sp.rotY;
         player.lane = playerVisual;
-        if (emit(pools[playerVisual]!, playerVisual, playerHandle, sp.x, sp.y, sp.z, sp.rotY, 0))
+        if (sp.grounded || ground[GROUND_SET] === 0) {
+          ground[GROUND_Y] = sp.y;
+          ground[GROUND_SET] = 1;
+        }
+        if (
+          emit(
+            pools[playerVisual]!,
+            playerVisual,
+            playerHandle,
+            sp.x,
+            sp.y,
+            sp.z,
+            sp.rotY,
+            0,
+            ground[GROUND_Y]!,
+          )
+        )
           stats.drawn += 1;
         else stats.dropped += 1;
       }

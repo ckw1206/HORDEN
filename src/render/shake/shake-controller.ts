@@ -28,13 +28,28 @@
  * and nowhere in `sim` (`R-2.12`).
  */
 
-import {
-  SHAKE_DECAY_S,
-  SHAKE_IMPULSE_CAP,
-  SHAKE_MAX_AMPLITUDE_M,
-  SHAKE_MAX_YAW_RAD,
-  type CameraPose,
-} from "@/render/scene";
+/** `R-4.5` `SHAKE_MAX_AMPLITUDE_M`, metres: the most a shake may move the eye. */
+export const SHAKE_MAX_AMPLITUDE_M = 0.35;
+
+/** `R-4.5` `SHAKE_MAX_YAW_RAD`, radians: the most a shake may turn the view. */
+export const SHAKE_MAX_YAW_RAD = 0.0175;
+
+/** `R-4.5` `SHAKE_DECAY_S`, seconds: the exponential decay every live impulse runs on. */
+export const SHAKE_DECAY_S = 0.35;
+
+/** `R-4.5` `SHAKE_IMPULSE_CAP`: live impulses at once, the oldest dropped past the cap. */
+export const SHAKE_IMPULSE_CAP = 8;
+
+/**
+ * The part of the camera pose a shake moves: the eye and the yaw. `render/scene`'s
+ * `CameraPose` satisfies it; the structural type keeps this module below the scene.
+ */
+export interface ShakePose {
+  eyeX: number;
+  eyeY: number;
+  eyeZ: number;
+  yaw: number;
+}
 
 /** The trauma controller: one per run, stepped and applied by the render driver each frame. */
 export interface ShakeController {
@@ -59,7 +74,7 @@ export interface ShakeController {
    * own frame, so the offset rides the yaw the rig chose (`09` §5.6). Writes nothing when
    * nothing is live or the effect is disabled.
    */
-  apply(pose: CameraPose): void;
+  apply(pose: ShakePose): void;
   /** On or off for the whole effect: the `reduceMotion` setting, inverted (`R-14.11`). */
   setEnabled(enabled: boolean): void;
   /** Drop every live impulse (a new run, a phase change). */
@@ -149,7 +164,7 @@ export function createShakeController(): ShakeController {
       }
       count -= drop;
     },
-    apply(pose: CameraPose): void {
+    apply(pose: ShakePose): void {
       if (!enabled || count === 0) return;
       let x = 0;
       let y = 0;

@@ -7,7 +7,7 @@
  * no sim state, writes none, and draws no random number: a row's phase comes from a hash of
  * its entity slot.
  *
- * Per-entity state (the last drawn position, walk phase, smoothed speed, flash end, pop
+ * Per-entity state (the last drawn position, walk phase, smoothed speed, flash end, recoil end, pop
  * start) lives in typed arrays allocated once, indexed by the entity's slot index masked to
  * {@link ANIM_SLOTS}. {@link Animator.apply} allocates nothing.
  */
@@ -20,6 +20,7 @@ import {
   PRES_SPAWN_POP_S,
   PRES_WADDLE_MAX_DEG,
   PRES_WALK_SQUASH_FRAC,
+  RECOIL_S,
 } from "./presentation";
 import { hash01 } from "@/core/math";
 
@@ -85,7 +86,8 @@ export interface Animator {
   /** Start a frame of `dtSeconds` real time. */
   begin(dtSeconds: number): void;
   /**
-   * Flash the row of `handle` white for `PRES_HIT_FLASH_S` (`09` §7.3 owns the trigger).
+   * Flash the row of `handle` white for `PRES_HIT_FLASH_S` (`09` §7.3 owns the trigger) and start
+   * its recoil for `RECOIL_S` (`R-28.5`), a separate and longer timer.
    * `tier` says what kind of hit the cue is for; with no tier the flash reads as a plain
    * hit. The tier's brightness comes from {@link HIT_FLASH_GAIN_TIERS}.
    */
@@ -150,6 +152,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
   const speed = new Float32Array(ANIM_SLOTS);
   const flashUntil = new Float64Array(ANIM_SLOTS);
   const flashGain = new Float32Array(ANIM_SLOTS);
+  const recoilUntil = new Float64Array(ANIM_SLOTS);
   const popStart = new Float64Array(ANIM_SLOTS);
   const bobPhase = new Float32Array(ANIM_SLOTS);
   const seen = new Uint8Array(ANIM_SLOTS);
@@ -169,9 +172,11 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
     handleOf[slot] = handle;
     lastX[slot] = x;
     lastZ[slot] = z;
-    walkPhase[slot] = 0;
+    // R-28.7: a seeded start, so a wave spawned together does not walk in step.
+    walkPhase[slot] = hash01(slot + ANIM_SLOTS) * TWO_PI;
     speed[slot] = 0;
     flashUntil[slot] = 0;
+    recoilUntil[slot] = 0;
     flashGain[slot] = 0;
     popStart[slot] = time[CLOCK]!;
     bobPhase[slot] = hash01(slot) * TWO_PI;
@@ -182,7 +187,18 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       return time[CLOCK]!;
     },
 
-    buffers: [handleOf, lastX, lastZ, walkPhase, speed, flashUntil, flashGain, popStart, bobPhase],
+    buffers: [
+      handleOf,
+      lastX,
+      lastZ,
+      walkPhase,
+      speed,
+      flashUntil,
+      flashGain,
+      recoilUntil,
+      popStart,
+      bobPhase,
+    ],
 
     begin(dtSeconds: number): void {
       const step = dtSeconds > 0 && Number.isFinite(dtSeconds) ? dtSeconds : 0;
@@ -197,6 +213,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       claim(slot, handle, lastX[slot]!, lastZ[slot]!);
       flashGain[slot] = HIT_FLASH_GAIN_TIERS[tier ?? "normal"];
       flashUntil[slot] = time[CLOCK]! + PRES_HIT_FLASH_S;
+      recoilUntil[slot] = time[CLOCK]! + RECOIL_S;
     },
 
     apply(
@@ -232,11 +249,15 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       const walkFade = Math.min(1, speed[slot]! / WALK_FADE_SPEED_MPS);
       walkPhase[slot] = (walkPhase[slot]! + TWO_PI * cyclesPerM[lane]! * step) % TWO_PI;
 
-      // A hit squashes the model for the flash window and lets it spring back (`09` §10.10).
+      // A hit squashes the model over its recoil window and lets it spring back; the eased
+      // fraction also drives the joints' hit channel (`R-28.5`, `09` §10.10). The flash keeps
+      // its own, shorter timer.
       const clock = time[CLOCK]!;
       const flashLeft = flashUntil[slot]! - clock;
-      const punch =
-        flashLeft > 0 ? PRES_HIT_PUNCH_FRAC * Math.min(1, flashLeft / PRES_HIT_FLASH_S) : 0;
+      const recoilLeft = recoilUntil[slot]! - clock;
+      const recoilF = recoilLeft > 0 ? Math.min(1, recoilLeft / RECOIL_S) : 0;
+      const recoil = recoilF * recoilF * (3 - 2 * recoilF);
+      const punch = PRES_HIT_PUNCH_FRAC * recoil;
 
       const k = PRES_WALK_SQUASH_FRAC * squash[lane]! * walkFade;
       const s = Math.sin(walkPhase[slot]!);
@@ -297,7 +318,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
         const q = poseOffset ?? 0;
         poses[q] = walkPhase[slot]!;
         poses[q + 1] = walkFade;
-        poses[q + 2] = flashLeft > 0 ? Math.min(1, flashLeft / PRES_HIT_FLASH_S) : 0;
+        poses[q + 2] = recoil;
         poses[q + 3] = (TWO_PI * hz * clock + bobPhase[slot]!) % TWO_PI;
       }
 
