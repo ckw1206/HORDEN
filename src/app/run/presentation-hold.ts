@@ -28,6 +28,11 @@ export interface PresentationGate {
    * its hold. Returns `true` when the run-end hold just started (the caller cues the renderer).
    */
   observe(phase: GatePhase, outcome: () => GateOutcome): boolean;
+  /**
+   * Tell the gate the player has died (`R-28.14`): the defeat beat started on that tick, so the
+   * run-end hold, when the session reaches `RUN_RESULTS`, only waits out what is left of it.
+   */
+  playerDied(): void;
   /** Advance by `dtSeconds` of real frame time. */
   step(dtSeconds: number): void;
   /** Forget everything (a new run). */
@@ -39,6 +44,8 @@ export function createPresentationGate(): PresentationGate {
   let hold: PresentationHold = "none";
   let leftS = 0;
   let last: GatePhase = "";
+  /** Real seconds since the player died; `-1` while alive. */
+  let sinceDeathS = -1;
   return {
     get hold(): PresentationHold {
       return hold;
@@ -57,13 +64,19 @@ export function createPresentationGate(): PresentationGate {
         leftS = 0;
       }
       if (phase === "RUN_RESULTS") {
-        hold = "run_end";
-        leftS = runEndBeatS(outcome() === "victory" ? RUN_END_KIND.VICTORY : RUN_END_KIND.DEFEAT);
+        const kind = outcome() === "victory" ? RUN_END_KIND.VICTORY : RUN_END_KIND.DEFEAT;
+        const spent = kind === RUN_END_KIND.DEFEAT && sinceDeathS > 0 ? sinceDeathS : 0;
+        leftS = Math.max(0, runEndBeatS(kind) - spent);
+        hold = leftS > 0 ? "run_end" : "none";
         return true;
       }
       return false;
     },
+    playerDied(): void {
+      if (sinceDeathS < 0) sinceDeathS = 0;
+    },
     step(dtSeconds): void {
+      if (sinceDeathS >= 0 && dtSeconds > 0) sinceDeathS += dtSeconds;
       if (hold === "none" || !(dtSeconds > 0)) return;
       leftS -= dtSeconds;
       if (leftS <= 0) {
@@ -75,6 +88,7 @@ export function createPresentationGate(): PresentationGate {
       hold = "none";
       leftS = 0;
       last = "";
+      sinceDeathS = -1;
     },
   };
 }

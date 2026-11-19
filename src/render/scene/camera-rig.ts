@@ -40,6 +40,7 @@ import {
   RUN_END_FOCUS_MAX_M,
   RUN_END_LOS_STEP_M,
   RUN_END_LOW_POINT_M,
+  RUN_END_PITCH_RAD,
   RUN_END_PUSH_IN_M,
 } from "./feel-rules";
 import { CAMERA_CONFIG, TWO_PI } from "./scene-config";
@@ -420,7 +421,11 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
       const targetY = playerY + CAMERA_CONFIG.heightM;
       const targetZ = playerZ + (lookZ + biasZ) * lookFade + toBossZ * 0.5 * ease + endBlendZ;
       const targetYaw = baseYaw + shortestAngleDelta(baseYaw, bossYaw) * ease;
-      const targetPitch = basePitch + (CAMERA_CONFIG.bossFramePitchRad - basePitch) * ease;
+      const framedPitch = basePitch + (CAMERA_CONFIG.bossFramePitchRad - basePitch) * ease;
+      // Run-end rise (`R-28.14`): the eye climbs to `RUN_END_PITCH_RAD` over the beat (never lower
+      // than it already looks), so the line to the fallen player passes over the crowd around them.
+      const targetPitch =
+        framedPitch + (Math.max(framedPitch, RUN_END_PITCH_RAD) - framedPitch) * endProgress;
       // Density pull-back (`R-4.10`) and the run-end push-in (`R-28.12`) move the wanted distance.
       const densityNow = motionOn ? densityGoal : 0;
       density = settled

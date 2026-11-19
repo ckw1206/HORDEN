@@ -36,6 +36,7 @@ import { createSimLoop, type SimLoop } from "@/services/clock";
 import type { CreateInputService, InputService } from "@/services/input";
 import {
   CAMERA_CONFIG,
+  IMPACT_KIND,
   REWARD_KIND,
   type CreateRunRenderer,
   type ImpactKind,
@@ -385,6 +386,7 @@ export function createRunDriver(
 
     const projection = createUiProjection();
     const reactions = createReactionProjector();
+    const gate = createPresentationGate();
     const run: ActiveRun = {
       sim,
       hits,
@@ -417,6 +419,7 @@ export function createRunDriver(
         impactInfo.cause = info.cause as ImpactKind;
         impactInfo.handle = info.handle;
         impactInfo.self = info.handle === playerHandle;
+        if (impactInfo.self && info.cause === IMPACT_KIND.DIED) gate.playerDied();
         renderer.impact?.(impactInfo);
       },
       audio,
@@ -424,7 +427,7 @@ export function createRunDriver(
         if (info.cause === REWARD_KIND.LEVEL_UP) reactions.levelReached();
         renderer.reward?.({ cause: info.cause as RewardKind, value: info.value });
       },
-      gate: createPresentationGate(),
+      gate,
       reactions,
       frameToken: null,
       lastFrameMs: null,

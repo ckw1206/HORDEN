@@ -99,6 +99,7 @@ import {
 import {
   RUN_END_KIND,
   bendXpOrbs,
+  clearCrowdAround,
   createRateLimiter,
   createRunEndBeat,
   crowdDensity,
@@ -730,6 +731,9 @@ function assemble(
         case IMPACT_KIND.DIED: {
           if (info.self) {
             characters.cueDeath();
+            // R-28.14: the defeat beat starts on the tick the player dies, not 1.2 s later when the
+            // session reaches `RUN_RESULTS` (R-7.8); `runEnded` then finds it already running.
+            beat.start(RUN_END_KIND.DEFEAT, reducedMotion);
             return;
           }
           if (snap === null || !rowIn(snap, info.handle)) return;
@@ -981,6 +985,12 @@ function assemble(
       // A held frame redraws rows the last bend already moved, so it must not bend them again.
       if (!held && !reducedMotion)
         bendXpOrbs(bridge.pools[XP_ORB_LANE]!, bridge.player.x, bridge.player.z);
+      // R-28.14: the run-end beat shrinks the crowd out of the eye's line to the fallen player.
+      // A held frame redraws rows already shrunk, so it must not shrink them again.
+      if (!held && beat.pushIn > 0) {
+        clearCrowdAround(bridge.pools, bridge.player.x, bridge.player.z, beat.pushIn);
+        clearCrowdAround(bridge.farPools, bridge.player.x, bridge.player.z, beat.pushIn);
+      }
       loot.update(bridge.pools, animDt, reducedMotion, bridge.itemPools);
       lootMeshes.sync();
       lootItemMeshes.sync(bridge.itemPools);

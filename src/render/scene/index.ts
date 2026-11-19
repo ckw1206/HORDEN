@@ -56,11 +56,15 @@ export {
   RUN_END_FRAME_BOUND,
   RUN_END_LOS_STEP_M,
   RUN_END_LOW_POINT_M,
+  RUN_END_PITCH_RAD,
+  RUN_END_CLEAR_INNER_M,
+  RUN_END_CLEAR_OUTER_M,
   CAM_FRAME_BOUND,
 } from "./feel-rules";
 export {
   RUN_END_KIND,
   bendXpOrbs,
+  clearCrowdAround,
   createRateLimiter,
   createRunEndBeat,
   crowdDensity,

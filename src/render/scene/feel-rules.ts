@@ -88,3 +88,9 @@ export const RUN_END_LOS_STEP_M = 0.25;
 export const RUN_END_FOCUS_MAX_M = 2;
 /** `R-28.12` `RUN_END_FRAME_BOUND`: the largest normalised screen offset the player's centre (0.9 m up) may reach at the end of the beat. */
 export const RUN_END_FRAME_BOUND = 0.5;
+/** `R-28.14` `RUN_END_PITCH_RAD`, radians (60 degrees): the elevation the camera rises to over a defeat beat, so the eye looks down over the crowd around the fallen player. */
+export const RUN_END_PITCH_RAD = (60 * Math.PI) / 180;
+/** `R-28.14` `RUN_END_CLEAR_INNER_M`, metres: inside this ground distance of the player a crowd member is shrunk away by the end of the beat. */
+export const RUN_END_CLEAR_INNER_M = 1.9;
+/** `R-28.14` `RUN_END_CLEAR_OUTER_M`, metres: the shrink fades out to nothing at this ground distance. */
+export const RUN_END_CLEAR_OUTER_M = 2.8;

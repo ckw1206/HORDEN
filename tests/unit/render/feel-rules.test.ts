@@ -72,6 +72,9 @@ describe("rulebook values — level-up, dash, ultimate, run end, HUD (R-28.9–R
     expect(scene.RUN_END_FRAME_BOUND).toBe(0.5);
     expect(scene.RUN_END_LOW_POINT_M).toBe(0.4);
     expect(scene.RUN_END_LOS_STEP_M).toBe(0.25);
+    expect(scene.RUN_END_PITCH_RAD).toBeCloseTo((60 * Math.PI) / 180, 12);
+    expect(scene.RUN_END_CLEAR_INNER_M).toBe(1.9);
+    expect(scene.RUN_END_CLEAR_OUTER_M).toBe(2.8);
     expect(scene.CAM_FRAME_BOUND).toBe(0.6);
   });
   it("R-28.12: both beats sit in the 0.4–0.6 s the brief asks for", () => {

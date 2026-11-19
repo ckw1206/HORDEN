@@ -12,6 +12,8 @@ import {
   CAM_DENSITY_RADIUS_M,
   RUN_END_BEAT_DEFEAT_S,
   RUN_END_BEAT_VICTORY_S,
+  RUN_END_CLEAR_INNER_M,
+  RUN_END_CLEAR_OUTER_M,
   RUN_END_SLOW_IN_S,
   RUN_END_TIME_SCALE,
   XP_MAGNET_ARC_AMP_M,
@@ -83,6 +85,53 @@ export function crowdDensity(
   if (n <= CAM_DENSITY_LOW) return 0;
   if (n >= CAM_DENSITY_HIGH) return 1;
   return (n - CAM_DENSITY_LOW) / (CAM_DENSITY_HIGH - CAM_DENSITY_LOW);
+}
+
+/**
+ * `R-28.14`: clear the crowd around the player for the run-end beat. Every crowd member (a non-boss
+ * enemy, `R-4.10`) in `pools` within `RUN_END_CLEAR_OUTER_M` of `(px, pz)` is shrunk about its own
+ * origin by `progress × (1 − t)`, where `t` runs from 0 at `RUN_END_CLEAR_INNER_M` to 1 at the
+ * outer distance, so by the end of the beat nothing stands between the eye and the fallen player and
+ * the ring's edge eases out. The rows are the bridge's, rebuilt every drawn frame, so nothing is
+ * remembered and the next run's rows are whole; the caller must not apply it to a held frame, which
+ * redraws rows already shrunk. Returns how many rows were shrunk. Allocates nothing.
+ */
+export function clearCrowdAround(
+  pools: readonly (InstancePool | null)[],
+  px: number,
+  pz: number,
+  progress: number,
+): number {
+  if (!(progress > 0)) return 0;
+  const outer2 = RUN_END_CLEAR_OUTER_M * RUN_END_CLEAR_OUTER_M;
+  const span = RUN_END_CLEAR_OUTER_M - RUN_END_CLEAR_INNER_M;
+  let shrunk = 0;
+  for (let lane = 0; lane < pools.length; lane += 1) {
+    if (IS_CROWD[lane] === 0) continue;
+    const pool = pools[lane];
+    if (pool === null || pool === undefined) continue;
+    const m = pool.matrices;
+    for (let slot = 0; slot < pool.live; slot += 1) {
+      const o = slot * MATRIX_FLOATS;
+      const dx = m[o + 12]! - px;
+      const dz = m[o + 14]! - pz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= outer2) continue;
+      const t = Math.min(1, Math.max(0, (Math.sqrt(d2) - RUN_END_CLEAR_INNER_M) / span));
+      const k = 1 - (progress < 1 ? progress : 1) * (1 - t);
+      m[o] = m[o]! * k;
+      m[o + 1] = m[o + 1]! * k;
+      m[o + 2] = m[o + 2]! * k;
+      m[o + 4] = m[o + 4]! * k;
+      m[o + 5] = m[o + 5]! * k;
+      m[o + 6] = m[o + 6]! * k;
+      m[o + 8] = m[o + 8]! * k;
+      m[o + 9] = m[o + 9]! * k;
+      m[o + 10] = m[o + 10]! * k;
+      shrunk += 1;
+    }
+  }
+  return shrunk;
 }
 
 /** The lane of the XP orbs. */
