@@ -1902,7 +1902,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `leg_l`, `leg_r` | `MODEL_LEG_WALK_DEG` | `MODEL_LEG_IDLE_DEG` | `MODEL_LEG_HIT_DEG` |
 | `tail` | `MODEL_TAIL_WALK_DEG` | `MODEL_TAIL_IDLE_DEG` | `MODEL_TAIL_HIT_DEG` |
 
-**R-27.4 — Poses.** Every model standard-conformant for a character defines the poses `idle`, `walk`, `attack`, `cast`, `hit` and `death`. A glTF model carries one clip per pose (`idle`, `move`, `attack`, `cast`, `hit`, `death`; `09` §11.3's `move` is the walk pose). A procedural jointed model drives `idle`, `walk` and `hit` (R-27.3); `attack`, `cast` and `death` are labelled "not in this phase" until the render snapshot carries a per-entity action state, and are not faked.
+**R-27.4 — Poses.** Every model standard-conformant for a character defines the poses `idle`, `walk`, `attack`, `cast`, `hit` and `death`. A glTF model carries one clip per pose (`idle`, `move`, `attack`, `cast`, `hit`, `death`; `09` §11.3's `move` is the walk pose); a player class plays all six (R-27.9 to R-27.14). A procedural jointed model drives `idle`, `walk` and `hit` (R-27.3); `attack`, `cast` and `death` are labelled "not in this phase" until the render snapshot carries a per-entity action state, and are not faked (a player class's glTF model plays them from the events the renderer already receives, R-27.13, R-27.14).
 
 **R-27.5 — Budgets.** A procedural jointed recipe has at most `MODEL_PROC_PARTS_MAX` parts and at most six joints; its triangles stay inside its lane's `09` §11.3 row and the enemy-lane bound (`09` §11.11 rule 8). A glTF model has at most `MODEL_BONES_ENEMY_MAX` bones (a regular enemy) or `MODEL_BONES_HERO_MAX` (a player class or boss), at most `MODEL_GLTF_MATERIALS_MAX` palette-slot materials and no authored textures, and `09` §11.3's triangle rows. A loot-drop mesh has at most `MODEL_LOOT_TRIANGLES_MAX` triangles. LOD: the coarse level of `13` §7.5 keeps every joint and drops only `detail` parts.
 
@@ -1943,6 +1943,59 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `PROP_WALL_CLEAR_M` | 4.5 | m | R-27.8 (gap between a blocking prop and any region's arena wall) |
 | `PROP_PROP_CLEAR_M` | 4.5 | m | R-27.8 (gap between two blocking props) |
 | `PROP_POINT_CLEAR_M` | 4.0 | m | R-27.8 (gap between a blocking prop and a player start, spawn anchor or portal anchor) |
+
+**R-27.9 — Player clip set.** A player-class glTF model carries, besides the six clips of R-27.4, the clips `walk`, `sprint`, `jump_start`, `jump_loop`, `jump_land` and `roll` (twelve, no two alike), all taken from the free Universal Animation Library and sampled at its own `30` frames per second, so a clip is a whole number of frames long and a looping clip (`idle`, `move`, `walk`, `sprint`, `jump_loop`) ends on a key equal to its first: the last frame is the first frame, to the bit. `move` is the library's `Jog_Fwd_Loop`, `walk` its `Walk_Loop`, `sprint` its `Sprint_Loop`, `jump_loop` its `Jump_Loop`. Windows of library clips, in frames at 30 per second: `jump_start` is `Jump_Start` frames 0–15 (the launch and the tuck), `jump_land` is `Jump_Land` frames 0–15 (the absorb and the rise), `roll` is `Roll` frames 0–26 (the 26 frames in which the library's roll travels). Per class: `attack` is the Warrior's `Sword_Attack`, the Archer's authored bow draw and the Mage's `Spell_Simple_Shoot`; `cast` is the Warrior's `Punch_Cross`, the Archer's `Spell_Simple_Shoot` and the Mage's `Spell_Simple_Enter` followed by `Spell_Simple_Exit`. `hit` is `Hit_Chest` and `death` `Death01` for all three.
+
+**R-27.10 — Measured stride.** The library's root-motion variant (`UAL1_Standard_RM.glb`) gives the metres one cycle of a gait clip carries its root, measured with Blender 5.3 (`public/assets/models/characters/SOURCES.md` records the method): `walk` `1.3` m in `40` frames (`1.3333` s, `0.975` m/s), `move` (the jog) `5.0` m in `28` frames (`0.9333` s, `5.357` m/s), `sprint` `5.5` m in `20` frames (`0.6667` s, `8.25` m/s); `roll` carries `4.99` m in its `26` frames. The in-place variant's foot contacts agree: the stance foot of `walk` moves back against the hips at `0.92`–`0.98` m/s and of the jog at `5.33` m/s (the sprint's contacts last under two frames at 30 per second and give no reading). The left foot is furthest forward at cycle fraction `0` (walk), `27/28` (jog) and `17/20` (sprint); those fractions are the clips' phase offsets (`ANIM_WALK_PHASE`, `ANIM_JOG_PHASE`, `ANIM_SPRINT_PHASE`), so a cycle fraction names the same foot position in all three. The distance of a cycle is `ANIM_WALK_CYCLE_M`, `ANIM_JOG_CYCLE_M`, `ANIM_SPRINT_CYCLE_M`. The class models' legs are proportioned a little differently from the library's mannequin, so their feet travel further per cycle: the jog's planted foot (the left ankle against the hips, the mean over the frames it is within 7 cm of its lowest) moves at `5.332` m/s on the mannequin and `5.674` (Warrior, Archer) and `5.646` (Mage) m/s on the class files, a ratio of `1.059` to `1.064`; `ANIM_STRIDE_SCALE` is `1.06` and multiplies every cycle distance in R-27.11. These are measurements, not design choices: a different clip is measured again.
+
+**R-27.11 — Locomotion blend.** The renderer measures the player's ground speed from the interpolated position step of each frame, smoothed at `ANIM_SPEED_SMOOTH_PER_S`; a step longer than `ANIM_TELEPORT_STEP_M` is a teleport and counts as no step; a step faster than `ANIM_ROLL_DETECT_MPS` is a dash (R-27.13) and is left out of the smoothing. With `smoothstep(lo, hi, v)` the usual cubic, `move = smoothstep(ANIM_IDLE_BELOW_MPS, ANIM_WALK_ABOVE_MPS, speed)`, `toJog = smoothstep(ANIM_WALK_JOG_LO_MPS, ANIM_WALK_JOG_HI_MPS, speed)` and `toSprint = smoothstep(ANIM_JOG_SPRINT_LO_MPS, ANIM_JOG_SPRINT_HI_MPS, speed)`, the target weights are `idle = 1 − move`, `walk = move·(1 − toJog)`, `move_clip = move·toJog·(1 − toSprint)` and `sprint = move·toJog·toSprint`; the base speed of R-3.1 therefore plays the jog alone. The three gaits share one cycle phase `p`, and clip `i` plays at the fraction `frac(p + phase_i)` of its length. The phase advances by `speed / D · dt` cycles, `D` the weight-averaged cycle distance of R-27.10 over the three gait weights times `ANIM_STRIDE_SCALE`, so the stance foot of a gait played alone moves at the player's ground speed (no sliding), and in a blend at the weights' average. `idle` plays at its own time.
+
+**R-27.12 — Orientation warp.** The model faces the aim (R-14.7); its hips turn toward the heading instead. The heading is the smoothed velocity (`ANIM_HEADING_SMOOTH_PER_S`), `rel` its angle from the facing wrapped to `(−180°, 180°]`, used while the heading speed exceeds twice `ANIM_IDLE_BELOW_MPS`. The gait plays backwards (the phase runs down, and the hip target is `rel` turned half a revolution) once `|rel|` exceeds `ANIM_WARP_BACKWARD_ENTER_DEG` and forwards again once it is inside `ANIM_WARP_BACKWARD_EXIT_DEG`. The hip yaw target is the clamp of the forward or backward angle to `±ANIM_WARP_MAX_DEG`, and `0` standing, airborne, rolling or dead; the hip yaw follows it at `ANIM_WARP_SMOOTH_PER_S`. The `pelvis` bone turns by the hip yaw about the vertical and `spine_01`, `spine_02`, `spine_03` by the negative of it times `ANIM_WARP_SPINE_SHARE`, whose entries sum to `1`, so the chest, the head and the arms keep the facing.
+
+**R-27.13 — Base states.** The base pose is one of the named states `ground`, `jump_start`, `jump_loop`, `jump_land`, `roll`, `death`, tested in this order each frame. `death` holds from the death cue and never leaves. `roll` starts when a step faster than `ANIM_ROLL_DETECT_MPS` is seen (the Archer's dash, 40 m/s, and the Warrior's leap, 17.5 m/s, pass; the Mage's blink is one tick of `DASH_DISTANCE_M` and reads as a teleport, so it plays no roll) and ends once the step is slower again and `ANIM_ROLL_PLAY_S` has passed, into `ground` (or `jump_loop` when ungrounded); the roll window plays in `ANIM_ROLL_PLAY_S`. `ground` leaves for the air once `player.grounded` has been false for `ANIM_AIR_ENTER_S`: into `jump_start` when the smoothed vertical speed (`ANIM_VY_SMOOTH_PER_S`) exceeds `ANIM_JUMP_RISE_MPS`, else into `jump_loop` (a walk off a ledge). `jump_start` becomes `jump_loop` after `ANIM_JUMP_START_S`. A grounded frame in `jump_start` or `jump_loop` enters `jump_land` when the time in the air was at least `ANIM_LAND_MIN_AIR_S`, else `ground`. `jump_land` returns to `ground` after `ANIM_LAND_HOLD_S`, or to `jump_loop` if the player leaves the ground again; its weight is `1 − move·(1 − ANIM_LAND_MOVING_WEIGHT)`, the rest going to the gait, so a landing while running only dips the stride. Weights move toward the state's targets at `1 / fade` per second, `fade` the entered state's value in `ANIM_FADE_S` (`ground` `0.15`, `jump_start` `0.06`, `jump_loop` `0.15`, `jump_land` `0.06`, `roll` `0.05`, `death` `0.12` s), and are renormalised to sum to `1`. The one-shot clips play from their first frame on entry and hold their last. These rules read only `snapshot.player` (position, facing, `grounded`) and the cues of R-27.14; they change no sim state.
+
+**R-27.14 — Layers.** A skill cast (`AbilityFired`, delivered as `skillCast`) plays the class's `attack` or `cast` clip, and a hit on the player (`DamageDealt`, delivered as `flashHit`) plays `hit`, over the upper-body bones `spine_01`–`spine_03`, `neck_01`, `head`, both clavicles, arms, forearms and hands only; the legs stay on the base, and R-3.13 holds (casting never stops or slows movement). A skill whose `deliveryKind` is `melee_arc` or `projectile` plays `attack`; every other delivery plays `cast`; a skill id with no content record plays `attack`. A clip longer than `ANIM_ACTION_MAX_S` plays faster so that it fits. A layer fades in at `ANIM_ACTION_FADE_IN_S` and out at `ANIM_ACTION_FADE_OUT_S` (`hit`: `ANIM_HIT_FADE_IN_S`, `ANIM_HIT_FADE_OUT_S`); a new cue restarts its clip and keeps the weight it has; a cue of the other action clip fades the first out. Priority is `hit`, then the action; a layer's weight replaces the base's on the upper-body bones (the base's weight there is multiplied by `1 − cover`) and never touches the lower body. A dead player has no layers. The death cue is `CharacterActors.cueDeath`; the run driver does not yet call it (the renderer receives no player-death event).
+
+**R-27.15 — Constants of R-27.9 to R-27.14.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `ANIM_STRIDE_SCALE` | 1.06 | factor | R-27.10 |
+| `ANIM_WALK_CYCLE_M` | 1.3 | m | R-27.10 |
+| `ANIM_JOG_CYCLE_M` | 5.0 | m | R-27.10 |
+| `ANIM_SPRINT_CYCLE_M` | 5.5 | m | R-27.10 |
+| `ANIM_WALK_PHASE` | 0 | cycle | R-27.10 |
+| `ANIM_JOG_PHASE` | 27/28 | cycle | R-27.10 |
+| `ANIM_SPRINT_PHASE` | 17/20 | cycle | R-27.10 |
+| `ANIM_IDLE_BELOW_MPS` | 0.3 | m/s | R-27.11 |
+| `ANIM_WALK_ABOVE_MPS` | 0.9 | m/s | R-27.11 |
+| `ANIM_WALK_JOG_LO_MPS` | 1.6 | m/s | R-27.11 |
+| `ANIM_WALK_JOG_HI_MPS` | 3.4 | m/s | R-27.11 |
+| `ANIM_JOG_SPRINT_LO_MPS` | 6.6 | m/s | R-27.11 |
+| `ANIM_JOG_SPRINT_HI_MPS` | 7.6 | m/s | R-27.11 |
+| `ANIM_SPEED_SMOOTH_PER_S` | 12 | 1/s | R-27.11 |
+| `ANIM_TELEPORT_STEP_M` | 3 | m | R-27.11 |
+| `ANIM_WARP_MAX_DEG` | 85 | deg | R-27.12 |
+| `ANIM_WARP_BACKWARD_ENTER_DEG` | 115 | deg | R-27.12 |
+| `ANIM_WARP_BACKWARD_EXIT_DEG` | 100 | deg | R-27.12 |
+| `ANIM_WARP_SMOOTH_PER_S` | 10 | 1/s | R-27.12 |
+| `ANIM_HEADING_SMOOTH_PER_S` | 14 | 1/s | R-27.12 |
+| `ANIM_WARP_SPINE_SHARE` | 0.30, 0.35, 0.35 | fraction | R-27.12 |
+| `ANIM_FADE_S` | ground 0.15, jump_start 0.06, jump_loop 0.15, jump_land 0.06, roll 0.05, death 0.12 | s | R-27.13 |
+| `ANIM_AIR_ENTER_S` | 0.05 | s | R-27.13 |
+| `ANIM_JUMP_RISE_MPS` | 2 | m/s | R-27.13 |
+| `ANIM_VY_SMOOTH_PER_S` | 25 | 1/s | R-27.13 |
+| `ANIM_JUMP_START_S` | 0.5 | s | R-27.13 |
+| `ANIM_LAND_MIN_AIR_S` | 0.2 | s | R-27.13 |
+| `ANIM_LAND_HOLD_S` | 0.3 | s | R-27.13 |
+| `ANIM_LAND_MOVING_WEIGHT` | 0.35 | weight | R-27.13 |
+| `ANIM_ROLL_DETECT_MPS` | 16 | m/s | R-27.13 |
+| `ANIM_ROLL_PLAY_S` | 0.3 | s | R-27.13 |
+| `ANIM_ACTION_MAX_S` | 0.7 | s | R-27.14 |
+| `ANIM_ACTION_FADE_IN_S` | 0.06 | s | R-27.14 |
+| `ANIM_ACTION_FADE_OUT_S` | 0.15 | s | R-27.14 |
+| `ANIM_HIT_FADE_IN_S` | 0.04 | s | R-27.14 |
+| `ANIM_HIT_FADE_OUT_S` | 0.12 | s | R-27.14 |
 
 ## 28. Grounding and impact
 

@@ -75,6 +75,7 @@ export {
 export {
   GLTF_BOSS_CLIPS,
   GLTF_CLIPS,
+  GLTF_PLAYER_CLIPS,
   GLTF_REQUIRED_BONES,
   cloneCharacter,
   loadCharacterGltf,

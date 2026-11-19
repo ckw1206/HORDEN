@@ -10,11 +10,14 @@
  */
 
 import {
+  AnimationClip,
   AnimationMixer,
   Color,
   LoopOnce,
   LoopRepeat,
+  Quaternion,
   SkinnedMesh,
+  Vector3,
   type AnimationAction,
   type BufferGeometry,
   type DataTexture,
@@ -23,13 +26,48 @@ import {
   type Object3D,
 } from "three";
 import { PRES_OUTLINE_WIDTH_M, cloneCharacter, type LoadedCharacter } from "@/render/models";
+import {
+  PLAYER_CLIPS,
+  SLOT_COUNT,
+  UPPER_BODY_BONES,
+  slotClip,
+  slotIsUpper,
+} from "./player-animation";
 import { createCharacterOutlineMaterial, createCharacterToonMaterial } from "./toon";
 
 /** Seconds one clip fades into the next. A presentation choice with no rule ID. */
 const CROSSFADE_S = 0.15;
 
 /** Clips that play once and hold their last pose; every other clip loops (`R-27.4`). */
-const ONE_SHOT: ReadonlySet<string> = new Set(["hit", "attack", "cast", "death"]);
+const ONE_SHOT: ReadonlySet<string> = new Set([
+  "hit",
+  "attack",
+  "cast",
+  "death",
+  "jump_start",
+  "jump_land",
+  "roll",
+]);
+
+const UPPER_BODY: ReadonlySet<string> = new Set(UPPER_BODY_BONES);
+const AXIS_Y = new Vector3(0, 1, 0);
+const qParent = new Quaternion();
+const qDelta = new Quaternion();
+const WARP_BONES = ["pelvis", "spine_01", "spine_02", "spine_03"] as const;
+
+/**
+ * How a player model is posed by `player-animation`: per-slot weights and clip times in, bone
+ * twists out (`R-27.12`, `R-27.14`).
+ */
+export interface PlayerRig {
+  /** Set each slot's weight and clip time (`player-animation` slot order). */
+  pose(weights: ArrayLike<number>, times: ArrayLike<number>): void;
+  /**
+   * After {@link CharacterModel.update}: turn the hips about the vertical by `pelvisYaw` and
+   * `spine_01` to `spine_03` by `spineYaw`, radians, keeping each bone's own animation.
+   */
+  warp(pelvisYaw: number, spineYaw: ArrayLike<number>): void;
+}
 
 /** A drawable, animated character. */
 export interface CharacterModel {
@@ -38,6 +76,10 @@ export interface CharacterModel {
   readonly clips: readonly string[];
   /** The clip playing now. */
   readonly current: string;
+  /** Each clip's length in seconds. */
+  readonly clipSeconds?: ReadonlyMap<string, number>;
+  /** Present when the file carries every player clip (`R-27.9`): the layered pose driver. */
+  readonly rig?: PlayerRig;
   /**
    * Fade to `clip` (looping, or once for a one-shot clip). A clip already playing is left alone
    * except for its `rate`: the playback speed, `-1` to run the clip backwards (a walk played
@@ -95,9 +137,16 @@ export async function createCharacterModel(
   const actions = new Map<string, AnimationAction>();
   for (const clip of character.gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
   let current = "";
+  const clipSeconds = new Map<string, number>();
+  for (const clip of character.gltf.animations) clipSeconds.set(clip.name, clip.duration);
+  const rig = PLAYER_CLIPS.every((name) => actions.has(name))
+    ? createRig(mixer, root, character.gltf.animations)
+    : undefined;
 
   return {
     root,
+    clipSeconds,
+    ...(rig === undefined ? {} : { rig }),
     clips: [...actions.keys()],
     get current(): string {
       return current;
@@ -126,6 +175,70 @@ export async function createCharacterModel(
       mixer.uncacheRoot(root);
       for (const m of owned) m.dispose();
       for (const g of geometries) g.dispose();
+    },
+  };
+}
+
+/** The tracks of `clip` on the upper-body bones (`upper`) or on every other bone. */
+function splitClip(clip: AnimationClip, upper: boolean): AnimationClip {
+  const tracks = clip.tracks.filter(
+    (t) => UPPER_BODY.has(t.name.slice(0, t.name.indexOf("."))) === upper,
+  );
+  return new AnimationClip(`${clip.name}:${upper ? "upper" : "lower"}`, clip.duration, tracks);
+}
+
+/**
+ * One looping action per slot, all playing at once with time scale 0: the animator sets each
+ * weight and time, so no cross-fade is the mixer's (`player-animation`).
+ */
+function createRig(
+  mixer: AnimationMixer,
+  root: Object3D,
+  clips: readonly AnimationClip[],
+): PlayerRig {
+  const byName = new Map(clips.map((c) => [c.name, c]));
+  const slots: AnimationAction[] = [];
+  for (let slot = 0; slot < SLOT_COUNT; slot += 1) {
+    const action = mixer.clipAction(splitClip(byName.get(slotClip(slot))!, slotIsUpper(slot)));
+    action.setLoop(LoopRepeat, Infinity);
+    action.timeScale = 0;
+    action.weight = 0;
+    action.play();
+    slots.push(action);
+  }
+  const warped = WARP_BONES.map((name) => root.getObjectByName(name) ?? null);
+  // The mixer writes a bone only when its animated value changed since its last write, so a
+  // twist left on a bone would stay and build up: each bone's own pose is kept and put back
+  // before the next update.
+  const own = WARP_BONES.map(() => new Quaternion());
+  let twisted = false;
+  const twist = (bone: Object3D, yaw: number): void => {
+    if (yaw === 0) return;
+    if (bone.parent === null) qParent.identity();
+    else bone.parent.getWorldQuaternion(qParent);
+    qDelta.setFromAxisAngle(AXIS_Y, yaw);
+    bone.quaternion.premultiply(qParent).premultiply(qDelta).premultiply(qParent.invert());
+  };
+  return {
+    pose(weights, times): void {
+      if (twisted) {
+        for (let i = 0; i < warped.length; i += 1) warped[i]?.quaternion.copy(own[i]!);
+        twisted = false;
+      }
+      for (let i = 0; i < slots.length; i += 1) {
+        const action = slots[i]!;
+        action.weight = weights[i]!;
+        action.time = times[i]!;
+      }
+    },
+    warp(pelvisYaw, spineYaw): void {
+      for (let i = 0; i < warped.length; i += 1) {
+        const bone = warped[i];
+        if (bone === null || bone === undefined) continue;
+        if (!twisted) own[i]!.copy(bone.quaternion);
+        twist(bone, i === 0 ? pelvisYaw : spineYaw[i - 1]!);
+      }
+      twisted = true;
     },
   };
 }

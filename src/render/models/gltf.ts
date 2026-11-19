@@ -27,6 +27,16 @@ import type { ModelViolation } from "./validate";
 /** Clips every character carries (`R-27.4`); `move` is the walk pose (`09` §11.3). */
 export const GLTF_CLIPS: readonly string[] = ["idle", "move", "attack", "cast", "hit", "death"];
 
+/** The six clips a player class adds (`R-27.9`). */
+export const GLTF_PLAYER_CLIPS: readonly string[] = [
+  "walk",
+  "sprint",
+  "jump_start",
+  "jump_loop",
+  "jump_land",
+  "roll",
+];
+
 /** The four clips a boss adds (`09` §11.3). */
 export const GLTF_BOSS_CLIPS: readonly string[] = ["windup", "active", "recovery", "phase_break"];
 
@@ -81,7 +91,12 @@ export function validateGltfCharacter(
     out.push({ file: context.file, field, rule, message });
   };
 
-  const wanted = context.role === "boss" ? [...GLTF_CLIPS, ...GLTF_BOSS_CLIPS] : GLTF_CLIPS;
+  const wanted =
+    context.role === "boss"
+      ? [...GLTF_CLIPS, ...GLTF_BOSS_CLIPS]
+      : context.role === "hero"
+        ? [...GLTF_CLIPS, ...GLTF_PLAYER_CLIPS]
+        : GLTF_CLIPS;
   for (const clip of wanted) {
     const count = summary.clipNames.filter((n) => n === clip).length;
     if (count === 0) fail(`animations.${clip}`, "R-27.4", `the clip "${clip}" is missing`);

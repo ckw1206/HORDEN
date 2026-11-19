@@ -55,9 +55,8 @@ SPEC = {
         "skin": "#d9a07a", "eye": "#1b1a22", "cloth_a": "#9b2f2f", "leather": "#4a3322",
         "metal": "#b9c2cc", "metal_dark": "#6f7b89", "gold": "#d8b04a", "wood": "#7a5530",
     },
-    "clips": {  # standard clip -> library action
-        "idle": "Idle_Loop", "move": "Jog_Fwd_Loop", "attack": "Sword_Attack",
-        "cast": "Punch_Cross", "hit": "Hit_Chest", "death": "Death01",
+    "clips": {  # standard clip -> library action (the shared clips are COMMON_CLIPS in common.py)
+        "attack": "Sword_Attack", "cast": "Punch_Cross",
     },
     "outfit": [
         {"file": "Male_Peasant.gltf", "mesh": "Male_Peasant_Body", "slot": "cloth_a", "budget": 1300},

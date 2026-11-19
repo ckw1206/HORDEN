@@ -9,31 +9,31 @@ import {
 } from "@/render/scene";
 import { createCharacterActors } from "@/render/scene/character-actors";
 import type { CharacterModel } from "@/render/scene/character-model";
+import { PLAYER_CLIPS, SLOT_COUNT, slotClip, slotIsUpper } from "@/render/scene/player-animation";
 import { makeSnapshot } from "./snapshot-fixture";
 
 /** `23` §8, `09` §3.3 path 1, `09` §11.9 (fallback): the in-run player model's state machine. */
 
 interface Fake extends CharacterModel {
-  played: string[];
-  rate: number;
+  weights: Float64Array;
+  times: Float64Array;
+  warp: { pelvis: number; spine: number[] };
   updates: number;
   disposed: boolean;
 }
 
-function fakeModel(): Fake {
+function fakeModel(withRig = true): Fake {
   const model: Fake = {
     root: new Group(),
-    clips: ["idle", "move", "hit"],
+    clips: [...PLAYER_CLIPS],
     current: "",
-    played: [],
-    rate: 1,
+    clipSeconds: new Map(PLAYER_CLIPS.map((c) => [c, c === "hit" ? 0.3 : 1])),
+    weights: new Float64Array(SLOT_COUNT),
+    times: new Float64Array(SLOT_COUNT),
+    warp: { pelvis: 0, spine: [] },
     updates: 0,
     disposed: false,
-    play(clip, rate = 1) {
-      model.rate = rate;
-      if (clip !== model.current) model.played.push(clip);
-      (model as { current: string }).current = clip;
-    },
+    play() {},
     update() {
       model.updates += 1;
     },
@@ -41,8 +41,32 @@ function fakeModel(): Fake {
       model.disposed = true;
     },
   };
-  return model;
+  if (!withRig) return model;
+  return Object.assign(model, {
+    rig: {
+      pose(weights: ArrayLike<number>, times: ArrayLike<number>) {
+        model.weights.set(weights);
+        model.times.set(times);
+      },
+      warp(pelvis: number, spine: ArrayLike<number>) {
+        model.warp = { pelvis, spine: [...Array.from(spine)] };
+      },
+    },
+  });
 }
+
+/** The summed weight of the slots playing `clip` (upper and lower body together, or one). */
+function weightOf(model: Fake, clip: string, part: "lower" | "upper" | "both" = "both"): number {
+  let total = 0;
+  for (let i = 0; i < SLOT_COUNT; i += 1) {
+    if (slotClip(i) !== clip) continue;
+    if (part === "both" || (part === "upper") === slotIsUpper(i)) total += model.weights[i]!;
+  }
+  return total;
+}
+
+const slotClipIndex = (clip: string): number =>
+  Array.from({ length: SLOT_COUNT }, (_, i) => slotClip(i)).indexOf(clip);
 
 const GRADIENT = new DataTexture(new Uint8Array(3), 3, 1);
 const FRAME = 1 / 60;
@@ -81,7 +105,7 @@ describe("createCharacterActors — 23 §8", () => {
     warn.mockRestore();
   });
 
-  it("poses the model, plays idle standing and move walking, and hit after a cue", async () => {
+  it("poses the model: idle standing, the jog walking, an attack layer after a cast cue, a hit layer after a hit", async () => {
     const models = new Map<string, Fake>();
     const actors = createCharacterActors("/", GRADIENT, (file) => {
       const m = fakeModel();
@@ -94,23 +118,40 @@ describe("createCharacterActors — 23 §8", () => {
     expect(actors.update(MESH_KIND.PLAYER, 2, 0, 3, 1.5, FRAME)).toBe(true);
     expect(mage.root.position.toArray()).toEqual([2, 0, 3]);
     expect(mage.root.rotation.y).toBe(1.5);
-    expect(mage.played).toEqual(["idle"]);
-    // Walking 0.1 m a frame (6 m/s): the move clip.
-    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 2 + i * 0.1, 0, 3, 0, FRAME);
-    expect(mage.current).toBe("move");
-    // A hit plays the hit clip, then the walk resumes.
+    expect(weightOf(mage, "idle", "lower")).toBe(1);
+    // Walking 0.1 m a frame (6 m/s) along the facing: the jog, hips square.
+    for (let i = 1; i <= 60; i += 1)
+      actors.update(
+        MESH_KIND.PLAYER,
+        2 + 0.1 * Math.sin(1.5) * i,
+        0,
+        3 + 0.1 * Math.cos(1.5) * i,
+        1.5,
+        FRAME,
+      );
+    expect(weightOf(mage, "move", "lower")).toBeGreaterThan(0.99);
+    expect(Math.abs(mage.warp.pelvis)).toBeLessThan(0.02);
+    // A cast cue plays the skill's clip over the upper body; the legs keep the jog (R-3.13).
+    actors.cueSkill("cinder_bolt");
+    actors.update(MESH_KIND.PLAYER, 5, 0, 3.2, 1.5, FRAME);
+    for (let i = 0; i < 10; i += 1)
+      actors.update(MESH_KIND.PLAYER, 5 + i * 0.01, 0, 3.2, 1.5, FRAME);
+    expect(weightOf(mage, "attack", "upper")).toBeGreaterThan(0.3);
+    expect(weightOf(mage, "attack", "lower")).toBe(0);
+    actors.cueSkill("flame_nova");
+    for (let i = 0; i < 20; i += 1) actors.update(MESH_KIND.PLAYER, 5, 0, 3.2, 1.5, FRAME);
+    expect(weightOf(mage, "cast", "upper")).toBeGreaterThan(0.3);
     actors.cueHit();
-    actors.update(MESH_KIND.PLAYER, 5.5, 0, 3, 0, FRAME);
-    expect(mage.current).toBe("hit");
-    for (let i = 0; i < 60; i += 1) actors.update(MESH_KIND.PLAYER, 5.5 + i * 0.1, 0, 3, 0, FRAME);
-    expect(mage.current).toBe("move");
+    for (let i = 0; i < 5; i += 1) actors.update(MESH_KIND.PLAYER, 5, 0, 3.2, 1.5, FRAME);
+    expect(weightOf(mage, "hit", "upper")).toBeGreaterThan(0.3);
+    expect(weightOf(mage, "hit", "lower")).toBe(0);
     expect(mage.updates).toBeGreaterThan(90);
     // A teleport is not a walk: standing at the new place plays idle again.
-    for (let i = 0; i < 90; i += 1) actors.update(MESH_KIND.PLAYER, 80, 0, 80, 0, FRAME);
-    expect(mage.current).toBe("idle");
+    for (let i = 0; i < 180; i += 1) actors.update(MESH_KIND.PLAYER, 80, 0, 80, 0, FRAME);
+    expect(weightOf(mage, "idle", "lower")).toBeGreaterThan(0.99);
   });
 
-  it("plays the walk backwards when the step runs against the facing, forwards otherwise, and awaiting is true only while loading", async () => {
+  it("warps: strafing turns the hips and counter-turns the spine, backpedalling plays the gait backwards, and awaiting is true only while loading", async () => {
     const models = new Map<string, Fake>();
     let finish: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (finish = resolve));
@@ -127,25 +168,55 @@ describe("createCharacterActors — 23 §8", () => {
     await settle();
     expect(actors.awaiting(MESH_KIND.PLAYER)).toBe(false);
     const mage = models.get("mage")!;
-    // Facing +Z (rotY 0): walking toward -Z is a backward step, toward +Z a forward one.
+    // Facing +Z (rotY 0): +X is a strafe to the right, -Z a backpedal.
     actors.update(MESH_KIND.PLAYER, 0, 0, 0, 0, FRAME);
-    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, i * 0.1, 0, FRAME);
-    expect([mage.current, mage.rate]).toEqual(["move", 1]);
-    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, 3 - i * 0.1, 0, FRAME);
-    expect([mage.current, mage.rate]).toEqual(["move", -1]);
-    // Standing after a backward walk: idle plays forwards, and so does a hit cue.
-    for (let i = 0; i < 90; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, 0, 0, FRAME);
-    expect([mage.current, mage.rate]).toEqual(["idle", 1]);
-    actors.cueHit();
-    actors.update(MESH_KIND.PLAYER, 0, 0, 0, 0, FRAME);
-    expect([mage.current, mage.rate]).toEqual(["hit", 1]);
-    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 0, 0, i * 0.1, 0, FRAME);
-    // A sideways step is not backward.
-    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, i * 0.1, 0, 0, 0, FRAME);
-    expect(mage.rate).toBe(1);
-    // The same walk against a turned facing: facing -Z (rotY π), moving +X is sideways; moving +Z is backward.
-    for (let i = 1; i <= 30; i += 1) actors.update(MESH_KIND.PLAYER, 3, 0, i * 0.1, Math.PI, FRAME);
-    expect(mage.rate).toBe(-1);
+    for (let i = 1; i <= 90; i += 1) actors.update(MESH_KIND.PLAYER, i * 0.1, 0, 0, 0, FRAME);
+    expect(mage.warp.pelvis).toBeGreaterThan(1.2);
+    expect(mage.warp.pelvis + mage.warp.spine.reduce((a, b) => a + b, 0)).toBeCloseTo(0, 9);
+    const before = mage.times[slotClipIndex("move")]!;
+    for (let i = 1; i <= 120; i += 1) actors.update(MESH_KIND.PLAYER, 9, 0, -i * 0.1, 0, FRAME);
+    expect(Math.abs(mage.warp.pelvis)).toBeLessThan(0.15);
+    const t0 = mage.times[slotClipIndex("move")]!;
+    actors.update(MESH_KIND.PLAYER, 9, 0, -12.1, 0, FRAME);
+    const t1 = mage.times[slotClipIndex("move")]!;
+    expect(t1 < t0 || t0 - t1 < -0.5).toBe(true); // the jog's time ran down (or wrapped)
+    expect(before).toBeGreaterThanOrEqual(0);
+  });
+
+  it("jumps from the snapshot's grounded flag, and plays the death clip after a death cue", async () => {
+    const models = new Map<string, Fake>();
+    const actors = createCharacterActors("/", GRADIENT, (file) => {
+      const m = fakeModel();
+      models.set(file, m);
+      return Promise.resolve(m);
+    });
+    await settle();
+    const warrior = models.get("warrior")!;
+    for (let i = 0; i < 30; i += 1)
+      actors.update(MESH_KIND.PLAYER_THORNBACK, 0, 0, 0, 0, FRAME, true);
+    for (let i = 0; i < 20; i += 1)
+      actors.update(MESH_KIND.PLAYER_THORNBACK, 0, 0.15 * i, 0, 0, FRAME, false);
+    expect(weightOf(warrior, "jump_start") + weightOf(warrior, "jump_loop")).toBeGreaterThan(0.9);
+    // A dash is a roll.
+    for (let i = 0; i < 20; i += 1)
+      actors.update(MESH_KIND.PLAYER_THORNBACK, 0, 0, 0, 0, FRAME, true);
+    for (let i = 1; i <= 8; i += 1)
+      actors.update(MESH_KIND.PLAYER_THORNBACK, 0, 0, i * 0.66, 0, FRAME, true);
+    expect(weightOf(warrior, "roll")).toBeGreaterThan(0.5);
+    actors.cueDeath();
+    for (let i = 0; i < 40; i += 1)
+      actors.update(MESH_KIND.PLAYER_THORNBACK, 5.3, 0, 0, 0, FRAME, true);
+    expect(weightOf(warrior, "death", "lower")).toBeGreaterThan(0.99);
+  });
+
+  it("keeps the fallback for a model that carries no player clips (09 §11.9)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const actors = createCharacterActors("/", GRADIENT, () => Promise.resolve(fakeModel(false)));
+    await settle();
+    expect(actors.update(MESH_KIND.PLAYER, 0, 0, 0, 0, FRAME)).toBe(false);
+    expect(actors.awaiting(MESH_KIND.PLAYER)).toBe(false);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("keeps awaiting false after a failed load, so the procedural model is the fallback (09 §11.9)", async () => {

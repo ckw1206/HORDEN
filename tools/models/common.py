@@ -12,7 +12,9 @@ The script combines them into one skinned mesh and applies the model standard:
 
   * bones: fingers and leaf bones dropped; the joint bones are renamed to the standard's names
     (head, arm_l, arm_r, leg_l, leg_r); animation tracks are renamed to match;
-  * clips: idle, move, attack, cast, hit, death, taken from the library or authored here;
+  * clips: idle, move, walk, sprint, jump_start, jump_loop, jump_land, roll, hit, death, attack
+    and cast, sampled from the library at its own 30 frames per second (COMMON_CLIPS) or
+    authored here;
   * materials: no textures; one flat colour per palette slot (slot_<name>);
   * triangles: decimated to the player budget (R-27.5, 09 section 11.3);
   * export: one .glb, meshopt-compressed.
@@ -123,18 +125,51 @@ def adopt(mesh_objs, arm):
 
 
 def load_clips(ual_path, wanted):
-    """Import the animation library; keep one action per standard clip ({standard: library})."""
+    """Import the animation library; keep a copy of each library action named in `wanted`."""
     objs = import_gltf(ual_path)
     kept = {}
-    for std_name, lib_name in wanted.items():
+    for lib_name in wanted:
         act = bpy.data.actions[lib_name].copy()
         act.use_fake_user = True
-        kept[std_name] = act
+        kept[lib_name] = act
     for act in list(bpy.data.actions):
         if act not in kept.values():
             bpy.data.actions.remove(act)
     remove_objects(objs)
     return kept
+
+
+# The library's actions are in scene frames at 24 per second (what the importer makes of the
+# file's seconds); the game's clips are baked at the library's own 30 frames per second, so a
+# clip's length is a whole number of frames and a loop closes on exactly its first pose
+# (R-27.9).
+SRC_FPS = 24.0
+OUT_FPS = 30
+
+# Clips every class carries. A value is a library action name (the whole action), or a list of
+# (action, first frame, last frame) windows at OUT_FPS, played back to back; a last frame of
+# None runs to the action's end. A class spec's "clips" overrides or adds (attack, cast).
+COMMON_CLIPS = {
+    "idle": "Idle_Loop",
+    "move": "Jog_Fwd_Loop",
+    "walk": "Walk_Loop",
+    "sprint": "Sprint_Loop",
+    # the launch and tuck of the jump (the library's start clip holds the tuck afterwards)
+    "jump_start": [("Jump_Start", 0, 15)],
+    "jump_loop": "Jump_Loop",
+    # the landing absorb and the rise out of it
+    "jump_land": [("Jump_Land", 0, 15)],
+    # the tumble that carries the root: the 26 frames in which the library's roll travels
+    "roll": [("Roll", 0, 26)],
+    "hit": "Hit_Chest",
+    "death": "Death01",
+}
+LOOP_CLIPS = ("idle", "move", "walk", "sprint", "jump_loop")
+
+
+def clip_parts(entry):
+    """A clips-table value as a list of (action, first frame, last frame)."""
+    return [(entry, 0, None)] if isinstance(entry, str) else list(entry)
 
 
 # ---------------------------------------------------------------- geometry helpers
@@ -468,6 +503,65 @@ def limit_weights(obj, count=4):
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 
 
+def bake_clip(arm_obj, name, parts, library, loop):
+    """Sample `parts` of library actions at OUT_FPS into one new action `name`.
+
+    Channels that never leave their rest value are not written. A loop clip's last key is its
+    first, so the pose at the end of the clip is the pose at its start (R-27.9).
+    """
+    scene = bpy.context.scene
+    arm_obj.animation_data_create()
+    frames = []  # one {bone: (location, quaternion, scale)} per output frame
+    for index, (lib_name, first, last) in enumerate(parts):
+        act = library[lib_name]
+        arm_obj.animation_data.action = act
+        if len(act.slots):
+            arm_obj.animation_data.action_slot = act.slots[0]
+        src0 = act.frame_range[0]
+        end = (act.frame_range[1] - src0) / SRC_FPS * OUT_FPS if last is None else last
+        last_frame = int(round(end))
+        # a window's end frame is the next window's first frame, so it is not repeated
+        stop = last_frame if index + 1 < len(parts) else last_frame + 1
+        for f in range(first, stop):
+            src = src0 + f / OUT_FPS * SRC_FPS
+            scene.frame_set(int(math.floor(src)), subframe=src - math.floor(src))
+            bpy.context.view_layer.update()
+            frames.append({pb.name: (tuple(pb.location), tuple(pb.rotation_quaternion), tuple(pb.scale))
+                           for pb in arm_obj.pose.bones})
+    arm_obj.animation_data.action = None
+    if loop:
+        frames[-1] = frames[0]
+    # one hemisphere per bone, so linear sampling never turns the long way round
+    for bone in frames[0]:
+        prev = frames[0][bone][1]
+        for fr in frames[1:]:
+            loc, quat, scl = fr[bone]
+            if sum(a * b for a, b in zip(prev, quat)) < 0:
+                quat = tuple(-v for v in quat)
+                fr[bone] = (loc, quat, scl)
+            prev = quat
+
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True
+    slot = act.slots.new("OBJECT", arm_obj.name)
+    bag = act.layers.new("Layer").strips.new(type="KEYFRAME").channelbag(slot, ensure=True)
+    rest = {"location": (0.0, 0.0, 0.0), "rotation_quaternion": (1.0, 0.0, 0.0, 0.0), "scale": (1.0, 1.0, 1.0)}
+    for bone in frames[0]:
+        for slot_i, prop in enumerate(("location", "rotation_quaternion", "scale")):
+            width = len(rest[prop])
+            for k in range(width):
+                values = [fr[bone][slot_i][k] for fr in frames]
+                if all(abs(v - rest[prop][k]) < 1e-5 for v in values):
+                    continue
+                fc = bag.fcurves.new('pose.bones["%s"].%s' % (bone, prop), index=k, group_name=bone)
+                fc.keyframe_points.add(len(values))
+                fc.keyframe_points.foreach_set("co", [x for i, v in enumerate(values) for x in (float(i), v)])
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "LINEAR"
+                fc.update()
+    return act
+
+
 def to_nla(arm_obj, actions):
     """One NLA track per clip, named by the standard's clip name (exported as that animation)."""
     arm_obj.animation_data_create()
@@ -481,9 +575,14 @@ def to_nla(arm_obj, actions):
         track.name = name
         strip = track.strips.new(name, int(act.frame_range[0]), act)
         strip.name = name
+        if len(act.slots):
+            strip.action_slot = act.slots[0]
 
 
 def export(path, arm_obj, mesh_obj):
+    # importing a glTF (the weapons) puts the scene back to 24 fps: the clips export at 30
+    bpy.context.scene.render.fps = OUT_FPS
+    bpy.context.scene.render.fps_base = 1.0
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.select_set(True)
     mesh_obj.select_set(True)
@@ -576,7 +675,10 @@ def build_class(a, spec):
     """Build, preview and export one class from `spec` (see warrior.py for the fields)."""
     reset()
     P = {k: slot(k, v) for k, v in spec["palette"].items()}
-    actions = load_clips(a.ual, spec["clips"])
+    clips = {**COMMON_CLIPS, **spec["clips"]}
+    authored = set(spec.get("authored", ()))
+    library_names = sorted({lib for entry in clips.values() for lib, _f, _l in clip_parts(entry)} - authored)
+    library = load_clips(a.ual, library_names)
 
     base = import_gltf(base_gltf(a.base, spec["body"]))
     arm = next(o for o in base if o.type == "ARMATURE")
@@ -630,10 +732,14 @@ def build_class(a, spec):
             if obj.name.startswith(prefix):
                 for region in regions:
                     tint_by_bones(obj, region["bones"], P[region["slot"]])
-    for act in actions.values():
+    for act in library.values():
         prune_action(act, {b.name for b in arm.data.bones})
     if "extra_clips" in spec:
-        spec["extra_clips"](arm, actions)
+        spec["extra_clips"](arm, library)
+    actions = {name: bake_clip(arm, name, clip_parts(entry), library, name in LOOP_CLIPS)
+               for name, entry in clips.items()}
+    for act in library.values():
+        bpy.data.actions.remove(act)
     rename_bones(arm, keep, actions.values())
     for obj, budget, _r, _s in parts.values():
         decimate(obj, budget)

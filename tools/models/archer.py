@@ -80,19 +80,19 @@ KEYED = ["upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand
 
 
 def author_bow_clip(arm, actions):
-    """Replace actions['attack'] with a bow draw, hold and release."""
+    """Author the bow draw, hold and release as actions['Bow_Draw'] (24 frames, one second)."""
     scene = bpy.context.scene
     arm.animation_data_create()
     for t in list(arm.animation_data.nla_tracks):
         arm.animation_data.nla_tracks.remove(t)
-    idle = actions["idle"]
+    idle = actions["Idle_Loop"]
     arm.animation_data.action = idle
     if len(idle.slots):
         arm.animation_data.action_slot = idle.slots[0]
     scene.frame_set(1)
     stance = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy(), pb.scale.copy()) for pb in arm.pose.bones}
     arm.animation_data.action = None
-    act = bpy.data.actions.new("attack")
+    act = bpy.data.actions.new("Bow_Draw")
     act.use_fake_user = True
     arm.animation_data.action = act
     arm.animation_data_create()
@@ -120,9 +120,7 @@ def author_bow_clip(arm, actions):
         key_all(frame)
     restore()
     arm.animation_data.action = None
-    old = actions["attack"]
-    actions["attack"] = act
-    bpy.data.actions.remove(old)
+    actions["Bow_Draw"] = act
 
 
 SPEC = {
@@ -136,9 +134,9 @@ SPEC = {
         "leather": "#5a3b24", "gold": "#d8b04a", "wood": "#8a5a2e", "metal": "#b9c2cc", "metal_dark": "#6f7b89",
     },
     "clips": {
-        "idle": "Idle_Loop", "move": "Jog_Fwd_Loop", "attack": "Pistol_Shoot",
-        "cast": "Spell_Simple_Shoot", "hit": "Hit_Chest", "death": "Death01",
+        "attack": "Bow_Draw", "cast": "Spell_Simple_Shoot",
     },
+    "authored": ("Bow_Draw",),
     "outfit": [
         {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Body_Belt", "slot": "leather", "budget": 300},
         {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Body", "slot": "cloth_a", "budget": 1100},

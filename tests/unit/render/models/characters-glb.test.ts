@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { validateGltfCharacter, type GltfSummary } from "@/render/models";
+import { PLAYER_CLIPS, UPPER_BODY_BONES } from "@/render/scene/player-animation";
 
 /**
  * R-27.1, R-27.2, R-27.4, R-27.5, R-27.6 for the shipped player-class models (`23` §8): the
@@ -17,7 +18,7 @@ interface Gltf {
   nodes: { name?: string; scale?: number[] }[];
   scenes: { nodes: number[] }[];
   skins: { joints: number[] }[];
-  animations: { name: string }[];
+  animations: { name: string; samplers: { input: number }[] }[];
   accessors: { count: number; min?: number[]; max?: number[] }[];
   meshes: { primitives: { attributes: Record<string, number>; indices?: number }[] }[];
   materials: { name?: string }[];
@@ -75,6 +76,19 @@ describe.each(CLASSES)("%s.glb — the model standard (23 §8)", (id) => {
   it("R-27.5: ships small (meshopt-compressed, no textures)", () => {
     expect(json.extensionsRequired).toEqual(["EXT_meshopt_compression"]);
     expect(bytes).toBeLessThan(MAX_FILE_BYTES);
+  });
+
+  it("R-27.9, R-27.12, R-27.14: carries the twelve player clips and every bone the layers and the warp turn", () => {
+    expect([...summary.clipNames].sort()).toEqual([...PLAYER_CLIPS].sort());
+    for (const bone of [...UPPER_BODY_BONES, "pelvis"]) expect(summary.boneNames).toContain(bone);
+  });
+
+  it("R-27.9: every clip is a whole number of 30 fps frames long (the file's own times, meshopt aside)", () => {
+    for (const animation of json.animations) {
+      const end = Math.max(...animation.samplers.map((sm) => json.accessors[sm.input]!.max![0]!));
+      const frames = end * 30;
+      expect(Math.abs(frames - Math.round(frames)), animation.name).toBeLessThan(0.02);
+    }
   });
 
   it("R-27.2: the validator really fails this model when its head bone is renamed (negative control)", () => {

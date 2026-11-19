@@ -3,18 +3,21 @@
  *
  * The three player classes are rigged glTF models (`public/assets/models/characters`). The
  * run renderer asks {@link CharacterActors.update} each frame with the player's lane and
- * pose; when that lane's model has loaded it is posed and animated (idle, move, hit) and the
+ * pose; when that lane's model has loaded it is posed and animated (`23` §10) and the
  * call returns `true`, so the renderer stops drawing the lane's instanced fallback
  * (`09` §11.9: a model that has not loaded, or failed to, leaves the procedural model).
  *
- * Presentation only. The pose and the speed come from the interpolated snapshot; attack,
- * cast and death clips are not played: the render row carries no action state (`23` §10).
+ * Presentation only. The pose comes from the interpolated snapshot; the skill, hit and death
+ * cues come from the events the driver already hands the renderer. The state machine is
+ * `player-animation` (`R-27.9` to `R-27.14`); this file feeds it and applies its result.
  */
 
 import { Group, type DataTexture } from "three";
 import { loadCharacterGltf } from "@/render/models";
 import { MESH_KIND } from "@/core/contracts";
 import { createCharacterModel, type CharacterModel } from "./character-model";
+import { createPlayerAnimator, type PlayerAnimator, type PlayerFrame } from "./player-animation";
+import { skillActionKind } from "./skill-action";
 
 /** The class model of each player lane (`09` §15.5: Mage, Archer, Warrior). */
 export const CHARACTER_FILES: Readonly<Record<number, string>> = {
@@ -30,17 +33,6 @@ export const CHARACTER_FILE_OF_MODEL_ID: Readonly<Record<string, string>> = {
   creature_thornback: "warrior",
 };
 
-/** Speed above which the move clip plays, metres per second. A presentation choice. */
-const MOVE_SPEED_MPS = 0.6;
-/** How long the hit clip holds the model before it returns to idle or move, seconds. */
-const HIT_HOLD_S = 0.45;
-/** A step longer than this in one frame is a teleport, not a walk, metres. */
-const TELEPORT_STEP_M = 3;
-/** A step whose component against the facing exceeds this fraction of it plays the walk backwards. */
-const BACKWARD_FRACTION = 0.4;
-/** Smoothing of the measured speed, per second. */
-const SPEED_SMOOTH_PER_S = 12;
-
 export interface CharacterActors {
   /** Added to the scene once; holds the active model. */
   readonly root: Group;
@@ -52,10 +44,25 @@ export interface CharacterActors {
    * it shows only once the load has failed (`09` §11.9).
    */
   awaiting(lane: number): boolean;
-  /** Pose and animate the model of `lane`; `true` when it is drawn (the caller hides the lane's instances). */
-  update(lane: number, x: number, y: number, z: number, rotY: number, dtSeconds: number): boolean;
-  /** The player was hit: play the hit clip. */
+  /**
+   * Pose and animate the model of `lane`; `true` when it is drawn (the caller hides the lane's
+   * instances). `grounded` is the snapshot's `player.grounded`.
+   */
+  update(
+    lane: number,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    dtSeconds: number,
+    grounded?: boolean,
+  ): boolean;
+  /** The player was hit: play the hit reaction over the upper body. */
   cueHit(): void;
+  /** The player cast the skill `skillId`: play its attack or cast clip over the upper body (`R-27.14`). */
+  cueSkill(skillId: string): void;
+  /** The player died: play the death clip and hold its last pose (`R-27.13`). */
+  cueDeath(): void;
   dispose(): void;
 }
 
@@ -80,13 +87,10 @@ export function createCharacterActors(
   const loading = new Set<string>();
   const failed = new Set<string>();
   let disposed = false;
+  const animators = new Map<string, PlayerAnimator>();
+  const frame: PlayerFrame = { x: 0, y: 0, z: 0, rotY: 0, grounded: true };
   let active: CharacterModel | null = null;
-  let lastX = 0;
-  let lastZ = 0;
-  let seen = false;
-  let speed = 0;
-  let backward = 0;
-  let hitLeft = 0;
+  let animator: PlayerAnimator | null = null;
 
   function load(file: string): void {
     if (baseUrl === null || loading.has(file)) return;
@@ -97,7 +101,11 @@ export function createCharacterActors(
           model.dispose();
           return;
         }
+        if (model.rig === undefined || model.clipSeconds === undefined) {
+          throw new Error(`the model carries no player clips (R-27.9)`);
+        }
         models.set(file, model);
+        animators.set(file, createPlayerAnimator(model.clipSeconds));
       })
       .catch((error: unknown) => {
         failed.add(file);
@@ -116,13 +124,14 @@ export function createCharacterActors(
       const file = CHARACTER_FILES[lane];
       return file !== undefined && loading.has(file) && !models.has(file) && !failed.has(file);
     },
-    update(lane, x, y, z, rotY, dtSeconds): boolean {
+    update(lane, x, y, z, rotY, dtSeconds, grounded = true): boolean {
       const file = CHARACTER_FILES[lane];
       const model = file === undefined ? undefined : models.get(file);
       if (model === undefined) {
         if (active !== null) {
           root.remove(active.root);
           active = null;
+          animator = null;
         }
         root.visible = false;
         return false;
@@ -131,42 +140,39 @@ export function createCharacterActors(
         if (active !== null) root.remove(active.root);
         root.add(model.root);
         active = model;
-        seen = false;
+        animator = animators.get(file!)!;
+        animator.reset();
       }
-      const stepX = x - lastX;
-      const stepZ = z - lastZ;
-      let step = Math.sqrt(stepX * stepX + stepZ * stepZ);
-      if (!seen || step > TELEPORT_STEP_M) step = 0;
-      seen = true;
-      lastX = x;
-      lastZ = z;
-      if (dtSeconds > 0) {
-        speed += (step / dtSeconds - speed) * Math.min(1, dtSeconds * SPEED_SMOOTH_PER_S);
-        if (hitLeft > 0) hitLeft -= dtSeconds;
-      }
-      // The files carry one walk clip (D-509); a step against the facing plays it backwards.
-      // Forward is (sin rotY, cos rotY), the instance matrices' local +Z.
-      const along = stepX * Math.sin(rotY) + stepZ * Math.cos(rotY);
-      if (step > 0)
-        backward +=
-          ((along < -BACKWARD_FRACTION * step ? 1 : 0) - backward) *
-          Math.min(1, dtSeconds * SPEED_SMOOTH_PER_S);
-      const clip = hitLeft > 0 ? "hit" : speed > MOVE_SPEED_MPS ? "move" : "idle";
-      // Only the walk runs backwards: idle and a hit cue always play forwards.
-      model.play(clip, clip === "move" && backward > 0.5 ? -1 : 1);
+      const anim = animator!;
+      frame.x = x;
+      frame.y = y;
+      frame.z = z;
+      frame.rotY = rotY;
+      frame.grounded = grounded;
+      anim.step(frame, dtSeconds);
       model.root.position.set(x, y, z);
       model.root.rotation.y = rotY;
+      const rig = model.rig!;
+      rig.pose(anim.weights, anim.times);
       model.update(dtSeconds);
+      rig.warp(anim.pelvisYaw, anim.spineYaw);
       root.visible = true;
       return true;
     },
     cueHit(): void {
-      hitLeft = HIT_HOLD_S;
+      animator?.cueHit();
+    },
+    cueSkill(skillId): void {
+      animator?.cueAction(skillActionKind(skillId));
+    },
+    cueDeath(): void {
+      animator?.cueDeath();
     },
     dispose(): void {
       disposed = true;
       for (const model of models.values()) model.dispose();
       models.clear();
+      animators.clear();
     },
   };
 }

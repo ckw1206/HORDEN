@@ -59,8 +59,9 @@ SPEC = {
         "glow": "#7fe8ff",
     },
     "clips": {
-        "idle": "Idle_Loop", "move": "Jog_Fwd_Loop", "attack": "Spell_Simple_Shoot",
-        "cast": "Spell_Simple_Idle_Loop", "hit": "Hit_Chest", "death": "Death01",
+        "attack": "Spell_Simple_Shoot",
+        # raise the hands, then release: the library's enter and exit clips back to back
+        "cast": [("Spell_Simple_Enter", 0, None), ("Spell_Simple_Exit", 0, None)],
     },
     "outfit": [
         {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Body", "slot": "cloth_b", "budget": 1100},

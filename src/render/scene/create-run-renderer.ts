@@ -713,6 +713,7 @@ function assemble(
 
     skillCast(info: SkillCastInfo): void {
       if (disposed) return;
+      characters.cueSkill(info.skillId);
       const snap = lastDrawn;
       let dx = 0;
       let dz = 0;
@@ -802,7 +803,15 @@ function assemble(
       if (!held) {
         drawnLane =
           (characters.ready &&
-            characters.update(player.lane, player.x, player.y, player.z, player.rotY, dtSeconds)) ||
+            characters.update(
+              player.lane,
+              player.x,
+              player.y,
+              player.z,
+              player.rotY,
+              dtSeconds,
+              snapshot.player.grounded,
+            )) ||
           characters.awaiting(player.lane)
             ? player.lane
             : -1;

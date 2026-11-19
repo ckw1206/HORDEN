@@ -153,8 +153,10 @@ feet pivot, uniform scale 1, triangle rows) and adds:
   forearm); the six names are reserved for the standard joints, so a code path (a hit recoil
   on `head`, a prop on `arm_l`) finds them by the same names.
 - **Clips.** One clip per pose, named `idle`, `move` (the walk pose), `attack`, `cast`, `hit`
-  and `death`; bosses add `windup`, `active`, `recovery`, `phase_break` (`09` §11.3). No two
-  clips share a name.
+  and `death`; a player class adds `walk`, `sprint`, `jump_start`, `jump_loop`, `jump_land`
+  and `roll` (`R-27.9`); bosses add `windup`, `active`, `recovery`, `phase_break` (`09` §11.3).
+  No two clips share a name. A player class's clips are sampled at the library's own 30 frames
+  per second, so a looping clip closes on its first pose exactly (`R-27.9`).
 - **Materials.** No authored textures. One flat colour per palette slot, named `slot_<name>`,
   at most `MODEL_GLTF_MATERIALS_MAX`; the runtime draws each through the game's toon material
   and an outline hull, so a loaded character looks like a code-built one (`09` §10.9).
@@ -168,7 +170,8 @@ It combines three CC0 packs (sources and licences: `public/assets/models/charact
 drops fingers and leaf bones, renames the joint bones, flattens materials to palette slots,
 decimates to the Player row of `09` §11.3, builds the class gear (armour, weapons, robe,
 bow) from low-poly primitives weighted to one bone each, authors a clip the library lacks
-(the Archer's bow draw), and exports. The command (needs Blender 5 and the three packs
+(the Archer's bow draw), samples every clip at 30 frames per second (`COMMON_CLIPS` in
+`common.py`; a class names only its `attack` and `cast`) and exports. The command (needs Blender 5 and the three packs
 unzipped by hand; nothing is fetched):
 
 ```text
@@ -177,8 +180,9 @@ tools/models/build.sh "<Universal Base Characters [Standard] dir>" \
 ```
 
 As built (measured from the committed files; `characters-glb.test.ts` is the source of
-truth): Warrior 7,487 triangles, 325 KB, 23 bones; Archer 7,587, 347 KB, 23; Mage 6,140,
-320 KB, 24; each with the six clips.
+truth): Warrior 7,487 triangles, 482 KB, 23 bones; Archer 7,587, 504 KB, 23; Mage 6,140,
+475 KB, 24; each with the twelve clips of `R-27.9` (the extra six clips cost about 150 KB a
+class; the file-size ceiling of 600 KB holds).
 
 **Attach points.** A held or worn prop is baked into the class `.glb`, skinned to one named
 bone, so it follows every clip: a one-handed weapon to `hand_r`, a bow to `hand_l`, a shield
@@ -225,12 +229,27 @@ reads the committed files and runs the validator as a boss.
 - `render/models/gltf` loads and validates a `.glb` (`loadCharacterGltf`) and clones it
   (`cloneCharacter`, `SkeletonUtils.clone`, so no two entities share a skeleton).
 - `render/scene/character-model` dresses a clone in toon materials and an outline hull and
-  plays its clips with a cross-fade.
+  plays its clips with a cross-fade (`play`). A model that carries the twelve player clips also
+  gets a `rig`: every clip split into an upper-body and a lower-body action (the upper body is
+  `UPPER_BODY_BONES`), all looping with time scale 0, so the state machine sets each action's
+  weight and time itself, and `warp` turns the hips and spine after the mixer has run.
+- `render/scene/player-animation` is the player's state machine: headless, one file, every
+  number a rule value (`R-27.11` to `R-27.15`). It takes the interpolated pose and the cues and
+  returns slot weights and times: the gait blend by ground speed with the playback rate set so
+  the stance foot keeps pace with the ground (`R-27.10`, `R-27.11`), orientation warping with
+  the backward switch (`R-27.12`), the named base states `ground`, `jump_start`, `jump_loop`,
+  `jump_land`, `roll`, `death` with their fades (`R-27.13`) and the attack, cast and hit layers
+  over the upper body (`R-27.14`). `render/scene/skill-action` picks `attack` or `cast` from a
+  skill's `deliveryKind`.
 - `render/scene/character-actors` draws the player's model in a run and keeps the lane's
   instanced copy at zero size while the model draws and while it is still loading, so the
   procedural player is never seen before the class model; only a model whose load failed
-  leaves the procedural model (`09` §11.9). It plays `idle` standing, `move` walking and
-  `hit` for a hit cue. A step against the facing plays `move` backwards (D-525).
+  leaves the procedural model (`09` §11.9), as does a class file without the player clips. It
+  feeds `player-animation` the lane's pose and `player.grounded` and the cues `cueSkill`
+  (from `skillCast`), `cueHit` (from `flashHit`) and `cueDeath`, and applies the result to the
+  model's rig (D-532). The facing is the aim; the hips turn toward the heading, and a heading
+  more than 115 degrees off plays the gait backwards (`R-27.12`; this replaces D-525's single
+  reversed `move`).
 - `render/scene/boss-actors` draws each boss lane's model (`guardian_rootbeast` on `BOSS`,
   `finalboss_rootheart` on `BOSS_FINAL`) and hides that lane's instanced placeholder while it
   is drawn or loading (at zero size, keeping the row's translation); a lane with two live
@@ -258,21 +277,24 @@ attributes, and draws it; no renderer, animator, shader or validator edit is nee
 change a joint's feel, change the amplitude in `01` §27 (and its constant); to retune one
 model, change its `amp`.
 
-## 10. Poses: what is driven today (`R-27.4`)
+## 10. Poses: what is driven today (`R-27.4`, `R-27.9` to `R-27.15`)
 
 | Pose | glTF clip | Procedural jointed |
 |---|---|---|
 | idle | `idle` | driven (idle channel); the class models play it |
-| walk | `move` | driven (walk channel); the class models play it, backwards for a step against the facing (D-525) |
-| hit | `hit` | driven (hit channel; with the flash and punch of `09` §10.10); the class models play it on a hit |
-| attack | `attack` | **not played in this phase**: the render row carries no per-entity action state |
-| cast | `cast` | **not played in this phase**: same reason |
-| death | `death` | **not played in this phase**: a dead entity leaves the snapshot the same tick |
+| walk | `walk`, `move` (jog), `sprint` | driven (walk channel); the class models blend the three by ground speed, backwards for a heading far off the facing (`R-27.11`, `R-27.12`) |
+| jump, fall, land | `jump_start`, `jump_loop`, `jump_land` | not drawn (the procedural model has no joint to bend); the class models play them from `player.grounded` and the vertical speed (`R-27.13`) |
+| dash | `roll` | not drawn; the class models roll while the step speed exceeds `ANIM_ROLL_DETECT_MPS` (`R-27.13`) |
+| hit | `hit` | driven (hit channel; with the flash and punch of `09` §10.10); the class models play it over the upper body on a hit |
+| attack | `attack` | **not drawn**; the class models play it over the upper body when a `melee_arc` or `projectile` skill fires (`R-27.14`) |
+| cast | `cast` | **not drawn**; the class models play it over the upper body for every other delivery (`R-27.14`) |
+| death | `death` | **not drawn**; the class models play it from `CharacterActors.cueDeath` and hold the last pose; the run driver does not call it yet (no player-death event reaches the renderer) |
 
-The three missing poses need a render-snapshot field (an action id and its start tick) owned
-by `02` §9; adding one is a contract change and is deliberately not done here (`09` §10.10
-rule: animation never reads sim state it could change). The standard requires the six poses of
-a glTF model now so an authored model is complete when the signal arrives.
+No render-snapshot field was needed: the skill, hit and death cues are events the driver
+already drains into the renderer (`skillCast`, `flashHit`), and the jump and the dash are read
+from `player.grounded` and the position step (`09` §10.10 rule: animation never reads sim state it
+could change). A dash is recognised by its speed; a teleporting blink is one tick long and
+reads as a teleport, so the Mage plays no roll for it (`R-27.13`).
 
 **Boss clips.** The boss render row is the player's plus `bosses[]` (handle, HP, phase), the
 ground telegraphs and the intro; `boss-actors` plays what those show and nothing more:
@@ -325,7 +347,9 @@ a set has loaded (or when it cannot) the code-built props of `09` §10.9 draw.
 ## 12. Open items
 
 - The mixer budget of the glTF draw path (`09` §3.3 path 1): unmeasured, needs a model.
-- A snapshot action state for the attack, cast and death poses.
+- A player-death event for the renderer, to call `CharacterActors.cueDeath` (the clip, the
+  state and the hold are built and tested; nothing triggers them in a run yet).
+- A snapshot action state for the enemy and boss poses (the player's are inferred, §10).
 - The boss recipes remain as the fallback while a boss model loads; `lod.ts` bounds them by
   the enemy cap, which caps a boss recipe's triangles (`09` §11.11 rule 8).
 - A boss action state in the snapshot would play `cast`, `active` and `recovery` and the true

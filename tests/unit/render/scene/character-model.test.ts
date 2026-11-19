@@ -1,10 +1,20 @@
 import { readFileSync } from "node:fs";
-import { BackSide, MeshToonMaterial, SkinnedMesh } from "three";
+import { BackSide, MeshToonMaterial, Quaternion, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it } from "vitest";
 import { summarizeGltf, validateGltfCharacter, type LoadedCharacter } from "@/render/models";
-import { createCharacterModel } from "@/render/scene/character-model";
+import { createCharacterModel, type CharacterModel } from "@/render/scene/character-model";
+import {
+  ANIM_JOG_CYCLE_M,
+  ANIM_STRIDE_SCALE,
+  ANIM_WALK_CYCLE_M,
+  PLAYER_CLIPS,
+  createPlayerAnimator,
+  SLOT_COUNT,
+  slotClip,
+  slotIsUpper,
+} from "@/render/scene/player-animation";
 import { createGradientMap } from "@/render/scene/toon";
 
 /** `23` §8, `R-27.4`, `09` §10.9: a committed class model, decoded and dressed for the game. */
@@ -42,14 +52,15 @@ describe.each(["warrior", "archer", "mage"])("%s model", (id) => {
 
   it("R-27.4: plays every clip, and a one-shot clip holds its last pose", async () => {
     const model = await createCharacterModel(await load(id), createGradientMap());
-    expect([...model.clips].sort()).toEqual(["attack", "cast", "death", "hit", "idle", "move"]);
+    expect([...model.clips].sort()).toEqual([...PLAYER_CLIPS].sort());
     for (const clip of model.clips) {
       model.play(clip);
       expect(model.current).toBe(clip);
       for (let i = 0; i < 90; i += 1) model.update(1 / 60);
     }
+    const last = model.current;
     model.play("nope");
-    expect(model.current).toBe("death");
+    expect(model.current).toBe(last);
     model.dispose();
   });
 
@@ -76,3 +87,148 @@ describe.each(["warrior", "archer", "mage"])("%s model", (id) => {
     b.dispose();
   });
 });
+
+/** One slot's weight set to 1 for `clip` (both body halves), the rest 0, at time `t`. */
+function poseClip(model: CharacterModel, clip: string, t: number): void {
+  const weights = new Float64Array(SLOT_COUNT);
+  const times = new Float64Array(SLOT_COUNT).fill(t);
+  for (let i = 0; i < SLOT_COUNT; i += 1) if (slotClip(i) === clip) weights[i] = 1;
+  model.rig!.pose(weights, times);
+  model.update(0);
+  model.root.updateMatrixWorld(true);
+}
+
+const worldQ = (model: CharacterModel, bone: string): Quaternion =>
+  model.root.getObjectByName(bone)!.getWorldQuaternion(new Quaternion());
+
+describe.each(["warrior", "archer", "mage"])(
+  "%s model: the player clips (R-27.9 to R-27.14)",
+  (id) => {
+    it("R-27.9: carries every player clip, each a whole number of 30 fps frames", async () => {
+      const model = await createCharacterModel(await load(id), createGradientMap());
+      expect(model.rig).toBeDefined();
+      for (const clip of PLAYER_CLIPS) {
+        const frames = model.clipSeconds!.get(clip)! * 30;
+        expect(Math.abs(frames - Math.round(frames)), clip).toBeLessThan(0.02); // meshopt rounds the times
+      }
+      model.dispose();
+    });
+
+    it("R-27.9: a looping clip ends on its first pose, every track, to the bit", async () => {
+      const { gltf } = await load(id);
+      for (const name of ["idle", "move", "walk", "sprint", "jump_loop"]) {
+        const clip = gltf.animations.find((a) => a.name === name)!;
+        expect(clip.tracks.length, name).toBeGreaterThan(0);
+        for (const track of clip.tracks) {
+          const size = track.getValueSize();
+          const v = track.values;
+          for (let k = 0; k < size; k += 1) {
+            expect(v[v.length - size + k], `${name} ${track.name}`).toBe(v[k]);
+          }
+        }
+      }
+    });
+
+    it("R-27.14: the upper slots move the upper body only and the lower slots never touch it", async () => {
+      const a = await createCharacterModel(await load(id), createGradientMap());
+      const b = await createCharacterModel(await load(id), createGradientMap());
+      // a: the idle on every bone. b: the idle on the legs and the attack on the upper body.
+      poseClip(a, "idle", 0.3);
+      const w = new Float64Array(SLOT_COUNT);
+      const t = new Float64Array(SLOT_COUNT).fill(0.3);
+      for (let i = 0; i < SLOT_COUNT; i += 1) {
+        if (slotClip(i) === "idle" && !slotIsUpper(i)) w[i] = 1;
+        if (slotClip(i) === "attack") w[i] = 1;
+      }
+      b.rig!.pose(w, t);
+      b.update(0);
+      b.root.updateMatrixWorld(true);
+      for (const bone of ["pelvis", "leg_l", "calf_r", "foot_l"]) {
+        expect(worldQ(a, bone).angleTo(worldQ(b, bone)), bone).toBeLessThan(2e-3);
+      }
+      const moved = ["spine_03", "arm_r", "hand_l"].map((bone) =>
+        worldQ(a, bone).angleTo(worldQ(b, bone)),
+      );
+      expect(Math.max(...moved)).toBeGreaterThan(0.05);
+      a.dispose();
+      b.dispose();
+    });
+
+    it("R-27.12: the warp turns the hips and keeps the chest facing where it was", async () => {
+      const model = await createCharacterModel(await load(id), createGradientMap());
+      poseClip(model, "move", 0.2);
+      const chest = worldQ(model, "spine_03");
+      const hips = worldQ(model, "pelvis");
+      const yaw = 1.2;
+      model.rig!.warp(yaw, [-0.3 * yaw, -0.35 * yaw, -0.35 * yaw]);
+      model.root.updateMatrixWorld(true);
+      expect(worldQ(model, "pelvis").angleTo(hips)).toBeGreaterThan(1.1);
+      expect(worldQ(model, "pelvis").angleTo(hips)).toBeLessThan(1.3);
+      expect(worldQ(model, "spine_03").angleTo(chest)).toBeLessThan(2e-3);
+      model.dispose();
+    });
+
+    it("R-27.12: strafing for a second keeps the chest where the unwarped animation puts it and the hips turned, frame after frame (the twist does not build up)", async () => {
+      const character = await load(id);
+      const warped = await createCharacterModel(character, createGradientMap());
+      const plain = await createCharacterModel(character, createGradientMap());
+      const anim = createPlayerAnimator(warped.clipSeconds!);
+      const frame = { x: 0, y: 0, z: 0, rotY: 0, grounded: true };
+      for (let i = 0; i < 90; i += 1) {
+        frame.x -= 0.1; // 6 m/s toward -X while facing +Z
+        anim.step(frame, 1 / 60);
+        for (const m of [warped, plain]) {
+          m.rig!.pose(anim.weights, anim.times);
+          m.update(1 / 60);
+        }
+        warped.rig!.warp(anim.pelvisYaw, anim.spineYaw);
+        for (const m of [warped, plain]) m.root.updateMatrixWorld(true);
+        if (i > 60) {
+          expect(
+            worldQ(warped, "spine_03").angleTo(worldQ(plain, "spine_03")),
+            `chest ${i}`,
+          ).toBeLessThan(0.05);
+          expect(
+            worldQ(warped, "pelvis").angleTo(worldQ(plain, "pelvis")),
+            `hips ${i}`,
+          ).toBeGreaterThan(1.2);
+        }
+      }
+      warped.dispose();
+      plain.dispose();
+    });
+
+    it.each([
+      ["walk", ANIM_WALK_CYCLE_M / (40 / 30), 0.03, 0.1],
+      ["move", ANIM_JOG_CYCLE_M / (28 / 30), 0.07, 0.03],
+    ])(
+      "R-27.10: the %s's planted foot moves back against the hips at the library's stride speed (%f m/s) times ANIM_STRIDE_SCALE",
+      async (clip, libraryMps, plantedBand, tolerance) => {
+        const model = await createCharacterModel(await load(id), createGradientMap());
+        const frames = Math.round(model.clipSeconds!.get(clip)! * 30);
+        const foot = new Vector3();
+        const hips = new Vector3();
+        const samples: { y: number; z: number }[] = [];
+        for (let i = 0; i < frames; i += 1) {
+          poseClip(model, clip, i / 30);
+          model.root.getObjectByName("foot_l")!.getWorldPosition(foot);
+          model.root.getObjectByName("pelvis")!.getWorldPosition(hips);
+          samples.push({ y: foot.y, z: foot.z - hips.z });
+        }
+        const lowest = Math.min(...samples.map((q) => q.y));
+        const speeds: number[] = [];
+        for (let i = 0; i + 1 < frames; i += 1) {
+          const a = samples[i]!;
+          const b = samples[i + 1]!;
+          if (a.y < lowest + plantedBand && b.y < lowest + plantedBand)
+            speeds.push((a.z - b.z) * 30);
+        }
+        expect(speeds.length).toBeGreaterThan(0);
+        const mean = speeds.reduce((x, y) => x + y, 0) / speeds.length;
+        const expected = libraryMps * ANIM_STRIDE_SCALE;
+        expect(Math.abs(mean - expected) / expected).toBeLessThan(tolerance);
+        model.dispose();
+      },
+    );
+  },
+);

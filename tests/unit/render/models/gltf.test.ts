@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   GLTF_BOSS_CLIPS,
   GLTF_CLIPS,
+  GLTF_PLAYER_CLIPS,
   cloneCharacter,
   summarizeGltf,
   validateGltfCharacter,
@@ -13,7 +14,7 @@ import {
 
 const GOOD: GltfSummary = {
   boneNames: ["root", "torso", "head", "arm_l", "arm_r", "leg_l", "leg_r"],
-  clipNames: [...GLTF_CLIPS],
+  clipNames: [...GLTF_CLIPS, ...GLTF_PLAYER_CLIPS],
   minY: 0,
   rootScale: [1, 1, 1],
 };
@@ -26,6 +27,12 @@ describe("validateGltfCharacter", () => {
   it("R-27.6: accepts a conforming hero and enemy (good input passes)", () => {
     expect(rules(GOOD)).toEqual([]);
     expect(rules(GOOD, "enemy")).toEqual([]);
+  });
+
+  it("R-27.9: a player class also needs the six locomotion clips; an enemy does not", () => {
+    const bare = { ...GOOD, clipNames: [...GLTF_CLIPS] };
+    expect(rules(bare, "hero")).toEqual(GLTF_PLAYER_CLIPS.map((c) => `animations.${c}|R-27.4`));
+    expect(rules(bare, "enemy")).toEqual([]);
   });
 
   it("R-27.4: a boss also needs the four boss clips", () => {
@@ -84,12 +91,13 @@ describe("summarizeGltf and cloneCharacter", () => {
     }
     return scene;
   }
-  const clips = GLTF_CLIPS.map((name) => new AnimationClip(name, 1, []));
+  const clipNames = [...GLTF_CLIPS, ...GLTF_PLAYER_CLIPS];
+  const clips = clipNames.map((name) => new AnimationClip(name, 1, []));
 
   it("R-27.1, R-27.2: reads the bone names, the clip names and the frame", () => {
     const summary = summarizeGltf({ scene: tree(), animations: clips });
     expect(summary.boneNames).toEqual(GOOD.boneNames);
-    expect(summary.clipNames).toEqual([...GLTF_CLIPS]);
+    expect(summary.clipNames).toEqual(clipNames);
     expect(summary.rootScale).toEqual([1, 1, 1]);
     expect(validateGltfCharacter(summary, { file: FILE, role: "hero" })).toEqual([]);
   });
