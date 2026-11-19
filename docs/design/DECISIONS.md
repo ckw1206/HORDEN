@@ -1933,3 +1933,11 @@
   - **Hover tooltips.** Selection opens the panel; a hover-only tooltip would not work on touch.
 - **Owner to confirm:** lanes instead of a radial layout (decision 1); the readable opening zoom (decision 5); that a bloom's second stat is a corner badge rather than its own glyph; the ratings of R-22.11's constants (zoom 0.25 to 2.5, step 1.25, slack 80 px); that `max` rank is 1 for every node; the disabled Refund node control; the lane colours (ember, aqua, green tokens) as identity only.
 - **Reversal:** revert this commit. The save, port, content records and rulebook numbers are unchanged, so nothing else depends on it.
+
+## D-546 — Projectile bodies turn along their travel, and an enemy's shot is drawn as the hostile bolt
+
+- **Source:** the owner's playtest: "a white object comes along when a character attacks", on every class and on ranged attacks, and "the direction of some skills is wrong".
+- **Measured (real run, dev admin overlay):** the generic friendly bolt is already collapsed for every skill with an attached body (R-32.2; the bridge test now covers distances to the cull range, and the projectile lane has no coarse pool). Two causes remained. (1) The sim publishes every projectile row with `rotY = 0`, so each attached body flew facing +Z. (2) An enemy's shot lives in the same store with `abilityId = null`, so it was published on the friendly lane with tint 0 and drawn as the white friendly bolt, though the `PROJECTILE_HOSTILE` lane and its recipe existed unused.
+- **Decision:** `render/scene/snapshot-bridge` derives each projectile row's heading from its movement between ticks (a row first seen faces away from the player). `sim/snapshot/publish-render-snapshot` publishes an enemy-owned shot on `PROJECTILE_HOSTILE`. Both are publish and render only: the determinism suite runs with no fixture change, and a test shows the state hash unmoved by publishing.
+- **Not changed:** the Physical token (R-25.2) stays. Only the swiftshot arrow layer takes a `steel` tint (`R-32.3` look), because a near-white solid arrow was the reported \"white object\"; the Warrior's slash arcs and the wheeling blade still read pale (Physical token), which nobody has asked to change.
+- **Date:** 2026-11-19. Owner to confirm.

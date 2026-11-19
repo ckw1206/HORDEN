@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   VFX_BURSTS,
+  VFX_COLOURS,
   VFX_MUZZLES,
   VFX_SETS,
   VFX_SHAPES,
@@ -61,5 +62,13 @@ describe("R-32.3 per-skill identity", () => {
     expect(castLayers(look).some((l) => l.prim === "sprite" && l.frames === 8)).toBe(true);
     expect(hitLayers(look).some((l) => l.prim === "orb" && l.parts === 3)).toBe(true);
     expect(hitLayers({ ...look, bits: "none", n: 0 }).some((l) => l.prim === "orb")).toBe(false);
+  });
+});
+
+describe("the Archer's arrow is not the white bolt — R-32.3", () => {
+  it("R-32.3: swiftshot's arrow layer is steel, and the shared Physical token keeps R-25.2's value", () => {
+    const arrow = VFX_SHAPES.needle.body.find((l) => l.prim === "arrow");
+    expect(arrow?.tint).toBe("steel");
+    expect(VFX_COLOURS.physical.primary).toBe(0xd8dee6);
   });
 });

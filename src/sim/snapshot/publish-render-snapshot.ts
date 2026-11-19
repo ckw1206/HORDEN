@@ -80,6 +80,7 @@ import type { LootPickup } from "../loot";
 import {
   LANE_FOR_HEAL_GLOBE,
   LANE_FOR_ORB,
+  LANE_FOR_HOSTILE_PROJECTILE,
   LANE_FOR_PROJECTILE,
   laneForEntity,
   laneForLoot,
@@ -613,7 +614,10 @@ function scoutFor(sim: Sim): Scout {
         slot.y = projectile.position.y;
         slot.z = projectile.position.z;
         slot.rotY = 0;
-        slot.meshKind = LANE_FOR_PROJECTILE;
+        // An enemy's shot is drawn as the hostile bolt, a player's as the friendly one; the
+        // lane is publish-only and never reaches the hash.
+        slot.meshKind =
+          projectile.ownerFaction === "enemy" ? LANE_FOR_HOSTILE_PROJECTILE : LANE_FOR_PROJECTILE;
         // The emitting skill's row in the ability table plus one (`0`: none or unknown); the
         // renderer maps it to the skill's colour.
         slot.tint = projectile.abilityId === null ? 0 : abilityRowOf(projectile.abilityId) + 1;

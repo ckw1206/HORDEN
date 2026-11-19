@@ -82,6 +82,9 @@ export const STORE_LANES: readonly StoreLane[] = [
 /** Projectiles live in the projectile pool, not the entity table (`R-11.14`). */
 export const LANE_FOR_PROJECTILE: MeshKindId = MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
 
+/** An enemy's shot shares the projectile store and is drawn in its own lane (`16` §12.1). */
+export const LANE_FOR_HOSTILE_PROJECTILE: MeshKindId = MESH_KIND.PROJECTILE_HOSTILE;
+
 /** XP orbs live in the run's orb list, not the entity table (`R-9.2`). */
 export const LANE_FOR_ORB: MeshKindId = MESH_KIND.XP_ORB;
 

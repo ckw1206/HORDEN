@@ -80,6 +80,8 @@ const hex = (v: number): number[] =>
 const near = (a: ArrayLike<number>, o: number, want: number[]): boolean =>
   want.every((w, k) => Math.abs(a[o + k]! - w) < 1e-6);
 const SMOKE = [0.62, 0.58, 0.64];
+// The steel of a Physical arrow's shaft (R-32.3).
+const STEEL = [0.42, 0.52, 0.68];
 
 describe("effect layout", () => {
   it("every set's shape draws something in every phase it plays, finite", () => {
@@ -102,10 +104,15 @@ describe("effect layout", () => {
   it("R-25.2: every instance is drawn in its element's colours, never a stray white", () => {
     // The regression this guards: instance colours that do not reach the buffer, or are all one
     // colour, draw every skill white. Each non-physical element's primary must be written, and
-    // nothing outside the token's primary, accent and the shared smoke grey may be.
+    // nothing outside the token's primary, accent, the shared smoke grey and the arrow steel may be.
     for (const token of VFX_COLOUR_TOKENS) {
       const idx = VFX_COLOUR_TOKENS.indexOf(token);
-      const allowed = [hex(VFX_COLOURS[token].primary), hex(VFX_COLOURS[token].accent), SMOKE];
+      const allowed = [
+        hex(VFX_COLOURS[token].primary),
+        hex(VFX_COLOURS[token].accent),
+        SMOKE,
+        STEEL,
+      ];
       for (const set of VFX_SETS.filter((s) => s.colour === token)) {
         let primary = 0;
         for (const phase of [PHASE_CAST, PHASE_TRAVEL, PHASE_IMPACT, PHASE_LINGER]) {

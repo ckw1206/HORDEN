@@ -9,6 +9,7 @@ import {
   PHASE_TRAVEL,
   SET_ATTACHED,
   VFX_PRIMS,
+  VFX_SETS,
   createAttachedBodies,
   createEffectPool,
   layoutAttached,
@@ -128,5 +129,53 @@ describe("the bridge hides the generic bolt — R-32.2", () => {
       expect(bridge.attached.count).toBe(0);
       expect(Array.from(bridge.pools[LANE]!.matrices.slice(0, 12)).some((v) => v !== 0)).toBe(true);
     }
+  });
+});
+
+describe("a projectile body faces its travel direction — R-32.2", () => {
+  const forward = (yaw: number): [number, number] => [Math.sin(yaw), Math.cos(yaw)];
+
+  it("R-32.2: for every attached skill the body's yaw matches the row's movement between ticks", () => {
+    const skills = VFX_SETS.map((d) => d.skillId).filter((id) => {
+      const set = vfxSetIndex(id);
+      return SET_ATTACHED[set] === 1 && abilityRowOf(id) >= 0;
+    });
+    expect(skills.length).toBeGreaterThan(8);
+    for (const skill of skills) {
+      for (const deg of [0, 45, 90, 135, 180, 225, 270, 315]) {
+        const a = (deg * Math.PI) / 180;
+        const dx = Math.sin(a);
+        const dz = Math.cos(a);
+        const bridge = createSnapshotBridge();
+        const tint = abilityRowOf(skill) + 1;
+        const row = (x: number, z: number) => ({
+          index: 7,
+          x,
+          y: 1,
+          z,
+          rotY: 0,
+          meshKind: LANE,
+          tint,
+        });
+        bridge.update(makeSnapshot([row(5 * dx, 5 * dz)], { tick: 1, alpha: 0 }));
+        bridge.update(
+          makeSnapshot([row(5 * dx + 0.4 * dx, 5 * dz + 0.4 * dz)], { tick: 2, alpha: 0 }),
+        );
+        expect(bridge.attached.count, skill).toBe(1);
+        const [fx, fz] = forward(bridge.attached.yaw[0]!);
+        expect(fx, `${skill} ${deg}°`).toBeCloseTo(dx, 4);
+        expect(fz, `${skill} ${deg}°`).toBeCloseTo(dz, 4);
+      }
+    }
+  });
+
+  it("R-32.2: a row seen for the first time faces away from the player; a standing row keeps its heading", () => {
+    const bridge = createSnapshotBridge();
+    const tint = abilityRowOf("cinder_bolt") + 1;
+    const at = (x: number, z: number) => ({ index: 3, x, y: 1, z, rotY: 0, meshKind: LANE, tint });
+    bridge.update(makeSnapshot([at(-6, 0)], { tick: 1, alpha: 0 }));
+    expect(forward(bridge.attached.yaw[0]!)[0]).toBeCloseTo(-1, 4);
+    bridge.update(makeSnapshot([at(-6, 0)], { tick: 2, alpha: 0 }));
+    expect(forward(bridge.attached.yaw[0]!)[0]).toBeCloseTo(-1, 4);
   });
 });

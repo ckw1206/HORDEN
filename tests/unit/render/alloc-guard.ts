@@ -5,25 +5,34 @@ const allocatedBytes = (): number =>
   (getHeapStatistics() as unknown as { total_allocated_bytes: number }).total_allocated_bytes;
 
 /**
- * Bytes V8 allocated while `fn` ran `iterations` times, the least over `batches` batches.
+ * Bytes V8 allocated per call of `fn`, the least over batches of `iterations` calls.
  *
  * `total_allocated_bytes` counts every allocation, live or garbage, so a call that builds
- * an object or array each time shows up as bytes per call; taking the least batch drops
- * the noise of the test runner. A warm-up of four batches runs first so the optimising compiler has run: unoptimised
- * code boxes every double it passes or returns.
+ * an object or array each time shows up as bytes per call. Unoptimised code boxes every double
+ * it passes or returns, and when the optimising compiler runs depends on the machine's load, so
+ * a fixed warm-up is not enough: batches keep running until the least so far has not improved
+ * for ten in a row (at most `maxBatches`). Code that allocates in every call stops improving at
+ * once and keeps its bytes; code that only waited for the compiler drops to its floor first.
  * Allocation-free code measures a few bytes per call; one small array per call measures 50 or more.
  */
 export function minAllocatedBytesPerCall(
   fn: () => void,
   iterations: number,
-  batches: number = 5,
+  maxBatches: number = 400,
 ): number {
   for (let i = 0; i < iterations * 4; i += 1) fn();
   let least = Number.POSITIVE_INFINITY;
-  for (let b = 0; b < batches; b += 1) {
+  let stale = 0;
+  for (let b = 0; b < maxBatches && stale < 10; b += 1) {
     const before = allocatedBytes();
     for (let i = 0; i < iterations; i += 1) fn();
-    least = Math.min(least, allocatedBytes() - before);
+    const used = allocatedBytes() - before;
+    if (used < least * 0.97) {
+      least = used;
+      stale = 0;
+    } else {
+      stale += 1;
+    }
   }
   return least / iterations;
 }

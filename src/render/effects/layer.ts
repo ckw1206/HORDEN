@@ -78,7 +78,7 @@ export interface Layer {
   /** Every n-th part takes the accent colour; 0 for none. */
   accentEvery: number;
   /** Which colour the layer draws in; `smoke` is the shared grey. */
-  tint: "primary" | "accent" | "smoke" | "dark";
+  tint: "primary" | "accent" | "smoke" | "dark" | "steel";
   /** Fade exponent: higher holds brightness longer. */
   fadePow: number;
   /** Size wobble and shader flicker, 0..1. */

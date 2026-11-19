@@ -355,6 +355,14 @@ export function createSnapshotBridge(
   const yawMaxRad = (YAW_RATE_MAX_DEG_S * Math.PI) / 180;
   const yawDeadzoneRad = (YAW_DEADZONE_DEG * Math.PI) / 180;
 
+  // The heading of each projectile row, derived from its own movement: the published yaw of a
+  // projectile is always 0, so a body that rides it would otherwise fly facing +Z (`R-32.2`).
+  // Keyed by the row's index lane; the last position and tick are what a delta is read from.
+  const PROJECTILE_HEADING_SLOTS = 1024;
+  const projHeading = new Float64Array(PROJECTILE_HEADING_SLOTS);
+  const projX = new Float64Array(PROJECTILE_HEADING_SLOTS);
+  const projZ = new Float64Array(PROJECTILE_HEADING_SLOTS);
+  const projTick = new Int32Array(PROJECTILE_HEADING_SLOTS).fill(-1);
   const shadows = createInstancePool(SHADOW_INSTANCES_MAX);
   const attached = createAttachedBodies(PROJECTILE_INSTANCE_CAPACITY);
   // The player's ground height: its height on the last grounded tick, held through a jump.
@@ -559,6 +567,7 @@ export function createSnapshotBridge(
         headingHeld.fill(0);
         headingPrev.fill(0);
         headingTick.fill(-1);
+        projTick.fill(-1);
         yawSeen.fill(0);
         ground[GROUND_SET] = 0;
       }
@@ -716,6 +725,23 @@ export function createSnapshotBridge(
           if (visualIndex === projectileVisual) {
             writeProjectileTint(pool.colors, (pool.live - 1) * COLOR_FLOATS, lanes[base + 6]!);
             const body = PROJECTILE_SET_OF_TINT[lanes[base + 6]!] ?? -1;
+            if (body >= 0) {
+              // Face the way the row moved between ticks; a row first seen (or seen after a gap)
+              // faces away from the player, where every shot starts.
+              const k = lanes[base]! & (PROJECTILE_HEADING_SLOTS - 1);
+              if (projTick[k]! !== snapshot.tick) {
+                const rawX = lanes[base + 1]!;
+                const rawZ = lanes[base + 3]!;
+                projHeading[k] =
+                  projTick[k]! >= 0 && snapshot.tick - projTick[k]! <= 2
+                    ? headingFromDelta(rawX - projX[k]!, rawZ - projZ[k]!, projHeading[k]!)
+                    : headingFromDelta(rawX - cx, rawZ - cz, 0);
+                projX[k] = rawX;
+                projZ[k] = rawZ;
+                projTick[k] = snapshot.tick;
+              }
+              rotY = projHeading[k]!;
+            }
             if (body >= 0 && attached.add(body, x, y, z, rotY)) {
               // The skill's own body draws; the generic bolt keeps its translation, nothing else.
               pool.matrices.fill(

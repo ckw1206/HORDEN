@@ -67,6 +67,8 @@ const PRIM_INDEX: Readonly<Record<string, number>> = Object.fromEntries(
 );
 /** The shared smoke grey, sRGB. */
 const SMOKE_RGB: readonly [number, number, number] = [0.62, 0.58, 0.64];
+/** The steel of a Physical arrow's shaft (R-32.3), sRGB: a hued grey, not the near-white token. */
+const STEEL_RGB: readonly [number, number, number] = [0.42, 0.52, 0.68];
 /** The scorch and crack colour of a ground mark (R-32.5), sRGB. */
 const DARK_RGB: readonly [number, number, number] = [0.1, 0.08, 0.08];
 
@@ -292,9 +294,11 @@ function layoutOne(
         ? SMOKE_RGB
         : lay.tint === "dark"
           ? DARK_RGB
-          : lay.tint === "accent"
-            ? RGB_ACCENT[colourIdx]!
-            : RGB_PRIMARY[colourIdx]!;
+          : lay.tint === "steel"
+            ? STEEL_RGB
+            : lay.tint === "accent"
+              ? RGB_ACCENT[colourIdx]!
+              : RGB_PRIMARY[colourIdx]!;
     for (let k = 0; k < n; k += 1) {
       const off = n > 1 && !repeats ? (lay.stagger * k) / n : 0;
       if (t < off) continue;

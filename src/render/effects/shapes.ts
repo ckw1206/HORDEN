@@ -721,7 +721,7 @@ const BASE_SHAPES = {
   needle: s({
     body: [
       L({ prim: "streak", size0: 0.1, size1: 0.06, aspect: 10, alpha: 0.75 }),
-      L({ prim: "arrow", size0: 0.075, size1: 0.07, aspect: 10 }),
+      L({ prim: "arrow", size0: 0.075, size1: 0.07, aspect: 10, tint: "steel" }),
       L({ prim: "glow", size0: 0.5, size1: 0.35, tint: "accent", alpha: 0.6 }),
     ],
   }),
