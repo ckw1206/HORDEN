@@ -65,7 +65,7 @@
  * recorded at `CharacterDoc` in `types.ts` is not settled here.
  */
 
-import type { UiLocale } from "@/core/contracts";
+import { clampCameraDistance, clampShakeIntensity, type UiLocale } from "@/core/contracts";
 import {
   affixById,
   baseItemById,
@@ -1423,25 +1423,59 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
         to: defaults.audioMuted,
       });
     }
-    const shakeIntensity = repairNumericField(
-      "settings",
-      raw,
+    // A record from before `shakeIntensity` existed held shake-off as `reduceMotion: true`
+    // (`08` §11.1); it loads with shake Off, as that build showed it.
+    const legacyShakeOff = !hasOwn(raw, "shakeIntensity") && reduceMotion;
+    const snapLook = (
+      key: "shakeIntensity" | "cameraDistance",
+      value: number,
+      snap: (value: number) => number,
+    ): number => {
+      const snapped = snap(value);
+      if (snapped !== value) {
+        repairs.push({
+          path: `settings.${key}`,
+          action: "out-of-range-clamped",
+          rule: LOOK_SETTINGS_RULE,
+          from: value,
+          to: snapped,
+        });
+      }
+      return snapped;
+    };
+    const shakeIntensity = snapLook(
       "shakeIntensity",
-      { int: false, min: 0, max: 1, default: defaults.shakeIntensity, rule: LOOK_SETTINGS_RULE },
-      repairs,
+      repairNumericField(
+        "settings",
+        raw,
+        "shakeIntensity",
+        {
+          int: false,
+          min: 0,
+          max: 1,
+          default: legacyShakeOff ? 0 : defaults.shakeIntensity,
+          rule: LOOK_SETTINGS_RULE,
+        },
+        repairs,
+      ),
+      clampShakeIntensity,
     );
-    const cameraDistance = repairNumericField(
-      "settings",
-      raw,
+    const cameraDistance = snapLook(
       "cameraDistance",
-      {
-        int: false,
-        min: 0.8,
-        max: 1.25,
-        default: defaults.cameraDistance,
-        rule: LOOK_SETTINGS_RULE,
-      },
-      repairs,
+      repairNumericField(
+        "settings",
+        raw,
+        "cameraDistance",
+        {
+          int: false,
+          min: 0.8,
+          max: 1.25,
+          default: defaults.cameraDistance,
+          rule: LOOK_SETTINGS_RULE,
+        },
+        repairs,
+      ),
+      clampCameraDistance,
     );
     const flag = (key: "bloom" | "damageNumbers"): boolean => {
       if (!hasOwn(raw, key)) {

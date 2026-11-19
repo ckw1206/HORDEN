@@ -600,7 +600,9 @@ function assemble(
   const postStats: PostStats = {
     active: post !== null,
     msaaSamples: post === null ? 0 : POST_MSAA_SAMPLES,
-    bloomOn: post !== null,
+    get bloomOn(): boolean {
+      return post !== null && post.bloom.enabled;
+    },
     gpuMs: -1,
     gpuFrames: 0,
   };
@@ -706,7 +708,6 @@ function assemble(
       }
       if (post !== null) {
         post.bloom.enabled = look.bloom;
-        postStats.bloomOn = look.bloom;
       }
       damageNumbersOn = look.damageNumbers;
       rig.setDistanceScale(look.cameraDistance);

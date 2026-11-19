@@ -193,4 +193,145 @@ test.describe("[SettingsFeel] look and feel", () => {
 
     assertNoErrors(diagnostics);
   });
+
+  test("@SettingsFeel R-29.14 turning bloom off changes the drawn frame around a bright effect", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const diagnostics = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.route(
+      (url) => url.pathname === "/",
+      (route) => {
+        void route.fulfill({
+          contentType: "text/html",
+          body: "<!doctype html><title>bloom</title><body style='margin:0;background:#0d0f17'>",
+        });
+      },
+    );
+    await page.goto(POST_ON);
+    const result = await page.evaluate(async () => {
+      interface Look {
+        shakeIntensity: number;
+        bloom: boolean;
+        damageNumbers: boolean;
+        cameraDistance: number;
+      }
+      interface Renderer {
+        readonly canvas: HTMLCanvasElement;
+        readonly post?: { active: boolean; bloomOn: boolean };
+        setLook?(look: Look): void;
+        draw(snapshot: unknown, dtSeconds: number, input: unknown): void;
+        skillCast(info: Record<string, unknown>): void;
+        dispose(): void;
+      }
+      const url = "/src/render/scene/index.ts";
+      const mod = (await import(/* @vite-ignore */ url)) as {
+        createRunRenderer(host: HTMLElement): Renderer;
+      };
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;";
+      document.body.appendChild(host);
+      const renderer = mod.createRunRenderer(host);
+      const handleOf = (id: number): number => 2 ** 32 + id + 1;
+      const entities = new Float32Array(7);
+      entities.set([1, 0, 0, 0, Math.PI, 4, 0]);
+      const snapshot = (tick: number) => ({
+        tick,
+        alpha: 1,
+        entities,
+        entityHandles: new Float64Array([handleOf(0)]),
+        orbValues: new Float32Array(1),
+        player: { handle: handleOf(0), x: 0, y: 0, z: 0, rotY: 0, grounded: true },
+        lockOnHandle: null,
+        bosses: [],
+      });
+      const probe = document.createElement("canvas");
+      probe.width = renderer.canvas.width;
+      probe.height = renderer.canvas.height;
+      const ctx = probe.getContext("2d", { willReadFrequently: true })!;
+      const read = (): Uint8ClampedArray => {
+        ctx.drawImage(renderer.canvas, 0, 0);
+        return ctx.getImageData(0, 0, probe.width, probe.height).data;
+      };
+      const look: Look = { shakeIntensity: 1, bloom: true, damageNumbers: true, cameraDistance: 1 };
+      // Let the effect sprites and the model load, then light the frame with a fire cast.
+      await new Promise((done) => setTimeout(done, 4000));
+      renderer.draw(snapshot(1), 0.016, null);
+      renderer.skillCast({ skillId: "flame_nova", x: 0, y: 0, z: 0.5, targetHandle: handleOf(0) });
+      for (let t = 0; t < 4; t += 1) renderer.draw(snapshot(2 + t), 0.04, null);
+      // A zero step freezes every effect, so the same frame can be drawn again.
+      renderer.draw(snapshot(8), 0, null);
+      const on1 = Uint8ClampedArray.from(read());
+      renderer.draw(snapshot(8), 0, null);
+      const on2 = Uint8ClampedArray.from(read());
+      renderer.setLook?.({ ...look, bloom: false });
+      renderer.draw(snapshot(8), 0, null);
+      const off = Uint8ClampedArray.from(read());
+      const postOn = renderer.post?.bloomOn ?? null;
+      let repeatDiff = 0;
+      let bloomDiff = 0;
+      let bloomMax = 0;
+      let onSum = 0;
+      let offSum = 0;
+      for (let i = 0; i < on1.length; i += 4) {
+        const sum = (d: Uint8ClampedArray): number => d[i]! + d[i + 1]! + d[i + 2]!;
+        if (Math.abs(sum(on1) - sum(on2)) > 6) repeatDiff += 1;
+        const delta = sum(on1) - sum(off);
+        if (Math.abs(delta) > 6) bloomDiff += 1;
+        bloomMax = Math.max(bloomMax, Math.abs(delta));
+        onSum += sum(on1);
+        offSum += sum(off);
+      }
+      const active = renderer.post?.active ?? false;
+      renderer.dispose();
+      return { active, postOn, repeatDiff, bloomDiff, bloomMax, onSum, offSum };
+    });
+    console.log("bloom pixel probe", JSON.stringify(result));
+    expect(result.active, "?post=on runs the composer").toBe(true);
+    expect(result.postOn, "the readout follows the pass").toBe(false);
+    expect(result.repeatDiff, "control: the same frame drawn twice is identical").toBe(0);
+    expect(result.bloomDiff, "bloom off changes the pixels around the effect").toBeGreaterThan(
+      1000,
+    );
+    expect(result.onSum, "bloom adds light, so the frame is brighter with it").toBeGreaterThan(
+      result.offSum,
+    );
+    assertNoErrors(diagnostics);
+  });
+
+  test("@SettingsFeel the Settings sections do not overflow sideways at 390 x 844", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const diagnostics = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(POST_OFF);
+    await openCamp(page);
+    await page.getByTestId("tab-settings").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const section of ["controls", "display", "accessibility", "audio", "look"]) {
+      await page.getByTestId(`settings-section-${section}`).click();
+      await page.waitForTimeout(500); // the screen fades in
+      const overflow = await page.evaluate(() => {
+        const panel = document.querySelector<HTMLElement>("[data-testid='settings-panel']")!;
+        const box = panel.getBoundingClientRect();
+        const wide: string[] = [];
+        for (const el of panel.querySelectorAll<HTMLElement>("*")) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1)) {
+            wide.push(el.getAttribute("data-testid") ?? el.tagName);
+          }
+        }
+        const doc = document.documentElement;
+        return {
+          page: doc.scrollWidth - doc.clientWidth,
+          panel: panel.scrollWidth - panel.clientWidth,
+          wide,
+        };
+      });
+      expect(overflow, `section ${section}`).toEqual({ page: 0, panel: 0, wide: [] });
+    }
+    assertNoErrors(diagnostics);
+  });
 });

@@ -656,7 +656,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       await expect(page.getByTestId(`setting-${id}-control`), id).toBeDisabled();
       await expect(page.getByTestId(`setting-${id}-control`), id).toContainText(NOT_IN_PHASE);
     }
-    // Damage numbers left the shelf with the look-and-feel group (`R-24.16`): a live toggle.
+    // Damage numbers is a live toggle in Look and feel (`R-24.16`).
     await page.getByTestId("settings-section-look").click();
     await expect(page.getByTestId("setting-damage-numbers-control")).toBeEnabled();
     await expect(page.getByTestId("setting-damage-numbers-control")).not.toContainText(

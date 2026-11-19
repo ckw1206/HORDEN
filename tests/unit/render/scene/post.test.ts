@@ -185,17 +185,38 @@ describe("selectPostPlan — R-29.7", () => {
     expect(mount({ gl: true, search: "?post=off" }).post!.active).toBe(false);
     expect(mount({ gl: false }).post!.active).toBe(false);
   });
-  it("R-29.14: the bloom setting turns the bloom pass off and on; with post off it reads false", () => {
-    const look = { shakeIntensity: 1, bloom: false, damageNumbers: true, cameraDistance: 1 };
-    const on = mount({ gl: true });
-    expect(on.post!.bloomOn).toBe(true);
-    on.setLook!(look);
-    expect(on.post!.bloomOn).toBe(false);
-    on.setLook!({ ...look, bloom: true });
-    expect(on.post!.bloomOn).toBe(true);
-    const off = mount({ gl: true, search: "?post=off" });
-    off.setLook!({ ...look, bloom: true });
-    expect(off.post!.bloomOn).toBe(false);
+  it("R-29.14: the bloom setting enables and disables the bloom pass itself; with post off it reads false", () => {
+    // Record the pass's real `enabled` flag, which the readout and the drawn frame follow.
+    const flags = new WeakMap<object, boolean>();
+    const bloomPasses: UnrealBloomPass[] = [];
+    Object.defineProperty(UnrealBloomPass.prototype, "enabled", {
+      configurable: true,
+      get(this: UnrealBloomPass) {
+        return flags.get(this);
+      },
+      set(this: UnrealBloomPass, value: boolean) {
+        if (!flags.has(this)) bloomPasses.push(this);
+        flags.set(this, value);
+      },
+    });
+    try {
+      const look = { shakeIntensity: 1, bloom: false, damageNumbers: true, cameraDistance: 1 };
+      const on = mount({ gl: true });
+      const pass = bloomPasses[bloomPasses.length - 1]!;
+      expect(pass.enabled).toBe(true);
+      expect(on.post!.bloomOn).toBe(true);
+      on.setLook!(look);
+      expect(pass.enabled).toBe(false);
+      expect(on.post!.bloomOn).toBe(false);
+      on.setLook!({ ...look, bloom: true });
+      expect(pass.enabled).toBe(true);
+      expect(on.post!.bloomOn).toBe(true);
+      const off = mount({ gl: true, search: "?post=off" });
+      off.setLook!({ ...look, bloom: true });
+      expect(off.post!.bloomOn).toBe(false);
+    } finally {
+      delete (UnrealBloomPass.prototype as unknown as Record<string, unknown>)["enabled"];
+    }
   });
   it("R-29.1: the renderer is tone mapped with Neutral whether or not post is on", () => {
     mount({ gl: true });

@@ -560,7 +560,7 @@ describe("D6 settings (§5.2)", () => {
       musicVolume: 0.6,
       sfxVolume: 0.8,
       audioMuted: false,
-      shakeIntensity: 1,
+      shakeIntensity: 0, // reduceMotion true without the field is the old shake-off (08 §11.1)
       bloom: true,
       damageNumbers: true,
       cameraDistance: 1,
@@ -822,5 +822,38 @@ describe("D6 settings: the look-and-feel fields (R-28.15, R-29.14, R-24.16, R-4.
       bloom: true,
       damageNumbers: true,
     });
+  });
+
+  it("R-28.15 R-4.14: an in-range value off the choices snaps to the nearest choice, a midpoint to the larger", () => {
+    const snap = (shakeIntensity: number, cameraDistance: number) => {
+      const { value, repairs } = expectRepaired(
+        validateSettingsDoc({ ...defaultSettings(), shakeIntensity, cameraDistance }),
+      );
+      return { shake: value.shakeIntensity, cam: value.cameraDistance, repairs };
+    };
+    expect(snap(0.7, 1.1)).toMatchObject({ shake: 0.5, cam: 1 });
+    expect(snap(0.8, 1.2)).toMatchObject({ shake: 1, cam: 1.25 });
+    expect(snap(0.25, 0.9)).toMatchObject({ shake: 0.5, cam: 1 });
+    expect(snap(0.1, 0.85)).toMatchObject({ shake: 0, cam: 0.8 });
+    expect(snap(0.7, 1.1).repairs).toEqual([
+      ["settings.shakeIntensity", "out-of-range-clamped"],
+      ["settings.cameraDistance", "out-of-range-clamped"],
+    ]);
+  });
+
+  it("R-28.15: a missing shakeIntensity is Off beside reduceMotion true (the old shake-off) and Normal beside false", () => {
+    const rest: Record<string, unknown> = { ...defaultSettings() };
+    delete rest["shakeIntensity"];
+    const off = expectRepaired(validateSettingsDoc({ ...rest, reduceMotion: true }));
+    expect(off.value.shakeIntensity).toBe(0);
+    expect(off.repairs).toEqual([["settings.shakeIntensity", "missing-field-default"]]);
+    expect(
+      expectRepaired(validateSettingsDoc({ ...rest, reduceMotion: false })).value.shakeIntensity,
+    ).toBe(1);
+    // A present value is never overridden by reduceMotion.
+    expect(
+      expectOk(validateSettingsDoc({ ...defaultSettings(), reduceMotion: true, shakeIntensity: 1 }))
+        .shakeIntensity,
+    ).toBe(1);
   });
 });

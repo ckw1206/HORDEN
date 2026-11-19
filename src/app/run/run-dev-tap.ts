@@ -21,7 +21,7 @@ export interface RunDevHandle {
   /** The live sim. The tap reads it and writes only through the sim's own writers, at a tick boundary. */
   readonly sim: Sim;
   /** The run's renderer, for the readout of what it drew (`stats`, `post`). Read only. */
-  readonly renderer: RunRenderer;
+  readonly renderer: Pick<RunRenderer, "stats" | "post">;
   /** Build a fresh run (a new seed unless the tap's setup adjustment fixes one). */
   restart(): void;
   /** Ask for the pointer lock (a user gesture's job). */

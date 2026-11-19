@@ -1,3 +1,4 @@
+import { BLOOM_SETTING_DEFAULT } from "@/core/contracts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FX_CORE_GAIN, FX_CORE_WHITE } from "@/render/effects";
@@ -60,6 +61,7 @@ const CODE: Readonly<Record<string, number | string | readonly number[]>> = {
   GRADE_ASHEN_LUMA_RETAIN_MIN: LIMITS.ashenLumaRetainMin,
   SHADOW_BLEND_EXP,
   AMBIENT_LUMA_FLOOR: LIGHT_CONFIG.ambientLumaFloor,
+  BLOOM_SETTING_DEFAULT: String(BLOOM_SETTING_DEFAULT),
 };
 
 /** The numbers in a table cell, in order: `0.3 / 0.65 / 1.0` or `(−30, −60, −20)` or `0.15 for ...`. */

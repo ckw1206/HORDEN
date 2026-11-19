@@ -147,8 +147,8 @@ export interface PostStats {
   readonly active: boolean;
   /** Samples of the HDR target (0 with post off). */
   readonly msaaSamples: number;
-  /** The bloom pass runs (`R-29.14`): post is active and the `bloom` setting is on. */
-  bloomOn: boolean;
+  /** The bloom pass runs (`R-29.14`): read from the pass itself, so it is true only while post is active and the pass is enabled. */
+  readonly bloomOn: boolean;
   /** GPU milliseconds of the last timed frame; `-1` when no timer is running (`?gputime=1` on a GPU with the query extension). */
   gpuMs: number;
   /** Timed frames collected. */

@@ -21,12 +21,24 @@ export const BLOOM_SETTING_DEFAULT = true;
 /** `R-24.16` `DAMAGE_NUMBERS_DEFAULT`. */
 export const DAMAGE_NUMBERS_DEFAULT = true;
 
-/** Clamp a shake multiplier to `[0, 1]` (`R-28.15`); a non-finite value is the default. */
-export function clampShakeIntensity(value: number): number {
-  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : SHAKE_INTENSITY_DEFAULT;
+/** The choice nearest `value`; a value midway between two choices goes to the larger (`R-28.15`, `R-4.14`). */
+function snapToChoice(value: number, choices: readonly number[]): number {
+  for (let i = 0; i + 1 < choices.length; i++) {
+    if (value < (choices[i]! + choices[i + 1]!) / 2) return choices[i]!;
+  }
+  return choices[choices.length - 1]!;
 }
 
-/** Clamp a camera distance multiplier to `[0.8, 1.25]` (`R-4.14`); a non-finite value is the default. */
+/** Snap a shake multiplier to the nearest of `SHAKE_INTENSITY_CHOICES` (`R-28.15`); a non-finite value is the default. */
+export function clampShakeIntensity(value: number): number {
+  return Number.isFinite(value)
+    ? snapToChoice(value, SHAKE_INTENSITY_CHOICES)
+    : SHAKE_INTENSITY_DEFAULT;
+}
+
+/** Snap a camera distance multiplier to the nearest of `CAM_DISTANCE_SCALE_CHOICES` (`R-4.14`); a non-finite value is the default. */
 export function clampCameraDistance(value: number): number {
-  return Number.isFinite(value) ? Math.min(1.25, Math.max(0.8, value)) : CAM_DISTANCE_SCALE_DEFAULT;
+  return Number.isFinite(value)
+    ? snapToChoice(value, CAM_DISTANCE_SCALE_CHOICES)
+    : CAM_DISTANCE_SCALE_DEFAULT;
 }

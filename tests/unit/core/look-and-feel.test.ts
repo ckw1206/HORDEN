@@ -29,4 +29,16 @@ describe("look-and-feel rulebook values", () => {
     expect(clampCameraDistance(5)).toBe(1.25);
     expect(clampCameraDistance(Number.NaN)).toBe(1);
   });
+
+  it("R-28.15 R-4.14: snaps to the nearest choice, a midpoint to the larger; a choice is unchanged", () => {
+    for (const c of SHAKE_INTENSITY_CHOICES) expect(clampShakeIntensity(c)).toBe(c);
+    for (const c of CAM_DISTANCE_SCALE_CHOICES) expect(clampCameraDistance(c)).toBe(c);
+    expect(clampShakeIntensity(0.7)).toBe(0.5);
+    expect(clampShakeIntensity(0.8)).toBe(1);
+    expect(clampShakeIntensity(0.25)).toBe(0.5);
+    expect(clampCameraDistance(1.1)).toBe(1);
+    expect(clampCameraDistance(1.2)).toBe(1.25);
+    expect(clampCameraDistance(0.9)).toBe(1);
+    expect(clampCameraDistance(1.125)).toBe(1.25);
+  });
 });

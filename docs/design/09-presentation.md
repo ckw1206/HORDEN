@@ -254,11 +254,11 @@ Built in `camera-rig.ts` (the springs) and `feel.ts` (the inputs), all damped an
 | `UltimateUsed` | `SHAKE_ULTIMATE` | the largest non-boss impulse |
 | `BossDefeated` | `SHAKE_BOSS_DEFEAT` | encounter punctuation |
 
-Hurt, heavy and crit cues carry cooldowns so a crowd cannot flush the larger impulses out of the ring. The offset is applied to a copy of the rig's eye and yaw each frame (the rig's own pose is its smoothed state), and the yaw part turns the camera after it looks at the pivot. Shake is off under `reduceMotion` and under the `screenShake` setting.
+Hurt, heavy and crit cues carry cooldowns so a crowd cannot flush the larger impulses out of the ring. The offset is applied to a copy of the rig's eye and yaw each frame (the rig's own pose is its smoothed state), and the yaw part turns the camera after it looks at the pivot. Shake is off under `reduceMotion` and scaled by the `shakeIntensity` setting (R-28.15).
 
 The player's `shakeIntensity` setting (R-28.15: off, low or normal) multiplies every request before it enters the ring, so the budget below is unchanged; the same section's camera distance (R-4.14), bloom (R-29.14) and damage-number (R-24.16) settings are read by the renderer through `RunRenderer.setLook`, once a frame, and are render only.
 
-The budget is exactly R-4.5: impulses are additive, at most `SHAKE_IMPULSE_CAP` (8) impulses live with the oldest dropped on overflow, each decaying exponentially over `SHAKE_DECAY_S`; total displacement is clamped to `SHAKE_MAX_AMPLITUDE_M` and total yaw to `SHAKE_MAX_YAW_RAD`. **Shake is disabled entirely when `reduceMotion` is on** (R-14.11/R-4.5) or the `screenShake` setting is off. The shake controller applies its offset **after** all other camera transforms (pivot, push-in, framing) so a shake can never fight the push-in floor or the framing lerp; it is added to the camera's local position/yaw and never to the pivot.
+The budget is exactly R-4.5: impulses are additive, at most `SHAKE_IMPULSE_CAP` (8) impulses live with the oldest dropped on overflow, each decaying exponentially over `SHAKE_DECAY_S`; total displacement is clamped to `SHAKE_MAX_AMPLITUDE_M` and total yaw to `SHAKE_MAX_YAW_RAD`. **Shake is disabled entirely when `reduceMotion` is on** (R-14.11/R-4.5) and scaled by the `shakeIntensity` setting (R-28.15). The shake controller applies its offset **after** all other camera transforms (pivot, push-in, framing) so a shake can never fight the push-in floor or the framing lerp; it is added to the camera's local position/yaw and never to the pivot.
 
 ---
 

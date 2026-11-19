@@ -13,7 +13,8 @@ import {
 } from "../../save/service/env";
 
 // Rules protected: R-18.8 (a persisted setting is written once, debounced; a session-only one
-// writes nothing), `12` §5.2 (five durable fields), `08` §11.1 (the lossy reduceMotion rule),
+// writes nothing), `12` §5.2 A5 (the durable fields), `08` §11.1 (reduceMotion means reduced motion
+// only; an old record without shakeIntensity that held reduceMotion true loads shake Off),
 // `08` §11.2 (C6 on a refused or unreadable record), R-4.2 (live sensitivity), R-11.5.
 
 const KEY = "local";
@@ -246,6 +247,21 @@ describe("settings service over the real save service", () => {
     svc.write({ reducedMotion: true });
     await svc.flush();
     expect(save.peekSettings()?.reduceMotion).toBe(true);
+  });
+
+  it("R-28.15: a record saved before shakeIntensity existed loads shake Off when it held reduceMotion true, Normal otherwise", async () => {
+    const legacy: Record<string, unknown> = { ...STORED };
+    delete legacy["shakeIntensity"];
+    const off = await loaded({ ...legacy, reduceMotion: true } as SettingsDoc);
+    expect(off.model).toMatchObject({ reducedMotion: true, shakeIntensity: 0 });
+    freshIndexedDb();
+    const normal = await loaded({ ...legacy, reduceMotion: false } as SettingsDoc);
+    expect(normal.model).toMatchObject({ reducedMotion: false, shakeIntensity: 1 });
+  });
+
+  it("R-28.15 R-4.14: a saved value between choices loads as the nearest choice", async () => {
+    const { model } = await loaded({ ...STORED, shakeIntensity: 0.7, cameraDistance: 1.1 });
+    expect(model).toMatchObject({ shakeIntensity: 0.5, cameraDistance: 1 });
   });
 
   it("an out-of-range shake or camera distance is clamped (R-28.15, R-4.14)", async () => {

@@ -24,14 +24,16 @@ import {
   quietService,
 } from "./env";
 
-// A record saved before the audio fields keeps its values and gains their R-31.3 defaults.
+// A record saved before the audio fields keeps its values and gains their R-31.3 defaults. The
+// fixture holds `reduceMotion: true` and no `shakeIntensity`, which is the old shake-off, so shake
+// loads as 0 (R-28.15).
 const SETTINGS_PAYLOAD = {
   ...(settings11 as { payload: object }).payload,
   masterVolume: 0.8,
   musicVolume: 0.6,
   sfxVolume: 0.8,
   audioMuted: false,
-  shakeIntensity: 1,
+  shakeIntensity: 0,
   bloom: true,
   damageNumbers: true,
   cameraDistance: 1,
