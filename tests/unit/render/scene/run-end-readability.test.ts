@@ -14,6 +14,7 @@ import {
   RUN_END_CLEAR_OUTER_M,
   RUN_END_PITCH_RAD,
   clearCrowdAround,
+  clearedHeadY,
   createCrowdClear,
   createCameraRig,
   createRunEndBeat,
@@ -146,6 +147,14 @@ describe("R-28.14 the fallen player is not covered by the crowd at the end of th
     // An eye already looking down from above that angle is not pulled down to it.
     const steep = endPose(0, 1, 1.1);
     expect(elevation(steep)).toBeGreaterThan(RUN_END_PITCH_RAD);
+  });
+});
+
+describe("R-28.14 clearedHeadY", () => {
+  it("puts a cleared body's head at the same share of its height, and a whole body's at its full height", () => {
+    expect(clearedHeadY(2, 1.8, 1)).toBeCloseTo(3.8, 6);
+    expect(clearedHeadY(2, 1.8, 0.5)).toBeCloseTo(2.9, 6);
+    expect(clearedHeadY(2, 1.8, 0)).toBeCloseTo(2, 6);
   });
 });
 

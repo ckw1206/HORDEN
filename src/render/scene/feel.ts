@@ -88,6 +88,15 @@ export function crowdDensity(
   return (n - CAM_DENSITY_LOW) / (CAM_DENSITY_HIGH - CAM_DENSITY_LOW);
 }
 
+/**
+ * `R-28.14`: the height of a body's head above the ground, `heightM` tall at whole size, when the
+ * run-end clearing has shrunk it to the share `k` (`1` for a body not cleared): damage numbers and
+ * hit effects placed at the head follow the body down.
+ */
+export function clearedHeadY(baseY: number, heightM: number, k: number): number {
+  return baseY + heightM * k;
+}
+
 /** Entity slots the clearing table keys (a handle's index modulo this, checked against the handle). */
 const CLEAR_SLOTS = 4096;
 

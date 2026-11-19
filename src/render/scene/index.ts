@@ -65,6 +65,7 @@ export {
   RUN_END_KIND,
   bendXpOrbs,
   clearCrowdAround,
+  clearedHeadY,
   createCrowdClear,
   createRateLimiter,
   createRunEndBeat,

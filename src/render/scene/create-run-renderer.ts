@@ -100,6 +100,7 @@ import {
   RUN_END_KIND,
   bendXpOrbs,
   clearCrowdAround,
+  clearedHeadY,
   createCrowdClear,
   createRateLimiter,
   createRunEndBeat,
@@ -589,7 +590,11 @@ function assemble(
       const visual = VISUALS[visualIndexForMeshKind(lanes[base + 5]!)]!;
       out.x = lanes[base + 1]!;
       // A body shrunk by the run-end clearing (`R-28.14`) has its head at the same share of its height.
-      out.y = lanes[base + 2]! + (visual.liftM + visual.heightM) * crowdClear.scaleOf(handle);
+      out.y = clearedHeadY(
+        lanes[base + 2]!,
+        visual.liftM + visual.heightM,
+        crowdClear.scaleOf(handle),
+      );
       out.z = lanes[base + 3]!;
       out.index = lanes[base]!;
       return true;
