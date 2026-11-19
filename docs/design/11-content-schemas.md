@@ -2108,7 +2108,7 @@ interface ClassDef {
   dashStyle: "dash" | "blink" | "leap";         // R-21.2, a registry key
   weaponTypes: readonly WeaponType[];           // R-23.3; the first is the default; declared here in B2
   slots: readonly GearSlot[];                   // R-23.1; added by branch B4
-  treeId: string;                               // R-22.1; added by branch B5
+  treeId: string;                               // R-22.12; added by branch B5
 }
 
 // CharacterDef (§5.1) gains:
@@ -2124,7 +2124,7 @@ buffEntries?: readonly StatModifier[]; buffDurationS?: number;   // self_buff, R
 // UpgradeDef (§5.x) gains:
 classIds?: readonly ClassDef["id"][];           // R-21.12
 
-// content/skill-trees (R-22.1, 21 §2)
+// content/skill-trees (R-22.12, 21 §2)
 interface SkillTreeDef { id: string; classId: ClassDef["id"]; startNodeId: string; nodes: readonly TreeNode[]; }
 interface TreeNode {
   id: string; kind: "start" | "bud" | "bloom" | "heartwood";

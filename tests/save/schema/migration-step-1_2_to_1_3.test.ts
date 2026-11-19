@@ -37,7 +37,7 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe("migrate_1_2_to_1_3 — the §16.2 profile step", () => {
-  it("12 §16.2 (R-22.2): the 1.2 fixture maps to the 1.3 golden, field for field (integrity aside)", () => {
+  it("12 §16.2 (R-22.13): the 1.2 fixture maps to the 1.3 golden, field for field (integrity aside)", () => {
     const out = step(clone(v12)) as unknown as Record<string, unknown>;
     const golden = clone(v13) as unknown as Record<string, unknown>;
     expect({ ...out, integrity: null }).toEqual({ ...golden, integrity: null });

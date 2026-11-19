@@ -1352,7 +1352,7 @@ never convert into each other, and each has its own sinks:
 
 | Currency | Earned from | Spent on | Rule |
 |---|---|---|---|
-| Essence | kills, bosses, regions, run completion, Survival score, events (§7) | the laboratory (§9); skill-tree nodes | R-15.3–R-15.5, R-22.3 |
+| Essence | kills, bosses, regions, run completion, Survival score, events (§7) | the laboratory (§9); skill-tree nodes | R-15.3–R-15.5, R-22.14 |
 | Gold | gold pickups: kills, elites, bosses, the Gilded Imp, round clears; salvage refunds | gear upgrades; affix rerolls | R-23.6, R-23.17–R-23.20 |
 
 Essence stays banked at the kill (R-9.3) and is shown on the way in as the Essence wisp (R-24.6),

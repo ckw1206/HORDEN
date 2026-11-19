@@ -44,7 +44,7 @@ export interface HubPortSave {
   upgradeItem(uid: number): Promise<CampResult>;
   rerollAffix(uid: number, affixIndex: number): Promise<CampResult>;
   salvageItem(uid: number): Promise<CampResult>;
-  /** `R-22.3`, `R-22.4` — a tree action is one atomic profile write, like a camp operation. */
+  /** `R-22.14`, `R-22.4` — a tree action is one atomic profile write, like a camp operation. */
   allocateTreeNode(classId: string, nodeId: string): Promise<TreeResult>;
   resetSkillTree(classId: string): Promise<TreeResult>;
 }
@@ -83,7 +83,7 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
   };
 }
 
-/** The saved trees of `doc` (`R-22.2`, `12` §16.1), per class id. */
+/** The saved trees of `doc` (`R-22.13`, `12` §16.1), per class id. */
 function toSkillTreesReadModel(doc: ProfileDoc): Record<string, ClassTreeReadModel> {
   const out: Record<string, ClassTreeReadModel> = {};
   for (const [classId, tree] of Object.entries(doc.skillTrees.byClass)) {

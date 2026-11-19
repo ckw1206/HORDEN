@@ -1078,7 +1078,7 @@ export class SaveService implements SaveBoundary {
     return this.applyCampOp((base) => salvageItem(base, uid));
   }
 
-  /** R-22.2, R-22.3 — allocate node `nodeId` of `classId`'s tree, paying Essence. */
+  /** R-22.13, R-22.14 — allocate node `nodeId` of `classId`'s tree, paying Essence. */
   allocateTreeNode(classId: string, nodeId: string): Promise<ReturnType<typeof allocateTreeNode>> {
     return this.applyCampOp((base) => allocateTreeNode(base, classId, nodeId));
   }

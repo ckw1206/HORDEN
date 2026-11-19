@@ -1,6 +1,6 @@
 /**
- * `app/hub/hub-port` — the skill tree actions (`12` §16.4). Rules: R-22.2 (connected nodes),
- * R-22.3 (price paid from the Essence balance), R-22.4 (reset refund), R-18.15 (camp-only).
+ * `app/hub/hub-port` — the skill tree actions (`12` §16.4). Rules: R-22.13 (connected nodes),
+ * R-22.14 (price paid from the Essence balance), R-22.4 (reset refund), R-18.15 (camp-only).
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -37,8 +37,8 @@ function rig(essence: number, options: { live?: boolean; failWrite?: boolean } =
   return { port, held, changed };
 }
 
-describe("profile read model (R-22.2)", () => {
-  it("R-22.2: carries each class's allocated nodes and Essence spent", () => {
+describe("profile read model (R-22.13)", () => {
+  it("R-22.13: carries each class's allocated nodes and Essence spent", () => {
     const doc = defaultProfile();
     doc.skillTrees.byClass.archer = { allocated: { archer_quickdraw_t1: 1 }, essenceSpent: 30 };
     const model = toProfileReadModel(doc);
@@ -50,8 +50,8 @@ describe("profile read model (R-22.2)", () => {
   });
 });
 
-describe("tree actions (R-22.2, R-22.3, R-22.4, R-18.15)", () => {
-  it("R-22.3: allocating pays the price, saves the node and republishes the profile", async () => {
+describe("tree actions (R-22.13, R-22.14, R-22.4, R-18.15)", () => {
+  it("R-22.14: allocating pays the price, saves the node and republishes the profile", async () => {
     const r = rig(100);
     expect(await r.port.allocateTreeNode("archer", "archer_quickdraw_t1")).toEqual({ ok: true });
     expect(r.held.doc.currency.essenceBalance).toBe(70);
@@ -62,7 +62,7 @@ describe("tree actions (R-22.2, R-22.3, R-22.4, R-18.15)", () => {
     expect(r.changed).toHaveBeenCalledOnce();
   });
 
-  it("R-22.2, R-22.3: refusals map to the reasons the screen words, and change nothing", async () => {
+  it("R-22.13, R-22.14: refusals map to the reasons the screen words, and change nothing", async () => {
     const r = rig(10);
     expect(await r.port.allocateTreeNode("archer", "archer_quickdraw_t1")).toEqual({
       ok: false,

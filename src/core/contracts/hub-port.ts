@@ -123,7 +123,7 @@ export interface ClassTreeReadModel {
   readonly essenceSpent: number;
 }
 
-/** `R-22.2`–`R-22.4` — the result of a camp tree action. A refusal changes nothing. */
+/** `R-22.13`, `R-22.14`, `R-22.4` — the result of a camp tree action. A refusal changes nothing. */
 export type TreeOutcome =
   | { readonly ok: true }
   | {
@@ -148,7 +148,7 @@ export interface ProfileReadModel {
   readonly goldBalance: number;
   /** `R-23.1`–`R-23.8` — the saved inventory (D9, `12` §16). */
   readonly inventory: InventoryReadModel;
-  /** `R-22.2` — the saved skill trees (D10, `12` §16), per class id. */
+  /** `R-22.13` — the saved skill trees (D10, `12` §16), per class id. */
   readonly skillTrees: Readonly<Record<string, ClassTreeReadModel>>;
   /** `R-15.7` — the `CharacterDef.id`s the profile owns. */
   readonly ownedCreatureIds: readonly string[];
@@ -218,7 +218,7 @@ export interface HubPort {
   rerollAffix(uid: number, affixIndex: number): Promise<CampOutcome>;
   /** Salvage the unequipped item `uid` (`R-23.7`). */
   salvageItem(uid: number): Promise<CampOutcome>;
-  /** Allocate node `nodeId` of `classId`'s tree, paying its Essence price (`R-22.2`, `R-22.3`). */
+  /** Allocate node `nodeId` of `classId`'s tree, paying its Essence price (`R-22.13`, `R-22.14`). */
   allocateTreeNode(classId: string, nodeId: string): Promise<TreeOutcome>;
   /** Reset `classId`'s tree and refund its Essence (`R-22.4`). */
   resetSkillTree(classId: string): Promise<TreeOutcome>;

@@ -225,7 +225,7 @@ describe("constructors hand out fresh objects, never shared state", () => {
   });
 });
 
-describe("defaultSkillTrees() — D10 (§16.1, R-22.2)", () => {
+describe("defaultSkillTrees() — D10 (§16.1, R-22.13)", () => {
   it("every class empty with nothing spent, one entry per class, and defaultProfile carries it", () => {
     expect(defaultSkillTrees()).toEqual({
       byClass: {

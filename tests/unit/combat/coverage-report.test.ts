@@ -37,6 +37,8 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   ...laterBranch("not implemented: lands with branch B6 (skill effects)", ["R-25.5", "R-25.7"]),
   "R-1.3": "implemented; existing tests cite it outside their titles",
   "R-22.1": "retired (tombstone), replaced by R-22.12; no test can name a retired rule",
+  "R-22.2": "retired (tombstone), replaced by R-22.13; no test can name a retired rule",
+  "R-22.3": "retired (tombstone), replaced by R-22.14; no test can name a retired rule",
   "R-22.6": "retired (tombstone), replaced by R-22.15; no test can name a retired rule",
   "R-22.9":
     "constants retired by R-22.20 (the stat-clamp and heartwood constants it still lists are named by R-22.7 and R-22.8)",
