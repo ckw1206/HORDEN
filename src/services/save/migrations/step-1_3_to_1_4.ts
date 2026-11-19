@@ -5,20 +5,24 @@
  * id can be carried. Each class tree is reset: its `essenceSpent` is added to
  * `currency.essenceBalance` always in full (`12-save.md` §16.2), whatever R-22.4's refund
  * percentage, and its allocation is cleared to the new shape (node id to rank). An entry whose
- * class has no tree is carried over unchanged and refunds nothing, as §16.3's validator keeps it.
+ * class had no tree when `1.4` shipped is carried over unchanged and refunds nothing, as §16.3's
+ * validator keeps it.
  * §6.3 in force: pure; total over 1.3 (every read guarded); nothing dropped (envelope keys,
  * payload keys and unknown tree keys survive verbatim); rejects where no honest result exists
  * (a `skillTrees` that is not an object, a class entry with an `allocated` that is already a
  * rank map, a balance that is not a number); one version step only.
  */
 
-import { treeByClass } from "@/content/skill-trees";
 import type { SaveEnvelope } from "../types";
 import type { MigrationStep } from "./step-1_0_to_1_1";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+/** The classes that had a tree when `1.4` shipped. Frozen here rather than read from the content
+ * registry, so a class given a tree later does not change how an old `1.3` save migrates (§6.3). */
+const TREE_CLASSES_AT_1_4: readonly string[] = ["archer", "mage", "warrior"];
 
 /** `Object.fromEntries` copy: a stored `"__proto__"` key stays an own data property. */
 function copyOf(source: Record<string, unknown>): Record<string, unknown> {
@@ -65,7 +69,7 @@ export const migrate_1_3_to_1_4: MigrationStep = (
   let refund = 0;
   const byClassOut: Record<string, unknown> = {};
   for (const [classId, entry] of Object.entries(trees["byClass"])) {
-    if (treeByClass(classId) === undefined) {
+    if (!TREE_CLASSES_AT_1_4.includes(classId)) {
       byClassOut[classId] = entry;
       continue;
     }
