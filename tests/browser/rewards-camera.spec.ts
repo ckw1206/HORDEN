@@ -57,6 +57,9 @@ function installTimeline(): void {
     // Only an overlay that follows the level flash counts: a round-end choice has no flash.
     if (seen("level-up-overlay") && rc.levelFlash !== undefined && rc.levelOverlay === undefined)
       rc.levelOverlay = now;
+    // The player's death: the HUD's health text first reads zero (`R-7.8`, `R-28.14`).
+    const hp = document.querySelector('[data-testid="hud-hp-text"]')?.textContent ?? "";
+    if (/^\s*0\s*\//.test(hp) && rc.hpZero === undefined) rc.hpZero = now;
     if (seen("hud")) hudWas = true;
     if (hudWas && !seen("hud") && rc.hudGone === undefined) rc.hudGone = now;
     if (seen("results-screen") && rc.results === undefined) rc.results = now;
@@ -158,7 +161,11 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     console.log(
       `defeat: HUD gone -> results ${endBeatMs.toFixed(0)} ms (beat screenshot: ${beatShot})`,
     );
-    expect(endBeatMs).toBeGreaterThanOrEqual(RUN_END_BEAT_DEFEAT_S * 1000 - 100);
+    // The defeat beat starts at the player's death (`R-28.14`), so the results are never up before
+    // the beat has run its length from it; the lockout (`R-7.8`) is longer than the beat, so the
+    // results open with the HUD going away and no further hold.
+    expect(end.hpZero, "the health reached zero").toBeDefined();
+    expect(end.results! - end.hpZero!).toBeGreaterThanOrEqual(RUN_END_BEAT_DEFEAT_S * 1000 - 100);
     expect(endBeatMs).toBeLessThan(2_000);
     assertNoErrors(diagnostics);
   });
