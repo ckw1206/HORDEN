@@ -16,11 +16,32 @@
  * player/boss midpoint, the distance and pitch to the two-shot's, and the yaw toward the boss,
  * over `BOSS_INTRO_FRAME_S` (`setBossFocus`).
  *
- * Not built here: the lock-on yaw bias (`R-4.4`). Screen shake (`R-4.5`) is `render/shake`'s
+ * Feel (`R-4.8`–`R-4.12`, `09` §5.7): the look-ahead, a field-of-view kick on a dash, an ultimate or
+ * a level-up, a pull-back as the horde near the player thickens, a lean toward a living boss or a
+ * lock-on target, and the run-end push-in. All are springs, so nothing pops, and `setMotion(false)`
+ * (reduced motion) eases every one of them back to zero. The lock-on yaw (`R-4.4`) is not built;
+ * only the pivot lean toward the target the snapshot names is. Screen shake (`R-4.5`) is `render/shake`'s
  * own controller, applied to the pose this rig returns rather than composed inside it, so a
  * shake can never fight the push-in floor or the framing lerp (`09` §5.6).
  */
 
+import {
+  CAM_DENSITY_PULLBACK_M,
+  CAM_DENSITY_SMOOTH_S,
+  CAM_FOV_KICK_HOLD_S,
+  CAM_FOV_KICK_MAX_DEG,
+  CAM_FOV_KICK_RETURN_S,
+  CAM_FOV_KICK_RISE_S,
+  CAM_THREAT_BIAS_FRAC,
+  CAM_THREAT_BIAS_MAX_M,
+  CAM_THREAT_BIAS_RANGE_M,
+  CAM_THREAT_BIAS_SMOOTH_S,
+  RUN_END_BOSS_BLEND,
+  RUN_END_FOCUS_MAX_M,
+  RUN_END_LOS_STEP_M,
+  RUN_END_LOW_POINT_M,
+  RUN_END_PUSH_IN_M,
+} from "./feel-rules";
 import { CAMERA_CONFIG, TWO_PI } from "./scene-config";
 
 /** The camera's placement for one frame, in metres and radians. Mutable and reused. */
@@ -37,6 +58,8 @@ export interface CameraPose {
   pitch: number;
   /** The pivot-to-eye distance the eye was placed at, after push-in and framing. */
   distance: number;
+  /** The vertical field of view, degrees: `CAM_FOV_DEG` plus the current kick (`R-4.9`). */
+  fovDeg: number;
 }
 
 /** The follow rig. */
@@ -69,6 +92,19 @@ export interface CameraRig {
    * `BOSS_INTRO_FRAME_S` and back out when `active` is false.
    */
   setBossFocus(active: boolean, bossX: number, bossZ: number): void;
+  /** Whether the feel effects run; `false` is reduced motion and eases each of them to nothing (`R-4.12`). */
+  setMotion(on: boolean): void;
+  /** Open the field of view by `deg` (`R-4.9`); the largest kick in flight wins, capped at `CAM_FOV_KICK_MAX_DEG`. */
+  kickFov(deg: number): void;
+  /** The crowd near the player as `0..1` (`R-4.10`); the rig pulls back by it. */
+  setDensity(fraction: number): void;
+  /** Lean toward a living boss or a lock-on target at `(x, z)` while `active` (`R-4.11`). */
+  setThreat(active: boolean, x: number, z: number): void;
+  /**
+   * The run-end push-in (`R-28.12`): `progress` in `[0, 1]` closes the eye in by `RUN_END_PUSH_IN_M`
+   * and, when `focus` is set, moves the pivot toward `(x, z)` by `RUN_END_BOSS_BLEND`.
+   */
+  setRunEnd(progress: number, focus: boolean, x: number, z: number): void;
 }
 
 /**
@@ -128,6 +164,50 @@ export function sweepDistance(
   return best;
 }
 
+/**
+ * Whether the segment from `(ax, ay, az)` to `(bx, by, bz)` passes through any of the `count`
+ * boxes (six numbers each, as {@link sweepDistance}). A box's own faces count as inside. Allocates
+ * nothing.
+ */
+export function segmentBlocked(
+  boxes: Float64Array,
+  count: number,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+): boolean {
+  for (let b = 0; b < count; b += 1) {
+    const at = b * 6;
+    let enter = 0;
+    let exit = 1;
+    let missed = false;
+    for (let axis = 0; axis < 3; axis += 1) {
+      const origin = axis === 0 ? ax : axis === 1 ? ay : az;
+      const delta = (axis === 0 ? bx : axis === 1 ? by : bz) - origin;
+      const lo = boxes[at + axis]!;
+      const hi = boxes[at + 3 + axis]!;
+      if (Math.abs(delta) < 1e-12) {
+        if (origin < lo || origin > hi) {
+          missed = true;
+          break;
+        }
+      } else {
+        const t1 = (lo - origin) / delta;
+        const t2 = (hi - origin) / delta;
+        const near = t1 < t2 ? t1 : t2;
+        const far = t1 < t2 ? t2 : t1;
+        if (near > enter) enter = near;
+        if (far < exit) exit = far;
+      }
+    }
+    if (!missed && enter <= exit) return true;
+  }
+  return false;
+}
+
 /** One frame's spring factor `1 − exp(−dt / tau)` (`R-4.1`); `0` for a non-positive or non-finite `dt`. */
 export function springFactor(dtSeconds: number, tauSeconds: number): number {
   if (!(dtSeconds > 0) || !Number.isFinite(dtSeconds)) return 0;
@@ -167,6 +247,7 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
     yaw: 0,
     pitch: CAMERA_CONFIG.defaultPitchRad,
     distance: CAMERA_CONFIG.distanceM,
+    fovDeg: CAMERA_CONFIG.fovDeg,
   };
   let settled = false;
   let boxes: Float64Array | null = null;
@@ -181,6 +262,21 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
   let lastPZ = 0;
   let lookX = 0;
   let lookZ = 0;
+  let motionOn = true;
+  let kickGoal = 0;
+  let kickNow = 0;
+  let kickHold = 0;
+  let densityGoal = 0;
+  let density = 0;
+  let threatOn = false;
+  let threatX = 0;
+  let threatZ = 0;
+  let biasX = 0;
+  let biasZ = 0;
+  let endProgress = 0;
+  let endFocus = false;
+  let endX = 0;
+  let endZ = 0;
 
   return {
     pose,
@@ -200,6 +296,34 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
       bossActive = active;
       bossX = x;
       bossZ = z;
+    },
+
+    setMotion(on: boolean): void {
+      motionOn = on;
+    },
+
+    kickFov(deg: number): void {
+      if (!motionOn || !(deg > 0)) return;
+      const next = Math.min(deg, CAM_FOV_KICK_MAX_DEG);
+      if (next > kickGoal) kickGoal = next;
+      kickHold = CAM_FOV_KICK_HOLD_S;
+    },
+
+    setDensity(fraction: number): void {
+      densityGoal = fraction > 0 ? (fraction < 1 ? fraction : 1) : 0;
+    },
+
+    setThreat(active: boolean, x: number, z: number): void {
+      threatOn = active;
+      threatX = x;
+      threatZ = z;
+    },
+
+    setRunEnd(progress: number, focus: boolean, x: number, z: number): void {
+      endProgress = progress > 0 ? (progress < 1 ? progress : 1) : 0;
+      endFocus = focus;
+      endX = x;
+      endZ = z;
     },
 
     update(
@@ -237,7 +361,7 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
           lookX = 0;
           lookZ = 0;
         } else {
-          const scale = CAMERA_CONFIG.posSmoothS / dtSeconds;
+          const scale = motionOn ? CAMERA_CONFIG.lookAheadLeadS / dtSeconds : 0;
           let goalX = (playerX - lastPX) * scale;
           let goalZ = (playerZ - lastPZ) * scale;
           lastPX = playerX;
@@ -255,14 +379,75 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
       }
       const lookFade = 1 - ease;
 
-      const targetX = playerX + lookX * lookFade + toBossX * 0.5 * ease;
+      // Threat lean (`R-4.11`): the pivot's goal moves a share of the way to a living boss or the
+      // lock-on target inside range, on the follow spring; boss framing owns the pivot when on.
+      let biasGoalX = 0;
+      let biasGoalZ = 0;
+      if (threatOn && motionOn && dtSeconds > 0) {
+        const tx = threatX - playerX;
+        const tz = threatZ - playerZ;
+        const dist = Math.hypot(tx, tz);
+        if (dist > 1e-3 && dist <= CAM_THREAT_BIAS_RANGE_M) {
+          const lean = Math.min(CAM_THREAT_BIAS_FRAC * dist, CAM_THREAT_BIAS_MAX_M) / dist;
+          biasGoalX = tx * lean;
+          biasGoalZ = tz * lean;
+        }
+      }
+      if (!settled) {
+        biasX = biasGoalX;
+        biasZ = biasGoalZ;
+      } else {
+        const lean = springFactor(dtSeconds, CAM_THREAT_BIAS_SMOOTH_S);
+        biasX += (biasGoalX - biasX) * lean;
+        biasZ += (biasGoalZ - biasZ) * lean;
+      }
+
+      // Run-end push-in (`R-28.12`): toward the fallen boss on a victory.
+      // The shift toward the fallen boss never exceeds RUN_END_FOCUS_MAX_M, so the player stays
+      // in the middle of the frame however far the boss lay.
+      let endBlendX = 0;
+      let endBlendZ = 0;
+      if (endFocus) {
+        const fx = (endX - playerX) * RUN_END_BOSS_BLEND;
+        const fz = (endZ - playerZ) * RUN_END_BOSS_BLEND;
+        const flen = Math.hypot(fx, fz);
+        const cap = flen > RUN_END_FOCUS_MAX_M ? RUN_END_FOCUS_MAX_M / flen : 1;
+        endBlendX = fx * cap * endProgress;
+        endBlendZ = fz * cap * endProgress;
+      }
+
+      const targetX = playerX + (lookX + biasX) * lookFade + toBossX * 0.5 * ease + endBlendX;
       const targetY = playerY + CAMERA_CONFIG.heightM;
-      const targetZ = playerZ + lookZ * lookFade + toBossZ * 0.5 * ease;
+      const targetZ = playerZ + (lookZ + biasZ) * lookFade + toBossZ * 0.5 * ease + endBlendZ;
       const targetYaw = baseYaw + shortestAngleDelta(baseYaw, bossYaw) * ease;
       const targetPitch = basePitch + (CAMERA_CONFIG.bossFramePitchRad - basePitch) * ease;
-      const wanted =
+      // Density pull-back (`R-4.10`) and the run-end push-in (`R-28.12`) move the wanted distance.
+      const densityNow = motionOn ? densityGoal : 0;
+      density = settled
+        ? density + (densityNow - density) * springFactor(dtSeconds, CAM_DENSITY_SMOOTH_S)
+        : densityNow;
+      const wanted = Math.max(
+        CAMERA_CONFIG.minDistanceM,
         CAMERA_CONFIG.distanceM +
-        (CAMERA_CONFIG.bossFrameDistanceM - CAMERA_CONFIG.distanceM) * ease;
+          (CAMERA_CONFIG.bossFrameDistanceM - CAMERA_CONFIG.distanceM) * ease +
+          CAM_DENSITY_PULLBACK_M * density -
+          RUN_END_PUSH_IN_M * endProgress,
+      );
+
+      // Field-of-view kick (`R-4.9`): the goal holds for `CAM_FOV_KICK_HOLD_S`, then relaxes; the
+      // value follows it on a fast rise and a slower return, so the opening and closing are both damped.
+      if (dtSeconds > 0 && Number.isFinite(dtSeconds)) {
+        if (kickHold > 0) kickHold -= dtSeconds;
+        else kickGoal += (0 - kickGoal) * springFactor(dtSeconds, CAM_FOV_KICK_RETURN_S);
+        const tau = kickGoal > kickNow ? CAM_FOV_KICK_RISE_S : CAM_FOV_KICK_RETURN_S;
+        kickNow += (kickGoal - kickNow) * springFactor(dtSeconds, tau);
+        if (kickGoal < 1e-4 && kickNow < 1e-4) kickGoal = kickNow = 0;
+      }
+      if (!motionOn) {
+        kickGoal = 0;
+        kickNow *= 1 - springFactor(dtSeconds, CAM_FOV_KICK_RETURN_S);
+      }
+      pose.fovDeg = CAMERA_CONFIG.fovDeg + kickNow;
 
       if (!settled) {
         pose.pivotX = targetX;
@@ -304,6 +489,29 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
         );
         if (hit < wanted) {
           allowed = Math.max(CAMERA_CONFIG.minDistanceM, hit - CAMERA_CONFIG.collisionPadM);
+        }
+        // R-28.12: the eye must see the player's feet over any low solid between them (the player
+        // lies on the ground after a defeat): walk the eye in along its ray, in steps, until the
+        // line to the feet is clear. Blended in by the push-in's progress, so it eases in.
+        if (endProgress > 0) {
+          let clear = allowed;
+          while (
+            clear > CAMERA_CONFIG.minDistanceM &&
+            segmentBlocked(
+              boxes,
+              boxCount,
+              pose.pivotX + dirX * clear,
+              pose.pivotY + dirY * clear,
+              pose.pivotZ + dirZ * clear,
+              pose.pivotX,
+              playerY + RUN_END_LOW_POINT_M,
+              pose.pivotZ,
+            )
+          ) {
+            clear -= RUN_END_LOS_STEP_M;
+          }
+          if (clear < CAMERA_CONFIG.minDistanceM) clear = CAMERA_CONFIG.minDistanceM;
+          if (clear < allowed) allowed -= (allowed - clear) * endProgress;
         }
       }
       if (!settled || allowed < distance) {

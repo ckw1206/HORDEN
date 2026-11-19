@@ -134,7 +134,7 @@ export function createEffectMesh(capacity: number): EffectMesh {
       if (attached !== undefined) {
         layoutAttached(attached, mats, cols, fxs, counts, reducedMotion, clock);
       }
-      layoutWisps(wisps, player.x, player.y, player.z, mats, cols, fxs, counts);
+      layoutWisps(wisps, player.x, player.y, player.z, mats, cols, fxs, counts, reducedMotion);
       let calls = 0;
       for (let p = 0; p < meshes.length; p += 1) {
         const mesh = meshes[p]!;

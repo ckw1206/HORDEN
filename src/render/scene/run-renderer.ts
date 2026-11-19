@@ -89,6 +89,29 @@ export interface ImpactInfo {
   readonly self: boolean;
 }
 
+/** What happened to the player's progress, for {@link RunRenderer.reward} (`R-24.12`–`R-24.14`, `R-28.9`). */
+export const REWARD_KIND = {
+  /** A `LevelReached`. */
+  LEVEL_UP: 0,
+  /** An `XpCollected`: `value` is the orb's value. */
+  XP_COLLECTED: 1,
+  /** A `LootCollected`. */
+  LOOT_COLLECTED: 2,
+} as const;
+
+/** One of the {@link REWARD_KIND} values. */
+export type RewardKind = (typeof REWARD_KIND)[keyof typeof REWARD_KIND];
+
+/** One reward event the renderer turns into presentation. */
+export interface RewardInfo {
+  readonly cause: RewardKind;
+  /** The orb's value for `XP_COLLECTED`, the level for `LEVEL_UP`, else 0. */
+  readonly value: number;
+}
+
+/** How a run ended, for {@link RunRenderer.runEnded}. */
+export type RunEndOutcome = "victory" | "defeat";
+
 /** Counters of the grounding and impact layer, rewritten in place each frame (`R-28`). */
 export interface ImpactStats {
   /** Blob shadow discs drawn last frame (`R-28.1`). */
@@ -103,6 +126,16 @@ export interface ImpactStats {
   shakeImpulses: number;
   /** Frames held by a hit pause since the renderer was built (`R-28.8`). */
   heldFrames: number;
+  /** Reward cues played (level-up bursts, sparkles, loot rings) and refused by their limiters. */
+  rewardCues: number;
+  rewardRefused: number;
+  /** Dash cues played (`R-28.10`). */
+  dashCues: number;
+  /** The camera's field of view and the presentation clock's rate, as last drawn. */
+  fovDeg: number;
+  timeScale: number;
+  /** The pivot-to-eye distance as last drawn, metres (`R-4.3`, `R-28.12`). */
+  eyeDistance: number;
 }
 
 /** The output pipeline's state (`R-29.1`, `R-29.7`), for tests, the capture tools and the perf notes. */
@@ -158,6 +191,16 @@ export interface RunRenderer {
   impact?(info: ImpactInfo): void;
   /** The output pipeline's state (`R-29`). */
   readonly post?: Readonly<PostStats>;
+  /**
+   * Turn one reward event into presentation: the level-up burst, an XP orb's sparkle, a loot
+   * collection ring (`R-24.13`, `R-24.14`, `R-28.9`). Render only; rate-limited inside.
+   */
+  reward?(info: RewardInfo): void;
+  /**
+   * The run has reached its results (`R-28.12`): start the presentation beat — a slowed
+   * presentation clock and a camera push-in — that the results overlay waits for. Render only.
+   */
+  runEnded?(outcome: RunEndOutcome): void;
   /** The grounding and impact counters, for tests and the debug overlay. */
   readonly stats?: Readonly<ImpactStats>;
   /**

@@ -15,6 +15,7 @@ import { GOLD_PICKUP_LIVE_MAX, LOOT_PICKUP_LIVE_MAX } from "@/content/gear";
 import { ARENA_EXTENT_MAIN_M } from "@/content/hazards";
 import { PROP_CLEAR_RADIUS_M, PROP_SPREAD_M } from "@/content/maps";
 import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
+import { CAM_LOOKAHEAD_LEAD_S, CAM_LOOKAHEAD_M } from "./feel-rules";
 
 /** Degrees to radians. */
 export const DEG_TO_RAD = Math.PI / 180;
@@ -44,10 +45,12 @@ export const CAMERA_CONFIG = {
    * (`09` §5.2, `PRES_LOOKAHEAD_M`; no rulebook ID). While the player runs, the pivot's
    * target leads them by up to this much; the offset eases toward its goal on the follow
    * spring's own time constant (`R-4.1`), so direction flips pull the camera without
-   * whipping it, and boss framing fades it out (`R-4.6`). Zero ships: the pivot then sits
-   * exactly at the `R-4.1` law point.
+   * whipping it, and boss framing fades it out (`R-4.6`). `R-4.8`'s `CAM_LOOKAHEAD_M`; a
+   * rig built with reach 0 sits exactly at the `R-4.1` law point.
    */
-  lookAheadM: 0.0,
+  lookAheadM: CAM_LOOKAHEAD_M,
+  /** `R-4.8` `CAM_LOOKAHEAD_LEAD_S`, seconds: the look-ahead goal is the movement velocity times this. */
+  lookAheadLeadS: CAM_LOOKAHEAD_LEAD_S,
   /** `R-4.1` `CAM_FOV_DEG`, degrees: the vertical field of view. */
   fovDeg: 60,
   /** `R-4.2` `CAM_PITCH_MIN_RAD` from `core/contracts`: the lower pitch clamp. */

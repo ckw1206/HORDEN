@@ -509,7 +509,7 @@ H8 (`essenceRunTotal`) resets to 0 at each new run, not at region transitions (`
 
 The HUD is a fixed screen-space overlay on top of the canvas in the **Dock** layout (UI v2 §5.4), with the same elements and the same sources as §6.2:
 
-- **Dock** (bottom-centre, 56% of the width and at least 620px; UI v3 §5.4): two columns. The vitals on the left: a head row with the heart glyph, the health number (H1), the shield tag and the dash pips (H14); the health bar with its shield segment under it; then the level badge and XP strip (H2). Past a rule on the right: the ability slots (H6), then the ultimate (H7) with its keycap from the binding table (§10.2) on the slot's corner and, while it cools, its whole seconds left (rounded up). The status chips (H13) sit on the dock's top-left edge.
+- **Dock** (bottom-centre, 56% of the width and at least 620px; below `HUD_NARROW_PX` of viewport width it is the window's width less the safe margins with no floor, and its two columns stack, `R-28.13`; UI v3 §5.4): two columns. The vitals on the left: a head row with the heart glyph, the health number (H1), the shield tag and the dash pips (H14); the health bar with its shield segment under it; then the level badge and XP strip (H2). Past a rule on the right: the ability slots (H6), then the ultimate (H7) with its keycap from the binding table (§10.2) on the slot's corner and, while it cools, its whole seconds left (rounded up). The status chips (H13) sit on the dock's top-left edge.
 - **Top-left:** region (H4), objective (H5) and the wave strip (H11) with the Elite tag.
 - **Top-right:** timer (H3), run Essence (H8) and run gold (H8g) as icon chips, and the round indicator (§6.8).
 - **Top-centre:** the boss bar (H9/H10), only while `boss` is defined, with the round banner (§6.8) beneath it.
@@ -540,6 +540,17 @@ Two HUD pieces read the projection's `round` block (`02` §9.2; `R-19.1`, `R-19.
 - **Round indicator.** The word "Round" and the round index, always on screen while a round exists; it renders nothing before the first round starts. The index is `round.index`, formatted and never computed.
 - **Round banner.** When a round's event starts, a centred banner shows the event's name and its one-line description for `PRES_EVENT_BANNER_S` (`09` §10, constants table), then hides. Both strings come from the event record (`11` §5.21: `displayName` and `description`), looked up by `round.event.id`; the UI holds no copy of its own. An event id with no record shows the id, so a content gap is visible rather than hidden (`AGENTS.md` §5). The banner is a status region (`role="status"`), so a screen reader announces it without moving focus.
 - **Reduced motion.** With reduced motion on (`§12.3`; the persisted `reduceMotion` setting, §11.1), the banner appears and disappears without its slide-in.
+
+### 6.9 HUD reactions (`R-28.13`)
+
+Four reactions draw over the HUD, each from one field of the reaction view-model in `ui/store` (`HudReactions`, plus the held overlay `hold`); none holds per-frame state, and none takes focus or the pointer. `app/run` builds the view-model (`reactions.ts`, `presentation-hold.ts`) from the events and snapshot rows the run already has (a projection of existing data, no new sim field) and publishes it only when it changes (`02` §9.2's once-per-frame rule stands).
+
+- **Hurt vignette.** `hurtSeq` counts up on each hit the player takes (`DamageDealt` on the player; an evaded hit does not count); the red screen edge, keyed on it, replays for `HUD_HURT_FLASH_S` at `hurtStrength` (`R-28.13`).
+- **Low-health pulse.** A projection of the projection's own `hp` and `hpMax` (`selectLowHealth`): alive and at or below `HUD_LOW_HEALTH_FRACTION`, the edge pulses every `HUD_LOW_HEALTH_PULSE_S`. Always on: the disabled F7 settings row in the "not in this phase" table is its off switch, which is not built (D-537).
+- **Level flash.** `levelSeq` counts up on each `LevelReached`; a sweep over the level and XP row replays for `HUD_LEVEL_FLASH_S`.
+- **Threat arrows.** `threats`: up to `THREAT_ARROW_MAX` boss or elite arrows on the screen's rim, each with the packed handle, its kind and a bearing in steps of `THREAT_ARROW_QUANTUM_DEG` (0 is up, clockwise), refreshed at most every `THREAT_ARROW_PUBLISH_S`. Always on: the disabled F6 settings row is its off switch, which is not built (D-537).
+- **Held overlays.** `hold` is `level_up` for `LEVEL_UP_BEAT_S` after the sim enters `LEVEL_UP` and `run_end` for the run-end beat (`R-28.12`) after it enters `RUN_RESULTS`. The overlays (§7, §8.3) open on the phase and a `hold` of `none`; the sim's pause rule is unchanged, and the results data is handed over on the phase as before. The HUD is already hidden at `RUN_RESULTS`.
+- **Reduced motion.** The vignette fades without a flash, the low-health edge is still, the level flash is off and the arrows stay (§12.3).
 
 ---
 

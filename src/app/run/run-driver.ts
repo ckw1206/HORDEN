@@ -36,8 +36,10 @@ import { createSimLoop, type SimLoop } from "@/services/clock";
 import type { CreateInputService, InputService } from "@/services/input";
 import {
   CAMERA_CONFIG,
+  REWARD_KIND,
   type CreateRunRenderer,
   type ImpactKind,
+  type RewardKind,
   type RunRenderer,
 } from "@/render/scene";
 import { playerHandleOf } from "@/sim/player";
@@ -51,8 +53,11 @@ import {
   type HitFlashSink,
   type ImpactRecord,
   type StatusRecord,
+  type RewardRecord,
   type WispRecord,
 } from "./hit-flash-sink";
+import { createPresentationGate, type PresentationGate } from "./presentation-hold";
+import { createReactionProjector, type ReactionProjector } from "./reactions";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
 import { currentRunDevTap } from "./run-dev-tap";
@@ -139,6 +144,11 @@ interface ActiveRun {
   /** The run's audio queue; `null` when the host wires no audio. */
   readonly audio: RunAudio | null;
   readonly status: (info: StatusRecord) => void;
+  readonly reward: (info: RewardRecord) => void;
+  /** The beat between a phase and its overlay (`R-28.9`, `R-28.12`). */
+  readonly gate: PresentationGate;
+  /** The HUD reaction view-model's builder (`R-28.13`). */
+  readonly reactions: ReactionProjector;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -223,6 +233,12 @@ export function createRunDriver(
     }
   }
 
+  /** How the finished run ended, for the run-end beat; the beat is only a picture, so a missing result reads as a defeat. */
+  function outcomeOf(run: ActiveRun): "victory" | "defeat" {
+    const result = run.sim.terminationScratch.result as RunResult | null;
+    return result?.outcome === "victory" ? "victory" : "defeat";
+  }
+
   function frame(run: ActiveRun, nowMs: number): void {
     if (run.disposed) return;
     run.frameToken = null;
@@ -261,6 +277,14 @@ export function createRunDriver(
     // After the hits, so a critical hit that killed a unit is known when its death arrives.
     run.hits.drainImpacts(run.impact);
     run.hits.drainStatuses(run.status);
+    run.hits.drainRewards(run.reward);
+    // The overlay of a phase waits for its beat; the hold is set before this frame's projection
+    // can reach the store, so no render sees the overlay early (`R-28.9`, `R-28.12`).
+    if (run.gate.observe(sim.world.run.phase, () => outcomeOf(run))) {
+      run.renderer.runEnded?.(outcomeOf(run));
+    }
+    run.gate.step(drawDt);
+    store.getState().setHold(run.gate.hold);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
     run.renderer.setScreenShake?.(deps.screenShake?.() ?? true);
     // A clamped delta means the gap the springs would have eased across is gone; snap the
@@ -269,6 +293,11 @@ export function createRunDriver(
     const snapshot = publishRenderSnapshot(sim, run.loop.alpha);
     run.renderer.draw(snapshot, drawDt, input);
     run.audio?.frame(snapshot, drawDt, input.aimYaw, sim.world.run.phase === "PAUSED");
+    run.reactions.update(snapshot, input.aimYaw, drawDt);
+    // A hit or a level changes the state outside `update`, so publish on any difference.
+    if (run.reactions.state !== store.getState().reactions) {
+      store.getState().setReactions(run.reactions.state);
+    }
 
     publishToStore(run);
     tap?.afterFrame(sim, rawDeltaSeconds * 1000);
@@ -354,13 +383,15 @@ export function createRunDriver(
       },
     });
 
+    const projection = createUiProjection();
+    const reactions = createReactionProjector();
     const run: ActiveRun = {
       sim,
       hits,
       renderer,
       input,
       loop,
-      projection: createUiProjection(),
+      projection,
       onFrame: (nowMs) => frame(run, nowMs),
       // One record per run, filled per hit: the drain runs on the render path and may not
       // allocate (AGENTS.md §4). `self` is app-side knowledge — the run holds the player's
@@ -373,6 +404,9 @@ export function createRunDriver(
         flashInfo.abilityId = info.abilityId;
         flashInfo.sourceHandle = info.sourceHandle;
         flashInfo.self = handle === playerHandle;
+        if (flashInfo.self && !flashInfo.evaded) {
+          reactions.playerHurt(info.amount, projection.hpMax);
+        }
         renderer.flashHit?.(handle, flashInfo);
       },
       castSkill: (info) => renderer.skillCast?.(info),
@@ -386,6 +420,12 @@ export function createRunDriver(
         renderer.impact?.(impactInfo);
       },
       audio,
+      reward: (info) => {
+        if (info.cause === REWARD_KIND.LEVEL_UP) reactions.levelReached();
+        renderer.reward?.({ cause: info.cause as RewardKind, value: info.value });
+      },
+      gate: createPresentationGate(),
+      reactions,
       frameToken: null,
       lastFrameMs: null,
       disposed: false,

@@ -581,6 +581,141 @@ const DEATH_PUFF_LAYERS: readonly Layer[] = [
   }),
 ];
 
+/**
+ * `R-28.9`: the level-up burst — two rings spreading over the ground, a ring of light shafts
+ * rising around the player (the pillar), a flash at the feet and sparks lifting off. Gold: the
+ * `fire` token's accent for the shafts and rings, its primary for the sparks.
+ */
+const LEVEL_UP_LAYERS: readonly Layer[] = [
+  L({
+    prim: "ring",
+    parts: 2,
+    r0: 0.3,
+    r1: 2.1,
+    y0: 0.05,
+    size0: 1,
+    tint: "accent",
+    stagger: 0.3,
+    fadePow: 1.4,
+    alpha: 0.9,
+  }),
+  L({
+    prim: "streak",
+    parts: 8,
+    spread: FULL,
+    r0: 0.7,
+    r1: 0.6,
+    y0: 1.9,
+    rise: 2.2,
+    size0: 0.11,
+    size1: 0.06,
+    aspect: 22,
+    pitch: UP,
+    tint: "accent",
+    fadePow: 0.8,
+    alpha: 0.85,
+    grow: 0.12,
+  }),
+  L({ prim: "glow", size0: 2.2, size1: 0.6, y0: 0.35, tint: "accent", alpha: 0.8, fadePow: 2 }),
+  L({
+    prim: "orb",
+    parts: 8,
+    angle0: 0.4,
+    spread: FULL,
+    r0: 0.3,
+    r1: 1.3,
+    y0: 0.2,
+    rise: 3,
+    size0: 0.12,
+    size1: 0.03,
+    accentEvery: 2,
+    flicker: 0.4,
+    fadePow: 0.7,
+  }),
+];
+
+/** `R-24.13`: the sparkle where an XP orb lands in the player: a small flash and four sparks. */
+const PICKUP_SPARKLE_LAYERS: readonly Layer[] = [
+  L({ prim: "glow", size0: 0.55, size1: 0.1, y0: 0.9, tint: "accent", alpha: 0.9, fadePow: 2 }),
+  L({
+    prim: "orb",
+    parts: 4,
+    angle0: 0.5,
+    spread: FULL,
+    r0: 0.1,
+    r1: 0.55,
+    y0: 0.9,
+    rise: 0.6,
+    size0: 0.09,
+    size1: 0.02,
+    fadePow: 0.8,
+  }),
+];
+
+/** `R-24.14`: the collection ring of a loot drop: two rings, crystal shards and a flash. */
+const LOOT_COLLECT_LAYERS: readonly Layer[] = [
+  L({
+    prim: "ring",
+    parts: 2,
+    r0: 0.2,
+    r1: 0.7,
+    y0: 0.05,
+    size0: 1,
+    tint: "accent",
+    stagger: 0.35,
+    fadePow: 1.2,
+  }),
+  L({
+    prim: "crystal",
+    parts: 4,
+    spread: FULL,
+    r0: 0.4,
+    r1: 0.3,
+    y0: 0.5,
+    rise: 1,
+    size0: 0.1,
+    size1: 0.03,
+    aspect: 2,
+    accentEvery: 2,
+    fadePow: 0.8,
+  }),
+  L({ prim: "glow", size0: 1.1, size1: 0.3, y0: 0.9, tint: "accent", alpha: 0.9, fadePow: 2 }),
+];
+
+/** `R-28.10`: the dash: speed lines fanned out behind the player, a dust ring and a puff. */
+const DASH_LAYERS: readonly Layer[] = [
+  L({
+    prim: "streak",
+    parts: 6,
+    angle0: 0,
+    spread: 0.9,
+    r0: 0.4,
+    r1: 1.7,
+    y0: 0.9,
+    size0: 0.06,
+    size1: 0.03,
+    aspect: 9,
+    alpha: 0.8,
+    fadePow: 0.9,
+  }),
+  L({ prim: "ring", r0: 0.3, r1: 1.1, y0: 0.05, size0: 1, alpha: 0.5, fadePow: 1.4 }),
+  L({
+    prim: "sprite",
+    sprite: SPR.smoke,
+    parts: 3,
+    spread: 0.7,
+    r0: 0.2,
+    r1: 0.9,
+    y0: 0.3,
+    rise: 0.3,
+    size0: 0.5,
+    size1: 0.9,
+    tint: "smoke",
+    alpha: 0.6,
+  }),
+  L({ prim: "glow", size0: 0.9, size1: 0.2, y0: 0.9, alpha: 0.6, fadePow: 2 }),
+];
+
 const BASE_SHAPES = {
   // --- Archer ---
   needle: s({
@@ -1845,6 +1980,11 @@ const BASE_SHAPES = {
   crit_burst: s({ body: CRIT_LAYERS, hit: CRIT_LAYERS }),
   // --- Death ---
   death_puff: s({ body: DEATH_PUFF_LAYERS, hit: DEATH_PUFF_LAYERS }),
+  // --- Reward loop and dash (R-24.13, R-24.14, R-28.9, R-28.10) ---
+  level_up_burst: s({ body: LEVEL_UP_LAYERS, hit: LEVEL_UP_LAYERS }),
+  pickup_sparkle: s({ body: PICKUP_SPARKLE_LAYERS, hit: PICKUP_SPARKLE_LAYERS }),
+  loot_collect: s({ body: LOOT_COLLECT_LAYERS, hit: LOOT_COLLECT_LAYERS }),
+  dash_streaks: s({ body: DASH_LAYERS, hit: DASH_LAYERS }),
 } as const satisfies Record<string, ShapeDef>;
 
 export type VfxShapeKey = keyof typeof BASE_SHAPES;

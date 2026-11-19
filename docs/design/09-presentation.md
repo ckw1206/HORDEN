@@ -229,6 +229,18 @@ R-4.3 fixes the mechanism: each frame, a sphere-cast from the pivot toward the d
 - **Lock-on (R-4.4):** toggle is the `LOCK_ON` button bit in `InputFrame` (R-14.6, `02` §3.5). While locked, the rig yaws toward the target using `CAM_ROT_SMOOTH_S`; the target is a valid target within `LOCKON_MAX_RANGE_M` and within `LOCKON_MAX_ANGLE_DEG` of camera forward; it is released when it dies, exceeds `LOCKON_RELEASE_RANGE_M`, or the player re-toggles; a horizontal mouse delta beyond `LOCKON_BREAK_DELTA_DEG` re-acquires (all R-4.4). **Target selection is sim-owned and this layer never performs it.** R-4.4 governs what the camera does with a lock; *which* entity is locked is selected by the sim's `nearest` query (`13` §4.4's `queryNearest`, R-5.6's tie-break), so there is exactly one selection authority. Render therefore re-derives **nothing**: it reads the handle the sim publishes (`lockOnHandle`, `02` §9.1) and anchors the rig to that entity's interpolated transform (§4.2). A render-side target guess would change the aim the sim receives through R-14.7 and is forbidden.
 - **Boss framing (R-4.6, gated by `BOSS_INTRO`, R-12.9):** during `BOSS_INTRO` the rig lerps over `BOSS_INTRO_FRAME_S` to a two-shot: pivot → the midpoint of player and boss, distance → `BOSS_FRAME_DISTANCE_M`, pitch → `BOSS_FRAME_PITCH_DEG`. When `reduceMotion` is on (R-14.11) framing is **skipped** and the intro duration is halved (R-4.6/R-12.9).
 
+### 5.7 Camera feel (R-4.8–R-4.12, R-28.12)
+
+Built in `camera-rig.ts` (the springs) and `feel.ts` (the inputs), all damped and none moving the pivot or eye by a step:
+
+- **Look-ahead (R-4.8)** is on: `CAM_LOOKAHEAD_M` along the render-side movement, `CAM_LOOKAHEAD_LEAD_S` of lead, on the follow spring; boss framing fades it.
+- **Field-of-view kick (R-4.9)** from a dash (the render-side dash detection the animation state machine uses, R-27.13), an ultimate (`UltimateUsed`) and a level-up (`LevelReached`); the rig returns `pose.fovDeg` and the renderer sets the camera's `fov` when it moves.
+- **Density pull-back (R-4.10):** `crowdDensity` counts the non-boss enemy rows near the player each frame, with no allocation.
+- **Threat lean (R-4.11):** a living boss or the snapshot's lock-on handle leans the pivot toward it. The lock-on yaw (R-4.4) is still not built.
+- **Run-end push-in (R-28.12)** closes the eye in and, after a victory, moves the pivot toward the last boss seen by at most `RUN_END_FOCUS_MAX_M`; the eye is walked back along its ray until it sees the player's feet over any low solid (`segmentBlocked`), and the player ends inside `RUN_END_FRAME_BOUND` of the frame's centre.
+- **Frame bound (R-4.13):** a dash with the look-ahead keeps the player within the central 60 % of the frame; `camera-feel.test.ts` runs it for eight directions, two aims and three run speeds.
+- All of it is off under `reduceMotion` (R-4.12).
+
 ### 5.6 Screen shake — a pure render effect derived from events
 
 **The sim emits no shake event.** `02` §8.2 states it explicitly: "No screen-shake event exists: shake is pure render (R-4.5) and is derived by the render layer." The app's render sink (`app/run/hit-flash-sink`) queues the events that cue a shake and the run driver hands them to the renderer (`RunRenderer.flashHit`, `RunRenderer.impact`), which turns each into one `addImpulse` call through the cue table of `render/shake/cues` (`01` R-28.4):
@@ -389,7 +401,7 @@ On a player critical kill, a critical hit on a boss and a boss defeat the render
 
 ### 7.4 Level-up and evolution effect presentation
 
-**Not built.**
+**Level-up: built (R-28.9). Evolution: not built.** A `LevelReached` plays `level_up_burst` (rings, a ring of light shafts and sparks, in gold) on the player with a shake impulse, a field-of-view kick and a HUD flash, and the upgrade overlay arrives `LEVEL_UP_BEAT_S` later (`08` §6.9). The rest of this section is the design for the evolution flourish and for the world desaturation, neither built. Pickups (R-24.12–R-24.15): XP orbs curve in, each collection sparkles on the player (rate-limited), a loot drop plays a ring on collection, and an Essence wisp trails, pulses and carries a halo. Dash and ultimate cues are R-28.10 and R-28.11; the run-end beat is R-28.12.
 
 - **Level-up (R-9.8, `LevelUpOffered`):** the in-world effect is a rising column/ring at the player plus a brief desaturation of the world behind it, and the **overlay itself is `08-ui-ux.md`'s** (React). The in-world effect is priority 2 (§6.5) — it is never dropped. During the level-up grace window the sim keeps stepping (`02` §6, R-14.4), so the effect plays over live motion, not a freeze.
 - **Evolution (R-10.12, `AbilityEvolved`):** a distinct, larger flourish (priority 2), visually distinguishable from a normal level-up so an evolution reads as a milestone; the card that names it is `08`'s. The effect is keyed off `AbilityEvolved`'s payload only (no new event).
@@ -1086,7 +1098,7 @@ Each in-scope `R-` ID mapped to the section implementing it and the owning modul
 | R-7.6 (`DYING` window → death visual) | §6.6 | `render/scene/death-ghosts`, `render/scene/shadow-mesh` |
 | R-9.2 (orb visuals) | §3.1 | `render/models` |
 | R-9.3 (heal globes) | §3.1 | `render/models` |
-| R-9.8 (level-up effect) | §7.4 | not built |
+| R-9.8 (level-up effect) | §7.4 | built (R-28.9): `level_up_burst`, shake, FOV kick, HUD flash, overlay beat |
 | R-10.12 (evolution effect) | §6.4, §7.4 | not built |
 | R-11.10 (explosive enemy telegraph) | §3.1, §8.2 | `render/world/telegraph-decals` (`tlg_detonate_bloom`, R-30) |
 | R-11.18 (elites) | §3.1, §10.2 | `render/scene/visuals.ts` (R14), `render/models` |

@@ -15,6 +15,7 @@
 
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { RunResultSummary, UiProjection } from "@/core/contracts";
+import { EMPTY_REACTIONS, type HudReactions, type PresentationHold } from "./reactions";
 import { EMPTY_RUN_TALLY, type RunTallySnapshot } from "./run-tally";
 
 /** What the store holds and the setters that change it. */
@@ -27,6 +28,16 @@ export interface RunUiState {
   readonly tally: RunTallySnapshot;
   /** The run's dash style key (`R-21.2`), for the dash pips' icon (`08` §16.4); `null` with no class. */
   readonly dashStyle: string | null;
+  /**
+   * What the presentation is holding back for a beat (`R-28.9`, `R-28.12`): the upgrade overlay
+   * after a level-up, the results screen after the run's last frame. The sim's phase is already
+   * the new one; the overlay waits for this to go back to `"none"`.
+   */
+  readonly hold: PresentationHold;
+  /** The HUD reactions (`R-28.13`), published by the run owner when one changes. */
+  readonly reactions: HudReactions;
+  setHold(hold: PresentationHold): void;
+  setReactions(reactions: HudReactions): void;
   setDashStyle(dashStyle: string | null): void;
   /** Replace the projection. Called by the frame owner, at most once per frame. */
   setProjection(projection: UiProjection): void;
@@ -52,6 +63,8 @@ export interface RunUiSeed {
   readonly result?: RunResultSummary;
   readonly tally?: RunTallySnapshot;
   readonly dashStyle?: string;
+  readonly hold?: PresentationHold;
+  readonly reactions?: HudReactions;
 }
 
 /** Create an empty store, or one seeded with a projection and/or a result. */
@@ -61,11 +74,23 @@ export function createRunUiStore(seed: RunUiSeed = {}): RunUiStore {
     result: seed.result ?? null,
     tally: seed.tally ?? EMPTY_RUN_TALLY,
     dashStyle: seed.dashStyle ?? null,
+    hold: seed.hold ?? "none",
+    reactions: seed.reactions ?? EMPTY_REACTIONS,
+    setHold: (hold) => set((state) => (state.hold === hold ? state : { hold })),
+    setReactions: (reactions) => set({ reactions }),
     setDashStyle: (dashStyle) => set({ dashStyle }),
     setProjection: (projection) => set({ projection }),
     setResult: (result) => set({ result }),
     setProjectionAndResult: (projection, result) => set({ projection, result }),
     setTally: (tally) => set((state) => (state.tally === tally ? state : { tally })),
-    reset: () => set({ projection: null, result: null, tally: EMPTY_RUN_TALLY, dashStyle: null }),
+    reset: () =>
+      set({
+        projection: null,
+        result: null,
+        tally: EMPTY_RUN_TALLY,
+        dashStyle: null,
+        hold: "none",
+        reactions: EMPTY_REACTIONS,
+      }),
   }));
 }

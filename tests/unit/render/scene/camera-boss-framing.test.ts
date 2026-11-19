@@ -103,7 +103,7 @@ describe("findEntityPosition", () => {
 it("look-ahead fades out of the two-shot pivot while framing is in (R-4.6)", () => {
   const dt = 1 / 60;
   const framing = createCameraRig({ lookAheadM: 2 });
-  const plain = createCameraRig();
+  const plain = createCameraRig({ lookAheadM: 0 });
   let x = 0;
   const step = (speed: number, frames: number): void => {
     for (let i = 0; i < frames; i += 1) {

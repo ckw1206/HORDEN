@@ -32,7 +32,16 @@ export {
 export type { NumberKind, NumberStyle } from "./rules";
 export { GLYPH_FLOATS, createDamageNumberPool } from "./damage-numbers";
 export type { DamageNumberPool, HeadLookup, HeadPoint } from "./damage-numbers";
-export { WISP_ARC_M, WISP_SIZE_M, WISP_TRAIL_ORBS, createWispPool, wispTier } from "./wisps";
+export {
+  WISP_ARC_M,
+  WISP_HALO_SCALE,
+  WISP_PULSE_AMP,
+  WISP_PULSE_HZ,
+  WISP_SIZE_M,
+  WISP_TRAIL_ORBS,
+  createWispPool,
+  wispTier,
+} from "./wisps";
 export type { WispPool } from "./wisps";
 export { NUMBER_ATLAS_CELL_PX, createNumberMesh } from "./number-mesh";
 export type { NumberMesh } from "./number-mesh";

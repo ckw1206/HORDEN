@@ -25,6 +25,7 @@ import { ConnectedAbilityBar, ConnectedUltimate } from "./ability-bar";
 import { ConnectedLootToasts } from "./loot-toasts";
 import { ConnectedEventBanner, ConnectedRoundIndicator } from "./event-banner";
 import { buildHudView, type HudView } from "./hud-view";
+import { ConnectedLevelFlash, ConnectedScreenEdge, ConnectedThreatArrows } from "./reactions";
 import {
   ConnectedBossBar,
   ConnectedDashPips,
@@ -47,6 +48,12 @@ export interface HudSlots {
   readonly dash?: ReactNode;
   readonly abilities?: ReactNode;
   readonly ultimate?: ReactNode;
+  /** The hurt vignette and the low-health pulse (`R-28.13`), under the rest of the HUD. */
+  readonly screenEdge?: ReactNode;
+  /** The off-screen threat arrows (`R-28.13`). */
+  readonly threats?: ReactNode;
+  /** The level flash, drawn over the level and XP row (`R-28.13`). */
+  readonly levelFlash?: ReactNode;
 }
 
 /** The HUD for a given view. Pure: the same view and slots always render the same markup. */
@@ -61,6 +68,8 @@ export function HudBars({
   const locale = useHudLocale();
   return (
     <div className="hz-hud" lang={locale} data-testid="hud">
+      {slots.screenEdge}
+      {slots.threats}
       {slots.topLeft}
       <div className="hz-hud-top-right hz-hud-window">
         <div className="hz-timer" data-testid="hud-timer">
@@ -132,6 +141,7 @@ export function HudBars({
             </div>
           </div>
           <div className="hz-xp" data-testid="hud-xp">
+            {slots.levelFlash}
             <span className="hz-level" data-testid="hud-level">
               <span className="hz-label">{strings.levelShort}</span> {view.levelText}
             </span>
@@ -191,6 +201,9 @@ export function ConnectedHud() {
         dash: <ConnectedDashPips />,
         abilities: <ConnectedAbilityBar />,
         ultimate: <ConnectedUltimate />,
+        screenEdge: <ConnectedScreenEdge />,
+        threats: <ConnectedThreatArrows />,
+        levelFlash: <ConnectedLevelFlash />,
       }}
     />
   );

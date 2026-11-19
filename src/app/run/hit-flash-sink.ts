@@ -15,7 +15,7 @@ import type { EventKind, GameEvent } from "@/core/events";
 import { isDamageDealt, isDamageEvaded, isStatusApplied, isStatusExpired } from "@/core/events";
 import type { StatusKind } from "@/core/content-enums";
 import type { EventSink } from "@/core/contracts";
-import { IMPACT_KIND } from "@/render/scene";
+import { IMPACT_KIND, REWARD_KIND } from "@/render/scene";
 
 /** Hits one frame can queue; later hits in the same frame are not flashed. */
 export const HIT_FLASH_QUEUE_CAPACITY = 1024;
@@ -73,6 +73,14 @@ export interface StatusRecord {
   applied: boolean;
 }
 
+/** What one queued reward event carries to the reward cue (`R-24.13`, `R-28.9`). One reused record. */
+export interface RewardRecord {
+  /** A `REWARD_KIND` value. */
+  cause: number;
+  /** The orb's value for an XP pickup, the level for a level-up, else 0. */
+  value: number;
+}
+
 /** An event sink that queues `DamageDealt` and `DamageEvaded` hits until drained. */
 export interface HitFlashSink extends EventSink {
   /** Pass every queued target and its hit record to `flash`, then empty the queue. */
@@ -85,6 +93,8 @@ export interface HitFlashSink extends EventSink {
   drainImpacts(impact: (info: ImpactRecord) => void): void;
   /** Pass every queued status applied or expired, in arrival order, to `status`, then empty that queue. */
   drainStatuses(status: (info: StatusRecord) => void): void;
+  /** Pass every queued level-up, XP pickup and loot pickup to `reward`, then empty that queue. */
+  drainRewards(reward: (info: RewardRecord) => void): void;
 }
 
 /**
@@ -122,6 +132,25 @@ function impactOf(event: GameEvent): number {
   return -1;
 }
 
+/**
+ * Structural guards for the three reward events (NS-1, like the guards above): `XpCollected` is the
+ * one event with `orbValue`; `LevelReached` carries `level` and nothing that marks the other
+ * level events (`candidates`, `orbValue`, `newLevel`); `LootCollected` is `lootIndex` alone.
+ */
+function rewardOf(event: GameEvent): number {
+  if ("orbValue" in event) return REWARD_KIND.XP_COLLECTED;
+  if ("level" in event && !("candidates" in event)) return REWARD_KIND.LEVEL_UP;
+  if (
+    "lootIndex" in event &&
+    !("amount" in event) &&
+    !("lootKind" in event) &&
+    !("rarity" in event)
+  ) {
+    return REWARD_KIND.LOOT_COLLECTED;
+  }
+  return -1;
+}
+
 /** Build a sink with a fixed-capacity queue. */
 export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY): HitFlashSink {
   // One column per field: a hit goes in without allocating, and a drain reads the columns
@@ -150,6 +179,10 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const impactHandles = new Float64Array(capacity);
   const impactRecord: ImpactRecord = { cause: 0, handle: 0 };
   let impacts = 0;
+  const rewardKinds = new Uint8Array(capacity);
+  const rewardValues = new Float64Array(capacity);
+  const rewardRecord: RewardRecord = { cause: 0, value: 0 };
+  let rewards = 0;
   const wispAmount = new Float64Array(capacity);
   const wispX = new Float64Array(capacity);
   const wispZ = new Float64Array(capacity);
@@ -182,6 +215,15 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         castPos[casts * 3 + 2] = event.origin.z;
         castTarget[casts] = event.targetHandle;
         casts += 1;
+        return;
+      }
+      const reward = rewardOf(event);
+      if (reward >= 0) {
+        if (rewards >= capacity) return;
+        const e = event as unknown as { orbValue?: number; level?: number };
+        rewardKinds[rewards] = reward;
+        rewardValues[rewards] = e.orbValue ?? e.level ?? 0;
+        rewards += 1;
         return;
       }
       const impact = impactOf(event);
@@ -265,6 +307,14 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         status(statusRecord);
       }
       statuses = 0;
+    },
+    drainRewards(reward: (info: RewardRecord) => void): void {
+      for (let i = 0; i < rewards; i += 1) {
+        rewardRecord.cause = rewardKinds[i]!;
+        rewardRecord.value = rewardValues[i]!;
+        reward(rewardRecord);
+      }
+      rewards = 0;
     },
     drainCasts(cast: (info: CastRecord) => void): void {
       for (let i = 0; i < casts; i += 1) {

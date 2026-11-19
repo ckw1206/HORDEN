@@ -28,6 +28,8 @@ import { CAMERA_CONFIG } from "@/render/scene";
 import { MAX_SUB_STEPS, TICK_DURATION } from "@/services/clock";
 import type { Sim } from "@/sim";
 import { createRunUiStore } from "@/ui";
+import { selectHurtSeq, selectLevelSeq, selectLevelUpOpen, selectResultsOpen } from "@/ui/store";
+import { LEVEL_UP_BEAT_S, REWARD_KIND, RUN_END_BEAT_DEFEAT_S } from "@/render/scene";
 
 const FRAME_MS = 1000 / 60;
 
@@ -82,6 +84,8 @@ function createHarness(
       enemyScaleCalls: number[];
       drawDts: number[];
       resetViewCalls: number;
+      runEndedCalls: string[];
+      rewards: Array<[number, number]>;
     }
   > = [];
   const inputs: FakeInput[] = [];
@@ -113,6 +117,14 @@ function createHarness(
         enemyScaleCalls,
         drawDts,
         resetViewCalls: 0,
+        runEndedCalls: [] as string[],
+        rewards: [] as Array<[number, number]>,
+        runEnded(outcome: string) {
+          renderer.runEndedCalls.push(outcome);
+        },
+        reward(info: { cause: number; value: number }) {
+          renderer.rewards.push([info.cause, info.value]);
+        },
         disposed: false,
         draw(snapshot: Readonly<RenderSnapshot>, dtSeconds: number) {
           draws.push({ ...snapshot, entities: snapshot.entities.slice() });
@@ -873,6 +885,132 @@ describe("RunDriver — audio (R-31.13, R-31.10, R-31.15)", () => {
     h.driver.start();
     h.sinks[0]!.emit({ kind: "XpCollected", tick: 1, orbValue: 1, totalXp: 1, level: 1 });
     expect(() => h.run(3)).not.toThrow();
+    h.driver.dispose();
+  });
+});
+
+describe("RunDriver — the beat before an overlay (R-28.9, R-28.12)", () => {
+  it("R-28.12: RUN_RESULTS arrives with the results held for the run-end beat, then they open", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.driver.bridge.abandonRun();
+    const seen: Array<{ phase: string | null; hold: string; open: boolean; hasResult: boolean }> =
+      [];
+    h.store.subscribe((state) => {
+      seen.push({
+        phase: state.projection?.phase ?? null,
+        hold: state.hold,
+        open: selectResultsOpen(state),
+        hasResult: state.result !== null,
+      });
+    });
+    let frames = 0;
+    while (h.store.getState().projection?.phase !== "RUN_RESULTS" && frames < 600) {
+      h.run(1);
+      frames += 1;
+    }
+    expect(h.store.getState().projection?.phase).toBe("RUN_RESULTS");
+    // The frame the phase arrives: the data is there, the overlay is not, and the renderer was cued once.
+    expect(h.store.getState().hold).toBe("run_end");
+    expect(h.store.getState().result).not.toBeNull();
+    expect(selectResultsOpen(h.store.getState())).toBe(false);
+    expect(h.renderers[0]!.runEndedCalls).toEqual(["defeat"]);
+    // No update ever showed the results screen open while the hold was on.
+    expect(seen.filter((s) => s.phase === "RUN_RESULTS" && s.hold === "run_end")).not.toHaveLength(
+      0,
+    );
+    expect(seen.every((s) => !(s.open && s.hold === "run_end"))).toBe(true);
+
+    // Just short of the beat: still held. After it: open, and the renderer was not cued again.
+    h.run(Math.floor(RUN_END_BEAT_DEFEAT_S * 60) - 4);
+    expect(selectResultsOpen(h.store.getState())).toBe(false);
+    h.run(10);
+    expect(h.store.getState().hold).toBe("none");
+    expect(selectResultsOpen(h.store.getState())).toBe(true);
+    expect(h.renderers[0]!.runEndedCalls).toHaveLength(1);
+    h.driver.dispose();
+  });
+
+  it("R-28.9: a level-up opens its overlay only after LEVEL_UP_BEAT_S, with the sim frozen throughout", () => {
+    const h = createHarness();
+    h.driver.start();
+    const sim = h.sims[0]!;
+    const legs = [
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: -1, y: 0 },
+      { x: 0, y: -1 },
+    ];
+    for (let i = 0; i < 20_000 && h.store.getState().projection?.choice === undefined; i += 1) {
+      h.inputs[0]!.move = legs[Math.floor(i / 240) % legs.length]!;
+      h.run(1);
+    }
+    h.inputs[0]!.move = { x: 0, y: 0 };
+    expect(h.store.getState().projection?.choice).toBeDefined();
+    expect(h.store.getState().hold).toBe("level_up");
+    expect(selectLevelUpOpen(h.store.getState())).toBe(false);
+    const timer = sim.world.run.runTimeS;
+    // Count the frames the overlay stays shut after its offer reached the store.
+    let shut = 0;
+    while (!selectLevelUpOpen(h.store.getState()) && shut < 200) {
+      h.run(1);
+      shut += 1;
+    }
+    expect(h.store.getState().hold).toBe("none");
+    // The projection can trail the phase by a few frames, so only the upper bound is the beat's.
+    expect(shut).toBeGreaterThan(0);
+    expect(shut).toBeLessThanOrEqual(Math.ceil(LEVEL_UP_BEAT_S * 60) + 1);
+    // The pause rule is the sim's and is unchanged: no tick ran during the beat.
+    expect(sim.world.run.runTimeS).toBe(timer);
+    h.driver.dispose();
+  });
+});
+
+describe("RunDriver — reward and HUD reaction events (R-28.9, R-28.13)", () => {
+  it("a LevelReached cues the renderer and bumps the level counter; an XpCollected cues the renderer only", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    h.sinks[0]!.emit({ kind: "LevelReached", tick: 1, level: 2 } as GameEvent);
+    h.sinks[0]!.emit({
+      kind: "XpCollected",
+      tick: 1,
+      orbValue: 9,
+      totalXp: 9,
+      level: 2,
+    } as GameEvent);
+    h.run(1);
+    expect(h.renderers[0]!.rewards).toEqual([
+      [REWARD_KIND.LEVEL_UP, 2],
+      [REWARD_KIND.XP_COLLECTED, 9],
+    ]);
+    expect(selectLevelSeq(h.store.getState())).toBe(1);
+    h.driver.dispose();
+  });
+
+  it("a hit on the player bumps the hurt counter; an evaded hit and a hit on an enemy do not", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    const player = playerHandleOf(h.sims[0]!.world)!;
+    const dealt = (target: EntityHandle, amount: number): GameEvent =>
+      ({
+        kind: "DamageDealt",
+        tick: 1,
+        sourceHandle: 1 as EntityHandle,
+        targetHandle: target,
+        amount,
+        overkill: 0,
+        element: "Physical",
+        wasCrit: false,
+        abilityId: null,
+      }) as unknown as GameEvent;
+    h.sinks[0]!.emit(dealt(999 as EntityHandle, 10));
+    h.run(1);
+    expect(selectHurtSeq(h.store.getState())).toBe(0);
+    h.sinks[0]!.emit(dealt(player, 10));
+    h.run(1);
+    expect(selectHurtSeq(h.store.getState())).toBe(1);
     h.driver.dispose();
   });
 });

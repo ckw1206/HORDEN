@@ -141,6 +141,14 @@ export const ANIM_LAND_HOLD_S = 0.3;
 export const ANIM_LAND_MOVING_WEIGHT = 0.35;
 /** `R-27.13`: a step faster than this is a dash or a leap (`R-3.8`, `R-21.4`), m/s. */
 export const ANIM_ROLL_DETECT_MPS = 16;
+/**
+ * `R-27.13`: whether a frame step of `flatStepM` metres over `dtSeconds` is a dash — the one
+ * detection the roll state and the dash cue (`R-28.10`) share. A teleport-sized step is the
+ * caller's to zero first.
+ */
+export function isDashStep(flatStepM: number, dtSeconds: number): boolean {
+  return dtSeconds > 0 && flatStepM / dtSeconds > ANIM_ROLL_DETECT_MPS;
+}
 /** `R-27.13`: the roll window plays in this long, seconds. */
 export const ANIM_ROLL_PLAY_S = 0.3;
 
@@ -410,7 +418,7 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
     lastY = f.y;
     lastZ = f.z;
     const rawSpeed = teleport ? 0 : flat / dt;
-    const dashing = rawSpeed > ANIM_ROLL_DETECT_MPS;
+    const dashing = isDashStep(teleport ? 0 : flat, dt);
 
     vy += (stepY / dt - vy) * Math.min(1, dt * ANIM_VY_SMOOTH_PER_S);
     if (!dashing) {

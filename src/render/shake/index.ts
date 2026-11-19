@@ -20,6 +20,7 @@ export {
   SHAKE_HURT_FULL_AMOUNT,
   SHAKE_HURT_MAX,
   SHAKE_HURT_MIN,
+  SHAKE_LEVEL_UP,
   SHAKE_ULTIMATE,
   createShakeCues,
 } from "./cues";

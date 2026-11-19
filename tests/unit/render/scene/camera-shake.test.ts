@@ -46,6 +46,7 @@ function pose(): CameraPose {
     yaw: 0.75,
     pitch: 0.3,
     distance: 8.5,
+    fovDeg: 60,
   };
 }
 

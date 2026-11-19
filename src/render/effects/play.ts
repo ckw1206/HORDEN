@@ -5,8 +5,12 @@
  */
 
 import {
+  DASH_CUE_S,
   DEATH_PUFF_S,
   MARK_S,
+  LEVEL_UP_BURST_S,
+  LOOT_COLLECT_S,
+  PICKUP_SPARKLE_S,
   PHASE_CAST,
   PHASE_IMPACT,
   PHASE_LINGER,
@@ -84,6 +88,25 @@ export function playMark(
 
 /** The set slot system effects count against: one past the last skill set. */
 export const SYSTEM_SET = VFX_SETS.length;
+/**
+ * The set slots of the reward and dash cues, one each past `SYSTEM_SET`, so a crowd of death
+ * puffs and critical bursts (which share `SYSTEM_SET`'s per-set cap) cannot recycle a level-up.
+ */
+export const LEVEL_UP_SET = SYSTEM_SET + 1;
+export const PICKUP_SET = SYSTEM_SET + 2;
+export const DASH_SET = SYSTEM_SET + 3;
+const LEVEL_UP_SHAPE = shapeIndex("level_up_burst");
+const SPARKLE_SHAPE = shapeIndex("pickup_sparkle");
+const LOOT_COLLECT_SHAPE = shapeIndex("loot_collect");
+const DASH_SHAPE = shapeIndex("dash_streaks");
+const FIRE = VFX_COLOUR_TOKENS.indexOf("fire");
+const WIND = VFX_COLOUR_TOKENS.indexOf("wind");
+/** The sparkle's token by XP orb tier (`R-24.5`'s cyan, green and violet, as named tokens). */
+const SPARKLE_TIER_COLOUR = [
+  VFX_COLOUR_TOKENS.indexOf("water"),
+  VFX_COLOUR_TOKENS.indexOf("poison"),
+  VFX_COLOUR_TOKENS.indexOf("shadow"),
+];
 
 /**
  * `AbilityFired`: the set's cast at `(x, y, z)` and, when it has a travel phase, a flight from
@@ -251,6 +274,98 @@ export function playDeathPuff(pool: EffectPool, x: number, y: number, z: number)
     0,
     0,
     0,
+    1,
+    -1,
+    false,
+  );
+}
+
+/** `R-28.9`: the level-up ring-and-pillar at the player's feet `(x, y, z)`. */
+export function playLevelUpBurst(pool: EffectPool, x: number, y: number, z: number): boolean {
+  return pool.spawn(
+    LEVEL_UP_SET,
+    LEVEL_UP_SHAPE,
+    FIRE,
+    PHASE_IMPACT,
+    LEVEL_UP_BURST_S,
+    x,
+    y,
+    z,
+    0,
+    0,
+    0,
+    1,
+    -1,
+    false,
+  );
+}
+
+/** `R-24.13`: the sparkle on the player as an XP orb of `tier` (`R-24.5`) is collected. */
+export function playPickupSparkle(
+  pool: EffectPool,
+  tier: number,
+  x: number,
+  y: number,
+  z: number,
+): boolean {
+  return pool.spawn(
+    PICKUP_SET,
+    SPARKLE_SHAPE,
+    SPARKLE_TIER_COLOUR[tier < 0 ? 0 : tier > 2 ? 2 : tier]!,
+    PHASE_IMPACT,
+    PICKUP_SPARKLE_S,
+    x,
+    y,
+    z,
+    0,
+    0,
+    0,
+    1,
+    -1,
+    false,
+  );
+}
+
+/** `R-24.14`: the ring where a loot drop is collected. */
+export function playLootCollect(pool: EffectPool, x: number, y: number, z: number): boolean {
+  return pool.spawn(
+    PICKUP_SET,
+    LOOT_COLLECT_SHAPE,
+    FIRE,
+    PHASE_IMPACT,
+    LOOT_COLLECT_S,
+    x,
+    y,
+    z,
+    0,
+    0,
+    0,
+    1,
+    -1,
+    false,
+  );
+}
+
+/** `R-28.10`: the dash streaks at `(x, y, z)`, fanned out behind the movement heading `yaw`. */
+export function playDashCue(
+  pool: EffectPool,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+): boolean {
+  return pool.spawn(
+    DASH_SET,
+    DASH_SHAPE,
+    WIND,
+    PHASE_IMPACT,
+    DASH_CUE_S,
+    x,
+    y,
+    z,
+    0,
+    0,
+    yaw + Math.PI,
     1,
     -1,
     false,

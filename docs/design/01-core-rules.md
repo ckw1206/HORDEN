@@ -213,6 +213,39 @@ At most `SHAKE_IMPULSE_CAP` impulses are live; the oldest is dropped when exceed
 
 **R-4.7 — Camera never drives damage.** No camera state may influence hit detection, targeting, or spawn placement except the player's aim direction, which is derived from camera yaw via the input frame (R-14.7), not read from the render camera object.
 
+**R-4.8 — Look-ahead.** While the player moves, the pivot's goal leads the player by the render-side movement velocity × `CAM_LOOKAHEAD_LEAD_S`, capped at `CAM_LOOKAHEAD_M`, in the direction of travel (never the aim, R-14.7). The lead eases toward its goal on the R-4.1 follow spring, so a direction flip pulls the camera without whipping it, and boss framing (R-4.6) fades it out. A frame with no time step carries no velocity and re-seeds the lead at zero.
+
+**R-4.9 — Field-of-view kick.** A dash, an ultimate and a level-up open the vertical field of view by `CAM_FOV_KICK_DASH_DEG`, `CAM_FOV_KICK_ULT_DEG` and `CAM_FOV_KICK_LEVEL_DEG` on top of `CAM_FOV_DEG` (R-4.1). The largest kick in flight is the goal, never above `CAM_FOV_KICK_MAX_DEG`; the field follows it on a spring of `CAM_FOV_KICK_RISE_S`, the goal is held `CAM_FOV_KICK_HOLD_S` and then relaxes, and the field closes on a spring of `CAM_FOV_KICK_RETURN_S`, so it opens fast and returns eased, with no pop in either direction.
+
+**R-4.10 — Density pull-back.** The enemies (a boss excluded) within `CAM_DENSITY_RADIUS_M` of the player are counted each frame; the count maps linearly from 0 at `CAM_DENSITY_LOW` to 1 at `CAM_DENSITY_HIGH`. The camera's wanted distance grows by `CAM_DENSITY_PULLBACK_M` × that fraction, the fraction itself following the count on a spring of `CAM_DENSITY_SMOOTH_S`. The R-4.3 sweep still applies to the wanted distance.
+
+**R-4.11 — Threat lean.** While a boss is alive, or the snapshot's lock-on target (R-4.4) is set, and it lies within `CAM_THREAT_BIAS_RANGE_M` of the player, the pivot's goal moves toward it by `CAM_THREAT_BIAS_FRAC` of the way, at most `CAM_THREAT_BIAS_MAX_M`, on a spring of `CAM_THREAT_BIAS_SMOOTH_S`; boss framing (R-4.6) fades it out. This is the pivot lean only: the lock-on yaw of R-4.4 stays unbuilt, and the lean reads the snapshot's `lockOnHandle`, which the MVP never sets (Deferred item 16).
+
+**R-4.12 — Camera feel under reduced motion.** With `reduceMotion` on (R-14.11), the look-ahead (R-4.8), the field-of-view kick (R-4.9), the density pull-back (R-4.10), the threat lean (R-4.11) and the run-end push-in (R-28.12) are off: each one's goal is zero, so any that was in flight eases back on its own spring and nothing jumps.
+
+**R-4.13 — Frame bound.** With the look-ahead (R-4.8) at its full reach, in any of the eight directions of travel relative to the aim and at any run speed, a dash (R-3.8: `DASH_DISTANCE_M` in `DASH_DURATION_S`) with its field-of-view kick (R-4.9) keeps the player's centre (0.9 m above the feet) within the central 60 % of the frame in both width and height: its normalised screen offset (0 at the centre, 1 at an edge) is never more than `CAM_FRAME_BOUND` at any frame, through the dash and the settling after it. The follow spring (R-4.1) lags a dash; the look-ahead's lead is what holds the bound, so a change to R-4.1 or R-4.8 must keep it.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `CAM_LOOKAHEAD_M` | 1.2 | m | R-4.8 |
+| `CAM_LOOKAHEAD_LEAD_S` | 0.2 | s | R-4.8 |
+| `CAM_FOV_KICK_DASH_DEG` | 3 | deg | R-4.9 |
+| `CAM_FOV_KICK_ULT_DEG` | 4 | deg | R-4.9 |
+| `CAM_FOV_KICK_LEVEL_DEG` | 2 | deg | R-4.9 |
+| `CAM_FOV_KICK_MAX_DEG` | 4 | deg | R-4.9 |
+| `CAM_FOV_KICK_RISE_S` | 0.05 | s | R-4.9 |
+| `CAM_FOV_KICK_HOLD_S` | 0.12 | s | R-4.9 |
+| `CAM_FOV_KICK_RETURN_S` | 0.3 | s | R-4.9 |
+| `CAM_DENSITY_RADIUS_M` | 12 | m | R-4.10 |
+| `CAM_DENSITY_LOW` / `CAM_DENSITY_HIGH` | 8 / 40 | enemies | R-4.10 |
+| `CAM_DENSITY_PULLBACK_M` | 1.5 | m | R-4.10 |
+| `CAM_DENSITY_SMOOTH_S` | 0.8 | s | R-4.10 |
+| `CAM_THREAT_BIAS_FRAC` | 0.15 | fraction | R-4.11 |
+| `CAM_THREAT_BIAS_MAX_M` | 2.5 | m | R-4.11 |
+| `CAM_THREAT_BIAS_RANGE_M` | 25 | m | R-4.11 |
+| `CAM_THREAT_BIAS_SMOOTH_S` | 0.4 | s | R-4.11 |
+| `CAM_FRAME_BOUND` | 0.6 | normalised offset | R-4.13 |
+
 ---
 
 ## 5. Offense model
@@ -1737,7 +1770,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 
 ## 24. Combat feedback and drop presentation
 
-**Status: built in part.** Branch B1 built the damage and XP rows; branch B4 builds the drop and gold rows (R-24.7's drop and gold rows, R-24.9, R-24.10). The rest is designed, not built. Presentation only (`09` §15): nothing here reads or writes sim state, draws from a sim stream, or changes the hash. Every effect is pooled and capped; `13`'s damage-number cap and overflow policy (`13` §3 row 8, §5.5) stand unchanged.
+**Status: built in part.** Branch B1 built the damage and XP rows; branch B4 builds the drop and gold rows (R-24.7's drop and gold rows, R-24.9, R-24.10); the reward loop's pickups (R-24.12–R-24.15) are built. The rest is designed, not built. Presentation only (`09` §15): nothing here reads or writes sim state, draws from a sim stream, or changes the hash. Every effect is pooled and capped; `13`'s damage-number cap and overflow policy (`13` §3 row 8, §5.5) stand unchanged.
 
 **R-24.1 — Normal damage numbers.** One number per `DamageDealt` on an enemy, at the target's head, glyph height `DMG_NUM_HEIGHT_M`, rising `DMG_NUM_RISE_M` over `DMG_NUM_LIFETIME_S` and fading over the last `DMG_NUM_FADE_FRACTION` of it, tinted by element (`09` §10.8). A lateral offset of up to `DMG_NUM_JITTER_M` is derived from the target's index and the tick, not from any random stream. `09` §7.2's aggregation applies (R-24.11).
 
@@ -1804,6 +1837,27 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
 | `PRES_DMG_NUM_AGGREGATE_S` | 0.25 | s | R-24.11 |
+
+**R-24.12 — XP magnet arc.** An XP orb within `XP_MAGNET_ARC_RADIUS_M` of the player is drawn off the straight line the sim moves it on: sideways by `XP_MAGNET_ARC_AMP_M` × sin(πt) and up by `XP_MAGNET_LIFT_M` × sin(πt), with t = 1 − distance / `XP_MAGNET_ARC_RADIUS_M`. The swing is zero at the rim and at the player, so an orb enters and lands exactly where the sim has it. The side is the parity of the orb's entity handle, so it never flips as other orbs come and go. Off under `reduceMotion`. A held frame (R-28.8) does not bend the rows again.
+
+**R-24.13 — Collection sparkle.** An `XpCollected` plays the `pickup_sparkle` effect on the player for `PICKUP_SPARKLE_S`, tinted by the orb's tier (R-24.5: `water`, `poison`, `shadow`). At most one plays per `PICKUP_SPARKLE_MIN_INTERVAL_S` of render time; the rest are counted and dropped, so a hundred orbs drawn in at once read as a steady stream and not as a blowout. It is a system effect of the skill pool (R-25.7) in its own set slot and obeys its caps.
+
+**R-24.14 — Loot collection ring.** A `LootCollected` plays the `loot_collect` effect on the player for `LOOT_COLLECT_S`, at most once per `LOOT_COLLECT_MIN_INTERVAL_S`. The HUD's loot toast (`08` §16.4) is unchanged.
+
+**R-24.15 — Wisp look.** An Essence wisp (R-24.6) draws `1 + tier` trail orbs behind it (the large tier's `WISP_TRAIL_ORBS`), swells and shrinks by `WISP_PULSE_AMP` at `WISP_PULSE_HZ` (no pulse under `reduceMotion`), and carries a soft halo of `WISP_HALO_SCALE` × its size in the glow primitive. It stays off the ground.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `XP_MAGNET_ARC_RADIUS_M` | 5 | m | R-24.12 |
+| `XP_MAGNET_ARC_AMP_M` | 0.6 | m | R-24.12 |
+| `XP_MAGNET_LIFT_M` | 0.5 | m | R-24.12 |
+| `PICKUP_SPARKLE_S` | 0.28 | s | R-24.13 |
+| `PICKUP_SPARKLE_MIN_INTERVAL_S` | 0.06 | s | R-24.13 |
+| `LOOT_COLLECT_S` | 0.4 | s | R-24.14 |
+| `LOOT_COLLECT_MIN_INTERVAL_S` | 0.1 | s | R-24.14 |
+| `WISP_PULSE_AMP` | 0.25 | fraction | R-24.15 |
+| `WISP_PULSE_HZ` | 9 | Hz | R-24.15 |
+| `WISP_HALO_SCALE` | 2.4 | × size | R-24.15 |
 
 ---
 
@@ -2067,6 +2121,53 @@ The player's own hits on enemies shake only when critical. Shake is off under `r
 | `HIT_PAUSE_BOSS_HIT_S` | 0.04 | s | R-28.8 |
 | `HIT_PAUSE_BOSS_DEFEAT_S` | 0.08 | s | R-28.8 |
 | `HIT_PAUSE_COOLDOWN_S` | 0.4 | s | R-28.8 |
+
+**R-28.9 — Level-up.** A `LevelReached` plays the `level_up_burst` effect on the player for `LEVEL_UP_BURST_S`: two rings spreading over the ground, a ring of light shafts rising around the player and sparks lifting off, gold (the `fire` token's accent and primary). It also adds a shake impulse of `SHAKE_LEVEL_UP` (R-28.4's rules: off under `reduceMotion` and `screenShake`), a field-of-view kick of `CAM_FOV_KICK_LEVEL_DEG` (R-4.9) and a flash of `HUD_LEVEL_FLASH_S` over the HUD's level and XP row (R-28.13). The upgrade overlay waits `LEVEL_UP_BEAT_S` of real time after the sim enters `LEVEL_UP`: the pause rule (R-14.3) is unchanged and the sim stops that tick; only the overlay is held back, so the burst is seen first. The effect is a system effect of the skill pool (R-25.7), in its own set slot; R-25.7's phase lengths bind skill sets and not this one.
+
+**R-28.10 — Dash cue.** The renderer reads a dash from the player's drawn step by the one rule the animation state machine uses (R-27.13: a flat step faster than `ANIM_ROLL_DETECT_MPS`, a teleport-sized step excluded); the snapshot carries no dash state. On the rising edge it plays the `dash_streaks` effect for `DASH_CUE_S` — speed lines fanned out behind the movement heading, a dust ring and a puff — and opens the field of view by `CAM_FOV_KICK_DASH_DEG` (R-4.9). Cues are at least `DASH_CUE_COOLDOWN_S` apart.
+
+**R-28.11 — Ultimate cue.** An `UltimateUsed` adds R-28.4's shake, opens the field of view by `CAM_FOV_KICK_ULT_DEG` (R-4.9) and requests a hit pause of `HIT_PAUSE_ULTIMATE_S` (R-28.8's rules, including `reduceMotion` off), the time-of-impact emphasis.
+
+**R-28.12 — Run-end beat.** When the session reaches `RUN_RESULTS`, the renderer starts a beat of `RUN_END_BEAT_VICTORY_S` after a victory and `RUN_END_BEAT_DEFEAT_S` after a defeat (any other outcome counts as a defeat). Over it the presentation clock — the animation, the effects, the models and their death and fall clips — slows from 1 to `RUN_END_TIME_SCALE` over `RUN_END_SLOW_IN_S`, and the camera closes in by `RUN_END_PUSH_IN_M`, eased over the beat; after a victory the pivot also moves `RUN_END_BOSS_BLEND` of the way to the last boss position seen. The camera springs and the shake keep real time. The player's death clip (R-27.13) plays through it on a defeat. At the end of the beat the player's centre is within `RUN_END_FRAME_BOUND` of the frame's centre, and the eye sees the player's feet (`RUN_END_LOW_POINT_M` above the ground) over any solid between them: the push-in is walked back along its ray in steps of `RUN_END_LOS_STEP_M`, blended in by the push-in's progress, until a segment from the eye to that point crosses no collider. After a victory the pivot moves no more than `RUN_END_FOCUS_MAX_M` toward the fallen boss, so the player stays in the middle of the frame however far the boss lay. The results overlay is held back until the beat ends and then opens; the sim's phase, its timing and the `RunResult` it freezes are untouched. Under `reduceMotion` the clock is not slowed and the camera does not move (R-4.12); the hold stays, so the last frame is still seen before the overlay.
+
+**R-28.13 — HUD reactions.** Presentation only; each reads one field of the HUD's reaction view-model (`08` §6.7):
+- *Hurt vignette:* each hit the player takes (not an evaded one) flashes a red screen edge for `HUD_HURT_FLASH_S`; its strength runs from `HUD_HURT_MIN_STRENGTH` to 1 as the hit rises from 0 to `HUD_HURT_FULL_FRACTION` of maximum health.
+- *Low-health pulse:* while the player is alive and at or below `HUD_LOW_HEALTH_FRACTION` of maximum health, the screen edge pulses once per `HUD_LOW_HEALTH_PULSE_S`.
+- *Level flash:* a `LevelReached` flashes the level and XP row for `HUD_LEVEL_FLASH_S` (R-28.9).
+- *Threat arrows:* a living boss or elite that is at least `THREAT_ARROW_MIN_DIST_M` away, or more than `THREAT_ARROW_OFFSCREEN_DEG` off the camera's heading, gets an arrow on the screen's rim at its bearing; at most `THREAT_ARROW_MAX` (the nearest) show. Bearings are published in steps of `THREAT_ARROW_QUANTUM_DEG` and at most every `THREAT_ARROW_PUBLISH_S`, so the UI is not driven per frame.
+- *Narrow viewport:* below `HUD_NARROW_PX` of viewport width the dock fits the window (its 620 px floor is dropped) and its two columns stack.
+Under `reduceMotion` the vignette fades without flashing, the low-health edge is still, the level flash is off and the arrows stay.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `LEVEL_UP_BURST_S` | 0.7 | s | R-28.9 |
+| `SHAKE_LEVEL_UP` | 0.1 | impulse | R-28.9 |
+| `LEVEL_UP_BEAT_S` | 0.35 | s | R-28.9 |
+| `DASH_CUE_S` | 0.25 | s | R-28.10 |
+| `DASH_CUE_COOLDOWN_S` | 0.2 | s | R-28.10 |
+| `HIT_PAUSE_ULTIMATE_S` | 0.07 | s | R-28.11 |
+| `RUN_END_BEAT_VICTORY_S` | 0.5 | s | R-28.12 |
+| `RUN_END_BEAT_DEFEAT_S` | 0.6 | s | R-28.12 |
+| `RUN_END_TIME_SCALE` | 0.35 | × | R-28.12 |
+| `RUN_END_SLOW_IN_S` | 0.12 | s | R-28.12 |
+| `RUN_END_PUSH_IN_M` | 1.6 | m | R-28.12 |
+| `RUN_END_BOSS_BLEND` | 0.5 | fraction | R-28.12 |
+| `RUN_END_FOCUS_MAX_M` | 2 | m | R-28.12 |
+| `RUN_END_FRAME_BOUND` | 0.5 | normalised offset | R-28.12 |
+| `RUN_END_LOW_POINT_M` | 0.4 | m | R-28.12 |
+| `RUN_END_LOS_STEP_M` | 0.25 | m | R-28.12 |
+| `HUD_HURT_FLASH_S` | 0.45 | s | R-28.13 |
+| `HUD_HURT_MIN_STRENGTH` | 0.35 | 0..1 | R-28.13 |
+| `HUD_HURT_FULL_FRACTION` | 0.25 | fraction of max health | R-28.13 |
+| `HUD_LOW_HEALTH_FRACTION` | 0.3 | fraction of max health | R-28.13 |
+| `HUD_LOW_HEALTH_PULSE_S` | 1.2 | s | R-28.13 |
+| `HUD_LEVEL_FLASH_S` | 0.6 | s | R-28.13 |
+| `THREAT_ARROW_MIN_DIST_M` | 24 | m | R-28.13 |
+| `THREAT_ARROW_OFFSCREEN_DEG` | 50 | deg | R-28.13 |
+| `THREAT_ARROW_MAX` | 3 | arrows | R-28.13 |
+| `THREAT_ARROW_QUANTUM_DEG` | 4 | deg | R-28.13 |
+| `THREAT_ARROW_PUBLISH_S` | 0.066 | s | R-28.13 |
+| `HUD_NARROW_PX` | 670 | px | R-28.13 |
 
 ## 29. Output pipeline and lighting grade
 

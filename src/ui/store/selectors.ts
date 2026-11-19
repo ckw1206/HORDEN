@@ -8,6 +8,7 @@
 
 import type { RunResultSummary, UiProjection } from "@/core/contracts";
 import { eventBannerVisible } from "./event-banner";
+import { isLowHealth, type ThreatArrow } from "./reactions";
 import type { RunUiState } from "./run-ui-store";
 import type { LootFeedEntry, RunTallySnapshot, StatusCount } from "./run-tally";
 
@@ -70,7 +71,9 @@ export function selectChoice(state: RunUiState): Choice | null {
 /** The level-up overlay is open: the session is in `LEVEL_UP` and an offer is published (`08` §7). */
 export function selectLevelUpOpen(state: RunUiState): boolean {
   const p = state.projection;
-  return p !== null && p.phase === "LEVEL_UP" && p.choice !== undefined;
+  return (
+    p !== null && p.phase === "LEVEL_UP" && p.choice !== undefined && state.hold !== "level_up"
+  );
 }
 
 /** The round index, or `null` while no round has started (`R-19.1`). */
@@ -91,7 +94,33 @@ export function selectEventBannerId(state: RunUiState): string | null {
 
 /** The results screen is open: the session is in `RUN_RESULTS` (`08` §8.3). */
 export function selectResultsOpen(state: RunUiState): boolean {
-  return state.projection?.phase === "RUN_RESULTS";
+  return state.projection?.phase === "RUN_RESULTS" && state.hold !== "run_end";
+}
+
+/** The low-health pulse is on (`R-28.13`): a projection of the published `hp` and `hpMax`. */
+export function selectLowHealth(state: RunUiState): boolean {
+  const p = state.projection;
+  return p !== null && isLowHealth(p.hp, p.hpMax);
+}
+
+/** The hit counter the hurt vignette replays on (`R-28.13`). */
+export function selectHurtSeq(state: RunUiState): number {
+  return state.reactions.hurtSeq;
+}
+
+/** The last hit's vignette strength (`R-28.13`). */
+export function selectHurtStrength(state: RunUiState): number {
+  return state.reactions.hurtStrength;
+}
+
+/** The level counter the level element's flash replays on (`R-28.13`). */
+export function selectLevelSeq(state: RunUiState): number {
+  return state.reactions.levelSeq;
+}
+
+/** The off-screen threat arrows (`R-28.13`); the store's own array. */
+export function selectThreats(state: RunUiState): readonly ThreatArrow[] {
+  return state.reactions.threats;
 }
 
 /** The HUD is drawn in every phase except `BOOTSTRAP` and `RUN_RESULTS` (`08` §6.5, §8.3). */

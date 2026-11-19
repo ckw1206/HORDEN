@@ -1,0 +1,193 @@
+/**
+ * `render/scene/feel` — the headless pieces of the camera feel and the reward loop's presentation
+ * (`09` §5.7, §15.4; `R-4.10`, `R-24.12`, `R-24.13`, `R-28.10`, `R-28.12`). L4: numbers in, numbers
+ * out, nothing allocated after construction, nothing read from sim state beyond the snapshot rows
+ * it is handed.
+ */
+
+import { MESH_KIND } from "@/core/contracts";
+import {
+  CAM_DENSITY_HIGH,
+  CAM_DENSITY_LOW,
+  CAM_DENSITY_RADIUS_M,
+  RUN_END_BEAT_DEFEAT_S,
+  RUN_END_BEAT_VICTORY_S,
+  RUN_END_SLOW_IN_S,
+  RUN_END_TIME_SCALE,
+  XP_MAGNET_ARC_AMP_M,
+  XP_MAGNET_ARC_RADIUS_M,
+  XP_MAGNET_LIFT_M,
+} from "./feel-rules";
+import { MATRIX_FLOATS, type InstancePool } from "./instance-pool";
+import { ENTITY_LANES } from "./snapshot-bridge";
+import { VISUALS, visualIndexForMeshKind } from "./visuals";
+
+/** A cue limiter: at most one cue per `minIntervalS` of the caller's render clock. */
+export interface RateLimiter {
+  /** `true` and the cue is taken when `nowS` is at least the interval past the last taken one. */
+  take(nowS: number): boolean;
+  /** Cues refused since the last reset. */
+  readonly refused: number;
+  reset(): void;
+}
+
+/** `R-24.13`, `R-24.14`, `R-28.10`: build a limiter of `minIntervalS`. */
+export function createRateLimiter(minIntervalS: number): RateLimiter {
+  const last = new Float64Array(1).fill(-1e9);
+  let refused = 0;
+  return {
+    take(nowS: number): boolean {
+      if (nowS - last[0]! < minIntervalS) {
+        refused += 1;
+        return false;
+      }
+      last[0] = nowS;
+      return true;
+    },
+    get refused(): number {
+      return refused;
+    },
+    reset(): void {
+      last[0] = -1e9;
+      refused = 0;
+    },
+  };
+}
+
+/** Which mesh-kind lanes count as a crowd member (`R-4.10`): a non-boss enemy. */
+const IS_CROWD = new Uint8Array(VISUALS.length);
+for (let i = 0; i < VISUALS.length; i += 1) {
+  const v = VISUALS[i]!;
+  IS_CROWD[i] = v.cls === "enemy" && !v.boss ? 1 : 0;
+}
+
+/**
+ * `R-4.10`: the crowd near `(px, pz)` as `0..1`: the enemies within `CAM_DENSITY_RADIUS_M`,
+ * from `CAM_DENSITY_LOW` (0) to `CAM_DENSITY_HIGH` (1). Reads the packed rows in place.
+ */
+export function crowdDensity(
+  entities: Float32Array,
+  handles: Float64Array,
+  px: number,
+  pz: number,
+): number {
+  const r2 = CAM_DENSITY_RADIUS_M * CAM_DENSITY_RADIUS_M;
+  let n = 0;
+  for (let i = 0; i < handles.length; i += 1) {
+    const base = i * ENTITY_LANES;
+    if (IS_CROWD[visualIndexForMeshKind(entities[base + 5]!)] === 0) continue;
+    const dx = entities[base + 1]! - px;
+    const dz = entities[base + 3]! - pz;
+    if (dx * dx + dz * dz <= r2) n += 1;
+  }
+  if (n <= CAM_DENSITY_LOW) return 0;
+  if (n >= CAM_DENSITY_HIGH) return 1;
+  return (n - CAM_DENSITY_LOW) / (CAM_DENSITY_HIGH - CAM_DENSITY_LOW);
+}
+
+/** The lane of the XP orbs. */
+export const XP_ORB_LANE = visualIndexForMeshKind(MESH_KIND.XP_ORB);
+
+/**
+ * `R-24.12`: bend the XP orbs near the player into arcs. Each orb within `XP_MAGNET_ARC_RADIUS_M`
+ * of `(px, pz)` is moved sideways by `XP_MAGNET_ARC_AMP_M × sin(πt)` and up by
+ * `XP_MAGNET_LIFT_M × sin(πt)`, with `t = 1 − distance / radius`, so the swing is zero at the rim
+ * and at the player and the orb arrives where the sim put it. The side is its entity handle's
+ * parity, so it never flips as other orbs come and go. Returns how many orbs were bent.
+ */
+export function bendXpOrbs(pool: InstancePool, px: number, pz: number): number {
+  const m = pool.matrices;
+  let bent = 0;
+  for (let slot = 0; slot < pool.live; slot += 1) {
+    const o = slot * MATRIX_FLOATS;
+    const dx = px - m[o + 12]!;
+    const dz = pz - m[o + 14]!;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist >= XP_MAGNET_ARC_RADIUS_M || dist < 1e-3) continue;
+    const t = 1 - dist / XP_MAGNET_ARC_RADIUS_M;
+    const swing = Math.sin(Math.PI * t);
+    const side = pool.ids[slot]! % 2 === 0 ? 1 : -1;
+    // Perpendicular to the way to the player, in the ground plane.
+    m[o + 12] = m[o + 12]! + (-dz / dist) * side * XP_MAGNET_ARC_AMP_M * swing;
+    m[o + 14] = m[o + 14]! + (dx / dist) * side * XP_MAGNET_ARC_AMP_M * swing;
+    m[o + 13] = m[o + 13]! + XP_MAGNET_LIFT_M * swing;
+    bent += 1;
+  }
+  return bent;
+}
+
+/** How a run ended, for the presentation beat. */
+export const RUN_END_KIND = { NONE: 0, VICTORY: 1, DEFEAT: 2 } as const;
+export type RunEndKind = (typeof RUN_END_KIND)[keyof typeof RUN_END_KIND];
+
+/** The beat's length for `kind`, seconds (`R-28.12`); `0` for none. */
+export function runEndBeatS(kind: RunEndKind): number {
+  return kind === RUN_END_KIND.VICTORY
+    ? RUN_END_BEAT_VICTORY_S
+    : kind === RUN_END_KIND.DEFEAT
+      ? RUN_END_BEAT_DEFEAT_S
+      : 0;
+}
+
+/** The run-end presentation beat (`R-28.12`): the slow presentation clock and the push-in. */
+export interface RunEndBeat {
+  readonly kind: RunEndKind;
+  /** Seconds into the beat, held at its length once it is over. */
+  readonly elapsedS: number;
+  /** The beat has run its length. */
+  readonly done: boolean;
+  /** The presentation clock's rate now: 1 outside a beat, down to `RUN_END_TIME_SCALE` inside it. */
+  readonly timeScale: number;
+  /** The push-in's progress, `0..1`, eased; held at 1 after the beat. */
+  readonly pushIn: number;
+  /** Begin a beat. Under `reducedMotion` the clock stays at 1 and nothing pushes in; the hold stays. */
+  start(kind: RunEndKind, reducedMotion: boolean): void;
+  /** Advance by `dtSeconds` of real frame time. */
+  step(dtSeconds: number): void;
+  /** Forget the beat (a new run). */
+  reset(): void;
+}
+
+/** Build the beat. */
+export function createRunEndBeat(): RunEndBeat {
+  let kind: RunEndKind = RUN_END_KIND.NONE;
+  let elapsed = 0;
+  let calm = false;
+  const smooth = (t: number): number => t * t * (3 - 2 * t);
+  return {
+    get kind(): RunEndKind {
+      return kind;
+    },
+    get elapsedS(): number {
+      return elapsed;
+    },
+    get done(): boolean {
+      return kind !== RUN_END_KIND.NONE && elapsed >= runEndBeatS(kind);
+    },
+    get timeScale(): number {
+      if (kind === RUN_END_KIND.NONE || calm || elapsed >= runEndBeatS(kind)) return 1;
+      const k = smooth(Math.min(1, elapsed / RUN_END_SLOW_IN_S));
+      return 1 + (RUN_END_TIME_SCALE - 1) * k;
+    },
+    get pushIn(): number {
+      if (kind === RUN_END_KIND.NONE || calm) return 0;
+      return smooth(Math.min(1, elapsed / runEndBeatS(kind)));
+    },
+    start(next: RunEndKind, reducedMotion: boolean): void {
+      if (kind !== RUN_END_KIND.NONE) return;
+      kind = next;
+      elapsed = 0;
+      calm = reducedMotion;
+    },
+    step(dtSeconds: number): void {
+      if (kind === RUN_END_KIND.NONE || !(dtSeconds > 0)) return;
+      const length = runEndBeatS(kind);
+      elapsed = elapsed + dtSeconds < length ? elapsed + dtSeconds : length;
+    },
+    reset(): void {
+      kind = RUN_END_KIND.NONE;
+      elapsed = 0;
+      calm = false;
+    },
+  };
+}

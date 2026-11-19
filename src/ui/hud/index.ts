@@ -51,3 +51,13 @@ export {
 } from "./run-extras-view";
 export type { BossBarModel, DashModel, WaveSegmentView } from "./run-extras-view";
 export { HUD_CSS } from "./hud-css";
+export {
+  ConnectedLevelFlash,
+  ConnectedScreenEdge,
+  ConnectedThreatArrows,
+  HurtVignetteView,
+  LevelFlashView,
+  LowHealthPulseView,
+  ThreatArrowsView,
+  arrowPlacement,
+} from "./reactions";

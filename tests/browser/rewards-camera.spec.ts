@@ -1,0 +1,466 @@
+import { test, expect, type Page } from "@playwright/test";
+import { mkdirSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  ARENA_HALF_EXTENT_M,
+  ENEMY_INSTANCE_CAPACITY,
+  PLAYER_INSTANCE_CAPACITY,
+  POOL_ORB_CAPACITY,
+  PROJECTILE_INSTANCE_CAPACITY,
+  LEVEL_UP_BEAT_S,
+  RUN_END_BEAT_DEFEAT_S,
+} from "@/render/scene";
+import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
+import { calibrateAxes, fleeUntil } from "./p15-bot";
+import { installProbe, readPositions } from "./p15-probe";
+import { beginRun } from "./p2-flow";
+
+/**
+ * `@Rewards` — the reward loop, the camera feel and the beats before an overlay (`01` R-24.12–R-24.14,
+ * R-28.9–R-28.13; `09` §5.7, §7.4; `08` §6.9). Evidence goes to `artifacts/rewards-camera/` (the
+ * directory is gitignored). Run it with
+ *
+ *     pnpm exec playwright test tests/browser/rewards-camera.spec.ts --project=chromium
+ *
+ * - `@Rewards-beats` plays the real game. It reaches a level-up and a defeat, and reads from the DOM
+ *   when each overlay appeared against the moment its cause showed: the level flash on the HUD's
+ *   level row against the upgrade overlay (`LEVEL_UP_BEAT_S`), and the HUD going away at the
+ *   run's end against the results screen (`RUN_END_BEAT_DEFEAT_S`).
+ * - `@Rewards-cues` drives `createRunRenderer` alone with synthetic snapshots (as `@P28-grounding`
+ *   does) and captures the level-up burst, an XP stream, the dash streaks, the Essence wisps and
+ *   the run-end push-in, reading the renderer's own counters.
+ */
+
+const ARTIFACTS = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../artifacts/rewards-camera",
+);
+const PINNED_SEED = 0xc1a5_51c0;
+const ENEMY_FLOATS = ENEMY_INSTANCE_CAPACITY * 16;
+const MATRIX_FLOATS = [
+  PLAYER_INSTANCE_CAPACITY * 16,
+  ENEMY_FLOATS,
+  PROJECTILE_INSTANCE_CAPACITY * 16,
+  POOL_ORB_CAPACITY * 16,
+];
+
+/** Marks the instant each of these elements first shows up or goes away, in `window.__rc`. */
+function installTimeline(): void {
+  const rc: Record<string, number> = {};
+  (window as unknown as { __rc: Record<string, number> }).__rc = rc;
+  const seen = (id: string): boolean => document.querySelector(`[data-testid="${id}"]`) !== null;
+  let hudWas = false;
+  const watch = (): void => {
+    const now = performance.now();
+    if (seen("hud-level-flash") && rc.levelFlash === undefined) rc.levelFlash = now;
+    // Only an overlay that follows the level flash counts: a round-end choice has no flash.
+    if (seen("level-up-overlay") && rc.levelFlash !== undefined && rc.levelOverlay === undefined)
+      rc.levelOverlay = now;
+    if (seen("hud")) hudWas = true;
+    if (hudWas && !seen("hud") && rc.hudGone === undefined) rc.hudGone = now;
+    if (seen("results-screen") && rc.results === undefined) rc.results = now;
+  };
+  new MutationObserver(watch).observe(document, { childList: true, subtree: true });
+}
+
+const timeline = (page: Page): Promise<Record<string, number>> =>
+  page.evaluate(() => (window as unknown as { __rc: Record<string, number> }).__rc);
+
+test.describe("[Rewards] the reward loop and the camera", () => {
+  test("@Rewards-beats a level-up and a defeat each show their beat before the overlay", async ({
+    page,
+  }) => {
+    test.setTimeout(600_000);
+    mkdirSync(ARTIFACTS, { recursive: true });
+    const diagnostics = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.addInitScript(installProbe, {
+      seed: PINNED_SEED,
+      matrixFloats: MATRIX_FLOATS,
+      positionFloats: [16, ENEMY_FLOATS],
+    });
+    await page.addInitScript(installTimeline);
+    await page.goto("/");
+    await beginRun(page, { difficulty: "Hard" });
+    await page.locator("[data-game-host]").focus();
+    await page.waitForTimeout(1_000);
+
+    // Level-up: the bot earns the first offer. The flash is the HUD's own reaction to the level
+    // reached; the overlay must arrive after the beat, not on the same frame.
+    const overlay = page.getByTestId("level-up-overlay");
+    const read = (): ReturnType<typeof readPositions> => readPositions(page, ENEMY_FLOATS);
+    const axes = await calibrateAxes(page, read);
+    // The first offer may be a round-end choice (no level flash); answer those and play on until
+    // an XP level-up offer has opened.
+    for (let offer = 0; offer < 8; offer += 1) {
+      await fleeUntil(page, {
+        axes,
+        probe: { enemies: ENEMY_FLOATS },
+        done: async () => (await overlay.count()) > 0,
+        budgetMs: 220_000,
+        what: "an offer opening",
+        halfExtentM: ARENA_HALF_EXTENT_M,
+        skipOverlays: false,
+      });
+      await page.waitForTimeout(600);
+      if ((await timeline(page)).levelOverlay !== undefined) break;
+      await page.keyboard.press("1");
+      await expect(overlay).toHaveCount(0, { timeout: 10_000 });
+    }
+    await expect(overlay).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: resolve(ARTIFACTS, "01-level-up-overlay.png") });
+    const afterLevel = await timeline(page);
+    expect(afterLevel.levelFlash, "the HUD flashed the level").toBeDefined();
+    expect(afterLevel.levelOverlay, "the overlay opened").toBeDefined();
+    const levelBeatMs = afterLevel.levelOverlay! - afterLevel.levelFlash!;
+    console.log(`level-up: flash -> overlay ${levelBeatMs.toFixed(0)} ms`);
+    // Frames are quantised and a software renderer is slow: allow three frames short and a long tail.
+    expect(levelBeatMs).toBeGreaterThanOrEqual(LEVEL_UP_BEAT_S * 1000 - 100);
+    expect(levelBeatMs).toBeLessThan(1_500);
+
+    await page.keyboard.press("1");
+    await expect(overlay).toHaveCount(0, { timeout: 10_000 });
+
+    // A real dash: run, tap the dash key and capture at once (the dash lasts 0.2 s; the camera's
+    // spring and the field-of-view return outlast it).
+    await page.locator("[data-game-host]").focus();
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(700);
+    await page.keyboard.press("ShiftLeft");
+    await page.screenshot({ path: resolve(ARTIFACTS, "06-real-dash.png") });
+    await page.keyboard.up("KeyW");
+
+    // Defeat: stand still. The HUD goes away when the run ends; the results screen follows the beat.
+    await page.locator("[data-game-host]").focus();
+    const results = page.getByTestId("results-screen");
+    const skip = page.getByTestId("level-up-skip");
+    const started = Date.now();
+    let beatShot = false;
+    while (!(await results.isVisible())) {
+      if (Date.now() - started > 400_000) throw new Error("the player did not die within 400 s");
+      if (await skip.isVisible()) await skip.click();
+      // The beat: the HUD is gone and the results are not up yet. Capture it once.
+      if (!beatShot && (await page.getByTestId("hud").count()) === 0) {
+        beatShot = true;
+        await page.screenshot({ path: resolve(ARTIFACTS, "02-defeat-beat.png") });
+      }
+      await page.waitForTimeout(40);
+    }
+    await expect(page.getByTestId("results-headline")).not.toHaveText("");
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: resolve(ARTIFACTS, "03-defeat-results.png") });
+    const end = await timeline(page);
+    expect(end.hudGone, "the HUD left at the run's end").toBeDefined();
+    expect(end.results, "the results opened").toBeDefined();
+    const endBeatMs = end.results! - end.hudGone!;
+    console.log(
+      `defeat: HUD gone -> results ${endBeatMs.toFixed(0)} ms (beat screenshot: ${beatShot})`,
+    );
+    expect(endBeatMs).toBeGreaterThanOrEqual(RUN_END_BEAT_DEFEAT_S * 1000 - 100);
+    expect(endBeatMs).toBeLessThan(2_000);
+    assertNoErrors(diagnostics);
+  });
+
+  test("@Rewards-pushin the run-end push-in keeps the fallen player in view with a solid behind it, on both maps", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    mkdirSync(ARTIFACTS, { recursive: true });
+    const diagnostics = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.route("**/", (route) => {
+      void route.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>pushin</title><body style='margin:0;background:#0d0f17'>",
+      });
+    });
+    await page.goto("/");
+    interface PushRenderer {
+      draw(snapshot: unknown, dtSeconds: number, input: unknown): void;
+      impact(info: { cause: number; handle: number; self: boolean }): void;
+      runEnded(outcome: string): void;
+      readonly stats: { timeScale: number; eyeDistance: number };
+    }
+    const maps = await page.evaluate(async () => {
+      const mapsUrl = "/src/content/maps/index.ts";
+      const maps = (await import(/* @vite-ignore */ mapsUrl)) as {
+        MAP_DEFS: { id: string; regionOrder: string[] }[];
+        requireRegion(id: string): {
+          elevation: { id: string; aabb: Aabb }[];
+          obstacles: { id: string; aabb: Aabb }[];
+        };
+      };
+      interface Aabb {
+        minX: number;
+        maxX: number;
+        minY: number;
+        maxY: number;
+        minZ: number;
+        maxZ: number;
+      }
+      return maps.MAP_DEFS.map((m) => {
+        const region = maps.requireRegion(m.regionOrder[0]!);
+        const solids = [...region.elevation, ...region.obstacles].filter(
+          (e) =>
+            e.aabb.maxY - e.aabb.minY >= 1 &&
+            e.aabb.maxY <= 3 &&
+            e.aabb.maxX - e.aabb.minX >= 3 &&
+            e.aabb.maxZ - e.aabb.minZ <= 6,
+        );
+        return { id: m.id, solid: solids[0] ?? null };
+      });
+    });
+    expect(maps.length).toBeGreaterThanOrEqual(2);
+    for (const entry of maps) {
+      expect(entry.solid, `${entry.id} has a low solid to stand behind`).not.toBeNull();
+      const solid = entry.solid!.aabb;
+      const placed = await page.evaluate(
+        async ({ mapId, solid }) => {
+          const moduleUrl = "/src/render/scene/index.ts";
+          const mod = (await import(/* @vite-ignore */ moduleUrl)) as {
+            createRunRenderer(host: HTMLElement): PushRenderer;
+            IMPACT_KIND: { DIED: number };
+          };
+          document.getElementById("pi-host")?.remove();
+          const host = document.createElement("div");
+          host.id = "pi-host";
+          host.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;";
+          document.body.appendChild(host);
+          const renderer = mod.createRunRenderer(host);
+          const handle = 2 ** 32 + 1;
+          // The camera sits behind the player along the player's facing (rotY pi: toward -z, so the
+          // camera is on the +z side); the player stands 4.5 m before the solid's near face, so the
+          // solid is between the camera and the player.
+          const px = (solid.minX + solid.maxX) / 2;
+          const pz = solid.minZ - 4.5;
+          const snapshot = (tick: number) => ({
+            tick,
+            alpha: 1,
+            entities: new Float32Array([1, px, 0, pz, 0, 4, 0]),
+            entityHandles: new Float64Array([handle]),
+            player: { handle, x: px, y: 0, z: pz, rotY: Math.PI, grounded: true },
+            lockOnHandle: null,
+            bosses: [],
+            regionIndex: 1,
+            mapId,
+          });
+          // The camera settles at the spot before the run ends: no jump in position.
+          for (let i = 0; i < 40; i += 1) renderer.draw(snapshot(i), 0.1, null);
+          await new Promise((done) => setTimeout(done, 6000));
+          (window as unknown as { pi: unknown }).pi = {
+            renderer,
+            snapshot,
+            handle,
+            DIED: mod.IMPACT_KIND.DIED,
+          };
+          return { px, pz, eye: renderer.stats.eyeDistance };
+        },
+        { mapId: entry.id, solid },
+      );
+      await page.locator("#pi-host").screenshot({
+        path: resolve(ARTIFACTS, `02a-before-push-in-${entry.id}.png`),
+      });
+      const ended = await page.evaluate(() => {
+        const { renderer, snapshot, handle, DIED } = (
+          window as unknown as {
+            pi: {
+              renderer: PushRenderer;
+              snapshot: (tick: number) => unknown;
+              handle: number;
+              DIED: number;
+            };
+          }
+        ).pi;
+        renderer.impact({ cause: DIED, handle, self: true });
+        renderer.runEnded("defeat");
+        for (let i = 0; i < 14; i += 1) renderer.draw(snapshot(100 + i), 0.05, null);
+        return renderer.stats.eyeDistance;
+      });
+      console.log(`${entry.id}: eye before ${placed.eye.toFixed(2)} after ${ended.toFixed(2)}`);
+      await page.locator("#pi-host").screenshot({
+        path: resolve(ARTIFACTS, `02b-defeat-push-in-${entry.id}.png`),
+      });
+    }
+    assertNoErrors(diagnostics);
+  });
+
+  test("@Rewards-cues the burst, the XP stream, the dash, the wisps and the run-end push-in draw in the real renderer", async ({
+    page,
+  }) => {
+    // The post chain makes every software-GL frame slow: give the frame loops room.
+    test.setTimeout(180_000);
+    mkdirSync(ARTIFACTS, { recursive: true });
+    const diagnostics = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.route("**/", (route) => {
+      void route.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>rewards</title><body style='margin:0;background:#0d0f17'>",
+      });
+    });
+    await page.goto("/");
+
+    interface Stats {
+      rewardCues: number;
+      rewardRefused: number;
+      dashCues: number;
+      fovDeg: number;
+      timeScale: number;
+    }
+    interface Renderer {
+      readonly stats: Stats;
+      draw(snapshot: unknown, dtSeconds: number, input: unknown): void;
+      reward(info: { cause: number; value: number }): void;
+      runEnded(outcome: string): void;
+      essenceBanked(info: { amount: number; x: number; z: number }): void;
+    }
+    const mounted = await page.evaluate(async () => {
+      const moduleUrl = "/src/render/scene/index.ts";
+      const mod = (await import(/* @vite-ignore */ moduleUrl)) as {
+        createRunRenderer(host: HTMLElement): Renderer;
+      };
+      const host = document.createElement("div");
+      host.id = "rc-host";
+      host.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;";
+      document.body.appendChild(host);
+      const renderer = mod.createRunRenderer(host);
+      const LANES = 7;
+      const handleOf = (id: number): number => 2 ** 32 + id + 1;
+      // The player at `(px, 0)` and a ring of orbs and a pack of enemies around it.
+      const snapshot = (tick: number, px: number, orbs: number, pack: number) => {
+        const rows: number[][] = [[1, px, 0, 0, 0, 4, 0]];
+        for (let i = 0; i < pack; i += 1) {
+          const a = i * 2.399;
+          rows.push([2 + i, px + 7 * Math.cos(a), 0, 7 * Math.sin(a), 0, 1, 0]);
+        }
+        for (let i = 0; i < orbs; i += 1) {
+          const a = i * 1.7;
+          const r = 1.5 + (i % 5) * 0.8;
+          rows.push([200 + i, px + r * Math.cos(a), 0.3, r * Math.sin(a), 0, 5, 0]);
+        }
+        const entities = new Float32Array(rows.length * LANES);
+        const handles = new Float64Array(rows.length);
+        rows.forEach((r, i) => {
+          entities.set(r, i * LANES);
+          handles[i] = handleOf(r[0]!);
+        });
+        return {
+          tick,
+          alpha: 1,
+          entities,
+          entityHandles: handles,
+          orbValues: new Float32Array(rows.length).fill(3),
+          player: { handle: handleOf(1), x: px, y: 0, z: 0, rotY: 0, grounded: true },
+          lockOnHandle: null,
+          bosses: [],
+        };
+      };
+      const w = window as unknown as Record<string, unknown>;
+      w.rc = { renderer, snapshot };
+      // Settle the camera and wait for the effect atlas the browser loads on its own.
+      for (let i = 0; i < 30; i += 1) renderer.draw(snapshot(i, 0, 0, 0), 0.1, null);
+      await new Promise((done) => setTimeout(done, 3000));
+      return true;
+    });
+    expect(mounted).toBe(true);
+
+    const frames = (n: number, args: { px: number; orbs: number; pack: number; dt?: number }) =>
+      page.evaluate(
+        ({ n, args }) => {
+          const { renderer, snapshot } = (
+            window as unknown as {
+              rc: { renderer: Renderer; snapshot: (...a: number[]) => unknown };
+            }
+          ).rc;
+          for (let i = 0; i < n; i += 1) {
+            renderer.draw(
+              snapshot(1000 + i, args.px, args.orbs, args.pack),
+              args.dt ?? 1 / 60,
+              null,
+            );
+          }
+          return { ...renderer.stats };
+        },
+        { n, args },
+      );
+    const shoot = async (name: string): Promise<void> => {
+      const path = resolve(ARTIFACTS, name);
+      await page.locator("#rc-host").screenshot({ path });
+      expect(statSync(path).size).toBeGreaterThan(0);
+    };
+
+    // The level-up burst, 0.25 s in.
+    await page.evaluate(() => {
+      (window as unknown as { rc: { renderer: Renderer } }).rc.renderer.reward({
+        cause: 0,
+        value: 2,
+      });
+    });
+    const burst = await frames(15, { px: 0, orbs: 0, pack: 20 });
+    await shoot("04-cue-level-up-burst.png");
+    expect(burst.rewardCues).toBe(1);
+    expect(burst.fovDeg, "the field of view opened").toBeGreaterThan(60);
+    await frames(16, { px: 0, orbs: 0, pack: 20, dt: 0.05 });
+
+    // A hundred-orb vacuum in one frame is limited to a stream; orbs arc in.
+    await page.evaluate(() => {
+      const { renderer } = (window as unknown as { rc: { renderer: Renderer } }).rc;
+      for (let i = 0; i < 100; i += 1) renderer.reward({ cause: 1, value: 3 });
+    });
+    const vacuum = await frames(12, { px: 0, orbs: 40, pack: 0 });
+    await shoot("05-cue-xp-orbs-arc-and-sparkle.png");
+    expect(vacuum.rewardCues, "a hundred pickups at once play one sparkle").toBe(
+      burst.rewardCues + 1,
+    );
+    expect(vacuum.rewardRefused).toBeGreaterThanOrEqual(99);
+
+    // The dash, staged without a jump in position: a second of running at 6 m/s (the camera and its
+    // look-ahead settle on it), then R-3.8's dash, 8 m in 0.2 s, one frame at a time.
+    const dashStats = await page.evaluate(() => {
+      const { renderer, snapshot } = (
+        window as unknown as { rc: { renderer: Renderer; snapshot: (...a: number[]) => unknown } }
+      ).rc;
+      let px = 0;
+      let tick = 2000;
+      for (let i = 0; i < 60; i += 1) {
+        px += 6 / 60;
+        renderer.draw(snapshot(tick++, px, 0, 12), 1 / 60, null);
+      }
+      for (let i = 0; i < 9; i += 1) {
+        px += 40 / 60;
+        renderer.draw(snapshot(tick++, px, 0, 12), 1 / 60, null);
+      }
+      return { ...renderer.stats };
+    });
+    await shoot("06-cue-dash-streaks-staged.png");
+    expect(dashStats.dashCues, "the dash cue played once").toBeGreaterThanOrEqual(1);
+
+    // Essence wisps: trail, pulse and halo.
+    await page.evaluate(() => {
+      const { renderer } = (window as unknown as { rc: { renderer: Renderer } }).rc;
+      for (const [x, z, amount] of [
+        [4, 3, 20],
+        [-3, 4, 5],
+        [3, -4, 1],
+      ] as const) {
+        renderer.essenceBanked({ amount, x, z });
+      }
+    });
+    await frames(12, { px: 0, orbs: 0, pack: 0 });
+    await shoot("07-cue-essence-wisps.png");
+
+    // The run-end beat: the clock slows and the camera closes in.
+    await page.evaluate(() => {
+      (window as unknown as { rc: { renderer: Renderer } }).rc.renderer.runEnded("defeat");
+    });
+    const slow = await frames(14, { px: 0, orbs: 0, pack: 12 });
+    expect(slow.timeScale, "the presentation clock slowed").toBeLessThan(0.5);
+    await frames(20, { px: 0, orbs: 0, pack: 12 });
+    await shoot("08-cue-run-end-push-in.png");
+    const after = await frames(20, { px: 0, orbs: 0, pack: 12, dt: 0.1 });
+    expect(after.timeScale, "the clock is back after the beat").toBe(1);
+    assertNoErrors(diagnostics);
+  });
+});

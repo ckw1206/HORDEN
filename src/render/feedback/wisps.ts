@@ -17,8 +17,14 @@ import {
 /** Presentation choices (no rule IDs): the arc's height and each tier's size, metres. */
 export const WISP_ARC_M = 1.2;
 export const WISP_SIZE_M: readonly number[] = [0.18, 0.26, 0.36];
-/** Orbs a wisp draws: itself, plus trail orbs for the large tier (R-24.6). */
+/** Most trail orbs behind a wisp, the large tier's: a tier draws `1 + tier` of them (R-24.6, R-24.15). */
 export const WISP_TRAIL_ORBS = 3;
+/** `R-24.15` `WISP_PULSE_AMP`: the wisp's size swing either side of 1, a fraction. */
+export const WISP_PULSE_AMP = 0.25;
+/** `R-24.15` `WISP_PULSE_HZ`, hertz. */
+export const WISP_PULSE_HZ = 9;
+/** `R-24.15` `WISP_HALO_SCALE`: the halo's size against the wisp's. */
+export const WISP_HALO_SCALE = 2.4;
 
 /** R-24.6 — the size tier of a wisp of `amount` Essence: 0 small, 1 medium, 2 large. */
 export function wispTier(amount: number): number {

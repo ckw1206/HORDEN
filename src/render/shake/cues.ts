@@ -32,6 +32,9 @@ export const SHAKE_ULTIMATE = 0.3;
 /** `R-28.4` `SHAKE_BOSS_DEFEAT`: the impulse of a boss falling. */
 export const SHAKE_BOSS_DEFEAT = 0.35;
 
+/** `R-28.9` `SHAKE_LEVEL_UP`: the impulse of a level-up. */
+export const SHAKE_LEVEL_UP = 0.1;
+
 /** The cue table: one method per row of `R-28.4`. Each returns whether an impulse was added. */
 export interface ShakeCues {
   /** The player took `amount` damage at `nowS`. */
@@ -44,6 +47,8 @@ export interface ShakeCues {
   ultimate(): boolean;
   /** A boss was defeated. */
   bossDefeated(): boolean;
+  /** The player reached a level (`R-28.9`). */
+  levelUp(): boolean;
   /** Forget every cooldown (a new run). */
   reset(): void;
 }
@@ -87,6 +92,9 @@ export function createShakeCues(
     },
     bossDefeated(): boolean {
       return add(SHAKE_BOSS_DEFEAT);
+    },
+    levelUp(): boolean {
+      return add(SHAKE_LEVEL_UP);
     },
     reset(): void {
       last.fill(NEVER);

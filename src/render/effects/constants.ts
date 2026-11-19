@@ -36,6 +36,15 @@ export const VFX_PRIM_INSTANCES_PER_EFFECT_MAX = 16;
 /** `R-25.10` `VFX_PRIM_KINDS`: the primitive meshes, one draw call each. */
 export const VFX_PRIM_KINDS = 14;
 
+/** `R-24.13` `PICKUP_SPARKLE_S`, seconds: a collection sparkle's life. */
+export const PICKUP_SPARKLE_S = 0.28;
+/** `R-24.14` `LOOT_COLLECT_S`, seconds: a loot collection ring's life. */
+export const LOOT_COLLECT_S = 0.4;
+/** `R-28.9` `LEVEL_UP_BURST_S`, seconds: the ring-and-pillar's life. */
+export const LEVEL_UP_BURST_S = 0.7;
+/** `R-28.10` `DASH_CUE_S`, seconds: the dash streaks' life. */
+export const DASH_CUE_S = 0.25;
+
 /** R-25.2 colour tokens. */
 export const VFX_COLOUR_TOKENS = [
   "physical",

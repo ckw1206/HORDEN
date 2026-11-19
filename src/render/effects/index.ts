@@ -1,6 +1,10 @@
 // `render/effects` barrel (10-modules.md §13): the skill effect sets, the shape union and the
 // pool (`22`, R-25.1–R-25.7).
 export {
+  DASH_CUE_S,
+  LEVEL_UP_BURST_S,
+  LOOT_COLLECT_S,
+  PICKUP_SPARKLE_S,
   PHASE_CAST,
   PHASE_IMPACT,
   PHASE_LINGER,
@@ -57,13 +61,20 @@ export {
   shapeIndex,
 } from "./layout";
 export {
+  DASH_SET,
+  LEVEL_UP_SET,
+  PICKUP_SET,
   SYSTEM_SET,
   SET_ATTACHED,
   playMark,
   playCast,
   playCritBurst,
+  playDashCue,
   playDeathPuff,
   playImpact,
+  playLevelUpBurst,
+  playLootCollect,
+  playPickupSparkle,
   playLinger,
   playLingerAtCast,
 } from "./play";

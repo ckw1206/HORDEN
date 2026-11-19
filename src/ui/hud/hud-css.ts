@@ -18,12 +18,20 @@
  * and shows the banner in place.
  */
 
-import { PRES_EVENT_BANNER_S } from "../store";
+import {
+  HUD_HURT_FLASH_S,
+  HUD_LEVEL_FLASH_S,
+  HUD_LOW_HEALTH_PULSE_S,
+  HUD_NARROW_PX,
+  PRES_EVENT_BANNER_S,
+} from "../store";
 
 const LABEL =
   "font-family:var(--hz-font-label);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)";
 const SWEEP =
   "conic-gradient(color-mix(in srgb,var(--hz-ink) 55%,transparent) calc(var(--hz-cooldown,0) * 1%),transparent 0)";
+/** Reactions that move or flash (`R-28.13`): reduced motion swaps each for a calm, motionless form. */
+const CALM = [".hz-vignette-hurt", ".hz-vignette-low", ".hz-xp-flash"];
 const NO_MOTION = [
   ".hz-bar-fill",
   ".hz-bar-ghost",
@@ -147,6 +155,30 @@ export const HUD_CSS = `
 .hz-hud-portal{position:absolute;bottom:calc(100% + var(--hz-space-4));left:50%;transform:translateX(-50%)}
 .hz-portal{display:flex;align-items:center;gap:var(--hz-space-2);white-space:nowrap}
 .hz-portal-ring{width:26px;height:26px;border:2px solid var(--hz-ink);border-radius:50%;background:conic-gradient(var(--hz-go) calc(var(--hz-charge,0) * 1%),var(--hz-sand) 0)}
+.hz-vignette-hurt,.hz-vignette-low{position:absolute;inset:0;pointer-events:none}
+.hz-vignette-hurt{box-shadow:inset 0 0 140px 30px color-mix(in srgb,var(--hz-hp) calc(var(--hz-hurt,.5) * 85%),transparent);animation:hz-hurt ${HUD_HURT_FLASH_S}s ease-out both}
+@keyframes hz-hurt{0%{opacity:1}100%{opacity:0}}
+.hz-vignette-low{box-shadow:inset 0 0 120px 24px color-mix(in srgb,var(--hz-hp) 55%,transparent);animation:hz-low ${HUD_LOW_HEALTH_PULSE_S}s ease-in-out infinite}
+@keyframes hz-low{0%,100%{opacity:.25}50%{opacity:1}}
+.hz-xp{position:relative}
+.hz-xp-flash{position:absolute;inset:-4px -6px;pointer-events:none;background:linear-gradient(100deg,transparent 30%,var(--hz-gold-pale) 50%,transparent 70%);border:2px solid var(--hz-gold);animation:hz-xp-flash ${HUD_LEVEL_FLASH_S}s ease-out both}
+@keyframes hz-xp-flash{0%{opacity:1;transform:translateX(-30%)}60%{opacity:1}100%{opacity:0;transform:translateX(30%)}}
+.hz-threats{position:absolute;inset:0;pointer-events:none}
+.hz-threat{position:absolute;width:0;height:0;transform:translate(-50%,-50%) rotate(var(--hz-threat-angle,0deg));border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:22px solid var(--hz-boss);filter:drop-shadow(0 0 0 var(--hz-ink)) drop-shadow(2px 2px 0 var(--hz-ink))}
+.hz-threat[data-kind="elite"]{border-bottom-color:var(--hz-gold);border-left-width:8px;border-right-width:8px;border-bottom-width:16px}
+@media (max-width:${HUD_NARROW_PX - 1}px){
+.hz-hud-top-left{width:200px}
+.hz-dock{width:calc(100% - 2 * var(--hz-safe));min-width:0;flex-wrap:wrap;justify-content:center;gap:var(--hz-space-2)}
+.hz-dock-vitals{flex:1 1 100%}
+.hz-dock-rule{display:none}
+.hz-dock-abilities{flex:1 1 100%;justify-content:center;gap:var(--hz-space-2)}
+.hz-dock-slots{flex-wrap:wrap;justify-content:center}
+}
 @media (prefers-reduced-motion:reduce){${NO_MOTION.join(",")}{animation:none;transition:none}}
 ${NO_MOTION.map((s) => `.hz-root[data-reduce-motion="true"] ${s}`).join(",")}{animation:none;transition:none}
+@media (prefers-reduced-motion:reduce){.hz-vignette-hurt{animation:hz-hurt-calm ${HUD_HURT_FLASH_S}s linear both}.hz-vignette-low{animation:none}.hz-xp-flash{display:none}}
+${CALM.map((s) => `.hz-root[data-reduce-motion="true"] ${s}`).join(",")}{animation:none}
+.hz-root[data-reduce-motion="true"] .hz-vignette-hurt{animation:hz-hurt-calm ${HUD_HURT_FLASH_S}s linear both}
+.hz-root[data-reduce-motion="true"] .hz-xp-flash{display:none}
+@keyframes hz-hurt-calm{0%{opacity:.35}100%{opacity:0}}
 `;

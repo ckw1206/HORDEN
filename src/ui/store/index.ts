@@ -9,6 +9,11 @@ export {
   selectEventBannerId,
   selectHudView,
   selectHudVisible,
+  selectHurtSeq,
+  selectHurtStrength,
+  selectLevelSeq,
+  selectLowHealth,
+  selectThreats,
   selectLevelUpOpen,
   selectPhase,
   selectPortal,
@@ -30,6 +35,27 @@ export type {
   RunTallySnapshot,
   StatusCount,
 } from "./run-tally";
+export {
+  EMPTY_REACTIONS,
+  HUD_HURT_FLASH_S,
+  HUD_HURT_FULL_FRACTION,
+  HUD_HURT_MIN_STRENGTH,
+  HUD_LEVEL_FLASH_S,
+  HUD_LOW_HEALTH_FRACTION,
+  HUD_LOW_HEALTH_PULSE_S,
+  HUD_NARROW_PX,
+  THREAT_ARROW_MAX,
+  THREAT_ARROW_MIN_DIST_M,
+  THREAT_ARROW_OFFSCREEN_DEG,
+  THREAT_ARROW_PUBLISH_S,
+  THREAT_ARROW_QUANTUM_DEG,
+  hurtStrength,
+  isLowHealth,
+  quantizeBearingDeg,
+  threatBearingDeg,
+  threatIsOffScreen,
+} from "./reactions";
+export type { HudReactions, PresentationHold, ThreatArrow } from "./reactions";
 export { eventBannerVisible, PRES_EVENT_BANNER_S } from "./event-banner";
 export type { HudFields } from "./selectors";
 export { RunUiProvider, useRunUiBridge, useRunUiSelector } from "./run-ui-context";

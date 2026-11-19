@@ -4,7 +4,7 @@
 // so headless tests reach them through this entrypoint.
 export { mountCanvas, BACKGROUND_COLOR } from "./canvas-host";
 export type { CanvasHost } from "./canvas-host";
-export { IMPACT_KIND } from "./run-renderer";
+export { IMPACT_KIND, REWARD_KIND } from "./run-renderer";
 export type {
   CreateRunRenderer,
   EssenceWispInfo,
@@ -13,9 +13,61 @@ export type {
   ImpactKind,
   ImpactStats,
   PostStats,
+  RewardInfo,
+  RewardKind,
+  RunEndOutcome,
   RunRenderer,
   SkillCastInfo,
 } from "./run-renderer";
+export {
+  CAM_LOOKAHEAD_M,
+  CAM_LOOKAHEAD_LEAD_S,
+  CAM_FOV_KICK_DASH_DEG,
+  CAM_FOV_KICK_ULT_DEG,
+  CAM_FOV_KICK_LEVEL_DEG,
+  CAM_FOV_KICK_MAX_DEG,
+  CAM_FOV_KICK_RISE_S,
+  CAM_FOV_KICK_HOLD_S,
+  CAM_FOV_KICK_RETURN_S,
+  CAM_DENSITY_RADIUS_M,
+  CAM_DENSITY_LOW,
+  CAM_DENSITY_HIGH,
+  CAM_DENSITY_PULLBACK_M,
+  CAM_DENSITY_SMOOTH_S,
+  CAM_THREAT_BIAS_FRAC,
+  CAM_THREAT_BIAS_MAX_M,
+  CAM_THREAT_BIAS_SMOOTH_S,
+  CAM_THREAT_BIAS_RANGE_M,
+  XP_MAGNET_ARC_RADIUS_M,
+  XP_MAGNET_ARC_AMP_M,
+  XP_MAGNET_LIFT_M,
+  PICKUP_SPARKLE_MIN_INTERVAL_S,
+  LOOT_COLLECT_MIN_INTERVAL_S,
+  LEVEL_UP_BEAT_S,
+  DASH_CUE_COOLDOWN_S,
+  HIT_PAUSE_ULTIMATE_S,
+  RUN_END_BEAT_VICTORY_S,
+  RUN_END_BEAT_DEFEAT_S,
+  RUN_END_TIME_SCALE,
+  RUN_END_SLOW_IN_S,
+  RUN_END_PUSH_IN_M,
+  RUN_END_BOSS_BLEND,
+  RUN_END_FOCUS_MAX_M,
+  RUN_END_FRAME_BOUND,
+  RUN_END_LOS_STEP_M,
+  RUN_END_LOW_POINT_M,
+  CAM_FRAME_BOUND,
+} from "./feel-rules";
+export {
+  RUN_END_KIND,
+  bendXpOrbs,
+  createRateLimiter,
+  createRunEndBeat,
+  crowdDensity,
+  runEndBeatS,
+} from "./feel";
+export type { RateLimiter, RunEndBeat, RunEndKind } from "./feel";
+export { ANIM_ROLL_DETECT_MPS, ANIM_TELEPORT_STEP_M, isDashStep } from "./player-animation";
 export { createHitPause } from "./hit-pause";
 export type { HitPause } from "./hit-pause";
 export { createDeathGhosts } from "./death-ghosts";
@@ -129,7 +181,13 @@ export {
   slotOfHandle,
 } from "./snapshot-bridge";
 export type { BridgeStats, PlayerPose, SnapshotBridge } from "./snapshot-bridge";
-export { clampPitch, createCameraRig, shortestAngleDelta, springFactor } from "./camera-rig";
+export {
+  clampPitch,
+  createCameraRig,
+  segmentBlocked,
+  shortestAngleDelta,
+  springFactor,
+} from "./camera-rig";
 export type { CameraPose, CameraRig, CameraRigOptions } from "./camera-rig";
 export { computeDrawingBuffer } from "./viewport";
 export type { DrawingBufferSize } from "./viewport";

@@ -47,11 +47,15 @@ import {
   createStatusFx,
   playCast,
   playCritBurst,
+  playDashCue,
   playDeathPuff,
   playImpact,
+  playLevelUpBurst,
   playLingerAtCast,
   playMark,
   MARK_LIVE_MAX,
+  playLootCollect,
+  playPickupSparkle,
 } from "@/render/effects";
 import {
   NUMBER_KIND,
@@ -61,6 +65,7 @@ import {
   createWispPool,
   elementTint,
   jitterM,
+  xpOrbTier,
   type HeadPoint,
 } from "@/render/feedback";
 import { createMaterialLibrary } from "@/render/materials";
@@ -82,6 +87,24 @@ import {
 } from "@/render/world";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import { createCameraRig } from "./camera-rig";
+import {
+  CAM_FOV_KICK_DASH_DEG,
+  CAM_FOV_KICK_LEVEL_DEG,
+  CAM_FOV_KICK_ULT_DEG,
+  DASH_CUE_COOLDOWN_S,
+  HIT_PAUSE_ULTIMATE_S,
+  LOOT_COLLECT_MIN_INTERVAL_S,
+  PICKUP_SPARKLE_MIN_INTERVAL_S,
+} from "./feel-rules";
+import {
+  RUN_END_KIND,
+  bendXpOrbs,
+  createRateLimiter,
+  createRunEndBeat,
+  crowdDensity,
+  XP_ORB_LANE,
+} from "./feel";
+import { ANIM_TELEPORT_STEP_M, isDashStep } from "./player-animation";
 import { createDeathGhosts } from "./death-ghosts";
 import { createHitPause } from "./hit-pause";
 import { createShadowMesh } from "./shadow-mesh";
@@ -114,6 +137,8 @@ import type {
   ImpactInfo,
   ImpactStats,
   PostStats,
+  RewardInfo,
+  RunEndOutcome,
   RunRenderer,
   SkillCastInfo,
   StatusChangeInfo,
@@ -121,7 +146,7 @@ import type {
 } from "./run-renderer";
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
-import { IMPACT_KIND } from "./run-renderer";
+import { IMPACT_KIND, REWARD_KIND } from "./run-renderer";
 import { createBossActors } from "./boss-actors";
 import { createCharacterActors } from "./character-actors";
 import { createLootItemMeshes } from "./loot-item-meshes";
@@ -387,7 +412,24 @@ function assemble(
     puffs: 0,
     shakeImpulses: 0,
     heldFrames: 0,
+    rewardCues: 0,
+    rewardRefused: 0,
+    dashCues: 0,
+    fovDeg: CAMERA_CONFIG.fovDeg,
+    timeScale: 1,
+    eyeDistance: CAMERA_CONFIG.distanceM,
   };
+  // Reward, dash and run-end presentation (R-24.13, R-24.14, R-28.10, R-28.12): the limiters run on
+  // the render clock below, and the dash detector keeps the last drawn player position.
+  const sparkleLimiter = createRateLimiter(PICKUP_SPARKLE_MIN_INTERVAL_S);
+  const lootLimiter = createRateLimiter(LOOT_COLLECT_MIN_INTERVAL_S);
+  const dashLimiter = createRateLimiter(DASH_CUE_COOLDOWN_S);
+  const beat = createRunEndBeat();
+  const dashLast = new Float64Array(3);
+  let dashing = false;
+  const threatPoint: PlanarPoint = { x: 0, z: 0 };
+  const bossMemo: PlanarPoint = { x: 0, z: 0 };
+  let bossMemoSet = false;
   // Real frame time summed (the cooldowns of R-28.4 and R-28.8 run on it) and the targets of the
   // player's recent critical hits, so a kill can tell it was one (R-28.8).
   const clock = new Float64Array(1);
@@ -586,6 +628,7 @@ function assemble(
   const applyMotionSettings = (): void => {
     shake.setEnabled(!reducedMotion && screenShakeOn);
     hitPause.setEnabled(!reducedMotion);
+    rig.setMotion(!reducedMotion);
   };
   const deathRow = { x: 0, y: 0, z: 0, lane: 0 };
   /** The row of `handle` in the snapshot drawn last: its lane and ground position (R-28.2). */
@@ -713,6 +756,9 @@ function assemble(
           return;
         case IMPACT_KIND.ULTIMATE:
           cues.ultimate();
+          // R-4.9, R-28.11: the field of view opens and the picture holds for a beat.
+          rig.kickFov(CAM_FOV_KICK_ULT_DEG);
+          hitPause.request(HIT_PAUSE_ULTIMATE_S);
           return;
       }
     },
@@ -724,7 +770,48 @@ function assemble(
     resetView(): void {
       // The rig drops its smoothed pivot and blend, so the next `rig.update` snaps the
       // pose to its goal (`09` §5.2). The draw path smooths nothing else per frame.
-      if (!disposed) rig.reset();
+      if (!disposed) {
+        rig.reset();
+        dashLast[2] = 0;
+        dashing = false;
+      }
+    },
+
+    reward(info: RewardInfo): void {
+      const snap = lastDrawn;
+      if (disposed || snap === null) return;
+      const p = snap.player;
+      const now = clock[0]!;
+      switch (info.cause) {
+        case REWARD_KIND.LEVEL_UP:
+          // R-28.9: never limited; a level is rare and each one earns its burst.
+          playLevelUpBurst(effects, p.x, p.y, p.z);
+          cues.levelUp();
+          rig.kickFov(CAM_FOV_KICK_LEVEL_DEG);
+          stats.rewardCues += 1;
+          return;
+        case REWARD_KIND.XP_COLLECTED:
+          if (!sparkleLimiter.take(now)) {
+            stats.rewardRefused += 1;
+            return;
+          }
+          playPickupSparkle(effects, xpOrbTier(info.value), p.x, p.y, p.z);
+          stats.rewardCues += 1;
+          return;
+        case REWARD_KIND.LOOT_COLLECTED:
+          if (!lootLimiter.take(now)) {
+            stats.rewardRefused += 1;
+            return;
+          }
+          playLootCollect(effects, p.x, p.y, p.z);
+          stats.rewardCues += 1;
+          return;
+      }
+    },
+
+    runEnded(outcome: RunEndOutcome): void {
+      if (disposed) return;
+      beat.start(outcome === "victory" ? RUN_END_KIND.VICTORY : RUN_END_KIND.DEFEAT, reducedMotion);
     },
 
     flashHit(handle: number, info: HitFlashInfo): void {
@@ -865,7 +952,13 @@ function assemble(
       hitPause.advance(dtSeconds);
       const held = hitPause.held;
       if (held) stats.heldFrames += 1;
-      const animDt = held ? 0 : dtSeconds;
+      // R-28.12: the run-end beat slows the presentation clock; the camera springs and the shake
+      // keep real time, so the push-in stays smooth.
+      beat.step(dtSeconds);
+      const slow = beat.timeScale;
+      stats.timeScale = slow;
+      const clockDt = dtSeconds * slow;
+      const animDt = held ? 0 : clockDt;
       shake.step(dtSeconds);
 
       animator.begin(animDt);
@@ -885,6 +978,9 @@ function assemble(
       stats.shadows = bridge.shadows.live;
       stats.ghosts = ghosts.live;
       stats.shakeImpulses = shake.liveImpulses;
+      // A held frame redraws rows the last bend already moved, so it must not bend them again.
+      if (!held && !reducedMotion)
+        bendXpOrbs(bridge.pools[XP_ORB_LANE]!, bridge.player.x, bridge.player.z);
       loot.update(bridge.pools, animDt, reducedMotion, bridge.itemPools);
       lootMeshes.sync();
       lootItemMeshes.sync(bridge.itemPools);
@@ -925,20 +1021,66 @@ function assemble(
               player.y,
               player.z,
               player.rotY,
-              dtSeconds,
+              clockDt,
               snapshot.player.grounded,
             )) ||
           characters.awaiting(player.lane)
             ? player.lane
             : -1;
-        if (bosses.ready) bosses.update(snapshot, dtSeconds);
+        if (bosses.ready) bosses.update(snapshot, clockDt);
         if (statusFx.glowOf(snapshot.player.handle, playerGlow)) {
           characters.glow(playerGlow.r, playerGlow.g, playerGlow.b, playerGlow.amount);
         } else {
           characters.glow(0, 0, 0, 0);
         }
+
+        // R-28.10: a step the animation machine reads as a dash starts the dash cue once.
+        const stepX = player.x - dashLast[0]!;
+        const stepZ = player.z - dashLast[1]!;
+        const flat = Math.sqrt(stepX * stepX + stepZ * stepZ);
+        const dashNow =
+          dashLast[2] === 1 && flat <= ANIM_TELEPORT_STEP_M && isDashStep(flat, dtSeconds);
+        dashLast[0] = player.x;
+        dashLast[1] = player.z;
+        dashLast[2] = 1;
+        if (dashNow && !dashing && dashLimiter.take(clock[0]!)) {
+          playDashCue(effects, player.x, player.y, player.z, Math.atan2(stepX, stepZ));
+          rig.kickFov(CAM_FOV_KICK_DASH_DEG);
+          stats.dashCues += 1;
+        }
+        dashing = dashNow;
+
+        // R-4.10, R-4.11: the crowd pulls the camera back; a living boss (or the lock-on target)
+        // leans the pivot toward it.
+        rig.setDensity(crowdDensity(snapshot.entities, snapshot.entityHandles, player.x, player.z));
+        const threat =
+          snapshot.lockOnHandle !== null
+            ? snapshot.lockOnHandle
+            : snapshot.bosses.length > 0
+              ? snapshot.bosses[0]!.handle
+              : null;
+        const threatOn = threat !== null && findEntityPosition(snapshot, threat, threatPoint);
+        rig.setThreat(threatOn, threatPoint.x, threatPoint.z);
+        if (
+          snapshot.bosses.length > 0 &&
+          findEntityPosition(snapshot, snapshot.bosses[0]!.handle, bossMemo)
+        ) {
+          bossMemoSet = true;
+        }
       }
+      rig.setRunEnd(
+        beat.pushIn,
+        beat.kind === RUN_END_KIND.VICTORY && bossMemoSet,
+        bossMemo.x,
+        bossMemo.z,
+      );
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
+      if (Math.abs(camera.fov - pose.fovDeg) > 1e-3) {
+        camera.fov = pose.fovDeg;
+        camera.updateProjectionMatrix();
+      }
+      stats.fovDeg = pose.fovDeg;
+      stats.eyeDistance = pose.distance;
       // The shake rides a copy of the eye and yaw: the rig's pose is its own smoothed state.
       shakePose.eyeX = pose.eyeX;
       shakePose.eyeY = pose.eyeY;

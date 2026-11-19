@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import {
   CAMERA_CONFIG,
+  CAM_LOOKAHEAD_LEAD_S,
+  CAM_LOOKAHEAD_M,
   clampPitch,
   createCameraRig,
   shortestAngleDelta,
@@ -56,7 +58,7 @@ describe("shortestAngleDelta", () => {
 
 describe("createCameraRig — R-4.1 follow rig", () => {
   it("snaps to the player on the first update, with the pivot CAM_HEIGHT_M above the origin", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     const pose = rig.update(0.016, 10, 0, -5, 0, 0);
     expect(pose.pivotX).toBe(10);
     expect(pose.pivotY).toBe(CAMERA_CONFIG.heightM);
@@ -64,7 +66,7 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("places the eye CAM_DISTANCE_M from the pivot at every legal pitch and yaw", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     for (const pitch of [CAMERA_CONFIG.pitchMinRad, 0, 0.5, CAMERA_CONFIG.pitchMaxRad]) {
       for (const yaw of [0, 1, -2.5, 4]) {
         rig.reset();
@@ -76,7 +78,7 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("puts the eye behind the aim direction (sin yaw, 0, cos yaw), raised by the pitch", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     const level = rig.update(0.016, 0, 0, 0, 0, 0);
     expect(level.eyeX).toBeCloseTo(0, 6);
     expect(level.eyeZ).toBeCloseTo(-CAMERA_CONFIG.distanceM, 6);
@@ -93,14 +95,14 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("clamps the pitch it uses to R-4.2, whatever aim it is given", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     expect(rig.update(0.016, 0, 0, 0, 0, 5).pitch).toBe(CAMERA_CONFIG.pitchMaxRad);
     rig.reset();
     expect(rig.update(0.016, 0, 0, 0, 0, -5).pitch).toBe(CAMERA_CONFIG.pitchMinRad);
   });
 
   it("follows a moving player by the spring factor each frame", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     rig.update(0.016, 0, 0, 0, 0, 0);
     const dt = 0.05;
     const pose = rig.update(dt, 10, 0, 0, 0, 0);
@@ -111,7 +113,7 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("follows the aim with the rotation spring: yaw and pitch each move by 1 − exp(−dt/CAM_ROT_SMOOTH_S)", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     rig.update(0.016, 0, 0, 0, 0, 0);
     const dt = CAMERA_CONFIG.rotSmoothS;
     const pose = rig.update(dt, 0, 0, 0, 1, 0.5);
@@ -121,7 +123,7 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("keeps the smoothed pitch inside R-4.2 on every later frame, not only the first", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     rig.update(0.016, 0, 0, 0, 0, 0);
     for (let i = 0; i < 300; i += 1) {
       const pose = rig.update(0.016, 0, 0, 0, 0, 9);
@@ -131,7 +133,7 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("converges on a stationary player and holds there", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     rig.update(0.016, 0, 0, 0, 0, 0);
     let pose = rig.update(0.016, 8, 0, 8, 0, 0);
     for (let i = 0; i < 200; i += 1) pose = rig.update(0.016, 8, 0, 8, 0, 0);
@@ -140,7 +142,7 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("turns yaw by the short arc through ±π instead of spinning", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     rig.update(0.016, 0, 0, 0, 3.0, 0);
     const pose = rig.update(0.016, 0, 0, 0, -3.0, 0);
     // The short way from 3.0 to −3.0 passes through π, so yaw only increases a little.
@@ -149,7 +151,7 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("holds still for a zero dt and treats non-finite aim as zero rather than propagating NaN", () => {
-    const rig = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 0 });
     rig.update(0.016, 0, 0, 0, 1, 0.2);
     const held = { ...rig.update(0, 5, 0, 5, 1, 0.2) };
     expect(held.pivotX).toBe(0);
@@ -158,7 +160,7 @@ describe("createCameraRig — R-4.1 follow rig", () => {
   });
 
   it("starts at the presentation default pitch before any aim is supplied", () => {
-    expect(createCameraRig().pose.pitch).toBe(CAMERA_CONFIG.defaultPitchRad);
+    expect(createCameraRig({ lookAheadM: 0 }).pose.pitch).toBe(CAMERA_CONFIG.defaultPitchRad);
   });
 
   it("takes its default pitch from the contract the input service also starts from (09 §5.3)", () => {
@@ -192,9 +194,10 @@ describe("createCameraRig — look-ahead lead", () => {
     return x;
   }
 
-  it("ships off: the pivot never leads the player (`PRES_LOOKAHEAD_M`)", () => {
-    expect(CAMERA_CONFIG.lookAheadM).toBe(0);
-    const rig = createCameraRig();
+  it("R-4.8: ships on at the rulebook reach, and a rig of reach 0 never leads the player", () => {
+    expect(CAMERA_CONFIG.lookAheadM).toBe(CAM_LOOKAHEAD_M);
+    expect(CAMERA_CONFIG.lookAheadLeadS).toBe(CAM_LOOKAHEAD_LEAD_S);
+    const rig = createCameraRig({ lookAheadM: 0 });
     let x = 0;
     rig.update(dt, 0, 0, 0, 0, 0);
     for (let i = 0; i < 120; i += 1) {
@@ -204,13 +207,13 @@ describe("createCameraRig — look-ahead lead", () => {
     }
   });
 
-  it("leads by the movement velocity times the follow spring, and by no more than the reach", () => {
-    const plain = createCameraRig();
+  it("R-4.8: leads by the movement velocity times the lead time, and by no more than the reach", () => {
+    const plain = createCameraRig({ lookAheadM: 0 });
     const rig = createCameraRig({ lookAheadM: 2 });
     runTogether(rig, plain, 120, 7, 0);
-    expect(rig.pose.pivotX - plain.pose.pivotX).toBeCloseTo(7 * CAMERA_CONFIG.posSmoothS, 3);
+    expect(rig.pose.pivotX - plain.pose.pivotX).toBeCloseTo(7 * CAMERA_CONFIG.lookAheadLeadS, 3);
 
-    const plainFast = createCameraRig();
+    const plainFast = createCameraRig({ lookAheadM: 0 });
     const fast = createCameraRig({ lookAheadM: 2 });
     const xf = runTogether(fast, plainFast, 120, 40, 0);
     expect(fast.pose.pivotX - plainFast.pose.pivotX).toBeCloseTo(2, 2);
@@ -218,7 +221,7 @@ describe("createCameraRig — look-ahead lead", () => {
   });
 
   it("eases through a direction flip instead of whipping to the new goal", () => {
-    const plain = createCameraRig();
+    const plain = createCameraRig({ lookAheadM: 0 });
     const rig = createCameraRig({ lookAheadM: 2 });
     const x = runTogether(rig, plain, 120, 7, 0);
     const before = rig.pose.pivotX - plain.pose.pivotX;
@@ -229,19 +232,19 @@ describe("createCameraRig — look-ahead lead", () => {
     // frame. Eased, the offset is still positive the frame after the flip.
     expect(afterOne).toBeGreaterThan(0.3);
     runTogether(rig, plain, 120, -7, x - 7 * dt);
-    expect(rig.pose.pivotX - plain.pose.pivotX).toBeCloseTo(-7 * CAMERA_CONFIG.posSmoothS, 3);
+    expect(rig.pose.pivotX - plain.pose.pivotX).toBeCloseTo(-7 * CAMERA_CONFIG.lookAheadLeadS, 3);
   });
 
   it("seeds zero offset on the first update after a reset", () => {
     const rig = createCameraRig({ lookAheadM: 2 });
-    const x = runTogether(rig, createCameraRig(), 60, 7, 0);
+    const x = runTogether(rig, createCameraRig({ lookAheadM: 0 }), 60, 7, 0);
     rig.reset();
     const pose = rig.update(dt, x + 1, 0, 0, 0, 0);
     expect(pose.pivotX).toBe(x + 1);
   });
 
   it("seeds zero offset for a zero or rewound frame delta, not only after a reset (`09` §5.2)", () => {
-    const plain = createCameraRig();
+    const plain = createCameraRig({ lookAheadM: 0 });
     const rig = createCameraRig({ lookAheadM: 2 });
     const x = runTogether(rig, plain, 60, 7, 0);
     const leadBefore = rig.pose.pivotX - plain.pose.pivotX;

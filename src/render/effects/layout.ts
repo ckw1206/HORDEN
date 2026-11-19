@@ -17,6 +17,9 @@ import {
   CRIT_BURST_S,
   ESSENCE_WISP_FLIGHT_S,
   WISP_ARC_M,
+  WISP_HALO_SCALE,
+  WISP_PULSE_AMP,
+  WISP_PULSE_HZ,
   WISP_TRAIL_ORBS,
   WISP_SIZE_M,
   type WispPool,
@@ -367,11 +370,14 @@ function layoutOne(
 }
 
 const WISP_RGB = rgbOf(VFX_COLOURS.arcane.primary);
+const WISP_HALO_RGB = rgbOf(VFX_COLOURS.arcane.accent);
+const GLOW_PRIM = PRIM_INDEX["glow"]!;
 
 /**
- * R-24.6 — append every live wisp to the orb primitive's buffers (`counts[0]`): a wisp arcs from
- * its start to `(px, py, pz)`, and a large one trails sparkle orbs behind it. Returns nothing;
- * the orb count grows.
+ * R-24.6, R-24.15 — append every live wisp to the orb primitive's buffers (`counts[0]`): a wisp
+ * arcs from its start to `(px, py, pz)` with `1 + tier` trail orbs behind it, pulses in size, and
+ * carries a soft halo drawn by the glow primitive. Returns nothing; the counts grow. Under
+ * `reducedMotion` the pulse is off; the trail and halo stay.
  */
 export function layoutWisps(
   wisps: WispPool,
@@ -382,36 +388,83 @@ export function layoutWisps(
   cols: readonly Float32Array[],
   fxs: readonly Float32Array[],
   counts: Int32Array,
+  reducedMotion: boolean = false,
 ): void {
   const buf = mats[0]!;
   const col = cols[0]!;
   const fx = fxs[0]!;
+  const glowBuf = mats[GLOW_PRIM]!;
+  const glowCol = cols[GLOW_PRIM]!;
+  const glowFx = fxs[GLOW_PRIM]!;
   for (let w = 0; w < wisps.live; w += 1) {
-    const orbs = wisps.tier[w] === 2 ? 1 + WISP_TRAIL_ORBS : 1;
+    const tier = wisps.tier[w]!;
+    const orbs = 1 + (tier + 1 < WISP_TRAIL_ORBS ? tier + 1 : WISP_TRAIL_ORBS);
+    const pulse = reducedMotion
+      ? 1
+      : 1 + WISP_PULSE_AMP * Math.sin(2 * Math.PI * WISP_PULSE_HZ * wisps.age[w]! + w * 1.7);
     for (let k = 0; k < orbs; k += 1) {
       const t = clamp01(wisps.age[w]! / ESSENCE_WISP_FLIGHT_S - k * 0.07);
+      const along = k === 0 ? 1 : 0.6 - k * 0.12;
+      const size = WISP_SIZE_M[tier]! * along * pulse;
+      const x = wisps.x[w]! + (px - wisps.x[w]!) * t;
+      const y = py + 0.4 + (1 - 0.4) * t + WISP_ARC_M * 4 * t * (1 - t);
+      const z = wisps.z[w]! + (pz - wisps.z[w]!) * t;
       const i = counts[0]!;
       if (i * MATRIX_FLOATS + MATRIX_FLOATS > buf.length) return;
-      const size = WISP_SIZE_M[wisps.tier[w]!]! * (k === 0 ? 1 : 0.6 - k * 0.12);
-      const o = i * MATRIX_FLOATS;
-      buf.fill(0, o, o + MATRIX_FLOATS);
-      buf[o] = size;
-      buf[o + 5] = size;
-      buf[o + 10] = size;
-      buf[o + 12] = wisps.x[w]! + (px - wisps.x[w]!) * t;
-      buf[o + 13] = py + 0.4 + (1 - 0.4) * t + WISP_ARC_M * 4 * t * (1 - t);
-      buf[o + 14] = wisps.z[w]! + (pz - wisps.z[w]!) * t;
-      buf[o + 15] = 1;
-      const co = i * RGB_FLOATS;
-      col[co] = WISP_RGB[0];
-      col[co + 1] = WISP_RGB[1];
-      col[co + 2] = WISP_RGB[2];
-      const fo = i * FX_FLOATS;
-      fx[fo] = 1;
-      fx[fo + 1] = wisps.age[w]!;
-      fx[fo + 2] = k;
-      fx[fo + 3] = 0;
+      writeBall(buf, col, fx, i, x, y, z, size, WISP_RGB, wisps.age[w]!, k);
       counts[0] = i + 1;
+      if (k !== 0) continue;
+      const g = counts[GLOW_PRIM]!;
+      if (g * MATRIX_FLOATS + MATRIX_FLOATS > glowBuf.length) continue;
+      writeBall(
+        glowBuf,
+        glowCol,
+        glowFx,
+        g,
+        x,
+        y,
+        z,
+        size * WISP_HALO_SCALE,
+        WISP_HALO_RGB,
+        wisps.age[w]!,
+        0,
+      );
+      glowFx[g * FX_FLOATS] = 0.55;
+      counts[GLOW_PRIM] = g + 1;
     }
   }
+}
+
+/** One uniformly scaled ball at `(x, y, z)` in row `i` of a primitive's buffers. */
+function writeBall(
+  buf: Float32Array,
+  col: Float32Array,
+  fx: Float32Array,
+  i: number,
+  x: number,
+  y: number,
+  z: number,
+  size: number,
+  rgb: readonly number[],
+  age: number,
+  seed: number,
+): void {
+  const o = i * MATRIX_FLOATS;
+  buf.fill(0, o, o + MATRIX_FLOATS);
+  buf[o] = size;
+  buf[o + 5] = size;
+  buf[o + 10] = size;
+  buf[o + 12] = x;
+  buf[o + 13] = y;
+  buf[o + 14] = z;
+  buf[o + 15] = 1;
+  const co = i * RGB_FLOATS;
+  col[co] = rgb[0]!;
+  col[co + 1] = rgb[1]!;
+  col[co + 2] = rgb[2]!;
+  const fo = i * FX_FLOATS;
+  fx[fo] = 1;
+  fx[fo + 1] = age;
+  fx[fo + 2] = seed;
+  fx[fo + 3] = 0;
 }

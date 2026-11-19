@@ -20,7 +20,9 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
+  PerspectiveCamera,
   Texture,
+  Vector3,
   type Camera,
   type Object3D,
   type Scene,
@@ -34,7 +36,14 @@ import {
   DMG_NUM_PLAYER_SCALE,
 } from "@/render/feedback";
 import { triangleCount } from "@/render/models";
+import { LEVEL_UP_BURST_S } from "@/render/effects";
 import {
+  CAM_DENSITY_PULLBACK_M,
+  IMPACT_KIND,
+  REWARD_KIND,
+  RUN_END_BEAT_DEFEAT_S,
+  RUN_END_SLOW_IN_S,
+  RUN_END_TIME_SCALE,
   ENEMY_INSTANCE_CAPACITY,
   COLOR_FLOATS,
   MATRIX_FLOATS,
@@ -936,8 +945,8 @@ describe("createRunRenderer — kill shots, element tint and skill effects (R-24
     renderer.draw(snap, 0, null);
     renderer.essenceBanked?.({ amount: 20, x: 3, z: 4 });
     renderer.draw(snap, 0.1, null);
-    // A large wisp: itself and its trail, in the orb mesh.
-    expect(effectMeshes().map((m) => m.count)).toEqual([4]);
+    // A large wisp (R-24.15): itself and its three trail orbs in the orb mesh, and its halo in the glow mesh.
+    expect(effectMeshes().map((m) => m.count)).toEqual([4, 1]);
     renderer.draw(snap, 0.5, null);
     expect(effectMeshes()).toHaveLength(0);
     renderer.dispose();
@@ -975,5 +984,190 @@ describe("createRunRenderer — kill shots, element tint and skill effects (R-24
     expect(meshesFor("goblin_spit")).toEqual([]);
     // Two different skills draw different things.
     expect(meshesFor("cinder_bolt")).not.toEqual(meshesFor("flame_nova"));
+  });
+});
+
+describe("createRunRenderer — the reward loop and the camera feel (R-4.9, R-4.10, R-24.12–R-24.14, R-28.9–R-28.12)", () => {
+  const fov = (): number => (seen.camera as PerspectiveCamera).fov;
+  const still = (): RenderSnapshot => makeSnapshot([], { tick: 1, alpha: 0 });
+  /** The visible skill-effect meshes (the second child of the effects root). */
+  const fx = (): InstancedMesh[] =>
+    (seen.scene!.children[2]!.children[1]!.children as InstancedMesh[]).filter((m) => m.visible);
+  /** Draw `seconds` of 60 fps frames of `snap`. */
+  const play = (r: RunRenderer, snap: RenderSnapshot, seconds: number): void => {
+    for (let i = 0; i < Math.round(seconds * 60); i += 1) r.draw(snap, 1 / 60, null);
+  };
+  const reward = (r: RunRenderer, kind: number, value = 0): void =>
+    r.reward?.({ cause: kind as 0 | 1 | 2, value });
+
+  it("R-28.9: a level-up plays the burst for its length, kicks the field of view and shakes", () => {
+    const r = mount();
+    play(r, still(), 0.1);
+    expect(fx()).toHaveLength(0);
+    expect(fov()).toBe(60);
+    reward(r, REWARD_KIND.LEVEL_UP, 2);
+    play(r, still(), 0.1);
+    // Rings, shafts, a flash and sparks: four primitives.
+    expect(fx().length).toBeGreaterThanOrEqual(4);
+    expect(fov()).toBeGreaterThan(60);
+    expect(r.stats!.rewardCues).toBe(1);
+    expect(r.stats!.shakeImpulses).toBeGreaterThan(0);
+    play(r, still(), LEVEL_UP_BURST_S + 0.1);
+    expect(fx()).toHaveLength(0);
+    play(r, still(), 4);
+    expect(fov()).toBeCloseTo(60, 1);
+    r.dispose();
+  });
+
+  it("R-28.9, R-4.12: under reduced motion the burst still plays but the field of view and shake stay put", () => {
+    const r = mount();
+    r.setReducedMotion?.(true);
+    play(r, still(), 0.1);
+    reward(r, REWARD_KIND.LEVEL_UP, 2);
+    play(r, still(), 0.1);
+    expect(fx().length).toBeGreaterThanOrEqual(4);
+    expect(fov()).toBe(60);
+    expect(r.stats!.shakeImpulses).toBe(0);
+    r.dispose();
+  });
+
+  it("R-24.13: a hundred orbs collected in one frame sparkle once; a steady stream sparkles at the limiter's rate", () => {
+    const r = mount();
+    play(r, still(), 0.1);
+    for (let i = 0; i < 100; i += 1) reward(r, REWARD_KIND.XP_COLLECTED, 3);
+    expect(r.stats!.rewardCues).toBe(1);
+    expect(r.stats!.rewardRefused).toBe(99);
+    play(r, still(), 0.1);
+    expect(fx().length).toBeGreaterThan(0);
+
+    const stream = mount();
+    play(stream, still(), 0.1);
+    // One orb every 15 ms for 1.5 s.
+    for (let i = 0; i < 100; i += 1) {
+      reward(stream, REWARD_KIND.XP_COLLECTED, 3);
+      stream.draw(still(), 0.015, null);
+    }
+    const cues = stream.stats!.rewardCues;
+    expect(cues).toBeGreaterThan(15);
+    expect(cues).toBeLessThan(40);
+    r.dispose();
+    stream.dispose();
+  });
+
+  it("R-24.14: a loot pickup plays its ring, limited to one per interval", () => {
+    const r = mount();
+    play(r, still(), 0.1);
+    reward(r, REWARD_KIND.LOOT_COLLECTED);
+    reward(r, REWARD_KIND.LOOT_COLLECTED);
+    expect(r.stats!.rewardCues).toBe(1);
+    play(r, still(), 0.05);
+    expect(fx().length).toBeGreaterThan(0);
+    r.dispose();
+  });
+
+  it("R-28.10: a dash-speed step plays the cue once and kicks the field of view; a run does not", () => {
+    const along = (speed: number, seconds: number): { cues: number; fov: number } => {
+      const r = mount();
+      const frames = Math.round(seconds * 60);
+      for (let i = 0; i < frames; i += 1) {
+        r.draw(
+          makeSnapshot([], { tick: i, alpha: 0, player: { index: 1, x: (speed * i) / 60 } }),
+          1 / 60,
+          null,
+        );
+      }
+      const out = { cues: r.stats!.dashCues, fov: fov() };
+      r.dispose();
+      return out;
+    };
+    const dash = along(30, 0.2);
+    expect(dash.cues).toBe(1);
+    expect(dash.fov).toBeGreaterThan(60);
+    const run = along(6, 0.5);
+    expect(run.cues).toBe(0);
+    expect(run.fov).toBe(60);
+  });
+
+  it("R-4.9, R-28.11: an ultimate opens the field of view and holds the picture for a beat", () => {
+    const r = mount();
+    play(r, still(), 0.1);
+    r.impact?.({ cause: IMPACT_KIND.ULTIMATE, handle: 1, self: true });
+    play(r, still(), 0.1);
+    expect(fov()).toBeGreaterThan(60);
+    expect(r.stats!.heldFrames).toBeGreaterThan(0);
+    r.dispose();
+  });
+
+  it("R-28.12: the run-end beat slows the presentation clock, then releases it; reduced motion does not slow it", () => {
+    const r = mount();
+    play(r, still(), 0.1);
+    expect(r.stats!.timeScale).toBe(1);
+    r.runEnded?.("defeat");
+    play(r, still(), RUN_END_SLOW_IN_S + 0.05);
+    expect(r.stats!.timeScale).toBeCloseTo(RUN_END_TIME_SCALE, 2);
+    play(r, still(), RUN_END_BEAT_DEFEAT_S);
+    expect(r.stats!.timeScale).toBe(1);
+    r.dispose();
+
+    const calm = mount();
+    calm.setReducedMotion?.(true);
+    play(calm, still(), 0.1);
+    calm.runEnded?.("defeat");
+    play(calm, still(), 0.3);
+    expect(calm.stats!.timeScale).toBe(1);
+    calm.dispose();
+  });
+
+  it("R-28.12: the camera closes in over the beat on a victory and on a defeat", () => {
+    const distanceAfter = (outcome: "victory" | "defeat" | null): number => {
+      const r = mount();
+      play(r, still(), 1);
+      if (outcome !== null) r.runEnded?.(outcome);
+      play(r, still(), 2);
+      const camera = seen.camera as PerspectiveCamera;
+      const d = camera.position.distanceTo(new Vector3(0, 1.6, 0));
+      r.dispose();
+      return d;
+    };
+    const rest = distanceAfter(null);
+    expect(distanceAfter("defeat")).toBeLessThan(rest - 1);
+    expect(distanceAfter("victory")).toBeLessThan(rest - 1);
+  });
+
+  it("R-4.10: a thick crowd pulls the camera back; the same frame without it does not", () => {
+    const eyeDistance = (enemies: number): number => {
+      const r = mount();
+      const spec = Array.from({ length: enemies }, (_, i) => ({
+        index: i + 1,
+        x: 5 * Math.cos(i),
+        z: 5 * Math.sin(i),
+        meshKind: MESH_KIND.ENEMY_BASIC,
+      }));
+      const snap = makeSnapshot(spec, { tick: 1, alpha: 0 });
+      play(r, snap, 6);
+      const d = (seen.camera as PerspectiveCamera).position.distanceTo(new Vector3(0, 1.6, 0));
+      r.dispose();
+      return d;
+    };
+    const none = eyeDistance(0);
+    const crowd = eyeDistance(60);
+    expect(crowd - none).toBeGreaterThan(CAM_DENSITY_PULLBACK_M * 0.6);
+  });
+
+  it("R-24.12: XP orbs near the player are drawn off the line the sim put them on", () => {
+    const r = mount();
+    const snap = makeSnapshot([{ index: 1, x: 2.5, z: 0, meshKind: MESH_KIND.XP_ORB }], {
+      tick: 1,
+      alpha: 0,
+    });
+    r.draw(snap, 1 / 60, null);
+    let swung = false;
+    seen.scene!.traverse((o) => {
+      if (!(o instanceof InstancedMesh) || !o.visible || o.count !== 1) return;
+      const m = o.instanceMatrix.array as Float32Array;
+      if (Math.abs(m[12]! - 2.5) < 1e-3 && Math.abs(m[14]!) > 0.1) swung = true;
+    });
+    expect(swung).toBe(true);
+    r.dispose();
   });
 });
