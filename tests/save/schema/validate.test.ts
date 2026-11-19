@@ -856,4 +856,12 @@ describe("D6 settings: the look-and-feel fields (R-28.15, R-29.14, R-24.16, R-4.
         .shakeIntensity,
     ).toBe(1);
   });
+
+  it("R-28.15: a present but malformed shakeIntensity is Normal even beside reduceMotion true", () => {
+    const { value, repairs } = expectRepaired(
+      validateSettingsDoc({ ...defaultSettings(), reduceMotion: true, shakeIntensity: "x" }),
+    );
+    expect(value.shakeIntensity).toBe(1);
+    expect(repairs).toEqual([["settings.shakeIntensity", "out-of-grammar-defaulted"]]);
+  });
 });

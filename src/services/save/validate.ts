@@ -1273,10 +1273,11 @@ const LOCALE_VALUES: readonly UiLocale[] = ["en-US", "zh-Hant-TW"];
 /** The rule a repaired `locale` or `highContrastHud` names. */
 const UI_SETTINGS_RULE = "12-save.md §5.2 (UI v2 settings); 12-save.md §7.4";
 
-/** The rule a repaired audio setting names. */
+/** The rule a repaired look-and-feel setting names. */
 const LOOK_SETTINGS_RULE =
   "12-save.md §5.2 (look-and-feel settings, R-28.15, R-29.14, R-24.16, R-4.14); 12-save.md §7.4";
 
+/** The rule a repaired audio setting names. */
 const AUDIO_SETTINGS_RULE = "12-save.md §5.2 (audio settings, R-31.2); 12-save.md §7.4";
 
 /**

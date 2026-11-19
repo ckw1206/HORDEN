@@ -7,6 +7,14 @@ import {
   AUDIO_DEFAULT_MUSIC,
   AUDIO_DEFAULT_SFX,
 } from "@/core/contracts/audio";
+import {
+  BLOOM_SETTING_DEFAULT,
+  CAM_DISTANCE_SCALE_CHOICES,
+  CAM_DISTANCE_SCALE_DEFAULT,
+  DAMAGE_NUMBERS_DEFAULT,
+  SHAKE_INTENSITY_CHOICES,
+  SHAKE_INTENSITY_DEFAULT,
+} from "@/core/contracts";
 import { collectErrors, assertNoErrors, type PageDiagnostics } from "./m0-canvas.assert";
 import { decodePngStats, type PngStats } from "./png-decode";
 
@@ -417,6 +425,11 @@ const FIXTURE_SETTINGS: Readonly<Record<string, unknown>> = {
   musicVolume: 0.25,
   sfxVolume: 0.75,
   audioMuted: true,
+  // The look-and-feel settings (R-28.15, R-29.14, R-24.16, R-4.14): each a legal, non-default choice.
+  shakeIntensity: SHAKE_INTENSITY_CHOICES[1],
+  bloom: !BLOOM_SETTING_DEFAULT,
+  damageNumbers: !DAMAGE_NUMBERS_DEFAULT,
+  cameraDistance: CAM_DISTANCE_SCALE_CHOICES[2],
 };
 /** The `domainSchemas` map a real SETTINGS write carries: `composeWriteText` gives a
  * settings-kind record `{ ...(prior?.domainSchemas ?? {}) }` — an EMPTY map, because
@@ -477,6 +490,10 @@ const F1_FRESH_SETTINGS: Readonly<Record<string, unknown>> = {
   musicVolume: AUDIO_DEFAULT_MUSIC,
   sfxVolume: AUDIO_DEFAULT_SFX,
   audioMuted: false,
+  shakeIntensity: SHAKE_INTENSITY_DEFAULT,
+  bloom: BLOOM_SETTING_DEFAULT,
+  damageNumbers: DAMAGE_NUMBERS_DEFAULT,
+  cameraDistance: CAM_DISTANCE_SCALE_DEFAULT,
 };
 /** What `saved()` must read back for the profile on every read of the pre-run
  * baseline: the fixture accepted UNCHANGED. If the loader repaired anything, this

@@ -55,7 +55,12 @@ interface Seen {
 }
 
 /** Begin a run from Camp, stand a few enemies around the player (they hurt it, and its own attacks hit them), and record what is drawn. */
-async function observeRun(page: Page, withEnemies: boolean): Promise<Seen> {
+async function observeRun(
+  page: Page,
+  withEnemies: boolean,
+  /** Which counters must have moved before the maxima are read: every one, or only that a hit landed. */
+  waitFor: "everything" | "a-hit" = "everything",
+): Promise<Seen> {
   await beginRunFromCamp(page);
   await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
   await page.locator("[data-game-host]").focus();
@@ -85,10 +90,16 @@ async function observeRun(page: Page, withEnemies: boolean): Promise<Seen> {
     requestAnimationFrame(loop);
     w.__hordenAdmin.actions.spawn("basic_crawler", 5, 2.5);
   });
-  const until = Date.now() + 6_000;
-  while (Date.now() < until && (await page.getByTestId("hud").count()) > 0) {
-    await page.waitForTimeout(100);
-  }
+  // Wait on the counters, not the clock: a slow frame rate only delays the hit. A hit has landed
+  // once a damage number is live (it is produced whether or not it is drawn).
+  await page.waitForFunction(
+    (all) => {
+      const m = (window as unknown as { __max: Record<string, number> }).__max;
+      return m.live! > 0 && (!all || (m.shake! > 0 && m.drawn! > 0));
+    },
+    waitFor === "everything",
+    { timeout: 90_000, polling: 100 },
+  );
   const max = await page.evaluate(
     () => (window as unknown as { __max: Record<string, number> }).__max,
   );
@@ -186,7 +197,7 @@ test.describe("[SettingsFeel] look and feel", () => {
 
     await page.goto(POST_OFF);
     await openCamp(page);
-    const after = await observeRun(page, true);
+    const after = await observeRun(page, true, "a-hit");
     expect(after.maxShake, "shake off: no impulse is ever taken").toBe(0);
     expect(after.maxLive, "damage numbers off: the hits still happen").toBeGreaterThan(0);
     expect(after.maxDrawn, "damage numbers off: none is drawn").toBe(0);
