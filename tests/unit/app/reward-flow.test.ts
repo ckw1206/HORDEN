@@ -249,7 +249,7 @@ describe("createPresentationGate (R-28.9, R-28.12)", () => {
   it("R-28.14: a defeat's beat starts when the player dies, so the hold only waits out what is left of it", () => {
     const gate = createPresentationGate();
     gate.playerDied();
-    // The R-7.8 lockout (1.2 s) is longer than the beat: the results open on the tick they arrive.
+    // The R-7.8 lockout (`PLAYER_DEATH_LOCKOUT_S`) is longer than the beat: the results open on the tick they arrive.
     for (let i = 0; i < 72; i += 1) gate.step(1 / 60);
     expect(gate.observe("RUN_RESULTS", outcome("defeat"))).toBe(true);
     expect(gate.hold).toBe("none");
@@ -263,13 +263,19 @@ describe("createPresentationGate (R-28.9, R-28.12)", () => {
     expect(late.hold).toBe("run_end");
     late.step(0.02);
     expect(late.hold).toBe("none");
-    // A victory has no death before it: its beat is whole, and a reset forgets a death.
+    // A victory has no death before it: its beat is whole even after a recorded death.
     const won = createPresentationGate();
     won.playerDied();
     won.step(5);
-    won.reset();
     won.observe("RUN_RESULTS", outcome("victory"));
     expect(won.hold).toBe("run_end");
+    // A reset forgets a death: the next run's defeat holds its whole beat.
+    const again = createPresentationGate();
+    again.playerDied();
+    again.step(5);
+    again.reset();
+    again.observe("RUN_RESULTS", outcome("defeat"));
+    expect(again.hold).toBe("run_end");
   });
 
   it("a zero or negative frame step does not advance the hold, and reset clears it", () => {

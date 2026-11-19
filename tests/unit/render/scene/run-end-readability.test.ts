@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { MAP_DEFS, requireRegion } from "@/content/maps";
 import { MESH_KIND } from "@/core/contracts";
+import { allocHandle } from "@/core/ecs";
 import { createSnapshotBridge } from "@/render/scene";
 import { makeSnapshot } from "./snapshot-fixture";
 import {
@@ -217,6 +218,29 @@ describe("R-28.14 clearCrowdAround", () => {
     place(RUN_END_CLEAR_INNER_M - 0.5);
     clearCrowdAround(pools, NONE, null, table, 0, 0, 0);
     expect(table.scaleOf(handle)).toBe(1);
+  });
+
+  it("R-28.14: a handle is cleared for its generation only, and the null handle is never cleared", () => {
+    const pool = createInstancePool(2);
+    const place = (slot: number, x: number): void => {
+      const o = slot * MATRIX_FLOATS;
+      pool.matrices[o] = 1;
+      pool.matrices[o + 5] = 1;
+      pool.matrices[o + 10] = 1;
+      pool.matrices[o + 12] = x;
+      pool.matrices[o + 15] = 1;
+    };
+    const first = pool.acquire();
+    const ghost = pool.acquire();
+    pool.ids[first] = allocHandle(5, 0);
+    pool.ids[ghost] = 0;
+    place(first, RUN_END_CLEAR_INNER_M - 0.5);
+    place(ghost, RUN_END_CLEAR_INNER_M - 0.5);
+    const table = createCrowdClear();
+    clearCrowdAround(poolsWith(pool), NONE, null, table, 0, 0, 1);
+    expect(table.scaleOf(allocHandle(5, 0)), "the cleared body").toBe(0);
+    expect(table.scaleOf(allocHandle(5, 1)), "the slot's next occupant is not it").toBe(1);
+    expect(table.scaleOf(0), "a row with no handle (a death ghost) leaves no factor").toBe(1);
   });
 
   it("leaves a boss lane and a non-crowd lane alone, and skips an absent far pool", () => {

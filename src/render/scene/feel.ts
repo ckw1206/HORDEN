@@ -107,7 +107,7 @@ const CLEAR_SLOTS = 4096;
  * is the one place `k` is decided; the others only read it through {@link CrowdClear.scaleOf}.
  */
 export interface CrowdClear {
-  /** The body's share of whole size this frame: `1` for any handle not cleared. */
+  /** The body's share of whole size this frame: `1` for any handle not cleared, and for the null handle (a death ghost's row has none). */
   readonly scaleOf: (handle: number) => number;
   /** Forget every factor (a new run, or a frame with no clearing). A no-op when none is held. */
   reset(): void;
@@ -126,9 +126,10 @@ export function createCrowdClear(): CrowdClear {
   const table: CrowdClearTable = {
     scaleOf(handle: number): number {
       const slot = slotOf(handle);
-      return handles[slot] === handle ? factors[slot]! : 1;
+      return handle !== 0 && handles[slot] === handle ? factors[slot]! : 1;
     },
     set(handle: number, k: number): void {
+      if (handle === 0) return;
       const slot = slotOf(handle);
       handles[slot] = handle;
       factors[slot] = k;
