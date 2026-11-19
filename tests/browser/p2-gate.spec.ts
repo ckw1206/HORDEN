@@ -650,15 +650,9 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect(page.getByTestId("pause-inspector")).not.toContainText(NOT_IN_PHASE);
     await page.getByTestId("pause-settings").click();
     await expect(page.getByTestId("settings-overlay")).toBeVisible();
-    for (const id of [
-      "graphics",
-      "master-volume",
-      "music-volume",
-      "sfx-volume",
-      "damage-numbers",
-      "threat-markers",
-      "low-health-warning",
-    ]) {
+    // The shelved rows (`LATER_ROWS`) stay disabled and labelled. The three volume sliders are
+    // live since audio shipped (`R-31.2`) and sit in the Audio section, enabled, not shelved.
+    for (const id of ["graphics", "damage-numbers", "threat-markers", "low-health-warning"]) {
       await expect(page.getByTestId(`setting-${id}-control`), id).toBeDisabled();
       await expect(page.getByTestId(`setting-${id}-control`), id).toContainText(NOT_IN_PHASE);
     }
@@ -666,6 +660,14 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect(sensitivity).toBeEnabled();
     await sensitivity.fill("2.5");
     await expect(sensitivity).toHaveValue("2.5");
+    await page.getByTestId("settings-section-audio").click();
+    for (const id of ["master-volume", "music-volume", "sfx-volume"]) {
+      await expect(page.getByTestId(`setting-${id}-control`), id).toBeEnabled();
+      await expect(page.getByTestId(`setting-${id}-control`), id).not.toContainText(NOT_IN_PHASE);
+    }
+    const master = page.getByTestId("setting-master-volume-control");
+    await master.fill("0.3");
+    await expect(master).toHaveValue("0.3");
     await page.getByTestId("settings-back").click();
     await expect(page.getByTestId("settings-overlay")).toHaveCount(0);
     await page.getByTestId("pause-resume").click();
@@ -755,6 +757,8 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     expect(await hubEssence(page), "the balance persists after reload").toBe(kept);
     await page.getByTestId("tab-settings").click();
     await expect(page.getByTestId("setting-cam-sensitivity-control")).toHaveValue("2.5");
+    await page.getByTestId("settings-section-audio").click();
+    await expect(page.getByTestId("setting-master-volume-control")).toHaveValue("0.3");
     await page.getByTestId("tab-camp").click();
 
     // (f) Vacuity: a run that is not kept credits nothing it was not asked to keep.
