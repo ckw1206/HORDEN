@@ -40,6 +40,7 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   | Rapier phase 4: the player's engine path is built and tested but not installed (58 of 62 contract cases; 4 wall contacts rest 1 cm short), so the player stays on the stock sweep; aim yaw to direction through a table-based `sinCosOf` (platform-safe); `golden.bin` re-recorded on amd64 | `b5e41bb` | D-530 |
   | Stale-content cleanup: handoff notes, research pack, ui-v2 canvas export and dead exports removed; docs corrected; duplicate-decision test | `7dfee66` | D-534 |
   | Model build fixes: Mage robe follows the legs (23 bones, no stray bone), hard edges past 35° with split normals on classes, bosses and loot, piece seams welded, unmapped loot meshes removed, player death clip cued, dash roll tested (R-27.16) | `5d8947a` | D-535 |
+  | Glow and colour grading: half-float post chain with bloom, vignette and Neutral tone mapping, HDR effect cores, re-graded toon ramp and lights, per-map sun, fog and exposure read, 128 px Silkscreen damage numbers, post off on software renderers (R-29) | `360b854` | D-533 |
 
 - Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
   licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Quaternius Universal
@@ -96,6 +97,7 @@ Taken as the smallest reversible option while the owner was away; each is record
 - D-532: `melee_arc` and `projectile` skills play `attack`, every other delivery plays `cast`; Mage blink plays no roll; R-27.15 thresholds and fades tuned by eye.
 - D-530: keep the stock player sweep, or accept the engine's 1 cm skin (change four expected contact values and install the region).
 - D-535: the 35° edge angle and 4 mm weld; no fingers on the Warrior and Archer (sources exceed the 8,000-triangle Player row); the Mage's raised piece budgets; the three unmapped loot meshes deleted. The Warrior still shows torn, jagged geometry around the shield arm, and the death clip has no end-to-end evidence in a real run.
+- D-533: Neutral tone mapping; every bloom, gain and grade number in R-29 is tuned by eye against pixel limits on staged scenes; GPU frame cost is unmeasured (the test browser is a software rasteriser; use `?gputime=1` on a GPU); Verdant reads about 17% darker than before; `FX_CORE_GAIN` is guarded only by the browser pixel spec.
 - The design values D-460–D-476 from the earlier design pass.
 
 ## Open
