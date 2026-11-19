@@ -4,6 +4,7 @@
  * enemies, on both maps. Each test fails if the matching code is removed.
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { MAP_DEFS, requireRegion } from "@/content/maps";
 import { MESH_KIND } from "@/core/contracts";
 import { allocHandle } from "@/core/ecs";
@@ -16,6 +17,7 @@ import {
   RUN_END_PITCH_RAD,
   clearCrowdAround,
   clearedHeadY,
+  headInSnapshot,
   createCrowdClear,
   createCameraRig,
   createRunEndBeat,
@@ -156,6 +158,40 @@ describe("R-28.14 clearedHeadY", () => {
     expect(clearedHeadY(2, 1.8, 1)).toBeCloseTo(3.8, 6);
     expect(clearedHeadY(2, 1.8, 0.5)).toBeCloseTo(2.9, 6);
     expect(clearedHeadY(2, 1.8, 0)).toBeCloseTo(2, 6);
+  });
+});
+
+describe("R-28.14 headInSnapshot", () => {
+  it("places a cleared enemy's head at its shrunk height, a whole one's at full height, and never shrinks the player", () => {
+    const meshKind = MESH_KIND.ENEMY_BASIC;
+    const snap = makeSnapshot(
+      [
+        { index: 3, x: 1, y: 0.5, z: 2, meshKind },
+        { index: 4, x: 5, y: 0.5, z: 6, meshKind },
+      ],
+      { tick: 1, alpha: 0, player: { index: 9, x: 7, y: 0.25, z: 8 } },
+    );
+    const cleared = snap.entityHandles[0]!;
+    const whole = snap.entityHandles[1]!;
+    const scaleOf = (handle: number): number => (handle === whole ? 1 : 0.25);
+    const visual = VISUALS[visualIndexForMeshKind(meshKind)]!;
+    const fullM = visual.liftM + visual.heightM;
+    const out = { x: 0, y: 0, z: 0, index: 0 };
+
+    expect(headInSnapshot(snap, cleared, scaleOf, out)).toBe(true);
+    expect(out).toEqual({ x: 1, y: expect.closeTo(0.5 + fullM * 0.25, 6), z: 2, index: 3 });
+    expect(headInSnapshot(snap, whole, scaleOf, out)).toBe(true);
+    expect(out.y).toBeCloseTo(0.5 + fullM, 6);
+    expect(headInSnapshot(snap, snap.player.handle, () => 0, out)).toBe(true);
+    const player = VISUALS[MESH_KIND.PLAYER]!;
+    expect(out.y).toBeCloseTo(0.25 + player.liftM + player.heightM, 6);
+    expect(headInSnapshot(snap, 12345, scaleOf, out)).toBe(false);
+  });
+
+  it("the run renderer anchors hits through it with the clearing table's factor", () => {
+    // The renderer needs WebGL, so its one call site is read as source.
+    const source = readFileSync("src/render/scene/create-run-renderer.ts", "utf8");
+    expect(source).toContain("headInSnapshot(snap, handle, crowdClear.scaleOf, out)");
   });
 });
 

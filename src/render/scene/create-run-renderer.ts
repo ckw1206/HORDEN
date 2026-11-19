@@ -100,7 +100,7 @@ import {
   RUN_END_KIND,
   bendXpOrbs,
   clearCrowdAround,
-  clearedHeadY,
+  headInSnapshot,
   createCrowdClear,
   createRateLimiter,
   createRunEndBeat,
@@ -161,13 +161,7 @@ import {
   tokenColor,
 } from "./toon";
 import { computeDrawingBuffer, type DrawingBufferSize } from "./viewport";
-import {
-  ANIM_PROFILES,
-  MESH_KIND,
-  VISUALS,
-  applyEnemyScale,
-  visualIndexForMeshKind,
-} from "./visuals";
+import { ANIM_PROFILES, VISUALS, applyEnemyScale, visualIndexForMeshKind } from "./visuals";
 
 /**
  * Create the run renderer in `host`. Throws when the host has no window or WebGL is
@@ -580,35 +574,9 @@ function assemble(
   let lastDrawn: Readonly<RenderSnapshot> | null = null;
   const hitHead: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
   const castTarget: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
-  // A hit's anchor: the target's head in `snap` (R-24.1, R-24.3).
-  const headIn = (snap: Readonly<RenderSnapshot>, handle: number, out: HeadPoint): boolean => {
-    const handles = snap.entityHandles;
-    const lanes = snap.entities;
-    for (let i = 0; i < handles.length; i += 1) {
-      if (handles[i] !== handle) continue;
-      const base = i * ENTITY_LANES;
-      const visual = VISUALS[visualIndexForMeshKind(lanes[base + 5]!)]!;
-      out.x = lanes[base + 1]!;
-      // A body shrunk by the run-end clearing (`R-28.14`) has its head at the same share of its height.
-      out.y = clearedHeadY(
-        lanes[base + 2]!,
-        visual.liftM + visual.heightM,
-        crowdClear.scaleOf(handle),
-      );
-      out.z = lanes[base + 3]!;
-      out.index = lanes[base]!;
-      return true;
-    }
-    if (handle === snap.player.handle) {
-      const visual = VISUALS[MESH_KIND.PLAYER]!;
-      out.x = snap.player.x;
-      out.y = snap.player.y + visual.liftM + visual.heightM;
-      out.z = snap.player.z;
-      out.index = 0;
-      return true;
-    }
-    return false;
-  };
+  // A hit's anchor: the target's head in `snap`, following the run-end clearing (R-24.1, R-28.14).
+  const headIn = (snap: Readonly<RenderSnapshot>, handle: number, out: HeadPoint): boolean =>
+    headInSnapshot(snap, handle, crowdClear.scaleOf, out);
   const headOf = (handle: number, out: HeadPoint): boolean =>
     frameSnapshot !== null && headIn(frameSnapshot, handle, out);
 

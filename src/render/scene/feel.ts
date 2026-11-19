@@ -5,7 +5,7 @@
  * it is handed.
  */
 
-import { MESH_KIND } from "@/core/contracts";
+import { MESH_KIND, type RenderSnapshot } from "@/core/contracts";
 import {
   CAM_DENSITY_HIGH,
   CAM_DENSITY_LOW,
@@ -95,6 +95,48 @@ export function crowdDensity(
  */
 export function clearedHeadY(baseY: number, heightM: number, k: number): number {
   return baseY + heightM * k;
+}
+
+/** Where {@link headInSnapshot} writes a head: world position and the entity's slot index. */
+export interface HeadOut {
+  x: number;
+  y: number;
+  z: number;
+  index: number;
+}
+
+/**
+ * A hit's anchor: the head of `handle` in `snap` (R-24.1, R-24.3), written to `out`; `false` when
+ * the handle is in neither the entity rows nor the player. An entity's head follows its body down
+ * by the run-end clearing factor `scaleOf(handle)` (`R-28.14`); the player is never cleared.
+ */
+export function headInSnapshot(
+  snap: Readonly<RenderSnapshot>,
+  handle: number,
+  scaleOf: (handle: number) => number,
+  out: HeadOut,
+): boolean {
+  const handles = snap.entityHandles;
+  const lanes = snap.entities;
+  for (let i = 0; i < handles.length; i += 1) {
+    if (handles[i] !== handle) continue;
+    const base = i * ENTITY_LANES;
+    const visual = VISUALS[visualIndexForMeshKind(lanes[base + 5]!)]!;
+    out.x = lanes[base + 1]!;
+    out.y = clearedHeadY(lanes[base + 2]!, visual.liftM + visual.heightM, scaleOf(handle));
+    out.z = lanes[base + 3]!;
+    out.index = lanes[base]!;
+    return true;
+  }
+  if (handle === snap.player.handle) {
+    const visual = VISUALS[MESH_KIND.PLAYER]!;
+    out.x = snap.player.x;
+    out.y = snap.player.y + visual.liftM + visual.heightM;
+    out.z = snap.player.z;
+    out.index = 0;
+    return true;
+  }
+  return false;
 }
 
 /** Entity slots the clearing table keys (a handle's index modulo this, checked against the handle). */

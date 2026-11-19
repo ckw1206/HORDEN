@@ -66,6 +66,7 @@ export {
   bendXpOrbs,
   clearCrowdAround,
   clearedHeadY,
+  headInSnapshot,
   createCrowdClear,
   createRateLimiter,
   createRunEndBeat,
