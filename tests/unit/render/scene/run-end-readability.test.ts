@@ -6,6 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { MAP_DEFS, requireRegion } from "@/content/maps";
 import { MESH_KIND } from "@/core/contracts";
+import { createSnapshotBridge } from "@/render/scene";
+import { makeSnapshot } from "./snapshot-fixture";
 import {
   CAMERA_CONFIG,
   RUN_END_CLEAR_INNER_M,
@@ -21,6 +23,7 @@ import { VISUALS, visualIndexForMeshKind } from "@/render/scene/visuals";
 
 const dt = 1 / 60;
 const CROWD_LANE = VISUALS.findIndex((v) => v.cls === "enemy" && !v.boss);
+const NONE: (InstancePool | null)[] = [];
 const BODY_R_M = 1;
 const BODY_Y_M = 1;
 const BOSS_LANE = VISUALS.findIndex((v) => v.cls === "enemy" && v.boss);
@@ -119,7 +122,7 @@ describe("R-28.14 the fallen player is not covered by the crowd at the end of th
 
       const after = endPose(m, 1);
       const pools = poolsWith(crowd);
-      clearCrowdAround(pools, 0, 0, 1);
+      clearCrowdAround(pools, NONE, null, 0, 0, 1);
       expect(covered(after, crowd), "no body left between the eye and the player").toBe(0);
     });
 
@@ -127,7 +130,7 @@ describe("R-28.14 the fallen player is not covered by the crowd at the end of th
       const risen = endPose(m, 1);
       expect(covered(risen, packedCrowd()), "rise without clearing").toBeGreaterThan(0);
       const cleared = packedCrowd();
-      clearCrowdAround(poolsWith(cleared), 0, 0, 1);
+      clearCrowdAround(poolsWith(cleared), NONE, null, 0, 0, 1);
       expect(covered(endPose(m, 0), cleared), "clearing without the rise").toBeGreaterThan(0);
     });
   }
@@ -162,9 +165,9 @@ describe("R-28.14 clearCrowdAround", () => {
     const mid = put((RUN_END_CLEAR_INNER_M + RUN_END_CLEAR_OUTER_M) / 2);
     const far = put(RUN_END_CLEAR_OUTER_M + 0.1);
     const pools = poolsWith(pool);
-    expect(clearCrowdAround(pools, 0, 0, 0), "no beat, no change").toBe(0);
+    expect(clearCrowdAround(pools, NONE, null, 0, 0, 0), "no beat, no change").toBe(0);
     expect(pool.matrices[near]).toBe(1);
-    expect(clearCrowdAround(pools, 0, 0, 1)).toBe(2);
+    expect(clearCrowdAround(pools, NONE, null, 0, 0, 1)).toBe(2);
     expect(pool.matrices[near]).toBe(0);
     expect(pool.matrices[near + 5]).toBe(0);
     expect(pool.matrices[near + 12], "the row's position is untouched").toBeCloseTo(
@@ -181,18 +184,115 @@ describe("R-28.14 clearCrowdAround", () => {
     pool.matrices[o] = 1;
     pool.matrices[o + 15] = 1;
     expect(BOSS_LANE).toBeGreaterThanOrEqual(0);
-    expect(clearCrowdAround(poolsWith(pool, BOSS_LANE), 0, 0, 1)).toBe(0);
+    expect(clearCrowdAround(poolsWith(pool, BOSS_LANE), NONE, null, 0, 0, 1)).toBe(0);
     const xp = visualIndexForMeshKind(MESH_KIND.XP_ORB);
-    expect(clearCrowdAround(poolsWith(pool, xp), 0, 0, 1)).toBe(0);
+    expect(clearCrowdAround(poolsWith(pool, xp), NONE, null, 0, 0, 1)).toBe(0);
     expect(
       clearCrowdAround(
         VISUALS.map(() => null),
+        NONE,
+        null,
         0,
         0,
         1,
       ),
     ).toBe(0);
     expect(pool.matrices[o]).toBe(1);
+  });
+});
+
+describe("R-28.14 a cleared body leaves no shadow behind", () => {
+  /** The ground-plane width of the shadow disc centred at `(x, z)`, or -1 when there is none. */
+  function shadowWidthAt(shadows: InstancePool, x: number, z: number, nth = 0): number {
+    let seen = 0;
+    for (let s = 0; s < shadows.live; s += 1) {
+      const o = s * MATRIX_FLOATS;
+      if (
+        shadows.matrices[o + 12] !== Math.fround(x) ||
+        shadows.matrices[o + 14] !== Math.fround(z)
+      )
+        continue;
+      if (seen++ < nth) continue;
+      return Math.hypot(shadows.matrices[o]!, shadows.matrices[o + 1]!, shadows.matrices[o + 2]!);
+    }
+    return -1;
+  }
+
+  const BASIC = MESH_KIND.ENEMY_BASIC;
+  const inner = RUN_END_CLEAR_INNER_M - 0.5;
+  const mid = (RUN_END_CLEAR_INNER_M + RUN_END_CLEAR_OUTER_M) / 2;
+  const outside = RUN_END_CLEAR_OUTER_M + 1;
+
+  function drawn() {
+    const bridge = createSnapshotBridge();
+    const row = (index: number, x: number, z: number) => ({ index, x, z, meshKind: BASIC });
+    bridge.update(
+      makeSnapshot(
+        [
+          row(1, inner, 0),
+          row(2, mid, 0),
+          row(3, outside, 0),
+          row(4, -inner, 0),
+          row(5, -inner, 0),
+        ],
+        { tick: 1, alpha: 0, player: { index: 9999, x: 0, z: 0 } },
+      ),
+    );
+    return bridge;
+  }
+
+  it("shrinks each cleared body's shadow by the factor that shrinks the body, and nothing else's", () => {
+    const bridge = drawn();
+    const before = {
+      inner: shadowWidthAt(bridge.shadows, inner, 0),
+      mid: shadowWidthAt(bridge.shadows, mid, 0),
+      outside: shadowWidthAt(bridge.shadows, outside, 0),
+      player: shadowWidthAt(bridge.shadows, 0, 0),
+    };
+    for (const w of Object.values(before)) expect(w, "every row has a shadow").toBeGreaterThan(0);
+    const bodyScale = (x: number): number => {
+      const pool = bridge.pools[BASIC]!;
+      for (let s = 0; s < pool.live; s += 1) {
+        if (pool.matrices[s * MATRIX_FLOATS + 12] === Math.fround(x))
+          return Math.hypot(...[0, 1, 2].map((i) => pool.matrices[s * MATRIX_FLOATS + i]!));
+      }
+      return -1;
+    };
+    const bodyBefore = { inner: bodyScale(inner), mid: bodyScale(mid) };
+
+    expect(clearCrowdAround(bridge.pools, bridge.farPools, bridge.shadows, 0, 0, 1)).toBe(4);
+
+    expect(bodyScale(inner)).toBeCloseTo(0, 6);
+    expect(shadowWidthAt(bridge.shadows, inner, 0), "inner shadow gone with its body").toBeCloseTo(
+      0,
+      6,
+    );
+    const k = bodyScale(mid) / bodyBefore.mid;
+    expect(k, "the mid body is partly shrunk").toBeGreaterThan(0.1);
+    expect(k).toBeLessThan(0.9);
+    expect(
+      shadowWidthAt(bridge.shadows, mid, 0) / before.mid,
+      "same factor as its body",
+    ).toBeCloseTo(k, 5);
+    expect(shadowWidthAt(bridge.shadows, outside, 0)).toBeCloseTo(before.outside, 6);
+    expect(shadowWidthAt(bridge.shadows, 0, 0), "the player's shadow stays").toBeCloseTo(
+      before.player,
+      6,
+    );
+    expect(bodyBefore.inner).toBeGreaterThan(0);
+    // Two bodies stacked on one spot take one shadow each.
+    expect(shadowWidthAt(bridge.shadows, -inner, 0, 0)).toBeCloseTo(0, 6);
+    expect(shadowWidthAt(bridge.shadows, -inner, 0, 1)).toBeCloseTo(0, 6);
+  });
+
+  it("does not touch a shadow when no shadow buffer is handed in, or at no progress", () => {
+    const bridge = drawn();
+    const w = shadowWidthAt(bridge.shadows, inner, 0);
+    clearCrowdAround(bridge.pools, bridge.farPools, null, 0, 0, 1);
+    expect(shadowWidthAt(bridge.shadows, inner, 0)).toBe(w);
+    const fresh = drawn();
+    clearCrowdAround(fresh.pools, fresh.farPools, fresh.shadows, 0, 0, 0);
+    expect(shadowWidthAt(fresh.shadows, inner, 0)).toBe(w);
   });
 });
 

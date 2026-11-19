@@ -988,8 +988,14 @@ function assemble(
       // R-28.14: the run-end beat shrinks the crowd out of the eye's line to the fallen player.
       // A held frame redraws rows already shrunk, so it must not shrink them again.
       if (!held && beat.pushIn > 0) {
-        clearCrowdAround(bridge.pools, bridge.player.x, bridge.player.z, beat.pushIn);
-        clearCrowdAround(bridge.farPools, bridge.player.x, bridge.player.z, beat.pushIn);
+        clearCrowdAround(
+          bridge.pools,
+          bridge.farPools,
+          bridge.shadows,
+          bridge.player.x,
+          bridge.player.z,
+          beat.pushIn,
+        );
       }
       loot.update(bridge.pools, animDt, reducedMotion, bridge.itemPools);
       lootMeshes.sync();

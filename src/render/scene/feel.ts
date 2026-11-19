@@ -21,6 +21,7 @@ import {
   XP_MAGNET_LIFT_M,
 } from "./feel-rules";
 import { MATRIX_FLOATS, type InstancePool } from "./instance-pool";
+import { SHADOW_INSTANCES_MAX } from "./scene-config";
 import { ENTITY_LANES } from "./snapshot-bridge";
 import { VISUALS, visualIndexForMeshKind } from "./visuals";
 
@@ -87,17 +88,36 @@ export function crowdDensity(
   return (n - CAM_DENSITY_LOW) / (CAM_DENSITY_HIGH - CAM_DENSITY_LOW);
 }
 
+/** Shadow rows already shrunk in this call, so two stacked bodies take two shadows (allocated once). */
+const SHADOW_TAKEN = new Uint8Array(SHADOW_INSTANCES_MAX);
+
+/** Scale the two ground-plane axes of a blob shadow's matrix (`composeInstanceMatrix(…, 0, r, 1, r)`). */
+function scaleShadowRow(m: Float32Array, o: number, k: number): void {
+  m[o] = m[o]! * k;
+  m[o + 1] = m[o + 1]! * k;
+  m[o + 2] = m[o + 2]! * k;
+  m[o + 8] = m[o + 8]! * k;
+  m[o + 9] = m[o + 9]! * k;
+  m[o + 10] = m[o + 10]! * k;
+}
+
 /**
  * `R-28.14`: clear the crowd around the player for the run-end beat. Every crowd member (a non-boss
- * enemy, `R-4.10`) in `pools` within `RUN_END_CLEAR_OUTER_M` of `(px, pz)` is shrunk about its own
- * origin by `progress × (1 − t)`, where `t` runs from 0 at `RUN_END_CLEAR_INNER_M` to 1 at the
- * outer distance, so by the end of the beat nothing stands between the eye and the fallen player and
- * the ring's edge eases out. The rows are the bridge's, rebuilt every drawn frame, so nothing is
- * remembered and the next run's rows are whole; the caller must not apply it to a held frame, which
- * redraws rows already shrunk. Returns how many rows were shrunk. Allocates nothing.
+ * enemy, `R-4.10`) in `pools` and `farPools` within `RUN_END_CLEAR_OUTER_M` of `(px, pz)` is shrunk
+ * about its own origin by `k = 1 − progress × (1 − t)`, where `t` runs from 0 at
+ * `RUN_END_CLEAR_INNER_M` to 1 at the outer distance, so by the end of the beat nothing stands
+ * between the eye and the fallen player and the ring's edge eases out. The body's blob shadow
+ * (`R-28.1`, written by the bridge into `shadows` at the body's own ground position, with no link
+ * back to the row) is shrunk by the same `k` in the same step, so a cleared body leaves no shadow
+ * behind: the shadow whose centre is the body's `(x, z)` is the one taken, once. The rows are the
+ * bridge's, rebuilt every drawn frame, so nothing is remembered and the next run's rows are whole;
+ * the caller must not apply it to a held frame, which redraws rows already shrunk. Returns how many
+ * bodies were shrunk. Allocates nothing.
  */
 export function clearCrowdAround(
   pools: readonly (InstancePool | null)[],
+  farPools: readonly (InstancePool | null)[],
+  shadows: InstancePool | null,
   px: number,
   pz: number,
   progress: number,
@@ -105,30 +125,47 @@ export function clearCrowdAround(
   if (!(progress > 0)) return 0;
   const outer2 = RUN_END_CLEAR_OUTER_M * RUN_END_CLEAR_OUTER_M;
   const span = RUN_END_CLEAR_OUTER_M - RUN_END_CLEAR_INNER_M;
+  const share = progress < 1 ? progress : 1;
+  if (shadows !== null) SHADOW_TAKEN.fill(0, 0, Math.min(shadows.live, SHADOW_TAKEN.length));
   let shrunk = 0;
-  for (let lane = 0; lane < pools.length; lane += 1) {
-    if (IS_CROWD[lane] === 0) continue;
-    const pool = pools[lane];
-    if (pool === null || pool === undefined) continue;
-    const m = pool.matrices;
-    for (let slot = 0; slot < pool.live; slot += 1) {
-      const o = slot * MATRIX_FLOATS;
-      const dx = m[o + 12]! - px;
-      const dz = m[o + 14]! - pz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 >= outer2) continue;
-      const t = Math.min(1, Math.max(0, (Math.sqrt(d2) - RUN_END_CLEAR_INNER_M) / span));
-      const k = 1 - (progress < 1 ? progress : 1) * (1 - t);
-      m[o] = m[o]! * k;
-      m[o + 1] = m[o + 1]! * k;
-      m[o + 2] = m[o + 2]! * k;
-      m[o + 4] = m[o + 4]! * k;
-      m[o + 5] = m[o + 5]! * k;
-      m[o + 6] = m[o + 6]! * k;
-      m[o + 8] = m[o + 8]! * k;
-      m[o + 9] = m[o + 9]! * k;
-      m[o + 10] = m[o + 10]! * k;
-      shrunk += 1;
+  for (let set = 0; set < 2; set += 1) {
+    const lanes = set === 0 ? pools : farPools;
+    for (let lane = 0; lane < lanes.length; lane += 1) {
+      if (IS_CROWD[lane] === 0) continue;
+      const pool = lanes[lane];
+      if (pool === null || pool === undefined) continue;
+      const m = pool.matrices;
+      for (let slot = 0; slot < pool.live; slot += 1) {
+        const o = slot * MATRIX_FLOATS;
+        const bx = m[o + 12]!;
+        const bz = m[o + 14]!;
+        const dx = bx - px;
+        const dz = bz - pz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= outer2) continue;
+        const t = Math.min(1, Math.max(0, (Math.sqrt(d2) - RUN_END_CLEAR_INNER_M) / span));
+        const k = 1 - share * (1 - t);
+        m[o] = m[o]! * k;
+        m[o + 1] = m[o + 1]! * k;
+        m[o + 2] = m[o + 2]! * k;
+        m[o + 4] = m[o + 4]! * k;
+        m[o + 5] = m[o + 5]! * k;
+        m[o + 6] = m[o + 6]! * k;
+        m[o + 8] = m[o + 8]! * k;
+        m[o + 9] = m[o + 9]! * k;
+        m[o + 10] = m[o + 10]! * k;
+        shrunk += 1;
+        if (shadows === null) continue;
+        const sm = shadows.matrices;
+        const limit = Math.min(shadows.live, SHADOW_TAKEN.length);
+        for (let s = 0; s < limit; s += 1) {
+          const so = s * MATRIX_FLOATS;
+          if (SHADOW_TAKEN[s] === 1 || sm[so + 12] !== bx || sm[so + 14] !== bz) continue;
+          SHADOW_TAKEN[s] = 1;
+          scaleShadowRow(sm, so, k);
+          break;
+        }
+      }
     }
   }
   return shrunk;
