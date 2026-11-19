@@ -6,6 +6,7 @@
  */
 
 import { MESH_KIND, type RenderSnapshot } from "@/core/contracts";
+import type { HeadPoint } from "@/render/feedback";
 import {
   CAM_DENSITY_HIGH,
   CAM_DENSITY_LOW,
@@ -97,14 +98,6 @@ export function clearedHeadY(baseY: number, heightM: number, k: number): number 
   return baseY + heightM * k;
 }
 
-/** Where {@link headInSnapshot} writes a head: world position and the entity's slot index. */
-export interface HeadOut {
-  x: number;
-  y: number;
-  z: number;
-  index: number;
-}
-
 /**
  * A hit's anchor: the head of `handle` in `snap` (R-24.1, R-24.3), written to `out`; `false` when
  * the handle is in neither the entity rows nor the player. An entity's head follows its body down
@@ -114,7 +107,7 @@ export function headInSnapshot(
   snap: Readonly<RenderSnapshot>,
   handle: number,
   scaleOf: (handle: number) => number,
-  out: HeadOut,
+  out: HeadPoint,
 ): boolean {
   const handles = snap.entityHandles;
   const lanes = snap.entities;
@@ -137,6 +130,17 @@ export function headInSnapshot(
     return true;
   }
   return false;
+}
+
+/**
+ * The hit-anchor lookup the run renderer reads: {@link headInSnapshot} bound to `crowdClear`'s
+ * factors, so a head follows its body down (R-28.14). The closure is built once; a call allocates
+ * nothing.
+ */
+export function createHeadLookup(
+  crowdClear: CrowdClear,
+): (snap: Readonly<RenderSnapshot>, handle: number, out: HeadPoint) => boolean {
+  return (snap, handle, out) => headInSnapshot(snap, handle, crowdClear.scaleOf, out);
 }
 
 /** Entity slots the clearing table keys (a handle's index modulo this, checked against the handle). */

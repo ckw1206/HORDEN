@@ -4,7 +4,6 @@
  * enemies, on both maps. Each test fails if the matching code is removed.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { MAP_DEFS, requireRegion } from "@/content/maps";
 import { MESH_KIND } from "@/core/contracts";
 import { allocHandle } from "@/core/ecs";
@@ -19,6 +18,7 @@ import {
   clearedHeadY,
   headInSnapshot,
   createCrowdClear,
+  createHeadLookup,
   createCameraRig,
   createRunEndBeat,
   RUN_END_KIND,
@@ -188,10 +188,44 @@ describe("R-28.14 headInSnapshot", () => {
     expect(headInSnapshot(snap, 12345, scaleOf, out)).toBe(false);
   });
 
-  it("the run renderer anchors hits through it with the clearing table's factor", () => {
-    // The renderer needs WebGL, so its one call site is read as source.
-    const source = readFileSync("src/render/scene/create-run-renderer.ts", "utf8");
-    expect(source).toContain("headInSnapshot(snap, handle, crowdClear.scaleOf, out)");
+  it("createHeadLookup anchors a hit at the head the clearing has shrunk, and at full height once it is cleared away", () => {
+    const meshKind = MESH_KIND.ENEMY_BASIC;
+    const snap = makeSnapshot([{ index: 3, x: 0, y: 0.5, z: 0, meshKind }], {
+      tick: 1,
+      alpha: 0,
+      player: { index: 9, x: 40, y: 0.25, z: 40 },
+    });
+    const handle = snap.entityHandles[0]!;
+    const visual = VISUALS[visualIndexForMeshKind(meshKind)]!;
+    const fullM = visual.liftM + visual.heightM;
+
+    const pool = createInstancePool(1);
+    const slot = pool.acquire();
+    pool.ids[slot] = handle;
+    const o = slot * MATRIX_FLOATS;
+    const stand = (): void => {
+      pool.matrices.fill(0, o, o + MATRIX_FLOATS);
+      pool.matrices[o] = 1;
+      pool.matrices[o + 5] = 1;
+      pool.matrices[o + 10] = 1;
+      pool.matrices[o + 15] = 1;
+    };
+    stand();
+    const crowdClear = createCrowdClear();
+    const headIn = createHeadLookup(crowdClear);
+    const out = { x: 0, y: 0, z: 0, index: 0 };
+
+    expect(headIn(snap, handle, out)).toBe(true);
+    expect(out.y, "no clearing yet: whole size").toBeCloseTo(0.5 + fullM, 6);
+
+    clearCrowdAround(poolsWith(pool), NONE, null, crowdClear, 0, 0, 1);
+    expect(headIn(snap, handle, out)).toBe(true);
+    expect(out.y, "cleared to nothing: the head is at the base").toBeCloseTo(0.5, 6);
+
+    stand();
+    clearCrowdAround(poolsWith(pool), NONE, null, crowdClear, 0, 0, 0);
+    expect(headIn(snap, handle, out)).toBe(true);
+    expect(out.y, "clearing over: whole size again").toBeCloseTo(0.5 + fullM, 6);
   });
 });
 

@@ -100,7 +100,7 @@ import {
   RUN_END_KIND,
   bendXpOrbs,
   clearCrowdAround,
-  headInSnapshot,
+  createHeadLookup,
   createCrowdClear,
   createRateLimiter,
   createRunEndBeat,
@@ -575,8 +575,7 @@ function assemble(
   const hitHead: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
   const castTarget: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
   // A hit's anchor: the target's head in `snap`, following the run-end clearing (R-24.1, R-28.14).
-  const headIn = (snap: Readonly<RenderSnapshot>, handle: number, out: HeadPoint): boolean =>
-    headInSnapshot(snap, handle, crowdClear.scaleOf, out);
+  const headIn = createHeadLookup(crowdClear);
   const headOf = (handle: number, out: HeadPoint): boolean =>
     frameSnapshot !== null && headIn(frameSnapshot, handle, out);
 

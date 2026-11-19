@@ -68,6 +68,7 @@ export {
   clearedHeadY,
   headInSnapshot,
   createCrowdClear,
+  createHeadLookup,
   createRateLimiter,
   createRunEndBeat,
   crowdDensity,
