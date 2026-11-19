@@ -41,6 +41,7 @@ import {
   type CreateRunRenderer,
   type ImpactKind,
   type RewardKind,
+  type LookSettings,
   type RunRenderer,
 } from "@/render/scene";
 import { playerHandleOf } from "@/sim/player";
@@ -76,8 +77,8 @@ export interface RunDriverDeps {
    * copy is frozen at run start (`R-4.6`, `R-14.11`).
    */
   readonly reduceMotion: () => boolean;
-  /** Whether the `screenShake` setting is on, read live like `reduceMotion` (`R-28.4`); on when absent. */
-  readonly screenShake?: () => boolean;
+  /** The look-and-feel settings, read live like `reduceMotion` (`R-28.15`, `R-29.14`, `R-24.16`, `R-4.14`); the defaults when absent. */
+  readonly look?: () => LookSettings;
   /** A new u32 run seed, from the session RNG (R-1.2). */
   readonly newSeed: () => number;
   /**
@@ -287,7 +288,7 @@ export function createRunDriver(
     run.gate.step(drawDt);
     store.getState().setHold(run.gate.hold);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
-    run.renderer.setScreenShake?.(deps.screenShake?.() ?? true);
+    if (deps.look !== undefined) run.renderer.setLook?.(deps.look());
     // A clamped delta means the gap the springs would have eased across is gone; snap the
     // rig instead (`09` §5.2).
     if (drawDt < rawDeltaSeconds) run.renderer.resetView?.();
@@ -438,6 +439,7 @@ export function createRunDriver(
     run.frameToken = deps.requestFrame(run.onFrame);
     currentRunDevTap()?.runStarted({
       sim,
+      renderer,
       restart: restartRun,
       requestPointerLock: () => {
         void input.requestPointerLock().catch(() => undefined);

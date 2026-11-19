@@ -318,6 +318,14 @@ export interface SettingsDoc {
   sfxVolume: number;
   /** all sound off, `R-31.2`. */
   audioMuted: boolean;
+  /** float in `[0, 1]`; the shake multiplier, `R-28.15` (additive, no `saveVersion` bump). */
+  shakeIntensity: number;
+  /** the bloom pass, `R-29.14`. */
+  bloom: boolean;
+  /** damage numbers drawn, `R-24.16`. */
+  damageNumbers: boolean;
+  /** float in `[0.8, 1.25]`; the camera distance multiplier, `R-4.14`. */
+  cameraDistance: number;
 }
 
 /* ------------------------------------------------------------------ *

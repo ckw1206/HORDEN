@@ -77,6 +77,11 @@ export interface ShakeController {
   apply(pose: ShakePose): void;
   /** On or off for the whole effect: the `reduceMotion` setting, inverted (`R-14.11`). */
   setEnabled(enabled: boolean): void;
+  /**
+   * The `shakeIntensity` setting (`R-28.15`): every later impulse is multiplied by it, in `[0, 1]`
+   * (a value outside is clamped). Impulses already live keep their strength; zero stores nothing.
+   */
+  setScale(scale: number): void;
   /** Drop every live impulse (a new run, a phase change). */
   reset(): void;
 }
@@ -113,6 +118,7 @@ export function createShakeController(): ShakeController {
   let head = 0;
   let count = 0;
   let enabled = true;
+  let scale = 1;
 
   /** Every live impulse gives up its slot. */
   const clear = (): void => {
@@ -136,7 +142,8 @@ export function createShakeController(): ShakeController {
       return enabled ? count : 0;
     },
     addImpulse(amount: number): void {
-      if (!enabled || !(amount > 0)) return;
+      const scaled = amount * scale;
+      if (!enabled || !(scaled > 0)) return;
       if (count === SHAKE_IMPULSE_CAP) {
         // The ring is full, so the oldest impulse gives up its slot (`R-4.5`).
         head = head + 1 >= SHAKE_IMPULSE_CAP ? 0 : head + 1;
@@ -145,7 +152,7 @@ export function createShakeController(): ShakeController {
       }
       const last = head + count - 1;
       const s = last >= SHAKE_IMPULSE_CAP ? last - SHAKE_IMPULSE_CAP : last;
-      amounts[s] = amount;
+      amounts[s] = scaled;
       ages[s] = 0;
     },
     step(dtSeconds: number): void {
@@ -208,6 +215,9 @@ export function createShakeController(): ShakeController {
       enabled = next;
       // Off is off entirely: nothing is left live to shake with (`R-14.11`).
       if (!next) clear();
+    },
+    setScale(next: number): void {
+      scale = next >= 1 ? 1 : next > 0 ? next : 0;
     },
     reset(): void {
       clear();

@@ -41,5 +41,5 @@ export const SETTINGS_CSS = `
 .hz-v2 .hz-settings .hz-later-item{min-height:0;padding:0;font-size:12px}
 .hz-v2 .hz-settings .hz-later{margin-top:var(--hz-space-2)}
 .hz-v2 .hz-settings-credits{margin:var(--hz-space-2) 0 0;font-size:var(--hz-fs-13);color:var(--hz-ink-soft)}
-@media (max-width:720px){.hz-v2 .hz-settings-layout{grid-template-columns:1fr;grid-template-areas:"nav" "rows" "later"}.hz-v2 .hz-setting{flex-wrap:wrap}.hz-v2 .hz-settings-nav{flex-direction:row;flex-wrap:wrap}}
+@media (max-width:720px){.hz-v2 .hz-settings-layout{grid-template-columns:1fr;grid-template-areas:"nav" "rows" "later"}.hz-v2 .hz-setting{grid-template-columns:minmax(0,1fr)}.hz-v2 .hz-settings-nav{flex-direction:row;flex-wrap:wrap}}
 `;

@@ -5,7 +5,11 @@
  */
 
 import {
+  CAM_DISTANCE_SCALE_CHOICES,
   CAM_SENSITIVITY_RANGE,
+  clampCameraDistance,
+  clampShakeIntensity,
+  SHAKE_INTENSITY_CHOICES,
   type HubPort,
   type RunDifficulty,
   type SettingsModel,
@@ -24,15 +28,19 @@ export { CAM_SENSITIVITY_RANGE };
 /** `08` §11.1 — the UI scale choices, in display order. */
 export const UI_SCALE_CHOICES: readonly UiScale[] = [0.8, 1, 1.25, 1.5];
 
+/** `R-28.15`, `R-4.14` — the shake and camera-distance choices, in display order. */
+export { CAM_DISTANCE_SCALE_CHOICES, SHAKE_INTENSITY_CHOICES };
+
 /** `R-11.5` — the difficulty choices, in display order. */
 export const DIFFICULTY_CHOICES: readonly RunDifficulty[] = ["Easy", "Normal", "Hard"];
 
 /** The panel's sections, in display order (UI v2 §5.3). */
-export type SettingsSection = "controls" | "display" | "accessibility" | "audio";
+export type SettingsSection = "controls" | "display" | "look" | "accessibility" | "audio";
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   "controls",
   "display",
+  "look",
   "accessibility",
   "audio",
 ];
@@ -46,7 +54,6 @@ export interface LaterRow {
 /** The `08` §2.4 entries this panel shelves, in `08` §11.1 order then the UI v2 rows. */
 export const LATER_ROWS: readonly LaterRow[] = [
   { id: "graphics", key: "graphics" },
-  { id: "damage-numbers", key: "damageNumbers" },
   { id: "threat-markers", key: "threatMarkers" },
   { id: "low-health-warning", key: "lowHealthWarning" },
 ];
@@ -70,7 +77,14 @@ export interface SettingsActions {
   setCamSensitivity(value: number): void;
   setInvertY(value: boolean): void;
   setUiScale(value: UiScale): void;
-  setScreenShake(value: boolean): void;
+  /** `R-28.15`: one of `SHAKE_INTENSITY_CHOICES`. */
+  setShakeIntensity(value: number): void;
+  /** `R-29.14`. */
+  setBloom(value: boolean): void;
+  /** `R-24.16`. */
+  setDamageNumbers(value: boolean): void;
+  /** `R-4.14`: one of `CAM_DISTANCE_SCALE_CHOICES`. */
+  setCameraDistance(value: number): void;
   setReducedMotion(value: boolean): void;
   setDifficulty(value: RunDifficulty): void;
   setLocale(value: Locale): void;
@@ -103,7 +117,10 @@ export function createSettingsActions(store: SettingsStore, port: SettingsPort):
     setCamSensitivity: (value) => apply({ camSensitivity: clampSensitivity(value) }),
     setInvertY: (value) => apply({ invertY: value }),
     setUiScale: (value) => apply({ uiScale: value }),
-    setScreenShake: (value) => apply({ screenShake: value }),
+    setShakeIntensity: (value) => apply({ shakeIntensity: clampShakeIntensity(value) }),
+    setBloom: (value) => apply({ bloom: value }),
+    setDamageNumbers: (value) => apply({ damageNumbers: value }),
+    setCameraDistance: (value) => apply({ cameraDistance: clampCameraDistance(value) }),
     setReducedMotion: (value) => apply({ reducedMotion: value }),
     setDifficulty: (value) => apply({ difficulty: value }),
     setLocale: (value) => apply({ locale: value }),

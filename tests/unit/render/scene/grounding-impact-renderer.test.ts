@@ -192,7 +192,9 @@ describe("R-28.4 shake", () => {
     expect(shaken).toEqual(still);
   });
 
-  it("R-28.4: the player being hurt shakes, and the screenShake setting turns it off", () => {
+  const LOOK = { shakeIntensity: 1, bloom: true, damageNumbers: true, cameraDistance: 1 };
+
+  it("R-28.4, R-28.15: the player being hurt shakes, and shake intensity off turns it off", () => {
     const hurt = (r: RunRenderer): void => {
       r.flashHit!(handleOf(9999), { amount: 30, wasCrit: false, self: true, evaded: false });
     };
@@ -200,7 +202,7 @@ describe("R-28.4 shake", () => {
     const shaken = cameraAfter(hurt, false);
     expect(shaken).not.toEqual(still);
     const off = cameraAfter((r) => {
-      r.setScreenShake!(false);
+      r.setLook!({ ...LOOK, shakeIntensity: 0 });
       hurt(r);
     }, false);
     expect(off).toEqual(still);
@@ -271,5 +273,54 @@ describe("AGENTS §4: the layer allocates nothing per frame", () => {
     };
     expect(minAllocatedBytesPerCall(measured, 200)).toBeLessThan(2048);
     renderer.dispose();
+  });
+});
+
+describe("look-and-feel settings through setLook (R-28.15, R-4.14)", () => {
+  const LOOK = { shakeIntensity: 1, bloom: true, damageNumbers: true, cameraDistance: 1 };
+  const hurt = (r: RunRenderer): void => {
+    r.flashHit!(handleOf(9999), { amount: 30, wasCrit: false, self: true, evaded: false });
+  };
+  /** Distance the camera moved when the player was hurt, at shake intensity `shakeIntensity`. */
+  function shakeMetres(shakeIntensity: number): number {
+    const move = (cue: boolean): number[] => {
+      const renderer = mount();
+      renderer.setLook!({ ...LOOK, shakeIntensity });
+      const snap = (tick: number) => makeSnapshot([row(1, 3)], { tick, alpha: 0 });
+      for (let t = 1; t <= 3; t += 1) renderer.draw(snap(t), FRAME, null);
+      if (cue) hurt(renderer);
+      renderer.draw(snap(4), FRAME, null);
+      renderer.draw(snap(5), FRAME, null);
+      const p = seen.camera!.position;
+      renderer.dispose();
+      return [p.x, p.y, p.z];
+    };
+    const still = move(false);
+    const shaken = move(true);
+    return Math.hypot(shaken[0]! - still[0]!, shaken[1]! - still[1]!, shaken[2]! - still[2]!);
+  }
+
+  it("R-28.15: low shake moves the camera less than normal, and off not at all", () => {
+    const normal = shakeMetres(1);
+    const low = shakeMetres(0.5);
+    expect(normal).toBeGreaterThan(1e-4);
+    expect(low).toBeGreaterThan(0);
+    expect(low).toBeLessThan(normal);
+    expect(shakeMetres(0)).toBe(0);
+  });
+
+  it("R-4.14: the camera distance setting moves the eye to its multiple of the base distance", () => {
+    const eyeAt = (cameraDistance: number): number => {
+      const renderer = mount();
+      renderer.setLook!({ ...LOOK, cameraDistance });
+      const snap = (tick: number) => makeSnapshot([row(1, 3)], { tick, alpha: 0 });
+      for (let t = 1; t <= 6; t += 1) renderer.draw(snap(t), FRAME, null);
+      const d = renderer.stats!.eyeDistance;
+      renderer.dispose();
+      return d;
+    };
+    const base = eyeAt(1);
+    expect(eyeAt(0.8)).toBeCloseTo(base * 0.8, 3);
+    expect(eyeAt(1.25)).toBeCloseTo(base * 1.25, 3);
   });
 });

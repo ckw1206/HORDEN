@@ -246,6 +246,13 @@ At most `SHAKE_IMPULSE_CAP` impulses are live; the oldest is dropped when exceed
 | `CAM_THREAT_BIAS_SMOOTH_S` | 0.4 | s | R-4.11 |
 | `CAM_FRAME_BOUND` | 0.6 | normalised offset | R-4.13 |
 
+**R-4.14 — Camera distance setting.** The player setting `cameraDistance` is one of `CAM_DISTANCE_SCALE_CHOICES` (0.8 close, 1 normal, 1.25 far), default `CAM_DISTANCE_SCALE_DEFAULT`, saved with the other settings (`12` §5.2 A5) and applied at once. It scales the rig's base distance `CAM_DISTANCE_M` (R-4.1) and nothing else: the boss framing distance (R-4.6), the density pull-back (R-4.10), the run-end push-in (R-28.12) and the minimum distance (R-4.3) keep their own values, and the collision push-in (R-4.3) still wins. At the default the rig is exactly as R-4.1 states it. A value outside the choices is clamped into `[0.8, 1.25]`. Render only; the sim and its hash are untouched (R-4.7). R-4.13's frame bound is stated for the default.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `CAM_DISTANCE_SCALE_DEFAULT` | 1 | × `CAM_DISTANCE_M` | R-4.14 |
+| `CAM_DISTANCE_SCALE_CHOICES` | 0.8, 1, 1.25 | × `CAM_DISTANCE_M` | R-4.14 |
+
 ---
 
 ## 5. Offense model
@@ -1928,6 +1935,12 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `WISP_PULSE_HZ` | 9 | Hz | R-24.15 |
 | `WISP_HALO_SCALE` | 2.4 | × size | R-24.15 |
 
+**R-24.16 — Damage numbers setting.** The player setting `damageNumbers` (default `DAMAGE_NUMBERS_DEFAULT`, on) is saved with the other settings (`12` §5.2 A5) and applied at once. Off, the renderer draws no damage number, of any kind (R-24.1 to R-24.3, R-24.11); the sim's events, the HUD's bars and every other effect are unchanged, and turning it back on shows the numbers of the hits that follow. Render only.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `DAMAGE_NUMBERS_DEFAULT` | true | on / off | R-24.16 |
+
 ---
 
 ## 25. Skill visual effects
@@ -2148,7 +2161,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | Ultimate | `UltimateUsed` | `SHAKE_ULTIMATE` | none |
 | Boss defeated | `BossDefeated` | `SHAKE_BOSS_DEFEAT` | none |
 
-The player's own hits on enemies shake only when critical. Shake is off under `reduceMotion` (R-4.5) and under the `screenShake` setting.
+The player's own hits on enemies shake only when critical. Shake is off under `reduceMotion` (R-4.5) and scaled by the `shakeIntensity` setting (R-28.15).
 
 **R-28.5 — Hit recoil.** A hit starts a recoil timer of `RECOIL_S` on the row's entity, separate from the flash timer of `PRES_HIT_FLASH_S` (`09` §10.10). The recoil fraction `f` (1 at the hit, 0 at `RECOIL_S`) is eased by `f² × (3 − 2f)`; the eased value is the `hit` channel of R-27.3, and the model squashes by `PRES_HIT_PUNCH_FRAC × the eased value` (`Y × (1 − p)`, `XZ × (1 + p/2)`). The flash colour stays on its own, shorter timer.
 
@@ -2244,6 +2257,13 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 | `THREAT_ARROW_PUBLISH_S` | 0.066 | s | R-28.13 |
 | `HUD_NARROW_PX` | 670 | px | R-28.13 |
 
+**R-28.15 — Shake intensity setting.** The player setting `shakeIntensity` is one of `SHAKE_INTENSITY_CHOICES` (0 off, 0.5 low, 1 normal), default `SHAKE_INTENSITY_DEFAULT`, saved with the other settings (`12` §5.2 A5) and applied at once. Every shake request (R-4.5, R-28.4, R-28.9, R-28.11) is multiplied by it before it enters the ring, so the budget (`SHAKE_IMPULSE_CAP`, `SHAKE_MAX_AMPLITUDE_M`, `SHAKE_MAX_YAW_RAD`) is unchanged and no setting raises a cap; at 0 nothing is stored and the camera offset is exactly zero. Reduced motion (R-14.11) turns shake off whatever this says. It replaces the old on/off `screenShake` setting, whose one persisted bit was `reduceMotion` (`08` §11.1); a saved `reduceMotion` now means reduced motion only. A value outside `[0, 1]` is clamped. Render only.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `SHAKE_INTENSITY_DEFAULT` | 1 | × impulse | R-28.15 |
+| `SHAKE_INTENSITY_CHOICES` | 0, 0.5, 1 | × impulse | R-28.15 |
+
 ## 29. Output pipeline and lighting grade
 
 **Status: built.** Presentation only (`09` §10.9, §10.9b): nothing here reads sim state, draws from a sim stream or changes the hash. The picture is tone mapped in every run; the post chain adds glow and a vignette on the High plan (`13` §9.2). `D-533` records the choices and sources.
@@ -2302,6 +2322,8 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 | `AMBIENT_LUMA_FLOOR` | 0.4 | linear luminance | R-29.11 |
 
 **R-29.13 — Finite output.** Every value a shader writes into the HDR target is finite. GLSL leaves `pow(x, y)` undefined for `x < 0` and a GPU returns NaN, so every `pow()` base in the skill-effect shader is clamped at 0 where it is computed; a value that can leave its range only by a rounding hair (`sin(PI × 1)` with a float `PI` past π) or by a multisampled pixel shaded outside its primitive (`vUv` outside [0, 1]) is clamped the same way. One NaN pixel blurred by the bloom (R-29.2) covers the frame. As a backstop the bloom's bright pass reads a NaN or infinite texel as black, so a shader that breaks this rule costs its own pixels, never the frame. With post off a NaN stays on its own pixels. Every `normalize()` and `atan()` in that shader is guarded against a zero vector in the same way. The bright-pass test reads a texel's exponent bits, not `isnan`/`isinf`, which GLSL ES 3.00 lets fold to false. Held by `tests/unit/render/effects/material-finite.test.ts` and the bright-pass case of `tests/unit/render/scene/post.test.ts`. The browser spec `@black-flicker` is GPU-only evidence, not a guard: SwiftShader passes it with or without the clamps.
+
+**R-29.14 — Bloom setting.** The player setting `bloom` (default `BLOOM_SETTING_DEFAULT`: on) is saved with the other settings (`12` §5.2 A5) and applied at once. Off, the bloom pass (R-29.2) is skipped: the vignette, tone mapping and everything else of R-29.1 are unchanged, so the frame differs only by the glow. It does nothing with post off (R-29.7), where there is no bloom; the control says so. Render only.
 
 ## 30. Attack telegraphs and status looks
 

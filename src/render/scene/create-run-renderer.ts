@@ -38,7 +38,11 @@ import {
   type BufferGeometry,
   type Material,
 } from "three";
-import type { RenderSnapshot } from "@/core/contracts";
+import {
+  DAMAGE_NUMBERS_DEFAULT,
+  SHAKE_INTENSITY_DEFAULT,
+  type RenderSnapshot,
+} from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import {
   colourTokenOfElement,
@@ -149,7 +153,7 @@ import type {
 } from "./run-renderer";
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
-import { IMPACT_KIND, REWARD_KIND } from "./run-renderer";
+import { IMPACT_KIND, REWARD_KIND, type LookSettings } from "./run-renderer";
 import { createBossActors } from "./boss-actors";
 import { createCharacterActors } from "./character-actors";
 import { createLootItemMeshes } from "./loot-item-meshes";
@@ -415,6 +419,8 @@ function assemble(
     fovDeg: CAMERA_CONFIG.fovDeg,
     timeScale: 1,
     eyeDistance: CAMERA_CONFIG.distanceM,
+    numbersLive: 0,
+    numbersDrawn: 0,
   };
   // Reward, dash and run-end presentation (R-24.13, R-24.14, R-28.10, R-28.12): the limiters run on
   // the render clock below, and the dash detector keeps the last drawn player position.
@@ -432,7 +438,8 @@ function assemble(
   const clock = new Float64Array(1);
   const critTargets = new Float64Array(16).fill(-1);
   let critNext = 0;
-  let screenShakeOn = true;
+  let shakeIntensity = SHAKE_INTENSITY_DEFAULT;
+  let damageNumbersOn = DAMAGE_NUMBERS_DEFAULT;
   let drawnLane = -1;
   const geometries: BufferGeometry[] = [sky.geometry];
   const materials: Material[] = [outlineMaterial, sky.material];
@@ -593,6 +600,7 @@ function assemble(
   const postStats: PostStats = {
     active: post !== null,
     msaaSamples: post === null ? 0 : POST_MSAA_SAMPLES,
+    bloomOn: post !== null,
     gpuMs: -1,
     gpuFrames: 0,
   };
@@ -603,7 +611,8 @@ function assemble(
   const bossPoint: PlanarPoint = { x: 0, z: 0 };
   let reducedMotion = false;
   const applyMotionSettings = (): void => {
-    shake.setEnabled(!reducedMotion && screenShakeOn);
+    shake.setEnabled(!reducedMotion && shakeIntensity > 0);
+    shake.setScale(shakeIntensity);
     hitPause.setEnabled(!reducedMotion);
     rig.setMotion(!reducedMotion);
   };
@@ -690,10 +699,17 @@ function assemble(
       applyMotionSettings();
     },
 
-    setScreenShake(on: boolean): void {
-      if (on === screenShakeOn) return;
-      screenShakeOn = on;
-      applyMotionSettings();
+    setLook(look: LookSettings): void {
+      if (look.shakeIntensity !== shakeIntensity) {
+        shakeIntensity = look.shakeIntensity;
+        applyMotionSettings();
+      }
+      if (post !== null) {
+        post.bloom.enabled = look.bloom;
+        postStats.bloomOn = look.bloom;
+      }
+      damageNumbersOn = look.damageNumbers;
+      rig.setDistanceScale(look.cameraDistance);
     },
 
     stats,
@@ -982,7 +998,10 @@ function assemble(
       frameSnapshot = snapshot;
       numbers.flush(headOf, snapshot.tick);
       frameSnapshot = null;
-      numberMesh.update(numbers, reducedMotion);
+      if (damageNumbersOn) numberMesh.update(numbers, reducedMotion);
+      else numberMesh.mesh.visible = false;
+      stats.numbersLive = numbers.live;
+      stats.numbersDrawn = numberMesh.mesh.visible ? numbers.live : 0;
       effects.update(animDt);
       marks.update(animDt);
       wisps.update(animDt);

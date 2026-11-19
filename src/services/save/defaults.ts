@@ -23,7 +23,15 @@
  * events (T1/T5, §8.1) may store one.
  */
 
-import { AUDIO_DEFAULT_MASTER, AUDIO_DEFAULT_MUSIC, AUDIO_DEFAULT_SFX } from "@/core/contracts";
+import {
+  AUDIO_DEFAULT_MASTER,
+  AUDIO_DEFAULT_MUSIC,
+  AUDIO_DEFAULT_SFX,
+  BLOOM_SETTING_DEFAULT,
+  CAM_DISTANCE_SCALE_DEFAULT,
+  DAMAGE_NUMBERS_DEFAULT,
+  SHAKE_INTENSITY_DEFAULT,
+} from "@/core/contracts";
 import type { CharacterDoc, InventoryDoc, ProfileDoc, SettingsDoc, SkillTreesDoc } from "./types";
 // The starter creature's ONE spelling in this codebase (R-15.7 / 05 §10.6;
 // "the starter grant", `12-save.md`, table). `unlocks.ts` imports
@@ -122,6 +130,10 @@ export function defaultSettings(): SettingsDoc {
     musicVolume: AUDIO_DEFAULT_MUSIC,
     sfxVolume: AUDIO_DEFAULT_SFX,
     audioMuted: false,
+    shakeIntensity: SHAKE_INTENSITY_DEFAULT,
+    bloom: BLOOM_SETTING_DEFAULT,
+    damageNumbers: DAMAGE_NUMBERS_DEFAULT,
+    cameraDistance: CAM_DISTANCE_SCALE_DEFAULT,
   };
 }
 

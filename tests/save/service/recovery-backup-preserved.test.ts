@@ -114,6 +114,10 @@ const GOOD_SETTINGS = {
   musicVolume: 0.6,
   sfxVolume: 0.8,
   audioMuted: false,
+  shakeIntensity: 1,
+  bloom: true,
+  damageNumbers: true,
+  cameraDistance: 1,
 };
 const GOOD_CHARACTER = { bestRunScore: 10, bestSurvivalTimeS: 20, runsCompleted: 3, tier: 1 };
 

@@ -264,7 +264,10 @@ describe("hub port: the profile read model, the settings model and the run setup
       camSensitivity: true,
       invertY: true,
       uiScale: true,
-      screenShake: true,
+      shakeIntensity: true,
+      bloom: true,
+      damageNumbers: true,
+      cameraDistance: true,
       reducedMotion: true,
       difficulty: true,
       locale: true,
@@ -294,7 +297,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       resetSkillTree: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      8, 12, 5, 10,
+      8, 15, 5, 10,
     ]);
   });
 

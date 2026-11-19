@@ -566,6 +566,10 @@ const BASE_SETTINGS: SettingsDoc = {
   musicVolume: 0.6,
   sfxVolume: 0.8,
   audioMuted: false,
+  shakeIntensity: 1, // R-28.15
+  bloom: true, // R-29.14
+  damageNumbers: true, // R-24.16
+  cameraDistance: 1, // R-4.14
 };
 
 const BASE_CHARACTER: CharacterDoc = {

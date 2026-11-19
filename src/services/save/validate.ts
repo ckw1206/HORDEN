@@ -1262,6 +1262,10 @@ export const SETTINGS_DECLARED = [
   "musicVolume",
   "sfxVolume",
   "audioMuted",
+  "shakeIntensity",
+  "bloom",
+  "damageNumbers",
+  "cameraDistance",
 ] as const;
 
 const LOCALE_VALUES: readonly UiLocale[] = ["en-US", "zh-Hant-TW"];
@@ -1270,6 +1274,9 @@ const LOCALE_VALUES: readonly UiLocale[] = ["en-US", "zh-Hant-TW"];
 const UI_SETTINGS_RULE = "12-save.md §5.2 (UI v2 settings); 12-save.md §7.4";
 
 /** The rule a repaired audio setting names. */
+const LOOK_SETTINGS_RULE =
+  "12-save.md §5.2 (look-and-feel settings, R-28.15, R-29.14, R-24.16, R-4.14); 12-save.md §7.4";
+
 const AUDIO_SETTINGS_RULE = "12-save.md §5.2 (audio settings, R-31.2); 12-save.md §7.4";
 
 /**
@@ -1416,6 +1423,50 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
         to: defaults.audioMuted,
       });
     }
+    const shakeIntensity = repairNumericField(
+      "settings",
+      raw,
+      "shakeIntensity",
+      { int: false, min: 0, max: 1, default: defaults.shakeIntensity, rule: LOOK_SETTINGS_RULE },
+      repairs,
+    );
+    const cameraDistance = repairNumericField(
+      "settings",
+      raw,
+      "cameraDistance",
+      {
+        int: false,
+        min: 0.8,
+        max: 1.25,
+        default: defaults.cameraDistance,
+        rule: LOOK_SETTINGS_RULE,
+      },
+      repairs,
+    );
+    const flag = (key: "bloom" | "damageNumbers"): boolean => {
+      if (!hasOwn(raw, key)) {
+        repairs.push({
+          path: `settings.${key}`,
+          action: "missing-field-default",
+          rule: LOOK_SETTINGS_RULE,
+          from: undefined,
+          to: defaults[key],
+        });
+        return defaults[key];
+      }
+      const value = raw[key];
+      if (typeof value === "boolean") return value;
+      repairs.push({
+        path: `settings.${key}`,
+        action: "out-of-grammar-defaulted",
+        rule: LOOK_SETTINGS_RULE,
+        from: value,
+        to: defaults[key],
+      });
+      return defaults[key];
+    };
+    const bloom = flag("bloom");
+    const damageNumbers = flag("damageNumbers");
     const entries: [string, unknown][] = [
       ["camSensitivity", camSensitivity],
       ["difficulty", difficulty],
@@ -1426,6 +1477,10 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       ["musicVolume", musicVolume],
       ["sfxVolume", sfxVolume],
       ["audioMuted", audioMuted],
+      ["shakeIntensity", shakeIntensity],
+      ["bloom", bloom],
+      ["damageNumbers", damageNumbers],
+      ["cameraDistance", cameraDistance],
     ];
     collectUnknownKeys(raw, SETTINGS_DECLARED, entries);
     return Object.fromEntries(entries) as unknown as SettingsDoc;

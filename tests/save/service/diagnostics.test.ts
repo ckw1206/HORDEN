@@ -129,6 +129,10 @@ describe("§7.5 / §7.4 — an applied F3 repair names its field paths — BOTH 
         musicVolume: 0.6,
         sfxVolume: 0.8,
         audioMuted: false,
+        shakeIntensity: 1,
+        bloom: true,
+        damageNumbers: true,
+        cameraDistance: 1,
       }),
     );
     const { entries, service } = capturing();
@@ -272,6 +276,10 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
           musicVolume: 0.6,
           sfxVolume: 0.8,
           audioMuted: false,
+          shakeIntensity: 1,
+          bloom: true,
+          damageNumbers: true,
+          cameraDistance: 1,
         },
         {
           saveVersion: "9.9",
@@ -299,6 +307,10 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
           musicVolume: 0.6,
           sfxVolume: 0.8,
           audioMuted: false,
+          shakeIntensity: 1,
+          bloom: true,
+          damageNumbers: true,
+          cameraDistance: 1,
         },
         {
           saveVersion: "0.9",
@@ -326,6 +338,10 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
         musicVolume: 0.6,
         sfxVolume: 0.8,
         audioMuted: false,
+        shakeIntensity: 1,
+        bloom: true,
+        damageNumbers: true,
+        cameraDistance: 1,
       }),
     );
     const { entries, service } = capturing();
@@ -367,6 +383,10 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
         musicVolume: 0.6,
         sfxVolume: 0.8,
         audioMuted: false,
+        shakeIntensity: 1,
+        bloom: true,
+        damageNumbers: true,
+        cameraDistance: 1,
       }),
     );
     const clean = capturing();

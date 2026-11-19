@@ -25,6 +25,7 @@
  * shake can never fight the push-in floor or the framing lerp (`09` §5.6).
  */
 
+import { clampCameraDistance } from "@/core/contracts";
 import {
   CAM_DENSITY_PULLBACK_M,
   CAM_DENSITY_SMOOTH_S,
@@ -93,6 +94,8 @@ export interface CameraRig {
    * `BOSS_INTRO_FRAME_S` and back out when `active` is false.
    */
   setBossFocus(active: boolean, bossX: number, bossZ: number): void;
+  /** The `cameraDistance` setting (`R-4.14`): the multiplier of the base distance, clamped to `[0.8, 1.25]`. */
+  setDistanceScale(scale: number): void;
   /** Whether the feel effects run; `false` is reduced motion and eases each of them to nothing (`R-4.12`). */
   setMotion(on: boolean): void;
   /** Open the field of view by `deg` (`R-4.9`); the largest kick in flight wins, capped at `CAM_FOV_KICK_MAX_DEG`. */
@@ -264,6 +267,7 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
   let lookX = 0;
   let lookZ = 0;
   let motionOn = true;
+  let distanceScale = 1;
   let kickGoal = 0;
   let kickNow = 0;
   let kickHold = 0;
@@ -297,6 +301,10 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
       bossActive = active;
       bossX = x;
       bossZ = z;
+    },
+
+    setDistanceScale(scale: number): void {
+      distanceScale = clampCameraDistance(scale);
     },
 
     setMotion(on: boolean): void {
@@ -436,8 +444,8 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
         : densityNow;
       const wanted = Math.max(
         CAMERA_CONFIG.minDistanceM,
-        CAMERA_CONFIG.distanceM +
-          (CAMERA_CONFIG.bossFrameDistanceM - CAMERA_CONFIG.distanceM) * ease +
+        CAMERA_CONFIG.distanceM * distanceScale +
+          (CAMERA_CONFIG.bossFrameDistanceM - CAMERA_CONFIG.distanceM * distanceScale) * ease +
           CAM_DENSITY_PULLBACK_M * density -
           RUN_END_PUSH_IN_M * endProgress,
       );

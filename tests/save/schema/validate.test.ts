@@ -526,6 +526,10 @@ describe("D6 settings (§5.2)", () => {
       ["settings.musicVolume", "missing-field-default"],
       ["settings.sfxVolume", "missing-field-default"],
       ["settings.audioMuted", "missing-field-default"],
+      ["settings.shakeIntensity", "missing-field-default"],
+      ["settings.cameraDistance", "missing-field-default"],
+      ["settings.bloom", "missing-field-default"],
+      ["settings.damageNumbers", "missing-field-default"],
     ]);
     expect(value).toEqual(defaultSettings());
   });
@@ -541,6 +545,10 @@ describe("D6 settings (§5.2)", () => {
       ["settings.musicVolume", "missing-field-default"],
       ["settings.sfxVolume", "missing-field-default"],
       ["settings.audioMuted", "missing-field-default"],
+      ["settings.shakeIntensity", "missing-field-default"],
+      ["settings.cameraDistance", "missing-field-default"],
+      ["settings.bloom", "missing-field-default"],
+      ["settings.damageNumbers", "missing-field-default"],
     ]);
     expect(value).toEqual({
       camSensitivity: 2,
@@ -552,6 +560,10 @@ describe("D6 settings (§5.2)", () => {
       musicVolume: 0.6,
       sfxVolume: 0.8,
       audioMuted: false,
+      shakeIntensity: 1,
+      bloom: true,
+      damageNumbers: true,
+      cameraDistance: 1,
     });
   });
 
@@ -773,5 +785,42 @@ describe("repair locality", () => {
     expect(path(value, "currency", "essenceBalance")).toBe(742);
     expect(path(value, "metaUpgrades", "levels", "vitality")).toBe(3);
     expect(path(value, "statistics", "totalEssenceEarned")).toBe(3140);
+  });
+});
+
+describe("D6 settings: the look-and-feel fields (R-28.15, R-29.14, R-24.16, R-4.14)", () => {
+  it("a legal record carries them through unchanged, with no repair", () => {
+    const doc = {
+      ...defaultSettings(),
+      shakeIntensity: 0.5,
+      bloom: false,
+      damageNumbers: false,
+      cameraDistance: 1.25,
+    };
+    expect(expectOk(validateSettingsDoc(doc))).toEqual(doc);
+  });
+
+  it("out-of-range numbers are clamped and non-boolean flags defaulted, each naming its path", () => {
+    const { value, repairs } = expectRepaired(
+      validateSettingsDoc({
+        ...defaultSettings(),
+        shakeIntensity: 9,
+        cameraDistance: 0.1,
+        bloom: "yes",
+        damageNumbers: 0,
+      }),
+    );
+    expect(repairs).toEqual([
+      ["settings.shakeIntensity", "out-of-range-clamped"],
+      ["settings.cameraDistance", "out-of-range-clamped"],
+      ["settings.bloom", "out-of-grammar-defaulted"],
+      ["settings.damageNumbers", "out-of-grammar-defaulted"],
+    ]);
+    expect(value).toMatchObject({
+      shakeIntensity: 1,
+      cameraDistance: 0.8,
+      bloom: true,
+      damageNumbers: true,
+    });
   });
 });

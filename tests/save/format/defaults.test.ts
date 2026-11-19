@@ -139,6 +139,10 @@ const EXPECTED_SETTINGS: SettingsDoc = deepFreeze({
   musicVolume: 0.6, // R-31.3
   sfxVolume: 0.8, // R-31.3
   audioMuted: false, // R-31.2
+  shakeIntensity: 1, // R-28.15
+  bloom: true, // R-29.14
+  damageNumbers: true, // R-24.16
+  cameraDistance: 1, // R-4.14
 });
 
 describe("defaultSettings() — §5.3 verbatim", () => {
@@ -146,7 +150,10 @@ describe("defaultSettings() — §5.3 verbatim", () => {
     expect(defaultSettings()).toEqual(EXPECTED_SETTINGS);
     expect(Object.keys(defaultSettings()).sort()).toEqual([
       "audioMuted",
+      "bloom",
       "camSensitivity",
+      "cameraDistance",
+      "damageNumbers",
       "difficulty",
       "highContrastHud",
       "locale",
@@ -154,6 +161,7 @@ describe("defaultSettings() — §5.3 verbatim", () => {
       "musicVolume",
       "reduceMotion",
       "sfxVolume",
+      "shakeIntensity",
     ]);
   });
 });

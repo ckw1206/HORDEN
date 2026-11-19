@@ -85,6 +85,53 @@ function primedWith(amount: number): ShakeController {
   return shake;
 }
 
+describe("shake intensity — R-28.15", () => {
+  it("scales every later impulse; the budget's cap still clamps the offset", () => {
+    const half = createShakeController();
+    half.setScale(0.5);
+    half.addImpulse(2);
+    expect(half.trauma).toBeCloseTo(1, 9);
+    const full = createShakeController();
+    full.addImpulse(2);
+    expect(full.trauma).toBeCloseTo(2, 9);
+    // The cap: a huge impulse at full scale never moves the eye past SHAKE_MAX_AMPLITUDE_M.
+    const big = createShakeController();
+    big.addImpulse(1e6);
+    expect(peakOffsetOf(big, 30).metres).toBeLessThanOrEqual(SHAKE_MAX_AMPLITUDE_M + 1e-9);
+  });
+
+  it("a half-strength impulse moves the eye less than a full one (below the cap)", () => {
+    const half = createShakeController();
+    half.setScale(0.5);
+    half.addImpulse(0.2);
+    const full = primedWith(0.2);
+    expect(peakOffsetOf(half, 20).metres).toBeLessThan(peakOffsetOf(full, 20).metres);
+  });
+
+  it("scale 0 stores no impulse and writes exactly nothing to the pose", () => {
+    const off = createShakeController();
+    off.setScale(0);
+    off.addImpulse(5);
+    expect(off.liveImpulses).toBe(0);
+    const before = pose();
+    const after = pose();
+    off.step(FRAME_S);
+    off.apply(after);
+    expect(after).toEqual(before);
+  });
+
+  it("a scale outside [0, 1] is clamped", () => {
+    const shake = createShakeController();
+    shake.setScale(7);
+    shake.addImpulse(1);
+    expect(shake.trauma).toBeCloseTo(1, 9);
+    shake.reset();
+    shake.setScale(-3);
+    shake.addImpulse(1);
+    expect(shake.liveImpulses).toBe(0);
+  });
+});
+
 describe("shake trauma — the R-4.5 budget (09 §5.6)", () => {
   it("sums impulses: two impulses in one frame add to the buffer", () => {
     const shake = createShakeController();

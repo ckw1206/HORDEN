@@ -9,7 +9,7 @@
  * The camera is the renderer's own; the sim never publishes one (`02` §9.1, R-4.7).
  */
 
-import type { RenderSnapshot } from "@/core/contracts";
+import type { RenderSnapshot, SettingsModel } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import type { StatusKind } from "@/core/content-enums";
 
@@ -136,6 +136,9 @@ export interface ImpactStats {
   timeScale: number;
   /** The pivot-to-eye distance as last drawn, metres (`R-4.3`, `R-28.12`). */
   eyeDistance: number;
+  /** Damage numbers live in the pool, and the ones the last frame drew (`R-24.16`: none when off). */
+  numbersLive: number;
+  numbersDrawn: number;
 }
 
 /** The output pipeline's state (`R-29.1`, `R-29.7`), for tests, the capture tools and the perf notes. */
@@ -144,6 +147,8 @@ export interface PostStats {
   readonly active: boolean;
   /** Samples of the HDR target (0 with post off). */
   readonly msaaSamples: number;
+  /** The bloom pass runs (`R-29.14`): post is active and the `bloom` setting is on. */
+  bloomOn: boolean;
   /** GPU milliseconds of the last timed frame; `-1` when no timer is running (`?gputime=1` on a GPU with the query extension). */
   gpuMs: number;
   /** Timed frames collected. */
@@ -204,10 +209,11 @@ export interface RunRenderer {
   /** The grounding and impact counters, for tests and the debug overlay. */
   readonly stats?: Readonly<ImpactStats>;
   /**
-   * Tell the renderer whether the `screenShake` setting is on (`R-28.4`); on until set. Shake is
-   * also off under reduced motion.
+   * Hand the renderer the player's look-and-feel settings (`R-28.15`, `R-29.14`, `R-24.16`,
+   * `R-4.14`), read live each frame; the defaults hold until set. Shake is also off under
+   * reduced motion.
    */
-  setScreenShake?(on: boolean): void;
+  setLook?(look: LookSettings): void;
   /** Spawn the Essence wisp of an award at its world position (R-24.6). */
   essenceBanked?(info: EssenceWispInfo): void;
   /**
@@ -243,3 +249,9 @@ export interface RunRenderer {
  * renderer that cannot render is a boot failure, not a state to paper over.
  */
 export type CreateRunRenderer = (host: HTMLElement) => RunRenderer;
+
+/** The look-and-feel part of the settings the renderer reads. */
+export type LookSettings = Pick<
+  SettingsModel,
+  "shakeIntensity" | "bloom" | "damageNumbers" | "cameraDistance"
+>;

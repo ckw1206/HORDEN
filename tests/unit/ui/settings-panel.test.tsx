@@ -27,7 +27,10 @@ const BASE: SettingsModel = {
   camSensitivity: 1,
   invertY: false,
   uiScale: 1,
-  screenShake: true,
+  shakeIntensity: 1,
+  bloom: true,
+  damageNumbers: true,
+  cameraDistance: 1,
   reducedMotion: false,
   difficulty: "Normal",
   locale: "en-US",
@@ -94,10 +97,9 @@ describe("Later shelf (08 §2.4, UI v2 C16)", () => {
   const { els, view } = setup();
   const html = plain(renderToString(view));
 
-  it("holds the four settings entries 08 §2.4 still shelves, with their exact labels", () => {
+  it("holds the three settings entries 08 §2.4 still shelves, with their exact labels", () => {
     expect(LATER_ROWS.map((r) => SETTINGS_CATALOG["en-US"][r.key])).toEqual([
       "Graphics quality — not in this phase",
-      "Damage numbers — not in this phase",
       "Threat markers — not in this phase",
       "Low-health warning — not in this phase",
     ]);
@@ -140,7 +142,8 @@ describe("sections (UI v2 §5.3)", () => {
 
   it.each([
     ["controls", ["cam-sensitivity", "invert-y", "difficulty"]],
-    ["display", ["language", "ui-scale", "screen-shake"]],
+    ["display", ["language", "ui-scale"]],
+    ["look", ["shake-intensity", "bloom", "camera-distance", "damage-numbers"]],
     ["accessibility", ["reduced-motion", "high-contrast-hud"]],
   ] as const)("%s shows exactly its rows", (section, rows) => {
     const { els } = setup({}, false, section);
@@ -157,7 +160,7 @@ describe("sections (UI v2 §5.3)", () => {
   });
 
   it("the panel carries the icon credit the CC BY 3.0 and MIT licences ask for (UI v3 §4.2)", () => {
-    const sections: SettingsSection[] = ["controls", "display", "accessibility"];
+    const sections: SettingsSection[] = ["controls", "display", "look", "accessibility"];
     const credited = sections
       .map((s) => plain(renderToString(setup({}, false, s).view)))
       .filter((html) => html.includes('data-testid="settings-credits"'));
@@ -171,7 +174,8 @@ describe("sections (UI v2 §5.3)", () => {
 describe("C9 toggles always read ON or OFF, and write the store then the port", () => {
   it.each([
     ["controls", "setting-invert-y-control", "invertY", false],
-    ["display", "setting-screen-shake-control", "screenShake", true],
+    ["look", "setting-bloom-control", "bloom", true],
+    ["look", "setting-damage-numbers-control", "damageNumbers", true],
     ["accessibility", "setting-reduced-motion-control", "reducedMotion", false],
     ["accessibility", "setting-high-contrast-hud-control", "highContrastHud", false],
     ["audio", "setting-audio-muted-control", "audioMuted", false],
@@ -238,7 +242,7 @@ describe("two-column panel, caption and SESSION ONLY tags (08 Deferred 12, 12 §
     expect(tag("controls", "setting-invert-y-session")?.props["children"]).toBe("Session only");
     expect(tag("display", "setting-ui-scale-session")?.props["children"]).toBe("Session only");
     expect(tag("display", "setting-language-session")).toBeUndefined();
-    expect(tag("display", "setting-screen-shake-session")).toBeUndefined();
+    expect(tag("look", "setting-shake-intensity-session")).toBeUndefined();
     expect(tag("controls", "setting-cam-sensitivity-session")).toBeUndefined();
     expect(tag("controls", "setting-difficulty-session")).toBeUndefined();
     expect(tag("accessibility", "setting-high-contrast-hud-session")).toBeUndefined();
@@ -407,6 +411,7 @@ describe("keyboard focus order (08 §10, §12)", () => {
     expect(tabbable(els).map((el) => el.props["data-testid"])).toEqual([
       "settings-section-controls",
       "settings-section-display",
+      "settings-section-look",
       "settings-section-accessibility",
       "settings-section-audio",
       "setting-cam-sensitivity-control",
@@ -457,5 +462,46 @@ describe("Controls key names in a locale (UI v2 F9)", () => {
     expect(en["jump"]).toBe("Space");
     expect(en["pause"]).toBe("Esc (or P)");
     expect(missingKeys(CONTROLS_CATALOG, "zh-Hant-TW")).toEqual([]);
+  });
+});
+
+describe("Look and feel section (R-28.15, R-29.14, R-24.16, R-4.14)", () => {
+  it("the shake row offers off, low and normal, marks the current one, and writes the store then the port", () => {
+    const { store, port, els } = setup({ shakeIntensity: 1 }, false, "look");
+    expect(byId(els, "setting-shake-intensity-1").props["aria-checked"]).toBe(true);
+    expect(byId(els, "setting-shake-intensity-0").props["children"]).toBe("Off");
+    click(byId(els, "setting-shake-intensity-0.5"));
+    expect(store.getState().settings.shakeIntensity).toBe(0.5);
+    expect(port.writeSettings).toHaveBeenLastCalledWith({ shakeIntensity: 0.5 });
+    click(byId(els, "setting-shake-intensity-0"));
+    expect(port.writeSettings).toHaveBeenLastCalledWith({ shakeIntensity: 0 });
+  });
+
+  it("the camera row offers close, normal and far and writes the multiplier", () => {
+    const { store, port, els } = setup({}, false, "look");
+    expect(byId(els, "setting-camera-distance-1").props["aria-checked"]).toBe(true);
+    click(byId(els, "setting-camera-distance-1.25"));
+    expect(store.getState().settings.cameraDistance).toBe(1.25);
+    expect(port.writeSettings).toHaveBeenLastCalledWith({ cameraDistance: 1.25 });
+    click(byId(els, "setting-camera-distance-0.8"));
+    expect(port.writeSettings).toHaveBeenLastCalledWith({ cameraDistance: 0.8 });
+  });
+
+  it("bloom and damage numbers are live toggles, not shelved: no disabled control, no not-in-this-phase label", () => {
+    const html = plain(renderToString(setup({}, false, "look").view));
+    expect(html).not.toContain("Bloom — not in this phase");
+    expect(html).not.toContain("Damage numbers — not in this phase");
+    const { els } = setup({}, false, "look");
+    for (const id of ["setting-bloom-control", "setting-damage-numbers-control"]) {
+      expect(byId(els, id).props["disabled"]).toBeUndefined();
+    }
+  });
+
+  it("the actions clamp a stray value to the rulebook ranges", () => {
+    const { store, port } = setup();
+    const actions = createSettingsActions(store, port);
+    actions.setShakeIntensity(7);
+    actions.setCameraDistance(0.2);
+    expect(store.getState().settings).toMatchObject({ shakeIntensity: 1, cameraDistance: 0.8 });
   });
 });

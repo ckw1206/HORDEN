@@ -81,7 +81,10 @@ function createEnv() {
       ({
         difficulty: "Normal",
         reducedMotion: false,
-        screenShake: true,
+        shakeIntensity: 1,
+        bloom: true,
+        damageNumbers: true,
+        cameraDistance: 1,
       }) as unknown as SettingsModel,
     onNotice: (t) => notices.push(t),
     onQuitToMenu() {},

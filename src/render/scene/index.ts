@@ -12,6 +12,7 @@ export type {
   ImpactInfo,
   ImpactKind,
   ImpactStats,
+  LookSettings,
   PostStats,
   RewardInfo,
   RewardKind,

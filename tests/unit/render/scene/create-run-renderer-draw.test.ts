@@ -882,6 +882,24 @@ describe("createRunRenderer — kill shots, element tint and skill effects (R-24
     ...extra,
   });
 
+  it("R-24.16: with damage numbers off no number is drawn, though the pool still counts the hit; on again draws it", () => {
+    const renderer = mount();
+    const snap = withEnemy();
+    renderer.setLook!({ shakeIntensity: 1, bloom: true, damageNumbers: false, cameraDistance: 1 });
+    renderer.draw(snap, 0, null);
+    renderer.flashHit?.(snap.entityHandles[0]!, hit());
+    renderer.draw(snap, 0, null);
+    const mesh = seen.scene!.children[2]!.children[0] as Mesh;
+    expect(mesh.visible).toBe(false);
+    expect(renderer.stats!.numbersLive).toBeGreaterThan(0);
+    expect(renderer.stats!.numbersDrawn).toBe(0);
+    renderer.setLook!({ shakeIntensity: 1, bloom: true, damageNumbers: true, cameraDistance: 1 });
+    renderer.draw(snap, 0, null);
+    expect(mesh.visible).toBe(true);
+    expect(renderer.stats!.numbersDrawn).toBe(renderer.stats!.numbersLive);
+    renderer.dispose();
+  });
+
   it("R-24.1: a hit that kills its target in the same tick batch still shows its number", () => {
     const renderer = mount();
     const alive = withEnemy();

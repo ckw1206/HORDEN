@@ -27,6 +27,10 @@ const STORED: SettingsDoc = {
   musicVolume: 0.6,
   sfxVolume: 0.8,
   audioMuted: false,
+  shakeIntensity: 0.5,
+  bloom: false,
+  damageNumbers: false,
+  cameraDistance: 1.25,
 };
 
 function inputSpy() {
@@ -96,7 +100,10 @@ describe("settings service over the real save service", () => {
     expect(svc.read().uiScale).toBe(1.5);
     expect(Object.keys(save.peekSettings() ?? {}).sort()).toEqual([
       "audioMuted",
+      "bloom",
       "camSensitivity",
+      "cameraDistance",
+      "damageNumbers",
       "difficulty",
       "highContrastHud",
       "locale",
@@ -104,6 +111,7 @@ describe("settings service over the real save service", () => {
       "musicVolume",
       "reduceMotion",
       "sfxVolume",
+      "shakeIntensity",
     ]);
   });
 
@@ -175,62 +183,75 @@ describe("settings service over the real save service", () => {
       musicVolume: 0.6,
       sfxVolume: 0.8,
       audioMuted: false,
+      shakeIntensity: 1,
+      bloom: true,
+      damageNumbers: true,
+      cameraDistance: 1,
     });
   });
 
-  it("reduceMotion true on load turns reduced motion on and screen shake off (`08` §11.1)", async () => {
+  it("reduceMotion true on load turns reduced motion on; the look fields load as saved (R-14.11, R-28.15)", async () => {
     const on = await loaded(STORED);
     expect(on.model).toMatchObject({
       reducedMotion: true,
-      screenShake: false,
+      shakeIntensity: 0.5,
+      bloom: false,
+      damageNumbers: false,
+      cameraDistance: 1.25,
       difficulty: "Hard",
       camSensitivity: 2,
     });
     expect(on.input.setCamSensitivity).toHaveBeenLastCalledWith(2);
   });
 
-  it("reduceMotion false on load turns reduced motion off and screen shake on", async () => {
-    const off = await loaded({ ...STORED, reduceMotion: false });
-    expect(off.model).toMatchObject({ reducedMotion: false, screenShake: true });
-  });
-
-  it("a fresh session has screen shake on and reduced motion off", async () => {
+  it("a fresh session has every look option at its rulebook default and reduced motion off", async () => {
     const { svc } = await loaded();
-    expect(svc.read()).toMatchObject({ screenShake: true, reducedMotion: false });
+    expect(svc.read()).toMatchObject({
+      shakeIntensity: 1,
+      bloom: true,
+      damageNumbers: true,
+      cameraDistance: 1,
+      reducedMotion: false,
+    });
   });
 
-  it("the saved bit is reducedMotion || !screenShake; a change that leaves it as it was writes nothing", async () => {
+  it.each([
+    ["shakeIntensity", 0],
+    ["bloom", false],
+    ["damageNumbers", false],
+    ["cameraDistance", 0.8],
+  ] as const)(
+    "R-28.15 R-29.14 R-24.16 R-4.14: %s is written once and survives a reload",
+    async (field, value) => {
+      const first = await loaded();
+      first.svc.write({ [field]: value });
+      await first.svc.flush();
+      await drainWriteQueue();
+      expect(first.save.peekSettings()?.[field]).toBe(value);
+      expect(spy.putsTo("settings")).toBe(1);
+      const second = createSettingsService({
+        save: first.save,
+        input: inputSpy(),
+        onNotice: () => undefined,
+      });
+      expect((await second.load())[field]).toBe(value);
+    },
+  );
+
+  it("shake off no longer turns reduced motion on: the saved bit is reducedMotion alone", async () => {
     const { svc, save } = await loaded();
-    svc.write({ screenShake: false }); // shake off: the bit turns true
-    await svc.flush();
-    expect(save.peekSettings()?.reduceMotion).toBe(true);
-    expect(spy.putsTo("settings")).toBe(1);
-    spy.reset();
-    svc.write({ reducedMotion: true }); // the bit is already true
-    await svc.flush();
-    await drainWriteQueue();
-    expect(spy.putsTo("settings")).toBe(0);
-    svc.write({ screenShake: true }); // reducedMotion keeps it true
-    await svc.flush();
-    await drainWriteQueue();
-    expect(spy.putsTo("settings")).toBe(0);
-    svc.write({ reducedMotion: false }); // shake on, reduced motion off: the bit turns false
+    svc.write({ shakeIntensity: 0 });
     await svc.flush();
     expect(save.peekSettings()?.reduceMotion).toBe(false);
-    expect(spy.putsTo("settings")).toBe(1);
+    svc.write({ reducedMotion: true });
+    await svc.flush();
+    expect(save.peekSettings()?.reduceMotion).toBe(true);
   });
 
-  it("the lossy bit round-trips: shake off reloads as reduced motion on, shake off", async () => {
-    const first = await loaded();
-    first.svc.write({ screenShake: false });
-    await first.svc.flush();
-    await drainWriteQueue();
-    const second = createSettingsService({
-      save: first.save,
-      input: inputSpy(),
-      onNotice: () => undefined,
-    });
-    expect(await second.load()).toMatchObject({ reducedMotion: true, screenShake: false });
+  it("an out-of-range shake or camera distance is clamped (R-28.15, R-4.14)", async () => {
+    const { svc } = await loaded();
+    svc.write({ shakeIntensity: 9, cameraDistance: 0.1 });
+    expect(svc.read()).toMatchObject({ shakeIntensity: 1, cameraDistance: 0.8 });
   });
 
   it("a refused coalesced burst still rejects and writes nothing, and surfaces no mid-session notice (`08` §11.2, `12` §10)", async () => {
@@ -310,6 +331,10 @@ describe("settings service live effects over a stub save port", () => {
       musicVolume: 0.6,
       sfxVolume: 0.8,
       audioMuted: false,
+      shakeIntensity: 1,
+      bloom: true,
+      damageNumbers: true,
+      cameraDistance: 1,
     });
   });
 

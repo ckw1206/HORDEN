@@ -165,10 +165,9 @@ export interface ProfileReadModel {
  * §2.4 ships disabled (graphics tier, three volumes, damage numbers) are not here: there is
  * nothing behind them to read or write.
  *
- * `camSensitivity`, `difficulty`, `reducedMotion`, `locale`, `highContrastHud` and the four audio fields reach the
- * durable record (`12` §5.2); `invertY`, `uiScale` and `screenShake` last for the session.
- * Only `difficulty` and `reducedMotion` reach a run (`R-16.5`). `reducedMotion`
- * and `screenShake` round-trip through the one persisted bit by `08` §11.1's lossy rule.
+ * `camSensitivity`, `difficulty`, `reducedMotion`, `locale`, `highContrastHud`, the four audio
+ * fields and the four look-and-feel fields reach the durable record (`12` §5.2); `invertY` and
+ * `uiScale` last for the session. Only `difficulty` and `reducedMotion` reach a run (`R-16.5`).
  */
 export interface SettingsModel {
   /** `R-4.2` — mouse sensitivity. */
@@ -177,8 +176,14 @@ export interface SettingsModel {
   readonly invertY: boolean;
   /** `08` §11.1. */
   readonly uiScale: UiScale;
-  /** `R-4.5` — camera shake on or off. */
-  readonly screenShake: boolean;
+  /** `R-28.15` — the shake multiplier: 0 (off), 0.5 or 1. */
+  readonly shakeIntensity: number;
+  /** `R-29.14` — the bloom pass on or off. */
+  readonly bloom: boolean;
+  /** `R-24.16` — damage numbers drawn or not. */
+  readonly damageNumbers: boolean;
+  /** `R-4.14` — the multiplier of the camera's base distance: 0.8, 1 or 1.25. */
+  readonly cameraDistance: number;
   /** `R-14.11` — reduced motion on or off. */
   readonly reducedMotion: boolean;
   /** `R-11.5` — the difficulty the next run starts at. */

@@ -79,6 +79,14 @@ export interface AdminTestState {
     readonly statused: number;
     /** Enemies in an attack wind-up (the telegraphs of `R-30`). */
     readonly windingUp: number;
+    /** What the renderer last drew, for the look-and-feel settings (`R-4.14`, `R-24.16`, `R-28.15`, `R-29.14`). */
+    readonly render: {
+      readonly shakeImpulses: number;
+      readonly eyeDistance: number;
+      readonly numbersLive: number;
+      readonly numbersDrawn: number;
+      readonly bloomOn: boolean;
+    };
   };
 }
 
@@ -673,6 +681,13 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
           live: sim !== undefined,
           statused,
           windingUp,
+          render: {
+            shakeImpulses: handle?.renderer.stats?.shakeImpulses ?? 0,
+            eyeDistance: handle?.renderer.stats?.eyeDistance ?? 0,
+            numbersLive: handle?.renderer.stats?.numbersLive ?? 0,
+            numbersDrawn: handle?.renderer.stats?.numbersDrawn ?? 0,
+            bloomOn: handle?.renderer.post?.bloomOn ?? false,
+          },
         },
       };
     },

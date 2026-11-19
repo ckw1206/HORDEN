@@ -77,6 +77,21 @@ describe("createCameraRig — R-4.1 follow rig", () => {
     }
   });
 
+  it("R-4.14: the distance setting scales the base distance, clamps to its choices' range, and 1 changes nothing", () => {
+    const rig = createCameraRig({ lookAheadM: 0 });
+    const at = (scale: number): number => {
+      rig.reset();
+      rig.setDistanceScale(scale);
+      const p = rig.update(0.016, 0, 0, 0, 0, 0.3);
+      return Math.hypot(p.eyeX - p.pivotX, p.eyeY - p.pivotY, p.eyeZ - p.pivotZ);
+    };
+    expect(at(1)).toBeCloseTo(CAMERA_CONFIG.distanceM, 5);
+    expect(at(0.8)).toBeCloseTo(CAMERA_CONFIG.distanceM * 0.8, 5);
+    expect(at(1.25)).toBeCloseTo(CAMERA_CONFIG.distanceM * 1.25, 5);
+    expect(at(9)).toBeCloseTo(CAMERA_CONFIG.distanceM * 1.25, 5);
+    expect(at(0)).toBeCloseTo(CAMERA_CONFIG.distanceM * 0.8, 5);
+  });
+
   it("puts the eye behind the aim direction (sin yaw, 0, cos yaw), raised by the pitch", () => {
     const rig = createCameraRig({ lookAheadM: 0 });
     const level = rig.update(0.016, 0, 0, 0, 0, 0);

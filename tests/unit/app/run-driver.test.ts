@@ -23,7 +23,7 @@ import type { EntityHandle } from "@/core/ids";
 import { playerHandleOf } from "@/sim/player";
 import type { InputFrame } from "@/core/input";
 import type { InputService, InputServiceDeps } from "@/services/input";
-import type { RunRenderer } from "@/render/scene";
+import type { LookSettings, RunRenderer } from "@/render/scene";
 import { CAMERA_CONFIG } from "@/render/scene";
 import { MAX_SUB_STEPS, TICK_DURATION } from "@/services/clock";
 import type { Sim } from "@/sim";
@@ -81,6 +81,7 @@ function createHarness(
       draws: RenderSnapshot[];
       disposed: boolean;
       reducedMotionCalls: boolean[];
+      lookCalls: LookSettings[];
       enemyScaleCalls: number[];
       drawDts: number[];
       resetViewCalls: number;
@@ -98,6 +99,13 @@ function createHarness(
   let seedIndex = 0;
   /** The live settings' reduced-motion flag, as the harness's `reduceMotion()` getter reads it. */
   let reduceMotion = false;
+  /** The live settings' look-and-feel part, as the `look` getter reads it. */
+  let look: LookSettings = {
+    shakeIntensity: 1,
+    bloom: true,
+    damageNumbers: true,
+    cameraDistance: 1,
+  };
 
   const deps: RunDriverDeps = {
     createRenderer: () => {
@@ -108,12 +116,14 @@ function createHarness(
       }
       const draws: RenderSnapshot[] = [];
       const reducedMotionCalls: boolean[] = [];
+      const lookCalls: LookSettings[] = [];
       const enemyScaleCalls: number[] = [];
       const drawDts: number[] = [];
       const renderer = {
         canvas: {} as HTMLCanvasElement,
         draws,
         reducedMotionCalls,
+        lookCalls,
         enemyScaleCalls,
         drawDts,
         resetViewCalls: 0,
@@ -132,6 +142,9 @@ function createHarness(
         },
         setReducedMotion(on: boolean) {
           reducedMotionCalls.push(on);
+        },
+        setLook(look: LookSettings) {
+          lookCalls.push(look);
         },
         setEnemyScale(scale: number) {
           enemyScaleCalls.push(scale);
@@ -202,6 +215,7 @@ function createHarness(
     },
     cancelFrame: (token) => scheduler.cancel(token),
     reduceMotion: () => reduceMotion,
+    look: () => look,
   };
 
   const store = createRunUiStore();
@@ -240,6 +254,9 @@ function createHarness(
     restartFailures,
     setReduceMotion(on: boolean): void {
       reduceMotion = on;
+    },
+    setLook(next: LookSettings): void {
+      look = next;
     },
     failNextRenderer(error: Error): void {
       failNextRenderer = error;
@@ -336,6 +353,25 @@ describe("RunDriver — the frame loop", () => {
     const later = h.store.getState().projection;
     expect(later).not.toBe(first);
     expect(later?.runTimeS).toBeGreaterThan(first!.runTimeS);
+    h.driver.dispose();
+  });
+});
+
+describe("RunDriver — look-and-feel settings (R-28.15, R-29.14, R-24.16, R-4.14)", () => {
+  it("hands the renderer the live look settings on every frame, so a change lands on the next one", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(2);
+    expect(h.renderers[0]!.lookCalls).toHaveLength(2);
+    expect(h.renderers[0]!.lookCalls.at(-1)).toMatchObject({ shakeIntensity: 1, bloom: true });
+    h.setLook({ shakeIntensity: 0, bloom: false, damageNumbers: false, cameraDistance: 1.25 });
+    h.run(1);
+    expect(h.renderers[0]!.lookCalls.at(-1)).toEqual({
+      shakeIntensity: 0,
+      bloom: false,
+      damageNumbers: false,
+      cameraDistance: 1.25,
+    });
     h.driver.dispose();
   });
 });

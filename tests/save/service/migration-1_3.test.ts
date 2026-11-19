@@ -31,6 +31,10 @@ const SETTINGS_PAYLOAD = {
   musicVolume: 0.6,
   sfxVolume: 0.8,
   audioMuted: false,
+  shakeIntensity: 1,
+  bloom: true,
+  damageNumbers: true,
+  cameraDistance: 1,
 };
 const CHARACTER_PAYLOAD = (character11 as { payload: unknown }).payload;
 

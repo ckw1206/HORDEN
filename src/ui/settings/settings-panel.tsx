@@ -15,11 +15,13 @@ import type { SettingsStore } from "../store/settings-store";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
 import {
+  CAM_DISTANCE_SCALE_CHOICES,
   CAM_SENSITIVITY_RANGE,
   createSettingsActions,
   DIFFICULTY_CHOICES,
   LATER_ROWS,
   SETTINGS_SECTIONS,
+  SHAKE_INTENSITY_CHOICES,
   stepChoice,
   UI_SCALE_CHOICES,
   type SettingsActions,
@@ -30,6 +32,7 @@ import {
 const SECTION_KEY: Readonly<Record<SettingsSection, keyof SettingsStrings>> = {
   controls: "sectionControls",
   display: "sectionDisplay",
+  look: "sectionLook",
   accessibility: "sectionAccessibility",
   audio: "sectionAudio",
 };
@@ -250,13 +253,48 @@ function DisplayRows({ settings, actions, strings }: RowsProps) {
         onChange={actions.setUiScale}
         sessionTag={strings}
       />
+    </>
+  );
+}
+
+function LookRows({ settings, actions, strings }: RowsProps) {
+  return (
+    <>
+      <Segmented<number>
+        id="shake-intensity"
+        label={strings.shakeIntensity}
+        choices={SHAKE_INTENSITY_CHOICES}
+        value={settings.shakeIntensity}
+        onChange={actions.setShakeIntensity}
+        note={strings.shakeIntensityHelp}
+        labels={{ "0": strings.shakeOff, "0.5": strings.shakeLow, "1": strings.shakeNormal }}
+      />
       <Toggle
-        id="screen-shake"
-        label={strings.screenShake}
-        value={settings.screenShake}
+        id="bloom"
+        label={strings.bloom}
+        value={settings.bloom}
         strings={strings}
-        onChange={actions.setScreenShake}
-        help={strings.screenShakeHelp}
+        onChange={actions.setBloom}
+        help={strings.bloomHelp}
+      />
+      <Segmented<number>
+        id="camera-distance"
+        label={strings.cameraDistance}
+        choices={CAM_DISTANCE_SCALE_CHOICES}
+        value={settings.cameraDistance}
+        onChange={actions.setCameraDistance}
+        labels={{
+          "0.8": strings.cameraClose,
+          "1": strings.cameraNormal,
+          "1.25": strings.cameraFar,
+        }}
+      />
+      <Toggle
+        id="damage-numbers"
+        label={strings.damageNumbers}
+        value={settings.damageNumbers}
+        strings={strings}
+        onChange={actions.setDamageNumbers}
       />
     </>
   );
@@ -364,6 +402,7 @@ interface RowsProps {
 const ROWS: Readonly<Record<SettingsSection, (props: RowsProps) => ReactElement>> = {
   controls: ControlsRows,
   display: DisplayRows,
+  look: LookRows,
   accessibility: AccessibilityRows,
   audio: AudioRows,
 };

@@ -1,24 +1,25 @@
 /**
  * `services/settings` — the settings read/write (`08` §11.2, `12` §5.2, R-18.8).
  *
- * The service holds every setting of `SettingsModel` in memory. Five reach the durable
- * record, through `SaveService.saveSettings` (which owns the debounce,
- * `SETTINGS_DEBOUNCE_MS`): `camSensitivity`, `difficulty`, the one `reduceMotion` bit,
- * `locale`, `highContrastHud` and the four audio fields (`12` §5.2, `R-31.2`). `invertY`, `uiScale` and whatever the bit
- * cannot hold are session-only and never reach the save service.
- *
- * `reduceMotion` is the one persisted bit behind two toggles, and the mapping is lossy
- * (`08` §11.1): the bit is `reducedMotion || !screenShake`, so it says "less motion" when
- * reduced motion is on or screen shake is off. On load the bit sets `reducedMotion` and
- * clears `screenShake` (`true`: reduced motion on, shake off; `false`: reduced motion off,
- * shake on). Screen shake is on for a fresh session. A write that leaves every persisted
- * value as it was writes nothing.
+ * The service holds every setting of `SettingsModel` in memory. All but `invertY` and `uiScale`
+ * reach the durable record, through `SaveService.saveSettings` (which owns the debounce,
+ * `SETTINGS_DEBOUNCE_MS`): `camSensitivity`, `difficulty`, `reduceMotion`, `locale`,
+ * `highContrastHud`, the four audio fields (`R-31.2`) and the four look-and-feel fields
+ * (`R-28.15`, `R-29.14`, `R-24.16`, `R-4.14`; `12` §5.2). `invertY` and `uiScale` are
+ * session-only and never reach the save service. A write that leaves every persisted value as
+ * it was writes nothing.
  */
 
 import {
   AUDIO_DEFAULT_MASTER,
   AUDIO_DEFAULT_MUSIC,
   AUDIO_DEFAULT_SFX,
+  BLOOM_SETTING_DEFAULT,
+  CAM_DISTANCE_SCALE_DEFAULT,
+  clampCameraDistance,
+  clampShakeIntensity,
+  DAMAGE_NUMBERS_DEFAULT,
+  SHAKE_INTENSITY_DEFAULT,
   type SettingsModel,
 } from "@/core/contracts";
 import { CAM_SENSITIVITY_MAX, CAM_SENSITIVITY_MIN, type InputService } from "@/services/input";
@@ -62,7 +63,10 @@ const DEFAULT_MODEL: SettingsModel = {
   camSensitivity: 1.0,
   invertY: false,
   uiScale: 1,
-  screenShake: true,
+  shakeIntensity: SHAKE_INTENSITY_DEFAULT,
+  bloom: BLOOM_SETTING_DEFAULT,
+  damageNumbers: DAMAGE_NUMBERS_DEFAULT,
+  cameraDistance: CAM_DISTANCE_SCALE_DEFAULT,
   reducedMotion: false,
   difficulty: "Normal",
   locale: "en-US",
@@ -91,13 +95,17 @@ function toDoc(model: SettingsModel): SettingsDoc {
   return {
     camSensitivity: model.camSensitivity,
     difficulty: toSaveDifficulty(model.difficulty),
-    reduceMotion: model.reducedMotion || !model.screenShake,
+    reduceMotion: model.reducedMotion,
     locale: model.locale,
     highContrastHud: model.highContrastHud,
     masterVolume: model.masterVolume,
     musicVolume: model.musicVolume,
     sfxVolume: model.sfxVolume,
     audioMuted: model.audioMuted,
+    shakeIntensity: model.shakeIntensity,
+    bloom: model.bloom,
+    damageNumbers: model.damageNumbers,
+    cameraDistance: model.cameraDistance,
   };
 }
 
@@ -111,7 +119,11 @@ function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
     a.masterVolume === b.masterVolume &&
     a.musicVolume === b.musicVolume &&
     a.sfxVolume === b.sfxVolume &&
-    a.audioMuted === b.audioMuted
+    a.audioMuted === b.audioMuted &&
+    a.shakeIntensity === b.shakeIntensity &&
+    a.bloom === b.bloom &&
+    a.damageNumbers === b.damageNumbers &&
+    a.cameraDistance === b.cameraDistance
   );
 }
 
@@ -157,7 +169,10 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         camSensitivity: doc.camSensitivity,
         difficulty: fromSaveDifficulty(doc.difficulty),
         reducedMotion: doc.reduceMotion,
-        screenShake: !doc.reduceMotion,
+        shakeIntensity: doc.shakeIntensity,
+        bloom: doc.bloom,
+        damageNumbers: doc.damageNumbers,
+        cameraDistance: doc.cameraDistance,
         locale: doc.locale,
         highContrastHud: doc.highContrastHud,
         masterVolume: doc.masterVolume,
@@ -185,6 +200,8 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         masterVolume: clampSlider(model.masterVolume, DEFAULT_MODEL.masterVolume),
         musicVolume: clampSlider(model.musicVolume, DEFAULT_MODEL.musicVolume),
         sfxVolume: clampSlider(model.sfxVolume, DEFAULT_MODEL.sfxVolume),
+        shakeIntensity: clampShakeIntensity(model.shakeIntensity),
+        cameraDistance: clampCameraDistance(model.cameraDistance),
       };
       apply(model);
       const doc = toDoc(model);

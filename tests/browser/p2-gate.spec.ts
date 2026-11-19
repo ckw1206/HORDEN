@@ -652,10 +652,17 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect(page.getByTestId("settings-overlay")).toBeVisible();
     // The shelved rows (`LATER_ROWS`) stay disabled and labelled. The three volume sliders are
     // live (`R-31.2`) and sit in the Audio section, enabled.
-    for (const id of ["graphics", "damage-numbers", "threat-markers", "low-health-warning"]) {
+    for (const id of ["graphics", "threat-markers", "low-health-warning"]) {
       await expect(page.getByTestId(`setting-${id}-control`), id).toBeDisabled();
       await expect(page.getByTestId(`setting-${id}-control`), id).toContainText(NOT_IN_PHASE);
     }
+    // Damage numbers left the shelf with the look-and-feel group (`R-24.16`): a live toggle.
+    await page.getByTestId("settings-section-look").click();
+    await expect(page.getByTestId("setting-damage-numbers-control")).toBeEnabled();
+    await expect(page.getByTestId("setting-damage-numbers-control")).not.toContainText(
+      NOT_IN_PHASE,
+    );
+    await page.getByTestId("settings-section-controls").click();
     const sensitivity = page.getByTestId("setting-cam-sensitivity-control");
     await expect(sensitivity).toBeEnabled();
     await sensitivity.fill("2.5");
