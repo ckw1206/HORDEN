@@ -41,6 +41,8 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   | Stale-content cleanup: handoff notes, research pack, ui-v2 canvas export and dead exports removed; docs corrected; duplicate-decision test | `7dfee66` | D-534 |
   | Model build fixes: Mage robe follows the legs (23 bones, no stray bone), hard edges past 35° with split normals on classes, bosses and loot, piece seams welded, unmapped loot meshes removed, player death clip cued, dash roll tested (R-27.16) | `5d8947a` | D-535 |
   | Glow and colour grading: half-float post chain with bloom, vignette and Neutral tone mapping, HDR effect cores, re-graded toon ramp and lights, per-map sun, fog and exposure read, 128 px Silkscreen damage numbers, post off on software renderers (R-29) | `360b854` | D-533 |
+  | Admin overlay (dev builds only): docked panel with a live readout, 167 balance values behind one override seam, debug controls (god mode, spawn, grants, jump to wave or time, time scale, single step), content toggles, preset export and import, and a "Modified run" badge; absent from production bundles | `a2547a7` | D-541 |
+  | Audio: Web Audio mixer, 35 cues from four CC0 Kenney packs, event and menu bindings, master, music and SFX sliders and mute saved in settings (R-31) | `aff7210` | D-540 |
   | Audio: `services/audio` mixer (buses, limiter, voice caps, rate limits, distance and pan), 35 cues from four CC0 Kenney packs, event bindings, menu sounds, dash/jump/land/steps from the drawn player, Audio settings section with saved volumes and a mute; stingers only, no looping music; **nobody has listened to the mix** | `feat/audio` | D-540 |
 
 - Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
@@ -101,6 +103,8 @@ Taken as the smallest reversible option while the owner was away; each is record
 - D-540: pause ducks the world's SFX and the music instead of suspending the context; the UI bus follows the SFX slider; dash, jump and steps are read off the drawn player; every cue file and number was chosen by proxy and needs an owner playtest; looping music and ambience are open.
 - D-535: the 35° edge angle and 4 mm weld; no fingers on the Warrior and Archer (sources exceed the 8,000-triangle Player row); the Mage's raised piece budgets; the three unmapped loot meshes deleted. The Warrior still shows torn, jagged geometry around the shield arm, and the death clip has no end-to-end evidence in a real run.
 - D-533: Neutral tone mapping; every bloom, gain and grade number in R-29 is tuned by eye against pixel limits on staged scenes; GPU frame cost is unmeasured (the test browser is a software rasteriser; use `?gputime=1` on a GPU); Verdant reads about 17% darker than before; `FX_CORE_GAIN` is guarded only by the browser pixel spec.
+- D-541: the admin overlay's look-and-feel group is not built; those options go to the player Settings menu (D-543, not started). The optional GPU ms readout is not built. The override seam routes sim reads through `LIVE_TUNING`; the determinism suite passes with no fixture change.
+- D-540: lifts the D-32 audio exclusion. Nobody has listened to the mix: tests prove cues fire, not that they sound right. No music loop, only jingles. Volume fields were added to settings with no save-version bump.
 - The design values D-460–D-476 from the earlier design pass.
 
 ## Open
