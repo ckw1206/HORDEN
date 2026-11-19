@@ -7,7 +7,8 @@
  * output pass, nothing allocated per frame, targets freed), R-29.2 and R-29.3 (bloom and vignette
  * constants reach the passes; the bright pass keys on the brightest channel), R-29.4 (effects and
  * emissive slots exceed 1), R-29.5 (the grade), R-29.6 (a map's sun, fog and exposure), R-29.7
- * (the quality switch). R-29.8 (the number atlas) is in `number-atlas.test.ts`.
+ * (the quality switch), R-29.13 (the bright pass drops a non-finite texel). R-29.8 (the number
+ * atlas) is in `number-atlas.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -22,6 +23,7 @@ import {
   type ShaderMaterial,
 } from "three";
 import { OutputShader } from "three/examples/jsm/shaders/OutputShader.js";
+import { LuminosityHighPassShader } from "three/examples/jsm/shaders/LuminosityHighPassShader.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FX_CORE_GAIN } from "@/render/effects";
@@ -271,6 +273,18 @@ describe("the bright pass — R-29.2", () => {
     expect(shader).not.toContain("luminance( texel.xyz )");
     expect(() => patchBrightPass("void main() {}")).toThrow(/no longer matches/);
     chain.dispose();
+  });
+
+  it("R-29.13: a non-finite texel enters the bloom as black, before anything reads it", () => {
+    const shader = patchBrightPass(LuminosityHighPassShader.fragmentShader);
+    const read = shader.indexOf("vec4 texel = texture2D( tDiffuse, vUv );");
+    const guard = shader.indexOf(
+      "if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 );",
+    );
+    expect(read).toBeGreaterThanOrEqual(0);
+    expect(guard).toBeGreaterThan(read);
+    expect(shader.indexOf("max( texel.r", guard)).toBeGreaterThan(guard);
+    expect(() => patchBrightPass("float v = luminance( texel.xyz );")).toThrow(/no longer matches/);
   });
 });
 

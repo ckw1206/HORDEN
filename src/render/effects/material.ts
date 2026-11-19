@@ -144,6 +144,9 @@ void main() {
 }
 `;
 
+// R-29.13: every pow() base is clamped at 0 where it is computed. At t = 1 the float PI is past
+// pi, so sin(PI * t) is a hair under 0, and a multisampled pixel can shade outside its primitive,
+// where vUv leaves [0, 1]; a negative base gives NaN on a real GPU, and the bloom spreads it.
 const FRAGMENT = /* glsl */ `
 varying vec3 vCol;
 varying vec4 vFx;
@@ -196,12 +199,12 @@ void main() {
   outc = vec4(vCol * k * 1.25, k * 0.8);
 #elif MODE == 2
   float across = abs(vUv.x * 2.0 - 1.0);
-  float edge = 1.0 - across * across;
+  float edge = max(1.0 - across * across, 0.0);
   #ifdef BOLT
-    float along = pow(sin(PI * vUv.y), 0.6);
+    float along = pow(max(sin(PI * vUv.y), 0.0), 0.6);
     float flick = mix(1.0, step(0.35, fract(vFx.y * 23.0 + vFx.z * 0.37)), vFx.w);
   #else
-    float along = pow(vUv.y, 1.6);
+    float along = pow(clamp(vUv.y, 0.0, 1.0), 1.6);
     float flick = 1.0;
   #endif
   float k = edge * along * a * flick;
@@ -217,14 +220,14 @@ void main() {
   vec3 hot = mix(vCol, vec3(1.0), ${FX_CORE_WHITE.toFixed(2)});
   vec3 col = mix(vCol * 0.92, hot, core);
   // R-29.4: only the very centre of the flame passes 1.
-  col *= 1.0 + (uCore - 1.0) * pow(core, 6.0);
+  col *= 1.0 + (uCore - 1.0) * pow(max(core, 0.0), 6.0);
   float flick = 1.0 - vFx.w * 0.18 * (0.5 + 0.5 * sin(vFx.y * 30.0 + vFx.z + tip * 6.0));
   float al = a * flick * (1.0 - smoothstep(0.5, 1.0, tip) * 0.75) * (0.5 + 0.5 * ndv);
   outc = vec4(col * al * 1.15, al * 0.92);
 #elif MODE == 4
   float d = length(vUv - 0.5) * 2.0;
   float t = clamp((d - ${RING_INNER.toFixed(2)}) / ${(1 - RING_INNER).toFixed(2)}, 0.0, 1.0);
-  float k = pow(sin(PI * t), 0.8) * a;
+  float k = pow(max(sin(PI * t), 0.0), 0.8) * a;
   outc = vec4(vCol * k * 1.2, k * 0.8);
 #elif MODE == 5
   vec2 q = vUv - 0.5;
@@ -233,7 +236,7 @@ void main() {
   float tap = 1.0 - da * da * da;
   float inner = ${CRESCENT_INNER.toFixed(2)} + da * da * 0.4;
   float t = clamp((d - inner) / (1.0 - inner), 0.0, 1.0);
-  float k = pow(sin(PI * t), 0.7) * tap * a;
+  float k = pow(max(sin(PI * t), 0.0), 0.7) * tap * a;
   vec3 col = vCol * (0.8 + 0.7 * smoothstep(0.5, 1.0, t));
   outc = vec4(col * k, k * 0.92);
 #else

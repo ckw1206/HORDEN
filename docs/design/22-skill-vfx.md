@@ -100,7 +100,8 @@ grow, orbit or fall. A cast with no layers of its own draws its element's *muzzl
 spikes and dust throw up, bubbles rise, shadow implodes), so every skill has a cast and an impact flourish and a
 skill overrides only where its row of §3 says otherwise (ice shatters into crystals, thorns scatter, stone spikes
 rise). The meshes are procedural (`09` §11.11) and each has a small shader (`material.ts`): faceted shading with
-a dark rim so a pale part reads on bright ground, an additive-leaning radial glow, flickering flame, soft ribbons.
+a dark rim so a pale part reads on bright ground, an additive-leaning radial glow, flickering flame, soft ribbons. Every
+value the shader writes is finite: each `pow()` base is clamped at 0 (R-29.13).
 A new skill's set is one record plus one registry line; a new look is one entry in the shape table.
 
 ## 5. Budget
@@ -118,6 +119,8 @@ skill-effect draw calls and CPU time against R-25.5.
   token matches its skill's element by R-25.2 (`physical` for the leap, whose landing strike is Physical; `wind` or `arcane` for the other skills with no element; `poison` for an Earth skill whose main status is Poison);
   every authored phase lifetime is within R-25.3; every zone or buff linger is `lifetimeFrom: "sim"`.
   Each check is tested both ways: a duplicated shape, a missing set or an over-long cast must fail.
+- **Headless, finite output (`tests/unit/render/effects/material-finite.test.ts`).** Every `pow()` base in
+  every family's fragment shader is clamped at 0 (R-29.13); the check is tested both ways.
 - **Headless, pools.** The skill-effect pool's invariant test (allocate to capacity, release all,
   zero live), and the per-set cap recycling the oldest.
 - **Browser (`@P4-vfx`).** A dev-surface gallery (`app/dev`) plays every set in isolation on a grid
@@ -127,6 +130,10 @@ skill-effect draw calls and CPU time against R-25.5.
   unrendered set fails), and no two cells are identical. Then one in-run screenshot per
   class with every class skill granted through the dev surface: `P4-vfx-archer.png`,
   `P4-vfx-mage.png`, `P4-vfx-warrior.png`.
+- **Browser (`@black-flicker`).** The Archer fires its basic attack and two projectile skills into a
+  crowd for 320 consecutive frames, post forced on and off; no frame may be flat or mostly the page's
+  clear colour (R-29.13). It catches the fault on a GPU only: a software rasteriser does not return NaN
+  where a GPU does, so in CI the headless check above is the guard.
 
 ## 7. Build status (branch B6)
 

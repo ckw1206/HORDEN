@@ -2295,6 +2295,8 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 | `SHADOW_BLEND_EXP` | 2.2 | exponent | R-29.10 |
 | `AMBIENT_LUMA_FLOOR` | 0.4 | linear luminance | R-29.11 |
 
+**R-29.13 — Finite output.** Every value a shader writes into the HDR target is finite. GLSL leaves `pow(x, y)` undefined for `x < 0` and a GPU returns NaN, so every `pow()` base in the skill-effect shader is clamped at 0 where it is computed; a value that can leave its range only by a rounding hair (`sin(PI × 1)` with a float `PI` past π) or by a multisampled pixel shaded outside its primitive (`vUv` outside [0, 1]) is clamped the same way. One NaN pixel blurred by the bloom (R-29.2) covers the frame. As a backstop the bloom's bright pass reads a NaN or infinite texel as black, so a shader that breaks this rule costs its own pixels, never the frame. With post off a NaN stays on its own pixels. Held by `tests/unit/render/effects/material-finite.test.ts`, the bright-pass case of `tests/unit/render/scene/post.test.ts` and the browser spec `@black-flicker`.
+
 ## 30. Attack telegraphs and status looks
 
 **Status: built.** Presentation only (`09` §8, §15): nothing here reads sim state beyond the published snapshot and events, draws from a sim stream, or changes the hash. Every effect is pooled and capped, and every per-frame path allocates nothing (`AGENTS.md` §4). Colours are named tokens in `render/world/telegraph-config` and `render/effects/status-looks`, so the lighting and grading can re-balance them in one place.

@@ -53,11 +53,13 @@ if (rootElement !== null) {
     game = mount(rootElement);
   } else {
     // Every lab is asked for by a URL parameter, so a page with none is the game: start it
-    // now rather than after the dev graph has loaded.
-    if (location.search === "") game = mount(rootElement);
+    // now rather than after the dev graph has loaded. The `R-29.7` post override alone is
+    // still the game page.
+    const gamePage = location.search === "" || /^\?post=(on|off)$/.test(location.search);
+    if (gamePage) game = mount(rootElement);
     // The dev admin overlay (`DECISIONS.md` D-541): a plain game page carries it, opened with a
     // key. It sits behind the same `import.meta.env.DEV` guard, so a production bundle drops it.
-    if (location.search === "") {
+    if (gamePage) {
       void import("./dev/admin").then(({ installAdminOverlay }) => {
         const installed = installAdminOverlay(document);
         import.meta.hot?.dispose(() => installed.dispose());
