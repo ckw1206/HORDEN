@@ -32,6 +32,10 @@ const BASE: SettingsModel = {
   difficulty: "Normal",
   locale: "en-US",
   highContrastHud: false,
+  masterVolume: 0.8,
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  audioMuted: false,
 };
 
 type El = ReactElement<Record<string, unknown>>;
@@ -90,12 +94,9 @@ describe("Later shelf (08 §2.4, UI v2 C16)", () => {
   const { els, view } = setup();
   const html = plain(renderToString(view));
 
-  it("holds the seven settings entries 08 §2.4 names, with their exact labels", () => {
+  it("holds the four settings entries 08 §2.4 still shelves, with their exact labels", () => {
     expect(LATER_ROWS.map((r) => SETTINGS_CATALOG["en-US"][r.key])).toEqual([
       "Graphics quality — not in this phase",
-      "Master volume — not in this phase",
-      "Music volume — not in this phase",
-      "SFX volume — not in this phase",
       "Damage numbers — not in this phase",
       "Threat markers — not in this phase",
       "Low-health warning — not in this phase",
@@ -116,7 +117,7 @@ describe("Later shelf (08 §2.4, UI v2 C16)", () => {
   );
 
   it("shows on every section and comes last, after every live control", () => {
-    for (const section of ["controls", "display", "accessibility"] as const) {
+    for (const section of ["controls", "display", "accessibility", "audio"] as const) {
       const { els: all } = setup({}, false, section);
       const shelf = all.findIndex((el) => el.props["data-testid"] === "settings-later");
       let lastLive = -1;
@@ -173,6 +174,7 @@ describe("C9 toggles always read ON or OFF, and write the store then the port", 
     ["display", "setting-screen-shake-control", "screenShake", true],
     ["accessibility", "setting-reduced-motion-control", "reducedMotion", false],
     ["accessibility", "setting-high-contrast-hud-control", "highContrastHud", false],
+    ["audio", "setting-audio-muted-control", "audioMuted", false],
   ] as const)("%s %s flips %s", (section, testId, field, before) => {
     const { store, port, els } = setup({}, false, section);
     const control = byId(els, testId);
@@ -191,6 +193,40 @@ describe("C9 toggles always read ON or OFF, and write the store then the port", 
     }
     expect(display).toContain("setting-language");
     expect(access).toContain("setting-high-contrast-hud");
+  });
+});
+
+describe("volume sliders (R-31.2)", () => {
+  it.each([
+    ["setting-master-volume-control", "masterVolume"],
+    ["setting-music-volume-control", "musicVolume"],
+    ["setting-sfx-volume-control", "sfxVolume"],
+  ] as const)(
+    "%s is a live range input that writes %s to the store and the port",
+    (testId, field) => {
+      const { store, port, els } = setup({}, false, "audio");
+      const control = byId(els, testId);
+      expect(control.props["type"]).toBe("range");
+      expect(control.props["min"]).toBe(0);
+      expect(control.props["max"]).toBe(1);
+      expect(control.props["disabled"]).toBeUndefined();
+      const change = control.props["onChange"] as (e: unknown) => void;
+      change({ currentTarget: { valueAsNumber: 0.35 } });
+      expect(store.getState().settings[field]).toBe(0.35);
+      expect(port.writeSettings).toHaveBeenLastCalledWith({ [field]: 0.35 });
+      change({ currentTarget: { valueAsNumber: 7 } });
+      expect(store.getState().settings[field]).toBe(1);
+      change({ currentTarget: { valueAsNumber: Number.NaN } });
+      expect(store.getState().settings[field]).toBe(0);
+    },
+  );
+
+  it("shows each position as a percentage and the Audio section by name", () => {
+    const html = plain(renderToString(setup({ masterVolume: 0.5 }, false, "audio").view));
+    expect(html).toContain("50%");
+    expect(html).toContain("Master volume");
+    expect(html).toContain("Mute all sound");
+    expect(html).toContain(">Audio</button>");
   });
 });
 
@@ -372,6 +408,7 @@ describe("keyboard focus order (08 §10, §12)", () => {
       "settings-section-controls",
       "settings-section-display",
       "settings-section-accessibility",
+      "settings-section-audio",
       "setting-cam-sensitivity-control",
       "setting-invert-y-control",
       "setting-difficulty-Normal",
@@ -379,7 +416,7 @@ describe("keyboard focus order (08 §10, §12)", () => {
   });
 
   it("uses no positive tabIndex, so document order is tab order", () => {
-    for (const section of ["controls", "display", "accessibility"] as const) {
+    for (const section of ["controls", "display", "accessibility", "audio"] as const) {
       const { els } = setup({}, false, section);
       expect(els.filter((el) => ((el.props["tabIndex"] as number | undefined) ?? 0) > 0)).toEqual(
         [],
@@ -388,7 +425,7 @@ describe("keyboard focus order (08 §10, §12)", () => {
   });
 
   it("gives every live control a label that points at it, or a labelled group", () => {
-    for (const section of ["controls", "display", "accessibility"] as const) {
+    for (const section of ["controls", "display", "accessibility", "audio"] as const) {
       const { els } = setup({}, false, section);
       const labelFor = new Set(
         els.filter((el) => el.type === "label").map((el) => el.props["htmlFor"]),

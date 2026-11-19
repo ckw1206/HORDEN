@@ -310,6 +310,14 @@ export interface SettingsDoc {
   locale: UiLocale;
   /** the high-contrast HUD toggle, never read by a run (§5.2, `12-save.md`). */
   highContrastHud: boolean;
+  /** float in `[0, 1]`; the master volume slider, `R-31.2` (additive, no `saveVersion` bump). */
+  masterVolume: number;
+  /** float in `[0, 1]`; the music volume slider, `R-31.2`. */
+  musicVolume: number;
+  /** float in `[0, 1]`; the SFX volume slider, `R-31.2`. */
+  sfxVolume: number;
+  /** all sound off, `R-31.2`. */
+  audioMuted: boolean;
 }
 
 /* ------------------------------------------------------------------ *

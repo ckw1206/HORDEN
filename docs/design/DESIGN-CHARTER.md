@@ -137,7 +137,7 @@ itself waits for the milestone that needs it.
 | `@react-three/fiber`, `@react-three/drei` | **undecided** | named by the init brief §14.1; the 2026-11-07 decision names three.js and React only. Owner to confirm. |
 | Rapier | **adopted, migrating in phases** (`DECISIONS.md` D-527, reverses D-90; `docs/design/research/physics-engine-spike.md` §7) | `@dimforge/rapier3d-deterministic-compat` 0.21.0, pinned exact (`R-16.5`'s physics artifact constraint). Phase 1 pins it and proves cross-platform determinism; the engine is not in the tick yet, and the custom kinematic controller of D-90 stays the authority until a later phase moves an entity. |
 | Tailwind | deferred | decided when menu styling needs it |
-| Audio library | not decided | init brief §14.1 suggests Howler or Web Audio; no audio module exists |
+| Audio library | raw Web Audio (`DECISIONS.md` D-540; `09` §9.1) | `services/audio`, CC0 Kenney files, no dependency added |
 
 Utilities under `three/examples/jsm/**` ship inside the pinned `three` package and are not a separate dependency (`DECISIONS.md` D-31).
 

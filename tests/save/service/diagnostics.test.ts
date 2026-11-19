@@ -125,6 +125,10 @@ describe("§7.5 / §7.4 — an applied F3 repair names its field paths — BOTH 
         reduceMotion: "yes",
         locale: "en-US",
         highContrastHud: false,
+        masterVolume: 0.8,
+        musicVolume: 0.6,
+        sfxVolume: 0.8,
+        audioMuted: false,
       }),
     );
     const { entries, service } = capturing();
@@ -264,6 +268,10 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
           reduceMotion: false,
           locale: "en-US",
           highContrastHud: false,
+          masterVolume: 0.8,
+          musicVolume: 0.6,
+          sfxVolume: 0.8,
+          audioMuted: false,
         },
         {
           saveVersion: "9.9",
@@ -287,6 +295,10 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
           reduceMotion: false,
           locale: "en-US",
           highContrastHud: false,
+          masterVolume: 0.8,
+          musicVolume: 0.6,
+          sfxVolume: 0.8,
+          audioMuted: false,
         },
         {
           saveVersion: "0.9",
@@ -310,6 +322,10 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
         reduceMotion: true,
         locale: "en-US",
         highContrastHud: false,
+        masterVolume: 0.8,
+        musicVolume: 0.6,
+        sfxVolume: 0.8,
+        audioMuted: false,
       }),
     );
     const { entries, service } = capturing();
@@ -347,6 +363,10 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
         reduceMotion: false,
         locale: "en-US",
         highContrastHud: false,
+        masterVolume: 0.8,
+        musicVolume: 0.6,
+        sfxVolume: 0.8,
+        audioMuted: false,
       }),
     );
     const clean = capturing();

@@ -24,7 +24,14 @@ import {
   quietService,
 } from "./env";
 
-const SETTINGS_PAYLOAD = (settings11 as { payload: unknown }).payload;
+// A record saved before the audio fields keeps its values and gains their R-31.3 defaults.
+const SETTINGS_PAYLOAD = {
+  ...(settings11 as { payload: object }).payload,
+  masterVolume: 0.8,
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  audioMuted: false,
+};
 const CHARACTER_PAYLOAD = (character11 as { payload: unknown }).payload;
 
 async function storedVersion(store: "profile" | "settings" | "characters", key: string) {

@@ -4,7 +4,7 @@
  * The service holds every setting of `SettingsModel` in memory. Five reach the durable
  * record, through `SaveService.saveSettings` (which owns the debounce,
  * `SETTINGS_DEBOUNCE_MS`): `camSensitivity`, `difficulty`, the one `reduceMotion` bit,
- * `locale` and `highContrastHud` (`12` §5.2). `invertY`, `uiScale` and whatever the bit
+ * `locale`, `highContrastHud` and the four audio fields (`12` §5.2, `R-31.2`). `invertY`, `uiScale` and whatever the bit
  * cannot hold are session-only and never reach the save service.
  *
  * `reduceMotion` is the one persisted bit behind two toggles, and the mapping is lossy
@@ -15,7 +15,12 @@
  * value as it was writes nothing.
  */
 
-import type { SettingsModel } from "@/core/contracts";
+import {
+  AUDIO_DEFAULT_MASTER,
+  AUDIO_DEFAULT_MUSIC,
+  AUDIO_DEFAULT_SFX,
+  type SettingsModel,
+} from "@/core/contracts";
 import { CAM_SENSITIVITY_MAX, CAM_SENSITIVITY_MIN, type InputService } from "@/services/input";
 import type { LoadOutcome, SettingsDoc } from "@/services/save";
 import { fromSaveDifficulty, toSaveDifficulty } from "./difficulty";
@@ -62,6 +67,10 @@ const DEFAULT_MODEL: SettingsModel = {
   difficulty: "Normal",
   locale: "en-US",
   highContrastHud: false,
+  masterVolume: AUDIO_DEFAULT_MASTER,
+  musicVolume: AUDIO_DEFAULT_MUSIC,
+  sfxVolume: AUDIO_DEFAULT_SFX,
+  audioMuted: false,
 };
 
 /** Load classes that mean the stored record was refused or unreadable (C6), not merely absent. */
@@ -85,6 +94,10 @@ function toDoc(model: SettingsModel): SettingsDoc {
     reduceMotion: model.reducedMotion || !model.screenShake,
     locale: model.locale,
     highContrastHud: model.highContrastHud,
+    masterVolume: model.masterVolume,
+    musicVolume: model.musicVolume,
+    sfxVolume: model.sfxVolume,
+    audioMuted: model.audioMuted,
   };
 }
 
@@ -94,8 +107,16 @@ function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
     a.difficulty === b.difficulty &&
     a.reduceMotion === b.reduceMotion &&
     a.locale === b.locale &&
-    a.highContrastHud === b.highContrastHud
+    a.highContrastHud === b.highContrastHud &&
+    a.masterVolume === b.masterVolume &&
+    a.musicVolume === b.musicVolume &&
+    a.sfxVolume === b.sfxVolume &&
+    a.audioMuted === b.audioMuted
   );
+}
+
+function clampSlider(value: number, fallback: number): number {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
 }
 
 function clampSensitivity(value: number): number {
@@ -139,6 +160,10 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         screenShake: !doc.reduceMotion,
         locale: doc.locale,
         highContrastHud: doc.highContrastHud,
+        masterVolume: doc.masterVolume,
+        musicVolume: doc.musicVolume,
+        sfxVolume: doc.sfxVolume,
+        audioMuted: doc.audioMuted,
       };
       persisted = toDoc(model);
       apply(model);
@@ -155,6 +180,12 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
       model = Number.isFinite(merged.camSensitivity)
         ? { ...merged, camSensitivity: clampSensitivity(merged.camSensitivity) }
         : { ...merged, camSensitivity: model.camSensitivity };
+      model = {
+        ...model,
+        masterVolume: clampSlider(model.masterVolume, DEFAULT_MODEL.masterVolume),
+        musicVolume: clampSlider(model.musicVolume, DEFAULT_MODEL.musicVolume),
+        sfxVolume: clampSlider(model.sfxVolume, DEFAULT_MODEL.sfxVolume),
+      };
       apply(model);
       const doc = toDoc(model);
       if (sameDoc(doc, persisted)) return;

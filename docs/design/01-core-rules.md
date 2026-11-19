@@ -2123,6 +2123,117 @@ The player's own hits on enemies shake only when critical. Shake is off under `r
 | `SHADOW_BLEND_EXP` | 2.2 | exponent | R-29.10 |
 | `AMBIENT_LUMA_FLOOR` | 0.4 | linear luminance | R-29.11 |
 
+## 31. Audio
+
+**Status: built.** Presentation only (`09` §9): nothing here reads sim state beyond the published events and snapshot, draws from a sim stream, reads a clock inside the deterministic core, or changes the hash. Every number below is a presentation tunable, chosen by proxy for a mix nobody has yet listened to; an owner playtest is the first real test of all of them. The sounds are CC0 files from four Kenney packs (`DECISIONS.md` D-540). Looping music is not built: the music bus carries stingers only.
+
+**R-31.1 — Silent without audio.** The mixer is created on the first user gesture (browsers keep an `AudioContext` suspended until then) and resumed on later gestures after an interruption. A play before the unlock, with no `AudioContext`, or for an unknown cue is dropped and counted, never queued. The game plays the same, silently, in every one of those cases.
+
+**R-31.2 — Volume scaling and settings.** Four settings are saved and applied at once: `masterVolume`, `musicVolume` and `sfxVolume`, each a slider position in `[0, 1]`, and `audioMuted`. A position maps to a gain in decibels, not linearly: `gain = 10^(−(1 − p) × AUDIO_RANGE_DB / 20)` for `p` above `AUDIO_SLIDER_FLOOR`, and 0 at or below it (or for a non-finite `p`), so a full slider is 0 dB and equal steps are equal loudness steps. A gain change ramps over `AUDIO_PARAM_RAMP_S`. The mute sets the master gain to 0 and leaves the sliders where they are.
+
+**R-31.3 — Buses.** Three buses feed the master gain: `sfx` (the SFX slider), `ui` (the SFX slider times `AUDIO_UI_BUS_GAIN`) and `music` (the music slider times `AUDIO_MUSIC_BUS_GAIN`). A fresh profile starts the sliders at `AUDIO_DEFAULT_MASTER`, `AUDIO_DEFAULT_MUSIC` and `AUDIO_DEFAULT_SFX`.
+
+**R-31.4 — Limiter.** The master gain feeds a compressor set as a limiter (`AUDIO_LIMITER_THRESHOLD_DB`, `AUDIO_LIMITER_KNEE_DB`, `AUDIO_LIMITER_RATIO`, `AUDIO_LIMITER_ATTACK_S`, `AUDIO_LIMITER_RELEASE_S`), so a crowd of simultaneous voices cannot clip the output.
+
+**R-31.5 — Voice caps and eviction.** A bus sounds at most `AUDIO_VOICES_SFX`, `AUDIO_VOICES_UI` or `AUDIO_VOICES_MUSIC` voices at once, and a cue at most its own `Voices` (table, R-31.14); a play past the cue's cap is dropped. When the bus is full a play evicts a voice of lower or equal priority, the lowest priority first and the oldest of those first; a voice of priority `AUDIO_NEVER_STEAL_PRIORITY` or more is never evicted, and with no victim the new play is dropped.
+
+**R-31.6 — Cooldowns and rate.** A cue plays at most once per its `Cooldown` on the audio clock. Each bus admits at most `AUDIO_RATE_PER_BUS_S` plays in any one second; a cue of priority `AUDIO_NEVER_STEAL_PRIORITY` or more is not counted against it. A dropped play is dropped, not delayed.
+
+**R-31.7 — Variation.** Each play picks a variant of the cue at random, never the one that just played when the cue has two or more, draws its playback rate uniformly from the cue's pitch range, and multiplies its gain by `1 + u × AUDIO_GAIN_JITTER` for `u` uniform in `[−1, 1]`. The draws come from a private generator seeded with `AUDIO_JITTER_SEED`, never a sim stream.
+
+**R-31.8 — Distance and pan.** A spatial cue with a world position is placed relative to the listener, who stands at the player and faces the camera yaw: inside `AUDIO_REF_DIST_M` it is at full level, the level falls linearly to 0 at `AUDIO_MAX_DIST_M`, and a sound at or beyond it is dropped. Its stereo pan is the sine of its bearing off the camera's forward direction, times `AUDIO_PAN_MAX` (right is positive). A spatial cue with no position, and a non-spatial cue, play centred at full level.
+
+**R-31.9 — Pickup streak.** A cue marked `Streak` rises in pitch while it keeps being played: a play within `AUDIO_STREAK_WINDOW_S` of the cue's last play is one step higher than that one, up to `AUDIO_STREAK_MAX_STEPS`, each step `AUDIO_STREAK_STEP_SEMITONES` semitones; a longer gap starts again at step 0.
+
+**R-31.10 — Pause and hidden tab.** While the session is `PAUSED` the world's SFX bus plays at `AUDIO_PAUSE_SFX_GAIN` and the music bus is ducked to `AUDIO_PAUSE_MUSIC_GAIN` of its level; the context keeps running, because the pause menu's own clicks go through the UI bus, which is unaffected. While the tab is hidden the context is suspended, and it resumes when the tab shows again.
+
+**R-31.11 — Locomotion cues.** The sim emits no dash, jump, landing or step event, so these are read off the drawn player: a ground speed above `AUDIO_DASH_SPEED_MPS`, newly reached, is a dash; leaving the ground while climbing faster than `AUDIO_JUMP_RISE_MPS` is a jump; touching down is a landing; and each `AUDIO_STEP_STRIDE_M` of ground covered on foot (not dashing, faster than a standstill) is a step. A frame gap over a quarter second, or a restart, only re-baselines. A paused frame makes none of these sounds.
+
+**R-31.12 — Which hit cue.** A hit on the player is `player_hurt`. A critical hit on anything else is `hit_crit`; a non-critical hit of at least `AUDIO_HEAVY_HIT_AMOUNT` damage is `hit_heavy`; every other hit is the cue of the delivery kind of the skill that dealt it (`melee_arc` melee, `projectile` and `chain` projectile, the burst, zone, line and aura kinds area, an ultimate its own), or `hit_light` when the skill is unknown. A cast is the same by delivery kind (`aura`, `self_buff` and `summon` are `cast_support`).
+
+**R-31.13 — Loading and queue.** The audio code is its own chunk and the files are fetched after the page loads, `AUDIO_PRELOAD_CONCURRENCY` at a time, decoded once and kept; a cue whose file failed to load or decode is silent (counted as dropped). A frame queues at most `AUDIO_QUEUE_CAPACITY` events for the mixer; later ones are dropped.
+
+**R-31.14 — Cues.** One record per cue in `src/services/audio/cues.ts`, one row here (`tests/unit/services/audio-rules.test.ts` keeps the two equal). Files and their source packs are in `09` §9.3.
+
+| Cue | Bus | Gain | Pitch min | Pitch max | Cooldown s | Voices | Priority | Spatial | Streak |
+|---|---|---|---|---|---|---|---|---|---|
+| `hit_light` | sfx | 0.5 | 0.92 | 1.08 | 0.05 | 3 | 0 | yes | no |
+| `hit_melee` | sfx | 0.55 | 0.92 | 1.06 | 0.06 | 3 | 0 | yes | no |
+| `hit_projectile` | sfx | 0.5 | 0.95 | 1.1 | 0.06 | 3 | 0 | yes | no |
+| `hit_area` | sfx | 0.5 | 0.9 | 1.05 | 0.08 | 2 | 0 | yes | no |
+| `hit_ultimate` | sfx | 0.8 | 0.95 | 1 | 0.1 | 2 | 1 | yes | no |
+| `hit_heavy` | sfx | 0.7 | 0.9 | 1 | 0.08 | 2 | 1 | yes | no |
+| `hit_crit` | sfx | 0.7 | 1 | 1.15 | 0.08 | 2 | 1 | yes | no |
+| `player_hurt` | sfx | 0.85 | 0.95 | 1.05 | 0.12 | 2 | 2 | no | no |
+| `enemy_death` | sfx | 0.45 | 0.85 | 1.15 | 0.05 | 4 | 0 | yes | no |
+| `boss_telegraph` | sfx | 0.8 | 0.98 | 1.02 | 0.5 | 2 | 2 | yes | no |
+| `boss_impact` | sfx | 0.9 | 0.95 | 1 | 0.2 | 2 | 2 | yes | no |
+| `cast_melee` | sfx | 0.4 | 0.95 | 1.1 | 0.08 | 2 | 1 | yes | no |
+| `cast_projectile` | sfx | 0.3 | 0.9 | 1.15 | 0.06 | 3 | 0 | yes | no |
+| `cast_area` | sfx | 0.5 | 0.95 | 1.05 | 0.12 | 2 | 1 | yes | no |
+| `cast_support` | sfx | 0.4 | 0.98 | 1.05 | 0.15 | 1 | 1 | yes | no |
+| `cast_ultimate` | sfx | 0.9 | 0.98 | 1 | 0.3 | 1 | 2 | yes | no |
+| `dash` | sfx | 0.5 | 0.95 | 1.05 | 0.15 | 1 | 1 | no | no |
+| `jump` | sfx | 0.35 | 0.95 | 1.05 | 0.15 | 1 | 1 | no | no |
+| `land` | sfx | 0.4 | 0.95 | 1.05 | 0.15 | 1 | 1 | no | no |
+| `step` | sfx | 0.3 | 0.9 | 1.1 | 0.15 | 2 | 0 | no | no |
+| `xp_pickup` | sfx | 0.3 | 0.98 | 1.02 | 0.04 | 4 | 0 | no | yes |
+| `essence_pickup` | sfx | 0.35 | 0.98 | 1.02 | 0.04 | 4 | 0 | yes | yes |
+| `loot_drop` | sfx | 0.5 | 0.95 | 1.05 | 0.15 | 2 | 1 | yes | no |
+| `loot_pickup` | sfx | 0.55 | 0.95 | 1.05 | 0.1 | 2 | 1 | no | no |
+| `upgrade_chosen` | ui | 0.6 | 0.98 | 1.02 | 0.2 | 1 | 1 | no | no |
+| `ui_hover` | ui | 0.25 | 0.95 | 1.05 | 0.04 | 2 | 0 | no | no |
+| `ui_click` | ui | 0.5 | 0.97 | 1.03 | 0.04 | 2 | 0 | no | no |
+| `ui_confirm` | ui | 0.55 | 0.98 | 1.02 | 0.1 | 2 | 1 | no | no |
+| `ui_back` | ui | 0.5 | 0.98 | 1.02 | 0.1 | 2 | 0 | no | no |
+| `ui_tab` | ui | 0.4 | 0.97 | 1.03 | 0.04 | 2 | 0 | no | no |
+| `ui_error` | ui | 0.5 | 0.98 | 1.02 | 0.15 | 1 | 1 | no | no |
+| `stinger_level_up` | music | 0.7 | 1 | 1 | 1 | 1 | 2 | no | no |
+| `stinger_victory` | music | 0.8 | 1 | 1 | 1 | 1 | 2 | no | no |
+| `stinger_defeat` | music | 0.8 | 1 | 1 | 1 | 1 | 2 | no | no |
+| `stinger_boss_defeated` | music | 0.8 | 1 | 1 | 1 | 1 | 2 | no | no |
+
+**R-31.15 — Event bindings.** Each sim event that sounds has one binding in `src/services/audio/bindings.ts`, listed in `09` §9.3; an event with no binding is silent. Every binding names the cues it can play, and every cue in R-31.14 is played by a binding, the UI host (R-31.16) or the locomotion tracker (R-31.11).
+
+**R-31.16 — Menu sounds.** A pointer entering a button is `ui_hover`; a click is `ui_error` on a button marked `aria-disabled`, else `ui_back`, `ui_tab` or `ui_confirm` by the button's `data-testid` (`app/shell/audio-host`'s rule table), else `ui_click`.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `AUDIO_RANGE_DB` | 40 | dB | R-31.2 |
+| `AUDIO_SLIDER_FLOOR` | 0.01 | slider position | R-31.2 |
+| `AUDIO_PARAM_RAMP_S` | 0.03 | s | R-31.2 |
+| `AUDIO_DEFAULT_MASTER` | 0.8 | slider position | R-31.3 |
+| `AUDIO_DEFAULT_MUSIC` | 0.6 | slider position | R-31.3 |
+| `AUDIO_DEFAULT_SFX` | 0.8 | slider position | R-31.3 |
+| `AUDIO_UI_BUS_GAIN` | 0.8 | gain | R-31.3 |
+| `AUDIO_MUSIC_BUS_GAIN` | 0.8 | gain | R-31.3 |
+| `AUDIO_LIMITER_THRESHOLD_DB` | -12 | dB | R-31.4 |
+| `AUDIO_LIMITER_KNEE_DB` | 6 | dB | R-31.4 |
+| `AUDIO_LIMITER_RATIO` | 12 | ratio | R-31.4 |
+| `AUDIO_LIMITER_ATTACK_S` | 0.003 | s | R-31.4 |
+| `AUDIO_LIMITER_RELEASE_S` | 0.15 | s | R-31.4 |
+| `AUDIO_VOICES_SFX` | 24 | voices | R-31.5 |
+| `AUDIO_VOICES_UI` | 4 | voices | R-31.5 |
+| `AUDIO_VOICES_MUSIC` | 2 | voices | R-31.5 |
+| `AUDIO_NEVER_STEAL_PRIORITY` | 2 | priority | R-31.5, R-31.6 |
+| `AUDIO_RATE_PER_BUS_S` | 30 | plays per second | R-31.6 |
+| `AUDIO_GAIN_JITTER` | 0.1 | fraction | R-31.7 |
+| `AUDIO_JITTER_SEED` | 0x9e3779b1 | seed | R-31.7 |
+| `AUDIO_REF_DIST_M` | 8 | m | R-31.8 |
+| `AUDIO_MAX_DIST_M` | 45 | m | R-31.8 |
+| `AUDIO_PAN_MAX` | 0.7 | pan | R-31.8 |
+| `AUDIO_STREAK_WINDOW_S` | 0.6 | s | R-31.9 |
+| `AUDIO_STREAK_STEP_SEMITONES` | 1 | semitones | R-31.9 |
+| `AUDIO_STREAK_MAX_STEPS` | 12 | steps | R-31.9 |
+| `AUDIO_PAUSE_SFX_GAIN` | 0 | gain | R-31.10 |
+| `AUDIO_PAUSE_MUSIC_GAIN` | 0.2 | gain | R-31.10 |
+| `AUDIO_STEP_STRIDE_M` | 2.2 | m | R-31.11 |
+| `AUDIO_DASH_SPEED_MPS` | 25 | m/s | R-31.11 |
+| `AUDIO_JUMP_RISE_MPS` | 2 | m/s | R-31.11 |
+| `AUDIO_HEAVY_HIT_AMOUNT` | 40 | damage | R-31.12 |
+| `AUDIO_PRELOAD_CONCURRENCY` | 6 | files | R-31.13 |
+| `AUDIO_QUEUE_CAPACITY` | 512 | events | R-31.13 |
+
 ## Deferred (needs a decision)
 
 Each item below is deliberately not fixed by this document; the rule text above uses the `[DEFAULT]` minimal default noted in the item.

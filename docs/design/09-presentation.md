@@ -1,7 +1,7 @@
 # 09 — Presentation (rendering, VFX, audio, art direction, asset pipeline)
 
 **Status:** authoritative for the presentation design. **Build status:** built: the three.js run renderer (`src/render/scene/`: instanced actors from the snapshot, the camera rig, sky, ground and props), the procedural model recipes (`src/render/models/`: every lane without a `.glb`, and the fallback when a class or boss `.glb` is missing or fails to load), the rigged `.glb` player classes, bosses, gear loot and map props (`23`; `render/scene/character-actors`, `boss-actors`, `loot-item-meshes`, `nature-props`), the skill effects and sprite atlas (`src/render/effects/`, `22`), the loot beams, rings and gold sparkles (`render/scene/loot-actors`), the damage numbers and Essence wisps (`render/feedback`), the material library (`src/render/materials/`), the static world with hazard, portal and telegraph decals (`src/render/world/`), the shake controller and its cue table (`src/render/shake/`, wired to events through the render sink, `01` §28), the blob shadows, death ghosts, death puff and hit pause (`01` §28; `render/scene/shadow-mesh`, `death-ghosts`, `hit-pause`), the hit flash and impact queue (`src/app/run/hit-flash-sink.ts`), the input and settings services (`src/services/input/`, `src/services/settings/`), the in-run React UI (`src/ui/`), the run composition (`src/app/run/`), the lab renderer (`src/render/harness/`) and the debug overlay. **Not built:** the generic particle system and effect registry of §6 (the skill effects are built, §15.4), audio (§9, out of scope under `DECISIONS.md` D-32), the asset manifest, intake tooling and loading strategy (§11.1–§11.9; the `.glb` loaders are built), `services/audio`, `services/assets`, real-time shadow maps, and lock-on (`docs/STATUS.md`). **Adopted stack** (`DECISIONS.md` D-14, D-18): three.js used directly (no `@react-three/*`), React for menus/HUD with a Zustand view-model store; Rapier is adopted for the static world (D-527, which reverses D-90).
-**Owner layer(s):** L4 `render` (owner) and the L3 `services` modules it consumes (`services/input`, `services/settings`; `services/audio` and `services/assets` are not built). Consumes L0 `core` contracts and the L2 `sim` read-only projections (`RenderSnapshot`, `UiProjection`, `EventSource`). Owns no simulation state. The UI projection is pushed into `ui/store` by **`ui/sim-bridge` (L5)**, never by a `services`-layer module (`10` §3.2 LAY-1, IR-5a); this doc names it only because §2 reads the same snapshot cadence.
+**Owner layer(s):** L4 `render` (owner) and the L3 `services` modules it consumes (`services/input`, `services/settings`, `services/audio` (§9); `services/assets` is not built). Consumes L0 `core` contracts and the L2 `sim` read-only projections (`RenderSnapshot`, `UiProjection`, `EventSource`). Owns no simulation state. The UI projection is pushed into `ui/store` by **`ui/sim-bridge` (L5)**, never by a `services`-layer module (`10` §3.2 LAY-1, IR-5a); this doc names it only because §2 reads the same snapshot cadence.
 **Depends on:** `DESIGN-CHARTER.md` §2.1 (metres, Y-up, `1/60 s`, seconds/metres authoring), §2.3 (the layer model — `render` sits *above* `sim`), §2.5 (pinned stack), §3 (house style); `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none); `docs/horden_spec_and_development_plan_init.md` §13 (visual and audio direction), §16.1–§16.2 (entity rendering, pooling), §20 (MVP ceiling); `02-simulation.md` §9.1 (snapshot + interpolation model), §8.2 (the **frozen** event catalogue — names used verbatim), §7.1 (RNG streams; `STREAM_COSMETIC` excluded from the state hash), §7.4 (what is not hashed); `13-performance.md` §7 (the rendering-cost numbers this doc **adopts**), §3 (the consolidated caps table), §9 (degradation tiers); `03-combat.md` §6 (Collision — collision layers, shapes per entity class); `07-world-stages.md` §2 (the region data model and its presentation-only fields), §3 (authoring, the region record); `10-modules.md` (the module map this doc places its modules in).
 
 **Rule IDs owned:** **none new.** This document introduces no rulebook number. It cites `R-2.6`, `R-2.7`, `R-2.12`, `R-4.1`–`R-4.7`, `R-5.8`, `R-5.10`, `R-7.6`, `R-9.2`, `R-9.3`, `R-9.8`, `R-10.12`, `R-11.10`, `R-11.18`, `R-12.5`, `R-12.6`, `R-12.7`, `R-12.9`, `R-13.4`, `R-14.6`, `R-14.7`, `R-14.11`, `R-16.1`, `R-18.16`. It **adopts** every numeric budget in `13-performance.md` §3/§7/§9 rather than restating a competing one, and its own presentation tunables (new values only where `13` is silent) are named `PRES_*` and marked **new (this document)**.
@@ -430,104 +430,112 @@ Telegraphs must stay readable when 250 enemies and heavy VFX are on screen:
 
 ## 9. Audio architecture
 
-**Not built; out of scope under `DECISIONS.md` D-32.** No audio code exists. This section is the design for when the owner licenses audio.
+**Status: built (`DECISIONS.md` D-540, which lifted D-32's exclusion).** Every number is in `01` §31 (`R-31.*`); this section is the design they tune. Presentation only: the mixer reads events and the drawn snapshot, never sim state, and uses no sim clock or stream. **Nobody has listened to the mix**: the cue choices were made from file names and packs, and the gains and caps are starting values for an owner playtest. Looping music is not built (an open item, §9.4); the music bus carries stingers.
 
 ### 9.1 Howler versus raw Web Audio — the decision
 
-**Decision: the raw Web Audio API.** One-line justification: independent per-bus volumes plus a crossfading music state machine are exactly what a `GainNode` graph expresses directly, and building that graph by hand removes a third-party dependency and a layer that would otherwise sit between the cue registry and the mix.
-
-Rejected — **Howler.js**: it bundles HTML5-Audio fallback, sprite atlases and autoplay handling, but this project needs (a) five buses with independently addressable gains feeding one master, (b) a ducking-free but *crossfading* music machine, and (c) `PannerNode` positional playback — all of which Howler only approximates by re-writing per-sound volumes, which makes bus-level mixing fuzzier than a node graph. The MVP does not need HTML5-Audio fallback (target browsers are modern, charter §2.5). The `services/audio` module owns the `AudioContext` and the node graph; `render/audio` only *maps events to cues*.
+**Decision: the raw Web Audio API** (unchanged from the design; now built). Independent bus volumes, a limiter and per-voice panning are a `GainNode` graph, and building it by hand removes a third-party dependency (none was added). `services/audio` owns the `AudioContext`, the graph and the cue rules; `app/run/audio-sink` and `app/shell/audio-host` map events and menu elements to cues. The module is its own bundle chunk, requested at page load, so the main chunk does not carry it.
 
 ### 9.2 Bus layout
 
 ```
 AudioContext
-  └ MasterGain (muted until autoplay unlock, §9.6)
-      ├ MusicBus   (GainNode)   — region/boss/menu music, one stream, crossfaded
-      ├ CombatBus  (GainNode)   — abilities, hits, enemy attacks, deaths
-      ├ UiBus      (GainNode)   — menu/overlay/button cues
-      └ AmbienceBus(GainNode)   — looping region ambience beds
+  └ MasterGain (master slider; 0 when muted)
+      └ Compressor as limiter (R-31.4)
+          ├ sfx   (SFX slider)            — hits, casts, deaths, pickups, locomotion
+          ├ ui    (SFX slider × trim)     — menu sounds, upgrade chosen
+          └ music (music slider × trim)   — stingers
 ```
 
-- **Independent volumes:** each bus has its own gain, exposed as a setting (`08-ui-ux.md` owns the settings *screen*; `services/settings` stores the values). Master gain multiplies the four. All five volumes default to a sensible mix and are persisted like any other setting.
-- **Positional versus 2D playback:** cues are tagged `spatial: true|false` in the cue registry (R15, `services/audio/cues.ts`). **Positional** cues (world events — enemy attacks, hits on distant enemies, explosions, telegraphs) play through a `PannerNode` positioned at the event's world location and are attenuated by the `PannerNode` distance model; **2D** cues (UI, music, ambience, level-up, the player's own weapon, `RunEnded`) play through the bus directly with no panner, so they are always fully audible. The listener transform is set each frame to the camera's position/orientation (a Web Audio `AudioListener` update — pure render-side, never sim state).
-- **Music is 2D and exclusive:** exactly one music stream is audible at a time except during a crossfade, where two overlap (§9.4).
+- **Volumes:** the master, music and SFX sliders and a mute are saved settings (`08` §11.1, `12` §5.2) and apply as they move, scaled in decibels (`R-31.2`). The UI bus follows the SFX slider; there is no separate UI or ambience slider.
+- **Spatial versus centred:** a cue is spatial or not (`R-31.14`). A spatial cue with a position (a hit, a death, a cast origin, a telegraph, an essence wisp, a loot drop) is attenuated by distance and panned by bearing off the camera yaw, with a computed gain and a `StereoPannerNode` (`R-31.8`), not a `PannerNode`, so the rule is testable without a browser. Everything else plays centred at full level.
+- **No ambience bus:** the `audioCueId` on hazard records (`amb_spike_rasp`, `amb_lava_bubble`) stays unused; ambience beds need looping files (§9.4).
 
 ### 9.3 The event-to-sound binding table (event names verbatim from `02` §8.2)
 
-`render/audio` (`bindAudio`) subscribes to the `EventSource` and dispatches each event to a cue via R15 (`services/audio/cues.ts`). Event names are **verbatim** from `02` §8.2.
+`app/run/audio-sink` queues the events that have a binding and, after the frame is drawn, hands each to its entry in `EVENT_BINDINGS` (`services/audio/bindings.ts`, `R-31.15`); a world sound is placed from the drawn snapshot. A cue's files are the variants a play picks from (`R-31.7`).
 
-| Triggering event (`02` §8.2) | Cue | Bus | Spatial |
+| Triggering event | Cue | Bus | Placed at |
 |---|---|---|---|
-| `AbilityFired` | `sfx_ability_<abilityId>` (per-ability cast sound) | Combat | yes (at `origin`) |
-| `UltimateUsed` | `sfx_ultimate_<abilityId>` | Combat | yes |
-| `DamageDealt` | `sfx_hit_<element>`; crit variant when `wasCrit` | Combat | yes (at target) |
-| `KnockbackApplied` | `sfx_knockback` | Combat | yes |
-| `StatusApplied` | `sfx_status_<kind>` | Combat | yes |
-| `EntityDied` | `sfx_death_<archetypeTier>` (pitch-jittered via `STREAM_COSMETIC`, §9.5) | Combat | yes |
-| `EntitySpawned` | (none) — spawn sfx only for bosses/adds | — | — |
-| `TelegraphStarted` | `sfx_telegraph_<kind>` (a warning tone; must be audible over combat) | Combat | yes |
-| `BossIntroStarted` | `mus_boss_<bossId>` (music state change, §9.4) + `sfx_boss_roar` | Music/Combat | music 2D; roar spatial |
-| `BossPhaseChanged` | `sfx_boss_phase` | Combat | yes |
-| `BossEnraged` | `sfx_boss_enrage` | Combat | yes |
-| `BossDefeated` | `sfx_boss_defeated` + music → region/victory | Combat/Music | yes |
-| `SummonCreated` | `sfx_summon` | Combat | yes |
-| `XpCollected` | `sfx_xp_pickup` (rate-limited, §9.5) | Combat | no |
-| `LevelUpOffered` | `sfx_levelup` | Ui | no |
-| `UpgradeApplied` | `sfx_upgrade` | Ui | no |
-| `RerollUsed` / `BanishUsed` | `sfx_ui_reroll` / `sfx_ui_banish` | Ui | no |
-| `AbilityEvolved` | `sfx_evolution` | Ui | no |
-| `PortalSpawned` | `sfx_portal_open` | Ambience | yes |
-| `PortalChargeChanged` | `sfx_portal_charge` (looping while charging) | Ambience | yes |
-| `WaveStarted` | `sfx_wave_start` | Combat | no |
-| `RegionTransitionStarted` | music crossfade begins (§9.4) | Music | no |
-| `RegionTransitionCompleted` | `mus_<regionMusicCueId>` (new region bed) | Music | no |
-| `SessionPhaseChanged` | phase-driven music/ambience gating (§9.4) | Music | no |
-| `RunEnded` | `sfx_victory` / `sfx_defeat` (by `outcome`) | Music | no |
-| UI-imposed cues (button clicks, overlay open/close) | `sfx_ui_*` | Ui | no |
+| `DamageDealt` on the player | `player_hurt` | sfx | centred |
+| `DamageDealt`, critical | `hit_crit` | sfx | the target |
+| `DamageDealt`, at least `AUDIO_HEAVY_HIT_AMOUNT` | `hit_heavy` | sfx | the target |
+| `DamageDealt`, otherwise (`R-31.12`) | `hit_melee`, `hit_projectile`, `hit_area`, `hit_ultimate`, `hit_light` | sfx | the target |
+| `EntityDied` (not the player) | `enemy_death` | sfx | the unit |
+| `TelegraphStarted` | `boss_telegraph` | sfx | the boss |
+| `BossPhaseChanged` | `boss_impact` | sfx | the boss |
+| `KnockbackApplied` on the player | `boss_impact` | sfx | centred |
+| `BossDefeated` | `stinger_boss_defeated` | music | centred |
+| `AbilityFired` (`R-31.12`) | `cast_melee`, `cast_projectile`, `cast_area`, `cast_support`, `cast_ultimate` | sfx | the cast origin |
+| `UltimateUsed` | `cast_ultimate` | sfx | centred |
+| `XpCollected` | `xp_pickup` (pitch rises with a streak, `R-31.9`) | sfx | centred |
+| `EssenceBanked` | `essence_pickup` (streak) | sfx | the award position |
+| `LootDropped` | `loot_drop` | sfx | the drop |
+| `LootCollected`, `GoldMerged` | `loot_pickup` | sfx | centred |
+| `LevelUpOffered`, `AbilityEvolved` | `stinger_level_up` | music | centred |
+| `UpgradeApplied` | `upgrade_chosen` | ui | centred |
+| `RunEnded` victory / failure | `stinger_victory` / `stinger_defeat` | music | centred |
+| (drawn player: dash, jump, landing, stride; `R-31.11`) | `dash`, `jump`, `land`, `step` | sfx | centred |
+| (menu pointer and click; `R-31.16`) | `ui_hover`, `ui_click`, `ui_confirm`, `ui_back`, `ui_tab`, `ui_error` | ui | centred |
 
-Every `RunStarted`, `EntitySpawned`, `EssenceBanked`, `RewardGranted`, `RegionCleared`, `WaveCompleted`, `LevelUpSkipped` has **no cue** in the MVP (they are silent or handled by UI).
+Every other event is silent. `RunStarted`, `RewardGranted`, `WaveStarted`, `StatusApplied`, `PortalSpawned`, `BossIntroStarted`, `BossEnraged`, `SummonCreated` and the reroll and banish events have no cue yet: adding one is a cue record plus a binding entry.
 
-### 9.4 The music state machine
+#### The cue-to-file table
 
-States, each an original region/boss/menu cue (`RegionDef.musicCueId`/`ambienceCueId`, `07` §2.2; `MapDef.ambientAudioCueId`, `07` §2.1):
+Files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`); the folder is the pack: `impact/` Impact Sounds, `rpg/` RPG Audio, `ui/` Interface Sounds, `jingle/` Music Jingles. **Chosen from names and sizes, not by ear.**
 
-| State | Entered by | Track | Crossfade |
-|---|---|---|---|
-| `Menu` | hub route mount | `mus_menu` | — |
-| `Explore` | `RegionTransitionCompleted` / `RunStarted` | `mus_<regionMusicCueId>` | from previous over `PRES_MUSIC_XFADE_S` = 1.5 s (**new**) |
-| `Boss` | `BossIntroStarted` | `mus_boss_<bossId>` | in over `PRES_MUSIC_XFADE_S`; region bed fades under |
-| `Explore` (return) | `BossDefeated` | back to `mus_<regionMusicCueId>` | out of boss, in to region |
-| `Victory` / `Defeat` | `RunEnded` (by `outcome`) | `mus_victory` / `mus_defeat` | sting over the outro |
-| `Paused` | `SessionPhaseChanged` → `PAUSED` | none; current bed **ducked**, not stopped | duck to `PRES_MUSIC_PAUSE_GAIN` = 0.2 (**new**) |
-
-- **`PAUSED`/`LEVEL_UP` do not stop audio** (that would be jarring); the music bed ducks and UI cues remain audible, matching the sim's "the world is frozen but the app is alive" pause model (`02` §6).
-- **Region transitions crossfade, never cut:** `RegionTransitionStarted` begins the crossfade and `RegionTransitionCompleted` confirms the new bed; the old bed is released after the fade.
-- **The machine is driven by events only**, never by polling sim state; a missed event means no state change, which is safe because a wrong *track* can never affect gameplay.
-
-### 9.5 Per-category voice limits and the steal policy
-
-Because the sim can emit hundreds of events per second at the `13` §10 stress scene, the audio layer bounds concurrent voices per category. Limits are **new (this document)** presentation tunables:
-
-| Category | Max concurrent voices | Steal policy |
+| Cue | Pack | Files (`.ogg`) |
 |---|---|---|
-| Music | 1 (2 during crossfade) | never stolen |
-| Ambience | 4 loops | never stolen |
-| UI | 4 | oldest UI voice stolen first |
-| Combat | 24 one-shots | **steal the oldest lowest-priority voice**; priority from the cue record (a boss telegraph tone is priority 2 and is never stolen; an XP pickup chime is priority 0) |
-| Positional combat voices per second | rate-limited by `PRES_SFX_RATE_PER_CATEGORY` = 30/s (**new**) per cue category | excess requests **dropped**, not queued, so audio never lags behind the game |
+| `hit_light` | impact/ | impactGeneric_light_000, impactGeneric_light_001, impactGeneric_light_002, impactGeneric_light_003 |
+| `hit_melee` | impact/ | impactMetal_light_000, impactMetal_light_001, impactMetal_light_002 |
+| `hit_projectile` | impact/ | impactTin_medium_000, impactTin_medium_001, impactTin_medium_002 |
+| `hit_area` | impact/ | impactPlate_medium_000, impactPlate_medium_001, impactPlate_medium_002 |
+| `hit_ultimate` | impact/ | impactMetal_heavy_000, impactMetal_heavy_001, impactMetal_heavy_002 |
+| `hit_heavy` | impact/ | impactPunch_heavy_000, impactPunch_heavy_001, impactPunch_heavy_002 |
+| `hit_crit` | impact/ | impactMetal_medium_000, impactMetal_medium_001, impactMetal_medium_002 |
+| `player_hurt` | impact/ | impactSoft_heavy_000, impactSoft_heavy_001, impactSoft_heavy_002 |
+| `enemy_death` | impact/ | impactSoft_medium_000, impactSoft_medium_001, impactSoft_medium_002 |
+| `boss_telegraph` | impact/ | impactBell_heavy_000, impactBell_heavy_001 |
+| `boss_impact` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002 |
+| `cast_melee` | rpg/ | knifeSlice, knifeSlice2, drawKnife1 |
+| `cast_projectile` | rpg/ | drawKnife2, drawKnife3, clothBelt |
+| `cast_area` | impact/ | impactWood_medium_000, impactWood_medium_001, impactWood_medium_002 |
+| `cast_support` | ui/ | confirmation_003, confirmation_004 |
+| `cast_ultimate` | impact/ | impactMetal_heavy_003, impactMetal_heavy_004, impactBell_heavy_002 |
+| `dash` | rpg/ | cloth1, cloth2, cloth3 |
+| `jump` | rpg/ | cloth4, clothBelt2 |
+| `land` | rpg/ | dropLeather, handleSmallLeather, handleSmallLeather2 |
+| `step` | impact/ | footstep_grass_000, footstep_grass_001, footstep_grass_002, footstep_grass_003, footstep_grass_004 |
+| `xp_pickup` | ui/ | pluck_001, pluck_002 |
+| `essence_pickup` | ui/ | glass_001, glass_002, glass_003 |
+| `loot_drop` | ui/ | drop_001, drop_002, drop_003 |
+| `loot_pickup` | rpg/ | handleCoins, handleCoins2 |
+| `upgrade_chosen` | ui/ | confirmation_001, confirmation_002 |
+| `ui_hover` | ui/ | tick_001, tick_002, tick_004 |
+| `ui_click` | ui/ | click_001, click_002, click_003 |
+| `ui_confirm` | ui/ | confirmation_001, confirmation_002 |
+| `ui_back` | ui/ | back_001, back_002 |
+| `ui_tab` | ui/ | select_001, select_002, select_003 |
+| `ui_error` | ui/ | error_001, error_002 |
+| `stinger_level_up` | jingle/ | jingles_PIZZI07, jingles_PIZZI03 |
+| `stinger_victory` | jingle/ | jingles_STEEL07, jingles_STEEL02 |
+| `stinger_defeat` | jingle/ | jingles_SAX07 |
+| `stinger_boss_defeated` | jingle/ | jingles_STEEL01, jingles_STEEL14 |
 
-- **Cosmetic jitter uses `STREAM_COSMETIC` (index 4).** Per `02` §7.1, `STREAM_COSMETIC` is "VFX/audio jitter — **excluded from the state hash**, may advance freely". The audio layer's pitch/pan randomisation therefore draws from `STREAM_COSMETIC` and **never** from a gameplay stream, so audio randomness can never change a gameplay outcome (R-16.1) and can never desync a replay. This is the legal way for a render-side system to be "random".
-- **Drop, don't queue:** a dropped cue is counted for the profiler and otherwise ignored. Audio that arrives late is worse than audio that does not arrive.
+### 9.4 Music
+
+**Not built: there is no looping music.** No verified CC0 looping track has been found, so the music bus carries the four stingers (`stinger_level_up`, `stinger_victory`, `stinger_defeat`, `stinger_boss_defeated`) and its slider works on them. The earlier state machine (menu, explore, boss, victory and defeat tracks crossfading over the old `PRES_MUSIC_XFADE_S`) is **an open item**, to be designed with the first loop that is licensed: it needs a crossfade rule, a track per region and boss, and a pause duck beyond the one `R-31.10` already gives the bus. Until then `BossIntroStarted` and `RegionTransition*` are silent.
+
+### 9.5 Voice limits, rate limits and variation
+
+`R-31.5` (caps and eviction by priority: a boss telegraph, the player's hurt cue, an ultimate and the stingers are priority 2 and never evicted), `R-31.6` (cooldowns, a per-bus plays-per-second limit; excess plays are **dropped, not queued**, so sound never lags the game) and `R-31.7` (random variant that never repeats back to back, pitch and gain jitter) turn fifty hits in a frame into the few the cooldowns admit. The jitter comes from a private seeded generator in the mixer, **not `STREAM_COSMETIC`** as the earlier design said: the mixer lives in `services`, which has no stream to take, and a private one cannot touch the sim either. The mixer counts plays and drops by reason (`Mixer.state()`, used by the headless tests); the shipped page publishes no test API, so the browser spec observes the real `AudioContext` from outside (`tests/browser/p1-audio.spec.ts`).
 
 ### 9.6 Browser autoplay-unlock handling
 
-Browsers suspend an `AudioContext` created before a user gesture. Handling:
-
-1. `services/audio` creates the `AudioContext` **suspended** at run/hub load and sets `MasterGain` low.
-2. A **one-time** gesture listener (`pointerdown` or `keydown`, whichever comes first) calls `ctx.resume()` and then raises `MasterGain` to the configured level. This listener is registered by the hub's "start" interaction too, so the menu is already unlocked by the time a run starts.
-3. **Before unlock**, cue requests are **dropped** (not queued) and counted; music state transitions still update the *state machine* so that the correct track starts the moment audio unlocks (no burst of all missed sounds).
-4. On iOS-style interruptions and tab visibility changes, the context is resumed on the next gesture/visibility event; `02` §3.3 already zeroes the accumulator on return, so audio resuming cannot desync anything (audio holds no sim state).
+1. The host requests the mixer chunk at page load, but the `AudioContext` is **created on the first user gesture** (`pointerdown`, `keydown` or `touchend`, in the capture phase), so no browser blocks it; later gestures resume it after an interruption (`R-31.1`).
+2. Before the unlock a play is **dropped and counted** (`locked`), never queued, so no burst of missed sounds plays on unlock.
+3. A hidden tab suspends the context and showing it resumes it (`R-31.10`); a pause does not suspend it (the pause menu's clicks must sound), it silences the world's SFX and ducks the music instead. The sim's accumulator already zeroes on return (`02` §3.3), and audio holds no sim state, so neither can desync anything.
+4. Without WebAudio, or if the chunk or any file fails to load, the game runs unchanged and silent.
 
 ---
 
@@ -1030,7 +1038,7 @@ Adopted from `13` §2.1: render submission ≤ `PERF_RENDER_SUBMIT_BUDGET_MS` (2
 
 - **Never exceed `13` §7's draw-call or triangle budgets** at the `13` §10 stress scene. The instancing strategy (§3), LOD (§3.1), and the distance/frustum culls (§4.3) are the mechanisms.
 - **Never allocate in the render loop** (§4.4); the `13` §6.3 allocation guard and the §11.1 counters cover it.
-- **Never let a presentation change move the state hash.** `STREAM_COSMETIC` (`02` §7.1) is the only randomness the render/audio layers may draw from; render never writes sim state (charter §2.3, R-2.12), so a tier change is a render-configuration mutation only (`13` §9.5).
+- **Never let a presentation change move the state hash.** `STREAM_COSMETIC` (`02` §7.1) is the only sim stream the render layer may draw from, and the audio mixer draws from its own seeded generator instead (`R-29.7`); render never writes sim state (charter §2.3, R-2.12), so a tier change is a render-configuration mutation only (`13` §9.5).
 - **Never change what is simulated.** Distance/effects culls reduce what is *drawn*; the sim keeps simulating everything (`13` §7.5, §9.5). Notably `PERF_RENDER_DISTANCE_M` is a *render* cull and is **not** `ENEMY_CULL_DISTANCE_M` (R-7.9), which is a sim despawn rule and is not tier-dependent.
 
 ### 12.4 Tier application points in this layer
@@ -1084,7 +1092,7 @@ Each in-scope `R-` ID mapped to the section implementing it and the owning modul
 | R-14.7 (aim derivation from camera yaw) | §5.3 | `services/input` (owns `aimYaw`; nothing render-derived enters it) |
 | R-14.8 (determinism of control) | §5.3 | `services/input`, `sim/snapshot` (`lockOnHandle` is sim-authored, never render-authored) |
 | R-14.11 (`reduceMotion`) | §5.5, §5.6 | `render/scene/camera-rig.ts`, `render/shake` |
-| R-16.1 (`STREAM_COSMETIC` cosmetic-only) | §9.5, §12.3 | not built (no effects or audio draw from it) |
+| R-16.1 (`STREAM_COSMETIC` cosmetic-only) | §9.5, §12.3 | no effect draws from it; audio uses a private seeded generator (`R-31.7`) and never a sim stream |
 | R-18.16 (missing asset never alters sim) | §11.8, §11.9 | `render/models/registry.ts` (lane-0 fallback); `services/assets` not built |
 | R-2.7 + R-11.2 (per-class collision shape) | §11.5.2 (intake silhouette check) | build tooling (`tools/assets`, not built), `render/models` (consumes) |
 

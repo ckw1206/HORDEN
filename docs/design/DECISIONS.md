@@ -123,6 +123,7 @@
 - **Decision:** the owner asked for models, an art style, per-round escalation, per-round random events and a round-end choice, and explicitly left the design calls to the coordinator. That instruction overrides the init brief's scope ceiling (`AGENTS.md` §5, §1) for these five items **only**: the round events, the round-end choice and the escalation levers are designed in (`01` §19, R-11.22–R-11.24), and the charter lists them as an owner requirement. Nothing else is licensed: no audio, no new creatures or abilities, no events beyond the four of `R-19.7`.
 - **Rules changed under this override:** `RNG_STREAM_COUNT` 5 → 6 (`R-16.1`), the `R-16.5` hash fold gains the round state and the sixth stream, `R-11.5` gains the round factor, `R-11.16`, `R-11.17` and `R-9.1` gain a modifier each. Boss scaling (`R-12.11`) is unchanged.
 - **Reversal:** the owner narrowing the scope; the added rules are removed whole.
+- **Audio:** the "no audio" exclusion above is **lifted by D-540**; the rest of the override is unchanged.
 
 ## D-33 — The round loop: a round is a wave; events, escalation and the round-end choice (provisional)
 
@@ -1830,6 +1831,24 @@
   6. **Dash.** `player-animation.test.ts` drives the R-3.8 profile (40 m/s for 0.2 s) and R-21.4's leap (17.5 m/s for 0.4 s) through the machine at 144, 60, 30 and 20 fps, from standing and from a run; at 10 fps one dash step passes the teleport limit and no roll plays.
 - **Owner to confirm:** (a) the 35-degree angle and the 4 mm weld (`R-27.16`); (b) the Mage's robe reading as a single hem that follows both legs, with the leg showing through the front when it lifts high in the sprint; (c) no fingers on the Warrior and the Archer; (d) the shield, hammer and dagger loot meshes are gone until a base item needs them; (e) the death clip plays only if the sim emits the player's `EntityDied` before the results screen replaces the run view, which the browser gate does not show.
 - **Reversal:** restore `p.use_smooth = True` in `strip_uvs_and_attrs`, drop `weld_seams` and the mage budgets, restore the three loot files from git, and remove the `self` branch in `impact`.
+
+## D-540 — Audio: the exclusion lifted, a WebAudio mixer, four CC0 Kenney packs, volume settings saved
+
+- **Date:** 2026-11-19. **Supersedes** the audio exclusion in D-32 (marked there; D-32 is not renumbered).
+- **Source:** the owner ruled to lift D-32's exclusion and add audio from free CC0 packs; the coordinator set the scope. Packs (all CC0 1.0, each page states "Creative Commons CC0" and each pack's `License.txt` is shipped beside its files, `public/assets/audio/`): Kenney Impact Sounds <https://kenney.nl/assets/impact-sounds>, RPG Audio <https://kenney.nl/assets/rpg-audio>, Interface Sounds <https://kenney.nl/assets/interface-sounds>, Music Jingles <https://kenney.nl/assets/music-jingles>. The `.ogg` files are used unmodified (92 files, about 0.87 MB).
+- **Decision (rules `R-31.1`–`R-31.16`, design `09` §9):**
+  1. **Module.** `services/audio` (L3, imports `core` and `content` only) holds the mixer, the cue registry, the event bindings and the locomotion tracker; no dependency added (raw Web Audio, `09` §9.1). `app/run/audio-sink` queues the events and drains them after the draw; `app/shell/audio-host` unlocks on the first gesture, follows the settings and the tab, and sounds menus. The module is a separate chunk, requested at page load.
+  2. **Mixer.** Master gain, a compressor as limiter, and `sfx`, `ui` and `music` buses (`R-31.3`, `R-31.4`); per-cue cooldowns and voice caps, per-bus voice caps with priority eviction and a plays-per-second limit (`R-31.5`, `R-31.6`); random variant, pitch and gain per play (`R-31.7`); distance and pan relative to the player (`R-31.8`); a rising pickup streak (`R-31.9`).
+  3. **Settings.** `masterVolume`, `musicVolume`, `sfxVolume` (slider positions, decibel scaling) and `audioMuted` join `SettingsModel` and the durable `SettingsDoc`, additive with defaults and no `saveVersion` bump (`12` §5.2 A5); the three shelved volume rows leave the Later shelf and an Audio section holds the live ones.
+  4. **Music.** Stingers only; no looping music (none verified CC0). The music bus and its slider exist. Looping music and ambience are an open item (`09` §9.4).
+- **Owner to confirm** (smallest reversible options taken):
+  - (a) **Pause is a duck, not a suspend.** The task said "suspended when paused"; a suspended context would silence the pause menu's own clicks, so a pause silences the world's SFX bus and ducks the music instead and only a hidden tab suspends (`R-31.10`).
+  - (b) **No separate UI volume:** the UI bus follows the SFX slider.
+  - (c) **Dash, jump, landing and footsteps are read off the drawn player** (speed, grounded flag, stride) because the sim emits no event for them (`R-31.11`); the dash threshold in particular is a guess against the 40 m/s dash (R-3.8).
+  - (d) **Jitter from a private seeded generator**, not `STREAM_COSMETIC` (`09` §9.5): `services` has no sim stream, and a private one cannot touch the sim either.
+  - (e) **Every file and every number is chosen by proxy, never by ear.** Nobody has listened to the result: the cue-to-file mapping (`09` §9.3), the gains, caps, cooldowns and the stinger choices need an owner playtest. Upgrading a returning profile logs one F3 repair for the four missing audio fields and rewrites the record, as the earlier additive settings did.
+  - (f) **No test API in the shipped page** (D-11, Q-17): the production browser spec wraps `AudioContext`, `fetch`, `decodeAudioData` and `AudioBufferSourceNode.start` from an init script and reads which file each started voice is, so it asserts on the real WebAudio calls.
+- **Reversal:** delete `services/audio`, `app/run/audio-sink`, `app/shell/audio-host`, `public/assets/audio` and the three wiring edits (`run-driver`, `run-lifecycle`, `app-controller`/`app-shell`); drop the four settings fields and restore the three shelved rows; remove `R-31` and `09` §9's built text. No sim file changed, so no hash or fixture is affected.
 
 ## D-541 — Dev-only admin overlay: a tunables registry, one override seam, debug commands, presets
 

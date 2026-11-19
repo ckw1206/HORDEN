@@ -269,6 +269,10 @@ describe("hub port: the profile read model, the settings model and the run setup
       difficulty: true,
       locale: true,
       highContrastHud: true,
+      masterVolume: true,
+      musicVolume: true,
+      sfxVolume: true,
+      audioMuted: true,
     };
     const setup: Record<keyof RunSetup, true> = {
       mode: true,
@@ -290,7 +294,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       resetSkillTree: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      8, 8, 5, 10,
+      8, 12, 5, 10,
     ]);
   });
 

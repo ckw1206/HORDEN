@@ -13,7 +13,7 @@ unlocks creatures and permanent upgrades. The original intent and scope ceiling 
 partial (`docs/design/15-roadmap.md` §3). The build opens on the Start screen, then the Camp hub
 (lab, collection, statistics, settings); a run is a full-window three.js scene: move with WASD
 and the mouse, jump and dash, fight an auto-attacking horde, pick level-up cards, read the results
-screen. Essence buys meta upgrades and unlocks between runs. Audio is not built. The
+screen. Essence buys meta upgrades and unlocks between runs. Sound effects, menu sounds and stingers play from free CC0 files (`docs/design/09-presentation.md` §9); looping music is not built. The
 deterministic simulation also runs headlessly and is well tested. Details, open questions and the
 next milestones: **[`docs/STATUS.md`](docs/STATUS.md)**.
 

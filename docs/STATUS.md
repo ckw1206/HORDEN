@@ -41,9 +41,11 @@ arm64 runs; determinism also checked per hash-moving branch in a linux/amd64
   | Stale-content cleanup: handoff notes, research pack, ui-v2 canvas export and dead exports removed; docs corrected; duplicate-decision test | `7dfee66` | D-534 |
   | Model build fixes: Mage robe follows the legs (23 bones, no stray bone), hard edges past 35° with split normals on classes, bosses and loot, piece seams welded, unmapped loot meshes removed, player death clip cued, dash roll tested (R-27.16) | `5d8947a` | D-535 |
   | Glow and colour grading: half-float post chain with bloom, vignette and Neutral tone mapping, HDR effect cores, re-graded toon ramp and lights, per-map sun, fog and exposure read, 128 px Silkscreen damage numbers, post off on software renderers (R-29) | `360b854` | D-533 |
+  | Audio: `services/audio` mixer (buses, limiter, voice caps, rate limits, distance and pan), 35 cues from four CC0 Kenney packs, event bindings, menu sounds, dash/jump/land/steps from the drawn player, Audio settings section with saved volumes and a mute; stingers only, no looping music; **nobody has listened to the mix** | `feat/audio` | D-540 |
 
 - Third-party assets, all CC0, each recorded with its source URL in `DECISIONS.md` and a
-  licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Quaternius Universal
+  licence file beside the assets: Kenney Particle Pack, Kenney Nature Kit, Kenney Impact Sounds, RPG
+  Audio, Interface Sounds and Music Jingles (D-540), Quaternius Universal
   Base Characters, Modular Character Outfits – Fantasy, Universal Animation Library and Medieval
   Weapons (free tiers only). Models are built by committed Blender scripts under `tools/models/`
   (Blender 5.3, `/Applications/Blender.app/Contents/MacOS/Blender --background --python`).
@@ -96,6 +98,7 @@ Taken as the smallest reversible option while the owner was away; each is record
 - D-531: blob shadows instead of shadow maps; hit pause on crit kills, crit hits on a boss and boss defeat only; a heavy hit is `KnockbackApplied` on the player; every R-28 number. Props, loot and ghosts have no shadow.
 - D-532: `melee_arc` and `projectile` skills play `attack`, every other delivery plays `cast`; Mage blink plays no roll; R-27.15 thresholds and fades tuned by eye.
 - D-530: keep the stock player sweep, or accept the engine's 1 cm skin (change four expected contact values and install the region).
+- D-540: pause ducks the world's SFX and the music instead of suspending the context; the UI bus follows the SFX slider; dash, jump and steps are read off the drawn player; every cue file and number was chosen by proxy and needs an owner playtest; looping music and ambience are open.
 - D-535: the 35° edge angle and 4 mm weld; no fingers on the Warrior and Archer (sources exceed the 8,000-triangle Player row); the Mage's raised piece budgets; the three unmapped loot meshes deleted. The Warrior still shows torn, jagged geometry around the shield arm, and the death clip has no end-to-end evidence in a real run.
 - D-533: Neutral tone mapping; every bloom, gain and grade number in R-29 is tuned by eye against pixel limits on staged scenes; GPU frame cost is unmeasured (the test browser is a software rasteriser; use `?gputime=1` on a GPU); Verdant reads about 17% darker than before; `FX_CORE_GAIN` is guarded only by the browser pixel spec.
 - The design values D-460–D-476 from the earlier design pass.
@@ -131,7 +134,7 @@ Taken as the smallest reversible option while the owner was away; each is record
   - closing #28;
   - disabling the CI workflow files in the Actions UI, and Dependabot if wanted;
   - GPU frame timings;
-  - audio.
+  - a listening playtest of the audio mix (D-540), and licensed looping music.
 - **Browser reds** (known-flaky set; all pass on rerun): `p15-gate.spec.ts:248`,
   `p3-perf.spec.ts:240`, `p2-gate.spec.ts:756`, `m0-controls.spec.ts:66`. Read a red set by test
   name, never by count, and compare it with the base revision.

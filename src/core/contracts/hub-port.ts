@@ -162,7 +162,7 @@ export interface ProfileReadModel {
  * §2.4 ships disabled (graphics tier, three volumes, damage numbers) are not here: there is
  * nothing behind them to read or write.
  *
- * `camSensitivity`, `difficulty`, `reducedMotion`, `locale` and `highContrastHud` reach the
+ * `camSensitivity`, `difficulty`, `reducedMotion`, `locale`, `highContrastHud` and the four audio fields reach the
  * durable record (`12` §5.2); `invertY`, `uiScale` and `screenShake` last for the session.
  * Only `difficulty` and `reducedMotion` reach a run (`R-16.5`). `reducedMotion`
  * and `screenShake` round-trip through the one persisted bit by `08` §11.1's lossy rule.
@@ -184,6 +184,14 @@ export interface SettingsModel {
   readonly locale: UiLocale;
   /** UI v2 §8 — opaque dock windows, a heavier outline and a hatched cooldown sweep. */
   readonly highContrastHud: boolean;
+  /** `R-31.2` — the master volume slider position, `[0, 1]`. */
+  readonly masterVolume: number;
+  /** `R-31.2` — the music volume slider position, `[0, 1]`. */
+  readonly musicVolume: number;
+  /** `R-31.2` — the SFX volume slider position, `[0, 1]`; the UI bus follows it. */
+  readonly sfxVolume: number;
+  /** `R-31.2` — all sound off, whatever the sliders say. */
+  readonly audioMuted: boolean;
 }
 
 /** The hub's port to the profile and the settings (`08` §2.2). */

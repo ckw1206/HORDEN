@@ -86,6 +86,21 @@ module.exports = {
       to: { path: "^src/sim/physics/" },
     },
     {
+      name: "audio-no-sim",
+      severity: "error",
+      comment:
+        "D-540: the audio module is presentation; it never imports the sim (R-31), and only `app` reaches it.",
+      from: { path: "^src/services/audio/" },
+      to: { path: "^src/sim/" },
+    },
+    {
+      name: "audio-app-only",
+      severity: "error",
+      comment: "D-540: services/audio is consumed by app (the shell host and the run sink) only.",
+      from: { path: "^src/", pathNot: "^src/(app|services/audio)/" },
+      to: { path: "^src/services/audio/" },
+    },
+    {
       // IR-10, the services half: the ban is stated for every module outside
       // `core`/`content`. `sim` is covered by `sim-no-browser-libs` above;
       // this rule covers `services`. IR-10's exceptions for `services/save`

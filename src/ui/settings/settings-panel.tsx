@@ -31,6 +31,7 @@ const SECTION_KEY: Readonly<Record<SettingsSection, keyof SettingsStrings>> = {
   controls: "sectionControls",
   display: "sectionDisplay",
   accessibility: "sectionAccessibility",
+  audio: "sectionAudio",
 };
 
 /** The markup and the handlers it wires. Pure; no hooks. */
@@ -283,6 +284,76 @@ function AccessibilityRows({ settings, actions, strings }: RowsProps) {
   );
 }
 
+interface VolumeRowProps {
+  readonly id: string;
+  readonly label: string;
+  readonly value: number;
+  readonly onChange: (value: number) => void;
+}
+
+/** One volume slider: a position in `[0, 1]`, shown as a percentage (`R-31.2`). */
+function VolumeRow({ id, label, value, onChange }: VolumeRowProps) {
+  const controlId = `hz-set-${id}`;
+  return (
+    <div className="hz-setting" data-testid={`setting-${id}`}>
+      <div className="hz-setting-text">
+        <label htmlFor={controlId} className="hz-setting-label">
+          {label}
+        </label>
+      </div>
+      <div className="hz-setting-slider">
+        <input
+          id={controlId}
+          className="hz-slider"
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={value}
+          data-testid={`setting-${id}-control`}
+          onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+        />
+        <output htmlFor={controlId} className="hz-slider-value">
+          {`${Math.round(value * 100)}%`}
+        </output>
+      </div>
+    </div>
+  );
+}
+
+function AudioRows({ settings, actions, strings }: RowsProps) {
+  return (
+    <>
+      <VolumeRow
+        id="master-volume"
+        label={strings.masterVolume}
+        value={settings.masterVolume}
+        onChange={actions.setMasterVolume}
+      />
+      <VolumeRow
+        id="music-volume"
+        label={strings.musicVolume}
+        value={settings.musicVolume}
+        onChange={actions.setMusicVolume}
+      />
+      <VolumeRow
+        id="sfx-volume"
+        label={strings.sfxVolume}
+        value={settings.sfxVolume}
+        onChange={actions.setSfxVolume}
+      />
+      <Toggle
+        id="audio-muted"
+        label={strings.audioMuted}
+        value={settings.audioMuted}
+        strings={strings}
+        onChange={actions.setAudioMuted}
+        help={strings.audioHelp}
+      />
+    </>
+  );
+}
+
 interface RowsProps {
   readonly settings: SettingsModel;
   readonly actions: SettingsActions;
@@ -294,6 +365,7 @@ const ROWS: Readonly<Record<SettingsSection, (props: RowsProps) => ReactElement>
   controls: ControlsRows,
   display: DisplayRows,
   accessibility: AccessibilityRows,
+  audio: AudioRows,
 };
 
 /** Render the panel for a settings value. */

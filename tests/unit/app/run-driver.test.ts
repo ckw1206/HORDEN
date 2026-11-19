@@ -9,7 +9,14 @@
  */
 import { PUFFED_UP_RENDER_SCALE } from "@/content/challenges";
 import { describe, expect, it, vi } from "vitest";
-import { createRunDriver, createRunSim, P1_RUN_SETUP, type RunDriverDeps } from "@/app/run";
+import {
+  createRunDriver,
+  createRunSim,
+  P1_RUN_SETUP,
+  type AudioPort,
+  type RunDriverDeps,
+} from "@/app/run";
+import { EVENT_BINDINGS, type Mixer } from "@/services/audio";
 import type { EventSink, RenderSnapshot } from "@/core/contracts";
 import type { GameEvent } from "@/core/events";
 import type { EntityHandle } from "@/core/ids";
@@ -63,7 +70,9 @@ interface FakeInput extends InputService {
   phases: string[];
 }
 
-function createHarness(options: { reportRestartFailure?: boolean; challengeId?: string } = {}) {
+function createHarness(
+  options: { reportRestartFailure?: boolean; challengeId?: string; audio?: AudioPort } = {},
+) {
   const scheduler = createScheduler();
   const renderers: Array<
     RunRenderer & {
@@ -190,6 +199,7 @@ function createHarness(options: { reportRestartFailure?: boolean; challengeId?: 
     ...(options.reportRestartFailure
       ? { onRestartFailure: (error: unknown) => void restartFailures.push(error) }
       : {}),
+    ...(options.audio === undefined ? {} : { audio: options.audio }),
   });
   let clock = 0;
   /** Advance `frames` rendered frames of real time. */
@@ -747,6 +757,122 @@ describe("RunDriver — the F2 tally feed (08 §8.1)", () => {
     const first = h.store.getState().tally;
     h.run(3);
     expect(h.store.getState().tally).toBe(first);
+    h.driver.dispose();
+  });
+});
+
+describe("RunDriver — audio (R-31.13, R-31.10, R-31.15)", () => {
+  /** A recording mixer behind an engine port that can be switched on later. */
+  function audioRig() {
+    const plays: Array<{ cue: string; x?: number; z?: number }> = [];
+    const paused: boolean[] = [];
+    const listeners: number[][] = [];
+    const mixer = {
+      admits: () => true,
+      play: (cue: string, o?: { x?: number; z?: number }) => {
+        plays.push({ cue, ...(o?.x === undefined ? {} : { x: o.x, z: o.z! }) });
+        return true;
+      },
+      setPaused: (p: boolean) => paused.push(p),
+      setListener: (...args: number[]) => listeners.push(args),
+    } as unknown as Mixer;
+    let on = true;
+    const engine = {
+      mixer,
+      bindings: EVENT_BINDINGS,
+      queueCapacity: 8,
+      createLocomotion: () => ({ update() {}, reset() {} }),
+    };
+    const port: AudioPort = { engine: () => (on ? engine : null) };
+    return { plays, paused, listeners, port, setOn: (v: boolean) => (on = v) };
+  }
+
+  it("R-31.15: plays an event the sim emitted after the frame it was drawn in, and not before", () => {
+    const a = audioRig();
+    const h = createHarness({ audio: a.port });
+    h.driver.start();
+    h.run(2);
+    h.sinks[0]!.emit({ kind: "XpCollected", tick: 1, orbValue: 1, totalXp: 1, level: 1 });
+    expect(a.plays).toEqual([]);
+    h.run(1);
+    expect(a.plays).toEqual([{ cue: "xp_pickup" }]);
+    h.run(3);
+    expect(a.plays).toHaveLength(1);
+    h.driver.dispose();
+  });
+
+  it("R-31.12: recognises the player in the run's own events: a hit on the player is player_hurt", () => {
+    const a = audioRig();
+    const h = createHarness({ audio: a.port });
+    h.driver.start();
+    h.run(1);
+    const player = playerHandleOf(h.sims[0]!.world) as EntityHandle;
+    h.sinks[0]!.emit({
+      kind: "DamageDealt",
+      tick: 1,
+      sourceHandle: 12345 as EntityHandle,
+      targetHandle: player,
+      amount: 3,
+      overkill: 0,
+      element: "physical",
+      wasCrit: false,
+      abilityId: null,
+    } as unknown as GameEvent);
+    h.run(1);
+    expect(a.plays.map((p) => p.cue)).toContain("player_hurt");
+    h.driver.dispose();
+  });
+
+  it("R-31.10: sets the listener from the drawn player each frame and ducks the world while paused, restoring on dispose", () => {
+    const a = audioRig();
+    const h = createHarness({ audio: a.port });
+    h.driver.start();
+    h.run(3);
+    expect(a.listeners.length).toBe(3);
+    const player = h.renderers[0]!.draws[2]!.player;
+    expect(a.listeners[2]!.slice(0, 2)).toEqual([player.x, player.z]);
+    expect(a.paused.at(-1)).toBe(false);
+    h.driver.bridge.pause();
+    h.run(2);
+    expect(a.paused.at(-1)).toBe(true);
+    h.driver.dispose();
+    expect(a.paused.at(-1)).toBe(false);
+  });
+
+  it("R-31.13: queues nothing and does nothing while the engine has not loaded, then works once it has", () => {
+    const a = audioRig();
+    a.setOn(false);
+    const h = createHarness({ audio: a.port });
+    h.driver.start();
+    h.run(1);
+    h.sinks[0]!.emit({ kind: "XpCollected", tick: 1, orbValue: 1, totalXp: 1, level: 1 });
+    h.run(2);
+    expect(a.plays).toEqual([]);
+    a.setOn(true);
+    h.sinks[0]!.emit({ kind: "XpCollected", tick: 2, orbValue: 1, totalXp: 2, level: 1 });
+    h.run(1);
+    expect(a.plays).toEqual([{ cue: "xp_pickup" }]);
+    h.driver.dispose();
+  });
+
+  it("R-31.13: drops events past the queue capacity", () => {
+    const a = audioRig();
+    const h = createHarness({ audio: a.port });
+    h.driver.start();
+    h.run(1);
+    for (let i = 0; i < 20; i += 1) {
+      h.sinks[0]!.emit({ kind: "XpCollected", tick: 1, orbValue: 1, totalXp: i, level: 1 });
+    }
+    h.run(1);
+    expect(a.plays).toHaveLength(8);
+    h.driver.dispose();
+  });
+
+  it("R-31.1: is silent and unchanged with no audio port", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.sinks[0]!.emit({ kind: "XpCollected", tick: 1, orbValue: 1, totalXp: 1, level: 1 });
+    expect(() => h.run(3)).not.toThrow();
     h.driver.dispose();
   });
 });

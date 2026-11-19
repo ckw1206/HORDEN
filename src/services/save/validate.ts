@@ -1263,12 +1263,19 @@ export const SETTINGS_DECLARED = [
   "reduceMotion",
   "locale",
   "highContrastHud",
+  "masterVolume",
+  "musicVolume",
+  "sfxVolume",
+  "audioMuted",
 ] as const;
 
 const LOCALE_VALUES: readonly UiLocale[] = ["en-US", "zh-Hant-TW"];
 
 /** The rule a repaired `locale` or `highContrastHud` names. */
 const UI_SETTINGS_RULE = "12-save.md §5.2 (UI v2 settings); 12-save.md §7.4";
+
+/** The rule a repaired audio setting names. */
+const AUDIO_SETTINGS_RULE = "12-save.md §5.2 (audio settings, R-31.2); 12-save.md §7.4";
 
 /**
  * D6 validator — a WHOLE-RECORD validator (the settings payload stands alone,
@@ -1383,12 +1390,47 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
         to: defaults.highContrastHud,
       });
     }
+    const volume = (key: "masterVolume" | "musicVolume" | "sfxVolume"): number =>
+      repairNumericField(
+        "settings",
+        raw,
+        key,
+        { int: false, min: 0, max: 1, default: defaults[key], rule: AUDIO_SETTINGS_RULE },
+        repairs,
+      );
+    const masterVolume = volume("masterVolume");
+    const musicVolume = volume("musicVolume");
+    const sfxVolume = volume("sfxVolume");
+    let audioMuted = defaults.audioMuted;
+    if (!hasOwn(raw, "audioMuted")) {
+      repairs.push({
+        path: "settings.audioMuted",
+        action: "missing-field-default",
+        rule: AUDIO_SETTINGS_RULE,
+        from: undefined,
+        to: defaults.audioMuted,
+      });
+    } else if (typeof raw["audioMuted"] === "boolean") {
+      audioMuted = raw["audioMuted"];
+    } else {
+      repairs.push({
+        path: "settings.audioMuted",
+        action: "out-of-grammar-defaulted",
+        rule: AUDIO_SETTINGS_RULE,
+        from: raw["audioMuted"],
+        to: defaults.audioMuted,
+      });
+    }
     const entries: [string, unknown][] = [
       ["camSensitivity", camSensitivity],
       ["difficulty", difficulty],
       ["reduceMotion", reduceMotion],
       ["locale", locale],
       ["highContrastHud", highContrastHud],
+      ["masterVolume", masterVolume],
+      ["musicVolume", musicVolume],
+      ["sfxVolume", sfxVolume],
+      ["audioMuted", audioMuted],
     ];
     collectUnknownKeys(raw, SETTINGS_DECLARED, entries);
     return Object.fromEntries(entries) as unknown as SettingsDoc;

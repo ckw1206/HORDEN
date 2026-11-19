@@ -36,6 +36,10 @@ const SETTINGS: SettingsModel = {
   difficulty: "Hard",
   locale: "en-US",
   highContrastHud: false,
+  masterVolume: 0.8,
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  audioMuted: false,
 };
 
 const VIEW: PauseView = {

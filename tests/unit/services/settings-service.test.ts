@@ -23,6 +23,10 @@ const STORED: SettingsDoc = {
   reduceMotion: true,
   locale: "en-US",
   highContrastHud: false,
+  masterVolume: 0.8,
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  audioMuted: false,
 };
 
 function inputSpy() {
@@ -81,7 +85,7 @@ describe("settings service over the real save service", () => {
     expect(spy.putsTo("settings")).toBe(1);
   });
 
-  it("a session-only change writes nothing and the record keeps only the five fields", async () => {
+  it("a session-only change writes nothing and the record keeps only the nine durable fields", async () => {
     const { svc, save } = await loaded();
     svc.write({ invertY: true });
     svc.write({ uiScale: 1.5 });
@@ -91,12 +95,41 @@ describe("settings service over the real save service", () => {
     expect(svc.read().invertY).toBe(true);
     expect(svc.read().uiScale).toBe(1.5);
     expect(Object.keys(save.peekSettings() ?? {}).sort()).toEqual([
+      "audioMuted",
       "camSensitivity",
       "difficulty",
       "highContrastHud",
       "locale",
+      "masterVolume",
+      "musicVolume",
       "reduceMotion",
+      "sfxVolume",
     ]);
+  });
+
+  it("the four audio fields persist, clamp to [0, 1] and come back on a reload (R-31.2)", async () => {
+    const { svc } = await loaded();
+    svc.write({ masterVolume: 0.25, musicVolume: 9, sfxVolume: -3, audioMuted: true });
+    expect(svc.read()).toMatchObject({
+      masterVolume: 0.25,
+      musicVolume: 1,
+      sfxVolume: 0,
+      audioMuted: true,
+    });
+    await svc.flush();
+    await drainWriteQueue();
+    expect(spy.putsTo("settings")).toBe(1);
+    const again = createSettingsService({
+      save: quietService(),
+      input: inputSpy(),
+      onNotice: () => {},
+    });
+    expect(await again.load()).toMatchObject({
+      masterVolume: 0.25,
+      musicVolume: 1,
+      sfxVolume: 0,
+      audioMuted: true,
+    });
   });
 
   it("locale and the high-contrast HUD persist and come back on a reload (12 §5.2)", async () => {
@@ -138,6 +171,10 @@ describe("settings service over the real save service", () => {
       reduceMotion: false,
       locale: "en-US",
       highContrastHud: false,
+      masterVolume: 0.8,
+      musicVolume: 0.6,
+      sfxVolume: 0.8,
+      audioMuted: false,
     });
   });
 
@@ -269,6 +306,10 @@ describe("settings service live effects over a stub save port", () => {
       reduceMotion: false,
       locale: "en-US",
       highContrastHud: false,
+      masterVolume: 0.8,
+      musicVolume: 0.6,
+      sfxVolume: 0.8,
+      audioMuted: false,
     });
   });
 

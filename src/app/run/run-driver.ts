@@ -43,6 +43,7 @@ import {
 import { playerHandleOf } from "@/sim/player";
 import type { EntityHandle } from "@/core/ids";
 import { createRunTally, type RunUiStore } from "@/ui";
+import { createRunAudio, type AudioPort, type RunAudio } from "./audio-sink";
 import {
   createHitFlashSink,
   type CastRecord,
@@ -90,6 +91,8 @@ export interface RunDriverDeps {
   readonly onRestartFailure?: (error: unknown) => void;
   /** The shell's and the save flow's commands, reached through the bridge. */
   readonly hostCommands?: Pick<BridgeHost, "quitToMenu" | "keepProgress">;
+  /** Where the run finds the audio engine (`09` §9); absent, the run is silent. */
+  readonly audio?: AudioPort;
 }
 
 /** The driver over one page's runs. */
@@ -132,6 +135,8 @@ interface ActiveRun {
   readonly castSkill: (info: CastRecord) => void;
   readonly bankEssence: (info: WispRecord) => void;
   readonly impact: (info: ImpactRecord) => void;
+  /** The run's audio queue; `null` when the host wires no audio. */
+  readonly audio: RunAudio | null;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -179,6 +184,7 @@ export function createRunDriver(
     run.frameToken = null;
     run.loop.dispose();
     run.input.dispose();
+    run.audio?.dispose();
     run.renderer.dispose();
   }
 
@@ -257,7 +263,9 @@ export function createRunDriver(
     // A clamped delta means the gap the springs would have eased across is gone; snap the
     // rig instead (`09` §5.2).
     if (drawDt < rawDeltaSeconds) run.renderer.resetView?.();
-    run.renderer.draw(publishRenderSnapshot(sim, run.loop.alpha), drawDt, input);
+    const snapshot = publishRenderSnapshot(sim, run.loop.alpha);
+    run.renderer.draw(snapshot, drawDt, input);
+    run.audio?.frame(snapshot, drawDt, input.aimYaw, sim.world.run.phase === "PAUSED");
 
     publishToStore(run);
     tap?.afterFrame(sim, rawDeltaSeconds * 1000);
@@ -275,10 +283,12 @@ export function createRunDriver(
 
     const hits = createHitFlashSink();
     const runSeed = deps.newSeed();
+    let audio: RunAudio | null = null;
     const sim = buildSim(runSeed, {
       emit(event) {
         hits.emit(event);
         tally.ingest(event);
+        audio?.emit(event);
       },
     });
     // `08` §16.4: the dash pips show the run's class's dash style.
@@ -291,6 +301,7 @@ export function createRunDriver(
       console.warn("run-driver: the built sim has no player entity; the F2 tally counts no player");
     }
     tally.reset(playerHandle ?? (-1 as EntityHandle), runSeed);
+    if (deps.audio !== undefined) audio = createRunAudio(deps.audio, playerHandle ?? -1);
     const renderer = deps.createRenderer(host);
     // R-1.18: a Challenge may draw enemies at another size; the run's frozen effects say which.
     renderer.setEnemyScale?.(sim.world.progression.challenge.enemyRenderScale);
@@ -370,6 +381,7 @@ export function createRunDriver(
         impactInfo.self = info.handle === playerHandle;
         renderer.impact?.(impactInfo);
       },
+      audio,
       frameToken: null,
       lastFrameMs: null,
       disposed: false,

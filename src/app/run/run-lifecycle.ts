@@ -48,7 +48,13 @@ import {
 /** What a lifecycle is built from. */
 export interface RunLifecycleDeps extends Pick<
   RunDriverDeps,
-  "createRenderer" | "createInput" | "newSeed" | "requestFrame" | "cancelFrame" | "onRestartFailure"
+  | "createRenderer"
+  | "createInput"
+  | "newSeed"
+  | "requestFrame"
+  | "cancelFrame"
+  | "onRestartFailure"
+  | "audio"
 > {
   /** The save boundary the run settles through. */
   readonly save: RunSaveSeam;
@@ -271,6 +277,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     requestFrame: deps.requestFrame,
     cancelFrame: deps.cancelFrame,
     ...(deps.onRestartFailure === undefined ? {} : { onRestartFailure: deps.onRestartFailure }),
+    ...(deps.audio === undefined ? {} : { audio: deps.audio }),
     buildSim,
     hostCommands: {
       quitToMenu: () => {

@@ -12,6 +12,10 @@ const BASE: SettingsModel = {
   difficulty: "Normal",
   locale: "en-US",
   highContrastHud: false,
+  masterVolume: 0.8,
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  audioMuted: false,
 };
 
 describe("settings store", () => {

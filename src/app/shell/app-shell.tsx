@@ -17,6 +17,7 @@ import { HEARTWOOD_EFFECTS } from "@/sim/heartwoods";
 import { HubShell } from "@/ui/shell";
 import { createRunSurface, newRunSeed } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
+import { createAudioHost } from "./audio-host";
 import { mountNotices } from "./notices";
 
 /** `R-22.7` — the heartwood effects by id, for the Tree tab's node card. */
@@ -79,13 +80,17 @@ export function paintAfterSettings(
 /** Mount the app into `root`. */
 export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDeps()): AppHandle {
   const notices = mountNotices(root);
+  const audio = createAudioHost(root.ownerDocument, import.meta.env.BASE_URL);
   const controller = createAppController({
     ...deps,
+    audio,
     createRunSurface: () => createRunSurface(root),
     onNotice: notices.notify,
     // A run that cannot start is told to the player; the cause also goes to the console.
     onError: (error) => console.error(error),
   });
+
+  audio.bindSettings(controller.settingsStore);
 
   const container = root.ownerDocument.createElement("div");
   container.setAttribute("data-hub-host", "");
@@ -119,6 +124,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
       disposed = true;
       window.removeEventListener("pagehide", onPageHide);
       controller.dispose();
+      audio.dispose();
       hub.unmount();
       container.remove();
       notices.dispose();

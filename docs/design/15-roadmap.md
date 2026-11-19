@@ -728,4 +728,4 @@ six branches have landed with their browser evidence and the owner has confirmed
 entries among D-460–D-476.
 
 **Non-goals.** A fourth class or creature; trading, a shop, crafting beyond upgrade and salvage;
-item sets or uniques; gem sockets; gear on enemies; any server or account work; audio.
+item sets or uniques; gem sockets; gear on enemies; any server or account work. (Audio left this list under `DECISIONS.md` D-540.)

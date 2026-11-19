@@ -253,6 +253,7 @@ export type {
   UiScale,
 } from "./hub-port";
 export type { MetaStatKey, MetaStats, MetaUpgradeId, UnlockId } from "./meta";
+export { AUDIO_DEFAULT_MASTER, AUDIO_DEFAULT_MUSIC, AUDIO_DEFAULT_SFX } from "./audio";
 export { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "./camera";
 
 export type { LootItemDrop, RunLootLedger } from "./loot";

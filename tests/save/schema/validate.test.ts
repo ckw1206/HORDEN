@@ -522,6 +522,10 @@ describe("D6 settings (§5.2)", () => {
       ["settings.reduceMotion", "missing-field-default"],
       ["settings.locale", "missing-field-default"],
       ["settings.highContrastHud", "missing-field-default"],
+      ["settings.masterVolume", "missing-field-default"],
+      ["settings.musicVolume", "missing-field-default"],
+      ["settings.sfxVolume", "missing-field-default"],
+      ["settings.audioMuted", "missing-field-default"],
     ]);
     expect(value).toEqual(defaultSettings());
   });
@@ -533,6 +537,10 @@ describe("D6 settings (§5.2)", () => {
     expect(repairs).toEqual([
       ["settings.locale", "missing-field-default"],
       ["settings.highContrastHud", "missing-field-default"],
+      ["settings.masterVolume", "missing-field-default"],
+      ["settings.musicVolume", "missing-field-default"],
+      ["settings.sfxVolume", "missing-field-default"],
+      ["settings.audioMuted", "missing-field-default"],
     ]);
     expect(value).toEqual({
       camSensitivity: 2,
@@ -540,6 +548,10 @@ describe("D6 settings (§5.2)", () => {
       reduceMotion: true,
       locale: "en-US",
       highContrastHud: false,
+      masterVolume: 0.8,
+      musicVolume: 0.6,
+      sfxVolume: 0.8,
+      audioMuted: false,
     });
   });
 

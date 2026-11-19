@@ -110,6 +110,10 @@ const GOOD_SETTINGS = {
   reduceMotion: false,
   locale: "en-US",
   highContrastHud: false,
+  masterVolume: 0.8,
+  musicVolume: 0.6,
+  sfxVolume: 0.8,
+  audioMuted: false,
 };
 const GOOD_CHARACTER = { bestRunScore: 10, bestSurvivalTimeS: 20, runsCompleted: 3, tier: 1 };
 

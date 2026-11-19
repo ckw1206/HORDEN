@@ -49,7 +49,7 @@ export const NOTICE_CREATURE_UNAVAILABLE = "That creature is not unlocked yet.";
 /** The browser seams and services the controller is built from. */
 export interface AppControllerDeps extends Pick<
   RunDriverDeps,
-  "createRenderer" | "newSeed" | "requestFrame" | "cancelFrame"
+  "createRenderer" | "newSeed" | "requestFrame" | "cancelFrame" | "audio"
 > {
   readonly save: AppSave;
   /** Build the input service over a run's host (relayed to the settings). */
@@ -222,6 +222,7 @@ export function createAppController(deps: AppControllerDeps): AppController {
         requestFrame: deps.requestFrame,
         cancelFrame: deps.cancelFrame,
         onRestartFailure: failRun,
+        ...(deps.audio === undefined ? {} : { audio: deps.audio }),
         save: deps.save,
         saveWritable: () => writable,
         saveRefusalNotice: () => refusalNotice,

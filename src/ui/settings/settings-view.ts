@@ -28,12 +28,13 @@ export const UI_SCALE_CHOICES: readonly UiScale[] = [0.8, 1, 1.25, 1.5];
 export const DIFFICULTY_CHOICES: readonly RunDifficulty[] = ["Easy", "Normal", "Hard"];
 
 /** The panel's sections, in display order (UI v2 §5.3). */
-export type SettingsSection = "controls" | "display" | "accessibility";
+export type SettingsSection = "controls" | "display" | "accessibility" | "audio";
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   "controls",
   "display",
   "accessibility",
+  "audio",
 ];
 
 /** One Later-shelf entry of `08` §2.4: a stable id and its label's catalog key. No action. */
@@ -45,9 +46,6 @@ export interface LaterRow {
 /** The `08` §2.4 entries this panel shelves, in `08` §11.1 order then the UI v2 rows. */
 export const LATER_ROWS: readonly LaterRow[] = [
   { id: "graphics", key: "graphics" },
-  { id: "master-volume", key: "masterVolume" },
-  { id: "music-volume", key: "musicVolume" },
-  { id: "sfx-volume", key: "sfxVolume" },
   { id: "damage-numbers", key: "damageNumbers" },
   { id: "threat-markers", key: "threatMarkers" },
   { id: "low-health-warning", key: "lowHealthWarning" },
@@ -77,12 +75,22 @@ export interface SettingsActions {
   setDifficulty(value: RunDifficulty): void;
   setLocale(value: Locale): void;
   setHighContrastHud(value: boolean): void;
+  /** `R-31.2`: a slider position in `[0, 1]`; applied live and saved. */
+  setMasterVolume(value: number): void;
+  setMusicVolume(value: number): void;
+  setSfxVolume(value: number): void;
+  setAudioMuted(value: boolean): void;
 }
 
 /** Clamp to the `R-4.2` range; a non-finite value is dropped to the minimum. */
 export function clampSensitivity(value: number): number {
   if (!Number.isFinite(value)) return CAM_SENSITIVITY_RANGE.min;
   return Math.min(CAM_SENSITIVITY_RANGE.max, Math.max(CAM_SENSITIVITY_RANGE.min, value));
+}
+
+/** Clamp a volume slider to `[0, 1]`; a non-finite value is silence. */
+export function clampVolume(value: number): number {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 }
 
 /** Actions that write `store`, then hand the same patch to `port`. */
@@ -100,5 +108,9 @@ export function createSettingsActions(store: SettingsStore, port: SettingsPort):
     setDifficulty: (value) => apply({ difficulty: value }),
     setLocale: (value) => apply({ locale: value }),
     setHighContrastHud: (value) => apply({ highContrastHud: value }),
+    setMasterVolume: (value) => apply({ masterVolume: clampVolume(value) }),
+    setMusicVolume: (value) => apply({ musicVolume: clampVolume(value) }),
+    setSfxVolume: (value) => apply({ sfxVolume: clampVolume(value) }),
+    setAudioMuted: (value) => apply({ audioMuted: value }),
   };
 }

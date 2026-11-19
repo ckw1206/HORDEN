@@ -116,7 +116,7 @@ Per `AGENTS.md` §5, the only legal partial state is visible-and-disabled. In th
 | `INTERACT` binding | input config | declared in the `InputFrame` contract (`R-14.6`) but no MVP action consumes it; **not surfaced in any key-binding list** so it is not a fake control | — |
 | **Passive** of a creature whose `passiveTraitId` is null | `Camp` (§5.1 Passive row), `CreatureCollection` | the row renders, with no description and nothing to select | **`Passive — not in this phase`** |
 | **Graphics quality tier** | `SettingsHub`, `SettingsOverlay` (§11.1) | dropdown rendered, **disabled**, no handler bound | **`Graphics quality — not in this phase`** |
-| **Master, Music and SFX volume** | `SettingsHub`, `SettingsOverlay` (§11.1) | three sliders rendered, **disabled**, no handler bound | **`Master volume — not in this phase`**, **`Music volume — not in this phase`**, **`SFX volume — not in this phase`** |
+| ~~**Master, Music and SFX volume**~~ | `SettingsHub`, `SettingsOverlay` (§11.1) | **no longer shelved**: live sliders in the Audio section, `DECISIONS.md` D-540, `R-31.2` | — |
 | **Damage numbers** | `SettingsHub`, `SettingsOverlay` (§11.1) | toggle rendered, **disabled**, no handler bound | **`Damage numbers — not in this phase`** |
 | **Bestiary** (UI v2 F4) | `CreatureCollection` tab | entry rendered, **disabled**, no handler bound | **`Bestiary — not in this phase`** |
 | **Threat markers** (UI v2 F6) | `SettingsHub`, `SettingsOverlay` (Display) | entry rendered, **disabled**, no handler bound | **`Threat markers — not in this phase`** |
@@ -1045,9 +1045,10 @@ One settings store, `ui/store/settings-store.ts`, backed by `services/settings`,
 | Setting | Control | Values / range | Owner of the value | Durability |
 |---|---|---|---|---|
 | **Graphics quality tier** | dropdown | `Auto`, `High`, `Medium`, `Low` — **exactly `13-performance.md`'s tiers**, no new ones | `13` | **session-only (MVP)** |
-| **Master volume** | slider | 0–100 % | `services/audio` (planned, not built) | **session-only (MVP)** |
-| **Music volume** | slider | 0–100 % | `services/audio` (planned, not built) | **session-only (MVP)** |
-| **SFX volume** | slider | 0–100 % | `services/audio` (planned, not built) | **session-only (MVP)** |
+| **Master volume** | slider | 0–100 % (position `[0, 1]`, decibel scaling, `R-31.2`) | `services/audio` | **persisted** (`SettingsDoc.masterVolume`) |
+| **Music volume** | slider | 0–100 % | `services/audio` | **persisted** (`SettingsDoc.musicVolume`) |
+| **SFX volume** | slider | 0–100 %; the UI bus follows it (`R-31.3`) | `services/audio` | **persisted** (`SettingsDoc.sfxVolume`) |
+| **Mute all sound** | toggle | on/off | `services/audio` | **persisted** (`SettingsDoc.audioMuted`) |
 | **Mouse sensitivity** | slider | `camSensitivity` range (`R-4.2`) | `services/input` | **persisted** (`SettingsDoc.camSensitivity`) |
 | **Invert Y** | toggle | on/off | `services/input` | **session-only (MVP)** |
 | **UI scale** | segmented | `0.8`, `1.0`, `1.25`, `1.5` **`[DEFAULT]`** | `services/settings` (value), `ui/root` (applied) | **session-only (MVP)** |
@@ -1062,6 +1063,8 @@ One settings store, `ui/store/settings-store.ts`, backed by `services/settings`,
 If a later phase wants any of the eight to persist, **that is a `12-save.md` `SettingsDoc` amendment plus a save-version bump** (its own migration line, `12` §10.1 item 3) — this document does not add the field, and no implementer may write it to the durable record in the meantime (see `## Deferred` item 12).
 
 **The one lossy case, stated rather than hidden.** `SettingsDoc.reduceMotion` is a **single boolean** (`12` §5.2), while this document exposes two independent controls — **Reduced motion** and **Screen shake** — and §12.2 has Screen shake "also set the rotation part of `reduceMotion`" (`R-4.5`). Two controls cannot round-trip through one persisted bit without a rule, so the rule is: the persisted bit is `reducedMotion || !screenShake` (it means "less motion"), and on load `reduceMotion: true` sets Reduced motion on and Screen shake off while `reduceMotion: false` sets Reduced motion off and Screen shake on; a fresh session has Screen shake on (`DECISIONS.md` D-250). That mapping is total, deterministic and never invents a field — but it is lossy in one direction: a player who wants reduced motion *and* screen shake on, or both off, cannot express that across a reload, and the Screen shake toggle's helper text says so. Removing the loss requires `12` to carry either two booleans or a `shakeEnabled` field, which is a `12` amendment, not a `08` decision.
+
+**Audio amendment (`DECISIONS.md` D-540): the three volume sliders are live, and a mute toggle joins them.** They sit in their own **Audio** section of the settings panel (after Controls, Display and Accessibility), apply as they move (`R-31.2`) and are saved (`12` §5.2). The text below is the P2 state before that: with the volume sliders removed from it, four of the controls are shelved.
 
 **P2 amendment (`DECISIONS.md` D-94, G9): five of the controls above are disabled and labelled "not in this phase" (§2.4).** The graphics quality tier has no degradation controller behind it, the three volume sliders have no audio module (`10` §3.2: `services/audio` is built when presentation needs it), and the damage-numbers toggle has no render path. Each renders as a disabled control with the §2.4 label and no handler, in `SettingsHub` and in `SettingsOverlay`. This supersedes this section's "Nothing ships disabled or fake: each control works" for those five; their "session-only (MVP)" rows and the helper text "not saved between sessions (not in this phase)" apply once the controls are enabled. The remaining controls work as written: mouse sensitivity, invert Y, UI scale, screen shake, reduced motion, difficulty and the read-only controls panel.
 
@@ -1089,7 +1092,7 @@ No FOV slider, no resolution picker, no fullscreen toggle, and no key rebinding 
 | Setting | Takes effect | Note |
 |---|---|---|
 | Graphics quality tier | **live** | `13` §9.1 pins that a tier change is applied without a reload; the UI just sets the tier and the degradation controller reacts |
-| Master / Music / SFX volume | **live** | audio services respond immediately |
+| Master / Music / SFX volume, Mute | **live** | the mixer ramps to the new gain within `AUDIO_PARAM_RAMP_S` (`R-31.2`) |
 | Mouse sensitivity, Invert Y | **live** | applied to the next pointer sample |
 | UI scale | **live** | CSS-variable change (`--hz-ui-scale`) on the run UI root, consumed by the HUD; no reload |
 | Screen shake / Damage numbers | **live** | render toggles (§9.2, `R-4.5`) |

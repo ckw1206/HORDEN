@@ -135,17 +135,25 @@ const EXPECTED_SETTINGS: SettingsDoc = deepFreeze({
   reduceMotion: false, // R-14.11, table
   locale: "en-US", // §5.2, UI v2 settings
   highContrastHud: false, // §5.2, UI v2 settings
+  masterVolume: 0.8, // R-31.3
+  musicVolume: 0.6, // R-31.3
+  sfxVolume: 0.8, // R-31.3
+  audioMuted: false, // R-31.2
 });
 
 describe("defaultSettings() — §5.3 verbatim", () => {
   it("deep-equals the frozen §5.3 record (12-save.md)", () => {
     expect(defaultSettings()).toEqual(EXPECTED_SETTINGS);
     expect(Object.keys(defaultSettings()).sort()).toEqual([
+      "audioMuted",
       "camSensitivity",
       "difficulty",
       "highContrastHud",
       "locale",
+      "masterVolume",
+      "musicVolume",
       "reduceMotion",
+      "sfxVolume",
     ]);
   });
 });
