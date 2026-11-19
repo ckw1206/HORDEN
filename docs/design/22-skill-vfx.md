@@ -81,7 +81,7 @@ the linger lasts the zone's or buff's sim lifetime.
 | 29 | `inferno_maelstrom` | Mage (evolution) | fire | `fire_vortex` | — | — | flicker on each target, 0.15 s | rotating flame vortex around the player, sim |
 | 30 | `deep_current` | Archer (evolution) | water | `water_current` | — | — | bubble pop on each target, 0.15 s | circling water currents with bubbles, sim |
 | 31 | `root_network` | Warrior (evolution) | poison | `root_web` | green roots sprout from the target point, 0.20 s | — | dripping root snap on each target, 0.15 s | green root lines spreading across the ground with rising mist, sim |
-| 32 | `umbral_tempest` | Archer (evolution) | shadow | `shadow_storm` | violet swirl, 0.15 s | swirling shadow orbs orbiting their flight path | smoke implosion, 0.25 s | — |
+| 32 | `umbral_tempest` | Archer (evolution) | shadow | `shadow_storm` | violet swirl, 0.15 s | swirling shadow orbs orbiting their flight path | smoke implosion throwing off shadow orbs, 0.25 s | — |
 
 Rows 29–32 belong to the class of each evolution's ingredient (R-21.1): `inferno_maelstrom` from
 `cinder_bolt`, `deep_current` from `tide_lance`, `root_network` from `bramble_sweep`, `umbral_tempest`

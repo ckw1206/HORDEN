@@ -204,7 +204,8 @@ export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
   root_web: { cast: k("smoke", 1.0, 40, "spike", 4, { rise: 0.5 }) },
   shadow_storm: {
     cast: k("magic", 1.0, 53, "orb", 4),
-    hit: k("smoke", 1.3, 32, "none", 0, { implode: true }),
+    // The storm's orbs break off as it implodes; Umbral Darts' implosion throws nothing (R-32.3).
+    hit: k("smoke", 1.3, 32, "orb", 6, { implode: true }),
   },
 };
 
