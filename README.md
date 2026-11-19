@@ -45,6 +45,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Rule-coverage report | `pnpm run rule-coverage` (every `01-core-rules.md` rule ID named by a test or listed as known-uncovered) |
 | Perf smoke (headless) | `pnpm run test:perf:smoke` (the `13` §10 stress scene: the 10 s smoke and the ten wave pool cycles; sim timing harness: `node tools/perf-sim.mjs`) |
 | Admin overlay browser spec | `pnpm exec playwright test tests/browser/admin-overlay.spec.ts --project=chromium` (dev build; writes `artifacts/admin-overlay/`) |
+| Skill Tree screen spec | `pnpm exec playwright test tests/browser/skill-tree-ui.spec.ts --project=chromium` (dev build; every class at 1280×720 and a phone viewport, default, zoomed in with the detail panel and zoomed out, plus zoom limits, zh-Hant and the allocate, reload, reset round trip; writes `artifacts/skill-tree-ui/`, `01` §22) |
 | Browser tests | `pnpm run test:browser` (Playwright; starts `pnpm run dev` itself); one milestone: `pnpm exec playwright test --grep "@M8"` |
 | P1 and P1.5 gates | `pnpm exec playwright test --project=production` (builds and serves `dist/` itself; `@P1` and `@P15` write `artifacts/browser/`) |
 | Output pipeline capture | `pnpm exec playwright test --project=chromium --grep "@P29-glow"` (forces the post chain on and off by `?post=`; writes `artifacts/browser/glow-AFTER-post-{on,off}.png` and `artifacts/perf/glow-cost-post-{on,off}.json`; GPU timing needs `?gputime=1` on a GPU machine, `01` §29) |

@@ -4,13 +4,20 @@
  * with its drawback). The view is a hook-free tree, so the tests expand it.
  */
 import type { ReactElement, ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { treeByClass, TREE_POINTS_MAX, type SkillTreeDef } from "@/content/skill-trees";
+import {
+  SKILL_TREE_DEFS,
+  treeByClass,
+  TREE_POINTS_MAX,
+  type SkillTreeDef,
+} from "@/content/skill-trees";
 import { HEARTWOOD_EFFECTS } from "@/sim/heartwoods";
 import {
   buildTreeView,
   neighbourInDirection,
   SkillTreeView,
+  TreeCanvas,
   treeStrings,
   TREE_CATALOG,
   type SkillTreeViewProps,
@@ -26,6 +33,10 @@ function expand(node: ReactNode, out: El[] = []): El[] {
   }
   if (typeof node !== "object" || node === null || !("props" in node)) return out;
   const el = node as El;
+  if (el.type === TreeCanvas) {
+    out.push(el);
+    return out;
+  }
   if (typeof el.type === "function")
     return expand((el.type as (p: unknown) => ReactNode)(el.props), out);
   if (typeof el.type !== "symbol") out.push(el);
@@ -116,9 +127,10 @@ describe("buildTreeView", () => {
 
   it("moves arrow keys to the linked neighbour in that direction (08 §10)", () => {
     const v = buildTreeView(input());
-    expect(neighbourInDirection(v, "mage_start", 0, 1)).toBe("mage_pyreheart_b1");
-    expect(neighbourInDirection(v, "mage_pyreheart_b1", 0, -1)).toBe("mage_start");
-    expect(neighbourInDirection(v, "mage_pyreheart_b1", 1, 0)).toBeNull();
+    const middle = v.layout.lanes[1]!.nodeIds.find((id) => v.layout.nodes[id]!.depth === 1)!;
+    expect(neighbourInDirection(v, "mage_start", 0, 1)).toBe(middle);
+    expect(neighbourInDirection(v, middle, 0, -1)).toBe("mage_start");
+    expect(neighbourInDirection(v, middle, 1, 0)).toBeNull();
   });
 });
 
@@ -131,19 +143,11 @@ describe("SkillTreeView", () => {
     onSelect: vi.fn(),
     onClass: vi.fn(),
     onAllocate: vi.fn(),
+    onLane: vi.fn(),
     onRespecAsk: vi.fn(),
     onRespecCancel: vi.fn(),
     onRespecConfirm: vi.fn(),
     ...over,
-  });
-
-  it("renders every node with its state and one roving tab stop", () => {
-    const els = expand(SkillTreeView(props()));
-    const nodes = els.filter((e) => typeof e.props["data-node-id"] === "string");
-    expect(nodes).toHaveLength(TREE.nodes.length);
-    expect(nodes.filter((e) => e.props["tabIndex"] === 0)).toHaveLength(1);
-    expect(byTest(els, "tree-node-mage_pyreheart_b2")?.props["data-state"]).toBe("locked");
-    expect(byTest(els, "tree-node-lingering_hex")?.props["data-kind"]).toBe("heartwood");
   });
 
   it("calls onAllocate only when Allocate is enabled; a refused card has no handler", () => {
@@ -194,36 +198,6 @@ describe("SkillTreeView", () => {
     ).toContain("◆ 30");
   });
 
-  it("moves and selects by keyboard on a node (08 §10)", () => {
-    const onSelect = vi.fn();
-    const focus = vi.fn();
-    const pressed = (id: string, key: string) => {
-      const node = byTest(expand(SkillTreeView(props({ onSelect }))), `tree-node-${id}`)!;
-      const event = {
-        key,
-        preventDefault: vi.fn(),
-        currentTarget: { ownerSVGElement: { querySelector: () => ({ focus }) } },
-      };
-      (node.props["onKeyDown"] as (e: unknown) => void)(event);
-      return event;
-    };
-    pressed("mage_pyreheart_b1", "ArrowUp");
-    expect(onSelect).toHaveBeenLastCalledWith("mage_start");
-    pressed("mage_start", "ArrowDown");
-    expect(onSelect).toHaveBeenLastCalledWith("mage_pyreheart_b1");
-    expect(focus).toHaveBeenCalledTimes(2);
-    pressed("mage_start", "Enter");
-    expect(onSelect).toHaveBeenLastCalledWith("mage_start");
-    pressed("mage_pyreheart_b1", " ");
-    expect(onSelect).toHaveBeenLastCalledWith("mage_pyreheart_b1");
-    const calls = onSelect.mock.calls.length;
-    pressed("mage_pyreheart_b1", "Escape");
-    expect(onSelect.mock.calls.length).toBe(calls);
-    const ev = pressed("mage_pyreheart_b1", "ArrowRight");
-    expect(ev.preventDefault).toHaveBeenCalled();
-    expect(onSelect.mock.calls.length).toBe(calls);
-  });
-
   it("writes Splinterfletch's projectile add and the zh Need-N reason (R-22.7, R-22.3)", () => {
     const archer = treeByClass("archer") as SkillTreeDef;
     const sp = buildTreeView({ ...input({ selectedId: "splinterfletch" }), tree: archer }).card!;
@@ -259,88 +233,141 @@ describe("SkillTreeView", () => {
     expect(byTest(expand(SkillTreeView(props())), "tree-toast")).toBeUndefined();
   });
 
-  it("draws one shape per kind and one look per state, never colour alone (08 §12, R-22.2)", () => {
-    const els = expand(SkillTreeView(props()));
-    const nodeShapes = (id: string) => {
-      const g = byTest(els, `tree-node-${id}`)!;
-      return expand(g.props["children"] as ReactNode).filter(
-        (e) => e.props["data-kind"] !== undefined,
-      );
-    };
-    const bud = nodeShapes("mage_pyreheart_b1")[0]!;
-    expect(bud.type).toBe("rect");
-    expect([bud.props["width"], bud.props["height"]]).toEqual([12, 12]);
-    const bloom = expand(
-      byTest(els, "tree-node-mage_pyreheart_l1")!.props["children"] as ReactNode,
-    );
-    expect(
-      bloom.filter((e) => e.type === "circle" && e.props["className"] !== "hz-sel"),
-    ).toHaveLength(2);
-    expect(nodeShapes("lingering_hex")[0]!.type).toBe("polygon");
-    expect(String(nodeShapes("lingering_hex")[0]!.props["points"]).split(" ")).toHaveLength(6);
-    expect(nodeShapes("mage_start")[0]!.props["points"]).toBe("0,-14 14,0 0,14 -14,0");
-    const states = ["mage_start", "mage_pyreheart_b1", "mage_pyreheart_b2"].map(
-      (id) => nodeShapes(id)[0]!.props["data-state"],
-    );
-    expect(states).toEqual(["allocated", "allocatable", "locked"]);
-    const cores = (id: string) =>
-      expand(byTest(els, `tree-node-${id}`)!.props["children"] as ReactNode).filter(
-        (e) => e.props["className"] === "hz-core",
-      );
-    expect(cores("mage_pyreheart_b1")).toHaveLength(1);
-    expect(cores("mage_pyreheart_b2")).toHaveLength(0);
-  });
-
-  it("marks the selected node and styles links allocated, frontier or locked (08 §16.3)", () => {
-    const view = buildTreeView(
-      input({ allocated: ["mage_pyreheart_b1"], spent: 30, selectedId: "mage_pyreheart_b1" }),
-    );
-    const els = expand(SkillTreeView(props({ view })));
-    expect(byTest(els, "tree-node-mage_pyreheart_b1")?.props["data-selected"]).toBe("true");
-    expect(byTest(els, "tree-node-mage_start")?.props["data-selected"]).toBe("false");
-    const links = els.filter((e) => e.props["className"] === "hz-tree-link");
-    const kinds = new Set(links.map((l) => l.props["data-link"]));
-    expect([...kinds].sort()).toEqual(["allocated", "frontier", "locked"]);
-  });
-
-  it("allocates on Enter only for the selected, allocatable node (08 §16.3)", () => {
-    const onAllocate = vi.fn();
-    const onSelect = vi.fn();
-    const key = (id: string, k: string) => {
-      const node = byTest(
-        expand(SkillTreeView(props({ onAllocate, onSelect }))),
-        `tree-node-${id}`,
-      )!;
-      (node.props["onKeyDown"] as (e: unknown) => void)({ key: k, preventDefault: vi.fn() });
-    };
-    key("mage_pyreheart_b1", "Enter");
-    expect(onAllocate).toHaveBeenCalledWith("mage_pyreheart_b1");
-    key("mage_start", "Enter");
-    expect(onAllocate).toHaveBeenCalledOnce();
-    expect(onSelect).toHaveBeenCalledWith("mage_start");
-  });
-
   it("tags the card with kind and state, and puts a heartwood drawback on its own line (R-22.7)", () => {
     const view = buildTreeView(input({ selectedId: "lingering_hex" }));
     const els = expand(SkillTreeView(props({ view })));
     expect(textOf(byTest(els, "tree-card-kind")!)).toBe("Heartwood");
-    expect(textOf(byTest(els, "tree-card-state")!)).toBe("locked");
+    expect(textOf(byTest(els, "tree-card-state")!)).toBe("🔒 locked");
     expect(textOf(byTest(els, "tree-card-lines")!)).toBe("×1.5 status duration");
     expect(textOf(byTest(els, "tree-card-drawback")!)).toBe("−10% Damage");
     expect(byTest(expand(SkillTreeView(props())), "tree-card-drawback")).toBeUndefined();
   });
 
-  it("names each spoke and draws the legend (08 §16.3)", () => {
-    const els = expand(SkillTreeView(props()));
-    expect(
-      els.filter((e) => String(e.props["data-testid"]).startsWith("tree-branch-")),
-    ).toHaveLength(3);
-    expect(byTest(els, "tree-branch-pyreheart")).toBeDefined();
-    expect(expand(byTest(els, "tree-legend")!).filter((e) => e.type === "li")).toHaveLength(6);
-  });
-
   it("has a complete zh-Hant catalog", () => {
     expect(missingKeys(TREE_CATALOG, "zh-Hant-TW")).toEqual([]);
     expect(treeStrings("zh-Hant-TW").heading).not.toBe(treeStrings("en-US").heading);
+  });
+});
+
+describe("tree view-model for the redesigned screen (R-22.10)", () => {
+  const trees = SKILL_TREE_DEFS;
+
+  it("R-22.10: gives every node of every class an icon, a rank n/max and a description", () => {
+    for (const tree of trees) {
+      for (const node of tree.nodes) {
+        const card = buildTreeView({ ...input({ selectedId: node.id }), tree }).card!;
+        expect(card.description.length, node.id).toBeGreaterThan(10);
+        expect(card.icon.primary, node.id).not.toBe("");
+        expect([card.rank, card.maxRank]).toEqual([node.kind === "start" ? 1 : 0, 1]);
+        expect(card.lines.length + card.drawback.length > 0 || node.kind === "start", node.id).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it("names three lanes per class with their own progress and the theme stats (21 §3.2)", () => {
+    const v = buildTreeView(input({ allocated: ["mage_pyreheart_b1"], spent: 30 }));
+    expect(v.lanes.map((l) => l.name)).toEqual(["Pyreheart", "Ward", "Rimeweaver"]);
+    expect(v.lanes.map((l) => l.owned)).toEqual([1, 0, 0]);
+    expect(v.lanes.reduce((n, l) => n + l.total, 0)).toBe(TREE.nodes.length - 1);
+    expect(v.lanes[0]!.theme).toBe("Area Damage · Fire Damage · Cooldown Reduction");
+    const zh = buildTreeView(input(), "zh-Hant-TW");
+    expect(zh.lanes.map((l) => l.name)).toEqual(["焚心", "秘護", "織霜"]);
+    expect(zh.lanes[0]!.theme).toBe("範圍傷害 · 火焰傷害 · 冷卻縮減");
+  });
+
+  it("lists the linked nodes as prerequisites with which are met (R-22.2)", () => {
+    const card = buildTreeView(
+      input({ selectedId: "mage_pyreheart_b2", allocated: ["mage_pyreheart_b1"], spent: 30 }),
+    ).card!;
+    expect(card.prerequisites.map((p) => [p.id, p.met])).toEqual([
+      ["mage_pyreheart_b1", true],
+      ["mage_pyreheart_b3", false],
+    ]);
+    expect(card.laneName).toBe("Pyreheart");
+    expect(buildTreeView(input({ selectedId: "mage_start" })).card!.prerequisites).toEqual([]);
+  });
+
+  it("counts points used and left against the cap (R-22.2)", () => {
+    const v = buildTreeView(
+      input({ allocated: ["mage_pyreheart_b1", "mage_pyreheart_b2"], spent: 70 }),
+    );
+    expect([v.pointsUsed, v.pointsMax, v.pointsLeft]).toEqual([
+      2,
+      TREE_POINTS_MAX,
+      TREE_POINTS_MAX - 2,
+    ]);
+  });
+});
+
+describe("SkillTreeView markup (R-22.10)", () => {
+  const html = (over: Partial<SkillTreeViewProps> = {}, locale?: "zh-Hant-TW") =>
+    renderToStaticMarkup(
+      <SkillTreeView
+        view={buildTreeView(
+          input({
+            selectedId: "mage_pyreheart_b1",
+            allocated: ["mage_pyreheart_b1"],
+            spent: 30,
+            orientation: "across",
+          }),
+          locale,
+        )}
+        {...(locale === undefined ? {} : { locale })}
+        focusId="mage_pyreheart_b1"
+        confirmingRespec={false}
+        notice={null}
+        onClass={vi.fn()}
+        onSelect={vi.fn()}
+        onAllocate={vi.fn()}
+        onLane={vi.fn()}
+        onRespecAsk={vi.fn()}
+        onRespecCancel={vi.fn()}
+        onRespecConfirm={vi.fn()}
+        {...over}
+      />,
+    );
+
+  it("draws every node with an icon, tier, state, and exactly one tab stop", () => {
+    const out = html();
+    expect(out.match(/data-node-id="/g)).toHaveLength(TREE.nodes.length);
+    expect(out.match(/tabindex="0"/g)?.length).toBe(1);
+    expect(out.match(/data-tier="passive"/g)).toHaveLength(30);
+    expect(out.match(/data-tier="skill"/g)).toHaveLength(8);
+    expect(out.match(/data-tier="core"/g)).toHaveLength(3);
+    for (const state of ["allocated", "allocatable", "locked"])
+      expect(out).toContain(`data-state="${state}"`);
+    expect(out.match(/data-icon="/g)!.length).toBeGreaterThan(TREE.nodes.length);
+  });
+
+  it("marks locked nodes with a padlock and owned ones with a tick, and shows each rank (not colour alone)", () => {
+    const out = html();
+    expect(out).toContain('data-icon="lock"');
+    expect(out).toContain('data-icon="check"');
+    expect(out).toContain("1/1");
+    expect(out).toContain("0/1");
+  });
+
+  it("has no legend to decode; it names lanes, points and the saved state", () => {
+    const out = html();
+    expect(out).not.toContain("tree-legend");
+    expect(out).toContain('data-testid="tree-lane-0"');
+    expect(out).toContain('data-testid="tree-points"');
+    expect(out).toContain('data-testid="tree-saved"');
+    expect(out).toContain('data-testid="tree-zoom-in"');
+  });
+
+  it("disables the single-node refund and says why (R-22.4)", () => {
+    const out = html();
+    expect(out).toMatch(/data-testid="tree-refund-node"[^>]*disabled/);
+    expect(out).toContain("Single nodes are not refunded");
+  });
+
+  it("writes no English name in the zh-Hant screen", () => {
+    const out = html({}, "zh-Hant-TW");
+    expect(out).toContain("焚心");
+    for (const word of ["Pyreheart", "Ward", "Rimeweaver", "Area Damage", "Heartwood"])
+      expect(out).not.toContain(word);
   });
 });

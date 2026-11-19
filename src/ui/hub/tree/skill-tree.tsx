@@ -1,15 +1,15 @@
 /**
- * `ui/hub/tree/skill-tree` — the Skill Tree screen (`08` §16.3). The graph is plain SVG at the
- * record's layout coordinates; each node is a roving-tabindex button (arrow keys move to the
- * linked neighbour in that direction, Enter or Space selects). The Allocate control is a native
- * disabled button whose label is its refusal reason. The view is a hook-free tree: the
- * container owns the selection and the reset dialog and calls the host's handlers.
+ * `ui/hub/tree/skill-tree` — the Skill Tree screen (`08` §16.3, `21` §8). A header (class tabs,
+ * points, Essence, reset), a lane strip naming the core growth directions, the pannable and
+ * zoomable graph (`tree-canvas`) and a detail panel with the node's icon, rank, effect, links,
+ * price and the Allocate and Refund controls. The view is presentational: the container owns
+ * the selection and the reset dialog and calls the host's handlers.
  */
 
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import type { HubPort, ProfileReadModel } from "@/core/contracts";
-import { treeByClass, type TreeNodeKind } from "@/content/skill-trees";
+import { treeByClass } from "@/content/skill-trees";
 import {
   Confirm,
   DEFAULT_LOCALE,
@@ -19,18 +19,11 @@ import {
   ToastView,
   type Locale,
 } from "../../root/kit";
+import { PixelIcon, TreeCanvas } from "./tree-canvas";
 import { createTreeStore } from "./tree-store";
 import { TREE_REFUSAL_KEY, treeStrings } from "./tree-strings";
-import {
-  buildTreeView,
-  defaultSelection,
-  graphLayout,
-  neighbourInDirection,
-  type HeartwoodInfo,
-  type TreeNodeState,
-  type TreeNodeView,
-  type TreeView,
-} from "./tree-view";
+import { orientationFor, type Orientation } from "./tree-layout";
+import { buildTreeView, defaultSelection, type HeartwoodInfo, type TreeView } from "./tree-view";
 
 export interface SkillTreeViewProps {
   readonly view: TreeView;
@@ -45,109 +38,24 @@ export interface SkillTreeViewProps {
   readonly onClass: (classId: string) => void;
   readonly onSelect: (id: string) => void;
   readonly onAllocate: (id: string) => void;
+  /** Select the first node of a lane. */
+  readonly onLane: (index: number) => void;
   readonly onRespecAsk: () => void;
   readonly onRespecCancel: () => void;
   readonly onRespecConfirm: () => void;
-}
-
-/** Screen directions as record `(dx, dy)`: the graph draws the record's `y` downward. */
-const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
-  ArrowRight: [1, 0],
-  ArrowLeft: [-1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
-
-/** Corner points of a hexagon of circumradius `r`, flat top. */
-function hexagon(r: number): string {
-  const h = Math.round(r * 0.866 * 100) / 100;
-  return `${r},0 ${r / 2},${h} ${-r / 2},${h} ${-r},0 ${-r / 2},${-h} ${r / 2},${-h}`;
-}
-
-/** Radius of the selected disc behind each kind, in graph px. */
-const SELECT_RADIUS: Readonly<Record<TreeNodeKind, number>> = {
-  start: 22,
-  bud: 14,
-  bloom: 18,
-  heartwood: 23,
-};
-
-/**
- * Shape by kind (`08` §16.3): start gold diamond, bud 12px square, bloom 20px ringed circle,
- * heartwood 30px hexagon. State is the fill, the outline and the core: allocated is solid with
- * a gold core, available is outlined dashed with an ink core, locked is plain and faded.
- */
-function Shape({ kind, state }: { readonly kind: TreeNodeKind; readonly state: TreeNodeState }) {
-  const core = state === "locked" || kind === "start" ? null : state;
-  const common = { className: "hz-shape", "data-kind": kind, "data-state": state } as const;
-  const coreProps = { className: "hz-core", "data-state": state } as const;
-  return (
-    <g className="hz-shape-box" data-state={state}>
-      {kind === "start" ? <polygon {...common} points="0,-14 14,0 0,14 -14,0" /> : null}
-      {kind === "bud" ? <rect {...common} x={-6} y={-6} width={12} height={12} /> : null}
-      {kind === "bloom" ? (
-        <>
-          <circle {...common} r={10} />
-          <circle className="hz-ring" data-state={state} r={6.5} />
-        </>
-      ) : null}
-      {kind === "heartwood" ? <polygon {...common} points={hexagon(15)} /> : null}
-      {core === null ? null : kind === "bud" ? (
-        <rect {...coreProps} x={-2} y={-2} width={4} height={4} />
-      ) : kind === "bloom" ? (
-        <circle {...coreProps} r={3} />
-      ) : kind === "heartwood" ? (
-        <polygon {...coreProps} points={hexagon(6)} />
-      ) : null}
-    </g>
-  );
 }
 
 export function SkillTreeView(props: SkillTreeViewProps) {
   const { view, focusId, confirmingRespec, notice } = props;
   const locale = props.locale ?? DEFAULT_LOCALE;
   const strings = treeStrings(locale);
-  const byId: Record<string, TreeNodeView> = {};
-  for (const node of view.nodes) byId[node.id] = node;
   const stateText = {
     allocated: strings.stateAllocated,
     allocatable: strings.stateAllocatable,
     locked: strings.stateLocked,
   } as const;
-  const onKey = (event: KeyboardEvent<SVGGElement>, node: TreeNodeView) => {
-    const arrow = ARROWS[event.key];
-    if (arrow !== undefined) {
-      const next = neighbourInDirection(view, node.id, arrow[0], arrow[1]);
-      event.preventDefault();
-      if (next === null) return;
-      const svg = event.currentTarget.ownerSVGElement;
-      svg?.querySelector<SVGGElement>(`[data-node-id="${next}"]`)?.focus();
-      props.onSelect(next);
-    } else if (event.key === "Enter" && node.selected && view.card?.canAllocate === true) {
-      event.preventDefault();
-      props.onAllocate(node.id);
-    } else if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      props.onSelect(node.id);
-    }
-  };
   const card = view.card;
   const activeClass = view.classes.find((entry) => entry.active)?.name ?? "";
-  const layout = graphLayout(view.nodes);
-  const linkState = (a: TreeNodeView, b: TreeNodeView): "allocated" | "frontier" | "locked" =>
-    a.state === "allocated" && b.state === "allocated"
-      ? "allocated"
-      : a.state === "allocated" || b.state === "allocated"
-        ? "frontier"
-        : "locked";
-  const legend: readonly (readonly [TreeNodeKind, TreeNodeState, string])[] = [
-    ["bud", "allocated", strings.stateAllocated],
-    ["bud", "allocatable", strings.stateAllocatable],
-    ["bud", "locked", strings.stateLocked],
-    ["bud", "allocatable", strings.kindBud],
-    ["bloom", "allocatable", strings.kindBloom],
-    ["heartwood", "allocatable", strings.kindHeartwood],
-  ];
   return (
     <main
       className="hz-screen hz-v2 hz-tree"
@@ -155,8 +63,10 @@ export function SkillTreeView(props: SkillTreeViewProps) {
       data-testid="skill-tree"
       aria-labelledby="hz-tree-title"
     >
+      <h1 id="hz-tree-title" className="hz-visually-hidden" tabIndex={-1}>
+        {strings.heading} · {activeClass}
+      </h1>
       <div className="hz-tree-head">
-        <span className="hz-tree-label">{strings.classes}</span>
         <div
           className="hz-seg hz-tree-classes"
           role="group"
@@ -183,12 +93,12 @@ export function SkillTreeView(props: SkillTreeViewProps) {
             </button>
           ))}
         </div>
-        <span className="hz-tree-caption" aria-label={strings.classKeys}>
-          <kbd className="hz-key">←</kbd> <kbd className="hz-key">→</kbd>
-        </span>
         <span className="hz-tree-grow" />
         <span className="hz-tree-chip hz-tree-num" data-testid="tree-points">
-          {strings.points} {view.pointsText}
+          {strings.pointsUsed} {view.pointsText}
+          <span className="hz-tree-left" data-testid="tree-points-left">
+            {strings.pointsLeft} {view.pointsLeft}
+          </span>
         </span>
         <button
           type="button"
@@ -209,95 +119,59 @@ export function SkillTreeView(props: SkillTreeViewProps) {
             strings.respecNothing
           )}
         </button>
+        <span className="hz-tree-saved" data-testid="tree-saved">
+          ✓ {strings.saved}
+        </span>
       </div>
+      <ul className="hz-tree-lanes" data-testid="tree-lanes">
+        {view.lanes.map((lane) => (
+          <li key={lane.index}>
+            <button
+              type="button"
+              className="hz-tree-lane"
+              data-lane={lane.index}
+              data-testid={`tree-lane-chip-${lane.index}`}
+              onClick={() => props.onLane(lane.index)}
+            >
+              <strong>{lane.name}</strong>
+              <span className="hz-tree-lane-theme">{lane.theme}</span>
+              <span className="hz-tree-num">
+                {lane.owned} / {lane.total}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
       <div className="hz-tree-body">
-        <section className="hz-window hz-tree-window">
-          <header className="hz-window-bar">
-            <h1 id="hz-tree-title" className="hz-window-title" tabIndex={-1}>
-              {strings.heading} · {activeClass}
-            </h1>
-            <span className="hz-tree-grow" />
-            <span className="hz-tree-caption">{strings.graphHint}</span>
-          </header>
-          <svg
-            className="hz-tree-graph"
-            viewBox={`0 0 ${layout.width} ${layout.height}`}
-            role="group"
-            aria-label={strings.graphLabel}
-            data-testid="tree-graph"
-          >
-            {view.nodes.map((node) =>
-              node.links.map((id) => {
-                const other = byId[id];
-                const from = layout.at[node.id];
-                const to = layout.at[id];
-                if (id <= node.id || other === undefined || from === undefined || to === undefined)
-                  return null;
-                return (
-                  <line
-                    key={`${node.id}|${id}`}
-                    className="hz-tree-link"
-                    data-link={linkState(node, other)}
-                    x1={from.x}
-                    y1={from.y}
-                    x2={to.x}
-                    y2={to.y}
-                  />
-                );
-              }),
-            )}
-            {layout.branches.map((branch) => (
-              <text
-                key={branch.name}
-                className="hz-tree-branch"
-                x={branch.x}
-                y={branch.y}
-                textAnchor={branch.x > layout.width / 2 ? "start" : "end"}
-                data-testid={`tree-branch-${branch.name.toLowerCase()}`}
-              >
-                {branch.name}
-              </text>
-            ))}
-            {view.nodes.map((node) => {
-              const at = layout.at[node.id] ?? { x: 0, y: 0 };
-              return (
-                <g
-                  key={node.id}
-                  className="hz-tree-node"
-                  transform={`translate(${at.x} ${at.y})`}
-                  role="button"
-                  tabIndex={node.id === focusId ? 0 : -1}
-                  aria-label={`${node.name} — ${stateText[node.state]}`}
-                  aria-pressed={node.selected}
-                  data-node-id={node.id}
-                  data-testid={`tree-node-${node.id}`}
-                  data-kind={node.kind}
-                  data-state={node.state}
-                  data-selected={node.selected ? "true" : "false"}
-                  onClick={() => props.onSelect(node.id)}
-                  onKeyDown={(event) => onKey(event, node)}
-                >
-                  <circle className="hz-sel" r={SELECT_RADIUS[node.kind]} />
-                  <Shape kind={node.kind} state={node.state} />
-                </g>
-              );
-            })}
-          </svg>
-          <ul className="hz-tree-legend" aria-label={strings.legend} data-testid="tree-legend">
-            {legend.map(([kind, state, text]) => (
-              <li key={text}>
-                <svg width="32" height="32" viewBox="-16 -16 32 32" aria-hidden="true">
-                  <Shape kind={kind} state={state} />
-                </svg>
-                {text}
-              </li>
-            ))}
-          </ul>
-        </section>
-        <aside className="hz-window hz-tree-card" data-testid="tree-card">
-          {card === null ? null : (
+        <TreeCanvas
+          view={view}
+          focusId={focusId}
+          sceneKey={`${view.classId}:${view.layout.orientation}`}
+          canAllocate={card?.canAllocate === true}
+          onSelect={props.onSelect}
+          onAllocate={props.onAllocate}
+          labels={{
+            zoomIn: strings.zoomIn,
+            zoomOut: strings.zoomOut,
+            zoomFit: strings.zoomFit,
+            zoomReset: strings.zoomReset,
+            graphLabel: strings.graphLabel,
+            hint: strings.graphHint,
+            stateText,
+            rank: strings.rank,
+          }}
+        />
+        <aside
+          className="hz-window hz-tree-card"
+          data-testid="tree-card"
+          aria-label={strings.detail}
+        >
+          {card === null ? (
+            <p className="hz-tree-card-body">{strings.noSelection}</p>
+          ) : (
             <>
               <header className="hz-window-bar">
+                <PixelIcon icon={card.icon.primary} badge={card.icon.badge} size={36} />
                 <strong className="hz-tree-card-name" data-testid="tree-card-name">
                   {card.name}
                 </strong>
@@ -307,13 +181,27 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                 </span>
               </header>
               <div className="hz-tree-card-body">
-                <span
-                  className="hz-tag hz-tree-state"
-                  data-state={card.state}
-                  data-testid="tree-card-state"
-                >
-                  {stateText[card.state]}
-                </span>
+                <div className="hz-tree-card-row">
+                  <span
+                    className="hz-tag hz-tree-state"
+                    data-state={card.state}
+                    data-testid="tree-card-state"
+                  >
+                    {card.state === "locked" ? "🔒 " : card.state === "allocated" ? "✓ " : ""}
+                    {stateText[card.state]}
+                  </span>
+                  <span className="hz-tree-num" data-testid="tree-card-rank">
+                    {strings.rank} {card.rank}/{card.maxRank}
+                  </span>
+                  {card.laneName === "" ? null : (
+                    <span className="hz-tree-card-lane" data-testid="tree-card-lane">
+                      {strings.lane}: {card.laneName}
+                    </span>
+                  )}
+                </div>
+                <p className="hz-tree-card-desc" data-testid="tree-card-desc">
+                  {card.description}
+                </p>
                 {card.lines.length === 0 ? null : (
                   <>
                     <span className="hz-tree-card-label">{strings[card.linesLabel]}</span>
@@ -339,6 +227,20 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                         {line}
                       </p>
                     ))}
+                  </>
+                )}
+                {card.prerequisites.length === 0 ? null : (
+                  <>
+                    <span className="hz-tree-card-label">{strings.prerequisites}</span>
+                    <ul className="hz-tree-prereq" data-testid="tree-card-prereq">
+                      {card.prerequisites.map((pre) => (
+                        <li key={pre.id} data-met={pre.met ? "true" : "false"}>
+                          <button type="button" onClick={() => props.onSelect(pre.id)}>
+                            {pre.met ? "✓" : "○"} {pre.name}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
                   </>
                 )}
                 <span className="hz-tree-price hz-tree-num" data-testid="tree-card-price">
@@ -367,6 +269,23 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                   </button>
                   {card.canAllocate ? <kbd className="hz-key">{strings.allocateKey}</kbd> : null}
                 </div>
+                {card.showRefund ? (
+                  <div className="hz-tree-refund-row">
+                    <button
+                      type="button"
+                      className="hz-btn"
+                      data-variant="secondary"
+                      data-testid="tree-refund-node"
+                      disabled
+                      title={strings.refundNodeReason}
+                    >
+                      {strings.refundNode}
+                    </button>
+                    <span className="hz-tree-caption" data-testid="tree-refund-reason">
+                      {strings.refundNodeReason}
+                    </span>
+                  </div>
+                ) : null}
               </div>
             </>
           )}
@@ -391,6 +310,21 @@ export function SkillTreeView(props: SkillTreeViewProps) {
       ) : null}
     </main>
   );
+}
+
+/** The window's orientation: portrait runs the lanes down the screen, landscape across it. */
+function useOrientation(): Orientation {
+  const read = (): Orientation =>
+    typeof window === "undefined"
+      ? "across"
+      : orientationFor(window.innerWidth, window.innerHeight);
+  const [value, setValue] = useState<Orientation>(read);
+  useEffect(() => {
+    const onResize = () => setValue(read());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return value;
 }
 
 export interface SkillTreeProps {
@@ -419,6 +353,7 @@ export function SkillTree({
   const { done, dismiss } = state;
   useEffect(() => (done === null ? undefined : scheduleDismiss(dismiss)), [done, dismiss]);
   const strings = treeStrings(locale);
+  const orientation = useOrientation();
   const tree = treeByClass(state.classId) ?? treeByClass(classId);
   if (tree === undefined) return null;
   const saved = state.profile.skillTrees[tree.classId];
@@ -432,6 +367,7 @@ export function SkillTree({
       essenceBalance: state.profile.essenceBalance,
       selectedId,
       heartwoods,
+      orientation,
     },
     locale,
   );
@@ -452,6 +388,14 @@ export function SkillTree({
       onClass={state.selectClass}
       onSelect={state.selectNode}
       onAllocate={(id) => void commit(() => state.allocate(id))}
+      onLane={(index) => {
+        const first =
+          view.lanes[index] === undefined ? undefined : view.layout.lanes[index]?.nodeIds;
+        const root = first?.reduce((p, id) =>
+          (view.layout.nodes[id]?.depth ?? 0) < (view.layout.nodes[p]?.depth ?? 0) ? id : p,
+        );
+        if (root !== undefined) state.selectNode(root);
+      }}
       onRespecAsk={state.askRespec}
       onRespecCancel={state.cancelRespec}
       onRespecConfirm={() => void commit(() => state.respec())}

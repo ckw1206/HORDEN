@@ -1,12 +1,12 @@
 # 21 — Class skill tree
 
-**Status:** built in branch B5 (the skills the nodes name are built in B3, `04` §15): the tree records, validator, allocation rules, heartwood registry and effects, the run-start fold, the `skillTrees` save domain with its `1.2 → 1.3` migration, the hash fold and the Tree tab. Every value is owner-to-confirm
+**Status:** built in branch B5 (the skills the nodes name are built in B3, `04` §15): the tree records, validator, allocation rules, heartwood registry and effects, the run-start fold, the `skillTrees` save domain with its `1.2 → 1.3` migration, the hash fold and the Tree tab (redesigned in D-545, §8). Every value is owner-to-confirm
 (`DECISIONS.md` D-464, D-465); the names are decided (D-473).
 **Owner layer(s):** L1 `content` (tree graphs, heartwoods), L3 `services/save` (allocations),
 L5 `ui` (the Tree screen), L6 `app` (the run-start fold).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` §20 and §22 (every number),
 `05-progression-meta.md` §20, `12-save.md` §16, `08-ui-ux.md` §16.
-**Rule IDs owned:** none. Every number is in `01-core-rules.md` §22 and cited by ID.
+**Rule IDs owned:** none. Every number is in `01-core-rules.md` §22 (R-22.10, R-22.11 for the screen) and cited by ID.
 
 ## 1. Purpose
 
@@ -174,3 +174,25 @@ touches a run in progress (the tree is camp-only, R-22.2).
 | `services/save` | the `skillTrees` domain and its migration step | L3 |
 | `ui/hub/tree` | the Tree screen | L5 |
 | `app/run` | reads the save and hands the fold its inputs; writes the result into `RunConfig` | L6 |
+
+## 8. The Tree screen (D-545)
+
+Code: `src/ui/hub/tree/`. Rules: R-22.10 (what is drawn), R-22.11 (zoom and pan).
+
+**Layout.** `tree-layout` reads the record's links only. Breadth-first distance from the start node gives each node its depth; a link between equal depths is a bridge, any other a chain step; each subtree under a neighbour of the start node is a lane. The lane with the fewest nodes goes in the middle: with the shape of §3.1 the two outer lanes are the heartwood branches, every adjacent-lane bridge is a straight line, and the one bridge between the outer lanes (the third↔first cross-link of §3.1) arcs under the short lane's node, so it never meets a node. Depth runs across a landscape view and down a portrait one (`orientationFor`). A lane's name sits on the outside of its first node (the middle lane's on the near side), the start node's and each heartwood's name outside the line they end, and each rank counter on the node's lower-right shoulder, where no link leaves. The record's `x`/`y` (§2) are no longer read by the screen.
+
+**Why lanes and not the radial spokes of §3.1's coordinates.** The three chains differ in length (15, 15 and 10 nodes), so a radial layout is lopsided by construction and leaves most of a rectangular panel empty, which is what the screen was criticised for. Lanes fill the panel, make each direction a readable column or row with its own name and progress, and put the interweaving where it belongs, at the bridges. The graph (counts, links, depths) is unchanged.
+
+**Tiers and icons.** Start and heartwoods are octagons, blooms rounded squares, buds circles, at three radii. Icons are original 1-bit pixel art (`tree-icons`): 12 × 12 stat glyphs as character art, 16 × 16 emblems for the three start marks and six heartwoods rasterised at load from a few shapes. A bud draws its stat's glyph; a bloom draws its first stat's glyph with its second stat as a badge, so every distinct skill has its own icon. Nothing is third-party, so there is no licence file.
+
+**Camera.** `tree-camera` maps world to screen with `screen = world × scale + offset`, every function returning a clamped camera. `tree-canvas` wires wheel, pointer drag, two-pointer pinch and the keys of R-22.11 to it.
+
+**Persistence and reset.** Unchanged from §5 and `12` §16: the port writes the allocation and the `essenceSpent` counter on every action, the screen re-reads the profile after each, and a reload shows the saved tree. The save version does not change. **Reset tree** is R-22.4 behind a confirm that names the refund. **Refund node** is shown disabled with the rule's reason: R-22.4 refunds only a whole-tree reset.
+
+| Module | Holds | Layer |
+|---|---|---|
+| `ui/hub/tree/tree-layout` | lanes, tiers, links, labels and bounds | L5, pure |
+| `ui/hub/tree/tree-camera` | zoom, pan, fit and clamp | L5, pure |
+| `ui/hub/tree/tree-icons` | the pixel icon set and each node's icon | L5, pure |
+| `ui/hub/tree/tree-canvas` | the pannable SVG graph | L5 |
+| `ui/hub/tree/tree-view`, `skill-tree` | the view-model and the screen | L5 |

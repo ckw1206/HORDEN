@@ -42,3 +42,27 @@ export function statLabel(stat: UpgradeStatKey, element?: Element): Label {
     stat === "elementPct" && element !== undefined ? ELEMENT_LABELS[element] : STAT_LABELS[stat];
   return found ?? { en: stat, zh: stat };
 }
+
+/** The branch names of `21` §3.2, keyed by branch id (the middle word of a node id). */
+const BRANCH_LABELS: Readonly<Record<string, Label>> = {
+  quickdraw: { en: "Quickdraw", zh: "迅弦" },
+  skysquall: { en: "Skysquall", zh: "驟雨" },
+  driftwind: { en: "Driftwind", zh: "漂風" },
+  pyreheart: { en: "Pyreheart", zh: "焚心" },
+  rimeweaver: { en: "Rimeweaver", zh: "織霜" },
+  ward: { en: "Ward", zh: "秘護" },
+  wildfury: { en: "Wildfury", zh: "狂野" },
+  mossguard: { en: "Mossguard", zh: "苔盾" },
+  quakeroot: { en: "Quakeroot", zh: "震根" },
+};
+
+/** The label of a branch id (`21` §3.2); an unknown id reads as itself. */
+export function branchLabel(branchId: string): Label {
+  return BRANCH_LABELS[branchId] ?? { en: branchId, zh: branchId };
+}
+
+/** The branch id inside a bud or bloom node id (`<class>_<branch>_b1`), or `null`. */
+export function branchIdOf(nodeId: string): string | null {
+  const match = /^[a-z]+_([a-z]+)_[bl]\d+$/.exec(nodeId);
+  return match === null ? null : (match[1] as string);
+}

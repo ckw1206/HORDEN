@@ -1560,7 +1560,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 ## 22. Class skill tree
 
-**Status: built (branch B5; R-22.5 and the gear half of R-22.8 in B4).** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
+**Status: built (branch B5; R-22.5 and the gear half of R-22.8 in B4; the screen of R-22.10 and R-22.11 in D-545).** A per-class tree bought between runs with Essence and saved to the profile (owner decision (b), D-460). In-run level-up cards are unchanged. The node graph is content (`21-skill-tree.md`).
 
 **R-22.1 — Tree shape.** Each class has one tree (`SkillTreeDef`): one free start node, `TREE_BUD_NODES` bud nodes, `TREE_BLOOM_NODES` blooms and `TREE_HEARTWOOD_NODES` heartwoods. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every heartwood at a shortest-path distance of at least `TREE_HEARTWOOD_MIN_DEPTH` from it, naming the tree file, the node and this rule.
 
@@ -1620,6 +1620,29 @@ A stat key not in this table cannot appear on a node or an item.
 | `PERMANENT_BUILD_PCT_MIN` | −0.50 | fraction | R-22.8 |
 | `PERMANENT_BUILD_PCT_MAX` | 1.00 | fraction | R-22.8 |
 | `PERMANENT_BUILD_CHANCE_MAX` | 0.30 | chance | R-22.8 |
+
+**R-22.10 — The Tree screen.** The screen draws one class's tree as lanes and is a view of R-22.1 to R-22.7; it owns no number of the tree.
+
+1. *Lanes.* Each subtree that hangs off a neighbour of the start node is one lane, a core growth direction (`21` §3.2); a tree has three. A link between two nodes at the same distance from the start is a *bridge* (a place where directions interweave); every other link is a chain step. The lane with the fewest nodes sits in the middle, so the bridge between the two outer lanes is the only arc and it bends away from the start. The layout reads only the links, never the record's `x`/`y`.
+2. *Tiers.* The start node and a heartwood are *core* (largest, octagonal), a bloom is a *skill* (medium, square), a bud is a *passive* (smallest, round). The three radii differ.
+3. *Every node* shows its own icon and a rank `n/max`, where `max` is 1 (R-22.2 allocates a node once). One icon per distinct skill: a bud shows its stat's glyph, a bloom its first stat's glyph with its second stat as a badge, a heartwood and the start node an emblem of their own. All icons are original art made for the game.
+4. *State is never colour alone.* Allocated: filled, solid ring, tick. Available (linked to an allocated node, R-22.2): dashed ring. Locked: dark, padlock. A node's name is drawn on the map only for core nodes and lanes; every other name is in the detail panel.
+5. *No overlap.* No two nodes overlap, no connector passes through another node, and no connector passes through a label (lane header, core name, rank counter).
+6. *Detail panel* (hover is not needed; select by pointer, key or tap): icon, name, kind, state, rank, lane, a sentence saying what the node is, the effect lines in stat units (R-22.6, R-22.7) with a heartwood's drawback on its own line, the linked nodes and which are allocated (R-22.2), the price (R-22.3) and **Allocate**, whose label is the refusal reason when disabled. **Refund node** is shown for an allocated node, disabled, with R-22.4's reason: single nodes are not refunded.
+7. *Header.* Class tabs for every class, `n / TREE_POINTS_MAX` points used and the points left (R-22.2), **Reset tree** naming the refund (R-22.4) behind a confirm, and the line "Saved automatically": every allocation and reset is written to the profile before the screen shows it, and a refused or failed write changes nothing (`12` §16).
+8. *Language.* Every string, including branch names, comes from the active locale's catalog.
+
+**R-22.11 — Zoom and pan.** The graph can be zoomed about the pointer or the pinch, dragged, and reset. Wheel, pinch and the buttons clamp the zoom to `TREE_ZOOM_MIN`…`TREE_ZOOM_MAX`; a drag cannot carry the tree more than `TREE_PAN_SLACK` px past a viewport edge, and a tree smaller than the view stays wholly inside it. The opening view shows every lane across the view, from the start node's end, at a zoom between `TREE_OPEN_ZOOM_MIN` and `TREE_OPEN_ZOOM_MAX`: a view too narrow for that opens at the floor and the player pans. Keys: `+`, `-`, `0` (fit all), `Home` (opening view), Shift+arrows pan; arrow keys move to the linked node in that direction and the view follows the focus (`08` §10).
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `TREE_ZOOM_MIN` | 0.25 | × | R-22.11 |
+| `TREE_ZOOM_MAX` | 2.5 | × | R-22.11 |
+| `TREE_ZOOM_STEP` | 1.25 | × per button or key press | R-22.11 |
+| `TREE_WHEEL_RATE` | 0.0015 | e-exponent per wheel pixel | R-22.11 |
+| `TREE_PAN_SLACK` | 80 | screen px | R-22.11 |
+| `TREE_OPEN_ZOOM_MAX` | 1 | × | R-22.11 |
+| `TREE_OPEN_ZOOM_MIN` | 0.75 | × | R-22.11 |
 
 ---
 

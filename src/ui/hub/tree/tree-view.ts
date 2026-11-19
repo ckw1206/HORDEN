@@ -7,6 +7,7 @@
  */
 
 import {
+  branchLabel,
   checkAllocate,
   isKind,
   respecRefund,
@@ -19,6 +20,14 @@ import {
 } from "@/content/skill-trees";
 import { CLASS_DEFS } from "@/content/classes";
 import { DEFAULT_LOCALE, formatNumber, pickLocalized, type Locale } from "../../root/kit";
+import { nodeIcon, statGlyphKey, type NodeIcon } from "./tree-icons";
+import {
+  layoutTree,
+  type LayoutNode,
+  type Orientation,
+  type Tier,
+  type TreeLayout,
+} from "./tree-layout";
 import { treeStrings, type TreeStrings } from "./tree-strings";
 
 export type TreeNodeState = "allocated" | "allocatable" | "locked";
@@ -39,17 +48,46 @@ export interface TreeInput {
   readonly essenceBalance: number;
   readonly selectedId: string | null;
   readonly heartwoods: Readonly<Record<string, HeartwoodInfo>>;
+  /** Depth runs down the screen (`down`, portrait) or across it (`across`, landscape). */
+  readonly orientation?: Orientation;
 }
 
 export interface TreeNodeView {
   readonly id: string;
   readonly kind: TreeNodeKind;
+  /** The free start node: always held, so it has no rank counter and no tick. */
+  readonly isStart: boolean;
+  readonly tier: Tier;
   readonly name: string;
+  /** Screen-space layout position and radius, world px (`tree-layout`). */
   readonly x: number;
   readonly y: number;
+  readonly r: number;
+  /** The lane's left-to-right index; `-1` for the start node. */
+  readonly lane: number;
   readonly state: TreeNodeState;
   readonly selected: boolean;
   readonly links: readonly string[];
+  readonly icon: NodeIcon;
+  /** Rank held and the most it can reach: every node of this tree has one rank (`R-22.2`). */
+  readonly rank: number;
+  readonly maxRank: number;
+}
+
+/** One core growth direction (`21` §3.2). */
+export interface LaneView {
+  readonly index: number;
+  readonly name: string;
+  /** The theme stats in rotation, shown names, e.g. "Attack Speed · Crit Rate". */
+  readonly theme: string;
+  readonly owned: number;
+  readonly total: number;
+}
+
+export interface Prerequisite {
+  readonly id: string;
+  readonly name: string;
+  readonly met: boolean;
 }
 
 export interface TreeCardView {
@@ -58,6 +96,15 @@ export interface TreeCardView {
   readonly kind: TreeNodeKind;
   readonly state: TreeNodeState;
   readonly kindLabel: string;
+  readonly icon: NodeIcon;
+  readonly rank: number;
+  readonly maxRank: number;
+  /** What the node is, in one sentence (no numbers; the numbers are `lines`). */
+  readonly description: string;
+  /** The lane this node belongs to, or `""` for the start node. */
+  readonly laneName: string;
+  /** Linked nodes; allocating needs at least one of them allocated (`R-22.2`). */
+  readonly prerequisites: readonly Prerequisite[];
   /** Entries and heartwood effect lines in stat units, e.g. "+6% Attack Speed". */
   readonly lines: readonly string[];
   /** The label over `lines`: "Effect" for a heartwood, "Entries" for the rest. */
@@ -69,6 +116,8 @@ export interface TreeCardView {
   /** The Allocate control's label: "Allocate", "Allocated" or the refusal reason. */
   readonly allocateLabel: string;
   readonly canAllocate: boolean;
+  /** An allocated node other than the start: shows the disabled Refund node control (`R-22.4`). */
+  readonly showRefund: boolean;
 }
 
 export interface ClassTabView {
@@ -83,9 +132,17 @@ export interface TreeView {
   readonly classes: readonly ClassTabView[];
   readonly nodes: readonly TreeNodeView[];
   readonly card: TreeCardView | null;
+  readonly lanes: readonly LaneView[];
+  readonly layout: TreeLayout;
+  /** Allocated nodes besides the start node, and the most a class may hold (`R-22.2`). */
+  readonly pointsUsed: number;
+  readonly pointsMax: number;
+  readonly pointsLeft: number;
   /** "n / TREE_POINTS_MAX". */
   readonly pointsText: string;
   readonly essenceBalance: number;
+  /** `R-22.4` — the Essence this class's allocations cost so far. */
+  readonly spent: number;
   /** `R-22.4` — the Essence a reset returns now. */
   readonly refund: number;
   readonly refundText: string;
@@ -144,12 +201,54 @@ function cardLines(
   return { lines, drawback };
 }
 
+function describe(kind: TreeNodeKind, strings: TreeStrings): string {
+  if (kind === "start") return strings.descStart;
+  if (kind === "bud") return strings.descBud;
+  if (kind === "bloom") return strings.descBloom;
+  return strings.descHeartwood;
+}
+
+function laneName(branchId: string | null, locale: Locale): string {
+  if (branchId === null) return "";
+  const label = branchLabel(branchId);
+  return pickLocalized(locale, label.en, label.zh);
+}
+
+const layoutCache = new WeakMap<SkillTreeDef, Map<string, TreeLayout>>();
+
+/** The layout of `tree`, built once per orientation and language (it is pure of the allocation). */
+function layoutFor(tree: SkillTreeDef, orientation: Orientation, locale: Locale): TreeLayout {
+  let byKey = layoutCache.get(tree);
+  if (byKey === undefined) {
+    byKey = new Map();
+    layoutCache.set(tree, byKey);
+  }
+  const key = `${orientation}|${locale}`;
+  let layout = byKey.get(key);
+  if (layout === undefined) {
+    layout = layoutTree(tree, orientation, namesFor(tree, locale));
+    byKey.set(key, layout);
+  }
+  return layout;
+}
+
+function namesFor(tree: SkillTreeDef, locale: Locale) {
+  return {
+    node: (id: string) => {
+      const n = tree.nodes.find((x) => x.id === id) as TreeNode;
+      return pickLocalized(locale, n.displayName, n.nameZhHant);
+    },
+    lane: (branchId: string | null) => laneName(branchId, locale),
+  };
+}
+
 function cardFor(
   node: TreeNode,
   state: TreeNodeState,
   input: TreeInput,
   strings: TreeStrings,
   locale: Locale,
+  laneTitle: string,
 ): TreeCardView {
   const name = pickLocalized(locale, node.displayName, node.nameZhHant);
   const text = cardLines(node, input, strings, locale);
@@ -159,9 +258,25 @@ function cardFor(
     kind: node.kind,
     state,
     kindLabel: kindLabel(node.kind, strings),
+    icon: nodeIcon(input.tree, node),
+    rank: state === "allocated" ? 1 : 0,
+    maxRank: 1,
+    description: describe(node.kind, strings),
+    laneName: laneTitle,
+    prerequisites: isKind(node, "start")
+      ? []
+      : node.links.map((id) => {
+          const other = input.tree.nodes.find((n) => n.id === id) as TreeNode;
+          return {
+            id,
+            name: pickLocalized(locale, other.displayName, other.nameZhHant),
+            met: id === input.tree.startNodeId || input.allocated.includes(id),
+          };
+        }),
     lines: text.lines,
     linesLabel: (node.heartwoodId === undefined ? "entries" : "effect") as "entries" | "effect",
     drawback: text.drawback,
+    showRefund: state === "allocated" && !isKind(node, "start"),
   };
   if (isKind(node, "start")) {
     return {
@@ -208,23 +323,55 @@ function priceOf(node: TreeNode, input: TreeInput): number | null {
 export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE): TreeView {
   const strings = treeStrings(locale);
   const { tree, allocated } = input;
+  const layout = layoutFor(tree, input.orientation ?? "down", locale);
   const stateOf = (node: TreeNode): TreeNodeState => {
     if (isKind(node, "start") || allocated.includes(node.id)) return "allocated";
     const linked = node.links.some((id) => id === tree.startNodeId || allocated.includes(id));
     return linked ? "allocatable" : "locked";
   };
-  const nodes = tree.nodes.map((node): TreeNodeView => ({
-    id: node.id,
-    kind: node.kind,
-    name: pickLocalized(locale, node.displayName, node.nameZhHant),
-    x: node.x,
-    y: node.y,
-    state: stateOf(node),
-    selected: node.id === input.selectedId,
-    links: node.links,
-  }));
+  const nodes = tree.nodes.map((node): TreeNodeView => {
+    const at = layout.nodes[node.id] as LayoutNode;
+    const state = stateOf(node);
+    return {
+      id: node.id,
+      kind: node.kind,
+      isStart: isKind(node, "start"),
+      tier: at.tier,
+      name: pickLocalized(locale, node.displayName, node.nameZhHant),
+      x: at.x,
+      y: at.y,
+      r: at.r,
+      lane: at.lane,
+      state,
+      selected: node.id === input.selectedId,
+      links: node.links,
+      icon: nodeIcon(tree, node),
+      rank: state === "allocated" ? 1 : 0,
+      maxRank: 1,
+    };
+  });
+  const lanes = layout.lanes.map((lane): LaneView => {
+    const members = tree.nodes.filter((n) => lane.nodeIds.includes(n.id));
+    const stats: string[] = [];
+    for (const n of members) {
+      if (!isKind(n, "bud")) continue;
+      const entry = (n.entries ?? [])[0];
+      if (entry === undefined) continue;
+      const label = statLabel(entry.stat, entry.element);
+      const text = pickLocalized(locale, label.en, label.zh);
+      if (!stats.includes(text) && stats.length < 3) stats.push(text);
+    }
+    return {
+      index: lane.index,
+      name: laneName(lane.branchId, locale),
+      theme: stats.join(" · "),
+      owned: members.filter((n) => allocated.includes(n.id)).length,
+      total: members.length,
+    };
+  });
   const selected = tree.nodes.find((node) => node.id === input.selectedId);
   const refund = respecRefund(input.spent);
+  const laneOf = (id: string): string => lanes[layout.nodes[id]?.lane ?? -1]?.name ?? "";
   return {
     classId: tree.classId,
     classes: CLASS_DEFS.map((def) => ({
@@ -233,10 +380,18 @@ export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE)
       active: def.id === tree.classId,
     })),
     nodes,
+    lanes,
+    layout,
     card:
-      selected === undefined ? null : cardFor(selected, stateOf(selected), input, strings, locale),
+      selected === undefined
+        ? null
+        : cardFor(selected, stateOf(selected), input, strings, locale, laneOf(selected.id)),
+    pointsUsed: allocated.length,
+    pointsMax: TREE_POINTS_MAX,
+    pointsLeft: Math.max(0, TREE_POINTS_MAX - allocated.length),
     pointsText: `${formatNumber(allocated.length, locale)} / ${formatNumber(TREE_POINTS_MAX, locale)}`,
     essenceBalance: input.essenceBalance,
+    spent: input.spent,
     refund,
     refundText: formatNumber(refund, locale),
     canRespec: allocated.length > 0,
@@ -245,8 +400,8 @@ export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE)
 
 /**
  * Arrow-key navigation (`08` §10): the linked node whose direction from `fromId` best matches
- * `(dx, dy)` in screen terms (`dy` as the record's `y`, which the graph draws downward), or `null` when no
- * linked node lies within 90° of it. Ties break by the node's order in the record.
+ * `(dx, dy)` in screen terms, or `null` when no linked node lies within 90° of it. Ties break
+ * by the node's order in the record.
  */
 export function neighbourInDirection(
   view: TreeView,
@@ -282,64 +437,4 @@ export function defaultSelection(tree: SkillTreeDef, allocated: readonly string[
   return next?.id ?? tree.startNodeId;
 }
 
-export interface GraphPoint {
-  readonly x: number;
-  readonly y: number;
-}
-
-export interface BranchLabel extends GraphPoint {
-  readonly name: string;
-}
-
-export interface GraphLayout {
-  readonly width: number;
-  readonly height: number;
-  /** Screen position of each node id, the record's layout scaled to fit. */
-  readonly at: Readonly<Record<string, GraphPoint>>;
-  readonly branches: readonly BranchLabel[];
-}
-
-/** The graph window's width in px (`08` §16.3). */
-export const GRAPH_WIDTH = 830;
-const GRAPH_HEIGHT = 470;
-const GRAPH_PAD = 48;
-
-/**
- * The tree at its layout coordinates (`y` up in the record, drawn downward so the first spoke runs toward the bottom) scaled to fit the graph window and
- * centred in it. Each spoke is named by its branch id, read from its first bud's id
- * (`<class>_<branch>_b1`), and the label sits beside the spoke's third node, away from the axis.
- */
-export function graphLayout(nodes: readonly TreeNodeView[]): GraphLayout {
-  let minX = 0;
-  let maxX = 0;
-  let minY = 0;
-  let maxY = 0;
-  for (const n of nodes) {
-    minX = Math.min(minX, n.x);
-    maxX = Math.max(maxX, n.x);
-    minY = Math.min(minY, n.y);
-    maxY = Math.max(maxY, n.y);
-  }
-  const scale = Math.min(
-    (GRAPH_WIDTH - 2 * GRAPH_PAD) / Math.max(maxX - minX, 1),
-    (GRAPH_HEIGHT - 2 * GRAPH_PAD) / Math.max(maxY - minY, 1),
-  );
-  const cx = GRAPH_WIDTH / 2 - ((minX + maxX) / 2) * scale;
-  const cy = GRAPH_HEIGHT / 2 - ((minY + maxY) / 2) * scale;
-  const at: Record<string, GraphPoint> = {};
-  for (const n of nodes) at[n.id] = { x: cx + n.x * scale, y: cy + n.y * scale };
-  const branches: BranchLabel[] = [];
-  for (const n of nodes) {
-    const match = /^[a-z]+_([a-z]+)_b3$/.exec(n.id);
-    const point = at[n.id];
-    if (match === null || point === undefined) continue;
-    const word = match[1] as string;
-    const side = n.x > 0 ? 1 : n.x < 0 ? -1 : 1;
-    branches.push({
-      name: word.charAt(0).toUpperCase() + word.slice(1),
-      x: point.x + side * 24,
-      y: point.y,
-    });
-  }
-  return { width: GRAPH_WIDTH, height: GRAPH_HEIGHT, at, branches };
-}
+export { statGlyphKey };

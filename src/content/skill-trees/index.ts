@@ -25,7 +25,7 @@ export {
   TREE_POINTS_MAX,
   TREE_RESPEC_REFUND_PCT,
 } from "./constants";
-export { statLabel } from "./labels";
+export { branchIdOf, branchLabel, statLabel } from "./labels";
 export { checkAllocate, nodeCost, respecRefund } from "./rules";
 export type { AllocateCheck, AllocateRefusal } from "./rules";
 export { distancesFrom, validateSkillTrees } from "./validate";
