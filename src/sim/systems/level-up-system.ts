@@ -335,7 +335,17 @@ export const LevelUpSystem: SystemDef = {
           sim.world.playerClass?.classId ?? null,
         );
         // R-9.9/R-16.1/R-19.9: the draw comes only from STREAM_CHOICE, for both sources.
-        const result = generateChoiceScreen(input, sim.world.rng.STREAM_CHOICE);
+        // R-22.17: the run's first XP level-up screen places the tree's guaranteed signatures
+        // first; generating it spends the guarantee, whether or not the player takes the offer.
+        const guarantee = source === "level" && !state.guaranteeSpent ? state.guaranteedOffers : [];
+        const result = generateChoiceScreen(
+          input,
+          sim.world.rng.STREAM_CHOICE,
+          undefined,
+          undefined,
+          guarantee,
+        );
+        if (source === "level") state.guaranteeSpent = true;
         const candidates = candidatesOf(result.offers);
         emitOffered(sim, state, source, candidates);
         // R-9.9: the open offer stays in the run so the UI projection can show it.

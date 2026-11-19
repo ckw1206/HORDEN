@@ -173,6 +173,19 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
   heartwoods: (run) => {
     run.heartwoods = ["hair_trigger"];
   },
+  // R-22.19: the run's frozen tree tunings; folded only when non-empty.
+  tunings: (run) => {
+    run.tunings = [{ abilityId: "swiftshot", field: "projectileCountAdd", value: 1 }];
+  },
+  // R-22.17: the guaranteed signature upgrades; folded only when non-empty.
+  guaranteedOffers: (run) => {
+    run.guaranteedOffers = ["up_new_umbral_darts"];
+  },
+  // R-22.17: the spent flag; folded only with a guarantee, so the guarantee is set too.
+  guaranteeSpent: (run) => {
+    run.guaranteedOffers = ["up_new_umbral_darts"];
+    run.guaranteeSpent = true;
+  },
   orbs: (run) => {
     run.orbs.push({ value: 1, magnetState: "idle", x: 1, y: 0, z: 0 });
   },

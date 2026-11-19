@@ -1,56 +1,105 @@
 /**
- * `content/skill-trees/rules` — the pure allocation, price and respec rules of `R-22.2`,
- * `R-22.3` and `R-22.4`. The save service and the Tree screen's view-model both call these,
+ * `content/skill-trees/rules` — the pure allocation, price and respec rules of `R-22.13`,
+ * `R-22.14` and `R-22.4`. The save service and the Tree screen's view-model both call these,
  * so a price is computed in one place.
  */
 
 import {
-  TREE_BLOOM_MULT,
-  TREE_BUD_MULT,
   TREE_COST_BASE,
   TREE_COST_STEP,
-  TREE_HEARTWOOD_MULT,
+  TREE_CROSSING_MULT,
+  TREE_KEYSTONE_GATE,
+  TREE_KEYSTONE_MULT,
+  TREE_PASSIVE_MULT,
   TREE_POINTS_MAX,
   TREE_RESPEC_REFUND_PCT,
+  TREE_SKILL_MULT,
 } from "./constants";
 import { isKind, type SkillTreeDef, type TreeNodeKind } from "./types";
 
+/** The ranks a class holds: node id to rank, the start node excluded (`R-22.13`). */
+export type TreeAllocation = Readonly<Record<string, number>>;
+
 const KIND_MULT: Readonly<Record<TreeNodeKind, number>> = {
   start: 0,
-  bud: TREE_BUD_MULT,
-  bloom: TREE_BLOOM_MULT,
-  heartwood: TREE_HEARTWOOD_MULT,
+  passive: TREE_PASSIVE_MULT,
+  skill: TREE_SKILL_MULT,
+  crossing: TREE_CROSSING_MULT,
+  keystone: TREE_KEYSTONE_MULT,
 };
 
-/** `R-22.3` — the price of a node of `kind` when `held` nodes (start excluded) are allocated. */
+/** `R-22.14` — the price of one point of a node of `kind` when `held` points are held. */
 export function nodeCost(kind: TreeNodeKind, held: number): number {
   return KIND_MULT[kind] * (TREE_COST_BASE + TREE_COST_STEP * held);
 }
 
+/** The rank of `nodeId` in `allocation`, `0` when not held. */
+export function rankOf(allocation: TreeAllocation, nodeId: string): number {
+  return Object.prototype.hasOwnProperty.call(allocation, nodeId)
+    ? (allocation[nodeId] as number)
+    : 0;
+}
+
+/** `R-22.13` — the points held: the sum of every rank. */
+export function pointsHeld(allocation: TreeAllocation): number {
+  let sum = 0;
+  for (const id of Object.keys(allocation)) sum += allocation[id] as number;
+  return sum;
+}
+
+/** `R-22.13` — the points held inside one direction. */
+export function directionPoints(
+  tree: SkillTreeDef,
+  allocation: TreeAllocation,
+  direction: string,
+): number {
+  let sum = 0;
+  for (const node of tree.nodes) {
+    if (node.direction === direction) sum += rankOf(allocation, node.id);
+  }
+  return sum;
+}
+
 export type AllocateRefusal =
-  "UNKNOWN_NODE" | "ALREADY_ALLOCATED" | "NOT_LINKED" | "POINTS_MAX" | "INSUFFICIENT_ESSENCE";
+  | "UNKNOWN_NODE"
+  | "MAX_RANK"
+  | "NOT_LINKED"
+  | "KEYSTONE_GATE"
+  | "POINTS_MAX"
+  | "INSUFFICIENT_ESSENCE";
 
 export type AllocateCheck =
   | { readonly ok: true; readonly cost: number }
   | { readonly ok: false; readonly reason: AllocateRefusal };
 
 /**
- * `R-22.2`, `R-22.3` — whether `nodeId` may be allocated now. `allocated` lists the node ids
- * the class holds besides the start node. The checks run in the order of the refusal list.
+ * `R-22.13`, `R-22.14` — whether one more point of `nodeId` may be bought now. The checks run
+ * in the order of the refusal list.
  */
 export function checkAllocate(
   tree: SkillTreeDef,
-  allocated: readonly string[],
+  allocation: TreeAllocation,
   nodeId: string,
   essence: number,
 ): AllocateCheck {
   const node = tree.nodes.find((n) => n.id === nodeId);
   if (node === undefined || isKind(node, "start")) return { ok: false, reason: "UNKNOWN_NODE" };
-  if (allocated.includes(nodeId)) return { ok: false, reason: "ALREADY_ALLOCATED" };
-  const linked = node.links.some((id) => id === tree.startNodeId || allocated.includes(id));
-  if (!linked) return { ok: false, reason: "NOT_LINKED" };
-  if (allocated.length >= TREE_POINTS_MAX) return { ok: false, reason: "POINTS_MAX" };
-  const cost = nodeCost(node.kind, allocated.length);
+  const rank = rankOf(allocation, nodeId);
+  if (rank >= node.maxRank) return { ok: false, reason: "MAX_RANK" };
+  if (rank === 0) {
+    const linked = node.links.some((id) => id === tree.startNodeId || rankOf(allocation, id) > 0);
+    if (!linked) return { ok: false, reason: "NOT_LINKED" };
+    if (
+      isKind(node, "keystone") &&
+      node.direction !== undefined &&
+      directionPoints(tree, allocation, node.direction) < TREE_KEYSTONE_GATE
+    ) {
+      return { ok: false, reason: "KEYSTONE_GATE" };
+    }
+  }
+  const held = pointsHeld(allocation);
+  if (held >= TREE_POINTS_MAX) return { ok: false, reason: "POINTS_MAX" };
+  const cost = nodeCost(node.kind, held);
   if (essence < cost) return { ok: false, reason: "INSUFFICIENT_ESSENCE" };
   return { ok: true, cost };
 }

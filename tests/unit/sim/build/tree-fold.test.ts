@@ -18,6 +18,7 @@ import {
   heartwoodStatusDurationMult,
 } from "@/sim/heartwoods";
 import { createFireScratch } from "@/sim/abilities";
+import { TUNING_PROJECTILE_ADD_MAX } from "@/sim/abilities/tunings";
 import { ABILITY_DEFS } from "@/content/abilities";
 import { RUN_PROGRESSION_PLACEMENT } from "@/sim/hash/hashed-fields";
 import { heartwoodProjection } from "@/sim/hash/loot-fold";
@@ -33,40 +34,47 @@ const ARCHER = treeByClass("archer") as SkillTreeDef;
 const find = (lines: readonly BuildEntry[], stat: string, element?: string) =>
   lines.find((e) => e.stat === stat && e.element === element);
 
-describe("R-22.8 folding allocated nodes", () => {
-  it("R-22.8: a bud adds its entry, a bloom its entries, in the entry's mode", () => {
-    const { buildEntries, heartwoods } = foldBuild(
-      "archer",
-      [],
-      ["archer_quickdraw_b1", "archer_quickdraw_b2", "archer_quickdraw_b3", "archer_quickdraw_l1"],
-    );
-    // b1 attack speed 4 BP + bloom 8 BP of the same stat: 12 BP x 0.0075
-    expect(find(buildEntries, "basicAttackSpeedPct")?.value).toBeCloseTo(0.09, 9);
+describe("R-22.19 folding held ranks", () => {
+  it("R-22.19: a passive adds its entry once per rank, in the entry's mode", () => {
+    const { buildEntries, heartwoods } = foldBuild("archer", [], {
+      archer_quickdraw_t1: 2,
+      archer_quickdraw_t2: 1,
+    });
+    // t1 attack speed 4 BP x 2 ranks x 0.0075; t2 crit chance 4 BP x 0.004 (a chance key adds flat)
+    expect(find(buildEntries, "basicAttackSpeedPct")?.value).toBeCloseTo(0.06, 9);
     expect(find(buildEntries, "basicAttackSpeedPct")?.mode).toBe("pct");
-    // b2 crit chance 4 BP + bloom 4 BP: 8 BP x 0.004, a chance key adds flat
-    expect(find(buildEntries, "critChance")?.value).toBeCloseTo(0.032, 9);
+    expect(find(buildEntries, "critChance")?.value).toBeCloseTo(0.016, 9);
     expect(find(buildEntries, "critChance")?.mode).toBe("flat");
     expect(heartwoods).toEqual([]);
   });
 
-  it("R-22.8: an elementPct node folds per element", () => {
-    const { buildEntries } = foldBuild(
-      "archer",
-      [],
-      ["archer_skysquall_b1", "archer_skysquall_b2"],
-    );
+  it("R-22.19: a crossing and a bundle skill add their bundle once, whatever the rank", () => {
+    const { buildEntries } = foldBuild("archer", [], { archer_x_hail_of_needles: 1 });
+    expect(find(buildEntries, "basicAttackSpeedPct")?.value).toBeCloseTo(0.045, 9);
+    expect(find(buildEntries, "areaDamagePct")?.value).toBeCloseTo(0.072, 9);
+    const wind = foldBuild("archer", [], { archer_driftwind_b2: 1 });
+    expect(find(wind.buildEntries, "maxHealthPct")?.value).toBeCloseTo(0.09, 9);
+    expect(find(wind.buildEntries, "healthRegenPerSecond")?.value).toBeCloseTo(0.6, 9);
+  });
+
+  it("R-22.19: an elementPct passive folds per element", () => {
+    const { buildEntries } = foldBuild("archer", [], {
+      archer_skysquall_t1: 1,
+      archer_skysquall_t2: 1,
+    });
     expect(find(buildEntries, "elementPct", "Fire")?.value).toBeCloseTo(0.06, 9);
+    expect(find(buildEntries, "elementPct", "Water")?.value).toBeCloseTo(0.06, 9);
     expect(find(buildEntries, "elementPct")).toBeUndefined();
   });
 
-  it("R-22.7: a heartwood's stat entries join the tree lines and its id is listed, ascending", () => {
+  it("R-22.7: a keystone's stat entries join the tree lines and its id is listed, ascending", () => {
     const lines: BuildEntry[] = [];
-    const ids = foldTreeNodes("archer", ["splinterfletch", "hair_trigger"], lines);
-    expect(ids).toEqual(["hair_trigger", "splinterfletch"]);
+    const out = foldTreeNodes("archer", { splinterfletch: 1, hair_trigger: 1 }, lines);
+    expect(out.heartwoods).toEqual(["hair_trigger", "splinterfletch"]);
     expect(lines.filter((l) => l.stat === "basicAttackDamagePct").map((l) => l.value)).toEqual([
-      -0.3, -0.2,
+      -0.2, -0.3,
     ]);
-    const { buildEntries } = foldBuild("archer", [], ["splinterfletch", "hair_trigger"]);
+    const { buildEntries } = foldBuild("archer", [], { splinterfletch: 1, hair_trigger: 1 });
     expect(find(buildEntries, "basicAttackDamagePct")?.value).toBeCloseTo(-0.5, 9);
     expect(find(buildEntries, "basicAttackSpeedPct")?.value).toBeCloseTo(0.4, 9);
     expect(find(buildEntries, "areaDamagePct")?.value).toBeCloseTo(0.25, 9);
@@ -79,36 +87,91 @@ describe("R-22.8 folding allocated nodes", () => {
       upgradeLevel: 10,
       affixes: [],
     };
-    const treeOnly = foldBuild(
-      "archer",
-      [],
-      ARCHER.nodes.filter((n) => n.kind === "bud").map((n) => n.id),
+    const allPassives = Object.fromEntries(
+      ARCHER.nodes.filter((n) => n.kind === "passive").map((n) => [n.id, n.maxRank]),
     );
-    const total = foldBuild(
-      "archer",
-      [gearHeavy],
-      ARCHER.nodes.filter((n) => n.kind === "bud").map((n) => n.id),
-    );
+    const total = foldBuild("archer", [gearHeavy], allPassives);
     for (const e of total.buildEntries) {
       if (e.mode === "pct") expect(e.value).toBeLessThanOrEqual(PERMANENT_BUILD_PCT_MAX);
     }
-    expect(treeOnly.buildEntries.length).toBeGreaterThan(0);
+    expect(foldBuild("archer", [], allPassives).buildEntries.length).toBeGreaterThan(0);
   });
 
-  it("R-22.8: unknown ids, the start node and repeats are ignored; another class's tree is not read", () => {
-    expect(foldBuild("archer", [], ["archer_start", "ghost", "mage_pyreheart_b1"])).toEqual({
+  it("R-22.19: unknown ids, the start node, ranks below 1 and another class's nodes are ignored; a rank above the maximum is clamped", () => {
+    expect(
+      foldBuild("archer", [], {
+        archer_start: 1,
+        ghost: 1,
+        mage_pyreheart_t1: 1,
+        archer_quickdraw_t1: 0,
+      }),
+    ).toEqual({
       buildEntries: [],
       weaponType: undefined,
       heartwoods: [],
+      tunings: [],
+      guaranteedOffers: [],
     });
-    const once = foldBuild("archer", [], ["archer_quickdraw_b1"]);
-    expect(foldBuild("archer", [], ["archer_quickdraw_b1", "archer_quickdraw_b1"])).toEqual(once);
+    expect(foldBuild("archer", [], { archer_quickdraw_t1: 9 })).toEqual(
+      foldBuild("archer", [], { archer_quickdraw_t1: 2 }),
+    );
   });
 });
 
-describe("R-22.8 a run with allocated nodes", () => {
+describe("R-22.16, R-22.19 folding tunings", () => {
+  it("R-22.16: an *Add tuning is summed over ranks and abilities, in ascending ability id then field", () => {
+    const { tunings } = foldBuild("archer", [], {
+      archer_skysquall_a2: 2,
+      archer_quickdraw_b2: 1,
+    });
+    expect(tunings).toEqual([
+      { abilityId: "ember_arrow", field: "statusChanceAdd", value: 0.2 },
+      { abilityId: "rime_arrow", field: "statusChanceAdd", value: 0.2 },
+      { abilityId: "storm_arrow", field: "statusChanceAdd", value: 0.2 },
+      { abilityId: "swiftshot", field: "projectileCountAdd", value: 1 },
+      { abilityId: "venom_arrow", field: "statusChanceAdd", value: 0.2 },
+    ]);
+  });
+
+  it("R-22.16: cooldownMult multiplies per rank and across nodes", () => {
+    const { tunings } = foldBuild("archer", [], { archer_driftwind_a2: 2 });
+    expect(tunings).toHaveLength(1);
+    expect(tunings[0]?.field).toBe("cooldownMult");
+    expect(tunings[0]?.value).toBeCloseTo(0.81, 9);
+  });
+});
+
+describe("R-22.17 the guaranteed offers", () => {
+  const sig = (dir: string) => `archer_${dir}_sig`;
+  it("R-22.17: an invested direction guarantees its signature upgrade, none without the signature skill", () => {
+    expect(foldBuild("archer", [], { archer_quickdraw_t1: 2 }).guaranteedOffers).toEqual([]);
+    expect(foldBuild("archer", [], { [sig("quickdraw")]: 1 }).guaranteedOffers).toEqual([
+      "up_new_umbral_darts",
+    ]);
+  });
+
+  it("R-22.17: at most TREE_GUARANTEE_MAX, by points in the direction then direction order", () => {
+    const three = foldBuild("archer", [], {
+      [sig("quickdraw")]: 1,
+      [sig("skysquall")]: 1,
+      [sig("driftwind")]: 1,
+    }).guaranteedOffers;
+    expect(three).toEqual(["up_new_umbral_darts", "up_new_skyfall_volley"]);
+    const heavier = foldBuild("archer", [], {
+      [sig("quickdraw")]: 1,
+      [sig("skysquall")]: 1,
+      [sig("driftwind")]: 1,
+      archer_driftwind_t1: 2,
+      archer_driftwind_t2: 2,
+    }).guaranteedOffers;
+    expect(heavier).toEqual(["up_new_tide_lance", "up_new_umbral_darts"]);
+    expect(heavier).toHaveLength(2);
+  });
+});
+
+describe("R-22.19 a run with allocated ranks", () => {
   const base = { ...P1_RUN_SETUP, creatureId: "aquafin", runSeed: 11 };
-  const hashWith = (allocatedNodes?: readonly string[]): bigint =>
+  const hashWith = (allocatedNodes?: Readonly<Record<string, number>>): bigint =>
     stateHash(
       createRunSim(
         base,
@@ -120,18 +183,32 @@ describe("R-22.8 a run with allocated nodes", () => {
 
   it("R-22.8: carries the frozen entries and heartwoods, and the entries raise the pools", () => {
     const run = createRunSim(base, undefined, undefined, {
-      allocatedNodes: ["archer_quickdraw_b1", "archer_quickdraw_b2"],
+      allocatedNodes: { archer_quickdraw_t1: 2, archer_quickdraw_t2: 1 },
     });
     expect(run.world.progression.buildEntries.length).toBe(2);
-    const hw = createRunSim(base, undefined, undefined, { allocatedNodes: ["splinterfletch"] });
+    const hw = createRunSim(base, undefined, undefined, {
+      allocatedNodes: { splinterfletch: 1 },
+    });
     expect(hw.world.progression.heartwoods).toEqual(["splinterfletch"]);
+    const tuned = createRunSim(base, undefined, undefined, {
+      allocatedNodes: { archer_quickdraw_b2: 1, archer_quickdraw_sig: 1 },
+    });
+    expect(tuned.world.progression.tunings.map((t) => t.abilityId)).toEqual([
+      "swiftshot",
+      "umbral_darts",
+    ]);
+    expect(tuned.world.progression.guaranteedOffers).toEqual(["up_new_umbral_darts"]);
   });
 
   it("R-16.5: a run with an empty tree keeps its hash; nodes and heartwoods each change it", () => {
-    expect(hashWith([])).toBe(hashWith());
-    expect(hashWith(["archer_quickdraw_b1"])).not.toBe(hashWith());
-    expect(hashWith(["hair_trigger"])).not.toBe(hashWith(["splinterfletch"]));
-    expect(hashWith(["hair_trigger"])).toBe(hashWith(["hair_trigger"]));
+    expect(hashWith({})).toBe(hashWith());
+    expect(hashWith({ archer_quickdraw_t1: 1 })).not.toBe(hashWith());
+    expect(hashWith({ archer_quickdraw_t1: 1 })).not.toBe(hashWith({ archer_quickdraw_t1: 2 }));
+    expect(hashWith({ hair_trigger: 1 })).not.toBe(hashWith({ splinterfletch: 1 }));
+    expect(hashWith({ hair_trigger: 1 })).toBe(hashWith({ hair_trigger: 1 }));
+    // R-22.16, R-22.17: a tuning and a guarantee each reach the hash.
+    expect(hashWith({ archer_quickdraw_b2: 1 })).not.toBe(hashWith());
+    expect(hashWith({ archer_quickdraw_sig: 1 })).not.toBe(hashWith({ archer_quickdraw_b2: 1 }));
   });
 });
 
@@ -208,6 +285,7 @@ describe("R-22.8, R-16.5 the heartwood hash fold", () => {
     expect(heartwoodProjection(["hair_trigger"])).toEqual([0]);
     expect(heartwoodProjection(["splinterfletch"])).toEqual([1]);
     expect(heartwoodProjection(["bulwark_stance", "sapfury"])).toEqual([5, 4]);
+    expect(heartwoodProjection(["windwalker", "aegis_mind", "faultbreaker"])).toEqual([6, 7, 8]);
   });
 
   it("R-22.8: the heartwoods are folded only when non-empty", () => {
@@ -220,7 +298,7 @@ describe("R-22.8, R-16.5 the heartwood hash fold", () => {
 });
 
 describe("R-5.10, R-22.7 the fan scratch has room for a heartwood's projectiles", () => {
-  it("R-22.7: the spread array is sized for the widest ability plus the largest heartwood add", () => {
+  it("R-22.7: the spread array is sized for the widest ability plus the largest heartwood add and the largest tuning add", () => {
     const widest = ABILITY_DEFS.reduce(
       (max, def) =>
         Math.max(
@@ -231,7 +309,7 @@ describe("R-5.10, R-22.7 the fan scratch has room for a heartwood's projectiles"
       1,
     );
     expect(createFireScratch(ABILITY_DEFS).emission.spreadAngles.length).toBe(
-      widest + heartwoodProjectileAddMax(),
+      widest + heartwoodProjectileAddMax() + TUNING_PROJECTILE_ADD_MAX,
     );
   });
 });

@@ -1,7 +1,7 @@
 /**
- * The 1.1 → 1.2 and 1.2 → 1.3 bumps through the real service (`12-save.md` §16.2): old profile
+ * The 1.1 → 1.2 and 1.2 → 1.3 and 1.3 → 1.4 bumps through the real service (`12-save.md` §16.2): old profile
  * saves load with gold 0, an empty inventory and empty skill trees, settings and character
- * records of version 1.1 and 1.2 load under the 1.3 build with every field equal, an older record of those two kinds stays F5, a newer
+ * records of version 1.1 and 1.2 load under the 1.4 build with every field equal, an older record of those two kinds stays F5, a newer
  * record is refused (F4), and a loaded record is a fixed point.
  */
 import { beforeEach, describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ import {
   V10_ENVELOPE,
   V11_ENVELOPE,
   V12_ENVELOPE,
-  V13_PAYLOAD,
+  V14_PAYLOAD,
   drainWriteQueue,
   envelopeText,
   freshIndexedDb,
@@ -40,12 +40,12 @@ async function storedVersion(store: "profile" | "settings" | "characters", key: 
   return parsed.envelope.saveVersion;
 }
 
-describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.3 build (12 §16.2)", () => {
+describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.4 build (12 §16.2)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
 
-  it("a 1.0 save loads with goldBalance 0, an empty inventory and empty trees, and is written back at 1.3", async () => {
+  it("a 1.0 save loads with goldBalance 0, an empty inventory and empty trees, and is written back at 1.4", async () => {
     await plant("profile", SAVE_LOCAL_KEY, JSON.stringify(V10_ENVELOPE));
     const { doc, load } = await quietService().load();
     expect(load.class).toBe("migrated");
@@ -59,39 +59,39 @@ describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.3 build (12 §16.2)",
     });
     expect(doc.skillTrees).toEqual({
       byClass: {
-        archer: { allocated: [], essenceSpent: 0 },
-        mage: { allocated: [], essenceSpent: 0 },
-        warrior: { allocated: [], essenceSpent: 0 },
+        archer: { allocated: {}, essenceSpent: 0 },
+        mage: { allocated: {}, essenceSpent: 0 },
+        warrior: { allocated: {}, essenceSpent: 0 },
       },
     });
     expect(doc.currency.essenceBalance).toBe(742); // carried
     expect(await storedVersion("profile", SAVE_LOCAL_KEY)).toBe(SAVE_VERSION);
   });
 
-  it("a 1.2 save loads equal to the 1.3 golden, in one migrated load with one write", async () => {
+  it("a 1.2 save loads equal to the 1.4 golden, in one migrated load with one write", async () => {
     await plant("profile", SAVE_LOCAL_KEY, JSON.stringify(V12_ENVELOPE));
     const spy = installWriteSpy();
     try {
       const { doc, load } = await quietService().load();
       expect(load.class).toBe("migrated");
       if (load.class === "migrated") expect(load.from).toBe("1.2");
-      expect(doc).toEqual(V13_PAYLOAD);
+      expect(doc).toEqual(V14_PAYLOAD);
       await drainWriteQueue();
       expect(spy.putsTo("profile")).toBe(1);
     } finally {
       spy.restore();
     }
-    expect(await storedVersion("profile", SAVE_LOCAL_KEY)).toBe("1.3");
+    expect(await storedVersion("profile", SAVE_LOCAL_KEY)).toBe("1.4");
   });
 
-  it("a 1.1 save loads equal to the 1.3 golden, in one migrated load with one write", async () => {
+  it("a 1.1 save loads equal to the 1.4 golden, in one migrated load with one write", async () => {
     await plant("profile", SAVE_LOCAL_KEY, JSON.stringify(V11_ENVELOPE));
     const spy = installWriteSpy();
     try {
       const { doc, load } = await quietService().load();
       expect(load.class).toBe("migrated");
       if (load.class === "migrated") expect(load.from).toBe("1.1");
-      expect(doc).toEqual(V13_PAYLOAD);
+      expect(doc).toEqual(V14_PAYLOAD);
       await drainWriteQueue();
       expect(spy.putsTo("profile")).toBe(1);
     } finally {
@@ -116,49 +116,49 @@ describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.3 build (12 §16.2)",
     }
   });
 
-  it("a profile newer than the build (1.4) is refused F4 and its bytes are never overwritten", async () => {
-    const future = envelopeText(V13_PAYLOAD, { saveVersion: "1.4" });
+  it("a profile newer than the build (1.5) is refused F4 and its bytes are never overwritten", async () => {
+    const future = envelopeText(V14_PAYLOAD, { saveVersion: "1.5" });
     await plant("profile", SAVE_LOCAL_KEY, future);
     const service = quietService();
     const { load } = await service.load();
     expect(load.class).toBe("F4-refused");
-    await expect(service.saveProfile({ ...V13_PAYLOAD } as ProfileDoc)).rejects.toThrow();
+    await expect(service.saveProfile({ ...V14_PAYLOAD } as ProfileDoc)).rejects.toThrow();
     expect(await readRaw("profile", SAVE_LOCAL_KEY)).toBe(future);
   });
 });
 
-describe("settings and character: 1.1 and 1.2 records load under the 1.3 build with every field equal (12 §16.2)", () => {
+describe("settings and character: 1.1 and 1.2 records load under the 1.4 build with every field equal (12 §16.2)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
 
-  it("settings 1.1: the loaded doc equals the payload, the record is rewritten at 1.3, and the reload is a fixed point", async () => {
+  it("settings 1.1: the loaded doc equals the payload, the record is rewritten at 1.4, and the reload is a fixed point", async () => {
     await plant("settings", SAVE_LOCAL_KEY, JSON.stringify(settings11));
     const service = quietService();
     const { doc, load } = await service.loadSettings();
     expect(load.class).toBe("migrated");
     expect(doc).toEqual(SETTINGS_PAYLOAD); // every field equal, none reset to a default
     await drainWriteQueue();
-    expect(await storedVersion("settings", SAVE_LOCAL_KEY)).toBe("1.3");
+    expect(await storedVersion("settings", SAVE_LOCAL_KEY)).toBe("1.4");
     const again = await quietService().loadSettings();
     expect(again.load.class).toBe("loaded");
     expect(again.doc).toEqual(SETTINGS_PAYLOAD);
   });
 
-  it("character 1.1: the loaded doc equals the payload, the record is rewritten at 1.3, and the reload is a fixed point", async () => {
+  it("character 1.1: the loaded doc equals the payload, the record is rewritten at 1.4, and the reload is a fixed point", async () => {
     await plant("characters", "emberling", JSON.stringify(character11));
     const { doc, load } = await quietService().getCharacter("emberling");
     expect(load.class).not.toBe("F5-refused");
     expect(load.class).not.toBe("F6-fresh");
     expect(doc).toEqual(CHARACTER_PAYLOAD);
     await drainWriteQueue();
-    expect(await storedVersion("characters", "emberling")).toBe("1.3");
+    expect(await storedVersion("characters", "emberling")).toBe("1.4");
     const again = await quietService().getCharacter("emberling");
     expect(again.load.class).toBe("loaded");
     expect(again.doc).toEqual(CHARACTER_PAYLOAD);
   });
 
-  it("settings 1.2 and character 1.2: loaded with every field equal and rewritten at 1.3", async () => {
+  it("settings 1.2 and character 1.2: loaded with every field equal and rewritten at 1.4", async () => {
     await plant("settings", SAVE_LOCAL_KEY, envelopeText(SETTINGS_PAYLOAD, { saveVersion: "1.2" }));
     const settings = await quietService().loadSettings();
     expect(settings.load.class).toBe("migrated");
@@ -167,8 +167,8 @@ describe("settings and character: 1.1 and 1.2 records load under the 1.3 build w
     const character = await quietService().getCharacter("aquafin");
     expect(character.doc).toEqual(CHARACTER_PAYLOAD);
     await drainWriteQueue();
-    expect(await storedVersion("settings", SAVE_LOCAL_KEY)).toBe("1.3");
-    expect(await storedVersion("characters", "aquafin")).toBe("1.3");
+    expect(await storedVersion("settings", SAVE_LOCAL_KEY)).toBe("1.4");
+    expect(await storedVersion("characters", "aquafin")).toBe("1.4");
   });
 
   it("a 1.0 settings record stays F5 (no step bridges 1.0), as does a 1.0 character record", async () => {
@@ -181,14 +181,14 @@ describe("settings and character: 1.1 and 1.2 records load under the 1.3 build w
   });
 
   it("a settings or character record newer than the build is refused F4", async () => {
-    await plant("settings", SAVE_LOCAL_KEY, envelopeText(SETTINGS_PAYLOAD, { saveVersion: "1.4" }));
+    await plant("settings", SAVE_LOCAL_KEY, envelopeText(SETTINGS_PAYLOAD, { saveVersion: "1.5" }));
     expect((await quietService().loadSettings()).load.class).toBe("F4-refused");
-    await plant("characters", "aquafin", envelopeText(CHARACTER_PAYLOAD, { saveVersion: "1.4" }));
+    await plant("characters", "aquafin", envelopeText(CHARACTER_PAYLOAD, { saveVersion: "1.5" }));
     expect((await quietService().getCharacter("aquafin")).load.class).toBe("F4-refused");
   });
 });
 
-describe("profile 1.3 round trip (12 §16.1)", () => {
+describe("profile 1.4 round trip (12 §16.1)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -206,8 +206,8 @@ describe("profile 1.3 round trip (12 §16.1)", () => {
     rerolls: 1,
   };
 
-  it("load → write → load is equal (a clean 1.3 record)", async () => {
-    await plant("profile", SAVE_LOCAL_KEY, envelopeText(V13_PAYLOAD));
+  it("load → write → load is equal (a clean 1.4 record)", async () => {
+    await plant("profile", SAVE_LOCAL_KEY, envelopeText(V14_PAYLOAD));
     const first = quietService();
     const loaded = await first.load();
     expect(loaded.load.class).toBe("loaded");
@@ -219,7 +219,7 @@ describe("profile 1.3 round trip (12 §16.1)", () => {
 
   it("write → read of a populated inventory returns the same document, floats included", async () => {
     const populated: ProfileDoc = {
-      ...V13_PAYLOAD,
+      ...V14_PAYLOAD,
       currency: { essenceBalance: 10, goldBalance: 4321 },
       inventory: {
         nextItemUid: 9,

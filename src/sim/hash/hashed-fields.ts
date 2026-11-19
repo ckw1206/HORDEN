@@ -23,7 +23,14 @@
  * per `R-16.8`.
  */
 
-import { buildProjection, heartwoodProjection, lootProjection, weaponTypeByte } from "./loot-fold";
+import {
+  buildProjection,
+  guaranteedProjection,
+  heartwoodProjection,
+  lootProjection,
+  tuningProjection,
+  weaponTypeByte,
+} from "./loot-fold";
 import type { StoreName } from "@/sim/ecs";
 import type { RunState, World } from "@/sim/bootstrap";
 import type { RoundState } from "@/sim/round/types";
@@ -859,6 +866,27 @@ export const RUN_PROGRESSION_PLACEMENT = {
     reader: (run: RunProgression) => heartwoodProjection(run.heartwoods),
     foldWhen: (run: RunProgression) => run.heartwoods.length > 0,
   },
+  // The run's frozen tree tunings (`R-22.19`): `ability row, field index, value` triples. Folded
+  // only when non-empty, so a run with no tuning keeps its hash.
+  tunings: {
+    hashed: true,
+    reader: (run: RunProgression) => tuningProjection(run.tunings),
+    foldWhen: (run: RunProgression) => run.tunings.length > 0,
+  },
+  // The signature upgrades the first level-up offer places first (`R-22.17`), as indices in the
+  // upgrade list. Folded only when non-empty.
+  guaranteedOffers: {
+    hashed: true,
+    reader: (run: RunProgression) => guaranteedProjection(run.guaranteedOffers),
+    foldWhen: (run: RunProgression) => run.guaranteedOffers.length > 0,
+  },
+  // Whether the first XP level-up screen has been generated (`R-22.17`); it changes later
+  // screens' pool, so it is state. Folded only with a guarantee.
+  guaranteeSpent: {
+    hashed: true,
+    reader: (run: RunProgression) => (run.guaranteeSpent ? 1 : 0),
+    foldWhen: (run: RunProgression) => run.guaranteedOffers.length > 0,
+  },
   killsByTier: {
     hashed: false,
     excluded:
@@ -946,6 +974,9 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "challenge",
   "buildEntries",
   "heartwoods",
+  "tunings",
+  "guaranteedOffers",
+  "guaranteeSpent",
 ] as const;
 
 /** The element union of {@link RUN_PROGRESSION_FOLD_ORDER}. */

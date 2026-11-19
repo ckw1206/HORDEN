@@ -59,9 +59,9 @@ const DEFAULT_PROFILE: ProfileDoc = {
   },
   skillTrees: {
     byClass: {
-      archer: { allocated: [], essenceSpent: 0 },
-      mage: { allocated: [], essenceSpent: 0 },
-      warrior: { allocated: [], essenceSpent: 0 },
+      archer: { allocated: {}, essenceSpent: 0 },
+      mage: { allocated: {}, essenceSpent: 0 },
+      warrior: { allocated: {}, essenceSpent: 0 },
     },
   },
   metaUpgrades: { levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 } },

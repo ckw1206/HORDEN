@@ -1,15 +1,17 @@
 /**
- * `ui/hub/tree/tree-layout` — the lane layout of the Tree screen (`21` §8, R-22.10). It is
- * derived from the record's links alone: breadth-first depth from the start node, with a link
- * between depths `d` and `d + 1` a chain step and a link between equal depths a bridge. Each
- * subtree under a neighbour of the start node is one lane (a core growth direction). The lane
- * with the fewest nodes sits in the middle, so every bridge between neighbours is a straight
- * line and the one bridge between the outer lanes arcs under the middle lane's node. Depth runs
+ * `ui/hub/tree/tree-layout` — the lane layout of the Tree screen (`21` §8, R-22.10, R-22.12).
+ * Each direction is a lane: a trunk on the lane's axis (`T1`, `T2`, `SIG`), two branches
+ * either side of it (`A` on the near-negative side, `B` on the other) that leave `SIG` and
+ * rejoin at the keystone `K` on the axis. A crossing sits between the facing branches of
+ * neighbouring lanes, at the depth of their middle skills. The crossing that closes the ring
+ * (the last direction's `B2` to the first direction's `A2`) sits at the far end of the tree
+ * and is reached by a loop around the outside, so no link passes through a node. Depth runs
  * down the screen in a portrait view and across it in a landscape one (`orientation`). The
- * record's own `x`/`y` are not read. Pure maths: no DOM, no React.
+ * layout reads the record's `direction` and `branch`, never coordinates. Pure maths: no DOM,
+ * no React.
  */
 
-import { branchIdOf, type SkillTreeDef, type TreeNodeKind } from "@/content/skill-trees";
+import { isKind, type SkillTreeDef, type TreeNode, type TreeNodeKind } from "@/content/skill-trees";
 
 export type Orientation = "down" | "across";
 export type Tier = "core" | "skill" | "passive";
@@ -25,35 +27,53 @@ export interface Rect {
   readonly h: number;
 }
 
-/** The visual tier of each node kind: keystones large, skills medium, passives small. */
+/** The visual tier of each node kind: start and keystone large, skills and crossings medium, passives small. */
 export const TIER_OF: Readonly<Record<TreeNodeKind, Tier>> = {
   start: "core",
-  heartwood: "core",
-  bloom: "skill",
-  bud: "passive",
+  keystone: "core",
+  skill: "skill",
+  crossing: "skill",
+  passive: "passive",
 };
 /** Node radius per tier, world px. */
-export const TIER_RADIUS: Readonly<Record<Tier, number>> = { core: 42, skill: 30, passive: 22 };
+export const TIER_RADIUS: Readonly<Record<Tier, number>> = { core: 42, skill: 28, passive: 22 };
 
 /** Distance between neighbouring depths along a lane, world px. */
-export const ROW = 76;
-/** Extra distance between the start node and the first depth, world px. */
-export const ROOT_GAP = 56;
-/** Distance between neighbouring lanes, world px: a portrait view is narrower, so its lanes sit closer. */
-export const LANE_GAP: Readonly<Record<Orientation, number>> = { down: 168, across: 175 };
-/** The bridge between the outer lanes bulges this far past the nodes it joins, world px. */
-const ARC_BULGE = ROW;
+export const ROW = 112;
+/** Distance from the start node to the first depth, world px (room for the lane's header). */
+export const ROOT_GAP = 120;
+/** Distance between neighbouring lanes' axes, world px. */
+export const LANE_GAP = 240;
+/** How far branch `A` and branch `B` sit from the lane's axis, world px. */
+export const BRANCH_OFFSET = 40;
 const PAD = 28;
-const PAD_RECT: Rect = { x: 0, y: 0, w: 0, h: 0 };
+/** The ring drawn around a node stands this far outside its body, world px. */
+const RING_PAD = 6;
+/** The gap between a node's ring and its rank counter, world px. */
+const CHIP_GAP = 3;
 /** The gap kept between a connector and any other node or label, world px. */
 export const CLEARANCE = 4;
+
+/** Depth of each slot of a direction (`R-22.12`). */
+const SLOT_DEPTH: Readonly<Record<string, number>> = {
+  t1: 1,
+  t2: 2,
+  sig: 3,
+  a1: 4,
+  b1: 4,
+  a2: 5,
+  b2: 5,
+  a3: 6,
+  b3: 6,
+  k: 7,
+};
 
 export interface LayoutNode {
   readonly id: string;
   readonly kind: TreeNodeKind;
   readonly tier: Tier;
   readonly r: number;
-  /** `-1` for the start node, else the lane's left-to-right index. */
+  /** The direction's index in `tree.directions`; `-1` for the start node and crossings. */
   readonly lane: number;
   readonly depth: number;
   readonly x: number;
@@ -65,7 +85,7 @@ export interface LayoutLink {
   readonly a: string;
   readonly b: string;
   readonly kind: LinkKind;
-  /** Centre-to-centre polyline, world px. */
+  /** Centre-to-centre polyline, world px; a root link is drawn in two pieces around its lane header. */
   readonly pts: readonly Pt[];
 }
 
@@ -79,8 +99,8 @@ export interface LayoutLabel {
 
 export interface LayoutLane {
   readonly index: number;
-  /** Branch id (`21` §3.2) from the first bud's id, or `null`. */
-  readonly branchId: string | null;
+  /** The direction id (`21` §3). */
+  readonly directionId: string;
   readonly nodeIds: readonly string[];
   readonly header: Rect;
 }
@@ -100,15 +120,15 @@ export interface TreeLayout {
 export interface LayoutNames {
   /** The shown name of a node, for the width of its label. */
   readonly node: (id: string) => string;
-  /** The shown name of a lane. */
-  readonly lane: (branchId: string | null) => string;
+  /** The shown name of a direction. */
+  readonly lane: (directionId: string) => string;
 }
 
 export const NAME_FONT = 13;
 export const LANE_FONT = 16;
 export const RANK_W = 36;
 export const RANK_H = 18;
-const HEADER_H = 48;
+const HEADER_H = 40;
 
 /** Estimated text width: a CJK character is one em, any other 0.62 em. */
 export function textWidth(text: string, fontSize: number): number {
@@ -122,70 +142,7 @@ export function orientationFor(width: number, height: number): Orientation {
   return width >= height ? "across" : "down";
 }
 
-function depths(tree: SkillTreeDef): Map<string, number> {
-  const byId = new Map(tree.nodes.map((n) => [n.id, n]));
-  const depth = new Map<string, number>([[tree.startNodeId, 0]]);
-  const queue = [tree.startNodeId];
-  for (let i = 0; i < queue.length; i++) {
-    const id = queue[i] as string;
-    for (const next of byId.get(id)?.links ?? []) {
-      if (depth.has(next)) continue;
-      depth.set(next, (depth.get(id) as number) + 1);
-      queue.push(next);
-    }
-  }
-  return depth;
-}
-
-/** Lane subtrees in start-link order; each node's id lists once. */
-function laneMembers(tree: SkillTreeDef, depth: Map<string, number>): string[][] {
-  const byId = new Map(tree.nodes.map((n) => [n.id, n]));
-  const lanes: string[][] = [];
-  for (const root of byId.get(tree.startNodeId)?.links ?? []) {
-    const members: string[] = [];
-    const seen = new Set<string>();
-    const stack = [root];
-    while (stack.length > 0) {
-      const id = stack.pop() as string;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      members.push(id);
-      for (const next of byId.get(id)?.links ?? []) {
-        if ((depth.get(next) as number) === (depth.get(id) as number) + 1) stack.push(next);
-      }
-    }
-    lanes.push(members);
-  }
-  return lanes;
-}
-
-/** The smallest lane goes in the middle; the others keep their order either side of it. */
-function middleOut<T>(items: readonly T[], size: (item: T) => number): T[] {
-  if (items.length < 3) return [...items];
-  let mid = 0;
-  items.forEach((item, i) => {
-    if (size(item) < size(items[mid] as T)) mid = i;
-  });
-  const others = items.filter((_, i) => i !== mid);
-  const half = Math.floor(others.length / 2);
-  return [...others.slice(0, half), items[mid] as T, ...others.slice(half)];
-}
-
-function arc(a: Pt, b: Pt, bulge: Pt, steps = 24): Pt[] {
-  const ctl = { x: (a.x + b.x) / 2 + bulge.x, y: (a.y + b.y) / 2 + bulge.y };
-  const out: Pt[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const u = 1 - t;
-    out.push({
-      x: u * u * a.x + 2 * u * t * ctl.x + t * t * b.x,
-      y: u * u * a.y + 2 * u * t * ctl.y + t * t * b.y,
-    });
-  }
-  return out;
-}
-
-function union(rects: readonly Rect[]): Rect {
+function union(rects: readonly Rect[], pad = PAD): Rect {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -196,7 +153,12 @@ function union(rects: readonly Rect[]): Rect {
     x1 = Math.max(x1, r.x + r.w);
     y1 = Math.max(y1, r.y + r.h);
   }
-  return { x: x0 - PAD, y: y0 - PAD, w: x1 - x0 + 2 * PAD, h: y1 - y0 + 2 * PAD };
+  return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+}
+
+/** A node's slot in its direction (`R-22.12`): a keystone's id is its heartwood's, the rest end in the slot. */
+function slotOf(node: TreeNode): string {
+  return isKind(node, "keystone") ? "k" : node.id.slice(node.id.lastIndexOf("_") + 1);
 }
 
 export function layoutTree(
@@ -204,118 +166,177 @@ export function layoutTree(
   orientation: Orientation,
   names: LayoutNames,
 ): TreeLayout {
-  const depth = depths(tree);
-  const members = middleOut(laneMembers(tree, depth), (m) => m.length);
-  const centre = (members.length - 1) / 2;
-  const laneOf = new Map<string, number>();
-  members.forEach((m, i) => m.forEach((id) => laneOf.set(id, i)));
-  const place = (d: number, lane: number): Pt => {
-    const along = d === 0 ? 0 : ROOT_GAP + d * ROW;
-    const cross = (lane - (members.length - 1) / 2) * LANE_GAP[orientation];
-    return orientation === "down" ? { x: cross, y: along } : { x: along, y: cross };
-  };
+  const byId = new Map(tree.nodes.map((n) => [n.id, n]));
+  const count = tree.directions.length;
+  const axis = (lane: number): number => (lane - (count - 1) / 2) * LANE_GAP;
+  const along = (depth: number): number => (depth === 0 ? 0 : ROOT_GAP + depth * ROW);
+  const place = (u: number, v: number): Pt =>
+    orientation === "down" ? { x: v, y: u } : { x: u, y: v };
   const nodes: Record<string, LayoutNode> = {};
-  for (const node of tree.nodes) {
-    const lane = laneOf.get(node.id) ?? -1;
-    const d = depth.get(node.id) ?? 0;
+  const put = (node: TreeNode, lane: number, depth: number, u: number, v: number): void => {
     const tier = TIER_OF[node.kind];
-    const at = place(d, lane < 0 ? (members.length - 1) / 2 : lane);
     nodes[node.id] = {
       id: node.id,
       kind: node.kind,
       tier,
       r: TIER_RADIUS[tier],
       lane,
-      depth: d,
-      ...at,
+      depth,
+      ...place(u, v),
     };
+  };
+  const start = byId.get(tree.startNodeId) as TreeNode;
+  put(start, -1, 0, 0, 0);
+  // The ring-closing crossing sits past the widest keystone name, so no label meets it.
+  const keyNameW = Math.max(
+    ...tree.nodes
+      .filter((n) => isKind(n, "keystone"))
+      .map((n) => textWidth(names.node(n.id), NAME_FONT) + 16),
+  );
+  const farU = along(7) + TIER_RADIUS.core + 6 + keyNameW + 12 + TIER_RADIUS.skill;
+  for (const node of tree.nodes) {
+    if (node.direction === undefined) continue;
+    const lane = tree.directions.indexOf(node.direction);
+    const slot = slotOf(node);
+    const depth = SLOT_DEPTH[slot] ?? 0;
+    const side = node.branch === "a" ? -BRANCH_OFFSET : node.branch === "b" ? BRANCH_OFFSET : 0;
+    put(node, lane, depth, along(depth), axis(lane) + side);
+  }
+  // Crossings: the ones between neighbours sit between the facing branches; the closing one at the far end.
+  let crossingIndex = 0;
+  for (const node of tree.nodes) {
+    if (!isKind(node, "crossing")) continue;
+    const i = crossingIndex++;
+    if (i < count - 1) put(node, -1, 5, along(5) + ROW / 2, (axis(i) + axis(i + 1)) / 2);
+    else put(node, -1, 8, farU, 0);
   }
   const links: LayoutLink[] = [];
+  const lanes: LayoutLane[] = tree.directions.map((directionId, index) => {
+    const t1 = nodes[`${tree.classId}_${directionId}_t1`] as LayoutNode;
+    const w = Math.max(96, textWidth(names.lane(directionId), LANE_FONT) + 24);
+    const centre = place((TIER_RADIUS.core + along(1) - TIER_RADIUS.passive) / 2, axis(index));
+    const header: Rect = { x: centre.x - w / 2, y: centre.y - HEADER_H / 2, w, h: HEADER_H };
+    // The start link runs to the header and on from it to the first trunk node.
+    const inPt: Pt =
+      orientation === "down" ? { x: centre.x, y: header.y } : { x: header.x, y: centre.y };
+    const outPt: Pt =
+      orientation === "down"
+        ? { x: centre.x, y: header.y + header.h }
+        : { x: header.x + header.w, y: centre.y };
+    links.push({ a: start.id, b: t1.id, kind: "root", pts: [nodes[start.id] as LayoutNode, inPt] });
+    links.push({ a: start.id, b: t1.id, kind: "root", pts: [outPt, t1] });
+    const ids = tree.nodes.filter((n) => n.direction === directionId).map((n) => n.id);
+    return { index, directionId, nodeIds: ids, header };
+  });
+  // Every other link is straight between centres, except the ring-closing crossing's loop.
+  const loopSides = (crossing: TreeNode, other: LayoutNode): Pt[] => {
+    const mine = nodes[crossing.id] as LayoutNode;
+    // From the branch skill, out past the outermost passive of the tree, along, and in to the crossing.
+    const side = other.lane === 0 ? -1 : 1;
+    const v = side * (((count - 1) * LANE_GAP) / 2 + BRANCH_OFFSET + TIER_RADIUS.passive + 16);
+    return [other, place(along(5), v), place(farU, v), mine];
+  };
   for (const node of tree.nodes) {
-    for (const other of node.links) {
-      if (other <= node.id) continue;
+    if (isKind(node, "start")) continue;
+    for (const otherId of node.links) {
+      const other = byId.get(otherId) as TreeNode;
+      if (isKind(other, "start") || otherId <= node.id) continue;
       const a = nodes[node.id] as LayoutNode;
-      const b = nodes[other] as LayoutNode;
-      const kind: LinkKind =
-        a.depth === b.depth ? "bridge" : a.depth === 0 || b.depth === 0 ? "root" : "chain";
-      const far = kind === "bridge" && Math.abs(a.lane - b.lane) > 1;
-      const bulge = orientation === "down" ? { x: 0, y: ARC_BULGE } : { x: ARC_BULGE, y: 0 };
-      links.push({
-        a: a.id,
-        b: b.id,
-        kind,
-        pts: far ? arc(a, b, bulge) : [a, b],
-      });
+      const b = nodes[otherId] as LayoutNode;
+      const kind: LinkKind = isKind(a, "crossing") || isKind(b, "crossing") ? "bridge" : "chain";
+      const loop =
+        isKind(a, "crossing") && a.depth === 8
+          ? loopSides(node, b)
+          : isKind(b, "crossing") && b.depth === 8
+            ? loopSides(other, a)
+            : null;
+      links.push({ a: a.id, b: b.id, kind, pts: loop ?? [a, b] });
     }
   }
-  const labels: LayoutLabel[] = [];
-  const lanes: LayoutLane[] = members.map((ids, index) => {
-    const first = ids
-      .map((id) => nodes[id] as LayoutNode)
-      .reduce((p, n) => (n.depth < p.depth ? n : p));
-    const branchId = branchIdOf(first.id);
-    const w = Math.max(100, textWidth(names.lane(branchId), LANE_FONT) + 28);
-    // Outer lanes put the header outside the tree, the middle lane on the near side.
-    const side = index < members.length / 2 ? -1 : 1;
-    const dir = index === centre ? -1 : side;
-    const gap = first.r + 10;
-    const header: Rect =
-      orientation === "down"
-        ? {
-            x: first.x + dir * (gap + w / 2) - w / 2,
-            y: first.y + 38 - HEADER_H / 2,
-            w,
-            h: HEADER_H,
-          }
-        : {
-            x: first.x + 48 - w / 2,
-            y: first.y + dir * (gap + HEADER_H / 2) - HEADER_H / 2,
-            w,
-            h: HEADER_H,
-          };
-    labels.push({ id: String(index), role: "lane", rect: header });
-    return { index, branchId, nodeIds: ids, header };
-  });
-  // Core names first (they are placed where no link runs), then the rank counters.
+  const labels: LayoutLabel[] = lanes.map((l) => ({
+    id: String(l.index),
+    role: "lane",
+    rect: l.header,
+  }));
+  // Core names first (they sit where no link runs), then the rank counters.
   for (const node of tree.nodes) {
     const n = nodes[node.id] as LayoutNode;
     if (n.tier !== "core") continue;
     const w = textWidth(names.node(n.id), NAME_FONT) + 16;
     const h = 20;
-    // Under a lane-end keystone, or behind the start node, where no connector runs.
-    const back = n.lane < 0 ? -1 : 1;
-    const off = n.r + 6 + (orientation === "down" ? h / 2 : 0);
+    // Past a keystone, or behind the start node, where no connector runs.
+    const back = isKind(n, "start") ? -1 : 1;
     labels.push({
       id: n.id,
       role: "name",
       rect:
         orientation === "down"
-          ? { x: n.x - w / 2, y: n.y + back * off - h / 2, w, h }
+          ? { x: n.x - w / 2, y: n.y + back * (n.r + 6 + h / 2) - h / 2, w, h }
           : { x: n.x + back * (n.r + 6 + w / 2) - w / 2, y: n.y - h / 2, w, h },
     });
   }
-  // A rank counter sits on the first shoulder of its node that no link and no label touches.
+  // A rank counter sits at the first of eight places around its node (the order depends on the
+  // orientation) that touches no link, no label, no other node's ring and no other counter.
   // The start node is free and always held, so it carries none.
   const partial = { orientation, nodes, order: [], lanes, links, labels: [], bounds: PAD_RECT };
   const seen: [Pt, Pt][] = links.flatMap((l) => visibleSegments(partial, l));
+  const rings: Rect[] = Object.values(nodes).map((n) => ({
+    x: n.x - n.r - RING_PAD,
+    y: n.y - n.r - RING_PAD,
+    w: 2 * (n.r + RING_PAD),
+    h: 2 * (n.r + RING_PAD),
+  }));
   for (const node of tree.nodes) {
     const n = nodes[node.id] as LayoutNode;
-    if (n.lane < 0) continue;
-    const o = n.r * 0.75 + 6;
-    const free = [
-      [-1, 1],
-      [1, 1],
-      [1, -1],
-      [-1, -1],
-    ]
-      .map(([sx, sy]) => ({
-        x: n.x + (sx as number) * o - RANK_W / 2,
-        y: n.y + (sy as number) * o - RANK_H / 2,
+    if (isKind(n, "start")) continue;
+    const ringIndex = Object.keys(nodes).indexOf(n.id);
+    const side = n.r + RING_PAD + CHIP_GAP;
+    const right = side + RANK_W / 2;
+    const down = side + RANK_H / 2;
+    const slant = RANK_H / 2 + 6;
+    const places: readonly (readonly [number, number])[] =
+      orientation === "across"
+        ? [
+            [right, slant],
+            [-right, slant],
+            [right, -slant],
+            [-right, -slant],
+            [0, down],
+            [0, -down],
+            [right, 0],
+            [-right, 0],
+          ]
+        : [
+            [right, 0],
+            [-right, 0],
+            [right, slant + 4],
+            [-right, slant + 4],
+            [right, -slant - 4],
+            [-right, -slant - 4],
+            [0, down],
+            [0, -down],
+          ];
+    const far = RANK_W + 6;
+    const outer: readonly (readonly [number, number])[] = [
+      [right + far / 2, slant + 10],
+      [-right - far / 2, slant + 10],
+      [right + far / 2, -slant - 10],
+      [-right - far / 2, -slant - 10],
+      [0, down + RANK_H],
+      [0, -down - RANK_H],
+    ];
+    const free = [...places, ...outer]
+      .map(([dx, dy]) => ({
+        x: n.x + dx - RANK_W / 2,
+        y: n.y + dy - RANK_H / 2,
         w: RANK_W,
         h: RANK_H,
       }))
       .filter((rect) => !seen.some(([p, q]) => segmentHitsRect(p, q, rect, CLEARANCE)))
-      .filter((rect) => !labels.some((l) => rectsTouch(rect, l.rect)));
+      .filter((rect) => !labels.some((l) => rectsTouch(rect, grow(l.rect, CLEARANCE))))
+      .filter(
+        (rect) => !rings.some((r, i) => i !== ringIndex && rectsTouch(rect, grow(r, CLEARANCE))),
+      );
     const rect = free[0];
     if (rect !== undefined) labels.push({ id: n.id, role: "rank", rect });
   }
@@ -325,6 +346,7 @@ export function layoutTree(
     w: 2 * n.r,
     h: 2 * n.r,
   }));
+  const paths: Rect[] = links.flatMap((l) => l.pts.map((p) => ({ x: p.x, y: p.y, w: 0, h: 0 })));
   return {
     orientation,
     nodes,
@@ -332,8 +354,77 @@ export function layoutTree(
     lanes,
     links,
     labels,
-    bounds: union([...discs, ...labels.map((l) => l.rect)]),
+    bounds: union([...discs, ...labels.map((l) => l.rect), ...paths]),
   };
+}
+
+const PAD_RECT: Rect = { x: 0, y: 0, w: 0, h: 0 };
+
+/** Each node's box: its ring joined with its rank counter and name label, world px, in record order. */
+export function nodeBoxes(layout: TreeLayout, withNames = true): Rect[] {
+  const extras = new Map<string, Rect[]>();
+  for (const l of layout.labels) {
+    if (l.role !== "rank" && !(withNames && l.role === "name")) continue;
+    extras.set(l.id, [...(extras.get(l.id) ?? []), l.rect]);
+  }
+  return layout.order.flatMap((id) => {
+    const n = layout.nodes[id];
+    if (n === undefined) return [];
+    const reach = n.r + RING_PAD;
+    const ring = { x: n.x - reach, y: n.y - reach, w: 2 * reach, h: 2 * reach };
+    return [union([ring, ...(extras.get(id) ?? [])], 0)];
+  });
+}
+
+/**
+ * One direction on its own (the phone view): the start node, the direction's nodes and the
+ * crossings joined to them, with only the links and labels between those, framed tight.
+ */
+export function focusLayout(layout: TreeLayout, lane: number): TreeLayout {
+  const own = new Set(
+    Object.values(layout.nodes)
+      .filter((n) => n.lane === lane)
+      .map((n) => n.id),
+  );
+  const keep = new Set<string>(own);
+  for (const n of Object.values(layout.nodes)) {
+    if (n.lane !== -1) continue;
+    const isStart = isKind(n, "start");
+    const touches = layout.links.some(
+      (l) => (l.a === n.id && own.has(l.b)) || (l.b === n.id && own.has(l.a)),
+    );
+    if (isStart || touches) keep.add(n.id);
+  }
+  const nodes: Record<string, LayoutNode> = {};
+  for (const id of layout.order) {
+    const n = layout.nodes[id];
+    if (n !== undefined && keep.has(id)) nodes[id] = n;
+  }
+  const links = layout.links.filter((l) => keep.has(l.a) && keep.has(l.b));
+  const lanes = layout.lanes.filter((l) => l.index === lane);
+  const labels = layout.labels.filter((l) =>
+    l.role === "lane" ? l.id === String(lane) : keep.has(l.id),
+  );
+  const discs: Rect[] = Object.values(nodes).map((n) => ({
+    x: n.x - n.r,
+    y: n.y - n.r,
+    w: 2 * n.r,
+    h: 2 * n.r,
+  }));
+  const paths: Rect[] = links.flatMap((l) => l.pts.map((p) => ({ x: p.x, y: p.y, w: 0, h: 0 })));
+  return {
+    orientation: layout.orientation,
+    nodes,
+    order: layout.order.filter((id) => keep.has(id)),
+    lanes,
+    links,
+    labels,
+    bounds: union([...discs, ...labels.map((l) => l.rect), ...paths]),
+  };
+}
+
+function grow(r: Rect, by: number): Rect {
+  return { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by };
 }
 
 function rectsTouch(a: Rect, b: Rect): boolean {

@@ -47,9 +47,9 @@ export function defaultInventory(): InventoryDoc {
 export function defaultSkillTrees(): SkillTreesDoc {
   return {
     byClass: {
-      archer: { allocated: [], essenceSpent: 0 },
-      mage: { allocated: [], essenceSpent: 0 },
-      warrior: { allocated: [], essenceSpent: 0 },
+      archer: { allocated: {}, essenceSpent: 0 },
+      mage: { allocated: {}, essenceSpent: 0 },
+      warrior: { allocated: {}, essenceSpent: 0 },
     },
   };
 }

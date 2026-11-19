@@ -40,8 +40,9 @@ export function generateChoiceScreen(
   rng: Rng,
   ownedTags: ChoiceSynergy = new Set<string>(),
   defs?: readonly UpgradeDef[],
+  guaranteed: readonly string[] = [],
 ): OfferResult {
-  return generateOffers(input, rng, { ownedTags }, defs);
+  return generateOffers(input, rng, { ownedTags }, defs, [], guaranteed);
 }
 
 /**

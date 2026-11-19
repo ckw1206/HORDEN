@@ -28,7 +28,7 @@ import {
 import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
-  V13_PAYLOAD,
+  V14_PAYLOAD,
   drainWriteQueue,
   envelopeText,
   freshIndexedDb,
@@ -42,7 +42,7 @@ import {
   track,
 } from "./env";
 
-const PROFILE_BACKUP = envelopeText(V13_PAYLOAD, {
+const PROFILE_BACKUP = envelopeText(V14_PAYLOAD, {
   createdAt: 1793000000000,
   updatedAt: 1793000000001,
 });
@@ -64,7 +64,7 @@ function backupText(kind: Kind): string {
 /** A record newer than this build (F4 on load); `tag` makes two of them byte-different. */
 function newerRecord(kind: Kind, saveVersion: string): string {
   return kind === "profile"
-    ? envelopeText(V13_PAYLOAD, { saveVersion })
+    ? envelopeText(V14_PAYLOAD, { saveVersion })
     : envelopeText({ ...defaultSettings(), camSensitivity: 0.2 }, { saveVersion });
 }
 

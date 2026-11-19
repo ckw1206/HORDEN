@@ -40,7 +40,7 @@ import {
   SETTINGS_DECLARED,
 } from "@/services/save/validate";
 import {
-  V13_PAYLOAD,
+  V14_PAYLOAD,
   freshIndexedDb,
   goldenText,
   installWriteSpy,
@@ -57,7 +57,7 @@ import {
  * form because the point of the arm that uses it is that it is NOT computed
  * by the code under test (see that arm's header).
  */
-const GOLDEN_V13_PAYLOAD_DIGEST = "aaeeb2d3a860244a";
+const GOLDEN_V14_PAYLOAD_DIGEST = "4ddf992a7a79498a";
 
 /**
  * The digest of the record THIS file's settle writes (golden v1.3 + the
@@ -66,7 +66,7 @@ const GOLDEN_V13_PAYLOAD_DIGEST = "aaeeb2d3a860244a";
  * `integrity.value` for those exact inputs — the real pipeline's value, not a
  * hand computation.
  */
-const SETTLED_61002_PAYLOAD_DIGEST = "cf39138b54bb6b27";
+const SETTLED_61002_PAYLOAD_DIGEST = "110de516afcb9ba7";
 
 describe("M8 gate — round-trip field equality (whole-record, schema-covered)", () => {
   beforeEach(() => {
@@ -153,13 +153,13 @@ describe("M8 gate — round-trip field equality (whole-record, schema-covered)",
     // literal closes: the strings below are not computed by the code under
     // test — they are the fixture's own stored digest, and the digest this
     // exact settle puts on disk.
-    expect(fnv1a64Hex(canonicalPayload(V13_PAYLOAD))).toBe(GOLDEN_V13_PAYLOAD_DIGEST);
+    expect(fnv1a64Hex(canonicalPayload(V14_PAYLOAD))).toBe(GOLDEN_V14_PAYLOAD_DIGEST);
 
     await plant("profile", SAVE_LOCAL_KEY, goldenText());
     const planted = parseEnvelope<ProfileDoc>(await readRaw("profile", SAVE_LOCAL_KEY));
     expect(planted.ok).toBe(true);
     if (!planted.ok) return;
-    expect(planted.envelope.integrity.value).toBe(GOLDEN_V13_PAYLOAD_DIGEST);
+    expect(planted.envelope.integrity.value).toBe(GOLDEN_V14_PAYLOAD_DIGEST);
 
     const writer = quietService();
     await writer.load();
@@ -221,7 +221,7 @@ describe("M8 gate — clean load writes NOTHING (12 §6.8)", () => {
     // zero events while returning a different save than the one on disk. The
     // v1.3 golden needs no migration and no repair, so this is byte-for-byte
     // content, not a normalised comparison.
-    expect(result.doc).toStrictEqual(V13_PAYLOAD);
+    expect(result.doc).toStrictEqual(V14_PAYLOAD);
     let totalPuts = 0;
     for (const n of spy.putsByStore().values()) totalPuts += n;
     expect(totalPuts).toBe(0); // §6.8: "no write is forced" — every store, put AND add

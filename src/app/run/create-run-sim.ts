@@ -19,6 +19,7 @@ import { createRngStreams } from "@/core/rng";
 import type { SimClock } from "@/core/time";
 import { createSim, type Sim, type SimDeps } from "@/sim";
 import { metaStatsFromLevels } from "@/sim/progression";
+import type { TreeAllocation } from "@/content/skill-trees";
 import { foldBuild } from "@/sim/build";
 import type { GearLevelled } from "@/content/gear";
 
@@ -64,11 +65,11 @@ export interface RunBuildOptions {
    */
   readonly equippedGear?: readonly GearLevelled[];
   /**
-   * `R-22.8` — the node ids the run's class has allocated in its skill tree (the start node is
+   * `R-22.8` — the ranks the run's class holds in its skill tree, node id to rank (the start node is
    * implicit). They are folded with the gear into `RunConfig.buildEntries` and
    * `RunConfig.heartwoods` and are a run constant after that. Absent, the run carries no tree.
    */
-  readonly allocatedNodes?: readonly string[];
+  readonly allocatedNodes?: TreeAllocation;
   /** R-14.11: reaches the sim only through the boss intro length (R-4.6). */
   readonly reduceMotion?: boolean;
 }
@@ -115,7 +116,7 @@ export function createRunSim(
     classId === undefined ||
     (options.equippedGear === undefined && options.allocatedNodes === undefined)
       ? undefined
-      : foldBuild(classId, options.equippedGear ?? [], options.allocatedNodes ?? []);
+      : foldBuild(classId, options.equippedGear ?? [], options.allocatedNodes ?? {});
   // The clock must report the world's tick, which does not exist until `createSim` returns;
   // the closure reads it lazily.
   let sim: Sim | null = null;
@@ -146,6 +147,10 @@ export function createRunSim(
       ...(gear === undefined || gear.heartwoods.length === 0
         ? {}
         : { heartwoods: gear.heartwoods }),
+      ...(gear === undefined || gear.tunings.length === 0 ? {} : { buildTunings: gear.tunings }),
+      ...(gear === undefined || gear.guaranteedOffers.length === 0
+        ? {}
+        : { guaranteedOffers: gear.guaranteedOffers }),
       ...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion }),
       ...(setup.challengeId === undefined ? {} : { challengeId: setup.challengeId }),
       ...(setup.mapId === undefined ? {} : { mapId: setup.mapId }),

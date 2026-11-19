@@ -6,7 +6,6 @@
  * `skillTrees`, or a `domainSchemas` that is not an object); one version step only.
  */
 
-import { defaultSkillTrees } from "../defaults";
 import type { SaveEnvelope } from "../types";
 import type { MigrationStep } from "./step-1_0_to_1_1";
 
@@ -21,6 +20,17 @@ function hasOwn(record: Record<string, unknown>, key: string): boolean {
 /** `Object.fromEntries` copy: a stored `"__proto__"` key stays an own data property. */
 function copyOf(source: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(source));
+}
+
+/** The `1.3` shape of an empty D10: a list of node ids per class, frozen here, not read from the live default. */
+function emptyTrees13(): Record<string, unknown> {
+  return {
+    byClass: {
+      archer: { allocated: [], essenceSpent: 0 },
+      mage: { allocated: [], essenceSpent: 0 },
+      warrior: { allocated: [], essenceSpent: 0 },
+    },
+  };
 }
 
 /** `migrate_1_2_to_1_3` — `skillTrees` and its `domainSchemas` entry (§16.2). */
@@ -50,7 +60,7 @@ export const migrate_1_2_to_1_3: MigrationStep = (
   }
 
   const outPayload = copyOf(payload);
-  outPayload["skillTrees"] = defaultSkillTrees();
+  outPayload["skillTrees"] = emptyTrees13();
   const schemasOut = copyOf(isRecord(prev["domainSchemas"]) ? prev["domainSchemas"] : {});
   schemasOut["skillTrees"] = "1.0";
 

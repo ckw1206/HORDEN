@@ -71,6 +71,7 @@ import { abilitySlotsFor, type AbilitySlots } from "./slots";
 import { fireInstance, fireScratchFor, type FireScratch } from "./behaviors/dispatch";
 import { homingTargetForMotion } from "./behaviors/projectile";
 import { createAbilityStats, fillAbilityStats } from "./stats";
+import { applyTunings, tuningCooldownMult } from "./tunings";
 import {
   casterHandleFor,
   resolveFireAim,
@@ -209,6 +210,7 @@ function castInstance(
   const aim = scratch.aim;
   const emission = scratch.emission;
   fillAbilityStats(def, instance.level, scratch.stats);
+  applyTunings(sim.world.progression.tunings, def.id, scratch.stats);
   // `R-22.7`: a heartwood adds projectiles to the class's basic attack only.
   if (sim.world.playerClass?.basicAttackId === def.id) {
     scratch.stats.projectileCount += heartwoodProjectileAdd(sim.world.progression.heartwoods);
@@ -284,12 +286,17 @@ function emitAbilityFired(
  */
 function startScaledCooldown(sim: Sim, instance: AbilityInstance, def: AbilityDef): void {
   const run = sim.world.progression;
+  // `R-22.16`: a tree tuning's `cooldownMult` shortens any ability's cadence, on top of the class keys.
+  const tuned = tuningCooldownMult(run.tunings, def.id);
   if (sim.world.playerClass?.basicAttackId === def.id) {
-    instance.startCooldown(runBasicAttackIntervalFactor(run), BASIC_ATTACK_INTERVAL_FLOOR_TICKS);
+    instance.startCooldown(
+      runBasicAttackIntervalFactor(run) * tuned,
+      BASIC_ATTACK_INTERVAL_FLOOR_TICKS,
+    );
   } else if (TRIGGER_USES_SKILL_COOLDOWN[def.trigger]) {
-    instance.startCooldown(runSkillCooldownFactor(run));
+    instance.startCooldown(runSkillCooldownFactor(run) * tuned);
   } else {
-    instance.startCooldown();
+    instance.startCooldown(tuned);
   }
 }
 
@@ -327,6 +334,7 @@ function castUltimate(
   if (area.ownerHandle === null) return;
 
   fillAbilityStats(def, ultimate.level, scratch.stats);
+  applyTunings(sim.world.progression.tunings, def.id, scratch.stats);
   scratch.context.stats = scratch.stats;
   const progression = sim.world.progression;
   area.originX = progression.playerX;
@@ -394,6 +402,7 @@ function hasReadyTarget(sim: Sim, instance: AbilityInstance, scratch: FireScratc
   if (strategyUsesTargetRow(def.targetStrategy)) return slotHasTarget(sim, instance.slotIndex);
   const progression = sim.world.progression;
   fillAbilityStats(def, instance.level, requestStats);
+  applyTunings(sim.world.progression.tunings, def.id, requestStats);
   const reach =
     (requestStats.radiusM > requestStats.range ? requestStats.radiusM : requestStats.range) +
     RANGE_EPSILON_M;
@@ -454,6 +463,7 @@ function enqueueTargetRequests(sim: Sim, slots: AbilitySlots, input: InputFrame)
     request.origin.z = progression.playerZ;
     // `R-5.7`: the service adds `RANGE_EPSILON_M` itself. The range is level-scaled.
     fillAbilityStats(def, instance.level, requestStats);
+    applyTunings(sim.world.progression.tunings, def.id, requestStats);
     request.rangeM = requestStats.range;
     request.targetFilter = def.targetFilter;
     request.requireLineOfSight = def.requireLineOfSight;

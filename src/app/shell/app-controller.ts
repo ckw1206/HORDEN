@@ -244,8 +244,8 @@ export function createAppController(deps: AppControllerDeps): AppController {
             ? []
             : equippedGearFor(profile.inventory, classId),
           profile === null || profile === undefined || classId === undefined
-            ? []
-            : (profile.skillTrees[classId]?.allocated ?? []),
+            ? {}
+            : (profile.skillTrees[classId]?.allocated ?? {}),
         );
         surface.attach(lifecycle, { settings: { store: settingsStore, port } });
       } catch (error) {

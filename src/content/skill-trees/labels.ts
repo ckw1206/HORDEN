@@ -43,26 +43,81 @@ export function statLabel(stat: UpgradeStatKey, element?: Element): Label {
   return found ?? { en: stat, zh: stat };
 }
 
-/** The branch names of `21` §3.2, keyed by branch id (the middle word of a node id). */
-const BRANCH_LABELS: Readonly<Record<string, Label>> = {
-  quickdraw: { en: "Quickdraw", zh: "迅弦" },
-  skysquall: { en: "Skysquall", zh: "驟雨" },
-  driftwind: { en: "Driftwind", zh: "漂風" },
-  pyreheart: { en: "Pyreheart", zh: "焚心" },
-  rimeweaver: { en: "Rimeweaver", zh: "織霜" },
-  ward: { en: "Ward", zh: "秘護" },
-  wildfury: { en: "Wildfury", zh: "狂野" },
-  mossguard: { en: "Mossguard", zh: "苔盾" },
-  quakeroot: { en: "Quakeroot", zh: "震根" },
-};
-
-/** The label of a branch id (`21` §3.2); an unknown id reads as itself. */
-export function branchLabel(branchId: string): Label {
-  return BRANCH_LABELS[branchId] ?? { en: branchId, zh: branchId };
+/** One direction's names (`21` §3): the direction, its fantasy and its two branches. */
+export interface DirectionLabel {
+  readonly name: Label;
+  readonly fantasy: Label;
+  readonly branchA: Label;
+  readonly branchB: Label;
 }
 
-/** The branch id inside a bud or bloom node id (`<class>_<branch>_b1`), or `null`. */
-export function branchIdOf(nodeId: string): string | null {
-  const match = /^[a-z]+_([a-z]+)_[bl]\d+$/.exec(nodeId);
-  return match === null ? null : (match[1] as string);
+const L = (en: string, zh: string): Label => ({ en, zh });
+
+const DIRECTION_LABELS: Readonly<Record<string, DirectionLabel>> = {
+  quickdraw: {
+    name: L("Quickdraw", "迅弦"),
+    fantasy: L("Every arrow a heartbeat apart.", "箭箭只隔一次心跳。"),
+    branchA: L("Precision", "精準"),
+    branchB: L("Volume", "連發"),
+  },
+  skysquall: {
+    name: L("Skysquall", "驟雨"),
+    fantasy: L("The quiver answers to the sky.", "箭袋聽從天空的召喚。"),
+    branchA: L("Elements", "元素"),
+    branchB: L("Barrage", "箭幕"),
+  },
+  driftwind: {
+    name: L("Driftwind", "漂風"),
+    fantasy: L("Never where the enemy aims.", "永遠不在敵人瞄準之處。"),
+    branchA: L("Skirmish", "游擊"),
+    branchB: L("Evasion", "閃避"),
+  },
+  pyreheart: {
+    name: L("Pyreheart", "焚心"),
+    fantasy: L("Burn the whole field.", "燒盡整片戰場。"),
+    branchA: L("Inferno", "烈焰"),
+    branchB: L("Tempo", "節奏"),
+  },
+  rimeweaver: {
+    name: L("Rimeweaver", "織霜"),
+    fantasy: L("Hold them still.", "讓敵人動彈不得。"),
+    branchA: L("Shatter", "碎冰"),
+    branchB: L("Blight", "枯萎"),
+  },
+  ward: {
+    name: L("Ward", "秘護"),
+    fantasy: L("Fragile no more.", "不再脆弱。"),
+    branchA: L("Bulwark", "壁壘"),
+    branchB: L("Evasion", "閃避"),
+  },
+  wildfury: {
+    name: L("Wildfury", "狂野"),
+    fantasy: L("Faster, heavier, angrier.", "更快、更重、更憤怒。"),
+    branchA: L("Fury", "暴怒"),
+    branchB: L("Weight", "重量"),
+  },
+  mossguard: {
+    name: L("Mossguard", "苔盾"),
+    fantasy: L("Unmoved.", "巍然不動。"),
+    branchA: L("Fortitude", "堅韌"),
+    branchB: L("Control", "控場"),
+  },
+  quakeroot: {
+    name: L("Quakeroot", "震根"),
+    fantasy: L("The ground fights for you.", "大地替你出手。"),
+    branchA: L("Cataclysm", "天崩"),
+    branchB: L("Reach", "遠擊"),
+  },
+};
+
+/** The names of a direction id (`21` §3); an unknown id reads as itself. */
+export function directionLabel(directionId: string): DirectionLabel {
+  return (
+    DIRECTION_LABELS[directionId] ?? {
+      name: L(directionId, directionId),
+      fantasy: L("", ""),
+      branchA: L("A", "A"),
+      branchB: L("B", "B"),
+    }
+  );
 }

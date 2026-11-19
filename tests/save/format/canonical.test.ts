@@ -548,9 +548,9 @@ const BASE_PROFILE: ProfileDoc = {
   },
   skillTrees: {
     byClass: {
-      archer: { allocated: ["a1", "a2"], essenceSpent: 70 },
-      mage: { allocated: [], essenceSpent: 0 },
-      warrior: { allocated: ["w1"], essenceSpent: 30 },
+      archer: { allocated: { a1: 1, a2: 1 }, essenceSpent: 70 },
+      mage: { allocated: {}, essenceSpent: 0 },
+      warrior: { allocated: { w1: 1 }, essenceSpent: 30 },
     },
   },
   lastSettledRunId: 2884109021,
@@ -683,20 +683,20 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
       ],
       [
         "skillTrees.byClass.archer.allocated",
-        (d) => d.skillTrees.byClass.archer.allocated.push("a3"),
+        (d) => (d.skillTrees.byClass.archer.allocated["a3"] = 1),
       ],
       [
         "skillTrees.byClass.archer.essenceSpent",
         (d) => (d.skillTrees.byClass.archer.essenceSpent += 1),
       ],
-      ["skillTrees.byClass.mage.allocated", (d) => d.skillTrees.byClass.mage.allocated.push("m1")],
+      ["skillTrees.byClass.mage.allocated", (d) => (d.skillTrees.byClass.mage.allocated["m1"] = 1)],
       [
         "skillTrees.byClass.mage.essenceSpent",
         (d) => (d.skillTrees.byClass.mage.essenceSpent += 1),
       ],
       [
         "skillTrees.byClass.warrior.allocated",
-        (d) => d.skillTrees.byClass.warrior.allocated.push("w2"),
+        (d) => (d.skillTrees.byClass.warrior.allocated["w2"] = 1),
       ],
       [
         "skillTrees.byClass.warrior.essenceSpent",
@@ -746,8 +746,8 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         '"items":[{"rerolls":1,"spent":{"gold":69,"aether_core":1,"ember_shard":8},' +
         '"affixes":[{"q":0.9,"affixId":"honed"}],"upgradeLevel":2,"rarity":"rare",' +
         '"baseId":"windthread_longbow","uid":3}],"nextItemUid":4},' +
-        '"skillTrees":{"byClass":{"warrior":{"essenceSpent":30,"allocated":["w1"]},' +
-        '"mage":{"essenceSpent":0,"allocated":[]},"archer":{"essenceSpent":70,"allocated":["a1","a2"]}}},' +
+        '"skillTrees":{"byClass":{"warrior":{"essenceSpent":30,"allocated":{"w1":1}},' +
+        '"mage":{"essenceSpent":0,"allocated":{}},"archer":{"essenceSpent":70,"allocated":{"a2":1,"a1":1}}}},' +
         '"currency":{"goldBalance":310,"essenceBalance":742}}',
     );
     expect([...canonicalPayload(viaParse)]).toEqual([...canonicalPayload(BASE_PROFILE)]);

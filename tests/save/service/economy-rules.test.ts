@@ -11,7 +11,7 @@ import type { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRecord } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
-  V13_PAYLOAD,
+  V14_PAYLOAD,
   drainWriteQueue,
   freshIndexedDb,
   goldenText,
@@ -35,7 +35,7 @@ async function stored(): Promise<ProfileDoc> {
   return parsed.envelope.payload;
 }
 
-const START = V13_PAYLOAD.currency.essenceBalance;
+const START = V14_PAYLOAD.currency.essenceBalance;
 
 describe("R-15.4 run reward: the whole earned total is added to the balance and persisted once", () => {
   beforeEach(() => {
@@ -122,7 +122,7 @@ describe("R-15.7 unlocks are one-way booleans", () => {
 
   it("R-15.7: a settle unlocks a creature; later settles that earn nothing never revoke it; the starter always remains", async () => {
     const service = await seeded();
-    expect(V13_PAYLOAD.unlocks.ownedCreatureIds).not.toContain("thornback");
+    expect(V14_PAYLOAD.unlocks.ownedCreatureIds).not.toContain("thornback");
 
     await service.settleRun(
       makeResult({ runSeed: 779001, outcome: "victory", unlocksEarned: ["thornback"] }),
@@ -145,7 +145,7 @@ describe("R-15.7 unlocks are one-way booleans", () => {
     const result = await service.purchase("agility");
     expect(result.outcome).toBe("ok");
     expect((await stored()).unlocks.ownedCreatureIds).toStrictEqual([
-      ...V13_PAYLOAD.unlocks.ownedCreatureIds,
+      ...V14_PAYLOAD.unlocks.ownedCreatureIds,
     ]);
   });
 });

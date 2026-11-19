@@ -1,6 +1,6 @@
 /**
  * `services/save/skill-tree.ts` — the pure half of the D10 skill-tree domain: the camp
- * operations of R-22.2, R-22.3 and R-22.4 over a `ProfileDoc` (`12-save.md` §16.4), plus the
+ * operations of R-22.13, R-22.14 and R-22.4 over a `ProfileDoc` (`12-save.md` §16.4), plus the
  * clone and the connectivity test the validator shares. No I/O, no clock; the `SaveService`
  * wraps each operation in one atomic profile write, so Essence (D1) and the tree (D10) change
  * together.
@@ -11,10 +11,17 @@
 
 import {
   checkAllocate,
+  directionPoints,
+  isKind,
+  pointsHeld,
+  rankOf,
   respecRefund,
   treeByClass,
+  TREE_KEYSTONE_GATE,
+  TREE_POINTS_MAX,
   type AllocateRefusal,
   type SkillTreeDef,
+  type TreeAllocation,
 } from "@/content/skill-trees";
 import { CLASS_IDS } from "@/content/keys";
 import type { ProfileDoc, SkillTreesDoc } from "./types";
@@ -32,47 +39,75 @@ export function cloneSkillTrees(trees: SkillTreesDoc): SkillTreesDoc {
   const byClass = {} as SkillTreesDoc["byClass"];
   for (const classId of CLASS_IDS) {
     const entry = trees.byClass[classId];
-    byClass[classId] = { allocated: [...entry.allocated], essenceSpent: entry.essenceSpent };
+    byClass[classId] = { allocated: { ...entry.allocated }, essenceSpent: entry.essenceSpent };
   }
   return { byClass };
 }
 
-/** Ascending order by code unit, the order `allocated` is stored in. */
+/** Ascending order by code unit, the order `allocated`'s keys are stored in. */
 function byCodeUnit(a: string, b: string): number {
   if (a < b) return -1;
   return a > b ? 1 : 0;
 }
 
+/** `allocation` with its keys in ascending order (canonical, so the integrity hash is stable). */
+export function sortedAllocation(
+  allocation: Readonly<Record<string, number>>,
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.keys(allocation)
+      .sort(byCodeUnit)
+      .map((id) => [id, allocation[id] as number]),
+  );
+}
+
 /**
- * R-22.2 — whether every id in `allocated` is a non-start node of `tree`, none repeats, and
- * each is reachable from the start node walking only allocated nodes.
+ * R-22.13 — whether `allocation` is a legal holding of `tree`: every id a known non-start
+ * node, every rank an integer from 1 to the node's maximum, the points within
+ * `TREE_POINTS_MAX`, every held node reachable from the start node through held nodes, and
+ * every held keystone backed by `TREE_KEYSTONE_GATE` points in its direction. Returns the
+ * reason it is not, or `null`.
  */
-export function isConnectedAllocation(tree: SkillTreeDef, allocated: readonly string[]): boolean {
-  const held = new Set(allocated);
-  if (held.size !== allocated.length) return false;
-  for (const id of allocated) {
+export function allocationFault(tree: SkillTreeDef, allocation: TreeAllocation): string | null {
+  const ids = Object.keys(allocation);
+  for (const id of ids) {
     const node = tree.nodes.find((n) => n.id === id);
-    if (node === undefined || id === tree.startNodeId) return false;
+    if (node === undefined || id === tree.startNodeId) return `${id} is not a node of the tree`;
+    const rank = allocation[id];
+    if (!Number.isInteger(rank) || (rank as number) < 1 || (rank as number) > node.maxRank)
+      return `${id} holds rank ${String(rank)}, outside 1..${node.maxRank}`;
   }
+  if (pointsHeld(allocation) > TREE_POINTS_MAX) return "more than TREE_POINTS_MAX points";
   const reached = new Set<string>([tree.startNodeId]);
   const queue: string[] = [tree.startNodeId];
   for (let head = 0; head < queue.length; head++) {
     const current = tree.nodes.find((n) => n.id === queue[head]);
     if (current === undefined) continue;
     for (const link of current.links) {
-      if (held.has(link) && !reached.has(link)) {
+      if (rankOf(allocation, link) > 0 && !reached.has(link)) {
         reached.add(link);
         queue.push(link);
       }
     }
   }
-  return reached.size === allocated.length + 1;
+  if (reached.size !== ids.length + 1) return "a held node is not connected to the start node";
+  for (const id of ids) {
+    const node = tree.nodes.find((n) => n.id === id);
+    if (
+      node !== undefined &&
+      isKind(node, "keystone") &&
+      node.direction !== undefined &&
+      directionPoints(tree, allocation, node.direction) < TREE_KEYSTONE_GATE
+    )
+      return `keystone ${id} is held without ${TREE_KEYSTONE_GATE} points in its direction`;
+  }
+  return null;
 }
 
 function withTree(
   profile: ProfileDoc,
   classId: keyof SkillTreesDoc["byClass"],
-  allocated: string[],
+  allocated: Record<string, number>,
   essenceSpent: number,
   essenceBalance: number,
 ): ProfileDoc {
@@ -81,7 +116,7 @@ function withTree(
   return { ...profile, currency: { ...profile.currency, essenceBalance }, skillTrees };
 }
 
-/** R-22.2, R-22.3 — allocate `nodeId` in `classId`'s tree, paying its price from Essence. */
+/** R-22.13, R-22.14 — buy one more point of `nodeId` in `classId`'s tree, paying its price from Essence. */
 export function allocateTreeNode(profile: ProfileDoc, classId: string, nodeId: string): TreeResult {
   const tree = treeByClass(classId);
   if (tree === undefined) return { ok: false, reason: "unknown-class" };
@@ -93,7 +128,7 @@ export function allocateTreeNode(profile: ProfileDoc, classId: string, nodeId: s
     doc: withTree(
       profile,
       tree.classId,
-      [...entry.allocated, nodeId].sort(byCodeUnit),
+      sortedAllocation({ ...entry.allocated, [nodeId]: rankOf(entry.allocated, nodeId) + 1 }),
       entry.essenceSpent + check.cost,
       profile.currency.essenceBalance - check.cost,
     ),
@@ -105,13 +140,13 @@ export function resetSkillTree(profile: ProfileDoc, classId: string): TreeResult
   const tree = treeByClass(classId);
   if (tree === undefined) return { ok: false, reason: "unknown-class" };
   const entry = profile.skillTrees.byClass[tree.classId];
-  if (entry.allocated.length === 0) return { ok: false, reason: "nothing-to-reset" };
+  if (pointsHeld(entry.allocated) === 0) return { ok: false, reason: "nothing-to-reset" };
   return {
     ok: true,
     doc: withTree(
       profile,
       tree.classId,
-      [],
+      {},
       0,
       profile.currency.essenceBalance + respecRefund(entry.essenceSpent),
     ),

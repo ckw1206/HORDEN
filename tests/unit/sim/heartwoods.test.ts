@@ -1,5 +1,5 @@
 /**
- * Heartwood registry (`R-22.7`, `R-22.9`): every tree heartwood node names a registered
+ * Heartwood registry (`R-22.7`, `R-22.18`): every tree keystone names a registered
  * effect, and each effect's class owns the node's tree.
  */
 import { describe, expect, it } from "vitest";
@@ -12,17 +12,17 @@ import {
 } from "@/sim/heartwoods";
 
 describe("heartwood registry", () => {
-  it("covers exactly the heartwood nodes of the trees, in the owning class (R-22.7)", () => {
+  it("covers exactly the keystones of the trees, in the owning class (R-22.7, R-22.18)", () => {
     const nodeIds: string[] = [];
     for (const tree of SKILL_TREE_DEFS) {
       for (const n of tree.nodes) {
-        if (n.kind !== "heartwood") continue;
+        if (n.kind !== "keystone") continue;
         nodeIds.push(n.heartwoodId as string);
         expect(heartwoodById(n.heartwoodId as string)?.classId).toBe(tree.classId);
       }
     }
     expect([...nodeIds].sort()).toEqual([...HEARTWOOD_IDS].sort());
-    expect(HEARTWOOD_EFFECTS).toHaveLength(6);
+    expect(HEARTWOOD_EFFECTS).toHaveLength(9);
     expect([...CONTENT_IDS].sort()).toEqual([...HEARTWOOD_IDS].sort());
   });
 
@@ -53,6 +53,26 @@ describe("heartwood registry", () => {
       { stat: "maxHealthPct", value: 0.2 },
       { stat: "moveSpeedPct", value: -0.1 },
     ]);
+    // R-22.18: the three keystones added by the redesign carry stat entries only.
+    expect(get("windwalker").entries).toEqual([
+      { stat: "moveSpeedPct", value: 0.2 },
+      { stat: "dashRechargePct", value: 0.25 },
+      { stat: "maxHealthPct", value: -0.15 },
+    ]);
+    expect(get("aegis_mind").entries).toEqual([
+      { stat: "damageReduction", value: 0.12 },
+      { stat: "maxHealthPct", value: 0.15 },
+      { stat: "damagePct", value: -0.12 },
+    ]);
+    expect(get("faultbreaker").entries).toEqual([
+      { stat: "areaDamagePct", value: 0.3 },
+      { stat: "elementPct", element: "Earth", value: 0.2 },
+      { stat: "basicAttackDamagePct", value: -0.2 },
+    ]);
+    for (const id of ["windwalker", "aegis_mind", "faultbreaker"]) {
+      expect(get(id).projectileCountAdd).toBe(0);
+      expect(get(id).statusDurationMult).toBe(1);
+    }
     expect(heartwoodById("nope")).toBeUndefined();
   });
 });

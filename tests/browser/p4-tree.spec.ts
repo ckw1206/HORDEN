@@ -19,7 +19,7 @@ import { beginRunFromCamp, openCamp } from "./p2-flow";
 
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/browser");
 const ESSENCE = 500;
-const NODE = "mage_ward_b1";
+const NODE = "mage_ward_t1";
 const PRICE = 30;
 
 /** Write the starting profile through `SaveService`, before the app's own service loads. */
@@ -42,7 +42,7 @@ async function seedProfile(page: Page): Promise<void> {
 /** The stored profile's Essence and skill trees, read from IndexedDB (`horden-save`). */
 async function storedTree(page: Page): Promise<{
   essence: number;
-  mage: { allocated: string[]; essenceSpent: number };
+  mage: { allocated: Record<string, number>; essenceSpent: number };
 }> {
   return page.evaluate(
     () =>
@@ -59,7 +59,7 @@ async function storedTree(page: Page): Promise<{
               payload: {
                 currency: { essenceBalance: number };
                 skillTrees: {
-                  byClass: { mage: { allocated: string[]; essenceSpent: number } };
+                  byClass: { mage: { allocated: Record<string, number>; essenceSpent: number } };
                 };
               };
             };
@@ -147,30 +147,30 @@ test.describe("@P4-tree Skill Tree", () => {
     await page.getByTestId("tab-tree").click();
     await expect(page.getByTestId("skill-tree")).toBeVisible();
     await expect(page.getByTestId("tree-class-mage")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("tree-points")).toContainText("0 / 24");
-    await expect(page.getByTestId(`tree-node-mage_ward_b2`)).toHaveAttribute(
+    await expect(page.getByTestId("tree-points")).toContainText("0 / 30");
+    await expect(page.getByTestId(`tree-node-mage_ward_t2`)).toHaveAttribute(
       "data-state",
       "locked",
     );
-    await page.getByTestId("tree-node-mage_ward_b2").click();
+    await page.getByTestId("tree-node-mage_ward_t2").click();
     await expect(page.getByTestId("tree-allocate")).toBeDisabled();
     await expect(page.getByTestId("tree-allocate")).toHaveText("Not connected");
 
     // Allocate the first Ward node: R-22.3's first price, the chip follows.
     await page.getByTestId(`tree-node-${NODE}`).click();
-    await expect(page.getByTestId("tree-card-name")).toHaveText("Max HP %");
+    await expect(page.getByTestId("tree-card-name")).toHaveText("Inner Hearth");
     await expect(page.getByTestId("tree-card-price")).toContainText(`${PRICE}`);
     await page.getByTestId("tree-allocate").click();
     await expect(page.getByTestId("tree-toast")).toBeVisible();
     await expect(page.getByTestId(`tree-node-${NODE}`)).toHaveAttribute("data-state", "allocated");
-    await expect(page.getByTestId("tree-points")).toContainText("1 / 24");
+    await expect(page.getByTestId("tree-points")).toContainText("1 / 30");
     await expect.poll(() => chipEssence(page)).toBe(ESSENCE - PRICE);
     await page.screenshot({ path: resolve(ARTIFACTS, "P4-tree.png") });
     expect(statSync(resolve(ARTIFACTS, "P4-tree.png")).size).toBeGreaterThan(0);
 
     // The saved profile holds the node and the spent Essence.
     const saved = await storedTree(page);
-    expect(saved.mage).toEqual({ allocated: [NODE], essenceSpent: PRICE });
+    expect(saved.mage).toEqual({ allocated: { [NODE]: 1 }, essenceSpent: PRICE });
     expect(saved.essence).toBe(ESSENCE - PRICE);
     writeFileSync(
       resolve(ARTIFACTS, "P4-saved-tree.json"),

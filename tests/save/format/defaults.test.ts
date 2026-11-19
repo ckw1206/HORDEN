@@ -58,9 +58,9 @@ const EXPECTED_PROFILE: ProfileDoc = deepFreeze({
   },
   skillTrees: {
     byClass: {
-      archer: { allocated: [], essenceSpent: 0 }, // §16.1: start node implicit, never stored
-      mage: { allocated: [], essenceSpent: 0 },
-      warrior: { allocated: [], essenceSpent: 0 },
+      archer: { allocated: {}, essenceSpent: 0 }, // §16.1: start node implicit, never stored
+      mage: { allocated: {}, essenceSpent: 0 },
+      warrior: { allocated: {}, essenceSpent: 0 },
     },
   },
   lastSettledRunId: 0, // §5.3; §5.1 "0 = no run settled yet"
@@ -229,9 +229,9 @@ describe("defaultSkillTrees() — D10 (§16.1, R-22.2)", () => {
   it("every class empty with nothing spent, one entry per class, and defaultProfile carries it", () => {
     expect(defaultSkillTrees()).toEqual({
       byClass: {
-        archer: { allocated: [], essenceSpent: 0 },
-        mage: { allocated: [], essenceSpent: 0 },
-        warrior: { allocated: [], essenceSpent: 0 },
+        archer: { allocated: {}, essenceSpent: 0 },
+        mage: { allocated: {}, essenceSpent: 0 },
+        warrior: { allocated: {}, essenceSpent: 0 },
       },
     });
     expect(defaultProfile().skillTrees).toEqual(defaultSkillTrees());
@@ -239,8 +239,8 @@ describe("defaultSkillTrees() — D10 (§16.1, R-22.2)", () => {
 
   it("returns a fresh object per call (mutating one never reaches the next)", () => {
     const a = defaultSkillTrees();
-    a.byClass.archer.allocated.push("x");
-    expect(defaultSkillTrees().byClass.archer.allocated).toEqual([]);
+    a.byClass.archer.allocated["x"] = 1;
+    expect(defaultSkillTrees().byClass.archer.allocated).toEqual({});
     expect(defaultProfile().skillTrees).not.toBe(defaultProfile().skillTrees);
   });
 });

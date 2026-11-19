@@ -10,6 +10,7 @@ import {
   migrate_character_1_2_to_1_3,
   migrate_settings_1_2_to_1_3,
 } from "@/services/save/migrations/identity-1_2_to_1_3";
+import { migrate_1_3_to_1_4 } from "@/services/save/migrations/step-1_3_to_1_4";
 import { migrate_1_2_to_1_3 } from "@/services/save/migrations/step-1_2_to_1_3";
 import type { SaveEnvelope } from "@/services/save/types";
 import { validateProfileDoc } from "@/services/save/validate";
@@ -97,10 +98,12 @@ describe("migrate_1_2_to_1_3 — the §16.2 profile step", () => {
     expect(b.payload.skillTrees.byClass.archer.allocated).toEqual([]);
   });
 
-  it("idempotent through the loader's rule: the step's output is at 1.3 and validates clean", () => {
+  it("the step's output is at 1.3, and the 1.3 → 1.4 step then carries it to a document that validates clean", () => {
     const out = step(clone(v12));
     expect(out.saveVersion).toBe("1.3");
-    expect(validateProfileDoc(out.payload).status).toBe("ok");
+    const next = migrate_1_3_to_1_4(out);
+    expect(next.saveVersion).toBe("1.4");
+    expect(validateProfileDoc(next.payload).status).toBe("ok");
   });
 
   it("§6.4 rejects where no honest result exists: a skillTrees already present on a 1.2 record throws", () => {

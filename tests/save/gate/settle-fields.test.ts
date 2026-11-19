@@ -93,9 +93,9 @@ function sentinelProfile(): ProfileDoc {
     },
     skillTrees: {
       byClass: {
-        archer: { allocated: ["archer_quickdraw_b1"], essenceSpent: 30 },
-        mage: { allocated: [], essenceSpent: 0 },
-        warrior: { allocated: [], essenceSpent: 0 },
+        archer: { allocated: { archer_quickdraw_t1: 1 }, essenceSpent: 30 },
+        mage: { allocated: {}, essenceSpent: 0 },
+        warrior: { allocated: {}, essenceSpent: 0 },
       },
     },
     lastSettledRunId: 0,

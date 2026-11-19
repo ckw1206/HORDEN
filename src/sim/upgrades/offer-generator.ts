@@ -234,6 +234,7 @@ export function generateOffers(
   synergy: SynergyContext,
   defs: readonly UpgradeDef[] = UPGRADE_DEFS,
   drawnThisScreen: readonly string[] = [],
+  guaranteed: readonly string[] = [],
 ): OfferResult {
   const offers: UpgradeDef[] = [];
   const drawn: string[] = [];
@@ -246,7 +247,18 @@ export function generateOffers(
   const working = [...pool];
   const round = input.source === "round";
   const nonCommonMult = round ? ROUND_CHOICE_NONCOMMON_WEIGHT_MULT : 1;
-  for (let i = 0; i < CHOICE_COUNT && working.length > 0; i += 1) {
+  // R-22.17: the tree's guaranteed signature upgrades take the first drawn indices when they
+  // are eligible, ignore their rarity weight and consume no draw; an ineligible one frees its slot.
+  for (const id of guaranteed) {
+    if (offers.length >= CHOICE_COUNT) break;
+    const def = working.find((d) => d.id === id);
+    if (def === undefined) continue;
+    offers.push(def);
+    drawn.push(def.id);
+    excluded.push(def.id);
+    removeDef(working, def.id);
+  }
+  for (let i = offers.length; i < CHOICE_COUNT && working.length > 0; i += 1) {
     const chosen = drawOne(
       round ? positionalSubset(working, i) : working,
       rng,

@@ -118,7 +118,8 @@ export type CampOutcome =
 
 /** `12` §16.1 — one class's saved tree: the allocated node ids (start excluded) and the Essence they cost. */
 export interface ClassTreeReadModel {
-  readonly allocated: readonly string[];
+  /** Node id to rank (`R-22.13`). */
+  readonly allocated: Readonly<Record<string, number>>;
   readonly essenceSpent: number;
 }
 
@@ -132,6 +133,8 @@ export type TreeOutcome =
         | "WRITE_FAILED"
         | "NOT_ALLOWED"
         | "NOT_CONNECTED"
+        | "MAX_RANK"
+        | "KEYSTONE_GATE"
         | "POINTS_MAX"
         | "INSUFFICIENT_ESSENCE"
         | "NOTHING_TO_RESET";

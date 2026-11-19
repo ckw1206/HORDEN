@@ -2231,5 +2231,5 @@ const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
   progress: "1.0",
   achievements: "1.0",
   inventory: "1.0",
-  skillTrees: "1.0",
+  skillTrees: "1.1",
 };

@@ -40,23 +40,23 @@ function rig(essence: number, options: { live?: boolean; failWrite?: boolean } =
 describe("profile read model (R-22.2)", () => {
   it("R-22.2: carries each class's allocated nodes and Essence spent", () => {
     const doc = defaultProfile();
-    doc.skillTrees.byClass.archer = { allocated: ["archer_quickdraw_b1"], essenceSpent: 30 };
+    doc.skillTrees.byClass.archer = { allocated: { archer_quickdraw_t1: 1 }, essenceSpent: 30 };
     const model = toProfileReadModel(doc);
     expect(model.skillTrees["archer"]).toEqual({
-      allocated: ["archer_quickdraw_b1"],
+      allocated: { archer_quickdraw_t1: 1 },
       essenceSpent: 30,
     });
-    expect(model.skillTrees["mage"]).toEqual({ allocated: [], essenceSpent: 0 });
+    expect(model.skillTrees["mage"]).toEqual({ allocated: {}, essenceSpent: 0 });
   });
 });
 
 describe("tree actions (R-22.2, R-22.3, R-22.4, R-18.15)", () => {
   it("R-22.3: allocating pays the price, saves the node and republishes the profile", async () => {
     const r = rig(100);
-    expect(await r.port.allocateTreeNode("archer", "archer_quickdraw_b1")).toEqual({ ok: true });
+    expect(await r.port.allocateTreeNode("archer", "archer_quickdraw_t1")).toEqual({ ok: true });
     expect(r.held.doc.currency.essenceBalance).toBe(70);
     expect(r.held.doc.skillTrees.byClass.archer).toEqual({
-      allocated: ["archer_quickdraw_b1"],
+      allocated: { archer_quickdraw_t1: 1 },
       essenceSpent: 30,
     });
     expect(r.changed).toHaveBeenCalledOnce();
@@ -64,11 +64,11 @@ describe("tree actions (R-22.2, R-22.3, R-22.4, R-18.15)", () => {
 
   it("R-22.2, R-22.3: refusals map to the reasons the screen words, and change nothing", async () => {
     const r = rig(10);
-    expect(await r.port.allocateTreeNode("archer", "archer_quickdraw_b1")).toEqual({
+    expect(await r.port.allocateTreeNode("archer", "archer_quickdraw_t1")).toEqual({
       ok: false,
       reason: "INSUFFICIENT_ESSENCE",
     });
-    expect(await r.port.allocateTreeNode("archer", "archer_quickdraw_b2")).toEqual({
+    expect(await r.port.allocateTreeNode("archer", "archer_quickdraw_t2")).toEqual({
       ok: false,
       reason: "NOT_CONNECTED",
     });
@@ -86,23 +86,23 @@ describe("tree actions (R-22.2, R-22.3, R-22.4, R-18.15)", () => {
 
   it("R-22.4: reset clears the class tree and refunds its Essence", async () => {
     const r = rig(100);
-    await r.port.allocateTreeNode("archer", "archer_quickdraw_b1");
-    await r.port.allocateTreeNode("archer", "archer_quickdraw_b2");
+    await r.port.allocateTreeNode("archer", "archer_quickdraw_t1");
+    await r.port.allocateTreeNode("archer", "archer_quickdraw_t2");
     expect(r.held.doc.currency.essenceBalance).toBe(30);
     expect(await r.port.resetSkillTree("archer")).toEqual({ ok: true });
     expect(r.held.doc.currency.essenceBalance).toBe(100);
-    expect(r.held.doc.skillTrees.byClass.archer).toEqual({ allocated: [], essenceSpent: 0 });
+    expect(r.held.doc.skillTrees.byClass.archer).toEqual({ allocated: {}, essenceSpent: 0 });
   });
 
   it("R-18.15: both actions are refused while a run is live, and a failed write is WRITE_FAILED", async () => {
     const live = rig(100, { live: true });
-    expect(await live.port.allocateTreeNode("archer", "archer_quickdraw_b1")).toEqual({
+    expect(await live.port.allocateTreeNode("archer", "archer_quickdraw_t1")).toEqual({
       ok: false,
       reason: "RUN_LIVE",
     });
     expect(await live.port.resetSkillTree("archer")).toEqual({ ok: false, reason: "RUN_LIVE" });
     const failing = rig(100, { failWrite: true });
-    expect(await failing.port.allocateTreeNode("archer", "archer_quickdraw_b1")).toEqual({
+    expect(await failing.port.allocateTreeNode("archer", "archer_quickdraw_t1")).toEqual({
       ok: false,
       reason: "WRITE_FAILED",
     });

@@ -1,27 +1,38 @@
 /**
  * `ui/hub/tree/tree-view` — the view-model of the Tree screen (`08` §16.3), built from one
- * class's tree record and its allocation. Node states: `allocated`, `allocatable` (linked to an
- * allocated node, `R-22.2`) and `locked`. Prices and refusals come from the `content` rules
- * (`R-22.3`), so the screen never re-derives a price. Heartwood effects are handed in as plain
- * data, so the screen needs no sim import.
+ * class's tree record and its allocation (node id to rank). Node states: `allocated` (rank at
+ * least 1, or the start node), `allocatable` (rank 0 and linked to a held node, `R-22.13`) and
+ * `locked`. Prices and refusals come from the `content` rules (`R-22.14`), so the screen never
+ * re-derives a price. Heartwood effects are handed in as plain data, so the screen needs no
+ * sim import.
  */
 
+import { ABILITY_DEFS } from "@/content/abilities";
+import { CLASS_DEFS } from "@/content/classes";
 import {
-  branchLabel,
   checkAllocate,
+  directionLabel,
+  directionPoints,
   isKind,
+  pointsHeld,
+  rankOf,
   respecRefund,
   statLabel,
+  TREE_KEYSTONE_GATE,
   TREE_POINTS_MAX,
   type SkillTreeDef,
+  type TreeAllocation,
   type TreeEntry,
   type TreeNode,
   type TreeNodeKind,
+  type TreeTuning,
+  type TuningField,
 } from "@/content/skill-trees";
-import { CLASS_DEFS } from "@/content/classes";
+import { UPGRADE_DEFS } from "@/content/upgrades";
 import { DEFAULT_LOCALE, formatNumber, pickLocalized, type Locale } from "../../root/kit";
 import { nodeIcon, statGlyphKey, type NodeIcon } from "./tree-icons";
 import {
+  focusLayout,
   layoutTree,
   type LayoutNode,
   type Orientation,
@@ -41,8 +52,8 @@ export interface HeartwoodInfo {
 
 export interface TreeInput {
   readonly tree: SkillTreeDef;
-  /** Allocated node ids, the start node excluded (`R-22.2`). */
-  readonly allocated: readonly string[];
+  /** Ranks held by node id, the start node excluded (`R-22.13`). */
+  readonly allocated: TreeAllocation;
   /** `R-22.4` — the Essence this class's allocations cost. */
   readonly spent: number;
   readonly essenceBalance: number;
@@ -50,6 +61,8 @@ export interface TreeInput {
   readonly heartwoods: Readonly<Record<string, HeartwoodInfo>>;
   /** Depth runs down the screen (`down`, portrait) or across it (`across`, landscape). */
   readonly orientation?: Orientation;
+  /** Show only this direction (the phone view), or every direction when absent. */
+  readonly focusLane?: number | undefined;
 }
 
 export interface TreeNodeView {
@@ -63,25 +76,29 @@ export interface TreeNodeView {
   readonly x: number;
   readonly y: number;
   readonly r: number;
-  /** The lane's left-to-right index; `-1` for the start node. */
+  /** The direction's index; `-1` for the start node and crossings. */
   readonly lane: number;
   readonly state: TreeNodeState;
+  /** Every rank held. */
+  readonly maxed: boolean;
   readonly selected: boolean;
   readonly links: readonly string[];
   readonly icon: NodeIcon;
-  /** Rank held and the most it can reach: every node of this tree has one rank (`R-22.2`). */
   readonly rank: number;
   readonly maxRank: number;
 }
 
-/** One core growth direction (`21` §3.2). */
+/** One core growth direction (`21` §3). */
 export interface LaneView {
   readonly index: number;
+  readonly directionId: string;
   readonly name: string;
-  /** The theme stats in rotation, shown names, e.g. "Attack Speed · Crit Rate". */
-  readonly theme: string;
-  readonly owned: number;
-  readonly total: number;
+  readonly fantasy: string;
+  /** Points held in the direction and the most it can hold. */
+  readonly points: number;
+  readonly maxPoints: number;
+  /** The signature skill is held, so the direction's ability is guaranteed (`R-22.17`). */
+  readonly invested: boolean;
 }
 
 export interface Prerequisite {
@@ -101,22 +118,26 @@ export interface TreeCardView {
   readonly maxRank: number;
   /** What the node is, in one sentence (no numbers; the numbers are `lines`). */
   readonly description: string;
-  /** The lane this node belongs to, or `""` for the start node. */
+  /** The direction this node belongs to, or `""` for the start node and crossings. */
   readonly laneName: string;
-  /** Linked nodes; allocating needs at least one of them allocated (`R-22.2`). */
+  /** Linked nodes; buying needs at least one of them held (`R-22.13`). */
   readonly prerequisites: readonly Prerequisite[];
-  /** Entries and heartwood effect lines in stat units, e.g. "+6% Attack Speed". */
+  /** A keystone's gate: points needed in its direction and held (`R-22.13`), or `null`. */
+  readonly gate: { readonly need: number; readonly have: number } | null;
+  /** The ability a signature skill guarantees in the first level-up offer (`R-22.17`), or `null`. */
+  readonly signature: string | null;
+  /** One rank's effect lines in the stat's own units, e.g. "+6% Attack Speed". */
   readonly lines: readonly string[];
-  /** The label over `lines`: "Effect" for a heartwood, "Entries" for the rest. */
-  readonly linesLabel: "effect" | "entries";
-  /** A heartwood's negative entries (`R-22.7`), one per line; empty for every other node. */
+  /** The label over `lines`: "Effect" for a keystone, "Per rank" when the node has ranks, else "Entries". */
+  readonly linesLabel: "effect" | "entries" | "perRank";
+  /** A keystone's negative entries (`R-22.7`), one per line; empty for every other node. */
   readonly drawback: readonly string[];
-  /** The price as shown; "—" for an allocated node or the start node. */
+  /** The next point's price as shown; "—" for the start node or a node at its last rank. */
   readonly priceText: string;
-  /** The Allocate control's label: "Allocate", "Allocated" or the refusal reason. */
+  /** The Allocate control's label: "Allocate", "Rank up", "Maxed" or the refusal reason. */
   readonly allocateLabel: string;
   readonly canAllocate: boolean;
-  /** An allocated node other than the start: shows the disabled Refund node control (`R-22.4`). */
+  /** A held node other than the start: shows the disabled Refund node control (`R-22.4`). */
   readonly showRefund: boolean;
 }
 
@@ -131,10 +152,12 @@ export interface TreeView {
   /** The class switcher, in roster order (`R-20.1`). */
   readonly classes: readonly ClassTabView[];
   readonly nodes: readonly TreeNodeView[];
-  readonly card: TreeCardView | null;
   readonly lanes: readonly LaneView[];
   readonly layout: TreeLayout;
-  /** Allocated nodes besides the start node, and the most a class may hold (`R-22.2`). */
+  /** The one direction shown, or `null` when every direction is. */
+  readonly focusLane: number | null;
+  readonly card: TreeCardView | null;
+  /** Points held and the most a class may hold (`R-22.13`). */
   readonly pointsUsed: number;
   readonly pointsMax: number;
   readonly pointsLeft: number;
@@ -168,11 +191,61 @@ export function formatEntry(entry: TreeEntry, locale: Locale): string {
   return `${sign}${amount} ${name}`;
 }
 
+/** The string key and shown number of one tuning step (`R-22.16`). */
+function tuningNumber(tuning: TreeTuning, locale: Locale): string {
+  const v = tuning.value;
+  if (tuning.field === "cooldownMult") return formatNumber(Math.round((1 - v) * 100), locale);
+  if (tuning.field === "statusChanceAdd" || tuning.field === "critChanceAdd")
+    return formatNumber(Math.round(v * 100), locale);
+  return formatNumber(Math.round(v * 100) / 100, locale);
+}
+
+const TUNING_KEY: Readonly<Record<TuningField, keyof TreeStrings>> = {
+  rangeAdd: "tuneRange",
+  radiusAdd: "tuneRadius",
+  projectileCountAdd: "tuneProjectiles",
+  piercingAdd: "tunePierce",
+  multiHitTicksAdd: "tuneHits",
+  critChanceAdd: "tuneCrit",
+  angleDegAdd: "tuneArc",
+  knockbackAdd: "tuneKnockback",
+  chainCountAdd: "tuneChain",
+  bounceCountAdd: "tuneBounce",
+  lineCountAdd: "tuneLines",
+  areaDurationAddS: "tuneDuration",
+  statusChanceAdd: "tuneStatus",
+  cooldownMult: "tuneCooldown",
+};
+
+function abilityName(id: string, locale: Locale): string {
+  const def = ABILITY_DEFS.find((a) => a.id === id);
+  return def === undefined ? id : pickLocalized(locale, def.name, def.nameZhHant);
+}
+
+/** One tuning as card lines, one per ability it names: "Cleave: +20° arc". */
+export function formatTuning(tuning: TreeTuning, strings: TreeStrings, locale: Locale): string[] {
+  const text = strings[TUNING_KEY[tuning.field]].replace("{v}", tuningNumber(tuning, locale));
+  return tuning.abilityIds.map((id) => `${abilityName(id, locale)}: ${text}`);
+}
+
 function kindLabel(kind: TreeNodeKind, strings: TreeStrings): string {
   if (kind === "start") return strings.kindStart;
-  if (kind === "bud") return strings.kindBud;
-  if (kind === "bloom") return strings.kindBloom;
-  return strings.kindHeartwood;
+  if (kind === "passive") return strings.kindPassive;
+  if (kind === "skill") return strings.kindSkill;
+  if (kind === "crossing") return strings.kindCrossing;
+  return strings.kindKeystone;
+}
+
+function describe(node: TreeNode, strings: TreeStrings): string {
+  if (isKind(node, "start")) return strings.descStart;
+  if (isKind(node, "passive")) return strings.descPassive;
+  if (isKind(node, "crossing")) return strings.descCrossing;
+  if (isKind(node, "keystone")) return strings.descKeystone;
+  return node.signatureUpgradeId !== undefined
+    ? strings.descSignature
+    : node.tunings !== undefined
+      ? strings.descTuning
+      : strings.descBundle;
 }
 
 function cardLines(
@@ -185,6 +258,7 @@ function cardLines(
   const drawback: string[] = [];
   const heartwood = node.heartwoodId === undefined ? undefined : input.heartwoods[node.heartwoodId];
   for (const entry of node.entries ?? []) lines.push(formatEntry(entry, locale));
+  for (const tuning of node.tunings ?? []) lines.push(...formatTuning(tuning, strings, locale));
   for (const entry of heartwood?.entries ?? []) {
     (entry.value < 0 ? drawback : lines).push(formatEntry(entry, locale));
   }
@@ -201,16 +275,9 @@ function cardLines(
   return { lines, drawback };
 }
 
-function describe(kind: TreeNodeKind, strings: TreeStrings): string {
-  if (kind === "start") return strings.descStart;
-  if (kind === "bud") return strings.descBud;
-  if (kind === "bloom") return strings.descBloom;
-  return strings.descHeartwood;
-}
-
-function laneName(branchId: string | null, locale: Locale): string {
-  if (branchId === null) return "";
-  const label = branchLabel(branchId);
+function directionName(directionId: string | undefined, locale: Locale): string {
+  if (directionId === undefined) return "";
+  const label = directionLabel(directionId).name;
   return pickLocalized(locale, label.en, label.zh);
 }
 
@@ -238,8 +305,20 @@ function namesFor(tree: SkillTreeDef, locale: Locale) {
       const n = tree.nodes.find((x) => x.id === id) as TreeNode;
       return pickLocalized(locale, n.displayName, n.nameZhHant);
     },
-    lane: (branchId: string | null) => laneName(branchId, locale),
+    lane: (directionId: string) => directionName(directionId, locale),
   };
+}
+
+function signatureName(node: TreeNode, locale: Locale): string | null {
+  if (node.signatureUpgradeId === undefined) return null;
+  const upgrade = UPGRADE_DEFS.find((u) => u.id === node.signatureUpgradeId);
+  return upgrade === undefined ? null : pickLocalized(locale, upgrade.name, upgrade.nameZhHant);
+}
+
+function stateOf(tree: SkillTreeDef, allocation: TreeAllocation, node: TreeNode): TreeNodeState {
+  if (isKind(node, "start") || rankOf(allocation, node.id) > 0) return "allocated";
+  const linked = node.links.some((id) => id === tree.startNodeId || rankOf(allocation, id) > 0);
+  return linked ? "allocatable" : "locked";
 }
 
 function cardFor(
@@ -248,61 +327,69 @@ function cardFor(
   input: TreeInput,
   strings: TreeStrings,
   locale: Locale,
-  laneTitle: string,
 ): TreeCardView {
-  const name = pickLocalized(locale, node.displayName, node.nameZhHant);
+  const { tree, allocated } = input;
+  const rank = rankOf(allocated, node.id);
   const text = cardLines(node, input, strings, locale);
+  const gate =
+    isKind(node, "keystone") && node.direction !== undefined
+      ? {
+          need: TREE_KEYSTONE_GATE,
+          have: directionPoints(tree, allocated, node.direction),
+        }
+      : null;
   const base = {
     id: node.id,
-    name,
+    name: pickLocalized(locale, node.displayName, node.nameZhHant),
     kind: node.kind,
     state,
     kindLabel: kindLabel(node.kind, strings),
-    icon: nodeIcon(input.tree, node),
-    rank: state === "allocated" ? 1 : 0,
-    maxRank: 1,
-    description: describe(node.kind, strings),
-    laneName: laneTitle,
+    icon: nodeIcon(tree, node),
+    rank: isKind(node, "start") ? 1 : rank,
+    maxRank: isKind(node, "start") ? 1 : node.maxRank,
+    description: describe(node, strings),
+    laneName: directionName(node.direction, locale),
     prerequisites: isKind(node, "start")
       ? []
       : node.links.map((id) => {
-          const other = input.tree.nodes.find((n) => n.id === id) as TreeNode;
+          const other = tree.nodes.find((n) => n.id === id) as TreeNode;
           return {
             id,
             name: pickLocalized(locale, other.displayName, other.nameZhHant),
-            met: id === input.tree.startNodeId || input.allocated.includes(id),
+            met: id === tree.startNodeId || rankOf(allocated, id) > 0,
           };
         }),
+    gate,
+    signature: signatureName(node, locale),
     lines: text.lines,
-    linesLabel: (node.heartwoodId === undefined ? "entries" : "effect") as "entries" | "effect",
+    linesLabel: (node.heartwoodId !== undefined
+      ? "effect"
+      : node.maxRank > 1
+        ? "perRank"
+        : "entries") as TreeCardView["linesLabel"],
     drawback: text.drawback,
     showRefund: state === "allocated" && !isKind(node, "start"),
   };
   if (isKind(node, "start")) {
-    return {
-      ...base,
-      priceText: "—",
-      allocateLabel: strings.reasonStart,
-      canAllocate: false,
-    };
+    return { ...base, priceText: "—", allocateLabel: strings.reasonStart, canAllocate: false };
   }
-  if (state === "allocated") {
-    return { ...base, priceText: "—", allocateLabel: strings.allocated, canAllocate: false };
-  }
-  const check = checkAllocate(input.tree, input.allocated, node.id, input.essenceBalance);
+  const check = checkAllocate(tree, allocated, node.id, input.essenceBalance);
   if (check.ok) {
     return {
       ...base,
       priceText: formatNumber(check.cost, locale),
-      allocateLabel: strings.allocate,
+      allocateLabel: rank === 0 ? strings.allocate : strings.rankUp,
       canAllocate: true,
     };
   }
-  const price = state === "allocatable" ? priceOf(node, input) : null;
+  if (check.reason === "MAX_RANK") {
+    return { ...base, priceText: "—", allocateLabel: strings.maxed, canAllocate: false };
+  }
+  const price = priceOf(node, input);
   const reasons: Readonly<Record<typeof check.reason, string>> = {
     UNKNOWN_NODE: strings.reasonNotLinked,
-    ALREADY_ALLOCATED: strings.allocated,
     NOT_LINKED: strings.reasonNotLinked,
+    KEYSTONE_GATE: `${strings.reasonGatePrefix} ${TREE_KEYSTONE_GATE} ${strings.reasonGateSuffix}`,
     POINTS_MAX: strings.reasonPointsMax,
     INSUFFICIENT_ESSENCE: `${strings.reasonNeedPrefix} ${formatNumber(price ?? 0, locale)} ${strings.reasonNeedSuffix}`,
   };
@@ -314,7 +401,7 @@ function cardFor(
   };
 }
 
-/** The price of `node` as if the balance were unlimited (for a "Need N" reason). */
+/** The price of the next point of `node` as if the balance were unlimited (for a "Need N" reason). */
 function priceOf(node: TreeNode, input: TreeInput): number | null {
   const check = checkAllocate(input.tree, input.allocated, node.id, Number.POSITIVE_INFINITY);
   return check.ok ? check.cost : null;
@@ -323,55 +410,52 @@ function priceOf(node: TreeNode, input: TreeInput): number | null {
 export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE): TreeView {
   const strings = treeStrings(locale);
   const { tree, allocated } = input;
-  const layout = layoutFor(tree, input.orientation ?? "down", locale);
-  const stateOf = (node: TreeNode): TreeNodeState => {
-    if (isKind(node, "start") || allocated.includes(node.id)) return "allocated";
-    const linked = node.links.some((id) => id === tree.startNodeId || allocated.includes(id));
-    return linked ? "allocatable" : "locked";
-  };
-  const nodes = tree.nodes.map((node): TreeNodeView => {
-    const at = layout.nodes[node.id] as LayoutNode;
-    const state = stateOf(node);
+  const full = layoutFor(tree, input.orientation ?? "down", locale);
+  const focusLane = input.focusLane ?? null;
+  const layout = focusLane === null ? full : focusLayout(full, focusLane);
+  const nodes = tree.nodes
+    .filter((node) => layout.nodes[node.id] !== undefined)
+    .map((node): TreeNodeView => {
+      const at = layout.nodes[node.id] as LayoutNode;
+      const isStart = isKind(node, "start");
+      const rank = isStart ? 1 : rankOf(allocated, node.id);
+      return {
+        id: node.id,
+        kind: node.kind,
+        isStart,
+        tier: at.tier,
+        name: pickLocalized(locale, node.displayName, node.nameZhHant),
+        x: at.x,
+        y: at.y,
+        r: at.r,
+        lane: at.lane,
+        state: stateOf(tree, allocated, node),
+        maxed: !isStart && rank >= node.maxRank,
+        selected: node.id === input.selectedId,
+        links: node.links,
+        icon: nodeIcon(tree, node),
+        rank,
+        maxRank: isStart ? 1 : node.maxRank,
+      };
+    });
+  const lanes = tree.directions.map((directionId, index): LaneView => {
+    const members = tree.nodes.filter((n) => n.direction === directionId);
+    const label = directionLabel(directionId);
     return {
-      id: node.id,
-      kind: node.kind,
-      isStart: isKind(node, "start"),
-      tier: at.tier,
-      name: pickLocalized(locale, node.displayName, node.nameZhHant),
-      x: at.x,
-      y: at.y,
-      r: at.r,
-      lane: at.lane,
-      state,
-      selected: node.id === input.selectedId,
-      links: node.links,
-      icon: nodeIcon(tree, node),
-      rank: state === "allocated" ? 1 : 0,
-      maxRank: 1,
-    };
-  });
-  const lanes = layout.lanes.map((lane): LaneView => {
-    const members = tree.nodes.filter((n) => lane.nodeIds.includes(n.id));
-    const stats: string[] = [];
-    for (const n of members) {
-      if (!isKind(n, "bud")) continue;
-      const entry = (n.entries ?? [])[0];
-      if (entry === undefined) continue;
-      const label = statLabel(entry.stat, entry.element);
-      const text = pickLocalized(locale, label.en, label.zh);
-      if (!stats.includes(text) && stats.length < 3) stats.push(text);
-    }
-    return {
-      index: lane.index,
-      name: laneName(lane.branchId, locale),
-      theme: stats.join(" · "),
-      owned: members.filter((n) => allocated.includes(n.id)).length,
-      total: members.length,
+      index,
+      directionId,
+      name: pickLocalized(locale, label.name.en, label.name.zh),
+      fantasy: pickLocalized(locale, label.fantasy.en, label.fantasy.zh),
+      points: directionPoints(tree, allocated, directionId),
+      maxPoints: members.reduce((sum, n) => sum + n.maxRank, 0),
+      invested: members.some(
+        (n) => n.signatureUpgradeId !== undefined && rankOf(allocated, n.id) > 0,
+      ),
     };
   });
   const selected = tree.nodes.find((node) => node.id === input.selectedId);
+  const used = pointsHeld(allocated);
   const refund = respecRefund(input.spent);
-  const laneOf = (id: string): string => lanes[layout.nodes[id]?.lane ?? -1]?.name ?? "";
   return {
     classId: tree.classId,
     classes: CLASS_DEFS.map((def) => ({
@@ -382,19 +466,20 @@ export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE)
     nodes,
     lanes,
     layout,
+    focusLane,
     card:
       selected === undefined
         ? null
-        : cardFor(selected, stateOf(selected), input, strings, locale, laneOf(selected.id)),
-    pointsUsed: allocated.length,
+        : cardFor(selected, stateOf(tree, allocated, selected), input, strings, locale),
+    pointsUsed: used,
     pointsMax: TREE_POINTS_MAX,
-    pointsLeft: Math.max(0, TREE_POINTS_MAX - allocated.length),
-    pointsText: `${formatNumber(allocated.length, locale)} / ${formatNumber(TREE_POINTS_MAX, locale)}`,
+    pointsLeft: Math.max(0, TREE_POINTS_MAX - used),
+    pointsText: `${formatNumber(used, locale)} / ${formatNumber(TREE_POINTS_MAX, locale)}`,
     essenceBalance: input.essenceBalance,
     spent: input.spent,
     refund,
     refundText: formatNumber(refund, locale),
-    canRespec: allocated.length > 0,
+    canRespec: used > 0,
   };
 }
 
@@ -429,10 +514,10 @@ export function neighbourInDirection(
 
 /**
  * The node the card shows before the player picks one: the first node of the record that is
- * linked to the allocation and not yet allocated (`R-22.2`), else the start node.
+ * linked to the allocation and not yet held (`R-22.13`), else the start node.
  */
-export function defaultSelection(tree: SkillTreeDef, allocated: readonly string[]): string {
-  const held = (id: string): boolean => id === tree.startNodeId || allocated.includes(id);
+export function defaultSelection(tree: SkillTreeDef, allocated: TreeAllocation): string {
+  const held = (id: string): boolean => id === tree.startNodeId || rankOf(allocated, id) > 0;
   const next = tree.nodes.find((n) => !held(n.id) && n.links.some(held));
   return next?.id ?? tree.startNodeId;
 }

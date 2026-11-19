@@ -27,7 +27,9 @@ const SEEDED = 10;
 /** The slice of the profile document this spec writes. */
 interface ProfileDoc {
   currency: { essenceBalance: number };
-  skillTrees: { byClass: Record<string, { allocated: string[]; essenceSpent: number }> };
+  skillTrees: {
+    byClass: Record<string, { allocated: Record<string, number>; essenceSpent: number }>;
+  };
 }
 
 /** Seed Essence and a connected allocation for every class through the product's save service. */
@@ -58,15 +60,26 @@ async function seed(page: Page, allocate: boolean): Promise<void> {
         const order: string[] = [tree.startNodeId];
         for (let i = 0; i < order.length; i++) {
           for (const next of byId.get(order[i] as string)?.links ?? []) {
-            if (!order.includes(next)) order.push(next);
+            if (!order.includes(next) && byId.get(next)?.kind !== "keystone") order.push(next);
           }
         }
-        const allocated = allocate ? order.slice(1, 1 + (count as number)) : [];
+        // One rank of each of the first nodes in breadth-first order: connected, every direction touched.
+        const allocated: Record<string, number> = {};
         let spent = 0;
-        allocated.forEach((id, held) => {
-          spent += trees.nodeCost((byId.get(id) as { kind: string }).kind, held);
-        });
-        doc.skillTrees.byClass[tree.classId] = { allocated, essenceSpent: spent };
+        if (allocate) {
+          order.slice(1, 1 + (count as number)).forEach((id, held) => {
+            allocated[id] = 1;
+            spent += trees.nodeCost((byId.get(id) as { kind: string }).kind, held);
+          });
+        }
+        doc.skillTrees.byClass[tree.classId] = {
+          allocated: Object.fromEntries(
+            Object.keys(allocated)
+              .sort()
+              .map((id) => [id, 1]),
+          ),
+          essenceSpent: spent,
+        };
       }
       await service.saveProfile(doc);
     },
@@ -104,6 +117,60 @@ const offsetOf = async (page: Page): Promise<[number, number]> => [
   Number(await page.getByTestId("tree-camera").getAttribute("data-y")),
 ];
 
+interface R {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+interface Geometry {
+  view: R;
+  nodes: (R & { id: string; selected: boolean })[];
+  controls: Record<string, R>;
+}
+
+/** Every node's box (body ring plus rank counter), the viewport and the controls, in page px. */
+async function geometry(page: Page): Promise<Geometry> {
+  return page.evaluate(() => {
+    const rect = (el: Element): R => {
+      const b = el.getBoundingClientRect();
+      return { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
+    };
+    const scale = Number(
+      document.querySelector('[data-testid="tree-camera"]')?.getAttribute("data-scale") ?? "1",
+    );
+    const ring = 6 * scale;
+    const nodes = [...document.querySelectorAll('[data-testid^="tree-node-"]')].map((g) => {
+      const parts = [g.querySelector(".tn-body"), g.querySelector(".tn-rank")].filter(
+        (e): e is Element => e !== null,
+      );
+      const rs = parts.map(rect);
+      return {
+        id: g.getAttribute("data-node-id") ?? "",
+        selected: g.getAttribute("data-selected") === "true",
+        x0: Math.min(...rs.map((r) => r.x0)) - ring,
+        y0: Math.min(...rs.map((r) => r.y0)) - ring,
+        x1: Math.max(...rs.map((r) => r.x1)) + ring,
+        y1: Math.max(...rs.map((r) => r.y1)) + ring,
+      };
+    });
+    const controls: Record<string, R> = {};
+    for (const id of ["tree-zoom", "tree-hint"]) {
+      const el = document.querySelector(`[data-testid="${id}"]`);
+      if (el !== null && getComputedStyle(el).display !== "none") controls[id] = rect(el);
+    }
+    const viewEl = document.querySelector('[data-testid="tree-viewport"]') as Element;
+    return { view: rect(viewEl), nodes, controls };
+  });
+}
+
+const hits = (a: R, b: R): boolean => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+const inside = (a: R, v: R): boolean =>
+  a.x0 >= v.x0 - 1 && a.y0 >= v.y0 - 1 && a.x1 <= v.x1 + 1 && a.y1 <= v.y1 + 1;
+/** Nodes partly but not wholly inside the viewport: boxes cut by its edge. */
+const cutNodes = (g: Geometry): string[] =>
+  g.nodes.filter((n) => hits(n, g.view) && !inside(n, g.view)).map((n) => n.id);
+
 test.describe("@P22-tree-ui Skill Tree screen", () => {
   test("captures every class: default, zoomed in with the detail panel, zoomed out", async ({
     page,
@@ -121,7 +188,7 @@ test.describe("@P22-tree-ui Skill Tree screen", () => {
         // Zoomed in about the first skill node, with its detail panel open.
         await page.getByTestId("tree-zoom-fit").click();
         const fitScale = await scaleOf(page);
-        const bloom = page.locator('[data-testid^="tree-node-"][data-kind="bloom"]').first();
+        const bloom = page.locator('[data-testid^="tree-node-"][data-kind="skill"]').first();
         await bloom.click();
         const body = (await bloom.locator(".tn-body").boundingBox()) as {
           x: number;
@@ -135,7 +202,7 @@ test.describe("@P22-tree-ui Skill Tree screen", () => {
         await page.screenshot({ path: resolve(OUT, `${TAG}-${cls}-${vp.name}-zoomed-in.png`) });
         await page.getByTestId("tree-zoom-fit").click();
         await page
-          .locator('[data-testid^="tree-node-"][data-kind="heartwood"]')
+          .locator('[data-testid^="tree-node-"][data-kind="keystone"]')
           .first()
           .locator(".tn-body")
           .click();
@@ -224,29 +291,140 @@ test.describe("@P22-tree-ui Skill Tree screen", () => {
     await openCamp(page);
     await page.getByTestId("tab-tree").click();
     await page.getByTestId("tree-class-warrior").click();
-    await expect(page.getByTestId("tree-points")).toContainText("0 / 24");
-    await page.getByTestId("tree-node-warrior_mossguard_b1").click();
+    await expect(page.getByTestId("tree-points")).toContainText("0 / 30");
+    await page.getByTestId("tree-node-warrior_mossguard_t1").click();
     await page.getByTestId("tree-allocate").click();
-    await expect(page.getByTestId("tree-node-warrior_mossguard_b1")).toHaveAttribute(
+    await expect(page.getByTestId("tree-node-warrior_mossguard_t1")).toHaveAttribute(
       "data-state",
       "allocated",
     );
-    await expect(page.getByTestId("tree-points")).toContainText("1 / 24");
+    await expect(page.getByTestId("tree-points")).toContainText("1 / 30");
     await page.reload();
     await expect(page.getByTestId("start-play")).toBeVisible({ timeout: 60_000 });
     await openCamp(page);
     await page.getByTestId("tab-tree").click();
     await page.getByTestId("tree-class-warrior").click();
-    await expect(page.getByTestId("tree-node-warrior_mossguard_b1")).toHaveAttribute(
+    await expect(page.getByTestId("tree-node-warrior_mossguard_t1")).toHaveAttribute(
       "data-state",
       "allocated",
     );
     await page.getByTestId("tree-respec").click();
     await page.getByTestId("confirm-danger").click();
-    await expect(page.getByTestId("tree-points")).toContainText("0 / 24");
-    await expect(page.getByTestId("tree-node-warrior_mossguard_b1")).toHaveAttribute(
+    await expect(page.getByTestId("tree-points")).toContainText("0 / 30");
+    await expect(page.getByTestId("tree-node-warrior_mossguard_t1")).toHaveAttribute(
       "data-state",
       "allocatable",
     );
+  });
+
+  test("a lane header is drawn whole or not at all, on a phone too", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openTree(page);
+    const view = (await page.getByTestId("tree-viewport").boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+    for (let step = 0; step < 4; step++) {
+      for (let lane = 0; lane < 3; lane++) {
+        const header = page.getByTestId(`tree-lane-${lane}`);
+        // A phone shows one direction at a time: only the picked lane has a header.
+        expect(await header.count()).toBe(lane === 0 ? 1 : 0);
+        if (lane !== 0) continue;
+        const hidden = await header.evaluate((el) => getComputedStyle(el).visibility === "hidden");
+        if (hidden) continue;
+        const box = (await header.boundingBox()) as {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        };
+        expect(box.x).toBeGreaterThanOrEqual(view.x - 1);
+        expect(box.y).toBeGreaterThanOrEqual(view.y - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width + 1);
+        expect(box.y + box.height).toBeLessThanOrEqual(view.y + view.height + 1);
+      }
+      // Pan sideways and check again: whatever is shown stays whole.
+      await page.mouse.move(view.x + 100, view.y + 100);
+      await page.mouse.down();
+      await page.mouse.move(view.x + 40 - step * 10, view.y + 100, { steps: 4 });
+      await page.mouse.up();
+    }
+  });
+
+  test("a phone shows one direction at a time and the tabs switch it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openTree(page);
+    await expect(page.getByTestId("tree-lane-chip-0")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("tree-lane-0")).toHaveCount(1);
+    await page.getByTestId("tree-lane-chip-1").click();
+    await expect(page.getByTestId("tree-lane-chip-1")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("tree-lane-1")).toHaveCount(1);
+    await expect(page.getByTestId("tree-lane-0")).toHaveCount(0);
+  });
+
+  test("desktop default: controls clear of every node, no node cut, fit shows all", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openTree(page);
+    for (const cls of CLASSES) {
+      await page.getByTestId(`tree-class-${cls}`).click();
+      await expect(page.getByTestId(`tree-class-${cls}`)).toHaveAttribute("aria-pressed", "true");
+      await page.waitForTimeout(200);
+      const g = await geometry(page);
+      expect(Object.keys(g.controls).sort()).toEqual(["tree-hint", "tree-zoom"]);
+      for (const [name, c] of Object.entries(g.controls)) {
+        expect(g.nodes.filter((n) => hits(n, c)).map((n) => `${cls}:${name}:${n.id}`)).toEqual([]);
+        expect(hits(c, g.view) ? `${cls}:${name} over the field` : "").toBe("");
+      }
+      expect(cutNodes(g).map((id) => `${cls}:${id}`)).toEqual([]);
+      await page.getByTestId("tree-zoom-fit").click();
+      await page.waitForTimeout(200);
+      const all = await geometry(page);
+      expect(all.nodes.filter((n) => !inside(n, all.view)).map((n) => `${cls}:${n.id}`)).toEqual(
+        [],
+      );
+    }
+  });
+
+  test("phone default: the lane's start and the selected node are wholly in view, also after a switch", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openTree(page);
+    for (const cls of CLASSES) {
+      await page.getByTestId(`tree-class-${cls}`).click();
+      await expect(page.getByTestId(`tree-class-${cls}`)).toHaveAttribute("aria-pressed", "true");
+      for (const lane of [0, 1, 2]) {
+        await page.getByTestId(`tree-lane-chip-${lane}`).click();
+        await expect(page.getByTestId(`tree-lane-${lane}`)).toHaveCount(1);
+        await page.waitForTimeout(200);
+        const g = await geometry(page);
+        const root = g.nodes.find((n) => n.selected);
+        expect(root, `${cls} lane ${lane} selection`).toBeDefined();
+        expect(inside(root as R, g.view), `${cls} lane ${lane} selected node`).toBe(true);
+        const startBox = g.nodes.find((n) => n.id.endsWith("_start"));
+        expect(startBox, `${cls} start`).toBeDefined();
+        expect(inside(startBox as R, g.view), `${cls} lane ${lane} start`).toBe(true);
+        const hd = await page.getByTestId(`tree-lane-${lane}`).boundingBox();
+        const v = await page.getByTestId("tree-viewport").boundingBox();
+        expect(hd && v && hd.y >= v.y - 1 && hd.y + hd.height <= v.y + v.height + 1).toBe(true);
+      }
+      // Selecting a node pans so that node is wholly inside.
+      await page.getByTestId("tree-zoom-in").click();
+      await page.getByTestId("tree-zoom-in").click();
+      const next = page.locator('[data-testid^="tree-node-"][data-kind="keystone"]').first();
+      if ((await next.count()) > 0) {
+        await next.evaluate((el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+        await page.waitForTimeout(200);
+        const g = await geometry(page);
+        const sel = g.nodes.find((n) => n.selected);
+        expect(sel && inside(sel, g.view)).toBe(true);
+      }
+    }
   });
 });

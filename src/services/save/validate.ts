@@ -75,7 +75,7 @@ import {
   MATERIAL_STACK_MAX,
 } from "@/content/gear";
 import { CLASS_IDS, GEAR_RARITIES, GEAR_SLOTS, type GearRarity } from "@/content/keys";
-import { TREE_POINTS_MAX, treeByClass } from "@/content/skill-trees";
+import { treeByClass } from "@/content/skill-trees";
 import {
   defaultCharacter,
   defaultInventory,
@@ -84,7 +84,7 @@ import {
   defaultSkillTrees,
 } from "./defaults";
 import { itemFitsSlot } from "./inventory";
-import { isConnectedAllocation } from "./skill-tree";
+import { allocationFault, sortedAllocation } from "./skill-tree";
 import type {
   AchievementsDoc,
   CharacterDoc,
@@ -783,19 +783,14 @@ export function validateInventoryDoc(raw: unknown): SaveValidationOutcome<Invent
 
 const SKILL_TREES_DECLARED = ["byClass"] as const;
 const TREE_ENTRY_DECLARED = ["allocated", "essenceSpent"] as const;
-const SKILL_TREES_RULE = "12-save.md §16.3 (R-22.2–R-22.4)";
+const SKILL_TREES_RULE = "12-save.md §16.3 (R-22.13, R-22.14, R-22.4)";
 
-/** Why a class's allocation list is not a legal allocation, or `null` when it is (R-22.2). */
-function allocationFault(classId: string, allocated: unknown): string | null {
+/** Why a class's allocation is not a legal holding, or `null` when it is (R-22.13). */
+function treeAllocationFault(classId: string, allocated: unknown): string | null {
   const tree = treeByClass(classId);
   if (tree === undefined) return "the class has no tree";
-  if (!Array.isArray(allocated)) return "allocated is a list";
-  if (allocated.length > TREE_POINTS_MAX) return "more than TREE_POINTS_MAX nodes";
-  if (!allocated.every((id) => typeof id === "string")) return "a node id is a string";
-  if (!isConnectedAllocation(tree, allocated as string[])) {
-    return "an allocation is a known, unrepeated node connected to the start node";
-  }
-  return null;
+  if (!isRecord(allocated)) return "allocated maps node ids to ranks";
+  return allocationFault(tree, allocated as Record<string, number>);
 }
 
 /**
@@ -844,8 +839,8 @@ function buildSkillTreesDoc(
     );
     const allocated = rawEntry["allocated"];
     const fault =
-      allocationFault(classId, allocated) ??
-      (essenceSpent > 0 && (allocated as unknown[]).length === 0
+      treeAllocationFault(classId, allocated) ??
+      (essenceSpent > 0 && Object.keys(allocated as object).length === 0
         ? "Essence is spent only on allocated nodes"
         : null);
     const entries: [string, unknown][] = [];
@@ -855,18 +850,18 @@ function buildSkillTreesDoc(
         action: "out-of-grammar-defaulted",
         rule: `${SKILL_TREES_RULE}; ${fault}; the tree is reset and its essenceSpent refunded`,
         from: { allocated, essenceSpent },
-        to: { allocated: [], essenceSpent: 0 },
+        to: { allocated: {}, essenceSpent: 0 },
       });
       refund += essenceSpent;
-      entries.push(["allocated", []], ["essenceSpent", 0]);
+      entries.push(["allocated", {}], ["essenceSpent", 0]);
     } else {
-      const held = allocated as string[];
-      const sorted = [...held].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-      if (sorted.some((id, i) => id !== held[i])) {
+      const held = allocated as Record<string, number>;
+      const sorted = sortedAllocation(held);
+      if (Object.keys(sorted).some((id, i) => id !== Object.keys(held)[i])) {
         repairs.push({
           path: `${path}.allocated`,
           action: "sorted-deduped",
-          rule: `${SKILL_TREES_RULE}; allocated is sorted ascending`,
+          rule: `${SKILL_TREES_RULE}; allocated's keys are sorted ascending`,
           from: held,
           to: sorted,
         });

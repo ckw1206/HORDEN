@@ -1,5 +1,6 @@
 /** Tree zoom and pan (`21` §8, R-22.11): zoom keeps the point under the cursor, limits hold, the tree cannot be lost. */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   clampCamera,
   clampScale,
@@ -7,6 +8,7 @@ import {
   fitCamera,
   openCamera,
   panBy,
+  rectInView,
   TREE_OPEN_ZOOM_MAX,
   TREE_OPEN_ZOOM_MIN,
   TREE_PAN_SLACK,
@@ -16,6 +18,7 @@ import {
   TREE_ZOOM_STEP,
   zoomAbout,
   type Camera,
+  isCut,
 } from "@/ui/hub/tree/tree-camera";
 
 const view = { w: 900, h: 520 };
@@ -108,5 +111,58 @@ describe("tree camera (R-22.11)", () => {
     const off = ensureVisible({ scale: 1, x: 0, y: 0 }, 1200, 250, 22, view, bounds);
     expect(1200 * off.scale + off.x).toBeLessThanOrEqual(view.w);
     expect(off.x).toBeLessThan(0);
+  });
+
+  it("R-22.11: never zooms past the rulebook's limits however many steps, wheel events or pinches push it", () => {
+    // The limits are read from the rulebook's table, not from the constants under test.
+    const rulebook = readFileSync("docs/design/01-core-rules.md", "utf8");
+    const row = (name: string): number => {
+      const line = rulebook.split("\n").find((l) => l.startsWith(`| \`${name}\``));
+      if (line === undefined) throw new Error(`no ${name} row`);
+      return Number((line.split("|")[2] ?? "").trim());
+    };
+    const max = row("TREE_ZOOM_MAX");
+    const min = row("TREE_ZOOM_MIN");
+    let c = cam0;
+    for (let i = 0; i < 200; i++) {
+      c = zoomAbout(c, TREE_ZOOM_STEP, 450, 260, view, bounds);
+      expect(c.scale).toBeLessThanOrEqual(max);
+    }
+    expect(c.scale).toBe(max);
+    for (let i = 0; i < 400; i++) {
+      c = zoomAbout(c, Math.exp(-900 * TREE_WHEEL_RATE), 100, 100, view, bounds);
+      expect(c.scale).toBeGreaterThanOrEqual(min);
+    }
+    expect(c.scale).toBe(min);
+    expect(clampCamera({ scale: max * 4, x: 0, y: 0 }, view, bounds).scale).toBe(max);
+    expect(clampCamera({ scale: min / 4, x: 0, y: 0 }, view, bounds).scale).toBe(min);
+  });
+
+  it("a rectangle is in view only when wholly inside it", () => {
+    const rect = { x: 10, y: 10, w: 100, h: 40 };
+    expect(rectInView(rect, { scale: 1, x: 0, y: 0 }, view)).toBe(true);
+    expect(rectInView(rect, { scale: 1, x: -20, y: 0 }, view)).toBe(false);
+    expect(rectInView(rect, { scale: 1, x: view.w - 50, y: 0 }, view)).toBe(false);
+    expect(rectInView(rect, { scale: 2, x: 0, y: 0 }, view)).toBe(true);
+    expect(rectInView(rect, { scale: 10, x: 0, y: 0 }, view)).toBe(false);
+  });
+});
+
+describe("opening camera leaves no node box cut (R-22.11)", () => {
+  const view = { w: 400, h: 300 };
+  const bounds = { x: 0, y: 0, w: 1200, h: 280 };
+  // A column of boxes every 90 world px across; with the base offset one straddles the right edge.
+  const boxes = Array.from({ length: 13 }, (_, i) => ({ x: 20 + i * 90, y: 100, w: 60, h: 60 }));
+  it("R-22.11: no box is cut at the opening camera, and the start box stays whole", () => {
+    const cam = openCamera(view, bounds, true, boxes);
+    expect(boxes.filter((b) => isCut(b, cam, view))).toEqual([]);
+    expect(isCut(boxes[0] as never, cam, view)).toBe(false);
+    expect(boxes.some((b) => !isCut(b, cam, view) && b.x * cam.scale + cam.x >= 0)).toBe(true);
+  });
+  it("R-22.11: isCut tells a straddling box from a whole one and an off-screen one", () => {
+    const cam = { scale: 1, x: 0, y: 0 };
+    expect(isCut({ x: 380, y: 10, w: 60, h: 60 }, cam, view)).toBe(true);
+    expect(isCut({ x: 100, y: 10, w: 60, h: 60 }, cam, view)).toBe(false);
+    expect(isCut({ x: 500, y: 10, w: 60, h: 60 }, cam, view)).toBe(false);
   });
 });

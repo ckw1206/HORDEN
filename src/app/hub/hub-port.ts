@@ -87,7 +87,7 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
 function toSkillTreesReadModel(doc: ProfileDoc): Record<string, ClassTreeReadModel> {
   const out: Record<string, ClassTreeReadModel> = {};
   for (const [classId, tree] of Object.entries(doc.skillTrees.byClass)) {
-    out[classId] = { allocated: tree.allocated.slice(), essenceSpent: tree.essenceSpent };
+    out[classId] = { allocated: { ...tree.allocated }, essenceSpent: tree.essenceSpent };
   }
   return out;
 }
@@ -125,7 +125,8 @@ const CAMP_REASON: Readonly<Record<CampRefusal, Extract<CampOutcome, { ok: false
 /** `12` §16.4 — a tree refusal as the reason the Tree screen words. */
 const TREE_REASON: Readonly<Record<TreeRefusal, Extract<TreeOutcome, { ok: false }>["reason"]>> = {
   UNKNOWN_NODE: "NOT_ALLOWED",
-  ALREADY_ALLOCATED: "NOT_ALLOWED",
+  MAX_RANK: "MAX_RANK",
+  KEYSTONE_GATE: "KEYSTONE_GATE",
   NOT_LINKED: "NOT_CONNECTED",
   POINTS_MAX: "POINTS_MAX",
   INSUFFICIENT_ESSENCE: "INSUFFICIENT_ESSENCE",

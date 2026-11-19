@@ -1,21 +1,24 @@
 /**
  * `sim/heartwoods` — the heartwood effect registry (`R-22.7`, `21` §6). An effect is one
- * record file plus one line in {@link HEARTWOOD_EFFECTS}. Lookup is by id over a six-row
+ * record file plus one line in {@link HEARTWOOD_EFFECTS}. Lookup is by id over a nine-row
  * array; no key order is read.
  */
 
+import { aegisMind } from "./aegis_mind";
 import { bulwarkStance } from "./bulwark_stance";
+import { faultbreaker } from "./faultbreaker";
 import { hairTrigger } from "./hair_trigger";
 import { lingeringHex } from "./lingering_hex";
 import { overcharge } from "./overcharge";
 import { sapfury } from "./sapfury";
 import { splinterfletch } from "./splinterfletch";
 import type { HeartwoodEffect } from "./types";
+import { windwalker } from "./windwalker";
 
 export type { HeartwoodEffect } from "./types";
 export { HEARTWOOD_HEX_DURATION_MULT } from "./constants";
 
-/** Every effect, in the tree table's order (`21` §3.4). */
+/** Every effect, in the tree table's order (`21` §3.4, `R-22.18`). */
 export const HEARTWOOD_EFFECTS: readonly HeartwoodEffect[] = [
   hairTrigger,
   splinterfletch,
@@ -23,6 +26,9 @@ export const HEARTWOOD_EFFECTS: readonly HeartwoodEffect[] = [
   lingeringHex,
   sapfury,
   bulwarkStance,
+  windwalker,
+  aegisMind,
+  faultbreaker,
 ];
 
 /** The ids a tree's heartwood nodes may name. */

@@ -8,7 +8,9 @@ import { UPGRADE_STAT_KEYS } from "@/content/keys";
 import type { BuildEntry } from "@/content/gear";
 import type { Element } from "@/core/content-enums";
 import type { WeaponType } from "@/content/classes";
-import { HEARTWOOD_IDS } from "@/content/skill-trees";
+import { abilityRowOf } from "@/content/abilities";
+import { HEARTWOOD_IDS, type BuildTuning, type TuningField } from "@/content/skill-trees";
+import { UPGRADE_DEFS } from "@/content/upgrades";
 import type { LootState } from "../loot";
 
 const LOOT_KIND_INDEX: Readonly<Record<string, number>> = {
@@ -81,5 +83,38 @@ export function buildProjection(entries: readonly BuildEntry[]): number[] {
 export function heartwoodProjection(ids: readonly string[]): number[] {
   const out: number[] = [];
   for (const id of ids) out.push(HEARTWOOD_IDS.indexOf(id));
+  return out;
+}
+
+/** `R-22.19` — the tuning fields in a fixed order; a field's index is its place here. */
+const TUNING_FIELD_ORDER: readonly TuningField[] = [
+  "rangeAdd",
+  "radiusAdd",
+  "projectileCountAdd",
+  "piercingAdd",
+  "multiHitTicksAdd",
+  "critChanceAdd",
+  "angleDegAdd",
+  "knockbackAdd",
+  "chainCountAdd",
+  "bounceCountAdd",
+  "lineCountAdd",
+  "areaDurationAddS",
+  "statusChanceAdd",
+  "cooldownMult",
+];
+
+/** `R-22.19` — the tunings as `ability row, field index, value` triples. */
+export function tuningProjection(tunings: readonly BuildTuning[]): number[] {
+  const out: number[] = [];
+  for (const t of tunings)
+    out.push(abilityRowOf(t.abilityId), TUNING_FIELD_ORDER.indexOf(t.field), t.value);
+  return out;
+}
+
+/** `R-22.17` — the guaranteed upgrade ids as indices in the upgrade list (`-1` for an unknown id). */
+export function guaranteedProjection(ids: readonly string[]): number[] {
+  const out: number[] = [];
+  for (const id of ids) out.push(UPGRADE_DEFS.findIndex((u) => u.id === id));
   return out;
 }

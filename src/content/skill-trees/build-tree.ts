@@ -1,60 +1,67 @@
 /**
- * `content/skill-trees/build-tree` — expands a compact class spec (branches, theme stats,
- * blooms, heartwoods) into the `SkillTreeDef` record of `21` §3.1: chain order, the start
- * links, the six cross-links, the layout and the `R-22.5`-weighted values. The load-time
- * validator (`validate.ts`) checks the product, not the spec.
+ * `content/skill-trees/build-tree` — expands a compact class spec (three directions, three
+ * crossings) into the `SkillTreeDef` record of `21` §3 and `R-22.12`: the trunk, the two
+ * branches, the keystone, the crossings between facing branches and the `R-22.5`-weighted
+ * values. The load-time validator (`validate.ts`) checks the product, not the spec.
  */
 
 import { BP_WEIGHT, type BuildStatKey } from "@/content/gear";
 import type { ClassId } from "@/content/keys";
 import type { Element } from "@/core/content-enums";
-import { TREE_BUD_BP } from "./constants";
-import { statLabel } from "./labels";
-import type { SkillTreeDef, TreeEntry, TreeNode } from "./types";
+import { TREE_PASSIVE_MAX_RANK, TREE_PASSIVE_RANK_BP } from "./constants";
+import type { SkillTreeDef, TreeBranch, TreeEntry, TreeNode, TreeTuning } from "./types";
 
 export interface StatRef {
   readonly stat: BuildStatKey;
   readonly element?: Element;
 }
 
-export interface BloomSpec {
+interface Named {
   readonly name: string;
-  readonly nameZhHant: string;
-  readonly entries: readonly (StatRef & { readonly bp: number })[];
+  readonly zh: string;
 }
 
-export interface BranchSpec {
+/** A passive: one stat, `TREE_PASSIVE_RANK_BP` per rank. */
+export interface PassiveSpec extends Named, StatRef {}
+
+/** A skill: tunings or a 12 BP bundle (`R-22.15`, `R-22.16`). */
+export interface SkillSpec extends Named {
+  readonly maxRank: number;
+  readonly tunings?: readonly TreeTuning[];
+  readonly bundle?: readonly (StatRef & { readonly bp: number })[];
+}
+
+/** The direction's signature skill (`R-22.17`). */
+export interface SignatureSpec extends SkillSpec {
+  readonly upgradeId: string;
+}
+
+export interface DirectionSpec {
   readonly id: string;
-  /** Theme stats in rotation (`21` §3.2). */
-  readonly theme: readonly StatRef[];
-  readonly blooms: readonly BloomSpec[];
-  /** Set on the two heartwood branches. */
-  readonly heartwood?: { readonly id: string; readonly name: string; readonly nameZhHant: string };
+  readonly trunk: readonly [PassiveSpec, PassiveSpec, SignatureSpec];
+  readonly a: readonly [PassiveSpec, SkillSpec, PassiveSpec];
+  readonly b: readonly [PassiveSpec, SkillSpec, PassiveSpec];
+  /** The keystone's heartwood id is also its node id (`R-22.7`). */
+  readonly keystone: Named & { readonly id: string };
+}
+
+export interface CrossingSpec extends Named {
+  readonly id: string;
+  readonly bundle: readonly (StatRef & { readonly bp: number })[];
 }
 
 export interface TreeSpec {
   readonly classId: ClassId;
   readonly startName: string;
   readonly startNameZhHant: string;
-  /** Three branches, in table order. */
-  readonly branches: readonly [BranchSpec, BranchSpec, BranchSpec];
+  /** Three directions, in the tree's order. */
+  readonly directions: readonly [DirectionSpec, DirectionSpec, DirectionSpec];
+  /** Crossing `i` joins direction `i`'s `B2` and direction `i + 1`'s `A2` (wrapping). */
+  readonly crossings: readonly [CrossingSpec, CrossingSpec, CrossingSpec];
 }
 
-/** `21` §3.1 — `b` bud, `l` bloom, `h` heartwood. */
-const HEARTWOOD_CHAIN = "bbblbbblbbblbbh";
-const PLAIN_CHAIN = "bbblbbbblb";
-/** The layout unit vectors of `90° + 120° × i`; presentation only. */
-const DIRECTIONS: readonly (readonly [number, number])[] = [
-  [0, 1],
-  [-0.866, -0.5],
-  [0.866, -0.5],
-];
-/** The chain slots (`b` index) cross-linked between neighbouring branches (`21` §3.1). */
-const CROSS_LINK_BUDS = [4, 8];
-
 function entryOf(ref: StatRef, bp: number): TreeEntry {
-  const weight = BP_WEIGHT[ref.stat];
-  const value = Math.round(bp * weight * 1e6) / 1e6;
+  const value = Math.round(bp * BP_WEIGHT[ref.stat] * 1e6) / 1e6;
   return ref.element === undefined
     ? { stat: ref.stat, value }
     : { stat: ref.stat, element: ref.element, value };
@@ -65,11 +72,14 @@ interface Draft {
   kind: TreeNode["kind"];
   displayName: string;
   nameZhHant: string;
-  x: number;
-  y: number;
+  direction?: string;
+  branch?: TreeBranch;
   links: string[];
+  maxRank: number;
   entries?: readonly TreeEntry[];
+  tunings?: readonly TreeTuning[];
   heartwoodId?: string;
+  signatureUpgradeId?: string;
 }
 
 export function buildTree(spec: TreeSpec): SkillTreeDef {
@@ -81,87 +91,108 @@ export function buildTree(spec: TreeSpec): SkillTreeDef {
       kind: "start",
       displayName: spec.startName,
       nameZhHant: spec.startNameZhHant,
-      x: 0,
-      y: 0,
       links: [],
+      maxRank: 0,
     },
   ];
   const byId = new Map<string, Draft>([[startId, drafts[0] as Draft]]);
-  const budIds: string[][] = [];
-  spec.branches.forEach((branch, bi) => {
-    const chain = branch.heartwood === undefined ? PLAIN_CHAIN : HEARTWOOD_CHAIN;
-    const dir = DIRECTIONS[bi] as readonly [number, number];
-    const buds: string[] = [];
-    let previous = startId;
-    let bud = 0;
-    let bloom = 0;
-    for (let p = 0; p < chain.length; p++) {
-      const slot = chain[p];
-      let draft: Draft;
-      if (slot === "b") {
-        bud += 1;
-        const ref = branch.theme[(bud - 1) % branch.theme.length] as StatRef;
-        const label = statLabel(ref.stat, ref.element);
-        draft = {
-          id: `${cls}_${branch.id}_b${bud}`,
-          kind: "bud",
-          displayName: label.en,
-          nameZhHant: label.zh,
-          x: 0,
-          y: 0,
-          links: [],
-          entries: [entryOf(ref, TREE_BUD_BP)],
-        };
-        buds.push(draft.id);
-      } else if (slot === "l") {
-        const spec2 = branch.blooms[bloom] as BloomSpec;
-        bloom += 1;
-        draft = {
-          id: `${cls}_${branch.id}_l${bloom}`,
-          kind: "bloom",
-          displayName: spec2.name,
-          nameZhHant: spec2.nameZhHant,
-          x: 0,
-          y: 0,
-          links: [],
-          entries: spec2.entries.map((e) => entryOf(e, e.bp)),
-        };
-      } else {
-        const h = branch.heartwood as NonNullable<BranchSpec["heartwood"]>;
-        draft = {
-          id: h.id,
-          kind: "heartwood",
-          displayName: h.name,
-          nameZhHant: h.nameZhHant,
-          x: 0,
-          y: 0,
-          links: [],
-          heartwoodId: h.id,
-        };
-      }
-      draft.x = Math.round(dir[0] * (p + 1) * 1000) / 1000;
-      draft.y = Math.round(dir[1] * (p + 1) * 1000) / 1000;
-      drafts.push(draft);
-      byId.set(draft.id, draft);
-      link(byId, previous, draft.id);
-      previous = draft.id;
-    }
-    budIds.push(buds);
-  });
-  for (let i = 0; i < 3; i++) {
-    const a = budIds[i] as string[];
-    const b = budIds[(i + 1) % 3] as string[];
-    for (const k of CROSS_LINK_BUDS) link(byId, a[k - 1] as string, b[k - 1] as string);
+  const add = (draft: Draft): Draft => {
+    drafts.push(draft);
+    byId.set(draft.id, draft);
+    return draft;
+  };
+  const link = (a: string, b: string): void => {
+    (byId.get(a) as Draft).links.push(b);
+    (byId.get(b) as Draft).links.push(a);
+  };
+  const passive = (dir: string, slot: string, branch: TreeBranch, p: PassiveSpec): string => {
+    const id = `${cls}_${dir}_${slot}`;
+    add({
+      id,
+      kind: "passive",
+      displayName: p.name,
+      nameZhHant: p.zh,
+      direction: dir,
+      branch,
+      links: [],
+      maxRank: TREE_PASSIVE_MAX_RANK,
+      entries: [entryOf(p, TREE_PASSIVE_RANK_BP)],
+    });
+    return id;
+  };
+  const skill = (dir: string, slot: string, branch: TreeBranch, s: SkillSpec): string => {
+    const id = `${cls}_${dir}_${slot}`;
+    const sig = (s as Partial<SignatureSpec>).upgradeId;
+    add({
+      id,
+      kind: "skill",
+      displayName: s.name,
+      nameZhHant: s.zh,
+      direction: dir,
+      branch,
+      links: [],
+      maxRank: s.maxRank,
+      ...(s.bundle === undefined ? {} : { entries: s.bundle.map((e) => entryOf(e, e.bp)) }),
+      ...(s.tunings === undefined ? {} : { tunings: s.tunings }),
+      ...(sig === undefined ? {} : { signatureUpgradeId: sig }),
+    });
+    return id;
+  };
+  const b2Of: string[] = [];
+  const a2Of: string[] = [];
+  for (const d of spec.directions) {
+    const t1 = passive(d.id, "t1", "trunk", d.trunk[0]);
+    const t2 = passive(d.id, "t2", "trunk", d.trunk[1]);
+    const sig = skill(d.id, "sig", "trunk", d.trunk[2]);
+    link(startId, t1);
+    link(t1, t2);
+    link(t2, sig);
+    const a1 = passive(d.id, "a1", "a", d.a[0]);
+    const a2 = skill(d.id, "a2", "a", d.a[1]);
+    const a3 = passive(d.id, "a3", "a", d.a[2]);
+    const b1 = passive(d.id, "b1", "b", d.b[0]);
+    const b2 = skill(d.id, "b2", "b", d.b[1]);
+    const b3 = passive(d.id, "b3", "b", d.b[2]);
+    link(sig, a1);
+    link(a1, a2);
+    link(a2, a3);
+    link(sig, b1);
+    link(b1, b2);
+    link(b2, b3);
+    add({
+      id: d.keystone.id,
+      kind: "keystone",
+      displayName: d.keystone.name,
+      nameZhHant: d.keystone.zh,
+      direction: d.id,
+      branch: "key",
+      links: [],
+      maxRank: 1,
+      heartwoodId: d.keystone.id,
+    });
+    link(a3, d.keystone.id);
+    link(b3, d.keystone.id);
+    a2Of.push(a2);
+    b2Of.push(b2);
   }
+  spec.crossings.forEach((c, i) => {
+    add({
+      id: `${cls}_x_${c.id}`,
+      kind: "crossing",
+      displayName: c.name,
+      nameZhHant: c.zh,
+      links: [],
+      maxRank: 1,
+      entries: c.bundle.map((e) => entryOf(e, e.bp)),
+    });
+    link(b2Of[i] as string, `${cls}_x_${c.id}`);
+    link(`${cls}_x_${c.id}`, a2Of[(i + 1) % spec.directions.length] as string);
+  });
   return {
     id: `${cls}_tree`,
     classId: cls,
     startNodeId: startId,
+    directions: spec.directions.map((d) => d.id),
     nodes: drafts.map((d) => ({ ...d })),
   };
-}
-
-function link(byId: Map<string, Draft>, a: string, b: string): void {
-  (byId.get(a) as Draft).links.push(b);
-  (byId.get(b) as Draft).links.push(a);
 }

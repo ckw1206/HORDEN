@@ -43,6 +43,9 @@ export const TREE_CSS = `
 .hz-v2 .tn-body{fill:var(--hz-cream);stroke:var(--hz-ink);stroke-width:3}
 .hz-v2 .tn-inner{fill:none;stroke:var(--hz-ink);stroke-width:2;opacity:.45}
 .hz-v2 .tn-icon{fill:var(--hz-ink)}
+.hz-v2 .tn-icon-game{color:var(--hz-ink)}
+.hz-v2 .tn[data-state="locked"] .tn-icon-game{color:var(--hz-cream);opacity:.4}
+.hz-v2 .tc-game{display:inline-flex;color:var(--hz-ink)}
 .hz-v2 .tn-icon-badge{fill:var(--hz-ink)}
 .hz-v2 .tn-badge{fill:var(--hz-cream);stroke:var(--hz-ink);stroke-width:2}
 .hz-v2 .tn[data-state="allocated"] .tn-body{fill:var(--hz-gold)}
@@ -60,10 +63,11 @@ export const TREE_CSS = `
 .hz-v2 .tc-view[data-zoom="far"] .tn-rank{display:none}
 .hz-v2 .tc-name{font:400 13px var(--hz-font-label);letter-spacing:var(--hz-label-tracking);fill:var(--hz-cream);stroke:var(--hz-ink);stroke-width:4;paint-order:stroke;text-transform:uppercase}
 .hz-v2 .tc-name[data-state="locked"]{opacity:.55}
-.hz-v2 .tc-zoom{position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:6px}
+.hz-v2 .tc-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--hz-space-3);padding-top:8px}
+.hz-v2 .tc-zoom{display:flex;align-items:center;gap:6px;flex:none}
 .hz-v2 .tc-zoom .hz-btn{min-width:40px;padding:4px 10px;font-size:18px}
 .hz-v2 .tc-zoom-level{min-width:3.6em;padding:4px 8px;text-align:center;color:var(--hz-cream);background:var(--hz-ink);border:2px solid var(--hz-cream)}
-.hz-v2 .tc-hint{position:absolute;right:10px;bottom:8px;margin:0;max-width:60%;text-align:right;font-size:var(--hz-fs-11);color:var(--hz-cream);opacity:.7;pointer-events:none}
+.hz-v2 .tc-hint{margin:0;min-width:0;font-size:var(--hz-fs-11);color:var(--hz-ink);opacity:.75}
 .hz-v2 .tc-pixel{display:block;flex:none;fill:currentColor;color:var(--hz-ink)}
 .hz-v2 .hz-tree-card{display:flex;flex-direction:column;min-height:0;overflow:auto}
 .hz-v2 .hz-tree-card .hz-window-bar{gap:var(--hz-space-2)}
@@ -73,6 +77,9 @@ export const TREE_CSS = `
 .hz-v2 .hz-tree-card-name{font:400 var(--hz-fs-13) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase}
 .hz-v2 .hz-tree-card-lane{font-size:var(--hz-fs-13)}
 .hz-v2 .hz-tree-card-desc{margin:0;font:500 var(--hz-fs-14)/1.4 var(--hz-font-body)}
+.hz-v2 .hz-tree-card-signature{margin:0;font:500 var(--hz-fs-13)/1.4 var(--hz-font-body)}
+.hz-v2 .hz-tree-card-gate{margin:0;font:500 var(--hz-fs-13)/1.4 var(--hz-font-body)}
+.hz-v2 .hz-tree-card-gate[data-met="false"]{color:var(--hz-danger)}
 .hz-v2 .hz-tree-card-lines{margin:0;padding:0;list-style:none;font:500 var(--hz-fs-16)/1.4 var(--hz-font-body)}
 .hz-v2 .hz-tree-card-lines li{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:var(--hz-space-2)}
 .hz-v2 .hz-tree-card-label{font:400 var(--hz-fs-11) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase}
@@ -93,11 +100,17 @@ export const TREE_CSS = `
 .hz-v2 .hz-tree-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
 .hz-v2 .hz-tree-card{max-height:26dvh}
 .hz-v2 .hz-tree-lanes,.hz-v2 .tc-hint,.hz-v2 .hz-tree-saved{display:none}
-.hz-v2 .tc-zoom{position:static;justify-content:flex-end;padding-bottom:6px}
+.hz-v2 .hz-tree-lanes:has([aria-pressed]){display:grid}
+.hz-v2 .hz-tree-lane[aria-pressed]{padding:4px 6px;border-left-width:8px}
+.hz-v2 .hz-tree-lane[aria-pressed="true"]{background:var(--hz-gold-pale);box-shadow:inset 0 -4px 0 var(--lane)}
+.hz-v2 .hz-tree-lane[aria-pressed] strong{font-size:var(--hz-fs-11);letter-spacing:0}
+.hz-v2 .hz-tree-lane[aria-pressed] .hz-tree-lane-theme,.hz-v2 .hz-tree-lane[aria-pressed] .hz-tree-num{display:none}
+.hz-v2 .tc-bar{justify-content:flex-end;padding-bottom:6px}
 .hz-v2 .tc-zoom .hz-btn{min-width:36px;padding:2px 8px}
 .hz-v2 .hz-tree-head .hz-btn{padding:4px 10px}
 .hz-v2 .hz-tree-head .hz-tree-grow{display:none}
-.hz-v2 .hz-tree-head .hz-tree-chip,.hz-v2 .hz-tree-head .hz-btn{flex:1 1 auto;justify-content:center}
+.hz-v2 .hz-tree-head .hz-tree-classes{flex:1 1 100%}
+.hz-v2 .hz-tree-head .hz-tree-chip,.hz-v2 .hz-tree-head .hz-btn{flex:1 1 40%;justify-content:center;min-width:0;font-size:var(--hz-fs-11)}
 .hz-v2.hz-tree{padding:var(--hz-space-2)}
 }
 @media (forced-colors:active){

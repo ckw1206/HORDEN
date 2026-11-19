@@ -45,6 +45,17 @@ export interface SkillTreeViewProps {
   readonly onRespecConfirm: () => void;
 }
 
+/**
+ * A card line as its figure and its label: "+6% Attack Speed" is `+6%` and `Attack Speed`; a
+ * tuning line "Cleave: +20° arc" is `+20° arc` and `Cleave`.
+ */
+function splitLine(line: string): [string, string] {
+  const colon = line.indexOf(": ");
+  if (colon >= 0) return [line.slice(colon + 2), line.slice(0, colon)];
+  const space = line.indexOf(" ");
+  return space < 0 ? [line, ""] : [line.slice(0, space), line.slice(space + 1)];
+}
+
 export function SkillTreeView(props: SkillTreeViewProps) {
   const { view, focusId, confirmingRespec, notice } = props;
   const locale = props.locale ?? DEFAULT_LOCALE;
@@ -130,13 +141,15 @@ export function SkillTreeView(props: SkillTreeViewProps) {
               type="button"
               className="hz-tree-lane"
               data-lane={lane.index}
+              aria-pressed={view.focusLane === null ? undefined : view.focusLane === lane.index}
               data-testid={`tree-lane-chip-${lane.index}`}
               onClick={() => props.onLane(lane.index)}
             >
               <strong>{lane.name}</strong>
-              <span className="hz-tree-lane-theme">{lane.theme}</span>
+              <span className="hz-tree-lane-theme">{lane.fantasy}</span>
               <span className="hz-tree-num">
-                {lane.owned} / {lane.total}
+                {lane.invested ? "★ " : ""}
+                {lane.points} / {lane.maxPoints}
               </span>
             </button>
           </li>
@@ -146,7 +159,7 @@ export function SkillTreeView(props: SkillTreeViewProps) {
         <TreeCanvas
           view={view}
           focusId={focusId}
-          sceneKey={`${view.classId}:${view.layout.orientation}`}
+          sceneKey={`${view.classId}:${view.layout.orientation}:${view.focusLane ?? "all"}`}
           canAllocate={card?.canAllocate === true}
           onSelect={props.onSelect}
           onAllocate={props.onAllocate}
@@ -206,12 +219,14 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                   <>
                     <span className="hz-tree-card-label">{strings[card.linesLabel]}</span>
                     <ul className="hz-tree-card-lines" data-testid="tree-card-lines">
-                      {card.lines.map((line) => (
-                        <li key={line}>
-                          <span className="hz-tree-num">{line.slice(0, line.indexOf(" "))}</span>{" "}
-                          <span>{line.slice(line.indexOf(" ") + 1)}</span>
-                        </li>
-                      ))}
+                      {card.lines.map((line) => {
+                        const [value, label] = splitLine(line);
+                        return (
+                          <li key={line}>
+                            <span className="hz-tree-num">{value}</span> <span>{label}</span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </>
                 )}
@@ -228,6 +243,22 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                       </p>
                     ))}
                   </>
+                )}
+                {card.signature === null ? null : (
+                  <p className="hz-tree-card-signature" data-testid="tree-card-signature">
+                    ★ {strings.signatureLine.replace("{a}", card.signature)}
+                  </p>
+                )}
+                {card.gate === null ? null : (
+                  <p
+                    className="hz-tree-card-gate"
+                    data-met={card.gate.have >= card.gate.need ? "true" : "false"}
+                    data-testid="tree-card-gate"
+                  >
+                    {strings.gatePoints
+                      .replace("{n}", String(card.gate.need))
+                      .replace("{h}", String(card.gate.have))}
+                  </p>
                 )}
                 {card.prerequisites.length === 0 ? null : (
                   <>
@@ -327,6 +358,19 @@ function useOrientation(): Orientation {
   return value;
 }
 
+/** Phones show one direction at a time (the tree is too wide for three lanes side by side). */
+export const PHONE_MAX_WIDTH = 600;
+function usePhone(): boolean {
+  const read = (): boolean => typeof window !== "undefined" && window.innerWidth <= PHONE_MAX_WIDTH;
+  const [value, setValue] = useState<boolean>(read);
+  useEffect(() => {
+    const onResize = () => setValue(read());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return value;
+}
+
 export interface SkillTreeProps {
   readonly port: Pick<HubPort, "allocateTreeNode" | "resetSkillTree" | "readProfile">;
   readonly profile: ProfileReadModel;
@@ -354,14 +398,24 @@ export function SkillTree({
   useEffect(() => (done === null ? undefined : scheduleDismiss(dismiss)), [done, dismiss]);
   const strings = treeStrings(locale);
   const orientation = useOrientation();
+  const phone = usePhone();
+  const [lanePick, setLanePick] = useState(0);
   const tree = treeByClass(state.classId) ?? treeByClass(classId);
   if (tree === undefined) return null;
   const saved = state.profile.skillTrees[tree.classId];
-  const allocated = saved?.allocated ?? [];
+  const allocated = saved?.allocated ?? {};
   const selectedId = state.selectedId ?? defaultSelection(tree, allocated);
+  const selectedLane = tree.nodes.find((n) => n.id === selectedId)?.direction;
+  const selectedLaneIndex = tree.directions.findIndex((d) => d === selectedLane);
+  const focusLane = !phone
+    ? undefined
+    : selectedLaneIndex >= 0
+      ? selectedLaneIndex
+      : Math.min(lanePick, tree.directions.length - 1);
   const view = buildTreeView(
     {
       tree,
+      focusLane,
       allocated,
       spent: saved?.essenceSpent ?? 0,
       essenceBalance: state.profile.essenceBalance,
@@ -389,11 +443,11 @@ export function SkillTree({
       onSelect={state.selectNode}
       onAllocate={(id) => void commit(() => state.allocate(id))}
       onLane={(index) => {
-        const first =
-          view.lanes[index] === undefined ? undefined : view.layout.lanes[index]?.nodeIds;
-        const root = first?.reduce((p, id) =>
-          (view.layout.nodes[id]?.depth ?? 0) < (view.layout.nodes[p]?.depth ?? 0) ? id : p,
-        );
+        setLanePick(index);
+        const dir = tree.directions[index];
+        const root = tree.nodes.find(
+          (n) => n.direction === dir && n.links.includes(tree.startNodeId),
+        )?.id;
         if (root !== undefined) state.selectNode(root);
       }}
       onRespecAsk={state.askRespec}

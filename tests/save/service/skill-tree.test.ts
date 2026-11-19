@@ -16,8 +16,8 @@ import {
   quietService,
 } from "./env";
 
-const B1 = "archer_quickdraw_b1";
-const B2 = "archer_quickdraw_b2";
+const B1 = "archer_quickdraw_t1";
+const B2 = "archer_quickdraw_t2";
 
 function funded(essence: number): ProfileDoc {
   const base = defaultProfile();
@@ -37,7 +37,7 @@ async function loaded(essence: number) {
   return service;
 }
 
-describe("R-22.2, R-22.3 allocation is one atomic profile write", () => {
+describe("R-22.13, R-22.14 buying a point is one atomic profile write", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -54,13 +54,16 @@ describe("R-22.2, R-22.3 allocation is one atomic profile write", () => {
       spy.restore();
     }
     const onDisk = await stored();
-    expect(onDisk.skillTrees.byClass.archer).toEqual({ allocated: [B1, B2], essenceSpent: 70 });
+    expect(onDisk.skillTrees.byClass.archer).toEqual({
+      allocated: { [B1]: 1, [B2]: 1 },
+      essenceSpent: 70,
+    });
     expect(onDisk.currency.essenceBalance).toBe(430);
 
     const reloaded = await quietService().load();
     expect(reloaded.load.class).toBe("loaded");
     expect(reloaded.doc.skillTrees.byClass.archer).toEqual({
-      allocated: [B1, B2],
+      allocated: { [B1]: 1, [B2]: 1 },
       essenceSpent: 70,
     });
     expect(reloaded.doc.currency.essenceBalance).toBe(430);
@@ -125,7 +128,7 @@ describe("R-22.4 reset is one atomic profile write", () => {
       spy.restore();
     }
     const reloaded = await quietService().load();
-    expect(reloaded.doc.skillTrees.byClass.archer).toEqual({ allocated: [], essenceSpent: 0 });
+    expect(reloaded.doc.skillTrees.byClass.archer).toEqual({ allocated: {}, essenceSpent: 0 });
     expect(reloaded.doc.currency.essenceBalance).toBe(500);
   });
 

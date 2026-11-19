@@ -27,6 +27,7 @@ import {
 } from "../progression";
 import { DELIVERY_IS_AREA } from "../abilities/behaviors/area-flags";
 import { statusChanceAddAt } from "../abilities/stats";
+import { tuningSum } from "../abilities/tunings";
 
 const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
 
@@ -55,14 +56,17 @@ export function abilityCritBonus(sim: Sim, abilityId: string): number {
     const entry = def.upgradeTrack[i]!;
     if (entry.level <= level && entry.critChanceAdd !== undefined) bonus += entry.critChanceAdd;
   }
-  return bonus;
+  return bonus + tuningSum(sim.world.progression.tunings, abilityId, "critChanceAdd");
 }
 
 /** `04` §6.1: `statusApplications[statusIndex].chance` bonus at the owned level. */
 export function abilityStatusChanceBonus(sim: Sim, abilityId: string, statusIndex: number): number {
   const def = ABILITY_BY_ID.get(abilityId);
   if (def === undefined) return 0;
-  return statusChanceAddAt(def, ownedAbilityLevel(sim, abilityId), statusIndex);
+  return (
+    statusChanceAddAt(def, ownedAbilityLevel(sim, abilityId), statusIndex) +
+    (statusIndex === 0 ? tuningSum(sim.world.progression.tunings, abilityId, "statusChanceAdd") : 0)
+  );
 }
 
 /**

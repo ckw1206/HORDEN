@@ -24,6 +24,7 @@
  */
 
 import type { BuildEntry } from "@/content/gear";
+import type { BuildTuning } from "@/content/skill-trees";
 import type { EnemyTier } from "@/core/content-enums";
 import type { ChoiceCandidate, GameEvent } from "@/core/events";
 import type { StatModifier } from "@/sim/combat";
@@ -142,6 +143,18 @@ export interface RunProgression {
    * `RunConfig.heartwoods` and never written after. Hashed (`R-16.5`) only when non-empty.
    */
   heartwoods: readonly string[];
+  /**
+   * `R-22.19` — the run's frozen tree tunings, set once at run start from `RunConfig.buildTunings`
+   * and never written after. Hashed (`R-16.5`) only when non-empty.
+   */
+  tunings: readonly BuildTuning[];
+  /**
+   * `R-22.17` — the signature upgrade ids the first XP level-up offer places first, set once at
+   * run start from `RunConfig.guaranteedOffers`. Hashed (`R-16.5`) only when non-empty.
+   */
+  guaranteedOffers: readonly string[];
+  /** `R-22.17` — true once the first XP level-up screen has been generated (the guarantee is spent). */
+  guaranteeSpent: boolean;
   /** `R-9.6` — the player's current level, `1..PLAYER_LEVEL_CAP`. */
   level: number;
   /** `R-9.7` — XP banked toward the next level (float; never rounded). */
@@ -280,6 +293,9 @@ export function createRunProgression(
     challenge,
     buildEntries: [],
     heartwoods: [],
+    tunings: [],
+    guaranteedOffers: [],
+    guaranteeSpent: false,
     level: 1,
     xpTotal: 0,
     pendingLevelCount: 0,

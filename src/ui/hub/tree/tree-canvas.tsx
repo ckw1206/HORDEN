@@ -17,19 +17,21 @@ import {
 } from "react";
 import {
   clampCamera,
-  ensureVisible,
+  ensureRectVisible,
   fitCamera,
   openCamera,
   panBy,
+  rectInView,
   TREE_WHEEL_RATE,
   TREE_ZOOM_STEP,
   zoomAbout,
   type Camera,
   type Size,
 } from "./tree-camera";
-import { iconBitmap, iconPath } from "./tree-icons";
+import { GameIcon } from "../../root/kit";
+import { ABILITY_ICON_PREFIX, iconBitmap, iconPath } from "./tree-icons";
 import type { LayoutLabel, Pt, Rect } from "./tree-layout";
-import { NAME_FONT } from "./tree-layout";
+import { NAME_FONT, nodeBoxes } from "./tree-layout";
 import { neighbourInDirection, type TreeNodeView, type TreeView } from "./tree-view";
 
 /** Screen directions of the arrow keys. */
@@ -47,6 +49,27 @@ const KEY_PAN_PX = 80;
 const RANK_MIN_SCALE = 0.5;
 /** Pixel size of one icon cell per tier, world px. */
 const CELL: Readonly<Record<string, number>> = { core: 3, skill: 3, passive: 2 };
+
+/** A node's main icon: a pixel bitmap, or the game icon of the ability the node changes. */
+function Glyph({
+  icon,
+  cell,
+  x,
+  y,
+}: {
+  readonly icon: string;
+  readonly cell: number;
+  readonly x?: number | undefined;
+  readonly y?: number | undefined;
+}) {
+  if (!icon.startsWith(ABILITY_ICON_PREFIX)) return <Pixels icon={icon} cell={cell} x={x} y={y} />;
+  const size = 12 * cell;
+  return (
+    <g transform={`translate(${x ?? -size / 2} ${y ?? -size / 2})`} className="tn-icon-game">
+      <GameIcon iconId={icon.slice(ABILITY_ICON_PREFIX.length)} name="" size={size} />
+    </g>
+  );
+}
 
 function octagon(r: number): string {
   const k = r * 0.4142;
@@ -122,6 +145,12 @@ export function TreeCanvas({
   const boundsRef = useRef(bounds);
   boundsRef.current = bounds;
   const across = layout.orientation === "across";
+  const boxes = useMemo(() => nodeBoxes(layout), [layout]);
+  const bodies = useMemo(() => nodeBoxes(layout, false), [layout]);
+  const boxesRef = useRef(boxes);
+  boxesRef.current = boxes;
+  const bodiesRef = useRef(bodies);
+  bodiesRef.current = bodies;
 
   // Track the viewport's size.
   useLayoutEffect(() => {
@@ -141,7 +170,7 @@ export function TreeCanvas({
     if (size.w === 0 || size.h === 0) return;
     if (openedFor.current !== sceneKey) {
       openedFor.current = sceneKey;
-      setCamera(openCamera(size, boundsRef.current, across));
+      setCamera(openCamera(size, boundsRef.current, across, boxesRef.current, bodiesRef.current));
     } else {
       setCamera((cam) => {
         if (cam === null) return cam;
@@ -174,14 +203,16 @@ export function TreeCanvas({
   }, []);
 
   // Follow the keyboard or a lane chip to the focused node.
-  const lastFocus = useRef(focusId);
+  const lastFocus = useRef({ id: focusId, scene: sceneKey });
   useEffect(() => {
-    if (lastFocus.current === focusId) return;
-    lastFocus.current = focusId;
-    const node = layout.nodes[focusId];
-    if (node === undefined) return;
-    update((cam, s, b) => ensureVisible(cam, node.x, node.y, node.r, s, b));
-  }, [focusId, layout]);
+    const was = lastFocus.current;
+    lastFocus.current = { id: focusId, scene: sceneKey };
+    // A new scene opens at its own start; only a move inside one scene follows the focus.
+    if (was.id === focusId || was.scene !== sceneKey) return;
+    const box = boxes[layout.order.indexOf(focusId)];
+    if (box === undefined) return;
+    update((cam, s, b) => ensureRectVisible(cam, box, s, b));
+  }, [focusId, sceneKey, layout, boxes]);
 
   // Drag to pan, two fingers to pinch.
   const pointers = useRef(new Map<number, Pt>());
@@ -240,7 +271,8 @@ export function TreeCanvas({
   const zoomBy = (factor: number) =>
     update((cam, s, b) => zoomAbout(cam, factor, s.w / 2, s.h / 2, s, b));
   const fit = () => update((_cam, s, b) => fitCamera(s, b));
-  const home = () => update((_cam, s, b) => openCamera(s, b, across));
+  const home = () =>
+    update((_cam, s, b) => openCamera(s, b, across, boxesRef.current, bodiesRef.current));
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as Element;
@@ -285,7 +317,9 @@ export function TreeCanvas({
     for (const l of layout.labels) if (l.role === "rank") out[l.id] = l.rect;
     return out;
   }, [layout.labels]);
-  const names: readonly LayoutLabel[] = layout.labels.filter((l) => l.role === "name");
+  const names: readonly LayoutLabel[] = layout.labels.filter(
+    (l) => l.role === "name" && (camera === null || rectInView(l.rect, camera, size)),
+  );
   const linkState = (a: TreeNodeView, b: TreeNodeView): "owned" | "frontier" | "locked" =>
     a.state === "allocated" && b.state === "allocated"
       ? "owned"
@@ -331,13 +365,13 @@ export function TreeCanvas({
                 : `translate(${camera.x} ${camera.y}) scale(${camera.scale})`
             }
           >
-            {layout.links.map((link) => {
+            {layout.links.map((link, index) => {
               const a = byId[link.a] as TreeNodeView;
               const b = byId[link.b] as TreeNodeView;
               const lane = a.lane >= 0 ? a.lane : b.lane;
               return (
                 <polyline
-                  key={`${link.a}|${link.b}`}
+                  key={`${link.a}|${link.b}|${index}`}
                   className="tl"
                   data-link={linkState(a, b)}
                   data-kind={link.kind}
@@ -349,24 +383,27 @@ export function TreeCanvas({
             {layout.lanes.map((lane) => {
               const info = view.lanes[lane.index];
               const h = lane.header;
+              // A header that is only partly in the canvas would show clipped ("URY"), so it waits until it is whole.
+              const whole = camera === null || rectInView(h, camera, size);
               return (
                 <g
                   key={lane.index}
                   className="tc-lane"
+                  visibility={whole ? "visible" : "hidden"}
                   data-lane={lane.index}
                   data-testid={`tree-lane-${lane.index}`}
                 >
                   <rect x={h.x} y={h.y} width={h.w} height={h.h} />
-                  <text className="tc-lane-name" x={h.x + h.w / 2} y={h.y + 21} textAnchor="middle">
+                  <text className="tc-lane-name" x={h.x + h.w / 2} y={h.y + 17} textAnchor="middle">
                     {info?.name}
                   </text>
                   <text
                     className="tc-lane-count"
                     x={h.x + h.w / 2}
-                    y={h.y + 40}
+                    y={h.y + 35}
                     textAnchor="middle"
                   >
-                    {info === undefined ? "" : `${info.owned} / ${info.total}`}
+                    {info === undefined ? "" : `${info.points} / ${info.maxPoints}`}
                   </text>
                 </g>
               );
@@ -409,7 +446,7 @@ export function TreeCanvas({
                       <polygon className="tn-inner" points={octagon(r - 7)} />
                     </>
                   ) : null}
-                  <Pixels
+                  <Glyph
                     icon={node.icon.primary}
                     cell={cell}
                     x={showBadge ? -r * 0.78 : undefined}
@@ -426,7 +463,7 @@ export function TreeCanvas({
                       <circle className="tn-mark" r={9} />
                       <Pixels icon="lock" cell={1.2} className="tn-mark-icon" />
                     </g>
-                  ) : node.state === "allocated" && !node.isStart ? (
+                  ) : node.maxed ? (
                     <g transform={`translate(${r * 0.62} ${-r * 0.62})`}>
                       <circle className="tn-mark" r={9} data-maxed="true" />
                       <Pixels icon="check" cell={1.3} className="tn-mark-icon" />
@@ -461,56 +498,60 @@ export function TreeCanvas({
             ))}
           </g>
         </svg>
-        <p className="tc-hint">{labels.hint}</p>
       </div>
-      <div className="tc-zoom" role="group" aria-label={labels.hint} data-testid="tree-zoom">
-        <button
-          type="button"
-          className="hz-btn"
-          data-variant="secondary"
-          data-testid="tree-zoom-in"
-          aria-label={labels.zoomIn}
-          title={`${labels.zoomIn} (+)`}
-          onClick={() => zoomBy(TREE_ZOOM_STEP)}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          data-variant="secondary"
-          data-testid="tree-zoom-out"
-          aria-label={labels.zoomOut}
-          title={`${labels.zoomOut} (−)`}
-          onClick={() => zoomBy(1 / TREE_ZOOM_STEP)}
-        >
-          −
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          data-variant="secondary"
-          data-testid="tree-zoom-fit"
-          aria-label={labels.zoomFit}
-          title={`${labels.zoomFit} (0)`}
-          onClick={fit}
-        >
-          ⤢
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          data-variant="secondary"
-          data-testid="tree-zoom-home"
-          aria-label={labels.zoomReset}
-          title={`${labels.zoomReset} (Home)`}
-          onClick={home}
-        >
-          ⌂
-        </button>
-        <span className="tc-zoom-level hz-tree-num" data-testid="tree-zoom-level">
-          {Math.round(scale * 100)}%
-        </span>
+      <div className="tc-bar" data-testid="tree-bar">
+        <p className="tc-hint" data-testid="tree-hint">
+          {labels.hint}
+        </p>
+        <div className="tc-zoom" role="group" aria-label={labels.hint} data-testid="tree-zoom">
+          <button
+            type="button"
+            className="hz-btn"
+            data-variant="secondary"
+            data-testid="tree-zoom-in"
+            aria-label={labels.zoomIn}
+            title={`${labels.zoomIn} (+)`}
+            onClick={() => zoomBy(TREE_ZOOM_STEP)}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="hz-btn"
+            data-variant="secondary"
+            data-testid="tree-zoom-out"
+            aria-label={labels.zoomOut}
+            title={`${labels.zoomOut} (−)`}
+            onClick={() => zoomBy(1 / TREE_ZOOM_STEP)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className="hz-btn"
+            data-variant="secondary"
+            data-testid="tree-zoom-fit"
+            aria-label={labels.zoomFit}
+            title={`${labels.zoomFit} (0)`}
+            onClick={fit}
+          >
+            ⤢
+          </button>
+          <button
+            type="button"
+            className="hz-btn"
+            data-variant="secondary"
+            data-testid="tree-zoom-home"
+            aria-label={labels.zoomReset}
+            title={`${labels.zoomReset} (Home)`}
+            onClick={home}
+          >
+            ⌂
+          </button>
+          <span className="tc-zoom-level hz-tree-num" data-testid="tree-zoom-level">
+            {Math.round(scale * 100)}%
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -526,6 +567,13 @@ export function PixelIcon({
   readonly size: number;
   readonly badge?: string | null;
 }) {
+  if (icon.startsWith(ABILITY_ICON_PREFIX)) {
+    return (
+      <span className="tc-pixel tc-game" data-icon={icon}>
+        <GameIcon iconId={icon.slice(ABILITY_ICON_PREFIX.length)} name="" size={size} />
+      </span>
+    );
+  }
   const bitmap = iconBitmap(icon);
   if (bitmap === undefined) return null;
   return (

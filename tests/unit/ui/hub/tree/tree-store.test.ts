@@ -21,8 +21,8 @@ describe("createTreeStore", () => {
   it("R-22.3: a committed allocation re-reads the durable profile and reports it done", async () => {
     const p = port({ ok: true });
     const store = createTreeStore(p, profile(100), "archer");
-    await store.getState().allocate("archer_quickdraw_b1");
-    expect(p.allocateTreeNode).toHaveBeenCalledWith("archer", "archer_quickdraw_b1");
+    await store.getState().allocate("archer_quickdraw_t1");
+    expect(p.allocateTreeNode).toHaveBeenCalledWith("archer", "archer_quickdraw_t1");
     expect(store.getState().profile.essenceBalance).toBe(70);
     expect(store.getState()).toMatchObject({ done: "allocated", refusal: null, pending: false });
   });
@@ -65,7 +65,7 @@ describe("createTreeStore", () => {
 
   it("selecting a class clears the selection and the refusal", () => {
     const store = createTreeStore(port({ ok: true }), profile(0), "archer");
-    store.getState().selectNode("archer_quickdraw_b1");
+    store.getState().selectNode("archer_quickdraw_t1");
     store.getState().selectClass("warrior");
     expect(store.getState()).toMatchObject({
       classId: "warrior",

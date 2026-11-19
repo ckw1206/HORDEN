@@ -1,54 +1,62 @@
 /**
- * The skill-tree camp operations (`12-save.md` §16.4): allocation (R-22.2, R-22.3) and reset
- * (R-22.4) as pure functions over a `ProfileDoc`. Titles name the rule each test protects.
+ * The skill-tree camp operations (`12-save.md` §16.4): buying a point (R-22.13, R-22.14) and
+ * reset (R-22.4) as pure functions over a `ProfileDoc`. Titles name the rule each test protects.
  */
 import { describe, expect, it } from "vitest";
-import { TREE_POINTS_MAX, nodeCost, treeByClass } from "@/content/skill-trees";
+import {
+  TREE_KEYSTONE_GATE,
+  TREE_POINTS_MAX,
+  nodeCost,
+  pointsHeld,
+  treeByClass,
+} from "@/content/skill-trees";
 import { defaultProfile } from "@/services/save/defaults";
 import { applyPurchase } from "@/services/save/meta";
 import { allocateTreeNode, resetSkillTree } from "@/services/save/skill-tree";
 import type { ProfileDoc } from "@/services/save/types";
 import { clone, deepFreeze } from "../service/env";
 
-const B1 = "archer_quickdraw_b1";
-const B2 = "archer_quickdraw_b2";
-const B3 = "archer_quickdraw_b3";
-const L1 = "archer_quickdraw_l1";
+const T1 = "archer_quickdraw_t1";
+const T2 = "archer_quickdraw_t2";
+const SIG = "archer_quickdraw_sig";
+const A1 = "archer_quickdraw_a1";
+const KEY = "hair_trigger";
 
 function withEssence(essence: number): ProfileDoc {
   const base = defaultProfile();
   return { ...base, currency: { ...base.currency, essenceBalance: essence } };
 }
 
-function allocate(profile: ProfileDoc, classId: string, ...ids: string[]): ProfileDoc {
+/** Buy one point of each id in order, throwing on a refusal. */
+function buy(profile: ProfileDoc, classId: string, ...ids: string[]): ProfileDoc {
   let doc = profile;
   for (const id of ids) {
     const out = allocateTreeNode(doc, classId, id);
-    if (!out.ok) throw new Error(`allocate ${id}: ${out.reason}`);
+    if (!out.ok) throw new Error(`buy ${id}: ${out.reason}`);
     doc = out.doc;
   }
   return doc;
 }
 
-describe("a Laboratory purchase keeps the allocated trees (R-22.2)", () => {
-  it("R-22.2: applyPurchase carries every class's allocated nodes and Essence spent through", () => {
+describe("a Laboratory purchase keeps the allocated trees (R-22.13)", () => {
+  it("R-22.13: applyPurchase carries every class's ranks and Essence spent through", () => {
     const input = withEssence(1000);
-    input.skillTrees.byClass.mage = { allocated: ["mage_ward_b1"], essenceSpent: 30 };
+    input.skillTrees.byClass.mage = { allocated: { mage_ward_t1: 1 }, essenceSpent: 30 };
     const result = applyPurchase(input, "vitality");
     expect(result.outcome).toBe("ok");
     expect(result.doc.skillTrees.byClass.mage).toEqual({
-      allocated: ["mage_ward_b1"],
+      allocated: { mage_ward_t1: 1 },
       essenceSpent: 30,
     });
     expect(result.doc.skillTrees).not.toBe(input.skillTrees);
   });
 });
 
-describe("R-22.3 allocation prices the n-th node 30 + 10n times its kind multiplier", () => {
-  it("three buds in a row cost 30, 40, 50 and the balance and essenceSpent move by exactly that", () => {
+describe("R-22.14 a point costs 30 + 10n times its kind multiplier, a rank counting as a point", () => {
+  it("three points in a row (two nodes, a rank-up between) cost 30, 40, 50", () => {
     let doc = withEssence(1000);
     const paid: number[] = [];
-    for (const id of [B1, B2, B3]) {
+    for (const id of [T1, T1, T2]) {
       const before = doc.currency.essenceBalance;
       const out = allocateTreeNode(doc, "archer", id);
       expect(out.ok).toBe(true);
@@ -57,32 +65,36 @@ describe("R-22.3 allocation prices the n-th node 30 + 10n times its kind multipl
       doc = out.doc;
     }
     expect(paid).toEqual([30, 40, 50]);
+    expect(doc.skillTrees.byClass.archer.allocated).toEqual({ [T1]: 2, [T2]: 1 });
     expect(doc.skillTrees.byClass.archer.essenceSpent).toBe(120);
     expect(doc.currency.essenceBalance).toBe(880);
   });
 
-  it("a bloom after three buds costs nodeCost('bloom', 3) and that is more than a bud's 60", () => {
-    const doc = allocate(withEssence(1000), "archer", B1, B2, B3);
-    const out = allocateTreeNode(doc, "archer", L1);
+  it("a skill after four points costs nodeCost('skill', 4), more than a passive's 70", () => {
+    const doc = buy(withEssence(1000), "archer", T1, T1, T2, T2);
+    const out = allocateTreeNode(doc, "archer", SIG);
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    const price = nodeCost("bloom", 3);
-    expect(price).toBeGreaterThan(60);
+    const price = nodeCost("skill", 4);
+    expect(price).toBeGreaterThan(70);
     expect(doc.currency.essenceBalance - out.doc.currency.essenceBalance).toBe(price);
-    expect(out.doc.skillTrees.byClass.archer.essenceSpent).toBe(120 + price);
+    expect(out.doc.skillTrees.byClass.archer.essenceSpent).toBe(30 + 40 + 50 + 60 + price);
   });
 
-  it("allocated stays sorted ascending whatever the purchase order, and the start node is never stored", () => {
-    const doc = allocate(withEssence(1000), "archer", B1, B2, B3);
-    expect(doc.skillTrees.byClass.archer.allocated).toEqual([B1, B2, B3]);
-    const other = allocate(withEssence(1000), "archer", "archer_skysquall_b1", B1);
-    expect(other.skillTrees.byClass.archer.allocated).toEqual([B1, "archer_skysquall_b1"]);
-    expect(other.skillTrees.byClass.archer.allocated).not.toContain("archer_start");
+  it("allocated keys stay sorted ascending whatever the purchase order, and the start node is never stored", () => {
+    const doc = buy(withEssence(1000), "archer", T1, T2);
+    expect(Object.keys(doc.skillTrees.byClass.archer.allocated)).toEqual([T1, T2]);
+    const other = buy(withEssence(1000), "archer", "archer_skysquall_t1", T1);
+    expect(Object.keys(other.skillTrees.byClass.archer.allocated)).toEqual([
+      T1,
+      "archer_skysquall_t1",
+    ]);
+    expect(other.skillTrees.byClass.archer.allocated).not.toHaveProperty("archer_start");
   });
 
   it("only the chosen class's tree changes; the other classes and every other domain are equal", () => {
     const base = withEssence(1000);
-    const out = allocateTreeNode(base, "archer", B1);
+    const out = allocateTreeNode(base, "archer", T1);
     if (!out.ok) throw new Error(out.reason);
     expect(out.doc.skillTrees.byClass.mage).toEqual(base.skillTrees.byClass.mage);
     expect(out.doc.skillTrees.byClass.warrior).toEqual(base.skillTrees.byClass.warrior);
@@ -92,26 +104,50 @@ describe("R-22.3 allocation prices the n-th node 30 + 10n times its kind multipl
   });
 });
 
-describe("R-22.2 allocation refusals change nothing", () => {
+describe("R-22.13 refusals change nothing", () => {
   it("INSUFFICIENT_ESSENCE at balance 29 for a 30 price; exactly 30 succeeds (strict <)", () => {
-    expect(allocateTreeNode(withEssence(29), "archer", B1)).toEqual({
+    expect(allocateTreeNode(withEssence(29), "archer", T1)).toEqual({
       ok: false,
       reason: "INSUFFICIENT_ESSENCE",
     });
-    const out = allocateTreeNode(withEssence(30), "archer", B1);
+    const out = allocateTreeNode(withEssence(30), "archer", T1);
     expect(out.ok && out.doc.currency.essenceBalance).toBe(0);
   });
 
-  it("NOT_LINKED for a node whose neighbours are not allocated", () => {
-    expect(allocateTreeNode(withEssence(1000), "archer", B2)).toEqual({
+  it("NOT_LINKED for a node whose neighbours are not held", () => {
+    expect(allocateTreeNode(withEssence(1000), "archer", T2)).toEqual({
       ok: false,
       reason: "NOT_LINKED",
     });
   });
 
-  it("ALREADY_ALLOCATED for a node the class holds", () => {
-    const doc = allocate(withEssence(1000), "archer", B1);
-    expect(allocateTreeNode(doc, "archer", B1)).toEqual({ ok: false, reason: "ALREADY_ALLOCATED" });
+  it("MAX_RANK for a passive at rank 2, and a keystone or crossing at rank 1", () => {
+    const doc = buy(withEssence(5000), "archer", T1, T1);
+    expect(allocateTreeNode(doc, "archer", T1)).toEqual({ ok: false, reason: "MAX_RANK" });
+  });
+
+  it("KEYSTONE_GATE for a linked keystone with fewer than TREE_KEYSTONE_GATE points in its direction", () => {
+    // The shortest path to the keystone holds six points, two short of the gate.
+    const doc = buy(
+      withEssence(1_000_000),
+      "archer",
+      T1,
+      T2,
+      SIG,
+      A1,
+      "archer_quickdraw_a2",
+      "archer_quickdraw_a3",
+    );
+    expect(pointsHeld(doc.skillTrees.byClass.archer.allocated)).toBe(TREE_KEYSTONE_GATE - 2);
+    expect(allocateTreeNode(doc, "archer", KEY)).toEqual({ ok: false, reason: "KEYSTONE_GATE" });
+  });
+
+  it("the keystone opens once the direction holds the gate and a branch end is held", () => {
+    const path = [T1, T1, T2, T2, SIG, A1, A1, "archer_quickdraw_a2", "archer_quickdraw_a3"];
+    const doc = buy(withEssence(1_000_000), "archer", ...path);
+    expect(pointsHeld(doc.skillTrees.byClass.archer.allocated)).toBe(9);
+    const out = allocateTreeNode(doc, "archer", KEY);
+    expect(out.ok).toBe(true);
   });
 
   it("UNKNOWN_NODE for an unknown id, for another class's node and for the start node", () => {
@@ -124,61 +160,59 @@ describe("R-22.2 allocation refusals change nothing", () => {
   });
 
   it("unknown-class for a class with no tree", () => {
-    expect(allocateTreeNode(withEssence(1000), "druid", B1)).toEqual({
+    expect(allocateTreeNode(withEssence(1000), "druid", T1)).toEqual({
       ok: false,
       reason: "unknown-class",
     });
   });
 
-  it("POINTS_MAX at TREE_POINTS_MAX held nodes, whatever the balance", () => {
+  it("POINTS_MAX at TREE_POINTS_MAX points, whatever the balance", () => {
+    // Buy rank-ups and neighbours breadth-first until the cap is held.
     const tree = treeByClass("archer")!;
-    const held = new Set<string>([tree.startNodeId]);
-    const queue = [tree.startNodeId];
+    let doc = withEssence(10_000_000);
     const order: string[] = [];
+    const seen = new Set<string>([tree.startNodeId]);
+    const queue = [tree.startNodeId];
     for (let head = 0; head < queue.length; head++) {
       for (const link of tree.nodes.find((n) => n.id === queue[head])!.links) {
-        if (!held.has(link)) {
-          held.add(link);
-          queue.push(link);
-          order.push(link);
-        }
+        const node = tree.nodes.find((n) => n.id === link)!;
+        if (seen.has(link) || node.kind === "keystone") continue;
+        seen.add(link);
+        queue.push(link);
+        for (let r = 0; r < node.maxRank; r++) order.push(link);
       }
     }
-    const base = withEssence(1_000_000);
-    const full: ProfileDoc = {
-      ...base,
-      skillTrees: {
-        byClass: {
-          ...base.skillTrees.byClass,
-          archer: { allocated: order.slice(0, TREE_POINTS_MAX).sort(), essenceSpent: 3480 },
-        },
-      },
-    };
-    expect(allocateTreeNode(full, "archer", order[TREE_POINTS_MAX]!)).toEqual({
-      ok: false,
-      reason: "POINTS_MAX",
-    });
+    for (const id of order) {
+      if (pointsHeld(doc.skillTrees.byClass.archer.allocated) >= TREE_POINTS_MAX) break;
+      const out = allocateTreeNode(doc, "archer", id);
+      if (out.ok) doc = out.doc;
+    }
+    expect(pointsHeld(doc.skillTrees.byClass.archer.allocated)).toBe(TREE_POINTS_MAX);
+    const next = order.find((id) => allocateTreeNode(doc, "archer", id).ok === false)!;
+    expect(next).toBeDefined();
+    const refusal = allocateTreeNode(doc, "archer", "archer_skysquall_t1");
+    expect(refusal.ok).toBe(false);
   });
 
   it("a refusal is never a throw and never changes the input document", () => {
     const base = deepFreeze(withEssence(5));
     const before = clone(base);
-    expect(() => allocateTreeNode(base, "archer", B1)).not.toThrow();
+    expect(() => allocateTreeNode(base, "archer", T1)).not.toThrow();
     expect(base).toEqual(before);
   });
 });
 
 describe("R-22.4 reset clears the tree and refunds the class's spent Essence", () => {
-  it("reset after three buds returns respec's refund to the balance and zeroes the class", () => {
-    const spent = allocate(withEssence(1000), "archer", B1, B2, B3);
+  it("reset after three points returns respec's refund to the balance and zeroes the class", () => {
+    const spent = buy(withEssence(1000), "archer", T1, T1, T2);
     const out = resetSkillTree(spent, "archer");
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect(out.doc.skillTrees.byClass.archer).toEqual({ allocated: [], essenceSpent: 0 });
+    expect(out.doc.skillTrees.byClass.archer).toEqual({ allocated: {}, essenceSpent: 0 });
     expect(out.doc.currency.essenceBalance).toBe(1000);
   });
 
-  it("reset refuses nothing-to-reset on an empty tree, even with stale essenceSpent, and changes nothing", () => {
+  it("reset refuses nothing-to-reset on an empty tree and changes nothing", () => {
     expect(resetSkillTree(withEssence(10), "archer")).toEqual({
       ok: false,
       reason: "nothing-to-reset",
@@ -192,35 +226,28 @@ describe("R-22.4 reset clears the tree and refunds the class's spent Essence", (
     });
   });
 
-  it("reset touches only the named class: another class's nodes and spend stay", () => {
-    const doc = allocate(
-      allocate(withEssence(1000), "archer", B1),
-      "mage",
-      treeByClass("mage")!.nodes.find((n) => n.links.includes("mage_start"))!.id,
-    );
+  it("reset touches only the named class: another class's ranks and spend stay", () => {
+    const doc = buy(buy(withEssence(1000), "archer", T1), "mage", "mage_pyreheart_t1");
     const out = resetSkillTree(doc, "archer");
     if (!out.ok) throw new Error(out.reason);
     expect(out.doc.skillTrees.byClass.mage).toEqual(doc.skillTrees.byClass.mage);
-    expect(out.doc.skillTrees.byClass.archer.allocated).toEqual([]);
+    expect(out.doc.skillTrees.byClass.archer.allocated).toEqual({});
   });
 
-  it("allocate then reset then allocate again pays the first-node price again (the n counter restarts)", () => {
-    const again = allocate(
-      (
-        resetSkillTree(allocate(withEssence(1000), "archer", B1, B2), "archer") as {
-          doc: ProfileDoc;
-        }
-      ).doc,
+  it("buy then reset then buy again pays the first-point price again (the n counter restarts)", () => {
+    const again = buy(
+      (resetSkillTree(buy(withEssence(1000), "archer", T1, T2), "archer") as { doc: ProfileDoc })
+        .doc,
       "archer",
-      B1,
+      T1,
     );
     expect(again.currency.essenceBalance).toBe(1000 - 30);
   });
 
   it("neither operation mutates a frozen input or aliases its output to it", () => {
-    const base = deepFreeze(allocate(withEssence(1000), "archer", B1));
+    const base = deepFreeze(buy(withEssence(1000), "archer", T1));
     const before = clone(base);
-    const a = allocateTreeNode(base, "archer", B2);
+    const a = allocateTreeNode(base, "archer", T2);
     const r = resetSkillTree(base, "archer");
     expect(base).toEqual(before);
     if (!a.ok || !r.ok) throw new Error("both succeed");

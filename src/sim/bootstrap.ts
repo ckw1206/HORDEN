@@ -60,6 +60,7 @@ import {
 } from "./progression/derived-stats";
 import type { WeaponType } from "@/content/classes";
 import type { BuildEntry } from "@/content/gear";
+import type { BuildTuning } from "@/content/skill-trees";
 import { resolveChallenge } from "@/content/challenges";
 // The run-start loadout publication and its load-time catalogue predicate
 // (`R-5.2`).
@@ -181,6 +182,17 @@ export interface RunConfig {
    * the hash it had before the tree existed. Hashed when non-empty (`R-22.8`).
    */
   readonly heartwoods?: readonly string[];
+  /**
+   * `R-22.16`, `R-22.19` — the tunings the class's held skills make to its abilities, ascending
+   * by ability id then field. Absent or empty means none, and such a run keeps its hash. Hashed
+   * when non-empty (`R-22.19`).
+   */
+  readonly buildTunings?: readonly BuildTuning[];
+  /**
+   * `R-22.17`, `R-22.19` — the signature upgrade ids the run's first XP level-up offer places
+   * first, in order. Absent or empty means none. Hashed when non-empty.
+   */
+  readonly guaranteedOffers?: readonly string[];
   /**
    * `R-23.3`, `R-23.15` — the equipped weapon's type; absent means the class default. Always
    * hashed, as one byte after the difficulty setting (`R-16.5`).
@@ -712,6 +724,12 @@ export function bootstrapSim(deps: SimDeps): World {
   }
   if (config.heartwoods !== undefined && world.playerClass !== null) {
     world.progression.heartwoods = config.heartwoods;
+  }
+  if (config.buildTunings !== undefined && world.playerClass !== null) {
+    world.progression.tunings = config.buildTunings;
+  }
+  if (config.guaranteedOffers !== undefined && world.playerClass !== null) {
+    world.progression.guaranteedOffers = config.guaranteedOffers;
   }
   // The build's max-health lines (`R-22.8`) raise the spawn health like any in-run entry (`R-7.1`).
   allocatePlayerEntity(

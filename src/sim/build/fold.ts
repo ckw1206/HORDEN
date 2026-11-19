@@ -26,7 +26,16 @@ import {
   type GearLevelled,
 } from "@/content/gear";
 import { UPGRADE_STAT_KEYS, type ClassId } from "@/content/keys";
-import { isKind, treeByClass, type TreeEntry } from "@/content/skill-trees";
+import {
+  directionPoints,
+  isKind,
+  rankOf,
+  treeByClass,
+  TREE_GUARANTEE_MAX,
+  type BuildTuning,
+  type TreeAllocation,
+  type TreeEntry,
+} from "@/content/skill-trees";
 import type { Element } from "@/core/content-enums";
 import { heartwoodById } from "@/sim/heartwoods";
 
@@ -76,8 +85,12 @@ export interface GearFold {
 
 /** What a launch folds from the equipped gear and the allocated tree nodes. */
 export interface BuildFold extends GearFold {
-  /** `R-22.8` — `RunConfig.heartwoods`: the allocated heartwood ids, ascending. */
+  /** `R-22.8` — `RunConfig.heartwoods`: the held keystones' heartwood ids, ascending. */
   readonly heartwoods: readonly string[];
+  /** `R-22.19` — `RunConfig.buildTunings`: ascending ability id, then field. */
+  readonly tunings: readonly BuildTuning[];
+  /** `R-22.17`, `R-22.19` — `RunConfig.guaranteedOffers`: signature upgrade ids in order. */
+  readonly guaranteedOffers: readonly string[];
 }
 
 function treeLine(entry: TreeEntry): BuildEntry {
@@ -87,54 +100,102 @@ function treeLine(entry: TreeEntry): BuildEntry {
     : { stat: entry.stat, mode, value: entry.value, element: entry.element };
 }
 
+/** Code-unit order, the sim's string order (`AGENTS.md` §4). */
+function byCodeUnit(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /**
- * `R-22.8` — the stat lines and heartwood ids of the nodes `classId` has allocated. A node id
- * that names no node of the class's tree, the start node and a repeated id are ignored, so the
- * sim never sees a node the tree does not hold. A heartwood's stat entries join the node lines
- * (inside the clamp); its id is listed in ascending order.
+ * `R-22.19` — the stat lines, heartwood ids, tunings and guaranteed offers of the ranks
+ * `classId` has allocated. A node id that names no node of the class's tree, the start node
+ * and a rank below 1 are ignored, and a rank above the node's maximum is clamped, so the sim
+ * never sees a node or rank the tree does not hold. A passive's entry joins the lines once per
+ * rank, a bundle once, a keystone's heartwood entries once (inside the clamp).
  */
 export function foldTreeNodes(
   classId: ClassId,
-  allocated: readonly string[],
+  allocation: TreeAllocation,
   lines: BuildEntry[],
-): string[] {
-  const tree = treeByClass(classId);
+): { heartwoods: string[]; tunings: BuildTuning[]; guaranteedOffers: string[] } {
   const heartwoods: string[] = [];
-  if (tree === undefined) return heartwoods;
-  const seen: string[] = [];
-  for (const id of allocated) {
-    if (seen.includes(id)) continue;
-    const node = tree.nodes.find((n) => n.id === id);
-    if (node === undefined || isKind(node, "start")) continue;
-    seen.push(id);
-    for (const entry of node.entries ?? []) lines.push(treeLine(entry));
+  const sums = new Map<string, BuildTuning>();
+  const out = { heartwoods, tunings: [] as BuildTuning[], guaranteedOffers: [] as string[] };
+  const tree = treeByClass(classId);
+  if (tree === undefined) return out;
+  const invested: { direction: number; points: number; upgradeId: string }[] = [];
+  for (const node of tree.nodes) {
+    if (isKind(node, "start")) continue;
+    const held = rankOf(allocation, node.id);
+    const rank = Math.min(Math.max(Math.floor(held), 0), node.maxRank);
+    if (rank < 1) continue;
+    for (const entry of node.entries ?? []) {
+      const times = isKind(node, "passive") ? rank : 1;
+      for (let i = 0; i < times; i += 1) lines.push(treeLine(entry));
+    }
+    for (const tuning of node.tunings ?? []) {
+      for (const abilityId of tuning.abilityIds) {
+        const key = `${abilityId}\u0000${tuning.field}`;
+        const prev = sums.get(key);
+        // R-16.6: no `**`; a rank multiplies the factor in again, one step at a time.
+        let value = tuning.field === "cooldownMult" ? 1 : tuning.value * rank;
+        if (tuning.field === "cooldownMult")
+          for (let r = 0; r < rank; r += 1) value *= tuning.value;
+        const folded =
+          prev === undefined
+            ? value
+            : tuning.field === "cooldownMult"
+              ? prev.value * value
+              : prev.value + value;
+        sums.set(key, { abilityId, field: tuning.field, value: folded });
+      }
+    }
+    if (node.signatureUpgradeId !== undefined && node.direction !== undefined) {
+      invested.push({
+        direction: tree.directions.indexOf(node.direction),
+        points: directionPoints(tree, allocation, node.direction),
+        upgradeId: node.signatureUpgradeId,
+      });
+    }
     if (node.heartwoodId === undefined) continue;
     const effect = heartwoodById(node.heartwoodId);
     if (effect === undefined) continue;
     for (const entry of effect.entries) lines.push(treeLine(entry));
     heartwoods.push(effect.id);
   }
-  return heartwoods.sort();
+  heartwoods.sort(byCodeUnit);
+  out.tunings = [...sums.values()].sort(
+    (a, b) => byCodeUnit(a.abilityId, b.abilityId) || byCodeUnit(a.field, b.field),
+  );
+  invested.sort((a, b) => b.points - a.points || a.direction - b.direction);
+  out.guaranteedOffers = invested.slice(0, TREE_GUARANTEE_MAX).map((i) => i.upgradeId);
+  return out;
 }
 
 /**
- * `R-22.8`, `R-23.15` — the whole permanent build: equipped gear and allocated tree nodes
- * folded into one clamped entry list, plus the weapon type and the heartwood ids.
+ * `R-22.8`, `R-23.15` — the whole permanent build: equipped gear and allocated tree ranks
+ * folded into one clamped entry list, plus the weapon type, the heartwood ids, the tunings and
+ * the guaranteed offers.
  */
 export function foldBuild(
   classId: ClassId,
   items: readonly GearLevelled[],
-  allocated: readonly string[],
+  allocation: TreeAllocation,
 ): BuildFold {
   const lines: BuildEntry[] = [];
   const gear = gearLines(classId, items, lines);
-  const heartwoods = foldTreeNodes(classId, allocated, lines);
-  return { buildEntries: foldBuildEntries(lines), weaponType: gear, heartwoods };
+  const tree = foldTreeNodes(classId, allocation, lines);
+  return {
+    buildEntries: foldBuildEntries(lines),
+    weaponType: gear,
+    heartwoods: tree.heartwoods,
+    tunings: tree.tunings,
+    guaranteedOffers: tree.guaranteedOffers,
+  };
 }
 
 /** `R-23.15` — fold the gear alone (no tree). */
 export function foldEquippedGear(classId: ClassId, items: readonly GearLevelled[]): GearFold {
-  const { buildEntries, weaponType } = foldBuild(classId, items, []);
+  const { buildEntries, weaponType } = foldBuild(classId, items, {});
   return { buildEntries, weaponType };
 }
 

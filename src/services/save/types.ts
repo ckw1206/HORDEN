@@ -269,9 +269,9 @@ export interface InventoryDoc {
   quarantined: ItemRecord[];
 }
 
-/** D10 (`12-save.md` §16.1): one entry per class; `allocated` sorted ascending, the start node implicit. */
+/** D10 (`12-save.md` §16.1): one entry per class; `allocated` maps node id to rank (keys sorted ascending), the start node implicit. */
 export interface SkillTreesDoc {
-  byClass: Record<ClassId, { allocated: string[]; essenceSpent: number }>;
+  byClass: Record<ClassId, { allocated: Record<string, number>; essenceSpent: number }>;
 }
 
 export interface ProfileDoc {
