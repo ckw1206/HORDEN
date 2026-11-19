@@ -1223,7 +1223,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(seeded.starterId, "F1_FRESH_STARTER_ID is the product's STARTER_CREATURE_ID").toBe(
         F1_FRESH_STARTER_ID,
       );
-      expect(seeded.saveVersion, "the fixture is stamped at the build's SAVE_VERSION").toBe("1.4");
+      expect(seeded.saveVersion, "the fixture is stamped at the build's SAVE_VERSION").toBe("1.5");
       expect(seeded.contentVersion, "the record carries the running registry fingerprint").toBe(
         "m3-1",
       );

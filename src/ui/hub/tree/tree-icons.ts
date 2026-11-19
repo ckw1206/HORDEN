@@ -645,7 +645,7 @@ const EMBLEM_SHAPES: Readonly<Record<string, readonly Op[]>> = {
     { sub: "line", a: [7, 9.5], b: [7, 5.2], w: 1 },
     { sub: "line", a: [7, 9.5], b: [11, 9.5], w: 1 },
   ],
-  windwalker: [
+  thistledrift: [
     { add: "line", a: [1, 4], b: [9, 4], w: 1.6 },
     { add: "line", a: [3, 8], b: [13, 8], w: 1.6 },
     { add: "line", a: [1, 12], b: [8, 12], w: 1.6 },

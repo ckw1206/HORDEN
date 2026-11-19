@@ -80,7 +80,7 @@ Branch A is **Elements · 元素** (A1–A3, offence); branch B is **Barrage · 
 | B1 | passive | Hardy | 強韌 | +6% Max HP % per rank | 2 | SIG |
 | B2 | skill | Second Wind | 再起之息 | bundle (12 BP): Max HP % 6 BP (+9%), HP Regen 6 BP (+0.6 HP/s) | 1 | B1 |
 | B3 | passive | Mist Cloak | 霧披 | +1.2% Damage Reduction per rank | 2 | B2 |
-| K | keystone | Thistledrift | 飄絮 | NEW heartwood `windwalker`: move speed +20%, dash recharge +25%, max HP −15% | 1 | A3 or B3 (either); needs 8 points in this direction |
+| K | keystone | Thistledrift | 飄絮 | NEW heartwood `thistledrift`: move speed +20%, dash recharge +25%, max HP −15% | 1 | A3 or B3 (either); needs 8 points in this direction |
 
 Branch A is **Skirmish · 游擊** (A1–A3, offence); branch B is **Evasion · 閃避** (B1–B3, utility). Both leave the signature skill SIG and rejoin at the keystone K.
 

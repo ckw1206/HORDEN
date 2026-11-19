@@ -1970,3 +1970,13 @@
 - **Tests:** `tests/unit/render/effects/material-finite.test.ts` (fails with the old shader: it names every unclamped base); the bright-pass case in `tests/unit/render/scene/post.test.ts` (fails without the backstop); `tests/browser/black-flicker.spec.ts` (`@black-flicker`, 320 frames, post on and off) is GPU-only evidence, not a guard: it runs only with `GPU_EVIDENCE=1`, since SwiftShader passes it with or without the fix.
 - **Not checked:** Windows (D3D) and Linux GPUs, and Safari. The shadow re-weighting `pow()` outside the effect shader takes a base that cannot be negative and was left alone. The `atan` and face-normal guards were not observed failing; they close inputs GLSL leaves undefined. The exponent-bit backstop was checked by the headless text test only, not re-measured on the GPU.
 - **Date:** 2026-11-19. Owner to confirm.
+
+## D-549 — The archer keystone's id `windwalker` becomes `thistledrift`, with a 1.4 → 1.5 save step
+
+- **Source:** the skill-tree review's Low finding, "the archer keystone's internal id is still `windwalker`; only its shown name changed", and the owner's ruling to do the real fix with a save migration.
+- **Reason:** original intellectual property only (`AGENTS.md` §5). "Windwalker" is the name of a class specialisation in another game; D-545 renamed the shown name to Thistledrift but left the id, which is the keystone's node id (D10 `allocated` key, `12-save.md` §16.1) and its heartwood id (R-22.7, R-22.18). The id is renamed everywhere it is an id: the tree record, `HEARTWOOD_IDS`, the sim heartwood registry (`sim/heartwoods/thistledrift.ts`), the tree icon table, the R-22.18 table and the tests.
+- **Save:** a 1.4 profile that bought the keystone stores `"windwalker": 1`; under the new content §16.3's validator would read it as an unknown node and reset the whole archer tree. `SAVE_VERSION` goes to `1.5` with a profile step that renames the key, keeping its rank and the sorted key order, and identity steps for settings and character records (D-475); neither of those kinds stores a node or heartwood id. Both ids are frozen inside the step, so a later content change does not change how a 1.4 save migrates (`12-save.md` §16.2).
+- **Determinism:** the run hash folds heartwoods by their index in `HEARTWOOD_IDS` (`heartwoodProjection`), and the keystone keeps its position, so the replays are unchanged.
+- **Other ids:** every id in `src/content/skill-trees/*` was reviewed for names taken from other games; none other was renamed. Names whose status is unsure are listed for the owner rather than renamed.
+- **Tests:** `tests/save/schema/migration-step-1_4_to_1_5.test.ts` (fails with the rename dropped from the step), the chain and gate suites at 1.5.
+- **Date:** 2026-11-20. Owner to confirm.

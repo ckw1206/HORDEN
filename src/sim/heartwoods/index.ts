@@ -12,8 +12,8 @@ import { lingeringHex } from "./lingering_hex";
 import { overcharge } from "./overcharge";
 import { sapfury } from "./sapfury";
 import { splinterfletch } from "./splinterfletch";
+import { thistledrift } from "./thistledrift";
 import type { HeartwoodEffect } from "./types";
-import { windwalker } from "./windwalker";
 
 export type { HeartwoodEffect } from "./types";
 export { HEARTWOOD_HEX_DURATION_MULT } from "./constants";
@@ -26,7 +26,7 @@ export const HEARTWOOD_EFFECTS: readonly HeartwoodEffect[] = [
   lingeringHex,
   sapfury,
   bulwarkStance,
-  windwalker,
+  thistledrift,
   aegisMind,
   faultbreaker,
 ];

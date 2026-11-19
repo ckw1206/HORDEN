@@ -50,7 +50,7 @@ export const HEARTWOOD_IDS: readonly string[] = [
   "lingering_hex",
   "sapfury",
   "bulwark_stance",
-  "windwalker",
+  "thistledrift",
   "aegis_mind",
   "faultbreaker",
 ];

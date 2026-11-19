@@ -82,7 +82,7 @@ export const archerTree = buildTree({
         bundle("Second Wind", "再起之息", stat("maxHealthPct"), stat("healthRegenPerSecond")),
         passive("Mist Cloak", "霧披", "damageReduction"),
       ],
-      keystone: { id: "windwalker", name: "Thistledrift", zh: "飄絮" },
+      keystone: { id: "thistledrift", name: "Thistledrift", zh: "飄絮" },
     },
   ],
   crossings: [

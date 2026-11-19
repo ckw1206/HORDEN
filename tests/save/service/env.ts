@@ -20,6 +20,7 @@ import v11Fixture from "@/services/save/__fixtures__/profile_v1_1.json";
 import v12Fixture from "@/services/save/__fixtures__/profile_v1_2.json";
 import v13Fixture from "@/services/save/__fixtures__/profile_v1_3.json";
 import v14Fixture from "@/services/save/__fixtures__/profile_v1_4.json";
+import v15Fixture from "@/services/save/__fixtures__/profile_v1_5.json";
 
 export { freshIndexedDb } from "../storage/db-env";
 export { clone, deepFreeze, makeProfile, makeResult } from "../meta/fixtures";
@@ -33,16 +34,19 @@ export const V12_ENVELOPE = v12Fixture as unknown as Record<string, unknown>;
 /** The golden current-version (1.3) envelope, parsed (its digest is `aaeeb2d3a860244a`, pinned by the schema suite). */
 export const V13_ENVELOPE = v13Fixture as unknown as Record<string, unknown>;
 
-/** The current build's profile payload (`1.4`). */
+/** The 1.4 profile payload: the chain's input for the 1.4 → 1.5 step. */
 export const V14_PAYLOAD = (v14Fixture as unknown as { payload: ProfileDoc }).payload;
 
-/** The current build's profile fixture (`1.4`). */
+/** The 1.4 profile fixture: the chain's input for the 1.4 → 1.5 step. */
 export const V14_ENVELOPE = v14Fixture as unknown as Record<string, unknown>;
+
+/** The current build's profile fixture (`1.5`); its payload equals the 1.4 one, which holds no renamed node id. */
+export const V15_ENVELOPE = v15Fixture as unknown as Record<string, unknown>;
 export const V13_PAYLOAD = V13_ENVELOPE["payload"] as ProfileDoc;
 
 /** The golden current-version envelope EXACTLY as the fixture holds it (byte-stable text for byte-identity asserts). */
 export function goldenText(): string {
-  return JSON.stringify(V14_ENVELOPE);
+  return JSON.stringify(V15_ENVELOPE);
 }
 
 export interface PlantOptions {

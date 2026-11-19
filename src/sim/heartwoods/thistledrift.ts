@@ -1,8 +1,8 @@
 import type { HeartwoodEffect } from "./types";
 
-/** `R-22.18` — windwalker. */
-export const windwalker: HeartwoodEffect = {
-  id: "windwalker",
+/** `R-22.18` — thistledrift. */
+export const thistledrift: HeartwoodEffect = {
+  id: "thistledrift",
   classId: "archer",
   entries: [
     { stat: "moveSpeedPct", value: 0.2 },

@@ -312,7 +312,7 @@ describe("R-22.8, R-16.5 the heartwood hash fold", () => {
     expect(heartwoodProjection(["hair_trigger"])).toEqual([0]);
     expect(heartwoodProjection(["splinterfletch"])).toEqual([1]);
     expect(heartwoodProjection(["bulwark_stance", "sapfury"])).toEqual([5, 4]);
-    expect(heartwoodProjection(["windwalker", "aegis_mind", "faultbreaker"])).toEqual([6, 7, 8]);
+    expect(heartwoodProjection(["thistledrift", "aegis_mind", "faultbreaker"])).toEqual([6, 7, 8]);
   });
 
   it("R-22.8: the heartwoods are folded only when non-empty", () => {

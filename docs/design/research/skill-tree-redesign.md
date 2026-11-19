@@ -111,7 +111,7 @@ Branch A is **Elements · 元素** (A1–A3, offence); branch B is **Barrage · 
 | B1 | passive | Hardy | 強韌 | +6% Max HP % per rank | 2 | SIG |
 | B2 | skill | Second Wind | 再起之息 | bundle (12 BP): Max HP % 6 BP (+9%), HP Regen 6 BP (+0.6 HP/s) | 1 | B1 |
 | B3 | passive | Mist Cloak | 霧披 | +1.2% Damage Reduction per rank | 2 | B2 |
-| K | keystone | Thistledrift | 飄絮 | NEW heartwood `windwalker`: move speed +20%, dash recharge +25%, max HP −15% | 1 | A3 or B3 (either); needs 8 points in this direction |
+| K | keystone | Thistledrift | 飄絮 | NEW heartwood `thistledrift`: move speed +20%, dash recharge +25%, max HP −15% | 1 | A3 or B3 (either); needs 8 points in this direction |
 
 Branch A is **Skirmish · 游擊** (A1–A3, offence); branch B is **Evasion · 閃避** (B1–B3, utility). Both leave the signature skill SIG and rejoin at the keystone K.
 
@@ -338,7 +338,7 @@ Appended IDs only; retired IDs get a tombstone pointing at the replacement; noth
 | R-22.6 budgets; `TREE_BUD_BP` 4, `TREE_BLOOM_BP` 12 | replaced (R-22.14) | `TREE_PASSIVE_RANK_BP` 4 per rank; bundle skills and crossings 12 BP; tuning skills no BP | one point is one old bud |
 | tuning table (new R-22.15) | new | field list and values as in the node tables, anchored on `04` §15.3; `cooldownMult` 0.90 per rank, ultimate only, floor `SKILL_CDR_FLOOR` still applies | one skill node is one ability-track step |
 | R-22.16 signature guarantee (new) | new | `TREE_GUARANTEE_MAX` 2; rule text in §2; amendment note on R-9.9 | owner decision 2 |
-| R-22.7 heartwoods | extended | 9 keystones: the 6 existing keep id and effect; 3 new, stat-only: `windwalker`, `aegis_mind`, `faultbreaker` | existing six map onto directions unchanged |
+| R-22.7 heartwoods | extended | 9 keystones: the 6 existing keep id and effect; 3 new, stat-only: `thistledrift`, `aegis_mind`, `faultbreaker` | existing six map onto directions unchanged |
 | R-22.8 fold | extended | adds frozen `RunConfig.buildTunings` and `RunConfig.guaranteedOffers`, hashed only when non-empty | empty trees keep their hash |
 | R-22.9 constants | updated | the new constants; old counts become tombstones | |
 

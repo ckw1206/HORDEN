@@ -111,9 +111,9 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     freshIndexedDb();
   });
 
-  it("the profile chain plans four steps 1.0→1.4, three steps 1.1→1.4, ZERO steps for current, and refuses newer (one direction only)", () => {
-    expect(SAVE_VERSION).toBe("1.4");
-    expect(PROFILE_CHAIN.length).toBe(4); // 12 §16.2: 1.0 → 1.1, 1.1 → 1.2, 1.2 → 1.3 and 1.3 → 1.4
+  it("the profile chain plans five steps 1.0→1.5, four steps 1.1→1.5, ZERO steps for current, and refuses newer (one direction only)", () => {
+    expect(SAVE_VERSION).toBe("1.5");
+    expect(PROFILE_CHAIN.length).toBe(5); // 12 §16.2: 1.0 → 1.1, 1.1 → 1.2, 1.2 → 1.3, 1.3 → 1.4 and 1.4 → 1.5
     const forward = planSteps("1.0", SAVE_VERSION, PROFILE_CHAIN);
     expect(forward.ok).toBe(true);
     if (forward.ok) {
@@ -122,10 +122,11 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
         "1.1>1.2",
         "1.2>1.3",
         "1.3>1.4",
+        "1.4>1.5",
       ]);
     }
     const oneStep = planSteps("1.1", SAVE_VERSION, PROFILE_CHAIN);
-    expect(oneStep.ok && oneStep.steps.length).toBe(3);
+    expect(oneStep.ok && oneStep.steps.length).toBe(4);
     const current = planSteps(SAVE_VERSION, SAVE_VERSION, PROFILE_CHAIN);
     expect(current.ok).toBe(true);
     if (current.ok) expect(current.steps).toHaveLength(0); // §6.3.5 zero steps
@@ -137,7 +138,7 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     if (!gap.ok) expect(gap.reason).toBe("chain-gap");
   });
 
-  it("v1.0 fixture planted RAW → service.load migrates it forward; result.doc IS the golden v1.4 (digest pair)", async () => {
+  it("v1.0 fixture planted RAW → service.load migrates it forward; result.doc IS the golden 1.4 payload, unchanged at 1.5 (digest pair)", async () => {
     // The committed v1.0 shape, verbatim — spec-derived from §6.5, planted with
     // NO normalization so the step receives exactly what the file holds.
     const v10Text = JSON.stringify(V10_ENVELOPE);

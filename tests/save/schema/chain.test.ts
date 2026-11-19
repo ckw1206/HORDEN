@@ -41,7 +41,7 @@ import v10 from "@/services/save/__fixtures__/profile_v1_0.json";
 import v11 from "@/services/save/__fixtures__/profile_v1_1.json";
 import v12 from "@/services/save/__fixtures__/profile_v1_2.json";
 import v13 from "@/services/save/__fixtures__/profile_v1_3.json";
-import v14 from "@/services/save/__fixtures__/profile_v1_4.json";
+import v15 from "@/services/save/__fixtures__/profile_v1_5.json";
 import settings11 from "@/services/save/__fixtures__/settings_v1_1.json";
 import character11 from "@/services/save/__fixtures__/character_v1_1.json";
 
@@ -64,16 +64,17 @@ function withoutKeys(obj: Record<string, unknown>, ...keys: string[]): Record<st
  * ------------------------------------------------------------------ */
 
 describe("the chain itself", () => {
-  it('SAVE_VERSION is exactly "1.4" (12 §16.2)', () => {
-    expect(SAVE_VERSION).toBe("1.4");
+  it('SAVE_VERSION is exactly "1.5" (12 §16.2)', () => {
+    expect(SAVE_VERSION).toBe("1.5");
   });
 
-  it("PROFILE_CHAIN ships 1.0 → 1.1 → 1.2 → 1.3 → 1.4, each listed once, contiguous to SAVE_VERSION (§6.3)", () => {
+  it("PROFILE_CHAIN ships 1.0 → 1.1 → 1.2 → 1.3 → 1.4 → 1.5, each listed once, contiguous to SAVE_VERSION (§6.3)", () => {
     expect(PROFILE_CHAIN.map((entry) => `${entry.from}>${entry.to}`)).toEqual([
       "1.0>1.1",
       "1.1>1.2",
       "1.2>1.3",
       "1.3>1.4",
+      "1.4>1.5",
     ]);
     expect(PROFILE_CHAIN[PROFILE_CHAIN.length - 1]!.to).toBe(SAVE_VERSION);
     const froms = PROFILE_CHAIN.map((entry) => entry.from);
@@ -131,39 +132,47 @@ describe("the chain itself", () => {
  * ------------------------------------------------------------------ */
 
 describe("planSteps boundaries", () => {
-  it("1.0 → 1.4 over the profile chain = all four steps, in chain order", () => {
-    const plan = planSteps("1.0", "1.4", PROFILE_CHAIN);
+  it("1.0 → 1.5 over the profile chain = all five steps, in chain order", () => {
+    const plan = planSteps("1.0", "1.5", PROFILE_CHAIN);
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
-    expect(plan.steps).toHaveLength(4);
+    expect(plan.steps).toHaveLength(5);
     expect(plan.steps[0]).toBe(PROFILE_CHAIN[0]); // identity: THE step, not a copy
     expect(plan.steps[1]).toBe(PROFILE_CHAIN[1]);
     expect(plan.steps[2]).toBe(PROFILE_CHAIN[2]);
     expect(plan.steps[3]).toBe(PROFILE_CHAIN[3]);
+    expect(plan.steps[4]).toBe(PROFILE_CHAIN[4]);
   });
 
-  it("1.1 → 1.4 = exactly three steps on each of the three chains", () => {
+  it("1.1 → 1.5 = exactly four steps on each of the three chains", () => {
     for (const chain of [PROFILE_CHAIN, SETTINGS_CHAIN, CHARACTER_CHAIN]) {
-      const plan = planSteps("1.1", "1.4", chain);
+      const plan = planSteps("1.1", "1.5", chain);
+      expect(plan.ok && plan.steps.length).toBe(4);
+    }
+  });
+
+  it("1.2 → 1.5 = exactly three steps on each of the three chains", () => {
+    for (const chain of [PROFILE_CHAIN, SETTINGS_CHAIN, CHARACTER_CHAIN]) {
+      const plan = planSteps("1.2", "1.5", chain);
       expect(plan.ok && plan.steps.length).toBe(3);
     }
   });
 
-  it("1.2 → 1.4 = exactly two steps on each of the three chains", () => {
+  it("1.3 → 1.5 = exactly two steps, the 1.3 and 1.4 ones in order, on each of the three chains", () => {
     for (const chain of [PROFILE_CHAIN, SETTINGS_CHAIN, CHARACTER_CHAIN]) {
-      const plan = planSteps("1.2", "1.4", chain);
-      expect(plan.ok && plan.steps.length).toBe(2);
+      const plan = planSteps("1.3", "1.5", chain);
+      expect(plan.ok && plan.steps.map((e) => `${e.from}>${e.to}`)).toEqual(["1.3>1.4", "1.4>1.5"]);
     }
   });
 
-  it("1.3 → 1.4 = exactly one step on each of the three chains", () => {
+  it("1.4 → 1.5 = exactly the one 1.4 step on each of the three chains", () => {
     for (const chain of [PROFILE_CHAIN, SETTINGS_CHAIN, CHARACTER_CHAIN]) {
-      const plan = planSteps("1.3", "1.4", chain);
-      expect(plan.ok && plan.steps.length).toBe(1);
+      const plan = planSteps("1.4", "1.5", chain);
+      expect(plan.ok && plan.steps.map((e) => `${e.from}>${e.to}`)).toEqual(["1.4>1.5"]);
     }
   });
 
-  it("1.4 → 1.4 = ZERO steps (§6.3.5 — current records run nothing)", () => {
+  it("1.5 → 1.5 = ZERO steps (§6.3.5 — current records run nothing)", () => {
     for (const chain of [PROFILE_CHAIN, SETTINGS_CHAIN, CHARACTER_CHAIN]) {
       expect(planSteps(SAVE_VERSION, SAVE_VERSION, chain)).toEqual({ ok: true, steps: [] });
     }
@@ -180,18 +189,18 @@ describe("planSteps boundaries", () => {
     }
   });
 
-  it("1.5 → 1.4 = NO steps + the newer flag for the loader's F4 refusal (§6.4), on every chain", () => {
+  it("1.6 → 1.5 = NO steps + the newer flag for the loader's F4 refusal (§6.4), on every chain", () => {
     for (const chain of [PROFILE_CHAIN, SETTINGS_CHAIN, CHARACTER_CHAIN]) {
-      expect(planSteps("1.5", SAVE_VERSION, chain)).toEqual({
+      expect(planSteps("1.6", SAVE_VERSION, chain)).toEqual({
         ok: false,
         reason: "newer-than-build",
-        saveVersion: "1.5",
+        saveVersion: "1.6",
         buildVersion: SAVE_VERSION,
       });
     }
   });
 
-  it("2.0 → 1.4 = newer (major difference above the build counts, §7.1)", () => {
+  it("2.0 → 1.5 = newer (major difference above the build counts, §7.1)", () => {
     const plan = planSteps("2.0", SAVE_VERSION, PROFILE_CHAIN);
     expect(!plan.ok && plan.reason).toBe("newer-than-build");
   });
@@ -201,22 +210,22 @@ describe("planSteps boundaries", () => {
     expect(!plan.ok && plan.reason).toBe("newer-than-build");
   });
 
-  it("0.9 → 1.4 = chain-gap at 0.9 (no bridge → the loader's F5 material)", () => {
-    expect(planSteps("0.9", "1.4", PROFILE_CHAIN)).toEqual({
+  it("0.9 → 1.5 = chain-gap at 0.9 (no bridge → the loader's F5 material)", () => {
+    expect(planSteps("0.9", "1.5", PROFILE_CHAIN)).toEqual({
       ok: false,
       reason: "chain-gap",
       from: "0.9",
-      buildVersion: "1.4",
+      buildVersion: "1.5",
     });
   });
 
-  it("1.0 → 9.9 = chain-gap at 1.4 (the walk stops at the first unbridgeable version, it never overshoots)", () => {
+  it("1.0 → 9.9 = chain-gap at 1.5 (the walk stops at the first unbridgeable version, it never overshoots)", () => {
     const plan = planSteps("1.0", "9.9", PROFILE_CHAIN);
-    expect(!plan.ok && plan.reason === "chain-gap" && plan.from === "1.4").toBe(true);
+    expect(!plan.ok && plan.reason === "chain-gap" && plan.from === "1.5").toBe(true);
   });
 
   it("a malformed saveVersion is an invalid-version guard (envelope parse already F2'd it)", () => {
-    expect(planSteps("v1", "1.4", PROFILE_CHAIN)).toEqual({
+    expect(planSteps("v1", "1.5", PROFILE_CHAIN)).toEqual({
       ok: false,
       reason: "invalid-version",
       value: "v1",
@@ -246,9 +255,9 @@ describe("chain: v1_0 fixture → v1_3 golden (§13.2)", () => {
     return { run, validation };
   }
 
-  it("runs ALL FOUR steps and lands on saveVersion 1.4 (15 §5 gate: 'a v1 fixture migrates forward')", () => {
+  it("runs ALL FIVE steps and lands on saveVersion 1.5 (15 §5 gate: 'a v1 fixture migrates forward')", () => {
     const { run } = pipeline();
-    expect(run.stepsRun).toBe(4);
+    expect(run.stepsRun).toBe(5);
     expect(run.envelope.saveVersion).toBe(SAVE_VERSION);
   });
 
@@ -278,7 +287,7 @@ describe("chain: v1_0 fixture → v1_3 golden (§13.2)", () => {
 
   it("equals the golden v1_3 document: envelope-minus-integrity deep-equal, payload deep-equal (§13.2 'equals a golden current-version document')", () => {
     const { run, validation } = pipeline();
-    const golden = clone(v14) as unknown as SaveEnvelope<unknown>;
+    const golden = clone(v15) as unknown as SaveEnvelope<unknown>;
     expect(
       withoutKeys(run.envelope as unknown as Record<string, unknown>, "integrity", "payload"),
     ).toEqual(withoutKeys(golden as unknown as Record<string, unknown>, "integrity", "payload")); // envelope, integrity and payload aside
@@ -287,12 +296,12 @@ describe("chain: v1_0 fixture → v1_3 golden (§13.2)", () => {
 
   it("integrity RECOMPUTES to the golden's value — the write-back simulation (§8.3 over exactly the payload that would be written)", () => {
     // The write-back (§7.1 step 7, earned because a migration ran) persists
-    // the repaired payload; the four-step transaction recomputes integrity
+    // the repaired payload; the five-step transaction recomputes integrity
     // over THOSE bytes. `profile_v1_3.json` is that record: write-back-current,
     // FRESH digest — so recomputing over the pipeline output must equal the
     // fixture's literal hex.
     const { validation } = pipeline();
-    const golden = clone(v14) as unknown as SaveEnvelope<unknown>;
+    const golden = clone(v15) as unknown as SaveEnvelope<unknown>;
     expect(recomputeHex(validation.value)).toBe(golden.integrity.value);
     // And the step's own stale integrity is NOT the golden's — the write-back
     // genuinely recomputes (control against the fixture carrying the stale hex).
@@ -301,7 +310,7 @@ describe("chain: v1_0 fixture → v1_3 golden (§13.2)", () => {
   });
 });
 
-describe("chain: v1_1 and v1_2 fixtures → 1.4 on each record kind (12 §16.2)", () => {
+describe("chain: v1_1 and v1_2 fixtures → 1.5 on each record kind (12 §16.2)", () => {
   function walk(fixture: unknown, chain: typeof PROFILE_CHAIN) {
     const parsed = parseEnvelope<unknown>(clone(fixture));
     if (!parsed.ok) throw new Error(`fixture must parse: ${JSON.stringify(parsed.failures)}`);
@@ -311,22 +320,22 @@ describe("chain: v1_1 and v1_2 fixtures → 1.4 on each record kind (12 §16.2)"
     return { run, envelope };
   }
 
-  it("profile 1.1 → the golden 1.4: three steps, payload deep-equal, validates clean (gold 0, empty inventory, empty trees)", () => {
+  it("profile 1.1 → the golden 1.5: four steps, payload deep-equal, validates clean (gold 0, empty inventory, empty trees)", () => {
     const { run } = walk(v11, PROFILE_CHAIN);
-    expect(run.stepsRun).toBe(3);
-    const golden = clone(v14) as unknown as SaveEnvelope<unknown>;
+    expect(run.stepsRun).toBe(4);
+    const golden = clone(v15) as unknown as SaveEnvelope<unknown>;
     expect(run.envelope.payload).toEqual(golden.payload);
     expect(run.envelope.domainSchemas).toEqual(golden.domainSchemas);
-    expect(run.envelope.saveVersion).toBe("1.4");
+    expect(run.envelope.saveVersion).toBe("1.5");
     const validation = validateProfileDoc(run.envelope.payload);
     expect(validation.status).toBe("ok");
     expect(recomputeHex(run.envelope.payload)).toBe(golden.integrity.value);
   });
 
-  it("profile 1.2 → the golden 1.4: two steps add skillTrees and domainSchemas.skillTrees, every 1.2 field equal", () => {
+  it("profile 1.2 → the golden 1.5: three steps add skillTrees and domainSchemas.skillTrees, every 1.2 field equal", () => {
     const { run, envelope } = walk(v12, PROFILE_CHAIN);
-    expect(run.stepsRun).toBe(2);
-    const golden = clone(v14) as unknown as SaveEnvelope<unknown>;
+    expect(run.stepsRun).toBe(3);
+    const golden = clone(v15) as unknown as SaveEnvelope<unknown>;
     expect(run.envelope.payload).toEqual(golden.payload);
     expect(run.envelope.domainSchemas).toEqual(golden.domainSchemas);
     expect(withoutKeys(run.envelope.payload as Record<string, unknown>, "skillTrees")).toEqual(
@@ -340,20 +349,20 @@ describe("chain: v1_1 and v1_2 fixtures → 1.4 on each record kind (12 §16.2)"
     ["settings", settings11, SETTINGS_CHAIN],
     ["character", character11, CHARACTER_CHAIN],
   ] as const) {
-    it(`${kind} 1.1 → 1.4: three steps; only saveVersion moves; every other envelope field and every payload field is equal`, () => {
+    it(`${kind} 1.1 → 1.5: four steps; only saveVersion moves; every other envelope field and every payload field is equal`, () => {
       const { run, envelope } = walk(fixture, chain);
-      expect(run.stepsRun).toBe(3);
-      expect(run.envelope.saveVersion).toBe("1.4");
+      expect(run.stepsRun).toBe(4);
+      expect(run.envelope.saveVersion).toBe("1.5");
       expect(
         withoutKeys(run.envelope as unknown as Record<string, unknown>, "saveVersion"),
       ).toEqual(withoutKeys(envelope as unknown as Record<string, unknown>, "saveVersion"));
     });
 
-    it(`${kind} 1.2 → 1.4: two step; only saveVersion moves`, () => {
+    it(`${kind} 1.2 → 1.5: three steps; only saveVersion moves`, () => {
       const at12 = { ...clone(fixture), saveVersion: "1.2" };
       const { run, envelope } = walk(at12, chain);
-      expect(run.stepsRun).toBe(2);
-      expect(run.envelope.saveVersion).toBe("1.4");
+      expect(run.stepsRun).toBe(3);
+      expect(run.envelope.saveVersion).toBe("1.5");
       expect(
         withoutKeys(run.envelope as unknown as Record<string, unknown>, "saveVersion"),
       ).toEqual(withoutKeys(envelope as unknown as Record<string, unknown>, "saveVersion"));
@@ -362,12 +371,12 @@ describe("chain: v1_1 and v1_2 fixtures → 1.4 on each record kind (12 §16.2)"
 });
 
 /* ------------------------------------------------------------------ *
- * 4. A current (1.4) record runs ZERO steps and needs no write-back   *
+ * 4. A current (1.5) record runs ZERO steps and needs no write-back   *
  * ------------------------------------------------------------------ */
 
 describe("current-version records (§6.3.5; §6.8)", () => {
-  it("planSteps(1.4, SAVE_VERSION) = zero steps; runChain is the identity; validate = ok ⇒ §7.1 step 7 earns NO write", () => {
-    const parsed = parseEnvelope<unknown>(clone(v14));
+  it("planSteps(1.5, SAVE_VERSION) = zero steps; runChain is the identity; validate = ok ⇒ §7.1 step 7 earns NO write", () => {
+    const parsed = parseEnvelope<unknown>(clone(v15));
     if (!parsed.ok) throw new Error("the golden must parse");
     const envelope = parsed.envelope as unknown as SaveEnvelope<unknown>;
     const run = runChain(envelope, planSteps(envelope.saveVersion, SAVE_VERSION, PROFILE_CHAIN));
@@ -383,7 +392,7 @@ describe("current-version records (§6.3.5; §6.8)", () => {
     // record": persisting a doc that validates-clean is what stops the load-
     // repair-write loop from firing on every boot (§6.8 'merely launching
     // … does not rewrite a player's profile').
-    expect(validateProfileDoc(clone(v14).payload).status).toBe("ok");
+    expect(validateProfileDoc(clone(v15).payload).status).toBe("ok");
   });
 });
 
@@ -417,7 +426,7 @@ describe("fixture self-consistency (recomputed digest == literal hex)", () => {
   });
 
   it("profile_v1_2.json, profile_v1_3.json, settings_v1_1.json and character_v1_1.json: recomputed digest equals the stored value", () => {
-    for (const fixture of [clone(v12), clone(v14), clone(settings11), clone(character11)]) {
+    for (const fixture of [clone(v12), clone(v15), clone(settings11), clone(character11)]) {
       expect(recomputeHex(fixture.payload)).toBe(fixture.integrity.value);
     }
     const mutated = clone(v12);

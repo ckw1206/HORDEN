@@ -54,7 +54,7 @@ describe("heartwood registry", () => {
       { stat: "moveSpeedPct", value: -0.1 },
     ]);
     // R-22.18: the three keystones added by the redesign carry stat entries only.
-    expect(get("windwalker").entries).toEqual([
+    expect(get("thistledrift").entries).toEqual([
       { stat: "moveSpeedPct", value: 0.2 },
       { stat: "dashRechargePct", value: 0.25 },
       { stat: "maxHealthPct", value: -0.15 },
@@ -69,7 +69,7 @@ describe("heartwood registry", () => {
       { stat: "elementPct", element: "Earth", value: 0.2 },
       { stat: "basicAttackDamagePct", value: -0.2 },
     ]);
-    for (const id of ["windwalker", "aegis_mind", "faultbreaker"]) {
+    for (const id of ["thistledrift", "aegis_mind", "faultbreaker"]) {
       expect(get(id).projectileCountAdd).toBe(0);
       expect(get(id).statusDurationMult).toBe(1);
     }

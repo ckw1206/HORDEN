@@ -1660,7 +1660,7 @@ A stat key not in this table cannot appear on a node or an item.
 
 | Class | Heartwood id | Display name | Effect |
 |---|---|---|---|
-| Archer | `windwalker` | Thistledrift | `moveSpeedPct` +0.20, `dashRechargePct` +0.25, `maxHealthPct` −0.15 |
+| Archer | `thistledrift` | Thistledrift | `moveSpeedPct` +0.20, `dashRechargePct` +0.25, `maxHealthPct` −0.15 |
 | Mage | `aegis_mind` | Aegis Mind | `damageReduction` +0.12, `maxHealthPct` +0.15, `damagePct` −0.12 |
 | Warrior | `faultbreaker` | Faultbreaker | `areaDamagePct` +0.30, `elementPct` Earth +0.20, `basicAttackDamagePct` −0.20 |
 
