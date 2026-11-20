@@ -426,6 +426,7 @@ function assemble(
     eyeDistance: CAMERA_CONFIG.distanceM,
     numbersLive: 0,
     numbersDrawn: 0,
+    enemiesDrawn: 0,
   };
   // Reward, dash and run-end presentation (R-24.13, R-24.14, R-28.10, R-28.12): the limiters run on
   // the render clock below, and the dash detector keeps the last drawn player position.
@@ -1205,6 +1206,7 @@ function assemble(
       camera.rotateY(shakePose.yaw - pose.yaw);
       sky.mesh.position.set(camera.position.x, 0, camera.position.z);
 
+      stats.enemiesDrawn = 0;
       for (let i = 0; i < meshes.length; i += 1) {
         // A lane whose rigged model is drawn keeps its instanced rows at zero size: nothing of
         // them shows, and the uploaded transforms still carry each row's position (`23` §8).
@@ -1215,6 +1217,7 @@ function assemble(
           enemies.awaiting(i);
         const live = bridge.pools[i]!.live;
         if (hide) collapseRows(bridge.pools[i]!.matrices, live);
+        if (!hide && VISUALS[i]!.cls === "enemy") stats.enemiesDrawn += live;
         const mesh = meshes[i]!;
         mesh.count = live;
         mesh.visible = live > 0;
@@ -1235,6 +1238,7 @@ function assemble(
         const farMesh = farMeshes[i]!;
         if (farMesh !== null) {
           const farLive = hide ? 0 : bridge.farPools[i]!.live;
+          if (VISUALS[i]!.cls === "enemy") stats.enemiesDrawn += farLive;
           farMesh.count = farLive;
           farMesh.visible = farLive > 0;
           if (farLive > 0) {

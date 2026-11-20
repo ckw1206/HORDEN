@@ -103,6 +103,8 @@ export interface AdminTestState {
       readonly eyeDistance: number;
       readonly numbersLive: number;
       readonly numbersDrawn: number;
+      /** Demon rows the last frame drew at their own size (`23` §8, `09` §11.9). */
+      readonly enemiesDrawn: number;
       readonly bloomOn: boolean;
     };
   };
@@ -722,6 +724,7 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
             eyeDistance: handle?.renderer.stats?.eyeDistance ?? 0,
             numbersLive: handle?.renderer.stats?.numbersLive ?? 0,
             numbersDrawn: handle?.renderer.stats?.numbersDrawn ?? 0,
+            enemiesDrawn: handle?.renderer.stats?.enemiesDrawn ?? 0,
             bloomOn: handle?.renderer.post?.bloomOn ?? false,
           },
         },

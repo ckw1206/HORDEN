@@ -228,6 +228,37 @@ describe("the boss lane while its model loads — 23 §8", () => {
   });
 });
 
+describe("the renderer's count of demons drawn at their own size — 23 §8, 09 §11.9", () => {
+  const drawnDemons = (): number => {
+    const renderer = mount();
+    renderer.draw(
+      makeSnapshot(
+        [
+          { index: 7, x: 0, z: 0, meshKind: MESH_KIND.PLAYER },
+          { index: 9, x: 3, z: -2, meshKind: MESH_KIND.BOSS },
+          { index: 11, x: 1, z: 1, meshKind: MESH_KIND.UNSPECIFIED_OR_PROJECTILE },
+        ],
+        { tick: 1, alpha: 0, player: { index: 7 } },
+      ),
+      1 / 60,
+      null,
+    );
+    const count = renderer.stats!.enemiesDrawn;
+    renderer.dispose();
+    return count;
+  };
+
+  it("counts an enemy-class row drawn at its own size, and no player or projectile row", () => {
+    actors.bossAwaiting = false;
+    expect(drawnDemons()).toBe(1);
+  });
+
+  it("leaves out a lane held at zero size while its model loads", () => {
+    actors.bossAwaiting = true;
+    expect(drawnDemons()).toBe(0);
+  });
+});
+
 describe("the player model's facing cue from a cast — R-27.20", () => {
   const ENEMY = 3;
   const snap = (tick: number): ReturnType<typeof makeSnapshot> =>

@@ -139,6 +139,12 @@ export interface ImpactStats {
   /** Damage numbers live in the pool, and the ones the last frame drew (`R-24.16`: none when off). */
   numbersLive: number;
   numbersDrawn: number;
+  /**
+   * Demon rows the last frame drew at their own size: the near and far rows of every enemy-class
+   * lane that is neither held at zero size for a rigged model that draws it nor waiting for its
+   * model to load (`23` §8, `09` §11.9).
+   */
+  enemiesDrawn: number;
 }
 
 /** The output pipeline's state (`R-29.1`, `R-29.7`), for tests, the capture tools and the perf notes. */
