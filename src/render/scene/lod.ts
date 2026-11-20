@@ -60,7 +60,7 @@ export interface LodPlan {
 }
 
 let laneCache: readonly LaneTriangles[] | null = null;
-let fixedCache: FixedTriangles | null = null;
+const fixedCache = new Map<PerfTierName, FixedTriangles>();
 
 /** Triangles per instance of every lane, in lane order. */
 export function laneTriangles(): readonly LaneTriangles[] {
@@ -92,9 +92,14 @@ function maxNear(cls: string): number {
   return max;
 }
 
-/** Triangles of the static scenery and the non-enemy classes at their capacity. */
-export function fixedTriangles(): FixedTriangles {
-  if (fixedCache !== null) return fixedCache;
+/**
+ * Triangles of the static scenery and the non-enemy classes at their capacity. The imported prop
+ * sets count the decoration within `tier`'s render distance of the worst player position, because
+ * the scene culls decoration to it (`render/scene/nature-props`, `13` §7.5).
+ */
+export function fixedTriangles(tier: PerfTierName = "high"): FixedTriangles {
+  const cached = fixedCache.get(tier);
+  if (cached !== undefined) return cached;
   let props = 0;
   const configs = PROP_CONFIG.kinds as Readonly<Record<string, { count: number } | undefined>>;
   for (let i = 0; i < PROP_MODELS.length; i += 1) {
@@ -115,7 +120,10 @@ export function fixedTriangles(): FixedTriangles {
     props += count * perInstance;
   }
   // The imported sets draw instead of the code-built props; the budget holds for the larger.
-  for (const mapId of Object.keys(NATURE_PROPS)) props = Math.max(props, natureTriangles(mapId));
+  const drawDistanceM = PERF_TIERS[tier].renderDistanceM;
+  for (const mapId of Object.keys(NATURE_PROPS)) {
+    props = Math.max(props, natureTriangles(mapId, drawDistanceM));
+  }
   const groundGeometry = buildGroundGeometry();
   const ground = triangleCount(groundGeometry);
   groundGeometry.dispose();
@@ -128,7 +136,7 @@ export function fixedTriangles(): FixedTriangles {
   // lane at the full cap.
   const capacityOf = (cls: string): number =>
     VISUALS.find((visual) => visual.cls === cls)?.capacity ?? 0;
-  fixedCache = {
+  const fixed: FixedTriangles = {
     projectiles: maxNear("projectile") * capacityOf("projectile"),
     pickups: maxNear("pickup") * capacityOf("pickup"),
     loot: maxNear("loot") * capacityOf("loot"),
@@ -137,12 +145,13 @@ export function fixedTriangles(): FixedTriangles {
     ground,
     sky: skyTriangles,
   };
-  return fixedCache;
+  fixedCache.set(tier, fixed);
+  return fixed;
 }
 
 /** Sum of {@link FixedTriangles}. */
-export function fixedTotal(): number {
-  const f = fixedTriangles();
+export function fixedTotal(tier: PerfTierName = "high"): number {
+  const f = fixedTriangles(tier);
   return f.projectiles + f.pickups + f.loot + f.player + f.props + f.ground + f.sky;
 }
 
@@ -164,10 +173,10 @@ function enemyExtremes(): { near: number; far: number } {
  * rest of the `ENEMY_INSTANCE_CAPACITY` rows draw the coarse one, every row being the
  * heaviest enemy lane, plus the fixed load.
  */
-export function worstCaseTriangles(nearCap: number): number {
+export function worstCaseTriangles(nearCap: number, tier: PerfTierName = "high"): number {
   const { near, far } = enemyExtremes();
   const nearRows = Math.min(nearCap, ENEMY_INSTANCE_CAPACITY);
-  return fixedTotal() + nearRows * near + (ENEMY_INSTANCE_CAPACITY - nearRows) * far;
+  return fixedTotal(tier) + nearRows * near + (ENEMY_INSTANCE_CAPACITY - nearRows) * far;
 }
 
 /**
@@ -178,6 +187,6 @@ export function worstCaseTriangles(nearCap: number): number {
 export function lodPlan(tier: PerfTierName): LodPlan {
   const config = PERF_TIERS[tier];
   let nearCap = ENEMY_INSTANCE_CAPACITY;
-  while (nearCap > 0 && worstCaseTriangles(nearCap) > config.triangleBudget) nearCap -= 1;
+  while (nearCap > 0 && worstCaseTriangles(nearCap, tier) > config.triangleBudget) nearCap -= 1;
   return { distanceM: lodDistanceM(config.lodBias), nearCap };
 }

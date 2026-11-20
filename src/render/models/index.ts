@@ -62,6 +62,7 @@ export {
   OBSTACLE_MODELS,
   natureDrawCalls,
   naturePropsOf,
+  NATURE_DECOR_CULL_MARGIN_M,
   natureTriangles,
   obstacleModelsOf,
 } from "./nature-props";

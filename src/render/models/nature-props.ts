@@ -86,19 +86,68 @@ export function naturePropsOf(mapId: string): readonly NatureProp[] | undefined 
   return NATURE_PROPS[mapId];
 }
 
-/** Triangles a map's set draws, outline hulls included: every instance `content/maps` keeps. */
-export function natureTriangles(mapId: string): number {
+/**
+ * How far past the render distance the scene keeps drawing a decoration, and how far the player
+ * walks before the scene re-culls: every decoration within the render distance of the player is
+ * drawn, and none beyond it plus this margin (`render/scene/nature-props`).
+ */
+export const NATURE_DECOR_CULL_MARGIN_M = 4;
+
+/** Spacing of the player positions {@link natureTriangles} tries, metres. */
+const WORST_CASE_GRID_M = 2;
+
+const worstCaseCache = new Map<string, number>();
+
+/**
+ * Triangles a map's set draws, outline hulls included. Without `drawDistanceM`, every instance
+ * `content/maps` keeps. With it, the most a frame draws when decoration is culled to that distance
+ * from the player (`13` §7.5): every big prop, plus the decoration inside the distance and the cull
+ * margin of the worst player position in any region. The positions tried lie on a grid, so the disc
+ * is widened by the grid's half-diagonal and the figure is a bound for every position between.
+ */
+export function natureTriangles(mapId: string, drawDistanceM?: number): number {
   const props = NATURE_PROPS[mapId];
   if (props === undefined) return 0;
   const map = requireMap(mapId);
-  const kept = new Array<number>(props.length).fill(0);
-  for (const s of solidPropInstances(map)) kept[s.kindIndex] = kept[s.kindIndex]! + 1;
-  for (const d of decorPropInstances(map)) kept[d.kindIndex] = kept[d.kindIndex]! + 1;
-  let total = 0;
-  props.forEach((prop, i) => {
-    total += kept[i]! * prop.triangles * (prop.outline ? 2 : 1);
-  });
-  return total;
+  const weight = (i: number): number => props[i]!.triangles * (props[i]!.outline ? 2 : 1);
+  let fixed = 0;
+  for (const s of solidPropInstances(map)) fixed += weight(s.kindIndex);
+  const decor = decorPropInstances(map);
+  if (drawDistanceM === undefined || !Number.isFinite(drawDistanceM)) {
+    let all = fixed;
+    for (const d of decor) all += weight(d.kindIndex);
+    return all;
+  }
+  const key = `${mapId}:${drawDistanceM}`;
+  const hit = worstCaseCache.get(key);
+  if (hit !== undefined) return hit;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const region of map.regions.values()) {
+    minX = Math.min(minX, region.bounds.minX);
+    maxX = Math.max(maxX, region.bounds.maxX);
+    minZ = Math.min(minZ, region.bounds.minZ);
+    maxZ = Math.max(maxZ, region.bounds.maxZ);
+  }
+  const reach = drawDistanceM + NATURE_DECOR_CULL_MARGIN_M + WORST_CASE_GRID_M * Math.SQRT1_2;
+  const reach2 = reach * reach;
+  const weights = decor.map((d) => weight(d.kindIndex));
+  let worst = 0;
+  for (let x = minX; x <= maxX; x += WORST_CASE_GRID_M) {
+    for (let z = minZ; z <= maxZ; z += WORST_CASE_GRID_M) {
+      let sum = 0;
+      for (let i = 0; i < decor.length; i += 1) {
+        const dx = decor[i]!.x - x;
+        const dz = decor[i]!.z - z;
+        if (dx * dx + dz * dz <= reach2) sum += weights[i]!;
+      }
+      if (sum > worst) worst = sum;
+    }
+  }
+  worstCaseCache.set(key, fixed + worst);
+  return fixed + worst;
 }
 
 /** Draw calls a map's set costs: one per kind, one more per outline hull. */

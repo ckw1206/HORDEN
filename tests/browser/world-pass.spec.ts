@@ -27,10 +27,13 @@ const MAPS = [
   { name: "ashen", mapId: "map_ashen_highlands" },
 ] as const;
 
-/** Where the player stands for each shot: the start, and a spot well inside the arena. */
+/**
+ * Where the player stands for each shot: the start, and a corner of the arena, where decoration
+ * beyond the render distance is culled (`13` §7.5), so the two views draw different counts.
+ */
 const SPOTS = [
   { name: "start", x: 0, z: 0 },
-  { name: "field", x: -32, z: 24 },
+  { name: "corner", x: -60, z: 60 },
 ] as const;
 
 async function blankPage(page: Page): Promise<void> {
@@ -155,6 +158,168 @@ for (const map of MAPS) {
       JSON.stringify(metrics, null, 2),
     );
     expect(Object.keys(metrics).length).toBe(regionCount * SPOTS.length);
+    // `13` §7.1 and §7.2, High tier: the scene stays inside the draw-call and triangle budgets.
+    for (const [view, m] of Object.entries(metrics)) {
+      expect(m.calls, `${view} draw calls`).toBeLessThanOrEqual(150);
+      expect(m.triangles, `${view} triangles`).toBeLessThanOrEqual(1_500_000);
+    }
+    // The corner is far enough from the far side of the arena that the render-distance cull bites.
+    for (let region = 1; region <= regionCount; region += 1) {
+      expect(metrics[`region${region}-corner`]!.triangles, `region ${region}`).toBeLessThan(
+        metrics[`region${region}-start`]!.triangles,
+      );
+    }
     assertNoErrors(diagnostics);
   });
 }
+
+/**
+ * `R-30.5`: a telegraph is gameplay information, so ground cover never hides it. A circle telegraph
+ * is staged on the densest grass of Verdant Wilds and drawn twice: as the renderer draws it, and
+ * with every depth write forced on, so decoration hides what it stands on (the decal then loses
+ * the pixels a tuft covers). Both pictures are written to
+ * `artifacts/world-pass/`, and the decal must change clearly more pixels in the first.
+ */
+test("@WorldPass a telegraph over the densest grass is not hidden by it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const diagnostics = collectErrors(page);
+  await blankPage(page);
+  const result = await page.evaluate(async () => {
+    const mapsUrl = "/src/content/maps/index.ts";
+    const maps = (await import(
+      /* @vite-ignore */ mapsUrl
+    )) as typeof import("../../src/content/maps");
+    const sceneUrl = "/src/render/scene/index.ts";
+    const mod = (await import(/* @vite-ignore */ sceneUrl)) as {
+      createRunRenderer(host: HTMLElement): {
+        readonly canvas: HTMLCanvasElement;
+        draw(snapshot: unknown, dtSeconds: number, input: unknown): void;
+        dispose(): void;
+      };
+    };
+    const map = maps.requireMap("map_verdant_wilds");
+    const kinds = maps.MAP_PROP_SETS["map_verdant_wilds"]!.kinds;
+    const grass = kinds.findIndex((k) => k.id === "verdant_grass");
+    const tufts = maps.decorPropInstances(map).filter((d) => d.kindIndex === grass);
+    const REACH = 4;
+    // the circle centre with the most grass inside it, kept well inside the arena
+    let best = { x: 0, z: 0, n: -1 };
+    for (let x = -50; x <= 50; x += 1) {
+      for (let z = -30; z <= 50; z += 1) {
+        let n = 0;
+        for (const t of tufts) if (Math.hypot(t.x - x, t.z - z) <= REACH) n += 1;
+        if (n > best.n) best = { x, z, n };
+      }
+    }
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;";
+    document.body.appendChild(host);
+    const renderer = mod.createRunRenderer(host);
+    const handleOf = (i: number): number => 2 ** 32 + i + 1;
+    const LANES = 7;
+    const SPAN = 40;
+    const snapshot = (tick: number, attack: boolean) => {
+      const entities = new Float32Array(2 * LANES);
+      entities.set([1, best.x, 0, best.z - 9, 0, 4, 0], 0);
+      entities.set([3, best.x, 0, best.z, Math.PI, 1, 0], LANES);
+      const rows = new Float32Array(8);
+      rows.set([1, tick - SPAN, tick, best.x, best.z, Math.PI, REACH, 0], 0);
+      return {
+        tick,
+        alpha: 0,
+        mapId: "map_verdant_wilds",
+        regionIndex: 1,
+        entities,
+        entityHandles: Float64Array.from([handleOf(0), handleOf(1)]),
+        player: { handle: handleOf(0), x: best.x, y: 0, z: best.z - 9, rotY: 0, grounded: true },
+        lockOnHandle: null,
+        bosses: [],
+        attackRows: rows,
+        attackKeys: ["tlg_melee_slam"],
+        attackCount: attack ? 1 : 0,
+      };
+    };
+    let tick = 100;
+    // the imported set loads on its own; wait until the draw-call count stops changing
+    const calls = { n: 0 };
+    const proto = WebGL2RenderingContext.prototype as unknown as Record<string, unknown>;
+    for (const name of ["drawElements", "drawElementsInstanced"]) {
+      const orig = proto[name] as (...a: number[]) => void;
+      proto[name] = function (this: unknown, ...a: number[]) {
+        calls.n += 1;
+        return orig.apply(this, a);
+      };
+    }
+    let last = -1;
+    let stable = 0;
+    for (let wait = 0; wait < 150 && stable < 8; wait += 1) {
+      await new Promise((r) => setTimeout(r, 100));
+      calls.n = 0;
+      renderer.draw(snapshot(tick++, false), 0.016, null);
+      stable = calls.n === last ? stable + 1 : 0;
+      last = calls.n;
+    }
+    const scratch = document.createElement("canvas");
+    scratch.width = 1280;
+    scratch.height = 720;
+    const ctx = scratch.getContext("2d", { willReadFrequently: true })!;
+    const shoot = (attack: boolean): Uint8ClampedArray => {
+      for (let i = 0; i < 12; i += 1) renderer.draw(snapshot(tick++, attack), 1 / 60, null);
+      ctx.drawImage(renderer.canvas, 0, 0, 1280, 720);
+      return ctx.getImageData(0, 0, 1280, 720).data;
+    };
+    const png = (): string => scratch.toDataURL("image/png");
+    const changedPixels = (a: Uint8ClampedArray, b: Uint8ClampedArray): number => {
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        const d =
+          Math.abs(a[i]! - b[i]!) +
+          Math.abs(a[i + 1]! - b[i + 1]!) +
+          Math.abs(a[i + 2]! - b[i + 2]!);
+        if (d > 60) n += 1;
+      }
+      return n;
+    };
+    const bare = shoot(false);
+    const withTelegraph = shoot(true);
+    const afterPng = png();
+    const after = changedPixels(bare, withTelegraph);
+    // the same two frames with every depth write on: decoration hides what it stands on
+    const depthMask = proto["depthMask"] as (flag: boolean) => void;
+    proto["depthMask"] = function (this: unknown) {
+      return depthMask.call(this, true);
+    };
+    const bareForced = shoot(false);
+    const forced = shoot(true);
+    const beforePng = png();
+    proto["depthMask"] = depthMask;
+    const before = changedPixels(bareForced, forced);
+    renderer.dispose();
+    return { grass: best.n, after, before, afterPng, beforePng };
+  });
+  mkdirSync(ARTIFACTS, { recursive: true });
+  for (const [tag, png] of [
+    ["BEFORE", result.beforePng],
+    ["AFTER", result.afterPng],
+  ] as const) {
+    writeFileSync(
+      resolve(ARTIFACTS, `${tag}-telegraph-over-densest-grass.png`),
+      Buffer.from(png.slice(png.indexOf(",") + 1), "base64"),
+    );
+  }
+  writeFileSync(
+    resolve(ARTIFACTS, "telegraph-over-densest-grass.json"),
+    JSON.stringify(
+      {
+        tuftsUnderTheDecal: result.grass,
+        changedPixelsBefore: result.before,
+        changedPixelsAfter: result.after,
+      },
+      null,
+      2,
+    ),
+  );
+  expect(result.grass, "the telegraph stands on dense grass").toBeGreaterThanOrEqual(10);
+  expect(result.after, "the decal draws over the grass").toBeGreaterThan(result.before * 1.05);
+  assertNoErrors(diagnostics);
+});

@@ -394,6 +394,7 @@ function assemble(
     sky.material.color.copy(lighting === null ? white : fogColor);
   };
   for (let i = 0; i < props.meshes.length; i += 1) worldRoot.add(props.meshes[i]!);
+  natureProps.setRenderDistance(RENDER_DISTANCE_M);
   natureProps.setMap(DEFAULT_MAP_ID);
   natureProps.setRegion(world.region);
 
@@ -1092,6 +1093,7 @@ function assemble(
         natureProps.setRegion(world.region);
         rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
       }
+      natureProps.update(snapshot.player.x, snapshot.player.z);
       const intro = frame.bossIntro;
       const framing =
         bossFramingActive(intro, reducedMotion) &&

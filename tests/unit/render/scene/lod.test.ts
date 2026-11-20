@@ -67,9 +67,12 @@ describe("lane counts come from the registry, not from rebuilt geometry — 13 �
       [64, 64],
       [128, 128],
     ]);
-    expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1187136);
-    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(798396);
-    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(399624);
+    expect(worstCaseTriangles(lodPlan("high").nearCap, "high")).toBe(1204000);
+    expect(worstCaseTriangles(lodPlan("medium").nearCap, "medium")).toBe(798176);
+    expect(worstCaseTriangles(lodPlan("low").nearCap, "low")).toBe(399624);
+    // The imported prop sets add nothing to Low's fixed load: the decoration inside its render
+    // distance fits under the code-built floor, so the cap is the one the enemy lanes alone give.
+    expect(lodPlan("low").nearCap).toBe(6);
   });
 
   it("counts an outlined hull as a second copy of the body, and nothing where there is no hull", () => {
@@ -151,16 +154,20 @@ describe("worst-case frame triangles per tier — 13 §7.2", () => {
   it.each(TIERS)("fits the %s tier's triangle budget at the full enemy cap", (tier) => {
     const plan = lodPlan(tier);
     expect(plan.nearCap).toBeGreaterThan(0);
-    expect(worstCaseTriangles(plan.nearCap)).toBeLessThanOrEqual(PERF_TIERS[tier].triangleBudget);
+    expect(worstCaseTriangles(plan.nearCap, tier)).toBeLessThanOrEqual(
+      PERF_TIERS[tier].triangleBudget,
+    );
   });
 
   it("would not fit Low or Medium without the LOD split, so the cap is what holds the budget", () => {
-    const uncapped = worstCaseTriangles(ENEMY_INSTANCE_CAPACITY);
+    const uncapped = worstCaseTriangles(ENEMY_INSTANCE_CAPACITY, "low");
     expect(uncapped).toBeGreaterThan(PERF_TIERS.low.triangleBudget);
     expect(lodPlan("low").nearCap).toBeLessThan(ENEMY_INSTANCE_CAPACITY);
     // One more full-model row than the plan allows breaks the Low budget.
     const low = lodPlan("low");
-    expect(worstCaseTriangles(low.nearCap + 1)).toBeGreaterThan(PERF_TIERS.low.triangleBudget);
+    expect(worstCaseTriangles(low.nearCap + 1, "low")).toBeGreaterThan(
+      PERF_TIERS.low.triangleBudget,
+    );
   });
 
   it("leaves High's whole crowd on the full model", () => {

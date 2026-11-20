@@ -28,6 +28,7 @@ import {
 } from "three";
 import { obstacleModelsOf } from "@/render/models";
 import {
+  NATURE_DECOR_CULL_MARGIN_M,
   NATURE_PROPS,
   buildOutlineGeometry,
   loadGltfAsset,
@@ -38,6 +39,25 @@ import { decorPropInstances, requireMap, solidPropInstances, type RegionDef } fr
 import { MATRIX_FLOATS } from "./instance-pool";
 import { mergedGeometry } from "./loot-item-meshes";
 import { composeInstanceMatrix } from "./snapshot-bridge";
+
+/**
+ * Draw order of decoration among the opaque meshes (`R-30.5`): after every actor and big prop, the
+ * outline hull before the body it surrounds. Decoration writes no depth, so a telegraph decal (drawn
+ * after the opaque pass) lies over ground cover while a tree, a rock or an actor still hides the
+ * part of a decal behind it. Ground cover therefore layers by draw order, not by depth: a hull
+ * first, so a body paints over its own outline.
+ */
+const DECOR_HULL_ORDER = 1;
+const DECOR_BODY_ORDER = 2;
+
+/** A copy of `source` that tests depth but writes none, with the shader patches of the original. */
+function withoutDepthWrite<T extends Material>(source: T): T {
+  const copy = source.clone() as T;
+  copy.onBeforeCompile = source.onBeforeCompile;
+  copy.customProgramCacheKey = source.customProgramCacheKey;
+  copy.depthWrite = false;
+  return copy;
+}
 
 /** The loaded meshes of one map's set. */
 interface MapSet {
@@ -55,6 +75,8 @@ interface KindMeshes {
   readonly matrices: Float32Array;
   /** Slots the scatter fills; the authored-obstacle instances follow them. */
   readonly kept: number;
+  /** A decoration kind's instance positions, for distance culling; `null` for a big prop. */
+  readonly spots: { readonly xs: Float32Array; readonly zs: Float32Array } | null;
   /** The model's own bounds, for stretching it to a box. */
   readonly bounds: {
     minX: number;
@@ -74,6 +96,14 @@ export interface NatureProps {
   setRegion(region: RegionDef): void;
   /** Whether the models of the current region's authored obstacles are on screen. */
   readonly obstaclesDrawn: boolean;
+  /**
+   * Draw decoration only within `distanceM` of the player (`13` §7.5), as the tier's render
+   * distance: every decoration within it of the player is drawn, and none beyond it plus
+   * `NATURE_DECOR_CULL_MARGIN_M`. Big props (colliders) are always drawn. Infinity draws all.
+   */
+  setRenderDistance(distanceM: number): void;
+  /** Re-cull the decoration round the player at `(x, z)`; cheap unless the player has moved on. */
+  update(x: number, z: number): void;
   dispose(): void;
 }
 
@@ -90,8 +120,14 @@ export function createNatureProps(
   loader: (url: string) => Promise<LoadedGltf> = loadGltfAsset,
 ): NatureProps {
   const sets = new Map<string, MapSet>();
+  const decorBody = withoutDepthWrite(body);
+  const decorOutline = withoutDepthWrite(outline);
   let active = "";
   let disposed = false;
+  let renderDistanceM = Infinity;
+  let anchorX = 0;
+  let anchorZ = 0;
+  let cullDirty = true;
 
   const refresh = (): void => {
     const ready = sets.get(active)?.state === "ready";
@@ -158,7 +194,9 @@ export function createNatureProps(
           set.geometries.push(geometry);
           geometry.computeBoundingBox();
           const bb = geometry.boundingBox!;
-          const bodyMesh = staticMesh(geometry, body, matrices, capacity);
+          const decorative = prop.solid === undefined;
+          const bodyMesh = staticMesh(geometry, decorative ? decorBody : body, matrices, capacity);
+          if (decorative) bodyMesh.renderOrder = DECOR_BODY_ORDER;
           bodyMesh.count = keptCount;
           set.meshes.push(bodyMesh);
           root.add(bodyMesh);
@@ -166,7 +204,8 @@ export function createNatureProps(
           if (prop.outline) {
             const hull = buildOutlineGeometry(geometry, hullWidthM(geometry));
             set.geometries.push(hull);
-            hullMesh = staticMesh(hull, outline, matrices, capacity);
+            hullMesh = staticMesh(hull, decorative ? decorOutline : outline, matrices, capacity);
+            if (decorative) hullMesh.renderOrder = DECOR_HULL_ORDER;
             hullMesh.instanceMatrix = bodyMesh.instanceMatrix;
             hullMesh.count = keptCount;
             set.meshes.push(hullMesh);
@@ -177,6 +216,13 @@ export function createNatureProps(
             hull: hullMesh,
             matrices,
             kept: keptCount,
+            spots:
+              prop.solid === undefined
+                ? {
+                    xs: Float32Array.from(kept, (d) => d.x),
+                    zs: Float32Array.from(kept, (d) => d.z),
+                  }
+                : null,
             bounds: {
               minX: bb.min.x,
               maxX: bb.max.x,
@@ -249,7 +295,40 @@ export function createNatureProps(
       kind.body.computeBoundingSphere();
       kind.hull?.computeBoundingSphere();
     }
+    cullDirty = true;
     drawn = true;
+  };
+
+  /**
+   * Pack the decoration within the render distance of the anchor into the front of each decoration
+   * kind's instance buffer. Allocation-free; the full set stays in `kind.matrices`.
+   */
+  const cullDecor = (set: MapSet): void => {
+    const reach = renderDistanceM + NATURE_DECOR_CULL_MARGIN_M;
+    const reach2 = reach * reach;
+    for (const kind of set.kinds.values()) {
+      const spots = kind.spots;
+      if (spots === null) continue;
+      const src = kind.matrices;
+      const dst = kind.body.instanceMatrix.array as Float32Array;
+      let n = 0;
+      for (let i = 0; i < kind.kept; i += 1) {
+        const dx = spots.xs[i]! - anchorX;
+        const dz = spots.zs[i]! - anchorZ;
+        if (dx * dx + dz * dz > reach2) continue;
+        if (n !== i) {
+          const from = i * MATRIX_FLOATS;
+          const to = n * MATRIX_FLOATS;
+          for (let k = 0; k < MATRIX_FLOATS; k += 1) dst[to + k] = src[from + k]!;
+        }
+        n += 1;
+      }
+      kind.body.instanceMatrix.needsUpdate = true;
+      kind.body.count = n;
+      if (kind.hull !== null) kind.hull.count = n;
+      kind.body.computeBoundingSphere();
+      kind.hull?.computeBoundingSphere();
+    }
   };
 
   const idOf = (set: MapSet, kind: KindMeshes): string => {
@@ -275,8 +354,23 @@ export function createNatureProps(
     get obstaclesDrawn(): boolean {
       return drawn;
     },
+    setRenderDistance(distanceM): void {
+      renderDistanceM = distanceM;
+      cullDirty = true;
+    },
+    update(x, z): void {
+      const set = sets.get(active);
+      if (set === undefined || set.state !== "ready") return;
+      if (!cullDirty && Math.hypot(x - anchorX, z - anchorZ) <= NATURE_DECOR_CULL_MARGIN_M) return;
+      anchorX = x;
+      anchorZ = z;
+      cullDirty = false;
+      cullDecor(set);
+    },
     dispose(): void {
       disposed = true;
+      decorBody.dispose();
+      decorOutline.dispose();
       for (const set of sets.values()) {
         for (const mesh of set.meshes) mesh.dispose();
         for (const geometry of set.geometries) geometry.dispose();

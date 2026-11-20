@@ -3,7 +3,12 @@ import { Group, InstancedMesh, MeshToonMaterial } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it, vi } from "vitest";
-import { NATURE_PROPS, natureTriangles, type LoadedGltf } from "@/render/models";
+import {
+  NATURE_DECOR_CULL_MARGIN_M,
+  NATURE_PROPS,
+  natureTriangles,
+  type LoadedGltf,
+} from "@/render/models";
 import {
   PROP_DECOR_SPREAD_M,
   PROP_OBSTACLE_ID_PREFIX,
@@ -210,6 +215,84 @@ describe("createNatureProps", () => {
     expect(nature.obstaclesDrawn).toBe(true);
     nature.setMap(ASHEN);
     expect(nature.obstaclesDrawn).toBe(false); // the region is not on that map
+    nature.dispose();
+  });
+
+  it("13 section 7.5: decoration is drawn within the render distance of the player and big props always", async () => {
+    const R = 55;
+    const { root, nature } = setup("/", fromDisk);
+    nature.setRenderDistance(R);
+    nature.setMap(VERDANT);
+    await settle();
+    const props = NATURE_PROPS[VERDANT]!;
+    const decor = decorPropInstances(requireMap(VERDANT));
+    const solids = solidPropInstances(requireMap(VERDANT));
+    const meshes = root.children as InstancedMesh[];
+    /** Per kind, the body mesh's drawn count and the drawn triangles of the whole set. */
+    const drawn = (): { counts: number[]; triangles: number } => {
+      const counts: number[] = [];
+      let triangles = 0;
+      let at = 0;
+      for (const p of props) {
+        const n = meshes[at]!.count;
+        counts.push(n);
+        triangles += n * p.triangles * (p.outline ? 2 : 1);
+        at += p.outline ? 2 : 1;
+      }
+      return { counts, triangles };
+    };
+    const within = (x: number, z: number, reach: number, kind: number): number =>
+      decor.filter((d) => d.kindIndex === kind && Math.hypot(d.x - x, d.z - z) <= reach).length;
+
+    // the densest of a few spots, so the bound is tested where it matters
+    const spots = [
+      [0, 0],
+      [-32, 24],
+      [50, -45],
+      [-60, 60],
+    ] as const;
+    let densest: readonly [number, number] = spots[0]!;
+    let most = -1;
+    for (const [x, z] of spots) {
+      const n = decor.filter((d) => Math.hypot(d.x - x, d.z - z) <= R).length;
+      if (n > most) {
+        most = n;
+        densest = [x, z];
+      }
+    }
+    for (const [x, z] of [...spots, densest]) {
+      nature.update(x, z);
+      const { counts, triangles } = drawn();
+      props.forEach((p, i) => {
+        if (p.solid !== undefined) {
+          expect(counts[i], `${p.id} is always drawn`).toBe(
+            solids.filter((s) => s.kindIndex === i).length,
+          );
+          return;
+        }
+        expect(
+          counts[i],
+          `${p.id} at (${x}, ${z}): all within the distance`,
+        ).toBeGreaterThanOrEqual(within(x, z, R, i));
+        expect(
+          counts[i],
+          `${p.id} at (${x}, ${z}): none beyond distance + margin`,
+        ).toBeLessThanOrEqual(within(x, z, R + NATURE_DECOR_CULL_MARGIN_M, i));
+      });
+      expect(triangles, `drawn triangles at (${x}, ${z})`).toBeLessThanOrEqual(
+        natureTriangles(VERDANT, R),
+      );
+    }
+    // a position moves the cull: far from the first spot the first spot's decoration is gone
+    nature.update(0, 0);
+    const near = drawn().triangles;
+    nature.update(70, 70);
+    expect(drawn().triangles).not.toBe(near);
+    // control: with no render distance the whole set is drawn
+    nature.setRenderDistance(Infinity);
+    nature.update(70, 70);
+    expect(drawn().triangles).toBe(natureTriangles(VERDANT));
+    expect(natureTriangles(VERDANT, R)).toBeLessThan(natureTriangles(VERDANT));
     nature.dispose();
   });
 
