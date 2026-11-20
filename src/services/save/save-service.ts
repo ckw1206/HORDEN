@@ -827,7 +827,9 @@ export class SaveService implements SaveBoundary {
       // and a migration can both have happened.
       this.logRepairs("loadProfile", attempt.repairs);
       if (changed) await this.writeBackQuietly("profile"); // §7.1 step 7 T4; never blocks play (§7.5)
-      await this.characterKeyPass(epoch);
+      // A reset that commits during the write-back or the key pass erased the record read here (`R-15.14`).
+      if (!this.resetSince(epoch)) await this.characterKeyPass(epoch);
+      if (this.resetSince(epoch)) return this.afterReset();
       this.notifyProfileChange();
       return { doc: attempt.doc, load };
     }
@@ -918,7 +920,8 @@ export class SaveService implements SaveBoundary {
           : { class: "recovered", notice: NOTICE_F2_RECOVERED, writeBack: false };
         this.logRepairs("loadProfile", backupAttempt.repairs, "profile_backup");
         if (changed) await this.writeBackQuietly("profile");
-        await this.characterKeyPass(epoch);
+        if (!this.resetSince(epoch)) await this.characterKeyPass(epoch);
+        if (this.resetSince(epoch)) return this.afterReset();
         this.notifyProfileChange();
         return { doc: backupAttempt.doc, load };
       }

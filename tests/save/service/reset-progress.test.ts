@@ -15,6 +15,7 @@ import {
   readRaw,
 } from "@/services/save/storage";
 import {
+  V13_ENVELOPE,
   V14_PAYLOAD,
   envelopeText,
   freshIndexedDb,
@@ -249,4 +250,68 @@ describe("resetProgress wins over a read that began before it (R-15.14)", () => 
     });
     expect((await quietService().load()).doc.currency.essenceBalance).toBe(3);
   });
+
+  // The primary arm migrates the primary; the backup arm migrates the backup behind a corrupt primary.
+  // Microtasks reach the primary arm's write-back. The backup arm installs only after its second
+  // read, so its write-back is reached by yielding to the event loop; later turns let the load
+  // finish before the reset, which is no race.
+  const arms = [
+    { arm: "primary", primary: JSON.stringify(V13_ENVELOPE), backup: undefined, turns: [1] },
+    {
+      arm: "backup",
+      primary: "not a profile",
+      backup: JSON.stringify(V13_ENVELOPE),
+      turns: [2, 3],
+    },
+  ];
+  for (const { arm, primary, backup, turns } of arms) {
+    const delays = [
+      ...[0, 1, 2, 3, 5, 8].map((n) => ({ n, unit: "microtasks" })),
+      ...turns.map((n) => ({ n, unit: "event-loop turns" })),
+    ];
+    for (const { n, unit } of delays) {
+      it(`a migrating ${arm} load still in flight when the reset commits reports the reset's profile (${n} ${unit})`, async () => {
+        await plant("profile", SAVE_LOCAL_KEY, goldenText());
+        const logs: Record<string, unknown>[] = [];
+        const service = new SaveService({ log: (entry) => logs.push(entry) });
+        await service.load();
+        await plant("profile", SAVE_LOCAL_KEY, primary);
+        if (backup !== undefined) await plant("profile_backup", SAVE_LOCAL_KEY, backup);
+
+        const pending = service.load();
+        for (let i = 0; i < n; i++) {
+          await (unit === "microtasks"
+            ? Promise.resolve()
+            : new Promise((resolve) => setImmediate(resolve)));
+        }
+        let settled = false;
+        void pending.then(() => {
+          settled = true;
+        });
+        await service.resetProgress();
+        // The load is still in flight when the reset commits, so the case is real.
+        expect(settled).toBe(false);
+        const reload = await pending;
+
+        expect(reload.doc).toStrictEqual(defaultProfile());
+        expect(reload.load).toStrictEqual({
+          class: "F1-fresh",
+          storeError: false,
+          notice: null,
+          writeBack: false,
+        });
+        expect(logs).toContainEqual({ where: "loadProfile", supersededByReset: true });
+        expect(service.peekProfile()).toStrictEqual(defaultProfile());
+        // A write-back queued before the reset may run after it; it writes the reset's cache.
+        for (const store of ["profile", "profile_backup"] as const) {
+          const raw = await readRecord(store, SAVE_LOCAL_KEY);
+          if (raw !== undefined) {
+            expect((JSON.parse(raw) as { payload: unknown }).payload).toStrictEqual(
+              defaultProfile(),
+            );
+          }
+        }
+      });
+    }
+  }
 });
