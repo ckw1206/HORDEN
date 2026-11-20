@@ -22,7 +22,8 @@ on:
 
 concurrency:
   group: browser-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to the integration branch never cancels the run in progress, so every dev commit gets a finished verdict; other branches still cancel superseded runs.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' }}
 
 permissions:
   contents: read
