@@ -234,6 +234,12 @@ A headless bot (the `tests/browser/p15-bot.ts` style) plays the same seeds with 
 |---|---|---|---|
 | `PAD_ASSIST_TRIGGER_GAP_PP` | 5 | percentage points | R-33.15 |
 
+**Measured (P1 gate, 8 seeds, modelled noise, `artifacts/gamepad-p1/AIM-MEASUREMENT.md`):**
+
+- Per cast, the share of `directional` casts that find no target is 8.8% for the mouse and 7.9% for the pad, a gap of -0.8 percentage points.
+- Per ready tick with a demon in reach, the empty-cone share is 36.6% for the mouse and 51.9% for the pad, a gap of 15.3 points: the pad takes longer to line a target up.
+- Ruling: R-33.15 measures the share of casts, so the per-cast gap decides it and no aim assist is built; the per-tick gap is a P4 tuning input, to be addressed through look sensitivity and the response curve in P4's hardware tuning, with the same bot re-measured afterwards.
+
 ### 3.3 If the measurement says build it: the rule-bound shape (no other values proposed)
 
 - Where: `services/input/pad/aim-assist.ts`, a pure function `assistYawDelta(candidates, yaw, stickDeflection, strength, dt)`. `app/run` feeds `candidates` (a preallocated array of at most `PAD_ASSIST_CANDIDATES_MAX` bearings of the nearest live enemies, built from the render snapshot, never from the camera object: R-4.7).
