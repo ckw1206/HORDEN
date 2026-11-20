@@ -53,7 +53,10 @@ permissions:
   contents: read
 
 jobs:
-  # Skips every job below on a push whose exact SHA already has a successful run of this workflow (for example a branch verified by a manual dispatch, then fast-forwarded into dev). Any failure here runs everything.
+  # Skips every job below on a push whose exact SHA already has a run of this workflow that is a verdict (for example a branch verified by a full manual dispatch, then fast-forwarded into dev).
+  # A verdict is a successful push or dispatch run in which every `browser` shard job ran and succeeded and none carries the host-options mark (a GPU or container-options run).
+  # A targeted run skips the shards, so it is never a verdict. Both runs are of the same SHA, so they read the same workflow file and the same shard matrix.
+  # Any failed call or doubt runs everything.
   verified:
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     timeout-minutes: 2
@@ -66,29 +69,39 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT: ${{ github.event_name }}
-          API: https://api.github.com/repos/${{ github.repository }}/actions/workflows/browser.yml/runs?head_sha=${{ github.sha }}&status=success&per_page=10
+          ACTIONS_API: https://api.github.com/repos/${{ github.repository }}/actions
+          SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          echo "skip=false" >> "$GITHUB_OUTPUT"
+          skip=false
+          trap 'echo "skip=$skip" >> "$GITHUB_OUTPUT"' EXIT
           [ "$EVENT" = push ] || exit 0
           if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
             echo "::warning::curl or jq is missing; running every job."
             exit 0
           fi
-          if ! runs=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API"); then
+          get() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$1"; }
+          if ! runs=$(get "$ACTIONS_API/workflows/browser.yml/runs?head_sha=$SHA&status=success&per_page=10"); then
             echo "::warning::could not list earlier runs; running every job."
             exit 0
           fi
-          prior=$(printf '%s' "$runs" | jq -r --argjson id "$RUN_ID" '[.workflow_runs[] | select(.id != $id and .status == "completed" and .conclusion == "success")][0].html_url // empty')
-          if [ -n "$prior" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Skipped: this SHA already passed this workflow in $prior (that run is the verdict)." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          ids=$(printf '%s' "$runs" | jq -r --argjson id "$RUN_ID" '.workflow_runs[] | select(.id != $id and .status == "completed" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .id') || exit 0
+          for prior in $ids; do
+            jobs=$(get "$ACTIONS_API/runs/$prior/jobs?per_page=100") || continue
+            verdict=$(printf '%s' "$jobs" | jq -r '.total_count == (.jobs | length) and ([.jobs[] | select(.name == "browser" or (.name | startswith("browser (")))] | length > 0 and all(.conclusion == "success" and (.name | contains(", host options") | not)))') || continue
+            if [ "$verdict" = true ]; then
+              skip=true
+              echo "Skipped: this SHA already passed every browser shard in run $prior (that run is the verdict)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
 
   # Runner labels come from the repository variable CI_RUNNER_LABELS (a JSON list); unset, every job runs on `ubuntu-latest`. While the variable names labels no online runner has, jobs queue (D-564).
   # Does not wait for `ci.yml`: each Playwright server builds the bundle
   # itself, so a broken build fails here on its own, and every job is its own verdict.
   browser:
+    # A run with GPU switches or container options marks every shard job, so `verified` never takes it as the software verdict.
+    name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options || (inputs.runner != 'ubuntu-latest' && (vars.CI_BROWSER_GPU_ARGS || vars.CI_CONTAINER_OPTIONS))) && ', host options' || '' }})
     needs: verified
     if: needs.verified.outputs.skip != 'true' && !inputs.filter
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
