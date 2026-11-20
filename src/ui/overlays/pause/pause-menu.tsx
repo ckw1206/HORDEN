@@ -357,10 +357,15 @@ export function PauseMenu(props: {
     };
     document.addEventListener("keydown", onKeyDown);
     // R-33.10: the pad's presses while paused, through the same bindings table the keys read.
+    // R-33.17: the bumpers switch the inspector's two tabs.
+    const focus: PauseFocus = {
+      ...PAD_FOCUS,
+      tab: () => setTab((current) => (current === "build" ? "run" : "build")),
+    };
     const onButton = (button: number): void => {
       const { step: current, actions: handlers } = latest.current;
       padStep = current;
-      handlePausePad(button, current, handlers, PAD_FOCUS);
+      handlePausePad(button, current, handlers, focus);
     };
     const stopPad = subscribeMenuPress((buttons) => forEachPress(buttons, onButton));
     return () => {

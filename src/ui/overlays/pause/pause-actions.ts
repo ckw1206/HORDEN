@@ -6,7 +6,7 @@
  */
 
 import type { RunUiBridge } from "@/core/contracts";
-import { keyBinds, padBinds } from "@/services/input";
+import { keyBinds, padBinds, padTabStep } from "@/services/input";
 
 /** The step the menu shows. */
 export type PauseStep = "menu" | "settings" | "confirm";
@@ -97,6 +97,8 @@ export interface PauseFocus {
    * whether a range had focus (and so took the press).
    */
   step(delta: -1 | 1): boolean;
+  /** Switch the inspector tab along `delta` (R-33.17), wrapping. */
+  tab?(delta: -1 | 1): void;
 }
 
 /**
@@ -119,6 +121,12 @@ export function handlePausePad(
   }
   if (padBinds("pause", button) && step === "menu") {
     actions.resume();
+    return true;
+  }
+  // R-33.17: the bumpers switch the top step's tabs; Settings switches its own sections.
+  const tabStep = padTabStep(button);
+  if (tabStep !== 0 && step === "menu" && focus.tab !== undefined) {
+    focus.tab(tabStep);
     return true;
   }
   if (padBinds("confirm", button)) {

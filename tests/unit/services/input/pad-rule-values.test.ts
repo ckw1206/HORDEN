@@ -16,6 +16,7 @@ import {
   PAD_LOOK_SENS_RANGE,
   PAD_NAV_REPEAT_DELAY_FRAMES,
   PAD_NAV_REPEAT_FRAMES,
+  PAD_XINPUT_HAT_PRESS,
   PAD_NAV_STICK_PRESS,
   PAD_NAV_STICK_RELEASE,
   PAD_PITCH_RATE_RATIO,
@@ -108,6 +109,8 @@ describe("section 33 constants pinned to the rulebook", () => {
         "keep",
         "retry",
         "camp",
+        "tabPrev",
+        "tabNext",
         "moveForward",
         "moveBack",
         "moveLeft",
@@ -120,14 +123,16 @@ describe("section 33 constants pinned to the rulebook", () => {
     );
   });
 
-  it("R-33.6: confirm and back are driven in a run only, the other menu actions not at all", () => {
+  it("R-33.6, R-33.17: confirm and back are driven in a run only, the tab strips everywhere, the other menu actions not at all", () => {
     const where = (v: string): string[] =>
       Object.entries(ACTION_BINDINGS)
         .filter(([, b]) => b.padDriven === v)
         .map(([id]) => id)
         .sort();
     expect(where("in-run")).toEqual(["back", "confirm"]);
-    expect(where("none")).toEqual(["allocate", "rosterNext", "rosterPrev", "tabNext", "tabPrev"]);
+    expect(where("none")).toEqual(["allocate", "rosterNext", "rosterPrev"]);
+    expect(ACTION_BINDINGS.tabPrev.padDriven).toBe("all");
+    expect(ACTION_BINDINGS.tabNext.padDriven).toBe("all");
   });
 
   it("R-33.10: the menu press thresholds and repeat timing", () => {
@@ -135,6 +140,10 @@ describe("section 33 constants pinned to the rulebook", () => {
     expect(PAD_NAV_STICK_RELEASE).toBe(0.4);
     expect(PAD_NAV_REPEAT_DELAY_FRAMES).toBe(24);
     expect(PAD_NAV_REPEAT_FRAMES).toBe(6);
+  });
+
+  it("R-33.16: the unmapped XInput hat press point", () => {
+    expect(PAD_XINPUT_HAT_PRESS).toBe(0.5);
   });
 
   it("R-33.15: the aim assist trigger gap, in percent of fires per minute", () => {

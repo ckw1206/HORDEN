@@ -7,10 +7,11 @@
  * difficulty control is disabled and reads "set at run start" (`08` §11.4).
  */
 
-import { useMemo, useState, type KeyboardEvent, type ReactElement } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useStore } from "zustand";
 import type { ResetProgressOutcome, RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
 import { Confirm, formatNumber, LaterShelf, LocaleMenu, Notice } from "../root/kit";
+import { subscribeTabStep } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
@@ -575,6 +576,17 @@ export function SettingsPanel({
     progressState,
     (patch) => setProgressState((current) => ({ ...current, ...patch })),
   );
+  // R-33.17: in a run's pause the bumpers switch the sections; in the hub they switch the hub's
+  // own tabs, the outer strip, as Q and E do.
+  useEffect(() => {
+    if (!inRun) return undefined;
+    return subscribeTabStep((step) =>
+      setSection((current) => {
+        const n = SETTINGS_SECTIONS.length;
+        return SETTINGS_SECTIONS[(SETTINGS_SECTIONS.indexOf(current) + step + n) % n]!;
+      }),
+    );
+  }, [inRun]);
   return (
     <SettingsPanelView
       settings={settings}

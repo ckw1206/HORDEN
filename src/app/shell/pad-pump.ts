@@ -2,12 +2,12 @@
  * `app/shell/pad-pump` — keeps the input method and the pad roster current outside a run
  * (R-33.1, R-33.2). L6. While a run is mounted its input service polls the devices every
  * frame; between runs (Start, the hub) nothing does, so this loop polls one frame at a time
- * and nothing else. It also writes the `ui/store/input-store` slice the prompts read, from
+ * and publishes the pad's menu presses (R-33.10), which the hub's tab strip reads (R-33.17). It also writes the `ui/store/input-store` slice the prompts read, from
  * the devices' two subscriptions and the saved locale.
  */
 
-import type { InputDevices } from "@/services/input";
-import { patchInput, type SettingsStore } from "@/ui/store";
+import { createNavIntents, type InputDevices, type NavOutput } from "@/services/input";
+import { patchInput, publishMenuPress, type SettingsStore } from "@/ui/store";
 
 export interface PadPumpDeps {
   readonly devices: InputDevices;
@@ -16,6 +16,8 @@ export interface PadPumpDeps {
   readonly runMounted: () => boolean;
   readonly requestFrame: (callback: (nowMs: number) => void) => number;
   readonly cancelFrame: (token: number) => void;
+  /** `window.isSecureContext`: browsers expose no pad on an insecure page (R-33.2). */
+  readonly secureContext?: boolean;
 }
 
 export interface PadPump {
@@ -26,6 +28,10 @@ export function mountPadPump(deps: PadPumpDeps): PadPump {
   const { devices, settingsStore } = deps;
   let disposed = false;
   let token: number | null = null;
+  const nav = createNavIntents();
+  const navOut: NavOutput = { pressed: 0 };
+  let epoch = devices.epoch;
+  let wasMounted = false;
 
   function syncPad(): void {
     const profile = devices.getActiveProfile();
@@ -52,12 +58,26 @@ export function mountPadPump(deps: PadPumpDeps): PadPump {
   const stopLocale = settingsStore.subscribe((state) => {
     patchInput({ locale: state.settings.locale });
   });
-  patchInput({ locale: settingsStore.getState().settings.locale });
+  patchInput({
+    locale: settingsStore.getState().settings.locale,
+    padInsecure: deps.secureContext === false,
+  });
 
   function tick(): void {
     token = null;
     if (disposed) return;
-    if (!deps.runMounted()) devices.poll();
+    const mounted = deps.runMounted();
+    if (!mounted) {
+      devices.poll();
+      // R-33.8: a button held through a pad change or a run's end presses nothing until released.
+      if (wasMounted || devices.epoch !== epoch) {
+        epoch = devices.epoch;
+        nav.reseed();
+      }
+      nav.step(devices.getActivePad(), navOut);
+      if (navOut.pressed !== 0) publishMenuPress(navOut.pressed);
+    }
+    wasMounted = mounted;
     token = deps.requestFrame(tick);
   }
   token = deps.requestFrame(tick);

@@ -99,9 +99,10 @@ export const ACTION_BINDINGS: Readonly<Record<ActionId, ActionBinding>> = {
   keep: { keyboard: ["KeyK"], pad: [PAD_BUTTON.TOP], padDriven: "all" },
   retry: { keyboard: ["KeyR"], pad: [PAD_BUTTON.LEFT], padDriven: "all" },
   camp: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "all" },
-  // Outside a run the menus are not pad-driven until P2, so these draw keycaps under the pad.
-  tabPrev: { keyboard: ["KeyQ"], pad: [PAD_BUTTON.LEFT_BUMPER], padDriven: "none" },
-  tabNext: { keyboard: ["KeyE"], pad: [PAD_BUTTON.RIGHT_BUMPER], padDriven: "none" },
+  // The bumpers switch every tab strip, in a run and out of one (R-33.17).
+  tabPrev: { keyboard: ["KeyQ"], pad: [PAD_BUTTON.LEFT_BUMPER], padDriven: "all" },
+  tabNext: { keyboard: ["KeyE"], pad: [PAD_BUTTON.RIGHT_BUMPER], padDriven: "all" },
+  // Outside a run the other menus are not pad-driven until P2, so these draw keycaps under the pad.
   rosterPrev: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: "none" },
   rosterNext: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: "none" },
   confirm: { keyboard: ["Enter"], pad: [PAD_BUTTON.BOTTOM], padDriven: "in-run" },
@@ -139,6 +140,12 @@ export function keyBinds(action: ActionId, code: string): boolean {
 /** Whether the standard-mapping `button` is bound to `action`. */
 export function padBinds(action: ActionId, button: number): boolean {
   return ACTION_BINDINGS[action].pad.includes(button);
+}
+
+/** R-33.17: the tab step a menu press asks for: -1 the previous tab, 1 the next, 0 neither. */
+export function padTabStep(button: number): -1 | 0 | 1 {
+  if (padBinds("tabPrev", button)) return -1;
+  return padBinds("tabNext", button) ? 1 : 0;
 }
 
 const GAMEPLAY_KEY_BIT: readonly (readonly [ActionId, number])[] = [

@@ -191,7 +191,6 @@ const SITES: readonly Site[] = [
   },
   {
     name: "hub tab keys",
-    driven: false,
     render: () =>
       renderToString(<TopBar active="camp" essenceBalance={0} goldBalance={0} onTab={noop} />),
     testId: "tab-key-prev",
@@ -200,7 +199,6 @@ const SITES: readonly Site[] = [
   },
   {
     name: "hub tab key next",
-    driven: false,
     render: () =>
       renderToString(<TopBar active="camp" essenceBalance={0} goldBalance={0} onTab={noop} />),
     testId: "tab-key-next",
@@ -543,7 +541,7 @@ describe("R-33.11 InputPrompt behaviour", () => {
       expect(inRun, action).not.toContain("not bound");
     }
     // An action the pad does not drive anywhere stays a keycap in a run too.
-    expect(prompt({ action: "tabNext", inRun: true })).toContain('data-prompt="keyboard-mouse"');
+    expect(prompt({ action: "rosterNext", inRun: true })).toContain('data-prompt="keyboard-mouse"');
   });
 
   it("R-33.6: padHidden draws nothing under the gamepad method and the keycap under the keyboard", () => {
@@ -584,7 +582,7 @@ describe("R-33.11 InputPrompt behaviour", () => {
 
   it("R-33.6: a pad column asked for by name draws the dash for an action the pad does not drive yet", () => {
     patchInput(KB);
-    const html = prompt({ action: "tabNext", method: "gamepad" });
+    const html = prompt({ action: "rosterNext", method: "gamepad" });
     expect(html).toContain("hz-glyph-unbound");
     expect(html).toContain("not bound");
     expect(prompt({ action: "jump", method: "gamepad" })).toContain("data-glyph=");
@@ -715,5 +713,14 @@ describe("R-33.2 pad status in the UI", () => {
     expect(renderToStaticMarkup(<ControlsList />)).toContain("Controller: Wireless Controller");
     patchInput({ padName: null, padConnected: false, padUnsupported: true });
     expect(renderToStaticMarkup(<ControlsList />)).toContain("layout is not supported");
+    patchInput({ padUnsupported: false });
+  });
+
+  it("R-33.2: on a page that is not a secure context the Controls list says controllers need one", () => {
+    patchInput({ padName: null, padConnected: false, padUnsupported: false, padInsecure: false });
+    expect(renderToStaticMarkup(<ControlsList />)).not.toContain("secure page");
+    patchInput({ padInsecure: true });
+    expect(renderToStaticMarkup(<ControlsList />)).toContain("Controllers need a secure page");
+    patchInput({ padInsecure: false });
   });
 });

@@ -11,17 +11,23 @@ import { DEFAULT_LOCALE, fill, InputPrompt, type Locale } from "../root/kit";
 import { useInput } from "../store";
 import { controlBindings, controlsStrings } from "./controls-data";
 
-/** The controller status line: the active pad's name, the unsupported-layout line, or how to connect one. */
+/**
+ * The controller status line: the active pad's name, the secure-page line (browsers expose no pad
+ * on an insecure page), the unsupported-layout line, or how to connect one.
+ */
 const PadLine = memo(function PadLine({ locale }: { readonly locale: Locale }) {
   const strings = controlsStrings(locale);
   const padName = useInput((s) => s.padName);
   const unsupported = useInput((s) => s.padUnsupported);
+  const insecure = useInput((s) => s.padInsecure);
   const line =
     padName !== null
       ? fill(strings.padNamed, { name: padName })
-      : unsupported
-        ? strings.padUnsupported
-        : strings.padHint;
+      : insecure
+        ? strings.padInsecure
+        : unsupported
+          ? strings.padUnsupported
+          : strings.padHint;
   return (
     <p className="hz-help" data-testid="controls-pad-hint">
       {line}

@@ -129,6 +129,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     runMounted: () => controller.activeRun() !== null,
     requestFrame: deps.requestFrame,
     cancelFrame: deps.cancelFrame,
+    secureContext: root.ownerDocument.defaultView?.isSecureContext !== false,
   });
 
   const container = root.ownerDocument.createElement("div");

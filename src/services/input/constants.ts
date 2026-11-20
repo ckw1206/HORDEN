@@ -82,6 +82,8 @@ export const PAD_NAV_STICK_PRESS = 0.6;
 export const PAD_NAV_STICK_RELEASE = 0.4;
 export const PAD_NAV_REPEAT_DELAY_FRAMES = 24;
 export const PAD_NAV_REPEAT_FRAMES = 6;
+/** R-33.16: how far from centre an unmapped XInput pad's hat axis presses its d-pad direction. */
+export const PAD_XINPUT_HAT_PRESS = 0.5;
 /** R-33.15: how far below the mouse, in percent of directional casts per minute, the pad may fall before P3 builds aim assist. */
 export const PAD_ASSIST_TRIGGER_GAP_PCT = 5;
 /** R-33.15: the paired seeds (1 to this number) the aim measurement runs; the verdict is the lower bound of the 95% interval over them. */

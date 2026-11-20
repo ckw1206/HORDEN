@@ -2,7 +2,8 @@
  * `tests/browser/support/pad-stub` — a stub for `navigator.getGamepads` (R-33.2). Install it
  * with `page.addInitScript(installPadStub)`. It exposes `window.__pad` to drive the stub pad:
  *
- * - `connect(id, index = 0, mapping = "standard")` adds a pad;
+ * - `connect(id, index = 0, mapping = "standard", axes = [0, 0, 0, 0], buttons = 17)` adds a
+ *   pad; `axes` are its resting values (an unmapped XInput pad has eight, its triggers at -1);
  * - `axis(i, v)` and `press(i, value = 1)` / `release(i)` move its sticks and buttons;
  * - `disconnect(index = 0)` removes it.
  *
@@ -13,7 +14,7 @@
  */
 
 export interface PadStub {
-  connect(id: string, index?: number, mapping?: string): void;
+  connect(id: string, index?: number, mapping?: string, axes?: number[], buttons?: number): void;
   disconnect(index?: number): void;
   axis(index: number, value: number, pad?: number): void;
   press(button: number, value?: number, pad?: number): void;
@@ -65,14 +66,14 @@ export function installPadStub(): void {
   });
 
   const api: PadStub = {
-    connect(id, index = 0, mapping = "standard") {
+    connect(id, index = 0, mapping = "standard", axes = [0, 0, 0, 0], buttons = 17) {
       pads[index] = {
         id,
         index,
         mapping,
         exposed: false,
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+        axes: axes.slice(),
+        buttons: Array.from({ length: buttons }, () => ({ pressed: false, value: 0 })),
       };
     },
     disconnect(index = 0) {

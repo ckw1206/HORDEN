@@ -36,7 +36,7 @@ function vendorOfId(vendorId: number): PadVendor {
 }
 
 function vendorOfName(name: string): PadVendor {
-  if (/xbox|xinput/i.test(name)) return "microsoft";
+  if (/x-?box|xinput/i.test(name)) return "microsoft";
   if (/dualsense|dualshock|wireless controller|playstation|\bps[345]\b/i.test(name)) return "sony";
   if (/pro controller|joy-?con|switch/i.test(name)) return "nintendo";
   return "unknown";

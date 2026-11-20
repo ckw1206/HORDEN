@@ -42,6 +42,7 @@ export const CONTROLS_CATALOG = defineCatalog(
     padHint: "Press any button on a controller to connect it.",
     padNamed: "Controller: {name}",
     padUnsupported: "This controller's layout is not supported.",
+    padInsecure: "Controllers need a secure page: open the game over https or on localhost.",
     /** `08` §10.4, §10.5.1: stated as a fact, not shown as a binding. */
     escFact:
       "Esc also releases the mouse. That release belongs to the browser and cannot be changed or intercepted.",
@@ -73,6 +74,7 @@ export const CONTROLS_CATALOG = defineCatalog(
     padHint: "按下控制器上的任一按鈕即可連線。",
     padNamed: "控制器：{name}",
     padUnsupported: "不支援此控制器的按鍵配置。",
+    padInsecure: "控制器需要安全的頁面：請透過 https 或在 localhost 開啟遊戲。",
     escFact: "Esc 也會釋放滑鼠。此釋放由瀏覽器處理，無法變更或攔截。",
     move: "移動",
     look: "鏡頭視角",

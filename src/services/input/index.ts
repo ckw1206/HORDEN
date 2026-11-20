@@ -13,6 +13,7 @@ export {
   isActionId,
   keyBinds,
   padBinds,
+  padTabStep,
 } from "./action-bindings";
 export type { ActionBinding, ActionId, PadDriven } from "./action-bindings";
 export { createInputDevices } from "./input-devices";
@@ -21,7 +22,8 @@ export type { InputMethod } from "./input-method";
 export { keyLabel } from "./key-labels";
 export { createBrowserPadSource } from "./pad/pad-source";
 export type { PadSource } from "./pad/pad-source";
-export { forEachPress } from "./pad/nav-intent";
+export { createNavIntents, forEachPress } from "./pad/nav-intent";
+export type { NavIntents, NavOutput } from "./pad/nav-intent";
 export { classifyPad } from "./pad/pad-profile";
 export type { PadGlyphFamily, PadProfile, PadVendor } from "./pad/pad-profile";
 export { PAD_BUTTON, createPadState } from "./pad/pad-state";
@@ -46,6 +48,7 @@ export {
   PAD_PITCH_RATE_RATIO,
   PAD_SLOTS,
   PAD_STICK_OUTER,
+  PAD_XINPUT_HAT_PRESS,
   PAD_SWITCH_LOCKOUT_FRAMES,
   PAD_SWITCH_MOUSE_PX,
   PAD_SWITCH_STICK,

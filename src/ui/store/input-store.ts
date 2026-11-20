@@ -26,6 +26,8 @@ export interface InputStoreState {
   readonly padLost: boolean;
   /** A pad is connected but its layout is not the standard one, so it is listed and never used (R-33.2). */
   readonly padUnsupported: boolean;
+  /** The page is not a secure context, where browsers expose no pad (R-33.2). */
+  readonly padInsecure: boolean;
   readonly bindings: Readonly<Record<ActionId, ActionBinding>>;
   readonly locale: UiLocale;
 }
@@ -38,6 +40,7 @@ const INITIAL: InputStoreState = {
   padConnected: false,
   padLost: false,
   padUnsupported: false,
+  padInsecure: false,
   bindings: ACTION_BINDINGS,
   locale: "en-US",
 };

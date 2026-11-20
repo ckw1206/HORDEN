@@ -33,7 +33,7 @@ import {
 import { RUN_UI_CSS } from "../root";
 import { setMissingKeyFlag, WINDOW_CSS, type Locale } from "../root/kit";
 import { BootGate, START_CSS, StartScreen } from "../start";
-import { isHubTab, useInput, type HubState, type HubStore } from "../store";
+import { isHubTab, subscribeTabStep, useInput, type HubState, type HubStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import { TopBar } from "./top-bar";
 
@@ -269,6 +269,9 @@ export function HubShell(props: HubShellProps) {
   useEffect(() => {
     if (root.current !== null) focusScreen(root.current);
   }, [state.screen]);
+
+  // R-33.17: the bumpers cycle the hub tabs as Q and E do; `cycleTab` acts only on a hub tab.
+  useEffect(() => subscribeTabStep((step) => props.store.getState().cycleTab(step)), [props.store]);
 
   // A selection change can disable the focused Begin run (a locked creature). A disabled
   // control receives no key events, so the shell takes focus back and the hub keys keep working;
