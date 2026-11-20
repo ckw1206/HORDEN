@@ -59,8 +59,11 @@ export interface CharacterActors {
   ): boolean;
   /** The player was hit: play the hit reaction over the upper body. */
   cueHit(): void;
-  /** The player cast the skill `skillId`: play its attack or cast clip over the upper body (`R-27.14`). */
-  cueSkill(skillId: string): void;
+  /**
+   * The player cast the skill `skillId`: play its attack or cast clip over the upper body
+   * (`R-27.14`) and face `yaw`, the cast's direction, while it plays (`R-27.20`).
+   */
+  cueSkill(skillId: string, yaw?: number): void;
   /** The player died: play the death clip and hold its last pose (`R-27.13`). */
   cueDeath(): void;
   /** Glow the drawn class model toward the linear colour `(r, g, b)` by `amount`; `0` clears it (`R-30.7`). */
@@ -153,7 +156,7 @@ export function createCharacterActors(
       frame.grounded = grounded;
       anim.step(frame, dtSeconds);
       model.root.position.set(x, y, z);
-      model.root.rotation.y = rotY;
+      model.root.rotation.y = anim.facingYaw;
       const rig = model.rig!;
       rig.pose(anim.weights, anim.times);
       model.update(dtSeconds);
@@ -164,8 +167,8 @@ export function createCharacterActors(
     cueHit(): void {
       animator?.cueHit();
     },
-    cueSkill(skillId): void {
-      animator?.cueAction(skillActionKind(skillId));
+    cueSkill(skillId, yaw): void {
+      animator?.cueAction(skillActionKind(skillId), yaw);
     },
     cueDeath(): void {
       animator?.cueDeath();

@@ -983,7 +983,6 @@ function assemble(
 
     skillCast(info: SkillCastInfo): void {
       if (disposed) return;
-      characters.cueSkill(info.skillId);
       const snap = lastDrawn;
       let dx = 0;
       let dz = 0;
@@ -995,6 +994,8 @@ function assemble(
         dz = castTarget.z - info.z;
         yaw = Math.atan2(dx, dz);
       }
+      // R-27.20: the model turns to a cast's target; a cast with none keeps its facing.
+      characters.cueSkill(info.skillId, hasTarget ? yaw : undefined);
       playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
       playLingerAtCast(
         effects,
@@ -1068,7 +1069,9 @@ function assemble(
           beat.pushIn,
         );
       }
-      loot.update(bridge.pools, animDt, reducedMotion, bridge.itemPools);
+      // A held frame redraws loot rows that already carry their bob, spin and pulse, and the
+      // beams placed from them, so it must not apply them again (R-28.8).
+      if (!held) loot.update(bridge.pools, animDt, reducedMotion, bridge.itemPools);
       lootMeshes.sync();
       lootItemMeshes.sync(bridge.itemPools);
       numbers.update(animDt);

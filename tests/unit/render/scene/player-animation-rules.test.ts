@@ -6,7 +6,7 @@ import { ABILITY_DEFS } from "@/content/abilities";
 import { skillActionKind } from "@/render/scene/skill-action";
 
 /**
- * R-27.15 (R-27.9 to R-27.14) pins every constant of R-27.9 to R-27.14 to the table in the rulebook, so a value
+ * R-27.15 (R-27.9 to R-27.14) and R-27.20 pin every `ANIM_` constant to the tables in the rulebook, so a value
  * changed in `src` without the rulebook (or the other way round) fails here.
  */
 

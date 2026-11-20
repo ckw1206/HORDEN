@@ -168,19 +168,42 @@ describe("createCharacterActors — 23 §8", () => {
     await settle();
     expect(actors.awaiting(MESH_KIND.PLAYER)).toBe(false);
     const mage = models.get("mage")!;
-    // Facing +Z (rotY 0): +X is a strafe to the right, -Z a backpedal.
-    actors.update(MESH_KIND.PLAYER, 0, 0, 0, 0, FRAME);
-    for (let i = 1; i <= 90; i += 1) actors.update(MESH_KIND.PLAYER, i * 0.1, 0, 0, 0, FRAME);
+    // Attacking along +Z holds the facing there (R-27.20): +X is a strafe to the right, -Z a
+    // backpedal.
+    const step = (x: number, z: number): void => {
+      actors.cueSkill("cinder_bolt", 0);
+      actors.update(MESH_KIND.PLAYER, x, 0, z, 0, FRAME);
+    };
+    step(0, 0);
+    for (let i = 1; i <= 90; i += 1) step(i * 0.1, 0);
+    expect(mage.root.rotation.y).toBeCloseTo(0, 6);
     expect(mage.warp.pelvis).toBeGreaterThan(1.2);
     expect(mage.warp.pelvis + mage.warp.spine.reduce((a, b) => a + b, 0)).toBeCloseTo(0, 9);
     const before = mage.times[slotClipIndex("move")]!;
-    for (let i = 1; i <= 120; i += 1) actors.update(MESH_KIND.PLAYER, 9, 0, -i * 0.1, 0, FRAME);
+    for (let i = 1; i <= 120; i += 1) step(9, -i * 0.1);
     expect(Math.abs(mage.warp.pelvis)).toBeLessThan(0.15);
     const t0 = mage.times[slotClipIndex("move")]!;
-    actors.update(MESH_KIND.PLAYER, 9, 0, -12.1, 0, FRAME);
+    step(9, -12.1);
     const t1 = mage.times[slotClipIndex("move")]!;
     expect(t1 < t0 || t0 - t1 < -0.5).toBe(true); // the jog's time ran down (or wrapped)
     expect(before).toBeGreaterThanOrEqual(0);
+  });
+
+  it("R-27.20: with no cast the model is drawn facing its heading, not the aim it is handed", async () => {
+    const models = new Map<string, Fake>();
+    const actors = createCharacterActors("/", GRADIENT, (file) => {
+      const m = fakeModel();
+      models.set(file, m);
+      return Promise.resolve(m);
+    });
+    await settle();
+    const mage = models.get("mage")!;
+    for (let i = 0; i <= 90; i += 1) actors.update(MESH_KIND.PLAYER, i * 0.1, 0, 0, 0, FRAME);
+    expect(mage.root.rotation.y).toBeCloseTo(Math.PI / 2, 3);
+    // A cast at a target behind turns the drawn model to it.
+    actors.cueSkill("cinder_bolt", Math.PI);
+    for (let i = 0; i < 20; i += 1) actors.update(MESH_KIND.PLAYER, 9, 0, 0, 0, FRAME);
+    expect(Math.abs(Math.cos(mage.root.rotation.y) + 1)).toBeLessThan(1e-3);
   });
 
   it("jumps from the snapshot's grounded flag, and plays the death clip after a death cue", async () => {

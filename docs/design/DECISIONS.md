@@ -2017,7 +2017,6 @@
   2. **Emulated amd64**, as in D-529.
 - **Reversal:** unset `env.region` in `movement-system.ts`; the player takes the stock full scan directly.
 
-
 ## D-554 — World pass: denser arena props at the unchanged 4.5 m clearance, and a sprite atlas that cannot bleed
 
 - **Source:** the owner's approval of a world pass (D-544) for the two `docs/STATUS.md` items "Arena props are sparse" (owner playtest) and "Mipmap bleed" (the Kenney atlas cells have no padding). Choices below are **owner to confirm**.
@@ -2153,4 +2152,13 @@
 - **What it does not touch:** any rulebook value, cap or budget; the sim; saves; a page without `scene=stress` (a unit test asserts the gate, and that the scene's input and not the input service's reaches every tick). The scene is not a player feature and has no link from the hub.
 - **Not done:** the browser's frame times on this scene are the host's, not the `13` §12 timings, which stay owner-measured on a GPU (`P3_TARGET_HW=1`).
 - **Reversal:** `git revert` the commit; the bot drive is in git history.
+
+## D-560 — The player model faces what it attacks, else where it runs; loot holds still on a held frame
+
+- **Source:** the owner's playtest on 2026-11-20 reported two visual bugs: the player character does not turn to face the direction it attacks, and loot lying on the ground flickers.
+- **Facing (rule `R-27.20`, amends `R-27.12`'s first sentence):** `R-27.12` fixed the class model to the aim (`R-14.7`, the camera's yaw), but player attacks pick their own targets (`R-5.6`: `nearest`, `lowest_health` and the rest), so the model often attacked sideways or backwards. The drawn model now has a presentation-only facing in the player animator: a cast whose target is drawn turns it to that target for the action clip plus `ANIM_FACE_CAST_HOLD_S`; otherwise it follows the heading while moving and keeps its last facing standing still; it turns by `ANIM_FACE_TURN_PER_S` along the shorter arc. The warp of `R-27.12` measures the heading against this facing, so it acts only while a cast holds the facing off the heading. The sim, the aim, the snapshot and the hash are untouched.
+- **Loot flicker (no rule change; `R-28.8`, `R-24.7`):** on a hit-pause held frame the bridge does not refill the instance pools, but the loot pass still ran and applied its bob, spin and pulse a second time to matrices that already carried them, so every pickup jumped up (and an Epic or Ultimate grew) for each held frame and snapped back after. Held frames are frequent: every critical kill requests one. The loot pass now skips a held frame, as the orb bend and the crowd clearing already do.
+- **Owner to confirm:** `ANIM_FACE_CAST_HOLD_S` 0.4 s and `ANIM_FACE_TURN_PER_S` 20 per second (a presentation choice, not measured); a cast with no drawn target (a self-centred skill) leaves the facing alone rather than turning to the aim; the procedural fallback player (shown only when a class model fails to load) still faces the aim; `23-model-standard.md` §10 still says "The facing is the aim" and needs the same amendment.
+- **Tests:** `tests/unit/render/scene/grounding-impact-renderer.test.ts` (`R-28.8` held frames leave the loot rows and beams unchanged), `tests/unit/render/scene/player-animation.test.ts` (`R-27.20` facing; the `R-27.12` warp tests now hold the facing with a cast), `tests/unit/render/scene/character-actors.test.ts` (the drawn model's yaw is the facing), `tests/unit/render/scene/player-animation-rules.test.ts` (the new constants equal the table).
+- **Reversal:** `git revert` the commit.
 - **Date:** 2026-11-20.

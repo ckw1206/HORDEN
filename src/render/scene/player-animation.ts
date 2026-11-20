@@ -168,6 +168,11 @@ export const ANIM_HIT_FADE_IN_S = 0.04;
 /** `R-27.14`: and fade-out, seconds. */
 export const ANIM_HIT_FADE_OUT_S = 0.12;
 
+/** `R-27.20`: the model keeps facing a cast's direction this long after its clip ends, seconds. */
+export const ANIM_FACE_CAST_HOLD_S = 0.4;
+/** `R-27.20`: smoothing of the model's facing toward its target yaw, per second. */
+export const ANIM_FACE_TURN_PER_S = 20;
+
 // -- the machine --------------------------------------------------------------------------------
 
 /** The base states (`R-27.13`). */
@@ -178,7 +183,7 @@ export interface PlayerFrame {
   x: number;
   y: number;
   z: number;
-  /** The facing, radians about `+Y`: forward is `(sin, cos)` in `(x, z)`. */
+  /** The aim yaw (`R-14.7`), radians about `+Y`: forward is `(sin, cos)` in `(x, z)`. */
   rotY: number;
   grounded: boolean;
 }
@@ -192,6 +197,8 @@ export interface PlayerAnimator {
   readonly weights: Float64Array;
   /** Clip time in seconds per slot. */
   readonly times: Float64Array;
+  /** The model's facing, radians about `+Y` (`R-27.20`). */
+  readonly facingYaw: number;
   /** Yaw of the hips from the facing, radians (`R-27.12`). */
   readonly pelvisYaw: number;
   /** Yaw to add to `spine_01` to `spine_03` so the chest keeps the facing, radians. */
@@ -204,7 +211,8 @@ export interface PlayerAnimator {
   readonly phase: number;
   step(frame: Readonly<PlayerFrame>, dtSeconds: number): void;
   cueHit(): void;
-  cueAction(kind: ActionKind): void;
+  /** Play an action clip; the model faces `yaw` while it plays and for a hold after (`R-27.20`). */
+  cueAction(kind: ActionKind, yaw?: number): void;
   cueDeath(): void;
   /** Forget everything: the next step is the first. */
   reset(): void;
@@ -272,6 +280,9 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
   let loopT = 0;
   let backward = false;
   let pelvisYaw = 0;
+  let facing = 0;
+  let castYaw = 0;
+  let castFaceLeft = 0;
   let ungroundedFor = 0;
   let airT = 0;
   let dead = false;
@@ -284,6 +295,7 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
     phase = idleT = loopT = 0;
     backward = false;
     pelvisYaw = 0;
+    facing = castYaw = castFaceLeft = 0;
     ungroundedFor = airT = 0;
     dead = false;
     base.fill(0);
@@ -418,6 +430,7 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
     const flat = Math.sqrt(stepX * stepX + stepZ * stepZ);
     const teleport = !seen || flat > ANIM_TELEPORT_STEP_M;
     if (teleport) stepX = stepZ = stepY = 0;
+    if (!seen) facing = f.rotY;
     seen = true;
     lastX = f.x;
     lastY = f.y;
@@ -465,11 +478,19 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
           locoSum
         : ANIM_JOG_CYCLE_M);
 
-    // Orientation warping (`R-27.12`): the heading against the facing.
+    // The facing (`R-27.20`): a cast's direction while it lasts, else the heading, else held.
     const headingSpeed = Math.sqrt(vx * vx + vz * vz);
+    const moving = headingSpeed > ANIM_IDLE_BELOW_MPS * 2;
+    castFaceLeft = Math.max(0, castFaceLeft - dt);
+    if (!dead) {
+      const faceGoal = castFaceLeft > 0 ? castYaw : moving ? Math.atan2(vx, vz) : facing;
+      facing = wrapPi(facing + wrapPi(faceGoal - facing) * Math.min(1, dt * ANIM_FACE_TURN_PER_S));
+    }
+
+    // Orientation warping (`R-27.12`): the heading against the facing.
     let targetYaw = 0;
-    if (state === "ground" && headingSpeed > ANIM_IDLE_BELOW_MPS * 2) {
-      const rel = wrapPi(Math.atan2(vx, vz) - f.rotY);
+    if (state === "ground" && moving) {
+      const rel = wrapPi(Math.atan2(vx, vz) - facing);
       const abs = Math.abs(rel);
       if (abs > ANIM_WARP_BACKWARD_ENTER_DEG * DEG) backward = true;
       else if (abs < ANIM_WARP_BACKWARD_EXIT_DEG * DEG) backward = false;
@@ -542,6 +563,9 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
     },
     weights,
     times,
+    get facingYaw(): number {
+      return facing;
+    },
     get pelvisYaw(): number {
       return pelvisYaw;
     },
@@ -561,13 +585,17 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
       layerT[hitI] = 0;
       layerLive[hitI] = 1;
     },
-    cueAction(kind: ActionKind): void {
+    cueAction(kind: ActionKind, yaw?: number): void {
       if (dead) return;
       const on = kind === "attack" ? attackI : castI;
       const off = kind === "attack" ? castI : attackI;
       layerT[on] = 0;
       layerLive[on] = 1;
       layerLive[off] = 0;
+      if (yaw !== undefined && Number.isFinite(yaw)) {
+        castYaw = yaw;
+        castFaceLeft = layerDur[on]! / actionRate(on) + ANIM_FACE_CAST_HOLD_S;
+      }
     },
     cueDeath(): void {
       dead = true;

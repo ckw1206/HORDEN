@@ -324,3 +324,39 @@ describe("look-and-feel settings through setLook (R-28.15, R-4.14)", () => {
     expect(eyeAt(1.25)).toBeCloseTo(base * 1.25, 3);
   });
 });
+
+describe("R-28.8 a held frame redraws the loot as it was", () => {
+  const EPIC = MESH_KIND.LOOT_GEAR_EPIC;
+  /** Every loot-lane body matrix and every additive loot set, as drawn. */
+  const lootDraw = (scene: Scene): number[] => {
+    const out: number[] = [];
+    const m = laneBody(scene, EPIC);
+    out.push(m.count, ...Array.from(m.instanceMatrix.array.subarray(0, m.count * 16)));
+    scene.traverse((node) => {
+      const mesh = node as InstancedMesh;
+      if (mesh.isInstancedMesh !== true || !mesh.visible) return;
+      const mat = mesh.material as { blending?: number };
+      if (mat.blending !== 2) return; // AdditiveBlending: the loot beams, rings and sparkles
+      out.push(mesh.count, ...Array.from(mesh.instanceMatrix.array.subarray(0, mesh.count * 16)));
+    });
+    return out;
+  };
+
+  it("R-28.8: across consecutive held frames the loot rows and beams do not move or grow", () => {
+    const renderer = mount();
+    const loot: RowSpec = { index: 5, x: 2, z: 1, meshKind: EPIC };
+    const at = (tick: number, rows: RowSpec[]): ReturnType<typeof makeSnapshot> =>
+      makeSnapshot(rows, { tick, alpha: 1 });
+    renderer.draw(at(1, [loot, row(2, 6)]), FRAME, null);
+    renderer.draw(at(2, [loot, row(2, 6)]), FRAME, null);
+    const before = lootDraw(seen.scene!);
+    renderer.flashHit!(handleOf(2), { amount: 9, wasCrit: true, self: false, evaded: false });
+    renderer.impact!({ cause: IMPACT_KIND.DIED, handle: handleOf(2), self: false });
+    for (let t = 3; t < 6; t += 1) {
+      renderer.draw(at(t, [loot]), FRAME, null);
+      expect(renderer.stats!.heldFrames).toBe(t - 2);
+      expect(lootDraw(seen.scene!)).toEqual(before);
+    }
+    renderer.dispose();
+  });
+});

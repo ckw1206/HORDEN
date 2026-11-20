@@ -20,6 +20,8 @@ import {
   slotIsUpper,
   type PlayerAnimator,
   type PlayerFrame,
+  ANIM_ACTION_MAX_S,
+  ANIM_FACE_CAST_HOLD_S,
 } from "@/render/scene/player-animation";
 
 /**
@@ -53,12 +55,15 @@ class Rig {
   vx = 0;
   vy = 0;
   vz = 0;
+  /** When set, an attack toward this yaw is cued every frame, holding the facing on it (R-27.20). */
+  castYaw: number | null = null;
   run(seconds: number, each?: () => void): void {
     for (let i = 0; i < Math.round(seconds / DT); i += 1) {
       this.f.x += this.vx * DT;
       this.f.y += this.vy * DT;
       this.f.z += this.vz * DT;
       each?.();
+      if (this.castYaw !== null) this.anim.cueAction("attack", this.castYaw);
       this.anim.step(this.f, DT);
     }
   }
@@ -170,8 +175,11 @@ describe("R-27.11 locomotion blend", () => {
 });
 
 describe("R-27.12 orientation warp", () => {
+  /** A rig attacking along +z the whole time, so the facing is held there (R-27.20). */
+  const aimed = (): Rig => Object.assign(new Rig(), { castYaw: 0 });
+
   it("running along the facing leaves the hips square", () => {
-    const r = new Rig();
+    const r = aimed();
     r.vz = 6;
     r.run(1.5);
     expect(Math.abs(r.anim.pelvisYaw)).toBeLessThan(1 * DEG);
@@ -179,7 +187,7 @@ describe("R-27.12 orientation warp", () => {
   });
 
   it("strafing turns the hips toward the heading and the spine back by the same total", () => {
-    const r = new Rig();
+    const r = aimed();
     r.vx = 6; // facing +z, moving +x: a quarter turn to the right
     r.run(1.5);
     const yaw = r.anim.pelvisYaw;
@@ -191,14 +199,14 @@ describe("R-27.12 orientation warp", () => {
   });
 
   it("strafing left turns the other way", () => {
-    const r = new Rig();
+    const r = aimed();
     r.vx = -6;
     r.run(1.5);
     expect(r.anim.pelvisYaw).toBeLessThan(-60 * DEG);
   });
 
   it("backpedalling plays the gait backwards with the hips nearly square", () => {
-    const r = new Rig();
+    const r = aimed();
     r.vz = -6;
     r.run(1.5);
     expect(r.anim.backward).toBe(true);
@@ -215,24 +223,24 @@ describe("R-27.12 orientation warp", () => {
       vx: 6 * Math.sin(deg * DEG),
       vz: 6 * Math.cos(deg * DEG),
     });
-    const fwd = new Rig();
+    const fwd = aimed();
     Object.assign(fwd, heading(105));
     fwd.run(1.5);
     expect(fwd.anim.backward).toBe(false);
-    const back = new Rig();
+    const back = aimed();
     Object.assign(back, heading(180));
     back.run(1.5);
     Object.assign(back, heading(105));
     back.run(1.5);
     expect(back.anim.backward).toBe(true);
-    const past = new Rig();
+    const past = aimed();
     Object.assign(past, heading(125));
     past.run(1.5);
     expect(past.anim.backward).toBe(true);
   });
 
   it("reversing direction does not pop: the hip yaw moves a few degrees a frame at most", () => {
-    const r = new Rig();
+    const r = aimed();
     r.vz = 6;
     r.run(1);
     r.vz = -6;
@@ -246,7 +254,7 @@ describe("R-27.12 orientation warp", () => {
   });
 
   it("standing, airborne and rolling the warp returns to square", () => {
-    const r = new Rig();
+    const r = aimed();
     r.vx = 6;
     r.run(1.5);
     r.vx = 0;
@@ -570,5 +578,75 @@ describe("R-27.13 the real dash profile (R-3.8, R-21.4)", () => {
   it("a frame rate so low that one dash step passes the teleport limit plays no roll (10 fps)", () => {
     const { states } = profile(10, 6, 40, 0.2);
     expect(states.includes("roll")).toBe(false);
+  });
+});
+
+describe("R-27.20 facing", () => {
+  const near = (a: number, b: number): number =>
+    Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+  it("R-27.20: the first frame faces the aim; with no cast the model turns to its heading, hips square", () => {
+    const r = new Rig();
+    r.f.rotY = 0.5;
+    r.run(DT);
+    expect(r.anim.facingYaw).toBeCloseTo(0.5, 9);
+    r.vx = 6; // moving +x while the aim stays at 0.5 rad
+    r.run(1.5);
+    expect(near(r.anim.facingYaw, Math.PI / 2)).toBeLessThan(1 * DEG);
+    expect(Math.abs(r.anim.pelvisYaw)).toBeLessThan(1 * DEG);
+    expect(r.anim.backward).toBe(false);
+  });
+
+  it("R-27.20: a cast turns the model to the cast's direction, held through the clip and the hold, then back to the heading", () => {
+    const r = new Rig();
+    r.vz = 6; // running +z
+    r.run(1);
+    expect(near(r.anim.facingYaw, 0)).toBeLessThan(1 * DEG);
+    const target = -Math.PI / 2; // an enemy to the left
+    r.anim.cueAction("cast", target);
+    r.run(0.3);
+    expect(near(r.anim.facingYaw, target)).toBeLessThan(1 * DEG);
+    // The legs keep running +z: the hips turn toward the heading (R-27.12).
+    expect(r.anim.pelvisYaw).toBeGreaterThan(60 * DEG);
+    // Still held just before the clip (29/30 s, fitted into ANIM_ACTION_MAX_S) plus the hold ends.
+    r.run(ANIM_ACTION_MAX_S + ANIM_FACE_CAST_HOLD_S - 0.3 - 2 * DT);
+    expect(near(r.anim.facingYaw, target)).toBeLessThan(1 * DEG);
+    r.run(0.5);
+    expect(near(r.anim.facingYaw, 0)).toBeLessThan(1 * DEG);
+  });
+
+  it("R-27.20: a cue with no direction plays the clip and leaves the facing alone", () => {
+    const r = new Rig();
+    r.vx = 6;
+    r.run(1);
+    r.vx = 0;
+    r.anim.cueAction("cast");
+    r.run(1);
+    expect(near(r.anim.facingYaw, Math.PI / 2)).toBeLessThan(1 * DEG);
+  });
+
+  it("R-27.20: standing still keeps the last facing rather than the aim, and a turn is smoothed, not snapped", () => {
+    const r = new Rig();
+    r.vz = -6;
+    r.run(1);
+    r.vz = 0;
+    r.f.rotY = 1;
+    r.run(2);
+    expect(near(r.anim.facingYaw, Math.PI)).toBeLessThan(1 * DEG);
+    const before = r.anim.facingYaw;
+    r.anim.cueAction("attack", 0);
+    r.run(DT);
+    const turned = near(r.anim.facingYaw, before);
+    expect(turned).toBeGreaterThan(5 * DEG);
+    expect(turned).toBeLessThan(90 * DEG);
+  });
+
+  it("R-27.20: a dead model does not turn", () => {
+    const r = new Rig();
+    r.run(DT);
+    r.anim.cueDeath();
+    r.vx = 6;
+    r.run(1);
+    expect(r.anim.facingYaw).toBe(0);
   });
 });

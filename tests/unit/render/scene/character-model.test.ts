@@ -264,7 +264,8 @@ describe.each(["warrior", "archer", "mage"])(
       const anim = createPlayerAnimator(warped.clipSeconds!);
       const frame = { x: 0, y: 0, z: 0, rotY: 0, grounded: true };
       for (let i = 0; i < 90; i += 1) {
-        frame.x -= 0.1; // 6 m/s toward -X while facing +Z
+        frame.x -= 0.1; // 6 m/s toward -X while an attack along +Z holds the facing (R-27.20)
+        anim.cueAction("attack", 0);
         anim.step(frame, 1 / 60);
         for (const m of [warped, plain]) {
           m.rig!.pose(anim.weights, anim.times);
