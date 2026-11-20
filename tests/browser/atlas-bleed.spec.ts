@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 import { collectErrors, assertNoErrors } from "./m0-canvas.assert";
 
 /**
- * `@AtlasBleed` — the sprite atlas drawn heavily minified, once as a flat texture (the layout
- * before `DECISIONS.md` D-554) and once as the array texture the renderer uses now. Each of the
+ * `@AtlasBleed` — the sprite atlas drawn heavily minified, once as a flat texture (the layout a plain
+ * atlas image has) and once as the array texture the renderer uses (`DECISIONS.md` D-554). Each of the
  * sixteen cells is a 10-px tile of the same cell, side by side; the flat layout lets the
  * neighbouring cell's edge into a tile at that size, the array does not. The tiles are enlarged
  * 12 times (nearest) for the pictures in `artifacts/world-pass/`.
@@ -258,5 +258,75 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
   const worst = Math.max(...result.array.map((v, i) => v - result.flat[i]!));
   expect(worst, "no array tile is lit beyond the flat one").toBeLessThan(1);
   expect(Math.abs(sum(result.array) - sum(result.flat)) / 64, "same pictures").toBeLessThan(1);
+  assertNoErrors(diagnostics);
+});
+
+test("@AtlasBleed a status sprite draws through the array texture", async ({ page }) => {
+  test.setTimeout(120_000);
+  const diagnostics = collectErrors(page);
+  await blankPage(page);
+  const result = await page.evaluate(async () => {
+    const threeUrl = "/node_modules/.vite/deps/three.js";
+    const three = (await import(/* @vite-ignore */ threeUrl)) as typeof import("three");
+    const fxUrl = "/src/render/effects/status-fx.ts";
+    const fxMod = (await import(
+      /* @vite-ignore */ fxUrl
+    )) as typeof import("../../src/render/effects/status-fx");
+    const ecsUrl = "/src/core/ecs/index.ts";
+    const ecs = (await import(
+      /* @vite-ignore */ ecsUrl
+    )) as typeof import("../../src/core/ecs/index");
+    const canvas = document.createElement("canvas");
+    canvas.width = 200;
+    canvas.height = 200;
+    const renderer = new three.WebGLRenderer({
+      canvas,
+      preserveDrawingBuffer: true,
+      antialias: false,
+    });
+    renderer.setPixelRatio(1);
+    renderer.setSize(200, 200, false);
+    renderer.setClearColor(0x000000, 1);
+    const fx = fxMod.createStatusFx(
+      { setStatusTint: () => undefined, clearStatusTint: () => undefined },
+      () => 1.2,
+    );
+    const scene = new three.Scene();
+    scene.add(fx.root);
+    const cam = new three.PerspectiveCamera(40, 1, 0.1, 50);
+    cam.position.set(0, 1.5, 7);
+    cam.lookAt(0, 1.4, 3);
+    cam.updateMatrixWorld();
+    const handle = ecs.allocHandle(1, 0);
+    const frame = {
+      entities: new Float32Array([1, 0, 0, 3, 0, 1, 0]),
+      entityHandles: new Float64Array([handle]),
+      player: { handle: ecs.allocHandle(9999, 0), x: 0, y: 0, z: 0, rotY: 0, grounded: true },
+    } as unknown as Parameters<typeof fx.update>[0];
+    fx.applied(handle, "Burn");
+    const lit = (): number => {
+      fx.update(frame, 0.2);
+      renderer.render(scene, cam);
+      const gl = renderer.getContext();
+      const px = new Uint8Array(200 * 200 * 4);
+      gl.readPixels(0, 0, 200, 200, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i]! + px[i + 1]! + px[i + 2]! > 30) n += 1;
+      return n;
+    };
+    const mesh = fx.root.children[0] as import("three").InstancedMesh;
+    const atlas = (mesh.material as import("three").ShaderMaterial).uniforms.uAtlas!.value as {
+      isDataArrayTexture?: boolean;
+    };
+    // Until the atlas has loaded the layers are blank, so nothing draws; after it, the sprite does.
+    const before = lit();
+    await new Promise((r) => setTimeout(r, 1500));
+    const after = lit();
+    return { isArray: atlas.isDataArrayTexture === true, live: fx.live, before, after };
+  });
+  expect(result.isArray, "the status atlas is an array texture").toBe(true);
+  expect(result.live, "one sprite laid out").toBeGreaterThan(0);
+  expect(result.before, "blank until the atlas has loaded").toBe(0);
+  expect(result.after, "lit pixels of the drawn status sprite").toBeGreaterThan(40);
   assertNoErrors(diagnostics);
 });

@@ -7,8 +7,8 @@
  * round a smoke puff or a lightning bolt. No gutter fits the 512-px atlas of `R-25.5` deep
  * enough to stop that at every level. The cells are therefore uploaded as the layers of one
  * `sampler2DArray`: the GPU builds a separate mip chain for each layer and a tap never leaves
- * its own cell, at any size. The PNG and its packing are unchanged; the shaders pick a layer
- * where they used to pick a cell origin. The flipbook atlas (2048 px, 8 × 8 cells of 256 px) has a 2-px
+ * its own cell, at any size. The PNG and its packing are the 4 × 4 grid of the image; a shader
+ * picks a layer where a flat atlas would compute a cell origin. The flipbook atlas (2048 px, 8 × 8 cells of 256 px) has a 2-px
  * gutter that only holds to mip 1, so it is layered the same way.
  */
 

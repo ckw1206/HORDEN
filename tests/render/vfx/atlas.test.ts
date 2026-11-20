@@ -18,7 +18,8 @@ import {
   splitAtlasLayers,
 } from "@/render/effects";
 import { materialFor } from "@/render/effects/material";
-import type { ShaderMaterial } from "three";
+import { createStatusFx } from "@/render/effects/status-fx";
+import type { InstancedMesh, ShaderMaterial } from "three";
 
 const PNG = resolve("src/render/effects/assets/kenney/atlas.png");
 const FLIP_PNG = resolve("src/render/effects/assets/flipbook/flipbook.png");
@@ -155,10 +156,12 @@ function borderTaps(
   const cx = (cell % layout.grid) * c;
   const cy = Math.floor(cell / layout.grid) * c;
   if (layered) {
-    const base = new Float32Array(c * c);
-    for (let y = 0; y < c; y += 1) {
-      for (let x = 0; x < c; x += 1) base[y * c + x] = px[(cy + y) * img.size + cx + x]!;
-    }
+    // the production cut: each cell's layer is what the renderer uploads and mips on its own
+    const rgba = new Uint8Array(px.length * 4);
+    for (let i = 0; i < px.length; i += 1) rgba.fill(px[i]!, i * 4, i * 4 + 3);
+    const base = Float32Array.from(
+      splitAtlasLayers(rgba, layout).subarray(cell * c * c, (cell + 1) * c * c),
+    );
     for (const level of mips(base, c)) {
       const s = level.side;
       for (const t of [0, s / 2, s]) {
@@ -234,6 +237,24 @@ describe("R-25.9 sprite atlas as an array texture", () => {
     expect(src).toContain("sampler2DArray uAtlas");
     expect(src).toMatch(/texture\(uAtlas, vec3\(vUv, cell\)\)/);
     expect(src).not.toMatch(/texture2D\(uAtlas/);
+  });
+
+  it("the status sprites (status-fx) sample a layer of the same array, not a flat atlas", () => {
+    const fx = createStatusFx(
+      { setStatusTint: () => undefined, clearStatusTint: () => undefined },
+      () => 1,
+    );
+    const mesh = fx.root.children[0] as InstancedMesh;
+    const material = mesh.material as ShaderMaterial;
+    const src = material.fragmentShader;
+    expect(src).toContain("sampler2DArray uAtlas");
+    expect(src).toMatch(/texture\(uAtlas, vec3\(vUv, cell\)\)/);
+    expect(src).not.toMatch(/texture2D\(uAtlas/);
+    const atlas = material.uniforms.uAtlas!.value as DataArrayTexture;
+    expect(atlas.isDataArrayTexture).toBe(true);
+    expect(atlas.image.depth).toBe(SPRITE_LAYERS);
+    expect(atlas.minFilter).toBe(LinearMipmapLinearFilter);
+    fx.dispose();
   });
 
   it("a tap on a cell's border at any mip level never reads another cell", () => {
