@@ -266,7 +266,13 @@ test.describe("[P1] first playable, production build", () => {
           }),
         )
         .toMatchObject({ client: [size.width, size.height], viewport: [size.width, size.height] });
-      const metrics = await page.evaluate(() => {
+      // The client size follows at once (layout), the drawing buffer at the next rendering
+      // opportunity: the renderer resizes from a ResizeObserver, whose observations are
+      // broadcast after the animation frame callbacks and before the frame is painted (HTML
+      // "update the rendering"). The second animation frame callback therefore runs after the
+      // first frame painted at the new size, which must already have the matching buffer.
+      const metrics = await page.evaluate(async () => {
+        for (let i = 0; i < 2; i += 1) await new Promise((r) => requestAnimationFrame(r));
         const canvas = document.querySelector("canvas")!;
         const doc = document.documentElement;
         return {
