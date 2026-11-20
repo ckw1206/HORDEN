@@ -347,16 +347,22 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
   const sum = (a: number[]): number => a.reduce((n, v) => n + v, 0);
   // A frame reads only its own layer (R-32.1, D-554): with all its neighbours white, each tile of
   // the array draws exactly the pixels it drew before. The frames are black to their borders, so
-  // the flat layout shows no visible bleed at this size either; the array must draw the same
-  // pictures (orientation, gutter crop and layer order right). Flat and array are not compared
-  // pixel for pixel: their mip chains are built from different base images, and the reduction
-  // filter is the implementation's choice (OpenGL ES 3.0.6 §3.8.10.5).
+  // the flat layout shows no visible bleed at this size either, and each array tile must draw the
+  // picture of the flat tile in its place (orientation, gutter crop and layer order right). Flat
+  // and array are not compared pixel for pixel: their mip chains are built from different base
+  // images, and the reduction filter is the implementation's choice (OpenGL ES 3.0.6 §3.8.10.5).
+  // The per-tile bound of 4 (on 0-255 ring means) sits above that legitimate gap, measured at
+  // most 1.05 on a GPU and 0.75 on SwiftShader, and well below the 21 that the frame two layers
+  // on, drawn in each tile's place, gives on its worst tile. The mean gap below 1 adds what the
+  // per-tile bound lets through: the same small offset on every tile.
   expect(
     result.arrayProbeTiles,
     "no array tile changes when its eight neighbours turn white",
   ).toEqual(result.arrayTiles);
   const lit = result.flatProbe.filter((v, i) => v - result.flat[i]! >= 1).length;
   expect(lit, "the probe lets white into every tile of the flat layout").toBe(64);
+  const gaps = result.array.map((v, i) => Math.abs(v - result.flat[i]!));
+  expect(Math.max(...gaps), "each array tile draws the flat tile's picture").toBeLessThan(4);
   expect(Math.abs(sum(result.array) - sum(result.flat)) / 64, "same pictures").toBeLessThan(1);
   assertNoErrors(diagnostics);
 });
