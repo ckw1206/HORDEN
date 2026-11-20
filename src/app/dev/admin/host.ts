@@ -16,6 +16,8 @@ import { ABILITY_DEFS } from "@/content/abilities";
 import { HAZARD_DEFS } from "@/content/hazards";
 import { MAP_DEFS } from "@/content/maps";
 import { LIVE_TUNING } from "@/content/tuning";
+import { TICKS_PER_SECOND } from "@/core/time";
+import { CAMERA_CONFIG } from "@/render/scene";
 import type { SeededRunSetup } from "@/app/run/create-run-sim";
 import type { RunDevHandle, RunDevTap } from "@/app/run/run-dev-tap";
 import { setRunModified } from "@/app/run/run-modified";
@@ -79,6 +81,22 @@ export interface AdminTestState {
     readonly statused: number;
     /** Enemies in an attack wind-up (the telegraphs of `R-30`). */
     readonly windingUp: number;
+    /**
+     * Seconds of the run on the clock each part of it runs on, summed frame by frame. A frame
+     * that begins and ends in a phase whose overlay waits for a beat (`LEVEL_UP`, `RUN_RESULTS`)
+     * adds its delta capped at `CAMERA_CONFIG.maxDrawDtS` (`09` §5.2), the time the presentation
+     * hold is stepped by (`R-28.9`, `R-28.12`); every other frame adds the ticks it stepped. A
+     * page that draws slowly steps fewer ticks per frame (`R-14.2`) than the hold advances, so
+     * neither the tick nor the frame time alone measures a span that crosses both.
+     */
+    readonly beatClockS: number;
+    /**
+     * Seconds of frame time, each frame capped as in `beatClockS`, since the run entered the beat's
+     * phase it is in now, the frame that entered it included; `0` outside those phases. This is
+     * the time the presentation hold has been stepped by since the phase opened (`R-28.9`,
+     * `R-28.12`), so the overlay never shows before it reads the beat's length.
+     */
+    readonly heldPhaseS: number;
     /** What the renderer last drew, for the look-and-feel settings (`R-4.14`, `R-24.16`, `R-28.15`, `R-29.14`). */
     readonly render: {
       readonly shakeImpulses: number;
@@ -236,6 +254,10 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
   let frameMsAcc = 0;
   let frames = 0;
   let windowMs = 0;
+  let beatClockS = 0;
+  let heldPhaseS = 0;
+  let beatClockTick = 0;
+  let wasInHeldPhase = false;
 
   const now = (): number => (typeof performance === "undefined" ? 0 : performance.now());
 
@@ -400,6 +422,10 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
       // A run started with anything applied is modified from its first tick.
       syncModified();
       readout = readSim(run.sim, 0, 0);
+      beatClockS = 0;
+      heldPhaseS = 0;
+      beatClockTick = run.sim.world.tick;
+      wasInHeldPhase = false;
       emit();
     },
     runEnded() {
@@ -477,6 +503,14 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
       simMsAcc += now() - tickStart;
     },
     afterFrame(sim, frameMs) {
+      const phase = sim.world.run.phase;
+      const inHeldPhase = phase === "LEVEL_UP" || phase === "RUN_RESULTS";
+      const drawS = Math.min(CAMERA_CONFIG.maxDrawDtS, frameMs / 1000);
+      heldPhaseS = inHeldPhase ? (wasInHeldPhase ? heldPhaseS : 0) + drawS : 0;
+      beatClockS +=
+        inHeldPhase && wasInHeldPhase ? drawS : (sim.world.tick - beatClockTick) / TICKS_PER_SECOND;
+      beatClockTick = sim.world.tick;
+      wasInHeldPhase = inHeldPhase;
       frames += 1;
       frameMsAcc += frameMs;
       windowMs += frameMs;
@@ -681,6 +715,8 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
           live: sim !== undefined,
           statused,
           windingUp,
+          beatClockS,
+          heldPhaseS,
           render: {
             shakeImpulses: handle?.renderer.stats?.shakeImpulses ?? 0,
             eyeDistance: handle?.renderer.stats?.eyeDistance ?? 0,

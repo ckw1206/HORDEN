@@ -17,7 +17,8 @@ import { restoreDefaults } from "@/app/dev/admin/overrides";
 import { LIVE_TUNING } from "@/content/tuning";
 import type { InputFrame } from "@/core/input";
 import type { InputService, InputServiceDeps } from "@/services/input";
-import type { RunRenderer } from "@/render/scene";
+import { CAMERA_CONFIG, type RunRenderer } from "@/render/scene";
+import { TICKS_PER_SECOND } from "@/core/time";
 import type { SettingsModel } from "@/core/contracts";
 
 const FRAME_MS = 1000 / 60;
@@ -89,9 +90,9 @@ function createEnv() {
     onNotice: (t) => notices.push(t),
     onQuitToMenu() {},
   });
-  const frames = (n: number): void => {
+  const frames = (n: number, frameMs = FRAME_MS): void => {
     for (let i = 0; i < n; i += 1) {
-      clock += FRAME_MS;
+      clock += frameMs;
       const due = [...pending.entries()];
       pending.clear();
       for (const [, cb] of due) cb(clock);
@@ -184,6 +185,44 @@ describe("run driver tap", () => {
     t.lifecycle.bridge.restartRun();
     expect(LIVE_TUNING.waveDurationS).toBe(base + 10);
     expect(t.host.getSnapshot().needsRestart).toBe(false);
+  });
+
+  it("runs the beat clock on ticks while live and on capped frame time in a held phase, and the held time from the frame the phase opens (R-14.2, R-28.9, R-28.12)", () => {
+    const t = setup();
+    t.begin();
+    const clock = (): number => t.host.testState().readout.beatClockS;
+    const tick = (): number => t.host.testState().readout.tick;
+    const tick0 = tick();
+    t.frames(30);
+    // A stalled live frame steps only the sub-step clamp's ticks (`R-14.2`), and so does the clock.
+    t.frames(1, 2000);
+    expect(clock()).toBeCloseTo((tick() - tick0) / TICKS_PER_SECOND, 9);
+    expect(clock()).toBeLessThan(CAMERA_CONFIG.maxDrawDtS + 30 / 60);
+    const held = (): number => t.host.testState().readout.heldPhaseS;
+    expect(held(), "a live run holds nothing").toBe(0);
+    t.lifecycle.bridge.abandonRun();
+    // The frame that enters the held phase counts in the held time and, by its ticks, in the clock.
+    let entered = 0;
+    while (held() === 0 && entered < 120) {
+      const before = { clock: clock(), tick: tick() };
+      t.frames(1);
+      entered += 1;
+      if (held() > 0) {
+        expect(held()).toBeCloseTo(FRAME_MS / 1000, 9);
+        expect(clock() - before.clock).toBeCloseTo((tick() - before.tick) / TICKS_PER_SECOND, 9);
+      }
+    }
+    expect(held(), "the run's end is a held phase").toBeGreaterThan(0);
+    t.frames(6);
+    expect(held()).toBeCloseTo((7 * FRAME_MS) / 1000, 9);
+    const atEnd = clock();
+    t.frames(6);
+    expect(clock() - atEnd).toBeCloseTo((6 * FRAME_MS) / 1000, 9);
+    // A stalled held frame adds the presentation's cap (`09` §5.2), as the hold's own step does.
+    t.frames(1, 2000);
+    expect(clock() - atEnd).toBeCloseTo((6 * FRAME_MS) / 1000 + CAMERA_CONFIG.maxDrawDtS, 9);
+    t.lifecycle.bridge.restartRun();
+    expect(clock(), "a new run starts from zero").toBe(0);
   });
 
   it("uses the asked seed and class for one run, then draws fresh again", () => {

@@ -12,7 +12,6 @@ import {
   RUN_END_BEAT_DEFEAT_S,
 } from "@/render/scene";
 import { PLAYER_DEATH_LOCKOUT_S } from "@/content/hazards";
-import { TICKS_PER_SECOND } from "@/core/time";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { calibrateAxes, fleeUntil, offerGone, openOffer } from "./p15-bot";
 import { installProbe, readPositions } from "./p15-probe";
@@ -54,43 +53,50 @@ function installTimeline(): void {
   (window as unknown as { __rc: Record<string, number> }).__rc = rc;
   const seen = (id: string): boolean => document.querySelector(`[data-testid="${id}"]`) !== null;
   let hudWas = false;
-  // The run's own clock, read from the dev admin hook only when a mark is set.
-  const tick = (): number =>
-    (
-      window as unknown as { __hordenAdmin?: { state(): { readout: { tick: number } } } }
-    ).__hordenAdmin?.state().readout.tick ?? -1;
+  // The run's own clocks, read from the dev admin hook only when a mark is set: the beat clock
+  // counts the ticks of a live frame and the held time of a frame in a beat's phase; the held
+  // phase time counts every frame since the beat's phase opened, the one that opened it included.
+  const mark = (name: string, now: number): void => {
+    const readout = (
+      window as unknown as {
+        __hordenAdmin?: { state(): { readout: { beatClockS: number; heldPhaseS: number } } };
+      }
+    ).__hordenAdmin?.state().readout;
+    rc[name] = now;
+    rc[`${name}ClockS`] = readout?.beatClockS ?? -1;
+    rc[`${name}HeldPhaseS`] = readout?.heldPhaseS ?? -1;
+  };
   const watch = (): void => {
     const now = performance.now();
-    if (seen("hud-level-flash") && rc.levelFlash === undefined) {
-      rc.levelFlash = now;
-      rc.levelFlashTick = tick();
-    }
+    if (seen("hud-level-flash") && rc.levelFlash === undefined) mark("levelFlash", now);
     // Only an overlay that follows the level flash counts: a round-end choice has no flash.
     if (seen("level-up-overlay") && rc.levelFlash !== undefined && rc.levelOverlay === undefined) {
-      rc.levelOverlay = now;
-      rc.levelOverlayTick = tick();
+      mark("levelOverlay", now);
     }
     // The player's death: the HUD's health text first reads zero (`R-7.8`, `R-28.14`).
     const hp = document.querySelector('[data-testid="hud-hp-text"]')?.textContent ?? "";
-    if (/^\s*0\s*\//.test(hp) && rc.hpZero === undefined) {
-      rc.hpZero = now;
-      rc.hpZeroTick = tick();
-    }
+    if (/^\s*0\s*\//.test(hp) && rc.hpZero === undefined) mark("hpZero", now);
     if (seen("hud")) hudWas = true;
-    if (hudWas && !seen("hud") && rc.hudGone === undefined) {
-      rc.hudGone = now;
-      rc.hudGoneTick = tick();
-    }
-    if (seen("results-screen") && rc.results === undefined) {
-      rc.results = now;
-      rc.resultsTick = tick();
-    }
+    if (hudWas && !seen("hud") && rc.hudGone === undefined) mark("hudGone", now);
+    if (seen("results-screen") && rc.results === undefined) mark("results", now);
   };
   new MutationObserver(watch).observe(document, { childList: true, subtree: true });
 }
 
 const timeline = (page: Page): Promise<Record<string, number>> =>
   page.evaluate(() => (window as unknown as { __rc: Record<string, number> }).__rc);
+
+/**
+ * Seconds of the run between two marks on the admin readout's beat clock: the grace and lockout
+ * ticks of live frames, and the held frame time a beat is stepped by (`R-28.9`, `R-28.12`). A
+ * page that draws slowly steps fewer ticks per frame (`R-14.2`) than a beat's capped frame time
+ * advances (`09` §5.2), so neither the tick nor the frame time alone bounds a span over both.
+ */
+function runSpanS(rc: Record<string, number>, from: string, to: string): number {
+  expect(rc[`${from}ClockS`], `the run's clock was read at ${from}`).toBeGreaterThan(0);
+  expect(rc[`${to}ClockS`], `the run's clock was read at ${to}`).toBeGreaterThan(0);
+  return rc[`${to}ClockS`]! - rc[`${from}ClockS`]!;
+}
 
 /**
  * Pick the first card of the open offer and wait until that offer has left the screen; false
@@ -155,14 +161,17 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     expect(afterLevel.levelOverlay, "the overlay opened").toBeDefined();
     const levelBeatMs = afterLevel.levelOverlay! - afterLevel.levelFlash!;
     console.log(`level-up: flash -> overlay ${levelBeatMs.toFixed(0)} ms`);
-    // Frames are quantised and a software renderer is slow: allow three frames short and a long tail.
-    expect(levelBeatMs).toBeGreaterThanOrEqual(LEVEL_UP_BEAT_S * 1000 - 100);
-    // The long tail is read on the run's clock: a page that draws slowly steps fewer ticks than
-    // the wall clock asks for (`R-14.2`).
-    expect(afterLevel.levelFlashTick, "the run's tick was read at the flash").toBeGreaterThan(0);
-    expect(
-      (afterLevel.levelOverlayTick! - afterLevel.levelFlashTick!) / TICKS_PER_SECOND,
-    ).toBeLessThan(1.5);
+    // Both bounds are read on the clock the beat runs on: the beat itself on the frame time held
+    // since the level-up phase opened, the long tail on the run's clock (`runSpanS`), the grace
+    // ticks on the tick and the beat on the time it is held for. Frames are quantised and a
+    // software renderer is slow: allow three frames short and a long tail.
+    const levelHeldS = afterLevel.levelOverlayHeldPhaseS!;
+    const levelSpanS = runSpanS(afterLevel, "levelFlash", "levelOverlay");
+    console.log(
+      `level-up: flash -> overlay: ${levelHeldS.toFixed(3)} s held since the phase opened, ${levelSpanS.toFixed(3)} s of the run`,
+    );
+    expect(levelHeldS).toBeGreaterThanOrEqual(LEVEL_UP_BEAT_S - 0.1);
+    expect(levelSpanS).toBeLessThan(1.5);
 
     // Every offer queued behind the level-up is answered too, so the run is live for the dash.
     while (await answerOffer(page));
@@ -204,18 +213,20 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     );
     // The defeat beat starts at the player's death (`R-28.14`), so the results are never up before
     // the beat has run its length from it; the lockout (`R-7.8`) is longer than the beat, so the
-    // results open with the HUD going away and no further hold.
+    // results open with the HUD going away and no further hold. And not a beat late: the results
+    // open within the lockout (`R-7.8`) of the death, with a margin for the frame the readout
+    // trails by. The lockout is counted in ticks and the beat in held presentation time, so both
+    // bounds are read on the run's clock (`runSpanS`): a beat that runs again from the run's end
+    // adds its whole length on any host.
     expect(end.hpZero, "the health reached zero").toBeDefined();
-    expect(end.results! - end.hpZero!).toBeGreaterThanOrEqual(RUN_END_BEAT_DEFEAT_S * 1000 - 100);
-    // And not a beat late: the results open within the lockout (`R-7.8`) of the death, with a margin
-    // for the frame the readout trails by. The lockout is counted in ticks, and a page that draws
-    // slowly steps fewer ticks than the wall clock asks for (`R-14.2`), so this bound is read on
-    // the run's clock.
-    expect(end.hpZeroTick, "the run's tick was read at the death").toBeGreaterThan(0);
-    expect((end.resultsTick! - end.hpZeroTick!) / TICKS_PER_SECOND).toBeLessThanOrEqual(
-      PLAYER_DEATH_LOCKOUT_S + 0.4,
+    const deathSpanS = runSpanS(end, "hpZero", "results");
+    const endSpanS = runSpanS(end, "hudGone", "results");
+    console.log(
+      `defeat: death -> results ${deathSpanS.toFixed(3)} s, HUD gone -> results ${endSpanS.toFixed(3)} s of the run`,
     );
-    expect((end.resultsTick! - end.hudGoneTick!) / TICKS_PER_SECOND).toBeLessThan(2);
+    expect(deathSpanS).toBeGreaterThanOrEqual(RUN_END_BEAT_DEFEAT_S - 0.1);
+    expect(deathSpanS).toBeLessThanOrEqual(PLAYER_DEATH_LOCKOUT_S + 0.4);
+    expect(endSpanS).toBeLessThan(2);
     assertNoErrors(diagnostics);
   });
 
