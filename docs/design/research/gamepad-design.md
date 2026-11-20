@@ -84,7 +84,7 @@ After any switch the opposite switch is ignored for `PAD_SWITCH_LOCKOUT_FRAMES` 
 ### 1.5 Disconnect, pause and pointer lock
 
 - **Pad Start pauses.** In a live phase with the lock held, a Start rising edge calls `releasePointerLock()`, and the pause arrives on the existing lock-to-unlock edge (`08` §10.3, the live-`P` branch). With no lock held (a pad-only player), the same edge calls `onPauseRequest()` directly. Both paths end in `RunUiBridge.pause()`; the clock service's R-14.5 hidden-tab pause is unchanged.
-- **Disconnect of the active pad while the method is `gamepad` and the phase is live** calls `onPauseRequest()` through the same dependency. `PauseMenu` shows one line above Resume: "Controller disconnected. Reconnect it, or press any key or click to keep playing." The line is a notice in the §7.5 class of `08` (not a modal) and is removed on reconnect or when the method changes.
+- **Disconnect of the active pad while the method is `gamepad` and the phase is live** calls `onPauseRequest()` through the same dependency. `PauseMenu` shows one line above Resume: "Controller disconnected. Reconnect it and press Start, or press Esc or P, to keep playing." Those three are what resumes the pause: a key press or a click alone does not (a click on the canvas re-requests the lock only once the pause is gone), and Start resumes only once the pad is back The line is a notice in the §7.5 class of `08` (not a modal) and is removed on reconnect or when the method changes.
 - **Resume** by pad button never needs a pointer lock. If the method is `keyboard-mouse` the existing click-to-relock rule is unchanged (`08` §10.3).
 - **Pad-only runs show no lock.** While the method is `gamepad`, the run root hides the OS cursor (CSS on `[data-input-method="gamepad"]`), and `onClick` still requests the lock if the player then clicks.
 - **Hidden tab:** the spec exposes no state to a hidden document, and haptics stop (§7). The existing hidden-tab pause covers it. On return the producer re-seeds previous-button state with no edges (§2.3).
@@ -228,17 +228,13 @@ What exists instead, with no new mechanism: the response curves (a "precise" cur
 
 ### 3.2 The measurement that decides (part of P1's gate, not a feature)
 
-A headless bot (the `tests/browser/p15-bot.ts` style) plays the same seeds with scripted mouse-like and pad-like look noise and reports, for each device, the share of `directional` casts that found no target. **If the pad's share is more than `PAD_ASSIST_TRIGGER_GAP_PP` percentage points worse than the mouse's on the same seeds, P3 builds the §3.3 assist; if not, assist stays off the roadmap.** The tolerance is the owner-delegated ruling Q4.
+A headless bot (the `tests/browser/p15-bot.ts` style) plays the same seeds with scripted mouse-like and pad-like look noise and reports, for each device, the directional casts per minute (fires per minute; a fire is a `directional` ability's cooldown starting). The sim waits rather than casting at nothing, so a share of casts that find no target is degenerate: a device that lines targets up slower does not miss more, it casts less. **If the pad's fires per minute are more than `PAD_ASSIST_TRIGGER_GAP_PCT` percent below the mouse's on the same seeds, P3 builds the §3.3 assist; if not, assist stays off the roadmap.** The tolerance is the owner-delegated ruling Q4, re-stated in fires per minute by the coordinator's later ruling (D-555 update).
 
 | Constant | Value | Unit | Rule ID |
 |---|---|---|---|
-| `PAD_ASSIST_TRIGGER_GAP_PP` | 5 | percentage points | R-33.15 |
+| `PAD_ASSIST_TRIGGER_GAP_PCT` | 5 | percent of the mouse's fires per minute | R-33.15 |
 
-**Measured (P1 gate, 8 seeds, modelled noise, `artifacts/gamepad-p1/AIM-MEASUREMENT.md`):**
-
-- Per cast, the share of `directional` casts that find no target is 8.8% for the mouse and 7.9% for the pad, a gap of -0.8 percentage points.
-- Per ready tick with a demon in reach, the empty-cone share is 36.6% for the mouse and 51.9% for the pad, a gap of 15.3 points: the pad takes longer to line a target up.
-- Ruling: R-33.15 measures the share of casts, so the per-cast gap decides it and no aim assist is built; the per-tick gap is a P4 tuning input, to be addressed through look sensitivity and the response curve in P4's hardware tuning, with the same bot re-measured afterwards.
+**Measured (P1 gate, 8 seeds, modelled noise, `artifacts/gamepad-p1/AIM-MEASUREMENT.md`):** the mouse makes 35.4 directional casts per minute and the pad 33.2, so the pad is 6.4% below the mouse, which is more than `PAD_ASSIST_TRIGGER_GAP_PCT`: **P3 builds the §3.3 assist** (the per-seed rates run from 28.5 to 44.7, and two of the eight seeds have the pad ahead; the noise is modelled, not recorded from players, so the owner may weigh that when P3 is scoped). The earlier per-cast and per-tick figures (8.8% against 7.9% of casts, and 36.6% against 51.9% of ready ticks with an empty cone) are kept in the report as diagnostics, not as the trigger.
 
 ### 3.3 If the measurement says build it: the rule-bound shape (no other values proposed)
 
@@ -713,7 +709,8 @@ Sizes are rough lines of new or changed code, tests included; they are estimates
 - **Files (edited):** `services/input/{input-service,types,constants,index}.ts` (merge, `frameDeltaS`, `devices` dependency), `app/run/run-driver.ts`, `app/shell/app-shell.tsx`, `ui/root/run-ui-root.tsx`, `ui/hud/{ability-bar,hud-context}.ts*`, the 16 keycap sites of §4.2, the strings catalogs that name keys, `ui/settings/controls-*` (two columns, read-only), `ui/overlays/pause/pause-menu.tsx` (disconnect notice).
 - **Rulebook rows:** R-33.1 to R-33.7, R-33.9, R-33.11, R-33.15 (section 33 is added to `01-core-rules.md` with this phase, provisional until its numbers are tuned).
 - **Gate:** typecheck, lint, headless suite, `test:determinism`, the pad tape, the equivalence test; the §3.2 aim measurement run and its result recorded; a browser spec in which a stub pad plays a run (the player moves under stick input, the ultimate fires from the trigger, Start pauses, a disconnect pauses) and screenshots of the HUD in both methods. **Condition (D-555): the owner runs the §8.5 hardware matrix on real pads before P1 is called done**; until the owner records it, the status word stays complete-sim / unverified-render.
-- **Not in P1:** menu navigation by pad (a pad player starts the run with a mouse click, as today), remapping, haptics.
+- **In P1, by a later ruling (D-555 update):** the three in-run overlays are pad-driven (pause, level-up, results; §5.1 D20 to D24 for those three only: `services/input/pad/nav-intent.ts`, the swallow rule, the repeat delays), through `ui/store/menu-press` rather than `ui/nav`; the keyboard and the pad handlers read the one bindings table; `padDriven` makes every other prompt keep its keycap under the pad.
+- **Not in P1:** menu navigation by pad outside a run (a pad player starts the run with a mouse click, as today), remapping, haptics.
 
 ### P2: menus by pad (about 900 lines of code, 600 of tests)
 
@@ -727,7 +724,7 @@ Sizes are rough lines of new or changed code, tests included; they are estimates
 - **Files (new):** `services/input/pad/pad-capture.ts`, `ui/settings/{controller-group,binding-row}.tsx`.
 - **Files (edited):** `services/settings`, `services/save` (loader repairs for the new fields, no `saveVersion` bump), `ui/store/settings-store.ts`, `ui/settings/*`, the bindings table (overrides), `12-save.md` §5.2, `08-ui-ux.md` §10.2, §10.4, §11, §12.4.
 - **Rulebook rows:** R-33.12 (the vibration choices only; the cue table is P4), R-33.13, R-33.14.
-- **Aim assist (conditional):** built here only if the P1 measurement shows the pad more than `PAD_ASSIST_TRIGGER_GAP_PP` points worse than the mouse (§3.2). It follows §3.3, strength defaults to Off, and its constants become rulebook rows before code.
+- **Aim assist (conditional):** built here only if the P1 measurement shows the pad's fires per minute more than `PAD_ASSIST_TRIGGER_GAP_PCT` percent below the mouse's (§3.2). It follows §3.3, strength defaults to Off, and its constants become rulebook rows before code.
 - **Gate:** the §6.6 tests and the remap, reload and play Playwright spec; if assist is built, its tests and a re-run of the measurement.
 
 ### P4: haptics and hardware tuning (about 600 lines of code, 400 of tests)
@@ -756,7 +753,7 @@ Charter §5 ("Not requested, so not built" loses "gamepad" and "key rebinding" (
 |---|---|---|---|
 | Detection | one app-lifetime `InputDevices`, polled once per frame; last input wins with a stick, pixel and lockout threshold; standard-mapping pads only; one active pad | P1 | R-33.1, R-33.2 |
 | Mapping | pad writes the same `held`/`pending`/yaw state as the keyboard, merged each frame; sticks with radial deadzone and curve; right stick is the camera and aim; triggers carry the ultimate, bumpers the dash | P1 | R-33.3 to R-33.7 |
-| Aim assist | none now; the §3.2 measurement is in P1's gate; P3 builds the rule-bound assist only if the pad is more than 5 points worse | P1 measure, P3 conditional | R-33.15 |
+| Aim assist | none now; the §3.2 measurement is in P1's gate; P3 builds the rule-bound assist only if the pad's fires per minute are more than 5% below the mouse's (measured: 6.4%, so P3 builds it) | P1 measure, P3 conditional | R-33.15 |
 | Prompts | one `InputPrompt`, bindings as data, three self-made glyph families (letters, swapped letters, plain; no shapes), auto by vendor id with override | P1 | R-33.9, R-33.11 |
 | Menus | `ui/nav`, intents from the pad, geometry focus, registered actions for level-up, tabs and the skill tree, swallow-until-release | P2 | R-33.8, R-33.10 |
 | Settings | Controller group, remap with conflict swap and a reset chord, nine additive `SettingsDoc` fields (plus `padAimAssist` only if assist is built), **no version bump** | P3 | R-33.12 to R-33.14 |
@@ -765,7 +762,7 @@ Charter §5 ("Not requested, so not built" loses "gamepad" and "key rebinding" (
 | Accessibility | full remap, d-pad move, swap sticks, no required holds, reset chord, glyph names for screen readers | P3 | R-33.14 |
 | Testing | `FakePadSource` headless, stubbed `getGamepads` in Playwright, pad tape and equivalence tests, hardware matrix | all | none |
 
-**Proposed section 33 (`Gamepad and input method`), by rule ID:** R-33.1 method switching thresholds; R-33.2 disconnect and pause policy; R-33.3 stick shaping; R-33.4 look rate and sensitivity; R-33.5 trigger hysteresis; R-33.6 default layout; R-33.7 device merge; R-33.8 swallow until release; R-33.9 families and vendor ids; R-33.10 menu intents; R-33.11 prompts come from one component; R-33.12 vibration and cue caps; R-33.13 remap, conflicts and the never-unleavable rule; R-33.14 no required holds; R-33.15 the aim-assist trigger gap. New constants: `PAD_SWITCH_STICK`, `PAD_SWITCH_MOUSE_PX`, `PAD_SWITCH_WINDOW_FRAMES`, `PAD_SWITCH_LOCKOUT_FRAMES`, `PAD_STICK_OUTER`, `PAD_DEADZONE_DEFAULT`, `PAD_DEADZONE_RANGE`, `PAD_CURVE_CHOICES`, `PAD_LOOK_RATE_RAD_S`, `PAD_PITCH_RATE_RATIO`, `PAD_LOOK_SENS_RANGE`, `PAD_TRIGGER_PRESS`, `PAD_TRIGGER_RELEASE`, `PAD_VENDOR_SONY`, `PAD_VENDOR_MICROSOFT`, `PAD_VENDOR_NINTENDO`, `PAD_GLYPH_FAMILIES`, `PAD_GLYPH_STYLE_DEFAULT`, `PAD_NAV_STICK_PRESS`, `PAD_NAV_STICK_RELEASE`, `PAD_NAV_REPEAT_DELAY_FRAMES`, `PAD_NAV_REPEAT_FRAMES`, `PAD_VIBRATION_CHOICES`, `PAD_VIBRATION_DEFAULT`, `PAD_REMAP_CAPTURE_FRAMES`, `PAD_RESET_HOLD_FRAMES`, `PAD_RUMBLE_MAX_MS`, `PAD_RUMBLE_MIN_GAP_FRAMES`, `PAD_ASSIST_TRIGGER_GAP_PP`, and the cue table.
+**Proposed section 33 (`Gamepad and input method`), by rule ID:** R-33.1 method switching thresholds; R-33.2 disconnect and pause policy; R-33.3 stick shaping; R-33.4 look rate and sensitivity; R-33.5 trigger hysteresis; R-33.6 default layout; R-33.7 device merge; R-33.8 swallow until release; R-33.9 families and vendor ids; R-33.10 menu intents; R-33.11 prompts come from one component; R-33.12 vibration and cue caps; R-33.13 remap, conflicts and the never-unleavable rule; R-33.14 no required holds; R-33.15 the aim-assist trigger gap. New constants: `PAD_SWITCH_STICK`, `PAD_SWITCH_MOUSE_PX`, `PAD_SWITCH_WINDOW_FRAMES`, `PAD_SWITCH_LOCKOUT_FRAMES`, `PAD_STICK_OUTER`, `PAD_DEADZONE_DEFAULT`, `PAD_DEADZONE_RANGE`, `PAD_CURVE_CHOICES`, `PAD_LOOK_RATE_RAD_S`, `PAD_PITCH_RATE_RATIO`, `PAD_LOOK_SENS_RANGE`, `PAD_TRIGGER_PRESS`, `PAD_TRIGGER_RELEASE`, `PAD_VENDOR_SONY`, `PAD_VENDOR_MICROSOFT`, `PAD_VENDOR_NINTENDO`, `PAD_GLYPH_FAMILIES`, `PAD_GLYPH_STYLE_DEFAULT`, `PAD_NAV_STICK_PRESS`, `PAD_NAV_STICK_RELEASE`, `PAD_NAV_REPEAT_DELAY_FRAMES`, `PAD_NAV_REPEAT_FRAMES`, `PAD_VIBRATION_CHOICES`, `PAD_VIBRATION_DEFAULT`, `PAD_REMAP_CAPTURE_FRAMES`, `PAD_RESET_HOLD_FRAMES`, `PAD_RUMBLE_MAX_MS`, `PAD_RUMBLE_MIN_GAP_FRAMES`, `PAD_ASSIST_TRIGGER_GAP_PCT`, and the cue table.
 
 ### 12.2 Decisions (owner-delegated rulings, 2026-11-20, recorded as D-555)
 
@@ -776,7 +773,7 @@ The owner delegated these to the coordinator, who ruled as below. They were ques
 | Q1 | **Option (a).** Keys show only for actions that exist: the ultimate, dash, jump, pause and the level-up picks. Slots 1 to 4 show no key, because they fire automatically and a key would be a fake control (`AGENTS.md` §5). Manual casting is out of this design; if wanted, it gets a separate design later. | §0 finding 1, §4.2 |
 | Q2 | **Agreed**, with the change from Q3: Nintendo-vendor pads get `swapped`; Microsoft-vendor and unknown standard pads get `letters`. | §4.4 |
 | Q3 | **Option (A):** self-made SVG glyphs through `tools/glyphs/build-glyphs.mjs`. **No `shapes` family.** Sony-vendor pads default to `plain`, a diamond of four dots with the active position filled; `letters` stays selectable in the override. Reason: the four face-button symbols are associated with a platform holder, no source cleared their use, and a CC0 pack omits them for that reason. | §4.1 to §4.4, §6, `PAD_GLYPH_FAMILIES` |
-| Q4 | **No aim assist now.** P1's gate includes the §3.2 measurement. If the pad's share of `directional` casts that find no target is more than 5 percentage points worse than the mouse's on the same seeds, P3 builds the §3.3 assist, strength defaulting to Off. | §3.2, R-33.15, §11 |
+| Q4 | **No aim assist now.** P1's gate includes the §3.2 measurement. If the pad's share of `directional` casts that find no target is more than 5 percentage points worse than the mouse's on the same seeds, P3 builds the §3.3 assist, strength defaulting to Off. (Re-stated by a later ruling in fires per minute: see §3.2 and the D-555 update.) | §3.2, R-33.15, §11 |
 | Q5 | **Yes.** Keyboard rebinding is in the same remap flow and table, in P3, and reverses `08` §12.4's "out of MVP" when P3 lands. | §6 |
 | Q6 | **Vibration defaults to On at Normal**; the control is shown disabled where the browser lacks `dual-rumble`. | §6.2, §7.1 |
 | Q7 | **No one-handed auto-turn camera now.** | §9 |

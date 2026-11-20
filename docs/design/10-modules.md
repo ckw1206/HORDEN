@@ -128,7 +128,7 @@ src/
                       the input method, R-33.1, R-33.2); input-method (the switch machine);
                       action-bindings (the one bindings table, R-33.6); key-labels;
                       pad/ (pad-source, pad-state, pad-profile, pad-producer, stick-shape: R-33.3 to
-                      R-33.5, R-33.9). No three, react or zustand (IR-10)
+                      R-33.5, R-33.9; nav-intent: the menu presses of R-33.8, R-33.10). No three, react or zustand (IR-10)
     settings/         SettingsService and difficulty
     (planned) audio, assets
   render/      L4
@@ -144,10 +144,10 @@ src/
     admin/            dev admin overlay panel: React over a published view-model (D-541; not re-exported by `ui`, so a production page never reaches it)
     store/ hud/ overlays/ root/
                       Zustand view-model store (store/input-store: the input method, pad family and
-                      bindings the prompts read; written by app/shell/pad-pump), in-run HUD, level-up, pause and results overlays, mount
+                      bindings the prompts read; written by app/shell/pad-pump; store/menu-press: the pad's menu presses, published by app/shell and read by the in-run overlays), in-run HUD, level-up, pause and results overlays, mount
       root/kit/       (UI v2) the component kit: window/button/tag styles (WINDOW_CSS), Notice, Toast,
                       Confirm, Tooltip, LaterShelf, LocaleMenu, the i18n catalogs and Intl formatters,
-                      monogram; InputPrompt, KeyCap, Hint and prompt-strings (R-33.11); imported as `../root/kit` (see the note below)
+                      monogram; InputPrompt, Hint and prompt-strings (R-33.11); imported as `../root/kit` (see the note below)
     start/            Start (N-1) with Boot drawn inside its window
     shell/            the hub shell: routes Start, Boot and the hub tabs; the top bar; the hub keys
     hub/              Camp (camp.tsx, creature-details.tsx), the settings tab; lab/, collection/,
