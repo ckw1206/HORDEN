@@ -2182,8 +2182,6 @@
 - **Original IP check:** web searches for each name with its role found no franchise character of that name in that role. The nearest matches are a melee android named Wren in Phantasy Star IV and a Maren on a Dragon Age fan wiki, not in the games. Sources: https://giantbomb.com/wiki/Characters/Wren, https://sega.fandom.com/wiki/Wren, https://daoce.fandom.com/wiki/Elisabeth_Cousland. All three are common given names.
 - **Reversal:** drop the two fields and restore the creature name in `buildCreatureCards` and the capitalised id in the Results unlock card.
 
-## D-563 — Steam Deck pad: the unmapped XInput layout and bumpers on every tab strip (rules R-33.16, R-33.17)
-
 ## D-563 — Steam Deck pad: the unmapped XInput layout and bumpers on every tab strip (rules R-33.16 to R-33.19)
 
 - **Source:** the owner tested on a Steam Deck (an Xbox 360-compatible pad) and reported that the left stick did not move the player, that the HUD stayed on keycaps, and that the bumpers should switch tabs in tabbed screens. The coordinator's rulings under the owner's delegation, **owner to confirm**.
