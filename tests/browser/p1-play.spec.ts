@@ -7,6 +7,8 @@ import { beginRun } from "./p2-flow";
 import { decodePngStats } from "./png-decode";
 import { calibrateAxes, fleeUntil } from "./p15-bot";
 import { installProbe } from "./p15-probe";
+import { throttleCpu } from "./support/cpu-throttle";
+import { runSeconds } from "./support/run-clock";
 import { ARENA_HALF_EXTENT_M, ENEMY_INSTANCE_CAPACITY } from "@/render/scene";
 import {
   MIN_MOVERS,
@@ -340,8 +342,10 @@ test.describe("[P1] first playable, production build", () => {
   });
 
   test("@P1 control: a paused run shows no movement and no HUD change", async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
+    await throttleCpu(page);
     await open(page);
+    const uploads = async (): Promise<number> => (await readings(page)).uploads;
 
     // Let the run get going so there is something to freeze.
     await page.keyboard.down("KeyW");
@@ -352,24 +356,34 @@ test.describe("[P1] first playable, production build", () => {
     // Positive control: while the run is live the same reader reports movement, so the
     // "no movement" below is a reading of a frozen run, not of an empty or unread buffer.
     await expect.poll(() => enemiesMoved(page), { timeout: 60_000 }).toBe(true);
-    const liveUploads = (await readings(page)).uploads;
-    await page.waitForTimeout(500);
-    expect(
-      (await readings(page)).uploads,
-      "while live, the renderer uploads every frame",
-    ).toBeGreaterThan(liveUploads);
+    // Frames are waited for, never assumed from elapsed time: a slow host can draw fewer than
+    // one in any fixed wait.
+    const liveUploads = await uploads();
+    await expect
+      .poll(uploads, { timeout: 30_000, message: "while live, the renderer uploads every frame" })
+      .toBeGreaterThan(liveUploads);
 
     // The page reports it is hidden: R-14.5 pauses a live run.
     await page.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect(page.getByTestId("pause-menu")).toBeVisible();
+    await expect(page.getByTestId("pause-menu")).toBeVisible({ timeout: 30_000 });
+    // Let the frame that was in flight land before the reference reading: two more uploads.
+    const pausedUploads = await uploads();
+    await expect.poll(uploads, { timeout: 30_000 }).toBeGreaterThan(pausedUploads + 1);
     await page.waitForTimeout(500);
 
     const frozenHud = await hud(page);
+    const frozenSeconds = await runSeconds(page);
+    expect(frozenSeconds, "the HUD shows the run timer while paused").toBeGreaterThanOrEqual(0);
     const frozenA = await readings(page);
     await page.waitForTimeout(1_000);
+    // The second reading is taken only after the paused run has drawn again, so "nothing
+    // moved" compares two drawn frames however slowly they arrive.
+    await expect
+      .poll(uploads, { timeout: 30_000, message: "a paused run still draws every frame" })
+      .toBeGreaterThan(frozenA.uploads);
     const frozenB = await readings(page);
     expect(frozenA.player, "the player is drawn while paused").not.toBeNull();
     expect(enemyCount(frozenA), "enemies are still on screen while paused").toBeGreaterThan(0);
@@ -387,10 +401,27 @@ test.describe("[P1] first playable, production build", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await page.getByTestId("pause-resume").click();
-    await expect(page.getByTestId("pause-menu")).toHaveCount(0);
+    await expect(page.getByTestId("pause-menu")).toHaveCount(0, { timeout: 30_000 });
+    // The sim is ticking again when the held key moves the drawn player off its frozen place:
+    // that shows within a tick or two, on any host.
     await expect
-      .poll(async () => (await hud(page)).timer, { timeout: 10_000 })
-      .not.toBe(frozenHud.timer);
+      .poll(async () => (await readings(page)).player, {
+        timeout: 30_000,
+        message: "after Resume the held key moves the player again",
+      })
+      .not.toEqual(frozenB.player);
+    // The timer shows whole seconds of the run, so it may need a full run second to change, and
+    // a frame runs at most `MAX_SUB_STEPS` ticks (`R-14.2`): on a slow host that is many
+    // seconds of wall time. The run is already known to tick, so this wait only has to outlast
+    // a slow second; a timer that stays frozen, or a HUD that is gone, still fails. The timer
+    // is read in one page-side read that never waits (`./support/run-clock`): a live run on a
+    // slow host leaves the page too little idle time for four waiting reads inside one poll.
+    await expect
+      .poll(() => runSeconds(page), {
+        timeout: 60_000,
+        message: "after Resume the run timer advances",
+      })
+      .toBeGreaterThan(frozenSeconds);
     await page.keyboard.up("KeyW");
   });
 

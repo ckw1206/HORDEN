@@ -73,6 +73,8 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
+      # The runners share one 4-core host with software WebGL, so shards run one at a time to keep each test's timing close to a quiet machine.
+      max-parallel: 1
       matrix:
         # Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and
         # perf specs must not share a CPU. Playwright's own `--shard` cuts the file list into
