@@ -70,7 +70,8 @@ production-build specs, where a new production spec lands; the five longest dev-
 files; the other dev-server specs, where a new dev-server spec lands, plus the feel-harness
 test), each with one worker. `browser.yml` skips a change confined to `docs/**` and `*.md`
 files, except `docs/design/13-performance.md`, which the P3 render-counter spec reads. Every job
-and shard is its own verdict. Node version: `.nvmrc`.
+and shard is its own verdict. A push skips a workflow's jobs when an earlier run of that workflow
+on the same SHA is a verdict (`docs/design/DECISIONS.md` D-564, "Verdict reuse"). Node version: `.nvmrc`.
 
 ### Switching CI back to GitHub-hosted runners
 
