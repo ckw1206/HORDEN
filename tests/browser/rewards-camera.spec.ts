@@ -13,9 +13,10 @@ import {
 } from "@/render/scene";
 import { PLAYER_DEATH_LOCKOUT_S } from "@/content/hazards";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
-import { calibrateAxes, fleeUntil } from "./p15-bot";
+import { calibrateAxes, fleeUntil, offerGone, openOffer } from "./p15-bot";
 import { installProbe, readPositions } from "./p15-probe";
 import { beginRun } from "./p2-flow";
+import { throttleCpu } from "./support/cpu-throttle";
 
 /**
  * `@Rewards` — the reward loop, the camera feel and the beats before an overlay (`01` R-24.12–R-24.14,
@@ -71,6 +72,20 @@ function installTimeline(): void {
 const timeline = (page: Page): Promise<Record<string, number>> =>
   page.evaluate(() => (window as unknown as { __rc: Record<string, number> }).__rc);
 
+/**
+ * Pick the first card of the open offer and wait until that offer has left the screen; false
+ * when none is open. The overlay itself may stay: a queued level returns to the offer screen
+ * without the run going live (`R-9.8`), and so does a round-end choice waiting behind a
+ * level-up (`R-19.10`).
+ */
+async function answerOffer(page: Page): Promise<boolean> {
+  const open = await openOffer(page);
+  if (open === null) return false;
+  await page.keyboard.press("1");
+  await offerGone(page, open, "answering a choice offer");
+  return true;
+}
+
 test.describe("[Rewards] the reward loop and the camera", () => {
   test("@Rewards-beats a level-up and a defeat each show their beat before the overlay", async ({
     page,
@@ -85,6 +100,7 @@ test.describe("[Rewards] the reward loop and the camera", () => {
       positionFloats: [16, ENEMY_FLOATS],
     });
     await page.addInitScript(installTimeline);
+    await throttleCpu(page);
     await page.goto("/");
     await beginRun(page, { difficulty: "Hard" });
     await page.locator("[data-game-host]").focus();
@@ -109,8 +125,7 @@ test.describe("[Rewards] the reward loop and the camera", () => {
       });
       await page.waitForTimeout(600);
       if ((await timeline(page)).levelOverlay !== undefined) break;
-      await page.keyboard.press("1");
-      await expect(overlay).toHaveCount(0, { timeout: 10_000 });
+      await answerOffer(page);
     }
     await expect(overlay).toBeVisible();
     await page.waitForTimeout(500);
@@ -124,8 +139,8 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     expect(levelBeatMs).toBeGreaterThanOrEqual(LEVEL_UP_BEAT_S * 1000 - 100);
     expect(levelBeatMs).toBeLessThan(1_500);
 
-    await page.keyboard.press("1");
-    await expect(overlay).toHaveCount(0, { timeout: 10_000 });
+    // Every offer queued behind the level-up is answered too, so the run is live for the dash.
+    while (await answerOffer(page));
 
     // A real dash: run, tap the dash key and capture at once (the dash lasts 0.2 s; the camera's
     // spring and the field-of-view return outlast it).
