@@ -46,6 +46,8 @@ const LOCKOUT_POLLS = 45;
 
 /** How long the left stick is given to move the player, in seconds of the run. */
 const STICK_TRAVEL_S = 1.5;
+/** How long a pad action (the ultimate, Start, a disconnect) is given to land, in seconds of the run. */
+const ACTION_LAND_S = 5;
 
 const BUTTON = { bottom: 0, right: 1, leftBumper: 4, rightTrigger: 7, start: 9 } as const;
 
@@ -71,10 +73,12 @@ async function clearLevelUp(page: Page): Promise<void> {
  * can rule one out before the action; and a button pressed then is not gameplay input and,
  * still held when play resumes, stays out until released (R-33.8). An action that met an offer
  * instead of landing is undone (`undo`), the offer skipped, and the action done again. An
- * action that neither lands nor meets an offer fails the wait.
+ * action that neither lands nor meets an offer within {@link ACTION_LAND_S} seconds of the run
+ * fails the wait, named by `what`.
  */
 async function whileLive(
   page: Page,
+  what: string,
   landed: string,
   act: () => Promise<void>,
   undo: () => Promise<void>,
@@ -82,14 +86,18 @@ async function whileLive(
   for (;;) {
     await clearLevelUp(page);
     await act();
-    const met = await page.waitForFunction(
-      (selector) =>
-        document.querySelector(selector) !== null
-          ? "landed"
-          : document.querySelector('[data-testid="level-up-overlay"]') !== null && "offer",
-      landed,
+    const met = await untilRun(page, ACTION_LAND_S, what, () =>
+      page.evaluate(
+        (selector) =>
+          document.querySelector(selector) !== null
+            ? "landed"
+            : document.querySelector('[data-testid="level-up-overlay"]') !== null
+              ? "offer"
+              : null,
+        landed,
+      ),
     );
-    if ((await met.jsonValue()) === "landed") return;
+    if (met === "landed") return;
     await undo();
   }
 }
@@ -213,6 +221,7 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
   };
   await whileLive(
     page,
+    "the right trigger fired the ultimate",
     '[data-testid="hud-ultimate"][data-ready="false"]',
     () => pad(page, `press(${BUTTON.rightTrigger})`),
     release(BUTTON.rightTrigger),
@@ -222,6 +231,7 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
   // 5. Start pauses with no pointer lock held, and Resume shows the start glyph.
   await whileLive(
     page,
+    "Start paused the run",
     '[data-testid="pause-menu"]',
     () => pad(page, `press(${BUTTON.start})`),
     release(BUTTON.start),
@@ -256,6 +266,7 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
   await expect(page.getByTestId("run-ui")).toHaveAttribute("data-input-method", "gamepad");
   await whileLive(
     page,
+    "the pad's disconnect paused the run",
     '[data-testid="pause-menu"]',
     () => pad(page, "disconnect()"),
     async () => {
