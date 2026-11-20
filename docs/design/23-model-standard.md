@@ -263,9 +263,11 @@ reads the committed files and runs the validator as a boss.
   leaves the procedural model (`09` §11.9), as does a class file without the player clips. It
   feeds `player-animation` the lane's pose and `player.grounded` and the cues `cueSkill`
   (from `skillCast`), `cueHit` (from `flashHit`) and `cueDeath`, and applies the result to the
-  model's rig (D-532). The facing is the aim; the hips turn toward the heading, and a heading
-  more than 115 degrees off plays the gait backwards (`R-27.12`; this replaces D-525's single
-  reversed `move`).
+  model's rig (D-532). The facing is presentation state (`R-27.20`): a dash's or leap's travel, else a
+  cast's target or (for a cast fired along the aim) the aim for the clip and a hold, else the
+  heading, else the last facing; the hips turn toward the heading, and a heading more than 115
+  degrees off plays the gait backwards (`R-27.12`; this replaces D-525's single reversed
+  `move`).
 - `render/scene/boss-actors` draws each boss lane's model (`guardian_rootbeast` on `BOSS`,
   `finalboss_rootheart` on `BOSS_FINAL`) and hides that lane's instanced placeholder while it
   is drawn or loading (at zero size, keeping the row's translation); a lane with two live

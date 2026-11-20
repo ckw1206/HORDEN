@@ -1,7 +1,8 @@
 import { Group, type Camera, type InstancedMesh, type Scene } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MESH_KIND } from "@/core/contracts";
-import { VISUALS, createRunRenderer, type RunRenderer } from "@/render/scene";
+import { allocHandle } from "@/core/ecs";
+import { IMPACT_KIND, VISUALS, createRunRenderer, type RunRenderer } from "@/render/scene";
 import { fake2dContext } from "./fake-2d-context";
 import { makeSnapshot } from "./snapshot-fixture";
 
@@ -13,6 +14,7 @@ const actors = vi.hoisted(() => ({
   awaiting: false,
   bossAwaiting: false,
   drawn: [] as number[],
+  cued: [] as [string, number | undefined][],
 }));
 
 vi.mock("three", async (importOriginal) => {
@@ -48,6 +50,9 @@ vi.mock("@/render/scene/character-actors", async (importOriginal) => {
         return true;
       },
       cueHit(): void {},
+      cueSkill(skillId: string, yaw?: number): void {
+        actors.cued.push([skillId, yaw]);
+      },
       glow(): void {},
       dispose(): void {},
     }),
@@ -112,6 +117,7 @@ beforeEach(() => {
   actors.awaiting = false;
   actors.bossAwaiting = false;
   actors.drawn.length = 0;
+  actors.cued.length = 0;
 });
 
 describe("the player lane while its class model is drawn — 23 §8", () => {
@@ -218,5 +224,50 @@ describe("the boss lane while its model loads — 23 §8", () => {
     actors.bossAwaiting = false;
     const m = drawBoss().instanceMatrix.array;
     expect(Math.abs(m[0]!)).toBeGreaterThan(0);
+  });
+});
+
+describe("the player model's facing cue from a cast — R-27.20", () => {
+  const ENEMY = 3;
+  const snap = (tick: number): ReturnType<typeof makeSnapshot> =>
+    makeSnapshot(
+      [
+        { index: 7, x: 0, z: 0, meshKind: MESH_KIND.PLAYER },
+        { index: ENEMY, x: 4, z: 4, meshKind: MESH_KIND.ENEMY_BASIC },
+      ],
+      { tick, alpha: 1, player: { index: 7, rotY: 0.25 } },
+    );
+  const cast = (skillId: string, targetHandle: number): [string, number | undefined] => {
+    const renderer = mount();
+    renderer.draw(snap(1), 1 / 60, null);
+    renderer.skillCast?.({ skillId, x: 0, y: 0, z: 0, targetHandle });
+    renderer.dispose();
+    expect(actors.cued).toHaveLength(1);
+    return actors.cued.pop()!;
+  };
+
+  it("R-27.20: a cast at a drawn target hands the model the yaw toward it", () => {
+    expect(cast("cinder_bolt", allocHandle(ENEMY, 0))[1]).toBeCloseTo(Math.PI / 4, 9);
+  });
+
+  it("R-27.20: with no target, a cone fired along the aim hands the aim; a radial cast hands nothing", () => {
+    expect(cast("sundering_arc", 0)[1]).toBeCloseTo(0.25, 9);
+    expect(cast("flame_nova", 0)[1]).toBeUndefined();
+  });
+
+  it("R-27.20, R-28.8: held frames do not step the model, so its facing does not advance", () => {
+    const renderer = mount();
+    const enemy = allocHandle(ENEMY, 0);
+    renderer.draw(snap(1), 1 / 60, null);
+    renderer.draw(snap(2), 1 / 60, null);
+    expect(actors.drawn).toHaveLength(2);
+    renderer.flashHit!(enemy, { amount: 9, wasCrit: true, self: false, evaded: false });
+    renderer.impact!({ cause: IMPACT_KIND.DIED, handle: enemy, self: false });
+    for (let t = 3; t < 6; t += 1) {
+      renderer.draw(snap(t), 1 / 60, null);
+      expect(renderer.stats!.heldFrames).toBe(t - 2);
+    }
+    expect(actors.drawn).toHaveLength(2);
+    renderer.dispose();
   });
 });

@@ -478,12 +478,19 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
           locoSum
         : ANIM_JOG_CYCLE_M);
 
-    // The facing (`R-27.20`): a cast's direction while it lasts, else the heading, else held.
+    // The facing (`R-27.20`): a dash or leap's travel, else a cast's direction while it lasts,
+    // else the heading, else held.
     const headingSpeed = Math.sqrt(vx * vx + vz * vz);
     const moving = headingSpeed > ANIM_IDLE_BELOW_MPS * 2;
     castFaceLeft = Math.max(0, castFaceLeft - dt);
     if (!dead) {
-      const faceGoal = castFaceLeft > 0 ? castYaw : moving ? Math.atan2(vx, vz) : facing;
+      const faceGoal = dashing
+        ? Math.atan2(stepX, stepZ)
+        : castFaceLeft > 0
+          ? castYaw
+          : moving
+            ? Math.atan2(vx, vz)
+            : facing;
       facing = wrapPi(facing + wrapPi(faceGoal - facing) * Math.min(1, dt * ANIM_FACE_TURN_PER_S));
     }
 

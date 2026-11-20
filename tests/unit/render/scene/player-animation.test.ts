@@ -641,6 +641,59 @@ describe("R-27.20 facing", () => {
     expect(turned).toBeLessThan(90 * DEG);
   });
 
+  it("R-27.20: a turn takes the shorter arc, across the wrap at ±180°", () => {
+    const r = new Rig();
+    r.f.rotY = 170 * DEG;
+    r.run(DT);
+    r.anim.cueAction("attack", -170 * DEG);
+    r.run(3 * DT);
+    expect(Math.abs(r.anim.facingYaw)).toBeGreaterThan(160 * DEG);
+  });
+
+  it("R-27.20: a dash from standing faces its direction of travel, and the model keeps it after", () => {
+    const r = new Rig();
+    r.vz = 6;
+    r.run(1);
+    r.vz = 0;
+    r.run(0.5);
+    r.f.rotY = Math.PI / 2; // aim +x: R-3.15 dashes along it with no move input
+    r.vx = 40;
+    r.run(9 * DT);
+    expect(r.anim.state).toBe("roll");
+    expect(near(r.anim.facingYaw, Math.PI / 2)).toBeLessThan(5 * DEG);
+    r.vx = 0;
+    r.run(1);
+    expect(near(r.anim.facingYaw, Math.PI / 2)).toBeLessThan(5 * DEG);
+  });
+
+  it("R-27.20: a dash while running and casting faces the dash, then the cast hold and the heading resume", () => {
+    const r = new Rig();
+    r.vz = 6;
+    r.run(1);
+    r.anim.cueAction("attack", -Math.PI / 2);
+    r.vz = 0;
+    r.vx = 40;
+    r.run(9 * DT);
+    expect(near(r.anim.facingYaw, Math.PI / 2)).toBeLessThan(5 * DEG);
+    r.vx = 0;
+    r.vz = 6;
+    r.run(0.3); // the attack's hold still runs
+    expect(near(r.anim.facingYaw, -Math.PI / 2)).toBeLessThan(1 * DEG);
+    r.run(1.5);
+    expect(near(r.anim.facingYaw, 0)).toBeLessThan(1 * DEG);
+  });
+
+  it("R-27.20: the Warrior's leap (R-21.4) faces its direction of travel", () => {
+    const r = new Rig();
+    r.vz = 6;
+    r.run(1);
+    r.vz = 0;
+    r.f.grounded = false;
+    r.vx = -17.5;
+    r.run(0.4);
+    expect(near(r.anim.facingYaw, -Math.PI / 2)).toBeLessThan(1 * DEG);
+  });
+
   it("R-27.20: a dead model does not turn", () => {
     const r = new Rig();
     r.run(DT);

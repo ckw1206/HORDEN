@@ -158,6 +158,7 @@ import { createBakedOutlineMaterial, createBakedToonMaterial } from "./baked-ski
 import { createBossActors } from "./boss-actors";
 import { createEnemyActors } from "./enemy-actors";
 import { createCharacterActors } from "./character-actors";
+import { skillFiresAlongAim } from "./skill-action";
 import { createLootItemMeshes } from "./loot-item-meshes";
 import {
   createGradientMap,
@@ -994,8 +995,10 @@ function assemble(
         dz = castTarget.z - info.z;
         yaw = Math.atan2(dx, dz);
       }
-      // R-27.20: the model turns to a cast's target; a cast with none keeps its facing.
-      characters.cueSkill(info.skillId, hasTarget ? yaw : undefined);
+      // R-27.20: the model turns to a cast's target, or with none to the aim of a cast fired
+      // along it; a radial cast with no target keeps its facing.
+      const faces = hasTarget || (snap !== null && skillFiresAlongAim(info.skillId));
+      characters.cueSkill(info.skillId, faces ? yaw : undefined);
       playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
       playLingerAtCast(
         effects,
