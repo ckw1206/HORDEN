@@ -261,6 +261,14 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
   assertNoErrors(diagnostics);
 });
 
+/**
+ * What this guards, and what it does not: the status sprite draws (lit pixels) and its atlas is a
+ * `DataArrayTexture`. The lit-pixel count cannot tell the array from a flat atlas, and a border
+ * texel of a minified status sprite cannot either: the shipped status cells are black to their
+ * edges, so a flat atlas bleeds nothing visible there. Only the `isDataArrayTexture` assertion
+ * guards the layout; the bleed itself is measured on the ring cells above and on the layers in
+ * `tests/render/vfx/atlas.test.ts` (`DECISIONS.md` D-554).
+ */
 test("@AtlasBleed a status sprite draws through the array texture", async ({ page }) => {
   test.setTimeout(120_000);
   const diagnostics = collectErrors(page);

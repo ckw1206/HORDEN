@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Group, InstancedMesh, MeshToonMaterial } from "three";
+import { Group, InstancedMesh, MeshToonMaterial, type Material } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it, vi } from "vitest";
@@ -293,6 +293,84 @@ describe("createNatureProps", () => {
     nature.update(70, 70);
     expect(drawn().triangles).toBe(natureTriangles(VERDANT));
     expect(natureTriangles(VERDANT, R)).toBeLessThan(natureTriangles(VERDANT));
+    nature.dispose();
+  });
+
+  it("R-30.5: only low ground cover writes no depth; bushes, logs, stumps and the big props keep theirs", async () => {
+    const { root, nature } = setup("/", fromDisk);
+    nature.setMap(VERDANT);
+    await settle();
+    const meshes = root.children as InstancedMesh[];
+    let at = 0;
+    const seen = { ground: 0, volumetric: 0 };
+    for (const p of NATURE_PROPS[VERDANT]!) {
+      const group = [meshes[at]!, ...(p.outline ? [meshes[at + 1]!] : [])];
+      at += group.length;
+      const ground = p.solid === undefined && !p.outline;
+      for (const mesh of group) {
+        const mat = mesh.material as Material;
+        expect(mat.depthWrite, `${p.id} depthWrite`).toBe(!ground);
+        expect(mesh.renderOrder > 0, `${p.id} draws after the actors`).toBe(ground);
+      }
+      seen[ground ? "ground" : "volumetric"] += 1;
+    }
+    // the classes are the ones the rule names
+    const ids = (g: boolean): string[] =>
+      NATURE_PROPS[VERDANT]!.filter((p) => (p.solid === undefined && !p.outline) === g).map(
+        (p) => p.id,
+      );
+    expect(ids(true)).toEqual([
+      "verdant_grass",
+      "verdant_flower_pink",
+      "verdant_flower_gold",
+      "verdant_flower_white",
+    ]);
+    for (const id of ["verdant_bush", "verdant_log", "verdant_stump"])
+      expect(ids(false)).toContain(id);
+    expect(seen.ground).toBe(4);
+    nature.dispose();
+  });
+
+  it("13 section 5: a re-cull creates no iterator, so the render path allocates none", async () => {
+    const { nature } = setup("/", fromDisk);
+    nature.setRenderDistance(55);
+    nature.setMap(VERDANT);
+    await settle();
+    // Iterator creation is counted, not sampled from the heap: the optimiser can elide one
+    // iterator's bytes, so a heap budget cannot tell `Map.values()` from an indexed loop.
+    const made = (): number => {
+      let n = 0;
+      const patched: [object, PropertyKey, unknown][] = [];
+      const count = (proto: object, key: PropertyKey): void => {
+        const original = (proto as Record<PropertyKey, unknown>)[key] as (this: unknown) => unknown;
+        patched.push([proto, key, original]);
+        (proto as Record<PropertyKey, unknown>)[key] = function (this: unknown) {
+          n += 1;
+          return original.call(this);
+        };
+      };
+      count(Map.prototype, "values");
+      count(Map.prototype, "keys");
+      count(Map.prototype, "entries");
+      count(Map.prototype, Symbol.iterator);
+      count(Set.prototype, "values");
+      count(Array.prototype, Symbol.iterator);
+      let during = 0;
+      try {
+        // each call moves far past the margin, so every call re-culls
+        nature.update(-40, 30);
+        nature.update(40, -30);
+        nature.update(-40, 30);
+        during = n;
+      } finally {
+        for (let i = 0; i < patched.length; i += 1) {
+          const [proto, key, original] = patched[i]!;
+          (proto as Record<PropertyKey, unknown>)[key] = original;
+        }
+      }
+      return during;
+    };
+    expect(made()).toBe(0);
     nature.dispose();
   });
 

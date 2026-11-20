@@ -41,14 +41,13 @@ import { mergedGeometry } from "./loot-item-meshes";
 import { composeInstanceMatrix } from "./snapshot-bridge";
 
 /**
- * Draw order of decoration among the opaque meshes (`R-30.5`): after every actor and big prop, the
- * outline hull before the body it surrounds. Decoration writes no depth, so a telegraph decal (drawn
- * after the opaque pass) lies over ground cover while a tree, a rock or an actor still hides the
- * part of a decal behind it. Ground cover therefore layers by draw order, not by depth: a hull
- * first, so a body paints over its own outline.
+ * Draw order of low ground cover among the opaque meshes (`R-30.5`): after every actor and big prop.
+ * Ground cover (grass, flowers, stones: decoration with no outline) writes no depth, so a telegraph
+ * decal, drawn after the opaque pass, lies over it. Volumetric decoration (bushes, logs, stumps)
+ * keeps the shared materials and their depth writes, resolves its own faces by depth and hides a
+ * decal behind it like a rock or a tree. Ground cover layers by draw order, not by depth.
  */
-const DECOR_HULL_ORDER = 1;
-const DECOR_BODY_ORDER = 2;
+const GROUND_ORDER = 1;
 
 /** A copy of `source` that tests depth but writes none, with the shader patches of the original. */
 function withoutDepthWrite<T extends Material>(source: T): T {
@@ -66,6 +65,8 @@ interface MapSet {
   readonly geometries: BufferGeometry[];
   /** Per prop id: the meshes, the matrices and the slots used by the scatter. */
   readonly kinds: Map<string, KindMeshes>;
+  /** The decoration kinds, in a preallocated list the re-cull walks. */
+  readonly decor: KindMeshes[];
 }
 
 /** The instanced meshes of one prop kind and how its slots are used. */
@@ -120,8 +121,7 @@ export function createNatureProps(
   loader: (url: string) => Promise<LoadedGltf> = loadGltfAsset,
 ): NatureProps {
   const sets = new Map<string, MapSet>();
-  const decorBody = withoutDepthWrite(body);
-  const decorOutline = withoutDepthWrite(outline);
+  const groundBody = withoutDepthWrite(body);
   let active = "";
   let disposed = false;
   let renderDistanceM = Infinity;
@@ -195,8 +195,9 @@ export function createNatureProps(
           geometry.computeBoundingBox();
           const bb = geometry.boundingBox!;
           const decorative = prop.solid === undefined;
-          const bodyMesh = staticMesh(geometry, decorative ? decorBody : body, matrices, capacity);
-          if (decorative) bodyMesh.renderOrder = DECOR_BODY_ORDER;
+          const ground = decorative && !prop.outline;
+          const bodyMesh = staticMesh(geometry, ground ? groundBody : body, matrices, capacity);
+          if (ground) bodyMesh.renderOrder = GROUND_ORDER;
           bodyMesh.count = keptCount;
           set.meshes.push(bodyMesh);
           root.add(bodyMesh);
@@ -204,14 +205,13 @@ export function createNatureProps(
           if (prop.outline) {
             const hull = buildOutlineGeometry(geometry, hullWidthM(geometry));
             set.geometries.push(hull);
-            hullMesh = staticMesh(hull, decorative ? decorOutline : outline, matrices, capacity);
-            if (decorative) hullMesh.renderOrder = DECOR_HULL_ORDER;
+            hullMesh = staticMesh(hull, outline, matrices, capacity);
             hullMesh.instanceMatrix = bodyMesh.instanceMatrix;
             hullMesh.count = keptCount;
             set.meshes.push(hullMesh);
             root.add(hullMesh);
           }
-          set.kinds.set(prop.id, {
+          const kindMeshes: KindMeshes = {
             body: bodyMesh,
             hull: hullMesh,
             matrices,
@@ -231,7 +231,9 @@ export function createNatureProps(
               minZ: bb.min.z,
               maxZ: bb.max.z,
             },
-          });
+          };
+          set.kinds.set(prop.id, kindMeshes);
+          if (decorative) set.decor.push(kindMeshes);
         });
         set.state = "ready";
         refresh();
@@ -306,9 +308,9 @@ export function createNatureProps(
   const cullDecor = (set: MapSet): void => {
     const reach = renderDistanceM + NATURE_DECOR_CULL_MARGIN_M;
     const reach2 = reach * reach;
-    for (const kind of set.kinds.values()) {
-      const spots = kind.spots;
-      if (spots === null) continue;
+    for (let k = 0; k < set.decor.length; k += 1) {
+      const kind = set.decor[k]!;
+      const spots = kind.spots!;
       const src = kind.matrices;
       const dst = kind.body.instanceMatrix.array as Float32Array;
       let n = 0;
@@ -340,7 +342,13 @@ export function createNatureProps(
     setMap(mapId): void {
       active = mapId;
       if (baseUrl !== null && NATURE_PROPS[mapId] !== undefined && !sets.has(mapId)) {
-        const set: MapSet = { state: "idle", meshes: [], geometries: [], kinds: new Map() };
+        const set: MapSet = {
+          state: "idle",
+          meshes: [],
+          geometries: [],
+          kinds: new Map(),
+          decor: [],
+        };
         sets.set(mapId, set);
         load(mapId, set);
       }
@@ -369,8 +377,7 @@ export function createNatureProps(
     },
     dispose(): void {
       disposed = true;
-      decorBody.dispose();
-      decorOutline.dispose();
+      groundBody.dispose();
       for (const set of sets.values()) {
         for (const mesh of set.meshes) mesh.dispose();
         for (const geometry of set.geometries) geometry.dispose();

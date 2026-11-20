@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PERF_TIERS } from "../../src/render/scene/scene-config";
 import { collectErrors, assertNoErrors } from "./m0-canvas.assert";
 
 /**
@@ -12,6 +13,8 @@ import { collectErrors, assertNoErrors } from "./m0-canvas.assert";
  */
 
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/world-pass");
+/** `13` §7.1 High: the draw-call budget (the rulebook has no constant for it, only the table). */
+const HIGH_DRAW_CALLS = 150;
 const TAG = process.env.WORLD_TAG ?? "AFTER";
 
 interface SceneModule {
@@ -159,9 +162,10 @@ for (const map of MAPS) {
     );
     expect(Object.keys(metrics).length).toBe(regionCount * SPOTS.length);
     // `13` §7.1 and §7.2, High tier: the scene stays inside the draw-call and triangle budgets.
+    const high = PERF_TIERS.high;
     for (const [view, m] of Object.entries(metrics)) {
-      expect(m.calls, `${view} draw calls`).toBeLessThanOrEqual(150);
-      expect(m.triangles, `${view} triangles`).toBeLessThanOrEqual(1_500_000);
+      expect(m.calls, `${view} draw calls`).toBeLessThanOrEqual(HIGH_DRAW_CALLS);
+      expect(m.triangles, `${view} triangles`).toBeLessThanOrEqual(high.triangleBudget);
     }
     // The corner is far enough from the far side of the arena that the render-distance cull bites.
     for (let region = 1; region <= regionCount; region += 1) {
@@ -321,5 +325,93 @@ test("@WorldPass a telegraph over the densest grass is not hidden by it", async 
   );
   expect(result.grass, "the telegraph stands on dense grass").toBeGreaterThanOrEqual(10);
   expect(result.after, "the decal draws over the grass").toBeGreaterThan(result.before * 1.05);
+  assertNoErrors(diagnostics);
+});
+
+/**
+ * `R-30.5`: a bush is volumetric decoration, so it keeps its depth writes and resolves its own
+ * faces by depth (a back leaf never paints over a front one). A close-up of the bush nearest the
+ * arena centre is written to `artifacts/world-pass/${TAG}-bush-closeup.png`; the material-level
+ * guard is `tests/unit/render/scene/nature-props.test.ts`.
+ */
+test("@WorldPass a bush close-up is written for the depth ruling", async ({ page }) => {
+  test.setTimeout(120_000);
+  const diagnostics = collectErrors(page);
+  await blankPage(page);
+  const result = await page.evaluate(async () => {
+    const mapsUrl = "/src/content/maps/index.ts";
+    const maps = (await import(
+      /* @vite-ignore */ mapsUrl
+    )) as typeof import("../../src/content/maps");
+    const sceneUrl = "/src/render/scene/index.ts";
+    const mod = (await import(/* @vite-ignore */ sceneUrl)) as {
+      createRunRenderer(host: HTMLElement): {
+        readonly canvas: HTMLCanvasElement;
+        draw(snapshot: unknown, dtSeconds: number, input: unknown): void;
+        dispose(): void;
+      };
+    };
+    const map = maps.requireMap("map_verdant_wilds");
+    const kinds = maps.MAP_PROP_SETS["map_verdant_wilds"]!.kinds;
+    const bushKind = kinds.findIndex((k) => k.id === "verdant_bush");
+    const bushes = maps.decorPropInstances(map).filter((d) => d.kindIndex === bushKind);
+    let bush = bushes[0]!;
+    for (const b of bushes) {
+      if (Math.hypot(b.x, b.z - 6) < Math.hypot(bush.x, bush.z - 6)) bush = b;
+    }
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;";
+    document.body.appendChild(host);
+    const renderer = mod.createRunRenderer(host);
+    const handleOf = (i: number): number => 2 ** 32 + i + 1;
+    const px = bush.x;
+    const pz = bush.z - 3;
+    const snapshot = (tick: number) => ({
+      tick,
+      alpha: 0,
+      mapId: "map_verdant_wilds",
+      regionIndex: 1,
+      entities: Float32Array.from([1, px, 0, pz, 0, 4, 0]),
+      entityHandles: Float64Array.from([handleOf(0)]),
+      player: { handle: handleOf(0), x: px, y: 0, z: pz, rotY: 0, grounded: true },
+      lockOnHandle: null,
+      bosses: [],
+      attackRows: new Float32Array(8),
+      attackKeys: [],
+      attackCount: 0,
+    });
+    let tick = 100;
+    const calls = { n: 0 };
+    const proto = WebGL2RenderingContext.prototype as unknown as Record<string, unknown>;
+    for (const name of ["drawElements", "drawElementsInstanced"]) {
+      const orig = proto[name] as (...a: number[]) => void;
+      proto[name] = function (this: unknown, ...a: number[]) {
+        calls.n += 1;
+        return orig.apply(this, a);
+      };
+    }
+    let last = -1;
+    let stable = 0;
+    for (let wait = 0; wait < 150 && stable < 8; wait += 1) {
+      await new Promise((r) => setTimeout(r, 100));
+      calls.n = 0;
+      renderer.draw(snapshot(tick++), 0.016, null);
+      stable = calls.n === last ? stable + 1 : 0;
+      last = calls.n;
+    }
+    for (let i = 0; i < 12; i += 1) renderer.draw(snapshot(tick++), 1 / 60, null);
+    const scratch = document.createElement("canvas");
+    scratch.width = 1280;
+    scratch.height = 720;
+    scratch.getContext("2d")!.drawImage(renderer.canvas, 0, 0, 1280, 720);
+    const png = scratch.toDataURL("image/png");
+    renderer.dispose();
+    return { png };
+  });
+  mkdirSync(ARTIFACTS, { recursive: true });
+  writeFileSync(
+    resolve(ARTIFACTS, `${TAG}-bush-closeup.png`),
+    Buffer.from(result.png.slice(result.png.indexOf(",") + 1), "base64"),
+  );
   assertNoErrors(diagnostics);
 });
