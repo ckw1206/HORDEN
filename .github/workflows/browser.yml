@@ -12,7 +12,7 @@ on:
         default: variable
         options: [variable, ubuntu-latest]
       filter:
-        description: "Run only these tests instead of the shards: spec paths (each with an optional :line) or --grep=<pattern>, space-separated, no quotes"
+        description: "Run only these tests instead of the shards: arguments for playwright test (spec paths with an optional :line, and any option such as --grep=<pattern>), split on whitespace, no quotes, no globs"
         type: string
         default: ""
       project:
@@ -214,12 +214,13 @@ jobs:
       # Mesa's EGL, GL and Vulkan drivers, which the GPU switches load through ANGLE.
       - if: env.BROWSER_GPU_ARGS != ''
         run: apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgbm1 libgles2 libgl1 libglx-mesa0 mesa-vulkan-drivers
-      # The input reaches the shell as data through the environment, split on spaces, never evaluated.
+      # The input reaches the shell as data through the environment. It is split on whitespace into arguments for `playwright test`, so it may carry any Playwright option as well as spec paths; `set -f` stops pathname expansion, and nothing is evaluated (no quotes, variables or substitutions), so an argument cannot contain a space.
       - env:
           FILTER: ${{ inputs.filter }}
           PROJECT: ${{ inputs.project }}
         run: |
           echo "Filter: \`$FILTER\` on project \`$PROJECT\`" >> "$GITHUB_STEP_SUMMARY"
+          set -f
           # shellcheck disable=SC2086
           pnpm exec playwright test $FILTER --project="$PROJECT"
       - if: failure()
