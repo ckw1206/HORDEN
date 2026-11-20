@@ -196,12 +196,43 @@ describe("R-33.16 unmapped XInput layout", () => {
         [0, -1],
         [-1, 0],
         [1, -1],
+        [-1, -1],
+        [-0.95, -0.95],
+        [1, 0],
+        [0, 1],
       ] as const) {
         expect(poll(out, xpad(BT, [0, 0, 0, 0, x, y, -1, -1])), `stick ${x},${y}`).toEqual([0, 0]);
       }
     });
 
-    it("R-33.19: a trigger held half-pulled does not latch until both axes rest", () => {
+    it("R-33.19: only the exact six-axis shape reads axes 4 and 5 as triggers", () => {
+      for (const n of [5, 7, 8]) {
+        const out = createPadState();
+        const rest = Array.from({ length: n }, () => -1);
+        const pulled = Array.from({ length: n }, () => 1);
+        poll(out, xpad(XPAD, rest));
+        expect(poll(out, xpad(XPAD, pulled)), `${n} axes`).toEqual([0, 0]);
+      }
+    });
+
+    it("R-33.19: each trigger axis latches on its own, so an axis first reported at 0 works after one release", () => {
+      const out = createPadState();
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 0, 0]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, 0])), "pulled before any rest").toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, -1, 0]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, 0])), "LT alone released once").toEqual([1, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, 1])), "RT not yet rested").toEqual([1, 0]);
+    });
+
+    it("R-33.19: a trigger held at connect presses only after it is released and pulled again", () => {
+      const out = createPadState();
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, -1]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, -1]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, -1, -1]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, -1]))).toEqual([1, 0]);
+    });
+
+    it("R-33.19: a trigger held half-pulled does not latch until its axis rests", () => {
       const out = createPadState();
       expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 0, -1]))).toEqual([0, 0]);
       expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 0.8, -1]))).toEqual([0, 0]);
