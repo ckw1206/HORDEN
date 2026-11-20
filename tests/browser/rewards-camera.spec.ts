@@ -12,6 +12,7 @@ import {
   RUN_END_BEAT_DEFEAT_S,
 } from "@/render/scene";
 import { PLAYER_DEATH_LOCKOUT_S } from "@/content/hazards";
+import { TICKS_PER_SECOND } from "@/core/time";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { calibrateAxes, fleeUntil, offerGone, openOffer } from "./p15-bot";
 import { installProbe, readPositions } from "./p15-probe";
@@ -53,6 +54,11 @@ function installTimeline(): void {
   (window as unknown as { __rc: Record<string, number> }).__rc = rc;
   const seen = (id: string): boolean => document.querySelector(`[data-testid="${id}"]`) !== null;
   let hudWas = false;
+  // The run's own clock, read from the dev admin hook only when a mark is set.
+  const tick = (): number =>
+    (
+      window as unknown as { __hordenAdmin?: { state(): { readout: { tick: number } } } }
+    ).__hordenAdmin?.state().readout.tick ?? -1;
   const watch = (): void => {
     const now = performance.now();
     if (seen("hud-level-flash") && rc.levelFlash === undefined) rc.levelFlash = now;
@@ -61,10 +67,16 @@ function installTimeline(): void {
       rc.levelOverlay = now;
     // The player's death: the HUD's health text first reads zero (`R-7.8`, `R-28.14`).
     const hp = document.querySelector('[data-testid="hud-hp-text"]')?.textContent ?? "";
-    if (/^\s*0\s*\//.test(hp) && rc.hpZero === undefined) rc.hpZero = now;
+    if (/^\s*0\s*\//.test(hp) && rc.hpZero === undefined) {
+      rc.hpZero = now;
+      rc.hpZeroTick = tick();
+    }
     if (seen("hud")) hudWas = true;
     if (hudWas && !seen("hud") && rc.hudGone === undefined) rc.hudGone = now;
-    if (seen("results-screen") && rc.results === undefined) rc.results = now;
+    if (seen("results-screen") && rc.results === undefined) {
+      rc.results = now;
+      rc.resultsTick = tick();
+    }
   };
   new MutationObserver(watch).observe(document, { childList: true, subtree: true });
 }
@@ -183,8 +195,13 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     expect(end.hpZero, "the health reached zero").toBeDefined();
     expect(end.results! - end.hpZero!).toBeGreaterThanOrEqual(RUN_END_BEAT_DEFEAT_S * 1000 - 100);
     // And not a beat late: the results open within the lockout (`R-7.8`) of the death, with a margin
-    // for the frame the readout trails by.
-    expect(end.results! - end.hpZero!).toBeLessThanOrEqual(PLAYER_DEATH_LOCKOUT_S * 1000 + 400);
+    // for the frame the readout trails by. The lockout is counted in ticks, and a page that draws
+    // slowly steps fewer ticks than the wall clock asks for (`R-14.2`), so this bound is read on
+    // the run's clock.
+    expect(end.hpZeroTick, "the run's tick was read at the death").toBeGreaterThan(0);
+    expect((end.resultsTick! - end.hpZeroTick!) / TICKS_PER_SECOND).toBeLessThanOrEqual(
+      PLAYER_DEATH_LOCKOUT_S + 0.4,
+    );
     expect(endBeatMs).toBeLessThan(2_000);
     assertNoErrors(diagnostics);
   });
