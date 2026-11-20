@@ -22,17 +22,11 @@ const GATE_SPEC = /(?:^|[\\/])p(?:1|15|2|3)-[^\\/]*\.spec\.ts$/;
 
 /**
  * Hardware WebGL is opt-in: `BROWSER_GPU_ARGS` holds the Chromium switches that select a GPU
- * backend on the host (space-separated), and `BROWSER_GPU_CHANNEL` the browser channel to launch
- * them on. Unset, the launch is Playwright's default, which renders WebGL in software.
+ * backend on the host, space-separated (`docs/design/DECISIONS.md` D-564). Unset, the launch is
+ * Playwright's default, which renders WebGL in software.
  */
 const GPU_ARGS = (process.env.BROWSER_GPU_ARGS ?? "").split(/\s+/).filter(Boolean);
-const GPU_USE =
-  GPU_ARGS.length > 0
-    ? {
-        ...(process.env.BROWSER_GPU_CHANNEL ? { channel: process.env.BROWSER_GPU_CHANNEL } : {}),
-        launchOptions: { args: GPU_ARGS },
-      }
-    : {};
+const GPU_USE = GPU_ARGS.length > 0 ? { launchOptions: { args: GPU_ARGS } } : {};
 
 export default defineConfig({
   testDir: "tests/browser",
