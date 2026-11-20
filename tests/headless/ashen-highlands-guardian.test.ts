@@ -13,9 +13,10 @@ import { PlayBot, driveRun } from "../harness/play-bot";
 
 /**
  * Measured on Normal on linux/amd64 once enemies resolve in the physics engine (D-529): every seed
- * of 1..12 but 3 and 5 reaches both gate encounters; seed 1 is the first. Seeds 3 and 5 did before.
+ * of 1..12 but 3 and 5 reached both gate encounters; once the world pass added props (D-554) seed 1
+ * stopped short of region 2 and seed 2 is the first that reaches both.
  */
-const SEED = 1;
+const SEED = 2;
 const MAX_TICKS = 100_000;
 
 function playToFinalBoss(seed: number) {

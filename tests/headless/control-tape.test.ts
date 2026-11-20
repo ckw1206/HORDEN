@@ -69,10 +69,10 @@ import { makeSim, type SimHarness } from "../harness/make-sim";
 import { PlayBot } from "../harness/play-bot";
 
 /** The run seed both halves drive — same seed and fixture; once the region is quiet, the seeking tape is the only axis for the parking and the charge. */
-// Seed 3, chosen from seeds 1 to 12 on linux/amd64 once enemies resolve in the physics engine
-// (D-529; seeds 3, 5 and 10 qualify); it was seed 8 once big props block (D-526) and seed 4 before.
+// Seed 1: the first of seeds 1 to 12 that qualifies on linux/amd64 once the world pass added props
+// (D-554); it was seed 3 before (D-529), seed 8 once big props block (D-526) and seed 4 before.
 // Only a qualifying seed leaves the seeking tape able to park and charge.
-const RUN_SEED = 3;
+const RUN_SEED = 1;
 
 /**
  * Ticks both halves drive.

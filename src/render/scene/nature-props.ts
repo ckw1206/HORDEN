@@ -10,8 +10,8 @@
  *
  * **Drawn equals solid.** A big kind (a tree, a large rock) draws exactly the instances
  * `content/maps` keeps as colliders (`solidPropInstances`), at the same transform, so every
- * drawn tree blocks and every blocking tree is drawn. Ground cover and small kinds draw every
- * hash instance and have no collider. The region's authored tree and rock obstacles are drawn by
+ * drawn tree blocks and every blocking tree is drawn. Ground cover and small kinds draw exactly
+ * the decoration `content/maps` keeps (`decorPropInstances`) and have no collider. The region's authored tree and rock obstacles are drawn by
  * the same meshes, in spare slots after the scatter: each is a model stretched to its collider's
  * box (`obstacleModelsOf`), and `obstaclesDrawn` tells the world to hide the stone box it
  * replaces.
@@ -28,18 +28,15 @@ import {
 } from "three";
 import { obstacleModelsOf } from "@/render/models";
 import {
-  NATURE_KIND_BASE,
   NATURE_PROPS,
   buildOutlineGeometry,
   loadGltfAsset,
   outlineWidthM,
   type LoadedGltf,
 } from "@/render/models";
-import { requireMap, solidPropInstances, type RegionDef } from "@/content/maps";
+import { decorPropInstances, requireMap, solidPropInstances, type RegionDef } from "@/content/maps";
 import { MATRIX_FLOATS } from "./instance-pool";
 import { mergedGeometry } from "./loot-item-meshes";
-import { placeProps } from "./props";
-import { PROP_CONFIG } from "./scene-config";
 import { composeInstanceMatrix } from "./snapshot-bridge";
 
 /** The loaded meshes of one map's set. */
@@ -126,46 +123,37 @@ export function createNatureProps(
 
   const load = (mapId: string, set: MapSet): void => {
     const props = NATURE_PROPS[mapId]!;
-    const base = NATURE_KIND_BASE[mapId]!;
     set.state = "loading";
     Promise.all(props.map((prop) => loader(`${baseUrl}assets/models/props/${prop.id}.glb`)))
       .then((gltfs) => {
         if (disposed) return;
         const solids = solidPropInstances(requireMap(mapId));
+        const decor = decorPropInstances(requireMap(mapId));
         const spare = obstacleSlots(mapId);
         props.forEach((prop, i) => {
-          // A big kind draws the instances the sim also has as colliders; the rest draw them all.
+          // A big kind draws the instances the sim also has as colliders; the rest draw the
+          // decoration `content/maps` keeps.
           const kept =
-            prop.solid === undefined ? prop.count : solids.filter((s) => s.kindIndex === i);
-          const keptCount = typeof kept === "number" ? kept : kept.length;
+            prop.solid === undefined
+              ? decor.filter((d) => d.kindIndex === i)
+              : solids.filter((s) => s.kindIndex === i);
+          const keptCount = kept.length;
           const capacity = keptCount + (spare.get(prop.id) ?? 0);
           if (capacity < 1) return;
           const matrices = new Float32Array(capacity * MATRIX_FLOATS);
-          if (typeof kept === "number") {
-            placeProps(
+          kept.forEach((s, j) => {
+            composeInstanceMatrix(
               matrices,
-              base + i,
-              prop.count,
-              prop.minScale,
-              prop.maxScale,
-              PROP_CONFIG.spreadM,
-              PROP_CONFIG.clearRadiusM,
+              j * MATRIX_FLOATS,
+              s.x,
+              0,
+              s.z,
+              s.yaw,
+              s.scale,
+              s.scale,
+              s.scale,
             );
-          } else {
-            kept.forEach((s, j) => {
-              composeInstanceMatrix(
-                matrices,
-                j * MATRIX_FLOATS,
-                s.x,
-                0,
-                s.z,
-                s.yaw,
-                s.scale,
-                s.scale,
-                s.scale,
-              );
-            });
-          }
+          });
           const geometry = mergedGeometry(gltfs[i]!.scene);
           set.geometries.push(geometry);
           geometry.computeBoundingBox();

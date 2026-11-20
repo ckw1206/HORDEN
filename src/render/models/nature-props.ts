@@ -10,13 +10,20 @@
  * file adds what only the renderer knows (the mesh facts).
  */
 
-import { MAP_PROP_SETS, type PropSet, type PropSolid } from "@/content/maps";
+import {
+  MAP_PROP_SETS,
+  decorPropInstances,
+  requireMap,
+  solidPropInstances,
+  type PropSet,
+  type PropSolid,
+} from "@/content/maps";
 
 /** One prop kind of a map: one `InstancedMesh` (plus one outline hull when `outline`). */
 export interface NatureProp {
   /** The file name without extension; also the prop id. */
   readonly id: string;
-  /** Instances placed by the position hash (the most; a big prop the filter drops is not drawn). */
+  /** Instances the position hash offers (the most; the filter of `content/maps/props` drops some). */
   readonly count: number;
   readonly minScale: number;
   readonly maxScale: number;
@@ -79,12 +86,18 @@ export function naturePropsOf(mapId: string): readonly NatureProp[] | undefined 
   return NATURE_PROPS[mapId];
 }
 
-/** Triangles a map's set draws at full count, outline hulls included. */
+/** Triangles a map's set draws, outline hulls included: every instance `content/maps` keeps. */
 export function natureTriangles(mapId: string): number {
+  const props = NATURE_PROPS[mapId];
+  if (props === undefined) return 0;
+  const map = requireMap(mapId);
+  const kept = new Array<number>(props.length).fill(0);
+  for (const s of solidPropInstances(map)) kept[s.kindIndex] = kept[s.kindIndex]! + 1;
+  for (const d of decorPropInstances(map)) kept[d.kindIndex] = kept[d.kindIndex]! + 1;
   let total = 0;
-  for (const prop of NATURE_PROPS[mapId] ?? []) {
-    total += prop.count * prop.triangles * (prop.outline ? 2 : 1);
-  }
+  props.forEach((prop, i) => {
+    total += kept[i]! * prop.triangles * (prop.outline ? 2 : 1);
+  });
   return total;
 }
 

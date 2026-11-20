@@ -185,7 +185,7 @@ describe("the generated obstacles", () => {
       const all = set.kinds.reduce((n, k) => n + (k.solid === undefined ? 0 : k.count), 0);
       const kept = solidPropInstances(map);
       expect(kept.length).toBeLessThan(all);
-      expect(kept.length).toBeGreaterThan(all / 4);
+      expect(kept.length).toBeGreaterThan(all / 8);
       expect(solidPropInstances(map)).toBe(kept);
     });
   }

@@ -157,8 +157,8 @@ varying vec3 vViewPos;
 varying vec3 vN;
 varying float vWy;
 uniform float uGroundY;
-uniform sampler2D uAtlas;
-uniform sampler2D uFlip;
+uniform sampler2DArray uAtlas;
+uniform sampler2DArray uFlip;
 uniform float uCore;
 
 const float PI = 3.14159265;
@@ -181,8 +181,7 @@ void main() {
   float cell = rest - frames * 64.0;
   float cov;
   if (frames < 0.5) {
-    vec2 origin = vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0));
-    cov = texture2D(uAtlas, (origin + vUv) * 0.25).r;
+    cov = texture(uAtlas, vec3(vUv, cell)).r;
   } else {
     // R-32.1: a flipbook plays from its first cell at fps frames a second, holds its last frame,
     // and blends the frame it is leaving into the next one. The gutter keeps mips apart.
@@ -192,8 +191,8 @@ void main() {
     vec2 inner = (vec2(FLIP_PAD) + vUv * (FLIP_CELL - 2.0 * FLIP_PAD)) / FLIP_CELL;
     float c0 = cell + i0;
     float c1 = cell + i1;
-    float a0 = texture2D(uFlip, (vec2(mod(c0, 8.0), 7.0 - floor(c0 / 8.0)) + inner) * 0.125).r;
-    float a1 = texture2D(uFlip, (vec2(mod(c1, 8.0), 7.0 - floor(c1 / 8.0)) + inner) * 0.125).r;
+    float a0 = texture(uFlip, vec3(inner, c0)).r;
+    float a1 = texture(uFlip, vec3(inner, c1)).r;
     cov = mix(a0, a1, f - i0);
   }
   float k = cov * a;

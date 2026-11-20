@@ -135,30 +135,33 @@ describe("the player position has a writer, and it MOVES only on input", () => {
   });
 
   it("perpendicular input is normalized, so a diagonal is not faster (R-3.3)", () => {
+    // The walk stops short of the first prop collider on the diagonal (a tree about 10.5 m out in
+    // the arena, `DECISIONS.md` D-554), so no body but the movement system shapes the distance.
+    const WALK_TICKS = 80;
     // R-3.3: *"simultaneous perpendicular keys produce a normalized diagonal
     // (magnitude is never > 1, so no diagonal speed bonus)"*. Both directions
     // again: the diagonal must travel the same distance as the cardinal, and
     // strictly less than the cardinal's distance times sqrt(2).
     const cardinal = classic();
-    cardinal.step(120, tape(0, 1));
+    cardinal.step(WALK_TICKS, tape(0, 1));
     const cardinalDist = Math.abs(pos(cardinal).z);
 
     const diagonal = classic();
-    diagonal.step(120, tape(Math.SQRT1_2, Math.SQRT1_2));
+    diagonal.step(WALK_TICKS, tape(Math.SQRT1_2, Math.SQRT1_2));
     const p = pos(diagonal);
     const diagonalDist = Math.sqrt(p.x * p.x + p.z * p.z);
 
-    expect(diagonalDist).toBeGreaterThan(10);
+    expect(diagonalDist).toBeGreaterThan(7);
     // Normalized: EXACTLY the cardinal distance, not sqrt(2) times it. The
     // equality is tight because it is the measured property: both paths cover
-    // 11.620000000 m. A loose tolerance here would hide the very defect this
+    // the same distance. A loose tolerance here would hide the very defect this
     // case was written after finding — an earlier per-axis integration made the
     // diagonal travel 11.746 m (both axes ramping at once), which this
     // `toBeCloseTo` at 9 digits rejects.
     expect(diagonalDist).toBeCloseTo(cardinalDist, 9);
     // And both axes genuinely moved, so this is a diagonal and not a re-run.
-    expect(p.x).toBeGreaterThan(7);
-    expect(p.z).toBeGreaterThan(7);
+    expect(p.x).toBeGreaterThan(5);
+    expect(p.z).toBeGreaterThan(5);
     // A normalized diagonal's per-axis components are the cardinal's / sqrt(2).
     expect(p.x).toBeCloseTo(cardinalDist * Math.SQRT1_2, 9);
   });

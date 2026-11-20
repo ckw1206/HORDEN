@@ -5,6 +5,7 @@
  * colour, and opacity, age and flicker through the instance's effect parameters.
  */
 
+import { FLIPBOOK_LAYOUT, loadSpriteAtlas } from "./atlas";
 import {
   BufferGeometry,
   DynamicDrawUsage,
@@ -12,12 +13,6 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   type ShaderMaterial,
-  DataTexture,
-  NoColorSpace,
-  RedFormat,
-  type Texture,
-  TextureLoader,
-  UnsignedByteType,
 } from "three";
 import { ESSENCE_WISP_LIVE_MAX, WISP_TRAIL_ORBS, type WispPool } from "@/render/feedback";
 import { geometryFor } from "./geometry";
@@ -57,37 +52,12 @@ function upload(attr: InstancedBufferAttribute, n: number): void {
 const ATLAS_URL = new URL("./assets/kenney/atlas.png", import.meta.url).href;
 const FLIPBOOK_URL = new URL("./assets/flipbook/flipbook.png", import.meta.url).href;
 
-/** The sprite atlas: empty until the browser has loaded it, so a sprite draws nothing meanwhile. */
-function loadAtlas(): Texture {
-  const blank = new DataTexture(new Uint8Array([0]), 1, 1, RedFormat, UnsignedByteType);
-  blank.needsUpdate = true;
-  if (typeof document === "undefined") return blank;
-  const loaded = new TextureLoader().load(ATLAS_URL, (tex) => {
-    tex.needsUpdate = true;
-  });
-  blank.dispose();
-  return loaded;
-}
-
-/** The flipbook atlas (R-32.1): linear coverage, empty until loaded. */
-function loadFlipbook(): Texture {
-  const blank = new DataTexture(new Uint8Array([0]), 1, 1, RedFormat, UnsignedByteType);
-  blank.needsUpdate = true;
-  if (typeof document === "undefined") return blank;
-  const loaded = new TextureLoader().load(FLIPBOOK_URL, (tex) => {
-    tex.needsUpdate = true;
-  });
-  loaded.colorSpace = NoColorSpace;
-  blank.dispose();
-  return loaded;
-}
-
 export function createEffectMesh(capacity: number): EffectMesh {
   const per =
     capacity * VFX_PRIM_INSTANCES_PER_EFFECT_MAX + ESSENCE_WISP_LIVE_MAX * (1 + WISP_TRAIL_ORBS);
   const root = new Group();
-  const atlas = loadAtlas();
-  const flipbook = loadFlipbook();
+  const atlas = loadSpriteAtlas(ATLAS_URL);
+  const flipbook = loadSpriteAtlas(FLIPBOOK_URL, FLIPBOOK_LAYOUT);
   const geometries: BufferGeometry[] = [];
   const materials: ShaderMaterial[] = [];
   const meshes: InstancedMesh[] = [];

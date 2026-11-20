@@ -3,17 +3,18 @@ import { Group, InstancedMesh, MeshToonMaterial } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it, vi } from "vitest";
-import { NATURE_KIND_BASE, NATURE_PROPS, natureTriangles, type LoadedGltf } from "@/render/models";
+import { NATURE_PROPS, natureTriangles, type LoadedGltf } from "@/render/models";
 import {
+  PROP_DECOR_SPREAD_M,
   PROP_OBSTACLE_ID_PREFIX,
+  decorPropInstances,
   requireMap,
   requireRegion,
   solidPropInstances,
 } from "@/content/maps";
 import { createNatureProps } from "@/render/scene/nature-props";
-import { PROP_CONFIG } from "@/render/scene/scene-config";
 import { createOutlineMaterial, createGradientMap, createToonMaterial } from "@/render/scene/toon";
-import { createProps, placeProps } from "@/render/scene/props";
+import { createProps } from "@/render/scene/props";
 import { fixedTriangles } from "@/render/scene/lod";
 
 /** `23` §11, `R-27.8`: the imported props of the map in play, from the committed files. */
@@ -77,11 +78,11 @@ describe("createNatureProps", () => {
     expect(meshes.every((m) => m.visible)).toBe(true);
     expect(fallback.every((m) => !m.visible)).toBe(true);
     const bodies = meshes.filter((m) => m.material instanceof MeshToonMaterial);
-    // A big kind draws the instances the sim keeps as colliders (so at most its hash count); the rest draw all.
+    // A big kind draws the instances the sim keeps as colliders, the rest the decoration content keeps.
     expect(bodies.map((m) => m.count)).toEqual(
       verdant.map((p, i) =>
         p.solid === undefined
-          ? p.count
+          ? decorPropInstances(requireMap(VERDANT)).filter((d) => d.kindIndex === i).length
           : solidPropInstances(requireMap(VERDANT)).filter((s) => s.kindIndex === i).length,
       ),
     );
@@ -117,36 +118,28 @@ describe("createNatureProps", () => {
     expect(root.children).toHaveLength(0);
   });
 
-  it("places each kind from the hash alone: outside the clear radius, inside the spread, the same twice", async () => {
+  it("R-27.8: draws exactly the decoration content keeps, inside the decoration spread and off the start", async () => {
     const { root, nature } = setup("/", fromDisk);
     nature.setMap(VERDANT);
     await settle();
-    // The first kind that is not a big prop (bushes): every hash instance is drawn.
-    const kind = NATURE_PROPS[VERDANT]!.findIndex((p) => p.solid === undefined);
-    const prop = NATURE_PROPS[VERDANT]![kind]!;
-    // One body (and, when outlined, one hull) per earlier kind come first in the scene.
-    const offset = NATURE_PROPS[VERDANT]!.slice(0, kind).reduce(
-      (n, p) => n + (p.outline ? 2 : 1),
-      0,
-    );
-    const first = (root.children as InstancedMesh[])[offset]!;
-    const again = new Float32Array(prop.count * 16);
-    placeProps(
-      again,
-      NATURE_KIND_BASE[VERDANT]! + kind,
-      prop.count,
-      prop.minScale,
-      prop.maxScale,
-      PROP_CONFIG.spreadM,
-      PROP_CONFIG.clearRadiusM,
-    );
-    expect(Array.from(first.instanceMatrix.array)).toEqual(Array.from(again));
-    for (let i = 0; i < prop.count; i += 1) {
-      const x = again[i * 16 + 12]!;
-      const z = again[i * 16 + 14]!;
-      expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(PROP_CONFIG.clearRadiusM);
-      expect(Math.abs(x)).toBeLessThanOrEqual(PROP_CONFIG.spreadM);
-    }
+    const props = NATURE_PROPS[VERDANT]!;
+    const decor = decorPropInstances(requireMap(VERDANT));
+    const meshes = root.children as InstancedMesh[];
+    let offset = 0;
+    props.forEach((p, i) => {
+      const mesh = meshes[offset]!;
+      offset += p.outline ? 2 : 1;
+      if (p.solid !== undefined) return;
+      const mine = decor.filter((d) => d.kindIndex === i);
+      expect(mine.length, `${p.id} keeps instances`).toBeGreaterThan(0);
+      expect(mesh.count, p.id).toBe(mine.length);
+      mine.forEach((d, j) => {
+        expect(mesh.instanceMatrix.array[j * 16 + 12], p.id).toBeCloseTo(d.x, 4);
+        expect(mesh.instanceMatrix.array[j * 16 + 14], p.id).toBeCloseTo(d.z, 4);
+        expect(Math.abs(d.x)).toBeLessThanOrEqual(PROP_DECOR_SPREAD_M);
+        expect(Math.abs(d.z)).toBeLessThanOrEqual(PROP_DECOR_SPREAD_M);
+      });
+    });
     nature.dispose();
   });
 
@@ -206,7 +199,7 @@ describe("createNatureProps", () => {
       (n, p, i) =>
         n +
         (p.solid === undefined
-          ? p.count
+          ? decorPropInstances(requireMap(VERDANT)).filter((k) => k.kindIndex === i).length
           : solidPropInstances(requireMap(VERDANT)).filter((k) => k.kindIndex === i).length),
       0,
     );

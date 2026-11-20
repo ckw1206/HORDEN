@@ -11,11 +11,11 @@
  * reads or feeds sim state. Nothing allocates after construction.
  */
 
+import { loadSpriteAtlas } from "./atlas";
 import {
   BufferGeometry,
   CustomBlending,
   AddEquation,
-  DataTexture,
   DoubleSide,
   DynamicDrawUsage,
   Group,
@@ -24,11 +24,7 @@ import {
   OneFactor,
   OneMinusSrcAlphaFactor,
   PlaneGeometry,
-  RedFormat,
   ShaderMaterial,
-  type Texture,
-  TextureLoader,
-  UnsignedByteType,
 } from "three";
 import type { StatusKind } from "@/core/content-enums";
 import type { RenderSnapshot } from "@/core/contracts";
@@ -95,18 +91,6 @@ export interface StatusFx {
   dispose(): void;
 }
 
-/** The atlas, empty until the browser has loaded it (a sprite draws nothing meanwhile). */
-function loadAtlas(): Texture {
-  const blank = new DataTexture(new Uint8Array([0]), 1, 1, RedFormat, UnsignedByteType);
-  blank.needsUpdate = true;
-  if (typeof document === "undefined") return blank;
-  const loaded = new TextureLoader().load(ATLAS_URL, (tex) => {
-    tex.needsUpdate = true;
-  });
-  blank.dispose();
-  return loaded;
-}
-
 const VERTEX = /* glsl */ `
 attribute vec4 aFx;
 varying vec3 vCol;
@@ -134,11 +118,10 @@ const FRAGMENT = /* glsl */ `
 varying vec3 vCol;
 varying vec4 vFx;
 varying vec2 vUv;
-uniform sampler2D uAtlas;
+uniform sampler2DArray uAtlas;
 void main() {
   float cell = floor(vFx.w + 0.5);
-  vec2 origin = vec2(mod(cell, 4.0), 3.0 - floor(cell / 4.0));
-  float cov = texture2D(uAtlas, (origin + vUv) * 0.25).r;
+  float cov = texture(uAtlas, vec3(vUv, cell)).r;
   float k = cov * vFx.x;
   gl_FragColor = vec4(vCol * k * 1.25, k * 0.8);
 }
@@ -155,7 +138,7 @@ export function createStatusFx(
   heightOf: (meshKind: number) => number,
 ): StatusFx {
   const root = new Group();
-  const atlas = loadAtlas();
+  const atlas = loadSpriteAtlas(ATLAS_URL);
   const geometry: BufferGeometry = new PlaneGeometry(1, 1);
   const material = new ShaderMaterial({
     vertexShader: VERTEX,

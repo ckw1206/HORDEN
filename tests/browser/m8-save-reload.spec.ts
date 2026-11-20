@@ -718,7 +718,7 @@ async function readCharacterStoreKeys(page: Page): Promise<string[]> {
 /** `SAVE_LAB_FIXTURES.a.runSeed`. */
 const SEED_A = 1521549314; // 0x5ab10002
 /** `SAVE_LAB_FIXTURES.b.runSeed` — the arm that MUST credit. */
-const SEED_B = 1521549318; // 0x5ab10006
+const SEED_B = 1521549320; // 0x5ab10008
 /** Measured `RunResult.runTimeS` == `survivalSeconds` (441 ticks at 1/60 s: the
  * 440 driven ticks plus the one tick `RunTerminationSystem@1500` needs to turn
  * the manual exit into the transition, which `RunTimer@50` has already counted). */

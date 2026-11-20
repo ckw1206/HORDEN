@@ -78,6 +78,18 @@ export {
   playLinger,
   playLingerAtCast,
 } from "./play";
+export {
+  FLIPBOOK_LAYOUT,
+  SPRITE_CELL_PX,
+  SPRITE_GRID,
+  SPRITE_LAYERS,
+  SPRITE_LAYOUT,
+  createSpriteAtlas,
+  fillSpriteAtlas,
+  loadSpriteAtlas,
+  splitAtlasLayers,
+} from "./atlas";
+export type { AtlasLayout } from "./atlas";
 export { createEffectMesh } from "./mesh";
 export type { EffectMesh } from "./mesh";
 export {

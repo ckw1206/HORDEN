@@ -15,16 +15,24 @@ export {
   MAP_PROP_SETS,
   PROP_AUTHORED_CLEAR_M,
   PROP_CLEAR_RADIUS_M,
+  PROP_DECOR_CLEAR_M,
+  PROP_DECOR_INSTANCES_MAX,
+  PROP_DECOR_POINT_CLEAR_M,
+  PROP_DECOR_SPREAD_M,
   PROP_OBSTACLE_ID_PREFIX,
   PROP_POINT_CLEAR_M,
   PROP_PROP_CLEAR_M,
+  PROP_SOLID_SPREAD_M,
   PROP_SPREAD_M,
   PROP_WALL_CLEAR_M,
+  decorPropInstances,
   placeProp,
   propObstacles,
   solidPropInstances,
+  validateDecorProps,
+  validateSolidProps,
 } from "./props";
-export type { PropKind, PropPlacement, PropSet, PropSolid, SolidProp } from "./props";
+export type { DecorProp, PropKind, PropPlacement, PropSet, PropSolid, SolidProp } from "./props";
 
 export type { MapDef, RegionDef, RegionKey, RegionKind } from "./verdant_wilds";
 

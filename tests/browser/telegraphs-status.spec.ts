@@ -142,7 +142,11 @@ test.describe("[P29] telegraphs and status looks", () => {
       scratch.height = 720;
       const ctx = scratch.getContext("2d", { willReadFrequently: true })!;
       let reference: Uint8ClampedArray | null = null;
-      const capture = (snap: unknown, advance = 1): Capture => {
+      // A severity differs from the next only in the decal's tint, a change of a few dozen levels a
+      // pixel; counting the pixels over 20 keeps the mean over the whole decal, so a tuft or a
+      // trunk standing on part of it does not decide the result.
+      const SEV_MIN_DIFF = 20;
+      const capture = (snap: unknown, advance = 1, minDiff = 60): Capture => {
         for (let i = 0; i < advance; i += 1) renderer.draw(snap, 1 / 60, null);
         ctx.drawImage(renderer.canvas, 0, 0, 1280, 720);
         const px = ctx.getImageData(0, 0, 1280, 720).data;
@@ -169,7 +173,7 @@ test.describe("[P29] telegraphs and status looks", () => {
               Math.abs(px[i]! - reference[i]!) +
               Math.abs(px[i + 1]! - reference[i + 1]!) +
               Math.abs(px[i + 2]! - reference[i + 2]!);
-            if (d > 60) {
+            if (d > minDiff) {
               changed += 1;
               rb += px[i]! - px[i + 2]!;
               cg += px[i + 1]!;
@@ -238,9 +242,9 @@ test.describe("[P29] telegraphs and status looks", () => {
       const sev = (key: string) =>
         snapshot(TICK, one, [{ key, enemy: 0, progress: 0.9, reach: 3 }]);
       setReference(sev("tlg_melee_slam"));
-      const heavyVsOrdinary = capture(sev("rb_rootquake"), 2);
+      const heavyVsOrdinary = capture(sev("rb_rootquake"), 2, SEV_MIN_DIFF);
       setReference(sev("rb_rootquake"));
-      const unavoidableVsHeavy = capture(sev("tlg_detonate_bloom"), 2);
+      const unavoidableVsHeavy = capture(sev("tlg_detonate_bloom"), 2, SEV_MIN_DIFF);
       setReference(snapshot(TICK, one, []));
       // The burst: the attack lands (the row is gone at its end tick), then clears.
       const landed = [{ key: "tlg_detonate_bloom", enemy: 0, progress: 1, reach: 3 }];
