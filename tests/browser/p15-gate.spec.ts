@@ -13,6 +13,7 @@ import {
   calibrateAxes,
   fleeUntil,
   frameCapture,
+  captureCrossCheck,
   newAbilityIsFireable,
   someDemonMoved,
   startRegionBoxes,
@@ -155,20 +156,25 @@ const play = (
   });
 
 /**
- * Save the drive's page-side capture ({@link frameCapture}) as a PNG and return the demons it
- * framed and the demons it drew. The picture is the game canvas on the very frame those counts
- * were read from.
+ * Save the drive's page-side capture ({@link frameCapture}) as a PNG and return its counts: the
+ * demons the bot framed and drew, and the live instances the renderer's buffers held. The
+ * picture is the game canvas on the very frame those counts were read from.
  */
 async function saveFrameCapture(
   page: Page,
   path: string,
-): Promise<{ framed: number; drawn: number }> {
+): Promise<{ framed: number; drawn: number; live: number; crossCheck: string | null }> {
   const held = await frameCapture(page, true);
   if (held === null || held.framed === null || held.png === null) {
     throw new Error(`the drive ended without a capture for ${path}`);
   }
   writeFileSync(path, Buffer.from(held.png, "base64"));
-  return { framed: held.framed, drawn: held.drawn };
+  return {
+    framed: held.framed,
+    drawn: held.drawn,
+    live: held.live,
+    crossCheck: captureCrossCheck(held),
+  };
 }
 
 /** One slot of the HUD's ability bar (`08` §6.2 H6), read from its `data-*` attributes. */
@@ -358,11 +364,12 @@ test.describe("[P15] look and the round loop, production build", () => {
       kindsDrawn(modelsReading),
       "the player's kind and a demon's kind",
     ).toBeGreaterThanOrEqual(2);
+    // The capture fires only once a demon is framed, so the bot's own counts cannot fall short
+    // here; the renderer's count of the same frame is read apart from them and must cover them.
     expect(
-      modelsFrame.drawn,
-      "a demon lane has a live instance when the models picture is taken",
-    ).toBeGreaterThanOrEqual(1);
-    expect(modelsFrame.framed, "a demon is framed on the captured frame").toBeGreaterThanOrEqual(1);
+      modelsFrame.crossCheck,
+      "every demon framed on the models picture is a live instance the renderer drew",
+    ).toBeNull();
 
     // Movement: the player moved (the calibration above needs it to) and a demon moved. Each
     // reading is compared with the one just before it, until a pair shows a demon that moved:
@@ -497,15 +504,12 @@ test.describe("[P15] look and the round loop, production build", () => {
     await assertPng(crowdShot);
     const crowd = shot.probe;
     if (crowd === null) throw new Error("the crowd drive ended without a reading");
+    // The capture fires only at CROWD_MIN framed (15 §11.5); the renderer's count of the same
+    // frame, read apart from the bot's, must hold every one of them.
     expect(
-      framedAtCrowdShot,
-      "at least CROWD_MIN demons are framed on the captured crowd frame (15 §11.5)",
-    ).toBeGreaterThanOrEqual(CROWD_MIN);
-
-    expect(
-      crowdFrame.drawn,
-      "a busy late-round scene draws at least CROWD_MIN demons",
-    ).toBeGreaterThanOrEqual(CROWD_MIN);
+      crowdFrame.crossCheck,
+      "every demon framed on the crowd picture is a live instance the renderer drew",
+    ).toBeNull();
 
     // Counters: the draw calls stay within the budget on every frame seen (`13` §7.1).
     expect(crowd.frames, "the renderer drew frames").toBeGreaterThan(30);
@@ -530,6 +534,7 @@ test.describe("[P15] look and the round loop, production build", () => {
           meshKindsDrawnAtCrowdShot: kindsDrawn(crowd),
           demonsDrawnAtCrowdShot: crowdFrame.drawn,
           demonsFramedAtCrowdShot: framedAtCrowdShot,
+          rendererLiveDemonsAtCrowdShot: crowdFrame.live,
           framesObserved: crowd.frames,
           roundIndexAtCrowdShot: Number(roundText),
           offeredKinds: offer.map((card) => card.kind),

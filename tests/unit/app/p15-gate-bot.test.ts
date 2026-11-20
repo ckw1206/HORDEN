@@ -33,6 +33,7 @@ import {
   THREAT_RADIUS_M,
   VIEW_DEPTH_M,
   axesFromCalibration,
+  captureCrossCheck,
   CALIBRATION_SKEW_MAX,
   buildSteerSource,
   burstButtons,
@@ -769,6 +770,8 @@ function installFakePage(options: {
   enemies: () => readonly { x: number; z: number; flat?: boolean }[];
   /** Demons of a lane that was last uploaded one frame ago: it has no live row any more. */
   staleEnemies?: () => readonly Point[];
+  /** What the probe's upload wrapper reports live in each demon buffer (default: its rows). */
+  rendererLive?: number;
   /** Wall ms between two frames (default 17): a slow host draws fewer, longer frames. */
   frameMs?: number;
   orbs?: () => readonly Point[];
@@ -791,31 +794,53 @@ function installFakePage(options: {
   };
   const probe = {
     raf: 0,
-    buffers: [] as Array<{ floats: number; data: Float32Array | null; raf: number }>,
+    buffers: [] as Array<{ floats: number; data: Float32Array | null; raf: number; live: number }>,
+  };
+  /** Live rows as the probe's upload wrapper counts them: every row whose last element is 1. */
+  const liveRows = (data: Float32Array): number => {
+    let live = 0;
+    for (let base = 15; base < data.length; base += 16) if (data[base] === 1) live += 1;
+    return live;
   };
   const sync = (): void => {
-    const buffers: Array<{ floats: number; data: Float32Array | null; raf: number }> = [];
+    const buffers: Array<{ floats: number; data: Float32Array | null; raf: number; live: number }> =
+      [];
     const player = options.player();
     if (player !== null) {
-      buffers.push({ floats: 16, data: matrix(player.x, player.z), raf: rafSeq });
+      buffers.push({ floats: 16, data: matrix(player.x, player.z), raf: rafSeq, live: 1 });
     }
     const enemies = options.enemies();
     if (enemies.length > 0) {
       const data = new Float32Array(enemies.length * 16);
       enemies.forEach((e, i) => data.set(matrix(e.x, e.z, e.flat === true), i * 16));
-      buffers.push({ floats: cfg.probe.enemies, data, raf: rafSeq });
+      buffers.push({
+        floats: cfg.probe.enemies,
+        data,
+        raf: rafSeq,
+        live: options.rendererLive ?? liveRows(data),
+      });
     }
     const stale = options.staleEnemies === undefined ? [] : options.staleEnemies();
     if (stale.length > 0) {
       const data = new Float32Array(stale.length * 16);
       stale.forEach((e, i) => data.set(matrix(e.x, e.z), i * 16));
-      buffers.push({ floats: cfg.probe.enemies, data, raf: rafSeq - 1 });
+      buffers.push({
+        floats: cfg.probe.enemies,
+        data,
+        raf: rafSeq - 1,
+        live: options.rendererLive ?? liveRows(data),
+      });
     }
     const orbs = options.orbs === undefined ? [] : options.orbs();
     if (orbs.length > 0) {
       const data = new Float32Array(orbs.length * 16);
       orbs.forEach((o, i) => data.set(matrix(o.x, o.z), i * 16));
-      buffers.push({ floats: cfg.probe.orbs ?? FAKE_ORB_FLOATS, data, raf: rafSeq });
+      buffers.push({
+        floats: cfg.probe.orbs ?? FAKE_ORB_FLOATS,
+        data,
+        raf: rafSeq,
+        live: liveRows(data),
+      });
     }
     probe.buffers = buffers;
     probe.raf = rafSeq;
@@ -1653,5 +1678,43 @@ describe("the Survival drive on the real sim (R-1.12)", () => {
     const cells = Array.from({ length: 9 }, (_, i) => [14 + i, 1] as const);
     const { reached, short } = survivalRate(cells, lap);
     expect(reached, short.join("; ")).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("the capture's cross-check with the renderer (15 §11.5)", () => {
+  const band = [
+    { x: 0, z: 6 },
+    { x: 1, z: 8 },
+  ];
+
+  it("passes when the renderer's buffers hold every demon the bot framed", () => {
+    const page = installFakePage({
+      player: () => ({ x: 0, z: 0 }),
+      enemies: () => band,
+      hud: () => 100,
+      cfg: { policy: "flee", captureAtFramed: 2 },
+    });
+    page.runFrames(1);
+    expect(page.capture()!.live).toBe(2);
+    expect(captureCrossCheck(page.capture()!)).toBeNull();
+  });
+
+  it("fails when the bot framed more demons than the renderer held live", () => {
+    const page = installFakePage({
+      player: () => ({ x: 0, z: 0 }),
+      enemies: () => band,
+      rendererLive: 1,
+      hud: () => 100,
+      cfg: { policy: "flee", captureAtFramed: 2 },
+    });
+    page.runFrames(1);
+    expect(page.capture()!.framed).toBe(2);
+    expect(captureCrossCheck(page.capture()!)).toMatch(/framed 2 demons.*held 1 live/);
+  });
+
+  it("fails when nothing was captured", () => {
+    expect(captureCrossCheck({ peakFramed: 0, framed: null, drawn: 0, live: 0, png: null })).toBe(
+      "nothing was captured",
+    );
   });
 });

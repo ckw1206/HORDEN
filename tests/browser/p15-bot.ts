@@ -1041,6 +1041,13 @@ export interface FrameCapture {
   readonly framed: number | null;
   /** Demons drawn anywhere on the captured frame; 0 until captured. */
   readonly drawn: number;
+  /**
+   * Live demon instances the renderer's own matrix buffers held on the captured frame, as the
+   * probe counted them when they were uploaded ({@link rendererLiveDemons}); 0 until captured.
+   * Counted apart from the bot's reading of the same buffers, so the two can be held against
+   * each other ({@link captureCrossCheck}).
+   */
+  readonly live: number;
   /** The captured frame as base64 PNG bytes; null until captured, or when not asked for. */
   readonly png: string | null;
 }
@@ -1057,6 +1064,7 @@ export function frameCapture(page: Page, withPng: boolean): Promise<FrameCapture
       peakFramed: held.peakFramed,
       framed: held.framed,
       drawn: held.drawn,
+      live: held.live,
       png: wantPng ? held.png : null,
     };
   }, withPng);
@@ -1243,6 +1251,7 @@ function installSteerLoop(cfg: SteerCfg): void {
       peakFramed: number;
       framed: number | null;
       drawn: number;
+      live: number;
       png: string | null;
     };
   };
@@ -1251,6 +1260,7 @@ function installSteerLoop(cfg: SteerCfg): void {
     peakFramed: 0,
     framed: null as number | null,
     drawn: 0,
+    live: 0,
     png: null as string | null,
   };
   if (cfg.captureAtFramed === undefined) delete host.__hordenBotCapture;
@@ -1330,6 +1340,7 @@ function installSteerLoop(cfg: SteerCfg): void {
       if (framed >= cfg.captureAtFramed && canvas !== null) {
         capture.framed = framed;
         capture.drawn = shown.length;
+        capture.live = rendererLiveDemons(cfg.probe.enemies);
         capture.png = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
       }
     }
@@ -1538,6 +1549,7 @@ export function buildSteerSource(): string {
     burstButtons,
     probePositions,
     shownDemons,
+    rendererLiveDemons,
     framedDemons,
     installSteerLoop,
   ];
@@ -1638,6 +1650,39 @@ export function shownDemons(floats: number): Point[] {
     }
   }
   return shown;
+}
+
+/**
+ * The live demon instances the renderer last uploaded, as the probe's upload wrapper counted
+ * them (`floats`-wide buffers uploaded within the last three animation frames, the window
+ * `readProbe` reads). The wrapper counts rows as they reach the GPU; it does not go through
+ * the bot's own parse of the buffers ({@link shownDemons}).
+ */
+export function rendererLiveDemons(floats: number): number {
+  const s = (
+    window as unknown as {
+      __p15Probe: { buffers: Array<{ floats: number; live: number; raf: number }>; raf: number };
+    }
+  ).__p15Probe;
+  let live = 0;
+  for (const buffer of s.buffers) {
+    if (buffer.floats === floats && s.raf - buffer.raf <= 3) live += buffer.live;
+  }
+  return live;
+}
+
+/**
+ * Why a page-side capture's counts disagree with the renderer, or null when they agree: every
+ * demon the bot framed on the captured frame must be among the live instances the renderer's
+ * buffers held then ({@link FrameCapture.live}). A capture that framed more demons than the
+ * renderer had read positions the renderer did not draw.
+ */
+export function captureCrossCheck(capture: FrameCapture): string | null {
+  if (capture.framed === null) return "nothing was captured";
+  if (capture.live < capture.framed) {
+    return `the bot framed ${capture.framed} demons, the renderer's buffers held ${capture.live} live`;
+  }
+  return null;
 }
 
 /** Demons nearer than this ahead of the player are too close to the camera to frame, metres. */
