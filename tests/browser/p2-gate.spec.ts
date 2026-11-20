@@ -675,13 +675,11 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
             __p15Probe: { buffers: Array<{ floats: number; data: Float32Array | null }> };
           }
         ).__p15Probe;
-        return s.buffers.some(
-          (buffer) =>
-            buffer.floats === 16 &&
-            buffer.data !== null &&
-            buffer.data[15] === 1 &&
-            buffer.data[13]! - groundY > 0.5,
+        // The player's buffer as `playerMatrix` picks it: the first live 16-float buffer.
+        const player = s.buffers.find(
+          (buffer) => buffer.floats === 16 && buffer.data !== null && buffer.data[15] === 1,
         );
+        return player !== undefined && player.data![13]! - groundY > 0.5;
       },
       ground,
       { timeout: 30_000 },
