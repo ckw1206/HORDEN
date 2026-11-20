@@ -150,9 +150,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --with-deps chromium
-      # Mesa's EGL and GL drivers, which the GPU switches load through ANGLE.
+      # Mesa's EGL, GL and Vulkan drivers, which the GPU switches load through ANGLE.
       - if: env.BROWSER_GPU_ARGS != ''
-        run: apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgbm1 libgles2 libgl1 libglx-mesa0
+        run: apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgbm1 libgles2 libgl1 libglx-mesa0 mesa-vulkan-drivers
       - run: pnpm exec playwright test ${{ matrix.args }}
       - if: ${{ !cancelled() && matrix.feel }}
         run: pnpm run test:feel
@@ -198,9 +198,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --with-deps chromium
-      # Mesa's EGL and GL drivers, which the GPU switches load through ANGLE.
+      # Mesa's EGL, GL and Vulkan drivers, which the GPU switches load through ANGLE.
       - if: env.BROWSER_GPU_ARGS != ''
-        run: apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgbm1 libgles2 libgl1 libglx-mesa0
+        run: apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgbm1 libgles2 libgl1 libglx-mesa0 mesa-vulkan-drivers
       # The input reaches the shell as data through the environment, split on spaces, never evaluated.
       - env:
           FILTER: ${{ inputs.filter }}
