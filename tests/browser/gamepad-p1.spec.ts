@@ -27,7 +27,7 @@ import { offerGone, openOffer } from "./p15-bot";
 import { installProbe, readPositions } from "./p15-probe";
 import { beginRun } from "./p2-flow";
 import { throttleCpu } from "./support/cpu-throttle";
-import { installPadStub, type PadStub } from "./support/pad-stub";
+import { afterPolls, installPadStub, pad, tap } from "./support/pad-stub";
 import { wallBackstopMs } from "./support/run-clock";
 
 const ARTIFACTS = resolve("artifacts/gamepad-p1");
@@ -48,31 +48,6 @@ const LOCKOUT_POLLS = 45;
 const STICK_TRAVEL_S = 1.5;
 
 const BUTTON = { bottom: 0, right: 1, leftBumper: 4, rightTrigger: 7, start: 9 } as const;
-
-async function pad(page: Page, call: string): Promise<void> {
-  await page.evaluate(`window.__pad.${call}`);
-}
-
-/** Wait until the page has polled the pad `count` more times. */
-async function afterPolls(page: Page, count: number): Promise<void> {
-  const start = (await page.evaluate("window.__pad.polls()")) as number;
-  await page.waitForFunction(
-    ([from, more]) => (window as unknown as { __pad: PadStub }).__pad.polls() >= from! + more!,
-    [start, count],
-  );
-}
-
-/**
- * Press and release a button, each held until the page has polled it. The page sees a pad only
- * when a frame polls it (R-33.2), so a press timed by the wall clock can fall between two polls
- * of a page that draws slowly, and is then never seen.
- */
-async function tap(page: Page, button: number): Promise<void> {
-  await pad(page, `press(${button})`);
-  await afterPolls(page, 2);
-  await pad(page, `release(${button})`);
-  await afterPolls(page, 2);
-}
 
 /** Wait until the page has polled the pad more often than the R-33.1 lockout. */
 const pastLockout = (page: Page): Promise<void> => afterPolls(page, LOCKOUT_POLLS);

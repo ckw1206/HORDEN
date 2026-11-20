@@ -15,7 +15,8 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun, openCamp } from "./p2-flow";
-import { installPadStub } from "./support/pad-stub";
+import { throttleCpu } from "./support/cpu-throttle";
+import { installPadStub, pad, tap } from "./support/pad-stub";
 
 const ARTIFACTS = resolve("artifacts/gamepad-p1");
 const XBOX = "Xbox 360 Controller (XInput STANDARD GAMEPAD)";
@@ -33,18 +34,6 @@ const BTN = {
   dpadLeft: 14,
   dpadRight: 15,
 } as const;
-
-async function pad(page: Page, call: string): Promise<void> {
-  await page.evaluate(`window.__pad.${call}`);
-}
-
-/** Press and release a button across enough frames for the polling page to see both edges. */
-async function tap(page: Page, button: number): Promise<void> {
-  await pad(page, `press(${button})`);
-  await page.waitForTimeout(160);
-  await pad(page, `release(${button})`);
-  await page.waitForTimeout(160);
-}
 
 const focusedTestId = (page: Page): Promise<string | null> =>
   page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null);
@@ -79,6 +68,7 @@ test("@Gamepad-P1-overlays a pad-only player pauses, picks a level-up card and a
   const diagnostics = collectErrors(page);
   await page.addInitScript(installPadStub);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await throttleCpu(page);
   await page.goto("/");
 
   // The run is begun with one click: the Camp is a P2 menu. From here on, only the pad.
@@ -208,6 +198,7 @@ test("@Gamepad-P1-overlays a pad-only player changes a volume slider in pause Se
   const diagnostics = collectErrors(page);
   await page.addInitScript(installPadStub);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await throttleCpu(page);
   await page.goto("/");
   await startRun(page);
   await pad(page, `connect(${JSON.stringify(XBOX)})`);

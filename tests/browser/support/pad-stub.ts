@@ -11,7 +11,11 @@
  * goes down or an axis moves after the connect, so the "press any button" path is real. The
  * stub proves OUR use of the API; it cannot prove any real pad or browser behaves as the
  * spec says (`docs/design/research/gamepad-design.md` §8.5).
+ *
+ * The spec's side drives it with {@link pad}, {@link afterPolls} and {@link tap}.
  */
+
+import type { Page } from "@playwright/test";
 
 export interface PadStub {
   connect(id: string, index?: number, mapping?: string, axes?: number[], buttons?: number): void;
@@ -101,4 +105,30 @@ export function installPadStub(): void {
     polls: () => polls,
   };
   (window as unknown as { __pad: PadStub }).__pad = api;
+}
+
+/** Call the stub from the spec, e.g. `pad(page, "press(0)")`. */
+export async function pad(page: Page, call: string): Promise<void> {
+  await page.evaluate(`window.__pad.${call}`);
+}
+
+/** Wait until the page has polled the pad `count` more times. */
+export async function afterPolls(page: Page, count: number): Promise<void> {
+  const start = (await page.evaluate("window.__pad.polls()")) as number;
+  await page.waitForFunction(
+    ([from, more]) => (window as unknown as { __pad: PadStub }).__pad.polls() >= from! + more!,
+    [start, count],
+  );
+}
+
+/**
+ * Press and release a button, each held until the page has polled it. The page sees a pad only
+ * when a frame polls it (R-33.2), so a press timed by the wall clock can fall between two polls
+ * of a page that draws slowly, and is then never seen.
+ */
+export async function tap(page: Page, button: number): Promise<void> {
+  await pad(page, `press(${button})`);
+  await afterPolls(page, 2);
+  await pad(page, `release(${button})`);
+  await afterPolls(page, 2);
 }
