@@ -12,9 +12,19 @@ import {
 import { SKIP_ESSENCE } from "@/sim/progression";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun, beginRunFromCamp, openCamp } from "./p2-flow";
-import { calibrateAxes, fleeUntil, someDemonMoved, type DriveTally, type KeyAxes } from "./p15-bot";
+import {
+  calibrateAxes,
+  fleeUntil,
+  pickCardIndex,
+  someDemonMoved,
+  type DriveTally,
+  type KeyAxes,
+  type OfferedCard,
+} from "./p15-bot";
 import { installProbe, kindsDrawn, readPositions, readProbe } from "./p15-probe";
 import { decodePngStats } from "./png-decode";
+import { throttleCpu } from "./support/cpu-throttle";
+import { runSeconds, wallBackstopMs, withinRunSeconds } from "./support/run-clock";
 
 /**
  * `[P2]` — the menus, hub, kinematics, boss and save-flow gate (`15-roadmap.md` §12 P2, `14`
@@ -176,7 +186,7 @@ function sampleJump(page: Page, ground: number): Promise<Sample> {
         };
         tick();
       }),
-    [ground, 15_000] as const,
+    [ground, 60_000] as const,
   );
 }
 
@@ -234,6 +244,148 @@ function sampleWindow(page: Page, ms: number): Promise<Sample> {
       }),
     ms,
   );
+}
+
+/** One reading of the drawn player against the dash recharge clock. */
+interface RechargeSample {
+  /** Share of the dash recharge still to run, `100..0` (the HUD's recharging pip). */
+  readonly left: number;
+  readonly x: number;
+  readonly z: number;
+}
+
+/**
+ * Dash from a standstill with `KeyW` held, in the page, and read the drawn player against the
+ * dash recharge until the charge is back. The recharge is one timer of fixed length that starts
+ * on the tick the dash spends its charge (`R-3.9`, `R-3.16`) and the HUD publishes the share of
+ * it still to run on the recharging pip, so that share is a clock in run time: equal shares are
+ * equal run durations however slowly the frames arrive. Both keys go down in one task, so they
+ * reach the run in one input frame and the dash starts from the standing position along `KeyW`
+ * (`R-3.8`). A reading is kept only on a frame where the published share changed, when the pip
+ * and the drawn player belong to the same publish. The first reading is the standing player at
+ * the full recharge; the last is the player when the charge returned.
+ */
+function sampleDashRecharge(page: Page): Promise<RechargeSample[]> {
+  return page.evaluate(
+    (timeoutMs) =>
+      new Promise<RechargeSample[]>((resolveSamples, reject) => {
+        const s = (
+          window as unknown as {
+            __p15Probe: { buffers: Array<{ floats: number; data: Float32Array | null }> };
+          }
+        ).__p15Probe;
+        const matrix = (): Float32Array | null => {
+          for (const buffer of s.buffers) {
+            if (buffer.floats === 16 && buffer.data !== null && buffer.data[15] === 1) {
+              return buffer.data;
+            }
+          }
+          return null;
+        };
+        const send = (type: "keydown" | "keyup", code: string): void => {
+          const target = document.querySelector("canvas") ?? document.body;
+          target.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+        };
+        const pip = (): HTMLElement | null =>
+          document.querySelector<HTMLElement>('[data-testid="hud-dash-pip-1"]');
+        const samples: RechargeSample[] = [];
+        const began = performance.now();
+        let stillFrames = 0;
+        let lastX = Number.NaN;
+        let lastZ = Number.NaN;
+        let pressed = false;
+        let shiftHeld = false;
+        let lastLeft = 100;
+        const finish = (error: Error | null): void => {
+          if (shiftHeld) send("keyup", "ShiftLeft");
+          if (pressed) send("keyup", "KeyW");
+          if (error === null) resolveSamples(samples);
+          else reject(error);
+        };
+        const tick = (): void => {
+          const m = matrix();
+          const el = pip();
+          if (performance.now() - began > timeoutMs) {
+            finish(
+              new Error(
+                `the dash recharge was not read to its end: pressed ${String(pressed)}, ` +
+                  `${samples.length} readings, pip ${el?.dataset["state"] ?? "absent"}`,
+              ),
+            );
+            return;
+          }
+          if (m !== null && el !== null) {
+            const x = m[12]!;
+            const z = m[14]!;
+            const state = el.dataset["state"];
+            if (!pressed) {
+              // Stand still with the charge ready before the keys go down.
+              stillFrames = x === lastX && z === lastZ && state === "lit" ? stillFrames + 1 : 0;
+              lastX = x;
+              lastZ = z;
+              if (stillFrames >= 5) {
+                samples.push({ left: 100, x, z });
+                send("keydown", "KeyW");
+                send("keydown", "ShiftLeft");
+                pressed = true;
+                shiftHeld = true;
+              }
+            } else if (state === "recharging") {
+              if (shiftHeld) {
+                send("keyup", "ShiftLeft");
+                shiftHeld = false;
+              }
+              const left = Number(el.style.getPropertyValue("--hz-recharge"));
+              if (Number.isFinite(left) && left < lastLeft) {
+                lastLeft = left;
+                samples.push({ left, x, z });
+              }
+            } else if (state === "lit" && lastLeft < 100) {
+              samples.push({ left: 0, x, z });
+              finish(null);
+              return;
+            }
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    120_000,
+  );
+}
+
+/**
+ * Metres the drawn player covered between two shares of the dash recharge, `fromLeft` down to
+ * `toLeft`: the position at each share is interpolated between the two readings around it.
+ */
+function metresOverRecharge(
+  samples: readonly RechargeSample[],
+  fromLeft: number,
+  toLeft: number,
+): number {
+  const at = (left: number): { x: number; z: number } => {
+    for (let i = 1; i < samples.length; i += 1) {
+      const a = samples[i - 1]!;
+      const b = samples[i]!;
+      if (a.left >= left && b.left <= left) {
+        const t = a.left === b.left ? 0 : (a.left - left) / (a.left - b.left);
+        return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+      }
+    }
+    throw new Error(`no dash recharge reading around ${left}%`);
+  };
+  const from = at(fromLeft);
+  const to = at(toLeft);
+  return Math.hypot(to.x - from.x, to.z - from.z);
+}
+
+/** The widest gap between two consecutive recharge readings, in percent of the recharge. */
+function widestRechargeGap(samples: readonly RechargeSample[]): number {
+  let widest = 0;
+  for (let i = 1; i < samples.length; i += 1) {
+    widest = Math.max(widest, samples[i - 1]!.left - samples[i]!.left);
+  }
+  return widest;
 }
 
 const litPips = (page: Page): Promise<number> =>
@@ -328,6 +480,53 @@ async function hudLevel(page: Page): Promise<number> {
  */
 const OFFER_SETTLE_MS = 300;
 
+/** How long {@link playUntilLevel} plays for its level before it fails, in seconds of the run. */
+const LEVEL_DRIVE_S = 300;
+
+/**
+ * Answer an open choice offer as the level drive plays it, and wait until that offer is gone:
+ * a level-up offer by its best-ranked card (`pickCardIndex`, `R-9.8`), Skip only when it has
+ * no pickable card; a round-end offer by Skip (`R-19.10`). The cards are read in one page-side
+ * read and the next answer waits for this one to land, so a host that closes the screen slowly
+ * cannot have one offer answered twice.
+ */
+async function answerDriveOffer(page: Page, tally: DriveTally): Promise<void> {
+  const overlay = page.getByTestId("level-up-overlay");
+  const cards = page.locator('[data-testid^="level-up-card-"]');
+  const signature = async (): Promise<string | null> => {
+    if ((await overlay.count()) === 0) return null;
+    const source = await overlay.getAttribute("data-source");
+    const ids = await cards.evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("data-upgrade-id")),
+    );
+    return `${source}|${ids.join(",")}`;
+  };
+  const open = await signature();
+  if (open === null) return;
+  if (open.startsWith("level|")) {
+    const offer: OfferedCard[] = await cards.evaluateAll((elements) =>
+      elements.map((element) => ({
+        kind: element.getAttribute("data-kind"),
+        upgradeId: element.getAttribute("data-upgrade-id"),
+      })),
+    );
+    const pick = pickCardIndex(offer);
+    if (pick !== null) {
+      await cards.nth(pick).click();
+      tally.levelPicked += 1;
+    } else {
+      await page.getByTestId("level-up-skip").click();
+      tally.levelSkipped += 1;
+    }
+  } else {
+    await page.getByTestId("level-up-skip").click();
+    tally.roundSkipped += 1;
+  }
+  await expect
+    .poll(signature, { timeout: 30_000, message: "the answered offer closes" })
+    .not.toBe(open);
+}
+
 /**
  * Run away from the demons, kiting, until the HUD level has risen past where the drive
  * started and no choice offer is left open: every level-up offer is answered by picking a
@@ -341,45 +540,59 @@ async function playUntilLevel(
   what: string,
   tally: DriveTally,
 ): Promise<void> {
+  const answeredBefore = tally.levelPicked + tally.levelSkipped;
   await fleeUntil(page, {
     axes,
     probe: { enemies: ENEMY_FLOATS },
     // The level figure alone cannot be the goal: an offer queued by the crossing still has
-    // to be answered, so the drive also waits for the offer screen to be gone and holds that
-    // for {@link OFFER_SETTLE_MS} (grace: `R-9.8`).
-    done: async () =>
-      (await hudLevel(page)) >= level && (await page.getByTestId("level-up-overlay").count()) === 0,
+    // to be answered. The grace before it opens is counted in ticks (`R-9.8`), which a slow
+    // host stretches past any wall-clock hold, so the drive goes on until it has answered one
+    // level-up offer for each level gained on the way to `level` (the drive starts one level
+    // below it), the offer screen is gone, and that has held for {@link OFFER_SETTLE_MS}.
+    done: withinRunSeconds(page, LEVEL_DRIVE_S, what, async () => {
+      await answerDriveOffer(page, tally);
+      const reached = await hudLevel(page);
+      return (
+        reached >= level &&
+        tally.levelPicked + tally.levelSkipped - answeredBefore >= reached - (level - 1) &&
+        (await page.getByTestId("level-up-overlay").count()) === 0
+      );
+    }),
     stableDoneMs: OFFER_SETTLE_MS,
-    tally,
     // XP pays out only on kills by the auto-firing abilities (`R-9.3`), and the threshold
     // grows with the level (`R-9.5`). At the bot's default threat radius a full-speed flee
     // holds the chasing pack along the auto-ability's reach edge, where kills barely pay out;
     // this smaller radius keeps the pursuers inside the reach so kills — and XP — keep
-    // landing. The budget still bounds the drive.
-    budgetMs: 300_000,
+    // landing. The budget still bounds the drive, counted in seconds of the run
+    // (`./support/run-clock`): a host that draws slowly gets the same play, not less of it.
+    budgetMs: wallBackstopMs(LEVEL_DRIVE_S),
     what,
     halfExtentM: ARENA_HALF_EXTENT_M,
     threatRadiusM: 8,
-    skipOverlays: "any",
-    answerLevelWith: "pick",
+    // The offers are answered in `done` above, by {@link answerDriveOffer}.
+    skipOverlays: false,
     policy: "kite",
   });
 }
 
-/** The run timer, in whole seconds ("Time 01:23" on the HUD). */
-async function timerSeconds(page: Page): Promise<number> {
-  const match = /(\d+):(\d+)/.exec((await page.getByTestId("hud-timer").textContent()) ?? "");
-  return match === null ? -1 : Number(match[1]) * 60 + Number(match[2]);
-}
-
-/** Wait until the run timer advances: the sim is running again (phase `RUN_ACTIVE`). */
-async function expectRunningAgain(page: Page): Promise<void> {
-  const before = await timerSeconds(page);
+/**
+ * Wait until the run timer advances: the sim is running again (phase `RUN_ACTIVE`). A choice
+ * that opens during the wait holds the timer still, so it is answered, and counted into the
+ * tally, like any other the spec's surfaces meet.
+ */
+async function expectRunningAgain(page: Page, tally: DriveTally): Promise<void> {
+  const before = await runSeconds(page);
   await expect
-    .poll(() => timerSeconds(page), {
-      timeout: 15_000,
-      message: "the run timer advances after the pick: RUN_ACTIVE is back",
-    })
+    .poll(
+      async () => {
+        await answerOverlay(page, tally);
+        return runSeconds(page);
+      },
+      {
+        timeout: 30_000,
+        message: "the run timer advances after the pick: RUN_ACTIVE is back",
+      },
+    )
     .toBeGreaterThan(before);
 }
 
@@ -453,6 +666,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
   test("@P2 flow: hub screens, the run's HUD, a jump and a dash", async ({ page }) => {
     test.setTimeout(240_000);
     const diagnostics = collectErrors(page);
+    await throttleCpu(page);
     await prepare(page);
     await page.goto("/");
 
@@ -501,35 +715,50 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     // Jump: the drawn height rises above its standing value and comes back.
     const ground = (await playerMatrix(page))![13]!;
     const jumpWindow = sampleJump(page, ground);
+    // Space stays down until the lift is drawn, so a slow frame cannot swallow the whole press.
     await page.keyboard.down("Space");
-    await page.waitForTimeout(120);
+    await expect
+      .poll(async () => (await playerMatrix(page))![13]! - ground, {
+        timeout: 30_000,
+        message: "Space lifts the drawn player",
+      })
+      .toBeGreaterThan(0.1);
     await page.keyboard.up("Space");
     const jump = await jumpWindow;
     expect(jump.maxY - ground, "a jump lifts the drawn player").toBeGreaterThan(0.5);
     expect(Math.abs(jump.endY - ground), "the player lands back on the ground").toBeLessThan(0.1);
 
-    // Walk and dash over the same window, held direction W.
-    const walkWindow = sampleWindow(page, 400);
+    // A walk spends no dash charge: hold W until the drawn player has moved, then read the pip.
+    const walkFrom = (await playerMatrix(page))!;
     await page.keyboard.down("KeyW");
-    const walk = await walkWindow;
+    await expect
+      .poll(
+        async () => {
+          const m = (await playerMatrix(page))!;
+          return Math.hypot(m[12]! - walkFrom[12]!, m[14]! - walkFrom[14]!);
+        },
+        { timeout: 30_000, message: "holding W walks the player" },
+      )
+      .toBeGreaterThan(0.5);
     const litBeforeWalk = await litPips(page);
     await page.keyboard.up("KeyW");
     expect(litBeforeWalk, "a walk spends no dash charge").toBeGreaterThan(0);
-    await page.waitForTimeout(500);
 
-    await expect.poll(() => litPips(page), { timeout: 10_000 }).toBeGreaterThan(0);
-    const dashWindow = sampleWindow(page, 400);
-    await page.keyboard.down("KeyW");
-    await page.waitForTimeout(40);
-    await page.keyboard.down("ShiftLeft");
-    await expect.poll(() => litPips(page), { timeout: 10_000, intervals: [25] }).toBe(0);
-    await page.keyboard.up("ShiftLeft");
-    const dash = await dashWindow;
-    await page.keyboard.up("KeyW");
-    expect(planar(dash), "a dash moves further than a walk of the same duration").toBeGreaterThan(
-      planar(walk) * 1.8,
+    // Dash and walk over equal run durations, held direction W: the first quarter of the dash
+    // recharge holds the whole dash, the third quarter is a plain walk (`R-3.8`, `R-3.16`).
+    await expect.poll(() => litPips(page), { timeout: 30_000 }).toBeGreaterThan(0);
+    const recharge = await sampleDashRecharge(page);
+    expect(
+      widestRechargeGap(recharge),
+      "the recharge clock is read finely enough to cut it into quarters",
+    ).toBeLessThan(25);
+    const dashMetres = metresOverRecharge(recharge, 100, 75);
+    const walkMetres = metresOverRecharge(recharge, 50, 25);
+    expect(walkMetres, "the walk after the dash covers ground").toBeGreaterThan(0);
+    expect(dashMetres, "a dash moves further than a walk of the same duration").toBeGreaterThan(
+      walkMetres * 1.8,
     );
-    expect(planar(dash), "a dash covers real ground").toBeGreaterThan(2);
+    expect(dashMetres, "a dash covers real ground").toBeGreaterThan(2);
     await expect
       .poll(() => litPips(page), { timeout: 10_000, message: "the dash pip returns" })
       .toBeGreaterThan(0);
@@ -584,7 +813,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.keyboard.up("KeyW");
     expect(litNoShift, "with no Shift the dash pip stays lit").toBeGreaterThan(0);
     expect(planar(noShift), "with no Shift the run is a walk").toBeLessThanOrEqual(
-      planar(dash) / 1.8,
+      dashMetres / 1.8,
     );
 
     // The scene and the HUD, captured while the run is live.
@@ -608,8 +837,8 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
         jumpMaxY: jump.maxY,
         jumpRise: jump.maxY - ground,
         jumpEndY: jump.endY,
-        walkMetres: planar(walk),
-        dashMetres: planar(dash),
+        walkMetres,
+        dashMetres,
         noShiftMetres: planar(noShift),
         frozenRise: frozen.maxY - frozenGround,
         frozenMetres: planar(frozen),
@@ -624,8 +853,11 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
   });
 
   test("@P2 save: settings persist, an abandoned run is kept or not as asked", async ({ page }) => {
-    test.setTimeout(900_000);
+    // Two level drives of up to `LEVEL_DRIVE_S` each: at the 0.4 run seconds per wall second
+    // measured on a throttled host that is 1500 s, and the rest of the flow takes about 300 s.
+    test.setTimeout(1_800_000);
     const diagnostics = collectErrors(page);
+    await throttleCpu(page);
     await prepare(page);
     await page.goto("/");
     await beginRun(page);
@@ -703,7 +935,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       await answerOverlay(page, surface);
     }
     await expect(page.getByTestId("level-up-overlay"), "the pick closed the offer").toHaveCount(0);
-    await expectRunningAgain(page);
+    await expectRunningAgain(page, surface);
 
     // (d) Pause -> Exit (confirm) -> results (abandoned) -> Keep progress.
     await abandonRun(page, surface);

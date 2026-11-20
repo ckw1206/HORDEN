@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun } from "./p2-flow";
+import { throttleCpu } from "./support/cpu-throttle";
+import { wallBackstopMs, withinRunSeconds } from "./support/run-clock";
 import { decodePngStats } from "./png-decode";
 import { kindsDrawn, liveInstances, installProbe, readPositions, readProbe } from "./p15-probe";
 import {
@@ -90,8 +92,8 @@ const DRAW_CALL_BUDGET = 150;
 /** The demon count the crowd capture waits for (`15` §11.5: "at least 30 demons"). */
 const CROWD_MIN = 30;
 
-/** How long the crowd capture waits for {@link CROWD_MIN} demons in frame before it fails, ms. */
-const CROWD_WAIT_MS = 300_000;
+/** How long the crowd capture plays for {@link CROWD_MIN} demons in frame before it fails, run seconds. */
+const CROWD_WAIT_S = 300;
 
 async function open(page: Page, options: { waitForGame?: boolean } = {}): Promise<void> {
   await page.addInitScript(installProbe, {
@@ -116,13 +118,14 @@ const read = (page: Page) => (): ReturnType<typeof readPositions> =>
 
 /**
  * Play the run under `policy` until `done`; a choice overlay that opens on the way is skipped.
- * With `breakOff` the drive also watches the health bar and heals when it runs low.
+ * With `breakOff` the drive also watches the health bar and heals when it runs low. The budget
+ * is counted in seconds of the run (`./support/run-clock`), so a slow host gets the same play.
  */
 const play = (
   page: Page,
   axes: KeyAxes,
   done: () => Promise<boolean>,
-  budgetMs: number,
+  budgetS: number,
   what: string,
   skipOverlays: "level" | "any" = "level",
   policy: BotPolicy = "flee",
@@ -131,8 +134,8 @@ const play = (
   fleeUntil(page, {
     axes,
     probe: { enemies: ENEMY_FLOATS, orbs: ORB_FLOATS },
-    done,
-    budgetMs,
+    done: withinRunSeconds(page, budgetS, what, done),
+    budgetMs: wallBackstopMs(budgetS),
     what,
     halfExtentM: ARENA_HALF_EXTENT_M,
     skipOverlays,
@@ -252,24 +255,48 @@ test.describe("[P15] look and the round loop, production build", () => {
   test("@P15 banner, models, round-end choice and round 2 on the production build", async ({
     page,
   }) => {
-    test.setTimeout(420_000);
+    // The drives play up to 480 s of the run between them: at the 0.4 run seconds per wall
+    // second measured on a throttled host that is 1200 s, and the rest takes about 100 s.
+    test.setTimeout(1_500_000);
     const diagnostics = collectErrors(page);
+    await throttleCpu(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     await open(page);
     mkdirSync(ARTIFACTS, { recursive: true });
 
     // 1. The first round's event banner names Dawn Blessing (R-19.5).
-    const banner = page.getByTestId("event-banner");
-    await expect(banner).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId("event-banner-name")).toHaveText("Dawn Blessing");
-    await expect(page.getByTestId("hud-round")).toContainText("1");
+    // The banner lives `PRES_EVENT_BANNER_S` of the run, so everything read off it is taken in
+    // one page-side read on the frame it is found: separate reads can straddle its expiry.
+    const seen = await page.waitForFunction(
+      () => {
+        const byId = (id: string): Element | null =>
+          document.querySelector(`[data-testid="${id}"]`);
+        const banner = byId("event-banner");
+        const dock = byId("hud-dock");
+        if (banner === null || dock === null) return null;
+        const bannerRect = banner.getBoundingClientRect();
+        const dockRect = dock.getBoundingClientRect();
+        if (bannerRect.width === 0 || bannerRect.height === 0) return null;
+        return {
+          name: byId("event-banner-name")?.textContent ?? null,
+          round: byId("hud-round")?.textContent ?? null,
+          bannerBottom: bannerRect.bottom,
+          dockTop: dockRect.top,
+          dockHeight: dockRect.height,
+        };
+      },
+      undefined,
+      { timeout: 20_000 },
+    );
+    const banner = await seen.jsonValue();
+    if (banner === null) throw new Error("the event banner was never on screen");
+    expect(banner.name, "the round-1 banner names its event").toBe("Dawn Blessing");
+    expect(banner.round, "the banner shows in round 1").toContain("1");
     // The banner sits at top-centre and never over the dock (08 §6.5, UI v2 §5.4).
-    const dockBox = (await page.getByTestId("hud-dock").boundingBox())!;
-    const bannerBox = (await banner.boundingBox())!;
-    expect(
-      bannerBox.y + bannerBox.height,
-      "the banner ends above the dock's top edge",
-    ).toBeLessThanOrEqual(dockBox.y + 1);
+    expect(banner.dockHeight, "the dock is laid out").toBeGreaterThan(0);
+    expect(banner.bannerBottom, "the banner ends above the dock's top edge").toBeLessThanOrEqual(
+      banner.dockTop + 1,
+    );
     const bannerShot = resolve(ARTIFACTS, "P15-event-banner.png");
     await page.screenshot({ path: bannerShot });
     await assertPng(bannerShot);
@@ -285,7 +312,7 @@ test.describe("[P15] look and the round loop, production build", () => {
       page,
       axes,
       async () => kindsDrawn(await readProbe(page)) >= 2 && (await demonsFramed()) >= 1,
-      60_000,
+      60,
       "a demon framed in front of the camera",
     );
     const modelsShot = resolve(ARTIFACTS, "P15-models.png");
@@ -320,7 +347,7 @@ test.describe("[P15] look and the round loop, production build", () => {
       axes,
       async () =>
         (await overlay.count()) > 0 && (await overlay.getAttribute("data-source")) === "round",
-      120_000,
+      120,
       "the round-end choice opening",
     );
     await expect(overlay).toHaveAttribute("data-source", "round");
@@ -385,8 +412,8 @@ test.describe("[P15] look and the round loop, production build", () => {
       await expect(overlay).toHaveCount(0);
       effect = "not observable on the ability bar (no candidate was a fireable power)";
     }
-    await expect(page.getByTestId("hud-round")).toContainText("2");
-    await expect.poll(() => hudTimer(page), { timeout: 10_000 }).not.toBe(frozenAt);
+    await expect(page.getByTestId("hud-round")).toContainText("2", { timeout: 30_000 });
+    await expect.poll(() => hudTimer(page), { timeout: 30_000 }).not.toBe(frozenAt);
 
     // 5. A busy scene: keep playing until CROWD_MIN demons are framed in front of the camera
     // (15 §11.5). The bot pushes: it marches down-screen into the pack that chases it, so the
@@ -417,7 +444,7 @@ test.describe("[P15] look and the round loop, production build", () => {
           shot.framed = await demonsFramed();
           return shot.framed >= CROWD_MIN;
         },
-        CROWD_WAIT_MS,
+        CROWD_WAIT_S,
         `${CROWD_MIN} demons framed in front of the camera, before and after the capture`,
         "any",
         "push",
