@@ -1,7 +1,9 @@
 name: CI
 
-# Every doc is read by a gate (the rulebook-parsing tests, the section-citation test,
-# `prettier --check` on the root `.md` files), so a docs-only change still runs here. The browser
+# The docs are read by the headless tests (the rulebook-parsing tests, the section-citation
+# test), so a docs-only change still runs `unit`. It skips `static`, whose gates read no doc:
+# the job is skipped, not the workflow, so every job still reports a result and a required
+# check on it is satisfied (a workflow-level `paths` filter would leave it pending). The browser
 # jobs live in `browser.yml`, which skips docs-only changes.
 on:
   workflow_dispatch:
@@ -43,6 +45,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       skip: ${{ steps.check.outputs.skip }}
+      docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - if: vars.CI_RUNNER_LABELS != '' && inputs.runner != 'ubuntu-latest'
         run: echo "This run used the runner labels in the repository variable CI_RUNNER_LABELS. Deleting that variable switches CI back to GitHub-hosted runners." >> "$GITHUB_STEP_SUMMARY"
@@ -68,11 +71,34 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "Skipped: this SHA already passed this workflow in $prior (that run is the verdict)." >> "$GITHUB_STEP_SUMMARY"
           fi
+      # True when every changed file is one no `static` gate reads: under `docs/`, or `AGENTS.md` or `README.md` (`.prettierignore` lists all three). A manual run, a failed call or a truncated file list (300 files) counts as not docs-only.
+      - id: changes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: https://api.github.com/repos/${{ github.repository }}/compare/${{ github.event.pull_request.base.sha || github.event.before }}...${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          [ -n "$BASE" ] || exit 0
+          if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
+            echo "::warning::curl or jq is missing; running every job."
+            exit 0
+          fi
+          if ! diff=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API"); then
+            echo "::warning::could not list the changed files; running every job."
+            exit 0
+          fi
+          docs='^(docs/|AGENTS\.md$|README\.md$)'
+          only=$(printf '%s' "$diff" | jq -r --arg docs "$docs" '(.files | length) as $n | $n > 0 and $n < 300 and all(.files[]; (.filename | test($docs)) and ((.previous_filename // "docs/") | test($docs)))')
+          if [ "$only" = true ]; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "Docs-only change: \`static\` is skipped; \`unit\` still runs, because the headless tests read the docs." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   # Runner labels come from the repository variable CI_RUNNER_LABELS (a JSON list); unset, every job runs on `ubuntu-latest`. While the variable names labels no online runner has, jobs queue (D-564).
   static:
     needs: verified
-    if: needs.verified.outputs.skip != 'true'
+    if: needs.verified.outputs.skip != 'true' && needs.verified.outputs.docs_only != 'true'
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     container:
       image: node:26.13.0-slim
