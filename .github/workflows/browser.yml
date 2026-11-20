@@ -11,6 +11,14 @@ on:
         type: choice
         default: variable
         options: [variable, ubuntu-latest]
+      gpu_probe:
+        description: Run only the GPU passthrough probe
+        type: boolean
+        default: false
+      container_options:
+        description: Extra container options for the GPU probe (the render device)
+        type: string
+        default: ""
   push:
     branches: [dev]
     paths:
@@ -73,7 +81,7 @@ jobs:
   # itself, so a broken build fails here on its own, and every job is its own verdict.
   browser:
     needs: verified
-    if: needs.verified.outputs.skip != 'true'
+    if: needs.verified.outputs.skip != 'true' && !inputs.gpu_probe
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     container:
       image: node:26.13.0-slim
@@ -130,3 +138,93 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Dispatch-only. Reads the WebGL renderer string under each candidate launch, then times one spec in software and on the first launch that reached a hardware renderer.
+  gpu-probe:
+    if: inputs.gpu_probe
+    runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
+    container:
+      image: node:26.13.0-slim
+      options: --ipc=host ${{ inputs.container_options }}
+    timeout-minutes: 45
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates libgl1-mesa-dri libegl1 libegl-mesa0 libgbm1 libgles2 libgl1 libglx-mesa0 mesa-vulkan-drivers libvulkan1 mesa-utils vulkan-tools
+      - run: |
+          head -2 /etc/os-release
+          ls -l /dev/dri || true
+          id
+          eglinfo -B 2>&1 | head -60 || true
+          vulkaninfo --summary 2>&1 | tail -30 || true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Renderer under each launch
+        run: |
+          node - <<'PROBE'
+          const { chromium } = require("@playwright/test");
+          const fs = require("node:fs");
+          const GL = "--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist";
+          const VK = "--use-angle=vulkan --enable-features=Vulkan --disable-vulkan-surface --ignore-gpu-blocklist";
+          const launches = [
+            ["", ""],
+            ["", GL],
+            ["", VK],
+            ["chromium", GL],
+            ["chromium", VK],
+            ["chromium", "--enable-gpu --ignore-gpu-blocklist"],
+          ];
+          const read = () => {
+            const gl = document.createElement("canvas").getContext("webgl2");
+            if (!gl) return "no webgl2 context";
+            const ext = gl.getExtension("WEBGL_debug_renderer_info");
+            return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "no WEBGL_debug_renderer_info";
+          };
+          (async () => {
+            let winner = null;
+            const rows = [];
+            for (const [channel, flags] of launches) {
+              let renderer;
+              try {
+                const browser = await chromium.launch({
+                  ...(channel ? { channel } : {}),
+                  args: flags.split(" ").filter(Boolean),
+                  timeout: 60000,
+                });
+                const page = await browser.newPage();
+                renderer = await page.evaluate(read);
+                await browser.close();
+              } catch (e) {
+                renderer = "launch failed: " + String(e).split("\n")[0];
+              }
+              console.log(`[${channel || "headless shell"}] [${flags || "default"}] -> ${renderer}`);
+              rows.push(`| ${channel || "headless shell"} | \`${flags || "default"}\` | ${renderer} |`);
+              const hardware = flags && !/SwiftShader|llvmpipe|softpipe|no webgl2|launch failed|no WEBGL/i.test(renderer);
+              if (hardware && !winner) winner = [channel, flags];
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "| binary | switches | UNMASKED_RENDERER_WEBGL |\n|---|---|---|\n" + rows.join("\n") + "\n");
+            if (winner) fs.appendFileSync(process.env.GITHUB_ENV, `GPU_CHANNEL=${winner[0]}\nGPU_ARGS=${winner[1]}\n`);
+            else console.log("No launch reached a hardware renderer.");
+          })();
+          PROBE
+      - name: Software timing
+        run: |
+          start=$(date +%s)
+          pnpm exec playwright test tests/browser/enemy-models.spec.ts --project=chromium || echo "software run failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "enemy-models, software: $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: GPU timing
+        if: env.GPU_ARGS != ''
+        env:
+          BROWSER_GPU_ARGS: ${{ env.GPU_ARGS }}
+          BROWSER_GPU_CHANNEL: ${{ env.GPU_CHANNEL }}
+        run: |
+          start=$(date +%s)
+          pnpm exec playwright test tests/browser/enemy-models.spec.ts --project=chromium || echo "GPU run failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "enemy-models, GPU ($BROWSER_GPU_CHANNEL $BROWSER_GPU_ARGS): $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"

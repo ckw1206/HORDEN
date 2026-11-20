@@ -20,6 +20,20 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const GATE_SPEC = /(?:^|[\\/])p(?:1|15|2|3)-[^\\/]*\.spec\.ts$/;
 
+/**
+ * Hardware WebGL is opt-in: `BROWSER_GPU_ARGS` holds the Chromium switches that select a GPU
+ * backend on the host (space-separated), and `BROWSER_GPU_CHANNEL` the browser channel to launch
+ * them on. Unset, the launch is Playwright's default, which renders WebGL in software.
+ */
+const GPU_ARGS = (process.env.BROWSER_GPU_ARGS ?? "").split(/\s+/).filter(Boolean);
+const GPU_USE =
+  GPU_ARGS.length > 0
+    ? {
+        ...(process.env.BROWSER_GPU_CHANNEL ? { channel: process.env.BROWSER_GPU_CHANNEL } : {}),
+        launchOptions: { args: GPU_ARGS },
+      }
+    : {};
+
 export default defineConfig({
   testDir: "tests/browser",
   fullyParallel: false,
@@ -48,13 +62,14 @@ export default defineConfig({
     {
       name: "chromium",
       testIgnore: GATE_SPEC,
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...devices["Desktop Chrome"], ...GPU_USE },
     },
     {
       name: "production",
       testMatch: GATE_SPEC,
       use: {
         ...devices["Desktop Chrome"],
+        ...GPU_USE,
         // Captured from `vite preview`'s stdout below, in the same way as the dev port.
         baseURL: `http://localhost:${process.env.PROD_SERVER_PORT ?? "4173"}`,
       },
