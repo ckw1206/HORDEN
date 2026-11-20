@@ -61,12 +61,13 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Resolve `DECISIONS.md` merge conflicts | `python3 tools/sortdec.py docs/design/DECISIONS.md` (keeps both sides of each conflict and sorts the sections by D-number) |
 
 CI runs on push to and pull requests against `dev`, in two workflows. `.github/workflows/ci.yml`:
-job `static` runs typecheck, lint and the build; job `unit` runs the headless tests as 3 Vitest
-shards, which together are `pnpm run test` and so include the determinism gate (`tests/determinism`).
-`.github/workflows/browser.yml`: job `browser` runs the Playwright suite as 5 runners with no
-`needs`, so in parallel with `ci.yml` (the P2 gate; the P1.5 gate; the P3 render counters; the
-other production-build specs, where a new production spec lands; the dev-server specs plus the
-feel-harness test), each with one worker. `browser.yml` skips a change confined to `docs/**` and `*.md`
+job `static` runs typecheck, lint and the build; job `unit` runs the headless tests as one job,
+`pnpm run test`, which includes the determinism gate (`tests/determinism`).
+`.github/workflows/browser.yml`: job `browser` runs the Playwright suite as 6 shards with no
+`needs` on `ci.yml` (the P2 gate; the P1.5 gate; the P3 render counters; the other
+production-build specs, where a new production spec lands; the five longest dev-server spec
+files; the other dev-server specs, where a new dev-server spec lands, plus the feel-harness
+test), each with one worker. `browser.yml` skips a change confined to `docs/**` and `*.md`
 files, except `docs/design/13-performance.md`, which the P3 render-counter spec reads. Every job
 and shard is its own verdict. Node version: `.nvmrc`.
 

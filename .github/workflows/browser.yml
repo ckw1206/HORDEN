@@ -97,8 +97,11 @@ jobs:
         # perf specs must not share a CPU. Playwright's own `--shard` cuts the file list into
         # contiguous chunks balanced by test count, which cannot isolate a long file, so the
         # split is by project and tag instead. The argument sets partition the whole suite:
-        # together they are every test `playwright test --list` reports, and the catch-all
-        # `production` row is where a new production spec lands.
+        # together they are every test `playwright test --list` reports. The catch-all
+        # `production` row is where a new production spec lands, and the catch-all `dev` row
+        # is where a new dev-server spec lands: `dev-long` names the longest dev-server files
+        # (Playwright matches `--grep` against the file name as well as the title) and `dev`
+        # inverts the same pattern.
         include:
           - name: p2
             args: --project=production --grep "@P2\b"
@@ -108,8 +111,10 @@ jobs:
             args: --project=production --grep "@P3-perf\b"
           - name: production
             args: --project=production --grep-invert "@(P2|P15|P3-perf)\b"
+          - name: dev-long
+            args: --project=chromium --grep "(enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body)\.spec\.ts"
           - name: dev
-            args: --project=chromium
+            args: --project=chromium --grep-invert "(enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body)\.spec\.ts"
             feel: true
     steps:
       - run: echo "Host $RUNNER_NAME" >> "$GITHUB_STEP_SUMMARY"
