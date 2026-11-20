@@ -160,8 +160,10 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
     const cols = 8;
     const PAD = 2;
     const CELL = 256;
+    const SIDE = cols * CELL;
+    const REGION = cols * TILE + TILE;
     const canvas = document.createElement("canvas");
-    canvas.width = cols * TILE * 2 + TILE;
+    canvas.width = 4 * REGION - TILE;
     canvas.height = cols * TILE;
     const renderer = new three.WebGLRenderer({
       canvas,
@@ -171,12 +173,44 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
     renderer.setPixelRatio(1);
     renderer.setSize(canvas.width, canvas.height, false);
     renderer.setClearColor(0x000000, 1);
-    const flat = await new three.TextureLoader().loadAsync(pngUrl);
-    flat.colorSpace = three.NoColorSpace;
-    flat.minFilter = three.LinearMipmapLinearFilter;
-    flat.generateMipmaps = true;
+    const image = await new three.ImageLoader().loadAsync(pngUrl);
+    const flatTexture = (source: HTMLImageElement | HTMLCanvasElement): import("three").Texture => {
+      const texture = new three.Texture(source);
+      texture.colorSpace = three.NoColorSpace;
+      texture.minFilter = three.LinearMipmapLinearFilter;
+      texture.generateMipmaps = true;
+      texture.needsUpdate = true;
+      return texture;
+    };
+    const flat = flatTexture(image);
     const array = atlasMod.loadSpriteAtlas(pngUrl, atlasMod.FLIPBOOK_LAYOUT);
     await new Promise((r) => setTimeout(r, 1500));
+    // The probes: the same atlas with every frame of one parity (frame index mod 2) painted
+    // white. A frame of the other parity has white on both sides along its row, so a tap that
+    // leaves its frame reads white.
+    const layerBytes = CELL * CELL;
+    const arrayData = array.image.data as Uint8Array;
+    const arrayProbe = (whiteParity: number): import("three").DataArrayTexture => {
+      const texture = atlasMod.createSpriteAtlas(atlasMod.FLIPBOOK_LAYOUT);
+      const data = texture.image.data as Uint8Array;
+      data.set(arrayData);
+      for (let cell = whiteParity; cell < 64; cell += 2) {
+        data.fill(255, cell * layerBytes, (cell + 1) * layerBytes);
+      }
+      return texture;
+    };
+    const flatProbe = (whiteParity: number): import("three").Texture => {
+      const c = document.createElement("canvas");
+      c.width = SIDE;
+      c.height = SIDE;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      ctx.fillStyle = "#fff";
+      for (let cell = whiteParity; cell < 64; cell += 2) {
+        ctx.fillRect((cell % cols) * CELL, Math.floor(cell / cols) * CELL, CELL, CELL);
+      }
+      return flatTexture(c);
+    };
     const common = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
     const inner = `vec2 inner = (vec2(${PAD}.0) + vUv * (${CELL}.0 - 2.0 * ${PAD}.0)) / ${CELL}.0;`;
     const flatMat = new three.ShaderMaterial({
@@ -198,9 +232,15 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
     const cam = new three.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     renderer.autoClear = false;
     renderer.clear();
-    const draw = (mat: import("three").ShaderMaterial, x0: number): void => {
+    const draw = (
+      mat: import("three").ShaderMaterial,
+      texture: import("three").Texture,
+      x0: number,
+      parity: number,
+    ): void => {
       quad.material = mat;
-      for (let cell = 0; cell < 64; cell += 1) {
+      mat.uniforms.uAtlas!.value = texture;
+      for (let cell = parity < 0 ? 0 : parity; cell < 64; cell += parity < 0 ? 1 : 2) {
         const tx = x0 + (cell % cols) * TILE;
         const ty = (cols - 1 - Math.floor(cell / cols)) * TILE;
         renderer.setViewport(tx, ty, TILE, TILE);
@@ -210,29 +250,37 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
         renderer.render(scene, cam);
       }
     };
-    draw(flatMat, 0);
-    draw(arrayMat, cols * TILE + TILE);
+    draw(flatMat, flat, 0, -1);
+    draw(arrayMat, array, REGION, -1);
+    for (const parity of [0, 1]) {
+      const white = 1 - parity;
+      const probeArray = arrayProbe(white);
+      const probeFlat = flatProbe(white);
+      draw(arrayMat, probeArray, 2 * REGION, parity);
+      draw(flatMat, probeFlat, 3 * REGION, parity);
+      probeArray.dispose();
+      probeFlat.dispose();
+    }
     const gl = renderer.getContext();
     const px = new Uint8Array(canvas.width * canvas.height * 4);
     gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    const ring = (x0: number): number[] => {
-      const out: number[] = [];
+    const tiles = (x0: number, ringOnly: boolean): number[][] => {
+      const out: number[][] = [];
       for (let cell = 0; cell < 64; cell += 1) {
         const tx = x0 + (cell % cols) * TILE;
         const ty = (cols - 1 - Math.floor(cell / cols)) * TILE;
-        let sum = 0;
-        let n = 0;
+        const values: number[] = [];
         for (let y = 0; y < TILE; y += 1) {
           for (let x = 0; x < TILE; x += 1) {
-            if (x > 0 && y > 0 && x < TILE - 1 && y < TILE - 1) continue;
-            sum += px[((ty + y) * canvas.width + tx + x) * 4]!;
-            n += 1;
+            if (ringOnly && x > 0 && y > 0 && x < TILE - 1 && y < TILE - 1) continue;
+            values.push(px[((ty + y) * canvas.width + tx + x) * 4]!);
           }
         }
-        out.push(sum / n);
+        out.push(values);
       }
       return out;
     };
+    const mean = (values: number[]): number => values.reduce((n, v) => n + v, 0) / values.length;
     const big = document.createElement("canvas");
     const Z = 12;
     big.width = canvas.width * Z;
@@ -240,7 +288,17 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
     const ctx = big.getContext("2d")!;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(canvas, 0, 0, big.width, big.height);
-    return { flat: ring(0), array: ring(cols * TILE + TILE), png: big.toDataURL("image/png") };
+    return {
+      renderer: gl.getParameter(
+        gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER,
+      ) as string,
+      flat: tiles(0, true).map(mean),
+      array: tiles(REGION, true).map(mean),
+      flatProbe: tiles(3 * REGION, true).map(mean),
+      arrayTiles: tiles(REGION, false),
+      arrayProbeTiles: tiles(2 * REGION, false),
+      png: big.toDataURL("image/png"),
+    };
   });
   mkdirSync(ARTIFACTS, { recursive: true });
   writeFileSync(
@@ -249,14 +307,29 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
   );
   writeFileSync(
     resolve(ARTIFACTS, "flipbook-minified-ring.json"),
-    JSON.stringify({ flatRingMean: result.flat, arrayRingMean: result.array }, null, 2),
+    JSON.stringify(
+      {
+        renderer: result.renderer,
+        flatRingMean: result.flat,
+        arrayRingMean: result.array,
+        flatProbeRingMean: result.flatProbe,
+      },
+      null,
+      2,
+    ),
   );
   const sum = (a: number[]): number => a.reduce((n, v) => n + v, 0);
-  // The frames are drawn black to their borders, so the old layout shows no visible bleed at this
-  // size either; the array must draw the same pictures (orientation, gutter crop and layer order
-  // right) and must never be the brighter of the two by more than rounding.
-  const worst = Math.max(...result.array.map((v, i) => v - result.flat[i]!));
-  expect(worst, "no array tile is lit beyond the flat one").toBeLessThan(1);
+  // A frame reads only its own layer (R-32.1, D-554): with every other frame white, each tile of
+  // the array draws exactly the pixels it drew before. The frames are black to their borders, so
+  // the flat layout shows no visible bleed at this size either; the array must draw the same
+  // pictures (orientation, gutter crop and layer order right). Flat and array are not compared
+  // pixel for pixel: their mip chains are built from different base images, and the reduction
+  // filter is the implementation's choice (OpenGL ES 3.0.6 §3.8.10.5).
+  expect(result.arrayProbeTiles, "no array tile changes when its neighbours turn white").toEqual(
+    result.arrayTiles,
+  );
+  const lit = result.flatProbe.filter((v, i) => v - result.flat[i]! >= 1).length;
+  expect(lit, "the probe lets white into every tile of the flat layout").toBe(64);
   expect(Math.abs(sum(result.array) - sum(result.flat)) / 64, "same pictures").toBeLessThan(1);
   assertNoErrors(diagnostics);
 });
