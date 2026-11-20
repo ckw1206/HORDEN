@@ -6,7 +6,7 @@
  * first four axes and pressed buttons are kept for the Controls readout (R-33.18).
  */
 
-import { PAD_XINPUT_HAT_PRESS } from "../constants";
+import { PAD_TRIGGER_AXIS_REST, PAD_XINPUT_HAT_PRESS } from "../constants";
 
 /** The standard mapping's button indices, by position (R-33.6). */
 export const PAD_BUTTON = {
@@ -71,6 +71,12 @@ export interface PadState {
   lt: number;
   rt: number;
   buttons: number;
+  /**
+   * R-33.19: the id whose axes 4 and 5 have rested as triggers in this slot ("" for none), and
+   * the same before this poll's clear, so a slot that reads the same pad again keeps it.
+   */
+  triggerAxesId: string;
+  prevTriggerAxesId: string;
 }
 
 export function createPadState(): PadState {
@@ -92,6 +98,8 @@ export function createPadState(): PadState {
     lt: 0,
     rt: 0,
     buttons: 0,
+    triggerAxesId: "",
+    prevTriggerAxesId: "",
   };
 }
 
@@ -205,9 +213,20 @@ export function readGamepad(gamepad: GamepadLike, out: PadState, linux: boolean)
   out.rt = triggerValue(gamepad.buttons[PAD_BUTTON.RIGHT_TRIGGER]);
   // R-33.19: Firefox on Linux gives a standard xpad-class pad's analog triggers (ABS_Z, ABS_RZ)
   // as extra axes 4 and 5 and never presses buttons 6 and 7; read whichever is pulled further.
+  // Axes 4 and 5 count as triggers only once both have rested at the trigger rest point: on a
+  // Bluetooth pad they are the right stick, which rests at 0.
   if (linux && out.standard && gamepad.axes.length >= XINPUT_AXES && XINPUT_ID.test(gamepad.id)) {
-    out.lt = Math.max(out.lt, rawTrigger(gamepad.axes[4]));
-    out.rt = Math.max(out.rt, rawTrigger(gamepad.axes[5]));
+    if (out.prevTriggerAxesId === gamepad.id) out.triggerAxesId = gamepad.id;
+    if (
+      finite(gamepad.axes[4]) <= PAD_TRIGGER_AXIS_REST &&
+      finite(gamepad.axes[5]) <= PAD_TRIGGER_AXIS_REST
+    ) {
+      out.triggerAxesId = gamepad.id;
+    }
+    if (out.triggerAxesId === gamepad.id) {
+      out.lt = Math.max(out.lt, rawTrigger(gamepad.axes[4]));
+      out.rt = Math.max(out.rt, rawTrigger(gamepad.axes[5]));
+    }
   }
   let mask = 0;
   const n = Math.min(gamepad.buttons.length, PAD_BUTTON.GUIDE);
@@ -217,7 +236,10 @@ export function readGamepad(gamepad: GamepadLike, out: PadState, linux: boolean)
   out.buttons = mask;
 }
 
+/** Empty the slot before a poll; the R-33.19 latch survives only if this poll reads the same pad. */
 export function clearPadState(out: PadState): void {
+  out.prevTriggerAxesId = out.triggerAxesId;
+  out.triggerAxesId = "";
   out.connected = false;
   out.standard = false;
   out.layout = "none";

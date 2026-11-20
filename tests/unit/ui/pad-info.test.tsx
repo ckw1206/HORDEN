@@ -89,6 +89,27 @@ describe("R-33.18 controller readout", () => {
     expect(getPadInfo()).toEqual([]);
   });
 
+  it("R-33.18: the last readout to unmount clears the list, so a remount draws no stale pads", () => {
+    const a = subscribePadInfo(() => undefined);
+    const b = subscribePadInfo(() => undefined);
+    publishPadInfo([
+      {
+        index: 0,
+        id: "pad",
+        mapping: "standard",
+        axisCount: 4,
+        buttonCount: 17,
+        layout: "standard",
+        axes: [0, 0, 0, 0],
+        pressedMask: 0,
+      },
+    ]);
+    a();
+    expect(getPadInfo(), "another readout still watches").toHaveLength(1);
+    b();
+    expect(getPadInfo()).toEqual([]);
+  });
+
   it("R-33.18: the panel draws each pad's readout, and the no-controller line when none is visible", () => {
     expect(renderToString(<ControlsList />)).toContain(
       "No controller detected — press a button on the controller.",

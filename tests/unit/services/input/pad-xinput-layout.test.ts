@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PAD_BUTTON, createPadState } from "@/services/input";
-import { readGamepad } from "@/services/input/pad/pad-state";
+import { clearPadState, readGamepad, type PadState } from "@/services/input/pad/pad-state";
 import { createBrowserPadSource, isLinuxNavigator } from "@/services/input/pad/pad-source";
 import { classifyPad } from "@/services/input/pad/pad-profile";
 import { makePadRig, type FakePad } from "../../../harness/fake-pad-source";
@@ -104,6 +104,9 @@ describe("R-33.16 unmapped XInput layout", () => {
       isLinuxNavigator(nav("Linux armv8l", "Mozilla/5.0 (Android 14; Mobile) Firefox/133")),
     ).toBe(false);
     expect(isLinuxNavigator(nav())).toBe(false);
+    expect(isLinuxNavigator(nav("Linux x86_64", "", "")), "an empty userAgentData falls back").toBe(
+      true,
+    );
   });
 
   it("R-33.16: the browser source reads the platform once and applies it to the table", () => {
@@ -138,26 +141,97 @@ describe("R-33.16 unmapped XInput layout", () => {
     expect(s.rawButtons, "raw indices, Guide included").toBe((1 << RAW.GUIDE) | (1 << RAW.START));
   });
 
-  it("R-33.19: on Linux a standard xpad-class pad's triggers are read from axes 4 and 5", () => {
-    const xpad = (id: string): FakePad => ({
+  describe("R-33.19 trigger axes of a standard xpad-class pad", () => {
+    const XPAD = "045e-028e-Microsoft X-Box 360 pad";
+    const BT = "045e-0b13-Xbox Wireless Controller";
+    const xpad = (id: string, axes: number[]) => ({
       id,
       mapping: "standard",
-      axes: [0, 0, 0, 0, 1, 0.5],
+      index: 0,
+      connected: true,
+      axes,
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
     });
-    const ff = "045e-028e-Microsoft X-Box 360 pad";
-    let s = read(xpad(ff), true);
-    expect([s.lt, s.rt]).toEqual([1, 0.5]);
-    s = read(xpad(ff), false);
-    expect([s.lt, s.rt], "not on another platform").toEqual([0, 0]);
-    s = read(xpad("054c-0ce6-Sony Interactive Entertainment Wireless Controller"), true);
-    expect([s.lt, s.rt], "not on a pad that is not xpad-class").toEqual([0, 0]);
-    const resting = xpad(ff);
-    resting.axes[4] = -1;
-    resting.axes[5] = -1;
-    resting.buttons[7] = { pressed: true, value: 0.75 };
-    s = read(resting, true);
-    expect([s.lt, s.rt], "a resting axis leaves a pulled trigger button").toEqual([0, 0.75]);
+    /** One browser poll of slot 0: cleared, then read if a pad is there. */
+    const poll = (out: PadState, pad: ReturnType<typeof xpad> | null, linux = true) => {
+      clearPadState(out);
+      if (pad !== null) readGamepad(pad, out, linux);
+      return [out.lt, out.rt];
+    };
+
+    it("R-33.19: the xpad 6-axis shape reads axes 4 and 5 once they have rested at -1", () => {
+      const out = createPadState();
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, 0.5])), "not yet seen at rest").toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, -1, -1]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, 0.5]))).toEqual([1, 0.5]);
+      expect(poll(createPadState(), xpad(XPAD, [0, 0, 0, 0, -1, -1]), false), "Linux only").toEqual(
+        [0, 0],
+      );
+      const notXpad = createPadState();
+      poll(
+        notXpad,
+        xpad("054c-0ce6-Sony Interactive Entertainment Wireless Controller", [0, 0, 0, 0, -1, -1]),
+      );
+      expect(
+        poll(
+          notXpad,
+          xpad("054c-0ce6-Sony Interactive Entertainment Wireless Controller", [0, 0, 0, 0, 1, 1]),
+        ),
+        "not xpad-class",
+      ).toEqual([0, 0]);
+      const resting = xpad(XPAD, [0, 0, 0, 0, -1, -1]);
+      resting.buttons[7] = { pressed: true, value: 0.75 };
+      expect(poll(out, resting), "a resting axis leaves a pulled trigger button").toEqual([
+        0, 0.75,
+      ]);
+    });
+
+    it("R-33.19: a Bluetooth pad's right stick on axes 4 and 5 never presses a trigger", () => {
+      const out = createPadState();
+      expect(poll(out, xpad(BT, [0, 0, 0, 0, 1, 1, -1, -1]))).toEqual([0, 0]);
+      for (const [x, y] of [
+        [0, 0],
+        [1, 1],
+        [-0.7, -0.7],
+        [0, -1],
+        [-1, 0],
+        [1, -1],
+      ] as const) {
+        expect(poll(out, xpad(BT, [0, 0, 0, 0, x, y, -1, -1])), `stick ${x},${y}`).toEqual([0, 0]);
+      }
+    });
+
+    it("R-33.19: a trigger held half-pulled does not latch until both axes rest", () => {
+      const out = createPadState();
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 0, -1]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 0.8, -1]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, -0.95, -1]))).toEqual([0, 0]);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 0.8, -1]))).toEqual([0.8, 0]);
+    });
+
+    it("R-33.19: the latch clears when the slot's pad changes or disconnects", () => {
+      const out = createPadState();
+      poll(out, xpad(XPAD, [0, 0, 0, 0, -1, -1]));
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, 1]))).toEqual([1, 1]);
+      expect(poll(out, xpad(BT, [0, 0, 0, 0, 1, 1, -1, -1])), "another id").toEqual([0, 0]);
+      poll(out, xpad(XPAD, [0, 0, 0, 0, -1, -1]));
+      poll(out, null);
+      expect(poll(out, xpad(XPAD, [0, 0, 0, 0, 1, 1])), "reconnected").toEqual([0, 0]);
+
+      const pad = xpad(XPAD, [0, 0, 0, 0, -1, -1]);
+      const list: (typeof pad | null)[] = [pad];
+      const slots = [createPadState()];
+      const source = createBrowserPadSource({ getGamepads: () => list, platform: "Linux x86_64" });
+      source.poll(slots);
+      pad.axes[4] = 1;
+      source.poll(slots);
+      expect(slots[0]!.lt, "the browser source keeps the latch across polls").toBe(1);
+      list[0] = null;
+      source.poll(slots);
+      list[0] = pad;
+      source.poll(slots);
+      expect(slots[0]!.lt, "and drops it on a disconnect").toBe(0);
+    });
   });
 
   it("R-33.16 with R-33.3: the Deck's unmapped left stick moves the player", () => {

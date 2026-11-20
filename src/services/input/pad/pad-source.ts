@@ -26,7 +26,7 @@ export interface PadNavigator {
 
 /** Desktop Linux (Android reports a Linux `platform` but has its own pad backend), R-33.16. */
 export function isLinuxNavigator(nav: PadNavigator): boolean {
-  const platform = nav.userAgentData?.platform ?? nav.platform ?? "";
+  const platform = nav.userAgentData?.platform || nav.platform || "";
   return /linux/i.test(platform) && !/android/i.test(nav.userAgent ?? "");
 }
 

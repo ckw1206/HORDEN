@@ -47,6 +47,8 @@ export function subscribePadInfo(listener: () => void): () => void {
   return () => {
     const at = listeners.indexOf(listener);
     if (at >= 0) listeners.splice(at, 1);
+    // A readout mounted later must not draw these pads before the pump's next publish.
+    if (listeners.length === 0) current = EMPTY;
   };
 }
 

@@ -26,6 +26,7 @@ import {
   PAD_SWITCH_MOUSE_PX,
   PAD_SWITCH_STICK,
   PAD_SWITCH_WINDOW_FRAMES,
+  PAD_TRIGGER_AXIS_REST,
   PAD_TRIGGER_PRESS,
   PAD_TRIGGER_RELEASE,
   PAD_VENDOR_MICROSOFT,
@@ -144,6 +145,10 @@ describe("section 33 constants pinned to the rulebook", () => {
 
   it("R-33.16: the unmapped XInput hat press point", () => {
     expect(PAD_XINPUT_HAT_PRESS).toBe(0.5);
+  });
+
+  it("R-33.19: the trigger axis rest point", () => {
+    expect(PAD_TRIGGER_AXIS_REST).toBe(-0.9);
   });
 
   it("R-33.15: the aim assist trigger gap, in percent of fires per minute", () => {
