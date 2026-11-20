@@ -5,6 +5,11 @@ name: CI
 # jobs live in `browser.yml`, which skips docs-only changes.
 on:
   workflow_dispatch:
+    inputs:
+      probe:
+        description: Run only the expression probe jobs
+        type: boolean
+        default: false
   push:
     branches: [dev]
   pull_request:
@@ -65,7 +70,7 @@ jobs:
   # GitHub-hosted runners are unavailable for this account (billing), so every job runs on the self-hosted runner; while it is offline, jobs queue (D-558).
   static:
     needs: verified
-    if: needs.verified.outputs.skip != 'true'
+    if: needs.verified.outputs.skip != 'true' && !inputs.probe
     runs-on: [self-hosted, Linux, X64, docker, horden]
     container:
       image: node:26.13.0-slim
@@ -136,7 +141,7 @@ jobs:
 
   unit:
     needs: verified
-    if: needs.verified.outputs.skip != 'true'
+    if: needs.verified.outputs.skip != 'true' && !inputs.probe
     runs-on: [self-hosted, Linux, X64, docker, horden]
     container:
       image: node:26.13.0-slim
@@ -156,3 +161,31 @@ jobs:
           restore-keys: pnpm-
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test
+
+  # Proves on the real runner which expression forms the parser accepts: a label list from a set variable and from an unset one's literal default, max-parallel from an expression, and container options that expand to nothing.
+  probe-set:
+    if: inputs.probe
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
+    container:
+      image: node:26.13.0-slim
+      options: --ipc=host ${{ vars.CI_PROBE_UNSET }}
+    timeout-minutes: 2
+    strategy:
+      max-parallel: ${{ fromJSON(vars.CI_BROWSER_MAX_PARALLEL || '256') }}
+      matrix:
+        row: [a, b]
+    steps:
+      - run: echo "row ${{ matrix.row }} on $RUNNER_NAME labels '${{ vars.CI_RUNNER_LABELS }}' max-parallel '${{ strategy.max-parallel }}' ipc $(readlink /proc/self/ns/ipc)" && date -u +%T && sleep 15 && date -u +%T
+  probe-unset:
+    if: inputs.probe
+    runs-on: ${{ fromJSON(vars.CI_PROBE_UNSET || '["self-hosted","Linux","X64","docker","horden"]') }}
+    container:
+      image: node:26.13.0-slim
+      options: ${{ vars.CI_PROBE_UNSET }}
+    timeout-minutes: 2
+    strategy:
+      max-parallel: ${{ fromJSON(vars.CI_PROBE_UNSET || '256') }}
+      matrix:
+        row: [a, b]
+    steps:
+      - run: echo "row ${{ matrix.row }} on $RUNNER_NAME max-parallel '${{ strategy.max-parallel }}' ipc $(readlink /proc/self/ns/ipc)" && date -u +%T && sleep 15 && date -u +%T
