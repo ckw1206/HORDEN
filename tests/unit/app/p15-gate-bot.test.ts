@@ -656,6 +656,24 @@ describe("gapHeading", () => {
     expect(turned.z).toBeLessThan(0.5);
   });
 
+  it("turns from a run that meets a box past the probe toward the open side, either way", () => {
+    // Demons due north and south leave two equal escapes, east and west. A box 5 m out on one
+    // side (past the probe, inside the run) makes that side the dead end.
+    const pinch = [
+      { x: 0, z: -4 },
+      { x: 0, z: 4 },
+    ];
+    const wallAt = (x: number): { minX: number; maxX: number; minZ: number; maxZ: number } => ({
+      minX: x - 1,
+      maxX: x + 1,
+      minZ: -10,
+      maxZ: 10,
+    });
+    expect(GAP_PROBE_M + GAP_CLEAR_M + 1).toBeLessThan(5);
+    expect(gapHeading(player, pinch, half, [wallAt(-6)], 20)!.x).toBeGreaterThan(0.3);
+    expect(gapHeading(player, pinch, half, [wallAt(6)], 20)!.x).toBeLessThan(-0.3);
+  });
+
   it("has no heading when every heading is blocked", () => {
     const pit = [{ minX: -10, maxX: 10, minZ: -10, maxZ: 10 }];
     expect(gapHeading(player, [{ x: 4, z: 0 }], half, pit, 20)).toBeNull();
@@ -1580,8 +1598,8 @@ describe("the crowd drive on the real sim (15 §11.5)", () => {
 
   /**
    * The default grid asserts every cell. The long grid reports its rate instead: measured
-   * there, gather frames the crowd in 71 of 72 cells, and the gate's seed at 2 ticks a frame
-   * dies with 25 framed.
+   * there, gather frames the crowd in 71 of 72 cells; seed 15 at 5 ticks a frame dies with 19
+   * framed.
    */
   it("gather frames the crowd in every cell of the grid, level-ups skipped", () => {
     const short = grid
@@ -1662,9 +1680,10 @@ describe("the Survival drive on the real sim (R-1.12)", () => {
 
   /**
    * A fixed run of seeds at one tick a frame. Measured on it: lap reaches the boss on 8 of 9
-   * (seed 18 dies), fend on 5 of 9 (14, 15, 19 and 22 die), so the floor below tells them
-   * apart. With `HORDEN_DRIVE_GRID=long` the drive plays 24 seeds at 1, 2 and 5 ticks a frame
-   * and reports its rate instead.
+   * (seed 22 dies at level 2 to hits from beyond contact range), fend on 5 of 9 (14, 15, 19
+   * and 22 die), so the floor below tells them apart. With `HORDEN_DRIVE_GRID=long` the
+   * drive plays 24 seeds at 1, 2 and 5 ticks a frame and reports its rate instead: 71 of 72,
+   * the same seed 22 at one tick a frame the one death.
    */
   it("lap reaches the boss more often than the fend drive it replaced", () => {
     if (process.env["HORDEN_DRIVE_GRID"] === "long") {

@@ -356,6 +356,15 @@ export const GAP_SAMPLES = 4;
 /** A heading whose first metres of this length enter a box or leave the arena is not taken. */
 export const GAP_PROBE_M = 3;
 
+/**
+ * What {@link gapHeading} charges a run that meets a box between {@link GAP_PROBE_M} and
+ * {@link GAP_RUN_M}, in its danger unit (a demon at d metres weighs 1 / d²), at the nearest
+ * such box: as much as a demon about 1.4 m from the run. Measured on the Survival sim grid,
+ * every lap death without it fell in the pocket between the start region's north ramp and the
+ * platform it climbs to; it also covers any other corner the map makes.
+ */
+export const GAP_DEAD_END_COST = 0.5;
+
 /** The margin {@link gapHeading} keeps from a box's face and from the arena wall, metres. */
 export const GAP_CLEAR_M = 0.8;
 
@@ -368,8 +377,9 @@ export const GAP_CLEAR_M = 0.8;
  * points away from the nearest cluster even when that leads into the next one; this weighs
  * where each run actually passes. A heading whose first {@link GAP_PROBE_M}
  * enter a box of `solids` or leave the arena is left out, so the run is never pressed into a
- * wall it cannot see. `prefer` (any length) pulls the choice toward a direction the drive wants
- * with weight `preferWeight`, in the danger's own unit: a demon at distance d weighs 1 / d².
+ * wall it cannot see, and one that meets a box farther on costs {@link GAP_DEAD_END_COST}.
+ * `prefer` (any length) pulls the choice toward a direction the drive wants with weight
+ * `preferWeight`, in the danger's own unit: a demon at distance d weighs 1 / d².
  * Ties keep the earlier heading. `null` when every heading is blocked.
  */
 export function gapHeading(
@@ -407,6 +417,27 @@ export function gapHeading(
     }
     if (blocked) continue;
     let score = 0;
+    // A run that meets a box before GAP_RUN_M leads into a pocket the pack can close: it costs
+    // GAP_DEAD_END_COST at the first metre past the probe, less the farther the box stands.
+    for (let along = GAP_PROBE_M + 1; along <= GAP_RUN_M; along += 1) {
+      const px = player.x + hx * along;
+      const pz = player.z + hz * along;
+      let hit = false;
+      for (const box of solids) {
+        if (
+          px > box.minX - GAP_CLEAR_M &&
+          px < box.maxX + GAP_CLEAR_M &&
+          pz > box.minZ - GAP_CLEAR_M &&
+          pz < box.maxZ + GAP_CLEAR_M
+        ) {
+          hit = true;
+        }
+      }
+      if (hit) {
+        score += (GAP_DEAD_END_COST * (GAP_RUN_M - along + 1)) / (GAP_RUN_M - GAP_PROBE_M);
+        break;
+      }
+    }
     for (const enemy of enemies) {
       const dx = enemy.x - player.x;
       const dz = enemy.z - player.z;
@@ -1509,6 +1540,7 @@ export function buildSteerSource(): string {
     FRAMED_AHEAD_MIN_M,
     FRAMED_AHEAD_MAX_M,
     GAP_HEADINGS,
+    GAP_DEAD_END_COST,
     GAP_TURN_RAD,
     GAP_RUN_M,
     GAP_SAMPLES,
