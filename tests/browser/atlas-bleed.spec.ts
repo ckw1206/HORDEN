@@ -250,20 +250,11 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
         renderer.render(scene, cam);
       }
     };
-    draw(flatMat, flat, 0, -1);
-    draw(arrayMat, array, REGION, -1);
-    for (const parity of [0, 1]) {
-      const white = 1 - parity;
-      const probeArray = arrayProbe(white);
-      const probeFlat = flatProbe(white);
-      draw(arrayMat, probeArray, 2 * REGION, parity);
-      draw(flatMat, probeFlat, 3 * REGION, parity);
-      probeArray.dispose();
-      probeFlat.dispose();
-    }
     const gl = renderer.getContext();
     const px = new Uint8Array(canvas.width * canvas.height * 4);
-    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const readBack = (): void => {
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    };
     const tiles = (x0: number, ringOnly: boolean): number[][] => {
       const out: number[][] = [];
       for (let cell = 0; cell < 64; cell += 1) {
@@ -280,6 +271,33 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
       }
       return out;
     };
+    // Dithering may depend on the window position (OpenGL ES 3.0.6 §4.1.9); it is off for these
+    // draws, and each probe tile is still compared with its base tile drawn at the same place.
+    gl.disable(gl.DITHER);
+    draw(flatMat, flat, 0, -1);
+    draw(arrayMat, array, REGION, -1);
+    const arrayTiles: number[][] = [];
+    const arrayProbeTiles: number[][] = [];
+    for (const parity of [0, 1]) {
+      const white = 1 - parity;
+      const probeArray = arrayProbe(white);
+      const probeFlat = flatProbe(white);
+      draw(arrayMat, array, 2 * REGION, parity);
+      readBack();
+      const base = tiles(2 * REGION, false);
+      draw(arrayMat, probeArray, 2 * REGION, parity);
+      draw(flatMat, probeFlat, 3 * REGION, parity);
+      readBack();
+      const probe = tiles(2 * REGION, false);
+      for (let cell = parity; cell < 64; cell += 2) {
+        arrayTiles[cell] = base[cell]!;
+        arrayProbeTiles[cell] = probe[cell]!;
+      }
+      probeArray.dispose();
+      probeFlat.dispose();
+    }
+    readBack();
+    gl.enable(gl.DITHER);
     const mean = (values: number[]): number => values.reduce((n, v) => n + v, 0) / values.length;
     const big = document.createElement("canvas");
     const Z = 12;
@@ -295,8 +313,8 @@ test("@AtlasBleed a minified flipbook frame reads only its own cell", async ({ p
       flat: tiles(0, true).map(mean),
       array: tiles(REGION, true).map(mean),
       flatProbe: tiles(3 * REGION, true).map(mean),
-      arrayTiles: tiles(REGION, false),
-      arrayProbeTiles: tiles(2 * REGION, false),
+      arrayTiles,
+      arrayProbeTiles,
       png: big.toDataURL("image/png"),
     };
   });
