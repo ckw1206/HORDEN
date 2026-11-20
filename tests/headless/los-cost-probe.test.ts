@@ -3,7 +3,8 @@
  * gated (`13` §12). The scene is the R-11.14 stress load: 250 candidates within the longest
  * ability range of a caster, every one of the 4 active slots (R-5.1) asking about every one of
  * them on every tick, on the region with the most line-of-sight blockers. That is the most the
- * query can be asked per tick (it is 1,000 queries; a real tick asks a small share of them).
+ * query can be asked per tick (it is 1,000 queries; a real tick asks a small share of them,
+ * counted in `los-query-count.test.ts`, which gates the real load against the budget).
  */
 import { describe, expect, it } from "vitest";
 import { MAP_DEFS, requireRegion, type RegionKey } from "@/content/maps";
