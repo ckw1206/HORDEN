@@ -394,7 +394,15 @@ test.describe("[P15] look and the round loop, production build", () => {
     // front band instead of being fled away from. The drive breaks off to heal when its health
     // bar runs low, so a long push survives the pack's contact damage. There is no give-up: the
     // wait fails on timeout.
+    //
+    // The capture is taken inside the drive, while the bot still steers. A capture takes about
+    // a second of run time; a player left standing in the pack for that second is overrun (the
+    // front band empties as the pack closes inside FRAMED_AHEAD_MIN_M, and the run can end).
+    // The drive ends only when the band still holds CROWD_MIN demons after the capture, so the
+    // picture on disk is one with the crowd in it; a capture the pack moved out of is retaken.
+    const crowdShot = resolve(ARTIFACTS, "P15-crowd.png");
     let peakFramed = 0;
+    const shot = { probe: null as Awaited<ReturnType<typeof readProbe>> | null, framed: 0 };
     try {
       await play(
         page,
@@ -402,10 +410,15 @@ test.describe("[P15] look and the round loop, production build", () => {
         async () => {
           const framed = await demonsFramed();
           peakFramed = Math.max(peakFramed, framed);
-          return framed >= CROWD_MIN;
+          if (framed < CROWD_MIN) return false;
+          // Bounded: a wedged renderer must not eat the test budget.
+          await page.screenshot({ path: crowdShot, timeout: 30_000 });
+          shot.probe = await readProbe(page);
+          shot.framed = await demonsFramed();
+          return shot.framed >= CROWD_MIN;
         },
         CROWD_WAIT_MS,
-        `${CROWD_MIN} demons framed in front of the camera`,
+        `${CROWD_MIN} demons framed in front of the camera, before and after the capture`,
         "any",
         "push",
         true,
@@ -415,18 +428,10 @@ test.describe("[P15] look and the round loop, production build", () => {
       // all, which is the difference between a pacing gap and a geometry gap.
       throw new Error(`${(error as Error).message} (peak framed: ${peakFramed})`);
     }
-    const crowdShot = resolve(ARTIFACTS, "P15-crowd.png");
-    // Bound the capture: a wedged renderer after a failed drive must not eat the test
-    // budget. One bounded retry, then the failure surfaces with its real cause.
-    try {
-      await page.screenshot({ path: crowdShot, timeout: 30_000 });
-    } catch {
-      await page.waitForTimeout(2_000);
-      await page.screenshot({ path: crowdShot, timeout: 30_000 });
-    }
     await assertPng(crowdShot);
-    const crowd = await readProbe(page);
-    const framedAtCrowdShot = await demonsFramed();
+    const crowd = shot.probe;
+    if (crowd === null) throw new Error("the crowd drive ended without a capture");
+    const framedAtCrowdShot = shot.framed;
     expect(
       framedAtCrowdShot,
       "at least CROWD_MIN demons are framed right after the crowd capture (15 §11.5)",
