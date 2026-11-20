@@ -23,9 +23,12 @@ import {
   PROJECTILE_INSTANCE_CAPACITY,
 } from "@/render/scene";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
+import { offerGone, openOffer } from "./p15-bot";
 import { installProbe, readPositions } from "./p15-probe";
 import { beginRun } from "./p2-flow";
+import { throttleCpu } from "./support/cpu-throttle";
 import { installPadStub, type PadStub } from "./support/pad-stub";
+import { wallBackstopMs } from "./support/run-clock";
 
 const ARTIFACTS = resolve("artifacts/gamepad-p1");
 const PINNED_SEED = 0xc1a5_51c0;
@@ -41,34 +44,79 @@ const SONY = "054c-09cc-Wireless Controller";
 /** More polled frames than the R-33.1 lockout: the lockout counts frames, and a software-GL page runs far under 60 Hz. */
 const LOCKOUT_POLLS = 45;
 
-const BUTTON = { bottom: 0, leftBumper: 4, rightTrigger: 7, start: 9 } as const;
+/** How long the left stick is given to move the player, in seconds of the run. */
+const STICK_TRAVEL_S = 1.5;
+
+const BUTTON = { bottom: 0, right: 1, leftBumper: 4, rightTrigger: 7, start: 9 } as const;
 
 async function pad(page: Page, call: string): Promise<void> {
   await page.evaluate(`window.__pad.${call}`);
 }
 
-/** Press and release a button across enough frames for the polling page to see both edges. */
-async function tap(page: Page, button: number): Promise<void> {
-  await pad(page, `press(${button})`);
-  await page.waitForTimeout(160);
-  await pad(page, `release(${button})`);
-  await page.waitForTimeout(160);
-}
-
-/** Wait until the page has polled the pad more often than the R-33.1 lockout. */
-async function pastLockout(page: Page): Promise<void> {
+/** Wait until the page has polled the pad `count` more times. */
+async function afterPolls(page: Page, count: number): Promise<void> {
   const start = (await page.evaluate("window.__pad.polls()")) as number;
   await page.waitForFunction(
-    ([from, count]) => (window as unknown as { __pad: PadStub }).__pad.polls() >= from! + count!,
-    [start, LOCKOUT_POLLS],
+    ([from, more]) => (window as unknown as { __pad: PadStub }).__pad.polls() >= from! + more!,
+    [start, count],
   );
 }
 
-/** The run can earn a level while the test waits; its overlay is not a live phase, so skip it (Esc). */
+/**
+ * Press and release a button, each held until the page has polled it. The page sees a pad only
+ * when a frame polls it (R-33.2), so a press timed by the wall clock can fall between two polls
+ * of a page that draws slowly, and is then never seen.
+ */
+async function tap(page: Page, button: number): Promise<void> {
+  await pad(page, `press(${button})`);
+  await afterPolls(page, 2);
+  await pad(page, `release(${button})`);
+  await afterPolls(page, 2);
+}
+
+/** Wait until the page has polled the pad more often than the R-33.1 lockout. */
+const pastLockout = (page: Page): Promise<void> => afterPolls(page, LOCKOUT_POLLS);
+
+/**
+ * Skip every open choice offer with the pad's own skip button (R-33.10): a key would hand the
+ * input method back to the keyboard. The run can earn a level, or clear a round, while the test
+ * waits, and an offer is not a live phase.
+ */
 async function clearLevelUp(page: Page): Promise<void> {
-  if ((await page.getByTestId("level-up-overlay").count()) === 0) return;
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("level-up-overlay")).toHaveCount(0);
+  for (let open = await openOffer(page); open !== null; open = await openOffer(page)) {
+    await tap(page, BUTTON.right);
+    await offerGone(page, open, "skipping a choice offer");
+  }
+}
+
+/**
+ * Do a pad action that only a live phase answers (`act`) until `landed` matches an element.
+ * A level reached or a round cleared ends the live phase at once, but its offer shows only
+ * after its grace ticks and its beat (R-9.8, R-14.4, R-19.10, R-28.9), so no read of the page
+ * can rule one out before the action; and a button pressed then is not gameplay input and,
+ * still held when play resumes, stays out until released (R-33.8). An action that met an offer
+ * instead of landing is undone (`undo`), the offer skipped, and the action done again. An
+ * action that neither lands nor meets an offer fails the wait.
+ */
+async function whileLive(
+  page: Page,
+  landed: string,
+  act: () => Promise<void>,
+  undo: () => Promise<void>,
+): Promise<void> {
+  for (;;) {
+    await clearLevelUp(page);
+    await act();
+    const met = await page.waitForFunction(
+      (selector) =>
+        document.querySelector(selector) !== null
+          ? "landed"
+          : document.querySelector('[data-testid="level-up-overlay"]') !== null && "offer",
+      landed,
+    );
+    if ((await met.jsonValue()) === "landed") return;
+    await undo();
+  }
 }
 
 const method = (page: Page): Promise<string | null> =>
@@ -106,6 +154,7 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
     positionFloats: [16, ENEMY_FLOATS],
   });
   await page.setViewportSize({ width: 1280, height: 720 });
+  await throttleCpu(page);
   await page.goto("/");
 
   // The gesture rule: a connected pad is invisible until its first press.
@@ -164,12 +213,21 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
     Math.hypot(rest1!.x - rest0!.x, rest1!.z - rest0!.z),
     "no stick, no movement",
   ).toBeLessThan(0.05);
+  // The stick is held until the player has covered the distance, within a budget counted on the
+  // run's clock: the run falls behind the wall clock on a page that draws slowly
+  // (`./support/run-clock`), and an offer that opens meanwhile holds the player still.
   await pad(page, "axis(1, -1)");
-  await page.waitForTimeout(1500);
-  const moved = (await read()).player;
+  await expect
+    .poll(
+      async () => {
+        await clearLevelUp(page);
+        const moved = (await read()).player;
+        return moved === null ? 0 : Math.hypot(moved.x - rest1!.x, moved.z - rest1!.z);
+      },
+      { timeout: wallBackstopMs(STICK_TRAVEL_S), message: "the stick moved the player" },
+    )
+    .toBeGreaterThan(0.5);
   await pad(page, "axis(1, 0)");
-  const travelled = Math.hypot(moved!.x - rest1!.x, moved!.z - rest1!.z);
-  expect(travelled, "the stick moved the player").toBeGreaterThan(0.5);
 
   // 3. The right stick turns the camera: the view's yaw changes the player's heading target.
   // (The yaw reaches the sim as aimYaw; the unit and tape tests prove the number.)
@@ -178,16 +236,27 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
   await pad(page, "axis(2, 0)");
 
   // 4. The right trigger fires the ultimate.
-  await clearLevelUp(page);
-  const ult = page.getByTestId("hud-ultimate");
-  await expect(ult).toHaveAttribute("data-ready", "true");
-  await pad(page, `press(${BUTTON.rightTrigger})`);
-  await expect(ult).toHaveAttribute("data-ready", "false", { timeout: 5_000 });
-  await pad(page, `release(${BUTTON.rightTrigger})`);
+  await expect(page.getByTestId("hud-ultimate")).toHaveAttribute("data-ready", "true");
+  const release = (button: number) => async (): Promise<void> => {
+    await pad(page, `release(${button})`);
+    await afterPolls(page, 1);
+  };
+  await whileLive(
+    page,
+    '[data-testid="hud-ultimate"][data-ready="false"]',
+    () => pad(page, `press(${BUTTON.rightTrigger})`),
+    release(BUTTON.rightTrigger),
+  );
+  await release(BUTTON.rightTrigger)();
 
-  await clearLevelUp(page);
   // 5. Start pauses with no pointer lock held, and Resume shows the start glyph.
-  await tap(page, BUTTON.start);
+  await whileLive(
+    page,
+    '[data-testid="pause-menu"]',
+    () => pad(page, `press(${BUTTON.start})`),
+    release(BUTTON.start),
+  );
+  await release(BUTTON.start)();
   await expect(page.getByTestId("pause-menu")).toBeVisible();
   await expect(page.getByTestId("pause-resume").locator("[data-glyph='start']")).toHaveCount(1);
   await settleAnimations(page);
@@ -215,7 +284,16 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
   await pastLockout(page);
   await tap(page, BUTTON.bottom);
   await expect(page.getByTestId("run-ui")).toHaveAttribute("data-input-method", "gamepad");
-  await pad(page, "disconnect()");
+  await whileLive(
+    page,
+    '[data-testid="pause-menu"]',
+    () => pad(page, "disconnect()"),
+    async () => {
+      // The pad comes back unseen until a button goes down, and that press makes no edge.
+      await pad(page, `connect(${JSON.stringify(XBOX)})`);
+      await tap(page, BUTTON.leftBumper);
+    },
+  );
   await expect(page.getByTestId("pause-menu")).toBeVisible();
   await expect(page.getByTestId("pause-pad-lost")).toBeVisible();
   await settleAnimations(page);
