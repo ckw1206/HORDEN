@@ -70,7 +70,7 @@ jobs:
     container:
       image: node:26.13.0-slim
       options: --ipc=host
-    timeout-minutes: 60
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:

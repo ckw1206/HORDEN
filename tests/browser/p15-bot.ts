@@ -552,6 +552,41 @@ export interface DriveTally {
   roundSkipped: number;
 }
 
+/** How long an answered offer may stay on screen before the answer counts as lost, in ms. */
+const OFFER_CLOSE_MS = 30_000;
+
+/**
+ * The choice offer on screen, in one page-side read that never waits: its source, its heading
+ * (a level-up heading carries the level, so two offers queued behind one another differ even
+ * when they deal the same cards) and its cards' upgrade ids — or null while none is open.
+ */
+export function openOffer(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const overlay = document.querySelector('[data-testid="level-up-overlay"]');
+    if (overlay === null) return null;
+    const title = overlay.querySelector('[data-testid="level-up-title"]')?.textContent ?? "";
+    const ids = Array.from(overlay.querySelectorAll('[data-testid^="level-up-card-"]'), (card) =>
+      card.getAttribute("data-upgrade-id"),
+    );
+    return `${overlay.getAttribute("data-source")}|${title}|${ids.join(",")}`;
+  });
+}
+
+/**
+ * Wait until the offer read as `open` ({@link openOffer}) is no longer the one on screen. An
+ * answer takes a frame or more to close its offer, so a reader that looks again at once meets
+ * the same offer and answers it twice; every answer waits here before the next read.
+ */
+export async function offerGone(page: Page, open: string, what: string): Promise<void> {
+  const deadline = Date.now() + OFFER_CLOSE_MS;
+  while ((await openOffer(page)) === open) {
+    if (Date.now() > deadline) {
+      throw new Error(`${what}: the answered offer was still open after ${OFFER_CLOSE_MS} ms`);
+    }
+    await page.waitForTimeout(STEER_MS);
+  }
+}
+
 /** How {@link fleeUntil} steers while it plays the run. */
 export type BotPolicy = "flee" | "kite" | "engage" | "push" | "fend" | "evade";
 
@@ -638,7 +673,6 @@ export interface FleeOptions {
  */
 export async function fleeUntil(page: Page, options: FleeOptions): Promise<void> {
   const started = Date.now();
-  const overlay = page.getByTestId("level-up-overlay");
   await startInPageBot(page, {
     axes: options.axes,
     policy: options.policy ?? "flee",
@@ -682,24 +716,19 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
         }
       }
       const pollHp = state?.hpFrac ?? null;
-      if (
-        options.skipOverlays !== false &&
-        (await overlay.count()) > 0 &&
-        (options.skipOverlays === "any" || (await overlay.getAttribute("data-source")) === "level")
-      ) {
-        const source = await overlay.getAttribute("data-source");
+      const open = options.skipOverlays === false ? null : await openOffer(page);
+      const source = open === null ? null : open.slice(0, open.indexOf("|"));
+      if (open !== null && (options.skipOverlays === "any" || source === "level")) {
         const pickLevel = options.answerLevelWith === "pick" && source === "level";
         let clickedCard = false;
         if (pickLevel) {
           const cards = page.locator('[data-testid^="level-up-card-"]');
-          const offer: OfferedCard[] = [];
-          for (let index = 0; index < (await cards.count()); index += 1) {
-            const card = cards.nth(index);
-            offer.push({
-              kind: await card.getAttribute("data-kind"),
-              upgradeId: await card.getAttribute("data-upgrade-id"),
-            });
-          }
+          const offer: OfferedCard[] = await cards.evaluateAll((elements) =>
+            elements.map((element) => ({
+              kind: element.getAttribute("data-kind"),
+              upgradeId: element.getAttribute("data-upgrade-id"),
+            })),
+          );
           const pick = pickCardIndex(offer, newAbilityIsFireable, pollHp);
           if (pick !== null) {
             await cards.nth(pick).click();
@@ -712,6 +741,9 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
           else if (clickedCard) options.tally.levelPicked += 1;
           else options.tally.levelSkipped += 1;
         }
+        // The next poll must not read this offer again while its screen is still closing: it
+        // would find no card to pick and click Skip on an offer already answered.
+        await offerGone(page, open, options.what);
       }
       await page.waitForTimeout(STEER_MS);
     }

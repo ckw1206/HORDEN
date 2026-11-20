@@ -15,11 +15,11 @@ import { beginRun, beginRunFromCamp, openCamp } from "./p2-flow";
 import {
   calibrateAxes,
   fleeUntil,
-  pickCardIndex,
+  offerGone,
+  openOffer,
   someDemonMoved,
   type DriveTally,
   type KeyAxes,
-  type OfferedCard,
 } from "./p15-bot";
 import { installProbe, kindsDrawn, readPositions, readProbe } from "./p15-probe";
 import { decodePngStats } from "./png-decode";
@@ -452,24 +452,33 @@ async function skipOverlay(page: Page): Promise<void> {
  * level-up offer (`R-9.8`) and Skip a round-end offer (`R-19.10`); with a tally, record the
  * answer. A level-up offer is never skipped on the save run's way somewhere else: the level
  * threshold can cross while the pause menu or the settings screen is being reached, and the
- * gate proves that offer was picked, so the surface that meets it must pick it too.
+ * gate proves that offer was picked, so the surface that meets it must pick it too. The answer
+ * waits until its offer has left the screen, so a caller that loops or polls cannot answer one
+ * offer twice and count it twice.
  */
 async function answerOverlay(page: Page, tally?: DriveTally): Promise<void> {
-  const overlay = page.getByTestId("level-up-overlay");
-  if ((await overlay.count()) === 0) return;
-  const source = await overlay.getAttribute("data-source");
-  if (source === "level") {
+  const open = await openOffer(page);
+  if (open === null) return;
+  if (open.startsWith("level|")) {
     await page.getByTestId("level-up-card-0").click();
     if (tally !== undefined) tally.levelPicked += 1;
   } else {
     await page.getByTestId("level-up-skip").click();
     if (tally !== undefined) tally.roundSkipped += 1;
   }
+  await offerGone(page, open, "answering a choice offer");
 }
 
-/** The HUD's level figure (`08` §6.2). */
+/**
+ * The HUD's level figure (`08` §6.2), or -1 while the HUD shows none. The read never waits: the
+ * HUD leaves the page when the run ends, and the level drive must see that at once.
+ */
 async function hudLevel(page: Page): Promise<number> {
-  return Number(((await page.getByTestId("hud-level").textContent()) ?? "").replace(/\D+/g, ""));
+  const text = await page.evaluate(
+    () => document.querySelector('[data-testid="hud-level"]')?.textContent ?? "",
+  );
+  const digits = text.replace(/\D+/g, "");
+  return digits === "" ? -1 : Number(digits);
 }
 
 /**
@@ -482,50 +491,6 @@ const OFFER_SETTLE_MS = 300;
 
 /** How long {@link playUntilLevel} plays for its level before it fails, in seconds of the run. */
 const LEVEL_DRIVE_S = 300;
-
-/**
- * Answer an open choice offer as the level drive plays it, and wait until that offer is gone:
- * a level-up offer by its best-ranked card (`pickCardIndex`, `R-9.8`), Skip only when it has
- * no pickable card; a round-end offer by Skip (`R-19.10`). The cards are read in one page-side
- * read and the next answer waits for this one to land, so a host that closes the screen slowly
- * cannot have one offer answered twice.
- */
-async function answerDriveOffer(page: Page, tally: DriveTally): Promise<void> {
-  const overlay = page.getByTestId("level-up-overlay");
-  const cards = page.locator('[data-testid^="level-up-card-"]');
-  const signature = async (): Promise<string | null> => {
-    if ((await overlay.count()) === 0) return null;
-    const source = await overlay.getAttribute("data-source");
-    const ids = await cards.evaluateAll((elements) =>
-      elements.map((element) => element.getAttribute("data-upgrade-id")),
-    );
-    return `${source}|${ids.join(",")}`;
-  };
-  const open = await signature();
-  if (open === null) return;
-  if (open.startsWith("level|")) {
-    const offer: OfferedCard[] = await cards.evaluateAll((elements) =>
-      elements.map((element) => ({
-        kind: element.getAttribute("data-kind"),
-        upgradeId: element.getAttribute("data-upgrade-id"),
-      })),
-    );
-    const pick = pickCardIndex(offer);
-    if (pick !== null) {
-      await cards.nth(pick).click();
-      tally.levelPicked += 1;
-    } else {
-      await page.getByTestId("level-up-skip").click();
-      tally.levelSkipped += 1;
-    }
-  } else {
-    await page.getByTestId("level-up-skip").click();
-    tally.roundSkipped += 1;
-  }
-  await expect
-    .poll(signature, { timeout: 30_000, message: "the answered offer closes" })
-    .not.toBe(open);
-}
 
 /**
  * Run away from the demons, kiting, until the HUD level has risen past where the drive
@@ -550,7 +515,6 @@ async function playUntilLevel(
     // level-up offer for each level gained on the way to `level` (the drive starts one level
     // below it), the offer screen is gone, and that has held for {@link OFFER_SETTLE_MS}.
     done: withinRunSeconds(page, LEVEL_DRIVE_S, what, async () => {
-      await answerDriveOffer(page, tally);
       const reached = await hudLevel(page);
       return (
         reached >= level &&
@@ -559,6 +523,7 @@ async function playUntilLevel(
       );
     }),
     stableDoneMs: OFFER_SETTLE_MS,
+    tally,
     // XP pays out only on kills by the auto-firing abilities (`R-9.3`), and the threshold
     // grows with the level (`R-9.5`). At the bot's default threat radius a full-speed flee
     // holds the chasing pack along the auto-ability's reach edge, where kills barely pay out;
@@ -569,8 +534,8 @@ async function playUntilLevel(
     what,
     halfExtentM: ARENA_HALF_EXTENT_M,
     threatRadiusM: 8,
-    // The offers are answered in `done` above, by {@link answerDriveOffer}.
-    skipOverlays: false,
+    skipOverlays: "any",
+    answerLevelWith: "pick",
     policy: "kite",
   });
 }
@@ -715,14 +680,28 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     // Jump: the drawn height rises above its standing value and comes back.
     const ground = (await playerMatrix(page))![13]!;
     const jumpWindow = sampleJump(page, ground);
-    // Space stays down until the lift is drawn, so a slow frame cannot swallow the whole press.
+    // Space stays down until the drawn lift has passed the asserted height: releasing clamps the
+    // upward speed (`R-3.7`), so an earlier release could top out below it. The lift is watched
+    // in the page on every frame, so a short jump cannot pass between two readings.
     await page.keyboard.down("Space");
-    await expect
-      .poll(async () => (await playerMatrix(page))![13]! - ground, {
-        timeout: 30_000,
-        message: "Space lifts the drawn player",
-      })
-      .toBeGreaterThan(0.1);
+    await page.waitForFunction(
+      (groundY) => {
+        const s = (
+          window as unknown as {
+            __p15Probe: { buffers: Array<{ floats: number; data: Float32Array | null }> };
+          }
+        ).__p15Probe;
+        return s.buffers.some(
+          (buffer) =>
+            buffer.floats === 16 &&
+            buffer.data !== null &&
+            buffer.data[15] === 1 &&
+            buffer.data[13]! - groundY > 0.5,
+        );
+      },
+      ground,
+      { timeout: 30_000 },
+    );
     await page.keyboard.up("Space");
     const jump = await jumpWindow;
     expect(jump.maxY - ground, "a jump lifts the drawn player").toBeGreaterThan(0.5);
@@ -762,6 +741,26 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect
       .poll(() => litPips(page), { timeout: 10_000, message: "the dash pip returns" })
       .toBeGreaterThan(0);
+
+    // The dash above is pressed by events built in the page; this one comes from the keyboard
+    // itself, the way a player's does, and must spend the charge: a pip leaves `lit` (`R-3.8`,
+    // `R-3.16`). The pips are watched in the page on every frame, so a short recharge cannot
+    // hide the spent pip between two readings.
+    const litBeforeDash = await litPips(page);
+    await page.keyboard.down("KeyW");
+    await page.keyboard.down("ShiftLeft");
+    await page.waitForFunction(
+      (litBefore) =>
+        document.querySelectorAll('[data-testid^="hud-dash-pip-"][data-state="lit"]').length <
+        litBefore,
+      litBeforeDash,
+      { timeout: 30_000 },
+    );
+    await page.keyboard.up("ShiftLeft");
+    await page.keyboard.up("KeyW");
+    await expect
+      .poll(() => litPips(page), { timeout: 30_000, message: "the pressed dash recharges" })
+      .toBe(litBeforeDash);
 
     // The pack hunts: the player stands still and the demons drawn on the field close in
     // (`15-roadmap.md` §12 P2: the run shows the player and the enemies moving). The two

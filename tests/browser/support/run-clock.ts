@@ -18,9 +18,16 @@ import type { Page } from "@playwright/test";
  */
 export const SLOWEST_RUN_FACTOR = 4;
 
-/** The HUD's run timer in whole seconds ("Time 01:23"), or -1 while it shows none. */
+/**
+ * The HUD's run timer in whole seconds ("Time 01:23"), or -1 while it shows none. The read never
+ * waits for the timer: the HUD leaves the page when the run ends, and a drive polling this must
+ * get its -1 at once to report the death instead of hanging on a missing element.
+ */
 export async function runSeconds(page: Page): Promise<number> {
-  const match = /(\d+):(\d+)/.exec((await page.getByTestId("hud-timer").textContent()) ?? "");
+  const text = await page.evaluate(
+    () => document.querySelector('[data-testid="hud-timer"]')?.textContent ?? "",
+  );
+  const match = /(\d+):(\d+)/.exec(text);
   return match === null ? -1 : Number(match[1]) * 60 + Number(match[2]);
 }
 
