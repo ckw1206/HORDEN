@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENEMY_MODEL_FILES, MODEL_ENEMY_FILE_BYTES_MAX } from "@/render/models";
+import { DEMON_DIMS } from "@/render/models/recipes/demons";
 import { VISUALS } from "@/render/scene";
 import { createEnemyActors } from "@/render/scene/enemy-actors";
 import { MESH_KIND } from "@/core/contracts";
@@ -76,5 +77,22 @@ describe("the enemy loader checks the fetched file (R-27.17)", () => {
     expect(warnings[0]).toContain("basic_crawler");
     expect(warnings[0]).toContain(": file:");
     expect(warnings[0]).toContain("R-27.17");
+  }, 30_000);
+
+  it("refuses a lane whose collider is wider than its model, naming the width, and binds the others", async () => {
+    const dims = DEMON_DIMS as unknown as Record<string, { w: number }>;
+    const real = dims.basic_crawler!.w;
+    dims.basic_crawler!.w = 50;
+    try {
+      const { bound, warnings } = await load();
+      expect(bound).not.toContain(MESH_KIND.ENEMY_BASIC);
+      expect(bound).toHaveLength(Object.keys(ENEMY_MODEL_FILES).length - 1);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("basic_crawler");
+      expect(warnings[0]).toContain(": width:");
+      expect(warnings[0]).toContain("R-27.17");
+    } finally {
+      dims.basic_crawler!.w = real;
+    }
   }, 30_000);
 });

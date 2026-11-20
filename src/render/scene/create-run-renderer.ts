@@ -551,43 +551,54 @@ function assemble(
       // meshes, the disposal lists and the animator change only after it has all succeeded, so a
       // failed bind leaves the lane on its recipe.
       const body = createBakedToonMaterial(gradientMap, baked);
-      const hullMaterial = createBakedOutlineMaterial(baked);
-      const hullMesh = outlines[lane];
-      // The hull is built from the coarse level: a line a few centimetres wide needs no more
-      // triangles than that, and it halves what the near rows draw (`R-27.18`).
-      const hull =
-        hullMesh !== null && hullMesh !== undefined
-          ? buildOutlineGeometry(baked.coarse, outlineWidthM(visual.recipe.outline))
-          : null;
-      const pose = poseAttrs[lane]!;
-      const act = actAttrs[lane]!;
-      const mesh = meshes[lane]!;
-      const farMesh = farMeshes[lane];
-      baked.body.setAttribute("instancePose", pose);
-      baked.body.setAttribute("instanceAct", act);
-      hull?.setAttribute("instancePose", pose);
-      hull?.setAttribute("instanceAct", act);
-      if (farMesh !== null && farMesh !== undefined) {
-        baked.coarse.setAttribute("instancePose", farPoseAttrs[lane]!);
-        baked.coarse.setAttribute("instanceAct", farActAttrs[lane]!);
+      let hullMaterial: ReturnType<typeof createBakedOutlineMaterial> | undefined;
+      let hull: BufferGeometry | null = null;
+      try {
+        const outlineMaterial = createBakedOutlineMaterial(baked);
+        hullMaterial = outlineMaterial;
+        const idleRate = 1 / baked.clips.idle.seconds;
+        const hullMesh = outlines[lane];
+        // The hull is built from the coarse level: a line a few centimetres wide needs no more
+        // triangles than that, and it halves what the near rows draw (`R-27.18`).
+        hull =
+          hullMesh !== null && hullMesh !== undefined
+            ? buildOutlineGeometry(baked.coarse, outlineWidthM(visual.recipe.outline))
+            : null;
+        const pose = poseAttrs[lane]!;
+        const act = actAttrs[lane]!;
+        const mesh = meshes[lane]!;
+        const farMesh = farMeshes[lane];
+        baked.body.setAttribute("instancePose", pose);
+        baked.body.setAttribute("instanceAct", act);
+        hull?.setAttribute("instancePose", pose);
+        hull?.setAttribute("instanceAct", act);
+        if (farMesh !== null && farMesh !== undefined) {
+          baked.coarse.setAttribute("instancePose", farPoseAttrs[lane]!);
+          baked.coarse.setAttribute("instanceAct", farActAttrs[lane]!);
+        }
+        mesh.geometry.dispose();
+        mesh.geometry = baked.body;
+        mesh.material = body;
+        if (hull !== null && hullMesh !== null && hullMesh !== undefined) {
+          hullMesh.geometry.dispose();
+          hullMesh.geometry = hull;
+          hullMesh.material = outlineMaterial;
+        }
+        if (farMesh !== null && farMesh !== undefined) {
+          farMesh.geometry.dispose();
+          farMesh.geometry = baked.coarse;
+          farMesh.material = body;
+        }
+        animator.setLaneBaked(lane, baked.strideM, idleRate);
+        materials.push(body, outlineMaterial);
+        geometries.push(baked.body, baked.coarse);
+        if (hull !== null) geometries.push(hull);
+      } catch (error) {
+        body.dispose();
+        hullMaterial?.dispose();
+        hull?.dispose();
+        throw error;
       }
-      materials.push(body, hullMaterial);
-      geometries.push(baked.body, baked.coarse);
-      mesh.geometry.dispose();
-      mesh.geometry = baked.body;
-      mesh.material = body;
-      if (hull !== null && hullMesh !== null && hullMesh !== undefined) {
-        geometries.push(hull);
-        hullMesh.geometry.dispose();
-        hullMesh.geometry = hull;
-        hullMesh.material = hullMaterial;
-      }
-      if (farMesh !== null && farMesh !== undefined) {
-        farMesh.geometry.dispose();
-        farMesh.geometry = baked.coarse;
-        farMesh.material = body;
-      }
-      animator.setLaneBaked(lane, baked.strideM, 1 / baked.clips.idle.seconds);
     },
   );
   const farMatrixRanges: (LiveRange | null)[] = farMeshes.map((mesh) =>

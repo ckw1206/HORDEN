@@ -39,8 +39,14 @@ export function createEnemyActors(
   onBaked: (lane: number, baked: BakedEnemy) => void,
   loadModel: LoadEnemyModel = (file) => {
     const url = `${baseUrl}assets/models/enemies/${file}.glb`;
+    const colliderWidthM = enemyColliderWidthM(file);
+    if (colliderWidthM === undefined) {
+      return Promise.reject(
+        new Error(`${url}: collider: no collider width for this lane's file (R-27.17)`),
+      );
+    }
     return loadCharacterGltf(url, "enemy").then((character) =>
-      bakeEnemy(character, url, character.bytes, enemyColliderWidthM(file)),
+      bakeEnemy(character, url, character.bytes, colliderWidthM),
     );
   },
 ): EnemyActors {

@@ -98,6 +98,7 @@ export {
 export type { BakedClip, BakedEnemy, EnemyClipName, EnemyModelEntry } from "./enemy-models";
 export {
   MODEL_BONES_ENEMY_MAX,
+  MODEL_ENEMY_FACE_AHEAD_MIN_M,
   MODEL_ENEMY_FILE_BYTES_MAX,
   MODEL_ENEMY_COARSE_TRIANGLES_MAX,
   MODEL_ENEMY_TRIANGLES_MAX,

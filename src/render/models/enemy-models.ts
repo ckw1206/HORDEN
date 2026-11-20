@@ -39,6 +39,7 @@ import { MESH_KIND, type MeshKindId } from "@/core/contracts";
 import type { LoadedCharacter } from "./gltf";
 import { DEMON_DIMS } from "./recipes/demons/dims";
 import {
+  MODEL_ENEMY_FACE_AHEAD_MIN_M,
   MODEL_ENEMY_FILE_BYTES_MAX,
   MODEL_ENEMY_COARSE_TRIANGLES_MAX,
   MODEL_ENEMY_TRIANGLES_MAX,
@@ -255,15 +256,16 @@ export function enemyColliderWidthM(file: string): number | undefined {
 /** Every violation of an enemy model's idle pose against the frame of `R-27.1` and its collider (`09` §3.4). */
 export function validateEnemyFrame(
   facts: {
-    /** The idle pose's extent along X, its lowest Y and its furthest +Z, metres. */
+    /** The idle pose's extent along X and its lowest Y, metres. */
     readonly widthM: number;
     readonly minY: number;
-    readonly frontZ: number;
+    /** Mean Z of the vertices the `head` bone owns in the idle pose; `undefined` with no head. */
+    readonly headZ: number | undefined;
     /** World X of the `leg_l` and `leg_r` bones in the idle pose; `undefined` when absent. */
     readonly leftLegX: number | undefined;
     readonly rightLegX: number | undefined;
-    /** The lane's collider width; `undefined` skips the width and facing checks. */
-    readonly colliderWidthM: number | undefined;
+    /** The lane's collider width (`09` §3.4); required, the width check never skips. */
+    readonly colliderWidthM: number;
   },
   file: string,
 ): ModelViolation[] {
@@ -282,19 +284,19 @@ export function validateEnemyFrame(
   ) {
     fail("frame", "leg_l must stand on +X and leg_r on -X (R-27.1)");
   }
-  if (facts.colliderWidthM !== undefined) {
-    if (facts.widthM < facts.colliderWidthM) {
-      fail(
-        "width",
-        `${facts.widthM.toFixed(3)} m wide, narrower than its ${facts.colliderWidthM} m collider (09 §3.4)`,
-      );
-    }
-    if (!(facts.frontZ > 0.3 * facts.colliderWidthM)) {
-      fail(
-        "frame",
-        "the model does not face +Z: too little of it lies ahead of the pivot (R-27.1)",
-      );
-    }
+  if (!(facts.colliderWidthM > 0)) {
+    fail("width", "the lane has no collider width to check the model against (09 §3.4)");
+  } else if (facts.widthM < facts.colliderWidthM) {
+    fail(
+      "width",
+      `${facts.widthM.toFixed(3)} m wide, narrower than its ${facts.colliderWidthM} m collider (09 §3.4)`,
+    );
+  }
+  if (facts.headZ === undefined || !(facts.headZ >= MODEL_ENEMY_FACE_AHEAD_MIN_M)) {
+    fail(
+      "frame",
+      `the model does not face +Z: its head lies ${facts.headZ?.toFixed(3) ?? "nowhere"} m ahead of the pivot, under ${MODEL_ENEMY_FACE_AHEAD_MIN_M} m (R-27.1)`,
+    );
   }
   return out;
 }
@@ -310,7 +312,8 @@ function idleExtent(
   texels: Float32Array,
   width: number,
   row: number,
-): { minX: number; maxX: number; minY: number; maxZ: number } {
+  headBone: number,
+): { minX: number; maxX: number; minY: number; maxZ: number; headZ: number | undefined } {
   const pos = body.getAttribute("position");
   const bones = body.getAttribute("bakeBones");
   const weights = body.getAttribute("bakeWeights");
@@ -318,6 +321,8 @@ function idleExtent(
   let maxX = -Infinity;
   let minY = Infinity;
   let maxZ = -Infinity;
+  let headZSum = 0;
+  let headCount = 0;
   for (let v = 0; v < pos.count; v += 1) {
     let x = 0;
     let y = 0;
@@ -337,22 +342,27 @@ function idleExtent(
     maxX = Math.max(maxX, x);
     minY = Math.min(minY, y);
     maxZ = Math.max(maxZ, z);
+    for (let k = 0; k < 4; k += 1) {
+      if (weights.getComponent(v, k) > 0.5 && bones.getComponent(v, k) === headBone) {
+        headZSum += z;
+        headCount += 1;
+      }
+    }
   }
-  return { minX, maxX, minY, maxZ };
+  return { minX, maxX, minY, maxZ, headZ: headCount > 0 ? headZSum / headCount : undefined };
 }
 
 /**
  * Bake a loaded, validated enemy character (`R-27.17`, `R-27.18`). Throws, naming `file`, the field
  * and the rule, on anything the bake cannot read or the file breaks: the budgets, the byte count
- * (`bytes`), the UV sets, and the frame and width against the lane's collider (`colliderWidthM`,
- * unchecked when omitted). The model is posed in place: pass a clone (`cloneCharacter`) if the
+ * (`bytes`), the UV sets, and the frame and width against the lane's collider (`colliderWidthM`). The model is posed in place: pass a clone (`cloneCharacter`) if the
  * original is still wanted.
  */
 export function bakeEnemy(
   character: Pick<LoadedCharacter, "gltf" | "summary">,
   file: string,
-  bytes?: number,
-  colliderWidthM?: number,
+  bytes: number | undefined,
+  colliderWidthM: number,
 ): BakedEnemy {
   const scene = character.gltf.scene;
   const lod0 = meshesOfLevel(scene, "lod0");
@@ -461,12 +471,18 @@ export function bakeEnemy(
 
   const body = mergeLevel(lod0);
   const coarse = mergeLevel(lod1);
-  const idle = idleExtent(body, texels, width, table.idle.start);
+  const idle = idleExtent(
+    body,
+    texels,
+    width,
+    table.idle.start,
+    skeleton.bones.findIndex((bone) => bone.name === "head"),
+  );
   const frameProblems = validateEnemyFrame(
     {
       widthM: idle.maxX - idle.minX,
       minY: idle.minY,
-      frontZ: idle.maxZ,
+      headZ: idle.headZ,
       leftLegX,
       rightLegX,
       colliderWidthM,

@@ -9,6 +9,7 @@ import {
   ENEMY_BAKED_CLIPS,
   ENEMY_MODEL_FILES,
   MODEL_BONES_ENEMY_MAX,
+  MODEL_ENEMY_FACE_AHEAD_MIN_M,
   MODEL_ENEMY_FILE_BYTES_MAX,
   MODEL_ENEMY_COARSE_TRIANGLES_MAX,
   MODEL_ENEMY_TRIANGLES_MAX,
@@ -130,7 +131,7 @@ describe.each(LANES)("enemy model of lane %i", (lane) => {
 
   it("R-27.17: bakes inside the triangle, material and file budgets, and the registry states its triangles", async () => {
     const loaded = await load(lane);
-    const baked = bakeEnemy(loaded, loaded.file, loaded.bytes, enemyColliderWidthM(id));
+    const baked = bakeEnemy(loaded, loaded.file, loaded.bytes, enemyColliderWidthM(id)!);
     expect(baked.triangles.lod0).toBeGreaterThan(baked.triangles.lod1);
     expect(baked.triangles.lod0).toBeLessThanOrEqual(MODEL_ENEMY_TRIANGLES_MAX);
     expect(baked.triangles.lod1).toBeLessThanOrEqual(MODEL_ENEMY_COARSE_TRIANGLES_MAX);
@@ -156,7 +157,7 @@ describe.each(LANES)("enemy model of lane %i", (lane) => {
 
   it("R-27.18: every vertex follows at most four bones with a total weight of 1 and a valid index", async () => {
     const loaded = await load(lane);
-    const baked = bakeEnemy(loaded, loaded.file);
+    const baked = bakeEnemy(loaded, loaded.file, undefined, enemyColliderWidthM(id)!);
     const w = baked.body.getAttribute("bakeWeights");
     const b = baked.body.getAttribute("bakeBones");
     for (const geometry of [baked.body, baked.coarse]) {
@@ -176,7 +177,7 @@ describe.each(LANES)("enemy model of lane %i", (lane) => {
 
   it("R-27.1, 09 §3.4: stands on the ground in idle and move, faces +Z, is at least as wide as its collider and near its height", async () => {
     const loaded = await load(lane);
-    const baked = bakeEnemy(loaded, loaded.file);
+    const baked = bakeEnemy(loaded, loaded.file, undefined, enemyColliderWidthM(id)!);
     const dims = DEMON_DIMS[id as keyof typeof DEMON_DIMS];
     const idle = bounds(skinned(baked, baked.clips.idle.start));
     expect(Math.abs(idle.min.y)).toBeLessThan(MODEL_FOOT_TOL_M);
@@ -219,7 +220,7 @@ describe.each(LANES)("enemy model of lane %i", (lane) => {
 
   it("R-27.18: the bake holds distinct poses: move swings, attack reaches, hit recoils, death falls", async () => {
     const loaded = await load(lane);
-    const baked = bakeEnemy(loaded, loaded.file);
+    const baked = bakeEnemy(loaded, loaded.file, undefined, enemyColliderWidthM(id)!);
     const rest = skinned(baked, baked.clips.idle.start);
     const distance = (a: Float32Array, b: Float32Array): number => {
       let sum = 0;
@@ -257,7 +258,7 @@ describe.each(LANES)("enemy model of lane %i", (lane) => {
 
   it("R-27.18: idle and move close on their first pose; the table covers every row once", async () => {
     const loaded = await load(lane);
-    const baked = bakeEnemy(loaded, loaded.file);
+    const baked = bakeEnemy(loaded, loaded.file, undefined, enemyColliderWidthM(id)!);
     expect(baked.clips.idle.loop && baked.clips.move.loop).toBe(true);
     expect(baked.clips.attack.loop || baked.clips.hit.loop || baked.clips.death.loop).toBe(false);
     let row = 0;
@@ -291,7 +292,12 @@ describe("the enemy models are distinct (09 §10.2)", () => {
     const seen = new Set<string>();
     for (const lane of LANES) {
       const loaded = await load(lane);
-      const baked = bakeEnemy(loaded, loaded.file);
+      const baked = bakeEnemy(
+        loaded,
+        loaded.file,
+        undefined,
+        enemyColliderWidthM(ENEMY_MODEL_FILES[lane]!.file)!,
+      );
       const colors = baked.body.getAttribute("color");
       const slots = new Set<string>();
       for (let v = 0; v < colors.count; v += 1) {
@@ -351,7 +357,7 @@ describe("validateEnemyModel UV sets and validateEnemyFrame (R-27.17, R-27.5, R-
   const frame = {
     widthM: 1,
     minY: 0,
-    frontZ: 0.5,
+    headZ: 0.5,
     leftLegX: 0.2,
     rightLegX: -0.2,
     colliderWidthM: 0.8,
@@ -372,17 +378,20 @@ describe("validateEnemyModel UV sets and validateEnemyFrame (R-27.17, R-27.5, R-
 
   it("names the file, the field and the rule for each way to break the frame or the width", () => {
     expect(fields({ ...frame, widthM: 0.79 })).toEqual(["width"]);
+    expect(fields({ ...frame, colliderWidthM: undefined as unknown as number })).toEqual(["width"]);
     expect(fields({ ...frame, minY: -0.5 })).toEqual(["frame"]);
     expect(fields({ ...frame, minY: MODEL_FOOT_TOL_M + 0.01 })).toEqual(["frame"]);
-    expect(fields({ ...frame, frontZ: 0.1 })).toEqual(["frame"]);
+    expect(fields({ ...frame, headZ: MODEL_ENEMY_FACE_AHEAD_MIN_M - 0.01 })).toEqual(["frame"]);
+    expect(fields({ ...frame, headZ: -0.5 })).toEqual(["frame"]);
+    expect(fields({ ...frame, headZ: undefined })).toEqual(["frame"]);
+    expect(fields({ ...frame, headZ: MODEL_ENEMY_FACE_AHEAD_MIN_M })).toEqual([]);
+    // Each leg clause stands alone: flipping only one leg is refused.
+    expect(fields({ ...frame, leftLegX: -0.1 })).toEqual(["frame"]);
+    expect(fields({ ...frame, rightLegX: 0.1 })).toEqual(["frame"]);
     expect(fields({ ...frame, leftLegX: -0.2, rightLegX: 0.2 })).toEqual(["frame"]);
     expect(fields({ ...frame, leftLegX: undefined })).toEqual(["frame"]);
     const [violation] = validateEnemyFrame({ ...frame, widthM: 0.1 }, "public/x.glb");
     expect(violation).toMatchObject({ file: "public/x.glb", field: "width", rule: "R-27.17" });
-  });
-
-  it("skips the width and facing checks for a lane with no known collider", () => {
-    expect(fields({ ...frame, widthM: 0.1, frontZ: 0, colliderWidthM: undefined })).toEqual([]);
   });
 
   it("knows the collider width of every horde lane and of no other id", () => {
@@ -400,7 +409,7 @@ describe("bakeEnemy refuses a file that breaks R-27.17 at load", () => {
   const message = async (
     change: (l: Awaited<ReturnType<typeof load>>) => void,
     bytes?: number,
-    collider: number | undefined = enemyColliderWidthM(id),
+    collider: number = enemyColliderWidthM(id)!,
   ): Promise<string> => {
     const loaded = await load(lane);
     change(loaded);
@@ -421,6 +430,30 @@ describe("bakeEnemy refuses a file that breaks R-27.17 at load", () => {
     expect(text).toContain(": file:");
     expect(text).toContain("R-27.17");
     expect(text).toContain("enemies/basic_crawler.glb");
+  });
+
+  it("refuses a model turned 180 or 90 degrees about Y, and every shipped model faces +Z", async () => {
+    const turn = (angle: number) => async (): Promise<string> =>
+      message(({ gltf }) => {
+        // Turn the skinned geometry about Y; the bones, and so the legs, stay where they are.
+        gltf.scene.traverse((n) => {
+          const mesh = n as SkinnedMesh;
+          if (mesh.isSkinnedMesh === true) mesh.geometry.rotateY(angle);
+        });
+      });
+    for (const angle of [Math.PI, Math.PI / 2, -Math.PI / 2]) {
+      const text = await turn(angle)();
+      expect(text).toContain(": frame:");
+      expect(text).toContain("R-27.17");
+    }
+    expect(await turn(Math.PI)()).toContain("does not face +Z");
+    for (const other of LANES) {
+      const loaded = await load(other);
+      const file = ENEMY_MODEL_FILES[other]!.file;
+      expect(() =>
+        bakeEnemy(loaded, loaded.file, loaded.bytes, enemyColliderWidthM(file)!),
+      ).not.toThrow();
+    }
   });
 
   it("refuses a model with a UV set", async () => {

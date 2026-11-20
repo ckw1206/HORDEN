@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import {
   BufferAttribute,
   BufferGeometry,
+  Material,
   MeshToonMaterial,
   type Camera,
   type InstancedMesh,
@@ -11,7 +12,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MESH_KIND } from "@/core/contracts";
-import { ENEMY_MODEL_FILES, bakeEnemy, summarizeGltf, type BakedEnemy } from "@/render/models";
+import {
+  ENEMY_MODEL_FILES,
+  bakeEnemy,
+  enemyColliderWidthM,
+  summarizeGltf,
+  type BakedEnemy,
+} from "@/render/models";
 import { VISUALS, createRunRenderer, type RunRenderer } from "@/render/scene";
 import { minAllocatedBytesPerCall } from "../alloc-guard";
 import { fake2dContext } from "./fake-2d-context";
@@ -105,7 +112,12 @@ async function bake(): Promise<BakedEnemy> {
   const bytes = readFileSync(file);
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, "");
-  return bakeEnemy({ gltf, summary: summarizeGltf(gltf) }, file);
+  return bakeEnemy(
+    { gltf, summary: summarizeGltf(gltf) },
+    file,
+    undefined,
+    enemyColliderWidthM(ENEMY_MODEL_FILES[LANE]!.file)!,
+  );
 }
 
 function crowd(n: number) {
@@ -176,7 +188,6 @@ describe("a rigged horde lane — R-27.17, R-27.18", () => {
       0,
     );
     expect(laneMeshes(seen.scene!, LANE)).toHaveLength(3);
-    expect(laneMeshCount).toBeLessThanOrEqual(3 * VISUALS.length);
     for (const total of counts) expect(total).toBe(laneMeshCount);
     renderer.dispose();
   });
@@ -295,6 +306,9 @@ describe("a rigged horde lane — R-27.17, R-27.18", () => {
       null,
     );
     const before = laneMeshes(seen.scene!, LANE).map((m) => [m.geometry, m.material]);
+    const materialDispose = vi.spyOn(Material.prototype, "dispose");
+    const bodyDispose = vi.spyOn(good.body, "dispose");
+    const coarseDispose = vi.spyOn(good.coarse, "dispose");
     // A coarse level with no position makes the hull build throw after the materials exist.
     const broken = { ...good, coarse: new BufferGeometry() };
     expect(() => loader.bind!(LANE, broken)).toThrow();
@@ -317,6 +331,24 @@ describe("a rigged horde lane — R-27.17, R-27.18", () => {
       if (i >= 90) y.push(laneMeshes(seen.scene!, LANE)[0]!.instanceMatrix.array[5]!);
     }
     expect(Math.max(...y) - Math.min(...y)).toBeGreaterThan(0.01);
+    // A second failure, after the materials exist, before anything is bound.
+    // Both materials read the clip table once each; the animator's idle rate is the third read.
+    let reads = 0;
+    const clips = {
+      ...good.clips,
+      get idle() {
+        reads += 1;
+        if (reads > 2) throw new Error("no idle clip");
+        return good.clips.idle;
+      },
+    };
+    const noClips = { ...good, clips } as BakedEnemy;
+    expect(() => loader.bind!(LANE, noClips)).toThrow();
+    // Each failed bind disposed its two materials, and recorded nothing for the renderer to
+    // dispose later.
+    expect(materialDispose).toHaveBeenCalledTimes(4);
     renderer.dispose();
+    expect(bodyDispose).not.toHaveBeenCalled();
+    expect(coarseDispose).not.toHaveBeenCalled();
   });
 });

@@ -84,19 +84,21 @@ test.describe("[P29] telegraph tells and status looks on a rigged model", () => 
       }
       const bodyMesh = (): Mesh | undefined => {
         const scenes = (window as unknown as { __scenes: { children: unknown[] }[] }).__scenes;
+        let found: Mesh | undefined;
         for (const scene of scenes) {
-          const lanes = (scene.children[1] as { children: Mesh[] } | undefined)?.children ?? [];
-          for (const m of lanes) {
+          (scene as unknown as { traverse(visit: (o: Mesh) => void): void }).traverse((m) => {
             if (
+              found === undefined &&
               m.isInstancedMesh === true &&
               m.count > 0 &&
               m.geometry.getAttribute("bakeBones") !== undefined &&
               m.material.customProgramCacheKey?.() === "horden-toon-baked-skin"
             ) {
-              return m;
+              found = m;
             }
-          }
+          });
         }
+        if (found !== undefined) return found;
         return undefined;
       };
       // Draw until the lane's model has loaded and its rows show (a lane draws nothing before).
