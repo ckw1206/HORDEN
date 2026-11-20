@@ -2152,6 +2152,7 @@
 - **What it does not touch:** any rulebook value, cap or budget; the sim; saves; a page without `scene=stress` (a unit test asserts the gate, and that the scene's input and not the input service's reaches every tick). The scene is not a player feature and has no link from the hub.
 - **Not done:** the browser's frame times on this scene are the host's, not the `13` §12 timings, which stay owner-measured on a GPU (`P3_TARGET_HW=1`).
 - **Reversal:** `git revert` the commit; the bot drive is in git history.
+- **Date:** 2026-11-20.
 
 ## D-560 — The player model faces what it attacks, else where it runs; loot holds still on a held frame
 
