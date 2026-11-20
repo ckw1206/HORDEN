@@ -7,7 +7,7 @@ import type { SettingsModel } from "@/core/contracts";
 import { mountPadPump } from "@/app/shell/pad-pump";
 import { createInputDevices, PAD_BUTTON, padTabStep } from "@/services/input";
 import { createPauseActions, handlePausePad, type PauseFocus } from "@/ui/overlays";
-import { subscribeSectionStep, type SettingsSection } from "@/ui/settings";
+import { SETTINGS_SECTIONS, subscribeSectionStep, type SettingsSection } from "@/ui/settings";
 import {
   createSettingsStore,
   inputStore,
@@ -67,10 +67,11 @@ describe("R-33.17 bumpers switch tabs", () => {
     expect(section).toBe("display");
     publishMenuPress(1 << LB);
     publishMenuPress(1 << LB);
-    expect(section, "wraps from the first to the last").toBe("audio");
+    const last = SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1]!;
+    expect(section, "wraps from the first to the last").toBe(last);
     stop!();
     publishMenuPress(1 << RB);
-    expect(section, "unsubscribed").toBe("audio");
+    expect(section, "unsubscribed").toBe(last);
 
     // On the hub the outer strip (the hub's top bar) takes the bumpers: the panel adds no listener.
     const hubSet = vi.fn();

@@ -175,7 +175,7 @@ for (const v of VARIANTS) {
     );
     await tap(page, LB);
     await tap(page, LB);
-    await expect(page.getByTestId("settings-section-audio")).toHaveAttribute(
+    await expect(page.getByTestId("settings-section-progress")).toHaveAttribute(
       "aria-current",
       "true",
     );
