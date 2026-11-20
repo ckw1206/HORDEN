@@ -44,6 +44,7 @@ import {
   retreatState,
   retreatVector,
   SUSTAIN_HP_FRAC,
+  type FrameCapture,
   type InPageState,
   type SteerCfg,
 } from "../../browser/p15-bot";
@@ -568,14 +569,21 @@ interface FakePage {
   runFrames: (count: number) => void;
   /** Call the loop's `window.__hordenBotStop` hook, the way the driver side stops it. */
   stop: () => void;
+  /** The loop's page-side capture, when the drive armed one. */
+  capture: () => FrameCapture | undefined;
 }
 
-/** A column-major matrix as the probe records one: identity rotation, translated to (x, z). */
-function matrix(x: number, z: number): Float32Array {
+/**
+ * A column-major matrix as the probe records one: identity rotation, translated to (x, z).
+ * `flat` leaves the rotation at zero size, the way the renderer keeps a row whose model has
+ * not loaded: the position is there and nothing is drawn.
+ */
+function matrix(x: number, z: number, flat = false): Float32Array {
   const m = new Float32Array(16);
-  m[0] = 1;
-  m[5] = 1;
-  m[10] = 1;
+  const size = flat ? 0 : 1;
+  m[0] = size;
+  m[5] = size;
+  m[10] = size;
   m[12] = x;
   m[14] = z;
   m[15] = 1;
@@ -594,7 +602,9 @@ const FAKE_ORB_FLOATS = 48;
  */
 function installFakePage(options: {
   player: () => { x: number; z: number } | null;
-  enemies: () => readonly { x: number; z: number }[];
+  enemies: () => readonly { x: number; z: number; flat?: boolean }[];
+  /** Demons of a lane that was last uploaded one frame ago: it has no live row any more. */
+  staleEnemies?: () => readonly Point[];
   orbs?: () => readonly Point[];
   hud: () => number | null;
   overlays?: () => readonly string[];
@@ -625,8 +635,14 @@ function installFakePage(options: {
     const enemies = options.enemies();
     if (enemies.length > 0) {
       const data = new Float32Array(enemies.length * 16);
-      enemies.forEach((e, i) => data.set(matrix(e.x, e.z), i * 16));
+      enemies.forEach((e, i) => data.set(matrix(e.x, e.z, e.flat === true), i * 16));
       buffers.push({ floats: cfg.probe.enemies, data, raf: rafSeq });
+    }
+    const stale = options.staleEnemies === undefined ? [] : options.staleEnemies();
+    if (stale.length > 0) {
+      const data = new Float32Array(stale.length * 16);
+      stale.forEach((e, i) => data.set(matrix(e.x, e.z), i * 16));
+      buffers.push({ floats: cfg.probe.enemies, data, raf: rafSeq - 1 });
     }
     const orbs = options.orbs === undefined ? [] : options.orbs();
     if (orbs.length > 0) {
@@ -643,6 +659,7 @@ function installFakePage(options: {
       events.push({ type: event.type, code: event.code });
       return true;
     },
+    toDataURL: (): string => "data:image/png;base64,UElDVFVSRQ==",
   };
   const fakeDocument = {
     querySelector: (selector: string): unknown => {
@@ -716,6 +733,7 @@ function installFakePage(options: {
       }
     },
     stop: () => (fakeWindow["__hordenBotStop"] as () => void)(),
+    capture: () => fakeWindow["__hordenBotCapture"] as FrameCapture | undefined,
   };
 }
 
@@ -1043,5 +1061,52 @@ describe("the in-page steer loop", () => {
     expect(page.state().error).toContain("dom is on fire");
     expect(page.state().stopped).toBe(true);
     expect(page.events.filter((e) => e.code === "KeyA" && e.type === "keyup")).toHaveLength(1);
+  });
+
+  it("captures the frame that frames the count, and counts only demons the frame shows", () => {
+    // Three demons stand in the camera's front band (W is +z). One is a row at zero size —
+    // its model has not loaded, so the frame does not show it.
+    const band = [
+      { x: 0, z: 6 },
+      { x: 1, z: 8 },
+      { x: -1, z: 10, flat: true },
+    ];
+    const short = installFakePage({
+      player: still,
+      enemies: () => band,
+      hud: full,
+      cfg: { policy: "flee", captureAtFramed: 3 },
+    });
+    short.runFrames(2);
+    expect(short.capture()!.peakFramed).toBe(2);
+    expect(short.capture()!.png).toBeNull();
+    const met = installFakePage({
+      player: still,
+      enemies: () => band,
+      hud: full,
+      cfg: { policy: "flee", captureAtFramed: 2 },
+    });
+    met.runFrames(1);
+    expect(met.capture()!.framed).toBe(2);
+    expect(met.capture()!.drawn).toBe(2);
+    expect(met.capture()!.png).toBe("UElDVFVSRQ==");
+  });
+
+  it("does not count a lane whose last upload is older than the frame", () => {
+    // The lane's demons died: it is not uploaded this frame, and its last upload still holds
+    // them. The steering may still read it; the picture's count may not.
+    const page = installFakePage({
+      player: still,
+      enemies: () => [{ x: 0, z: 6 }],
+      staleEnemies: () => [
+        { x: 1, z: 8 },
+        { x: -1, z: 10 },
+      ],
+      hud: full,
+      cfg: { policy: "flee", captureAtFramed: 2 },
+    });
+    page.runFrames(2);
+    expect(page.capture()!.peakFramed).toBe(1);
+    expect(page.capture()!.png).toBeNull();
   });
 });

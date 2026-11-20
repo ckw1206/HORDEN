@@ -992,12 +992,13 @@ function installSteerLoop(cfg: SteerCfg): void {
     if (cfg.captureAtFramed !== undefined && capture.png === null) {
       // This callback runs after the game's own in the same animation frame, so the canvas
       // still holds the frame the probe buffers describe: the count and the picture agree.
-      const framed = framedDemons(player, pos.enemies, cfg.axes);
+      const shown = shownDemons(cfg.probe.enemies);
+      const framed = framedDemons(player, shown, cfg.axes);
       capture.peakFramed = Math.max(capture.peakFramed, framed);
       const canvas = document.querySelector("canvas");
       if (framed >= cfg.captureAtFramed && canvas !== null) {
         capture.framed = framed;
-        capture.drawn = pos.enemies.length;
+        capture.drawn = shown.length;
         capture.png = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
       }
     }
@@ -1171,6 +1172,7 @@ export function buildSteerSource(): string {
     keysFor,
     burstButtons,
     probePositions,
+    shownDemons,
     framedDemons,
     installSteerLoop,
   ];
@@ -1237,6 +1239,40 @@ export function inView(player: Point, enemies: readonly Point[], axes: KeyAxes):
     if (ahead > -1 && ahead < VIEW_DEPTH_M && Math.abs(side) < 0.5 * ahead + 6) seen += 1;
   }
   return seen;
+}
+
+/**
+ * The demons the frame just drawn shows, read from the probe's demon buffers (`floats` wide):
+ * the live rows of the buffers uploaded on the newest frame any buffer was uploaded on, less
+ * the rows drawn at zero size. The renderer keeps a lane's rows at zero size while the lane's
+ * model is still loading (`09` §11.9) — the row carries the demon's position and draws
+ * nothing — and a lane with no live row is not uploaded, so its last upload outlives its
+ * demons. Steering reads every row, because a demon that is not drawn yet still bites; a
+ * picture's count reads these.
+ */
+export function shownDemons(floats: number): Point[] {
+  const s = (
+    window as unknown as {
+      __p15Probe: {
+        buffers: Array<{ floats: number; data: Float32Array | null; raf: number }>;
+      };
+    }
+  ).__p15Probe;
+  let newest = -1;
+  for (const buffer of s.buffers) {
+    if (buffer.data !== null && buffer.raf > newest) newest = buffer.raf;
+  }
+  const shown: { x: number; z: number }[] = [];
+  for (const buffer of s.buffers) {
+    const data = buffer.data;
+    if (data === null || buffer.floats !== floats || buffer.raf !== newest) continue;
+    for (let base = 0; base + 16 <= data.length; base += 16) {
+      if (data[base + 15] !== 1) continue;
+      if (data[base] === 0 && data[base + 1] === 0 && data[base + 2] === 0) continue;
+      shown.push({ x: data[base + 12]!, z: data[base + 14]! });
+    }
+  }
+  return shown;
 }
 
 /** Demons nearer than this ahead of the player are too close to the camera to frame, metres. */
