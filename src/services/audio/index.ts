@@ -2,7 +2,14 @@
 export { AUDIO_QUEUE_CAPACITY } from "./constants";
 export { allCueFiles, CUE_DEFS, cueDef } from "./cues";
 export type { CueDef } from "./cues";
-export { castCueOf, EVENT_BINDINGS, hitCueOf, LOCOMOTION_CUES, UI_CUES } from "./bindings";
+export {
+  castCueOf,
+  EVENT_BINDINGS,
+  hitCueOf,
+  LOCOMOTION_CUES,
+  STATE_CUES,
+  UI_CUES,
+} from "./bindings";
 export type { BindContext, EventBinding, GroundPoint } from "./bindings";
 export { createLocomotion } from "./locomotion";
 export type { Locomotion } from "./locomotion";

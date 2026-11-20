@@ -180,3 +180,6 @@ export const UI_CUES: readonly string[] = [
 
 /** The cues the locomotion tracker plays (`R-31.11`). */
 export const LOCOMOTION_CUES: readonly string[] = ["dash", "jump", "land", "step"];
+
+/** The cues the run's audio sink plays off the drawn player's state (`R-31.11`, `R-30.8`). */
+export const STATE_CUES: readonly string[] = ["player_stun"];

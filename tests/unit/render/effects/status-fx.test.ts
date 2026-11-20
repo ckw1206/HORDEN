@@ -84,11 +84,11 @@ function crowd(n: number, distance: number, playerIndex = 9999): StatusFrame {
 }
 
 describe("the roster has a look for every status (R-30.7, R-8.3)", () => {
-  it("covers exactly the six statuses, each with a real sprite cell, a distinct priority and a tint that changes the colour", () => {
+  it("covers exactly the six statuses and the player's Stun (R-30.8), each with a real sprite cell, a distinct priority and a tint that changes the colour", () => {
     expect([...STATUS_KINDS].sort()).toEqual([...ROSTER].sort());
-    expect(Object.keys(STATUS_LOOKS).sort()).toEqual([...ROSTER].sort());
+    expect(Object.keys(STATUS_LOOKS).sort()).toEqual([...ROSTER, "Stun"].sort());
     const priorities = new Set<number>();
-    for (const kind of ROSTER) {
+    for (const kind of [...ROSTER, "Stun"] as const) {
       const look = STATUS_LOOKS[kind];
       expect(VFX_SPRITES).toContain(look.sprite);
       expect(
@@ -98,7 +98,7 @@ describe("the roster has a look for every status (R-30.7, R-8.3)", () => {
       expect(look.baseDurationS).toBeGreaterThan(0);
       priorities.add(look.priority);
     }
-    expect(priorities.size).toBe(ROSTER.length);
+    expect(priorities.size).toBe(ROSTER.length + 1);
   });
 
   it("Freeze reads as the strongest look", () => {

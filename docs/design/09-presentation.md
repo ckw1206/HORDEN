@@ -497,6 +497,7 @@ AudioContext
 | `LevelUpOffered`, `AbilityEvolved` | `stinger_level_up` | music | centred |
 | `UpgradeApplied` | `upgrade_chosen` | ui | centred |
 | `RunEnded` victory / failure | `stinger_victory` / `stinger_defeat` | music | centred |
+| (drawn player: `stunned` turns true; `R-30.8`) | `player_stun` | sfx | centred |
 | (drawn player: dash, jump, landing, stride; `R-31.11`) | `dash`, `jump`, `land`, `step` | sfx | centred |
 | (menu pointer and click; `R-31.16`) | `ui_hover`, `ui_click`, `ui_confirm`, `ui_back`, `ui_tab`, `ui_error` | ui | centred |
 
@@ -516,6 +517,7 @@ Files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE
 | `hit_heavy` | impact/ | impactPunch_heavy_000, impactPunch_heavy_001, impactPunch_heavy_002 |
 | `hit_crit` | impact/ | impactMetal_medium_000, impactMetal_medium_001, impactMetal_medium_002 |
 | `player_hurt` | impact/ | impactSoft_heavy_000, impactSoft_heavy_001, impactSoft_heavy_002 |
+| `player_stun` | impact/ | impactBell_heavy_002 (the bell of `cast_ultimate`, played 0.70 to 0.75 times speed) |
 | `enemy_death` | impact/ | impactSoft_medium_000, impactSoft_medium_001, impactSoft_medium_002 |
 | `boss_telegraph` | impact/ | impactBell_heavy_000, impactBell_heavy_001 |
 | `boss_impact` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002 |

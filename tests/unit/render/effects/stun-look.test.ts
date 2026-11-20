@@ -10,6 +10,8 @@ import {
   STUN_ICON_SIZE_M,
   STUN_PULSE_PERIOD_TICKS,
   STUN_TINT_MULT,
+  STATUS_LOOKS,
+  VFX_SPRITES,
   createStatusFx,
   stunPulsePeriod,
   stunStrength,
@@ -75,6 +77,14 @@ describe("stun icon (R-30.8)", () => {
     expect(fx.live).toBe(1);
     const m = mesh(fx).instanceMatrix.array;
     expect(m[0]).toBeCloseTo(STUN_ICON_SIZE_M, 5);
+    const look = STATUS_LOOKS.Stun;
+    expect(look.sizeM).toBe(STUN_ICON_SIZE_M);
+    expect([...look.tint]).toEqual([...STUN_TINT_MULT]);
+    expect(look.sprite).toBe("star");
+    expect(look.colour).toBe(0xcfd4ff);
+    expect(look.priority).toBeGreaterThan(STATUS_LOOKS.Freeze.priority);
+    expect(mesh(fx).geometry.getAttribute("aFx").array[3]).toBe(VFX_SPRITES.indexOf(look.sprite));
+    expect(m[13]!).toBeCloseTo(1.7 * look.heightFrac, 3);
     expect(m[12]).toBe(3);
     expect(m[14]).toBe(4);
     expect(m[13]!).toBeGreaterThan(1.5);

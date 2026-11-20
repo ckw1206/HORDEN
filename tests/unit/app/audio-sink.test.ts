@@ -11,7 +11,13 @@ import { createLocomotion, EVENT_BINDINGS, type Mixer } from "@/services/audio";
 const PLAYER = 5;
 const ENEMY = 4_294_967_300; // a handle with a generation, beyond 32 bits
 
-function snapshot(player: { x: number; y: number; z: number; grounded: boolean }): RenderSnapshot {
+function snapshot(player: {
+  x: number;
+  y: number;
+  z: number;
+  grounded: boolean;
+  stunned?: boolean;
+}): RenderSnapshot {
   // Row stride 7: [index, x, y, z, rotY, meshKind, tint].
   const entities = new Float32Array([9, 12, 0, -7, 0, 0, 0]);
   return {
@@ -91,5 +97,23 @@ describe("run audio sink", () => {
       x += 6 / 60;
     }
     expect(plays.filter((p) => p.cue === "step")).toHaveLength(walked);
+  });
+
+  it("R-30.8: plays player_stun once on the frame the player becomes stunned, not while it lasts, not paused", () => {
+    const { plays, audio } = rig();
+    const at = (stunned: boolean, paused = false): void =>
+      audio.frame(snapshot({ x: 0, y: 0, z: 0, grounded: true, stunned }), 1 / 60, 0, paused);
+    at(false);
+    expect(plays.filter((p) => p.cue === "player_stun")).toHaveLength(0);
+    at(true);
+    at(true);
+    at(true);
+    expect(plays.filter((p) => p.cue === "player_stun")).toHaveLength(1);
+    at(false);
+    at(true);
+    expect(plays.filter((p) => p.cue === "player_stun")).toHaveLength(2);
+    at(false);
+    at(true, true);
+    expect(plays.filter((p) => p.cue === "player_stun")).toHaveLength(2);
   });
 });

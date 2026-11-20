@@ -62,6 +62,7 @@ const ROWS: readonly Row[] = [
   ["hit_heavy", "sfx", impact("impactPunch_heavy_000 impactPunch_heavy_001 impactPunch_heavy_002"), 0.7, 0.9, 1, 0.08, 2, 1, "spatial"],
   ["hit_crit", "sfx", impact("impactMetal_medium_000 impactMetal_medium_001 impactMetal_medium_002"), 0.7, 1, 1.15, 0.08, 2, 1, "spatial"],
   ["player_hurt", "sfx", impact("impactSoft_heavy_000 impactSoft_heavy_001 impactSoft_heavy_002"), 0.85, 0.95, 1.05, 0.12, 2, 2, ""],
+  ["player_stun", "sfx", impact("impactBell_heavy_002"), 0.8, 0.7, 0.75, 0.3, 1, 2, ""],
   ["enemy_death", "sfx", impact("impactSoft_medium_000 impactSoft_medium_001 impactSoft_medium_002"), 0.45, 0.85, 1.15, 0.05, 4, 0, "spatial"],
   ["boss_telegraph", "sfx", impact("impactBell_heavy_000 impactBell_heavy_001"), 0.8, 0.98, 1.02, 0.5, 2, 2, "spatial"],
   ["boss_impact", "sfx", impact("impactPlate_heavy_000 impactPlate_heavy_001 impactPlate_heavy_002"), 0.9, 0.95, 1, 0.2, 2, 2, "spatial"],

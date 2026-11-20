@@ -14,7 +14,7 @@ export const STUN_ICON_SIZE_M = 0.7;
 /** `R-30.8` — the tint's pulse period in sim ticks; `0` (steady) under `reduceMotion`. */
 export const STUN_PULSE_PERIOD_TICKS = 20;
 /** Presentation choice (no rule ID): how far the pulse eases the tint back toward the plain body, `[0, 1]`. */
-const STUN_PULSE_DEPTH = 0.5;
+export const STUN_PULSE_DEPTH = 0.5;
 
 /** The pulse period in force: `STUN_PULSE_PERIOD_TICKS`, or 0 under `reduceMotion`. */
 export function stunPulsePeriod(reduceMotion: boolean): number {

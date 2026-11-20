@@ -8,6 +8,7 @@
 
 import type { StatusKind } from "@/core/content-enums";
 import type { VfxSprite } from "./shapes";
+import { STUN_ICON_SIZE_M, STUN_PULSE_DEPTH, STUN_TINT_MULT } from "./stun-look";
 
 /** The statuses of `R-8.3`, in the bit order the tracker stores them. */
 export const STATUS_KINDS: readonly StatusKind[] = [
@@ -44,7 +45,11 @@ export interface StatusLook {
 }
 
 /** Every status's look. */
-export const STATUS_LOOKS: Readonly<Record<StatusKind, StatusLook>> = {
+/**
+ * Every status's look, plus the player's `Stun` (`R-30.8`): a stun is `R-8.9`'s state, not a `StatusKind` of
+ * `R-8.3`, so it has no tracker bit and is drawn from the snapshot's `player.stunned`.
+ */
+export const STATUS_LOOKS: Readonly<Record<StatusKind | "Stun", StatusLook>> = {
   Burn: {
     tint: [2.2, 0.75, 0.3],
     pulse: 1,
@@ -116,6 +121,18 @@ export const STATUS_LOOKS: Readonly<Record<StatusKind, StatusLook>> = {
     loopS: 1.0,
     priority: 2,
     baseDurationS: 6,
+  },
+  Stun: {
+    tint: STUN_TINT_MULT,
+    pulse: STUN_PULSE_DEPTH,
+    sprite: "star",
+    colour: 0xcfd4ff,
+    sizeM: STUN_ICON_SIZE_M,
+    heightFrac: 1.206,
+    riseM: 0,
+    loopS: 1,
+    priority: 7,
+    baseDurationS: 0.6,
   },
 };
 

@@ -13,6 +13,7 @@ import {
   cueDef,
   EVENT_BINDINGS,
   LOCOMOTION_CUES,
+  STATE_CUES,
   UI_CUES,
 } from "@/services/audio";
 import * as constants from "@/services/audio/constants";
@@ -119,6 +120,7 @@ describe("R-31.15 and R-31.16 every cue is reachable and every reference is real
       ...bound,
       ...UI_CUES,
       ...LOCOMOTION_CUES,
+      ...STATE_CUES,
       ...uiClicks,
       "ui_click",
       "ui_hover",
@@ -129,7 +131,7 @@ describe("R-31.15 and R-31.16 every cue is reachable and every reference is real
   });
 
   it("R-31.15: leaves no registered cue unplayed", () => {
-    const played = new Set([...bound, ...UI_CUES, ...LOCOMOTION_CUES]);
+    const played = new Set([...bound, ...UI_CUES, ...LOCOMOTION_CUES, ...STATE_CUES]);
     expect(CUE_DEFS.map((d) => d.id).filter((id) => !played.has(id))).toEqual([]);
   });
 
