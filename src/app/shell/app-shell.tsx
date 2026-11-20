@@ -15,6 +15,7 @@ import { createBrowserPadSource, createInputDevices, createInputService } from "
 import { SaveService } from "@/services/save";
 import { HEARTWOOD_EFFECTS } from "@/sim/heartwoods";
 import { HubShell } from "@/ui/shell";
+import { publishMenuPress } from "@/ui/store";
 import { createRunSurface, newRunSeed } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
 import { createAudioHost } from "./audio-host";
@@ -89,7 +90,8 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
   });
   const controller = createAppController({
     ...deps,
-    createInput: (inputDeps) => deps.createInput({ ...inputDeps, devices }),
+    createInput: (inputDeps) =>
+      deps.createInput({ ...inputDeps, devices, onMenuPress: publishMenuPress }),
     audio,
     createRunSurface: () => createRunSurface(root),
     onNotice: notices.notify,

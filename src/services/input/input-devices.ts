@@ -7,10 +7,16 @@
  */
 
 import { createInputMethod, type InputMethod } from "./input-method";
-import { PAD_SLOTS, PAD_SWITCH_LOCKOUT_FRAMES, PAD_SWITCH_STICK } from "./constants";
+import {
+  PAD_DEADZONE_DEFAULT,
+  PAD_SLOTS,
+  PAD_SWITCH_LOCKOUT_FRAMES,
+  PAD_SWITCH_STICK,
+} from "./constants";
 import { classifyPad, type PadProfile } from "./pad/pad-profile";
 import type { PadSource } from "./pad/pad-source";
 import { createPadState, type PadState } from "./pad/pad-state";
+import { stickResponse } from "./pad/stick-shape";
 
 /** A roster change. `wasActive` and `replaced` describe a disconnect of the active pad. */
 export interface PadEvent {
@@ -52,11 +58,15 @@ export interface InputDevices {
 
 const MODIFIER_CODE = /^(Shift|Control|Alt|Meta)(Left|Right)$|^CapsLock$/;
 
+/**
+ * R-33.1: a stick is activity when its deflection after the pad deadzone, `s` of R-33.3 (the
+ * linear curve), reaches `PAD_SWITCH_STICK`. The deadzone is the default until the settings
+ * reach this object (P3).
+ */
 function stickActive(p: PadState): boolean {
-  const l = p.lx * p.lx + p.ly * p.ly;
-  const r = p.rx * p.rx + p.ry * p.ry;
-  const t = PAD_SWITCH_STICK * PAD_SWITCH_STICK;
-  return l >= t || r >= t;
+  const l = stickResponse(Math.sqrt(p.lx * p.lx + p.ly * p.ly), PAD_DEADZONE_DEFAULT, 0);
+  const r = stickResponse(Math.sqrt(p.rx * p.rx + p.ry * p.ry), PAD_DEADZONE_DEFAULT, 0);
+  return l >= PAD_SWITCH_STICK || r >= PAD_SWITCH_STICK;
 }
 
 export function createInputDevices(deps: InputDevicesDeps): InputDevices {

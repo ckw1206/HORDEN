@@ -10,10 +10,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RunResultSummary } from "@/core/contracts";
+import { forEachPress } from "@/services/input";
 import {
   selectResult,
   selectResultsOpen,
   selectTally,
+  subscribeMenuPress,
   useRunUiBridge,
   useRunUiSelector,
   type BuildPick,
@@ -24,6 +26,7 @@ import { formatNumber, GameIcon, InputPrompt, Notice, type Locale } from "../../
 import {
   createResultsActions,
   handleResultsKey,
+  handleResultsPad,
   type ResultsActions,
   type ResultsKeyContext,
 } from "./results-actions";
@@ -503,7 +506,15 @@ export function ResultsScreen(props: {
       );
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    const stopPad = subscribeMenuPress((buttons) => {
+      forEachPress(buttons, (button) => {
+        if (keyContext.current !== null) handleResultsPad(button, keyContext.current);
+      });
+    });
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      stopPad();
+    };
   }, []);
 
   return (

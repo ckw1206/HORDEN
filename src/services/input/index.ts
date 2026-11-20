@@ -8,8 +8,11 @@ export {
   ACTION_BINDINGS,
   ACTION_IDS,
   GAMEPLAY_ACTION_BIT,
+  buildKeyBitMap,
   cardKeyboardCode,
   isActionId,
+  keyBinds,
+  padBinds,
 } from "./action-bindings";
 export type { ActionBinding, ActionId } from "./action-bindings";
 export { createInputDevices } from "./input-devices";
@@ -18,13 +21,14 @@ export type { InputMethod } from "./input-method";
 export { keyLabel } from "./key-labels";
 export { createBrowserPadSource } from "./pad/pad-source";
 export type { PadSource } from "./pad/pad-source";
+export { forEachPress } from "./pad/nav-intent";
 export { classifyPad } from "./pad/pad-profile";
 export type { PadGlyphFamily, PadProfile, PadVendor } from "./pad/pad-profile";
 export { PAD_BUTTON, createPadState } from "./pad/pad-state";
 export type { GamepadLike, PadState } from "./pad/pad-state";
 export {
   INPUT_DEADZONE,
-  PAD_ASSIST_TRIGGER_GAP_PP,
+  PAD_ASSIST_TRIGGER_GAP_PCT,
   PAD_CURVE_CHOICES,
   PAD_CURVE_DEFAULT,
   PAD_DEADZONE_DEFAULT,
@@ -34,6 +38,10 @@ export {
   PAD_LOOK_RATE_RAD_S,
   PAD_LOOK_SENS_DEFAULT,
   PAD_LOOK_SENS_RANGE,
+  PAD_NAV_REPEAT_DELAY_FRAMES,
+  PAD_NAV_REPEAT_FRAMES,
+  PAD_NAV_STICK_PRESS,
+  PAD_NAV_STICK_RELEASE,
   PAD_PITCH_RATE_RATIO,
   PAD_SLOTS,
   PAD_STICK_OUTER,

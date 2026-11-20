@@ -10,11 +10,13 @@
  * pad's slower turn and its deadzone are what the measurement exercises. All noise draws
  * come from a seeded stream; nothing reads a clock.
  *
- * A directional cast (R-5.6 row 5) that finds no target is a ready directional ability with a
- * live demon inside its reach and no demon inside the 45° cone of the frame's aim. An
- * *attempt* opens when such a ready ability first has a demon in reach; it is a *miss* when the
- * cone is empty at that moment. The cone test is the resolver's own arithmetic, read-only, and the
- * sim's actual casts are counted beside it as a cross-check.
+ * R-33.15's measure is the directional casts per minute (fires per minute) each device gets
+ * from the same seeds: a directional ability (R-5.6 row 5) casts only into its 45° cone, and the
+ * sim waits rather than casting at nothing, so a device that lines targets up slower casts less.
+ * A *fire* is a directional ability's cooldown starting. The cone-miss counts (an *attempt*
+ * opens when a ready directional ability first has a demon in reach and is a *miss* when the
+ * cone is empty then) are kept as a diagnostic; the cone test is the resolver's own arithmetic,
+ * read-only.
  */
 
 import { ABILITY_DEFS } from "@/content/abilities";
@@ -43,8 +45,10 @@ export interface AimTrial {
   readonly readyTicks: number;
   /** Of those ticks, the ones with an empty cone. */
   readonly missTicks: number;
-  /** Casts the sim actually made (a directional ability's cooldown starting), for the cross-check. */
+  /** Casts the sim actually made: a directional ability's cooldown starting (R-33.15's count). */
   readonly fires: number;
+  /** Simulated minutes the trial ran. */
+  readonly minutes: number;
 }
 
 /** Human reaction delay shared by both models, in ticks. */
@@ -56,6 +60,7 @@ const MOUSE_JITTER_RAD = 0.02;
 const PAD_STICK_PER_RAD = 2.0;
 const PAD_TREMOR = 0.03;
 const TICK_S = 1 / 60;
+const TICKS_PER_MINUTE = 3600;
 /** The ability system ticks cooldowns and fires in one tick, so a slot at 1 tick left casts on the next step if a target is held. */
 const READY_NEXT_TICK = 1;
 /** The crowd the `away` control turns its back on, metres. */
@@ -131,7 +136,7 @@ export function runAimTrial(seed: number, model: AimModel, ticks: number): AimTr
   let readyTicks = 0;
   let missTicks = 0;
   let fires = 0;
-  let wasReady = false;
+  const slotWasReady: boolean[] = [];
 
   driveRun(
     sim,
@@ -204,15 +209,24 @@ export function runAimTrial(seed: number, model: AimModel, ticks: number): AimTr
       aim.x = Math.sin(yaw);
       aim.z = Math.cos(yaw);
       let opportunity = false;
-      let anyReady = false;
       let coneFound = false;
-      for (const instance of abilitySlotsFor(w)?.active ?? []) {
+      const activeSlots = abilitySlotsFor(w)?.active ?? [];
+      for (let s = 0; s < activeSlots.length; s += 1) {
+        const instance = activeSlots[s];
         const def =
           instance === null || instance === undefined ? undefined : DEF_BY_ID.get(instance.defId);
-        if (instance === null || instance === undefined || def === undefined) continue;
-        if (!DIRECTIONAL.has(instance.defId) || instance.cooldownRemainingTicks > READY_NEXT_TICK)
+        if (instance === null || instance === undefined || def === undefined) {
+          slotWasReady[s] = false;
           continue;
-        anyReady = true;
+        }
+        if (!DIRECTIONAL.has(instance.defId)) {
+          slotWasReady[s] = false;
+          continue;
+        }
+        const ready = instance.cooldownRemainingTicks <= READY_NEXT_TICK;
+        if (slotWasReady[s] === true && !ready) fires += 1;
+        slotWasReady[s] = ready;
+        if (!ready) continue;
         const targeting = buildTargetingWorld(sim, buffer);
         fillAbilityStats(def, instance.level, stats);
         query.rangeM = stats.range;
@@ -233,12 +247,19 @@ export function runAimTrial(seed: number, model: AimModel, ticks: number): AimTr
         }
       }
       open = opportunity && !coneFound;
-      if (wasReady && !anyReady) fires += 1;
-      wasReady = anyReady;
     },
     { maxTicks: ticks },
   );
-  return { seed, model, attempts, misses, readyTicks, missTicks, fires };
+  return {
+    seed,
+    model,
+    attempts,
+    misses,
+    readyTicks,
+    missTicks,
+    fires,
+    minutes: ticks / TICKS_PER_MINUTE,
+  };
 }
 
 export interface AimAggregate {
@@ -246,6 +267,9 @@ export interface AimAggregate {
   readonly misses: number;
   readonly share: number;
   readonly tickShare: number;
+  /** Directional casts per simulated minute over the trials (R-33.15). */
+  readonly firesPerMin: number;
+  readonly fires: number;
 }
 
 export function aggregate(trials: readonly AimTrial[]): AimAggregate {
@@ -253,7 +277,11 @@ export function aggregate(trials: readonly AimTrial[]): AimAggregate {
   let misses = 0;
   let ready = 0;
   let missTicks = 0;
+  let fires = 0;
+  let minutes = 0;
   for (const t of trials) {
+    fires += t.fires;
+    minutes += t.minutes;
     attempts += t.attempts;
     misses += t.misses;
     ready += t.readyTicks;
@@ -264,5 +292,7 @@ export function aggregate(trials: readonly AimTrial[]): AimAggregate {
     misses,
     share: attempts === 0 ? 0 : misses / attempts,
     tickShare: ready === 0 ? 0 : missTicks / ready,
+    fires,
+    firesPerMin: minutes === 0 ? 0 : fires / minutes,
   };
 }

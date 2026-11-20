@@ -35,6 +35,23 @@ describe("R-33.11 no literal keycaps", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("R-33.11: no component other than InputPrompt writes a keycap (no KeyCap helper, no literal key text component)", () => {
+    // A helper that wraps a literal string in a keycap would bypass the check above wherever it
+    // is imported; the only keycap writer is InputPrompt, so no other symbol may name one.
+    const offenders = sources("src")
+      .filter((file) => /\bKeyCap\b/.test(readFileSync(file, "utf8")))
+      .sort();
+    expect(offenders).toEqual([]);
+  });
+
+  it("R-33.11: the Controls list draws its keyboard column through InputPrompt, not literal key text", () => {
+    const text = readFileSync("src/ui/settings/controls-list.tsx", "utf8");
+    expect(text).toMatch(/<InputPrompt/);
+    expect(text).toMatch(/method="keyboard-mouse"/);
+    const data = readFileSync("src/ui/settings/controls-data.ts", "utf8");
+    expect(data).not.toMatch(/literal:/);
+  });
+
   it("R-33.11: the check can fail: the home file does write a keycap", () => {
     expect(readFileSync(KEYCAP_HOME, "utf8")).toMatch(/<kbd/);
   });

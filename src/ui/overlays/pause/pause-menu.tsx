@@ -8,22 +8,31 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UiProjection } from "@/core/contracts";
-import { EMPTY_RUN_TALLY, selectTally, useRunUiBridge, useRunUiSelector } from "../../store";
+import {
+  EMPTY_RUN_TALLY,
+  selectTally,
+  subscribeMenuPress,
+  useInput,
+  useRunUiBridge,
+  useRunUiSelector,
+} from "../../store";
 import type { RunTallySnapshot } from "../../store";
 import { contentUpgradeCopy } from "../level-up/upgrade-copy";
 import type { SettingsPort } from "../../settings";
 import { memo } from "react";
-import { useInput } from "../../store/input-store";
 import type { SettingsStore } from "../../store/settings-store";
 import { SettingsOverlay } from "../settings/settings-overlay";
+import { forEachPress } from "@/services/input";
 import {
   createPauseActions,
   handlePauseKey,
+  handlePausePad,
   type PauseActions,
+  type PauseFocus,
   type PauseStep,
 } from "./pause-actions";
 import { PAUSE_CSS } from "./pause-css";
-import { Confirm, GameIcon, InputPrompt, Tooltip, type Locale } from "../../root/kit";
+import { Confirm, GameIcon, Hint, InputPrompt, Tooltip, type Locale } from "../../root/kit";
 import { buildPauseView, type PauseView } from "./pause-view";
 
 /** The two F2 tabs of the right-hand window (UI v2 §5.6). */
@@ -98,7 +107,7 @@ const PadLostNotice = memo(function PadLostNotice({ text }: { readonly text: str
   const lost = useInput((s) => s.padLost);
   return lost ? (
     <p className="hz-help" role="status" data-testid="pause-pad-lost">
-      {text}
+      <Hint text={text} />
     </p>
   ) : null;
 });
@@ -250,6 +259,39 @@ export function PauseMenuView(props: {
   );
 }
 
+const FOCUSABLE = "button:not(:disabled), input:not(:disabled), [role='radio']";
+
+/** The controls the pad moves between: the confirm dialog while it is open, else the main window. */
+function padScope(step: PauseStep): Element | null {
+  const root = document.querySelector('[data-testid="pause-menu"]');
+  if (root === null) return null;
+  return step === "confirm"
+    ? root.querySelector('[data-testid="pause-confirm"]')
+    : root.querySelector(".hz-pause-main");
+}
+
+/** Pad focus over the DOM: no wrap, and a press with nothing focused in scope lands on the first control. */
+function padFocus(step: PauseStep): PauseFocus {
+  const controls = (): HTMLElement[] => {
+    const scope = padScope(step);
+    return scope === null ? [] : Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE));
+  };
+  return {
+    move(delta) {
+      const list = controls();
+      const at = list.indexOf(document.activeElement as HTMLElement);
+      const next = at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + delta));
+      list[next]?.focus();
+    },
+    activate() {
+      const list = controls();
+      const active = document.activeElement as HTMLElement | null;
+      if (active !== null && list.includes(active)) active.click();
+      else list[0]?.focus();
+    },
+  };
+}
+
 /**
  * The menu with its behaviour: focus moves to the first control of each step, `Esc` goes
  * back or resumes, `P` resumes (`08` §8.2, §10.7).
@@ -290,7 +332,17 @@ export function PauseMenu(props: {
       handlePauseKey(event, latest.current.step, latest.current.actions);
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    // R-33.10: the pad's presses while paused, through the same bindings table the keys read.
+    const stopPad = subscribeMenuPress((buttons) => {
+      forEachPress(buttons, (button) => {
+        const { step: current, actions: handlers } = latest.current;
+        handlePausePad(button, current, handlers, padFocus(current));
+      });
+    });
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      stopPad();
+    };
   }, []);
 
   return (

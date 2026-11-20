@@ -11,7 +11,13 @@ import { treeByClass } from "@/content/skill-trees";
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { META_UPGRADE_DEFS } from "@/content/meta";
 import type { SettingsModel } from "@/core/contracts";
-import { ACTION_BINDINGS, ACTION_IDS, classifyPad } from "@/services/input";
+import {
+  ACTION_BINDINGS,
+  ACTION_IDS,
+  classifyPad,
+  type ActionBinding,
+  type ActionId,
+} from "@/services/input";
 import { buildCreatureCards } from "@/ui/hub";
 import { CampView } from "@/ui/hub";
 import { buildLabView, UpgradeLaboratoryView } from "@/ui/hub/lab";
@@ -79,6 +85,8 @@ interface Site {
   readonly glyph: string;
   /** The test id that carries the prompt, when the site gives it one. */
   readonly testId?: string;
+  /** `false`: a menu outside a run, not pad-driven until P2, so it keeps the keycap under the pad (R-33.6). */
+  readonly driven?: false;
 }
 
 const cards = buildCreatureCards(CHARACTER_DEFS, ["emberling"]);
@@ -183,6 +191,7 @@ const SITES: readonly Site[] = [
   },
   {
     name: "hub tab keys",
+    driven: false,
     render: () =>
       renderToString(<TopBar active="camp" essenceBalance={0} goldBalance={0} onTab={noop} />),
     testId: "tab-key-prev",
@@ -191,6 +200,7 @@ const SITES: readonly Site[] = [
   },
   {
     name: "hub tab key next",
+    driven: false,
     render: () =>
       renderToString(<TopBar active="camp" essenceBalance={0} goldBalance={0} onTab={noop} />),
     testId: "tab-key-next",
@@ -199,6 +209,7 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Camp roster hint",
+    driven: false,
     render: () =>
       renderToStaticMarkup(
         <CampView
@@ -219,6 +230,7 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Camp Begin run",
+    driven: false,
     render: () =>
       renderToStaticMarkup(
         <CampView
@@ -239,12 +251,14 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Start Play",
+    driven: false,
     render: () => renderToStaticMarkup(<StartScreen onPlay={noop} />),
     keycap: /data-testid="start-play"[\s\S]*?>Enter<\/kbd>/,
     glyph: "letters-bottom",
   },
   {
     name: "Boot Retry",
+    driven: false,
     render: () =>
       renderToStaticMarkup(
         <BootScreenView status="failed" message="x" onRetry={noop} onBack={noop} />,
@@ -254,6 +268,7 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Boot Back",
+    driven: false,
     render: () =>
       renderToStaticMarkup(
         <BootScreenView status="loading" message="" onRetry={noop} onBack={noop} />,
@@ -263,6 +278,7 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Laboratory primary row",
+    driven: false,
     render: () =>
       renderToStaticMarkup(
         <UpgradeLaboratoryView
@@ -279,6 +295,7 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Skill tree allocate",
+    driven: false,
     render: () =>
       renderToStaticMarkup(
         <SkillTreeView
@@ -315,8 +332,20 @@ const SITES: readonly Site[] = [
 
 describe("R-33.11 every key site switches live with the active method", () => {
   it.each(SITES)(
-    "R-33.11: $name draws a keycap for keyboard-mouse and a glyph for gamepad",
+    "R-33.11: $name draws a keycap for keyboard-mouse and a glyph for gamepad (a keycap in both until the pad drives it, R-33.6)",
     (site) => {
+      if ("driven" in site) {
+        // Out-of-run menus are P2: under the pad they keep the keycap, so no glyph promises a
+        // button that does nothing.
+        for (const method of [KB, PAD]) {
+          patchInput(method);
+          const html = site.render();
+          expect(html).toMatch(site.keycap);
+          expect(html).toContain('data-prompt="keyboard-mouse"');
+          expect(html).not.toContain(`data-glyph="${site.glyph}"`);
+        }
+        return;
+      }
       patchInput(KB);
       const keys = site.render();
       expect(keys).toMatch(site.keycap);
@@ -407,7 +436,12 @@ describe("R-33.11 InputPrompt behaviour", () => {
       patchInput(KB);
       expect(prompt({ action }), action).toMatch(/<kbd/);
       patchInput(PAD);
-      expect(prompt({ action }), action).toContain("data-glyph=");
+      // R-33.6: a pad-driven action draws a glyph (or the dash, when it has no button, like
+      // movement); one the pad cannot drive yet falls back to its keycap.
+      const html = prompt({ action });
+      if (ACTION_BINDINGS[action].padDriven)
+        expect(html, action).toMatch(/data-glyph=|hz-glyph-unbound/);
+      else expect(html, action).toMatch(/<kbd/);
     }
   });
 
@@ -416,7 +450,7 @@ describe("R-33.11 InputPrompt behaviour", () => {
       method: "gamepad",
       bindings: {
         ...ACTION_BINDINGS,
-        dash: { keyboard: ["KeyF"], pad: [4] },
+        dash: { keyboard: ["KeyF"], pad: [4], padDriven: true },
       },
     });
     expect(prompt({ action: "dash" })).toContain('data-glyph="lb"');
@@ -424,10 +458,64 @@ describe("R-33.11 InputPrompt behaviour", () => {
     expect(prompt({ action: "dash" })).toContain(">F</kbd>");
   });
 
+  it("R-33.6: an action the pad does not drive yet draws its keycap under the gamepad method, never a glyph", () => {
+    for (const action of ACTION_IDS) {
+      if (ACTION_BINDINGS[action].padDriven) continue;
+      patchInput(PAD);
+      const html = prompt({ action });
+      expect(html, action).toMatch(/<kbd/);
+      expect(html, action).not.toContain("data-glyph=");
+      expect(html, action).toContain('data-prompt="keyboard-mouse"');
+    }
+    // The bindings that are driven in a run are the ones that draw glyphs.
+    for (const action of [
+      "jump",
+      "dash",
+      "ultimate",
+      "pause",
+      "reroll",
+      "banish",
+      "skip",
+      "keep",
+      "retry",
+      "camp",
+    ] as const) {
+      patchInput(PAD);
+      expect(prompt({ action }), action).toContain("data-glyph=");
+    }
+  });
+
+  it("R-33.6: flipping padDriven in the one table flips the prompt, and nothing else", () => {
+    const table = ACTION_BINDINGS as Record<ActionId, ActionBinding>;
+    const before = table.confirm;
+    patchInput(PAD);
+    try {
+      expect(prompt({ action: "confirm" })).toMatch(/<kbd/);
+      table.confirm = { ...before, padDriven: true };
+      expect(prompt({ action: "confirm" })).toContain("data-glyph=");
+    } finally {
+      table.confirm = before;
+    }
+  });
+
+  it("R-33.6: a pad column asked for by name draws the dash for an action the pad does not drive yet", () => {
+    patchInput(KB);
+    const html = prompt({ action: "confirm", method: "gamepad" });
+    expect(html).toContain("hz-glyph-unbound");
+    expect(html).toContain("not bound");
+    expect(prompt({ action: "jump", method: "gamepad" })).toContain("data-glyph=");
+  });
+
+  it("R-33.11: slot picks which of an action's keys is drawn", () => {
+    patchInput(KB);
+    expect(prompt({ action: "pause", slot: 0 })).toContain(">Esc</kbd>");
+    expect(prompt({ action: "pause", slot: 1 })).toContain(">P</kbd>");
+  });
+
   it("R-33.11: an unbound action draws a dash whose accessible name says not bound", () => {
     patchInput({
       method: "gamepad",
-      bindings: { ...ACTION_BINDINGS, dash: { keyboard: [], pad: [] } },
+      bindings: { ...ACTION_BINDINGS, dash: { keyboard: [], pad: [], padDriven: true } },
     });
     const html = prompt({ action: "dash" });
     expect(html).toContain("—");
@@ -471,10 +559,27 @@ describe("R-33.11 hints in strings", () => {
       /←<\/kbd><kbd[^>]*>→<\/kbd> to switch/,
     );
     patchInput(PAD);
+    // The roster keys are menu keys outside a run (P2): the keycaps stay under the pad (R-33.6).
     const html = renderToStaticMarkup(<Hint text={text} />);
-    expect(html).toContain('data-glyph="dpad-left"');
-    expect(html.indexOf("dpad-left")).toBeLessThan(html.indexOf("dpad-right"));
+    expect(html).not.toContain("data-glyph=");
     expect(html).toContain("to switch");
+    // A pad-driven token draws the glyph in order.
+    const driven = renderToStaticMarkup(<Hint text="{key:navLeft}{key:navRight} to move" />);
+    expect(driven).toContain('data-glyph="dpad-left"');
+    expect(driven.indexOf("dpad-left")).toBeLessThan(driven.indexOf("dpad-right"));
+    expect(driven).toContain("to move");
+  });
+
+  it("R-33.2: device tokens name a device and a key slot whatever the active method", () => {
+    patchInput(KB);
+    const html = renderToStaticMarkup(
+      <Hint text="{gamepad:pause}, {keyboard:pause#0} or {keyboard:pause#1}" />,
+    );
+    expect(html).toContain('data-glyph="start"');
+    expect(html).toContain(">Esc</kbd>");
+    expect(html).toContain(">P</kbd>");
+    expect(hintPlain("{keyboard:pause#1}")).toBe("P");
+    expect(hintActionIds("{gamepad:pause} {keyboard:pause#0}")).toEqual(["pause", "pause"]);
   });
 
   it("R-33.11: a plain-text form of a hint reads the keyboard labels, for an attribute", () => {

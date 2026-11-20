@@ -350,9 +350,19 @@ describe("settings overlay inside the pause (08 §11.1, §11.4)", () => {
       expect(html, binding.id).toContain(binding.action);
     }
     const keys = Object.fromEntries(CONTROL_BINDINGS.map((b) => [b.id, b.keys]));
-    expect(keys["move"]).toBe("W A S D");
-    expect(keys["dash"]).toBe("Left Shift");
-    expect(keys["ultimate"]).toBe("R");
+    expect(keys["move"]).toEqual([
+      { action: "moveForward" },
+      { action: "moveLeft" },
+      { action: "moveBack" },
+      { action: "moveRight" },
+    ]);
+    expect(keys["dash"]).toEqual([{ action: "dash" }]);
+    expect(keys["ultimate"]).toEqual([{ action: "ultimate" }]);
+    // The keycaps come out of the table: W A S D, Left Shift and R.
+    expect(html).toMatch(
+      /<kbd[^>]*>W<\/kbd><kbd[^>]*>A<\/kbd><kbd[^>]*>S<\/kbd><kbd[^>]*>D<\/kbd>/,
+    );
+    expect(html).toContain(">Left Shift</kbd>");
     expect(keys).not.toHaveProperty("lock-on"); // lock-on is not listed: `01` Deferred item 16
     expect(html).toContain("controls-esc-fact");
     expect(html.toLowerCase()).not.toContain("interact");

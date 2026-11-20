@@ -64,4 +64,5 @@ export type { HubSeed, HubState, HubStore, HubTab, Loadout, ShellScreen } from "
 export { createSettingsStore } from "./settings-store";
 export type { SettingsState, SettingsStore } from "./settings-store";
 export { activeFamily, inputStore, patchInput, resetInputStore, useInput } from "./input-store";
+export { publishMenuPress, subscribeMenuPress } from "./menu-press";
 export type { GlyphStyle, InputStoreState } from "./input-store";

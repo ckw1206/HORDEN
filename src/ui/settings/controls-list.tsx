@@ -6,8 +6,8 @@
  */
 
 import { memo } from "react";
-import { DEFAULT_LOCALE, fill, InputPrompt, KeyCap, type Locale } from "../root/kit";
-import { useInput } from "../store/input-store";
+import { DEFAULT_LOCALE, fill, InputPrompt, type Locale } from "../root/kit";
+import { useInput } from "../store";
 import { controlBindings, controlsStrings } from "./controls-data";
 
 /** The controller status line: the active pad's name, the unsupported-layout line, or how to connect one. */
@@ -50,8 +50,22 @@ export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Lo
         {controlBindings(locale).map((binding) => (
           <div className="hz-control-row" key={binding.id} data-testid={`control-${binding.id}`}>
             <dt>{binding.action}</dt>
-            <dd>
-              <KeyCap>{binding.keys}</KeyCap>
+            <dd data-testid={`control-${binding.id}-keys`}>
+              {binding.keys.map((part, at) =>
+                "text" in part ? (
+                  <span key={at} className="hz-control-word">
+                    {part.text}
+                  </span>
+                ) : (
+                  <InputPrompt
+                    key={at}
+                    action={part.action}
+                    method="keyboard-mouse"
+                    {...(part.index === undefined ? {} : { index: part.index })}
+                    {...(part.slot === undefined ? {} : { slot: part.slot })}
+                  />
+                ),
+              )}
             </dd>
             <dd data-testid={`control-${binding.id}-pad`}>
               {"actions" in binding.pad

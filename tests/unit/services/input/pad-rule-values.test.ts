@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACTION_BINDINGS,
   INPUT_DEADZONE,
-  PAD_ASSIST_TRIGGER_GAP_PP,
+  PAD_ASSIST_TRIGGER_GAP_PCT,
   PAD_BUTTON,
   PAD_CURVE_CHOICES,
   PAD_CURVE_DEFAULT,
@@ -13,6 +13,10 @@ import {
   PAD_LOOK_RATE_RAD_S,
   PAD_LOOK_SENS_DEFAULT,
   PAD_LOOK_SENS_RANGE,
+  PAD_NAV_REPEAT_DELAY_FRAMES,
+  PAD_NAV_REPEAT_FRAMES,
+  PAD_NAV_STICK_PRESS,
+  PAD_NAV_STICK_RELEASE,
   PAD_PITCH_RATE_RATIO,
   PAD_SLOTS,
   PAD_STICK_OUTER,
@@ -85,7 +89,44 @@ describe("section 33 constants pinned to the rulebook", () => {
     expect(PAD_GLYPH_STYLE_DEFAULT).toBe("auto");
   });
 
-  it("R-33.15: the aim assist trigger gap", () => {
-    expect(PAD_ASSIST_TRIGGER_GAP_PP).toBe(5);
+  it("R-33.6: which prompts a pad drives in P1 (padDriven), as the rulebook lists them", () => {
+    const driven = Object.entries(ACTION_BINDINGS)
+      .filter(([, b]) => b.padDriven)
+      .map(([id]) => id)
+      .sort();
+    expect(driven).toEqual(
+      [
+        "jump",
+        "dash",
+        "ultimate",
+        "pause",
+        "cardPick",
+        "reroll",
+        "banish",
+        "skip",
+        "keep",
+        "retry",
+        "camp",
+        "moveForward",
+        "moveBack",
+        "moveLeft",
+        "moveRight",
+        "navUp",
+        "navDown",
+        "navLeft",
+        "navRight",
+      ].sort(),
+    );
+  });
+
+  it("R-33.10: the menu press thresholds and repeat timing", () => {
+    expect(PAD_NAV_STICK_PRESS).toBe(0.6);
+    expect(PAD_NAV_STICK_RELEASE).toBe(0.4);
+    expect(PAD_NAV_REPEAT_DELAY_FRAMES).toBe(24);
+    expect(PAD_NAV_REPEAT_FRAMES).toBe(6);
+  });
+
+  it("R-33.15: the aim assist trigger gap, in percent of fires per minute", () => {
+    expect(PAD_ASSIST_TRIGGER_GAP_PCT).toBe(5);
   });
 });

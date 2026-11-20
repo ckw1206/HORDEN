@@ -156,7 +156,9 @@ describe("sections (UI v2 §5.3)", () => {
   it("the Controls section carries the read-only key list", () => {
     const html = plain(renderToString(setup().view));
     expect(html).toContain('data-testid="controls-list"');
-    expect(html).toContain('<kbd class="hz-key">W A S D</kbd>');
+    expect(html).toMatch(
+      /<kbd[^>]*>W<\/kbd><kbd[^>]*>A<\/kbd><kbd[^>]*>S<\/kbd><kbd[^>]*>D<\/kbd>/,
+    );
   });
 
   it("the panel carries the icon credit the CC BY 3.0 and MIT licences ask for (UI v3 §4.2)", () => {
@@ -454,13 +456,19 @@ describe("keyboard focus order (08 §10, §12)", () => {
 
 describe("Controls key names in a locale (UI v2 F9)", () => {
   it("names worded keys from the catalog, keeps key letters as they are, and leaves English unchanged", () => {
+    // Key names are keycaps drawn from the bindings table (R-33.11), so only the words around
+    // them are catalog text.
     const zh = Object.fromEntries(controlBindings("zh-Hant-TW").map((b) => [b.id, b.keys]));
     const en = Object.fromEntries(controlBindings("en-US").map((b) => [b.id, b.keys]));
-    expect(zh["jump"]).toBe("空白鍵");
-    expect(zh["dash"]).toBe("左 Shift");
-    expect(zh["move"]).toBe("W A S D");
-    expect(en["jump"]).toBe("Space");
-    expect(en["pause"]).toBe("Esc (or P)");
+    expect(zh["look"]).toEqual([{ text: "移動滑鼠" }]);
+    expect(zh["confirm"]).toEqual([{ action: "confirm" }, { text: "或點擊" }]);
+    expect(zh["jump"]).toEqual([{ action: "jump" }]);
+    expect(en["look"]).toEqual([{ text: "Mouse move" }]);
+    expect(en["pause"]).toEqual([
+      { action: "pause", slot: 0 },
+      { text: "or" },
+      { action: "pause", slot: 1 },
+    ]);
     expect(missingKeys(CONTROLS_CATALOG, "zh-Hant-TW")).toEqual([]);
   });
 });

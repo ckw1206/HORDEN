@@ -6,6 +6,7 @@
  */
 
 import type { RunUiBridge } from "@/core/contracts";
+import { keyBinds, padBinds } from "@/services/input";
 
 /** The step the menu shows. */
 export type PauseStep = "menu" | "settings" | "confirm";
@@ -59,9 +60,10 @@ export interface PauseKeyEvent {
 }
 
 /**
- * `Esc` goes back one step, and resumes from the top step; `P` resumes (`08` §8.2, §10.2).
- * Rising edge only, and never with a chord held (`08` §10.6, §10.8). Returns whether it
- * handled the key.
+ * The `back` key (by default `Esc`) goes back one step, and resumes from the top step; the
+ * `pause` keys other than it (by default `P`) resume from the top step (`08` §8.2, §10.2). Both
+ * are read from the bindings table (R-33.6). Rising edge only, and never with a chord held
+ * (`08` §10.6, §10.8). Returns whether it handled the key.
  */
 export function handlePauseKey(
   event: PauseKeyEvent,
@@ -69,16 +71,58 @@ export function handlePauseKey(
   actions: PauseActions,
 ): boolean {
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return false;
-  if (event.code === "Escape") {
+  if (keyBinds("back", event.code)) {
     event.preventDefault();
     if (step === "settings") actions.closeSettings();
     else if (step === "confirm") actions.cancelExit();
     else actions.resume();
     return true;
   }
-  if (event.code === "KeyP" && step === "menu") {
+  if (keyBinds("pause", event.code) && step === "menu") {
     event.preventDefault();
     actions.resume();
+    return true;
+  }
+  return false;
+}
+
+/** What the pause menu's pad handler can do to the controls on screen. */
+export interface PauseFocus {
+  /** Move focus one control along `delta` (-1 previous, 1 next) inside the step on screen; no wrap. */
+  move(delta: -1 | 1): void;
+  /** Activate the focused control (the pad's confirm). */
+  activate(): void;
+}
+
+/**
+ * Handle one pad press (a standard-mapping button index, R-33.10). Start resumes from the top
+ * step, as `P` does (R-33.2 starts the pause on the same button); `back` goes back one step or
+ * resumes, as `Esc` does; `confirm` activates the focused control; the d-pad and the left stick
+ * move focus. Returns whether it handled the press.
+ */
+export function handlePausePad(
+  button: number,
+  step: PauseStep,
+  actions: PauseActions,
+  focus: PauseFocus,
+): boolean {
+  if (padBinds("back", button)) {
+    if (step === "settings") actions.closeSettings();
+    else if (step === "confirm") actions.cancelExit();
+    else actions.resume();
+    return true;
+  }
+  if (padBinds("pause", button) && step === "menu") {
+    actions.resume();
+    return true;
+  }
+  if (padBinds("confirm", button)) {
+    focus.activate();
+    return true;
+  }
+  const previous = padBinds("navUp", button) || padBinds("navLeft", button);
+  if (previous || padBinds("navDown", button) || padBinds("navRight", button)) {
+    focus.move(previous ? -1 : 1);
     return true;
   }
   return false;

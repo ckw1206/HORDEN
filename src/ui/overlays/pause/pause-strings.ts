@@ -17,7 +17,8 @@ export const PAUSE_CATALOG = defineCatalog(
     confirm: "Abandon this run? Essence earned is kept.",
     confirmYes: "Abandon",
     confirmNo: "Keep playing",
-    padLost: "Controller disconnected. Reconnect it, or press any key or click to keep playing.",
+    padLost:
+      "Controller disconnected. Reconnect it and press {gamepad:pause}, or press {keyboard:pause#0} or {keyboard:pause#1}, to keep playing.",
     region: "Region",
     time: "Time",
     seed: "Seed",
@@ -44,7 +45,8 @@ export const PAUSE_CATALOG = defineCatalog(
     confirm: "放棄這次冒險？已獲得的精華會保留。",
     confirmYes: "放棄",
     confirmNo: "繼續遊玩",
-    padLost: "控制器已中斷連線。請重新連接，或按任一鍵或點擊以繼續遊玩。",
+    padLost:
+      "控制器已中斷連線。請重新連接後按 {gamepad:pause}，或按 {keyboard:pause#0} 或 {keyboard:pause#1} 以繼續遊玩。",
     region: "區域",
     time: "時間",
     seed: "種子",

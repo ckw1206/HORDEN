@@ -19,13 +19,20 @@ import {
   selectChoice,
   selectLevelUpOpen,
   selectTally,
+  subscribeMenuPress,
   useRunUiBridge,
   useRunUiSelector,
 } from "../../store";
 import { GameIcon, InputPrompt, type Locale } from "../../root/kit";
 import { LEVEL_UP_CSS } from "./level-up-css";
 import { createLevelUpActions, type LevelUpActions } from "./level-up-actions";
-import { clampIndex, handleLevelUpKey, type LevelUpKeyContext } from "./level-up-keys";
+import { forEachPress } from "@/services/input";
+import {
+  clampIndex,
+  handleLevelUpKey,
+  handleLevelUpPad,
+  type LevelUpKeyContext,
+} from "./level-up-keys";
 import { buildLevelUpView, offerKey, type LevelUpView } from "./level-up-view";
 import { contentUpgradeCopy, type UpgradeCopyResolver } from "./upgrade-copy";
 
@@ -233,7 +240,15 @@ export function LevelUpOverlay(props: {
       if (keyContext.current !== null) handleLevelUpKey(event, keyContext.current);
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    const stopPad = subscribeMenuPress((buttons) => {
+      forEachPress(buttons, (button) => {
+        if (keyContext.current !== null) handleLevelUpPad(button, keyContext.current);
+      });
+    });
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      stopPad();
+    };
   }, []);
 
   return (

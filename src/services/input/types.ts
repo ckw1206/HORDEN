@@ -33,6 +33,12 @@ export interface InputServiceDeps {
    */
   readonly onPauseRequest: () => void;
   /**
+   * Called from `sampleFrame` with a mask of the pad buttons pressed this frame (bit = standard
+   * index, R-33.10) while the phase is not live, so the overlay on screen can act on them. A
+   * stick direction arrives as its d-pad button. Absent, the presses are dropped.
+   */
+  readonly onMenuPress?: (buttons: number) => void;
+  /**
    * The app-lifetime device owner (R-33.1). Absent, the service reads the keyboard and
    * pointer only. `sampleFrame` polls it, once per rendered frame.
    */

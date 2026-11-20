@@ -82,7 +82,7 @@ describe("H7 ultimate (R-5.15)", () => {
 
   it("shows its keycap from the binding table, not a hard-coded key (08 §10.2)", () => {
     const row = CONTROL_BINDINGS.find((b) => b.id === "ultimate");
-    expect(row?.keys).toBe("R");
+    expect(row?.keys).toEqual([{ action: "ultimate" }]);
     expect(render({ ultimate: ult() })).toMatch(/data-testid="hud-ultimate-key"[^>]*>R</);
   });
 

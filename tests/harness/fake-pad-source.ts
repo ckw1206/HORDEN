@@ -131,7 +131,7 @@ export interface PadRig {
   dispose(): void;
 }
 
-export function makePadRig(): PadRig {
+export function makePadRig(options: { onMenuPress?: (buttons: number) => void } = {}): PadRig {
   const source = new FakePadSource();
   const doc = new FakeDocument();
   const el = new FakeElement(doc);
@@ -141,6 +141,7 @@ export function makePadRig(): PadRig {
     target: el as unknown as HTMLElement,
     onPauseRequest: pause,
     devices,
+    ...(options.onMenuPress === undefined ? {} : { onMenuPress: options.onMenuPress }),
   });
   const frames: InputFrame[] = [];
   const event = (type: string, extra: Record<string, unknown>): void => {

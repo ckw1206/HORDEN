@@ -16,15 +16,16 @@ import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "
 import type { InputFrame } from "@/core/input";
 import { clamp } from "@/core/math";
 import { MAX_SUB_STEPS, TICK_DURATION } from "@/services/clock";
+import { buildKeyBitMap, keyBinds } from "./action-bindings";
 import {
   BUTTON_MASK,
   CAM_SENSITIVITY_DEFAULT,
   CAM_SENSITIVITY_MAX,
   CAM_SENSITIVITY_MIN,
-  KEY_BINDINGS,
   LOOK_RAD_PER_PIXEL,
   MOVE_BIT,
 } from "./constants";
+import { createNavIntents, type NavOutput } from "./pad/nav-intent";
 import { createPadOutput, createPadProducer, defaultPadSettings } from "./pad/pad-producer";
 import type { CreateInputService, InputService, InputServiceDeps } from "./types";
 
@@ -44,7 +45,7 @@ function isLivePhase(phase: SessionPhase): boolean {
  * by `dispose` (`08` §10.3).
  */
 export const createInputService: CreateInputService = (deps: InputServiceDeps): InputService => {
-  const { target, onPauseRequest, devices } = deps;
+  const { target, onPauseRequest, onMenuPress, devices } = deps;
   const doc = target.ownerDocument;
 
   // The single frame handed out by `sampleFrame` (valid until the next call).
@@ -67,7 +68,14 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let sensitivity = CAM_SENSITIVITY_DEFAULT;
   let pitchSign = 1; // -1 while Invert Y is on (`08` §11.1)
   let seq = 0;
+  // The key map is read from the bindings table once per service, so a rebinding is followed
+  // by the next run's service (R-33.6).
+  const keyBits = buildKeyBitMap();
   const padProducer = createPadProducer();
+  const nav = createNavIntents();
+  const navOut: NavOutput = { pressed: 0 };
+  let padHeldLast = 0; // the pad's held gameplay bits at the last sample, before any swallow
+  let swallowed = 0; // held gameplay bits a live phase started under: ignored until released (R-33.8)
   const padOut = createPadOutput();
   const padSettings = defaultPadSettings();
   let padEpoch = devices?.epoch ?? 0;
@@ -82,12 +90,18 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     // edge below — never as a direct pause request from a keydown. `P` sets no button
     // bit (`02` §3.5) and changes no frame. Every other `P` acts on nothing and is
     // prevented on nothing (`08` §10.8): outside a live phase the UI owns the key.
-    if (event.code === "KeyP" && !event.repeat && live && locked) {
+    if (
+      event.code !== "Escape" &&
+      keyBinds("pause", event.code) &&
+      !event.repeat &&
+      live &&
+      locked
+    ) {
       event.preventDefault();
       service.releasePointerLock();
       return;
     }
-    const bit = KEY_BINDINGS.get(event.code);
+    const bit = keyBits.get(event.code);
     if (bit === undefined) return;
     // Rising edge: a repeat, or a key already down, is not a new press (R-18.2).
     const isEdge = (held & bit) === 0 && !event.repeat;
@@ -98,7 +112,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   }
 
   function onKeyUp(event: KeyboardEvent): void {
-    const bit = KEY_BINDINGS.get(event.code);
+    const bit = keyBits.get(event.code);
     if (bit === undefined) return;
     held &= ~bit;
   }
@@ -108,6 +122,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     held = 0;
     pending = 0;
     padProducer.reseed();
+    nav.reseed();
     // An edge a zero-tick frame would hand back is dropped too (`08` §10.7, R-18.2).
     unreadPressed = 0;
   }
@@ -176,9 +191,19 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
         if (devices.epoch !== padEpoch) {
           padEpoch = devices.epoch;
           padProducer.reseed();
+          nav.reseed();
         }
-        padProducer.step(devices.getActivePad(), padSettings, padOut);
+        const pad = devices.getActivePad();
+        padProducer.step(pad, padSettings, padOut);
+        nav.step(pad, navOut);
+        // R-33.8: a button down as a live phase started stays out of the frame until released.
+        padHeldLast = padOut.held;
+        swallowed &= padOut.held;
+        padOut.held &= ~swallowed;
+        padOut.edges &= ~swallowed;
       }
+      // R-33.10: outside a live phase the pad's presses belong to the overlay on screen.
+      if (!live && navOut.pressed !== 0) onMenuPress?.(navOut.pressed);
       if (padOut.startEdge && live) {
         // R-33.2: Start pauses. With a lock held the pause arrives on the lock-to-unlock
         // edge, as live `P` does; a pad-only player holds no lock and pauses directly.
@@ -252,6 +277,9 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       const wasLive = live;
       phase = next;
       live = isLivePhase(next);
+      // R-33.8: a held button does not carry over a phase change, in either direction.
+      nav.reseed();
+      swallowed = live && !wasLive ? padHeldLast : 0;
       pending = 0; // R-18.2: no press survives a session-state change
       unreadPressed = 0; // ...not one a zero-tick frame would hand back either
       if (wasLive && !live && locked) doc.exitPointerLock();

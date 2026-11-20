@@ -11,14 +11,13 @@
 
 import { memo } from "react";
 import {
-  cardKeyboardCode,
   keyLabel,
   PAD_BUTTON,
   type ActionId,
   type InputMethod,
   type PadGlyphFamily,
 } from "@/services/input";
-import { activeFamily, useInput } from "../../store/input-store";
+import { activeFamily, useInput } from "../../store";
 import { promptStrings, type PromptStrings } from "./prompt-strings";
 
 /** The sprite the glyphs are drawn from (`tools/glyphs/build-glyphs.mjs`). */
@@ -80,12 +79,17 @@ export interface InputPromptProps {
   readonly testId?: string;
   /** Hide the prompt from assistive technology (the control's own name already says it). */
   readonly hidden?: boolean;
-  /** Draw this method regardless of the active one (the Controls list shows both columns). */
+  /**
+   * Draw this method regardless of the active one (the Controls list shows both columns). A
+   * forced `gamepad` prompt for an action the pad does not drive yet draws the "not bound" dash.
+   */
   readonly method?: InputMethod;
+  /** Which entry of the action's keyboard list to draw (0, the primary binding, by default). */
+  readonly slot?: number;
 }
 
 function InputPromptView(props: InputPromptProps) {
-  const { action, index = 0, className, testId, hidden } = props;
+  const { action, index = 0, slot = 0, className, testId, hidden } = props;
   const activeMethod = useInput((s) => s.method);
   const method = props.method ?? activeMethod;
   const family = useInput(activeFamily);
@@ -96,8 +100,11 @@ function InputPromptView(props: InputPromptProps) {
   const extra = className === undefined ? "" : ` ${className}`;
   const ariaHidden = hidden === true ? true : undefined;
 
-  if (method === "gamepad") {
-    const button = binding.pad[0];
+  // R-33.6: a glyph promises a button that works. An action the pad does not drive in this
+  // build draws its keycap under the active gamepad method, or the dash when the pad column
+  // is asked for by name.
+  if (method === "gamepad" && (binding.padDriven || props.method !== undefined)) {
+    const button = binding.padDriven ? binding.pad[0] : undefined;
     const id = button === undefined ? null : glyphId(family, button);
     if (id === null) {
       return (
@@ -131,8 +138,7 @@ function InputPromptView(props: InputPromptProps) {
     );
   }
 
-  const code =
-    action === "cardPick" ? (index < 9 ? cardKeyboardCode(index) : undefined) : binding.keyboard[0];
+  const code = action === "cardPick" ? binding.keyboard[index] : binding.keyboard[slot];
   if (code === undefined) {
     return action === "cardPick" ? null : (
       <kbd
@@ -163,18 +169,3 @@ function InputPromptView(props: InputPromptProps) {
  * changing that.
  */
 export const InputPrompt = memo(InputPromptView);
-
-/** A fixed keycap for words that are not an action's binding (the Controls list's "W A S D"). */
-export function KeyCap({
-  children,
-  testId,
-}: {
-  readonly children: string;
-  readonly testId?: string;
-}) {
-  return (
-    <kbd className="hz-key" data-testid={testId}>
-      {children}
-    </kbd>
-  );
-}

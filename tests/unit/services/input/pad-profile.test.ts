@@ -53,8 +53,9 @@ describe("R-33.9 classifyPad", () => {
     for (const id of ACTION_IDS) {
       const b = ACTION_BINDINGS[id];
       expect(b.keyboard.length + b.pad.length, id).toBeGreaterThan(0);
-      expect(b.pad.length, id).toBeGreaterThan(0);
-      expect(b.keyboard.length, id).toBeGreaterThan(0);
+      // Movement is the left stick on the pad (no button), and up and down focus has no key.
+      if (!/^move/.test(id)) expect(b.pad.length, id).toBeGreaterThan(0);
+      if (id !== "navUp" && id !== "navDown") expect(b.keyboard.length, id).toBeGreaterThan(0);
     }
   });
 });

@@ -7,6 +7,7 @@
  */
 
 import type { RunUiBridge } from "@/core/contracts";
+import { keyBinds, padBinds } from "@/services/input";
 
 /** What the results screen's buttons do. */
 export interface ResultsActions {
@@ -65,8 +66,8 @@ export interface ResultsKeyContext {
 
 /**
  * The Results keys (UI v2 §6, `08` §10.2). While the reveal plays, any key only advances it:
- * advancing never activates an action. Once finished, `R` retries, `K` keeps progress on
- * the guest path and `Esc` goes to Camp; these match the physical key position (`code`), so
+ * advancing never activates an action. Once finished, the `retry`, `keep` (guest path) and `camp`
+ * keys of the bindings table run their actions (by default `R`, `K` and `Esc`, R-33.6); these match the physical key position (`code`), so
  * a layout's produced character never changes them. No Numpad key fires a result action;
  * `NumpadEnter` only joins `Enter`/`Space` in staying the browser's on a focused button.
  * Rising edge only; never a chord (`08` §10.6, §10.8). `Tab` stays the browser's.
@@ -82,18 +83,43 @@ export function handleResultsKey(event: ResultsKeyEvent, ctx: ResultsKeyContext)
     ctx.skip();
     return true;
   }
-  if (event.code === "KeyR") {
+  if (keyBinds("retry", event.code)) {
     event.preventDefault();
     ctx.actions.restart();
     return true;
   }
-  if (event.code === "KeyK" && ctx.canKeep) {
+  if (keyBinds("keep", event.code) && ctx.canKeep) {
     event.preventDefault();
     ctx.actions.keepProgress();
     return true;
   }
-  if (event.code === "Escape") {
+  if (keyBinds("camp", event.code)) {
     event.preventDefault();
+    ctx.actions.mainMenu();
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Handle one pad press (a standard-mapping button index, R-33.10). While the reveal plays any
+ * button only advances it; once finished the `retry`, `keep` (guest path) and `camp` buttons of
+ * the table run their actions (`08` §10.2). Returns whether the press did something.
+ */
+export function handleResultsPad(button: number, ctx: ResultsKeyContext): boolean {
+  if (!ctx.finished) {
+    ctx.skip();
+    return true;
+  }
+  if (padBinds("retry", button)) {
+    ctx.actions.restart();
+    return true;
+  }
+  if (padBinds("keep", button) && ctx.canKeep) {
+    ctx.actions.keepProgress();
+    return true;
+  }
+  if (padBinds("camp", button)) {
     ctx.actions.mainMenu();
     return true;
   }

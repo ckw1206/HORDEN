@@ -13,11 +13,19 @@ import { defineCatalog, resolveStrings, type Locale, type Strings } from "../roo
 /** The controller column of a row: prompts drawn from the bindings table, or plain words. */
 export type PadColumn = { readonly actions: readonly ActionId[] } | { readonly text: string };
 
+/**
+ * One piece of the keyboard column: a keycap drawn by `InputPrompt` from the bindings table
+ * (R-33.11; `index` is a level-up card's position, `slot` which of the action's keys), or words.
+ */
+export type KeyPart =
+  | { readonly action: ActionId; readonly index?: number; readonly slot?: number }
+  | { readonly text: string };
+
 /** One binding: the action, the keys that run it and what the controller does for it. */
 export interface ControlBinding {
   readonly id: string;
   readonly action: string;
-  readonly keys: string;
+  readonly keys: readonly KeyPart[];
   readonly pad: PadColumn;
 }
 
@@ -48,11 +56,9 @@ export const CONTROLS_CATALOG = defineCatalog(
     cardFocus: "Level-up focus",
     levelUpActions: "Level-up reroll / banish / skip",
     keysMouseMove: "Mouse move",
-    keysSpace: "Space",
-    keysLeftShift: "Left Shift",
-    keysPause: "Esc (or P)",
-    keysConfirm: "Enter / click",
-    keysCardFocus: "Tab, Shift+Tab, Left, Right",
+    keysOr: "or",
+    keysOrClick: "or click",
+    keysOrTab: "or Tab, Shift+Tab",
   },
   {
     heading: "操作",
@@ -78,41 +84,74 @@ export const CONTROLS_CATALOG = defineCatalog(
     cardFocus: "升級卡片焦點",
     levelUpActions: "升級：重抽／移除／略過",
     keysMouseMove: "移動滑鼠",
-    keysSpace: "空白鍵",
-    keysLeftShift: "左 Shift",
-    keysPause: "Esc（或 P）",
-    keysConfirm: "Enter／點擊",
-    keysCardFocus: "Tab、Shift+Tab、←、→",
+    keysOr: "或",
+    keysOrClick: "或點擊",
+    keysOrTab: "或 Tab、Shift+Tab",
   },
 );
 
 export type ControlsStrings = Strings<keyof (typeof CONTROLS_CATALOG)["en-US"]>;
 
+type KeySpec = KeyPart | { readonly textKey: keyof ControlsStrings } | { readonly sep: string };
+
 /**
- * `08` §10.2 default key map, in table order: binding id, catalog key of the action, and the
- * keys, either as a catalog key (a key named in words) or as `{ literal }` (key letters and
- * names that read the same in every locale).
+ * `08` §10.2 default key map, in table order: binding id, catalog key of the action, the keys
+ * (keycaps from the bindings table, or catalog words) and the controller column.
  */
 const BINDINGS: readonly (readonly [
   string,
   keyof ControlsStrings,
-  keyof ControlsStrings | { readonly literal: string },
+  readonly KeySpec[],
   { readonly actions: readonly ActionId[] } | { readonly textKey: keyof ControlsStrings },
 ])[] = [
-  ["move", "move", { literal: "W A S D" }, { textKey: "padMove" }],
-  ["look", "look", "keysMouseMove", { textKey: "padLook" }],
-  ["jump", "jump", "keysSpace", { actions: ["jump"] }],
-  ["dash", "dash", "keysLeftShift", { actions: ["dash"] }],
-  ["ultimate", "ultimate", { literal: "R" }, { actions: ["ultimate"] }],
-  ["pause", "pause", "keysPause", { actions: ["pause"] }],
-  ["confirm", "confirm", "keysConfirm", { actions: ["confirm"] }],
-  ["back", "back", { literal: "Esc" }, { actions: ["back"] }],
-  ["card", "card", { literal: "1 2 3" }, { actions: ["cardPick"] }],
-  ["card-focus", "cardFocus", "keysCardFocus", { textKey: "padCardFocus" }],
+  [
+    "move",
+    "move",
+    [
+      { action: "moveForward" },
+      { action: "moveLeft" },
+      { action: "moveBack" },
+      { action: "moveRight" },
+    ],
+    { textKey: "padMove" },
+  ],
+  ["look", "look", [{ textKey: "keysMouseMove" }], { textKey: "padLook" }],
+  ["jump", "jump", [{ action: "jump" }], { actions: ["jump"] }],
+  ["dash", "dash", [{ action: "dash" }], { actions: ["dash"] }],
+  ["ultimate", "ultimate", [{ action: "ultimate" }], { actions: ["ultimate"] }],
+  [
+    "pause",
+    "pause",
+    [{ action: "pause", slot: 0 }, { textKey: "keysOr" }, { action: "pause", slot: 1 }],
+    { actions: ["pause"] },
+  ],
+  [
+    "confirm",
+    "confirm",
+    [{ action: "confirm" }, { textKey: "keysOrClick" }],
+    { actions: ["confirm"] },
+  ],
+  ["back", "back", [{ action: "back" }], { actions: ["back"] }],
+  [
+    "card",
+    "card",
+    [
+      { action: "cardPick", index: 0 },
+      { action: "cardPick", index: 1 },
+      { action: "cardPick", index: 2 },
+    ],
+    { actions: ["cardPick"] },
+  ],
+  [
+    "card-focus",
+    "cardFocus",
+    [{ action: "navLeft" }, { action: "navRight" }, { textKey: "keysOrTab" }],
+    { textKey: "padCardFocus" },
+  ],
   [
     "level-up-actions",
     "levelUpActions",
-    { literal: "R / B / Esc" },
+    [{ action: "reroll" }, { sep: "/" }, { action: "banish" }, { sep: "/" }, { action: "skip" }],
     { actions: ["reroll", "banish", "skip"] },
   ],
 ];
@@ -128,7 +167,11 @@ export function controlBindings(locale: Locale): readonly ControlBinding[] {
   return BINDINGS.map(([id, key, keys, pad]) => ({
     id,
     action: strings[key],
-    keys: typeof keys === "string" ? strings[keys] : keys.literal,
+    keys: keys.map((part): KeyPart => {
+      if ("textKey" in part) return { text: strings[part.textKey] };
+      if ("sep" in part) return { text: part.sep };
+      return part;
+    }),
     pad: "actions" in pad ? pad : { text: strings[pad.textKey] },
   }));
 }

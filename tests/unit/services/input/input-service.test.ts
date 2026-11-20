@@ -2,11 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { SessionPhase } from "@/core/content-enums";
 import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import { INPUT_BUTTON } from "@/core/input";
-import { createInputService, type InputService } from "@/services/input";
+import { buildKeyBitMap, createInputService, type InputService } from "@/services/input";
 import {
   CAM_SENSITIVITY_MAX,
   CAM_SENSITIVITY_MIN,
-  KEY_BINDINGS,
   LOOK_RAD_PER_PIXEL,
 } from "@/services/input/constants";
 
@@ -142,6 +141,7 @@ async function lockedRig(): Promise<Rig> {
 
 describe("key map (`08` §10.2)", () => {
   it("binds exactly the documented gameplay keys and no arrows or INTERACT key", () => {
+    const KEY_BINDINGS = buildKeyBitMap();
     expect([...KEY_BINDINGS.keys()].sort()).toEqual(
       ["KeyA", "KeyD", "KeyR", "KeyS", "KeyW", "ShiftLeft", "Space"].sort(),
     );

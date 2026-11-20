@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   PAD_BUTTON,
+  PAD_DEADZONE_DEFAULT,
+  PAD_STICK_OUTER,
   PAD_SWITCH_LOCKOUT_FRAMES,
   PAD_SWITCH_MOUSE_PX,
   PAD_SWITCH_STICK,
@@ -57,7 +59,17 @@ describe("R-33.1 method switching", () => {
     rig.mouseDown();
     expect(rig.devices.getMethod()).toBe("keyboard-mouse");
     rig.step(PAD_SWITCH_LOCKOUT_FRAMES);
+    // R-33.1: the threshold is on the deflection after the deadzone (`s` of R-33.3), so a raw
+    // deflection of PAD_SWITCH_STICK is not enough and the one that gives `s` = PAD_SWITCH_STICK is.
+    const atThreshold =
+      PAD_DEADZONE_DEFAULT + PAD_SWITCH_STICK * (PAD_STICK_OUTER - PAD_DEADZONE_DEFAULT);
     stick(pad, PAD_SWITCH_STICK, 0);
+    rig.step(5);
+    expect(rig.devices.getMethod()).toBe("keyboard-mouse");
+    stick(pad, atThreshold - 0.01, 0);
+    rig.step(5);
+    expect(rig.devices.getMethod()).toBe("keyboard-mouse");
+    stick(pad, atThreshold + 0.001, 0);
     rig.step();
     expect(rig.devices.getMethod()).toBe("gamepad");
   });

@@ -1,8 +1,9 @@
 /**
- * `services/input` — the key map and the camera-look constants (`08` §10.2; R-4.2's
+ * `services/input` — the movement bits and the camera-look constants (`08` §10.2; R-4.2's
  * `camSensitivity` setting — the R-4.2 pitch clamp lives in `core/contracts`).
- * Data only; `input-service.ts` reads it. Keys are matched on `KeyboardEvent.code`
- * (physical position), so WASD stays WASD on a non-QWERTY layout.
+ * Data only; `input-service.ts` reads it. The key map itself is `action-bindings.ts`, the one
+ * bindings table (R-33.6); keys are matched on `KeyboardEvent.code` (physical position), so WASD
+ * stays WASD on a non-QWERTY layout.
  */
 
 import { CAM_SENSITIVITY_RANGE } from "@/core/contracts";
@@ -23,23 +24,6 @@ export const BUTTON_MASK =
   INPUT_BUTTON.ULTIMATE |
   INPUT_BUTTON.LOCK_ON |
   INPUT_BUTTON.INTERACT;
-
-/**
- * The gameplay key map, `KeyboardEvent.code` → bit (`08` §10.2). The arrow keys are
- * not gameplay keys (the table binds them to level-up focus, owned by the UI), and
- * `INTERACT` and `LOCK_ON` are bound to no key (`08` §10.2: no MVP action consumes
- * them; lock-on deferred, `01` Deferred item 16). An unbound bit stays in
- * `BUTTON_MASK`: the mask is the bit contract (`02` §3.5), not the key map.
- */
-export const KEY_BINDINGS: ReadonlyMap<string, number> = new Map<string, number>([
-  ["KeyW", MOVE_BIT.FORWARD],
-  ["KeyS", MOVE_BIT.BACK],
-  ["KeyA", MOVE_BIT.LEFT],
-  ["KeyD", MOVE_BIT.RIGHT],
-  ["Space", INPUT_BUTTON.JUMP],
-  ["ShiftLeft", INPUT_BUTTON.DASH],
-  ["KeyR", INPUT_BUTTON.ULTIMATE],
-]);
 
 /** R-4.2: the `camSensitivity` range, lower bound. */
 export const CAM_SENSITIVITY_MIN = CAM_SENSITIVITY_RANGE.min;
@@ -93,8 +77,13 @@ export const PAD_VENDOR_NINTENDO = 0x057e;
 /** R-33.9: the glyph families and the style default. */
 export const PAD_GLYPH_FAMILIES = ["letters", "swapped", "plain"] as const;
 export const PAD_GLYPH_STYLE_DEFAULT = "auto";
-/** R-33.15: the pad-against-mouse miss-rate gap, in percentage points, above which P3 builds aim assist. */
-export const PAD_ASSIST_TRIGGER_GAP_PP = 5;
+/** R-33.10: menu stick press and release deflections, and the repeat delay and period in polled frames. */
+export const PAD_NAV_STICK_PRESS = 0.6;
+export const PAD_NAV_STICK_RELEASE = 0.4;
+export const PAD_NAV_REPEAT_DELAY_FRAMES = 24;
+export const PAD_NAV_REPEAT_FRAMES = 6;
+/** R-33.15: how far below the mouse, in percent of directional casts per minute, the pad may fall before P3 builds aim assist. */
+export const PAD_ASSIST_TRIGGER_GAP_PCT = 5;
 /** R-14.6: the smallest nonzero `move` magnitude the producers may emit. */
 export const INPUT_DEADZONE = 0.15;
 /** R-33.3: the pad deadzone default, by reference to R-14.6. */

@@ -239,7 +239,7 @@ describe("R-33.7 merge and edges", () => {
     expect(rig.frames.every((x) => x.pressed === 0)).toBe(true);
   });
 
-  it("R-33.7: a phase change drops a pad edge, and a trigger held through a level-up does not re-press on resume", () => {
+  it("R-33.7, R-33.8: a phase change drops a pad edge, and a trigger held through a level-up is swallowed until released on resume", () => {
     const rig = makePadRig();
     rig.live();
     const pad = rig.source.connect();
@@ -249,9 +249,15 @@ describe("R-33.7 merge and edges", () => {
     rig.phase("LEVEL_UP");
     rig.step(5);
     rig.live();
-    const f = rig.step();
-    expect(f.buttons & INPUT_BUTTON.ULTIMATE).toBe(INPUT_BUTTON.ULTIMATE);
+    const f = rig.step(3);
+    expect(f.buttons & INPUT_BUTTON.ULTIMATE).toBe(0);
     expect(f.pressed).toBe(0);
+    release(pad, PAD_BUTTON.RIGHT_TRIGGER);
+    rig.step();
+    press(pad, PAD_BUTTON.RIGHT_TRIGGER);
+    const again = rig.step();
+    expect(again.buttons & INPUT_BUTTON.ULTIMATE).toBe(INPUT_BUTTON.ULTIMATE);
+    expect(again.pressed & INPUT_BUTTON.ULTIMATE).toBe(INPUT_BUTTON.ULTIMATE);
   });
 
   it("R-33.7: a blur re-seeds the pad, so a button held across it is held and not pressed", () => {

@@ -7,7 +7,7 @@ export {
 } from "./level-up/level-up-overlay";
 export { createLevelUpActions } from "./level-up/level-up-actions";
 export type { LevelUpActions } from "./level-up/level-up-actions";
-export { clampIndex, handleLevelUpKey } from "./level-up/level-up-keys";
+export { clampIndex, handleLevelUpKey, handleLevelUpPad } from "./level-up/level-up-keys";
 export type { KeyEventLike, LevelUpKeyContext } from "./level-up/level-up-keys";
 export { buildLevelUpView, offerKey } from "./level-up/level-up-view";
 export type { LevelUpCardView, LevelUpChoice, LevelUpView } from "./level-up/level-up-view";
@@ -29,14 +29,19 @@ export {
   ConnectedPause,
   createPauseActions,
   handlePauseKey,
+  handlePausePad,
   PAUSE_STRINGS,
   PauseMenu,
   PauseMenuView,
 } from "./pause";
-export type { PauseActions, PauseStep } from "./pause";
+export type { PauseActions, PauseFocus, PauseStep } from "./pause";
 export { CONTROL_BINDINGS, ControlsList, SettingsOverlay } from "./settings";
-export { createResultsActions } from "./results/results-actions";
-export type { ResultsActions } from "./results/results-actions";
+export {
+  createResultsActions,
+  handleResultsKey,
+  handleResultsPad,
+} from "./results/results-actions";
+export type { ResultsActions, ResultsKeyContext } from "./results/results-actions";
 export { buildResultsView } from "./results/results-view";
 export { buildLootSettleLines, buildLootView } from "./results/results-view";
 export type {

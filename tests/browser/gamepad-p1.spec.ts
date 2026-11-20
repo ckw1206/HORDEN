@@ -41,7 +41,7 @@ const SONY = "054c-09cc-Wireless Controller";
 /** More polled frames than the R-33.1 lockout: the lockout counts frames, and a software-GL page runs far under 60 Hz. */
 const LOCKOUT_POLLS = 45;
 
-const BUTTON = { bottom: 0, rightTrigger: 7, start: 9 } as const;
+const BUTTON = { bottom: 0, leftBumper: 4, rightTrigger: 7, start: 9 } as const;
 
 async function pad(page: Page, call: string): Promise<void> {
   await page.evaluate(`window.__pad.${call}`);
@@ -223,7 +223,8 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
 
   // 9. The pad family follows the id: a Sony-vendor pad draws the plain dots (D-555).
   await pad(page, `connect(${JSON.stringify(SONY)})`);
-  await tap(page, BUTTON.bottom);
+  // The bottom face button would activate Resume in the pause (R-33.10); the bumper only wakes the pad.
+  await tap(page, BUTTON.leftBumper);
   await expect(page.getByTestId("pause-resume").locator("[data-glyph='start']")).toHaveCount(1);
   await expect(page.getByTestId("pause-pad-lost")).toHaveCount(0);
   await page.getByTestId("pause-resume").click(); // a click is mouse use: it may switch the method back
