@@ -2107,3 +2107,10 @@
 - **Router removed (2026-11-20, owner-ruled):** GitHub-hosted jobs cannot start under the account's billing block ("The job was not started because recent account payments have failed or your spending limit needs to be increased"), so `pick-runner` never ran and every job was skipped. Both workflows now use the self-hosted set directly and jobs queue while the runner is offline. If billing is fixed, restore the router from commit 1eed58aa.
 - **Reason:** CI now runs on the same image the goldens are recorded in, so it is the reference platform. Once runs are green this removes the "native amd64 unverified" caveat (D-527, D-529).
 - **Reversal:** restore `runs-on: ubuntu-latest`, drop the `container:` blocks and re-add `setup-node` and the shards.
+
+## D-559 — The flipbook reproduction check compares decoded scanlines, not deflate bytes
+
+- **Source:** the first CI run on the reference platform (D-558, `node:26.13.0-slim` on linux/amd64) failed the `R-32.1` check that re-runs `tools/vfx/pack-flipbook.mjs` and compares the output with the committed atlas byte for byte. The same script passes on macOS arm64.
+- **Finding (measured):** the PNG written in the container is 543,072 bytes against 539,430 on macOS, but the IHDR and all 4,196,352 inflated scanline bytes are identical. Only the deflate stream differs: node's zlib produces different compressed bytes for the same input on the two architectures. The drawing itself (hashing, `Math` functions, rounding) is the same on both.
+- **Decision:** the test compares the IHDR bytes and the inflated (filtered) scanlines of the re-packed file with those of the committed atlas. The committed atlas is not re-generated: its pixels are already what the reference platform draws. Pinning a canonical encoder (stored deflate, or a deflate written by hand) was rejected: a stored stream would grow the atlas to about 4 MB, and a hand-written compressor is code to maintain for no change in what the GPU receives.
+- **Reversal:** restore the byte comparison once both platforms' zlib builds emit the same stream.

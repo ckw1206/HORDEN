@@ -5,7 +5,8 @@
  * transparent gutter inside each cell (so mip levels do not bleed one frame into the next).
  *
  * The sequences are drawn here from hashed value noise and simple shapes, so they are original
- * work with no third-party source. Output is deterministic: running it twice gives the same bytes.
+ * work with no third-party source. Output is deterministic: running it gives the same header and
+ * scanlines on every platform; the deflate stream may differ between zlib builds.
  *
  *   node tools/vfx/pack-flipbook.mjs [out.png]
  *

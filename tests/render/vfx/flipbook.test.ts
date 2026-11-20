@@ -30,16 +30,23 @@ import { materialFor } from "@/render/effects/material";
 
 const ATLAS = resolve("src/render/effects/assets/flipbook/flipbook.png");
 
-/** The greyscale pixels of a PNG written by `tools/vfx/pack-flipbook.mjs`. */
-function decode(file: string): { size: number; px: Uint8Array } {
+/**
+ * The greyscale pixels of a PNG written by `tools/vfx/pack-flipbook.mjs`, with its IHDR bytes and
+ * its inflated (filtered) scanlines.
+ */
+function decode(file: string): { size: number; px: Uint8Array; ihdr: Buffer; raw: Buffer } {
   const buf = readFileSync(file);
   let o = 8;
   let size = 0;
+  let ihdr = Buffer.alloc(0);
   const idat: Buffer[] = [];
   while (o < buf.length) {
     const len = buf.readUInt32BE(o);
     const type = buf.toString("ascii", o + 4, o + 8);
-    if (type === "IHDR") size = buf.readUInt32BE(o + 8);
+    if (type === "IHDR") {
+      size = buf.readUInt32BE(o + 8);
+      ihdr = buf.subarray(o + 8, o + 8 + len);
+    }
     if (type === "IDAT") idat.push(buf.subarray(o + 8, o + 8 + len));
     o += 12 + len;
   }
@@ -48,7 +55,7 @@ function decode(file: string): { size: number; px: Uint8Array } {
   for (let y = 0; y < size; y += 1) {
     px.set(raw.subarray(y * (size + 1) + 1, (y + 1) * (size + 1)), y * size);
   }
-  return { size, px };
+  return { size, px, ihdr, raw };
 }
 
 describe("R-32.1 flipbook atlas", () => {
@@ -96,7 +103,12 @@ describe("R-32.1 flipbook atlas", () => {
     }
     const out = join(mkdtempSync(join(tmpdir(), "flip-")), "again.png");
     execFileSync(process.execPath, ["tools/vfx/pack-flipbook.mjs", out]);
-    expect(readFileSync(out).equals(readFileSync(ATLAS))).toBe(true);
+    // Compare the header and the inflated scanlines, not the compressed stream: zlib builds on
+    // different platforms may emit different deflate bytes for the same input (R-32.1).
+    const again = decode(out);
+    const atlas = decode(ATLAS);
+    expect(again.ihdr.equals(atlas.ihdr)).toBe(true);
+    expect(again.raw.equals(atlas.raw)).toBe(true);
   });
 
   it("R-32.1: a flipbook layer fits the word the layout packs (frames and fps under their maxima)", () => {
