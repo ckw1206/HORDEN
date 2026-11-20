@@ -416,16 +416,39 @@ export type ReadPositions = () => Promise<{
   orbs?: readonly Point[];
 }>;
 
-/** Hold `KeyW` then `KeyD` for a moment each and measure where the camera makes them go. */
+/** How far a calibration key must carry the player before its direction is read, metres. */
+const CALIBRATION_MOVE_M = 0.5;
+
+/** How long a calibration key is held for {@link CALIBRATION_MOVE_M} before it gives up, ms. */
+const CALIBRATION_WAIT_MS = 30_000;
+
+/**
+ * Hold `KeyW` then `KeyD` and measure where the camera makes them go. Each key stays down until
+ * the drawn player has moved {@link CALIBRATION_MOVE_M}: a fixed hold can pass on a slow host
+ * before the run has stepped a single tick. After the release the player is read only once two
+ * readings agree, so the first key's last steps are not counted into the second key's move.
+ */
 export async function calibrateAxes(page: Page, read: ReadPositions): Promise<KeyAxes> {
   const displacement = async (key: MoveKey): Promise<Point> => {
     const before = (await read()).player!;
+    let at = before;
     await page.keyboard.down(key);
-    await page.waitForTimeout(400);
+    const deadline = Date.now() + CALIBRATION_WAIT_MS;
+    while (
+      Math.hypot(at.x - before.x, at.z - before.z) < CALIBRATION_MOVE_M &&
+      Date.now() < deadline
+    ) {
+      await page.waitForTimeout(STEER_MS);
+      at = (await read()).player ?? at;
+    }
     await page.keyboard.up(key);
-    await page.waitForTimeout(100);
-    const after = (await read()).player!;
-    return { x: after.x - before.x, z: after.z - before.z };
+    for (let settled = false; !settled && Date.now() < deadline;) {
+      await page.waitForTimeout(100);
+      const next = (await read()).player ?? at;
+      settled = next.x === at.x && next.z === at.z;
+      at = next;
+    }
+    return { x: at.x - before.x, z: at.z - before.z };
   };
   const w = await displacement("KeyW");
   const d = await displacement("KeyD");
@@ -662,6 +685,35 @@ export interface FleeOptions {
    * off. No callback is passed; the page owns the read.
    */
   readonly watchHp?: boolean;
+  /**
+   * Arm the page-side capture: on the first frame that frames at least this many demons
+   * ({@link framedDemons}) the loop keeps that frame's picture, read back with
+   * {@link frameCapture}. The count and the picture come from one drawn frame, so a host that
+   * is slow to answer the driver cannot count one moment and picture another.
+   */
+  readonly captureAtFramed?: number;
+}
+
+/** What the page-side capture ({@link FleeOptions.captureAtFramed}) holds. */
+export interface FrameCapture {
+  /** The most demons any frame of the drive has framed so far. */
+  readonly peakFramed: number;
+  /** Demons framed on the captured frame, or null while no frame has reached the count. */
+  readonly framed: number | null;
+  /** The captured frame as base64 PNG bytes; null until captured, or when not asked for. */
+  readonly png: string | null;
+}
+
+/**
+ * The drive's page-side capture, or null when the page carries none. The picture is megabytes
+ * of text, so a poll leaves it behind (`withPng` false) and the one read that saves it asks.
+ */
+export function frameCapture(page: Page, withPng: boolean): Promise<FrameCapture | null> {
+  return page.evaluate((wantPng) => {
+    const held = (window as unknown as { __hordenBotCapture?: FrameCapture }).__hordenBotCapture;
+    if (held === undefined) return null;
+    return { peakFramed: held.peakFramed, framed: held.framed, png: wantPng ? held.png : null };
+  }, withPng);
 }
 
 /**
@@ -680,6 +732,7 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
     threatRadiusM: options.threatRadiusM ?? THREAT_RADIUS_M,
     watchHp: options.watchHp === true,
     probe: options.probe,
+    ...(options.captureAtFramed === undefined ? {} : { captureAtFramed: options.captureAtFramed }),
   });
   let doneSince: number | null = null;
   let nullPolls = 0;
@@ -799,6 +852,8 @@ export interface SteerCfg {
   readonly watchHp: boolean;
   /** Float widths of the probe buffers to read, as in {@link FleeOptions.probe}. */
   readonly probe: { readonly enemies: number; readonly orbs?: number };
+  /** As {@link FleeOptions.captureAtFramed}; absent when the drive captures nothing. */
+  readonly captureAtFramed?: number;
 }
 
 /**
@@ -835,8 +890,12 @@ function installSteerLoop(cfg: SteerCfg): void {
   const host = window as unknown as {
     __hordenBot?: InPageState;
     __hordenBotStop?: () => void;
+    __hordenBotCapture?: { peakFramed: number; framed: number | null; png: string | null };
   };
   host.__hordenBotStop?.();
+  const capture = { peakFramed: 0, framed: null as number | null, png: null as string | null };
+  if (cfg.captureAtFramed === undefined) delete host.__hordenBotCapture;
+  else host.__hordenBotCapture = capture;
   const state: InPageState = {
     hpFrac: null,
     diedHp: null,
@@ -895,6 +954,17 @@ function installSteerLoop(cfg: SteerCfg): void {
     }
     nullSince = null;
     const player = pos.player;
+    if (cfg.captureAtFramed !== undefined && capture.png === null) {
+      // This callback runs after the game's own in the same animation frame, so the canvas
+      // still holds the frame the probe buffers describe: the count and the picture agree.
+      const framed = framedDemons(player, pos.enemies, cfg.axes);
+      capture.peakFramed = Math.max(capture.peakFramed, framed);
+      const canvas = document.querySelector("canvas");
+      if (framed >= cfg.captureAtFramed && canvas !== null) {
+        capture.framed = framed;
+        capture.png = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
+      }
+    }
     let direction =
       cfg.policy === "kite"
         ? kiteVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
@@ -1045,6 +1115,8 @@ export function buildSteerSource(): string {
     STUCK_MIN_M,
     STUCK_WINDOW_MS,
     STUCK_SLIDE_MS,
+    FRAMED_AHEAD_MIN_M,
+    FRAMED_AHEAD_MAX_M,
   };
   const consts = Object.entries(values)
     .map(([name, value]) => `const ${name} = ${String(value)};`)
@@ -1062,6 +1134,7 @@ export function buildSteerSource(): string {
     keysFor,
     burstButtons,
     probePositions,
+    framedDemons,
     installSteerLoop,
   ];
   let body = fns.map((fn) => `const ${fn.name} = ${fn.toString()};`).join("\n\n");

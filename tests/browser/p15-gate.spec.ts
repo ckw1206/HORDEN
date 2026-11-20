@@ -12,7 +12,7 @@ import { kindsDrawn, liveInstances, installProbe, readPositions, readProbe } fro
 import {
   calibrateAxes,
   fleeUntil,
-  framedDemons,
+  frameCapture,
   newAbilityIsFireable,
   someDemonMoved,
   type BotPolicy,
@@ -130,6 +130,7 @@ const play = (
   skipOverlays: "level" | "any" = "level",
   policy: BotPolicy = "flee",
   breakOff = false,
+  captureAtFramed?: number,
 ): Promise<void> =>
   fleeUntil(page, {
     axes,
@@ -143,7 +144,21 @@ const play = (
     answerLevelWith: "pick",
     threatRadiusM: 10,
     ...(breakOff ? { watchHp: true } : {}),
+    ...(captureAtFramed === undefined ? {} : { captureAtFramed }),
   });
+
+/**
+ * Save the drive's page-side capture ({@link frameCapture}) as a PNG and return the demons it
+ * framed. The picture is the game canvas on the very frame that count was read from.
+ */
+async function saveFrameCapture(page: Page, path: string): Promise<number> {
+  const held = await frameCapture(page, true);
+  if (held === null || held.framed === null || held.png === null) {
+    throw new Error(`the drive ended without a capture for ${path}`);
+  }
+  writeFileSync(path, Buffer.from(held.png, "base64"));
+  return held.framed;
+}
 
 /** One slot of the HUD's ability bar (`08` §6.2 H6), read from its `data-*` attributes. */
 interface BarSlot {
@@ -304,21 +319,30 @@ test.describe("[P15] look and the round loop, production build", () => {
     // 2. At least two mesh-kinds are drawn: the player's and a demon's. The capture waits for
     // a demon framed in front of the camera, so the picture shows a model.
     const axes = await calibrateAxes(page, read(page));
-    const demonsFramed = async (): Promise<number> => {
-      const { player, enemies } = await readPositions(page, ENEMY_FLOATS);
-      return player === null ? 0 : framedDemons(player, enemies, axes);
-    };
+    // The picture is taken in the page on the frame that frames a demon (`captureAtFramed`):
+    // a capture ordered from here arrives a round trip later, and on a slow host the demon has
+    // left the frame by then.
+    const models = { probe: null as Awaited<ReturnType<typeof readProbe>> | null };
     await play(
       page,
       axes,
-      async () => kindsDrawn(await readProbe(page)) >= 2 && (await demonsFramed()) >= 1,
+      async () => {
+        if ((await frameCapture(page, false))?.framed == null) return false;
+        models.probe = await readProbe(page);
+        return true;
+      },
       60,
       "a demon framed in front of the camera",
+      "level",
+      "flee",
+      false,
+      1,
     );
     const modelsShot = resolve(ARTIFACTS, "P15-models.png");
-    await page.screenshot({ path: modelsShot });
+    const framedAtModelsShot = await saveFrameCapture(page, modelsShot);
     await assertPng(modelsShot);
-    const modelsReading = await readProbe(page);
+    const modelsReading = models.probe;
+    if (modelsReading === null) throw new Error("the models drive ended without a reading");
     expect(
       kindsDrawn(modelsReading),
       "the player's kind and a demon's kind",
@@ -327,18 +351,24 @@ test.describe("[P15] look and the round loop, production build", () => {
       liveInstances(modelsReading, ENEMY_FLOATS),
       "a demon lane has a live instance when the models picture is taken",
     ).toBeGreaterThanOrEqual(1);
-    expect(
-      await demonsFramed(),
-      "a demon is still framed after the capture",
-    ).toBeGreaterThanOrEqual(1);
+    expect(framedAtModelsShot, "a demon is framed on the captured frame").toBeGreaterThanOrEqual(1);
 
-    // Movement: the player moved (the calibration above needs it to) and a demon moved.
-    const demonsBefore = (await readPositions(page, ENEMY_FLOATS)).enemies;
-    await page.waitForTimeout(600);
-    expect(
-      someDemonMoved(demonsBefore, (await readPositions(page, ENEMY_FLOATS)).enemies),
-      "a demon moved between two readings",
-    ).toBe(true);
+    // Movement: the player moved (the calibration above needs it to) and a demon moved. Each
+    // reading is compared with the one just before it, until a pair shows a demon that moved:
+    // one fixed pair can fall where no demon is alive, or where a slow host has stepped too
+    // few ticks between the two for any demon to cover the least distance that counts.
+    let demonsBefore = (await readPositions(page, ENEMY_FLOATS)).enemies;
+    await expect
+      .poll(
+        async () => {
+          const demonsNow = (await readPositions(page, ENEMY_FLOATS)).enemies;
+          const moved = someDemonMoved(demonsBefore, demonsNow);
+          demonsBefore = demonsNow;
+          return moved;
+        },
+        { timeout: 30_000, intervals: [300], message: "a demon moved between two readings" },
+      )
+      .toBe(true);
 
     // 3. The round clears (R-19.2): the round-end overlay opens with three cards.
     const overlay = page.getByTestId("level-up-overlay");
@@ -422,46 +452,41 @@ test.describe("[P15] look and the round loop, production build", () => {
     // bar runs low, so a long push survives the pack's contact damage. There is no give-up: the
     // wait fails on timeout.
     //
-    // The capture is taken inside the drive, while the bot still steers. A capture takes about
-    // a second of run time; a player left standing in the pack for that second is overrun (the
-    // front band empties as the pack closes inside FRAMED_AHEAD_MIN_M, and the run can end).
-    // The drive ends only when the band still holds CROWD_MIN demons after the capture, so the
-    // picture on disk is one with the crowd in it; a capture the pack moved out of is retaken.
+    // The capture is taken in the page, by the steer loop, on the first frame that frames
+    // CROWD_MIN demons (`captureAtFramed`): the count and the picture are one drawn frame. A
+    // capture ordered from here arrives a round trip later, and on a slow host the pack has
+    // closed inside FRAMED_AHEAD_MIN_M by then, or has overrun a player kept in it for a retake.
     const crowdShot = resolve(ARTIFACTS, "P15-crowd.png");
-    let peakFramed = 0;
-    const shot = { probe: null as Awaited<ReturnType<typeof readProbe>> | null, framed: 0 };
+    const shot = { probe: null as Awaited<ReturnType<typeof readProbe>> | null };
     try {
       await play(
         page,
         axes,
         async () => {
-          const framed = await demonsFramed();
-          peakFramed = Math.max(peakFramed, framed);
-          if (framed < CROWD_MIN) return false;
-          // Bounded: a wedged renderer must not eat the test budget.
-          await page.screenshot({ path: crowdShot, timeout: 30_000 });
+          if ((await frameCapture(page, false))?.framed == null) return false;
           shot.probe = await readProbe(page);
-          shot.framed = await demonsFramed();
-          return shot.framed >= CROWD_MIN;
+          return true;
         },
         CROWD_WAIT_S,
-        `${CROWD_MIN} demons framed in front of the camera, before and after the capture`,
+        `${CROWD_MIN} demons framed in front of the camera on one frame`,
         "any",
         "push",
         true,
+        CROWD_MIN,
       );
     } catch (error) {
       // The peak says whether the front band was filling slowly or never filled at
       // all, which is the difference between a pacing gap and a geometry gap.
+      const peakFramed = (await frameCapture(page, false).catch(() => null))?.peakFramed ?? 0;
       throw new Error(`${(error as Error).message} (peak framed: ${peakFramed})`);
     }
+    const framedAtCrowdShot = await saveFrameCapture(page, crowdShot);
     await assertPng(crowdShot);
     const crowd = shot.probe;
-    if (crowd === null) throw new Error("the crowd drive ended without a capture");
-    const framedAtCrowdShot = shot.framed;
+    if (crowd === null) throw new Error("the crowd drive ended without a reading");
     expect(
       framedAtCrowdShot,
-      "at least CROWD_MIN demons are framed right after the crowd capture (15 §11.5)",
+      "at least CROWD_MIN demons are framed on the captured crowd frame (15 §11.5)",
     ).toBeGreaterThanOrEqual(CROWD_MIN);
 
     expect(
