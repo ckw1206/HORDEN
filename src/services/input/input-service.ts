@@ -15,6 +15,7 @@ import type { SessionPhase } from "@/core/content-enums";
 import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import { clamp } from "@/core/math";
+import { MAX_SUB_STEPS, TICK_DURATION } from "@/services/clock";
 import {
   BUTTON_MASK,
   CAM_SENSITIVITY_DEFAULT,
@@ -24,7 +25,11 @@ import {
   LOOK_RAD_PER_PIXEL,
   MOVE_BIT,
 } from "./constants";
+import { createPadOutput, createPadProducer, defaultPadSettings } from "./pad/pad-producer";
 import type { CreateInputService, InputService, InputServiceDeps } from "./types";
+
+/** R-33.4: the longest frame delta a stick look may integrate (the R-14.2 sub-step ceiling). */
+const MAX_LOOK_DT_S = MAX_SUB_STEPS * TICK_DURATION;
 
 /** u32 range for `InputFrame.seq` (R-14.6): the counter wraps rather than leaving it. */
 const SEQ_MODULUS = 0x1_0000_0000;
@@ -39,7 +44,7 @@ function isLivePhase(phase: SessionPhase): boolean {
  * by `dispose` (`08` §10.3).
  */
 export const createInputService: CreateInputService = (deps: InputServiceDeps): InputService => {
-  const { target, onPauseRequest } = deps;
+  const { target, onPauseRequest, devices } = deps;
   const doc = target.ownerDocument;
 
   // The single frame handed out by `sampleFrame` (valid until the next call).
@@ -62,6 +67,10 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let sensitivity = CAM_SENSITIVITY_DEFAULT;
   let pitchSign = 1; // -1 while Invert Y is on (`08` §11.1)
   let seq = 0;
+  const padProducer = createPadProducer();
+  const padOut = createPadOutput();
+  const padSettings = defaultPadSettings();
+  let padEpoch = devices?.epoch ?? 0;
   let locked = doc.pointerLockElement === target;
   let disposed = false;
 
@@ -98,6 +107,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   function onBlur(): void {
     held = 0;
     pending = 0;
+    padProducer.reseed();
     // An edge a zero-tick frame would hand back is dropped too (`08` §10.7, R-18.2).
     unreadPressed = 0;
   }
@@ -151,8 +161,40 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   win?.addEventListener("blur", onBlur);
   doc.addEventListener("visibilitychange", onVisibilityChange);
 
+  // R-33.2: the active pad going away while the player is on the pad and a live phase runs
+  // is a pause; a replacement pad, or a keyboard-mouse player, is not.
+  const stopPads = devices?.subscribePads((event) => {
+    if (event.change !== "disconnected" || !event.wasActive || event.replaced) return;
+    if (live && devices.getMethod() === "gamepad") onPauseRequest();
+  });
+
   const service: InputService = {
-    sampleFrame(): Readonly<InputFrame> {
+    sampleFrame(frameDeltaS = 0): Readonly<InputFrame> {
+      // The pad (R-33.7): the same held, pending and yaw state the keyboard writes, merged here.
+      if (devices !== undefined) {
+        devices.poll(); // once per rendered frame: sampleFrame is called once per frame (R-14.6)
+        if (devices.epoch !== padEpoch) {
+          padEpoch = devices.epoch;
+          padProducer.reseed();
+        }
+        padProducer.step(devices.getActivePad(), padSettings, padOut);
+      }
+      if (padOut.startEdge && live) {
+        // R-33.2: Start pauses. With a lock held the pause arrives on the lock-to-unlock
+        // edge, as live `P` does; a pad-only player holds no lock and pauses directly.
+        if (locked) service.releasePointerLock();
+        else onPauseRequest();
+      }
+      if (live) {
+        const dt = frameDeltaS > MAX_LOOK_DT_S ? MAX_LOOK_DT_S : frameDeltaS > 0 ? frameDeltaS : 0;
+        yaw += padOut.yawRate * dt;
+        pitch = clamp(
+          pitch + padOut.pitchRate * dt * pitchSign,
+          CAM_PITCH_MIN_RAD,
+          CAM_PITCH_MAX_RAD,
+        );
+        pending |= padOut.edges & BUTTON_MASK;
+      }
       let x = 0;
       let y = 0;
       if (live) {
@@ -166,12 +208,24 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
           x *= Math.SQRT1_2;
           y *= Math.SQRT1_2;
         }
+        // R-33.7: the sum of the two devices never exceeds length 1. A keyboard-only frame
+        // is left exactly as it was.
+        if (padOut.moveX !== 0 || padOut.moveY !== 0) {
+          x += padOut.moveX;
+          y += padOut.moveY;
+          const lengthSq = x * x + y * y;
+          if (lengthSq > 1) {
+            const length = Math.sqrt(lengthSq);
+            x /= length;
+            y /= length;
+          }
+        }
       }
       frame.move.x = x;
       frame.move.y = y;
       frame.aimYaw = yaw;
       frame.aimPitch = pitch;
-      frame.buttons = live ? held & BUTTON_MASK : 0;
+      frame.buttons = live ? (held | padOut.held) & BUTTON_MASK : 0;
       frame.pressed = live ? pending : 0;
       // The edges belong to this frame now; noteTicksStepped decides whether a
       // tick read them (R-14.6, R-18.2).
@@ -238,6 +292,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       doc.removeEventListener("pointerlockchange", onPointerLockChange);
       win?.removeEventListener("blur", onBlur);
       doc.removeEventListener("visibilitychange", onVisibilityChange);
+      stopPads?.();
       if (doc.pointerLockElement === target) doc.exitPointerLock();
       held = 0;
       pending = 0;

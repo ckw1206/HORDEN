@@ -14,7 +14,7 @@ import type { RunMode } from "@/core/content-enums";
 import type { RunDifficulty } from "@/core/contracts";
 import { CharacterPortrait } from "./character-preview";
 import { CreatureDetails, RosterStrip } from "./creature-details";
-import { DEFAULT_LOCALE, pickLocalized, type Locale } from "../root/kit";
+import { DEFAULT_LOCALE, Hint, InputPrompt, pickLocalized, type Locale } from "../root/kit";
 import { DEFAULT_MAP_ID, MAP_DEFS } from "@/content/maps";
 import { DIFFICULTY_CHOICES, hubStrings, MODE_CHOICES } from "./hub-strings";
 import type { CreatureCardView } from "./hub-view";
@@ -141,8 +141,7 @@ export function CampView({
           strings={strings}
         />
         <p className="hz-help hz-roster-hint">
-          <kbd className="hz-key">←</kbd>
-          <kbd className="hz-key">→</kbd> {strings.rosterHint}
+          <Hint text={strings.rosterHint} />
         </p>
       </section>
       {card === undefined ? null : <CreatureDetails card={card} strings={strings} />}
@@ -208,7 +207,7 @@ export function CampView({
               data-testid="begin-run"
               onClick={onBegin}
             >
-              {strings.beginRun} <kbd className="hz-key">Enter</kbd>
+              {strings.beginRun} <InputPrompt action="confirm" />
             </button>
           )}
         </div>

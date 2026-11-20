@@ -89,9 +89,7 @@ describe("run-gold counter (R-23.14, 08 §16.4)", () => {
   it("R-23.17: the label follows the locale", () => {
     const html = plain(
       renderToString(
-        <HudEnvContext.Provider
-          value={{ locale: "zh-Hant-TW", strings: hudStrings("zh-Hant-TW"), ultimateKey: "" }}
-        >
+        <HudEnvContext.Provider value={{ locale: "zh-Hant-TW", strings: hudStrings("zh-Hant-TW") }}>
           <HudBars view={buildHudView(fields({ goldRunTotal: 5 }), HUD_STRINGS.xpMax)} />
         </HudEnvContext.Provider>,
       ),

@@ -10,7 +10,8 @@ import { defineCatalog, resolveStrings, type Locale, type Strings } from "../../
 export const TREE_CATALOG = defineCatalog(
   {
     heading: "Skill Tree",
-    graphHint: "Drag to pan · wheel or pinch to zoom · arrows move between nodes · Enter selects",
+    graphHint:
+      "Drag to pan · wheel or pinch to zoom · arrows move between nodes · {key:confirm} selects",
     rank: "Rank",
     prerequisites: "Needs one linked node",
     lane: "Direction",
@@ -51,7 +52,6 @@ export const TREE_CATALOG = defineCatalog(
     perRank: "Per rank",
     drawback: "Drawback",
     classKeys: "Switch class",
-    allocateKey: "Enter",
     allocated: "Allocated",
     price: "Price",
     kindStart: "Start",
@@ -107,7 +107,7 @@ export const TREE_CATALOG = defineCatalog(
   },
   {
     heading: "技能樹",
-    graphHint: "拖曳平移 · 滾輪或雙指縮放 · 方向鍵在節點間移動 · Enter 選取",
+    graphHint: "拖曳平移 · 滾輪或雙指縮放 · 方向鍵在節點間移動 · {key:confirm} 選取",
     rank: "階級",
     prerequisites: "需要一個相連節點",
     lane: "方向",
@@ -144,7 +144,6 @@ export const TREE_CATALOG = defineCatalog(
     perRank: "每一階",
     drawback: "代價",
     classKeys: "切換職業",
-    allocateKey: "Enter",
     allocated: "已配置",
     price: "價格",
     kindStart: "起點",

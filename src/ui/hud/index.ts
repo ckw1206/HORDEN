@@ -9,7 +9,7 @@ export { abilityName, buildAbilityBarView, buildUltimateView } from "./ability-v
 export type { AbilitySlotView, UltimateView } from "./ability-view";
 export { ConnectedHud, HudBars, hudViewFromFields } from "./hud";
 export type { HudSlots } from "./hud";
-export { HudEnvContext, useHudLocale, useHudStrings, useUltimateKey } from "./hud-context";
+export { HudEnvContext, useHudLocale, useHudStrings } from "./hud-context";
 export type { HudEnv } from "./hud-context";
 export {
   ConnectedEventBanner,

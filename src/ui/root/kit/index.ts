@@ -41,3 +41,8 @@ export { LocaleMenu, LocaleMenuView, moveLocaleFocus } from "./locale-menu";
 export type { LocaleMenuProps, LocaleMenuViewProps } from "./locale-menu";
 export { Flag } from "./flag";
 export type { FlagKind, FlagProps } from "./flag";
+export { glyphId, glyphName, GLYPH_SPRITE_URL, InputPrompt, KeyCap } from "./input-prompt";
+export type { InputPromptProps } from "./input-prompt";
+export { Hint, hintActionIds, hintPlain } from "./hint";
+export { PROMPT_CATALOG, promptStrings } from "./prompt-strings";
+export type { PromptStrings } from "./prompt-strings";

@@ -18,7 +18,7 @@ import {
 
 const RULES = readFileSync("docs/design/01-core-rules.md", "utf8");
 const START = RULES.indexOf("## 32. Skill effect upgrade");
-const SECTION = RULES.slice(START, RULES.indexOf("## Deferred (needs a decision)", START));
+const SECTION = RULES.slice(START, RULES.indexOf("\n## ", START + 1));
 const ROWS = new Map(
   [...SECTION.matchAll(/^\| `([A-Z_]+)` \| ([^|]+) \|/gm)].map(
     (m) => [m[1]!, m[2]!.trim()] as const,

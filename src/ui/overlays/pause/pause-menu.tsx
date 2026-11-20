@@ -12,6 +12,8 @@ import { EMPTY_RUN_TALLY, selectTally, useRunUiBridge, useRunUiSelector } from "
 import type { RunTallySnapshot } from "../../store";
 import { contentUpgradeCopy } from "../level-up/upgrade-copy";
 import type { SettingsPort } from "../../settings";
+import { memo } from "react";
+import { useInput } from "../../store/input-store";
 import type { SettingsStore } from "../../store/settings-store";
 import { SettingsOverlay } from "../settings/settings-overlay";
 import {
@@ -21,7 +23,7 @@ import {
   type PauseStep,
 } from "./pause-actions";
 import { PAUSE_CSS } from "./pause-css";
-import { Confirm, GameIcon, Tooltip, type Locale } from "../../root/kit";
+import { Confirm, GameIcon, InputPrompt, Tooltip, type Locale } from "../../root/kit";
 import { buildPauseView, type PauseView } from "./pause-view";
 
 /** The two F2 tabs of the right-hand window (UI v2 §5.6). */
@@ -91,6 +93,16 @@ function RunTab(props: { readonly view: PauseView }) {
 }
 
 /** The markup for one step. Pure; no hooks. Every enabled control calls `actions`. */
+/** The line that tells a pad player their controller went away (R-33.2); a memo so the view stays hook-free. */
+const PadLostNotice = memo(function PadLostNotice({ text }: { readonly text: string }) {
+  const lost = useInput((s) => s.padLost);
+  return lost ? (
+    <p className="hz-help" role="status" data-testid="pause-pad-lost">
+      {text}
+    </p>
+  ) : null;
+});
+
 export function PauseMenuView(props: {
   readonly view: PauseView;
   readonly step: PauseStep;
@@ -143,6 +155,7 @@ export function PauseMenuView(props: {
             ) : null}
           </dl>
 
+          {step === "menu" ? <PadLostNotice text={t.padLost} /> : null}
           {step === "menu" ? (
             <div className="hz-pause-buttons">
               <button
@@ -153,7 +166,7 @@ export function PauseMenuView(props: {
                 ref={register}
                 onClick={() => actions.resume()}
               >
-                {t.resume} <kbd className="hz-key">Esc</kbd>
+                {t.resume} <InputPrompt action="pause" />
               </button>
               {props.settings !== undefined ? (
                 <button

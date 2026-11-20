@@ -11,7 +11,7 @@
 
 import { createRoot } from "react-dom/client";
 import { createRunRenderer } from "@/render/scene";
-import { createInputService } from "@/services/input";
+import { createBrowserPadSource, createInputDevices, createInputService } from "@/services/input";
 import { SaveService } from "@/services/save";
 import { HEARTWOOD_EFFECTS } from "@/sim/heartwoods";
 import { HubShell } from "@/ui/shell";
@@ -19,6 +19,7 @@ import { createRunSurface, newRunSeed } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
 import { createAudioHost } from "./audio-host";
 import { mountNotices } from "./notices";
+import { mountPadPump } from "./pad-pump";
 
 /** `R-22.7` — the heartwood effects by id, for the Tree tab's node card. */
 const HEARTWOOD_INFO = Object.fromEntries(HEARTWOOD_EFFECTS.map((effect) => [effect.id, effect]));
@@ -81,8 +82,14 @@ export function paintAfterSettings(
 export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDeps()): AppHandle {
   const notices = mountNotices(root);
   const audio = createAudioHost(root.ownerDocument, import.meta.env.BASE_URL);
+  // One device owner for the page's life: the runs' input services and the pump share it (R-33.1).
+  const devices = createInputDevices({
+    padSource: createBrowserPadSource(root.ownerDocument.defaultView?.navigator ?? navigator),
+    doc: root.ownerDocument,
+  });
   const controller = createAppController({
     ...deps,
+    createInput: (inputDeps) => deps.createInput({ ...inputDeps, devices }),
     audio,
     createRunSurface: () => createRunSurface(root),
     onNotice: notices.notify,
@@ -91,6 +98,13 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
   });
 
   audio.bindSettings(controller.settingsStore);
+  const pump = mountPadPump({
+    devices,
+    settingsStore: controller.settingsStore,
+    runMounted: () => controller.activeRun() !== null,
+    requestFrame: deps.requestFrame,
+    cancelFrame: deps.cancelFrame,
+  });
 
   const container = root.ownerDocument.createElement("div");
   container.setAttribute("data-hub-host", "");
@@ -124,6 +138,8 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
       disposed = true;
       window.removeEventListener("pagehide", onPageHide);
       controller.dispose();
+      pump.dispose();
+      devices.dispose();
       audio.dispose();
       hub.unmount();
       container.remove();

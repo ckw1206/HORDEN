@@ -1,10 +1,32 @@
 /**
- * `ui/settings/controls-list` — the read-only Controls panel (`08` §11.1, §10.4). It lists
- * the fixed bindings as C4 keycaps and states the browser-owned `Esc` fact. It has no control.
+ * `ui/settings/controls-list` — the read-only Controls panel (`08` §11.1, §10.4). Two columns,
+ * keyboard and mouse beside controller, both always shown whatever method is active: a player
+ * can read the controller's layout before touching a pad. It states the browser-owned `Esc`
+ * fact and has no control.
  */
 
-import { DEFAULT_LOCALE, type Locale } from "../root/kit";
+import { memo } from "react";
+import { DEFAULT_LOCALE, fill, InputPrompt, KeyCap, type Locale } from "../root/kit";
+import { useInput } from "../store/input-store";
 import { controlBindings, controlsStrings } from "./controls-data";
+
+/** The controller status line: the active pad's name, the unsupported-layout line, or how to connect one. */
+const PadLine = memo(function PadLine({ locale }: { readonly locale: Locale }) {
+  const strings = controlsStrings(locale);
+  const padName = useInput((s) => s.padName);
+  const unsupported = useInput((s) => s.padUnsupported);
+  const line =
+    padName !== null
+      ? fill(strings.padNamed, { name: padName })
+      : unsupported
+        ? strings.padUnsupported
+        : strings.padHint;
+  return (
+    <p className="hz-help" data-testid="controls-pad-hint">
+      {line}
+    </p>
+  );
+});
 
 export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Locale }) {
   const strings = controlsStrings(locale);
@@ -18,12 +40,25 @@ export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Lo
         {strings.heading}
       </h3>
       <p className="hz-help">{strings.note}</p>
+      <PadLine locale={locale} />
       <dl className="hz-controls-list">
+        <div className="hz-control-row hz-control-head" aria-hidden="true">
+          <dt />
+          <dd>{strings.colKeyboard}</dd>
+          <dd>{strings.colController}</dd>
+        </div>
         {controlBindings(locale).map((binding) => (
           <div className="hz-control-row" key={binding.id} data-testid={`control-${binding.id}`}>
             <dt>{binding.action}</dt>
             <dd>
-              <kbd className="hz-key">{binding.keys}</kbd>
+              <KeyCap>{binding.keys}</KeyCap>
+            </dd>
+            <dd data-testid={`control-${binding.id}-pad`}>
+              {"actions" in binding.pad
+                ? binding.pad.actions.map((action) => (
+                    <InputPrompt key={action} action={action} method="gamepad" />
+                  ))
+                : binding.pad.text}
             </dd>
           </div>
         ))}

@@ -33,7 +33,7 @@ import {
 import { RUN_UI_CSS } from "../root";
 import { setMissingKeyFlag, WINDOW_CSS, type Locale } from "../root/kit";
 import { BootGate, START_CSS, StartScreen } from "../start";
-import { isHubTab, type HubState, type HubStore } from "../store";
+import { isHubTab, useInput, type HubState, type HubStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import { TopBar } from "./top-bar";
 
@@ -255,6 +255,7 @@ export function HubShell(props: HubShellProps) {
   const characters = props.characters ?? CHARACTER_DEFS;
   const locale = useStore(props.settingsStore, (s) => s.settings.locale);
   const regions = regionNames(locale, state.selectedMapId);
+  const inputMethod = useInput((s) => s.method);
 
   useEffect(() => {
     if (root.current !== null) focusScreen(root.current);
@@ -277,6 +278,7 @@ export function HubShell(props: HubShellProps) {
       className="hz-root hz-shell"
       data-testid="hub-shell"
       data-screen={state.screen}
+      data-input-method={inputMethod}
       tabIndex={-1}
       style={{ outline: "none" }}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {

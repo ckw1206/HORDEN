@@ -373,7 +373,7 @@ describe("Start in a locale — the worked example", () => {
         locale="zh-Hant-TW"
       />,
     );
-    expect(textOf(byTestId(zh, "boot-retry"))).toBe("重試 Enter");
+    expect(textOf(byTestId(zh, "boot-retry"))).toBe("重試 ");
   });
 });
 

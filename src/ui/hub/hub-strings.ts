@@ -26,7 +26,7 @@ export const HUB_CATALOG = defineCatalog(
     tab_settings: "Settings",
 
     roster: "Creatures",
-    rosterHint: "to switch",
+    rosterHint: "{key:rosterPrev}{key:rosterNext} to switch",
     portrait: "Creature portrait",
     unlocked: "Unlocked",
     locked: "Locked",
@@ -83,7 +83,7 @@ export const HUB_CATALOG = defineCatalog(
     tab_settings: "設定",
 
     roster: "生物",
-    rosterHint: "切換",
+    rosterHint: "{key:rosterPrev}{key:rosterNext} 切換",
     portrait: "生物肖像",
     unlocked: "已解鎖",
     locked: "未解鎖",

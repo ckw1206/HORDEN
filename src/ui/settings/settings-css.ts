@@ -30,9 +30,10 @@ export const SETTINGS_CSS = `
 .hz-v2 .hz-setting-heading{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}
 .hz-v2 .hz-help{margin:0;font:400 12px/1.35 var(--hz-font-body);color:var(--hz-ink-soft)}
 .hz-v2 .hz-controls{display:flex;flex-direction:column;gap:var(--hz-space-2)}
-.hz-v2 .hz-controls-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(16em,1fr));gap:var(--hz-space-1) var(--hz-space-3);margin:0}
-.hz-v2 .hz-control-row{display:flex;justify-content:space-between;align-items:center;gap:var(--hz-space-2);font:500 var(--hz-fs-14)/1.3 var(--hz-font-body)}
-.hz-v2 .hz-control-row dd{margin:0}
+.hz-v2 .hz-controls-list{display:flex;flex-direction:column;gap:var(--hz-space-1);margin:0}
+.hz-v2 .hz-control-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:var(--hz-space-2);font:500 var(--hz-fs-14)/1.3 var(--hz-font-body)}
+.hz-v2 .hz-control-row dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.hz-v2 .hz-control-head{color:var(--hz-ink-soft)}
 .hz-v2 .hz-settings .hz-toggle{display:inline-flex;align-items:center;gap:var(--hz-space-2);min-width:0;padding:0 4px;background:transparent;border:0;font-size:var(--hz-fs-11)}
 .hz-v2 .hz-settings .hz-toggle::before{content:"";flex:none;box-sizing:content-box;width:44px;height:24px;border:3px solid var(--hz-ink);background:linear-gradient(var(--hz-cream),var(--hz-cream)) 4px 4px/16px 16px no-repeat,linear-gradient(var(--hz-ink),var(--hz-ink)) 2px 2px/20px 20px no-repeat var(--hz-sand)}
 .hz-v2 .hz-settings .hz-toggle[aria-pressed="true"]::before{background:linear-gradient(var(--hz-ink),var(--hz-ink)) 22px 2px/20px 20px no-repeat var(--hz-go)}

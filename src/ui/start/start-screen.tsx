@@ -12,7 +12,14 @@
 
 import type { ReactNode } from "react";
 import { CONTENT_VERSION } from "@/content/registry";
-import { DEFAULT_LOCALE, Glyph, LaterShelf, LocaleMenu, type Locale } from "../root/kit";
+import {
+  DEFAULT_LOCALE,
+  Glyph,
+  InputPrompt,
+  LaterShelf,
+  LocaleMenu,
+  type Locale,
+} from "../root/kit";
 import { startStrings } from "./start-strings";
 
 export interface StartScreenProps {
@@ -75,7 +82,7 @@ export function StartScreen({
               >
                 <Glyph name="play" size={20} />
                 <span className="hz-start-play-label">{strings.play}</span>
-                <kbd className="hz-key">Enter</kbd>
+                <InputPrompt action="confirm" />
               </button>
               <p className="hz-start-helper" data-testid="start-helper">
                 {strings.helper}

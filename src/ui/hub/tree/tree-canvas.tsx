@@ -28,7 +28,7 @@ import {
   type Camera,
   type Size,
 } from "./tree-camera";
-import { GameIcon } from "../../root/kit";
+import { GameIcon, Hint, hintPlain } from "../../root/kit";
 import { ABILITY_ICON_PREFIX, iconBitmap, iconPath } from "./tree-icons";
 import type { LayoutLabel, Pt, Rect } from "./tree-layout";
 import { NAME_FONT, nodeBoxes } from "./tree-layout";
@@ -501,9 +501,14 @@ export function TreeCanvas({
       </div>
       <div className="tc-bar" data-testid="tree-bar">
         <p className="tc-hint" data-testid="tree-hint">
-          {labels.hint}
+          <Hint text={labels.hint} />
         </p>
-        <div className="tc-zoom" role="group" aria-label={labels.hint} data-testid="tree-zoom">
+        <div
+          className="tc-zoom"
+          role="group"
+          aria-label={hintPlain(labels.hint)}
+          data-testid="tree-zoom"
+        >
           <button
             type="button"
             className="hz-btn"

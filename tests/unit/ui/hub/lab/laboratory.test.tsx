@@ -92,7 +92,9 @@ function render(
     if (found === undefined) throw new Error(`no element ${id}`);
     return found;
   };
-  const has = (id: string): boolean => els.some((el) => el.props["data-testid"] === id);
+  // An `InputPrompt` carries its test id as `testId`; the Buy button's prompt is the Enter keycap.
+  const has = (id: string): boolean =>
+    els.some((el) => el.props["data-testid"] === id || el.props["testId"] === id);
   return { byId, has, text: (id: string) => textOf(byId(id)) };
 }
 
@@ -182,7 +184,8 @@ describe("purchase states (05 §9.4 order)", () => {
     const ui = render(buildLabView(profile(50)), { onBuy });
     const buy = ui.byId("lab-buy-vitality");
     expect(buy.props["disabled"]).toBe(false);
-    expect(ui.text("lab-buy-vitality")).toBe("PurchaseEnter");
+    expect(ui.text("lab-buy-vitality")).toBe("Purchase");
+    expect(ui.has("lab-enter-vitality")).toBe(true);
     (buy.props["onClick"] as () => void)();
     expect(onBuy).toHaveBeenCalledWith("vitality");
   });

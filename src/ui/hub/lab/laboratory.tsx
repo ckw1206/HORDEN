@@ -14,6 +14,7 @@ import {
   DEFAULT_LOCALE,
   GameIcon,
   Glyph,
+  InputPrompt,
   Notice,
   scheduleDismiss,
   ToastView,
@@ -139,9 +140,7 @@ export function UpgradeLaboratoryView({
                 >
                   {row.buyLabel}
                   {row.primary ? (
-                    <kbd className="hz-key" data-testid={`lab-enter-${row.id}`}>
-                      {strings.enterKey}
-                    </kbd>
+                    <InputPrompt action="confirm" testId={`lab-enter-${row.id}`} />
                   ) : null}
                 </button>
               </li>

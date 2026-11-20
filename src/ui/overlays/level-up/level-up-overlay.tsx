@@ -22,7 +22,7 @@ import {
   useRunUiBridge,
   useRunUiSelector,
 } from "../../store";
-import { GameIcon, type Locale } from "../../root/kit";
+import { GameIcon, InputPrompt, type Locale } from "../../root/kit";
 import { LEVEL_UP_CSS } from "./level-up-css";
 import { createLevelUpActions, type LevelUpActions } from "./level-up-actions";
 import { clampIndex, handleLevelUpKey, type LevelUpKeyContext } from "./level-up-keys";
@@ -103,7 +103,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
             onClick={() => actions.select(card.upgradeDefId)}
           >
             <span className="hz-card-head">
-              {card.hotkey !== null ? <kbd className="hz-key">{card.hotkey}</kbd> : null}
+              {card.hotkey !== null ? <InputPrompt action="cardPick" index={index} /> : null}
               <span
                 className="hz-tag"
                 data-rarity={card.rarity}
@@ -161,7 +161,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           onClick={() => actions.reroll()}
         >
           {view.rerollLabel}
-          {view.rerolls > 0 ? <kbd className="hz-key">R</kbd> : null}
+          {view.rerolls > 0 ? <InputPrompt action="reroll" /> : null}
         </button>
         <button
           type="button"
@@ -175,7 +175,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           }}
         >
           {view.banishLabel}
-          {view.banishes > 0 ? <kbd className="hz-key">B</kbd> : null}
+          {view.banishes > 0 ? <InputPrompt action="banish" /> : null}
         </button>
         <button
           type="button"
@@ -186,7 +186,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           onClick={() => actions.skip()}
         >
           {view.skipLabel}
-          <kbd className="hz-key">Esc</kbd>
+          <InputPrompt action="skip" />
         </button>
       </div>
     </div>

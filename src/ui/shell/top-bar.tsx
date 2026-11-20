@@ -7,7 +7,14 @@
  */
 
 import { hubStrings, tabLabel } from "../hub";
-import { DEFAULT_LOCALE, formatNumber, Glyph, LocaleMenu, type Locale } from "../root/kit";
+import {
+  DEFAULT_LOCALE,
+  formatNumber,
+  Glyph,
+  InputPrompt,
+  LocaleMenu,
+  type Locale,
+} from "../root/kit";
 import { HUB_TABS, type HubTab } from "../store";
 
 export interface TopBarProps {
@@ -45,9 +52,7 @@ export function TopBar({
   return (
     <header className="hz-topbar" data-testid="hub-top-bar">
       <span className="hz-topbar-mark">{strings.title}</span>
-      <kbd className="hz-key" data-testid="tab-key-prev" aria-hidden="true">
-        Q
-      </kbd>
+      <InputPrompt action="tabPrev" testId="tab-key-prev" hidden />
       <nav className="hz-tabs" aria-label={strings.tabs} ref={keepActiveInView}>
         {HUB_TABS.map((tab) => (
           <button
@@ -62,9 +67,7 @@ export function TopBar({
           </button>
         ))}
       </nav>
-      <kbd className="hz-key" data-testid="tab-key-next" aria-hidden="true">
-        E
-      </kbd>
+      <InputPrompt action="tabNext" testId="tab-key-next" hidden />
       <span className="hz-topbar-spacer" />
       <p className="hz-chip hz-essence" data-testid="hub-essence">
         <span className="hz-chip-tile" data-kind="essence">

@@ -20,7 +20,7 @@ import {
 } from "../../store";
 import { contentUpgradeCopy } from "../level-up/upgrade-copy";
 import { fill } from "../overlay-strings";
-import { formatNumber, GameIcon, Notice, type Locale } from "../../root/kit";
+import { formatNumber, GameIcon, InputPrompt, Notice, type Locale } from "../../root/kit";
 import {
   createResultsActions,
   handleResultsKey,
@@ -384,7 +384,7 @@ export function ResultsScreenView(props: {
                 t.keepRequested
               ) : (
                 <>
-                  {t.keepProgress} <kbd className="hz-key">K</kbd>
+                  {t.keepProgress} <InputPrompt action="keep" />
                 </>
               )}
             </button>
@@ -397,7 +397,7 @@ export function ResultsScreenView(props: {
             ref={canKeep ? undefined : register}
             onClick={() => actions.restart()}
           >
-            {t.restart} <kbd className="hz-key">R</kbd>
+            {t.restart} <InputPrompt action="retry" />
           </button>
           <button
             type="button"
@@ -406,7 +406,7 @@ export function ResultsScreenView(props: {
             data-testid="results-main-menu"
             onClick={() => actions.mainMenu()}
           >
-            {t.camp} <kbd className="hz-key">Esc</kbd>
+            {t.camp} <InputPrompt action="camp" />
           </button>
         </div>
       </div>

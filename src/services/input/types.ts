@@ -16,6 +16,7 @@
 
 import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
+import type { InputDevices } from "./input-devices";
 
 /** What the composition root hands the service at creation. */
 export interface InputServiceDeps {
@@ -31,6 +32,11 @@ export interface InputServiceDeps {
    * turns it into `RunUiBridge.pause()`. The service never mutates the session itself.
    */
   readonly onPauseRequest: () => void;
+  /**
+   * The app-lifetime device owner (R-33.1). Absent, the service reads the keyboard and
+   * pointer only. `sampleFrame` polls it, once per rendered frame.
+   */
+  readonly devices?: InputDevices;
 }
 
 /** The input service (`08` §10.1, §10.3; R-14.6, R-18.2). */
@@ -44,11 +50,15 @@ export interface InputService {
    * fresh `seq`. Consuming each edge in exactly one tick is the sim's rule (R-18.2),
    * not the caller's.
    *
+   * `frameDeltaS` is the rendered frame's delta in seconds. It scales the right stick's look
+   * rate into `aimYaw` and `aimPitch` (R-33.4), after a clamp to the R-14.2 ceiling; the
+   * mouse and the sim never read it. Absent, it is 0 and no stick look integrates.
+   *
    * The returned object is owned by the service and valid until the next call: the
    * caller must not retain or mutate it. This keeps the frame allocation-free on the
    * render-loop hot path (`AGENTS.md` §4).
    */
-  sampleFrame(): Readonly<InputFrame>;
+  sampleFrame(frameDeltaS?: number): Readonly<InputFrame>;
   /**
    * Report how many ticks the sim ran for the frame returned by the latest
    * {@link sampleFrame} call — the count `SimLoop.frame` returned

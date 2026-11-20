@@ -62,6 +62,10 @@ export const WINDOW_CSS = `${FONT_FACE_CSS}
 .hz-v2 .hz-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 8px;color:var(--hz-ink);background:var(--hz-cream);border:3px solid var(--hz-ink);border-radius:0;box-shadow:var(--hz-lip-soft);cursor:pointer;font-size:var(--hz-fs-13);${LABEL}}
 .hz-v2 .hz-icon-btn:active{box-shadow:none;transform:translateY(2px)}
 .hz-v2 .hz-key{display:inline-block;min-width:22px;padding:2px 6px;text-align:center;font-size:var(--hz-fs-11);font-family:var(--hz-font-label);letter-spacing:.08em;text-transform:uppercase;color:var(--hz-cream);background:var(--hz-ink);border-bottom:2px solid var(--hz-bark)}
+.hz-glyph{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:calc(var(--hz-fs-11) * 2.9);height:calc(var(--hz-fs-11) * 2.1);padding:2px 0;vertical-align:middle;color:var(--hz-cream);background:var(--hz-ink);border-bottom:2px solid var(--hz-bark)}
+.hz-glyph svg{width:auto;height:100%;aspect-ratio:1}
+.hz-glyph>.hz-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[data-high-contrast="true"] .hz-glyph{color:white;background:black;border-bottom-color:white}
 .hz-v2 .hz-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;font-size:var(--hz-fs-11);line-height:1.3;color:var(--hz-ink);background:var(--hz-cream);border:2px solid var(--hz-ink);${LABEL}}
 .hz-v2 .hz-tag[data-rarity="Rare"]{border:3px double var(--hz-ink)}
 .hz-v2 .hz-tag[data-rarity="Epic"]{background:var(--hz-sand);box-shadow:inset 0 0 0 2px var(--hz-cream)}

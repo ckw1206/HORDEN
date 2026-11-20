@@ -259,7 +259,7 @@ export function createRunDriver(
 
     const sim = run.sim;
     run.input.setSessionPhase(sim.world.run.phase);
-    const input = run.input.sampleFrame();
+    const input = run.input.sampleFrame(drawDt);
     // The stepped-tick count goes straight back to the service: a frame that
     // stepped no tick read no `pressed` edge, and its edges must reappear in the
     // next sample so the press still reaches exactly one tick (R-14.6, R-18.2).

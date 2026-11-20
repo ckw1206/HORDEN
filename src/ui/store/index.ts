@@ -63,3 +63,5 @@ export { BACK_TARGET, createHubStore, HUB_TABS, isHubTab } from "./hub-store";
 export type { HubSeed, HubState, HubStore, HubTab, Loadout, ShellScreen } from "./hub-store";
 export { createSettingsStore } from "./settings-store";
 export type { SettingsState, SettingsStore } from "./settings-store";
+export { activeFamily, inputStore, patchInput, resetInputStore, useInput } from "./input-store";
+export type { GlyphStyle, InputStoreState } from "./input-store";

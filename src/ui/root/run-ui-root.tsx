@@ -9,7 +9,6 @@ import { createRoot } from "react-dom/client";
 import type { SettingsModel } from "@/core/contracts";
 import { ConnectedHud, hudStrings, HudEnvContext, type HudEnv } from "../hud";
 import {
-  CONTROL_BINDINGS,
   ConnectedLevelUp,
   ConnectedPause,
   ConnectedResults,
@@ -17,7 +16,7 @@ import {
   type UpgradeCopyResolver,
 } from "../overlays";
 import type { SettingsPort } from "../settings";
-import { RunUiProvider, type RunUiStore } from "../store";
+import { RunUiProvider, useInput, type RunUiStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
 import { DEFAULT_LOCALE, WINDOW_CSS, type Locale } from "./kit";
@@ -31,22 +30,13 @@ function useRunSettings(store: SettingsStore | undefined): SettingsModel | null 
   return useSyncExternalStore(store === undefined ? noSubscription : store.subscribe, read, read);
 }
 
-/** The ultimate's key from the `08` §10.2 binding table (`R-5.15`), for the dock's keycap. */
-function ultimateKeyLabel(): string {
-  for (let i = 0; i < CONTROL_BINDINGS.length; i += 1) {
-    const binding = CONTROL_BINDINGS[i]!;
-    if (binding.id === "ultimate") return binding.keys;
-  }
-  return "";
-}
-
 const hudEnvs = new Map<Locale, HudEnv>();
 
 /** The HUD's environment for a locale, built once per locale so the context value is stable. */
 function hudEnv(locale: Locale): HudEnv {
   let env = hudEnvs.get(locale);
   if (env === undefined) {
-    env = { locale, strings: hudStrings(locale), ultimateKey: ultimateKeyLabel() };
+    env = { locale, strings: hudStrings(locale) };
     hudEnvs.set(locale, env);
   }
   return env;
@@ -70,6 +60,7 @@ export function RunUiRoot(props: {
   const settings = useRunSettings(props.settings?.store);
   const uiScale = settings?.uiScale ?? 1;
   const locale = settings?.locale ?? DEFAULT_LOCALE;
+  const inputMethod = useInput((s) => s.method);
   return (
     <RunUiProvider store={props.store} bridge={props.bridge}>
       <style>{WINDOW_CSS + RUN_UI_CSS}</style>
@@ -78,6 +69,7 @@ export function RunUiRoot(props: {
         data-testid="run-ui"
         data-reduce-motion={props.reduceMotion === true ? "true" : "false"}
         data-ui-wrap={uiScale >= DOCK_WRAP_SCALE ? "true" : "false"}
+        data-input-method={inputMethod}
         data-high-contrast={settings?.highContrastHud === true ? "true" : "false"}
         style={{ "--hz-ui-scale": uiScale } as CSSProperties}
       >

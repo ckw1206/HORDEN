@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_LOCALE, type Locale } from "../root/kit";
+import { DEFAULT_LOCALE, InputPrompt, type Locale } from "../root/kit";
 import { bootStrings } from "./start-strings";
 
 export type BootStatus = "loading" | "failed";
@@ -53,7 +53,7 @@ export function BootScreenView({
               data-testid="boot-retry"
               onClick={onRetry}
             >
-              {strings.retry} <kbd className="hz-key">Enter</kbd>
+              {strings.retry} <InputPrompt action="confirm" />
             </button>
             <button
               type="button"
@@ -62,7 +62,7 @@ export function BootScreenView({
               data-testid="boot-back"
               onClick={onBack}
             >
-              {strings.back} <kbd className="hz-key">Esc</kbd>
+              {strings.back} <InputPrompt action="back" />
             </button>
           </div>
         </section>
@@ -81,7 +81,7 @@ export function BootScreenView({
               data-testid="boot-back"
               onClick={onBack}
             >
-              {strings.back} <kbd className="hz-key">Esc</kbd>
+              {strings.back} <InputPrompt action="back" />
             </button>
           </div>
         </>

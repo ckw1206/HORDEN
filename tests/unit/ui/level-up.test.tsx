@@ -143,7 +143,8 @@ describe("controls at count 0 versus above 0 (R-9.10, 08 §7.3; AGENTS.md §5)",
       expect(skip).not.toBe("");
       expect(skip).not.toMatch(/disabled/);
       expect(skip).toContain('aria-keyshortcuts="Escape"');
-      expect(skip).toContain('<kbd class="hz-key">Esc</kbd>');
+      expect(skip).toContain('data-prompt="keyboard-mouse"');
+      expect(skip).toContain(">Esc</kbd>");
     }
   });
 

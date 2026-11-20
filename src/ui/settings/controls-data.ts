@@ -1,25 +1,38 @@
 /**
  * `ui/settings/controls-data` — the read-only Controls list (`08` §11.1, §10.2), the last
- * part of the Controls section. The key map is fixed at these defaults and is not rebindable
- * (`08` §10.4). `INTERACT` is not listed: no MVP action consumes it (`08` §10.2, §2.4), and
+ * part of the Controls section. The key map and the controller layout are fixed at these
+ * defaults and are not rebindable in this phase (`08` §10.4). `INTERACT` is not listed: no MVP action consumes it (`08` §10.2, §2.4), and
  * lock-on deferred (`01` Deferred item 16) is not listed either. The
  * start-screen rows of §10.2 belong to the start screen and are not repeated here. The
  * zh-Hant-TW strings are drafts awaiting the owner's ratification.
  */
 
+import type { ActionId } from "@/services/input";
 import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
 
-/** One binding: the action and the keys that run it. */
+/** The controller column of a row: prompts drawn from the bindings table, or plain words. */
+export type PadColumn = { readonly actions: readonly ActionId[] } | { readonly text: string };
+
+/** One binding: the action, the keys that run it and what the controller does for it. */
 export interface ControlBinding {
   readonly id: string;
   readonly action: string;
   readonly keys: string;
+  readonly pad: PadColumn;
 }
 
 export const CONTROLS_CATALOG = defineCatalog(
   {
     heading: "Controls",
-    note: "Read-only: keys cannot be rebound in this version.",
+    note: "Read-only: keys and buttons cannot be rebound in this version.",
+    colKeyboard: "Keyboard and mouse",
+    colController: "Controller",
+    padMove: "Left stick",
+    padLook: "Right stick",
+    padCardFocus: "D-pad or left stick",
+    padHint: "Press any button on a controller to connect it.",
+    padNamed: "Controller: {name}",
+    padUnsupported: "This controller's layout is not supported.",
     /** `08` §10.4, §10.5.1: stated as a fact, not shown as a binding. */
     escFact:
       "Esc also releases the mouse. That release belongs to the browser and cannot be changed or intercepted.",
@@ -43,7 +56,15 @@ export const CONTROLS_CATALOG = defineCatalog(
   },
   {
     heading: "操作",
-    note: "唯讀：此版本無法重新設定按鍵。",
+    note: "唯讀：此版本無法重新設定按鍵或按鈕。",
+    colKeyboard: "鍵盤與滑鼠",
+    colController: "控制器",
+    padMove: "左搖桿",
+    padLook: "右搖桿",
+    padCardFocus: "方向鍵或左搖桿",
+    padHint: "按下控制器上的任一按鈕即可連線。",
+    padNamed: "控制器：{name}",
+    padUnsupported: "不支援此控制器的按鍵配置。",
     escFact: "Esc 也會釋放滑鼠。此釋放由瀏覽器處理，無法變更或攔截。",
     move: "移動",
     look: "鏡頭視角",
@@ -76,18 +97,24 @@ const BINDINGS: readonly (readonly [
   string,
   keyof ControlsStrings,
   keyof ControlsStrings | { readonly literal: string },
+  { readonly actions: readonly ActionId[] } | { readonly textKey: keyof ControlsStrings },
 ])[] = [
-  ["move", "move", { literal: "W A S D" }],
-  ["look", "look", "keysMouseMove"],
-  ["jump", "jump", "keysSpace"],
-  ["dash", "dash", "keysLeftShift"],
-  ["ultimate", "ultimate", { literal: "R" }],
-  ["pause", "pause", "keysPause"],
-  ["confirm", "confirm", "keysConfirm"],
-  ["back", "back", { literal: "Esc" }],
-  ["card", "card", { literal: "1 2 3" }],
-  ["card-focus", "cardFocus", "keysCardFocus"],
-  ["level-up-actions", "levelUpActions", { literal: "R / B / Esc" }],
+  ["move", "move", { literal: "W A S D" }, { textKey: "padMove" }],
+  ["look", "look", "keysMouseMove", { textKey: "padLook" }],
+  ["jump", "jump", "keysSpace", { actions: ["jump"] }],
+  ["dash", "dash", "keysLeftShift", { actions: ["dash"] }],
+  ["ultimate", "ultimate", { literal: "R" }, { actions: ["ultimate"] }],
+  ["pause", "pause", "keysPause", { actions: ["pause"] }],
+  ["confirm", "confirm", "keysConfirm", { actions: ["confirm"] }],
+  ["back", "back", { literal: "Esc" }, { actions: ["back"] }],
+  ["card", "card", { literal: "1 2 3" }, { actions: ["cardPick"] }],
+  ["card-focus", "cardFocus", "keysCardFocus", { textKey: "padCardFocus" }],
+  [
+    "level-up-actions",
+    "levelUpActions",
+    { literal: "R / B / Esc" },
+    { actions: ["reroll", "banish", "skip"] },
+  ],
 ];
 
 /** The Controls copy in `locale`; a missing key falls back to English. */
@@ -98,10 +125,11 @@ export function controlsStrings(locale: Locale): ControlsStrings {
 /** The bindings with their action and their worded keys in `locale`. */
 export function controlBindings(locale: Locale): readonly ControlBinding[] {
   const strings = controlsStrings(locale);
-  return BINDINGS.map(([id, key, keys]) => ({
+  return BINDINGS.map(([id, key, keys, pad]) => ({
     id,
     action: strings[key],
     keys: typeof keys === "string" ? strings[keys] : keys.literal,
+    pad: "actions" in pad ? pad : { text: strings[pad.textKey] },
   }));
 }
 

@@ -14,6 +14,7 @@ import {
   Confirm,
   DEFAULT_LOCALE,
   Glyph,
+  InputPrompt,
   Notice,
   scheduleDismiss,
   ToastView,
@@ -300,7 +301,7 @@ export function SkillTreeView(props: SkillTreeViewProps) {
                   >
                     {card.allocateLabel}
                   </button>
-                  {card.canAllocate ? <kbd className="hz-key">{strings.allocateKey}</kbd> : null}
+                  {card.canAllocate ? <InputPrompt action="allocate" /> : null}
                 </div>
                 {card.showRefund ? (
                   <div className="hz-tree-refund-row">

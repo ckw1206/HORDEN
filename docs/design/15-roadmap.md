@@ -729,3 +729,16 @@ entries among D-460–D-476.
 
 **Non-goals.** A fourth class or creature; trading, a shop, crafting beyond upgrade and salvage;
 item sets or uniques; gem sockets; gear on enemies; any server or account work. (Audio left this list under `DECISIONS.md` D-540.)
+
+## 14. Gamepad support (owner-requested)
+
+**Status:** P1 built, complete-sim / unverified-render (charter §6.5): the headless gate and the stubbed-pad browser spec pass, and the owner's hardware matrix (`research/gamepad-design.md` §8.5) is not yet recorded. P2 to P4 are not started. The design is `research/gamepad-design.md`; the decisions are `DECISIONS.md` D-555; the rules are `01` §33 (provisional).
+
+| Phase | What it delivers | Gate |
+|---|---|---|
+| **P1** | Play with a pad; automatic detection of the input method; `InputPrompt` at every key site; stick look through `sampleFrame(frameDeltaS)` (`R-33.1`–`R-33.7`, `R-33.9`, `R-33.11`, `R-33.15`) | typecheck, lint, the headless suite, `pnpm run test:determinism` with the pad tape and the equivalence test, rule coverage; the aim measurement of `R-33.15` run and recorded; a browser spec in which a stub pad plays a run and the HUD switches between keys and glyphs, with screenshots at desktop and phone width; **the owner runs the hardware matrix on real pads before P1 is called done** |
+| **P2** | Menu navigation by pad (intents, geometry focus, registered actions for level-up, tabs and the skill tree, swallow-until-release); `R-33.8`, `R-33.10` | the unit and component tests of the design's §5.8 and a pad-only browser walk from Start to results, with focus-ring screenshots |
+| **P3** | Settings and remapping for pad and keyboard; aim assist only if `R-33.15`'s measurement calls for it; `R-33.12` (vibration choices), `R-33.13`, `R-33.14` | the design's §6.6 tests and a remap, reload and play browser spec; if assist is built, its tests and a re-run of the measurement |
+| **P4** | Haptics (`dual-rumble` only) and a tuning pass on real hardware | the design's §7.5 tests, a recording-actuator browser spec and the hand-tuning record in `DECISIONS.md` |
+
+Not in scope: manual casting of skill slots 1 to 4, a one-handed auto-turn camera, mobile or touch input.

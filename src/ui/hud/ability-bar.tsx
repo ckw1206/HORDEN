@@ -2,17 +2,16 @@
  * `ui/hud/ability-bar` — the dock's slot row (`08` §6.2 H6, H7; UI v3 §5.4): one 56px slot per
  * active ability with its icon (the monogram when the def has none, UI v3 §4.2), level badge
  * and ink cooldown sweep, dashed empty sockets up to `SLOTS_ACTIVE_MAX` (`R-5.1`), and the
- * 72px ultimate slot with its keycap on the corner, read from the binding table (`08` §10.2,
- * `R-5.15`), and its whole seconds left under it while it cools. The ability's name is the
+ * 72px ultimate slot with its prompt on the corner (`InputPrompt`: the key or the button, `R-33.11`), and its whole seconds left under it while it cools. The ability's name is the
  * slot's accessible name, not drawn text. Read-only display: no slot is focusable (`08` §10.7).
  */
 
 import type { CSSProperties } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
-import { GameIcon } from "../root/kit";
+import { GameIcon, InputPrompt } from "../root/kit";
 import { selectActiveAbilities, useRunUiSelector, type RunUiState } from "../store";
-import { useHudLocale, useHudStrings, useUltimateKey } from "./hud-context";
+import { useHudLocale, useHudStrings } from "./hud-context";
 import {
   buildAbilityBarView,
   buildUltimateView,
@@ -67,13 +66,7 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
 }
 
 /** H7: the ultimate slot, gold with a ring when the projection says `ready`. */
-export function UltimateSlotView({
-  view,
-  keyLabel,
-}: {
-  readonly view: UltimateView;
-  readonly keyLabel: string;
-}) {
+export function UltimateSlotView({ view }: { readonly view: UltimateView }) {
   const strings = useHudStrings();
   const state = view.ready
     ? strings.ready
@@ -102,9 +95,7 @@ export function UltimateSlotView({
             {view.secondsText}
           </span>
         ) : null}
-        <kbd className="hz-key hz-slot-key" aria-hidden="true" data-testid="hud-ultimate-key">
-          {keyLabel}
-        </kbd>
+        <InputPrompt action="ultimate" className="hz-slot-key" testId="hud-ultimate-key" hidden />
       </div>
       <span className="hz-ult-caption" aria-hidden="true">
         {view.ready ? <span className="hz-ult-state">{strings.ready}</span> : null}
@@ -127,8 +118,7 @@ function selectUltimate(state: RunUiState) {
 /** H7 wired to the store. */
 export function ConnectedUltimate() {
   const ultimate = useRunUiSelector(useShallow(selectUltimate));
-  const keyLabel = useUltimateKey();
   const locale = useHudLocale();
   if (ultimate === null) return null;
-  return <UltimateSlotView view={buildUltimateView(ultimate, locale)} keyLabel={keyLabel} />;
+  return <UltimateSlotView view={buildUltimateView(ultimate, locale)} />;
 }
