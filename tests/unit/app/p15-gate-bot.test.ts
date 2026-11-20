@@ -789,8 +789,12 @@ function installFakePage(options: {
   enemies: () => readonly { x: number; z: number; flat?: boolean }[];
   /** Demons of a lane that was last uploaded one frame ago: it has no live row any more. */
   staleEnemies?: () => readonly Point[];
-  /** What the probe's upload wrapper reports live in each demon buffer (default: its rows). */
-  rendererLive?: number;
+  /**
+   * The renderer's count of demons drawn at their own size, as the dev admin's readout gives it
+   * (default: the current frame's demons that are not flat); null leaves the admin off the page,
+   * as in the production build.
+   */
+  rendererDrawn?: number | null;
   /** Wall ms between two frames (default 17): a slow host draws fewer, longer frames. */
   frameMs?: number;
   orbs?: () => readonly Point[];
@@ -836,7 +840,7 @@ function installFakePage(options: {
         floats: cfg.probe.enemies,
         data,
         raf: rafSeq,
-        live: options.rendererLive ?? liveRows(data),
+        live: liveRows(data),
       });
     }
     const stale = options.staleEnemies === undefined ? [] : options.staleEnemies();
@@ -847,7 +851,7 @@ function installFakePage(options: {
         floats: cfg.probe.enemies,
         data,
         raf: rafSeq - 1,
-        live: options.rendererLive ?? liveRows(data),
+        live: liveRows(data),
       });
     }
     const orbs = options.orbs === undefined ? [] : options.orbs();
@@ -865,6 +869,18 @@ function installFakePage(options: {
     probe.raf = rafSeq;
   };
   const fakeWindow: Record<string, unknown> = { __p15Probe: probe };
+  if (options.rendererDrawn !== null) {
+    fakeWindow["__hordenAdmin"] = {
+      state: () => ({
+        readout: {
+          render: {
+            enemiesDrawn:
+              options.rendererDrawn ?? options.enemies().filter((e) => e.flat !== true).length,
+          },
+        },
+      }),
+    };
+  }
   const fakeCanvas = {
     dispatchEvent: (event: { type: string; code: string }): boolean => {
       events.push({ type: event.type, code: event.code });
@@ -1711,7 +1727,7 @@ describe("the capture's cross-check with the renderer (15 §11.5)", () => {
     { x: 1, z: 8 },
   ];
 
-  it("passes when the renderer's buffers hold every demon the bot framed", () => {
+  it("passes when the renderer drew every demon the bot read as drawn", () => {
     const page = installFakePage({
       player: () => ({ x: 0, z: 0 }),
       enemies: () => band,
@@ -1719,26 +1735,45 @@ describe("the capture's cross-check with the renderer (15 §11.5)", () => {
       cfg: { policy: "flee", captureAtFramed: 2 },
     });
     page.runFrames(1);
-    expect(page.capture()!.live).toBe(2);
+    expect(page.capture()!.rendererDrawn).toBe(2);
     expect(captureCrossCheck(page.capture()!)).toBeNull();
   });
 
-  it("fails when the bot framed more demons than the renderer held live", () => {
+  it("fails when the bot read more demons drawn than the renderer drew", () => {
     const page = installFakePage({
       player: () => ({ x: 0, z: 0 }),
       enemies: () => band,
-      rendererLive: 1,
+      rendererDrawn: 1,
       hud: () => 100,
       cfg: { policy: "flee", captureAtFramed: 2 },
     });
     page.runFrames(1);
-    expect(page.capture()!.framed).toBe(2);
-    expect(captureCrossCheck(page.capture()!)).toMatch(/framed 2 demons.*held 1 live/);
+    expect(page.capture()!.drawn).toBe(2);
+    expect(captureCrossCheck(page.capture()!)).toMatch(/read 2 demons drawn.*drew 1/);
+  });
+
+  it("fails when the bot framed more demons than the renderer drew", () => {
+    expect(
+      captureCrossCheck({ peakFramed: 3, framed: 3, drawn: 2, rendererDrawn: 2, png: null }),
+    ).toMatch(/framed 3 demons.*drew 2/);
+  });
+
+  it("fails when the page carries no renderer count", () => {
+    const page = installFakePage({
+      player: () => ({ x: 0, z: 0 }),
+      enemies: () => band,
+      rendererDrawn: null,
+      hud: () => 100,
+      cfg: { policy: "flee", captureAtFramed: 2 },
+    });
+    page.runFrames(1);
+    expect(page.capture()!.rendererDrawn).toBeNull();
+    expect(captureCrossCheck(page.capture()!)).toMatch(/no renderer count/);
   });
 
   it("fails when nothing was captured", () => {
-    expect(captureCrossCheck({ peakFramed: 0, framed: null, drawn: 0, live: 0, png: null })).toBe(
-      "nothing was captured",
-    );
+    expect(
+      captureCrossCheck({ peakFramed: 0, framed: null, drawn: 0, rendererDrawn: null, png: null }),
+    ).toBe("nothing was captured");
   });
 });

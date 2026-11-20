@@ -1070,15 +1070,16 @@ export interface FrameCapture {
   readonly peakFramed: number;
   /** Demons framed on the captured frame, or null while no frame has reached the count. */
   readonly framed: number | null;
-  /** Demons drawn anywhere on the captured frame; 0 until captured. */
+  /** Demons drawn anywhere on the captured frame, as the bot read them; 0 until captured. */
   readonly drawn: number;
   /**
-   * Live demon instances the renderer's own matrix buffers held on the captured frame, as the
-   * probe counted them when they were uploaded ({@link rendererLiveDemons}); 0 until captured.
-   * Counted apart from the bot's reading of the same buffers, so the two can be held against
-   * each other ({@link captureCrossCheck}).
+   * The renderer's own count of demons the captured frame drew at their own size
+   * ({@link rendererDrawnDemons}), read in the same animation frame; null until captured, and
+   * on a page without the dev admin (the production build). It does not go through the bot's
+   * reading of the probe's buffers, so the two can be held against each other
+   * ({@link captureCrossCheck}).
    */
-  readonly live: number;
+  readonly rendererDrawn: number | null;
   /** The captured frame as base64 PNG bytes; null until captured, or when not asked for. */
   readonly png: string | null;
 }
@@ -1095,7 +1096,7 @@ export function frameCapture(page: Page, withPng: boolean): Promise<FrameCapture
       peakFramed: held.peakFramed,
       framed: held.framed,
       drawn: held.drawn,
-      live: held.live,
+      rendererDrawn: held.rendererDrawn,
       png: wantPng ? held.png : null,
     };
   }, withPng);
@@ -1282,7 +1283,7 @@ function installSteerLoop(cfg: SteerCfg): void {
       peakFramed: number;
       framed: number | null;
       drawn: number;
-      live: number;
+      rendererDrawn: number | null;
       png: string | null;
     };
   };
@@ -1291,7 +1292,7 @@ function installSteerLoop(cfg: SteerCfg): void {
     peakFramed: 0,
     framed: null as number | null,
     drawn: 0,
-    live: 0,
+    rendererDrawn: null as number | null,
     png: null as string | null,
   };
   if (cfg.captureAtFramed === undefined) delete host.__hordenBotCapture;
@@ -1371,7 +1372,7 @@ function installSteerLoop(cfg: SteerCfg): void {
       if (framed >= cfg.captureAtFramed && canvas !== null) {
         capture.framed = framed;
         capture.drawn = shown.length;
-        capture.live = rendererLiveDemons(cfg.probe.enemies);
+        capture.rendererDrawn = rendererDrawnDemons();
         capture.png = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
       }
     }
@@ -1581,7 +1582,7 @@ export function buildSteerSource(): string {
     burstButtons,
     probePositions,
     shownDemons,
-    rendererLiveDemons,
+    rendererDrawnDemons,
     framedDemons,
     installSteerLoop,
   ];
@@ -1685,34 +1686,36 @@ export function shownDemons(floats: number): Point[] {
 }
 
 /**
- * The live demon instances the renderer last uploaded, as the probe's upload wrapper counted
- * them (`floats`-wide buffers uploaded within the last three animation frames, the window
- * `readProbe` reads). The wrapper counts rows as they reach the GPU; it does not go through
- * the bot's own parse of the buffers ({@link shownDemons}).
+ * The renderer's own count of demon rows the frame just drawn drew at their own size
+ * (`stats.enemiesDrawn`: every enemy-class lane not held at zero size, `23` §8, `09` §11.9), read
+ * through the dev admin's readout; null where the page carries no admin, as in the production
+ * build (`D-11`). The steer loop reads it in the animation frame after the game's own draw, the
+ * frame {@link shownDemons} reads.
  */
-export function rendererLiveDemons(floats: number): number {
-  const s = (
+export function rendererDrawnDemons(): number | null {
+  const admin = (
     window as unknown as {
-      __p15Probe: { buffers: Array<{ floats: number; live: number; raf: number }>; raf: number };
+      __hordenAdmin?: { state(): { readout: { render: { enemiesDrawn: number } } } };
     }
-  ).__p15Probe;
-  let live = 0;
-  for (const buffer of s.buffers) {
-    if (buffer.floats === floats && s.raf - buffer.raf <= 3) live += buffer.live;
-  }
-  return live;
+  ).__hordenAdmin;
+  return admin === undefined ? null : admin.state().readout.render.enemiesDrawn;
 }
 
 /**
- * Why a page-side capture's counts disagree with the renderer, or null when they agree: every
- * demon the bot framed on the captured frame must be among the live instances the renderer's
- * buffers held then ({@link FrameCapture.live}). A capture that framed more demons than the
- * renderer had read positions the renderer did not draw.
+ * Why a page-side capture's counts disagree with the renderer, or null when they agree: on the
+ * captured frame the demons the bot read as drawn must be exactly the demons the renderer
+ * counted drawn at their own size ({@link FrameCapture.rendererDrawn}), and the demons it
+ * framed must be no more than those. A bot that counted a row drawn at zero size, or a lane
+ * from an older frame, reads a count the renderer did not draw.
  */
 export function captureCrossCheck(capture: FrameCapture): string | null {
   if (capture.framed === null) return "nothing was captured";
-  if (capture.live < capture.framed) {
-    return `the bot framed ${capture.framed} demons, the renderer's buffers held ${capture.live} live`;
+  if (capture.rendererDrawn === null) return "the page carries no renderer count (no dev admin)";
+  if (capture.drawn !== capture.rendererDrawn) {
+    return `the bot read ${capture.drawn} demons drawn, the renderer drew ${capture.rendererDrawn}`;
+  }
+  if (capture.framed > capture.rendererDrawn) {
+    return `the bot framed ${capture.framed} demons, the renderer drew ${capture.rendererDrawn}`;
   }
   return null;
 }
