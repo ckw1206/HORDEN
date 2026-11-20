@@ -15,6 +15,7 @@ import {
   frameCapture,
   newAbilityIsFireable,
   someDemonMoved,
+  startRegionBoxes,
   type BotPolicy,
   type KeyAxes,
   type OfferedCard,
@@ -51,10 +52,10 @@ import {
  *    fire yet is not picked (firing it stops the frame loop); with no qualifying power the
  *    Attribute card is picked and `P15-counters.json` records that the bar was not the evidence.
  *
- * A level-up that opens first is answered by picking the best-ranked card of the offer,
- * abilities over attributes (R-9.8): a tracking pack corners a fleeing bot that never powers
- * up, and the applied upgrade is what lets the drive reach the late rounds the captures below
- * wait for. It never holds the run frozen either way.
+ * A level-up that opens before the crowd drive is answered by picking the best-ranked card of
+ * the offer, abilities over attributes (R-9.8): a tracking pack corners a fleeing bot that
+ * never powers up. The crowd drive skips its level-ups instead (R-9.10), because the picture
+ * it waits for needs the pack alive. A level-up never holds the run frozen either way.
  *
  * **Vacuity controls (`14` §15.4).** The kind counter is run on a synthetic reading of one
  * repeated lane (it must report one kind, so the `>= 2` assertion would fail), and the demon
@@ -116,10 +117,14 @@ async function assertPng(path: string): Promise<void> {
 const read = (page: Page) => (): ReturnType<typeof readPositions> =>
   readPositions(page, ENEMY_FLOATS, ORB_FLOATS);
 
+/** The blocking boxes of the arena the run plays in, for the drive that steers around them. */
+const ARENA_BOXES = startRegionBoxes();
+
 /**
  * Play the run under `policy` until `done`; a choice overlay that opens on the way is skipped.
- * With `breakOff` the drive also watches the health bar and heals when it runs low. The budget
- * is counted in seconds of the run (`./support/run-clock`), so a slow host gets the same play.
+ * With `breakOff` the drive also watches the health bar and heals when it runs low. A level-up
+ * is answered by `answerLevelWith`. The budget is counted in seconds of the run
+ * (`./support/run-clock`), so a slow host gets the same play.
  */
 const play = (
   page: Page,
@@ -131,6 +136,7 @@ const play = (
   policy: BotPolicy = "flee",
   breakOff = false,
   captureAtFramed?: number,
+  answerLevelWith: "pick" | "skip" = "pick",
 ): Promise<void> =>
   fleeUntil(page, {
     axes,
@@ -141,7 +147,8 @@ const play = (
     halfExtentM: ARENA_HALF_EXTENT_M,
     skipOverlays,
     policy,
-    answerLevelWith: "pick",
+    solids: ARENA_BOXES,
+    answerLevelWith,
     threatRadiusM: 10,
     ...(breakOff ? { watchHp: true } : {}),
     ...(captureAtFramed === undefined ? {} : { captureAtFramed }),
@@ -450,16 +457,16 @@ test.describe("[P15] look and the round loop, production build", () => {
     await expect.poll(() => hudTimer(page), { timeout: 30_000 }).not.toBe(frozenAt);
 
     // 5. A busy scene: keep playing until CROWD_MIN demons are framed in front of the camera
-    // (15 §11.5). The bot pushes: it marches down-screen into the pack that chases it, so the
-    // demons it passes through — and the ones still closing behind it — sit in the camera's
-    // front band instead of being fled away from. The drive breaks off to heal when its health
-    // bar runs low, so a long push survives the pack's contact damage. There is no give-up: the
-    // wait fails on timeout.
+    // (15 §11.5). The bot gathers, then faces: it kites on a wide ring while the pack is thin,
+    // then runs a tight ring around the pack it has drawn to the arena's centre, and on that
+    // ring's down-screen arc the whole bunch stands in the camera's front band. Level-ups on
+    // the way are skipped (R-9.10): an upgraded build kills the pack as fast as it gathers, and
+    // the picture needs the pack. There is no give-up: the wait fails on timeout.
     //
     // The capture is taken in the page, by the steer loop, on the first frame that frames
     // CROWD_MIN demons (`captureAtFramed`): the count and the picture are one drawn frame. A
-    // capture ordered from here arrives a round trip later, and on a slow host the pack has
-    // closed inside FRAMED_AHEAD_MIN_M by then, or has overrun a player kept in it for a retake.
+    // capture ordered from here arrives a round trip later, and on a slow host the bunch has
+    // turned out of the front band by then.
     const crowdShot = resolve(ARTIFACTS, "P15-crowd.png");
     const shot = { probe: null as Awaited<ReturnType<typeof readProbe>> | null };
     try {
@@ -474,9 +481,10 @@ test.describe("[P15] look and the round loop, production build", () => {
         CROWD_WAIT_S,
         `${CROWD_MIN} demons framed in front of the camera on one frame`,
         "any",
-        "push",
-        true,
+        "gather",
+        false,
         CROWD_MIN,
+        "skip",
       );
     } catch (error) {
       // The peak says whether the front band was filling slowly or never filled at

@@ -19,7 +19,9 @@ import { ABILITY_DEFS } from "@/content/abilities";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { MAX_SUB_STEPS } from "@/services/clock";
+import { DEFAULT_MAP_ID, mapById, requireRegion } from "@/content/maps";
 import { deliveryKindIsImplemented } from "@/sim/abilities";
+import { solidsFor } from "@/sim/world";
 import { CATEGORY_RANK } from "../harness/play-bot";
 import { probePositions, type Point } from "./p15-probe";
 
@@ -299,6 +301,223 @@ export function pushVector(
   const x = axes.KeyS.x + (wall?.x ?? 0);
   const z = axes.KeyS.z + (wall?.z ?? 0);
   return Math.hypot(x, z) < 1e-6 ? null : { x, z };
+}
+
+/** A blocking box of the arena on the ground plane, metres: a platform, an obstacle or a big prop. */
+export interface GroundBox {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
+/**
+ * The blocking boxes of the region a run on the default map starts in (`07` §2.1), as the sim
+ * collides with them: its platforms, its obstacles and the big props generated onto it. What
+ * {@link FleeOptions.solids} takes for a gate that plays there.
+ */
+export function startRegionBoxes(): GroundBox[] {
+  const map = mapById(DEFAULT_MAP_ID);
+  if (map === undefined) throw new Error(`no map "${DEFAULT_MAP_ID}" to read the boxes of`);
+  return solidsFor(requireRegion(map.startRegionId)).boxes.map((box) => ({
+    minX: box.minX,
+    maxX: box.maxX,
+    minZ: box.minZ,
+    maxZ: box.maxZ,
+  }));
+}
+
+/** How many evenly spaced headings {@link gapHeading} weighs. */
+export const GAP_HEADINGS = 16;
+
+/** The turn from one of {@link gapHeading}'s headings to the next, radians. */
+export const GAP_TURN_RAD = (2 * Math.PI) / GAP_HEADINGS;
+
+/** How far along a heading {@link gapHeading} looks for the demons beside it, metres. */
+export const GAP_RUN_M = 8;
+
+/** How many evenly spaced points of a run {@link gapHeading} weighs the demons at. */
+export const GAP_SAMPLES = 4;
+
+/** A heading whose first metres of this length enter a box or leave the arena is not taken. */
+export const GAP_PROBE_M = 3;
+
+/** The margin {@link gapHeading} keeps from a box's face and from the arena wall, metres. */
+export const GAP_CLEAR_M = 0.8;
+
+/**
+ * The heading that runs through the widest gap: of {@link GAP_HEADINGS} evenly spaced headings,
+ * the one with the least danger, where each demon within `reachM` adds the inverse square of its
+ * distance from the run along that heading, averaged over {@link GAP_SAMPLES} points up to
+ * {@link GAP_RUN_M} out — so a run that passes a demon costs most, and a run that leaves one
+ * behind costs less than one that only steps aside. A sum of repulsions ({@link fleeVector})
+ * points away from the nearest cluster even when that leads into the next one; this weighs
+ * where each run actually passes. A heading whose first {@link GAP_PROBE_M}
+ * enter a box of `solids` or leave the arena is left out, so the run is never pressed into a
+ * wall it cannot see. `prefer` (any length) pulls the choice toward a direction the drive wants
+ * with weight `preferWeight`, in the danger's own unit: a demon at distance d weighs 1 / d².
+ * Ties keep the earlier heading. `null` when every heading is blocked.
+ */
+export function gapHeading(
+  player: Point,
+  enemies: readonly Point[],
+  halfExtentM: number,
+  solids: readonly GroundBox[],
+  reachM: number,
+  prefer: Point | null = null,
+  preferWeight = 0,
+): Point | null {
+  const preferLength = prefer === null ? 0 : Math.hypot(prefer.x, prefer.z);
+  const limit = halfExtentM - GAP_CLEAR_M;
+  let best: Point | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (let k = 0; k < GAP_HEADINGS; k += 1) {
+    const angle = GAP_TURN_RAD * k;
+    const hx = Math.cos(angle);
+    const hz = Math.sin(angle);
+    let blocked = false;
+    for (let step = 1; step <= 2 && !blocked; step += 1) {
+      const px = player.x + hx * GAP_PROBE_M * 0.5 * step;
+      const pz = player.z + hz * GAP_PROBE_M * 0.5 * step;
+      if (Math.abs(px) > limit || Math.abs(pz) > limit) blocked = true;
+      for (const box of solids) {
+        if (
+          px > box.minX - GAP_CLEAR_M &&
+          px < box.maxX + GAP_CLEAR_M &&
+          pz > box.minZ - GAP_CLEAR_M &&
+          pz < box.maxZ + GAP_CLEAR_M
+        ) {
+          blocked = true;
+        }
+      }
+    }
+    if (blocked) continue;
+    let score = 0;
+    for (const enemy of enemies) {
+      const dx = enemy.x - player.x;
+      const dz = enemy.z - player.z;
+      if (dx * dx + dz * dz > reachM * reachM) continue;
+      for (let step = 1; step <= GAP_SAMPLES; step += 1) {
+        const along = (GAP_RUN_M * step) / GAP_SAMPLES;
+        const ox = dx - hx * along;
+        const oz = dz - hz * along;
+        score += 1 / (GAP_SAMPLES * Math.max(ox * ox + oz * oz, 0.25));
+      }
+    }
+    // A run that ends past the wall-free core is charged as it nears the wall, so an escape
+    // does not carry the player to the arena's edge and leave it nowhere to go next.
+    const free = halfExtentM * WALL_FREE_FRACTION;
+    const endReach = Math.max(
+      Math.abs(player.x + hx * GAP_RUN_M),
+      Math.abs(player.z + hz * GAP_RUN_M),
+    );
+    if (endReach > free) score += (endReach - free) / (halfExtentM - free);
+    if (preferLength > 1e-6) {
+      score -= (preferWeight * (hx * prefer!.x + hz * prefer!.z)) / preferLength;
+    }
+    if (score < bestScore) {
+      bestScore = score;
+      best = { x: hx, z: hz };
+    }
+  }
+  return best;
+}
+
+/** The ring a gather drive kites on while the pack is still thin, metres from the arena centre. */
+export const GATHER_WIDE_RING_M = 24;
+
+/** The ring a gather drive bunches the pack inside, metres from the arena centre. */
+export const GATHER_TIGHT_RING_M = 8;
+
+/** How far a gather drive weighs the demons beside its run on the wide and the tight ring, metres. */
+export const GATHER_WIDE_REACH_M = 12;
+export const GATHER_TIGHT_REACH_M = 8;
+
+/**
+ * How hard the ring pulls a gather drive's heading against the demons beside it, in
+ * {@link gapHeading}'s unit: the wide ring holds its line until a demon is about two metres
+ * from the run, the tight ring gives way sooner, because the pack it circles is at its elbow.
+ */
+export const GATHER_WIDE_PULL = 0.2;
+export const GATHER_TIGHT_PULL = 0.1;
+
+/**
+ * How many live demons beyond the count a picture waits for start the bunching: on the tight
+ * ring about three of four live demons stand in the frame at once, the rest still closing.
+ */
+export const GATHER_SPARE = 10;
+
+/** How far the live count may fall back before a bunching drive returns to the wide ring. */
+export const GATHER_RELEASE = 8;
+
+/**
+ * Whether a gather drive bunches the pack (true) or still kites on the wide ring (false):
+ * bunching starts with `packMin` demons alive and holds until fewer than `packMin` less
+ * {@link GATHER_RELEASE} are, so a kill or two at the threshold does not flip the ring.
+ */
+export function gatherState(wasBunching: boolean, live: number, packMin: number): boolean {
+  return wasBunching ? live >= packMin - GATHER_RELEASE : live >= packMin;
+}
+
+/**
+ * The heading that runs a ring of `radiusM` around the arena centre, counterclockwise, through
+ * the gaps: {@link gapHeading} pulled along the ring's tangent, with a pull back onto the ring
+ * that grows with the distance from it. Demons chase the player, so a pack chasing a ring ends
+ * up inside it: every demon cuts the corner, the slow ones most, so the ring bunches the pack
+ * where the player never has to run.
+ */
+export function ringVector(
+  player: Point,
+  enemies: readonly Point[],
+  halfExtentM: number,
+  solids: readonly GroundBox[],
+  radiusM: number,
+  reachM: number,
+  pull: number,
+): Point | null {
+  const distance = Math.hypot(player.x, player.z);
+  const outX = distance < 1e-3 ? 1 : player.x / distance;
+  const outZ = distance < 1e-3 ? 0 : player.z / distance;
+  const back = Math.max(-3, Math.min(1, ((radiusM - distance) / radiusM) * 1.5));
+  const along = { x: -outZ + outX * back, z: outX + outZ * back };
+  return gapHeading(player, enemies, halfExtentM, solids, reachM, along, pull);
+}
+
+/**
+ * The direction for a drive whose goal is a crowd in the picture (gather, then face). While
+ * the pack is thin the player kites on the wide ring ({@link GATHER_WIDE_RING_M}): survival
+ * first, the pack trailing and growing behind. Once `bunching` ({@link gatherState}) the
+ * player runs the tight ring ({@link GATHER_TIGHT_RING_M}) around the pack it has drawn to the
+ * centre; each lap turns it through the ring's `KeyS` arc, where the whole bunch stands
+ * between the player and the far side — in front of the camera — and a capture armed on the
+ * framed count takes its picture there.
+ */
+export function gatherVector(
+  player: Point,
+  enemies: readonly Point[],
+  halfExtentM: number,
+  solids: readonly GroundBox[],
+  bunching: boolean,
+): Point | null {
+  return bunching
+    ? ringVector(
+        player,
+        enemies,
+        halfExtentM,
+        solids,
+        GATHER_TIGHT_RING_M,
+        GATHER_TIGHT_REACH_M,
+        GATHER_TIGHT_PULL,
+      )
+    : ringVector(
+        player,
+        enemies,
+        halfExtentM,
+        solids,
+        GATHER_WIDE_RING_M,
+        GATHER_WIDE_REACH_M,
+        GATHER_WIDE_PULL,
+      );
 }
 
 /** Below this fraction of maximum health a drive breaks off to heal; see {@link retreatState}. */
@@ -623,7 +842,7 @@ export async function offerGone(page: Page, open: string, what: string): Promise
 }
 
 /** How {@link fleeUntil} steers while it plays the run. */
-export type BotPolicy = "flee" | "kite" | "engage" | "push" | "fend" | "evade";
+export type BotPolicy = "flee" | "kite" | "engage" | "push" | "fend" | "evade" | "gather";
 
 /** What {@link fleeUntil} needs. */
 export interface FleeOptions {
@@ -680,9 +899,18 @@ export interface FleeOptions {
    * front band; `fend` ({@link fendVector}) flees while threatened, else collects a nearby
    * orb, else closes on the nearest demon — the drive that keeps XP flowing; `evade`
    * ({@link evadeVector}) flees while anything chases and collects only in a lull — the
-   * drive for a goal counted in live demons rather than kills, which still banks XP.
+   * drive for a goal counted in live demons rather than kills, which still banks XP; `gather`
+   * ({@link gatherVector}) kites on a wide ring until the pack is `captureAtFramed` plus
+   * {@link GATHER_SPARE} strong, then bunches it inside a tight ring whose `KeyS` arc puts it
+   * in front of the camera — the drive for a crowd picture.
    */
   readonly policy?: BotPolicy;
+  /**
+   * The arena's blocking boxes, for the policies that pick their heading with
+   * {@link gapHeading} (`gather`): the renderer's demon buffers do not carry the map, and a
+   * run pressed into a rock it cannot see is a run the pack catches. Absent: no box is known.
+   */
+  readonly solids?: readonly GroundBox[];
   /**
    * Override {@link THREAT_RADIUS_M} for the drive. A drive that must earn XP wants the awake
    * pack kept inside the player's auto-ability reach — the default radius lets a full-speed
@@ -751,6 +979,7 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
     threatRadiusM: options.threatRadiusM ?? THREAT_RADIUS_M,
     watchHp: options.watchHp === true,
     probe: options.probe,
+    solids: options.solids ?? [],
     ...(options.captureAtFramed === undefined ? {} : { captureAtFramed: options.captureAtFramed }),
   });
   let doneSince: number | null = null;
@@ -871,6 +1100,8 @@ export interface SteerCfg {
   readonly watchHp: boolean;
   /** Float widths of the probe buffers to read, as in {@link FleeOptions.probe}. */
   readonly probe: { readonly enemies: number; readonly orbs?: number };
+  /** As {@link FleeOptions.solids}; empty when the drive knows no box. */
+  readonly solids: readonly GroundBox[];
   /** As {@link FleeOptions.captureAtFramed}; absent when the drive captures nothing. */
   readonly captureAtFramed?: number;
 }
@@ -962,6 +1193,7 @@ function installSteerLoop(cfg: SteerCfg): void {
   let slideSign = 1;
   let prevHp: number | null = null;
   let nullSince: number | null = null;
+  let bunching = false;
   const step = (): void => {
     state.frames += 1;
     if (document.querySelector('[data-testid="results-screen"]') !== null) {
@@ -1002,24 +1234,33 @@ function installSteerLoop(cfg: SteerCfg): void {
         capture.png = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
       }
     }
+    bunching = gatherState(bunching, pos.enemies.length, (cfg.captureAtFramed ?? 0) + GATHER_SPARE);
     let direction =
-      cfg.policy === "kite"
-        ? kiteVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
-        : cfg.policy === "engage"
-          ? engageVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM)
-          : cfg.policy === "push"
-            ? pushVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
-            : cfg.policy === "fend"
-              ? fendVector(player, pos.enemies, pos.orbs ?? [], cfg.halfExtentM, cfg.threatRadiusM)
-              : cfg.policy === "evade"
-                ? evadeVector(
+      cfg.policy === "gather"
+        ? gatherVector(player, pos.enemies, cfg.halfExtentM, cfg.solids, bunching)
+        : cfg.policy === "kite"
+          ? kiteVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
+          : cfg.policy === "engage"
+            ? engageVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM)
+            : cfg.policy === "push"
+              ? pushVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
+              : cfg.policy === "fend"
+                ? fendVector(
                     player,
                     pos.enemies,
                     pos.orbs ?? [],
                     cfg.halfExtentM,
                     cfg.threatRadiusM,
                   )
-                : fleeVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM);
+                : cfg.policy === "evade"
+                  ? evadeVector(
+                      player,
+                      pos.enemies,
+                      pos.orbs ?? [],
+                      cfg.halfExtentM,
+                      cfg.threatRadiusM,
+                    )
+                  : fleeVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM);
     let hpFrac: number | null = null;
     if (cfg.watchHp) {
       const bar = document.querySelector('[data-testid="hud-health"] [aria-valuenow]');
@@ -1155,6 +1396,20 @@ export function buildSteerSource(): string {
     RUN_MS_PER_FRAME_MAX,
     FRAMED_AHEAD_MIN_M,
     FRAMED_AHEAD_MAX_M,
+    GAP_HEADINGS,
+    GAP_TURN_RAD,
+    GAP_RUN_M,
+    GAP_SAMPLES,
+    GAP_PROBE_M,
+    GAP_CLEAR_M,
+    GATHER_WIDE_RING_M,
+    GATHER_TIGHT_RING_M,
+    GATHER_WIDE_REACH_M,
+    GATHER_TIGHT_REACH_M,
+    GATHER_WIDE_PULL,
+    GATHER_TIGHT_PULL,
+    GATHER_SPARE,
+    GATHER_RELEASE,
   };
   const consts = Object.entries(values)
     .map(([name, value]) => `const ${name} = ${String(value)};`)
@@ -1166,6 +1421,10 @@ export function buildSteerSource(): string {
     evadeVector,
     engageVector,
     pushVector,
+    gapHeading,
+    gatherState,
+    ringVector,
+    gatherVector,
     retreatState,
     retreatVector,
     isPinned,

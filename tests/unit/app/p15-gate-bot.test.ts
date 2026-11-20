@@ -12,9 +12,19 @@
  * the policies as one source, and run in a fake page it must steer at the frame cadence,
  * release its keys when the run dies (`R-7.8`), break off to heal (`R-7.2`), press the dash
  * under a swarm (`R-3.9`), go quiet under a choice overlay, and end the drive when the drawn
- * frame stops carrying the player (`R-7.8`).
+ * frame stops carrying the player (`R-7.8`). The gap heading must run between clusters and
+ * around the arena's boxes, the gather driver must kite wide and bunch tight, and — played on
+ * the real sim by the real bundle — it must frame the crowd where the push driver does not.
+ * `HORDEN_DRIVE_GRID=long` plays the sim grids over 24 seeds at 1, 2 and 5 ticks a frame.
  */
 import { describe, expect, it } from "vitest";
+import { createRunSim } from "@/app/run";
+import { UPGRADE_DEFS } from "@/content/upgrades";
+import { INPUT_BUTTON } from "@/core/input";
+import { TICKS_PER_SECOND } from "@/core/time";
+import { ARENA_HALF_EXTENT_M } from "@/render/scene";
+import { stepSimulation, type Sim } from "@/sim";
+import { deliverLevelUpSelection } from "@/sim/progression";
 import {
   DASH_COOLDOWN_MS,
   JUMP_COOLDOWN_MS,
@@ -30,6 +40,15 @@ import {
   EVADE_SAFE_M,
   fendVector,
   fleeVector,
+  GAP_CLEAR_M,
+  GAP_PROBE_M,
+  gapHeading,
+  GATHER_RELEASE,
+  GATHER_SPARE,
+  GATHER_TIGHT_RING_M,
+  GATHER_WIDE_RING_M,
+  gatherState,
+  gatherVector,
   inView,
   isPinned,
   keysFor,
@@ -43,9 +62,13 @@ import {
   RETREAT_ORBIT_M,
   retreatState,
   retreatVector,
+  ringVector,
+  startRegionBoxes,
   SUSTAIN_HP_FRAC,
   type FrameCapture,
+  type BotPolicy,
   type InPageState,
+  type KeyAxes,
   type SteerCfg,
 } from "../../browser/p15-bot";
 import type { Point } from "../../browser/p15-probe";
@@ -554,6 +577,136 @@ describe("fendVector", () => {
   });
 });
 
+describe("gapHeading", () => {
+  const player = { x: 0, z: 0 };
+  const half = 70;
+
+  it("runs through the gap where the repulsion sum runs into the next cluster", () => {
+    // One demon close on +x, a cluster farther off on -x: the sum of repulsions points at the
+    // cluster, and the gap is across the line between them.
+    const enemies = [
+      { x: 3, z: 0 },
+      { x: -7, z: 1 },
+      { x: -7, z: -1 },
+    ];
+    const flee = fleeVector(player, enemies, half)!;
+    expect(flee.x).toBeLessThan(0);
+    expect(Math.abs(flee.z)).toBeLessThan(Math.abs(flee.x));
+    const gap = gapHeading(player, enemies, half, [], 20)!;
+    expect(Math.abs(gap.z)).toBeGreaterThan(Math.abs(gap.x));
+  });
+
+  it("runs away from a lone demon, in both directions", () => {
+    expect(gapHeading(player, [{ x: 4, z: 0 }], half, [], 20)!.x).toBeLessThan(-0.9);
+    expect(gapHeading(player, [{ x: -4, z: 0 }], half, [], 20)!.x).toBeGreaterThan(0.9);
+  });
+
+  it("does not weigh a demon beyond its reach", () => {
+    const far = gapHeading(player, [{ x: 4, z: 0 }], half, [], 3, { x: 1, z: 0 }, 0.01)!;
+    expect(far.x).toBeGreaterThan(0.9);
+    const near = gapHeading(player, [{ x: 4, z: 0 }], half, [], 5, { x: 1, z: 0 }, 0.01)!;
+    expect(near.x).toBeLessThan(0);
+  });
+
+  it("leaves out a heading whose first metres enter a box, and takes it with the box gone", () => {
+    const demon = [{ x: 4, z: 0 }];
+    const box = { minX: -3, maxX: -1, minZ: -2, maxZ: 2 };
+    const open = gapHeading(player, demon, half, [], 20)!;
+    expect(open.x).toBeLessThan(-0.9);
+    const walled = gapHeading(player, demon, half, [box], 20)!;
+    // Neither probe point of the heading taken lies inside the box and its margin.
+    for (const reach of [GAP_PROBE_M / 2, GAP_PROBE_M]) {
+      const px = walled.x * reach;
+      const pz = walled.z * reach;
+      const inside =
+        px > box.minX - GAP_CLEAR_M &&
+        px < box.maxX + GAP_CLEAR_M &&
+        pz > box.minZ - GAP_CLEAR_M &&
+        pz < box.maxZ + GAP_CLEAR_M;
+      expect(inside).toBe(false);
+    }
+    expect(walled.x).toBeGreaterThan(-0.9);
+  });
+
+  it("leaves out a heading that leaves the arena, and turns inward at the wall", () => {
+    const atWall = { x: 19.5, z: 0 };
+    const out = gapHeading(atWall, [{ x: 15, z: 0 }], 20, [], 20)!;
+    expect(atWall.x + out.x * GAP_PROBE_M).toBeLessThanOrEqual(20 - GAP_CLEAR_M);
+    // With nothing chasing, a run that ends nearer the wall costs more than one that leaves it.
+    expect(gapHeading({ x: 15, z: 0 }, [], 20, [], 20)!.x).toBeLessThan(0);
+  });
+
+  it("follows the preferred direction when nothing is in the way, and turns aside when a demon is", () => {
+    const want = { x: 0, z: 5 };
+    const free = gapHeading(player, [], half, [], 20, want, 1)!;
+    expect(free.z).toBeGreaterThan(0.99);
+    const turned = gapHeading(player, [{ x: 0, z: 2 }], half, [], 20, want, 0.1)!;
+    expect(turned.z).toBeLessThan(0.5);
+  });
+
+  it("has no heading when every heading is blocked", () => {
+    const pit = [{ minX: -10, maxX: 10, minZ: -10, maxZ: 10 }];
+    expect(gapHeading(player, [{ x: 4, z: 0 }], half, pit, 20)).toBeNull();
+  });
+});
+
+describe("gatherState", () => {
+  it("starts bunching at the pack size and not one demon before", () => {
+    expect(gatherState(false, 39, 40)).toBe(false);
+    expect(gatherState(false, 40, 40)).toBe(true);
+  });
+
+  it("holds the bunching through a few kills and lets go below the release", () => {
+    expect(gatherState(true, 40 - GATHER_RELEASE, 40)).toBe(true);
+    expect(gatherState(true, 40 - GATHER_RELEASE - 1, 40)).toBe(false);
+    expect(GATHER_RELEASE).toBeGreaterThan(0);
+  });
+});
+
+describe("ringVector and gatherVector", () => {
+  const half = 70;
+  /** Counterclockwise is positive: the turn from the outward axis to the heading. */
+  const turn = (at: Point, heading: Point): number => at.x * heading.z - at.z * heading.x;
+  const outward = (at: Point, heading: Point): number => at.x * heading.x + at.z * heading.z;
+
+  it("runs the ring counterclockwise from any side of it", () => {
+    for (const at of [
+      { x: 10, z: 0 },
+      { x: 0, z: 10 },
+      { x: -10, z: 0 },
+      { x: 0, z: -10 },
+    ]) {
+      const heading = ringVector(at, [], half, [], 10, 8, 0.1)!;
+      expect(turn(at, heading)).toBeGreaterThan(0);
+      expect(Math.abs(outward(at, heading))).toBeLessThan(1e-6);
+    }
+  });
+
+  it("heads back onto the ring from outside it and from inside it", () => {
+    expect(
+      outward({ x: 30, z: 0 }, ringVector({ x: 30, z: 0 }, [], half, [], 10, 8, 0.1)!),
+    ).toBeLessThan(0);
+    expect(
+      outward({ x: 4, z: 0 }, ringVector({ x: 4, z: 0 }, [], half, [], 10, 8, 0.1)!),
+    ).toBeGreaterThan(0);
+  });
+
+  it("leaves the ring's line for the gap when a demon stands on it", () => {
+    const at = { x: 10, z: 0 };
+    const clear = ringVector(at, [], half, [], 10, 8, 0.1)!;
+    const met = ringVector(at, [{ x: 10, z: 2 }], half, [], 10, 8, 0.1)!;
+    expect(clear.z).toBeGreaterThan(0.99);
+    expect(met.z).toBeLessThan(0.5);
+  });
+
+  it("kites on the wide ring while the pack is thin and closes to the tight ring to bunch it", () => {
+    // Between the two rings the wide one is outward and the tight one inward.
+    const at = { x: (GATHER_WIDE_RING_M + GATHER_TIGHT_RING_M) / 2, z: 0 };
+    expect(outward(at, gatherVector(at, [], half, [], false)!)).toBeGreaterThan(0);
+    expect(outward(at, gatherVector(at, [], half, [], true)!)).toBeLessThan(0);
+  });
+});
+
 /** One event the steer loop sent through the fake canvas: its type and key. */
 interface FakeEvent {
   readonly type: string;
@@ -565,7 +718,7 @@ interface FakePage {
   readonly events: FakeEvent[];
   /** The state object the loop exposes on the fake `window` (present once it is installed). */
   state: () => InPageState;
-  /** Run up to `count` animation-frame callbacks, 17 ms apart, stopping when the loop stops. */
+  /** Run up to `count` animation-frame callbacks, a frame apart, stopping when the loop stops. */
   runFrames: (count: number) => void;
   /** Call the loop's `window.__hordenBotStop` hook, the way the driver side stops it. */
   stop: () => void;
@@ -605,6 +758,8 @@ function installFakePage(options: {
   enemies: () => readonly { x: number; z: number; flat?: boolean }[];
   /** Demons of a lane that was last uploaded one frame ago: it has no live row any more. */
   staleEnemies?: () => readonly Point[];
+  /** Wall ms between two frames (default 17): a slow host draws fewer, longer frames. */
+  frameMs?: number;
   orbs?: () => readonly Point[];
   hud: () => number | null;
   overlays?: () => readonly string[];
@@ -619,6 +774,7 @@ function installFakePage(options: {
     halfExtentM: 20,
     threatRadiusM: THREAT_RADIUS_M,
     watchHp: true,
+    solids: [],
     probe: { enemies: 64, ...(options.orbs === undefined ? {} : { orbs: FAKE_ORB_FLOATS }) },
     ...options.cfg,
   };
@@ -726,7 +882,7 @@ function installFakePage(options: {
       for (let i = 0; i < count; i += 1) {
         const step = frames.shift();
         if (step === undefined) return;
-        now += 17;
+        now += options.frameMs ?? 17;
         rafSeq += 1;
         sync();
         step();
@@ -1062,6 +1218,32 @@ describe("the in-page steer loop", () => {
     expect(page.state().stopped).toBe(true);
     expect(page.events.filter((e) => e.code === "KeyA" && e.type === "keyup")).toHaveLength(1);
   });
+  it("gathers: kites the wide ring with a thin pack and closes to the tight ring with a full one", () => {
+    // Between the rings on the +x side, W is +z (the ring's counterclockwise way there) and D
+    // is +x (outward): the wide ring holds D with W, the tight ring holds A with W. The pack
+    // stands far beyond the ring's reach, so only its size speaks.
+    const at = { x: 12, z: 0 };
+    expect(at.x).toBeGreaterThan(GATHER_TIGHT_RING_M);
+    expect(at.x).toBeLessThan(GATHER_WIDE_RING_M);
+    const pack = (count: number): { x: number; z: number }[] =>
+      Array.from({ length: count }, (_, i) => ({ x: -50, z: -50 + i * 0.1 }));
+    const downs = (count: number): string[] => {
+      const page = installFakePage({
+        player: () => at,
+        enemies: () => pack(count),
+        hud: full,
+        cfg: { policy: "gather", halfExtentM: 70, watchHp: false, captureAtFramed: 30 },
+      });
+      page.runFrames(2);
+      expect(page.state().error).toBeNull();
+      return page.events
+        .filter((e) => e.type === "keydown")
+        .map((e) => e.code)
+        .sort();
+    };
+    expect(downs(30 + GATHER_SPARE - 1)).toEqual(["KeyD", "KeyW"]);
+    expect(downs(30 + GATHER_SPARE)).toEqual(["KeyA", "KeyW"]);
+  });
 
   it("captures the frame that frames the count, and counts only demons the frame shows", () => {
     // Three demons stand in the camera's front band (W is +z). One is a row at zero size —
@@ -1108,5 +1290,274 @@ describe("the in-page steer loop", () => {
     page.runFrames(2);
     expect(page.capture()!.peakFramed).toBe(1);
     expect(page.capture()!.png).toBeNull();
+  });
+});
+
+/** A store of the sim, read by slot. */
+type Rows<T> = { slots(): Iterable<number>; get(slot: number): T | undefined };
+
+/** One drive of {@link SimRun.drive}: the options a gate passes `fleeUntil`, less the page. */
+interface SimDrive {
+  readonly policy: BotPolicy;
+  readonly answerLevelWith: "pick" | "skip";
+  readonly watchHp: boolean;
+  readonly threatRadiusM: number;
+  readonly captureAtFramed?: number;
+  /** Seconds of the run the drive may take. */
+  readonly budgetS: number;
+  /** Checked every frame; the drive ends "done" when it holds. */
+  readonly done: (page: FakePage) => boolean;
+}
+
+/**
+ * A run of the real sim played by the real steer bundle, with no browser: each frame the fake
+ * page shows the bundle where the sim's player, demons and orbs stand and what the bar reads,
+ * the bundle presses its keys, and the keys it holds step the sim `ticksPerFrame` ticks — one
+ * tick a frame is a host that keeps up, `MAX_SUB_STEPS` a frame is the slowest host the fixed
+ * step allows (`R-14.2`). Choice offers are answered the way `fleeUntil` answers them. Seeded
+ * and clockless, so a cell of the grid plays the same every time.
+ */
+class SimRun {
+  readonly sim: Sim;
+  readonly axes: KeyAxes;
+  readonly #ticksPerFrame: number;
+  readonly #enemies: Rows<{ faction?: number }>;
+  readonly #transforms: { positionOf(slot: number): Point | undefined };
+  readonly #players: Rows<unknown>;
+  readonly #health: Rows<{ health: number; maxHealth: number }>;
+  #seq = 0;
+
+  constructor(seed: number, mode: "classic" | "survival", ticksPerFrame: number) {
+    this.sim = createRunSim({
+      mode,
+      creatureId: "emberling",
+      difficulty: "Normal",
+      runSeed: seed,
+    });
+    this.#ticksPerFrame = ticksPerFrame;
+    const stores = this.sim.world.stores.byName;
+    this.#enemies = stores.get("Enemy") as Rows<{ faction?: number }>;
+    this.#transforms = stores.get("Transform") as { positionOf(slot: number): Point | undefined };
+    this.#players = stores.get("Player") as Rows<unknown>;
+    this.#health = stores.get("Health") as Rows<{ health: number; maxHealth: number }>;
+    // The calibration a gate does with the keyboard: hold W, let the player stop, hold D.
+    const from = this.player();
+    this.#step(0, 1, 0, 12);
+    this.#step(0, 0, 0, 30);
+    const afterW = this.player();
+    this.#step(1, 0, 0, 12);
+    this.#step(0, 0, 0, 30);
+    const afterD = this.player();
+    this.axes = axesFromCalibration(
+      { x: afterW.x - from.x, z: afterW.z - from.z },
+      { x: afterD.x - afterW.x, z: afterD.z - afterW.z },
+    );
+  }
+
+  get runSeconds(): number {
+    return this.sim.world.run.runTimeS;
+  }
+
+  get dead(): boolean {
+    return this.sim.world.run.phase === "RUN_RESULTS";
+  }
+
+  player(): Point {
+    const run = this.sim.world.progression;
+    return { x: run.playerX, z: run.playerZ };
+  }
+
+  demons(): Point[] {
+    const demons: Point[] = [];
+    for (const slot of this.#enemies.slots()) {
+      if ((this.#enemies.get(slot)?.faction ?? 0) !== 0) continue;
+      const at = this.#transforms.positionOf(slot);
+      if (at !== undefined) demons.push({ x: at.x, z: at.z });
+    }
+    return demons;
+  }
+
+  hpFrac(): number {
+    for (const slot of this.#players.slots()) {
+      const bar = this.#health.get(slot);
+      if (bar !== undefined) return bar.maxHealth > 0 ? bar.health / bar.maxHealth : 0;
+    }
+    return 0;
+  }
+
+  /** Step up to `ticks` ticks on one held frame of input; an opened offer or the death ends it. */
+  #step(moveX: number, moveY: number, pressed: number, ticks: number): void {
+    const diagonal = moveX !== 0 && moveY !== 0 ? Math.SQRT1_2 : 1;
+    for (let i = 0; i < ticks; i += 1) {
+      stepSimulation(this.sim, 1, {
+        move: { x: moveX * diagonal, y: moveY * diagonal },
+        aimYaw: 0,
+        aimPitch: 0,
+        buttons: i === 0 ? pressed : 0,
+        pressed: i === 0 ? pressed : 0,
+        seq: this.#seq,
+      });
+      this.#seq += 1;
+      if (this.sim.world.progression.levelUpState === "LU_PRESENT" || this.dead) return;
+    }
+  }
+
+  /**
+   * Answer the open offer: a round-end offer by Skip, or left open when `leaveRound`; a
+   * level-up by the drive's rule. Returns "round" when it left a round-end offer open.
+   */
+  #answer(drive: SimDrive, leaveRound: boolean): "round" | "answered" {
+    const run = this.sim.world.progression;
+    if (run.openOfferSource === "round") {
+      if (leaveRound) return "round";
+      deliverLevelUpSelection(run, { kind: "skip" });
+      return "answered";
+    }
+    const cards = run.openOffer.map((card) => ({
+      kind: UPGRADE_DEFS.find((def) => def.id === card.upgradeDefId)?.category ?? null,
+      upgradeId: card.upgradeDefId as string,
+    }));
+    const pick =
+      drive.answerLevelWith === "pick"
+        ? pickCardIndex(cards, newAbilityIsFireable, drive.watchHp ? this.hpFrac() : null)
+        : null;
+    deliverLevelUpSelection(
+      run,
+      pick === null
+        ? { kind: "skip" }
+        : { kind: "apply", upgradeDefId: run.openOffer[pick]!.upgradeDefId },
+    );
+    return "answered";
+  }
+
+  /**
+   * Play `drive` until its `done`, the death, its budget, or — with `untilRound` — the
+   * round-end offer, which is then left open the way the gate's round drive leaves it.
+   */
+  drive(
+    drive: SimDrive,
+    untilRound = false,
+  ): { end: "done" | "died" | "budget" | "round"; page: FakePage } {
+    const startedAt = this.runSeconds;
+    const page = installFakePage({
+      player: () => (this.dead ? null : this.player()),
+      enemies: () => this.demons(),
+      orbs: () => this.sim.world.progression.orbs.map((orb) => ({ x: orb.x, z: orb.z })),
+      hud: () => this.hpFrac() * 100,
+      frameMs: (this.#ticksPerFrame * 1000) / TICKS_PER_SECOND,
+      cfg: {
+        axes: this.axes,
+        policy: drive.policy,
+        halfExtentM: ARENA_HALF_EXTENT_M,
+        threatRadiusM: drive.threatRadiusM,
+        watchHp: drive.watchHp,
+        solids: startRegionBoxes(),
+        ...(drive.captureAtFramed === undefined ? {} : { captureAtFramed: drive.captureAtFramed }),
+      },
+    });
+    const held = new Set<string>();
+    let seen = 0;
+    for (;;) {
+      if (this.dead) return { end: "died", page };
+      if (this.sim.world.progression.levelUpState === "LU_PRESENT") {
+        if (this.#answer(drive, untilRound) === "round") return { end: "round", page };
+        this.#step(0, 0, 0, 1);
+        continue;
+      }
+      page.runFrames(1);
+      if (page.state().error !== null) throw new Error(page.state().error!);
+      if (drive.done(page)) return { end: "done", page };
+      if (this.runSeconds - startedAt > drive.budgetS) return { end: "budget", page };
+      let pressed = 0;
+      for (; seen < page.events.length; seen += 1) {
+        const event = page.events[seen]!;
+        if (event.type === "keyup") held.delete(event.code);
+        else {
+          held.add(event.code);
+          if (event.code === "ShiftLeft") pressed |= INPUT_BUTTON.DASH;
+          if (event.code === "Space") pressed |= INPUT_BUTTON.JUMP;
+        }
+      }
+      this.#step(
+        (held.has("KeyD") ? 1 : 0) - (held.has("KeyA") ? 1 : 0),
+        (held.has("KeyW") ? 1 : 0) - (held.has("KeyS") ? 1 : 0),
+        pressed,
+        this.#ticksPerFrame,
+      );
+    }
+  }
+}
+
+/** The seed the P15 gate pins, and the count and budget of its crowd capture (`15` §11.5). */
+const P15_SEED = 0xc1a5_51c3;
+const CROWD_MIN = 30;
+const CROWD_WAIT_S = 300;
+
+/**
+ * The P15 gate's run up to its crowd capture: the first round played by the flee drive, picking, to the
+ * round-end offer, that offer skipped, then `crowd` until a frame frames {@link CROWD_MIN}.
+ */
+function crowdRun(
+  seed: number,
+  ticksPerFrame: number,
+  crowd: Pick<SimDrive, "policy" | "answerLevelWith" | "watchHp">,
+): string {
+  const run = new SimRun(seed, "classic", ticksPerFrame);
+  const round = run.drive(
+    {
+      policy: "flee",
+      answerLevelWith: "pick",
+      watchHp: false,
+      threatRadiusM: 10,
+      budgetS: 180,
+      done: () => false,
+    },
+    true,
+  );
+  if (round.end !== "round") return `round 1: ${round.end}`;
+  deliverLevelUpSelection(run.sim.world.progression, { kind: "skip" });
+  const drive = run.drive({
+    ...crowd,
+    threatRadiusM: 10,
+    captureAtFramed: CROWD_MIN,
+    budgetS: CROWD_WAIT_S,
+    done: (page) => page.capture()?.framed != null,
+  });
+  return drive.end === "done" ? "framed" : `${drive.end}, peak ${drive.page.capture()?.peakFramed}`;
+}
+
+describe("the crowd drive on the real sim (15 §11.5)", () => {
+  /** Seed by ticks a frame: the gate's seed and two more, on a fast host and on the slowest. */
+  const grid: [number, number][] =
+    process.env["HORDEN_DRIVE_GRID"] === "long"
+      ? Array.from({ length: 24 }, (_, i) => i).flatMap((i): [number, number][] =>
+          [1, 2, 5].map((rate): [number, number] => [i === 0 ? P15_SEED : i, rate]),
+        )
+      : [
+          [P15_SEED, 1],
+          [P15_SEED, 5],
+          [3, 1],
+          [3, 5],
+          [5, 1],
+          [5, 5],
+        ];
+
+  it("gather frames the crowd in every cell of the grid, level-ups skipped", () => {
+    const short = grid
+      .map(([seed, rate]) => ({
+        cell: `seed ${seed} at ${rate} ticks a frame`,
+        end: crowdRun(seed, rate, { policy: "gather", answerLevelWith: "skip", watchHp: false }),
+      }))
+      .filter((cell) => cell.end !== "framed");
+    expect(short).toEqual([]);
+  });
+
+  it("the push drive it replaced does not: the grid tells the two apart", () => {
+    const framed = grid.filter(
+      ([seed, rate]) =>
+        crowdRun(seed, rate, { policy: "push", answerLevelWith: "pick", watchHp: true }) ===
+        "framed",
+    );
+    expect(framed.length).toBeLessThan(grid.length);
   });
 });
