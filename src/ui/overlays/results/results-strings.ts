@@ -57,6 +57,8 @@ export const RESULTS_CATALOG = defineCatalog(
     rankKept: "Your character's rank was kept on this device.",
     /** C4, `08` §2.5.5. */
     unbanked: "Unlocks and Essence from this run are kept only if you choose Keep progress.",
+    /** The `13` §10 stress scene saves nothing (D-557). */
+    stressSceneNotice: "Stress scene: no progress from this run was saved.",
     railOutcome: "Outcome",
     railStats: "Stats",
     railEssence: "Essence",
@@ -130,6 +132,7 @@ export const RESULTS_CATALOG = defineCatalog(
     unlockKept: "已保留 ✓",
     rankKept: "你的角色等級已保留在這台裝置上。",
     unbanked: "只有選擇「保留進度？」，這次冒險的解鎖與精華才會保留。",
+    stressSceneNotice: "壓力測試場景：這次冒險的進度沒有儲存。",
     railOutcome: "結果",
     railStats: "數據",
     railEssence: "精華",

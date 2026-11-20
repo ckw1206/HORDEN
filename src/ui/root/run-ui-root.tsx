@@ -76,6 +76,11 @@ export function RunUiRoot(props: {
         <HudEnvContext.Provider value={hudEnv(locale)}>
           <ConnectedHud />
         </HudEnvContext.Provider>
+        {props.persistence?.stressScene === true ? (
+          <div className="hz-scene-marker" role="status" data-testid="hud-stress-scene">
+            {hudStrings(locale).stressSceneMarker}
+          </div>
+        ) : null}
         <ConnectedLevelUp
           locale={locale}
           {...(props.resolveCopy === undefined ? {} : { resolveCopy: props.resolveCopy })}

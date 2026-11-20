@@ -83,6 +83,7 @@ export const HUD_CSS = `
 .hz-loot-toast[data-rarity="ultimate"]{border-left-color:var(--hz-rarity-ultimate)}
 .hz-round{font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
 
+.hz-scene-marker{position:absolute;bottom:var(--hz-safe);left:50%;transform:translateX(-50%);padding:2px 10px;background:var(--hz-danger);color:var(--hz-cream);border:2px solid var(--hz-ink);font-family:var(--hz-font-label);font-size:var(--hz-fs-13);letter-spacing:.08em;pointer-events:none}
 .hz-hud-top-centre{position:absolute;top:var(--hz-safe);left:50%;transform:translateX(-50%);width:44%;display:flex;flex-direction:column;align-items:center;gap:var(--hz-space-2)}
 .hz-boss{align-self:stretch;display:flex;flex-direction:column;gap:var(--hz-space-1)}
 .hz-boss-head{display:flex;align-items:center;gap:var(--hz-space-2)}

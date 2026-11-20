@@ -16,7 +16,13 @@ import { SaveService } from "@/services/save";
 import { HEARTWOOD_EFFECTS } from "@/sim/heartwoods";
 import { HubShell } from "@/ui/shell";
 import { publishMenuPress } from "@/ui/store";
-import { createRunSurface, newRunSeed } from "@/app/run";
+import {
+  createRunSurface,
+  createStressScenario,
+  newRunSeed,
+  STRESS_SETUP,
+  stressSceneRequested,
+} from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
 import { createAudioHost } from "./audio-host";
 import { mountNotices } from "./notices";
@@ -88,8 +94,25 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     padSource: createBrowserPadSource(root.ownerDocument.defaultView?.navigator ?? navigator),
     doc: root.ownerDocument,
   });
+  // `?scene=stress` runs the `13` §10 stress scene instead of the hub (D-557): a scripted run that
+  // saves nothing. Without the parameter the shell is built exactly as before.
+  const stress = stressSceneRequested(root.ownerDocument.defaultView?.location.search ?? "");
   const controller = createAppController({
     ...deps,
+    ...(stress
+      ? {
+          scenario: createStressScenario(),
+          // Main Menu from the scene reloads the page without `scene`: a fresh hub, no scenario.
+          leaveScene: () => {
+            const location = root.ownerDocument.defaultView?.location;
+            if (location === undefined) return false;
+            const url = new URL(location.href);
+            url.searchParams.delete("scene");
+            location.replace(url.href);
+            return true;
+          },
+        }
+      : {}),
     createInput: (inputDeps) =>
       deps.createInput({ ...inputDeps, devices, onMenuPress: publishMenuPress }),
     audio,
@@ -113,21 +136,30 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
   root.appendChild(container);
   const hub = createRoot(container);
   let disposed = false;
-  void paintAfterSettings(
-    controller,
-    () =>
-      hub.render(
-        <HubShell
-          store={controller.hubStore}
-          port={controller.port}
-          settingsStore={controller.settingsStore}
-          loadContent={controller.loadContent}
-          onBeginRun={controller.beginRun}
-          heartwoods={HEARTWOOD_INFO}
-        />,
-      ),
-    () => !disposed,
-  );
+  if (stress) {
+    controller.loadContent().then(
+      () => {
+        if (!disposed) controller.beginRun(STRESS_SETUP);
+      },
+      (error: unknown) => console.error(error),
+    );
+  } else {
+    void paintAfterSettings(
+      controller,
+      () =>
+        hub.render(
+          <HubShell
+            store={controller.hubStore}
+            port={controller.port}
+            settingsStore={controller.settingsStore}
+            loadContent={controller.loadContent}
+            onBeginRun={controller.beginRun}
+            heartwoods={HEARTWOOD_INFO}
+          />,
+        ),
+      () => !disposed,
+    );
+  }
 
   // A durable setting changed just before the page goes away still reaches the save (`12` §8.2).
   const onPageHide = (): void => {

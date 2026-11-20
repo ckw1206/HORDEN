@@ -1,6 +1,8 @@
 // `app/run` module barrel (10-modules.md §4.1): the run's composition root and the pieces it
 // is built from. Re-exports by name only.
 export { createRunDriver } from "./run-driver";
+export type { RunScenario } from "./run-driver";
+export { createStressScenario, stressSceneRequested, STRESS_SETUP } from "./stress-scene";
 export { createRunAudio } from "./audio-sink";
 export type { AudioEngine, AudioPort, RunAudio } from "./audio-sink";
 export { createHitFlashSink } from "./hit-flash-sink";

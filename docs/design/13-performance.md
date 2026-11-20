@@ -270,7 +270,7 @@ Allocation is permitted **only outside the hot path**:
 | Medium | 90 | **new** `PERF_DRAW_CALL_BUDGET_MED` |
 | Low | 60 | **new** `PERF_DRAW_CALL_BUDGET_LOW` |
 
-Read from `renderer.info.render.calls` (§11.1). Reasoning: at 250 enemies + 900 projectiles the *only* way to stay under 150 is aggressive instancing (§7.4); this number exists to make a per-enemy `Mesh` impossible. `07` `Decoration props (render only)` draw budget falls under this line — decorations are merged/batched and share the budget.
+Read from `renderer.info.render.calls` (§11.1), in the browser at the §10 stress scene loaded as `/?scene=stress` (D-557). Reasoning: at 250 enemies + 900 projectiles the *only* way to stay under 150 is aggressive instancing (§7.4); this number exists to make a per-enemy `Mesh` impossible. `07` `Decoration props (render only)` draw budget falls under this line — decorations are merged/batched and share the budget.
 
 ### 7.2 Triangle budget
 
@@ -429,6 +429,31 @@ Asymmetric: **step down fast, step up slow.**
 | **Tiers measured** | The scene is measured at **High** (the pass/fail gate in §12) and re-measured at Low (to confirm the ladder actually buys headroom). |
 
 Everything in this table is scriptable from existing content and rules; the scene needs no content the MVP does not already ship (init brief §20).
+
+**The scene in the browser (`DECISIONS.md` D-557).** The production bundle runs this scene when the page is loaded at `/?scene=stress`: the same definition the headless scene steps (`src/app/run/stress-scene`: the seed, the role-mapped loadout, the synthetic input, the two load drivers that hold the enemy and projectile populations at their caps through the production spawn drain and projectile store, and the player held at a huge health pool), played by the run driver with no input service and no bot. The render-counter gate (§7.1, §7.2; `14` §15.3) measures there, so the load is reached from fixed sim ticks on every run and never depends on a player surviving. Without the parameter the page is the game, unchanged. The browser timings of this run are this host's, not §12's.
+
+### 10.1 Stress-scene parameters (`src/app/run/stress-scene`, `DECISIONS.md` D-557)
+
+The numbers the scene's synthetic input and load drivers use. Each is a named constant in `stress-scene.ts` that cites its ID; a change moves the scene's state hash, which `tests/headless/perf-stress-smoke.test.ts` pins. IDs are permanent and appended.
+
+| ID | Constant | Value | Unit | Meaning |
+|---|---|---|---|---|
+| SS-10.1 | `LEG_TICKS` | 150 | ticks | Length of one walking leg of the synthetic input. |
+| SS-10.2 | `ULTIMATE_PERIOD_TICKS` | 600 | ticks | The ultimate is pressed on every multiple of this tick. |
+| SS-10.3 | `ENEMY_TOPUP_PER_TICK` | 4 | spawns per tick | Most enemy spawn requests the driver appends in one tick, up to `MAX_ENEMIES_ALIVE` (R-11.14). |
+| SS-10.4 | `PROJECTILE_TOPUP_PER_TICK` | 24 | spawns per tick | Most projectile spawns the driver attempts in one tick, up to `MAX_PROJECTILES_ALIVE` (R-11.14). |
+| SS-10.5 | `PROJECTILE_LIFETIME_TICKS` | 90 | ticks | Lifetime of a driver projectile. |
+| SS-10.6 | `PROJECTILE_SPEED_MPS` | 18 | m/s | Speed of a driver projectile. |
+| SS-10.7 | `PROJECTILE_DAMAGE` | 4 | damage | Base damage of a driver projectile. |
+| SS-10.8 | `SPAWN_LIMIT_M` | 66 | m | Half-extent enemy spawns are clamped inside (inside `ARENA_EXTENT_MAIN`, R-2.3, with a margin). |
+| SS-10.9 | `SPAWN_RING_BASE_M` | 22 | m | Nearest spawn radius from the player. |
+| SS-10.10 | `SPAWN_RING_STEP_M` | 4 | m | Step between successive spawn radii. |
+| SS-10.11 | `SPAWN_RING_STEPS` | 5 | radii | How many radii the spawn ring cycles through. |
+| SS-10.12 | `STRESS_PLAYER_HEALTH` | 1e12 | health | The player's health pool, so the scene outlives its window. |
+
+Also in the module, by name only: the 8-move compass cycle, the 32-direction ring table, the deck stride that interleaves the R-11.16 weights, and the ring strides (7 for enemies, 5 for projectiles). They fix the scene's shape and are pinned by the same hash and by `tests/headless/stress-ring.test.ts`.
+
+**What the scene shows the player.** Under the scene the run saves nothing, so the HUD carries a persistent "Stress scene: not saved" marker, and the results screen says nothing from the run was saved and offers no Keep progress. The HUD's Essence and Gold keep accruing as the sim computes them: they are what the gate measures, so the marker, not a hidden value, is what keeps the screen truthful. Main Menu leaves the scene by reloading the page without `scene`, because the controller holds the scenario for its whole life and a hub shown after a quit would start the scene again. Settings changed from the scene's pause menu are saved as usual: they are not progress.
 
 ---
 

@@ -24,6 +24,7 @@
  *   and the run seed, and its snapshot is pushed into the store with the frame's other figures.
  */
 
+import type { InputFrame } from "@/core/input";
 import type { EventSink, RunResultSummary, RunUiBridge, UiProjection } from "@/core/contracts";
 import {
   createUiProjection,
@@ -65,6 +66,22 @@ import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
 import { currentRunDevTap } from "./run-dev-tap";
 import { createRunUiBridge, type BridgeHost } from "./run-ui-bridge";
 
+/**
+ * A scripted run (the `13` §10 stress scene, D-557): it builds the run's sim, supplies each
+ * tick's input in place of the input service's, and does work at the tick's edges. The driver
+ * steps one tick at a time under a scenario, so the work runs at every tick boundary.
+ */
+export interface RunScenario {
+  /** Build the run's sim, publishing its events to `events`; the scenario owns the seed. */
+  buildSim(events: EventSink): Sim;
+  /** Runs before each tick. */
+  beforeTick(sim: Sim): void;
+  /** The input frame of the tick numbered `tick`. */
+  inputAt(tick: number): InputFrame;
+  /** Runs after each tick. */
+  afterTick(sim: Sim): void;
+}
+
 /** The seams a {@link RunDriver} is built from. */
 export interface RunDriverDeps {
   /** Mount a renderer into a host; throws when WebGL is unavailable. */
@@ -86,6 +103,8 @@ export interface RunDriverDeps {
    * over the authored content.
    */
   readonly buildSim?: (runSeed: number, events: EventSink) => Sim;
+  /** A scripted run in place of the player's (the stress scene); absent, the run is the player's. */
+  readonly scenario?: RunScenario;
   /** Schedule `callback` for the next frame; returns a cancel token. */
   readonly requestFrame: (callback: (nowMs: number) => void) => number;
   /** Cancel a scheduled frame. */
@@ -162,7 +181,11 @@ export function createRunDriver(
   store: RunUiStore,
   deps: RunDriverDeps,
 ): RunDriver {
+  const scenario = deps.scenario;
   const buildSim =
+    (scenario === undefined
+      ? undefined
+      : (_seed: number, events: EventSink): Sim => scenario.buildSim(events)) ??
     deps.buildSim ??
     ((runSeed: number, events: EventSink): Sim =>
       createRunSim({ ...P1_RUN_SETUP, runSeed }, loadRunContent(), events));
@@ -365,6 +388,14 @@ export function createRunDriver(
     const impactInfo = { cause: 0 as ImpactKind, handle: 0, self: false };
     const loop = createSimLoop({
       step: (dtTicks, latched) => {
+        if (scenario !== undefined) {
+          for (let i = 0; i < dtTicks; i += 1) {
+            scenario.beforeTick(sim);
+            stepSimulation(sim, 1, scenario.inputAt(sim.world.tick));
+            scenario.afterTick(sim);
+          }
+          return;
+        }
         const tap = currentRunDevTap();
         if (tap === null) {
           stepSimulation(sim, dtTicks, latched);

@@ -21,6 +21,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MAX_ENEMIES_ALIVE, MAX_PROJECTILES_ALIVE } from "@/content/balance";
 import { createPerfCounterChannel } from "@/core/perf";
+import { stateHash } from "@/sim/hash/state-hash";
 import { POOL_CAPACITIES } from "@/sim/ecs/pools";
 import type { ProjectileStore } from "@/sim/combat";
 import { playerHandleOf } from "@/sim/player";
@@ -99,6 +100,27 @@ describe("stress tape fixture (13 §10, D-308)", () => {
     expect(slots.active[1]!.defId).toBe(STRESS_ROLE_MAPPING.fan.abilityId);
     expect(slots.active[2]!.defId).toBe(STRESS_ROLE_MAPPING.zone.abilityId);
     expect(slots.ultimate!.defId).toBe(STRESS_ROLE_MAPPING.summonAndCreatureUltimate.abilityId);
+  });
+});
+
+/**
+ * The scene's state hash after {@link SMOKE_TICKS} ticks and its enemy and projectile counts at
+ * that tick. Any change to the scene's parameters (`13` §10 SS-10.1 to SS-10.12) or to the sim
+ * moves them. A deliberate change re-records them here.
+ */
+const PINNED = { hash: 7825458054877464495n, enemies: 250, projectiles: 887 };
+
+describe("the stress scene is pinned (13 §10 SS-10.*, R-16.5)", () => {
+  it("reaches a recorded state hash and population at tick 600", () => {
+    const { tape } = loadStressTape();
+    const scene = buildStressScene(STRESS_LOAD_ON);
+    for (let i = 0; i < SMOKE_TICKS; i += 1) stepStress(scene, tape);
+    const at = sampleLoad(scene);
+    expect({
+      hash: stateHash(scene.sim.world),
+      enemies: at.enemies,
+      projectiles: at.projectiles,
+    }).toEqual(PINNED);
   });
 });
 

@@ -49,7 +49,7 @@ export const NOTICE_CREATURE_UNAVAILABLE = "That creature is not unlocked yet.";
 /** The browser seams and services the controller is built from. */
 export interface AppControllerDeps extends Pick<
   RunDriverDeps,
-  "createRenderer" | "newSeed" | "requestFrame" | "cancelFrame" | "audio"
+  "createRenderer" | "newSeed" | "requestFrame" | "cancelFrame" | "audio" | "scenario"
 > {
   readonly save: AppSave;
   /** Build the input service over a run's host (relayed to the settings). */
@@ -62,6 +62,12 @@ export interface AppControllerDeps extends Pick<
   readonly validateContent?: () => void;
   /** Loads the physics engine before the Start screen is usable; defaults to the real loader (D-529). */
   readonly initPhysics?: () => Promise<void>;
+  /**
+   * Leave a scripted run (the stress scene) for the page without it. Called instead of the menu
+   * return, because the controller holds the scenario for its whole life (D-557). Returns false
+   * when it could not navigate, so the run is left standing.
+   */
+  readonly leaveScene?: () => boolean;
   /** Report an error that is also shown to the player (the console, in the browser). */
   readonly onError?: (error: unknown) => void;
 }
@@ -223,12 +229,18 @@ export function createAppController(deps: AppControllerDeps): AppController {
         cancelFrame: deps.cancelFrame,
         onRestartFailure: failRun,
         ...(deps.audio === undefined ? {} : { audio: deps.audio }),
+        ...(deps.scenario === undefined ? {} : { scenario: deps.scenario }),
         save: deps.save,
-        saveWritable: () => writable,
+        // A scripted run is not a real run: it writes no progress and settles nothing (D-557).
+        saveWritable: () => writable && deps.scenario === undefined,
         saveRefusalNotice: () => refusalNotice,
         settings: () => settings.read(),
         onNotice: deps.onNotice,
         onQuitToMenu: () => {
+          if (deps.scenario !== undefined && deps.leaveScene?.() === true) {
+            teardownRoute();
+            return;
+          }
           void controller.quitRun();
         },
       });

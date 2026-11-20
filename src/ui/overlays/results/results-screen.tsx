@@ -62,6 +62,8 @@ export interface ResultsPersistence {
   readonly loot?: ResultsLootSettle;
   /** Set when the run was modified by the dev admin overlay: the line to show, and no Keep progress (`D-541`). */
   readonly modifiedNotice?: string;
+  /** Set on the `13` §10 stress scene (D-557): the run saves nothing, says so, and offers no Keep progress. */
+  readonly stressScene?: boolean;
 }
 
 const NO_PICKS: readonly BuildPick[] = [];
@@ -101,6 +103,32 @@ function partialTotal(rows: readonly ResultsRow[], count: number): number {
   return total;
 }
 
+/** Whether Keep progress is offered: a guest's unsaved, unmodified run outside the stress scene. */
+export function canKeepProgress(persistence: ResultsPersistence): boolean {
+  return (
+    persistence.guest &&
+    !persistence.kept &&
+    persistence.modifiedNotice === undefined &&
+    persistence.stressScene !== true
+  );
+}
+
+/** The key and pad context: the view's `canKeepProgress`, withheld once a Keep is in flight. */
+export function buildResultsKeyContext(
+  persistence: ResultsPersistence | undefined,
+  keepRequested: boolean,
+  finished: boolean,
+  actions: ResultsActions,
+  skip: () => void,
+): ResultsKeyContext {
+  return {
+    finished,
+    canKeep: persistence !== undefined && canKeepProgress(persistence) && !keepRequested,
+    actions,
+    skip,
+  };
+}
+
 /** The screen's markup. Pure; no hooks. */
 export function ResultsScreenView(props: {
   readonly view: ResultsView;
@@ -129,7 +157,8 @@ export function ResultsScreenView(props: {
   // `08` §2.5.5: on the guest path the chip renders only while an accepted conversion is in
   // flight, never against a lane that has nothing to save.
   const showChip = (!guest && persistence.saving) || (guest && keepRequested && !persistence.kept);
-  const canKeep = guest && !persistence.kept && persistence.modifiedNotice === undefined;
+  const unsaved = persistence.modifiedNotice !== undefined || persistence.stressScene === true;
+  const canKeep = canKeepProgress(persistence);
   const settleLines =
     persistence.loot === undefined ? [] : buildLootSettleLines(persistence.loot, view.locale);
   const register = (element: HTMLButtonElement | null): void => {
@@ -348,10 +377,12 @@ export function ResultsScreenView(props: {
       </div>
 
       <div className="hz-results-actions" data-testid="results-actions">
-        {persistence.modifiedNotice === undefined ? null : (
+        {persistence.stressScene === true ? (
+          <Notice text={t.stressSceneNotice} testId="results-modified" />
+        ) : persistence.modifiedNotice === undefined ? null : (
           <Notice text={persistence.modifiedNotice} testId="results-modified" />
         )}
-        {guest && stage >= 3 && persistence.modifiedNotice === undefined ? (
+        {guest && stage >= 3 && !unsaved ? (
           <div className="hz-results-notes" data-testid="results-guest-notes">
             <Notice text={t.rankKept} tone="kept" testId="results-rank-kept" />
             {persistence.kept ? null : <Notice text={t.unbanked} testId="results-unbanked" />}
@@ -478,16 +509,13 @@ export function ResultsScreen(props: {
   );
 
   const keyContext = useRef<ResultsKeyContext | null>(null);
-  keyContext.current = {
-    finished: reveal.stage >= REVEAL_FINAL_STAGE,
-    canKeep:
-      props.persistence?.guest === true &&
-      !props.persistence.kept &&
-      props.persistence.modifiedNotice === undefined &&
-      !keepRequested,
-    actions: wired,
+  keyContext.current = buildResultsKeyContext(
+    props.persistence,
+    keepRequested,
+    reveal.stage >= REVEAL_FINAL_STAGE,
+    wired,
     skip,
-  };
+  );
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (keyContext.current === null) return;

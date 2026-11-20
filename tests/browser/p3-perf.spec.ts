@@ -9,11 +9,8 @@ import {
   PLAYER_INSTANCE_CAPACITY,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
-  ARENA_HALF_EXTENT_M,
 } from "@/render/scene";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
-import { calibrateAxes, fleeUntil } from "./p15-bot";
-import { readPositions, installProbe } from "./p15-probe";
 import {
   bestLoadSample,
   evaluateStressSample,
@@ -45,20 +42,22 @@ import {
  * full measured window the stress scene defines (`13` §10), so a target run plays on for that
  * window from the frame last drawn when the spec's poll first sees the enemy lane at the cap
  * (possibly a few frames after the first frame at the cap) and refuses to record or assert
- * anything when the window comes up short — a player death ends it quietly, and the run then
- * fails on the window instead. The window is not held at the load: the bot keeps playing and the
- * enemy count moves, so both artifacts report the window's load profile (frames at the cap, their
- * share, the fewest enemy rows) beside the rows judged on it. A target run fails at once on a
+ * anything when the window comes up short. The enemy count is not held exactly at the load, so
+ * both artifacts report the window's load profile (frames at the cap, their share, the fewest
+ * enemy rows) beside the rows judged on it. A target run fails at once on a
  * software renderer, before the window starts. Without
  * `P3_TARGET_HW` frame times are only recorded: this host's headless Chromium draws on a
  * software rasteriser, whose timings are not evidence (`14` §15.2), so the A1 to A4 rows are
  * written `"unmeasured on target"`.
  *
- * Everything is observed from outside the page (`./p3-perf-capture`): the shipped bundle has no
- * test API. The run is the shipped game, played by the P1.5 bot (`./p15-bot`), which keeps its
- * distance so the spawner's crowd gathers behind it; the sample the counters are judged on is a
- * frame drawn while the enemy lane holds {@link STRESS_ENEMY_ROWS} live rows, the counters and
- * the load being one row of the capture's per-frame table (`14` §15.3 condition 1).
+ * What it measures is the `13` §10 stress scene: the shipped bundle loaded at `/?scene=stress`
+ * (D-557), which runs the scene's definition (`src/app/run/stress-scene`, the one the headless
+ * stress scene uses) as a scripted run with no input and no bot. Its load drivers hold the enemy
+ * and projectile populations at their caps from fixed sim ticks, so the load is reached on every
+ * run and never depends on a player surviving. Everything is observed from outside the page
+ * (`./p3-perf-capture`): the shipped bundle has no test API. The sample the counters are judged
+ * on is a frame drawn while the enemy lane holds {@link STRESS_ENEMY_ROWS} live rows, the
+ * counters and the load being one row of the capture's per-frame table (`14` §15.3 condition 1).
  *
  * **Vacuity controls (`14` §15.4).** The first test runs the same judging function on a
  * synthetic zero sample, on a blank page (the capture installed on a document with no game) and
@@ -92,14 +91,8 @@ const TARGET_WINDOW_MS = loadMeasuredWindowSeconds() * 1000;
 /** A short hold at the load on any host, so more than one frame is judged, ms. */
 const HOLD_MS = 3_000;
 
-/**
- * The run the capture plays: Survival, the mode of `13` §10's scene. Hard is the
- * difficulty the drive can fill the concurrency cap (`MAX_ENEMIES_ALIVE`, R-11.14) on within
- * the load budget: the spawn budget scales with the difficulty multiplier, and the bot holds
- * its kills rare, so the lane fills by spawning alone.
- */
-const RUN_MODE = "survival";
-const RUN_DIFFICULTY = "Hard";
+/** The page the capture loads: the `13` §10 stress scene (D-557), a scripted run on the shipped bundle. */
+const STRESS_URL = "/?scene=stress";
 
 const ENEMY_FLOATS = ENEMY_INSTANCE_CAPACITY * 16;
 const PROJECTILE_FLOATS = PROJECTILE_INSTANCE_CAPACITY * 16;
@@ -113,28 +106,11 @@ async function open(page: Page, options: { waitForGame?: boolean } = {}): Promis
     enemyFloats: ENEMY_FLOATS,
     projectileFloats: PROJECTILE_FLOATS,
   });
-  if (options.waitForGame !== false) {
-    // The bot steers from the positions the renderer was told to draw (`./p15-probe`).
-    await page.addInitScript(installProbe, {
-      seed: PINNED_SEED,
-      matrixFloats: MATRIX_FLOATS,
-      positionFloats: [16, ENEMY_FLOATS, ORB_FLOATS],
-    });
-  }
-  await page.goto("/");
+  await page.goto(options.waitForGame === false ? "/" : STRESS_URL);
   if (options.waitForGame === false) return;
-  // The shipped hub path: the start screen's Play, then on Camp the default creature, a mode and
-  // a difficulty, Begin run.
-  await page.getByTestId("start-play").click();
-  await page.getByTestId(`mode-${RUN_MODE}`).check({ force: true });
-  await page.getByTestId(`difficulty-${RUN_DIFFICULTY}`).check({ force: true });
-  await page.getByTestId("begin-run").click();
+  // The scene starts itself: no hub, no input. The HUD is up once its run is.
   await expect(page.getByTestId("hud")).toBeVisible();
-  await page.locator("[data-game-host]").focus();
 }
-
-const read = (page: Page) => (): ReturnType<typeof readPositions> =>
-  readPositions(page, ENEMY_FLOATS, ORB_FLOATS);
 
 /** The rows from frame `from` on. */
 function slice(rows: FrameRows, from: number): FrameRows {
@@ -258,60 +234,28 @@ test.describe("[P3-perf] render counters on the production build", () => {
       expect(host.softwareGl, `target timings need a GPU, the renderer is ${renderer}`).toBe(false);
     }
 
-    const axes = await calibrateAxes(page, read(page));
-    const drive = (done: () => Promise<boolean>, budgetMs: number, what: string): Promise<void> =>
-      fleeUntil(page, {
-        axes,
-        probe: { enemies: ENEMY_FLOATS, orbs: ORB_FLOATS },
-        done,
-        budgetMs,
-        what,
-        halfExtentM: ARENA_HALF_EXTENT_M,
-        skipOverlays: "any",
-        // Kite the lane: the drive stages on the `KeyS` side of the nearest demon and walks
-        // toward it, which wakes the pack; the flee push takes over inside the threat
-        // radius, so the lane is held from off contact at the auto-fire's reach, and kills
-        // keep landing. The goal is the concurrency cap (`MAX_ENEMIES_ALIVE`, R-11.14)
-        // reached by spawning alone, so the run must not grow into the spawner: level-up
-        // offers are skipped, the build stays at its base damage, and the kills the
-        // auto-fire still lands thin the pack only while the ramp is behind. Standing off
-        // the pack is what lets recovery (`R-7.2`) refill the bar between contacts. The bar
-        // gates the break-off retreat so a cornered run retreats instead of dying.
-        policy: "kite",
-        threatRadiusM: 8,
-        watchHp: true,
-      });
-
-    // Play until the enemy lane holds the stress load in the frame just drawn.
+    // The scene reaches the enemy cap by its own load driver at a fixed sim tick, whatever the
+    // host's frame rate: the spec only waits for the frame that draws it.
     const peakSeen = { enemyLive: 0 };
-    await drive(
-      async () => {
-        const last = await readLastSample(page);
-        if (last === null) return false;
-        peakSeen.enemyLive = Math.max(peakSeen.enemyLive, last.enemyLive);
-        if (process.env.P3_PERF_LOG === "1" && last.index % 40 === 0) {
-          console.log(`frame ${last.index} enemies ${last.enemyLive} calls ${last.calls}`);
-        }
-        return last.enemyLive >= STRESS_ENEMY_ROWS;
-      },
-      LOAD_WAIT_MS,
-      `the enemy lane holding ${STRESS_ENEMY_ROWS} live rows`,
-    );
+    await expect
+      .poll(
+        async () => {
+          const last = await readLastSample(page);
+          if (last === null) return 0;
+          peakSeen.enemyLive = Math.max(peakSeen.enemyLive, last.enemyLive);
+          return last.enemyLive;
+        },
+        { timeout: LOAD_WAIT_MS, intervals: [100] },
+      )
+      .toBeGreaterThanOrEqual(STRESS_ENEMY_ROWS);
     const loadFrame = (await readLastSample(page))!.index;
 
-    // Play on from the frame last drawn when the poll above first saw the cap (possibly a few
-    // frames after the first frame at the cap): a short span on any host, the measured window on
-    // target hardware. The enemy count is not held; it is recorded per frame.
+    // Hold the scene from the frame last drawn when the poll above first saw the cap (possibly a
+    // few frames after the first frame at the cap): a short span on any host, the measured window
+    // on target hardware. The scene's player does not die, so the hold always runs its span.
     const holdMs = TARGET_HW ? TARGET_WINDOW_MS : HOLD_MS;
     const heldStart = Date.now();
-    try {
-      await drive(async () => Date.now() - heldStart >= holdMs, holdMs + 10_000, "the hold");
-    } catch (error) {
-      // A player death inside the hold ends it early, leaving heldMs short of holdMs; on a
-      // target run the window checks below fail on it (`13` §12 judges A1 to A4 over the full
-      // measured window). A record-only run keeps what it recorded.
-      if (!/died first/.test(String(error))) throw error;
-    }
+    await page.waitForTimeout(holdMs);
     const heldMs = Date.now() - heldStart;
 
     // Let the frame in flight land before reading the rows, so the recorded window reaches the
@@ -375,10 +319,14 @@ test.describe("[P3-perf] render counters on the production build", () => {
             : shortWindow;
 
     const scene =
-      "The page plays Survival on Normal with the pinned test seed and the kiting bot; " +
-      "this is the browser load, not the 13 §10 stress scene, so no row here measures " +
-      "that scene (14 §15.5).";
+      "The page runs the 13 §10 stress scene (`?scene=stress`, D-557): Survival on the verdant " +
+      "arena, the scene's seed and role-mapped loadout, the enemy and projectile populations " +
+      "held at their caps by the scene's load drivers, a synthetic input and the player held " +
+      "at a huge health pool. This host's frame times are not the scene's timings (14 §15.5).";
 
+    console.log(
+      `P3-perf measured: enemy rows ${sample.enemyLive}, projectile rows ${sample.projectileLive}, draw calls ${sample.calls} (budget ${budgets.drawCalls}), triangles ${sample.triangles} (budget ${budgets.triangles}), max over ${framesAtLoad} frames at load: calls ${maxCalls}, triangles ${maxTriangles}`,
+    );
     // Written before the assertions, so a failing run still leaves its evidence.
     writeFileSync(
       resolve(ARTIFACTS, "P3-render-counters.json"),

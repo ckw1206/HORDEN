@@ -56,6 +56,7 @@ export interface RunLifecycleDeps extends Pick<
   | "cancelFrame"
   | "onRestartFailure"
   | "audio"
+  | "scenario"
 > {
   /** The save boundary the run settles through. */
   readonly save: RunSaveSeam;
@@ -144,7 +145,9 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
   const listeners = new Set<(persistence: ResultsPersistence) => void>();
   let started: StartedConfig | null = null;
   let run: RunState | null = null;
-  let persistence: ResultsPersistence = GUEST_IDLE;
+  // A scenario never builds run state through this lifecycle, so its flag is set from the start.
+  let persistence: ResultsPersistence =
+    deps.scenario === undefined ? GUEST_IDLE : { ...GUEST_IDLE, stressScene: true };
   let disposed = false;
 
   /** The persistence as the run state set it, before the modified-run notice is added. */
@@ -153,10 +156,14 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
   function setPersistence(base: ResultsPersistence): void {
     basePersistence = base;
     // A modified run says so on its results screen and offers no Keep progress (`D-541`).
-    const next: ResultsPersistence = isRunModified()
+    const flagged: ResultsPersistence = isRunModified()
       ? { ...base, modifiedNotice: NOTICE_MODIFIED_RUN }
       : base;
+    // The stress scene says so in the HUD and on the results, and offers no Keep progress (D-557).
+    const next: ResultsPersistence =
+      deps.scenario === undefined ? flagged : { ...flagged, stressScene: true };
     if (
+      next.stressScene === persistence.stressScene &&
       next.modifiedNotice === persistence.modifiedNotice &&
       next.guest === persistence.guest &&
       next.saving === persistence.saving &&
@@ -279,6 +286,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     cancelFrame: deps.cancelFrame,
     ...(deps.onRestartFailure === undefined ? {} : { onRestartFailure: deps.onRestartFailure }),
     ...(deps.audio === undefined ? {} : { audio: deps.audio }),
+    ...(deps.scenario === undefined ? {} : { scenario: deps.scenario }),
     buildSim,
     hostCommands: {
       quitToMenu: () => {

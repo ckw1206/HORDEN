@@ -15,6 +15,7 @@ import {
   HUD_STRINGS,
   hudViewFromFields,
 } from "@/ui/hud";
+import { hudStrings } from "@/ui/hud";
 import { createRunUiStore, type RunUiStore } from "@/ui/store";
 import { RunUiRoot } from "@/ui/root";
 import { fakeBridge, levelUpProjection, plain, projection } from "./fixtures";
@@ -116,6 +117,38 @@ describe("HudBars markup", () => {
 function render(store: RunUiStore): string {
   return plain(renderToString(<RunUiRoot store={store} bridge={fakeBridge()} />));
 }
+
+describe("the stress scene marker (D-557)", () => {
+  const store = () => createRunUiStore({ projection: projection({}) });
+  const withPersistence = (stressScene: boolean) =>
+    plain(
+      renderToString(
+        <RunUiRoot
+          store={store()}
+          bridge={fakeBridge()}
+          persistence={{
+            guest: true,
+            saving: false,
+            kept: false,
+            ...(stressScene ? { stressScene } : {}),
+          }}
+        />,
+      ),
+    );
+
+  it("shows 'Stress scene: not saved' while the scene runs, and only then", () => {
+    expect(withPersistence(true)).toContain("Stress scene: not saved");
+    expect(withPersistence(true)).toContain('data-testid="hud-stress-scene"');
+    expect(withPersistence(false)).not.toContain("hud-stress-scene");
+    expect(render(store())).not.toContain("hud-stress-scene");
+  });
+
+  it("has a zh-Hant-TW string that differs from English", () => {
+    expect(hudStrings("zh-Hant-TW").stressSceneMarker).not.toBe(
+      hudStrings("en-US").stressSceneMarker,
+    );
+  });
+});
 
 describe("connected HUD", () => {
   it("draws from the store's projection", () => {

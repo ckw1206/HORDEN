@@ -38,6 +38,8 @@ const EN = {
   dash: "Dash",
   /** H10: the persistent enrage tag (`08` §6.6, `R-12.7`). */
   enraged: "Enraged",
+  /** The persistent marker on the `13` §10 stress scene, which saves nothing (D-557). */
+  stressSceneMarker: "Stress scene: not saved",
   /** H7: the ultimate slot's label and its states (`R-5.15`). */
   ultimate: "Ultimate",
   ready: "Ready",
@@ -75,6 +77,7 @@ export const HUD_CATALOG = defineCatalog(EN, {
   portalPrompt: "停留原地以啟動",
   dash: "衝刺",
   enraged: "狂暴",
+  stressSceneMarker: "壓力測試場景：不儲存",
   ultimate: "終極技",
   ready: "就緒",
   cooldown: "冷卻中",

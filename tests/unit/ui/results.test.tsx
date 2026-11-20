@@ -19,7 +19,14 @@ import {
   type ResultsPersistence,
   type RevealState,
 } from "@/ui/overlays";
-import { handleResultsKey, type ResultsKeyEvent } from "@/ui/overlays/results/results-actions";
+import { resultsStrings } from "@/ui/overlays/results/results-strings";
+import {
+  handleResultsKey,
+  handleResultsPad,
+  type ResultsKeyEvent,
+} from "@/ui/overlays/results/results-actions";
+import { buildResultsKeyContext } from "@/ui/overlays/results/results-screen";
+import { PAD_BUTTON } from "@/services/input";
 import type { BuildPick } from "@/ui/store";
 import { createRunUiStore, RunUiProvider } from "@/ui/store";
 import { byTestId, fakeBridge, plain, projection, summary } from "./fixtures";
@@ -409,6 +416,52 @@ describe("guest path (08 §2.5.5, §8.4)", () => {
     expect(kept.html).toContain(RESULTS_EXTRA_STRINGS.kept);
     expect(kept.html).not.toContain("results-unbanked");
     expect(kept.html).not.toContain('results-keep"');
+  });
+
+  it("the stress scene says nothing was saved, offers no Keep progress? and never claims the rank was kept (D-557)", () => {
+    const { html } = screen({}, { persistence: { ...GUEST, stressScene: true } });
+    expect(html).toContain("results-modified");
+    expect(html).toContain("Stress scene: no progress from this run was saved.");
+    expect(html).not.toContain("results-keep");
+    expect(html).not.toContain("results-rank-kept");
+    expect(html).not.toContain("results-unbanked");
+    expect(html).not.toContain("kept on this device");
+    expect(resultsStrings("zh-Hant-TW").stressSceneNotice).not.toBe(
+      resultsStrings("en-US").stressSceneNotice,
+    );
+  });
+
+  it("the key and pad context offers Keep progress only outside the stress scene (D-557)", () => {
+    const keep = (persistence: ResultsPersistence, how: "key" | "pad") => {
+      const bridge = fakeBridge();
+      const ctx = buildResultsKeyContext(
+        persistence,
+        false,
+        true,
+        createResultsActions(bridge),
+        () => {},
+      );
+      if (how === "pad") handleResultsPad(PAD_BUTTON.TOP, ctx);
+      else
+        handleResultsKey(
+          {
+            key: "k",
+            code: "KeyK",
+            repeat: false,
+            ctrlKey: false,
+            altKey: false,
+            metaKey: false,
+            onButton: false,
+            preventDefault() {},
+          },
+          ctx,
+        );
+      return bridge.keepProgress;
+    };
+    for (const how of ["key", "pad"] as const) {
+      expect(keep({ ...GUEST, stressScene: true }, how)).not.toHaveBeenCalled();
+      expect(keep({ ...GUEST, stressScene: false }, how)).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("Keep progress? is the one primary on the guest path; Retry is on the profile path", () => {
