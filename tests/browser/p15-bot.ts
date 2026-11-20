@@ -17,6 +17,8 @@
 import type { Page } from "@playwright/test";
 import { ABILITY_DEFS } from "@/content/abilities";
 import { UPGRADE_DEFS } from "@/content/upgrades";
+import { TICKS_PER_SECOND } from "@/core/time";
+import { MAX_SUB_STEPS } from "@/services/clock";
 import { deliveryKindIsImplemented } from "@/sim/abilities";
 import { CATEGORY_RANK } from "../harness/play-bot";
 import { probePositions, type Point } from "./p15-probe";
@@ -464,10 +466,20 @@ export const STEER_MS = 40;
 /** A demon this close is in contact range, metres — the swarm measure for the burst buttons. */
 export const CLOSE_M = 2.5;
 
-/** Minimum ms between two dash presses, so each press spends one charge (R-3.9). */
+/**
+ * The most run time one drawn frame can carry, ms: a frame steps at most `MAX_SUB_STEPS` ticks
+ * (`R-14.2`) of `1 / TICKS_PER_SECOND` s each (`R-1.1`). The steer loop adds each frame's
+ * length, capped at this, into its own run clock, so the drive's pacing below is counted in
+ * time of the run: on a host that draws slowly the run falls behind the wall clock, and a
+ * pause counted on the wall would let the bot jump and dash many times as often per second of
+ * play as it does on a fast one.
+ */
+export const RUN_MS_PER_FRAME_MAX = (MAX_SUB_STEPS * 1000) / TICKS_PER_SECOND;
+
+/** Minimum ms of the run between two dash presses, so each press spends one charge (R-3.9). */
 export const DASH_COOLDOWN_MS = 400;
 
-/** Minimum ms between two jump presses. */
+/** Minimum ms of the run between two jump presses. */
 export const JUMP_COOLDOWN_MS = 2_000;
 
 /** Hold on a burst key long enough for the fixed step to sample it as a clean press. */
@@ -868,7 +880,7 @@ const STUCK_MIN_M = 0.01;
 /** The span, ms of wall time, over which a held direction must fail to move the player. */
 export const STUCK_WINDOW_MS = 400;
 
-/** How long the slide along the obstacle lasts, ms. */
+/** How long the slide along the obstacle lasts, ms of the run. */
 const STUCK_SLIDE_MS = 700;
 
 /** A drawn frame without a player for this long is a run that ended (`R-7.8`). */
@@ -923,8 +935,11 @@ function installSteerLoop(cfg: SteerCfg): void {
     state.stopped = true;
     releaseAll();
   };
-  let lastDash = Date.now() - DASH_COOLDOWN_MS;
-  let lastJump = Date.now() - JUMP_COOLDOWN_MS;
+  // The run clock the pacing reads: see RUN_MS_PER_FRAME_MAX.
+  let runMs = 0;
+  let lastFrameAt = Date.now();
+  let lastDash = -DASH_COOLDOWN_MS;
+  let lastJump = -JUMP_COOLDOWN_MS;
   const history: { t: number; x: number; z: number; keys: string }[] = [];
   let slideUntil = 0;
   let slideSign = 1;
@@ -943,6 +958,9 @@ function installSteerLoop(cfg: SteerCfg): void {
       return;
     }
     const now = Date.now();
+    // A frame under an open choice returned above: the run stood still, so it adds nothing.
+    runMs += Math.min(now - lastFrameAt, RUN_MS_PER_FRAME_MAX);
+    lastFrameAt = now;
     if (pos.player === null) {
       if (nullSince === null) nullSince = now;
       if (now - nullSince >= EMPTY_READ_MS) {
@@ -1022,7 +1040,7 @@ function installSteerLoop(cfg: SteerCfg): void {
     if (history.length > 0 && history[history.length - 1]!.keys !== keys) history.length = 0;
     history.push({ t: now, x: player.x, z: player.z, keys });
     const pinned = isPinned(history, now);
-    if (direction !== null && slideUntil <= now && pinned) {
+    if (direction !== null && slideUntil <= runMs && pinned) {
       let cx = 0;
       let cz = 0;
       for (const e of pos.enemies) {
@@ -1033,10 +1051,10 @@ function installSteerLoop(cfg: SteerCfg): void {
       const px = -direction.z / dl;
       const pz = direction.x / dl;
       slideSign = cx * px + cz * pz > 0 ? -1 : 1;
-      slideUntil = now + STUCK_SLIDE_MS;
+      slideUntil = runMs + STUCK_SLIDE_MS;
       history.length = 0;
     }
-    if (direction !== null && slideUntil > now) {
+    if (direction !== null && slideUntil > runMs) {
       const dl = Math.hypot(direction.x, direction.z);
       direction = { x: (-direction.z / dl) * slideSign, z: (direction.x / dl) * slideSign };
     }
@@ -1058,16 +1076,16 @@ function installSteerLoop(cfg: SteerCfg): void {
       nearestM,
       retreating: state.retreating,
       hurt,
-      sinceDashMs: now - lastDash,
-      sinceJumpMs: now - lastJump,
+      sinceDashMs: runMs - lastDash,
+      sinceJumpMs: runMs - lastJump,
     });
     if (burst.dash) {
       tap("ShiftLeft");
-      lastDash = now;
+      lastDash = runMs;
     }
     if (burst.jump) {
       tap("Space");
-      lastJump = now;
+      lastJump = runMs;
     }
   };
   const tick = (): void => {
@@ -1115,6 +1133,7 @@ export function buildSteerSource(): string {
     STUCK_MIN_M,
     STUCK_WINDOW_MS,
     STUCK_SLIDE_MS,
+    RUN_MS_PER_FRAME_MAX,
     FRAMED_AHEAD_MIN_M,
     FRAMED_AHEAD_MAX_M,
   };
