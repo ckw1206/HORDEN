@@ -220,7 +220,7 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
   });
 
   it("measured: the two seeds differ in kills and score, and the weaker run folds into the stronger one's rank unchanged", () => {
-    // Seed a kills 5 enemies and scores 123, above seed b (3 kills, 103); both runs last the same
+    // Seed a kills 5 enemies and scores 123, above seed b (4 kills, 113); both runs last the same
     // number of ticks, so `survivalSeconds` is equal. Recorded here because it decides the
     // browser gate's design: the rank record keeps the best of each field, so once seed a has
     // written it, seed b's fold changes no byte and the rank lane commits nothing for the second
@@ -229,8 +229,8 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
     const a = driveSaveLabRun("a").result;
     const b = driveSaveLabRun("b").result;
     expect(a.totalKills).toBe(5);
-    expect(b.totalKills).toBe(3);
-    expect(b.score).toBe(103);
+    expect(b.totalKills).toBe(4);
+    expect(b.score).toBe(113);
     expect(a.totalKills).toBeGreaterThan(b.totalKills);
     expect(a.score).toBeGreaterThan(b.score);
     expect(b.survivalSeconds).toBe(a.survivalSeconds);

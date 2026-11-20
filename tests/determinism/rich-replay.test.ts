@@ -150,10 +150,16 @@ describe("determinism/rich replay gate (R-16.5)", () => {
 
   it("vacuity control: one altered input frame produces a different hash", () => {
     const fixture = loadRich();
-    const frames = fixture.tape.frames.map((f, i) =>
-      i === 200 ? { ...f, move: { x: -f.move.x, y: -f.move.y }, aimYaw: f.aimYaw + 1 } : f,
+    // The first frame at or after tick 200 on which the tape steers: reversing an idle frame
+    // changes nothing, so the control picks a frame whose movement the sim acts on.
+    const steered = fixture.tape.frames.findIndex(
+      (f, i) => i >= 200 && (f.move.x !== 0 || f.move.y !== 0),
     );
-    expect(frames[200]).not.toEqual(fixture.tape.frames[200]);
+    expect(steered, "the tape steers after tick 200").toBeGreaterThanOrEqual(200);
+    const frames = fixture.tape.frames.map((f, i) =>
+      i === steered ? { ...f, move: { x: -f.move.x, y: -f.move.y }, aimYaw: f.aimYaw + 1 } : f,
+    );
+    expect(frames[steered]).not.toEqual(fixture.tape.frames[steered]);
     const altered = replayTape(
       { ...fixture, tape: { frames, at: (seq) => frames[seq] ?? frames[frames.length - 1]! } },
       RICH_OPTIONS,

@@ -51,7 +51,7 @@ import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
 import { PlayBot } from "../../harness/play-bot";
 
-/** The run seed the probe drives (`R-1.2`, `R-16.1`); the first of seeds 1 to 12 whose bot reaches the portal once the world pass added props (D-554). */
+/** The run seed the probe drives (`R-1.2`, `R-16.1`): the first of seeds 1 to 12 whose bot reaches the portal. */
 const RUN_SEED = 1;
 
 /**

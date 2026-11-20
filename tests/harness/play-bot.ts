@@ -70,6 +70,8 @@ const HAZARD_DASH_TICKS = 45;
 const ESCAPE_BOSS_COST_M = 2;
 /** How far ahead the bot checks that its move is not into a wall, metres. */
 const STEER_PROBE_M = 0.5;
+/** A slide along a face is kept while its alignment with the goal heading stays above this (cosine). */
+const SLIDE_TURN_BACK = -0.5;
 /** Spacing of the ramp-side samples along a checked path, metres. */
 const ESCAPE_SAMPLE_M = 0.5;
 const DIAG = Math.SQRT1_2;
@@ -652,13 +654,18 @@ export class PlayBot {
     const dx = out.x;
     const dz = out.z;
     let best = -Infinity;
-    // Keep sliding the way the bot already slides while that still makes headway, so a
-    // push square into a face does not flip between the two tangents every tick.
+    // Keep sliding the way the bot already slides while that heading is free and does not turn
+    // back from the goal, so a face square on to the goal (a box centred on the line to the
+    // portal) is walked round to its end instead of the bot flipping between the two tangents
+    // as the lateral offset changes sign.
     const last = this.#slide;
     if (last >= 0) {
       const lx = ESCAPE_HEADINGS[last]!.x;
       const lz = ESCAPE_HEADINGS[last]!.z;
-      if (lx * dx + lz * dz > 0 && !this.#pathBlocked(here, lx, lz, STEER_PROBE_M, region)) {
+      if (
+        lx * dx + lz * dz > SLIDE_TURN_BACK &&
+        !this.#pathBlocked(here, lx, lz, STEER_PROBE_M, region)
+      ) {
         out.x = lx;
         out.z = lz;
         return out;

@@ -20,8 +20,9 @@
  * portal is live it steers straight onto the anchor and stands there, so
  * `R-1.9`'s charge accrues and every captured tick lands the record on
  * `{25, -25}`. Easy (`R-11.5`): the subject is the record's identity, and the
- * bot arrives at the anchor alive. The seed (2, the first of 1 to 12 once the world pass added props, D-554) is one on which the Mage (80 base
- * health, `R-20.2`) survives the unattended walk to the anchor.
+ * bot arrives at the anchor alive. The seed (2, the first of seeds 1 to 12 that
+ * does) is one on which the Mage (80 base health, `R-20.2`) survives the unattended
+ * walk to the anchor.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
