@@ -1009,9 +1009,8 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
         roundSkipped: 0,
       },
     );
-    while ((await page.getByTestId("level-up-overlay").count()) > 0) {
-      await answerOverlay(page);
-    }
+    // The pause comes straight after the drive here too; it answers any choice left open.
+    await openPause(page);
     await abandonRun(page);
     const earnedB = await resultsEssence(page);
     expect(
