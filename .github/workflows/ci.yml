@@ -16,26 +16,86 @@ concurrency:
 permissions:
   contents: read
 
-# Layout. Two independent jobs, so wall time is the slower one, not the sum:
+# Layout. Two independent jobs:
 #
 #   static  typecheck + lint + build
-#   unit    `vitest run --shard=i/3` (x3 shards; the shards together are `pnpm run test`,
-#           which includes `tests/determinism`, so the determinism gate runs here)
+#   unit    `pnpm run test`, which includes `tests/determinism`, so the determinism gate runs
+#           here. One job, not shards: the self-hosted runner runs jobs one at a time, so
+#           shards would repeat the install without running in parallel; Vitest already uses
+#           every core of the runner.
 #
-# The browser suite is `browser.yml`. Every job is its own verdict, and the matrix runs with
-# `fail-fast: false`, so one red shard never cancels or hides another: the workflow is green
-# only when every job and every shard is green.
+# Every job runs in `node:26.13.0-slim`, the image the golden fixtures are recorded in
+# (docs/design/DECISIONS.md D-558), on the self-hosted x64 Linux runner. The browser suite is
+# `browser.yml`. Every job is its own verdict: the workflow is green only when every job is
+# green.
 jobs:
-  static:
+  # Routes every other job: the self-hosted runner when it is online, GitHub-hosted otherwise.
+  # This job itself always runs on `ubuntu-latest` (it must not depend on the runner it checks),
+  # so it costs GitHub-hosted minutes on every run. A missing secret or a failed API call
+  # defaults to the self-hosted runner, so a token problem never moves CI to paid minutes.
+  pick-runner:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 2
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+      reason: ${{ steps.pick.outputs.reason }}
     steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          self='["self-hosted","Linux","X64","docker","horden"]'
+          emit() {
+            echo "runner=$1" >> "$GITHUB_OUTPUT"
+            echo "reason=$2" >> "$GITHUB_OUTPUT"
+          }
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::RUNNER_STATUS_TOKEN is not set; defaulting to the self-hosted runner."
+            emit "$self" "RUNNER_STATUS_TOKEN is not set, defaulted to self-hosted"
+            exit 0
+          fi
+          if ! body=$(curl -fsS --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$REPO/actions/runners?per_page=100"); then
+            echo "::warning::The runners API call failed; defaulting to the self-hosted runner."
+            emit "$self" "runners API call failed, defaulted to self-hosted"
+            exit 0
+          fi
+          # Busy but online counts as online: the job queues.
+          if ! n=$(echo "$body" | jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "horden"))] | length') \
+            || ! [ "$n" -ge 0 ] 2>/dev/null; then
+            echo "::warning::The runners API reply could not be parsed; defaulting to the self-hosted runner."
+            emit "$self" "runners API reply unreadable, defaulted to self-hosted"
+            exit 0
+          fi
+          if [ "$n" -gt 0 ]; then
+            emit "$self" "a self-hosted runner with label horden is online"
+          else
+            emit '"ubuntu-latest"' "no online self-hosted runner with label horden, fell back to ubuntu-latest"
+          fi
+
+  static:
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runner) }}
+    container:
+      image: node:26.13.0-slim
+    timeout-minutes: 30
+    steps:
+      - run: echo "Host $RUNNER_NAME, ${{ needs.pick-runner.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
+      # The slim image has no git or CA bundle, which `actions/checkout` needs.
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-
       - run: pnpm install --frozen-lockfile
       # Every gate carries `continue-on-error`, and the reporting step that follows reads each
       # one's own outcome. A plain `run:` sequence stops at the first failure and marks the
@@ -88,19 +148,23 @@ jobs:
           exit $status
 
   unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runner) }}
+    container:
+      image: node:26.13.0-slim
+    timeout-minutes: 45
     steps:
+      - run: echo "Host $RUNNER_NAME, ${{ needs.pick-runner.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
+      # The slim image has no git or CA bundle, which `actions/checkout` needs.
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-
       - run: pnpm install --frozen-lockfile
-      # Same files and config as `pnpm run test`, split by Vitest's file-level shard.
-      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
+      - run: pnpm run test

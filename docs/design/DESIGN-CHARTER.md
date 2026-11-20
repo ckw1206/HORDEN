@@ -302,8 +302,13 @@ that bind them to this project. On a project matter, this section overrides `AGE
     documented.
   - **BLOCKED-AND-DOCUMENTED**: cannot proceed; the blocker and its evidence are recorded.
 - The integration branch is `dev`.
-- The CI platform is x64 Linux (`runs-on` in `.github/workflows/ci.yml`). `AGENTS.md` §6 checks
-  platform and engine claims there.
+- The CI platform is the self-hosted x64 Linux runner (labels `self-hosted`, `Linux`, `X64`,
+  `docker`, `horden`; `runs-on` in the workflow files), with every job in the container image
+  `node:26.13.0-slim`, the image the goldens are recorded in (D-558). When no runner with label
+  `horden` is online, a `pick-runner` job (itself on `ubuntu-latest`, so it costs GitHub-hosted
+  minutes on every run) routes the jobs to `ubuntu-latest`, still in that image; a missing
+  `RUNNER_STATUS_TOKEN` or a failed API call defaults to the self-hosted runner. A run's step
+  summary names the host. `AGENTS.md` §6 checks platform and engine claims there.
 - `docs/STATUS.md` stays at or under 80 lines.
 - Comment policy: `horden/no-history-comments` (`tools/eslint-plugin-horden`, tested by
   `tests/architecture/no-history-comments.test.ts`) enforces `AGENTS.md` §5.
