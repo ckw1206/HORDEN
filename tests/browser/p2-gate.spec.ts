@@ -671,7 +671,13 @@ function storedEssence(record: Record<string, unknown>): number {
 
 test.describe("[P2] menus, kinematics, saving and bosses on the production build", () => {
   test("@P2 flow: hub screens, the run's HUD, a jump and a dash", async ({ page }) => {
-    test.setTimeout(240_000);
+    // The sum of the test's own bounds, each wait at its limit: Camp and the HUD 60 s each; the
+    // jump's sampler 60 s; the dash-recharge sampler 120 s; the Essence poll 60 s; seven 30 s
+    // polls and waits (walk, lit pip, dash spend, recharge, hunt, kinds drawn, the jump's lift);
+    // the pip's 10 s return; two default polls and 19 default expects at 5 s; about 4 s of fixed
+    // waits and samples. That is 689 s; the ceiling sits just above it, so a test that fails
+    // does so under the name of the wait that ran out.
+    test.setTimeout(700_000);
     const diagnostics = collectErrors(page);
     await throttleCpu(page);
     await prepare(page);
