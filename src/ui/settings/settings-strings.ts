@@ -31,6 +31,8 @@ export const SETTINGS_CATALOG = defineCatalog(
     resetCancel: "Cancel",
     resetConfirm: "Erase progress",
     resetFailed: "The reset could not be saved. Nothing was erased.",
+    resetUnwritable:
+      "Progress can't be reset: the save on this device was made by a newer version of the game or could not be read. Nothing was erased.",
     on: "On",
     off: "Off",
     graphics: `Graphics quality — ${NOT_IN_PHASE}`,
@@ -93,6 +95,8 @@ export const SETTINGS_CATALOG = defineCatalog(
     resetCancel: "取消",
     resetConfirm: "清除進度",
     resetFailed: "無法儲存重置。沒有清除任何資料。",
+    resetUnwritable:
+      "無法重置進度：此裝置上的存檔來自較新版本的遊戲，或無法讀取。沒有清除任何資料。",
     on: "開",
     off: "關",
     graphics: "畫面品質 — 本階段尚未開放",

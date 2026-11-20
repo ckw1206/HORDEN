@@ -7,10 +7,12 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CLASS_DEFS } from "@/content/classes";
+import type { ClassId } from "@/content/keys";
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { buildCreatureCards, CreatureDetails, hubStrings, RosterStrip } from "@/ui/hub";
+import { createResultsActions, ResultsScreenView } from "@/ui/overlays";
 import { buildResultsView } from "@/ui/overlays/results/results-view";
-import { plain, summary } from "./fixtures";
+import { fakeBridge, plain, summary } from "./fixtures";
 
 const EXPECTED = [
   { classId: "warrior", en: "Bram", zh: "布蘭", enClass: "Warrior", zhClass: "戰士" },
@@ -78,4 +80,36 @@ describe("hero names (R-20.1)", () => {
       ]);
     },
   );
+
+  it.each(LOCALES)(
+    "%s: the rendered results unlock card shows the hero name and the class as its role tag",
+    (locale, nameKey, classKey) => {
+      const view = buildResultsView(
+        { ...summary, unlocksEarned: ["aquafin"] },
+        [],
+        undefined,
+        locale,
+      );
+      const html = plain(
+        renderToString(
+          <ResultsScreenView view={view} actions={createResultsActions(fakeBridge())} />,
+        ),
+      );
+      const archer = EXPECTED[1];
+      expect(html).toContain(`<strong>${archer[nameKey]}</strong>`);
+      expect(html).toMatch(
+        new RegExp(`data-testid="results-unlock-role-aquafin"[^>]*>${archer[classKey]}</span>`),
+      );
+    },
+  );
+
+  it("a creature whose class has no record keeps its own name, in both locales", () => {
+    const base = CHARACTER_DEFS[0]!;
+    const orphan = { ...base, classId: "unrecorded" as ClassId };
+    const [en] = buildCreatureCards([orphan], []);
+    const [zh] = buildCreatureCards([orphan], [], undefined, "zh-Hant-TW");
+    expect(en?.name).toBe(base.displayName);
+    expect(zh?.name).toBe(base.nameZhHant);
+    expect(en?.className).toBe("unrecorded");
+  });
 });

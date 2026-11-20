@@ -7,7 +7,10 @@
 import { SettingsPanel, type SettingsPanelProps } from "../settings";
 
 export interface SettingsScreenProps {
-  readonly settings: Pick<SettingsPanelProps, "store" | "port" | "onResetProgress">;
+  readonly settings: Pick<
+    SettingsPanelProps,
+    "store" | "port" | "onResetProgress" | "resetUnwritable"
+  >;
 }
 
 export function SettingsScreen({ settings }: SettingsScreenProps) {
@@ -20,6 +23,7 @@ export function SettingsScreen({ settings }: SettingsScreenProps) {
         {...(settings.onResetProgress === undefined
           ? {}
           : { onResetProgress: settings.onResetProgress })}
+        resetUnwritable={settings.resetUnwritable === true}
       />
     </main>
   );

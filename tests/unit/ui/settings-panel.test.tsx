@@ -16,10 +16,13 @@ import {
   controlBindings,
   createSettingsActions,
   LATER_ROWS,
+  PROGRESS_IDLE,
+  progressControls,
   SETTINGS_CATALOG,
   SettingsPanelView,
   stepChoice,
   type ProgressControls,
+  type ProgressState,
   type SettingsSection,
 } from "@/ui/settings";
 import { patchInput, resetInputStore } from "@/ui/store";
@@ -551,7 +554,9 @@ describe("Progress section: reset progress (R-15.14)", () => {
   }
   const controls = (over: Partial<ProgressControls> = {}): ProgressControls => ({
     confirming: false,
-    failed: false,
+    pending: false,
+    failure: null,
+    unwritable: false,
     ask: vi.fn(),
     cancel: vi.fn(),
     confirm: vi.fn(),
@@ -613,7 +618,95 @@ describe("Progress section: reset progress (R-15.14)", () => {
   });
 
   it("a failed reset says that nothing was erased", () => {
-    const { els } = progressView(controls({ failed: true }), "en-US");
+    const { els, view } = progressView(controls({ failure: "WRITE_FAILED" }), "en-US");
     expect(els.some((el) => el.props["data-testid"] === "reset-progress-failed")).toBe(true);
+    expect(plain(renderToString(view))).toContain(SETTINGS_CATALOG["en-US"].resetFailed);
+  });
+
+  it("an unwritable save disables the button and says why, in both locales", () => {
+    for (const locale of ["en-US", "zh-Hant-TW"] as const) {
+      const { els } = progressView(controls({ unwritable: true }), locale);
+      const button = byId(els, "setting-reset-progress-control");
+      expect(button.props["disabled"], locale).toBe(true);
+      expect(byId(els, "setting-reset-progress-help").props["children"], locale).toBe(
+        SETTINGS_CATALOG[locale].resetUnwritable,
+      );
+    }
+    expect(SETTINGS_CATALOG["zh-Hant-TW"].resetUnwritable).not.toBe(
+      SETTINGS_CATALOG["en-US"].resetUnwritable,
+    );
+  });
+
+  it("a reset refused as SAVE_UNWRITABLE shows its own reason, not the failed-write line", () => {
+    const { view } = progressView(controls({ failure: "SAVE_UNWRITABLE" }), "en-US");
+    const html = plain(renderToString(view));
+    expect(html).toContain(SETTINGS_CATALOG["en-US"].resetUnwritable.replace("'", "&#x27;"));
+    expect(html).not.toContain(SETTINGS_CATALOG["en-US"].resetFailed);
+  });
+
+  it("the button is disabled while a reset is in flight", () => {
+    const { els } = progressView(controls({ pending: true }), "en-US");
+    expect(byId(els, "setting-reset-progress-control").props["disabled"]).toBe(true);
+  });
+});
+
+describe("progressControls: the connected reset control (R-15.14)", () => {
+  /** The control over a state that `update` really changes, rebuilt like a re-render. */
+  function harness(
+    reset: () => Promise<import("@/core/contracts").ResetProgressOutcome>,
+    inRun = false,
+  ) {
+    let state: ProgressState = PROGRESS_IDLE;
+    const build = () =>
+      progressControls({ inRun, unwritable: false, reset }, state, (patch) => {
+        state = { ...state, ...patch };
+      });
+    return { build, state: () => state };
+  }
+
+  it("is absent inside a run, so the button is disabled, even with a reset handler", () => {
+    const reset = vi.fn(() => Promise.resolve({ ok: true as const }));
+    expect(harness(reset, true).build()).toBeUndefined();
+    expect(harness(reset, false).build()).toBeDefined();
+    expect(
+      progressControls(
+        { inRun: false, unwritable: false, reset: undefined },
+        PROGRESS_IDLE,
+        vi.fn(),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("a confirm while a reset is in flight does not start a second one", async () => {
+    let settle!: (outcome: { ok: true }) => void;
+    const reset = vi.fn(
+      () =>
+        new Promise<{ ok: true }>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    const h = harness(reset);
+    h.build()!.ask();
+    h.build()!.confirm();
+    expect(h.state()).toStrictEqual({ confirming: false, pending: true, failure: null });
+    expect(h.build()!.pending).toBe(true);
+    h.build()!.confirm();
+    expect(reset).toHaveBeenCalledOnce();
+    settle({ ok: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(h.state().pending).toBe(false);
+  });
+
+  it("keeps the refusal reason, and a rejected reset reads as a failed write", async () => {
+    const refused = harness(() => Promise.resolve({ ok: false, reason: "SAVE_UNWRITABLE" }));
+    refused.build()!.confirm();
+    await vi.waitFor(() => expect(refused.state().failure).toBe("SAVE_UNWRITABLE"));
+    expect(refused.state().pending).toBe(false);
+    const thrown = harness(() => Promise.reject(new Error("boom")));
+    thrown.build()!.confirm();
+    await vi.waitFor(() => expect(thrown.state().failure).toBe("WRITE_FAILED"));
+    refused.build()!.ask();
+    expect(refused.state()).toMatchObject({ confirming: true, failure: null });
   });
 });

@@ -296,9 +296,10 @@ describe("hub port: the profile read model, the settings model and the run setup
       allocateTreeNode: true,
       resetSkillTree: true,
       resetProgress: true,
+      isSaveWritable: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      8, 15, 5, 11,
+      8, 15, 5, 12,
     ]);
   });
 

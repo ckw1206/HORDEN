@@ -724,6 +724,12 @@ export class SaveService implements SaveBoundary {
    * failure commits and emits).
    */
   private readonly storeFailures: Record<WriteStore, number> = { profile: 0, settings: 0 };
+  /**
+   * `R-15.14` — bumped when a progress reset commits. A load, a character read or a key pass
+   * captures it before its first read; a write-back, recovery write or quarantine copy it
+   * issues after a reset committed is dropped, so bytes read before the reset never come back.
+   */
+  private progressEpoch = 0;
   /** Lane-D statements earned by queued profile writes, flushed in enqueue order AFTER commit (§3.5 step 7, 05 §8.2). */
   private pendingEmits: Array<() => void> = [];
 
@@ -761,6 +767,7 @@ export class SaveService implements SaveBoundary {
     // the whole read and is assigned only where a branch below installs its result
     // (`installProfile`), so a write issued before or during the first load, mid-reload,
     // or after a load that threw before installing, still sees it.
+    const epoch = this.progressEpoch;
     let primary: string | undefined;
     let storeError = false;
     try {
@@ -780,12 +787,13 @@ export class SaveService implements SaveBoundary {
       // written. Absent is silent — absence and eviction are observational
       // twins at L3 (§8.6) and a true first launch must see NO line
       // ("On first launch: nothing"); a failed READ gets the plain line.
-      return this.startUnreadDefault(storeError);
+      return this.startUnreadDefault(storeError, epoch);
     }
 
     const attempt = attemptRecord<ProfileDoc>(primary, this.profileAttemptOptions());
 
     if (attempt.ok) {
+      if (this.resetSince(epoch)) return this.afterReset();
       this.installProfile(attempt.doc, attempt.envelope.contentVersion, null);
       if (
         attempt.envelope.contentVersion !== undefined &&
@@ -819,7 +827,7 @@ export class SaveService implements SaveBoundary {
       // and a migration can both have happened.
       this.logRepairs("loadProfile", attempt.repairs);
       if (changed) await this.writeBackQuietly("profile"); // §7.1 step 7 T4; never blocks play (§7.5)
-      await this.characterKeyPass();
+      await this.characterKeyPass(epoch);
       this.notifyProfileChange();
       return { doc: attempt.doc, load };
     }
@@ -828,11 +836,12 @@ export class SaveService implements SaveBoundary {
       // F4 (§6.4): refuse — quarantine a COPY, the stored
       // record is NEVER overwritten (§6.4, proven by raw re-read in
       // tests), no backup attempt (the record is not corrupt, just newer).
-      await copyToQuarantine(primary, NEWER_THAN_BUILD_REASON);
+      await this.quarantineCopy(primary, NEWER_THAN_BUILD_REASON, epoch);
+      if (this.resetSince(epoch)) return this.afterReset();
       const fresh = defaultProfile();
       this.installProfile(fresh, undefined, "newer-than-build");
       this.log({ where: "loadProfile", fClass: "F4", detail: attempt.detail });
-      await this.characterKeyPass();
+      await this.characterKeyPass(epoch);
       this.notifyProfileChange();
       return {
         doc: fresh,
@@ -851,11 +860,12 @@ export class SaveService implements SaveBoundary {
       // cannot bridge the gap"; "(a) leaves the original record on disk
       // untouched" → NO write-back (§6.4, "A failed migration writes
       // nothing"), fresh default in memory only.
-      await copyToQuarantine(primary, MIGRATION_FAILED_REASON);
+      await this.quarantineCopy(primary, MIGRATION_FAILED_REASON, epoch);
+      if (this.resetSince(epoch)) return this.afterReset();
       const fresh = defaultProfile();
       this.installProfile(fresh, undefined, "migration-failed");
       this.log({ where: "loadProfile", fClass: "F5", detail: attempt.detail });
-      await this.characterKeyPass();
+      await this.characterKeyPass(epoch);
       this.notifyProfileChange();
       return {
         doc: fresh,
@@ -885,11 +895,12 @@ export class SaveService implements SaveBoundary {
       // the only good copy. Fresh-writing now would rotate the unread primary over
       // it, so the load installs an unwritable default instead (§7.3, §9.3).
       this.log({ where: "loadProfile", backupReadFailed: String(error) });
-      return this.startUnreadDefault(true);
+      return this.startUnreadDefault(true, epoch);
     }
     if (backup !== undefined) {
       const backupAttempt = attemptRecord<ProfileDoc>(backup, this.profileAttemptOptions());
       if (backupAttempt.ok) {
+        if (this.resetSince(epoch)) return this.afterReset();
         this.installProfile(backupAttempt.doc, backupAttempt.envelope.contentVersion, null);
         // "treat the primary as corrupt" (§7.3) — it stays in place
         // untouched; §9.3 quarantines only F2-WITH-BAD-BACKUP, so
@@ -907,7 +918,7 @@ export class SaveService implements SaveBoundary {
           : { class: "recovered", notice: NOTICE_F2_RECOVERED, writeBack: false };
         this.logRepairs("loadProfile", backupAttempt.repairs, "profile_backup");
         if (changed) await this.writeBackQuietly("profile");
-        await this.characterKeyPass();
+        await this.characterKeyPass(epoch);
         this.notifyProfileChange();
         return { doc: backupAttempt.doc, load };
       }
@@ -915,11 +926,12 @@ export class SaveService implements SaveBoundary {
       // reasons), then — §9.3, the one class where it applies —
       // "A fresh profile is written to `profile` only after the quarantine
       // copy is committed".
-      await copyToQuarantine(primary, reasonForF2(detector));
-      await copyToQuarantine(backup, this.reasonForFailure(backupAttempt));
+      await this.quarantineCopy(primary, reasonForF2(detector), epoch);
+      await this.quarantineCopy(backup, this.reasonForFailure(backupAttempt), epoch);
       return this.startFreshF6(
         defaultProfile(),
         `both slots bad (primary: ${detector}; backup: ${this.reasonForFailure(backupAttempt)})`,
+        epoch,
       );
     }
 
@@ -927,10 +939,11 @@ export class SaveService implements SaveBoundary {
     // outcome as backup-bad (fresh + primary quarantined), F6 wording fits
     // ("could not be read"). Escalated silence: §7.3 F6 assumes a backup
     // exists; first-generation records have none.
-    await copyToQuarantine(primary, reasonForF2(detector));
+    await this.quarantineCopy(primary, reasonForF2(detector), epoch);
     return this.startFreshF6(
       defaultProfile(),
       `no backup slot to fall back to (primary: ${detector})`,
+      epoch,
     );
   }
 
@@ -1101,6 +1114,7 @@ export class SaveService implements SaveBoundary {
   async loadSettings(): Promise<LoadResult<SettingsDoc>> {
     // As in `load()`: the refusal starts "not-loaded" and is assigned only by
     // `installSettings`, never at entry.
+    const epoch = this.progressEpoch;
     let raw: string | undefined;
     let storeError = false;
     try {
@@ -1135,7 +1149,7 @@ export class SaveService implements SaveBoundary {
       return { doc: attempt.doc, load };
     }
     if (attempt.fail === "newer") {
-      await copyToQuarantine(raw, NEWER_THAN_BUILD_REASON);
+      await this.quarantineCopy(raw, NEWER_THAN_BUILD_REASON, epoch);
       const fresh = defaultSettings();
       this.installSettings(fresh, "newer-than-build");
       // The settings reader names its refusals exactly as the profile reader
@@ -1157,7 +1171,7 @@ export class SaveService implements SaveBoundary {
       };
     }
     if (attempt.fail === "chain-gap" || attempt.fail === "step-threw") {
-      await copyToQuarantine(raw, MIGRATION_FAILED_REASON);
+      await this.quarantineCopy(raw, MIGRATION_FAILED_REASON, epoch);
       const fresh = defaultSettings();
       this.installSettings(fresh, "migration-failed");
       this.log({ where: "loadSettings", fClass: "F5", detail: attempt.detail });
@@ -1197,13 +1211,13 @@ export class SaveService implements SaveBoundary {
         if (changed) await this.writeBackQuietly("settings");
         return { doc: backupAttempt.doc, load };
       }
-      await copyToQuarantine(raw, reasonForF2(attempt.fail));
-      await copyToQuarantine(backup, this.reasonForFailure(backupAttempt));
+      await this.quarantineCopy(raw, reasonForF2(attempt.fail), epoch);
+      await this.quarantineCopy(backup, this.reasonForFailure(backupAttempt), epoch);
       f6Detail = `both slots bad (primary: ${attempt.fail}; backup: ${this.reasonForFailure(
         backupAttempt,
       )})`;
     } else {
-      await copyToQuarantine(raw, reasonForF2(attempt.fail));
+      await this.quarantineCopy(raw, reasonForF2(attempt.fail), epoch);
     }
     // The settings escalation names itself too, with the same two shapes of
     // detail the profile arm distinguishes.
@@ -1312,6 +1326,7 @@ export class SaveService implements SaveBoundary {
    * any branch below).
    */
   async getCharacter(id: string): Promise<LoadResult<CharacterDoc>> {
+    const epoch = this.progressEpoch;
     let raw: string | undefined;
     let storeError = false;
     try {
@@ -1337,7 +1352,9 @@ export class SaveService implements SaveBoundary {
         // concurrency).
         this.logRepairs("getCharacter", attempt.repairs, "primary", { id });
         await this.serializeOnTail("characters", () =>
-          this.writeRecordWithRotation("characters", id, attempt.doc),
+          this.resetSince(epoch)
+            ? Promise.resolve()
+            : this.writeRecordWithRotation("characters", id, attempt.doc),
         ).catch((error) => this.log({ where: "getCharacter", id, writeBackFailed: String(error) }));
         return {
           doc: attempt.doc,
@@ -1360,14 +1377,17 @@ export class SaveService implements SaveBoundary {
       // only ("drop that character's record only") — the
       // quarantine copy is what makes the delete bytes-preserving — and read
       // the character as default. The profile is untouched.
-      await copyToQuarantine(
+      await this.quarantineCopy(
         raw,
         attempt.fail === "newer" ? NEWER_THAN_BUILD_REASON : MIGRATION_FAILED_REASON,
+        epoch,
       );
       // the drop rides the characters tail like every other
       // characters write (§8.4; the delete is the second byte-safe
       // half of the quarantine copy above).
-      await this.serializeOnTail("characters", () => deleteRecord("characters", id));
+      await this.serializeOnTail("characters", () =>
+        this.resetSince(epoch) ? Promise.resolve() : deleteRecord("characters", id),
+      );
       // Per record: F4 and F5 name themselves with the character id —
       // §5.1 keeps the id OUT of the payload, so the log line is the
       // only place a per-record refusal is attributable to a creature at all.
@@ -1411,13 +1431,13 @@ export class SaveService implements SaveBoundary {
           load: { class: "recovered", notice: NOTICE_CHARACTER_RECOVERED, writeBack: false },
         };
       }
-      await copyToQuarantine(raw, reasonForF2(attempt.fail));
-      await copyToQuarantine(backup, this.reasonForFailure(backupAttempt));
+      await this.quarantineCopy(raw, reasonForF2(attempt.fail), epoch);
+      await this.quarantineCopy(backup, this.reasonForFailure(backupAttempt), epoch);
       f6Detail = `both slots bad (primary: ${attempt.fail}; backup: ${this.reasonForFailure(
         backupAttempt,
       )})`;
     } else {
-      await copyToQuarantine(raw, reasonForF2(attempt.fail));
+      await this.quarantineCopy(raw, reasonForF2(attempt.fail), epoch);
     }
     this.log({ where: "getCharacter", id, fClass: "F6", detail: f6Detail });
     // F6 per key: both slots bad (or none) → quarantine done, NOW the
@@ -1427,7 +1447,9 @@ export class SaveService implements SaveBoundary {
     // (module header D8 note). through the characters tail, never
     // beside it.
     await this.serializeOnTail("characters", () =>
-      this.writeRecordWithRotation("characters", id, defaultCharacter()),
+      this.resetSince(epoch)
+        ? Promise.resolve()
+        : this.writeRecordWithRotation("characters", id, defaultCharacter()),
     ).catch((error) => this.log({ where: "getCharacter", id, recoveryWriteFailed: String(error) }));
     return {
       doc: defaultCharacter(),
@@ -1552,6 +1574,7 @@ export class SaveService implements SaveBoundary {
         await runTx([...PROGRESS_STORES], "readwrite", async (tx) => {
           for (const name of PROGRESS_STORES) await tx.objectStore(name).clear();
         });
+        this.progressEpoch += 1;
         this.installProfile(defaultProfile(), undefined, null);
         this.log({ where: "resetProgress", cleared: PROGRESS_STORES.join(",") });
       }),
@@ -1726,7 +1749,11 @@ export class SaveService implements SaveBoundary {
    * writable; a read that FAILED may have hidden a record, so writes are refused
    * until a later load reads it (§7.1 step 1, §7.3).
    */
-  private async startUnreadDefault(storeError: boolean): Promise<LoadResult<ProfileDoc>> {
+  private async startUnreadDefault(
+    storeError: boolean,
+    epoch: number,
+  ): Promise<LoadResult<ProfileDoc>> {
+    if (this.resetSince(epoch)) return this.afterReset();
     // F1: repair-with-defaults, nothing quarantined, nothing written. Absent is
     // silent — absence and eviction are observational twins at L3 (§8.6) and a
     // true first launch must see NO line; a failed READ gets the plain line.
@@ -1738,7 +1765,7 @@ export class SaveService implements SaveBoundary {
       notice: storeError ? NOTICE_F1_STORE : null,
       writeBack: false,
     };
-    await this.characterKeyPass();
+    await this.characterKeyPass(epoch);
     this.notifyProfileChange();
     return { doc, load };
   }
@@ -1758,7 +1785,9 @@ export class SaveService implements SaveBoundary {
   private async startFreshF6(
     freshDoc: ProfileDoc,
     detail: string,
+    epoch: number,
   ): Promise<LoadResult<ProfileDoc>> {
+    if (this.resetSince(epoch)) return this.afterReset();
     // The F6 refusal line, symmetric with F4 and F5: the two
     // classes that DID log named themselves, and the one that escalates
     // hardest — both slots unreadable, a fresh record written over the
@@ -1775,7 +1804,7 @@ export class SaveService implements SaveBoundary {
     await this.serializeOnTail("profile", () =>
       this.writeRecordWithRotation("profile", SAVE_LOCAL_KEY, freshDoc),
     ).catch((error) => this.log({ where: "loadProfile", f6FreshWriteFailed: String(error) }));
-    await this.characterKeyPass();
+    await this.characterKeyPass(epoch);
     this.notifyProfileChange();
     return {
       doc: freshDoc,
@@ -1790,6 +1819,34 @@ export class SaveService implements SaveBoundary {
     } catch (error) {
       this.log({ where: "writeBack", store, failed: String(error) });
     }
+  }
+
+  /** `R-15.14` — whether a progress reset committed after `epoch` was captured. */
+  private resetSince(epoch: number): boolean {
+    return epoch !== this.progressEpoch;
+  }
+
+  /**
+   * `R-15.14` — a load that read the store before a reset committed: its bytes are erased, so it
+   * installs nothing and reports the first-launch profile the reset left in the cache.
+   */
+  private afterReset(): LoadResult<ProfileDoc> {
+    this.log({ where: "loadProfile", supersededByReset: true });
+    return {
+      doc: this.profile ?? defaultProfile(),
+      load: { class: "F1-fresh", storeError: false, notice: null, writeBack: false },
+    };
+  }
+
+  /**
+   * A quarantine copy of bytes read under `epoch`. It rides the characters tail, which a
+   * progress reset also holds, so it lands before the reset clears the quarantine or is
+   * dropped after it (`R-15.14`).
+   */
+  private quarantineCopy(raw: string, reason: QuarantineReason, epoch: number): Promise<void> {
+    return this.serializeOnTail("characters", async () => {
+      if (!this.resetSince(epoch)) await copyToQuarantine(raw, reason);
+    });
   }
 
   /* ================= private: queue + transaction bodies ================= */
@@ -2028,7 +2085,7 @@ export class SaveService implements SaveBoundary {
    * table, no resolver) but data-driven, not branch-driven: adding a table
    * entry or wiring a resolver lights it up with no new code.
    */
-  private async characterKeyPass(): Promise<void> {
+  private async characterKeyPass(epoch: number): Promise<void> {
     let keys: unknown[];
     try {
       keys = await runTx(["characters"], "readonly", (tx) =>
@@ -2050,7 +2107,7 @@ export class SaveService implements SaveBoundary {
     for (const from of dropped) {
       const to = Object.entries(remapped).find(([k]) => k === from)?.[1];
       if (to !== undefined)
-        await this.mergeCharacterRecords(from, to).catch((error) =>
+        await this.mergeCharacterRecords(from, to, epoch).catch((error) =>
           this.log({ where: "characterKeyPass", mergeFailed: String(error) }),
         );
     }
@@ -2066,11 +2123,11 @@ export class SaveService implements SaveBoundary {
       if (raw === undefined) continue;
       const parsed = parseEnvelope<CharacterDoc>(raw);
       const holdsNonDefault = parsed.ok && !characterEqualsDefault(parsed.envelope.payload);
-      if (holdsNonDefault) await copyToQuarantine(raw, CONTENT_ID_UNRESOLVED_REASON);
+      if (holdsNonDefault) await this.quarantineCopy(raw, CONTENT_ID_UNRESOLVED_REASON, epoch);
       // the drop rides the characters tail (§8.4).
-      await this.serializeOnTail("characters", () => deleteRecord("characters", key)).catch(
-        (error) => this.log({ where: "characterKeyPass", deleteFailed: String(error) }),
-      );
+      await this.serializeOnTail("characters", () =>
+        this.resetSince(epoch) ? Promise.resolve() : deleteRecord("characters", key),
+      ).catch((error) => this.log({ where: "characterKeyPass", deleteFailed: String(error) }));
       this.log({
         where: "characterKeyPass",
         droppedUnresolvableKey: key,
@@ -2080,7 +2137,11 @@ export class SaveService implements SaveBoundary {
   }
 
   /** §6.6.1 step 3: collision → merge per-field with max() (§3.3.5), writing ONE record and deleting the other inside the ONE repair transaction — "never leaving both". */
-  private async mergeCharacterRecords(from: string, to: string): Promise<void> {
+  private async mergeCharacterRecords(
+    from: string,
+    to: string,
+    epoch = this.progressEpoch,
+  ): Promise<void> {
     const fromRaw = await readRecord("characters", from);
     const toRaw = await readRecord("characters", to);
     const fromParsed = fromRaw !== undefined ? parseEnvelope<CharacterDoc>(fromRaw) : null;
@@ -2105,8 +2166,9 @@ export class SaveService implements SaveBoundary {
       // characters tail like every other characters write (§8.4) —
       // "never leaving both" (`12-save.md`) is one transaction, and one
       // transaction at a time.
-      await this.serializeOnTail("characters", () =>
-        runTx(["characters", "characters_backup"], "readwrite", async (tx) => {
+      await this.serializeOnTail("characters", async () => {
+        if (this.resetSince(epoch)) return;
+        await runTx(["characters", "characters_backup"], "readwrite", async (tx) => {
           const store = tx.objectStore("characters");
           const previous = await store.get(to);
           const text = this.composeWriteText(previous, merged, "character");
@@ -2115,8 +2177,8 @@ export class SaveService implements SaveBoundary {
           }
           await store.put(text, to);
           await store.delete(from); // one transaction: never leave both (`12-save.md §6.6`)
-        }),
-      );
+        });
+      });
       return;
     }
     // An unparseable side cannot participate in max(); its bytes go to
@@ -2127,9 +2189,11 @@ export class SaveService implements SaveBoundary {
       [to, toRaw, toParsed],
     ] as const) {
       if (raw !== undefined && parsed?.ok !== true) {
-        await copyToQuarantine(raw, "envelope_decode_failed");
+        await this.quarantineCopy(raw, "envelope_decode_failed", epoch);
         // the drop rides the characters tail (§8.4).
-        await this.serializeOnTail("characters", () => deleteRecord("characters", side));
+        await this.serializeOnTail("characters", () =>
+          this.resetSince(epoch) ? Promise.resolve() : deleteRecord("characters", side),
+        );
       }
     }
   }

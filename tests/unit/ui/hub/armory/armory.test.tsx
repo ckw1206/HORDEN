@@ -233,12 +233,12 @@ describe("item card (R-23.4)", () => {
     expect(card.lines.every((l) => l.next === null)).toBe(true);
   });
 
-  it("08 §16.2: names the class and weapon type, and the other class's item reads 'Warrior only'", () => {
+  it("08 §16.2: names the class and weapon type, and the other class's item reads 'Bram only' (the Warrior's hero, D-562)", () => {
     const card = buildArmoryView(state({ selectedUid: 2 })).card!;
-    expect(card.classText).toBe("Warrior only");
+    expect(card.classText).toBe("Bram only");
     expect(card.weaponWord).toBe("Axe");
     expect(card.equip.enabled).toBe(false);
-    expect(card.equip.reason).toBe("Warrior only");
+    expect(card.equip.reason).toBe("Bram only");
     const asWarrior = buildArmoryView(state({ selectedUid: 2, classId: "warrior" })).card!;
     expect(asWarrior.equip).toMatchObject({ enabled: true, mode: "equip" });
     const universal = buildArmoryView(state({ selectedUid: 3 })).card!;
@@ -255,7 +255,18 @@ describe("item card (R-23.4)", () => {
     });
     const other = buildArmoryView(state({ profile, selectedUid: 3 })).card!;
     expect(other.equip.enabled).toBe(false);
-    expect(other.equip.reason).toBe("Equipped by Warrior");
+    expect(other.equip.reason).toBe("Equipped by Bram");
+  });
+
+  it("D-562: the class-only and equipped-by lines name the hero in Traditional Chinese too", () => {
+    const zh = buildArmoryView(state({ selectedUid: 2 }), "zh-Hant-TW").card!;
+    expect(zh.classText).toBe("僅限布蘭");
+    expect(zh.equip.reason).toBe("僅限布蘭");
+    const profile = gearProfile(sampleItems(), {
+      equipped: { archer: {}, mage: {}, warrior: { gloves: 3 } },
+    });
+    const held = buildArmoryView(state({ profile, selectedUid: 3 }), "zh-Hant-TW").card!;
+    expect(held.equip.reason).toBe("已由布蘭裝備");
   });
 
   it("R-23.8: Unequip is disabled with a reason while the inventory is full", () => {
@@ -649,7 +660,7 @@ describe("UI v3 drawn states (08 §16.2)", () => {
     const ui = render(buildArmoryView(state({ selectedUid: 1 })));
     expect(ui.text("armory-card-meta").replace(/\s+/g, " ")).toBe("◆ Rare · Weapon · +0");
     expect(ui.text("armory-rerolls")).toBe("Rerolls made: 0");
-    expect(textOf(ui.byId("armory-card"))).toContain("Archer only");
+    expect(textOf(ui.byId("armory-card"))).toContain("Wren only");
     expect(ui.byId("armory-card").props["data-uid"]).toBe(1);
   });
 
@@ -715,7 +726,7 @@ describe("UI v3 drawn states (08 §16.2)", () => {
     // "<Class> only".
     const onlyView = buildArmoryView(state({ classId: "archer", selectedUid: 2 }));
     const only = render(onlyView);
-    expect(only.text("armory-equip-reason")).toBe("Warrior only");
+    expect(only.text("armory-equip-reason")).toBe("Bram only");
     expect(only.byId("armory-equip").props["disabled"]).toBe(true);
     // Inventory full.
     const filler = Array.from({ length: INVENTORY_CAPACITY }, (_, i) => itemRecord(i + 10));

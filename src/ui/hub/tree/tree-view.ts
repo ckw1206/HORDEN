@@ -148,7 +148,10 @@ export interface TreeCardView {
 
 export interface ClassTabView {
   readonly id: string;
+  /** The class's hero name (`ClassDef.heroName`, `DECISIONS.md` D-562). */
   readonly name: string;
+  /** The class name, shown under the hero name as its role. */
+  readonly role: string;
   readonly active: boolean;
 }
 
@@ -464,7 +467,8 @@ export function buildTreeView(input: TreeInput, locale: Locale = DEFAULT_LOCALE)
     classId: tree.classId,
     classes: CLASS_DEFS.map((def) => ({
       id: def.id,
-      name: pickLocalized(locale, def.displayName, def.nameZhHant),
+      name: pickLocalized(locale, def.heroName, def.heroNameZhHant),
+      role: pickLocalized(locale, def.displayName, def.nameZhHant),
       active: def.id === tree.classId,
     })),
     nodes,

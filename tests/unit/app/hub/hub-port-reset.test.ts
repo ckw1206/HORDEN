@@ -5,11 +5,12 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { createHubPort, type HubPortSave } from "@/app/hub";
+import { ProfileWriteRefusedError } from "@/services/save";
 import { defaultProfile } from "@/services/save/defaults";
 
-function rig(options: { live?: boolean; fail?: boolean } = {}) {
+function rig(options: { live?: boolean; fail?: Error; writable?: boolean } = {}) {
   const resetProgress = vi.fn(() =>
-    options.fail === true ? Promise.reject(new Error("write failed")) : Promise.resolve(),
+    options.fail === undefined ? Promise.resolve() : Promise.reject(options.fail),
   );
   const unused = () => Promise.reject(new Error("unused"));
   const save: HubPortSave = {
@@ -30,6 +31,7 @@ function rig(options: { live?: boolean; fail?: boolean } = {}) {
     save,
     settings: { read: vi.fn(), write: vi.fn() },
     isRunLive: () => options.live === true,
+    isSaveWritable: () => options.writable !== false,
     onProgressReset,
   });
   return { port, resetProgress, onProgressReset };
@@ -51,8 +53,28 @@ describe("hub port resetProgress (R-15.14)", () => {
   });
 
   it("a failed write is WRITE_FAILED and the shell stays put", async () => {
-    const { port, onProgressReset } = rig({ fail: true });
+    const { port, onProgressReset } = rig({ fail: new Error("write failed") });
     expect(await port.resetProgress()).toStrictEqual({ ok: false, reason: "WRITE_FAILED" });
     expect(onProgressReset).not.toHaveBeenCalled();
+  });
+
+  it("an unwritable save is SAVE_UNWRITABLE and never reaches the save service", async () => {
+    const { port, resetProgress, onProgressReset } = rig({ writable: false });
+    expect(port.isSaveWritable()).toBe(false);
+    expect(await port.resetProgress()).toStrictEqual({ ok: false, reason: "SAVE_UNWRITABLE" });
+    expect(resetProgress).not.toHaveBeenCalled();
+    expect(onProgressReset).not.toHaveBeenCalled();
+  });
+
+  it("a write the save service refuses is SAVE_UNWRITABLE, not WRITE_FAILED", async () => {
+    for (const reason of ["newer-than-build", "read-failed"] as const) {
+      const { port, onProgressReset } = rig({ fail: new ProfileWriteRefusedError(reason) });
+      expect(port.isSaveWritable()).toBe(true);
+      expect(await port.resetProgress(), reason).toStrictEqual({
+        ok: false,
+        reason: "SAVE_UNWRITABLE",
+      });
+      expect(onProgressReset).not.toHaveBeenCalled();
+    }
   });
 });

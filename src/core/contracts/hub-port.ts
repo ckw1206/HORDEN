@@ -202,11 +202,15 @@ export interface SettingsModel {
   readonly audioMuted: boolean;
 }
 
-/** The hub's port to the profile and the settings (`08` §2.2). */
-/** `R-15.14` — the outcome of a progress reset; a refusal or a failed write erased nothing. */
+/**
+ * `R-15.14` — the outcome of a progress reset; a refusal or a failed write erased nothing.
+ * `SAVE_UNWRITABLE`: the profile on this device could not be read by this build (`12` §7.3).
+ */
 export type ResetProgressOutcome =
-  { readonly ok: true } | { readonly ok: false; readonly reason: "RUN_LIVE" | "WRITE_FAILED" };
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: "RUN_LIVE" | "SAVE_UNWRITABLE" | "WRITE_FAILED" };
 
+/** The hub's port to the profile and the settings (`08` §2.2). */
 export interface HubPort {
   /** Read the current profile; resolves with the figures the hub shows. */
   readProfile(): Promise<ProfileReadModel>;
@@ -233,7 +237,10 @@ export interface HubPort {
   resetSkillTree(classId: string): Promise<TreeOutcome>;
   /**
    * Erase all progress and keep the settings (`R-15.14`). Refused with `RUN_LIVE` while a run
-   * exists; a refusal or a failed write erases nothing.
+   * exists and with `SAVE_UNWRITABLE` while the profile is unwritable; a refusal or a failed
+   * write erases nothing.
    */
   resetProgress(): Promise<ResetProgressOutcome>;
+  /** Whether this session may write the profile; `false` after a refused load (`12` §7.3, `R-15.14`). */
+  isSaveWritable(): boolean;
 }

@@ -11,6 +11,7 @@ import {
   clampShakeIntensity,
   SHAKE_INTENSITY_CHOICES,
   type HubPort,
+  type ResetProgressOutcome,
   type RunDifficulty,
   type SettingsModel,
   type UiScale,
@@ -47,18 +48,62 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   "progress",
 ];
 
-/**
- * `R-15.14` — the Progress section's reset control, built by the connected panel. Absent
- * inside a run or without a port that can reset: the control is then disabled with a reason.
- */
-export interface ProgressControls {
+/** `R-15.14` — why a reset erased nothing. */
+export type ResetProgressFailure = Extract<ResetProgressOutcome, { ok: false }>["reason"];
+
+/** `R-15.14` — the reset control's view state, held by the connected panel. */
+export interface ProgressState {
   /** The confirm dialog is open. */
   readonly confirming: boolean;
-  /** The last reset was refused or failed; nothing was erased. */
-  readonly failed: boolean;
+  /** A reset is in flight; the button stays disabled until it settles. */
+  readonly pending: boolean;
+  /** Why the last reset erased nothing, or `null`. */
+  readonly failure: ResetProgressFailure | null;
+}
+
+export const PROGRESS_IDLE: ProgressState = { confirming: false, pending: false, failure: null };
+
+/**
+ * `R-15.14` — the Progress section's reset control. Absent inside a run or without a port
+ * that can reset: the control is then disabled with a reason.
+ */
+export interface ProgressControls extends ProgressState {
+  /** The profile cannot be written this session: the button is disabled and says why. */
+  readonly unwritable: boolean;
   readonly ask: () => void;
   readonly cancel: () => void;
   readonly confirm: () => void;
+}
+
+/**
+ * `R-15.14` — build the reset control over `state`; `update` merges a patch into it. `undefined`
+ * inside a run or without `reset`. A confirm while a reset is in flight does nothing.
+ */
+export function progressControls(
+  options: {
+    readonly inRun: boolean;
+    readonly unwritable: boolean;
+    readonly reset: (() => Promise<ResetProgressOutcome>) | undefined;
+  },
+  state: ProgressState,
+  update: (patch: Partial<ProgressState>) => void,
+): ProgressControls | undefined {
+  const { reset } = options;
+  if (options.inRun || reset === undefined) return undefined;
+  return {
+    ...state,
+    unwritable: options.unwritable,
+    ask: () => update({ confirming: true, failure: null }),
+    cancel: () => update({ confirming: false }),
+    confirm: () => {
+      if (state.pending) return;
+      update({ confirming: false, pending: true });
+      void reset().then(
+        (outcome) => update({ pending: false, failure: outcome.ok ? null : outcome.reason }),
+        () => update({ pending: false, failure: "WRITE_FAILED" }),
+      );
+    },
+  };
 }
 
 /** One Later-shelf entry of `08` §2.4: a stable id and its label's catalog key. No action. */

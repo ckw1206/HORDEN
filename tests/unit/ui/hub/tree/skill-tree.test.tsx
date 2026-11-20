@@ -361,6 +361,33 @@ describe("SkillTreeView", () => {
     expect(onClass).toHaveBeenLastCalledWith("warrior");
   });
 
+  it("D-562: each class tab names the class's hero, with the class as its role, in both locales", () => {
+    const expected = {
+      "en-US": {
+        archer: ["Wren", "Archer"],
+        mage: ["Maren", "Mage"],
+        warrior: ["Bram", "Warrior"],
+      },
+      "zh-Hant-TW": {
+        archer: ["芮恩", "弓箭手"],
+        mage: ["瑪倫", "法師"],
+        warrior: ["布蘭", "戰士"],
+      },
+    } as const;
+    for (const locale of ["en-US", "zh-Hant-TW"] as const) {
+      const view = buildTreeView(input(), locale);
+      const els = expand(SkillTreeView(props({ view, locale })));
+      for (const [id, [hero, role]] of Object.entries(expected[locale])) {
+        expect(textOf(byTest(els, `tree-class-${id}`)!.props["children"] as ReactNode)).toBe(
+          `${hero}${role}`,
+        );
+        expect(textOf(byTest(els, `tree-class-role-${id}`)!.props["children"] as ReactNode)).toBe(
+          role,
+        );
+      }
+    }
+  });
+
   it("selects a lane's first node from its chip", () => {
     const onLane = vi.fn();
     const chip = byTest(expand(SkillTreeView(props({ onLane }))), "tree-lane-chip-1")!;

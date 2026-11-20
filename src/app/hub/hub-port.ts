@@ -22,6 +22,7 @@ import type {
   TreeOutcome,
 } from "@/core/contracts";
 import type { GearSlot } from "@/content/keys";
+import { ProfileWriteRefusedError } from "@/services/save";
 import type {
   CampRefusal,
   CampResult,
@@ -62,6 +63,8 @@ export interface HubPortDeps {
   readonly onProfileChanged?: (profile: ProfileReadModel) => void;
   /** Called after a progress reset committed (`R-15.14`), so the shell returns to Start. */
   readonly onProgressReset?: () => void;
+  /** Whether the session's load left the profile writable (`12` §7.3); writable when absent. */
+  readonly isSaveWritable?: () => boolean;
 }
 
 /** The inventory figures of `doc` (`R-23.1`–`R-23.8`): items ascending by uid, never the quarantined ones (`12` §16.3). */
@@ -215,13 +218,16 @@ export function createHubPort(deps: HubPortDeps): HubPort {
     resetSkillTree: (classId) => tree(() => deps.save.resetSkillTree(classId)),
     async resetProgress(): Promise<ResetProgressOutcome> {
       if (deps.isRunLive()) return { ok: false, reason: "RUN_LIVE" };
+      if (deps.isSaveWritable?.() === false) return { ok: false, reason: "SAVE_UNWRITABLE" };
       try {
         await deps.save.resetProgress();
-      } catch {
-        return { ok: false, reason: "WRITE_FAILED" };
+      } catch (error) {
+        const refused = error instanceof ProfileWriteRefusedError;
+        return { ok: false, reason: refused ? "SAVE_UNWRITABLE" : "WRITE_FAILED" };
       }
       deps.onProgressReset?.();
       return { ok: true };
     },
+    isSaveWritable: () => deps.isSaveWritable?.() ?? true,
   };
 }

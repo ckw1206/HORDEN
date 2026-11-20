@@ -11,6 +11,7 @@ export const TREE_CSS = `
 .hz-v2 .hz-tree-head .hz-tree-grow{flex:1}
 .hz-v2 .hz-tree-refund{font-size:var(--hz-fs-11);letter-spacing:0}
 .hz-v2 .hz-tree-classes button[aria-pressed="true"]{color:var(--hz-cream);background:var(--hz-ink)}
+.hz-v2 .hz-tree-class-role{display:block;font:400 var(--hz-fs-11) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:var(--hz-label-case);opacity:.8}
 .hz-v2 .hz-tree-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;background:var(--hz-cream);border:3px solid var(--hz-ink)}
 .hz-v2 .hz-tree-left{padding-left:8px;border-left:2px solid var(--hz-ink-soft)}
 .hz-v2 .hz-tree-saved{font:400 var(--hz-fs-11) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase;opacity:.8}

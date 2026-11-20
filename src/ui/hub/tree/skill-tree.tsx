@@ -102,6 +102,9 @@ export function SkillTreeView(props: SkillTreeViewProps) {
               }}
             >
               {entry.name}
+              <span className="hz-tree-class-role" data-testid={`tree-class-role-${entry.id}`}>
+                {entry.role}
+              </span>
             </button>
           ))}
         </div>

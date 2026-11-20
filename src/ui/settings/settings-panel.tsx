@@ -24,7 +24,11 @@ import {
   SHAKE_INTENSITY_CHOICES,
   stepChoice,
   UI_SCALE_CHOICES,
+  PROGRESS_IDLE,
+  progressControls,
   type ProgressControls,
+  type ProgressState,
+  type ResetProgressFailure,
   type SettingsActions,
   type SettingsPort,
   type SettingsSection,
@@ -404,16 +408,29 @@ interface RowsProps {
   readonly progress?: ProgressControls | undefined;
 }
 
+/** `R-15.14` — the line a failed or refused reset shows; each says that nothing was erased. */
+const FAILURE_KEY: Readonly<Record<ResetProgressFailure, keyof SettingsStrings>> = {
+  RUN_LIVE: "resetProgressInRun",
+  SAVE_UNWRITABLE: "resetUnwritable",
+  WRITE_FAILED: "resetFailed",
+};
+
 /** `R-15.14` — the reset button and its confirm; the safe choice holds focus when it opens. */
 function ProgressRows({ strings, progress }: RowsProps) {
   const helpId = "hz-set-reset-progress-help";
+  const help =
+    progress === undefined
+      ? strings.resetProgressInRun
+      : progress.unwritable
+        ? strings.resetUnwritable
+        : strings.resetProgressHelp;
   return (
     <>
       <div className="hz-setting" data-testid="setting-reset-progress">
         <div className="hz-setting-text">
           <span className="hz-setting-label">{strings.resetProgress}</span>
           <p className="hz-help" id={helpId} data-testid="setting-reset-progress-help">
-            {progress === undefined ? strings.resetProgressInRun : strings.resetProgressHelp}
+            {help}
           </p>
         </div>
         <button
@@ -422,15 +439,19 @@ function ProgressRows({ strings, progress }: RowsProps) {
           data-variant="danger"
           data-testid="setting-reset-progress-control"
           aria-describedby={helpId}
-          disabled={progress === undefined}
+          disabled={progress === undefined || progress.unwritable || progress.pending}
           onClick={progress?.ask}
         >
           {strings.resetProgress}
         </button>
       </div>
-      {progress?.failed === true ? (
-        <Notice text={strings.resetFailed} tone="warning" testId="reset-progress-failed" />
-      ) : null}
+      {progress === undefined || progress.failure === null ? null : (
+        <Notice
+          text={strings[FAILURE_KEY[progress.failure]]}
+          tone="warning"
+          testId="reset-progress-failed"
+        />
+      )}
       {progress?.confirming === true ? (
         <Confirm
           testId="reset-progress-confirm"
@@ -533,34 +554,27 @@ export interface SettingsPanelProps {
   readonly inRun: boolean;
   /** `R-15.14` — erase all progress; given only outside a run (the hub's Settings tab). */
   readonly onResetProgress?: () => Promise<ResetProgressOutcome>;
+  /** `R-15.14` — the profile is unwritable this session, so the reset is disabled with a reason. */
+  readonly resetUnwritable?: boolean;
 }
 
 /** The panel bound to a settings store and a port; the section and the reset dialog are local view state. */
-export function SettingsPanel({ store, port, inRun, onResetProgress }: SettingsPanelProps) {
+export function SettingsPanel({
+  store,
+  port,
+  inRun,
+  onResetProgress,
+  resetUnwritable = false,
+}: SettingsPanelProps) {
   const settings = useStore(store, (state) => state.settings);
   const actions = useMemo(() => createSettingsActions(store, port), [store, port]);
   const [section, setSection] = useState<SettingsSection>("controls");
-  const [confirming, setConfirming] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const progress: ProgressControls | undefined =
-    inRun || onResetProgress === undefined
-      ? undefined
-      : {
-          confirming,
-          failed,
-          ask: () => {
-            setFailed(false);
-            setConfirming(true);
-          },
-          cancel: () => setConfirming(false),
-          confirm: () => {
-            setConfirming(false);
-            void onResetProgress().then(
-              (outcome) => setFailed(!outcome.ok),
-              () => setFailed(true),
-            );
-          },
-        };
+  const [progressState, setProgressState] = useState<ProgressState>(PROGRESS_IDLE);
+  const progress = progressControls(
+    { inRun, unwritable: resetUnwritable, reset: onResetProgress },
+    progressState,
+    (patch) => setProgressState((current) => ({ ...current, ...patch })),
+  );
   return (
     <SettingsPanelView
       settings={settings}

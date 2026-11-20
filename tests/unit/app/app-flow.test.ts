@@ -525,6 +525,44 @@ describe("a refused save stays unwritten (`12` §7.3, §8.4)", () => {
   });
 });
 
+describe("a progress reset returns the shell to Start (R-15.14)", () => {
+  it("a committed reset drops the hub's profile and lands on Start", async () => {
+    const h = createHarness({ save: createFakeSave({ owned: ["emberling", "aquafin"] }) });
+    await h.walkToModeSelect("aquafin", "survival");
+    expect(h.controller.port.isSaveWritable()).toBe(true);
+    expect(await h.controller.port.resetProgress()).toStrictEqual({ ok: true });
+    const hub = h.controller.hubStore.getState();
+    expect(hub.screen).toBe("start");
+    expect(hub.profile).toBeNull();
+    expect(hub.essenceBalance).toBe(0);
+    expect(hub.selectedCreatureId).toBe("emberling");
+    expect(hub.selectedMode).toBe("classic");
+    expect(h.save.profile.unlocks.ownedCreatureIds).toStrictEqual(
+      defaultProfile().unlocks.ownedCreatureIds,
+    );
+  });
+
+  it("an F4 boot leaves the save unwritable: the reset is refused and the hub stays put", async () => {
+    const outcome: LoadOutcome = {
+      class: "F4-refused",
+      saveVersion: "9.0",
+      notice: NOTICE_F4_NEWER,
+      writeBack: false,
+    };
+    const save = createFakeSave({ outcome });
+    const reset = vi.spyOn(save, "resetProgress");
+    const h = createHarness({ save });
+    await h.walkToModeSelect("emberling", "classic");
+    expect(h.controller.port.isSaveWritable()).toBe(false);
+    expect(await h.controller.port.resetProgress()).toStrictEqual({
+      ok: false,
+      reason: "SAVE_UNWRITABLE",
+    });
+    expect(reset).not.toHaveBeenCalled();
+    expect(h.controller.hubStore.getState().screen).toBe("camp");
+  });
+});
+
 describe("Retry keeps the setup and changes the seed (R-1.2, `08` §8.5)", () => {
   it("keeps creature, mode and difficulty, draws a new seed, and writes each run's rank for its creature", async () => {
     const h = createHarness({ save: createFakeSave({ owned: ["emberling", "aquafin"] }) });

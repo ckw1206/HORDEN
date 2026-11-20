@@ -238,6 +238,7 @@ export function HubScreens({
             store: settingsStore,
             port,
             onResetProgress: () => port.resetProgress(),
+            resetUnwritable: !port.isSaveWritable(),
           }}
         />
       ) : null}

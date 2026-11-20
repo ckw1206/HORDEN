@@ -118,6 +118,7 @@ export function createAppController(deps: AppControllerDeps): AppController {
     // A purchase is hub-only: it is refused for as long as a run route exists (`R-18.15`).
     isRunLive: () => route !== null,
     onProfileChanged: (profile) => hubStore.getState().profileRefreshed(profile),
+    isSaveWritable: () => writable,
     // The reset left a first-launch profile on disk, which is writable (`R-15.14`).
     onProgressReset: () => {
       writable = true;

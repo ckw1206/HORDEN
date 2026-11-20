@@ -10,6 +10,8 @@ export {
   createSettingsActions,
   DIFFICULTY_CHOICES,
   LATER_ROWS,
+  PROGRESS_IDLE,
+  progressControls,
   SETTINGS_SECTIONS,
   stepChoice,
   UI_SCALE_CHOICES,
@@ -17,6 +19,8 @@ export {
 export type {
   LaterRow,
   ProgressControls,
+  ProgressState,
+  ResetProgressFailure,
   SettingsActions,
   SettingsPort,
   SettingsSection,

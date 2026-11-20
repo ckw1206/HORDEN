@@ -339,7 +339,11 @@ export function ResultsScreenView(props: {
                     >
                       <strong>{unlock.name}</strong>
                       {unlock.role === null ? null : (
-                        <span className="hz-tag" data-kind="category">
+                        <span
+                          className="hz-tag"
+                          data-kind="category"
+                          data-testid={`results-unlock-role-${unlock.id}`}
+                        >
                           {unlock.role}
                         </span>
                       )}

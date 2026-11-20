@@ -161,6 +161,12 @@ function className(classId: string, locale: Locale): string {
   return def === undefined ? classId : pickLocalized(locale, def.displayName, def.nameZhHant);
 }
 
+/** The class's hero, who holds or may hold an item (`DECISIONS.md` D-562). */
+function heroName(classId: string, locale: Locale): string {
+  const def = classById(classId);
+  return def === undefined ? classId : pickLocalized(locale, def.heroName, def.heroNameZhHant);
+}
+
 /** The stat's label (`21` §3.5); an element line names its element. */
 function statLabel(entry: BuildEntry, t: ArmoryStrings): string {
   const key =
@@ -296,9 +302,9 @@ function cardOf(
   if (equippedHere) {
     if (unequippedCount(profile) >= INVENTORY_CAPACITY) equipReason = t.inventoryFull;
   } else if (holder !== null) {
-    equipReason = fill(t.equippedBy, { class: className(holder, locale) });
+    equipReason = fill(t.equippedBy, { class: heroName(holder, locale) });
   } else if (base?.classId !== undefined && base.classId !== state.classId) {
-    equipReason = fill(t.classOnly, { class: className(base.classId, locale) });
+    equipReason = fill(t.classOnly, { class: heroName(base.classId, locale) });
   }
 
   const upCost = upgradeCostOf(item);
@@ -327,7 +333,7 @@ function cardOf(
     classText:
       base?.classId === undefined
         ? t.anyClass
-        : fill(t.classOnly, { class: className(base.classId, locale) }),
+        : fill(t.classOnly, { class: heroName(base.classId, locale) }),
     weaponWord: base?.weaponType === undefined ? null : t[`weapon_${base.weaponType}`],
     level: item.upgradeLevel,
     levelText: `${t.levelShort} +${item.upgradeLevel} / ${GEAR_UPGRADE_MAX[item.rarity]}`,

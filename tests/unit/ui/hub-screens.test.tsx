@@ -146,6 +146,7 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     allocateTreeNode: vi.fn(() => Promise.resolve({ ok: true as const })),
     resetSkillTree: vi.fn(() => Promise.resolve({ ok: true as const })),
     resetProgress: vi.fn(() => Promise.resolve({ ok: true as const })),
+    isSaveWritable: vi.fn(() => true),
   };
   const onBeginRun = vi.fn<(setup: RunSetup) => void>();
   const load = vi.fn<() => Promise<void>>(loadContent ?? (() => Promise.resolve()));
@@ -383,6 +384,22 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
     expect(r.has("statistics-back")).toBe(false);
     r.store.getState().setScreen("settings");
     expect(r.screen().some((el) => el.type === SettingsScreen)).toBe(true);
+  });
+
+  it("the Settings tab wires the reset to the port and disables it while the save is unwritable (R-15.14)", async () => {
+    const r = rig();
+    await toCamp(r);
+    r.store.getState().setScreen("settings");
+    const settingsOf = () =>
+      (r.screen().find((el) => el.type === SettingsScreen)?.props["settings"] ?? {}) as {
+        onResetProgress?: () => Promise<unknown>;
+        resetUnwritable?: boolean;
+      };
+    expect(settingsOf().resetUnwritable).toBe(false);
+    await settingsOf().onResetProgress?.();
+    expect(r.port.resetProgress).toHaveBeenCalledOnce();
+    vi.mocked(r.port.isSaveWritable).mockReturnValue(false);
+    expect(settingsOf().resetUnwritable).toBe(true);
   });
 
   it("loads each stylesheet once on every hub tab", async () => {
