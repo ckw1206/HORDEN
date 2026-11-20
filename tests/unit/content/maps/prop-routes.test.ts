@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { BOSS_DEFS } from "@/content/bosses";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import {
   MAP_DEFS,
@@ -26,9 +27,23 @@ import type { ObstacleDef } from "@/content/maps/verdant_wilds";
 import { NATURE_PROPS, natureDrawCalls, natureTriangles } from "@/render/models";
 import { MODEL_PROP_DRAWS_MAX } from "@/render/models/joints";
 
-/** The largest boss's capsule radius (`R-12`): a lane this wide each side must stay open. */
-const BOSS_RADIUS_M = 2;
-const CELL_M = 1;
+/**
+ * The rulebook's lane (`R-27.8`, `PROP_PROP_CLEAR_M`): the gap kept between two big props, and
+ * between a big prop and an authored solid, platform, hazard or wall. Literal on purpose: this test
+ * is the independent check that the generated placements honour the rulebook, so it never reads the
+ * filter's own constants (`tests/unit/rule-values.test.ts` pins those to the same literals).
+ */
+const LANE_M = 4.5;
+/** The gap kept between a big prop and a player start, spawn anchor or portal anchor (`R-27.8`). */
+const POINT_CLEAR_M = 4;
+/** The largest boss capsule radius in content (`R-12`): a boss walks every lane this wide. */
+const BOSS_RADIUS_M = Math.max(...BOSS_DEFS.map((b) => b.capsule.radius));
+const CELL_M = 0.25;
+/**
+ * The radius of the body the flood fill walks: half the lane, less a cell, so a lane exactly
+ * {@link LANE_M} wide keeps a strip of free cells while any gap narrower than a boss closes.
+ */
+const FILL_RADIUS_M = LANE_M / 2 - CELL_M;
 
 /** Cells of `region` a body of `radiusM` cannot stand in because of `obstacles`. */
 function blockedGrid(region: RegionDef, obstacles: readonly ObstacleDef[], radiusM: number) {
@@ -36,26 +51,38 @@ function blockedGrid(region: RegionDef, obstacles: readonly ObstacleDef[], radiu
   const w = Math.round((b.maxX - b.minX) / CELL_M);
   const h = Math.round((b.maxZ - b.minZ) / CELL_M);
   const blocked = new Uint8Array(w * h);
+  const cx = (i: number): number => b.minX + (i + 0.5) * CELL_M;
+  const cz = (j: number): number => b.minZ + (j + 0.5) * CELL_M;
   for (let j = 0; j < h; j += 1) {
     for (let i = 0; i < w; i += 1) {
-      const x = b.minX + (i + 0.5) * CELL_M;
-      const z = b.minZ + (j + 0.5) * CELL_M;
       // the wall: a body's centre stays a radius inside it
-      let hit =
-        x < b.minX + radiusM ||
-        x > b.maxX - radiusM ||
-        z < b.minZ + radiusM ||
-        z > b.maxZ - radiusM;
-      for (let k = 0; k < obstacles.length && !hit; k += 1) {
-        const o = obstacles[k]!;
-        if (!o.blocksMovement || o.aabb.maxY - o.aabb.minY <= MAX_STEP_HEIGHT_M) continue;
-        hit =
-          x > o.aabb.minX - radiusM &&
-          x < o.aabb.maxX + radiusM &&
-          z > o.aabb.minZ - radiusM &&
-          z < o.aabb.maxZ + radiusM;
+      if (
+        cx(i) < b.minX + radiusM ||
+        cx(i) > b.maxX - radiusM ||
+        cz(j) < b.minZ + radiusM ||
+        cz(j) > b.maxZ - radiusM
+      ) {
+        blocked[j * w + i] = 1;
       }
-      blocked[j * w + i] = hit ? 1 : 0;
+    }
+  }
+  for (const o of obstacles) {
+    if (!o.blocksMovement || o.aabb.maxY - o.aabb.minY <= MAX_STEP_HEIGHT_M) continue;
+    const i0 = Math.max(0, Math.floor((o.aabb.minX - radiusM - b.minX) / CELL_M));
+    const i1 = Math.min(w - 1, Math.ceil((o.aabb.maxX + radiusM - b.minX) / CELL_M));
+    const j0 = Math.max(0, Math.floor((o.aabb.minZ - radiusM - b.minZ) / CELL_M));
+    const j1 = Math.min(h - 1, Math.ceil((o.aabb.maxZ + radiusM - b.minZ) / CELL_M));
+    for (let j = j0; j <= j1; j += 1) {
+      for (let i = i0; i <= i1; i += 1) {
+        if (
+          cx(i) > o.aabb.minX - radiusM &&
+          cx(i) < o.aabb.maxX + radiusM &&
+          cz(j) > o.aabb.minZ - radiusM &&
+          cz(j) < o.aabb.maxZ + radiusM
+        ) {
+          blocked[j * w + i] = 1;
+        }
+      }
     }
   }
   return { blocked, w, h, minX: b.minX, minZ: b.minZ };
@@ -90,8 +117,8 @@ function cutRoutes(
   base: readonly ObstacleDef[],
   extra: readonly ObstacleDef[],
 ): number {
-  const before = blockedGrid(authored, base, BOSS_RADIUS_M);
-  const after = blockedGrid(authored, [...base, ...extra], BOSS_RADIUS_M);
+  const before = blockedGrid(authored, base, FILL_RADIUS_M);
+  const after = blockedGrid(authored, [...base, ...extra], FILL_RADIUS_M);
   const from = reach(before, authored.playerStart.x, authored.playerStart.z);
   const to = reach(after, authored.playerStart.x, authored.playerStart.z);
   let cut = 0;
@@ -114,8 +141,8 @@ describe("R-27.8: the props leave every route open", () => {
       });
 
       it(`${id}: every spawn anchor and portal anchor that was reachable still is`, () => {
-        const before = blockedGrid(authored, authored.obstacles, BOSS_RADIUS_M);
-        const after = blockedGrid(authored, played.obstacles, BOSS_RADIUS_M);
+        const before = blockedGrid(authored, authored.obstacles, FILL_RADIUS_M);
+        const after = blockedGrid(authored, played.obstacles, FILL_RADIUS_M);
         const from = reach(before, authored.playerStart.x, authored.playerStart.z);
         const to = reach(after, authored.playerStart.x, authored.playerStart.z);
         const at = (g: typeof before, x: number, z: number): number =>
@@ -159,7 +186,9 @@ describe("R-27.8: the props leave every route open", () => {
       blocksProjectiles: true,
       blocksMovement: true,
     };
-    expect(cutRoutes(authored, authored.obstacles, [wall])).toBeGreaterThan(100);
+    expect(cutRoutes(authored, authored.obstacles, [wall])).toBeGreaterThan(
+      100 / (CELL_M * CELL_M),
+    );
   });
 
   it("control: two props closer than a boss lane pinch a corridor shut", () => {
@@ -185,7 +214,100 @@ describe("R-27.8: the props leave every route open", () => {
     ];
     expect(
       cutRoutes(authored, [...authored.obstacles, ...closed], [trunk(-1.5), trunk(1.5)]),
-    ).toBeGreaterThan(50);
+    ).toBeGreaterThan(50 / (CELL_M * CELL_M));
+  });
+});
+
+interface Box {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
+/** The shortest distance between two axis-aligned boxes in the ground plane; 0 when they touch or overlap. */
+function boxGap(a: Box, b: Box): number {
+  return Math.hypot(
+    Math.max(a.minX - b.maxX, b.minX - a.maxX, 0),
+    Math.max(a.minZ - b.maxZ, b.minZ - a.maxZ, 0),
+  );
+}
+
+describe("R-27.8: the generated placements keep the rulebook gaps (measured from the obstacles the sim gets)", () => {
+  it("the lane is the largest boss's diameter plus half a metre (the table row's own derivation)", () => {
+    expect(BOSS_RADIUS_M).toBe(2);
+    expect(2 * BOSS_RADIUS_M + 0.5).toBe(LANE_M);
+  });
+
+  for (const map of MAP_DEFS) {
+    const regions = map.regionOrder.map((id) => map.regions.get(id)!);
+    for (const region of regions) {
+      const played = requireRegion(region.id);
+      const props = played.obstacles.slice(region.obstacles.length);
+
+      it(`${region.id}: no two props are closer than the lane, and no prop is closer to authored geometry or a wall`, () => {
+        expect(props.length, "the region has props to measure").toBeGreaterThan(0);
+        let minPropGap = Infinity;
+        for (let i = 0; i < props.length; i += 1) {
+          for (let j = i + 1; j < props.length; j += 1) {
+            minPropGap = Math.min(minPropGap, boxGap(props[i]!.aabb, props[j]!.aabb));
+          }
+        }
+        expect(minPropGap, "smallest gap between two props").toBeGreaterThanOrEqual(LANE_M - 1e-9);
+
+        // the filter is per map: every region's authored solids, platforms, ramps and hazards count
+        let minAuthoredGap = Infinity;
+        let minWallGap = Infinity;
+        for (const p of props) {
+          for (const r of regions) {
+            for (const o of r.obstacles)
+              minAuthoredGap = Math.min(minAuthoredGap, boxGap(p.aabb, o.aabb));
+            for (const e of r.elevation)
+              minAuthoredGap = Math.min(minAuthoredGap, boxGap(p.aabb, e.aabb));
+            for (const h of r.hazards)
+              minAuthoredGap = Math.min(minAuthoredGap, boxGap(p.aabb, h.aabb));
+            const w = r.bounds;
+            for (const wall of [
+              { ...w, maxX: w.minX },
+              { ...w, minX: w.maxX },
+              { ...w, maxZ: w.minZ },
+              { ...w, minZ: w.maxZ },
+            ]) {
+              minWallGap = Math.min(minWallGap, boxGap(p.aabb, wall));
+            }
+          }
+        }
+        expect(minAuthoredGap, "smallest gap to authored geometry").toBeGreaterThanOrEqual(
+          LANE_M - 1e-9,
+        );
+        expect(
+          minWallGap,
+          "smallest gap to an arena wall line of any region",
+        ).toBeGreaterThanOrEqual(LANE_M - 1e-9);
+      });
+
+      it(`${region.id}: no prop is closer than the point gap to a start, spawn anchor or portal anchor`, () => {
+        let minPointGap = Infinity;
+        for (const r of regions) {
+          for (const pt of [r.playerStart, ...r.spawnAnchors, ...r.portalAnchors]) {
+            for (const p of props) {
+              minPointGap = Math.min(
+                minPointGap,
+                boxGap(p.aabb, { minX: pt.x, maxX: pt.x, minZ: pt.z, maxZ: pt.z }),
+              );
+            }
+          }
+        }
+        expect(minPointGap).toBeGreaterThanOrEqual(POINT_CLEAR_M - 1e-9);
+      });
+    }
+  }
+
+  it("control: the measurement reports a gap narrower than the lane", () => {
+    const a: Box = { minX: 0, maxX: 1, minZ: 0, maxZ: 1 };
+    expect(boxGap(a, { minX: 5.5, maxX: 6.5, minZ: 0, maxZ: 1 })).toBe(LANE_M);
+    expect(boxGap(a, { minX: 5.4, maxX: 6.4, minZ: 0, maxZ: 1 })).toBeLessThan(LANE_M);
+    expect(boxGap(a, { minX: 4, maxX: 5, minZ: 4, maxZ: 5 })).toBeCloseTo(Math.hypot(3, 3), 12);
   });
 });
 
@@ -223,6 +345,20 @@ describe("R-27.8: load-time validation names the file, the prop and the rule", (
       z: a.z,
     };
     expect(validateSolidProps(map, [a, b]).some((m) => m.includes("PROP_PROP_CLEAR_M"))).toBe(true);
+  });
+
+  it("more decorations than PROP_DECOR_INSTANCES_MAX are reported at load", () => {
+    const one = decor[0]!;
+    const over = Array.from({ length: PROP_DECOR_INSTANCES_MAX + 1 }, () => one);
+    const issues = validateDecorProps(map, over, solids);
+    expect(issues.some((m) => m.includes("PROP_DECOR_INSTANCES_MAX") && m.includes("R-27.8"))).toBe(
+      true,
+    );
+    expect(
+      validateDecorProps(map, over.slice(0, PROP_DECOR_INSTANCES_MAX), solids).some((m) =>
+        m.includes("PROP_DECOR_INSTANCES_MAX"),
+      ),
+    ).toBe(false);
   });
 
   it("a decoration on a hazard, or outside the spread, is reported", () => {

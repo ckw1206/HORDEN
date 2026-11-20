@@ -335,8 +335,8 @@ export function validateSolidProps(map: MapDef, solids: readonly SolidProp[]): s
 
 /**
  * The load-time check of `R-27.8` on a map's decoration: none stands in authored geometry, a
- * start, a portal pad or a big prop, or outside {@link PROP_DECOR_SPREAD_M}. One message per
- * violation, each naming this file, the kind and the rule.
+ * start, a portal pad or a big prop, or outside {@link PROP_DECOR_SPREAD_M}, and the map draws at
+ * most {@link PROP_DECOR_INSTANCES_MAX}. One message per violation, each naming this file, the kind and the rule.
  */
 export function validateDecorProps(
   map: MapDef,
@@ -346,6 +346,11 @@ export function validateDecorProps(
   const issues: string[] = [];
   const set = MAP_PROP_SETS[map.id];
   const regions = regionsOf(map);
+  if (decor.length > PROP_DECOR_INSTANCES_MAX) {
+    issues.push(
+      `content/maps/props.ts: ${map.id} draws ${decor.length} decorations, over PROP_DECOR_INSTANCES_MAX (violates R-27.8)`,
+    );
+  }
   for (let i = 0; i < decor.length; i += 1) {
     const d = decor[i]!;
     const kind = set?.kinds[d.kindIndex];
