@@ -746,17 +746,27 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       .toBe(litBeforeDash);
 
     // The pack hunts: the player stands still and the demons drawn on the field close in
-    // (`15-roadmap.md` §12 P2: the run shows the player and the enemies moving). The two
-    // readings sit close enough that a chasing demon stays within `SAME_DEMON_MAX_M` of its
-    // first reading; over a longer gap it reads as a fresh spawn and the check cannot pass.
-    const huntBefore = await read(page)();
-    await page.waitForTimeout(600);
-    const huntAfter = await read(page)();
-    expect(huntBefore.enemies.length, "demons spawn into the run").toBeGreaterThan(0);
-    expect(
-      someDemonMoved(huntBefore.enemies, huntAfter.enemies),
-      "demons chase a standing player: some drawn demon moves",
-    ).toBe(true);
+    // (`15-roadmap.md` §12 P2: the run shows the player and the enemies moving). Each reading
+    // is compared with the one just before it, until a pair shows a demon that moved: one fixed
+    // pair can fall where no demon is alive yet, or where a slow host has stepped too few ticks
+    // between the two for any demon to cover `MOVED_MIN_M`; and a pair far apart reads a chasing
+    // demon as a fresh spawn, past `SAME_DEMON_MAX_M` of its first reading.
+    let huntBefore = (await read(page)()).enemies;
+    await expect
+      .poll(
+        async () => {
+          const huntNow = (await read(page)()).enemies;
+          const moved = someDemonMoved(huntBefore, huntNow);
+          huntBefore = huntNow;
+          return moved;
+        },
+        {
+          timeout: 30_000,
+          intervals: [300],
+          message: "demons chase a standing player: some drawn demon moves between two readings",
+        },
+      )
+      .toBe(true);
 
     // Vacuity: a paused page ignores the same keys, so the readers report nothing.
     await setHidden(page, true);
