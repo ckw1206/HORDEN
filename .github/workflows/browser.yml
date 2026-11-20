@@ -11,6 +11,15 @@ on:
         type: choice
         default: variable
         options: [variable, ubuntu-latest]
+      filter:
+        description: "Run only these tests instead of the shards: spec paths (each with an optional :line) or --grep=<pattern>, space-separated, no quotes"
+        type: string
+        default: ""
+      project:
+        description: Playwright project for `filter`
+        type: choice
+        default: chromium
+        options: [chromium, production]
       gpu_probe:
         description: Run only the GPU passthrough probe
         type: boolean
@@ -81,7 +90,7 @@ jobs:
   # itself, so a broken build fails here on its own, and every job is its own verdict.
   browser:
     needs: verified
-    if: needs.verified.outputs.skip != 'true' && !inputs.gpu_probe
+    if: needs.verified.outputs.skip != 'true' && !inputs.gpu_probe && !inputs.filter
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     container:
       image: node:26.13.0-slim
@@ -145,6 +154,53 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-failure-${{ matrix.name }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Dispatch-only: one runner for the tests the `filter` input names, in place of the shards.
+  targeted:
+    if: inputs.filter && !inputs.gpu_probe
+    runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
+    container:
+      image: node:26.13.0-slim
+      options: --ipc=host ${{ inputs.runner != 'ubuntu-latest' && vars.CI_CONTAINER_OPTIONS || '' }}
+    timeout-minutes: 100
+    steps:
+      - run: echo "Host $RUNNER_NAME" >> "$GITHUB_STEP_SUMMARY"
+      # The slim image has no git or CA bundle, which `actions/checkout` needs.
+      - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-
+      - run: pnpm install --frozen-lockfile
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | tr -d ' ')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - run: pnpm exec playwright install --with-deps chromium
+      # The input reaches the shell as data through the environment, split on spaces, never evaluated.
+      - env:
+          FILTER: ${{ inputs.filter }}
+          PROJECT: ${{ inputs.project }}
+        run: |
+          echo "Filter: \`$FILTER\` on project \`$PROJECT\`" >> "$GITHUB_STEP_SUMMARY"
+          # shellcheck disable=SC2086
+          pnpm exec playwright test $FILTER --project="$PROJECT"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-failure-targeted
           path: |
             playwright-report/
             test-results/
