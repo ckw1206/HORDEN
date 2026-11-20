@@ -125,8 +125,9 @@ jobs:
         # together they are every test `playwright test --list` reports. The catch-all
         # `production` row is where a new production spec lands, and the catch-all `dev` row
         # is where a new dev-server spec lands: `dev-long` names the longest dev-server files
-        # (Playwright matches `--grep` against the file name as well as the title) and `dev`
-        # inverts the same pattern.
+        # (Playwright matches `--grep` against the title path joined by spaces, which holds the
+        # file path relative to the test directory, so the name is anchored on a space or a `/`
+        # and `big-enemy-models.spec.ts` would not match) and `dev` inverts the same pattern.
         include:
           - name: p2
             args: --project=production --grep "@P2\b"
@@ -137,9 +138,9 @@ jobs:
           - name: production
             args: --project=production --grep-invert "@(P2|P15|P3-perf)\b"
           - name: dev-long
-            args: --project=chromium --grep "(enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body)\.spec\.ts"
+            args: --project=chromium --grep "(^|[ /])(enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body)\.spec\.ts"
           - name: dev
-            args: --project=chromium --grep-invert "(enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body)\.spec\.ts"
+            args: --project=chromium --grep-invert "(^|[ /])(enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body)\.spec\.ts"
             feel: true
     steps:
       - run: echo "Host $RUNNER_NAME" >> "$GITHUB_STEP_SUMMARY"
