@@ -394,9 +394,17 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
     const record = healthStoreFor(h.sim.world).peek(player)!;
     const before = record.health;
     h.drainEvents();
-    const got = capture(h, () => h.step(120, TAPE));
+    const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
+    let maxStun = 0;
+    const got = capture(h, () => {
+      for (let i = 0; i < 120; i += 1) {
+        h.step(1, TAPE);
+        maxStun = Math.max(maxStun, players.getField(idx(player), "stunTicksLeft") ?? 0);
+      }
+    });
     expect(got.some((c) => c.abilityId === (BOSS_SLAM_ZONE_ABILITY_ID as string))).toBe(true);
     expect(record.health).toBeLessThan(before);
+    expect(maxStun, "R-8.12: a slamZone eruption never stuns, on any tick").toBe(0);
     const ids = (
       h.drainEvents().filter((e) => e.kind === "DamageDealt") as unknown as { abilityId: string }[]
     ).map((e) => e.abilityId);
@@ -529,6 +537,64 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       ).toBe(true);
       expect(stunLeft(heavy.h, heavy.player)).toBe(playerStunTicks(0));
       expect(playerStunTicks(0)).toBe(36);
+    });
+
+    it("R-8.12: the scheduler's live swipe never stuns a player in reach, and its live rootquake does", () => {
+      const h = liveSim();
+      atGate(h);
+      h.step(200, TAPE);
+      const enc = bossEncountersFor(h.sim.world)[0]!;
+      const { slot } = bossSlot(h);
+      const transform = h.sim.world.stores.byName.get("Transform") as BossTransformView & {
+        place(i: number, p: { x: number; z: number }, rotY: number): void;
+      };
+      const player = playerHandleOf(h.sim.world)!;
+      const record = healthStoreFor(h.sim.world).peek(player)!;
+      const queue = h.sim.world.queues.damage;
+      const original = queue.enqueue.bind(queue);
+      const hits: string[] = [];
+      queue.enqueue = (instance: DamageInstance): void => {
+        hits.push(instance.abilityId as string);
+        original(instance);
+      };
+      // The player stands in reach of a boss that stays put; health is topped up every tick.
+      const tick = (): number => {
+        record.health = record.maxHealth;
+        transform.place(slot, { x: 0, z: 0 }, 0);
+        transform.setFacing(slot, 1, 0);
+        h.sim.world.progression.playerX = 2.5;
+        h.sim.world.progression.playerZ = 0;
+        h.step(1, TAPE);
+        return stunLeft(h, player);
+      };
+      try {
+        // Phase 1 has the light swipe (and a shapeless slam): hits land, no stun ever does.
+        let stunnedTicks = 0;
+        for (let i = 0; i < 1800; i += 1) stunnedTicks += tick() > 0 ? 1 : 0;
+        expect(
+          hits.filter((id) => id === "rootbeast_swipe").length,
+          "swipes landed",
+        ).toBeGreaterThan(0);
+        expect(hits).not.toContain("rootbeast_rootquake");
+        expect(stunnedTicks, "a live light move never stuns").toBe(0);
+
+        // Phase 3 adds the heavy rootquake: its hit stuns.
+        enc.fsm.health = enc.fsm.maxHealth * 0.2;
+        for (
+          let i = 0;
+          i < 600 && !(enc.fsm.phaseIndex === 2 && enc.fsm.state === "ACTIVE");
+          i += 1
+        ) {
+          tick();
+        }
+        expect(enc.fsm.phaseIndex).toBe(2);
+        let longest = 0;
+        for (let i = 0; i < 1800; i += 1) longest = Math.max(longest, tick());
+        expect(hits, "the rootquake landed").toContain("rootbeast_rootquake");
+        expect(longest, "a live heavy move stuns").toBeGreaterThan(0);
+      } finally {
+        queue.enqueue = original;
+      }
     });
 
     it("R-8.12: a heavy hit scales with the player's resist (resist 0.5 gives 18 ticks)", () => {

@@ -104,8 +104,7 @@ function fight(seed: number, region: 2 | 3): Measure {
         i < 600 && !(enc.fsm.phaseIndex === phase && enc.fsm.state === "ACTIVE");
         i += 1
       ) {
-        record.health = record.maxHealth;
-        h.step(1, STAND);
+        tick();
       }
       expect(enc.fsm.phaseIndex, `${enc.def.id} reached phase ${phase}`).toBe(phase);
     }
