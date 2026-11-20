@@ -28,59 +28,11 @@ permissions:
   contents: read
 
 jobs:
-  # Routes every other job: the self-hosted runner when it is online, GitHub-hosted otherwise.
-  # This job itself always runs on `ubuntu-latest` (it must not depend on the runner it checks),
-  # so it costs GitHub-hosted minutes on every run. A missing secret or a failed API call
-  # defaults to the self-hosted runner, so a token problem never moves CI to paid minutes.
-  pick-runner:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    outputs:
-      runner: ${{ steps.pick.outputs.runner }}
-      reason: ${{ steps.pick.outputs.reason }}
-    steps:
-      - id: pick
-        env:
-          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
-          REPO: ${{ github.repository }}
-        run: |
-          self='["self-hosted","Linux","X64","docker","horden"]'
-          emit() {
-            echo "runner=$1" >> "$GITHUB_OUTPUT"
-            echo "reason=$2" >> "$GITHUB_OUTPUT"
-          }
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::RUNNER_STATUS_TOKEN is not set; defaulting to the self-hosted runner."
-            emit "$self" "RUNNER_STATUS_TOKEN is not set, defaulted to self-hosted"
-            exit 0
-          fi
-          if ! body=$(curl -fsS --max-time 20 \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/$REPO/actions/runners?per_page=100"); then
-            echo "::warning::The runners API call failed; defaulting to the self-hosted runner."
-            emit "$self" "runners API call failed, defaulted to self-hosted"
-            exit 0
-          fi
-          # Busy but online counts as online: the job queues.
-          if ! n=$(echo "$body" | jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "horden"))] | length') \
-            || ! [ "$n" -ge 0 ] 2>/dev/null; then
-            echo "::warning::The runners API reply could not be parsed; defaulting to the self-hosted runner."
-            emit "$self" "runners API reply unreadable, defaulted to self-hosted"
-            exit 0
-          fi
-          if [ "$n" -gt 0 ]; then
-            emit "$self" "a self-hosted runner with label horden is online"
-          else
-            emit '"ubuntu-latest"' "no online self-hosted runner with label horden, fell back to ubuntu-latest"
-          fi
-
+  # GitHub-hosted runners are unavailable for this account (billing), so every job runs on the self-hosted runner; while it is offline, jobs queue (D-558).
   # Queues with `ci.yml` on the one runner, but does not wait for it: each Playwright server builds the bundle
   # itself, so a broken build fails here on its own, and every job is its own verdict.
   browser:
-    needs: pick-runner
-    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runner) }}
+    runs-on: [self-hosted, Linux, X64, docker, horden]
     container:
       image: node:26.13.0-slim
       options: --ipc=host
@@ -107,7 +59,7 @@ jobs:
             args: --project=chromium
             feel: true
     steps:
-      - run: echo "Host $RUNNER_NAME, ${{ needs.pick-runner.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
+      - run: echo "Host $RUNNER_NAME" >> "$GITHUB_STEP_SUMMARY"
       # The slim image has no git or CA bundle, which `actions/checkout` needs.
       - run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
