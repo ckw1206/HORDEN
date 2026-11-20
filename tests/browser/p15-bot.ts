@@ -712,6 +712,8 @@ export interface FrameCapture {
   readonly peakFramed: number;
   /** Demons framed on the captured frame, or null while no frame has reached the count. */
   readonly framed: number | null;
+  /** Demons drawn anywhere on the captured frame; 0 until captured. */
+  readonly drawn: number;
   /** The captured frame as base64 PNG bytes; null until captured, or when not asked for. */
   readonly png: string | null;
 }
@@ -724,7 +726,12 @@ export function frameCapture(page: Page, withPng: boolean): Promise<FrameCapture
   return page.evaluate((wantPng) => {
     const held = (window as unknown as { __hordenBotCapture?: FrameCapture }).__hordenBotCapture;
     if (held === undefined) return null;
-    return { peakFramed: held.peakFramed, framed: held.framed, png: wantPng ? held.png : null };
+    return {
+      peakFramed: held.peakFramed,
+      framed: held.framed,
+      drawn: held.drawn,
+      png: wantPng ? held.png : null,
+    };
   }, withPng);
 }
 
@@ -902,10 +909,20 @@ function installSteerLoop(cfg: SteerCfg): void {
   const host = window as unknown as {
     __hordenBot?: InPageState;
     __hordenBotStop?: () => void;
-    __hordenBotCapture?: { peakFramed: number; framed: number | null; png: string | null };
+    __hordenBotCapture?: {
+      peakFramed: number;
+      framed: number | null;
+      drawn: number;
+      png: string | null;
+    };
   };
   host.__hordenBotStop?.();
-  const capture = { peakFramed: 0, framed: null as number | null, png: null as string | null };
+  const capture = {
+    peakFramed: 0,
+    framed: null as number | null,
+    drawn: 0,
+    png: null as string | null,
+  };
   if (cfg.captureAtFramed === undefined) delete host.__hordenBotCapture;
   else host.__hordenBotCapture = capture;
   const state: InPageState = {
@@ -980,6 +997,7 @@ function installSteerLoop(cfg: SteerCfg): void {
       const canvas = document.querySelector("canvas");
       if (framed >= cfg.captureAtFramed && canvas !== null) {
         capture.framed = framed;
+        capture.drawn = pos.enemies.length;
         capture.png = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
       }
     }

@@ -149,15 +149,19 @@ const play = (
 
 /**
  * Save the drive's page-side capture ({@link frameCapture}) as a PNG and return the demons it
- * framed. The picture is the game canvas on the very frame that count was read from.
+ * framed and the demons it drew. The picture is the game canvas on the very frame those counts
+ * were read from.
  */
-async function saveFrameCapture(page: Page, path: string): Promise<number> {
+async function saveFrameCapture(
+  page: Page,
+  path: string,
+): Promise<{ framed: number; drawn: number }> {
   const held = await frameCapture(page, true);
   if (held === null || held.framed === null || held.png === null) {
     throw new Error(`the drive ended without a capture for ${path}`);
   }
   writeFileSync(path, Buffer.from(held.png, "base64"));
-  return held.framed;
+  return { framed: held.framed, drawn: held.drawn };
 }
 
 /** One slot of the HUD's ability bar (`08` §6.2 H6), read from its `data-*` attributes. */
@@ -339,7 +343,7 @@ test.describe("[P15] look and the round loop, production build", () => {
       1,
     );
     const modelsShot = resolve(ARTIFACTS, "P15-models.png");
-    const framedAtModelsShot = await saveFrameCapture(page, modelsShot);
+    const modelsFrame = await saveFrameCapture(page, modelsShot);
     await assertPng(modelsShot);
     const modelsReading = models.probe;
     if (modelsReading === null) throw new Error("the models drive ended without a reading");
@@ -348,10 +352,10 @@ test.describe("[P15] look and the round loop, production build", () => {
       "the player's kind and a demon's kind",
     ).toBeGreaterThanOrEqual(2);
     expect(
-      liveInstances(modelsReading, ENEMY_FLOATS),
+      modelsFrame.drawn,
       "a demon lane has a live instance when the models picture is taken",
     ).toBeGreaterThanOrEqual(1);
-    expect(framedAtModelsShot, "a demon is framed on the captured frame").toBeGreaterThanOrEqual(1);
+    expect(modelsFrame.framed, "a demon is framed on the captured frame").toBeGreaterThanOrEqual(1);
 
     // Movement: the player moved (the calibration above needs it to) and a demon moved. Each
     // reading is compared with the one just before it, until a pair shows a demon that moved:
@@ -480,7 +484,8 @@ test.describe("[P15] look and the round loop, production build", () => {
       const peakFramed = (await frameCapture(page, false).catch(() => null))?.peakFramed ?? 0;
       throw new Error(`${(error as Error).message} (peak framed: ${peakFramed})`);
     }
-    const framedAtCrowdShot = await saveFrameCapture(page, crowdShot);
+    const crowdFrame = await saveFrameCapture(page, crowdShot);
+    const framedAtCrowdShot = crowdFrame.framed;
     await assertPng(crowdShot);
     const crowd = shot.probe;
     if (crowd === null) throw new Error("the crowd drive ended without a reading");
@@ -490,7 +495,7 @@ test.describe("[P15] look and the round loop, production build", () => {
     ).toBeGreaterThanOrEqual(CROWD_MIN);
 
     expect(
-      liveInstances(crowd, ENEMY_FLOATS),
+      crowdFrame.drawn,
       "a busy late-round scene draws at least CROWD_MIN demons",
     ).toBeGreaterThanOrEqual(CROWD_MIN);
 
@@ -515,7 +520,7 @@ test.describe("[P15] look and the round loop, production build", () => {
           lastFrameTriangles: crowd.lastFrame.triangles,
           meshKindsDrawnAtModelsShot: kindsDrawn(modelsReading),
           meshKindsDrawnAtCrowdShot: kindsDrawn(crowd),
-          demonsDrawnAtCrowdShot: liveInstances(crowd, ENEMY_FLOATS),
+          demonsDrawnAtCrowdShot: crowdFrame.drawn,
           demonsFramedAtCrowdShot: framedAtCrowdShot,
           framesObserved: crowd.frames,
           roundIndexAtCrowdShot: Number(roundText),
