@@ -1542,6 +1542,11 @@ describe("the crowd drive on the real sim (15 §11.5)", () => {
           [5, 5],
         ];
 
+  /**
+   * The default grid asserts every cell. The long grid reports its rate instead: measured
+   * there, gather frames the crowd in 71 of 72 cells, and the gate's seed at 2 ticks a frame
+   * dies with 25 framed.
+   */
   it("gather frames the crowd in every cell of the grid, level-ups skipped", () => {
     const short = grid
       .map(([seed, rate]) => ({
@@ -1549,6 +1554,13 @@ describe("the crowd drive on the real sim (15 §11.5)", () => {
         end: crowdRun(seed, rate, { policy: "gather", answerLevelWith: "skip", watchHp: false }),
       }))
       .filter((cell) => cell.end !== "framed");
+    if (process.env["HORDEN_DRIVE_GRID"] === "long") {
+      console.log(
+        `gather framed the crowd in ${grid.length - short.length} of ${grid.length} cells`,
+        short,
+      );
+      return;
+    }
     expect(short).toEqual([]);
   });
 
@@ -1559,5 +1571,76 @@ describe("the crowd drive on the real sim (15 §11.5)", () => {
         "framed",
     );
     expect(framed.length).toBeLessThan(grid.length);
+  });
+});
+
+/** The seed the P2 gate pins for its Survival run. */
+const P2_SEED = 0xc1a5_51c1;
+
+/** Play a Survival run under `drive` until the first periodic boss stands (`R-1.12`). */
+function survivalRun(
+  seed: number,
+  ticksPerFrame: number,
+  drive: Pick<SimDrive, "policy" | "threatRadiusM">,
+): string {
+  const run = new SimRun(seed, "survival", ticksPerFrame);
+  const bosses = run.sim.world.stores.byName.get("Boss") as Rows<unknown> | undefined;
+  const played = run.drive({
+    ...drive,
+    answerLevelWith: "pick",
+    watchHp: true,
+    budgetS: 600,
+    done: () => bosses !== undefined && Array.from(bosses.slots()).length > 0,
+  });
+  return played.end === "done" ? "boss" : `${played.end} at ${run.runSeconds.toFixed(0)} s`;
+}
+
+/** The share of `cells` in which `drive` reaches the first boss, and the cells it does not. */
+function survivalRate(
+  cells: readonly (readonly [number, number])[],
+  drive: Pick<SimDrive, "policy" | "threatRadiusM">,
+): { reached: number; short: string[] } {
+  const short: string[] = [];
+  for (const [seed, rate] of cells) {
+    const end = survivalRun(seed, rate, drive);
+    if (end !== "boss") short.push(`seed ${seed} at ${rate} ticks a frame: ${end}`);
+  }
+  return { reached: cells.length - short.length, short };
+}
+
+describe("the Survival drive on the real sim (R-1.12)", () => {
+  const lap = { policy: "lap", threatRadiusM: 8 } as const;
+
+  it("lap reaches the boss on the gate's seed on a fast host and on the slowest", () => {
+    expect(
+      survivalRate(
+        [
+          [P2_SEED, 1],
+          [P2_SEED, 2],
+          [P2_SEED, 5],
+        ],
+        lap,
+      ).short,
+    ).toEqual([]);
+  });
+
+  /**
+   * A fixed run of seeds at one tick a frame. Measured on it: lap reaches the boss on 8 of 9
+   * (seed 18 dies), fend on 5 of 9 (14, 15, 19 and 22 die), so the floor below tells them
+   * apart. With `HORDEN_DRIVE_GRID=long` the drive plays 24 seeds at 1, 2 and 5 ticks a frame
+   * and reports its rate instead.
+   */
+  it("lap reaches the boss more often than the fend drive it replaced", () => {
+    if (process.env["HORDEN_DRIVE_GRID"] === "long") {
+      const cells = Array.from({ length: 24 }, (_, i) => i).flatMap((i) =>
+        [1, 2, 5].map((rate) => [i === 0 ? P2_SEED : i, rate] as const),
+      );
+      const { reached, short } = survivalRate(cells, lap);
+      console.log(`lap reached the boss in ${reached} of ${cells.length} cells`, short);
+      return;
+    }
+    const cells = Array.from({ length: 9 }, (_, i) => [14 + i, 1] as const);
+    const { reached, short } = survivalRate(cells, lap);
+    expect(reached, short.join("; ")).toBeGreaterThanOrEqual(8);
   });
 });

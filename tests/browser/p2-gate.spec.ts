@@ -18,6 +18,7 @@ import {
   offerGone,
   openOffer,
   someDemonMoved,
+  startRegionBoxes,
   type DriveTally,
   type KeyAxes,
 } from "./p15-bot";
@@ -1065,15 +1066,14 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     }
     expect(await page.getByTestId("hud-boss").count(), "no boss bar on the idle run").toBe(0);
 
-    // The run proper, played the drive the balance pass measures the economy against: flee
-    // what reaches the threat ring, collect the nearest orb in every gap, else close on the
-    // nearest demon so the auto-fire keeps working (`fendVector`, the drive the `D-52` note
-    // under `R-9.5` measures the level-up pacing against).
-    // Collecting is the economy: banked orbs level the run (`R-9.5`), levels raise the bar and
-    // its auto-fire, the swarm stays shallow, and the bar's real heals — elite globes
-    // (`R-9.3`) and the rare fallback card (`R-9.11`) — keep pace. Drives that only close or
-    // only flee leave the orbs on the floor, never level, and lose the bar to the chip. The
-    // bar still gates the break-off retreat so a cornered run retreats instead of dying.
+    // The run proper, played by lapping (`lapVector`): a wide ring around the arena through
+    // the widest gap between demons and around the arena's boxes, gathering the orbs that lie
+    // in reach. The pack strings out behind a run it cannot catch, the auto-fire works its
+    // head, and banked orbs level the run (`R-9.5`) and heal it (`R-7.2`). The boss binds at
+    // its Survival tick whatever the drive (`R-1.12`), so the drive is chosen for surviving to
+    // it: on the sim grid of `tests/unit/app/p15-gate-bot.test.ts` lapping reaches the boss on
+    // this seed on a fast host and on the slowest, where fleeing-then-closing does not. The
+    // bar is still read, to pick sustain cards when it runs low and to name a death.
     // Fresh profile for the played run: earlier scenes in this file leave meta unlocks on the
     // origin (charter §6.5 saves are cross-run), and a meta-strengthens the run changes the
     // seeded spawn stream the drives play against. The idle half above has already shown
@@ -1101,7 +1101,8 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
         what: "the first Survival boss",
         halfExtentM: ARENA_HALF_EXTENT_M,
         skipOverlays: "any",
-        policy: "fend",
+        policy: "lap",
+        solids: startRegionBoxes(),
         threatRadiusM: 8,
         answerLevelWith: "pick",
         watchHp: true,

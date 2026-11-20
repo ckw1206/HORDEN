@@ -520,6 +520,59 @@ export function gatherVector(
       );
 }
 
+/** The ring a lap drive runs, metres from the arena centre. */
+export const LAP_RING_M = 28;
+
+/** How far a lap drive weighs the demons beside its run, metres. */
+export const LAP_REACH_M = 12;
+
+/** How hard the ring, or an orb, pulls a lap drive's heading, in {@link gapHeading}'s unit. */
+export const LAP_PULL = 0.2;
+
+/** A lap drive leaves its ring for an orb only with every demon farther than this, metres. */
+export const LAP_ORB_GUARD_M = 6;
+
+/**
+ * The direction for a drive that must outlast a growing pack and level against it: lap the
+ * arena on a wide ring ({@link ringVector} at {@link LAP_RING_M}). The pack strings out behind
+ * a run it cannot catch, the auto-fire works the head of it, and the orbs the kills drop lie on
+ * the ring for the next lap: the nearest orb within {@link ORB_SEEK_M} pulls the heading in the
+ * ring's place while no demon is inside {@link LAP_ORB_GUARD_M} — banked orbs are the levels
+ * (`R-9.5`) and the globes that heal (`R-7.2`). Either pull gives way to the gaps between the
+ * demons ({@link gapHeading}), so the run never closes on the pack to fight it. A lap drive
+ * keeps lapping when the bar runs low: the break-off to heal ({@link retreatVector}) stops on
+ * the spot to gather a globe or flees toward a wall, and either lets the trailing pack close.
+ */
+export function lapVector(
+  player: Point,
+  enemies: readonly Point[],
+  orbs: readonly Point[],
+  halfExtentM: number,
+  solids: readonly GroundBox[],
+): Point | null {
+  let nearestD = Number.POSITIVE_INFINITY;
+  for (const enemy of enemies) {
+    const d = Math.hypot(enemy.x - player.x, enemy.z - player.z);
+    if (d < nearestD) nearestD = d;
+  }
+  if (nearestD > LAP_ORB_GUARD_M) {
+    let orb: Point | null = null;
+    let orbD = Number.POSITIVE_INFINITY;
+    for (const o of orbs) {
+      const d = Math.hypot(o.x - player.x, o.z - player.z);
+      if (d < orbD) {
+        orbD = d;
+        orb = o;
+      }
+    }
+    if (orb !== null && orbD <= ORB_SEEK_M && orbD > 0.3) {
+      const toOrb = { x: orb.x - player.x, z: orb.z - player.z };
+      return gapHeading(player, enemies, halfExtentM, solids, LAP_REACH_M, toOrb, LAP_PULL);
+    }
+  }
+  return ringVector(player, enemies, halfExtentM, solids, LAP_RING_M, LAP_REACH_M, LAP_PULL);
+}
+
 /** Below this fraction of maximum health a drive breaks off to heal; see {@link retreatState}. */
 export const RETREAT_HP_FRAC = 0.4;
 
@@ -842,7 +895,7 @@ export async function offerGone(page: Page, open: string, what: string): Promise
 }
 
 /** How {@link fleeUntil} steers while it plays the run. */
-export type BotPolicy = "flee" | "kite" | "engage" | "push" | "fend" | "evade" | "gather";
+export type BotPolicy = "flee" | "kite" | "engage" | "push" | "fend" | "evade" | "gather" | "lap";
 
 /** What {@link fleeUntil} needs. */
 export interface FleeOptions {
@@ -902,7 +955,9 @@ export interface FleeOptions {
    * drive for a goal counted in live demons rather than kills, which still banks XP; `gather`
    * ({@link gatherVector}) kites on a wide ring until the pack is `captureAtFramed` plus
    * {@link GATHER_SPARE} strong, then bunches it inside a tight ring whose `KeyS` arc puts it
-   * in front of the camera — the drive for a crowd picture.
+   * in front of the camera — the drive for a crowd picture; `lap` ({@link lapVector}) laps
+   * the arena on a wide ring, gathering orbs in reach, ahead of a pack it never turns to
+   * fight — the drive that outlasts a growing horde.
    */
   readonly policy?: BotPolicy;
   /**
@@ -920,7 +975,7 @@ export interface FleeOptions {
   /**
    * Arm the page-side health read: the loop reads the HUD health bar every frame in the page;
    * while the bar is below {@link RETREAT_HP_FRAC} the drive breaks off and steers with
-   * {@link retreatVector} whatever `policy` was asked for, rejoining the policy at or above
+   * {@link retreatVector} whatever `policy` was asked for but `lap` ({@link lapVector}), rejoining the policy at or above
    * {@link RETURN_HP_FRAC} (`R-7.2`). Absent: the drive never reads the bar and never breaks
    * off. No callback is passed; the page owns the read.
    */
@@ -1238,29 +1293,31 @@ function installSteerLoop(cfg: SteerCfg): void {
     let direction =
       cfg.policy === "gather"
         ? gatherVector(player, pos.enemies, cfg.halfExtentM, cfg.solids, bunching)
-        : cfg.policy === "kite"
-          ? kiteVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
-          : cfg.policy === "engage"
-            ? engageVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM)
-            : cfg.policy === "push"
-              ? pushVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
-              : cfg.policy === "fend"
-                ? fendVector(
-                    player,
-                    pos.enemies,
-                    pos.orbs ?? [],
-                    cfg.halfExtentM,
-                    cfg.threatRadiusM,
-                  )
-                : cfg.policy === "evade"
-                  ? evadeVector(
+        : cfg.policy === "lap"
+          ? lapVector(player, pos.enemies, pos.orbs ?? [], cfg.halfExtentM, cfg.solids)
+          : cfg.policy === "kite"
+            ? kiteVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
+            : cfg.policy === "engage"
+              ? engageVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM)
+              : cfg.policy === "push"
+                ? pushVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
+                : cfg.policy === "fend"
+                  ? fendVector(
                       player,
                       pos.enemies,
                       pos.orbs ?? [],
                       cfg.halfExtentM,
                       cfg.threatRadiusM,
                     )
-                  : fleeVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM);
+                  : cfg.policy === "evade"
+                    ? evadeVector(
+                        player,
+                        pos.enemies,
+                        pos.orbs ?? [],
+                        cfg.halfExtentM,
+                        cfg.threatRadiusM,
+                      )
+                    : fleeVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM);
     let hpFrac: number | null = null;
     if (cfg.watchHp) {
       const bar = document.querySelector('[data-testid="hud-health"] [aria-valuenow]');
@@ -1276,7 +1333,7 @@ function installSteerLoop(cfg: SteerCfg): void {
       }
       if (hpFrac !== null) {
         state.retreating = retreatState(state.retreating, hpFrac);
-        if (state.retreating) {
+        if (state.retreating && cfg.policy !== "lap") {
           direction = retreatVector(player, pos.enemies, cfg.halfExtentM, pos.orbs);
         }
       }
@@ -1410,6 +1467,10 @@ export function buildSteerSource(): string {
     GATHER_TIGHT_PULL,
     GATHER_SPARE,
     GATHER_RELEASE,
+    LAP_RING_M,
+    LAP_REACH_M,
+    LAP_PULL,
+    LAP_ORB_GUARD_M,
   };
   const consts = Object.entries(values)
     .map(([name, value]) => `const ${name} = ${String(value)};`)
@@ -1425,6 +1486,7 @@ export function buildSteerSource(): string {
     gatherState,
     ringVector,
     gatherVector,
+    lapVector,
     retreatState,
     retreatVector,
     isPinned,
