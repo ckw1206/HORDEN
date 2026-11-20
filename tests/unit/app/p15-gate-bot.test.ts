@@ -33,6 +33,7 @@ import {
   THREAT_RADIUS_M,
   VIEW_DEPTH_M,
   axesFromCalibration,
+  CALIBRATION_SKEW_MAX,
   buildSteerSource,
   burstButtons,
   engageVector,
@@ -87,6 +88,16 @@ describe("axesFromCalibration", () => {
   it("refuses a calibration in which the player did not move", () => {
     expect(() => axesFromCalibration({ x: 0, z: 0 }, { x: 3, z: 0 })).toThrow(/KeyW/);
     expect(() => axesFromCalibration({ x: 0, z: 3 }, { x: 0.01, z: 0 })).toThrow(/KeyD/);
+  });
+
+  it("refuses two moves that are not at a right angle, and keeps a small lean", () => {
+    // A KeyD move that caught 0.69 m of the KeyW slide (`R-3.2`) leans about 54° off.
+    expect(() => axesFromCalibration({ x: 0, z: 3 }, { x: 0.5, z: 0.69 })).toThrow(/right angle/);
+    const lean = Math.tan(Math.asin(CALIBRATION_SKEW_MAX) * 0.9);
+    expect(() => axesFromCalibration({ x: 0, z: 3 }, { x: 1, z: lean })).not.toThrow();
+    expect(() => axesFromCalibration({ x: 0, z: 3 }, { x: 1, z: lean * 1.3 })).toThrow(
+      /right angle/,
+    );
   });
 });
 

@@ -43,9 +43,17 @@ export const WALL_FREE_FRACTION = 0.6;
 const KEY_SHARE = 0.38;
 
 /**
+ * The most the two calibrated axes may lean off a right angle, as the sine of the lean: the
+ * camera's forward and right are perpendicular, so a larger lean is a measurement that caught
+ * one key's slide in the other key's move.
+ */
+export const CALIBRATION_SKEW_MAX = Math.sin((15 * Math.PI) / 180);
+
+/**
  * Axes from two calibration moves: the player's displacement while `KeyW` was held and while
  * `KeyD` was held. `KeyS` and `KeyA` are their opposites. Throws if a move did not move the
- * player, because a bot steering on a wrong map would be worse than no bot.
+ * player, or if the two moves lean more than {@link CALIBRATION_SKEW_MAX} off a right angle,
+ * because a bot steering on a wrong map would be worse than no bot.
  */
 export function axesFromCalibration(w: Point, d: Point): KeyAxes {
   const unit = (p: Point, name: string): Point => {
@@ -55,6 +63,12 @@ export function axesFromCalibration(w: Point, d: Point): KeyAxes {
   };
   const uw = unit(w, "KeyW");
   const ud = unit(d, "KeyD");
+  const skew = Math.abs(uw.x * ud.x + uw.z * ud.z);
+  if (skew > CALIBRATION_SKEW_MAX) {
+    throw new Error(
+      `calibration: the KeyW and KeyD moves are not at a right angle (cosine ${skew.toFixed(2)})`,
+    );
+  }
   return {
     KeyW: uw,
     KeyS: { x: -uw.x, z: -uw.z },
@@ -699,8 +713,10 @@ const CALIBRATION_WAIT_MS = 30_000;
 /**
  * Hold `KeyW` then `KeyD` and measure where the camera makes them go. Each key stays down until
  * the drawn player has moved {@link CALIBRATION_MOVE_M}: a fixed hold can pass on a slow host
- * before the run has stepped a single tick. After the release the player is read only once two
- * readings agree, so the first key's last steps are not counted into the second key's move.
+ * before the run has stepped a single tick. After the release the player is read only once it
+ * stands still across two distinct drawn frames ({@link drawnPlayer}): two reads of one frame
+ * agree while the player still slides to a stop (`R-3.2`), and that slide would be counted
+ * into the next key's move.
  */
 export async function calibrateAxes(page: Page, read: ReadPositions): Promise<KeyAxes> {
   const displacement = async (key: MoveKey): Promise<Point> => {
@@ -716,17 +732,45 @@ export async function calibrateAxes(page: Page, read: ReadPositions): Promise<Ke
       at = (await read()).player ?? at;
     }
     await page.keyboard.up(key);
-    for (let settled = false; !settled && Date.now() < deadline;) {
+    let last = await drawnPlayer(page);
+    for (let settled = false; !settled;) {
+      if (Date.now() >= deadline) {
+        throw new Error(`calibration: the player did not stop after ${key} was released`);
+      }
       await page.waitForTimeout(100);
-      const next = (await read()).player ?? at;
-      settled = next.x === at.x && next.z === at.z;
-      at = next;
+      const next = await drawnPlayer(page);
+      if (next === null || last === null || next.frame === last.frame) {
+        last = next ?? last;
+        continue;
+      }
+      settled = next.x === last.x && next.z === last.z;
+      last = next;
     }
-    return { x: at.x - before.x, z: at.z - before.z };
+    return { x: last!.x - before.x, z: last!.z - before.z };
   };
   const w = await displacement("KeyW");
   const d = await displacement("KeyD");
   return axesFromCalibration(w, d);
+}
+
+/**
+ * Where the player was last drawn, with the probe's count of the animation frame that uploaded
+ * it: two readings with one count are one drawn frame. Null while no player is drawn.
+ */
+function drawnPlayer(page: Page): Promise<{ x: number; z: number; frame: number } | null> {
+  return page.evaluate(() => {
+    const probe = (
+      window as unknown as {
+        __p15Probe: { buffers: Array<{ floats: number; data: Float32Array | null; raf: number }> };
+      }
+    ).__p15Probe;
+    for (const buffer of probe.buffers) {
+      const data = buffer.data;
+      if (buffer.floats !== 16 || data === null || data[15] !== 1) continue;
+      return { x: data[12]!, z: data[14]!, frame: buffer.raf };
+    }
+    return null;
+  });
 }
 
 /**
