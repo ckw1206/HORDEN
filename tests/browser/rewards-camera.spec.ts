@@ -61,10 +61,15 @@ function installTimeline(): void {
     ).__hordenAdmin?.state().readout.tick ?? -1;
   const watch = (): void => {
     const now = performance.now();
-    if (seen("hud-level-flash") && rc.levelFlash === undefined) rc.levelFlash = now;
+    if (seen("hud-level-flash") && rc.levelFlash === undefined) {
+      rc.levelFlash = now;
+      rc.levelFlashTick = tick();
+    }
     // Only an overlay that follows the level flash counts: a round-end choice has no flash.
-    if (seen("level-up-overlay") && rc.levelFlash !== undefined && rc.levelOverlay === undefined)
+    if (seen("level-up-overlay") && rc.levelFlash !== undefined && rc.levelOverlay === undefined) {
       rc.levelOverlay = now;
+      rc.levelOverlayTick = tick();
+    }
     // The player's death: the HUD's health text first reads zero (`R-7.8`, `R-28.14`).
     const hp = document.querySelector('[data-testid="hud-hp-text"]')?.textContent ?? "";
     if (/^\s*0\s*\//.test(hp) && rc.hpZero === undefined) {
@@ -72,7 +77,10 @@ function installTimeline(): void {
       rc.hpZeroTick = tick();
     }
     if (seen("hud")) hudWas = true;
-    if (hudWas && !seen("hud") && rc.hudGone === undefined) rc.hudGone = now;
+    if (hudWas && !seen("hud") && rc.hudGone === undefined) {
+      rc.hudGone = now;
+      rc.hudGoneTick = tick();
+    }
     if (seen("results-screen") && rc.results === undefined) {
       rc.results = now;
       rc.resultsTick = tick();
@@ -149,7 +157,12 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     console.log(`level-up: flash -> overlay ${levelBeatMs.toFixed(0)} ms`);
     // Frames are quantised and a software renderer is slow: allow three frames short and a long tail.
     expect(levelBeatMs).toBeGreaterThanOrEqual(LEVEL_UP_BEAT_S * 1000 - 100);
-    expect(levelBeatMs).toBeLessThan(1_500);
+    // The long tail is read on the run's clock: a page that draws slowly steps fewer ticks than
+    // the wall clock asks for (`R-14.2`).
+    expect(afterLevel.levelFlashTick, "the run's tick was read at the flash").toBeGreaterThan(0);
+    expect(
+      (afterLevel.levelOverlayTick! - afterLevel.levelFlashTick!) / TICKS_PER_SECOND,
+    ).toBeLessThan(1.5);
 
     // Every offer queued behind the level-up is answered too, so the run is live for the dash.
     while (await answerOffer(page));
@@ -202,7 +215,7 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     expect((end.resultsTick! - end.hpZeroTick!) / TICKS_PER_SECOND).toBeLessThanOrEqual(
       PLAYER_DEATH_LOCKOUT_S + 0.4,
     );
-    expect(endBeatMs).toBeLessThan(2_000);
+    expect((end.resultsTick! - end.hudGoneTick!) / TICKS_PER_SECOND).toBeLessThan(2);
     assertNoErrors(diagnostics);
   });
 
