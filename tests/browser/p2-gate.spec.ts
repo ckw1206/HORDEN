@@ -445,6 +445,58 @@ async function openPause(page: Page, tally?: DriveTally): Promise<void> {
 /** How long {@link openPause} hides the page waiting for the pause menu, ms. */
 const PAUSE_WAIT_MS = 20_000;
 
+/** The least the drawn player must move after an offer closes to count as moving, metres. */
+const MOVED_AFTER_OFFER_M = 0.05;
+
+/**
+ * Watch, in the page on every frame, the choice overlay closing and the drawn player after it:
+ * how many times an overlay closed, and whether the player has moved {@link
+ * MOVED_AFTER_OFFER_M} since the last close. {@link afterOffers} reads it.
+ */
+async function watchAfterOffers(page: Page): Promise<void> {
+  await page.evaluate((minM) => {
+    const host = window as unknown as {
+      __afterOffers?: { closed: number; movedSinceLast: boolean };
+      __p15Probe: { buffers: Array<{ floats: number; data: Float32Array | null }> };
+    };
+    const state = { closed: 0, movedSinceLast: false };
+    host.__afterOffers = state;
+    let open = false;
+    let from: { x: number; z: number } | null = null;
+    const player = (): { x: number; z: number } | null => {
+      const buffer = host.__p15Probe.buffers.find(
+        (b) => b.floats === 16 && b.data !== null && b.data[15] === 1,
+      );
+      return buffer === undefined ? null : { x: buffer.data![12]!, z: buffer.data![14]! };
+    };
+    const frame = (): void => {
+      if (host.__afterOffers !== state) return;
+      const nowOpen = document.querySelector('[data-testid="level-up-overlay"]') !== null;
+      const at = player();
+      if (open && !nowOpen) {
+        state.closed += 1;
+        state.movedSinceLast = false;
+        from = at;
+      } else if (!nowOpen && from !== null && at !== null) {
+        if (Math.hypot(at.x - from.x, at.z - from.z) >= minM) state.movedSinceLast = true;
+      }
+      open = nowOpen;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, MOVED_AFTER_OFFER_M);
+}
+
+/** What {@link watchAfterOffers} has seen so far. */
+async function afterOffers(page: Page): Promise<{ closed: number; movedSinceLast: boolean }> {
+  return page.evaluate(() => {
+    const state = (
+      window as unknown as { __afterOffers?: { closed: number; movedSinceLast: boolean } }
+    ).__afterOffers;
+    return state === undefined ? { closed: 0, movedSinceLast: false } : { ...state };
+  });
+}
+
 async function hubEssence(page: Page): Promise<number> {
   const text = (await page.getByTestId("hub-essence").textContent()) ?? "";
   const match = /(\d+)/.exec(text);
@@ -916,14 +968,19 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     // already have crossed and been answered on the way here — with every level-up offer
     // answered by picking a card (`R-9.8`) and every round-end offer by Skip (`R-19.10`).
     const driveGoal = (await hudLevel(page)) + 1;
+    await watchAfterOffers(page);
     await playUntilLevel(page, axes, driveGoal, `reaching level ${driveGoal}`, drive);
-    // The pause comes first, before anything else is read: the drive has stopped steering, and
-    // the pack it was kiting kills a player left standing (`R-7.8`), after which nothing
-    // pauses. The pause answers any choice the finished drive left open, and only a live phase
-    // pauses (`R-14.5`), so the menu on screen shows that the pick closed its offer and
-    // returned the run to `RUN_ACTIVE` (`R-9.8`).
+    // Read in one round trip, before the pause: the drive has stopped steering, and the pack it
+    // was kiting kills a player left standing (`R-7.8`), after which nothing pauses.
+    const afterPick = await afterOffers(page);
     await openPause(page, surface);
-    await expect(page.getByTestId("level-up-overlay"), "the pick closed the offer").toHaveCount(0);
+    // A run held in `LEVEL_UP` steps no tick, so a drawn player that moved after the drive's
+    // last offer closed is a run back in `RUN_ACTIVE` after the pick (`R-9.8`, `R-1.14`).
+    expect(afterPick.closed, "the drive closed a choice offer").toBeGreaterThan(0);
+    expect(
+      afterPick.movedSinceLast,
+      "the drawn player moved after the last offer closed: the pick returned the run to play",
+    ).toBe(true);
     // The goal crossed after the drive began, so the drive itself met that offer: its own
     // clicks must show a card. A level-up pick banks no skip Essence (`R-9.10`); a bot that
     // skipped instead would show it in the skip total and unbalance the ledger below.
