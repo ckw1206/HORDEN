@@ -28,7 +28,7 @@ import { installProbe, readPositions } from "./p15-probe";
 import { beginRun } from "./p2-flow";
 import { throttleCpu } from "./support/cpu-throttle";
 import { afterPolls, installPadStub, pad, tap } from "./support/pad-stub";
-import { wallBackstopMs } from "./support/run-clock";
+import { untilRun } from "./support/run-clock";
 
 const ARTIFACTS = resolve("artifacts/gamepad-p1");
 const PINNED_SEED = 0xc1a5_51c0;
@@ -192,16 +192,11 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
   // run's clock: the run falls behind the wall clock on a page that draws slowly
   // (`./support/run-clock`), and an offer that opens meanwhile holds the player still.
   await pad(page, "axis(1, -1)");
-  await expect
-    .poll(
-      async () => {
-        await clearLevelUp(page);
-        const moved = (await read()).player;
-        return moved === null ? 0 : Math.hypot(moved.x - rest1!.x, moved.z - rest1!.z);
-      },
-      { timeout: wallBackstopMs(STICK_TRAVEL_S), message: "the stick moved the player" },
-    )
-    .toBeGreaterThan(0.5);
+  await untilRun(page, STICK_TRAVEL_S, "the stick moved the player", async () => {
+    await clearLevelUp(page);
+    const moved = (await read()).player;
+    return moved !== null && Math.hypot(moved.x - rest1!.x, moved.z - rest1!.z) > 0.5 ? true : null;
+  });
   await pad(page, "axis(1, 0)");
 
   // 3. The right stick turns the camera: the view's yaw changes the player's heading target.
