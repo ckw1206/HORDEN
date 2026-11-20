@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { MAP_DEFS } from "@/content/maps";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun } from "./p2-flow";
+import { throttleCpu } from "./support/cpu-throttle";
 
 /**
  * `@RunEnd` — the run-end camera in a real run, with the player dying inside a dense crowd, on
@@ -25,6 +26,7 @@ interface Admin {
   actions: {
     spawn(id: string, count: number, distM: number): void;
     setFlag(flag: "godMode", on: boolean): void;
+    setValue(id: string, value: number): void;
     setNextRun(patch: { mapId?: string | null; seed?: number | null }): void;
     restart(): void;
   };
@@ -89,6 +91,11 @@ async function capture(page: Page, mapId: string): Promise<Frame[]> {
     const w = window as unknown as { __rec: boolean; __hordenAdmin: Admin };
     w.__rec = true;
     w.__hordenAdmin.actions.setFlag("godMode", true);
+    // The ring's small bodies get the most health the overlay allows (it clamps the value to the
+    // tunable's ceiling): a Burn outlasts the wait for the death many times over, but at its
+    // rulebook health (`R-11.2`) the body carrying it falls to the player's next hits, and the
+    // death then finds no status left on any body.
+    w.__hordenAdmin.actions.setValue("enemy.basic_crawler.maxHealth", Number.MAX_SAFE_INTEGER);
     // A dense ring close in, tall ones among the small: the crowd stands between the camera and
     // the player on every side.
     w.__hordenAdmin.actions.spawn("basic_crawler", 70, 2.5);
@@ -122,6 +129,7 @@ for (const map of MAP_DEFS) {
     mkdirSync(OUT, { recursive: true });
     const diagnostics = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
+    await throttleCpu(page);
     await page.goto("/");
     await beginRun(page);
     const frames = await capture(page, map.id);
