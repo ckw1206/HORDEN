@@ -416,28 +416,34 @@ async function setHidden(page: Page, hidden: boolean): Promise<void> {
  * (`RUN_ACTIVE`/`BOSS_INTRO`) pauses when the page hides, so hiding over an open offer shows
  * no pause menu. Level-up offers are picked and round-end offers skipped, counted into the
  * tally when one is given. A run that has ended can no longer pause, so it fails the wait at
- * once under its own name.
+ * once under its own name. Offers are answered outside the pause wait, and the time spent on
+ * them does not count against it: an offer that will not close fails as that offer
+ * ({@link offerGone}), not as a page that would not pause.
  */
 async function openPause(page: Page, tally?: DriveTally): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        if ((await page.getByTestId("results-screen").count()) > 0) {
-          throw new Error("the run ended before it could be paused (R-7.8, R-14.5)");
-        }
-        while ((await page.getByTestId("level-up-overlay").count()) > 0) {
-          await answerOverlay(page, tally);
-        }
-        await setHidden(page, true);
-        const paused = (await page.getByTestId("pause-menu").count()) > 0;
-        if (!paused) await setHidden(page, false);
-        return paused;
-      },
-      { timeout: 20_000, message: "the hidden page pauses" },
-    )
-    .toBe(true);
-  await setHidden(page, false);
+  let deadline = Date.now() + PAUSE_WAIT_MS;
+  for (;;) {
+    if ((await page.getByTestId("results-screen").count()) > 0) {
+      throw new Error("the run ended before it could be paused (R-7.8, R-14.5)");
+    }
+    const answering = Date.now();
+    while ((await page.getByTestId("level-up-overlay").count()) > 0) {
+      await answerOverlay(page, tally);
+    }
+    deadline += Date.now() - answering;
+    await setHidden(page, true);
+    const paused = (await page.getByTestId("pause-menu").count()) > 0;
+    await setHidden(page, false);
+    if (paused) return;
+    if (Date.now() > deadline) {
+      throw new Error(`the hidden page did not pause within ${PAUSE_WAIT_MS} ms (R-14.5)`);
+    }
+    await page.waitForTimeout(100);
+  }
 }
+
+/** How long {@link openPause} hides the page waiting for the pause menu, ms. */
+const PAUSE_WAIT_MS = 20_000;
 
 async function hubEssence(page: Page): Promise<number> {
   const text = (await page.getByTestId("hub-essence").textContent()) ?? "";
