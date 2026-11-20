@@ -694,6 +694,27 @@ describe("R-27.20 facing", () => {
     expect(near(r.anim.facingYaw, -Math.PI / 2)).toBeLessThan(1 * DEG);
   });
 
+  // R-28.8: held frames do not step the model, so the next step spans them; measured over one
+  // frame it would read as a dash (R-27.13) and turn the model off its target.
+  for (const v of [6, 14]) {
+    it(`R-27.20, R-28.8: the step after a hit-pause hold at ${v} m/s is no dash and keeps the cast facing`, () => {
+      const r = new Rig();
+      r.vz = v;
+      r.castYaw = -Math.PI / 2;
+      r.run(0.5);
+      expect(near(r.anim.facingYaw, -Math.PI / 2)).toBeLessThan(1 * DEG);
+      const span = 0.06 + DT;
+      r.f.z += v * span;
+      r.anim.cueAction("attack", r.castYaw);
+      r.anim.step(r.f, DT, span);
+      for (let i = 0; i < 10; i += 1) {
+        expect(r.anim.state).not.toBe("roll");
+        expect(near(r.anim.facingYaw, -Math.PI / 2)).toBeLessThan(1 * DEG);
+        r.run(DT);
+      }
+    });
+  }
+
   it("R-27.20: a dead model does not turn", () => {
     const r = new Rig();
     r.run(DT);

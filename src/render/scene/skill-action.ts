@@ -8,7 +8,8 @@
  * content does not know (an evolution's, a future one) plays `attack`.
  *
  * Whether a skill fires along the aim reads its `aimInherit` (`R-14.7`): a cone, an arc, a line
- * or a shot sent along the aim turns the model to the aim (`R-27.20`); a radial cast does not.
+ * or an area fired along the aim, or a directional shot near it, turns the model to the aim
+ * (`R-27.20`); a radial cast does not.
  */
 
 import { ABILITY_DEFS, abilityRowOf } from "@/content/abilities";

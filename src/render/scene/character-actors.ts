@@ -46,7 +46,8 @@ export interface CharacterActors {
   awaiting(lane: number): boolean;
   /**
    * Pose and animate the model of `lane`; `true` when it is drawn (the caller hides the lane's
-   * instances). `grounded` is the snapshot's `player.grounded`.
+   * instances). `grounded` is the snapshot's `player.grounded`; `spanSeconds` is the time the
+   * position step covers when held frames (R-28.8) precede this one.
    */
   update(
     lane: number,
@@ -56,6 +57,7 @@ export interface CharacterActors {
     rotY: number,
     dtSeconds: number,
     grounded?: boolean,
+    spanSeconds?: number,
   ): boolean;
   /** The player was hit: play the hit reaction over the upper body. */
   cueHit(): void;
@@ -129,7 +131,7 @@ export function createCharacterActors(
       const file = CHARACTER_FILES[lane];
       return file !== undefined && loading.has(file) && !models.has(file) && !failed.has(file);
     },
-    update(lane, x, y, z, rotY, dtSeconds, grounded = true): boolean {
+    update(lane, x, y, z, rotY, dtSeconds, grounded = true, spanSeconds = dtSeconds): boolean {
       const file = CHARACTER_FILES[lane];
       const model = file === undefined ? undefined : models.get(file);
       if (model === undefined) {
@@ -154,7 +156,7 @@ export function createCharacterActors(
       frame.z = z;
       frame.rotY = rotY;
       frame.grounded = grounded;
-      anim.step(frame, dtSeconds);
+      anim.step(frame, dtSeconds, spanSeconds);
       model.root.position.set(x, y, z);
       model.root.rotation.y = anim.facingYaw;
       const rig = model.rig!;

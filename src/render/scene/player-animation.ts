@@ -209,7 +209,12 @@ export interface PlayerAnimator {
   readonly speed: number;
   /** The gait phase, `[0, 1)`. */
   readonly phase: number;
-  step(frame: Readonly<PlayerFrame>, dtSeconds: number): void;
+  /**
+   * Advance by `dtSeconds`. `spanSeconds` is the time the position step covers, when longer than
+   * the frame: after held frames (R-28.8) the step spans them too, so the speed is measured over
+   * that span and the animation clocks still advance by `dtSeconds` alone.
+   */
+  step(frame: Readonly<PlayerFrame>, dtSeconds: number, spanSeconds?: number): void;
   cueHit(): void;
   /** Play an action clip; the model faces `yaw` while it plays and for a hold after (`R-27.20`). */
   cueAction(kind: ActionKind, yaw?: number): void;
@@ -422,8 +427,9 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
     layerW[i] = approach(layerW[i]!, goal, dt, goal === 1 ? fadeIn : fadeOut);
   }
 
-  function step(f: Readonly<PlayerFrame>, dt: number): void {
+  function step(f: Readonly<PlayerFrame>, dt: number, spanSeconds = dt): void {
     if (!(dt > 0)) return;
+    const span = spanSeconds > dt ? spanSeconds : dt;
     let stepX = f.x - lastX;
     let stepZ = f.z - lastZ;
     let stepY = f.y - lastY;
@@ -435,14 +441,14 @@ export function createPlayerAnimator(clipSeconds: ReadonlyMap<string, number>): 
     lastX = f.x;
     lastY = f.y;
     lastZ = f.z;
-    const rawSpeed = teleport ? 0 : flat / dt;
-    const dashing = isDashStep(teleport ? 0 : flat, dt);
+    const rawSpeed = teleport ? 0 : flat / span;
+    const dashing = isDashStep(teleport ? 0 : flat, span);
 
-    vy += (stepY / dt - vy) * Math.min(1, dt * ANIM_VY_SMOOTH_PER_S);
+    vy += (stepY / span - vy) * Math.min(1, dt * ANIM_VY_SMOOTH_PER_S);
     if (!dashing) {
       speed += (rawSpeed - speed) * Math.min(1, dt * ANIM_SPEED_SMOOTH_PER_S);
-      vx += (stepX / dt - vx) * Math.min(1, dt * ANIM_HEADING_SMOOTH_PER_S);
-      vz += (stepZ / dt - vz) * Math.min(1, dt * ANIM_HEADING_SMOOTH_PER_S);
+      vx += (stepX / span - vx) * Math.min(1, dt * ANIM_HEADING_SMOOTH_PER_S);
+      vz += (stepZ / span - vz) * Math.min(1, dt * ANIM_HEADING_SMOOTH_PER_S);
     }
 
     // The state (`R-27.13`).

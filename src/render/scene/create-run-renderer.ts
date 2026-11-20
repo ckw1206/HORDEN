@@ -434,6 +434,9 @@ function assemble(
   const beat = createRunEndBeat();
   const dashLast = new Float64Array(3);
   let dashing = false;
+  // Real seconds of held frames (R-28.8) since the player was last stepped: the next position
+  // step spans them, so speed is measured over that span, not one frame.
+  let heldSpan = 0;
   const threatPoint: PlanarPoint = { x: 0, z: 0 };
   const bossMemo: PlanarPoint = { x: 0, z: 0 };
   let bossMemoSet = false;
@@ -848,6 +851,7 @@ function assemble(
         rig.reset();
         dashLast[2] = 0;
         dashing = false;
+        heldSpan = 0;
       }
     },
 
@@ -1029,6 +1033,8 @@ function assemble(
       hitPause.advance(dtSeconds);
       const held = hitPause.held;
       if (held) stats.heldFrames += 1;
+      const stepSpan = dtSeconds + heldSpan;
+      heldSpan = held ? stepSpan : 0;
       // R-28.12: the run-end beat slows the presentation clock; the camera springs and the shake
       // keep real time, so the push-in stays smooth.
       beat.step(dtSeconds);
@@ -1120,6 +1126,7 @@ function assemble(
               player.rotY,
               clockDt,
               snapshot.player.grounded,
+              stepSpan * slow,
             )) ||
           characters.awaiting(player.lane)
             ? player.lane
@@ -1136,7 +1143,7 @@ function assemble(
         const stepZ = player.z - dashLast[1]!;
         const flat = Math.sqrt(stepX * stepX + stepZ * stepZ);
         const dashNow =
-          dashLast[2] === 1 && flat <= ANIM_TELEPORT_STEP_M && isDashStep(flat, dtSeconds);
+          dashLast[2] === 1 && flat <= ANIM_TELEPORT_STEP_M && isDashStep(flat, stepSpan);
         dashLast[0] = player.x;
         dashLast[1] = player.z;
         dashLast[2] = 1;
