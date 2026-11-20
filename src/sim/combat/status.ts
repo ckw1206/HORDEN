@@ -52,6 +52,12 @@ export const FREEZE_IMMUNITY_TICKS = secondsToTicks(3.0);
 /** `R-8.9` — `STUN_BASE_DURATION_S = 0.6` s. */
 export const STUN_BASE_DURATION_S = 0.6;
 
+/** `R-8.12` — `STUN_IMMUNITY_S = 1.5` s: how long the player cannot be stunned after a stun ends. */
+export const STUN_IMMUNITY_S = 1.5;
+
+/** `R-8.12` — {@link STUN_IMMUNITY_S} in ticks. */
+export const STUN_IMMUNITY_TICKS = secondsToTicks(STUN_IMMUNITY_S);
+
 /**
  * `R-8.9`, `R-3.11` — the player's stun duration in ticks: the base duration scaled by
  * `(1 − playerStatusResist)`, the resist clamped to `R-3.11`'s `[0, 0.9]`.

@@ -15,7 +15,7 @@
  * (`R-12.11`), enqueued through the ordinary damage queue with the record id as `abilityId`, so
  * the pipeline resolves it and publishes `DamageDealt` (`R-6.12`).
  *
- * A hit also stuns the player (`R-8.9`: stun is applied by boss attacks) for
+ * A hit of a `heavy` move also stuns the player (`R-8.9`, `R-8.12`: a light move never does) for
  * `STUN_BASE_DURATION_S × (1 − playerStatusResist)` (`R-3.11`), taking the longer of that and
  * any stun already running. A player inside an i-frame window on the hit tick (`R-7.5`, a
  * dash) takes neither the damage nor the stun.
@@ -129,13 +129,15 @@ export function bossMoveDamage(effect: BossMoveEffectDef, baseDamage: number, d:
 
 /**
  * Resolve the active frame of the move whose record is `abilityRef`: test its shape against the
- * player and enqueue one damage instance when it covers them. Returns whether the player was hit.
+ * player and enqueue one damage instance when it covers them. A `heavy` move also stuns the
+ * player (`R-8.12`). Returns whether the player was hit.
  */
 export function resolveBossMove(
   sim: Sim,
   encounter: BossEncounter,
   bossHandle: EntityHandle,
   abilityRef: string,
+  heavy: boolean,
 ): boolean {
   const effect = bossMoveEffectFor(abilityRef);
   if (effect === undefined) return false;
@@ -165,12 +167,12 @@ export function resolveBossMove(
   instance.bypassShield = false;
   instance.ignoresAttackerPools = false;
   sim.world.queues.damage.enqueue(instance);
-  stunPlayer(sim, encounter.playerHandle as EntityHandle);
+  if (heavy) stunPlayer(sim, encounter.playerHandle as EntityHandle);
   return true;
 }
 
 /**
- * `R-8.9`, `R-3.11`: stun the player hit by a boss move, unless an i-frame window covers it.
+ * `R-8.9`, `R-8.12`, `R-3.11`: stun the player hit by a heavy boss move, unless an i-frame window covers it.
  * The queued hit resolves in the next tick's `DamageSystem` (it runs before this system), so
  * the i-frame test uses that tick too: the stun lands exactly when the damage does (`R-7.5`).
  */

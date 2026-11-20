@@ -19,6 +19,8 @@ export {
   StatusContainer,
   StunState,
   STUN_BASE_DURATION_S,
+  STUN_IMMUNITY_S,
+  STUN_IMMUNITY_TICKS,
   playerStunTicks,
   canReceiveStatus,
   cleanse,

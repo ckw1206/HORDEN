@@ -610,7 +610,7 @@ function runMoveEffects(
   if (move.spawnsHazard !== undefined) {
     raisePhaseHazards(encounter.arena, [move.spawnsHazard], playerX, playerZ, mechanicFor(def));
   }
-  resolveBossMove(sim, encounter, bossHandle, move.abilityRef);
+  resolveBossMove(sim, encounter, bossHandle, move.abilityRef, move.heavy);
   if (move.summons !== undefined) {
     const granted = raiseSummonBurst(encounter, move.summons.count, worldAlive);
     if (granted !== null) {

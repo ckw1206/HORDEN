@@ -199,7 +199,7 @@ describe("rule-coverage checker (15 §5)", () => {
     // whole 51-ID set; this asserts the R-8 share).
     const report = reportFromDisk(repoRoot, { scope: (id) => id.startsWith("R-8.") });
     expect(report.uncovered, `uncovered R-8 IDs: ${report.uncovered.join(", ")}`).toEqual([]);
-    expect(report.covered).toHaveLength(11);
+    expect(report.covered).toHaveLength(12);
   });
 
   it("R-5.8/R-5.9/R-5.10/R-5.11: the projectile scope is fully covered against the real test tree", () => {

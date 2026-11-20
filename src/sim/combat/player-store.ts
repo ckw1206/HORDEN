@@ -64,6 +64,7 @@ export const PLAYER_STORE_FIELDS = [
   "coyoteTicks",
   "jumpBufferTicks",
   "stunTicksLeft",
+  "stunImmunityTicksLeft",
 ] as const;
 
 /** The `Player` store's row shape. */
@@ -137,12 +138,14 @@ export class PlayerStore {
   }
 
   /**
-   * `R-8.9` — stun the player at slot `index` for `ticks`. Not a stacking status: the
-   * row keeps the larger of its remaining and the new duration. Writes one column,
+   * `R-8.9`, `R-8.12` — stun the player at slot `index` for `ticks`. Not a stacking status: the
+   * row keeps the larger of its remaining and the new duration. While the post-stun immunity
+   * window runs (`stunImmunityTicksLeft` above 0) the application is dropped. Writes one column,
    * no row object (`AGENTS.md` §4). A slot with no `Player` row is left alone.
    */
   applyStun(index: number, ticks: number): void {
     if (!this.store.has(index)) return;
+    if ((this.store.getField(index, "stunImmunityTicksLeft") ?? 0) > 0) return;
     const left = this.store.getField(index, "stunTicksLeft") ?? 0;
     if (ticks > left) this.store.setField(index, "stunTicksLeft", ticks);
   }

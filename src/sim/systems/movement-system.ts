@@ -23,7 +23,13 @@
  * The `Player` row's `stunTicksLeft` counts a stun down. Each tick this system sets the
  * controller's stunned flag (`CONTROLLER_STUNNED`) while the count is above zero, then counts
  * it down by one, so a stun of `n` ticks blocks `n` controller steps; the ability system reads
- * the same flag on the same tick. A boss move hit writes the count (`sim/boss`).
+ * the same flag on the same tick. A heavy boss move hit writes the count (`sim/boss`).
+ *
+ * ## Stun immunity (`R-8.12`)
+ *
+ * When the count reaches zero the `stunImmunityTicksLeft` column is set to `STUN_IMMUNITY_TICKS`
+ * and counts down by one on each later tick; while it is above zero `PlayerStore.applyStun`
+ * drops a new stun.
  *
  * ## Not wired
  *
@@ -39,7 +45,7 @@ import { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS } from "@/content/player
 import { LIVE_TUNING } from "@/content/tuning";
 import { requireRegion } from "@/content/maps";
 import { type RegionDef } from "@/content/maps/verdant_wilds";
-import { setInvulnerable } from "@/sim/combat";
+import { STUN_IMMUNITY_TICKS, setInvulnerable } from "@/sim/combat";
 import type { HealthStore, PlayerRow, PlayerStore, StatusStore } from "@/sim/combat";
 import {
   CONTROLLER_STUNNED,
@@ -68,6 +74,7 @@ const rowScratch: PlayerRow = {
   coyoteTicks: 0,
   jumpBufferTicks: 0,
   stunTicksLeft: 0,
+  stunImmunityTicksLeft: 0,
 };
 let rowSlot = -1;
 
@@ -84,6 +91,7 @@ function visitPlayerRow(index: number, row: PlayerRow): void {
   rowScratch.coyoteTicks = row.coyoteTicks;
   rowScratch.jumpBufferTicks = row.jumpBufferTicks;
   rowScratch.stunTicksLeft = row.stunTicksLeft;
+  rowScratch.stunImmunityTicksLeft = row.stunImmunityTicksLeft;
 }
 
 /** The controller's world inputs; its fields are rewritten each tick. */
@@ -151,7 +159,13 @@ export const PlayerMovementSystem: SystemDef = {
     const stunned = rowScratch.stunTicksLeft > 0;
     const flags = rowScratch.controllerState % 2;
     rowScratch.controllerState += (stunned ? CONTROLLER_STUNNED : 0) - flags;
-    if (stunned) rowScratch.stunTicksLeft -= 1;
+    if (stunned) {
+      rowScratch.stunTicksLeft -= 1;
+      // R-8.12: the tick the stun runs out starts the immunity window.
+      if (rowScratch.stunTicksLeft === 0) rowScratch.stunImmunityTicksLeft = STUN_IMMUNITY_TICKS;
+    } else if (rowScratch.stunImmunityTicksLeft > 0) {
+      rowScratch.stunImmunityTicksLeft -= 1;
+    }
 
     const dash = stepPlayerKinematics(run, rowScratch, input, env);
     players.set(rowSlot, rowScratch);

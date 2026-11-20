@@ -27,7 +27,13 @@ import {
   type BossDef,
   type BossMoveEffectDef,
 } from "@/content/bosses";
-import { playerStunTicks, setInvulnerable, type PlayerStore } from "@/sim/combat";
+import {
+  STUN_IMMUNITY_S,
+  STUN_IMMUNITY_TICKS,
+  playerStunTicks,
+  setInvulnerable,
+  type PlayerStore,
+} from "@/sim/combat";
 import { CONTROLLER_STUNNED } from "@/sim/player";
 import { secondsToTicks } from "@/core/time";
 import type { DamageInstance } from "@/sim/combat/damage-instance";
@@ -325,7 +331,7 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       h.sim.world.progression.playerX = 2;
       h.sim.world.progression.playerZ = 0;
       const got = capture(h, () => {
-        expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe")).toBe(true);
+        expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe", false)).toBe(true);
       });
       expect(got).toHaveLength(1);
       const swipe = effectOf("rootbeast_swipe");
@@ -346,7 +352,7 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
     const record = healthStoreFor(h.sim.world).peek(player)!;
     const before = record.health;
     h.drainEvents();
-    resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+    resolveBossMove(h.sim, enc, handle, "rootbeast_swipe", false);
     h.step(1, TAPE);
     expect(record.health).toBeLessThan(before);
     const dealt = h.drainEvents().filter((e) => e.kind === "DamageDealt") as unknown as {
@@ -366,7 +372,7 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
     const record = healthStoreFor(h.sim.world).peek(player)!;
     const before = record.health;
     const missed = capture(h, () => {
-      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe")).toBe(false);
+      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe", false)).toBe(false);
     });
     expect(missed).toHaveLength(0);
     h.step(1, TAPE);
@@ -374,7 +380,7 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
 
     h.sim.world.progression.playerX = 2;
     setInvulnerable(record, h.sim.world.tick + 100);
-    resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+    resolveBossMove(h.sim, enc, handle, "rootbeast_swipe", false);
     h.step(1, TAPE);
     expect(record.health, "an invulnerable player is not hurt").toBe(before);
   });
@@ -420,6 +426,10 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
       return players.getField(idx(player), "stunTicksLeft")!;
     }
+    function immunityLeft(h: SimHarness, player: EntityHandle): number {
+      const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
+      return players.getField(idx(player), "stunImmunityTicksLeft")!;
+    }
     function stunnedFlag(h: SimHarness, player: EntityHandle): boolean {
       const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
       return ((players.getField(idx(player), "controllerState") ?? 0) & CONTROLLER_STUNNED) !== 0;
@@ -440,7 +450,7 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       const { h, enc, handle, player } = setup(1);
       h.sim.world.progression.playerX = 2;
       h.sim.world.progression.playerZ = 0;
-      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe")).toBe(true);
+      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true)).toBe(true);
       const ticks = secondsToTicks(0.6);
       expect(stunLeft(h, player)).toBe(ticks);
 
@@ -459,7 +469,7 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       h.sim.world.progression.playerX = 2;
       const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
       players.applyStun(idx(player), 100);
-      resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+      resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true);
       expect(stunLeft(h, player)).toBe(100);
       players.applyStun(idx(player), 1);
       expect(stunLeft(h, player)).toBe(100);
@@ -468,11 +478,11 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
     it("a miss or a dash i-frame window applies no stun", () => {
       const { h, enc, handle, player } = setup(1);
       h.sim.world.progression.playerX = 9;
-      resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+      resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true);
       expect(stunLeft(h, player)).toBe(0);
       h.sim.world.progression.playerX = 2;
       setInvulnerable(healthStoreFor(h.sim.world).peek(player)!, h.sim.world.tick + 100);
-      resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+      resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true);
       expect(stunLeft(h, player)).toBe(0);
     });
 
@@ -483,7 +493,7 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       const record = healthStoreFor(h.sim.world).peek(player)!;
       setInvulnerable(record, h.sim.world.tick + 1);
       const before = record.health + record.shield;
-      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe")).toBe(true);
+      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true)).toBe(true);
       expect(stunLeft(h, player), "stun lands with the damage").toBe(secondsToTicks(0.6));
       h.step(1);
       expect(record.health + record.shield, "the hit lands at T+1").toBeLessThan(before);
@@ -494,10 +504,75 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       const covered = healthStoreFor(second.h.sim.world).peek(second.player)!;
       setInvulnerable(covered, second.h.sim.world.tick + 2);
       const hp = covered.health + covered.shield;
-      resolveBossMove(second.h.sim, second.enc, second.handle, "rootbeast_swipe");
+      resolveBossMove(second.h.sim, second.enc, second.handle, "rootbeast_rootquake", true);
       expect(stunLeft(second.h, second.player)).toBe(0);
       second.h.step(1);
       expect(covered.health + covered.shield).toBe(hp);
+    });
+
+    it("R-8.12: a light move hit deals damage and never stuns; a heavy move hit stuns for 0.6 s", () => {
+      const light = setup(1);
+      light.h.sim.world.progression.playerX = 2;
+      const record = healthStoreFor(light.h.sim.world).peek(light.player)!;
+      const before = record.health + record.shield;
+      expect(resolveBossMove(light.h.sim, light.enc, light.handle, "rootbeast_swipe", false)).toBe(
+        true,
+      );
+      expect(stunLeft(light.h, light.player), "a light hit applies no stun").toBe(0);
+      light.h.step(1);
+      expect(record.health + record.shield, "the light hit still damages").toBeLessThan(before);
+
+      const heavy = setup(1);
+      heavy.h.sim.world.progression.playerX = 2;
+      expect(
+        resolveBossMove(heavy.h.sim, heavy.enc, heavy.handle, "rootbeast_rootquake", true),
+      ).toBe(true);
+      expect(stunLeft(heavy.h, heavy.player)).toBe(playerStunTicks(0));
+      expect(playerStunTicks(0)).toBe(36);
+    });
+
+    it("R-8.12: a heavy hit scales with the player's resist (resist 0.5 gives 18 ticks)", () => {
+      const { h, enc, handle, player } = setup(1);
+      h.sim.world.progression.playerX = 2;
+      h.sim.world.progression.modifiers.push({
+        id: 1,
+        sourceKind: "runUpgrade",
+        sourceId: "test_resist",
+        stat: "statusResist",
+        op: "pctAdd",
+        value: 0.5,
+      });
+      resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true);
+      expect(stunLeft(h, player)).toBe(18);
+    });
+
+    it("R-8.12: no stun lands inside the immunity window after a stun ends, and one lands after it", () => {
+      const { h, enc, handle, player } = setup(1);
+      h.sim.world.progression.playerX = 2;
+      resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true);
+      expect(stunLeft(h, player)).toBe(36);
+      h.step(36);
+      expect(stunLeft(h, player)).toBe(0);
+      expect(immunityLeft(h, player), "the window starts when the stun ends").toBe(
+        STUN_IMMUNITY_TICKS,
+      );
+      // Control: the same hit one tick after the stun ended is dropped.
+      resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true);
+      expect(stunLeft(h, player), "inside the window").toBe(0);
+      // The window runs out, then the same hit stuns again.
+      h.step(STUN_IMMUNITY_TICKS - 1);
+      expect(immunityLeft(h, player)).toBe(1);
+      resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true);
+      expect(stunLeft(h, player), "one tick before it ends").toBe(0);
+      h.step(1);
+      expect(immunityLeft(h, player)).toBe(0);
+      resolveBossMove(h.sim, enc, handle, "rootbeast_rootquake", true);
+      expect(stunLeft(h, player), "after the window").toBe(36);
+    });
+
+    it("R-8.12: STUN_IMMUNITY_S is 1.5 s", () => {
+      expect(STUN_IMMUNITY_S).toBe(1.5);
+      expect(STUN_IMMUNITY_TICKS).toBe(secondsToTicks(1.5));
     });
 
     it("R-3.11: the duration scales by (1 - playerStatusResist), the resist clamped to [0, 0.9]", () => {

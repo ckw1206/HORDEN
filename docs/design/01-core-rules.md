@@ -480,11 +480,13 @@ _Why: keeps Shock and Vulnerability orthogonal to armour so their combined effec
 
 **R-8.8 — Slow interactions.** Multiple Slow sources never stack magnitude; the strongest live magnitude wins. Slow affects enemies, summons, and bosses (unless a boss phase is flagged `slowImmune`). Slow never affects attack intervals or cooldowns.
 
-**R-8.9 — Stun.** `Stun` is applied by knockback abilities and boss attacks. A stunned entity cannot move, dash, or fire abilities; its cooldowns continue to tick. `STUN_BASE_DURATION_S = 0.6`, scaled by `(1 - statusResist)` for the player only. Stun is not a stacking status: a new application takes the max remaining duration.
+**R-8.9 — Stun.** `Stun` is applied by knockback abilities and heavy boss attacks (R-8.12). A stunned entity cannot move, dash, or fire abilities; its cooldowns continue to tick. `STUN_BASE_DURATION_S = 0.6`, scaled by `(1 - statusResist)` for the player only. Stun is not a stacking status: a new application takes the max remaining duration.
 
 **R-8.10 — Cleanse rules.** `Cleanse` removes: Burn, Poison, Slow, Shock, Vulnerability instances older than `CLEANSE_AGE_GATE_S = 0` (all instances). Cleanse never removes Freeze (Freeze is a hard lock with its own immunity window) and never removes Stun. An entity at `MAX_CLEANSES_PER_SECOND` — there is no cap on cleanse frequency in the MVP; cleanse is applied only by explicit ability effects.
 
 **R-8.11 — Damage-type immunity windows.** Boss `damageCapPerHit` (R-12.10, applied at `R-6.13`'s sub-stage `5c`) and phase i-frames (R-12.5) are evaluated *before* status application; an instance that is capped to 0 deals no damage and applies no status.
+
+**R-8.12 — Player stun sources and immunity.** A boss move with `heavy: true` that hits the player stuns it for `STUN_BASE_DURATION_S × (1 − playerStatusResist)` (R-8.9, R-3.11), taking the longer of that and any stun already running; a player inside an i-frame window on the tick the hit resolves (R-7.5) takes neither the damage nor the stun. A boss move with `heavy: false` never stuns. A `slamZone` eruption (R-12.8) never stuns, and no enemy other than a boss move ever stuns the player. On the tick a stun's count reaches 0 the player becomes immune to stun for `STUN_IMMUNITY_S`, counted in the `Player` row's `stunImmunityTicksLeft` (hashed, R-16.5): a stun applied while that count is above 0 is dropped, as Freeze is during `FREEZE_IMMUNITY_S` (R-8.6). The immunity does not shorten a stun already running and does not change knockback. Only heavy moves stun because only they are guaranteed a full-length telegraph (R-12.6, R-30.4). The acceptance bound is a measurement, not a rule: a player who stands still against either boss through all three phases is stunned for no more than 0.30 of the fight (`tests/headless/stun-lock-probe.test.ts`).
 
 ---
 
@@ -1133,6 +1135,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `FREEZE_IMMUNITY_ELITE_S` | 5.0 | s | R-11.18 |
 | `SLOW_DEFAULT_MAGNITUDE` | 0.30 | fraction | R-8.3 |
 | `STUN_BASE_DURATION_S` | 0.6 | s | R-8.9 |
+| `STUN_IMMUNITY_S` | 1.5 | s after a stun ends, player only | R-8.12 |
 | `CLEANSE_AGE_GATE_S` | 0 | s | R-8.10 |
 | `ORB_RADIUS_M` | 0.15 | m | R-9.2 |
 | `PICKUP_RADIUS_BASE_M` | 2.5 | m | R-9.2 |
