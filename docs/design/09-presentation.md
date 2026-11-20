@@ -792,7 +792,7 @@ Every GLB is authored to the same contract; asset intake rejects a file that vio
 
 | Asset class | LOD0 max tris | LOD1 max tris | Arithmetic check (High tier, `13` §10 scene) |
 |---|---:|---:|---|
-| Player | 8,000 | 3,000 | ×1 = 8,000 |
+| Player | `MODEL_PLAYER_TRIANGLES_MAX` (`R-27.5`) | 3,000 | ×1 |
 | Basic enemy | 2,500 | 800 | ×250 (worst case, all basic) = 625,000 |
 | Tank enemy | 4,000 | 1,200 | mixed into the 250 budget above |
 | Ranged enemy | 3,000 | 1,000 | mixed into the 250 budget above |

@@ -129,8 +129,10 @@ SPEC = {
     "body": "Superhero_Male_FullBody.gltf",
     "body_prefix": "SuperHero",
     "head_budget": 1500,
+    "brow": "brow",
+    "iris": "cloth_a",
     "palette": {
-        "skin": "#d9a07a", "eye": "#1b1a22", "cloth_a": "#3f6b3a", "cloth_b": "#c9a23a",
+        "eye_white": "#ece6da", "brow": "#5a3b24", "skin": "#d9a07a", "eye": "#1b1a22", "cloth_a": "#3f6b3a", "cloth_b": "#c9a23a",
         "leather": "#5a3b24", "gold": "#d8b04a", "wood": "#8a5a2e", "metal": "#b9c2cc", "metal_dark": "#6f7b89",
     },
     "clips": {
@@ -140,8 +142,8 @@ SPEC = {
     "outfit": [
         {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Body_Belt", "slot": "leather", "budget": 300},
         {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Body", "slot": "cloth_a", "budget": 1100},
-        {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Arms_Bracer", "slot": "leather", "budget": 300},
-        {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Arms", "slot": "cloth_a", "budget": 900,
+        {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Arms_Bracer", "slot": "leather", "budget": 400},
+        {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Arms", "slot": "cloth_a", "budget": 600, "hands": 1800,
          "rules": {"MI_Regular_Male": "skin"}},
         {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Legs", "slot": "leather", "budget": 600},
         {"file": "Male_Ranger.gltf", "mesh": "Male_Ranger_Feet_Boots", "slot": "leather", "budget": 800},

@@ -51,6 +51,11 @@ export const UPPER_BODY_BONES: readonly string[] = [
   "lowerarm_r",
   "hand_l",
   "hand_r",
+  ...["l", "r"].flatMap((side) =>
+    ["index", "middle", "ring", "pinky", "thumb"].flatMap((finger) =>
+      [1, 2, 3].map((joint) => `${finger}_0${joint}_${side}`),
+    ),
+  ),
 ];
 
 /** Slots: `lower` and `upper` per base clip, then one per layer clip. */

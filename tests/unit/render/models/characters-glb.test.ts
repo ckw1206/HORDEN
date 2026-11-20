@@ -6,12 +6,17 @@ import { PLAYER_CLIPS, UPPER_BODY_BONES } from "@/render/scene/player-animation"
 /**
  * R-27.1, R-27.2, R-27.4, R-27.5, R-27.6 for the shipped player-class models (`23` §8): the
  * committed `.glb` files, read as bytes (a `.glb` is a JSON chunk and a binary chunk), so no
- * WebGL and no decoder is needed. The triangle row is `09` §11.3's Player row.
+ * WebGL and no decoder is needed. The triangle cap is `MODEL_PLAYER_TRIANGLES_MAX` (R-27.5; the Player row of `09` §11.3 cites it).
  */
 
 const DIR = "public/assets/models/characters";
 const CLASSES = ["warrior", "archer", "mage"] as const;
-const PLAYER_TRIANGLES_MAX = 8000;
+/** `MODEL_PLAYER_TRIANGLES_MAX`, read from the rulebook (R-27.5): the number lives in one place. */
+const PLAYER_TRIANGLES_MAX = Number(
+  /\| `MODEL_PLAYER_TRIANGLES_MAX` \| ([0-9]+) \|/.exec(
+    readFileSync("docs/design/01-core-rules.md", "utf8"),
+  )![1],
+);
 const MAX_FILE_BYTES = 600_000;
 
 interface Gltf {
@@ -65,7 +70,7 @@ describe.each(CLASSES)("%s.glb — the model standard (23 §8)", (id) => {
     expect(validateGltfCharacter(summary, { file: `${DIR}/${id}.glb`, role: "hero" })).toEqual([]);
   });
 
-  it("R-27.5: stays inside the Player triangle row, with one skin, no textures and palette-slot materials", () => {
+  it("R-27.5: stays inside MODEL_PLAYER_TRIANGLES_MAX, with one skin, no textures and palette-slot materials", () => {
     expect(summary.triangles).toBeGreaterThan(3000);
     expect(summary.triangles).toBeLessThanOrEqual(PLAYER_TRIANGLES_MAX);
     expect(json.skins).toHaveLength(1);

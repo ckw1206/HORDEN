@@ -1,4 +1,4 @@
-import { AnimationClip, Bone, Group } from "three";
+import { AnimationClip, BoxGeometry, Bone, Group, Mesh, MeshBasicMaterial } from "three";
 import { describe, expect, it } from "vitest";
 import {
   GLTF_BOSS_CLIPS,
@@ -9,6 +9,7 @@ import {
   validateGltfCharacter,
   type GltfSummary,
 } from "@/render/models";
+import { MODEL_PLAYER_TRIANGLES_MAX } from "@/render/models/joints";
 
 /** R-27.1, R-27.2, R-27.4, R-27.5, R-27.6 for the glTF tier (`23` §8): the validator the seam runs. */
 
@@ -58,16 +59,44 @@ describe("validateGltfCharacter", () => {
       "skeleton.arm_l|R-27.6",
     ],
     ["too many materials", { ...GOOD, materialCount: 11 }, "materials|R-27.5"],
+    ["an image", { ...GOOD, imageCount: 1 }, "images|R-27.5"],
+    ["a texture", { ...GOOD, textureCount: 2 }, "textures|R-27.5"],
+    ["a sampler", { ...GOOD, samplerCount: 1 }, "samplers|R-27.5"],
+    [
+      "too many triangles",
+      { ...GOOD, triangleCount: MODEL_PLAYER_TRIANGLES_MAX + 1 },
+      "triangles|R-27.5",
+    ],
     ["feet off the ground", { ...GOOD, minY: 0.4 }, "scene|R-27.1"],
     ["a scaled root", { ...GOOD, rootScale: [1, 100, 1] as const }, "scene.scale|R-27.1"],
   ] as const)(
-    "R-27.1, R-27.2, R-27.4, R-27.6: rejects %s, naming the file, the field and the rule",
+    "R-27.1, R-27.2, R-27.4, R-27.5, R-27.6: rejects %s, naming the file, the field and the rule",
     (_n, summary, expected) => {
       const found = validateGltfCharacter(summary, { file: FILE, role: "hero" });
       expect(found.map((v) => `${v.field}|${v.rule}`)).toContain(expected);
       expect(found.every((v) => v.file === FILE)).toBe(true);
     },
   );
+
+  it("R-27.5: accepts a hero at the triangle limit with no image, texture or sampler (good input passes)", () => {
+    const bare = {
+      ...GOOD,
+      triangleCount: MODEL_PLAYER_TRIANGLES_MAX,
+      imageCount: 0,
+      textureCount: 0,
+      samplerCount: 0,
+    };
+    expect(rules(bare)).toEqual([]);
+  });
+
+  it("R-27.5: names the file, the field and the rule on a triangle overrun", () => {
+    const [v] = validateGltfCharacter(
+      { ...GOOD, triangleCount: MODEL_PLAYER_TRIANGLES_MAX + 1 },
+      { file: FILE, role: "hero" },
+    );
+    expect(v).toMatchObject({ file: FILE, field: "triangles", rule: "R-27.5" });
+    expect(v!.message).toContain(String(MODEL_PLAYER_TRIANGLES_MAX));
+  });
 
   it("R-27.5: holds an enemy to the smaller bone budget and a hero to the larger", () => {
     const many = (n: number): GltfSummary => ({
@@ -100,6 +129,19 @@ describe("summarizeGltf and cloneCharacter", () => {
     expect(summary.clipNames).toEqual(clipNames);
     expect(summary.rootScale).toEqual([1, 1, 1]);
     expect(validateGltfCharacter(summary, { file: FILE, role: "hero" })).toEqual([]);
+  });
+
+  it("R-27.5: counts triangles, materials and the file's images, textures and samplers", () => {
+    const scene = tree();
+    const material = new MeshBasicMaterial();
+    scene.add(new Mesh(new BoxGeometry(1, 1, 1), material));
+    scene.add(new Mesh(new BoxGeometry(1, 1, 1), material));
+    const parser = { json: { textures: [{}], images: [{}, {}] } };
+    const summary = summarizeGltf({ scene, animations: clips, parser });
+    expect(summary.triangleCount).toBe(24);
+    expect(summary.materialCount).toBe(1);
+    expect(summary).toMatchObject({ imageCount: 2, textureCount: 1, samplerCount: 0 });
+    expect(summarizeGltf({ scene, animations: clips }).textureCount).toBeUndefined();
   });
 
   it("clones a character into a separate object tree", async () => {

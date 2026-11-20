@@ -1,10 +1,19 @@
 import { readFileSync } from "node:fs";
-import { BackSide, MeshToonMaterial, Quaternion, SkinnedMesh, Vector3 } from "three";
+import { BackSide, MeshToonMaterial, Quaternion, ShaderLib, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it } from "vitest";
-import { summarizeGltf, validateGltfCharacter, type LoadedCharacter } from "@/render/models";
-import { createCharacterModel, type CharacterModel } from "@/render/scene/character-model";
+import {
+  PRES_OUTLINE_WIDTH_M,
+  summarizeGltf,
+  validateGltfCharacter,
+  type LoadedCharacter,
+} from "@/render/models";
+import {
+  OUTLINE_DEPTH_FACTOR,
+  createCharacterModel,
+  type CharacterModel,
+} from "@/render/scene/character-model";
 import {
   ANIM_JOG_CYCLE_M,
   ANIM_STRIDE_SCALE,
@@ -19,8 +28,8 @@ import { createGradientMap } from "@/render/scene/toon";
 
 /** `23` §8, `R-27.4`, `09` §10.9: a committed class model, decoded and dressed for the game. */
 
-async function load(id: string): Promise<LoadedCharacter> {
-  const bytes = readFileSync(`public/assets/models/characters/${id}.glb`);
+async function load(id: string, dir = "characters"): Promise<LoadedCharacter> {
+  const bytes = readFileSync(`public/assets/models/${dir}/${id}.glb`);
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, "");
   return { gltf, summary: summarizeGltf(gltf) };
@@ -85,6 +94,86 @@ describe.each(["warrior", "archer", "mage"])("%s model", (id) => {
     expect(skel(a).skeleton.bones[0]).not.toBe(skel(b).skeleton.bones[0]);
     a.dispose();
     b.dispose();
+  });
+});
+
+/** The `uOutlineDepth` and `uOutlineWidth` an outline material compiles with. */
+function outlineUniforms(material: unknown): { depth: number; width: number } {
+  const shader = {
+    uniforms: {} as Record<string, { value: number }>,
+    vertexShader: ShaderLib.basic!.vertexShader,
+  };
+  (material as { onBeforeCompile(s: unknown, r: unknown): void }).onBeforeCompile(shader, null);
+  return {
+    depth: shader.uniforms.uOutlineDepth!.value,
+    width: shader.uniforms.uOutlineWidth!.value,
+  };
+}
+
+/** The outline hulls (back-face meshes) of a model, and its surface meshes. */
+function partsOf(model: CharacterModel): { hulls: SkinnedMesh[]; bodies: SkinnedMesh[] } {
+  const hulls: SkinnedMesh[] = [];
+  const bodies: SkinnedMesh[] = [];
+  model.root.traverse((n) => {
+    const mesh = n as SkinnedMesh;
+    if (mesh.isSkinnedMesh !== true) return;
+    ((mesh.material as { side?: number }).side === BackSide ? hulls : bodies).push(mesh);
+  });
+  return { hulls, bodies };
+}
+
+describe.each(["warrior", "archer", "mage"])("%s hull (R-27.16)", (id) => {
+  it("R-27.16: every hull is drawn OUTLINE_DEPTH_FACTOR outline widths behind the surface, and the surface drops the outline direction", async () => {
+    const model = await createCharacterModel(await load(id), createGradientMap());
+    const { hulls, bodies } = partsOf(model);
+    expect(hulls.length).toBeGreaterThan(0);
+    for (const hull of hulls) {
+      const u = outlineUniforms(hull.material);
+      expect(u.width).toBe(PRES_OUTLINE_WIDTH_M);
+      expect(u.depth).toBe(PRES_OUTLINE_WIDTH_M * OUTLINE_DEPTH_FACTOR);
+      expect(hull.geometry.getAttribute("outlineDirection")).toBeDefined();
+    }
+    for (const body of bodies) expect(body.geometry.getAttribute("_outline")).toBeUndefined();
+    model.dispose();
+  });
+
+  it("R-27.16: a second model from the same loaded file still builds its baked hull", async () => {
+    const character = await load(id);
+    (await createCharacterModel(character, createGradientMap())).dispose();
+    const second = await createCharacterModel(character, createGradientMap());
+    for (const hull of partsOf(second).hulls)
+      expect(outlineUniforms(hull.material).depth).toBe(
+        PRES_OUTLINE_WIDTH_M * OUTLINE_DEPTH_FACTOR,
+      );
+    second.dispose();
+  });
+});
+
+describe("clone disposal (R-27.16)", () => {
+  it("R-27.16: disposing one model leaves the surface geometry of a sibling from the same file alive", async () => {
+    const character = await load("warrior");
+    const a = await createCharacterModel(character, createGradientMap());
+    const b = await createCharacterModel(character, createGradientMap());
+    let disposed = 0;
+    for (const body of partsOf(b).bodies)
+      body.geometry.addEventListener("dispose", () => (disposed += 1));
+    a.dispose();
+    expect(disposed).toBe(0);
+    b.dispose();
+  });
+});
+
+describe.each(["guardian_rootbeast", "finalboss_rootheart"])("%s hull (R-27.16)", (id) => {
+  it("R-27.16: a boss has no baked outline, so its hulls take no depth shift", async () => {
+    const model = await createCharacterModel(await load(id, "bosses"), createGradientMap());
+    const { hulls } = partsOf(model);
+    expect(hulls.length).toBeGreaterThan(0);
+    for (const hull of hulls) {
+      const u = outlineUniforms(hull.material);
+      expect(u.width).toBe(PRES_OUTLINE_WIDTH_M);
+      expect(u.depth).toBe(0);
+    }
+    model.dispose();
   });
 });
 

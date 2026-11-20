@@ -15,12 +15,22 @@
  * model has no authored textures, `09` §11.3).
  */
 
-import { Box3, type AnimationClip, type Bone, type Group, type Object3D } from "three";
+import {
+  Box3,
+  type AnimationClip,
+  type Bone,
+  type BufferGeometry,
+  type Group,
+  type Material,
+  type Mesh,
+  type Object3D,
+} from "three";
 import {
   MODEL_BONES_ENEMY_MAX,
   MODEL_BONES_HERO_MAX,
   MODEL_FOOT_TOL_M,
   MODEL_GLTF_MATERIALS_MAX,
+  MODEL_PLAYER_TRIANGLES_MAX,
 } from "./joints";
 import type { ModelViolation } from "./validate";
 
@@ -53,6 +63,12 @@ export interface GltfSummary {
   readonly rootScale: readonly [number, number, number];
   /** Materials in the file; absent is not checked. */
   readonly materialCount?: number;
+  /** Triangles over every mesh; absent is not checked. */
+  readonly triangleCount?: number;
+  /** Images, textures and samplers the file declares (`R-27.5`: none); absent is not checked. */
+  readonly imageCount?: number;
+  readonly textureCount?: number;
+  readonly samplerCount?: number;
 }
 
 /** What a model is for: a boss carries extra clips and a larger bone budget (`R-27.5`). */
@@ -62,6 +78,12 @@ export type GltfRole = "enemy" | "hero" | "boss";
 export interface LoadedGltf {
   readonly scene: Group | Object3D;
   readonly animations: readonly AnimationClip[];
+  /** The loader's parser, whose `json` is the file's glTF document. */
+  readonly parser?: { readonly json: Readonly<Record<string, unknown>> };
+}
+
+function triangles(geometry: BufferGeometry): number {
+  return (geometry.index ?? geometry.getAttribute("position")).count / 3;
 }
 
 /** Read the summary the validator needs from a loaded model. */
@@ -73,7 +95,30 @@ export function summarizeGltf(gltf: LoadedGltf): GltfSummary {
   gltf.scene.updateMatrixWorld(true);
   const box = new Box3().setFromObject(gltf.scene);
   const scale = gltf.scene.scale;
+  const materials = new Set<Material>();
+  let triangleCount = 0;
+  gltf.scene.traverse((node) => {
+    const mesh = node as Mesh;
+    if (mesh.isMesh !== true) return;
+    triangleCount += triangles(mesh.geometry);
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material])
+      materials.add(m);
+  });
+  const json = gltf.parser?.json;
+  const declared = (key: string): number => {
+    const list = json?.[key];
+    return Array.isArray(list) ? list.length : 0;
+  };
   return {
+    ...(json === undefined
+      ? {}
+      : {
+          imageCount: declared("images"),
+          textureCount: declared("textures"),
+          samplerCount: declared("samplers"),
+        }),
+    materialCount: materials.size,
+    triangleCount,
     boneNames,
     clipNames: gltf.animations.map((clip) => clip.name),
     minY: box.isEmpty() ? 0 : box.min.y,
@@ -122,6 +167,26 @@ export function validateGltfCharacter(
       "materials",
       "R-27.5",
       `${summary.materialCount} materials exceed ${MODEL_GLTF_MATERIALS_MAX}`,
+    );
+  }
+  for (const [field, count] of [
+    ["images", summary.imageCount],
+    ["textures", summary.textureCount],
+    ["samplers", summary.samplerCount],
+  ] as const) {
+    if (count !== undefined && count > 0) {
+      fail(field, "R-27.5", `${count} ${field}: a model has no authored textures`);
+    }
+  }
+  if (
+    context.role === "hero" &&
+    summary.triangleCount !== undefined &&
+    summary.triangleCount > MODEL_PLAYER_TRIANGLES_MAX
+  ) {
+    fail(
+      "triangles",
+      "R-27.5",
+      `${summary.triangleCount} triangles exceed ${MODEL_PLAYER_TRIANGLES_MAX}`,
     );
   }
   if (Math.abs(summary.minY) > MODEL_FOOT_TOL_M) {

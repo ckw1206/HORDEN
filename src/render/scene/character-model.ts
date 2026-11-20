@@ -12,6 +12,7 @@
 import {
   AnimationClip,
   AnimationMixer,
+  BufferGeometry,
   Color,
   LoopOnce,
   LoopRepeat,
@@ -19,7 +20,6 @@ import {
   SkinnedMesh,
   Vector3,
   type AnimationAction,
-  type BufferGeometry,
   type DataTexture,
   type Material,
   type MeshStandardMaterial,
@@ -52,6 +52,8 @@ const ONE_SHOT: ReadonlySet<string> = new Set([
 ]);
 
 const UPPER_BODY: ReadonlySet<string> = new Set(UPPER_BODY_BONES);
+/** How far behind the surface a baked hull is drawn, in outline widths (`R-27.16`). */
+export const OUTLINE_DEPTH_FACTOR = 2;
 const AXIS_Y = new Vector3(0, 1, 0);
 const qParent = new Quaternion();
 const qDelta = new Quaternion();
@@ -107,7 +109,12 @@ export async function createCharacterModel(
   const root = await cloneCharacter(character);
   const materials = new Map<Material, Material>();
   const outline = createCharacterOutlineMaterial(PRES_OUTLINE_WIDTH_M);
-  const owned: Material[] = [outline];
+  // a model with a baked outline direction (a player class) also keeps its hull behind the surface
+  const bakedOutline = createCharacterOutlineMaterial(
+    PRES_OUTLINE_WIDTH_M,
+    PRES_OUTLINE_WIDTH_M * OUTLINE_DEPTH_FACTOR,
+  );
+  const owned: Material[] = [outline, bakedOutline];
   const glowing: { readonly material: MeshToonMaterial; readonly base: Color }[] = [];
   const geometries: BufferGeometry[] = [];
   const skinned: SkinnedMesh[] = [];
@@ -139,12 +146,16 @@ export async function createCharacterModel(
     });
     mesh.material = Array.isArray(source) ? mapped : mapped[0]!;
     mesh.frustumCulled = false;
-    const hullGeometry = smoothedHull(mesh.geometry);
-    const hull = new SkinnedMesh(hullGeometry, outline);
+    const hullGeometry = outlineHull(mesh.geometry);
+    const baked = mesh.geometry.getAttribute("_outline") !== undefined;
+    // the surface never reads the outline direction, so its buffers do not carry it
+    const surface = withoutOutline(mesh.geometry);
+    mesh.geometry = surface;
+    const hull = new SkinnedMesh(hullGeometry, baked ? bakedOutline : outline);
     hull.bind(mesh.skeleton, mesh.bindMatrix);
     hull.frustumCulled = false;
     mesh.parent?.add(hull);
-    geometries.push(mesh.geometry, hullGeometry);
+    geometries.push(hullGeometry);
   }
 
   const mixer = new AnimationMixer(root);
@@ -200,15 +211,45 @@ export async function createCharacterModel(
 }
 
 /**
- * The outline hull pushes each vertex out along its normal, so it needs one normal per position:
- * the body's hard edges (split normals, `23` §8) would tear the hull open along them.
+ * The outline hull moves each vertex along its `outlineDirection` (`R-27.16`). A model built by
+ * `tools/models` carries that direction as the `_OUTLINE` attribute, smoothed and shortened so
+ * the hull cannot fold; a model without it (a boss) pushes along the smoothed surface normal.
+ * Either way the hull has one direction per position, so the body's hard edges (split normals,
+ * `23` §8) cannot tear it open.
  */
-function smoothedHull(geometry: BufferGeometry): BufferGeometry {
+export function outlineHull(geometry: BufferGeometry): BufferGeometry {
   const copy = geometry.clone();
   copy.deleteAttribute("normal");
+  const baked = copy.getAttribute("_outline");
+  if (baked !== undefined) {
+    copy.setAttribute("outlineDirection", baked);
+    copy.deleteAttribute("_outline");
+    return mergeVertices(copy, 1e-4);
+  }
   const merged = mergeVertices(copy, 1e-4);
   merged.computeVertexNormals();
+  merged.setAttribute("outlineDirection", merged.getAttribute("normal"));
   return merged;
+}
+
+const surfaces = new WeakMap<BufferGeometry, BufferGeometry>();
+
+/**
+ * A geometry sharing `geometry`'s index and attributes except `_outline`. Built once per loaded
+ * geometry and shared by every clone of the model, as the loaded geometry is, so a clone's
+ * `dispose` leaves it (and the buffers it shares with its siblings) alone.
+ */
+function withoutOutline(geometry: BufferGeometry): BufferGeometry {
+  const cached = surfaces.get(geometry);
+  if (cached !== undefined) return cached;
+  const copy = new BufferGeometry();
+  copy.index = geometry.index;
+  for (const name of Object.keys(geometry.attributes)) {
+    if (name !== "_outline") copy.setAttribute(name, geometry.attributes[name]!);
+  }
+  for (const g of geometry.groups) copy.addGroup(g.start, g.count, g.materialIndex);
+  surfaces.set(geometry, copy);
+  return copy;
 }
 
 /** The tracks of `clip` on the upper-body bones (`upper`) or on every other bone. */

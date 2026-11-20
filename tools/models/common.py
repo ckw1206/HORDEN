@@ -10,7 +10,7 @@ Universal Base Characters and the Modular Character Outfits (both [Standard]) an
 Animation Library ([Standard], UAL1_Standard.glb). All three share one 65-bone humanoid rig.
 The script combines them into one skinned mesh and applies the model standard:
 
-  * bones: fingers and leaf bones dropped; the joint bones are renamed to the standard's names
+  * bones: leaf bones dropped, fingers kept; the joint bones are renamed to the standard's names
     (head, arm_l, arm_r, leg_l, leg_r); animation tracks are renamed to match;
   * clips: idle, move, walk, sprint, jump_start, jump_loop, jump_land, roll, hit, death, attack
     and cast, sampled from the library at its own 30 frames per second (COMMON_CLIPS) or
@@ -34,6 +34,22 @@ SHARP_DEGREES = 35.0
 # The distance within which open-edge vertices of two pieces are merged (weld_seams), metres:
 # BUILD_SEAM_WELD_M, R-27.16.
 SEAM_WELD_M = 0.004
+
+# The outline width the game draws (PRES_OUTLINE_WIDTH_M) and the radius over which the build
+# smooths the outline's directions (BUILD_OUTLINE_SMOOTH_M), metres: R-27.16.
+OUTLINE_WIDTH_M = 0.035
+OUTLINE_SMOOTH_M = 0.05
+# A hull triangle must keep at least this cosine against its surface triangle (BUILD_OUTLINE_MIN_COS).
+OUTLINE_MIN_COS = 0.5
+# A hull stops at this fraction of the distance to the next part of the model in its way
+# (BUILD_OUTLINE_CLEARANCE).
+OUTLINE_CLEARANCE = 0.5
+# Twice the area, square metres, below which a triangle's normal is lost in the file's position
+# rounding and the hull check skips it (BUILD_OUTLINE_SLIVER, R-27.16).
+OUTLINE_SLIVER = 4e-5
+# The point attribute that marks the vertices of a piece that takes no outline (the eyes and
+# eyebrows: a 3.5 cm halo around a 1 cm eye draws over the whole face).
+NO_OUTLINE = "_NO_OUTLINE"
 
 # ---------------------------------------------------------------- arguments
 
@@ -151,6 +167,9 @@ def load_clips(ual_path, wanted):
 # (R-27.9).
 SRC_FPS = 24.0
 OUT_FPS = 30
+# The largest deviation from the bind pose, per channel, below which a finger bone's channel is
+# not written (a quaternion component of 0.02 is about 2.3 degrees): BUILD_FINGER_KEY_TOL, R-27.16.
+FINGER_KEY_TOL = 0.02
 
 # Clips every class carries. A value is a library action name (the whole action), or a list of
 # (action, first frame, last frame) windows at OUT_FPS, played back to back; a last frame of
@@ -211,6 +230,51 @@ def scale_about_center(obj, factor):
         v.co = center + (v.co - center) * factor
 
 
+def paint_eyes(obj, texture, P, iris_slot):
+    """Give the faces of the source eye mesh their own colours by reading the pack's eye texture.
+
+    The pack draws the eye (lid skin, white, iris, pupil) on one texture. The build keeps no
+    texture, so each face takes the palette slot of the texture region its centre falls in:
+    `eye_white`, the class's `iris_slot` colour, `eye` (the pupil), and `skin` for the lid.
+    """
+    img = bpy.data.images.load(texture)
+    w, h = img.size
+    px = img.pixels[:]
+
+    def kind(u, v):
+        i = (min(h - 1, max(0, int(v * h))) * w + min(w - 1, max(0, int(u * w)))) * 4
+        r, g, b = px[i], px[i + 1], px[i + 2]
+        top = max(r, g, b)
+        sat = (top - min(r, g, b)) / top if top > 0 else 0.0
+        lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        if lum < 0.02 or (sat > 0.6 and lum < 0.35):
+            return "iris"
+        return "white" if lum > 0.55 and sat < 0.35 else "lid"
+
+    # the iris is the dark-and-saturated disc: its centre and radius come from the texture itself
+    disc = [(x / w, y / h) for y in range(0, h, 2) for x in range(0, w, 2) if kind(x / w, y / h) == "iris"]
+    cx = sum(p[0] for p in disc) / len(disc)
+    cy = sum(p[1] for p in disc) / len(disc)
+    radius = max(math.hypot(p[0] - cx, p[1] - cy) for p in disc)
+    print("EYE texture: iris centre (%.3f, %.3f), radius %.3f from %d samples" % (cx, cy, radius, len(disc)))
+    me = obj.data
+    layer = me.uv_layers[0].data
+    base = len(me.materials)
+    for m in (P["eye_white"], P[iris_slot], P["eye"], P["skin"]):
+        me.materials.append(m)
+    for poly in me.polygons:
+        uv = sum((layer[li].uv for li in poly.loop_indices), Vector((0, 0))) / poly.loop_total
+        k = kind(uv.x, uv.y)
+        if k == "iris":
+            d = math.hypot(uv.x - cx, uv.y - cy)
+            poly.material_index = base + (2 if d < radius * 0.42 else 1)
+        else:
+            poly.material_index = base + (0 if k == "white" else 3)
+    # the first (single-colour) slot is no longer used
+    for i in range(base):
+        me.materials[i] = P["eye"]
+
+
 def tint_by_bones(obj, bones, material):
     """Give the faces mostly weighted to `bones` (after folding, the hands) their own material."""
     me = obj.data
@@ -223,32 +287,27 @@ def tint_by_bones(obj, bones, material):
             poly.material_index = idx
 
 
-def fold_fingers_and_leaves(arm_obj, mesh_objs):
-    """Merge finger and leaf-bone weights into their parent bone, then delete those bones."""
+FINGERS = ("index", "middle", "ring", "pinky", "thumb")
+# the bones of a hand, both sides: the hand and the three bones of each finger
+HAND_BONES = tuple(
+    n for side in ("l", "r") for n in ["hand_" + side] + ["%s_%02d_%s" % (f, i, side) for f in FINGERS for i in (1, 2, 3)]
+)
+
+
+def fold_leaves(arm_obj, mesh_objs):
+    """Merge the weights of the end-of-chain leaf bones into their parent bone, then delete them.
+
+    The finger bones (three per finger) stay: the hands keep their fingers and bend them with
+    the library's clips. A leaf bone is only a marker at a chain's tip and moves nothing.
+    """
     bones = arm_obj.data.bones
-    drop = {}
-    for b in bones:
-        n = b.name
-        if n.endswith("_leaf_l") or n.endswith("_leaf_r") or any(
-            n.startswith(f) for f in ("index_", "middle_", "ring_", "pinky_", "thumb_")
-        ):
-            p = b.parent
-            while p is not None and p.name in drop:
-                p = p.parent
-            drop[n] = p.name
-    for name in list(drop):
-        # the parent may itself be dropped: resolve to the first surviving ancestor
-        t = drop[name]
-        while t in drop:
-            t = drop[t]
-        drop[name] = t
+    drop = {b.name: b.parent.name for b in bones if "_leaf_" in b.name}
     for m in mesh_objs:
         names = {g.index: g.name for g in m.vertex_groups}
         for v in m.data.vertices:
             moves = [(g.group, g.weight) for g in v.groups if names.get(g.group) in drop]
             for gi, w in moves:
-                dest = m.vertex_groups[drop[names[gi]]]
-                dest.add([v.index], w, "ADD")
+                m.vertex_groups[drop[names[gi]]].add([v.index], w, "ADD")
         for n in drop:
             if n in m.vertex_groups:
                 m.vertex_groups.remove(m.vertex_groups[n])
@@ -310,19 +369,57 @@ def tri_count(obj):
     return len(obj.data.loop_triangles)
 
 
-def decimate(obj, target):
-    """Collapse-decimate `obj` to about `target` triangles; vertex groups survive."""
+def decimate(obj, target, free=None):
+    """Collapse-decimate `obj` to about `target` triangles; vertex groups survive.
+
+    With `free` (a set of vertex indices), only those vertices may move: the rest of the mesh,
+    and so every face made only of them, is left as it is (Blender's collapse decimator keeps
+    a vertex whose group weight is 0).
+    """
     n = tri_count(obj)
     if n <= target:
         return n
     mod = obj.modifiers.new("dec", "DECIMATE")
     mod.ratio = max(0.02, target / n)
     mod.use_collapse_triangulate = True
+    if free is not None:
+        vg = obj.vertex_groups.new(name="_free")
+        vg.add(list(range(len(obj.data.vertices))), 0.0, "REPLACE")
+        vg.add(sorted(free), 1.0, "REPLACE")
+        mod.vertex_group = vg.name
+        mod.vertex_group_factor = 1.0
     select_only(obj)
     with bpy.context.temp_override(object=obj, active_object=obj):
         bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    if free is not None:
+        obj.vertex_groups.remove(obj.vertex_groups["_free"])
     return tri_count(obj)
+
+
+def hand_region(obj):
+    """The vertices of `obj` that belong to a hand or a finger (at least half their weight on one
+    of HAND_BONES), and the triangles made only of such vertices."""
+    names = {g.index: g.name for g in obj.vertex_groups}
+    inside = set()
+    for v in obj.data.vertices:
+        total = sum(g.weight for g in v.groups) or 1.0
+        if sum(g.weight for g in v.groups if names[g.group] in HAND_BONES) / total >= 0.5:
+            inside.add(v.index)
+    obj.data.calc_loop_triangles()
+    tris = sum(1 for t in obj.data.loop_triangles if all(i in inside for i in t.vertices))
+    return inside, tris
+
+
+def decimate_with_hands(obj, rest, hands):
+    """Reduce a piece that carries the hands to `rest` triangles outside the hands and `hands`
+    inside them (both together), so the fingers are not decimated with the sleeves."""
+    inside, hand_tris = hand_region(obj)
+    all_verts = set(range(len(obj.data.vertices)))
+    # outside the hands first (the hands stay as they are), then the hands (the rest stays)
+    decimate(obj, hand_tris + rest, free=all_verts - inside)
+    inside, hand_tris = hand_region(obj)
+    decimate(obj, tri_count(obj) - hand_tris + hands, free=inside)
 
 
 def weld_seams(obj, distance=SEAM_WELD_M):
@@ -460,11 +557,93 @@ def import_weapon(root, name, P, tris, along, length_m):
     me = obj.data
     for i, m in enumerate(me.materials):
         me.materials[i] = P[WEAPON_SLOTS[m.name.split(".")[0]]]
+    clean_imported(obj)
     decimate(obj, tris)
+    drop_degenerate(obj)
+    assert_sound(obj)
     scale = length_m / obj.dimensions[along]
     me.transform(Matrix.Scale(scale, 4))
     me.update()
     return obj
+
+
+# The distance within which two vertices of an imported prop are one vertex, in the pack's own
+# units (a prop is about 2 units across before it is scaled): BUILD_CLEAN_MERGE, R-27.16.
+CLEAN_MERGE = 1e-4
+# A face smaller than this (square pack units) is a sliver with no normal: BUILD_CLEAN_MIN_AREA,
+# R-27.16.
+CLEAN_MIN_AREA = 1e-8
+
+
+def clean_imported(obj):
+    """Make an imported prop one connected, honest surface before it is decimated.
+
+    The pack's meshes carry vertices that sit on top of each other (one per material or shading
+    seam), faces with no area and edges shared by more than two faces. The collapse decimator
+    treats each coincident vertex as its own boundary, so it tears the seam open and leaves
+    duplicate and zero-area faces behind: the hull of such a mesh cannot be drawn (no normal
+    on a sliver) and the exporter reports the mesh as not valid. So: merge coincident vertices,
+    drop what has no area, and orient the normals outward (R-27.16).
+    """
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=CLEAN_MERGE)
+    bm.to_mesh(obj.data)
+    bm.free()
+    drop_degenerate(obj)
+
+
+def drop_degenerate(obj):
+    """Delete faces with no area and faces that repeat another's vertices, then loose vertices
+    and orient the normals outward. The decimator can leave both kinds behind."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < CLEAN_MIN_AREA], context="FACES")
+    seen = set()
+    repeated = []
+    for f in bm.faces:
+        key = tuple(sorted(v.index for v in f.verts))
+        if key in seen:
+            repeated.append(f)
+        seen.add(key)
+    bmesh.ops.delete(bm, geom=repeated, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def sort_faces(obj):
+    """Order the faces by material, then by their vertex indices, so a rebuild writes the same
+    file: the decimator and the cleaning leave the faces of a prop in an order that varies from
+    run to run (R-27.16)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.index_update()
+    bm.faces.index_update()
+    order = sorted(bm.faces, key=lambda f: (f.material_index, tuple(sorted(v.index for v in f.verts))))
+    rank = {f.index: i for i, f in enumerate(order)}
+    bm.faces.sort(key=lambda f: rank[f.index])
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def assert_sound(obj):
+    """Fail the build when a mesh has a face with no area, a repeated face or any problem the
+    mesh validator reports: such a mesh draws with torn outlines (R-27.16)."""
+    me = obj.data
+    me.calc_loop_triangles()
+    flat = sum(1 for t in me.loop_triangles if t.area < CLEAN_MIN_AREA * 1e-4)
+    seen = set()
+    repeated = 0
+    for p in me.polygons:
+        key = tuple(sorted(p.vertices))
+        repeated += key in seen
+        seen.add(key)
+    if flat or repeated or me.validate(verbose=True):
+        raise ValueError("%s: %d zero-area triangles, %d repeated faces (or an invalid mesh)" % (obj.name, flat, repeated))
 
 
 def import_fbx(path):
@@ -539,10 +718,142 @@ def mark_sharp(obj, degrees=SHARP_DEGREES):
     bm.free()
 
 
+def bake_outline(obj, width=OUTLINE_WIDTH_M, radius=OUTLINE_SMOOTH_M, min_cos=OUTLINE_MIN_COS):
+    """Write the `_OUTLINE` point attribute: the direction each vertex's outline hull moves along,
+    already scaled, so the game's inverted hull cannot fold over itself (R-27.16).
+
+    The game draws an outline by pushing a copy of the mesh out along its normals by `width`.
+    That is only a clean shell where the surface is smooth on the scale of `width`; a model with
+    fingers, a face and plate edges is not (a triangle a few millimetres across next to its
+    neighbour pushed in another direction turns inside out, and the turned triangle is drawn in
+    front of the surface as a dark scratch). So the direction is the surface normal averaged over
+    `radius` (a low-frequency field, which a fine detail cannot flip), and a vertex whose hull
+    triangle would still turn more than acos(`min_cos`) away from its surface triangle has its
+    push shortened until none does. Vertices at one position share one direction.
+    """
+    import numpy as np
+    from mathutils.kdtree import KDTree
+    me = obj.data
+    me.calc_loop_triangles()
+    n = len(me.vertices)
+    co = np.empty(n * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(n, 3)
+    tri = np.empty(len(me.loop_triangles) * 3, dtype=np.int64)
+    me.loop_triangles.foreach_get("vertices", tri)
+    tri = tri.reshape(-1, 3)
+    # vertices at one position are one hull vertex
+    keys = {}
+    gid = np.empty(n, dtype=np.int64)
+    for i in range(n):
+        gid[i] = keys.setdefault(tuple(np.round(co[i] * 1e5).astype(np.int64)), len(keys))
+    g = len(keys)
+    pos = np.zeros((g, 3))
+    pos[gid] = co
+    t = gid[tri]
+    cross = np.cross(pos[t[:, 1]] - pos[t[:, 0]], pos[t[:, 2]] - pos[t[:, 0]])
+    area2 = np.linalg.norm(cross, axis=1)
+    ok = area2 > 1e-12
+    normal = np.zeros((g, 3))
+    for k in range(3):
+        np.add.at(normal, t[ok, k], cross[ok] / area2[ok, None] * area2[ok, None])  # area weighted
+    unit = normal / np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+    # average over `radius`, nearer vertices counting more
+    tree = KDTree(g)
+    for i in range(g):
+        tree.insert(pos[i].tolist(), i)
+    tree.balance()
+    direction = np.empty((g, 3))
+    for i in range(g):
+        acc = np.zeros(3)
+        for _co, j, dist in tree.find_range(pos[i].tolist(), radius):
+            acc += unit[j] * (1.0 - dist / radius)
+        norm = np.linalg.norm(acc)
+        direction[i] = acc / norm if norm > 1e-9 else unit[i]
+    # a hull that would run into another part of the model (a fold of skin, the gap between two
+    # fingers, a garment under a plate) is shortened to a fraction of the distance to that part
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    tree_bvh = BVHTree.FromPolygons([Vector(c) for c in co], [tuple(int(i) for i in tr) for tr in tri])
+    own = [set() for _ in range(g)]
+    for ti, tr in enumerate(gid[tri]):
+        for k in tr:
+            own[k].add(ti)
+    scale = np.ones(g)
+    for i in range(g):
+        origin = Vector(pos[i]) + Vector(direction[i]) * 1e-5
+        heading = Vector(direction[i])
+        travelled = 0.0
+        for _try in range(4):
+            hit = tree_bvh.ray_cast(origin, heading, width * 1.5 - travelled)
+            if hit[0] is None:
+                break
+            if hit[2] not in own[i]:
+                scale[i] = min(scale[i], OUTLINE_CLEARANCE * (travelled + hit[3]) / width)
+                break
+            travelled += hit[3] + 1e-5
+            origin = hit[0] + heading * 1e-5
+    # shorten the push where a hull triangle still turns away from its surface triangle
+    # the file keeps a position as a mantissa of 10 bits under one exponent per vertex (meshopt's
+    # exponential filter), about a millimetre near the head, so the check is made on the positions
+    # as the file will hold them, rounded either way, and skips a sliver whose normal that
+    # rounding loses (OUTLINE_SLIVER, twice its area)
+    magnitude = np.maximum(np.abs(pos).max(axis=1), 1e-9)
+    step = (2.0 ** (np.floor(np.log2(magnitude)) - 10))[:, None]
+    checks = []
+    for grid in (np.round(pos / step) * step, np.floor(pos / step) * step):
+        flat_cross = np.cross(grid[t[:, 1]] - grid[t[:, 0]], grid[t[:, 2]] - grid[t[:, 0]])
+        flat_len = np.linalg.norm(flat_cross, axis=1)
+        keep = flat_len >= OUTLINE_SLIVER
+        checks.append((grid, t[keep], flat_cross[keep] / flat_len[keep, None]))
+    for rounds in range(200):  # a push only ever shortens, and a push of none cannot fold
+        bad_ids = []
+        for grid, good, flat in checks:
+            moved = grid + direction * (scale * width)[:, None]
+            c2 = np.cross(moved[good[:, 1]] - moved[good[:, 0]], moved[good[:, 2]] - moved[good[:, 0]])
+            l2 = np.linalg.norm(c2, axis=1)
+            cos = np.einsum("ij,ij->i", c2, flat) / np.maximum(l2, 1e-12)
+            bad = (cos < min_cos) | (l2 < 1e-12)
+            if bad.any():
+                bad_ids.append(np.unique(good[bad]))
+        if not bad_ids:
+            break
+        scale[np.unique(np.concatenate(bad_ids))] *= 0.7
+        scale[scale < 0.05] = 0.0  # a push this short is none (and the check sees it as none)
+    else:
+        raise ValueError("the outline hull still folds after 200 rounds")
+    print("OUTLINE settled in", rounds, "rounds")
+    scale[scale < 0.05] = 0.0
+    left = 0
+    for grid, good, flat in checks:
+        moved = grid + direction * (scale * width)[:, None]
+        c2 = np.cross(moved[good[:, 1]] - moved[good[:, 0]], moved[good[:, 2]] - moved[good[:, 0]])
+        left += int((np.einsum("ij,ij->i", c2, flat) <= 0).sum())
+    print("OUTLINE folded hull triangles left (the file's rounding, both ways):", left)
+    marked = me.attributes.get(NO_OUTLINE)
+    if marked is not None:
+        flags = np.empty(n)
+        marked.data.foreach_get("value", flags)
+        scale[np.unique(gid[flags > 0.5])] = 0.0
+        me.attributes.remove(marked)
+    print("OUTLINE directions over %d positions; %d shortened, %d removed" % (g, int((scale < 1).sum()), int((scale == 0).sum())))
+    attr = me.attributes.get("_OUTLINE") or me.attributes.new("_OUTLINE", "FLOAT_VECTOR", "POINT")
+    # the exporter turns positions and normals into glTF's frame (x, z, -y) but writes a custom
+    # attribute as it is, so the direction is written already in that frame
+    push = direction[gid] * scale[gid, None]
+    attr.data.foreach_set("vector", np.stack([push[:, 0], push[:, 2], -push[:, 1]], axis=1).reshape(-1))
+    me.update()
+
+
 def limit_weights(obj, count=4):
     select_only(obj)
     bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=count)
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+
+
+# per clip name: the (bone, "translation" | "rotation" | "scale") channels left at the bind pose
+STATIC_CHANNELS = {}
+GLTF_PATH = {"location": "translation", "rotation_quaternion": "rotation", "scale": "scale"}
 
 
 def bake_clip(arm_obj, name, parts, library, loop):
@@ -583,24 +894,35 @@ def bake_clip(arm_obj, name, parts, library, loop):
                 fr[bone] = (loc, quat, scl)
             prev = quat
 
+    static = STATIC_CHANNELS.setdefault(name, set())
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
     slot = act.slots.new("OBJECT", arm_obj.name)
     bag = act.layers.new("Layer").strips.new(type="KEYFRAME").channelbag(slot, ensure=True)
     rest = {"location": (0.0, 0.0, 0.0), "rotation_quaternion": (1.0, 0.0, 0.0, 0.0), "scale": (1.0, 1.0, 1.0)}
     for bone in frames[0]:
+        # a finger that never turns by more than FINGER_KEY_TOL stays at its bind pose: the file
+        # keeps the finger motion that reads and not the sub-degree wobble of every finger
+        tol = FINGER_KEY_TOL if bone in HAND_BONES and not bone.startswith("hand_") else 1e-5
         for slot_i, prop in enumerate(("location", "rotation_quaternion", "scale")):
             width = len(rest[prop])
+            if max(abs(fr[bone][slot_i][k] - rest[prop][k]) for fr in frames for k in range(width)) < tol:
+                static.add((bone, GLTF_PATH[prop]))
+                continue
+            wrote = False
             for k in range(width):
                 values = [fr[bone][slot_i][k] for fr in frames]
                 if all(abs(v - rest[prop][k]) < 1e-5 for v in values):
                     continue
+                wrote = True
                 fc = bag.fcurves.new('pose.bones["%s"].%s' % (bone, prop), index=k, group_name=bone)
                 fc.keyframe_points.add(len(values))
                 fc.keyframe_points.foreach_set("co", [x for i, v in enumerate(values) for x in (float(i), v)])
                 for kp in fc.keyframe_points:
                     kp.interpolation = "LINEAR"
                 fc.update()
+            if not wrote:
+                static.add((bone, GLTF_PATH[prop]))
     return act
 
 
@@ -619,6 +941,103 @@ def to_nla(arm_obj, actions):
         strip.name = name
         if len(act.slots):
             strip.action_slot = act.slots[0]
+
+
+def prune_static_channels(path):
+    """Drop the animation channels that only restate the bind pose, and the data they point to.
+
+    The exporter samples every bone's translation, rotation and scale into every clip, so a
+    skeleton with fingers writes about a hundred channels a clip that never move (the JSON of
+    those, not their data, is most of the file). A channel the bake left at the bind pose
+    (STATIC_CHANNELS) is the node's own rest value, so removing it changes nothing a loader
+    plays. Accessors and buffer views nothing refers to are removed and the binary chunk is
+    packed again, byte for byte, compressed views included.
+    """
+    import json
+    import struct
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    jlen, _jt = struct.unpack_from("<II", raw, 12)
+    doc = json.loads(raw[20:20 + jlen])
+    blen, _bt = struct.unpack_from("<II", raw, 20 + jlen)
+    binary = raw[28 + jlen:28 + jlen + blen]
+    renamed = {new: old for old, new in RENAMES.items()}
+    names = [n.get("name", "") for n in doc["nodes"]]
+    for anim in doc["animations"]:
+        static = STATIC_CHANNELS[anim["name"]]
+        keep = [ch for ch in anim["channels"]
+                if (renamed.get(names[ch["target"]["node"]], names[ch["target"]["node"]]), ch["target"]["path"]) not in static]
+        used = sorted({ch["sampler"] for ch in keep})
+        remap = {old: new for new, old in enumerate(used)}
+        anim["samplers"] = [anim["samplers"][i] for i in used]
+        for ch in keep:
+            ch["sampler"] = remap[ch["sampler"]]
+        anim["channels"] = keep
+    # accessors still referred to
+    refs = set()
+    for mesh in doc["meshes"]:
+        for prim in mesh["primitives"]:
+            refs.update(prim["attributes"].values())
+            if "indices" in prim:
+                refs.add(prim["indices"])
+    for skin in doc.get("skins", []):
+        if "inverseBindMatrices" in skin:
+            refs.add(skin["inverseBindMatrices"])
+    for anim in doc["animations"]:
+        for smp in anim["samplers"]:
+            refs.update((smp["input"], smp["output"]))
+    acc_map = {old: new for new, old in enumerate(sorted(refs))}
+    accessors = [doc["accessors"][i] for i in sorted(refs)]
+    view_ids = sorted({a["bufferView"] for a in accessors})
+    view_map = {old: new for new, old in enumerate(view_ids)}
+    out = bytearray()
+    virtual = 0
+    views = []
+    for old in view_ids:
+        bv = dict(doc["bufferViews"][old])
+        ext = bv.get("extensions", {}).get("EXT_meshopt_compression")
+        if ext is not None:
+            ext = dict(ext)
+            start = ext["byteOffset"]
+            chunk = binary[start:start + ext["byteLength"]]
+            ext["byteOffset"] = len(out)
+            out += chunk + b"\0" * (-len(chunk) % 4)
+            bv["extensions"] = {"EXT_meshopt_compression": ext}
+            bv["byteOffset"] = virtual
+            virtual += bv["byteLength"] + (-bv["byteLength"] % 4)
+        else:
+            chunk = binary[bv["byteOffset"]:bv["byteOffset"] + bv["byteLength"]]
+            bv["byteOffset"] = len(out)
+            out += chunk + b"\0" * (-len(chunk) % 4)
+        views.append(bv)
+    for a in accessors:
+        a["bufferView"] = view_map[a["bufferView"]]
+    for mesh in doc["meshes"]:
+        for prim in mesh["primitives"]:
+            prim["attributes"] = {k: acc_map[v] for k, v in prim["attributes"].items()}
+            if "indices" in prim:
+                prim["indices"] = acc_map[prim["indices"]]
+    for skin in doc.get("skins", []):
+        if "inverseBindMatrices" in skin:
+            skin["inverseBindMatrices"] = acc_map[skin["inverseBindMatrices"]]
+    for anim in doc["animations"]:
+        for smp in anim["samplers"]:
+            smp["input"], smp["output"] = acc_map[smp["input"]], acc_map[smp["output"]]
+    doc["accessors"] = accessors
+    doc["bufferViews"] = views
+    for buf in doc["buffers"]:
+        if buf.get("extensions", {}).get("EXT_meshopt_compression", {}).get("fallback"):
+            buf["byteLength"] = virtual
+        else:
+            buf["byteLength"] = len(out)
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    body = bytes(out) + b"\0" * (-len(out) % 4)
+    total = 12 + 8 + len(text) + 8 + len(body)
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<III", 0x46546C67, 2, total))
+        fh.write(struct.pack("<II", len(text), 0x4E4F534A) + text)
+        fh.write(struct.pack("<II", len(body), 0x004E4942) + body)
 
 
 def export(path, arm_obj, mesh_obj):
@@ -647,8 +1066,10 @@ def export(path, arm_obj, mesh_obj):
         export_skins=True,
         export_all_influences=False,
         export_def_bones=False,
+        export_attributes=True,
         export_meshopt_compression_enable=True,
     )
+    prune_static_channels(path)
 
 
 # ---------------------------------------------------------------- icons and previews
@@ -729,8 +1150,11 @@ def build_class(a, spec):
     eyes = next(o for o in found if o.name.startswith("Eyes"))
     brows = next(o for o in found if o.name.startswith("Eyebrows"))
     keep_head(head)
+    for feature in (eyes, brows):  # features drawn on the face take no outline (bake_outline)
+        feature.data.attributes.new(NO_OUTLINE, "FLOAT", "POINT").data.foreach_set(
+            "value", [1.0] * len(feature.data.vertices))
     parts = {"head": (head, spec["head_budget"], {}, "skin"),
-             "eyes": (eyes, 150, {}, "eye"), "brows": (brows, 120, {}, spec.get("brow", "leather"))}
+             "eyes": (eyes, spec.get("eye_budget", 480), {}, "eye"), "brows": (brows, 120, {}, spec.get("brow", "leather"))}
     junk = [o for o in found if o not in (head, eyes, brows)]
 
     if spec.get("hair"):
@@ -739,6 +1163,7 @@ def build_class(a, spec):
         parts["hair"] = (hm, spec.get("hair_budget", 500), {}, "hair")
         junk += [o for o in hair if o.type == "ARMATURE"]
 
+    hand_budgets = {}
     by_file = {}
     for item in spec["outfit"]:
         by_file.setdefault(item["file"], []).append(item)
@@ -750,6 +1175,8 @@ def build_class(a, spec):
                 junk.append(m)
                 continue
             parts[m.name] = (m, item["budget"], item.get("rules", {}), item["slot"])
+            if "hands" in item:
+                hand_budgets[m.name] = item["hands"]
             if item.get("mirror"):
                 parts[m.name + "_mirror"] = (None, item["budget"], item.get("rules", {}), item["slot"], m)
         junk += [o for o in objs if o.type == "ARMATURE" or o.name.split(".")[0] == "Icosphere"]
@@ -768,7 +1195,8 @@ def build_class(a, spec):
     for obj, _b, rules, slot_name in parts.values():
         paint(obj, {k: P[v] for k, v in rules.items()}, P[slot_name])
 
-    fold_fingers_and_leaves(arm, keep)
+    paint_eyes(eyes, os.path.join(a.base, "Base Characters", "Textures", "T_Eye_Brown.png"), P, spec["iris"])
+    fold_leaves(arm, keep)
     for obj, _b, _r, _s in parts.values():
         for prefix, regions in spec.get("regions", {}).items():
             if obj.name.startswith(prefix):
@@ -784,13 +1212,18 @@ def build_class(a, spec):
         bpy.data.actions.remove(act)
     rename_bones(arm, keep, actions.values())
     for obj, budget, _r, _s in parts.values():
-        decimate(obj, budget)
+        if obj.name in hand_budgets:
+            decimate_with_hands(obj, budget, hand_budgets[obj.name])
+        else:
+            decimate(obj, budget)
 
     pieces = keep + spec["gear"](arm, P, a)
     mesh = join(pieces, spec["mesh_name"])
     weld_seams(mesh)
     strip_uvs_and_attrs(mesh)
     limit_weights(mesh)
+    sort_faces(mesh)
+    bake_outline(mesh)
     print("OBJS", [(o.name, o.type) for o in bpy.data.objects if o.type in ("MESH","ARMATURE")])
     print("TRIS", tri_count(mesh), "BONES", len(arm.data.bones))
 

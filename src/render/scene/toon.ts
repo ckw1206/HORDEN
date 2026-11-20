@@ -180,20 +180,62 @@ export function createCharacterToonMaterial(
   return material;
 }
 
+/** `source` with the first `target` replaced; throws when `target` is absent, so a shader chunk three renames cannot silently drop the patch. */
+function replaceChunk(source: string, target: string, replacement: string): string {
+  if (!source.includes(target)) {
+    throw new Error(
+      `render/scene/toon: the outline patch found no "${target}" in the vertex shader`,
+    );
+  }
+  return source.replace(target, replacement);
+}
+
 /**
- * The outline of a skinned character: back faces in `ink`, pushed out along the skinned
- * normal by `widthM` after the skin is applied, so the line follows every pose (`09` §10.9).
+ * Patch a basic vertex shader into the character outline pass (`R-27.16`): each vertex moves by
+ * `uOutlineWidth` along its `outlineDirection` attribute, after the skin is applied so the line
+ * follows every pose (`09` §10.9), and `uOutlineDepth` further from the camera. Throws when a
+ * chunk it patches is missing. Exported so a headless test can run it on three's own shader.
  */
-export function createCharacterOutlineMaterial(widthM: number): MeshBasicMaterial {
+export function patchOutlineShader(
+  shader: Pick<WebGLProgramParametersWithUniforms, "uniforms" | "vertexShader">,
+  widthM: number,
+  depthM: number,
+): void {
+  shader.uniforms.uOutlineWidth = { value: widthM };
+  shader.uniforms.uOutlineDepth = { value: depthM };
+  let v = shader.vertexShader;
+  v = replaceChunk(
+    v,
+    "void main() {",
+    "uniform float uOutlineWidth;\nuniform float uOutlineDepth;\nattribute vec3 outlineDirection;\nvoid main() {",
+  );
+  // the push is the baked direction (already scaled, skinned like a normal), not the normal
+  v = replaceChunk(v, "#include <beginnormal_vertex>", "vec3 objectNormal = outlineDirection;");
+  v = replaceChunk(
+    v,
+    "#include <skinning_vertex>",
+    "#include <skinning_vertex>\n\ttransformed += objectNormal * uOutlineWidth;",
+  );
+  // the hull sits `uOutlineDepth` further from the camera, so a back face that would poke
+  // through a surface in front of it (thin or concave geometry) stays behind that surface
+  // and only the rim beyond the silhouette shows
+  v = replaceChunk(
+    v,
+    "#include <project_vertex>",
+    "vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );\n\tmvPosition.z -= uOutlineDepth;\n\tgl_Position = projectionMatrix * mvPosition;",
+  );
+  shader.vertexShader = v;
+}
+
+/**
+ * The outline of a skinned character: back faces in `ink`, moved `widthM` along the model's
+ * baked `outlineDirection` after the skin is applied, and `depthM` further from the camera
+ * (`R-27.16`, `09` §10.9).
+ */
+export function createCharacterOutlineMaterial(widthM: number, depthM = 0): MeshBasicMaterial {
   const material = new MeshBasicMaterial({ color: tokenColor("ink"), side: BackSide });
   material.onBeforeCompile = (shader): void => {
-    shader.uniforms.uOutlineWidth = { value: widthM };
-    shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "uniform float uOutlineWidth;\nvoid main() {")
-      .replace(
-        "#include <skinning_vertex>",
-        "#include <skinning_vertex>\n\ttransformed += normalize( objectNormal ) * uOutlineWidth;",
-      );
+    patchOutlineShader(shader, widthM, depthM);
   };
   material.customProgramCacheKey = (): string => "horden-character-outline";
   return material;

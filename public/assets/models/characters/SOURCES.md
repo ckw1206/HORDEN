@@ -18,11 +18,16 @@ November 2026.
 ## What the scripts change
 
 - Heads are cut from the base body; hair is not used.
-- Fingers and leaf bones are folded into the hands (65 bones become 23 or 24); the joint bones are
-  renamed to the standard's names (`head`, `arm_l`, `arm_r`, `leg_l`, `leg_r`).
+- Leaf bones are folded into their parents (65 bones become 53); the fingers keep their three bones
+  each and their geometry; the joint bones are renamed to the standard's names (`head`, `arm_l`,
+  `arm_r`, `leg_l`, `leg_r`).
+- Eyes: the source eye mesh, its faces painted white, iris or pupil by the region of the source eye
+  texture they fall in (palette slots, no image kept). Nothing is drawn or modelled for them here.
 - Textures are dropped; every piece takes one flat palette-slot colour (`slot_<name>`).
-- Each piece is decimated so a model is about 7,000 triangles or fewer.
-- Authored here, original: the Warrior's cuirass, helm, bracers, greaves and belt; the Archer's
+- Each piece is decimated so a model has at most `MODEL_PLAYER_TRIANGLES_MAX` triangles; the hands
+  are decimated apart from the sleeves so the fingers stay; the shield and sword are cleaned of
+  coincident vertices and zero-area faces first.
+- Authored here, original: the Warrior's cuirass, helm (a dome, a brim and a crest), bracers, greaves and belt; the Archer's
   quiver and its bow-draw `attack` clip (the library has none); the Mage's robe, sash, staff and glowing focus.
 - Exported as `.glb` with meshopt compression.
 

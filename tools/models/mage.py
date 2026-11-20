@@ -54,8 +54,9 @@ SPEC = {
     "body_prefix": "Superhero_Female",
     "head_budget": 1900,
     "brow": "hair",
+    "iris": "cloth_b",
     "palette": {
-        "skin": "#e3b196", "eye": "#1b2233", "hair": "#d9dde8", "cloth_a": "#5a3d9a",
+        "eye_white": "#ece6da", "skin": "#e3b196", "eye": "#1b2233", "hair": "#d9dde8", "cloth_a": "#5a3d9a",
         "cloth_b": "#2f6f8f", "leather": "#4a3322", "gold": "#e0b84a", "wood": "#6b4a2b",
         "glow": "#7fe8ff",
     },
@@ -66,12 +67,12 @@ SPEC = {
     },
     "outfit": [
         {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Body", "slot": "cloth_b", "budget": 1400},
-        {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Arms", "slot": "cloth_b", "budget": 1500},
+        {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Arms", "slot": "cloth_b", "budget": 1000, "hands": 1500},
         {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Legs", "slot": "cloth_a", "budget": 700},
         {"file": "Female_Peasant.gltf", "mesh": "Female_Peasant_Feet", "slot": "leather", "budget": 500},
         {"file": "Female_Ranger.gltf", "mesh": "Female_Ranger_Head_Hood", "slot": "cloth_a", "budget": 1100},
     ],
-    "regions": {"Female_Peasant_Arms": [{"bones": ["hand_l", "hand_r"], "slot": "skin"}]},
+    "regions": {"Female_Peasant_Arms": [{"bones": list(c.HAND_BONES), "slot": "skin"}]},
     "gear": build_gear,
     "previews": (("idle", 1, 0), ("idle", 1, 90), ("attack", 6, 60), ("move", 8, 90)),
 }

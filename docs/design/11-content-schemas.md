@@ -1384,7 +1384,7 @@ Three records, chosen to exercise each §5.18.4 branch. They use **`16` §4's ro
                                            // all three creatures — 16 §4.1 makes this explicit
   boundsMarginRule: "mesh_at_least_collider",
   pivot: "feet_centre", forwardAxis: "+Z",
-  lod0TriBudget: 8000, lod1TriBudget: 3000, materialBudget: 2, boneBudget: 80,  // 09 §11.3 Player row
+  lod0TriBudget: MODEL_PLAYER_TRIANGLES_MAX, lod1TriBudget: 3000, materialBudget: 2, boneBudget: 80,  // lod0TriBudget: R-27.5, 09 §11.3 Player row
   requiredClips: ["idle", "move", "attack", "hit", "death"],
   placeholderPrimitive: "capsule",         // 16 §3.2: `capsule` + one `box` facing marker
   placeholderDimensions: { radiusM: 0.4, heightM: 1.7, boxM: null },

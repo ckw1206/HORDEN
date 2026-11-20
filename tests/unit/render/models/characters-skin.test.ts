@@ -5,12 +5,16 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { describe, expect, it } from "vitest";
 
 /**
- * R-27.2, R-27.5, R-27.6 for the shipped player-class skins: exactly the standard 23-bone set
+ * R-27.2, R-27.5, R-27.6 for the shipped player-class skins: exactly the standard 23 bones plus the 30 finger bones
  * (no stray bone such as the exporter's `neutral_bone`, which marks vertices with no valid
  * bone), and every vertex bound with a total weight of 1.
  */
 
 const DIR = "public/assets/models/characters";
+const FINGERS = ["index", "middle", "ring", "pinky", "thumb"];
+const FINGER_BONES = ["l", "r"].flatMap((side) =>
+  FINGERS.flatMap((f) => [1, 2, 3].map((i) => `${f}_0${i}_${side}`)),
+);
 const BONES = [
   "root",
   "pelvis",
@@ -35,10 +39,11 @@ const BONES = [
   "hand_r",
   "neck_01",
   "head",
+  ...FINGER_BONES,
 ];
 
 describe.each(["warrior", "archer", "mage"])("%s skin", (id) => {
-  it("R-27.2, R-27.6: has exactly the standard bone set", async () => {
+  it("R-27.2, R-27.6, R-27.16: has exactly the standard bones and the three bones of every finger (no leaf bone, no stray bone)", async () => {
     const bytes = readFileSync(`${DIR}/${id}.glb`);
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, "");

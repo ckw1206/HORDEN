@@ -167,8 +167,8 @@ feet pivot, uniform scale 1, triangle rows) and adds:
 **Source is the script.** A `.glb` is built, never hand-edited: `tools/models/<class>.py`
 runs under Blender (`--background`) and `tools/models/common.py` holds the shared pipeline.
 It combines three CC0 packs (sources and licences: `public/assets/models/characters/SOURCES.md`),
-drops fingers and leaf bones, renames the joint bones, flattens materials to palette slots,
-decimates to the Player row of `09` §11.3, builds the class gear (armour, weapons, robe,
+drops the leaf bones (the fingers stay), renames the joint bones, flattens materials to palette slots,
+decimates to the player cap (`MODEL_PLAYER_TRIANGLES_MAX`, `R-27.5`), builds the class gear (armour, weapons, robe,
 bow) from low-poly primitives weighted to one bone each, authors a clip the library lacks
 (the Archer's bow draw), samples every clip at 30 frames per second (`COMMON_CLIPS` in
 `common.py`; a class names only its `attack` and `cast`) and exports. The command (needs Blender 5 and the three packs
@@ -180,21 +180,24 @@ tools/models/build.sh "<Universal Base Characters [Standard] dir>" \
 ```
 
 As built (measured from the committed files; `characters-glb.test.ts` is the source of
-truth): Warrior 7,386 triangles, 8,240 vertices, 502 KB, 23 bones; Archer 7,436, 8,820,
-516 KB, 23; Mage 7,286, 7,110, 503 KB, 23; each with the twelve clips of `R-27.9` (the extra
-six clips cost about 150 KB a class; the file-size ceiling of 600 KB holds). There is no vertex
+truth): Warrior 9,242 triangles, 9,793 vertices, 577 KB, 53 bones; Archer 9,226, 9,979,
+597 KB, 53; Mage 8,587, 7,916, 557 KB, 53 (23 standard bones and 30 finger bones); each with
+the twelve clips of `R-27.9`; the file-size ceiling of 600 KB holds only because the build
+removes the animation channels that restate the bind pose (`R-27.16`). There is no vertex
 budget; the split normals of `R-27.16` cost vertices, and the seam weld gives some back.
-`characters-skin.test.ts` checks that each file has exactly the 23 standard bones and every
-vertex a total weight of 1 (the Mage once carried a stray `neutral_bone`, from robe weights on
-bone names the renamed rig no longer had).
+`characters-skin.test.ts` checks that each file has exactly those 53 bones and every vertex a
+total weight of 1 (the Mage once carried a stray `neutral_bone`, from robe weights on bone
+names the renamed rig no longer had).
 
-**Shading and seams (`R-27.16`).** Every mesh the scripts build (classes, bosses, loot) is
-exported with hard edges past 35 degrees and split normals; the outline hull in
-`render/scene/character-model` is built from a clone with merged positions and recomputed
-smooth normals. The pieces of a class are still decimated one by one (head, bodice, sleeves,
-boots keep their budgets, the Mage's a little more of them, as the Mage has the room), so the
-fingers stay folded into the hands' coarse geometry: the Player budget has no room for them
-on the Warrior or the Archer. Open-edge vertices of different pieces within 4 mm are welded.
+**Shading, seams and the outline (`R-27.16`).** Every mesh the scripts build (classes,
+bosses, loot) is exported with hard edges past 35 degrees and split normals. A class carries
+the `_OUTLINE` attribute (a baked, shortened outline direction); the hull in
+`render/scene/character-model` moves along it, and along the smoothed surface normal for a
+model without it. The pieces of a class are decimated one by one, except that the hands are
+decimated apart from the sleeves so the fingers keep their geometry. Open-edge vertices of
+different pieces within 4 mm are welded. The eyes are the source eye mesh, painted by region
+of the source texture; the helm of the Warrior has no thin part in front of the face, because
+the 3.5 cm outline of a thin bar draws over the eyes.
 
 **Attach points.** A held or worn prop is baked into the class `.glb`, skinned to one named
 bone, so it follows every clip: a one-handed weapon to `hand_r`, a bow to `hand_l`, a shield
