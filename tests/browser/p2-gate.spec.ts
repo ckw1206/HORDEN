@@ -24,7 +24,7 @@ import {
 import { installProbe, kindsDrawn, readPositions, readProbe } from "./p15-probe";
 import { decodePngStats } from "./png-decode";
 import { throttleCpu } from "./support/cpu-throttle";
-import { runSeconds, wallBackstopMs, withinRunSeconds } from "./support/run-clock";
+import { wallBackstopMs, withinRunSeconds } from "./support/run-clock";
 
 /**
  * `[P2]` — the menus, hub, kinematics, boss and save-flow gate (`15-roadmap.md` §12 P2, `14`
@@ -414,12 +414,16 @@ async function setHidden(page: Page, hidden: boolean): Promise<void> {
  * meantime is answered first, and answered until none is open: only a live phase
  * (`RUN_ACTIVE`/`BOSS_INTRO`) pauses when the page hides, so hiding over an open offer shows
  * no pause menu. Level-up offers are picked and round-end offers skipped, counted into the
- * tally when one is given.
+ * tally when one is given. A run that has ended can no longer pause, so it fails the wait at
+ * once under its own name.
  */
 async function openPause(page: Page, tally?: DriveTally): Promise<void> {
   await expect
     .poll(
       async () => {
+        if ((await page.getByTestId("results-screen").count()) > 0) {
+          throw new Error("the run ended before it could be paused (R-7.8, R-14.5)");
+        }
         while ((await page.getByTestId("level-up-overlay").count()) > 0) {
           await answerOverlay(page, tally);
         }
@@ -538,27 +542,6 @@ async function playUntilLevel(
     answerLevelWith: "pick",
     policy: "kite",
   });
-}
-
-/**
- * Wait until the run timer advances: the sim is running again (phase `RUN_ACTIVE`). A choice
- * that opens during the wait holds the timer still, so it is answered, and counted into the
- * tally, like any other the spec's surfaces meet.
- */
-async function expectRunningAgain(page: Page, tally: DriveTally): Promise<void> {
-  const before = await runSeconds(page);
-  await expect
-    .poll(
-      async () => {
-        await answerOverlay(page, tally);
-        return runSeconds(page);
-      },
-      {
-        timeout: 30_000,
-        message: "the run timer advances after the pick: RUN_ACTIVE is back",
-      },
-    )
-    .toBeGreaterThan(before);
 }
 
 /**
@@ -919,6 +902,13 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     // answered by picking a card (`R-9.8`) and every round-end offer by Skip (`R-19.10`).
     const driveGoal = (await hudLevel(page)) + 1;
     await playUntilLevel(page, axes, driveGoal, `reaching level ${driveGoal}`, drive);
+    // The pause comes first, before anything else is read: the drive has stopped steering, and
+    // the pack it was kiting kills a player left standing (`R-7.8`), after which nothing
+    // pauses. The pause answers any choice the finished drive left open, and only a live phase
+    // pauses (`R-14.5`), so the menu on screen shows that the pick closed its offer and
+    // returned the run to `RUN_ACTIVE` (`R-9.8`).
+    await openPause(page, surface);
+    await expect(page.getByTestId("level-up-overlay"), "the pick closed the offer").toHaveCount(0);
     // The goal crossed after the drive began, so the drive itself met that offer: its own
     // clicks must show a card. A level-up pick banks no skip Essence (`R-9.10`); a bot that
     // skipped instead would show it in the skip total and unbalance the ledger below.
@@ -929,14 +919,9 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       drive.levelSkipped + surface.levelSkipped,
       "no level-up offer in this run was skipped",
     ).toBe(0);
-    // Settle any late-offered choice the finished drive cannot answer: answer until none is open.
-    while ((await page.getByTestId("level-up-overlay").count()) > 0) {
-      await answerOverlay(page, surface);
-    }
-    await expect(page.getByTestId("level-up-overlay"), "the pick closed the offer").toHaveCount(0);
-    await expectRunningAgain(page, surface);
 
-    // (d) Pause -> Exit (confirm) -> results (abandoned) -> Keep progress.
+    // (d) Pause (held since the drive ended) -> Exit (confirm) -> results (abandoned) -> Keep
+    // progress.
     await abandonRun(page, surface);
     await expect(page.getByTestId("results-screen")).toHaveAttribute("data-outcome", "abandoned");
     await expect(page.getByTestId("results-headline")).not.toHaveText("");
