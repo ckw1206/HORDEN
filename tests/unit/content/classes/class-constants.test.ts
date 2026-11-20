@@ -152,10 +152,10 @@ describe("R-21.1 kit composition", () => {
     expect(CLASS_DEFS.map((d) => d.dashStyle)).toEqual(["dash", "blink", "leap"]);
   });
 
-  it("R-21.1: bulwark_tide and verdant_maw belong to no creature record", () => {
+  it("R-21.1: verdant_maw belongs to no creature record", () => {
     for (const creature of CHARACTER_DEFS) {
-      expect(["bulwark_tide", "verdant_maw"]).not.toContain(creature.ultimateId);
-      expect(["bulwark_tide", "verdant_maw"]).not.toContain(creature.startingAbilityId);
+      expect(creature.ultimateId).not.toBe("verdant_maw");
+      expect(creature.startingAbilityId).not.toBe("verdant_maw");
     }
   });
 });

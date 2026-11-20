@@ -16,7 +16,6 @@
 
 import type { AbilityDef } from "./types";
 import { brambleSweep } from "./bramble-sweep";
-import { bulwarkTide } from "./bulwark-tide";
 import { cinderBolt } from "./cinder-bolt";
 import { deepCurrent } from "./deep-current";
 import { flameNova } from "./flame-nova";
@@ -70,7 +69,6 @@ export {
 
 // The individual records, so a consumer (or a test) can name a def directly.
 export { brambleSweep } from "./bramble-sweep";
-export { bulwarkTide } from "./bulwark-tide";
 export { cinderBolt } from "./cinder-bolt";
 export { deepCurrent } from "./deep-current";
 export { flameNova } from "./flame-nova";
@@ -117,7 +115,6 @@ export const ABILITY_DEFS: readonly AbilityDef[] = [
   stoneEruption,
   umbralDarts,
   pyreCataclysm,
-  bulwarkTide,
   verdantMaw,
   infernoMaelstrom,
   deepCurrent,

@@ -15,8 +15,8 @@ import {
   type VfxSetDef,
 } from "@/render/effects";
 
-/** Legacy ultimates no class or creature uses; the only abilities that need no set. */
-const NO_SET = new Set(["bulwark_tide", "verdant_maw"]);
+/** The legacy ultimate no class or creature uses; the only ability that needs no set. */
+const NO_SET = new Set(["verdant_maw"]);
 const DASH_ELEMENT: Record<string, string> = { dash: "Wind", blink: "Arcane", leap: "Physical" };
 const TOKENS_OF: Record<string, string[]> = {
   Physical: ["physical", "wind", "arcane"],
@@ -60,7 +60,7 @@ const overlong = (sets: readonly VfxSetDef[]): string[] =>
 describe("R-25.1 one set per skill", () => {
   it("R-25.1: every ability (bar the unused legacy ultimates) and dash style has exactly one set", () => {
     expect(missing(VFX_SETS)).toEqual([]);
-    expect(NO_SET.size).toBe(2);
+    expect(NO_SET.size).toBe(1);
     for (const c of CHARACTER_DEFS) expect(NO_SET.has(c.ultimateId)).toBe(false);
   });
 

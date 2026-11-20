@@ -14,7 +14,6 @@ import { describe, expect, it } from "vitest";
 import {
   ABILITY_DEFS,
   abilityDefsById,
-  bulwarkTide,
   cinderBolt,
   pyreCataclysm,
   verdantMaw,
@@ -105,7 +104,7 @@ function runWith(seed: number, ultimate: AbilityDef) {
 }
 
 describe("a long seeded run that picks every power never throws (R-5.x, R-10.x)", () => {
-  for (const ultimate of [pyreCataclysm, bulwarkTide, verdantMaw]) {
+  for (const ultimate of [pyreCataclysm, verdantMaw]) {
     it(`${ultimate.id}: ${LEVELS} levels, ultimate pressed every tick`, () => {
       let casts = 0;
       const seen = new Set<string>();

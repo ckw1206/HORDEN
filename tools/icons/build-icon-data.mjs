@@ -22,7 +22,6 @@ import { join } from "node:path";
 const GAME_ICONS = {
   // abilities (`AbilityDef.iconId`)
   ico_bramble_sweep: "vine-whip",
-  ico_bulwark_tide: "shield-reflect",
   ico_cinder_bolt: "fireball",
   ico_cleave: "axe-swing",
   ico_cleaving_wave: "wave-strike",

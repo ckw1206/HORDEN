@@ -271,7 +271,7 @@ upgradeTrack: L2 dmg×1.15 · L3 projectileCount+1 · L4 critChance+0.05 · L5 d
 | id | creature | element | delivery | shape | behaviour override (satisfies R-10.12 "not just damage") |
 |---|---|---|---|---|---|
 | `pyre_cataclysm` | `emberling` | Fire | `aoe_burst` | circle r=10, `multiHitTicks=3` | 3 spaced Fire waves, each applies Burn; boss CC immunity per R-12.10 declared |
-| `bulwark_tide` | `aquafin` | Water | `aura` | sphere r=5, `areaDurationS=4` | self defensive state: slow aura around player for 4 s. The shield is **not built**: no rule or design value gives its amount or duration (`DECISIONS.md` D-150 (2), D-454; owner to confirm) |
+| ~~`bulwark_tide`~~ | — | — | — | — | retired (`DECISIONS.md` D-556): it was in no class pool (R-21.1, D-469) and its shield never had a value. The record, its registry entry and its tests are removed. |
 | `verdant_maw` | `thornback` | Earth | `summon` | — | summons a guardian entity that taunts and cleaves for its lifetime (taunt pulls enemy movement; enemies cannot damage the guardian, `DECISIONS.md` D-453, owner-confirmed in D-556) |
 
 All three use `trigger:"manual"`, `ultimateCooldownS` (R-5.15 reference value), are blocked while `FROZEN`/`STUNNED`/in `BOSS_INTRO`/`LEVEL_UP`/`PAUSED` (R-5.15), and occupy the single ultimate slot (R-5.1). Their effects are content; §1 keeps them data-only.
@@ -498,7 +498,7 @@ The implementation phase is complete for §7 when **every** row below exists as 
 - [x] `stone_eruption` (Earth ground zone)
 - [x] `umbral_darts` (Shadow spread projectiles)
 - [x] `pyre_cataclysm` (Emberling ultimate)
-- [x] `bulwark_tide` (Aquafin ultimate)
+- [x] ~~`bulwark_tide`~~ (Aquafin ultimate; retired, D-556)
 - [x] `verdant_maw` (Thornback ultimate)
 
 **Passives — 5 (init brief §20.1)**
@@ -751,10 +751,10 @@ inherited value, one of §9.5's five overrides, or a field the schema defaults.
 | `areaTickIntervalS: 0.5` | override | same line; also the schema default. |
 | `statusApplications` | override | §9.5 `statusApplications: [{ kind: "Burn", chance: 1.0 }]` — guaranteed Burn; `kind` resolves to a `StatusDef` (`11` §5.2 `Must resolve`, R-8.3). |
 | `targetStrategy: "self_centered"` | override | §9.5 `targetStrategy: "self_centered"`; R-5.6 strategy 7. |
-| `range: 5.0` | derived | An aura is self-centered with no target search; `range` is a required field (`11` §5.2) and the only coherent value is the zone's own reach, so it equals `radiusM`. §3.2's `bulwark_tide` is the same delivery+shape. |
+| `range: 5.0` | derived | An aura is self-centered with no target search; `range` is a required field (`11` §5.2) and the only coherent value is the zone's own reach, so it equals `radiusM`. |
 | `trigger`, `attackIntervalS`, `castTimeS`, `charges` | inherited | From `cinder_bolt` (§3.1 #1); §9.5 changes targeting/area/status, not cadence. |
 | `element: "Fire"` | inherited | §3.1 #1; R-6.5/R-6.6. Consistent with §11B.5's Emberling row. |
-| `category: "aoe"` | derived | `aura` is a persistent zone, which is `aoe` in the §2.1 taxonomy; §3.2's `bulwark_tide` (also `aura`) is rowed as an AoE-style self state. |
+| `category: "aoe"` | derived | `aura` is a persistent zone, which is `aoe` in the §2.1 taxonomy. |
 | `synergyTags` | derived | Must contain only R-10.13 members (§10.1). `element:fire` from the element, `dot` from Burn, `area` from the zone. |
 | `rarity: "Legendary"` | inherited | §9.5 `rarity: "Legendary"` (R-10.2). |
 | `levelMax: 6` | rule | R-10.12 step 3 — `evolved = true` unlocks `ABILITY_LEVEL_MAX_EVOLVED`; the value lives in `01` (R-10.8/R-10.12). |
@@ -871,7 +871,7 @@ records (§10.4), not by a creature's `tags` (§11E.4 E5):
 | Creature | Identity tags (`R-10.13` members) | Feeder records |
 |---|---|---|
 | **Emberling** | `element:fire`, `dot`, `area` | `cinder_bolt`, `flame_nova`, `flame_core`, `pyre_cataclysm` |
-| **Aquafin** | `multiElement`, `sustain`, `mobility` | `tide_lance`, `frost_shard`, `stone_skin`, `bulwark_tide` |
+| **Aquafin** | `multiElement`, `sustain`, `mobility` | `tide_lance`, `frost_shard`, `stone_skin` |
 | **Thornback** | `summon`, `area`, `dot` | `broodroot`, `stone_eruption`, `bramble_sweep`, `verdant_maw` |
 
 Every tag above is an `R-10.13` member and is carried by a real MVP record, so no creature declares a
@@ -925,7 +925,7 @@ The eight archetypes of init brief §5.5, mapped to the MVP pool. Each is the de
 | 2 | **Multi-element** | `multiElement` — `voltaic_arc`, `umbral_darts` + a single-element core | `umbral_darts`/`voltaic_arc` + swapping elements so no enemy fully resists | requires target-reading; no single resist wall, but no single synergy spike |
 | 3 | **Critical damage** | `crit` — `umbral_darts`, `keen_edge` | `keen_edge` levels, crit-chance attributes, mult-projectile ups | high variance bursts; depends on instance count to roll crits often |
 | 4 | **Summoner** | `summon` — `broodroot`, `verdant_maw` | `broodroot` levels, summon-damage attributes | player becomes a director; damage is delayed and positional, capped by R-5.16 |
-| 5 | **Defensive sustain** | `sustain` — `tide_lance`, `stone_skin`, `bulwark_tide` | `stone_skin` levels, DR/max-HP attributes, regen | outlasts density; low burst, wins long waves and boss phases |
+| 5 | **Defensive sustain** | `sustain` — `tide_lance`, `stone_skin` | `stone_skin` levels, DR/max-HP attributes, regen | outlasts density; low burst, wins long waves and boss phases |
 | 6 | **Mobility** | `mobility` — `swift_stride` + dash | `swift_stride` levels, move-speed & dash-recharge attributes | kites elite/boss telegraphs (R-12.6); damage comes while repositioning |
 | 7 | **Area damage** | `area` — `flame_nova`, `stone_eruption`, `bramble_sweep` | area/radius attributes, AoE ability-ups | clears packs; weak to spread-out ranged (R-11) and single elites |
 | 8 | **Damage-over-time** | `dot` — Burn/Poison/Shock appliers | status-chance attributes, `flame_core`, multi-hit ups | ramps on long-lived targets; front-loads against bosses and tanks |
@@ -1057,7 +1057,7 @@ trait + ultimate, `R-5.1`/`R-5.2`/`R-5.15`), its **axis** (§17), and its **pool
 **P4 note (`DECISIONS.md` D-461, D-469; built in branch B2).** From branch B2 each creature's starting
 ability, ultimate and reachable pool are its class's (§15, R-21.1). The starting abilities,
 ultimates and exclusions below describe the build before that: `frost_shard` joins the Mage pool,
-so Emberling reaches it, and `bulwark_tide` and `verdant_maw` are retired.
+so Emberling reaches it, and `verdant_maw` is retired (and `bulwark_tide` was removed, D-556).
 
 | | **Emberling** (`emberling`) | **Aquafin** (`aquafin`) | **Thornback** (`thornback`) |
 |---|---|---|---|
@@ -1065,7 +1065,7 @@ so Emberling reaches it, and `bulwark_tide` and `verdant_maw` are retired.
 | **Identity tags** (P-1, T-1/T-2) | `element:fire`, `dot`, `area` | `multiElement`, `sustain`, `mobility` | `summon`, `area`, `dot` |
 | **Starting ability** (slot 0, `R-5.1`/`R-5.2`) | `cinder_bolt` (§3.1 #1) | `tide_lance` (§3.1 #2) | `bramble_sweep` (§3.1 #3) |
 | **Passive trait** (`04` §5.3, slot −1) | `ember_attunement` | `tide_attunement` | `root_attunement` |
-| **Ultimate** (`R-5.15`) | `pyre_cataclysm` (§3.2) | `bulwark_tide` (§3.2) | `verdant_maw` (§3.2) |
+| **Ultimate** (`R-5.15`) | `pyre_cataclysm` (§3.2) | — (retired, D-556) | `verdant_maw` (§3.2) |
 | **Axis (one sentence)** | *Fires many small burning things at everything, and wins by stacking instances on the whole screen rather than by hitting any one target hard.* | *Never out-damages anything; out-lasts it — every shot slows, every resource returns, and the run is won by not dying while the field wears down.* | *Plants a standing force and fights beside it — the player is a slow anchor whose damage arrives from elsewhere and from the ground, not from the swing.* |
 | **Exclusions** (what it never sees) | No `sustain`, no `summon`, no `mobility`-keyed records; cannot reach `tide_lance`/`frost_shard`/`stone_skin`; no single-target burst line | No `summon`, no `crit`, no `area`-keyed records; cannot reach `flame_nova`/`stone_eruption`/`bramble_sweep`; no burst line | No `mobility`, no `crit`, no `element:fire`-keyed records; cannot reach `cinder_bolt`/`flame_nova`/`flame_core`; no ranged burst line |
 | **Evolution path** (§11B.5) | `evo_inferno_maelstrom` (existing, §9.5) + `evo_cinderstorm` | `evo_deep_current` | `evo_rootnetwork` |
@@ -1121,7 +1121,7 @@ defensive floor that turns a long fight into a won fight.
   declared identity tag (creature identity is mechanic-tagged, §10.4.1). `synergyTags` is
   weighting-only (`R-10.13`), so this alters no eligibility.
 - **Passive trait** — `tide_attunement` (§11B.6, new).
-- **Ultimate** — `bulwark_tide` (§3.2: slow aura; the shield is not built, D-454).
+- **Ultimate** — none: `bulwark_tide` was removed (D-556).
 - **Why it is different.** Aquafin is the **only** creature whose pool contains a `sustain` line
   *and* a pierce line, so it is the only one that reaches §11 archetype 5 (*Defensive sustain*) and
   archetype 2 (*Multi-element*) together. Its damage is **steady and penetrative** — it wins by
@@ -1132,7 +1132,6 @@ defensive floor that turns a long fight into a won fight.
 | `frost_shard` (NewAbility) | `multiElement`, `sustain` | the control/Freeze line |
 | `stone_skin` (Passive) | `sustain` | the defensive floor |
 | `swift_stride` (Passive) | `mobility` | the escape/reposition line — Aquafin's identity tag, see below |
-| `bulwark_tide` (Ultimate) | `multiElement` | creature-bound |
 | `up_aqua_current` (NewAbility, new §11B.6) | `multiElement`, `sustain` | the pierce/line line |
 | `up_tide_attunement` (Passive trait) | `multiElement`, `sustain` | creature-bound |
 | `up_evo_deep_current` (Special, new §11B.5) | `multiElement` | evolution |
@@ -1306,7 +1305,7 @@ construction. What had to be re-checked is the *tag* partition, which is what P-
 | Creature | Identity tags (§10.4.2) | Distinct? | Creature-bound feeder for the primary tag (T-3) | Pairwise distinct on leading two tags? |
 |---|---|---|---|---|
 | **Emberling** | `element:fire`, `dot`, `area` | yes | `pyre_cataclysm` (`element:fire`), `up_ember_attunement` | vs Aquafin ✅ / vs Thornback ✅ |
-| **Aquafin** | `multiElement`, `sustain`, `mobility` | yes | `bulwark_tide` (`multiElement`), `up_tide_attunement` | vs Emberling ✅ / vs Thornback ✅ |
+| **Aquafin** | `multiElement`, `sustain`, `mobility` | yes | `up_tide_attunement` | vs Emberling ✅ / vs Thornback ✅ |
 | **Thornback** | `summon`, `area`, `dot` | yes | `verdant_maw` (`summon`), `up_root_attunement` | vs Emberling ✅ / vs Aquafin ✅ |
 
 **Three distinct identities survive (a).** The evidence, in three parts:
@@ -1417,7 +1416,7 @@ fields `04` owns are given here. `baseMaxHealth`, `baseMoveSpeedMult` and `statM
 | `tags` | `["element:fire","dot","area"]` | `["multiElement","sustain","mobility"]` | `["summon","area","dot"]` |
 | `startingAbilityId` | `cinder_bolt` *(exists)* | `tide_lance` *(exists)* | `bramble_sweep` *(exists)* |
 | `passiveTraitId` | `null` (attunement passives not built, §11B.6) | `null` | `null` |
-| `ultimateId` | `pyre_cataclysm` *(exists)* | `bulwark_tide` *(exists)* | `verdant_maw` *(exists)* |
+| `ultimateId` | `pyre_cataclysm` *(exists)* | — *(retired, D-556)* | `verdant_maw` *(exists)* |
 | `unlockRequirementId` | `unlock_emberling` | `unlock_aquafin` | `unlock_thornback` |
 | `modelId` | `creature_emberling` | `creature_aquafin` | `creature_thornback` |
 
@@ -1594,7 +1593,7 @@ shapes and the registry entries.
   starting abilities (`tide_lance`, `cinder_bolt`, `bramble_sweep`) become class-pool
   `NewAbility` offers.
 - **Ultimate.** `aquafin` → `quickening_gale`, `emberling` → `pyre_cataclysm` (unchanged),
-  `thornback` → `sundering_arc`. `bulwark_tide` and `verdant_maw` are retired (D-469).
+  `thornback` → `sundering_arc`. `verdant_maw` is retired (D-469) and `bulwark_tide` was removed (D-556).
 - **Offers.** `NewAbility` records carry `classIds` (R-21.12), so §8's generator offers each class
   only its own pool (R-21.1). Attributes, passives and specials stay universal, except `windstep`.
 - **Identity.** §11B's three build identities are re-read as class identities: the Archer is

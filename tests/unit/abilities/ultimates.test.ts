@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulwarkTide, cinderBolt, pyreCataclysm, verdantMaw } from "@/content/abilities";
+import { cinderBolt, pyreCataclysm, verdantMaw } from "@/content/abilities";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { secondsToTicks } from "@/core/time";
 import type { GameEvent } from "@/core/events";
@@ -154,27 +154,6 @@ describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
     expect(bolt.cooldownRemainingTicks, "cooldown ran down while stunned").toBe(0);
     expect(damageEvents(h.drainEvents(), unit)).toHaveLength(0);
     expect(healthOf(h.sim, unit)).toBe(DUMMY_HP);
-  });
-});
-
-describe("bulwark_tide — Aquafin (R-5.15, R-8.x)", () => {
-  it("applies Slow to units inside the aura radius without dealing damage", () => {
-    const h = newHarness();
-    const inside = spawnDummy(h.sim, 3, 0);
-    const outside = spawnDummy(h.sim, 15, 0);
-    equip(h.sim, [], bulwarkTide);
-    h.step(10, pressAt([3]));
-    const events = h.drainEvents();
-    expect(used(events, "bulwark_tide")).toBe(1);
-    const slows = events.filter(
-      (e) =>
-        e.kind === "StatusApplied" &&
-        (e as unknown as { statusKind: string }).statusKind === "Slow",
-    );
-    const targets = slows.map((e) => (e as unknown as { targetHandle: number }).targetHandle);
-    expect(targets).toContain(inside);
-    expect(targets).not.toContain(outside);
-    expect(healthOf(h.sim, inside)).toBe(DUMMY_HP);
   });
 });
 

@@ -8,7 +8,7 @@
  *
  * **Open dependency (reported, not worked around).** `spitter_bolt` is named by
  * `06` §2.3 but is **not in `content/abilities`' authored catalogue** (measured:
- * the twelve committed ability ids are `bramble_sweep`, `bulwark_tide`,
+ * the eleven committed ability ids are `bramble_sweep`,
  * `cinder_bolt`, `flame_nova`, `frost_shard`, `inferno_maelstrom`,
  * `pyre_cataclysm`, `stone_eruption`, `tide_lance`, `umbral_darts`,
  * `verdant_maw`, `voltaic_arc`). Authoring it is a change to `content/abilities`,

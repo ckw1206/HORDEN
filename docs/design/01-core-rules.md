@@ -1500,7 +1500,7 @@ Mage/Warrior: peak `200.8 / 102.1 = 1.97`, kit `368.9 / 330.6 = 1.12`; Warrior/A
 | Mage | `pyre_cataclysm` | `cinder_bolt`, `frost_shard`, `voltaic_arc`, `flame_nova` | `glacial_bloom`, `creeping_blight` |
 | Warrior | `sundering_arc` | `bramble_sweep`, `stone_eruption` | `thornstorm_flurry`, `cleaving_wave`, `wheeling_blade`, `thornline_eruption` |
 
-Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. An evolution (R-10.12) belongs to the class of its ability ingredient. `bulwark_tide` and `verdant_maw` belong to no class and are retired from the creature records (D-469). R-10.15's `MVP_STANDARD_ABILITY_COUNT` counts the existing catalogue and is not raised by the new records.
+Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. An evolution (R-10.12) belongs to the class of its ability ingredient. `verdant_maw` belongs to no class and is retired from the creature records (D-469); `bulwark_tide` was removed from the catalogue (D-556). R-10.15's `MVP_STANDARD_ABILITY_COUNT` counts the existing catalogue and is not raised by the new records.
 
 **R-21.2 — Dash styles.** The dash input (R-3.8) runs the class's dash style, a registry key: `dash` (Archer, R-3.8 unchanged), `blink` (Mage, R-21.3), `leap` (Warrior, R-21.4). Every style spends and recharges charges by R-3.9 and R-3.16, is blocked by `STUNNED` and `FROZEN`, and fixes its direction at its first tick (R-3.15).
 
