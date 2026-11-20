@@ -14,8 +14,9 @@
  * under a swarm (`R-3.9`), go quiet under a choice overlay, and end the drive when the drawn
  * frame stops carrying the player (`R-7.8`). The gap heading must run between clusters and
  * around the arena's boxes, the gather driver must kite wide and bunch tight, and — played on
- * the real sim by the real bundle — it must frame the crowd where the push driver does not.
- * `HORDEN_DRIVE_GRID=long` plays the sim grids over 24 seeds at 1, 2 and 5 ticks a frame.
+ * the real sim by the real bundle — it must frame the crowd in every cell of the grid.
+ * `HORDEN_DRIVE_GRID=long` plays the sim grids over 24 seeds at 1, 2 and 5 ticks a frame, and
+ * also checks that the push driver misses the crowd in at least one cell of that grid.
  */
 import { describe, expect, it } from "vitest";
 import { createRunSim } from "@/app/run";
@@ -1618,14 +1619,18 @@ describe("the crowd drive on the real sim (15 §11.5)", () => {
     expect(short).toEqual([]);
   });
 
-  it("the push drive it replaced does not: the grid tells the two apart", () => {
-    const framed = grid.filter(
-      ([seed, rate]) =>
-        crowdRun(seed, rate, { policy: "push", answerLevelWith: "pick", watchHp: true }) ===
-        "framed",
-    );
-    expect(framed.length).toBeLessThan(grid.length);
-  });
+  /** About 20 s of sim, so it runs with the long grid only. */
+  it.runIf(process.env["HORDEN_DRIVE_GRID"] === "long")(
+    "push misses the crowd in at least one cell of the grid",
+    () => {
+      const framed = grid.filter(
+        ([seed, rate]) =>
+          crowdRun(seed, rate, { policy: "push", answerLevelWith: "pick", watchHp: true }) ===
+          "framed",
+      );
+      expect(framed.length).toBeLessThan(grid.length);
+    },
+  );
 });
 
 /** The seed the P2 gate pins for its Survival run. */
@@ -1680,12 +1685,12 @@ describe("the Survival drive on the real sim (R-1.12)", () => {
 
   /**
    * A fixed run of seeds at one tick a frame. Measured on it: lap reaches the boss on 8 of 9
-   * (seed 22 dies at level 2 to hits from beyond contact range), fend on 5 of 9 (14, 15, 19
-   * and 22 die), so the floor below tells them apart. With `HORDEN_DRIVE_GRID=long` the
+   * (seed 22 dies at level 2 to hits from beyond contact range), the fend policy on 5 of 9 (14,
+   * 15, 19 and 22 die), so the floor of 8 fails a drive no better than fend. With `HORDEN_DRIVE_GRID=long` the
    * drive plays 24 seeds at 1, 2 and 5 ticks a frame and reports its rate instead: 71 of 72,
    * the same seed 22 at one tick a frame the one death.
    */
-  it("lap reaches the boss more often than the fend drive it replaced", () => {
+  it("lap reaches the boss on at least 8 of 9 fixed seeds at one tick a frame", () => {
     if (process.env["HORDEN_DRIVE_GRID"] === "long") {
       const cells = Array.from({ length: 24 }, (_, i) => i).flatMap((i) =>
         [1, 2, 5].map((rate) => [i === 0 ? P2_SEED : i, rate] as const),

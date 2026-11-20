@@ -359,9 +359,9 @@ export const GAP_PROBE_M = 3;
 /**
  * What {@link gapHeading} charges a run that meets a box between {@link GAP_PROBE_M} and
  * {@link GAP_RUN_M}, in its danger unit (a demon at d metres weighs 1 / d²), at the nearest
- * such box: as much as a demon about 1.4 m from the run. Measured on the Survival sim grid,
- * every lap death without it fell in the pocket between the start region's north ramp and the
- * platform it climbs to; it also covers any other corner the map makes.
+ * such box: as much as a demon about 1.4 m from the run. It keeps the lap drive out of the
+ * dead-end pocket between the start region's north ramp and the platform it climbs to on the
+ * Survival sim grid, and out of any other corner the map makes.
  */
 export const GAP_DEAD_END_COST = 0.5;
 
