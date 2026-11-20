@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACTION_BINDINGS,
   INPUT_DEADZONE,
+  PAD_ASSIST_MEASURE_SEEDS,
   PAD_ASSIST_TRIGGER_GAP_PCT,
   PAD_BUTTON,
   PAD_CURVE_CHOICES,
@@ -91,7 +92,7 @@ describe("section 33 constants pinned to the rulebook", () => {
 
   it("R-33.6: which prompts a pad drives in P1 (padDriven), as the rulebook lists them", () => {
     const driven = Object.entries(ACTION_BINDINGS)
-      .filter(([, b]) => b.padDriven)
+      .filter(([, b]) => b.padDriven === "all")
       .map(([id]) => id)
       .sort();
     expect(driven).toEqual(
@@ -119,6 +120,16 @@ describe("section 33 constants pinned to the rulebook", () => {
     );
   });
 
+  it("R-33.6: confirm and back are driven in a run only, the other menu actions not at all", () => {
+    const where = (v: string): string[] =>
+      Object.entries(ACTION_BINDINGS)
+        .filter(([, b]) => b.padDriven === v)
+        .map(([id]) => id)
+        .sort();
+    expect(where("in-run")).toEqual(["back", "confirm"]);
+    expect(where("none")).toEqual(["allocate", "rosterNext", "rosterPrev", "tabNext", "tabPrev"]);
+  });
+
   it("R-33.10: the menu press thresholds and repeat timing", () => {
     expect(PAD_NAV_STICK_PRESS).toBe(0.6);
     expect(PAD_NAV_STICK_RELEASE).toBe(0.4);
@@ -128,5 +139,6 @@ describe("section 33 constants pinned to the rulebook", () => {
 
   it("R-33.15: the aim assist trigger gap, in percent of fires per minute", () => {
     expect(PAD_ASSIST_TRIGGER_GAP_PCT).toBe(5);
+    expect(PAD_ASSIST_MEASURE_SEEDS).toBe(120);
   });
 });

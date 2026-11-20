@@ -84,6 +84,8 @@ export const PAD_NAV_REPEAT_DELAY_FRAMES = 24;
 export const PAD_NAV_REPEAT_FRAMES = 6;
 /** R-33.15: how far below the mouse, in percent of directional casts per minute, the pad may fall before P3 builds aim assist. */
 export const PAD_ASSIST_TRIGGER_GAP_PCT = 5;
+/** R-33.15: the paired seeds (1 to this number) the aim measurement runs; the verdict is the lower bound of the 95% interval over them. */
+export const PAD_ASSIST_MEASURE_SEEDS = 120;
 /** R-14.6: the smallest nonzero `move` magnitude the producers may emit. */
 export const INPUT_DEADZONE = 0.15;
 /** R-33.3: the pad deadzone default, by reference to R-14.6. */

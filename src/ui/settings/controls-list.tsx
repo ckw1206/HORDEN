@@ -6,6 +6,7 @@
  */
 
 import { memo } from "react";
+import type { ActionId } from "@/services/input";
 import { DEFAULT_LOCALE, fill, InputPrompt, type Locale } from "../root/kit";
 import { useInput } from "../store";
 import { controlBindings, controlsStrings } from "./controls-data";
@@ -25,6 +26,27 @@ const PadLine = memo(function PadLine({ locale }: { readonly locale: Locale }) {
     <p className="hz-help" data-testid="controls-pad-hint">
       {line}
     </p>
+  );
+});
+
+/**
+ * The Controller cell of a row: a glyph per action drawn from the bindings table, and, when an
+ * action is pad-driven in a run only, the qualifier that says where (R-33.6). The qualifier is
+ * plain text, so a screen reader hears the same words a sighted player reads.
+ */
+const PadCell = memo(function PadCell(props: {
+  readonly actions: readonly ActionId[];
+  readonly qualifier: string;
+}) {
+  const bindings = useInput((s) => s.bindings);
+  const inRunOnly = props.actions.some((a) => bindings[a].padDriven === "in-run");
+  return (
+    <>
+      {props.actions.map((action) => (
+        <InputPrompt key={action} action={action} method="gamepad" />
+      ))}
+      {inRunOnly ? <span className="hz-control-word">{props.qualifier}</span> : null}
+    </>
   );
 });
 
@@ -68,11 +90,11 @@ export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Lo
               )}
             </dd>
             <dd data-testid={`control-${binding.id}-pad`}>
-              {"actions" in binding.pad
-                ? binding.pad.actions.map((action) => (
-                    <InputPrompt key={action} action={action} method="gamepad" />
-                  ))
-                : binding.pad.text}
+              {"actions" in binding.pad ? (
+                <PadCell actions={binding.pad.actions} qualifier={strings.padInRun} />
+              ) : (
+                binding.pad.text
+              )}
             </dd>
           </div>
         ))}

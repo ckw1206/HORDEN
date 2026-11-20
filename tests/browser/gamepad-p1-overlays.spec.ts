@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
-import { beginRun } from "./p2-flow";
+import { beginRun, openCamp } from "./p2-flow";
 import { installPadStub } from "./support/pad-stub";
 
 const ARTIFACTS = resolve("artifacts/gamepad-p1");
@@ -185,5 +185,73 @@ test("@Gamepad-P1-overlays a pad-only player pauses, picks a level-up card and a
   await expect(page.getByTestId("tab-key-prev")).toHaveAttribute("data-prompt", "keyboard-mouse");
   await expect(page.getByTestId("tab-key-next")).toHaveAttribute("data-prompt", "keyboard-mouse");
 
+  assertNoErrors(diagnostics);
+});
+
+/** Press `button` until the focused control has this test id; fails after `max` presses. */
+async function padTo(page: Page, testId: string, button: number, max = 40): Promise<void> {
+  for (let i = 0; i < max; i += 1) {
+    if ((await focusedTestId(page)) === testId) return;
+    await tap(page, button);
+  }
+  expect(await focusedTestId(page)).toBe(testId);
+}
+
+test("@Gamepad-P1-overlays a pad-only player changes a volume slider in pause Settings and it persists", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const diagnostics = collectErrors(page);
+  await page.addInitScript(installPadStub);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await startRun(page);
+  await pad(page, `connect(${JSON.stringify(XBOX)})`);
+  await tap(page, BTN.leftBumper);
+  await expect(page.getByTestId("run-ui")).toHaveAttribute("data-input-method", "gamepad");
+
+  await tap(page, BTN.start);
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  await padTo(page, "pause-settings", BTN.dpadDown);
+  await tap(page, BTN.bottom);
+  await expect(page.getByTestId("pause-menu")).toHaveAttribute("data-step", "settings");
+
+  // The Audio section, then its master slider: right steps it by the slider's own step.
+  await padTo(page, "settings-section-audio", BTN.dpadDown);
+  await tap(page, BTN.bottom);
+  const master = page.getByTestId("setting-master-volume-control");
+  await expect(master).toBeVisible();
+  await padTo(page, "setting-master-volume-control", BTN.dpadDown);
+  const start = Number(await master.inputValue());
+  const step = Number(await master.getAttribute("step"));
+  await tap(page, BTN.dpadRight);
+  await tap(page, BTN.dpadRight);
+  await tap(page, BTN.dpadRight);
+  await tap(page, BTN.dpadLeft);
+  expect(Number(await master.inputValue())).toBeCloseTo(start + 2 * step, 5);
+  expect(await focusedTestId(page), "left and right on a slider do not move focus").toBe(
+    "setting-master-volume-control",
+  );
+  // Confirm on a range does nothing harmful: same value, same step, same focus.
+  const changed = await master.inputValue();
+  await tap(page, BTN.bottom);
+  expect(await master.inputValue()).toBe(changed);
+  await expect(page.getByTestId("pause-menu")).toHaveAttribute("data-step", "settings");
+  expect(await focusedTestId(page)).toBe("setting-master-volume-control");
+
+  // Back to the menu and resume, then reload: the value persisted.
+  await tap(page, BTN.right);
+  await expect(page.getByTestId("pause-menu")).toHaveAttribute("data-step", "menu");
+  await tap(page, BTN.start);
+  await expect(page.getByTestId("pause-menu")).toHaveCount(0);
+  await page.waitForTimeout(800);
+  await page.reload();
+  await openCamp(page);
+  await page.getByTestId("tab-settings").click();
+  await page.getByTestId("settings-section-audio").click();
+  expect(Number(await page.getByTestId("setting-master-volume-control").inputValue())).toBeCloseTo(
+    Number(changed),
+    5,
+  );
   assertNoErrors(diagnostics);
 });

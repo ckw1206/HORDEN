@@ -8,9 +8,9 @@
  * It is the ONE table: the input service's key map, the pad producer, the in-run menu handlers
  * (`level-up-keys`, `pause-actions`, `results-actions`) and every prompt read it, so a rebinding
  * edits one row and no handler hard-codes a key. `padDriven` says whether every place that draws
- * the action's prompt can be driven by the pad in this build (R-33.6); until it can, a prompt
- * under the gamepad method draws the keycap, so no glyph on screen promises a button that does
- * nothing.
+ * the action's prompt can be driven by the pad in this build (R-33.6: `"all"`, `"in-run"` or
+ * `"none"`); where it cannot, a prompt under the gamepad method draws the keycap, so no glyph on
+ * screen promises a button that does nothing.
  *
  * `INTERACT` and `LOCK_ON` are bound to nothing on either device: no action consumes them
  * (`08` §10.2, `01` Deferred item 16).
@@ -51,14 +51,19 @@ export const ACTION_IDS = [
 
 export type ActionId = (typeof ACTION_IDS)[number];
 
+/** Where the pad drives an action (R-33.6). */
+export type PadDriven = "all" | "in-run" | "none";
+
 export interface ActionBinding {
   readonly keyboard: readonly string[];
   readonly pad: readonly number[];
   /**
-   * The pad can act on this action everywhere a prompt for it appears. False until the screens
-   * that draw it are pad-driven (menus outside a run, P2): a prompt then falls back to the keycap.
+   * Where the pad can act on this action (R-33.6): `"all"` everywhere a prompt for it appears,
+   * `"in-run"` only in the in-run overlays (the pause's confirm and back; the menus outside a run
+   * are P2), `"none"` nowhere yet. A prompt draws the glyph only where the pad works and falls
+   * back to the keycap elsewhere.
    */
-  readonly padDriven: boolean;
+  readonly padDriven: PadDriven;
 }
 
 const DIGITS = [
@@ -74,44 +79,44 @@ const DIGITS = [
 ];
 
 export const ACTION_BINDINGS: Readonly<Record<ActionId, ActionBinding>> = {
-  jump: { keyboard: ["Space"], pad: [PAD_BUTTON.BOTTOM], padDriven: true },
+  jump: { keyboard: ["Space"], pad: [PAD_BUTTON.BOTTOM], padDriven: "all" },
   dash: {
     keyboard: ["ShiftLeft"],
     pad: [PAD_BUTTON.RIGHT_BUMPER, PAD_BUTTON.RIGHT],
-    padDriven: true,
+    padDriven: "all",
   },
   ultimate: {
     keyboard: ["KeyR"],
     pad: [PAD_BUTTON.RIGHT_TRIGGER, PAD_BUTTON.TOP],
-    padDriven: true,
+    padDriven: "all",
   },
-  pause: { keyboard: ["Escape", "KeyP"], pad: [PAD_BUTTON.START], padDriven: true },
+  pause: { keyboard: ["Escape", "KeyP"], pad: [PAD_BUTTON.START], padDriven: "all" },
   // The card at position `i` is picked by `keyboard[i]`; the pad picks the focused card.
-  cardPick: { keyboard: DIGITS, pad: [PAD_BUTTON.BOTTOM], padDriven: true },
-  reroll: { keyboard: ["KeyR"], pad: [PAD_BUTTON.LEFT], padDriven: true },
-  banish: { keyboard: ["KeyB"], pad: [PAD_BUTTON.TOP], padDriven: true },
-  skip: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: true },
-  keep: { keyboard: ["KeyK"], pad: [PAD_BUTTON.TOP], padDriven: true },
-  retry: { keyboard: ["KeyR"], pad: [PAD_BUTTON.LEFT], padDriven: true },
-  camp: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: true },
+  cardPick: { keyboard: DIGITS, pad: [PAD_BUTTON.BOTTOM], padDriven: "all" },
+  reroll: { keyboard: ["KeyR"], pad: [PAD_BUTTON.LEFT], padDriven: "all" },
+  banish: { keyboard: ["KeyB"], pad: [PAD_BUTTON.TOP], padDriven: "all" },
+  skip: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "all" },
+  keep: { keyboard: ["KeyK"], pad: [PAD_BUTTON.TOP], padDriven: "all" },
+  retry: { keyboard: ["KeyR"], pad: [PAD_BUTTON.LEFT], padDriven: "all" },
+  camp: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "all" },
   // Outside a run the menus are not pad-driven until P2, so these draw keycaps under the pad.
-  tabPrev: { keyboard: ["KeyQ"], pad: [PAD_BUTTON.LEFT_BUMPER], padDriven: false },
-  tabNext: { keyboard: ["KeyE"], pad: [PAD_BUTTON.RIGHT_BUMPER], padDriven: false },
-  rosterPrev: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: false },
-  rosterNext: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: false },
-  confirm: { keyboard: ["Enter"], pad: [PAD_BUTTON.BOTTOM], padDriven: false },
-  back: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: false },
-  allocate: { keyboard: ["Enter"], pad: [PAD_BUTTON.LEFT], padDriven: false },
+  tabPrev: { keyboard: ["KeyQ"], pad: [PAD_BUTTON.LEFT_BUMPER], padDriven: "none" },
+  tabNext: { keyboard: ["KeyE"], pad: [PAD_BUTTON.RIGHT_BUMPER], padDriven: "none" },
+  rosterPrev: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: "none" },
+  rosterNext: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: "none" },
+  confirm: { keyboard: ["Enter"], pad: [PAD_BUTTON.BOTTOM], padDriven: "in-run" },
+  back: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "in-run" },
+  allocate: { keyboard: ["Enter"], pad: [PAD_BUTTON.LEFT], padDriven: "none" },
   // Movement is the left stick on the pad, not a button.
-  moveForward: { keyboard: ["KeyW"], pad: [], padDriven: true },
-  moveBack: { keyboard: ["KeyS"], pad: [], padDriven: true },
-  moveLeft: { keyboard: ["KeyA"], pad: [], padDriven: true },
-  moveRight: { keyboard: ["KeyD"], pad: [], padDriven: true },
+  moveForward: { keyboard: ["KeyW"], pad: [], padDriven: "all" },
+  moveBack: { keyboard: ["KeyS"], pad: [], padDriven: "all" },
+  moveLeft: { keyboard: ["KeyA"], pad: [], padDriven: "all" },
+  moveRight: { keyboard: ["KeyD"], pad: [], padDriven: "all" },
   // Focus movement inside the in-run overlays: the d-pad and the left stick (R-33.10).
-  navUp: { keyboard: [], pad: [PAD_BUTTON.DPAD_UP], padDriven: true },
-  navDown: { keyboard: [], pad: [PAD_BUTTON.DPAD_DOWN], padDriven: true },
-  navLeft: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: true },
-  navRight: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: true },
+  navUp: { keyboard: [], pad: [PAD_BUTTON.DPAD_UP], padDriven: "all" },
+  navDown: { keyboard: [], pad: [PAD_BUTTON.DPAD_DOWN], padDriven: "all" },
+  navLeft: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: "all" },
+  navRight: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: "all" },
 };
 
 /** The gameplay actions that set an `InputFrame` bit (R-33.6). */

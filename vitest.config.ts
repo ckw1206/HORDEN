@@ -20,6 +20,8 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       "tests/browser/**",
+      // The 120-seed aim measurement runs on demand under `pnpm run measure:aim` (R-33.15).
+      "tests/measure/**",
       ".agents/**",
       ".claude/**",
       ".pnpm-store/**",

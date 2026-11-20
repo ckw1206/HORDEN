@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:fast": "vitest run --config vitest.fast.config.ts",
+    "measure:aim": "vitest run --config vitest.measure.config.ts",
     "test:feel": "vitest run --config vitest.feel.config.ts",
     "test:determinism": "vitest run tests/determinism",
     "test:physics-hash": "node tools/physics-hash-check.mjs --docker --suite",

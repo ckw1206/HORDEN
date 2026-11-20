@@ -6,12 +6,13 @@
  */
 import type { ReactElement, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingsModel } from "@/core/contracts";
 import { LocaleMenu, missingKeys } from "@/ui/root/kit";
 import {
   CAM_SENSITIVITY_RANGE,
   CONTROLS_CATALOG,
+  ControlsList,
   controlBindings,
   createSettingsActions,
   LATER_ROWS,
@@ -20,6 +21,7 @@ import {
   stepChoice,
   type SettingsSection,
 } from "@/ui/settings";
+import { patchInput, resetInputStore } from "@/ui/store";
 import { createSettingsStore } from "@/ui/store/settings-store";
 import { plain } from "./fixtures";
 
@@ -454,6 +456,8 @@ describe("keyboard focus order (08 §10, §12)", () => {
   });
 });
 
+afterEach(() => resetInputStore());
+
 describe("Controls key names in a locale (UI v2 F9)", () => {
   it("names worded keys from the catalog, keeps key letters as they are, and leaves English unchanged", () => {
     // Key names are keycaps drawn from the bindings table (R-33.11), so only the words around
@@ -470,6 +474,19 @@ describe("Controls key names in a locale (UI v2 F9)", () => {
       { action: "pause", slot: 1 },
     ]);
     expect(missingKeys(CONTROLS_CATALOG, "zh-Hant-TW")).toEqual([]);
+  });
+
+  it("draws the worded keycaps in the locale and redraws them when it changes (R-33.11)", () => {
+    const cell = (html: string, id: string): string =>
+      new RegExp(`data-testid="control-${id}-keys">([\\s\\S]*?)</dd>`).exec(html)![1]!;
+    patchInput({ locale: "zh-Hant-TW" });
+    const zh = renderToString(<ControlsList locale="zh-Hant-TW" />);
+    expect(cell(zh, "jump")).toContain(">空白鍵</kbd>");
+    expect(cell(zh, "dash")).toContain(">左 Shift</kbd>");
+    patchInput({ locale: "en-US" });
+    const en = renderToString(<ControlsList locale="en-US" />);
+    expect(cell(en, "jump")).toContain(">Space</kbd>");
+    expect(cell(en, "dash")).toContain(">Left Shift</kbd>");
   });
 });
 

@@ -110,7 +110,9 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
             onClick={() => actions.select(card.upgradeDefId)}
           >
             <span className="hz-card-head">
-              {card.hotkey !== null ? <InputPrompt action="cardPick" index={index} /> : null}
+              {card.hotkey !== null ? (
+                <InputPrompt action="cardPick" index={index} padHidden={focused !== card} />
+              ) : null}
               <span
                 className="hz-tag"
                 data-rarity={card.rarity}
@@ -240,11 +242,10 @@ export function LevelUpOverlay(props: {
       if (keyContext.current !== null) handleLevelUpKey(event, keyContext.current);
     };
     document.addEventListener("keydown", onKeyDown);
-    const stopPad = subscribeMenuPress((buttons) => {
-      forEachPress(buttons, (button) => {
-        if (keyContext.current !== null) handleLevelUpPad(button, keyContext.current);
-      });
-    });
+    const onButton = (button: number): void => {
+      if (keyContext.current !== null) handleLevelUpPad(button, keyContext.current);
+    };
+    const stopPad = subscribeMenuPress((buttons) => forEachPress(buttons, onButton));
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       stopPad();

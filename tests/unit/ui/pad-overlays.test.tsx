@@ -90,10 +90,13 @@ describe("level-up by pad (R-33.10, 08 §7.4)", () => {
 });
 
 describe("pause by pad (R-33.2, R-33.10, 08 §8.2)", () => {
-  const focus = (): PauseFocus & { moves: number[]; activated: number } => {
-    const state = { moves: [] as number[], activated: 0 };
+  const focus = (
+    onRange = false,
+  ): PauseFocus & { moves: number[]; steps: number[]; activated: number } => {
+    const state = { moves: [] as number[], steps: [] as number[], activated: 0 };
     return {
       moves: state.moves,
+      steps: state.steps,
       get activated() {
         return state.activated;
       },
@@ -101,8 +104,27 @@ describe("pause by pad (R-33.2, R-33.10, 08 §8.2)", () => {
       activate: () => {
         state.activated += 1;
       },
+      step: (d) => {
+        if (onRange) state.steps.push(d);
+        return onRange;
+      },
     };
   };
+
+  it("left and right step a focused range and move no focus; up and down still move focus; confirm only activates", () => {
+    const actions = createPauseActions(fakeBridge(), () => undefined);
+    const f = focus(true);
+    handlePausePad(PAD_BUTTON.DPAD_LEFT, "settings", actions, f);
+    handlePausePad(PAD_BUTTON.DPAD_RIGHT, "settings", actions, f);
+    handlePausePad(PAD_BUTTON.DPAD_DOWN, "settings", actions, f);
+    handlePausePad(PAD_BUTTON.BOTTOM, "settings", actions, f);
+    expect(f.steps).toEqual([-1, 1]);
+    expect(f.moves).toEqual([1]);
+    expect(f.activated).toBe(1);
+    const off = focus(false);
+    handlePausePad(PAD_BUTTON.DPAD_LEFT, "settings", actions, off);
+    expect(off.moves, "off a range, left moves focus as before").toEqual([-1]);
+  });
 
   it("Start resumes from the top step and the right face button resumes too", () => {
     for (const button of [PAD_BUTTON.START, PAD_BUTTON.RIGHT]) {

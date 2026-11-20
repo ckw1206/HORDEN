@@ -5,11 +5,18 @@
  * drafts awaiting the owner's ratification.
  */
 
+import { keyLabel } from "@/services/input";
 import { defineCatalog, resolveStrings, type Locale, type Strings } from "./i18n";
 
 export const PROMPT_CATALOG = defineCatalog(
   {
     notBound: "not bound",
+    keySpace: "Space",
+    keyShiftLeft: "Left Shift",
+    keyShiftRight: "Right Shift",
+    keyEscape: "Esc",
+    keyEnter: "Enter",
+    keyTab: "Tab",
     bottom: "bottom face button",
     right: "right face button",
     left: "left face button",
@@ -29,6 +36,12 @@ export const PROMPT_CATALOG = defineCatalog(
   },
   {
     notBound: "未設定",
+    keySpace: "空白鍵",
+    keyShiftLeft: "左 Shift",
+    keyShiftRight: "右 Shift",
+    keyEscape: "Esc",
+    keyEnter: "Enter",
+    keyTab: "Tab",
     bottom: "下方按鈕",
     right: "右方按鈕",
     left: "左方按鈕",
@@ -49,6 +62,25 @@ export const PROMPT_CATALOG = defineCatalog(
 );
 
 export type PromptStrings = Strings<keyof (typeof PROMPT_CATALOG)["en-US"]>;
+
+const KEY_NAME: Readonly<Record<string, keyof PromptStrings>> = {
+  Space: "keySpace",
+  ShiftLeft: "keyShiftLeft",
+  ShiftRight: "keyShiftRight",
+  Escape: "keyEscape",
+  Enter: "keyEnter",
+  Tab: "keyTab",
+};
+
+/**
+ * The keycap text for a `KeyboardEvent.code` in a locale: the worded keys come from the
+ * catalog, so a locale change redraws them (R-33.11); letters, digits and arrows read the
+ * same everywhere and come from `keyLabel`.
+ */
+export function keyName(code: string, strings: PromptStrings): string {
+  const key = KEY_NAME[code];
+  return key === undefined ? keyLabel(code) : strings[key];
+}
 
 export function promptStrings(locale: Locale): PromptStrings {
   return resolveStrings(PROMPT_CATALOG, locale);

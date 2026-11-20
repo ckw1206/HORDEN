@@ -10,15 +10,9 @@
  */
 
 import { memo } from "react";
-import {
-  keyLabel,
-  PAD_BUTTON,
-  type ActionId,
-  type InputMethod,
-  type PadGlyphFamily,
-} from "@/services/input";
+import { PAD_BUTTON, type ActionId, type InputMethod, type PadGlyphFamily } from "@/services/input";
 import { activeFamily, useInput } from "../../store";
-import { promptStrings, type PromptStrings } from "./prompt-strings";
+import { keyName, promptStrings, type PromptStrings } from "./prompt-strings";
 
 /** The sprite the glyphs are drawn from (`tools/glyphs/build-glyphs.mjs`). */
 export const GLYPH_SPRITE_URL = `${import.meta.env.BASE_URL}assets/input/glyphs.svg`;
@@ -86,6 +80,10 @@ export interface InputPromptProps {
   readonly method?: InputMethod;
   /** Which entry of the action's keyboard list to draw (0, the primary binding, by default). */
   readonly slot?: number;
+  /** The prompt is drawn inside a run's overlay, where an `"in-run"` action is pad-driven (R-33.6). */
+  readonly inRun?: boolean;
+  /** Draw nothing under the gamepad method (a level-up card that is not the focused one). */
+  readonly padHidden?: boolean;
 }
 
 function InputPromptView(props: InputPromptProps) {
@@ -100,11 +98,16 @@ function InputPromptView(props: InputPromptProps) {
   const extra = className === undefined ? "" : ` ${className}`;
   const ariaHidden = hidden === true ? true : undefined;
 
-  // R-33.6: a glyph promises a button that works. An action the pad does not drive in this
-  // build draws its keycap under the active gamepad method, or the dash when the pad column
-  // is asked for by name.
-  if (method === "gamepad" && (binding.padDriven || props.method !== undefined)) {
-    const button = binding.padDriven ? binding.pad[0] : undefined;
+  // R-33.6: a glyph promises a button that works. An action the pad does not drive here draws
+  // its keycap under the active gamepad method (`"in-run"` actions outside a run too), or the
+  // dash / glyph when the pad column is asked for by name.
+  const named = props.method !== undefined;
+  const driven =
+    binding.padDriven === "all" ||
+    (binding.padDriven === "in-run" && (props.inRun === true || named));
+  if (method === "gamepad" && props.padHidden === true) return null;
+  if (method === "gamepad" && (driven || named)) {
+    const button = driven ? binding.pad[0] : undefined;
     const id = button === undefined ? null : glyphId(family, button);
     if (id === null) {
       return (
@@ -158,7 +161,7 @@ function InputPromptView(props: InputPromptProps) {
       data-prompt="keyboard-mouse"
       aria-hidden={ariaHidden}
     >
-      {keyLabel(code)}
+      {keyName(code, strings)}
     </kbd>
   );
 }

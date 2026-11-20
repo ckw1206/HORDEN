@@ -11,7 +11,9 @@ const listeners: Listener[] = [];
 
 /** Hand a press mask to every subscribed overlay. */
 export function publishMenuPress(buttons: number): void {
-  for (const listener of listeners.slice()) listener(buttons);
+  // Walk by index from the end with no copy. A handler removes only its own entry (its overlay
+  // closed on the press), which never moves an entry still to be visited.
+  for (let i = listeners.length - 1; i >= 0; i -= 1) listeners[i]?.(buttons);
 }
 
 /** Subscribe an overlay's handler; returns the unsubscribe. */

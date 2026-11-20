@@ -15,7 +15,6 @@ export const LEVEL_UP_CSS = `
 .hz-level-up .hz-card{display:flex;flex-direction:column;gap:var(--hz-space-3);width:300px;min-height:400px;padding:0 0 var(--hz-space-4);text-align:left;font:inherit;color:var(--hz-ink);background:var(--hz-cream);border:3px solid var(--hz-ink);border-radius:0;box-shadow:none;cursor:pointer;transition:transform 60ms steps(2)}
 .hz-level-up .hz-card[data-focused="true"],.hz-level-up .hz-card:focus-visible{transform:translateY(-8px);border-style:double;border-width:6px;outline:none;box-shadow:0 0 0 3px var(--hz-go),0 0 0 6px var(--hz-ink),4px 10px 0 6px var(--hz-track)}
 .hz-level-up .hz-card-head{display:flex;align-items:center;gap:var(--hz-space-2);padding:var(--hz-space-2) var(--hz-space-3);background:var(--hz-sand);border-bottom:3px solid var(--hz-ink)}
-.hz-level-up .hz-card[data-focused="false"] .hz-card-head>.hz-glyph{display:none}
 .hz-level-up .hz-card[data-rarity="Rare"] .hz-card-head{background:var(--hz-rarity-rare)}
 .hz-level-up .hz-card[data-rarity="Epic"] .hz-card-head{background:var(--hz-rarity-epic)}
 .hz-level-up .hz-card[data-rarity="Legendary"] .hz-card-head{background:var(--hz-gold)}

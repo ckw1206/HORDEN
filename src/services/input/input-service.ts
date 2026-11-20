@@ -90,6 +90,9 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     // edge below — never as a direct pause request from a keydown. `P` sets no button
     // bit (`02` §3.5) and changes no frame. Every other `P` acts on nothing and is
     // prevented on nothing (`08` §10.8): outside a live phase the UI owns the key.
+    // `Escape` is excluded by code, not read from the table: under a pointer lock the browser
+    // itself exits the lock on `Esc` and the pause arrives on that edge (`08` §10.3, R-14.9),
+    // so a second release from this handler would race it.
     if (
       event.code !== "Escape" &&
       keyBinds("pause", event.code) &&

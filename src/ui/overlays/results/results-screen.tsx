@@ -506,11 +506,10 @@ export function ResultsScreen(props: {
       );
     };
     document.addEventListener("keydown", onKeyDown);
-    const stopPad = subscribeMenuPress((buttons) => {
-      forEachPress(buttons, (button) => {
-        if (keyContext.current !== null) handleResultsPad(button, keyContext.current);
-      });
-    });
+    const onButton = (button: number): void => {
+      if (keyContext.current !== null) handleResultsPad(button, keyContext.current);
+    };
+    const stopPad = subscribeMenuPress((buttons) => forEachPress(buttons, onButton));
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       stopPad();

@@ -378,11 +378,47 @@ describe("R-33.11 every key site switches live with the active method", () => {
     }
   });
 
-  it("R-33.11: the level-up pad glyph on an unfocused card is hidden by the stylesheet, so one card reads as focused", () => {
+  it("R-33.11: under the pad only the focused level-up card draws the pick glyph; the keyboard draws a digit on each", () => {
     patchInput(PAD);
     const html = runRoot(levelUpProjection({}) as never);
-    expect(html).toContain('data-focused="false"');
-    expect(html).toContain('.hz-card[data-focused="false"] .hz-card-head>.hz-glyph{display:none}');
+    const cards = html.split('data-testid="level-up-card-').slice(1);
+    expect(cards.length).toBeGreaterThan(1);
+    cards.forEach((card, i) => {
+      const head = card.slice(0, card.indexOf("hz-card-id"));
+      expect(head.includes('data-glyph="letters-bottom"'), `card ${i}`).toBe(i === 0);
+    });
+    patchInput(KB);
+    const keys = runRoot(levelUpProjection({}) as never)
+      .split('data-testid="level-up-card-')
+      .slice(1);
+    keys.forEach((card, i) => expect(card, `card ${i}`).toContain(`>${i + 1}</kbd>`));
+  });
+
+  it("R-33.6: the Controls list's confirm and back pad cells draw the glyph and the qualifier, never not bound", () => {
+    for (const locale of ["en-US", "zh-Hant-TW"] as const) {
+      patchInput({ ...KB, locale });
+      const html = renderToStaticMarkup(<ControlsList locale={locale} />);
+      const qualifier =
+        locale === "en-US"
+          ? "in a run · other menus: not in this phase"
+          : "冒險中 · 其他選單：本階段未提供";
+      for (const [id, glyph] of [
+        ["confirm", "letters-bottom"],
+        ["back", "letters-right"],
+      ] as const) {
+        const cell = new RegExp(`data-testid="control-${id}-pad">([\\s\\S]*?)</dd>`).exec(
+          html,
+        )![1]!;
+        expect(cell, `${locale} ${id}`).toContain(`data-glyph="${glyph}"`);
+        expect(cell, `${locale} ${id}`).toContain(qualifier);
+        expect(cell, `${locale} ${id}`).not.toContain("hz-glyph-unbound");
+        expect(cell, `${locale} ${id}`).not.toMatch(/not bound|未設定/);
+      }
+      // A row the pad drives everywhere carries no qualifier.
+      expect(/data-testid="control-jump-pad">([\s\S]*?)<\/dd>/.exec(html)![1]).not.toContain(
+        qualifier,
+      );
+    }
   });
 
   it("R-33.11: the dock and hub roots carry the active method for the cursor and the focus ring", () => {
@@ -439,7 +475,7 @@ describe("R-33.11 InputPrompt behaviour", () => {
       // R-33.6: a pad-driven action draws a glyph (or the dash, when it has no button, like
       // movement); one the pad cannot drive yet falls back to its keycap.
       const html = prompt({ action });
-      if (ACTION_BINDINGS[action].padDriven)
+      if (ACTION_BINDINGS[action].padDriven === "all")
         expect(html, action).toMatch(/data-glyph=|hz-glyph-unbound/);
       else expect(html, action).toMatch(/<kbd/);
     }
@@ -450,7 +486,7 @@ describe("R-33.11 InputPrompt behaviour", () => {
       method: "gamepad",
       bindings: {
         ...ACTION_BINDINGS,
-        dash: { keyboard: ["KeyF"], pad: [4], padDriven: true },
+        dash: { keyboard: ["KeyF"], pad: [4], padDriven: "all" },
       },
     });
     expect(prompt({ action: "dash" })).toContain('data-glyph="lb"');
@@ -460,7 +496,7 @@ describe("R-33.11 InputPrompt behaviour", () => {
 
   it("R-33.6: an action the pad does not drive yet draws its keycap under the gamepad method, never a glyph", () => {
     for (const action of ACTION_IDS) {
-      if (ACTION_BINDINGS[action].padDriven) continue;
+      if (ACTION_BINDINGS[action].padDriven === "all") continue;
       patchInput(PAD);
       const html = prompt({ action });
       expect(html, action).toMatch(/<kbd/);
@@ -491,16 +527,64 @@ describe("R-33.11 InputPrompt behaviour", () => {
     patchInput(PAD);
     try {
       expect(prompt({ action: "confirm" })).toMatch(/<kbd/);
-      table.confirm = { ...before, padDriven: true };
+      table.confirm = { ...before, padDriven: "all" };
       expect(prompt({ action: "confirm" })).toContain("data-glyph=");
     } finally {
       table.confirm = before;
     }
   });
 
+  it("R-33.6: an in-run action draws a glyph inside a run and its keycap outside one", () => {
+    patchInput(PAD);
+    for (const action of ["confirm", "back"] as const) {
+      expect(prompt({ action }), action).toContain('data-prompt="keyboard-mouse"');
+      const inRun = prompt({ action, inRun: true });
+      expect(inRun, action).toContain("data-glyph=");
+      expect(inRun, action).not.toContain("not bound");
+    }
+    // An action the pad does not drive anywhere stays a keycap in a run too.
+    expect(prompt({ action: "tabNext", inRun: true })).toContain('data-prompt="keyboard-mouse"');
+  });
+
+  it("R-33.6: padHidden draws nothing under the gamepad method and the keycap under the keyboard", () => {
+    patchInput(PAD);
+    expect(prompt({ action: "cardPick", index: 1, padHidden: true })).toBe("");
+    expect(prompt({ action: "cardPick", index: 1 })).toContain("data-glyph=");
+    patchInput(KB);
+    expect(prompt({ action: "cardPick", index: 1, padHidden: true })).toContain(">2</kbd>");
+  });
+
+  it("R-33.11: worded key names come from the catalog and follow a locale change", () => {
+    const words = {
+      Space: ["Space", "空白鍵"],
+      ShiftLeft: ["Left Shift", "左 Shift"],
+      ShiftRight: ["Right Shift", "右 Shift"],
+      Escape: ["Esc", "Esc"],
+      Enter: ["Enter", "Enter"],
+      Tab: ["Tab", "Tab"],
+    } as const;
+    const table = ACTION_BINDINGS as Record<ActionId, ActionBinding>;
+    const before = table.jump;
+    try {
+      for (const [code, [en, zh]] of Object.entries(words)) {
+        table.jump = { ...before, keyboard: [code] };
+        patchInput({ ...KB, locale: "en-US" });
+        expect(prompt({ action: "jump" }), code).toContain(`>${en}</kbd>`);
+        patchInput({ locale: "zh-Hant-TW" });
+        expect(prompt({ action: "jump" }), code).toContain(`>${zh}</kbd>`);
+      }
+      // Arrows and letters read the same in every locale.
+      table.jump = { ...before, keyboard: ["ArrowLeft"] };
+      expect(prompt({ action: "jump" })).toContain(">←</kbd>");
+    } finally {
+      table.jump = before;
+      patchInput({ locale: "en-US" });
+    }
+  });
+
   it("R-33.6: a pad column asked for by name draws the dash for an action the pad does not drive yet", () => {
     patchInput(KB);
-    const html = prompt({ action: "confirm", method: "gamepad" });
+    const html = prompt({ action: "tabNext", method: "gamepad" });
     expect(html).toContain("hz-glyph-unbound");
     expect(html).toContain("not bound");
     expect(prompt({ action: "jump", method: "gamepad" })).toContain("data-glyph=");
@@ -515,7 +599,7 @@ describe("R-33.11 InputPrompt behaviour", () => {
   it("R-33.11: an unbound action draws a dash whose accessible name says not bound", () => {
     patchInput({
       method: "gamepad",
-      bindings: { ...ACTION_BINDINGS, dash: { keyboard: [], pad: [], padDriven: true } },
+      bindings: { ...ACTION_BINDINGS, dash: { keyboard: [], pad: [], padDriven: "all" } },
     });
     const html = prompt({ action: "dash" });
     expect(html).toContain("—");

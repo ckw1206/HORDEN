@@ -14,7 +14,7 @@ export {
   keyBinds,
   padBinds,
 } from "./action-bindings";
-export type { ActionBinding, ActionId } from "./action-bindings";
+export type { ActionBinding, ActionId, PadDriven } from "./action-bindings";
 export { createInputDevices } from "./input-devices";
 export type { DevicesDocument, InputDevices, InputDevicesDeps, PadEvent } from "./input-devices";
 export type { InputMethod } from "./input-method";
@@ -28,6 +28,7 @@ export { PAD_BUTTON, createPadState } from "./pad/pad-state";
 export type { GamepadLike, PadState } from "./pad/pad-state";
 export {
   INPUT_DEADZONE,
+  PAD_ASSIST_MEASURE_SEEDS,
   PAD_ASSIST_TRIGGER_GAP_PCT,
   PAD_CURVE_CHOICES,
   PAD_CURVE_DEFAULT,

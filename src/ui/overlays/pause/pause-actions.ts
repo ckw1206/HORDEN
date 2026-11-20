@@ -90,8 +90,13 @@ export function handlePauseKey(
 export interface PauseFocus {
   /** Move focus one control along `delta` (-1 previous, 1 next) inside the step on screen; no wrap. */
   move(delta: -1 | 1): void;
-  /** Activate the focused control (the pad's confirm). */
+  /** Activate the focused control (the pad's confirm). Nothing happens on a range input. */
   activate(): void;
+  /**
+   * Step the focused range input by its own step along `delta`, as an arrow key would; returns
+   * whether a range had focus (and so took the press).
+   */
+  step(delta: -1 | 1): boolean;
 }
 
 /**
@@ -120,6 +125,8 @@ export function handlePausePad(
     focus.activate();
     return true;
   }
+  if (padBinds("navLeft", button) && focus.step(-1)) return true;
+  if (padBinds("navRight", button) && focus.step(1)) return true;
   const previous = padBinds("navUp", button) || padBinds("navLeft", button);
   if (previous || padBinds("navDown", button) || padBinds("navRight", button)) {
     focus.move(previous ? -1 : 1);

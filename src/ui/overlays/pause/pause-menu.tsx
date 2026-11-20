@@ -270,27 +270,51 @@ function padScope(step: PauseStep): Element | null {
     : root.querySelector(".hz-pause-main");
 }
 
-/** Pad focus over the DOM: no wrap, and a press with nothing focused in scope lands on the first control. */
-function padFocus(step: PauseStep): PauseFocus {
-  const controls = (): HTMLElement[] => {
-    const scope = padScope(step);
-    return scope === null ? [] : Array.from(scope.querySelectorAll<HTMLElement>(FOCUSABLE));
-  };
-  return {
-    move(delta) {
-      const list = controls();
-      const at = list.indexOf(document.activeElement as HTMLElement);
-      const next = at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + delta));
-      list[next]?.focus();
-    },
-    activate() {
-      const list = controls();
-      const active = document.activeElement as HTMLElement | null;
-      if (active !== null && list.includes(active)) active.click();
-      else list[0]?.focus();
-    },
-  };
+/** The step the pad handler is acting on; `PAD_FOCUS` reads it, so one object serves every press. */
+let padStep: PauseStep = "menu";
+
+/** The focusable controls of the step on screen and the index of the focused one (-1 when none). */
+function focusIndex(list: NodeListOf<HTMLElement>): number {
+  const active = document.activeElement;
+  for (let i = 0; i < list.length; i += 1) if (list[i] === active) return i;
+  return -1;
 }
+
+/**
+ * Pad focus over the DOM: no wrap, and a press with nothing focused in scope lands on the first
+ * control. A left or right press on a focused range input steps its value instead (`step`).
+ * The only per-press allocation is the DOM's own `querySelectorAll` result.
+ */
+const PAD_FOCUS: PauseFocus = {
+  move(delta) {
+    const scope = padScope(padStep);
+    if (scope === null) return;
+    const list = scope.querySelectorAll<HTMLElement>(FOCUSABLE);
+    const at = focusIndex(list);
+    const next = at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + delta));
+    list[next]?.focus();
+  },
+  activate() {
+    const scope = padScope(padStep);
+    if (scope === null) return;
+    const list = scope.querySelectorAll<HTMLElement>(FOCUSABLE);
+    if (focusIndex(list) >= 0) (document.activeElement as HTMLElement).click();
+    else list[0]?.focus();
+  },
+  step(delta) {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLInputElement) || !active.matches('[type="range"]')) return false;
+    const before = active.value;
+    if (delta > 0) active.stepUp();
+    else active.stepDown();
+    if (active.value !== before) {
+      // The events a key press on a range sends, so the control's own handlers run and persist.
+      active.dispatchEvent(new Event("input", { bubbles: true }));
+      active.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return true;
+  },
+};
 
 /**
  * The menu with its behaviour: focus moves to the first control of each step, `Esc` goes
@@ -333,12 +357,12 @@ export function PauseMenu(props: {
     };
     document.addEventListener("keydown", onKeyDown);
     // R-33.10: the pad's presses while paused, through the same bindings table the keys read.
-    const stopPad = subscribeMenuPress((buttons) => {
-      forEachPress(buttons, (button) => {
-        const { step: current, actions: handlers } = latest.current;
-        handlePausePad(button, current, handlers, padFocus(current));
-      });
-    });
+    const onButton = (button: number): void => {
+      const { step: current, actions: handlers } = latest.current;
+      padStep = current;
+      handlePausePad(button, current, handlers, PAD_FOCUS);
+    };
+    const stopPad = subscribeMenuPress((buttons) => forEachPress(buttons, onButton));
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       stopPad();

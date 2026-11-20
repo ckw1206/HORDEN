@@ -107,7 +107,7 @@ describe("R-33.8 swallow until release", () => {
 
 describe("R-33.6 the bindings table is the one key map", () => {
   it("R-33.6: rebinding dash to ShiftRight in the table makes the service follow", () => {
-    rebound("dash", { keyboard: ["ShiftRight"], pad: [], padDriven: true }, () => {
+    rebound("dash", { keyboard: ["ShiftRight"], pad: [], padDriven: "all" }, () => {
       const rig = makePadRig();
       rig.live();
       rig.key("ShiftLeft");
@@ -120,7 +120,7 @@ describe("R-33.6 the bindings table is the one key map", () => {
   });
 
   it("R-33.6: rebinding a movement key follows too", () => {
-    rebound("moveForward", { keyboard: ["ArrowUp"], pad: [], padDriven: true }, () => {
+    rebound("moveForward", { keyboard: ["ArrowUp"], pad: [], padDriven: "all" }, () => {
       const rig = makePadRig();
       rig.live();
       rig.key("KeyW");
@@ -135,7 +135,7 @@ describe("R-33.6 the bindings table is the one key map", () => {
   it("R-33.6: the live pause alias is whatever non-Esc key the pause row holds", () => {
     rebound(
       "pause",
-      { keyboard: ["Escape", "KeyO"], pad: [PAD_BUTTON.START], padDriven: true },
+      { keyboard: ["Escape", "KeyO"], pad: [PAD_BUTTON.START], padDriven: "all" },
       () => {
         const rig = makePadRig();
         rig.live();
