@@ -3,11 +3,26 @@
  * (R-33.1, R-33.2). L6. While a run is mounted its input service polls the devices every
  * frame; between runs (Start, the hub) nothing does, so this loop polls one frame at a time
  * and publishes the pad's menu presses (R-33.10), which the hub's tab strip reads (R-33.17). It also writes the `ui/store/input-store` slice the prompts read, from
- * the devices' two subscriptions and the saved locale.
+ * the devices' two subscriptions and the saved locale, and, while the Controls readout is
+ * mounted, the readout's pads when a shown value changes (R-33.18).
  */
 
-import { createNavIntents, type InputDevices, type NavOutput } from "@/services/input";
-import { patchInput, publishMenuPress, type SettingsStore } from "@/ui/store";
+import {
+  PAD_RAW_AXES,
+  createNavIntents,
+  type InputDevices,
+  type NavOutput,
+  type PadState,
+} from "@/services/input";
+import {
+  getPadInfo,
+  padInfoWatched,
+  patchInput,
+  publishMenuPress,
+  publishPadInfo,
+  type PadInfo,
+  type SettingsStore,
+} from "@/ui/store";
 
 export interface PadPumpDeps {
   readonly devices: InputDevices;
@@ -18,6 +33,56 @@ export interface PadPumpDeps {
   readonly cancelFrame: (token: number) => void;
   /** `window.isSecureContext`: browsers expose no pad on an insecure page (R-33.2). */
   readonly secureContext?: boolean;
+}
+
+/** An axis as the readout shows it: hundredths, so sensor noise does not republish every frame. */
+function shownAxis(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+/** R-33.18: whether a value the readout shows differs from the last published entries (no allocation). */
+function padInfoStale(pads: readonly PadState[], shown: readonly PadInfo[]): boolean {
+  let n = 0;
+  for (let i = 0; i < pads.length; i += 1) {
+    const p = pads[i]!;
+    if (!p.connected) continue;
+    const s = shown[n];
+    n += 1;
+    if (
+      s === undefined ||
+      s.index !== p.index ||
+      s.id !== p.id ||
+      s.mapping !== p.mapping ||
+      s.axisCount !== p.axisCount ||
+      s.buttonCount !== p.buttonCount ||
+      s.layout !== p.layout ||
+      s.pressedMask !== p.rawButtons
+    )
+      return true;
+    for (let a = 0; a < PAD_RAW_AXES; a += 1) {
+      if (s.axes[a] !== shownAxis(p.rawAxes[a]!)) return true;
+    }
+  }
+  return n !== shown.length;
+}
+
+function padInfoOf(pads: readonly PadState[]): PadInfo[] {
+  const out: PadInfo[] = [];
+  for (let i = 0; i < pads.length; i += 1) {
+    const p = pads[i]!;
+    if (!p.connected) continue;
+    out.push({
+      index: p.index,
+      id: p.id,
+      mapping: p.mapping,
+      axisCount: p.axisCount,
+      buttonCount: p.buttonCount,
+      layout: p.layout,
+      axes: p.rawAxes.map(shownAxis),
+      pressedMask: p.rawButtons,
+    });
+  }
+  return out;
 }
 
 export interface PadPump {
@@ -78,6 +143,10 @@ export function mountPadPump(deps: PadPumpDeps): PadPump {
       if (navOut.pressed !== 0) publishMenuPress(navOut.pressed);
     }
     wasMounted = mounted;
+    // Read after this frame's poll, the run's or the pump's own; entries are built only on a change.
+    if (padInfoWatched() && padInfoStale(devices.getPads(), getPadInfo())) {
+      publishPadInfo(padInfoOf(devices.getPads()));
+    }
     token = deps.requestFrame(tick);
   }
   token = deps.requestFrame(tick);

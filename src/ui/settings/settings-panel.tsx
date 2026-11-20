@@ -548,6 +548,24 @@ export function SettingsPanelView({
   );
 }
 
+/**
+ * R-33.17: in a run's pause the bumpers switch the sections, wrapping; in the hub they switch
+ * the hub's own tabs, the outer strip, as Q and E do, so nothing subscribes. Returns the
+ * unsubscribe, or `undefined` outside a run.
+ */
+export function subscribeSectionStep(
+  inRun: boolean,
+  setSection: (next: (current: SettingsSection) => SettingsSection) => void,
+): (() => void) | undefined {
+  if (!inRun) return undefined;
+  return subscribeTabStep((step) =>
+    setSection((current) => {
+      const n = SETTINGS_SECTIONS.length;
+      return SETTINGS_SECTIONS[(SETTINGS_SECTIONS.indexOf(current) + step + n) % n]!;
+    }),
+  );
+}
+
 /** Props of the connected panel. */
 export interface SettingsPanelProps {
   readonly store: SettingsStore;
@@ -576,17 +594,7 @@ export function SettingsPanel({
     progressState,
     (patch) => setProgressState((current) => ({ ...current, ...patch })),
   );
-  // R-33.17: in a run's pause the bumpers switch the sections; in the hub they switch the hub's
-  // own tabs, the outer strip, as Q and E do.
-  useEffect(() => {
-    if (!inRun) return undefined;
-    return subscribeTabStep((step) =>
-      setSection((current) => {
-        const n = SETTINGS_SECTIONS.length;
-        return SETTINGS_SECTIONS[(SETTINGS_SECTIONS.indexOf(current) + step + n) % n]!;
-      }),
-    );
-  }, [inRun]);
+  useEffect(() => subscribeSectionStep(inRun, setSection), [inRun]);
   return (
     <SettingsPanelView
       settings={settings}

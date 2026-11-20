@@ -21,13 +21,13 @@ export type { DevicesDocument, InputDevices, InputDevicesDeps, PadEvent } from "
 export type { InputMethod } from "./input-method";
 export { keyLabel } from "./key-labels";
 export { createBrowserPadSource } from "./pad/pad-source";
-export type { PadSource } from "./pad/pad-source";
+export type { PadNavigator, PadSource } from "./pad/pad-source";
 export { createNavIntents, forEachPress } from "./pad/nav-intent";
 export type { NavIntents, NavOutput } from "./pad/nav-intent";
 export { classifyPad } from "./pad/pad-profile";
 export type { PadGlyphFamily, PadProfile, PadVendor } from "./pad/pad-profile";
-export { PAD_BUTTON, createPadState } from "./pad/pad-state";
-export type { GamepadLike, PadState } from "./pad/pad-state";
+export { PAD_BUTTON, PAD_RAW_AXES, createPadState } from "./pad/pad-state";
+export type { GamepadLike, PadLayout, PadState } from "./pad/pad-state";
 export {
   INPUT_DEADZONE,
   PAD_ASSIST_MEASURE_SEEDS,

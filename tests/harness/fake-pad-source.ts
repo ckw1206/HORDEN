@@ -34,6 +34,8 @@ export const NINTENDO_ID = "57e-2009-Pro Controller";
 
 export class FakePadSource implements PadSource {
   readonly pads: (FakePad | null)[] = [null, null, null, null];
+  /** The platform the source reads as (R-33.16): Linux unless a test says otherwise. */
+  linux = true;
 
   connect(id: string = XBOX_ID, index = 0, mapping = "standard"): FakePad {
     const pad: FakePad = {
@@ -57,7 +59,7 @@ export class FakePadSource implements PadSource {
         clearPadState(slots[i]!);
         continue;
       }
-      readGamepad({ ...pad, index: i, connected: true }, slots[i]!);
+      readGamepad({ ...pad, index: i, connected: true }, slots[i]!, this.linux);
     }
   }
 }

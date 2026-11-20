@@ -1,9 +1,12 @@
 /**
  * `@Gamepad-Deck` — an Xbox 360-shaped stub pad, once with the standard mapping and once
  * unmapped in the Linux XInput order (R-33.16, the Steam Input virtual pad's shape), switches a
- * hub tab and the pause's inspector tab with a bumper (R-33.17), flips the HUD to pad glyphs on
- * stick motion alone (R-33.1) and moves the player with the left stick (R-33.3). The stub proves
- * OUR use of the API, not a real Deck (`./support/pad-stub`). Run:
+ * hub tab, the pause's inspector tab and the pause's Settings sections with a bumper (R-33.17,
+ * the hub's Settings tab giving them to the hub's top bar), shows in the Controls readout
+ * (R-33.18), flips the HUD to pad glyphs on stick motion alone (R-33.1) and moves the player
+ * with the left stick (R-33.3). The unmapped run reports a Linux platform, since R-33.16 reads
+ * the evdev order only there. The stub proves OUR use of the API, not a real Deck
+ * (`./support/pad-stub`). Run:
  *
  *   CI=1 pnpm exec playwright test tests/browser/gamepad-deck.spec.ts --project=chromium --workers=1 --trace off
  */
@@ -28,6 +31,8 @@ const VARIANTS = [
     axes: [0, 0, 0, 0],
     buttons: 17,
     start: 9,
+    use: "standard",
+    shownAxes: "0.50 0.00 0.00 0.00",
   },
   {
     name: "unmapped",
@@ -36,6 +41,8 @@ const VARIANTS = [
     axes: [0, 0, -1, 0, 0, -1, 0, 0],
     buttons: 11,
     start: 7,
+    use: "XInput layout",
+    shownAxes: "0.50 0.00 -1.00 0.00",
   },
 ] as const;
 /** The bumpers and the bottom face button sit at the same index in both layouts. */
@@ -63,6 +70,12 @@ for (const v of VARIANTS) {
     mkdirSync(ARTIFACTS, { recursive: true });
     const diagnostics = collectErrors(page);
     await page.addInitScript(installPadStub);
+    if (v.mapping === "") {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "platform", { get: () => "Linux x86_64" });
+        Object.defineProperty(navigator, "userAgentData", { get: () => ({ platform: "Linux" }) });
+      });
+    }
     await page.addInitScript(installProbe, {
       seed: 0xd3c4,
       matrixFloats: [PLAYER_INSTANCE_CAPACITY * 16, ENEMY_FLOATS],
@@ -88,6 +101,32 @@ for (const v of VARIANTS) {
     await expect(page.getByTestId("tab-camp")).not.toHaveAttribute("aria-current", "page");
     await page.screenshot({ path: resolve(ARTIFACTS, `hub-next-tab-${v.name}.png`) });
     await tap(page, LB);
+    await expect(page.getByTestId("tab-camp")).toHaveAttribute("aria-current", "page");
+
+    // R-33.18: the Controls readout names the pad and shows its raw values live.
+    await page.getByTestId("tab-settings").click();
+    await expect(page.getByTestId("settings-section-controls")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    const info = "controls-pad-info-0";
+    await expect(page.getByTestId(`${info}-id`)).toHaveText(v.id);
+    await expect(page.getByTestId(`${info}-mapping`)).toHaveText(
+      v.mapping === "" ? "none" : v.mapping,
+    );
+    await expect(page.getByTestId(`${info}-counts`)).toHaveText(
+      `${v.axes.length} axes, ${v.buttons} buttons`,
+    );
+    await expect(page.getByTestId(`${info}-use`)).toHaveText(v.use);
+    await pad(page, "axis(0, 0.5)");
+    await expect(page.getByTestId(`${info}-axes`)).toHaveText(v.shownAxes);
+    await pad(page, "axis(0, 0)");
+    await expect(page.getByTestId(`${info}-pressed`)).toHaveText("none");
+    await page.screenshot({ path: resolve(ARTIFACTS, `controls-pad-info-${v.name}.png`) });
+
+    // R-33.17: on the hub's Settings tab the bumpers move the hub's top bar (Settings is the last
+    // tab, so the next wraps to Camp), not the inner Settings sections.
+    await tap(page, RB);
     await expect(page.getByTestId("tab-camp")).toHaveAttribute("aria-current", "page");
 
     // A run: begun by clicks, so the method goes back to keyboard-mouse.
@@ -122,6 +161,25 @@ for (const v of VARIANTS) {
     await tap(page, RB);
     await expect(page.getByTestId("pause-tab-run")).toHaveAttribute("aria-selected", "true");
     await page.screenshot({ path: resolve(ARTIFACTS, `pause-run-tab-${v.name}.png`) });
+
+    // R-33.17 in the pause's Settings step: the bumpers step the Settings sections, wrapping.
+    await page.getByTestId("pause-settings").click();
+    await expect(page.getByTestId("settings-section-controls")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await tap(page, RB);
+    await expect(page.getByTestId("settings-section-display")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await tap(page, LB);
+    await tap(page, LB);
+    await expect(page.getByTestId("settings-section-audio")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await page.screenshot({ path: resolve(ARTIFACTS, `pause-settings-section-${v.name}.png`) });
 
     assertNoErrors(diagnostics);
   });

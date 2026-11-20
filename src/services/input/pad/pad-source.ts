@@ -16,10 +16,23 @@ export interface PadSource {
   poll(slots: PadState[]): void;
 }
 
-/** The browser source over `navigator.getGamepads()`. */
-export function createBrowserPadSource(nav: {
+/** The slice of `navigator` the source reads. */
+export interface PadNavigator {
   getGamepads(): ArrayLike<GamepadLike | null>;
-}): PadSource {
+  readonly platform?: string;
+  readonly userAgent?: string;
+  readonly userAgentData?: { readonly platform?: string } | undefined;
+}
+
+/** Desktop Linux (Android reports a Linux `platform` but has its own pad backend), R-33.16. */
+export function isLinuxNavigator(nav: PadNavigator): boolean {
+  const platform = nav.userAgentData?.platform ?? nav.platform ?? "";
+  return /linux/i.test(platform) && !/android/i.test(nav.userAgent ?? "");
+}
+
+/** The browser source over `navigator.getGamepads()`. The platform is read once, here. */
+export function createBrowserPadSource(nav: PadNavigator): PadSource {
+  const linux = isLinuxNavigator(nav);
   return {
     poll(slots) {
       for (let i = 0; i < slots.length; i += 1) clearPadState(slots[i]!);
@@ -35,7 +48,7 @@ export function createBrowserPadSource(nav: {
         if (gamepad === null || gamepad === undefined) continue;
         if (gamepad.index < 0 || gamepad.index >= PAD_SLOTS || gamepad.index >= slots.length)
           continue;
-        readGamepad(gamepad, slots[gamepad.index]!);
+        readGamepad(gamepad, slots[gamepad.index]!, linux);
       }
     },
   };

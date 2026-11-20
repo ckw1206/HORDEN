@@ -47,6 +47,8 @@ export interface InputDevices {
   subscribePads(listener: (event: PadEvent) => void): () => void;
   /** The active standard pad's state, or `null`. Reused; valid until the next poll. */
   getActivePad(): PadState | null;
+  /** Every slot, index order, connected or not (R-33.18's readout). Reused; valid until the next poll. */
+  getPads(): readonly PadState[];
   /** The active pad's profile (name, vendor, glyph family), or `null`. */
   getActiveProfile(): PadProfile | null;
   /** Counts every event that makes held pad state stale: a pad change, a hidden tab, a blur. */
@@ -220,6 +222,7 @@ export function createInputDevices(deps: InputDevicesDeps): InputDevices {
       };
     },
     getActivePad: () => (activeIndex >= 0 && usable(activeIndex) ? slots[activeIndex]! : null),
+    getPads: () => slots,
     getActiveProfile: () => (activeIndex >= 0 ? classifyPad(slots[activeIndex]!.id) : null),
     get epoch() {
       return epoch;

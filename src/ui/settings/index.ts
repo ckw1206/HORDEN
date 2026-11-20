@@ -1,5 +1,5 @@
 // `src/ui/settings` module barrel. Re-exports only, by name, never `export *` (`10` §4.1).
-export { SettingsPanel, SettingsPanelView } from "./settings-panel";
+export { SettingsPanel, SettingsPanelView, subscribeSectionStep } from "./settings-panel";
 export type { SettingsPanelProps, SettingsPanelViewProps } from "./settings-panel";
 export { SETTINGS_CSS } from "./settings-css";
 export { NOT_IN_PHASE, SETTINGS_CATALOG, settingsStrings } from "./settings-strings";

@@ -2,13 +2,14 @@
  * `ui/settings/controls-list` — the read-only Controls panel (`08` §11.1, §10.4). Two columns,
  * keyboard and mouse beside controller, both always shown whatever method is active: a player
  * can read the controller's layout before touching a pad. It states the browser-owned `Esc`
- * fact and has no control.
+ * fact and has no control. Below the status line, a read-only readout of each visible pad
+ * (R-33.18) lets a player report what the browser exposes.
  */
 
 import { memo } from "react";
 import type { ActionId } from "@/services/input";
 import { DEFAULT_LOCALE, fill, InputPrompt, type Locale } from "../root/kit";
-import { useInput } from "../store";
+import { useInput, usePadInfo, type PadInfo } from "../store";
 import { controlBindings, controlsStrings } from "./controls-data";
 
 /**
@@ -32,6 +33,78 @@ const PadLine = memo(function PadLine({ locale }: { readonly locale: Locale }) {
     <p className="hz-help" data-testid="controls-pad-hint">
       {line}
     </p>
+  );
+});
+
+/** The pressed raw buttons as a list of indices, or the "none" word. */
+function pressedText(mask: number, none: string): string {
+  const out: number[] = [];
+  for (let i = 0; i < 32; i += 1) if ((mask >>> i) & 1) out.push(i);
+  return out.length === 0 ? none : out.join(" ");
+}
+
+/** R-33.18: the read-only controller readout, one block per visible pad. */
+const PadInfoBlock = memo(function PadInfoBlock({ locale }: { readonly locale: Locale }) {
+  const strings = controlsStrings(locale);
+  const pads = usePadInfo();
+  const use: Record<PadInfo["layout"], string> = {
+    standard: strings.padInfoStandard,
+    xinput: strings.padInfoXInput,
+    none: strings.padInfoUnsupported,
+  };
+  return (
+    <div className="hz-pad-info" data-testid="controls-pad-info">
+      <h4 className="hz-setting-heading">{strings.padInfoHeading}</h4>
+      {pads.length === 0 ? (
+        <p className="hz-help" data-testid="controls-pad-info-none">
+          {strings.padInfoNone}
+        </p>
+      ) : (
+        pads.map((pad) => (
+          <dl
+            key={pad.index}
+            className="hz-controls-list"
+            data-testid={`controls-pad-info-${pad.index}`}
+          >
+            <div className="hz-control-row">
+              <dt>{strings.padInfoId}</dt>
+              <dd data-testid={`controls-pad-info-${pad.index}-id`}>{pad.id}</dd>
+            </div>
+            <div className="hz-control-row">
+              <dt>{strings.padInfoMapping}</dt>
+              <dd data-testid={`controls-pad-info-${pad.index}-mapping`}>
+                {pad.mapping === "" ? strings.padInfoNothing : pad.mapping}
+              </dd>
+            </div>
+            <div className="hz-control-row">
+              <dt>{strings.padInfoCounts}</dt>
+              <dd data-testid={`controls-pad-info-${pad.index}-counts`}>
+                {fill(strings.padInfoCountsValue, {
+                  axes: String(pad.axisCount),
+                  buttons: String(pad.buttonCount),
+                })}
+              </dd>
+            </div>
+            <div className="hz-control-row">
+              <dt>{strings.padInfoUse}</dt>
+              <dd data-testid={`controls-pad-info-${pad.index}-use`}>{use[pad.layout]}</dd>
+            </div>
+            <div className="hz-control-row">
+              <dt>{strings.padInfoAxes}</dt>
+              <dd data-testid={`controls-pad-info-${pad.index}-axes`}>
+                {pad.axes.map((v) => v.toFixed(2)).join(" ")}
+              </dd>
+            </div>
+            <div className="hz-control-row">
+              <dt>{strings.padInfoPressed}</dt>
+              <dd data-testid={`controls-pad-info-${pad.index}-pressed`}>
+                {pressedText(pad.pressedMask, strings.padInfoNothing)}
+              </dd>
+            </div>
+          </dl>
+        ))
+      )}
+    </div>
   );
 });
 
@@ -69,6 +142,7 @@ export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Lo
       </h3>
       <p className="hz-help">{strings.note}</p>
       <PadLine locale={locale} />
+      <PadInfoBlock locale={locale} />
       <dl className="hz-controls-list">
         <div className="hz-control-row hz-control-head" aria-hidden="true">
           <dt />

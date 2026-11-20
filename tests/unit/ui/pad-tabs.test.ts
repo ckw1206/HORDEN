@@ -7,6 +7,7 @@ import type { SettingsModel } from "@/core/contracts";
 import { mountPadPump } from "@/app/shell/pad-pump";
 import { createInputDevices, PAD_BUTTON, padTabStep } from "@/services/input";
 import { createPauseActions, handlePausePad, type PauseFocus } from "@/ui/overlays";
+import { subscribeSectionStep, type SettingsSection } from "@/ui/settings";
 import {
   createSettingsStore,
   inputStore,
@@ -53,6 +54,29 @@ describe("R-33.17 bumpers switch tabs", () => {
     expect(handlePausePad(RB, "settings", actions, focus)).toBe(false);
     expect(handlePausePad(RB, "confirm", actions, focus)).toBe(false);
     expect(tabs).toEqual([1, -1]);
+  });
+
+  it("R-33.17: the pause's Settings sections step with the bumpers, wrapping; the hub's Settings tab does not subscribe", () => {
+    let section: SettingsSection = "controls";
+    const set = (next: (current: SettingsSection) => SettingsSection): void => {
+      section = next(section);
+    };
+    const stop = subscribeSectionStep(true, set);
+    expect(stop).toBeTypeOf("function");
+    publishMenuPress(1 << RB);
+    expect(section).toBe("display");
+    publishMenuPress(1 << LB);
+    publishMenuPress(1 << LB);
+    expect(section, "wraps from the first to the last").toBe("audio");
+    stop!();
+    publishMenuPress(1 << RB);
+    expect(section, "unsubscribed").toBe("audio");
+
+    // On the hub the outer strip (the hub's top bar) takes the bumpers: the panel adds no listener.
+    const hubSet = vi.fn();
+    expect(subscribeSectionStep(false, hubSet)).toBeUndefined();
+    publishMenuPress(1 << RB);
+    expect(hubSet).not.toHaveBeenCalled();
   });
 
   describe("the pad pump between runs", () => {

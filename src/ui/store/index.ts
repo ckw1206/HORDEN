@@ -66,3 +66,11 @@ export type { SettingsState, SettingsStore } from "./settings-store";
 export { activeFamily, inputStore, patchInput, resetInputStore, useInput } from "./input-store";
 export { publishMenuPress, subscribeMenuPress, subscribeTabStep } from "./menu-press";
 export type { GlyphStyle, InputStoreState } from "./input-store";
+export {
+  getPadInfo,
+  padInfoWatched,
+  publishPadInfo,
+  subscribePadInfo,
+  usePadInfo,
+} from "./pad-info";
+export type { PadInfo } from "./pad-info";
