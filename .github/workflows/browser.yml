@@ -5,6 +5,12 @@ name: Browser
 # it stays in. Order matters: a later pattern overrides an earlier one.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner for this run: `variable` reads CI_RUNNER_LABELS (GitHub-hosted when it is unset)"
+        type: choice
+        default: variable
+        options: [variable, ubuntu-latest]
   push:
     branches: [dev]
     paths:
@@ -32,11 +38,13 @@ permissions:
 jobs:
   # Skips every job below on a push whose exact SHA already has a successful run of this workflow (for example a branch verified by a manual dispatch, then fast-forwarded into dev). Any failure here runs everything.
   verified:
-    runs-on: [self-hosted, Linux, X64, docker, horden]
+    runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     timeout-minutes: 2
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:
+      - if: vars.CI_RUNNER_LABELS != '' && inputs.runner != 'ubuntu-latest'
+        run: echo "This run used the runner labels in the repository variable CI_RUNNER_LABELS. Deleting that variable switches CI back to GitHub-hosted runners." >> "$GITHUB_STEP_SUMMARY"
       - id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -60,21 +68,22 @@ jobs:
             echo "Skipped: this SHA already passed this workflow in $prior (that run is the verdict)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # GitHub-hosted runners are unavailable for this account (billing), so every job runs on the self-hosted runner; while it is offline, jobs queue (D-558).
-  # Queues with `ci.yml` on the one runner, but does not wait for it: each Playwright server builds the bundle
+  # Runner labels come from the repository variable CI_RUNNER_LABELS (a JSON list); unset, every job runs on `ubuntu-latest`. While the variable names labels no online runner has, jobs queue (D-564).
+  # Does not wait for `ci.yml`: each Playwright server builds the bundle
   # itself, so a broken build fails here on its own, and every job is its own verdict.
   browser:
     needs: verified
     if: needs.verified.outputs.skip != 'true'
-    runs-on: [self-hosted, Linux, X64, docker, horden]
+    runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     container:
       image: node:26.13.0-slim
-      options: --ipc=host
+      # Host-specific extras (a device, a group) come from the repository variable CI_CONTAINER_OPTIONS, never from this file.
+      options: --ipc=host ${{ inputs.runner != 'ubuntu-latest' && vars.CI_CONTAINER_OPTIONS || '' }}
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      # The runners share one 4-core host with software WebGL, so shards run one at a time to keep each test's timing close to a quiet machine.
-      max-parallel: 1
+      # Runners that share one host set the repository variable CI_BROWSER_MAX_PARALLEL to 1, so shards run one at a time and each test's timing stays close to a quiet machine. Unset, the limit is the matrix size, which is no limit.
+      max-parallel: ${{ fromJSON(inputs.runner != 'ubuntu-latest' && vars.CI_BROWSER_MAX_PARALLEL || '256') }}
       matrix:
         # Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and
         # perf specs must not share a CPU. Playwright's own `--shard` cuts the file list into

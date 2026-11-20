@@ -70,6 +70,19 @@ feel-harness test), each with one worker. `browser.yml` skips a change confined 
 files, except `docs/design/13-performance.md`, which the P3 render-counter spec reads. Every job
 and shard is its own verdict. Node version: `.nvmrc`.
 
+### Switching CI back to GitHub-hosted runners
+
+Both workflows read their runner from repository variables (`docs/design/DECISIONS.md` D-564):
+`CI_RUNNER_LABELS` (a JSON list of runner labels), `CI_BROWSER_MAX_PARALLEL` (how many browser
+shards run at once) and `CI_CONTAINER_OPTIONS` (extra `docker create` options for the browser
+job). Unset, the jobs run on `ubuntu-latest` with no shard limit and no extra options. While
+`CI_RUNNER_LABELS` is set and no online runner has those labels, jobs queue; they do not fail.
+
+| Step | Command |
+|---|---|
+| Dry run on GitHub-hosted runners, variables untouched | `gh workflow run ci.yml --ref dev -f runner=ubuntu-latest` and `gh workflow run browser.yml --ref dev -f runner=ubuntu-latest` |
+| Switch every run back | `gh variable delete CI_RUNNER_LABELS -R ckw1206/HORDEN` and `gh variable delete CI_BROWSER_MAX_PARALLEL -R ckw1206/HORDEN` (and `CI_CONTAINER_OPTIONS`, if it was set) |
+
 Before reporting, a session runs typecheck, lint, headless tests and the determinism gate
 (`AGENTS.md` §6). Do not add a row for a command that was never run. Dev-only surfaces in the
 dev server: `?debug=1` (sim overlay), `?feel=1&lab=damage` (feel-check lab), `?save=1` (save lab), and the admin overlay on a plain `/` page (below).
