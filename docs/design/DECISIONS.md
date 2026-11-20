@@ -2017,3 +2017,22 @@
   2. **Emulated amd64**, as in D-529.
 - **Reversal:** unset `env.region` in `movement-system.ts`; the player takes the stock full scan directly.
 
+
+## D-555 — Gamepad support: scope, phases and rulings
+
+- **Source:** the owner asked for comprehensive controller support (automatic detection, HUD prompts that follow the input method, menu navigation, settings) and delegated the design decisions to the coordinator on 2026-11-20. The design and its research sources are `docs/design/research/gamepad-design.md` (browser facts from the W3C Gamepad specification, MDN, caniuse and MDN browser-compat-data, the Mozilla Hacks secure-context post, the WebKit gamepad-id bug and Valve's Steam Input page; each marked verified or unverified in its §8). The coordinator's call, **owner to confirm**.
+- **Decision:**
+  1. **Scope.** Gamepad support is built in four phases (P1 pad play, auto-detect and HUD prompts; P2 menu navigation; P3 settings and remapping, plus aim assist only if measured; P4 haptics and hardware tuning). It lifts "gamepad" from the charter §5 "not requested" list when P1 lands, and `08` §10.4 is rewritten then. Every key and button name on screen comes from one `InputPrompt` component; every binding is one table.
+  2. **Skills.** Keys show only for actions that exist: the ultimate, dash, jump, pause and the level-up picks. Slots 1 to 4 fire automatically (R-5.3) and show no key. Manual casting is out of this design and would need its own.
+  3. **Glyphs.** Self-made SVG glyphs from `tools/glyphs/build-glyphs.mjs`, in three families: `letters`, `swapped` (Nintendo layout) and `plain` (a diamond of four dots). **There is no shapes family**: the four face-button symbols are associated with a platform holder and no source cleared their use. `Auto` picks `plain` for Sony-vendor pads, `swapped` for Nintendo-vendor pads and `letters` for Microsoft-vendor and unknown standard pads; the override can pick any. Kenney's Input Prompts pack is not used.
+  4. **Aim assist.** None now. P1's gate includes a measurement of the share of `directional` casts that find no target, pad against mouse on the same seeds. If the pad is more than 5 percentage points worse (`PAD_ASSIST_TRIGGER_GAP_PP`), P3 builds the rule-bound assist, strength defaulting to Off.
+  5. **Remapping.** Pad and keyboard rebinding share one flow and one table, in P3, with conflict swap and a rule that confirm, back and pause can never be left unbound; it reverses `08` §12.4's "out of MVP" when P3 lands.
+  6. **Vibration.** On at Normal by default; `dual-rumble` only (Chrome and Safari macOS); the control is shown disabled where the browser lacks it. Firefox and iOS get no rumble.
+  7. **No one-handed auto-turn camera** now.
+  8. **Interface change.** `InputService.sampleFrame` takes the clamped frame delta (`sampleFrame(frameDeltaS)`), used only for stick look; it enters `aimYaw` and `aimPitch`, which the `InputFrame` records, so replays stay valid.
+  9. **Persistence.** Additive `SettingsDoc` fields with defaults and no `saveVersion` bump (`12` §5.2 A5, D-475), amended into `12` with P3.
+  10. **Rulebook.** Section 33 (R-33.1 to R-33.15) is added to `01-core-rules.md` with P1 and is **provisional**: every `PAD_*` value is a proposal tuned by feel, to be tuned in the feel harness before it is ratified.
+- **Condition:** the owner runs the hardware matrix of the design's §8.5 on real pads (an Xbox-layout pad, a DualSense or DualShock 4, a Switch Pro pad, a third-party pad, a Steam Deck or Steam Input session; Chrome, Firefox and Safari on macOS) before P1 is called done. Until then P1's status word is complete-sim / unverified-render.
+- **Not done (and why):** no code and no rulebook row yet (they land with P1); platform button-symbol legality is not settled by any source read, so none ships; real-pad behaviour, Chrome's and Safari's `Gamepad.id` strings, the secure-context requirement outside Firefox, and which pads honour rumble are unverified (design §8.2).
+- **Evidence:** `docs/design/research/gamepad-design.md` (this decision's design record).
+- **Date:** 2026-11-20. Owner to confirm.

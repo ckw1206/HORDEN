@@ -1,8 +1,8 @@
 # Gamepad support: design proposal for owner approval
 
-**Status:** proposal. Nothing here is built, and no rulebook row, `DECISIONS.md` entry or code is changed by this document. Every number below is a *proposed* rulebook row (`AGENTS.md` §1, charter §6.1): it becomes binding only when the owner approves it and the rulebook gets it in a separate change.
+**Status:** decided, not built (D-555, `DECISIONS.md`: the owner delegated the design decisions to the coordinator on 2026-11-20; the rulings are recorded in §12). Nothing here is built, and no rulebook row or code is changed by this document. Every number below is a *proposed* rulebook row (`AGENTS.md` §1, charter §6.1): section 33 is **provisional** and lands in the rulebook with P1, and its numbers stay provisional until tuned in the feel harness.
 **Role:** Researcher plus Planner (`AGENTS.md` §2.1). **Owner requirement, in their words:** "comprehensively support controller, auto detect, and HUD changes for diff input method, for example, show 1/2/3/4/R for skills, show buttons for controller".
-**Scope override needed:** the init brief (§3.3) says "Optional controller support after the desktop controls are stable", `08` §10.4 declares gamepad out of MVP, and charter §5 lists "gamepad" under "Not requested, so not built". The owner's request lifts all three for this feature only; approval of this document is the amendment (§12).
+**Scope override needed:** the init brief (§3.3) says "Optional controller support after the desktop controls are stable", `08` §10.4 declares gamepad out of MVP, and charter §5 lists "gamepad" under "Not requested, so not built". The owner's request lifts all three for this feature only; D-555 records the scope, and charter §5 is amended when P1 lands (§11.1).
 
 ## 0. What the repository says today, and four findings that shape the design
 
@@ -18,7 +18,7 @@
 
 **Four findings the owner should know before reading the rest:**
 
-1. **Skills 1 to 4 have no key to show.** The owner's example ("show 1/2/3/4/R for skills") assumes manual casting. In this game slots 1 to 4 are automatic, and only `R` (the ultimate) is pressed. `1/2/3` exist, but as **level-up card shortcuts** (`08` §7.4). The design supports all of it: the prompt system (§4) is data-driven, so a key label on a slot is one table row. What it cannot do without a rulebook and sim change is invent a key for an automatic skill. **Question Q1 (§12).** Default in this document: slots show no key (AGENTS.md §5, no fake controls); the HUD shows `R` / the ultimate button, dash, jump and pause prompts, and the level-up `1/2/3` row switches to pad prompts.
+1. **Skills 1 to 4 have no key to show.** The owner's example ("show 1/2/3/4/R for skills") assumed manual casting. In this game slots 1 to 4 are automatic, and only `R` (the ultimate) is pressed. `1/2/3` exist, but as **level-up card shortcuts** (`08` §7.4). The design supports all of it: the prompt system (§4) is data-driven, so a key label on a slot is one table row. What it cannot do without a rulebook and sim change is invent a key for an automatic skill. **Ruling Q1 (§12): option (a).** Slots show no key (AGENTS.md §5, no fake controls); the HUD shows `R` / the ultimate button, dash, jump and pause prompts, and the level-up `1/2/3` row switches to pad prompts.
 2. **"Twin-stick aim" does not fit this camera.** Aim is `aimYaw`, which *is* the camera yaw (R-14.7, R-4.7); movement is camera-relative. The right stick therefore does what the mouse does: it turns the camera and the aim together. An aim that is independent of the camera would break R-14.7. So there is no "stick at rest" problem: the yaw simply stays where it was (§2.4).
 3. **A stick needs a frame delta; the mouse does not.** Mouse deltas are already angles per event. A stick is a rate, so `yaw += rate × dt`. `sampleFrame()` has no `dt` today. This design adds one argument (`sampleFrame(frameDeltaS)`), clamped to the R-14.2 sub-step ceiling. The result is written into `aimYaw`, which is recorded in the `InputFrame`, so replays stay valid; the sim still never sees a clock (§2.5).
 4. **Pointer lock is not needed for a pad.** The current pause trigger is the pointer-lock exit (`08` §10.3). A pad-only player never locks the pointer, so the pad's Start button must raise the pause itself, reusing the existing live-`P` path where a lock is held (§1.5).
@@ -228,14 +228,18 @@ What exists instead, with no new mechanism: the response curves (a "precise" cur
 
 ### 3.2 The measurement that decides (part of P1's gate, not a feature)
 
-A headless bot (the `tests/browser/p15-bot.ts` style) plays the same seeds with scripted mouse-like and pad-like look noise and reports the share of `directional` casts that found no target. **If the pad share is not within a tolerance the owner sets, P3 builds assist; if it is, assist stays off the roadmap.** No tolerance is invented here: it is an owner question (Q4, §12).
+A headless bot (the `tests/browser/p15-bot.ts` style) plays the same seeds with scripted mouse-like and pad-like look noise and reports, for each device, the share of `directional` casts that found no target. **If the pad's share is more than `PAD_ASSIST_TRIGGER_GAP_PP` percentage points worse than the mouse's on the same seeds, P3 builds the §3.3 assist; if not, assist stays off the roadmap.** The tolerance is the owner-delegated ruling Q4.
 
-### 3.3 If measurement says build it: the rule-bound shape (no values proposed)
+| Constant | Value | Unit | Rule ID |
+|---|---|---|---|
+| `PAD_ASSIST_TRIGGER_GAP_PP` | 5 | percentage points | R-33.15 |
+
+### 3.3 If the measurement says build it: the rule-bound shape (no other values proposed)
 
 - Where: `services/input/pad/aim-assist.ts`, a pure function `assistYawDelta(candidates, yaw, stickDeflection, strength, dt)`. `app/run` feeds `candidates` (a preallocated array of at most `PAD_ASSIST_CANDIDATES_MAX` bearings of the nearest live enemies, built from the render snapshot, never from the camera object: R-4.7).
 - It only adds to the yaw accumulator, so the sim still sees only an `InputFrame` and replays stay valid. It is active only while the method is `gamepad`, the stick look deflection is under a release threshold (the player is not steering), and a candidate sits inside a cone; the pull per second is capped, and it is off while the player is dashing.
 - Constants to be set by the owner from the measurement, each as a rulebook row before code: `PAD_ASSIST_CONE_DEG`, `PAD_ASSIST_PULL_RAD_S`, `PAD_ASSIST_RELEASE_STICK`, `PAD_ASSIST_CANDIDATES_MAX`, and the strength choices (Off default). Bearings use `atan2`; that is allowed in L3 because the result is recorded in the frame, and the sim's `sin`/`cos` use is unchanged (`sinCosOf`, R-16.6).
-- The Settings control is a three-choice segmented row, **Off** by default (§6).
+- The Settings control is a three-choice segmented row, **Off** by default (§6), and a `padAimAssist` field joins `SettingsDoc` in the same change.
 
 ### 3.4 Lock-on (R-4.4) and the pad
 
@@ -249,8 +253,8 @@ Lock-on is specified and deferred (`01` Deferred item 16). It is the natural pad
 |---|---|---|
 | D14 | **One seam** shows every key and button: `InputPrompt` in `ui/root/kit`. It takes an action id and renders a keycap (keyboard-mouse method) or a glyph (gamepad method). No screen writes a key name itself again. | Today 16 `<kbd className="hz-key">` sites and several catalog strings hard-code key names (inventory in §4.2). One component means one place to switch live and one architecture test to hold the line. |
 | D15 | **Bindings are data**, one table owned by `services/input/action-bindings.ts`: `ActionId` to `{ keyboard: code[], pad: buttonIndex[] }`. The UI never owns a key. The player's remaps (P3) edit this table, so a remapped binding shows its remapped glyph with no extra code (§4.5). | Behaviour is data plus a registry (`AGENTS.md` §3); the same table feeds the Controls list, the prompts and the producer. |
-| D16 | The family is chosen from the active pad's `Gamepad.id` (§4.4) with a manual override in Settings: `Auto` (default), `Letters`, `Shapes`, `Swapped letters`, `Plain`. | The owner asked for Xbox-style letters, PlayStation-style shapes, Switch-style and a generic layout. Player-visible names avoid platform brand words (§4.3). |
-| D17 | **Glyph art is original and self-made** (a committed script that writes one SVG sprite), with Kenney's CC0 pack as the audited alternative (§4.3). | Original IP only (`AGENTS.md` §5, charter §5); the trademark and content questions in §4.3 are open. |
+| D16 | The family is chosen from the active pad's `Gamepad.id` (§4.4) with a manual override in Settings: `Auto` (default), `Letters`, `Swapped letters`, `Plain`. | The owner asked for Xbox-style, PlayStation-style, Switch-style and generic layouts. Three families ship: letters, swapped letters and a positional plain family. **There is no shapes family** (ruling Q3, §4.3). Player-visible names avoid platform brand words. |
+| D17 | **Glyph art is original and self-made** (a committed script that writes one SVG sprite), through `tools/glyphs/build-glyphs.mjs`; Kenney's CC0 pack is not used (§4.3). | Original IP only (`AGENTS.md` §5, charter §5); no source cleared platform button symbols (§4.3). |
 | D18 | A pad glyph is a **position**, not a brand picture: the binding says "bottom face button", and the family says how that position is drawn (`✕`, `A`, `B`, a dot). | The standard mapping is positional (W3C Remapping section), and the Nintendo layout swaps A/B and X/Y against Xbox. One binding, four drawings. |
 | D19 | The switch is live and cheap: a React context carries `{method, family, bindings}`; it changes only on a method switch, a family change or a remap, never per frame. | "No per-frame React state" (charter §6.4). |
 
@@ -259,7 +263,7 @@ Lock-on is specified and deferred (`01` Deferred item 16). It is the natural pad
 | Place | Today (file) | Keyboard | Pad (default) | Action id |
 |---|---|---|---|---|
 | Ultimate slot corner | `ui/hud/ability-bar.tsx` (`useUltimateKey`, `ultimateKeyLabel()` in `run-ui-root.tsx`) | `R` | right trigger glyph | `ultimate` |
-| Ability slots 1 to 4 | no key (automatic, R-5.3) | none | none | none (Q1, §12) |
+| Ability slots 1 to 4 | no key (automatic, R-5.3) | none | none | none (ruling Q1, §12) |
 | Dash and jump prompts | none on screen today | none | none (a prompt appears only where the HUD already names the action) | `dash`, `jump` |
 | Level-up cards `1 2 3`, reroll `R`, banish `B`, skip `Esc` | `ui/overlays/level-up/level-up-overlay.tsx:106,164,178,189` | digits, letters | the card shows a confirm glyph on the focused card, plus the reroll, banish and skip glyphs | `cardPick`, `reroll`, `banish`, `skip` |
 | Pause menu Resume `Esc` | `ui/overlays/pause/pause-menu.tsx:156` | `Esc` | start glyph | `pause` |
@@ -286,26 +290,28 @@ No tutorial screen exists in the repository, so there is no tutorial to convert.
 | "Free Controller & Keyboard Prompts" (Xelu, 2021 update): https://thoseawesomeguys.com/prompts/ | the page states CC0 / public domain, "free to use in any personal or commercial project" | one zip with a Readme | licence line | contents, formats, logos. The OpenGameArt copy (https://opengameart.org/content/free-keyboard-and-controllers-prompts-pack) could not be fetched (HTTP 403); a search snippet says it omits the PlayStation face buttons "out of an abundance of caution" over Sony's trademark on those symbols, which is a secondary report, not a Sony statement |
 | game-icons.net | believed CC BY 3.0, **not** CC0 | not read | none | everything: do not use without a read |
 
-**CC0 waives the author's copyright only, not third-party trademarks** (a general fact about CC0; the legal reading for this game is the owner's). The agents found no official Sony, Microsoft or Nintendo page that covers button symbols: that question is **unverified** and is Q3 in §12.
+**CC0 waives the author's copyright only, not third-party trademarks** (a general fact about CC0; the legal reading for this game is the owner's). The agents found no official Sony, Microsoft or Nintendo page that covers button symbols: that question is **unverified**, and it is why the design ships no shapes family (ruling Q3, §12).
 
-**Recommendation (A): self-made glyphs.** A script `tools/glyphs/build-glyphs.mjs` (committed, run like the model scripts under `tools/models/`) writes one `public/assets/input/glyphs.svg` of `<symbol>` elements, drawn in the game's ink and cream tokens with `currentColor`, so the high-contrast HUD (`08` §11.1) and the UI scale apply for free. About 40 shapes cover everything: four face positions per family (16), bumpers and triggers with text labels (`LB RB LT RT`, and `L1 R1 L2 R2` for the Shapes family), the d-pad and its four directions (5), the two sticks, their presses and eight directions (6 or so), start, back, and `Plain` dots. Every glyph is original. The Shapes family draws four plain geometric shapes (cross, circle, square, triangle); whether that is acceptable as a *look* is Q3.
+**Decision (ruling Q3): self-made glyphs, no `shapes` family.** A script `tools/glyphs/build-glyphs.mjs` (committed, run like the model scripts under `tools/models/`) writes one `public/assets/input/glyphs.svg` of `<symbol>` elements, drawn in the game's ink and cream tokens with `currentColor`, so the high-contrast HUD (`08` §11.1) and the UI scale apply for free. About 30 shapes cover everything: four face positions in each of the three families (12), bumpers and triggers with text labels (`LB RB LT RT`), the d-pad and its four directions (5), the two sticks, their presses and eight directions (6 or so), start and back. Every glyph is original.
 
-**Alternative (B): Kenney Input Prompts** after an audit by the implementer: unzip into a new empty directory, read `License.txt`, list the files, delete any tile that is a console logo or console artwork, record the URL and licence in `DECISIONS.md` and put a licence file beside the assets (the process already used for Kenney's Particle Pack, Nature Kit and the audio packs, `docs/STATUS.md` "Third-party assets"). B is less art work but carries an unverified file list, a possible style mismatch with the ink/cream UI, and the same shapes question.
+**Why no shapes family:** the cross, circle, square and triangle face-button symbols are associated with a platform holder, no source read for this document cleared their use, and a search snippet about one CC0 pack reports that it omits them for that reason (a secondary report, §4.3 table). The `plain` family covers Sony-vendor pads instead.
+
+**Not chosen: Kenney Input Prompts.** Its page states CC0, but its file list, formats and any platform logos were not opened (unverified), it would need an audit before use, and it carries the same shapes question. The audit steps (unzip into a new empty directory, read `License.txt`, list the files, drop any logo or console artwork, record the URL and licence in `DECISIONS.md`, put a licence file beside the assets, as for Kenney's other packs in `docs/STATUS.md`) remain the route if the owner ever wants a drawn set.
 
 ### 4.4 Families, detection by `Gamepad.id`, and the override
 
-- **Four families:** `letters` (A B X Y at bottom, right, left, top), `shapes` (cross, circle, square, triangle at the same positions), `swapped` (the same letters with A/B and X/Y swapped by position, B A Y X), and `plain` (four dots with the pressed one filled, no letters).
+- **Three families:** `letters` (A B X Y at bottom, right, left, top), `swapped` (the same letters with A/B and X/Y swapped by position, B A Y X), and `plain` (a diamond of four dots with the active position filled, no letters). `plain` is the default for Sony-vendor pads and the fallback if a glyph is missing.
 - **The id is not standardised.** The W3C spec leaves the format unspecified and recommends vendor and product ids; Firefox gives `vendorhex-producthex-name` (MDN, `Gamepad/id`, example `054c-09cc-Wireless Controller`; MDN's own other example `810-3-USB Gamepad` shows the hex is not always zero-padded). Chrome's format is **unverified** from a primary source (search summaries claim `Name (Vendor: 054c Product: 09cc)` and `Name (STANDARD GAMEPAD Vendor: …)`, and no vendor on Windows XInput or macOS pads). Safari's format is unverified. WebKit bug 273981 (status NEW) proposes explicit `vendorId` and `productId`; treat it as not shipped. So `classifyPad` must be tolerant: two regular expressions (`Vendor: ([0-9a-f]{1,4}) Product: ([0-9a-f]{1,4})` and `^([0-9a-f]{1,4})-([0-9a-f]{1,4})-`), a numeric compare of the parsed hex, then a **name match** as a fallback (`xbox|xinput`, `dualsense|dualshock|wireless controller|playstation`, `pro controller|joy-con|switch`), then `unknown`.
-- **Auto mapping:** Sony vendor to `shapes`; Nintendo vendor to `swapped`; Microsoft vendor, or a name match for Xbox or XInput, to `letters`; **unknown standard pads to `letters`** (most third-party pads copy that layout). A Steam Input virtual pad is documented to appear as an emulated Xbox controller (Valve, `steam_input_gamepad_emulation_bestpractices`), so it classifies as `letters`; its browser-visible id string is **unverified**.
-- **Manual override:** Settings, `glyphStyle`: `Auto`, `Letters`, `Shapes`, `Swapped letters`, `Plain`. The override wins over detection and survives a pad change. A mislabelled pad is therefore a one-click fix.
-- **Player-visible names avoid platform brand words.** The Settings copy says "Letters (A B X Y)", "Shapes (cross, circle, square, triangle)" and "Swapped letters (B A Y X)"; no console name is used. The pad's own name from the id is shown once, as plain text, in the Controller group of Settings (a product name the browser reports, not our artwork).
+- **Auto mapping:** Sony vendor to `plain`; Nintendo vendor to `swapped`; Microsoft vendor, or a name match for Xbox or XInput, to `letters`; **unknown standard pads to `letters`** (most third-party pads copy that layout). A Steam Input virtual pad is documented to appear as an emulated Xbox controller (Valve, `steam_input_gamepad_emulation_bestpractices`), so it classifies as `letters`; its browser-visible id string is **unverified**.
+- **Manual override:** Settings, `glyphStyle`: `Auto`, `Letters`, `Swapped letters`, `Plain`. The override wins (so a Sony-pad player can choose `Letters`) over detection and survives a pad change. A mislabelled pad is therefore a one-click fix.
+- **Player-visible names avoid platform brand words.** The Settings copy says "Letters (A B X Y)", "Swapped letters (B A Y X)" and "Plain (dots)"; no console name is used. The pad's own name from the id is shown once, as plain text, in the Controller group of Settings (a product name the browser reports, not our artwork).
 
 **Proposed rows (section 33, continued):**
 
 | Constant | Value | Unit | Rule ID |
 |---|---|---|---|
 | `PAD_VENDOR_SONY`, `PAD_VENDOR_MICROSOFT`, `PAD_VENDOR_NINTENDO` | 0x054c, 0x045e, 0x057e | USB vendor id | R-33.9 (the implementer checks these against the USB-IF vendor list before ratifying) |
-| `PAD_GLYPH_FAMILIES` | letters, shapes, swapped, plain | choices | R-33.9 |
+| `PAD_GLYPH_FAMILIES` | letters, swapped, plain | choices | R-33.9 |
 | `PAD_GLYPH_STYLE_DEFAULT` | auto | choice | R-33.9 |
 
 ### 4.5 Remapped bindings
@@ -431,26 +437,26 @@ Edits to existing files are small and listed in §11 (data attributes, registere
 | D25 | The **Controls** section of Settings (`src/ui/settings/settings-panel.tsx`, `ControlsRows`) gains a **Controller** group under the existing bindings list. The group is always shown, with or without a pad connected, so a player can set it up first. The line "Press any button on a controller to connect it" shows while none is connected (§1.4). | The browser hides a pad until its first press (§8). |
 | D26 | The bindings list becomes **two columns, Keyboard and mouse, Controller**, built from the one bindings table (§4.1 D15). The note "Read-only: keys cannot be rebound in this version" is replaced in the phase that ships remapping (P3). `08` §10.4 and §12.4 amendments land in the same change (`AGENTS.md` §5). | A prompt and the list can never disagree. |
 | D27 | Every control is **live** and **persisted**; none is session-only. | All have harmless defaults (`12` §10.1 item 4), so the "not saved between sessions" helper text (`08` §11.1) is not needed. |
-| D28 | **Remapping is a capture flow with conflict handling** (§6.3), covers pad **and** keyboard, and can never leave a screen unleavable (R-33.13). | Owner scope (§9): "remapping for everything". Keyboard rebinding is Q5. |
+| D28 | **Remapping is a capture flow with conflict handling** (§6.3), covers pad **and** keyboard, and can never leave a screen unleavable (R-33.13). | Owner scope (§9): "remapping for everything". Keyboard rebinding is in (ruling Q5). |
 
 ### 6.2 The controls
 
 | Control | Type | Values | Default | Field |
 |---|---|---|---|---|
-| Glyph style | segmented | Auto, Letters, Shapes, Swapped letters, Plain | Auto | `padGlyphStyle` |
+| Glyph style | segmented | Auto, Letters, Swapped letters, Plain | Auto | `padGlyphStyle` |
 | Stick deadzone | slider | `PAD_DEADZONE_RANGE` | `INPUT_DEADZONE` | `padDeadzone` |
 | Stick response | segmented | Linear, Smooth, Precise (`PAD_CURVE_CHOICES`) | Smooth | `padCurve` |
 | Look sensitivity | slider | `PAD_LOOK_SENS_RANGE` | 1.0 | `padLookSensitivity` |
 | Invert look Y (controller) | toggle | on or off | off | `padInvertY` |
 | Swap sticks | toggle | on or off (left stick looks, right stick moves) | off | `padSwapSticks` |
 | D-pad moves | toggle | on or off (digital eight-way, diagonals scaled like the keyboard's, R-3.3) | off | `padDpadMove` |
-| Vibration | segmented | Off, Low, Normal, High (`PAD_VIBRATION_CHOICES`) | Normal (Q6) | `padVibration` |
+| Vibration | segmented | Off, Low, Normal, High (`PAD_VIBRATION_CHOICES`) | Normal (ruling Q6) | `padVibration` |
 | Test vibration | button | plays one Normal-strength pulse | n/a | none |
 | Controller (read-out) | text | the browser's pad name, its glyph family, and "layout not supported" for any non-standard pad | n/a | none |
 | Reset controller settings | button | restores every field above and every pad binding to its default | n/a | none |
 | Keyboard and controller bindings | capture rows (§6.3) | per action | defaults (§2.2) | `padBindings`, `keyBindings` |
 
-**Aim assist has no control** while Q4 is open (§3). A field is added when and if assist is built; this document does not reserve one (`AGENTS.md` §5).
+**Aim assist has no control** until the §3.2 measurement calls for it (§3). A field is added when and if assist is built; this document does not reserve one (`AGENTS.md` §5).
 
 The existing `invertY` stays **session-only and mouse-only** (`08` §11.1); the pad has its own saved `padInvertY` because players often invert one device and not the other. The existing `camSensitivity` stays the mouse slider (R-4.2).
 
@@ -472,14 +478,14 @@ Proposed additions to `SettingsDoc` (`12` owns the schema; this is the amendment
 
 | Field | Type | Default | Validation and repair |
 |---|---|---|---|
-| `padGlyphStyle` | `"auto" \| "letters" \| "shapes" \| "swapped" \| "plain"` | `"auto"` | not one of the five: `out-of-grammar-defaulted` |
+| `padGlyphStyle` | `"auto" \| "letters" \| "swapped" \| "plain"` | `"auto"` | not one of the four: `out-of-grammar-defaulted` |
 | `padDeadzone` | number in `PAD_DEADZONE_RANGE` | `INPUT_DEADZONE` | outside: `out-of-range-clamped` |
 | `padCurve` | `"linear" \| "smooth" \| "precise"` | `"smooth"` | grammar repair |
 | `padLookSensitivity` | number in `PAD_LOOK_SENS_RANGE` | 1.0 | clamp |
 | `padInvertY`, `padSwapSticks`, `padDpadMove` | boolean | false | grammar repair |
 | `padVibration` | one of `PAD_VIBRATION_CHOICES` | Normal | snap to nearest choice, a midpoint to the larger (the D-551 rule for `shakeIntensity`) |
 | `padBindings` | sparse map `ActionId` to `number[]` of standard button indices 0 to 16 | `{}` (defaults) | **per entry**: an unknown action is dropped, an out-of-grammar entry defaults that action, a conflict (§6.3) or a clear of confirm/back/pause (R-33.13) defaults the affected actions; the rest of the record is kept |
-| `keyBindings` (only if Q5 is yes) | sparse map `ActionId` to `KeyboardEvent.code[]` | `{}` | per entry, against an allow-list of codes that excludes the §6.3 item 6 reserved set |
+| `keyBindings` (ruling Q5: yes) | sparse map `ActionId` to `KeyboardEvent.code[]` | `{}` | per entry, against an allow-list of codes that excludes the §6.3 item 6 reserved set |
 
 Sparse maps store only overrides, so a later change of a default reaches players who never remapped. Iteration uses the registry order of `ActionId`, never the object's key order. The implementer verifies, in `12` §7.4 and its loader tests, that **rolling back to a build without these fields still loads the record** (unknown keys ignored); that is a safety check, not a bump trigger. `padBindings` and `keyBindings` are never read by a run and never enter the R-16.5 hash (the sim sees frames, R-14.8).
 
@@ -645,10 +651,10 @@ Until then P1's status word is **complete-sim / unverified-render** (charter §6
 | Need | Provision | Where |
 |---|---|---|
 | Remap everything | every pad and keyboard action is in the bindings table; capture flow, conflict swap, never-unleavable rule, reset chord | §6.3, R-33.13 |
-| One-handed play | all actions remappable to one side; "D-pad moves" gives eight-way movement on the d-pad; "Swap sticks" for a dominant hand. **Camera look still needs a stick or the mouse.** A look assist that turns the camera toward the move direction ("auto-turn") would remove that, but changes how aim is produced and needs rulebook values, so it is a P3 candidate **only if the owner asks (Q7)**, not specified here | §6.2 |
+| One-handed play | all actions remappable to one side; "D-pad moves" gives eight-way movement on the d-pad; "Swap sticks" for a dominant hand. **Camera look still needs a stick or the mouse.** A look assist that turns the camera toward the move direction ("auto-turn") would remove that, but changes how aim is produced and needs rulebook values, so it is **not built now (ruling Q7)** and is not specified here | §6.2 |
 | Hold-to-toggle | **no gameplay action requires holding a button**: jump, dash and ultimate are presses (R-18.2), and the only sustained inputs are movement and look. So there is nothing to toggle today. **R-33.14** makes it a rule: a future action that needs a hold ships with a toggle option in the same change | R-33.14 |
 | On-screen indicators | glyphs in the active family on every prompt; a "Controller connected / disconnected" notice; the pause notice on a disconnect; the active pad's name and family in Settings; a visible gold focus ring in pad mode | §1.5, §4.7, §5.6 |
-| Not colour alone | glyphs differ by shape and letter, not only colour; the focus ring has a corner notch; `08` §12.1 stands | §4.4, §5.6 |
+| Not colour alone | glyphs differ by letter and position, not only colour; the focus ring has a corner notch; `08` §12.1 stands | §4.4, §5.6 |
 | Not haptics alone | no information is carried only by rumble; each cue has a screen and sound channel already | §7 |
 | Tremor and drift | deadzone up to `PAD_DEADZONE_RANGE`'s top, a precise curve, a look-sensitivity floor; no timing-critical or rapid-repeat press exists in the game | §6.2 |
 | Low vision and scale | glyphs are SVG with `currentColor`, scale with `UI scale`, and follow the high-contrast HUD | §4.3 |
@@ -678,7 +684,7 @@ Until then P1's status word is **complete-sim / unverified-render** (charter §6
 | Claim | Proof |
 |---|---|
 | Method switching | §1.6 unit tests; Playwright: connect and press, `data-input-method` becomes `gamepad`; a keydown returns it to `keyboard-mouse`; a 39 px mouse nudge and a 0.3 stick do neither |
-| Glyph switching | §4.8: the ultimate slot shows `R`, then the trigger glyph, then `R`; the family follows the stub id (`054c-…` gives shapes, `045e-…` letters, `057e-…` swapped letters); the manual override wins; a remap redraws |
+| Glyph switching | §4.8: the ultimate slot shows `R`, then the trigger glyph, then `R`; the family follows the stub id (`054c-…` gives plain, `045e-…` letters, `057e-…` swapped letters); the manual override wins; a remap redraws |
 | Determinism of pad-driven replays | §2.9 pad tape and equivalence tests, plus the existing `test:determinism` unchanged (a keyboard-only run must not move) |
 | Zero-tick and edge rules for the pad | §2.9: the hand-back test for a pad edge |
 | Menu navigation | §5.8: pure unit tests for the geometry and repeat machine, component tests for slider and radio, and the Playwright pad-only walk from `Start` to results |
@@ -699,8 +705,8 @@ Sizes are rough lines of new or changed code, tests included; they are estimates
 
 - **Files (new):** `services/input/pad/{pad-source,pad-state,pad-profile,pad-roster,pad-producer,stick-shape}.ts`, `services/input/{input-method,input-devices,action-bindings,key-labels}.ts`, `ui/store/input-store.ts`, `ui/root/kit/{input-prompt.tsx,hint.tsx,glyph-css.ts}`, `tools/glyphs/build-glyphs.mjs`, `public/assets/input/glyphs.svg` (generated), `tests/harness/fake-pad-source.ts`, `tests/browser/support/pad-stub.ts`.
 - **Files (edited):** `services/input/{input-service,types,constants,index}.ts` (merge, `frameDeltaS`, `devices` dependency), `app/run/run-driver.ts`, `app/shell/app-shell.tsx`, `ui/root/run-ui-root.tsx`, `ui/hud/{ability-bar,hud-context}.ts*`, the 16 keycap sites of §4.2, the strings catalogs that name keys, `ui/settings/controls-*` (two columns, read-only), `ui/overlays/pause/pause-menu.tsx` (disconnect notice).
-- **Rulebook rows:** R-33.1 to R-33.7, R-33.9, R-33.11.
-- **Gate:** typecheck, lint, headless suite, `test:determinism`, the pad tape, the equivalence test; a browser spec in which a stub pad plays a run (the player moves under stick input, the ultimate fires from the trigger, Start pauses, a disconnect pauses) and screenshots of the HUD in both methods; hardware matrix (§8.5) recorded or the status word stays complete-sim / unverified-render.
+- **Rulebook rows:** R-33.1 to R-33.7, R-33.9, R-33.11, R-33.15 (section 33 is added to `01-core-rules.md` with this phase, provisional until its numbers are tuned).
+- **Gate:** typecheck, lint, headless suite, `test:determinism`, the pad tape, the equivalence test; the §3.2 aim measurement run and its result recorded; a browser spec in which a stub pad plays a run (the player moves under stick input, the ultimate fires from the trigger, Start pauses, a disconnect pauses) and screenshots of the HUD in both methods. **Condition (D-555): the owner runs the §8.5 hardware matrix on real pads before P1 is called done**; until the owner records it, the status word stays complete-sim / unverified-render.
 - **Not in P1:** menu navigation by pad (a pad player starts the run with a mouse click, as today), remapping, haptics.
 
 ### P2: menus by pad (about 900 lines of code, 600 of tests)
@@ -710,21 +716,22 @@ Sizes are rough lines of new or changed code, tests included; they are estimates
 - **Rulebook rows:** R-33.8, R-33.10.
 - **Gate:** the unit and component tests of §5.8 and the pad-only Playwright walk from `Start` to results, with screenshots of the focus ring on three screens.
 
-### P3: settings and remapping (about 1,100 lines of code, 800 of tests)
+### P3: settings and remapping, and aim assist if P1's measurement calls for it (about 1,100 lines of code, 800 of tests; assist adds about 300 and 200)
 
 - **Files (new):** `services/input/pad/pad-capture.ts`, `ui/settings/{controller-group,binding-row}.tsx`.
 - **Files (edited):** `services/settings`, `services/save` (loader repairs for the new fields, no `saveVersion` bump), `ui/store/settings-store.ts`, `ui/settings/*`, the bindings table (overrides), `12-save.md` §5.2, `08-ui-ux.md` §10.2, §10.4, §11, §12.4.
 - **Rulebook rows:** R-33.12 (the vibration choices only; the cue table is P4), R-33.13, R-33.14.
-- **Gate:** the §6.6 tests and the remap, reload and play Playwright spec.
+- **Aim assist (conditional):** built here only if the P1 measurement shows the pad more than `PAD_ASSIST_TRIGGER_GAP_PP` points worse than the mouse (§3.2). It follows §3.3, strength defaults to Off, and its constants become rulebook rows before code.
+- **Gate:** the §6.6 tests and the remap, reload and play Playwright spec; if assist is built, its tests and a re-run of the measurement.
 
-### P4: haptics, hardware tuning, and assist only if measured (about 600 lines of code, 400 of tests)
+### P4: haptics and hardware tuning (about 600 lines of code, 400 of tests)
 
 - **Files (new):** `services/haptics/{cues,bindings,haptics,index}.ts`, `app/run/haptics-sink.ts`.
-- **Gate:** the §7.5 tests, the recording-actuator Playwright spec, and a hand tuning pass on real hardware recorded in `DECISIONS.md`. The §3.2 measurement runs here; assist is built **only** if the owner sets a tolerance and the measurement misses it.
+- **Gate:** the §7.5 tests, the recording-actuator Playwright spec, and a hand tuning pass on real hardware recorded in `DECISIONS.md`.
 
 ### 11.1 Amendments the approval triggers (each lands in the change that builds the phase)
 
-Charter §5 ("Not requested, so not built" loses "gamepad" and, if Q5 is yes, "key rebinding"); `08` §10.2 (a pad column), §10.4 (rewritten, no longer "out of MVP"), §11.1 (new rows), §12.4 (rebinding); `12` §5.2 A5 (the fields of §6.4); `10-modules.md` (the new modules and their layers); `14-testing.md` (the pad stub); `15-roadmap.md` (the four phases); `01-core-rules.md` (section 33, and Deferred item 16 note on the pad's lock-on binding); `DECISIONS.md` (one decision with the source URLs of §8, `AGENTS.md` §10); `docs/STATUS.md`.
+Charter §5 ("Not requested, so not built" loses "gamepad" and "key rebinding" (ruling Q5)); `08` §10.2 (a pad column), §10.4 (rewritten, no longer "out of MVP"), §11.1 (new rows), §12.4 (rebinding); `12` §5.2 A5 (the fields of §6.4); `10-modules.md` (the new modules and their layers); `14-testing.md` (the pad stub); `15-roadmap.md` (the four phases); `01-core-rules.md` (section 33, and Deferred item 16 note on the pad's lock-on binding); `DECISIONS.md` (one decision with the source URLs of §8, `AGENTS.md` §10); `docs/STATUS.md`.
 
 ### 11.2 Risks the owner should weigh
 
@@ -732,10 +739,10 @@ Charter §5 ("Not requested, so not built" loses "gamepad" and, if Q5 is yes, "k
 2. **Number provenance:** every `PAD_*` value is a proposal tuned by feel, not measured (§2.7, §7.3).
 3. **`sampleFrame(frameDeltaS)`** is a small interface change in a determinism-adjacent file; it only feeds `aimYaw`/`aimPitch` and is covered by the pad tape test.
 4. **Firefox and iOS get no rumble**, and iOS is not a target.
-5. **Glyph legality** (Q3) is not a technical question and is not settled by any source this document could read.
-6. **Skills 1 to 4** (Q1): the owner's example does not match how the game plays today.
+5. **Glyph legality** is not a technical question and no source cleared platform button symbols, so none ships (ruling Q3).
+6. **Skills 1 to 4** (ruling Q1): the owner's example did not match how the game plays; keys show only for actions that exist.
 
-## 12. Summary and the questions the owner must answer
+## 12. Summary and rulings
 
 ### 12.1 Summary
 
@@ -743,26 +750,30 @@ Charter §5 ("Not requested, so not built" loses "gamepad" and, if Q5 is yes, "k
 |---|---|---|---|
 | Detection | one app-lifetime `InputDevices`, polled once per frame; last input wins with a stick, pixel and lockout threshold; standard-mapping pads only; one active pad | P1 | R-33.1, R-33.2 |
 | Mapping | pad writes the same `held`/`pending`/yaw state as the keyboard, merged each frame; sticks with radial deadzone and curve; right stick is the camera and aim; triggers carry the ultimate, bumpers the dash | P1 | R-33.3 to R-33.7 |
-| Aim assist | none now; measure first; lock-on (R-4.4) is the better tool | P4 (only if measured) | none yet |
-| Prompts | one `InputPrompt`, bindings as data, four self-made glyph families, auto by vendor id with override | P1 | R-33.9, R-33.11 |
+| Aim assist | none now; the §3.2 measurement is in P1's gate; P3 builds the rule-bound assist only if the pad is more than 5 points worse | P1 measure, P3 conditional | R-33.15 |
+| Prompts | one `InputPrompt`, bindings as data, three self-made glyph families (letters, swapped letters, plain; no shapes), auto by vendor id with override | P1 | R-33.9, R-33.11 |
 | Menus | `ui/nav`, intents from the pad, geometry focus, registered actions for level-up, tabs and the skill tree, swallow-until-release | P2 | R-33.8, R-33.10 |
-| Settings | Controller group, remap with conflict swap and a reset chord, nine additive `SettingsDoc` fields, **no version bump** | P3 | R-33.12 to R-33.14 |
+| Settings | Controller group, remap with conflict swap and a reset chord, nine additive `SettingsDoc` fields (plus `padAimAssist` only if assist is built), **no version bump** | P3 | R-33.12 to R-33.14 |
 | Haptics | `dual-rumble` only (Chrome, Safari macOS); six cues, one at a time, 500 ms cap | P4 | R-33.12 |
 | Browser limits | pad hidden until first press; id format varies; secure-context and several quirks unverified; iOS not a target | all | none |
 | Accessibility | full remap, d-pad move, swap sticks, no required holds, reset chord, glyph names for screen readers | P3 | R-33.14 |
 | Testing | `FakePadSource` headless, stubbed `getGamepads` in Playwright, pad tape and equivalence tests, hardware matrix | all | none |
 
-**Proposed section 33 (`Gamepad and input method`), by rule ID:** R-33.1 method switching thresholds; R-33.2 disconnect and pause policy; R-33.3 stick shaping; R-33.4 look rate and sensitivity; R-33.5 trigger hysteresis; R-33.6 default layout; R-33.7 device merge; R-33.8 swallow until release; R-33.9 families and vendor ids; R-33.10 menu intents; R-33.11 prompts come from one component; R-33.12 vibration and cue caps; R-33.13 remap, conflicts and the never-unleavable rule; R-33.14 no required holds. New constants: `PAD_SWITCH_STICK`, `PAD_SWITCH_MOUSE_PX`, `PAD_SWITCH_WINDOW_FRAMES`, `PAD_SWITCH_LOCKOUT_FRAMES`, `PAD_STICK_OUTER`, `PAD_DEADZONE_DEFAULT`, `PAD_DEADZONE_RANGE`, `PAD_CURVE_CHOICES`, `PAD_LOOK_RATE_RAD_S`, `PAD_PITCH_RATE_RATIO`, `PAD_LOOK_SENS_RANGE`, `PAD_TRIGGER_PRESS`, `PAD_TRIGGER_RELEASE`, `PAD_VENDOR_SONY`, `PAD_VENDOR_MICROSOFT`, `PAD_VENDOR_NINTENDO`, `PAD_GLYPH_FAMILIES`, `PAD_GLYPH_STYLE_DEFAULT`, `PAD_NAV_STICK_PRESS`, `PAD_NAV_STICK_RELEASE`, `PAD_NAV_REPEAT_DELAY_FRAMES`, `PAD_NAV_REPEAT_FRAMES`, `PAD_VIBRATION_CHOICES`, `PAD_VIBRATION_DEFAULT`, `PAD_REMAP_CAPTURE_FRAMES`, `PAD_RESET_HOLD_FRAMES`, `PAD_RUMBLE_MAX_MS`, `PAD_RUMBLE_MIN_GAP_FRAMES`, and the cue table.
+**Proposed section 33 (`Gamepad and input method`), by rule ID:** R-33.1 method switching thresholds; R-33.2 disconnect and pause policy; R-33.3 stick shaping; R-33.4 look rate and sensitivity; R-33.5 trigger hysteresis; R-33.6 default layout; R-33.7 device merge; R-33.8 swallow until release; R-33.9 families and vendor ids; R-33.10 menu intents; R-33.11 prompts come from one component; R-33.12 vibration and cue caps; R-33.13 remap, conflicts and the never-unleavable rule; R-33.14 no required holds; R-33.15 the aim-assist trigger gap. New constants: `PAD_SWITCH_STICK`, `PAD_SWITCH_MOUSE_PX`, `PAD_SWITCH_WINDOW_FRAMES`, `PAD_SWITCH_LOCKOUT_FRAMES`, `PAD_STICK_OUTER`, `PAD_DEADZONE_DEFAULT`, `PAD_DEADZONE_RANGE`, `PAD_CURVE_CHOICES`, `PAD_LOOK_RATE_RAD_S`, `PAD_PITCH_RATE_RATIO`, `PAD_LOOK_SENS_RANGE`, `PAD_TRIGGER_PRESS`, `PAD_TRIGGER_RELEASE`, `PAD_VENDOR_SONY`, `PAD_VENDOR_MICROSOFT`, `PAD_VENDOR_NINTENDO`, `PAD_GLYPH_FAMILIES`, `PAD_GLYPH_STYLE_DEFAULT`, `PAD_NAV_STICK_PRESS`, `PAD_NAV_STICK_RELEASE`, `PAD_NAV_REPEAT_DELAY_FRAMES`, `PAD_NAV_REPEAT_FRAMES`, `PAD_VIBRATION_CHOICES`, `PAD_VIBRATION_DEFAULT`, `PAD_REMAP_CAPTURE_FRAMES`, `PAD_RESET_HOLD_FRAMES`, `PAD_RUMBLE_MAX_MS`, `PAD_RUMBLE_MIN_GAP_FRAMES`, `PAD_ASSIST_TRIGGER_GAP_PP`, and the cue table.
 
-### 12.2 Questions the owner must answer to approve
+### 12.2 Decisions (owner-delegated rulings, 2026-11-20, recorded as D-555)
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| Q1 | **Skills 1 to 4.** Standard skills fire automatically and have no key; only the ultimate is pressed. Do you want (a) the HUD to show keys only for actions that exist (ultimate, dash, jump, pause, level-up picks), or (b) manual casting of slots 1 to 4 (new gameplay: four more `InputFrame` bits, a rulebook change to R-5.3, its own design)? | a or b | **a** now; (b) is a separate design, and the prompt system makes adding a slot key one table row |
-| Q2 | **Default glyph family** for `Auto`: Letters (A B X Y) for unknown standard pads, Shapes for Sony-vendor pads, Swapped letters for Nintendo-vendor pads. Agree? | agree, or Letters for every pad, or Plain for every pad | **agree** |
-| Q3 | **Glyph art.** (A) self-made SVG set with plain geometric shapes for the Shapes family, or (B) Kenney's CC0 Input Prompts after an audit? And is drawing cross, circle, square and triangle on pad buttons acceptable to you, a trademark question no source this document read answers? | A or B; shapes yes or no (no means Sony pads get Letters or Plain) | **A**, shapes yes **only if** you accept that risk |
-| Q4 | **Aim assist.** None now, with the §3.2 measurement, and lock-on (R-4.4) as the assist if one is wanted? If the measurement misses, what tolerance for pad against mouse on `directional` hit rate? | none now, or build now; a tolerance | **none now**; you set the tolerance later |
-| Q5 | **Keyboard rebinding** in the same remap flow (reverses `08` §12.4's "out of MVP")? | yes or no (pad only) | **yes**, same table, P3 |
-| Q6 | **Vibration default:** on at Normal, or off until the player turns it on? | on or off | **on at Normal**; Firefox and iOS show it disabled anyway |
-| Q7 | **One-handed look** ("auto-turn" camera toward the move direction): build, or not now? | later or not now | **not now**; remap, d-pad move and swap sticks ship in P3 |
-| Q8 | **Approve the scope and phases:** lifting "gamepad" from charter §5, the four phases of §11, the `sampleFrame(frameDeltaS)` interface change, section 33 as a provisional rulebook section (numbers to be tuned in the feel harness before ratification), and who runs the §8.5 hardware matrix? | approve all, or amend | **approve**, with the owner or a named tester running the matrix before P1 is called done |
+The owner delegated these to the coordinator, who ruled as below. They were questions Q1 to Q8 in the proposal.
+
+| # | Ruling | Effect on this document |
+|---|---|---|
+| Q1 | **Option (a).** Keys show only for actions that exist: the ultimate, dash, jump, pause and the level-up picks. Slots 1 to 4 show no key, because they fire automatically and a key would be a fake control (`AGENTS.md` §5). Manual casting is out of this design; if wanted, it gets a separate design later. | §0 finding 1, §4.2 |
+| Q2 | **Agreed**, with the change from Q3: Nintendo-vendor pads get `swapped`; Microsoft-vendor and unknown standard pads get `letters`. | §4.4 |
+| Q3 | **Option (A):** self-made SVG glyphs through `tools/glyphs/build-glyphs.mjs`. **No `shapes` family.** Sony-vendor pads default to `plain`, a diamond of four dots with the active position filled; `letters` stays selectable in the override. Reason: the four face-button symbols are associated with a platform holder, no source cleared their use, and a CC0 pack omits them for that reason. | §4.1 to §4.4, §6, `PAD_GLYPH_FAMILIES` |
+| Q4 | **No aim assist now.** P1's gate includes the §3.2 measurement. If the pad's share of `directional` casts that find no target is more than 5 percentage points worse than the mouse's on the same seeds, P3 builds the §3.3 assist, strength defaulting to Off. | §3.2, R-33.15, §11 |
+| Q5 | **Yes.** Keyboard rebinding is in the same remap flow and table, in P3, and reverses `08` §12.4's "out of MVP" when P3 lands. | §6 |
+| Q6 | **Vibration defaults to On at Normal**; the control is shown disabled where the browser lacks `dual-rumble`. | §6.2, §7.1 |
+| Q7 | **No one-handed auto-turn camera now.** | §9 |
+| Q8 | **Approved:** the scope (gamepad leaves charter §5 when P1 lands), the four phases, the `sampleFrame(frameDeltaS)` interface change, and section 33 as provisional until its numbers are tuned. **Condition: the owner runs the §8.5 hardware matrix on real pads before P1 is called done.** | §11 P1 gate |
+
+**Still open, and not blocking P1:** the legal reading of platform button symbols (none ship, so it does not block anything); the tuned values of every `PAD_*` constant (feel harness, before the rulebook ratifies section 33); the hardware results of §8.5.
