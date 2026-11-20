@@ -16,6 +16,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/dev' }}
 
 permissions:
+  actions: read
   contents: read
 
 # Layout. Two independent jobs:
@@ -31,8 +32,40 @@ permissions:
 # `browser.yml`. Every job is its own verdict: the workflow is green only when every job is
 # green.
 jobs:
+  # Skips every job below on a push whose exact SHA already has a successful run of this workflow (for example a branch verified by a manual dispatch, then fast-forwarded into dev). Any failure here runs everything.
+  verified:
+    runs-on: [self-hosted, Linux, X64, docker, horden]
+    timeout-minutes: 2
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          API: https://api.github.com/repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&status=success&per_page=10
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          [ "$EVENT" = push ] || exit 0
+          if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
+            echo "::warning::curl or jq is missing; running every job."
+            exit 0
+          fi
+          if ! runs=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API"); then
+            echo "::warning::could not list earlier runs; running every job."
+            exit 0
+          fi
+          prior=$(printf '%s' "$runs" | jq -r --argjson id "$RUN_ID" '[.workflow_runs[] | select(.id != $id and .status == "completed" and .conclusion == "success")][0].html_url // empty')
+          if [ -n "$prior" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Skipped: this SHA already passed this workflow in $prior (that run is the verdict)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   # GitHub-hosted runners are unavailable for this account (billing), so every job runs on the self-hosted runner; while it is offline, jobs queue (D-558).
   static:
+    needs: verified
+    if: needs.verified.outputs.skip != 'true'
     runs-on: [self-hosted, Linux, X64, docker, horden]
     container:
       image: node:26.13.0-slim
@@ -102,6 +135,8 @@ jobs:
           exit $status
 
   unit:
+    needs: verified
+    if: needs.verified.outputs.skip != 'true'
     runs-on: [self-hosted, Linux, X64, docker, horden]
     container:
       image: node:26.13.0-slim
