@@ -17,6 +17,12 @@ import { calibrateAxes, fleeUntil, offerGone, openOffer } from "./p15-bot";
 import { installProbe, readPositions } from "./p15-probe";
 import { beginRun } from "./p2-flow";
 import { throttleCpu } from "./support/cpu-throttle";
+import {
+  runSeconds,
+  wallBackstopMs,
+  wallMsForRunSeconds,
+  withinRunSeconds,
+} from "./support/run-clock";
 
 /**
  * `@Rewards` — the reward loop, the camera feel and the beats before an overlay (`01` R-24.12–R-24.14,
@@ -99,6 +105,26 @@ function runSpanS(rc: Record<string, number>, from: string, to: string): number 
 }
 
 /**
+ * Run seconds the drive to the first XP level-up offer may play: measured locally on the pinned
+ * seed, the offer opened between 10 s and 136 s of the run over five runs, so this keeps a margin
+ * of over 1.7 times on the slowest.
+ */
+const OFFER_DRIVE_S = 240;
+
+/**
+ * Run seconds the player, standing still, may live before the defeat: measured locally, the
+ * health reached zero 10 s to 12 s of the run after the stand-still began, so this keeps a margin
+ * of five times.
+ */
+const DEFEAT_WAIT_S = 60;
+
+/**
+ * Wall ms the steps around the two drives take: calibration, the beats' holds, the dash and the
+ * screenshots, each a few seconds of wall time.
+ */
+const FIXED_STEPS_MS = 120_000;
+
+/**
  * Pick the first card of the open offer and wait until that offer has left the screen; false
  * when none is open. The overlay itself may stay: a queued level returns to the offer screen
  * without the run going live (`R-9.8`), and so does a round-end choice waiting behind a
@@ -116,7 +142,11 @@ test.describe("[Rewards] the reward loop and the camera", () => {
   test("@Rewards-beats a level-up and a defeat each show their beat before the overlay", async ({
     page,
   }) => {
-    test.setTimeout(600_000);
+    // Both drives are bounded on the run's clock, so the ceiling is their run budgets played at
+    // the slowest measured rate with its margin, plus the fixed steps: (240 + 60) s of the run
+    // / 0.5 x 1.5 = 900 s, plus 120 s, is 1,020 s. A wall backstop (`wallBackstopMs`) is one
+    // drive's run budget at the same rate (720 s and 180 s), so none outlasts the ceiling.
+    test.setTimeout(wallMsForRunSeconds(OFFER_DRIVE_S + DEFEAT_WAIT_S) + FIXED_STEPS_MS);
     mkdirSync(ARTIFACTS, { recursive: true });
     const diagnostics = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -138,13 +168,20 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     const read = (): ReturnType<typeof readPositions> => readPositions(page, ENEMY_FLOATS);
     const axes = await calibrateAxes(page, read);
     // The first offer may be a round-end choice (no level flash); answer those and play on until
-    // an XP level-up offer has opened.
+    // an XP level-up offer has opened. The whole drive, every round-end choice on the way
+    // included, plays at most {@link OFFER_DRIVE_S} seconds of the run (`./support/run-clock`).
+    const offerOpen = withinRunSeconds(
+      page,
+      OFFER_DRIVE_S,
+      "an XP level-up offer opening",
+      async () => (await overlay.count()) > 0,
+    );
     for (let offer = 0; offer < 8; offer += 1) {
       await fleeUntil(page, {
         axes,
         probe: { enemies: ENEMY_FLOATS },
-        done: async () => (await overlay.count()) > 0,
-        budgetMs: 220_000,
+        done: offerOpen,
+        budgetMs: wallBackstopMs(OFFER_DRIVE_S),
         what: "an offer opening",
         halfExtentM: ARENA_HALF_EXTENT_M,
         skipOverlays: false,
@@ -154,6 +191,7 @@ test.describe("[Rewards] the reward loop and the camera", () => {
       await answerOffer(page);
     }
     await expect(overlay).toBeVisible();
+    console.log(`level-up: the offer opened at ${await runSeconds(page)} s of the run`);
     await page.waitForTimeout(500);
     await page.screenshot({ path: resolve(ARTIFACTS, "01-level-up-overlay.png") });
     const afterLevel = await timeline(page);
@@ -189,10 +227,18 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     await page.locator("[data-game-host]").focus();
     const results = page.getByTestId("results-screen");
     const skip = page.getByTestId("level-up-skip");
-    const started = Date.now();
+    console.log(`defeat: the stand-still starts at ${await runSeconds(page)} s of the run`);
+    const died = withinRunSeconds(page, DEFEAT_WAIT_S, "the player's death", () =>
+      results.isVisible(),
+    );
+    const deadline = Date.now() + wallBackstopMs(DEFEAT_WAIT_S);
     let beatShot = false;
-    while (!(await results.isVisible())) {
-      if (Date.now() - started > 400_000) throw new Error("the player did not die within 400 s");
+    while (!(await died())) {
+      if (Date.now() > deadline) {
+        throw new Error(
+          `the player did not die within ${wallBackstopMs(DEFEAT_WAIT_S)} ms of wall time`,
+        );
+      }
       if (await skip.isVisible()) await skip.click();
       // The beat: the HUD is gone and the results are not up yet. Capture it once.
       if (!beatShot && (await page.getByTestId("hud").count()) === 0) {
