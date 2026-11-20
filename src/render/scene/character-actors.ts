@@ -70,6 +70,8 @@ export interface CharacterActors {
   cueDeath(): void;
   /** Glow the drawn class model toward the linear colour `(r, g, b)` by `amount`; `0` clears it (`R-30.7`). */
   glow(r: number, g: number, b: number, amount: number): void;
+  /** Multiply the drawn class model's colour by the linear `(r, g, b)`; `(1, 1, 1)` clears it (`R-30.8`). */
+  tint(r: number, g: number, b: number): void;
   dispose(): void;
 }
 
@@ -177,6 +179,9 @@ export function createCharacterActors(
     },
     glow(r, g, b, amount): void {
       active?.setGlow?.(r, g, b, amount);
+    },
+    tint(r, g, b): void {
+      active?.setTint?.(r, g, b);
     },
     dispose(): void {
       disposed = true;

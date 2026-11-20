@@ -12,6 +12,7 @@ import type { StatusKind } from "@/core/content-enums";
 import {
   selectBoss,
   selectDash,
+  selectStun,
   selectPortal,
   selectRegionNameKey,
   selectWaveIndex,
@@ -20,6 +21,7 @@ import {
 } from "../store";
 import { GameIcon, Glyph } from "../root/kit";
 import { useHudLocale, useHudStrings } from "./hud-context";
+import { fillPercent } from "./hud-view";
 import {
   buildBossBarView,
   buildDashView,
@@ -214,9 +216,12 @@ const DASH_ICON_PATHS: Readonly<Record<string, string>> = {
 export function DashPipsView({
   dash,
   dashStyle,
+  stun,
 }: {
   /** The class's dash style key (`R-21.2`); no icon is drawn when it is absent or unknown. */
   readonly dashStyle?: string;
+  /** The stun's `left` of `max` seconds (`R-30.8`); a drain bar shows over the row while `left` is above 0. */
+  readonly stun?: { readonly left: number; readonly max: number } | null;
   readonly dash: {
     readonly charges: number;
     readonly chargesMax: number;
@@ -233,6 +238,23 @@ export function DashPipsView({
       aria-label={`${strings.dash} ${view.charges} / ${view.chargesMax}`}
       data-testid="hud-dash"
     >
+      {stun !== undefined && stun !== null && stun.left > 0 ? (
+        <div
+          className="hz-stun-bar"
+          role="progressbar"
+          aria-label={strings.stunned}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={fillPercent(stun.left, stun.max)}
+          data-testid="hud-stun-bar"
+        >
+          <div
+            className="hz-stun-fill"
+            data-testid="hud-stun-fill"
+            style={{ "--hz-stun": fillPercent(stun.left, stun.max) } as CSSProperties}
+          />
+        </div>
+      ) : null}
       <span className="hz-label">{strings.dash}</span>
       {dashStyle !== undefined && DASH_ICON_PATHS[dashStyle] !== undefined ? (
         <svg
@@ -312,6 +334,7 @@ export function ConnectedPortalPrompt() {
 export function ConnectedDashPips() {
   const dash = useRunUiSelector(useShallow(selectDash));
   const dashStyle = useRunUiSelector((state) => state.dashStyle);
+  const stun = useRunUiSelector(useShallow(selectStun));
   if (dash === null || !(dash.chargesMax > 0)) return null;
-  return <DashPipsView dash={dash} {...(dashStyle === null ? {} : { dashStyle })} />;
+  return <DashPipsView dash={dash} stun={stun} {...(dashStyle === null ? {} : { dashStyle })} />;
 }

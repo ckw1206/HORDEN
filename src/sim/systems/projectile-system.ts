@@ -43,7 +43,7 @@
 
 import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
 import { loadRegion } from "@/content/maps";
-import { StaticSet, segmentHitsProjectileBlocker } from "../world";
+import { segmentHitsProjectileBlocker, staticSetFor } from "../world";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { World } from "../bootstrap";
 import type { Sim } from "../bootstrap";
@@ -132,8 +132,6 @@ export const ProjectileSystem: SystemDef = {
  * index**, and `resolveUnitHits` relies on that order for its ascending hit-set
  * insertion. Nothing here reorders or sorts for a gameplay result.
  */
-const staticByRegion = new WeakMap<object, StaticSet>();
-
 /** The step's world test for the loaded region, or `undefined` with no authored region. */
 function worldBlocksOf(
   stage: { readonly regionId?: string } | undefined,
@@ -141,20 +139,7 @@ function worldBlocksOf(
   if (stage?.regionId === undefined) return undefined;
   const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
   if (region === undefined) return undefined;
-  let set = staticByRegion.get(region);
-  if (set === undefined) {
-    set = new StaticSet(
-      region.bounds,
-      region.wallHeightM,
-      region.obstacles.map((o) => ({
-        ...o.aabb,
-        blocksLineOfSight: o.blocksLineOfSight,
-        blocksProjectiles: o.blocksProjectiles,
-      })),
-    );
-    staticByRegion.set(region, set);
-  }
-  const built = set;
+  const built = staticSetFor(region);
   return (ax, ay, az, bx, by, bz, r) =>
     segmentHitsProjectileBlocker(built, ax, ay, az, bx, by, bz, r);
 }

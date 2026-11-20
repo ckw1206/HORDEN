@@ -96,6 +96,11 @@ export interface CharacterModel {
    * nothing.
    */
   setGlow?(r: number, g: number, b: number, amount: number): void;
+  /**
+   * Multiply every body material's own colour by the linear `(r, g, b)` (`R-30.8` the stun tint);
+   * `(1, 1, 1)` restores the file's colour. Allocates nothing.
+   */
+  setTint?(r: number, g: number, b: number): void;
   /** Advance the mixer by `dtSeconds`. */
   update(dtSeconds: number): void;
   dispose(): void;
@@ -115,7 +120,11 @@ export async function createCharacterModel(
     PRES_OUTLINE_WIDTH_M * OUTLINE_DEPTH_FACTOR,
   );
   const owned: Material[] = [outline, bakedOutline];
-  const glowing: { readonly material: MeshToonMaterial; readonly base: Color }[] = [];
+  const glowing: {
+    readonly material: MeshToonMaterial;
+    readonly base: Color;
+    readonly baseColor: Color;
+  }[] = [];
   const geometries: BufferGeometry[] = [];
   const skinned: SkinnedMesh[] = [];
 
@@ -138,6 +147,7 @@ export async function createCharacterModel(
         glowing.push({
           material: toon as MeshToonMaterial,
           base: (toon as MeshToonMaterial).emissive.clone(),
+          baseColor: (toon as MeshToonMaterial).color.clone(),
         });
         materials.set(m, toon);
         owned.push(toon);
@@ -180,6 +190,12 @@ export async function createCharacterModel(
       for (let i = 0; i < glowing.length; i += 1) {
         const { material, base } = glowing[i]!;
         material.emissive.setRGB(base.r + r * amount, base.g + g * amount, base.b + b * amount);
+      }
+    },
+    setTint(r: number, g: number, b: number): void {
+      for (let i = 0; i < glowing.length; i += 1) {
+        const { material, baseColor } = glowing[i]!;
+        material.color.setRGB(baseColor.r * r, baseColor.g * g, baseColor.b * b);
       }
     },
     play(clip: string, rate = 1): void {

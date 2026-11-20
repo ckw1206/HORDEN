@@ -10,6 +10,7 @@
  * keeps the direction `buildSolidSet` infers.
  */
 
+import { StaticSet, type StaticBounds, type StaticVolume } from "./static";
 import { buildSolidSet, type SolidBox, type SolidSet } from "./sweep";
 
 type SolidPlatforms = Parameters<typeof buildSolidSet>[1];
@@ -64,5 +65,35 @@ export function enemySolidsFor(region: RegionGeometry): SolidSet {
   if (hit !== undefined) return hit;
   const built = buildSolidSet(region.floorY, NO_PLATFORMS, region.obstacles);
   enemyCache.set(region, built);
+  return built;
+}
+
+/** What `staticSetFor` reads of a region: the obstacle volumes with their blocking flags. */
+export interface StaticRegionGeometry {
+  readonly bounds: StaticBounds;
+  readonly wallHeightM: number;
+  readonly obstacles: readonly {
+    readonly aabb: StaticBounds & { readonly minY: number; readonly maxY: number };
+    readonly blocksLineOfSight: boolean;
+    readonly blocksProjectiles: boolean;
+  }[];
+}
+
+const staticCache = new WeakMap<object, StaticSet>();
+
+/**
+ * The region's static grid over its obstacles (`07` §3.3), built once per region record. It
+ * holds no platforms or ramps, so a flag-filtered query over it sees them as open space.
+ */
+export function staticSetFor(region: StaticRegionGeometry): StaticSet {
+  const hit = staticCache.get(region);
+  if (hit !== undefined) return hit;
+  const volumes: StaticVolume[] = region.obstacles.map((o) => ({
+    ...o.aabb,
+    blocksLineOfSight: o.blocksLineOfSight,
+    blocksProjectiles: o.blocksProjectiles,
+  }));
+  const built = new StaticSet(region.bounds, region.wallHeightM, volumes);
+  staticCache.set(region, built);
   return built;
 }

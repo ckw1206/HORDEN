@@ -159,6 +159,11 @@ export function selectDash(state: RunUiState): UiProjection["dash"] | null {
   return state.projection?.dash ?? null;
 }
 
+/** The player's stun for the dash row's drain bar (H14, `R-30.8`); `null` before the first projection. */
+export function selectStun(state: RunUiState): NonNullable<UiProjection["stun"]> | null {
+  return state.projection?.stun ?? null;
+}
+
 /** The F2 build and run-stat figures (`08` §8.1); frozen at `RunEnded` for the F5 recap. */
 export function selectTally(state: RunUiState): RunTallySnapshot {
   return state.tally;

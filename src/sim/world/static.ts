@@ -364,3 +364,65 @@ export function segmentHitsProjectileBlocker(
   }
   return false;
 }
+
+/**
+ * Whether the horizontal segment `(ax, az)` to `(bx, bz)` at height `rayY` crosses a volume whose
+ * `blocksLineOfSight` is true and whose vertical extent holds `rayY` (`R-5.18`, `07` §5.4).
+ * Broad phase is the static grid over the segment's box; narrow phase is a slab test per
+ * candidate in ascending record order (`R-2.11`). A line that only touches a face grazes and
+ * stays clear; a step volume below `rayY` never blocks. Platforms and ramps are not in a
+ * `StaticSet`, so they see through. Arithmetic is `+ - * /` and comparisons (`R-16.6`);
+ * nothing is allocated.
+ */
+export function segmentBlocksLineOfSight(
+  set: StaticSet,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  rayY: number,
+): boolean {
+  segmentBox.minX = ax < bx ? ax : bx;
+  segmentBox.maxX = ax < bx ? bx : ax;
+  segmentBox.minZ = az < bz ? az : bz;
+  segmentBox.maxZ = az < bz ? bz : az;
+  queryStatic(set, segmentBox, segmentCandidates, "blocksLineOfSight");
+  const dx = bx - ax;
+  const dz = bz - az;
+  for (let i = 0; i < segmentCandidates.length; i += 1) {
+    const v = set.volumes[segmentCandidates.indices[i]!]!;
+    if (!(v.minY < rayY && rayY < v.maxY)) continue;
+    let tEnter = 0;
+    let tExit = 1;
+    if (dx === 0) {
+      if (ax <= v.minX || ax >= v.maxX) continue;
+    } else {
+      let tLow = (v.minX - ax) / dx;
+      let tHigh = (v.maxX - ax) / dx;
+      if (tLow > tHigh) {
+        const swap = tLow;
+        tLow = tHigh;
+        tHigh = swap;
+      }
+      if (tLow > tEnter) tEnter = tLow;
+      if (tHigh < tExit) tExit = tHigh;
+      if (tEnter >= tExit) continue;
+    }
+    if (dz === 0) {
+      if (az <= v.minZ || az >= v.maxZ) continue;
+    } else {
+      let tLow = (v.minZ - az) / dz;
+      let tHigh = (v.maxZ - az) / dz;
+      if (tLow > tHigh) {
+        const swap = tLow;
+        tLow = tHigh;
+        tHigh = swap;
+      }
+      if (tLow > tEnter) tEnter = tLow;
+      if (tHigh < tExit) tExit = tHigh;
+      if (tEnter >= tExit) continue;
+    }
+    return true;
+  }
+  return false;
+}

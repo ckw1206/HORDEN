@@ -93,6 +93,8 @@ export interface RenderSnapshot {
     z: number;
     rotY: number;
     grounded: boolean;
+    /** Whether the player is stunned (`R-8.9`): the `Player` row's `stunTicksLeft` is above 0. Render only (`R-30.8`). */
+    stunned: boolean;
   };
   /** Sim-owned lock target (R-4.4); publish-only, render reads it (R-16.7 packed handle). */
   lockOnHandle: EntityHandle | null;
@@ -219,6 +221,11 @@ export interface UiProjection {
    * seconds (`R-1.1`).
    */
   dash: { charges: number; chargesMax: number; rechargeLeft: number; rechargeMax: number };
+  /**
+   * The player's stun for the HUD's drain bar (`R-30.8`): `left` of `max` in seconds (`R-1.1`),
+   * `left` 0 while not stunned. `max` is the stun's full length at the player's status resist.
+   */
+  stun?: { left: number; max: number };
   /**
    * The 1-based wave of a wave region (`R-1.6`, `R-11.22`); absent in every other stage
    * state. Replaces the event reducer `08` §6.2 H11 was built on.

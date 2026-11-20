@@ -101,4 +101,12 @@ export {
 } from "./status-looks";
 export type { StatusLook } from "./status-looks";
 export { createStatusFx } from "./status-fx";
+export {
+  STUN_ICON_SIZE_M,
+  STUN_PULSE_PERIOD_TICKS,
+  STUN_TINT_MULT,
+  stunPulsePeriod,
+  stunStrength,
+  stunTintAt,
+} from "./stun-look";
 export type { StatusFx, StatusFrame, StatusGlow, StatusTintTarget } from "./status-fx";

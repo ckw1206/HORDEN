@@ -54,6 +54,7 @@ const PROJECTION_KEYS = {
   round: true,
   choice: true,
   dash: true,
+  stun: true,
   waveIndex: true,
   portal: true,
   regionNameKey: true,

@@ -1179,7 +1179,7 @@
 
 ## D-453 — The `verdant_maw` guardian taunt: reach, duration and priority, movement only
 
-- **Date:** 2026-11-15 (coordinator, under the owner's instruction to build the open gameplay items; **owner to confirm**).
+- **Date:** 2026-11-15 (coordinator, under the owner's instruction to build the open gameplay items; owner-confirmed 2026-11-20, D-556).
 - **Decision:** a taunting summon is one whose ability record carries a cleave (a `summon` block with a positive `baseDamage` and `radiusM`; today only `verdant_maw`). Its taunt reach is the record's cleave `radiusM`, and it lasts for the summon's life (`summon.lifetimeS`, `R-5.16`): a summon that has expired is no longer in the `Summon` store. An enemy within that reach is drawn to the summon instead of the player. Priority: the nearest taunting summon in reach wins; equal distances break by ascending entity index (`R-2.11`). An enemy in no summon's reach chases the player. The taunt pulls enemy movement only (aggro distance and the behaviour module's target): attacks still target the player alone, and enemies cannot damage the guardian.
 - **State:** built. `EnemyAISystem` sets each enemy's think target from `sim/ai/taunt` before its think; `EnemyAttackSystem` is unchanged and measures range to the player. `tests/unit/ai/taunt-movement.test.ts` fails if the hook is removed and shows an enemy outside the reach still chasing the player. `04` §3.2's ultimates table and the `verdant_maw` record's header say the same.
 - **Why:** `04` §3.2 says the guardian "taunts and cleaves" and gives no number, and no rule gives a taunt's reach, duration or priority (D-273, D-280). Reusing the record's own cleave radius and the summon's lifetime adds no new value, so it is the smallest reversible option. No rule gives the guardian health, so letting enemies attack it would need an invented number; movement only keeps the record honest.
@@ -1203,14 +1203,14 @@
 
 ## D-456 — Frost Shard's level-4 step is a second shard
 
-- **Date:** 2026-11-14 (skills enrichment; the STATUS gap "Frost Shard has no L4 track entry"). Owner to confirm.
+- **Date:** 2026-11-14 (skills enrichment; the STATUS gap "Frost Shard has no L4 track entry"). Owner-confirmed 2026-11-20, D-556.
 - **Decision:** `frost_shard` level 4 is `projectileCount +1`, `cinder_bolt`'s level-4 step. `04` §3.1 #5 named `homingTurnRate +1.0`, but `R-5.8` fixes one global `HOMING_TURN_RATE_RAD_PER_S` for every homing projectile and the runtime never reads the per-record `homingTurnRateRadPerS`, so that step would change a rulebook value.
 - **Why:** the two tracks have the same shape (L2 damage, L3 status chance, L5 damage), so the sibling's L4 is the nearest authored precedent.
 - **Reversal:** replace the level-4 entry in `src/content/abilities/frost-shard.ts`; a per-ability turn rate instead needs an `R-5.8` amendment.
 
 ## D-457 — A `slamZone` eruption does not stun the player
 
-- **Date:** 2026-11-15 (coordinator, under the owner's instruction to build the open gameplay items; **owner to confirm**).
+- **Date:** 2026-11-15 (coordinator, under the owner's instruction to build the open gameplay items; owner-confirmed 2026-11-20, D-556).
 - **Decision:** `R-8.9` says stun "is applied by boss attacks". A boss move hit (`R-12.14`) is a boss attack and stuns the player (`06` §11.1). A `slamZone` eruption (`R-12.8`) is an arena hazard raised by a phase hook, not a move, and does not stun.
 - **Why:** no rule says whether a hazard counts as a boss attack. Stunning only on move hits is the narrower reading. It adds no stun source the rulebook does not name, and a player caught by an eruption keeps control to leave the next one.
 - **Reversal:** call the same stun from the `slamZone` eruption's damage path and amend `06` §11.1.
@@ -2198,3 +2198,17 @@
 - **Evidence:** `tests/unit/services/input/pad-xinput-layout.test.ts`, `tests/unit/ui/pad-tabs.test.ts`, `tests/unit/ui/pad-info.test.tsx`, `tests/browser/gamepad-deck.spec.ts` (both mappings).
 - **Reversal:** revert the commits; R-33.16 to R-33.19 get tombstones.
 - **Date:** 2026-11-20. Owner to confirm.
+
+## D-556 — Design gaps: retire `bulwark_tide`, stun only from heavy boss moves with an immunity window and a look, real line of sight
+
+- **Source:** the owner reviewed `docs/design/research/design-gaps-proposal.md` and approved every recommendation in it.
+- **Date:** 2026-11-20. Owner-approved.
+- **Decision:**
+  1. **`bulwark_tide` is retired** (resolves D-469's open note, supersedes D-454 (3) and D-150 (2)). The ability record, its registry entry and every test and doc line that named it are removed. No class pool or creature record held it (R-21.1), so no run changes. The shield engine (`grantShield`, the `health-system` drain) stays: `broodroot` uses it. `verdant_maw` is not part of this ruling.
+  2. **Frost Shard L4 stays one more shard** (D-456 confirmed). No number changes.
+  3. **Player stun (R-8.12, R-30.8).** Only a `heavy` boss move stuns the player; the light swipe and cleave deal damage only. After a stun ends the player is immune to stun for `STUN_IMMUNITY_S` = 1.5 s. A `slamZone` eruption does not stun (D-457 confirmed) and no non-boss enemy stuns the player. The stun shows as a body tint `STUN_TINT_MULT` (0.60, 0.60, 1.00), an icon of `STUN_ICON_SIZE_M` 0.70 m, a pulse of `STUN_PULSE_PERIOD_TICKS` 20 ticks (0 and steady under `reduceMotion`) and a drain bar on the HUD's dash row. The acceptance bound for the lock probe is a stunned fraction of at most 0.30; it is a measured bound, not a rule.
+  4. **Verdant Maw taunt** stays movement only, with no guardian health and no boss taunt (D-453 confirmed).
+  5. **Line of sight (R-5.18).** The grid query honours `blocksLineOfSight`, takes the ray at the caster's capsule centre (0.85 m), and platforms and ramps see through. No content flag changes: `requireLineOfSight` stays false on every ability, and the enemy path still ignores line of sight (R-11.7). Requiring line of sight on abilities and a line-of-sight gate for ranged enemies are not decided and not built. `07` §5.4's "permissive stub" sentence is corrected.
+- **Why:** the shield had no authored amount and no host class, so retiring it adds no rulebook value. Stun from a light move came without the full-length telegraph that R-12.6 gives heavy moves, and nothing stopped one stun landing on the tick control returned. The query that answered line of sight was blind to the flags and counted platforms, the opposite of `07` §5.4.
+- **Measured:** see the entries below as they are filled by the build.
+- **Reversal:** (1) restore the record from git history. (3) drop the heavy gate and the immunity column and re-record the fixtures; the look is independent. (5) point `buildTargetingWorld` back at `segmentBlocked`.

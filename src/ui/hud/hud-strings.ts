@@ -36,6 +36,8 @@ const EN = {
   portalPrompt: "Hold position to activate",
   /** H14: the dash pips label. */
   dash: "Dash",
+  /** H14: the stun drain bar's label (`R-30.8`). */
+  stunned: "Stunned",
   /** H10: the persistent enrage tag (`08` §6.6, `R-12.7`). */
   enraged: "Enraged",
   /** The persistent marker on the `13` §10 stress scene, which saves nothing (D-557). */
@@ -76,6 +78,7 @@ export const HUD_CATALOG = defineCatalog(EN, {
   elite: "精英",
   portalPrompt: "停留原地以啟動",
   dash: "衝刺",
+  stunned: "暈眩",
   enraged: "狂暴",
   stressSceneMarker: "壓力測試場景：不儲存",
   ultimate: "終極技",

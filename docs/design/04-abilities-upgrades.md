@@ -230,7 +230,7 @@ statusApplications: [{ kind: "Freeze", chance: 0.20 }]   // R-8.6 immunity appli
 synergyTags: ["multiElement", "sustain"]   // R-10.13 members only; element stays "Water" (R-6.5/R-6.6)
 upgradeTrack: L2 dmg×1.20 · L3 Freeze chance · L4 projectileCount+1 · L5 dmg×1.35
 ```
-_L4 is `projectileCount +1`, not `homingTurnRate +1.0`: R-5.8 fixes one global `HOMING_TURN_RATE_RAD_PER_S` for every homing projectile, and the runtime never reads the per-record `homingTurnRateRadPerS`, so a turn-rate step would change a rulebook value. The substitute is `cinder_bolt`'s L4 (§3.1 #1), whose track has the same shape (L2 damage, L3 status chance, L5 damage). `DECISIONS.md` D-456, owner to confirm._
+_L4 is `projectileCount +1`, not `homingTurnRate +1.0`: R-5.8 fixes one global `HOMING_TURN_RATE_RAD_PER_S` for every homing projectile, and the runtime never reads the per-record `homingTurnRateRadPerS`, so a turn-rate step would change a rulebook value. The substitute is `cinder_bolt`'s L4 (§3.1 #1), whose track has the same shape (L2 damage, L3 status chance, L5 damage). `DECISIONS.md` D-456, owner-confirmed in D-556._
 
 **6. `voltaic_arc` — pool ability (chain / multi-element).** *Lightning · aoe/chain · interval.*
 ```
@@ -272,7 +272,7 @@ upgradeTrack: L2 dmg×1.15 · L3 projectileCount+1 · L4 critChance+0.05 · L5 d
 |---|---|---|---|---|---|
 | `pyre_cataclysm` | `emberling` | Fire | `aoe_burst` | circle r=10, `multiHitTicks=3` | 3 spaced Fire waves, each applies Burn; boss CC immunity per R-12.10 declared |
 | `bulwark_tide` | `aquafin` | Water | `aura` | sphere r=5, `areaDurationS=4` | self defensive state: slow aura around player for 4 s. The shield is **not built**: no rule or design value gives its amount or duration (`DECISIONS.md` D-150 (2), D-454; owner to confirm) |
-| `verdant_maw` | `thornback` | Earth | `summon` | — | summons a guardian entity that taunts and cleaves for its lifetime (taunt pulls enemy movement; enemies cannot damage the guardian, `DECISIONS.md` D-453) |
+| `verdant_maw` | `thornback` | Earth | `summon` | — | summons a guardian entity that taunts and cleaves for its lifetime (taunt pulls enemy movement; enemies cannot damage the guardian, `DECISIONS.md` D-453, owner-confirmed in D-556) |
 
 All three use `trigger:"manual"`, `ultimateCooldownS` (R-5.15 reference value), are blocked while `FROZEN`/`STUNNED`/in `BOSS_INTRO`/`LEVEL_UP`/`PAUSED` (R-5.15), and occupy the single ultimate slot (R-5.1). Their effects are content; §1 keeps them data-only.
 

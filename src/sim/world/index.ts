@@ -30,8 +30,8 @@ export type { ElevationVolume, GroundSurface } from "./ground";
 export { buildSolidSet, clipByBox, rampBlocks, sampleSupportHeight, sweepAxis } from "./sweep";
 export type { SolidBox, SolidSet, SweepAxis } from "./sweep";
 
-export { enemySolidsFor, solidsFor } from "./solids";
-export type { RegionGeometry } from "./solids";
+export { enemySolidsFor, solidsFor, staticSetFor } from "./solids";
+export type { RegionGeometry, StaticRegionGeometry } from "./solids";
 export { enemyMoveBackend, setEnemyMoveBackend } from "./move-backend";
 export type { EnemyMoveBackend } from "./move-backend";
 export { probeBlocked, segmentBlocked, slideXZ } from "./slide";
@@ -45,6 +45,7 @@ export {
   StaticSet,
   createStaticCandidateBuffer,
   queryStatic,
+  segmentBlocksLineOfSight,
   segmentHitsProjectileBlocker,
   staticCellIndex,
 } from "./static";

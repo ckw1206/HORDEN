@@ -49,6 +49,7 @@ import {
   createEffectMesh,
   createEffectPool,
   createStatusFx,
+  stunTintAt,
   playCast,
   playCritBurst,
   playDashCue,
@@ -636,6 +637,7 @@ function assemble(
   );
   effectsRoot.add(statusFx.root);
   const playerGlow = { r: 0, g: 0, b: 0, amount: 0 };
+  const stunTint = [1, 1, 1];
   const statusTick = new Float64Array(1);
   // R-28.14: the factor each body is cleared at, for what is drawn for it.
   const crowdClear = createCrowdClear();
@@ -1095,7 +1097,7 @@ function assemble(
       marks.update(animDt);
       wisps.update(animDt);
       effectMesh.update(effects, reducedMotion, wisps, snapshot.player, bridge.attached, clock[0]!);
-      statusFx.update(snapshot, clock[0]!, crowdClear.scaleOf);
+      statusFx.update(snapshot, clock[0]!, crowdClear.scaleOf, reducedMotion);
       const frame: WorldFrame = snapshot;
       // The stone boxes of the authored tree and rock obstacles give way once their models draw.
       world.setObstacleModelsDrawn(natureProps.obstaclesDrawn);
@@ -1136,6 +1138,13 @@ function assemble(
           characters.glow(playerGlow.r, playerGlow.g, playerGlow.b, playerGlow.amount);
         } else {
           characters.glow(0, 0, 0, 0);
+        }
+        // R-30.8: a stunned player's body is multiplied toward the stun tint, steady under reduceMotion.
+        if (snapshot.player.stunned) {
+          stunTintAt(snapshot.tick, reducedMotion, stunTint);
+          characters.tint(stunTint[0]!, stunTint[1]!, stunTint[2]!);
+        } else {
+          characters.tint(1, 1, 1);
         }
 
         // R-28.10: a step the animation machine reads as a dash starts the dash cue once.

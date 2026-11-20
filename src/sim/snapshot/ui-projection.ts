@@ -44,9 +44,9 @@ import { ROUND_EVENT_DEFS } from "@/content/events";
 import type { Sim } from "../bootstrap";
 import type { AbilityInstance } from "../abilities";
 import type { BossStore } from "../boss";
-import type { HealthStore, PlayerRow } from "../combat";
+import { playerStunTicks, type HealthStore, type PlayerRow } from "../combat";
 import { DASH_RECHARGE_MIN_TICKS, DASH_RECHARGE_TICKS } from "../player";
-import { runDashRechargePct, xpToNext } from "../progression";
+import { runDashRechargePct, sumRunModifiers, xpToNext } from "../progression";
 import { PORTAL_CHARGE_TICKS, type StageState } from "../stage";
 
 /** The player is entity slot 1 in every `createSim` world (slot 0 is `NULL_HANDLE`). */
@@ -100,6 +100,7 @@ interface Scratch {
   /** The `Player` row's dash columns, copied by `onPlayerRow` (a closure made once). */
   dashCharges: number;
   dashRechargeTicks: number;
+  stunTicksLeft: number;
   readonly onPlayerRow: (index: number, row: PlayerRow) => void;
 }
 
@@ -123,6 +124,7 @@ export function createUiProjection(): UiProjection {
     activeAbilities: [],
     ultimate: { abilityId: "", cooldownLeft: 0, cooldownMax: 0, ready: false },
     dash: { charges: 0, chargesMax: 0, rechargeLeft: 0, rechargeMax: 0 },
+    stun: { left: 0, max: 0 },
     regionNameKey: "",
     // A pre-run projection is not in the level-up screen: `choice`, `boss`, `waveIndex` and
     // `portal` stay absent.
@@ -145,10 +147,12 @@ function scratchFor(out: UiProjection): Scratch {
       portal: { chargeTicks: 0, chargeTicksMax: PORTAL_CHARGE_TICKS },
       dashCharges: 0,
       dashRechargeTicks: 0,
+      stunTicksLeft: 0,
       onPlayerRow: (index, row) => {
         if (index !== PLAYER_SLOT_INDEX) return;
         made.dashCharges = row.dashCharges;
         made.dashRechargeTicks = row.dashRechargeTicks;
+        made.stunTicksLeft = row.stunTicksLeft;
       },
     };
     scratch = made;
@@ -236,6 +240,7 @@ function fillDash(
   const dash = out.dash;
   scratch.dashCharges = 0;
   scratch.dashRechargeTicks = 0;
+  scratch.stunTicksLeft = 0;
   const bound = player?.has(PLAYER_SLOT_INDEX) === true;
   if (bound) player.forEachRow(scratch.onPlayerRow);
   let period = Math.round(DASH_RECHARGE_TICKS * (1 - runDashRechargePct(run)));
@@ -244,6 +249,12 @@ function fillDash(
   dash.chargesMax = bound ? LIVE_TUNING.dashChargesBase : 0;
   dash.rechargeLeft = ticksToSeconds(scratch.dashRechargeTicks);
   dash.rechargeMax = bound ? ticksToSeconds(period) : 0;
+  // R-8.9, R-30.8: the stun drain bar's source; `max` is the stun's full length at the player's resist.
+  const stun = out.stun ?? (out.stun = { left: 0, max: 0 });
+  stun.left = bound ? ticksToSeconds(scratch.stunTicksLeft) : 0;
+  stun.max = bound
+    ? ticksToSeconds(playerStunTicks(sumRunModifiers(run, "statusResist", "pctAdd")))
+    : 0;
 }
 
 /** `R-1.6`, `R-1.9` — the wave number and the portal's charge, each present only while it exists. */
@@ -409,6 +420,7 @@ interface EdgeKey {
   portalLive: boolean;
   bossEnraged: boolean;
   dashCharges: number;
+  stunned: boolean;
 }
 
 interface ThrottleState {
@@ -446,6 +458,7 @@ function throttleFor(sim: Sim): ThrottleState {
         portalLive: false,
         bossEnraged: false,
         dashCharges: 0,
+        stunned: false,
       },
       published: false,
       lastTick: 0,
@@ -480,6 +493,7 @@ function edgeChanged(probe: UiProjection, last: EdgeKey): boolean {
     (probe.portal !== undefined) !== last.portalLive ||
     (probe.boss?.enraged ?? false) !== last.bossEnraged ||
     probe.dash.charges !== last.dashCharges ||
+    (probe.stun !== undefined && probe.stun.left > 0) !== last.stunned ||
     offerChanged(probe.choice?.candidates, last.choiceIds)
   );
 }
@@ -516,6 +530,7 @@ function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
   last.portalLive = probe.portal !== undefined;
   last.bossEnraged = probe.boss?.enraged ?? false;
   last.dashCharges = probe.dash.charges;
+  last.stunned = probe.stun !== undefined && probe.stun.left > 0;
   const candidates = probe.choice?.candidates;
   const count = candidates?.length ?? 0;
   last.choiceIds.length = count;

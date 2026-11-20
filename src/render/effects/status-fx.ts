@@ -36,6 +36,8 @@ import {
   STATUS_LOOKS,
 } from "./status-looks";
 import { VFX_SPRITES } from "./shapes";
+import { STUN_ICON_SIZE_M, stunPulsePeriod } from "./stun-look";
+import { PLAYER_CAPSULE_HEIGHT_M } from "@/content/player";
 
 const SLOTS = 4096;
 /** Presentation choice (no rule ID): a body shrunk below this share of whole (`R-28.14`) draws no status sprite. */
@@ -48,6 +50,11 @@ const ATLAS_URL = new URL("./assets/kenney/atlas.png", import.meta.url).href;
 
 /** What the sprite pass reads of a snapshot. */
 export type StatusFrame = Pick<RenderSnapshot, "entities" | "entityHandles" | "player">;
+
+/** `R-30.8`: the stun icon's atlas cell, colour and height over the player's feet (presentation choices, no rule ID). */
+const STUN_ICON_SPRITE = "star";
+const STUN_ICON_COLOUR = 0xcfd4ff;
+const STUN_ICON_LIFT_M = 0.35;
 
 /** What the tracker needs of the animator. */
 export interface StatusTintTarget {
@@ -81,6 +88,7 @@ export interface StatusFx {
     frame: Readonly<StatusFrame>,
     clockS: number,
     scaleOf?: ((handle: number) => number) | null,
+    reducedMotion?: boolean,
   ): void;
   /** The statuses `handle` carries, as a bit set over `STATUS_KINDS`; `0` when none. */
   maskOf(handle: number): number;
@@ -209,6 +217,8 @@ export function createStatusFx(
   const slotHandle = new Float64Array(SLOTS);
   const mask = new Uint8Array(SLOTS);
   const until = new Float64Array(SLOTS * KINDS);
+  const stunRgb = rgbOf(STUN_ICON_COLOUR);
+  const stunCell = VFX_SPRITES.indexOf(STUN_ICON_SPRITE);
   const clockNow = new Float64Array(1);
   const liveCount = new Int32Array(1);
 
@@ -300,9 +310,35 @@ export function createStatusFx(
       out.amount = GLOW_AMOUNT;
       return true;
     },
-    update(frame, clockS, scaleOf = null): void {
+    update(frame, clockS, scaleOf = null, reducedMotion = false): void {
       clockNow[0] = clockS;
       let n = 0;
+      // R-30.8: a stunned player's icon comes first, above the head. A body shrunk away by the
+      // run-end clearing draws none; under reduceMotion it stays put and steady.
+      if (frame.player.stunned) {
+        const follow = scaleOf === null ? 1 : scaleOf(frame.player.handle);
+        if (follow > STATUS_FX_MIN_SCALE) {
+          const size = STUN_ICON_SIZE_M * follow;
+          const period = stunPulsePeriod(reducedMotion);
+          const spin = period === 0 ? 0 : clockS * 3;
+          matrices.fill(0, 0, 16);
+          matrices[0] = size;
+          matrices[5] = size;
+          matrices[10] = 1;
+          matrices[12] = frame.player.x;
+          matrices[13] = frame.player.y + (PLAYER_CAPSULE_HEIGHT_M + STUN_ICON_LIFT_M) * follow;
+          matrices[14] = frame.player.z;
+          matrices[15] = 1;
+          colour[0] = stunRgb[0]!;
+          colour[1] = stunRgb[1]!;
+          colour[2] = stunRgb[2]!;
+          fx[0] = 1;
+          fx[1] = 0;
+          fx[2] = spin;
+          fx[3] = stunCell;
+          n = 1;
+        }
+      }
       const handles = frame.entityHandles;
       const lanes = frame.entities;
       const px = frame.player.x;

@@ -89,6 +89,7 @@ export function makeSnapshot(rows: readonly RowSpec[], opts: SnapshotOptions): R
       z: p.z ?? 0,
       rotY: p.rotY ?? 0,
       grounded: true,
+      stunned: false,
     },
     lockOnHandle: null,
     bosses: [],

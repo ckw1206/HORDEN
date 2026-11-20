@@ -202,6 +202,7 @@ interface ProjectileReadStore {
 /** The `Player` store's membership test, structurally. */
 interface PlayerReadStore {
   has?(index: number): boolean;
+  getField?(index: number, field: "stunTicksLeft"): number | undefined;
 }
 
 /** The run state the producer reads: the player's position and the live orbs. */
@@ -413,6 +414,12 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   player.grounded =
     (world.progression as { readonly playerGrounded?: boolean } | undefined)?.playerGrounded ??
     true;
+  player.stunned =
+    playerBound &&
+    ((world.stores.byName.get("Player") as PlayerReadStore | undefined)?.getField?.(
+      PLAYER_SLOT_INDEX,
+      "stunTicksLeft",
+    ) ?? 0) > 0;
   backSnapshot.lockOnHandle = readLockOnHandle(world.stores.byName);
   fillWorldFields(sim, scout, back, backSnapshot);
 
@@ -801,7 +808,7 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
     entityHandles: buffer.handlesView,
     orbValues: buffer.valuesView,
     lootItems: buffer.itemsView,
-    player: { handle: NULL_HANDLE, x: 0, y: 0, z: 0, rotY: 0, grounded: true },
+    player: { handle: NULL_HANDLE, x: 0, y: 0, z: 0, rotY: 0, grounded: true, stunned: false },
     lockOnHandle: null,
     bosses: [],
     regionIndex: 0,

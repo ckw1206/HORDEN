@@ -54,6 +54,7 @@ vi.mock("@/render/scene/character-actors", async (importOriginal) => {
         actors.cued.push([skillId, yaw]);
       },
       glow(): void {},
+      tint(): void {},
       dispose(): void {},
     }),
   };

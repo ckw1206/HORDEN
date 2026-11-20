@@ -130,7 +130,9 @@ export const HUD_CSS = `
 .hz-status-chip[data-testid="hud-status-Shock"] .hz-status-icon{background:var(--hz-el-lightning)}
 .hz-status-chip[data-testid="hud-status-Poison"] .hz-status-icon{background:var(--hz-go)}
 .hz-status-chip[data-testid="hud-status-Vulnerability"] .hz-status-icon{background:var(--hz-el-shadow)}
-.hz-dash{display:flex;align-items:center;gap:7px}
+.hz-dash{position:relative;display:flex;align-items:center;gap:7px}
+.hz-stun-bar{position:absolute;left:0;right:0;top:-10px;height:6px;background:var(--hz-sand);border:2px solid var(--hz-ink);box-sizing:content-box}
+.hz-stun-fill{height:100%;width:calc(var(--hz-stun,0) * 1%);background:var(--hz-el-water);transition:width 0.1s linear}
 .hz-dash-icon{color:var(--hz-ink)}
 .hz-dash-pip{width:12px;height:12px;background:var(--hz-sand);border:2px solid var(--hz-ink);transform:rotate(45deg)}
 .hz-dash-pip[data-state="lit"]{background:var(--hz-go)}

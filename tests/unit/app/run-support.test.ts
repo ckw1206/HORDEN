@@ -31,6 +31,7 @@ function filled(): UiProjection {
   const source = createUiProjection();
   source.phase = "LEVEL_UP";
   source.hp = 7;
+  source.stun = { left: 0.3, max: 0.6 };
   source.activeAbilities = [
     { slotIndex: 0, abilityId: "a", level: 2, cooldownLeft: 1, cooldownMax: 2 },
   ];
@@ -63,7 +64,9 @@ describe("copyProjection", () => {
     source.choice!.candidates.length = 0;
     source.round!.index = 9;
     source.round!.event!.remainingS = 0;
+    source.stun!.left = 0;
     expect(copy.hp).toBe(7);
+    expect(copy.stun).toEqual({ left: 0.3, max: 0.6 });
     expect(copy.activeAbilities[0]!.level).toBe(2);
     expect(copy.ultimate.ready).toBe(false);
     expect(copy.boss!.hp).toBe(9);

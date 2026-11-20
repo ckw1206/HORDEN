@@ -8,7 +8,7 @@ import { makeSim } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { buildTargetingWorld } from "@/sim/systems/targeting-system";
 import { createCandidateBuffer } from "@/sim/spatial";
-import { solidsFor } from "@/sim/world";
+import { staticSetFor } from "@/sim/world";
 import { PLAYER_CAPSULE_HEIGHT_M } from "@/content/player";
 import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
 
@@ -27,10 +27,10 @@ describe("TargetingSystem line of sight (R-5.7)", () => {
     const h = harness();
     h.step(1);
     const regionId = h.sim.world.stage.regionId as RegionDef["id"];
-    const box = solidsFor(requireRegion(regionId)).boxes.find(
-      (b) => !b.isRamp && b.maxX - b.minX > 0.5 && b.maxZ - b.minZ > 0.5,
+    const box = staticSetFor(requireRegion(regionId)).volumes.find(
+      (b) => b.blocksLineOfSight && b.maxX - b.minX > 0.5 && b.maxZ - b.minZ > 0.5,
     );
-    expect(box, `region ${regionId} has a non-ramp solid`).toBeDefined();
+    expect(box, `region ${regionId} has a line-of-sight-blocking obstacle`).toBeDefined();
     const world = buildTargetingWorld(h.sim, createCandidateBuffer());
     const cz = (box!.minZ + box!.maxZ) / 2;
     // The ray runs at the caster's capsule centre, half the capsule above its feet (R-2.7).
@@ -53,8 +53,8 @@ describe("TargetingSystem line of sight from a grounded caster (R-5.7)", () => {
     const h = harness();
     h.step(1);
     const regionId = h.sim.world.stage.regionId as RegionDef["id"];
-    const box = solidsFor(requireRegion(regionId)).boxes.find(
-      (b) => !b.isRamp && b.minY <= 0 && b.maxY > 1 && b.maxX - b.minX > 0.5,
+    const box = staticSetFor(requireRegion(regionId)).volumes.find(
+      (b) => b.blocksLineOfSight && b.minY <= 0 && b.maxY > 1 && b.maxX - b.minX > 0.5,
     );
     expect(box, `region ${regionId} has a floor-standing solid over 1 m`).toBeDefined();
     const world = buildTargetingWorld(h.sim, createCandidateBuffer());

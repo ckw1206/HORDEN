@@ -323,6 +323,8 @@ _Why: deterministic, non-recursive trigger ordering prevents infinite chains and
 
 **R-5.17 — Ability cooldown persistence.** Cooldowns are per-ability-instance state that survives level-up, pause, and region transitions; they are reset to ready only at run start and on ability evolution (R-10.12).
 
+**R-5.18 — Line-of-sight query.** `hasLineOfSight(from, to)` of R-5.7 is true when the horizontal segment at the ray height crosses no static volume whose `blocksLineOfSight` is true and whose vertical extent holds that height. The ray height is the caster's `y` plus `PLAYER_CAPSULE_HEIGHT_M ÷ 2` (0.85 m; R-2.7, derived, no constant of its own). A segment that only touches a face grazes and stays clear. Obstacles and generated solid props carry the flag as authored (`07` §5.1); a step obstacle carries it false. Platforms and ramps never block (`07` §5.4). The query is a grid broad phase over the segment's box (`queryStatic`, ascending record index, R-2.11) and a slab test per candidate; arithmetic is `+ − × ÷` and comparisons (R-16.6) and it allocates nothing. It is evaluated at fire time only (R-5.7) and no cache is kept. `LOS_QUERY_BUDGET_MS` is reported by the probe, not gated (`13` §12). No ability record sets `requireLineOfSight` and the enemy path (R-11.7) ignores line of sight, so no run's hash depends on the answer.
+
 ---
 
 ## 6. Damage pipeline
@@ -1100,6 +1102,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `GLOBAL_COOLDOWN_S` | 0.0 | s | R-5.4 |
 | `DIRECTIONAL_CONE_DEG` | 45 | deg | R-5.6 |
 | `RANGE_EPSILON_M` | 0.05 | m | R-5.7 |
+| `LOS_QUERY_BUDGET_MS` | 0.10 | ms per tick at the R-11.14 stress scene, reported not gated | R-5.18 |
 | `HOMING_TURN_RATE_RAD_PER_S` | 3.0 | rad/s | R-5.8 |
 | `DEFAULT_PROJECTILE_LIFETIME_S` | 3.0 | s | R-5.9 |
 | `DEFAULT_PROJECTILE_MAX_LIFETIME_S` | 8.0 | s | R-5.9 |
@@ -2390,6 +2393,8 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 
 **R-30.7 — Status looks.** Each status of R-8.3 has a look in `STATUS_LOOKS`: a colour multiplier (`tint`), a pulse amount, an atlas sprite cell, a sprite colour and size, and a priority. A `StatusApplied` sets the status's bit on the target and a `StatusExpired` clears it. The enemy's drawn colour is multiplied by the mean of the multipliers of its statuses, except that Freeze overrides the others, so a frozen enemy reads as one flat icy colour. Each affected entity within `STATUS_FX_RANGE_M` of the player draws a sprite for each of its `STATUS_FX_PER_ENTITY_MAX` highest-priority statuses, up to `STATUS_FX_LIVE_MAX` sprites in all, the player's first and then in snapshot order. The sprites loop on the render clock. A slot whose entity handle changes starts with no status.
 
+**R-30.8 — Stun look.** While the player is stunned (R-8.9: the `Player` row's stun count is above 0) the snapshot's `player.stunned` is true, and the render and the HUD show it three ways. The player's body colour is multiplied toward `STUN_TINT_MULT`; a sprite of size `STUN_ICON_SIZE_M` hangs above the head; and the HUD's dash row shows a bar that drains from full to empty over the stun (the UI projection's `stun.left` of `stun.max`, in seconds). The tint pulses with period `STUN_PULSE_PERIOD_TICKS`, a function of the sim tick and never a clock. Under `reduceMotion` the period is 0: the tint is steady, the icon neither turns nor flickers, and nothing shakes the camera; the stun itself is unchanged (R-14.11). The icon and the bar carry the state without the tint, so colour is never its only cue. All of it is a read-only projection: no sim state, no hash input, and the determinism fixtures do not move for it.
+
 ### Constants (section 30)
 
 | Constant | Value | Unit | Rule |
@@ -2416,6 +2421,9 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 | `STATUS_FX_LIVE_MAX` | 96 | sprites | R-30.7 |
 | `STATUS_FX_RANGE_M` | 24 | m | R-30.7 |
 | `STATUS_FX_PER_ENTITY_MAX` | 2 | sprites | R-30.7 |
+| `STUN_TINT_MULT` | (0.60, 0.60, 1.00) | × colour while stunned | R-30.8 |
+| `STUN_ICON_SIZE_M` | 0.70 | m, sprite above the head | R-30.8 |
+| `STUN_PULSE_PERIOD_TICKS` | 20 | ticks; 0 (steady) under `reduceMotion` | R-30.8 |
 
 ## 31. Audio
 

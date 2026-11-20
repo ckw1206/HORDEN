@@ -6,6 +6,7 @@ export {
   selectBoss,
   selectChoice,
   selectDash,
+  selectStun,
   selectEventBannerId,
   selectHudView,
   selectHudVisible,

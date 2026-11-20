@@ -78,6 +78,7 @@ function crowd(n: number, distance: number, playerIndex = 9999): StatusFrame {
       z: 0,
       rotY: 0,
       grounded: true,
+      stunned: false,
     },
   };
 }

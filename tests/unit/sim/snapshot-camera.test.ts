@@ -21,7 +21,7 @@ describe("02 §9.1 — camera?: never is enforced by the type", () => {
       alpha: 0,
       entities: new Float32Array(0),
       entityHandles: new Float64Array(0),
-      player: { handle: 0 as never, x: 0, y: 0, z: 0, rotY: 0, grounded: true },
+      player: { handle: 0 as never, x: 0, y: 0, z: 0, rotY: 0, grounded: true, stunned: false },
       lockOnHandle: null,
       bosses: [],
       ...emptyWorldFields(),
