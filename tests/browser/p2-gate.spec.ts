@@ -19,14 +19,13 @@ import {
   openOffer,
   someDemonMoved,
   startRegionBoxes,
-  wallMsForRunSeconds,
   type DriveTally,
   type KeyAxes,
 } from "./p15-bot";
 import { installProbe, kindsDrawn, readPositions, readProbe } from "./p15-probe";
 import { decodePngStats } from "./png-decode";
 import { throttleCpu } from "./support/cpu-throttle";
-import { wallBackstopMs, withinRunSeconds } from "./support/run-clock";
+import { wallBackstopMs, wallMsForRunSeconds, withinRunSeconds } from "./support/run-clock";
 
 /**
  * `[P2]` — the menus, hub, kinematics, boss and save-flow gate (`15-roadmap.md` §12 P2, `14`

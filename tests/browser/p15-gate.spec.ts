@@ -6,7 +6,7 @@ import { UPGRADE_DEFS } from "@/content/upgrades";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun } from "./p2-flow";
 import { throttleCpu } from "./support/cpu-throttle";
-import { wallBackstopMs, withinRunSeconds } from "./support/run-clock";
+import { wallBackstopMs, wallMsForRunSeconds, withinRunSeconds } from "./support/run-clock";
 import { decodePngStats } from "./png-decode";
 import { kindsDrawn, liveInstances, installProbe, readPositions, readProbe } from "./p15-probe";
 import {
@@ -17,7 +17,6 @@ import {
   newAbilityIsFireable,
   someDemonMoved,
   startRegionBoxes,
-  wallMsForRunSeconds,
   type BotPolicy,
   type KeyAxes,
   type OfferedCard,
