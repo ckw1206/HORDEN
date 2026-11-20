@@ -17,6 +17,8 @@
 
 import {
   Box3,
+  FileLoader,
+  LoaderUtils,
   type AnimationClip,
   type Bone,
   type BufferGeometry,
@@ -206,6 +208,8 @@ export function validateGltfCharacter(
 export interface LoadedCharacter {
   readonly gltf: LoadedGltf;
   readonly summary: GltfSummary;
+  /** The file's size as fetched, bytes; absent for a model that was not loaded from a file. */
+  readonly bytes?: number;
 }
 
 /**
@@ -215,7 +219,12 @@ export interface LoadedCharacter {
 export async function loadCharacterGltf(url: string, role: GltfRole): Promise<LoadedCharacter> {
   const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
   const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  // The bytes are fetched here, not by `loadAsync`, so the file's size is known (`R-27.17`).
+  const buffer = (await new FileLoader(loader.manager)
+    .setResponseType("arraybuffer")
+    .loadAsync(url)) as ArrayBuffer;
+  const gltf = await loader.parseAsync(buffer, LoaderUtils.extractUrlBase(url));
   const summary = summarizeGltf(gltf);
   const violations = validateGltfCharacter(summary, { file: url, role });
   if (violations.length > 0) {
@@ -224,7 +233,7 @@ export async function loadCharacterGltf(url: string, role: GltfRole): Promise<Lo
       `render/models: glTF model "${url}" breaks the model standard:\n${lines.join("\n")}`,
     );
   }
-  return { gltf, summary };
+  return { gltf, summary, bytes: buffer.byteLength };
 }
 
 /**

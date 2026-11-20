@@ -88,8 +88,11 @@ export {
   BAKE_TEXELS_PER_BONE,
   ENEMY_BAKED_CLIPS,
   ENEMY_BAKE_FPS,
+  ENEMY_CLIP_INDEX,
   ENEMY_MODEL_FILES,
   bakeEnemy,
+  enemyColliderWidthM,
+  validateEnemyFrame,
   validateEnemyModel,
 } from "./enemy-models";
 export type { BakedClip, BakedEnemy, EnemyClipName, EnemyModelEntry } from "./enemy-models";

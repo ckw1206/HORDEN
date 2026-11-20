@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Vector3, type SkinnedMesh } from "three";
+import { BufferAttribute, Vector3, type SkinnedMesh } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it } from "vitest";
@@ -16,7 +16,9 @@ import {
   ALL_LANE_RECIPES,
   GLTF_CLIPS,
   bakeEnemy,
+  enemyColliderWidthM,
   summarizeGltf,
+  validateEnemyFrame,
   validateEnemyModel,
   validateGltfCharacter,
   type BakedEnemy,
@@ -128,7 +130,7 @@ describe.each(LANES)("enemy model of lane %i", (lane) => {
 
   it("R-27.17: bakes inside the triangle, material and file budgets, and the registry states its triangles", async () => {
     const loaded = await load(lane);
-    const baked = bakeEnemy(loaded, loaded.file, loaded.bytes);
+    const baked = bakeEnemy(loaded, loaded.file, loaded.bytes, enemyColliderWidthM(id));
     expect(baked.triangles.lod0).toBeGreaterThan(baked.triangles.lod1);
     expect(baked.triangles.lod0).toBeLessThanOrEqual(MODEL_ENEMY_TRIANGLES_MAX);
     expect(baked.triangles.lod1).toBeLessThanOrEqual(MODEL_ENEMY_COARSE_TRIANGLES_MAX);
@@ -239,6 +241,18 @@ describe.each(LANES)("enemy model of lane %i", (lane) => {
     }
     const last = baked.clips.death.start + baked.clips.death.frames - 1;
     expect(distance(rest, skinned(baked, last))).toBeGreaterThan(0.1);
+    // Each clip differs from the idle clip frame for frame (the idle clip's last frame holds past
+    // its end), so a clip that is the idle clip under another name fails.
+    const idle = baked.clips.idle;
+    for (const name of ["attack", "hit", "death"] as const) {
+      const clip = baked.clips[name];
+      let most = 0;
+      for (let f = 0; f < clip.frames; f += 1) {
+        const same = skinned(baked, idle.start + Math.min(f, idle.frames - 1));
+        most = Math.max(most, distance(same, skinned(baked, clip.start + f)));
+      }
+      expect(most, `${name} against idle, frame for frame`).toBeGreaterThan(0.03);
+    }
   });
 
   it("R-27.18: idle and move close on their first pose; the table covers every row once", async () => {
@@ -321,5 +335,119 @@ describe("validateEnemyModel (R-27.17), negative controls", () => {
     expect(fields({ ...good, hasLevels: false })).toEqual(["scene"]);
     const [violation] = validateEnemyModel({ ...good, materials: 11 }, "public/x.glb");
     expect(violation).toMatchObject({ file: "public/x.glb", field: "materials", rule: "R-27.17" });
+  });
+});
+
+describe("validateEnemyModel UV sets and validateEnemyFrame (R-27.17, R-27.5, R-27.1, 09 §3.4)", () => {
+  const model = {
+    lod0Triangles: 1500,
+    lod1Triangles: 400,
+    materials: 5,
+    strideM: 1,
+    sameSkeleton: true,
+    hasLevels: true,
+    uvMeshes: 0,
+  };
+  const frame = {
+    widthM: 1,
+    minY: 0,
+    frontZ: 0.5,
+    leftLegX: 0.2,
+    rightLegX: -0.2,
+    colliderWidthM: 0.8,
+  };
+  const fields = (facts: Parameters<typeof validateEnemyFrame>[0]): string[] =>
+    validateEnemyFrame(facts, "x.glb").map((v) => v.field);
+
+  it("refuses a UV set and passes a model without one", () => {
+    expect(validateEnemyModel(model, "x.glb")).toEqual([]);
+    const [violation] = validateEnemyModel({ ...model, uvMeshes: 2 }, "public/x.glb");
+    expect(violation).toMatchObject({ file: "public/x.glb", field: "uv", rule: "R-27.17" });
+  });
+
+  it("passes a model that stands on the ground, faces +Z and is as wide as its collider", () => {
+    expect(fields(frame)).toEqual([]);
+    expect(fields({ ...frame, widthM: 0.8 })).toEqual([]);
+  });
+
+  it("names the file, the field and the rule for each way to break the frame or the width", () => {
+    expect(fields({ ...frame, widthM: 0.79 })).toEqual(["width"]);
+    expect(fields({ ...frame, minY: -0.5 })).toEqual(["frame"]);
+    expect(fields({ ...frame, minY: MODEL_FOOT_TOL_M + 0.01 })).toEqual(["frame"]);
+    expect(fields({ ...frame, frontZ: 0.1 })).toEqual(["frame"]);
+    expect(fields({ ...frame, leftLegX: -0.2, rightLegX: 0.2 })).toEqual(["frame"]);
+    expect(fields({ ...frame, leftLegX: undefined })).toEqual(["frame"]);
+    const [violation] = validateEnemyFrame({ ...frame, widthM: 0.1 }, "public/x.glb");
+    expect(violation).toMatchObject({ file: "public/x.glb", field: "width", rule: "R-27.17" });
+  });
+
+  it("skips the width and facing checks for a lane with no known collider", () => {
+    expect(fields({ ...frame, widthM: 0.1, frontZ: 0, colliderWidthM: undefined })).toEqual([]);
+  });
+
+  it("knows the collider width of every horde lane and of no other id", () => {
+    for (const lane of LANES) {
+      const id = ENEMY_MODEL_FILES[lane]!.file as keyof typeof DEMON_DIMS;
+      expect(enemyColliderWidthM(id)).toBe(DEMON_DIMS[id].w);
+    }
+    expect(enemyColliderWidthM("no_such_lane")).toBeUndefined();
+  });
+});
+
+describe("bakeEnemy refuses a file that breaks R-27.17 at load", () => {
+  const lane = MESH_KIND.ENEMY_BASIC;
+  const id = ENEMY_MODEL_FILES[lane]!.file;
+  const message = async (
+    change: (l: Awaited<ReturnType<typeof load>>) => void,
+    bytes?: number,
+    collider: number | undefined = enemyColliderWidthM(id),
+  ): Promise<string> => {
+    const loaded = await load(lane);
+    change(loaded);
+    try {
+      bakeEnemy(loaded, loaded.file, bytes ?? loaded.bytes, collider);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return "";
+  };
+
+  it("passes the committed file with its byte count and collider", async () => {
+    expect(await message(() => undefined)).toBe("");
+  });
+
+  it("refuses a file over the byte budget", async () => {
+    const text = await message(() => undefined, MODEL_ENEMY_FILE_BYTES_MAX + 1);
+    expect(text).toContain(": file:");
+    expect(text).toContain("R-27.17");
+    expect(text).toContain("enemies/basic_crawler.glb");
+  });
+
+  it("refuses a model with a UV set", async () => {
+    const text = await message(({ gltf }) => {
+      gltf.scene.traverse((n) => {
+        const mesh = n as SkinnedMesh;
+        if (mesh.isSkinnedMesh !== true) return;
+        const count = mesh.geometry.getAttribute("position").count;
+        mesh.geometry.setAttribute("uv", new BufferAttribute(new Float32Array(count * 2), 2));
+      });
+    });
+    expect(text).toContain(": uv:");
+    expect(text).toContain("R-27.17");
+  });
+
+  it("refuses a model narrower than its collider", async () => {
+    const text = await message(() => undefined, undefined, 40);
+    expect(text).toContain(": width:");
+    expect(text).toContain("R-27.17");
+  });
+
+  it("refuses a model facing -Z", async () => {
+    const text = await message(({ gltf }) => {
+      gltf.scene.rotation.y = Math.PI;
+      gltf.scene.updateMatrixWorld(true);
+    });
+    expect(text).toContain(": frame:");
+    expect(text).toContain("R-27.17");
   });
 });

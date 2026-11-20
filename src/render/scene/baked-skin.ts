@@ -28,6 +28,7 @@ import {
 } from "three";
 import {
   ENEMY_BAKED_CLIPS,
+  ENEMY_CLIP_INDEX,
   PRES_RIM_STRENGTH,
   type BakedEnemy,
   type EnemyClipName,
@@ -70,18 +71,18 @@ mat4 hzSkin( int clip, float t ) {
 void main() {
 	mat4 hzM;
 	if ( instancePose.y >= 0.999 ) {
-		hzM = hzSkin( 1, instancePose.x * 0.15915494 );
+		hzM = hzSkin( ${ENEMY_CLIP_INDEX.move}, instancePose.x * 0.15915494 );
 	} else if ( instancePose.y <= 0.001 ) {
-		hzM = hzSkin( 0, instancePose.w * 0.15915494 );
+		hzM = hzSkin( ${ENEMY_CLIP_INDEX.idle}, instancePose.w * 0.15915494 );
 	} else {
-		hzM = hzSkin( 0, instancePose.w * 0.15915494 ) * ( 1.0 - instancePose.y )
-			+ hzSkin( 1, instancePose.x * 0.15915494 ) * instancePose.y;
+		hzM = hzSkin( ${ENEMY_CLIP_INDEX.idle}, instancePose.w * 0.15915494 ) * ( 1.0 - instancePose.y )
+			+ hzSkin( ${ENEMY_CLIP_INDEX.move}, instancePose.x * 0.15915494 ) * instancePose.y;
 	}
 	if ( instanceAct.z > 0.001 ) {
 		hzM = hzM * ( 1.0 - instanceAct.z ) + hzSkin( int( instanceAct.x + 0.5 ), instanceAct.y ) * instanceAct.z;
 	} else if ( instancePose.z > 0.001 ) {
 		float hzHit = min( 1.0, instancePose.z / ${ENEMY_HIT_BLEND_RAMP.toFixed(3)} );
-		hzM = hzM * ( 1.0 - hzHit ) + hzSkin( 3, 1.0 - instancePose.z ) * hzHit;
+		hzM = hzM * ( 1.0 - hzHit ) + hzSkin( ${ENEMY_CLIP_INDEX.hit}, 1.0 - instancePose.z ) * hzHit;
 	}
 	mat3 hzN = mat3( hzM );`;
 

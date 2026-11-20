@@ -32,14 +32,17 @@ import {
   type Object3D,
   type Skeleton,
   type SkinnedMesh,
+  Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MESH_KIND, type MeshKindId } from "@/core/contracts";
 import type { LoadedCharacter } from "./gltf";
+import { DEMON_DIMS } from "./recipes/demons/dims";
 import {
   MODEL_ENEMY_FILE_BYTES_MAX,
   MODEL_ENEMY_COARSE_TRIANGLES_MAX,
   MODEL_ENEMY_TRIANGLES_MAX,
+  MODEL_FOOT_TOL_M,
   MODEL_GLTF_MATERIALS_MAX,
 } from "./joints";
 import type { ModelViolation } from "./validate";
@@ -52,6 +55,14 @@ export const ENEMY_BAKED_CLIPS = ["idle", "move", "attack", "hit", "death"] as c
 
 /** A baked clip's name. */
 export type EnemyClipName = (typeof ENEMY_BAKED_CLIPS)[number];
+
+/**
+ * Each clip's index in the shader's clip table and in an instance's act (`R-27.18`): the one place
+ * the order of {@link ENEMY_BAKED_CLIPS} becomes a number.
+ */
+export const ENEMY_CLIP_INDEX = Object.fromEntries(
+  ENEMY_BAKED_CLIPS.map((name, index) => [name, index]),
+) as Readonly<Record<EnemyClipName, number>>;
 
 /** Clips that loop; the rest play once. */
 const LOOPING: ReadonlySet<EnemyClipName> = new Set(["idle", "move"]);
@@ -194,6 +205,8 @@ export function validateEnemyModel(
     readonly strideM: number | undefined;
     readonly sameSkeleton: boolean;
     readonly bytes?: number | undefined;
+    /** Skinned meshes of either level that carry a UV set (`R-27.5`: none). */
+    readonly uvMeshes?: number | undefined;
     readonly hasLevels: boolean;
   },
   file: string,
@@ -228,6 +241,61 @@ export function validateEnemyModel(
   if (facts.bytes !== undefined && facts.bytes > MODEL_ENEMY_FILE_BYTES_MAX) {
     fail("file", `${facts.bytes} bytes exceed ${MODEL_ENEMY_FILE_BYTES_MAX}`);
   }
+  if (facts.uvMeshes !== undefined && facts.uvMeshes > 0) {
+    fail("uv", `${facts.uvMeshes} skinned meshes carry a UV set (R-27.5: a model has none)`);
+  }
+  return out;
+}
+
+/** The collider width of the lane drawn from `file` (`09` §3.4), metres; `undefined` for an unknown id. */
+export function enemyColliderWidthM(file: string): number | undefined {
+  return (DEMON_DIMS as Readonly<Record<string, { readonly w: number } | undefined>>)[file]?.w;
+}
+
+/** Every violation of an enemy model's idle pose against the frame of `R-27.1` and its collider (`09` §3.4). */
+export function validateEnemyFrame(
+  facts: {
+    /** The idle pose's extent along X, its lowest Y and its furthest +Z, metres. */
+    readonly widthM: number;
+    readonly minY: number;
+    readonly frontZ: number;
+    /** World X of the `leg_l` and `leg_r` bones in the idle pose; `undefined` when absent. */
+    readonly leftLegX: number | undefined;
+    readonly rightLegX: number | undefined;
+    /** The lane's collider width; `undefined` skips the width and facing checks. */
+    readonly colliderWidthM: number | undefined;
+  },
+  file: string,
+): ModelViolation[] {
+  const out: ModelViolation[] = [];
+  const fail = (field: string, message: string): void => {
+    out.push({ file, field, rule: "R-27.17", message });
+  };
+  if (Math.abs(facts.minY) > MODEL_FOOT_TOL_M) {
+    fail("frame", `the idle pose's feet sit ${facts.minY.toFixed(3)} m from y = 0 (R-27.1)`);
+  }
+  if (
+    facts.leftLegX === undefined ||
+    facts.rightLegX === undefined ||
+    !(facts.leftLegX > 0) ||
+    !(facts.rightLegX < 0)
+  ) {
+    fail("frame", "leg_l must stand on +X and leg_r on -X (R-27.1)");
+  }
+  if (facts.colliderWidthM !== undefined) {
+    if (facts.widthM < facts.colliderWidthM) {
+      fail(
+        "width",
+        `${facts.widthM.toFixed(3)} m wide, narrower than its ${facts.colliderWidthM} m collider (09 §3.4)`,
+      );
+    }
+    if (!(facts.frontZ > 0.3 * facts.colliderWidthM)) {
+      fail(
+        "frame",
+        "the model does not face +Z: too little of it lies ahead of the pivot (R-27.1)",
+      );
+    }
+  }
   return out;
 }
 
@@ -236,15 +304,55 @@ function jointNames(skeleton: Skeleton): string[] {
   return skeleton.bones.map((bone) => bone.name);
 }
 
+/** The extent of `body` skinned with the bone-texture row `row`, as the vertex shader skins it. */
+function idleExtent(
+  body: BufferGeometry,
+  texels: Float32Array,
+  width: number,
+  row: number,
+): { minX: number; maxX: number; minY: number; maxZ: number } {
+  const pos = body.getAttribute("position");
+  const bones = body.getAttribute("bakeBones");
+  const weights = body.getAttribute("bakeWeights");
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxZ = -Infinity;
+  for (let v = 0; v < pos.count; v += 1) {
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    const px = pos.getX(v);
+    const py = pos.getY(v);
+    const pz = pos.getZ(v);
+    for (let k = 0; k < 4; k += 1) {
+      const w = weights.getComponent(v, k);
+      if (w === 0) continue;
+      const t = (row * width + bones.getComponent(v, k) * BAKE_TEXELS_PER_BONE) * 4;
+      x += w * (texels[t]! * px + texels[t + 1]! * py + texels[t + 2]! * pz + texels[t + 3]!);
+      y += w * (texels[t + 4]! * px + texels[t + 5]! * py + texels[t + 6]! * pz + texels[t + 7]!);
+      z += w * (texels[t + 8]! * px + texels[t + 9]! * py + texels[t + 10]! * pz + texels[t + 11]!);
+    }
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxZ = Math.max(maxZ, z);
+  }
+  return { minX, maxX, minY, maxZ };
+}
+
 /**
  * Bake a loaded, validated enemy character (`R-27.17`, `R-27.18`). Throws, naming `file`, the field
- * and the rule, on anything the bake cannot read. The model is posed in place: pass a clone
- * (`cloneCharacter`) if the original is still wanted.
+ * and the rule, on anything the bake cannot read or the file breaks: the budgets, the byte count
+ * (`bytes`), the UV sets, and the frame and width against the lane's collider (`colliderWidthM`,
+ * unchecked when omitted). The model is posed in place: pass a clone (`cloneCharacter`) if the
+ * original is still wanted.
  */
 export function bakeEnemy(
   character: Pick<LoadedCharacter, "gltf" | "summary">,
   file: string,
   bytes?: number,
+  colliderWidthM?: number,
 ): BakedEnemy {
   const scene = character.gltf.scene;
   const lod0 = meshesOfLevel(scene, "lod0");
@@ -264,6 +372,9 @@ export function bakeEnemy(
   const count = (list: readonly SkinnedMesh[]): number =>
     list.reduce((sum, mesh) => sum + trianglesOf(mesh.geometry), 0);
   const strideM = userNumber(scene, "strideM");
+  const uvMeshes = [...lod0, ...lod1].filter((mesh) =>
+    Object.keys(mesh.geometry.attributes).some((name) => name.startsWith("uv")),
+  ).length;
   const problems = validateEnemyModel(
     {
       lod0Triangles: count(lod0),
@@ -272,15 +383,17 @@ export function bakeEnemy(
       strideM,
       sameSkeleton,
       bytes,
+      uvMeshes,
       hasLevels,
     },
     file,
   );
+  const breach = (list: readonly ModelViolation[]): string => {
+    const lines = list.map((v) => `${v.file}: ${v.field}: ${v.message} (${v.rule})`);
+    return `render/models: enemy model "${file}" breaks the model standard:\n${lines.join("\n")}`;
+  };
   if (problems.length > 0 || skeleton === undefined || strideM === undefined) {
-    const lines = problems.map((v) => `${v.file}: ${v.field}: ${v.message} (${v.rule})`);
-    throw new Error(
-      `render/models: enemy model "${file}" breaks the model standard:\n${lines.join("\n")}`,
-    );
+    throw new Error(breach(problems));
   }
 
   const clipByName = new Map<string, AnimationClip>();
@@ -302,7 +415,10 @@ export function bakeEnemy(
   const bind = lod0[0]!.bindMatrix;
   const bindInverse = lod0[0]!.bindMatrixInverse;
   const m = new Matrix4();
+  const legAt = new Vector3();
   const e = m.elements;
+  let leftLegX: number | undefined;
+  let rightLegX: number | undefined;
   for (const name of ENEMY_BAKED_CLIPS) {
     const clip = clipByName.get(name)!;
     const baked = table[name];
@@ -316,6 +432,10 @@ export function bakeEnemy(
       mixer.setTime(Math.min(f / ENEMY_BAKE_FPS, clip.duration));
       scene.updateMatrixWorld(true);
       skeleton.update();
+      if (name === "idle" && f === 0) {
+        leftLegX = scene.getObjectByName("leg_l")?.getWorldPosition(legAt).x;
+        rightLegX = scene.getObjectByName("leg_r")?.getWorldPosition(legAt).x;
+      }
       for (let b = 0; b < bones; b += 1) {
         m.fromArray(skeleton.boneMatrices!, b * 16);
         m.premultiply(bindInverse).multiply(bind);
@@ -341,6 +461,24 @@ export function bakeEnemy(
 
   const body = mergeLevel(lod0);
   const coarse = mergeLevel(lod1);
+  const idle = idleExtent(body, texels, width, table.idle.start);
+  const frameProblems = validateEnemyFrame(
+    {
+      widthM: idle.maxX - idle.minX,
+      minY: idle.minY,
+      frontZ: idle.maxZ,
+      leftLegX,
+      rightLegX,
+      colliderWidthM,
+    },
+    file,
+  );
+  if (frameProblems.length > 0) {
+    body.dispose();
+    coarse.dispose();
+    boneTexture.dispose();
+    throw new Error(breach(frameProblems));
+  }
   return {
     body,
     coarse,

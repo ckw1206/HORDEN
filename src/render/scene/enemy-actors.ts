@@ -9,7 +9,13 @@
  * (`09` §11.9).
  */
 
-import { ENEMY_MODEL_FILES, bakeEnemy, loadCharacterGltf, type BakedEnemy } from "@/render/models";
+import {
+  ENEMY_MODEL_FILES,
+  bakeEnemy,
+  enemyColliderWidthM,
+  loadCharacterGltf,
+  type BakedEnemy,
+} from "@/render/models";
 
 /** Load and bake one model file (a seam for tests); the default fetches the committed `.glb`. */
 export type LoadEnemyModel = (file: string) => Promise<BakedEnemy>;
@@ -33,7 +39,9 @@ export function createEnemyActors(
   onBaked: (lane: number, baked: BakedEnemy) => void,
   loadModel: LoadEnemyModel = (file) => {
     const url = `${baseUrl}assets/models/enemies/${file}.glb`;
-    return loadCharacterGltf(url, "enemy").then((character) => bakeEnemy(character, url));
+    return loadCharacterGltf(url, "enemy").then((character) =>
+      bakeEnemy(character, url, character.bytes, enemyColliderWidthM(file)),
+    );
   },
 ): EnemyActors {
   const baked = new Uint8Array(laneCount);
@@ -54,7 +62,14 @@ export function createEnemyActors(
             model.boneTexture.dispose();
             return;
           }
-          onBaked(lane, model);
+          try {
+            onBaked(lane, model);
+          } catch (error) {
+            model.body.dispose();
+            model.coarse.dispose();
+            model.boneTexture.dispose();
+            throw error;
+          }
           baked[lane] = 1;
         })
         .catch((error: unknown) => {

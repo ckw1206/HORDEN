@@ -547,34 +547,42 @@ function assemble(
     VISUALS.length,
     (lane, baked) => {
       const visual = VISUALS[lane]!;
+      // The bind is atomic (R-27.17): everything that can throw is built first, and the lane's
+      // meshes, the disposal lists and the animator change only after it has all succeeded, so a
+      // failed bind leaves the lane on its recipe.
       const body = createBakedToonMaterial(gradientMap, baked);
       const hullMaterial = createBakedOutlineMaterial(baked);
-      materials.push(body, hullMaterial);
-      geometries.push(baked.body, baked.coarse);
+      const hullMesh = outlines[lane];
+      // The hull is built from the coarse level: a line a few centimetres wide needs no more
+      // triangles than that, and it halves what the near rows draw (`R-27.18`).
+      const hull =
+        hullMesh !== null && hullMesh !== undefined
+          ? buildOutlineGeometry(baked.coarse, outlineWidthM(visual.recipe.outline))
+          : null;
       const pose = poseAttrs[lane]!;
       const act = actAttrs[lane]!;
       const mesh = meshes[lane]!;
-      mesh.geometry.dispose();
+      const farMesh = farMeshes[lane];
       baked.body.setAttribute("instancePose", pose);
       baked.body.setAttribute("instanceAct", act);
+      hull?.setAttribute("instancePose", pose);
+      hull?.setAttribute("instanceAct", act);
+      if (farMesh !== null && farMesh !== undefined) {
+        baked.coarse.setAttribute("instancePose", farPoseAttrs[lane]!);
+        baked.coarse.setAttribute("instanceAct", farActAttrs[lane]!);
+      }
+      materials.push(body, hullMaterial);
+      geometries.push(baked.body, baked.coarse);
+      mesh.geometry.dispose();
       mesh.geometry = baked.body;
       mesh.material = body;
-      const hullMesh = outlines[lane];
-      if (hullMesh !== null && hullMesh !== undefined) {
-        // The hull is built from the coarse level: a line a few centimetres wide needs no more
-        // triangles than that, and it halves what the near rows draw (`R-27.18`).
-        const hull = buildOutlineGeometry(baked.coarse, outlineWidthM(visual.recipe.outline));
+      if (hull !== null && hullMesh !== null && hullMesh !== undefined) {
         geometries.push(hull);
-        hull.setAttribute("instancePose", pose);
-        hull.setAttribute("instanceAct", act);
         hullMesh.geometry.dispose();
         hullMesh.geometry = hull;
         hullMesh.material = hullMaterial;
       }
-      const farMesh = farMeshes[lane];
       if (farMesh !== null && farMesh !== undefined) {
-        baked.coarse.setAttribute("instancePose", farPoseAttrs[lane]!);
-        baked.coarse.setAttribute("instanceAct", farActAttrs[lane]!);
         farMesh.geometry.dispose();
         farMesh.geometry = baked.coarse;
         farMesh.material = body;

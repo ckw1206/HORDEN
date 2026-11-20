@@ -79,7 +79,7 @@ export type { CrowdClear, RateLimiter, RunEndBeat, RunEndKind } from "./feel";
 export { ANIM_ROLL_DETECT_MPS, ANIM_TELEPORT_STEP_M, isDashStep } from "./player-animation";
 export { createHitPause } from "./hit-pause";
 export type { HitPause } from "./hit-pause";
-export { createDeathGhosts } from "./death-ghosts";
+export { ENEMY_GHOST_SHRINK_FROM, createDeathGhosts } from "./death-ghosts";
 export type { DeathGhosts } from "./death-ghosts";
 export { footprintRadiusM } from "./visuals";
 export { createRunRenderer } from "./create-run-renderer";

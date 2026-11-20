@@ -1,5 +1,12 @@
 import { readFileSync } from "node:fs";
-import { MeshToonMaterial, type Camera, type InstancedMesh, type Scene } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  MeshToonMaterial,
+  type Camera,
+  type InstancedMesh,
+  type Scene,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -162,6 +169,15 @@ describe("a rigged horde lane — R-27.17, R-27.18", () => {
     }
     expect(new Set(counts).size).toBe(1);
     for (const visible of drawn) expect(visible).toBeLessThanOrEqual(3);
+    // An absolute bound too: a lane is at most body, hull and coarse body, so the scene holds
+    // exactly the lanes' meshes whatever the crowd (R-27.18).
+    const laneMeshCount = VISUALS.reduce(
+      (sum, v) => sum + (v.recipe.outline === "none" ? 1 : 2) + (v.hasLod ? 1 : 0),
+      0,
+    );
+    expect(laneMeshes(seen.scene!, LANE)).toHaveLength(3);
+    expect(laneMeshCount).toBeLessThanOrEqual(3 * VISUALS.length);
+    for (const total of counts) expect(total).toBe(laneMeshCount);
     renderer.dispose();
   });
 
@@ -226,5 +242,81 @@ describe("a rigged horde lane — R-27.17, R-27.18", () => {
     const model = await perFrame(true);
     expect(model.bytes).toBeLessThan(recipe.bytes + 1024);
     expect(model.after).toBe(model.act);
+  });
+
+  it("hands the lane to the animator on bind: the procedural squash is off while the walk phase still runs (R-27.19)", async () => {
+    const squashRange = async (bound: boolean): Promise<number> => {
+      const renderer = mount();
+      if (bound) loader.bind!(LANE, await bake());
+      const y: number[] = [];
+      for (let i = 0; i < 150; i += 1) {
+        const rows = crowd(3).map((r) => ({ ...r, x: r.x + i * 0.05 }));
+        renderer.draw(
+          makeSnapshot(rows, { tick: i + 1, alpha: 0, player: { index: 9000 } }),
+          1 / 60,
+          null,
+        );
+        if (i >= 90) y.push(laneMeshes(seen.scene!, LANE)[0]!.instanceMatrix.array[5]!);
+      }
+      renderer.dispose();
+      return Math.max(...y) - Math.min(...y);
+    };
+    // The recipe lane squashes with its walk; a baked lane holds one scale, so setLaneBaked ran.
+    expect(await squashRange(false)).toBeGreaterThan(0.01);
+    expect(await squashRange(true)).toBeLessThan(1e-4);
+  });
+
+  it("uploads the act rows of a baked lane every frame, near and coarse (R-27.18)", async () => {
+    const renderer = mount();
+    loader.bind!(LANE, await bake());
+    // Rows near the player and rows past the coarse switch, so both bodies are drawn.
+    const rows = [...crowd(6), ...crowd(6).map((r, i) => ({ ...r, index: 100 + i, z: 90 + i }))];
+    const frame = (tick: number) =>
+      renderer.draw(makeSnapshot(rows, { tick, alpha: 0, player: { index: 9000 } }), 1 / 60, null);
+    frame(1);
+    const meshes = laneMeshes(seen.scene!, LANE);
+    const near = meshes[0]!.geometry.getAttribute("instanceAct") as BufferAttribute;
+    const far = meshes[2]!.geometry.getAttribute("instanceAct") as BufferAttribute;
+    expect(meshes[0]!.count).toBe(6);
+    expect(meshes[2]!.count).toBe(6);
+    const before = [near.version, far.version];
+    frame(2);
+    expect(near.version).toBeGreaterThan(before[0]!);
+    expect(far.version).toBeGreaterThan(before[1]!);
+    renderer.dispose();
+  });
+
+  it("binds atomically: a bind that throws leaves the lane on its recipe, geometry, material and animation (R-27.17)", async () => {
+    const renderer = mount();
+    const good = await bake();
+    renderer.draw(
+      makeSnapshot(crowd(3), { tick: 1, alpha: 0, player: { index: 9000 } }),
+      1 / 60,
+      null,
+    );
+    const before = laneMeshes(seen.scene!, LANE).map((m) => [m.geometry, m.material]);
+    // A coarse level with no position makes the hull build throw after the materials exist.
+    const broken = { ...good, coarse: new BufferGeometry() };
+    expect(() => loader.bind!(LANE, broken)).toThrow();
+    const meshes = laneMeshes(seen.scene!, LANE);
+    meshes.forEach((m, i) => {
+      expect(m.geometry).toBe(before[i]![0]);
+      expect(m.material).toBe(before[i]![1]);
+      expect(m.geometry.getAttribute("bakeBones")).toBeUndefined();
+    });
+    expect(broken.body.getAttribute("instanceAct")).toBeUndefined();
+    // The animator was not handed the lane either: its recipe squash still runs.
+    const y: number[] = [];
+    for (let i = 0; i < 150; i += 1) {
+      const rows = crowd(3).map((r) => ({ ...r, x: r.x + i * 0.05 }));
+      renderer.draw(
+        makeSnapshot(rows, { tick: i + 2, alpha: 0, player: { index: 9000 } }),
+        1 / 60,
+        null,
+      );
+      if (i >= 90) y.push(laneMeshes(seen.scene!, LANE)[0]!.instanceMatrix.array[5]!);
+    }
+    expect(Math.max(...y) - Math.min(...y)).toBeGreaterThan(0.01);
+    renderer.dispose();
   });
 });

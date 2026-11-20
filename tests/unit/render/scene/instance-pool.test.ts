@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACT_FLOATS,
   COLOR_FLOATS,
   ENEMY_INSTANCE_CAPACITY,
   MATRIX_FLOATS,
   POOL_ORB_CAPACITY,
+  POSE_FLOATS,
   PROJECTILE_INSTANCE_CAPACITY,
   VISUALS,
   createInstancePool,
@@ -33,7 +35,11 @@ describe("createInstancePool — 13 §5.5 fixed capacity", () => {
     for (let s = pool.acquire(); s >= 0; s = pool.acquire()) {
       pool.matrices.fill(7, s * MATRIX_FLOATS, (s + 1) * MATRIX_FLOATS);
       pool.colors.fill(0.5, s * COLOR_FLOATS, (s + 1) * COLOR_FLOATS);
+      pool.poses.fill(3, s * POSE_FLOATS, (s + 1) * POSE_FLOATS);
+      pool.acts.fill(2, s * ACT_FLOATS, (s + 1) * ACT_FLOATS);
+      pool.ids[s] = 11;
     }
+    expect(pool.acts.every((v) => v === 2)).toBe(true);
     expect(pool.live).toBe(3);
     pool.releaseAll();
     expect(pool.live).toBe(0);
@@ -41,6 +47,12 @@ describe("createInstancePool — 13 §5.5 fixed capacity", () => {
     expect(pool.matrices.length).toBe(3 * MATRIX_FLOATS);
     expect(pool.matrices.every((v) => v === 0)).toBe(true);
     expect(pool.colors.every((v) => v === 0)).toBe(true);
+    // R-27.18: a baked lane's act rows are cleared too, so no stale clip plays on a reused slot.
+    expect(pool.poses.length).toBe(3 * POSE_FLOATS);
+    expect(pool.poses.every((v) => v === 0)).toBe(true);
+    expect(pool.acts.length).toBe(3 * ACT_FLOATS);
+    expect(pool.acts.every((v) => v === 0)).toBe(true);
+    expect(pool.ids.every((v) => v === 0)).toBe(true);
     expect(pool.acquire()).toBe(0);
   });
 

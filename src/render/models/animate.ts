@@ -23,6 +23,7 @@ import {
   RECOIL_S,
 } from "./presentation";
 import { hash01 } from "@/core/math";
+import { ENEMY_CLIP_INDEX } from "./enemy-models";
 
 export { hash01 };
 
@@ -65,7 +66,7 @@ const SPEED_SMOOTH_PER_S = 12;
 const TELEPORT_STEP_M = 3;
 
 /** The act code of an attack wind-up in an instance's `acts` row (`R-27.18`); the clip's index in the shader's table. */
-const ACT_ATTACK = 2;
+const ACT_ATTACK = ENEMY_CLIP_INDEX.attack;
 
 /** What the driver needs of one lane. */
 export interface AnimProfile {

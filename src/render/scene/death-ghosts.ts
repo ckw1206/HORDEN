@@ -26,7 +26,7 @@ import {
 import { DEATH_GHOST_POOL_MAX, DEATH_GHOST_S, DEATH_GHOST_WIDEN } from "./scene-config";
 
 /** `R-27.19`: the fraction of a clip ghost's life after which it shrinks away. */
-const ENEMY_GHOST_SHRINK_FROM = 0.6;
+export const ENEMY_GHOST_SHRINK_FROM = 0.6;
 
 /** The ghost pool. */
 export interface DeathGhosts {

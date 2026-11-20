@@ -9,6 +9,8 @@
  * here grows or allocates after construction.
  */
 
+import { ENEMY_CLIP_INDEX } from "@/render/models";
+
 /** Floats per instance matrix (a column-major 4×4). */
 export const MATRIX_FLOATS = 16;
 
@@ -28,7 +30,11 @@ export const POSE_FLOATS = 4;
 export const ACT_FLOATS = 4;
 
 /** `R-27.18`: the act clips an instance can carry, as `acts[0]` (the clip's index in the shader's table). */
-export const ACT_CLIP = { none: 0, attack: 2, death: 4 } as const;
+export const ACT_CLIP = {
+  none: 0,
+  attack: ENEMY_CLIP_INDEX.attack,
+  death: ENEMY_CLIP_INDEX.death,
+} as const;
 
 /** One fixed-capacity pool of instance slots. */
 export interface InstancePool {
