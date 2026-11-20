@@ -22,8 +22,11 @@ import { join } from "node:path";
 
 const LOCK_PATH = join(tmpdir(), "horden-architecture-plant.lock");
 const POLL_MS = 25;
-/** A holder older than this is assumed dead and its lockfile is reclaimed. */
-const STALE_MS = 60_000;
+/**
+ * A holder older than this is assumed dead and its lockfile is reclaimed. It matches the
+ * planting controls' own test budget, so a live holder on a loaded host is never reclaimed.
+ */
+const STALE_MS = 180_000;
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 

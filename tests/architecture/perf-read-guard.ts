@@ -90,4 +90,4 @@ export function compileEvasion(source: string): { ok: boolean; output: string } 
  * default 5 s vitest timeout was the flake. This bound is deliberately generous —
  * it is a liveness guard against a hung compiler, not a performance assertion.
  */
-export const COMPILER_TEST_TIMEOUT_MS = 60_000;
+export const COMPILER_TEST_TIMEOUT_MS = 180_000;

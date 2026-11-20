@@ -31,5 +31,5 @@ describe("plant-lock -- the planters are mutually exclusive", () => {
     expect(elapsed, "the second section must have waited for the first").toBeGreaterThanOrEqual(75);
     // Runs under the same lock the planting controls hold for 1-2 s each, so it
     // can wait behind them; the budget is headroom, not the test's own cost.
-  }, 30_000);
+  }, 180_000);
 });

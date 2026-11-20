@@ -10,7 +10,9 @@ import { withPlantLock } from "./plant-lock";
 
 const ENGINE_PLANT = "src/render/__engine-package-check__.ts";
 const PHYSICS_PLANT = "src/ui/__physics-module-check__.ts";
-const TIMEOUT_MS = 30_000;
+// Sized for a loaded 4-core host: the planting controls queue on one lock and each spawns a
+// whole-project tool, which together passed 30 s at background priority.
+const TIMEOUT_MS = 180_000;
 
 function depcruise(target: string): { status: number; output: string } {
   const r = spawnSync(

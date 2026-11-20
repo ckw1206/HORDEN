@@ -57,7 +57,10 @@ afterEach(() => {
 // CPU load, and the three planting controls share one lock. That wait is bounded
 // and deliberate (the property under test -- "the tool rejects a violation" -- is
 // independent of parallelism), not a race, so the budget is raised deliberately.
-const PLANT_TEST_TIMEOUT_MS = 30_000;
+// The budget is sized for a loaded 4-core host: the eslint control alone took 3.4 s on a quiet
+// machine and 16.1 s at background priority, and inside the whole `tests/architecture` run at
+// background priority the planting controls, queued on one lock, passed 30 s.
+const PLANT_TEST_TIMEOUT_MS = 180_000;
 
 describe("negative control -- a planted sim -> render import must fail", () => {
   it(

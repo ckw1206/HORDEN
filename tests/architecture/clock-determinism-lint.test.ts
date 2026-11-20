@@ -39,7 +39,10 @@ afterEach(() => {
 // serialised wait reached **6102 ms** -- past the 5000 ms default. The wait is
 // deliberate and bounded (the rule property is independent of parallelism), so
 // the budget is raised rather than left to flake.
-const PLANT_TEST_TIMEOUT_MS = 30_000;
+// The budget is sized for a loaded 4-core host: this control alone took 3.4 s on a quiet
+// machine and 16.1 s at background priority, and inside the whole `tests/architecture` run at
+// background priority the planting controls, queued on one lock, passed 30 s.
+const PLANT_TEST_TIMEOUT_MS = 180_000;
 
 describe("negative control -- a planted wall-clock read in services/clock must fail", () => {
   it(
