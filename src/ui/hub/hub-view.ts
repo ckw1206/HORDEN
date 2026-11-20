@@ -24,6 +24,7 @@ export interface AbilityRowView {
 /** One creature, as the roster and the detail panel draw it. */
 export interface CreatureCardView {
   readonly id: string;
+  /** The played class's hero name (`ClassDef.heroName`); the creature's name when the class has no record. */
   readonly name: string;
   readonly description: string;
   /** The played class's display name (`R-20.1`). */
@@ -109,7 +110,11 @@ export function buildCreatureCards(
     const played = classById(def.classId);
     return {
       id: def.id,
-      name: pickLocalized(locale, def.displayName, def.nameZhHant),
+      // The hero's personal name is the character's name; the class is its role label.
+      name:
+        played === undefined
+          ? pickLocalized(locale, def.displayName, def.nameZhHant)
+          : pickLocalized(locale, played.heroName, played.heroNameZhHant),
       description: pickLocalized(locale, def.description, def.descriptionZhHant),
       className:
         played === undefined

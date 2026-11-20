@@ -127,6 +127,12 @@ export interface HubState {
   beginRun(): RunSetup | null;
   /** `Run` → `Camp`, with the profile as the run left it and the last loadout restored. */
   returnToMainMenu(profile: ProfileReadModel): void;
+  /**
+   * `R-15.14` — any hub tab → `Start` after a progress reset: the profile figures and the
+   * session's loadout are dropped, so the next Boot reads the fresh profile. The difficulty is a
+   * setting and is kept.
+   */
+  progressReset(): void;
 }
 
 export type HubStore = StoreApi<HubState>;
@@ -217,6 +223,21 @@ export function createHubStore(seed: HubSeed): HubStore {
           ...(selectedChallengeId === null ? {} : { challengeId: selectedChallengeId }),
           ...(selectedMapId === DEFAULT_MAP_ID ? {} : { mapId: selectedMapId }),
         };
+      },
+      progressReset: () => {
+        if (!isHubTab(get().screen)) return;
+        set({
+          screen: "start",
+          ownedCreatureIds: [],
+          essenceBalance: 0,
+          goldBalance: 0,
+          profile: null,
+          selectedCreatureId: seed.defaultCreatureId,
+          selectedMode: "classic",
+          selectedChallengeId: null,
+          selectedMapId: DEFAULT_MAP_ID,
+          lastLoadout: null,
+        });
       },
       returnToMainMenu: (profile) => {
         const { screen, lastLoadout } = get();

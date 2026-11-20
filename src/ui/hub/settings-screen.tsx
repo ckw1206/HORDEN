@@ -1,19 +1,26 @@
 /**
  * `ui/hub/settings-screen` — `SettingsHub` (N7, `08` §4.5): the shared settings panel as a hub
  * tab. It needs no Back control: the top bar reaches every tab and Esc returns to Camp
- * (`08` §2.2).
+ * (`08` §2.2). Its Progress section resets progress (`R-15.14`); the in-run overlay's is disabled.
  */
 
 import { SettingsPanel, type SettingsPanelProps } from "../settings";
 
 export interface SettingsScreenProps {
-  readonly settings: Pick<SettingsPanelProps, "store" | "port">;
+  readonly settings: Pick<SettingsPanelProps, "store" | "port" | "onResetProgress">;
 }
 
 export function SettingsScreen({ settings }: SettingsScreenProps) {
   return (
     <main className="hz-tab hz-screen" data-testid="settings-screen">
-      <SettingsPanel store={settings.store} port={settings.port} inRun={false} />
+      <SettingsPanel
+        store={settings.store}
+        port={settings.port}
+        inRun={false}
+        {...(settings.onResetProgress === undefined
+          ? {}
+          : { onResetProgress: settings.onResetProgress })}
+      />
     </main>
   );
 }

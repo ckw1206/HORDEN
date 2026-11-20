@@ -338,6 +338,11 @@ export function ResultsScreenView(props: {
                       data-state={guest && !persistence.kept ? "unkept" : undefined}
                     >
                       <strong>{unlock.name}</strong>
+                      {unlock.role === null ? null : (
+                        <span className="hz-tag" data-kind="category">
+                          {unlock.role}
+                        </span>
+                      )}
                       <span className="hz-tag" data-kind={persistence.kept ? "kept" : undefined}>
                         {guest
                           ? persistence.kept

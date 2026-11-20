@@ -14,7 +14,13 @@ export {
   stepChoice,
   UI_SCALE_CHOICES,
 } from "./settings-view";
-export type { LaterRow, SettingsActions, SettingsPort, SettingsSection } from "./settings-view";
+export type {
+  LaterRow,
+  ProgressControls,
+  SettingsActions,
+  SettingsPort,
+  SettingsSection,
+} from "./settings-view";
 export {
   CONTROL_BINDINGS,
   CONTROLS_CATALOG,

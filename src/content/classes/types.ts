@@ -21,6 +21,9 @@ export interface ClassDef {
   readonly id: ClassId;
   readonly displayName: string;
   readonly nameZhHant?: string;
+  /** The hero's personal name, shown as the character's name; the class name is its role label (`08` §5.2). */
+  readonly heroName: string;
+  readonly heroNameZhHant?: string;
   /** The camp creature panel's line (`04` §15.4). */
   readonly roleLine: string;
   readonly roleLineZhHant?: string;

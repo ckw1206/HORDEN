@@ -1534,6 +1534,31 @@ export class SaveService implements SaveBoundary {
     return { written: true, charId, doc: next };
   }
 
+  /**
+   * The player's progress reset (`R-15.14`). One transaction clears every progress store: the
+   * profile, the character records, their backup slots and the quarantine. The settings stores
+   * are not in it, so the player's settings survive, and an aborted transaction leaves every
+   * store as it was. On commit the cache becomes the first-launch profile (F1, record absent,
+   * writable). Refused like any profile write while the profile is unwritable (§7.3, §8.4), so
+   * a record this build could not read is never erased unseen. Ordered on the profile and
+   * character tails, so a write queued before it lands first and is erased with the rest.
+   */
+  async resetProgress(): Promise<void> {
+    await this.serializeOnTail("profile", () =>
+      this.serializeOnTail("characters", async () => {
+        if (this.profileWriteRefusal !== null) {
+          throw new ProfileWriteRefusedError(this.profileWriteRefusal);
+        }
+        await runTx([...PROGRESS_STORES], "readwrite", async (tx) => {
+          for (const name of PROGRESS_STORES) await tx.objectStore(name).clear();
+        });
+        this.installProfile(defaultProfile(), undefined, null);
+        this.log({ where: "resetProgress", cleared: PROGRESS_STORES.join(",") });
+      }),
+    );
+    this.notifyProfileChange();
+  }
+
   /** Diagnostic read of the in-memory cache (§3.4 — the cache is the read path; this is its mirror for callers/diagnostics). */
   peekProfile(): ProfileDoc | null {
     return this.profile;
@@ -2194,6 +2219,15 @@ export class SaveService implements SaveBoundary {
     }
   }
 }
+
+/** `R-15.14` — every store a progress reset clears; the two settings stores are not here. */
+const PROGRESS_STORES = [
+  "profile",
+  "profile_backup",
+  "characters",
+  "characters_backup",
+  "quarantine",
+] as const;
 
 /* ------------------------------------------------------------------ *
  * module-private helpers                                               *

@@ -471,7 +471,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       await expect(page.getByTestId("begin-run")).toBeDisabled();
     }
     await page.getByTestId("roster-emberling-radio").check({ force: true });
-    await expect(page.getByTestId("detail-name")).toHaveText(/Emberling/);
+    await expect(page.getByTestId("detail-name")).toHaveText("Maren"); // the Mage's hero name (D-562)
     await expect(page.getByTestId("detail-passive")).toContainText(NOT_IN_PHASE);
     await expect(page.getByTestId("begin-run")).toBeEnabled();
     await shot(page, "P2-character-select.png");

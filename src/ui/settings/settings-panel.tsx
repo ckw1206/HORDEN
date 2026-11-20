@@ -9,8 +9,8 @@
 
 import { useMemo, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useStore } from "zustand";
-import type { RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
-import { formatNumber, LaterShelf, LocaleMenu } from "../root/kit";
+import type { ResetProgressOutcome, RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
+import { Confirm, formatNumber, LaterShelf, LocaleMenu, Notice } from "../root/kit";
 import type { SettingsStore } from "../store/settings-store";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
@@ -24,6 +24,7 @@ import {
   SHAKE_INTENSITY_CHOICES,
   stepChoice,
   UI_SCALE_CHOICES,
+  type ProgressControls,
   type SettingsActions,
   type SettingsPort,
   type SettingsSection,
@@ -35,6 +36,7 @@ const SECTION_KEY: Readonly<Record<SettingsSection, keyof SettingsStrings>> = {
   look: "sectionLook",
   accessibility: "sectionAccessibility",
   audio: "sectionAudio",
+  progress: "sectionProgress",
 };
 
 /** The markup and the handlers it wires. Pure; no hooks. */
@@ -46,6 +48,8 @@ export interface SettingsPanelViewProps {
   /** The section whose rows show; Controls when omitted. */
   readonly section?: SettingsSection;
   readonly onSection?: (section: SettingsSection) => void;
+  /** `R-15.14` — the reset control; absent in a run, where the control is disabled with a reason. */
+  readonly progress?: ProgressControls;
 }
 
 interface ToggleProps {
@@ -397,6 +401,49 @@ interface RowsProps {
   readonly actions: SettingsActions;
   readonly inRun: boolean;
   readonly strings: SettingsStrings;
+  readonly progress?: ProgressControls | undefined;
+}
+
+/** `R-15.14` — the reset button and its confirm; the safe choice holds focus when it opens. */
+function ProgressRows({ strings, progress }: RowsProps) {
+  const helpId = "hz-set-reset-progress-help";
+  return (
+    <>
+      <div className="hz-setting" data-testid="setting-reset-progress">
+        <div className="hz-setting-text">
+          <span className="hz-setting-label">{strings.resetProgress}</span>
+          <p className="hz-help" id={helpId} data-testid="setting-reset-progress-help">
+            {progress === undefined ? strings.resetProgressInRun : strings.resetProgressHelp}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="hz-btn"
+          data-variant="danger"
+          data-testid="setting-reset-progress-control"
+          aria-describedby={helpId}
+          disabled={progress === undefined}
+          onClick={progress?.ask}
+        >
+          {strings.resetProgress}
+        </button>
+      </div>
+      {progress?.failed === true ? (
+        <Notice text={strings.resetFailed} tone="warning" testId="reset-progress-failed" />
+      ) : null}
+      {progress?.confirming === true ? (
+        <Confirm
+          testId="reset-progress-confirm"
+          title={strings.resetConfirmTitle}
+          message={strings.resetConfirmMessage}
+          safeLabel={strings.resetCancel}
+          confirmLabel={strings.resetConfirm}
+          onSafe={progress.cancel}
+          onConfirm={progress.confirm}
+        />
+      ) : null}
+    </>
+  );
 }
 
 const ROWS: Readonly<Record<SettingsSection, (props: RowsProps) => ReactElement>> = {
@@ -405,6 +452,7 @@ const ROWS: Readonly<Record<SettingsSection, (props: RowsProps) => ReactElement>
   look: LookRows,
   accessibility: AccessibilityRows,
   audio: AudioRows,
+  progress: ProgressRows,
 };
 
 /** Render the panel for a settings value. */
@@ -414,6 +462,7 @@ export function SettingsPanelView({
   inRun,
   section = "controls",
   onSection,
+  progress,
 }: SettingsPanelViewProps) {
   const strings = settingsStrings(settings.locale);
   const Rows = ROWS[section];
@@ -450,7 +499,13 @@ export function SettingsPanelView({
           </nav>
           <div className="hz-settings-rows" data-testid={`settings-rows-${section}`}>
             <h3 className="hz-settings-group">{strings[SECTION_KEY[section]]}</h3>
-            <Rows settings={settings} actions={actions} inRun={inRun} strings={strings} />
+            <Rows
+              settings={settings}
+              actions={actions}
+              inRun={inRun}
+              strings={strings}
+              progress={progress}
+            />
           </div>
           <div className="hz-settings-later">
             <LaterShelf
@@ -476,13 +531,36 @@ export interface SettingsPanelProps {
   readonly store: SettingsStore;
   readonly port: SettingsPort;
   readonly inRun: boolean;
+  /** `R-15.14` — erase all progress; given only outside a run (the hub's Settings tab). */
+  readonly onResetProgress?: () => Promise<ResetProgressOutcome>;
 }
 
-/** The panel bound to a settings store and a port; the section is local view state. */
-export function SettingsPanel({ store, port, inRun }: SettingsPanelProps) {
+/** The panel bound to a settings store and a port; the section and the reset dialog are local view state. */
+export function SettingsPanel({ store, port, inRun, onResetProgress }: SettingsPanelProps) {
   const settings = useStore(store, (state) => state.settings);
   const actions = useMemo(() => createSettingsActions(store, port), [store, port]);
   const [section, setSection] = useState<SettingsSection>("controls");
+  const [confirming, setConfirming] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const progress: ProgressControls | undefined =
+    inRun || onResetProgress === undefined
+      ? undefined
+      : {
+          confirming,
+          failed,
+          ask: () => {
+            setFailed(false);
+            setConfirming(true);
+          },
+          cancel: () => setConfirming(false),
+          confirm: () => {
+            setConfirming(false);
+            void onResetProgress().then(
+              (outcome) => setFailed(!outcome.ok),
+              () => setFailed(true),
+            );
+          },
+        };
   return (
     <SettingsPanelView
       settings={settings}
@@ -490,6 +568,7 @@ export function SettingsPanel({ store, port, inRun }: SettingsPanelProps) {
       inRun={inRun}
       section={section}
       onSection={setSection}
+      {...(progress === undefined ? {} : { progress })}
     />
   );
 }

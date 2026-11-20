@@ -924,6 +924,7 @@ Each upgrade's levels are bought individually; total cost to max one upgrade = `
 | `aquafin` | defeat `guardian_rootbeast` once |
 | `thornback` | complete a Classic run (victory) once |
 Unlocks are one-way booleans, persisted, and never revocable.
+**Amendment (`DECISIONS.md` D-561).** The player's own progress reset (R-15.14) is the one exception: it erases every unlock with the rest of the profile, back to the starter grant.
 **Amendment (`DECISIONS.md` D-461; built in branch B2).** The three creatures keep these requirements and become the three classes (R-20.1): `emberling` the Mage, `aquafin` the Archer, `thornback` the Warrior. From branch B2 they no longer share one stat block or the starting abilities and ultimates of R-15.8's amendment; each takes its class's (R-20.2, R-20.6, R-21.1).
 
 **R-15.8 — Creature stat schema.** Each creature record provides: base max health, base move speed modifier, starting ability id, passive trait id, ultimate id, per-stat modifiers, tags, and unlock requirement. Modifiers are additive percentages applied in the same pools as upgrades (R-6.2). No creature may exceed `CREATURE_STAT_MULT_MAX = 1.30` on any single derived stat relative to `kinematics_default`.
@@ -946,6 +947,9 @@ _Why: R-1.12 says Survival bosses "do not award region Essence" and R-12.13 says
 - **Additive stat** (`critChance`): `m` is added to the in-run chance, then R-6.3's clamp applies; a chance has no base to scale.
 A fresh profile (all levels 0) gives every `m = 0`, so an empty `metaStats` reproduces a run with no permanent upgrades exactly. Raising max health through `m` raises the ceiling and does not heal (R-7.1).
 _Why: R-6.2 puts every in-run bonus in one pool; R-15.9 and R-18.15 need the meta term separate, last and frozen. One rule per stat class keeps the cap meaningful for additive stats and keeps the vitality read-out (`100` versus `104`) checkable in the HUD._
+
+**R-15.14 — Player progress reset (`DECISIONS.md` D-561).** Outside a run the player may erase all progress. One save transaction clears the profile, the character records, their backup slots and the quarantine; the settings records are not touched. The transaction is all or nothing: if it aborts, every store keeps its value. It is refused, erasing nothing, while a run exists (as R-18.15 refuses a purchase) and while the profile is unwritable (`12` §7.3), so a record this build could not read is never erased unseen. After it commits the profile is the first-launch default (R-15.7's starter grant, zero balances, no records) and the next load is a first launch. It is the only path that revokes an unlock (R-15.7) or removes banked currency (R-15.10).
+_Why: the owner asked for a way to start over; a single transaction over every progress store is the only form that cannot leave a half-reset save, and keeping settings out of it means the player does not lose their language, audio and control choices._
 
 ---
 

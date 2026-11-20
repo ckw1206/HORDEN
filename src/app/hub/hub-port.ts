@@ -18,6 +18,7 @@ import type {
   MetaUpgradeId,
   ProfileReadModel,
   PurchaseOutcome,
+  ResetProgressOutcome,
   TreeOutcome,
 } from "@/core/contracts";
 import type { GearSlot } from "@/content/keys";
@@ -47,6 +48,8 @@ export interface HubPortSave {
   /** `R-22.14`, `R-22.4` — a tree action is one atomic profile write, like a camp operation. */
   allocateTreeNode(classId: string, nodeId: string): Promise<TreeResult>;
   resetSkillTree(classId: string): Promise<TreeResult>;
+  /** `R-15.14` — one transaction erases every progress store; rejects, erasing nothing, when it fails. */
+  resetProgress(): Promise<void>;
 }
 
 /** What the port is built from. */
@@ -57,6 +60,8 @@ export interface HubPortDeps {
   readonly isRunLive: () => boolean;
   /** Called with the durable profile after a purchase committed, so the hub shows the new levels (`08` §4.6). */
   readonly onProfileChanged?: (profile: ProfileReadModel) => void;
+  /** Called after a progress reset committed (`R-15.14`), so the shell returns to Start. */
+  readonly onProgressReset?: () => void;
 }
 
 /** The inventory figures of `doc` (`R-23.1`–`R-23.8`): items ascending by uid, never the quarantined ones (`12` §16.3). */
@@ -208,5 +213,15 @@ export function createHubPort(deps: HubPortDeps): HubPort {
     salvageItem: (uid) => camp(() => deps.save.salvageItem(uid)),
     allocateTreeNode: (classId, nodeId) => tree(() => deps.save.allocateTreeNode(classId, nodeId)),
     resetSkillTree: (classId) => tree(() => deps.save.resetSkillTree(classId)),
+    async resetProgress(): Promise<ResetProgressOutcome> {
+      if (deps.isRunLive()) return { ok: false, reason: "RUN_LIVE" };
+      try {
+        await deps.save.resetProgress();
+      } catch {
+        return { ok: false, reason: "WRITE_FAILED" };
+      }
+      deps.onProgressReset?.();
+      return { ok: true };
+    },
   };
 }

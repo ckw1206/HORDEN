@@ -198,3 +198,31 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
     expect(store.getState().profile?.metaLevels.vitality).toBe(1);
   });
 });
+
+describe("progress reset (R-15.14)", () => {
+  it("returns a hub tab to Start with no profile figures and the session loadout dropped", () => {
+    const store = atCamp("Hard");
+    store.getState().selectCreature("aquafin");
+    store.getState().chooseMode("survival");
+    store.getState().setScreen("settings");
+    store.getState().progressReset();
+    expect(store.getState()).toMatchObject({
+      screen: "start",
+      ownedCreatureIds: [],
+      essenceBalance: 0,
+      goldBalance: 0,
+      profile: null,
+      selectedCreatureId: "emberling",
+      selectedMode: "classic",
+      selectedDifficulty: "Hard",
+      lastLoadout: null,
+    });
+  });
+
+  it("does nothing outside the hub tabs", () => {
+    const store = createHubStore({ difficulty: "Normal", defaultCreatureId: "emberling" });
+    store.getState().play();
+    store.getState().progressReset();
+    expect(store.getState().screen).toBe("boot");
+  });
+});

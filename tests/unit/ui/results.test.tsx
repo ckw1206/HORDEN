@@ -101,7 +101,7 @@ describe("results visibility (08 §8.3)", () => {
       "Seed",
       "Content version",
       "fixture",
-      "Aquafin",
+      "Wren", // the unlocked creature shows its class's hero name (R-20.1)
       "Retry",
       "Camp",
     ]) {

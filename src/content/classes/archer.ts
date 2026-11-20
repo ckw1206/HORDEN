@@ -6,6 +6,8 @@ export const archer: ClassDef = {
   id: "archer",
   displayName: "Archer",
   nameZhHant: "弓箭手",
+  heroName: "Wren",
+  heroNameZhHant: "芮恩",
   roleLine: "Swift and precise: fastest feet, fastest shots.",
   roleLineZhHant: "迅捷精準：腳步最快，出手最快。",
   healthMult: 1.0,

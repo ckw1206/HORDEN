@@ -295,9 +295,10 @@ describe("hub port: the profile read model, the settings model and the run setup
       salvageItem: true,
       allocateTreeNode: true,
       resetSkillTree: true,
+      resetProgress: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      8, 15, 5, 10,
+      8, 15, 5, 11,
     ]);
   });
 

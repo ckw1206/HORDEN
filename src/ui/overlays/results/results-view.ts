@@ -13,6 +13,8 @@ import type { RunResultSummary, RunSummaryOutcome } from "@/core/contracts";
 import { formatRunTimer } from "../../hud";
 import type { BuildPick } from "../../store";
 import { localizeUpgradeCopy, type UpgradeCopyResolver } from "../level-up/upgrade-copy";
+import { classById } from "@/content/classes";
+import { CHARACTER_DEFS } from "@/content/creatures";
 import { baseItemById } from "@/content/gear";
 import type { GearRarity } from "@/content/keys";
 import {
@@ -46,10 +48,12 @@ export interface ResultsRow {
   readonly amount?: number;
 }
 
-/** An unlocked creature card. */
+/** An unlocked creature card: the hero's name and its class as the role label. */
 export interface ResultsUnlock {
   readonly id: string;
   readonly name: string;
+  /** The played class's name; `null` when the creature or its class has no record. */
+  readonly role: string | null;
 }
 
 /** One F5 recap entry: a two-letter mark and the full name for its title. */
@@ -219,6 +223,18 @@ function capitalise(id: string): string {
   return id.length === 0 ? id : `${id.charAt(0).toUpperCase()}${id.slice(1)}`;
 }
 
+/** The unlocked creature's hero name and class; the capitalised id when no record exists. */
+function unlockCard(id: string, locale: Locale): ResultsUnlock {
+  const creature = CHARACTER_DEFS.find((def) => def.id === id);
+  const played = creature === undefined ? undefined : classById(creature.classId);
+  if (played === undefined) return { id, name: capitalise(id), role: null };
+  return {
+    id,
+    name: pickLocalized(locale, played.heroName, played.heroNameZhHant),
+    role: pickLocalized(locale, played.displayName, played.nameZhHant),
+  };
+}
+
 /**
  * Build the results view. With no summary the screen still opens, with a neutral headline
  * and no figures, so the player is never left without the exit actions.
@@ -332,7 +348,7 @@ export function buildResultsView(
     essenceRows,
     essenceZeroCount,
     essenceTotal: formatNumber(summary.essenceEarned, locale),
-    unlocks: summary.unlocksEarned.map((id) => ({ id, name: capitalise(id) })),
+    unlocks: summary.unlocksEarned.map((id) => unlockCard(id, locale)),
     recap: recap.slice(0, RECAP_SHOWN),
     recapMore: Math.max(0, recap.length - RECAP_SHOWN),
     identity: [

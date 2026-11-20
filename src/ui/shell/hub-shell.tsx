@@ -232,7 +232,15 @@ export function HubScreens({
       {tab === "statistics" && state.profile !== null ? (
         <StatisticsScreen statistics={state.profile.statistics} locale={locale} />
       ) : null}
-      {tab === "settings" ? <SettingsScreen settings={{ store: settingsStore, port }} /> : null}
+      {tab === "settings" ? (
+        <SettingsScreen
+          settings={{
+            store: settingsStore,
+            port,
+            onResetProgress: () => port.resetProgress(),
+          }}
+        />
+      ) : null}
     </div>
   );
 }

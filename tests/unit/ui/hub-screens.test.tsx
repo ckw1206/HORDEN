@@ -145,6 +145,7 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     salvageItem: vi.fn(() => Promise.resolve({ ok: true as const })),
     allocateTreeNode: vi.fn(() => Promise.resolve({ ok: true as const })),
     resetSkillTree: vi.fn(() => Promise.resolve({ ok: true as const })),
+    resetProgress: vi.fn(() => Promise.resolve({ ok: true as const })),
   };
   const onBeginRun = vi.fn<(setup: RunSetup) => void>();
   const load = vi.fn<() => Promise<void>>(loadContent ?? (() => Promise.resolve()));

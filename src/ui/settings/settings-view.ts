@@ -35,7 +35,8 @@ export { CAM_DISTANCE_SCALE_CHOICES, SHAKE_INTENSITY_CHOICES };
 export const DIFFICULTY_CHOICES: readonly RunDifficulty[] = ["Easy", "Normal", "Hard"];
 
 /** The panel's sections, in display order (UI v2 §5.3). */
-export type SettingsSection = "controls" | "display" | "look" | "accessibility" | "audio";
+export type SettingsSection =
+  "controls" | "display" | "look" | "accessibility" | "audio" | "progress";
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   "controls",
@@ -43,7 +44,22 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   "look",
   "accessibility",
   "audio",
+  "progress",
 ];
+
+/**
+ * `R-15.14` — the Progress section's reset control, built by the connected panel. Absent
+ * inside a run or without a port that can reset: the control is then disabled with a reason.
+ */
+export interface ProgressControls {
+  /** The confirm dialog is open. */
+  readonly confirming: boolean;
+  /** The last reset was refused or failed; nothing was erased. */
+  readonly failed: boolean;
+  readonly ask: () => void;
+  readonly cancel: () => void;
+  readonly confirm: () => void;
+}
 
 /** One Later-shelf entry of `08` §2.4: a stable id and its label's catalog key. No action. */
 export interface LaterRow {

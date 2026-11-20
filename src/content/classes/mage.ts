@@ -6,6 +6,8 @@ export const mage: ClassDef = {
   id: "mage",
   displayName: "Mage",
   nameZhHant: "法師",
+  heroName: "Maren",
+  heroNameZhHant: "瑪倫",
   roleLine: "Fragile, slow to cast, unmatched over an area.",
   roleLineZhHant: "脆弱、施法緩慢，範圍傷害無人能及。",
   healthMult: 0.8,

@@ -407,7 +407,7 @@ The three meta screens read durable state through the one `HubPort` (`core/contr
 |---|---|---|---|
 | Left (preview) | **preview chip** | a 2D silhouette chip from the creature's palette (§3.2) | still; no canvas, no turntable |
 | Left | visual identity | model, silhouette, materials, animation (`R-15.8`) | distinct silhouettes are a design pillar (init brief §1.3) |
-| Header | **name** | `CHARACTER_DEFS[id].name` | original IP |
+| Header | **name** | the played class's hero name, `ClassDef.heroName` / `heroNameZhHant` (`DECISIONS.md` D-562); the creature's own name only when its class has no record | original IP; the class name is the role tag beside it, on the roster chip and on the Results unlock card |
 | Header | **description** | `CHARACTER_DEFS[id].description` | original IP (init brief §1.2) |
 | Right (stats) | **stats** | base max health, base move-speed modifier, per-stat modifiers (`R-15.8`) | relative bars + numbers; values come from data, not from this doc |
 | Right | **starting ability** | `startingAbilityId` → name, element, description (occupies active slot 1, `R-5.1`) | labelled "Starting ability" |
@@ -1126,6 +1126,10 @@ The `Reduced motion` and `Difficulty` rows are the only two that are not fully l
 ### 11.4 The run-start-only controls, restated
 
 `Difficulty` is chosen on Camp's launch bar (§5.3) and is fixed for the run. It is shown read-only in the pause settings so the player can see the current run's difficulty, but its control is disabled inside a run with the label "set at run start". No other setting is run-start-only.
+
+### 11.5 Reset progress
+
+The panel's last section, **Progress**, holds one control: **Reset progress** (`R-15.14`, `DECISIONS.md` D-561). It is live only on the hub's Settings tab; in the pause settings (inside a run) the button is disabled and its helper text says why and where to reset. Activating it opens the C14 confirm (`ui/root/kit` `Confirm`): the message names what is erased (Essence and gold, unlocked heroes, items, skill trees, upgrades, statistics, records), says the settings are kept and that it cannot be undone. **Cancel** is the safe option, holds focus when the dialog opens and is bound to `Esc`; **Erase progress** is the danger variant and is never the default. A committed reset returns the shell to Start with the hub's profile figures and the session's loadout dropped, so Play boots into a first-launch profile; a refused or failed reset keeps the screen and shows a warning that nothing was erased.
 
 ---
 

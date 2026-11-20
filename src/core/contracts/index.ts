@@ -253,6 +253,7 @@ export type {
   HubPort,
   CampOutcome,
   ClassTreeReadModel,
+  ResetProgressOutcome,
   TreeOutcome,
   GearItemView,
   InventoryReadModel,

@@ -6,6 +6,8 @@ export const warrior: ClassDef = {
   id: "warrior",
   displayName: "Warrior",
   nameZhHant: "戰士",
+  heroName: "Bram",
+  heroNameZhHant: "布蘭",
   roleLine: "Toughest hide, heaviest blows, slowest stride.",
   roleLineZhHant: "最堅韌、出手最重、步伐最慢。",
   healthMult: 1.3,

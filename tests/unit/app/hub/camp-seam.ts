@@ -1,11 +1,12 @@
 /**
  * A fake of the save service's camp operations (`12` §16.4) over the pure inventory functions:
  * each one folds the held profile, commits an `ok` result to it, and can be made to reject the
- * way a failed durable write does.
+ * way a failed durable write does. `resetProgress` commits a fresh profile (`R-15.14`).
  */
 
 import type { HubPortSave } from "@/app/hub";
 import type { ProfileDoc } from "@/services/save";
+import { defaultProfile } from "@/services/save/defaults";
 import {
   equipItem,
   rerollAffix,
@@ -24,6 +25,7 @@ type CampMethods = Pick<
   | "salvageItem"
   | "allocateTreeNode"
   | "resetSkillTree"
+  | "resetProgress"
 >;
 
 export interface CampSeam extends CampMethods {
@@ -46,6 +48,7 @@ export function createCampSeam(
     salvageItem: (uid) => run(() => salvageItem(profile(), uid)),
     allocateTreeNode: (classId, nodeId) => run(() => allocateTreeNode(profile(), classId, nodeId)),
     resetSkillTree: (classId) => run(() => resetSkillTree(profile(), classId)),
+    resetProgress: () => run(() => ({ ok: true, doc: defaultProfile() })).then(() => undefined),
   };
   function run<T extends { ok: boolean; doc?: ProfileDoc }>(op: () => T): Promise<T> {
     seam.calls += 1;

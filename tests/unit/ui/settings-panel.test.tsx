@@ -19,6 +19,7 @@ import {
   SETTINGS_CATALOG,
   SettingsPanelView,
   stepChoice,
+  type ProgressControls,
   type SettingsSection,
 } from "@/ui/settings";
 import { patchInput, resetInputStore } from "@/ui/store";
@@ -418,6 +419,7 @@ describe("keyboard focus order (08 §10, §12)", () => {
       "settings-section-look",
       "settings-section-accessibility",
       "settings-section-audio",
+      "settings-section-progress",
       "setting-cam-sensitivity-control",
       "setting-invert-y-control",
       "setting-difficulty-Normal",
@@ -528,5 +530,90 @@ describe("Look and feel section (R-28.15, R-29.14, R-24.16, R-4.14)", () => {
     actions.setShakeIntensity(7);
     actions.setCameraDistance(0.2);
     expect(store.getState().settings).toMatchObject({ shakeIntensity: 1, cameraDistance: 0.8 });
+  });
+});
+
+describe("Progress section: reset progress (R-15.14)", () => {
+  function progressView(progress: ProgressControls | undefined, locale: "en-US" | "zh-Hant-TW") {
+    const settings = { ...BASE, locale };
+    const store = createSettingsStore(settings);
+    const port = { readSettings: () => store.getState().settings, writeSettings: vi.fn() };
+    const view = (
+      <SettingsPanelView
+        settings={settings}
+        actions={createSettingsActions(store, port)}
+        inRun={progress === undefined}
+        section="progress"
+        {...(progress === undefined ? {} : { progress })}
+      />
+    );
+    return { view, els: hostElements(view) };
+  }
+  const controls = (over: Partial<ProgressControls> = {}): ProgressControls => ({
+    confirming: false,
+    failed: false,
+    ask: vi.fn(),
+    cancel: vi.fn(),
+    confirm: vi.fn(),
+    ...over,
+  });
+
+  it("outside a run the button is live and asks for confirmation", () => {
+    const progress = controls();
+    const { els } = progressView(progress, "en-US");
+    const button = byId(els, "setting-reset-progress-control");
+    expect(button.props["disabled"]).toBe(false);
+    click(button);
+    expect(progress.ask).toHaveBeenCalledOnce();
+    expect(els.some((el) => el.props["data-testid"] === "reset-progress-confirm")).toBe(false);
+  });
+
+  it("inside a run the button is disabled with no handler and says why", () => {
+    const { els } = progressView(undefined, "en-US");
+    const button = byId(els, "setting-reset-progress-control");
+    expect(button.props["disabled"]).toBe(true);
+    expect(button.props["onClick"]).toBeUndefined();
+    expect(byId(els, "setting-reset-progress-help").props["children"]).toBe(
+      SETTINGS_CATALOG["en-US"].resetProgressInRun,
+    );
+  });
+
+  it("the confirm names what is erased, that settings stay and that it cannot be undone; Cancel holds focus", () => {
+    const progress = controls({ confirming: true });
+    const { els, view } = progressView(progress, "en-US");
+    const html = plain(renderToString(view));
+    expect(html).toContain("Essence and gold, unlocked heroes, items, skill trees");
+    expect(html).toContain("Your settings are kept.");
+    expect(html).toContain("This can&#x27;t be undone.");
+    const safe = byId(els, "confirm-safe");
+    expect(safe.props["autoFocus"]).toBe(true);
+    expect(safe.props["children"]).toBe("Cancel");
+    expect(byId(els, "confirm-danger").props["autoFocus"]).toBeUndefined();
+    click(safe);
+    expect(progress.cancel).toHaveBeenCalledOnce();
+    click(byId(els, "confirm-danger"));
+    expect(progress.confirm).toHaveBeenCalledOnce();
+    expect(progress.ask).not.toHaveBeenCalled();
+  });
+
+  it("zh-Hant-TW renders the section and the confirm in Traditional Chinese", () => {
+    const html = plain(
+      renderToString(progressView(controls({ confirming: true }), "zh-Hant-TW").view),
+    );
+    const zh = SETTINGS_CATALOG["zh-Hant-TW"];
+    for (const text of [
+      zh.sectionProgress,
+      zh.resetProgress,
+      zh.resetConfirmTitle,
+      zh.resetCancel,
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).not.toContain("Reset progress");
+  });
+
+  it("a failed reset says that nothing was erased", () => {
+    const { els } = progressView(controls({ failed: true }), "en-US");
+    expect(els.some((el) => el.props["data-testid"] === "reset-progress-failed")).toBe(true);
   });
 });

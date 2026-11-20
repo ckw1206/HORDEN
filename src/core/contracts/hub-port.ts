@@ -203,6 +203,10 @@ export interface SettingsModel {
 }
 
 /** The hub's port to the profile and the settings (`08` §2.2). */
+/** `R-15.14` — the outcome of a progress reset; a refusal or a failed write erased nothing. */
+export type ResetProgressOutcome =
+  { readonly ok: true } | { readonly ok: false; readonly reason: "RUN_LIVE" | "WRITE_FAILED" };
+
 export interface HubPort {
   /** Read the current profile; resolves with the figures the hub shows. */
   readProfile(): Promise<ProfileReadModel>;
@@ -227,4 +231,9 @@ export interface HubPort {
   allocateTreeNode(classId: string, nodeId: string): Promise<TreeOutcome>;
   /** Reset `classId`'s tree and refund its Essence (`R-22.4`). */
   resetSkillTree(classId: string): Promise<TreeOutcome>;
+  /**
+   * Erase all progress and keep the settings (`R-15.14`). Refused with `RUN_LIVE` while a run
+   * exists; a refusal or a failed write erases nothing.
+   */
+  resetProgress(): Promise<ResetProgressOutcome>;
 }
