@@ -15,7 +15,9 @@ import { activeFamily, useInput } from "../../store";
 import { keyName, promptStrings, type PromptStrings } from "./prompt-strings";
 
 /** The sprite the glyphs are drawn from (`tools/glyphs/build-glyphs.mjs`). */
-export const GLYPH_SPRITE_URL = `${import.meta.env.BASE_URL}assets/input/glyphs.svg`;
+export function glyphSpriteUrl(): string {
+  return `${import.meta.env.BASE_URL}assets/input/glyphs.svg`;
+}
 
 const FACE = ["bottom", "right", "left", "top"] as const;
 const SHARED = [
@@ -132,7 +134,7 @@ function InputPromptView(props: InputPromptProps) {
         aria-hidden={ariaHidden}
       >
         <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-          <use href={`${GLYPH_SPRITE_URL}#${id}`} />
+          <use href={`${glyphSpriteUrl()}#${id}`} />
         </svg>
         {hidden === true ? null : (
           <span className="hz-visually-hidden">{glyphName(id, strings)}</span>
