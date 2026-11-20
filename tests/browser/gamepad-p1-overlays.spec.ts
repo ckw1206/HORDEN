@@ -216,8 +216,9 @@ test("@Gamepad-P1-overlays a pad-only player changes a volume slider in pause Se
   await tap(page, BTN.bottom);
   await expect(page.getByTestId("pause-menu")).toHaveAttribute("data-step", "settings");
 
-  // The Audio section, then its master slider: right steps it by the slider's own step.
-  await padTo(page, "settings-section-audio", BTN.dpadDown);
+  // Focus starts on Back, the last control; up reaches the Audio section tab, then its master
+  // slider: right steps it by the slider's own step.
+  await padTo(page, "settings-section-audio", BTN.dpadUp);
   await tap(page, BTN.bottom);
   const master = page.getByTestId("setting-master-volume-control");
   await expect(master).toBeVisible();

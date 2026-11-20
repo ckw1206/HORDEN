@@ -259,7 +259,7 @@ export function PauseMenuView(props: {
   );
 }
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), [role='radio']";
+const FOCUSABLE = "button:not(:disabled), input:not(:disabled), [role='radio']:not(:disabled)";
 
 /** The controls the pad moves between: the confirm dialog while it is open, else the main window. */
 function padScope(step: PauseStep): Element | null {
