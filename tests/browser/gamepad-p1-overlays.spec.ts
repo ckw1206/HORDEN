@@ -26,6 +26,7 @@ const BTN = {
   right: 1,
   left: 2,
   leftBumper: 4,
+  rightBumper: 5,
   start: 9,
   dpadUp: 12,
   dpadDown: 13,
@@ -181,9 +182,12 @@ test("@Gamepad-P1-overlays a pad-only player pauses, picks a level-up card and a
   await tap(page, BTN.right);
   await expect(results).toHaveCount(0, { timeout: 30_000 });
 
-  // 7. Back in the hub the pad does not drive the tabs yet (P2), so the tab keys are keycaps.
-  await expect(page.getByTestId("tab-key-prev")).toHaveAttribute("data-prompt", "keyboard-mouse");
-  await expect(page.getByTestId("tab-key-next")).toHaveAttribute("data-prompt", "keyboard-mouse");
+  // 7. Back in the hub the bumpers are the tab keys (R-33.17): the prompts show the pad, and a bumper steps the tab.
+  await expect(page.getByTestId("tab-key-prev")).toHaveAttribute("data-prompt", "gamepad");
+  await expect(page.getByTestId("tab-key-next")).toHaveAttribute("data-prompt", "gamepad");
+  await expect(page.getByTestId("tab-camp")).toHaveAttribute("aria-current", "page");
+  await tap(page, BTN.rightBumper);
+  await expect(page.getByTestId("tab-camp")).not.toHaveAttribute("aria-current", "page");
 
   assertNoErrors(diagnostics);
 });
