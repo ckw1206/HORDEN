@@ -11,6 +11,7 @@
 
 import { MESH_KIND, type MeshKindId } from "@/core/contracts";
 import {
+  ENEMY_MODEL_FILES,
   LANE_COUNT,
   LANE_MODELS,
   laneIndexForMeshKind,
@@ -80,21 +81,28 @@ export function footprintRadiusM(recipe: Pick<ModelRecipe, "parts">): number {
   return (reachX + reachZ) / 2;
 }
 
-/** The registry, indexed by `meshKind` lane value. */
-export const VISUALS: readonly VisualSpec[] = LANE_MODELS.map((lane) => ({
-  meshKind: lane.meshKind,
-  id: lane.recipe.id,
-  cls: lane.cls,
-  boss: lane.boss,
-  recipe: lane.recipe,
-  capacity: CLASS_CAPACITY[lane.cls],
-  heightM: lane.heightM,
-  footprintM: footprintRadiusM(lane.recipe),
-  liftM: lane.liftM,
-  hasLod: lane.hasLod,
-  bodyTriangles: lane.bodyTriangles,
-  coarseTriangles: lane.coarseTriangles,
-}));
+/**
+ * The registry, indexed by `meshKind` lane value. A lane with a rigged model (`R-27.17`) is
+ * accounted at the larger of its recipe and its model, so the frame's worst case (`13` §7.5) holds
+ * whichever draws.
+ */
+export const VISUALS: readonly VisualSpec[] = LANE_MODELS.map((lane) => {
+  const model = ENEMY_MODEL_FILES[lane.meshKind]?.triangles;
+  return {
+    meshKind: lane.meshKind,
+    id: lane.recipe.id,
+    cls: lane.cls,
+    boss: lane.boss,
+    recipe: lane.recipe,
+    capacity: CLASS_CAPACITY[lane.cls],
+    heightM: lane.heightM,
+    footprintM: footprintRadiusM(lane.recipe),
+    liftM: lane.liftM,
+    hasLod: lane.hasLod || model !== undefined,
+    bodyTriangles: Math.max(lane.bodyTriangles, model?.lod0 ?? 0),
+    coarseTriangles: Math.max(lane.coarseTriangles, model?.lod1 ?? 0),
+  };
+});
 
 /** How many kinds are defined. */
 export const MESH_KIND_COUNT: number = LANE_COUNT;

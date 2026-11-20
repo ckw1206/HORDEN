@@ -23,10 +23,12 @@ and the ground are not characters; they stay rigid and are governed by `09` §11
 |---|---|---|---|---|
 | **Procedural jointed** | regular enemies, familiars | a `ModelRecipe` with `joints` (§5) | named parts swung in the vertex shader (§6) | built |
 | **glTF rigged** | player classes, bosses | a `.glb` with a skeleton and clips (§8) | skeleton bones, clips | built for the three player classes and both bosses |
+| **glTF rigged, baked** | the horde: every non-boss enemy lane | a `.glb` with a skeleton, two levels and clips (§8.1) | bone-matrix texture, skinned in the vertex shader | built for the eight horde lanes |
 | **Rigid** | everything that is not a character; a boss whose glTF has not loaded (§8) | a `ModelRecipe` without `joints` | none | built (the boss recipes are the fallback, `16` §6) |
 
 `render/models/registry` decides which lanes must be jointed (`laneRequiresJoints`): every
-player lane and every enemy lane except the boss lanes (`R-27.6`). When a glTF replaces a
+player lane and every enemy lane except the boss lanes (`R-27.6`). A horde lane's recipe is also
+the model that draws while its `.glb` has failed to load (§8.1). When a glTF replaces a
 familiar or a boss, the lane stops using its recipe and the requirement is met by the model's
 skeleton (§8); no other code changes (`16` §6).
 
@@ -275,6 +277,44 @@ reads the committed files and runs the validator as a boss.
 The creatures' procedural jointed models (Emberling, Aquafin, Thornback; §5) are now only the
 fallback when a class's `.glb` fails to load; the player lane of each class draws that class's
 human model.
+
+### 8.1 Rigged enemies: the horde (`R-27.17` to `R-27.19`, D-553)
+
+A horde draws up to `MAX_ENEMIES_ALIVE` of one kind at once, so §8's per-entity `SkinnedMesh` and
+`AnimationMixer` would cost a draw call and a mixer per enemy (`09` §3.3 path 2 names the way
+out). The eight horde lanes are rigged `.glb` files in `public/assets/models/enemies/`, one per
+roster `objectId`, and are drawn with **instanced skinning** over a **baked bone texture**:
+
+| Step | Where | What |
+|---|---|---|
+| Build | `tools/models/enemies.py` (Blender, `tools/models/enemies.sh`) | a monster of the CC0 Quaternius Ultimate Monsters, `Big` folder (`public/assets/models/enemies/SOURCES.md`); its atlas colours become flat `slot_<name>` materials; fingers folded into the hands, joints renamed to the standard's names, the clips `idle`, `move`, `attack`, `cast`, `hit`, `death` sampled at 30 fps, `lod0` and `lod1` decimated, the model scaled to its collider, `strideM` measured and written to the armature |
+| Load | `render/models/gltf` (`loadCharacterGltf`, role `enemy`) then `render/models/enemy-models` (`bakeEnemy`) | the glTF standard as an enemy, then `R-27.17`; every clip is sampled once into a float texture (3 texels per bone, one row per frame) and each level's primitives are merged into one geometry with a vertex colour per slot and four bone indices and weights |
+| Draw | `render/scene/baked-skin`, `render/scene/enemy-actors`, the lane's `InstancedMesh` in `create-run-renderer` | the vertex shader reads the rows it needs from the texture and skins the vertex; one body mesh, one outline hull (built from the coarse level) and one coarse mesh per lane, whatever the crowd |
+
+The vertex shader reads, per instance, the same pose the procedural animator writes
+(`walkPhase`, `walkAmount`, `recoil`, `idlePhase`) and a second four floats, the **act**
+`(clip, time, weight)`. `R-27.19` says which clip each reads as: the gait from the walk phase,
+the hit from the recoil, the attack scrubbed by the wind-up fill of the telegraph (`R-30.2`), the
+death over the death ghost (`R-28.2`). A lane drawn from its model turns the procedural squash,
+waddle and bob off in the animator (`Animator.setLaneBaked`) and takes its walk rate from the
+file's measured stride.
+
+Why a bone texture and not a per-vertex animation texture: the texture is `bones × 3` texels
+wide and one row per frame (a few hundred rows for a lane), where a vertex bake would be
+`vertices × 2` texels per frame, and the skeleton keeps the file small and its clips editable.
+The shader mixes two to three poses per vertex with no state kept per enemy; the cost is a few
+dozen texture fetches per vertex, not one matrix per enemy.
+
+Load order: the renderer starts every lane's load with the run, and a lane draws nothing until
+its file has loaded or failed, so no recipe enemy shows before the model (the same rule as the
+bosses, §8). A failed load leaves the lane's recipe, which `render/scene/lod` accounts at the larger of recipe
+and file (`ENEMY_MODEL_FILES` states each file's triangles). The `cast` clip is authored and not
+played.
+
+Tests: `tests/unit/render/models/enemies-glb.test.ts` (every file, the bake, the budgets, both
+directions), `tests/unit/render/scene/baked-skin.test.ts` (the shader stage and its driving),
+`tests/unit/render/scene/enemy-instancing.test.ts` (the lane stays one mesh whatever the crowd and
+a bypass fails it), `tests/browser/enemy-models.spec.ts` (the line-up screenshots).
 
 ## 9. Files, palette slots and "add a model = one file + one registry entry"
 

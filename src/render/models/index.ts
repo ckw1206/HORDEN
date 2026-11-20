@@ -84,6 +84,22 @@ export {
   validateGltfCharacter,
 } from "./gltf";
 export type { GltfRole, GltfSummary, LoadedCharacter, LoadedGltf } from "./gltf";
+export {
+  BAKE_TEXELS_PER_BONE,
+  ENEMY_BAKED_CLIPS,
+  ENEMY_BAKE_FPS,
+  ENEMY_MODEL_FILES,
+  bakeEnemy,
+  validateEnemyModel,
+} from "./enemy-models";
+export type { BakedClip, BakedEnemy, EnemyClipName, EnemyModelEntry } from "./enemy-models";
+export {
+  MODEL_BONES_ENEMY_MAX,
+  MODEL_ENEMY_FILE_BYTES_MAX,
+  MODEL_ENEMY_COARSE_TRIANGLES_MAX,
+  MODEL_ENEMY_TRIANGLES_MAX,
+  MODEL_FOOT_TOL_M,
+} from "./joints";
 export { LOOT_ITEM_FILES, lootItemKey } from "./loot-items";
 export { assertModel, partBounds, validateModel } from "./validate";
 export type { ModelCheckContext, ModelViolation } from "./validate";

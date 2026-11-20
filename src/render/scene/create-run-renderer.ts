@@ -120,7 +120,7 @@ import { probeGpu } from "./gpu-probe";
 import { createGpuTimer, type GpuTimer } from "./gpu-timer";
 import { createPostChain, selectPostPlan, type PostChain } from "./post";
 import { patchNoise } from "./ground";
-import { COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
+import { ACT_FLOATS, COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
 import { createLootActors } from "./loot-actors";
 import { createLootMeshes } from "./loot-meshes";
 import { LANE_MATERIAL, PROP_MATERIAL, REGION_TERRAIN, WORLD_MATERIAL } from "./material-binding";
@@ -154,7 +154,9 @@ import type {
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
 import { IMPACT_KIND, REWARD_KIND, type LookSettings } from "./run-renderer";
+import { createBakedOutlineMaterial, createBakedToonMaterial } from "./baked-skin";
 import { createBossActors } from "./boss-actors";
+import { createEnemyActors } from "./enemy-actors";
 import { createCharacterActors } from "./character-actors";
 import { createLootItemMeshes } from "./loot-item-meshes";
 import {
@@ -447,7 +449,9 @@ function assemble(
   const outlines: (InstancedMesh | null)[] = [];
   const farMeshes: (InstancedMesh | null)[] = [];
   const poseAttrs: (InstancedBufferAttribute | null)[] = [];
+  const actAttrs: InstancedBufferAttribute[] = [];
   const farPoseAttrs: (InstancedBufferAttribute | null)[] = VISUALS.map(() => null);
+  const farActAttrs: (InstancedBufferAttribute | null)[] = VISUALS.map(() => null);
   for (let i = 0; i < VISUALS.length; i += 1) {
     const visual = VISUALS[i]!;
     const pool = bridge.pools[i]!;
@@ -470,6 +474,11 @@ function assemble(
       geometry.setAttribute("instancePose", poseAttr);
     }
     poseAttrs.push(poseAttr);
+    // A baked lane's vertex shader also reads one act per instance (`R-27.18`); a recipe lane
+    // never binds it.
+    const actAttr = new InstancedBufferAttribute(pool.acts, ACT_FLOATS);
+    actAttr.setUsage(DynamicDrawUsage);
+    actAttrs.push(actAttr);
     // Instances move every frame and rows past the render distance are never written, so
     // the mesh-level bounding sphere would be stale; the GPU clips per instance.
     mesh.frustumCulled = false;
@@ -508,6 +517,9 @@ function assemble(
         farPose.setUsage(DynamicDrawUsage);
         coarse.setAttribute("instancePose", farPose);
         farPoseAttrs[i] = farPose;
+        const farAct = new InstancedBufferAttribute(farPool.acts, ACT_FLOATS);
+        farAct.setUsage(DynamicDrawUsage);
+        farActAttrs[i] = farAct;
       }
       farMesh.frustumCulled = false;
       farMesh.count = 0;
@@ -526,6 +538,50 @@ function assemble(
   const colorRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
   const poseRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
   const farPoseRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
+  const actRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
+  const farActRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
+  // R-27.17, R-27.18: a horde lane drawn from its rigged model. The lane's meshes keep their
+  // pools and instance attributes; the geometry and the materials are swapped for the baked ones.
+  const enemies = createEnemyActors(
+    typeof (view as { fetch?: unknown }).fetch === "function" ? import.meta.env.BASE_URL : null,
+    VISUALS.length,
+    (lane, baked) => {
+      const visual = VISUALS[lane]!;
+      const body = createBakedToonMaterial(gradientMap, baked);
+      const hullMaterial = createBakedOutlineMaterial(baked);
+      materials.push(body, hullMaterial);
+      geometries.push(baked.body, baked.coarse);
+      const pose = poseAttrs[lane]!;
+      const act = actAttrs[lane]!;
+      const mesh = meshes[lane]!;
+      mesh.geometry.dispose();
+      baked.body.setAttribute("instancePose", pose);
+      baked.body.setAttribute("instanceAct", act);
+      mesh.geometry = baked.body;
+      mesh.material = body;
+      const hullMesh = outlines[lane];
+      if (hullMesh !== null && hullMesh !== undefined) {
+        // The hull is built from the coarse level: a line a few centimetres wide needs no more
+        // triangles than that, and it halves what the near rows draw (`R-27.18`).
+        const hull = buildOutlineGeometry(baked.coarse, outlineWidthM(visual.recipe.outline));
+        geometries.push(hull);
+        hull.setAttribute("instancePose", pose);
+        hull.setAttribute("instanceAct", act);
+        hullMesh.geometry.dispose();
+        hullMesh.geometry = hull;
+        hullMesh.material = hullMaterial;
+      }
+      const farMesh = farMeshes[lane];
+      if (farMesh !== null && farMesh !== undefined) {
+        baked.coarse.setAttribute("instancePose", farPoseAttrs[lane]!);
+        baked.coarse.setAttribute("instanceAct", farActAttrs[lane]!);
+        farMesh.geometry.dispose();
+        farMesh.geometry = baked.coarse;
+        farMesh.material = body;
+      }
+      animator.setLaneBaked(lane, baked.strideM, 1 / baked.clips.idle.seconds);
+    },
+  );
   const farMatrixRanges: (LiveRange | null)[] = farMeshes.map((mesh) =>
     mesh === null ? null : { start: 0, count: 0 },
   );
@@ -966,7 +1022,7 @@ function assemble(
       if (!held) {
         bridge.update(snapshot, RENDER_DISTANCE_M, dtSeconds);
         ghosts.step(dtSeconds);
-        ghosts.emit(bridge.pools, bridge.farPools);
+        ghosts.emit(bridge.pools, bridge.farPools, enemies.baked);
         lastDrawn = snapshot;
         critTargets.fill(-1);
         critNext = 0;
@@ -1112,7 +1168,8 @@ function assemble(
         const hide =
           i === drawnLane ||
           bosses.drawn(VISUALS[i]!.meshKind) ||
-          bosses.awaiting(VISUALS[i]!.meshKind);
+          bosses.awaiting(VISUALS[i]!.meshKind) ||
+          enemies.awaiting(i);
         const live = bridge.pools[i]!.live;
         if (hide) collapseRows(bridge.pools[i]!.matrices, live);
         const mesh = meshes[i]!;
@@ -1125,6 +1182,7 @@ function assemble(
           if (poseAttr !== null && poseAttr !== undefined) {
             markLiveUpload(poseRanges[i]!, poseAttr, live, POSE_FLOATS);
           }
+          if (enemies.baked[i] === 1) markLiveUpload(actRanges[i]!, actAttrs[i]!, live, ACT_FLOATS);
         }
         const hull = outlines[i]!;
         if (hull !== null) {
@@ -1142,6 +1200,9 @@ function assemble(
             const farPose = farPoseAttrs[i];
             if (farPose !== null && farPose !== undefined) {
               markLiveUpload(farPoseRanges[i]!, farPose, farLive, POSE_FLOATS);
+            }
+            if (enemies.baked[i] === 1) {
+              markLiveUpload(farActRanges[i]!, farActAttrs[i]!, farLive, ACT_FLOATS);
             }
           }
         }
@@ -1187,6 +1248,7 @@ function assemble(
       gpuTimer?.dispose();
       characters.dispose();
       bosses.dispose();
+      enemies.dispose();
       natureProps.dispose();
       for (let i = 0; i < props.meshes.length; i += 1) props.meshes[i]!.dispose();
       for (let i = 0; i < geometries.length; i += 1) geometries[i]!.dispose();

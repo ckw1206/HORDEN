@@ -64,6 +64,9 @@ const WALK_FADE_SPEED_MPS = 1;
 const SPEED_SMOOTH_PER_S = 12;
 const TELEPORT_STEP_M = 3;
 
+/** The act code of an attack wind-up in an instance's `acts` row (`R-27.18`); the clip's index in the shader's table. */
+const ACT_ATTACK = 2;
+
 /** What the driver needs of one lane. */
 export interface AnimProfile {
   /** Idle bob frequency, Hz. */
@@ -133,7 +136,16 @@ export interface Animator {
     rotY: number,
     poses?: Float32Array,
     poseOffset?: number,
+    acts?: Float32Array,
+    actOffset?: number,
   ): void;
+  /**
+   * Hand lane `lane` to a baked model (`R-27.18`): its clips replace the procedural squash, waddle
+   * and bob, a walk cycle takes `strideM` metres of travel, and the idle phase turns at `idleHz`
+   * so one turn is one idle clip. The row's `acts` (the last two arguments of {@link Animator.apply})
+   * then carry the attack wind-up.
+   */
+  setLaneBaked(lane: number, strideM: number, idleHz: number): void;
   /**
    * Multiply the drawn size of lane `lane` by `scale` (`R-1.18` `enemyRenderScale`); every lane
    * starts at 1. Presentation only.
@@ -166,6 +178,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
     liftM[i] = p.liftM;
   }
   const laneScale = new Float32Array(lanes).fill(1);
+  const bobOn = new Float32Array(lanes).fill(1);
 
   const handleOf = new Float64Array(ANIM_SLOTS);
   const lastX = new Float32Array(ANIM_SLOTS);
@@ -178,6 +191,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
   // R-30.6, R-30.7: the attacker's tell (this frame only) and the standing status multiplier.
   const tellFrame = new Float64Array(ANIM_SLOTS);
   const tellAmount = new Float32Array(ANIM_SLOTS);
+  const tellRaw = new Float32Array(ANIM_SLOTS);
   const tellMul = new Float32Array([1, 1, 1]);
   const statusOn = new Uint8Array(ANIM_SLOTS);
   const statusMul = new Float32Array(ANIM_SLOTS * 3);
@@ -254,6 +268,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       }
       tellFrame[slot] = time[FRAME]!;
       tellAmount[slot] = fraction * fraction;
+      tellRaw[slot] = fraction;
     },
 
     setStatusTint(handle: number, r: number, g: number, b: number, pulse: number): void {
@@ -294,6 +309,8 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       rotY: number,
       poses?: Float32Array,
       poseOffset?: number,
+      acts?: Float32Array,
+      actOffset?: number,
     ): void {
       const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
       claim(slot, handle, x, z);
@@ -331,7 +348,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
 
       const hz = bobHz[lane]!;
       const bob =
-        hz > 0
+        hz > 0 && bobOn[lane]! > 0
           ? PRES_BOB_AMP_FRAC * heightM[lane]! * Math.sin(TWO_PI * hz * clock + bobPhase[slot]!)
           : 0;
 
@@ -387,6 +404,14 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
         poses[q + 3] = (TWO_PI * hz * clock + bobPhase[slot]!) % TWO_PI;
       }
 
+      if (acts !== undefined && tellFrame[slot] === time[FRAME]) {
+        // R-27.18: the attack clip is scrubbed by the wind-up fraction, so the strike lands as it fills.
+        const a = actOffset ?? 0;
+        acts[a] = ACT_ATTACK;
+        acts[a + 1] = tellRaw[slot]!;
+        acts[a + 2] = 1;
+      }
+
       if (flashLeft > 0) {
         const gain = 1 + flashGain[slot]! * Math.min(1, flashLeft / PRES_HIT_FLASH_S);
         colors[colorOffset] = colors[colorOffset]! * gain;
@@ -413,6 +438,15 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
 
     setLaneScale(lane: number, scale: number): void {
       if (lane >= 0 && lane < lanes) laneScale[lane] = scale;
+    },
+
+    setLaneBaked(lane: number, strideM: number, idleHz: number): void {
+      if (lane < 0 || lane >= lanes || !(strideM > 0) || !(idleHz > 0)) return;
+      cyclesPerM[lane] = 1 / strideM;
+      bobHz[lane] = idleHz;
+      squash[lane] = 0;
+      waddle[lane] = 0;
+      bobOn[lane] = 0;
     },
 
     reset(): void {

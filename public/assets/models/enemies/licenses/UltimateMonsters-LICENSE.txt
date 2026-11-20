@@ -1,0 +1,18 @@
+Quaternius - Ultimate Monsters
+https://quaternius.com/packs/ultimatemonsters.html
+
+The three downloads this pack came in (Big, Blob and Flying; Blends, FBX, OBJ and glTF folders,
+50 models) carry no licence file. The licence is recorded here from the pack's own page, read
+on 2026-11-20:
+
+  Models: 50   Animated   Textured   Formats: FBX, OBJ, Blend, glTF
+  License: CC0   (the page links https://creativecommons.org/publicdomain/zero/1.0/)
+  "This pack includes 50 fully animated monsters. All in FBX, OBJ and Blend formats, free to use
+  in personal and commercial projects."
+
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Models by @Quaternius
+https://www.patreon.com/quaternius

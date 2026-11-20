@@ -65,6 +65,7 @@ import {
 import {
   COLOR_FLOATS,
   MATRIX_FLOATS,
+  ACT_FLOATS,
   POSE_FLOATS,
   createInstancePool,
   type InstancePool,
@@ -501,6 +502,8 @@ export function createSnapshotBridge(
         rotY,
         pool.poses,
         slot * POSE_FLOATS,
+        pool.acts,
+        slot * ACT_FLOATS,
       );
     } else {
       composeInstanceMatrix(

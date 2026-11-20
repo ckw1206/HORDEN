@@ -21,6 +21,15 @@ export const COLOR_FLOATS = 3;
  */
 export const POSE_FLOATS = 4;
 
+/**
+ * Floats per instance act: `(clip, time, weight, 0)`, the one-shot clip a baked enemy lane lays
+ * over its gait (`R-27.18`); all zero for a lane with no baked model.
+ */
+export const ACT_FLOATS = 4;
+
+/** `R-27.18`: the act clips an instance can carry, as `acts[0]` (the clip's index in the shader's table). */
+export const ACT_CLIP = { none: 0, attack: 2, death: 4 } as const;
+
 /** One fixed-capacity pool of instance slots. */
 export interface InstancePool {
   /** Slot count, fixed at creation. */
@@ -35,6 +44,8 @@ export interface InstancePool {
   readonly colors: Float32Array;
   /** Instance poses, `capacity × 4` floats (`POSE_FLOATS`); all zero for a model with no joints. */
   readonly poses: Float32Array;
+  /** Instance acts, `capacity × 4` floats (`ACT_FLOATS`); all zero unless a baked lane writes them. */
+  readonly acts: Float32Array;
   /**
    * The entity handle each live slot was emitted for, `capacity` values: a render-only motion
    * that must stay with one entity as rows come and go keys on it, not on the slot.
@@ -54,6 +65,7 @@ export function createInstancePool(capacity: number): InstancePool {
   const matrices = new Float32Array(capacity * MATRIX_FLOATS);
   const colors = new Float32Array(capacity * COLOR_FLOATS);
   const poses = new Float32Array(capacity * POSE_FLOATS);
+  const acts = new Float32Array(capacity * ACT_FLOATS);
   const ids = new Float64Array(capacity);
   let live = 0;
   let dropped = 0;
@@ -69,6 +81,7 @@ export function createInstancePool(capacity: number): InstancePool {
     matrices,
     colors,
     poses,
+    acts,
     ids,
     acquire(): number {
       if (live >= capacity) {
@@ -84,6 +97,7 @@ export function createInstancePool(capacity: number): InstancePool {
       matrices.fill(0, 0, live * MATRIX_FLOATS);
       colors.fill(0, 0, live * COLOR_FLOATS);
       poses.fill(0, 0, live * POSE_FLOATS);
+      acts.fill(0, 0, live * ACT_FLOATS);
       ids.fill(0, 0, live);
       live = 0;
       dropped = 0;

@@ -136,7 +136,23 @@ export {
   SKY_CONFIG,
   lodDistanceM,
 } from "./scene-config";
-export { COLOR_FLOATS, MATRIX_FLOATS, createInstancePool } from "./instance-pool";
+export {
+  ACT_CLIP,
+  ACT_FLOATS,
+  COLOR_FLOATS,
+  MATRIX_FLOATS,
+  POSE_FLOATS,
+  createInstancePool,
+} from "./instance-pool";
+export {
+  ENEMY_HIT_BLEND_RAMP,
+  clipTable,
+  createBakedOutlineMaterial,
+  createBakedToonMaterial,
+  patchBakedSkinShader,
+} from "./baked-skin";
+export { createEnemyActors } from "./enemy-actors";
+export type { EnemyActors, LoadEnemyModel } from "./enemy-actors";
 export type { InstancePool } from "./instance-pool";
 export {
   TINT_COUNT,

@@ -1,3 +1,4 @@
+import { MAX_ENEMIES_ALIVE } from "@/content/balance";
 /**
  * The LOD triangle accounting (`13` §7.2, §7.5): with the near-enemy cap of each tier's plan,
  * the worst-case frame (every enemy slot the heaviest lane) fits the tier's triangle budget.
@@ -40,18 +41,18 @@ describe("lane counts come from the registry, not from rebuilt geometry — 13 �
   it("keeps the exact per-lane table and the exact tier worst cases", () => {
     expect(laneTriangles().map((lane) => [lane.near, lane.far])).toEqual([
       [104, 104],
-      [2368, 328],
-      [3008, 432],
+      [2998, 500],
+      [3008, 499],
       [2368, 340],
       [4032, 544],
       [28, 28],
       [72, 72],
-      [1456, 228],
-      [2408, 376],
-      [2448, 352],
-      [1600, 220],
-      [2592, 384],
-      [2400, 376],
+      [2996, 500],
+      [2998, 499],
+      [2998, 500],
+      [3000, 500],
+      [3000, 500],
+      [2986, 499],
       [2424, 368],
       [4224, 592],
       [4000, 528],
@@ -67,8 +68,8 @@ describe("lane counts come from the registry, not from rebuilt geometry — 13 �
       [128, 128],
     ]);
     expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1187136);
-    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(798160);
-    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(398880);
+    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(798396);
+    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(399624);
   });
 
   it("counts an outlined hull as a second copy of the body, and nothing where there is no hull", () => {
@@ -163,7 +164,9 @@ describe("worst-case frame triangles per tier — 13 §7.2", () => {
   });
 
   it("leaves High's whole crowd on the full model", () => {
-    expect(lodPlan("high").nearCap).toBe(ENEMY_INSTANCE_CAPACITY);
+    // Every enemy the director can have alive (R-11.14) draws the full model; only the pool's
+    // headroom above MAX_ENEMIES_ALIVE may draw the coarse one.
+    expect(lodPlan("high").nearCap).toBeGreaterThanOrEqual(MAX_ENEMIES_ALIVE);
   });
 
   it("switches sooner at a higher bias", () => {

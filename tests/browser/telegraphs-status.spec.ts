@@ -61,6 +61,11 @@ test.describe("[P29] telegraphs and status looks", () => {
     test.setTimeout(90_000);
     const diagnostics = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
+    // The decal pixel counts below are measured against the lane's recipe body: the rigged horde
+    // models (R-27.17) are served empty (a failed load keeps the recipe) so their size and outline do not move a count of a few hundred pixels.
+    await page.route("**/assets/models/enemies/**", (route) =>
+      route.fulfill({ status: 200, body: "" }),
+    );
     await page.route("**/", (route) => {
       void route.fulfill({
         contentType: "text/html",

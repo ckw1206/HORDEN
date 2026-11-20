@@ -15,8 +15,18 @@
  */
 
 import { HIT_FLASH_GAIN_TIERS, PRES_HIT_FLASH_S } from "@/render/models";
-import { COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS, type InstancePool } from "./instance-pool";
+import {
+  ACT_CLIP,
+  ACT_FLOATS,
+  COLOR_FLOATS,
+  MATRIX_FLOATS,
+  POSE_FLOATS,
+  type InstancePool,
+} from "./instance-pool";
 import { DEATH_GHOST_POOL_MAX, DEATH_GHOST_S, DEATH_GHOST_WIDEN } from "./scene-config";
+
+/** `R-27.19`: the fraction of a clip ghost's life after which it shrinks away. */
+const ENEMY_GHOST_SHRINK_FROM = 0.6;
 
 /** The ghost pool. */
 export interface DeathGhosts {
@@ -40,8 +50,16 @@ export interface DeathGhosts {
   ): boolean;
   /** Age every ghost by `dtSeconds` and release the expired. */
   step(dtSeconds: number): void;
-  /** Write every live ghost's row into its lane pool (the far pool for a row that was coarse). */
-  emit(pools: readonly InstancePool[], far: readonly (InstancePool | null)[]): void;
+  /**
+   * Write every live ghost's row into its lane pool (the far pool for a row that was coarse). A
+   * lane `baked[lane]` is nonzero for plays its model's death clip over the ghost's life instead
+   * of flattening (`R-27.19`).
+   */
+  emit(
+    pools: readonly InstancePool[],
+    far: readonly (InstancePool | null)[],
+    baked?: ArrayLike<number>,
+  ): void;
   /** Release every ghost. */
   reset(): void;
 }
@@ -143,7 +161,7 @@ export function createDeathGhosts(capacity: number = DEATH_GHOST_POOL_MAX): Deat
       }
     },
 
-    emit(pools, far): void {
+    emit(pools, far, baked): void {
       for (let i = 0; i < count; i += 1) {
         const s = wrap(head + i);
         const pool = coarse[s] === 1 ? far[lanes[s]!] : pools[lanes[s]!];
@@ -151,10 +169,16 @@ export function createDeathGhosts(capacity: number = DEATH_GHOST_POOL_MAX): Deat
         const slot = pool.acquire();
         if (slot < 0) continue;
         const t = Math.min(1, ages[s]! / DEATH_GHOST_S);
-        // Flatten fast, then vanish; widen over the first quarter, then shrink away with it.
-        const sy = (1 - t) * (1 - t);
-        const widen = 1 + (DEATH_GHOST_WIDEN - 1) * Math.min(1, t * 4);
-        const sxz = widen * (1 - t * t);
+        // Flatten fast, then vanish; widen over the first quarter, then shrink away with it. A
+        // lane with a death clip plays it instead and only shrinks over its last part (R-27.19).
+        const clip = baked !== undefined && baked[lanes[s]!] === 1;
+        const fade =
+          t < ENEMY_GHOST_SHRINK_FROM
+            ? 0
+            : (t - ENEMY_GHOST_SHRINK_FROM) / (1 - ENEMY_GHOST_SHRINK_FROM);
+        const sy = clip ? 1 - fade * fade : (1 - t) * (1 - t);
+        const widen = clip ? 1 : 1 + (DEATH_GHOST_WIDEN - 1) * Math.min(1, t * 4);
+        const sxz = clip ? 1 - fade * fade : widen * (1 - t * t);
         const from = s * MATRIX_FLOATS;
         const to = slot * MATRIX_FLOATS;
         // Scale each column of the row's matrix in world axes about its translation.
@@ -175,6 +199,12 @@ export function createDeathGhosts(capacity: number = DEATH_GHOST_POOL_MAX): Deat
         }
         for (let k = 0; k < POSE_FLOATS; k += 1) {
           pool.poses[slot * POSE_FLOATS + k] = poses[s * POSE_FLOATS + k]!;
+        }
+        if (clip) {
+          const a = slot * ACT_FLOATS;
+          pool.acts[a] = ACT_CLIP.death;
+          pool.acts[a + 1] = t;
+          pool.acts[a + 2] = 1;
         }
       }
     },
