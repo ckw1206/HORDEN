@@ -4,6 +4,7 @@ name: CI
 # `prettier --check` on the root `.md` files), so a docs-only change still runs here. The browser
 # jobs live in `browser.yml`, which skips docs-only changes.
 on:
+  workflow_dispatch:
   push:
     branches: [dev]
   pull_request:

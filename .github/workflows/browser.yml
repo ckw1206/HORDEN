@@ -4,6 +4,7 @@ name: Browser
 # browser spec reads is `docs/design/13-performance.md` (`tests/browser/p3-perf-capture.ts`), so
 # it stays in. Order matters: a later pattern overrides an earlier one.
 on:
+  workflow_dispatch:
   push:
     branches: [dev]
     paths:
