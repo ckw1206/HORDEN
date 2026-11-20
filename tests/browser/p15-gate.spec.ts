@@ -17,6 +17,7 @@ import {
   newAbilityIsFireable,
   someDemonMoved,
   startRegionBoxes,
+  wallMsForRunSeconds,
   type BotPolicy,
   type KeyAxes,
   type OfferedCard,
@@ -96,6 +97,12 @@ const CROWD_MIN = 30;
 
 /** How long the crowd capture plays for {@link CROWD_MIN} demons in frame before it fails, run seconds. */
 const CROWD_WAIT_S = 300;
+
+/** How long the models drive plays for a framed demon before it fails, run seconds. */
+const MODELS_WAIT_S = 60;
+
+/** How long the round drive plays for the round-end choice before it fails, run seconds. */
+const ROUND_WAIT_S = 120;
 
 async function open(page: Page, options: { waitForGame?: boolean } = {}): Promise<void> {
   await page.addInitScript(installProbe, {
@@ -287,9 +294,10 @@ test.describe("[P15] look and the round loop, production build", () => {
   test("@P15 banner, models, round-end choice and round 2 on the production build", async ({
     page,
   }) => {
-    // The drives play up to 480 s of the run between them: at the 0.4 run seconds per wall
-    // second measured on a throttled host that is 1200 s, and the rest takes about 100 s.
-    test.setTimeout(1_500_000);
+    // The drives play up to MODELS_WAIT_S, ROUND_WAIT_S and CROWD_WAIT_S of the run, at the
+    // slowest rate the gates hold on with its margin (`wallMsForRunSeconds`); the steps
+    // between them take about 100 s.
+    test.setTimeout(wallMsForRunSeconds(MODELS_WAIT_S + ROUND_WAIT_S + CROWD_WAIT_S) + 100_000);
     const diagnostics = collectErrors(page);
     await throttleCpu(page);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -348,7 +356,7 @@ test.describe("[P15] look and the round loop, production build", () => {
         models.probe = await readProbe(page);
         return true;
       },
-      60,
+      MODELS_WAIT_S,
       "a demon framed in front of the camera",
       "level",
       "flee",
@@ -395,7 +403,7 @@ test.describe("[P15] look and the round loop, production build", () => {
       axes,
       async () =>
         (await overlay.count()) > 0 && (await overlay.getAttribute("data-source")) === "round",
-      120,
+      ROUND_WAIT_S,
       "the round-end choice opening",
     );
     await expect(overlay).toHaveAttribute("data-source", "round");

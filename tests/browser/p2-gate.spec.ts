@@ -19,6 +19,7 @@ import {
   openOffer,
   someDemonMoved,
   startRegionBoxes,
+  wallMsForRunSeconds,
   type DriveTally,
   type KeyAxes,
 } from "./p15-bot";
@@ -908,9 +909,9 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
   });
 
   test("@P2 save: settings persist, an abandoned run is kept or not as asked", async ({ page }) => {
-    // Two level drives of up to `LEVEL_DRIVE_S` each: at the 0.4 run seconds per wall second
-    // measured on a throttled host that is 1500 s, and the rest of the flow takes about 300 s.
-    test.setTimeout(1_800_000);
+    // Two level drives of up to `LEVEL_DRIVE_S` each, at the slowest rate the gates hold on
+    // with its margin (`wallMsForRunSeconds`); the rest of the flow takes about 300 s.
+    test.setTimeout(wallMsForRunSeconds(2 * LEVEL_DRIVE_S) + 300_000);
     const diagnostics = collectErrors(page);
     await throttleCpu(page);
     await prepare(page);

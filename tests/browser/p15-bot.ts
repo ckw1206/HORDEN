@@ -823,6 +823,24 @@ export const CLOSE_M = 2.5;
  */
 export const RUN_MS_PER_FRAME_MAX = (MAX_SUB_STEPS * 1000) / TICKS_PER_SECOND;
 
+/**
+ * The slowest the run advances against the wall clock on a host the browser gates must hold
+ * on, run seconds per wall second: measured on the CI runner, software WebGL, dense scene
+ * (about a hundred demons drawn).
+ */
+export const SLOWEST_RUN_RATE = 0.5;
+
+/** The margin a test ceiling keeps over drives played at {@link SLOWEST_RUN_RATE}. */
+export const RUN_RATE_MARGIN = 1.5;
+
+/**
+ * The wall time, ms, a test ceiling allows for drives that play `runSeconds` of the run: that
+ * play at {@link SLOWEST_RUN_RATE}, times {@link RUN_RATE_MARGIN}.
+ */
+export function wallMsForRunSeconds(runSeconds: number): number {
+  return (runSeconds / SLOWEST_RUN_RATE) * RUN_RATE_MARGIN * 1000;
+}
+
 /** Minimum ms of the run between two dash presses, so each press spends one charge (R-3.9). */
 export const DASH_COOLDOWN_MS = 400;
 
