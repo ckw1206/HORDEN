@@ -8,6 +8,9 @@
  * and always shows its keycap (`R-9.10`). There is no close; `Esc` skips the offer
  * (`08` §7.4).
  *
+ * With every active slot full, a new ability's card opens a second step in place of the cards:
+ * choose the skill it replaces (`R-10.9`). `Esc` there goes Back to the cards; Skip stays live.
+ *
  * Cards deal in, in drawn order (UI v2 §7), on the first offer this overlay shows; a queued
  * next level or a reroll reopens with no entry motion (`08` §7.6). Reduced motion is the CSS
  * media query's job.
@@ -47,6 +50,86 @@ export interface LevelUpOverlayViewProps {
   readonly registerCard?: (index: number, element: HTMLButtonElement | null) => void;
   /** Play the deal-in; false for a queued reopen (`08` §7.6). */
   readonly dealIn?: boolean;
+  /** `R-10.9` — the card being placed in the replace step, or `null`/absent on the cards. */
+  readonly replacing?: number | null;
+  /** The slot index that holds focus in the replace step. */
+  readonly slotFocus?: number;
+  /** Open the replace step for a card that needs a target. */
+  readonly onBeginReplace?: (cardIndex: number) => void;
+  /** Back: leave the replace step for the cards. */
+  readonly onBack?: () => void;
+  readonly onFocusSlot?: (slotIndex: number) => void;
+  readonly registerSlot?: (slotIndex: number, element: HTMLButtonElement | null) => void;
+}
+
+/**
+ * `R-10.9` — the replace step: the active slots, slot 0 locked, the note and Back. A plain
+ * render function (no hooks), so the view's markup stays one hook-free tree.
+ */
+function replaceRow(props: LevelUpOverlayViewProps, cardIndex: number) {
+  const { view, actions } = props;
+  const card = view.cards[cardIndex]!;
+  const step = view.replace;
+  return (
+    <section
+      className="hz-replace"
+      data-testid="level-up-replace"
+      aria-labelledby="hz-replace-title"
+    >
+      <h3 id="hz-replace-title" className="hz-replace-title">
+        {step.heading}
+      </h3>
+      <div className="hz-replace-slots">
+        {step.slots.map((slot) => (
+          <button
+            key={slot.slotIndex}
+            type="button"
+            className="hz-replace-slot"
+            data-testid={`level-up-slot-${slot.slotIndex}`}
+            data-locked={slot.locked ? "true" : "false"}
+            data-focused={!slot.locked && props.slotFocus === slot.slotIndex ? "true" : "false"}
+            disabled={slot.locked}
+            aria-keyshortcuts={slot.hotkey ?? undefined}
+            ref={(element) => {
+              props.registerSlot?.(slot.slotIndex, element);
+            }}
+            onFocus={() => props.onFocusSlot?.(slot.slotIndex)}
+            onMouseEnter={() => {
+              if (!slot.locked) props.onFocusSlot?.(slot.slotIndex);
+            }}
+            onClick={() => actions.replace(card.upgradeDefId, slot.slotIndex)}
+          >
+            {slot.hotkey !== null ? (
+              <InputPrompt
+                action="cardPick"
+                index={slot.slotIndex - 1}
+                padHidden={props.slotFocus !== slot.slotIndex}
+              />
+            ) : null}
+            <span className="hz-card-icon" aria-hidden="true">
+              <GameIcon iconId={slot.iconId} name={slot.name} size={40} />
+            </span>
+            <span className="hz-replace-name">{slot.name}</span>
+            <span className="hz-replace-line" data-testid={`level-up-slot-line-${slot.slotIndex}`}>
+              {slot.line}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="hz-replace-note">{step.note}</p>
+      <button
+        type="button"
+        className="hz-btn"
+        data-variant="secondary"
+        data-testid="level-up-back"
+        aria-keyshortcuts="Escape"
+        onClick={() => props.onBack?.()}
+      >
+        {step.backLabel}
+        <InputPrompt action="back" inRun />
+      </button>
+    </section>
+  );
 }
 
 /**
@@ -65,12 +148,17 @@ function splitLevelHeading(view: LevelUpView): { title: string; level: string | 
 export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
   const { view, actions } = props;
   const focused = view.cards[clampIndex(props.focusedIndex, view.cards.length)];
+  const replacingIndex =
+    props.replacing != null && view.cards[props.replacing]?.needsReplace === true
+      ? props.replacing
+      : null;
   const headingParts = splitLevelHeading(view);
   return (
     <div
       className="hz-overlay hz-level-up hz-v2"
       lang={view.locale}
       data-source={view.source}
+      data-step={replacingIndex === null ? "cards" : "replace"}
       role="dialog"
       aria-modal="true"
       aria-labelledby="hz-level-up-title"
@@ -89,81 +177,89 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
         </h2>
         {view.prompt === null ? null : <p className="hz-level-up-prompt">{view.prompt}</p>}
       </header>
-      <div className="hz-cards" data-deal={props.dealIn === true ? "in" : "none"}>
-        {view.cards.map((card, index) => (
-          <button
-            key={`${card.upgradeDefId}:${card.drawnIndex}`}
-            type="button"
-            className="hz-card"
-            style={{ "--hz-deal-i": index } as CSSProperties}
-            data-testid={`level-up-card-${index}`}
-            data-upgrade-id={card.upgradeDefId}
-            data-rarity={card.rarity}
-            data-kind={card.category ?? undefined}
-            data-focused={focused === card ? "true" : "false"}
-            aria-keyshortcuts={card.hotkey ?? undefined}
-            ref={(element) => {
-              props.registerCard?.(index, element);
-            }}
-            onFocus={() => props.onFocusCard?.(index)}
-            onMouseEnter={() => (props.onHoverCard ?? props.onFocusCard)?.(index)}
-            onClick={() => actions.select(card.upgradeDefId)}
-          >
-            <span className="hz-card-head">
-              {card.hotkey !== null ? (
-                <InputPrompt action="cardPick" index={index} padHidden={focused !== card} />
-              ) : null}
-              <span
-                className="hz-tag"
-                data-rarity={card.rarity}
-                data-testid={`level-up-rarity-${index}`}
-              >
-                <span aria-hidden="true">{card.rarityGlyph}</span> {card.rarityLabel}
-              </span>
-            </span>
-            <span className="hz-card-id">
-              <span className="hz-card-icon" aria-hidden="true">
-                <GameIcon iconId={card.iconId} name={card.name} size={52} />
-              </span>
-              <span className="hz-card-name">{card.name}</span>
-              {card.levelLine !== null ? (
+      {replacingIndex !== null ? (
+        replaceRow(props, replacingIndex)
+      ) : (
+        <div className="hz-cards" data-deal={props.dealIn === true ? "in" : "none"}>
+          {view.cards.map((card, index) => (
+            <button
+              key={`${card.upgradeDefId}:${card.drawnIndex}`}
+              type="button"
+              className="hz-card"
+              style={{ "--hz-deal-i": index } as CSSProperties}
+              data-testid={`level-up-card-${index}`}
+              data-upgrade-id={card.upgradeDefId}
+              data-rarity={card.rarity}
+              data-kind={card.category ?? undefined}
+              data-focused={focused === card ? "true" : "false"}
+              aria-keyshortcuts={card.hotkey ?? undefined}
+              ref={(element) => {
+                props.registerCard?.(index, element);
+              }}
+              onFocus={() => props.onFocusCard?.(index)}
+              onMouseEnter={() => (props.onHoverCard ?? props.onFocusCard)?.(index)}
+              onClick={() =>
+                card.needsReplace
+                  ? props.onBeginReplace?.(index)
+                  : actions.select(card.upgradeDefId)
+              }
+            >
+              <span className="hz-card-head">
+                {card.hotkey !== null ? (
+                  <InputPrompt action="cardPick" index={index} padHidden={focused !== card} />
+                ) : null}
                 <span
-                  className="hz-card-level"
-                  data-kind={card.levelKind ?? undefined}
-                  data-testid={`level-up-level-${index}`}
+                  className="hz-tag"
+                  data-rarity={card.rarity}
+                  data-testid={`level-up-rarity-${index}`}
                 >
-                  {card.levelLine}
+                  <span aria-hidden="true">{card.rarityGlyph}</span> {card.rarityLabel}
+                </span>
+              </span>
+              <span className="hz-card-id">
+                <span className="hz-card-icon" aria-hidden="true">
+                  <GameIcon iconId={card.iconId} name={card.name} size={52} />
+                </span>
+                <span className="hz-card-name">{card.name}</span>
+                {card.levelLine !== null ? (
+                  <span
+                    className="hz-card-level"
+                    data-kind={card.levelKind ?? undefined}
+                    data-testid={`level-up-level-${index}`}
+                  >
+                    {card.levelLine}
+                  </span>
+                ) : null}
+              </span>
+              <span className="hz-card-effect">{card.effectText ?? card.description}</span>
+              {card.compare !== null ? (
+                <span className="hz-card-compare" data-testid={`level-up-compare-${index}`}>
+                  {card.compare.now !== null ? (
+                    <>
+                      <span>{card.compare.now}</span>
+                      <span aria-hidden="true"> → </span>
+                    </>
+                  ) : null}
+                  <strong>{card.compare.next}</strong>
                 </span>
               ) : null}
-            </span>
-            <span className="hz-card-effect">{card.effectText ?? card.description}</span>
-            {card.compare !== null ? (
-              <span className="hz-card-compare" data-testid={`level-up-compare-${index}`}>
-                {card.compare.now !== null ? (
-                  <>
-                    <span>{card.compare.now}</span>
-                    <span aria-hidden="true"> → </span>
-                  </>
-                ) : null}
-                <strong>{card.compare.next}</strong>
-              </span>
-            ) : null}
-            {card.rangeLine !== null ? (
-              <span className="hz-card-desc" data-testid={`level-up-range-${index}`}>
-                {card.rangeLine}
-              </span>
-            ) : null}
-            {card.effectText !== null && card.description !== "" ? (
-              <span className="hz-card-desc">{card.description}</span>
-            ) : null}
-            {card.categoryLabel !== null ? (
-              <span className="hz-tag" data-kind="category">
-                {card.categoryLabel}
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+              {card.rangeLine !== null ? (
+                <span className="hz-card-desc" data-testid={`level-up-range-${index}`}>
+                  {card.rangeLine}
+                </span>
+              ) : null}
+              {card.effectText !== null && card.description !== "" ? (
+                <span className="hz-card-desc">{card.description}</span>
+              ) : null}
+              {card.categoryLabel !== null ? (
+                <span className="hz-tag" data-kind="category">
+                  {card.categoryLabel}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="hz-level-up-actions">
         <button
           type="button"
@@ -218,7 +314,10 @@ export function LevelUpOverlay(props: {
 }) {
   const { view, actions } = props;
   const [focusedIndex, setFocusedIndex] = useState(0);
+  const [replacing, setReplacing] = useState<number | null>(null);
+  const [slotFocus, setSlotFocus] = useState(1);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const key = offerKey(view);
   const firstKey = useRef(key);
 
@@ -227,8 +326,30 @@ export function LevelUpOverlay(props: {
     cardRefs.current[index]?.focus();
   };
 
+  const focusSlot = (slotIndex: number): void => {
+    setSlotFocus(slotIndex);
+    slotRefs.current[slotIndex]?.focus();
+  };
+  // R-10.9: the replace step opens on the first target slot; Back returns focus to the card.
+  const beginReplace = (cardIndex: number): void => {
+    setFocusedIndex(cardIndex);
+    setSlotFocus(view.replace.slots.find((s) => !s.locked)?.slotIndex ?? 1);
+    setReplacing(cardIndex);
+  };
+  const endReplace = (): void => setReplacing(null);
+
   const keyContext = useRef<LevelUpKeyContext | null>(null);
-  keyContext.current = { view, focusedIndex, actions, focusCard };
+  keyContext.current = {
+    view,
+    focusedIndex,
+    actions,
+    focusCard,
+    replacing,
+    slotFocus,
+    beginReplace,
+    endReplace,
+    focusSlot,
+  };
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -239,8 +360,16 @@ export function LevelUpOverlay(props: {
 
   useEffect(() => {
     setFocusedIndex(0);
+    setReplacing(null);
     cardRefs.current[0]?.focus();
   }, [key]);
+
+  // Real focus follows the step: the chosen slot in the replace step, the card on Back. Only a
+  // step change moves focus here; a slot or card move focuses itself.
+  useEffect(() => {
+    if (replacing === null) cardRefs.current[focusedIndex]?.focus();
+    else slotRefs.current[slotFocus]?.focus();
+  }, [replacing]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -267,6 +396,14 @@ export function LevelUpOverlay(props: {
       onHoverCard={focusCard}
       registerCard={(index, element) => {
         cardRefs.current[index] = element;
+      }}
+      replacing={replacing}
+      slotFocus={slotFocus}
+      onBeginReplace={beginReplace}
+      onBack={endReplace}
+      onFocusSlot={setSlotFocus}
+      registerSlot={(slotIndex, element) => {
+        slotRefs.current[slotIndex] = element;
       }}
     />
   );

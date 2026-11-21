@@ -181,12 +181,11 @@ export function applyLevelUpSelection(
   LEVEL_UP_OUTCOME_HANDLERS[selection.kind](sim, run, selection);
 }
 
+/** The `apply` arm of {@link LevelUpSelection}. */
+type ApplySelection = Extract<LevelUpSelection, { readonly kind: "apply" }>;
+
 /** Apply `R-10.11`: resolve the def and mutate the run's persistent core. */
-function applySelectedUpgrade(
-  sim: Sim,
-  run: RunProgression,
-  selection: { readonly kind: "apply"; readonly upgradeDefId: string },
-): void {
+function applySelectedUpgrade(sim: Sim, run: RunProgression, selection: ApplySelection): void {
   const def = UPGRADE_BY_ID.get(selection.upgradeDefId);
   if (def === undefined) return;
   const slots = abilitySlotsFor(sim.world);
@@ -205,7 +204,15 @@ function applySelectedUpgrade(
     healPlayer: (amount) => healPlayer(sim.world, amount, runHealingEffectiveness(run)),
   });
 
-  applyUpgrade(state, def, { upgradeDefId: def.id, selectionId: nextLevelUpSelectionId(sim) });
+  // R-10.9 (D-568): a replace target travels with the selection into the apply.
+  const selectionId = nextLevelUpSelectionId(sim);
+  applyUpgrade(
+    state,
+    def,
+    selection.replaceSlot === undefined
+      ? { upgradeDefId: def.id, selectionId }
+      : { upgradeDefId: def.id, selectionId, replaceSlot: selection.replaceSlot },
+  );
 
   // The state's live arrays are the run's arrays (passed by reference above);
   // copy the scalar back so the run's persistent core matches what applied.
@@ -230,12 +237,7 @@ const LEVEL_UP_OUTCOME_HANDLERS: Record<
   LevelUpSelection["kind"],
   (sim: Sim, run: RunProgression, selection: LevelUpSelection) => void
 > = {
-  apply: (sim, run, selection) =>
-    applySelectedUpgrade(
-      sim,
-      run,
-      selection as { readonly kind: "apply"; readonly upgradeDefId: string },
-    ),
+  apply: (sim, run, selection) => applySelectedUpgrade(sim, run, selection as ApplySelection),
   skip: (_sim, run) => {
     // R-9.10, R-19.10: a skip applies no upgrade and banks SKIP_ESSENCE into the
     // run's Essence ledger; the level or round choice is consumed either way.

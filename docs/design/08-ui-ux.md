@@ -560,7 +560,7 @@ Four reactions draw over the HUD, each from one field of the reaction view-model
 | **Actual effect** | the effect copy: for an `AbilityUpgrade` it is the ability track's `effectText` for the new level (`04` §6, verbatim); otherwise the def's effect text | the card shows the **real** delta, not flavour |
 | **Category tag** | the candidate's category (`R-10.1`) | helps the player read "is this a new ability or an upgrade" |
 | **Range** | `UiProjection.choice.rangesM[i]` (`02` §9.2): the ability's range after its track, the tree tunings and the class's reach ceiling (R-20.13) | "Range 14 m" / 「射程 14 公尺」; no line when the value is `NaN` (no ability, or range 0) |
-| **Compare row** (UI v2 F3) | `AbilityUpgrade`: the current level's track `effectText` and the new level's (`04` §6); `NewAbility`: the free active slots (`R-5.1`); evolution: the ability it replaces (`R-10.12`) | answers "what changes?"; drawn as UI v2 C10's dashed row |
+| **Compare row** (UI v2 F3) | `AbilityUpgrade`: the current level's track `effectText` and the new level's (`04` §6); `NewAbility`: the free active slots (`R-5.1`), or "Replaces a skill" / 「取代一項技能」 while every active slot is full (`R-10.9`); evolution: the ability it replaces (`R-10.12`) | answers "what changes?"; drawn as UI v2 C10's dashed row |
 
 ```ts
 // ui/overlays/level-up/level-up-view.ts — pure view model, no sim
@@ -583,6 +583,8 @@ interface LevelUpView {
   banishes: number;          // R-9.10 budget
 }
 ```
+
+**The replace step (`R-10.9`'s amendment, D-568).** Picking a `NewAbility` card while every active slot is full does not resolve the offer. The same overlay swaps its card row for a "Choose a skill to replace" / 「選擇要取代的技能」 row: the active slots in slot order from `UiProjection.activeAbilities` (`slotIndex`, `abilityId`, `level`; the name and icon from the ability record), each reading "Lv n — lost" / 「Lv n — 將失去」; slot 0 shown locked and disabled with "Basic attack cannot be replaced" / 「普通攻擊無法取代」; the line "New skill starts at Lv 1" / 「新技能從 Lv 1 開始」; and a Back button. Picking a slot sends `bridge.selectUpgrade(id, slotIndex)`. Back returns to the cards with that card focused. The Skip button stays visible and enabled in both steps.
 
 Card order is **ascending `drawnIndex`** (`05` §4.2), with the ties the rule fixes (`R-9.9`); the UI does not re-sort. This order must be stable across a reroll only in the sense that a fresh draw yields a fresh order — the UI never reorders what it is given.
 
@@ -612,11 +614,13 @@ Rarity (`R-10.2`) is conveyed by **three redundant channels** together: a rarity
 | `B` | banish the focused card (disabled when none) |
 | `Esc` | skip this level-up — the resolving action of the Skip button, never a "close" (`05` §3.4) |
 
-Selecting a card sends `bridge.selectUpgrade(id)`; the sim applies it at `LU_APPLY` on the next tick (`05` §3.2) and the overlay closes when the projection reports the level-up resolved. `Space` is safe to reuse for "confirm" here because movement/jump are frozen during `LEVEL_UP` (`R-14.3`, `R-14.4`) and `pressed` bits are cleared on entering `LEVEL_UP` (`R-18.2`) — a jump press cannot leak into the frozen sim.
+In the replace step (§7.1) the keys change: `1` / `2` / `3` take slot 1, 2 or 3; `←` / `→` move focus between slots 1–3; `Enter` / `Space` take the focused slot; `Esc` goes **Back** to the cards (the `back` binding, which wins over `skip` in this step). The mouse clicks a slot or the Back button. The pad moves with the d-pad or stick, confirms with BOTTOM and goes Back with RIGHT. Every key is read from the bindings table (R-33.6).
+
+Selecting a card sends `bridge.selectUpgrade(id)` (or `bridge.selectUpgrade(id, slotIndex)` from the replace step); the sim applies it at `LU_APPLY` on the next tick (`05` §3.2) and the overlay closes when the projection reports the level-up resolved. `Space` is safe to reuse for "confirm" here because movement/jump are frozen during `LEVEL_UP` (`R-14.3`, `R-14.4`) and `pressed` bits are cleared on entering `LEVEL_UP` (`R-18.2`) — a jump press cannot leak into the frozen sim.
 
 ### 7.5 Disabled states, enumerated
 
-The only disabled controls on this overlay are **Reroll** and **Banish** when their budget is zero (§7.3). Every card is always selectable; Skip is always enabled. No card is ever disabled (a candidate is by construction eligible — `R-10.6`, `05` §4.2).
+The only disabled controls on this overlay are **Reroll** and **Banish** when their budget is zero (§7.3). Every card is always selectable; Skip is always enabled. No card is ever disabled (a candidate is by construction eligible — `R-10.6`, `05` §4.2). In the replace step (§7.1) the slot-0 button is disabled and labelled with its reason, the basic attack being unreplaceable (`R-5.1`); no other control there is disabled.
 
 ### 7.6 The queued multi-level case
 

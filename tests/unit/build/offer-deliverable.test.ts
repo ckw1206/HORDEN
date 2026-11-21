@@ -13,8 +13,10 @@ import {
   PRODUCTION_BEHAVIOR_TABLE,
   createStartingLoadout,
   deliveryKindIsImplemented,
+  lowestFreeActiveSlot,
   strategyYieldsTarget,
 } from "@/sim/abilities";
+import { placesActiveAbility } from "@/sim/progression";
 import {
   CHOICE_COUNT,
   appliedCountOf,
@@ -141,7 +143,15 @@ describe("offer pool excludes upgrades whose delivery kind is unimplemented (AGE
           }
           if (source === "level") {
             const pick = result.offers[(level + seed) % result.offers.length]!;
-            applyUpgrade(state, pick, { upgradeDefId: pick.id, selectionId: selection++ });
+            // R-10.9: a new ability taken with every active slot full replaces slot 1..3.
+            const full = placesActiveAbility(pick) && lowestFreeActiveSlot(slots) < 0;
+            applyUpgrade(
+              state,
+              pick,
+              full
+                ? { upgradeDefId: pick.id, selectionId: selection++, replaceSlot: 1 + (level % 3) }
+                : { upgradeDefId: pick.id, selectionId: selection++ },
+            );
             expect(appliedCountOf(state, pick.id)).toBeGreaterThan(0);
           }
         }

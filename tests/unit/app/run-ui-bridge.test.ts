@@ -9,7 +9,8 @@ import { P1_RUN_SETUP, createRunSim, createRunUiBridge, type BridgeHost } from "
 import type { InputFrame } from "@/core/input";
 import { LEVEL_UP_GRACE_TICKS, awardXp, xpToNext } from "@/sim/progression";
 import { MIN_RUN_TICKS } from "@/sim/session";
-import { stepSimulation, type Sim } from "@/sim";
+import { applyLevelUpSelection, stepSimulation, type Sim } from "@/sim";
+import type { UpgradeDefId } from "@/core/ids";
 
 const IDLE: InputFrame = {
   move: { x: 0, y: 0 },
@@ -170,5 +171,29 @@ describe("RunUiBridge — restart and the gaps", () => {
     bridge.banish("up_test" as never);
     expect(run.levelUpState).toBe("LU_PRESENT");
     expect(run.banished).toEqual([]);
+  });
+});
+
+describe("RunUiBridge — replace target (R-10.9, R-5.1)", () => {
+  it("a new ability with every slot full needs a legal target from the run's slots; a refused pick leaves the offer open", () => {
+    const { sim, bridge } = setup();
+    const run = sim!.world.progression;
+    for (const id of ["up_new_flame_nova", "up_new_frost_shard", "up_new_voltaic_arc"]) {
+      applyLevelUpSelection(sim!, run, { kind: "apply", upgradeDefId: id });
+    }
+    expect(sim!.world.slots!.active.every((s) => s !== null)).toBe(true);
+    openLevelUp(sim!);
+    const id = "up_new_cinder_bolt" as UpgradeDefId;
+
+    bridge.selectUpgrade(id);
+    expect(run.levelUpState).toBe("LU_PRESENT");
+    bridge.selectUpgrade(id, 0);
+    expect(run.levelUpState).toBe("LU_PRESENT");
+    expect(run.openOffer).toHaveLength(3);
+
+    bridge.selectUpgrade(id, 2);
+    expect(run.levelUpState).toBe("LU_APPLY");
+    step(sim!, 2);
+    expect(sim!.world.slots!.active[2]).toMatchObject({ defId: "cinder_bolt", level: 1 });
   });
 });

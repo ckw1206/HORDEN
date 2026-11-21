@@ -32,7 +32,8 @@
  *
  * Card choice: a fixed preference by upgrade category, powers (ability upgrades, new
  * abilities, passives, specials) before attributes, ties broken by the offer's drawn
- * order.
+ * order. A new ability taken with every active slot full replaces the lowest-level active
+ * skill, ties by the lowest slot index (`R-10.9`).
  */
 
 import type { InputFrame } from "@/core/input";
@@ -41,7 +42,8 @@ import type { ContentRegistry } from "@/content/registry";
 import type { UpgradeDef } from "@/content/upgrades";
 import { requireRegion } from "@/content/maps";
 import { difficulty, roundWaveOf } from "@/sim/spawn";
-import { deliverLevelUpSelection } from "@/sim/progression";
+import { deliverLevelUpSelection, placesActiveAbility } from "@/sim/progression";
+import { lowestFreeActiveSlot, type AbilitySlots } from "@/sim/abilities";
 import { bossEncountersFor } from "@/sim/boss";
 import { probeBlocked, rampBlocks, sampleSupportHeight, solidsFor } from "@/sim/world";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
@@ -121,6 +123,21 @@ export const CATEGORY_RANK: Readonly<Record<string, number>> = Object.freeze({
 });
 
 type Region = ReturnType<typeof requireRegion>;
+
+/**
+ * `R-10.9` — the active slot a new ability replaces: `-1` while a slot is free, else the
+ * lowest-level skill in slots `1..`, ties by the lowest index. Slot 0 is never a target.
+ */
+export function replaceTarget(slots: AbilitySlots): number {
+  if (lowestFreeActiveSlot(slots) >= 0) return -1;
+  let best = -1;
+  for (let i = 1; i < slots.active.length; i += 1) {
+    const instance = slots.active[i];
+    if (instance == null) continue;
+    if (best < 0 || instance.level < slots.active[best]!.level) best = i;
+  }
+  return best;
+}
 
 interface Xz {
   x: number;
@@ -278,9 +295,23 @@ export class PlayBot {
     }
     if (run.openOfferSource === "round") this.stats.roundPicks += 1;
     else this.stats.picks += 1;
+    const slots = this.#sim.world.slots;
+    if (best < 0) {
+      deliverLevelUpSelection(run, { kind: "skip" }, slots);
+      return true;
+    }
+    const upgradeDefId = offer[best]!.upgradeDefId;
+    const looked = this.#content.lookup<UpgradeDef>("upgrade", upgradeDefId);
+    const target =
+      slots !== null && looked.found && placesActiveAbility(looked.record)
+        ? replaceTarget(slots)
+        : -1;
     deliverLevelUpSelection(
       run,
-      best < 0 ? { kind: "skip" } : { kind: "apply", upgradeDefId: offer[best]!.upgradeDefId },
+      target < 0
+        ? { kind: "apply", upgradeDefId }
+        : { kind: "apply", upgradeDefId, replaceSlot: target },
+      slots,
     );
     return true;
   }

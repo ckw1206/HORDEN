@@ -56,8 +56,9 @@ export interface UpgradeCopy {
 export type UpgradeCopyResolver = (id: UpgradeDefId) => UpgradeCopy | undefined;
 
 let copyById: ReadonlyMap<string, UpgradeCopy> | null = null;
+let abilityById: ReadonlyMap<string, AbilityTrackCopy> | null = null;
 
-function buildCopy(): ReadonlyMap<string, UpgradeCopy> {
+function buildAbilities(): ReadonlyMap<string, AbilityTrackCopy> {
   const abilities = new Map<string, AbilityTrackCopy>();
   for (const def of ABILITY_DEFS) {
     const effectByLevel: Record<number, string> = {};
@@ -77,6 +78,23 @@ function buildCopy(): ReadonlyMap<string, UpgradeCopy> {
       effectByLevelZhHant,
     });
   }
+  return abilities;
+}
+
+/** An owned ability's name (in `locale`) and icon, for the replace step (`R-10.9`). */
+export function contentAbilityCopy(
+  abilityId: string,
+  locale: Locale,
+): { readonly name: string; readonly iconId: string } | undefined {
+  abilityById ??= buildAbilities();
+  const track = abilityById.get(abilityId);
+  if (track === undefined) return undefined;
+  return { name: pickLocalized(locale, track.name, track.nameZhHant), iconId: track.iconId };
+}
+
+function buildCopy(): ReadonlyMap<string, UpgradeCopy> {
+  abilityById ??= buildAbilities();
+  const abilities = abilityById;
   const evolutions = new Map<
     string,
     { readonly names: readonly string[]; readonly namesZhHant: readonly string[] }

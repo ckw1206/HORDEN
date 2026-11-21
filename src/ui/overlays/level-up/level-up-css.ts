@@ -29,6 +29,16 @@ export const LEVEL_UP_CSS = `
 .hz-level-up .hz-card-compare strong{font-weight:400}
 .hz-level-up .hz-card-desc{margin:0 var(--hz-space-4);font-family:var(--hz-font-flavour);font-style:italic;font-size:var(--hz-fs-14);line-height:1.4;color:var(--hz-ink-soft)}
 .hz-level-up .hz-card>.hz-tag{align-self:flex-start;margin:auto var(--hz-space-4) 0}
+.hz-replace{display:flex;flex-direction:column;align-items:center;gap:var(--hz-space-4);color:var(--hz-cream)}
+.hz-replace-title{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-20);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking);text-shadow:var(--hz-ink-outline)}
+.hz-replace-slots{display:flex;gap:var(--hz-space-4);justify-content:center;flex-wrap:wrap}
+.hz-replace-slot{display:flex;flex-direction:column;align-items:center;gap:var(--hz-space-2);width:180px;padding:var(--hz-space-3);font:inherit;color:var(--hz-ink);background:var(--hz-cream);border:3px solid var(--hz-ink);border-radius:0;cursor:pointer;transition:transform 60ms steps(2)}
+.hz-replace-slot[data-focused="true"],.hz-replace-slot:focus-visible{transform:translateY(-6px);border-style:double;border-width:6px;outline:none;box-shadow:0 0 0 3px var(--hz-go),0 0 0 6px var(--hz-ink)}
+.hz-replace-slot[data-locked="true"]{cursor:not-allowed;background:var(--hz-sand);opacity:.7}
+.hz-replace-slot .hz-card-icon{width:56px;height:56px;display:grid;place-items:center;box-sizing:border-box;background:var(--hz-sand);border:3px solid var(--hz-ink)}
+.hz-replace-name{font-weight:600;font-size:var(--hz-fs-16);text-align:center}
+.hz-replace-line{font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking);text-align:center}
+.hz-replace-note{margin:0;font-family:var(--hz-font-flavour);font-style:italic;font-size:var(--hz-fs-16)}
 .hz-level-up-actions{display:flex;gap:var(--hz-space-3);justify-content:center;flex-wrap:wrap;margin-top:auto}
 .hz-level-up-actions .hz-btn{min-width:200px;justify-content:space-between}
 @media (prefers-reduced-motion:no-preference){.hz-level-up .hz-cards[data-deal="in"] .hz-card{animation:hz-deal 220ms steps(4) both;animation-delay:calc(var(--hz-deal-i) * 40ms)}}

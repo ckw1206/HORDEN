@@ -65,7 +65,10 @@ export interface OfferInput {
   readonly classId?: string | null;
   /** Abilities the build owns, with their levels. */
   readonly ownedAbilities: readonly OwnedAbility[];
-  /** True when every active ability slot is occupied (`R-10.9`). */
+  /**
+   * True when every active ability slot is occupied (`R-10.9`). It gates no offer since D-568:
+   * a `NewAbility` stays eligible and replaces a skill.
+   */
   readonly activeSlotsFull: boolean;
   /** True when every passive slot is occupied (`R-10.9`). */
   readonly passiveSlotsFull: boolean;
@@ -193,7 +196,9 @@ function evolutionArmed(def: UpgradeDef, input: OfferInput): boolean {
  * `category` in `sim` outside `behaviors/registry.ts`.
  */
 const SLOT_PREDICATES: Record<UpgradeCategory, (def: UpgradeDef, input: OfferInput) => boolean> = {
-  NewAbility: (_def, input) => !input.activeSlotsFull,
+  // R-10.9 (D-568): a NewAbility stays eligible with every active slot full; applying it
+  // then replaces a skill, so it never waits on a free slot.
+  NewAbility: () => true,
   Passive: (_def, input) => !input.passiveSlotsFull,
   // "an upgrade to an already-owned ability" (R-10.6): the ability the effect
   // raises must be owned. Read from the effect, not the optional prerequisite,

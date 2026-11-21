@@ -40,7 +40,10 @@ import {
   assignPassiveSlot,
   lowestFreeActiveSlot,
   PASSIVE_SLOT,
+  replaceActiveSlot,
+  replaceTargetValid,
 } from "@/sim/abilities";
+import { placesActiveAbility } from "../progression/run-progression";
 import { applyEvolution } from "./evolution";
 import type { AppliedUpgradeCount } from "./eligibility";
 
@@ -54,6 +57,11 @@ export interface UpgradeChoice {
    * of the same def stacks (R-10.11, `14` §"Upgrade application").
    */
   readonly selectionId: number;
+  /**
+   * `R-10.9` (D-568) — the active slot a `NewAbility` replaces while every active slot is full.
+   * Absent on every other apply.
+   */
+  readonly replaceSlot?: number;
 }
 
 /** Publishes an event through the sim's sink (structural; avoids a `Sim` import). */
@@ -223,6 +231,7 @@ type EffectHandler = (
   state: UpgradeApplicationState,
   def: UpgradeDef,
   effect: UpgradeEffect,
+  choice: UpgradeChoice,
 ) => void;
 
 const EFFECT_HANDLERS: Record<UpgradeEffect["kind"], EffectHandler> = {
@@ -233,9 +242,9 @@ const EFFECT_HANDLERS: Record<UpgradeEffect["kind"], EffectHandler> = {
     const abilityId = (effect as { abilityId: string }).abilityId;
     raiseOwnedAbilityLevel(state, abilityId);
   },
-  grantAbility: (state, _def, effect) => {
+  grantAbility: (state, _def, effect, choice) => {
     const abilityId = (effect as { abilityId: string }).abilityId;
-    grantAbility(state, abilityId);
+    grantAbility(state, abilityId, false, choice.replaceSlot);
   },
   grantPassive: (state, _def, effect) => {
     const passiveId = (effect as { passiveId: string }).passiveId;
@@ -304,8 +313,17 @@ function applyEvolutionEffect(state: UpgradeApplicationState, evolutionId: strin
   });
 }
 
-/** `R-10.9` — place a newly granted ability in the lowest free slot. */
-function grantAbility(state: UpgradeApplicationState, abilityId: string, passive = false): void {
+/**
+ * `R-10.9` — place a newly granted ability in the lowest free slot. With every active slot full,
+ * it takes `replaceSlot` instead, at level 1 with a ready cooldown; the ability there is dropped
+ * with its level and cooldown (`R-5.17`, D-568).
+ */
+function grantAbility(
+  state: UpgradeApplicationState,
+  abilityId: string,
+  passive = false,
+  replaceSlot?: number,
+): void {
   const def = state.abilityDef(abilityId);
   if (def === undefined) return;
   if (passive) {
@@ -313,8 +331,12 @@ function grantAbility(state: UpgradeApplicationState, abilityId: string, passive
     return;
   }
   const at = lowestFreeActiveSlot(state.slots);
-  if (at < 0) return;
-  assignActiveSlot(state.slots, createAbilityInstance(def, at, 1));
+  if (at >= 0) {
+    assignActiveSlot(state.slots, createAbilityInstance(def, at, 1));
+    return;
+  }
+  if (replaceSlot === undefined) return;
+  replaceActiveSlot(state.slots, replaceSlot, createAbilityInstance(def, replaceSlot, 1));
 }
 
 /** `R-10.8` — raise an owned ability's level by one, clamped to its cap. */
@@ -343,12 +365,15 @@ function raiseOwnedAbilityLevel(state: UpgradeApplicationState, abilityId: strin
  * `UpgradeCategory`). The handler mutates the relevant slot/stat; the recompute
  * and the event are done once, after it, so every category is treated alike.
  */
+const dispatchEffect: EffectHandler = (state, def, effect, choice) =>
+  EFFECT_HANDLERS[effect.kind](state, def, effect, choice);
+
 const CATEGORY_HANDLERS: Record<UpgradeCategory, EffectHandler> = {
-  NewAbility: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
-  AbilityUpgrade: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
-  Attribute: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
-  Passive: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
-  Special: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
+  NewAbility: dispatchEffect,
+  AbilityUpgrade: dispatchEffect,
+  Attribute: dispatchEffect,
+  Passive: dispatchEffect,
+  Special: dispatchEffect,
 };
 
 /**
@@ -370,12 +395,15 @@ export function applyUpgrade(
   // would exceed the cap the load-time validator checked. The guard is at the
   // mutation, so no path can bypass it.
   if (appliedCountOf(state, def.id) >= def.maxLevel) return;
+  // R-10.9 (D-568): a NewAbility with every active slot full needs a legal replace target, and
+  // no other apply takes one. A refused apply changes nothing.
+  if (!replaceTargetValid(state.slots, placesActiveAbility(def), choice.replaceSlot)) return;
   state.appliedSelections.push(choice.selectionId);
 
   // R-10.11: every effect record is applied (a def may carry several).
   for (let i = 0; i < def.effects.length; i += 1) {
     const effect = def.effects[i]!;
-    CATEGORY_HANDLERS[def.category](state, def, effect);
+    CATEGORY_HANDLERS[def.category](state, def, effect, choice);
   }
 
   // R-10.7: derived stats recomputed before the next damage resolution.

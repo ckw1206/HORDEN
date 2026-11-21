@@ -10,6 +10,10 @@
  * passive's from the F2 build tally's picks. Both are chosen through a table keyed by the
  * upgrade category, not a branch on it (NS-1). A card whose ability has a range shows it as the
  * projection resolved it (`R-20.13`).
+ *
+ * With every active slot full, a new ability's card reads "Replaces a skill" and picking it
+ * opens the replace step: the owned active skills from the projection, slot 0 locked
+ * (`R-10.9`, `R-5.1`).
  */
 
 import type { Rarity, UpgradeCategory } from "@/core/content-enums";
@@ -27,7 +31,7 @@ import {
   type OverlayStrings,
 } from "../overlay-strings";
 import type { UpgradeCopy, UpgradeCopyResolver } from "./upgrade-copy";
-import { localizeUpgradeCopy } from "./upgrade-copy";
+import { contentAbilityCopy, localizeUpgradeCopy } from "./upgrade-copy";
 
 /** The offer as published in the projection (`02` §9.2, `R-9.9`). */
 export type LevelUpChoice = NonNullable<UiProjection["choice"]>;
@@ -65,6 +69,31 @@ export interface LevelUpCardView {
   readonly compare: CompareRow | null;
   /** `R-20.13` — "Range 14 m": the projection's resolved range of the card's ability, else `null`. */
   readonly rangeLine: string | null;
+  /** `R-10.9` — a new ability offered while every active slot is full: picking it replaces a skill. */
+  readonly needsReplace: boolean;
+}
+
+/** One active slot in the replace step (`R-10.9`). */
+export interface ReplaceSlotView {
+  readonly slotIndex: number;
+  readonly abilityId: string;
+  readonly name: string;
+  readonly iconId: string | null;
+  readonly level: number;
+  /** Slot 0, the basic attack, is shown but never a target (`R-5.1`). */
+  readonly locked: boolean;
+  /** "Lv n — lost", or the locked slot's reason. */
+  readonly line: string;
+  /** The digit that picks it (`1`..`3`, by slot position), or `null` for the locked slot. */
+  readonly hotkey: string | null;
+}
+
+/** The replace step's copy and slots (`R-10.9`); `slots` is empty unless a card needs a target. */
+export interface ReplaceStepView {
+  readonly heading: string;
+  readonly note: string;
+  readonly backLabel: string;
+  readonly slots: readonly ReplaceSlotView[];
 }
 
 /** The whole overlay. */
@@ -85,6 +114,7 @@ export interface LevelUpView {
   readonly rerollLabel: string;
   readonly banishLabel: string;
   readonly skipLabel: string;
+  readonly replace: ReplaceStepView;
   readonly locale: Locale;
 }
 
@@ -153,7 +183,11 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
       levelLine: t.levelNew,
       levelKind: "new",
       effectText: null,
-      compare: { now: null, next: fill(t.freeSlots, { free, max: SLOTS_ACTIVE_MAX }) },
+      // R-10.9: with every slot full the card replaces a skill instead of filling a slot.
+      compare: {
+        now: null,
+        next: free === 0 ? t.replacesSkill : fill(t.freeSlots, { free, max: SLOTS_ACTIVE_MAX }),
+      },
     };
   },
   Special(copy, _id, _build, t) {
@@ -170,6 +204,33 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
   Attribute: stackable,
   Passive: stackable,
 };
+
+/** `R-10.9` — the categories that take an active slot, so replace a skill when all are full. */
+const TAKES_ACTIVE_SLOT: Readonly<Record<UpgradeCategory, boolean>> = {
+  NewAbility: true,
+  AbilityUpgrade: false,
+  Attribute: false,
+  Passive: false,
+  Special: false,
+};
+
+/** `R-10.9`, `R-5.1` — the replace step's slots, in slot order; slot 0 is locked. */
+function replaceSlots(build: LevelUpBuild, t: OverlayStrings, locale: Locale): ReplaceSlotView[] {
+  return build.activeAbilities.map((row): ReplaceSlotView => {
+    const copy = contentAbilityCopy(row.abilityId, locale);
+    const locked = row.slotIndex === 0;
+    return {
+      slotIndex: row.slotIndex,
+      abilityId: row.abilityId,
+      name: copy?.name ?? row.abilityId,
+      iconId: copy?.iconId ?? null,
+      level: row.level,
+      locked,
+      line: locked ? t.basicLocked : fill(t.slotLost, { level: row.level }),
+      hotkey: locked ? null : String(row.slotIndex),
+    };
+  });
+}
 
 /** `R-20.13` — the card's range line, or `null` when the projection gives no range. */
 function rangeLine(rangeM: number | undefined, t: OverlayStrings): string | null {
@@ -188,6 +249,7 @@ export function buildLevelUpView(
   locale: Locale = "en-US",
 ): LevelUpView {
   const t = overlayStrings(locale);
+  const slotsFull = build.activeAbilities.length >= SLOTS_ACTIVE_MAX;
   const cards = choice.candidates.map((candidate, index): LevelUpCardView => {
     const record = resolveCopy(candidate.upgradeDefId);
     const copy = record === undefined ? undefined : localizeUpgradeCopy(record, locale);
@@ -210,6 +272,7 @@ export function buildLevelUpView(
       effectText: facts?.effectText ?? null,
       compare: facts?.compare ?? null,
       rangeLine: rangeLine(choice.rangesM?.[index], t),
+      needsReplace: slotsFull && copy !== undefined && TAKES_ACTIVE_SLOT[copy.category],
     };
   });
   const round = choice.source === "round";
@@ -227,6 +290,12 @@ export function buildLevelUpView(
     rerollLabel: choice.rerolls > 0 ? fill(t.reroll, { count: choice.rerolls }) : t.noRerolls,
     banishLabel: choice.banishes > 0 ? fill(t.banish, { count: choice.banishes }) : t.noBanishes,
     skipLabel: t.skip,
+    replace: {
+      heading: t.replaceHeading,
+      note: t.replaceNote,
+      backLabel: t.back,
+      slots: cards.some((c) => c.needsReplace) ? replaceSlots(build, t, locale) : [],
+    },
     locale,
   };
 }

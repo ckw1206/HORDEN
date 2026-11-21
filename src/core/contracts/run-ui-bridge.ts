@@ -25,8 +25,12 @@ export interface RunUiBridge {
   abandonRun(): void;
   /** Tear down the run and build a fresh one with a new run seed (`R-1.2`, `08` §8.5). */
   restartRun(): void;
-  /** Pick one of the offered level-up candidates (`R-9.9`). */
-  selectUpgrade(upgradeDefId: UpgradeDefId): void;
+  /**
+   * Pick one of the offered level-up candidates (`R-9.9`). `replaceSlot` is the active slot a
+   * new ability replaces while every active slot is full, `1..SLOTS_ACTIVE_MAX-1` (`R-10.9`); the
+   * run refuses an apply whose target is missing or illegal and the offer stays open.
+   */
+  selectUpgrade(upgradeDefId: UpgradeDefId, replaceSlot?: number): void;
   /** Decline the offer (`R-9.10`). */
   skipLevelUp(): void;
   /** Redraw the offer (`R-9.10`, `R-18.20`). */

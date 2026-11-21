@@ -21,6 +21,9 @@
  *   pointer-lock pause trigger cannot fire here too (`08` §10.3, `R-14.9`).
  * - `Tab`, `Enter` and `Space` are the browser's own focus and button activation on the card
  *   buttons.
+ * - `R-10.9`: a card that needs a replace target opens the replace step instead of resolving.
+ *   There, `back` (`Esc`) returns to the cards rather than skipping, the digits take slot 1..3,
+ *   the arrows move slot focus and `confirm` (`Enter`) takes the focused slot.
  */
 
 import { ACTION_BINDINGS, keyBinds, padBinds } from "@/services/input";
@@ -46,6 +49,117 @@ export interface LevelUpKeyContext {
   readonly actions: LevelUpActions;
   /** Move focus to a card. */
   focusCard(index: number): void;
+  /** `R-10.9` — the card being placed in the replace step, or `null`/absent on the cards. */
+  readonly replacing?: number | null;
+  /** The slot index that has focus in the replace step. */
+  readonly slotFocus?: number;
+  /** Open the replace step for a card that needs a target. */
+  beginReplace?(cardIndex: number): void;
+  /** Leave the replace step for the cards (Back). */
+  endReplace?(): void;
+  /** Move focus to a slot in the replace step. */
+  focusSlot?(slotIndex: number): void;
+}
+
+/** The slot indices the replace step can target, in slot order (`R-5.1`: never slot 0). */
+function targetSlots(view: LevelUpView): number[] {
+  const out: number[] = [];
+  for (const slot of view.replace.slots) if (!slot.locked) out.push(slot.slotIndex);
+  return out;
+}
+
+/** The focused target slot, clamped onto a real target. */
+function focusedSlot(ctx: LevelUpKeyContext, targets: readonly number[]): number | undefined {
+  return targets.includes(ctx.slotFocus ?? -1) ? ctx.slotFocus : targets[0];
+}
+
+/** Move slot focus one step left or right, without wrapping. */
+function moveSlot(ctx: LevelUpKeyContext, targets: readonly number[], step: number): boolean {
+  if (targets.length === 0) return false;
+  const at = targets.indexOf(focusedSlot(ctx, targets)!);
+  ctx.focusSlot?.(targets[clampIndex(at + step, targets.length)]!);
+  return true;
+}
+
+/** Pick a card: select it, or open the replace step when it needs a target (`R-10.9`). */
+function pickCard(ctx: LevelUpKeyContext, index: number): boolean {
+  const card = ctx.view.cards[index];
+  if (card === undefined) return false;
+  if (!card.needsReplace) {
+    ctx.actions.select(card.upgradeDefId);
+    return true;
+  }
+  if (ctx.beginReplace === undefined) return false;
+  ctx.beginReplace(index);
+  return true;
+}
+
+/** The card the replace step is placing, or `undefined` on the cards. */
+function replacingCard(ctx: LevelUpKeyContext) {
+  return ctx.replacing == null ? undefined : ctx.view.cards[ctx.replacing];
+}
+
+/**
+ * `R-10.9` — a key in the replace step: `back` returns to the cards (it shares `Esc` with skip,
+ * and wins here), the `cardPick` digits take slot 1..3 by position, `navLeft`/`navRight` move
+ * slot focus and `confirm` takes the focused slot. `Space` is the focused slot button's own
+ * activation.
+ */
+function handleReplaceKey(
+  event: KeyEventLike,
+  ctx: LevelUpKeyContext,
+  upgradeDefId: LevelUpView["cards"][number]["upgradeDefId"],
+): boolean {
+  const code = event.code;
+  const targets = targetSlots(ctx.view);
+  if (keyBinds("back", code)) {
+    event.preventDefault();
+    ctx.endReplace?.();
+    return true;
+  }
+  const pick = ACTION_BINDINGS.cardPick.keyboard.indexOf(code);
+  if (pick >= 0) {
+    if (!targets.includes(pick + 1)) return false;
+    event.preventDefault();
+    ctx.actions.replace(upgradeDefId, pick + 1);
+    return true;
+  }
+  const left = keyBinds("navLeft", code);
+  if (left || keyBinds("navRight", code)) {
+    if (!moveSlot(ctx, targets, left ? -1 : 1)) return false;
+    event.preventDefault();
+    return true;
+  }
+  if (keyBinds("confirm", code)) {
+    const slot = focusedSlot(ctx, targets);
+    if (slot === undefined) return false;
+    event.preventDefault();
+    ctx.actions.replace(upgradeDefId, slot);
+    return true;
+  }
+  return false;
+}
+
+/** `R-10.9` — a pad press in the replace step: move, confirm the focused slot, or Back. */
+function handleReplacePad(
+  button: number,
+  ctx: LevelUpKeyContext,
+  upgradeDefId: LevelUpView["cards"][number]["upgradeDefId"],
+): boolean {
+  const targets = targetSlots(ctx.view);
+  if (padBinds("back", button)) {
+    ctx.endReplace?.();
+    return true;
+  }
+  const left = padBinds("navLeft", button);
+  if (left || padBinds("navRight", button)) return moveSlot(ctx, targets, left ? -1 : 1);
+  if (padBinds("confirm", button) || padBinds("cardPick", button)) {
+    const slot = focusedSlot(ctx, targets);
+    if (slot === undefined) return false;
+    ctx.actions.replace(upgradeDefId, slot);
+    return true;
+  }
+  return false;
 }
 
 /** Clamp a card index into `[0, count - 1]`. */
@@ -64,14 +178,14 @@ export function handleLevelUpKey(event: KeyEventLike, ctx: LevelUpKeyContext): b
   const { view, actions } = ctx;
   const count = view.cards.length;
   const code = event.code;
+  const replacing = replacingCard(ctx);
+  if (replacing !== undefined) return handleReplaceKey(event, ctx, replacing.upgradeDefId);
 
   const pick = ACTION_BINDINGS.cardPick.keyboard.indexOf(code);
   if (pick >= 0) {
-    const card = view.cards[pick];
-    if (card === undefined) return false;
+    if (view.cards[pick] === undefined) return false;
     event.preventDefault();
-    actions.select(card.upgradeDefId);
-    return true;
+    return pickCard(ctx, pick);
   }
   const left = keyBinds("navLeft", code);
   if (left || keyBinds("navRight", code)) {
@@ -111,6 +225,8 @@ export function handleLevelUpKey(event: KeyEventLike, ctx: LevelUpKeyContext): b
 export function handleLevelUpPad(button: number, ctx: LevelUpKeyContext): boolean {
   const { view, actions } = ctx;
   const count = view.cards.length;
+  const replacing = replacingCard(ctx);
+  if (replacing !== undefined) return handleReplacePad(button, ctx, replacing.upgradeDefId);
   const left = padBinds("navLeft", button);
   if (left || padBinds("navRight", button)) {
     if (count === 0) return false;
@@ -118,10 +234,8 @@ export function handleLevelUpPad(button: number, ctx: LevelUpKeyContext): boolea
     return true;
   }
   if (padBinds("cardPick", button)) {
-    const card = view.cards[clampIndex(ctx.focusedIndex, count)];
-    if (card === undefined) return false;
-    actions.select(card.upgradeDefId);
-    return true;
+    if (count === 0) return false;
+    return pickCard(ctx, clampIndex(ctx.focusedIndex, count));
   }
   if (padBinds("skip", button)) {
     actions.skip();

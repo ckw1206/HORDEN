@@ -109,12 +109,15 @@ describe("sim/upgrades eligibility (R-10.6)", () => {
     ).toBe(false);
   });
 
-  it("R-10.9 rejects a NewAbility when active slots are full, accepts when free", () => {
+  it("R-10.9 keeps a NewAbility eligible with every active slot full (it replaces a skill), and once applied it is spent", () => {
     const def = makeDef({ id: "up_new", category: "NewAbility", maxLevel: 1 });
 
     expect(slotAvailable(def, inputFor({ activeSlotsFull: false }))).toBe(true);
-    expect(slotAvailable(def, inputFor({ activeSlotsFull: true }))).toBe(false);
-    expect(isEligible(def, inputFor({ activeSlotsFull: true }))).toBe(false);
+    expect(slotAvailable(def, inputFor({ activeSlotsFull: true }))).toBe(true);
+    expect(isEligible(def, inputFor({ activeSlotsFull: true }))).toBe(true);
+    // Its applied count caps it, full or not: a replaced ability cannot come back.
+    const spent = inputFor({ activeSlotsFull: true, appliedCounts: [{ id: "up_new", count: 1 }] });
+    expect(isEligible(def, spent)).toBe(false);
   });
 
   it("R-10.9 rejects a Passive when passive slots are full, accepts when free", () => {

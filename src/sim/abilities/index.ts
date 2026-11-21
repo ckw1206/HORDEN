@@ -20,6 +20,9 @@ export type { SlotIndex } from "./instance";
 export {
   assignActiveSlot,
   lowestFreeActiveSlot,
+  isReplaceableSlot,
+  replaceActiveSlot,
+  replaceTargetValid,
   assignPassiveSlot,
   createStartingLoadout,
   isStartingSlot,

@@ -361,7 +361,7 @@ An ability instance is a component on the **player entity** (and on summon entit
 ### 5.3 Creation
 
 - **At run start.** For the chosen creature: one instance for its starting ability (slot 0, level 1), one for its ultimate (slot −2, level 1), both with cooldowns ready (R-5.2, R-5.17). The creature's passive trait is an always-on passive instance (slot −1) sourced from the creature record (R-15.8).
-- **On level-up / `NewAbility` apply.** A new instance is constructed from the drawn `AbilityDef` at **level 1**, filling the **lowest free active (`slotIndex` 1..3) or passive slot** (R-10.9). Slot assignment is by ascending free index — deterministic, no RNG.
+- **On level-up / `NewAbility` apply.** A new instance is constructed from the drawn `AbilityDef` at **level 1**, filling the **lowest free active (`slotIndex` 1..3) or passive slot** (R-10.9). Slot assignment is by ascending free index — deterministic, no RNG. With every active slot full, the selection names a replace target in 1..3 instead: the new instance is constructed at that `slotIndex` and `replaceActiveSlot` (`sim/abilities/slots.ts`) drops the instance there (R-10.9's amendment, D-568).
 - **On evolution apply.** Ingredient instances are torn down (their `behavior.teardown()` returns pooled resources) and the output instance is constructed at `evolutionDef.outputStartLevel` in the lowest freed slot, `evolved=true` (R-10.12, §9).
 
 Creation order is exactly: construct → assign slot → build modifiers → resolve `Behavior` via registry (an internal creation step, not a catalogued event; the new instance is published to consumers through the UI projection, `02-simulation.md` §9.2). All in the same tick, before the next damage resolution (R-10.7).
@@ -432,7 +432,7 @@ interface Prerequisite {            // R-10.10
 
 | Category | Slot accounting (R-10.9) | Effect target | Applied by |
 |---|---|---|---|
-| `NewAbility` | consumes one active slot; skipped if `SLOTS_ACTIVE_MAX` full | creates an `AbilityInstance` (§5.3) | `UpgradeSystem` |
+| `NewAbility` | consumes one active slot; with `SLOTS_ACTIVE_MAX` full it replaces the skill in the selection's target slot (R-10.9's amendment) | creates an `AbilityInstance` (§5.3) | `UpgradeSystem` |
 | `AbilityUpgrade` | none — upgrades an owned instance | bumps `instance.level` (§6.3) | `UpgradeSystem` |
 | `Attribute` | none | mutates a core stat pool (R-6.2) | `UpgradeSystem` |
 | `Passive` | consumes one passive slot; skipped if `SLOTS_PASSIVE_MAX` full | creates an always-on passive instance | `UpgradeSystem` |
@@ -477,6 +477,8 @@ AbilitySlotManager {
 ```
 
 **When slots are full** (R-5.1, R-10.9): a `NewAbility` draw is **ineligible and skipped — never offered**. The generator may instead surface `AbilityUpgrade` offers for owned abilities. `Passive` offers behave identically against `SLOTS_PASSIVE_MAX`. There is no swap UI in the MVP (R-10.9).
+
+**Amended (D-568, R-10.9's amendment): replacing a skill.** With every active slot full a `NewAbility` stays eligible. The selection (`LevelUpSelection`, `sim/progression/run-progression.ts`) carries `replaceSlot`, an index in 1..3. `deliverLevelUpSelection` refuses a selection whose target fails `selectionTargetValid` (a full-slot `NewAbility` without a target, slot 0, an empty or out-of-range slot, or a target on an upgrade that places nothing), so the offer stays open; `applyUpgrade` repeats the check through `replaceTargetValid`, so no path applies a full-slot `NewAbility` without one. `replaceActiveSlot` puts a level-1, ready instance in the slot. `Passive` offers keep the free-slot rule.
 
 ### 7.5 Prerequisites, exclusions, uniqueness
 

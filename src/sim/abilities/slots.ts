@@ -172,3 +172,50 @@ export function assignPassiveSlot(slots: AbilitySlots, instance: AbilityInstance
   }
   return -1;
 }
+
+/**
+ * `R-10.9` (D-568) — whether `replaceSlot` is a legal replace target: an active slot
+ * `1..SLOTS_ACTIVE_MAX-1` that holds an ability. Slot 0 is the basic attack and is never a
+ * target (`R-5.1`).
+ */
+export function isReplaceableSlot(slots: AbilitySlots, replaceSlot: number): boolean {
+  return (
+    Number.isInteger(replaceSlot) &&
+    replaceSlot >= 1 &&
+    replaceSlot < SLOTS_ACTIVE_MAX &&
+    slots.active[replaceSlot] != null
+  );
+}
+
+/**
+ * `R-10.9` (D-568) — whether an apply may proceed with `replaceSlot`. An upgrade that places an
+ * active ability (`placesActive`) needs a target exactly when every active slot is full, and the
+ * target must be {@link isReplaceableSlot}. Any other apply, or one with a free slot, takes no
+ * target.
+ */
+export function replaceTargetValid(
+  slots: AbilitySlots,
+  placesActive: boolean,
+  replaceSlot: number | undefined,
+): boolean {
+  const needsTarget = placesActive && lowestFreeActiveSlot(slots) < 0;
+  if (replaceSlot === undefined) return !needsTarget;
+  return needsTarget && isReplaceableSlot(slots, replaceSlot);
+}
+
+/**
+ * `R-10.9` (D-568) — put `instance` in active slot `index`, dropping the ability there with its
+ * level and cooldown. Returns the removed instance, or `null` (nothing changed) when `index` is
+ * not {@link isReplaceableSlot}.
+ */
+export function replaceActiveSlot(
+  slots: AbilitySlots,
+  index: number,
+  instance: AbilityInstance,
+): AbilityInstance | null {
+  if (!isReplaceableSlot(slots, index)) return null;
+  const active = slots.active as (AbilityInstance | null)[];
+  const removed = active[index]!;
+  active[index] = instance;
+  return removed;
+}

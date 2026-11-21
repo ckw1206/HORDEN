@@ -15,8 +15,16 @@ import type { LevelUpView } from "./level-up-view";
 
 /** What a click or a key on the overlay does. */
 export interface LevelUpActions {
-  /** Pick a card. Ignored for an id that is not on this offer. */
+  /**
+   * Pick a card. Ignored for an id that is not on this offer, and for a card that needs a
+   * replace target (`R-10.9`): that card resolves only through {@link LevelUpActions.replace}.
+   */
   select(upgradeDefId: UpgradeDefId): void;
+  /**
+   * `R-10.9` — take a card that needs a replace target, replacing the skill in `slotIndex`.
+   * Ignored unless the card needs one and the slot is a replaceable slot of the view.
+   */
+  replace(upgradeDefId: UpgradeDefId, slotIndex: number): void;
   /** Decline the offer (`R-9.10`; always available). */
   skip(): void;
   /** Redraw the offer. Ignored when the offer reports no rerolls. */
@@ -28,12 +36,20 @@ export interface LevelUpActions {
 /** Build the handlers for one offer. */
 export function createLevelUpActions(bridge: RunUiBridge, view: LevelUpView): LevelUpActions {
   let resolved = false;
-  const offered = (id: UpgradeDefId): boolean => view.cards.some((c) => c.upgradeDefId === id);
+  const card = (id: UpgradeDefId) => view.cards.find((c) => c.upgradeDefId === id);
+  const offered = (id: UpgradeDefId): boolean => card(id) !== undefined;
+  const replaceable = (slotIndex: number): boolean =>
+    view.replace.slots.some((s) => s.slotIndex === slotIndex && !s.locked);
   return {
     select(id) {
-      if (resolved || !offered(id)) return;
+      if (resolved || card(id)?.needsReplace !== false) return;
       resolved = true;
       bridge.selectUpgrade(id);
+    },
+    replace(id, slotIndex) {
+      if (resolved || card(id)?.needsReplace !== true || !replaceable(slotIndex)) return;
+      resolved = true;
+      bridge.selectUpgrade(id, slotIndex);
     },
     skip() {
       if (resolved) return;

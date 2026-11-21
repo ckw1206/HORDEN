@@ -29,6 +29,9 @@ import type { EnemyTier } from "@/core/content-enums";
 import type { ChoiceCandidate, GameEvent } from "@/core/events";
 import type { StatModifier } from "@/sim/combat";
 import type { SolidSet } from "@/sim/world";
+import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import { UPGRADE_DEFS, upgradesById, type UpgradeDef } from "@/content/upgrades";
+import { replaceTargetValid, type AbilitySlots } from "@/sim/abilities/slots";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { Pool, POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { xpToNext } from "./xp-curve";
@@ -81,7 +84,15 @@ export type LevelUpState = "LU_IDLE" | "LU_GRACE" | "LU_PRESENT" | "LU_APPLY" | 
  * imports it downward and there is no cycle.
  */
 export type LevelUpSelection =
-  | { readonly kind: "apply"; readonly upgradeDefId: string }
+  | {
+      readonly kind: "apply";
+      readonly upgradeDefId: string;
+      /**
+       * `R-10.9` (D-568) — the active slot a `NewAbility` replaces while every active slot is
+       * full, `1..SLOTS_ACTIVE_MAX-1`. Absent on every other apply.
+       */
+      readonly replaceSlot?: number;
+    }
   | { readonly kind: "skip" }
   | { readonly kind: "discard" };
 
@@ -440,12 +451,46 @@ export function clearOffer(run: RunProgression): void {
   run.openOfferSource = "level";
 }
 
+/** The categories whose apply places an ability in an active slot (`R-10.9`). */
+const PLACES_ACTIVE: ReadonlySet<string> = new Set(["NewAbility"]);
+
+/** `R-10.9` — whether applying `def` places an ability in an active slot. */
+export function placesActiveAbility(def: UpgradeDef): boolean {
+  return PLACES_ACTIVE.has(def.category);
+}
+
+const UPGRADE_BY_ID: ReadonlyMap<string, UpgradeDef> = upgradesById(UPGRADE_DEFS);
+
+/**
+ * `R-10.9` (D-568) — whether `selection`'s replace target is legal. A `replaceSlot` must be an
+ * integer in `1..SLOTS_ACTIVE_MAX-1` (slot 0 is the basic attack, `R-5.1`). Given the run's
+ * `slots`, a `NewAbility` apply while every active slot is full must name an occupied slot, and
+ * any other apply must name none. Without `slots` only the range is checked.
+ */
+export function selectionTargetValid(
+  selection: LevelUpSelection,
+  slots: AbilitySlots | null,
+): boolean {
+  if (!("upgradeDefId" in selection)) return true;
+  const target = selection.replaceSlot;
+  if (slots === null) {
+    return (
+      target === undefined || (Number.isInteger(target) && target >= 1 && target < SLOTS_ACTIVE_MAX)
+    );
+  }
+  const def = UPGRADE_BY_ID.get(selection.upgradeDefId);
+  return replaceTargetValid(slots, def !== undefined && placesActiveAbility(def), target);
+}
+
 /**
  * `R-9.8`/`05` §3.2 — deliver the player's selection to the open level-up
  * overlay: `LU_PRESENT --candidate selected--> LU_APPLY`. This is the explicit,
  * named selection source the FSM's `applySelection` seam reads at `LU_APPLY`.
  * It is a no-op unless the FSM is in `LU_PRESENT`, so a stray call
- * cannot reopen or re-apply a level-up.
+ * cannot reopen or re-apply a level-up. It is also a no-op when the replace
+ * target fails {@link selectionTargetValid} (`R-10.9`, D-568): the offer stays
+ * open and no level is consumed. A caller holding the run's `slots` passes them
+ * so the full-slot check runs.
  *
  * **No input path reaches this yet.** The L3 input service and `R-9.10`'s
  * reroll/banish/skip are later milestones; until one lands, this function *is*
@@ -453,8 +498,13 @@ export function clearOffer(run: RunProgression): void {
  * It is deliberately not an input system (`R-9.8` and `05` §3.4 own the
  * contract; the UI never mutates sim state directly).
  */
-export function deliverLevelUpSelection(run: RunProgression, selection: LevelUpSelection): void {
+export function deliverLevelUpSelection(
+  run: RunProgression,
+  selection: LevelUpSelection,
+  slots: AbilitySlots | null = null,
+): void {
   if (run.levelUpState !== "LU_PRESENT") return;
+  if (!selectionTargetValid(selection, slots)) return;
   clearOffer(run);
   run.pendingLevelUpSelection = selection;
   // 05 §3.2: the selection moves LU_PRESENT -> LU_APPLY; the effect applies at

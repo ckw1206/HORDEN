@@ -279,7 +279,8 @@ export const NON_STORE_PROJECTION_SITES = {
     verdict: "exception",
     description: "RunProgression.pendingLevelUpSelection, a computed discriminator projection",
     detail:
-      "a LevelUpSelection | null union folded as [kind, upgradeDefId?: null]; the union has no " +
+      "a LevelUpSelection | null union folded as [kind, upgradeDefId?: null, replaceSlot?] " +
+      "(replaceSlot only when present); the union has no " +
       "declared interface, so the projection is computed in the reader, not manifest-typed",
   },
   appliedSelections: {

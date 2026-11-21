@@ -763,7 +763,12 @@ export const RUN_PROGRESSION_PLACEMENT = {
     reader: (run: RunProgression): unknown => {
       const selection = run.pendingLevelUpSelection;
       if (selection === null) return null;
-      return [selection.kind, "upgradeDefId" in selection ? selection.upgradeDefId : null];
+      if (!("upgradeDefId" in selection)) return [selection.kind, null];
+      // R-10.9 (D-568): the replace target is folded only when present, so a selection
+      // without one folds exactly as before and recorded tapes keep their hashes.
+      return selection.replaceSlot === undefined
+        ? [selection.kind, selection.upgradeDefId]
+        : [selection.kind, selection.upgradeDefId, selection.replaceSlot];
     },
   },
   // A display copy of the offer the generator returned at the end of grace. The

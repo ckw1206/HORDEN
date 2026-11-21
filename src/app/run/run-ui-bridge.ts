@@ -7,7 +7,9 @@
  * replaces the sim and the same bridge reaches the new one.
  *
  * - Level-up commands go to `deliverLevelUpSelection` (R-9.8, R-9.9, R-9.10). It does
- *   nothing unless the offer is open, so a stale click cannot re-apply a level.
+ *   nothing unless the offer is open, so a stale click cannot re-apply a level. The run's
+ *   slots go with a selection, so a new ability's replace target is checked against them
+ *   (R-10.9).
  * - Pause and resume are session transitions (R-14.9). Each is refused by the FSM outside
  *   its legal phases; a refused transition changes nothing.
  * - Abandon latches the manual end; the next tick moves the session to `RUN_RESULTS` with
@@ -71,10 +73,18 @@ export function createRunUiBridge(host: BridgeHost): RunUiBridge {
       host.restart();
     },
 
-    selectUpgrade(upgradeDefId): void {
+    selectUpgrade(upgradeDefId, replaceSlot): void {
       const sim = host.sim();
       if (sim === null) return;
-      deliverLevelUpSelection(sim.world.progression, { kind: "apply", upgradeDefId });
+      // R-10.9: the run's slots go with the selection, so a missing or illegal replace target
+      // is refused and the offer stays open.
+      deliverLevelUpSelection(
+        sim.world.progression,
+        replaceSlot === undefined
+          ? { kind: "apply", upgradeDefId }
+          : { kind: "apply", upgradeDefId, replaceSlot },
+        sim.world.slots,
+      );
     },
 
     skipLevelUp(): void {
