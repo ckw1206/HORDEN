@@ -2570,3 +2570,13 @@
 - **Not covered:** the Warrior's leap-dash landing (named in the design's heavy row) is not a skill hit, so it keeps the `land` cue.
 - **Reversal:** restore the delivery-kind tables and the `UltimateUsed` binding in `bindings.ts`, delete `synth.ts` and its loader branch, and restore the four retired rows and drop the twenty appended rows in `cues.ts` and R-31.14; R-31.17 and R-31.18 get tombstones.
 - **Date:** 2026-11-21.
+
+## D-583 — A kill on the victory tick is settled before the run result is built (rules R-15.4, R-14.10, R-9.3)
+
+- **Source:** a probe with an invulnerable-player mutant ended a Classic Normal victory with the Essence ledger at 792 and the run result's `essenceEarned` at 790.
+- **Cause (measured):** `StageSystem` (order 1350) builds the victory result the tick the final boss's death is seen. `RewardSystem` (order 1400) runs later that tick on the latched phase (it is exempt from the live-phase freeze so it settles deaths that already happened), so an enemy that died on the same tick as the final boss had its kill Essence, kill tally and loot banked after the result was frozen. Settlement credits `RunResult.essenceEarned`, so the persistent balance missed Essence the run's ledger held, and the dropped loot was never collected; it also broke R-14.10, which allows no sim mutation after `RUN_RESULTS` except `CleanupSystem`. The failure path is not affected: `RunTerminationSystem` (order 1500) builds that result after `RewardSystem`.
+- **Repro:** `tests/headless/victory-tick-essence.test.ts` plays seed 1 (Emberling, Normal) to victory, then replays it with one lethal player hit on the lowest-index live non-boss enemy, resolving on the victory tick. Before the fix: ledger 821, result 820, the kill's 1 Essence banked after the result.
+- **Decision:** on a victory, `StageSystem` runs the reward sweep (`RewardSystem.run`) before it collects the remaining loot and builds the result. The later `RewardSystem` pass that tick finds every death already latched (R-5.14), so nothing is granted twice. R-15.4 gains an amendment saying the run-end tick's deaths are part of "all Essence banked during the run".
+- **Effect on hashes:** none on the recorded replays; `golden.bin` and `rich.bin` hash as before (`pnpm run test:determinism` passes unchanged).
+- **Reversal:** remove the `RewardSystem.run` call in `stage-system.ts`, the R-15.4 amendment and the test.
+- **Date:** 2026-11-22.

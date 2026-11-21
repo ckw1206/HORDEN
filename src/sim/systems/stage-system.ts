@@ -125,6 +125,7 @@ import { healthStoreFor } from "./health-system";
 import { statusStoreFor } from "./status-effect-system";
 import { playerHandleOf } from "../player";
 import { projectileStoreFor } from "./projectile-system";
+import { RewardSystem } from "./reward-system";
 import { endRunAsVictory } from "./run-termination-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -656,6 +657,10 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
   // existing tree's and reconciling them is not this change's scope). Declared
   // rather than silently translated.
   sim.world.run.outcome = "won";
+  // R-15.4, R-14.10: an enemy that died on this tick alongside the final boss is settled now, so its
+  // Essence and loot are in the result. `RewardSystem` still runs later this tick on the latched
+  // phase and finds every death already latched (R-5.14), so nothing is granted twice.
+  RewardSystem.run(sim, sim.world.input);
   // R-23.12, R-23.14: the final boss's own drops lie where it fell and the run ends this tick, so
   // everything still on the ground is collected into the ledger before the result is built.
   collectAllLoot(sim.world.loot, sim.world.progression.orbs, sim.world.tick, sim.events);

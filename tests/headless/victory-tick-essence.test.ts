@@ -1,0 +1,122 @@
+/**
+ * An enemy killed on the same tick as the final boss is in the run result (`01` R-15.4,
+ * R-14.10, R-1.11, R-9.3).
+ *
+ * A seeded bot run is played to victory once to find the victory tick, then replayed with one
+ * extra lethal hit, from the player, on a live non-boss enemy that resolves on that tick, as an
+ * area hit that catches an add with the boss would. The result's Essence and kill count must
+ * equal the ledger's: what the run banked is what the run reports and settles (R-15.4), and
+ * nothing is banked after `RUN_RESULTS` is entered (R-14.10).
+ */
+
+import { describe, expect, it } from "vitest";
+
+import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
+import type { EventSink } from "@/core/contracts";
+import { idx, type EntityHandle } from "@/core/ecs";
+import { stepSimulation } from "@/sim";
+import { createDamageInstance } from "@/sim/combat";
+import { playerHandleOf } from "@/sim/player";
+import { essenceLedgerTotal, type RunResult } from "@/sim/progression";
+import { PlayBot, driveRun } from "../harness/play-bot";
+
+const SEED = 1;
+const MAX_TICKS = 100_000;
+
+interface Played {
+  readonly tick: number;
+  readonly result: RunResult | null;
+  readonly ledger: number;
+  readonly kills: number;
+  /** Kill Essence banked on the victory tick. */
+  readonly killEssenceOnEndTick: number;
+  readonly victim: EntityHandle | null;
+}
+
+function play(extraKillAt: number | null): Played {
+  const banked: { tick: number; reason: string; amount: number }[] = [];
+  const events: EventSink = {
+    emit(e): void {
+      if (e.kind === "EssenceBanked") banked.push(e as unknown as (typeof banked)[number]);
+    },
+  };
+  const content = loadRunContent();
+  const sim = createRunSim(
+    { runSeed: SEED, mode: "classic", creatureId: "emberling", difficulty: "Normal" },
+    content,
+    events,
+  );
+  const w = sim.world;
+  const bot = new PlayBot(sim, content, "normal");
+  const enemies = w.stores.byName.get("Enemy") as { has(index: number): boolean };
+  const bosses = w.stores.byName.get("Boss") as { has(index: number): boolean };
+  const health = w.stores.byName.get("Health") as {
+    forEachAscending(fn: (h: EntityHandle, r: { health: number }) => void): void;
+  };
+  let victim: EntityHandle | null = null;
+  driveRun(
+    sim,
+    bot,
+    (frame) => {
+      if (extraKillAt !== null && w.tick === extraKillAt - 1) {
+        health.forEachAscending((h, r) => {
+          if (victim === null && r.health > 0 && enemies.has(idx(h)) && !bosses.has(idx(h))) {
+            victim = h;
+          }
+        });
+        if (victim !== null) {
+          const hit = createDamageInstance();
+          hit.sourceHandle = playerHandleOf(w) ?? null;
+          hit.targetHandle = victim;
+          hit.abilityId = "fire-bolt" as NonNullable<typeof hit.abilityId>;
+          hit.element = "Fire";
+          hit.ignoresAttackerPools = false;
+          hit.baseDamage = 1e9;
+          hit.pctPool = 1;
+          hit.tick = extraKillAt;
+          w.queues.damage.enqueue(hit);
+        }
+      }
+      stepSimulation(sim, 1, frame);
+    },
+    { maxTicks: MAX_TICKS },
+  );
+  const run = w.progression;
+  let kills = 0;
+  for (const n of Object.values(run.killsByTier)) kills += n ?? 0;
+  let killEssenceOnEndTick = 0;
+  for (const b of banked) {
+    if (b.tick === w.tick && (b.reason === "kill" || b.reason === "elite")) {
+      killEssenceOnEndTick += b.amount;
+    }
+  }
+  return {
+    tick: w.tick,
+    result: sim.terminationScratch.result as RunResult | null,
+    ledger: essenceLedgerTotal(run.essenceLedger),
+    kills,
+    killEssenceOnEndTick,
+    victim,
+  };
+}
+
+describe("a kill on the victory tick (R-15.4, R-14.10)", () => {
+  it(
+    "is in the result's Essence and kill count, and the result equals the ledger (R-15.4, R-14.10, R-9.3)",
+    // Two whole bot runs, about 1.5 s each on darwin arm64.
+    { timeout: 60_000 },
+    () => {
+      const first = play(null);
+      expect(first.result?.outcome, `seed ${SEED} must win for the check to apply`).toBe("victory");
+      const replay = play(first.tick);
+      // The replay is the same run plus one kill on the victory tick, not a different run.
+      expect(replay.victim).not.toBeNull();
+      expect(replay.tick).toBe(first.tick);
+      expect(replay.result?.outcome).toBe("victory");
+      expect(replay.killEssenceOnEndTick).toBeGreaterThan(first.killEssenceOnEndTick);
+      expect(replay.ledger).toBeGreaterThan(first.ledger);
+      expect(replay.result!.essenceEarned).toBe(replay.ledger);
+      expect(replay.result!.totalKills).toBe(replay.kills);
+    },
+  );
+});
