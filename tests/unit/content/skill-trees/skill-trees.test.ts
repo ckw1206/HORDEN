@@ -541,6 +541,24 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
     }
   });
 
+  it("R-22.22: the band brackets the target, and every tree fills to TREE_POINTS_MAX by legal purchases", () => {
+    expect(TREE_RUNS_TO_CAP_MIN).toBeLessThanOrEqual(TREE_RUNS_TO_CAP_TARGET);
+    expect(TREE_RUNS_TO_CAP_TARGET).toBeLessThanOrEqual(TREE_RUNS_TO_CAP_MAX);
+    for (const tree of SKILL_TREE_DEFS) {
+      const held: Record<string, number> = {};
+      for (let point = 0; point < TREE_POINTS_MAX; point++) {
+        const id = tree.nodes.find((n) => checkAllocate(tree, held, n.id, 1e9).ok)?.id;
+        expect(id, `${tree.classId} point ${point}`).toBeDefined();
+        held[id as string] = (held[id as string] ?? 0) + 1;
+      }
+      expect(pointsHeld(held)).toBe(TREE_POINTS_MAX);
+      expect(
+        Object.values(held).some((rank) => rank > 2),
+        tree.classId,
+      ).toBe(true);
+    }
+  });
+
   it("R-22.4: refunds TREE_RESPEC_REFUND_PCT of the spent Essence, floored", () => {
     expect(respecRefund(870)).toBe(Math.floor(TREE_RESPEC_REFUND_PCT * 870));
     expect(respecRefund(7, 0.5)).toBe(3);

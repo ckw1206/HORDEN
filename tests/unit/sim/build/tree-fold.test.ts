@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { createRunSim, P1_RUN_SETUP } from "@/app/run";
 import { PERMANENT_BUILD_PCT_MAX, type BuildEntry } from "@/content/gear";
-import { treeByClass, type SkillTreeDef } from "@/content/skill-trees";
+import { treeByClass, TREE_PASSIVE_MAX_RANK, type SkillTreeDef } from "@/content/skill-trees";
 import { foldBuild, foldTreeNodes } from "@/sim/build";
 import { statusEffectDef } from "@/sim/combat/status-effects/registry";
 import { applyStatusToEntity, statusStoreFor } from "@/sim/systems/status-effect-system";
@@ -113,7 +113,10 @@ describe("R-22.19 folding held ranks", () => {
       guaranteedOffers: [],
     });
     expect(foldBuild("archer", [], { archer_quickdraw_t1: 9 })).toEqual(
-      foldBuild("archer", [], { archer_quickdraw_t1: 2 }),
+      foldBuild("archer", [], { archer_quickdraw_t1: TREE_PASSIVE_MAX_RANK }),
+    );
+    expect(foldBuild("archer", [], { archer_quickdraw_t1: 9 })).not.toEqual(
+      foldBuild("archer", [], { archer_quickdraw_t1: TREE_PASSIVE_MAX_RANK - 1 }),
     );
   });
 });
