@@ -2,8 +2,10 @@
  * `@SkillReplace` — replacing a learned skill when the active slots are full (R-10.9, R-5.1,
  * `08` §7.1, §7.4; `DECISIONS.md` D-568), in a real run on the dev build. The dev admin hooks
  * fill the three free slots and grant levels until an offer holds a new ability; its card reads
- * "Replaces a skill", picking it opens the replace step, `Esc` goes Back, and `→` `Enter` replace
- * slot 2. The HUD's slot 2 then holds the new ability at Lv 1. Screenshots of both steps go to
+ * "Replaces a skill", picking it opens the replace step (Skip shows no keycap there), `Esc` goes
+ * Back, `Enter` on a Tab-focused Back goes Back, and `→` `Enter` replace slot 2. The HUD's slot 2
+ * then holds the new ability at Lv 1. On a later offer, `Enter` on a Tab-focused Skip skips and
+ * replaces nothing. Screenshots of both steps go to
  * `artifacts/skill-replace/`.
  *
  *   pnpm exec playwright test tests/browser/skill-replace.spec.ts --project=chromium --workers=1
