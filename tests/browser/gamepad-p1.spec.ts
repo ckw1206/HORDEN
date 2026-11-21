@@ -319,3 +319,212 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
 
   assertNoErrors(diagnostics);
 });
+
+/**
+ * Installed before any page script: keeps the camera three.js last uploaded, column-major. The
+ * projection is the latest perspective `projectionMatrix` (element 11 is -1; a full-screen pass
+ * is orthographic). The view is the latest `modelViewMatrix` sent to a program that draws
+ * instances (it has an `instanceMatrix` attribute): the instanced lanes sit at the world origin,
+ * so their model-view matrix is the camera's view matrix.
+ */
+function installCameraProbe(): void {
+  const state = { view: null as number[] | null, proj: null as number[] | null };
+  (window as unknown as { __cameraProbe: typeof state }).__cameraProbe = state;
+  const proto = WebGL2RenderingContext.prototype;
+  const instanced = new WeakSet<object>();
+  const uniforms = new WeakMap<object, { name: string; program: object }>();
+  const realAttrib = proto.getAttribLocation;
+  proto.getAttribLocation = function wrappedAttrib(
+    this: WebGL2RenderingContext,
+    program: WebGLProgram,
+    name: string,
+  ): number {
+    if (name === "instanceMatrix") instanced.add(program);
+    return realAttrib.call(this, program, name);
+  };
+  const realLocation = proto.getUniformLocation;
+  proto.getUniformLocation = function wrappedLocation(
+    this: WebGL2RenderingContext,
+    program: WebGLProgram,
+    name: string,
+  ): WebGLUniformLocation | null {
+    const location = realLocation.call(this, program, name);
+    if (location !== null) uniforms.set(location, { name, program });
+    return location;
+  };
+  const realMatrix = proto.uniformMatrix4fv as (...a: unknown[]) => void;
+  (proto as unknown as Record<string, unknown>).uniformMatrix4fv = function wrappedMatrix(
+    this: WebGL2RenderingContext,
+    ...a: unknown[]
+  ): void {
+    const uniform = a[0] === null ? undefined : uniforms.get(a[0] as object);
+    if (uniform !== undefined) {
+      const m = Array.from(a[2] as Float32Array).slice(0, 16);
+      if (uniform.name === "projectionMatrix" && m[11] === -1) state.proj = m;
+      if (uniform.name === "modelViewMatrix" && instanced.has(uniform.program)) state.view = m;
+    }
+    realMatrix.apply(this, a);
+  };
+}
+
+interface Camera {
+  readonly view: readonly number[];
+  readonly proj: readonly number[];
+}
+
+/** Normalised device x of the world point `(x, 0.9, z)`, the player's centre, seen by `camera`. */
+function screenX(camera: Camera, x: number, z: number): number {
+  const mul = (m: readonly number[], v: readonly number[]): number[] =>
+    [0, 1, 2, 3].map(
+      (r) => m[r]! * v[0]! + m[4 + r]! * v[1]! + m[8 + r]! * v[2]! + m[12 + r]! * v[3]!,
+    );
+  const clip = mul(camera.proj, mul(camera.view, [x, 0.9, z, 1]));
+  return clip[0]! / clip[3]!;
+}
+
+test("@Gamepad-P1 D and the stick's right move the player towards screen-right, A and the stick's left towards screen-left (R-3.3)", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const diagnostics = collectErrors(page);
+  await page.addInitScript(installPadStub);
+  await page.addInitScript(installCameraProbe);
+  await page.addInitScript(installProbe, {
+    seed: PINNED_SEED,
+    matrixFloats: MATRIX_FLOATS,
+    positionFloats: [16, ENEMY_FLOATS],
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await throttleCpu(page);
+  await page.goto("/");
+  await pad(page, `connect(${JSON.stringify(XBOX)})`);
+  await beginRun(page);
+
+  const read = (): ReturnType<typeof readPositions> => readPositions(page, ENEMY_FLOATS);
+  const camera = async (): Promise<Camera> => {
+    const c = (await page.evaluate("window.__cameraProbe")) as {
+      view: number[] | null;
+      proj: number[] | null;
+    };
+    expect(c.view, "a perspective view matrix was uploaded").not.toBeNull();
+    expect(c.proj, "a perspective projection matrix was uploaded").not.toBeNull();
+    return { view: c.view!, proj: c.proj! };
+  };
+
+  /**
+   * Hold an input until the player has moved, release it, and return the change of the player's
+   * screen x, both positions projected through the camera as it stood before the hold. The
+   * camera turns only on look input, so its orientation is the one the player steered by.
+   */
+  const screenShift = async (
+    hold: () => Promise<void>,
+    letGo: () => Promise<void>,
+  ): Promise<number> => {
+    await clearLevelUp(page);
+    await page.waitForTimeout(400);
+    const view = await camera();
+    const before = (await read()).player;
+    expect(before, "the player is drawn").not.toBeNull();
+    expect(
+      Math.abs(screenX(view, before!.x, before!.z)),
+      "the captured camera is the one framing the player",
+    ).toBeLessThan(0.5);
+    await hold();
+    await expect
+      .poll(
+        async () => {
+          await clearLevelUp(page);
+          const at = (await read()).player ?? before!;
+          return Math.hypot(at.x - before!.x, at.z - before!.z);
+        },
+        { timeout: wallBackstopMs(STICK_TRAVEL_S), message: "the input moved the player" },
+      )
+      .toBeGreaterThan(0.5);
+    await letGo();
+    const after = (await read()).player ?? before!;
+    return screenX(view, after.x, after.z) - screenX(view, before!.x, before!.z);
+  };
+
+  const key = (code: string): [() => Promise<void>, () => Promise<void>] => [
+    () => page.keyboard.down(code),
+    () => page.keyboard.up(code),
+  ];
+  const rightKey = await screenShift(...key("KeyD"));
+  expect(rightKey, "D moves the player towards screen-right").toBeGreaterThan(0.02);
+  const leftKey = await screenShift(...key("KeyA"));
+  expect(leftKey, "A moves the player towards screen-left").toBeLessThan(-0.02);
+
+  await tap(page, BUTTON.leftBumper);
+  await expect(page.getByTestId("run-ui")).toHaveAttribute("data-input-method", "gamepad");
+  const axis = (x: number): [() => Promise<void>, () => Promise<void>] => [
+    () => pad(page, `axis(0, ${x})`),
+    () => pad(page, "axis(0, 0)"),
+  ];
+  const rightStick = await screenShift(...axis(1));
+  expect(rightStick, "the stick's right moves the player towards screen-right").toBeGreaterThan(
+    0.02,
+  );
+  const leftStick = await screenShift(...axis(-1));
+  expect(leftStick, "the stick's left moves the player towards screen-left").toBeLessThan(-0.02);
+
+  assertNoErrors(diagnostics);
+});
+
+/**
+ * How far the view turned towards the earlier view's screen-right: the camera's forward axis
+ * now (the view matrix's third row, negated) against its screen-right before (the first row),
+ * both read column-major. Positive is a turn to the right, negative to the left.
+ */
+function turnedRight(from: Camera, now: Camera): number {
+  const a = from.view;
+  const b = now.view;
+  return -(b[2]! * a[0]! + b[6]! * a[4]! + b[10]! * a[8]!);
+}
+
+test("@Gamepad-P1 the right stick turns the view the way it is pushed (09 §5.3, R-33.4)", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const diagnostics = collectErrors(page);
+  await page.addInitScript(installPadStub);
+  await page.addInitScript(installCameraProbe);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await throttleCpu(page);
+  await page.goto("/");
+  await pad(page, `connect(${JSON.stringify(XBOX)})`);
+  await beginRun(page);
+
+  const camera = async (): Promise<Camera> => {
+    const c = (await page.evaluate("window.__cameraProbe")) as {
+      view: number[] | null;
+      proj: number[] | null;
+    };
+    expect(c.view, "a view matrix was uploaded").not.toBeNull();
+    expect(c.proj, "a perspective projection matrix was uploaded").not.toBeNull();
+    return { view: c.view!, proj: c.proj! };
+  };
+  /** Do `turn`, let the rig settle, and return how far the view turned to the right. */
+  const turned = async (turn: () => Promise<void>): Promise<number> => {
+    await clearLevelUp(page);
+    await page.waitForTimeout(400);
+    const before = await camera();
+    await turn();
+    await page.waitForTimeout(800);
+    return turnedRight(before, await camera());
+  };
+
+  await tap(page, BUTTON.leftBumper);
+  const stickTurn = (x: number) => async (): Promise<void> => {
+    await pad(page, `axis(2, ${x})`);
+    await afterPolls(page, 4);
+    await pad(page, "axis(2, 0)");
+  };
+  expect(await turned(stickTurn(1)), "right stick RIGHT turns the view right").toBeGreaterThan(
+    0.05,
+  );
+  expect(await turned(stickTurn(-1)), "right stick LEFT turns the view left").toBeLessThan(-0.05);
+  // Control: a stick at rest turns nothing, so the reading is the stick's and not drift.
+  expect(Math.abs(await turned(stickTurn(0))), "a stick at rest turns nothing").toBeLessThan(0.01);
+
+  assertNoErrors(diagnostics);
+});

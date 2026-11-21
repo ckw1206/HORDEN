@@ -51,8 +51,8 @@ function classic(): SimHarness {
  * A `seq`-keyed tape with a **constant** move vector and `aimYaw = 0`.
  *
  * At `aimYaw = 0` the `R-14.7` aim direction is `(sin 0, 0, cos 0) = (0,0,1)`, so
- * `forward` is `+Z` and `right` is `+X`. A frame's `move.y` therefore drives along
- * `+Z` and `move.x` along `+X`, which makes the expected displacement readable
+ * `forward` is `+Z` and the camera's screen-right is `-X` (`R-3.3`). A frame's `move.y` drives along
+ * `+Z` and `move.x` along `-X`, which makes the expected displacement readable
  * without re-deriving the basis in every assertion.
  */
 function tape(moveX: number, moveY: number) {
@@ -160,10 +160,10 @@ describe("the player position has a writer, and it MOVES only on input", () => {
     // `toBeCloseTo` at 9 digits rejects.
     expect(diagonalDist).toBeCloseTo(cardinalDist, 9);
     // And both axes genuinely moved, so this is a diagonal and not a re-run.
-    expect(p.x).toBeGreaterThan(5);
+    expect(p.x).toBeLessThan(-5);
     expect(p.z).toBeGreaterThan(5);
     // A normalized diagonal's per-axis components are the cardinal's / sqrt(2).
-    expect(p.x).toBeCloseTo(cardinalDist * Math.SQRT1_2, 9);
+    expect(p.x).toBeCloseTo(-cardinalDist * Math.SQRT1_2, 9);
   });
 
   it("opposite keys cancel exactly (R-3.3)", () => {

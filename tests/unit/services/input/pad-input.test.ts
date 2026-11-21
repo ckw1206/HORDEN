@@ -67,15 +67,15 @@ describe("R-33.3 stick shaping", () => {
 });
 
 describe("R-33.4 look rate", () => {
-  it("R-33.4: full deflection adds PAD_LOOK_RATE_RAD_S radians per second whatever the frame rate", () => {
+  it("R-33.4: full deflection turns PAD_LOOK_RATE_RAD_S radians per second whatever the frame rate", () => {
     const a = makePadRig();
     a.live();
     stick(a.source.connect(), 0, 0, 1, 0);
-    expect(a.step(60, 1 / 60).aimYaw).toBeCloseTo(PAD_LOOK_RATE_RAD_S, 9);
+    expect(a.step(60, 1 / 60).aimYaw).toBeCloseTo(-PAD_LOOK_RATE_RAD_S, 9);
     const b = makePadRig();
     b.live();
     stick(b.source.connect(), 0, 0, 1, 0);
-    expect(b.step(30, 1 / 30).aimYaw).toBeCloseTo(PAD_LOOK_RATE_RAD_S, 9);
+    expect(b.step(30, 1 / 30).aimYaw).toBeCloseTo(-PAD_LOOK_RATE_RAD_S, 9);
   });
 
   it("R-33.4: a stalled frame is clamped to the R-14.2 sub-step ceiling", () => {
@@ -83,7 +83,7 @@ describe("R-33.4 look rate", () => {
     rig.live();
     stick(rig.source.connect(), 0, 0, 1, 0);
     const yaw = rig.step(1, 5).aimYaw;
-    expect(yaw).toBeCloseTo(PAD_LOOK_RATE_RAD_S * MAX_SUB_STEPS * TICK_DURATION, 9);
+    expect(yaw).toBeCloseTo(-PAD_LOOK_RATE_RAD_S * MAX_SUB_STEPS * TICK_DURATION, 9);
   });
 
   it("R-33.4: no delta means no stick look, and the mouse path ignores the delta", () => {

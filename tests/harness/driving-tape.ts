@@ -253,9 +253,10 @@ export function campaignTape(
       // Sign per axis, not a world vector: the sim normalises `move`
       // (`movement-system`'s `R-3.3` step), so a sign per axis is the whole
       // instruction. Explicit comparisons keep the output exactly -1/0/1 with
-      // no `-0` and no `NaN` case, and no `Math.sign` call.
+      // no `-0` and no `NaN` case, and no `Math.sign` call. At aim yaw 0 the
+      // camera's screen-right, and so `move.x`, points along -X (`R-3.3`).
       return {
-        move: { x: inside ? 0 : dx > 0 ? 1 : -1, y: inside ? 0 : dz > 0 ? 1 : -1 },
+        move: { x: inside ? 0 : dx > 0 ? -1 : 1, y: inside ? 0 : dz > 0 ? 1 : -1 },
         aimYaw: 0,
         aimPitch: 0,
         buttons: 0,

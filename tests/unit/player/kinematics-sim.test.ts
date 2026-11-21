@@ -67,7 +67,7 @@ function playerRow(h: SimHarness) {
 function dashThenHit(ticksBefore: number): number {
   const h = classic();
   const before = playerHealth(h).health;
-  h.step(1, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+  h.step(1, { at: (seq) => frame(seq, { move: { x: -1, y: 0 }, ...DASH_PRESS }) });
   h.step(ticksBefore, { at: (seq) => frame(seq) });
   hitPlayer(h, 10);
   h.step(1, { at: (seq) => frame(seq) });
@@ -96,7 +96,7 @@ describe("R-3.8 start charge and R-3.9 gating in a sim", () => {
   it("R-3.8: a new run starts with DASH_CHARGES_BASE = 1 charge and a dash spends it", () => {
     const h = classic();
     expect(playerRow(h).dashCharges).toBe(1);
-    h.step(1, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+    h.step(1, { at: (seq) => frame(seq, { move: { x: -1, y: 0 }, ...DASH_PRESS }) });
     expect(playerRow(h).dashCharges).toBe(0);
     expect(h.sim.world.progression.playerX).toBeGreaterThan(0.6);
   });
@@ -119,7 +119,7 @@ describe("R-3.8 start charge and R-3.9 gating in a sim", () => {
       contagion: false,
       magnitude: 0,
     });
-    h.step(3, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+    h.step(3, { at: (seq) => frame(seq, { move: { x: -1, y: 0 }, ...DASH_PRESS }) });
     expect(playerRow(h).dashCharges).toBe(1);
     expect(h.sim.world.progression.playerX).toBe(0);
   });
@@ -128,12 +128,12 @@ describe("R-3.8 start charge and R-3.9 gating in a sim", () => {
     const h = classic();
     const store = h.sim.world.stores.byName.get("Player") as PlayerStore;
     store.applyStun(playerHandleIndex(h), 5);
-    h.step(3, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+    h.step(3, { at: (seq) => frame(seq, { move: { x: -1, y: 0 }, ...DASH_PRESS }) });
     expect(playerRow(h).dashCharges, "no dash while stunned").toBe(1);
     expect(h.sim.world.progression.playerX).toBe(0);
     h.step(3, { at: (seq) => frame(seq) });
     expect(playerRow(h).stunTicksLeft).toBe(0);
-    h.step(1, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+    h.step(1, { at: (seq) => frame(seq, { move: { x: -1, y: 0 }, ...DASH_PRESS }) });
     expect(playerRow(h).dashCharges).toBe(0);
     expect(h.sim.world.progression.playerX).toBeGreaterThan(0.6);
   });
@@ -163,7 +163,7 @@ describe("R-3.16 Swift Stride shortens the dash recharge", () => {
         upgradeDefId: swiftStride.id,
       });
     }
-    h.step(1, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+    h.step(1, { at: (seq) => frame(seq, { move: { x: -1, y: 0 }, ...DASH_PRESS }) });
     for (let t = 1; t < 200; t += 1) {
       h.step(1, { at: (seq) => frame(seq) });
       if (playerRow(h).dashCharges > 0) return t;

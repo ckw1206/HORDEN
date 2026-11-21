@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createInputService } from "@/services/input";
 import { LOOK_RAD_PER_PIXEL } from "@/services/input/constants";
 import { createCameraRig } from "@/render/scene";
+import { makePadRig, stick } from "../../../harness/fake-pad-source";
 
 // Rules protected: R-14.7 (forward is `(sin yaw, 0, cos yaw)`), R-4.2 (`09` §5.3: the mouse
 // accumulator lives in `services/input`; pitch clamps, yaw does not), `08` §11.1 (Invert Y
@@ -156,5 +157,26 @@ describe("mouse look feel (`09` §5.3, R-14.7, `08` §11.1)", () => {
     expect(v.dYaw).toBeCloseTo(PX * LOOK_RAD_PER_PIXEL, 12);
     expect(v.lateral).toBeLessThan(-0.1);
     expect(v.dPitch).toBe(0);
+  });
+});
+
+describe("right-stick look feel (`09` §5.3, R-33.4)", () => {
+  /** The gaze's swing towards screen-right after the right stick is held at `rx` for a second. */
+  function stickLateral(rx: number): number {
+    const before = gazeOf(0, 0.4);
+    const rig = makePadRig();
+    rig.live();
+    stick(rig.source.connect(), 0, 0, rx, 0);
+    const after = gazeOf(rig.step(60, 1 / 60).aimYaw, 0.4);
+    rig.dispose();
+    return (after.x - before.x) * -before.z + (after.z - before.z) * before.x;
+  }
+
+  it("R-33.4: right stick RIGHT swings the gaze to screen-right", () => {
+    expect(stickLateral(1)).toBeGreaterThan(0.1);
+  });
+
+  it("R-33.4: right stick LEFT swings the gaze to screen-left", () => {
+    expect(stickLateral(-1)).toBeLessThan(-0.1);
   });
 });

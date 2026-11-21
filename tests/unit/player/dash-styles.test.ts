@@ -61,7 +61,7 @@ function rig(style: "dash" | "blink" | "leap", wall?: number) {
   function tick(press = false): number {
     seq += 1;
     const frame: InputFrame = {
-      move: { x: press ? 1 : 0, y: 0 },
+      move: { x: press ? -1 : 0, y: 0 },
       aimYaw: 0,
       aimPitch: 0,
       buttons: press ? INPUT_BUTTON.DASH : 0,

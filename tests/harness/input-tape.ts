@@ -135,7 +135,8 @@ export function seekingTape(
       // normalizes it (`movement-system`'s `R-3.3` vector step), so a sign per
       // axis is the whole input. `Math.sign` is avoided in favour of explicit
       // comparisons so the output is an exact -1/0/1 with no `-0` or `NaN` case.
-      const mx = dx > 0 ? 1 : dx < 0 ? -1 : 0;
+      // At aim yaw 0 the camera's screen-right, and so `move.x`, points along -X.
+      const mx = dx > 0 ? -1 : dx < 0 ? 1 : 0;
       const mz = dz > 0 ? 1 : dz < 0 ? -1 : 0;
       return { move: { x: mx, y: mz }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq };
     },

@@ -193,7 +193,7 @@ export function runAimTrial(seed: number, model: AimModel, ticks: number): AimTr
       // The sim sees a frame whose move is camera-relative (R-14.7): turn the bot's world move into it.
       const wx = frame.move.x;
       const wz = frame.move.y;
-      frame.move.x = Math.cos(yaw) * wx - Math.sin(yaw) * wz;
+      frame.move.x = -Math.cos(yaw) * wx + Math.sin(yaw) * wz;
       frame.move.y = Math.sin(yaw) * wx + Math.cos(yaw) * wz;
       frame.aimYaw = yaw;
       stepSimulation(sim, 1, frame);

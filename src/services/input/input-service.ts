@@ -216,7 +216,8 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       }
       if (live) {
         const dt = frameDeltaS > MAX_LOOK_DT_S ? MAX_LOOK_DT_S : frameDeltaS > 0 ? frameDeltaS : 0;
-        yaw += padOut.yawRate * dt;
+        // Stick right turns right: yaw falls, as for the mouse (`09` §5.3, R-33.4).
+        yaw -= padOut.yawRate * dt;
         pitch = clamp(
           pitch + padOut.pitchRate * dt * pitchSign,
           CAM_PITCH_MIN_RAD,

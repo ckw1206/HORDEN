@@ -132,19 +132,23 @@ export interface KinematicEnv {
   probe: Vec3;
 }
 
-/** The `R-3.3` camera-relative unit direction; zero when the input is zero. */
 /**
  * Scratch for `sinCosOf`: written and read inside one call, never held across one, so the sims that
  * share this module cannot interleave on it.
  */
 const trig: SinCos = { sin: 0, cos: 0 };
 
+/**
+ * The `R-3.3` camera-relative unit direction; zero when the input is zero. Forward is the aim
+ * `(sin yaw, 0, cos yaw)` (`R-14.7`); in the right-handed, Y-up world (`R-2.1`) the camera's
+ * screen-right is forward × up `= (-cos yaw, 0, sin yaw)`, so at yaw 0 screen-right is -X.
+ */
 function desiredInto(desired: Vec3, aimYaw: number, inputX: number, inputY: number): void {
   sinCosOf(aimYaw, trig);
   const forwardX = trig.sin;
   const forwardZ = trig.cos;
-  const x = forwardX * inputY + forwardZ * inputX;
-  const z = forwardZ * inputY - forwardX * inputX;
+  const x = forwardX * inputY - forwardZ * inputX;
+  const z = forwardZ * inputY + forwardX * inputX;
   const lengthSq = x * x + z * z;
   if (lengthSq <= 1e-12) {
     desired.x = 0;

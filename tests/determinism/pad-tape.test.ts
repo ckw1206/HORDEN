@@ -69,7 +69,8 @@ describe("pad tape (R-14.8, R-16.5)", () => {
     expect(frames.some((f) => (f.pressed & INPUT_BUTTON.JUMP) !== 0)).toBe(true);
     expect(frames.some((f) => (f.pressed & INPUT_BUTTON.ULTIMATE) !== 0)).toBe(true);
     expect(frames.some((f) => (f.pressed & INPUT_BUTTON.DASH) !== 0)).toBe(true);
-    expect(frames[frames.length - 1]!.aimYaw).toBeGreaterThan(0);
+    // The right stick was pushed right, which turns the view right: yaw falls (`09` §5.3).
+    expect(frames[frames.length - 1]!.aimYaw).toBeLessThan(0);
   });
 
   it("R-16.5: two recordings of the pad session are the same tape, and two replays hash identically", () => {

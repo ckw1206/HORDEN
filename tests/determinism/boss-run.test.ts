@@ -80,7 +80,7 @@ function tapeFor(h: SimHarness): { at(seq: number): InputFrame } {
     at(seq: number): InputFrame {
       const frame = base.at(seq);
       if (h.sim.world.stage.state !== "FINAL_REGION") return frame;
-      return { ...frame, move: { x: 1, y: 0 } };
+      return { ...frame, move: { x: -1, y: 0 } }; // +x at aim yaw 0 is screen-left (R-3.3)
     },
   };
 }

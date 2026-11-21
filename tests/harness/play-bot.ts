@@ -577,8 +577,9 @@ export class PlayBot {
       this.stats.ultimates += 1;
     }
 
+    // At aim yaw 0 the camera's screen-right, and so `move.x`, points along -X (`R-3.3`).
     return {
-      move: { x: moveX, y: moveZ },
+      move: { x: moveX === 0 ? 0 : -moveX, y: moveZ },
       aimYaw: 0,
       aimPitch: 0,
       buttons: pressed,

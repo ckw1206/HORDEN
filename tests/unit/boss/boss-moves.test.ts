@@ -442,10 +442,10 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
       return ((players.getField(idx(player), "controllerState") ?? 0) & CONTROLLER_STUNNED) !== 0;
     }
-    /** Push the stick along +x every tick. */
+    /** Walk along +x every tick: screen-left at aim yaw 0 (R-3.3). */
     const WALK = {
       at: (seq: number): InputFrame => ({
-        move: { x: 1, y: 0 },
+        move: { x: -1, y: 0 },
         aimYaw: 0,
         aimPitch: 0,
         buttons: 0,

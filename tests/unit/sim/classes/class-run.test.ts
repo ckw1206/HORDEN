@@ -130,9 +130,9 @@ describe("R-20.2 derived health and speed per class", () => {
     it(`R-20.2, R-3.1: ${row.classId} runs at PLAYER_MAX_SPEED_MPS × ${row.move}`, () => {
       const h = classSim(row.creature);
       immortal(h.sim);
-      h.step(30, { at: (seq) => frame(seq, { move: { x: 1, y: 0 } }) });
+      h.step(30, { at: (seq) => frame(seq, { move: { x: -1, y: 0 } }) });
       const before = h.sim.world.progression.playerX;
-      h.step(60, { at: (seq) => frame(seq, { move: { x: 1, y: 0 } }) });
+      h.step(60, { at: (seq) => frame(seq, { move: { x: -1, y: 0 } }) });
       const speed = h.sim.world.progression.playerX - before;
       expect(speed).toBeCloseTo(PLAYER_MAX_SPEED_MPS * row.move, 1);
     });

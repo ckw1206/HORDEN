@@ -91,8 +91,10 @@ function rig(obstacles: { aabb: Box }[] = [], bonusCharges = 0): Rig {
     seq: 0,
     tick(f: Partial<Frame> = {}): boolean {
       const seq = f.seq ?? ++r.seq;
+      // `moveX` is a push along world +X at aim yaw 0, where the camera's screen-right, and so
+      // the frame's `move.x`, points along -X (`R-3.3`).
       const frame: InputFrame = {
-        move: { x: f.moveX ?? 0, y: f.moveY ?? 0 },
+        move: { x: f.moveX === undefined || f.moveX === 0 ? 0 : -f.moveX, y: f.moveY ?? 0 },
         aimYaw: f.aimYaw ?? 0,
         aimPitch: 0,
         buttons:

@@ -194,9 +194,11 @@ export function createShakeController(): ShakeController {
       const offsetX = x * scale;
       const offsetY = y * scale;
       const offsetZ = z * scale;
-      // The offset is in the camera's own frame: the camera's right axis is
-      // `(cos yaw, 0, -sin yaw)` and its forward axis `(sin yaw, 0, cos yaw)` (`R-14.7`),
-      // so a shake points the same way relative to the view however the view faces. The
+      // The offset is in the camera's own frame: `offsetX` rides `(cos yaw, 0, -sin yaw)`,
+      // the camera's screen-left (its right is `(-cos yaw, 0, sin yaw)` in the right-handed
+      // world, `R-2.1`; the sign is immaterial for a symmetric oscillation), and `offsetZ` its
+      // forward axis `(sin yaw, 0, cos yaw)` (`R-14.7`), so a shake points the same way
+      // relative to the view however the view faces. The
       // pivot, pitch and distance are not touched, which is what keeps a shake from
       // fighting the push-in floor or the framing lerp (`09` §5.6).
       const cos = Math.cos(pose.yaw);
