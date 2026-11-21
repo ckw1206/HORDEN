@@ -17,11 +17,21 @@ import {
 import { CHARACTER_DEFS } from "@/content/creatures";
 import type { BuildTuning } from "@/content/skill-trees";
 import { UPGRADE_DEFS } from "@/content/upgrades";
-import type { InputFrame } from "@/core/input";
-import { AbilitySystem, createAbilityStats } from "@/sim/abilities";
+import { INPUT_BUTTON, type InputFrame } from "@/core/input";
+import {
+  abilitySlotsFor,
+  AbilitySystem,
+  assignActiveSlot,
+  createAbilityInstance,
+  createAbilityStats,
+  fireScratchFor,
+  setAbilityTargetOracle,
+} from "@/sim/abilities";
+import { drainSpawnRequests, Promotion } from "@/sim/spawn";
 import { resolveAbilityStats } from "@/sim/abilities/resolve-stats";
 import { createUiProjection, publishUiProjection } from "@/sim";
 import type { UpgradeDefId } from "@/core/ids";
+import type { GameEvent } from "@/core/events";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim } from "../../../harness/make-sim";
 
@@ -125,6 +135,21 @@ describe("R-20.13 class attack reach", () => {
     ]);
   });
 
+  it("R-20.13: the validator reads a pool ability's evolution output", () => {
+    const rootNetwork: AbilityDef = { ...def("root_network"), range: 20 };
+    expect(POOLS.get("warrior")!.some((a) => a.id === rootNetwork.id)).toBe(false);
+    const byId = new Map(BY_ID);
+    byId.set(rootNetwork.id, rootNetwork);
+    expect(validateKits(CLASS_DEFS, byId, POOLS).filter((i) => i.ruleId === "R-20.13")).toEqual([
+      {
+        file: "content/classes/warrior.ts",
+        field: "warrior.attackRangeMax",
+        ruleId: "R-20.13",
+        message: "root_network has base range 20 m, above attackRangeMax 14 m",
+      },
+    ]);
+  });
+
   it("R-20.13: the projection publishes each candidate's range under the class ceiling", () => {
     const h = makeSim({
       content: createFixtureSpec().build(),
@@ -153,5 +178,86 @@ describe("R-20.13 class attack reach", () => {
     const list = out.choice!.rangesM;
     publishUiProjection(h.sim, out);
     expect(out.choice!.rangesM).toBe(list);
+  });
+});
+
+const IDLE: InputFrame = {
+  move: { x: 0, y: 0 },
+  aimYaw: 0,
+  aimPitch: 0,
+  buttons: 0,
+  pressed: 0,
+  seq: 0,
+};
+
+/** A Warrior run one tick in, with `tunings` on the progression. */
+function warriorRun(tunings: BuildTuning[]) {
+  const h = makeSim({
+    content: createFixtureSpec().build(),
+    runSeed: 0xc417_0015,
+    mode: "classic",
+    creatureId: "thornback",
+    difficulty: "Normal",
+  });
+  h.step(1);
+  h.sim.world.progression.tunings = tunings;
+  h.drainEvents();
+  return h;
+}
+
+/** Place one hostile `basic_crawler` `dx` metres east of the player. */
+function placeHostile(h: ReturnType<typeof warriorRun>, dx: number): void {
+  const requests = h.sim.spawnScratch.requests;
+  const progression = h.sim.world.progression;
+  requests.count = 1;
+  requests.archetypeIds[0] = "basic_crawler" as never;
+  requests.xs[0] = progression.playerX + dx;
+  requests.ys[0] = 0;
+  requests.zs[0] = progression.playerZ;
+  requests.costs[0] = 1;
+  requests.promotions[0] = Promotion.None;
+  requests.usedAnchor[0] = false;
+  requests.ds[0] = 1;
+  expect(drainSpawnRequests(h.sim.world, requests, h.sim.spawnDrainScratch)).toBe(1);
+}
+
+describe("R-20.13 the reach ceiling on the cast paths", () => {
+  it("R-20.13: an automatic cast resolves the tuned basic attack's range at 14", () => {
+    const h = warriorRun([{ abilityId: "cleave", field: "rangeAdd", value: 20 }]);
+    setAbilityTargetOracle(h.sim.world, () => true);
+    const scratch = fireScratchFor(h.sim.world, ABILITY_DEFS);
+    scratch.stats.range = -1;
+    AbilitySystem.run(h.sim, IDLE);
+    expect(abilitySlotsFor(h.sim.world)!.active[0]!.cooldownRemainingTicks).toBeGreaterThan(0);
+    expect(scratch.stats.range).toBe(14);
+  });
+
+  it("R-20.13: the ultimate resolves its tuned range at 14", () => {
+    const h = warriorRun([{ abilityId: "sundering_arc", field: "rangeAdd", value: 20 }]);
+    setAbilityTargetOracle(h.sim.world, () => false);
+    abilitySlotsFor(h.sim.world)!.ultimate!.resetCooldown();
+    const scratch = fireScratchFor(h.sim.world, ABILITY_DEFS);
+    scratch.stats.range = -1;
+    AbilitySystem.run(h.sim, { ...IDLE, pressed: INPUT_BUTTON.ULTIMATE, seq: 7 });
+    expect(h.drainEvents().some((e) => e.kind === "UltimateUsed")).toBe(true);
+    expect(scratch.stats.range).toBe(14);
+  });
+
+  it("R-20.13: a self-centred ability tuned past 14 m is not ready for a hostile at 15 m", () => {
+    const fired = (dx: number): boolean => {
+      const h = warriorRun([{ abilityId: "flame_nova", field: "rangeAdd", value: 20 }]);
+      assignActiveSlot(abilitySlotsFor(h.sim.world)!, createAbilityInstance(def("flame_nova"), 1));
+      placeHostile(h, dx);
+      AbilitySystem.run(h.sim, IDLE);
+      return h
+        .drainEvents()
+        .some(
+          (e) =>
+            e.kind === "AbilityFired" &&
+            (e as GameEvent<"AbilityFired">).abilityId === "flame_nova",
+        );
+    };
+    expect(fired(13)).toBe(true);
+    expect(fired(15)).toBe(false);
   });
 });

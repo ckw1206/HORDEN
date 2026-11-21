@@ -42,6 +42,8 @@ test.describe("@UIv2-camp Start and Camp", () => {
     // R-20.1: the details window names the class and its role line.
     await expect(page.getByTestId("detail-class")).toContainText("Mage");
     await expect(page.getByTestId("detail-class")).toContainText("Fragile, slow to cast");
+    // R-20.13: the class's attack range, read from the Mage record.
+    await expect(page.getByTestId("detail-attack-range")).toHaveText("Attack range 16 m");
     await shot(page, "camp.png");
 
     // ←/→ switch the creature; a locked one disables Begin run with its requirement.
@@ -77,6 +79,7 @@ test.describe("@UIv2-camp Start and Camp", () => {
     await page.getByTestId("hub-locale-button").click();
     await page.getByTestId("hub-locale-zh-Hant-TW").click();
     await expect(page.getByTestId("tab-camp")).toHaveText("營地");
+    await expect(page.getByTestId("detail-attack-range")).toHaveText("射程 16 公尺");
     await shot(page, "camp-zh.png");
     await page.getByTestId("hub-locale-button").click();
     await page.getByTestId("hub-locale-en-US").click();
