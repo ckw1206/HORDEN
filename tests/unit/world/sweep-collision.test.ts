@@ -5,7 +5,13 @@
  */
 import { describe, expect, it } from "vitest";
 import { requireRegion } from "@/content/maps/verdant_wilds";
-import { buildSolidSet, rampBlocks, sampleSupportHeight, sweepAxis } from "@/sim/world";
+import {
+  buildSolidSet,
+  capsuleOverlapsSolid,
+  rampBlocks,
+  sampleSupportHeight,
+  sweepAxis,
+} from "@/sim/world";
 
 const R = 0.4;
 const H = 1.7;
@@ -78,5 +84,36 @@ describe("R-2.5 ramps in the shipped regions", () => {
     expect(rampBlocks(set, 0, north.minZ + 0.2, 0, R, STEP)).toBe(false);
     expect(rampBlocks(set, 0, north.minZ + 6, 0, R, STEP)).toBe(true);
     expect(rampBlocks(set, 0, north.minZ + 6, 1.5, R, STEP)).toBe(false);
+  });
+});
+
+describe("R-21.3 amendment: capsuleOverlapsSolid reads a blocking box as the sweep does", () => {
+  const set = buildSolidSet(0, [], [slab(5, 6, 2), slab(10, 11, 0.4), slab(20, 21, 9)]);
+  const overlaps = (x: number, feet = 0): boolean =>
+    capsuleOverlapsSolid(set, x, 0, feet, R, H, STEP);
+
+  it("R-21.3: a capsule inside the grown footprint of a box taller than a step overlaps it", () => {
+    expect(overlaps(5.5)).toBe(true);
+    expect(overlaps(5 - R + 0.01)).toBe(true);
+    expect(overlaps(6 + R - 0.01)).toBe(true);
+    expect(overlaps(20.5)).toBe(true);
+  });
+
+  it("R-21.3: resting on a grown face, clear of it, over a steppable box or on a box's top does not", () => {
+    expect(overlaps(5 - R)).toBe(false);
+    expect(overlaps(6 + R)).toBe(false);
+    expect(overlaps(0)).toBe(false);
+    expect(overlaps(10.5)).toBe(false);
+    expect(overlaps(5.5, 2)).toBe(false);
+  });
+
+  it("R-21.3: a box whose bottom is above the capsule's top does not overlap it", () => {
+    const high = buildSolidSet(
+      0,
+      [],
+      [{ aabb: { minX: 5, maxX: 6, minY: 3, maxY: 5, minZ: -10, maxZ: 10 } }],
+    );
+    expect(capsuleOverlapsSolid(high, 5.5, 0, 0, R, H, STEP)).toBe(false);
+    expect(capsuleOverlapsSolid(high, 5.5, 0, 2, R, H, STEP)).toBe(true);
   });
 });

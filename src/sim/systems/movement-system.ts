@@ -58,7 +58,7 @@ import {
 } from "@/sim/player";
 import { resolveLandingStrike } from "@/sim/player/dash-styles/landing-strike";
 import type { Sim } from "../bootstrap";
-import { runDashRechargePct, runMoveSpeedFactor } from "../progression";
+import { runDashDistanceMult, runDashRechargePct, runMoveSpeedFactor } from "../progression";
 import { phaseMask, type SystemDef } from "./system-def";
 
 export { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS };
@@ -101,6 +101,7 @@ const env: KinematicEnv = {
   maxSpeed: LIVE_TUNING.playerMaxSpeedMps,
   bonusCharges: 0,
   dashRechargePct: 0,
+  dashDistanceMult: 1,
   frozen: false,
   desired: { x: 0, y: 0, z: 0 },
   probe: { x: 0, y: 0, z: 0 },
@@ -151,6 +152,7 @@ export const PlayerMovementSystem: SystemDef = {
     const style = DASH_STYLES[styleKey];
     env.dashStyle = style;
     env.dashRechargePct = runDashRechargePct(run);
+    env.dashDistanceMult = runDashDistanceMult(run);
     const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
     const container = statuses?.peek(rowSlot as Parameters<StatusStore["peek"]>[0]);
     env.frozen = container !== undefined && container.countOf("Freeze") > 0;

@@ -27,7 +27,14 @@
 export { sampleGroundHeight } from "./ground";
 export type { ElevationVolume, GroundSurface } from "./ground";
 
-export { buildSolidSet, clipByBox, rampBlocks, sampleSupportHeight, sweepAxis } from "./sweep";
+export {
+  buildSolidSet,
+  capsuleOverlapsSolid,
+  clipByBox,
+  rampBlocks,
+  sampleSupportHeight,
+  sweepAxis,
+} from "./sweep";
 export type { SolidBox, SolidSet, SweepAxis } from "./sweep";
 
 export { enemySolidsFor, solidsFor, staticSetFor } from "./solids";

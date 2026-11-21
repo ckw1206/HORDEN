@@ -1,0 +1,73 @@
+/**
+ * The dash input's words follow the class's dash style (`R-21.2`, `R-21.3`, D-567): the HUD
+ * dash pips (H14) and the hub detail tile read Dash, Blink or Leap (衝刺, 閃現, 躍擊), and the
+ * controls row names all three.
+ */
+
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { CHARACTER_DEFS } from "@/content/creatures";
+import { buildCreatureCards, CreatureDetails, hubStrings } from "@/ui/hub";
+import { DashPipsView, HudEnvContext, hudStrings } from "@/ui/hud";
+import { plain } from "./fixtures";
+
+const DASH = { charges: 1, chargesMax: 1, rechargeLeft: 0, rechargeMax: 2 };
+
+const WORDS = {
+  "en-US": { dash: "Dash", blink: "Blink", leap: "Leap" },
+  "zh-Hant-TW": { dash: "衝刺", blink: "閃現", leap: "躍擊" },
+} as const;
+
+const STYLE_OF_CLASS = { archer: "dash", mage: "blink", warrior: "leap" } as const;
+
+function pipsLabel(locale: keyof typeof WORDS, style?: string): string {
+  const html = renderToString(
+    <HudEnvContext.Provider value={{ locale, strings: hudStrings(locale) }}>
+      {style === undefined ? (
+        <DashPipsView dash={DASH} />
+      ) : (
+        <DashPipsView dash={DASH} dashStyle={style} />
+      )}
+    </HudEnvContext.Provider>,
+  );
+  return /<span class="hz-label">([^<]*)<\/span>/.exec(html)?.[1] ?? "";
+}
+
+describe("H14: the dash pips label is the class's dash style", () => {
+  it.each(Object.keys(WORDS) as (keyof typeof WORDS)[])(
+    "%s: Dash, Blink and Leap; no style or an unknown one reads Dash",
+    (locale) => {
+      const words = WORDS[locale];
+      expect(pipsLabel(locale, "dash")).toBe(words.dash);
+      expect(pipsLabel(locale, "blink")).toBe(words.blink);
+      expect(pipsLabel(locale, "leap")).toBe(words.leap);
+      expect(pipsLabel(locale)).toBe(words.dash);
+      expect(pipsLabel(locale, "not_a_style")).toBe(words.dash);
+    },
+  );
+
+  it("the Mage's pips read Blink in the aria label too", () => {
+    const html = renderToString(<DashPipsView dash={DASH} dashStyle="blink" />);
+    expect(html).toContain('aria-label="Blink 1 / 1"');
+  });
+});
+
+describe("hub detail tile: the dash tile's label is the class's dash style", () => {
+  it.each(Object.keys(WORDS) as (keyof typeof WORDS)[])("%s", (locale) => {
+    const cards = buildCreatureCards(CHARACTER_DEFS, [], undefined, locale);
+    const strings = hubStrings(locale);
+    let seen = 0;
+    for (const creature of CHARACTER_DEFS) {
+      const card = cards.find((c) => c.id === creature.id);
+      const style = STYLE_OF_CLASS[creature.classId as keyof typeof STYLE_OF_CLASS];
+      if (card === undefined || style === undefined) continue;
+      const detail = plain(renderToString(<CreatureDetails card={card} strings={strings} />));
+      const tile = /data-testid="detail-dash".*?<span class="hz-detail-label">([^<]*)<\/span>/.exec(
+        detail,
+      );
+      expect(tile?.[1], creature.id).toBe(WORDS[locale][style]);
+      seen += 1;
+    }
+    expect(seen).toBe(3);
+  });
+});

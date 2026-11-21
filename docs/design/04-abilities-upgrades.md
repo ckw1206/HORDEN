@@ -504,7 +504,7 @@ The implementation phase is complete for §7 when **every** row below exists as 
 **Passives — 5 (init brief §20.1)**
 - [x] `flame_core` (Fire / DoT — burn-on-hit, fire damage%)
 - [x] `keen_edge` (crit chance + crit multiplier; Archer and Warrior only, R-20.12, R-21.12)
-- [x] `swift_stride` (mobility — move speed%, dash recharge%; `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` = 0.06 dash recharge per level, R-3.16)
+- [x] `swift_stride` (mobility — move speed%, dash recharge%, dash distance%; `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` per level, R-3.16, and `SWIFT_STRIDE_DASH_DISTANCE_PCT_PER_LEVEL` per level, R-3.18; class-neutral text: "your dashes recharge sooner and reach farther")
 - [x] `stone_skin` (sustain — DR flat, HP regen)
 - [x] `broodroot` (summoner — on-hit capped, draining shield, `summon` tag; no guardian, D-72)
 

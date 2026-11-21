@@ -247,7 +247,8 @@ export type UpgradeStatKey =
   | "basicAttackSpeedPct"
   | "skillCooldownPct"
   | "areaDamagePct"
-  | "evadeChance";
+  | "evadeChance"
+  | "dashDistancePct";
 
 /** The `StatModifier` stat keys as a runtime list, in `03` §4's table order. */
 export const UPGRADE_STAT_KEYS: readonly UpgradeStatKey[] = [
@@ -277,6 +278,7 @@ export const UPGRADE_STAT_KEYS: readonly UpgradeStatKey[] = [
   "skillCooldownPct",
   "areaDamagePct",
   "evadeChance",
+  "dashDistancePct",
 ];
 
 /**

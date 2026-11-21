@@ -7,7 +7,7 @@ import type { DashStyle } from "./types";
 
 /** `R-3.8` — dash duration in ticks. */
 export const DASH_DURATION_TICKS = secondsToTicks(DASH_DURATION_S);
-/** `R-3.8` — dash speed, m/s (`DASH_DISTANCE_M / DASH_DURATION_S`). */
+/** `R-3.8` — base dash speed, m/s (`DASH_DISTANCE_M / DASH_DURATION_S`); `R-3.18` scales it at runtime. */
 export const DASH_SPEED_MPS = DASH_DISTANCE_M / DASH_DURATION_S;
 
 export const dashStyle: DashStyle = {
@@ -17,4 +17,6 @@ export const dashStyle: DashStyle = {
   iframeTicks: DASH_IFRAME_WINDOW_TICKS,
   endsAtContact: false,
   landingStrike: false,
+  passesSolids: false,
+  scalesWithDashDistance: true,
 };

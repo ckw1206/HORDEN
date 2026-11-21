@@ -179,6 +179,40 @@ export function clipByBox(
 }
 
 /**
+ * Whether a capsule standing at `(x, z)` with its bottom at `feetY` overlaps a solid box, by
+ * {@link clipByBox}'s own conditions: a non-ramp box whose top is more than `stepM` above the feet
+ * and whose bottom is below the capsule's top, with its footprint grown by `radius` (open
+ * bounds, so a capsule resting against a face does not overlap it). Boxes are visited in
+ * ascending index order (`R-2.11`); the blink's destination search reads it (`R-21.3`).
+ */
+export function capsuleOverlapsSolid(
+  set: SolidSet,
+  x: number,
+  z: number,
+  feetY: number,
+  radius: number,
+  heightM: number,
+  stepM: number,
+): boolean {
+  const boxes = set.boxes;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const box = boxes[i]!;
+    if (box.isRamp) continue;
+    if (box.maxY - feetY <= stepM) continue;
+    if (feetY + heightM <= box.minY) continue;
+    if (
+      x > box.minX - radius &&
+      x < box.maxX + radius &&
+      z > box.minZ - radius &&
+      z < box.maxZ + radius
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether a ramp's slope at `(x, z)` rises more than `stepM` above the capsule bottom, so the
  * ramp's side blocks the move to that point.
  */

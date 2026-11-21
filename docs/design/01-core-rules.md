@@ -141,13 +141,13 @@ All base values below are for the reference creature profile `kinematics_default
 **R-3.8 — Dash.** Dash is a discrete impulse with fixed duration:
 | Constant | Value | Unit |
 |---|---|---|
-| `DASH_DISTANCE_M` | 8.0 | m |
+| `DASH_DISTANCE_M` | 5.5 | m |
 | `DASH_DURATION_S` | 0.20 | s |
-| `DASH_COOLDOWN_S` | 1.50 | s |
+| `DASH_COOLDOWN_S` | 2.50 | s |
 | `DASH_IFRAME_WINDOW_S` | 0.20 | s (the full dash) |
 | `DASH_CHARGES_BASE` | 1 | count |
-| `DASH_CHARGE_RECHARGE_S` | 1.50 | s |
-Dash direction is the current movement input direction, or the player's facing if no input. Dash velocity is constant `DASH_DISTANCE_M / DASH_DURATION_S = 40` m/s along the dash direction, ignoring gravity (dash is a ground-and-air horizontal move; vertical velocity is preserved). During `DASH_IFRAME_WINDOW_S` the player is invulnerable (R-7.5).
+| `DASH_CHARGE_RECHARGE_S` | 2.50 | s |
+Dash direction is the current movement input direction, or the player's facing if no input. Dash velocity is constant `DASH_DISTANCE_M / DASH_DURATION_S = 27.5` m/s along the dash direction (lengthened by R-3.18), ignoring gravity (dash is a ground-and-air horizontal move; vertical velocity is preserved). During `DASH_IFRAME_WINDOW_S` the player is invulnerable (R-7.5).
 
 **R-3.9 — Dash charges.** Charges regenerate independently: when `charges < DASH_CHARGES_BASE + ΣbonusCharges`, a recharge timer of `DASH_CHARGE_RECHARGE_S` runs and grants one charge on completion. Using a dash while charges > 0 consumes one charge. Dash is blocked while `STUNNED` (R-8.9) or `FROZEN` (R-8.6).
 
@@ -177,6 +177,9 @@ _Why: R-3.8 lists a cooldown and a recharge with the same value and R-3.9 never 
 
 **R-3.17 — Airborne dash.** A dash started in the air holds the vertical velocity it had at its first tick for the whole of `DASH_DURATION_S` and applies no gravity during it (R-3.5's gravity is suspended, R-3.14 step 5 is skipped). When the dash ends, gravity resumes from that held value. A dash on the ground keeps `vy` at 0 and the player stays grounded unless the sweep leaves the ground (R-2.9). R-3.7's release clamp does not apply during a dash.
 _Why: R-3.8 says both "ignoring gravity" and "vertical velocity is preserved"; this reads them together as a glide, the one reading in which neither sentence is false._
+
+**R-3.18 — Dash distance bonus (D-567).** The dash distance of a run is `min(DASH_DISTANCE_M × (1 + ΣdashDistancePct), DASH_DISTANCE_MAX_M)`. The `dash` style (R-3.8) covers it in `DASH_DURATION_S`, so its speed is `DASH_DISTANCE_M / DASH_DURATION_S` times the same factor; the `blink` style (R-21.3) reaches it on its one tick. The `leap` (R-21.4) keeps `LEAP_DISTANCE_M`: `dashDistancePct` does not act on it. `dashDistancePct` is an in-run stat key only: `swift_stride` adds `SWIFT_STRIDE_DASH_DISTANCE_PCT_PER_LEVEL` per level (04 §7.6), and it has no R-22.5 weight, so no tree node or gear line carries it. `DASH_DISTANCE_MAX_M` bounds the dash R-4.13 is held to.
+_Why: the owner asked for a shorter base dash that skills can lengthen; the cap is the distance R-4.13's frame bound was measured at._
 
 ---
 
@@ -223,7 +226,7 @@ At most `SHAKE_IMPULSE_CAP` impulses are live; the oldest is dropped when exceed
 
 **R-4.12 — Camera feel under reduced motion.** With `reduceMotion` on (R-14.11), the look-ahead (R-4.8), the field-of-view kick (R-4.9), the density pull-back (R-4.10), the threat lean (R-4.11) and the run-end push-in (R-28.12) are off: each one's goal is zero, so any that was in flight eases back on its own spring and nothing jumps.
 
-**R-4.13 — Frame bound.** With the look-ahead (R-4.8) at its full reach, in any of the eight directions of travel relative to the aim and at any run speed, a dash (R-3.8: `DASH_DISTANCE_M` in `DASH_DURATION_S`) with its field-of-view kick (R-4.9) keeps the player's centre (0.9 m above the feet) within the central 60 % of the frame in both width and height: its normalised screen offset (0 at the centre, 1 at an edge) is never more than `CAM_FRAME_BOUND` at any frame, through the dash and the settling after it. The follow spring (R-4.1) lags a dash; the look-ahead's lead is what holds the bound, so a change to R-4.1 or R-4.8 must keep it.
+**R-4.13 — Frame bound.** With the look-ahead (R-4.8) at its full reach, in any of the eight directions of travel relative to the aim and at any run speed, a dash (R-3.8, at its longest R-3.18 distance `DASH_DISTANCE_MAX_M` in `DASH_DURATION_S`) with its field-of-view kick (R-4.9) keeps the player's centre (0.9 m above the feet) within the central 60 % of the frame in both width and height: its normalised screen offset (0 at the centre, 1 at an edge) is never more than `CAM_FRAME_BOUND` at any frame, through the dash and the settling after it. The follow spring (R-4.1) lags a dash; the look-ahead's lead is what holds the bound, so a change to R-4.1 or R-4.8 must keep it.
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
@@ -1063,14 +1066,16 @@ Every named constant introduced above. Value, unit, owning rule.
 | `JUMP_BUFFER_S` | 0.12 | s | R-3.6 |
 | `JUMP_RELEASE_VELOCITY_MPS` | 3.0 | m/s | R-3.7 |
 | `JUMP_MIN_HEIGHT_M` | 0.205 | m | R-3.7 |
-| `DASH_DISTANCE_M` | 8.0 | m | R-3.8 |
+| `DASH_DISTANCE_M` | 5.5 | m | R-3.8 |
 | `DASH_DURATION_S` | 0.20 | s | R-3.8 |
-| `DASH_COOLDOWN_S` | 1.50 | s | R-3.8 |
+| `DASH_COOLDOWN_S` | 2.50 | s | R-3.8 |
 | `DASH_IFRAME_WINDOW_S` | 0.20 | s | R-3.8 |
 | `DASH_CHARGES_BASE` | 1 | count | R-3.8 |
-| `DASH_CHARGE_RECHARGE_S` | 1.50 | s | R-3.8 |
+| `DASH_CHARGE_RECHARGE_S` | 2.50 | s | R-3.8 |
 | `DASH_RECHARGE_FLOOR_MULT` | 0.5 | × | R-3.16 |
 | `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` | 0.06 | per level | R-3.16, 04 §7.6 |
+| `DASH_DISTANCE_MAX_M` | 8.0 | m | R-3.18 |
+| `SWIFT_STRIDE_DASH_DISTANCE_PCT_PER_LEVEL` | 0.06 | per level | R-3.18, 04 §7.6 |
 | `PLAYER_MIN_KNOCKBACK_IMMUNITY_S` | 0.5 | s | R-3.11 |
 | `KNOCKBACK_MAX_MPS` | 18.0 | m/s | R-3.12 |
 | `KNOCKBACK_IMMUNITY_S` | 0.5 | s | R-3.12 |
@@ -1464,7 +1469,7 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 | `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
 | `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
 
-**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the axe): damage per hit Warrior axe `28 × 1.20 = 33.6`, greatsword `28 × 1.45 = 40.6` > Archer `32` > Mage `36 × 0.85 = 30.6`; rate Archer `1.28 / 0.80 = 1.60/s` > Warrior axe `1.18 / 1.00 = 1.18/s`, greatsword `0.98/s` > Mage `0.87 / 1.00 = 0.87/s`; dash period Archer `1.5 × 0.78 = 1.17 s` < Mage `1.5 s` < Warrior `1.8 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior axe `39.6`, greatsword `39.8`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the axe): damage per hit Warrior axe `28 × 1.20 = 33.6`, greatsword `28 × 1.45 = 40.6` > Archer `32` > Mage `36 × 0.85 = 30.6`; rate Archer `1.28 / 0.80 = 1.60/s` > Warrior axe `1.18 / 1.00 = 1.18/s`, greatsword `0.98/s` > Mage `0.87 / 1.00 = 0.87/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior axe `39.6`, greatsword `39.8`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
 
 **R-20.9 — Area benchmark.** The AoE ordering of R-20.5 is also checked on real area damage. For each class (the Warrior once per weapon type) the validator takes every *area tool* of the base kit: the basic attack when its delivery is `melee_arc`, the leap's landing strike (R-21.4), and each class-pool ability at level 1 whose delivery is area-flagged (R-20.4), `melee_arc` or `chain`. The ultimate, evolutions, statuses, crits and knockback are left out. Each tool's *crowd DPS* is `D × m × E / P`:
 - `D`, damage per activation per enemy: `baseDamage` times the instances one enemy in the footprint takes (a zone's `floor(areaDurationS / areaTickIntervalS)` ticks, a flurry's hits; a `ground_line` counts each circle separately in `E`);
@@ -1477,11 +1482,11 @@ A class's *peak* score is its largest crowd DPS and its *kit* score the sum over
 | Class | Area tools: crowd DPS | Peak | Kit |
 |---|---|---|---|
 | Mage | `glacial_bloom` 200.8, `flame_nova` 139.2, `voltaic_arc` 28.9 | 200.8 | 368.9 |
-| Warrior, axe | `cleave` 81.4, landing strike 72.0, `stone_eruption` 66.8, `thornline_eruption` 46.6, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 81.4 | 309.9 |
-| Warrior, greatsword | as the axe, `cleave` 102.1 | 102.1 | 330.6 |
+| Warrior, axe | `cleave` 81.4, `stone_eruption` 66.8, `thornline_eruption` 46.6, landing strike 43.2, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 81.4 | 281.1 |
+| Warrior, greatsword | as the axe, `cleave` 102.1 | 102.1 | 301.8 |
 | Archer | `skyfall_volley` 72.2 | 72.2 | 72.2 |
 
-Mage/Warrior: peak `200.8 / 102.1 = 1.97`, kit `368.9 / 330.6 = 1.12`; Warrior/Archer: peak `81.4 / 72.2 = 1.13`, kit `309.9 / 72.2 = 4.3`. The validator test (`tests/unit/content/classes/area-benchmark.test.ts`) asserts both scores and a mutated record that breaks each score for each neighbouring pair of classes; a failure names the class, the score and this rule.
+Mage/Warrior: peak `200.8 / 102.1 = 1.97`, kit `368.9 / 301.8 = 1.22`; Warrior/Archer: peak `81.4 / 72.2 = 1.13`, kit `281.1 / 72.2 = 3.9`. The validator test (`tests/unit/content/classes/area-benchmark.test.ts`) asserts both scores and a mutated record that breaks each score for each neighbouring pair of classes; a failure names the class, the score and this rule.
 
 **R-20.10 — Starting damage floor.** Each class's basic attack alone, with its class block and each weapon type it can hold, deals at least `CLASS_START_DPS_MIN` single-target damage per second, `baseDamage × (1 + basicAttackDamagePct) × (1 + basicAttackSpeedPct) / attackIntervalS`. The floor is the starting weapon `DECISIONS.md` D-52 measured as enough for an idle player to survive round 1, `cinder_bolt` at 28 per 1.1 s. The validator checks it; a failure names the class file and this rule.
 
@@ -1515,7 +1520,9 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 **R-21.2 — Dash styles.** The dash input (R-3.8) runs the class's dash style, a registry key: `dash` (Archer, R-3.8 unchanged), `blink` (Mage, R-21.3), `leap` (Warrior, R-21.4). Every style spends and recharges charges by R-3.9 and R-3.16, is blocked by `STUNNED` and `FROZEN`, and fixes its direction at its first tick (R-3.15).
 
-**R-21.3 — Blink.** On its first tick the player moves up to `DASH_DISTANCE_M` along the dash direction in one swept move (R-2.9), stopping at the first solid contact, and keeps its vertical velocity. The player is invulnerable (R-7.5) for `BLINK_IFRAME_S` from that tick. The move takes one tick; the next dash can start on the following tick if a charge remains.
+**R-21.3 — Blink.** On its first tick the player moves up to `DASH_DISTANCE_M` along the dash direction in one swept move (R-2.9), stopping at the first solid contact, and keeps its vertical velocity. The player is invulnerable (R-7.5) for `BLINK_IFRAME_S` from that tick. The move takes one tick; the next dash can start on the following tick if a charge remains. *(The move is replaced by the amendment below.)*
+
+**R-21.3 amendment (D-567): the blink passes through solids.** On its first tick the blink targets the point the run's dash distance `d` (R-3.18) along the dash direction. The path is not swept: obstacles, solid props and platform sides between are passed through. The arena clamp still applies (R-2.4). The destination is the first of the candidate distances `d, d − r, d − 2r, …` (`r` = `PLAYER_CAPSULE_RADIUS_M`), each clamped to the arena, at which the capsule at its current feet height overlaps no solid box (a box whose top is more than `MAX_STEP_HEIGHT_M` above the feet and whose bottom is below the capsule's top, its footprint grown by `r`, as the sweep's clip reads a blocking box) and no ramp side blocks it; when none fits, the player stays (distance 0, which always fits). The blink never moves the player sideways or backwards beyond the arena clamp. A platform whose top is more than a step above the feet counts as occupied, so the blink shortens before it. The vertical velocity is kept, the invulnerability is `BLINK_IFRAME_S` as above, and enemies never block the player (R-3.10). Arithmetic is `+ - * /` and comparisons, and solids are visited in ascending index order (R-16.6, R-2.11).
 
 **R-21.4 — Leap.** The player travels `LEAP_DISTANCE_M` along the dash direction at constant horizontal speed over `LEAP_DURATION_S`, swept against solids like a dash; gravity is suspended and the vertical velocity is held as R-3.17 holds it for an airborne dash. The player is invulnerable for the whole leap. On the last tick of the leap (or the tick it stops at a solid) a landing strike resolves: one Physical instance of `LEAP_LANDING_DAMAGE` to every enemy whose capsule meets a circle of `LEAP_LANDING_RADIUS_M` at the player (R-5.13), area-flagged (R-20.4), crit-eligible, with knockback `LEAP_LANDING_KNOCKBACK_MPS` (R-3.12). The landing strike's base damage passes through the player's pools like an ability's (R-6.2).
 
@@ -2113,7 +2120,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 
 **R-27.12 — Orientation warp.** The model faces its facing (R-27.20); its hips turn toward the heading instead. The heading is the smoothed velocity (`ANIM_HEADING_SMOOTH_PER_S`), `rel` its angle from the facing wrapped to `(−180°, 180°]`, used while the heading speed exceeds twice `ANIM_IDLE_BELOW_MPS`. The gait plays backwards (the phase runs down, and the hip target is `rel` turned half a revolution) once `|rel|` exceeds `ANIM_WARP_BACKWARD_ENTER_DEG` and forwards again once it is inside `ANIM_WARP_BACKWARD_EXIT_DEG`. The hip yaw target is the clamp of the forward or backward angle to `±ANIM_WARP_MAX_DEG`, and `0` standing, airborne, rolling or dead; the hip yaw follows it at `ANIM_WARP_SMOOTH_PER_S`. The `pelvis` bone turns by the hip yaw about the vertical and `spine_01`, `spine_02`, `spine_03` by the negative of it times `ANIM_WARP_SPINE_SHARE`, whose entries sum to `1`, so the chest, the head and the arms keep the facing.
 
-**R-27.13 — Base states.** The base pose is one of the named states `ground`, `jump_start`, `jump_loop`, `jump_land`, `roll`, `death`, tested in this order each frame. `death` holds from the death cue and never leaves. `roll` starts when a step faster than `ANIM_ROLL_DETECT_MPS` is seen (the Archer's dash, 40 m/s, and the Warrior's leap, 17.5 m/s, pass; the Mage's blink is one tick of `DASH_DISTANCE_M` and reads as a teleport, so it plays no roll) and ends once the step is slower again and `ANIM_ROLL_PLAY_S` has passed, into `ground` (or `jump_loop` when ungrounded); the roll window plays in `ANIM_ROLL_PLAY_S`. `ground` leaves for the air once `player.grounded` has been false for `ANIM_AIR_ENTER_S`: into `jump_start` when the smoothed vertical speed (`ANIM_VY_SMOOTH_PER_S`) exceeds `ANIM_JUMP_RISE_MPS`, else into `jump_loop` (a walk off a ledge). `jump_start` becomes `jump_loop` after `ANIM_JUMP_START_S`. A grounded frame in `jump_start` or `jump_loop` enters `jump_land` when the time in the air was at least `ANIM_LAND_MIN_AIR_S`, else `ground`. `jump_land` returns to `ground` after `ANIM_LAND_HOLD_S`, or to `jump_loop` if the player leaves the ground again; its weight is `1 − move·(1 − ANIM_LAND_MOVING_WEIGHT)`, the rest going to the gait, so a landing while running only dips the stride. Weights move toward the state's targets at `1 / fade` per second, `fade` the entered state's value in `ANIM_FADE_S` (`ground` `0.15`, `jump_start` `0.06`, `jump_loop` `0.15`, `jump_land` `0.06`, `roll` `0.05`, `death` `0.12` s), and are renormalised to sum to `1`. The one-shot clips play from their first frame on entry and hold their last. These rules read only `snapshot.player` (position, facing, `grounded`) and the cues of R-27.14; they change no sim state.
+**R-27.13 — Base states.** The base pose is one of the named states `ground`, `jump_start`, `jump_loop`, `jump_land`, `roll`, `death`, tested in this order each frame. `death` holds from the death cue and never leaves. `roll` starts when a step faster than `ANIM_ROLL_DETECT_MPS` is seen (the Archer's dash, 27.5 m/s at the base distance and up to 40 m/s by R-3.18, and the Warrior's leap, 17.5 m/s, pass; the Mage's blink is one tick of the dash distance and reads as a teleport, so it plays no roll) and ends once the step is slower again and `ANIM_ROLL_PLAY_S` has passed, into `ground` (or `jump_loop` when ungrounded); the roll window plays in `ANIM_ROLL_PLAY_S`. `ground` leaves for the air once `player.grounded` has been false for `ANIM_AIR_ENTER_S`: into `jump_start` when the smoothed vertical speed (`ANIM_VY_SMOOTH_PER_S`) exceeds `ANIM_JUMP_RISE_MPS`, else into `jump_loop` (a walk off a ledge). `jump_start` becomes `jump_loop` after `ANIM_JUMP_START_S`. A grounded frame in `jump_start` or `jump_loop` enters `jump_land` when the time in the air was at least `ANIM_LAND_MIN_AIR_S`, else `ground`. `jump_land` returns to `ground` after `ANIM_LAND_HOLD_S`, or to `jump_loop` if the player leaves the ground again; its weight is `1 − move·(1 − ANIM_LAND_MOVING_WEIGHT)`, the rest going to the gait, so a landing while running only dips the stride. Weights move toward the state's targets at `1 / fade` per second, `fade` the entered state's value in `ANIM_FADE_S` (`ground` `0.15`, `jump_start` `0.06`, `jump_loop` `0.15`, `jump_land` `0.06`, `roll` `0.05`, `death` `0.12` s), and are renormalised to sum to `1`. The one-shot clips play from their first frame on entry and hold their last. These rules read only `snapshot.player` (position, facing, `grounded`) and the cues of R-27.14; they change no sim state.
 
 **R-27.14 — Layers.** A skill cast (`AbilityFired`, delivered as `skillCast`) plays the class's `attack` or `cast` clip, and a hit on the player (`DamageDealt`, delivered as `flashHit`) plays `hit`, over the upper-body bones `spine_01`–`spine_03`, `neck_01`, `head`, both clavicles, arms, forearms and hands only; the legs stay on the base, and R-3.13 holds (casting never stops or slows movement). A skill whose `deliveryKind` is `melee_arc` or `projectile` plays `attack`; every other delivery plays `cast`; a skill id with no content record plays `attack`. A clip longer than `ANIM_ACTION_MAX_S` plays faster so that it fits. A layer fades in at `ANIM_ACTION_FADE_IN_S` and out at `ANIM_ACTION_FADE_OUT_S` (`hit`: `ANIM_HIT_FADE_IN_S`, `ANIM_HIT_FADE_OUT_S`); a new cue restarts its clip and keeps the weight it has; a cue of the other action clip fades the first out. Priority is `hit`, then the action; a layer's weight replaces the base's on the upper-body bones (the base's weight there is multiplied by `1 − cover`) and never touches the lower body. A dead player has no layers. The death cue is `CharacterActors.cueDeath`; the run driver does not yet call it (the renderer receives no player-death event).
 

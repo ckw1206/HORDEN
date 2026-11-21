@@ -45,6 +45,7 @@ import {
   SKILL_CDR_FLOOR,
 } from "@/content/classes";
 import type { UpgradeStatKey } from "@/content/keys";
+import { DASH_DISTANCE_M, DASH_DISTANCE_MAX_M } from "@/content/player";
 import type { Element } from "@/core/content-enums";
 import { secondsToTicks } from "@/core/time";
 import type { RunProgression } from "./run-progression";
@@ -121,6 +122,20 @@ export function runMoveSpeedFactor(run: RunProgression): number {
 /** `R-3.16` — `ΣdashRechargePct`, the sum the dash recharge period shrinks by. */
 export function runDashRechargePct(run: RunProgression): number {
   return sumRunModifiers(run, "dashRechargePct", "pctAdd");
+}
+
+/** `R-3.18` — `ΣdashDistancePct`, the sum the dash distance grows by. */
+export function runDashDistancePct(run: RunProgression): number {
+  return sumRunModifiers(run, "dashDistancePct", "pctAdd");
+}
+
+/**
+ * `R-3.18` — the dash distance as a multiple of `DASH_DISTANCE_M`:
+ * `min(DASH_DISTANCE_M × (1 + ΣdashDistancePct), DASH_DISTANCE_MAX_M) / DASH_DISTANCE_M`.
+ */
+export function runDashDistanceMult(run: RunProgression): number {
+  const distance = DASH_DISTANCE_M * (1 + runDashDistancePct(run));
+  return (distance < DASH_DISTANCE_MAX_M ? distance : DASH_DISTANCE_MAX_M) / DASH_DISTANCE_M;
 }
 
 /**

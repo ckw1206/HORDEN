@@ -212,6 +212,13 @@ const DASH_ICON_PATHS: Readonly<Record<string, string>> = {
   leap: "M2 13q7-12 14 0 M13 8l3 5-5-1",
 };
 
+/** H14: the pips label of each dash style (`R-21.2`); an absent or unknown style reads `dash`. */
+const DASH_LABEL_KEYS: Readonly<Record<string, "dash" | "dash_blink" | "dash_leap">> = {
+  dash: "dash",
+  blink: "dash_blink",
+  leap: "dash_leap",
+};
+
 /** H14: one pip per dash charge; the next pip carries the recharge sweep. */
 export function DashPipsView({
   dash,
@@ -231,11 +238,13 @@ export function DashPipsView({
 }) {
   const strings = useHudStrings();
   const view = buildDashView(dash);
+  const label =
+    strings[(dashStyle === undefined ? undefined : DASH_LABEL_KEYS[dashStyle]) ?? "dash"];
   return (
     <div
       className="hz-dash"
       role="list"
-      aria-label={`${strings.dash} ${view.charges} / ${view.chargesMax}`}
+      aria-label={`${label} ${view.charges} / ${view.chargesMax}`}
       data-testid="hud-dash"
     >
       {stun !== undefined && stun !== null && stun.left > 0 ? (
@@ -255,7 +264,7 @@ export function DashPipsView({
           />
         </div>
       ) : null}
-      <span className="hz-label">{strings.dash}</span>
+      <span className="hz-label">{label}</span>
       {dashStyle !== undefined && DASH_ICON_PATHS[dashStyle] !== undefined ? (
         <svg
           className="hz-dash-icon"

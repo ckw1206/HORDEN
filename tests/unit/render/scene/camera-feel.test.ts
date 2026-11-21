@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { DASH_DISTANCE_M, DASH_DURATION_S } from "@/content/player";
+import { DASH_DISTANCE_MAX_M, DASH_DURATION_S } from "@/content/player";
 import {
   CAMERA_CONFIG,
   CAM_DENSITY_PULLBACK_M,
@@ -312,8 +312,8 @@ describe("R-4.13 frame bound: a dash and the look-ahead never push the player ou
     rig.update(dt, 0, 0, 0, yaw, CAMERA_CONFIG.defaultPitchRad);
     move(runSpeed, 1);
     rig.kickFov(CAM_FOV_KICK_DASH_DEG);
-    // R-3.8: DASH_DISTANCE_M in DASH_DURATION_S.
-    move(DASH_DISTANCE_M / DASH_DURATION_S, DASH_DURATION_S);
+    // R-3.8, R-3.18: the longest dash, DASH_DISTANCE_MAX_M in DASH_DURATION_S.
+    move(DASH_DISTANCE_MAX_M / DASH_DURATION_S, DASH_DURATION_S);
     move(runSpeed, 0.5);
     move(0, 0.5);
     return worst;
@@ -342,7 +342,7 @@ describe("R-4.13 frame bound: a dash and the look-ahead never push the player ou
     let worstNo = 0;
     rig.update(dt, 0, 0, 0, 0, CAMERA_CONFIG.defaultPitchRad);
     for (let i = 0; i < 12; i += 1) {
-      z -= (DASH_DISTANCE_M / DASH_DURATION_S) * dt;
+      z -= (DASH_DISTANCE_MAX_M / DASH_DURATION_S) * dt;
       const p = rig.update(dt, 0, 0, z, 0, CAMERA_CONFIG.defaultPitchRad);
       cam.position.set(p.eyeX, p.eyeY, p.eyeZ);
       cam.lookAt(p.pivotX, p.pivotY, p.pivotZ);

@@ -1,18 +1,21 @@
 /**
  * `swift_stride` — the mobility passive (`04` §7.6). One of the five MVP
  * passives (`R-10.15`). Move speed feeds the R-3.4 movement path; dash recharge
- * is expressed as a movement stat for the MVP surface.
+ * (`R-3.16`) and dash distance (`R-3.18`) are movement stats too.
  */
 
-import { SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL } from "./constants";
+import {
+  SWIFT_STRIDE_DASH_DISTANCE_PCT_PER_LEVEL,
+  SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL,
+} from "./constants";
 import type { UpgradeDef } from "./types";
 
 export const swiftStride: UpgradeDef = {
   id: "swift_stride" as UpgradeDef["id"],
   name: "Swift Stride",
-  description: "You move faster and your dashes come back sooner.",
+  description: "You move faster, and your dashes recharge sooner and reach farther.",
   nameZhHant: "迅捷步伐",
-  descriptionZhHant: "移動更快，衝刺冷卻更短。",
+  descriptionZhHant: "移動更快，衝刺充能更快、距離更遠。",
   iconId: "ico_swift_stride",
   category: "Passive",
   rarity: "Common",
@@ -29,6 +32,12 @@ export const swiftStride: UpgradeDef = {
       stat: "dashRechargePct",
       mode: "pct",
       value: SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL,
+    },
+    {
+      kind: "statModifier",
+      stat: "dashDistancePct",
+      mode: "pct",
+      value: SWIFT_STRIDE_DASH_DISTANCE_PCT_PER_LEVEL,
     },
   ],
   fallback: false,

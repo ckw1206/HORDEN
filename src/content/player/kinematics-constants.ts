@@ -34,15 +34,17 @@ export const JUMP_BUFFER_S = 0.12;
 /** `R-3.7` — upward velocity cap applied on early jump release, m/s. */
 export const JUMP_RELEASE_VELOCITY_MPS = 3.0;
 /** `R-3.8` — distance covered by one dash, m. */
-export const DASH_DISTANCE_M = 8.0;
+export const DASH_DISTANCE_M = 5.5;
+/** `R-3.18` — the longest a `dashDistancePct` bonus can make the dash or blink, m. */
+export const DASH_DISTANCE_MAX_M = 8.0;
 /** `R-3.8` — dash duration, s. */
 export const DASH_DURATION_S = 0.2;
 /** `R-3.8`, `R-3.16` — the base charge's recharge, s (one timer with `DASH_CHARGE_RECHARGE_S`). */
-export const DASH_COOLDOWN_S = 1.5;
+export const DASH_COOLDOWN_S = 2.5;
 /** `R-3.8` — dash charges the player starts with. */
 export const DASH_CHARGES_BASE = 1;
 /** `R-3.8`, `R-3.16` — seconds for the chained timer to grant one charge. */
-export const DASH_CHARGE_RECHARGE_S = 1.5;
+export const DASH_CHARGE_RECHARGE_S = 2.5;
 /** `R-3.16` — the recharge period never falls below this fraction of the base. */
 export const DASH_RECHARGE_FLOOR_MULT = 0.5;
 /** `R-2.5` — a capsule bottom this close to a surface top is grounded, m. */

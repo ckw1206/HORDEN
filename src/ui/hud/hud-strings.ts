@@ -34,8 +34,10 @@ const EN = {
   elite: "Elite",
   /** H12: the portal prompt (`R-1.9`). */
   portalPrompt: "Hold position to activate",
-  /** H14: the dash pips label. */
+  /** H14: the dash pips label, one per dash style (`R-21.2`); `dash` is also the fallback. */
   dash: "Dash",
+  dash_blink: "Blink",
+  dash_leap: "Leap",
   /** H14: the stun drain bar's label (`R-30.8`). */
   stunned: "Stunned",
   /** H10: the persistent enrage tag (`08` §6.6, `R-12.7`). */
@@ -78,6 +80,8 @@ export const HUD_CATALOG = defineCatalog(EN, {
   elite: "精英",
   portalPrompt: "停留原地以啟動",
   dash: "衝刺",
+  dash_blink: "閃現",
+  dash_leap: "躍擊",
   stunned: "暈眩",
   enraged: "狂暴",
   stressSceneMarker: "壓力測試場景：不儲存",

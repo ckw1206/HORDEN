@@ -98,7 +98,8 @@ describe("R-3.8 start charge and R-3.9 gating in a sim", () => {
     expect(playerRow(h).dashCharges).toBe(1);
     h.step(1, { at: (seq) => frame(seq, { move: { x: -1, y: 0 }, ...DASH_PRESS }) });
     expect(playerRow(h).dashCharges).toBe(0);
-    expect(h.sim.world.progression.playerX).toBeGreaterThan(0.6);
+    // One dash tick covers DASH_SPEED_MPS / 60 ≈ 0.46 m; a walking tick about 0.01 m.
+    expect(h.sim.world.progression.playerX).toBeGreaterThan(0.4);
   });
 
   it("R-3.9: a frozen player does not dash", () => {
@@ -135,7 +136,8 @@ describe("R-3.8 start charge and R-3.9 gating in a sim", () => {
     expect(playerRow(h).stunTicksLeft).toBe(0);
     h.step(1, { at: (seq) => frame(seq, { move: { x: -1, y: 0 }, ...DASH_PRESS }) });
     expect(playerRow(h).dashCharges).toBe(0);
-    expect(h.sim.world.progression.playerX).toBeGreaterThan(0.6);
+    // One dash tick covers DASH_SPEED_MPS / 60 ≈ 0.46 m; a walking tick about 0.01 m.
+    expect(h.sim.world.progression.playerX).toBeGreaterThan(0.4);
   });
 });
 
@@ -172,8 +174,8 @@ describe("R-3.16 Swift Stride shortens the dash recharge", () => {
   }
 
   it("R-3.16: with Swift Stride the charge returns sooner than without, by 6% per level", () => {
-    expect(refillTick(0)).toBe(90);
-    expect(refillTick(1)).toBe(85); // 90 × 0.94 = 84.6
-    expect(refillTick(8)).toBe(47); // 90 × 0.52 = 46.8
+    expect(refillTick(0)).toBe(150);
+    expect(refillTick(1)).toBe(141); // 150 × 0.94 = 141
+    expect(refillTick(8)).toBe(78); // 150 × 0.52 = 78
   });
 });

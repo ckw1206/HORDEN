@@ -68,7 +68,8 @@ export type StatKey =
   | "basicAttackSpeedPct"
   | "skillCooldownPct"
   | "areaDamagePct"
-  | "evadeChance";
+  | "evadeChance"
+  | "dashDistancePct";
 
 /** The source a modifier came from (`03` §4's record shape). */
 export type StatSourceKind = "content" | "runUpgrade" | "metaUpgrade" | "buff" | "status";

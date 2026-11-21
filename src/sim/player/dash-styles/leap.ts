@@ -18,4 +18,6 @@ export const leapStyle: DashStyle = {
   iframeTicks: LEAP_DURATION_TICKS,
   endsAtContact: true,
   landingStrike: true,
+  passesSolids: false,
+  scalesWithDashDistance: false,
 };

@@ -70,6 +70,8 @@ export {
   runMaxHealthFlat,
   runMaxHealthMeta,
   runMaxHealthPct,
+  runDashDistanceMult,
+  runDashDistancePct,
   runDashRechargePct,
   runMoveSpeedFactor,
   runMoveSpeedPct,

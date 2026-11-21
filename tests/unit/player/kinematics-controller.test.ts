@@ -1,7 +1,7 @@
 /**
  * The kinematic player controller (`R-2.5`, `R-2.13`, `R-3.4`–`R-3.10`, `R-3.14`–`R-3.17`),
  * driven directly with a synthetic body, `Player` row and static solids. Expected values are
- * the rulebook's own closed forms (apex `v²/2g`, dash `8 m` in `12` ticks), never the code's.
+ * the rulebook's own closed forms (apex `v²/2g`, dash `5.5 m` in `12` ticks), never the code's.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { initPhysics } from "@/sim/physics";
@@ -290,13 +290,13 @@ for (const mode of MODES) {
     });
 
     describe("R-3.8 dash", () => {
-      it("R-3.8: a dash covers 8 m in 12 ticks (0.2 s) at 40 m/s and consumes the charge", () => {
+      it("R-3.8: a dash covers 5.5 m in 12 ticks (0.2 s) at 27.5 m/s and consumes the charge", () => {
         const r = rig();
         expect(r.tick({ moveX: 1, dash: true })).toBe(true);
         expect(r.row.dashCharges).toBe(0);
-        expect(r.body.playerX).toBeCloseTo(40 * DT, 9);
+        expect(r.body.playerX).toBeCloseTo(27.5 * DT, 9);
         for (let t = 1; t < 12; t += 1) r.tick({ moveX: 1 });
-        expect(r.body.playerX).toBeCloseTo(8, 9);
+        expect(r.body.playerX).toBeCloseTo(5.5, 9);
         expect(r.row.dashTicksLeft).toBe(0);
         expect(r.body.playerY).toBe(0);
         expect(r.body.playerGrounded).toBe(true);
@@ -320,11 +320,11 @@ for (const mode of MODES) {
         const r = rig();
         r.tick({ dash: true, aimYaw: Math.PI / 2 });
         for (let t = 1; t < 12; t += 1) r.tick({ aimYaw: 0, moveY: 1 }); // later input and aim are ignored
-        expect(r.body.playerX).toBeCloseTo(8, 6);
+        expect(r.body.playerX).toBeCloseTo(5.5, 6);
         expect(Math.abs(r.body.playerZ)).toBeLessThan(1e-6);
       });
 
-      it("R-3.8: a 40 m/s dash into a 0.5 m wall stops at the wall instead of tunnelling", () => {
+      it("R-3.8: a 27.5 m/s dash into a 0.5 m wall stops at the wall instead of tunnelling", () => {
         const r = rig([box(3, 3.5, 2)]);
         let farthest = 0;
         r.tick({ moveX: 1, dash: true });
@@ -334,11 +334,11 @@ for (const mode of MODES) {
         }
         expect(farthest).toBeLessThanOrEqual(3 - 0.4 + 1e-9);
         expect(r.body.playerX).toBeCloseTo(3 - 0.4, 9);
-        // Control: without the wall the same dash reaches 8 m.
+        // Control: without the wall the same dash reaches 5.5 m.
         const free = rig();
         free.tick({ moveX: 1, dash: true });
         for (let t = 1; t < 12; t += 1) free.tick({ moveX: 1 });
-        expect(free.body.playerX).toBeGreaterThan(7.9);
+        expect(free.body.playerX).toBeGreaterThan(5.4);
       });
     });
 
@@ -356,13 +356,13 @@ for (const mode of MODES) {
         return rises;
       }
 
-      it("R-3.16: with one charge it returns exactly 90 ticks (1.5 s) after the dash and no sooner", () => {
-        expect(refillTicks(0, 1, 200)).toEqual([90]);
+      it("R-3.16: with one charge it returns exactly 150 ticks (2.5 s) after the dash and no sooner", () => {
+        expect(refillTicks(0, 1, 200)).toEqual([150]);
       });
 
       it("R-3.16: bonus charges come back one at a time on one chained timer", () => {
         // Two dashes spend both charges; the timer started by the first is not restarted by the second.
-        expect(refillTicks(1, 2, 400)).toEqual([90, 180]);
+        expect(refillTicks(1, 2, 400)).toEqual([150, 300]);
       });
 
       it("R-3.16: dashRechargePct shortens the period, and the 0.5 floor holds", () => {
@@ -376,11 +376,11 @@ for (const mode of MODES) {
           }
           return -1;
         }
-        expect(refill(0)).toBe(90);
-        expect(refill(0.48)).toBe(47); // 90 × 0.52 = 46.8, rounded
+        expect(refill(0)).toBe(150);
+        expect(refill(0.48)).toBe(78); // 150 × 0.52 = 78
         expect(refill(0.48)).toBeLessThan(refill(0.06));
-        expect(refill(0.9)).toBe(45); // floored at 0.5 × the base period
-        expect(refill(5)).toBe(45);
+        expect(refill(0.9)).toBe(75); // floored at 0.5 × the base period
+        expect(refill(5)).toBe(75);
       });
 
       it("R-3.9: the charge count never exceeds the base plus the bonus", () => {

@@ -12,12 +12,14 @@ import {
   BASIC_ATTACK_INTERVAL_FLOOR_TICKS,
   runBasicAttackIntervalFactor,
   runClassDamagePct,
+  runDashDistanceMult,
   runDashRechargePct,
   runEvadeChance,
   runSkillCooldownFactor,
 } from "@/sim/progression";
 import { secondsToTicks } from "@/core/time";
-import { PLAYER_MAX_SPEED_MPS } from "@/content/player";
+import { DASH_DISTANCE_M, DASH_DISTANCE_MAX_M, PLAYER_MAX_SPEED_MPS } from "@/content/player";
+import { swiftStride } from "@/content/upgrades";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../../harness/make-sim";
 import {
@@ -35,6 +37,8 @@ interface ClassRow {
   readonly health: number;
   readonly move: number;
   readonly dashRecharge: number;
+  /** `R-20.8` — the worked dash period, s. */
+  readonly dashPeriodS: number;
   readonly basicId: string;
   readonly speedPct: number;
   readonly damagePct: number;
@@ -50,6 +54,7 @@ const ROWS: readonly ClassRow[] = [
     health: 1.0,
     move: 1.15,
     dashRecharge: 0.22,
+    dashPeriodS: 1.95,
     basicId: "swiftshot",
     speedPct: 0.28,
     damagePct: 0,
@@ -62,6 +67,7 @@ const ROWS: readonly ClassRow[] = [
     health: 0.8,
     move: 1.0,
     dashRecharge: 0,
+    dashPeriodS: 2.5,
     basicId: "ember_mote",
     speedPct: -0.13,
     damagePct: -0.15,
@@ -74,6 +80,7 @@ const ROWS: readonly ClassRow[] = [
     health: 1.3,
     move: 0.9,
     dashRecharge: -0.2,
+    dashPeriodS: 3.0,
     basicId: "cleave",
     speedPct: 0.18, // class +0.10 and the default axe (R-23.3) +0.08
     damagePct: 0.2, // class +0.30 and the default axe (R-23.3) −0.10
@@ -158,8 +165,58 @@ describe("R-20.2, R-3.16 dash recharge period per class", () => {
       }
       // The charge is spent on the press tick; it is back `period` ticks later (± the press tick).
       expect(Math.abs(ticks - expected)).toBeLessThanOrEqual(1);
+      // R-20.8's worked period for the class.
+      expect(Math.abs(ticks - secondsToTicks(row.dashPeriodS))).toBeLessThanOrEqual(1);
     });
   }
+});
+
+/** Fold `levels` levels of `swift_stride`'s `dashDistancePct` into the run, as `R-10.11` applies a pct effect. */
+function takeSwiftStrideDistance(h: SimHarness, levels: number): void {
+  const run = h.sim.world.progression;
+  for (let level = 0; level < levels; level += 1) {
+    for (const effect of swiftStride.effects) {
+      if (effect.kind !== "statModifier" || effect.stat !== "dashDistancePct") continue;
+      run.modifiers.push({
+        id: run.nextModifierId,
+        sourceKind: "runUpgrade",
+        sourceId: swiftStride.id,
+        stat: "dashDistancePct",
+        op: "pctAdd",
+        value: effect.value,
+      });
+      run.nextModifierId += 1;
+    }
+  }
+}
+
+/** The Mage's blink on one press toward −X (aim yaw 0), measured on the press tick. */
+function blinkDistance(levels: number): number {
+  const h = classSim("emberling");
+  immortal(h.sim);
+  takeSwiftStrideDistance(h, levels);
+  const before = h.sim.world.progression.playerX;
+  const press = { buttons: INPUT_BUTTON.DASH, pressed: INPUT_BUTTON.DASH };
+  h.step(1, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...press }) });
+  return before - h.sim.world.progression.playerX;
+}
+
+describe("R-3.18 swift_stride lengthens the dash, capped at DASH_DISTANCE_MAX_M", () => {
+  it("R-3.18: level 5 reaches DASH_DISTANCE_M × 1.30 = 7.15 m; level 8 is capped at exactly 8.0 m", () => {
+    const l5 = classSim("emberling");
+    takeSwiftStrideDistance(l5, 5);
+    expect(DASH_DISTANCE_M * runDashDistanceMult(l5.sim.world.progression)).toBeCloseTo(7.15, 10);
+    const l8 = classSim("emberling");
+    takeSwiftStrideDistance(l8, 8);
+    expect(DASH_DISTANCE_M * runDashDistanceMult(l8.sim.world.progression)).toBe(8.0);
+    expect(DASH_DISTANCE_MAX_M).toBe(8.0);
+  });
+
+  it("R-3.18: the movement system hands the multiplier to the Mage's blink in a real run", () => {
+    const base = blinkDistance(0);
+    const capped = blinkDistance(8);
+    expect(capped - base).toBeCloseTo(DASH_DISTANCE_MAX_M - DASH_DISTANCE_M, 6);
+  });
 });
 
 describe("R-20.4, R-20.6 basic attack damage and interval per class", () => {

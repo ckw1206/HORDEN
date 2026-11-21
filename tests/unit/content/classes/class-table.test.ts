@@ -103,9 +103,9 @@ describe("the class table (R-20.1, R-20.2, R-20.5)", () => {
     expect(basicAttackRate(warrior, basic(warrior), "axe")).toBeCloseTo(1.18, 6);
     expect(basicAttackRate(warrior, basic(warrior), "greatsword")).toBeCloseTo(0.98, 6);
     expect(basicAttackRate(mage, basic(mage), "staff")).toBeCloseTo(0.87, 6);
-    expect(dashPeriodS(classStat(archer, "dashRechargePct"))).toBeCloseTo(1.17, 6);
-    expect(dashPeriodS(classStat(mage, "dashRechargePct"))).toBeCloseTo(1.5, 6);
-    expect(dashPeriodS(classStat(warrior, "dashRechargePct"))).toBeCloseTo(1.8, 6);
+    expect(dashPeriodS(classStat(archer, "dashRechargePct"))).toBeCloseTo(1.95, 6);
+    expect(dashPeriodS(classStat(mage, "dashRechargePct"))).toBeCloseTo(2.5, 6);
+    expect(dashPeriodS(classStat(warrior, "dashRechargePct"))).toBeCloseTo(3.0, 6);
     const dps = (c: ClassDef, w: ClassDef["weaponTypes"][number]) =>
       basicAttackDamage(c, basic(c), w) * basicAttackRate(c, basic(c), w);
     expect(dps(archer, "bow")).toBeCloseTo(51.2, 1);

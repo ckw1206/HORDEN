@@ -17,4 +17,11 @@ export interface DashStyle {
   readonly endsAtContact: boolean;
   /** Whether a landing strike resolves on the travel's last tick (`R-21.4`). */
   readonly landingStrike: boolean;
+  /**
+   * Whether the start tick's move ignores solids on the way and lands on the farthest free
+   * point along the dash direction (`R-21.3`), rather than stopping at the first contact.
+   */
+  readonly passesSolids: boolean;
+  /** Whether `dashDistancePct` (`R-3.18`) lengthens the style's speed and instant distance. */
+  readonly scalesWithDashDistance: boolean;
 }

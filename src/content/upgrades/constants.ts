@@ -37,3 +37,5 @@ export const FALLBACK_UPGRADE_IDS: readonly string[] = ["fallback_heal", "fallba
 
 /** `04` §7.6, `R-3.16` — `swift_stride`'s dash-recharge bonus per level. */
 export const SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL = 0.06;
+/** `04` §7.6, `R-3.18` — `swift_stride`'s dash-distance bonus per level. */
+export const SWIFT_STRIDE_DASH_DISTANCE_PCT_PER_LEVEL = 0.06;

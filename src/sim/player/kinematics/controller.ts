@@ -45,6 +45,7 @@ import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { moveTowards, sinCosOf, type SinCos, type Vec3 } from "@/core/math";
 import { TICKS_PER_SECOND, secondsToTicks } from "@/core/time";
 import {
+  capsuleOverlapsSolid,
   clampToBounds,
   enemyMoveBackend,
   rampBlocks,
@@ -126,6 +127,11 @@ export interface KinematicEnv {
   frozen: boolean;
   /** `R-21.2` — the class's dash style; absent is the `R-3.8` dash. */
   dashStyle?: DashStyle;
+  /**
+   * `R-3.18` — the dash distance as a multiple of `DASH_DISTANCE_M`, already capped at
+   * `DASH_DISTANCE_MAX_M`; absent is 1. Read only by a style that scales with it.
+   */
+  dashDistanceMult?: number;
   /** Per-sim scratch for the `R-3.3` direction (`SystemScratch.movement.desiredDir`). */
   desired: Vec3;
   /** Per-sim scratch for the arena clamp's input position. */
@@ -259,6 +265,41 @@ function sweepHorizontal(
 }
 
 /**
+ * `R-21.3` — the blink's move: the farthest of `d, d − r, d − 2r, …` along `(dirX, dirZ)`, each
+ * clamped to the arena (`R-2.4`), where the capsule at its current feet height overlaps no solid
+ * box and no ramp side blocks it; `0` when none does. The path between is not tested, so the
+ * blink passes through obstacles, solid props and platform sides.
+ */
+function blinkThrough(
+  body: KinematicBody,
+  env: KinematicEnv,
+  dirX: number,
+  dirZ: number,
+  distanceM: number,
+): void {
+  const r = PLAYER_CAPSULE_RADIUS_M;
+  const feet = body.playerY;
+  const b = env.bounds;
+  const minX = Math.min(b.minX + r, b.maxX - r);
+  const maxX = Math.max(b.minX + r, b.maxX - r);
+  const minZ = Math.min(b.minZ + r, b.maxZ - r);
+  const maxZ = Math.max(b.minZ + r, b.maxZ - r);
+  for (let k = 0; distanceM - k * r > 0; k += 1) {
+    const d = distanceM - k * r;
+    let x = body.playerX + dirX * d;
+    let z = body.playerZ + dirZ * d;
+    x = x < minX ? minX : x > maxX ? maxX : x;
+    z = z < minZ ? minZ : z > maxZ ? maxZ : z;
+    if (capsuleOverlapsSolid(env.solids, x, z, feet, r, PLAYER_CAPSULE_HEIGHT_M, MAX_STEP_HEIGHT_M))
+      continue;
+    if (rampBlocks(env.solids, x, z, feet, r, MAX_STEP_HEIGHT_M)) continue;
+    body.playerX = x;
+    body.playerZ = z;
+    return;
+  }
+}
+
+/**
  * Advance the player one tick. Returns a bit set: {@link DASH_STARTED} on the tick a dash
  * starts, so the caller can grant the style's `R-7.5` i-frame window, and
  * {@link DASH_ENDED} on the tick its travel ends (`R-21.4`'s landing tick).
@@ -272,6 +313,8 @@ export function stepPlayerKinematics(
   const dt = KINEMATICS_DT_S;
   const { desired } = env;
   const style = env.dashStyle ?? defaultDashStyle;
+  // R-3.18: the style's reach scales with the run's dash distance, or not at all.
+  const reach = style.scalesWithDashDistance ? (env.dashDistanceMult ?? 1) : 1;
 
   // (1) Read the frame. `pressed` counts only on the first tick of a new frame (`R-14.6`).
   const stored = Math.floor(row.controllerState / SEQ_UNIT);
@@ -326,13 +369,18 @@ export function stepPlayerKinematics(
       row.dashDirZ = trig.cos;
     }
     result = DASH_STARTED;
-    if (style.instantDistanceM > 0) {
-      // R-21.3: one swept move, in capsule-radius steps so it stops at the first contact.
+    const instantM = style.instantDistanceM * reach;
+    if (instantM > 0) {
       // Velocities are untouched, so the vertical velocity is kept.
-      const steps = Math.ceil(style.instantDistanceM / PLAYER_CAPSULE_RADIUS_M);
-      const stepM = style.instantDistanceM / steps;
-      for (let i = 0; i < steps; i += 1) {
-        if (sweepHorizontal(body, env, row.dashDirX * stepM, row.dashDirZ * stepM, false)) break;
+      if (style.passesSolids) {
+        blinkThrough(body, env, row.dashDirX, row.dashDirZ, instantM);
+      } else {
+        // One swept move, in capsule-radius steps so it stops at the first contact.
+        const steps = Math.ceil(instantM / PLAYER_CAPSULE_RADIUS_M);
+        const stepM = instantM / steps;
+        for (let i = 0; i < steps; i += 1) {
+          if (sweepHorizontal(body, env, row.dashDirX * stepM, row.dashDirZ * stepM, false)) break;
+        }
       }
     }
     if (style.travelTicks === 0) result += DASH_ENDED;
@@ -342,8 +390,8 @@ export function stepPlayerKinematics(
 
   // (4) Horizontal velocity.
   if (dashing) {
-    body.playerVelX = row.dashDirX * style.speedMps;
-    body.playerVelZ = row.dashDirZ * style.speedMps;
+    body.playerVelX = row.dashDirX * style.speedMps * reach;
+    body.playerVelZ = row.dashDirZ * style.speedMps * reach;
   } else {
     // R-3.4: airborne authority is reduced.
     const speedMult = wasGrounded ? 1 : AIR_CONTROL_SPEED_MULT;

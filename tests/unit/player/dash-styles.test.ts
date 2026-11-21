@@ -1,10 +1,12 @@
 /**
- * The dash styles at the controller (`R-21.2`, `R-21.3`, `R-21.4`): the blink's one-tick swept
- * move, the leap's travel, and both stopping at a solid. Driven with a synthetic body and
- * static solids; expected distances are the rulebook's (`DASH_DISTANCE_M`, `LEAP_DISTANCE_M`).
+ * The dash styles at the controller (`R-21.2`, `R-21.3` and its amendment, `R-21.4`, `R-3.18`):
+ * the blink's one-tick move through solids to the farthest free point, the leap's travel and
+ * stop at a solid, the dash's stop at contact, and the dash distance bonus. Driven with a
+ * synthetic body and static solids; expected distances are the rulebook's (`DASH_DISTANCE_M`,
+ * `DASH_DISTANCE_MAX_M`, `LEAP_DISTANCE_M`).
  */
 import { describe, expect, it } from "vitest";
-import { DASH_DISTANCE_M, PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
+import { DASH_DISTANCE_M, DASH_DISTANCE_MAX_M, PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
 import { BLINK_IFRAME_S, LEAP_DISTANCE_M, LEAP_DURATION_S } from "@/content/classes";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { secondsToTicks } from "@/core/time";
@@ -21,11 +23,18 @@ import { buildSolidSet } from "@/sim/world";
 
 const WIDE = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
 
-function wallAt(x: number): { aabb: Record<string, number> } {
-  return { aabb: { minX: x, maxX: x + 1, minY: 0, maxY: 5, minZ: -50, maxZ: 50 } };
+function wallAt(x: number, height = 5): { aabb: Record<string, number> } {
+  return { aabb: { minX: x, maxX: x + 1, minY: 0, maxY: height, minZ: -50, maxZ: 50 } };
 }
 
-function rig(style: "dash" | "blink" | "leap", wall?: number) {
+interface RigOptions {
+  readonly obstacles?: readonly { aabb: Record<string, number> }[];
+  readonly platforms?: readonly { aabb: Record<string, number>; isRamp: boolean }[];
+  readonly bounds?: { minX: number; maxX: number; minZ: number; maxZ: number };
+  readonly dashDistanceMult?: number;
+}
+
+function rig(style: "dash" | "blink" | "leap", wall?: number, options: RigOptions = {}) {
   const body: KinematicBody = {
     playerX: 0,
     playerY: 0,
@@ -46,8 +55,12 @@ function rig(style: "dash" | "blink" | "leap", wall?: number) {
     jumpBufferTicks: 0,
   };
   const env: KinematicEnv = {
-    solids: buildSolidSet(0, [], wall === undefined ? [] : [wallAt(wall) as never]),
-    bounds: WIDE,
+    solids: buildSolidSet(
+      0,
+      (options.platforms ?? []) as never,
+      (options.obstacles ?? (wall === undefined ? [] : [wallAt(wall)])) as never,
+    ),
+    bounds: options.bounds ?? WIDE,
     maxSpeed: 6,
     bonusCharges: 0,
     dashRechargePct: 0,
@@ -55,6 +68,9 @@ function rig(style: "dash" | "blink" | "leap", wall?: number) {
     desired: { x: 0, y: 0, z: 0 },
     probe: { x: 0, y: 0, z: 0 },
     dashStyle: DASH_STYLES[style],
+    ...(options.dashDistanceMult === undefined
+      ? {}
+      : { dashDistanceMult: options.dashDistanceMult }),
   };
   let seq = 0;
   /** Step one tick; the first call presses dash toward +x. */
@@ -71,6 +87,14 @@ function rig(style: "dash" | "blink" | "leap", wall?: number) {
     return stepPlayerKinematics(body, row, frame, env);
   }
   return { body, row, tick };
+}
+
+/** The ordinary run step the press tick adds after the dash state, with no charge to spend. */
+function runStep(): number {
+  const r = rig("dash");
+  r.row.dashCharges = 0;
+  r.tick(true);
+  return r.body.playerX;
 }
 
 describe("R-21.2 dash styles registry", () => {
@@ -96,13 +120,47 @@ describe("R-21.3 blink", () => {
     expect(r.body.playerX - before).toBeLessThan(0.1);
   });
 
-  it("R-21.3: stops at the first solid contact, within one capsule radius of the wall", () => {
-    const wall = 4;
-    const r = rig("blink", wall);
+  it("R-21.3 amendment: crosses a 4 m wall in the way and ends on the far side, at the full distance", () => {
+    // A 1 m thick, 4 m tall wall from x = 2 to x = 3; the blink's end is past it.
+    const r = rig("blink", undefined, { obstacles: [wallAt(2, 4)] });
     r.tick(true);
-    expect(r.body.playerX).toBeLessThanOrEqual(wall - PLAYER_CAPSULE_RADIUS_M + 1e-6);
-    // Stepped in capsule-radius increments, so it can stop up to one radius short.
-    expect(r.body.playerX).toBeGreaterThan(wall - 2 * PLAYER_CAPSULE_RADIUS_M - 1e-6);
+    expect(r.body.playerX).toBe(DASH_DISTANCE_M + runStep());
+    expect(r.body.playerX).toBeGreaterThan(3 + PLAYER_CAPSULE_RADIUS_M);
+    expect(r.body.playerZ).toBe(0);
+  });
+
+  it("R-21.3 amendment: an end inside a 6 m pillar shortens to the first free candidate before it", () => {
+    // The pillar spans x 4.5..6.5; DASH_DISTANCE_M lands inside it.
+    const pillar = { aabb: { minX: 4.5, maxX: 6.5, minY: 0, maxY: 6, minZ: -1, maxZ: 1 } };
+    const r = rig("blink", undefined, { obstacles: [pillar] });
+    r.tick(true);
+    // Candidates d, d − r, d − 2r, …: the first clear of the pillar's grown face (4.5 − r).
+    let k = 0;
+    while (DASH_DISTANCE_M - k * PLAYER_CAPSULE_RADIUS_M > 4.5 - PLAYER_CAPSULE_RADIUS_M) k += 1;
+    const expected = DASH_DISTANCE_M - k * PLAYER_CAPSULE_RADIUS_M;
+    expect(k).toBeGreaterThan(0);
+    expect(r.body.playerX).toBe(expected + runStep());
+    expect(r.body.playerX).toBeGreaterThan(4.5 - 2 * PLAYER_CAPSULE_RADIUS_M);
+  });
+
+  it("R-21.3 amendment, R-2.4: a blink toward the arena wall clamps at the bound", () => {
+    const bounds = { minX: -100, maxX: 3, minZ: -100, maxZ: 100 };
+    const r = rig("blink", undefined, { bounds });
+    r.tick(true);
+    expect(r.body.playerX).toBe(3 - PLAYER_CAPSULE_RADIUS_M);
+  });
+
+  it("R-21.3 amendment: a platform whose top is above a step counts as occupied, so the blink shortens", () => {
+    // A 1 m high platform from x = 4 onward: its side is not swept, its body is not a landing spot.
+    const platform = {
+      aabb: { minX: 4, maxX: 20, minY: 0, maxY: 1, minZ: -50, maxZ: 50 },
+      isRamp: false,
+    };
+    const r = rig("blink", undefined, { platforms: [platform] });
+    r.tick(true);
+    expect(r.body.playerX).toBeLessThanOrEqual(4 - PLAYER_CAPSULE_RADIUS_M);
+    expect(r.body.playerX).toBeGreaterThan(4 - 2 * PLAYER_CAPSULE_RADIUS_M);
+    expect(r.body.playerY).toBe(0);
   });
 
   it("R-21.3: the invulnerability window is BLINK_IFRAME_S", () => {
@@ -158,5 +216,49 @@ describe("R-3.8 the Archer's dash is unchanged", () => {
     for (let t = 0; t < 30; t += 1) r.tick();
     expect(r.body.playerX).toBeGreaterThan(DASH_DISTANCE_M - 0.2);
     expect(r.body.playerX).toBeLessThanOrEqual(DASH_DISTANCE_M + 1);
+  });
+
+  it("R-3.8, R-3.10: the dash still stops at a wall's contact; it does not pass through", () => {
+    const wall = 4;
+    const r = rig("dash", wall);
+    r.tick(true);
+    for (let t = 0; t < 30; t += 1) r.tick();
+    expect(r.body.playerX).toBeLessThanOrEqual(wall - PLAYER_CAPSULE_RADIUS_M + 1e-6);
+    expect(r.body.playerX).toBeGreaterThan(wall - PLAYER_CAPSULE_RADIUS_M - 0.01);
+  });
+});
+
+describe("R-3.18 the dash distance bonus", () => {
+  const mult = DASH_DISTANCE_MAX_M / DASH_DISTANCE_M;
+
+  it("R-3.18: the dash covers DASH_DISTANCE_M × the multiplier in DASH_DURATION_S", () => {
+    const r = rig("dash", undefined, { dashDistanceMult: mult });
+    r.tick(true);
+    // The dash's own ticks only: the last one hands back ground speed, not more dash.
+    let x = r.body.playerX;
+    while (r.row.dashTicksLeft > 0) {
+      r.tick();
+      x = r.body.playerX;
+    }
+    expect(x).toBeGreaterThan(DASH_DISTANCE_MAX_M - 0.05);
+    expect(x).toBeLessThanOrEqual(DASH_DISTANCE_MAX_M + 0.15);
+  });
+
+  it("R-3.18: the blink reaches DASH_DISTANCE_M × the multiplier on its one tick", () => {
+    const r = rig("blink", undefined, { dashDistanceMult: mult });
+    r.tick(true);
+    expect(r.body.playerX).toBe(DASH_DISTANCE_MAX_M + runStep());
+  });
+
+  it("R-3.18: the leap keeps LEAP_DISTANCE_M; dashDistancePct does not act on it", () => {
+    const plain = rig("leap");
+    const bonus = rig("leap", undefined, { dashDistanceMult: mult });
+    plain.tick(true);
+    bonus.tick(true);
+    for (let t = 0; t < 40; t += 1) {
+      plain.tick();
+      bonus.tick();
+    }
+    expect(bonus.body.playerX).toBe(plain.body.playerX);
   });
 });
