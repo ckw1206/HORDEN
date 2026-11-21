@@ -15,6 +15,7 @@ import {
   shippedGearIssues,
   upgradeCost,
   validateGear,
+  type BuildStatKey,
   type GearLevelled,
 } from "@/content/gear";
 import { GEAR_RARITIES, GEAR_SLOTS } from "@/content/keys";
@@ -63,6 +64,43 @@ describe("R-22.5 budget weights", () => {
   it("R-22.5: every affix and implicit stat has a weight", () => {
     for (const a of AFFIXES) expect(BP_WEIGHT[a.stat]).toBeGreaterThan(0);
     for (const slot of GEAR_SLOTS) expect(BP_WEIGHT[IMPLICIT_STAT[slot].stat]).toBeGreaterThan(0);
+  });
+});
+
+describe("20-equipment.md §3 per-base implicit overrides (R-23.4, R-23.5, R-20.12)", () => {
+  const item = (baseId: string): GearLevelled => ({
+    baseId,
+    rarity: "rare",
+    upgradeLevel: 0,
+    affixes: [],
+  });
+
+  it("the Mage hat's implicit is area damage; every other base keeps its slot's", () => {
+    for (const base of BASE_ITEMS) {
+      const first = itemStatEntries(item(base.id))[0]!;
+      const want = base.id === "starlit_circlet" ? "areaDamagePct" : IMPLICIT_STAT[base.slot].stat;
+      expect(first.stat, base.id).toBe(want);
+      expect(first.value, base.id).toBeGreaterThan(0);
+    }
+  });
+
+  it("an override names a weighted stat no affix of its slot carries, so the R-23.5 draw is unchanged", () => {
+    for (const base of BASE_ITEMS) {
+      const line = itemStatEntries(item(base.id))[0]!;
+      const first = { stat: line.stat as BuildStatKey, element: line.element };
+      const slotImplicit = IMPLICIT_STAT[base.slot];
+      if (first.stat === slotImplicit.stat && first.element === slotImplicit.element) continue;
+      expect(BP_WEIGHT[first.stat], base.id).toBeGreaterThan(0);
+      const onSlot = AFFIXES.filter((a) => a.slots.includes(base.slot) && a.stat === first.stat);
+      expect(
+        onSlot.map((a) => a.id),
+        base.id,
+      ).toEqual([]);
+      // The pool the loot draw uses (slot implicit excluded) equals one that also excludes the override.
+      const slotPool = rollableAffixes(base.slot, [slotImplicit]).map((a) => a.id);
+      const both = rollableAffixes(base.slot, [slotImplicit, first]).map((a) => a.id);
+      expect(both).toEqual(slotPool);
+    }
   });
 });
 

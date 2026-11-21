@@ -185,6 +185,11 @@ function LineValue({
           {line.next}
         </span>
       )}
+      {line.inert === null ? null : (
+        <span className="hz-tag" data-kind="status" data-testid={`armory-inert-${line.id}`}>
+          {line.inert}
+        </span>
+      )}
     </>
   );
 }

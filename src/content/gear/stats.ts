@@ -21,7 +21,7 @@ import {
   UPGRADE_SHARD_BASE,
   UPGRADE_SHARD_STEP,
 } from "./constants";
-import { AFFIXES, IMPLICIT_STAT } from "./affixes";
+import { AFFIXES, IMPLICIT_OVERRIDES, IMPLICIT_STAT } from "./affixes";
 import { BASE_ITEMS } from "./bases";
 import type {
   AffixDef,
@@ -30,6 +30,7 @@ import type {
   BuildStatKey,
   GearLevelled,
   GearRoll,
+  GearStat,
 } from "./types";
 
 /** The base item for `id`, or `undefined`. */
@@ -42,6 +43,12 @@ export function baseItemById(id: string): BaseItemDef | undefined {
 export function affixById(id: string): AffixDef | undefined {
   for (const affix of AFFIXES) if (affix.id === id) return affix;
   return undefined;
+}
+
+/** `20` §3 — the implicit stat of `base`: its override, else its slot's. */
+export function implicitOf(base: BaseItemDef): GearStat {
+  for (const o of IMPLICIT_OVERRIDES) if (o.baseId === base.id) return o.implicit;
+  return IMPLICIT_STAT[base.slot];
 }
 
 /** `R-22.5`/`R-22.8` — the entry mode of each stat key: chance and flat-unit keys add flat. */
@@ -82,7 +89,7 @@ export function itemStatEntries(item: GearLevelled): BuildEntry[] {
   if (base === undefined) return [];
   const budget = itemBudgetBp(base.slot, item.rarity, item.upgradeLevel);
   const implicitBp = GEAR_IMPLICIT_SHARE * budget;
-  const implicit = IMPLICIT_STAT[base.slot];
+  const implicit = implicitOf(base);
   const out: BuildEntry[] = [
     {
       stat: implicit.stat,
@@ -151,7 +158,7 @@ export interface GearStatKey {
   readonly element?: AffixDef["element"];
 }
 
-/** The implicit stat of `slot` as an exclusion key. */
+/** The slot's implicit stat as an exclusion key (`R-23.5`, `R-23.20`); a base override is not one. */
 export function implicitKey(slot: GearSlot): GearStatKey {
   return IMPLICIT_STAT[slot];
 }

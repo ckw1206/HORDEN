@@ -6,7 +6,7 @@
  * button names what is missing (`08` §12: never colour alone).
  */
 
-import { CLASS_DEFS, classById } from "@/content/classes";
+import { CLASS_DEFS, classById, critStatInert } from "@/content/classes";
 import {
   affixById,
   baseItemById,
@@ -75,6 +75,8 @@ export interface ArmoryLineView {
   readonly next: string | null;
   /** The index a reroll replaces, or `null` for the implicit (it is never rerolled). */
   readonly affixIndex: number | null;
+  /** "No effect for the {class}" when the viewed class's crit ceiling voids the stat (`R-20.12`). */
+  readonly inert: string | null;
 }
 
 /** A card control: enabled, its label, and why it is not enabled. */
@@ -235,7 +237,17 @@ function holderOf(profile: ProfileReadModel, uid: number): string | null {
   return null;
 }
 
-function linesOf(item: GearItemView, t: ArmoryStrings, locale: Locale): ArmoryLineView[] {
+function linesOf(
+  item: GearItemView,
+  classId: string,
+  t: ArmoryStrings,
+  locale: Locale,
+): ArmoryLineView[] {
+  const viewed = classById(classId);
+  const inertOf = (entry: BuildEntry): string | null =>
+    critStatInert(viewed, entry.stat)
+      ? fill(t.noEffectFor, { class: className(classId, locale) })
+      : null;
   const now = itemStatEntries(item);
   const max = GEAR_UPGRADE_MAX[item.rarity];
   const next =
@@ -254,6 +266,7 @@ function linesOf(item: GearItemView, t: ArmoryStrings, locale: Locale): ArmoryLi
       value: statValue(first, locale),
       next: nextEntry === undefined ? null : statValue(nextEntry, locale),
       affixIndex: null,
+      inert: inertOf(first),
     });
     entryIndex = 1;
   }
@@ -270,6 +283,7 @@ function linesOf(item: GearItemView, t: ArmoryStrings, locale: Locale): ArmoryLi
       value: statValue(entry, locale),
       next: nextEntry === undefined ? null : statValue(nextEntry, locale),
       affixIndex: index,
+      inert: inertOf(entry),
     });
   });
   return lines;
@@ -317,7 +331,7 @@ function cardOf(
       : rrShort === null
         ? null
         : shortfallText(rrShort, t, locale);
-  const lines = linesOf(item, t, locale);
+  const lines = linesOf(item, state.classId, t, locale);
   const pickedWord = lines.find((line) => line.affixIndex === state.rerollIndex)?.word ?? null;
   const refund = refundOf(item);
   const refundText = gearAmountsText(refund, locale);

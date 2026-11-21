@@ -17,7 +17,7 @@ export const mageTree = buildTree({
       a: [
         passive("Searing Halo", "灼光環", "damagePct"),
         skill("Kindling Mote", "引火", 2, tune("ember_mote", "statusChanceAdd", 0.15)),
-        passive("Pyre Focus", "焚焰專注", "critMultiplier"),
+        passive("Pyre Focus", "焚焰專注", "elementPct", "Fire"),
       ],
       b: [
         passive("Quick Study", "速研", "skillCooldownPct"),

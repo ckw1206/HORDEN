@@ -208,6 +208,26 @@ describe("shipped trees", () => {
   });
 });
 
+describe("R-20.12 a class with crit ceiling 0 holds no crit node", () => {
+  it("R-20.12: no node of such a class's tree carries a crit stat; Pyre Focus keeps its id", () => {
+    for (const cls of CLASS_DEFS) {
+      if (cls.critChanceMax !== 0) continue;
+      const tree = SKILL_TREE_DEFS.find((t) => t.classId === cls.id)!;
+      for (const node of tree.nodes) {
+        for (const entry of node.entries ?? []) {
+          expect(entry.stat, node.id).not.toMatch(/^crit/);
+        }
+      }
+    }
+    const mage = SKILL_TREE_DEFS.find((t) => t.classId === "mage")!;
+    const pyreFocus = mage.nodes.find((n) => n.id === "mage_pyreheart_a3")!;
+    expect(pyreFocus.displayName).toBe("Pyre Focus");
+    expect(pyreFocus.entries).toEqual([
+      { stat: "elementPct", element: "Fire", value: TREE_PASSIVE_RANK_BP * BP_WEIGHT.elementPct },
+    ]);
+  });
+});
+
 describe("the validator rejects (R-22.12 to R-22.17), naming the rule and the node", () => {
   it("a missing keystone, a broken link, a duplicate id and an unreachable node (R-22.12)", () => {
     const noKeystone = { ...ARCHER, nodes: ARCHER.nodes.filter((n) => n.id !== "hair_trigger") };

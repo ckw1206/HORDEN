@@ -123,7 +123,7 @@ function fileOf(id: string): string {
 }
 
 /**
- * Validate the class table against `R-20.1`, `R-20.5` and `R-20.10`. `abilityById` resolves
+ * Validate the class table against `R-20.1`, `R-20.5`, `R-20.10` and `R-20.12`. `abilityById` resolves
  * each class's basic attack.
  */
 export function validateClasses(
@@ -142,6 +142,14 @@ export function validateClasses(
       });
     }
     byId.set(def.id, def);
+    if (!(def.critChanceMax >= 0 && def.critChanceMax <= 1)) {
+      issues.push({
+        file: fileOf(def.id),
+        field: `${def.id}.critChanceMax`,
+        ruleId: "R-20.12",
+        message: `critChanceMax ${def.critChanceMax} is outside [0, 1]`,
+      });
+    }
     if (def.weaponTypes.length === 0) {
       issues.push({
         file: fileOf(def.id),

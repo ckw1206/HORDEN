@@ -3,12 +3,21 @@
  * durable profile and `META_UPGRADE_DEFS`. The state order is `05` §9.4's: a maxed row reads
  * "Max level" even at a zero balance. "Effect capped" is orthogonal to the three states: it
  * marks a buyable level whose next sum crosses the `R-15.9` clamp, and the delta shown for
- * that level is the clamped one (`R-15.13`: the sum, not a product).
+ * that level is the clamped one (`R-15.13`: the sum, not a product). An upgrade is
+ * account-wide, so a row names each class its stat does nothing for (`R-20.12`).
  */
 
+import { CLASS_DEFS, critStatInert } from "@/content/classes";
 import { META_STAT_MULT_CAP, META_UPGRADE_DEFS, type MetaUpgradeDef } from "@/content/meta";
 import type { ProfileReadModel } from "@/core/contracts";
-import { DEFAULT_LOCALE, formatNumber, monogram, pickLocalized, type Locale } from "../../root/kit";
+import {
+  DEFAULT_LOCALE,
+  fill,
+  formatNumber,
+  monogram,
+  pickLocalized,
+  type Locale,
+} from "../../root/kit";
 import type { LabRefusal } from "./lab-store";
 import { labStrings, REFUSAL_KEY, type LabStrings } from "./lab-strings";
 
@@ -32,6 +41,8 @@ export interface LabRowView {
   /** The price as shown, in the locale's digits; "—" at the maximum. */
   readonly priceText: string;
   readonly capped: boolean;
+  /** "No effect for the {class}" for each class the stat does nothing for (`R-20.12`), else `null`. */
+  readonly inert: string | null;
   /** The first purchasable row holds the view's one primary (gold) action (UI v2 §5.3). */
   readonly primary: boolean;
   /** The Purchase control's label: "Purchase", "Max level" or "Insufficient Essence — need N". */
@@ -60,6 +71,21 @@ function percent(fraction: number, locale: Locale): string {
   return `+${formatNumber(Math.round(fraction * 10000) / 100, locale)}%`;
 }
 
+function inertText(
+  stat: MetaUpgradeDef["stat"],
+  strings: LabStrings,
+  locale: Locale,
+): string | null {
+  const lines: string[] = [];
+  for (const def of CLASS_DEFS) {
+    if (!critStatInert(def, stat)) continue;
+    lines.push(
+      fill(strings.noEffectFor, { class: pickLocalized(locale, def.displayName, def.nameZhHant) }),
+    );
+  }
+  return lines.length === 0 ? null : lines.join(" · ");
+}
+
 function rowFor(
   def: MetaUpgradeDef,
   profile: ProfileReadModel,
@@ -76,6 +102,7 @@ function rowFor(
     monogram: monogram(name),
     level,
     levelMax: def.levelMax,
+    inert: inertText(def.stat, strings, locale),
   };
   if (level >= def.levelMax) {
     return {

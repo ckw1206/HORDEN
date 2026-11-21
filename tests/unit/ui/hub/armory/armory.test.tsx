@@ -269,6 +269,28 @@ describe("item card (R-23.4)", () => {
     expect(held.equip.reason).toBe("已由布蘭裝備");
   });
 
+  it("R-20.12: a crit line reads 'No effect for the Mage' for the Mage only, in both locales", () => {
+    const asArcher = buildArmoryView(state({ selectedUid: 1 })).card!;
+    expect(asArcher.lines.map((l) => l.inert)).toEqual([null, null, null]);
+    expect(render(buildArmoryView(state({ selectedUid: 1 }))).has("armory-inert-affix-1")).toBe(
+      false,
+    );
+    const asMage = buildArmoryView(state({ selectedUid: 1, classId: "mage" }));
+    expect(asMage.card!.lines.map((l) => l.inert)).toEqual([null, null, "No effect for the Mage"]);
+    const ui = render(asMage);
+    expect(ui.text("armory-inert-affix-1")).toBe("No effect for the Mage");
+    expect(ui.text("armory-line-affix-1")).toContain("No effect for the Mage");
+    expect(ui.has("armory-inert-affix-0")).toBe(false);
+    expect(ui.has("armory-inert-implicit")).toBe(false);
+    // `cruel` (crit damage) is inert for the Mage too; the Warrior keeps it.
+    const axe = buildArmoryView(state({ selectedUid: 2, classId: "mage" })).card!;
+    expect(axe.lines[1]).toMatchObject({ word: "Cruel", inert: "No effect for the Mage" });
+    const axeWarrior = buildArmoryView(state({ selectedUid: 2, classId: "warrior" })).card!;
+    expect(axeWarrior.lines[1]!.inert).toBeNull();
+    const zh = buildArmoryView(state({ selectedUid: 1, classId: "mage" }), "zh-Hant-TW").card!;
+    expect(zh.lines[2]!.inert).toBe("對法師無效果");
+  });
+
   it("R-23.8: Unequip is disabled with a reason while the inventory is full", () => {
     const filler = Array.from({ length: INVENTORY_CAPACITY }, (_, i) => itemRecord(i + 10));
     const profile = gearProfile([sampleItems()[0]!, ...filler], {

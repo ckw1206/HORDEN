@@ -57,6 +57,18 @@ export type { AreaScores, AreaTool } from "./area-benchmark";
 /** Every class record, in `R-20.1`'s roster order. */
 export const CLASS_DEFS: readonly ClassDef[] = [archer, mage, warrior];
 
+/**
+ * `R-20.12` — true when stat `stat` is a crit stat and class `def`'s crit ceiling is 0, so the
+ * stat does nothing for that class.
+ */
+export function critStatInert(def: ClassDef | undefined, stat: string): boolean {
+  return (
+    def !== undefined &&
+    def.critChanceMax === 0 &&
+    (stat === "critChance" || stat === "critMultiplier")
+  );
+}
+
 /** The class record for `id`, or `undefined`. A scan of three rows, no key order. */
 export function classById(id: string): ClassDef | undefined {
   for (const def of CLASS_DEFS) if (def.id === id) return def;

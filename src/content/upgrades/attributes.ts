@@ -68,7 +68,7 @@ export const attrMoveSpeed: UpgradeDef = {
   fallback: false,
 };
 
-/** `up_attr_crit` — `+3%` crit chance per level. */
+/** `up_attr_crit` — `+3%` crit chance per level; not offered to the Mage (`R-20.12`, `R-21.12`). */
 export const attrCrit: UpgradeDef = {
   id: "up_attr_crit" as UpgradeDef["id"],
   name: "Hunter's Eye",
@@ -86,6 +86,7 @@ export const attrCrit: UpgradeDef = {
   uniquePerRun: false,
   effects: [{ kind: "statModifier", stat: "critChance", mode: "flat", value: 0.03 }],
   fallback: false,
+  classIds: ["archer", "warrior"],
 };
 
 /** `up_passive_area` — `+6%` ability damage per level into the R-6.2 pool (`abilityPct`). */

@@ -66,6 +66,18 @@ Warrior's weapon), every universal slot has one base with no class, and every id
 | `earring` | `skillCooldownPct` |
 | `necklace` | `damagePct` |
 
+**Per-base overrides.** A base may replace its slot's implicit (`content/gear/affixes`
+`IMPLICIT_OVERRIDES`). The R-23.5 draw and the R-23.20 reroll still exclude the slot's implicit
+stat, so an override names a stat that no affix of its slot carries: every stored item's affixes
+stay what the draw gave, and no line repeats the implicit's stat. A test checks both.
+
+| Base | Slot | Implicit stat key (R-22.5) | Why |
+|---|---|---|---|
+| `starlit_circlet` (Mage hat) | `hat` | `areaDamagePct` | the Mage's crit ceiling is 0 (R-20.12, D-565) |
+
+A crit line (`critChance`, `critMultiplier`) on an item viewed as a class whose crit ceiling is 0
+reads "No effect for the {class}" (zh-Hant "對{class}無效果") on the Armory card (R-20.12).
+
 ## 4. Affix lists
 
 An affix is a stat key plus a display word. On the item card each affix is one line, the word in

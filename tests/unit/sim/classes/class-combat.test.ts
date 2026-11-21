@@ -11,7 +11,12 @@ import {
   sunderingArc,
   swiftshot,
 } from "@/content/abilities";
-import { EVADE_CHANCE_CAP, LEAP_LANDING_DAMAGE, LEAP_LANDING_RADIUS_M } from "@/content/classes";
+import {
+  CLASS_DEFS,
+  EVADE_CHANCE_CAP,
+  LEAP_LANDING_DAMAGE,
+  LEAP_LANDING_RADIUS_M,
+} from "@/content/classes";
 import { NEW_ABILITY_UPGRADES, windstep, UPGRADE_DEFS } from "@/content/upgrades";
 import type { AbilityDefId } from "@/core/ids";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
@@ -362,6 +367,27 @@ describe("R-21.12 class-gated offers", () => {
     for (const def of gated) {
       expect(isEligible(def, base)).toBe(true);
       expect(isEligible(def, { ...base, classId: null })).toBe(true);
+    }
+  });
+
+  it("R-20.12/R-21.12: the crit upgrades reach the Archer and the Warrior, never the Mage", () => {
+    for (const id of ["keen_edge", "up_attr_crit"]) {
+      const def = UPGRADE_DEFS.find((d) => d.id === id)!;
+      expect(isEligible(def, { ...base, classId: "mage" }), `${id} mage`).toBe(false);
+      expect(isEligible(def, { ...base, classId: "archer" }), `${id} archer`).toBe(true);
+      expect(isEligible(def, { ...base, classId: "warrior" }), `${id} warrior`).toBe(true);
+    }
+    // Every record with a crit effect skips every class whose crit ceiling is 0.
+    for (const def of UPGRADE_DEFS) {
+      const crit = def.effects.some(
+        (e) =>
+          e.kind === "statModifier" && (e.stat === "critChance" || e.stat === "critMultiplier"),
+      );
+      if (!crit) continue;
+      for (const cls of CLASS_DEFS) {
+        if (cls.critChanceMax !== 0) continue;
+        expect(isEligible(def, { ...base, classId: cls.id }), `${def.id} ${cls.id}`).toBe(false);
+      }
     }
   });
 

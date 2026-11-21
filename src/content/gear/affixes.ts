@@ -1,6 +1,7 @@
 /**
- * `content/gear/affixes` — the affix list (`20-equipment.md` §4) and the implicit stat by
- * slot (§3). Ascending affix id is the draw order of `R-23.5`.
+ * `content/gear/affixes` — the affix list (`20-equipment.md` §4), the implicit stat by
+ * slot (§3) and the per-base implicit overrides (§3). Ascending affix id is the draw order of
+ * `R-23.5`.
  */
 
 import type { GearSlot } from "@/content/keys";
@@ -17,6 +18,17 @@ export const IMPLICIT_STAT: Readonly<Record<GearSlot, GearStat>> = {
   earring: { stat: "skillCooldownPct" },
   necklace: { stat: "damagePct" },
 };
+
+/**
+ * `20` §3 — bases whose implicit line differs from their slot's. The `R-23.5` affix draw
+ * still excludes the slot's implicit stat, so an override names a stat no affix of its slot
+ * carries: a stored item's affixes are what the draw gives either way, and no affix repeats
+ * the implicit's stat.
+ */
+export const IMPLICIT_OVERRIDES: readonly {
+  readonly baseId: string;
+  readonly implicit: GearStat;
+}[] = [{ baseId: "starlit_circlet", implicit: { stat: "areaDamagePct" } }];
 
 /** `20` §4, in ascending id (`R-23.5`, `R-16.4`). */
 export const AFFIXES: readonly AffixDef[] = [

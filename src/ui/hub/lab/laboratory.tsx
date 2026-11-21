@@ -113,6 +113,11 @@ export function UpgradeLaboratoryView({
                       : `${strings.next}: ${row.effectDelta}`}
                   </span>
                   <span className="hz-lab-desc">{row.description}</span>
+                  {row.inert === null ? null : (
+                    <span className="hz-tag" data-kind="status" data-testid={`lab-inert-${row.id}`}>
+                      {row.inert}
+                    </span>
+                  )}
                 </div>
                 <span className="hz-lab-level" data-testid={`lab-level-${row.id}`}>
                   <Pips row={row} />

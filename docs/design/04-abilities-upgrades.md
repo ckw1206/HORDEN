@@ -503,7 +503,7 @@ The implementation phase is complete for §7 when **every** row below exists as 
 
 **Passives — 5 (init brief §20.1)**
 - [x] `flame_core` (Fire / DoT — burn-on-hit, fire damage%)
-- [x] `keen_edge` (crit chance + crit multiplier)
+- [x] `keen_edge` (crit chance + crit multiplier; Archer and Warrior only, R-20.12, R-21.12)
 - [x] `swift_stride` (mobility — move speed%, dash recharge%; `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` = 0.06 dash recharge per level, R-3.16)
 - [x] `stone_skin` (sustain — DR flat, HP regen)
 - [x] `broodroot` (summoner — on-hit capped, draining shield, `summon` tag; no guardian, D-72)
@@ -1595,7 +1595,9 @@ shapes and the registry entries.
 - **Ultimate.** `aquafin` → `quickening_gale`, `emberling` → `pyre_cataclysm` (unchanged),
   `thornback` → `sundering_arc`. `verdant_maw` is retired (D-469) and `bulwark_tide` was removed (D-556).
 - **Offers.** `NewAbility` records carry `classIds` (R-21.12), so §8's generator offers each class
-  only its own pool (R-21.1). Attributes, passives and specials stay universal, except `windstep`.
+  only its own pool (R-21.1). Attributes, passives and specials stay universal, except `windstep`
+  (Archer) and the crit records `keen_edge` and `up_attr_crit` (Archer and Warrior): the Mage's
+  crit ceiling is 0 (R-20.12), so a crit offer would do nothing for it (D-565).
 - **Identity.** §11B's three build identities are re-read as class identities: the Archer is
   speed and precision, the Mage area and control, the Warrior weight and reach. §11C's pairwise
   difference test is re-run on the new kits (`tests/unit/content/classes/kit-catalogue.test.ts`).

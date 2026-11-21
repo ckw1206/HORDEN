@@ -131,7 +131,7 @@ Today: fragile, slow to cast, unmatched over an area. Basic attack `ember_mote`;
 | SIG | skill | Ember Brand | 燼印 | signature: guarantees `flame_nova` in the first level-up offer (R-22.16); `flame_nova` radiusAdd +1.0 | 1 | T2 |
 | A1 | passive | Searing Halo | 灼光環 | +4% Damage per rank | 2 | SIG |
 | A2 | skill | Kindling Mote | 引火 | `ember_mote` statusChanceAdd +0.15 per rank | 2 | A1 |
-| A3 | passive | Pyre Focus | 焚焰專注 | +8% Crit Damage per rank | 2 | A2 |
+| A3 | passive | Pyre Focus | 焚焰專注 | +6% Fire Damage per rank (no crit node: the Mage's crit ceiling is 0, R-20.12, D-565) | 2 | A2 |
 | B1 | passive | Quick Study | 速研 | +2.4% Cooldown Reduction per rank | 2 | SIG |
 | B2 | skill | Twin Bolt | 雙彈 | `cinder_bolt` projectileCountAdd +1 | 1 | B1 |
 | B3 | passive | Quicksilver Mind | 水銀心 | +2% Movement Speed per rank | 2 | B2 |

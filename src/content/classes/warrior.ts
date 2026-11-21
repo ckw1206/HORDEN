@@ -12,6 +12,7 @@ export const warrior: ClassDef = {
   roleLineZhHant: "最堅韌、出手最重、步伐最慢。",
   healthMult: 1.3,
   moveSpeedMult: 0.9,
+  critChanceMax: 1.0,
   statModifiers: [
     { stat: "damageReduction", mode: "flat", value: 0.12 },
     { stat: "dashRechargePct", mode: "pct", value: -0.2 },

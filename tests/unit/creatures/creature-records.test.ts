@@ -175,6 +175,8 @@ describe("offers never run empty for any creature (R-10.15, D-92)", () => {
             banished: [],
             playerLevel: level,
             fortune: 0,
+            // R-21.12: the class's own pool, so a class-gated record cannot empty it unseen.
+            classId: def.classId,
           },
           rng,
           { ownedTags: new Set(def.tags) },

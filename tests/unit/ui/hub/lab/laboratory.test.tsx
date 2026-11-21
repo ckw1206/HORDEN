@@ -359,6 +359,20 @@ describe("store outcomes (08 §4.6, R-18.15)", () => {
   });
 });
 
+describe("R-20.12 crit ceiling note", () => {
+  it("R-20.12: precision reads 'No effect for the Mage'; no other row carries a note", () => {
+    const view = buildLabView(profile(0));
+    for (const r of view.rows) {
+      expect(r.inert, r.id).toBe(r.id === "precision" ? "No effect for the Mage" : null);
+    }
+    const ui = render(view);
+    expect(ui.text("lab-inert-precision")).toBe("No effect for the Mage");
+    expect(ui.has("lab-inert-power")).toBe(false);
+    const zh = buildLabView(profile(0), "zh-Hant-TW");
+    expect(zh.rows.find((r) => r.id === "precision")?.inert).toBe("對法師無效果");
+  });
+});
+
 describe("locale (UI v2 F9)", () => {
   it("zh-Hant-TW has every key and changes the visible copy", () => {
     expect(missingKeys(LAB_CATALOG, "zh-Hant-TW")).toEqual([]);

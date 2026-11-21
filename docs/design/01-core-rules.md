@@ -348,7 +348,7 @@ _Why: deterministic, non-recursive trigger ordering prevents infinite chains and
 _Why: init brief §4.4 step 4 requires "additive and multiplicative modifiers in a documented order"; one flat pool then one percentage pool is the simplest non-exploding scheme._
 **Amendment (`DECISIONS.md` D-300).** Permanent upgrades are **not** in this pool. They form a separate, last term, `1 + m`, where `m` is the capped meta sum for the stat (R-15.9, R-15.13), multiplied onto the in-run result: the damage a player instance carries is `base × (in-run pool) × (1 + m_damage)`. The in-run pool is still evaluated once and never contains a meta entry.
 
-**R-6.3 — Crit.** `critChance` is clamped to `[0, CRIT_CHANCE_CAP]` with `CRIT_CHANCE_CAP = 1.0`. `critMultiplier` is clamped to `[1.0, CRIT_MULT_CAP]` with `CRIT_MULT_CAP = 10.0`. Crit is rolled exactly once per damage instance and never on hazard ticks or DoT ticks.
+**R-6.3 — Crit.** `critChance` is clamped to `[0, CRIT_CHANCE_CAP]` with `CRIT_CHANCE_CAP = 1.0`. `critMultiplier` is clamped to `[1.0, CRIT_MULT_CAP]` with `CRIT_MULT_CAP = 10.0`. Crit is rolled exactly once per damage instance and never on hazard ticks or DoT ticks. A player instance's chance is first held at or below its class's ceiling (R-20.12).
 
 **R-6.4 — Damage reduction cap.** `defenderDR` is clamped to `[0, DR_CAP]` with `DR_CAP = 0.80`. Percentages from all sources are summed before this clamp.
 
@@ -1399,7 +1399,7 @@ All four allow both modes.
 
 ## 20. Classes
 
-**Status: P4 (`15-roadmap.md` §13), built in part.** Branch B2 is built: the class roster and stat block (§20, R-20.1–R-20.8, R-20.10, R-20.11), the dash styles, evasion and the self buff, class-gated offers (§21, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13) and the weapon-type rows of R-23.3. Branch B3 is built: the area benchmark (R-20.9) and the rest of the class kits (R-21.6–R-21.8, R-21.10, R-21.11). Branch B4 is built: gear, loot and gold (§23, R-23.1–R-23.23), the budget weights and the permanent-build clamp (R-22.5, R-22.8; the tree half of R-22.8 arrives with B5), and the drop and gold presentation (R-24.7's drop and gold rows, R-24.9, R-24.10). The rest of §20–§25 is designed, not built. The owner expanded the scope for classes, class kits, a class skill tree, persistent gear, gold and loot, combat feedback and per-skill visual effects (`DECISIONS.md` D-460). Three things in §20–§25 are owner decisions: gold as a separate currency (D-472), the names (D-473) and the requirement of a distinct effect per skill (D-474). Every value in §20–§25 is owner-to-confirm (D-461–D-474). Until P4's branches land, the rules of §1–§19 describe the running game and the unbuilt parts of these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
+**Status: P4 (`15-roadmap.md` §13), built in part.** Branch B2 is built: the class roster and stat block (§20, R-20.1–R-20.8, R-20.10, R-20.11, R-20.12), the dash styles, evasion and the self buff, class-gated offers (§21, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13) and the weapon-type rows of R-23.3. Branch B3 is built: the area benchmark (R-20.9) and the rest of the class kits (R-21.6–R-21.8, R-21.10, R-21.11). Branch B4 is built: gear, loot and gold (§23, R-23.1–R-23.23), the budget weights and the permanent-build clamp (R-22.5, R-22.8; the tree half of R-22.8 arrives with B5), and the drop and gold presentation (R-24.7's drop and gold rows, R-24.9, R-24.10). The rest of §20–§25 is designed, not built. The owner expanded the scope for classes, class kits, a class skill tree, persistent gear, gold and loot, combat feedback and per-skill visual effects (`DECISIONS.md` D-460). Three things in §20–§25 are owner decisions: gold as a separate currency (D-472), the names (D-473) and the requirement of a distinct effect per skill (D-474). Every value in §20–§25 is owner-to-confirm (D-461–D-474). Until P4's branches land, the rules of §1–§19 describe the running game and the unbuilt parts of these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
 
 **R-20.1 — Class roster.** Three classes: `archer`, `mage` and `warrior`. Each creature record names exactly one `classId` (`11` §13), and each class is played by exactly one MVP creature: `aquafin` is the Archer, `emberling` the Mage and `thornback` the Warrior (D-461). The creatures keep their ids, models and unlock requirements (R-15.7). A class record (`ClassDef`, `content/classes`) holds the class stat block (R-20.2), the basic attack (R-20.6), the dash style (R-21.2), the weapon types (R-23.3), the slot set (R-23.1, added by branch B4) and the tree id (R-22.12, added by branch B5).
 
@@ -1416,6 +1416,7 @@ All four allow both modes.
 | basic-attack speed | `CLASS_BASIC_SPEED_PCT_{…}` | +0.28 | −0.13 | +0.10 | `basicAttackSpeedPct` (R-20.4) |
 | basic-attack damage | `CLASS_BASIC_DMG_PCT_{…}` | 0.00 | −0.15 | +0.30 | `basicAttackDamagePct` (R-20.4) |
 | evade chance | `CLASS_EVADE_{…}` | 0.08 | 0.00 | 0.00 | `evadeChance` (R-21.5) |
+| crit chance ceiling | `CLASS_CRIT_CHANCE_MAX_{…}` | 1.0 | 0 | 1.0 | the ceiling on the player's crit chance, not a pool entry (R-20.12) |
 
 The R-15.8 cap still binds: no class value lifts a derived stat above `CREATURE_STAT_MULT_MAX` (the largest are the Warrior's health and basic-attack damage, at the cap, and the Archer's basic-attack rate `1.28`). A value below the reference profile is not capped. This supersedes R-15.8's amendment (D-91): the three records are no longer equal.
 
@@ -1456,6 +1457,7 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 | `CLASS_BASIC_SPEED_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.28 / −0.13 / 0.10 | fraction | R-20.2 |
 | `CLASS_BASIC_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.00 / −0.15 / 0.30 | fraction | R-20.2 |
 | `CLASS_EVADE_ARCHER` / `_MAGE` / `_WARRIOR` | 0.08 / 0.00 / 0.00 | chance | R-20.2 |
+| `CLASS_CRIT_CHANCE_MAX_ARCHER` / `_MAGE` / `_WARRIOR` | 1.0 / 0 / 1.0 | chance | R-20.12 |
 | `BASIC_ATTACK_INTERVAL_FLOOR_S` | 0.20 | s | R-20.4 |
 | `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
 | `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
@@ -1488,6 +1490,8 @@ Mage/Warrior: peak `200.8 / 102.1 = 1.97`, kit `368.9 / 330.6 = 1.12`; Warrior/A
 | `AOE_BENCH_DENSITY` | 0.25 | enemies per m² | R-20.9 |
 | `AOE_BENCH_MARGIN` | 1.10 | × | R-20.9 |
 | `CLASS_START_DPS_MIN` | 25.5 | damage per second | R-20.10 |
+
+**R-20.12 — Class crit ceiling.** *(owner-to-confirm, D-565.)* Each class record carries `CLASS_CRIT_CHANCE_MAX` (R-20.2, R-20.7), in `[0, 1]`; the class validator rejects a value outside it, naming the class file, the field and this rule. A player damage instance's crit chance is `min(runCritChance + the ability's crit bonus, CLASS_CRIT_CHANCE_MAX)`, where `runCritChance` already holds the in-run sum and the meta term (R-15.13); it is set where the shared stamp builds the instance, before R-6.3's clamp. A run with no class record takes `CRIT_CHANCE_CAP`. The ceiling lowers the chance only: a crit-eligible instance still makes its one `STREAM_COMBAT` draw (R-6.3), so a class at 0 never crits and the draw count is unchanged. A class at 0 is also offered no upgrade with a crit effect (R-21.12), its tree holds no crit node (`21` §3) and its hat's implicit is not a crit stat (`20` §3). Permanent crit sources it may still hold (the laboratory's `precision`, the `cruel` and `honed` affixes) are kept and read "No effect for the {class}" in the Armory and the laboratory, driven by this field. The ceiling is part of the class record, so `contentVersion` (R-16.8) covers it and no run constant is added. Amends R-6.3.
 
 ---
 
@@ -1553,7 +1557,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 | `sundering_arc` | Sundering Arc | Warrior | `aoe_burst`, cone | Physical | manual (R-5.15) | 120 | — / 8.0 | `angleDeg` 140, stun 0.50, knockback 6 |
 | `windstep` (passive upgrade) | Windstep | Archer | — | — | — | — | — | `evadeChance` +0.03 per level, 5 levels |
 
-**R-21.12 — Class-gated offers.** An upgrade record may carry `classIds`. An upgrade whose `classIds` is present and does not contain the run's class is ineligible (R-10.6); a record with no `classIds` is offered to every class. Every `NewAbility` record carries `classIds` (R-21.1); attributes, the existing passives and specials carry none, `windstep` carries `["archer"]`.
+**R-21.12 — Class-gated offers.** An upgrade record may carry `classIds`. An upgrade whose `classIds` is present and does not contain the run's class is ineligible (R-10.6); a record with no `classIds` is offered to every class. Every `NewAbility` record carries `classIds` (R-21.1); attributes, passives and specials may carry it too: `windstep` carries `["archer"]`, and `keen_edge` and `up_attr_crit` carry `["archer", "warrior"]`, the classes whose crit ceiling is above 0 (R-20.12); every other attribute, passive and special carries none.
 
 **R-21.13 — Constants of this section.**
 
@@ -1727,7 +1731,7 @@ A stat key not in this table cannot appear on a node or an item.
 
 With no weapon equipped the class's default type applies (`bow`, `staff`, `axe`). The `WeaponType` union and these four rows are declared in `content/classes`, and from branch B2 a run applies its class's default type. Gear and `RunConfig.weaponType` (R-23.15) arrive with branch B4, which lets an equipped weapon replace the default; `content/gear` reads the rows and never redeclares them.
 
-**R-23.4 — Item stats.** An item has one implicit stat fixed by its slot (`20-equipment.md` §3) and `GEAR_AFFIX_COUNT[rarity]` affixes. Its budget is `GEAR_RARITY_BP[rarity] × GEAR_SLOT_MULT[slot] × (1 + GEAR_UPGRADE_BP_PCT × upgradeLevel)` BP (R-22.5). The implicit takes `GEAR_IMPLICIT_SHARE` of it; the affixes split the rest equally, each scaled by its own roll quality `q`. A stat value is `BP share × q × weight` (R-22.5), recomputed whenever the level changes, so an upgrade scales every line.
+**R-23.4 — Item stats.** An item has one implicit stat fixed by its slot, or by its base where `20-equipment.md` §3 lists an override (`20-equipment.md` §3) and `GEAR_AFFIX_COUNT[rarity]` affixes. Its budget is `GEAR_RARITY_BP[rarity] × GEAR_SLOT_MULT[slot] × (1 + GEAR_UPGRADE_BP_PCT × upgradeLevel)` BP (R-22.5). The implicit takes `GEAR_IMPLICIT_SHARE` of it; the affixes split the rest equally, each scaled by its own roll quality `q`. A stat value is `BP share × q × weight` (R-22.5), recomputed whenever the level changes, so an upgrade scales every line.
 
 **R-23.5 — Affix roll.** At drop, affixes are drawn without replacement from the slot's affix list (`20-equipment.md` §4), excluding the implicit's stat, by uniform draws from `STREAM_GEAR` over the list in ascending affix id. Each affix then draws `q = GEAR_AFFIX_ROLL_MIN + (1 − GEAR_AFFIX_ROLL_MIN) × u`. The item stores its affix ids and `q` values; they never change after the drop.
 

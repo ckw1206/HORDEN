@@ -12,6 +12,7 @@ export const archer: ClassDef = {
   roleLineZhHant: "迅捷精準：腳步最快，出手最快。",
   healthMult: 1.0,
   moveSpeedMult: 1.15,
+  critChanceMax: 1.0,
   statModifiers: [
     { stat: "damageReduction", mode: "flat", value: 0.05 },
     { stat: "dashRechargePct", mode: "pct", value: 0.22 },

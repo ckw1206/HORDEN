@@ -311,5 +311,6 @@ nodes and stat labels `21` §3, gear, affixes, rarities and materials `20` §2 a
 | rarity tiers | 普通 / 稀有 / 史詩 / 至臻 | 至臻 so the top tier never reads as 終極技 (§2.5 Q4) |
 | Armory (hub tab) | 軍械庫 | |
 | Skill Tree (hub tab) | 技能樹 | |
+| No effect for the {class} | 對{class}無效果 | a crit line or upgrade a class's crit ceiling voids (`01` R-20.12); 無效果 as in the Settings bloom help |
 
 None of the §3 banned words appears in any P4 name.

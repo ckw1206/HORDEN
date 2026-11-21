@@ -1,6 +1,7 @@
 /**
  * `keen_edge` — the crit passive (`04` §7.6). One of the five MVP passives
- * (`R-10.15`). It adds crit chance and crit multiplier through the R-6.3 path.
+ * (`R-10.15`). It adds crit chance and crit multiplier through the R-6.3 path. It is not
+ * offered to a class whose `critChanceMax` is 0 (`R-20.12`, `R-21.12`).
  */
 
 import type { UpgradeDef } from "./types";
@@ -25,4 +26,5 @@ export const keenEdge: UpgradeDef = {
     { kind: "statModifier", stat: "critMultiplier", mode: "flat", value: 0.1 },
   ],
   fallback: false,
+  classIds: ["archer", "warrior"],
 };

@@ -12,6 +12,7 @@ export const mage: ClassDef = {
   roleLineZhHant: "脆弱、施法緩慢，範圍傷害無人能及。",
   healthMult: 0.8,
   moveSpeedMult: 1.0,
+  critChanceMax: 0,
   statModifiers: [
     { stat: "areaDamagePct", mode: "pct", value: 0.25 },
     { stat: "skillCooldownPct", mode: "pct", value: -0.1 },

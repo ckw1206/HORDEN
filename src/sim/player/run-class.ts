@@ -1,7 +1,7 @@
 /**
- * `sim/player/run-class` — the class block a run carries (`R-20.1`–`R-20.3`): the two base
- * multipliers' results, the basic attack and the dash style, resolved once at run start
- * from the creature record and never written afterwards.
+ * `sim/player/run-class` — the class block a run carries (`R-20.1`–`R-20.3`, `R-20.12`): the two
+ * base multipliers' results, the basic attack, the dash style and the crit ceiling, resolved
+ * once at run start from the creature record and never written afterwards.
  */
 
 import {
@@ -26,6 +26,8 @@ export interface RunClass {
   readonly basicAttackId: string;
   /** `R-21.2` — the dash-style registry key. */
   readonly dashStyle: DashStyleKey;
+  /** `R-20.12` — the class's `CLASS_CRIT_CHANCE_MAX`, the ceiling on the player's crit chance. */
+  readonly critChanceMax: number;
   /** `R-23.3`, `R-23.15` — the weapon type in effect: the equipped weapon's, else the class default. */
   readonly weaponType: WeaponType | undefined;
 }
@@ -56,6 +58,7 @@ export function startRunClass(
     moveSpeedMult: creature.baseMoveSpeedMult,
     basicAttackId: creature.startingAbilityId,
     dashStyle: def.dashStyle,
+    critChanceMax: def.critChanceMax,
     weaponType: weapon,
   };
 }

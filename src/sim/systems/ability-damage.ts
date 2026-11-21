@@ -16,7 +16,7 @@ import type { AbilityDef } from "@/content/abilities";
 import type { Element } from "@/core/content-enums";
 import type { AbilityDefId, EntityHandle } from "@/core/ids";
 import type { Sim } from "../bootstrap";
-import { createDamageInstance } from "../combat";
+import { CRIT_CHANCE_CAP, createDamageInstance } from "../combat";
 import type { DamageInstance } from "../combat";
 import {
   runClassDamagePct,
@@ -84,8 +84,9 @@ function classDamagePct(sim: Sim, abilityId: string | null, areaFlagged: boolean
 
 /**
  * Stamp the player's damage terms onto `instance` (`R-6.1` flat, `R-6.2` pool,
- * `R-6.3` crit). The pipeline clamps the crit chance to its cap. The instance's
- * `abilityId` must already be set: the class keys of `R-20.4` are resolved from it.
+ * `R-6.3` crit). The crit chance is held at or below the class's `critChanceMax` (`R-20.12`);
+ * the pipeline clamps it to its cap. The instance's `abilityId` must already be set: the class
+ * keys of `R-20.4` are resolved from it.
  */
 export function stampPlayerDamage(
   sim: Sim,
@@ -103,7 +104,10 @@ export function stampPlayerDamage(
     element,
     classDamagePct(sim, instance.abilityId, areaFlagged),
   );
-  instance.critChance = runCritChance(run) + critChanceBonus;
+  // R-20.12: the class ceiling lowers the chance only; the pipeline still draws once when eligible.
+  const critMax = sim.world.playerClass?.critChanceMax ?? CRIT_CHANCE_CAP;
+  const critChance = runCritChance(run) + critChanceBonus;
+  instance.critChance = critChance < critMax ? critChance : critMax;
   instance.critMultiplier = critMultOverride === null ? runCritMultiplier(run) : critMultOverride;
 }
 
