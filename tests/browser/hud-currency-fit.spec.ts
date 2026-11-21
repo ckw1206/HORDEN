@@ -1,6 +1,4 @@
 import { test, expect, type Page } from "@playwright/test";
-import type { UiScale } from "@/core/contracts";
-import { appliedUiScale } from "@/ui/settings";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +17,9 @@ import { openCamp, beginRunFromCamp } from "./p2-flow";
  * (and an Enraged tag in its head row) every part of the boss window, its phase pips included,
  * lies inside it (`08` §6.5, §6.6). The boss window meets neither top window nor the dock, and no
  * top window meets the dock. A window too short for the chosen UI scale applies the largest step
- * that fits; each case checks the applied scale and measures at it (`08` §11.1).
+ * that fits; each case checks the applied scale against a literal table and measures at it
+ * (`08` §11.1). With no boss up, at 1280x720 ×1, the top-right window is not capped to a side of
+ * the boss window, so its two seven-digit chips stay on one row (`08` §6.5).
  *
  * Essence reaches seven digits through the dev admin's `giveEssence`; gold has no admin command,
  * so the gold chip's number text is set in the page to the same width just before it is measured.
@@ -39,6 +39,15 @@ const VIEWPORTS = [
 ] as const;
 const LOCALES = ["en-US", "zh-Hant-TW"] as const;
 const SCALES = ["0.8", "1", "1.25", "1.5"] as const;
+/**
+ * The scale each viewport applies for each chosen scale (`08` §11.1): a 470px window caps at ×1,
+ * a 540px window at ×1.25, a 720px window applies every step.
+ */
+const APPLIED: Record<string, Record<(typeof SCALES)[number], string>> = {
+  "1000x470": { "0.8": "0.8", "1": "1", "1.25": "1", "1.5": "1" },
+  "960x540": { "0.8": "0.8", "1": "1", "1.25": "1.25", "1.5": "1.25" },
+  "1280x720": { "0.8": "0.8", "1": "1", "1.25": "1.25", "1.5": "1.5" },
+};
 const BIG = 9_999_999;
 const BIG_TEXT = String(BIG);
 const BOSS = "finalboss_rootheart";
@@ -375,10 +384,10 @@ for (const locale of LOCALES) {
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
         );
         // A window too short for the chosen scale applies the largest step that fits (`08` §11.1).
-        const applied = appliedUiScale(Number(scale) as UiScale, viewport.height);
+        const applied = APPLIED[`${viewport.width}x${viewport.height}`]![scale];
         await expect(page.getByTestId("run-ui")).toHaveAttribute(
           "style",
-          new RegExp(`--hz-ui-scale:\\s*${String(applied).replace(".", "\\.")}(;|$)`),
+          new RegExp(`--hz-ui-scale:\\s*${applied.replace(".", "\\.")}(;|$)`),
         );
         const fit = await measure(page, BIG_TEXT);
         const where = `${locale} ${viewport.width}x${viewport.height} scale ${scale} (applied ${applied})`;
@@ -408,3 +417,48 @@ for (const locale of LOCALES) {
     assertNoErrors(diagnostics);
   });
 }
+
+test("@HudCurrencyFit with no boss the top-right window keeps both seven-digit chips on one row at 1280x720", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  mkdirSync(OUT, { recursive: true });
+  const diagnostics = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await openCamp(page);
+  await page.getByTestId("hub-locale-button").click();
+  await page.getByTestId("hub-locale-en-US").click();
+  await beginRunFromCamp(page);
+  await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
+  await page.waitForFunction(
+    () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
+  );
+  await page.evaluate((amount) => {
+    const act = (
+      window as unknown as {
+        __hordenAdmin: { actions: Record<string, (...a: unknown[]) => void> };
+      }
+    ).__hordenAdmin.actions;
+    act["setFlag"]!("godMode", true);
+    act["setFlag"]!("freezeEnemies", true);
+    act["giveEssence"]!(amount);
+  }, BIG);
+  await setUiScale(page, "1");
+  await expect
+    .poll(async () => (await page.getByTestId("hud-essence").textContent())?.replace(/\D/g, ""))
+    .toMatch(/^\d{7,}$/);
+  await expect(page.getByTestId("hud-boss")).toHaveCount(0);
+  await expect(page.getByTestId("run-ui")).toHaveAttribute("style", /--hz-ui-scale:\s*1(;|$)/);
+  const fit = await measure(page, BIG_TEXT);
+  expect([...fit.offscreen, ...fit.sideScroll, ...fit.cut]).toEqual([]);
+  // One line box for the chip row: both chips share a top edge.
+  const tops = await page.evaluate(() =>
+    ["hud-essence", "hud-gold"].map((id) =>
+      Math.round(document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top),
+    ),
+  );
+  expect(new Set(tops).size, `chip tops ${tops.join(", ")}`).toBe(1);
+  await page.screenshot({ path: resolve(OUT, "hud-en-US-1280x720-x1-noboss.png") });
+  assertNoErrors(diagnostics);
+});

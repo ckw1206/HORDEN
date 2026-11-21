@@ -15,8 +15,8 @@ import {
   type ResultsPersistence,
   type UpgradeCopyResolver,
 } from "../overlays";
-import { appliedUiScale, useViewportHeight, type SettingsPort } from "../settings";
-import { RunUiProvider, useInput, type RunUiStore } from "../store";
+import { appliedUiScale, type SettingsPort } from "../settings";
+import { RunUiProvider, useInput, useViewportHeight, type RunUiStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
 import { DEFAULT_LOCALE, WINDOW_CSS, type Locale } from "./kit";

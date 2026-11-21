@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent, type ReactElement } f
 import { useStore } from "zustand";
 import type { ResetProgressOutcome, RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
 import { Confirm, formatNumber, LaterShelf, LocaleMenu, Notice } from "../root/kit";
-import { subscribeTabStep } from "../store";
+import { subscribeTabStep, useViewportHeight } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
@@ -26,7 +26,6 @@ import {
   SHAKE_INTENSITY_CHOICES,
   stepChoice,
   UI_SCALE_CHOICES,
-  useViewportHeight,
   PROGRESS_IDLE,
   progressControls,
   type ProgressControls,

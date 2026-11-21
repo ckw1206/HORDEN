@@ -17,7 +17,6 @@ export {
   stepChoice,
   UI_SCALE_CHOICES,
   UI_SCALE_MIN_HEIGHT,
-  useViewportHeight,
 } from "./settings-view";
 export type {
   LaterRow,

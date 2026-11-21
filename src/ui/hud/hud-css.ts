@@ -55,8 +55,11 @@ const NO_MOTION = [
  * has (100% - 44%) / 2 = 28% of W for the safe margin (24px), a gap (`--hz-space-1`, 4px) and a
  * top window. The top-right window is capped at that share, 28% - 24 - 4, and its chips wrap
  * inside it; the top-left window is a fixed 310px, so it fits when 0.28W - 24 - 4 >= 310, that is
- * W >= 1207.2. Below 1208px the boss window takes its own full-width row under the taller of the
- * two top windows, and the cap no longer binds there: each top window gets half the row.
+ * W >= 1207.2. Below `HUD_NARROW_PX` of viewport width the top-left window is 230px, so there the
+ * threshold is conservative. Below 1208px the boss window takes its own row under the taller of the
+ * two top windows, centred and as wide as the dock (56% of W, at least 620px, at most the row), and
+ * the cap no longer binds there: each top window gets half the row. With no boss the top-right
+ * window is not capped beyond half the HUD's width.
  */
 const BOSS_ROW_MIN_PX = 1208;
 
@@ -89,7 +92,7 @@ export const HUD_CSS = `
 .hz-wave-seg[data-state="current"]{background:var(--hz-gold)}
 .hz-wave-elite{position:absolute;top:calc(100% + 2px);right:-2px}
 
-.hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);max-width:calc(28% - var(--hz-safe) - var(--hz-space-1));box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
+.hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);max-width:calc(50% - var(--hz-safe) - var(--hz-space-1));box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
 .hz-timer{display:flex;align-items:center;gap:var(--hz-space-2);font-family:var(--hz-font-label);font-size:var(--hz-fs-32);line-height:1;font-variant-numeric:tabular-nums}
 .hz-timer .hz-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .hz-hud-chips{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--hz-space-1)}
@@ -200,11 +203,14 @@ export const HUD_CSS = `
 .hz-dock-abilities{flex:1 1 100%;justify-content:center;gap:var(--hz-space-2)}
 .hz-dock-slots{flex-wrap:wrap;justify-content:center}
 }
+@container hz-hud (width >= ${BOSS_ROW_MIN_PX}px){
+.hz-hud-top:has(.hz-boss) .hz-hud-top-right{max-width:calc(28% - var(--hz-safe) - var(--hz-space-1))}
+}
 @container hz-hud (width < ${BOSS_ROW_MIN_PX}px){
 .hz-hud-top{position:absolute;top:var(--hz-safe);left:var(--hz-safe);right:var(--hz-safe);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:var(--hz-space-1) calc(2 * var(--hz-space-1))}
 .hz-hud-top-left,.hz-hud-top-right{position:static;max-width:100%}
 .hz-hud-top-right{justify-self:end}
-.hz-hud-top-centre{position:static;transform:none;grid-column:1/-1;width:auto}
+.hz-hud-top-centre{position:static;transform:none;grid-column:1/-1;justify-self:center;width:min(100%,max(620px,calc((100% + 2 * var(--hz-safe)) * .56)))}
 }
 @media (prefers-reduced-motion:reduce){${NO_MOTION.join(",")}{animation:none;transition:none}}
 ${NO_MOTION.map((s) => `.hz-root[data-reduce-motion="true"] ${s}`).join(",")}{animation:none;transition:none}

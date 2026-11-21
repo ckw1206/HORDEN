@@ -16,7 +16,6 @@ import {
   type SettingsModel,
   type UiScale,
 } from "@/core/contracts";
-import { useSyncExternalStore } from "react";
 import type { Locale } from "../root/kit";
 import type { SettingsStore } from "../store/settings-store";
 import type { SettingsStrings } from "./settings-strings";
@@ -53,19 +52,6 @@ export function appliedUiScale(setting: UiScale, viewportHeight: number): UiScal
     if (step <= setting && viewportHeight >= UI_SCALE_MIN_HEIGHT[step]) return step;
   }
   return UI_SCALE_CHOICES[0]!;
-}
-
-const onResize = (notify: () => void): (() => void) => {
-  window.addEventListener("resize", notify);
-  return () => window.removeEventListener("resize", notify);
-};
-const readHeight = (): number => window.innerHeight;
-/** Server rendering has no window, so nothing clamps there. */
-const noHeight = (): number => Number.POSITIVE_INFINITY;
-
-/** The viewport's height in CSS px, re-read on every window resize. */
-export function useViewportHeight(): number {
-  return useSyncExternalStore(onResize, readHeight, noHeight);
 }
 
 /** `R-28.15`, `R-4.14` — the shake and camera-distance choices, in display order. */
