@@ -5,7 +5,9 @@
  * Every dimension is at 1× UI scale; `.hz-hud` is zoomed by `--hz-ui-scale`, which the run UI
  * root sets from the UI-scale setting (`08` §11). The narrow layout (`R-28.13`) reads the
  * viewport's width. The top-right chips wrap rather than leave the window and a number never
- * breaks (`08` §6.5). At a UI scale of 1.3 or more the root marks `data-ui-wrap` on itself so the
+ * breaks (`08` §6.5). A label or tag wraps only between words, never between two CJK characters,
+ * and a numeric readout keeps one line, so a squeezed flex row or a shrink-to-fit tag grows to
+ * its words instead of stacking characters. At a UI scale of 1.3 or more the root marks `data-ui-wrap` on itself so the
  * ability slots wrap onto a second row (UI v2 §8). High-contrast HUD (`08` §11.1) is
  * `data-high-contrast` on the root.
  *
@@ -54,6 +56,8 @@ export const HUD_CSS = `
 .hz-root[data-high-contrast="true"] .hz-hud-window{background:var(--hz-cream);border-width:4px}
 .hz-label{${LABEL};font-size:var(--hz-fs-11);color:var(--hz-ink-soft)}
 .hz-bar-text{display:inline-block;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
+.hz-hud .hz-label,.hz-hud .hz-tag{word-break:keep-all}
+.hz-bar-text,.hz-level,.hz-timer,.hz-wave>.hz-label{white-space:nowrap}
 .hz-bar{position:relative;height:18px;background:var(--hz-sand);border:2px solid var(--hz-ink);box-shadow:var(--hz-well-inset);overflow:hidden}
 .hz-bar-fill,.hz-bar-ghost{position:absolute;left:0;top:0;bottom:0;transition:width .2s steps(4)}
 .hz-bar-ghost{transition-delay:.2s}

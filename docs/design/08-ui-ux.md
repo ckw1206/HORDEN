@@ -517,7 +517,7 @@ The HUD is a fixed screen-space overlay on top of the canvas in the **Dock** lay
 - **Top-centre:** the boss bar (H9/H10), only while `boss` is defined, with the round banner (§6.8) beneath it.
 - **Above the dock:** the portal prompt (H12).
 
-The **Screen anchor** column of §6.2 records the earlier corner layout and is superseded by this list. All anchors are CSS regions inside `ui/hud`, using the `--hz-*` tokens of `ui/root/ui-tokens.ts`, scaled by the UI-scale setting (§11); at UI scale ≥ 1.3 the dock wraps the ability slots onto a second row (UI v2 §8). The HUD safe margin is UI v2 §3.3's.
+The **Screen anchor** column of §6.2 records the earlier corner layout and is superseded by this list. All anchors are CSS regions inside `ui/hud`, using the `--hz-*` tokens of `ui/root/ui-tokens.ts`, scaled by the UI-scale setting (§11); at UI scale ≥ 1.3 the dock wraps the ability slots onto a second row (UI v2 §8). The HUD safe margin is UI v2 §3.3's. A HUD label or tag wraps only between words, never between two CJK characters, and a numeric readout (health, level, XP, timer, wave) stays on one line (`DECISIONS.md` D-572).
 
 ### 6.6 Boss health bar — phased presentation
 

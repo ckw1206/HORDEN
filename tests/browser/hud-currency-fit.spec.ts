@@ -10,7 +10,9 @@ import { openCamp, beginRunFromCamp } from "./p2-flow";
  * scale (`08` §6.2, §13; R-28.13's narrow layout): at a short window, at the `08` §13 floor and at
  * 1280×720, in English and in zh-Hant, with both counters at seven digits, each chip lies inside
  * the viewport, no top-right box scrolls sideways, each number sits on one line, whole, and no
- * icon tile or the dock draws over a chip's text.
+ * icon tile or the dock draws over a chip's text. The rest of the HUD's text holds too: no label
+ * of two or more CJK characters stacks one character per line, and the health, level, XP, timer
+ * and wave readouts each sit on one line.
  *
  * Essence reaches seven digits through the dev admin's `giveEssence`; gold has no admin command,
  * so the gold chip's number text is set in the page to the same width just before it is measured.
@@ -122,6 +124,71 @@ function measure(page: Page, big: string): Promise<Fit> {
   }, big);
 }
 
+/**
+ * The HUD's own text: a label of two or more CJK characters is at least 1.8 of its characters
+ * wide (so never one character per line), and each numeric readout lies on one line box.
+ */
+function measureText(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const hud = document.querySelector('[data-testid="hud"]');
+    if (hud === null) return ["hud: missing"];
+    // Visible text only: a visually hidden label is a 1px box, 1.5px at the largest UI scale.
+    const shown = (t: Node): boolean => {
+      const r = t.parentElement?.getBoundingClientRect();
+      return (t.textContent ?? "").trim() !== "" && r !== undefined && r.width > 4 && r.height > 4;
+    };
+    const textNodes = (el: Element): Node[] => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const nodes: Node[] = [];
+      for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+        if (shown(n)) nodes.push(n);
+      }
+      return nodes;
+    };
+    const cjk = /[㐀-鿿豈-﫿]/g;
+    for (const n of textNodes(hud)) {
+      const raw = n.textContent ?? "";
+      if ((raw.match(cjk) ?? []).length < 2) continue;
+      const first = raw.search(cjk);
+      const one = document.createRange();
+      one.setStart(n, first);
+      one.setEnd(n, first + 1);
+      const em = one.getBoundingClientRect().width;
+      const all = document.createRange();
+      all.selectNodeContents(n);
+      const w = all.getBoundingClientRect().width;
+      if (w < 1.8 * em) {
+        out.push(`"${raw.trim()}" is ${w.toFixed(1)}px wide at ${em.toFixed(1)}px a character`);
+      }
+    }
+    const readouts: [string, string][] = [
+      ["health", '[data-testid="hud-hp-text"]'],
+      ["level", '[data-testid="hud-level"]'],
+      ["xp", '[data-testid="hud-xp-text"]'],
+      ["timer", '[data-testid="hud-timer"]'],
+      ["wave", ".hz-wave > .hz-label"],
+    ];
+    for (const [name, sel] of readouts) {
+      const el = hud.querySelector(sel);
+      if (el === null) {
+        out.push(`${name}: missing`);
+        continue;
+      }
+      const tops = new Set<number>();
+      for (const n of textNodes(el)) {
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const q of range.getClientRects()) if (q.width > 0) tops.add(Math.round(q.top));
+      }
+      if (tops.size !== 1) {
+        out.push(`${name} "${(el.textContent ?? "").trim()}" on ${tops.size} lines`);
+      }
+    }
+    return out;
+  });
+}
+
 async function setHidden(page: Page, hidden: boolean): Promise<void> {
   await page.evaluate((value) => {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
@@ -199,7 +266,8 @@ for (const locale of LOCALES) {
         );
         const fit = await measure(page, BIG_TEXT);
         const where = `${locale} ${viewport.width}x${viewport.height} scale ${scale}`;
-        for (const line of [...fit.offscreen, ...fit.sideScroll, ...fit.cut]) {
+        const text = await measureText(page);
+        for (const line of [...fit.offscreen, ...fit.sideScroll, ...fit.cut, ...text]) {
           failures.push(`${where}: ${line}`);
         }
         await page.screenshot({
@@ -207,7 +275,7 @@ for (const locale of LOCALES) {
         });
       }
     }
-    expect(failures, "every chip is whole and on screen").toEqual([]);
+    expect(failures, "every chip and HUD readout is whole and on screen").toEqual([]);
     assertNoErrors(diagnostics);
   });
 }
