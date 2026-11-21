@@ -1,8 +1,8 @@
 /**
  * `ui/hub/armory/armory-model` — the Armory's cost and refund figures, derived from the
- * read model with the `content/gear` formulas (`R-23.6`, `R-23.7`, `R-23.20`). The profile
- * stores only an item's level and reroll count, so what an item has spent is the sum of its
- * past steps; each step's gold is rounded up to a whole gold, the way the save charges it
+ * read model with the `content/gear` formulas (`R-23.6`, `R-23.7`, `R-23.20`). What an item has
+ * spent is the read model's `spent`, since a failed attempt (`R-23.24`) costs as much as a
+ * success; each price's gold is rounded up to a whole gold, the way the save charges it
  * (`R-23.17`: the balance is a whole number).
  */
 
@@ -52,18 +52,7 @@ export function rerollCostOf(item: GearItemView): Amounts {
 
 /** What the item has spent on its upgrades and rerolls (`R-23.7`'s `x` and `g`). */
 export function spentOf(item: GearItemView): Amounts {
-  let shards = 0;
-  let cores = 0;
-  let gold = 0;
-  for (let level = 0; level < item.upgradeLevel; level += 1) {
-    const step = upgradeCost(item.rarity, level);
-    if (step === null) break;
-    shards += step.ember_shard;
-    cores += step.aether_core;
-    gold += Math.ceil(step.gold);
-  }
-  for (let n = 0; n < item.rerolls; n += 1) gold += Math.ceil(rerollGold(item.rarity, n));
-  return { ember_shard: shards, aether_core: cores, gold };
+  return { ...item.spent };
 }
 
 /** `R-23.7` — what salvaging the item returns. */

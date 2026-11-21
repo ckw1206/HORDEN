@@ -58,7 +58,7 @@ export const GEAR_IMPLICIT_SHARE = 0.4;
 /** `R-23.5` — the lowest affix roll quality. */
 export const GEAR_AFFIX_ROLL_MIN = 0.8;
 /** `R-23.6` — the highest upgrade level per rarity. */
-export const GEAR_UPGRADE_MAX: ByRarity = { common: 4, rare: 6, epic: 8, ultimate: 10 };
+export const GEAR_UPGRADE_MAX: ByRarity = { common: 10, rare: 10, epic: 10, ultimate: 10 };
 /** `R-23.6` — Ember Shards: base. */
 export const UPGRADE_SHARD_BASE = 3;
 /** `R-23.6` — Ember Shards: per level. */
@@ -145,9 +145,28 @@ export const GOLD_REROLL_DOUBLINGS_MAX = 4;
 /** `R-23.22` — Ember Shards per reroll. */
 export const REROLL_SHARDS = 5;
 /** `R-23.21` — the runs-to-max target and its band. */
-export const GOLD_RUNS_TO_MAX_TARGET = 10;
-export const GOLD_RUNS_TO_MAX_MIN = 8;
-export const GOLD_RUNS_TO_MAX_MAX = 13;
+export const GOLD_RUNS_TO_MAX_TARGET = 30;
+export const GOLD_RUNS_TO_MAX_MIN = 24;
+export const GOLD_RUNS_TO_MAX_MAX = 39;
 /** `R-23.23` — the modelled kills per run and mean kill amount. */
 export const GOLD_MODEL_KILLS = 1000;
 export const GOLD_MODEL_KILL_AMOUNT_MEAN = 1.3;
+
+/** `R-23.24` — the first level whose attempt can fail; attempts below it always succeed. */
+export const GEAR_UPGRADE_RISK_FROM = 5;
+/**
+ * `R-23.24` — the outcome weights, in percent, of the attempt from level
+ * `GEAR_UPGRADE_RISK_FROM + i`: success, fail with no change, back to +0, break. Each row sums
+ * to 100.
+ */
+export const GEAR_UPGRADE_ODDS: readonly (readonly [number, number, number, number])[] = [
+  [75, 22, 2, 1],
+  [65, 28, 5, 2],
+  [55, 33, 8, 4],
+  [45, 37, 12, 6],
+  [35, 40, 16, 9],
+];
+/** `R-23.24` — the budget multiplier at level `GEAR_UPGRADE_RISK_FROM + 1 + i` (`R-23.4`). */
+export const GEAR_UPGRADE_RISK_MULT: readonly number[] = [1.52, 1.64, 1.76, 1.92, 2.1];
+/** `R-23.27` — the Mending Sigils one repair consumes. */
+export const REPAIR_SIGILS = 1;

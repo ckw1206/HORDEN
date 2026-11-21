@@ -26,12 +26,14 @@ import {
   implicitKey,
   INVENTORY_CAPACITY,
   MATERIAL_STACK_MAX,
+  REPAIR_SIGILS,
   REROLL_SHARDS,
   rerollGold,
   rollableAffixes,
   SALVAGE_GOLD_REFUND_PCT,
   SALVAGE_UPGRADE_REFUND_PCT,
   upgradeCost,
+  upgradeOdds,
   type GearStatKey,
   type MaterialId,
 } from "@/content/gear";
@@ -95,6 +97,9 @@ export type CampRefusal =
   | "empty-slot"
   | "inventory-full" // unequipping would exceed R-23.8's capacity
   | "max-level" // R-23.6
+  | "item-broken" // R-23.26: a broken item cannot be upgraded
+  | "not-broken" // R-23.27: only a broken item is repaired
+  | "no-sigil" // R-23.27: a repair needs a Mending Sigil
   | "insufficient" // `shortfall` names what is missing
   | "bad-affix-index"
   | "no-affix-candidate"
@@ -236,6 +241,8 @@ export function creditLoot(profile: ProfileDoc, ledger: RunLootLedger): LootCred
       affixes: drop.affixes.map((affix) => ({ affixId: affix.affixId, q: affix.q })),
       spent: { ember_shard: 0, aether_core: 0, gold: 0 },
       rerolls: 0,
+      attempts: 0,
+      broken: false,
     };
     inv.nextItemUid += 1;
     inv.items.push(item);
@@ -351,17 +358,51 @@ function shortfallOf(profile: ProfileDoc, cost: GearAmounts): GearAmounts | null
   return need.ember_shard > 0 || need.aether_core > 0 || need.gold > 0 ? need : null;
 }
 
+/** R-23.24 — what one upgrade attempt did. */
+export type UpgradeOutcome = "success" | "fail" | "reset" | "break";
+
+/** R-23.25 — the XOR that keeps the upgrade seed apart from R-23.20's reroll seed. */
+const UPGRADE_SEED_XOR = 1n << 63n;
+/** R-23.24 — the outcome weights are percentages. */
+const PERCENT = 100n;
+
 /**
- * R-23.6 — raise item `uid` one level, spending the step's materials and gold and recording
- * them in `spent` for R-23.7's refund. Refused with no change at the rarity's maximum or when
- * any balance is short.
+ * R-23.25 — the roll of attempt number `attempts` of item `uid`, an integer in `[0, 100)`: one
+ * SplitMix64 step from `(uid × 2^20 + attempts) XOR 2^63`, its high 32 bits scaled by integer
+ * multiply-shift. A pure function of the two counts, so a reload or a retry sees the same roll.
+ */
+export function upgradeRoll(uid: number, attempts: number): number {
+  const seed =
+    (((BigInt(uid) << REROLL_SEED_UID_SHIFT) + BigInt(attempts)) & MASK_64) ^ UPGRADE_SEED_XOR;
+  const { value } = splitmix64Next(seed);
+  return Number(((value >> 32n) * PERCENT) >> 32n);
+}
+
+/** R-23.24 — the outcome of `roll` against the attempt from `level`, walking success, fail, reset, break. */
+export function upgradeOutcomeOf(level: number, roll: number): UpgradeOutcome {
+  const odds = upgradeOdds(level);
+  if (odds === null) return "success";
+  const [success, fail, reset] = odds;
+  if (roll < success) return "success";
+  if (roll < success + fail) return "fail";
+  if (roll < success + fail + reset) return "reset";
+  return "break";
+}
+
+/**
+ * R-23.6, R-23.24–R-23.26 — one upgrade attempt on item `uid`. The step's materials and gold are
+ * paid in full whatever the outcome and recorded in `spent` for R-23.7's refund, and the
+ * attempt count rises by one. Success raises the level, a fail changes nothing, a reset sets the
+ * level to 0 and a break marks the item broken at its level. Refused with no change for a broken
+ * item, at the rarity's maximum, or when any balance is short.
  */
 export function upgradeItem(
   profile: ProfileDoc,
   uid: number,
-): CampResult<{ readonly cost: GearAmounts }> {
+): CampResult<{ readonly cost: GearAmounts; readonly outcome: UpgradeOutcome }> {
   const found = profile.inventory.items.find((candidate) => candidate.uid === uid);
   if (found === undefined) return { ok: false, reason: "no-such-item" };
+  if (found.broken) return { ok: false, reason: "item-broken" };
   const step = upgradeCost(found.rarity, found.upgradeLevel);
   if (step === null) return { ok: false, reason: "max-level" };
   const cost: GearAmounts = {
@@ -374,7 +415,11 @@ export function upgradeItem(
 
   const inv = cloneInventory(profile.inventory);
   const item = inv.items.find((candidate) => candidate.uid === uid) as ItemRecord;
-  item.upgradeLevel += 1;
+  const outcome = upgradeOutcomeOf(item.upgradeLevel, upgradeRoll(item.uid, item.attempts));
+  if (outcome === "success") item.upgradeLevel += 1;
+  else if (outcome === "reset") item.upgradeLevel = 0;
+  else if (outcome === "break") item.broken = true;
+  item.attempts += 1;
   item.spent.ember_shard += cost.ember_shard;
   item.spent.aether_core += cost.aether_core;
   item.spent.gold += cost.gold;
@@ -384,7 +429,20 @@ export function upgradeItem(
     ok: true,
     doc: withInventory(profile, inv, profile.currency.goldBalance - cost.gold),
     cost,
+    outcome,
   };
+}
+
+/** R-23.27 — repair broken item `uid`, consuming `REPAIR_SIGILS` Mending Sigils. Refused with no change for an item that is not broken or with too few sigils. */
+export function repairItem(profile: ProfileDoc, uid: number): CampResult {
+  const found = profile.inventory.items.find((candidate) => candidate.uid === uid);
+  if (found === undefined) return { ok: false, reason: "no-such-item" };
+  if (!found.broken) return { ok: false, reason: "not-broken" };
+  if (profile.inventory.mendingSigils < REPAIR_SIGILS) return { ok: false, reason: "no-sigil" };
+  const inv = cloneInventory(profile.inventory);
+  (inv.items.find((candidate) => candidate.uid === uid) as ItemRecord).broken = false;
+  inv.mendingSigils -= REPAIR_SIGILS;
+  return { ok: true, doc: withInventory(profile, inv) };
 }
 
 /* ------------------------------------------------------------------ *

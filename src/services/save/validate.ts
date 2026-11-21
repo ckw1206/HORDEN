@@ -437,6 +437,7 @@ const INVENTORY_DECLARED = [
   "items",
   "equipped",
   "materials",
+  "mendingSigils",
   "quarantined",
 ] as const;
 const ITEM_DECLARED = [
@@ -447,6 +448,8 @@ const ITEM_DECLARED = [
   "affixes",
   "spent",
   "rerolls",
+  "attempts",
+  "broken",
 ] as const;
 const AFFIX_DECLARED = ["affixId", "q"] as const;
 const SPENT_DECLARED = ["ember_shard", "aether_core", "gold"] as const;
@@ -524,6 +527,19 @@ function buildItemRecord(raw: unknown, path: string, repairs: SaveRepair[]): Ite
     repairs,
   );
   const rerolls = repairNumericField(`${path}`, raw, "rerolls", openCount("R-23.20"), repairs);
+  const attempts = repairNumericField(`${path}`, raw, "attempts", openCount("R-23.25"), repairs);
+  let broken = false;
+  if (typeof raw["broken"] === "boolean") {
+    broken = raw["broken"];
+  } else {
+    repairs.push({
+      path: `${path}.broken`,
+      action: hasOwn(raw, "broken") ? "out-of-grammar-defaulted" : "missing-field-default",
+      rule: "12-save.md §7.4; R-23.26",
+      from: raw["broken"],
+      to: false,
+    });
+  }
 
   let spent: Record<string, unknown>;
   const spentRaw = raw["spent"];
@@ -553,6 +569,8 @@ function buildItemRecord(raw: unknown, path: string, repairs: SaveRepair[]): Ite
     ["affixes", affixes],
     ["spent", spent],
     ["rerolls", rerolls],
+    ["attempts", attempts],
+    ["broken", broken],
   ];
   collectUnknownKeys(raw, ITEM_DECLARED, entries);
   return Object.fromEntries(entries) as unknown as ItemRecord;
@@ -727,11 +745,21 @@ function buildInventoryDoc(raw: Record<string, unknown>, repairs: SaveRepair[]):
     });
   }
 
+  // — mendingSigils: R-23.27 —
+  const mendingSigils = repairNumericField(
+    "inventory",
+    raw,
+    "mendingSigils",
+    { int: true, min: 0, max: MATERIAL_STACK_MAX, default: 0, rule: "R-23.27" },
+    repairs,
+  );
+
   const entries: [string, unknown][] = [
     ["nextItemUid", nextItemUid],
     ["items", items],
     ["equipped", Object.fromEntries(equippedEntries)],
     ["materials", materials],
+    ["mendingSigils", mendingSigils],
     ["quarantined", quarantined],
   ];
   collectUnknownKeys(raw, INVENTORY_DECLARED, entries);

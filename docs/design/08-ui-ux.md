@@ -1319,7 +1319,7 @@ number comes from a rule ID or from the save; this section fixes layout, flow an
 The hub gains two tabs after **Collection**: **Armory** (§16.2) and **Skill Tree** (§16.3), making
 six (Camp, Collection, Armory, Skill Tree, Statistics, Settings; the Laboratory is retired, R-15.15, D-576); `Q`/`E` and the pad bumpers cycle all six (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
 state through `services/save`, and never touch a sim. Each is added in the branch that builds its
-data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGENTS.md` §5). The Armory is built (`ui/hub/armory`, branch B4): the class switcher opens on the highlighted creature's class, the slot grid is the class's slots, and every control of §16.2 works: Equip, Unequip, Upgrade, Reroll on a selected affix, Salvage (Epic and Ultimate behind the confirm dialog) and the slot and rarity filters. A control the profile cannot afford is a native disabled button with its reason beside it ("Need 4 more Ember Shards", "Max level", "Select an affix to reroll", "Warrior only", "Inventory full", "Unequip to salvage"). Every action is one profile write through `HubPort` and is refused while a run is live (`R-18.15`). Stat values are `itemStatEntries` formatted as a percentage, except Max HP (points) and HP Regen (per second); the card's refund and cost lines are derived from the item's level and reroll count with the `content/gear` formulas.
+data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGENTS.md` §5). The Armory is built (`ui/hub/armory`, branch B4): the class switcher opens on the highlighted creature's class, the slot grid is the class's slots, and every control of §16.2 works: Equip, Unequip, Upgrade, Reroll on a selected affix, Salvage (Epic and Ultimate behind the confirm dialog) and the slot and rarity filters. A control the profile cannot afford is a native disabled button with its reason beside it ("Need 4 more Ember Shards", "Max level", "Select an affix to reroll", "Warrior only", "Inventory full", "Unequip to salvage"). Every action is one profile write through `HubPort` and is refused while a run is live (`R-18.15`). Stat values are `itemStatEntries` formatted as a percentage, except Max HP (points) and HP Regen (per second); the card's cost lines are derived from the item's level and reroll count with the `content/gear` formulas, and its refund from the item's saved `spent` (a failed attempt costs as much as a success, R-23.24).
 
 ### 16.2 Armory
 
@@ -1328,12 +1328,15 @@ data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGEN
 | Class switcher | the three classes, the highlighted creature's class selected | `←`/`→` | `08` §5 creature highlight |
 | Paper doll | the class's slots (R-23.1): seven, or six for the Mage | select a slot | inventory domain |
 | Inventory grid | unequipped items, filterable by slot and rarity, sorted by rarity then drop order; count `n / INVENTORY_CAPACITY` | select an item | inventory domain |
-| Item card | name in rarity colour (R-24.7), slot, class, weapon type, `+level`, the implicit and each affix with its current value, and the next level's values greyed | — | R-23.4 |
-| Actions | **Equip** / **Unequip**; **Upgrade** with its full cost in gold and materials (R-23.6); **Reroll** on a selected affix with its cost (R-23.20); **Salvage** with its yield (R-23.7) | each one profile write | `12` §16 |
-| Materials bar | Gold, Ember Shards, Aether Cores | read-only | D1 `goldBalance`, inventory domain |
+| Item card | name in rarity colour (R-24.7), slot, class, weapon type, `+level`, the implicit and each affix with its current value, and the next level's values greyed; the next attempt's odds ("Always succeeds" below R-23.24's risk level, else success / no change / back to +0 / break); a broken item carries a "Broken" tag and the line "Broken: gives no stats until repaired" (R-23.26) | — | R-23.4, R-23.24, R-23.26 |
+| Actions | **Equip** / **Unequip**; **Upgrade** with its full cost in gold and materials (R-23.6); **Repair** with its Mending Sigil cost and the count held, shown only for a broken item (R-23.27); **Reroll** on a selected affix with its cost (R-23.20); **Salvage** with its yield (R-23.7) | each one profile write | `12` §16 |
+| Materials bar | Gold, Ember Shards, Aether Cores, Mending Sigils | read-only | D1 `goldBalance`, inventory domain |
 
 States: **Upgrade** is disabled with the shortfall named ("Need 4 more Ember Shards") when a cost is
-not met, and reads "Max level" at R-23.6's cap. **Salvage** is disabled for an equipped item and
+not met, reads "Max level" at R-23.6's cap, and is disabled on a broken item ("Repair it before
+upgrading"). **Repair** is disabled with no sigil ("Need a Mending Sigil"). After an attempt the
+toast names its result: the new level, "stays +N", "fell back to +0" or "broke at +N", a result
+that is not a success marked with a cross instead of a tick. **Salvage** is disabled for an equipped item and
 asks for confirmation for Epic and Ultimate items. **Reroll** names the affix it replaces, shows the
 cost of the next reroll on that item, and reveals the result in place; there is no undo. An item of another class can be inspected but
 not equipped ("Warrior only").

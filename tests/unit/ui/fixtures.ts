@@ -14,7 +14,7 @@ import type { UpgradeCopyResolver } from "@/ui/overlays";
 /** The gold and inventory fields of a profile read model with nothing owned (`R-23.1`, `R-23.17`). */
 export const GEAR_PROFILE_FIELDS = {
   goldBalance: 0,
-  inventory: { items: [], equipped: {}, emberShards: 0, aetherCores: 0 },
+  inventory: { items: [], equipped: {}, emberShards: 0, aetherCores: 0, mendingSigils: 0 },
   skillTrees: {},
 } as const satisfies Pick<ProfileReadModel, "goldBalance" | "inventory" | "skillTrees">;
 

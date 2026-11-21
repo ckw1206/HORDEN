@@ -1324,7 +1324,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545), the `1.4 → 1.5` keystone id step (D-549) and the `1.5 → 1.6` step that drops the retired D2 (D-576), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545), the `1.4 → 1.5` keystone id step (D-549), the `1.5 → 1.6` step that drops the retired D2 (D-576) and the `1.6 → 1.7` upgrade-risk step (D-577), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 
@@ -1349,6 +1349,7 @@ interface InventoryDoc {
   items: ItemRecord[];                                  // sorted by uid; unequipped ≤ INVENTORY_CAPACITY (R-23.8)
   equipped: Record<ClassId, Partial<Record<GearSlot, number>>>;   // slot → item uid; R-23.1
   materials: { ember_shard: number; aether_core: number };        // int 0..MATERIAL_STACK_MAX
+  mendingSigils: number;                                // int 0..MATERIAL_STACK_MAX; R-23.27 (since 1.7)
   quarantined: ItemRecord[];                            // §16.3; not shown, not counted, never written over
 }
 interface ItemRecord {
@@ -1357,6 +1358,8 @@ interface ItemRecord {
   affixes: { affixId: string; q: number }[];            // q in [GEAR_AFFIX_ROLL_MIN, 1] (R-23.5)
   spent: { ember_shard: number; aether_core: number; gold: number };  // for R-23.7's refund; gold includes rerolls
   rerolls: number;                                      // int ≥ 0; R-23.20's n
+  attempts: number;                                     // int ≥ 0; R-23.25's attempt count (since 1.7)
+  broken: boolean;                                      // R-23.26 (since 1.7)
 }
 
 /** D10 */
@@ -1383,6 +1386,7 @@ ships one step per kind:
 | `1.3 → 1.4` (built) | D-545 | resets every class tree as R-22.4 resets it: adds each class's `essenceSpent` to `currency.essenceBalance` in full, writes `allocated: {}` (node id to rank) and `essenceSpent: 0`; carries a `byClass` entry for a class that had no tree when `1.4` shipped over unchanged and refunds nothing for it, as §16.3 keeps an unknown class (the step holds that class list frozen and never reads the content registry, so a class given a tree later does not change how a `1.3` save migrates); sets `domainSchemas.skillTrees = "1.1"`; rejects a `skillTrees` or `currency` it cannot read, an `allocated` that is not a list, or an `essenceSpent` that is not a count | identity | identity |
 | `1.4 → 1.5` (built) | D-549 | renames the archer keystone's node id `windwalker` to `thistledrift` in `skillTrees.byClass.archer.allocated`, keeping its rank, with the keys sorted as §16.1 keeps them; the step holds both ids frozen and never reads the content registry; a record without the old id moves `saveVersion` only; a class holding both ids is left as stored, so §16.3's repair resets that one tree (R-22.4, refunding its `essenceSpent`) and the rest of the profile loads; `domainSchemas` unchanged | identity | identity |
 | `1.5 → 1.6` (built) | D-576 | deletes the retired D2: removes `payload.metaUpgrades` and the `domainSchemas.metaUpgrades` entry; `currency.essenceBalance` is left unchanged (no refund, R-15.15); a record without D2 moves `saveVersion` only; every other key survives verbatim | identity | identity |
+| `1.6 → 1.7` (built) | D-577 | adds upgrade risk to D9: every item in `items` and `quarantined` gains `attempts`, set to its `upgradeLevel` (every attempt before `1.7` succeeded; 0 when the level is not a count), and `broken: false`; the inventory gains `mendingSigils: 0`; `domainSchemas.inventory` becomes `"1.1"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
 
 - **Per-kind chains (built).** `services/save/migrations` holds three ordered chains,
   `PROFILE_CHAIN`, `SETTINGS_CHAIN` and `CHARACTER_CHAIN`, each built by §6.3's rules.
@@ -1393,7 +1397,7 @@ ships one step per kind:
 - **Identity steps.** A settings or character step returns the payload unchanged and moves only
   `saveVersion`; `domainSchemas` is unchanged. A shape change to settings or a character record
   that needs more than a default gets a real step in its own chain, by the same rule.
-- **The profile step.** `migrate_1_1_to_1_2` adds `currency.goldBalance = 0` only when `currency` is an object and carries no `goldBalance` already, and never overwrites one. It adds `inventory` with its default and sets `domainSchemas.currency = "1.1"` and `domainSchemas.inventory = "1.0"`. Every envelope key, payload key, `currency` key and `domainSchemas` entry survives verbatim. It throws (F5, §6.4) where no honest result exists: an `inventory` already present on a `1.1` record, or a `domainSchemas` that is not an object. A missing or non-object `currency` is left for §7.4's repair to fill with the default.
+- **The profile step.** `migrate_1_1_to_1_2` adds `currency.goldBalance = 0` only when `currency` is an object and carries no `goldBalance` already, and never overwrites one. It adds `inventory` with its `1.2` default (an empty inventory, frozen in the step rather than read from the live default) and sets `domainSchemas.currency = "1.1"` and `domainSchemas.inventory = "1.0"`. Every envelope key, payload key, `currency` key and `domainSchemas` entry survives verbatim. It throws (F5, §6.4) where no honest result exists: an `inventory` already present on a `1.1` record, or a `domainSchemas` that is not an object. A missing or non-object `currency` is left for §7.4's repair to fill with the default.
 - **A migrated character record is written back** like a migrated profile or settings record: `getCharacter` writes the migrated record when a step ran, not only when repair changed it.
 - **No data loss.** A `1.1` settings record and a `1.1` character record load under a `1.3` build
   with every field equal to the input; the profile keeps every `1.1` field and gains the new
@@ -1445,13 +1449,14 @@ Per §7.4, plus these domain rules (logged and repaired, never thrown; built in 
 - **One item, one equipped set.** An item may sit in at most one class's equipped set: equipping a universal item that another class holds is refused (`equipped-elsewhere`) rather than moved. R-23.1 does not say; the validator unequips a duplicate the same way.
 - **Unequip at capacity.** Unequipping into an inventory already at `INVENTORY_CAPACITY` is refused (`inventory-full`), since R-23.8 allows at most that many unequipped items.
 - **Reroll.** R-23.20's generator is R-16.1's SplitMix64 stream with initial state `uid × 2^20 + n`; each draw is the stream's 53-bit float. The first draw picks the affix by `floor(u × candidates)` over `rollableAffixes` in ascending id, the second gives `q`. The replaced affix's own stat is a candidate; the implicit and the other affixes' stats (element-aware) are not. Cost: `rerollGold` and `REROLL_SHARDS`; only the gold joins `spent.gold` (R-23.7 refunds upgrade materials, not reroll shards).
+- **Upgrade attempt and repair (D-577).** `upgradeItem` draws R-23.25's roll from the item's `uid` and `attempts` before raising `attempts`, applies R-23.24's outcome and returns it as `outcome` (`success`, `fail`, `reset` or `break`); every outcome charges and records the full price. It refuses `item-broken` for a broken item. `repairItem(doc, uid)` consumes `REPAIR_SIGILS` from `mendingSigils` and clears `broken`; it refuses `not-broken` and `no-sigil`. The hub port carries the outcome as `CampOutcome.upgrade` and words the refusals `ITEM_BROKEN` and `NO_SIGIL`.
 - **The credit report.** `creditLoot` returns the new document and a report `{ added, salvaged, goldDiscarded, materialsDiscarded }` for the results screen; `settleRun`'s result carries it as `loot` when it has anything to list.
 
 - **Tree operations.** `allocateTreeNode(doc, classId, nodeId)` buys one more point (R-22.13, R-22.14, R-22.21) and returns `{ ok: true, doc }` or `{ ok: false, reason }`, where `reason` is one of `checkAllocate`'s refusals (`UNKNOWN_NODE`, `MAX_RANK`, `NOT_LINKED`, `KEYSTONE_GATE`, `RANK_GATE`, `POINTS_MAX`, `INSUFFICIENT_ESSENCE`) or `unknown-class`; on success it raises the node's rank by one with the keys kept sorted, adds the price to `essenceSpent` and deducts it from Essence in the same document. `resetSkillTree` clears the class (`allocated: {}`, `essenceSpent: 0`) and refunds R-22.4's share; it refuses `nothing-to-reset` on an empty tree. Neither throws or mutates its input.
 - **domainSchemas on a migrated write.** `composeWriteText` carries the prior record's `domainSchemas`, so the first write after a migration keeps the old record's map and not the step's; the entry appears once a record is written from a map that has it. This is the existing behaviour for the `1.1 → 1.2` entries too.
 
 New trigger points for §8.1, each one atomic transaction over the profile record: equip or unequip;
-upgrade (item level, materials, `spent`, D1 gold together); reroll (the affix, `rerolls`, `spent`,
+upgrade attempt (item level, `attempts`, `broken`, materials, `spent`, D1 gold together); repair (`broken`, `mendingSigils` together); reroll (the affix, `rerolls`, `spent`,
 materials, D1 gold together); salvage (removes the item, adds materials and refunded gold); tree allocate (D10 and D1
 together); tree reset. The settle (T1, T6) gains R-23.14's credit and R-23.8's overflow in its
 existing single transaction (`05` §20.3), with the run's gold added to `goldBalance` and clamped

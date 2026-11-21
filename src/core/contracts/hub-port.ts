@@ -76,6 +76,14 @@ export interface GearItemView {
   readonly affixes: readonly { readonly affixId: string; readonly q: number }[];
   /** `R-23.20` — rerolls already made on this item. */
   readonly rerolls: number;
+  /** `R-23.26` — broken: no stats and no upgrade until repaired (`R-23.27`). */
+  readonly broken: boolean;
+  /** `R-23.7` — what the item's upgrade attempts and rerolls have cost, for the salvage refund. */
+  readonly spent: {
+    readonly ember_shard: number;
+    readonly aether_core: number;
+    readonly gold: number;
+  };
 }
 
 /** The inventory figures the Armory shows (`R-23.8`, `12` §16.1); a read-only view. */
@@ -86,11 +94,20 @@ export interface InventoryReadModel {
   readonly equipped: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly emberShards: number;
   readonly aetherCores: number;
+  /** `R-23.27` — Mending Sigils held. */
+  readonly mendingSigils: number;
 }
+
+/** `R-23.24` — what one upgrade attempt did. */
+export type UpgradeAttemptOutcome = "success" | "fail" | "reset" | "break";
 
 /** `12` §16.4 — the result of a camp inventory action. A refusal changes nothing. */
 export type CampOutcome =
-  | { readonly ok: true }
+  | {
+      readonly ok: true;
+      /** Set by an upgrade attempt (`R-23.24`). */
+      readonly upgrade?: UpgradeAttemptOutcome;
+    }
   | {
       readonly ok: false;
       readonly reason:
@@ -99,6 +116,8 @@ export type CampOutcome =
         | "NOT_FOUND"
         | "NOT_ALLOWED"
         | "MAX_LEVEL"
+        | "ITEM_BROKEN"
+        | "NO_SIGIL"
         | "INSUFFICIENT_MATERIALS"
         | "INSUFFICIENT_GOLD";
     };
@@ -206,8 +225,10 @@ export interface HubPort {
   writeSettings(patch: Partial<SettingsModel>): void;
   /** Equip item `uid` in its slot for `classId`, or unequip the slot when `uid` is `null` (`R-23.1`). */
   equipItem(classId: string, slot: string, uid: number | null): Promise<CampOutcome>;
-  /** Raise item `uid` one level (`R-23.6`). */
+  /** One upgrade attempt on item `uid` (`R-23.6`, `R-23.24`); a commit carries its outcome. */
   upgradeItem(uid: number): Promise<CampOutcome>;
+  /** Repair broken item `uid` with a Mending Sigil (`R-23.27`). */
+  repairItem(uid: number): Promise<CampOutcome>;
   /** Reroll the affix at `affixIndex` of item `uid` (`R-23.20`). */
   rerollAffix(uid: number, affixIndex: number): Promise<CampOutcome>;
   /** Salvage the unequipped item `uid` (`R-23.7`). */

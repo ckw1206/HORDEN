@@ -10,7 +10,13 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { classById } from "@/content/classes";
 import { baseItemById } from "@/content/gear";
 import type { GearRarity, GearSlot } from "@/content/keys";
-import type { CampOutcome, GearItemView, HubPort, ProfileReadModel } from "@/core/contracts";
+import type {
+  CampOutcome,
+  GearItemView,
+  HubPort,
+  ProfileReadModel,
+  UpgradeAttemptOutcome,
+} from "@/core/contracts";
 import { refundOf, type Amounts } from "./armory-model";
 
 export type ArmoryRefusal = Extract<CampOutcome, { ok: false }>["reason"];
@@ -19,7 +25,14 @@ export type ArmoryRefusal = Extract<CampOutcome, { ok: false }>["reason"];
 export type ArmoryDone =
   | { readonly kind: "equipped"; readonly baseId: string }
   | { readonly kind: "unequipped"; readonly baseId: string }
-  | { readonly kind: "upgraded"; readonly baseId: string; readonly level: number }
+  | {
+      readonly kind: "upgraded";
+      readonly baseId: string;
+      readonly level: number;
+      /** `R-23.24` — what the attempt did. */
+      readonly outcome: UpgradeAttemptOutcome;
+    }
+  | { readonly kind: "repaired"; readonly baseId: string }
   | {
       readonly kind: "rerolled";
       readonly baseId: string;
@@ -53,6 +66,7 @@ export interface ArmoryState {
   equip(uid: number): Promise<void>;
   unequip(slot: GearSlot): Promise<void>;
   upgrade(uid: number): Promise<void>;
+  repair(uid: number): Promise<void>;
   reroll(uid: number): Promise<void>;
   salvage(uid: number): Promise<void>;
   dismiss(): void;
@@ -62,7 +76,7 @@ export type ArmoryStore = StoreApi<ArmoryState>;
 
 type ArmoryPort = Pick<
   HubPort,
-  "equipItem" | "upgradeItem" | "rerollAffix" | "salvageItem" | "readProfile"
+  "equipItem" | "upgradeItem" | "repairItem" | "rerollAffix" | "salvageItem" | "readProfile"
 >;
 
 function itemOf(profile: ProfileReadModel, uid: number): GearItemView | undefined {
@@ -82,7 +96,11 @@ export function createArmoryStore(
     /** Run one port call; on a commit re-read the profile and set the outcome `done` returns. */
     async function act(
       call: () => Promise<CampOutcome>,
-      done: (before: ProfileReadModel, after: ProfileReadModel) => Partial<ArmoryState>,
+      done: (
+        before: ProfileReadModel,
+        after: ProfileReadModel,
+        upgrade: UpgradeAttemptOutcome | undefined,
+      ) => Partial<ArmoryState>,
     ): Promise<void> {
       if (get().pending) return;
       set({ pending: true });
@@ -99,7 +117,12 @@ export function createArmoryStore(
       }
       try {
         const after = await port.readProfile();
-        set({ profile: after, pending: false, refusal: null, ...done(before, after) });
+        set({
+          profile: after,
+          pending: false,
+          refusal: null,
+          ...done(before, after, outcome.upgrade),
+        });
       } catch {
         set({ pending: false, done: null, refusal: "WRITE_FAILED" });
       }
@@ -152,13 +175,19 @@ export function createArmoryStore(
       upgrade: (uid) =>
         act(
           () => port.upgradeItem(uid),
-          (before, after) => ({
+          (before, after, outcome) => ({
             done: {
               kind: "upgraded",
               baseId: baseIdOf(before, uid),
               level: itemOf(after, uid)?.upgradeLevel ?? 0,
+              outcome: outcome ?? "success",
             },
           }),
+        ),
+      repair: (uid) =>
+        act(
+          () => port.repairItem(uid),
+          (before) => ({ done: { kind: "repaired", baseId: baseIdOf(before, uid) } }),
         ),
       reroll: (uid) => {
         const index = get().rerollIndex;

@@ -84,10 +84,13 @@ function sentinelProfile(): ProfileDoc {
           affixes: [{ affixId: "fierce", q: 0.9 }],
           spent: { ember_shard: 8, aether_core: 0, gold: 45 },
           rerolls: 1,
+          attempts: 0,
+          broken: false,
         },
       ],
       equipped: { archer: { gloves: 5 }, mage: {}, warrior: {} },
       materials: { ember_shard: 41, aether_core: 3 },
+      mendingSigils: 0,
       quarantined: [],
     },
     skillTrees: {

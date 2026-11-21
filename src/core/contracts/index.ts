@@ -269,6 +269,7 @@ export type {
   StatisticsReadModel,
   UiLocale,
   UiScale,
+  UpgradeAttemptOutcome,
 } from "./hub-port";
 export type { UnlockId } from "./unlock";
 export { AUDIO_DEFAULT_MASTER, AUDIO_DEFAULT_MUSIC, AUDIO_DEFAULT_SFX } from "./audio";

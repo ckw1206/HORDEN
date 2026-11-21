@@ -867,7 +867,7 @@ describe("the permanent build reaches the next run (R-22.8, R-18.15)", () => {
     h.save.profile.inventory.items.push(itemRecord(1));
     h.save.profile.inventory.nextItemUid = 2;
     h.save.profile.inventory.materials.ember_shard = 50;
-    expect(await h.controller.port.upgradeItem(1)).toEqual({ ok: true });
+    expect(await h.controller.port.upgradeItem(1)).toEqual({ ok: true, upgrade: "success" });
     expect(hub.getState().goldBalance).toBeLessThan(500);
     expect(hub.getState().profile?.inventory.items[0]?.upgradeLevel).toBe(1);
     beginFromMenu(h);

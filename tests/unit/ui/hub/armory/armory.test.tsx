@@ -70,6 +70,7 @@ const NO_ACTIONS: ArmoryActions = {
   onEquip: () => undefined,
   onUnequip: () => undefined,
   onUpgrade: () => undefined,
+  onRepair: () => undefined,
   onSelectAffix: () => undefined,
   onReroll: () => undefined,
   onSalvage: () => undefined,

@@ -2481,6 +2481,30 @@
 - **Open (owner to confirm):** the P3 gate's unlock clause (thornback after a Classic Easy victory, aquafin after a Guardian kill, through `settleRun` into a fake-indexeddb profile) has no `p3-` headless test yet and stays open (`15` §12 P3 item 2).
 - **Date:** 2026-11-21.
 
+## D-577 — Upgrades to +10 on every rarity, with risk from +5, a broken state and Mending Sigil repair (rules R-23.24, R-23.25, R-23.26, R-23.27, R-23.28; amends R-23.4, R-23.6, R-23.21, R-23.23)
+
+- **Source:** the owner's playtest ruling, accepted as the playtest plan's decisions #2 (a broken state, not destruction), #3 (+10 on every rarity, risk from the attempt from +5, the economy target 10 → 30) and #4 (the fix item, the Mending Sigil), and its G3 block (the outcome table, payment in full, upgrade luck fixed to the item, one save step). **Owner-approved.** Sigil drops are not part of this decision: they are D-578.
+- **Decision (as built):**
+  1. **Cap (R-23.6).** `GEAR_UPGRADE_MAX` is 10 for Common, Rare, Epic and Ultimate. The shard, core and gold formulas are unchanged and simply run to the new levels.
+  2. **Outcomes (R-23.24, R-23.28).** Attempts from +0 to +4 always succeed. From +5 an attempt succeeds, fails with no change, resets to +0 or breaks, with the plan's table as `GEAR_UPGRADE_ODDS` (percent, each row summing to 100), walked in that order on integer thresholds. Every attempt pays the full price and adds it to `spent`, so salvage refunds a share of what failed attempts cost too.
+  3. **Stats (R-23.4).** Up to +5 the multiplier stays `1 + GEAR_UPGRADE_BP_PCT × level`; from +6 it is `GEAR_UPGRADE_RISK_MULT`.
+  4. **Upgrade luck (R-23.25).** The roll is a pure function of the item's `uid` and its attempt count: one step of the project's SplitMix64 (`core/rng`'s `splitmix64Next`, the same mixer R-23.20 uses) from `(uid × 2^20 + attempts) XOR 2^63`, then `(high 32 bits × 100) >> 32`, an integer in `[0, 100)`. No gameplay stream is read.
+  5. **Broken and repair (R-23.26, R-23.27).** A broken item keeps its level and rolls, gives no stat lines (one guard in `itemStatEntries`, which the Armory card and the run-start fold both route through) and refuses upgrades. A repair consumes `REPAIR_SIGILS` Mending Sigils and clears the flag.
+  6. **Save `1.6 → 1.7` (`12` §16.2).** Each item gains `attempts` and `broken`, the inventory gains `mendingSigils`, `domainSchemas.inventory` becomes `"1.1"`; settings and character records take identity steps. The `1.1 → 1.2` step read the live `defaultInventory()`, so adding `mendingSigils` would have changed how an old save migrates; that step now holds its own frozen `1.2` inventory.
+  7. **Economy (R-23.21, R-23.23).** `GOLD_RUNS_TO_MAX_TARGET` 10 → 30. The measure is now the exact expected gold of the attempts (`tests/harness/upgrade-gold.ts`): an Ultimate from +0 to +10 expects 29,714 gold against a 9,900 price path, 29.2 modelled runs. `GOLD_UPGRADE_BASE` is unchanged. The bot economy report (`tests/headless/economy-pacing.test.ts`) reports runs-to-max against the expected gold; it is an observation, not asserted.
+  8. **UI (`08` §16.2).** The card shows the next attempt's odds ("Always succeeds" below +5), a "Broken" tag and line, a Repair control with the sigil cost and the count held (shown only for a broken item), and the materials bar shows the sigils. The upgrade toast names the result, with a cross instead of a tick when it is not a success. The odds, tag and repair state are built in the view-model from the read model; the read model gains `broken`, `spent` and `mendingSigils`. zh-Hant-TW strings are drafts like the rest of the Armory's.
+- **Owner's call to confirm (smallest reversible options, design silent):**
+  1. **+5 is 1.40, not 1.42.** The plan's table reads "1.08 → 1.42" for +0 to +5, while its text and the dispatch say +1..+5 keep today's multipliers; today's +5 is `1 + 0.08 × 5 = 1.40`, which was kept.
+  2. **Existing items above +5 gain stats.** A Rare at +6, an Epic at +7 or +8 and an Ultimate at +6..+10 keep their level and now take the higher `GEAR_UPGRADE_RISK_MULT` (an Ultimate at +10 goes from 1.80 to 2.10).
+  3. **Migrated attempt count = the item's level**, since every attempt before `1.7` succeeded.
+  4. **The sigil count is its own inventory field** (`mendingSigils`), not a third material, so the settle credit, the discard report and the material lists are untouched; D-578 credits it.
+  5. **A broken weapon still sets the weapon type** (R-23.3's modifiers are the type's, not a stat line); a broken item may still be equipped, rerolled and salvaged.
+  6. **The band moved with the target:** `GOLD_RUNS_TO_MAX_MIN` / `_MAX` 8 / 13 → 24 / 39 (the same 0.8 and 1.3 ratios).
+  7. **No admin grant for sigils.** The admin panel's grants are in-run commands that bank into the run ledger, which has no sigil field until D-578; the browser spec seeds sigils through `SaveService` instead.
+- **Determinism:** upgrades are camp-side and read no sim stream; `golden.bin` and `rich.bin` replay unchanged (`pnpm run test:determinism`).
+- **Reversal:** restore `GEAR_UPGRADE_MAX` 4 / 6 / 8 / 10 and the always-succeeds `upgradeItem`; the `1.7` fields can stay in the save (a later step would drop them); R-23.24–R-23.28 get tombstones.
+- **Date:** 2026-11-21.
+
 ## D-579 — Bigger ultimates, area effects drawn at their reach, more ground marks and larger casts and impacts (rule R-25.11, R-25.12, R-25.4, R-32.5)
 
 - **Source:** the owner, after a playtest: the Archer's ultimate animation looks too weak; make it bigger and more powerful, and review the other two characters' ultimates too; and enrich the skill effects. Owner-approved, including the ultimate bounds of 0.5 s cast, 0.6 s impact and 1.4 s linger.

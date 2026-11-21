@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as gear from "@/content/gear";
 import { upgradeCost } from "@/content/gear";
+import { expectedUpgradeGold } from "../../../harness/upgrade-gold";
 
 describe("R-23.16 constants of the gear section", () => {
   it("R-23.16: match the rulebook's table", () => {
@@ -17,7 +18,7 @@ describe("R-23.16 constants of the gear section", () => {
     expect([gear.GEAR_UPGRADE_BP_PCT, gear.GEAR_IMPLICIT_SHARE, gear.GEAR_AFFIX_ROLL_MIN]).toEqual([
       0.08, 0.4, 0.8,
     ]);
-    expect(Object.values(gear.GEAR_UPGRADE_MAX)).toEqual([4, 6, 8, 10]);
+    expect(Object.values(gear.GEAR_UPGRADE_MAX)).toEqual([10, 10, 10, 10]);
     expect([
       gear.UPGRADE_SHARD_BASE,
       gear.UPGRADE_SHARD_STEP,
@@ -87,7 +88,7 @@ describe("R-23.22 constants of the gold rules", () => {
       gear.GOLD_RUNS_TO_MAX_TARGET,
       gear.GOLD_RUNS_TO_MAX_MIN,
       gear.GOLD_RUNS_TO_MAX_MAX,
-    ]).toEqual([10, 8, 13]);
+    ]).toEqual([30, 24, 39]);
   });
 });
 
@@ -108,11 +109,16 @@ describe("R-23.23 economy model and R-23.21 anti-inflation curve", () => {
     expect(gear.GOLD_MODEL_KILL_AMOUNT_MEAN).toBe(1.3);
     expect(Math.floor(model())).toBe(1017);
   });
-  it("maxing one Ultimate from +0 to +10 costs 9,900 gold, inside the runs-to-max band (R-23.21)", () => {
+  it("one Ultimate's price path from +0 to +10 sums to 9,900 gold (R-23.6)", () => {
     let gold = 0;
     for (let l = 0; l < gear.GEAR_UPGRADE_MAX.ultimate; l += 1)
       gold += upgradeCost("ultimate", l)!.gold;
     expect(gold).toBe(9900);
+  });
+  it("maxing one Ultimate under R-23.24's odds costs about 29,714 expected gold, inside the runs-to-max band (R-23.21)", () => {
+    const gold = expectedUpgradeGold("ultimate");
+    // Exact solve: a risk-free path would be 9,900, so this cannot pass with the odds ignored.
+    expect(Math.round(gold)).toBe(29714);
     const runs = gold / model();
     expect(runs).toBeGreaterThanOrEqual(gear.GOLD_RUNS_TO_MAX_MIN);
     expect(runs).toBeLessThanOrEqual(gear.GOLD_RUNS_TO_MAX_MAX);

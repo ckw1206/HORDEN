@@ -89,7 +89,7 @@ describe("camp operations commit and re-publish the profile", () => {
 
   it("R-23.6: upgradeItem spends and publishes the new gold and level", async () => {
     const r = rig(gearDoc(sampleItems(), { gold: 1000, shards: 100 }));
-    expect(await r.port.upgradeItem(3)).toEqual({ ok: true });
+    expect(await r.port.upgradeItem(3)).toEqual({ ok: true, upgrade: "success" });
     const published = r.changed.mock.calls[0]![0];
     expect(published.goldBalance).toBeLessThan(1000);
     expect(published.inventory.items.find((item) => item.uid === 3)?.upgradeLevel).toBe(1);
@@ -143,7 +143,7 @@ describe("refusals change nothing (R-23.1, R-23.6, R-23.7)", () => {
       ok: false,
       reason: "INSUFFICIENT_MATERIALS",
     });
-    const maxed = rig(gearDoc([itemRecord(3, { upgradeLevel: 4 })], { gold: 9999, shards: 999 }));
+    const maxed = rig(gearDoc([itemRecord(3, { upgradeLevel: 10 })], { gold: 9999, shards: 999 }));
     expect(await maxed.port.upgradeItem(3)).toEqual({ ok: false, reason: "MAX_LEVEL" });
     expect(noGold.changed).not.toHaveBeenCalled();
   });

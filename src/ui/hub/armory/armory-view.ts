@@ -13,6 +13,8 @@ import {
   GEAR_UPGRADE_MAX,
   INVENTORY_CAPACITY,
   itemStatEntries,
+  REPAIR_SIGILS,
+  upgradeOdds,
   type BuildEntry,
 } from "@/content/gear";
 import { GEAR_RARITIES, GEAR_SLOTS, type GearRarity, type GearSlot } from "@/content/keys";
@@ -104,6 +106,11 @@ export interface ArmoryCardView {
   readonly equippedHere: boolean;
   readonly lines: readonly ArmoryLineView[];
   readonly rerollsText: string;
+  /** `R-23.26` — the item is broken; `brokenText` says what that means. */
+  readonly broken: boolean;
+  readonly brokenText: string | null;
+  /** `R-23.24` — the next attempt's odds, or `null` at the maximum. */
+  readonly oddsText: string | null;
   /** `Equip` or `Unequip`, whichever applies. */
   readonly equip: ArmoryActionView & {
     readonly mode: "equip" | "unequip";
@@ -111,6 +118,8 @@ export interface ArmoryCardView {
   };
   readonly upgrade: ArmoryActionView;
   readonly reroll: ArmoryActionView;
+  /** `R-23.27` — the repair control, shown only for a broken item. */
+  readonly repair: ArmoryActionView | null;
   readonly salvage: ArmoryActionView & { readonly confirm: boolean };
   /** The salvage confirm dialog's sentence, while it is open. */
   readonly confirmMessage: string | null;
@@ -140,6 +149,8 @@ export interface ArmoryView {
   readonly gold: string;
   readonly shards: string;
   readonly cores: string;
+  /** `R-23.27` — Mending Sigils held. */
+  readonly sigils: string;
   readonly card: ArmoryCardView | null;
 }
 
@@ -248,11 +259,12 @@ function linesOf(
     critStatInert(viewed, entry.stat)
       ? fill(t.noEffectFor, { class: className(classId, locale) })
       : null;
-  const now = itemStatEntries(item);
+  // A broken item's lines are shown as a repair restores them; the card labels it broken (R-23.26).
+  const now = itemStatEntries({ ...item, broken: false });
   const max = GEAR_UPGRADE_MAX[item.rarity];
   const next =
     item.upgradeLevel < max
-      ? itemStatEntries({ ...item, upgradeLevel: item.upgradeLevel + 1 })
+      ? itemStatEntries({ ...item, broken: false, upgradeLevel: item.upgradeLevel + 1 })
       : null;
   const lines: ArmoryLineView[] = [];
   let entryIndex = 0;
@@ -323,6 +335,16 @@ function cardOf(
 
   const upCost = upgradeCostOf(item);
   const upShort = upCost === null ? null : shortfallOf(upCost, held);
+  const upReason =
+    upCost === null
+      ? null
+      : item.broken
+        ? t.upgradeBroken
+        : upShort === null
+          ? null
+          : shortfallText(upShort, t, locale);
+  const odds = upgradeOdds(item.upgradeLevel);
+  const sigilsHeld = profile.inventory.mendingSigils;
   const rrCost = rerollCostOf(item);
   const rrShort = shortfallOf(rrCost, held);
   const rerollReason =
@@ -355,6 +377,16 @@ function cardOf(
     equippedHere,
     lines,
     rerollsText: `${t.rerolls}: ${item.rerolls}`,
+    broken: item.broken,
+    brokenText: item.broken ? t.brokenLine : null,
+    oddsText:
+      upCost === null
+        ? null
+        : `${t.oddsHead}: ${
+            odds === null
+              ? t.oddsSafe
+              : fill(t.odds, { success: odds[0], fail: odds[1], reset: odds[2], brk: odds[3] })
+          }`,
     equip: {
       mode: equippedHere ? "unequip" : "equip",
       slot,
@@ -364,11 +396,22 @@ function cardOf(
       amountText: null,
     },
     upgrade: {
-      enabled: upCost !== null && upShort === null,
+      enabled: upCost !== null && upReason === null,
       label: upCost === null ? t.upgradeMax : t.upgrade,
-      reason: upCost === null ? null : upShort === null ? null : shortfallText(upShort, t, locale),
+      reason: upReason,
       amountText: upCost === null ? null : gearAmountsText(upCost, locale),
     },
+    repair: item.broken
+      ? {
+          enabled: sigilsHeld >= REPAIR_SIGILS,
+          label: t.repair,
+          reason: sigilsHeld >= REPAIR_SIGILS ? null : t.repairNoSigil,
+          amountText: fill(t.repairCost, {
+            amount: formatNumber(REPAIR_SIGILS, locale),
+            held: formatNumber(sigilsHeld, locale),
+          }),
+        }
+      : null,
     reroll: {
       enabled: rerollReason === null,
       label: pickedWord === null ? t.reroll : `${t.reroll}: ${pickedWord}`,
@@ -465,6 +508,7 @@ export function buildArmoryView(
     gold: formatNumber(profile.goldBalance, locale),
     shards: formatNumber(profile.inventory.emberShards, locale),
     cores: formatNumber(profile.inventory.aetherCores, locale),
+    sigils: formatNumber(profile.inventory.mendingSigils, locale),
     card: selected === undefined ? null : cardOf(selected, profile, state, t, locale),
   };
 }
@@ -479,8 +523,17 @@ const DONE_TEXT: {
 } = {
   equipped: (_done, name, locale) => fill(armoryStrings(locale).toastEquipped, { name }),
   unequipped: (_done, name, locale) => fill(armoryStrings(locale).toastUnequipped, { name }),
-  upgraded: (done, name, locale) =>
-    fill(armoryStrings(locale).toastUpgraded, { name, level: done.level }),
+  upgraded: (done, name, locale) => {
+    const t = armoryStrings(locale);
+    const text = {
+      success: t.toastUpgraded,
+      fail: t.toastUpgradeFail,
+      reset: t.toastUpgradeReset,
+      break: t.toastUpgradeBreak,
+    }[done.outcome];
+    return fill(text, { name, level: done.level });
+  },
+  repaired: (_done, name, locale) => fill(armoryStrings(locale).toastRepaired, { name }),
   rerolled: (done, _name, locale) => {
     const word = (id: string): string => {
       const affix = affixById(id);

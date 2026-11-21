@@ -27,6 +27,7 @@ export function equippedGearFor(
       rarity: item.rarity,
       upgradeLevel: item.upgradeLevel,
       affixes: item.affixes,
+      ...(item.broken ? { broken: true } : {}),
     });
   }
   return out;

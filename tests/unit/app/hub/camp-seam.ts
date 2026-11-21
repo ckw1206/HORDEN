@@ -9,6 +9,7 @@ import type { ProfileDoc } from "@/services/save";
 import { defaultProfile } from "@/services/save/defaults";
 import {
   equipItem,
+  repairItem,
   rerollAffix,
   salvageItem,
   unequipSlot,
@@ -21,6 +22,7 @@ type CampMethods = Pick<
   | "equipItem"
   | "unequipSlot"
   | "upgradeItem"
+  | "repairItem"
   | "rerollAffix"
   | "salvageItem"
   | "allocateTreeNode"
@@ -44,6 +46,7 @@ export function createCampSeam(
     equipItem: (classId, uid) => run(() => equipItem(profile(), classId, uid)),
     unequipSlot: (classId, slot) => run(() => unequipSlot(profile(), classId, slot)),
     upgradeItem: (uid) => run(() => upgradeItem(profile(), uid)),
+    repairItem: (uid) => run(() => repairItem(profile(), uid)),
     rerollAffix: (uid, index) => run(() => rerollAffix(profile(), uid, index)),
     salvageItem: (uid) => run(() => salvageItem(profile(), uid)),
     allocateTreeNode: (classId, nodeId) => run(() => allocateTreeNode(profile(), classId, nodeId)),

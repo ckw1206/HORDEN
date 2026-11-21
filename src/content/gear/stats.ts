@@ -14,6 +14,9 @@ import {
   GEAR_SLOT_MULT,
   GEAR_UPGRADE_BP_PCT,
   GEAR_UPGRADE_MAX,
+  GEAR_UPGRADE_ODDS,
+  GEAR_UPGRADE_RISK_FROM,
+  GEAR_UPGRADE_RISK_MULT,
   GOLD_REROLL_BASE,
   GOLD_REROLL_DOUBLINGS_MAX,
   GOLD_UPGRADE_BASE,
@@ -71,20 +74,39 @@ export function isChanceStat(stat: UpgradeStatKey): boolean {
   return stat === "critChance" || stat === "evadeChance";
 }
 
+/**
+ * `R-23.4`, `R-23.24` — the budget multiplier at `level`: `1 + GEAR_UPGRADE_BP_PCT × level` up to
+ * `GEAR_UPGRADE_RISK_FROM`, then the risky levels' own multipliers.
+ */
+export function upgradeBudgetMult(level: number): number {
+  if (level <= GEAR_UPGRADE_RISK_FROM) return 1 + GEAR_UPGRADE_BP_PCT * level;
+  return GEAR_UPGRADE_RISK_MULT[level - GEAR_UPGRADE_RISK_FROM - 1] as number;
+}
+
 /** `R-23.4` — the item's budget in BP at its level. */
 export function itemBudgetBp(
   slot: GearSlot,
   rarity: GearLevelled["rarity"],
   level: number,
 ): number {
-  return GEAR_RARITY_BP[rarity] * GEAR_SLOT_MULT[slot] * (1 + GEAR_UPGRADE_BP_PCT * level);
+  return GEAR_RARITY_BP[rarity] * GEAR_SLOT_MULT[slot] * upgradeBudgetMult(level);
+}
+
+/** `R-23.24` — the percent outcome weights of the attempt from `level`, or `null` when it always succeeds. */
+export function upgradeOdds(
+  level: number,
+): readonly [success: number, fail: number, reset: number, brk: number] | null {
+  if (level < GEAR_UPGRADE_RISK_FROM) return null;
+  return GEAR_UPGRADE_ODDS[level - GEAR_UPGRADE_RISK_FROM] ?? null;
 }
 
 /**
  * `R-23.4` — an item's stat lines: the implicit, then each affix in stored order.
- * Returns `[]` for an item whose base is unknown. Allocates; camp and run-start only.
+ * Returns `[]` for an item whose base is unknown, and for a broken item (`R-23.26`). Allocates;
+ * camp and run-start only.
  */
 export function itemStatEntries(item: GearLevelled): BuildEntry[] {
+  if (item.broken === true) return [];
   const base = baseItemById(item.baseId);
   if (base === undefined) return [];
   const budget = itemBudgetBp(base.slot, item.rarity, item.upgradeLevel);

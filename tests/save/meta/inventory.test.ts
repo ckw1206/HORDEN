@@ -46,6 +46,8 @@ function item(uid: number, over: Partial<ItemRecord> = {}): ItemRecord {
     affixes: [{ affixId: "fierce", q: 0.9 }],
     spent: { ember_shard: 0, aether_core: 0, gold: 0 },
     rerolls: 0,
+    attempts: 0,
+    broken: false,
     ...over,
   };
 }
@@ -124,6 +126,8 @@ describe("R-23.14 creditLoot — items, materials and gold join the profile", ()
       affixes: [{ affixId: "honed", q: 0.97 }],
       spent: { ember_shard: 0, aether_core: 0, gold: 0 },
       rerolls: 0,
+      attempts: 0,
+      broken: false,
     });
   });
 

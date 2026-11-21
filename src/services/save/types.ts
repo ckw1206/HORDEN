@@ -236,6 +236,10 @@ export interface ItemRecord {
   spent: { ember_shard: number; aether_core: number; gold: number };
   /** R-23.20's `n`: rerolls made so far. */
   rerolls: number;
+  /** R-23.25's attempt count: upgrade attempts paid for so far. */
+  attempts: number;
+  /** R-23.26 — broken: no stats and no upgrade until repaired (R-23.27). */
+  broken: boolean;
 }
 
 /** D9 (`12-save.md` §16.1). */
@@ -248,6 +252,8 @@ export interface InventoryDoc {
   equipped: Record<ClassId, Partial<Record<GearSlot, number>>>;
   /** Each int `0..MATERIAL_STACK_MAX` (R-23.8). */
   materials: { ember_shard: number; aether_core: number };
+  /** R-23.27 — Mending Sigils held; int `0..MATERIAL_STACK_MAX`. */
+  mendingSigils: number;
   /** Items whose base or affix id the running content no longer knows; never shown, never counted, never written over (`12-save.md` §16.3). */
   quarantined: ItemRecord[];
 }

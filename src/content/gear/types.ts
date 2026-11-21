@@ -82,6 +82,8 @@ export interface GearRoll {
 /** The fields the stat and cost formulas read (`R-23.4`, `R-23.6`). */
 export interface GearLevelled extends GearRoll {
   readonly upgradeLevel: number;
+  /** `R-23.26` — a broken item gives no stat lines until it is repaired. */
+  readonly broken?: boolean;
 }
 
 export interface MaterialDef {

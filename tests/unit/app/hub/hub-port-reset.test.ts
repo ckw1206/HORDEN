@@ -19,6 +19,7 @@ function rig(options: { live?: boolean; fail?: Error; writable?: boolean } = {})
     equipItem: unused,
     unequipSlot: unused,
     upgradeItem: unused,
+    repairItem: unused,
     rerollAffix: unused,
     salvageItem: unused,
     allocateTreeNode: unused,

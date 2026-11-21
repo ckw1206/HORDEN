@@ -45,6 +45,7 @@ export interface ArmoryActions {
   readonly onEquip: (uid: number) => void;
   readonly onUnequip: (slot: GearSlot) => void;
   readonly onUpgrade: (uid: number) => void;
+  readonly onRepair: (uid: number) => void;
   readonly onSelectAffix: (index: number) => void;
   readonly onReroll: (uid: number) => void;
   /** Salvage: asks first for an Epic or Ultimate item, otherwise salvages. */
@@ -62,6 +63,8 @@ export interface ArmoryViewProps {
   readonly rerollIndex: number | null;
   /** The C13 toast after a committed action, or `null`. */
   readonly toast: string | null;
+  /** The toast reports an upgrade attempt that did not succeed (`R-23.24`). */
+  readonly toastFailed?: boolean;
   /** The C13 notice for a refused action, or `null`. */
   readonly refusal: string | null;
   readonly pending: boolean;
@@ -202,6 +205,7 @@ export function ArmoryTabView({
   rarityFilter,
   rerollIndex,
   toast,
+  toastFailed,
   refusal,
   pending,
 }: ArmoryViewProps) {
@@ -281,6 +285,10 @@ export function ArmoryTabView({
           <span className="hz-armory-chip" data-shape="round" data-testid="armory-cores">
             <i aria-hidden="true" />
             {gear.aetherCores} {view.cores}
+          </span>
+          <span className="hz-armory-chip" data-shape="round" data-testid="armory-sigils">
+            <i aria-hidden="true" />
+            {t.sigils} {view.sigils}
           </span>
         </p>
       </div>
@@ -435,6 +443,11 @@ export function ArmoryTabView({
                       {t.equipped}
                     </span>
                   ) : null}
+                  {card.broken ? (
+                    <span className="hz-tag" data-kind="warning" data-testid="armory-card-broken">
+                      {t.brokenTag}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="hz-armory-tags">
                   <span className="hz-tag" data-kind="category">
@@ -489,6 +502,16 @@ export function ArmoryTabView({
                   </div>
                 </div>
                 {card.maxed ? <p className="hz-armory-meta">{t.maxLevelLine}</p> : null}
+                {card.brokenText === null ? null : (
+                  <p className="hz-armory-meta" data-testid="armory-broken-text">
+                    {card.brokenText}
+                  </p>
+                )}
+                {card.oddsText === null ? null : (
+                  <p className="hz-armory-meta" data-testid="armory-odds">
+                    {card.oddsText}
+                  </p>
+                )}
                 <div className="hz-armory-actions">
                   <Action
                     id="equip"
@@ -507,6 +530,15 @@ export function ArmoryTabView({
                     pending={pending}
                     onClick={() => actions.onUpgrade(card.uid)}
                   />
+                  {card.repair === null ? null : (
+                    <Action
+                      id="repair"
+                      action={card.repair}
+                      pending={pending}
+                      variant="primary"
+                      onClick={() => actions.onRepair(card.uid)}
+                    />
+                  )}
                   <Action
                     id="reroll"
                     action={card.reroll}
@@ -538,7 +570,9 @@ export function ArmoryTabView({
         </section>
       </div>
       <div className="hz-armory-notice" aria-live="polite" data-testid="armory-notice">
-        {toast === null ? null : <ToastView text={`✓ ${toast}`} testId="armory-toast" />}
+        {toast === null ? null : (
+          <ToastView text={`${toastFailed === true ? "✕" : "✓"} ${toast}`} testId="armory-toast" />
+        )}
         {refusal === null ? null : <Notice text={refusal} tone="warning" testId="armory-refusal" />}
       </div>
     </main>
@@ -548,7 +582,7 @@ export function ArmoryTabView({
 export interface ArmoryProps {
   readonly port: Pick<
     HubPort,
-    "equipItem" | "upgradeItem" | "rerollAffix" | "salvageItem" | "readProfile"
+    "equipItem" | "upgradeItem" | "repairItem" | "rerollAffix" | "salvageItem" | "readProfile"
   >;
   readonly profile: ProfileReadModel;
   /** The class the tab opens on: the highlighted creature's class (`08` §16.2). */
@@ -584,6 +618,7 @@ export function Armory({
       rarityFilter={state.rarityFilter}
       rerollIndex={state.rerollIndex}
       toast={done === null ? null : armoryDoneText(done, locale)}
+      toastFailed={done !== null && "outcome" in done && done.outcome !== "success"}
       refusal={state.refusal === null ? null : t[CAMP_REFUSAL_KEY[state.refusal]]}
       pending={state.pending}
       actions={{
@@ -595,6 +630,7 @@ export function Armory({
         onEquip: (uid) => void commit(() => state.equip(uid)),
         onUnequip: (slot) => void commit(() => state.unequip(slot)),
         onUpgrade: (uid) => void commit(() => state.upgrade(uid)),
+        onRepair: (uid) => void commit(() => state.repair(uid)),
         onSelectAffix: state.selectAffix,
         onReroll: (uid) => void commit(() => state.reroll(uid)),
         onSalvage: (uid, confirm) =>

@@ -51,6 +51,7 @@ const EXPECTED_PROFILE: ProfileDoc = deepFreeze({
     items: [],
     equipped: { archer: {}, mage: {}, warrior: {} },
     materials: { ember_shard: 0, aether_core: 0 },
+    mendingSigils: 0,
     quarantined: [],
   },
   skillTrees: {
@@ -205,6 +206,8 @@ describe("constructors hand out fresh objects, never shared state", () => {
       affixes: [],
       spent: { ember_shard: 0, aether_core: 0, gold: 0 },
       rerolls: 0,
+      attempts: 0,
+      broken: false,
     });
     expect(defaultProfile()).toEqual(EXPECTED_PROFILE);
   });

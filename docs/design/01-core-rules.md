@@ -1401,7 +1401,7 @@ All four allow both modes.
 
 ## 20. Classes
 
-**Status: P4 (`15-roadmap.md` §13), built in part.** Branch B2 is built: the class roster and stat block (§20, R-20.1–R-20.8, R-20.10, R-20.11, R-20.12, R-20.13), the dash styles, evasion and the self buff, class-gated offers (§21, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13) and the weapon-type rows of R-23.3. Branch B3 is built: the area benchmark (R-20.9) and the rest of the class kits (R-21.6–R-21.8, R-21.10, R-21.11). Branch B4 is built: gear, loot and gold (§23, R-23.1–R-23.23), the budget weights and the permanent-build clamp (R-22.5, R-22.8; the tree half of R-22.8 arrives with B5), and the drop and gold presentation (R-24.7's drop and gold rows, R-24.9, R-24.10). The rest of §20–§25 is designed, not built. The owner expanded the scope for classes, class kits, a class skill tree, persistent gear, gold and loot, combat feedback and per-skill visual effects (`DECISIONS.md` D-460). Three things in §20–§25 are owner decisions: gold as a separate currency (D-472), the names (D-473) and the requirement of a distinct effect per skill (D-474). Every value in §20–§25 is owner-to-confirm (D-461–D-474). Until P4's branches land, the rules of §1–§19 describe the running game and the unbuilt parts of these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
+**Status: P4 (`15-roadmap.md` §13), built in part.** Branch B2 is built: the class roster and stat block (§20, R-20.1–R-20.8, R-20.10, R-20.11, R-20.12, R-20.13), the dash styles, evasion and the self buff, class-gated offers (§21, R-21.1–R-21.5, R-21.9, R-21.12, R-21.13) and the weapon-type rows of R-23.3. Branch B3 is built: the area benchmark (R-20.9) and the rest of the class kits (R-21.6–R-21.8, R-21.10, R-21.11). Branch B4 is built: gear, loot and gold (§23, R-23.1–R-23.23), and upgrade risk is built (R-23.24–R-23.28, D-577), the budget weights and the permanent-build clamp (R-22.5, R-22.8; the tree half of R-22.8 arrives with B5), and the drop and gold presentation (R-24.7's drop and gold rows, R-24.9, R-24.10). The rest of §20–§25 is designed, not built. The owner expanded the scope for classes, class kits, a class skill tree, persistent gear, gold and loot, combat feedback and per-skill visual effects (`DECISIONS.md` D-460). Three things in §20–§25 are owner decisions: gold as a separate currency (D-472), the names (D-473) and the requirement of a distinct effect per skill (D-474). Every value in §20–§25 is owner-to-confirm (D-461–D-474). Until P4's branches land, the rules of §1–§19 describe the running game and the unbuilt parts of these sections describe the target. Each section carries its own constants table; §17 lists the constants of §1–§19 only.
 
 **R-20.1 — Class roster.** Three classes: `archer`, `mage` and `warrior`. Each creature record names exactly one `classId` (`11` §13), and each class is played by exactly one MVP creature: `aquafin` is the Archer, `emberling` the Mage and `thornback` the Warrior (D-461). The creatures keep their ids, models and unlock requirements (R-15.7). A class record (`ClassDef`, `content/classes`) holds the class stat block (R-20.2), the basic attack (R-20.6), the dash style (R-21.2), the weapon types (R-23.3), the slot set (R-23.1, added by branch B4) and the tree id (R-22.12, added by branch B5).
 
@@ -1751,10 +1751,12 @@ Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passive
 With no weapon equipped the class's default type applies (`bow`, `staff`, `axe`). The `WeaponType` union and these four rows are declared in `content/classes`, and from branch B2 a run applies its class's default type. Gear and `RunConfig.weaponType` (R-23.15) arrive with branch B4, which lets an equipped weapon replace the default; `content/gear` reads the rows and never redeclares them.
 
 **R-23.4 — Item stats.** An item has one implicit stat fixed by its slot, or by its base where `20-equipment.md` §3 lists an override, and `GEAR_AFFIX_COUNT[rarity]` affixes. Its budget is `GEAR_RARITY_BP[rarity] × GEAR_SLOT_MULT[slot] × (1 + GEAR_UPGRADE_BP_PCT × upgradeLevel)` BP (R-22.5). The implicit takes `GEAR_IMPLICIT_SHARE` of it; the affixes split the rest equally, each scaled by its own roll quality `q`. A stat value is `BP share × q × weight` (R-22.5), recomputed whenever the level changes, so an upgrade scales every line.
+**Amendment (`DECISIONS.md` D-577).** Above `GEAR_UPGRADE_RISK_FROM` the factor `(1 + GEAR_UPGRADE_BP_PCT × upgradeLevel)` is replaced by the level's `GEAR_UPGRADE_RISK_MULT` entry (R-23.24, R-23.28); at and below `GEAR_UPGRADE_RISK_FROM` it is unchanged, so no item at those levels changes. A broken item has no stat lines (R-23.26).
 
 **R-23.5 — Affix roll.** At drop, affixes are drawn without replacement from the slot's affix list (`20-equipment.md` §4), excluding the slot's implicit stat, by uniform draws from `STREAM_GEAR` over the list in ascending affix id. Each affix then draws `q = GEAR_AFFIX_ROLL_MIN + (1 − GEAR_AFFIX_ROLL_MIN) × u`. The item stores its affix ids and `q` values; they never change after the drop.
 
 **R-23.6 — Upgrades.** An item's `upgradeLevel` runs from 0 to `GEAR_UPGRADE_MAX[rarity]`. Raising it from `L` to `L + 1` costs `UPGRADE_SHARD_BASE + UPGRADE_SHARD_STEP × L` Ember Shards, `max(0, L − UPGRADE_CORE_FROM_LEVEL + 1)` Aether Cores and `GOLD_UPGRADE_BASE × GEAR_RARITY_COST_MULT[rarity] × (L + 1) × (L + 2) / 2` gold (R-23.17), a price that grows with the square of the level (R-23.21). An upgrade always succeeds and never destroys or downgrades an item. It happens only at camp.
+**Amendment (`DECISIONS.md` D-577).** `GEAR_UPGRADE_MAX` is the same for every rarity. Each raise is an *attempt*: an attempt from `GEAR_UPGRADE_RISK_FROM` up may fail, reset the item to `+0` or break it (R-23.24), and every attempt, whatever its outcome, pays the full price above and adds it to the item's `spent` (R-23.7). A broken item cannot be upgraded until it is repaired (R-23.26, R-23.27). An item is never destroyed.
 
 **R-23.7 — Salvage.** At camp an unequipped item may be salvaged. It returns `GEAR_SALVAGE_SHARDS[rarity]` shards and `GEAR_SALVAGE_CORES[rarity]` cores, plus `floor(SALVAGE_UPGRADE_REFUND_PCT × x)` of each material `x` spent on its upgrades, and `floor(SALVAGE_GOLD_REFUND_PCT × g)` gold, where `g` is the gold spent on its upgrades and rerolls (R-23.20). No Essence is returned.
 
@@ -1796,7 +1798,7 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 | `GEAR_UPGRADE_BP_PCT` | 0.08 | fraction per level | R-23.4 |
 | `GEAR_IMPLICIT_SHARE` | 0.40 | fraction | R-23.4 |
 | `GEAR_AFFIX_ROLL_MIN` | 0.80 | fraction | R-23.5 |
-| `GEAR_UPGRADE_MAX` common / rare / epic / ultimate | 4 / 6 / 8 / 10 | level | R-23.6 |
+| `GEAR_UPGRADE_MAX` common / rare / epic / ultimate | 10 / 10 / 10 / 10 | level | R-23.6 |
 | `UPGRADE_SHARD_BASE` | 3 | shards | R-23.6 |
 | `UPGRADE_SHARD_STEP` | 2 | shards per level | R-23.6 |
 | `UPGRADE_CORE_FROM_LEVEL` | 5 | level | R-23.6 |
@@ -1845,6 +1847,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 **R-23.20 — Affix reroll.** At camp the player may reroll one affix of any item, equipped or not. The affix's id and quality `q` are drawn again by R-23.5, excluding the slot's implicit stat and its other affixes' stats. The cost is `GOLD_REROLL_BASE × GEAR_RARITY_COST_MULT[rarity] × 2^min(n, GOLD_REROLL_DOUBLINGS_MAX)` gold plus `REROLL_SHARDS` Ember Shards, where `n` is the number of rerolls already made on that item. The draws come from a camp-side generator seeded with `SplitMix64(uid × 2^20 + n)` (R-16.1's mixer), so reloading the page cannot change a reroll's result. The item keeps `n` (`12` §16).
 
 **R-23.21 — Anti-inflation curve.** Three rules keep gold from piling up: income is linear (a flat amount per kill and per boss, a round amount linear in `roundIndex`, and no multiplier from any build, R-23.17); upgrade prices grow with the square of the level (R-23.6) and reroll prices double per reroll on the same item (R-23.20); and the balance is capped (R-23.17). The tuning target is that maxing one Ultimate item from `+0` to `+10` costs the gold of `GOLD_RUNS_TO_MAX_TARGET` Normal Classic victories; if a measured economy report (`20` §7) puts it outside `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`, a balance pass retunes `GOLD_UPGRADE_BASE` alone.
+**Amendment (`DECISIONS.md` D-577).** With R-23.24's risk the cost of maxing is the *expected* gold of the attempts: a fail retries at the same level, a reset restarts at `+0`, and a break is repaired (no gold, R-23.27) and retried at its level. `tests/harness/upgrade-gold.ts` solves it exactly. The band moved with the target in the same proportion.
 
 **R-23.22 — Constants of the gold rules.**
 
@@ -1865,8 +1868,8 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `GOLD_REROLL_BASE` | 150 | gold | R-23.20 |
 | `GOLD_REROLL_DOUBLINGS_MAX` | 4 | doublings | R-23.20 |
 | `REROLL_SHARDS` | 5 | shards | R-23.20 |
-| `GOLD_RUNS_TO_MAX_TARGET` | 10 | runs | R-23.21 |
-| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 8 / 13 | runs | R-23.21 |
+| `GOLD_RUNS_TO_MAX_TARGET` | 30 | runs | R-23.21 |
+| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 24 / 39 | runs | R-23.21 |
 
 **R-23.23 — Economy model.** Until branch B4 measures them, R-23.21's check uses one modelled Normal Classic victory: `GOLD_MODEL_KILLS` normal deaths, a mean kill amount of `GOLD_MODEL_KILL_AMOUNT_MEAN` (R-23.18's amounts weighted toward the Basic and Fast tiers), elites at R-11.18's `ELITE_RANDOM_CHANCE` of those deaths, and Gilded Imps at R-19.7's treasure weight over the rounds R-19.5 can draw it in (`EVENT_TREASURE_WEIGHT` of the catalogue's 100 total weight, rounds 2–10, so `0.25 × 9`). The model's run yields `320` round gold, `210` boss gold, `20 × 8 = 160` elite gold, `2.25 × 30 = 67` imp gold and `1,000 × 0.20 × 1.3 = 260` kill gold, about `1,017` in all, so one Ultimate at `+10` (`9,900` gold, `20-equipment.md` §6) takes about `9.7` runs, inside the band. B4's `tools/economy-report.mjs` replaces the two `GOLD_MODEL_*` values with measured medians; R-23.21 then retunes `GOLD_UPGRADE_BASE` alone if needed.
 
@@ -1874,6 +1877,25 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 |---|---|---|---|
 | `GOLD_MODEL_KILLS` | 1,000 | deaths per run | R-23.23 |
 | `GOLD_MODEL_KILL_AMOUNT_MEAN` | 1.3 | gold | R-23.23 |
+
+**Amendment (`DECISIONS.md` D-577).** Under R-23.24's risk one Ultimate from `+0` to `+10` costs about `29,714` expected gold (R-23.21's amendment) against the `9,900` of its price path, so about `29.2` modelled runs, inside the band.
+
+**R-23.24 — Upgrade outcomes.** An attempt from a level below `GEAR_UPGRADE_RISK_FROM` always succeeds. An attempt from level `L ≥ GEAR_UPGRADE_RISK_FROM` has one of four outcomes, with the percent weights of `GEAR_UPGRADE_ODDS` row `L − GEAR_UPGRADE_RISK_FROM`, in this order: **success** (the level rises by one), **fail** (nothing changes), **reset** (the level becomes 0) and **break** (the level stays and the item is broken, R-23.26). The outcome takes R-23.25's roll `r`, an integer in `[0, 100)`, and walks the four weights in that order, taking the first whose running total exceeds `r`; integer thresholds only, no float comparison. The stat multiplier after a success to level `L > GEAR_UPGRADE_RISK_FROM` is the level's `GEAR_UPGRADE_RISK_MULT` entry (R-23.4's amendment). Every attempt is paid in full (R-23.6) and adds one to the item's attempt count.
+
+**R-23.25 — Upgrade luck.** The roll of an item's attempt is a pure function of its `uid` and its attempt count `a` (attempts already made): one step of R-16.1's SplitMix64 from the state `(uid × 2^20 + a) XOR 2^63`, and `r = (v_hi × 100) >> 32` where `v_hi` is the high 32 bits of the step's output. The `2^63` term keeps the stream apart from R-23.20's reroll seed. No gameplay stream is read, so the run hash is untouched; reloading the page or retrying cannot change a result, and the only way to see the next roll is to pay for it. The item keeps `a` (`12` §16).
+
+**R-23.26 — Broken.** A broken item keeps its level, its affixes and their rolls, and gives no stat lines (R-23.4) until repaired: an equipped broken item adds no entry to `RunConfig.buildEntries` (R-23.15); a broken weapon still sets `RunConfig.weaponType`, which is a property of the weapon type and not a stat line (R-23.3). It can be equipped, unequipped, rerolled and salvaged as usual; an upgrade attempt on it is refused with no change.
+
+**R-23.27 — Repair.** At camp a broken item is repaired by consuming `REPAIR_SIGILS` Mending Sigils, which clears its broken flag and changes nothing else. The profile holds a whole count of Mending Sigils, `0..MATERIAL_STACK_MAX` (`12` §16). A repair is refused with no change for an item that is not broken or when too few sigils are held. No source of sigils is built yet: their drops are `DECISIONS.md` D-578's.
+
+**R-23.28 — Constants of the upgrade-risk rules.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `GEAR_UPGRADE_RISK_FROM` | 5 | level | R-23.24 |
+| `GEAR_UPGRADE_ODDS` from +5 / +6 / +7 / +8 / +9 (success, fail, reset, break) | 75, 22, 2, 1 / 65, 28, 5, 2 / 55, 33, 8, 4 / 45, 37, 12, 6 / 35, 40, 16, 9 | percent | R-23.24 |
+| `GEAR_UPGRADE_RISK_MULT` at +6 / +7 / +8 / +9 / +10 | 1.52 / 1.64 / 1.76 / 1.92 / 2.10 | × | R-23.24, R-23.4 |
+| `REPAIR_SIGILS` | 1 | sigils | R-23.27 |
 
 ---
 

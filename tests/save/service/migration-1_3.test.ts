@@ -1,7 +1,7 @@
 /**
- * The 1.1 → 1.2, 1.2 → 1.3, 1.3 → 1.4, 1.4 → 1.5 and 1.5 → 1.6 bumps through the real service (`12-save.md` §16.2): old profile
+ * The 1.1 → 1.2, 1.2 → 1.3, 1.3 → 1.4, 1.4 → 1.5 1.5 → 1.6 and 1.6 → 1.7 bumps through the real service (`12-save.md` §16.2): old profile
  * saves load with gold 0, an empty inventory and empty skill trees, settings and character
- * records of version 1.1 and 1.2 load under the 1.6 build with every field equal, an older record of those two kinds stays F5, a newer
+ * records of version 1.1 and 1.2 load under the 1.7 build with every field equal, an older record of those two kinds stays F5, a newer
  * record is refused (F4), and a loaded record is a fixed point.
  */
 import { beforeEach, describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ import {
   V10_ENVELOPE,
   V11_ENVELOPE,
   V12_ENVELOPE,
-  V16_PAYLOAD,
+  V17_PAYLOAD,
   drainWriteQueue,
   envelopeText,
   freshIndexedDb,
@@ -51,7 +51,7 @@ describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.6 build (12 §16.2)",
     freshIndexedDb();
   });
 
-  it("a 1.0 save loads with goldBalance 0, an empty inventory and empty trees, and is written back at 1.6", async () => {
+  it("a 1.0 save loads with goldBalance 0, an empty inventory and empty trees, and is written back at 1.7", async () => {
     await plant("profile", SAVE_LOCAL_KEY, JSON.stringify(V10_ENVELOPE));
     const { doc, load } = await quietService().load();
     expect(load.class).toBe("migrated");
@@ -61,6 +61,7 @@ describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.6 build (12 §16.2)",
       items: [],
       equipped: { archer: {}, mage: {}, warrior: {} },
       materials: { ember_shard: 0, aether_core: 0 },
+      mendingSigils: 0,
       quarantined: [],
     });
     expect(doc.skillTrees).toEqual({
@@ -81,7 +82,7 @@ describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.6 build (12 §16.2)",
       const { doc, load } = await quietService().load();
       expect(load.class).toBe("migrated");
       if (load.class === "migrated") expect(load.from).toBe("1.2");
-      expect(doc).toEqual(V16_PAYLOAD);
+      expect(doc).toEqual(V17_PAYLOAD);
       await drainWriteQueue();
       expect(spy.putsTo("profile")).toBe(1);
     } finally {
@@ -97,7 +98,7 @@ describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.6 build (12 §16.2)",
       const { doc, load } = await quietService().load();
       expect(load.class).toBe("migrated");
       if (load.class === "migrated") expect(load.from).toBe("1.1");
-      expect(doc).toEqual(V16_PAYLOAD);
+      expect(doc).toEqual(V17_PAYLOAD);
       await drainWriteQueue();
       expect(spy.putsTo("profile")).toBe(1);
     } finally {
@@ -123,12 +124,12 @@ describe("profile: 1.0, 1.1 and 1.2 saves load under the 1.6 build (12 §16.2)",
   });
 
   it("a profile newer than the build (1.7) is refused F4 and its bytes are never overwritten", async () => {
-    const future = envelopeText(V16_PAYLOAD, { saveVersion: "1.7" });
+    const future = envelopeText(V17_PAYLOAD, { saveVersion: "1.8" });
     await plant("profile", SAVE_LOCAL_KEY, future);
     const service = quietService();
     const { load } = await service.load();
     expect(load.class).toBe("F4-refused");
-    await expect(service.saveProfile({ ...V16_PAYLOAD } as ProfileDoc)).rejects.toThrow();
+    await expect(service.saveProfile({ ...V17_PAYLOAD } as ProfileDoc)).rejects.toThrow();
     expect(await readRaw("profile", SAVE_LOCAL_KEY)).toBe(future);
   });
 });
@@ -138,7 +139,7 @@ describe("settings and character: 1.1 and 1.2 records load under the 1.6 build w
     freshIndexedDb();
   });
 
-  it("settings 1.1: the loaded doc equals the payload, the record is rewritten at 1.6, and the reload is a fixed point", async () => {
+  it("settings 1.1: the loaded doc equals the payload, the record is rewritten at 1.7, and the reload is a fixed point", async () => {
     await plant("settings", SAVE_LOCAL_KEY, JSON.stringify(settings11));
     const service = quietService();
     const { doc, load } = await service.loadSettings();
@@ -151,7 +152,7 @@ describe("settings and character: 1.1 and 1.2 records load under the 1.6 build w
     expect(again.doc).toEqual(SETTINGS_PAYLOAD);
   });
 
-  it("character 1.1: the loaded doc equals the payload, the record is rewritten at 1.6, and the reload is a fixed point", async () => {
+  it("character 1.1: the loaded doc equals the payload, the record is rewritten at 1.7, and the reload is a fixed point", async () => {
     await plant("characters", "emberling", JSON.stringify(character11));
     const { doc, load } = await quietService().getCharacter("emberling");
     expect(load.class).not.toBe("F5-refused");
@@ -164,7 +165,7 @@ describe("settings and character: 1.1 and 1.2 records load under the 1.6 build w
     expect(again.doc).toEqual(CHARACTER_PAYLOAD);
   });
 
-  it("settings 1.2 and character 1.2: loaded with every field equal and rewritten at 1.6", async () => {
+  it("settings 1.2 and character 1.2: loaded with every field equal and rewritten at 1.7", async () => {
     await plant("settings", SAVE_LOCAL_KEY, envelopeText(SETTINGS_PAYLOAD, { saveVersion: "1.2" }));
     const settings = await quietService().loadSettings();
     expect(settings.load.class).toBe("migrated");
@@ -187,14 +188,14 @@ describe("settings and character: 1.1 and 1.2 records load under the 1.6 build w
   });
 
   it("a settings or character record newer than the build is refused F4", async () => {
-    await plant("settings", SAVE_LOCAL_KEY, envelopeText(SETTINGS_PAYLOAD, { saveVersion: "1.7" }));
+    await plant("settings", SAVE_LOCAL_KEY, envelopeText(SETTINGS_PAYLOAD, { saveVersion: "1.8" }));
     expect((await quietService().loadSettings()).load.class).toBe("F4-refused");
-    await plant("characters", "aquafin", envelopeText(CHARACTER_PAYLOAD, { saveVersion: "1.7" }));
+    await plant("characters", "aquafin", envelopeText(CHARACTER_PAYLOAD, { saveVersion: "1.8" }));
     expect((await quietService().getCharacter("aquafin")).load.class).toBe("F4-refused");
   });
 });
 
-describe("profile 1.6 round trip (12 §16.1)", () => {
+describe("profile 1.7 round trip (12 §16.1)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -210,10 +211,12 @@ describe("profile 1.6 round trip (12 §16.1)", () => {
     ],
     spent: { ember_shard: 8, aether_core: 0, gold: 69 },
     rerolls: 1,
+    attempts: 3,
+    broken: true,
   };
 
-  it("load → write → load is equal (a clean 1.6 record)", async () => {
-    await plant("profile", SAVE_LOCAL_KEY, envelopeText(V16_PAYLOAD));
+  it("load → write → load is equal (a clean 1.7 record)", async () => {
+    await plant("profile", SAVE_LOCAL_KEY, envelopeText(V17_PAYLOAD));
     const first = quietService();
     const loaded = await first.load();
     expect(loaded.load.class).toBe("loaded");
@@ -225,7 +228,7 @@ describe("profile 1.6 round trip (12 §16.1)", () => {
 
   it("write → read of a populated inventory returns the same document, floats included", async () => {
     const populated: ProfileDoc = {
-      ...V16_PAYLOAD,
+      ...V17_PAYLOAD,
       currency: { essenceBalance: 10, goldBalance: 4321 },
       inventory: {
         nextItemUid: 9,
@@ -240,10 +243,13 @@ describe("profile 1.6 round trip (12 §16.1)", () => {
             upgradeLevel: 0,
             spent: { ember_shard: 0, aether_core: 0, gold: 0 },
             rerolls: 0,
+            attempts: 0,
+            broken: false,
           },
         ],
         equipped: { archer: { gloves: 3 }, mage: { robe: 8 }, warrior: {} },
         materials: { ember_shard: 12, aether_core: 3 },
+        mendingSigils: 2,
         quarantined: [{ ...item, uid: 5, baseId: "removed_base_item" }],
       },
     };

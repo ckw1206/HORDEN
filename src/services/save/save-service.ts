@@ -106,6 +106,7 @@ import {
 import {
   equipItem,
   lootReportHasNews,
+  repairItem,
   rerollAffix,
   salvageItem,
   unequippedItems,
@@ -1046,9 +1047,14 @@ export class SaveService implements SaveBoundary {
     return this.applyCampOp((base) => unequipSlot(base, classId, slot));
   }
 
-  /** R-23.6 — raise item `uid` one level. */
+  /** R-23.6, R-23.24 — one upgrade attempt on item `uid`. */
   upgradeItem(uid: number): Promise<ReturnType<typeof upgradeItem>> {
     return this.applyCampOp((base) => upgradeItem(base, uid));
+  }
+
+  /** R-23.27 — repair broken item `uid` with a Mending Sigil. */
+  repairItem(uid: number): Promise<ReturnType<typeof repairItem>> {
+    return this.applyCampOp((base) => repairItem(base, uid));
   }
 
   /** R-23.20 — reroll affix `affixIndex` of item `uid`. */
@@ -2290,13 +2296,13 @@ function withoutRetiredDomains(schemas: Readonly<Record<string, string>>): Recor
   );
 }
 
-/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` inventory `"1.0"` since the 1.1 → 1.2 step, skillTrees `"1.0"` since the 1.2 → 1.3 step). */
+/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` since the 1.1 → 1.2 step, skillTrees `"1.1"` since the 1.3 → 1.4 step, inventory `"1.1"` since the 1.6 → 1.7 step). */
 const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
   currency: "1.1",
   unlocks: "1.1",
   statistics: "1.0",
   progress: "1.0",
   achievements: "1.0",
-  inventory: "1.0",
+  inventory: "1.1",
   skillTrees: "1.1",
 };

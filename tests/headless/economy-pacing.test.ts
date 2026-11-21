@@ -16,12 +16,10 @@ import { describe, expect, it } from "vitest";
 
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
 import {
-  GEAR_UPGRADE_MAX,
   GOLD_ROUND_BASE,
   GOLD_ROUND_STEP,
   GOLD_RUNS_TO_MAX_MAX,
   GOLD_RUNS_TO_MAX_MIN,
-  upgradeCost,
 } from "@/content/gear";
 import { SKILL_TREE_DEFS, TREE_RUNS_TO_CAP_MAX, TREE_RUNS_TO_CAP_MIN } from "@/content/skill-trees";
 import { stepSimulation } from "@/sim";
@@ -29,6 +27,7 @@ import { ESSENCE_SOURCES, essenceFor, type EssenceSource, type RunResult } from 
 import { endRunManually } from "@/sim/systems/run-termination-system";
 import { PlayBot, driveRun } from "../harness/play-bot";
 import { cheapestNextFillCost, lowestFoundFill } from "../harness/tree-fill";
+import { expectedUpgradeGold } from "../harness/upgrade-gold";
 
 const SEEDS = Number(process.env.ECONOMY_SEEDS ?? 10);
 const CLASSIC_FULL_CAP_TICKS = 50_000;
@@ -49,11 +48,8 @@ const PRICES: Readonly<Record<string, number>> = Object.fromEntries(
   SKILL_TREE_DEFS.map((def) => [def.classId, cheapestNextFillCost(def, 1)]),
 );
 const CHEAPEST_PRICE = Math.min(...Object.values(PRICES));
-/** `20-equipment.md` §6 — the gold to raise one Ultimate from +0 to its maximum, from `R-23.6`. */
-const ULTIMATE_MAX_GOLD = Array.from(
-  { length: GEAR_UPGRADE_MAX.ultimate },
-  (_, level) => upgradeCost("ultimate", level)!.gold,
-).reduce((a, b) => a + b, 0);
+/** `R-23.21` — the expected gold to raise one Ultimate from +0 to its maximum under `R-23.24`'s odds. */
+const ULTIMATE_MAX_GOLD = expectedUpgradeGold("ultimate");
 
 type Scenario =
   | "classic-r1-bot"
@@ -379,7 +375,7 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
       idleToDeathHolds: idleFail.median >= CHEAPEST_PRICE,
     };
     // R-23.21 / R-23.23: the measured gold of the full bot runs against the model's
-    // 9,900-gold Ultimate (20-equipment.md §6). An observation, not asserted.
+    // expected-gold Ultimate (20-equipment.md §6). An observation, not asserted.
     const full = distribution(samples["classic-full-bot"]);
     const gold = {
       target:

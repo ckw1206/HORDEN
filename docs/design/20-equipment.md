@@ -123,15 +123,21 @@ The same item at `+4` recomputes every line from the new budget; the rolls `q` n
 
 ## 6. Upgrade, reroll and salvage totals
 
-Totals to raise a fresh item to its maximum level, from R-23.6 (gold is
-`15 × GEAR_RARITY_COST_MULT × Σ (L + 1)(L + 2) / 2`):
+Totals to raise a fresh item to its maximum level (`+10` for every rarity, R-23.6), from R-23.6
+(gold is `15 × GEAR_RARITY_COST_MULT × Σ (L + 1)(L + 2) / 2`). The price path is the cost if
+every attempt succeeds; the expected cost adds R-23.24's failed, reset and broken attempts (each
+paid in full, a break repaired with a sigil and retried), solved exactly by
+`tests/harness/upgrade-gold.ts`:
 
-| Rarity | Max level | Ember Shards | Aether Cores | Gold |
+| Rarity | Max level | Ember Shards (path / expected) | Aether Cores (path / expected) | Gold (path / expected) |
 |---|---|---|---|---|
-| Common | 4 | 24 | 0 | 300 |
-| Rare | 6 | 48 | 1 | 1,260 |
-| Epic | 8 | 80 | 6 | 3,600 |
-| Ultimate | 10 | 120 | 15 | 9,900 |
+| Common | 10 | 120 / 349 | 15 / 47 | 3,300 / 9,905 |
+| Rare | 10 | 120 / 349 | 15 / 47 | 4,950 / 14,865 |
+| Epic | 10 | 120 / 349 | 15 / 47 | 6,600 / 19,809 |
+| Ultimate | 10 | 120 / 349 | 15 / 47 | 9,900 / 29,714 |
+
+An item also breaks about 0.68 times on the way from `+0` to `+10` (expected), each break costing
+one Mending Sigil (R-23.27).
 
 Per-level gold for an Ultimate: 45, 135, 270, 450, 675, 945, 1,260, 1,620, 2,025, 2,475. The quadratic
 price is the upgrade half of R-23.21's anti-inflation curve.
@@ -155,8 +161,8 @@ clears, the Guardian and the final boss:
   `20 × 8` = 160; the Gilded Imp `2.25 × 30` = 67; kill gold `1,000 × 0.20 × 1.3` = 260. About
   1,017 gold in all.
 
-So one Ultimate at `+10` takes about three runs of shards and about 9.7 runs of gold, at R-23.21's
-target of `GOLD_RUNS_TO_MAX_TARGET`. The kill count and mean kill amount are R-23.23's model values: branch B4 measures them with `tools/economy-report.mjs` and,
+So one Ultimate at `+10` takes about eight runs of shards and about 29.2 runs of expected gold
+(9.7 on the price path alone), at R-23.21's target of `GOLD_RUNS_TO_MAX_TARGET`. The kill count and mean kill amount are R-23.23's model values: branch B4 measures them with `tools/economy-report.mjs` and,
 if the runs-to-max figure leaves `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`, retunes
 `GOLD_UPGRADE_BASE` alone (R-23.21).
 

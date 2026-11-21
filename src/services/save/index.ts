@@ -46,6 +46,7 @@ export type {
   GearAmounts,
   LootCreditReport,
   SalvagedItem,
+  UpgradeOutcome,
 } from "./inventory";
 
 export type {

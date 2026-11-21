@@ -21,9 +21,19 @@
  * `integrity` is not touched: the write-back path recomputes it over the new payload (§8.3).
  */
 
-import { defaultInventory } from "../defaults";
 import type { SaveEnvelope } from "../types";
 import type { MigrationStep } from "./step-1_0_to_1_1";
+
+/** The `1.2` shape of an empty D9, frozen here, not read from the live default (§6.3). */
+function emptyInventory12(): Record<string, unknown> {
+  return {
+    nextItemUid: 1,
+    items: [],
+    equipped: { archer: {}, mage: {}, warrior: {} },
+    materials: { ember_shard: 0, aether_core: 0 },
+    quarantined: [],
+  };
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -80,7 +90,7 @@ export const migrate_1_1_to_1_2: MigrationStep = (
     if (!hasOwn(currencyOut, "goldBalance")) currencyOut["goldBalance"] = 0;
     outPayload["currency"] = currencyOut;
   }
-  outPayload["inventory"] = defaultInventory();
+  outPayload["inventory"] = emptyInventory12();
 
   const schemasIn = isRecord(prev["domainSchemas"]) ? prev["domainSchemas"] : {};
   const schemasOut = copyOf(schemasIn);

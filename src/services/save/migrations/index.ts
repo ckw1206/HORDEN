@@ -4,7 +4,7 @@
  * place steps are listed)"; "adding a version = one new file + one line here"). "Where migrations live: services/save/migrations/, one file per
  * step … Nothing outside services/save may import a migration" (§6.3).
  *
- * `SAVE_VERSION = "1.6"` lives here: the build's current save version sits with the chains it gates
+ * `SAVE_VERSION = "1.7"` lives here: the build's current save version sits with the chains it gates
  * (§6.4's "the build's `SAVE_VERSION`", `12-save.md`). It is the save's own number line — never
  * a content `schemaVersion`, never interchangeable (S6.1.2–S6.1.3, `12-save.md`).
  *
@@ -29,11 +29,13 @@ import { migrate_1_2_to_1_3 } from "./step-1_2_to_1_3";
 import { migrate_1_3_to_1_4 } from "./step-1_3_to_1_4";
 import { migrate_1_4_to_1_5 } from "./step-1_4_to_1_5";
 import { migrate_1_5_to_1_6 } from "./step-1_5_to_1_6";
+import { migrate_1_6_to_1_7 } from "./step-1_6_to_1_7";
 import { migrate_character_1_1_to_1_2, migrate_settings_1_1_to_1_2 } from "./identity-1_1_to_1_2";
 import { migrate_character_1_2_to_1_3, migrate_settings_1_2_to_1_3 } from "./identity-1_2_to_1_3";
 import { migrate_character_1_3_to_1_4, migrate_settings_1_3_to_1_4 } from "./identity-1_3_to_1_4";
 import { migrate_character_1_4_to_1_5, migrate_settings_1_4_to_1_5 } from "./identity-1_4_to_1_5";
 import { migrate_character_1_5_to_1_6, migrate_settings_1_5_to_1_6 } from "./identity-1_5_to_1_6";
+import { migrate_character_1_6_to_1_7, migrate_settings_1_6_to_1_7 } from "./identity-1_6_to_1_7";
 
 export type { MigrationStep };
 export {
@@ -43,20 +45,23 @@ export {
   migrate_1_3_to_1_4,
   migrate_1_4_to_1_5,
   migrate_1_5_to_1_6,
+  migrate_1_6_to_1_7,
   migrate_character_1_1_to_1_2,
   migrate_character_1_2_to_1_3,
   migrate_character_1_3_to_1_4,
   migrate_character_1_4_to_1_5,
   migrate_character_1_5_to_1_6,
+  migrate_character_1_6_to_1_7,
   migrate_settings_1_1_to_1_2,
   migrate_settings_1_2_to_1_3,
   migrate_settings_1_3_to_1_4,
   migrate_settings_1_4_to_1_5,
   migrate_settings_1_5_to_1_6,
+  migrate_settings_1_6_to_1_7,
 };
 
 /** The build's current save version (§4 `saveVersion`; S6.1 format `12-save.md`; §16.2). */
-export const SAVE_VERSION: SaveVersion = "1.6";
+export const SAVE_VERSION: SaveVersion = "1.7";
 
 /** One chain entry — the §6.3 sketch shape `{ from, to, step }` (`12-save.md`). */
 export interface MigrationChainEntry {
@@ -77,6 +82,7 @@ export const PROFILE_CHAIN: readonly MigrationChainEntry[] = [
   { from: "1.3", to: "1.4", step: migrate_1_3_to_1_4 },
   { from: "1.4", to: "1.5", step: migrate_1_4_to_1_5 },
   { from: "1.5", to: "1.6", step: migrate_1_5_to_1_6 },
+  { from: "1.6", to: "1.7", step: migrate_1_6_to_1_7 },
 ];
 
 /** The settings chain (§16.2): starts at `"1.1"`; every later boundary is an identity step. */
@@ -86,6 +92,7 @@ export const SETTINGS_CHAIN: readonly MigrationChainEntry[] = [
   { from: "1.3", to: "1.4", step: migrate_settings_1_3_to_1_4 },
   { from: "1.4", to: "1.5", step: migrate_settings_1_4_to_1_5 },
   { from: "1.5", to: "1.6", step: migrate_settings_1_5_to_1_6 },
+  { from: "1.6", to: "1.7", step: migrate_settings_1_6_to_1_7 },
 ];
 
 /** The character chain (§16.2): starts at `"1.1"`; every later boundary is an identity step. */
@@ -95,6 +102,7 @@ export const CHARACTER_CHAIN: readonly MigrationChainEntry[] = [
   { from: "1.3", to: "1.4", step: migrate_character_1_3_to_1_4 },
   { from: "1.4", to: "1.5", step: migrate_character_1_4_to_1_5 },
   { from: "1.5", to: "1.6", step: migrate_character_1_5_to_1_6 },
+  { from: "1.6", to: "1.7", step: migrate_character_1_6_to_1_7 },
 ];
 
 /* ------------------------------------------------------------------ *

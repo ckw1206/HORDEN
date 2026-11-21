@@ -56,7 +56,7 @@ describe("R-23.2 four gear rarities", () => {
   it("R-23.2: are common, rare, epic, ultimate, each with an affix count and a max level", () => {
     expect(GEAR_RARITIES).toEqual(["common", "rare", "epic", "ultimate"]);
     expect(GEAR_RARITIES.map((r) => GEAR_AFFIX_COUNT[r])).toEqual([1, 2, 3, 4]);
-    expect(GEAR_RARITIES.map((r) => GEAR_UPGRADE_MAX[r])).toEqual([4, 6, 8, 10]);
+    expect(GEAR_RARITIES.map((r) => GEAR_UPGRADE_MAX[r])).toEqual([10, 10, 10, 10]);
   });
 });
 
@@ -166,9 +166,9 @@ describe("R-23.5 the affix pool", () => {
 
 describe("R-23.6 upgrade totals match 20-equipment.md §6", () => {
   it.each([
-    ["common", 24, 0, 300],
-    ["rare", 48, 1, 1260],
-    ["epic", 80, 6, 3600],
+    ["common", 120, 15, 3300],
+    ["rare", 120, 15, 4950],
+    ["epic", 120, 15, 6600],
     ["ultimate", 120, 15, 9900],
   ] as const)("%s", (rarity, shards, cores, gold) => {
     let s = 0;
@@ -184,7 +184,7 @@ describe("R-23.6 upgrade totals match 20-equipment.md §6", () => {
     expect([s, c, g]).toEqual([shards, cores, gold]);
   });
   it("an item at its maximum has no next step", () => {
-    expect(upgradeCost("common", 4)).toBeNull();
+    expect(upgradeCost("common", 10)).toBeNull();
   });
 });
 

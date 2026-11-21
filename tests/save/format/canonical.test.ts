@@ -539,10 +539,13 @@ const BASE_PROFILE: ProfileDoc = {
         affixes: [{ affixId: "honed", q: 0.9 }],
         spent: { ember_shard: 8, aether_core: 1, gold: 69 },
         rerolls: 1,
+        attempts: 2,
+        broken: false,
       },
     ],
     equipped: { archer: { weapon: 3 }, mage: {}, warrior: {} },
     materials: { ember_shard: 20, aether_core: 2 },
+    mendingSigils: 1,
     quarantined: [],
   },
   skillTrees: {
@@ -738,9 +741,9 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         '"statistics":{"totalEssenceEarned":199340,"bestRunScore":41220,"bestSurvivalTimeS":2183,' +
         '"totalPlaytimeS":183420,"creaturesUnlocked":2,"stagesCompleted":47,"bossesDefeated":12,' +
         '"totalKills":841203,"totalRuns":391},"unlocks":{"ownedCreatureIds":["aquafin","emberling"]},' +
-        '"inventory":{"quarantined":[],"materials":{"aether_core":2,"ember_shard":20},' +
+        '"inventory":{"quarantined":[],"mendingSigils":1,"materials":{"aether_core":2,"ember_shard":20},' +
         '"equipped":{"warrior":{},"mage":{},"archer":{"weapon":3}},' +
-        '"items":[{"rerolls":1,"spent":{"gold":69,"aether_core":1,"ember_shard":8},' +
+        '"items":[{"broken":false,"attempts":2,"rerolls":1,"spent":{"gold":69,"aether_core":1,"ember_shard":8},' +
         '"affixes":[{"q":0.9,"affixId":"honed"}],"upgradeLevel":2,"rarity":"rare",' +
         '"baseId":"windthread_longbow","uid":3}],"nextItemUid":4},' +
         '"skillTrees":{"byClass":{"warrior":{"essenceSpent":30,"allocated":{"w1":1}},' +

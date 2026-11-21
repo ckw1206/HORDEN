@@ -17,6 +17,8 @@ export function itemRecord(uid: number, over: Partial<ItemRecord> = {}): ItemRec
     affixes: [{ affixId: "fierce", q: 0.9 }],
     spent: { ember_shard: 0, aether_core: 0, gold: 0 },
     rerolls: 0,
+    attempts: 0,
+    broken: false,
     ...over,
   };
 }
@@ -25,6 +27,7 @@ export interface GearDocOptions {
   readonly gold?: number;
   readonly shards?: number;
   readonly cores?: number;
+  readonly sigils?: number;
   readonly equipped?: ProfileDoc["inventory"]["equipped"];
 }
 
@@ -41,6 +44,7 @@ export function gearDoc(items: ItemRecord[], over: GearDocOptions = {}): Profile
       items,
       equipped: over.equipped ?? base.inventory.equipped,
       materials: { ember_shard: over.shards ?? 0, aether_core: over.cores ?? 0 },
+      mendingSigils: over.sigils ?? 0,
     },
   };
 }

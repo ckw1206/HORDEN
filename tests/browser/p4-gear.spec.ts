@@ -64,6 +64,8 @@ async function seedProfile(page: Page): Promise<void> {
           upgradeLevel: 0,
           spent: { ember_shard: 0, aether_core: 0, gold: 0 },
           rerolls: 0,
+          attempts: 0,
+          broken: false,
         },
       ];
       doc.inventory.nextItemUid = seed.robe.uid + 1;

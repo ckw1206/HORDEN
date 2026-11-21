@@ -27,6 +27,7 @@ import type {
   LoadResult,
   TreeResult,
   TreeRefusal,
+  UpgradeOutcome,
   ProfileDoc,
 } from "@/services/save";
 import type { SettingsService } from "@/services/settings";
@@ -38,7 +39,8 @@ export interface HubPortSave {
   /** `R-23.1` — each camp operation is one atomic profile write; a refusal changes nothing, a failed write rejects. */
   equipItem(classId: string, uid: number): Promise<CampResult>;
   unequipSlot(classId: string, slot: GearSlot): Promise<CampResult>;
-  upgradeItem(uid: number): Promise<CampResult>;
+  upgradeItem(uid: number): Promise<CampResult<{ readonly outcome?: UpgradeOutcome }>>;
+  repairItem(uid: number): Promise<CampResult>;
   rerollAffix(uid: number, affixIndex: number): Promise<CampResult>;
   salvageItem(uid: number): Promise<CampResult>;
   /** `R-22.14`, `R-22.4` — a tree action is one atomic profile write, like a camp operation. */
@@ -78,11 +80,14 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
         upgradeLevel: item.upgradeLevel,
         affixes: item.affixes.map((affix) => ({ affixId: affix.affixId, q: affix.q })),
         rerolls: item.rerolls,
+        broken: item.broken,
+        spent: { ...item.spent },
       }))
       .sort((a, b) => a.uid - b.uid),
     equipped,
     emberShards: inv.materials.ember_shard,
     aetherCores: inv.materials.aether_core,
+    mendingSigils: inv.mendingSigils,
   };
 }
 
@@ -118,6 +123,9 @@ const CAMP_REASON: Readonly<Record<CampRefusal, Extract<CampOutcome, { ok: false
   "empty-slot": "NOT_FOUND",
   "inventory-full": "NOT_ALLOWED",
   "max-level": "MAX_LEVEL",
+  "item-broken": "ITEM_BROKEN",
+  "not-broken": "NOT_ALLOWED",
+  "no-sigil": "NO_SIGIL",
   insufficient: "INSUFFICIENT_MATERIALS",
   "bad-affix-index": "NOT_ALLOWED",
   "no-affix-candidate": "NOT_ALLOWED",
@@ -140,9 +148,11 @@ const TREE_REASON: Readonly<Record<TreeRefusal, Extract<TreeOutcome, { ok: false
 /** Build the port over `deps`. */
 export function createHubPort(deps: HubPortDeps): HubPort {
   /** One camp operation: refused while a run is live, a rejected write is `WRITE_FAILED`, a commit re-publishes the profile. */
-  async function camp(op: () => Promise<CampResult>): Promise<CampOutcome> {
+  async function camp(
+    op: () => Promise<CampResult<{ readonly outcome?: UpgradeOutcome }>>,
+  ): Promise<CampOutcome> {
     if (deps.isRunLive()) return { ok: false, reason: "RUN_LIVE" };
-    let result: CampResult;
+    let result: CampResult<{ readonly outcome?: UpgradeOutcome }>;
     try {
       result = await op();
     } catch {
@@ -159,7 +169,7 @@ export function createHubPort(deps: HubPortDeps): HubPort {
       return { ok: false, reason: goldOnly ? "INSUFFICIENT_GOLD" : CAMP_REASON[result.reason] };
     }
     deps.onProfileChanged?.(toProfileReadModel(result.doc));
-    return { ok: true };
+    return result.outcome === undefined ? { ok: true } : { ok: true, upgrade: result.outcome };
   }
 
   /** One tree action: refused while a run is live, a rejected write is `WRITE_FAILED`, a commit re-publishes the profile. */
@@ -190,6 +200,7 @@ export function createHubPort(deps: HubPortDeps): HubPort {
           : deps.save.equipItem(classId, uid),
       ),
     upgradeItem: (uid) => camp(() => deps.save.upgradeItem(uid)),
+    repairItem: (uid) => camp(() => deps.save.repairItem(uid)),
     rerollAffix: (uid, affixIndex) => camp(() => deps.save.rerollAffix(uid, affixIndex)),
     salvageItem: (uid) => camp(() => deps.save.salvageItem(uid)),
     allocateTreeNode: (classId, nodeId) => tree(() => deps.save.allocateTreeNode(classId, nodeId)),

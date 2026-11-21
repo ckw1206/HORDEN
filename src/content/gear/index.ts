@@ -73,6 +73,10 @@ export {
   GOLD_RUNS_TO_MAX_MAX,
   GOLD_MODEL_KILLS,
   GOLD_MODEL_KILL_AMOUNT_MEAN,
+  GEAR_UPGRADE_RISK_FROM,
+  GEAR_UPGRADE_ODDS,
+  GEAR_UPGRADE_RISK_MULT,
+  REPAIR_SIGILS,
 } from "./constants";
 export { AFFIXES, IMPLICIT_STAT } from "./affixes";
 export { BASE_ITEMS } from "./bases";
@@ -87,7 +91,9 @@ export {
   itemStatEntries,
   rerollGold,
   rollableAffixes,
+  upgradeBudgetMult,
   upgradeCost,
+  upgradeOdds,
 } from "./stats";
 export type { GearStatKey, UpgradeCost } from "./stats";
 export { validateGear } from "./validate";
