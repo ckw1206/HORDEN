@@ -893,6 +893,7 @@ InputFrame {
 **R-14.9 — Pause.** `PAUSED` freezes all gameplay systems (R-14.3); the pause UI is React/Zustand state and does not mutate sim. Resuming clears the accumulator to 0 (never banks paused time).
 
 **R-14.10 — Run results.** `RUN_RESULTS` freezes the sim; it reads a final snapshot to compute statistics (R-15.1). No sim mutation occurs after entering it except `CleanupSystem`.
+**Amendment (`DECISIONS.md` D-583).** On the tick `RUN_RESULTS` is entered from a victory, `StageSystem` first settles that tick's deaths (`settleDeaths`, R-9.3), collects the loot still on the ground (R-23.12) and builds the run result. From then on no sim mutation occurs except `CleanupSystem`.
 
 **R-14.11 — Accessibility-driven sim flags.** `reduceMotion` and similar settings affect only `render` and `ui`. The single exception is `BOSS_INTRO` duration (R-4.6, R-12.9); that flag is passed into sim config at run start and never read from the DOM mid-run.
 
@@ -918,7 +919,7 @@ InputFrame {
 | Survival scoreboard | `floor(score / SURVIVAL_ESSENCE_DIVISOR)` | `SURVIVAL_ESSENCE_DIVISOR = 100` |
 
 **R-15.4 — Run reward calculation.** Run rewards are the sum of (a) all Essence banked during the run (kills, elites, bosses), (b) the completion bonus (R-15.3), and (c) the survival scoreboard Essence in Survival. The total is added to the persistent Essence balance at `RUN_RESULTS` and the transaction is persisted once (R-18.8).
-**Amendment (`DECISIONS.md` D-583).** "All Essence banked during the run" includes every enemy that dies on the tick the run ends. On a victory the kill rewards of R-9.3 for that tick's deaths (Essence, kill tally and loot) are settled before the result is built, so the result's `essenceEarned` and `essenceBySource` equal the run's ledger and nothing is banked after the run result is built (R-14.10).
+**Amendment (`DECISIONS.md` D-583).** "All Essence banked during the run" includes every enemy that dies on the tick the run ends. On a victory the kill rewards of R-9.3 for that tick's deaths (Essence, kill tally and loot) are settled before the result is built, so the result's `essenceEarned` and `essenceBySource` equal the run's ledger and nothing is banked after the run result is built (R-14.10 as amended).
 
 **R-15.5 — Permanent upgrades. RETIRED (tombstone).** Replaced by R-15.15 (the Lab is retired). The five upgrades, their cost formulas and `META_UPGRADE_LEVEL_MAX` no longer apply.
 
