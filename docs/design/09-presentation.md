@@ -693,7 +693,7 @@ Animation is a function of the snapshot, the events and the **render clock** (th
 | Waddle | The model rolls about its own forward axis by `PRES_WADDLE_MAX_DEG × recipe.waddle × cos(phase)`, faded in with speed like the squash: one roll left and right per walk cycle, a quarter cycle off the squash. A standing model does not roll. |
 | Spawn pop | A newly seen handle scales from 0 to 1 over `PRES_SPAWN_POP_S`, eased out: most of the growth lands in the first third of the window and the last of it settles. |
 | Joint swing | A jointed model's head, arms, legs and tail turn about their pivots by the walk, idle and hit channels of `R-27.3`, in the vertex shader, from a per-instance pose the animator writes next to the matrix (`23` §6). The walk channel uses the same walk phase as the squash, so feet do not skate. |
-| Loot pickups | Spin, bob, the Epic and Ultimate pulse and the gold heap's sparkle blink (§15.3) run on the render clock; spin, bob and sparkle take a phase from the entity handle. A held frame (R-28.8) does not apply them again. The pulse scales the pickup and the Ultimate's ring, never the beam's width. Nothing on a pickup swings its brightness at 2 Hz or faster (`DECISIONS.md` D-574), and reduced motion (R-25.6) stills all of it. `tests/browser/loot-flicker.spec.ts` holds D-574's pop, blink and flicker limits. |
+| Loot pickups | Spin, bob, the Epic and Ultimate pulse and the gold heap's sparkle blink (§15.3) run on the render clock; spin, bob and sparkle take a phase from the entity handle. A held frame (R-28.8) does not apply them again. The pulse scales the pickup and the Ultimate's ring, never the beam's width. Nothing on a pickup swings its brightness at `LOOT_FLICKER_BAND_HZ` or faster by more than `LOOT_FLICKER_AMP_MAX` (R-24.17, `DECISIONS.md` D-574), and reduced motion (R-25.6) stills all of it. `tests/browser/loot-flicker.spec.ts` holds R-24.17's pop, blink and flicker limits. |
 
 Per-instance state (phase, flash-until, recoil-until, pop-start) and the pose lane (`23` §6) live in typed arrays preallocated at each kind's instance capacity, so the animation driver allocates nothing per frame (§4.4).
 
@@ -1226,7 +1226,7 @@ across ticks. Beams, rings and sparkles are three more pooled sets (`render/scen
   common;
 - Epic pulses slowly (0.8 Hz, 15% either side); Ultimate pulses faster (1.2 Hz, 8% either side) and
   adds a ground ring that swells with it. The beam's width never pulses (`DECISIONS.md` D-574);
-- the gold heap's sparkle blinks at 1.2 Hz, under the 2 Hz flicker band of D-574;
+- the gold heap's sparkle blinks at 1.2 Hz, under R-24.17's `LOOT_FLICKER_BAND_HZ` (`DECISIONS.md` D-574);
 - materials use their crystal meshes and colours.
 
 `LootCollected` triggers a short pull-in streak to the player and the `08` §16.4 toast. Colour

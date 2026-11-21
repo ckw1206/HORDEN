@@ -27,8 +27,13 @@ const LOOT_LANES: readonly number[] = [
   MESH_KIND.GOLD_HEAP,
 ];
 
-/** Two planes closer than this, metres, are one plane to a depth buffer at pickup range. */
-const PLANE_EPS_M = 1e-4;
+/**
+ * Two planes closer than this, metres, are one plane to a depth buffer at pickup range. A 24-bit
+ * buffer resolves about z² / (near × 2²⁴) at view distance z: with the near plane at 0.1 m
+ * (`scene-config.ts` `nearM`) that is 30² / (0.1 × 16 777 216) ≈ 5.4e-4 m at 30 m. This is about
+ * twice that, so a pair the buffer cannot order there counts as one plane.
+ */
+const PLANE_EPS_M = 1e-3;
 const NORMAL_DOT_MIN = 0.9999;
 /** Shared area below this, square metres, is an edge touching, not a face. */
 const AREA_EPS_M2 = 1e-7;

@@ -1966,6 +1966,15 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 |---|---|---|---|
 | `DAMAGE_NUMBERS_DEFAULT` | true | on / off | R-24.16 |
 
+**R-24.17 — Loot flicker limit.** A loot or gold pickup's motion (spin, bob, pulse, sparkle; `09` §10.10, §15.3) never makes it flicker. Its mean luma, over its own pixels and over a fixed disc sized from its footprint at its distance, swings by at most `LOOT_FLICKER_AMP_MAX` at any frequency of `LOOT_FLICKER_BAND_HZ` or above. With a still camera, its pixels pop or blink in at most `LOOT_POP_RATE_MAX` of frames; under an orbiting camera it adds at most `LOOT_ORBIT_EXCESS_MAX` to the pop or blink rate of the ground around it. Under `reduceMotion` (R-25.6) nothing on it changes. Render only; measured by `tests/browser/loot-flicker.spec.ts`, which holds the method, and set from the measurements in `DECISIONS.md` D-574.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `LOOT_FLICKER_BAND_HZ` | 2 | Hz | R-24.17 |
+| `LOOT_FLICKER_AMP_MAX` | 1.5 | luma levels of 255, either side | R-24.17 |
+| `LOOT_POP_RATE_MAX` | 0.05 | share of frames | R-24.17 |
+| `LOOT_ORBIT_EXCESS_MAX` | 0.05 | share of frames | R-24.17 |
+
 ---
 
 ## 25. Skill visual effects

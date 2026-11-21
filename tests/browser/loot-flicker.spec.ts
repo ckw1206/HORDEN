@@ -18,17 +18,22 @@ import { collectErrors, assertNoErrors } from "./m0-canvas.assert";
  * - pop rate: the share of frame steps in which more than `POP_AREA` of the pixels change luma by
  *   more than `POP_LUMA`;
  * - blink rate: the same for pixels that change by more than `POP_LUMA` and straight back;
- * - flicker amplitude: the largest swing of the mean luma at or above `FLICKER_HZ`, from a DFT of
- *   the 240 frames (a pulse or blink too fast reads as flicker however smooth each step is);
+ * - flicker amplitude: the largest swing of the mean luma at or above `LOOT_FLICKER_BAND_HZ`, from
+ *   a DFT of the 240 frames (a pulse or blink too fast reads as flicker however smooth each step
+ *   is); the whole amplitude spectrum is kept as well;
  * - reversal ratio, HF ratio and activity, recorded for the report (D-574 says why the HF ratio
  *   is not a gate: an aliased edge stepping once scores 2, so the empty ground scores 1.84).
  *
- * With a still camera these are also taken over the pickup's own pixels (those that differ from
- * the empty crop in any frame). The gates are D-574's: with reduced motion nothing changes; with
- * motion a pickup's own pixels pop or blink in at most `STILL_CAMERA_MAX` of the frames and swing
- * at most `FLICKER_AMP_MAX` in the flicker band; under the orbit a pickup adds at most
- * `ORBIT_EXCESS_MAX` (pops, blinks) and `FLICKER_AMP_MAX` (flicker) over the busier of the control
- * crop and itself with reduced motion on the same arc.
+ * These are taken over the whole crop and over a fixed disc about the pickup sized from its
+ * distance (`DISC_RADIUS_M`); with a still camera, also over the pickup's own pixels (those that
+ * differ from the empty crop in any frame). The own-pixel mask grows with the glow, so a mean over
+ * it alone dilutes a pulse once bloom lights the crop; the disc does not. The gates are
+ * `R-24.17`'s, each on the larger of the own-pixel and disc readings: with reduced motion nothing
+ * changes; with motion a pickup pops or blinks in at most `LOOT_POP_RATE_MAX` of the frames and
+ * swings at most `LOOT_FLICKER_AMP_MAX` in the band. Under the orbit a pickup adds at most
+ * `LOOT_ORBIT_EXCESS_MAX` (pops, blinks) over the busier of two baselines on the same arc, the
+ * control crop and itself with reduced motion, and at most `LOOT_FLICKER_AMP_MAX` of flicker over
+ * them, subtracted frequency bin by frequency bin, at the distances in `ORBIT_FLICKER_GATED_M`.
  *
  * The matrix is `?post=on|off` × reduced motion on/off. Writes `artifacts/loot-flicker/`
  * (`metrics.json`, one frame strip per cell, the first frame of each row); `LOOT_FLICKER_TAG`
@@ -58,18 +63,37 @@ const MASK_LUMA = 12;
 /** A pop or blink needs at least this many pixels, so a pickup a few pixels across is not all noise. */
 const POP_MIN_PX = 16;
 /**
- * Brightness modulation at or above this rate reads as flicker, not as a pulse: WCAG 2.2 counts
- * three flashes a second as the limit (success criterion 2.3.1); 2 Hz leaves a margin under it.
+ * The fixed region: a disc about the pickup's projected centre, projected through the frame's
+ * camera from the pickup's ground footprint at its drawn scale (`render/scene/visuals.ts`
+ * `footprintM` × the lane's scale), and never smaller than this many metres: the pickup's unit size
+ * (`render/models/recipes/objects/dims.ts` `PICKUP_DIAMETER_M`, taken as a radius). It holds the
+ * pickup's body at every distance and does not grow with the glow around it, as the threshold mask
+ * does once bloom lights the whole crop.
  */
-const FLICKER_HZ = 2;
-/** The most a pickup's mean luma may swing at or above `FLICKER_HZ`, luma levels either side (D-574). */
-const FLICKER_AMP_MAX = 1.5;
+const DISC_RADIUS_M = 0.3;
+/** A disc never shrinks below this radius, pixels, so it keeps more than `POP_MIN_PX` pixels. */
+const DISC_MIN_PX = 4;
+/**
+ * `R-24.17` `LOOT_FLICKER_BAND_HZ`: brightness modulation at or above this rate is flicker. A margin
+ * chosen under WCAG 2.2 SC 2.3.1's three-flashes limit. With the Hann window over 240 frames the
+ * band's real lower edge is about 1.75 Hz: a line half a bin under 2 Hz leaks into the 2 Hz bin.
+ */
+const LOOT_FLICKER_BAND_HZ = 2;
+/** `R-24.17` `LOOT_FLICKER_AMP_MAX`: luma levels either side, in the band. */
+const LOOT_FLICKER_AMP_MAX = 1.5;
 /** A still frame sequence: the DFT of a constant leaves only rounding, far under a luma level. */
 const STILL_FLICKER_EPS = 1e-6;
-/** With motion and a still camera: the most frames a pickup's own pixels may pop or blink in (D-574). */
-const STILL_CAMERA_MAX = 0.05;
-/** With motion and the orbit: the most a pickup may pop or blink over its baselines (D-574). */
-const ORBIT_EXCESS_MAX = 0.05;
+/** `R-24.17` `LOOT_POP_RATE_MAX`: with motion and a still camera, the share of frames that pop or blink. */
+const LOOT_POP_RATE_MAX = 0.05;
+/** `R-24.17` `LOOT_ORBIT_EXCESS_MAX`: under the orbit, the pop or blink rate a pickup adds. */
+const LOOT_ORBIT_EXCESS_MAX = 0.05;
+/**
+ * The orbit's flicker gate holds at these distances only. Further out the pickup is a few pixels
+ * among ground and props that sweep through the crop; their swing in the band is several luma
+ * levels on every pickup and the control crop alike, so the pickup's own line cannot be told
+ * from it there (`DECISIONS.md` D-574).
+ */
+const ORBIT_FLICKER_GATED_M: readonly number[] = [2, 6];
 const DISTANCES_M = [2, 6, 15, 30] as const;
 /**
  * Where the player stands and the camera's yaw: facing −Z from 25 m along −Z from the spawn, where the
@@ -113,18 +137,28 @@ interface Metrics {
   /** Mean |L(t+1) − L(t)| per pixel per step, over the crop's mean luma. */
   readonly activity: number;
   readonly meanLuma: number;
-  /** The largest modulation of the mean luma at or above `FLICKER_HZ`, luma levels either side. */
+  /** The largest modulation of the mean luma at or above `LOOT_FLICKER_BAND_HZ`, luma levels either side. */
   readonly flickerAmp: number;
   /** Its frequency, Hz. */
   readonly flickerHz: number;
-  /** The largest modulation below `FLICKER_HZ` (a slow pulse or bob), luma levels either side. */
+  /** The largest modulation below `LOOT_FLICKER_BAND_HZ` (a slow pulse or bob), luma levels either side. */
   readonly slowAmp: number;
+  /** The modulation of the mean luma at bin b + 1, i.e. (b + 1) × 60 / `FRAMES` Hz. */
+  readonly spectrum: number[];
 }
 
-/** A crop's metrics over all its pixels, and over the pickup's own pixels (still camera only). */
+/**
+ * A crop's metrics over all its pixels, over the fixed disc about the pickup, and over the
+ * pickup's own pixels (still camera only).
+ */
 interface CropMetrics extends Metrics {
   readonly name: string;
   readonly pickup: Metrics | null;
+  readonly disc: Metrics;
+  /** The disc's radius, pixels. */
+  readonly discPx: number;
+  /** Over the disc that holds a heap and its sparkle; `null` for a pickup with no sparkle. */
+  readonly sparkle: Metrics | null;
   readonly centre: readonly [number, number];
 }
 
@@ -199,6 +233,13 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
           setLook(look: Record<string, unknown>): void;
           setReducedMotion(on: boolean): void;
         };
+      };
+      const actors = (await import(/* @vite-ignore */ k.actorsUrl)) as {
+        LOOT_LANES: readonly { lane: number; scale: number; sparkle: boolean }[];
+        LOOT_SPARKLE_LIFT_M: number;
+      };
+      const visuals = (await import(/* @vite-ignore */ k.visualsUrl)) as {
+        VISUALS: readonly { liftM: number; footprintM: number }[];
       };
       const config = (await import(/* @vite-ignore */ k.configUrl)) as {
         CAMERA_CONFIG: { defaultPitchRad: number };
@@ -292,11 +333,15 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
             }
             return out;
           };
-          const centreOf = (psi: number, i: number): [number, number] => {
-            const s = offsets[i]!;
+          /**
+           * Pickup `i`'s projected centre, or the point `ds` metres to its screen-right at height
+           * `y` metres.
+           */
+          const centreOf = (psi: number, i: number, ds = 0, y = 0.35): [number, number] => {
+            const s = offsets[i]! + ds;
             return project(
               k.at[0] + Math.sin(psi) * distanceM - Math.cos(psi) * s,
-              0.35,
+              y,
               k.at[1] + Math.cos(psi) * distanceM + Math.sin(psi) * s,
             );
           };
@@ -308,7 +353,7 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
           const read = (centres: [number, number][], out: Float32Array[], frame: number): void => {
             ctx.drawImage(canvas, 0, 0);
             const img = ctx.getImageData(0, 0, probe.width, probe.height).data;
-            for (let c = 0; c < n; c += 1) {
+            for (let c = 0; c < centres.length; c += 1) {
               const x0 = Math.round(centres[c]![0] - k.crop / 2);
               const y0 = Math.round(centres[c]![1] - k.crop / 2);
               const L = out[c]!;
@@ -341,7 +386,44 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
           };
           for (let i = 0; i < k.settle; i += 1) step();
           const centres = kinds.map((_, i) => centreOf(yaw, i));
-          const stacks = kinds.map(() => new Float32Array(px * k.frames));
+          const lanes = kinds.map((kind) => actors.LOOT_LANES.find((l) => l.lane === kind));
+          // The disc's radius: the pickup's ground footprint at its drawn scale, and never under
+          // `discM`.
+          const bodyM = kinds.map((kind, i) => {
+            const lane = lanes[i];
+            return lane === undefined
+              ? k.discM
+              : Math.max(k.discM, visuals.VISUALS[kind]!.footprintM * lane.scale);
+          });
+          /** The radius in pixels of `m` metres about `at`, at pickup `i`'s distance and height `y`. */
+          const pxOf = (i: number, m: number, y: number, at: [number, number]): number => {
+            const edge = centreOf(yaw, i, m, y);
+            const r = Math.hypot(edge[0] - at[0], edge[1] - at[1]);
+            return Math.min(k.crop / 2, Math.max(k.discMinPx, r));
+          };
+          const discPx = kinds.map((_, i) => pxOf(i, bodyM[i]!, 0.35, centres[i]!));
+          // A heap's sparkle hangs above its body, out of the body's disc and, near, out of the
+          // crop. The heap is also read through a disc that holds the body and the sparkle both,
+          // from a crop of its own centred between them, so the sparkle weighs as a part of the
+          // pickup does.
+          const sparkleOf: number[] = [];
+          const sparklePx: number[] = [];
+          const readAt = centres.slice();
+          for (let i = 0; i < n; i += 1) {
+            const lane = lanes[i];
+            if (lane === undefined || !lane.sparkle) {
+              sparkleOf.push(-1);
+              sparklePx.push(0);
+              continue;
+            }
+            const top = visuals.VISUALS[kinds[i]!]!.liftM + actors.LOOT_SPARKLE_LIFT_M * lane.scale;
+            const mid = (0.35 + top) / 2;
+            const at = centreOf(yaw, i, 0, mid);
+            sparkleOf.push(readAt.length);
+            sparklePx.push(pxOf(i, bodyM[i]! + (top - 0.35) / 2, mid, at));
+            readAt.push(at);
+          }
+          const stacks = readAt.map(() => new Float32Array(px * k.frames));
           let drift = 0;
           const strip = document.createElement("canvas");
           strip.width = k.crop * k.stripFrames;
@@ -350,7 +432,7 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
           let first = "";
           for (let f = 0; f < k.frames; f += 1) {
             step();
-            read(centres, stacks, f);
+            read(readAt, stacks, f);
             if (f === 0) first = probe.toDataURL("image/png");
             for (let c = 0; c < n; c += 1) {
               const now = centreOf(yaw, c);
@@ -415,6 +497,7 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
             let flickerAmp = 0;
             let flickerHz = 0;
             let slowAmp = 0;
+            const spectrum: number[] = [];
             let wsum = 0;
             for (let f = 0; f < k.frames; f += 1)
               wsum += 0.5 - 0.5 * Math.cos((2 * Math.PI * f) / (k.frames - 1));
@@ -434,8 +517,10 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
                 flickerHz = hz;
               }
               if (hz < k.flickerHz && amp > slowAmp) slowAmp = amp;
+              spectrum.push(amp);
             }
             return {
+              spectrum,
               flickerAmp,
               flickerHz,
               slowAmp,
@@ -461,10 +546,28 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
                 }
               }
             }
+            /** A disc of radius `r` about (`cx`, `cy`), in crop pixels. */
+            const discMask = (cx: number, cy: number, r: number): Uint8Array => {
+              const out = new Uint8Array(px);
+              for (let y = 0; y < k.crop; y += 1) {
+                for (let x = 0; x < k.crop; x += 1) {
+                  if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) out[y * k.crop + x] = 1;
+                }
+              }
+              return out;
+            };
+            const cx = centres[c]![0] - Math.round(centres[c]![0] - k.crop / 2);
+            const cy = centres[c]![1] - Math.round(centres[c]![1] - k.crop / 2);
+            const sp = sparkleOf[c]!;
+            const spCx = sp < 0 ? 0 : readAt[sp]![0] - Math.round(readAt[sp]![0] - k.crop / 2);
+            const spCy = sp < 0 ? 0 : readAt[sp]![1] - Math.round(readAt[sp]![1] - k.crop / 2);
             return {
               name: k.row[c] ?? "control",
               ...measure(L, null),
               pickup: mask === null ? null : measure(L, mask),
+              disc: measure(L, discMask(cx, cy, discPx[c]!)),
+              discPx: discPx[c]!,
+              sparkle: sp < 0 ? null : measure(stacks[sp]!, discMask(spCx, spCy, sparklePx[c]!)),
               centre: centres[c]!,
             };
           });
@@ -489,7 +592,9 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
       popArea: POP_AREA,
       maskLuma: MASK_LUMA,
       popMinPx: POP_MIN_PX,
-      flickerHz: FLICKER_HZ,
+      flickerHz: LOOT_FLICKER_BAND_HZ,
+      discM: DISC_RADIUS_M,
+      discMinPx: DISC_MIN_PX,
       stripFrom: STRIP_FROM,
       stripFrames: STRIP_FRAMES,
       baseYaw: BASE_YAW_RAD,
@@ -499,6 +604,8 @@ async function mount(page: Page, post: "on" | "off"): Promise<void> {
       eyeBackM: 0,
       sceneUrl: "/src/render/scene/index.ts",
       configUrl: "/src/render/scene/scene-config.ts",
+      actorsUrl: "/src/render/scene/loot-actors.ts",
+      visualsUrl: "/src/render/scene/visuals.ts",
     },
   );
 }
@@ -509,10 +616,31 @@ const savePng = (path: string, dataUrl: string): void => {
 
 const fmt = (v: number | null): string => (v === null ? "  -  " : v.toFixed(3));
 
+/**
+ * The largest amount `m`'s spectrum stands above the larger of two baselines' in one frequency
+ * bin, in the flicker band, and that bin's frequency.
+ */
+function bandExcess(m: Metrics, a: Metrics, b: Metrics): { amp: number; hz: number } {
+  let amp = 0;
+  let hz = 0;
+  for (let bin = 0; bin < m.spectrum.length; bin += 1) {
+    const f = ((bin + 1) * 60) / FRAMES;
+    if (f < LOOT_FLICKER_BAND_HZ) continue;
+    const over = m.spectrum[bin]! - Math.max(a.spectrum[bin]!, b.spectrum[bin]!);
+    if (over > amp) {
+      amp = over;
+      hz = f;
+    }
+  }
+  return { amp, hz };
+}
+
 test.describe("loot flicker", () => {
   test.use({ viewport: { width: 960, height: 640 } });
 
-  test("@LootFlicker loot pickups do not pop or flicker frame to frame", async ({ page }) => {
+  test("@LootFlicker R-24.17: loot pickups do not pop or flicker frame to frame", async ({
+    page,
+  }) => {
     test.setTimeout(60 * 60_000);
     mkdirSync(ARTIFACTS, { recursive: true });
     const cells: Cell[] = [];
@@ -549,7 +677,11 @@ test.describe("loot flicker", () => {
                 r.crops
                   .map(
                     (c) =>
-                      `  ${c.name.padEnd(20)} pop ${fmt(c.popRate)} blink ${fmt(c.blinkRate)} hf ${fmt(c.hfRatio)} rev ${fmt(c.reversalRatio)} act ${fmt(c.activity)}` +
+                      `  ${c.name.padEnd(20)} pop ${fmt(c.popRate)} blink ${fmt(c.blinkRate)} hf ${fmt(c.hfRatio)} rev ${fmt(c.reversalRatio)} act ${fmt(c.activity)} flick ${fmt(c.flickerAmp)}@${c.flickerHz}` +
+                      ` | disc ${c.discPx.toFixed(1)}px pop ${fmt(c.disc.popRate)} blink ${fmt(c.disc.blinkRate)} flick ${fmt(c.disc.flickerAmp)}@${c.disc.flickerHz}` +
+                      (c.sparkle === null
+                        ? ""
+                        : ` | sparkle pop ${fmt(c.sparkle.popRate)} blink ${fmt(c.sparkle.blinkRate)} flick ${fmt(c.sparkle.flickerAmp)}@${c.sparkle.flickerHz}`) +
                       (c.pickup === null
                         ? ""
                         : ` | own ${c.pickup.area}px pop ${fmt(c.pickup.popRate)} blink ${fmt(c.pickup.blinkRate)} rev ${fmt(c.pickup.reversalRatio)} flick ${fmt(c.pickup.flickerAmp)}@${c.pickup.flickerHz} slow ${fmt(c.pickup.slowAmp)}`),
@@ -579,24 +711,26 @@ test.describe("loot flicker", () => {
       for (const crop of cell.crops) {
         if (crop.pickup === null) continue;
         // R-25.6: a still pickup under a still camera does not change at all.
-        const max = cell.reducedMotion ? 0 : STILL_CAMERA_MAX;
-        expect.soft(crop.pickup.popRate, label(cell, crop, "pop")).toBeLessThanOrEqual(max);
-        expect.soft(crop.pickup.blinkRate, label(cell, crop, "blink")).toBeLessThanOrEqual(max);
-        // A pickup too small to have pixels of its own here (hidden, or a few pixels) has no
-        // brightness of its own to modulate.
-        if (crop.pickup.area >= POP_MIN_PX) {
+        const max = cell.reducedMotion ? 0 : LOOT_POP_RATE_MAX;
+        const ampMax = cell.reducedMotion ? STILL_FLICKER_EPS : LOOT_FLICKER_AMP_MAX;
+        // The disc always; the own pixels only where the pickup has some (hidden, or a few pixels
+        // across, it has no brightness of its own to modulate).
+        const regions: [string, Metrics][] = [["disc", crop.disc]];
+        if (crop.sparkle !== null) regions.push(["sparkle", crop.sparkle]);
+        if (crop.pickup.area >= POP_MIN_PX) regions.push(["own", crop.pickup]);
+        for (const [where, m] of regions) {
+          expect.soft(m.popRate, label(cell, crop, `${where} pop`)).toBeLessThanOrEqual(max);
+          expect.soft(m.blinkRate, label(cell, crop, `${where} blink`)).toBeLessThanOrEqual(max);
           expect
-            .soft(
-              crop.pickup.flickerAmp,
-              label(cell, crop, `flicker at ${crop.pickup.flickerHz} Hz`),
-            )
-            .toBeLessThanOrEqual(cell.reducedMotion ? STILL_FLICKER_EPS : FLICKER_AMP_MAX);
+            .soft(m.flickerAmp, label(cell, crop, `${where} flicker at ${m.flickerHz} Hz`))
+            .toBeLessThanOrEqual(ampMax);
         }
       }
     }
     // Under the orbit the ground and the props that sweep through a crop change it too: what the
     // pickup's own motion adds is measured over the busier of two baselines on the same arc, the
-    // empty control crop and the same pickup with reduced motion.
+    // empty control crop and the same pickup with reduced motion. The flicker is subtracted bin by
+    // bin, so two baselines peaking at other frequencies than the pickup do not hide its line.
     for (const cell of cells.filter((c) => c.camera === "orbit" && !c.reducedMotion)) {
       const still = cells.find(
         (c) =>
@@ -605,25 +739,34 @@ test.describe("loot flicker", () => {
           c.post === cell.post &&
           c.distanceM === cell.distanceM,
       )!;
-      const control = cell.crops[0]!;
       for (let i = 1; i < cell.crops.length; i += 1) {
         const crop = cell.crops[i]!;
         const base = still.crops[i]!;
-        expect
-          .soft(crop.popRate - Math.max(control.popRate, base.popRate), label(cell, crop, "pop"))
-          .toBeLessThanOrEqual(ORBIT_EXCESS_MAX);
-        expect
-          .soft(
-            crop.blinkRate - Math.max(control.blinkRate, base.blinkRate),
-            label(cell, crop, "blink"),
-          )
-          .toBeLessThanOrEqual(ORBIT_EXCESS_MAX);
-        expect
-          .soft(
-            crop.flickerAmp - Math.max(control.flickerAmp, base.flickerAmp),
-            label(cell, crop, `flicker at ${crop.flickerHz} Hz`),
-          )
-          .toBeLessThanOrEqual(FLICKER_AMP_MAX);
+        const control = cell.crops[0]!;
+        const regions: [string, Metrics, Metrics, Metrics][] = [
+          ["crop", crop, control, base],
+          ["disc", crop.disc, control.disc, base.disc],
+        ];
+        // The control crop has no sparkle: its disc stands in, the region the ground sweeps through.
+        if (crop.sparkle !== null && base.sparkle !== null) {
+          regions.push(["sparkle", crop.sparkle, control.disc, base.sparkle]);
+        }
+        for (const [where, m, c0, b0] of regions) {
+          expect
+            .soft(m.popRate - Math.max(c0.popRate, b0.popRate), label(cell, crop, `${where} pop`))
+            .toBeLessThanOrEqual(LOOT_ORBIT_EXCESS_MAX);
+          expect
+            .soft(
+              m.blinkRate - Math.max(c0.blinkRate, b0.blinkRate),
+              label(cell, crop, `${where} blink`),
+            )
+            .toBeLessThanOrEqual(LOOT_ORBIT_EXCESS_MAX);
+          if (!ORBIT_FLICKER_GATED_M.includes(cell.distanceM)) continue;
+          const over = bandExcess(m, c0, b0);
+          expect
+            .soft(over.amp, label(cell, crop, `${where} flicker at ${over.hz} Hz`))
+            .toBeLessThanOrEqual(LOOT_FLICKER_AMP_MAX);
+        }
       }
     }
   });
