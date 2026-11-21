@@ -1,0 +1,213 @@
+import { test, expect, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
+import { openCamp, beginRunFromCamp } from "./p2-flow";
+
+/**
+ * `@HudCurrencyFit` — the run HUD's essence and gold counters stay whole on screen at every UI
+ * scale (`08` §6.2, §13; R-28.13's narrow layout): at a short window, at the `08` §13 floor and at
+ * 1280×720, in English and in zh-Hant, with both counters at seven digits, each chip lies inside
+ * the viewport, no top-right box scrolls sideways, each number sits on one line, whole, and no
+ * icon tile or the dock draws over a chip's text.
+ *
+ * Essence reaches seven digits through the dev admin's `giveEssence`; gold has no admin command,
+ * so the gold chip's number text is set in the page to the same width just before it is measured.
+ *
+ *     pnpm exec playwright test tests/browser/hud-currency-fit.spec.ts --project=chromium
+ *
+ * Screenshots go to `artifacts/hud-fit/` (gitignored).
+ */
+
+const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/hud-fit");
+const VIEWPORTS = [
+  { width: 1000, height: 470 },
+  { width: 960, height: 540 },
+  { width: 1280, height: 720 },
+] as const;
+const LOCALES = ["en-US", "zh-Hant-TW"] as const;
+const SCALES = ["0.8", "1", "1.25", "1.5"] as const;
+const BIG = 9_999_999;
+const BIG_TEXT = String(BIG);
+
+interface Fit {
+  /** Chips whose box leaves the viewport, with the overshoot in px. */
+  offscreen: string[];
+  /** Top-right boxes that scroll sideways. */
+  sideScroll: string[];
+  /** Chips whose number is missing, cut, split over lines, or drawn over by an icon or the dock. */
+  cut: string[];
+}
+
+/** Set the gold number to seven digits and measure both chips against the viewport. */
+function measure(page: Page, big: string): Promise<Fit> {
+  return page.evaluate((bigText) => {
+    const gold = document.querySelector('[data-testid="hud-gold"]');
+    const goldText = gold?.lastChild;
+    if (goldText?.nodeType === Node.TEXT_NODE) goldText.textContent = bigText;
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+    const offscreen: string[] = [];
+    const cut: string[] = [];
+    for (const id of ["hud-essence", "hud-gold"]) {
+      const chip = document.querySelector(`[data-testid="${id}"]`);
+      if (chip === null) {
+        offscreen.push(`${id}: missing`);
+        continue;
+      }
+      const r = chip.getBoundingClientRect();
+      const over = Math.max(-r.left, r.right - vw, -r.top, r.bottom - vh);
+      if (over > 0.5) offscreen.push(`${id} +${over.toFixed(1)}px`);
+      const num = chip.lastChild;
+      const digits = (num?.textContent ?? "").replace(/\D/g, "");
+      if (digits.length < bigText.length) cut.push(`${id}: reads "${num?.textContent ?? ""}"`);
+      if (num !== null) {
+        const range = document.createRange();
+        range.selectNodeContents(num);
+        const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
+        if (lines > 1) cut.push(`${id}: number on ${lines} lines`);
+        const nr = range.getBoundingClientRect();
+        if (nr.right > r.right + 0.5) cut.push(`${id}: number spills past the chip`);
+      }
+      if (chip.scrollWidth > chip.clientWidth + 1) {
+        cut.push(`${id}: ${chip.scrollWidth}>${chip.clientWidth}`);
+      }
+    }
+    // A chip's text is covered when an icon of the top-right window draws over it.
+    const icons = [...document.querySelectorAll(".hz-hud-top-right svg")].map((svg) => ({
+      name: svg.getAttribute("data-glyph") ?? "svg",
+      r: svg.getBoundingClientRect(),
+    }));
+    for (const id of ["hud-essence", "hud-gold"]) {
+      const chip = document.querySelector(`[data-testid="${id}"]`);
+      if (chip === null) continue;
+      for (const node of chip.childNodes) {
+        const text = (node.textContent ?? "").trim();
+        if (
+          text === "" ||
+          node.nodeName === "svg" ||
+          (node as Element).matches?.(".hz-chip-glyph")
+        ) {
+          continue;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const t = range.getBoundingClientRect();
+        for (const icon of icons) {
+          const w = Math.min(t.right, icon.r.right) - Math.max(t.left, icon.r.left);
+          const h = Math.min(t.bottom, icon.r.bottom) - Math.max(t.top, icon.r.top);
+          if (w > 0.5 && h > 0.5)
+            cut.push(`${id}: "${text}" covered ${w.toFixed(1)}px by ${icon.name}`);
+        }
+      }
+    }
+    // The dock is drawn after the top-right window, so where they meet it hides a chip.
+    const dock = document.querySelector('[data-testid="hud-dock"]')?.getBoundingClientRect();
+    for (const id of ["hud-essence", "hud-gold"]) {
+      const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      if (dock === undefined || r === undefined) continue;
+      const w = Math.min(r.right, dock.right) - Math.max(r.left, dock.left);
+      const h = Math.min(r.bottom, dock.bottom) - Math.max(r.top, dock.top);
+      if (w > 0.5 && h > 0.5) cut.push(`${id}: covered ${h.toFixed(1)}px by the dock`);
+    }
+    const sideScroll: string[] = [];
+    for (const sel of [".hz-hud-top-right", ".hz-hud-chips"]) {
+      const el = document.querySelector(sel);
+      if (el !== null && el.scrollWidth > el.clientWidth + 1) {
+        sideScroll.push(`${sel} ${el.scrollWidth}>${el.clientWidth}`);
+      }
+    }
+    return { offscreen, sideScroll, cut };
+  }, big);
+}
+
+async function setHidden(page: Page, hidden: boolean): Promise<void> {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+}
+
+async function pause(page: Page): Promise<void> {
+  // The run pauses the way a hidden page does (`R-14.5`), as the p2 gate pauses it.
+  await expect
+    .poll(
+      async () => {
+        // A level-up holds the run in its own overlay; take the first card so Pause can open.
+        const card = page.getByTestId("level-up-card-0");
+        if (await card.isVisible()) await card.click();
+        await setHidden(page, true);
+        const paused = await page.getByTestId("pause-menu").count();
+        await setHidden(page, false);
+        return paused;
+      },
+      { timeout: 20_000, message: "the hidden page pauses" },
+    )
+    .toBe(1);
+}
+
+async function setUiScale(page: Page, scale: string): Promise<void> {
+  await pause(page);
+  await page.getByTestId("pause-settings").click();
+  await page.getByTestId("settings-section-display").click();
+  await page.getByTestId(`setting-ui-scale-${scale}`).click();
+  await page.getByTestId("settings-back").click();
+  await page.getByTestId("pause-resume").click();
+  await expect(page.getByTestId("pause-menu")).toHaveCount(0);
+  await expect(page.getByTestId("run-ui")).toHaveAttribute("style", new RegExp(`${scale}`));
+}
+
+for (const locale of LOCALES) {
+  test(`@HudCurrencyFit seven-digit essence and gold fit the HUD at every UI scale in ${locale}`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    mkdirSync(OUT, { recursive: true });
+    const diagnostics = collectErrors(page);
+    await page.setViewportSize(VIEWPORTS[0]);
+    await page.goto("/");
+    await openCamp(page);
+    await page.getByTestId("hub-locale-button").click();
+    await page.getByTestId(`hub-locale-${locale}`).click();
+    await beginRunFromCamp(page);
+    await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
+    await page.waitForFunction(
+      () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
+    );
+    await page.evaluate((amount) => {
+      const act = (
+        window as unknown as {
+          __hordenAdmin: { actions: Record<string, (...a: unknown[]) => void> };
+        }
+      ).__hordenAdmin.actions;
+      act["setFlag"]!("godMode", true);
+      act["setFlag"]!("freezeEnemies", true);
+      act["giveEssence"]!(amount);
+    }, BIG);
+    await expect
+      .poll(async () => (await page.getByTestId("hud-essence").textContent())?.replace(/\D/g, ""))
+      .toMatch(/^\d{7,}$/);
+
+    const failures: string[] = [];
+    for (const scale of SCALES) {
+      await setUiScale(page, scale);
+      for (const viewport of VIEWPORTS) {
+        await page.setViewportSize(viewport);
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        const fit = await measure(page, BIG_TEXT);
+        const where = `${locale} ${viewport.width}x${viewport.height} scale ${scale}`;
+        for (const line of [...fit.offscreen, ...fit.sideScroll, ...fit.cut]) {
+          failures.push(`${where}: ${line}`);
+        }
+        await page.screenshot({
+          path: resolve(OUT, `hud-${locale}-${viewport.width}x${viewport.height}-x${scale}.png`),
+        });
+      }
+    }
+    expect(failures, "every chip is whole and on screen").toEqual([]);
+    assertNoErrors(diagnostics);
+  });
+}

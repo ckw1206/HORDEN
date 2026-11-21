@@ -513,7 +513,7 @@ The HUD is a fixed screen-space overlay on top of the canvas in the **Dock** lay
 
 - **Dock** (bottom-centre, 56% of the width and at least 620px; below `HUD_NARROW_PX` of viewport width it is the window's width less the safe margins with no floor, and its two columns stack, `R-28.13`; UI v3 §5.4): two columns. The vitals on the left: a head row with the heart glyph, the health number (H1), the shield tag and the dash pips (H14); the health bar with its shield segment under it; then the level badge and XP strip (H2). Past a rule on the right: the ability slots (H6), then the ultimate (H7) with its keycap from the binding table (§10.2) on the slot's corner and, while it cools, its whole seconds left (rounded up). The status chips (H13) sit on the dock's top-left edge.
 - **Top-left:** region (H4), objective (H5) and the wave strip (H11) with the Elite tag.
-- **Top-right:** timer (H3), run Essence (H8) and run gold (H8g) as icon chips, and the round indicator (§6.8).
+- **Top-right:** timer (H3), run Essence (H8) and run gold (H8g) as icon chips, and the round indicator (§6.8). The window is at most the HUD's width less the safe margins; the chips wrap inside it, right-aligned, a number never breaks or is cut, and a chip's icon tile is its own box, never drawn over the chip's text (`DECISIONS.md` D-572).
 - **Top-centre:** the boss bar (H9/H10), only while `boss` is defined, with the round banner (§6.8) beneath it.
 - **Above the dock:** the portal prompt (H12).
 

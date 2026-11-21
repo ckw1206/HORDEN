@@ -3,9 +3,11 @@
  * Plain CSS reading the `--hz-*` tokens of `ui/root/ui-tokens`, so it holds no colour literal.
  *
  * Every dimension is at 1× UI scale; `.hz-hud` is zoomed by `--hz-ui-scale`, which the run UI
- * root sets from the UI-scale setting (`08` §11), and at a scale of 1.3 or more the root marks
- * `data-ui-wrap` on itself so the ability slots wrap onto a second row (UI v2 §8). High-contrast HUD
- * (`08` §11.1) is `data-high-contrast` on the root.
+ * root sets from the UI-scale setting (`08` §11). The narrow layout (`R-28.13`) reads the
+ * viewport's width. The top-right chips wrap rather than leave the window, a number never breaks,
+ * and a chip's icon tile is its own box, so it never draws over the chip's text (`08` §6.5). At a
+ * UI scale of 1.3 or more the root marks `data-ui-wrap` on itself so the ability slots wrap onto
+ * a second row (UI v2 §8). High-contrast HUD (`08` §11.1) is `data-high-contrast` on the root.
  *
  * The dock is 56% of the width (at least 620px) and two columns: vitals, then a rule, then the
  * slots and the ultimate. Icons are inline SVG in `currentColor` (UI v3 §4.2), so colour stays a
@@ -67,14 +69,12 @@ export const HUD_CSS = `
 .hz-wave-seg[data-state="current"]{background:var(--hz-gold)}
 .hz-wave-elite{position:absolute;top:calc(100% + 2px);right:-2px}
 
-.hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
+.hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);max-width:calc(100% - 2 * var(--hz-safe));box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
 .hz-timer{display:flex;align-items:center;gap:var(--hz-space-2);font-family:var(--hz-font-label);font-size:var(--hz-fs-32);line-height:1;font-variant-numeric:tabular-nums}
 .hz-timer .hz-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.hz-hud-chips{display:flex;gap:var(--hz-space-1)}
-.hz-hud-chip{display:flex;align-items:center;gap:6px;padding:2px 8px 2px 2px;background:var(--hz-cream);border:2px solid var(--hz-ink);font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
-.hz-chip-glyph{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-right:2px solid var(--hz-ink);margin:-2px 0}
-.hz-chip-glyph[data-kind="essence"]{background:var(--hz-essence)}
-.hz-chip-glyph[data-kind="gold"]{background:var(--hz-coin)}
+.hz-hud-chips{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--hz-space-1)}
+.hz-hud-chip{display:flex;align-items:center;gap:6px;white-space:nowrap;padding:2px 8px 2px 2px;background:var(--hz-cream);border:2px solid var(--hz-ink);font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
+.hz-chip-glyph{display:flex;flex:none;margin:-2px 0 -2px -2px}
 .hz-loot-toasts{position:absolute;right:var(--hz-safe);top:30%;display:flex;flex-direction:column;gap:var(--hz-space-1);align-items:flex-end;pointer-events:none}
 .hz-loot-toast{display:flex;align-items:center;gap:8px;padding:4px 10px;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);background:var(--hz-cream);border:3px solid var(--hz-ink);border-left-width:10px;box-shadow:var(--hz-shadow)}
 .hz-loot-toast[data-rarity="common"]{border-left-color:var(--hz-rarity-common)}
