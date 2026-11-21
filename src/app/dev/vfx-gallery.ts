@@ -152,7 +152,7 @@ export function createVfxGallery(host: HTMLElement, width = 1280, height = 720):
         if (at(impactStartS(def)))
           playImpact(pool, def.skillId, TARGET_KEY + i, c.x + 1.6, 0, c.z, heading);
         if (at(lingerStartS(def)))
-          playLinger(pool, def.skillId, c.x + 1.6, 0, c.z, LAB_SIM_LINGER_S);
+          playLinger(pool, def.skillId, c.x + 1.6, 0, c.z, LAB_SIM_LINGER_S, heading);
       }
       if (s < steps) pool.update(STEP_S);
     }

@@ -49,11 +49,16 @@ const MARK_SHAPE: Readonly<Record<string, number>> = {
   fire: shapeIndex("mark_scorch"),
   water: shapeIndex("mark_frost"),
   earth: shapeIndex("mark_crack"),
+  physical: shapeIndex("mark_scuff"),
+  lightning: shapeIndex("mark_bolt"),
+  poison: shapeIndex("mark_puddle"),
+  shadow: shapeIndex("mark_void"),
 };
 
 /**
  * R-32.5: the ground mark a hit of `skillId` leaves at `(x, y, z)`: a scorch from fire, frost from
- * water, cracks from earth. Spawned into `marks`, the marks' own pool, so it never takes a skill
+ * water, cracks from earth, a scuff from physical, a blue scorch from lightning, a puddle from
+ * poison and a void ring from shadow. Spawned into `marks`, the marks' own pool, so it never takes a skill
  * effect's slot. Returns whether a mark was started.
  */
 export function playMark(
@@ -200,7 +205,7 @@ export function playImpact(
 /**
  * A set's linger at `(x, y, z)`. An authored linger plays its authored length; a zone's or
  * buff's linger plays `simLifetimeS`, the sim lifetime the caller read (R-25.3), and is not
- * started without one.
+ * started without one. `yaw` is the cast's heading (a cone's fissure follows it).
  */
 export function playLinger(
   pool: EffectPool,
@@ -209,6 +214,7 @@ export function playLinger(
   y: number,
   z: number,
   simLifetimeS: number,
+  yaw = 0,
 ): boolean {
   const i = vfxSetIndex(skillId);
   if (i < 0) return false;
@@ -227,7 +233,7 @@ export function playLinger(
     z,
     0,
     0,
-    0,
+    yaw,
     1,
     -1,
     false,
@@ -396,6 +402,7 @@ export function playLingerAtCast(
   tx: number,
   tz: number,
   hasTarget: boolean,
+  yaw = 0,
 ): boolean {
   const atTarget = hasTarget && ZONE_SKILLS.has(skillId);
   return playLinger(
@@ -405,5 +412,6 @@ export function playLingerAtCast(
     y,
     atTarget ? tz : z,
     SIM_LINGER_S.get(skillId) ?? 0,
+    yaw,
   );
 }

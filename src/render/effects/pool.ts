@@ -6,7 +6,8 @@
  * holds `POOL_SKILL_VFX_CAPACITY` instances and admits at most `VFX_SKILL_LIVE_MAX`; past that a
  * request is dropped and counted. At most `VFX_INSTANCES_PER_SET_MAX` of one set are live: past
  * it the oldest of that set is recycled. Impacts of one set on one target within
- * `VFX_IMPACT_COALESCE_S` play once. Live instances are dense in `[0, live)`. Nothing here
+ * `VFX_IMPACT_COALESCE_S` play once. An impact at the set cap recycles the oldest impact of
+ * the set, never its cast, flight or linger. Live instances are dense in `[0, live)`. Nothing here
  * allocates after construction (`AGENTS.md` §4).
  */
 
@@ -178,7 +179,14 @@ export function createEffectPool(
           return false;
         }
         ofSet += 1;
+        // An impact recycles only an impact, so a crowd of hits never takes the cast, flight or
+        // linger it belongs to (R-25.4).
+        if (impact && isImpact[i] !== 1) continue;
         if (oldest < 0 || seq[i]! < seq[oldest]!) oldest = i;
+      }
+      if (ofSet >= VFX_INSTANCES_PER_SET_MAX && oldest < 0) {
+        dropped += 1;
+        return false;
       }
       if (ofSet >= VFX_INSTANCES_PER_SET_MAX) {
         release(oldest);

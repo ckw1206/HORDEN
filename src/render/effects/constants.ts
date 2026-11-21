@@ -10,6 +10,14 @@ export const VFX_IMPACT_MAX_S = 0.4;
 export const VFX_LINGER_MAX_S = 0.6;
 /** `R-28.3` `DEATH_PUFF_S`: the death puff's length, seconds (within `VFX_IMPACT_MAX_S`). */
 export const DEATH_PUFF_S = 0.38;
+/** `R-25.11` `VFX_ULT_CAST_MAX_S`: the longest cast phase of an ultimate's set, seconds. */
+export const VFX_ULT_CAST_MAX_S = 0.5;
+/** `R-25.11` `VFX_ULT_IMPACT_MAX_S`: the longest impact phase of an ultimate's set, seconds. */
+export const VFX_ULT_IMPACT_MAX_S = 0.6;
+/** `R-25.11` `VFX_ULT_LINGER_MAX_S`: the longest authored linger of an ultimate's set, seconds. */
+export const VFX_ULT_LINGER_MAX_S = 1.4;
+/** `R-25.11` `VFX_ULT_PARTS_MAX`: most parts one layer of an ultimate's set draws. */
+export const VFX_ULT_PARTS_MAX = 16;
 /** `R-25.7` `VFX_INSTANCES_PER_SET_MAX`: live instances of one set. */
 export const VFX_INSTANCES_PER_SET_MAX = 16;
 /** `R-25.7` `VFX_SKILL_LIVE_MAX`: live skill-effect instances in all. */

@@ -161,21 +161,34 @@ describe("R-32.5 ground marks", () => {
     counts: new Int32Array(VFX_PRIMS.length),
   });
 
-  it("R-32.5: fire leaves a scorch, water frost, earth cracks; other elements leave none", () => {
+  it("R-32.5: each element leaves its own mark; wind, arcane and a skill with no set leave none", () => {
     const marks = createEffectPool(MARK_LIVE_MAX, MARK_LIVE_MAX);
-    expect(playMark(marks, "cinder_bolt", 1, 0, 2, 0)).toBe(true);
-    expect(playMark(marks, "frost_shard", 1, 0, 2, 0)).toBe(true);
-    expect(playMark(marks, "stone_eruption", 1, 0, 2, 0)).toBe(true);
-    expect(Array.from(marks.shapeIdx.slice(0, 3))).toEqual([
+    const hits = [
+      "cinder_bolt",
+      "frost_shard",
+      "stone_eruption",
+      "swiftshot",
+      "voltaic_arc",
+      "venom_arrow",
+      "umbral_darts",
+    ];
+    for (const id of hits) expect(playMark(marks, id, 1, 0, 2, 0), id).toBe(true);
+    expect(Array.from(marks.shapeIdx.slice(0, hits.length))).toEqual([
       shapeIndex("mark_scorch"),
       shapeIndex("mark_frost"),
       shapeIndex("mark_crack"),
+      shapeIndex("mark_scuff"),
+      shapeIndex("mark_bolt"),
+      shapeIndex("mark_puddle"),
+      shapeIndex("mark_void"),
     ]);
+    expect(new Set(marks.shapeIdx.slice(0, hits.length)).size).toBe(hits.length);
     expect(marks.phase[0]).toBe(PHASE_LINGER);
     expect(marks.life[0]).toBeCloseTo(MARK_S);
-    expect(playMark(marks, "voltaic_arc", 1, 0, 2, 0)).toBe(false);
+    expect(playMark(marks, "quickening_gale", 1, 0, 2, 0)).toBe(false);
+    expect(playMark(marks, "blink", 1, 0, 2, 0)).toBe(false);
     expect(playMark(marks, "goblin_spit", 1, 0, 2, 0)).toBe(false);
-    expect(marks.live).toBe(3);
+    expect(marks.live).toBe(hits.length);
   });
 
   it("R-32.5: marks are pooled and capped apart from the skill effects, and fade out", () => {

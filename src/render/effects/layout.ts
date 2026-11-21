@@ -24,6 +24,7 @@ import {
   WISP_SIZE_M,
   type WispPool,
 } from "@/render/feedback";
+import { ABILITY_DEFS } from "@/content/abilities";
 import type { AttachedBodies } from "./attached";
 import type { EffectPool } from "./pool";
 import { VFX_SETS } from "./sets";
@@ -53,12 +54,36 @@ export function layersOf(shapeIdx: number, colourIdx: number, phase: number): re
   const token = VFX_COLOUR_TOKENS[colourIdx]!;
   if (phase === PHASE_CAST) return def.cast ?? VFX_MUZZLES[token];
   if (phase === PHASE_IMPACT) return def.hit ?? VFX_BURSTS[token];
+  if (phase === PHASE_LINGER) return def.linger ?? def.body;
   return def.body;
 }
 
 /** The shape and colour index of each set slot, for bodies that name only the set. */
 const SET_SHAPE_IDX = VFX_SETS.map((d) => VFX_SHAPE_KEYS.indexOf(d.shape));
 const SET_COLOUR_IDX = VFX_SETS.map((d) => VFX_COLOUR_TOKENS.indexOf(d.colour));
+
+/**
+ * R-25.12: each set's reach, metres, read from its skill's content record: the range of a line or
+ * a cone, else the radius; `0` for a set with no reach (a dash style, a single-target skill).
+ * `AbilityFired` carries no radius, so an upgraded radius is not shown.
+ */
+export const SET_REACH: Float32Array = (() => {
+  const out = new Float32Array(VFX_SETS.length);
+  for (const def of ABILITY_DEFS) {
+    const i = VFX_SETS.findIndex((d) => d.skillId === def.id);
+    if (i < 0) continue;
+    const line = def.shape === "cone" || def.deliveryKind === "ground_line";
+    out[i] = line ? def.range : def.radiusM;
+  }
+  return out;
+})();
+
+/** R-25.12: how far a set's reach layers scale on shape `shapeIdx`; 1 without a reach or a `refM`. */
+function reachScale(set: number, shapeIdx: number): number {
+  const refM = SHAPE_DEFS[shapeIdx]!.refM ?? 0;
+  const reach = set >= 0 && set < SET_REACH.length ? SET_REACH[set]! : 0;
+  return refM > 0 && reach > 0 ? reach / refM : 1;
+}
 
 /** Presentation choice (R-25.8): the overall size factor. */
 const SIZE_BOOST = 1.8;
@@ -183,6 +208,7 @@ export function layoutEffects(
       counts,
       reducedMotion,
       e,
+      pool.setIdx[e]!,
       pool.shapeIdx[e]!,
       pool.colourIdx[e]!,
       pool.phase[e]!,
@@ -226,6 +252,7 @@ export function layoutAttached(
       counts,
       reducedMotion,
       b + 1000,
+      set,
       SET_SHAPE_IDX[set]!,
       SET_COLOUR_IDX[set]!,
       PHASE_TRAVEL,
@@ -251,6 +278,7 @@ function layoutOne(
   counts: Int32Array,
   reducedMotion: boolean,
   e: number,
+  set: number,
   shapeIdx: number,
   colourIdx: number,
   ph: number,
@@ -277,12 +305,16 @@ function layoutOne(
   const ax = x + (travel ? dx * t : 0);
   const az = z + (travel ? dz * t : 0);
   const ground = y;
+  const reachM = reachScale(set, shapeIdx);
   for (let li = 0; li < layers.length; li += 1) {
     const lay = layers[li]!;
     const prim = PRIM_INDEX[lay.prim]!;
     const axis = PRIM_AXIS[lay.prim];
     const flat = axis === "flat";
     const n = lay.parts;
+    const m = lay.reach ? reachM : 1;
+    const lx = lay.reach ? x : ax;
+    const lz = lay.reach ? z : az;
     const full = lay.spread >= 6.2;
     const repeats = lay.loop > 0 && !reducedMotion;
     const spin = reducedMotion ? 0 : lay.spin;
@@ -313,14 +345,19 @@ function layoutOne(
         (n > 1 ? (full ? (lay.spread * k) / n : lay.spread * (frac - 0.5)) : 0) +
         spin * age;
       const ang = heading + a;
-      const r = lay.r0 + (lay.r1 - lay.r0) * lt;
-      const along = lay.along * frac * (travel ? -1 : 1);
+      const r = (lay.r0 + (lay.r1 - lay.r0) * lt) * m;
+      const along = lay.along * m * frac * (travel ? -1 : 1);
       const dirX = Math.sin(ang);
       const dirZ = Math.cos(ang);
-      const px = ax + (flat ? 0 : dirX * r) + hx * along;
-      const pz = az + (flat ? 0 : dirZ * r) + hz * along;
+      const px = lx + (flat ? 0 : dirX * r) + hx * along;
+      const pz = lz + (flat ? 0 : dirZ * r) + hz * along;
       const secs = repeats ? lt * lay.loop : lt * life;
-      let py = ground + lay.y0 + lay.rise * lt - 0.5 * lay.gravity * secs * secs;
+      let py =
+        ground +
+        lay.y0 +
+        (k % 2 === 1 ? lay.yAlt : 0) +
+        lay.rise * lt -
+        0.5 * lay.gravity * secs * secs;
       if (py < ground + 0.04) py = ground + 0.04;
       // A part fades by shrinking and by opacity; a repeating part fades in and out.
       let fade = repeats
@@ -336,7 +373,10 @@ function layoutOne(
       let sy = sz;
       let sw = sz;
       if (flat) {
-        const rr = Math.max(r * (1 - 0.18 * k) * hold * growEase, 0.02) * size;
+        // A reach layer's radius is true metres and every part spans it (R-25.12).
+        const rr = lay.reach
+          ? Math.max(r * hold * growEase, 0.02) * scale * flash
+          : Math.max(r * (1 - 0.18 * k) * hold * growEase, 0.02) * size;
         sx = rr;
         sy = 1;
         sw = rr;

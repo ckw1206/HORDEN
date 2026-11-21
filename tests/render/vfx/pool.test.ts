@@ -54,6 +54,30 @@ describe("R-25.4 effect pool", () => {
     expect(xs).toContain(99);
   });
 
+  it("R-25.4: a crowd of impacts recycles only impacts, never the cast, flight or linger of the set", () => {
+    const pool = createEffectPool();
+    expect(playCast(pool, "sundering_arc", 0, 0, 0, 0, 4, 0)).toBe(true);
+    expect(playLinger(pool, "sundering_arc", 0, 0, 0, 0, 0.3)).toBe(true);
+    const phasesOf = () =>
+      Array.from(pool.phase.slice(0, pool.live)).filter((p) => p !== PHASE_IMPACT).length;
+    expect(phasesOf()).toBe(3);
+    for (let k = 0; k < VFX_INSTANCES_PER_SET_MAX * 2; k += 1) {
+      playImpact(pool, "sundering_arc", 10 + k, k, 0, 2, 0);
+    }
+    expect(pool.live).toBe(VFX_INSTANCES_PER_SET_MAX);
+    expect(phasesOf()).toBe(3);
+    // The impacts left are the newest.
+    const xs = Array.from(pool.x.slice(0, pool.live)).filter((x) => x > 0);
+    expect(Math.min(...xs)).toBe(VFX_INSTANCES_PER_SET_MAX * 2 - (VFX_INSTANCES_PER_SET_MAX - 3));
+    // A set whose every live instance is a non-impact refuses a new impact at the cap.
+    const full = createEffectPool();
+    for (let i = 0; i < VFX_INSTANCES_PER_SET_MAX; i += 1) {
+      full.spawn(0, 0, 0, 0, 9, i, 0, 0, 0, 0, 0, 1, -1, false);
+    }
+    expect(full.spawn(0, 0, 0, PHASE_IMPACT, 9, 50, 0, 0, 0, 0, 0, 1, 7, true)).toBe(false);
+    expect(full.dropped).toBe(1);
+  });
+
   it("an expired instance is released after its lifetime", () => {
     const pool = createEffectPool();
     pool.spawn(0, 0, 0, 0, 0.1, 0, 0, 0, 0, 0, 0, 1, -1, false);

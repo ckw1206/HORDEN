@@ -99,6 +99,15 @@ export interface Layer {
   frames: number;
   /** Flipbook playback speed, frames per second (R-32.1). */
   fps: number;
+  /** Height added to every odd part, metres: one layer drawn at two heights. */
+  yAlt: number;
+  /**
+   * R-25.12: the layer spans the skill's reach. Its `r0`, `r1`, `along` and flat radii are true
+   * metres at the shape's `refM` and scale by the skill's reach over `refM`; it stays at the cast
+   * origin (a flight does not carry it) and its flat parts all span the full radius. Part sizes
+   * do not scale.
+   */
+  reach: boolean;
 }
 
 /** A full circle, radians (a layer with `spread` at or past 6.2 spreads its parts all round). */
@@ -132,6 +141,8 @@ export function L(o: Partial<Layer> & Pick<Layer, "prim">): Layer {
     sprite: 0,
     frames: 0,
     fps: 0,
+    yAlt: 0,
+    reach: false,
     ...o,
   };
 }

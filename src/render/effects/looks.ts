@@ -62,8 +62,8 @@ function bitsOf(look: Look, spread: number, r1: number): Layer[] {
       y0: 0.5,
       rise: look.rise ?? 0.3,
       gravity: look.gravity ?? 0,
-      size0: prim === "streak" ? 0.06 : 0.11,
-      size1: prim === "streak" ? 0.03 : 0.05,
+      size0: prim === "streak" ? 0.08 : 0.14,
+      size1: prim === "streak" ? 0.04 : 0.06,
       aspect: prim === "streak" ? 6 : prim === "spike" || prim === "crystal" ? 2.6 : 1,
       alpha: 0.95,
       accentEvery: 2,
@@ -125,73 +125,65 @@ const k = (
  */
 export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
   // --- Archer ---
-  needle: { cast: k("glint", 0.7, 130, "streak", 3), hit: k("spark", 0.9, 66, "streak", 4) },
+  needle: { cast: k("glint", 0.9, 130, "streak", 3), hit: k("spark", 1.2, 66, "streak", 5) },
   spear: {
-    cast: k("pulse", 1.1, 66, "orb", 4, { rise: 0.5 }),
+    cast: k("pulse", 1.2, 66, "orb", 4, { rise: 0.5 }),
     hit: k("pulse", 1.5, 32, "orb", 7, { gravity: 6, rise: 1.2, ring: 1.1 }),
   },
   dart_fan: {
-    cast: k("smoke", 0.9, 80, "orb", 3, { tint: "smoke" }),
+    cast: k("smoke", 1.1, 80, "orb", 3, { tint: "smoke" }),
     hit: k("smoke", 1.4, 40, "none", 0, { tint: "smoke", implode: true }),
   },
-  ice_crystal: { cast: k("glint", 0.9, 100, "crystal", 3) },
+  ice_crystal: { cast: k("glint", 1.1, 100, "crystal", 4) },
   flame_arrow: {
-    cast: k("spark", 0.8, 100, "orb", 3, { rise: 0.8 }),
-    hit: k("flame", 1.2, 26, "orb", 5, { rise: 1.0, tint: "primary" }),
+    cast: k("spark", 1.0, 100, "orb", 3, { rise: 0.8 }),
+    hit: k("flame", 1.4, 26, "orb", 6, { rise: 1.0, tint: "primary", ring: 0.8 }),
   },
   fork: {
-    cast: k("spark", 0.9, 80, "streak", 4),
-    hit: k("glint", 1.4, 80, "streak", 6),
+    cast: k("spark", 1.1, 80, "streak", 4),
+    hit: k("glint", 1.6, 80, "streak", 7),
   },
-  drip: { cast: k("smoke", 0.7, 80, "orb", 3, { gravity: 5 }) },
+  drip: { cast: k("smoke", 0.9, 80, "orb", 4, { gravity: 5 }) },
   arrow_rain: { hit: k("explosion", 0.9, 40, "streak", 5, { tint: "accent" }) },
-  orbit_ribbons: { cast: k("pulse", 1.8, 32, "streak", 6, { ring: 1.6 }) },
-  afterimage: { cast: k("smoke", 0.8, 80, "none", 0, { tint: "smoke" }) },
+  afterimage: { cast: k("smoke", 1.0, 80, "none", 0, { tint: "smoke" }) },
   // --- Mage ---
   ember_orb: {
-    cast: k("flame", 0.6, 100, "orb", 2, { rise: 0.5 }),
-    hit: k("explosion", 0.8, 53, "orb", 4, { rise: 0.6 }),
+    cast: k("flame", 0.8, 100, "orb", 3, { rise: 0.5 }),
+    hit: k("explosion", 1.1, 53, "orb", 5, { rise: 0.6 }),
   },
   smoke_bolt: {
     cast: k("smoke", 1.0, 80, "orb", 3, { tint: "smoke", rise: 0.4 }),
     hit: k("explosion", 1.3, 26, "orb", 6, { rise: 0.9, gravity: 3 }),
   },
-  spin_shard: { cast: k("glint", 0.8, 53, "crystal", 4, { rise: 0.2 }) },
+  spin_shard: { cast: k("glint", 1.0, 53, "crystal", 4, { rise: 0.2 }) },
   chain_beam: {
-    cast: k("spark", 0.8, 100, "streak", 3),
-    hit: k("glint", 1.3, 80, "streak", 8, { ring: 0.9 }),
+    cast: k("spark", 1.0, 100, "streak", 3),
+    hit: k("glint", 1.5, 80, "streak", 8, { ring: 1.0 }),
   },
   fire_ring: {
     cast: k("flame", 1.4, 40, "spike", 6, { ring: 1.8 }),
-    hit: k("flame", 1.0, 53, "orb", 4, { rise: 0.7 }),
+    hit: k("flame", 1.2, 53, "orb", 5, { rise: 0.7 }),
   },
   ice_flower: { cast: k("pulse", 1.2, 40, "crystal", 5, { ring: 1.4 }) },
   spore_tendril: {
     cast: k("smoke", 0.9, 80, "orb", 4, { rise: 0.5 }),
     hit: k("smoke", 1.1, 40, "orb", 6, { gravity: 4, rise: 0.8 }),
   },
-  fire_pillar: {
-    cast: k("flame", 1.8, 32, "spike", 5, { rise: 1.2 }),
-    hit: k("explosion", 2.0, 20, "orb", 8, { rise: 1.2, ring: 2.4 }),
-  },
+  fire_pillar: { hit: k("explosion", 2.0, 20, "orb", 8, { rise: 1.2, ring: 2.4 }) },
   implode_burst: {
     cast: k("magic", 1.0, 80, "orb", 5, { implode: true }),
     hit: k("magic", 1.5, 53, "streak", 6, { ring: 1.3 }),
   },
   // --- Warrior ---
-  crescent: { hit: k("spark", 1.0, 80, "streak", 5, { ring: 0.7 }) },
+  crescent: { hit: k("spark", 1.2, 80, "streak", 6, { ring: 0.8 }) },
   stone_spikes: { cast: k("smoke", 1.0, 53, "spike", 4, { tint: "smoke" }) },
-  giant_cone: {
-    cast: k("slash", 1.4, 32, "streak", 4),
-    hit: k("explosion", 2.2, 20, "orb", 7, { tint: "smoke", gravity: 5, rise: 1.0 }),
-  },
   shockwave: {
     cast: k("pulse", 1.4, 66, "orb", 5, { tint: "smoke", ring: 1.4 }),
     hit: k("pulse", 2.4, 26, "streak", 8, { ring: 2.8 }),
   },
-  multi_crescent: { hit: k("spark", 0.8, 100, "streak", 3) },
+  multi_crescent: { hit: k("spark", 1.0, 100, "streak", 4) },
   ground_crescent: {
-    cast: k("slash", 0.9, 100, "streak", 2),
+    cast: k("slash", 1.1, 100, "streak", 3),
     hit: k("slash", 1.5, 40, "streak", 2, { ring: 0.9 }),
   },
   spin_disc: { hit: k("spark", 1.1, 53, "orb", 6, { ring: 1.2 }) },
@@ -199,8 +191,8 @@ export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
     cast: k("smoke", 0.9, 66, "spike", 3, { tint: "smoke" }),
     hit: k("smoke", 1.2, 40, "spike", 5, { tint: "smoke", rise: 0.7 }),
   },
-  fire_vortex: { hit: k("flame", 0.9, 53, "orb", 3, { rise: 0.4 }) },
-  water_current: { hit: k("pulse", 0.9, 66, "orb", 4, { rise: 1.0 }) },
+  fire_vortex: { hit: k("flame", 1.1, 53, "orb", 4, { rise: 0.4 }) },
+  water_current: { hit: k("pulse", 1.1, 66, "orb", 5, { rise: 1.0 }) },
   root_web: { cast: k("smoke", 1.0, 40, "spike", 4, { rise: 0.5 }) },
   shadow_storm: {
     cast: k("magic", 1.0, 53, "orb", 4),

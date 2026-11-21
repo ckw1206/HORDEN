@@ -1007,6 +1007,7 @@ function assemble(
         info.x + dx,
         info.z + dz,
         hasTarget,
+        yaw,
       );
     },
 

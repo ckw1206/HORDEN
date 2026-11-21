@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ABILITY_DEFS } from "@/content/abilities";
 import {
   FX_FLOATS,
   MATRIX_FLOATS,
@@ -21,6 +22,8 @@ import {
   VFX_LAYERS_MAX,
   VFX_MUZZLES,
   VFX_PARTS_MAX,
+  VFX_ULT_PARTS_MAX,
+  SET_REACH,
   VFX_PRIMS,
   VFX_SETS,
   VFX_SHAPES,
@@ -82,6 +85,8 @@ const near = (a: ArrayLike<number>, o: number, want: number[]): boolean =>
 const SMOKE = [0.62, 0.58, 0.64];
 // The steel of a Physical arrow's shaft (R-32.3).
 const STEEL = [0.42, 0.52, 0.68];
+// The dark of a ground mark, a crack or an under-stroke (R-32.5, R-25.11).
+const DARK = [0.1, 0.08, 0.08];
 
 describe("effect layout", () => {
   it("every set's shape draws something in every phase it plays, finite", () => {
@@ -112,6 +117,7 @@ describe("effect layout", () => {
         hex(VFX_COLOURS[token].accent),
         SMOKE,
         STEEL,
+        DARK,
       ];
       for (const set of VFX_SETS.filter((s) => s.colour === token)) {
         let primary = 0;
@@ -138,8 +144,16 @@ describe("effect layout", () => {
   });
 
   it("R-25.8: look records stay within the layer, part and per-primitive caps", () => {
+    // R-25.11: an ultimate's shape may put more parts in one layer.
+    const ultShapes = new Set<string>(
+      VFX_SETS.filter((s) => ABILITY_DEFS.find((d) => d.id === s.skillId)?.isUltimate).map(
+        (s) => s.shape,
+      ),
+    );
+    expect(ultShapes.size).toBe(3);
     for (const key of VFX_SHAPE_KEYS) {
       const def = VFX_SHAPES[key];
+      const partsMax = ultShapes.has(key) ? VFX_ULT_PARTS_MAX : VFX_PARTS_MAX;
       for (let c = 0; c < VFX_COLOUR_TOKENS.length; c += 1) {
         for (const phase of [PHASE_CAST, PHASE_TRAVEL, PHASE_IMPACT, PHASE_LINGER]) {
           const layers = layersOf(shapeIndex(key), c, phase);
@@ -147,7 +161,7 @@ describe("effect layout", () => {
           const perPrim = new Map<string, number>();
           for (const l of layers) {
             expect(l.parts).toBeGreaterThanOrEqual(1);
-            expect(l.parts).toBeLessThanOrEqual(VFX_PARTS_MAX);
+            expect(l.parts, `${key}/${phase}`).toBeLessThanOrEqual(partsMax);
             expect(l.alpha).toBeLessThanOrEqual(1);
             perPrim.set(l.prim, (perPrim.get(l.prim) ?? 0) + l.parts);
           }
@@ -230,7 +244,7 @@ describe("effect layout", () => {
   it("an effect fades out: its parts shrink toward the end of the life", () => {
     const flame = VFX_PRIMS.indexOf("flame");
     const pool = createEffectPool();
-    pool.spawn(0, shapeIndex("fire_pillar"), 1, PHASE_LINGER, 1, 0, 0, 0, 0, 0, 0, 1, -1, false);
+    pool.spawn(0, shapeIndex("fire_pillar"), 1, PHASE_TRAVEL, 1, 0, 0, 0, 0, 0, 0, 1, -1, false);
     pool.update(0.3);
     const b = buffers();
     layoutEffects(pool, b.mats, b.cols, b.fxs, b.counts, false);
@@ -277,6 +291,72 @@ describe("effect layout", () => {
     const grow1 = run("ice_flower", 2, PHASE_LINGER, 1.2, false, 4);
     const crystal = VFX_PRIMS.indexOf("crystal");
     expect(grow0.mats[crystal]![5]!).toBeLessThan(grow1.mats[crystal]![5]!);
+  });
+});
+
+describe("R-25.12 reach scaling", () => {
+  /** The live parts of `prim` for the pyre's waves at a reach of `reachM`. */
+  function waves(reachM: number) {
+    const set = VFX_SETS.findIndex((s) => s.skillId === "pyre_cataclysm");
+    const saved = SET_REACH[set]!;
+    SET_REACH[set] = reachM;
+    try {
+      const pool = createEffectPool();
+      // A flight of 3 m east: a reach layer stays at the cast origin.
+      pool.spawn(
+        set,
+        shapeIndex("fire_pillar"),
+        1,
+        PHASE_TRAVEL,
+        1.6,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        1,
+        -1,
+        false,
+      );
+      pool.update(0.5);
+      const b = buffers();
+      layoutEffects(pool, b.mats, b.cols, b.fxs, b.counts, false);
+      return b;
+    } finally {
+      SET_REACH[set] = saved;
+    }
+  }
+
+  it("R-25.12: a reach layer at twice its refM doubles its radii and keeps its part sizes", () => {
+    const refM = VFX_SHAPES.fire_pillar.refM!;
+    const base = waves(refM);
+    const twice = waves(2 * refM);
+    const ring = VFX_PRIMS.indexOf("ring");
+    const flame = VFX_PRIMS.indexOf("flame");
+    expect(base.counts[ring]).toBeGreaterThan(0);
+    expect(base.counts[flame]).toBe(16);
+    // A ring's radius is its matrix's x scale.
+    expect(twice.mats[ring]![0]! / base.mats[ring]![0]!).toBeCloseTo(2, 5);
+    for (let i = 0; i < base.counts[flame]!; i += 1) {
+      const o = i * MATRIX_FLOATS;
+      const d0 = Math.hypot(base.mats[flame]![o + 12]!, base.mats[flame]![o + 14]!);
+      const d1 = Math.hypot(twice.mats[flame]![o + 12]!, twice.mats[flame]![o + 14]!);
+      expect(d1 / d0).toBeCloseTo(2, 5);
+      // The flame's height (the y column) is a part size: unchanged.
+      expect(twice.mats[flame]![o + 5]!).toBeCloseTo(base.mats[flame]![o + 5]!, 6);
+    }
+  });
+
+  it("R-25.12: at its refM a reach ring draws the true radius, centred on the cast origin", () => {
+    const base = waves(VFX_SHAPES.fire_pillar.refM!);
+    const ring = VFX_PRIMS.indexOf("ring");
+    const row = VFX_SHAPES.fire_pillar.body[0]!;
+    // The first wave at 0.5 of 1.6 s, its radius unboosted (R-25.12).
+    const want = row.r0 + (row.r1 - row.r0) * (0.5 / 1.6);
+    expect(base.mats[ring]![0]!).toBeCloseTo(want, 4);
+    expect(base.mats[ring]![12]!).toBeCloseTo(0, 6);
+    expect(base.mats[ring]![14]!).toBeCloseTo(0, 6);
   });
 });
 
