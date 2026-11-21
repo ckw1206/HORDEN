@@ -355,7 +355,7 @@ export const WORLD_FIELD_PLACEMENT = {
   rng: {
     hashed: true,
     step: "stream",
-    // The five gameplay stream states (indices 0-3 and 5), in that order;
+    // The gameplay stream states (indices 0-3 and 5-7), in that order;
     // STREAM_COSMETIC (index 4) is excluded (R-16.1, R-16.5).
     paths: [
       ["STREAM_SIM"],
@@ -364,6 +364,7 @@ export const WORLD_FIELD_PLACEMENT = {
       ["STREAM_CHOICE"],
       ["STREAM_EVENT"],
       ["STREAM_GEAR"],
+      ["STREAM_FIND"],
     ],
     reader: (world, path) =>
       (world.rng as unknown as { peekState(name: string): bigint }).peekState(path[0]!),

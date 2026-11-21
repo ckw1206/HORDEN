@@ -1,6 +1,7 @@
 /**
  * `sim/loot/sources` — what each source drops (`R-23.9`, `R-23.18`): kill, boss and round
- * clear. Every draw is from `STREAM_GEAR` (`R-23.13`). The sources take a structural
+ * clear. Every draw is from `STREAM_GEAR` (`R-23.13`) except the Lodestone and Mending Sigil
+ * rolls, which take one `STREAM_FIND` draw each (`R-23.33`). The sources take a structural
  * {@link LootWorld} so this module imports nothing above `sim`'s leaves.
  *
  * Draw order within one source follows the order the rule table lists its columns, and each
@@ -50,7 +51,7 @@ type Setting = "easy" | "normal" | "hard";
 export interface LootWorld {
   readonly tick: number;
   readonly loot: LootState;
-  readonly rng: { readonly STREAM_GEAR: GearRng };
+  readonly rng: { readonly STREAM_GEAR: GearRng; readonly STREAM_FIND: GearRng };
   readonly playerClass: { readonly classId: ClassId } | null;
   readonly difficultySetting: Setting;
   readonly round: { readonly roundIndex: number };
@@ -195,8 +196,8 @@ export function dropKillLoot(
         dropGear(world, events, x, z, false, "common");
       }
       dropMaterial(world, events, "ember_shard", quantity(ELITE_SHARDS, setting), x, z, false);
-      // R-23.29: the Lodestone rolls last, scaled like a gear chance.
-      if (rng.nextFloat() < gearChance(LODESTONE_CHANCE, setting)) {
+      // R-23.29, R-23.33: the Lodestone rolls last, on STREAM_FIND, scaled like a gear chance.
+      if (world.rng.STREAM_FIND.nextFloat() < gearChance(LODESTONE_CHANCE, setting)) {
         dropMaterial(world, events, "lodestone", 1, x, z, false);
       }
       return;
@@ -237,9 +238,10 @@ export function dropBossLoot(
     z,
     false,
   );
-  // R-23.31: the Mending Sigil rolls last, at its boss's chance, with no difficulty multiplier.
+  // R-23.31, R-23.33: the Mending Sigil rolls last, on STREAM_FIND, at its boss's chance, with
+  // no difficulty multiplier.
   const sigilChance = final ? SIGIL_FINAL_BOSS_CHANCE : SIGIL_GUARDIAN_CHANCE;
-  if (world.rng.STREAM_GEAR.nextFloat() < sigilChance) {
+  if (world.rng.STREAM_FIND.nextFloat() < sigilChance) {
     dropMaterial(world, events, "mending_sigil", 1, x, z, false);
   }
 }

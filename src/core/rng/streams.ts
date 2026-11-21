@@ -17,6 +17,7 @@
  *                         round-event effects (R-19.4).
  *   - `STREAM_GEAR`     — every loot draw: chance, rarity, slot, affix, quality, scatter and the
  *                         kill-gold roll (R-23.13).
+ *   - `STREAM_FIND`     — the Lodestone and Mending Sigil rolls (R-23.33).
  *
  * L0 (`core/rng`): this module imports only its sibling `splitmix64`.
  */
@@ -27,6 +28,7 @@ import {
   STREAM_COMBAT,
   STREAM_COSMETIC,
   STREAM_EVENT,
+  STREAM_FIND,
   STREAM_GEAR,
   STREAM_LOOT,
   STREAM_SIM,
@@ -47,6 +49,7 @@ export const RNG_STREAM_NAMES: readonly RngStreamName[] = [
   STREAM_COSMETIC,
   STREAM_EVENT,
   STREAM_GEAR,
+  STREAM_FIND,
 ];
 
 /**

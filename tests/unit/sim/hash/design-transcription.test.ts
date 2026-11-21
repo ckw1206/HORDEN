@@ -94,11 +94,11 @@ describe("design transcription: 02 §7.4.1 agrees with HASHED_FIELDS (H-1)", () 
 });
 
 describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
-  it("R-16.5's index range yields the six gameplay streams, STREAM_COSMETIC excluded", () => {
+  it("R-16.5's index range yields the seven gameplay streams, STREAM_COSMETIC excluded", () => {
     const streams = parseR165StreamList(CORE_DOC);
     // Anti-vacuity: a reworded R-16.5 sentence yields null, not an empty list.
     expect(streams, "R-16.5's index range could not be parsed").not.toBeNull();
-    expect(streams!.length, "R-16.5 must name six gameplay streams").toBe(6);
+    expect(streams!.length, "R-16.5 must name seven gameplay streams").toBe(7);
     expect(streams).toEqual([
       "STREAM_SIM",
       "STREAM_COMBAT",
@@ -106,16 +106,17 @@ describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
       "STREAM_CHOICE",
       "STREAM_EVENT",
       "STREAM_GEAR",
+      "STREAM_FIND",
     ]);
     expect(streams, "STREAM_COSMETIC must be excluded (R-16.5, R-16.1)").not.toContain(
       "STREAM_COSMETIC",
     );
   });
 
-  it("02 §7.4 step 5 names the same six streams, in order", () => {
+  it("02 §7.4 step 5 names the same seven streams, in order", () => {
     const streams = parseStepFiveStreams(SIM_DOC);
     expect(streams, "02 §7.4 step 5 could not be parsed").not.toBeNull();
-    expect(streams!.length, "step 5 must name six streams").toBe(6);
+    expect(streams!.length, "step 5 must name seven streams").toBe(7);
     expect(streams).toEqual([
       "STREAM_SIM",
       "STREAM_COMBAT",
@@ -123,10 +124,11 @@ describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
       "STREAM_CHOICE",
       "STREAM_EVENT",
       "STREAM_GEAR",
+      "STREAM_FIND",
     ]);
   });
 
-  it("WORLD_FIELD_PLACEMENT.rng folds exactly the design's six streams, in the design's order", () => {
+  it("WORLD_FIELD_PLACEMENT.rng folds exactly the design's seven streams, in the design's order", () => {
     // The design on both sides — `R-16.5` (via `R-16.1`) and `02` §7.4 step 5 —
     // must equal the manifest. Drop `["STREAM_CHOICE"]` and this fails, because
     // the design still names it.

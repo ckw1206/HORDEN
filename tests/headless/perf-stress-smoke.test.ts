@@ -108,7 +108,7 @@ describe("stress tape fixture (13 §10, D-308)", () => {
  * that tick. Any change to the scene's parameters (`13` §10 SS-10.1 to SS-10.12) or to the sim
  * moves them. A deliberate change re-records them here.
  */
-const PINNED = { hash: 13164505282162755118n, enemies: 250, projectiles: 882 };
+const PINNED = { hash: 18176406972218886098n, enemies: 250, projectiles: 882 };
 
 describe("the stress scene is pinned (13 §10 SS-10.*, R-16.5)", () => {
   it("reaches a recorded state hash and population at tick 600", () => {

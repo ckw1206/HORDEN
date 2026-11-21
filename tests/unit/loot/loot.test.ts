@@ -44,7 +44,7 @@ function makeWorld(
   const world: { -readonly [K in keyof LootWorld]: LootWorld[K] } = {
     tick: 7,
     loot: createLootState(),
-    rng: { STREAM_GEAR: streams.STREAM_GEAR },
+    rng: { STREAM_GEAR: streams.STREAM_GEAR, STREAM_FIND: streams.STREAM_FIND },
     playerClass: classId === null ? null : { classId },
     difficultySetting: setting,
     round: { roundIndex },
@@ -60,8 +60,8 @@ function fixed(values: number[]): { nextFloat(): number } {
 }
 
 describe("R-23.13 STREAM_GEAR is stream index 6", () => {
-  it("R-23.13: is the seventh stream and drawing from it leaves the other streams alone", () => {
-    expect(RNG_STREAM_COUNT).toBe(7);
+  it("R-23.13: is the seventh of the streams and drawing from it leaves the other streams alone", () => {
+    expect(RNG_STREAM_COUNT).toBe(8);
     expect(RNG_STREAM_NAMES[6]).toBe("STREAM_GEAR");
     const a = createRngStreams(99);
     const b = createRngStreams(99);
@@ -265,26 +265,26 @@ describe("R-23.18 gold drops", () => {
       ["explosive", 2],
     ] as const) {
       const hit = makeWorld(1);
-      hit.world.rng = { STREAM_GEAR: fixed([0.19]) };
+      hit.world.rng = { ...hit.world.rng, STREAM_GEAR: fixed([0.19]) };
       dropKillLoot(hit.world, hit.emit, tier, false, 0, 0);
       expect(hit.world.loot.pickups.map((p) => p.amount)).toEqual([amount]);
       const miss = makeWorld(1);
-      miss.world.rng = { STREAM_GEAR: fixed([0.2]) };
+      miss.world.rng = { ...miss.world.rng, STREAM_GEAR: fixed([0.2]) };
       dropKillLoot(miss.world, miss.emit, tier, false, 0, 0);
       expect(miss.world.loot.pickups.length).toBe(0);
     }
     const easy = makeWorld(1, "archer", "easy");
-    easy.world.rng = { STREAM_GEAR: fixed([0.1]) };
+    easy.world.rng = { ...easy.world.rng, STREAM_GEAR: fixed([0.1]) };
     dropKillLoot(easy.world, easy.emit, "basic", false, 0, 0); // floor(0.8) is 0, minimum 1
     expect(easy.world.loot.pickups.map((p) => p.amount)).toEqual([1]);
   });
   it("the Gilded Imp always pays its fixed gold in place of the roll; an elite always pays", () => {
     const imp = makeWorld(1, "archer", "hard");
-    imp.world.rng = { STREAM_GEAR: fixed([0.99]) };
+    imp.world.rng = { ...imp.world.rng, STREAM_GEAR: fixed([0.99]) };
     dropKillLoot(imp.world, imp.emit, "basic", true, 0, 0);
     expect(imp.world.loot.pickups.map((p) => p.amount)).toEqual([42]);
     const elite = makeWorld(1);
-    elite.world.rng = { STREAM_GEAR: fixed([0.99, 0.99]) };
+    elite.world.rng = { STREAM_GEAR: fixed([0.99]), STREAM_FIND: fixed([0.99]) };
     dropKillLoot(elite.world, elite.emit, "elite", false, 0, 0);
     expect(elite.world.loot.pickups.map((p) => [p.lootKind, p.amount])).toEqual([
       ["gold", 8],
@@ -308,7 +308,7 @@ describe("R-23.18 gold drops", () => {
 describe("R-23.9 loot sources", () => {
   it("R-23.9: a round clear drops shards of ROUND_SHARDS_BASE + floor(round / 2) and an item at ROUND_GEAR_CHANCE", () => {
     const hit = makeWorld(1, "archer", "normal", 7);
-    hit.world.rng = { STREAM_GEAR: createRngStreams(1).STREAM_GEAR };
+    hit.world.rng = { ...hit.world.rng, STREAM_GEAR: createRngStreams(1).STREAM_GEAR };
     let gear = 0;
     let rounds = 0;
     for (let i = 0; i < 2000; i += 1) {

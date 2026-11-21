@@ -4,6 +4,7 @@ import {
   STREAM_COMBAT,
   STREAM_COSMETIC,
   STREAM_EVENT,
+  STREAM_FIND,
   STREAM_GEAR,
   STREAM_LOOT,
   STREAM_SIM,
@@ -13,7 +14,7 @@ import {
   type RngStreamName,
 } from "@/core/rng";
 
-// R-16.1: six independent PRNG instances, each with its own state, seeded from
+// R-16.1: independent PRNG instances, each with its own state, seeded from
 // `runSeed` via `SplitMix64(runSeed ^ (streamIndex × 0x9E3779B9))`. R-16.2: no
 // two system classes share a stream, so a stream's state must move only on its
 // own draws. These tests pin the *behaviour* of the rulebook's stream set; the
@@ -37,8 +38,9 @@ describe("core/rng named streams (R-16.1, R-16.2)", () => {
       STREAM_COSMETIC,
       STREAM_EVENT,
       STREAM_GEAR,
+      STREAM_FIND,
     ]);
-    expect(RNG_STREAM_COUNT).toBe(7);
+    expect(RNG_STREAM_COUNT).toBe(8);
   });
 
   it("produces the same draw sequence per stream for the same runSeed", () => {
@@ -103,6 +105,8 @@ describe("core/rng named streams (R-16.1, R-16.2)", () => {
     expect(streams.peekState(STREAM_EVENT)).toBe(12970964709n); // 0x3_0511_0e65
     // Index 6 is appended after the event stream (R-16.1, R-23.13): the same formula.
     expect(streams.peekState(STREAM_GEAR)).toBe(15694597166n); // 0x3_a778_8c2e
+    // Index 7 is appended after the gear stream (R-16.1, R-23.33): the same formula.
+    expect(streams.peekState(STREAM_FIND)).toBe(18281923191n); // 0x4_41b0_0277
   });
 
   // R-16.1 "Index 5 is appended after the cosmetic stream, so the indices and seeds of
@@ -171,6 +175,18 @@ describe("core/rng named streams (R-16.1, R-16.2)", () => {
     const eventState = streams.peekState(STREAM_EVENT);
     for (const n of others) draw(streams[n], 3);
     expect(streams.peekState(STREAM_EVENT)).toBe(eventState);
+  });
+
+  it("R-23.33: drawing STREAM_FIND moves no other stream, and no other stream moves it", () => {
+    const streams = createRngStreams(RUN_SEED);
+    const others = RNG_STREAM_NAMES.filter((n) => n !== STREAM_FIND);
+    const before = others.map((n) => streams.peekState(n));
+    draw(streams[STREAM_FIND], 5);
+    expect(others.map((n) => streams.peekState(n))).toEqual(before);
+
+    const findState = streams.peekState(STREAM_FIND);
+    for (const n of others) draw(streams[n], 3);
+    expect(streams.peekState(STREAM_FIND)).toBe(findState);
   });
 
   it("seeds the same stream identically across runs, and returns u32 draws", () => {

@@ -174,7 +174,8 @@ and the test asserts `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`. If the meas
 
 1. **Drop (sim).** At a round clear or a qualifying death, the loot system rolls R-23.9–R-23.11 and
    R-23.18 from `STREAM_GEAR` and spawns pickups (R-23.12, R-23.19; gold may merge into a live gold
-   pickup), then an elite's Lodestone roll (R-23.29) or a boss's Mending Sigil roll (R-23.31). Each
+   pickup), then an elite's Lodestone roll (R-23.29) or a boss's Mending Sigil roll (R-23.31) from
+   `STREAM_FIND` (R-23.33), so a find never moves a `STREAM_GEAR` draw. Each
    spawn emits `LootDropped` (`02` §8.2).
 2. **Collect (sim).** A pickup inside the pickup radius is collected into `world.loot`
    (R-23.14) and emits `LootCollected`. Round clears and portal entry collect every live pickup. A

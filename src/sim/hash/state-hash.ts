@@ -39,8 +39,9 @@
  *    every `AbilitySlots` field is folded, driven by `ABILITY_SLOTS_PLACEMENT`;
  *    then the ability-zone pool (`sim/hash/zone-fold`), live records in
  *    ascending pool-slot order;
- * 5. the five gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
- *    `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`: indices 0–3 and 5).
+ * 5. the gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
+ *    `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`, `STREAM_GEAR`, `STREAM_FIND`:
+ *    indices 0–3 and 5–7).
  *    `STREAM_COSMETIC` (index 4) is excluded (`R-16.1`).
  *
  * The content version is folded in as the *seed* first, per `R-16.8`, so a

@@ -30,6 +30,12 @@ export const STREAM_EVENT = "STREAM_EVENT";
 export const STREAM_GEAR = "STREAM_GEAR";
 
 /**
+ * `R-23.33` — stream index 7: the Lodestone (`R-23.29`) and Mending Sigil (`R-23.31`) rolls,
+ * apart from `STREAM_GEAR` so a find roll moves no gear, gold or material draw.
+ */
+export const STREAM_FIND = "STREAM_FIND";
+
+/**
  * The stream names, in R-16.1 index order. A fixed union rather than a
  * numerically-sized array: the count is the rulebook's (`RNG_STREAM_COUNT`,
  * `01` R-16.1) and is not restated as a literal here.
@@ -41,4 +47,5 @@ export type RngStreamName =
   | typeof STREAM_CHOICE
   | typeof STREAM_COSMETIC
   | typeof STREAM_EVENT
-  | typeof STREAM_GEAR;
+  | typeof STREAM_GEAR
+  | typeof STREAM_FIND;

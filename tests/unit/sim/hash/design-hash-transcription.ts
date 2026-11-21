@@ -242,7 +242,7 @@ export function parseStepFiveStreams(simDoc: string): string[] | null {
   if (section === null) return null;
   const line = section
     .split("\n")
-    .find((l) => /^5\.\s+the (?:five|six) gameplay RNG stream states/.test(l));
+    .find((l) => /^5\.\s+the (?:five|six|seven) gameplay RNG stream states/.test(l));
   if (line === undefined) return null;
   const names = [...line.matchAll(/`(STREAM_[A-Z]+)`/g)].map((match) => match[1]!);
   return names.length > 0 ? names : null;

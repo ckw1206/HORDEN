@@ -284,6 +284,9 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   "rng.STREAM_GEAR": (world) => {
     (world.rng as RngStreams).STREAM_GEAR.nextU32();
   },
+  "rng.STREAM_FIND": (world) => {
+    (world.rng as RngStreams).STREAM_FIND.nextU32();
+  },
   // R-23.14: the run loot; a collected gold total is ledger state a later settle credits.
   loot: (world) => {
     world.loot.ledger.gold += 1;
@@ -732,10 +735,11 @@ const DESIGN_RNG_STREAMS: readonly string[] = [
   "STREAM_CHOICE",
   "STREAM_EVENT",
   "STREAM_GEAR",
+  "STREAM_FIND",
 ];
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT.rng agrees with R-16.5 / 02 §7.4 (G-H1)", () => {
-  it("rng.paths lists exactly the design's six gameplay streams", () => {
+  it("rng.paths lists exactly the design's seven gameplay streams", () => {
     // The direction that catches un-folding (G-H1): drop `["STREAM_CHOICE"]` from
     // the manifest and this fails, because the design's literal still names it —
     // the manifest cannot satisfy both the design and the coverage derivation.

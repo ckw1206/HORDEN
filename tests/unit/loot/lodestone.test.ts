@@ -48,7 +48,7 @@ function makeWorld(
   const world: MutableWorld = {
     tick: 7,
     loot: createLootState(),
-    rng: { STREAM_GEAR: streams.STREAM_GEAR },
+    rng: { STREAM_GEAR: streams.STREAM_GEAR, STREAM_FIND: streams.STREAM_FIND },
     playerClass: { classId: "archer" },
     difficultySetting: setting,
     round: { roundIndex: 1 },
@@ -64,39 +64,28 @@ function droppedKinds(events: GameEvent[]): string[] {
 }
 
 /**
- * Run `drop` once on a stream that answers 0.5 to every draw and count the draws; then run it
- * again on a stream that answers 0.5 to all of them except the last, which answers `last`. The
- * last draw of each source is its Lodestone or sigil roll, so this pins its threshold exactly
- * whatever the earlier draws were.
+ * Run `drop` with `STREAM_GEAR` answering 0.5 to every draw and `STREAM_FIND` answering `find`.
+ * The source's one `STREAM_FIND` draw is its Lodestone or sigil roll (`R-23.33`), so this pins
+ * its threshold exactly whatever the gear draws were.
  */
-function withLastDraw(
+function withFindDraw(
   setting: Setting,
-  last: number,
+  find: number,
   drop: (world: MutableWorld, emit: EventSink) => void,
 ): string[] {
-  let count = 0;
-  const counting = makeWorld(1, setting);
-  counting.world.rng = {
-    STREAM_GEAR: {
-      nextFloat: () => {
-        count += 1;
-        return 0.5;
-      },
-    },
-  };
-  drop(counting.world, counting.emit);
-  let i = 0;
+  let finds = 0;
   const pinned = makeWorld(1, setting);
   pinned.world.rng = {
-    STREAM_GEAR: {
+    STREAM_GEAR: { nextFloat: () => 0.5 },
+    STREAM_FIND: {
       nextFloat: () => {
-        i += 1;
-        return i === count ? last : 0.5;
+        finds += 1;
+        return find;
       },
     },
   };
   drop(pinned.world, pinned.emit);
-  expect(i).toBe(count);
+  expect(finds).toBe(1);
   return droppedKinds(pinned.events);
 }
 
@@ -115,17 +104,17 @@ describe("R-23.32 constants of the Lodestone and sigil rules", () => {
 });
 
 describe("R-23.29 the Lodestone rolls on an elite death, scaled like a gear chance", () => {
-  it("R-23.29: the last elite draw drops a Lodestone below LODESTONE_CHANCE × LOOT_GEAR_CHANCE_MULT, per setting", () => {
+  it("R-23.29: the elite's STREAM_FIND draw drops a Lodestone below LODESTONE_CHANCE × LOOT_GEAR_CHANCE_MULT, per setting", () => {
     for (const setting of ["easy", "normal", "hard"] as const) {
       const chance = LODESTONE_CHANCE * LOOT_GEAR_CHANCE_MULT[setting];
-      expect(withLastDraw(setting, chance - 1e-9, elite)).toContain("lodestone");
-      expect(withLastDraw(setting, chance + 1e-9, elite)).not.toContain("lodestone");
+      expect(withFindDraw(setting, chance - 1e-9, elite)).toContain("lodestone");
+      expect(withFindDraw(setting, chance + 1e-9, elite)).not.toContain("lodestone");
     }
     // Easy's 0.032 and Hard's 0.05 differ from Normal's 0.04, so the multiplier is applied.
-    expect(withLastDraw("easy", 0.035, elite)).not.toContain("lodestone");
-    expect(withLastDraw("normal", 0.035, elite)).toContain("lodestone");
-    expect(withLastDraw("normal", 0.045, elite)).not.toContain("lodestone");
-    expect(withLastDraw("hard", 0.045, elite)).toContain("lodestone");
+    expect(withFindDraw("easy", 0.035, elite)).not.toContain("lodestone");
+    expect(withFindDraw("normal", 0.035, elite)).toContain("lodestone");
+    expect(withFindDraw("normal", 0.045, elite)).not.toContain("lodestone");
+    expect(withFindDraw("hard", 0.045, elite)).toContain("lodestone");
   });
 
   it("R-23.29: over many seeded elite deaths the Lodestone comes at about its scaled chance", () => {
@@ -159,18 +148,18 @@ describe("R-23.29 the Lodestone rolls on an elite death, scaled like a gear chan
 });
 
 describe("R-23.31 Mending Sigil drops from bosses", () => {
-  it("R-23.31: the last boss draw drops a sigil below its boss's chance, with no difficulty multiplier", () => {
+  it("R-23.31: the boss's STREAM_FIND draw drops a sigil below its boss's chance, with no difficulty multiplier", () => {
     for (const setting of ["easy", "normal", "hard"] as const) {
-      expect(withLastDraw(setting, SIGIL_FINAL_BOSS_CHANCE - 1e-9, finalBoss)).toContain(
+      expect(withFindDraw(setting, SIGIL_FINAL_BOSS_CHANCE - 1e-9, finalBoss)).toContain(
         "mending_sigil",
       );
-      expect(withLastDraw(setting, SIGIL_FINAL_BOSS_CHANCE + 1e-9, finalBoss)).not.toContain(
+      expect(withFindDraw(setting, SIGIL_FINAL_BOSS_CHANCE + 1e-9, finalBoss)).not.toContain(
         "mending_sigil",
       );
-      expect(withLastDraw(setting, SIGIL_GUARDIAN_CHANCE - 1e-9, guardian)).toContain(
+      expect(withFindDraw(setting, SIGIL_GUARDIAN_CHANCE - 1e-9, guardian)).toContain(
         "mending_sigil",
       );
-      expect(withLastDraw(setting, SIGIL_GUARDIAN_CHANCE + 1e-9, guardian)).not.toContain(
+      expect(withFindDraw(setting, SIGIL_GUARDIAN_CHANCE + 1e-9, guardian)).not.toContain(
         "mending_sigil",
       );
     }
@@ -336,5 +325,64 @@ describe("R-23.30 the vacuum: everything on the ground, once", () => {
       taken.push(s);
     expect(taken).toEqual(expect.arrayContaining(released));
     expect(taken.every((p) => p.magnetState === "idle")).toBe(true);
+  });
+});
+
+describe("R-23.33 the find rolls leave STREAM_GEAR exactly as it was without them", () => {
+  /**
+   * The `STREAM_GEAR` draws each source call takes, recorded from the loot sources as they were
+   * before the Lodestone and the sigil existed, for the script below at seed 0x5eed: per round
+   * of the loop an elite death, a Guardian death every tenth round, a Basic death; then the
+   * final boss. Equal counts from the same seed are equal draws.
+   */
+  const GEAR_DRAWS_WITHOUT_FINDS: Readonly<Record<Setting, string>> = {
+    easy: "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,16",
+    normal:
+      "1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,7,1,1,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,8,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,16",
+    hard: "1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,7,1,1,6,1,1,1,1,1,1,1,9,1,1,1,1,1,1,1,5,1,1,1,1,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,6,1,16",
+  };
+
+  it("R-23.33, R-23.13: every source call takes the STREAM_GEAR draws it took before the finds, and each elite or boss death one STREAM_FIND draw", () => {
+    for (const setting of ["easy", "normal", "hard"] as const) {
+      const streams = createRngStreams(0x5eed);
+      let gear = 0;
+      let find = 0;
+      const { world, emit } = makeWorld(0x5eed, setting);
+      world.round = { roundIndex: 3 };
+      world.rng = {
+        STREAM_GEAR: {
+          nextFloat: () => {
+            gear += 1;
+            return streams.STREAM_GEAR.nextFloat();
+          },
+        },
+        STREAM_FIND: {
+          nextFloat: () => {
+            find += 1;
+            return streams.STREAM_FIND.nextFloat();
+          },
+        },
+      };
+      const gearCounts: number[] = [];
+      const findCounts: number[] = [];
+      const expectedFinds: number[] = [];
+      const step = (drop: () => void, finds: number): void => {
+        gear = 0;
+        find = 0;
+        drop();
+        gearCounts.push(gear);
+        findCounts.push(find);
+        expectedFinds.push(finds);
+      };
+      for (let i = 0; i < 60; i += 1) {
+        step(() => dropKillLoot(world, emit, "elite", false, 1, 1), 1);
+        if (i % 10 === 9) step(() => dropBossLoot(world, emit, false, 1, 1), 1);
+        step(() => dropKillLoot(world, emit, "basic", false, 1, 1), 0);
+        collectAllLoot(world.loot, world.progression.orbs, 9, emit);
+      }
+      step(() => dropBossLoot(world, emit, true, 1, 1), 1);
+      expect(gearCounts.join(","), setting).toBe(GEAR_DRAWS_WITHOUT_FINDS[setting]);
+      expect(findCounts, setting).toEqual(expectedFinds);
+    }
   });
 });
