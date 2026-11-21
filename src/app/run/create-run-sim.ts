@@ -131,7 +131,6 @@ export function createRunSim(
         ? {}
         : { ownedCreatureIds: options.ownedCreatureIds }),
       runSeed: setup.runSeed,
-      metaStats: {},
       ...(gear === undefined || gear.buildEntries.length === 0
         ? {}
         : { buildEntries: gear.buildEntries }),

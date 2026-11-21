@@ -836,15 +836,6 @@ export const RUN_PROGRESSION_PLACEMENT = {
   // (`R-3.5`, `R-2.5`) decide the next tick's jump, fall and coyote outcome.
   playerVelY: { hashed: true, reader: (run: RunProgression) => run.playerVelY },
   playerGrounded: { hashed: true, reader: (run: RunProgression) => run.playerGrounded },
-  // The run's frozen permanent-upgrade term (`R-15.13`): five fractions folded in
-  // `META_STAT_KEYS` order. Two runs that differ only in `metaStats` are different runs
-  // (`R-16.5`). A fresh profile's all-zero term folds nothing, so a run with no permanent
-  // upgrades keeps the hash it had before the term existed.
-  metaStats: {
-    hashed: true,
-    reader: (run: RunProgression) => run.metaStats.vector,
-    foldWhen: (run: RunProgression) => !run.metaStats.isEmpty,
-  },
   // The run's frozen Challenge effects (`R-1.17`): the sim-relevant fields in a fixed order.
   // A run with no challenge folds nothing, so it keeps the hash it had before the layer.
   challenge: {
@@ -854,7 +845,7 @@ export const RUN_PROGRESSION_PLACEMENT = {
   },
   // The run's frozen permanent build (`R-22.8`): gear lines as `stat, mode, element, value`
   // quads in `foldBuildEntries` order. Folded only when non-empty, so a run with no gear keeps
-  // its hash, as `metaStats` does.
+  // its hash, as `challenge` does.
   buildEntries: {
     hashed: true,
     reader: (run: RunProgression) => buildProjection(run.buildEntries),
@@ -971,7 +962,6 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "playerX",
   "playerY",
   "playerZ",
-  "metaStats",
   "challenge",
   "buildEntries",
   "heartwoods",

@@ -72,7 +72,7 @@ export type StatKey =
   | "dashDistancePct";
 
 /** The source a modifier came from (`03` §4's record shape). */
-export type StatSourceKind = "content" | "runUpgrade" | "metaUpgrade" | "buff" | "status";
+export type StatSourceKind = "content" | "runUpgrade" | "buff" | "status";
 
 /**
  * One modifier record (`03` §4). `id` is monotonic and determines accumulation

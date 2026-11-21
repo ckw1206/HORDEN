@@ -244,7 +244,7 @@ type StatKey = /* keys above */;
 
 interface StatModifier {
   id: number;                       // monotonic, determines accumulation order
-  sourceKind: "content" | "runUpgrade" | "metaUpgrade" | "buff" | "status";
+  sourceKind: "content" | "runUpgrade" | "buff" | "status";
   sourceId: string;                 // upgradeDefId / statusKind / creatureId
   stat: StatKey;
   element?: Element;                // for elementPct / resistance

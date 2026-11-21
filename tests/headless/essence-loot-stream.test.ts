@@ -36,7 +36,6 @@ function liveSim(): Sim {
       difficulty: "Normal",
       creatureId: "emberling",
       runSeed: 12345,
-      metaStats: {},
     },
   };
   const sim = createSim(deps);

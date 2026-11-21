@@ -57,7 +57,6 @@ function deps(runSeed = 0x5eed0049): SimDeps {
       difficulty: "Normal",
       creatureId: "fix_creature",
       runSeed,
-      metaStats: {},
     },
   };
 }

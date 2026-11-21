@@ -39,7 +39,7 @@ import { createFixedClock } from "../../../harness/clock-fixture";
 import { createRngStreams, type RngFactory, type RngStreams } from "@/core/rng";
 import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
-import { createRunProgression, resolveMetaStats, type RunProgression } from "@/sim/progression";
+import { createRunProgression, type RunProgression } from "@/sim/progression";
 import {
   createAbilityInstance,
   createStartingLoadout,
@@ -78,7 +78,6 @@ function deps(runSeed = 4242): SimDeps {
       difficulty: "Normal",
       creatureId: "fix_creature",
       runSeed,
-      metaStats: {},
     },
   };
 }
@@ -154,12 +153,6 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
   },
   essenceSettled: (run) => {
     run.essenceSettled = !run.essenceSettled;
-  },
-  // R-15.13: the run's frozen permanent-upgrade term; the field is readonly in the type.
-  metaStats: (run) => {
-    (run as { metaStats: RunProgression["metaStats"] }).metaStats = resolveMetaStats({
-      damagePct: 0.1,
-    });
   },
   // R-1.17: the run's frozen Challenge effects; the field is readonly in the type.
   challenge: (run) => {

@@ -68,7 +68,7 @@ export {
   runHealthRegenPerSecond,
   runHealingEffectiveness,
   runMaxHealthFlat,
-  runMaxHealthMeta,
+  runMaxHealthLastTerm,
   runMaxHealthPct,
   runDashDistanceMult,
   runDashDistancePct,
@@ -78,14 +78,6 @@ export {
   sumRunModifiers,
 } from "./derived-stats";
 export type { RunEntry } from "./derived-stats";
-export {
-  EMPTY_META_STATS,
-  META_STAT_KEYS,
-  META_STAT_TERM_MAX,
-  metaStatsFromLevels,
-  resolveMetaStats,
-} from "./meta-stats";
-export type { MetaLevels, ResolvedMetaStats } from "./meta-stats";
 export { evaluateUnlocks } from "./unlock-eval";
 export type { UnlockEvalInput } from "./unlock-eval";
 export {

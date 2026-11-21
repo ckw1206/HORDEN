@@ -88,7 +88,6 @@ function deps(sink: EventSink): SimDeps {
       difficulty: "Normal",
       creatureId: "fix_creature",
       runSeed: 12345,
-      metaStats: {},
     },
   };
 }

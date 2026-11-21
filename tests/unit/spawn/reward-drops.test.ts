@@ -62,7 +62,6 @@ function deps(): SimDeps {
       difficulty: "Normal",
       creatureId: "emberling",
       runSeed: 12345,
-      metaStats: {},
     },
   };
 }

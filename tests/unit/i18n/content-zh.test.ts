@@ -15,7 +15,7 @@ import { ELITE_DEFS } from "@/content/enemies/elites";
 import { EVOLUTION_DEFS } from "@/content/evolutions";
 import { ROUND_EVENT_DEFS } from "@/content/events";
 import { MAP_DEF, VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
-import { META_UPGRADE_DEFS, UNLOCK_DEFS } from "@/content/meta";
+import { UNLOCK_DEFS } from "@/content/meta";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 
 import { findBannedWords, findHansChars } from "../../../tools/i18n/no-hans.mjs";
@@ -46,7 +46,6 @@ const COVERED: readonly Family[] = [
   { name: "regions", defs: VERDANT_REGIONS, fields: [DISPLAY_NAME] },
   { name: "map", defs: [MAP_DEF], fields: [DISPLAY_NAME] },
   { name: "creatures", defs: CHARACTER_DEFS, fields: [DISPLAY_NAME, DESCRIPTION] },
-  { name: "meta upgrades", defs: META_UPGRADE_DEFS, fields: [DISPLAY_NAME, DESCRIPTION] },
   { name: "unlocks", defs: UNLOCK_DEFS, fields: [REQUIREMENT] },
 ];
 

@@ -7,18 +7,13 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ABILITY_DEFS } from "@/content/abilities";
 import { EVOLUTION_DEFS } from "@/content/evolutions";
-import { META_UPGRADE_DEFS } from "@/content/meta";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import { firstDrawnIcon, GameIcon, Glyph, hasGameIcon } from "@/ui/root/kit";
 import { contentUpgradeCopy } from "@/ui/overlays";
 
 describe("UI v3 icon coverage (§4.2)", () => {
-  it("draws every ability, evolution and permanent upgrade icon", () => {
-    const ids = [
-      ...ABILITY_DEFS.map((d) => d.iconId),
-      ...EVOLUTION_DEFS.map((d) => d.iconId),
-      ...META_UPGRADE_DEFS.map((d) => d.iconId),
-    ];
+  it("draws every ability and evolution icon", () => {
+    const ids = [...ABILITY_DEFS.map((d) => d.iconId), ...EVOLUTION_DEFS.map((d) => d.iconId)];
     expect(ids.filter((id) => !hasGameIcon(id))).toEqual([]);
   });
 

@@ -1,35 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_DEFS } from "@/content/bosses";
 import { CHARACTER_DEFS } from "@/content/creatures";
-import {
-  META_STAT_MULT_CAP,
-  META_UPGRADE_DEFS,
-  META_UPGRADE_LEVEL_MAX,
-  META_UPGRADE_SOURCES,
-  UNLOCK_DEFS,
-  UNLOCK_SOURCES,
-  type MetaUpgradeDef,
-  type UnlockDef,
-} from "@/content/meta";
-import {
-  loadContent,
-  metaUpgradeCost,
-  validateAuthoredContent,
-  validateMetaUpgrade,
-  validateMetaUpgradeCatalog,
-  validateUnlock,
-  validateUnlockCatalog,
-  type UnlockContext,
-} from "@/content/registry";
-
-/** R-15.5's table, written out independently of the records. */
-const R_15_5 = {
-  vitality: { stat: "maxHealthPct", effect: 0.04, base: 50 },
-  power: { stat: "damagePct", effect: 0.03, base: 50 },
-  agility: { stat: "moveSpeedPct", effect: 0.02, base: 50 },
-  precision: { stat: "critChance", effect: 0.015, base: 60 },
-  recovery: { stat: "healingEffectivenessPct", effect: 0.05, base: 40 },
-} as const;
+import { UNLOCK_DEFS, UNLOCK_SOURCES, type UnlockDef } from "@/content/meta";
+import { validateUnlock, validateUnlockCatalog, type UnlockContext } from "@/content/registry";
 
 const CTX: UnlockContext = {
   creatures: CHARACTER_DEFS,
@@ -37,12 +10,8 @@ const CTX: UnlockContext = {
   runModes: ["classic", "survival"],
 };
 
-const vitality = META_UPGRADE_DEFS.find((d) => d.id === "vitality") as MetaUpgradeDef;
 const aquafin = UNLOCK_DEFS.find((d) => d.creatureId === "aquafin") as UnlockDef;
 
-function upgradeIssues(def: MetaUpgradeDef) {
-  return validateMetaUpgrade(def, "content/meta/upgrades/x.ts");
-}
 function expectRejected(
   issues: readonly { file: string; field: string; ruleId: string }[],
   field: string,
@@ -52,85 +21,6 @@ function expectRejected(
   expect(hit, JSON.stringify(issues)).toBeDefined();
   expect(hit?.file).toMatch(/^content\/meta\//);
 }
-
-describe("permanent upgrade records (R-15.5, R-15.13)", () => {
-  it("match R-15.5's stat, effect and level cap", () => {
-    for (const def of META_UPGRADE_DEFS) {
-      const row = R_15_5[def.id];
-      expect([def.stat, def.effectPerLevel, def.costBase]).toEqual([
-        row.stat,
-        row.effect,
-        row.base,
-      ]);
-      expect(def.levelMax).toBe(META_UPGRADE_LEVEL_MAX);
-    }
-  });
-
-  it("reproduce R-15.5's price at every level, strictly increasing", () => {
-    for (const def of META_UPGRADE_DEFS) {
-      let prev = 0;
-      for (let level = 0; level < META_UPGRADE_LEVEL_MAX; level++) {
-        const price = metaUpgradeCost(def, level);
-        expect(price).toBe(R_15_5[def.id].base * (level + 1));
-        expect(price).toBeGreaterThan(prev);
-        prev = price;
-      }
-    }
-  });
-
-  it("ship with no validation issue", () => {
-    expect(validateMetaUpgradeCatalog(META_UPGRADE_SOURCES)).toEqual({ issues: [], ok: true });
-    expect(() => validateAuthoredContent()).not.toThrow();
-    expect(() => loadContent()).not.toThrow();
-  });
-
-  it("keep every stat's level-max sum consistent with the R-15.9 clamp", () => {
-    for (const def of META_UPGRADE_DEFS) {
-      expect(def.effectPerLevel).toBeLessThanOrEqual(META_STAT_MULT_CAP - 1);
-    }
-  });
-});
-
-describe("permanent upgrade validator rejections name file, field and rule", () => {
-  it("rejects a wrong id set", () => {
-    const rest = META_UPGRADE_SOURCES.slice(1);
-    const missing = validateMetaUpgradeCatalog(rest);
-    expectRejected(missing.issues, "vitality.id", "R-15.5");
-    const extra = { file: "content/meta/upgrades/luck.ts", def: { ...vitality, id: "luck" } };
-    const wrong = validateMetaUpgradeCatalog([...META_UPGRADE_SOURCES, extra as never]);
-    expectRejected(wrong.issues, "luck.id", "R-15.5");
-  });
-
-  it("rejects a duplicate id", () => {
-    const dup = validateMetaUpgradeCatalog([...META_UPGRADE_SOURCES, META_UPGRADE_SOURCES[0]!]);
-    expectRejected(dup.issues, "vitality.id", "R-15.5");
-  });
-
-  it("rejects a cost ladder that does not ascend", () => {
-    expectRejected(upgradeIssues({ ...vitality, costBase: 0 }), "costBase", "R-15.5");
-    expectRejected(upgradeIssues({ ...vitality, costBase: -50 }), "costBase", "R-15.5");
-  });
-
-  it("rejects a ladder that does not reproduce R-15.5", () => {
-    expectRejected(upgradeIssues({ ...vitality, costBase: 55 }), "costBase", "R-15.5");
-  });
-
-  it("rejects a wrong levelMax, effect, stat and a non-positive effect", () => {
-    expectRejected(upgradeIssues({ ...vitality, levelMax: 9 }), "levelMax", "R-15.5");
-    expectRejected(
-      upgradeIssues({ ...vitality, effectPerLevel: 0.05 }),
-      "effectPerLevel",
-      "R-15.5",
-    );
-    expectRejected(upgradeIssues({ ...vitality, effectPerLevel: 0 }), "effectPerLevel", "R-15.5");
-    expectRejected(upgradeIssues({ ...vitality, stat: "damagePct" }), "stat", "R-15.13");
-    expectRejected(upgradeIssues({ ...vitality, stat: "bogus" as never }), "stat", "R-15.13");
-  });
-
-  it("rejects an effect whose single level exceeds the R-15.9 clamp", () => {
-    expectRejected(upgradeIssues({ ...vitality, effectPerLevel: 0.3 }), "effectPerLevel", "R-15.9");
-  });
-});
 
 describe("unlock records (R-15.7, R-15.11)", () => {
   it("equal R-15.7's table", () => {

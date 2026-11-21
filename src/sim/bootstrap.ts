@@ -34,7 +34,7 @@
 import type { DifficultySetting } from "@/content/balance";
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode, SessionPhase } from "@/core/content-enums";
-import type { EventSink, MetaStats } from "@/core/contracts";
+import type { EventSink } from "@/core/contracts";
 import { createPerfCounterChannel, type PerfCounterSink } from "@/core/perf";
 import type { InputFrame } from "@/core/input";
 import type { RngFactory, RngStreams } from "@/core/rng";
@@ -51,11 +51,10 @@ import { startRunClass, type RunClass } from "./player/run-class";
 import { createSystemScratch, type SystemScratch } from "./system-scratch";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
-import { resolveMetaStats } from "./progression/meta-stats";
 import {
   foldRunStartEntries,
   runMaxHealthFlat,
-  runMaxHealthMeta,
+  runMaxHealthLastTerm,
   runMaxHealthPct,
 } from "./progression/derived-stats";
 import type { WeaponType } from "@/content/classes";
@@ -148,11 +147,6 @@ export interface RunConfig {
   readonly ownedCreatureIds?: readonly string[];
   /** The run seed (u32) the RNG streams are seeded from (R-1.2, R-16.1). */
   readonly runSeed: number;
-  /**
-   * Permanent-upgrade stat multipliers carried from the meta layer (R-18.15).
-   * Empty for a fresh profile.
-   */
-  readonly metaStats: MetaStats;
   /**
    * Render-motion reduction (R-14.11). It reaches sim only as the single
    * documented exception — the `BOSS_INTRO` duration (R-4.6, R-12.9) — and is
@@ -674,10 +668,7 @@ export function bootstrapSim(deps: SimDeps): World {
     enemyAi: createEnemyAiTable(),
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
-    progression: createRunProgression(
-      resolveMetaStats(config.metaStats),
-      resolveChallenge(config.challengeId),
-    ),
+    progression: createRunProgression(resolveChallenge(config.challengeId)),
     slots: null,
     // R-10.6: the creature record's tags, or `["any"]` for an id with no record (a fixture).
     creatureTags: findCreatureLoadout(config.creatureId)?.record.tags ?? ["any"],
@@ -702,11 +693,9 @@ export function bootstrapSim(deps: SimDeps): World {
   // has already closed twice — `RunState.regionIndex` and `sim/abilities`' slot
   // `WeakMap`). The store row IS the handle's home.
   //
-  // `RunConfig.metaStats` is `R-18.15`'s permanent-upgrade carrier, frozen onto
-  // `world.progression.metaStats` above. Its max-health term scales the spawn
-  // health (`R-7.1`, `R-15.13`); the in-run sums are `0` at run start, and a fresh
-  // profile's term is `0`, so `maxHealth` is then exactly `PLAYER_BASE_HEALTH`. A Challenge's
-  // max-health multiplier joins that last factor (R-1.18).
+  // The in-run sums are `0` at run start, so with no class, build or Challenge `maxHealth` is
+  // exactly `PLAYER_BASE_HEALTH` (`R-7.1`). A Challenge's max-health multiplier is the last
+  // factor (R-1.18).
   //
   // `R-20.3`: the class block is folded first, so the spawn health reads the class's base
   // (`R-20.2`). A creature that cannot start the run (`R-15.7`) folds nothing.
@@ -736,7 +725,7 @@ export function bootstrapSim(deps: SimDeps): World {
     world,
     runMaxHealthPct(world.progression),
     runMaxHealthFlat(world.progression),
-    runMaxHealthMeta(world.progression),
+    runMaxHealthLastTerm(world.progression),
   );
 
   // --- Publish the run's starting ability loadout (`R-5.2`). ---

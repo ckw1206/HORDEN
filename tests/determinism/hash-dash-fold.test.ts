@@ -38,7 +38,6 @@ function freshSim(runSeed = 0x5eed0200): Sim {
       difficulty: "Normal",
       creatureId: "fix_creature",
       runSeed,
-      metaStats: {},
     },
   };
   return createSim(deps);

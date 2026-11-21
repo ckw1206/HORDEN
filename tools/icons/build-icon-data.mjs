@@ -65,12 +65,6 @@ const GAME_ICONS = {
   ico_stone_skin: "stone-block",
   ico_swift_stride: "boot-stomp",
   ico_windstep: "wind-slap",
-  // permanent upgrades (`MetaUpgradeDef.iconId`)
-  ico_meta_agility: "sprint",
-  ico_meta_power: "fist",
-  ico_meta_precision: "on-target",
-  ico_meta_recovery: "heart-bottle",
-  ico_meta_vitality: "heart-beats",
   // round events (`presentation.iconId`)
   icon_blessing: "angel-wings",
   icon_imp: "imp",

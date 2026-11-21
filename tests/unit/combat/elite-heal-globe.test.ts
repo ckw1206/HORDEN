@@ -23,7 +23,6 @@ function run() {
       difficulty: "Normal",
       creatureId: "emberling",
       runSeed: 7,
-      metaStats: {},
     },
   };
   return progressionFor(createSim(deps).world);

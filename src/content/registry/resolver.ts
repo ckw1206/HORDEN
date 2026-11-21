@@ -20,12 +20,7 @@ import { BOSS_DEFS } from "@/content/bosses";
 import { CLASS_DEFS, classPools, validateClasses, validateKits } from "@/content/classes";
 import { HEARTWOOD_IDS, SKILL_TREE_DEFS, validateSkillTrees } from "@/content/skill-trees";
 import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
-import {
-  META_UPGRADE_DEFS,
-  META_UPGRADE_SOURCES,
-  UNLOCK_DEFS,
-  UNLOCK_SOURCES,
-} from "@/content/meta";
+import { UNLOCK_DEFS, UNLOCK_SOURCES } from "@/content/meta";
 import type { EvolutionDef } from "@/content/evolutions";
 import { EVOLUTION_DEFS, evolutionsById } from "@/content/evolutions";
 import type { UpgradeDef } from "@/content/upgrades";
@@ -34,13 +29,8 @@ import { buildContentRegistry, type ContentRegistry } from "./registry";
 import { createAbilityStore } from "./abilities";
 import { CREATURE_STORE_KIND, createCreatureStore } from "./creatures";
 import { validateCreatureCatalog } from "./validate-creature";
-import {
-  createMetaUpgradeStore,
-  createUnlockStore,
-  META_UPGRADE_STORE_KIND,
-  UNLOCK_STORE_KIND,
-} from "./meta";
-import { validateMetaUpgradeCatalog, validateUnlockCatalog } from "./validate-meta";
+import { createUnlockStore, UNLOCK_STORE_KIND } from "./meta";
+import { validateUnlockCatalog } from "./validate-meta";
 import { createEvolutionStore, EVOLUTION_STORE_KIND } from "./evolutions";
 import { createUpgradeStore, UPGRADE_STORE_KIND } from "./upgrades";
 import {
@@ -99,7 +89,6 @@ export function validateAuthoredContent(): void {
   const treeIssues = validateSkillTrees(SKILL_TREE_DEFS, HEARTWOOD_IDS);
   assertValid({ issues: treeIssues, ok: treeIssues.length === 0 });
   assertValid(validateCreatureCatalog(CREATURE_SOURCES, resolver));
-  assertValid(validateMetaUpgradeCatalog(META_UPGRADE_SOURCES));
   assertValid(
     validateUnlockCatalog(UNLOCK_SOURCES, {
       creatures: CHARACTER_DEFS,
@@ -125,7 +114,6 @@ export function loadContent(): ContentRegistry {
       [CREATURE_STORE_KIND]: createCreatureStore(),
       [UPGRADE_STORE_KIND]: createUpgradeStore(UPGRADE_DEFS),
       [EVOLUTION_STORE_KIND]: createEvolutionStore(EVOLUTION_DEFS),
-      [META_UPGRADE_STORE_KIND]: createMetaUpgradeStore(META_UPGRADE_DEFS),
       [UNLOCK_STORE_KIND]: createUnlockStore(UNLOCK_DEFS),
     },
   });

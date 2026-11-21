@@ -34,7 +34,7 @@ import {
   ensureProgression,
   retainOffer,
   runMaxHealthFlat,
-  runMaxHealthMeta,
+  runMaxHealthLastTerm,
   runMaxHealthPct,
   SKIP_ESSENCE,
   type ChoiceSource,
@@ -217,7 +217,7 @@ function applySelectedUpgrade(
     sim.world,
     runMaxHealthPct(run),
     runMaxHealthFlat(run),
-    runMaxHealthMeta(run),
+    runMaxHealthLastTerm(run),
   );
 }
 

@@ -112,11 +112,11 @@ export function runMoveSpeedPct(run: RunProgression): number {
 }
 
 /**
- * `R-3.1` + `R-15.13` — the move-speed factor, `(1 + ΣmoveSpeedPct) × (1 + m_moveSpeed)`: the in-run
- * sum first, the frozen meta term last. The caller clamps the product by `PLAYER_MAX_SPEED_CAP_MPS`.
+ * `R-3.1` — the move-speed factor, `1 + ΣmoveSpeedPct`. The caller clamps the product by
+ * `PLAYER_MAX_SPEED_CAP_MPS`.
  */
 export function runMoveSpeedFactor(run: RunProgression): number {
-  return (1 + runMoveSpeedPct(run)) * (1 + run.metaStats.moveSpeedPct);
+  return 1 + runMoveSpeedPct(run);
 }
 
 /** `R-3.16` — `ΣdashRechargePct`, the sum the dash recharge period shrinks by. */
@@ -163,7 +163,7 @@ export function runDamagePctPool(
     sumRunModifiers(run, "abilityPct", "pctAdd") +
     sumRunModifiers(run, "evolutionPct", "pctAdd") +
     elementSum;
-  return (1 + sum + eventDamagePct + classDamagePct) * (1 + run.metaStats.damagePct);
+  return 1 + sum + eventDamagePct + classDamagePct;
 }
 
 /**
@@ -184,12 +184,9 @@ export function runDamageFlat(run: RunProgression): number {
   return sumRunModifiers(run, "damageFlat", "flat");
 }
 
-/**
- * `R-6.3` + `R-15.13` — the player's crit chance, the in-run sum plus the additive meta term,
- * clamped to `[0, CRIT_CHANCE_CAP]`.
- */
+/** `R-6.3` — the player's crit chance, the in-run sum clamped to `[0, CRIT_CHANCE_CAP]`. */
 export function runCritChance(run: RunProgression): number {
-  const value = sumRunModifiers(run, "critChance", "flat") + run.metaStats.critChance;
+  const value = sumRunModifiers(run, "critChance", "flat");
   return value < 0 ? 0 : value > CRIT_CHANCE_CAP ? CRIT_CHANCE_CAP : value;
 }
 
@@ -210,23 +207,19 @@ export function runMaxHealthFlat(run: RunProgression): number {
 }
 
 /**
- * `R-7.10` + `R-15.13` — the `healingEffectiveness` multiplier: the default 1.0 plus `Σpct`,
- * times the frozen meta term `(1 + m_healing)`, times the Challenge heal multiplier (`R-1.18`).
+ * `R-7.10` — the `healingEffectiveness` multiplier: the default 1.0 plus `Σpct`, times the
+ * Challenge heal multiplier (`R-1.18`).
  */
 export function runHealingEffectiveness(run: RunProgression): number {
-  return (
-    (1 + sumRunModifiers(run, "healingEffectiveness", "pctAdd")) *
-    (1 + run.metaStats.healingEffectivenessPct) *
-    run.challenge.healingMult
-  );
+  return (1 + sumRunModifiers(run, "healingEffectiveness", "pctAdd")) * run.challenge.healingMult;
 }
 
-/** `R-15.13` — the max-health meta term `m_maxHealth`, the factor `(1 + m)` applied last (`R-7.1`). */
-export function runMaxHealthMeta(run: RunProgression): number {
-  // R-1.18: the Challenge max-health multiplier k joins the last factor, `(1 + m) × k`. A
-  // neutral k returns m untouched, so no float rounding moves a run with no challenge.
-  const k = run.challenge.playerMaxHealthMult;
-  return k === 1 ? run.metaStats.maxHealthPct : (1 + run.metaStats.maxHealthPct) * k - 1;
+/**
+ * `R-1.18` — the max-health last term `k − 1`, where `k` is the Challenge max-health multiplier;
+ * `R-7.1` applies it as the factor `1 + (k − 1)` after the in-run sums. A neutral `k` gives 0.
+ */
+export function runMaxHealthLastTerm(run: RunProgression): number {
+  return run.challenge.playerMaxHealthMult - 1;
 }
 
 /** One content entry folded at run start or by a buff: a stat, its mode and its value. */

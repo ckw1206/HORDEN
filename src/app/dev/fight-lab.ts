@@ -229,7 +229,6 @@ export function buildFightLab(kind: Extract<LabKind, "fight" | "stress">): Fight
       creatureId: "lab_dummy",
       runSeed: FIGHT_RUN_SEED,
       // A lab measures base numbers: no permanent upgrades, so the empty record (R-15.13).
-      metaStats: {},
     },
   };
   const sim = createSim(deps);

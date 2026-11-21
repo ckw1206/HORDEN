@@ -70,7 +70,6 @@ function deps(mode: "classic" | "survival" = "classic"): SimDeps {
       difficulty: "Normal",
       creatureId: "fix_creature",
       runSeed: 12345,
-      metaStats: {},
     },
   };
 }

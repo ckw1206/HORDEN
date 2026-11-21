@@ -228,7 +228,6 @@ function simForReplay(fixture: ReplayFixture, content: ContentRegistry) {
       difficulty: fixture.config.difficulty,
       creatureId: fixture.config.creatureId,
       runSeed: fixture.header.runSeed,
-      metaStats: {},
       reduceMotion: fixture.config.reduceMotion,
     },
   };

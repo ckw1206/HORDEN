@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
 import { stepSimulation } from "@/sim";
-import { bankEssence, createRunProgression, resolveMetaStats } from "@/sim/progression";
+import { bankEssence, createRunProgression } from "@/sim/progression";
 import { resolveChallenge } from "@/content/challenges";
 import type { EventSink } from "@/core/contracts";
 import type { GameEvent } from "@/core/events";
@@ -9,7 +9,7 @@ import { PlayBot, driveRun } from "../../harness/play-bot";
 
 describe("R-24.6 EssenceBanked carries the award's world position (02 §8.2)", () => {
   it("bankEssence emits the position it was given, the amount, the source and the new total", () => {
-    const run = createRunProgression(resolveMetaStats({}), resolveChallenge(undefined));
+    const run = createRunProgression(resolveChallenge(undefined));
     const seen: GameEvent<"EssenceBanked">[] = [];
     bankEssence(run, "skip", 5, { emit: (e) => void seen.push(e), tick: 9, x: 3.5, z: -7.25 });
     bankEssence(run, "boss", 7, { emit: (e) => void seen.push(e), tick: 10, x: -1, z: 2 });
@@ -19,7 +19,7 @@ describe("R-24.6 EssenceBanked carries the award's world position (02 §8.2)", (
     ]);
   });
   it("a bank with no sink announces nothing and a zero award announces nothing", () => {
-    const run = createRunProgression(resolveMetaStats({}), resolveChallenge(undefined));
+    const run = createRunProgression(resolveChallenge(undefined));
     const seen: unknown[] = [];
     bankEssence(run, "skip", 5);
     bankEssence(run, "skip", 0, { emit: (e) => void seen.push(e), tick: 1, x: 1, z: 1 });

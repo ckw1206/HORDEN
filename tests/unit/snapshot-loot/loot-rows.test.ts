@@ -23,7 +23,6 @@ function sim() {
       difficulty: "Normal",
       creatureId: "emberling",
       runSeed: 7,
-      metaStats: {},
     },
   };
   return createSim(deps);

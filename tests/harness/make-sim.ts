@@ -118,7 +118,6 @@ export function makeSim(opts: SimHarnessOptions): SimHarness {
     difficulty: opts.difficulty,
     creatureId: opts.creatureId,
     runSeed: opts.runSeed,
-    metaStats: {},
     // `exactOptionalPropertyTypes` forbids an explicit `undefined`, so an absent
     // `reduceMotion` stays absent rather than becoming a present-undefined key.
     ...(opts.reduceMotion === undefined ? {} : { reduceMotion: opts.reduceMotion }),

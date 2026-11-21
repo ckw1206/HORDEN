@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HEARTWOOD_EFFECTS } from "@/sim/heartwoods";
 import { treeByClass } from "@/content/skill-trees";
 import { CHARACTER_DEFS } from "@/content/creatures";
-import { META_UPGRADE_DEFS } from "@/content/meta";
 import type { SettingsModel } from "@/core/contracts";
 import {
   ACTION_BINDINGS,
@@ -672,7 +671,7 @@ describe("R-33.11 hints in strings", () => {
   });
 });
 
-void [vi, META_UPGRADE_DEFS];
+void vi;
 
 describe("R-33.2 pad status in the UI", () => {
   it("R-33.2: the pause menu says a controller went away only after the active pad was lost", () => {
