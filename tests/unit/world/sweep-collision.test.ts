@@ -107,6 +107,18 @@ describe("R-21.3 amendment: capsuleOverlapsSolid reads a blocking box as the swe
     expect(overlaps(5.5, 2)).toBe(false);
   });
 
+  it("R-21.3, R-2.5: a ramp never overlaps the capsule; rampBlocks owns its side", () => {
+    const ramp = buildSolidSet(
+      0,
+      [
+        { aabb: { minX: 4, maxX: 7, minY: 0, maxY: 2, minZ: -10, maxZ: 10 }, isRamp: true },
+      ] as never,
+      [],
+    );
+    expect(capsuleOverlapsSolid(ramp, 6.5, 0, 0, R, H, STEP)).toBe(false);
+    expect(rampBlocks(ramp, 6.5, 0, 0, R, STEP)).toBe(true);
+  });
+
   it("R-21.3: a box whose bottom is above the capsule's top does not overlap it", () => {
     const high = buildSolidSet(
       0,

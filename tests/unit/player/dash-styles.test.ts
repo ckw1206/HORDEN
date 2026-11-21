@@ -6,7 +6,13 @@
  * `DASH_DISTANCE_MAX_M`, `LEAP_DISTANCE_M`).
  */
 import { describe, expect, it } from "vitest";
-import { DASH_DISTANCE_M, DASH_DISTANCE_MAX_M, PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
+import {
+  DASH_DISTANCE_M,
+  DASH_DISTANCE_MAX_M,
+  PLAYER_CAPSULE_HEIGHT_M,
+  PLAYER_CAPSULE_RADIUS_M,
+} from "@/content/player";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import { BLINK_IFRAME_S, LEAP_DISTANCE_M, LEAP_DURATION_S } from "@/content/classes";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { secondsToTicks } from "@/core/time";
@@ -19,7 +25,7 @@ import {
   type KinematicEnv,
   type KinematicRow,
 } from "@/sim/player";
-import { buildSolidSet } from "@/sim/world";
+import { buildSolidSet, capsuleOverlapsSolid, rampBlocks } from "@/sim/world";
 
 const WIDE = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
 
@@ -148,6 +154,56 @@ describe("R-21.3 blink", () => {
     const r = rig("blink", undefined, { bounds });
     r.tick(true);
     expect(r.body.playerX).toBe(3 - PLAYER_CAPSULE_RADIUS_M);
+  });
+
+  it("R-21.3 amendment, R-2.4: a candidate past the arena bound is clamped before the solid test", () => {
+    // A box touching the bound fills the clamped point; an unclamped candidate would be accepted
+    // past the bound and the run step's clamp would then push the capsule into the box.
+    const bounds = { minX: -100, maxX: 4, minZ: -100, maxZ: 100 };
+    const box = { aabb: { minX: 3, maxX: 4, minY: 0, maxY: 5, minZ: -2, maxZ: 2 } };
+    const r = rig("blink", undefined, { bounds, obstacles: [box] });
+    r.tick(true);
+    const solids = buildSolidSet(0, [], [box] as never);
+    expect(r.body.playerX).toBeLessThanOrEqual(3 - PLAYER_CAPSULE_RADIUS_M);
+    expect(
+      capsuleOverlapsSolid(
+        solids,
+        r.body.playerX,
+        r.body.playerZ,
+        r.body.playerY,
+        PLAYER_CAPSULE_RADIUS_M,
+        PLAYER_CAPSULE_HEIGHT_M,
+        MAX_STEP_HEIGHT_M,
+      ),
+    ).toBe(false);
+  });
+
+  it("R-21.3 amendment, R-2.5: a candidate more than a step up a ramp's slope shortens the blink", () => {
+    // The ramp rises from x 4 to 2 m at x 7; DASH_DISTANCE_M is too high up its side.
+    const ramp = { aabb: { minX: 4, maxX: 7, minY: 0, maxY: 2, minZ: -2, maxZ: 2 }, isRamp: true };
+    const r = rig("blink", undefined, { platforms: [ramp] });
+    r.tick(true);
+    const solids = buildSolidSet(0, [ramp] as never, []);
+    expect(r.body.playerX).toBeLessThan(DASH_DISTANCE_M);
+    expect(
+      rampBlocks(
+        solids,
+        r.body.playerX,
+        r.body.playerZ,
+        0,
+        PLAYER_CAPSULE_RADIUS_M,
+        MAX_STEP_HEIGHT_M,
+      ),
+    ).toBe(false);
+  });
+
+  it("R-21.3 amendment, R-2.5: a ramp's walkable low end is a landing spot, not an occupied box", () => {
+    // The ramp rises from x 4 to 2 m at x 10; its low end is within a step of the floor.
+    const ramp = { aabb: { minX: 4, maxX: 10, minY: 0, maxY: 2, minZ: -2, maxZ: 2 }, isRamp: true };
+    const r = rig("blink", undefined, { platforms: [ramp] });
+    r.tick(true);
+    expect(r.body.playerX).toBeGreaterThan(4);
+    expect(r.body.playerY).toBeGreaterThan(0);
   });
 
   it("R-21.3 amendment: a platform whose top is above a step counts as occupied, so the blink shortens", () => {

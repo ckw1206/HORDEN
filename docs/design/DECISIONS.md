@@ -2290,6 +2290,7 @@
 - **Tests:** `tests/unit/player/dash-styles.test.ts` (the blink crosses a 4 m wall, shortens before a 6 m pillar and a high platform, clamps at the arena wall; the dash stops at a wall; the distance bonus on the dash and blink, not the leap), `tests/unit/world/sweep-collision.test.ts` (`capsuleOverlapsSolid`), `tests/unit/sim/classes/class-run.test.ts` (each class's R-20.8 period; `swift_stride` level 8 gives exactly 8.0 m, level 5 7.15 m, through the movement system), `tests/unit/ui/dash-style-labels.test.tsx` (HUD label and hub tile label and value in both locales), `tests/unit/render/scene/camera-feel.test.ts` (R-4.13 at `DASH_DISTANCE_MAX_M`).
 - **Reversal:** set `passesSolids` false on the blink style; restore the three constants; drop `dashDistancePct` from `swift_stride` and the two key lists.
 - **Date:** 2026-11-21.
+- **Dead branch removed:** the controller's swept instant move for a style that does not pass through solids is gone, since no registered style reached it; an instant move now runs only when `passesSolids` is true, so the reversal above must also restore that swept move.
 
 ## D-570 — The camera's screen-right is `(-cos yaw, 0, sin yaw)`: strafe, left stick, right-stick look and mouse look follow it
 

@@ -168,16 +168,10 @@ function desiredInto(desired: Vec3, aimYaw: number, inputX: number, inputY: numb
 
 /**
  * Move the body horizontally by `(dx, dz)`: X, then Z (each swept), then the arena clamp
- * (`R-2.9`). Returns whether anything stopped the move short. With `zeroVelocity` the
- * velocity into a contacted surface is removed (`R-3.10`).
+ * (`R-2.9`). Returns whether anything stopped the move short, and removes the
+ * velocity into a contacted surface (`R-3.10`).
  */
-function sweepHorizontal(
-  body: KinematicBody,
-  env: KinematicEnv,
-  dx: number,
-  dz: number,
-  zeroVelocity: boolean,
-): boolean {
+function sweepHorizontal(body: KinematicBody, env: KinematicEnv, dx: number, dz: number): boolean {
   const feet = body.playerY;
   const r = PLAYER_CAPSULE_RADIUS_M;
   const startX = body.playerX;
@@ -255,10 +249,8 @@ function sweepHorizontal(
   const clamped = clampToBounds(probe, r, env.bounds);
   const clampedX = clamped.x !== newX;
   const clampedZ = clamped.z !== newZ;
-  if (zeroVelocity) {
-    if (hitX || clampedX) body.playerVelX = 0;
-    if (hitZ || clampedZ) body.playerVelZ = 0;
-  }
+  if (hitX || clampedX) body.playerVelX = 0;
+  if (hitZ || clampedZ) body.playerVelZ = 0;
   body.playerX = clamped.x;
   body.playerZ = clamped.z;
   return hitX || hitZ || clampedX || clampedZ;
@@ -370,18 +362,9 @@ export function stepPlayerKinematics(
     }
     result = DASH_STARTED;
     const instantM = style.instantDistanceM * reach;
-    if (instantM > 0) {
-      // Velocities are untouched, so the vertical velocity is kept.
-      if (style.passesSolids) {
-        blinkThrough(body, env, row.dashDirX, row.dashDirZ, instantM);
-      } else {
-        // One swept move, in capsule-radius steps so it stops at the first contact.
-        const steps = Math.ceil(instantM / PLAYER_CAPSULE_RADIUS_M);
-        const stepM = instantM / steps;
-        for (let i = 0; i < steps; i += 1) {
-          if (sweepHorizontal(body, env, row.dashDirX * stepM, row.dashDirZ * stepM, false)) break;
-        }
-      }
+    // Velocities are untouched, so the vertical velocity is kept.
+    if (instantM > 0 && style.passesSolids) {
+      blinkThrough(body, env, row.dashDirX, row.dashDirZ, instantM);
     }
     if (style.travelTicks === 0) result += DASH_ENDED;
   }
@@ -463,7 +446,7 @@ export function stepPlayerKinematics(
   // (6) Move and collide: X, then Z (each swept), then the arena clamp, then Y.
   const feet = body.playerY;
   const r = PLAYER_CAPSULE_RADIUS_M;
-  const contact = sweepHorizontal(body, env, body.playerVelX * dt, body.playerVelZ * dt, true);
+  const contact = sweepHorizontal(body, env, body.playerVelX * dt, body.playerVelZ * dt);
 
   // (6)/(7) Vertical move and ground snap (`R-2.5`, `R-2.13`).
   const support = sampleSupportHeight(
