@@ -401,7 +401,7 @@ export function LevelUpOverlay(props: {
       slotFocus={slotFocus}
       onBeginReplace={beginReplace}
       onBack={endReplace}
-      onFocusSlot={setSlotFocus}
+      onFocusSlot={focusSlot}
       registerSlot={(slotIndex, element) => {
         slotRefs.current[slotIndex] = element;
       }}

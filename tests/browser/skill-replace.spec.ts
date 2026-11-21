@@ -114,9 +114,13 @@ test("@SkillReplace a full-slot new ability replaces the chosen skill, which sta
   await expect(overlay).toHaveAttribute("data-step", "cards");
   await expect(overlay).toBeVisible();
 
-  // Pick the card again; → moves to slot 2; Enter replaces it.
+  // Pick the card again; with the pointer moved off the slots (hover moves focus too, `08`
+  // §7.4), ← clamps to slot 1, → moves to slot 2 and Enter replaces it.
   await newCard.click();
   await expect(overlay).toHaveAttribute("data-step", "replace");
+  await page.mouse.move(4, 4);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
   await expect(page.getByTestId("level-up-slot-1")).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByTestId("level-up-slot-2")).toBeFocused();
