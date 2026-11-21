@@ -204,6 +204,12 @@ export interface UiProjection {
     level: number;
     roundIndex?: number;
     candidates: ChoiceCandidate[];
+    /**
+     * `R-20.13` — per candidate, in the same order, the range in metres of the ability it grants,
+     * levels or evolves into, at the level it would reach, after the tree tunings and the class's
+     * reach ceiling; `NaN` for a candidate with no ability or an ability with no range.
+     */
+    rangesM?: number[];
     rerolls: number;
     banishes: number;
   };

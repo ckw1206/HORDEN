@@ -8,7 +8,8 @@
  * a new ability (`R-5.1`), or the abilities an evolution replaces (`R-10.12`). The current
  * level of an owned ability comes from the projection's `activeAbilities`; an attribute's or
  * passive's from the F2 build tally's picks. Both are chosen through a table keyed by the
- * upgrade category, not a branch on it (NS-1).
+ * upgrade category, not a branch on it (NS-1). A card whose ability has a range shows it as the
+ * projection resolved it (`R-20.13`).
  */
 
 import type { Rarity, UpgradeCategory } from "@/core/content-enums";
@@ -62,6 +63,8 @@ export interface LevelUpCardView {
   /** The new level's track text for an ability upgrade (`04` §6), else `null`. */
   readonly effectText: string | null;
   readonly compare: CompareRow | null;
+  /** `R-20.13` — "Range 14 m": the projection's resolved range of the card's ability, else `null`. */
+  readonly rangeLine: string | null;
 }
 
 /** The whole overlay. */
@@ -168,6 +171,12 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
   Passive: stackable,
 };
 
+/** `R-20.13` — the card's range line, or `null` when the projection gives no range. */
+function rangeLine(rangeM: number | undefined, t: OverlayStrings): string | null {
+  if (rangeM === undefined || !Number.isFinite(rangeM)) return null;
+  return fill(t.range, { m: Math.round(rangeM * 10) / 10 });
+}
+
 /**
  * Build the overlay view. A candidate with no authored record renders its id as the name
  * and no description, so a content gap is visible rather than hidden.
@@ -200,6 +209,7 @@ export function buildLevelUpView(
       levelKind: facts?.levelKind ?? null,
       effectText: facts?.effectText ?? null,
       compare: facts?.compare ?? null,
+      rangeLine: rangeLine(choice.rangesM?.[index], t),
     };
   });
   const round = choice.source === "round";

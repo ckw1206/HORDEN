@@ -111,4 +111,5 @@ export {
   statusChanceAddAt,
 } from "./stats";
 export type { AbilityStats } from "./stats";
+export { resolveAbilityStats } from "./resolve-stats";
 export type { AreaFire } from "./behaviors/area";

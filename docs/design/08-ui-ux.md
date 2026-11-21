@@ -574,6 +574,7 @@ Four reactions draw over the HUD, each from one field of the reaction view-model
 | **Current and new level** | `current` = the source's level (0 if the upgrade is unowned); `new` = `current + 1` | for `NewAbility` the level row reads "New"; for `Special`/evolution it reads "Evolve" |
 | **Actual effect** | the effect copy: for an `AbilityUpgrade` it is the ability track's `effectText` for the new level (`04` §6, verbatim); otherwise the def's effect text | the card shows the **real** delta, not flavour |
 | **Category tag** | the candidate's category (`R-10.1`) | helps the player read "is this a new ability or an upgrade" |
+| **Range** | `UiProjection.choice.rangesM[i]` (`02` §9.2): the ability's range after its track, the tree tunings and the class's reach ceiling (R-20.13) | "Range 14 m" / 「射程 14 公尺」; no line when the value is `NaN` (no ability, or range 0) |
 | **Compare row** (UI v2 F3) | `AbilityUpgrade`: the current level's track `effectText` and the new level's (`04` §6); `NewAbility`: the free active slots (`R-5.1`); evolution: the ability it replaces (`R-10.12`) | answers "what changes?"; drawn as UI v2 C10's dashed row |
 
 ```ts

@@ -38,11 +38,13 @@ import type { ChoiceCandidate } from "@/core/events";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
-import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import { ABILITY_DEFS, abilityDefsById, SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import { EVOLUTION_DEFS } from "@/content/evolutions";
+import { UPGRADE_DEFS } from "@/content/upgrades";
 import { LIVE_TUNING } from "@/content/tuning";
 import { ROUND_EVENT_DEFS } from "@/content/events";
 import type { Sim } from "../bootstrap";
-import type { AbilityInstance } from "../abilities";
+import { createAbilityStats, resolveAbilityStats, type AbilityInstance } from "../abilities";
 import type { BossStore } from "../boss";
 import { playerStunTicks, type HealthStore, type PlayerRow } from "../combat";
 import { DASH_RECHARGE_MIN_TICKS, DASH_RECHARGE_TICKS } from "../player";
@@ -141,7 +143,7 @@ function scratchFor(out: UiProjection): Scratch {
     const made: Scratch = {
       actives,
       boss: { handle: NULL_HANDLE, phase: 0, hp: 0, hpMax: 0, displayName: "", enraged: false },
-      choice: { source: "level", level: 1, candidates: [], rerolls: 0, banishes: 0 },
+      choice: { source: "level", level: 1, candidates: [], rangesM: [], rerolls: 0, banishes: 0 },
       round: { index: 0 },
       roundEvent: { id: "", remainingS: 0, durationS: 0 },
       portal: { chargeTicks: 0, chargeTicksMax: PORTAL_CHARGE_TICKS },
@@ -217,6 +219,7 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
     else delete choice.roundIndex;
     choice.level = run.level; // matches `LevelUpOffered.level` (02 §8.2)
     copyOffer(run.openOffer, choice.candidates); // R-9.9
+    fillOfferRanges(sim, run.openOffer, choice.rangesM!); // R-20.13
     choice.rerolls = run.rerollsRemaining; // R-9.10
     choice.banishes = run.banishesRemaining; // R-9.10
     out.choice = choice;
@@ -320,6 +323,61 @@ function copyOffer(offer: readonly ChoiceCandidate[], into: ChoiceCandidate[]): 
     target.upgradeDefId = source.upgradeDefId;
     target.rarity = source.rarity;
     target.drawnIndex = source.drawnIndex;
+  }
+  into.length = offer.length;
+}
+
+const ABILITY_BY_ID = abilityDefsById(ABILITY_DEFS);
+const UPGRADE_BY_ID = new Map(UPGRADE_DEFS.map((def) => [def.id as string, def]));
+const EVOLUTION_BY_ID = new Map(EVOLUTION_DEFS.map((def) => [def.id as string, def]));
+/** Scratch for one candidate's resolved numbers, so a publish allocates none. */
+const offerStats = createAbilityStats();
+
+/** The run's level of ability `abilityId` in an active slot, `0` when unowned. */
+function ownedLevel(slots: Sim["world"]["slots"], abilityId: string): number {
+  if (slots === null) return 0;
+  for (let i = 0; i < slots.active.length; i += 1) {
+    const instance = slots.active[i];
+    if (instance !== null && instance !== undefined && instance.defId === abilityId) {
+      return instance.level;
+    }
+  }
+  return 0;
+}
+
+/**
+ * `R-20.13` — each candidate's range: the ability it grants or levels at the run's level plus
+ * one, or the evolution's output at its start level, resolved as the run would fire it (track,
+ * tunings, reach ceiling). An effect is read structurally (`"abilityId" in effect`), never by
+ * its `kind`. `NaN` where there is no ability or its range is 0.
+ */
+function fillOfferRanges(sim: Sim, offer: readonly ChoiceCandidate[], into: number[]): void {
+  const world = sim.world;
+  const ceiling = world.playerClass?.attackRangeMax ?? Number.POSITIVE_INFINITY;
+  for (let i = 0; i < offer.length; i += 1) {
+    let abilityId: string | null = null;
+    let level = 0;
+    const effects = UPGRADE_BY_ID.get(offer[i]!.upgradeDefId)?.effects;
+    for (let e = 0; effects !== undefined && e < effects.length; e += 1) {
+      const effect = effects[e]!;
+      if ("abilityId" in effect) {
+        abilityId = effect.abilityId;
+        level = ownedLevel(world.slots, abilityId) + 1;
+      } else if ("evolutionId" in effect) {
+        const evolution = EVOLUTION_BY_ID.get(effect.evolutionId);
+        if (evolution !== undefined) {
+          abilityId = evolution.recipe.outputAbilityDefId;
+          level = evolution.outputStartLevel;
+        }
+      }
+    }
+    const def = abilityId === null ? undefined : ABILITY_BY_ID.get(abilityId);
+    let range = Number.NaN;
+    if (def !== undefined) {
+      resolveAbilityStats(def, level, world.progression.tunings, ceiling, offerStats);
+      if (offerStats.range > 0) range = offerStats.range;
+    }
+    into[i] = range;
   }
   into.length = offer.length;
 }

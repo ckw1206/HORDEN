@@ -148,6 +148,11 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
                 <strong>{card.compare.next}</strong>
               </span>
             ) : null}
+            {card.rangeLine !== null ? (
+              <span className="hz-card-desc" data-testid={`level-up-range-${index}`}>
+                {card.rangeLine}
+              </span>
+            ) : null}
             {card.effectText !== null && card.description !== "" ? (
               <span className="hz-card-desc">{card.description}</span>
             ) : null}

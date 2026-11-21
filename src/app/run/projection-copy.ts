@@ -46,6 +46,7 @@ export function copyProjection(source: Readonly<UiProjection>): UiProjection {
       banishes: source.choice.banishes,
     };
     if (source.choice.roundIndex !== undefined) copy.choice.roundIndex = source.choice.roundIndex;
+    if (source.choice.rangesM !== undefined) copy.choice.rangesM = [...source.choice.rangesM];
   }
   return copy;
 }

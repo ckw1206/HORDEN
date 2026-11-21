@@ -20,6 +20,8 @@ import { UPGRADE_DEFS } from "@/content/upgrades";
 import type { InputFrame } from "@/core/input";
 import { AbilitySystem, createAbilityStats } from "@/sim/abilities";
 import { resolveAbilityStats } from "@/sim/abilities/resolve-stats";
+import { createUiProjection, publishUiProjection } from "@/sim";
+import type { UpgradeDefId } from "@/core/ids";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim } from "../../../harness/make-sim";
 
@@ -121,5 +123,35 @@ describe("R-20.13 class attack reach", () => {
     expect(issues.map((i) => i.message)).toEqual([
       "far_lance has base range 19 m, above attackRangeMax 18 m",
     ]);
+  });
+
+  it("R-20.13: the projection publishes each candidate's range under the class ceiling", () => {
+    const h = makeSim({
+      content: createFixtureSpec().build(),
+      runSeed: 0xc417_0014,
+      mode: "classic",
+      creatureId: "thornback",
+      difficulty: "Normal",
+    });
+    h.step(1);
+    const world = h.sim.world;
+    world.progression.tunings = [
+      { abilityId: "cleaving_wave", field: "rangeAdd", value: 10 },
+      { abilityId: "wheeling_blade", field: "rangeAdd", value: 1 },
+    ];
+    world.progression.openOffer = [
+      { upgradeDefId: "up_new_cleaving_wave" as UpgradeDefId, rarity: "Common", drawnIndex: 0 },
+      { upgradeDefId: "up_new_wheeling_blade" as UpgradeDefId, rarity: "Common", drawnIndex: 1 },
+      { upgradeDefId: "up_attr_crit" as UpgradeDefId, rarity: "Common", drawnIndex: 2 },
+    ];
+    world.progression.openOfferSource = "level";
+    world.progression.levelUpState = "LU_PRESENT";
+    world.run.phase = "LEVEL_UP";
+    const out = createUiProjection();
+    publishUiProjection(h.sim, out);
+    expect(out.choice?.rangesM).toEqual([14, 11, Number.NaN]);
+    const list = out.choice!.rangesM;
+    publishUiProjection(h.sim, out);
+    expect(out.choice!.rangesM).toBe(list);
   });
 });
