@@ -2,8 +2,10 @@
  * P2 whole-run gate, Survival: the play bot survives, with no invulnerability, until the first
  * periodic boss starts, and the boss entity is observed (`01` R-1.12, R-12.11, R-16.5).
  *
- * The gate is a fixed seed set, not one seed (`DECISIONS.md` D-568): whether one bot run lives
- * to the boss turns on that run's luck, so a single-seed gate moves whenever the offers change.
+ * The gate is a fixed seed set, not one seed (`DECISIONS.md` D-568, D-582): whether one bot run
+ * lives to the boss turns on that run's luck, so a single-seed gate moves whenever the offers
+ * change. The threshold is `floor(n·p̂ − 2·sqrt(n·p̂·(1 − p̂)))` for the `n = 40` seeds and the rate
+ * `p̂` measured on the build whose runs are identical on linux/amd64 and darwin arm64 (D-582).
  */
 
 import { describe, expect, it } from "vitest";
@@ -16,12 +18,17 @@ import { PlayBot, driveRun } from "../harness/play-bot";
 /** Measured: the first periodic boss starts before tick 12,000 on every seed. */
 const MAX_TICKS = 30_000;
 /**
- * The fixed seeds, played as the Emberling on Easy. Measured (D-568), identical on emulated
- * linux/amd64 and darwin arm64: 10 of 11 reach the first periodic boss (seed 3 does not).
+ * The fixed seeds, 1 to 40, played as the Emberling on Easy: a contiguous range chosen before
+ * measuring, the size of the Classic gate's set. Measured (D-582), identical on emulated
+ * linux/amd64 and darwin arm64, run for run: 40 of 40 reach the first periodic boss, between
+ * ticks 10,819 and 10,827.
  */
-const SEEDS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
-/** Seeds that must reach the boss: measured 10 of 11, no seed of margin. */
-const MIN_REACH_BOSS = 10;
+const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+/**
+ * Seeds that must reach the boss: p̂ = 40/40 = 1, floor(40 − 2·sqrt(40 · 1 · 0)) = 40. At p̂ = 1 the
+ * formula leaves no margin (D-582).
+ */
+const MIN_REACH_BOSS = 40;
 /** The seed the determinism check replays. */
 const HASH_SEED = 2;
 
@@ -57,17 +64,17 @@ function runSurvival(seed: number) {
   };
 }
 
-describe("P2 Survival to the first periodic boss (bot, Easy, seeds 2-12)", () => {
+describe("P2 Survival to the first periodic boss (bot, Easy, seeds 1-40)", () => {
   /*
-   * The timeout is this test's own, from measured runtime: a run to the boss took 0.6 s a seed on
-   * darwin arm64 and 1.35 s under emulated linux/amd64. The budget is the slower figure times the
-   * run count times 10, headroom for a CI host slower than either machine (not measured there)
-   * and loaded.
+   * The timeout is this test's own, from measured runtime with the other bot files running in
+   * parallel and the darwin and linux/amd64 runs at the same time: a run to the boss took 1.7 s a
+   * seed on darwin arm64 and 2.8 s under emulated linux/amd64. The budget is the slower figure times the run count times 10, headroom for a CI
+   * host slower than either machine (not measured there) and loaded.
    */
   it(
-    "survives to the first periodic boss on at least 10 of 11 seeds and observes it spawn, deterministically (R-1.12, R-12.11, R-16.5)",
-    // 12 runs (11 seeds and the replay) × 1.35 s × 10 ≈ 170 s.
-    { timeout: 170_000 },
+    "survives to the first periodic boss on all 40 seeds and observes it spawn, deterministically (R-1.12, R-12.11, R-16.5)",
+    // 41 runs (40 seeds and the replay) × 2.8 s × 10 ≈ 1,150 s.
+    { timeout: 1_150_000 },
     () => {
       const runs = SEEDS.map((seed) => runSurvival(seed));
       console.log(

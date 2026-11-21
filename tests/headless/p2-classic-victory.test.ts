@@ -4,10 +4,15 @@
  * invulnerability and no state writes (`01` R-1.11, R-1.12, R-12.2, R-12.13, R-12.14, R-15.3,
  * R-15.4, R-16.5).
  *
- * The gate is a fixed seed set, not one seed (`DECISIONS.md` D-568): whether one bot run wins,
- * is hurt early or is struck by a boss move turns on that run's luck, so a single-seed gate
+ * The gate is a fixed seed set, not one seed (`DECISIONS.md` D-568, D-582): whether one bot run
+ * wins, is hurt early or is struck by a boss move turns on that run's luck, so a single-seed gate
  * keeps moving whenever the offers change. The victory flow is asserted as a count over seeds
- * 1 to 8; R-12.14 is asserted in a real run by standing still in front of the final boss.
+ * 1 to 40; R-12.14 is asserted in a real run by standing still in front of the final boss.
+ *
+ * Each count's threshold is `floor(n·p̂ − 2·sqrt(n·p̂·(1 − p̂)))` for the `n = 40` seeds and the
+ * rate `p̂` measured on the build whose runs are identical on linux/amd64 and darwin arm64
+ * (D-582): two binomial standard deviations below the measured count, so a change that leaves
+ * the bot's real rate alone keeps passing while one that halves it fails.
  */
 
 import { describe, expect, it } from "vitest";
@@ -21,23 +26,26 @@ import { essenceLedgerTotal } from "@/sim/progression";
 import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
 
 /**
- * The fixed seeds, played as the Emberling (a Mage, `R-20.1`, `R-20.2`) on Normal. Measured
- * (D-568), identical on emulated linux/amd64 and darwin arm64: 6 of 8 win (seeds 5 and 8
- * lose); 5 of the 6 winners are hurt before region 3 (seed 7 enters it unhurt); 6 of 8 reach
+ * The fixed seeds, 1 to 40, played as the Emberling (a Mage, `R-20.1`, `R-20.2`) on Normal: a
+ * contiguous range chosen before measuring, large enough that two standard deviations of the
+ * counts below leave a margin of several seeds, and short enough that each seed-set test stays
+ * within a few minutes on one core. Measured (D-582), identical on emulated linux/amd64 and darwin
+ * arm64, run for run: 27 of 40 win (seeds 3, 4, 6, 8, 9, 10, 11, 15, 19, 24, 29, 31 and 39 lose);
+ * 24 of the winners are hurt before region 3 (seeds 14, 21 and 30 enter it unhurt, and seed 14 wins without losing any health); 28 of 40 reach
  * the final boss, and standing still in front of it each takes 2 to 4 boss-move hits.
  */
-const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-/** Victories required of {@link SEEDS}: measured 6, no seed of margin. */
-const MIN_VICTORIES = 6;
-/** Victories hurt before region 3 required: measured 5 of 6, no seed of margin. */
-const MIN_HURT_VICTORIES = 5;
-/** Seeds that must reach the final boss for the R-12.14 check: measured 6, no margin. */
-const MIN_REACH_FINAL_BOSS = 6;
+const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+/** Victories required: p̂ = 27/40 = 0.675, floor(27 − 2·sqrt(40 · 0.675 · 0.325)) = floor(21.08) = 21. */
+const MIN_VICTORIES = 21;
+/** Victories hurt before region 3 required: p̂ = 24/40 = 0.6, floor(24 − 2·sqrt(9.6)) = floor(17.80) = 17. */
+const MIN_HURT_VICTORIES = 17;
+/** Seeds that must reach the final boss: p̂ = 28/40 = 0.7, floor(28 − 2·sqrt(8.4)) = floor(22.20) = 22. */
+const MIN_REACH_FINAL_BOSS = 22;
 /** Ticks of empty input in front of the final boss (20 s at 60 Hz). */
 const STAND_TICKS = 1200;
 /** The seed the determinism and vacuity checks replay. */
 const HASH_SEED = 1;
-/** Hard cap on a run, ticks. Measured: victory between ticks 29,000 and 38,000. */
+/** Hard cap on a run, ticks. Measured: victory between ticks 28,963 and 42,263. */
 const MAX_TICKS = 100_000;
 /** Tick at which the vacuity run perturbs one frame. */
 const MUTATE_TICK = 5000;
@@ -172,20 +180,21 @@ function summary(r: RunResult): string {
   });
 }
 
-describe("P2 Classic whole run (bot, Normal, seeds 1-8)", () => {
+describe("P2 Classic whole run (bot, Normal, seeds 1-40)", () => {
   const runs: RunResult[] = [];
 
   /*
-   * The two seed-set tests carry their own timeouts, from measured runtime: a whole run took
-   * 2.3 s a seed on darwin arm64 and 3.1 s under emulated linux/amd64; a stand run 2.7 s and
-   * 2.4 s. Each budget is the slower figure times the run count times 10, headroom for a CI host
-   * slower than either machine (not measured there) and loaded. The single-run tests fit the
-   * suite's 120 s default.
+   * The two seed-set tests carry their own timeouts, from measured runtime with the other bot
+   * files running in parallel and the darwin and linux/amd64 runs at the same time: a whole run
+   * took 2.6 s a seed on darwin arm64 and 5.2 s under emulated linux/amd64; a stand run 1.9 s
+   * and 2.8 s. Each budget is the slower figure times the
+   * run count times 10, headroom for a CI host slower than either machine (not measured there)
+   * and loaded. The single-run tests fit the suite's 120 s default.
    */
   it(
-    "wins at least 6 of 8 seeds and at least 5 of the victories were hurt before region 3 (R-1.11, R-12.13, R-15.4)",
-    // 8 runs × 3.1 s × 10 ≈ 250 s.
-    { timeout: 250_000 },
+    "wins at least 21 of 40 seeds and at least 17 of the victories were hurt before region 3 (R-1.11, R-12.13, R-15.4)",
+    // 40 runs × 5.2 s × 10 ≈ 2,080 s.
+    { timeout: 2_080_000 },
     () => {
       for (const seed of SEEDS) runs.push(runClassic(seed));
       console.log(runs.map(summary).join("\n"));
@@ -202,7 +211,6 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-8)", () => {
         expect(r.regionIndex).toBe(3);
         expect(r.guardianKills, `seed ${r.seed}`).toBe(1);
         expect(r.bossesDefeated, `seed ${r.seed}`).toBe(2);
-        expect(r.stats.minHealthFrac, `seed ${r.seed}: no invulnerability`).toBeLessThan(1);
         expect(r.stats.picks).toBeGreaterThan(0);
         expect(r.stats.roundPicks).toBeGreaterThan(0);
         expect(r.stats.dashes).toBeGreaterThan(0);
@@ -224,6 +232,8 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-8)", () => {
         }
         expect(at(3, "GATE_ENCOUNTER")!.d).toBeGreaterThan(at(1, "PORTAL_SPAWNED")!.d);
       }
+      // No invulnerability is shown by the count of victories hurt before region 3, not per
+      // victory: a bot run can dodge every hit and still win (seed 14).
       expect(victories.length).toBeGreaterThanOrEqual(MIN_VICTORIES);
       const hurt = victories.filter(
         (r) => r.minHealthAtRegion3 !== null && r.minHealthAtRegion3 < 1,
@@ -256,8 +266,8 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-8)", () => {
 
   it(
     "boss moves land on a player standing in front of the final boss, on every seed that reaches it (R-12.14)",
-    // 8 runs × 2.7 s × 10 ≈ 220 s.
-    { timeout: 220_000 },
+    // 40 runs × 2.8 s × 10 ≈ 1,120 s.
+    { timeout: 1_120_000 },
     () => {
       const stood = SEEDS.map((seed) => runClassic(seed, { standAtFinalBoss: STAND_TICKS }));
       console.log(stood.map(summary).join("\n"));
