@@ -533,8 +533,11 @@ everything else. Where they are read together, this is the list sim code is held
 
 - **Permitted numeric operations.** IEEE-754 basic ops (`+ - * /`), `sqrt`, and the
   transcendentals R-16.6 permits — exactly `sin`, `cos`, `atan2`, `sqrt`. Nothing else.
-  `Math.pow`/`**`, `exp`, `log`, `tan`, `asin`, `acos` and `hypot` are forbidden in sim;
-  `Math.pow` is permitted only when building the content-load XP table (R-16.6, R-9.5).
+  `sin`, `cos` and `atan2` are computed by `core/math`'s `sinCosOf` and `atan2Of`, never by
+  `Math.sin`, `Math.cos` or `Math.atan2`, whose bits differ between darwin arm64 and
+  linux/amd64 (R-16.6 amendment, D-581). `Math.pow`/`**`, `exp`, `log`, `tan`, `asin`, `acos`
+  and `hypot` are forbidden in sim; `Math.pow` is permitted only when building the
+  content-load XP table (R-16.6, R-9.5).
 - **Transcendentals may not decide a selection.** `sin`/`cos`/`atan2` are not bit-identical
   across engines, so no tie-break, ordering or selection decision may be derived from their
   low bits; selection keys must be integer- or comparison-derived (R-16.6, R-2.11, R-5.6).

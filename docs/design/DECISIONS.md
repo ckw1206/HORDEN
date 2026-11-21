@@ -2571,6 +2571,20 @@
 - **Reversal:** restore the delivery-kind tables and the `UltimateUsed` binding in `bindings.ts`, delete `synth.ts` and its loader branch, and restore the four retired rows and drop the twenty appended rows in `cues.ts` and R-31.14; R-31.17 and R-31.18 get tombstones.
 - **Date:** 2026-11-21.
 
+## D-581 — The sim calls no `Math` transcendental: sine, cosine and arctangent through `sinCosOf` and `atan2Of` (rules R-16.6 amendment, R-16.5)
+
+- **Source:** the Normal Survival bot runs parted between darwin arm64 and linux/amd64 on the same seed: V8's `Math.sin`, `Math.cos` and `Math.atan2` return results that differ by an ulp between the two (D-528's measurement), and the sim used them for hazard rain, loot scatter, projectile fans and homing, sector strikes, targeting and ability aim. The coordinator's ruling; **the owner's call to confirm.**
+- **Decision (as built):**
+  1. Every sim sine and cosine is `core/math`'s `sinCosOf` (D-530's Hermite interpolation of the unit-circle table), now exact on the quarter turns, and every arctangent is the new `atan2Of`, fdlibm's argument reduction and polynomial written with basic operations and comparisons, within an ulp or two of `Math.atan2`. Both give the same bits on every platform.
+  2. `.eslintrc.cjs` drops `sin`, `cos` and `atan2` from the sim's `Math` allow-list, and `tests/architecture/engine-input-math.test.ts` fails any of them, or another non-exact `Math` member, anywhere under `src/sim` (the D-528 ratchet list is gone: it is empty).
+  3. `tests/determinism/xplat-survival-bot.test.ts` pins the `stateHash` of four Normal Survival bot runs (seeds 4, 7, 8 and 10, every 4,000th tick and at the end), recorded on linux/amd64, which darwin arm64 must reproduce.
+  4. R-16.6 gains an amendment and `02` §7.6 says the same.
+- **Wave 3 code:** the Lodestone vacuum, `STREAM_FIND` and the find rolls (D-578) call no `Math.sin`, `Math.cos` or `Math.atan2`; the only new uses were the two loot scatters in `src/sim/loot/sources.ts` already converted by the change (resolved against D-578's `OrbMagnet` import).
+- **Hashes:** `golden.bin`, `rich.bin`, the stress pin and the M2 lab recordings replay unchanged (`pnpm run test:determinism`). The Survival pins were re-recorded on linux/amd64 (`node:26.13.0-slim`, pnpm 10.33.0) on the build with D-577 and D-578: the end ticks are unchanged (13,164, 21,819, 12,292, 12,502) and every hash moved, because D-578 folds `STREAM_FIND` and the find state into the hash. darwin arm64 gives the same strings.
+- **Consequence:** the change moves many values by less than 1e-9, and bot runs are chaotic, so per-seed outcomes reshuffle; the P2 gates and the economy measure are rebuilt over larger seed sets (D-582).
+- **Reversal:** restore `sin`, `cos` and `atan2` to the lint allow-list, the ratchet list and the call sites; R-16.6's amendment gets a tombstone.
+- **Date:** 2026-11-22. The coordinator's ruling, owner to confirm.
+
 ## D-583 — A kill on the victory tick is settled before the run result is built (rules R-15.4, R-14.10, R-9.3)
 
 - **Source:** a probe with an invulnerable-player mutant ended a Classic Normal victory with the Essence ledger at 792 and the run result's `essenceEarned` at 790.
