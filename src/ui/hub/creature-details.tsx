@@ -1,7 +1,7 @@
 /**
  * `ui/hub/creature-details` — the creature details window of Camp and the Collection
  * (`08` §4.2, §5.1, §5.2; UI v3 §5.2): a sand title strip with the name, the class tag and the
- * unlock state, the two stat bars, and a 2x2 grid of icon tiles (basic attack, ultimate, dash,
+ * unlock state, the two stat bars, the class's attack range (`R-20.13`), and a 2x2 grid of icon tiles (basic attack, ultimate, dash,
  * weapon). Read-only: a locked creature is fully inspectable, with its requirement text in
  * place of "Unlocked". The passive row of a creature with no passive is the `08` §2.4 label. Also the roster strip of creature chips, a native radio group, so the
  * arrow keys move the selection and Tab enters and leaves it. Chips are 2D; no canvas exists
@@ -9,7 +9,7 @@
  */
 
 import type { ReactNode } from "react";
-import { GameIcon, Glyph } from "../root/kit";
+import { fill, GameIcon, Glyph } from "../root/kit";
 import { CreatureChip } from "./collection/creature-chip";
 import type { HubStrings } from "./hub-strings";
 import type { AbilityRowView, CreatureCardView } from "./hub-view";
@@ -127,6 +127,11 @@ export function CreatureDetails({
             testId="detail-move-speed"
           />
         </div>
+        {card.attackRangeM === null ? null : (
+          <p className="hz-detail-class" data-testid="detail-attack-range">
+            {fill(strings.attackRange, { m: card.attackRangeM })}
+          </p>
+        )}
         <div className="hz-ability-grid">
           <AbilityTile
             label={strings.basicAttack}

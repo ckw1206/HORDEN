@@ -1,6 +1,6 @@
 /**
- * `sim/player/run-class` — the class block a run carries (`R-20.1`–`R-20.3`, `R-20.12`): the two
- * base multipliers' results, the basic attack, the dash style and the crit ceiling, resolved
+ * `sim/player/run-class` — the class block a run carries (`R-20.1`–`R-20.3`, `R-20.12`, `R-20.13`): the
+ * two base multipliers' results, the basic attack, the dash style, the crit ceiling and the reach, resolved
  * once at run start from the creature record and never written afterwards.
  */
 
@@ -28,6 +28,8 @@ export interface RunClass {
   readonly dashStyle: DashStyleKey;
   /** `R-20.12` — the class's `CLASS_CRIT_CHANCE_MAX`, the ceiling on the player's crit chance. */
   readonly critChanceMax: number;
+  /** `R-20.13` — the class's `CLASS_ATTACK_RANGE_MAX`, the ceiling on every player ability's `range`. */
+  readonly attackRangeMax: number;
   /** `R-23.3`, `R-23.15` — the weapon type in effect: the equipped weapon's, else the class default. */
   readonly weaponType: WeaponType | undefined;
 }
@@ -59,6 +61,7 @@ export function startRunClass(
     basicAttackId: creature.startingAbilityId,
     dashStyle: def.dashStyle,
     critChanceMax: def.critChanceMax,
+    attackRangeMax: def.attackRangeMax,
     weaponType: weapon,
   };
 }

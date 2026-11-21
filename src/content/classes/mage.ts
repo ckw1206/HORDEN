@@ -13,6 +13,7 @@ export const mage: ClassDef = {
   healthMult: 0.8,
   moveSpeedMult: 1.0,
   critChanceMax: 0,
+  attackRangeMax: 16,
   statModifiers: [
     { stat: "areaDamagePct", mode: "pct", value: 0.25 },
     { stat: "skillCooldownPct", mode: "pct", value: -0.1 },

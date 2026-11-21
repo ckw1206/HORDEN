@@ -33,6 +33,8 @@ export interface ClassDef {
   readonly moveSpeedMult: number;
   /** `R-20.12` — `CLASS_CRIT_CHANCE_MAX`: the most crit chance the class's damage carries, in `[0, 1]`. */
   readonly critChanceMax: number;
+  /** `R-20.13` — `CLASS_ATTACK_RANGE_MAX` in metres: the longest `range` any of the class's abilities reaches. */
+  readonly attackRangeMax: number;
   /** `R-20.2` — the remaining rows, folded once at run start (`R-20.3`). */
   readonly statModifiers: readonly ClassStatModifier[];
   /** `R-20.6` — the starting ability. */

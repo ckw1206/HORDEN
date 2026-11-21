@@ -13,6 +13,7 @@ export const warrior: ClassDef = {
   healthMult: 1.3,
   moveSpeedMult: 0.9,
   critChanceMax: 1.0,
+  attackRangeMax: 14,
   statModifiers: [
     { stat: "damageReduction", mode: "flat", value: 0.12 },
     { stat: "dashRechargePct", mode: "pct", value: -0.2 },

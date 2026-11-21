@@ -42,6 +42,8 @@ export interface CreatureCardView {
   readonly maxHealthRatio: number;
   /** Move speed as a fraction of the roster's largest (the bar length; `R-15.8`). */
   readonly moveSpeedRatio: number;
+  /** `R-20.13` — the played class's `attackRangeMax` in metres; `null` when the class has no record. */
+  readonly attackRangeM: number | null;
   /** `R-21.2` — the played class's dash style; `null` when the class has no record. */
   readonly dashStyle: DashStyleKey | null;
   /** `R-23.3` — the played class's default weapon type; `null` when the class has no record. */
@@ -129,6 +131,7 @@ export function buildCreatureCards(
       moveSpeed: `×${def.baseMoveSpeedMult.toFixed(2)}`,
       maxHealthRatio: def.baseMaxHealth / healthMax,
       moveSpeedRatio: def.baseMoveSpeedMult / speedMax,
+      attackRangeM: played?.attackRangeMax ?? null,
       dashStyle: played?.dashStyle ?? null,
       weaponType: played?.weaponTypes[0] ?? null,
       modifiers: def.statModifiers.map(modifierLine),

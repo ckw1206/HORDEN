@@ -1598,6 +1598,10 @@ shapes and the registry entries.
   only its own pool (R-21.1). Attributes, passives and specials stay universal, except `windstep`
   (Archer) and the crit records `keen_edge` and `up_attr_crit` (Archer and Warrior): the Mage's
   crit ceiling is 0 (R-20.12), so a crit offer would do nothing for it (D-565).
+- **Reach.** Each class record carries `attackRangeMax` (R-20.13): no player ability's resolved
+  `range` exceeds it, after its level track and the tree tunings. The ceiling is each kit's
+  longest base range, so it binds only a future track step or tuning that would reach past it;
+  `radiusM`, `chainRangeM` and bounce range are not held (D-573).
 - **Identity.** §11B's three build identities are re-read as class identities: the Archer is
   speed and precision, the Mage area and control, the Warrior weight and reach. §11C's pairwise
   difference test is re-run on the new kits (`tests/unit/content/classes/kit-catalogue.test.ts`).

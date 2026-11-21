@@ -1,0 +1,125 @@
+/**
+ * `R-20.13` — the class attack reach: each class record carries `attackRangeMax`, every player
+ * ability's resolved `range` is held at or below it after the level track and the tree tunings,
+ * `radiusM` and `chainRangeM` are not, and the kit validator rejects a base `range` above it.
+ */
+import { describe, expect, it } from "vitest";
+import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
+import {
+  archer,
+  CLASS_DEFS,
+  classPools,
+  mage,
+  validateKits,
+  warrior,
+  type ClassDef,
+} from "@/content/classes";
+import { CHARACTER_DEFS } from "@/content/creatures";
+import type { BuildTuning } from "@/content/skill-trees";
+import { UPGRADE_DEFS } from "@/content/upgrades";
+import type { InputFrame } from "@/core/input";
+import { AbilitySystem, createAbilityStats } from "@/sim/abilities";
+import { resolveAbilityStats } from "@/sim/abilities/resolve-stats";
+import { createFixtureSpec } from "../../../harness/content-fixture";
+import { makeSim } from "../../../harness/make-sim";
+
+const BY_ID = abilityDefsById(ABILITY_DEFS);
+const POOLS = classPools(UPGRADE_DEFS, BY_ID);
+const def = (id: string): AbilityDef => BY_ID.get(id)!;
+const reachIssues = (classes: readonly ClassDef[], pools = POOLS) =>
+  validateKits(classes, BY_ID, pools).filter((i) => i.ruleId === "R-20.13");
+
+describe("R-20.13 class attack reach", () => {
+  it("R-20.13: the class records carry CLASS_ATTACK_RANGE_MAX", () => {
+    expect(archer.attackRangeMax).toBe(18);
+    expect(mage.attackRangeMax).toBe(16);
+    expect(warrior.attackRangeMax).toBe(14);
+  });
+
+  it("R-20.13: each ceiling is its kit's longest base range, ultimate included", () => {
+    for (const cls of CLASS_DEFS) {
+      const creature = CHARACTER_DEFS.find((c) => c.classId === cls.id)!;
+      const kit = [def(cls.basicAttackId), def(creature.ultimateId), ...POOLS.get(cls.id)!];
+      expect(Math.max(...kit.map((a) => a.range))).toBe(cls.attackRangeMax);
+    }
+  });
+
+  it("R-20.13: a +10 range tuning on a Warrior ability is held at 14", () => {
+    const tunings: BuildTuning[] = [{ abilityId: "cleaving_wave", field: "rangeAdd", value: 10 }];
+    const out = resolveAbilityStats(def("cleaving_wave"), 1, tunings, 14, createAbilityStats());
+    expect(out.range).toBe(14);
+  });
+
+  it("R-20.13: a +10 range track entry on a Warrior ability is held at 14", () => {
+    const base = def("cleaving_wave");
+    const tracked: AbilityDef = {
+      ...base,
+      upgradeTrack: [{ level: 2, rangeAdd: 10, effectText: "+10 m range" }],
+    };
+    expect(resolveAbilityStats(tracked, 2, [], 14, createAbilityStats()).range).toBe(14);
+  });
+
+  it("R-20.13: a range below the ceiling and the area numbers are left as they are", () => {
+    const tunings: BuildTuning[] = [{ abilityId: "stone_eruption", field: "radiusAdd", value: 10 }];
+    const out = resolveAbilityStats(def("stone_eruption"), 1, tunings, 14, createAbilityStats());
+    expect(out.radiusM).toBe(def("stone_eruption").radiusM + 10);
+    expect(resolveAbilityStats(def("wheeling_blade"), 9, [], 14, createAbilityStats()).range).toBe(
+      12,
+    );
+    const arc = resolveAbilityStats(def("voltaic_arc"), 9, [], 1, createAbilityStats());
+    expect(arc.range).toBe(1);
+    expect(arc.chainRangeM).toBeGreaterThan(1);
+  });
+
+  it("R-20.13: the ability system targets with the Warrior's ceiling, not the tuned range", () => {
+    const h = makeSim({
+      content: createFixtureSpec().build(),
+      runSeed: 0xc417_0013,
+      mode: "classic",
+      creatureId: "thornback",
+      difficulty: "Normal",
+    });
+    expect(h.sim.world.playerClass?.attackRangeMax).toBe(14);
+    h.step(1);
+    h.sim.world.progression.tunings = [{ abilityId: "cleave", field: "rangeAdd", value: 20 }];
+    h.sim.targetRequests.length = 0;
+    const input: InputFrame = {
+      move: { x: 0, y: 0 },
+      aimYaw: 0,
+      aimPitch: 0,
+      buttons: 0,
+      pressed: 0,
+      seq: 0,
+    };
+    AbilitySystem.run(h.sim, input);
+    expect(h.sim.targetRequests.length).toBeGreaterThan(0);
+    for (const request of h.sim.targetRequests) expect(request.rangeM).toBe(14);
+  });
+
+  it("R-20.13: the validator accepts the shipped kits", () => {
+    expect(reachIssues(CLASS_DEFS)).toEqual([]);
+  });
+
+  it("R-20.13: the validator rejects a kit with a base range above the ceiling", () => {
+    const short = CLASS_DEFS.map((c) => (c.id === "warrior" ? { ...c, attackRangeMax: 13 } : c));
+    expect(reachIssues(short)).toContainEqual({
+      file: "content/classes/warrior.ts",
+      field: "warrior.attackRangeMax",
+      ruleId: "R-20.13",
+      message: "cleaving_wave has base range 14 m, above attackRangeMax 13 m",
+    });
+    const far: AbilityDef = {
+      ...def("tide_lance"),
+      id: "far_lance" as AbilityDef["id"],
+      range: 19,
+    };
+    const pools = new Map(POOLS);
+    pools.set("archer", [...POOLS.get("archer")!, far]);
+    const byId = new Map(BY_ID);
+    byId.set(far.id, far);
+    const issues = validateKits(CLASS_DEFS, byId, pools).filter((i) => i.ruleId === "R-20.13");
+    expect(issues.map((i) => i.message)).toEqual([
+      "far_lance has base range 19 m, above attackRangeMax 18 m",
+    ]);
+  });
+});

@@ -13,6 +13,7 @@ export const archer: ClassDef = {
   healthMult: 1.0,
   moveSpeedMult: 1.15,
   critChanceMax: 1.0,
+  attackRangeMax: 18,
   statModifiers: [
     { stat: "damageReduction", mode: "flat", value: 0.05 },
     { stat: "dashRechargePct", mode: "pct", value: 0.22 },

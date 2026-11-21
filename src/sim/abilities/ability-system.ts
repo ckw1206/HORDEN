@@ -70,8 +70,9 @@ import { TRIGGER_USES_SKILL_COOLDOWN, type AbilityInstance } from "./instance";
 import { abilitySlotsFor, type AbilitySlots } from "./slots";
 import { fireInstance, fireScratchFor, type FireScratch } from "./behaviors/dispatch";
 import { homingTargetForMotion } from "./behaviors/projectile";
-import { createAbilityStats, fillAbilityStats } from "./stats";
-import { applyTunings, tuningCooldownMult } from "./tunings";
+import { resolveAbilityStats } from "./resolve-stats";
+import { createAbilityStats } from "./stats";
+import { tuningCooldownMult } from "./tunings";
 import {
   casterHandleFor,
   resolveFireAim,
@@ -180,6 +181,11 @@ export const AbilitySystem: SystemDef = {
   },
 };
 
+/** `R-20.13` — the run's reach ceiling: its class's `attackRangeMax`, none without a class record. */
+function reachOf(sim: Sim): number {
+  return sim.world.playerClass?.attackRangeMax ?? Number.POSITIVE_INFINITY;
+}
+
 /** Point the reused scratch at this tick's world and caster. */
 function bindScratch(sim: Sim, scratch: FireScratch): void {
   const emission = scratch.emission;
@@ -209,8 +215,13 @@ function castInstance(
   const area = scratch.area;
   const aim = scratch.aim;
   const emission = scratch.emission;
-  fillAbilityStats(def, instance.level, scratch.stats);
-  applyTunings(sim.world.progression.tunings, def.id, scratch.stats);
+  resolveAbilityStats(
+    def,
+    instance.level,
+    sim.world.progression.tunings,
+    reachOf(sim),
+    scratch.stats,
+  );
   // `R-22.7`: a heartwood adds projectiles to the class's basic attack only.
   if (sim.world.playerClass?.basicAttackId === def.id) {
     scratch.stats.projectileCount += heartwoodProjectileAdd(sim.world.progression.heartwoods);
@@ -335,8 +346,13 @@ function castUltimate(
   const area = scratch.area;
   if (area.ownerHandle === null) return;
 
-  fillAbilityStats(def, ultimate.level, scratch.stats);
-  applyTunings(sim.world.progression.tunings, def.id, scratch.stats);
+  resolveAbilityStats(
+    def,
+    ultimate.level,
+    sim.world.progression.tunings,
+    reachOf(sim),
+    scratch.stats,
+  );
   scratch.context.stats = scratch.stats;
   const progression = sim.world.progression;
   area.originX = progression.playerX;
@@ -403,8 +419,13 @@ function hasReadyTarget(sim: Sim, instance: AbilityInstance, scratch: FireScratc
   if (def === undefined) return false;
   if (strategyUsesTargetRow(def.targetStrategy)) return slotHasTarget(sim, instance.slotIndex);
   const progression = sim.world.progression;
-  fillAbilityStats(def, instance.level, requestStats);
-  applyTunings(sim.world.progression.tunings, def.id, requestStats);
+  resolveAbilityStats(
+    def,
+    instance.level,
+    sim.world.progression.tunings,
+    reachOf(sim),
+    requestStats,
+  );
   const reach =
     (requestStats.radiusM > requestStats.range ? requestStats.radiusM : requestStats.range) +
     RANGE_EPSILON_M;
@@ -464,8 +485,13 @@ function enqueueTargetRequests(sim: Sim, slots: AbilitySlots, input: InputFrame)
     request.origin.y = progression.playerY;
     request.origin.z = progression.playerZ;
     // `R-5.7`: the service adds `RANGE_EPSILON_M` itself. The range is level-scaled.
-    fillAbilityStats(def, instance.level, requestStats);
-    applyTunings(sim.world.progression.tunings, def.id, requestStats);
+    resolveAbilityStats(
+      def,
+      instance.level,
+      sim.world.progression.tunings,
+      reachOf(sim),
+      requestStats,
+    );
     request.rangeM = requestStats.range;
     request.targetFilter = def.targetFilter;
     request.requireLineOfSight = def.requireLineOfSight;

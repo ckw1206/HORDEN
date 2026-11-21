@@ -14,6 +14,7 @@
 import type { AbilityDef } from "@/content/abilities";
 import { DELIVERY_IS_AREA, type ClassId, type DeliveryKind } from "@/content/keys";
 import type { UpgradeDef } from "@/content/upgrades";
+import { reachIssues } from "./reach";
 import {
   AOE_BENCH_DENSITY,
   AOE_BENCH_MARGIN,
@@ -181,7 +182,7 @@ export function areaScores(
 const AREA_ORDER: readonly ClassId[] = ["mage", "warrior", "archer"];
 
 /**
- * Validate the class pools (`R-21.1`) and the area benchmark (`R-20.9`). `pools` is
+ * Validate the class pools (`R-21.1`), the kits' reach (`R-20.13`) and the area benchmark (`R-20.9`). `pools` is
  * {@link classPools}'s result. Every weapon type of a class is scored and compared against
  * every weapon type of the next class.
  */
@@ -194,6 +195,7 @@ export function validateKits(
   const byId = new Map<ClassId, ClassDef>();
   for (const cls of classes) byId.set(cls.id, cls);
   for (const cls of classes) {
+    issues.push(...reachIssues(cls, abilityById, pools.get(cls.id) ?? []));
     const size = pools.get(cls.id)?.length ?? 0;
     if (size < CLASS_POOL_MIN_ABILITIES) {
       issues.push({

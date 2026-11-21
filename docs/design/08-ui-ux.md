@@ -412,6 +412,7 @@ The three meta screens read durable state through the one `HubPort` (`core/contr
 | Header | **name** | the played class's hero name, `ClassDef.heroName` / `heroNameZhHant` (`DECISIONS.md` D-562); the creature's own name only when its class has no record | original IP; the class name is the role tag beside it, on the roster chip and on the Results unlock card; the Skill Tree class tabs show the hero name over the class, and the Armory says "Equipped by {hero}" and "{hero} only" (D-562, coordinator ruling for the owner to confirm) |
 | Header | **description** | `CHARACTER_DEFS[id].description` | original IP (init brief §1.2) |
 | Right (stats) | **stats** | base max health, base move-speed modifier, per-stat modifiers (`R-15.8`) | relative bars + numbers; values come from data, not from this doc |
+| Right | **attack range** | the played class's `attackRangeMax` (R-20.13), as one line under the stat bars | "Attack range {m} m" / 「射程 {m} 公尺」; no line when the class has no record; no in-run range ring |
 | Right | **starting ability** | `startingAbilityId` → name, element, description (occupies active slot 1, `R-5.1`) | labelled "Starting ability" |
 | Right | **passive** | `passiveTraitId` → name + description; when it is null (`R-15.8`'s amendment, `11` §5.1) the row shows the §2.4 label and no description | labelled "Passive"; a null passive reads **`Passive — not in this phase`** |
 | Right | **ultimate** | `ultimateId` → name + description + its cooldown (`R-5.15`) | labelled "Ultimate" |
