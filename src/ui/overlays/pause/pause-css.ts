@@ -1,11 +1,13 @@
 /**
  * `ui/overlays/pause/pause-css` — the pause menu's two windows (UI v2 §5.6), read from the
- * `--hz-*` properties of `ui/root/ui-tokens`; no colour literal.
+ * `--hz-*` properties of `ui/root/ui-tokens`; no colour literal. While Settings is open the
+ * inspector is not drawn, and the left window spans both windows' area (`08` §4.5).
  */
 
 export const PAUSE_CSS = `
 .hz-pause.hz-v2{position:fixed;inset:0;background:var(--hz-scrim);container-type:inline-size;color:var(--hz-ink)}
 .hz-pause .hz-pause-main{position:absolute;left:6cqw;top:6cqw;width:max(260px,28cqw);max-height:calc(100% - 12cqw);overflow:auto}
+.hz-pause[data-step="settings"] .hz-pause-main{right:6cqw;width:auto}
 .hz-pause .hz-pause-inspector{position:absolute;left:38cqw;right:6cqw;top:6cqw;bottom:6cqw;overflow:auto}
 .hz-pause-header{display:flex;gap:var(--hz-space-4);margin:0}
 .hz-pause .hz-pause-inspector>.hz-window-bar{padding:0;gap:0}

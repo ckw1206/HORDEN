@@ -2,11 +2,13 @@
  * `ui/settings/settings-css` — the panel's layout and its C9 rows (UI v2 §4 C8/C9, §5.3),
  * read from the `--hz-*` properties of `ui/root/ui-tokens`; no colour literal. The window,
  * toggle, slider, segmented, keycap and Later-shelf styles come from the kit (`WINDOW_CSS`).
+ * The panel is its own size container, so it stacks by the width it is given in any host (the
+ * hub tab or the window over Pause), not by the viewport (`08` §4.5).
  */
 
 export const SETTINGS_CSS = `
 .hz-settings-overlay.hz-v2{max-height:calc(100vh - 2 * var(--hz-safe));overflow:auto;pointer-events:auto}
-.hz-v2.hz-settings{width:100%;max-width:960px;margin:0 auto;pointer-events:auto;text-align:left}
+.hz-v2.hz-settings{width:100%;max-width:960px;margin:0 auto;pointer-events:auto;text-align:left;container:hz-settings/inline-size}
 .hz-v2.hz-tab .hz-settings,.hz-v2 .hz-tab .hz-settings{max-width:1184px}
 .hz-v2 .hz-settings-layout{display:grid;grid-template-columns:minmax(12em,230px) 1fr;grid-template-areas:"nav rows" "later rows";grid-template-rows:auto 1fr;gap:var(--hz-space-3) var(--hz-space-5);align-items:start}
 .hz-v2 .hz-settings-nav{grid-area:nav}
@@ -45,5 +47,6 @@ export const SETTINGS_CSS = `
 .hz-v2 .hz-settings .hz-later{margin-top:var(--hz-space-2)}
 .hz-v2 .hz-settings .hz-confirm{margin-top:var(--hz-space-3)}
 .hz-v2 .hz-settings-credits{margin:var(--hz-space-2) 0 0;font-size:var(--hz-fs-13);color:var(--hz-ink-soft)}
-@media (max-width:720px){.hz-v2 .hz-settings-layout{grid-template-columns:1fr;grid-template-areas:"nav" "rows" "later"}.hz-v2 .hz-setting{grid-template-columns:minmax(0,1fr)}.hz-v2 .hz-settings-nav{flex-direction:row;flex-wrap:wrap}}
+.hz-v2 .hz-settings .hz-seg{max-width:100%;flex-wrap:wrap}
+@container hz-settings (max-width:720px){.hz-v2 .hz-settings-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"nav" "rows" "later"}.hz-v2 .hz-setting{grid-template-columns:minmax(0,1fr)}.hz-v2 .hz-settings-nav{flex-direction:row;flex-wrap:wrap}.hz-v2 .hz-setting-slider{justify-self:stretch}.hz-v2 .hz-settings .hz-slider{flex:1;width:auto;min-width:0}}
 `;

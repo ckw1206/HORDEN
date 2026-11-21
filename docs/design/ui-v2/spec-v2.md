@@ -500,6 +500,9 @@ Notes:
    08 §8.1 already specifies. Built: both tabs are live (`ui/overlays/pause`); the C16 shelf entries
    for them are gone.
 4. Hovering a build entry shows a C15 tooltip with its current and next effect text.
+5. Settings opens in the left window, and the right window is not drawn while it is open. The
+   left window then spans from 6cqw to 6cqw from the right, the area of both windows, and the
+   settings panel lays itself out by that width (08 §4.5).
 
 ### 5.7 Run results (N12)
 

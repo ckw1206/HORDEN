@@ -387,6 +387,8 @@ This screen has no "clear statistics" control: nothing in the rulebook grants on
 
 A single settings component (`ui/settings/settings-panel.tsx`) rendered in two hosts (full-screen in the hub, `ui/hub/settings-screen.tsx`; modal over `PauseMenu`, `ui/overlays/settings`), backed by one settings store (§11). Closing either returns to its opener (§2.3). The full setting list is §11; nothing here mutates a run except a subset that is explicitly run-start-only (§11.4).
 
+**Layout by the host's width.** The panel lays itself out by its own width (a CSS container query on the panel, `ui/settings/settings-css.ts`), never by the viewport, so one definition serves both hosts: when the panel is narrower than the two-column layout needs, the section list stacks above the rows, each label stacks above its control and a slider fills the row. No label is ever squeezed into a one-character column and no control leaves the panel or scrolls it sideways, in either locale, down to the §13 floor. Inside a run the panel takes the place of the Pause build inspector: while Settings is open, Pause's left window spans the whole area the two Pause windows share (§8.1, UI v2 §5.6), since the inspector is not drawn then.
+
 ### 4.6 The hub meta port (P3)
 
 The three meta screens read durable state through the one `HubPort` (`core/contracts/hub-port`, `10` §11); they hold no `services` import (IR-5) and read content records (`META_UPGRADE_DEFS`, `CHARACTER_DEFS`, `UNLOCK_DEFS`) directly. P3 adds to the port, additively (`DECISIONS.md` D-305):
