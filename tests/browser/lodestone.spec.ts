@@ -9,9 +9,11 @@ import { LODESTONE_PULL_SPEED_MPS } from "@/content/gear";
 /**
  * `@lodestone` — a Lodestone pulls everything on the ground (`R-23.29`, `R-23.30`,
  * `DECISIONS.md` D-578), in a DEV build (the `chromium` project, which carries the admin
- * overlay). With god mode on and the enemies frozen, the player's own attacks kill elites and
- * crawlers about 11 m away, so their XP orbs, gold and shards lie on the ground beyond the magnet.
- * With the panel open the sim holds ("Pause while open"), so the admin's "Give Lodestone" and a
+ * overlay). The run is restarted on a pinned seed as the Archer (Aquafin) and held from its first
+ * tick with the panel open ("Pause while open"); with god mode on, the player's own attacks kill
+ * elites and crawlers spawned 11 m away as they close in, so their XP orbs, gold and shards lie
+ * on the ground beyond the magnet. The held sim advances in fixed tick batches, so the setup ends
+ * on the same tick every run. The admin's "Give Lodestone" and a
  * few single steps freeze the flight: the sim's own state, read through the overlay's test hook,
  * shows every pickup marked vacuumed, and the frames before, mid-flight and after are saved.
  * The pull itself is measured on the live sim, read through the dev run tap: over four held
@@ -40,6 +42,8 @@ interface AdminHook {
     setFlag(flag: string, on: boolean): void;
     setOpen(open: boolean): void;
     step(ticks: number): void;
+    setNextRun(next: { seed: number; creatureId: string }): void;
+    restart(): void;
     spawn(archetypeId: string, count: number, distanceM: number): void;
     giveLodestone(): void;
     giveSigil(): void;
@@ -48,6 +52,19 @@ interface AdminHook {
 
 /** Beyond the pickup radius by more than four ticks of the pull: such a body cannot be taken in four held ticks. */
 const FAR_M = 8;
+
+/**
+ * The run seed the setup is pinned to, so the held sim reaches the same tick with the same drops
+ * on every run. R-23.30's pull is measured only on a vacuumed body that starts beyond `FAR_M`, so
+ * the setup needs one there and a loot pickup beside it. Under seed 1 the Archer's first kill
+ * leaves an XP orb about 8.4 m out and the next a loot pickup, both by tick 120 (the setup logs
+ * the tick); seed 3, for one, drops its first loot pickup only at tick 180.
+ */
+const SETUP_SEED = 1;
+/** The held sim advances in batches of this many single steps between checks. */
+const SETUP_BATCH_TICKS = 30;
+/** The setup fails fast rather than step past this many ticks. */
+const SETUP_MAX_TICKS = 600;
 
 /**
  * The vacuumed orbs and pickups on the live sim. `track` remembers each one and its distance to
@@ -63,19 +80,39 @@ interface Flight {
   far: { onGround: boolean; vacuumed: boolean; closerM: number }[];
 }
 
-/** Hook the dev run tap (`app/run/run-dev-tap`) so the page can read the live sim, read only. */
+/**
+ * Hook the dev run tap (`app/run/run-dev-tap`) so the page can read the live sim, and so the
+ * setup can advance the held sim one tick per frame with god mode applied. The admin's `step`
+ * runs its ticks outside the loop's per-tick hook, so on its own god mode would not hold over
+ * them; the hook runs the tap's `beforeTick` first, as the loop does before each tick.
+ */
 async function tapSim(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const url = "/src/app/run/run-dev-tap.ts";
     const mod = (await import(/* @vite-ignore */ url)) as {
-      currentRunDevTap(): { beforeFrame(sim: unknown): unknown } | null;
+      currentRunDevTap(): {
+        beforeFrame(sim: unknown): unknown;
+        beforeTick(sim: unknown): void;
+      } | null;
     };
     const tap = mod.currentRunDevTap();
     if (tap === null) throw new Error("no dev run tap installed");
+    const scope = window as unknown as {
+      __lodestoneSim: unknown;
+      __lodestoneTicks?: number;
+      __hordenAdmin: AdminHook;
+    };
     const inner = tap.beforeFrame.bind(tap);
     tap.beforeFrame = (sim: unknown) => {
-      (window as unknown as { __lodestoneSim: unknown }).__lodestoneSim = sim;
-      return inner(sim);
+      scope.__lodestoneSim = sim;
+      const ticks = scope.__lodestoneTicks ?? 0;
+      if (ticks > 0) {
+        scope.__lodestoneTicks = ticks - 1;
+        scope.__hordenAdmin.actions.step(1);
+      }
+      const plan = inner(sim);
+      if (ticks > 0) tap.beforeTick(sim);
+      return plan;
     };
   });
   await page.waitForFunction(
@@ -145,51 +182,47 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
     () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
   );
 
-  await page.evaluate(() => {
+  // Pin the seed and restart, then hold the new run at its first tick (the panel open, "Pause
+  // while open") before any frame runs it, and queue the spawn for that first frame.
+  await page.evaluate((seed) => {
     const admin = (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin;
     admin.actions.setFlag("godMode", true);
-    admin.actions.setFlag("freezeEnemies", true);
+    admin.actions.setFlag("pauseWhileOpen", true);
+    admin.actions.setNextRun({ seed, creatureId: "aquafin" });
+    admin.actions.restart();
+    admin.actions.setOpen(true);
     admin.actions.spawn("elite_alpha", 3, 11);
     admin.actions.spawn("basic_crawler", 8, 11);
-  });
-
-  // The player's attacks kill them; their drops stay where they fell, beyond the magnet. Hold
-  // the sim (the panel open, "Pause while open") once enough lies on the ground, wait for the
-  // tick to stop, and count; with too little left (a round clear or the magnet took some),
-  // release and try again.
-  const admin = (fn: string, arg?: boolean) =>
-    page.evaluate(
-      ([f, a]) => {
-        const hook = (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin;
-        if (f === "open") hook.actions.setOpen(a as boolean);
-        return hook.state().readout.tick;
-      },
-      [fn, arg] as const,
-    );
-  const tick = (): Promise<number> => admin("tick");
+  }, SETUP_SEED);
   await tapSim(page);
+
+  // The player's attacks kill them; their drops stay where they fell. Step
+  // the held sim in fixed batches and stop at the first batch boundary with enough on the
+  // ground, so the setup ends on the same tick every run.
+  const tick = (): Promise<number> =>
+    page.evaluate(
+      () => (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin.state().readout.tick,
+    );
   let before: Ground | null = null;
-  const deadline = Date.now() + 150_000;
-  while (before === null && Date.now() < deadline) {
-    await answerLevelUp(page);
-    const g = await ground(page);
-    if (g.loot >= 1 && g.orbs + g.loot >= 4) {
-      await admin("open", true);
-      let last = await tick();
-      for (;;) {
-        await page.waitForTimeout(300);
-        const now = await tick();
-        if (now === last) break;
-        last = now;
-      }
-      const held = await ground(page);
-      const far = (await flight(page, false)).farOnGround;
-      if (held.loot >= 1 && held.orbs + held.loot >= 3 && far >= 1) before = held;
-      else await admin("open", false);
-    }
-    if (before === null) await page.waitForTimeout(500);
+  let setupTick = await tick();
+  expect(setupTick, "the restarted run is held at its first tick").toBe(0);
+  while (before === null && setupTick < SETUP_MAX_TICKS) {
+    await page.evaluate((n) => {
+      (window as unknown as { __lodestoneTicks: number }).__lodestoneTicks = n;
+    }, SETUP_BATCH_TICKS);
+    setupTick += SETUP_BATCH_TICKS;
+    await expect
+      .poll(tick, { timeout: 10_000, message: `the held sim did not reach tick ${setupTick}` })
+      .toBe(setupTick);
+    const held = await ground(page);
+    const far = (await flight(page, false)).farOnGround;
+    if (held.loot >= 1 && held.orbs + held.loot >= 3 && far >= 1) before = held;
   }
-  expect(before, "drops on the ground beyond the magnet").not.toBeNull();
+  console.log(`lodestone setup: seed ${SETUP_SEED}, tick ${setupTick}`);
+  expect(
+    before,
+    `seed ${SETUP_SEED}: drops on the ground beyond the magnet within ${SETUP_MAX_TICKS} ticks`,
+  ).not.toBeNull();
   if (before === null) return;
   expect(before.vacuumed).toBe(0);
   await page.screenshot({ path: resolve(SHOTS, "1-before.png") });
