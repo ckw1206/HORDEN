@@ -102,7 +102,11 @@ describe("ExperienceSystem — the XP → level-up chain runs in the production 
     // candidate the screen actually offered if present, else the known upgrade.
     const chosen = candidates.find((c) => c.upgradeDefId === attrMaxHealth.id);
     expect(chosen).toBeDefined();
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrMaxHealth.id });
+    deliverLevelUpSelection(
+      run,
+      { kind: "apply", upgradeDefId: attrMaxHealth.id },
+      harness.sim.world.slots,
+    );
 
     // LU_APPLY applies, then LU_EXIT spends the queue.
     harness.step(2);
@@ -162,7 +166,11 @@ describe("ExperienceSystem — the XP → level-up chain runs in the production 
     const offered = harness.drainEvents().filter((e) => e.kind === "LevelUpOffered");
     expect(offered).toHaveLength(1);
 
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrMaxHealth.id });
+    deliverLevelUpSelection(
+      run,
+      { kind: "apply", upgradeDefId: attrMaxHealth.id },
+      harness.sim.world.slots,
+    );
     harness.step(2);
 
     // The queue is spent (the FSM ran) but nothing was applied: R-10.11 is inert

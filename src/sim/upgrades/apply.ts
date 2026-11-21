@@ -27,7 +27,11 @@
 
 import type { AbilityDef } from "@/content/abilities";
 import type { EvolutionDef } from "@/content/evolutions";
-import type { Element, UpgradeCategory } from "@/core/content-enums";
+import {
+  CATEGORY_TAKES_ACTIVE_SLOT,
+  type Element,
+  type UpgradeCategory,
+} from "@/core/content-enums";
 import type { AbilityDefId } from "@/core/ids";
 import type { TriggerEffect, UpgradeDef, UpgradeEffect } from "@/content/upgrades";
 import type { GameEvent } from "@/core/events";
@@ -43,7 +47,6 @@ import {
   replaceActiveSlot,
   replaceTargetValid,
 } from "@/sim/abilities";
-import { placesActiveAbility } from "../progression/run-progression";
 import { applyEvolution } from "./evolution";
 import type { AppliedUpgradeCount } from "./eligibility";
 
@@ -397,7 +400,10 @@ export function applyUpgrade(
   if (appliedCountOf(state, def.id) >= def.maxLevel) return;
   // R-10.9 (D-568): a NewAbility with every active slot full needs a legal replace target, and
   // no other apply takes one. A refused apply changes nothing.
-  if (!replaceTargetValid(state.slots, placesActiveAbility(def), choice.replaceSlot)) return;
+  if (
+    !replaceTargetValid(state.slots, CATEGORY_TAKES_ACTIVE_SLOT[def.category], choice.replaceSlot)
+  )
+    return;
   state.appliedSelections.push(choice.selectionId);
 
   // R-10.11: every effect record is applied (a def may carry several).

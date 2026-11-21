@@ -1497,6 +1497,7 @@ class SimRun {
       pick === null
         ? { kind: "skip" }
         : { kind: "apply", upgradeDefId: run.openOffer[pick]!.upgradeDefId },
+      this.sim.world.slots,
     );
     return "answered";
   }

@@ -23,7 +23,8 @@
  *   buttons.
  * - `R-10.9`: a card that needs a replace target opens the replace step instead of resolving.
  *   There, `back` (`Esc`) returns to the cards rather than skipping, the digits take slot 1..3,
- *   the arrows move slot focus and `confirm` (`Enter`) takes the focused slot.
+ *   the arrows move slot focus and `confirm` (`Enter`) takes the slot button that holds real
+ *   focus. With focus on Skip or Back, `Enter` falls through to that button's own activation.
  */
 
 import { ACTION_BINDINGS, keyBinds, padBinds } from "@/services/input";
@@ -59,6 +60,8 @@ export interface LevelUpKeyContext {
   endReplace?(): void;
   /** Move focus to a slot in the replace step. */
   focusSlot?(slotIndex: number): void;
+  /** The slot index of the replace-step slot button holding real focus, or `undefined`. */
+  focusedSlotButton?(): number | undefined;
 }
 
 /** The slot indices the replace step can target, in slot order (`R-5.1`: never slot 0). */
@@ -102,8 +105,8 @@ function replacingCard(ctx: LevelUpKeyContext) {
 /**
  * `R-10.9` — a key in the replace step: `back` returns to the cards (it shares `Esc` with skip,
  * and wins here), the `cardPick` digits take slot 1..3 by position, `navLeft`/`navRight` move
- * slot focus and `confirm` takes the focused slot. `Space` is the focused slot button's own
- * activation.
+ * slot focus and `confirm` takes the slot button holding real focus. With focus anywhere else
+ * (Skip, Back) `confirm` falls through, so the focused button's own activation runs.
  */
 function handleReplaceKey(
   event: KeyEventLike,
@@ -131,8 +134,8 @@ function handleReplaceKey(
     return true;
   }
   if (keyBinds("confirm", code)) {
-    const slot = focusedSlot(ctx, targets);
-    if (slot === undefined) return false;
+    const slot = ctx.focusedSlotButton?.();
+    if (slot === undefined || !targets.includes(slot)) return false;
     event.preventDefault();
     ctx.actions.replace(upgradeDefId, slot);
     return true;

@@ -15,10 +15,10 @@
  */
 
 import type { Sim } from "@/sim";
-import { deliverLevelUpSelection, type LevelUpSelection } from "@/sim/progression";
+import { deliverLevelUpSelection } from "@/sim/progression";
 
 /** The responder's one choice: `R-9.10`'s skip. */
-const SKIP: LevelUpSelection = Object.freeze({ kind: "skip" });
+const SKIP = Object.freeze({ kind: "skip" } as const);
 
 /**
  * Answer the run's level-up screen with a skip if one is open (`LU_PRESENT`).

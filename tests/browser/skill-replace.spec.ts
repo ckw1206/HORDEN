@@ -45,6 +45,24 @@ function grantedAbility(upgradeId: string): string {
   return effect?.abilityId ?? "";
 }
 
+/** Grant levels until an offer holds a new ability, skipping every other offer. */
+async function openNewAbilityOffer(page: Page): Promise<void> {
+  const overlay = page.getByTestId("level-up-overlay");
+  const newCard = overlay.locator(".hz-card[data-kind='NewAbility']").first();
+  let found = false;
+  for (let i = 0; i < 30 && !found; i += 1) {
+    await admin(page, "grantLevels", 1);
+    await expect(overlay).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("[data-testid^='level-up-card-']")).toHaveCount(3);
+    found = (await newCard.count()) > 0;
+    if (!found) {
+      await page.getByTestId("level-up-skip").click();
+      await expect(overlay).toHaveCount(0, { timeout: 10_000 });
+    }
+  }
+  expect(found, "a full-slot offer held a new ability (R-10.9)").toBe(true);
+}
+
 test("@SkillReplace a full-slot new ability replaces the chosen skill, which starts at Lv 1", async ({
   page,
 }) => {
@@ -72,18 +90,7 @@ test("@SkillReplace a full-slot new ability replaces the chosen skill, which sta
   // Grant levels until an offer holds a new ability; skip the others.
   const overlay = page.getByTestId("level-up-overlay");
   const newCard = overlay.locator(".hz-card[data-kind='NewAbility']").first();
-  let found = false;
-  for (let i = 0; i < 30 && !found; i += 1) {
-    await admin(page, "grantLevels", 1);
-    await expect(overlay).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("[data-testid^='level-up-card-']")).toHaveCount(3);
-    found = (await newCard.count()) > 0;
-    if (!found) {
-      await page.getByTestId("level-up-skip").click();
-      await expect(overlay).toHaveCount(0, { timeout: 10_000 });
-    }
-  }
-  expect(found, "a full-slot offer held a new ability (R-10.9)").toBe(true);
+  await openNewAbilityOffer(page);
   const upgradeId = (await newCard.getAttribute("data-upgrade-id")) ?? "";
   const abilityId = grantedAbility(upgradeId);
   expect(abilityId).not.toBe("");
@@ -114,6 +121,20 @@ test("@SkillReplace a full-slot new ability replaces the chosen skill, which sta
   await expect(overlay).toHaveAttribute("data-step", "cards");
   await expect(overlay).toBeVisible();
 
+  // The Skip button shows no keycap here: its keys go Back in this step.
+  await newCard.click();
+  await expect(overlay).toHaveAttribute("data-step", "replace");
+  await expect(page.getByTestId("level-up-skip").locator("[data-prompt]")).toHaveCount(0);
+
+  // Enter on a Tab-focused Back is Back's own activation: no skill is replaced.
+  await page.mouse.move(4, 4);
+  await page.getByTestId("level-up-slot-3").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("level-up-back")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(overlay).toHaveAttribute("data-step", "cards");
+  await expect(overlay).toBeVisible();
+
   // Pick the card again; with the pointer moved off the slots (hover moves focus too, `08`
   // §7.4), ← clamps to slot 1, → moves to slot 2 and Enter replaces it.
   await newCard.click();
@@ -139,6 +160,26 @@ test("@SkillReplace a full-slot new ability replaces the chosen skill, which sta
     );
   }
   await shot(page, "after-replace-hud.png");
+
+  // Enter on a Tab-focused Skip skips the offer and replaces nothing.
+  const before: (string | null)[] = [];
+  for (const slot of [1, 2, 3])
+    before.push(await page.getByTestId(`hud-ability-slot-${slot}`).getAttribute("data-ability-id"));
+  await openNewAbilityOffer(page);
+  await newCard.click();
+  await expect(overlay).toHaveAttribute("data-step", "replace");
+  await page.mouse.move(4, 4);
+  await page.getByTestId("level-up-back").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("level-up-skip")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(overlay).toHaveCount(0, { timeout: 10_000 });
+  for (const [i, slot] of [1, 2, 3].entries()) {
+    await expect(page.getByTestId(`hud-ability-slot-${slot}`)).toHaveAttribute(
+      "data-ability-id",
+      before[i] ?? "",
+    );
+  }
 
   assertNoErrors(diagnostics);
 });

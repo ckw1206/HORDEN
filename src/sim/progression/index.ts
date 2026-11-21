@@ -32,7 +32,6 @@ export {
   clearOffer,
   createRunProgression,
   deliverLevelUpSelection,
-  placesActiveAbility,
   selectionTargetValid,
   discardLevelUp,
   forceLevelUp,

@@ -42,7 +42,8 @@ import type { ContentRegistry } from "@/content/registry";
 import type { UpgradeDef } from "@/content/upgrades";
 import { requireRegion } from "@/content/maps";
 import { difficulty, roundWaveOf } from "@/sim/spawn";
-import { deliverLevelUpSelection, placesActiveAbility } from "@/sim/progression";
+import { deliverLevelUpSelection } from "@/sim/progression";
+import { CATEGORY_TAKES_ACTIVE_SLOT } from "@/core/content-enums";
 import { lowestFreeActiveSlot, type AbilitySlots } from "@/sim/abilities";
 import { bossEncountersFor } from "@/sim/boss";
 import { probeBlocked, rampBlocks, sampleSupportHeight, solidsFor } from "@/sim/world";
@@ -303,7 +304,7 @@ export class PlayBot {
     const upgradeDefId = offer[best]!.upgradeDefId;
     const looked = this.#content.lookup<UpgradeDef>("upgrade", upgradeDefId);
     const target =
-      slots !== null && looked.found && placesActiveAbility(looked.record)
+      slots !== null && looked.found && CATEGORY_TAKES_ACTIVE_SLOT[looked.record.category]
         ? replaceTarget(slots)
         : -1;
     deliverLevelUpSelection(

@@ -20,7 +20,7 @@ import { LIVE_TUNING } from "@/content/tuning";
 import type { EntityHandle } from "@/core/ids";
 import { applyLevelUpSelection, setRunTimeS, type Sim } from "@/sim";
 import { dropBossLoot } from "@/sim/loot";
-import { bankEssence, awardXp, xpToNext } from "@/sim/progression";
+import { bankEssence, awardXp, selectionTargetValid, xpToNext } from "@/sim/progression";
 import { baseArchetypeCode } from "@/sim/combat";
 import {
   createSpawnDrainScratch,
@@ -201,7 +201,12 @@ function grantSkill(sim: Sim, abilityId: string, mode: "grant" | "raise"): Comma
         : `Nothing left to raise on "${abilityId}" (R-10.8).`,
     );
   }
-  applyLevelUpSelection(sim, sim.world.progression, { kind: "apply", upgradeDefId: def.id });
+  const selection = { kind: "apply", upgradeDefId: def.id } as const;
+  // R-10.9: with no replace target, the only refusal is a new ability while every slot is full.
+  if (!selectionTargetValid(selection, sim.world.slots)) {
+    return refused("Slots full: name a slot to replace (R-10.9).");
+  }
+  applyLevelUpSelection(sim, sim.world.progression, selection);
   return ok(`Applied ${def.id}.`);
 }
 

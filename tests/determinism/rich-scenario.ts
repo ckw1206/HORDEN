@@ -255,7 +255,7 @@ const SHOCK_EDGE_HITS: readonly ScriptStep[] = Array.from({ length: 11 }, (_, i)
  */
 function answerLevelUp(selection: LevelUpSelection): ScriptStep["apply"] {
   return (sim: Sim): void => {
-    deliverLevelUpSelection(sim.world.progression, selection);
+    deliverLevelUpSelection(sim.world.progression, selection, sim.world.slots);
   };
 }
 

@@ -183,12 +183,12 @@ describe("skill replace (R-10.9, D-568)", () => {
       expect(run.pendingLevelCount).toBe(1);
       expect(run.pendingLevelUpSelection).toBeNull();
     }
-    // Without the slots only the range is checked: slot 0 is still refused.
-    deliverLevelUpSelection(run, {
-      kind: "apply",
-      upgradeDefId: "up_new_cinder_bolt",
-      replaceSlot: 0,
-    });
+    // With null slots (a run that has none yet) only the range is checked: slot 0 is still refused.
+    deliverLevelUpSelection(
+      run,
+      { kind: "apply", upgradeDefId: "up_new_cinder_bolt", replaceSlot: 0 },
+      null,
+    );
     expect(run.levelUpState).toBe("LU_PRESENT");
 
     // The apply itself refuses a full-slot NewAbility with no target: nothing changes.
@@ -203,6 +203,25 @@ describe("skill replace (R-10.9, D-568)", () => {
       slots,
     );
     expect(run.levelUpState).toBe("LU_APPLY");
+  });
+
+  it("R-10.9: an apply cannot be delivered without the run's slots, so a missing target never consumes a level", () => {
+    const harness = fullRun();
+    const { sim } = harness;
+    const run = ensureProgression(sim.world);
+    openOffer(harness);
+    const missing = { kind: "apply", upgradeDefId: "up_new_cinder_bolt" } as const;
+    // Typecheck fails if an apply can be delivered without the slots (never called).
+    // @ts-expect-error An apply must name the run's slots, so the full-slot check always runs.
+    void (() => deliverLevelUpSelection(run, missing));
+    deliverLevelUpSelection(run, missing, sim.world.slots);
+    expect(run.levelUpState).toBe("LU_PRESENT");
+    expect(run.pendingLevelCount).toBe(1);
+    expect(run.pendingLevelUpSelection).toBeNull();
+    // Stepping on leaves the offer open; nothing was applied.
+    harness.step(5);
+    expect(run.levelUpState).toBe("LU_PRESENT");
+    expect(run.appliedCounts.find((c) => c.id === "up_new_cinder_bolt")).toBeUndefined();
   });
 
   it("R-10.12: replacing an evolution ingredient disarms its recipe; an evolved ability can be replaced and is lost", () => {

@@ -127,7 +127,7 @@ describe("round-end choice entry and presentation (R-19.9, R-19.10)", () => {
     harness.step(1);
     harness.drainEvents();
 
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrDamage.id });
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrDamage.id }, world.slots);
     harness.step(2);
 
     const events = harness.drainEvents();
@@ -192,13 +192,13 @@ describe("round-end choice queueing behind XP level-ups (R-19.10)", () => {
     expect(run.levelUpState).toBe("LU_PRESENT");
     expect(world.round.pendingRoundChoice).toBe(true);
     sources.push(openChoiceSource(run));
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrDamage.id });
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrDamage.id }, world.slots);
     watch(2);
 
     expect(run.levelUpState).toBe("LU_PRESENT");
     expect(world.round.pendingRoundChoice).toBe(true);
     sources.push(openChoiceSource(run));
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrMaxHealth.id });
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrMaxHealth.id }, world.slots);
     watch(2);
 
     // The queue is spent; the round choice is now the open screen.

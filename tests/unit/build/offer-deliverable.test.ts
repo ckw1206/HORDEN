@@ -16,7 +16,7 @@ import {
   lowestFreeActiveSlot,
   strategyYieldsTarget,
 } from "@/sim/abilities";
-import { placesActiveAbility } from "@/sim/progression";
+import { CATEGORY_TAKES_ACTIVE_SLOT } from "@/core/content-enums";
 import {
   CHOICE_COUNT,
   appliedCountOf,
@@ -144,7 +144,8 @@ describe("offer pool excludes upgrades whose delivery kind is unimplemented (AGE
           if (source === "level") {
             const pick = result.offers[(level + seed) % result.offers.length]!;
             // R-10.9: a new ability taken with every active slot full replaces slot 1..3.
-            const full = placesActiveAbility(pick) && lowestFreeActiveSlot(slots) < 0;
+            const full =
+              CATEGORY_TAKES_ACTIVE_SLOT[pick.category] && lowestFreeActiveSlot(slots) < 0;
             applyUpgrade(
               state,
               pick,

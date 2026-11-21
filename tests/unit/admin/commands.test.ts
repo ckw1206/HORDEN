@@ -93,6 +93,22 @@ describe("debug commands", () => {
     expect(sim.world.progression.xpTotal).toBe(1);
   });
 
+  it("refuses a skill grant while every active slot is full and changes nothing (R-10.9)", () => {
+    const sim = fresh();
+    for (const id of ["flame_nova", "frost_shard", "voltaic_arc"]) {
+      expect(executeCommand(sim, { kind: "grantSkill", abilityId: id }), id).toMatchObject({
+        ok: true,
+      });
+    }
+    const before = sim.world.slots!.active.map((s) => s?.defId);
+    const result = executeCommand(sim, { kind: "grantSkill", abilityId: "cinder_bolt" });
+    expect(result).toEqual({ ok: false, message: "Slots full: name a slot to replace (R-10.9)." });
+    expect(sim.world.slots!.active.map((s) => s?.defId)).toEqual(before);
+    expect(
+      sim.world.progression.appliedCounts.find((c) => c.id === "up_new_cinder_bolt"),
+    ).toBeUndefined();
+  });
+
   it("starts a boss as an entity", () => {
     const sim = fresh();
     expect(

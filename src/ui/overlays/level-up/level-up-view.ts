@@ -16,7 +16,11 @@
  * (`R-10.9`, `R-5.1`).
  */
 
-import type { Rarity, UpgradeCategory } from "@/core/content-enums";
+import {
+  CATEGORY_TAKES_ACTIVE_SLOT,
+  type Rarity,
+  type UpgradeCategory,
+} from "@/core/content-enums";
 import type { UiProjection } from "@/core/contracts";
 import type { UpgradeDefId } from "@/core/ids";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
@@ -205,15 +209,6 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
   Passive: stackable,
 };
 
-/** `R-10.9` — the categories that take an active slot, so replace a skill when all are full. */
-const TAKES_ACTIVE_SLOT: Readonly<Record<UpgradeCategory, boolean>> = {
-  NewAbility: true,
-  AbilityUpgrade: false,
-  Attribute: false,
-  Passive: false,
-  Special: false,
-};
-
 /** `R-10.9`, `R-5.1` — the replace step's slots, in slot order; slot 0 is locked. */
 function replaceSlots(build: LevelUpBuild, t: OverlayStrings, locale: Locale): ReplaceSlotView[] {
   return build.activeAbilities.map((row): ReplaceSlotView => {
@@ -272,7 +267,7 @@ export function buildLevelUpView(
       effectText: facts?.effectText ?? null,
       compare: facts?.compare ?? null,
       rangeLine: rangeLine(choice.rangesM?.[index], t),
-      needsReplace: slotsFull && copy !== undefined && TAKES_ACTIVE_SLOT[copy.category],
+      needsReplace: slotsFull && copy !== undefined && CATEGORY_TAKES_ACTIVE_SLOT[copy.category],
     };
   });
   const round = choice.source === "round";

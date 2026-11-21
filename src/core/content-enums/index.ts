@@ -31,6 +31,20 @@ export type EnemyTier =
 /** Upgrade categories (R-10.1). */
 export type UpgradeCategory = "NewAbility" | "AbilityUpgrade" | "Attribute" | "Passive" | "Special";
 
+/**
+ * `R-10.9` — whether applying an upgrade of each category places an ability in an active slot,
+ * so that while every active slot is full it must name a skill to replace. The one definition
+ * the sim's refusal and the level-up overlay both read; a `Record` makes a new category a
+ * compile error until it is classified here.
+ */
+export const CATEGORY_TAKES_ACTIVE_SLOT: Readonly<Record<UpgradeCategory, boolean>> = {
+  NewAbility: true,
+  AbilityUpgrade: false,
+  Attribute: false,
+  Passive: false,
+  Special: false,
+};
+
 /** Status-effect roster (R-8.3). */
 export type StatusKind = "Burn" | "Slow" | "Shock" | "Poison" | "Freeze" | "Vulnerability";
 

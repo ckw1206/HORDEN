@@ -22,7 +22,7 @@ import {
 import { EVOLUTION_DEFS, evolutionsById } from "@/content/evolutions";
 import { createRngStreams } from "@/core/rng";
 import { createStartingLoadout, lowestFreeActiveSlot, setAbilitySlots } from "@/sim/abilities";
-import { placesActiveAbility } from "@/sim/progression";
+import { CATEGORY_TAKES_ACTIVE_SLOT } from "@/core/content-enums";
 import {
   appliedCountOf,
   applyUpgrade,
@@ -92,7 +92,7 @@ function runWith(seed: number, ultimate: AbilityDef) {
     const result = generateOffers(offerInput, rng, { ownedTags: new Set() });
     const pick = result.offers.find((o) => touchesAbility(o.effects)) ?? result.offers[0]!;
     // R-10.9: a new ability taken with every active slot full replaces slot 1..3.
-    const full = placesActiveAbility(pick) && lowestFreeActiveSlot(slots) < 0;
+    const full = CATEGORY_TAKES_ACTIVE_SLOT[pick.category] && lowestFreeActiveSlot(slots) < 0;
     applyUpgrade(
       state,
       pick,

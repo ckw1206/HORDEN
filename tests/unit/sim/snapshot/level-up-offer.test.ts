@@ -90,7 +90,11 @@ describe("level-up offer retention (R-9.9)", () => {
     const run0 = h.sim.world.progression;
     const before = run0.appliedCounts.length;
 
-    deliverLevelUpSelection(run0, { kind: "apply", upgradeDefId: pick.upgradeDefId });
+    deliverLevelUpSelection(
+      run0,
+      { kind: "apply", upgradeDefId: pick.upgradeDefId },
+      h.sim.world.slots,
+    );
     expect(run0.levelUpState, "the selection was not accepted").toBe("LU_APPLY");
     expect(run0.openOffer, "the offer stayed open after a selection").toEqual([]);
     publishUiProjection(h.sim, out);

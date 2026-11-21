@@ -76,7 +76,11 @@ describe("skip banks SKIP_ESSENCE (R-9.10, R-19.10)", () => {
     const offered = run.openOffer[0]?.upgradeDefId;
     expect(offered).toBeDefined();
 
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: offered as string });
+    deliverLevelUpSelection(
+      run,
+      { kind: "apply", upgradeDefId: offered as string },
+      harness.sim.world.slots,
+    );
     harness.step(2);
 
     expect(run.essenceEarned - before).toBe(0);

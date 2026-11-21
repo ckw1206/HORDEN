@@ -25,7 +25,7 @@
 
 import type { BuildEntry } from "@/content/gear";
 import type { BuildTuning } from "@/content/skill-trees";
-import type { EnemyTier } from "@/core/content-enums";
+import { CATEGORY_TAKES_ACTIVE_SLOT, type EnemyTier } from "@/core/content-enums";
 import type { ChoiceCandidate, GameEvent } from "@/core/events";
 import type { StatModifier } from "@/sim/combat";
 import type { SolidSet } from "@/sim/world";
@@ -451,21 +451,13 @@ export function clearOffer(run: RunProgression): void {
   run.openOfferSource = "level";
 }
 
-/** The categories whose apply places an ability in an active slot (`R-10.9`). */
-const PLACES_ACTIVE: ReadonlySet<string> = new Set(["NewAbility"]);
-
-/** `R-10.9` — whether applying `def` places an ability in an active slot. */
-export function placesActiveAbility(def: UpgradeDef): boolean {
-  return PLACES_ACTIVE.has(def.category);
-}
-
 const UPGRADE_BY_ID: ReadonlyMap<string, UpgradeDef> = upgradesById(UPGRADE_DEFS);
 
 /**
  * `R-10.9` (D-568) — whether `selection`'s replace target is legal. A `replaceSlot` must be an
  * integer in `1..SLOTS_ACTIVE_MAX-1` (slot 0 is the basic attack, `R-5.1`). Given the run's
  * `slots`, a `NewAbility` apply while every active slot is full must name an occupied slot, and
- * any other apply must name none. Without `slots` only the range is checked.
+ * any other apply must name none. With `slots` null (the run has none yet) only the range is checked.
  */
 export function selectionTargetValid(
   selection: LevelUpSelection,
@@ -479,7 +471,11 @@ export function selectionTargetValid(
     );
   }
   const def = UPGRADE_BY_ID.get(selection.upgradeDefId);
-  return replaceTargetValid(slots, def !== undefined && placesActiveAbility(def), target);
+  return replaceTargetValid(
+    slots,
+    def !== undefined && CATEGORY_TAKES_ACTIVE_SLOT[def.category],
+    target,
+  );
 }
 
 /**
@@ -489,8 +485,9 @@ export function selectionTargetValid(
  * It is a no-op unless the FSM is in `LU_PRESENT`, so a stray call
  * cannot reopen or re-apply a level-up. It is also a no-op when the replace
  * target fails {@link selectionTargetValid} (`R-10.9`, D-568): the offer stays
- * open and no level is consumed. A caller holding the run's `slots` passes them
- * so the full-slot check runs.
+ * open and no level is consumed. An `apply` must carry the run's `slots` (`null`
+ * only while the run has none, when no slot can be full), so the full-slot check
+ * always runs before a level is consumed.
  *
  * **No input path reaches this yet.** The L3 input service and `R-9.10`'s
  * reroll/banish/skip are later milestones; until one lands, this function *is*
@@ -498,6 +495,15 @@ export function selectionTargetValid(
  * It is deliberately not an input system (`R-9.8` and `05` §3.4 own the
  * contract; the UI never mutates sim state directly).
  */
+export function deliverLevelUpSelection(
+  run: RunProgression,
+  selection: Exclude<LevelUpSelection, { kind: "apply" }>,
+): void;
+export function deliverLevelUpSelection(
+  run: RunProgression,
+  selection: LevelUpSelection,
+  slots: AbilitySlots | null,
+): void;
 export function deliverLevelUpSelection(
   run: RunProgression,
   selection: LevelUpSelection,

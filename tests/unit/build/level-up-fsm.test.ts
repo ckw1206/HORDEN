@@ -107,7 +107,7 @@ describe("sim/progression level-up FSM", () => {
     expect(run.levelUpState).toBe<LevelUpState>("LU_PRESENT");
 
     // R-9.8/05 §3.2: the delivered selection moves LU_PRESENT -> LU_APPLY.
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" });
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" }, null);
     expect(run.levelUpState).toBe<LevelUpState>("LU_APPLY");
     advanceLevelUpFsm(run, h.ctx); // applies, -> LU_EXIT
     expect(run.levelUpState).toBe<LevelUpState>("LU_EXIT");
@@ -138,7 +138,7 @@ describe("sim/progression level-up FSM", () => {
     const run = createRunProgression();
     run.pendingLevelCount = 1;
     for (let i = 0; i < LEVEL_UP_GRACE_TICKS + 1; i += 1) advanceLevelUpFsm(run, h.ctx);
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" });
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" }, null);
     advanceLevelUpFsm(run, h.ctx); // -> LU_EXIT
     advanceLevelUpFsm(run, h.ctx); // queue empty -> LU_IDLE, RUN_ACTIVE
     expect(run.levelUpState).toBe<LevelUpState>("LU_IDLE");
@@ -163,13 +163,13 @@ describe("sim/progression level-up FSM", () => {
     run.pendingLevelCount = 1;
 
     // LU_IDLE: nothing to select.
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" });
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" }, null);
     expect(run.levelUpState).toBe<LevelUpState>("LU_IDLE");
     expect(run.pendingLevelUpSelection).toBeNull();
 
     // LU_GRACE: still open, not yet presenting.
     advanceLevelUpFsm(run, h.ctx);
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" });
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" }, null);
     expect(run.levelUpState).toBe<LevelUpState>("LU_GRACE");
     expect(run.pendingLevelUpSelection).toBeNull();
   });

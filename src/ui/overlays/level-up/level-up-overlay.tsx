@@ -5,11 +5,12 @@
  *
  * Reroll and Banish are always rendered; while their budget is 0 they are disabled and read
  * "No rerolls" / "No banishes", the legal partial state of `08` §7.3. Skip is always enabled
- * and always shows its keycap (`R-9.10`). There is no close; `Esc` skips the offer
+ * and shows its keycap on the cards (`R-9.10`). There is no close; `Esc` skips the offer
  * (`08` §7.4).
  *
  * With every active slot full, a new ability's card opens a second step in place of the cards:
- * choose the skill it replaces (`R-10.9`). `Esc` there goes Back to the cards; Skip stays live.
+ * choose the skill it replaces (`R-10.9`). `Esc` there goes Back to the cards; Skip stays live as
+ * a button but shows no keycap, since its keys go Back in this step.
  *
  * Cards deal in, in drawn order (UI v2 §7), on the first offer this overlay shows; a queued
  * next level or a reroll reopens with no entry motion (`08` §7.6). Reduced motion is the CSS
@@ -292,11 +293,11 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           className="hz-btn"
           data-variant="secondary"
           data-testid="level-up-skip"
-          aria-keyshortcuts="Escape"
+          aria-keyshortcuts={replacingIndex === null ? "Escape" : undefined}
           onClick={() => actions.skip()}
         >
           {view.skipLabel}
-          <InputPrompt action="skip" />
+          {replacingIndex === null ? <InputPrompt action="skip" /> : null}
         </button>
       </div>
     </div>
@@ -349,6 +350,12 @@ export function LevelUpOverlay(props: {
     beginReplace,
     endReplace,
     focusSlot,
+    focusedSlotButton: () => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLButtonElement)) return undefined;
+      const index = slotRefs.current.indexOf(active);
+      return index >= 0 ? index : undefined;
+    },
   };
 
   useEffect(() => {

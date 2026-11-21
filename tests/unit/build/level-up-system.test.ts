@@ -89,7 +89,11 @@ describe("LevelUpSystem — the level-up FSM runs in the production tick (R-9.8)
     harness.drainEvents(); // discard the LevelUpOffered from the screen
 
     // Deliver the player's selection through the named source (R-9.8/05 §3.2).
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrMaxHealth.id });
+    deliverLevelUpSelection(
+      run,
+      { kind: "apply", upgradeDefId: attrMaxHealth.id },
+      harness.sim.world.slots,
+    );
     expect(run.levelUpState).toBe("LU_APPLY");
 
     // Two ticks run the level-up out: LU_APPLY (applyUpgrade) then LU_EXIT.
@@ -124,11 +128,19 @@ describe("LevelUpSystem — the level-up FSM runs in the production tick (R-9.8)
     run.pendingLevelCount = 2;
 
     harness.step(LEVEL_UP_GRACE_TICKS + 1); // -> LU_PRESENT
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrMaxHealth.id });
+    deliverLevelUpSelection(
+      run,
+      { kind: "apply", upgradeDefId: attrMaxHealth.id },
+      harness.sim.world.slots,
+    );
     harness.step(2); // apply #1 -> LU_EXIT -> queue 1 -> LU_PRESENT
     expect(run.appliedCounts.find((c) => c.id === attrMaxHealth.id)?.count).toBe(1);
 
-    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrMaxHealth.id });
+    deliverLevelUpSelection(
+      run,
+      { kind: "apply", upgradeDefId: attrMaxHealth.id },
+      harness.sim.world.slots,
+    );
     harness.step(2); // apply #2 -> LU_EXIT -> queue 0 -> LU_IDLE
     expect(run.appliedCounts.find((c) => c.id === attrMaxHealth.id)?.count).toBe(2);
     // Two applications accumulated in the run's modifier list (R-10.7).

@@ -60,7 +60,16 @@ interface Harness {
   readonly calls: string[];
 }
 
-function harness(replacing: number | null, slotFocus = 1, focusedIndex = 1): Harness {
+/**
+ * `focusedButton` is the slot button holding real focus; `null` stands for focus on Skip or
+ * Back (reached by `Tab`).
+ */
+function harness(
+  replacing: number | null,
+  slotFocus = 1,
+  focusedIndex = 1,
+  focusedButton: number | null = slotFocus,
+): Harness {
   const bridge = fakeBridge();
   const view = viewWith(FULL);
   const calls: string[] = [];
@@ -74,6 +83,7 @@ function harness(replacing: number | null, slotFocus = 1, focusedIndex = 1): Har
     beginReplace: (i) => calls.push(`begin:${i}`),
     endReplace: () => calls.push("back"),
     focusSlot: (s) => calls.push(`slot:${s}`),
+    focusedSlotButton: () => focusedButton ?? undefined,
   };
   return { bridge, ctx, calls };
 }
@@ -174,6 +184,21 @@ describe("keyboard (08 §7.4)", () => {
     expect(handleLevelUpKey(keyEvent("Enter"), enter.ctx)).toBe(true);
     expect(enter.bridge.selectUpgrade).toHaveBeenCalledExactlyOnceWith(NEW, 2);
   });
+
+  it("Enter with focus on Skip or Back falls through to that button, replacing nothing", () => {
+    const off = harness(1, 2, 1, null);
+    const enter = keyEvent("Enter");
+    expect(handleLevelUpKey(enter, off.ctx)).toBe(false);
+    expect(enter.preventDefault).not.toHaveBeenCalled();
+    expect(off.bridge.selectUpgrade).not.toHaveBeenCalled();
+    expect(off.calls).toEqual([]);
+  });
+
+  it("Enter takes the slot button holding real focus, not the remembered slot focus", () => {
+    const t = harness(1, 1, 1, 3);
+    expect(handleLevelUpKey(keyEvent("Enter"), t.ctx)).toBe(true);
+    expect(t.bridge.selectUpgrade).toHaveBeenCalledExactlyOnceWith(NEW, 3);
+  });
 });
 
 describe("pad (R-33.10)", () => {
@@ -238,6 +263,23 @@ describe("mouse (08 §7.4)", () => {
     expect(t.calls).toEqual(["back"]);
     t.click("level-up-slot-2");
     expect(t.bridge.selectUpgrade).toHaveBeenCalledExactlyOnceWith(NEW, 2);
+  });
+
+  /** The `InputPrompt` actions among a button's children. */
+  function promptActions(button: { props: Record<string, unknown> }): string[] {
+    const kids = ([] as unknown[]).concat(button.props["children"]);
+    return kids
+      .map((k) => (k as { props?: { action?: string } } | null)?.props?.action)
+      .filter((a): a is string => a !== undefined);
+  }
+
+  it("Skip shows its keycap on the cards and none in the replace step, where Esc goes Back", () => {
+    expect(promptActions(tree(null).el("level-up-skip"))).toEqual(["skip"]);
+    expect(tree(null).el("level-up-skip").props["aria-keyshortcuts"]).toBe("Escape");
+    const step = tree(1);
+    expect(promptActions(step.el("level-up-skip"))).toEqual([]);
+    expect(step.el("level-up-skip").props["aria-keyshortcuts"]).toBeUndefined();
+    expect(promptActions(step.el("level-up-back"))).toEqual(["back"]);
   });
 
   it("Skip stays visible and resolves the offer from the replace step", () => {
