@@ -131,4 +131,5 @@ export const HUB_CSS = `
 .hz-v2 .hz-collection-chip .hz-tag[data-state="unlocked"]::after{content:"✓"}
 .hz-v2 .hz-collection-req{font-family:var(--hz-font-body);font-size:var(--hz-fs-13);text-transform:none;letter-spacing:0;color:var(--hz-ink-soft);text-align:center}
 @media (max-width:900px){.hz-v2.hz-hub .hz-camp,.hz-v2.hz-hub .hz-collection{grid-template-columns:1fr;grid-template-areas:"roster" "detail" "launch";padding:var(--hz-space-4)}}
+@media (max-width:480px){.hz-v2 .hz-topbar{gap:4px;padding-left:10px}}
 `;

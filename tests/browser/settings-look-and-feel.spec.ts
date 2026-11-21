@@ -92,17 +92,24 @@ async function observeRun(
   });
   // Wait on the counters, not the clock: a slow frame rate only delays the hit. A hit has landed
   // once a damage number is live (it is produced whether or not it is drawn).
-  await page.waitForFunction(
-    (all) => {
-      const m = (window as unknown as { __max: Record<string, number> }).__max;
-      return m.live! > 0 && (!all || (m.shake! > 0 && m.drawn! > 0));
-    },
-    waitFor === "everything",
-    { timeout: 90_000, polling: 100 },
-  );
-  const max = await page.evaluate(
-    () => (window as unknown as { __max: Record<string, number> }).__max,
-  );
+  const readMax = (): Promise<Record<string, number>> =>
+    page.evaluate(() => (window as unknown as { __max: Record<string, number> }).__max);
+  await page
+    .waitForFunction(
+      (all) => {
+        const m = (window as unknown as { __max: Record<string, number> }).__max;
+        return m.live! > 0 && (!all || (m.shake! > 0 && m.drawn! > 0));
+      },
+      waitFor === "everything",
+      { timeout: 90_000, polling: 100 },
+    )
+    .catch(async (error: unknown) => {
+      // Name the counter that never moved, and whether the run was still live.
+      const seen = await readMax();
+      const hud = await page.getByTestId("hud").count();
+      throw new Error(`${String(error)}; maxima ${JSON.stringify(seen)}; hud shown: ${hud}`);
+    });
+  const max = await readMax();
   return {
     bloomOn: settled.bloomOn,
     eyeDistance: settled.eyeDistance,
