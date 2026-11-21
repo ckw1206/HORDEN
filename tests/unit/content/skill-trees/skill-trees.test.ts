@@ -209,13 +209,16 @@ describe("shipped trees", () => {
 });
 
 describe("R-20.12 a class with crit ceiling 0 holds no crit node", () => {
-  it("R-20.12: no node of such a class's tree carries a crit stat; Pyre Focus keeps its id", () => {
+  it("R-20.12: no node of such a class's tree carries a crit stat or tuning; Pyre Focus keeps its id", () => {
     for (const cls of CLASS_DEFS) {
       if (cls.critChanceMax !== 0) continue;
       const tree = SKILL_TREE_DEFS.find((t) => t.classId === cls.id)!;
       for (const node of tree.nodes) {
         for (const entry of node.entries ?? []) {
-          expect(entry.stat, node.id).not.toMatch(/^crit/);
+          expect(entry.stat, node.id).not.toMatch(/crit/i);
+        }
+        for (const tuning of node.tunings ?? []) {
+          expect(tuning.field, node.id).not.toMatch(/crit/i);
         }
       }
     }

@@ -8,7 +8,7 @@ import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import { archer, CLASS_DEFS, mage, validateClasses, warrior } from "@/content/classes";
 import type { AbilityDefId } from "@/core/ids";
 import type { Rng } from "@/core/rng";
-import { createDamageInstance, runPipeline } from "@/sim/combat";
+import { CRIT_CHANCE_CAP, createDamageInstance, runPipeline } from "@/sim/combat";
 import { stampPlayerDamage } from "@/sim/systems/ability-damage";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../../harness/make-sim";
@@ -40,7 +40,7 @@ function forceCrit(h: SimHarness): void {
 }
 
 /** `HITS` eligible player hits through the shared stamp and the pipeline. */
-function hit(h: SimHarness): { crits: number; draws: number } {
+function hit(h: SimHarness, critChanceBonus = 0): { crits: number; draws: number } {
   const stream = h.sim.world.rng.STREAM_COMBAT;
   let draws = 0;
   const rng: Rng = {
@@ -56,7 +56,7 @@ function hit(h: SimHarness): { crits: number; draws: number } {
     instance.abilityId = h.sim.world.playerClass!.basicAttackId as AbilityDefId;
     instance.baseDamage = 10;
     instance.critEligible = true;
-    stampPlayerDamage(h.sim, instance, "Physical", 0, 2);
+    stampPlayerDamage(h.sim, instance, "Physical", critChanceBonus, 2);
     runPipeline(instance, rng);
     if (instance.wasCrit) crits += 1;
   }
@@ -95,5 +95,26 @@ describe("R-20.12 class crit ceiling", () => {
     expect(archerHits.crits).toBe(HITS);
     expect(mageHits.draws).toBe(HITS);
     expect(archerHits.draws).toBe(mageHits.draws);
+  });
+
+  it("R-20.12: an ability crit bonus of 1.0 at run chance 0 never crits a Mage, always an Archer", () => {
+    const m = classSim("emberling");
+    const a = classSim("aquafin");
+    const mageHits = hit(m, 1);
+    const archerHits = hit(a, 1);
+    expect(mageHits.crits).toBe(0);
+    expect(archerHits.crits).toBe(HITS);
+    expect(mageHits.draws).toBe(HITS);
+    expect(archerHits.draws).toBe(mageHits.draws);
+  });
+
+  it("R-20.12: a run with no class record takes CRIT_CHANCE_CAP as its ceiling", () => {
+    const h = classSim("emberling");
+    h.sim.world.playerClass = null;
+    forceCrit(h);
+    const instance = createDamageInstance();
+    instance.critEligible = true;
+    stampPlayerDamage(h.sim, instance, "Physical", 1, 2);
+    expect(instance.critChance).toBe(CRIT_CHANCE_CAP);
   });
 });

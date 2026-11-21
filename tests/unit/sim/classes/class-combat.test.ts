@@ -5,6 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  ABILITY_DEFS,
+  abilityDefsById,
   cinderBolt,
   pyreCataclysm,
   quickeningGale,
@@ -17,7 +19,13 @@ import {
   LEAP_LANDING_DAMAGE,
   LEAP_LANDING_RADIUS_M,
 } from "@/content/classes";
-import { NEW_ABILITY_UPGRADES, windstep, UPGRADE_DEFS } from "@/content/upgrades";
+import { EVOLUTION_DEFS, evolutionsById } from "@/content/evolutions";
+import {
+  NEW_ABILITY_UPGRADES,
+  windstep,
+  UPGRADE_DEFS,
+  type UpgradeEffect,
+} from "@/content/upgrades";
 import type { AbilityDefId } from "@/core/ids";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { secondsToTicks } from "@/core/time";
@@ -25,7 +33,7 @@ import { createDamageInstance, rollEvasion } from "@/sim/combat";
 import { resolveMeleeAttack } from "@/sim/ai/enemy-attack-executor";
 import { playerHandleOf } from "@/sim/player";
 import { applyRunBuff, expireRunBuffs, runEvadeChance } from "@/sim/progression";
-import { isEligible, type OfferInput } from "@/sim/upgrades";
+import { characterCompatible, isEligible, type OfferInput } from "@/sim/upgrades";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../../harness/make-sim";
 import {
@@ -334,6 +342,38 @@ describe("R-21.11 sundering_arc is a cone, not a circle", () => {
   });
 });
 
+const ABILITIES = abilityDefsById(ABILITY_DEFS);
+const EVOLUTIONS = evolutionsById(EVOLUTION_DEFS);
+
+/** An ability record that moves crit: a crit bonus, a multiplier override, or a crit track entry. */
+function abilityHasCrit(id: string): boolean {
+  const def = ABILITIES.get(id as AbilityDefId);
+  if (def === undefined) return false;
+  return (
+    def.critChanceBonus !== 0 ||
+    def.critMultOverride !== null ||
+    def.upgradeTrack.some((t) => t.critChanceAdd !== undefined)
+  );
+}
+
+/**
+ * `R-20.12` — an upgrade effect affects crit if anything in it names crit (a stat, a trigger,
+ * a passive id) or the ability it grants, upgrades or evolves into carries crit.
+ */
+function critAffecting(e: UpgradeEffect): boolean {
+  if (/crit/i.test(JSON.stringify(e))) return true;
+  if (e.kind === "grantAbility" || e.kind === "abilityUpgrade") return abilityHasCrit(e.abilityId);
+  if (e.kind === "evolution") {
+    const evo = EVOLUTIONS.get(e.evolutionId);
+    return (
+      evo === undefined ||
+      /crit/i.test(JSON.stringify(evo.overrides)) ||
+      abilityHasCrit(evo.recipe.outputAbilityDefId)
+    );
+  }
+  return false;
+}
+
 describe("R-21.12 class-gated offers", () => {
   const base: OfferInput = {
     creatureTags: ["any"],
@@ -379,14 +419,38 @@ describe("R-21.12 class-gated offers", () => {
     }
     // Every record with a crit effect skips every class whose crit ceiling is 0.
     for (const def of UPGRADE_DEFS) {
-      const crit = def.effects.some(
-        (e) =>
-          e.kind === "statModifier" && (e.stat === "critChance" || e.stat === "critMultiplier"),
-      );
-      if (!crit) continue;
+      if (!def.effects.some(critAffecting)) continue;
       for (const cls of CLASS_DEFS) {
         if (cls.critChanceMax !== 0) continue;
         expect(isEligible(def, { ...base, classId: cls.id }), `${def.id} ${cls.id}`).toBe(false);
+      }
+    }
+  });
+
+  it("R-20.12/R-21.12: no upgrade a crit-ceiling-0 class can be offered carries any crit effect", () => {
+    for (const cls of CLASS_DEFS) {
+      if (cls.critChanceMax !== 0) continue;
+      const input: OfferInput = { ...base, classId: cls.id };
+      const compatible = UPGRADE_DEFS.filter((d) => characterCompatible(d, input));
+      // The abilities the class can come to own: its basic attack and every ability it may be granted.
+      const reachable = new Set<string>([cls.basicAttackId]);
+      for (const def of compatible) {
+        for (const e of def.effects) if (e.kind === "grantAbility") reachable.add(e.abilityId);
+      }
+      const owns = (e: UpgradeEffect): boolean => {
+        if (e.kind === "abilityUpgrade") return reachable.has(e.abilityId);
+        if (e.kind !== "evolution") return true;
+        const evo = EVOLUTIONS.get(e.evolutionId);
+        return (
+          evo === undefined || evo.recipe.ingredients.every((i) => reachable.has(i.abilityDefId))
+        );
+      };
+      const offerable = compatible.filter((d) => d.effects.every(owns));
+      expect(offerable.length, cls.id).toBeGreaterThan(0);
+      for (const def of offerable) {
+        for (const e of def.effects) {
+          expect(critAffecting(e), `${def.id} ${cls.id} ${JSON.stringify(e)}`).toBe(false);
+        }
       }
     }
   });
