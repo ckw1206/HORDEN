@@ -217,7 +217,7 @@ describe("R-23.12 loot pickups and their cap", () => {
     const { world, events, emit } = makeWorld(4);
     dropKillLoot(world, emit, "basic", true, 100, 100); // far away: stays
     dropKillLoot(world, emit, "basic", true, 10.5, 20); // within the pickup radius of the player at (10, 20)
-    collectLootWhere(world.loot, 8, emit, (p) => Math.hypot(p.x - 10, p.z - 20) <= 2.5);
+    collectLootWhere(world.loot, [], 8, emit, (p) => Math.hypot(p.x - 10, p.z - 20) <= 2.5);
     expect(world.loot.pickups.map((p) => p.x)).toEqual([100]);
     expect(world.loot.ledger.gold).toBe(30);
     expect(events.filter((e) => e.kind === "LootCollected").length).toBe(1);
@@ -226,7 +226,7 @@ describe("R-23.12 loot pickups and their cap", () => {
     const { world, emit } = makeWorld(5);
     dropKillLoot(world, emit, "basic", true, 100, 100);
     dropKillLoot(world, emit, "basic", true, 200, 200);
-    collectAllLoot(world.loot, 9, emit);
+    collectAllLoot(world.loot, [], 9, emit);
     expect(world.loot.pickups.length).toBe(0);
     expect(world.loot.ledger.gold).toBe(60);
     expect(world.loot.pool.liveCount).toBe(0);
@@ -234,7 +234,7 @@ describe("R-23.12 loot pickups and their cap", () => {
   it("the pool invariant: allocate, release everything, nothing live", () => {
     const { world, emit } = makeWorld(6);
     for (let i = 0; i < 200; i += 1) dropRoundClearLoot(world, emit);
-    collectAllLoot(world.loot, 9, emit);
+    collectAllLoot(world.loot, [], 9, emit);
     expect(world.loot.pool.liveCount).toBe(0);
     expect(world.loot.pickups.length).toBe(0);
   });
@@ -244,7 +244,7 @@ describe("R-23.14 the run loot ledger", () => {
   it("is frozen into a snapshot with items in collection order", () => {
     const { world, emit } = makeWorld(7);
     dropBossLoot(world, emit, true, 0, 0);
-    collectAllLoot(world.loot, 9, emit);
+    collectAllLoot(world.loot, [], 9, emit);
     const snap = lootLedgerSnapshot(world.loot);
     expect(snap.items.length).toBe(2);
     expect(snap.gold).toBe(150);
@@ -363,7 +363,7 @@ describe("R-23.9 drop tables over seeds and difficulty", () => {
     for (let r = 0; r < 30; r += 1) {
       world.round = { roundIndex: r + 1 };
       dropRoundClearLoot(world, emit);
-      collectAllLoot(world.loot, 1, emit);
+      collectAllLoot(world.loot, [], 1, emit);
     }
     return JSON.stringify(lootLedgerSnapshot(world.loot));
   };

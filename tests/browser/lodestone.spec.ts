@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun } from "./p2-flow";
+import { LODESTONE_PULL_SPEED_MPS } from "@/content/gear";
 
 /**
  * `@lodestone` — a Lodestone pulls everything on the ground (`R-23.29`, `R-23.30`,
@@ -13,6 +14,10 @@ import { beginRun } from "./p2-flow";
  * With the panel open the sim holds ("Pause while open"), so the admin's "Give Lodestone" and a
  * few single steps freeze the flight: the sim's own state, read through the overlay's test hook,
  * shows every pickup marked vacuumed, and the frames before, mid-flight and after are saved.
+ * The pull itself is measured on the live sim, read through the dev run tap: over four held
+ * ticks every vacuumed orb and pickup is still on the ground and each has come four ticks of
+ * `LODESTONE_PULL_SPEED_MPS` (`R-23.32`) closer to the player, which neither a round clear (it
+ * collects loot at once) nor a portal (it releases the orbs and moves the player) can do.
  *
  * Screenshots go under `artifacts/lodestone/` (gitignored); the command that made them is
  * `pnpm exec playwright test tests/browser/lodestone.spec.ts --project=chromium --workers=1`.
@@ -39,6 +44,60 @@ interface AdminHook {
     giveSigil(): void;
   };
 }
+
+/** The vacuumed orbs and pickups on the live sim: how many, and their summed distance to the player. */
+interface Flight {
+  tick: number;
+  count: number;
+  sumM: number;
+  regionIndex: number;
+}
+
+/** Hook the dev run tap (`app/run/run-dev-tap`) so the page can read the live sim, read only. */
+async function tapSim(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const url = "/src/app/run/run-dev-tap.ts";
+    const mod = (await import(/* @vite-ignore */ url)) as {
+      currentRunDevTap(): { beforeFrame(sim: unknown): unknown } | null;
+    };
+    const tap = mod.currentRunDevTap();
+    if (tap === null) throw new Error("no dev run tap installed");
+    const inner = tap.beforeFrame.bind(tap);
+    tap.beforeFrame = (sim: unknown) => {
+      (window as unknown as { __lodestoneSim: unknown }).__lodestoneSim = sim;
+      return inner(sim);
+    };
+  });
+  await page.waitForFunction(
+    () => (window as unknown as { __lodestoneSim?: unknown }).__lodestoneSim !== undefined,
+  );
+}
+
+const flight = (page: Page): Promise<Flight> =>
+  page.evaluate(() => {
+    type Body = { magnetState: string; x: number; z: number };
+    const world = (
+      window as unknown as {
+        __lodestoneSim: {
+          world: {
+            tick: number;
+            stage: { regionIndex: number };
+            progression: { playerX: number; playerZ: number; orbs: Body[] };
+            loot: { pickups: Body[] };
+          };
+        };
+      }
+    ).__lodestoneSim.world;
+    const { playerX, playerZ } = world.progression;
+    let count = 0;
+    let sumM = 0;
+    for (const body of [...world.progression.orbs, ...world.loot.pickups]) {
+      if (body.magnetState !== "vacuumed") continue;
+      count += 1;
+      sumM += Math.hypot(body.x - playerX, body.z - playerZ);
+    }
+    return { tick: world.tick, count, sumM, regionIndex: world.stage.regionIndex };
+  });
 
 const ground = (page: Page): Promise<Ground> =>
   page.evaluate(
@@ -109,6 +168,7 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
   if (before === null) return;
   expect(before.vacuumed).toBe(0);
   await page.screenshot({ path: resolve(SHOTS, "1-before.png") });
+  await tapSim(page);
 
   // Held: drop the Lodestone at the feet and step two ticks: the first collects it and
   // marks everything then on the ground, so every drop counted before is marked.
@@ -124,10 +184,20 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
   expect(marked.vacuumed).toBeGreaterThanOrEqual(before.orbs + before.loot);
   await page.waitForTimeout(500);
   await page.screenshot({ path: resolve(SHOTS, "2-marked.png") });
-  // Four more ticks: 2 m of the flight at 30 m/s, held mid-air for the frame.
+  // Four more ticks: 2 m of the flight at 30 m/s, held mid-air for the frame. Every vacuumed
+  // body is still on the ground and each is 2 m closer: the summed distance falls by 2 m each.
+  const start = await flight(page);
+  expect(start.count).toBe(marked.vacuumed);
   await page.evaluate(() =>
     (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin.actions.step(4),
   );
+  await expect
+    .poll(async () => (await flight(page)).tick, { timeout: 10_000 })
+    .toBe(start.tick + 4);
+  const mid = await flight(page);
+  expect(mid.count, "nothing vacuumed was taken at once").toBe(start.count);
+  expect(mid.regionIndex).toBe(start.regionIndex);
+  expect(start.sumM - mid.sumM).toBeCloseTo((start.count * 4 * LODESTONE_PULL_SPEED_MPS) / 60, 3);
   await page.waitForTimeout(500);
   await page.screenshot({ path: resolve(SHOTS, "3-pulling.png") });
   await page.evaluate(() =>

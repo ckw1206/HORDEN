@@ -130,13 +130,13 @@ describe("loot pickup rows in the render snapshot (R-24.7, R-24.9, R-23.12)", ()
     const c = drop(s, { lootKind: "gold", amount: 9 });
     const before = lootRows(s);
     expect(before).toHaveLength(3);
-    collectLootWhere(s.world.loot, 1, { emit: () => undefined }, (p) => p === b);
+    collectLootWhere(s.world.loot, [], 1, { emit: () => undefined }, (p) => p === b);
     const after = lootRows(s);
     expect(after.map((r) => r.slot)).toEqual([before[0]!.slot, before[2]!.slot]);
     expect(after.map((r) => r.lane)).toEqual([MESH_KIND.LOOT_GEAR_RARE, MESH_KIND.GOLD_POUCH]);
     expect(after.map((r) => r.slot)).toEqual([...after.map((r) => r.slot)].sort((x, y) => x - y));
     expect([a.index, c.index]).toEqual([0, 2]);
-    collectLootWhere(s.world.loot, 2, { emit: () => undefined }, () => true);
+    collectLootWhere(s.world.loot, [], 2, { emit: () => undefined }, () => true);
     expect(lootRows(s)).toEqual([]);
   });
 

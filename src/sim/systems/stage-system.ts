@@ -116,7 +116,7 @@ import {
   type SurvivalBossAdvance,
   type SurvivalCadenceState,
 } from "../spawn";
-import { collectAllLoot, vacuumOrbs } from "../loot";
+import { collectAllLoot } from "../loot";
 import { bankEssence, forceLevelUp, progressionFor } from "../progression";
 import { idx as idxOf, type EntityHandle } from "@/core/ecs";
 import type { PlayerRow, PlayerStore } from "../combat";
@@ -500,10 +500,9 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   // exactly-twice arithmetic provable.
   const outcome = transitionRegion(fsm, from, to);
 
-  // `R-23.12`: entering the portal collects every live loot pickup.
-  collectAllLoot(world.loot, world.tick, sim.events);
-  // `R-23.30`: a Lodestone among them marks the orbs still on the ground.
-  vacuumOrbs(world);
+  // `R-23.12`: entering the portal collects every live loot pickup; a Lodestone among them
+  // marks the orbs still on the ground (`R-23.30`).
+  collectAllLoot(world.loot, world.progression.orbs, world.tick, sim.events);
 
   // `R-13.5` steps 3 and 4: the old region's entities go and the player is placed.
   applyRegionEntry(sim, scratch, outcome.playerStart);
@@ -659,8 +658,7 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
   sim.world.run.outcome = "won";
   // R-23.12, R-23.14: the final boss's own drops lie where it fell and the run ends this tick, so
   // everything still on the ground is collected into the ledger before the result is built.
-  collectAllLoot(sim.world.loot, sim.world.tick, sim.events);
-  vacuumOrbs(sim.world);
+  collectAllLoot(sim.world.loot, sim.world.progression.orbs, sim.world.tick, sim.events);
   // `R-1.11(a)`/`02` §8.2: the run ends here, so `RunEnded` and the payload are
   // produced on this tick, with the completion bonus settled into the ledger.
   endRunAsVictory(sim);

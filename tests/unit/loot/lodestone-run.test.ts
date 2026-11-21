@@ -3,12 +3,21 @@
  * player's feet, and every XP orb, heal globe and loot pickup on the ground then flies to the
  * player at `LODESTONE_PULL_SPEED_MPS`, through `ExperienceSystem` and `LootSystem`, under Shy
  * Gems' flee (`R-1.19`) and beyond the magnet radius (`R-9.4`). One placed after the collection
- * stays where it is.
+ * stays where it is, whichever collection took the Lodestone: `LootSystem`, a round clear, the
+ * portal or the final boss's fall (`R-23.12`).
  */
 import { describe, expect, it } from "vitest";
 import { LODESTONE_PULL_SPEED_MPS } from "@/content/gear";
+import { BOSS_DEFS } from "@/content/bosses";
+import { requireRegion } from "@/content/maps/verdant_wilds";
+import { NULL_HANDLE } from "@/core/ecs";
+import type { InputFrame } from "@/core/input";
+import { startBossEncounter } from "@/sim/boss";
+import { setInvulnerable } from "@/sim/combat";
 import { dropKillLoot, dropOneFind } from "@/sim/loot";
+import { playerHandleOf } from "@/sim/player";
 import { spawnHealGlobe, spawnXpOrbs, type OrbState } from "@/sim/progression";
+import { healthStoreFor } from "@/sim/systems/health-system";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
 
@@ -87,5 +96,118 @@ describe("R-23.30 a Lodestone collected in a run", () => {
       return h.hash();
     };
     expect(go()).toBe(go());
+  });
+});
+
+const SINK = { emit: () => undefined };
+const IDLE: InputFrame = {
+  move: { x: 0, y: 0 },
+  aimYaw: 0,
+  aimPitch: 0,
+  buttons: 0,
+  pressed: 0,
+  seq: 0,
+};
+
+/** A Classic fixture run with an invulnerable player, so it lives through a whole wave. */
+function classicRun(runSeed: number) {
+  const h = makeSim({
+    content: createFixtureSpec(),
+    runSeed,
+    mode: "classic",
+    creatureId: "fix_creature",
+    difficulty: "Normal",
+    answerLevelUps: true,
+  });
+  const player = playerHandleOf(h.sim.world);
+  if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
+  return h;
+}
+
+/** Place an XP orb at (`x`,`z`) and return it. */
+function xpOrbAt(run: Parameters<typeof spawnXpOrbs>[0], x: number, z: number): OrbState {
+  spawnXpOrbs(run, "basic", 1, 1, x, z);
+  return run.orbs[run.orbs.length - 1]!;
+}
+
+describe("R-23.30 a Lodestone taken by a round clear, the portal or the final boss's fall", () => {
+  it("R-23.30, R-23.12: a round clear that takes a Lodestone marks the orbs, never its own drops or anything later", () => {
+    const h = classicRun(0x15a1);
+    const world = h.sim.world;
+    const run = world.progression;
+    h.step(1700);
+    h.drainEvents();
+    // The Lodestone and an orb lie far outside the magnet radius until the clear.
+    dropOneFind(world, SINK, "lodestone", run.playerX + 80, run.playerZ);
+    const before = xpOrbAt(run, run.playerX - 70, run.playerZ);
+    let cleared = false;
+    for (let i = 0; i < 400 && !cleared; i += 1) {
+      h.step(1, { at: () => IDLE });
+      cleared = h.drainEvents().some((e) => e.kind === "RoundCleared");
+    }
+    expect(cleared).toBe(true);
+    expect(world.loot.pickups.some((p) => p.lootKind === "lodestone")).toBe(false);
+    expect(before.magnetState).toBe("vacuumed");
+    // Everything on the ground now spawned at or after the clear.
+    expect(world.loot.pickups.every((p) => p.magnetState !== "vacuumed")).toBe(true);
+
+    const later = xpOrbAt(run, run.playerX + 60, run.playerZ + 10);
+    const lx = later.x;
+    const lz = later.z;
+    h.step(20, { at: () => IDLE });
+    expect(later.magnetState).toBe("idle");
+    expect([later.x, later.z]).toEqual([lx, lz]);
+    expect(world.loot.pickups.every((p) => p.magnetState !== "vacuumed")).toBe(true);
+  });
+
+  it("R-23.30, R-23.12: the portal takes a Lodestone, and an orb in the new region stays idle", () => {
+    const anchor = requireRegion("region_verdant_outer" as never).portalAnchors[0]!;
+    const h = classicRun(0xc1a5_51c0);
+    const world = h.sim.world;
+    const run = world.progression;
+    h.step(1);
+    world.stage.state = "PORTAL_SPAWNED";
+    dropOneFind(world, SINK, "lodestone", anchor.x + 80, anchor.z);
+    for (let i = 0; i < 400 && world.stage.regionIndex === 1; i += 1) {
+      run.playerX = anchor.x;
+      run.playerZ = anchor.z;
+      h.step(1, { at: () => IDLE });
+    }
+    expect(world.stage.regionIndex).toBe(2);
+    expect(world.loot.pickups.some((p) => p.lootKind === "lodestone")).toBe(false);
+
+    // New region: an orb and a gold pickup, both far from the player. The gold keeps
+    // `LootSystem` running, so a vacuum left over from the portal would reach the orb.
+    const later = xpOrbAt(run, run.playerX + 25, run.playerZ);
+    const lx = later.x;
+    const lz = later.z;
+    dropKillLoot(world, SINK, "basic", true, run.playerX - 20, run.playerZ);
+    h.step(10, { at: () => IDLE });
+    expect(later.magnetState).toBe("idle");
+    expect([later.x, later.z]).toEqual([lx, lz]);
+    expect(world.loot.pickups.length).toBeGreaterThan(0);
+    expect(world.loot.pickups.every((p) => p.magnetState === "idle")).toBe(true);
+  });
+
+  it("R-23.30, R-23.12: the final boss's fall takes a Lodestone on the ground and marks the orbs", () => {
+    const h = classicRun(0x5eed05f2);
+    const world = h.sim.world;
+    h.step(1);
+    world.stage.regionId = "region_rootheart_sanctum";
+    world.stage.state = "FINAL_REGION";
+    world.progression.playerX = -36;
+    world.progression.playerZ = 0;
+    const finalBoss = BOSS_DEFS.find((def) => def.isFinal);
+    if (finalBoss === undefined) throw new Error("fixture lost the final boss record");
+    const encounter = startBossEncounter(world, finalBoss, 1, NULL_HANDLE, world.handles.alloc());
+    encounter.fsm.health = 0;
+    encounter.fsm.state = "DEAD";
+    encounter.fsm.deathTicksLeft = 120;
+    dropOneFind(world, SINK, "lodestone", 40, 0);
+    const orb = xpOrbAt(world.progression, 40, 30);
+    h.step(60);
+    expect(world.run.outcome).toBe("won");
+    expect(world.loot.pickups.length).toBe(0);
+    expect(orb.magnetState).toBe("vacuumed");
   });
 });

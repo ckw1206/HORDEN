@@ -66,6 +66,21 @@ describe("R-18.17 the XP-orb pool", () => {
     expect(reused.y).toBe(0);
     expect(reused.z).toBe(40);
   });
+
+  it("R-23.30, R-9.4: a reused slot that was vacuumed comes back idle", () => {
+    const run = createRunProgression();
+    spawnXpOrbs(run, "basic", 1, 1, 0, 0);
+    const first = run.orbs[0]!;
+    first.magnetState = "vacuumed";
+    stepOrbCollection(run, 0, DT);
+    expect(run.orbs.length).toBe(0);
+
+    run.playerX = 500;
+    spawnXpOrbs(run, "basic", 1, 1, 30, 40);
+    const reused = run.orbs[0]!;
+    expect(reused).toBe(first);
+    expect(reused.magnetState).toBe("idle");
+  });
 });
 
 describe("R-16.5 orb slot reuse changes no hash", () => {

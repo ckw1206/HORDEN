@@ -40,16 +40,9 @@ import {
   SIGIL_FINAL_BOSS_CHANCE,
   SIGIL_GUARDIAN_CHANCE,
 } from "@/content/gear";
-import {
-  acquireGear,
-  announceGear,
-  discardGear,
-  spawnGold,
-  spawnMaterial,
-  vacuumOrbs,
-} from "./pickups";
+import { acquireGear, announceGear, discardGear, spawnGold, spawnMaterial } from "./pickups";
 import { rollGearInto, type GearRng } from "./rolls";
-import type { LootState } from "./types";
+import type { LootState, OrbMagnet } from "./types";
 
 type Setting = "easy" | "normal" | "hard";
 
@@ -65,7 +58,7 @@ export interface LootWorld {
     readonly playerX: number;
     readonly playerZ: number;
     /** The run's orbs (XP orbs and heal globes), for `R-23.30`'s vacuum. */
-    readonly orbs: readonly { magnetState: string }[];
+    readonly orbs: readonly OrbMagnet[];
   };
 }
 
@@ -100,7 +93,7 @@ function dropGear(
   const classId = world.playerClass?.classId;
   if (classId === undefined) return;
   const loot = world.loot;
-  const slot = acquireGear(loot, world.tick, events);
+  const slot = acquireGear(loot, world.progression.orbs, world.tick, events);
   if (slot === null) return;
   const rng = world.rng.STREAM_GEAR;
   if (
@@ -144,7 +137,7 @@ function dropMaterial(
     px += LOOT_SCATTER_RADIUS_M * Math.cos(angle);
     pz += LOOT_SCATTER_RADIUS_M * Math.sin(angle);
   }
-  spawnMaterial(world.loot, kind, qty, px, pz, world.tick, events);
+  spawnMaterial(world.loot, world.progression.orbs, kind, qty, px, pz, world.tick, events);
 }
 
 function dropGold(
@@ -162,7 +155,7 @@ function dropGold(
     px += LOOT_SCATTER_RADIUS_M * Math.cos(angle);
     pz += LOOT_SCATTER_RADIUS_M * Math.sin(angle);
   }
-  spawnGold(world.loot, amount, px, pz, world.tick, events);
+  spawnGold(world.loot, world.progression.orbs, amount, px, pz, world.tick, events);
 }
 
 /**
@@ -206,8 +199,6 @@ export function dropKillLoot(
       if (rng.nextFloat() < gearChance(LODESTONE_CHANCE, setting)) {
         dropMaterial(world, events, "lodestone", 1, x, z, false);
       }
-      // R-23.30: a spawn at a cap may have collected a Lodestone.
-      vacuumOrbs(world);
       return;
     default:
       return;
@@ -251,8 +242,6 @@ export function dropBossLoot(
   if (world.rng.STREAM_GEAR.nextFloat() < sigilChance) {
     dropMaterial(world, events, "mending_sigil", 1, x, z, false);
   }
-  // R-23.30: a spawn at a cap may have collected a Lodestone.
-  vacuumOrbs(world);
 }
 
 /**
@@ -267,7 +256,6 @@ export function dropOneFind(
   z: number,
 ): void {
   dropMaterial(world, events, kind, 1, x, z, false);
-  vacuumOrbs(world);
 }
 
 /**
@@ -306,6 +294,4 @@ export function dropRoundClearLoot(world: LootWorld, events: Emit): void {
   if (rng.nextFloat() < coreChance) {
     dropMaterial(world, events, "aether_core", quantity(1, setting), playerX, playerZ, true);
   }
-  // R-23.30: a spawn at a cap may have collected a Lodestone.
-  vacuumOrbs(world);
 }

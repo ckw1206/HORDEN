@@ -4,11 +4,10 @@
  */
 
 export { createLootState, createLootPickup, MAX_AFFIXES } from "./types";
-export type { LootLedgerState, LootPickup, LootState } from "./types";
+export type { LootLedgerState, LootPickup, LootState, MagnetState, OrbMagnet } from "./types";
 export { rollGearInto, rollRarity } from "./rolls";
 export type { GearRng } from "./rolls";
-export { collectAllLoot, collectLootWhere, vacuumOrbs } from "./pickups";
-export type { VacuumWorld } from "./pickups";
+export { collectAllLoot, collectLootWhere } from "./pickups";
 export { dropBossLoot, dropKillLoot, dropOneFind, dropRoundClearLoot } from "./sources";
 export type { LootWorld } from "./sources";
 export { lootLedgerSnapshot } from "./ledger";

@@ -14,7 +14,7 @@ import { phaseMask, type SystemDef } from "./system-def";
 import { ensureProgression } from "../progression/world-progression";
 import { derivedStatBlock } from "../progression/derived-stats";
 import { stepOrbMagnetAndPickup } from "../progression/xp-orb";
-import { collectLootWhere, vacuumOrbs, type LootPickup } from "../loot";
+import { collectLootWhere, type LootPickup } from "../loot";
 
 const DT_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -47,8 +47,7 @@ export const LootSystem: SystemDef = {
     tickInput.playerX = run.playerX;
     tickInput.playerZ = run.playerZ;
     tickInput.pickupRadiusPct = derivedStatBlock(run).pickupRadiusPct;
-    collectLootWhere(loot, sim.world.tick, sim.events, pullAndTest);
     // R-23.30: a Lodestone collected this tick marks the orbs on the ground before any new spawn.
-    vacuumOrbs(sim.world);
+    collectLootWhere(loot, run.orbs, sim.world.tick, sim.events, pullAndTest);
   },
 };

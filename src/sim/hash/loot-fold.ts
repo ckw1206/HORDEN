@@ -44,7 +44,7 @@ export function weaponTypeByte(weaponType: WeaponType | undefined): number {
 /**
  * `R-23.14` — the live pickups in list order, then the ledger. A pickup contributes its index,
  * kind, amount, rarity, base, affixes in use, magnet state and position; the ledger its items
- * in collection order and its four totals, then `R-23.30`'s two vacuum flags.
+ * in collection order and its four totals.
  */
 export function lootProjection(loot: LootState): (number | string)[] {
   const out: (number | string)[] = [loot.nextIndex, loot.pickups.length];
@@ -62,7 +62,6 @@ export function lootProjection(loot: LootState): (number | string)[] {
     out.push(item.baseId);
   }
   out.push(ledger.emberShards, ledger.aetherCores, ledger.gold, ledger.mendingSigils);
-  out.push(loot.vacuumPending ? 1 : 0, loot.orbVacuumPending ? 1 : 0);
   return out;
 }
 

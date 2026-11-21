@@ -14,6 +14,18 @@ import { AFFIXES, GOLD_PICKUP_LIVE_MAX, LOOT_PICKUP_LIVE_MAX } from "@/content/g
 /** The most affixes an item carries (`R-23.4`: an Ultimate has four). */
 export const MAX_AFFIXES = 4;
 
+/**
+ * `R-9.4` — whether an orb or pickup has been pulled (`pulled`) or not (`idle`); `R-23.30` —
+ * `vacuumed` once a collected Lodestone has marked it, which it stays until it is collected.
+ * Declared here, the lowest module that writes it, and imported by `sim/progression`'s orbs.
+ */
+export type MagnetState = "idle" | "pulled" | "vacuumed";
+
+/** What a collection marks on an orb (an XP orb or a heal globe, `R-9.3`) for `R-23.30`. */
+export interface OrbMagnet {
+  magnetState: MagnetState;
+}
+
 /** One live pickup (`R-23.12`). */
 export interface LootPickup {
   /** `LootDropped.lootIndex`: the pickup's position in the run's drop order, mod 2^16. */
@@ -32,7 +44,7 @@ export interface LootPickup {
   /** Gear only: the rolled qualities (`R-23.5`), parallel to `affixIndex`. */
   readonly affixQ: number[];
   /** `R-9.4` pulled or idle; `R-23.30` vacuumed by a collected Lodestone. */
-  magnetState: "idle" | "pulled" | "vacuumed";
+  magnetState: MagnetState;
   x: number;
   y: number;
   z: number;
@@ -101,16 +113,6 @@ export interface LootState {
   /** Scratch for the affix draw; written before it is read on every use. */
   readonly affixScratch: number[];
   readonly ledger: LootLedgerState;
-  /**
-   * `R-23.30` — a Lodestone was collected and the pickups on the ground are not yet marked.
-   * Set by the collection, cleared by the same collection call once it has marked them.
-   */
-  vacuumPending: boolean;
-  /**
-   * `R-23.30` — the pickups are marked and the orbs are not yet: cleared by `vacuumOrbs`, which
-   * every caller of a collection runs before anything new can spawn.
-   */
-  orbVacuumPending: boolean;
 }
 
 /** Build a run's loot state. Called once per run; every pickup slot is allocated here. */
@@ -125,7 +127,5 @@ export function createLootState(): LootState {
     nextIndex: 0,
     affixScratch: new Array<number>(AFFIXES.length).fill(0),
     ledger: { items: [], emberShards: 0, aetherCores: 0, gold: 0, mendingSigils: 0 },
-    vacuumPending: false,
-    orbVacuumPending: false,
   };
 }

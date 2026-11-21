@@ -21,6 +21,7 @@
 import { clamp, moveTowards } from "@/core/math";
 import { segmentBlocked, type SolidSet } from "@/sim/world";
 import { LODESTONE_PULL_SPEED_MPS } from "@/content/gear";
+import type { MagnetState } from "../loot";
 import {
   MAGNET_PULL_SPEED_MPS,
   MAGNET_RADIUS_MULT,
@@ -30,11 +31,7 @@ import {
   XP_REGION_MULTIPLIER_SLOPE,
 } from "./constants";
 
-/**
- * `R-9.4` — whether an orb has been pulled (`pulled`) or not (`idle`); `R-23.30` — `vacuumed`
- * once a collected Lodestone has marked it, which it stays until it is collected.
- */
-export type MagnetState = "idle" | "pulled" | "vacuumed";
+export type { MagnetState };
 
 /**
  * The mutable runtime state of one orb (`05` §2.1's `OrbComponent` plus the
@@ -50,7 +47,7 @@ export interface OrbState {
    * test (`16` §4.6).
    */
   healAmount?: number;
-  /** `R-9.4` — pulled or idle. */
+  /** `R-9.4` pulled or idle; `R-23.30` vacuumed. */
   magnetState: MagnetState;
   /** Orb centre, metres (XZ is the collection plane, `R-9.2`). */
   x: number;

@@ -14,7 +14,6 @@ import {
   dropOneFind,
   dropRoundClearLoot,
   lootLedgerSnapshot,
-  vacuumOrbs,
   type LootWorld,
 } from "@/sim/loot";
 import { lootProjection } from "@/sim/hash/loot-fold";
@@ -135,7 +134,7 @@ describe("R-23.29 the Lodestone rolls on an elite death, scaled like a gear chan
       const { world, events, emit } = makeWorld(0x10de, setting);
       for (let i = 0; i < N; i += 1) {
         dropKillLoot(world, emit, "elite", false, 0, 0);
-        collectAllLoot(world.loot, 1, emit);
+        collectAllLoot(world.loot, world.progression.orbs, 1, emit);
       }
       return droppedKinds(events).filter((k) => k === "lodestone").length / N;
     };
@@ -153,7 +152,7 @@ describe("R-23.29 the Lodestone rolls on an elite death, scaled like a gear chan
       dropKillLoot(world, emit, "tank", false, 0, 0);
       dropBossLoot(world, emit, i % 2 === 0, 0, 0);
       dropRoundClearLoot(world, emit);
-      collectAllLoot(world.loot, 1, emit);
+      collectAllLoot(world.loot, world.progression.orbs, 1, emit);
     }
     expect(droppedKinds(events)).not.toContain("lodestone");
   });
@@ -183,7 +182,7 @@ describe("R-23.31 Mending Sigil drops from bosses", () => {
       const { world, events, emit } = makeWorld(0x5161);
       for (let i = 0; i < N; i += 1) {
         dropBossLoot(world, emit, final, 0, 0);
-        collectAllLoot(world.loot, 1, emit);
+        collectAllLoot(world.loot, world.progression.orbs, 1, emit);
       }
       return droppedKinds(events).filter((k) => k === "mending_sigil").length / N;
     };
@@ -201,7 +200,7 @@ describe("R-23.31 Mending Sigil drops from bosses", () => {
     dropOneFind(world, emit, "mending_sigil", 0, 0);
     dropOneFind(world, emit, "mending_sigil", 0, 0);
     dropOneFind(world, emit, "lodestone", 0, 0);
-    collectAllLoot(world.loot, 9, emit);
+    collectAllLoot(world.loot, world.progression.orbs, 9, emit);
     const snap = lootLedgerSnapshot(world.loot);
     expect(snap.mendingSigils).toBe(2);
     expect(snap).toEqual({ items: [], emberShards: 0, aetherCores: 0, gold: 0, mendingSigils: 2 });
@@ -224,25 +223,20 @@ describe("R-23.30 the vacuum: everything on the ground, once", () => {
     const before = world.loot.pickups.length;
     dropOneFind(world, emit, "lodestone", 0, 0);
     expect(orbs.every((o) => o.magnetState === "idle")).toBe(true);
-    collectLootWhere(world.loot, 8, emit, near);
-    vacuumOrbs(world);
+    collectLootWhere(world.loot, world.progression.orbs, 8, emit, near);
     expect(world.loot.pickups.length).toBe(before);
     expect(world.loot.pickups.every((p) => p.magnetState === "vacuumed")).toBe(true);
     expect(orbs.map((o) => o.magnetState)).toEqual(["vacuumed", "vacuumed", "vacuumed"]);
-    expect(world.loot.vacuumPending).toBe(false);
-    expect(world.loot.orbVacuumPending).toBe(false);
   });
 
   it("R-23.30: pickups and orbs that spawn after the collection are not pulled", () => {
     const { world, emit, orbs } = groundWorld();
     dropOneFind(world, emit, "lodestone", 0, 0);
-    collectLootWhere(world.loot, 8, emit, near);
-    vacuumOrbs(world);
+    collectLootWhere(world.loot, world.progression.orbs, 8, emit, near);
     const marked = world.loot.pickups.length;
     dropKillLoot(world, emit, "basic", true, 70, -70);
     orbs.push(orb(35, 35));
-    vacuumOrbs(world);
-    collectLootWhere(world.loot, 9, emit, near);
+    collectLootWhere(world.loot, world.progression.orbs, 9, emit, near);
     expect(world.loot.pickups.slice(marked).map((p) => p.magnetState)).toEqual(["idle"]);
     expect(orbs[3]!.magnetState).toBe("idle");
   });
@@ -250,8 +244,7 @@ describe("R-23.30 the vacuum: everything on the ground, once", () => {
   it("R-23.30: without a Lodestone a collection marks nothing", () => {
     const { world, emit, orbs } = groundWorld();
     dropKillLoot(world, emit, "basic", true, 0, 0); // gold at the feet
-    collectLootWhere(world.loot, 8, emit, near);
-    vacuumOrbs(world);
+    collectLootWhere(world.loot, world.progression.orbs, 8, emit, near);
     expect(world.loot.pickups.every((p) => p.magnetState === "idle")).toBe(true);
     expect(orbs.every((o) => o.magnetState === "idle")).toBe(true);
   });
@@ -259,12 +252,27 @@ describe("R-23.30 the vacuum: everything on the ground, once", () => {
   it("R-23.30, R-23.12: a Lodestone taken by a round clear marks the orbs, never the clear's own drops", () => {
     const { world, emit, orbs } = groundWorld();
     dropOneFind(world, emit, "lodestone", 90, 90);
-    collectAllLoot(world.loot, 8, emit);
-    vacuumOrbs(world);
+    collectAllLoot(world.loot, world.progression.orbs, 8, emit);
     dropRoundClearLoot(world, emit);
     expect(world.loot.pickups.length).toBeGreaterThan(0);
     expect(world.loot.pickups.every((p) => p.magnetState === "idle")).toBe(true);
     expect(orbs.every((o) => o.magnetState === "vacuumed")).toBe(true);
+  });
+
+  it("R-23.30, R-23.19: gold dropped near a vacuumed gold pickup spawns its own idle pickup, not a merge", () => {
+    const { world, emit, events } = makeWorld(13);
+    dropKillLoot(world, emit, "basic", true, 40, 0); // the imp's gold
+    dropOneFind(world, emit, "lodestone", 0, 0);
+    collectLootWhere(world.loot, world.progression.orbs, 8, emit, near);
+    const old = world.loot.pickups[0]!;
+    const oldAmount = old.amount;
+    expect([old.lootKind, old.magnetState]).toEqual(["gold", "vacuumed"]);
+    dropKillLoot(world, emit, "basic", true, 40.2, 0); // inside GOLD_MERGE_RADIUS_M
+    const gold = world.loot.pickups.filter((p) => p.lootKind === "gold");
+    expect(gold.length).toBe(2);
+    expect(old.amount).toBe(oldAmount);
+    expect([gold[1]!.x, gold[1]!.magnetState]).toEqual([40.2, "idle"]);
+    expect(events.some((e) => e.kind === "GoldMerged")).toBe(false);
   });
 
   it("R-23.30, R-23.12: a Lodestone collected by the live cap marks what was there, not the drop that pushed it out", () => {
@@ -316,10 +324,10 @@ describe("R-23.30 the vacuum: everything on the ground, once", () => {
   it("R-23.30: the pool resets a vacuumed slot when it is taken again (the pool invariant)", () => {
     const { world, emit } = groundWorld();
     dropOneFind(world, emit, "lodestone", 0, 0);
-    collectLootWhere(world.loot, 8, emit, near);
+    collectLootWhere(world.loot, world.progression.orbs, 8, emit, near);
     const released = [...world.loot.pickups];
     expect(released.every((p) => p.magnetState === "vacuumed")).toBe(true);
-    collectAllLoot(world.loot, 9, emit);
+    collectAllLoot(world.loot, world.progression.orbs, 9, emit);
     expect(world.loot.pool.liveCount).toBe(0);
     expect(world.loot.pickups.length).toBe(0);
     // Take every slot straight from the pool: the reset on acquire clears the vacuumed state.
