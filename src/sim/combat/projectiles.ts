@@ -411,6 +411,13 @@ const trig: SinCos = { sin: 0, cos: 0 };
  * (`R-5.8`). A `null` target (lost/dead) clears homing and leaves velocity
  * straight; a degenerate direction also leaves velocity unchanged rather than
  * producing NaN (`R-18.18`, `EPS_NORM`).
+ *
+ * A target directly behind the heading (the angle's sine at most `EPS_NORM` with
+ * the angle past the cap, so antiparallel) has no great circle to slerp along: the heading turns by
+ * exactly the `R-5.8` cap about a fixed perpendicular, `(cz, 0, -cx)` normalised, or
+ * `+X` for a vertical heading. That keeps the turn within the cap (`R-5.8`) and the
+ * velocity finite (`R-18.18`), and it is the same on every run, since the choice reads
+ * no float's low bits (`R-16.6`).
  */
 function steerToward(projectile: Projectile, target: Vec3 | null): void {
   if (target === null) {
@@ -459,19 +466,46 @@ function steerToward(projectile: Projectile, target: Vec3 | null): void {
   // transcendental *key*, only on the resulting direction.
   const t = maxTurn / angle;
   const denom = sinCosOf(angle, trig).sin;
-  const s0 = sinCosOf((1 - t) * angle, trig).sin / denom;
-  const s1 = sinCosOf(t * angle, trig).sin / denom;
   const cx = projectile.velocity.x / vLen;
   const cy = projectile.velocity.y / vLen;
   const cz = projectile.velocity.z / vLen;
+  if (!(denom > EPS_NORM)) {
+    turnAboutFixedPerpendicular(projectile, cx, cy, cz, vLen, maxTurn);
+    return;
+  }
+  const s0 = sinCosOf((1 - t) * angle, trig).sin / denom;
+  const s1 = sinCosOf(t * angle, trig).sin / denom;
   const nx = s0 * cx + s1 * desiredX;
   const ny = s0 * cy + s1 * desiredY;
   const nz = s0 * cz + s1 * desiredZ;
   const nLen = Math.sqrt(nx * nx + ny * ny + nz * nz); // R-16.6: sqrt, not hypot
-  if (nLen < EPS_NORM) return;
+  // `!(>=)` rather than `<`, so a NaN length also leaves the velocity unchanged (`R-18.18`).
+  if (!(nLen >= EPS_NORM)) return;
   projectile.velocity.x = (nx / nLen) * vLen;
   projectile.velocity.y = (ny / nLen) * vLen;
   projectile.velocity.z = (nz / nLen) * vLen;
+}
+
+/**
+ * Turn the unit heading `(cx, cy, cz)` by `turn` radians toward the fixed perpendicular
+ * `(cz, 0, -cx)` normalised (`+X` when the heading is vertical), and write it back at speed
+ * `vLen`. The perpendicular is orthogonal to the heading, so the turn is exactly `turn`.
+ */
+function turnAboutFixedPerpendicular(
+  projectile: Projectile,
+  cx: number,
+  cy: number,
+  cz: number,
+  vLen: number,
+  turn: number,
+): void {
+  const pLen = Math.sqrt(cz * cz + cx * cx); // R-16.6: sqrt, not hypot
+  const px = pLen >= EPS_NORM ? cz / pLen : 1;
+  const pz = pLen >= EPS_NORM ? -cx / pLen : 0;
+  sinCosOf(turn, trig);
+  projectile.velocity.x = (trig.cos * cx + trig.sin * px) * vLen;
+  projectile.velocity.y = trig.cos * cy * vLen;
+  projectile.velocity.z = (trig.cos * cz + trig.sin * pz) * vLen;
 }
 
 /**

@@ -32,27 +32,27 @@ const IR9_GLOBALS = [
   { name: "Date", message: "IR-9: sim/content must use core/time, not wall-clock Date." },
   { name: "performance", message: "IR-9: no wall-clock in sim/content." },
 ];
-// R-16.6 float policy, enforced as an ALLOW-LIST. The previous guard banned
-// seven literal `Math.<name>` spellings, which is a deny-list: `**`, `Math.log2`,
-// `Math.tanh`, `Math.cbrt`, `Math.expm1`, `Math.atanh` and every future member
-// passed it. R-16.6 is the inverse shape -- `sqrt` and the IEEE-754 basic
-// operations are permitted, everything else is not -- so the rule below flags
-// **any** `Math.<name>` whose name is not on the permitted list. A new `Math` member therefore fails by
-// default, which is the only direction that closes the class.
+// R-16.6 float policy, enforced as an ALLOW-LIST by `horden/math-allow-list`
+// (tools/eslint-plugin-horden). Every reference to the global `Math` in the
+// deterministic code (`src/sim`, `src/core`, `src/content`, `src/services/clock`)
+// must be a non-computed `Math.<name>` with `<name>` on the list below; a member off
+// the list, `Math["sin"]`, `const m = Math`, `const { sin } = Math`, passing `Math`
+// as a value and `globalThis.Math` all fail. A new `Math` member therefore fails by
+// default, and no spelling reaches a forbidden one.
 //
 // `sin`, `cos` and `atan2` are R-16.6's permitted set but return different bits
-// on arm64 and x64, so sim reaches them only through `core/math`'s platform-safe
-// `sinCosOf` and `atan2Of` (R-16.6 amendment, D-581) and `Math.sin`, `Math.cos`
-// and `Math.atan2` are not on the list. The permitted list is `sqrt` plus the
-// *exact* operations and constants R-16.6 leaves in scope: basic integer/compare/rounding
-// ops (`abs`, `floor`, `ceil`, `round`, `trunc`, `sign`, `min`, `max`) and the
-// constants (`PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2`).
-// These are not transcendentals and R-16.6 does not forbid them; `src/sim`
-// legitimately uses `Math.min`/`Math.max`/`Math.floor`/`Math.round`/`Math.PI` on
-// per-tick paths today. Anything else -- `pow`, `exp`, `log`, `log2`, `log10`,
-// `log1p`, `expm1`, `tan`, `atan`, `asin`, `acos`, `sinh`/`cosh`/`tanh`,
-// `asinh`/`acosh`/`atanh`, `cbrt`, `hypot`, `fround`, `imul`, `clz32`,
+// on arm64 and x64, so this code reaches them only through `core/math`'s
+// platform-safe `sinCosOf` and `atan2Of` (R-16.6 amendment, D-581) and they are
+// not on the list. The list is `sqrt` plus the *exact* operations and constants
+// R-16.6 leaves in scope: rounding and comparison (`abs`, `floor`, `ceil`, `round`,
+// `trunc`, `sign`, `min`, `max`), the integer and single-precision conversions
+// ECMAScript defines exactly (`imul`, `clz32`, `fround`), and the constants (`PI`,
+// `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2`). None is a
+// transcendental and R-16.6 forbids none of them. Anything else -- `pow`, `exp`,
+// `log*`, `expm1`, `tan`, `atan`, `asin`, `acos`, the hyperbolics, `cbrt`, `hypot`,
 // `random` -- is rejected. `**` is rejected by its own selector below.
+// `tests/architecture/engine-input-math.test.ts` reads this list from the rule's
+// options, so it is defined once.
 const R166_ALLOWED_MATH = [
   // R-16.6: exact under IEEE-754 on every platform.
   "sqrt",
@@ -65,6 +65,10 @@ const R166_ALLOWED_MATH = [
   "sign",
   "min",
   "max",
+  // Exact integer and single-precision conversions.
+  "imul",
+  "clz32",
+  "fround",
   // Exact constants.
   "PI",
   "E",
@@ -75,7 +79,6 @@ const R166_ALLOWED_MATH = [
   "SQRT2",
   "SQRT1_2",
 ];
-const R166_ALLOWED_MATH_RE = R166_ALLOWED_MATH.join("|");
 const IR9_PROPERTIES = [
   "error",
   // R-16.1: seeded RNG streams only. Kept here (and named again in IR9_SYNTAX)
@@ -91,14 +94,6 @@ const IR9_SYNTAX = [
   {
     selector: "MemberExpression[object.name='Math'][property.name='random']",
     message: "IR-9/R-16.1: use core/rng streams, never Math.random.",
-  },
-  // R-16.6 as an allow-list: any `Math.<name>` not on the permitted list fails.
-  // A regex attribute selector is used so a *new* `Math` member is rejected by
-  // default rather than needing a new deny entry.
-  {
-    selector: `MemberExpression[object.name='Math'][property.name=/^(?!(${R166_ALLOWED_MATH_RE})$).*/]`,
-    message:
-      "R-16.6: only sqrt and exact ops/constants are permitted in sim (sin/cos/atan2 through core/math's sinCosOf/atan2Of, D-581); this Math member is not on the allow-list.",
   },
   // R-16.6: the `**` operator is `Math.pow` in disguise and is forbidden in sim.
   {
@@ -250,6 +245,17 @@ module.exports = {
         "no-restricted-properties": IR9_PROPERTIES,
         "no-restricted-syntax": ["error", ...IR9_SYNTAX],
       },
+    },
+    {
+      // R-16.6's `Math` allow-list over the deterministic code and the L0 helpers it
+      // calls. Its own rule key, so no other override's `no-restricted-syntax` clobbers it.
+      files: [
+        "src/sim/**/*.ts",
+        "src/core/**/*.ts",
+        "src/content/**/*.{ts,tsx}",
+        "src/services/clock/**/*.ts",
+      ],
+      rules: { "horden/math-allow-list": ["error", { allowed: R166_ALLOWED_MATH }] },
     },
   ],
 };

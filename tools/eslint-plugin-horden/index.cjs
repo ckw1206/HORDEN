@@ -1,7 +1,8 @@
 "use strict";
 /**
  * Repo-local ESLint plugin. `horden/no-history-comments` enforces AGENTS.md §5:
- * a comment explains the code as it is now; git holds history.
+ * a comment explains the code as it is now; git holds history. `horden/math-allow-list`
+ * enforces R-16.6's float policy on the global `Math` (see that rule's own comment).
  *
  * The rule scans comment text only, never code. Each entry below names one family of
  * history narration. Patterns are deliberately narrow: they match the shapes that
@@ -132,8 +133,77 @@ const noHistoryComments = {
   },
 };
 
+/**
+ * R-16.6: every reference to the global `Math` must be a plain, non-computed member access
+ * `Math.<name>` whose name is on the `allowed` option. Anything else is reported: a member off
+ * the list, a computed access (`Math["sin"]`), an alias (`const m = Math`), a destructure
+ * (`const { sin } = Math`), passing `Math` as a value, writing to a member, and reaching `Math`
+ * through another object (`globalThis.Math`). A local binding named `Math` is not the global
+ * and is left alone (scope analysis resolves it).
+ */
+const mathAllowList = {
+  meta: {
+    type: "problem",
+    docs: { description: "R-16.6: only allow-listed, non-computed Math members" },
+    schema: [
+      {
+        type: "object",
+        properties: { allowed: { type: "array", items: { type: "string" } } },
+        required: ["allowed"],
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      member:
+        "R-16.6: Math.{{name}} is not on the allow-list (sqrt and exact ops/constants only; sin/cos/atan2 through core/math's sinCosOf/atan2Of, D-581).",
+      shape:
+        "R-16.6: use `Math` only as `Math.<allowed member>`; aliasing, destructuring, computed access and passing Math as a value bypass the allow-list.",
+    },
+  },
+  create(context) {
+    const allowed = new Set(context.options[0].allowed);
+    const sourceCode = context.sourceCode ?? context.getSourceCode();
+    function check(id) {
+      const parent = id.parent;
+      const isMemberObject =
+        parent && parent.type === "MemberExpression" && parent.object === id && !parent.computed;
+      if (!isMemberObject || parent.optional) {
+        context.report({ node: id, messageId: "shape" });
+        return;
+      }
+      const name = parent.property.name;
+      if (!allowed.has(name)) {
+        context.report({ node: parent, messageId: "member", data: { name } });
+        return;
+      }
+      const grand = parent.parent;
+      const written =
+        (grand.type === "AssignmentExpression" && grand.left === parent) ||
+        (grand.type === "UpdateExpression" && grand.argument === parent) ||
+        (grand.type === "UnaryExpression" && grand.operator === "delete");
+      if (written) context.report({ node: parent, messageId: "shape" });
+    }
+    return {
+      "Program:exit"(program) {
+        const globalScope = sourceCode.getScope ? sourceCode.getScope(program) : context.getScope();
+        const variable = globalScope.set.get("Math");
+        const refs = variable ? [...variable.references] : [];
+        for (const ref of globalScope.through) if (ref.identifier.name === "Math") refs.push(ref);
+        for (const ref of refs) check(ref.identifier);
+      },
+      MemberExpression(node) {
+        const p = node.property;
+        const viaObject = node.computed
+          ? p.type === "Literal" && p.value === "Math"
+          : p.type === "Identifier" && p.name === "Math";
+        if (viaObject) context.report({ node, messageId: "shape" });
+      },
+    };
+  },
+};
+
 module.exports = {
-  rules: { "no-history-comments": noHistoryComments },
+  rules: { "no-history-comments": noHistoryComments, "math-allow-list": mathAllowList },
   findHistory,
   HISTORY_PATTERNS,
 };

@@ -39,7 +39,7 @@ export function moveTowards(current: number, target: number, maxDelta: number): 
 
 /** Normalize a `Vec2`; returns zero when magnitude is below `EPS_NORM` (R-18.18). */
 export function normalize(v: Vec2): Vec2 {
-  const magnitude = Math.hypot(v.x, v.y);
+  const magnitude = Math.sqrt(v.x * v.x + v.y * v.y); // R-16.6: sqrt, not hypot
   if (magnitude < EPS_NORM) return { x: 0, y: 0 };
   return { x: v.x / magnitude, y: v.y / magnitude };
 }

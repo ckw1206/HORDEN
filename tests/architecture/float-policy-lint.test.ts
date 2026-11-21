@@ -95,7 +95,10 @@ function lintRowLines(): Set<number> {
   const lines = new Set<number>();
   for (const f of parsed) {
     for (const m of f.messages) {
-      if (m.ruleId === "no-restricted-syntax") lines.add(m.line);
+      // `**` is a `no-restricted-syntax` selector; every `Math` use is `horden/math-allow-list`.
+      if (m.ruleId === "no-restricted-syntax" || m.ruleId === "horden/math-allow-list") {
+        lines.add(m.line);
+      }
     }
   }
   return lines;

@@ -165,6 +165,60 @@ describe("R-5.8 projectile motion model", () => {
     expect(heading).toBeGreaterThan(0);
   });
 
+  it("R-18.18 / R-5.8: a target exactly behind turns the heading by the cap, never NaN", () => {
+    // Velocity +x, target at -x: the slerp's sine is 0, so the steer must take the
+    // fixed perpendicular (cz, 0, -cx) = (0, 0, -1) and turn by exactly the cap.
+    const p = createProjectile();
+    p.velocity.x = 10;
+    p.homingTarget = 1 as EntityHandle;
+    p.lifetimeTicks = 10;
+    stepProjectile(p, emptyContext({ capsuleCentreOf: () => ({ x: -5, y: 0, z: 0 }) }));
+    const maxTurn = HOMING_TURN_RATE_RAD_PER_S * DT;
+    for (const v of [p.velocity.x, p.velocity.y, p.velocity.z, p.position.x, p.position.z]) {
+      expect(Number.isFinite(v)).toBe(true);
+    }
+    expect(Math.hypot(p.velocity.x, p.velocity.y, p.velocity.z)).toBeCloseTo(10, 9);
+    expect(Math.atan2(p.velocity.z, p.velocity.x)).toBeCloseTo(-maxTurn, 9);
+  });
+
+  it("R-18.18: a vertical heading with the target exactly behind turns toward +X, never NaN", () => {
+    const p = createProjectile();
+    p.velocity.y = 10;
+    p.homingTarget = 1 as EntityHandle;
+    p.lifetimeTicks = 10;
+    stepProjectile(p, emptyContext({ capsuleCentreOf: () => ({ x: 0, y: -5, z: 0 }) }));
+    const maxTurn = HOMING_TURN_RATE_RAD_PER_S * DT;
+    expect(Number.isFinite(p.velocity.x) && Number.isFinite(p.velocity.y)).toBe(true);
+    expect(Math.atan2(p.velocity.x, p.velocity.y)).toBeCloseTo(maxTurn, 9);
+    expect(p.velocity.z).toBe(0);
+  });
+
+  it("R-18.18: 200 homing projectiles flying past a stationary target stay finite for 120 steps", () => {
+    // Each starts on the target's line at a different offset and flies through it,
+    // so every one reaches the antiparallel case once it has passed.
+    const target = { x: 0, y: 0, z: 0 };
+    const ctx = emptyContext({ capsuleCentreOf: () => target });
+    let nonFinite = 0;
+    for (let i = 0; i < 200; i++) {
+      const p = createProjectile();
+      p.position.x = -3 - i * 0.05;
+      p.velocity.x = 12;
+      p.homingTarget = 1 as EntityHandle;
+      p.lifetimeTicks = 1000;
+      for (let step = 0; step < 120; step++) {
+        stepProjectile(p, ctx);
+        const v = p.velocity;
+        const q = p.position;
+        const finite = [v.x, v.y, v.z, q.x, q.y, q.z].every((n) => Number.isFinite(n));
+        if (!finite) {
+          nonFinite += 1;
+          break;
+        }
+      }
+    }
+    expect(nonFinite).toBe(0);
+  });
+
   it("R-5.8: motion resolves collision and decrements lifetime in the written order", () => {
     // A world hit stops the projectile at step 3, before the step-4 lifetime
     // decrement: the projectile is gone with its lifetime untouched by this
