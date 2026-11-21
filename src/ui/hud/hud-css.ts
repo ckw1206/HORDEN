@@ -4,11 +4,14 @@
  *
  * Every dimension is at 1× UI scale; `.hz-hud` is zoomed by `--hz-ui-scale`, which the run UI
  * root sets from the UI-scale setting (`08` §11). The narrow layout (`R-28.13`) reads the
- * viewport's width. The top-right chips wrap rather than leave the window and a number never
- * breaks (`08` §6.5). A label or tag wraps only between words, never between two CJK characters,
- * and a numeric readout keeps one line, so a squeezed flex row or a shrink-to-fit tag grows to
- * its words instead of stacking characters. At a UI scale of 1.3 or more the root marks `data-ui-wrap` on itself so the
- * ability slots wrap onto a second row (UI v2 §8). High-contrast HUD (`08` §11.1) is
+ * viewport's width. The top-left and top-right windows each take at most half the HUD's width
+ * less the safe margin and a gap, so they never meet; the top-right chips wrap rather than leave
+ * the window and a number never breaks (`08` §6.5). A label or tag wraps only between words,
+ * never between two CJK characters, and a numeric readout keeps one line, so a squeezed flex row
+ * or a shrink-to-fit tag grows to its words instead of stacking characters. The boss head row
+ * wraps, so its name, Enraged tag, phase readout and pips stay inside the boss window (`08`
+ * §6.6). At a UI scale of 1.3 or more the root marks `data-ui-wrap` on itself so the ability
+ * slots wrap onto a second row (UI v2 §8). High-contrast HUD (`08` §11.1) is
  * `data-high-contrast` on the root.
  *
  * The dock is 56% of the width (at least 620px) and two columns: vitals, then a rule, then the
@@ -63,7 +66,7 @@ export const HUD_CSS = `
 .hz-bar-ghost{transition-delay:.2s}
 .hz-icon-mono{font-family:var(--hz-font-label);font-size:var(--hz-fs-16)}
 
-.hz-hud-top-left{position:absolute;top:var(--hz-safe);left:var(--hz-safe);width:280px;display:flex;flex-direction:column;gap:var(--hz-space-1)}
+.hz-hud-top-left{position:absolute;top:var(--hz-safe);left:var(--hz-safe);box-sizing:border-box;width:310px;max-width:calc(50% - var(--hz-safe) - var(--hz-space-1));display:flex;flex-direction:column;gap:var(--hz-space-1)}
 .hz-region-name{display:flex;align-items:center;gap:6px;${LABEL};font-size:var(--hz-fs-14)}
 .hz-objective{font-size:var(--hz-fs-16)}
 .hz-wave{display:flex;flex-direction:column;gap:var(--hz-space-1);padding-bottom:var(--hz-space-4)}
@@ -73,7 +76,7 @@ export const HUD_CSS = `
 .hz-wave-seg[data-state="current"]{background:var(--hz-gold)}
 .hz-wave-elite{position:absolute;top:calc(100% + 2px);right:-2px}
 
-.hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);max-width:calc(100% - 2 * var(--hz-safe));box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
+.hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);max-width:calc(50% - var(--hz-safe) - var(--hz-space-1));box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
 .hz-timer{display:flex;align-items:center;gap:var(--hz-space-2);font-family:var(--hz-font-label);font-size:var(--hz-fs-32);line-height:1;font-variant-numeric:tabular-nums}
 .hz-timer .hz-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .hz-hud-chips{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--hz-space-1)}
@@ -92,7 +95,7 @@ export const HUD_CSS = `
 .hz-scene-marker{position:absolute;bottom:var(--hz-safe);left:50%;transform:translateX(-50%);padding:2px 10px;background:var(--hz-danger);color:var(--hz-cream);border:2px solid var(--hz-ink);font-family:var(--hz-font-label);font-size:var(--hz-fs-13);letter-spacing:.08em;pointer-events:none}
 .hz-hud-top-centre{position:absolute;top:var(--hz-safe);left:50%;transform:translateX(-50%);width:44%;display:flex;flex-direction:column;align-items:center;gap:var(--hz-space-2)}
 .hz-boss{align-self:stretch;display:flex;flex-direction:column;gap:var(--hz-space-1)}
-.hz-boss-head{display:flex;align-items:center;gap:var(--hz-space-2)}
+.hz-boss-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--hz-space-1) var(--hz-space-2)}
 .hz-boss-head .hz-label{color:var(--hz-ink);font-size:var(--hz-fs-14)}
 .hz-boss-plate{display:flex;align-items:center;justify-content:center;width:22px;height:22px;color:var(--hz-cream);background:var(--hz-boss);border:2px solid var(--hz-ink)}
 .hz-boss-enraged{color:var(--hz-ink);background:var(--hz-cream);outline:2px solid var(--hz-danger)}
@@ -176,7 +179,7 @@ export const HUD_CSS = `
 .hz-threat{position:absolute;width:0;height:0;transform:translate(-50%,-50%) rotate(var(--hz-threat-angle,0deg));border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:22px solid var(--hz-boss);filter:drop-shadow(0 0 0 var(--hz-ink)) drop-shadow(2px 2px 0 var(--hz-ink))}
 .hz-threat[data-kind="elite"]{border-bottom-color:var(--hz-gold);border-left-width:8px;border-right-width:8px;border-bottom-width:16px}
 @media (max-width:${HUD_NARROW_PX - 1}px){
-.hz-hud-top-left{width:200px}
+.hz-hud-top-left{width:230px}
 .hz-dock{width:calc(100% - 2 * var(--hz-safe));min-width:0;flex-wrap:wrap;justify-content:center;gap:var(--hz-space-2)}
 .hz-dock-vitals{flex:1 1 100%}
 .hz-dock-rule{display:none}

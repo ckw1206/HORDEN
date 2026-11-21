@@ -12,10 +12,15 @@ import { openCamp, beginRunFromCamp } from "./p2-flow";
  * the viewport, no top-right box scrolls sideways, each number sits on one line, whole, and no
  * icon tile or the dock draws over a chip's text. The rest of the HUD's text holds too: no label
  * of two or more CJK characters stacks one character per line, and the health, level, XP, timer
- * and wave readouts each sit on one line.
+ * and wave readouts each sit on one line. The layout holds as a whole: the top-left and top-right
+ * windows never overlap, no HUD element leaves the viewport, and with a phased boss on the field
+ * (and an Enraged tag in its head row) every part of the boss window, its phase pips included,
+ * lies inside it (`08` §6.5, §6.6).
  *
  * Essence reaches seven digits through the dev admin's `giveEssence`; gold has no admin command,
  * so the gold chip's number text is set in the page to the same width just before it is measured.
+ * The boss comes from the admin's `spawnBoss`; enrage has no admin command, so an Enraged tag is
+ * put in the boss head row in the page, with the locale's word, while the boss is measured.
  *
  *     pnpm exec playwright test tests/browser/hud-currency-fit.spec.ts --project=chromium
  *
@@ -32,6 +37,11 @@ const LOCALES = ["en-US", "zh-Hant-TW"] as const;
 const SCALES = ["0.8", "1", "1.25", "1.5"] as const;
 const BIG = 9_999_999;
 const BIG_TEXT = String(BIG);
+const BOSS = "finalboss_rootheart";
+const ENRAGED: Record<(typeof LOCALES)[number], string> = {
+  "en-US": "Enraged",
+  "zh-Hant-TW": "狂暴",
+};
 
 interface Fit {
   /** Chips whose box leaves the viewport, with the overshoot in px. */
@@ -189,6 +199,68 @@ function measureText(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * The HUD's layout as a whole: the two top windows apart, every HUD element inside the viewport,
+ * and every part of the boss window inside it, an Enraged tag included. The HUD sits in a fixed
+ * root under an `overflow:hidden` page, so it can never make the page scroll; an element past the
+ * viewport is what a sideways overflow looks like here.
+ */
+function measureLayout(page: Page, enraged: string): Promise<string[]> {
+  return page.evaluate((enragedText) => {
+    const out: string[] = [];
+    const hit = (a: DOMRect, b: DOMRect): boolean =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    const tl = document.querySelector(".hz-hud-top-left")?.getBoundingClientRect();
+    const tr = document.querySelector(".hz-hud-top-right")?.getBoundingClientRect();
+    if (tl === undefined || tr === undefined) out.push("top windows: missing");
+    else if (hit(tl, tr)) {
+      out.push(
+        `top windows overlap: left ends ${tl.right.toFixed(1)}, right starts ${tr.left.toFixed(1)}`,
+      );
+    }
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+    for (const el of document.querySelectorAll('[data-testid="hud"] *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const over = Math.max(-r.left, r.right - vw, -r.top, r.bottom - vh);
+      if (over > 0.5)
+        out.push(
+          `${el.getAttribute("class") ?? el.tagName} leaves the viewport by ${over.toFixed(1)}px`,
+        );
+    }
+    const boss = document.querySelector('[data-testid="hud-boss"]');
+    if (boss === null) return [...out, "boss: missing"];
+    let tag: Element | null = null;
+    if (boss.querySelector('[data-testid="hud-boss-enraged"]') === null) {
+      tag = document.createElement("span");
+      tag.className = "hz-tag hz-boss-enraged";
+      tag.textContent = enragedText;
+      boss.querySelector('[data-testid="hud-boss-phase"]')?.before(tag);
+    }
+    const box = boss.getBoundingClientRect();
+    for (const el of boss.querySelectorAll("*")) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const over = Math.max(
+        box.left - r.left,
+        r.right - box.right,
+        box.top - r.top,
+        r.bottom - box.bottom,
+      );
+      if (over > 0.5) {
+        const name = el.getAttribute("data-testid") ?? el.getAttribute("class") ?? el.tagName;
+        out.push(`boss ${name} leaves the boss window by ${over.toFixed(1)}px`);
+      }
+    }
+    if (boss.scrollWidth > boss.clientWidth + 1)
+      out.push(`boss ${boss.scrollWidth}>${boss.clientWidth}`);
+    tag?.remove();
+    return out;
+  }, enraged);
+}
+
 async function setHidden(page: Page, hidden: boolean): Promise<void> {
   await page.evaluate((value) => {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
@@ -252,6 +324,15 @@ for (const locale of LOCALES) {
       act["setFlag"]!("freezeEnemies", true);
       act["giveEssence"]!(amount);
     }, BIG);
+    await page.evaluate((boss) => {
+      const act = (
+        window as unknown as {
+          __hordenAdmin: { actions: Record<string, (...a: unknown[]) => void> };
+        }
+      ).__hordenAdmin.actions;
+      act["spawnBoss"]!(boss, 12);
+    }, BOSS);
+    await expect(page.getByTestId("hud-boss-pips")).toBeVisible({ timeout: 20_000 });
     await expect
       .poll(async () => (await page.getByTestId("hud-essence").textContent())?.replace(/\D/g, ""))
       .toMatch(/^\d{7,}$/);
@@ -267,7 +348,8 @@ for (const locale of LOCALES) {
         const fit = await measure(page, BIG_TEXT);
         const where = `${locale} ${viewport.width}x${viewport.height} scale ${scale}`;
         const text = await measureText(page);
-        for (const line of [...fit.offscreen, ...fit.sideScroll, ...fit.cut, ...text]) {
+        const layout = await measureLayout(page, ENRAGED[locale]);
+        for (const line of [...fit.offscreen, ...fit.sideScroll, ...fit.cut, ...text, ...layout]) {
           failures.push(`${where}: ${line}`);
         }
         await page.screenshot({
