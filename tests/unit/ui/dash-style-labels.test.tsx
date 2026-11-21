@@ -1,7 +1,7 @@
 /**
  * The dash input's words follow the class's dash style (`R-21.2`, `R-21.3`, D-567): the HUD
- * dash pips (H14) and the hub detail tile read Dash, Blink or Leap (衝刺, 閃現, 躍擊), and the
- * controls row names all three.
+ * dash pips (H14) and the hub detail tile's value read Dash, Blink or Leap (衝刺, 閃現, 躍擊)
+ * under the class-neutral tile label Movement (位移).
  */
 
 import { renderToString } from "react-dom/server";
@@ -19,6 +19,8 @@ const WORDS = {
 } as const;
 
 const STYLE_OF_CLASS = { archer: "dash", mage: "blink", warrior: "leap" } as const;
+
+const TILE_LABEL = { "en-US": "Movement", "zh-Hant-TW": "位移" } as const;
 
 function pipsLabel(locale: keyof typeof WORDS, style?: string): string {
   const html = renderToString(
@@ -52,7 +54,7 @@ describe("H14: the dash pips label is the class's dash style", () => {
   });
 });
 
-describe("hub detail tile: the dash tile's label is the class's dash style", () => {
+describe("hub detail tile: labelled Movement, valued with the class's dash style", () => {
   it.each(Object.keys(WORDS) as (keyof typeof WORDS)[])("%s", (locale) => {
     const cards = buildCreatureCards(CHARACTER_DEFS, [], undefined, locale);
     const strings = hubStrings(locale);
@@ -62,10 +64,12 @@ describe("hub detail tile: the dash tile's label is the class's dash style", () 
       const style = STYLE_OF_CLASS[creature.classId as keyof typeof STYLE_OF_CLASS];
       if (card === undefined || style === undefined) continue;
       const detail = plain(renderToString(<CreatureDetails card={card} strings={strings} />));
-      const tile = /data-testid="detail-dash".*?<span class="hz-detail-label">([^<]*)<\/span>/.exec(
-        detail,
-      );
-      expect(tile?.[1], creature.id).toBe(WORDS[locale][style]);
+      const tile =
+        /data-testid="detail-dash".*?<span class="hz-detail-label">([^<]*)<\/span><strong class="hz-ability-name">([^<]*)<\/strong>/.exec(
+          detail,
+        );
+      expect(tile?.[1], creature.id).toBe(TILE_LABEL[locale]);
+      expect(tile?.[2], creature.id).toBe(WORDS[locale][style]);
       seen += 1;
     }
     expect(seen).toBe(3);

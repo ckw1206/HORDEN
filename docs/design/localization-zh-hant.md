@@ -312,6 +312,7 @@ nodes and stat labels `21` §3, gear, affixes, rarities and materials `20` §2 a
 | Armory (hub tab) | 軍械庫 | |
 | Skill Tree (hub tab) | 技能樹 | |
 | No effect for the {class} | 對{class}無效果 | a crit line or upgrade a class's crit ceiling voids (`01` R-20.12); 無效果 as in the Settings bloom help |
-| dash / blink / leap (dash styles) | 衝刺 / 閃現 / 躍擊 | the Archer dashes, the Mage blinks, the Warrior leaps (`01` R-21.2); the HUD dash pips and the hub detail tile read the class's own word, the controls row lists all three |
+| dash / blink / leap (dash styles) | 衝刺 / 閃現 / 躍擊 | the Archer dashes, the Mage blinks, the Warrior leaps (`01` R-21.2); the HUD dash pips and the hub detail tile's value read the class's own word, the controls row lists all three |
+| Movement (hub detail tile label) | 位移 | the class-neutral label over the dash style word on the hero detail (D-567); no glossary term existed |
 
 None of the §3 banned words appears in any P4 name.

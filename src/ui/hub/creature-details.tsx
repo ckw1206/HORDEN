@@ -158,7 +158,7 @@ export function CreatureDetails({
           />
           {card.dashStyle === null ? null : (
             <AbilityTile
-              label={strings[`dash_${card.dashStyle}`]}
+              label={strings.movement}
               name={strings[`dash_${card.dashStyle}`]}
               testId="detail-dash"
               icon={<span className="hz-dash-mark" aria-hidden="true" />}
