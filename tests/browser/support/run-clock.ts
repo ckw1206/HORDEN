@@ -88,7 +88,10 @@ export function wallBackstopMs(budgetS: number): number {
  * Wrap a drive's `done` check so the drive fails once the run timer has advanced `budgetS`
  * seconds past its first reading without `done` holding, or once the timer has stood still for
  * {@link RUN_STALL_MS} with no offer or pause menu up (a timer the page no longer shows stands
- * still too). The check itself is unchanged.
+ * still too). The check itself is unchanged. The HUD's timer reads whole seconds, so the budget
+ * ends at the first reading more than `budgetS` past the first one: after more than
+ * `floor(budgetS)` and at most `floor(budgetS) + 1` seconds of the run, by where in its second
+ * the first reading fell.
  */
 export function withinRunSeconds(
   page: Page,

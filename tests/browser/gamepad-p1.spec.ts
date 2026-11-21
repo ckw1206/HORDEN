@@ -44,9 +44,15 @@ const SONY = "054c-09cc-Wireless Controller";
 /** More polled frames than the R-33.1 lockout: the lockout counts frames, and a software-GL page runs far under 60 Hz. */
 const LOCKOUT_POLLS = 45;
 
-/** How long the left stick is given to move the player, in seconds of the run. */
+/**
+ * How long the left stick is given to move the player, in seconds of the run. The HUD's timer
+ * reads whole seconds, so the check (`withinRunSeconds`) gives it more than 1 s and at most 2 s.
+ */
 const STICK_TRAVEL_S = 1.5;
-/** How long a pad action (the ultimate, Start, a disconnect) is given to land, in seconds of the run. */
+/**
+ * How long a pad action (the ultimate, Start, a disconnect) is given to land, in seconds of the
+ * run. The HUD's timer reads whole seconds, so the check gives it more than 5 s and at most 6 s.
+ */
 const ACTION_LAND_S = 5;
 
 const BUTTON = { bottom: 0, right: 1, leftBumper: 4, rightTrigger: 7, start: 9 } as const;
