@@ -246,3 +246,14 @@ export function cheapestNextFillCost(tree: SkillTreeDef, points: number = TREE_P
 export function witnessFill(tree: SkillTreeDef): readonly string[] {
   return witnessOrder(tree);
 }
+
+/** The cheapest-next-point order bought again by the reorder pass, and its Essence. */
+export function reorderedGreedyFillCost(
+  tree: SkillTreeDef,
+  points: number = TREE_POINTS_MAX,
+): number {
+  return (
+    replayFill(tree, reorderByMultiplier(tree, cheapestNextOrder(tree, points))) ??
+    Number.POSITIVE_INFINITY
+  );
+}
