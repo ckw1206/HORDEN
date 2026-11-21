@@ -201,7 +201,8 @@ describe("run driver tap", () => {
     const held = (): number => t.host.testState().readout.heldPhaseS;
     expect(held(), "a live run holds nothing").toBe(0);
     t.lifecycle.bridge.abandonRun();
-    // The frame that enters the held phase counts in the held time and, by its ticks, in the clock.
+    // The frame that enters the held phase counts in the held time and, by the larger of its
+    // ticks and its time, in the clock.
     let entered = 0;
     while (held() === 0 && entered < 120) {
       const before = { clock: clock(), tick: tick() };
@@ -209,7 +210,10 @@ describe("run driver tap", () => {
       entered += 1;
       if (held() > 0) {
         expect(held()).toBeCloseTo(FRAME_MS / 1000, 9);
-        expect(clock() - before.clock).toBeCloseTo((tick() - before.tick) / TICKS_PER_SECOND, 9);
+        expect(clock() - before.clock).toBeCloseTo(
+          Math.max((tick() - before.tick) / TICKS_PER_SECOND, FRAME_MS / 1000),
+          9,
+        );
       }
     }
     expect(held(), "the run's end is a held phase").toBeGreaterThan(0);
@@ -223,6 +227,44 @@ describe("run driver tap", () => {
     expect(clock() - atEnd).toBeCloseTo((6 * FRAME_MS) / 1000 + CAMERA_CONFIG.maxDrawDtS, 9);
     t.lifecycle.bridge.restartRun();
     expect(clock(), "a new run starts from zero").toBe(0);
+  });
+
+  it("counts a long frame that enters a level-up or the run's end in the held time, and in the clock by the larger of its ticks and its capped time (R-14.2, R-28.9, R-28.12)", () => {
+    // A 260 ms frame steps the sub-step clamp's 5 ticks (`R-14.2`) and the hold its capped
+    // 0.25 s (`09` §5.2), and it is over the panel's 250 ms refresh, so each one publishes the
+    // phase it ends in.
+    const LONG_MS = 260;
+    const drawS = Math.min(CAMERA_CONFIG.maxDrawDtS, LONG_MS / 1000);
+    for (const enter of ["level-up", "run end"] as const) {
+      const t = setup();
+      t.begin();
+      // The panel publishes its readout only while open; open, it must not hold the run.
+      t.host.actions.setFlag("pauseWhileOpen", false);
+      t.host.actions.setOpen(true);
+      t.frames(30);
+      const read = (): { tick: number; beatClockS: number; heldPhaseS: number } =>
+        t.host.testState().readout;
+      const phase = (): string => t.host.getSnapshot().readout.phase;
+      const heldPhase = enter === "level-up" ? "LEVEL_UP" : "RUN_RESULTS";
+      if (enter === "level-up") t.host.actions.grantLevels(1);
+      else t.lifecycle.bridge.abandonRun();
+      let before = read();
+      for (let n = 0; phase() !== heldPhase && n < 120; n += 1) {
+        expect(read().heldPhaseS, `${enter}: nothing held before the phase opens`).toBe(0);
+        before = read();
+        t.frames(1, LONG_MS);
+      }
+      expect(phase()).toBe(heldPhase);
+      const after = read();
+      const tickS = (after.tick - before.tick) / TICKS_PER_SECOND;
+      expect(after.heldPhaseS, `${enter}: the entering frame is held time`).toBeCloseTo(drawS, 9);
+      expect(
+        after.beatClockS - before.beatClockS,
+        `${enter}: the entering frame on the clock`,
+      ).toBeCloseTo(Math.max(tickS, drawS), 9);
+      t.frames(1, LONG_MS);
+      expect(read().heldPhaseS, `${enter}: held time goes on`).toBeCloseTo(2 * drawS, 9);
+    }
   });
 
   it("uses the asked seed and class for one run, then draws fresh again", () => {

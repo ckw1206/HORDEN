@@ -85,9 +85,11 @@ export interface AdminTestState {
      * Seconds of the run on the clock each part of it runs on, summed frame by frame. A frame
      * that begins and ends in a phase whose overlay waits for a beat (`LEVEL_UP`, `RUN_RESULTS`)
      * adds its delta capped at `CAMERA_CONFIG.maxDrawDtS` (`09` §5.2), the time the presentation
-     * hold is stepped by (`R-28.9`, `R-28.12`); every other frame adds the ticks it stepped. A
-     * page that draws slowly steps fewer ticks per frame (`R-14.2`) than the hold advances, so
-     * neither the tick nor the frame time alone measures a span that crosses both.
+     * hold is stepped by (`R-28.9`, `R-28.12`); the frame that enters such a phase adds the larger
+     * of the ticks it stepped and that capped delta, since its ticks end the live part and the
+     * hold is stepped by its delta over the same frame; every other frame adds the ticks it
+     * stepped. A page that draws slowly steps fewer ticks per frame (`R-14.2`) than the hold
+     * advances, so neither the tick nor the frame time alone measures a span that crosses both.
      */
     readonly beatClockS: number;
     /**
@@ -509,8 +511,10 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
       const inHeldPhase = phase === "LEVEL_UP" || phase === "RUN_RESULTS";
       const drawS = Math.min(CAMERA_CONFIG.maxDrawDtS, frameMs / 1000);
       heldPhaseS = inHeldPhase ? (wasInHeldPhase ? heldPhaseS : 0) + drawS : 0;
-      beatClockS +=
-        inHeldPhase && wasInHeldPhase ? drawS : (sim.world.tick - beatClockTick) / TICKS_PER_SECOND;
+      const tickS = (sim.world.tick - beatClockTick) / TICKS_PER_SECOND;
+      // The frame that enters a held phase ran the ticks that end the live part and stepped the
+      // hold by its capped time over the same stretch of wall time, so it adds the larger.
+      beatClockS += !inHeldPhase ? tickS : wasInHeldPhase ? drawS : Math.max(tickS, drawS);
       beatClockTick = sim.world.tick;
       wasInHeldPhase = inHeldPhase;
       frames += 1;
