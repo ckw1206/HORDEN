@@ -19,7 +19,7 @@ import { openCamp, beginRunFromCamp } from "./p2-flow";
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/pause-settings");
 const SECTIONS = ["controls", "display", "look", "accessibility", "audio", "progress"] as const;
-/** The window the clipped panel was seen at, and the `08` §13 floor below which no run starts. */
+/** A short window, and the `08` §13 floor below which no run starts. */
 const PAUSE_VIEWPORTS = [
   { width: 1000, height: 470 },
   { width: 960, height: 540 },
@@ -33,6 +33,8 @@ interface Fit {
   sideScroll: string[];
   /** Labels taller than two lines, with their line count. */
   tallLabels: string[];
+  /** Labels narrower than 1.8 characters' width (one character per line), unless a single character. */
+  narrowLabels: string[];
   /** Help lines narrower than eight characters' width. */
   narrowHelp: string[];
   /** The number of grid columns of the panel's layout. */
@@ -63,10 +65,16 @@ function measure(page: Page): Promise<Fit> {
       }
     }
     const tallLabels: string[] = [];
+    const narrowLabels: string[] = [];
     for (const el of panel.querySelectorAll(".hz-setting-label")) {
       const lh = parseFloat(getComputedStyle(el).lineHeight);
       const lines = el.getBoundingClientRect().height / lh;
       if (lines > 2.5) tallLabels.push(`${el.textContent ?? ""}: ${lines.toFixed(1)} lines`);
+      const fs = parseFloat(getComputedStyle(el).fontSize);
+      const w = el.getBoundingClientRect().width;
+      if ((el.textContent ?? "").length > 1 && w < 1.8 * fs) {
+        narrowLabels.push(`${el.textContent ?? ""}: ${w.toFixed(0)}px`);
+      }
     }
     const narrowHelp: string[] = [];
     for (const el of panel.querySelectorAll(".hz-setting .hz-help")) {
@@ -77,7 +85,7 @@ function measure(page: Page): Promise<Fit> {
     const layout = panel.querySelector(".hz-settings-layout");
     const layoutColumns =
       layout === null ? 0 : getComputedStyle(layout).gridTemplateColumns.split(" ").length;
-    return { outside, sideScroll, tallLabels, narrowHelp, layoutColumns };
+    return { outside, sideScroll, tallLabels, narrowLabels, narrowHelp, layoutColumns };
   });
 }
 
@@ -85,6 +93,7 @@ function expectFits(fit: Fit, where: string): void {
   expect(fit.outside, `${where}: controls outside the panel`).toEqual([]);
   expect(fit.sideScroll, `${where}: sideways scroll`).toEqual([]);
   expect(fit.tallLabels, `${where}: labels over two lines`).toEqual([]);
+  expect(fit.narrowLabels, `${where}: labels narrower than two characters`).toEqual([]);
   expect(fit.narrowHelp, `${where}: help squeezed to a column`).toEqual([]);
 }
 
