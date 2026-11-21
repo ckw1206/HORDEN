@@ -2357,6 +2357,41 @@
 - **Reversal:** drop `attackRangeMax` from the class records and route the four reads back to `fillAbilityStats` plus `applyTunings`; R-20.13 gets a tombstone.
 - **Date:** 2026-11-21.
 
+## D-574 — Loot flicker: measured; the Ultimate pulse and the heap sparkle slowed under the flicker band (rule R-24.7, R-24.9, R-25.6)
+
+- **Source:** the owner reported that loot on the ground still flickers after D-560. Ruled for this change: measure before fixing; the Ultimate pulse at 1.2 Hz and 8% with the beam's width not pulsing (owner-approved); pass criteria set from the data, a pickup measured against an empty control crop (the coordinator's ruling, which replaced a high-frequency ratio criterion the data showed invalid).
+- **Measurement:** `tests/browser/loot-flicker.spec.ts` (`@LootFlicker`) mounts `createRunRenderer` with synthetic snapshots and stands every gear tier, the two crystals and the three gold tiers in a row, with an empty control spot, at 2, 6, 15 and 30 m in front of the player. Each row is drawn 240 frames at 1/60 s with the camera still and orbiting at 0.5 rad/s (the row turns with the camera, so each pickup keeps its place on screen while the view of it turns; measured drift 0.00 px), post on and off, reduced motion on and off. A 64 px crop is read after every draw. Per crop:
+  - pop rate: frames where more than 5% of the pixels, at least 16, change luma by more than 48 of 255;
+  - blink rate: the same for changes that go straight back;
+  - flicker amplitude: the largest swing of the mean luma at or above 2 Hz, from a Hann-windowed DFT of the 240 frames, in luma levels either side.
+  With the camera still these are taken over the pickup's own pixels (more than 12 luma levels from the empty crop in any frame). Under the orbit the ground and props sweeping through a crop change it too, so a pickup is read over the busier of two baselines on the same arc: the empty control crop and the same pickup with reduced motion. The 30 m row's left end (Common to Ember Shard) stands behind a platform and has no pixels of its own there.
+- **The high-frequency ratio was dropped:** Σ|L(t+1) − 2L(t) + L(t−1)| / Σ|L(t+1) − L(t)| scores 2 for any aliased edge that steps once, at any speed. The empty control crop scored 1.84 under the orbit and still pickups moving a few pixels scored 1.5 to 1.96 (SwiftShader, post off), so no threshold on it separates flicker from motion.
+- **Findings, flicker amplitude, origin/dev → this change** (still camera: own pixels; orbit: over the baselines; RM off; Common is 0.35 → 0.35 at 2 m and 0.38 → 0.38 at 6 m post on, hidden from 15 m):
+
+  | Apple M4 (ANGLE Metal), post on | Rare | Epic | Ember | Aether | Coin | Pouch | Heap | Ultimate |
+  |---|---|---|---|---|---|---|---|---|
+  | still, 2 m | 0.07 → 0.06 | 0.10 → 0.11 | 0.22 → 0.23 | 0.26 → 0.22 | 0.26 → 0.26 | 0.29 → 0.17 | 1.04 → 0.30 | 0.69 → 0.62 |
+  | still, 6 m | 0.07 → 0.07 | 0.09 → 0.10 | 0.14 → 0.17 | 0.31 → 0.25 | 0.53 → 0.52 | 0.44 → 0.13 | **1.82** → 0.23 | **2.21** → 0.66 |
+  | still, 15 m | 0.09 → 0.09 | 0.11 → 0.12 | 0.66 → 0.66 | 0.66 → 0.65 | 0.75 → 0.76 | 0.27 → 0.26 | **3.53** → 0.81 | **3.28** → 0.32 |
+  | still, 30 m | — | — | — | 0.76 → 0.75 | 0.65 → 0.65 | 0.74 → 0.73 | **3.41** → 0.61 | **4.32** → 0.15 |
+  | orbit, 2 m | 0.08 → 0.08 | −0.01 → 0.00 | 0.02 → 0.01 | −0.01 → −0.05 | 0.09 → −0.04 | 0.36 → 0.06 | 0.92 → 0.08 | 0.30 → 0.20 |
+  | orbit, 6 m | −0.06 → −0.06 | −0.04 → −0.05 | −0.15 → −0.14 | −0.11 → −0.13 | −0.04 → −0.09 | 0.08 → −0.10 | **1.62** → 0.13 | **2.50** → 0.09 |
+
+  The SwiftShader runs (linux/amd64, `mcr.microsoft.com/playwright:v1.64.1-noble`) agree within 0.2 post on (heap 1.75 to 3.49 → 0.26 to 0.83; Ultimate 2.17 to 4.33 → 0.08 to 0.52 from 6 m). Post off, the Ultimate swings 2.35 / 0.84 / 1.69 / 5.73 → 0.44 / 0.29 / 0.33 / 0.52 at 2 / 6 / 15 / 30 m (M4 post off: 2.29 / 0.70 / 1.58 / 5.19 → 0.38 / 0.30 / 0.23 / 0.16). Orbit rows at 15 and 30 m stay within ±0.13 for both tiers. On origin/dev the Ultimate's peak is at 3 Hz (its pulse), the heap's at 2 Hz (its sparkle).
+- **Findings, pops and blinks:** post on, no pickup's own pixels pop or blink on either platform, before or after; under the orbit no pickup adds more than 0.02 over its baselines. Post off, the Ultimate's own pixels pop in 58 / 62 / 60 / 18% of frames at 2 / 6 / 15 / 30 m on SwiftShader (M4: 55 / 37 / 0 / 0%) before, 0% after: without antialiasing its 3 Hz swelling ring steps whole pixel rows. The Common parcel pops in 3.3% of frames at 6 m on SwiftShader post off, before and after (inherited, every other cell 0).
+- **Hypotheses:** H3 (the Ultimate's 3 Hz ±15% pulse) **confirmed**, the largest swing measured, and the pops post off. A sixth source, not on the list, **confirmed**: the gold heap's sparkle, which blinks from nothing to full size at 2 Hz. H1 (toon band popping) **not confirmed**: no gear container pops or blinks with post on, and their flicker stays at or under 0.38 (0.57 post off). H2 (bloom on the beam) **not confirmed**: the Rare beam, which never pulsed, swings at most 0.10 post on. H5 (coplanar faces) **refuted**: `tests/unit/render/models/loot-coplanar.test.ts` finds no two parts of a loot recipe in one plane, facing the same way and overlapping in two colours, and does find such a pair when one is built for it. H4 (the ring on sloped ground) and H6 (a lane change on a gold merge) were not measured: the scene is flat and the spec has no merge.
+- **Decision:** the Ultimate pulses at 1.2 Hz by 8% either side (`LOOT_PULSE_FAST_HZ`, `LOOT_PULSE_FAST_AMP`); Epic keeps 0.8 Hz by 15%. No beam pulses in width: the pulse scales the pickup and the Ultimate's ring only. The heap sparkle blinks at 1.2 Hz (`LOOT_SPARKLE_HZ`), the Ultimate's rate. **Coordinator's call, owner to confirm:** the sparkle rate; the ruling named only the Ultimate.
+- **Gates (`@LootFlicker`), set from the cells above:**
+  - reduced motion, still camera: no pop, no blink and no flicker beyond rounding on any pickup's own pixels (R-25.6);
+  - motion, still camera: own pixels pop or blink in at most 5% of frames (after: 3.3% at most, the Common parcel post off; origin/dev: the Ultimate at 18 to 62% post off) and swing at most 1.5 luma levels at 2 Hz or above (after: 1.22 at most, the coin at 15 m on the M4 post off, which this change does not touch; origin/dev: 1.58 to 5.73 on the Ultimate and 1.75 to 3.53 on the heap from 6 m out);
+  - orbit: a pickup adds at most 0.05 to the pop or blink rate and 1.5 luma levels of flicker over its baselines (origin/dev: heap 1.62 and Ultimate 2.50 at 6 m on the M4).
+  - 2 Hz is the band's edge because WCAG 2.2 success criterion 2.3.1 limits flashes to three in any one second (https://www.w3.org/TR/WCAG22/#three-flashes-or-below-threshold); 2 Hz leaves a margin under it.
+- **Revert-check:** with origin/dev's `render/scene/loot-actors.ts` the spec fails in 14 cells on the M4 and 16 on SwiftShader: post off, the Ultimate's pops (still 2 and 6 m on the M4, 2 to 30 m on SwiftShader; orbit 6 m) and its 3 Hz flicker (still 2, 15 and 30 m); post on, the heap's 2 Hz and the Ultimate's 3 Hz flicker (still 6, 15 and 30 m; orbit 6 m). With this change it passes on both. The two new unit tests fail on origin/dev's file as well.
+- **Amended in the same change:** `09` §15.3 and §10.10. R-24.7 and R-24.9 are unchanged: they name a slow and a fast pulse and a sparkle, no rate.
+- **Tests:** `tests/browser/loot-flicker.spec.ts`; `tests/unit/render/scene/loot-actors.test.ts` (the Ultimate at 1.2 Hz and 8%, the ring swelling with it, every beam one width; the sparkle under 2 Hz); `tests/unit/render/models/loot-coplanar.test.ts`.
+- **Reversal:** restore the three constants and the beam's pulsed width in `render/scene/loot-actors.ts`.
+- **Date:** 2026-11-21.
+
 ## D-579 — Bigger ultimates, area effects drawn at their reach, more ground marks and larger casts and impacts (rule R-25.11, R-25.12, R-25.4, R-32.5)
 
 - **Source:** the owner, after a playtest: the Archer's ultimate animation looks too weak; make it bigger and more powerful, and review the other two characters' ultimates too; and enrich the skill effects. Owner-approved, including the ultimate bounds of 0.5 s cast, 0.6 s impact and 1.4 s linger.

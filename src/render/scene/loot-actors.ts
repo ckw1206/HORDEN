@@ -10,7 +10,8 @@
  * - `rings` — the Ultimate's ground ring;
  * - `sparkles` — the gold heap's sparkle (`R-24.9`).
  *
- * Motion runs off a cosmetic clock summed from the frame times; under reduced motion a
+ * Epic and Ultimate pulse the pickup and the Ultimate's ring, never the beam's width. Motion runs
+ * off a cosmetic clock summed from the frame times; under reduced motion a
  * pickup sits still and the pulse and sparkle blink are off, while the beam, ring and tier
  * shapes stay, so the tier never depends on motion.
  */
@@ -44,18 +45,26 @@ export const LOOT_BOB_AMP_M = 0.08;
 export const LOOT_BOB_HZ = 0.6;
 /** Presentation choice (no rule ID): Epic's slow pulse, hertz. */
 export const LOOT_PULSE_SLOW_HZ = 0.8;
-/** Presentation choice (no rule ID): Ultimate's fast pulse, hertz. */
-export const LOOT_PULSE_FAST_HZ = 3.0;
-/** Presentation choice (no rule ID): the pulse's size swing either side of 1, a fraction. */
+/**
+ * Presentation choice (no rule ID): Ultimate's fast pulse, hertz. Faster than Epic's, slow enough
+ * not to read as flicker (`DECISIONS.md` D-574).
+ */
+export const LOOT_PULSE_FAST_HZ = 1.2;
+/** Presentation choice (no rule ID): Epic's pulse, its size swing either side of 1, a fraction. */
 export const LOOT_PULSE_AMP = 0.15;
+/** Presentation choice (no rule ID): Ultimate's pulse, its size swing either side of 1 (D-574). */
+export const LOOT_PULSE_FAST_AMP = 0.08;
 /** Presentation choice (no rule ID): the beam's radius, metres. */
 export const LOOT_BEAM_RADIUS_M = 0.12;
 /** Presentation choice (no rule ID): the Ultimate ground ring's outer radius, metres. */
 export const LOOT_RING_RADIUS_M = 0.9;
 /** Presentation choice (no rule ID): the ring's height above the ground, against z-fighting, metres. */
 export const LOOT_RING_LIFT_M = 0.03;
-/** Presentation choice (no rule ID): the heap sparkle's rate, hertz. */
-export const LOOT_SPARKLE_HZ = 2.0;
+/**
+ * Presentation choice (no rule ID): the heap sparkle's rate, hertz. Under the flicker band, as the
+ * Ultimate's pulse is (D-574).
+ */
+export const LOOT_SPARKLE_HZ = 1.2;
 /** Presentation choice (no rule ID): the heap sparkle's height above the pickup's centre, metres. */
 export const LOOT_SPARKLE_LIFT_M = 0.45;
 
@@ -69,6 +78,8 @@ export interface LootLaneSpec {
   readonly beamToken: PaletteToken | null;
   /** The pulse's rate in hertz; `0` for no pulse (`R-24.7`: Epic slow, Ultimate fast). */
   readonly pulseHz: number;
+  /** The pulse's size swing either side of 1, a fraction. */
+  readonly pulseAmp: number;
   readonly ring: boolean;
   readonly sparkle: boolean;
 }
@@ -79,30 +90,39 @@ function spec(
   beamM: number,
   beamToken: PaletteToken | null,
   pulseHz: number,
+  pulseAmp = 0,
   ring = false,
   sparkle = false,
 ): LootLaneSpec {
-  return { lane, scale, beamM, beamToken, pulseHz, ring, sparkle };
+  return { lane, scale, beamM, beamToken, pulseHz, pulseAmp, ring, sparkle };
 }
 
 /** Every loot lane's behaviour (`R-24.7`, `R-24.9`), in lane order. */
 export const LOOT_LANES: readonly LootLaneSpec[] = [
   spec(MESH_KIND.LOOT_GEAR_COMMON, 1, 0, null, 0),
   spec(MESH_KIND.LOOT_GEAR_RARE, 1, DROP_BEAM_RARE_M, "drop.rare", 0),
-  spec(MESH_KIND.LOOT_GEAR_EPIC, 1, DROP_BEAM_EPIC_M, "drop.epic", LOOT_PULSE_SLOW_HZ),
+  spec(
+    MESH_KIND.LOOT_GEAR_EPIC,
+    1,
+    DROP_BEAM_EPIC_M,
+    "drop.epic",
+    LOOT_PULSE_SLOW_HZ,
+    LOOT_PULSE_AMP,
+  ),
   spec(
     MESH_KIND.LOOT_GEAR_ULTIMATE,
     1,
     DROP_BEAM_ULTIMATE_M,
     "drop.ultimate",
     LOOT_PULSE_FAST_HZ,
+    LOOT_PULSE_FAST_AMP,
     true,
   ),
   spec(MESH_KIND.LOOT_EMBER_SHARD, 1, 0, null, 0),
   spec(MESH_KIND.LOOT_AETHER_CORE, 1, 0, null, 0),
   spec(MESH_KIND.GOLD_COIN, GOLD_PICKUP_SCALE[0]!, 0, null, 0),
   spec(MESH_KIND.GOLD_POUCH, GOLD_PICKUP_SCALE[1]!, 0, null, 0),
-  spec(MESH_KIND.GOLD_HEAP, GOLD_PICKUP_SCALE[2]!, 0, null, 0, false, true),
+  spec(MESH_KIND.GOLD_HEAP, GOLD_PICKUP_SCALE[2]!, 0, null, 0, 0, false, true),
 ];
 
 /** The pooled effect sets and the per-frame pass over the loot lanes. */
@@ -197,7 +217,7 @@ export function createLootActors(): LootActors {
           const spin = moving ? t * LOOT_SPIN_RAD_S + phase : 0;
           const bob = moving ? LOOT_BOB_AMP_M * Math.sin(TWO_PI * LOOT_BOB_HZ * t + phase) : 0;
           const pulse =
-            moving && s.pulseHz > 0 ? 1 + LOOT_PULSE_AMP * Math.sin(TWO_PI * s.pulseHz * t) : 1;
+            moving && s.pulseHz > 0 ? 1 + s.pulseAmp * Math.sin(TWO_PI * s.pulseHz * t) : 1;
           const size = s.scale * pulse;
           FX[0] = x;
           FX[1] = y + bob;
@@ -215,10 +235,11 @@ export function createLootActors(): LootActors {
               FX[0] = x;
               FX[1] = groundY + s.beamM / 2;
               FX[2] = z;
+              // The beam's width holds still: a thin bright line swelling reads as flicker (D-574).
               FX[3] = 0;
-              FX[4] = pulse;
+              FX[4] = 1;
               FX[5] = s.beamM;
-              FX[6] = pulse;
+              FX[6] = 1;
               composeFx(beams.matrices, b * MATRIX_FLOATS);
               writeToken(beams.colors, b * COLOR_FLOATS, s.beamToken);
             }

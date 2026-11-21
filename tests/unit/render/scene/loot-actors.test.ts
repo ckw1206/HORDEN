@@ -217,7 +217,8 @@ describe("loot pickup motion and effects (R-24.7, R-24.9)", () => {
     };
     const epic = sample(MESH_KIND.LOOT_GEAR_EPIC, false);
     const ultimate = sample(MESH_KIND.LOOT_GEAR_ULTIMATE, false);
-    expect(crossings(ultimate.sizes)).toBeGreaterThan(crossings(epic.sizes) * 2);
+    // 1.2 Hz against 0.8 Hz: half as many crossings again (D-574).
+    expect(crossings(ultimate.sizes)).toBeGreaterThan(crossings(epic.sizes) * 1.3);
     expect(Math.max(...epic.sizes)).toBeGreaterThan(Math.min(...epic.sizes) + 0.05);
     expect(new Set(epic.ys.map((y) => y.toFixed(4))).size).toBeGreaterThan(10);
     expect(new Set(epic.yaws.map((y) => y.toFixed(4))).size).toBeGreaterThan(10);
@@ -226,6 +227,59 @@ describe("loot pickup motion and effects (R-24.7, R-24.9)", () => {
     expect(new Set(still.sizes.map((s) => s.toFixed(5))).size).toBe(1);
     expect(new Set(still.ys.map((y) => y.toFixed(5))).size).toBe(1);
     expect(new Set(still.yaws.map((y) => y.toFixed(5))).size).toBe(1);
+  });
+});
+
+describe("the Ultimate's pulse does not read as flicker (R-24.7, D-574)", () => {
+  it("pulses at 1.2 Hz by 8% either side, and the beams keep their width", () => {
+    const bridge = createSnapshotBridge();
+    const actors = createLootActors();
+    const lanes = [MESH_KIND.LOOT_GEAR_EPIC, MESH_KIND.LOOT_GEAR_ULTIMATE];
+    const snap = makeSnapshot(rowsOf(lanes), { tick: 1, alpha: 1, player: PLAYER });
+    const sizes: number[] = [];
+    const ringSizes: number[] = [];
+    const beamWidths = new Set<string>();
+    // Five seconds at 60 frames a second: six whole cycles at 1.2 Hz.
+    for (let i = 0; i < 300; i += 1) {
+      bridge.update(snap);
+      actors.update(bridge.pools, 1 / 60, false);
+      sizes.push(scaleOf(bridge.pools[MESH_KIND.LOOT_GEAR_ULTIMATE]!.matrices, 0, 0));
+      ringSizes.push(scaleOf(actors.rings.matrices, 0, 0));
+      for (let b = 0; b < actors.beams.live; b += 1) {
+        beamWidths.add(scaleOf(actors.beams.matrices, b * MATRIX_FLOATS, 0).toFixed(6));
+        beamWidths.add(scaleOf(actors.beams.matrices, b * MATRIX_FLOATS, 2).toFixed(6));
+      }
+    }
+    const rest = sizes.reduce((a, b) => a + b, 0) / sizes.length;
+    expect(Math.max(...sizes) / rest).toBeCloseTo(1.08, 2);
+    expect(Math.min(...sizes) / rest).toBeCloseTo(0.92, 2);
+    // The ring swells with the chest; the beams of both tiers keep one width.
+    expect(Math.max(...ringSizes)).toBeCloseTo(1.08, 2);
+    expect([...beamWidths]).toEqual([(1).toFixed(6)]);
+    // Rising crossings of the rest size: six cycles, the first rising at t = 0 before any sample.
+    let rising = 0;
+    for (let i = 1; i < sizes.length; i += 1)
+      if (sizes[i - 1]! < rest && sizes[i]! >= rest) rising += 1;
+    expect(rising).toBe(5);
+  });
+
+  it("blinks the heap sparkle under 2 Hz, as the Ultimate pulses", () => {
+    const bridge = createSnapshotBridge();
+    const actors = createLootActors();
+    const snap = makeSnapshot(rowsOf([MESH_KIND.GOLD_HEAP]), { tick: 1, alpha: 1, player: PLAYER });
+    const sizes: number[] = [];
+    for (let i = 0; i < 300; i += 1) {
+      bridge.update(snap);
+      actors.update(bridge.pools, 1 / 60, false);
+      sizes.push(scaleOf(actors.sparkles.matrices, 0, 0));
+    }
+    // 1.2 Hz over five seconds is six cycles: five or six rising crossings of the middle, by phase
+    // (2 Hz would give ten).
+    let rising = 0;
+    for (let i = 1; i < sizes.length; i += 1)
+      if (sizes[i - 1]! < 0.5 && sizes[i]! >= 0.5) rising += 1;
+    expect(rising).toBeGreaterThanOrEqual(5);
+    expect(rising).toBeLessThanOrEqual(6);
   });
 });
 
