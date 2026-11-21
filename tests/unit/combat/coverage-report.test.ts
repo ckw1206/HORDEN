@@ -42,7 +42,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-22.6": "retired (tombstone), replaced by R-22.15; no test can name a retired rule",
   "R-22.9":
     "constants retired by R-22.20 (the stat-clamp and heartwood constants it still lists are named by R-22.7 and R-22.8)",
-  "R-4.1": "render camera constants; no unit test names the rig (browser evidence owns it)",
   "R-4.3": "not implemented: camera collision push-in",
   "R-4.7": "render camera is read-only by construction; no test names the invariant",
   "R-11.19": "no MVP encounter spawns a mini-boss; existing tests cite it outside their titles",
