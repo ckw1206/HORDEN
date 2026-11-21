@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun } from "./p2-flow";
 import { allCueFiles, CUE_DEFS, cueDef, EVENT_BINDINGS } from "@/services/audio";
+import { encodeWav, renderSynth, SYNTH_PATHS } from "@/services/audio/synth";
 
 /**
  * `[P1-audio]` — sound reaches the browser's audio engine (`DECISIONS.md` D-540, `R-31.1`,
@@ -11,7 +12,8 @@ import { allCueFiles, CUE_DEFS, cueDef, EVENT_BINDINGS } from "@/services/audio"
  * test API (`DECISIONS.md` D-11), so an init script observes the real WebAudio calls from
  * outside: it subclasses `AudioContext` to keep every context, wraps `fetch` and
  * `decodeAudioData` so each decoded buffer is known by the file it came from, and wraps
- * `AudioBufferSourceNode.start` to log which file each started voice plays. A voice is
+ * `AudioBufferSourceNode.start` to log which file each started voice plays; a synthesized
+ * sound (`R-31.17`), which is never fetched, is known by the hash of its WAV bytes. A voice is
  * therefore evidence that a cue fired and its file loaded, decoded and reached the output
  * graph, not merely that a counter moved.
  *
@@ -29,7 +31,19 @@ interface Probe {
   started: string[];
 }
 
-function installAudioProbe(): void {
+/** FNV-1a of a synth path's WAV bytes, as the loader produces them (`R-31.17`), to its path. */
+function synthHashes(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const path of SYNTH_PATHS) {
+    const bytes = new Uint8Array(encodeWav(renderSynth(path)));
+    let h = 0x811c9dc5;
+    for (let i = 0; i < bytes.length; i += 1) h = Math.imul(h ^ bytes[i]!, 0x01000193);
+    out[(h >>> 0).toString(16)] = path;
+  }
+  return out;
+}
+
+function installAudioProbe(synthByHash: Record<string, string>): void {
   const probe: Probe = { contexts: [], started: [] };
   (window as unknown as { __audioProbe: Probe }).__audioProbe = probe;
   const Real = window.AudioContext;
@@ -63,7 +77,15 @@ function installAudioProbe(): void {
     this: BaseAudioContext,
     data: ArrayBuffer,
   ): Promise<AudioBuffer> {
-    const url = bufferUrl.get(data);
+    // A synthesized sound is never fetched: it is known by the hash of its WAV bytes, taken
+    // before the decode detaches them.
+    let url = bufferUrl.get(data);
+    if (url === undefined) {
+      const bytes = new Uint8Array(data);
+      let h = 0x811c9dc5;
+      for (let i = 0; i < bytes.length; i += 1) h = Math.imul(h ^ bytes[i]!, 0x01000193);
+      url = synthByHash[(h >>> 0).toString(16)];
+    }
     const decoded = await realDecode.call(this, data);
     if (url !== undefined) decodedUrl.set(decoded, url);
     return decoded;
@@ -75,7 +97,11 @@ function installAudioProbe(): void {
   ): void {
     const url = this.buffer === null ? undefined : decodedUrl.get(this.buffer);
     if (url !== undefined)
-      probe.started.push(url.slice(url.indexOf("assets/audio/") + "assets/audio/".length));
+      probe.started.push(
+        url.startsWith("synth:")
+          ? url
+          : url.slice(url.indexOf("assets/audio/") + "assets/audio/".length),
+      );
     realStart.apply(this, args);
   };
 }
@@ -104,6 +130,7 @@ test.describe("[P1-audio] sound, production build", () => {
     expect(KILL_FILES.size).toBeGreaterThan(0);
     for (const file of KILL_FILES) expect(HIT_FILES.has(file) || CLICK_FILES.has(file)).toBe(false);
     for (const file of HIT_FILES) expect(CLICK_FILES.has(file)).toBe(false);
+    expect(Object.keys(synthHashes())).toHaveLength(SYNTH_PATHS.length);
     expect(CUE_DEFS.length).toBeGreaterThan(20);
     expect(allCueFiles().length).toBeGreaterThan(40);
   });
@@ -113,7 +140,7 @@ test.describe("[P1-audio] sound, production build", () => {
   }) => {
     test.setTimeout(240_000);
     const diagnostics = collectErrors(page);
-    await page.addInitScript(installAudioProbe);
+    await page.addInitScript(installAudioProbe, synthHashes());
     await page.goto("/");
     await expect(page.getByTestId("start-play")).toBeVisible({ timeout: 60_000 });
 
