@@ -212,12 +212,8 @@ is built in the script (the pack has none).
 `MODEL_LOOT_TRIANGLES_MAX` triangles. No drop draws them: a gear pickup draws its rarity's
 container, a procedural recipe (`R-24.7`, `DECISIONS.md` D-566). The files and the script stay;
 `loot-glb.test.ts` still holds the files to `R-27.5` and `characters-skin.test.ts` reads
-`loot_sword.glb` for `R-27.16`. `render/models/loot-items` is the registry (a lookup, no switch)
-from a gear base item id to a mesh key, and it maps no item. The render snapshot's loot row
-still names its item through the optional `lootItems` lane (`02` §9.1, a read-only projection:
-no sim state, not in the `R-16.5` fold), and the bridge would route a row whose item had an
-enabled mesh into that mesh's pool (`render/scene/loot-item-meshes`); with no item mapped,
-no pool is made and nothing is loaded.
+`loot_sword.glb` for `R-27.16`. Nothing in the game loads them: there is no item-mesh registry,
+the render snapshot's loot row names only its lane (`02` §9.1), and the bridge has no item pool.
 
 **Class icons.** The build also renders a 128-pixel head-and-shoulders still of each class
 (`<class>-icon.png`, transparent) for the camp roster and the creature collection, where a

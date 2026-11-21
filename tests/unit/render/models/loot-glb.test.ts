@@ -1,7 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BASE_ITEMS } from "@/content/gear";
-import { LOOT_ITEM_FILES, lootItemKey } from "@/render/models";
 import { MODEL_GLTF_MATERIALS_MAX, MODEL_LOOT_TRIANGLES_MAX } from "@/render/models/joints";
 
 /**
@@ -59,12 +57,5 @@ describe.each(["loot_sword", "loot_bow", "loot_axe"])("loot file %s", (file) => 
     for (let i = 0; i < 3; i += 1) expect(Math.abs((lo[i]! + hi[i]!) / 2)).toBeLessThan(0.02);
     // A pickup is small: its longest side is well under a metre.
     expect(Math.max(...hi.map((h, i) => h - lo[i]!))).toBeLessThan(0.8);
-  });
-});
-
-describe("the loot registry — R-24.7", () => {
-  it("routes no gear base item to a mesh, so every gear drop draws its rarity container", () => {
-    for (const base of BASE_ITEMS) expect(lootItemKey(base.id), base.id).toBeNull();
-    expect(Object.keys(LOOT_ITEM_FILES)).toEqual([]);
   });
 });

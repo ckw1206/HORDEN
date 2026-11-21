@@ -160,7 +160,6 @@ import { createBossActors } from "./boss-actors";
 import { createEnemyActors } from "./enemy-actors";
 import { createCharacterActors } from "./character-actors";
 import { skillFiresAlongAim } from "./skill-action";
-import { createLootItemMeshes } from "./loot-item-meshes";
 import {
   createGradientMap,
   createOutlineMaterial,
@@ -648,14 +647,6 @@ function assemble(
     animator.tell(handle, fraction);
   };
   // Loot beams, ground rings and heap sparkles (`09` §15.3, R-24.7, R-24.9).
-  // Loot item meshes (`23` §8): a gear pickup with a mesh draws it; the pools are the bridge's.
-  const lootItemMeshes = createLootItemMeshes(
-    typeof (view as { fetch?: unknown }).fetch === "function" ? import.meta.env.BASE_URL : null,
-    scene,
-    bridge.itemPools,
-    library.get(LANE_MATERIAL.loot),
-    bridge.itemEnabled,
-  );
   const loot = createLootActors();
   const lootMeshes = createLootMeshes(loot, effectsRoot);
   let frameSnapshot: Readonly<RenderSnapshot> | null = null;
@@ -1083,9 +1074,8 @@ function assemble(
       }
       // A held frame redraws loot rows that already carry their bob, spin and pulse, and the
       // beams placed from them, so it must not apply them again (R-28.8).
-      if (!held) loot.update(bridge.pools, animDt, reducedMotion, bridge.itemPools);
+      if (!held) loot.update(bridge.pools, animDt, reducedMotion);
       lootMeshes.sync();
-      lootItemMeshes.sync(bridge.itemPools);
       numbers.update(animDt);
       frameSnapshot = snapshot;
       numbers.flush(headOf, snapshot.tick);
@@ -1307,7 +1297,6 @@ function assemble(
       statusFx.dispose();
       shadowMesh.dispose();
       lootMeshes.dispose();
-      lootItemMeshes.dispose();
       library.dispose();
       gradientMap.dispose();
       canvas.remove();

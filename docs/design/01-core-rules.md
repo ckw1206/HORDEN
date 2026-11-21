@@ -1879,9 +1879,9 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | Drop | Colour token | Hex | Beam height | Shape |
 |---|---|---|---|---|
 | Gear, common | `drop.common` | `#E8E4DA` | 0 m (no beam) | parcel: a wrapped bundle tied with twine |
-| Gear, rare | `drop.rare` | `#4DA3FF` | `DROP_BEAM_RARE_M` | satchel: a bag with a flap and a strap |
+| Gear, rare | `drop.rare` | `#4DA3FF` | `DROP_BEAM_RARE_M` | satchel: a soft bag, wider at the bottom, with a flap and a strap |
 | Gear, epic | `drop.epic` | `#B45CFF` | `DROP_BEAM_EPIC_M` | banded chest: a small chest with metal bands; slow pulse |
-| Gear, ultimate | `drop.ultimate` | `#FFB21E` | `DROP_BEAM_ULTIMATE_M` | ornate chest: a domed lid and corner caps; fast pulse and ground ring |
+| Gear, ultimate | `drop.ultimate` | `#FFB21E` | `DROP_BEAM_ULTIMATE_M` | ornate chest: a domed lid and corner caps, each in a tone other than the body's; fast pulse and ground ring |
 | Ember Shard | `drop.shard` | `#3FD6C4` | 0 m | small crystal |
 | Aether Core | `drop.core` | `#E05BB5` | 0 m | large crystal |
 | XP orb small / medium / large | `xp.small` / `xp.medium` / `xp.large` | `#7FE3FF` / `#4CF08A` / `#C07BFF` | 0 m | sphere |

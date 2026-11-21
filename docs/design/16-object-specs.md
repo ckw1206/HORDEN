@@ -1111,9 +1111,11 @@ Pickups and projectiles are unlit with no outline (`09` §10.9). Sizes are fract
 | `xp_orb` (5) | gem octahedron `1.4d`; inner icosahedron `0.7d`; spins about Y and bobs | `orb_xp`, inner `physical` |
 | `heal_globe` (6) | sphere `1.4d`; plus sign from two boxes `1.0d × 0.3d × 0.3d`; bobs | `orb_heal`, plus `flower_white` |
 | `loot_gear_common` (17) | parcel: a box bundle, two crossing twine bands, a knot and two bow loops on top | body `drop.common`, twine `bark` |
-| `loot_gear_rare` (18) | satchel: a box body on a lying cylinder, a lid band, a front flap, a buckle, a strap of three bars over the top | body `drop.rare`, buckle `flower_gold`, strap `bark` |
-| `loot_gear_epic` (19) | banded chest: a box body, a flat lid, two upright bands and a lid seam band, a lock plate | body `drop.epic`, bands `stone`, lock `ink` |
-| `loot_gear_ultimate` (20) | ornate chest: a box body, a domed lid (a cylinder along X), eight corner caps (octahedra), a front jewel | body `drop.ultimate`, caps `stone`, jewel `demon_glow` |
+| `loot_gear_rare` (18) | satchel: a rounded body (a squashed sphere) under a narrower box mouth, so it is wider at the bottom; a flap over the top and down the front, a buckle, a strap of two bars leaning in to a peak | body `drop.rare`, flap `bark`, buckle `flower_gold`, strap `ink` |
+| `loot_gear_epic` (19) | banded chest: a box body, a flat lid, two upright bands and a lid seam band, a lock plate at the front | body `drop.epic`, bands `stone`, lock `ink` |
+| `loot_gear_ultimate` (20) | ornate chest: a box body, a domed lid (a cylinder along X) with a lip over the front and back, eight corner caps (octahedra), a jewel at the front | body `drop.ultimate`, lid `bark`, caps `ink`, jewel `drop.core` |
+
+Unlit with no outline, two touching parts in one token draw as one flat shape, so a gear container's lid, flap, strap, caps and jewel take tokens other than the body's. A container's front faces `−Z`, toward the camera at yaw 0 (`R-4.2`), so it shows with reduced motion on.
 
 `portal`: a torus ring of radius `OBJ_PORTAL_RADIUS_M`, a base cylinder, two crystal pillars (octahedra) beside it, and a face disc scaled by the charge fraction (`07` §9.4); tokens `sanctum_light`, `stone`, `sanctum_mid`, face `sky_horizon`. Outlined, an individual mesh (`09` §3.1).
 

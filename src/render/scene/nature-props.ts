@@ -18,14 +18,19 @@
  */
 
 import {
+  Float32BufferAttribute,
   InstancedMesh,
   StaticDrawUsage,
   type BufferGeometry,
+  type Group,
   type Material,
+  type Mesh,
   type MeshBasicMaterial,
+  type MeshStandardMaterial,
   type MeshToonMaterial,
   type Object3D,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { obstacleModelsOf } from "@/render/models";
 import {
   NATURE_DECOR_CULL_MARGIN_M,
@@ -37,7 +42,6 @@ import {
 } from "@/render/models";
 import { decorPropInstances, requireMap, solidPropInstances, type RegionDef } from "@/content/maps";
 import { MATRIX_FLOATS } from "./instance-pool";
-import { mergedGeometry } from "./loot-item-meshes";
 import { composeInstanceMatrix } from "./snapshot-bridge";
 
 /**
@@ -411,4 +415,46 @@ function staticMesh(
   mesh.computeBoundingSphere();
   mesh.visible = false;
   return mesh;
+}
+
+/**
+ * A static glTF's meshes as one geometry with a linear vertex colour from each material: a mesh
+ * with several materials (a prop's palette slots) colours each material group from its own.
+ */
+export function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  scene.traverse((node) => {
+    const mesh = node as Mesh;
+    if (mesh.isMesh !== true) return;
+    const materials = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (
+      MeshStandardMaterial | undefined
+    )[];
+    const source = mesh.geometry.clone();
+    mesh.updateWorldMatrix(true, false);
+    source.applyMatrix4(mesh.matrixWorld);
+    for (const name of Object.keys(source.attributes)) {
+      if (name !== "position" && name !== "normal") source.deleteAttribute(name);
+    }
+    const geometry = source.index === null ? source : source.toNonIndexed();
+    const count = geometry.getAttribute("position").count;
+    const colors = new Float32Array(count * 3);
+    const groups =
+      geometry.groups.length > 0 ? geometry.groups : [{ start: 0, count, materialIndex: 0 }];
+    for (const group of groups) {
+      const c = materials[group.materialIndex ?? 0]?.color;
+      const end = Math.min(count, group.start + group.count);
+      for (let i = group.start; i < end; i += 1) {
+        colors[i * 3] = c?.r ?? 1;
+        colors[i * 3 + 1] = c?.g ?? 1;
+        colors[i * 3 + 2] = c?.b ?? 1;
+      }
+    }
+    geometry.clearGroups();
+    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    parts.push(geometry);
+  });
+  const merged = mergeGeometries(parts, false);
+  for (const part of parts) part.dispose();
+  if (merged === null) throw new Error("render/scene: a mesh could not be merged");
+  return merged;
 }

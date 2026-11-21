@@ -112,16 +112,10 @@ export interface LootActors {
   readonly sparkles: InstancePool;
   /**
    * Advance the cosmetic clock by `dtSeconds`, then move and light every live instance of the
-   * loot lanes in `pools` (the bridge's pools, indexed by lane). `itemPools` are the gear item
-   * meshes' pools: their rows spin and bob with the same motion. A pickup's phase keys on its
+   * loot lanes in `pools` (the bridge's pools, indexed by lane). A pickup's phase keys on its
    * entity handle, so it does not jump when another pickup is added or collected. Allocates nothing.
    */
-  update(
-    pools: readonly InstancePool[],
-    dtSeconds: number,
-    reducedMotion: boolean,
-    itemPools?: readonly InstancePool[],
-  ): void;
+  update(pools: readonly InstancePool[], dtSeconds: number, reducedMotion: boolean): void;
 }
 
 function writeToken(out: Float32Array, offset: number, token: PaletteToken): void {
@@ -173,7 +167,7 @@ export function createLootActors(): LootActors {
     rings,
     sparkles,
 
-    update(pools, dtSeconds, reducedMotion, itemPools): void {
+    update(pools, dtSeconds, reducedMotion): void {
       if (dtSeconds > 0 && Number.isFinite(dtSeconds)) clock[0] = clock[0]! + dtSeconds;
       const t = clock[0]!;
       beams.releaseAll();
@@ -258,27 +252,6 @@ export function createLootActors(): LootActors {
               writeToken(sparkles.colors, p * COLOR_FLOATS, "gold.large");
             }
           }
-        }
-      }
-
-      if (itemPools === undefined) return;
-      for (let k = 0; k < itemPools.length; k += 1) {
-        const pool = itemPools[k]!;
-        const m = pool.matrices;
-        for (let slot = 0; slot < pool.live; slot += 1) {
-          const o = slot * MATRIX_FLOATS;
-          const phase =
-            hash01((pool.ids[slot]! % TWO_POW_32) + MESH_KIND.LOOT_GEAR_COMMON) * TWO_PI;
-          FX[0] = m[o + 12]!;
-          FX[1] =
-            m[o + 13]! +
-            (reducedMotion ? 0 : LOOT_BOB_AMP_M * Math.sin(TWO_PI * LOOT_BOB_HZ * t + phase));
-          FX[2] = m[o + 14]!;
-          FX[3] = reducedMotion ? 0 : t * LOOT_SPIN_RAD_S + phase;
-          FX[4] = Math.hypot(m[o]!, m[o + 1]!, m[o + 2]!);
-          FX[5] = Math.hypot(m[o + 4]!, m[o + 5]!, m[o + 6]!);
-          FX[6] = Math.hypot(m[o + 8]!, m[o + 9]!, m[o + 10]!);
-          composeFx(m, o);
         }
       }
     },

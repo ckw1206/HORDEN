@@ -105,7 +105,6 @@ export {
   MODEL_ENEMY_TRIANGLES_MAX,
   MODEL_FOOT_TOL_M,
 } from "./joints";
-export { LOOT_ITEM_FILES, lootItemKey } from "./loot-items";
 export { assertModel, partBounds, validateModel } from "./validate";
 export type { ModelCheckContext, ModelViolation } from "./validate";
 export { ANIM_SLOTS, HIT_FLASH_GAIN_TIERS, createAnimator, hash01 } from "./animate";

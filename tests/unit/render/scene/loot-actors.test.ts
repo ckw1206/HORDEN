@@ -262,7 +262,7 @@ describe("loot pools: allocate, release, zero live (R-23.12, R-23.19)", () => {
 describe("loot motion keys on the entity, not the row slot (09 §15.3)", () => {
   const spinOf = (m: Float32Array, o: number): number => Math.atan2(-m[o + 2]!, m[o]!);
 
-  function frame(indices: readonly number[], itemPools = false) {
+  function frame(indices: readonly number[]) {
     const bridge = createSnapshotBridge();
     const actors = createLootActors();
     const rows = indices.map((index) => ({
@@ -274,7 +274,7 @@ describe("loot motion keys on the entity, not the row slot (09 §15.3)", () => {
     const snap = makeSnapshot(rows, { tick: 1, alpha: 1, player: PLAYER });
     for (let i = 0; i < 30; i += 1) {
       bridge.update(snap);
-      actors.update(bridge.pools, 1 / 60, false, itemPools ? bridge.itemPools : undefined);
+      actors.update(bridge.pools, 1 / 60, false);
     }
     return bridge.pools[MESH_KIND.LOOT_GEAR_RARE]!;
   }
@@ -288,6 +288,17 @@ describe("loot motion keys on the entity, not the row slot (09 §15.3)", () => {
     const bBoth = both.live - 1;
     expect(spinOf(alone.matrices, 0)).toBeCloseTo(spinOf(both.matrices, bBoth * MATRIX_FLOATS), 5);
     expect(alone.matrices[13]).toBeCloseTo(both.matrices[bBoth * MATRIX_FLOATS + 13]!, 5);
+  });
+
+  it("R-24.7: a weapon pickup's row draws its rarity container, and the bridge keeps no item pools", () => {
+    const bridge = createSnapshotBridge();
+    bridge.update(
+      makeSnapshot(rowsOf([MESH_KIND.LOOT_GEAR_RARE]), { tick: 1, alpha: 1, player: PLAYER }),
+    );
+    const lane = bridge.pools[MESH_KIND.LOOT_GEAR_RARE]!;
+    expect(lane.live).toBe(1);
+    expect(Math.abs(lane.matrices[0]!)).toBeGreaterThan(0);
+    expect("itemPools" in bridge).toBe(false);
   });
 
   it("two pickups do not share a phase", () => {
