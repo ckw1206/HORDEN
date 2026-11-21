@@ -721,14 +721,14 @@ const BASE_SHAPES = {
   needle: s({
     body: [
       L({ prim: "streak", size0: 0.1, size1: 0.06, aspect: 10, alpha: 0.75 }),
-      L({ prim: "arrow", size0: 0.075, size1: 0.07, aspect: 10, tint: "steel" }),
+      L({ prim: "arrow", size0: 0.07, size1: 0.065, aspect: 8, tint: "steel" }),
       L({ prim: "glow", size0: 0.5, size1: 0.35, tint: "accent", alpha: 0.6 }),
     ],
   }),
   spear: s({
     body: [
       L({ prim: "streak", size0: 0.22, size1: 0.1, aspect: 16, alpha: 0.7 }),
-      L({ prim: "arrow", size0: 0.13, size1: 0.12, aspect: 11, accentEvery: 0 }),
+      L({ prim: "arrow", size0: 0.35, size1: 0.32, aspect: 4.1, accentEvery: 0 }),
       L({
         prim: "orb",
         parts: 6,

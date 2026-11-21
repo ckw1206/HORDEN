@@ -103,6 +103,10 @@ rise). The meshes are procedural (`09` §11.11) and each has a small shader (`ma
 a dark rim so a pale part reads on bright ground, an additive-leaning radial glow, flickering flame, soft ribbons. Every
 value the shader writes is finite: each `pow()` base is clamped at 0, and no `normalize()` or `atan()` takes a zero vector (R-29.13).
 A new skill's set is one record plus one registry line; a new look is one entry in the shape table.
+The **arrow** primitive is slim: a thin shaft, a short narrow head and a narrow cross of vanes, its proportions
+owned by `render/effects/geometry` (`DECISIONS.md` D-571). Every look that draws it shares that one mesh (R-25.9
+allows one mesh per primitive); a look that needs a heavier shaft, the lance of `tide_lance` (`spear`), gets it from
+its own layer row, a larger size and a shorter aspect, never from a second arrow mesh or a branch on the skill.
 
 ## 5. Budget
 

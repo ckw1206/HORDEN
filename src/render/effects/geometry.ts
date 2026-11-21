@@ -38,10 +38,14 @@ function tone(g: BufferGeometry, value: number): BufferGeometry {
   return flat;
 }
 
+/**
+ * A slim arrow on a 1-unit length from `z = -0.5` to `0.5`, in units of its width (`22` §4):
+ * the shaft runs to the base of the head, the head is a short point, the vanes a narrow cross.
+ */
 function arrowGeometry(): BufferGeometry {
-  const shaft = new CylinderGeometry(0.3, 0.3, 0.72, 5).rotateX(Math.PI / 2).translate(0, 0, -0.14);
-  const head = new CylinderGeometry(0, 1, 0.28, 5).rotateX(Math.PI / 2).translate(0, 0, 0.36);
-  const fin = new PlaneGeometry(2.2, 0.26);
+  const shaft = new CylinderGeometry(0.11, 0.11, 0.8, 5).rotateX(Math.PI / 2).translate(0, 0, -0.1);
+  const head = new CylinderGeometry(0, 0.42, 0.2, 5).rotateX(Math.PI / 2).translate(0, 0, 0.4);
+  const fin = new PlaneGeometry(0.8, 0.26);
   // Two crossed fletching vanes at the tail: planes in the XZ and YZ planes.
   const vaneH = fin
     .clone()
