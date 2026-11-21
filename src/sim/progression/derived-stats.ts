@@ -146,9 +146,6 @@ export function runDashDistanceMult(run: RunProgression): number {
  * `element` adds the `elementPct` bonuses of the instance's own element to the
  * same pool (`R-6.2`); an instance of another element gains nothing from them.
  * `classDamagePct` is the instance's share of the class keys ({@link runClassDamagePct}).
- *
- * The permanent-upgrade term is not in the pool: it multiplies the evaluated pool last,
- * `(in-run pool) × (1 + m_damage)` (`R-6.2` amendment, `R-15.13`).
  */
 export function runDamagePctPool(
   run: RunProgression,

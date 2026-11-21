@@ -147,7 +147,6 @@ export function buildLabSim(
       difficulty: "Normal",
       creatureId: "lab_dummy",
       runSeed: options.runSeed ?? LAB_RUN_SEED,
-      // A lab measures base numbers: no permanent upgrades, so the empty record (R-15.13).
     },
   };
   const sim = createSim(deps);

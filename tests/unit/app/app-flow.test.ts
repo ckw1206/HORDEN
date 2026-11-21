@@ -34,7 +34,8 @@ import {
   type RunSurface,
 } from "@/app/run";
 import type { RunSetup } from "@/core/contracts";
-import { createCampSeam } from "./hub/camp-seam";
+import { treeByClass, type SkillTreeDef } from "@/content/skill-trees";
+import { createCampSeam, type CampSeam } from "./hub/camp-seam";
 import { itemRecord } from "../ui/gear-profile";
 import type { InputFrame } from "@/core/input";
 import type { RunRenderer } from "@/render/scene";
@@ -58,6 +59,10 @@ const FAKE_BANKED = 25;
 const LOADED: LoadOutcome = { class: "loaded", notice: null, writeBack: false };
 /** The Mage's first Ward node, a Max HP % passive next to the start node (R-22.8, R-22.13). */
 const MAX_HP_NODE = "mage_ward_t1";
+/** `MAX_HP_NODE`'s rank-1 `maxHealthPct`, read from its content record (R-22.19: one entry per rank). */
+const MAX_HP_NODE_PCT = (treeByClass("mage") as SkillTreeDef).nodes
+  .find((n) => n.id === MAX_HP_NODE)!
+  .entries!.find((e) => e.stat === "maxHealthPct")!.value;
 
 function flush(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -71,6 +76,8 @@ interface FakeSave extends AppSave {
   readonly profile: ProfileDoc;
   readonly rankWrites: Array<{ id: string; doc: CharacterDoc }>;
   readonly settles: RunResult[];
+  /** The camp operations' seam; its `calls` counts every one that reached it. */
+  readonly camp: CampSeam;
   failSettlesRemaining: number;
 }
 
@@ -93,20 +100,22 @@ function createFakeSave(
   profile.currency.essenceBalance = options.essence ?? 50;
   profile.currency.goldBalance = options.gold ?? 0;
   let loaded = false;
+  const camp = createCampSeam(
+    () => profile,
+    (doc) => Object.assign(profile, doc),
+  );
   const save: FakeSave = {
     profile,
     rankWrites: [],
     settles: [],
+    camp,
     failSettlesRemaining: 0,
     load: () => {
       loaded = true;
       return Promise.resolve({ doc: profile, load: options.outcome ?? LOADED });
     },
     peekProfile: () => (loaded ? profile : null),
-    ...createCampSeam(
-      () => profile,
-      (doc) => Object.assign(profile, doc),
-    ),
+    ...camp,
     loadSettings: () =>
       options.failSettings === true
         ? Promise.reject(new Error("settings store unavailable"))
@@ -807,7 +816,7 @@ describe("the rank fold (`12` §2.9.3)", () => {
   });
 });
 
-describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () => {
+describe("the permanent build reaches the next run (R-22.8, R-18.15)", () => {
   /** The max health the live run's first projection reports. */
   function startingMaxHealth(h: ReturnType<typeof createHarness>): number {
     h.run(8);
@@ -847,7 +856,7 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
     hub.getState().back();
 
     beginFromMenu(h);
-    expect(startingMaxHealth(h)).toBeGreaterThan(base);
+    expect(startingMaxHealth(h)).toBeCloseTo(base * (1 + MAX_HP_NODE_PCT), 6);
   });
 
   it("R-23.17: a camp action refreshes the hub's gold chip, and is refused while a run is live (R-18.15)", async () => {
@@ -885,14 +894,22 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
     beginFromMenu(h);
     h.run(3);
     const before = structuredClone(h.save.profile);
+    const hubBefore = structuredClone(h.controller.hubStore.getState().profile);
+    const callsBefore = h.save.camp.calls;
     expect(await h.controller.port.allocateTreeNode("mage", MAX_HP_NODE)).toEqual({
       ok: false,
       reason: "RUN_LIVE",
     });
+    expect(h.save.camp.calls).toBe(callsBefore);
     expect(h.save.profile).toEqual(before);
+    expect(h.controller.hubStore.getState().profile).toEqual(hubBefore);
+    expect(
+      h.controller.hubStore.getState().profile?.skillTrees["mage"]?.allocated[MAX_HP_NODE],
+    ).toBeUndefined();
 
     await h.controller.quitRun();
     expect(await h.controller.port.allocateTreeNode("mage", MAX_HP_NODE)).toEqual({ ok: true });
+    expect(h.save.camp.calls).toBe(callsBefore + 1);
     expect(h.save.profile.skillTrees.byClass.mage.allocated[MAX_HP_NODE]).toBe(1);
   });
 
@@ -909,7 +926,7 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
 
     beginFromMenu(h);
     const boosted = startingMaxHealth(h);
-    expect(boosted).toBeGreaterThan(base);
+    expect(boosted).toBeCloseTo(base * (1 + MAX_HP_NODE_PCT), 6);
     const profile = hub.getState().profile!;
     hub.getState().profileRefreshed({
       ...profile,

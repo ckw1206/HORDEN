@@ -246,8 +246,8 @@ export function assertModifiersAscending(modifiers: readonly StatModifier[]): vo
 
 /**
  * Assemble a `StatBlock` from a base and an ordered modifier list
- * (`03` §4 assembly order). The fold order — content base → run upgrades → meta
- * pool — is expressed by the caller's `id` assignment (`R-15.9`, `R-18.15`);
+ * (`03` §4 assembly order). The fold order — content base → run upgrades — is
+ * expressed by the caller's `id` assignment (`R-18.15`);
  * this function's job is to apply the pools in the rulebook's fixed order and
  * clamp the stage inputs exactly as `R-6.3`/`R-6.4`/`R-6.5` require.
  *

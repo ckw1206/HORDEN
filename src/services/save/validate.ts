@@ -106,13 +106,6 @@ import type {
  * (`12-save.md`) re-adds it in the D3 repair below.
  */
 import { STARTER_CREATURE_ID } from "./unlocks";
-/**
- * R-15.5's level cap is owned by `content/meta/constants.ts` and reached
- * here through the `content/meta` barrel — a downward import through the
- * module's public entrypoint (`10` §4.1). The re-export under
- * "Rulebook references used as grammar" keeps every save-side consumer on
- * the owner's single value (AGENTS §1: one thing, defined once).
- */
 
 /* ------------------------------------------------------------------ *
  * §7.1 step 5–6 outcome types                                         *

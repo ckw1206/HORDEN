@@ -903,7 +903,7 @@ Each class states the outcome (repair-with-defaults / partial recovery / refuse-
 
 **Out-of-range values.**
 
-- A numeric value outside its declared range is **clamped** to the nearest bound (`essenceBalance < 0` → `0`; `camSensitivity` outside its `R-4.2` range → the bound) — repair-with-defaults, logged. Clamping to a rulebook bound is safe because the bound is the rule's own value (R-15.5, R-4.2).
+- A numeric value outside its declared range is **clamped** to the nearest bound (`essenceBalance < 0` → `0`; `camSensitivity` outside its `R-4.2` range → the bound) — repair-with-defaults, logged. Clamping to a rulebook bound is safe because the bound is the rule's own value (R-4.2).
 - A non-finite number (`NaN`, `Infinity`) → replaced by the field's default (a `NaN` Essence would otherwise poison every later computation). The same class covers a **finite but precision-unsafe** integer: a declared-int value beyond ±(2^53−1) is a double that can no longer hold every whole number — `2 ** 53` and `2 ** 53 + 1` ARE the same value — so it cannot be trusted as the exact integer the field declares, and range clamping cannot see it (the bound is open). Replace with the field's default, logged, exactly as for a non-finite one. `MAX_SAFE_INTEGER` itself remains legal: the ceiling is the safe-integer range, not a smaller cap. This bullet **is** the declared-int repair's anchor — the repair has **no separate table row or rule**; consumers cite it as §7.4's out-of-range bullet for declared ints.
 - An enum value outside its closed set (`difficulty: "nightmare"`) → the default member (`"normal"`), logged.
 
@@ -1324,7 +1324,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545) the `1.4 → 1.5` keystone id step (D-549) and the `1.5 → 1.6` step that drops the retired D2 (D-576), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545), the `1.4 → 1.5` keystone id step (D-549) and the `1.5 → 1.6` step that drops the retired D2 (D-576), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 

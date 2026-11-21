@@ -160,8 +160,8 @@ export function playerHandleOf(world: PlayerWorldSlice): EntityHandle | undefine
  * Allocate the player's entity and give it a `Health` row and a `Player` row
  * (`R-7.11`, `R-7.1`, `R-7.8`).
  *
- * `maxHealthPctSum`/`maxHealthFlatSum` are `R-7.1`'s in-run stat sums and `maxHealthMeta` is the
- * frozen permanent-upgrade term (`R-15.13`); a fresh run passes `0, 0, 0`, so `maxHealth` is exactly
+ * `maxHealthPctSum`/`maxHealthFlatSum` are `R-7.1`'s in-run stat sums and `maxHealthLastTerm` is the
+ * frozen Challenge last term (`R-1.18`); a fresh run passes `0, 0, 0`, so `maxHealth` is exactly
  * `PLAYER_BASE_HEALTH`. They are parameters rather than constants because the
  * run-start stat block is resolved elsewhere — this function owns the *row*, not
  * the stat derivation.
@@ -181,16 +181,16 @@ export function allocatePlayerEntity(
   world: PlayerWorldSlice,
   maxHealthPctSum = 0,
   maxHealthFlatSum = 0,
-  maxHealthMeta = 0,
+  maxHealthLastTerm = 0,
 ): EntityHandle {
   const handle = world.handles.alloc();
 
-  // `R-7.11` + `R-7.1`: the base health, scaled by the run's stat sums and the meta term (`R-15.13`).
+  // `R-7.11` + `R-7.1`: the base health, scaled by the run's stat sums and the last term (`R-1.18`).
   const maxHealth = computeMaxHealth(
     playerBaseMaxHealth(world),
     maxHealthPctSum,
     maxHealthFlatSum,
-    maxHealthMeta,
+    maxHealthLastTerm,
   );
   const record = healthStoreOf(world).recordFor(handle);
   record.maxHealth = maxHealth;
