@@ -201,14 +201,16 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     console.log(`level-up: flash -> overlay ${levelBeatMs.toFixed(0)} ms`);
     // Both bounds are read on the clock the beat runs on: the beat itself on the frame time held
     // since the level-up phase opened, the long tail on the run's clock (`runSpanS`), the grace
-    // ticks on the tick and the beat on the time it is held for. Frames are quantised and a
-    // software renderer is slow: allow three frames short and a long tail.
+    // ticks on the tick and the beat on the time it is held for. The held time is read when the
+    // overlay's node is added, in a microtask after the animation frame whose hold step cleared
+    // the hold: the readout has taken that frame by then, so the held time is the beat's length
+    // or more, short only by float rounding. The tail is long: a software renderer is slow.
     const levelHeldS = afterLevel.levelOverlayHeldPhaseS!;
     const levelSpanS = runSpanS(afterLevel, "levelFlash", "levelOverlay");
     console.log(
       `level-up: flash -> overlay: ${levelHeldS.toFixed(3)} s held since the phase opened, ${levelSpanS.toFixed(3)} s of the run`,
     );
-    expect(levelHeldS).toBeGreaterThanOrEqual(LEVEL_UP_BEAT_S - 0.1);
+    expect(levelHeldS).toBeGreaterThanOrEqual(LEVEL_UP_BEAT_S - 1e-9);
     expect(levelSpanS).toBeLessThan(1.5);
 
     // Every offer queued behind the level-up is answered too, so the run is live for the dash.
@@ -262,8 +264,10 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     // results open with the HUD going away and no further hold. And not a beat late: the results
     // open within the lockout (`R-7.8`) of the death, with a margin for the frame the readout
     // trails by. The lockout is counted in ticks and the beat in held presentation time, so both
-    // bounds are read on the run's clock (`runSpanS`): a beat that runs again from the run's end
-    // adds its whole length on any host.
+    // bounds are read on the run's clock (`runSpanS`), which counts the frame that ends the run
+    // by the larger of its ticks and the hold's step: a beat that runs again from the run's end
+    // adds its whole length less at most that frame's ticks (5 / 60 s at the sub-step clamp,
+    // `R-14.2`) on any host, and `RUN_END_BEAT_DEFEAT_S` less that is over the 0.4 s margin.
     expect(end.hpZero, "the health reached zero").toBeDefined();
     const deathSpanS = runSpanS(end, "hpZero", "results");
     const endSpanS = runSpanS(end, "hudGone", "results");
