@@ -1711,7 +1711,7 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_KEYSTONE_GATE` | 8 | points in the direction | R-22.13 |
 | `TREE_PASSIVE_MAX_RANK` | 4 | ranks | R-22.13 |
 | `TREE_COST_BASE` | 30 | Essence | R-22.14 |
-| `TREE_COST_STEP` | 10 | Essence per point held | R-22.14 |
+| `TREE_COST_STEP` | 16 | Essence per point held | R-22.14 |
 | `TREE_KIND_MULT` passive / skill / crossing / keystone | 1 / 2 / 2 / 3 | × | R-22.14 |
 | `TREE_RESPEC_REFUND_PCT` | 1.0 | fraction | R-22.4 |
 | `TREE_PASSIVE_RANK_BP` | 4 | BP per rank | R-22.15 |
@@ -1731,7 +1731,7 @@ Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passive
 
 **R-22.21 — Rank requirements.** Buying rank `r` of a node needs at least `TREE_RANK_GATE[r]` points held in the node's direction (R-22.13's count, the node's own ranks included); a rank with no entry has no requirement, so ranks 1 and 2 are ungated. Rank `r` costs R-22.14's price times `TREE_RANK_COST_MULT[r]` (1 for a rank with no entry). Only passives reach rank 3 or 4 (`TREE_PASSIVE_MAX_RANK`). The purchase is refused with `RANK_GATE` and no change when the direction holds fewer points; the Tree screen names the points needed. Load-time repair (`12` §16.3) treats a rank held without its requirement as an invalid allocation; a save written before this rule holds no rank above 2, so the rule cannot fault it. `TREE_KEYSTONE_GATE` is unchanged.
 
-**R-22.22 — Pacing target.** Filling one class's tree to `TREE_POINTS_MAX` should cost the Essence of `TREE_RUNS_TO_CAP_TARGET` Normal Classic full clears. The measure is the cheapest legal order of `TREE_POINTS_MAX` points (each next point the cheapest one R-22.13 and R-22.21 allow, ties by record order) divided by the median Essence of the economy report's full-clear bot runs (`tools/economy-report.mjs`), per class. If a class's measure falls outside `[TREE_RUNS_TO_CAP_MIN, TREE_RUNS_TO_CAP_MAX]`, a balance pass retunes `TREE_COST_STEP` alone, as R-23.21 retunes `GOLD_UPGRADE_BASE`.
+**R-22.22 — Pacing target.** Filling one class's tree to `TREE_POINTS_MAX` should cost the Essence of `TREE_RUNS_TO_CAP_TARGET` Normal Classic full clears. The measure is the lowest-cost legal order of `TREE_POINTS_MAX` points found by the documented search of `tests/harness/tree-fill.ts` (the cheapest of fixed witness orders that buy no rank 3 or 4, a beam search over purchase prefixes with every rank and with ranks capped at 2, and each of those allocations rebought highest price multiplier first), an upper bound on the true minimum and not a proven one, divided by the median Essence of the economy report's full-clear bot runs (`tools/economy-report.mjs`), per class. If a class's measure falls outside `[TREE_RUNS_TO_CAP_MIN, TREE_RUNS_TO_CAP_MAX]`, a balance pass retunes `TREE_COST_STEP` alone, as R-23.21 retunes `GOLD_UPGRADE_BASE`. The headless economy test asserts the band per class.
 
 ---
 

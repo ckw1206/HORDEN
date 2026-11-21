@@ -4,7 +4,8 @@
 //   node tools/economy-report.mjs [--run] [--seeds 10]
 //
 // With `--run` (or when the JSON does not exist) the test is run first, headless, through
-// vitest; `--seeds` sets `ECONOMY_SEEDS`. The report is an observation: no pace threshold.
+// vitest; `--seeds` sets `ECONOMY_SEEDS`. The report applies no threshold; the test asserts
+// R-22.22's band, so `--run` stops with its failure when a class falls outside it.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -81,7 +82,7 @@ if (report.tree !== undefined) {
   console.log(`tree target: ${t.target}`);
   for (const c of t.byClass) {
     console.log(
-      `${c.classId}: cheapest ${fmt(c.capCost)} Essence to the cap / ${fmt(t.classicFullEssenceMedian)} per full clear -> ` +
+      `${c.classId}: lowest-cost order found ${fmt(c.capCost)} Essence to the cap / ${fmt(t.classicFullEssenceMedian)} per full clear -> ` +
         `${fmt(c.runsToCap)} runs -> ${c.inBand ? "IN BAND" : "OUT OF BAND"}`,
     );
   }

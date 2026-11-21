@@ -344,7 +344,7 @@ test.describe("@P22-tree-ui Skill Tree screen", () => {
     await expect(page.getByTestId("tree-allocate")).toHaveText("Needs 8 points in this direction");
     await buy("warrior_mossguard_b1", 8);
     await page.getByTestId(`tree-node-${T1}`).click();
-    await expect(page.getByTestId("tree-card-price")).toContainText("165");
+    await expect(page.getByTestId("tree-card-price")).toContainText("237");
     await expect(page.getByTestId("tree-allocate")).toBeEnabled();
     await page.getByTestId("tree-allocate").click();
     await expect(page.getByTestId("tree-points")).toContainText("9 / 50");

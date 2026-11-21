@@ -22,7 +22,7 @@ export const TREE_PASSIVE_MAX_RANK = 4;
 /** `R-22.14` — the price base, Essence. */
 export const TREE_COST_BASE = 30;
 /** `R-22.14` — the price added per point already held, Essence. */
-export const TREE_COST_STEP = 10;
+export const TREE_COST_STEP = 16;
 /** `R-22.14` — the price multiplier of a passive. */
 export const TREE_PASSIVE_MULT = 1;
 /** `R-22.14` — the price multiplier of a skill. */

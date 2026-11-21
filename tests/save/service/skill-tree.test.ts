@@ -58,17 +58,17 @@ describe("R-22.13, R-22.14 buying a point is one atomic profile write", () => {
     const onDisk = await stored();
     expect(onDisk.skillTrees.byClass.archer).toEqual({
       allocated: { [B1]: 1, [B2]: 1 },
-      essenceSpent: 70,
+      essenceSpent: 76,
     });
-    expect(onDisk.currency.essenceBalance).toBe(430);
+    expect(onDisk.currency.essenceBalance).toBe(424);
 
     const reloaded = await quietService().load();
     expect(reloaded.load.class).toBe("loaded");
     expect(reloaded.doc.skillTrees.byClass.archer).toEqual({
       allocated: { [B1]: 1, [B2]: 1 },
-      essenceSpent: 70,
+      essenceSpent: 76,
     });
-    expect(reloaded.doc.currency.essenceBalance).toBe(430);
+    expect(reloaded.doc.currency.essenceBalance).toBe(424);
   });
 
   it("insufficient Essence is refused and changes nothing: no put, same bytes, same cache", async () => {
@@ -97,7 +97,7 @@ describe("R-22.13, R-22.14 buying a point is one atomic profile write", () => {
     }
   });
 
-  it("a burst of allocations in one tick chains: each sees the previous one's result, prices step 30 then 40", async () => {
+  it("a burst of allocations in one tick chains: each sees the previous one's result, prices step 30 then 46", async () => {
     const service = await loaded(100);
     const [a, b] = await Promise.all([
       service.allocateTreeNode("archer", B1),
@@ -106,8 +106,8 @@ describe("R-22.13, R-22.14 buying a point is one atomic profile write", () => {
     expect(a.ok).toBe(true);
     expect(b.ok).toBe(true);
     const onDisk = await stored();
-    expect(onDisk.currency.essenceBalance).toBe(30);
-    expect(onDisk.skillTrees.byClass.archer.essenceSpent).toBe(70);
+    expect(onDisk.currency.essenceBalance).toBe(24);
+    expect(onDisk.skillTrees.byClass.archer.essenceSpent).toBe(76);
   });
 });
 
