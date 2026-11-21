@@ -77,7 +77,7 @@ import { decodePngStats, type PngStats } from "./png-decode";
  *
  * **That fixture is a §6 test fixture —
  * not player content, and not a claim that any of these numbers were earned.** It
- * carries `essenceBalance 250`, meta levels `3/2/1/4/2`, a second owned creature id,
+ * carries `essenceBalance 250`, a second owned creature id,
  * `progress.stages` with two `completed: false` entries — the second carrying the
  * optional `firstCompletedAt` stamp (NO `completed: true`
  * entry, because §5.4's `stagesCompleted` row recomputes D4's counter from the set,
@@ -107,9 +107,6 @@ import { decodePngStats, type PngStats } from "./png-decode";
  *   so what must survive the reload is the fixture's 250 plus
  *   run a's Essence; a load that dropped D1 reads 0 and fails on both the
  *   exact-value assert and the explicit `not.toBe(fresh default)`.
- * - `metaUpgrades.levels` — **discriminates** (3/2/1/4/2 ≠ all-zero). Every level is
- *   inside R-15.5's `0 … META_UPGRADE_LEVEL_MAX` (`validate.ts`), so the
- *   grammar accepts it unchanged and no repair fires.
  * - `unlocks.ownedCreatureIds` — **discriminates at THIS revision, for a reason a
  *   later reader must re-check if the lab changes** (`["emberling",
  *   "m8-fixture-second-creature"]` ≠ `["emberling"]`). `validate.ts` accepts
@@ -290,7 +287,7 @@ function expectCanvasRegionNonTrivial(stats: PngStats, stage: string): void {
  *                                                                      *
  * A §6 TEST FIXTURE. These values are invented for    *
  * this gate and mean nothing in the game: no player earned 250 Essence, *
- * no meta upgrade was purchased, no second creature was unlocked, no    *
+ * no tree point was bought, no second creature was unlocked, no        *
  * stage was completed, and no player moved the camera slider or picked  *
  * "hard". They exist so the before/after comparison moves on values      *
  * that are NOT the F1-fresh defaults — see the header for which groups  *
@@ -300,16 +297,6 @@ function expectCanvasRegionNonTrivial(stats: PngStats, stage: string): void {
 
 /** D1 — `defaults.ts` is `{ essenceBalance: 0 }`; this is not 0. */
 const FIXTURE_ESSENCE_BALANCE = 250;
-/** D2 — every level inside R-15.5's `0 … META_UPGRADE_LEVEL_MAX`
- * (`validate.ts`), none of them 0, so the all-zero default of
- * `defaults.ts` is not what a dropped-and-re-defaulted read would return. */
-const FIXTURE_META_LEVELS: Readonly<Record<string, number>> = {
-  vitality: 3,
-  power: 2,
-  agility: 1,
-  precision: 4,
-  recovery: 2,
-};
 /** D3 — the second owned id. Two constraints, both load-bearing:
  * a non-empty string (`validate.ts` keeps exactly that grammar) and,
  * in UTF-16 code-unit order, AFTER the starter, so §5.4's sorted/unique unlocks rule
@@ -324,7 +311,7 @@ const FIXTURE_SECOND_CREATURE_ID = "m8-fixture-second-creature";
  * overwritten by it. */
 const FIXTURE_CREATED_AT_MS = 1_750_000_000_000;
 const FIXTURE_UPDATED_AT_MS = 1_750_000_000_000;
-/** The `domainSchemas` map a real profile write carries: the eight-domain map of
+/** The `domainSchemas` map a real profile write carries: the seven-domain map of
  * `save-service.ts` (with `12-save.md` §16.2's `currency`, `inventory` and
  * `skillTrees` entries) plus the `characters: "1.0"` entry
  * `composeWriteText` adds to every profile write (§6.7.5). The
@@ -332,7 +319,6 @@ const FIXTURE_UPDATED_AT_MS = 1_750_000_000_000;
  * because the real write carries it. */
 const FIXTURE_DOMAIN_SCHEMAS: Readonly<Record<string, string>> = {
   currency: "1.1",
-  metaUpgrades: "1.0",
   unlocks: "1.1",
   statistics: "1.0",
   progress: "1.0",
@@ -448,13 +434,6 @@ const FIXTURE_SETTINGS_DOMAIN_SCHEMAS: Readonly<Record<string, string>> = {};
  * DOES seed — live in the gate-control test, which boots a virgin store on a fresh
  * browser context and now asserts all three classes. */
 const F1_FRESH_ESSENCE_BALANCE = 0;
-const F1_FRESH_META_LEVELS: Readonly<Record<string, number>> = {
-  vitality: 0,
-  power: 0,
-  agility: 0,
-  precision: 0,
-  recovery: 0,
-};
 /** `unlocks.ts` — the starter grant, the single spelling in the product. The
  * test asserts the page's own `STARTER_CREATURE_ID` equals this literal, so the
  * two cannot drift apart silently. */
@@ -500,7 +479,6 @@ const F1_FRESH_SETTINGS: Readonly<Record<string, unknown>> = {
  * comparison is what says so. */
 const FIXTURE_PROFILE: Readonly<Record<string, unknown>> = {
   currency: { essenceBalance: FIXTURE_ESSENCE_BALANCE, goldBalance: 0 },
-  metaUpgrades: { levels: FIXTURE_META_LEVELS },
   unlocks: { ownedCreatureIds: FIXTURE_OWNED_IDS },
   statistics: FIXTURE_STATISTICS,
   progress: FIXTURE_PROGRESS,
@@ -582,7 +560,6 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
 
       const payload = {
         currency: { essenceBalance: fixture.essenceBalance, goldBalance: 0 },
-        metaUpgrades: { levels: fixture.metaLevels },
         unlocks: {
           ownedCreatureIds: [unlocksModule.STARTER_CREATURE_ID, fixture.secondCreatureId],
         },
@@ -660,7 +637,6 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
     },
     {
       essenceBalance: FIXTURE_ESSENCE_BALANCE,
-      metaLevels: FIXTURE_META_LEVELS,
       secondCreatureId: FIXTURE_SECOND_CREATURE_ID,
       statistics: FIXTURE_STATISTICS,
       progressStages: FIXTURE_PROGRESS_STAGES,
@@ -772,7 +748,6 @@ interface DurableCharacter {
 }
 interface DurableProfile {
   currency: { essenceBalance: number };
-  metaUpgrades: { levels: Record<string, number> };
   unlocks: { ownedCreatureIds: string[] };
   statistics: {
     totalRuns: number;
@@ -1097,7 +1072,6 @@ function expectWriteAccounting(
   expect(writes.runsDriven, `${stage}: runs driven on this page`).toBe(expected.runsDriven);
   expect(writes.laneD, `${stage}: lane D, every kind, exactly`).toEqual({
     RunResultCommitted: 0,
-    MetaUpgradePurchased: 0,
     CreatureUnlocked: 0,
     ...expected.laneD,
   });
@@ -1149,7 +1123,6 @@ function creditFields(view: DurableView): Record<string, unknown> {
   return {
     essence: profile.currency.essenceBalance,
     unlocks: profile.unlocks.ownedCreatureIds,
-    permanentUpgradeLevels: profile.metaUpgrades.levels,
     statistics: profile.statistics,
     lastSettledRunId: profile.lastSettledRunId,
   };
@@ -1244,7 +1217,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(seeded.starterId, "F1_FRESH_STARTER_ID is the product's STARTER_CREATURE_ID").toBe(
         F1_FRESH_STARTER_ID,
       );
-      expect(seeded.saveVersion, "the fixture is stamped at the build's SAVE_VERSION").toBe("1.5");
+      expect(seeded.saveVersion, "the fixture is stamped at the build's SAVE_VERSION").toBe("1.6");
       expect(seeded.contentVersion, "the record carries the running registry fingerprint").toBe(
         "m3-1",
       );
@@ -1261,17 +1234,11 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         "settings_backup",
       ]);
       // The fixture is in the grammar's OWN canonical spelling — sorted, deduped,
-      // starter present, levels inside their range — so no §5.4/§7.4 repair is what
-      // makes it load. `levels` are `0 … 10` and the ids are sorted UTF-16 order.
+      // starter present — so no §5.4/§7.4 repair is what
+      // makes it load. The ids are sorted UTF-16 order.
       expect(FIXTURE_OWNED_IDS, "the seeded owned-id list is already sorted").toEqual(
         [...FIXTURE_OWNED_IDS].sort(),
       );
-      for (const [id, level] of Object.entries(FIXTURE_META_LEVELS)) {
-        expect(
-          Number.isInteger(level) && level > 0 && level <= 10,
-          `${id} level in R-15.5's range`,
-        ).toBe(true);
-      }
 
       await page.goto(LAB_URL);
 
@@ -1332,7 +1299,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       ).toEqual({ [F1_FRESH_STARTER_ID]: "F1-fresh" });
       expect(writesAtBoot.laneD.RunResultCommitted ?? 0, "boot emits nothing").toBe(0);
       expectWriteAccounting(writesAtBoot, "boot", {
-        writePortCalls: { settleCharacterRank: 0, settleRun: 0, purchase: 0, saveSettings: 0 },
+        writePortCalls: { settleCharacterRank: 0, settleRun: 0, saveSettings: 0 },
         guestSettles: { fired: 0, written: 0, unchanged: 0, rejected: 0 },
         converts: { attempted: 0, banked: 0, alreadySettled: 0 },
         runsDriven: 0,
@@ -1351,10 +1318,6 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         preRun.view.profile?.currency.essenceBalance,
         "the seeded D1 balance is not the 0 a dropped-and-re-defaulted read returns",
       ).not.toBe(F1_FRESH_ESSENCE_BALANCE);
-      expect(
-        preRun.view.profile?.metaUpgrades.levels,
-        "the seeded D2 levels are not the all-zero default",
-      ).not.toEqual(F1_FRESH_META_LEVELS);
       expect(
         preRun.view.profile?.unlocks.ownedCreatureIds,
         "the seeded D3 set is not the starter-only default",
@@ -1497,7 +1460,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(writesAfterGuest.guestSettles.written, "one rank write").toBe(1);
       expect(writesAfterGuest.converts.attempted, "no convert has been offered-and-taken").toBe(0);
       expectWriteAccounting(writesAfterGuest, "after the guest settle", {
-        writePortCalls: { settleCharacterRank: 1, settleRun: 0, purchase: 0, saveSettings: 0 },
+        writePortCalls: { settleCharacterRank: 1, settleRun: 0, saveSettings: 0 },
         guestSettles: { fired: 1, written: 1, unchanged: 0, rejected: 0 },
         converts: { attempted: 0, banked: 0, alreadySettled: 0 },
         runsDriven: 1,
@@ -1562,7 +1525,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         alreadySettled: 0,
       });
       expectWriteAccounting(writesAfterConvert, "after the convert", {
-        writePortCalls: { settleCharacterRank: 1, settleRun: 1, purchase: 0, saveSettings: 0 },
+        writePortCalls: { settleCharacterRank: 1, settleRun: 1, saveSettings: 0 },
         guestSettles: { fired: 1, written: 1, unchanged: 0, rejected: 0 },
         converts: { attempted: 1, banked: 1, alreadySettled: 0 },
         runsDriven: 1,
@@ -1612,7 +1575,6 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
               "settings added 2026-11-06 per fix-delta finding F-3) — invented values, " +
               "not earned progression.",
             essenceBalance: FIXTURE_ESSENCE_BALANCE,
-            metaUpgradeLevels: FIXTURE_META_LEVELS,
             ownedCreatureIds: FIXTURE_OWNED_IDS,
             statistics: FIXTURE_STATISTICS,
             progress: FIXTURE_PROGRESS,
@@ -1660,7 +1622,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       );
       expect(writesAfterReload.laneD.RunResultCommitted ?? 0, "a reload emits nothing").toBe(0);
       expectWriteAccounting(writesAfterReload, "after the reload", {
-        writePortCalls: { settleCharacterRank: 0, settleRun: 0, purchase: 0, saveSettings: 0 },
+        writePortCalls: { settleCharacterRank: 0, settleRun: 0, saveSettings: 0 },
         guestSettles: { fired: 0, written: 0, unchanged: 0, rejected: 0 },
         converts: { attempted: 0, banked: 0, alreadySettled: 0 },
         runsDriven: 0,
@@ -1702,14 +1664,6 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         afterReload.profile?.currency.essenceBalance,
         "essence: a dropped-and-re-defaulted D1 would read the fresh default 0",
       ).not.toBe(F1_FRESH_ESSENCE_BALANCE);
-      expect(
-        afterReload.profile?.metaUpgrades.levels,
-        "permanent-upgrade levels: the seeded levels carry across the reload",
-      ).toEqual(FIXTURE_META_LEVELS);
-      expect(
-        afterReload.profile?.metaUpgrades.levels,
-        "levels: a dropped-and-re-defaulted D2 would read the all-zero default",
-      ).not.toEqual(F1_FRESH_META_LEVELS);
       expect(
         afterReload.profile?.unlocks.ownedCreatureIds,
         "unlocks: both seeded ids carry across the reload",
@@ -1872,7 +1826,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         puts: {},
       });
       expectWriteAccounting(await readWrites(page), "after the re-delivered drive", {
-        writePortCalls: { settleCharacterRank: 1, settleRun: 0, purchase: 0, saveSettings: 0 },
+        writePortCalls: { settleCharacterRank: 1, settleRun: 0, saveSettings: 0 },
         guestSettles: { fired: 1, written: 0, unchanged: 1, rejected: 0 },
         converts: { attempted: 0, banked: 0, alreadySettled: 0 },
         runsDriven: 1,
@@ -1911,7 +1865,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         puts: {},
       });
       expectWriteAccounting(writesAfterDup, "after the rejected re-delivery", {
-        writePortCalls: { settleCharacterRank: 1, settleRun: 1, purchase: 0, saveSettings: 0 },
+        writePortCalls: { settleCharacterRank: 1, settleRun: 1, saveSettings: 0 },
         guestSettles: { fired: 1, written: 0, unchanged: 1, rejected: 0 },
         converts: { attempted: 1, banked: 0, alreadySettled: 1 },
         runsDriven: 1,
@@ -1970,7 +1924,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         puts: { profile: 1, profile_backup: 1 },
       });
       expectWriteAccounting(writesAfterSecond, "after the second run banks", {
-        writePortCalls: { settleCharacterRank: 2, settleRun: 2, purchase: 0, saveSettings: 0 },
+        writePortCalls: { settleCharacterRank: 2, settleRun: 2, saveSettings: 0 },
         guestSettles: { fired: 2, written: 0, unchanged: 2, rejected: 0 },
         converts: { attempted: 2, banked: 1, alreadySettled: 1 },
         runsDriven: 2,

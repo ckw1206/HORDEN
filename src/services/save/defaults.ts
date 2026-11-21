@@ -63,16 +63,15 @@ export function defaultSkillTrees(): SkillTreesDoc {
 }
 
 /**
- * The D1–D5, D7, D9 and D10 default profile — the literal of §5.3 (`12-save.md`)
+ * The D1, D3–D5, D7, D9 and D10 default profile — the literal of §5.3 (`12-save.md`)
  * transcribed field for field:
- * `{ currency: { essenceBalance: 0, goldBalance: 0 }, metaUpgrades: { levels: { vitality: 0,
- * power: 0, agility: 0, precision: 0, recovery: 0 } }, unlocks:
+ * `{ currency: { essenceBalance: 0, goldBalance: 0 }, unlocks:
  * { ownedCreatureIds: ["emberling"] }, statistics: { …all 0,
  * creaturesUnlocked: 1 }, progress: { stages: {} }, achievements: {},
  * inventory: defaultInventory(), skillTrees: defaultSkillTrees(), lastSettledRunId: 0 }`.
  *
  * Rulebook-minimal per §7.2 (`12-save.md`): Essence `0` (R-15.4, table
- * `12-save.md`); every meta level `0` (R-15.5, table); unlocks
+ * `12-save.md`); unlocks
  * `["emberling"]` — "the starter grant (05 §10.6, R-15.7)" (table);
  * `creaturesUnlocked: 1` with the note "creaturesUnlocked ==
  * unlocks.size" (table default `1`; §5.4 invariant
@@ -87,9 +86,6 @@ export function defaultSkillTrees(): SkillTreesDoc {
 export function defaultProfile(): ProfileDoc {
   return {
     currency: { essenceBalance: 0, goldBalance: 0 },
-    metaUpgrades: {
-      levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
-    },
     // The starter grant, carried as the SINGLE spelling the whole save layer
     // shares — `STARTER_CREATURE_ID` from `unlocks.ts`, not a
     // literal restated here. Fresh array per call, as every field below.

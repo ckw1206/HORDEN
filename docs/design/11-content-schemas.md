@@ -1079,36 +1079,7 @@ interface DropEntry {
 
 ### 5.15 PermanentUpgrade (`meta/upgrades/`)
 
-Owned by `05` §9 (R-15.5 permanent upgrades), whose `MetaUpgradeDef` (`05` §9.1) is the one definition; this section carries the validation rules and cites the shape (`DECISIONS.md` D-302). The records are meta-progression data: never offered mid-run, purchased in the hub with Essence, persisted as one level per id in `12` D2.
-
-```ts
-interface MetaUpgradeDef {           // the shape of 05 §9.1, restated here as the schema's field list
-  id: MetaUpgradeId;                 // the D2 `levels` key; one of the five of R-15.5
-  displayName: string;
-  description: string;
-  stat: MetaStatKey;                 // 'maxHealthPct' | 'damagePct' | 'moveSpeedPct' | 'critChance' | 'healingEffectivenessPct' (R-15.13)
-  effectPerLevel: number;            // a fraction, > 0
-  costBase: number;                  // Essence; cost(l) = costBase × (l + 1), R-15.5
-  levelMax: number;                  // META_UPGRADE_LEVEL_MAX (R-15.5)
-  iconId: string;
-}
-```
-
-**Example record** — `meta/upgrades/vitality.ts`. The numbers are R-15.5's and live in the record; this example is not a source for them.
-
-```ts
-{
-  id: "vitality", displayName: "Hardened Vessel", description: "More maximum health.",
-  stat: "maxHealthPct", effectPerLevel: 0.04, costBase: 50, levelMax: META_UPGRADE_LEVEL_MAX,
-  iconId: "ico_meta_vitality",
-}
-```
-
-R-15.5 prices every level as `costBase × (level + 1)`, gives no prerequisites, and ships no starting-loadout or currency upgrade. A `startAbility` or `currencyMult` effect would be a rulebook change first (`AGENTS.md` §4).
-
-**Validation rules that must fail.** An `id` set that is not exactly the five of R-15.5 (and so not equal to the D2 default keys of `12` §2.2); a duplicate `id`; `levelMax ≠ META_UPGRADE_LEVEL_MAX`; `effectPerLevel ≤ 0`; `costBase ≤ 0` or not an integer; a `stat` outside `MetaStatKey`; a `prerequisites` field present (`05` §9.4). The derived cost ladder is strictly increasing for any `costBase > 0`, so the test asserts it on the cost function itself, and fails if that function is replaced by a non-increasing one. The error names the file, the field and the rule ID (`AGENTS.md` §4).
-
-**Must resolve.** Every `MetaStatKey` named by a record has a consumer in `sim/progression/meta-stats.ts`; every D2 key resolves to a record (`12` §7).
+**Retired (R-15.15, `DECISIONS.md` D-576).** The Lab is removed, so there are no `MetaUpgradeDef` records and no `meta/upgrades/` folder; `content/meta` holds only the unlock records of §5.16. The heading is kept so citations resolve.
 
 ### 5.16 Unlock (`meta/unlocks/`)
 
@@ -1480,7 +1451,7 @@ Wired into §8's policy by **error class**, matching §8.1's existing style. The
 | The instruction's phrase | What already owns it | Status |
 |---|---|---|
 | "level/skill … only in game" | In-run XP → level → upgrade choices → applied upgrades → derived stats. **`05` §1.1** rows 1–6; records are `UpgradeDef` §5.4 and `AbilityDef` §5.2 | **Exists** |
-| "level/skill … keep in the user's character and account" | Permanent-upgrade levels, creature unlocks, tracked statistics, Essence. **`05` §1.1** durable column; records are `MetaUpgradeDef` §5.15 and `UnlockDef` §5.16 | **Exists** |
+| "level/skill … keep in the user's character and account" | Creature unlocks, tracked statistics, Essence, skill trees and gear (the Lab's upgrade levels are retired, R-15.15). **`05` §1.1** durable column; records are `UnlockDef` §5.16 | **Exists** |
 | "equipment" — run-scoped half | **No counterpart, and none is proposed below** | **Absent by design** |
 | "equipment" — durable half | **No counterpart** | **Absent — a real gap, see §5.19.3** |
 | "a skin system … change their skin or dresses" | **No counterpart** | **Absent — designed in §5.20** |
@@ -1503,7 +1474,7 @@ Wired into §8's policy by **error class**, matching §8.1's existing style. The
 | Owner's tier | `05` §1.1 column | The records |
 |---|---|---|
 | "only in game" | Run-scoped (destroyed at run end) | `UpgradeDef` §5.4, `AbilityDef` §5.2 — applied-upgrade counts and ability levels are run state |
-| "keep in the user's character and account" | Durable (survives reload) | `MetaUpgradeDef` §5.15, `UnlockDef` §5.16 — persisted by `12-save.md` D2/D3 |
+| "keep in the user's character and account" | Durable (survives reload) | `UnlockDef` §5.16 — persisted by `12-save.md` D3 (`MetaUpgradeDef` and D2 are retired, R-15.15) |
 
 So the run-scoped/durable equipment split **already exists, under the names the rulebook gave it**. This subsection therefore designs **no new run-scoped record**; its only positive content is the record that lets a *durable* cosmetic choice attach to a creature — §5.19.2 below.
 
@@ -1804,7 +1775,6 @@ interface ContentRegistry {
   readonly waveSets: ReadonlyMap<string, WaveSet>;
   readonly hazards: ReadonlyMap<string, HazardDef>;
   readonly dropTables: ReadonlyMap<string, DropTableDef>;
-  readonly metaUpgrades: ReadonlyMap<string, MetaUpgradeDef>;
   readonly unlocks: ReadonlyMap<string, UnlockDef>;
   readonly maps: ReadonlyMap<string, MapDef>;
   readonly objects: ReadonlyMap<string, ObjectSpec>;     // §5.18 — the presentation-tier object
@@ -2050,7 +2020,7 @@ Each in-scope R-ID maps to the section that expresses it and the module/file tha
 | R-13.1 (map/region ids), R-2.3 (bounds) | §4.1, §5.11, §5.17 | `maps/verdant_wilds/types.ts` |
 | R-2.6, R-13.8 (hazard model, hazards by region) | §5.13 | `hazards/types.ts`, `hazards/validate.ts` |
 | R-14.7 (aim inheritance) | §5.2 | `abilities/types.ts` (`aimInherit`) |
-| R-15.4–R-15.5 (Essence cost, permanent upgrades) | §5.15 | `meta/types.ts` (`MetaUpgradeDef`) |
+| R-15.5 (permanent upgrades) | §5.15 | retired (R-15.15) |
 | R-11.5, R-13.3 (per-region scaling) | §5.11 | none: `regionMult` is computed in `src/sim/spawn/difficulty.ts`, not a region field |
 | R-15.7–R-15.8 (unlocks, creature record) | §5.16, §5.1 | `meta/types.ts` (`UnlockDef`), `creatures/types.ts` |
 | R-16.8 (content-version fingerprint) | §4.2, §7.1 | `registry/resolver.ts` (`CONTENT_VERSION`) |

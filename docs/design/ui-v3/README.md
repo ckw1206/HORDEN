@@ -10,8 +10,8 @@ feedback states, icons, Level-up, Pause, Results, Start and Camp, then the gap p
 Laboratory, Armory, Skill Tree, Statistics, Settings and the flow States. Its numbers and effect text are
 placeholders.
 
-Built: §4 and §5.4 in full, plus the icons on Level-up, Pause, Results and the
-Laboratory. Everything tagged _Proposed_ or _Needs owner_ in the spec is not built.
+Built: §4 and §5.4 in full, plus the icons on Level-up, Pause and Results (the Laboratory
+artboard is a record only: the Lab is retired, `DECISIONS.md` D-576). Everything tagged _Proposed_ or _Needs owner_ in the spec is not built.
 
 The gap pass (D-524) builds the seven-tab top bar, Camp's Challenge chip group, the six hub-tab drawings (§5.3) and the flow states (§5.8); those artboards stay Proposed until the owner confirms the look.
 

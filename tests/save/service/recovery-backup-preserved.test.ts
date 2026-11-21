@@ -7,7 +7,7 @@
  * the corrupt record (§9.3: left in place). The next write's promote step must
  * not copy that record over the good backup. Axes crossed: how the primary is
  * corrupt (undecodable text, digest mismatch) x the write path (`settleRun`,
- * `saveProfile`, `purchase`). Controls: a clean primary still rotates into the
+ * `saveProfile`, `allocateTreeNode`). Controls: a clean primary still rotates into the
  * backup, and the write itself still lands in the primary.
  */
 
@@ -44,10 +44,10 @@ const WRITE_PATHS: ReadonlyArray<readonly [string, WritePath]> = [
   ["settleRun", (service) => service.settleRun(makeResult({ runSeed: 901, essenceEarned: 40 }))],
   ["saveProfile", (service) => service.saveProfile(makeProfile({ balance: 5 }))],
   [
-    "purchase",
+    "allocateTreeNode",
     (service) => {
       (service as unknown as { profile: ProfileDoc }).profile = makeProfile({ balance: 100000 });
-      return service.purchase("vitality");
+      return service.allocateTreeNode("archer", "archer_quickdraw_t1");
     },
   ],
 ];

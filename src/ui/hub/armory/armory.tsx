@@ -1,5 +1,5 @@
 /**
- * `ui/hub/armory/armory` — `Armory` (`08` §16.2), the Armory tab after Laboratory: the class
+ * `ui/hub/armory/armory` — `Armory` (`08` §16.2), the Armory tab after Collection: the class
  * switcher (native radios, so `←`/`→` move inside it), the class's slot grid, the inventory
  * with its slot and rarity filters, the item card and the materials bar. Rarity is shown as a
  * colour swatch and as a word (`08` §12). A disabled control is a native disabled button with

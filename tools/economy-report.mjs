@@ -56,7 +56,7 @@ const widths = rows[0].map((_, c) => Math.max(...rows.map((r) => r[c].length)));
 for (const r of rows) console.log(r.map((v, c) => v.padEnd(widths[c])).join("  "));
 console.log("");
 console.log(`target: ${report.verdict.target}`);
-console.log(`cheapest R-15.5 price: ${report.verdict.cheapestPrice}`);
+console.log(`first tree point price (R-22.14): ${report.verdict.cheapestPrice}`);
 console.log(
   `bot to region-1 end or death: median ${fmt(report.verdict.botRegion1EndOrDeathMedian)} -> ${
     report.verdict.botRegion1EndOrDeathHolds ? "HOLDS" : "DOES NOT HOLD"

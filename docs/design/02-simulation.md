@@ -67,7 +67,7 @@ interface SimDeps {
   content: ContentRegistry;   // frozen content, versioned (R-16.8)
   events: EventSink;          // typed, append-only per tick (R-14.3, §9)
   config: RunConfig;          // mode, difficulty setting, creatureId, runSeed,
-                              // metaStats, reduceMotion (R-14.11, R-18.15)
+                              // buildEntries, reduceMotion (R-14.11, R-18.15, R-22.8)
 }
 ```
 
@@ -92,7 +92,7 @@ The `World` is a plain data aggregate. It holds:
 | `enemyAi` | `EnemyAiTable` | one AI record and one behaviour instance per enemy, by slot (`06` §3, R-11.7): aggro FSM, attack timers, scaled damage and move speed (R-11.6), stored intent, the neighbours its last think found, the module memory. Records hashed at `R-16.5` step 2b (§7.4); instances are not |
 | `input` | `InputFrame` | the latched frame for this frame's ticks (R-14.6) |
 | `queues` | `DeferredQueues` | damage, spawn, destroy, event queues (§5.4, §9) |
-| `progression` | `RunProgression` | the run-scoped progression state (`05` §1.1): level (R-9.6), XP (R-9.7), the level-up queue/FSM (R-9.8), the `R-10.11` applied-count map, the live XP orbs (R-9.2), and the run's frozen permanent-upgrade term `metaStats` (R-15.13, from `RunConfig.metaStats`, never written after run start). Hashed at `R-16.5` step 4 (§7.4) |
+| `progression` | `RunProgression` | the run-scoped progression state (`05` §1.1): level (R-9.6), XP (R-9.7), the level-up queue/FSM (R-9.8), the `R-10.11` applied-count map, the live XP orbs (R-9.2). Hashed at `R-16.5` step 4 (§7.4) |
 | `slots` | `AbilitySlots` | the run's ability slot arrays (`04` §5.3, R-5.1/R-5.2): active, passive and ultimate instances; `null` until the run-start loadout is built. Hashed at the `R-16.5` step-4 tail (§7.4, `04` §12) |
 | `creatureTags` | `ReadonlyArray<string>` | the creature record's tag set (R-10.6), fixed at run start from `RunConfig.creatureId` and never written; not hashed, because it is a function of the run's config (`DECISIONS.md` D-250) |
 | `playerClass` | `RunClass` | the run's class (`R-20.1`): its id, basic attack, dash style and move multiplier, resolved at run start from the creature record's `classId` and never written; `null` for a run with no creature. Not hashed, for the same reason as `creatureTags`: its pool entries are folded with `progression.modifiers` (`R-20.3`) |
@@ -461,11 +461,11 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 3b. the stage machine (`world.stage`, §2.2's row): the `07` §8 stage state, its `regionIndex` (`R-13` — the fourth step-3 sub-field above, and the **only** copy of that number: `RunState` does not carry one), and the machine's live fields (region id, mode, wave index and clock, inter-wave pause, the `R-1.10` award counter, the `R-13.6` gate latch and the `R-1.9` portal's liveness and charge). It folds at the same step as the run state and **not** as a seventh step, because §7.4's placement note already places the wave/boss/stage FSM state with the run state at steps 2–3; folding it twice would hash one number twice;
 3c. the round state (`world.round`, §2.2's row): the round index, the active event id and its remaining ticks and effect state (the treasure imp's handle, the next star tick, the live telegraph), the previous event id, `pendingRoundChoice`, and the event-set modifiers (`eventSpawnMult`, `eventXpMult`, the buff). It folds at step 3 beside the stage machine, not as a sixth step, for the reason 3b gives; `WORLD_FIELD_PLACEMENT` classifies the new `World` member there, and its `satisfies Record<keyof World, ...>` makes an unclassified member a type error;
 3d. the run loot (`world.loot`, §2.2's row, R-23.14): the drop counter, every live pickup in list order (index, kind, amount, rarity, base, affixes in use, magnet state and position) and the ledger (collected items in collection order, then the shard, core and gold totals).
-4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §12, R-10.11), and the player's carried kinematic state on the same row: position, horizontal velocity, vertical velocity (`playerVelY`, `R-3.5`) and the ground flag (`playerGrounded`, `R-2.5`), which decide the next tick's jump, fall and coyote outcome (`DECISIONS.md` D-100); and the run constant `metaStats` (R-15.13), folded as its five fractions in the order `maxHealthPct`, `damagePct`, `moveSpeedPct`, `critChance`, `healingEffectivenessPct` after the other progression fields, and folded only when some fraction is non-zero, so a run with no permanent upgrades hashes as it did before the term existed;
+4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §12, R-10.11), and the player's carried kinematic state on the same row: position, horizontal velocity, vertical velocity (`playerVelY`, `R-3.5`) and the ground flag (`playerGrounded`, `R-2.5`), which decide the next tick's jump, fall and coyote outcome (`DECISIONS.md` D-100);
 4b. the run's ability slot arrays (`world.slots`, §2.2's row, `04` §12): the active, passive and ultimate `AbilityInstance`s, folded in the layout's own addressing order (active, then passive, then ultimate), each instance's `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17); then the ability-zone pool (`aoe_burst` waves, `aura`, `ground_zone`; `sim/hash/zone-fold`), per pool slot in ascending order: a free slot folds `0`, a live one `1` then its def id, owner, follow flag, centre, cadence, next wave tick, expiry, remaining waves and level-scaled damage, radius and crit bonus;
 5. the six gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`, `STREAM_GEAR`), in that order.
 
-The seed (R-16.8) also carries the run's weapon type (R-23.15) as one byte after `world.difficultySetting`, always folded, and the run's permanent build (`RunConfig.buildEntries`, R-22.8) is folded at step 4 beside `metaStats`, only when non-empty. The seed also carries `world.difficultySetting`, folded with the content version: two runs that differ only in difficulty are different runs, so their hashes differ from tick 0 (`DECISIONS.md` D-251).
+The seed (R-16.8) also carries the run's weapon type (R-23.15) as one byte after `world.difficultySetting`, always folded, and the run's permanent build (`RunConfig.buildEntries`, R-22.8) is folded at step 4, only when non-empty. The seed also carries `world.difficultySetting`, folded with the content version: two runs that differ only in difficulty are different runs, so their hashes differ from tick 0 (`DECISIONS.md` D-251).
 
 **Fields that must be `=hashed`** (this is the state that, if it diverged, would change a future tick): `Transform.x/y/z/rotY` (not `prevX`/`prevZ`/`prevRotY`; (see §7.4.1's `Transform` row for why `pos` cannot be folded as written*), `Velocity`, `Health` (all), `Player` controller/dash/stun state, `Enemy` archetype/faction/tier, `Boss` FSM state/phaseIndex/`moveIndex`/`telegraphPhase`, `Target` `targetHandle`/`lockedAt`, `Movement.desiredDir`, `AbilityInstance` cooldown/trigger, all `Projectile` fields, `Lifetime`, `ExperiencePickup.xpValue`, `StatusEffects` instances, `Summon` (`ownerHandle`, `purpose`), `RewardTag` (`essenceValue`, `xpValue`, `tier`), `Invulnerability.untilTick`, `KnockbackState.immunityUntilTick`, `HazardVolume.tickTimer`, `Portal.chargeTicks`, spawn budget accumulator, the pending spawn requests (`world.spawnRequests`), the enemy AI records (`world.enemyAi.records`), `runTimeS`, wave/boss/stage FSM state, region index, `world.round` (R-19.3).
 
@@ -586,7 +586,7 @@ type EventSource = { subscribe<K extends EventKind>(k: K, fn: (e: GameEvent<K>) 
 The catalogue has **two producer lanes**. Lane membership is a property of the event, fixed in §8.2; it is not a choice a caller makes.
 
 - **Lane S (simulation facts).** Produced by L2 `sim` systems during the fixed tick, into the per-tick buffer (§8.3). Lane S is the overwhelming majority of the catalogue.
-- **Lane D (durable-outcome facts).** Produced by exactly **one** named L3 producer — the `SaveService` of `services/save` (`12-save.md`), the only writer of IndexedDB. Lane D exists because durable state changes are *committed outcomes* that only L3 can observe: whether an Essence commit landed, whether a permanent upgrade was bought, whether a creature unlock was written. No sim system can emit them, because at the tick the sim computes a `RunResult` the write has not happened yet (R-18.8, R-15.4). Lane D carries exactly **three** events, enumerated in §8.2.
+- **Lane D (durable-outcome facts).** Produced by exactly **one** named L3 producer — the `SaveService` of `services/save` (`12-save.md`), the only writer of IndexedDB. Lane D exists because durable state changes are *committed outcomes* that only L3 can observe: whether an Essence commit landed, whether a creature unlock was written. No sim system can emit them, because at the tick the sim computes a `RunResult` the write has not happened yet (R-18.8, R-15.4). Lane D carries exactly **two** events, enumerated in §8.2.
 
 **The lane rule.** A lane-D event may be subscribed to by L4 `render`, L5 `ui` and L6 `app` — layers *above* L3, so delivery is downward-only and legal under charter §2.3. A lane-D event may **not** be subscribed to by L2 `sim` or L1 `content`, because a sim decision that depends on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.3, R-16.5). This is why the sim is *not* a consumer of its own durable outcomes: the sim's knowledge of a run's end comes from `RunEnded` (lane S), and the committed Essence it later displays comes from the UI projection (§9.2), never from a lane-D event.
 
@@ -596,7 +596,7 @@ The catalogue has **two producer lanes**. Lane membership is a property of the e
 |---|---|---|
 | Producer | L2 `sim` systems | L3 `services/save` (`SaveService`) only |
 | Buffer | the double-buffered per-tick buffer (§8.3) | **no per-tick buffer**; emitted on commit completion |
-| Timing | once per tick, drained on the next render frame | once per committed transaction (one run settle, one purchase) |
+| Timing | once per tick, drained on the next render frame | once per committed transaction (one run settle) |
 | Ordering | total order within the tick (§8.4) | statement order within the commit; no tick order |
 | Consumers | L3/L4/L5 | L4/L5/L6 (never L1/L2) |
 | In the state hash | never (R-16.5 hashes sim state, not events) | never |
@@ -607,7 +607,7 @@ The catalogue has **two producer lanes**. Lane membership is a property of the e
 
 ### 8.2 The event catalogue, grouped by domain
 
-Every event type with its payload fields. Other docs (`03`–`14`) consume these names; they are frozen here. **Producers:** everything under Run lifecycle, Entity lifecycle, Combat, Abilities, Progression, Economy/meta, World/stage and Boss is **lane S** (L2 `sim`); the three events under Durable outcomes are **lane D** (L3 `SaveService`). A consumer's layer decides which lane it may subscribe to (§8.1.1). Appending an event is the only way to add one — the groups below are the whole catalogue, and an event named anywhere else in the design set without a row here is a defect in that document, not an event.
+Every event type with its payload fields. Other docs (`03`–`14`) consume these names; they are frozen here. **Producers:** everything under Run lifecycle, Entity lifecycle, Combat, Abilities, Progression, Economy/meta, World/stage and Boss is **lane S** (L2 `sim`); the two live events under Durable outcomes are **lane D** (L3 `SaveService`). A consumer's layer decides which lane it may subscribe to (§8.1.1). Appending an event is the only way to add one — the groups below are the whole catalogue, and an event named anywhere else in the design set without a row here is a defect in that document, not an event.
 
 **Payload discriminants.** The envelope owns `kind`; no payload row may declare a `kind` field, because the intersection `{ kind: K } & EventPayload<K>` would make one name mean two things. Rows that need an entity, status or telegraph kind use `entityKind` / `statusKind` / `telegraphKind`. A test constructs a `GameEvent` for each of those rows and asserts its discriminant narrows.
 
@@ -703,12 +703,12 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 
 **Durable outcomes (lane D, §8.1.1)**
 
-Produced only by the L3 `SaveService`, on commit completion, outside the tick buffer. The payloads here are the **authoritative** ones: `05-progression-meta.md` §5.5, §8.2, §9.4 and §10.4 declare these three events with shapes that differ from the rows below; those declarations are the stale side and conform to this table, or the field is added here by a catalogue change. Note that the payload carries no `tick`: a commit has no tick order (§8.1.1).
+Produced only by the L3 `SaveService`, on commit completion, outside the tick buffer. The payloads here are the **authoritative** ones: `05-progression-meta.md` §5.5, §8.2 and §10.4 declare these events with shapes that differ from the rows below; those declarations are the stale side and conform to this table, or the field is added here by a catalogue change. Note that the payload carries no `tick`: a commit has no tick order (§8.1.1).
 
 | Event | Payload |
 |---|---|
 | `RunResultCommitted` | `runId: u32, essenceAdded: f64, newBalance: f64` — emitted after the single settle transaction commits (R-15.4, R-18.8) |
-| `MetaUpgradePurchased` | `upgradeDefId, newLevel: u8, cost: f64, newBalance: f64` — emitted after the purchase transaction commits (R-15.5, R-18.15) |
+| `MetaUpgradePurchased` | **Retired** (`DECISIONS.md` D-576, R-15.15): the Lab is removed, so nothing emits it and `core/events` no longer declares it. The row stays because this catalogue is frozen: the name is never reused. |
 | `CreatureUnlocked` | `creatureId, runId: u32` — emitted as part of settle, for each unlock in `RunResult.unlocksEarned` (R-15.7) |
 
 No screen-shake event exists: shake is pure render (R-4.5) and is derived by the render layer from `DamageDealt`/`BossDefeated`/`AbilityFired`. The sim emits gameplay facts, never presentation requests.
@@ -747,7 +747,7 @@ Per charter §2.4 and init brief §15.5: there is **no unstructured global event
 - event names and payloads are declared in exactly one module (`core/events`) and are typed; unknown event names are a type error;
 - the sim's `EventSink` exposes `emit` only (no `on`, no wildcard);
 - consumers subscribe through `EventSource` with an explicit event kind, and a subscription map that names only known kinds;
-- **exactly two producer lanes exist**, both declared in §8.1.1: L2 `sim` (lane S) and the single L3 `SaveService` (lane D). L3's write access is bounded to the three lane-D events enumerated in §8.2 — it is not a general `emit`. No other layer produces events, and no layer outside L0 `core/events` declares an event type;
+- **exactly two producer lanes exist**, both declared in §8.1.1: L2 `sim` (lane S) and the single L3 `SaveService` (lane D). L3's write access is bounded to the two lane-D events enumerated in §8.2 — it is not a general `emit`. No other layer produces events, and no layer outside L0 `core/events` declares an event type;
 - no module may register a listener that re-broadcasts to another global, and no gameplay rule may read another module's state directly instead of an event.
 
 A dependency-cruiser rule forbids any import of `core/events` from a module that also imports a bus implementation outside `core/events`; the architecture test asserts there is exactly one definition of `EventKind`.
@@ -906,7 +906,7 @@ The exact, exhaustive list of places where new content or behaviour plugs in **w
 | 5 | **A new projectile behaviour** | one file + one registry entry | projectile system (R-5.8 family) |
 | 6 | **A new upgrade** | one content record (category, rarity, eligibility, effect) | upgrade system (R-10.14) |
 | 7 | **A new evolution** | one `Special`-category record with a recipe + ≥1 behavioural override | upgrade system; validator rejects number-only evolutions (R-10.12) |
-| 8 | **A new permanent upgrade** | one meta record + a cost formula | progression path (R-15.5 shape) |
+| 8 | **A new permanent upgrade** | retired: the Lab is removed (R-15.15, D-576); permanent stats come from tree nodes and gear (R-22.8) | — |
 | 9 | **A new region / arena** | one `RegionDef` + one `ArenaDef` (obstacles, hazards, anchors) | stage system (R-2.2, R-13) |
 | 10 | **A new hazard kind** | one `HazardDef.kind` + its tick behaviour via the hazard registry | collision/damage systems (R-2.6, R-13.8) |
 | 11 | **A new boss** | one archetype record + a phase/move script + telegraph defs, FSM driven by data | boss system FSM shell (R-12) |
@@ -1033,7 +1033,7 @@ Pointers to the sibling docs that own the referenced subject matter:
 
 - **Combat math** (damage pipeline steps, resistances, status stacking, targeting definitions, projectiles, collision narrow-phase) → `03-combat.md` (authoritative for combat).
 - **Abilities, upgrades, rarity, evolutions, synergy tags** → `04-abilities-upgrades.md`.
-- **XP curve details, run rewards, Essence, permanent upgrades, unlocks, statistics** → `05-progression-meta.md`.
+- **XP curve details, run rewards, Essence, unlocks, statistics** → `05-progression-meta.md`.
 - **Enemy archetypes, AI behaviour modules, spawn tables, elites, bosses** → `06-enemies-bosses.md`.
 - **Regions, arenas, hazards, portals, stage state machine** → `07-world-stages.md`.
 - **Screens, HUD, level-up UI, pause, results, settings, input map, a11y** → `08-ui-ux.md`.

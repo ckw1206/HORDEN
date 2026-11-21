@@ -258,7 +258,6 @@ export function createAppController(deps: AppControllerDeps): AppController {
         lifecycle.start(
           setup,
           ownedCreatureIds,
-          profile?.metaLevels ?? {},
           profile === null || profile === undefined
             ? []
             : equippedGearFor(profile.inventory, classId),

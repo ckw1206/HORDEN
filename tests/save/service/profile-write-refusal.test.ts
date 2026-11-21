@@ -5,14 +5,14 @@
  * overwritten)", §7.1 step 1 for the failed-read F1).
  *
  * Axes crossed, not swept one at a time: load outcome (F1 read failure, F4
- * newer, F5 chain gap, F5 step throw) x write path (`settleRun`, `purchase`,
+ * newer, F5 chain gap, F5 step throw) x write path (`settleRun`, `allocateTreeNode`,
  * `saveProfile`). Each cell asserts that BOTH the primary and the backup slot
  * are byte-identical after the write attempt and that nothing reached the
  * profile stores. The control rows prove the guard is not a blanket refusal:
  * a first launch (F1, no record, no read error), a clean load, and a reload
  * that succeeds after the failed one must all still write.
  *
- * `purchase` cannot reach a write from a refused session through the public
+ * `allocateTreeNode` cannot reach a write from a refused session through the public
  * surface (the fresh default holds no Essence, so it returns `insufficient`
  * before writing), so its cells seed the cached balance directly. That is the
  * only way to make the write path reachable, and the cell fails on the old
@@ -111,11 +111,11 @@ type WritePath = (service: SaveService) => Promise<unknown>;
 const WRITE_PATHS: ReadonlyArray<readonly [string, WritePath]> = [
   ["settleRun", (service) => service.settleRun(makeResult({ runSeed: 777, essenceEarned: 40 }))],
   [
-    "purchase",
+    "allocateTreeNode",
     (service) => {
-      // Reaching a purchase write needs a funded cache; see the header.
+      // Reaching a tree-point write needs a funded cache; see the header.
       (service as unknown as { profile: ProfileDoc }).profile = makeProfile({ balance: 100000 });
-      return service.purchase("vitality");
+      return service.allocateTreeNode("archer", "archer_quickdraw_t1");
     },
   ],
   ["saveProfile", (service) => service.saveProfile(makeProfile({ balance: 5 }))],
@@ -185,14 +185,14 @@ describe("profile writes after a load that did not read the record (§6.4, §7.3
       expect(typeof (await readRaw("profile", SAVE_LOCAL_KEY))).toBe("string");
     });
 
-    it("a clean load of a real profile still settles and purchases, rotating the previous bytes to the backup", async () => {
+    it("a clean load of a real profile still settles and buys a tree point, rotating the previous bytes to the backup", async () => {
       await plant("profile", SAVE_LOCAL_KEY, goldenText());
       const service = quietService();
       expect((await service.load()).load.class).toBe("loaded");
       await service.settleRun(makeResult({ runSeed: 782, essenceEarned: 40 }));
       expect(await readRaw("profile_backup", SAVE_LOCAL_KEY)).toBe(goldenText());
-      const purchase = await service.purchase("vitality");
-      expect(purchase.outcome).toBe("ok");
+      const point = await service.allocateTreeNode("archer", "archer_quickdraw_t1");
+      expect(point.ok).toBe(true);
     });
   });
 });

@@ -10,9 +10,8 @@ import { CHARACTER_DEFS } from "@/content/creatures";
 import { ROUND_EVENT_DEFS } from "@/content/events";
 import { EVOLUTION_DEFS } from "@/content/evolutions";
 import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
-import { META_UPGRADE_DEFS, UNLOCK_DEFS } from "@/content/meta";
+import { UNLOCK_DEFS } from "@/content/meta";
 import { UPGRADE_DEFS } from "@/content/upgrades";
-import type { ProfileReadModel } from "@/core/contracts";
 import { pickLocalized, type Locale } from "@/ui/root/kit";
 import {
   buildLevelUpView,
@@ -30,7 +29,6 @@ import {
   regionDisplayName,
 } from "@/ui/hud";
 import { buildCreatureCards, regionNames, unlockRequirementText } from "@/ui/hub/hub-view";
-import { labToastText } from "@/ui/hub/lab";
 import type { BuildPick, RunTallySnapshot } from "@/ui/store";
 import { choice, projection, summary, uid } from "../ui/fixtures";
 
@@ -38,7 +36,6 @@ const ZH: Locale = "zh-Hant-TW";
 
 const crit = UPGRADE_DEFS.find((def) => def.id === "up_attr_crit");
 const emberling = CHARACTER_DEFS.find((def) => def.id === "emberling");
-const agility = META_UPGRADE_DEFS.find((def) => def.id === "agility");
 const critPick: BuildPick = {
   upgradeDefId: uid("up_attr_crit"),
   category: "Attribute",
@@ -232,7 +229,7 @@ describe("hud seams (08 §6.2, §6.5)", () => {
   });
 });
 
-describe("camp and lab seams (08 §4.2, §4.3)", () => {
+describe("camp seams (08 §4.2)", () => {
   it("localizes the creature card, its ability row and the unlock banner", () => {
     expect(emberling?.nameZhHant).toBe("焰靈");
     const zh = buildCreatureCards(CHARACTER_DEFS, [], undefined, ZH).find(
@@ -257,14 +254,6 @@ describe("camp and lab seams (08 §4.2, §4.3)", () => {
   it("localizes the route region list", () => {
     expect(regionNames(ZH)).toEqual(VERDANT_REGIONS.map((region) => region.nameZhHant));
     expect(regionNames()).toEqual(VERDANT_REGIONS.map((region) => region.displayName));
-  });
-
-  it("names the purchased upgrade in the lab toast", () => {
-    const profile = { metaLevels: { agility: 1 } } as unknown as ProfileReadModel;
-    expect(agility?.nameZhHant).toBe("輕捷步伐");
-    expect(agility).toBeDefined();
-    expect(labToastText(agility!.id, profile, ZH)).toContain("輕捷步伐");
-    expect(labToastText(agility!.id, profile)).toContain(agility?.displayName);
   });
 });
 

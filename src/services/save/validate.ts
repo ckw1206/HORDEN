@@ -40,11 +40,8 @@
  * (`12-save.md`), which is the write path (§8.3), not this read-side
  * module. Validators therefore copy unknown keys out verbatim and never list
  * them as repairs. Content-id resolution (the §6.6 table + registry-existence
- * pass, incl. dropping unresolvable `metaUpgrades.levels` keys) runs
- * in the loader **before** validation and needs the running
- * registry — it is deliberately not re-done here; `levels` keys this build
- * does not name are unknown map keys and survive on read like any unknown
- * field until that loader pass and the write-side drop have acted.
+ * pass) runs in the loader **before** validation and needs the running
+ * registry — it is deliberately not re-done here.
  *
  * Defaults come from exactly the three constructors of §7.2 —
  * `defaultProfile()`, `defaultSettings()`, `defaultCharacter()` — never ad
@@ -92,8 +89,6 @@ import type {
   Difficulty,
   InventoryDoc,
   ItemRecord,
-  MetaUpgradeId,
-  MetaUpgradesDoc,
   ProfileDoc,
   ProgressDoc,
   SettingsDoc,
@@ -118,7 +113,6 @@ import { STARTER_CREATURE_ID } from "./unlocks";
  * "Rulebook references used as grammar" keeps every save-side consumer on
  * the owner's single value (AGENTS §1: one thing, defined once).
  */
-import { META_UPGRADE_LEVEL_MAX } from "@/content/meta";
 
 /* ------------------------------------------------------------------ *
  * §7.1 step 5–6 outcome types                                         *
@@ -177,15 +171,6 @@ export type SaveValidationOutcome<T> =
 /* ------------------------------------------------------------------ *
  * Rulebook references used as grammar                                 *
  * ------------------------------------------------------------------ */
-
-/**
- * The R-15.5 meta-upgrade level cap, re-exported from its owner
- * `content/meta/constants.ts` (the import above). The grammar table below clamps
- * with it, and the purchase path (05 §9.4) reads the same owner through
- * `@/content/meta`, so the number is defined once and every save-side name
- * denotes the owner's value.
- */
-export { META_UPGRADE_LEVEL_MAX };
 
 /** The `u32` upper bound of `lastSettledRunId` (§5.1's `lastSettledRunId` sketch
  * line in `12-save.md` — "u32"; §11.1). */
@@ -878,83 +863,6 @@ function buildSkillTreesDoc(
 }
 
 /* ------------------------------------------------------------------ *
- * D2 — metaUpgrades (§2.2, 12-save.md; R-15.5)                  *
- * ------------------------------------------------------------------ */
-
-const META_UPGRADES_DECLARED = ["levels"] as const;
-
-/**
- * The five ids come from `MetaUpgradeId` (`types.ts`, "fixed by R-15.5",
- * `12-save.md`; names verbatim from `01-core-rules.md`); the
- * `Record<MetaUpgradeId, …>` makes the table exhaustive at compile time. A
- * missing key "reads as level 0"; values are int `0 … META_UPGRADE_LEVEL_MAX` (R-15.5);
- * unknown `levels` keys are content-id map keys resolved by the loader's
- * §6.6 registry pass (module header), and survive on read until then.
- */
-const META_LEVEL_RULES: Record<MetaUpgradeId, Omit<NumericFieldRule, "default">> = {
-  vitality: { int: true, min: 0, max: META_UPGRADE_LEVEL_MAX, rule: "R-15.5" },
-  power: { int: true, min: 0, max: META_UPGRADE_LEVEL_MAX, rule: "R-15.5" },
-  agility: { int: true, min: 0, max: META_UPGRADE_LEVEL_MAX, rule: "R-15.5" },
-  precision: { int: true, min: 0, max: META_UPGRADE_LEVEL_MAX, rule: "R-15.5" },
-  recovery: { int: true, min: 0, max: META_UPGRADE_LEVEL_MAX, rule: "R-15.5" },
-};
-
-function buildMetaUpgradesDoc(
-  raw: Record<string, unknown>,
-  repairs: SaveRepair[],
-): MetaUpgradesDoc {
-  const defaultLevels = defaultProfile().metaUpgrades.levels;
-  let levelsRaw: Record<string, unknown>;
-  if (isRecord(raw["levels"]) && hasOwn(raw, "levels")) {
-    levelsRaw = raw["levels"];
-  } else {
-    repairs.push({
-      path: "metaUpgrades.levels",
-      action: hasOwn(raw, "levels") ? "missing-domain-default" : "missing-field-default",
-      rule: "12-save.md §7.4; 12-save.md §2.2",
-      from: hasOwn(raw, "levels") ? raw["levels"] : undefined,
-      to: defaultLevels,
-    });
-    levelsRaw = {};
-  }
-  const levelEntries: [string, unknown][] = [];
-  for (const id of Object.keys(META_LEVEL_RULES) as MetaUpgradeId[]) {
-    const grammar = META_LEVEL_RULES[id];
-    levelEntries.push([
-      id,
-      repairNumericField(
-        "metaUpgrades.levels",
-        levelsRaw,
-        id,
-        { ...grammar, default: defaultLevels[id] },
-        repairs,
-      ),
-    ]);
-  }
-  collectUnknownKeys(levelsRaw, Object.keys(META_LEVEL_RULES), levelEntries);
-  const entries: [string, unknown][] = [["levels", Object.fromEntries(levelEntries)]];
-  collectUnknownKeys(raw, META_UPGRADES_DECLARED, entries);
-  return Object.fromEntries(entries) as unknown as MetaUpgradesDoc;
-}
-
-/** D2 validator (sub-domain): missing/wrong-typed domain → default (§7.4). */
-export function validateMetaUpgradesDoc(raw: unknown): SaveValidationOutcome<MetaUpgradesDoc> {
-  return guard("metaUpgrades", (repairs) => {
-    if (!isRecord(raw)) {
-      repairs.push({
-        path: "metaUpgrades",
-        action: "missing-domain-default",
-        rule: "12-save.md §7.4",
-        from: raw,
-        to: defaultProfile().metaUpgrades,
-      });
-      return defaultProfile().metaUpgrades;
-    }
-    return buildMetaUpgradesDoc(raw, repairs);
-  });
-}
-
-/* ------------------------------------------------------------------ *
  * D3 — unlocks (§2.3, 12-save.md; R-15.7; §5.4 rows 551-552)    *
  * ------------------------------------------------------------------ */
 
@@ -1628,7 +1536,6 @@ export const PROFILE_DOMAINS_DECLARED: Record<
   readonly string[]
 > = {
   currency: CURRENCY_DECLARED,
-  metaUpgrades: META_UPGRADES_DECLARED,
   unlocks: UNLOCKS_DECLARED,
   statistics: STATISTICS_DECLARED,
   progress: PROGRESS_DECLARED,
@@ -1702,13 +1609,6 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       "currency",
       profileDefaults.currency,
       buildCurrencyDoc,
-      repairs,
-    );
-    const metaUpgrades = domainOr(
-      raw["metaUpgrades"],
-      "metaUpgrades",
-      profileDefaults.metaUpgrades,
-      buildMetaUpgradesDoc,
       repairs,
     );
     const unlocks = domainOr(
@@ -1824,7 +1724,6 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
     // list that can drift from it; 15-roadmap.md).
     const built: Record<keyof ProfileDoc, unknown> = {
       currency,
-      metaUpgrades,
       unlocks,
       statistics,
       progress,

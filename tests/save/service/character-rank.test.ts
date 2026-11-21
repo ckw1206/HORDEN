@@ -75,7 +75,7 @@ const GOOD_CHAR: CharacterDoc = {
   tier: 2,
 };
 
-const LANE_D_KINDS = ["RunResultCommitted", "MetaUpgradePurchased", "CreatureUnlocked"] as const;
+const LANE_D_KINDS = ["RunResultCommitted", "CreatureUnlocked"] as const;
 
 /** A lane-D + profile-change recorder, attached AFTER `load()` so the load's own
  * notifications cannot be mistaken for the write's. */

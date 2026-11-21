@@ -5,18 +5,18 @@
  * save envelope (§4), the per-domain payload documents (§5), the version
  * strings (§6.1) and the domain-id union (§2). Construction and structural
  * parse live in `envelope.ts`; defaults in `defaults.ts`; the integrity hash in
- * `integrity.ts`. No behaviour and no runtime import appears here at all (type imports only, `MetaUpgradeId` and `UiLocale`, from `core/contracts`).
+ * `integrity.ts`. No behaviour and no runtime import appears here at all (type imports only, `UiLocale` from `core/contracts`).
  *
  * Layer: L3 `services` (`10` §3.1; 12-save.md "`services/save/*`").
  * Every type here is declared where the save bytes are owned, except the shared
- * `MetaUpgradeId`, which comes from the layer below; higher layers never export a save shape upward
+ * `UiLocale`, which comes from the layer below; higher layers never export a save shape upward
  * (AGENTS §3's downward-only rule).
  *
  * The design source is `docs/design/12-save.md` §2–§6; each export cites its
  * lines. Rule IDs (R-*) are cited, never restated (AGENTS §1).
  */
 
-import type { MetaUpgradeId, UiLocale } from "@/core/contracts";
+import type { UiLocale } from "@/core/contracts";
 import type { ClassId, GearRarity, GearSlot } from "@/content/keys";
 
 /* ------------------------------------------------------------------ *
@@ -42,8 +42,8 @@ export type SaveVersion = string;
  * ------------------------------------------------------------------ */
 
 /**
- * The eight domain keys `12` §2 tabulates as the persisted set
- * (`12-save.md`): D1 `currency`, D2 `metaUpgrades`, D3 `unlocks`,
+ * The domain keys `12` §2 tabulates as the persisted set
+ * (`12-save.md`): D1 `currency`, D3 `unlocks` (D2 is retired, R-15.15),
  * D4 `statistics`, D5 `progress`, D6 `settings`, D7 `achievements`,
  * D8 `characters`. These are the keys a record's `domainSchemas` map names
  * ("which `schemaVersion` each domain was authored against", §4.1,
@@ -58,7 +58,6 @@ export type SaveVersion = string;
  */
 export type DomainId =
   | "currency"
-  | "metaUpgrades"
   | "unlocks"
   | "statistics"
   | "progress"
@@ -71,12 +70,6 @@ export type DomainId =
 /* ------------------------------------------------------------------ *
  * Content-id references (§5.1 sketch comments)                        *
  * ------------------------------------------------------------------ */
-
-/**
- * The five permanent-upgrade ids of D2 (`R-15.5`, `12-save.md` §2.2). Declared once, in
- * `core/contracts` (`05` §9.1); re-exported so the save modules keep their local import.
- */
-export type { MetaUpgradeId };
 
 /**
  * Stage content id (§2.5: "`StageId` is a content id string (for MVP, the
@@ -173,16 +166,6 @@ export interface CurrencyDoc {
 }
 
 /**
- * D2 permanent upgrades (§2.2, `12-save.md`; sketch):
- * per-id levels, `int 0..META_UPGRADE_LEVEL_MAX` (R-15.5). "A missing key
- * reads as level 0" (`12-save.md`) — the read-side rule lives in the load
- * pipeline, not the type.
- */
-export interface MetaUpgradesDoc {
-  levels: Record<MetaUpgradeId, number>;
-}
-
-/**
  * D3 unlocks (§2.3, `12-save.md`; sketch): creature content
  * ids, "sorted, unique" (`12-save.md`; R-15.7). The sort/dedupe repair
  * rule is §5.4, `12-save.md`.
@@ -276,7 +259,6 @@ export interface SkillTreesDoc {
 
 export interface ProfileDoc {
   currency: CurrencyDoc;
-  metaUpgrades: MetaUpgradesDoc;
   unlocks: UnlocksDoc;
   statistics: StatisticsDoc;
   progress: ProgressDoc;

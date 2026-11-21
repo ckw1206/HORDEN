@@ -5,12 +5,12 @@
  * creature, a screen that is not Camp) refuses and changes nothing, so a control cannot
  * bypass the rule by being enabled by mistake.
  *
- * The screens are the pre-route pair (`start`, `boot`), the seven hub tabs (Camp is N1 and
- * merges the former N2 and N3; Collection, Laboratory, Armory, Skill Tree, Statistics and Settings) and
+ * The screens are the pre-route pair (`start`, `boot`), the six hub tabs (Camp is N1 and
+ * merges the former N2 and N3; Collection, Armory, Skill Tree, Statistics and Settings) and
  * `run`, the node the app owns (N8). The tabs have no history: every tab reaches every other
  * one, and Esc on a tab other than Camp returns to Camp (`08` §2.2). The profile read model the
- * tabs draw lives here and is refreshed after a purchase and after a run, so the next run starts
- * from the durable levels (`R-18.15`). There is deliberately no sign-in or create-account
+ * tabs draw lives here and is refreshed after a camp or tree action and after a run, so the next
+ * run starts from the durable profile (`R-18.15`). There is deliberately no sign-in or create-account
  * member (`08` §2.5.1).
  */
 
@@ -20,15 +20,7 @@ import type { RunMode } from "@/core/content-enums";
 import type { ProfileReadModel, RunDifficulty, RunSetup } from "@/core/contracts";
 
 /** The hub's tabs, in top-bar order (`08` §4.1); `Q`/`E` cycle in this order (UI v2 §6). */
-export const HUB_TABS = [
-  "camp",
-  "collection",
-  "laboratory",
-  "armory",
-  "tree",
-  "statistics",
-  "settings",
-] as const;
+export const HUB_TABS = ["camp", "collection", "armory", "tree", "statistics", "settings"] as const;
 
 /** One hub tab (`08` §3.1 `HubScreen`). */
 export type HubTab = (typeof HUB_TABS)[number];
@@ -42,7 +34,6 @@ export const BACK_TARGET: Readonly<Record<ShellScreen, ShellScreen | null>> = {
   boot: "start",
   camp: null,
   collection: "camp",
-  laboratory: "camp",
   armory: "camp",
   tree: "camp",
   statistics: "camp",
@@ -84,8 +75,8 @@ export interface HubState {
   /** `R-23.17` — the gold balance shown beside the Essence chip on every tab. */
   readonly goldBalance: number;
   /**
-   * The durable profile as last read (`08` §4.6): `null` until Boot reads it. The Laboratory
-   * and Statistics draw from it and a run reads its meta levels once, at its start (`R-15.13`).
+   * The durable profile as last read (`08` §4.6): `null` until Boot reads it. The Armory, the
+   * Skill Tree and Statistics draw from it and a run reads its build once, at its start (`R-22.8`).
    */
   readonly profile: ProfileReadModel | null;
   /** The creature Camp shows; any creature, locked or not, may be selected to inspect it (`08` §5.2). */
@@ -115,7 +106,7 @@ export interface HubState {
   setScreen(tab: HubTab): void;
   /** `Q` (−1) and `E` (+1): the previous or next tab, wrapping (UI v2 §6). */
   cycleTab(step: -1 | 1): void;
-  /** Replace the profile the hub shows with a fresh read, on whichever tab (`R-15.5`). */
+  /** Replace the profile the hub shows with a fresh read, on whichever tab (`08` §4.6). */
   profileRefreshed(profile: ProfileReadModel): void;
   /** Camp's roster: show any creature, locked or not (`08` §5.2). */
   selectCreature(creatureId: string): void;

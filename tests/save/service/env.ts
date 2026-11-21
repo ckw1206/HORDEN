@@ -21,6 +21,7 @@ import v12Fixture from "@/services/save/__fixtures__/profile_v1_2.json";
 import v13Fixture from "@/services/save/__fixtures__/profile_v1_3.json";
 import v14Fixture from "@/services/save/__fixtures__/profile_v1_4.json";
 import v15Fixture from "@/services/save/__fixtures__/profile_v1_5.json";
+import v16Fixture from "@/services/save/__fixtures__/profile_v1_6.json";
 
 export { freshIndexedDb } from "../storage/db-env";
 export { clone, deepFreeze, makeProfile, makeResult } from "../meta/fixtures";
@@ -40,13 +41,19 @@ export const V14_PAYLOAD = (v14Fixture as unknown as { payload: ProfileDoc }).pa
 /** The 1.4 profile fixture: the chain's input for the 1.4 → 1.5 step. */
 export const V14_ENVELOPE = v14Fixture as unknown as Record<string, unknown>;
 
-/** The current build's profile fixture (`1.5`); its payload equals the 1.4 one, which holds no renamed node id. */
+/** The `1.5` profile fixture: the chain's input for the 1.5 → 1.6 step; its payload holds D2. */
 export const V15_ENVELOPE = v15Fixture as unknown as Record<string, unknown>;
+
+/** The current build's profile fixture (`1.6`): the 1.5 one with D2 and its `domainSchemas` entry dropped (R-15.15). */
+export const V16_ENVELOPE = v16Fixture as unknown as Record<string, unknown>;
+
+/** The current build's profile payload (`1.6`). */
+export const V16_PAYLOAD = (v16Fixture as unknown as { payload: ProfileDoc }).payload;
 export const V13_PAYLOAD = V13_ENVELOPE["payload"] as ProfileDoc;
 
 /** The golden current-version envelope EXACTLY as the fixture holds it (byte-stable text for byte-identity asserts). */
 export function goldenText(): string {
-  return JSON.stringify(V15_ENVELOPE);
+  return JSON.stringify(V16_ENVELOPE);
 }
 
 export interface PlantOptions {
@@ -65,7 +72,6 @@ export function envelopeText(payload: unknown, over: PlantOptions = {}): string 
     saveVersion: over.saveVersion ?? SAVE_VERSION,
     domainSchemas: {
       currency: "1.1",
-      metaUpgrades: "1.0",
       unlocks: "1.1",
       statistics: "1.0",
       progress: "1.0",

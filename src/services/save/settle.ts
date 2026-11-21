@@ -169,9 +169,8 @@ function stagesAfterSettlement(
  * D5 (§11.2; derivations cited in `stats.ts`), `lastSettledRunId` = `runSeed`
  * (writing it in the SAME transaction as the fields it settles is the
  * service's step 6), and the `RunResultCommitted` value is built from the
- * settled numbers (`core/events`). Unwritten domains (`metaUpgrades` — D2
- * moves only via purchase, `12-save.md`; `achievements` — reserved empty,
- * §2.7) are carried as fresh shallow copies, as is `progress` for every
+ * settled numbers (`core/events`). The unwritten domain (`achievements` — reserved empty,
+ * §2.7) is carried as a fresh shallow copy, as is `progress` for every
  * payload that is not a Classic victory, so no mutable object is ever aliased
  * between input and output; the input is never mutated (purity asserted by
  * `tests/save/meta/settle.test.ts`).
@@ -201,7 +200,6 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
 
   const folded: ProfileDoc = {
     currency: { ...profile.currency, essenceBalance: newBalance },
-    metaUpgrades: { levels: { ...profile.metaUpgrades.levels } },
     unlocks: { ownedCreatureIds },
     statistics,
     progress: { stages },

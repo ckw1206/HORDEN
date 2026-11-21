@@ -12,7 +12,6 @@ import {
   treeByClass,
 } from "@/content/skill-trees";
 import { defaultProfile } from "@/services/save/defaults";
-import { applyPurchase } from "@/services/save/meta";
 import { allocateTreeNode, resetSkillTree } from "@/services/save/skill-tree";
 import type { ProfileDoc } from "@/services/save/types";
 import { clone, deepFreeze } from "../service/env";
@@ -57,20 +56,6 @@ function buy(profile: ProfileDoc, classId: string, ...ids: string[]): ProfileDoc
   }
   return doc;
 }
-
-describe("a Laboratory purchase keeps the allocated trees (R-22.13)", () => {
-  it("R-22.13: applyPurchase carries every class's ranks and Essence spent through", () => {
-    const input = withEssence(1000);
-    input.skillTrees.byClass.mage = { allocated: { mage_ward_t1: 1 }, essenceSpent: 30 };
-    const result = applyPurchase(input, "vitality");
-    expect(result.outcome).toBe("ok");
-    expect(result.doc.skillTrees.byClass.mage).toEqual({
-      allocated: { mage_ward_t1: 1 },
-      essenceSpent: 30,
-    });
-    expect(result.doc.skillTrees).not.toBe(input.skillTrees);
-  });
-});
 
 describe("R-22.14 a point costs 30 + 16n times its kind multiplier, a rank counting as a point", () => {
   it("three points in a row (two nodes, a rank-up between) cost 30, 46, 62", () => {
@@ -120,7 +105,7 @@ describe("R-22.14 a point costs 30 + 16n times its kind multiplier, a rank count
     expect(out.doc.skillTrees.byClass.warrior).toEqual(base.skillTrees.byClass.warrior);
     expect(out.doc.inventory).toEqual(base.inventory);
     expect(out.doc.currency.goldBalance).toBe(base.currency.goldBalance);
-    expect(out.doc.metaUpgrades).toEqual(base.metaUpgrades);
+    expect(out.doc.statistics).toEqual(base.statistics);
   });
 });
 

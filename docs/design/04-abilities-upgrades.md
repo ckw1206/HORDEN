@@ -455,7 +455,7 @@ type UpgradeEffect =
 
 | Effect | Canonical use | Rule |
 |---|---|---|
-| `statModifier` | attribute + passive + permanent-upgrade contributions | feeds the attacker flat pool / multiplicative pool (R-6.2) |
+| `statModifier` | attribute + passive + permanent-build (tree and gear, R-22.8) contributions | feeds the attacker flat pool / multiplicative pool (R-6.2) |
 | `abilityUpgrade` | the generic ability-upgrade record (§6.4) | R-10.9 (no slot cost) |
 | `grantAbility` | `NewAbility` upgrades | R-10.9 slot check |
 | `grantPassive` | `Passive` upgrades | R-10.9 passive slot check |
@@ -1576,7 +1576,7 @@ Coverage: **17 of 17 R-5.\* rules**, **5 of the in-scope R-9.\* rules** (9.6, 9.
 - **Schemas and validation.** The JSON/TS wire format, JSON-Schema, versioning, and load-time validation of every record in §2, §7, §9 are `11-content-schemas.md`. This document fixes the *shape*; that document fixes the *format* and the validator that rejects malformed evolutions (R-10.12) and unknown behaviour kinds (R-18.16).
 - **Sim architecture.** Tick loop, ECS storage, the state hash, and the stream seeding are `02-simulation.md` and the charter §2.6. This document consumes those seams and adds none.
 - **Presentation.** Ability VFX, evolution reveal, card layout, and the level-up overlay are `09-presentation.md` and `08-ui-ux.md`. This document emits the events they consume (`UpgradeApplied`, `AbilityEvolved`).
-- **Meta progression.** Permanent upgrades and creature unlocks are `05-progression-meta.md` (R-15); this document only reads the `fortune` stat (R-10.4) and the creature `compatibleTags`.
+- **Meta progression.** Creature unlocks are `05-progression-meta.md` (R-15; permanent upgrades are retired, R-15.15); this document only reads the `fortune` stat (R-10.4) and the creature `compatibleTags`.
 
 ---
 

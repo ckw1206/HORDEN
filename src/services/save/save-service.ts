@@ -27,7 +27,7 @@
  * repair is T4 (`12-save.md`); integrity is recomputed INSIDE the write
  * transaction (§8.3 `12-save.md`).
  *
- * **Writes (§8)** — T1 settle / T2 purchase immediate, T3 settings debounced
+ * **Writes (§8)** — T1 settle and camp operations immediate, T3 settings debounced
  * 400 ms (§8.2), T4 load write-back; T5 is the guest settle
  * (`settleCharacterRank`; see the D8 note below). One serial mutex per store
  * (§8.4 "at most one transaction is open"); a write coalesces ONLY while
@@ -84,7 +84,7 @@
  */
 
 import type { GameEvent, Unsubscribe } from "@/core/events";
-import type { CreatureId, UpgradeDefId } from "@/core/ids";
+import type { CreatureId } from "@/core/ids";
 import { INVENTORY_CAPACITY } from "@/content/gear";
 import type { GearSlot } from "@/content/keys";
 import { CONTENT_VERSION } from "@/content/registry";
@@ -103,7 +103,6 @@ import {
   runChain,
   type MigrationChainEntry,
 } from "./migrations";
-import { applyPurchase, type PurchaseResult } from "./meta";
 import {
   equipItem,
   lootReportHasNews,
@@ -135,7 +134,7 @@ import {
   type F2Detector,
   type QuarantineReason,
 } from "./quarantine";
-import type { CharacterDoc, MetaUpgradeId, ProfileDoc, SaveEnvelope, SettingsDoc } from "./types";
+import type { CharacterDoc, ProfileDoc, SaveEnvelope, SettingsDoc } from "./types";
 import {
   validateCharacterDoc,
   validateProfileDoc,
@@ -148,12 +147,12 @@ import {
  * lane-D channel (02 §8.1.1 via core/contracts: "Lane D is emitted by  *
  * services/save directly and does not use this sink", core/contracts   *
  * EventSink header; core/events LANE_D_EVENTS is the owner's  *
- * list of exactly these three kinds — pinned against the union below   *
+ * list of exactly these two kinds — pinned against the union below     *
  * by tests/save/service/lane-d.test.ts)                               *
  * ------------------------------------------------------------------ */
 
-/** The three lane-D kinds, `core/events/index.ts`. */
-export type LaneDEventKind = "RunResultCommitted" | "MetaUpgradePurchased" | "CreatureUnlocked";
+/** The two lane-D kinds, `core/events/index.ts`. */
+export type LaneDEventKind = "RunResultCommitted" | "CreatureUnlocked";
 
 /* ------------------------------------------------------------------ *
  * §6.6 content-id passes — the injectable registry seam               *
@@ -172,7 +171,6 @@ export type LaneDEventKind = "RunResultCommitted" | "MetaUpgradePurchased" | "Cr
  * (its logic is pure and unit-tested with a fake resolver).
  */
 export interface SaveContentResolver {
-  hasMetaUpgradeId(id: string): boolean;
   hasCreatureId(id: string): boolean;
   hasStageId(id: string): boolean;
   hasCharacterId(id: string): boolean;
@@ -955,7 +953,7 @@ export class SaveService implements SaveBoundary {
     return (await this.load()).doc;
   }
 
-  /* ================= write triggers T1/T2 (§8.1) ================= */
+  /* ================= write trigger T1 (§8.1) ================= */
 
   /**
    * T1 — settle (§11.1). Guarded BEFORE it mutates via `applySettle`'s
@@ -1018,42 +1016,11 @@ export class SaveService implements SaveBoundary {
     };
   }
 
-  /**
-   * T2 — purchase (05 §9.4; §11.4). Refusals (`maxed`/`insufficient`)
-   * write NOTHING and emit NOTHING — `applyPurchase` returns the input
-   * reference and the early return below proves it. `ok`: debit + level ride
-   * one profile transaction; after the commit, `MetaUpgradePurchased` with
-   * the `core/events:171` shape (`upgradeDefId`, not `id`).
-   */
-  async purchase(upgradeId: MetaUpgradeId): Promise<PurchaseResult> {
-    if (this.profile === null) await this.load(); // same synchronous read-modify-write contract as settleRun
-    const base = this.profile as ProfileDoc;
-    const result = applyPurchase(base, upgradeId);
-    if (result.outcome !== "ok" || result.cost === null) return result;
-    this.profile = result.doc;
-    const newBalance = result.doc.currency.essenceBalance;
-    const newLevel = result.doc.metaUpgrades.levels[upgradeId];
-    const cost = result.cost;
-    this.pendingEmits.push(() =>
-      this.publishLaneD({
-        kind: "MetaUpgradePurchased",
-        tick: LANE_D_NO_TICK,
-        upgradeDefId: upgradeId as UpgradeDefId,
-        newLevel,
-        cost,
-        newBalance,
-      }),
-    );
-    await this.requestWrite("profile");
-    this.notifyProfileChange();
-    return result;
-  }
-
   /* ================= camp operations (§16.4): equip, upgrade, reroll, salvage ================= */
 
   /**
    * One camp operation as one atomic profile write (§16.4, §8.3), through the same
-   * read-modify-write contract and queue as {@link purchase}: a refusal changes and writes
+   * read-modify-write contract and queue as {@link settleRun}: a refusal changes and writes
    * nothing; an `ok` result replaces the cached document and rides one profile transaction.
    * No lane-D event is emitted (§16.4 names none).
    */
@@ -1621,7 +1588,7 @@ export class SaveService implements SaveBoundary {
 
   /**
    * §6.6.2-§6.6.3 — apply the (empty-in-MVP) id-migration table then drop
-   * unresolvable ids: D2 key, D5 entry, D3 entry *except* the starter
+   * unresolvable ids: D5 entry, D3 entry *except* the starter
    * removals are reported as repairs so they are logged,
    * never silent (F3 note). Grammar problems are left to the
    * validator (this pass never eats a non-string entry). With NO resolver
@@ -1634,16 +1601,6 @@ export class SaveService implements SaveBoundary {
     const dropped: string[] = [];
     if (this.resolver === undefined) return { payload, dropped };
     const out: Record<string, unknown> = { ...payload };
-
-    const metas = payload["metaUpgrades"];
-    if (isRecordLike(metas) && isRecordLike(metas["levels"])) {
-      const levels: Record<string, unknown> = {};
-      for (const [id, level] of Object.entries(metas["levels"])) {
-        if (this.resolver.hasMetaUpgradeId(id)) levels[id] = level;
-        else dropped.push(`metaUpgrades.levels.${id}`);
-      }
-      out["metaUpgrades"] = { ...metas, levels };
-    }
 
     const unlocks = payload["unlocks"];
     if (isRecordLike(unlocks) && Array.isArray(unlocks["ownedCreatureIds"])) {
@@ -2065,7 +2022,10 @@ export class SaveService implements SaveBoundary {
     const prior = parsed?.ok ? parsed.envelope : undefined;
     const domainSchemas =
       kind === "profile"
-        ? { ...(prior?.domainSchemas ?? PROFILE_DOMAIN_SCHEMAS), characters: "1.0" }
+        ? {
+            ...withoutRetiredDomains(prior?.domainSchemas ?? PROFILE_DOMAIN_SCHEMAS),
+            characters: "1.0",
+          }
         : { ...(prior?.domainSchemas ?? {}) };
     const envelope = constructEnvelope<unknown>({
       saveVersion: SAVE_VERSION,
@@ -2323,10 +2283,16 @@ function characterEqualsDefault(doc: CharacterDoc): boolean {
   return characterDocsEqual(doc, defaultCharacter());
 }
 
+/** The prior map without the retired D2 entry (R-15.15), which the `1.5 → 1.6` step drops (`12` §16.2). */
+function withoutRetiredDomains(schemas: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(schemas).filter(([domain]) => domain !== "metaUpgrades"),
+  );
+}
+
 /** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` inventory `"1.0"` since the 1.1 → 1.2 step, skillTrees `"1.0"` since the 1.2 → 1.3 step). */
 const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
   currency: "1.1",
-  metaUpgrades: "1.0",
   unlocks: "1.1",
   statistics: "1.0",
   progress: "1.0",

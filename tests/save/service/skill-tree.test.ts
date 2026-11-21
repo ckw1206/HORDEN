@@ -8,7 +8,7 @@ import { parseEnvelope } from "@/services/save/envelope";
 import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
-  V15_ENVELOPE,
+  V16_ENVELOPE,
   clone,
   drainWriteQueue,
   envelopeText,
@@ -156,8 +156,8 @@ describe("R-22.21 a save written before rank 3 and 4 existed loads unchanged (12
     freshIndexedDb();
   });
 
-  it("a 1.5 record holding rank-2 passives and a gated keystone loads as it was, with no refund", async () => {
-    const payload = clone(V15_ENVELOPE["payload"] as ProfileDoc);
+  it("a record holding rank-2 passives and a gated keystone loads as it was, with no refund", async () => {
+    const payload = clone(V16_ENVELOPE["payload"] as ProfileDoc);
     // The densest holding the old rules allowed in one direction: its passives at rank 2,
     // the keystone bought at TREE_KEYSTONE_GATE, and rank-2 passives in a second direction.
     const archer = {

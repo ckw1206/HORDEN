@@ -4,7 +4,7 @@
  * `mountApp` builds the real browser seams (the save service over IndexedDB, the WebGL run
  * renderer, the input service, `requestAnimationFrame`), mounts the notices strip and the hub
  * shell, and returns a handle that removes both. The hub shell draws `Start`, `Boot`, the main
- * menu, character select, mode select, settings, the collection, the laboratory and statistics;
+ * menu, character select, mode select, settings, the collection, the Armory, the Skill Tree and statistics;
  * a run is a separate route made when the hub begins one (`./app-controller`), so no canvas
  * exists until then (`08` §3.2).
  */

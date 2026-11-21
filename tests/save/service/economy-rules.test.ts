@@ -1,12 +1,11 @@
 /**
  * Save-side economy rules named in their titles, asserted at the store: what
- * `settleRun`/`purchase` leave in the persisted envelope and how many profile
+ * `settleRun`/`allocateTreeNode` leave in the persisted envelope and how many profile
  * puts they cost. Covers R-15.4, R-15.7, R-15.10, R-15.11 and R-18.8.
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseEnvelope } from "@/services/save/envelope";
-import { priceOf } from "@/services/save/meta";
 import type { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRecord } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
@@ -36,6 +35,10 @@ async function stored(): Promise<ProfileDoc> {
 }
 
 const START = V14_PAYLOAD.currency.essenceBalance;
+/** A first-tier node next to the archer's start node; its first point costs `TREE_COST_BASE` (R-22.14). */
+const TREE_NODE = "archer_quickdraw_t1";
+/** R-22.14's price of a class's first point, as a literal. */
+const FIRST_POINT_PRICE = 30;
 
 describe("R-15.4 run reward: the whole earned total is added to the balance and persisted once", () => {
   beforeEach(() => {
@@ -140,10 +143,10 @@ describe("R-15.7 unlocks are one-way booleans", () => {
     expect(owned).toContain("emberling");
   });
 
-  it("R-15.7: a purchase never changes the owned-creature set", async () => {
+  it("R-15.7: a tree point bought with Essence never changes the owned-creature set", async () => {
     const service = await seeded();
-    const result = await service.purchase("agility");
-    expect(result.outcome).toBe("ok");
+    const result = await service.allocateTreeNode("archer", TREE_NODE);
+    expect(result.ok).toBe(true);
     expect((await stored()).unlocks.ownedCreatureIds).toStrictEqual([
       ...V14_PAYLOAD.unlocks.ownedCreatureIds,
     ]);
@@ -161,23 +164,23 @@ describe("R-15.11 no pay-to-win: Essence is earned in-run, nothing is required t
     const doc = loaded.doc;
     expect(doc.currency.essenceBalance).toBe(0);
     expect(doc.unlocks.ownedCreatureIds).toStrictEqual(["emberling"]);
-    expect(Object.values(doc.metaUpgrades.levels).every((level) => level === 0)).toBe(true);
+    for (const tree of Object.values(doc.skillTrees.byClass)) expect(tree.essenceSpent).toBe(0);
   });
 
-  it("R-15.11: the only way the balance rises is a settled run; a purchase only ever lowers it", async () => {
+  it("R-15.11: the only way the balance rises is a settled run; a tree point only ever lowers it", async () => {
     const service = quietService();
     await service.load();
 
-    const refused = await service.purchase("recovery");
-    expect(refused.outcome).toBe("insufficient");
+    const refused = await service.allocateTreeNode("archer", TREE_NODE);
+    expect(refused).toEqual({ ok: false, reason: "INSUFFICIENT_ESSENCE" });
     expect((await service.loadProfile())?.currency.essenceBalance).toBe(0);
 
-    const price = priceOf("recovery", 0);
+    const price = FIRST_POINT_PRICE;
     await service.settleRun(makeResult({ runSeed: 780001, essenceEarned: price + 7 }));
     expect((await service.loadProfile())?.currency.essenceBalance).toBe(price + 7);
 
-    const bought = await service.purchase("recovery");
-    expect(bought.outcome).toBe("ok");
+    const bought = await service.allocateTreeNode("archer", TREE_NODE);
+    expect(bought.ok).toBe(true);
     expect((await service.loadProfile())?.currency.essenceBalance).toBe(7);
   });
 });
@@ -187,7 +190,7 @@ describe("R-18.8 single save write per discrete event", () => {
     freshIndexedDb();
   });
 
-  it("R-18.8: load of a clean profile writes nothing; each settle and each purchase is exactly one profile put; an idle service writes nothing more", async () => {
+  it("R-18.8: load of a clean profile writes nothing; each settle and each tree point is exactly one profile put; an idle service writes nothing more", async () => {
     await plant("profile", SAVE_LOCAL_KEY, goldenText());
     const service = quietService();
     const spy = installWriteSpy();
@@ -198,10 +201,10 @@ describe("R-18.8 single save write per discrete event", () => {
     await service.settleRun(makeResult({ runSeed: 781001, essenceEarned: 300 }));
     expect(spy.putsTo("profile")).toBe(1);
 
-    await service.purchase("power");
+    expect((await service.allocateTreeNode("archer", TREE_NODE)).ok).toBe(true);
     expect(spy.putsTo("profile")).toBe(2);
 
-    await service.purchase("power");
+    expect((await service.allocateTreeNode("archer", TREE_NODE)).ok).toBe(true);
     expect(spy.putsTo("profile")).toBe(3);
 
     await drainWriteQueue(10);
@@ -209,7 +212,7 @@ describe("R-18.8 single save write per discrete event", () => {
     spy.restore();
   });
 
-  it("R-18.8: a refused purchase and a re-delivered settle cost zero writes", async () => {
+  it("R-18.8: a refused tree point and a re-delivered settle cost zero writes", async () => {
     const service = quietService(); // fresh profile: balance 0, so one Essence cannot buy anything
     await service.load();
     const spy = installWriteSpy();
@@ -218,7 +221,7 @@ describe("R-18.8 single save write per discrete event", () => {
     expect(spy.putsTo("profile")).toBe(1);
 
     expect((await service.settleRun(run)).alreadySettled).toBe(true);
-    expect((await service.purchase("precision")).outcome).toBe("insufficient");
+    expect((await service.allocateTreeNode("archer", TREE_NODE)).ok).toBe(false);
     await drainWriteQueue(10);
     expect(spy.putsTo("profile")).toBe(1);
     spy.restore();

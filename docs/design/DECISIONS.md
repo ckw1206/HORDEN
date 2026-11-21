@@ -808,6 +808,7 @@
 - **Why:** three rules already assumed the separate term (`R-15.9` "as its own pool after in-run upgrades", `R-18.15`, `05` §5.3 step 4) against one that put permanent upgrades inside the in-run pool (`R-6.2`). A separate last term is the only reading that keeps the meta contribution capped, frozen at run start and independent of in-run upgrades.
 - **Consequences:** `RunConfig.metaStats` becomes a typed five-key record (`MetaStats`, `core/contracts`) and a hashed run constant; every sim stat fold gains `metaStats` as its last factor (`15` §12 P3, L-C). The in-run stat sheet was wired by P1.5 (`sim/progression/derived-stats`, `sim/player/player-stats`); P3 builds no second "player stat sheet" type (a `PlayerStatSheet` contract was planned and is dropped, because the folds already are the sheet).
 - **Reversal:** a later decision folding meta into the pool amends `R-6.2`, `R-15.9`, `R-15.13` and `R-18.15` together.
+- **Amended (D-576):** the Lab is retired (R-15.15); no meta term or `metaStats` exists, and R-6.2's pool with the permanent-build entries of R-22.8 is the whole formula.
 
 ## D-301 — The cap clamps the per-stat sum of effects at +25%
 
@@ -815,6 +816,7 @@
 - **Decision:** `R-15.9` clamps `Σ metaPct_for_stat` to `META_STAT_MULT_CAP − 1` for each stat, not a product. The earlier text, `min(1 + Σ metaPct, META_STAT_MULT_CAP)` with "binds at level 6+ (`0.04 × 6 = 0.24`)", was arithmetically wrong (0.24 is below the cap) and meaningless for an additive stat (`precision` adds `0.015` per level to a base chance of zero). With the R-15.5 values the clamp first binds at `vitality` level 7, `power` level 9, `recovery` level 6, and never for `agility` or `precision`. The Laboratory's "Effect capped" badge shows on a row whose next level would cross the clamp (`08` §4.3).
 - **Why:** the owner chose the +25% cap per stat. The sum form is the smallest change that makes the existing constant mean what `R-15.9` says.
 - **Reversal:** cap the final product of all sources, or raise `META_STAT_MULT_CAP`; both are rulebook changes needing the owner.
+- **Amended (D-576):** retired with the Lab; R-15.9 is a tombstone pointing at R-15.15.
 
 ## D-302 — Meta upgrade and unlock records follow `05`; `11` conforms; the types live in `core/contracts`
 
@@ -844,6 +846,7 @@
 - **Decision:** `ProfileReadModel` gains `metaLevels` and `statistics`; `HubPort` gains `purchaseUpgrade(id)` returning `PurchaseOutcome` (`MAX_LEVEL`, `INSUFFICIENT_ESSENCE`, `RUN_LIVE`, `WRITE_FAILED`). `app/hub` implements it over `SaveService.purchase` and refuses while a run is live (`R-18.15`). The screens re-read the profile after a purchase and draw the durable level (`05` §9.4). The screens read content records directly, as the P2 hub already does. Written in `08` §4.6 and `10` §3.1.
 - **Why:** `ui` may not import `services` (`IR-5`); one port, extended additively, is the smallest seam, and the refusal in `app` means the hub-only rule does not rest on the screen being unreachable.
 - **Reversal:** a separate `MetaPort`; the screens' prop type changes, nothing below does.
+- **Amended (D-576):** the purchase command and `ProfileReadModel.metaLevels` are removed with the Lab; the durable statistics read stays.
 
 ## D-306 — Production performance counters come from an external init script; no test API ships
 
@@ -858,6 +861,7 @@
 - **Decision:** The pacing the P3 economy report measures against is: one median failed Normal region-1 run earns at least enough Essence to buy the cheapest upgrade at its first level (`R-15.5`). It is **reported, not asserted**: the economy report writes the distribution of Essence per run and of runs to first purchase, and states whether the target holds. A change to any Essence value or price is a rulebook change and the owner's (`AGENTS.md` §4).
 - **Why:** no doc stated how fast Essence should arrive; this is the owner's number.
 - **Reversal:** a different target in `15` §12 P3.
+- **Amended (D-576):** the Lab is retired, so the anchor is rebased: the first tree point (the cheapest first point of a class tree, `TREE_COST_BASE`, R-22.14) is affordable after one median failed Normal region-1 run. Still reported, not asserted (`tests/headless/economy-pacing.test.ts`).
 
 ## D-308 — The stress tape maps `fireball` by role
 
@@ -879,6 +883,7 @@
 - **Decision:** `15` §12's gate sentence "run → Essence → purchase" is read with `08` §2.5.2 and `D-252`: every session is a guest session, and Essence, levels and unlocks reach the profile only when the player accepts "Keep progress?". The gate spec clicks it. A run reads the profile's durable meta levels at run start (`R-18.15`); a profile has levels above zero only after a kept run, so no separate guest rule applies to `metaStats`.
 - **Why:** a gate that skipped the conversion would show a zero balance and call a correct build broken.
 - **Reversal:** none needed; amend `08` §2.5.2 to change the rule itself.
+- **Amended (D-576):** the loop now spends the kept Essence on a skill-tree point, not a Lab level; the guest rule is unchanged, and a run reads the tree and gear once at run start (R-18.15, R-22.8).
 
 ## D-311 — P2 takes the first M8 capture; P3 re-captures with meta live
 
@@ -886,6 +891,7 @@
 - **Decision:** `15` §11.5's "M8 / P2" row keeps its `M8-results.png`; a new "M8 / P3" row re-captures it after meta is live, and the P3 word for that row is `captured / owner-pending` until a signed `artifacts/playtest/M8-verdict.md` exists.
 - **Why:** the P3 gate named "the §11.5 M8 row" while the row was P2's.
 - **Reversal:** fold the two rows.
+- **Amended (D-576):** "meta live" now means the Essence buys a skill-tree point; the Lab is retired.
 
 ## D-312 — Replay tapes keep their format; the goldens are re-recorded once, at integration
 
@@ -1286,6 +1292,7 @@
 - **Why:** a tree and a gear game capped at +25% total would feel flat, and stacking them under the laboratory's cap would make the laboratory worthless once gear arrives. A separate, larger clamp keeps the anti-trivialisation intent (R-15.9's why) while letting builds matter.
 - **Open for the owner:** the clamp values.
 - **Reversal:** move the entries under R-15.9.
+- **Amended (D-576):** the laboratory cap no longer exists (R-15.15); the tree and gear clamp of R-22.8 is the only permanent-stat clamp.
 
 ## D-466 — Gear: one earring slot, the robe fills two slots, every slot uses the four rarities, upgrades never fail
 
@@ -2260,6 +2267,7 @@
 - **Evidence:** `tests/unit/sim/classes/class-crit-cap.test.ts`, `tests/unit/sim/classes/class-combat.test.ts` (R-21.12 crit records), `tests/unit/creatures/creature-records.test.ts` (R-10.15 per class), `tests/unit/content/skill-trees/skill-trees.test.ts`, `tests/unit/content/gear/gear.test.ts`, `tests/unit/ui/hub/armory/armory.test.tsx`, `tests/unit/ui/hub/lab/laboratory.test.tsx`.
 - **Reversal:** set the Mage's `critChanceMax` to 1.0, drop the two `classIds`, the override and Pyre Focus's stat change; R-20.12 gets a tombstone.
 - **Date:** 2026-11-21. Owner to confirm.
+- **Amended (D-576):** item 5's laboratory half and the coordinator ruling are void: the Lab is removed, so the `precision` row and its "No effect for the Mage" note are deleted with their test. The Armory note stays.
 
 ## D-566 — Gear drops are drawn as containers, one per rarity (rule R-24.7)
 
@@ -2435,6 +2443,24 @@
 - **Saves:** no migration. Points already bought keep what they cost: `essenceSpent` holds it and respec refunds it, whatever the step is now. No saved tree holds a rank above 2 or more than 30 points, so load-time repair (`12` §16.3), which now also checks the rank requirement, resets nothing. Repair counts the node's own ranks toward its gate, as the keystone gate does, so it keeps a rank 3 held with exactly `TREE_RANK_GATE[3]` direction points, a holding no purchase order reaches (buying rank 3 needs the gate met before that point); the check is left as it is. `tests/save/service/skill-tree.test.ts` loads a 1.5 record with rank-2 passives and a gated keystone through the real service and gets it back unchanged with no refund.
 - **Determinism:** the tapes hold an empty tree, so the hashes do not move (`pnpm run test:determinism`).
 - **Reversal:** set the three constants back (`TREE_COST_STEP` to 10), drop `TREE_RANK_GATE` and `TREE_RANK_COST_MULT`; R-22.21 and R-22.22 get tombstones. A save holding a rank above 2 or more than 30 points would then be reset and refunded by §16.3's repair.
+- **Date:** 2026-11-21.
+
+## D-576 — The Lab is removed: no permanent upgrades, D2 dropped with no refund (rules R-15.15; retires R-15.5, R-15.9, R-15.13)
+
+- **Source:** the owner: "For lab, just remove it, no refund needed, there're no real users." **Owner-approved** (a direct owner ruling). It overrides the init brief §20.1 MVP items "Five permanent upgrades" and "Upgrade laboratory" for this item only (`DESIGN-CHARTER.md` §5).
+- **Decision:**
+  1. **Rules.** R-15.5 (the five upgrades), R-15.9 (the meta cap) and R-15.13 (the meta term and `RunConfig.metaStats`) are tombstones pointing at the new R-15.15, "The Lab is retired". `META_UPGRADE_LEVEL_MAX` and `META_STAT_MULT_CAP` are retired constant rows. R-6.2's D-300 amendment, R-7.10, R-18.8, R-18.15, R-20.3, R-20.12, R-22.8, R-23.17 and R-1.17 are amended to the state with no meta term.
+  2. **Save.** A new profile step `1.5 → 1.6` (`services/save/migrations/step-1_5_to_1_6.ts`) deletes `payload.metaUpgrades` (D2) and `domainSchemas.metaUpgrades`; `currency.essenceBalance` is left unchanged: **no Essence refund**. A record without D2 moves `saveVersion` only. Settings and character records take identity steps. `SAVE_VERSION` is `1.6`. D2 leaves `ProfileDoc`, the defaults, the validator, the settle and the save service; `services/save/meta.ts` and the purchase path are deleted (`12` §2.2, §16.2).
+  3. **Hub.** The Laboratory tab and screen are removed: the hub has six tabs (Camp, Collection, Armory, Skill Tree, Statistics, Settings), and `Q`/`E` and the pad bumpers cycle over them (`HUB_TABS`). The hub port loses `purchaseUpgrade`, `PurchaseOutcome` and `ProfileReadModel.metaLevels` (`08` §2, §4.3, §4.6, §16.1).
+  4. **Event.** `MetaUpgradePurchased` is removed from `core/events`; lane D carries `RunResultCommitted` and `CreatureUnlocked`. The `02` §8.2 catalogue is frozen, so its row stays, marked retired, and the name is never reused.
+  5. **D-565's Lab label.** The laboratory's `precision` row and its "No effect for the Mage" note are deleted with their test; R-20.12 keeps only the Armory label.
+  6. **Economy anchor.** D-307 is rebased to the first tree point: the cheapest first point of each class tree (R-22.14) is affordable after one median failed Normal region-1 run. Still reported, not asserted.
+  7. **P3 gate.** `15` §12 P3 now buys a Max HP % (`maxHealthPct`) tree rank and sees the next run's HUD max health change, in place of the Lab's `vitality` level.
+  8. **Code removed.** `RunConfig.metaStats`, `sim/progression/meta-stats`, the `metaStats` hash row, `core/contracts/meta.ts`, the five records in `content/meta/upgrades`, `content/meta/constants.ts`, and the upgrade halves of `content/registry/meta.ts` and `content/registry/validate-meta.ts`.
+  9. **Kept.** `content/meta` and those two registry files stay, holding only the three unlock records (`UNLOCK_DEFS`, R-15.7) with their store and validator: deleting them would remove the unlocks, which the owner did not ask for. Moving the unlocks to a new module is a separate change if wanted.
+- **Determinism:** `golden.bin` and `rich.bin` hold an empty meta term, which the hash folded only when non-empty, so both replay to their recorded hashes unchanged (`pnpm run test:determinism`).
+- **Why:** the owner's ruling; the skill tree already gives Essence a durable use, and no real user holds Lab levels whose Essence needs a refund.
+- **Reversal:** restore the code and rules from git history; re-adding D2 needs a new forward save step (a `1.6` save has no levels to restore), and R-15.15 gets a tombstone.
 - **Date:** 2026-11-21.
 
 ## D-579 — Bigger ultimates, area effects drawn at their reach, more ground marks and larger casts and impacts (rule R-25.11, R-25.12, R-25.4, R-32.5)

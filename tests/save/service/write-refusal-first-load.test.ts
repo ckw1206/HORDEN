@@ -12,7 +12,7 @@
  *
  * Axes crossed, not swept one at a time: record (profile, settings) x moment of the
  * write (during the un-awaited first load, after a first load that threw, with no load
- * at all) x write path where one exists (`saveProfile`, a funded `purchase`).
+ * at all) x write path where one exists (`saveProfile`, a funded `allocateTreeNode`).
  * Every probe asserts on what reached the database (prototype-level put spy and raw
  * re-reads), not on the service's own bookkeeping. Controls run in the other direction:
  * a first load over an empty store or over a real record still lets the write through.
@@ -182,17 +182,17 @@ describe("a write before the first load has installed is refused (not-loaded)", 
     });
   }
 
-  it("profile: a funded purchase issued while refused rejects and leaves the bytes untouched (the cell reaches the write path)", async () => {
+  it("profile: a funded tree point issued while refused rejects and leaves the bytes untouched (the cell reaches the write path)", async () => {
     const primary = newerRecord("profile", "9.9");
     await plantPair("profile", primary);
     const service = quietService();
     expect((await service.load()).load.class).toBe("F4-refused");
-    // Seed a cache that can afford the purchase: the public surface cannot (the refused
+    // Seed a cache that can afford the point: the public surface cannot (the refused
     // default holds no Essence and would return `insufficient` before writing).
     (service as unknown as { profile: ProfileDoc }).profile = makeProfile({ balance: 100000 });
     const spy = installWriteSpy();
     try {
-      const err = await rejection(service.purchase("vitality"));
+      const err = await rejection(service.allocateTreeNode("archer", "archer_quickdraw_t1"));
       expect(err).toBeInstanceOf(ProfileWriteRefusedError);
       expect((err as { reason: string }).reason).toBe("newer-than-build");
       await drainWriteQueue();
@@ -204,14 +204,14 @@ describe("a write before the first load has installed is refused (not-loaded)", 
     }
   });
 
-  it("profile: a funded purchase on a service that never loaded rejects (not-loaded) and leaves the bytes untouched", async () => {
+  it("profile: a funded tree point on a service that never loaded rejects (not-loaded) and leaves the bytes untouched", async () => {
     const primary = realRecord("profile");
     await plantPair("profile", primary);
     const service = quietService();
     (service as unknown as { profile: ProfileDoc }).profile = makeProfile({ balance: 100000 });
     const spy = installWriteSpy();
     try {
-      const err = await rejection(service.purchase("vitality"));
+      const err = await rejection(service.allocateTreeNode("archer", "archer_quickdraw_t1"));
       expect(err).toBeInstanceOf(ProfileWriteRefusedError);
       expect((err as { reason: string }).reason).toBe("not-loaded");
       await drainWriteQueue();
@@ -229,15 +229,15 @@ describe("controls: the not-loaded refusal is lifted by a load that read the rec
     freshIndexedDb();
   });
 
-  it("profile: the same funded purchase, seeded identically, commits once a clean load has run (the purchase cells above can discriminate)", async () => {
+  it("profile: the same funded tree point, seeded identically, commits once a clean load has run (the cells above can discriminate)", async () => {
     await plantPair("profile", goldenText());
     const service = quietService();
     expect((await service.load()).load.class).toBe("loaded");
     (service as unknown as { profile: ProfileDoc }).profile = makeProfile({ balance: 100000 });
     const spy = installWriteSpy();
     try {
-      const result = await service.purchase("vitality");
-      expect(result.outcome).toBe("ok");
+      const result = await service.allocateTreeNode("archer", "archer_quickdraw_t1");
+      expect(result.ok).toBe(true);
       expect(spy.putsTo("profile")).toBe(1);
     } finally {
       spy.restore();
@@ -259,10 +259,10 @@ describe("controls: the not-loaded refusal is lifted by a load that read the rec
     expect(typeof (await readRaw("profile", SAVE_LOCAL_KEY))).toBe("string");
   });
 
-  it("profile: purchase on a never-loaded service over an empty store loads itself (and refuses for lack of Essence, not for the guard)", async () => {
+  it("profile: a tree point on a never-loaded service over an empty store loads itself (and refuses for lack of Essence, not for the guard)", async () => {
     const service = quietService();
-    const result = await service.purchase("vitality");
-    expect(result.outcome).toBe("insufficient");
+    const result = await service.allocateTreeNode("archer", "archer_quickdraw_t1");
+    expect(result).toEqual({ ok: false, reason: "INSUFFICIENT_ESSENCE" });
     expect(service.peekProfile()).not.toBeNull();
   });
 

@@ -33,7 +33,7 @@ async function seededWithProgress() {
   const service = quietService();
   await service.load();
   await service.loadSettings();
-  await service.purchase("vitality"); // rotates the golden record into profile_backup
+  await service.allocateTreeNode("archer", "archer_quickdraw_t1"); // rotates the golden record into profile_backup
   await service.settleCharacterRank(CHAR, {
     bestRunScore: 10,
     bestSurvivalTimeS: 5,

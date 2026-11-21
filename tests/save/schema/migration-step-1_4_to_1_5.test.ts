@@ -2,7 +2,7 @@
  * The `1.4 → 1.5` profile step (`12-save.md` §16.2, D-549): the archer keystone's node id
  * `windwalker` becomes `thistledrift`, keeping its rank, with the allocation still sorted. A
  * record without the old id moves only `saveVersion`. Through the real service, a 1.4 save that
- * held the keystone loads at 1.5 still holding it, and the keystone's heartwood still folds.
+ * held the keystone loads at the current version still holding it, and the keystone's heartwood still folds.
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -18,7 +18,6 @@ import {
   migrate_character_1_4_to_1_5,
   migrate_settings_1_4_to_1_5,
 } from "@/services/save/migrations/identity-1_4_to_1_5";
-import { SAVE_VERSION } from "@/services/save/migrations";
 import { allocationFault } from "@/services/save/skill-tree";
 import { SAVE_LOCAL_KEY } from "@/services/save/storage";
 import type { SaveEnvelope } from "@/services/save/types";
@@ -154,8 +153,7 @@ describe("a 1.4 save holding the keystone, through the real service (R-22.7, R-2
     freshIndexedDb();
   });
 
-  it("loads at 1.5 holding thistledrift at rank 1, and the keystone's heartwood still folds", async () => {
-    expect(SAVE_VERSION).toBe("1.5");
+  it("loads holding thistledrift at rank 1, and the keystone's heartwood still folds", async () => {
     const allocation = keystoneAllocation();
     const payload = clone(V14_PAYLOAD) as unknown as Record<string, unknown>;
     (payload["skillTrees"] as Trees).byClass["archer"]!.allocated = as14(allocation);

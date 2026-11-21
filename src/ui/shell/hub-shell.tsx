@@ -21,14 +21,12 @@ import {
   COLLECTION_CSS,
   CreatureCollection,
   HUB_CSS,
-  LAB_CSS,
   regionNames,
   SettingsScreen,
   SkillTree,
   STATISTICS_CSS,
   StatisticsScreen,
   TREE_CSS,
-  UpgradeLaboratory,
 } from "../hub";
 import { RUN_UI_CSS } from "../root";
 import { setMissingKeyFlag, WINDOW_CSS, type Locale } from "../root/kit";
@@ -196,14 +194,6 @@ export function HubScreens({
         />
       ) : null}
       {tab === "collection" ? <CreatureCollection cards={cards} locale={locale} /> : null}
-      {tab === "laboratory" && state.profile !== null ? (
-        <UpgradeLaboratory
-          port={port}
-          profile={state.profile}
-          locale={locale}
-          onProfileChange={state.profileRefreshed}
-        />
-      ) : null}
       {tab === "armory" && state.profile !== null ? (
         <Armory
           port={port}
@@ -309,7 +299,6 @@ export function HubShell(props: HubShellProps) {
           HUB_CSS +
           START_CSS +
           COLLECTION_CSS +
-          LAB_CSS +
           ARMORY_CSS +
           TREE_CSS +
           STATISTICS_CSS}

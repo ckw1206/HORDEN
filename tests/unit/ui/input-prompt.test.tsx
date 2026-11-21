@@ -20,7 +20,6 @@ import {
 } from "@/services/input";
 import { buildCreatureCards } from "@/ui/hub";
 import { CampView } from "@/ui/hub";
-import { buildLabView, UpgradeLaboratoryView } from "@/ui/hub/lab";
 import { buildTreeView, SkillTreeView } from "@/ui/hub/tree";
 import { buildResultsView, createResultsActions, ResultsScreenView } from "@/ui/overlays";
 import { ControlsList } from "@/ui/settings";
@@ -44,13 +43,7 @@ import {
   resetInputStore,
   type InputStoreState,
 } from "@/ui/store";
-import {
-  fakeBridge,
-  GEAR_PROFILE_FIELDS,
-  levelUpProjection,
-  projection,
-  summary,
-} from "./fixtures";
+import { fakeBridge, levelUpProjection, projection, summary } from "./fixtures";
 
 afterEach(() => resetInputStore());
 
@@ -99,24 +92,6 @@ interface Site {
 }
 
 const cards = buildCreatureCards(CHARACTER_DEFS, ["emberling"]);
-const labProfile = {
-  essenceBalance: 1000,
-  ...GEAR_PROFILE_FIELDS,
-  ownedCreatureIds: ["sproutling"],
-  bestRunScore: 0,
-  metaLevels: { vitality: 10, power: 0, agility: 0, precision: 0, recovery: 0 },
-  statistics: {
-    totalRuns: 0,
-    totalKills: 0,
-    bossesDefeated: 0,
-    stagesCompleted: 0,
-    creaturesUnlocked: 1,
-    totalPlaytimeS: 0,
-    bestSurvivalTimeS: 0,
-    bestRunScore: 0,
-    totalEssenceEarned: 0,
-  },
-};
 const MAGE = treeByClass("mage")!;
 const heartwoods = Object.fromEntries(HEARTWOOD_EFFECTS.map((e) => [e.id, e]));
 const noop = (): void => undefined;
@@ -282,23 +257,6 @@ const SITES: readonly Site[] = [
       ),
     keycap: /data-testid="boot-back"[\s\S]*?>Esc<\/kbd>/,
     glyph: "letters-right",
-  },
-  {
-    name: "Laboratory primary row",
-    driven: false,
-    render: () =>
-      renderToStaticMarkup(
-        <UpgradeLaboratoryView
-          view={buildLabView(labProfile)}
-          toast={null}
-          refusal={null}
-          pending={false}
-          onBuy={noop}
-        />,
-      ),
-    testId: "lab-enter-power",
-    keycap: /data-testid="lab-enter-power"[^>]*>Enter</,
-    glyph: "letters-bottom",
   },
   {
     name: "Skill tree allocate",

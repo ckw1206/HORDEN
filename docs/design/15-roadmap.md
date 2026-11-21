@@ -232,7 +232,7 @@ deliverable lists for closed milestones are in git history.
   (`12` §13.3); a future-version save is refused, quarantined and left byte-identical on disk
   (`12` §7.3, F4).
 - **Command.** `pnpm exec vitest run tests/save`.
-- **Not delivered.** Meta effects: `metaStats` is always `{}` until P3 (§12). The Essence ledger and
+- **Not delivered.** Meta effects: there were none in this phase (P3's Lab is retired, R-15.15, D-576). The Essence ledger and
   the region-clear, completion and Survival Essence of `R-15.3` and `R-15.4` were delivered by P2 T2.
   A failed or
   F4/F5 profile load can be overwritten by the next settle or purchase (STATUS).
@@ -379,7 +379,7 @@ Artifacts go under `artifacts/playtest/` (gitignored).
 | M7 / P1–P2 | per `14` §15.5 | A full Classic run completes; the player can name the ability that killed them; the level-up choice is clear; each creature feels distinct in its first 30 s; the observer wants a second run. **Fail** on the killer question or the second-run question. | `M7-run.webm` + `M7-verdict.md` |
 | P1.5 | per `14` §15.5 | In a screenshot with at least 30 demons the observer finds the player at once; reads the event banner and names the event; says what each round-end card does without a doc; sees outlined, bright, readable models. **Fail** if the player is lost in the crowd, a banner is unreadable, or the observer needs a doc for a card. | `P15-crowd.png` + `P15-verdict.md` |
 | M8 / P2 | per `14` §15.5 | The post-run Essence screen makes a failed run feel like it contributed. | `M8-results.png` |
-| M8 / P3 | per `14` §15.5 | The same screen, re-captured with meta live (`DECISIONS.md` D-311): a failed run's Essence visibly buys something in the Laboratory. **Fail** if the observer cannot say what the Essence bought. | `M8-results.png` + `M8-verdict.md` |
+| M8 / P3 | per `14` §15.5 | The same screen, re-captured with meta live (`DECISIONS.md` D-311): a failed run's Essence visibly buys a skill-tree point (R-22.14; the Lab is retired, D-576). **Fail** if the observer cannot say what the Essence bought. | `M8-results.png` + `M8-verdict.md` |
 
 None of the M2–M5 captures has been taken. `pnpm feel` accepts `--lab damage|status`, `--fight`
 and `--stress` today; `--lab choice` and `--run` are not built, and the fight and stress labs
@@ -532,14 +532,16 @@ The owner confirmed four rule decisions for P2 on 2026-11-07 (`DECISIONS.md` D-9
 
 The owner answered the P3 questions on 2026-11-07 (`DECISIONS.md` D-300, D-301, D-303, D-306, D-307, D-309 (1)–(3)) and delegated the rest to the coordinator (D-302, D-304, D-305, D-308, D-309 (4), D-310–D-312). With them written into the design, P3 can be built without guessing.
 
-- **Goal.** A fresh profile plays a run, keeps it, spends the Essence in the Laboratory, and starts a second run whose HUD shows a different max health, in the production build; the Collection and Statistics screens show the profile's unlocks and counters; the render and sim budgets of `13` are measured as far as this host allows, and the rest is one owner command.
+**Amended (`DECISIONS.md` D-576).** The owner removed the Lab (R-15.15). Its parts of this phase (the meta contracts of T0, the five upgrades of L-A, L-B, the meta math of L-C, L-G and the `metaStats` wiring of L-L) no longer exist; the task table stays as the phase's record. The goal, deliverables and gate below are the current ones: the Essence the loop spends buys a skill-tree point.
+
+- **Goal.** A fresh profile plays a run, keeps it, buys a Max HP % rank in the Skill Tree, and starts a second run whose HUD shows a different max health, in the production build; the Collection and Statistics screens show the profile's unlocks and counters; the render and sim budgets of `13` are measured as far as this host allows, and the rest is one owner command.
 - **Read** (closed list). `AGENTS.md`; this document §4, §11.4–§11.7, §12; `01` R-6.1–R-6.3, R-7.1, R-7.10, R-15.1–R-15.13, R-18.8, R-18.15; `05` §5.3, §5.4, §9, §10, §11; `08` §2, §3.2, §4, §8; `10` §3.1, §7.9, §8; `11` §5.15, §5.16; `12` §2.2–§2.4; `13` §7, §10, §12, §12.1; `14` §9, §15.2–§15.5; `DECISIONS.md` D-210, D-252, D-300–D-312.
 - **Built before P3** (re-checked against the P2 tree on 2026-11-07, so no task below repeats it): the in-run stat sheet (`sim/progression/derived-stats` folds and `sim/player/player-stats`: max health, move speed, damage pool and flat adds, crit chance, healing effectiveness, damage reduction, regen, `elementPct`, all read from the run's modifiers, P1.5); the Essence ledger and every award path including region clear, completion, Survival score and skip (`sim/progression/essence-ledger`, `sim/systems/stage-system`, `sim/systems/level-up-system`, P2 T2); the three creature records (P2 T4); `settleRun`, the unlock merge, the statistics fold and `SaveService.purchase` with its refusals (`services/save`); the hub shell, the hub port's read half, the guest and Keep progress flow (P2 T7, T11b); the headless play bot (`tests/harness/play-bot.ts`, P2 T12). **Still inert:** `RunConfig.metaStats` is declared and read by nothing, and every caller passes `{}`; `unlocksEarnedFor` hard-codes R-15.7's two rules; there is no `src/content/meta/`, no Laboratory, Collection or Statistics screen, no stress tape and no performance capture.
 - **Write scope.** Per task below; the scopes are disjoint by path.
 - **Deliverables.** The tasks below:
-  - the five `MetaUpgradeDef` and three `UnlockDef` records, validated at load, with the save's base-cost table deleted;
-  - `metaStats` built once per run from the profile's durable levels, clamped per stat (R-15.9, R-15.13) and applied as the last factor of max health, damage, move speed, healing effectiveness and crit chance;
-  - the Laboratory, Collection and Statistics screens on the hub port, enabled on the main menu;
+  - the three `UnlockDef` records, validated at load (the five `MetaUpgradeDef` records are retired, R-15.15);
+  - the permanent build (`RunConfig.buildEntries`, R-22.8) folded once per run from the class tree and gear (built in P4 B4 and B5);
+  - the Collection and Statistics screens on the hub port, enabled on the main menu;
   - the stress tape, a headless performance harness, a browser render-counter capture and the economy pacing report;
   - a gate spec on the production build for the loop above.
 - **Exit gate.** See the gate below.
@@ -574,19 +576,19 @@ The owner answered the P3 questions on 2026-11-07 (`DECISIONS.md` D-300, D-301, 
 **Gate.** All of these exit 0, with their named artifacts read back from disk:
 
 1. `pnpm run typecheck`, `pnpm run lint`, `pnpm run test`, `pnpm run test:determinism`.
-2. The headless half, `pnpm exec vitest run tests/headless/p3-`: the P2 bot unlocks `thornback` (a Classic victory on Easy) and `aquafin` (a Guardian kill) end to end through `settleRun` into a fake-indexeddb profile, and two runs of one tape that differ only in `metaStats` differ in the R-16.5 hash and in max health. `node tools/economy-report.mjs` writes `artifacts/playtest/P3-economy.json`; `node tools/perf-sim.mjs` writes `artifacts/perf/P3-sim-timing.json`.
+2. The headless half, `pnpm exec vitest run tests/headless/p3-`: the P2 bot unlocks `thornback` (a Classic victory on Easy) and `aquafin` (a Guardian kill) end to end through `settleRun` into a fake-indexeddb profile, and two runs of one tape that differ only in `buildEntries` (a `maxHealthPct` tree entry, R-22.8) differ in the R-16.5 hash and in max health. `node tools/economy-report.mjs` writes `artifacts/playtest/P3-economy.json`; `node tools/perf-sim.mjs` writes `artifacts/perf/P3-sim-timing.json`.
 3. `pnpm run build`, then `pnpm exec playwright test --project production --grep "@P3"` against the served production build; `playwright.config.ts` matches the `production` project to `p3-*.spec.ts` (and to any `p2-*` pattern still unmatched). The spec runs in a **fresh browser context** so IndexedDB is empty, pins the seed through the page's entropy source as P1 and P2 do, runs in real time or with `page.clock`, never changes the sim rate or a constant (§11.7 rule 4), and observes only the DOM and the renderer's uploads. In one run it:
-   - asserts the main menu shows Essence `0`; the Laboratory lists five rows with every Purchase disabled and reading "Insufficient Essence — need N"; Statistics shows nine zero rows; Collection shows `aquafin` and `thornback` locked with their R-15.7 text and no Select control;
-   - plays a run, reads the HUD's max-health denominator as the base, plays until the HUD Essence reaches the cheapest first purchase (asserted, so a zero balance can never satisfy the later checks), then ends the run (abandoned through Pause, Exit and the confirm, or death), and asserts the results screen's Essence figure equals its by-source sum;
+   - asserts the main menu shows Essence `0`; the Skill Tree shows every point unaffordable; Statistics shows nine zero rows; Collection shows `aquafin` and `thornback` locked with their R-15.7 text and no Select control;
+   - plays a run, reads the HUD's max-health denominator as the base, plays until the HUD Essence reaches the price of a first tree point (R-22.14; asserted, so a zero balance can never satisfy the later checks), then ends the run (abandoned through Pause, Exit and the confirm, or death), and asserts the results screen's Essence figure equals its by-source sum;
    - accepts **Keep progress?** (`08` §2.5.2, `DECISIONS.md` D-310) and waits for the "Saving…" chip to clear; the main menu shows a balance equal to the earned figure; Statistics shows `totalRuns 1` and kills equal to the results' kills;
-   - buys `vitality` level 1 in the Laboratory and asserts the balance dropped by exactly the R-15.5 price, the row shows level 1 and the next price;
-   - reloads the page and asserts balance, level and statistics are identical (persistence through the real service);
-   - starts a second run and asserts the HUD denominator equals the base times `1 + vitality's level-1 effect` (R-15.13) and differs from run 1, and captures `P3-second-run.png`;
+   - buys one rank of a Max HP % (`maxHealthPct`) passive in the Skill Tree (R-22.13) and asserts the balance dropped by exactly the R-22.14 price and the node shows rank 1;
+   - reloads the page and asserts balance, rank and statistics are identical (persistence through the real service);
+   - starts a second run and asserts the HUD denominator equals the base with that node's `maxHealthPct` entry in its pool (R-22.8, R-7.1) and differs from run 1, and captures `P3-second-run.png`;
    - asserts zero console errors and one IndexedDB `put` per discrete event, counted by an init-script wrapper (`14` §15.5's M8 clause).
    **Vacuity controls:** a second fresh context that does not buy shows the base denominator in its second run; the reload assertion fails against a cleared IndexedDB; the purchase assertion fails when no purchase is made.
 4. `pnpm exec playwright test --project production --grep "@P3-perf"`: the render counters of L-M, with its two controls.
 5. `pnpm exec playwright test` (every project) and `pnpm run build` exit 0.
-6. Artifacts: `artifacts/browser/P3-lab.png`, `P3-collection.png`, `P3-statistics.png`, `P3-second-run.png`, `P3-saved-before.json`, `P3-saved-after.json`, `P3-writes.json`; `artifacts/perf/P3-render-counters.json`, `P3-sim-timing.json`; `artifacts/playtest/P3-economy.json`, `M8-results.png`.
+6. Artifacts: `artifacts/browser/P3-tree.png`, `P3-collection.png`, `P3-statistics.png`, `P3-second-run.png`, `P3-saved-before.json`, `P3-saved-after.json`, `P3-writes.json`; `artifacts/perf/P3-render-counters.json`, `P3-sim-timing.json`; `artifacts/playtest/P3-economy.json`, `M8-results.png`.
 7. Owner-only, never claimed by a machine (`14` §15.5's P3 rows, `13` §12.1): `P3_TARGET_HW=1 pnpm exec playwright test --project production --grep "@P3-perf" --headed` on a GPU machine, which writes `artifacts/perf/P3-target-timings.json`; the §11.5 M8 / P3 row (a failed run feels like it contributed), accepted by a signed `artifacts/playtest/M8-verdict.md`; the tuning sessions (T-TUNE); and whether the second run *feels* different, where the gate proves only a visible numeric difference.
 
 **Status words.** The words are `DESIGN-CHARTER.md` §6.5's, applied per half (`13` §12.1 defines the performance words):

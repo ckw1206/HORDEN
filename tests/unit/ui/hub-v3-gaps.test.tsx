@@ -1,5 +1,5 @@
 /**
- * The UI v3 gap pass (`spec-v3.md` §5.2, §5.8; `08` §4.1, §16.1; R-1.17): the seven-tab top bar,
+ * The UI v3 gap pass (`spec-v3.md` §5.2, §5.8; `08` §4.1, §16.1; R-1.17): the six-tab top bar,
  * Camp's role line and two-row launch bar with the Challenge chip group, the Boot states and the
  * round-end overlay header. Rendered to static markup, so every assertion reads what a player
  * and a screen reader get.
@@ -23,8 +23,8 @@ const bar = (active: (typeof HUB_TABS)[number]) =>
   );
 
 describe("top bar (UI v3 §5.2, 08 §16.1)", () => {
-  it("draws seven tabs in the 08 §16.1 order, Skill Tree among them", () => {
-    expect(HUB_TABS).toHaveLength(7);
+  it("draws six tabs in the 08 §16.1 order, Skill Tree among them (R-15.15)", () => {
+    expect(HUB_TABS).toHaveLength(6);
     const html = bar("camp");
     const labels = [...html.matchAll(/data-testid="tab-([a-z]+)"[^>]*>([^<]+)</g)].map((m) => m[2]);
     expect(labels).toEqual(HUB_TABS.map((tab) => tabLabel(HUB_STRINGS, tab)));

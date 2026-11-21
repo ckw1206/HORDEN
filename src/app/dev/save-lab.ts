@@ -141,7 +141,7 @@ export function foldCharacterRank(previous: CharacterDoc, result: RunResult): Ch
  * The field-level diff between two profiles — the enumeration the browser spec
  * needs for the guest/convert asymmetry ("after guest-only settle the profile
  * equals the pre-run state **exactly**; after convert it differs **in precisely
- * the fold fields**"). It walks D1–D5 by name rather than diffing generically,
+ * the fold fields**"). It walks D1, D3–D5 and D10's spend by name rather than diffing generically,
  * so a field that moved outside the fold's named set is a finding, not a miss.
  */
 export function profileFieldDiff(before: ProfileDoc, after: ProfileDoc): string[] {
@@ -150,12 +150,10 @@ export function profileFieldDiff(before: ProfileDoc, after: ProfileDoc): string[
     if (a !== b) changed.push(path);
   };
   push("currency.essenceBalance", before.currency.essenceBalance, after.currency.essenceBalance);
-  for (const key of Object.keys(before.metaUpgrades.levels)) {
-    push(
-      `metaUpgrades.levels.${key}`,
-      before.metaUpgrades.levels[key as keyof ProfileDoc["metaUpgrades"]["levels"]],
-      after.metaUpgrades.levels[key as keyof ProfileDoc["metaUpgrades"]["levels"]],
-    );
+  for (const classId of Object.keys(before.skillTrees.byClass)) {
+    const a = before.skillTrees.byClass[classId as keyof ProfileDoc["skillTrees"]["byClass"]];
+    const b = after.skillTrees.byClass[classId as keyof ProfileDoc["skillTrees"]["byClass"]];
+    push(`skillTrees.byClass.${classId}.essenceSpent`, a.essenceSpent, b?.essenceSpent);
   }
   push(
     "unlocks.ownedCreatureIds",
@@ -226,7 +224,6 @@ export interface SaveLabWriteAccounting {
   readonly writePortCalls: {
     readonly settleCharacterRank: number;
     readonly settleRun: number;
-    readonly purchase: number;
     readonly saveSettings: number;
   };
   readonly guestSettles: {
@@ -276,11 +273,7 @@ export interface SaveLab {
  * the mount                                                            *
  * ------------------------------------------------------------------ */
 
-const LANE_D_KINDS: readonly LaneDEventKind[] = [
-  "RunResultCommitted",
-  "MetaUpgradePurchased",
-  "CreatureUnlocked",
-];
+const LANE_D_KINDS: readonly LaneDEventKind[] = ["RunResultCommitted", "CreatureUnlocked"];
 
 /**
  * Build the lab: boot the service, publish the test API, wire the controls.
@@ -301,13 +294,11 @@ export function createSaveLab(root: HTMLElement): SaveLab {
   const failures: string[] = [];
   const laneD: Record<LaneDEventKind, number> = {
     RunResultCommitted: 0,
-    MetaUpgradePurchased: 0,
     CreatureUnlocked: 0,
   };
   const writePortCalls = {
     settleCharacterRank: 0,
     settleRun: 0,
-    purchase: 0,
     saveSettings: 0,
   };
   const guestSettles = { fired: 0, written: 0, unchanged: 0, rejected: 0 };
@@ -672,10 +663,7 @@ export function createSaveLab(root: HTMLElement): SaveLab {
       characters: { [SAVE_LAB_CREATURE_ID]: character.load.class },
     };
     writePortCallsAtBoot =
-      writePortCalls.settleCharacterRank +
-      writePortCalls.settleRun +
-      writePortCalls.purchase +
-      writePortCalls.saveSettings;
+      writePortCalls.settleCharacterRank + writePortCalls.settleRun + writePortCalls.saveSettings;
     if (profile.load.notice !== null) notices.push(profile.load.notice);
     if (settings.load.notice !== null) notices.push(settings.load.notice);
     if (character.load.notice !== null) notices.push(character.load.notice);

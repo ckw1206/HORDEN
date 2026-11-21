@@ -77,8 +77,8 @@ describe("applySettle — the first settle, field by field", () => {
     expect(outcome.doc.statistics.stagesCompleted).toBe(0);
   });
 
-  it("unwritten domains unchanged: D2 purchase-only (12:87), D7 reserved empty (12 §2.7)", () => {
-    expect(outcome.doc.metaUpgrades).toEqual(before.metaUpgrades);
+  it("unwritten domain unchanged: D7 reserved empty (12 §2.7); no retired D2 is written (R-15.15)", () => {
+    expect(outcome.doc).not.toHaveProperty("metaUpgrades");
     expect(outcome.doc.achievements).toEqual({});
   });
 
@@ -246,10 +246,10 @@ describe("applySettle — not-tallied payloads never decrement (gap: 05 §11.2 p
 
 describe("applySettle — no aliasing between input and output", () => {
   it("mutating the OUTPUT's carried domains cannot reach the input", () => {
-    const profile = makeProfile({ balance: 1, levels: { vitality: 2 } });
+    const profile = makeProfile({ balance: 1 });
     const before = clone(profile);
     const outcome = applySettle(profile, makeResult({ runSeed: 4242 }));
-    outcome.doc.metaUpgrades.levels.vitality = 99;
+    outcome.doc.achievements = { x: true } as typeof outcome.doc.achievements;
     outcome.doc.progress.stages.some_stage = { completed: true };
     expect(profile).toEqual(before);
   });

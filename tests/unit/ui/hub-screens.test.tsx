@@ -20,10 +20,8 @@ import {
   CreatureCollectionView,
   HUB_CATALOG,
   HUB_CSS,
-  LAB_CSS,
   STATISTICS_CSS,
   SettingsScreen,
-  UpgradeLaboratory,
   Armory,
   SkillTree,
 } from "@/ui/hub";
@@ -53,7 +51,6 @@ const OPAQUE: readonly unknown[] = [
   CreatureCollection,
   LocaleMenu,
   SettingsScreen,
-  UpgradeLaboratory,
   Armory,
   SkillTree,
 ];
@@ -107,7 +104,6 @@ const OWNED: ProfileReadModel = {
   ...GEAR_PROFILE_FIELDS,
   ownedCreatureIds: ["emberling", "aquafin"],
   bestRunScore: 0,
-  metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
   statistics: {
     totalRuns: 0,
     totalKills: 0,
@@ -138,7 +134,6 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     readProfile: vi.fn(() => Promise.resolve(profile)),
     readSettings: () => settingsStore.getState().settings,
     writeSettings: vi.fn(),
-    purchaseUpgrade: vi.fn(() => Promise.resolve({ ok: true as const })),
     equipItem: vi.fn(() => Promise.resolve({ ok: true as const })),
     upgradeItem: vi.fn(() => Promise.resolve({ ok: true as const })),
     rerollAffix: vi.fn(() => Promise.resolve({ ok: true as const })),
@@ -316,8 +311,8 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
         expect(button.props["aria-current"]).toBe(other === tab ? "page" : undefined);
       }
     }
-    activate(r.byId("tab-laboratory"));
-    expect(r.store.getState().screen).toBe("laboratory");
+    activate(r.byId("tab-armory"));
+    expect(r.store.getState().screen).toBe("armory");
     activate(r.byId("tab-camp"));
     expect(r.store.getState().screen).toBe("camp");
   });
@@ -362,18 +357,16 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
     expect(tree?.props["profile"]).toBe(r.store.getState().profile);
   });
 
-  it("mounts the real Laboratory, Statistics and Settings on the hub's profile and port", async () => {
+  it("mounts the real Skill Tree, Statistics and Settings on the hub's profile and port", async () => {
     const r = rig({ ...OWNED, statistics: { ...OWNED.statistics, totalKills: 321 } });
     await toCamp(r);
-    r.store.getState().setScreen("laboratory");
-    const lab = r.screen().find((el) => el.type === UpgradeLaboratory);
-    expect(lab?.props["port"]).toBe(r.port);
-    expect((lab?.props["profile"] as ProfileReadModel).essenceBalance).toBe(120);
-    expect(lab?.props["locale"]).toBe("en-US");
-    expect(lab?.props["onBack"]).toBeUndefined();
-    // A purchase hands the re-read profile back, and the top-bar chip shows its balance.
-    (lab?.props["onProfileChange"] as (p: ProfileReadModel) => void)({
-      ...(lab?.props["profile"] as ProfileReadModel),
+    r.store.getState().setScreen("tree");
+    const tree = r.screen().find((el) => el.type === SkillTree);
+    expect(tree?.props["port"]).toBe(r.port);
+    expect((tree?.props["profile"] as ProfileReadModel).essenceBalance).toBe(120);
+    // A tree point hands the re-read profile back, and the top-bar chip shows its balance.
+    (tree?.props["onProfileChange"] as (p: ProfileReadModel) => void)({
+      ...(tree?.props["profile"] as ProfileReadModel),
       essenceBalance: 7,
     });
     expect(textOf(r.byId("hub-essence"))).toContain("7");
@@ -410,7 +403,6 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
       HUB_CSS,
       START_CSS,
       COLLECTION_CSS,
-      LAB_CSS,
       STATISTICS_CSS,
       SETTINGS_CSS,
     };
@@ -542,7 +534,7 @@ describe("hub keys (UI v2 §6, 08 §2.2)", () => {
     expect(handleShellKey("e", r.store, ctx)).toBe(true);
     expect(r.store.getState().screen).toBe("collection");
     expect(handleShellKey("E", r.store, ctx)).toBe(true);
-    expect(r.store.getState().screen).toBe("laboratory");
+    expect(r.store.getState().screen).toBe("armory");
     expect(handleShellKey("q", r.store, ctx)).toBe(true);
     expect(r.store.getState().screen).toBe("collection");
     expect(handleShellKey("Escape", r.store, ctx)).toBe(true);
@@ -735,7 +727,7 @@ describe("module boundary (IR-5)", () => {
 });
 
 describe("hub copy in a locale (UI v2 F9)", () => {
-  it("the Laboratory and Statistics tabs follow the settings locale", async () => {
+  it("the Statistics tab follows the settings locale", async () => {
     const r = rig();
     await toCamp(r);
     const zhStore = createSettingsStore({ ...SETTINGS, locale: "zh-Hant-TW" });
@@ -749,10 +741,6 @@ describe("hub copy in a locale (UI v2 F9)", () => {
           onBeginRun={r.onBeginRun}
         />,
       );
-    r.store.getState().setScreen("laboratory");
-    const lab = render();
-    expect(lab).toContain("升級實驗室");
-    expect(lab).not.toContain("Upgrade Laboratory");
     r.store.getState().setScreen("statistics");
     const stats = render();
     expect(stats).toMatch(

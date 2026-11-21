@@ -25,7 +25,6 @@ export type {
   MetaStats,
   MetaUpgradeId,
   ProfileReadModel,
-  PurchaseOutcome,
   RunDifficulty,
   RunResultSummary,
   RunSetup,

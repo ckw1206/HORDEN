@@ -29,7 +29,7 @@
 
 import { describe, expect, it } from "vitest";
 import { defaultProfile } from "@/services/save/defaults";
-import { applyPurchase } from "@/services/save/meta";
+import { allocateTreeNode } from "@/services/save/skill-tree";
 import { applySettle } from "@/services/save/settle";
 import type { ProfileDoc } from "@/services/save/types";
 import {
@@ -54,7 +54,6 @@ const STAGE_OPEN = "m8_gate_stage_beta";
 function sentinelProfile(): ProfileDoc {
   return {
     currency: { essenceBalance: 111_111, goldBalance: 222_222 },
-    metaUpgrades: { levels: { vitality: 1, power: 2, agility: 3, precision: 4, recovery: 5 } },
     unlocks: { ownedCreatureIds: ["aquafin", "emberling"] },
     statistics: {
       totalRuns: 11,
@@ -149,7 +148,6 @@ describe("M8 gate — the profile folds emit EXACTLY the declared field set", ()
     // The UNWRITTEN domains carry their sentinels verbatim — the half a
     // key-set test alone cannot see (a fold returning `{}` for `progress`
     // would still have the key).
-    expect(doc.metaUpgrades.levels).toStrictEqual(profile.metaUpgrades.levels);
     expect(doc.progress.stages).toStrictEqual(profile.progress.stages);
     expect(doc.achievements).toStrictEqual({});
     // D1 gold and D9 ride through a loot-less settle untouched, and share nothing with the input (§16.1).
@@ -162,34 +160,28 @@ describe("M8 gate — the profile folds emit EXACTLY the declared field set", ()
     // Source-level mutation check: deleting `achievements` from
     // `settle.ts`'s fold literal fails this arm —
     // `settle: expected [ Array(6) ] to strictly equal [ 'achievements',
-    // 'currency', …(5) ]` — while the control arm and the purchase arm stay
+    // 'currency', …(5) ]` — while the control arm and the tree-point arm stay
     // green. The same break also reddens `round-trip.test.ts` (the
     // PROFILE_DECLARED pin + the pinned digest) and `durability.test.ts` (the
     // reload reads `repaired`, not `loaded`) — but those catch it as
     // AFTERTHEFT damage to the record; this arm names the fold.
   });
 
-  it("applyPurchase: the purchased document carries every declared field too (meta.ts fold)", () => {
+  it("allocateTreeNode: the document after a tree point carries every declared field too (skill-tree.ts fold)", () => {
     const profile = sentinelProfile();
-    const result = applyPurchase(profile, "agility");
-    expect(result.outcome).toBe("ok"); // control: the ok arm (the fold) ran
-    expect(result.cost).not.toBeNull();
+    const result = allocateTreeNode(profile, "archer", "archer_quickdraw_t2");
+    if (!result.ok) throw new Error(result.reason); // control: the ok arm (the fold) ran
 
-    expectDeclaredKeySets(result.doc, "purchase");
+    expectDeclaredKeySets(result.doc, "tree point");
 
-    // The two fields the purchase moves, moved; everything else carried.
-    expect(result.doc.currency.essenceBalance).toBe(111_111 - (result.cost as number));
-    expect(result.doc.metaUpgrades.levels.agility).toBe(4);
+    // The two fields the point moves, moved; everything else carried.
+    const spent = result.doc.skillTrees.byClass.archer.essenceSpent - 30;
+    expect(spent).toBeGreaterThan(0);
+    expect(result.doc.currency.essenceBalance).toBe(111_111 - spent);
+    expect(result.doc.skillTrees.byClass.archer.allocated["archer_quickdraw_t2"]).toBe(1);
     expect(result.doc.unlocks.ownedCreatureIds).toStrictEqual(["aquafin", "emberling"]);
     expect(result.doc.progress.stages).toStrictEqual(profile.progress.stages);
-    expect(result.doc.currency.goldBalance).toBe(222_222); // the purchase spends Essence, never gold (R-23.17)
+    expect(result.doc.currency.goldBalance).toBe(222_222); // a tree point spends Essence, never gold (R-23.17)
     expect(result.doc.inventory).toStrictEqual(profile.inventory);
-    expect(result.doc.inventory).not.toBe(profile.inventory);
-    // Source-level mutation check: the same deletion applied to
-    // `meta.ts`'s fold literal instead fails THIS arm
-    // — `purchase: expected [ Array(6) ] to strictly equal [ 'achievements',
-    // 'currency', …(5) ]` — while the settle arm stays green (the two folds
-    // are covered independently, as they must be: one is not the other's
-    // regression net).
   });
 });

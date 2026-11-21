@@ -50,7 +50,7 @@ L0  core         contracts, math, rng, ids, events, time, errors                
 | **L2 `sim`** | `src/sim/` | The game engine: ECS, component stores, the scheduler and system registry, combat, abilities, progression, AI, boss FSM, stage FSM, spatial hash, pools, rule implementations. Consumes content read-only through a registry snapshot. | L1, L0 | L3 `services`, L4 `render`, L5 `ui`, L6 `app`; `three`, `react`, any DOM | The sim must run **headless**: in Vitest, no DOM, no WebGL, no timers (charter §2.3, R-14.12). This is the single rule that makes the whole of gameplay unit-testable and replayable. It also keeps gameplay truth free of any rendering or wall-clock concern. |
 | **L3 `services`** | `src/services/` | The app-side infrastructure the sim and above consume through injected seams: the frame clock / `SimLoop` driver, OS input capture (produces `InputFrame`), the audio bus, the asset loader, the save service (`idb`), settings persistence. | L1, L0 | L4, L5, L6 | Services are the boundary between the pure engine and the browser. The sim must not import them (it receives them as injected `deps`, charter §2.6); they must not import render/ui or they would drag three/react into headless code. Save must not know about React. |
 | **L4 `render`** | `src/render/` | three.js adapters (via R3F or direct: undecided, D-14): scene, camera rig, instanced actors, VFX, telegraph indicators, camera shake, audio *playback* of bus cues. Reads sim snapshots and events only. | L3, **L2 read-only**, L1, L0 | L5, L6; must never *write* sim state | Rendering reads the snapshot and never owns gameplay truth (charter §2.3, R-2.12). Lane S it may take only through sim's read-only snapshot/reader types and `EventSource` — enforced as a narrow allow-list (§6, rule IR-4). Lane D it takes directly from `services/save`, with no sim in the path (IR-4a). This is why a renderer swap cannot change the game's outcome. |
-| **L5 `ui`** | `src/ui/` | React menus, HUD, level-up overlay, pause, results, settings, laboratory, character select. Consumes the throttled UI-state projection and events; owns React/Zustand UI state. | L4, L3, L1, L0 | L6; **L2 directly (at all)** | UI must never read per-frame sim state directly (charter §2.3); it reads the projection (a plain data shape) rather than importing `sim`. This keeps 60 Hz ticks decoupled from React renders (init brief §15.1) and lets the whole UI be developed against a fixture projection with no sim. |
+| **L5 `ui`** | `src/ui/` | React menus, HUD, level-up overlay, pause, results, settings, character select. Consumes the throttled UI-state projection and events; owns React/Zustand UI state. | L4, L3, L1, L0 | L6; **L2 directly (at all)** | UI must never read per-frame sim state directly (charter §2.3); it reads the projection (a plain data shape) rather than importing `sim`. This keeps 60 Hz ticks decoupled from React renders (init brief §15.1) and lets the whole UI be developed against a fixture projection with no sim. |
 | **L6 `app`** | `src/app/` | The composition root: the Vite entry, `<App/>`, routing between hub and run, React providers, and the *one* module (`src/app/run/`) that wires sim + services + render + ui together and starts the loop. | all layers | — (topmost) | Someone must be allowed to import everything, or nothing could be assembled. Concentrating that in exactly one directory means "no upward imports" is enforceable everywhere else, and the assembly point is a single reviewable file. |
 
 ### 2.2 Why downward-only, in one line each
@@ -95,7 +95,7 @@ src/
     registry/         ContentRegistry, resolver, validation (load-time schema checks)
     creatures/        the three CharacterDef records
     challenges/       ChallengeDef and ChallengeModifierDef records (R-1.17)
-    meta/             upgrades/ (five MetaUpgradeDef, 05 §9.1) and unlocks/ (three UnlockDef, 05 §10.1), collected by meta/index.ts
+    meta/             unlocks/ (three UnlockDef, 05 §10.1), collected by meta/index.ts (the upgrade records are retired, R-15.15)
     (planned) objects, equipment, skins
   sim/         L2
     index.ts          the only surface other layers may name (IR-4)
@@ -106,7 +106,7 @@ src/
     combat/ (+status-effects/)   damage pipeline, health, targeting, collision, projectiles
     abilities/ (+behaviors/)     ability instances and behaviour registry
     upgrades/         offer generator, eligibility, apply, evolution
-    progression/      XP curve, level-up FSM, loadout, RunResult, Essence ledger, meta-stats (metaStatsFromLevels), unlock-eval
+    progression/      XP curve, level-up FSM, loadout, RunResult, Essence ledger, unlock-eval
     ai/ (+behaviours/)           enemy behaviours, movement and attack systems, steering
     spawn/            spawn director, wave controller, caps, elite promotion
     round/            RoundSystem, round state, event-effect registry and effects (R-19)
@@ -150,17 +150,17 @@ src/
                       monogram; InputPrompt, Hint and prompt-strings (R-33.11); imported as `../root/kit` (see the note below)
     start/            Start (N-1) with Boot drawn inside its window
     shell/            the hub shell: routes Start, Boot and the hub tabs; the top bar; the hub keys
-    hub/              Camp (camp.tsx, creature-details.tsx), the settings tab; lab/, collection/,
+    hub/              Camp (camp.tsx, creature-details.tsx), the settings tab; collection/, armory/, tree/,
                       statistics/ tabs, one subfolder each, view-models pure over (read model, content)
     settings/         the settings panel shared by the hub tab and the pause overlay
     (planned) sim-bridge/ (the projection push lives in app/run today, below)
   app/         L6
     main.tsx          Vite entry: mounts the game; dev labs behind import.meta.env.DEV
     run/              run composition: sim + input + clock + renderer + UI store, RunUiBridge,
-                      restart, results hand-over, the pause notice; the run's metaStats built once
-                      from the profile's durable levels
-    hub/              HubPort over the save and settings services (profile read model; purchaseUpgrade,
-                      which refuses while a run is live, R-18.15)
+                      restart, results hand-over, the pause notice; the run's permanent build
+                      (tree and gear, R-22.8) built once at run start
+    hub/              HubPort over the save and settings services (profile read model; camp and tree operations,
+                      each refused while a run is live, R-18.15)
     shell/            app shell and run lifecycle; pad-pump (polls the devices between runs, feeds the
                       input store)
   tools/glyphs/, public/assets/input/glyphs.svg
@@ -455,14 +455,7 @@ creature changes what every existing citation means. Rename the old record to a 
 
 ### 7.9 Add a new permanent upgrade
 
-| Step | Create / modify | Path | What |
-|---|---|---|---|
-| 1 | create | `src/content/meta/upgrades/<meta-upgrade-id>.ts` | The `MetaUpgradeDef` of `05` §9.1: `stat` (a `MetaStatKey`), `effectPerLevel`, `costBase`, `levelMax`. |
-| 2 | modify (1 line) | `src/content/meta/index.ts` | Add to `META_UPGRADE_DEFS`. |
-| 3 | modify (1 line) | `src/core/contracts/meta.ts` | Add the id to `MetaUpgradeId`; a new `stat` also needs a `MetaStatKey` and a consumer, which is a rulebook change (R-15.13). |
-| 4 | create *(test)* | `tests/unit/sim/progression/meta-<meta-upgrade-id>.test.ts` | Asserts the clamped term reaches the run at bootstrap. |
-
-**Not touched:** `services/save/meta.ts` (it purchases from `META_UPGRADE_DEFS`), `sim/progression/meta-stats.ts` (it folds whatever the table supplies at run start), `ui/hub` (the laboratory renders the table). **No save-schema change:** D2 holds one level per id (`12` §2.2) and a missing key reads as level `0`, so a new id needs no migration; only `MetaUpgradeId` in `core/contracts` grows. (`DECISIONS.md` D-302).
+Retired (R-15.15, `DECISIONS.md` D-576): there is no permanent-upgrade catalogue. A durable stat is a skill-tree node (`21`) or a gear affix (`20`).
 
 ### 7.10 Add a new UI screen
 
@@ -520,7 +513,7 @@ The canonical list of every registry in the codebase. A **registry** is a data s
 | R13 | **Targeting strategies** | `src/sim/combat/targeting.ts` (`resolvers`) | `TargetStrategy` | `(ctx, params) => EntityHandle[]` | `sim/systems/targeting-system.ts` | Add one map entry beside the existing strategies. |
 | R14 | **Actor visuals** (L4) | `src/render/scene/visuals.ts` (`VISUALS`) | `MeshKindId` (the snapshot's mesh-kind lane) | `VisualSpec` | `render/scene` | Add one entry; **presentation only** — never affects sim. |
 | R15 | **Audio cues** (L3) | `src/services/audio/cues.ts` (cues) and `bindings.ts` (event kind → cues) | cue id / `EventKind` | cue record (`R-31.14`) / binding (`R-31.15`) | `services/audio`, `app/run/audio-sink` | Add one cue record and one binding entry; **presentation only**. |
-| R16 | **Meta upgrades** | `src/content/meta/index.ts` (`META_UPGRADE_DEFS`) | `MetaUpgradeId` (`core/contracts`) | `MetaUpgradeDef` | `services/save/meta.ts`, `sim/progression/meta-stats.ts`, `ui/hub/lab` | Create the def, add one line, add the id to `MetaUpgradeId`. (§7.9) |
+| R16 | **Meta upgrades** | retired (R-15.15, `DECISIONS.md` D-576) | — | — | — | — |
 | R17 | **Unlocks** | `src/content/meta/index.ts` (`UNLOCK_DEFS`) | `UnlockId` (`core/contracts`) | `UnlockDef` | `sim/progression/unlock-eval.ts`, `services/save/unlocks.ts` (merges the earned ids), `ui/hub` | Create the def, add one line. |
 | R18 | **Round-event effects** | `src/sim/round/effects/registry.ts` | `RoundEventEffectKey` (from `content/keys`) | `RoundEventEffect` — `{ start, tick, end }` | `sim/systems/round-system.ts` | Create the effect file, add one line, add the key to `content/keys`. |
 | R19 | **Round-event definitions** | `src/content/events/index.ts` | `RoundEventId` | `RoundEventDef` | `sim/round/event-draw.ts` | Create the def file, add one line. (R-19.5) |
@@ -608,7 +601,7 @@ Every important piece of mutable state has exactly one writer. This is where cro
 | **Must never be subscribed to by** | — | **L1 `content` and L2 `sim`** (IR-4a) |
 | In the state hash | never | never |
 
-Lane D carries exactly three events — `RunResultCommitted`, `MetaUpgradePurchased`, `CreatureUnlocked` — and the sim is deliberately *not* a consumer of its own durable outcomes: a sim decision that depended on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (`02` §8.1.1; R-16.3, R-16.5). The sim learns of a run's end from `RunEnded` (lane S) and reads committed Essence from the UI projection, never from a lane-D event. **A second L3 emitter is a catalogue change (`02` §8.1.1/§8.2 + a line here), not a local choice** — an unlisted emitter would be a free-form global bus by the back door.
+Lane D carries exactly two events — `RunResultCommitted` and `CreatureUnlocked` (`MetaUpgradePurchased` is a retired catalogue row, `02` §8.2) — and the sim is deliberately *not* a consumer of its own durable outcomes: a sim decision that depended on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (`02` §8.1.1; R-16.3, R-16.5). The sim learns of a run's end from `RunEnded` (lane S) and reads committed Essence from the UI projection, never from a lane-D event. **A second L3 emitter is a catalogue change (`02` §8.1.1/§8.2 + a line here), not a local choice** — an unlisted emitter would be a free-form global bus by the back door.
 
 ---
 

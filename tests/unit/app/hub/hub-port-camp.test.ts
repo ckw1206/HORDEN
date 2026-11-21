@@ -23,7 +23,6 @@ function rig(doc: ProfileDoc, options: { live?: boolean; failWrite?: boolean } =
   const save: HubPortSave = {
     load: () => Promise.reject(new Error("unused")),
     peekProfile: () => held.doc,
-    purchase: () => Promise.reject(new Error("unused")),
     ...seam,
   };
   const changed = vi.fn<(profile: ProfileReadModel) => void>();

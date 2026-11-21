@@ -1,5 +1,5 @@
 /**
- * `@UIv3-topbar` — the seven-tab hub top bar fits at 1280×720 and 1024×600 (UI v3 §5.2): every
+ * `@UIv3-topbar` — the six-tab hub top bar fits at 1280×720 and 1024×600 (UI v3 §5.2): every
  * tab, the Essence and gold chips and the language button sit inside the viewport and inside the
  * bar, none is clipped, and the tab strip needs no scrolling at 1× UI scale. Writes one capture
  * per hub tab at each size to `artifacts/ui-v3/`.
@@ -11,15 +11,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/ui-v3");
-const TABS = [
-  "camp",
-  "collection",
-  "laboratory",
-  "armory",
-  "tree",
-  "statistics",
-  "settings",
-] as const;
+const TABS = ["camp", "collection", "armory", "tree", "statistics", "settings"] as const;
 
 async function toCamp(page: Page): Promise<void> {
   await page.goto("/");

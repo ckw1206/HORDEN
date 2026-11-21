@@ -32,9 +32,6 @@ function deepFreeze<T extends object>(value: T): T {
 
 const EXPECTED_PROFILE: ProfileDoc = deepFreeze({
   currency: { essenceBalance: 0, goldBalance: 0 }, // §2.1 table, §5.3; §16.1 (R-23.17)
-  metaUpgrades: {
-    levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 }, // §5.3
-  },
   unlocks: { ownedCreatureIds: ["emberling"] }, // "the starter grant (05 §10.6, R-15.7)"
   statistics: deepFreeze({
     totalRuns: 0, // §2.4 table, §5.3 "…all 0,
@@ -97,14 +94,8 @@ describe("defaultProfile() — §5.3 verbatim", () => {
     }
   });
 
-  it("the five D2 keys are exactly the §5.3 five, all level 0", () => {
-    const levels = defaultProfile().metaUpgrades.levels;
-    // Both sides sorted (UTF-16 code-unit order — `"power" < "precision"`,
-    // which is exactly why the expected list must not be hand-sorted).
-    expect(Object.keys(levels).sort()).toEqual(
-      ["vitality", "power", "agility", "precision", "recovery"].sort(),
-    );
-    for (const [id, level] of Object.entries(levels)) expect(level, id).toBe(0);
+  it("R-15.15: the default profile holds no retired D2 domain", () => {
+    expect(defaultProfile()).not.toHaveProperty("metaUpgrades");
   });
 
   it("unlocks is exactly the starter grant ['emberling'] (§5.3, §2.3)", () => {
@@ -197,7 +188,6 @@ describe("constructors hand out fresh objects, never shared state", () => {
   it("deep-mutating one defaultProfile() cannot contaminate the next call", () => {
     const first = defaultProfile();
     first.currency.essenceBalance = 999;
-    first.metaUpgrades.levels.vitality = 7;
     first.unlocks.ownedCreatureIds.push("phantom");
     first.statistics.totalRuns = 42;
     first.progress.stages.some_stage = { completed: true };

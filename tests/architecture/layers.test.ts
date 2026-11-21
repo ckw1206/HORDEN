@@ -50,9 +50,9 @@ const ALLOWED: Record<Layer, ReadonlySet<Layer>> = {
   app: new Set(["core", "content", "sim", "services", "render", "ui", "app"]),
 };
 
-// LANE_D -- the three kinds 02 §8.2 lists under "Durable outcomes". 02 owns the
+// LANE_D -- the two live kinds 02 §8.2 lists under "Durable outcomes". 02 owns the
 // membership; this list mirrors it (10 §6.3).
-const LANE_D = ["RunResultCommitted", "MetaUpgradePurchased", "CreatureUnlocked"] as const;
+const LANE_D = ["RunResultCommitted", "CreatureUnlocked"] as const;
 
 const edges: Edge[] = importEdges(sourceFiles());
 

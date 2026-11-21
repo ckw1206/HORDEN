@@ -20,7 +20,6 @@ const PROFILE: ProfileReadModel = {
   ...GEAR_PROFILE_FIELDS,
   ownedCreatureIds: ["emberling"],
   bestRunScore: 0,
-  metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
   statistics: {
     totalRuns: 0,
     totalKills: 0,

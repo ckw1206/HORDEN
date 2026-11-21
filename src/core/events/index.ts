@@ -103,7 +103,6 @@ export type EventKind =
   | "GoldMerged"
   // Durable outcomes (lane D)
   | "RunResultCommitted"
-  | "MetaUpgradePurchased"
   | "CreatureUnlocked";
 
 /**
@@ -215,24 +214,14 @@ export interface EventPayload {
   GoldMerged: { lootIndex: number; amount: number };
   // Durable outcomes (lane D, §8.1.1) — no tick
   RunResultCommitted: { runId: number; essenceAdded: number; newBalance: number };
-  MetaUpgradePurchased: {
-    upgradeDefId: UpgradeDefId;
-    newLevel: number;
-    cost: number;
-    newBalance: number;
-  };
   CreatureUnlocked: { creatureId: CreatureId; runId: number };
 }
 
 /** The producer lane an event belongs to (`02` §8.1.1). */
 export type EventLane = "S" | "D";
 
-/** The three lane-D events, produced only by the L3 `SaveService` (`02` §8.1.1). */
-export const LANE_D_EVENTS: readonly EventKind[] = [
-  "RunResultCommitted",
-  "MetaUpgradePurchased",
-  "CreatureUnlocked",
-];
+/** The two lane-D events, produced only by the L3 `SaveService` (`02` §8.1.1). */
+export const LANE_D_EVENTS: readonly EventKind[] = ["RunResultCommitted", "CreatureUnlocked"];
 
 /** A tick-stamped lane-S event; `tick` is added by the envelope, never by the payload. */
 export type GameEvent<K extends EventKind = EventKind> = {

@@ -6,8 +6,8 @@
  * distribution and the pacing verdict are written to `artifacts/playtest/P3-economy.json` and
  * printed, and are not asserted (a bot measures pace, not feel), except R-22.22's tree band.
  *
- * The pacing target (`DECISIONS.md` D-307): the cheapest permanent upgrade (R-15.5, level 0) is
- * affordable after one median failed Normal region-1 run.
+ * The pacing target (`DECISIONS.md` D-307): a class's first tree point (R-22.14) is affordable
+ * after one median failed Normal region-1 run.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -15,7 +15,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
-import { priceOf } from "@/services/save";
 import {
   GEAR_UPGRADE_MAX,
   GOLD_ROUND_BASE,
@@ -29,7 +28,7 @@ import { stepSimulation } from "@/sim";
 import { ESSENCE_SOURCES, essenceFor, type EssenceSource, type RunResult } from "@/sim/progression";
 import { endRunManually } from "@/sim/systems/run-termination-system";
 import { PlayBot, driveRun } from "../harness/play-bot";
-import { lowestFoundFill } from "../harness/tree-fill";
+import { cheapestNextFillCost, lowestFoundFill } from "../harness/tree-fill";
 
 const SEEDS = Number(process.env.ECONOMY_SEEDS ?? 10);
 const CLASSIC_FULL_CAP_TICKS = 50_000;
@@ -40,25 +39,15 @@ const EARLY_STOP_TICKS = 3_000;
 /** Ticks allowed for the termination step to latch a manual end. */
 const ABANDON_SETTLE_TICKS = 200;
 /**
- * R-15.5's level-0 price column, kept as the literal expectations: `base × (0 + 1)`.
- * The pacing target anchors on the cheapest of them, so the anchor test holds the
- * derived ladder prices to this column before any run spends a tick.
+ * R-22.14's price of a class's first point, `TREE_COST_BASE` at `n = 0`, kept as the literal
+ * expectation. The pacing target anchors on it, so the anchor test holds every class's cheapest
+ * first point, as the allocation path prices it, to this literal before any run spends a tick.
  */
-const LEVEL_0_PRICES: Readonly<Record<string, number>> = {
-  vitality: 50,
-  power: 50,
-  agility: 50,
-  precision: 60,
-  recovery: 40,
-};
-/** The same level-0 prices, read from `priceOf` — the pricing function the purchase path charges with. */
-const PRICES: Readonly<Record<string, number>> = {
-  vitality: priceOf("vitality", 0),
-  power: priceOf("power", 0),
-  agility: priceOf("agility", 0),
-  precision: priceOf("precision", 0),
-  recovery: priceOf("recovery", 0),
-};
+const FIRST_POINT_PRICE = 30;
+/** Each class's cheapest first point, replayed through `checkAllocate` — the check the allocation path charges with. */
+const PRICES: Readonly<Record<string, number>> = Object.fromEntries(
+  SKILL_TREE_DEFS.map((def) => [def.classId, cheapestNextFillCost(def, 1)]),
+);
 const CHEAPEST_PRICE = Math.min(...Object.values(PRICES));
 /** `20-equipment.md` §6 — the gold to raise one Ultimate from +0 to its maximum, from `R-23.6`. */
 const ULTIMATE_MAX_GOLD = Array.from(
@@ -223,7 +212,7 @@ function distribution(samples: readonly Sample[]) {
       samples.map((s) => s.ticks).sort((a, b) => a - b),
       0.5,
     ),
-    /** Runs at the median (and at p10) amount needed to afford the cheapest price (R-15.5). */
+    /** Runs at the median (and at p10) amount needed to afford the first tree point (R-22.14). */
     runsToFirstPurchaseAtMedian: median > 0 ? Math.ceil(CHEAPEST_PRICE / median) : null,
     runsToFirstPurchaseAtP10: p10 > 0 ? Math.ceil(CHEAPEST_PRICE / p10) : null,
     /** Runs in seed order until the running bank first reaches the cheapest price. */
@@ -242,10 +231,12 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     "survival-idle": [],
   };
 
-  it("R-15.5 anchor: the purchase path's level-0 prices equal this report's expectations", () => {
-    // The pacing target reads through `priceOf`; this assertion fails when the pricing
-    // function changes, before a single run tick is spent.
-    expect(PRICES).toEqual(LEVEL_0_PRICES);
+  it("R-22.14 anchor (D-307): every class's first tree point costs this report's literal", () => {
+    // The pacing target reads through `checkAllocate`; this assertion fails when the pricing
+    // changes, before a single run tick is spent.
+    expect(Object.keys(PRICES).sort()).toEqual(["archer", "mage", "warrior"]);
+    for (const price of Object.values(PRICES)) expect(price).toBe(FIRST_POINT_PRICE);
+    expect(CHEAPEST_PRICE).toBe(FIRST_POINT_PRICE);
   });
 
   it("R-15.4: every outcome's ledger sums to essenceEarned, over every scenario and seed", () => {
@@ -375,7 +366,7 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     const earlyFail = distribution(samples["classic-early-bot"]);
     const verdict = {
       target:
-        "the cheapest R-15.5 upgrade is affordable after one median failed Normal region-1 run",
+        "a class's first tree point (R-22.14) is affordable after one median failed Normal region-1 run",
       cheapestPrice: CHEAPEST_PRICE,
       prices: PRICES,
       botRegion1EndOrDeathMedian: failedR1.median,

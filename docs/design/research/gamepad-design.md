@@ -275,7 +275,7 @@ Lock-on is specified and deferred (`01` Deferred item 16). It is the natural pad
 | Camp: roster arrows, Begin run `Enter` | `ui/hub/camp.tsx:144,145,211` | arrows, `Enter` | d-pad left/right glyph, confirm glyph | `rosterPrev`, `rosterNext`, `confirm` |
 | Start screen Play `Enter`; boot failure Retry `Enter`, Back `Esc` | `ui/start/start-screen.tsx:78`, `boot-screen.tsx:56,65,84` | `Enter`, `Esc` | confirm and back glyphs | `confirm`, `back` |
 | Skill tree: allocate key, zoom, fit hints | `ui/hub/tree/skill-tree.tsx:303`, `tree-canvas.tsx` | keys | face glyph, trigger glyphs | `allocate`, `zoomIn`, `zoomOut`, `fit` |
-| Laboratory enter keys | `ui/hub/lab/laboratory.tsx:142` | keys | confirm glyph | `confirm` |
+| Laboratory enter keys (retired with the Lab, `DECISIONS.md` D-576) | `ui/hub/lab/laboratory.tsx:142` | keys | confirm glyph | `confirm` |
 | Settings Controls list | `ui/settings/controls-list.tsx`, `controls-data.ts` | all bindings | **both columns always shown** (§6.2) | every action |
 | Hints in strings (for example `rosterHint`, the Controls `note` and `escFact`) | catalogs in `*-strings.ts` | literal key names | tokens (§4.6) | per hint |
 | Admin overlay toggle | `ui/admin/admin-panel.tsx:87` | dev-only, **stays a literal keycap** | none | none |

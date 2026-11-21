@@ -88,7 +88,6 @@ test("@UIv2-e2e Start to Results and back to Camp by keyboard alone", async ({ p
   // Every tab with E, then Esc back to Camp.
   for (const [tab, root] of [
     ["collection", "creature-collection"],
-    ["laboratory", "laboratory"],
     ["armory", "armory"],
     ["tree", "skill-tree"],
     ["statistics", "statistics-screen"],

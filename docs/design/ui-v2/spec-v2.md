@@ -250,8 +250,7 @@ warning-outlined `ABANDON`.
 ### C15 · Tooltip (new)
 
 Appears on hover **or focus** after 300ms, anchored to the side away from the screen edge, and is
-never needed to understand an action. It is used for HUD slots in pause, Laboratory rows and
-Collection cards.
+never needed to understand an action. It is used for HUD slots in pause and Collection cards.
 
 **Mockup.** A `CB` slot with a tooltip window: "Cinder Bolt" with `LV 3`, the line "Current track
 effect text (04 §6)", then `NEXT · LV 4` and "Next-level effect text, verbatim".
@@ -370,14 +369,16 @@ Notes:
    values.
 
 
-**Shipped since this section was written.** The top bar carries seven tabs, `CAMP · COLLECTION ·
-LABORATORY · ARMORY · TREE · STATISTICS · SETTINGS` (the Armory is B4's gear screen,
+**Shipped since this section was written.** The top bar carries six tabs, `CAMP · COLLECTION ·
+ARMORY · TREE · STATISTICS · SETTINGS` (the Laboratory is retired, `01` R-15.15, `DECISIONS.md` D-576) (the Armory is B4's gear screen,
 `20-equipment.md`; the Tree is B5's skill tree, `21-skill-tree.md`),
 and a gold chip beside the Essence chip (08 §16.4). The creatures carry their class (Archer, Mage,
 Warrior; `01` §20) and the launch bar has a `MAP` choice (Verdant Wilds, Ashen Highlands;
 `07b-ashen-highlands.md`). UI v3 §5.2 draws these.
 
 ### 5.3 Hub tabs: Laboratory (drawn), Collection, Statistics, Settings
+
+**Retired since this section was written:** the Laboratory tab and its mockup below are removed (`01` R-15.15, `DECISIONS.md` D-576); the Collection, Statistics and Settings rows still hold.
 
 **Mockup (Laboratory).** The same top bar as Camp. A centred window (12cqw side margins, from 8cqw)
 titled `UPGRADE LABORATORY` with the right-hand caption `PERMANENT · HUB ONLY`. Five rows, each with

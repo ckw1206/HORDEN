@@ -493,8 +493,8 @@ describe("canonical throws at every spec-mandated error path", () => {
     // …and "exotic object" where the prototype carries no constructor name.
     expect(() => canonicalJSONString(Object.create(Object.create(null)))).toThrow(/exotic object/);
     // A nested rejection names the path, so §7.5-style diagnostics locate it.
-    expect(() => canonicalJSONString({ metaUpgrades: new Set([1]) })).toThrow(
-      /\$\.metaUpgrades: Set instance is not a JSON object/,
+    expect(() => canonicalJSONString({ inventory: new Set([1]) })).toThrow(
+      /\$\.inventory: Set instance is not a JSON object/,
     );
   });
 });
@@ -509,7 +509,6 @@ describe("canonical throws at every spec-mandated error path", () => {
 // enforces the §5.1/§5.2 shape at compile time).
 const BASE_PROFILE: ProfileDoc = {
   currency: { essenceBalance: 742, goldBalance: 310 },
-  metaUpgrades: { levels: { vitality: 3, power: 4, agility: 2, precision: 1, recovery: 0 } },
   unlocks: { ownedCreatureIds: ["aquafin", "emberling"] },
   statistics: {
     totalRuns: 391,
@@ -610,15 +609,10 @@ function enumeration<T extends object>(
 }
 
 describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", () => {
-  it("ProfileDoc: all 38 declared field paths change the digest (2+5+1+9+3+1+16+1)", () => {
+  it("ProfileDoc: all 39 declared field paths change the digest (2+1+9+3+1+16+6+1)", () => {
     const mutators: ReadonlyArray<[string, (doc: ProfileDoc) => unknown]> = [
       ["currency.essenceBalance", (d) => (d.currency.essenceBalance += 1)],
       ["currency.goldBalance", (d) => (d.currency.goldBalance += 1)],
-      ["metaUpgrades.levels.vitality", (d) => (d.metaUpgrades.levels.vitality += 1)],
-      ["metaUpgrades.levels.power", (d) => (d.metaUpgrades.levels.power += 1)],
-      ["metaUpgrades.levels.agility", (d) => (d.metaUpgrades.levels.agility += 1)],
-      ["metaUpgrades.levels.precision", (d) => (d.metaUpgrades.levels.precision += 1)],
-      ["metaUpgrades.levels.recovery", (d) => (d.metaUpgrades.levels.recovery += 1)],
       ["unlocks.ownedCreatureIds", (d) => d.unlocks.ownedCreatureIds.push("thornback")],
       ["statistics.totalRuns", (d) => (d.statistics.totalRuns += 1)],
       ["statistics.totalKills", (d) => (d.statistics.totalKills += 1)],
@@ -708,10 +702,10 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
       ],
       ["lastSettledRunId", (d) => (d.lastSettledRunId += 1)],
     ];
-    // 38: the progress/stages row covers 3 paths (new map key + the two D5
+    // 39: the progress/stages row covers 3 paths (new map key + the two D5
     // leaves of `12-save.md`) the inventory rows 16 (§16.1) and the skillTrees rows 6 (§16.1). SettingsDoc (3) and
     // CharacterDoc (4) are flat records whose every declared field has its own mutator.
-    expect(mutators).toHaveLength(44);
+    expect(mutators).toHaveLength(39);
     enumeration(BASE_PROFILE, "ProfileDoc", mutators);
   });
 
@@ -744,7 +738,6 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         '"statistics":{"totalEssenceEarned":199340,"bestRunScore":41220,"bestSurvivalTimeS":2183,' +
         '"totalPlaytimeS":183420,"creaturesUnlocked":2,"stagesCompleted":47,"bossesDefeated":12,' +
         '"totalKills":841203,"totalRuns":391},"unlocks":{"ownedCreatureIds":["aquafin","emberling"]},' +
-        '"metaUpgrades":{"levels":{"recovery":0,"precision":1,"agility":2,"power":4,"vitality":3}},' +
         '"inventory":{"quarantined":[],"materials":{"aether_core":2,"ember_shard":20},' +
         '"equipped":{"warrior":{},"mage":{},"archer":{"weapon":3}},' +
         '"items":[{"rerolls":1,"spent":{"gold":69,"aether_core":1,"ember_shard":8},' +

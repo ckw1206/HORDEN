@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { LANE_D_EVENTS } from "@/core/events";
 
-// 02 §8.1.1 / §8.2: exactly three lane-D events, produced only by services/save.
+// 02 §8.1.1 / §8.2: exactly two lane-D events, produced only by services/save (R-15.15).
 // This guards "do not add an event kind" — the set is closed in the design.
 describe("core/events lane-D set", () => {
-  it("carries exactly the three durable-outcome events (02 §8.2)", () => {
-    expect([...LANE_D_EVENTS].sort()).toEqual(
-      ["CreatureUnlocked", "MetaUpgradePurchased", "RunResultCommitted"].sort(),
-    );
+  it("carries exactly the two durable-outcome events (02 §8.2)", () => {
+    expect([...LANE_D_EVENTS].sort()).toEqual(["CreatureUnlocked", "RunResultCommitted"].sort());
   });
 
   it("has no duplicate kinds", () => {

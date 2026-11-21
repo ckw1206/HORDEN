@@ -47,10 +47,8 @@ import {
   type SettingsDoc,
 } from "@/services/save";
 import { defaultCharacter, defaultProfile, defaultSettings } from "@/services/save/defaults";
-import { applyPurchase } from "@/services/save/meta";
 import type { InputService } from "@/services/input";
 import type { RunResult } from "@/sim";
-import { META_UPGRADE_DEFS } from "@/content/meta";
 
 const FRAME_MS = 1000 / 60;
 const SEEDS = [0xc1a5_51c0, 0x1234_5678, 0x0bad_f00d];
@@ -58,6 +56,8 @@ const SEEDS = [0xc1a5_51c0, 0x1234_5678, 0x0bad_f00d];
 const FAKE_BANKED = 25;
 
 const LOADED: LoadOutcome = { class: "loaded", notice: null, writeBack: false };
+/** The Mage's first Ward node, a Max HP % passive next to the start node (R-22.8, R-22.13). */
+const MAX_HP_NODE = "mage_ward_t1";
 
 function flush(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -71,8 +71,6 @@ interface FakeSave extends AppSave {
   readonly profile: ProfileDoc;
   readonly rankWrites: Array<{ id: string; doc: CharacterDoc }>;
   readonly settles: RunResult[];
-  /** How many times the purchase seam was reached. */
-  purchaseCalls: number;
   failSettlesRemaining: number;
 }
 
@@ -99,19 +97,12 @@ function createFakeSave(
     profile,
     rankWrites: [],
     settles: [],
-    purchaseCalls: 0,
     failSettlesRemaining: 0,
     load: () => {
       loaded = true;
       return Promise.resolve({ doc: profile, load: options.outcome ?? LOADED });
     },
     peekProfile: () => (loaded ? profile : null),
-    purchase: (id) => {
-      save.purchaseCalls += 1;
-      const result = applyPurchase(profile, id);
-      if (result.outcome === "ok") Object.assign(profile, result.doc);
-      return Promise.resolve(result);
-    },
     ...createCampSeam(
       () => profile,
       (doc) => Object.assign(profile, doc),
@@ -838,7 +829,7 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
     h.controller.beginRun(setup!);
   }
 
-  it("R-15.13: a purchased vitality level raises the next run's starting max health, and a fresh profile does not", async () => {
+  it("R-22.8: a Max HP % tree rank raises the next run's starting max health, and a fresh profile does not", async () => {
     const h = createHarness({ save: createFakeSave({ essence: 500 }) });
     await toCamp(h);
     const hub = h.controller.hubStore;
@@ -847,16 +838,15 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
     const base = startingMaxHealth(h);
     await h.controller.quitRun();
     expect(hub.getState().screen).toBe("camp");
+    beginFromMenu(h);
+    expect(startingMaxHealth(h)).toBe(base); // control: nothing bought, nothing moves
+    await h.controller.quitRun();
 
-    hub.getState().setScreen("laboratory");
-    expect(hub.getState().screen).toBe("laboratory");
-    expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
-    expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
+    hub.getState().setScreen("tree");
+    expect(await h.controller.port.allocateTreeNode("mage", MAX_HP_NODE)).toEqual({ ok: true });
     hub.getState().back();
 
-    const vitality = META_UPGRADE_DEFS.find((def) => def.id === "vitality")!;
     beginFromMenu(h);
-    expect(startingMaxHealth(h)).toBeCloseTo(base * (1 + 2 * vitality.effectPerLevel), 6);
     expect(startingMaxHealth(h)).toBeGreaterThan(base);
   });
 
@@ -877,55 +867,54 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
     expect(h.save.profile.inventory.items[0]?.upgradeLevel).toBe(1);
   });
 
-  it("R-15.5: after a purchase the hub's profile shows the new level and balance without a reboot", async () => {
+  it("R-22.13: after a tree point the hub's profile shows the new rank and balance without a reboot", async () => {
     const h = createHarness({ save: createFakeSave({ essence: 500 }) });
     await toCamp(h);
     const hub = h.controller.hubStore;
     expect(hub.getState().essenceBalance).toBe(500);
-    hub.getState().setScreen("laboratory");
-    expect(await h.controller.port.purchaseUpgrade("power")).toEqual({ ok: true });
-    expect(hub.getState().profile?.metaLevels.power).toBe(1);
+    hub.getState().setScreen("tree");
+    expect(await h.controller.port.allocateTreeNode("mage", MAX_HP_NODE)).toEqual({ ok: true });
+    expect(hub.getState().profile?.skillTrees["mage"]?.allocated[MAX_HP_NODE]).toBe(1);
     expect(hub.getState().essenceBalance).toBe(h.save.profile.currency.essenceBalance);
     expect(hub.getState().essenceBalance).toBeLessThan(500);
   });
 
-  it("R-18.15: a purchase while a run is live is refused and writes nothing; it succeeds after the run is left", async () => {
+  it("R-18.15: a tree point while a run is live is refused and writes nothing; it succeeds after the run is left", async () => {
     const h = createHarness({ save: createFakeSave({ essence: 500 }) });
     await toCamp(h);
     beginFromMenu(h);
     h.run(3);
     const before = structuredClone(h.save.profile);
-    expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({
+    expect(await h.controller.port.allocateTreeNode("mage", MAX_HP_NODE)).toEqual({
       ok: false,
       reason: "RUN_LIVE",
     });
-    expect(h.save.purchaseCalls).toBe(0);
     expect(h.save.profile).toEqual(before);
-    expect(h.controller.hubStore.getState().profile?.metaLevels.vitality).toBe(0);
 
     await h.controller.quitRun();
-    expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
-    expect(h.save.purchaseCalls).toBe(1);
+    expect(await h.controller.port.allocateTreeNode("mage", MAX_HP_NODE)).toEqual({ ok: true });
+    expect(h.save.profile.skillTrees.byClass.mage.allocated[MAX_HP_NODE]).toBe(1);
   });
 
-  it("R-18.15: a Retry rebuilds from the levels read at run start, not the hub's current profile", async () => {
+  it("R-18.15: a Retry rebuilds from the tree read at run start, not the hub's current profile", async () => {
     const h = createHarness({ save: createFakeSave({ essence: 500 }) });
     await toCamp(h);
     const hub = h.controller.hubStore;
     beginFromMenu(h);
     const base = startingMaxHealth(h);
     await h.controller.quitRun();
-    hub.getState().setScreen("laboratory");
-    expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
+    hub.getState().setScreen("tree");
+    expect(await h.controller.port.allocateTreeNode("mage", MAX_HP_NODE)).toEqual({ ok: true });
     hub.getState().back();
 
     beginFromMenu(h);
     const boosted = startingMaxHealth(h);
     expect(boosted).toBeGreaterThan(base);
     const profile = hub.getState().profile!;
-    hub
-      .getState()
-      .profileRefreshed({ ...profile, metaLevels: { ...profile.metaLevels, vitality: 0 } });
+    hub.getState().profileRefreshed({
+      ...profile,
+      skillTrees: { ...profile.skillTrees, mage: { allocated: {}, essenceSpent: 0 } },
+    });
     h.endRun();
     await flush();
     h.controller.activeRun()!.bridge.restartRun();

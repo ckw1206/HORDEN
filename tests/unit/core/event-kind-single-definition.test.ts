@@ -47,12 +47,23 @@ function eventKindMembers(): string[] {
   return [...match[1]!.matchAll(/\|\s*"([A-Za-z]+)"/g)].map((m) => m[1]!);
 }
 
-/** The event names in `02` §8.2's catalogue tables (first column, backticked). */
+/** The live event names in `02` §8.2's catalogue tables (first column, backticked). */
 function catalogueRows(): string[] {
+  return catalogueRowsWhere(false);
+}
+
+/** The rows the frozen catalogue keeps but marks **Retired** (R-15.15): never an `EventKind`. */
+function retiredRows(): string[] {
+  return catalogueRowsWhere(true);
+}
+
+function catalogueRowsWhere(retired: boolean): string[] {
   const start = SIM_DOC.indexOf("### 8.2 ");
   const end = SIM_DOC.indexOf("### 8.3 ");
   if (start < 0 || end < 0) throw new Error("02 §8.2 not found");
-  return [...SIM_DOC.slice(start, end).matchAll(/^\| `([A-Z][A-Za-z]+)` \|/gm)].map((m) => m[1]!);
+  return [...SIM_DOC.slice(start, end).matchAll(/^\| `([A-Z][A-Za-z]+)` \| (\*\*Retired\*\*)?/gm)]
+    .filter((m) => (m[2] !== undefined) === retired)
+    .map((m) => m[1]!);
 }
 
 describe("02 §8.1/§8.5: EventKind has one definition", () => {
@@ -77,6 +88,11 @@ describe("02 §8.2: the catalogue and EventKind agree", () => {
 
   it("every catalogue row is an EventKind member, and the reverse", () => {
     expect([...eventKindMembers()].sort()).toEqual([...catalogueRows()].sort());
+  });
+
+  it("R-15.15: a retired catalogue row is no EventKind member", () => {
+    expect(retiredRows()).toEqual(["MetaUpgradePurchased"]);
+    for (const kind of retiredRows()) expect(eventKindMembers()).not.toContain(kind);
   });
 
   it("has no duplicate member", () => {

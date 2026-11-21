@@ -69,7 +69,7 @@ test.describe("@UIv2-camp Start and Camp", () => {
     await expect(page.getByTestId("later-bestiary")).toBeDisabled();
     await shot(page, "collection.png");
     await page.keyboard.press("e");
-    await expect(page.getByTestId("tab-laboratory")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("tab-armory")).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("q");
     await expect(page.getByTestId("tab-collection")).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("Escape");

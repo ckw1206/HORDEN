@@ -1,7 +1,7 @@
 # 05 — Progression and Meta
 
 **Status:** working draft, complete for MVP.
-**Owner layer(s):** L2 `sim` (run state: XP, levels, level-up state machine, run-result computation, in-run Essence ledger, derived-stat recompute), L3 `services` (durable state: SaveService, Essence commit, permanent upgrades, unlocks, statistics, **per-character durable tier and the local ladder**), L1 `content` (XP curve table, upgrade/permanent-upgrade/unlock definitions), L0 `core` (events, RNG streams, ids).
+**Owner layer(s):** L2 `sim` (run state: XP, levels, level-up state machine, run-result computation, in-run Essence ledger, derived-stat recompute), L3 `services` (durable state: SaveService, Essence commit, skill-tree and gear writes, unlocks, statistics, **per-character durable tier and the local ladder**), L1 `content` (XP curve table, upgrade/unlock definitions), L0 `core` (events, RNG streams, ids).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (authoritative — all `R-*` cited, never restated), `docs/horden_spec_and_development_plan_init.md` v1.1 (intent).
 **Rule IDs owned:** none — this document implements rules defined in `01-core-rules.md` and owns no new `R-*` IDs. Where it must fix a value the rulebook left open, that value is marked `[DEFAULT — see §Deferred Q-5.x]` and recorded in `## Deferred` below, which is the definition site of this document's local `Q-5.*` question IDs. **§16.3's `characterLevel` rate `N` and §17.4's rating constants are rulebook gaps, escalated (`Q-5.N`, `Q-5.K`), not inlined.**
 
@@ -16,7 +16,7 @@
 This document owns the two lanes of progression:
 
 - **In-run progression (sim-owned, ephemeral):** XP orbs → XP total → levels → upgrade choices → applied upgrades → the run's derived stats. All of this lives inside the run's `World` and is destroyed at run end.
-- **Meta progression (service-owned, durable):** the run-result payload → Essence → permanent upgrades → creature unlocks → statistics. All of this lives in the SaveService's durable document and survives reload and process restart.
+- **Meta progression (service-owned, durable):** the run-result payload → Essence → skill-tree points (R-22.14) → creature unlocks → statistics. All of this lives in the SaveService's durable document and survives reload and process restart.
 
 The boundary is a single arrow, the **run-result payload** (section 7). Nothing else crosses. In particular, the sim never reads the save document, and the SaveService never reads live sim state — it reads exactly one immutable payload plus the run's award ledger.
 
@@ -27,7 +27,7 @@ The boundary is a single arrow, the **run-result payload** (section 7). Nothing 
 | Run-scoped (destroyed at run end / region teardown) | Durable (survives reload) |
 |---|---|
 | `xpTotal` (XP banked toward the next level) — R-9.7 | Essence balance — R-15.1, R-15.4 |
-| `level` (1…`PLAYER_LEVEL_CAP`) — R-9.6 | Permanent-upgrade levels (`vitality`…`recovery`) — R-15.5 |
+| `level` (1…`PLAYER_LEVEL_CAP`) — R-9.6 | Skill-tree allocations per class — R-22.13 (the Lab's upgrade levels are retired, R-15.15) |
 | Pending level count (multi-level queue) — R-9.8 | Creature unlock booleans — R-15.7 |
 | Applied-upgrade counts per `upgradeDefId` (R-10.11 idempotency guard) | Tracked statistics — R-15.1 |
 | Ability levels and slots — R-5.1, R-10.8 | Settings (`camSensitivity`, difficulty, `reduceMotion`) — R-14.11 |
@@ -36,33 +36,32 @@ The boundary is a single arrow, the **run-result payload** (section 7). Nothing 
 | Run Essence award ledger (uncommitted) — R-15.4 | — |
 | `runSeed`, RNG stream states — R-16.1 | — |
 
-The run's derived stats are frozen at run start except for in-run upgrades (R-18.15): meta contributions are read once at bootstrap, then never re-read mid-run.
+The run's derived stats are frozen at run start except for in-run upgrades (R-18.15): the permanent build (R-22.8) is read once at bootstrap, then never re-read mid-run.
 
 ### 1.2 Ownership boundary, named
 
 - **The sim (L2) owns run state.** `ExperienceSystem`, `LevelUpSystem` (`sim/systems/level-up-system`), the run-end path (`RunTerminationSystem` calling `buildRunResult`, `sim/progression/run-result`) and the Essence ledger (`sim/progression/essence-ledger`) are sim units; they run under `stepSimulation` and are reconstructible from `(runSeed, inputTape, contentVersion)`.
-- **The SaveService (L3) owns durable state.** It is the only writer to IndexedDB. It consumes `RunResult` payloads and `UpgradePurchaseRequest` commands and persists once per event (R-18.8).
+- **The SaveService (L3) owns durable state.** It is the only writer to IndexedDB. It consumes `RunResult` payloads and camp operations (tree points, gear) and persists once per event (R-18.8).
 - **The only crossing is the run-result payload.** The sim emits `RunEnded` — the lane-S catalogue event whose declared payload is `outcome, runTimeS, tick` (`02` §8.2), **not** a `RunResult` — and `buildRunResult` (`sim/progression/run-result`, on the `RunTerminationSystem` path) computes and freezes the `RunResult` payload (§6.4) inside the producing tick. The SaveService is handed that frozen payload on the app side, computes and commits Essence and statistics, and emits `RunResultCommitted`. No other sim→save channel exists.
 
-### 1.3 The two committed write events
+### 1.3 The committed write events
 
-Only these two flows mutate durable progression state:
+The run settle is the one flow below that emits a lane-D event; the camp's tree and gear operations also write durable state (`12` §16.4) and emit none:
 
 | Flow | Trigger | Write | Commit-completion event (lane D) |
 |---|---|---|---|
 | Run settle | `RunEnded` (lane S; the frozen `RunResult` of §6 is read alongside it) | Add run Essence to balance, bump statistics, apply unlocks earned this run (one transaction, R-18.8) | `RunResultCommitted { runId, essenceAdded, newBalance }` |
-| Meta purchase | `UpgradePurchaseRequest` from the laboratory (hub only, R-18.15) | Deduct Essence, persist permanent-upgrade level | `MetaUpgradePurchased { upgradeDefId, newLevel, cost, newBalance }` |
+| Meta purchase | **Retired** (R-15.15, `DECISIONS.md` D-576): the Lab is removed | — | — (`MetaUpgradePurchased` is a retired catalogue row, `02` §8.2) |
 
 Creature unlocks earned by a run are written in the run-settle transaction, not a second write.
 
-**These two events are lane D (`02` §8.1.1), and the lane's rules bind this document.** Lane D is produced by exactly **one** named L3 producer — the `SaveService` — and carries exactly three events: `RunResultCommitted`, `MetaUpgradePurchased`, and `CreatureUnlocked` (emitted at settle, §10). Three consequences follow, and each one corrects an earlier reading of this section:
+**These events are lane D (`02` §8.1.1), and the lane's rules bind this document.** Lane D is produced by exactly **one** named L3 producer — the `SaveService` — and carries exactly two events: `RunResultCommitted` and `CreatureUnlocked` (emitted at settle, §10). Three consequences follow, and each one corrects an earlier reading of this section:
 
 - **Lane-D events carry no `tick`.** They are emitted outside the per-tick buffer, on commit completion, so `02` §8.1.1's table gives them `no tick order` and states *"a lane-D event's emission instant depends on an IndexedDB transaction completing … there is no tick to correlate it with."* A `tick` field here would be a fabricated ordering claim. The payloads above therefore carry none, and this document must not add one.
-- **The "Trigger" column names the *cause*, not the event.** The previous revision of this table listed `MetaUpgradePurchased { id, newLevel, cost }` in the Trigger column, which read the *outcome* as the *input* — the purchase is driven by `UpgradePurchaseRequest` (§9.2) and `MetaUpgradePurchased` is what the `SaveService` emits once the write lands. The two are now separated, which is what makes R-18.8's one-write-per-event claim checkable.
+- **The "Trigger" column names the *cause*, not the event.** The settle is driven by `RunEnded` and `RunResultCommitted` is what the `SaveService` emits once the write lands; keeping the two apart is what makes R-18.8's one-write-per-event claim checkable.
 - **The sim is not a consumer of lane D.** `02` §8.1.1 forbids L1/L2 subscription: *"a sim decision that depends on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.4, R-16.5)."* So §11.2's statistics counters, which the `SaveService` itself increments on `RunResultCommitted`, are durable-state bookkeeping — not sim state — and must not be read back into a run.
 - **`RunEnded` does not carry the `RunResult` — it is the *trigger* for reading it.** The catalogue's row is `RunEnded | outcome: 'victory'|'failure'|'abandoned', runTimeS, tick` (`02` §8.2), and **no catalogue row carries a `RunResult` field**, because `RunResult` is the payload **type** this document owns (§6), produced by `buildRunResult` in-tick (§6.4) and frozen there — not an event field. `RunEnded` is the lane-S catalogue event that *marks* the run's end; the frozen payload is read alongside it. Earlier revisions of this document wrote `RunEnded(RunResult)`, which read as a parameterised payload the catalogue does not declare; the same correction was applied to `08-ui-ux.md`, and this is its counterpart in `05`. §8.2's step 1 and §17.5's code block state the same relationship.
 
-`MetaUpgradePurchased`'s field is `upgradeDefId`, not `id`, matching `02` §8.2 and R-15.5's `MetaUpgradeDef` id space; the purchase path in §9.4 uses the same name.
 
 ---
 
@@ -320,12 +319,12 @@ All application is idempotent-guarded by the per-run `appliedCount` map keyed on
 1. **Base** from the creature record (R-15.8).
 2. **In-run flat adds** summed first (e.g. flat max-health).
 3. **In-run percentage pool** summed, then applied once (`1 + Σ pct`).
-4. **Meta term** applied **after** the in-run pools: the result is multiplied by `1 + m_stat`, where `m_stat` is the sum of the stat's permanent-upgrade effects clamped by `META_STAT_MULT_CAP` (R-15.9, R-15.13). Crit chance adds `m` instead of scaling, because a chance has no base to scale (R-15.13).
+4. **Meta term: retired.** The Lab is removed (R-15.15), so no term follows the in-run pools; the permanent build (tree and gear, R-22.8) sits inside step 3's pool as run-start entries.
 5. **Derived clamp** for that stat (e.g. move speed clamped by `PLAYER_MAX_SPEED_CAP_MPS`, R-3.1).
 
-Step 4 is what makes R-18.15 true: meta contributions are a *separate, last, capped* term, so a mid-run upgrade never re-derives the meta term.
+R-18.15 holds because the permanent build is frozen at run start (R-22.8) and only in-run upgrades change the pools mid-run.
 
-**Where this runs in code (`DECISIONS.md` D-300).** No function named `recomputeDerivedStats(world)` exists in `sim/progression`; the name above is this document's name for the sequence. In the built sim the in-run steps 1–3 are the allocation-free folds of `sim/progression/derived-stats` (`runMaxHealthPct`, `runMaxHealthFlat`, `runDamagePctPool`, `runDamageFlat`, `runCritChance`, `runMoveSpeedPct`, `runHealingEffectiveness`), each read at its consumer, plus `syncPlayerMaxHealth` (`sim/player/player-stats`), which stores `maxHealth` on the player's `Health` row. `upgrades/apply`'s `recomputeDerivedStats(state)` rebuilds only the ability-side `StatBlock`. The meta term is a run constant, `RunConfig.metaStats`, read once at `createSim` and folded into the same consumers at step 4; the folds above gain it as their last factor, and `allocatePlayerEntity` receives the meta-scaled `maxHealth` at spawn.
+**Where this runs in code (`DECISIONS.md` D-300).** No function named `recomputeDerivedStats(world)` exists in `sim/progression`; the name above is this document's name for the sequence. In the built sim the in-run steps 1–3 are the allocation-free folds of `sim/progression/derived-stats` (`runMaxHealthPct`, `runMaxHealthFlat`, `runDamagePctPool`, `runDamageFlat`, `runCritChance`, `runMoveSpeedPct`, `runHealingEffectiveness`), each read at its consumer, plus `syncPlayerMaxHealth` (`sim/player/player-stats`), which stores `maxHealth` on the player's `Health` row. `upgrades/apply`'s `recomputeDerivedStats(state)` rebuilds only the ability-side `StatBlock`. The permanent build (`RunConfig.buildEntries`, R-22.8) is a run constant read once at `createSim`; its entries join the folds above as run-start entries.
 
 ### 5.4 Recalculation checklist
 
@@ -333,17 +332,17 @@ The sequence of §5.3 (the folds and `syncPlayerMaxHealth` named there) must, in
 
 | Derived stat | Sources | Consumed by | Rule |
 |---|---|---|---|
-| `maxHealth` | creature base + maxHealth% upgrades, then the vitality meta term (R-15.13) | health clamp (R-7.1) | R-7.1, R-15.5 |
+| `maxHealth` | creature base + maxHealth% upgrades and permanent-build entries (R-22.8) | health clamp (R-7.1) | R-7.1 |
 | `health` clamp on maxHealth change | — | healing (R-7.10) | R-7.1 |
 | `healthRegenPerSecond` | upgrades | regen (R-7.2) | R-7.2 |
 | `shield`/`shieldMax` | upgrades | shields (R-7.3) | R-7.3 |
-| `moveSpeed` (max speed) | agility meta + moveSpeed% upgrades | movement (R-3.1) | R-3.1, R-15.5 |
+| `moveSpeed` (max speed) | moveSpeed% upgrades and permanent-build entries | movement (R-3.1) | R-3.1 |
 | `playerStatusResist` | upgrades/passives | knockback/stun (R-3.11) | R-3.11 |
-| `damageFlat`, `damagePct` pools | power meta + damage% upgrades | damage steps 1–2 (R-6.1) | R-6.2 |
-| `critChance`, `critMultiplier` | precision meta + crit upgrades, clamped | damage step 3 (R-6.3) | R-6.3 |
+| `damageFlat`, `damagePct` pools | damage% upgrades and permanent-build entries | damage steps 1–2 (R-6.1) | R-6.2 |
+| `critChance`, `critMultiplier` | crit upgrades and permanent-build entries, clamped | damage step 3 (R-6.3) | R-6.3 |
 | `defenderDR` (from armour/DR buffs), clamped | upgrades | damage step 4 (R-6.4) | R-6.4 |
 | `elementResistance[]` | upgrades | damage step 5 (R-6.5) | R-6.5 |
-| `healingEffectiveness` | recovery meta + upgrades | heals (R-7.10) | R-7.10, R-15.5 |
+| `healingEffectiveness` | upgrades and permanent-build entries | heals (R-7.10) | R-7.10 |
 | `pickupRadius` / magnet radius | pickupRadius% upgrades | orb detection (R-9.2, R-9.4) | R-9.2 |
 | `fortune` | fortune stat (default 0) | rarity weights (R-10.4) | R-10.4 |
 | `dashCharges`, dash recharge | upgrades | dash (R-3.9) | R-3.9 |
@@ -598,72 +597,29 @@ Guards:
 
 ---
 
-## 9. Permanent upgrade laboratory
+## 9. Permanent upgrade laboratory (retired)
+
+**Retired (R-15.15, `DECISIONS.md` D-576).** The owner removed the Lab: there are no permanent upgrades, no `MetaUpgradeDef` records, no meta stat keys, no meta multiplier cap and no `RunConfig.metaStats` (R-15.5, R-15.9 and R-15.13 are tombstones). Essence is spent only on skill-tree points (R-22.14, §20). Saves written before the removal hold the old upgrade levels in D2; the `1.5 → 1.6` save step drops them with no Essence refund (`12` §16.2). `content/meta` keeps only the unlock records (§10). The subsections below are kept so their numbers stay stable for citations.
 
 ### 9.1 Definition shape (content)
 
-One record per upgrade, in `src/content/meta/upgrades/` (`10` §3.1 R16). `11` §5.15 conforms to this shape (`DECISIONS.md` D-302).
-
-```ts
-type MetaUpgradeId = 'vitality' | 'power' | 'agility' | 'precision' | 'recovery'; // = the D2 `levels` keys (12 §2.2)
-type MetaStatKey =                                                                  // R-15.13
-  'maxHealthPct' | 'damagePct' | 'moveSpeedPct' | 'critChance' | 'healingEffectivenessPct';
-
-interface MetaUpgradeDef {
-  id: MetaUpgradeId;
-  displayName: string;
-  description: string;
-  stat: MetaStatKey;             // which meta stat it feeds; the key fixes scaled vs additive (R-15.13)
-  effectPerLevel: number;        // a fraction, e.g. 0.04, per R-15.5
-  costBase: number;              // cost to buy level l -> l+1 is costBase × (l + 1), R-15.5
-  levelMax: number;              // META_UPGRADE_LEVEL_MAX (R-15.5)
-  iconId: string;
-}
-```
-
-`MetaUpgradeId`, `UnlockId`, `MetaStatKey` and `MetaStats` (the five clamped values of R-15.13) are declared once, in `core/contracts` (the lowest layer that produces them), and imported by `content`, `services/save`, `sim` and `ui`. The `pool` field of the earlier sketch is removed: R-15.13 gives each stat key exactly one way to take its term, so a per-record pool would be a second definition. `cost(level)` is a function of `costBase`, defined once next to the record type, and `services/save/meta.ts` reads it instead of keeping its own base table.
+Retired (R-15.15).
 
 ### 9.2 The MVP tree (five upgrades)
 
-The MVP ships exactly the five upgrades in R-15.5 (init brief §20.1). Effects and cost formulas are defined **in R-15.5** and are cited here, not restated:
-
-| id | Stat fed | Term (R-15.13) | Cap |
-|---|---|---|---|
-| `vitality` | max health | scaled, `1 + m` | clamp binds (R-15.9) |
-| `power` | damage | scaled, `1 + m` | as above |
-| `agility` | move speed | scaled, `1 + m` | as above |
-| `precision` | crit chance | additive (R-6.3's clamp follows) | as above |
-| `recovery` | healing effectiveness | scaled, `1 + m` | as above |
-
-`Fortune` and `Magnetism` (init brief §10.2) are **post-MVP** (R-15.5, rulebook Deferred item 5); the `fortune` stat exists in read paths and defaults to 0. Do not design them in.
+Retired (R-15.15).
 
 ### 9.3 Per-level cost and effect
 
-Per-level cost is monotonically increasing and defined in R-15.5, with the total to max one upgrade (`DECISIONS.md` D-300). This document does not restate the numbers. The UI shows each level's next cost and the effect delta, computed from `MetaUpgradeDef`.
+Retired (R-15.15).
 
 ### 9.4 Purchase rules and validation
 
-Purchases are hub-only (R-18.15) and validated in this order (first failure returns):
-
-```ts
-function canPurchase(meta: MetaUpgradeDef, currentLevel: number, balance: number): PurchaseCheck {
-  if (currentLevel >= meta.levelMax) return { ok: false, reason: 'MAX_LEVEL' };       // R-15.5
-  const cost = meta.costBase * (currentLevel + 1);                                   // R-15.5
-  if (balance < cost) return { ok: false, reason: 'INSUFFICIENT_ESSENCE' };            // R-15.5, this section
-  // R-15.5 defines no prerequisites between the five upgrades; none exist in MVP.
-  return { ok: true, cost };
-}
-```
-
-Prerequisites: **none** in the MVP. R-15.5 defines five independent upgrades with per-level costs and no tree edges; the schema reserves a `prerequisites?: MetaPrereq[]` field for post-MVP but the validator rejects any MVP definition that uses it. `[DEFAULT — see §Deferred Q-5.E]`
-
-On a valid purchase the SaveService deducts cost, increments the level, persists (one write, R-18.8), and emits `MetaUpgradePurchased { upgradeDefId, newLevel, cost, newBalance }` — `02` §8.2's payload verbatim, with `upgradeDefId` (not `id`) naming the `MetaUpgradeDef` of R-15.5. Like every lane-D event it carries **no `tick`** and is emitted after the transaction commits (`02` §8.1.1). The purchase is *requested* by `UpgradePurchaseRequest` (§1.3); this event is the confirmation that the write landed, and the laboratory UI must gate its level display on this confirmation rather than on the request, or a failed write would show a level the durable document does not hold.
+Retired (R-15.15). The camp purchases that remain are the tree's and the gear's (`12` §16.4); each is refused while a run is live (R-18.15).
 
 ### 9.5 Anti-trivialization: the meta multiplier cap
 
-R-15.9 is the explicit anti-trivialization rule: the sum of **all** permanent-upgrade effects on any **one** stat is clamped at `META_STAT_MULT_CAP − 1`, and R-15.13 applies the clamped value as its own term **after** the in-run pools. This document cites both and does not restate their numbers.
-
-`metaStatsFromLevels(levels, defs)` (in `sim/progression`, pure) is the one place the clamp runs: it sums `effectPerLevel × level` per `stat` over `META_UPGRADE_DEFS`, clamps each sum, and returns the five-key `MetaStats`. It is called once per run, at run start, by `app/run` from the profile's durable levels; the sim never reads the save (R-18.15). An over-capped configured value therefore clamps silently rather than being rejected at purchase time: the player may still buy levels past the binding point. The Laboratory shows an "Effect capped" badge on a row whose **next** level would carry the stat's sum past the clamp, and shows the effective (clamped) delta for that level, which falls to zero once the stat is saturated (`08` §4.3). `[DEFAULT — see §Deferred Q-5.F]`
+Retired (R-15.15). The permanent build has its own clamp (R-22.8).
 
 ---
 
@@ -703,7 +659,7 @@ All six trigger types named in init brief §9 are modelled in the schema, but on
 | `challenge` | challenge completion event (Challenge Mode out of MVP, R-1.3) | no — schema only |
 | `exploration` | exploration milestone event from the stage system | no — schema only |
 | `achievement` | achievement milestone event (section 12) | no — schema only |
-| `essencePurchase` | laboratory purchase against balance | no — schema only |
+| `essencePurchase` | Essence purchase against balance (no screen offers one; the Lab is retired, R-15.15) | no — schema only |
 
 The checks for active triggers run **once per run settle**, reading the immutable `RunResult` — never mid-run, never per-tick, never reading live sim state (this keeps R-18.15 intact and the run reproducible).
 
@@ -813,7 +769,7 @@ All durable counters are **accumulated** at settle (sum or max, per the table ab
 
 ### 11.4 Write policy
 
-Statistics are **never written per-frame and never per-tick**. The only writes are the single settle transaction (R-18.8, init brief §18) and the single purchase transaction (section 9.4). The `damageDealt`/`damageTaken` sums accumulate in memory from `DamageDealt` events and reach durable storage exactly once, at settle — so the per-tick event volume costs no storage writes. `[DEFAULT — see §Deferred Q-5.G]`
+Statistics are **never written per-frame and never per-tick**. The only writes are the single settle transaction (R-18.8, init brief §18) and one write per camp operation (`12` §16.4). The `damageDealt`/`damageTaken` sums accumulate in memory from `DamageDealt` events and reach durable storage exactly once, at settle — so the per-tick event volume costs no storage writes. `[DEFAULT — see §Deferred Q-5.G]`
 
 `creaturesUnlocked` is derived at settle from the durable unlock set rather than tracked independently, to prevent drift: `creaturesUnlocked = ownedUnlocks.size`. `[DEFAULT — see §Deferred Q-5.H]`
 
@@ -888,10 +844,10 @@ Each in-scope rule mapped to the section that implements it and the module/file 
 | R-15.2 (Essence per tier) | 7.2 | `sim/progression/essence-ledger.ts` |
 | R-15.3 (run awards) | 7.2 | `sim/progression/essence-ledger.ts` |
 | R-15.4 (run reward calculation) | 7.1, 8.2 | `sim/progression/essence-ledger.ts`, `services/save/settle.ts` |
-| R-15.5 (permanent upgrades) | 9.2, 9.4 | `content/meta/upgrades/` (`META_UPGRADE_DEFS`), `services/save/meta.ts` |
+| R-15.5 (permanent upgrades) | 9 | retired (R-15.15) |
 | R-15.6 (survival Essence) | 7.2 | `sim/progression/essence-ledger.ts` |
 | R-15.7 (unlock requirements) | 10 | `content/meta/unlocks/` (`UNLOCK_DEFS`), `services/save/unlocks.ts` |
-| R-15.9 (meta multiplier cap) | 5.3, 9.5 | `sim/progression/derived-stats.ts` (C1) |
+| R-15.9 (meta multiplier cap) | 9 | retired (R-15.15) |
 | R-15.10 (Essence never lost) | 6.1, 7.2 | `services/save/settle.ts` |
 | R-15.11 (no pay-to-win) | 9.4 | constraint on `services/save/meta.ts` |
 | R-16.1 (RNG streams) | 4.3 | `core/rng/streams.ts` |
@@ -910,7 +866,7 @@ Each in-scope rule mapped to the section that implements it and the module/file 
 - **The pause matrix and system ordering** — owned by `02-simulation.md` (and, where it exists, by R-14.3/R-14.4, which win).
 - **The durable save schema, migrations, and defaults** — owned by `12-save.md` (R-18.8; init brief §18). This document specifies *what* is durable and *when* it is written, not the serialised form.
 - **Content record schemas and validation** — owned by `11-content-schemas.md`. The interfaces here are design sketches; the persisted/validated schema lives there.
-- **UI layout of the level-up overlay, results screen, and laboratory** — owned by `08-ui-ux.md` (init brief §12).
+- **UI layout of the level-up overlay, results screen, and skill tree** — owned by `08-ui-ux.md` (init brief §12).
 - **XP orb pool budget and object pooling mechanics** — owned by `13-performance.md` (init brief §16.2). This document states orbs are pooled; the budget is there.
 - **Damage computation itself** — owned by `03-combat.md` (R-6). This document consumes `DamageDealt` for statistics only.
 - **Region/stage structure and portal mechanics** — owned by `07-world-stages.md` (R-13). This document consumes region-clear and completion signals.
@@ -953,11 +909,11 @@ A tier is defined by three independent properties, and these are what keep the b
 
 This is the load-bearing paragraph of the section set, because `AGENTS.md` §5 forbids designing in a second copy of something that already exists. If T-C were "the account tier, again", it would be scope creep and should be deleted whole.
 
-**It is not, and the difference is structural, not cosmetic.** T-B's fields are, by construction, **shared across every creature the account owns**: `metaUpgrades.levels` is one level per upgrade id (`12` §2.2), `unlocks.ownedCreatureIds` is the set of creatures (`12` §2.3), `statistics` is one accumulator for the whole profile (`12` §2.4). A T-B field therefore **cannot record "which creature earned this"** — the moment two creatures contribute, the history is destroyed and only the maximum survives. R-15.1's `bestRunScore` is exactly that shape: one number, and after two characters have played, the profile can no longer say which of them set it.
+**It is not, and the difference is structural, not cosmetic.** T-B's fields are, by construction, **shared across every creature the account owns**: `currency.essenceBalance` is one balance (`12` §2.1), `unlocks.ownedCreatureIds` is the set of creatures (`12` §2.3), `statistics` is one accumulator for the whole profile (`12` §2.4). A T-B field therefore **cannot record "which creature earned this"** — the moment two creatures contribute, the history is destroyed and only the maximum survives. R-15.1's `bestRunScore` is exactly that shape: one number, and after two characters have played, the profile can no longer say which of them set it.
 
 T-C is the tier that can. It is the *only* tier whose key is a creature, and therefore the only tier that can answer:
 
-- **"how far has *this* creature come"** — a quantity that is meaningless account-wide, because the account's progression is deliberately shared (R-15.5's permanent upgrades are bought once and apply to every creature, R-15.8's creatures differ only in base stats and build identity);
+- **"how far has *this* creature come"** — a quantity that is meaningless account-wide, because the account's progression is deliberately shared (Essence and unlocks are account-wide, R-15.8's creatures differ only in base stats and build identity);
 - **"which of my creatures is strongest, and on which mode"** — a comparison *between* the account's own records, which requires per-record keys and is not derivable from a single maximum;
 - **"what did I do with this creature"** — an attribution R-15.1's nine counters cannot express, because they are profile-wide sums and maxima.
 
@@ -966,7 +922,7 @@ Each field in §16.2 is justified against that test, and §16.4 lists the fields
 ### 15.4 What T-C is emphatically not
 
 - **Not a second Essence balance.** Essence is one currency for the account (R-15.4, R-15.10, R-15.11); a per-character wallet would let a player route spendable currency around the meta economy and would need a rule the rulebook does not have.
-- **Not a second set of permanent upgrades.** R-15.5's five upgrades are bought once, in the hub, and apply to every creature (R-18.15 freezes them at run start). A per-character copy would either duplicate the purchase (paying twice for one effect) or diverge from it (two contradictory meta pools) — both are defects.
+- **Not a set of permanent stat upgrades.** Durable stats come from the class tree and gear (R-22.8), frozen at run start (R-18.15); the Lab's account-wide upgrades are retired (R-15.15).
 - **Not a per-character stat modifier.** R-15.8 caps creature stat modifiers at `CREATURE_STAT_MULT_MAX`, and a durable per-character modifier would be a *second* creature-stat system competing with the content record `11` §5.1 owns. Excluded in §16.4.1.
 - **Not a save-format design.** `12` owns `ProfileDoc` and the wire format (`AGENTS.md` §1). §18 states what T-C *requires* of that schema — keying, scope, deletion semantics — and stops there.
 - **Not server-backed, and not a leaderboard.** MVP has no accounts, no cloud saves, and no global ladder (`12` §4.2; init brief §20). §17 designs a **local** rank only. The server-backed version is `17` §3's, post-MVP, and §17.8 points at it without designing it.
@@ -988,7 +944,7 @@ The owner named three nouns. Each maps onto the existing split differently, and 
 | Owner's noun | Run-scoped form (T-A) | Account-durable form (T-B) | Character-durable form (T-C) |
 |---|---|---|---|
 | **Equipment** | — none exists | — none exists | **— none exists** (§16.2.1) |
-| **Level** | run level, XP-driven (R-9.6, R-9.7) | permanent-upgrade levels (R-15.5) | **`characterLevel`** (§16.3) |
+| **Level** | run level, XP-driven (R-9.6, R-9.7) | none (the Lab's upgrade levels are retired, R-15.15) | **`characterLevel`** (§16.3) |
 | **Skill** | ability/upgrade levels and slots (R-5.1, R-10.8, R-10.11) | unlocked creatures (R-15.7) | **excluded — §16.2.3** |
 
 The rest of this section takes each in turn.
@@ -1036,7 +992,7 @@ Cross-checked against every other definition site:
 There are two levels in the design and both are taken:
 
 - **The run level.** XP-driven, reset every run, capped by R-9.6, and explicitly non-durable — R-9.7: *"levels are per-run, not meta"*. **T-A. Unchanged by this section.**
-- **The permanent-upgrade levels.** Bought with Essence in the hub (R-15.5), account-wide, frozen into the run at bootstrap (R-18.15). **T-B. Unchanged by this section.**
+- **The permanent-upgrade levels.** Retired with the Lab (R-15.15, D-576); D2 is dropped at save `1.6`.
 
 **Neither is a character level**, and §15.3's test says why one is wanted: after three Classic victories with `emberling` and one with `aquafin`, the profile can state that it has completed four Classic runs (R-15.1's `stagesCompleted`) and can state a single `bestRunScore` — but it cannot state that `emberling` is the creature the player has actually invested in. That is an **attribution** the T-B counters structurally cannot hold.
 
@@ -1055,7 +1011,7 @@ The candidate was a per-character durable ability unlock or ability rank, and it
 
 **The decisive case is the fourth row, and it is a real design question rather than a formality.** Every ability in the MVP roster is attached to a creature, and every creature is unlocked account-wide by R-15.7 (`aquafin` by a Guardian kill, `thornback` by a Classic victory). So "the abilities this character has" is exactly "the abilities its creature grants", and the creature is already durable. **A durable per-character ability set would be a strict subset of a fact the account tier already holds** — it would add a field, a migration key, two cross-domain invariants, and a failure mode where the two disagree, in exchange for storing nothing new. Excluded under `AGENTS.md` §5.
 
-There is one honest gap worth naming, and it is **not** a T-C field: **post-MVP, if R-10.6's eligibility ever depends on account-wide unlocks** (an unlocked ability that any creature may then find), *that* state is character-*specific* but account-*scoped*, so it belongs in T-B keyed by ability id — the same shape as `metaUpgrades.levels` (`12` §2.2), and no migration, because a new id reads as "not yet unlocked". Recorded here so the next phase does not re-derive it; **not designed in**, because R-10.6 in the MVP has no such term.
+There is one honest gap worth naming, and it is **not** a T-C field: **post-MVP, if R-10.6's eligibility ever depends on account-wide unlocks** (an unlocked ability that any creature may then find), *that* state is character-*specific* but account-*scoped*, so it belongs in T-B keyed by ability id — a keyed map like `unlocks.ownedCreatureIds` (`12` §2.3), and no migration, because a new id reads as "not yet unlocked". Recorded here so the next phase does not re-derive it; **not designed in**, because R-10.6 in the MVP has no such term.
 
 ### 16.3 `characterLevel` — the adopted field, defined
 
@@ -1084,7 +1040,7 @@ Four candidates were considered and **rejected**. Each rejection names the exist
 
 **Rejected.** If `characterLevel` fed a derived stat, the comparison of two characters at the same nominal level would become a function of *how much each was played*, and R-15.8's `CREATURE_STAT_MULT_MAX` ceiling would start competing with a second, invisible multiplier the balance pass cannot see. Worse, it would be a **second creature-stat system** alongside `CharacterDef.statModifiers` (`11` §5.1, R-15.8) — two sources for one number, which is the defect class `AGENTS.md` §1 names.
 
-**`characterLevel` is a record, not a modifier.** `recomputeDerivedStats` (§5.4) has no `characterLevel` row, §5.3's five-step order does not mention it, and R-15.9's meta cap does not apply to it because it contributes nothing. If a future phase wants a per-character *effect*, it belongs in `CharacterDef` as an unlock-gated record (`11` §5.16's `UnlockGrant`), not as a durable scalar that quietly scales the player.
+**`characterLevel` is a record, not a modifier.** `recomputeDerivedStats` (§5.4) has no `characterLevel` row, §5.3's five-step order does not mention it, and it contributes nothing to any stat. If a future phase wants a per-character *effect*, it belongs in `CharacterDef` as an unlock-gated record (`11` §5.16's `UnlockGrant`), not as a durable scalar that quietly scales the player.
 
 #### 16.4.2 A per-character `lastPlayedAt` / recency stamp
 
@@ -1092,7 +1048,7 @@ Four candidates were considered and **rejected**. Each rejection names the exist
 
 #### 16.4.3 A per-character Essence balance, or per-character currency of any kind
 
-**Rejected.** Essence is the account's single currency (R-15.4, R-15.10, R-15.11). A per-character wallet has no consumer: every purchase the hub offers is account-wide (R-15.5's five upgrades are bought once). It would therefore ship as a number that accumulates and is never spent — a *fake* progression surface, which `AGENTS.md` §5 forbids in as many words. If a per-character spend is ever wanted, it arrives with a per-character *sink* designed alongside it (`01` rules + `08` screen), not before.
+**Rejected.** Essence is the account's single currency (R-15.4, R-15.10, R-15.11). A per-character wallet has no consumer: every Essence purchase the hub offers is account-wide (tree points, R-22.14). It would therefore ship as a number that accumulates and is never spent — a *fake* progression surface, which `AGENTS.md` §5 forbids in as many words. If a per-character spend is ever wanted, it arrives with a per-character *sink* designed alongside it (`01` rules + `08` screen), not before.
 
 #### 16.4.4 A per-character copy of the R-15.1 statistics
 
@@ -1164,7 +1120,7 @@ type LadderKey = {
 - it defines the **ordering** that works with no constants at all (§17.6), so the MVP has a real, honest ladder today;
 - it **escalates the constants** as **Q-5.K** in `§Deferred`, with the default that the ladder ships **unrated** (`ranked: false`) rather than rated by a number this document made up.
 
-This is the same posture §9.3 takes toward R-15.5's cost formulas: cite the rule, do not restate the arithmetic.
+Cite the rule, do not restate the arithmetic.
 
 ### 17.4 The rating interface (closed over an absent constant set)
 
@@ -1319,9 +1275,9 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 | R-11.5 (difficulty setting) | 17.2 | ladder key; setting from `services/settings` (`12` §2.6) |
 | R-15.1 (tracked statistics) | 16.4.4, 17.3 | `services/save/stats.ts` (unchanged, account-wide) |
 | R-15.4, R-15.10, R-15.11 (Essence economy) | 15.4, 16.4.3 | constraint: no per-character currency |
-| R-15.5 (permanent upgrades) | 15.4, 16.4.1 | unchanged; T-B, account-wide |
+| R-15.5 (permanent upgrades) | 15.4, 16.4.1 | retired (R-15.15) |
 | R-15.7 (unlock requirements) | 16.2.3, 16.5, 18.3 | `services/save/unlocks.ts`; T-C interacts with deletion only |
-| R-15.9 (meta multiplier cap) | 16.4.1 | constraint: `characterLevel` is not a stat modifier |
+| R-15.9 (meta multiplier cap) | 16.4.1 | retired (R-15.15); `characterLevel` is still not a stat modifier |
 | R-16.3, R-16.5 (determinism, state hash) | 16.3, 16.4.2, 17.6 | T-C is outside the hash; see §16.3's table |
 | R-18.8 (single write per event) | 15.2, 17.5, 18.2 (12-4) | `services/save/save-service.ts` (T1 only) |
 | R-18.15 (meta frozen at run start) | 16.3, 16.4.1 | constraint: nothing in T-C feeds `recomputeDerivedStats` |
@@ -1352,13 +1308,13 @@ never convert into each other, and each has its own sinks:
 
 | Currency | Earned from | Spent on | Rule |
 |---|---|---|---|
-| Essence | kills, bosses, regions, run completion, Survival score, events (§7) | the laboratory (§9); skill-tree nodes | R-15.3–R-15.5, R-22.14 |
+| Essence | kills, bosses, regions, run completion, Survival score, events (§7) | skill-tree nodes (the Lab is retired, R-15.15) | R-15.3, R-15.4, R-22.14 |
 | Gold | gold pickups: kills, elites, bosses, the Gilded Imp, round clears; salvage refunds | gear upgrades; affix rerolls | R-23.6, R-23.17–R-23.20 |
 
 Essence stays banked at the kill (R-9.3) and is shown on the way in as the Essence wisp (R-24.6),
 which never touches the ground. Gold is a real pickup (R-23.19) collected like loot, so gold left on
 the ground at death is lost; round clears and portals collect it. The skill tree stays on Essence:
-the tree, like the laboratory, is account power bought from overall play, while gold is the gear
+the tree is account power bought from overall play, while gold is the gear
 economy's currency, and splitting them keeps each sink's price tunable on its own (D-472). Ember
 Shards and Aether Cores are materials, not currencies: counts in the inventory domain spent only on
 upgrades and rerolls.
@@ -1377,10 +1333,9 @@ account-lane credit.
 
 ### 20.4 Interaction with the laboratory cap
 
-R-15.9 caps the laboratory's meta term and nothing else. The tree and gear form the permanent-build
-term with their own clamp (R-22.8, D-465). The three layers stack in this order on a scaled stat:
-`(class base and run-start entries + in-run entries, one pool) × (1 + m_stat)`. The tree and gear
-entries are inside the one pool, so they add to in-run upgrades and do not multiply them.
+Retired with the Lab (R-15.15): there is no meta term. The tree and gear form the permanent-build
+term with their own clamp (R-22.8, D-465), inside the one pool `(class base and run-start entries +
+in-run entries)`, so they add to in-run upgrades and do not multiply them.
 
 ### 20.5 Statistics and unlocks
 
@@ -1399,8 +1354,8 @@ Each item below is a value or shape this document had to fix where the rulebook 
 2. **Q-5.B — Reroll/banish counters in the state hash.** R-16.5 lists the hash fields (tick, stores, run state, level, XP, streams 0–3) and does not mention the reroll/banish counters. Minimal default: include them as additional hashed run scalars, since they change future choice draws. **Needs a decision** in `02-simulation.md`/`14-testing.md`.
 3. **Q-5.C — Number of region-clear awards in a Classic victory.** R-1.10 grants `ESSENCE_REGION_CLEAR` "on each portal entry"; R-13.7 says "region clear grants … 20" without distinguishing the final region. Minimal default: **2** awards (two portals; region 3 completes via the final boss with no portal), and the completion bonus separately uses `regionsCleared = 3`. The worked example (section 7.5) assumes this. **Needs a decision** in `01-core-rules.md` (a one-line clarification to R-1.10/R-13.7).
 4. **Q-5.D — Crash-recovery policy mid-settle.** Whether a payload is checkpointed so a crashed `SETTLING` can re-settle, or the run is simply discarded. Minimal default: discard (no partial credit) unless the payload was already persisted. **Needs a decision** in `12-save.md`.
-5. **Q-5.E — Prerequisites between permanent upgrades.** R-15.5 defines five independent upgrades with no tree edges. Minimal default: no prerequisites; the schema reserves a field the MVP validator rejects. **Needs a decision** if a tree is wanted post-MVP.
-6. **Q-5.F — Purchase past the meta cap.** R-15.9 clamps the meta pool; it does not say whether the UI should block buying levels whose effect would be capped. Minimal default: allow the purchase, show "effect capped". **Needs a decision** in `08-ui-ux.md`.
+5. **Q-5.E — Prerequisites between permanent upgrades.** Closed: the Lab is retired (R-15.15, D-576).
+6. **Q-5.F — Purchase past the meta cap.** Closed: the Lab is retired (R-15.15, D-576).
 7. **Q-5.G — Where damage tallies accumulate.** `damageDealt`/`damageTaken` are summed from per-instance `DamageDealt` events (R-6.12) and reach storage once at settle. Minimal default as stated. **Needs a decision** only if per-instance volume proves a perf concern in `13-performance.md`.
 8. **Q-5.H — `creaturesUnlocked` derived vs tracked.** Minimal default: derived from the durable unlock-set size at settle rather than tracked independently, to prevent drift. **Needs a decision** in `12-save.md` if the derived form complicates migrations.
 9. **Q-5.I — `dropCount > 1` orb policy.** R-9.1's table and R-9.3's `dropCount` field exist but the MVP uses `1` orb per kill; whether a multi-orb kill makes orbs independent or a single split-value orb is undefined. Minimal default: `1` orb per kill. **Needs a decision** in `06-enemies-bosses.md`/balance pass (this mirrors the rulebook's own Deferred item 11).

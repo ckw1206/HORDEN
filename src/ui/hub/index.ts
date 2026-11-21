@@ -14,8 +14,6 @@ export {
 export type { CreatureCollectionViewProps } from "./collection";
 export { ARMORY_CSS, Armory } from "./armory";
 export type { ArmoryProps } from "./armory";
-export { LAB_CSS, UpgradeLaboratory } from "./lab";
-export type { UpgradeLaboratoryProps } from "./lab";
 export { buildTreeView, SkillTree, SkillTreeView, TREE_CSS, treeStrings } from "./tree";
 export type { HeartwoodInfo, SkillTreeProps, TreeInput, TreeView } from "./tree";
 export { STATISTICS_CSS, StatisticsScreen } from "./statistics";

@@ -17,7 +17,6 @@ import { fileURLToPath } from "node:url";
 
 import { KIT_CATALOG, LANGUAGE_MENU_TITLE, LOCALE_CODES, LOCALE_ENDONYMS } from "@/ui/root/kit";
 import { HUB_CATALOG } from "@/ui/hub";
-import { LAB_CATALOG } from "@/ui/hub/lab";
 import { STATISTICS_CATALOG } from "@/ui/hub/statistics";
 import { HUD_CATALOG } from "@/ui/hud";
 import { OVERLAY_CATALOG, RESULTS_CATALOG } from "@/ui/overlays";
@@ -99,7 +98,6 @@ export function findBannedWords(text) {
 const ZH_CATALOGS = {
   "ui/root/kit": KIT_CATALOG,
   "ui/hub": HUB_CATALOG,
-  "ui/hub/lab": LAB_CATALOG,
   "ui/hub/statistics": STATISTICS_CATALOG,
   "ui/hud": HUD_CATALOG,
   "ui/overlays": OVERLAY_CATALOG,

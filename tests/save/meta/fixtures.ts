@@ -12,7 +12,7 @@
 
 import { EMPTY_LOOT_LEDGER } from "@/core/contracts";
 import { defaultProfile } from "@/services/save/defaults";
-import type { MetaUpgradeId, ProfileDoc, ProgressDoc, StatisticsDoc } from "@/services/save/types";
+import type { ProfileDoc, ProgressDoc, StatisticsDoc } from "@/services/save/types";
 import type { EnemyTier } from "@/core/content-enums";
 import type { RunResult } from "@/sim";
 
@@ -83,7 +83,6 @@ export function makeResult(overrides: Partial<RunResult> = {}): RunResult {
 
 export interface ProfileOptions {
   balance?: number;
-  levels?: Partial<Record<MetaUpgradeId, number>>;
   ownedCreatureIds?: string[];
   statistics?: Partial<StatisticsDoc>;
   stages?: ProgressDoc["stages"];
@@ -99,7 +98,6 @@ export function makeProfile(options: ProfileOptions = {}): ProfileDoc {
       essenceBalance: options.balance ?? base.currency.essenceBalance,
       goldBalance: base.currency.goldBalance,
     },
-    metaUpgrades: { levels: { ...base.metaUpgrades.levels, ...options.levels } },
     unlocks: {
       ownedCreatureIds: options.ownedCreatureIds ?? [...base.unlocks.ownedCreatureIds],
     },

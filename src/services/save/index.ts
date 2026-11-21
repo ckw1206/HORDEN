@@ -1,8 +1,8 @@
 /**
  * `services/save/index.ts` — the public barrel for the save subtree
  * (AGENTS §3: layers import a module through its public entrypoint; IR: no
- * `export *`). Public surface only: the service, the ladder's price read
- * (`priceOf`), its boundary and outcome types, the player-facing §7.3 lines
+ * `export *`). Public surface only: the service,
+ * its boundary and outcome types, the player-facing §7.3 lines
  * (the SURFACE that displays them is
  * `08`'s — H-12.a), and the doc types consumers read. `idb`/`storage`
  * internals are deliberately NOT re-exported (the §13.1 seam: "Nothing above
@@ -36,10 +36,6 @@ export {
 
 export { QUARANTINE_REASONS, type QuarantineReason } from "./quarantine";
 
-/** The ladder's price read (`priceOf`, R-15.5): the cost a purchase charges,
- * reached through the barrel so no consumer deep-imports `meta.ts`. */
-export { priceOf } from "./meta";
-
 export { itemFitsSlot, salvageRefund, unequippedItems } from "./inventory";
 export { allocateTreeNode, resetSkillTree } from "./skill-tree";
 export type { TreeRefusal, TreeResult } from "./skill-tree";
@@ -56,11 +52,9 @@ export type {
   CharacterDoc,
   InventoryDoc,
   ItemRecord,
-  MetaUpgradeId,
   ProfileDoc,
   SaveEnvelope,
   SaveVersion,
   SettingsDoc,
   SkillTreesDoc,
 } from "./types";
-export type { PurchaseResult } from "./meta";

@@ -14,11 +14,9 @@ import { describe, expect, it } from "vitest";
 
 import { defaultCharacter, defaultProfile, defaultSettings } from "@/services/save/defaults";
 import {
-  META_UPGRADE_LEVEL_MAX,
   validateAchievementsDoc,
   validateCharacterDoc,
   validateCurrencyDoc,
-  validateMetaUpgradesDoc,
   validateProfileDoc,
   validateProgressDoc,
   validateSettingsDoc,
@@ -35,7 +33,6 @@ import {
 function doc43(): Record<string, unknown> {
   return {
     currency: { essenceBalance: 742, goldBalance: 0 },
-    metaUpgrades: { levels: { vitality: 3, power: 2, agility: 1, precision: 0, recovery: 0 } },
     unlocks: { ownedCreatureIds: ["aquafin", "emberling"] },
     statistics: {
       totalRuns: 14,
@@ -112,7 +109,6 @@ describe("legal documents validate ok and come back unchanged", () => {
     expectOk(validateCharacterDoc(defaultCharacter()));
     const p = defaultProfile();
     expectOk(validateCurrencyDoc(p.currency));
-    expectOk(validateMetaUpgradesDoc(p.metaUpgrades));
     expectOk(validateUnlocksDoc(p.unlocks));
     expectOk(validateStatisticsDoc(p.statistics));
     expectOk(validateProgressDoc(p.progress));
@@ -259,47 +255,14 @@ describe("D1 essenceBalance — the int grammar past the safe range, and signed 
   });
 });
 
-describe("D2 metaUpgrades repairs", () => {
-  it("a level above META_UPGRADE_LEVEL_MAX → clamped to the cap (§5.4; R-15.5)", () => {
-    expect(META_UPGRADE_LEVEL_MAX).toBe(10); // the constants table value, cited: 01-core-rules.md
+describe("the retired D2 (R-15.15)", () => {
+  it("a stray metaUpgrades on a current record is an unknown key: no repair, not validated, kept on read (§7.4)", () => {
     const doc = doc43();
-    (path(doc, "metaUpgrades", "levels") as Record<string, unknown>)["vitality"] = 17;
-    const { value, repairs } = expectRepaired(validateProfileDoc(doc));
-    expect(repairs).toContainEqual(["metaUpgrades.levels.vitality", "out-of-range-clamped"]);
-    expect(path(value, "metaUpgrades", "levels", "vitality")).toBe(10);
-  });
-
-  it("a non-integer level → out-of-grammar-defaulted (int 0 … META_UPGRADE_LEVEL_MAX, R-15.5)", () => {
-    const doc = doc43();
-    (path(doc, "metaUpgrades", "levels") as Record<string, unknown>)["power"] = 2.5;
-    const { repairs } = expectRepaired(validateProfileDoc(doc));
-    expect(repairs).toContainEqual(["metaUpgrades.levels.power", "out-of-grammar-defaulted"]);
-  });
-
-  it("missing level keys read as 0 and are written back as 0 (§2.2); all five names present", () => {
-    const doc = doc43();
-    doc["metaUpgrades"] = {};
-    const { value, repairs } = expectRepaired(validateProfileDoc(doc));
-    expect(repairs).toContainEqual(["metaUpgrades.levels", "missing-field-default"]);
-    const levels = (value as unknown as { metaUpgrades: { levels: Record<string, number> } })
-      .metaUpgrades.levels;
-    expect(Object.keys(levels).sort()).toEqual([
-      "agility",
-      "power",
-      "precision",
-      "recovery",
-      "vitality",
-    ]);
-    expect(path(value, "metaUpgrades", "levels", "agility")).toBe(0);
-  });
-
-  it("an unknown levels KEY (a future/content-id key) survives — §6.6 registry resolution is the loader's pass, not a read-side delete", () => {
-    const doc = doc43();
-    (path(doc, "metaUpgrades", "levels") as Record<string, unknown>)["fortune"] = 3;
+    doc["metaUpgrades"] = { levels: { vitality: 17 } };
     const outcome = validateProfileDoc(doc);
-    expect(outcome.status).toBe("ok"); // not even "repaired" — unknown is not an error
+    expect(outcome.status).toBe("ok");
     if (outcome.status !== "ok") return;
-    expect(path(outcome.value, "metaUpgrades", "levels", "fortune")).toBe(3);
+    expect(path(outcome.value, "metaUpgrades", "levels", "vitality")).toBe(17);
   });
 });
 
@@ -743,7 +706,6 @@ describe("NEVER throws (12-save.md) — garbage corpus × all validators", () =>
     ["settings", validateSettingsDoc],
     ["character", validateCharacterDoc],
     ["currency", validateCurrencyDoc],
-    ["metaUpgrades", validateMetaUpgradesDoc],
     ["unlocks", validateUnlocksDoc],
     ["statistics", validateStatisticsDoc],
     ["progress", validateProgressDoc],
@@ -778,12 +740,11 @@ describe("NEVER throws (12-save.md) — garbage corpus × all validators", () =>
  * ------------------------------------------------------------------ */
 
 describe("repair locality", () => {
-  it("repairing unlocks around a corrupt entry leaves currency/meta/statistics-earned values intact", () => {
+  it("repairing unlocks around a corrupt entry leaves currency and statistics-earned values intact", () => {
     const doc = doc43();
     (path(doc, "unlocks") as Record<string, unknown>)["ownedCreatureIds"] = "all";
     const { value } = expectRepaired(validateProfileDoc(doc));
     expect(path(value, "currency", "essenceBalance")).toBe(742);
-    expect(path(value, "metaUpgrades", "levels", "vitality")).toBe(3);
     expect(path(value, "statistics", "totalEssenceEarned")).toBe(3140);
   });
 });

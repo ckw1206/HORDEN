@@ -13,7 +13,6 @@ const PROFILE: ProfileReadModel = {
   ...GEAR_PROFILE_FIELDS,
   ownedCreatureIds: ["emberling", "aquafin"],
   bestRunScore: 0,
-  metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
   statistics: {
     totalRuns: 0,
     totalKills: 0,
@@ -39,7 +38,7 @@ describe("hub store: Start, Boot and Camp", () => {
     const store = createHubStore({ difficulty: "Normal", defaultCreatureId: "emberling" });
     store.getState().back();
     store.getState().bootResolved(PROFILE);
-    store.getState().setScreen("laboratory");
+    store.getState().setScreen("armory");
     store.getState().cycleTab(1);
     expect(store.getState().screen).toBe("start");
     store.getState().play();
@@ -143,7 +142,6 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       boot: "start",
       camp: null,
       collection: "camp",
-      laboratory: "camp",
       armory: "camp",
       tree: "camp",
       statistics: "camp",
@@ -165,6 +163,10 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
     }
   });
 
+  it("R-15.15: the hub has six tabs and no Laboratory (08 §2)", () => {
+    expect(HUB_TABS).toEqual(["camp", "collection", "armory", "tree", "statistics", "settings"]);
+  });
+
   it("Q/E cycle the tabs in top-bar order, wrapping both ways", () => {
     const store = atCamp();
     const seen: string[] = [];
@@ -172,30 +174,22 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       store.getState().cycleTab(1);
       seen.push(store.getState().screen);
     }
-    expect(seen).toEqual([
-      "collection",
-      "laboratory",
-      "armory",
-      "tree",
-      "statistics",
-      "settings",
-      "camp",
-    ]);
+    expect(seen).toEqual(["collection", "armory", "tree", "statistics", "settings", "camp"]);
     store.getState().cycleTab(-1);
     expect(store.getState().screen).toBe("settings");
   });
 
   it("profileRefreshed replaces the profile, the balance and the owned list in place", () => {
     const store = atCamp();
-    store.getState().setScreen("laboratory");
+    store.getState().setScreen("tree");
     store.getState().profileRefreshed({
       ...PROFILE,
       essenceBalance: 1,
-      metaLevels: { ...PROFILE.metaLevels, vitality: 1 },
+      skillTrees: { mage: { allocated: { mage_ward_t1: 1 }, essenceSpent: 30 } },
     });
-    expect(store.getState().screen).toBe("laboratory");
+    expect(store.getState().screen).toBe("tree");
     expect(store.getState().essenceBalance).toBe(1);
-    expect(store.getState().profile?.metaLevels.vitality).toBe(1);
+    expect(store.getState().profile?.skillTrees["mage"]?.essenceSpent).toBe(30);
   });
 });
 

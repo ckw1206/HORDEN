@@ -21,13 +21,7 @@
  *   that could not be read): the save is left as it is and the load's notice is shown again.
  */
 
-import type {
-  EventSink,
-  MetaUpgradeId,
-  RunDifficulty,
-  RunSetup,
-  RunUiBridge,
-} from "@/core/contracts";
+import type { EventSink, RunDifficulty, RunSetup, RunUiBridge } from "@/core/contracts";
 import type { GearLevelled } from "@/content/gear";
 import type { TreeAllocation } from "@/content/skill-trees";
 import type { ContentRegistry } from "@/content/registry";
@@ -98,7 +92,6 @@ export interface RunLifecycle {
   start(
     setup: RunSetup,
     ownedCreatureIds: readonly string[],
-    metaLevels?: Readonly<Partial<Record<MetaUpgradeId, number>>>,
     equippedGear?: readonly GearLevelled[],
     allocatedNodes?: TreeAllocation,
   ): void;
@@ -131,8 +124,6 @@ interface StartedConfig {
   readonly setup: RunSetup;
   readonly ownedCreatureIds: readonly string[];
   readonly reduceMotion: boolean;
-  /** `R-15.5` — the profile's levels as read at start; a Retry reuses them (`R-18.15`). */
-  readonly metaLevels: Readonly<Partial<Record<MetaUpgradeId, number>>>;
   /** `R-23.15` — the class's equipped items as read at start; a Retry reuses them. */
   readonly equippedGear: readonly GearLevelled[];
   /** `R-22.8` — the class's tree ranks (node id to rank) as read at start; a Retry reuses them. */
@@ -232,7 +223,6 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     const sim = createRunSim(setup, deps.content ?? loadRunContent(), events, {
       ownedCreatureIds: owned,
       reduceMotion: started.reduceMotion,
-      metaLevels: started.metaLevels,
       equippedGear: started.equippedGear,
       allocatedNodes: started.allocatedNodes,
     });
@@ -324,7 +314,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     },
     setup: () => started?.setup ?? null,
     reduceMotion: () => started?.reduceMotion ?? false,
-    start(setup, ownedCreatureIds, metaLevels = {}, equippedGear = [], allocatedNodes = {}) {
+    start(setup, ownedCreatureIds, equippedGear = [], allocatedNodes = {}) {
       if (disposed) return;
       const settings = deps.settings();
       const difficulty: RunDifficulty = settings.difficulty;
@@ -332,7 +322,6 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
         setup: { ...setup, difficulty },
         ownedCreatureIds,
         reduceMotion: settings.reducedMotion,
-        metaLevels: { ...metaLevels },
         equippedGear: equippedGear.slice(),
         allocatedNodes: { ...allocatedNodes },
       };

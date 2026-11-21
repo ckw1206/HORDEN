@@ -263,7 +263,6 @@ export type {
   GearItemView,
   InventoryReadModel,
   ProfileReadModel,
-  PurchaseOutcome,
   RunDifficulty,
   RunSetup,
   SettingsModel,

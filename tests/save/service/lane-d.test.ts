@@ -27,11 +27,7 @@ async function seeded(): Promise<SaveService> {
 
 describe("drift pin — the service's union IS core/events' lane-D list", () => {
   it("LaneDEventKind members === LANE_D_EVENTS members, no extras, none missing (owner: 02 §8.1.1 catalogue; consumers must conform to the owner, AGENTS §1)", () => {
-    const mine: readonly LaneDEventKind[] = [
-      "RunResultCommitted",
-      "MetaUpgradePurchased",
-      "CreatureUnlocked",
-    ];
+    const mine: readonly LaneDEventKind[] = ["RunResultCommitted", "CreatureUnlocked"];
     expect([...LANE_D_EVENTS].sort()).toStrictEqual([...mine].sort());
   });
 });
@@ -41,27 +37,26 @@ describe("subscription mechanics", () => {
     freshIndexedDb();
   });
 
-  it("unsubscribe works; kinds are isolated (a RunResultCommitted subscriber sees no purchase event and vice versa)", async () => {
+  it("unsubscribe works; kinds are isolated (a CreatureUnlocked subscriber sees only unlocks)", async () => {
     const service = await seeded();
     const rrc: unknown[] = [];
-    const mpu: unknown[] = [];
+    const cu: unknown[] = [];
     const offRrc = service.subscribeLaneD("RunResultCommitted", (e) => rrc.push(e));
-    const offMpu = service.subscribeLaneD("MetaUpgradePurchased", (e) => mpu.push(e));
-
-    await service.purchase("agility");
-    expect(mpu).toHaveLength(1);
-    expect(rrc).toHaveLength(0);
+    const offCu = service.subscribeLaneD("CreatureUnlocked", (e) => cu.push(e));
 
     await service.settleRun(makeResult({ runSeed: 4242 }));
     expect(rrc).toHaveLength(1);
-    expect(mpu).toHaveLength(1); // still one — kind isolation held
+    expect(cu).toHaveLength(0); // a run that unlocks nothing emits no unlock — kind isolation held
+
+    await service.settleRun(makeResult({ runSeed: 4243, unlocksEarned: ["thornback"] }));
+    expect(rrc).toHaveLength(2);
+    expect(cu).toHaveLength(1);
 
     offRrc();
-    offMpu();
-    await service.settleRun(makeResult({ runSeed: 4243 }));
-    await service.purchase("agility");
-    expect(rrc).toHaveLength(1); // unsubscribed ⇒ nothing further arrives
-    expect(mpu).toHaveLength(1);
+    offCu();
+    await service.settleRun(makeResult({ runSeed: 4244 }));
+    expect(rrc).toHaveLength(2); // unsubscribed ⇒ nothing further arrives
+    expect(cu).toHaveLength(1);
   });
 
   it("a throwing listener is logged and skipped; later listeners still receive the event; the COMMIT is unaffected (post-commit dispatch cannot roll back a committed write)", async () => {

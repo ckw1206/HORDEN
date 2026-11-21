@@ -3,9 +3,9 @@
  * service and the settings service (`08` §2.2, §5, §11). L6.
  *
  * The profile half is a read-only model of the durable profile: the Essence and gold balances, the inventory, the owned
- * creature ids, the best run score, the meta levels and the statistics counters. A purchase
- * goes through `SaveService.purchase` and is refused while a run is live (`R-18.15`). The camp inventory
- * operations (`R-23.1`, `R-23.6`, `R-23.7`, `R-23.20`) follow the same rule. It reads the save service's cache, which is the read
+ * creature ids, the best run score, the skill trees and the statistics counters. The camp inventory
+ * operations (`R-23.1`, `R-23.6`, `R-23.7`, `R-23.20`) and the tree actions are refused while a run
+ * is live (`R-18.15`). It reads the save service's cache, which is the read
  * path for the loaded profile (`12` §3.4), so a settle that has begun is already visible. The
  * settings half is the settings service itself.
  */
@@ -15,9 +15,7 @@ import type {
   ClassTreeReadModel,
   HubPort,
   InventoryReadModel,
-  MetaUpgradeId,
   ProfileReadModel,
-  PurchaseOutcome,
   ResetProgressOutcome,
   TreeOutcome,
 } from "@/core/contracts";
@@ -30,7 +28,6 @@ import type {
   TreeResult,
   TreeRefusal,
   ProfileDoc,
-  PurchaseResult,
 } from "@/services/save";
 import type { SettingsService } from "@/services/settings";
 
@@ -38,8 +35,6 @@ import type { SettingsService } from "@/services/settings";
 export interface HubPortSave {
   load(): Promise<LoadResult<ProfileDoc>>;
   peekProfile(): ProfileDoc | null;
-  /** `R-15.5` purchase over the durable profile; rejects when the write fails. */
-  purchase(upgradeId: MetaUpgradeId): Promise<PurchaseResult>;
   /** `R-23.1` — each camp operation is one atomic profile write; a refusal changes nothing, a failed write rejects. */
   equipItem(classId: string, uid: number): Promise<CampResult>;
   unequipSlot(classId: string, slot: GearSlot): Promise<CampResult>;
@@ -57,9 +52,9 @@ export interface HubPortSave {
 export interface HubPortDeps {
   readonly save: HubPortSave;
   readonly settings: Pick<SettingsService, "read" | "write">;
-  /** Whether a run exists; a purchase is refused while it does (`R-18.15`). */
+  /** Whether a run exists; a camp or tree action is refused while it does (`R-18.15`). */
   readonly isRunLive: () => boolean;
-  /** Called with the durable profile after a purchase committed, so the hub shows the new levels (`08` §4.6). */
+  /** Called with the durable profile after a camp or tree action committed, so the hub shows it (`08` §4.6). */
   readonly onProfileChanged?: (profile: ProfileReadModel) => void;
   /** Called after a progress reset committed (`R-15.14`), so the shell returns to Start. */
   readonly onProgressReset?: () => void;
@@ -109,7 +104,6 @@ export function toProfileReadModel(doc: ProfileDoc): ProfileReadModel {
     skillTrees: toSkillTreesReadModel(doc),
     ownedCreatureIds: doc.unlocks.ownedCreatureIds.slice(),
     bestRunScore: doc.statistics.bestRunScore,
-    metaLevels: { ...doc.metaUpgrades.levels },
     statistics: { ...doc.statistics },
   };
 }
@@ -189,23 +183,6 @@ export function createHubPort(deps: HubPortDeps): HubPort {
     },
     readSettings: () => deps.settings.read(),
     writeSettings: (patch) => deps.settings.write(patch),
-    async purchaseUpgrade(id: MetaUpgradeId): Promise<PurchaseOutcome> {
-      if (deps.isRunLive()) return { ok: false, reason: "RUN_LIVE" };
-      let result: PurchaseResult;
-      try {
-        result = await deps.save.purchase(id);
-      } catch {
-        return { ok: false, reason: "WRITE_FAILED" };
-      }
-      if (result.outcome === "ok") {
-        deps.onProfileChanged?.(toProfileReadModel(result.doc));
-        return { ok: true };
-      }
-      return {
-        ok: false,
-        reason: result.outcome === "maxed" ? "MAX_LEVEL" : "INSUFFICIENT_ESSENCE",
-      };
-    },
     equipItem: (classId, slot, uid) =>
       camp(() =>
         uid === null

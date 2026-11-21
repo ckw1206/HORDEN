@@ -258,7 +258,6 @@ describe("hub port: the profile read model, the settings model and the run setup
       skillTrees: true,
       ownedCreatureIds: true,
       bestRunScore: true,
-      metaLevels: true,
       statistics: true,
     };
     const settings: Record<keyof SettingsModel, true> = {
@@ -289,7 +288,6 @@ describe("hub port: the profile read model, the settings model and the run setup
       readProfile: true,
       readSettings: true,
       writeSettings: true,
-      purchaseUpgrade: true,
       equipItem: true,
       upgradeItem: true,
       rerollAffix: true,
@@ -300,7 +298,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       isSaveWritable: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      8, 15, 5, 12,
+      7, 15, 5, 11,
     ]);
   });
 

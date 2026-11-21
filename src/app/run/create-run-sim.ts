@@ -14,11 +14,10 @@
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { loadContent } from "@/content/registry";
 import type { ContentRegistry } from "@/content/registry";
-import type { EventSink, MetaUpgradeId, RunSetup } from "@/core/contracts";
+import type { EventSink, RunSetup } from "@/core/contracts";
 import { createRngStreams } from "@/core/rng";
 import type { SimClock } from "@/core/time";
 import { createSim, type Sim, type SimDeps } from "@/sim";
-import { metaStatsFromLevels } from "@/sim/progression";
 import type { TreeAllocation } from "@/content/skill-trees";
 import { foldBuild } from "@/sim/build";
 import type { GearLevelled } from "@/content/gear";
@@ -50,13 +49,6 @@ export interface RunBuildOptions {
    * profile gate (a headless run).
    */
   readonly ownedCreatureIds?: readonly string[];
-  /**
-   * `R-15.5` — the profile's durable upgrade levels. The run's `metaStats` is built from them
-   * once, by `metaStatsFromLevels`, when the sim is built, and is a run constant after that
-   * (`R-15.13`, `R-18.15`). Absent, the run carries no permanent upgrades: a headless run.
-   * Dev labs build their own sims and pass an empty record.
-   */
-  readonly metaLevels?: Readonly<Partial<Record<MetaUpgradeId, number>>>;
   /**
    * `R-23.15` — the items the run's class has equipped, each at its current level. They are
    * folded once, here, into `RunConfig.buildEntries` and `RunConfig.weaponType` and are a run
@@ -139,7 +131,7 @@ export function createRunSim(
         ? {}
         : { ownedCreatureIds: options.ownedCreatureIds }),
       runSeed: setup.runSeed,
-      metaStats: metaStatsFromLevels(options.metaLevels ?? {}),
+      metaStats: {},
       ...(gear === undefined || gear.buildEntries.length === 0
         ? {}
         : { buildEntries: gear.buildEntries }),

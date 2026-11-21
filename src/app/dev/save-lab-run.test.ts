@@ -64,7 +64,6 @@ const DEFAULT_PROFILE: ProfileDoc = {
       warrior: { allocated: {}, essenceSpent: 0 },
     },
   },
-  metaUpgrades: { levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 } },
   unlocks: { ownedCreatureIds: [SAVE_LAB_CREATURE_ID] },
   statistics: {
     totalRuns: 0,
@@ -265,9 +264,14 @@ describe("S-M8.1 profileFieldDiff — the enumeration behind 'differs in precise
     const before = DEFAULT_PROFILE;
     const sneaky: typeof before = {
       ...structuredClone(before),
-      metaUpgrades: { levels: { ...before.metaUpgrades.levels, vitality: 1 } },
+      skillTrees: {
+        byClass: {
+          ...before.skillTrees.byClass,
+          mage: { allocated: { mage_start: 1 }, essenceSpent: 30 },
+        },
+      },
     };
-    expect(profileFieldDiff(before, sneaky)).toEqual(["metaUpgrades.levels.vitality"]);
+    expect(profileFieldDiff(before, sneaky)).toEqual(["skillTrees.byClass.mage.essenceSpent"]);
     const unlocked: typeof before = {
       ...structuredClone(before),
       unlocks: { ownedCreatureIds: [...before.unlocks.ownedCreatureIds, "thornback"] },

@@ -231,11 +231,11 @@ The combat stat surface, each mapping to the rule that consumes it:
 Stats are assembled as an ordered fold so the float accumulation order is fixed (R-16.4):
 
 1. **Creature/content base** — the creature record's base stats (R-15.8), clamped to `CREATURE_STAT_MULT_MAX`.
-2. **Meta pool (permanent upgrades)** — computed **once at run start** and frozen for the run (R-18.15), applied as its own pool *after* the in-run pool and capped at `META_STAT_MULT_CAP` (R-15.9).
+2. **Meta pool (permanent upgrades)** — **retired** (R-15.15, `DECISIONS.md` D-576): there is no meta pool. The permanent build (tree and gear) is frozen at run start (R-18.15) and joins the in-run pool as run-start entries (R-22.8).
 3. **Run upgrades** — attribute/passive/ability-level applications during the run (R-10.7, R-10.11).
 4. **Temporary buffs and statuses** — time-bounded modifiers (e.g. Shock/Vulnerability read live at stage 5b; Slow and Freeze affect movement/act gating, not damage stats).
 
-The order **content base → run upgrades → meta pool** is fixed by R-15.9 ("meta applied after in-run upgrades") and R-18.15 (meta frozen at run start). Percentages accumulate inside their own pool with a fixed source order (ascending modifier id), producing a single product per pool; the pools are multiplied in the fixed order above.
+The order **content base → run upgrades** is fixed by R-6.2 and R-18.15 (the permanent build frozen at run start). Percentages accumulate inside their own pool with a fixed source order (ascending modifier id), producing a single product per pool; the pools are multiplied in the fixed order above.
 
 ### Modifier record shape
 
@@ -695,7 +695,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 | AoE target order | AoE/zone pass | ascending target id; ticks in ascending tick index (R-5.12) |
 | Trigger dispatch order | R-5.14 boundary | fixed sub-order; handlers by ascending registration id (R-5.14) |
 | Damage queue drain | next tick | FIFO, enqueue order deterministic (R-18.6) |
-| Modifier accumulation | stat assembly | modifiers in ascending id; fixed pool order; meta frozen at run start (R-15.9, R-18.15, R-16.4) |
+| Modifier accumulation | stat assembly | modifiers in ascending id; fixed pool order; permanent build frozen at run start (R-22.8, R-18.15, R-16.4) |
 | Float accumulation order | pipeline stages | fixed stage order and fixed addend order (R-6.10, R-16.4) |
 | Status expiry/tick order | status pass | ascending instance creation id (R-8.1) |
 | Pool recycling | all pools | generation-checked handles; deterministic free-list order (R-16.7) |
@@ -734,7 +734,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 | R-11.10, R-11.11 | Collision, Trigger (stagger) | `collision.ts`, `sim/ai/enemy-damage-reaction.ts` |
 | R-12.5, R-12.10 | Invulnerability, Status (boss) | `health.ts`, `status.ts` |
 | R-14.3 | Pipeline ordering guarantee, Cleanup | `sim/systems/registry.ts` |
-| R-15.9, R-18.15 | Stat model (meta pool) | `stats.ts` |
+| R-18.15 | Stat model (permanent build frozen at run start) | `stats.ts` |
 | R-16.1–R-16.8 | Determinism checklist | all |
 | R-18.1, R-18.13, R-18.17 | Collision dedup, Zones, pooling | `projectiles.ts`, `sim/systems/ability-zones.ts`, `sim/ecs/pools/` |
 
@@ -745,7 +745,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 - **Every number, formula, cap, and duration.** Owned by `01-core-rules.md`; cited here.
 - **Sim loop, fixed timestep, ECS, entity ids, event catalogue, sim/render boundary.** Owned by `02-simulation.md`.
 - **Ability records, upgrade records, rarity, evolution recipes, synergy tags.** Owned by `04-abilities-upgrades.md`; combat consumes their resolved stats and effect refs.
-- **XP, level-up flow, Essence, permanent-upgrade economics.** Owned by `05-progression-meta.md` (combat only emits death/reward hooks).
+- **XP, level-up flow, Essence, skill-tree economics.** Owned by `05-progression-meta.md` (combat only emits death/reward hooks).
 - **Enemy archetype stats, AI behaviour modules, spawn budgets, elites, boss phases and attack scripts.** Owned by `06-enemies-bosses.md`; combat executes the attacks they author.
 - **Regions, arenas, hazards placement, portals, stage state machine.** Owned by `07-world-stages.md`; combat consumes hazard definitions as damage sources.
 - **HUD, damage numbers, screens, input map.** Owned by `08-ui-ux.md`; combat only consumes the `InputFrame` (R-14.6).
@@ -776,8 +776,8 @@ The five class stat keys (R-20.4) extend §4's modifier model without a new pool
 
 The area flag is a property of the delivery registry entry (`04` §15.2), never a `switch` on the
 delivery kind (`AGENTS.md` §3). Class entries, tree and gear entries and weapon-type entries are all
-run-start entries in these pools (R-20.3, R-22.8, R-23.3); the laboratory's meta term stays a
-separate last factor (R-6.2's amendment, R-15.13).
+run-start entries in these pools (R-20.3, R-22.8, R-23.3); there is no meta term (the Lab is
+retired, R-15.15).
 
 ### 16.2 The evasion stage
 

@@ -4,6 +4,7 @@ import { CHARACTER_DEFS } from "@/content/creatures";
 import {
   META_STAT_MULT_CAP,
   META_UPGRADE_DEFS,
+  META_UPGRADE_LEVEL_MAX,
   META_UPGRADE_SOURCES,
   UNLOCK_DEFS,
   UNLOCK_SOURCES,
@@ -20,8 +21,6 @@ import {
   validateUnlockCatalog,
   type UnlockContext,
 } from "@/content/registry";
-import { META_UPGRADE_LEVEL_MAX } from "@/services/save/validate";
-import { defaultProfile } from "@/services/save/defaults";
 
 /** R-15.5's table, written out independently of the records. */
 const R_15_5 = {
@@ -55,11 +54,6 @@ function expectRejected(
 }
 
 describe("permanent upgrade records (R-15.5, R-15.13)", () => {
-  it("are exactly the five D2 save keys", () => {
-    const keys = Object.keys(defaultProfile().metaUpgrades.levels).sort();
-    expect(META_UPGRADE_DEFS.map((d) => d.id).sort()).toEqual(keys);
-  });
-
   it("match R-15.5's stat, effect and level cap", () => {
     for (const def of META_UPGRADE_DEFS) {
       const row = R_15_5[def.id];

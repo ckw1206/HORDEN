@@ -16,7 +16,6 @@ function rig(options: { live?: boolean; fail?: Error; writable?: boolean } = {})
   const save: HubPortSave = {
     load: unused,
     peekProfile: () => defaultProfile(),
-    purchase: unused,
     equipItem: unused,
     unequipSlot: unused,
     upgradeItem: unused,

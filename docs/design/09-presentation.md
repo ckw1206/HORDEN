@@ -964,7 +964,7 @@ This section governs authored or imported texture files. The procedural detail t
 
 | Screen | Preloaded before it is shown | Streamed / lazy |
 |---|---|---|
-| **Hub** (menu, char select, lab) | menu music, UI sfx, the three player creature GLBs (small), hub environment | — |
+| **Hub** (menu, char select, tabs) | menu music, UI sfx, the three player creature GLBs (small), hub environment | — |
 | **Run — region entry** | the region's `models/maps/verdant_wilds/<regionId>.glb` + its textures, the enemy archetypes that region's spawn table can produce, the shared VFX textures, the region's ambience/music beds | boss GLB + boss music streamed on `BossIntroStarted` (with a fallback, §11.9); next region's GLB prefetched during the current region's play |
 | **Region transition** | — | the next region's GLB is **prefetched** during the current region so the transition is a swap, not a load; `RegionTransitionStarted` may begin a crossfade while the prefetch completes |
 

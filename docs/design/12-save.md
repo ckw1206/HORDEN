@@ -30,7 +30,7 @@ Two artefacts that both carry a number called "content version" are routinely co
 |---|---|---|
 | Defined by | `01-core-rules.md` **R-16.5**, `02-simulation.md` §7.3, §7.4 | this document |
 | Purpose | assert two runs of the same input tape are identical; detect sim divergence | remember the player's durable progression across sessions |
-| Contents | tick counter, hashed component stores in ascending index order, session phase, level+XP, stream states 0–3 | Essence, permanent-upgrade levels, unlocks, statistics, completed stages, settings |
+| Contents | tick counter, hashed component stores in ascending index order, session phase, level+XP, stream states 0–3 | Essence, unlocks, statistics, completed stages, settings, gear and skill trees |
 | Holds run state? | **Yes** — that is the point | **No** — §1.1 |
 | Holds run RNG streams? | Yes (0–3), as a divergence detector | **No** (05 §1.1) |
 | Lifetime | test-time / replay tooling | the player's profile, indefinitely |
@@ -61,7 +61,7 @@ Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, 
 | # | Domain key | Backing rule / owner | Record |
 |---|---|---|---|
 | D1 | `currency` | R-15.4, R-15.10 (05 §7) | Essence balance |
-| D2 | `metaUpgrades` | R-15.5 (05 §9) | per-upgrade purchased level |
+| D2 | `metaUpgrades` | **retired** (R-15.15, `DECISIONS.md` D-576) | none: dropped by the `1.5 → 1.6` step (§16.2) |
 | D3 | `unlocks` | R-15.7 (05 §10) | owned creature ids |
 | D4 | `statistics` | R-15.1 (05 §11) | the nine durable counters |
 | D5 | `progress` | init brief §18 "completed stages"; `R-1.11`'s victory clause (a) | per-stage completion flags |
@@ -69,7 +69,7 @@ Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, 
 | D7 | `achievements` | init brief §18; 05 §12 (out of MVP) | **reserved, empty** |
 | D8 | `characters` | owner decision; 05 owns *what* is durable and *when*, **not edited here** | **per-character durable tier** — a map keyed by character id, `§2.9` — **separate store** (§3.3) |
 
-D1–D5, D7, D9 and the D8 map's account half live in one `profile` record (§3); D8 itself is its own store (§3.3). D6 lives in a separate `settings` record (§3, §10) because it must be isolable (§10.2).
+D1–D5 (D2 retired, §2.2), D7, D9 and the D8 map's account half live in one `profile` record (§3); D8 itself is its own store (§3.3). D6 lives in a separate `settings` record (§3, §10) because it must be isolable (§10.2).
 
 **Which lanes survive a guest run.** Guest data is kept only when it converts to an account after the session ends, and the rank is kept — *"guest data are only keep when it converts to an account after it ends the session"*, *"the rank can be keep, the rank board"*. This makes the eight domains above asymmetric on the guest path: **D1–D5 credit only when the run's account half is banked** — at T1 on a local-profile run, or at **T6** (§8.1's trigger table) when a guest run is converted at its results step — and an **unconverted** guest run credits none of them (§8.1.2). **D8 is the lane that survives unconverted**: the guest run's `characters[charId]` record is written at its settle and persists (§8.1.2). What the local rank *is* is `05` §17's to say and is cited there, not restated here; how it may be presented is `05` §17.7's rule, which this leaves untouched. D6 settings are unaffected — settings are not run-derived.
 
@@ -80,15 +80,11 @@ D1–D5, D7, D9 and the D8 map's account half live in one `profile` record (§3)
 | `essenceBalance` | `number` (integer ≥ 0) | `0` | R-15.4, R-15.10 |
 | `goldBalance` | `number` (integer `0..GOLD_BALANCE_MAX`) | `0` | R-23.17 (added at `"1.2"`, §16) |
 
-Essence is **never lost** on a failed run (R-15.10); the balance only ever increases via settle (05 §8.2) or decreases via a meta purchase (05 §9.4). Gold is a second scalar with its own rules (R-23.17: earned only from pickups and salvage refunds, spent only at camp, capped).
+Essence is **never lost** on a failed run (R-15.10); the balance only ever increases via settle (05 §8.2) or decreases via a skill-tree point (R-22.14, §16.4), or is cleared by the player's own progress reset (R-15.14). Gold is a second scalar with its own rules (R-23.17: earned only from pickups and salvage refunds, spent only at camp, capped).
 
 ### 2.2 D2 Permanent upgrades
 
-| Field | Type | Default | Rule |
-|---|---|---|---|
-| `levels` | `Record<MetaUpgradeId, number>` (int 0…`META_UPGRADE_LEVEL_MAX`) | `{ vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 }` | R-15.5 |
-
-Keyed by the `MetaUpgradeDef.id` from `content/meta/upgrades` (`05` §9.1, `11` §5.15); the `MetaUpgradeId` type is declared once in `core/contracts` and imported here (`DECISIONS.md` D-302), so the save's key set and the registry's cannot drift. A missing key on load reads as level `0`. The five MVP ids are fixed by R-15.5; a new meta upgrade is a new key and needs **no migration** (a new id maps to default 0, per 10-modules §7.9). `Fortune`/`Magnetism` are post-MVP (R-15.5, 05 §9.2) and are **not** keys in MVP.
+**Retired (R-15.15, `DECISIONS.md` D-576).** The Lab is removed, so the profile has no D2 domain. A record written at `1.5` or earlier holds `metaUpgrades.levels` and a `domainSchemas.metaUpgrades` entry; the `1.5 → 1.6` profile step deletes both and refunds no Essence (§16.2). The D-number is kept so citations resolve and is never reused.
 
 ### 2.3 D3 Unlocks
 
@@ -370,7 +366,7 @@ Every record is wrapped in an envelope. The envelope is the unit of integrity, v
 // services/save/types.ts — type sketch only
 interface SaveEnvelope<T> {
   saveVersion: string;                 // "major.minor" — the SAVE contract version (§6.1)
-  domainSchemas: Record<string, string>; // { currency: "1.0", metaUpgrades: "1.0", ... } — per-domain (§6.2)
+  domainSchemas: Record<string, string>; // { currency: "1.1", unlocks: "1.1", ... } — per-domain (§6.2)
   contentVersion: string;              // the registry fingerprint the save was created under (11 §7.2, R-16.8)
   createdAt: number;                   // epoch ms, wall-clock at first creation (never read by the sim)
   updatedAt: number;                   // epoch ms, wall-clock at last write
@@ -463,8 +459,7 @@ The concrete shapes. §2 gave each field's type, default and rule in tables; thi
 /** D1 */
 interface CurrencyDoc { essenceBalance: number; goldBalance: number; }  // int ≥ 0; R-15.4, R-15.10; goldBalance int 0..GOLD_BALANCE_MAX, R-23.17
 
-/** D2 */
-interface MetaUpgradesDoc { levels: Record<MetaUpgradeId, number>; }    // int 0..META_UPGRADE_LEVEL_MAX; R-15.5
+/** D2 — retired (R-15.15): no type; dropped at 1.6 (§16.2) */
 
 /** D3 */
 interface UnlocksDoc { ownedCreatureIds: string[]; }                    // sorted, unique; R-15.7
@@ -488,10 +483,9 @@ interface ProgressDoc { stages: Record<StageId, { completed: boolean; firstCompl
 /** D7 — reserved, empty in MVP (§2.7) */
 type AchievementsDoc = Record<never, never>;
 
-/** The profile payload: D1–D5 + D7 + D9 + the idempotency key (§11) */
+/** The profile payload: D1, D3–D5 + D7 + D9 + D10 + the idempotency key (§11) */
 interface ProfileDoc {
   currency: CurrencyDoc;
-  metaUpgrades: MetaUpgradesDoc;
   unlocks: UnlocksDoc;
   statistics: StatisticsDoc;
   progress: ProgressDoc;
@@ -549,7 +543,6 @@ A fresh profile is constructed by `defaultProfile()` (§7.2), not by patching a 
 
 ```
 { currency: { essenceBalance: 0, goldBalance: 0 },
-  metaUpgrades: { levels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 } },
   unlocks: { ownedCreatureIds: ["emberling"] },          // the starter grant (05 §10.6, R-15.7)
   statistics: { …all 0, creaturesUnlocked: 1 },           // creaturesUnlocked == unlocks.size
   progress: { stages: {} },
@@ -578,7 +571,6 @@ A fresh profile is constructed by `defaultProfile()` (§7.2), not by patching a 
 | `statistics.stagesCompleted == count(progress.stages where completed)` | recompute `stagesCompleted` from D5 |
 | `unlocks.ownedCreatureIds` contains `"emberling"` | add it (starter is never revocable, R-15.7) |
 | `unlocks.ownedCreatureIds` sorted, unique | sort + dedupe |
-| every `metaUpgrades.levels` key ∈ the registry's `MetaUpgradeId` set; values clamped `[0, META_UPGRADE_LEVEL_MAX]` | drop unknown keys (with a content-migration lookup first, §6.6), clamp values |
 | `currency.essenceBalance ≥ 0` | clamp to 0 |
 | every `characters` key ∈ the running registry's `CharacterDef.id` set | drop the entry (after the §6.6 migration lookup, §3.3.5), logged |
 | `statistics.bestRunScore == max(banked chars[*].bestRunScore)` and `statistics.bestSurvivalTimeS == max(banked chars[*].bestSurvivalTimeS)` — the max taken over **banked** entries only: entries whose run banked the account half (local-profile T1s; §8.1.2's T6 conversions). Entries written by the guest settle alone (§8.1.1's T5-only case) sit **outside this equality's range** | recompute the **account** figure (D4) from that banked max **downward only**; a D8 value above the account value is **never** accepted as a repair direction — see §2.9.3 — and when a D8 entry exceeds the account best the repair **logs only**. **No repair on this row ever mutates a D8 field.** (See the note below this table.) |
@@ -761,10 +753,9 @@ const CONTENT_ID_MIGRATIONS: ContentIdMigration[] = [ /* EMPTY in MVP */ ];
 
 **Rule (S6.6) — what happens when a save references content that no longer exists:**
 
-1. The save holds **ids only**, never content records (11 §7.2). In MVP the only content ids a *save* can hold are **meta ids**: `unlocks.ownedCreatureIds` (D3, creature ids), `metaUpgrades.levels` keys (D2, `MetaUpgradeId`), `progress.stages` keys (D5, `StageId`), and — **added by this change — the `characters` store's record keys (D8, character ids, §6.6.1)**. *(It holds **no** run ids: there is no saved run, §1.1.)*
+1. The save holds **ids only**, never content records (11 §7.2). In MVP the only content ids a *save* can hold are **meta ids**: `unlocks.ownedCreatureIds` (D3, creature ids), `progress.stages` keys (D5, `StageId`), and — **added by this change — the `characters` store's record keys (D8, character ids, §6.6.1)**. *(It holds **no** run ids: there is no saved run, §1.1.)*
 2. **Before validation**, the loader applies `CONTENT_ID_MIGRATIONS` to every id the save holds, rewriting `fromId → toId` **only when** the migration entry's `sinceContentVersion` is **newer** than the save's `contentVersion` (i.e. the rename happened after the save was written). This is the sole mechanism by which an id in a save may change.
 3. **After** the table is applied, each remaining id is resolved against the **running** registry (via the same id-existence check 11 §6.3 uses). Then:
-   - **An id in D2 (`metaUpgrades.levels`) that no longer resolves → drop that key** (a removed meta upgrade; its Essence is *not* refunded in MVP — stated plainly in §9.4 as an accepted, bounded loss). Repaired silently; not fatal (§7.3 class F3).
    - **An id in D5 (`progress.stages`) that no longer resolves → drop that entry**, and `statistics.stagesCompleted` is recomputed from what remains (§5.4).
    - **An id in D3 (`unlocks.ownedCreatureIds`) that no longer resolves → drop that entry**, *except* `"emberling"`, which is re-added by the §5.4 starter invariant. Dropping an owned creature is a **content-authoring error**, not a player's fault; it is a repair-with-defaults outcome and is logged, not surfaced as an error.
    - **A key in D8 (the `characters` store) that no longer resolves → drop that record** (logged), per `§3.3.5`. This is the same repair class as D2/D3/D5 and is deliberately **not** fatal.
@@ -814,7 +805,7 @@ Concretely, for a save written by the current build **before** D8 existed:
 | Does its `saveVersion` make it F4 ("newer than the build")? | **No.** `SAVE_VERSION` does not move (§6.7), so the record is **equal**, not newer. The downgrade guard is untouched. |
 | Does it make it F5 (migration failure)? | **No.** No step is required or attempted; the chain runs **zero** steps (§6.3.5). |
 | What does the character tier read as? | `defaultCharacter()` — `{ bestRunScore: 0, bestSurvivalTimeS: 0, runsCompleted: 0, tier: 0 }` — for **every** character, because no `characters[id]` record exists and a missing record reads as the default (§5.3). |
-| Is the account tier affected? | **No.** Essence, meta levels, unlocks, statistics and progress are read from the same `profile` record, unchanged. |
+| Is the account tier affected? | **No.** Essence, unlocks, statistics and progress are read from the same `profile` record, unchanged. |
 | Is a write forced? | **No, not at load.** The load pipeline writes back only if a migration ran or repair changed the document (§7.1 step 7). A clean existing save yields **no write** — so merely launching the new build does not rewrite a player's profile. **A D8 record is created on the first event that actually produces one** (T1/T5, §8.1). |
 | What about a save from `1.0` (older)? | It still runs `1.0 → 1.1` exactly as §6.5 specifies, and then behaves as the row above. **D8 adds no step and changes no existing step's output.** |
 
@@ -912,7 +903,7 @@ Each class states the outcome (repair-with-defaults / partial recovery / refuse-
 
 **Out-of-range values.**
 
-- A numeric value outside its declared range is **clamped** to the nearest bound (`essenceBalance < 0` → `0`; a meta level above `META_UPGRADE_LEVEL_MAX` → the cap; `camSensitivity` outside its `R-4.2` range → the bound) — repair-with-defaults, logged. Clamping to a rulebook bound is safe because the bound is the rule's own value (R-15.5, R-4.2).
+- A numeric value outside its declared range is **clamped** to the nearest bound (`essenceBalance < 0` → `0`; `camSensitivity` outside its `R-4.2` range → the bound) — repair-with-defaults, logged. Clamping to a rulebook bound is safe because the bound is the rule's own value (R-15.5, R-4.2).
 - A non-finite number (`NaN`, `Infinity`) → replaced by the field's default (a `NaN` Essence would otherwise poison every later computation). The same class covers a **finite but precision-unsafe** integer: a declared-int value beyond ±(2^53−1) is a double that can no longer hold every whole number — `2 ** 53` and `2 ** 53 + 1` ARE the same value — so it cannot be trusted as the exact integer the field declares, and range clamping cannot see it (the bound is open). Replace with the field's default, logged, exactly as for a non-finite one. `MAX_SAFE_INTEGER` itself remains legal: the ceiling is the safe-integer range, not a smaller cap. This bullet **is** the declared-int repair's anchor — the repair has **no separate table row or rule**; consumers cite it as §7.4's out-of-range bullet for declared ints.
 - An enum value outside its closed set (`difficulty: "nightmare"`) → the default member (`"normal"`), logged.
 
@@ -936,7 +927,7 @@ A durable write happens on **exactly six** events, and no others (T2′ is T2's 
 | # | Trigger | Writes | Rule |
 |---|---|---|---|
 | T1 | **Run end** — `RUN_RESULTS` reached and `RunResult` frozen, handed to `SaveService.settleRun` | profile (D1–D5, D1 gold and D9 via the loot credit (§16.4), + `lastSettledRunId`) **and** `characters[charId]` (D8); **on a guest-session run the account half is suppressed — `characters[charId]` only (§8.1.2)** | R-15.4, R-18.8; 05 §8.2; §6.9; guest rule (§8.1.2) |
-| T2 | **Meta purchase** — a permanent upgrade is bought in the hub | profile (`essenceBalance` ↓, one `levels[id]` ↑) | 05 §9.4 |
+| T2 | **Meta purchase** — retired with the Lab (R-15.15, D-576); the Essence spend that remains is a tree point, a T2′ camp operation (§16.4) | — | — |
 | T2′ | **Camp operation** — equip, unequip, upgrade, reroll or salvage an item in the Armory (§16.4) | profile (D9, and D1 gold for upgrade, reroll and salvage), one transaction each | R-23.1, R-23.6, R-23.7, R-23.20 |
 | T3 | **Settings change** — cam sensitivity, difficulty, reduce-motion, language, high-contrast HUD, the three volumes, mute | settings record only | R-4.2, R-11.5, R-14.11, §5.2 A5 |
 | T4 | **Migration/repair write-back** — the load pipeline changed the document | profile (and/or settings), and **`characters[*]`** for any D8 entry the load repaired | §7.1 step 7 |
@@ -967,7 +958,7 @@ T5 is **not** a licence for per-frame or per-event character writes. It fires on
 
 **The rule, three clauses.**
 
-1. **A guest-session run credits no account half.** On any run that ends inside a guest session, T1 fires with its `profile` write **suppressed**: no Essence (D1), no meta-upgrade levels (D2), no unlocks (D3), no statistics (D4), no stage completions (D5), and no `lastSettledRunId` movement. **No new trigger:** a settle that writes D8 with no account-profile change is exactly §8.1.1's **T5-alone** case, and this decision made that case reachable-in-normal-flow — a row in §8.1.1's case table. **The T5-alone case has its own service entry**, `settleCharacterRank`: validate → read the durable record → no-op if unchanged → write via the existing `serializeOnTail("characters")` (§8.4's serial queue) + `writeRecordWithRotation` (§9's rotation writer). It opens no `profile` or `settings` transaction, never moves `lastSettledRunId`, and emits nothing. It adds no trigger, no queue and no write path beyond the existing transaction machinery (§8.3) and rotation writer (§9).
+1. **A guest-session run credits no account half.** On any run that ends inside a guest session, T1 fires with its `profile` write **suppressed**: no Essence (D1), no unlocks (D3), no statistics (D4), no stage completions (D5), and no `lastSettledRunId` movement. **No new trigger:** a settle that writes D8 with no account-profile change is exactly §8.1.1's **T5-alone** case, and this decision made that case reachable-in-normal-flow — a row in §8.1.1's case table. **The T5-alone case has its own service entry**, `settleCharacterRank`: validate → read the durable record → no-op if unchanged → write via the existing `serializeOnTail("characters")` (§8.4's serial queue) + `writeRecordWithRotation` (§9's rotation writer). It opens no `profile` or `settings` transaction, never moves `lastSettledRunId`, and emits nothing. It adds no trigger, no queue and no write path beyond the existing transaction machinery (§8.3) and rotation writer (§9).
 2. **The rank lane persists without conversion.** The guest run's `characters[charId]` record — the `05` §17 local rank, written at settle through clause 1 — survives; the owner's words are *"the rank can be keep, the rank board"*. What the rank **is** is `05` §17 (cited, not restated); how it may be **presented** is `05` §17.7's personal-record rule, which the decision explicitly leaves untouched and which applies identically to converted and unconverted records.
 3. **Conversion is the sixth trigger, T6.** At the run's **results step**, the player is offered a "keep progress?" conversion of **that run**; accepting folds the frozen `RunResult`'s account half — D1–D5 + `lastSettledRunId` — into the `profile` record with **the same shape as T1's account half** (§5.1's `ProfileDoc`, same §8.3 four-step transaction, same single-writer queue, R-18.8, §8.4). Declining, or leaving the results step, ends that run's convertibility; its never-credited non-rank data is discarded at session end — **an accepted loss**, §9.4's fourth acceptable bullet.
 
@@ -1101,7 +1092,7 @@ There is no automatic background corruption scan; detection is entirely on load,
 **Unacceptable (must never happen; the design exists to prevent it):**
 
 - Loss of Essence or statistics already committed by a **prior** settle.
-- Loss of purchased meta-upgrade levels (the player spent Essence on them).
+- Loss of bought skill-tree points or gear (the player spent Essence or gold on them).
 - Loss of an owned creature (R-15.7: unlocks are one-way, never revoked).
 - A committed profile becoming **unreadable** because a later write was interrupted (prevented by transaction atomicity, §8.3).
 
@@ -1110,7 +1101,7 @@ There is no automatic background corruption scan; detection is entirely on load,
 - The Essence/stats of a run whose **settle write was interrupted before it committed** (crash between `RUN_RESULTS` and the commit, §11.3). This is the *in-progress* run from the player's perspective and is the single accepted loss of the §1.3 durability goal. Worst case: one run's Essence.
 - The **last one change** when recovery falls back to `profile_backup` (F2) — e.g. the most recent purchase is rolled back if that purchase's write is what corrupted the record. Bounded to one write.
 - A **dropped meta-upgrade key or owned-creature id** whose content no longer exists and has no migration entry (§6.6) — a content-authoring error; the Essence spent is not refunded in MVP. Bounded, logged, and stated here rather than hidden.
-- **The non-rank data of an unconverted guest session** — the Essence (D1), meta levels (D2), unlocks (D3), statistics (D4) and stage completions (D5) a guest session earned and never converted. It was **never written and never banked** (T1's account half is suppressed, T6 never fired — §8.1.2), so at session end it is discarded: bounded to the never-credited runs of that one session, and **the owner accepted it against this line** (the guest rule, §8.1.2 — *"guest data are only keep when it converts to an account after it ends the session"*). Because the data was never banked, **nothing on the unacceptable list fires**: no prior settle is lost (§1.3), no purchased meta level is lost (guest play spends no banked Essence), and no owned creature is revoked (R-15.7 — the unlock was never recorded, §8.1.2). The rank lane is **not** in this discard: `characters[charId]` is written at every guest settle and persists (§8.1.2).
+- **The non-rank data of an unconverted guest session** — the Essence (D1), unlocks (D3), statistics (D4) and stage completions (D5) a guest session earned and never converted. It was **never written and never banked** (T1's account half is suppressed, T6 never fired — §8.1.2), so at session end it is discarded: bounded to the never-credited runs of that one session, and **the owner accepted it against this line** (the guest rule, §8.1.2 — *"guest data are only keep when it converts to an account after it ends the session"*). Because the data was never banked, **nothing on the unacceptable list fires**: no prior settle is lost (§1.3), no purchased meta level is lost (guest play spends no banked Essence), and no owned creature is revoked (R-15.7 — the unlock was never recorded, §8.1.2). The rank lane is **not** in this discard: `characters[charId]` is written at every guest settle and persists (§8.1.2).
 
 Everything outside these lines is a **defect**, not a design trade.
 
@@ -1194,7 +1185,7 @@ The invariant, stated as a test (§13.3): **for any interleaving of {settle, cra
 
 ### 11.4 Purchases are not affected
 
-Meta purchases (T2) are not run-scoped and carry no `runId`; their guard is different and simpler — a purchase is a single in-session UI action, serialised on the same queue (§8.4), and checked against the **current** Essence balance before it debits. A purchase cannot double-charge because the second click sees the already-debited cached balance and fails the affordability check (05 §9.4). The `lastSettledRunId` guard is specific to run settle.
+Camp purchases (T2′: tree points and gear operations; the Lab's T2 is retired, R-15.15) are not run-scoped and carry no `runId`; their guard is different and simpler — a purchase is a single in-session UI action, serialised on the same queue (§8.4), and checked against the **current** Essence balance before it debits. A purchase cannot double-charge because the second click sees the already-debited cached balance and fails the affordability check (05 §9.4). The `lastSettledRunId` guard is specific to run settle.
 
 ---
 
@@ -1210,7 +1201,6 @@ The interface is **`SaveBoundary`** (10-modules §11, the L6-owned boundary). `s
 SaveBoundary (shape, already defined in 10-modules §11):
   loadProfile(): Promise<ProfileDoc>
   settleRun(result: RunResult): Promise<SettleResult>
-  purchase(upgradeId): Promise<PurchaseResult>
   loadSettings(): Promise<SettingsDoc>
   saveSettings(settings): Promise<void>
   subscribeProfileChange(listener): () => void
@@ -1287,7 +1277,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 |---|---|---|---|
 | R-15.1 | the nine durable statistics are persisted | §2.4, §5.1 | `services/save` |
 | R-15.4 | Essence banked once per run; `essenceBalance`/`totalEssenceEarned` | §2.1, §11 | `services/save` |
-| R-15.5 | permanent-upgrade levels; level cap clamp | §2.2, §5.4, §7.4 | `services/save` |
+| R-15.5 | retired (R-15.15): D2 dropped at `1.6` | §2.2, §16.2 | `services/save` |
 | R-15.7 | unlocks, one-way, never revoked; starter grant | §2.3, §5.4, §6.6, §9.4 | `services/save` |
 | R-15.10 | Essence never lost on a failed run | §2.1, §9.4 | `services/save` |
 | R-1.2 | `runSeed` is the settle key | §11.1 | `services/save` (consumes `RunResult`, IR-3a) |
@@ -1318,7 +1308,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 15. What this document does not own
 
-- **The rulebook's numbers.** Every bound (`META_UPGRADE_LEVEL_MAX`, Essence values, stat ranges) is cited by ID; this document restates none of them (AGENTS.md §1). **This now includes the D8 tier's thresholds, names and effects, and any cap on `tier` — those are `05`'s model and `01`'s numbers (Escalation E-12.1), not this document's.**
+- **The rulebook's numbers.** Every bound (Essence values, stat ranges, tree and gear caps) is cited by ID; this document restates none of them (AGENTS.md §1). **This now includes the D8 tier's thresholds, names and effects, and any cap on `tier` — those are `05`'s model and `01`'s numbers (Escalation E-12.1), not this document's.**
 - **What is durable.** `05-progression-meta.md` §1.1 declares the durable set; this document serialises exactly it and adds no field beyond the reserved empty `achievements` (§2.7) that 05 §12 anticipates, **and the D8 character tier (§2.9), which this document owns the storage of only.** *(`05` owns whether a field is durable and when; this document owns where its bytes live.)*
 - **When Essence is granted and how much.** 05 §7 owns the reward calculation; this document only stores the resulting balance.
 - **What a rank means.** 05 owns the tier model and the rank definition; §5.5 owns only **where the rank's bytes are stored** and the honesty statement that attaches to a client-held value. A trustworthy ladder is `17`'s (§5.5.3, §12.4).
@@ -1334,7 +1324,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545) and the `1.4 → 1.5` keystone id step (D-549), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545) the `1.4 → 1.5` keystone id step (D-549) and the `1.5 → 1.6` step that drops the retired D2 (D-576), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 
@@ -1392,6 +1382,7 @@ ships one step per kind:
 | `1.2 → 1.3` (built) | B5 | adds `skillTrees` with its default (every class empty, `essenceSpent: 0`, `allocated` a list of node ids as `1.3` wrote it) and `domainSchemas.skillTrees = "1.0"` | identity | identity |
 | `1.3 → 1.4` (built) | D-545 | resets every class tree as R-22.4 resets it: adds each class's `essenceSpent` to `currency.essenceBalance` in full, writes `allocated: {}` (node id to rank) and `essenceSpent: 0`; carries a `byClass` entry for a class that had no tree when `1.4` shipped over unchanged and refunds nothing for it, as §16.3 keeps an unknown class (the step holds that class list frozen and never reads the content registry, so a class given a tree later does not change how a `1.3` save migrates); sets `domainSchemas.skillTrees = "1.1"`; rejects a `skillTrees` or `currency` it cannot read, an `allocated` that is not a list, or an `essenceSpent` that is not a count | identity | identity |
 | `1.4 → 1.5` (built) | D-549 | renames the archer keystone's node id `windwalker` to `thistledrift` in `skillTrees.byClass.archer.allocated`, keeping its rank, with the keys sorted as §16.1 keeps them; the step holds both ids frozen and never reads the content registry; a record without the old id moves `saveVersion` only; a class holding both ids is left as stored, so §16.3's repair resets that one tree (R-22.4, refunding its `essenceSpent`) and the rest of the profile loads; `domainSchemas` unchanged | identity | identity |
+| `1.5 → 1.6` (built) | D-576 | deletes the retired D2: removes `payload.metaUpgrades` and the `domainSchemas.metaUpgrades` entry; `currency.essenceBalance` is left unchanged (no refund, R-15.15); a record without D2 moves `saveVersion` only; every other key survives verbatim | identity | identity |
 
 - **Per-kind chains (built).** `services/save/migrations` holds three ordered chains,
   `PROFILE_CHAIN`, `SETTINGS_CHAIN` and `CHARACTER_CHAIN`, each built by §6.3's rules.
@@ -1474,7 +1465,7 @@ at `GOLD_BALANCE_MAX` (R-23.17).
 2. **A deeper backup ring (N-slot).** §9.2 uses a one-deep backup. An N-slot ring for multi-generation corruption is deferred; it adds rotation/eviction/trust-selection complexity for a corruption class no MVP path produces. **Owner:** 12/14.
 3. **Multi-tab coherence.** §9.5 states MVP assumes one tab; cross-tab locking or a storage-event listener is deferred. A decision is needed only if the MVP ever ships a "play in two tabs" surface, which it does not. **Owner:** 12/10.
 4. **The first real content-migration table entry.** §6.6 ships `CONTENT_ID_MIGRATIONS` empty, consistent with 11 §7.4. The first non-empty entry arrives with the first content id rename and is then a decision on the rename's `sinceContentVersion`. **Owner:** 12/15 (this is 11 Deferred #17, now *specified* here but with no live entry).
-5. **Refund policy for content removed out from under a purchase.** §9.4 currently does not refund Essence for a meta-upgrade whose id no longer exists (§6.6). Whether a future pass refunds is a design decision **not** taken here. **Owner:** 05/12.
+5. **Refund policy for content removed out from under a purchase.** Closed for the Lab: the owner ruled no refund when D2 was dropped (D-576, §16.2). A future removal of bought content is decided with it. **Owner:** 05/12.
 6. **`11-content-schemas.md` §7.2's "the run resumes" wording.** §6.6 notes that the MVP save persists no run, so the "run resumes" clause is inapplicable to this document's artefact; 11's "ids must resolve" intent is adopted in full. Whether 11 should reword §7.2 to say "the profile loads" is a decision for 11's owner. **Owner:** 11. (Recorded, not diverged silently.)
 7. **Achievements' persisted shape.** §2.7 reserves an empty `achievements` field (resolving 05 Q-5.J) but does not design the model; when achievements enter scope, the shape (a one-way boolean set evaluated per settle, per 05 §12) becomes a decision. **Owner:** 05/12.
 8. **A quarantine-inspection or restore UI.** §9.3 keeps quarantined records for support but ships no UI. Whether the MVP ever surfaces one is deferred; building it now would be scope the brief does not ask for. **Owner:** 12/ui.
