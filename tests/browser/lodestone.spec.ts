@@ -15,9 +15,10 @@ import { LODESTONE_PULL_SPEED_MPS } from "@/content/gear";
  * few single steps freeze the flight: the sim's own state, read through the overlay's test hook,
  * shows every pickup marked vacuumed, and the frames before, mid-flight and after are saved.
  * The pull itself is measured on the live sim, read through the dev run tap: over four held
- * ticks every vacuumed orb and pickup is still on the ground and each has come four ticks of
- * `LODESTONE_PULL_SPEED_MPS` (`R-23.32`) closer to the player, which neither a round clear (it
- * collects loot at once) nor a portal (it releases the orbs and moves the player) can do.
+ * ticks every vacuumed orb and pickup that started more than `FAR_M` out is still on the ground
+ * and has come exactly four ticks of `LODESTONE_PULL_SPEED_MPS` (`R-23.32`) closer to the
+ * player, which neither a round clear (it collects loot at once) nor a portal (it releases the
+ * orbs and moves the player) can do.
  *
  * Screenshots go under `artifacts/lodestone/` (gitignored); the command that made them is
  * `pnpm exec playwright test tests/browser/lodestone.spec.ts --project=chromium --workers=1`.
@@ -45,12 +46,19 @@ interface AdminHook {
   };
 }
 
-/** The vacuumed orbs and pickups on the live sim: how many, and their summed distance to the player. */
+/** Beyond the pickup radius by more than four ticks of the pull: such a body cannot be taken in four held ticks. */
+const FAR_M = 8;
+
+/**
+ * The vacuumed orbs and pickups on the live sim. `track` remembers each one and its distance to
+ * the player; a later read gives, for each remembered body that started beyond `FAR_M`, whether it
+ * is still on the ground and vacuumed and how much closer it is now.
+ */
 interface Flight {
   tick: number;
-  count: number;
-  sumM: number;
   regionIndex: number;
+  vacuumed: number;
+  far: { onGround: boolean; vacuumed: boolean; closerM: number }[];
 }
 
 /** Hook the dev run tap (`app/run/run-dev-tap`) so the page can read the live sim, read only. */
@@ -73,11 +81,11 @@ async function tapSim(page: Page): Promise<void> {
   );
 }
 
-const flight = (page: Page): Promise<Flight> =>
-  page.evaluate(() => {
-    type Body = { magnetState: string; x: number; z: number };
-    const world = (
-      window as unknown as {
+const flight = (page: Page, track: boolean): Promise<Flight> =>
+  page.evaluate(
+    ([remember, farM]) => {
+      type Body = { magnetState: string; x: number; z: number };
+      const scope = window as unknown as {
         __lodestoneSim: {
           world: {
             tick: number;
@@ -86,18 +94,30 @@ const flight = (page: Page): Promise<Flight> =>
             loot: { pickups: Body[] };
           };
         };
-      }
-    ).__lodestoneSim.world;
-    const { playerX, playerZ } = world.progression;
-    let count = 0;
-    let sumM = 0;
-    for (const body of [...world.progression.orbs, ...world.loot.pickups]) {
-      if (body.magnetState !== "vacuumed") continue;
-      count += 1;
-      sumM += Math.hypot(body.x - playerX, body.z - playerZ);
-    }
-    return { tick: world.tick, count, sumM, regionIndex: world.stage.regionIndex };
-  });
+        __lodestoneTracked?: { body: Body; d: number }[];
+      };
+      const world = scope.__lodestoneSim.world;
+      const { playerX, playerZ } = world.progression;
+      const dist = (b: Body) => Math.hypot(b.x - playerX, b.z - playerZ);
+      const bodies = [...world.progression.orbs, ...world.loot.pickups];
+      const vacuumed = bodies.filter((b) => b.magnetState === "vacuumed");
+      if (remember) scope.__lodestoneTracked = vacuumed.map((body) => ({ body, d: dist(body) }));
+      const far = (scope.__lodestoneTracked ?? [])
+        .filter((t) => t.d > farM)
+        .map((t) => ({
+          onGround: bodies.includes(t.body),
+          vacuumed: t.body.magnetState === "vacuumed",
+          closerM: t.d - dist(t.body),
+        }));
+      return {
+        tick: world.tick,
+        regionIndex: world.stage.regionIndex,
+        vacuumed: vacuumed.length,
+        far,
+      };
+    },
+    [track, FAR_M] as const,
+  );
 
 const ground = (page: Page): Promise<Ground> =>
   page.evaluate(
@@ -170,12 +190,13 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
   await page.screenshot({ path: resolve(SHOTS, "1-before.png") });
   await tapSim(page);
 
-  // Held: drop the Lodestone at the feet and step two ticks: the first collects it and
-  // marks everything then on the ground, so every drop counted before is marked.
+  // Held: drop the Lodestone at the feet and step one tick: `LootSystem` collects it and marks
+  // everything then on the ground, after `ExperienceSystem` has moved the orbs, so nothing
+  // vacuumed is taken in that tick and every drop counted before is marked.
   await page.evaluate(() => {
     const admin = (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin;
     admin.actions.giveLodestone();
-    admin.actions.step(2);
+    admin.actions.step(1);
   });
   await expect
     .poll(async () => (await ground(page)).vacuumed, { timeout: 10_000 })
@@ -185,19 +206,24 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
   await page.waitForTimeout(500);
   await page.screenshot({ path: resolve(SHOTS, "2-marked.png") });
   // Four more ticks: 2 m of the flight at 30 m/s, held mid-air for the frame. Every vacuumed
-  // body is still on the ground and each is 2 m closer: the summed distance falls by 2 m each.
-  const start = await flight(page);
-  expect(start.count).toBe(marked.vacuumed);
+  // body that started beyond FAR_M is still on the ground, still vacuumed, and exactly four
+  // ticks of the pull closer.
+  const start = await flight(page, true);
+  expect(start.vacuumed).toBe(marked.vacuumed);
+  expect(start.far.length, "a vacuumed body far enough out to measure").toBeGreaterThan(0);
   await page.evaluate(() =>
     (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin.actions.step(4),
   );
   await expect
-    .poll(async () => (await flight(page)).tick, { timeout: 10_000 })
+    .poll(async () => (await flight(page, false)).tick, { timeout: 10_000 })
     .toBe(start.tick + 4);
-  const mid = await flight(page);
-  expect(mid.count, "nothing vacuumed was taken at once").toBe(start.count);
+  const mid = await flight(page, false);
   expect(mid.regionIndex).toBe(start.regionIndex);
-  expect(start.sumM - mid.sumM).toBeCloseTo((start.count * 4 * LODESTONE_PULL_SPEED_MPS) / 60, 3);
+  const stepM = (4 * LODESTONE_PULL_SPEED_MPS) / 60;
+  for (const body of mid.far) {
+    expect([body.onGround, body.vacuumed], "nothing far was taken at once").toEqual([true, true]);
+    expect(body.closerM).toBeCloseTo(stepM, 6);
+  }
   await page.waitForTimeout(500);
   await page.screenshot({ path: resolve(SHOTS, "3-pulling.png") });
   await page.evaluate(() =>
