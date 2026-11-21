@@ -6,7 +6,7 @@
  * gold as a coin, a pouch and a heap. Each is built at unit size; the renderer scales a gold
  * lane by `GOLD_PICKUP_SCALE` and spins, bobs and pulses every lane (`09` §15.3). Every model
  * is centred on its pivot, so the registry lifts it off the ground like the orbs. A container's
- * front (a flap, a lock, a jewel) faces -Z, toward the camera at yaw 0 (`R-4.2`), so it shows
+ * front (a flap, a lock, a jewel) faces -Z, toward the follow camera at yaw 0 (`R-4.1`, `render/scene/camera-rig`), so it shows
  * with reduced motion on, when nothing spins.
  */
 
@@ -39,8 +39,8 @@ const SATCHEL: readonly ModelPart[] = [
   scaledPart(d, "sphere", [1.5, 1.1, 0.95], [0, -0.15, 0], "drop.rare"),
   scaledPart(d, "box", [1.1, 0.45, 0.7], [0, 0.3, 0], "drop.rare"),
   scaledPart(d, "box", [1.16, 0.08, 0.76], [0, 0.55, 0], "bark"),
-  scaledPart(d, "box", [1.16, 0.3, 0.08], [0, 0.42, -0.5], "bark"),
-  scaledPart(d, "octahedron", [0.24, 0.24, 0.1], [0, 0.27, -0.56], "flower_gold"),
+  scaledPart(d, "box", [1.16, 0.3, 0.08], [0, 0.42, -0.39], "bark"),
+  scaledPart(d, "octahedron", [0.24, 0.24, 0.1], [0, 0.27, -0.46], "flower_gold"),
   scaledPart(d, "box", [0.1, 0.7, 0.1], [-0.2, 0.84, 0], "ink", [0, 0, -35]),
   scaledPart(d, "box", [0.1, 0.7, 0.1], [0.2, 0.84, 0], "ink", [0, 0, 35]),
 ];

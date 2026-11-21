@@ -421,7 +421,7 @@ function staticMesh(
  * A static glTF's meshes as one geometry with a linear vertex colour from each material: a mesh
  * with several materials (a prop's palette slots) colours each material group from its own.
  */
-export function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferGeometry {
+function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferGeometry {
   const parts: BufferGeometry[] = [];
   scene.traverse((node) => {
     const mesh = node as Mesh;

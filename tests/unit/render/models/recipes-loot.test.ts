@@ -141,6 +141,20 @@ describe("gear containers read at the game camera — R-24.7, 16 §12.4", () => 
     expect(hueGap(jewel.color, "drop.ultimate")).toBeGreaterThanOrEqual(60);
   });
 
+  it("R-24.7, R-4.1: every container's front detail sits on the -Z side, toward the camera at yaw 0", () => {
+    const rare = lane(MESH_KIND.LOOT_GEAR_RARE).parts;
+    const epic = lane(MESH_KIND.LOOT_GEAR_EPIC).parts;
+    const ultimate = lane(MESH_KIND.LOOT_GEAR_ULTIMATE).parts;
+    const flap = rare.filter((p) => p.shape === "box" && p.color === "bark" && p.size[2] < 0.1);
+    const buckle = rare.filter((p) => p.color === "flower_gold");
+    const lock = epic.filter((p) => p.shape === "box" && p.color === "ink");
+    const jewel = ultimate.filter((p) => p.color === "drop.core");
+    for (const group of [flap, buckle, lock, jewel]) {
+      expect(group).toHaveLength(1);
+      expect(group[0]!.offset[2]).toBeLessThan(0);
+    }
+  });
+
   it("R-24.7: no gear container borrows a demon token", () => {
     for (const [, meshKind] of GEAR) {
       for (const p of lane(meshKind).parts) expect(p.color.startsWith("demon_")).toBe(false);

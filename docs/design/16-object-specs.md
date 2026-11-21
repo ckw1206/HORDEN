@@ -1115,7 +1115,7 @@ Pickups and projectiles are unlit with no outline (`09` §10.9). Sizes are fract
 | `loot_gear_epic` (19) | banded chest: a box body, a flat lid, two upright bands and a lid seam band, a lock plate at the front | body `drop.epic`, bands `stone`, lock `ink` |
 | `loot_gear_ultimate` (20) | ornate chest: a box body, a domed lid (a cylinder along X) with a lip over the front and back, eight corner caps (octahedra), a jewel at the front | body `drop.ultimate`, lid `bark`, caps `ink`, jewel `drop.core` |
 
-Unlit with no outline, two touching parts in one token draw as one flat shape, so a gear container's lid, flap, strap, caps and jewel take tokens other than the body's. A container's front faces `−Z`, toward the camera at yaw 0 (`R-4.2`), so it shows with reduced motion on.
+Unlit with no outline, two touching parts in one token draw as one flat shape, so a gear container's lid, flap, strap, caps and jewel take tokens other than the body's. A container's front faces `−Z`, toward the follow camera at yaw 0 (`R-4.1`, `render/scene/camera-rig`), so it shows with reduced motion on.
 
 `portal`: a torus ring of radius `OBJ_PORTAL_RADIUS_M`, a base cylinder, two crystal pillars (octahedra) beside it, and a face disc scaled by the charge fraction (`07` §9.4); tokens `sanctum_light`, `stone`, `sanctum_mid`, face `sky_horizon`. Outlined, an individual mesh (`09` §3.1).
 
