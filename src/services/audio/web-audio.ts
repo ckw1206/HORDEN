@@ -4,6 +4,7 @@
  * returns `null` and the mixer stays a no-op.
  */
 
+import { encodeWav, renderSynth, SYNTH_PREFIX } from "./synth";
 import type { AudioContextLike } from "./types";
 
 type ContextCtor = new (options?: { latencyHint?: string }) => AudioContextLike;
@@ -19,9 +20,13 @@ export function createBrowserContext(): AudioContextLike | null {
   return new Ctor({ latencyHint: "interactive" });
 }
 
-/** A loader of cue files under `baseUrl` (the folder that holds `impact/`, `ui/` and the rest). */
+/**
+ * A loader of cue files under `baseUrl` (the folder that holds `impact/`, `ui/` and the rest);
+ * a `synth:` path is rendered instead of fetched (`R-31.17`).
+ */
 export function createFileLoader(baseUrl: string): (path: string) => Promise<ArrayBuffer> {
   return async (path) => {
+    if (path.startsWith(SYNTH_PREFIX)) return encodeWav(renderSynth(path));
     const response = await fetch(`${baseUrl}${path}`);
     if (!response.ok) throw new Error(`audio: ${path} answered ${response.status}`);
     return response.arrayBuffer();

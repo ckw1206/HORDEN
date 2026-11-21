@@ -1,0 +1,218 @@
+/**
+ * `services/audio/synth` — the procedurally made attack sounds (`R-31.17`, `09` §9.3). L3.
+ *
+ * A cue file that starts with `synth:` is not fetched: the loader renders it here, once, at
+ * preload, into a 16-bit mono WAV that the mixer decodes like any other file, so the mixer and
+ * the cue path do not know the difference. Each sound is a recipe of layers (a tone, filtered
+ * noise, a crackle of noise pops, a plucked string), summed, peak-normalised to `SYNTH_PEAK`
+ * and faded at both ends so it does not click. Noise comes from a seeded generator, so the
+ * same recipe renders the same samples every time. Original work: no third-party source.
+ *
+ * Every recipe has two variants, `_a` and `_b`; `_b` takes another seed and every frequency
+ * times `SYNTH_VARIANT_PITCH`, so back-to-back plays differ (`R-31.7`). The layer values are
+ * this content's data records (`09` §9.3).
+ */
+
+import { createJitter } from "./mixer";
+
+export const SYNTH_PREFIX = "synth:";
+/** The sample rate the recipes render at; `decodeAudioData` resamples to the context's. */
+export const SYNTH_SAMPLE_RATE = 44100;
+/** `R-31.17`: every rendered sound peaks at this linear level. */
+export const SYNTH_PEAK = 0.9;
+/** `R-31.17`: the `_b` variant's frequency factor. */
+export const SYNTH_VARIANT_PITCH = 0.94;
+const FADE_S = 0.004;
+
+/** An envelope: a linear rise over `attack` seconds, then exponential decay with time constant `decay`. */
+interface Env {
+  readonly gain: number;
+  readonly attack: number;
+  readonly decay: number;
+  /** Seconds after the sound's start before this layer begins. */
+  readonly delay?: number;
+}
+interface Tone extends Env {
+  readonly kind: "tone";
+  readonly shape: "sine" | "square" | "saw";
+  /** Frequency at the start and at the end, swept exponentially, Hz. */
+  readonly f0: number;
+  readonly f1: number;
+}
+interface Noise extends Env {
+  readonly kind: "noise";
+  readonly filter: "low" | "band";
+  /** Cutoff (low-pass) or centre (band-pass) at the start and the end, Hz. */
+  readonly f0: number;
+  readonly f1: number;
+  readonly q: number;
+}
+interface Crackle extends Env {
+  readonly kind: "crackle";
+  /** Mean pops per second. */
+  readonly rate: number;
+  /** Time constant of one pop, seconds. */
+  readonly pop: number;
+}
+interface Pluck extends Env {
+  readonly kind: "pluck";
+  readonly f0: number;
+  /** Feedback of the string loop, below 1. */
+  readonly damping: number;
+}
+type Layer = Tone | Noise | Crackle | Pluck;
+
+interface Recipe {
+  readonly seconds: number;
+  /** Render backwards: a swell that ends on the attack. */
+  readonly reverse?: boolean;
+  readonly layers: readonly Layer[];
+}
+
+const tone = (shape: Tone["shape"], f0: number, f1: number, gain: number, attack: number, decay: number, delay = 0): Tone => ({ kind: "tone", shape, f0, f1, gain, attack, decay, delay }); // prettier-ignore
+const noise = (filter: Noise["filter"], f0: number, f1: number, q: number, gain: number, attack: number, decay: number): Noise => ({ kind: "noise", filter, f0, f1, q, gain, attack, decay }); // prettier-ignore
+const crackle = (rate: number, pop: number, gain: number, attack: number, decay: number): Crackle => ({ kind: "crackle", rate, pop, gain, attack, decay }); // prettier-ignore
+const pluck = (f0: number, damping: number, gain: number): Pluck => ({ kind: "pluck", f0, damping, gain, attack: 0.0005, decay: 1 }); // prettier-ignore
+
+/** The recipes, by name; the cue table (`R-31.14`) names `synth:<name>_a` and `synth:<name>_b`. */
+// prettier-ignore
+const RECIPES: Readonly<Record<string, Recipe>> = {
+  heavy_thump: { seconds: 0.18, layers: [tone("sine", 60, 42, 1, 0.004, 0.07), noise("low", 900, 150, 0.7, 0.5, 0.001, 0.02)] },
+  bow_twang: { seconds: 0.12, layers: [pluck(196, 0.996, 1), noise("band", 2500, 1200, 1.5, 0.25, 0.001, 0.02)] },
+  arrow_thunk: { seconds: 0.1, layers: [noise("low", 2500, 400, 0.8, 0.8, 0.0005, 0.015), tone("sine", 180, 90, 0.7, 0.001, 0.03)] },
+  fire_whoosh: { seconds: 0.3, layers: [noise("band", 300, 2200, 2, 1, 0.2, 0.08), noise("low", 400, 400, 0.7, 0.3, 0.15, 0.1)] },
+  fire_crackle: { seconds: 0.25, layers: [crackle(120, 0.004, 1, 0.001, 0.12), noise("low", 800, 300, 0.7, 0.35, 0.002, 0.08)] },
+  frost_shatter: { seconds: 0.25, layers: [noise("band", 5000, 3000, 1, 0.7, 0.0005, 0.03), tone("sine", 2637, 2637, 0.4, 0.0005, 0.06), tone("sine", 3520, 3520, 0.3, 0.0005, 0.05), tone("sine", 4699, 4699, 0.25, 0.0005, 0.04), crackle(200, 0.002, 0.4, 0.0005, 0.06)] },
+  shock_zap: { seconds: 0.2, layers: [tone("square", 110, 70, 0.5, 0.002, 0.08), tone("saw", 880, 220, 0.3, 0.001, 0.05), crackle(300, 0.002, 0.5, 0.001, 0.08)] },
+  shock_crackle: { seconds: 0.1, layers: [crackle(600, 0.0015, 1, 0.0005, 0.04), noise("band", 3500, 2500, 1, 0.4, 0.0005, 0.02)] },
+  earth_rumble: { seconds: 0.3, layers: [noise("low", 220, 90, 0.8, 1, 0.03, 0.12), tone("sine", 48, 38, 0.6, 0.01, 0.1)] },
+  poison_bubble: { seconds: 0.25, layers: [tone("sine", 320, 640, 0.6, 0.002, 0.03), tone("sine", 380, 760, 0.5, 0.002, 0.03, 0.07), tone("sine", 300, 600, 0.55, 0.002, 0.03, 0.14)] },
+  poison_splat: { seconds: 0.15, layers: [noise("low", 1500, 250, 1.2, 1, 0.001, 0.03), tone("sine", 140, 70, 0.5, 0.001, 0.04)] },
+  shadow_swell: { seconds: 0.35, reverse: true, layers: [noise("band", 600, 200, 3, 0.8, 0.002, 0.1), tone("sine", 110, 55, 0.5, 0.002, 0.12), tone("sine", 116, 58, 0.4, 0.002, 0.12)] },
+  shadow_hit: { seconds: 0.2, layers: [tone("sine", 90, 45, 0.7, 0.002, 0.06), tone("sine", 95, 47, 0.5, 0.002, 0.06), noise("band", 400, 150, 2, 0.5, 0.001, 0.05)] },
+  explosion: { seconds: 0.6, layers: [noise("low", 2400, 120, 0.7, 1, 0.003, 0.18), tone("sine", 55, 30, 0.7, 0.005, 0.15), crackle(60, 0.01, 0.3, 0.003, 0.2)] },
+};
+
+/** Every synth path a cue may name: `synth:<recipe>_a` and `synth:<recipe>_b`. */
+export const SYNTH_PATHS: readonly string[] = Object.keys(RECIPES).flatMap((name) => [
+  `${SYNTH_PREFIX}${name}_a`,
+  `${SYNTH_PREFIX}${name}_b`,
+]);
+
+function envelope(layer: Env, t: number): number {
+  const local = t - (layer.delay ?? 0);
+  if (local < 0) return 0;
+  if (local < layer.attack) return (layer.gain * local) / layer.attack;
+  return layer.gain * Math.exp(-(local - layer.attack) / layer.decay);
+}
+
+type Render = (layer: never, out: Float32Array, pitch: number, random: () => number) => void;
+
+const sweep = (f0: number, f1: number, i: number, n: number): number =>
+  f0 * Math.pow(f1 / f0, i / n);
+
+const WAVES: Readonly<Record<Tone["shape"], (phase: number) => number>> = {
+  sine: (phase) => Math.sin(2 * Math.PI * phase),
+  square: (phase) => (phase < 0.5 ? 1 : -1),
+  saw: (phase) => 2 * phase - 1,
+};
+
+const RENDER: Readonly<Record<Layer["kind"], Render>> = {
+  tone: ((layer: Tone, out, pitch) => {
+    let phase = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      phase = (phase + (sweep(layer.f0, layer.f1, i, out.length) * pitch) / SYNTH_SAMPLE_RATE) % 1;
+      out[i]! += WAVES[layer.shape](phase) * envelope(layer, i / SYNTH_SAMPLE_RATE);
+    }
+  }) as Render,
+  noise: ((layer: Noise, out, pitch, random) => {
+    // A state-variable filter (Chamberlin), cutoff swept exponentially.
+    let low = 0;
+    let band = 0;
+    const damp = 1 / layer.q;
+    for (let i = 0; i < out.length; i += 1) {
+      const fc = Math.min(6000, sweep(layer.f0, layer.f1, i, out.length) * pitch);
+      const f = 2 * Math.sin((Math.PI * fc) / SYNTH_SAMPLE_RATE);
+      const input = random() * 2 - 1;
+      low += f * band;
+      const high = input - low - damp * band;
+      band += f * high;
+      out[i]! += (layer.filter === "low" ? low : band) * envelope(layer, i / SYNTH_SAMPLE_RATE);
+    }
+  }) as Render,
+  crackle: ((layer: Crackle, out, _pitch, random) => {
+    const fall = Math.exp(-1 / (layer.pop * SYNTH_SAMPLE_RATE));
+    const chance = layer.rate / SYNTH_SAMPLE_RATE;
+    let level = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      if (random() < chance) level = 0.3 + 0.7 * random();
+      level *= fall;
+      out[i]! += level * (random() * 2 - 1) * envelope(layer, i / SYNTH_SAMPLE_RATE);
+    }
+  }) as Render,
+  pluck: ((layer: Pluck, out, pitch, random) => {
+    // Karplus-Strong: a noise burst circulating through an averaging delay line.
+    const line = new Float32Array(Math.max(2, Math.round(SYNTH_SAMPLE_RATE / (layer.f0 * pitch))));
+    for (let j = 0; j < line.length; j += 1) line[j] = random() * 2 - 1;
+    let k = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      const next = (k + 1) % line.length;
+      const y = line[k]!;
+      line[k] = layer.damping * 0.5 * (y + line[next]!);
+      k = next;
+      out[i]! += y * envelope(layer, i / SYNTH_SAMPLE_RATE);
+    }
+  }) as Render,
+};
+
+/** Render a synth path (`synth:<recipe>_a` or `_b`) to samples in `[-SYNTH_PEAK, SYNTH_PEAK]`. */
+export function renderSynth(path: string): Float32Array {
+  const id = path.startsWith(SYNTH_PREFIX) ? path.slice(SYNTH_PREFIX.length) : path;
+  const variant = id.slice(-2);
+  const recipe = RECIPES[id.slice(0, -2)];
+  if (recipe === undefined || (variant !== "_a" && variant !== "_b")) {
+    throw new Error(`audio: no synth recipe for ${path}`);
+  }
+  const b = variant === "_b";
+  const pitch = b ? SYNTH_VARIANT_PITCH : 1;
+  const random = createJitter(b ? 0x5eed0002 : 0x5eed0001);
+  const out = new Float32Array(Math.round(recipe.seconds * SYNTH_SAMPLE_RATE));
+  for (const layer of recipe.layers) RENDER[layer.kind](layer as never, out, pitch, random);
+  if (recipe.reverse === true) out.reverse();
+
+  let peak = 0;
+  for (let i = 0; i < out.length; i += 1) peak = Math.max(peak, Math.abs(out[i]!));
+  const scale = peak > 0 ? SYNTH_PEAK / peak : 0;
+  const fade = Math.round(FADE_S * SYNTH_SAMPLE_RATE);
+  for (let i = 0; i < out.length; i += 1) {
+    const edge = Math.min(1, i / fade, (out.length - 1 - i) / fade);
+    out[i] = out[i]! * scale * edge;
+  }
+  return out;
+}
+
+/** The samples as a 16-bit PCM mono WAV file, which every `decodeAudioData` reads. */
+export function encodeWav(samples: Float32Array): ArrayBuffer {
+  const bytes = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(bytes);
+  const text = (at: number, s: string): void => {
+    for (let i = 0; i < s.length; i += 1) view.setUint8(at + i, s.charCodeAt(i));
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, SYNTH_SAMPLE_RATE, true);
+  view.setUint32(28, SYNTH_SAMPLE_RATE * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i += 1) {
+    view.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, samples[i]!)) * 32767), true);
+  }
+  return bytes;
+}

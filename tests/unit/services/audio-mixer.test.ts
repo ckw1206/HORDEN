@@ -248,7 +248,7 @@ describe("R-31.6 cooldowns and the per-bus rate", () => {
 
   it("R-31.6: turns a storm of hits into at most AUDIO_RATE_PER_BUS_S sounds a second, then recovers", async () => {
     const r = await rig(10); // 10 ms files: voices never pile up, so only the rate limits
-    const storm = ["hit_light", "hit_melee", "hit_projectile", "enemy_death", "cast_projectile"];
+    const storm = ["hit_light", "hit_slash", "hit_projectile", "enemy_death", "cast_projectile"];
     let played = 0;
     for (let i = 0; i < 100; i += 1) {
       for (const cue of storm) if (r.mixer.play(cue)) played += 1;
@@ -262,7 +262,7 @@ describe("R-31.6 cooldowns and the per-bus rate", () => {
 
   it("R-31.6: does not count a never-steal cue against the rate (a boss telegraph stays audible)", async () => {
     const r = await rig(10);
-    const storm = ["hit_light", "hit_melee", "hit_projectile", "enemy_death", "cast_projectile"];
+    const storm = ["hit_light", "hit_slash", "hit_projectile", "enemy_death", "cast_projectile"];
     for (let i = 0; i < 30; i += 1) {
       for (const cue of storm) r.mixer.play(cue);
       r.tick(0.01);
@@ -273,7 +273,7 @@ describe("R-31.6 cooldowns and the per-bus rate", () => {
 
   it("R-31.6: rate-limits each bus on its own", async () => {
     const r = await rig(10);
-    const storm = ["hit_light", "hit_melee", "hit_projectile", "enemy_death", "cast_projectile"];
+    const storm = ["hit_light", "hit_slash", "hit_projectile", "enemy_death", "cast_projectile"];
     for (let i = 0; i < 40; i += 1) {
       for (const cue of storm) r.mixer.play(cue);
       r.tick(0.01);
@@ -361,14 +361,14 @@ describe("R-31.5 voice caps and priority eviction", () => {
     const r = await rig();
     const sfx = [
       "hit_light",
-      "hit_melee",
+      "hit_slash",
       "hit_projectile",
       "hit_area",
       "hit_ultimate",
-      "hit_heavy",
-      "hit_crit",
+      "hit_slam",
+      "hit_crit_ping",
       "enemy_death",
-      "cast_melee",
+      "cast_slash",
       "cast_projectile",
       "cast_area",
       "cast_support",

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun } from "./p2-flow";
-import { allCueFiles, CUE_DEFS, cueDef } from "@/services/audio";
+import { allCueFiles, CUE_DEFS, cueDef, EVENT_BINDINGS } from "@/services/audio";
 
 /**
  * `[P1-audio]` — sound reaches the browser's audio engine (`DECISIONS.md` D-540, `R-31.1`,
@@ -90,14 +90,9 @@ async function probeState(page: Page): Promise<Probe> {
 const filesOf = (...cues: string[]): Set<string> =>
   new Set(cues.flatMap((id) => [...cueDef(id)!.files]));
 
+// Every cue an enemy hit can play (`R-31.12`); a synthesized one has no file the probe sees.
 const HIT_FILES = filesOf(
-  "hit_light",
-  "hit_melee",
-  "hit_projectile",
-  "hit_area",
-  "hit_ultimate",
-  "hit_heavy",
-  "hit_crit",
+  ...EVENT_BINDINGS.DamageDealt!.cues.filter((cue) => cue !== "player_hurt"),
 );
 const KILL_FILES = filesOf("enemy_death");
 const CLICK_FILES = filesOf("ui_click", "ui_confirm", "ui_back", "ui_tab", "ui_hover");

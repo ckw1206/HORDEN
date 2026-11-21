@@ -17,6 +17,7 @@ import {
   UI_CUES,
 } from "@/services/audio";
 import * as constants from "@/services/audio/constants";
+import { SYNTH_PATHS, SYNTH_PREFIX } from "@/services/audio/synth";
 import { UI_CLICK_RULES } from "@/app/shell/audio-host";
 
 const REPO = resolve(import.meta.dirname, "../../..");
@@ -142,7 +143,6 @@ describe("R-31.15 and R-31.16 every cue is reachable and every reference is real
       "TelegraphStarted",
       "BossDefeated",
       "AbilityFired",
-      "UltimateUsed",
       "XpCollected",
       "EssenceBanked",
       "LootDropped",
@@ -164,8 +164,16 @@ describe("the shipped audio files (D-540)", () => {
     for (const file of readdirSync(dir)) if (file.endsWith(".ogg")) onDisk.push(`${pack}/${file}`);
   }
 
+  const packFiles = allCueFiles().filter((file) => !file.startsWith(SYNTH_PREFIX));
+
+  it("R-31.17: names only synth sounds that have a recipe, and uses every recipe", () => {
+    const named = allCueFiles().filter((file) => file.startsWith(SYNTH_PREFIX));
+    expect([...named].sort()).toEqual([...SYNTH_PATHS].sort());
+  });
+
   it("R-31.14: has every file the registry names, as a non-empty Ogg", () => {
-    for (const file of allCueFiles()) {
+    expect(packFiles.length).toBeGreaterThan(40);
+    for (const file of packFiles) {
       const bytes = readFileSync(resolve(AUDIO_DIR, file));
       expect(bytes.length, file).toBeGreaterThan(1000);
       expect(bytes.subarray(0, 4).toString("latin1"), file).toBe("OggS");
@@ -173,7 +181,7 @@ describe("the shipped audio files (D-540)", () => {
   });
 
   it("R-31.14: ships no file the registry does not use, and stays under 2 MB in all", () => {
-    expect([...onDisk].sort()).toEqual([...allCueFiles()].sort());
+    expect([...onDisk].sort()).toEqual([...packFiles].sort());
     const total = onDisk.reduce((sum, file) => sum + statSync(resolve(AUDIO_DIR, file)).size, 0);
     expect(total).toBeLessThan(2 * 1024 * 1024);
   });

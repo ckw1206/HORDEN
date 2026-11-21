@@ -452,7 +452,7 @@ Telegraphs must stay readable when 250 enemies and heavy VFX are on screen:
 
 ## 9. Audio architecture
 
-**Status: built (`DECISIONS.md` D-540, which lifted D-32's exclusion).** Every number is in `01` §31 (`R-31.*`); this section is the design they tune. Presentation only: the mixer reads events and the drawn snapshot, never sim state, and uses no sim clock or stream. **Nobody has listened to the mix**: the cue choices were made from file names and packs, and the gains and caps are starting values for an owner playtest. Looping music is not built (an open item, §9.4); the music bus carries stingers.
+**Status: built (`DECISIONS.md` D-540, which lifted D-32's exclusion; the attack cues D-580).** Every number is in `01` §31 (`R-31.*`); this section is the design they tune. Presentation only: the mixer reads events and the drawn snapshot, never sim state, and uses no sim clock or stream. **Nobody has listened to the mix**: the cue choices were made from file names and packs, and the gains and caps are starting values for an owner playtest. Looping music is not built (an open item, §9.4); the music bus carries stingers.
 
 ### 9.1 Howler versus raw Web Audio — the decision
 
@@ -480,16 +480,15 @@ AudioContext
 | Triggering event | Cue | Bus | Placed at |
 |---|---|---|---|
 | `DamageDealt` on the player | `player_hurt` | sfx | centred |
-| `DamageDealt`, critical | `hit_crit` | sfx | the target |
-| `DamageDealt`, at least `AUDIO_HEAVY_HIT_AMOUNT` | `hit_heavy` | sfx | the target |
-| `DamageDealt`, otherwise (`R-31.12`) | `hit_melee`, `hit_projectile`, `hit_area`, `hit_ultimate`, `hit_light` | sfx | the target |
+| `DamageDealt`, critical | `hit_crit_ping`, layered over the hit's own cue (below) | sfx | the target |
+| `DamageDealt`, at least `AUDIO_HEAVY_HIT_AMOUNT` | `hit_slam` | sfx | the target |
+| `DamageDealt`, otherwise (`R-31.12`, `R-31.18`) | the skill's hit cue: `hit_slash`, `hit_slam`, `hit_arrow`, `hit_fire`, `hit_explosion`, `hit_frost`, `hit_shock`, `hit_earth`, `hit_poison`, `hit_shadow`, `hit_projectile`, `hit_area`, `hit_ultimate`, or `hit_light` for no known skill | sfx | the target |
 | `EntityDied` (not the player) | `enemy_death` | sfx | the unit |
 | `TelegraphStarted` | `boss_telegraph` | sfx | the boss |
 | `BossPhaseChanged` | `boss_impact` | sfx | the boss |
 | `KnockbackApplied` on the player | `boss_impact` | sfx | centred |
 | `BossDefeated` | `stinger_boss_defeated` | music | centred |
-| `AbilityFired` (`R-31.12`) | `cast_melee`, `cast_projectile`, `cast_area`, `cast_support`, `cast_ultimate` | sfx | the cast origin |
-| `UltimateUsed` | `cast_ultimate` | sfx | centred |
+| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
 | `XpCollected` | `xp_pickup` (pitch rises with a streak, `R-31.9`) | sfx | centred |
 | `EssenceBanked` | `essence_pickup` (streak) | sfx | the award position |
 | `LootDropped` | `loot_drop` | sfx | the drop |
@@ -505,23 +504,19 @@ Every other event is silent. `RunStarted`, `RewardGranted`, `WaveStarted`, `Stat
 
 #### The cue-to-file table
 
-Files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`); the folder is the pack: `impact/` Impact Sounds, `rpg/` RPG Audio, `ui/` Interface Sounds, `jingle/` Music Jingles. **Chosen from names and sizes, not by ear.**
+Pack files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`); the folder is the pack: `impact/` Impact Sounds, `rpg/` RPG Audio, `ui/` Interface Sounds, `jingle/` Music Jingles. A `synth` row is rendered in code at preload (`R-31.17`, `services/audio/synth.ts`), each recipe as two variants `synth:<recipe>_a` and `_b`; it is original work. **Chosen from names, sizes and recipes, not by ear.** The pack has no glass impact or mining file, so the frost hit is synthesized and the earth hit uses the wood impacts; the arrow hit is synthesized rather than the soft impacts, which are the kill cue's.
 
 | Cue | Pack | Files (`.ogg`) |
 |---|---|---|
 | `hit_light` | impact/ | impactGeneric_light_000, impactGeneric_light_001, impactGeneric_light_002, impactGeneric_light_003 |
-| `hit_melee` | impact/ | impactMetal_light_000, impactMetal_light_001, impactMetal_light_002 |
 | `hit_projectile` | impact/ | impactTin_medium_000, impactTin_medium_001, impactTin_medium_002 |
 | `hit_area` | impact/ | impactPlate_medium_000, impactPlate_medium_001, impactPlate_medium_002 |
 | `hit_ultimate` | impact/ | impactMetal_heavy_000, impactMetal_heavy_001, impactMetal_heavy_002 |
-| `hit_heavy` | impact/ | impactPunch_heavy_000, impactPunch_heavy_001, impactPunch_heavy_002 |
-| `hit_crit` | impact/ | impactMetal_medium_000, impactMetal_medium_001, impactMetal_medium_002 |
 | `player_hurt` | impact/ | impactSoft_heavy_000, impactSoft_heavy_001, impactSoft_heavy_002 |
 | `player_stun` | impact/ | impactBell_heavy_002 (the bell of `cast_ultimate`, played 0.70 to 0.75 times speed) |
 | `enemy_death` | impact/ | impactSoft_medium_000, impactSoft_medium_001, impactSoft_medium_002 |
 | `boss_telegraph` | impact/ | impactBell_heavy_000, impactBell_heavy_001 |
 | `boss_impact` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002 |
-| `cast_melee` | rpg/ | knifeSlice, knifeSlice2, drawKnife1 |
 | `cast_projectile` | rpg/ | drawKnife2, drawKnife3, clothBelt |
 | `cast_area` | impact/ | impactWood_medium_000, impactWood_medium_001, impactWood_medium_002 |
 | `cast_support` | ui/ | confirmation_003, confirmation_004 |
@@ -545,6 +540,26 @@ Files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE
 | `stinger_victory` | jingle/ | jingles_STEEL07, jingles_STEEL02 |
 | `stinger_defeat` | jingle/ | jingles_SAX07 |
 | `stinger_boss_defeated` | jingle/ | jingles_STEEL01, jingles_STEEL14 |
+| `cast_slash` | rpg/ | knifeSlice, knifeSlice2, drawKnife1 |
+| `hit_slash` | impact/ | impactMetal_light_000, impactMetal_light_001, impactMetal_light_002 |
+| `cast_heavy` | synth | heavy_thump: a falling sub-bass thump with a low-passed noise click |
+| `hit_slam` | impact/ | impactPlate_heavy_000, impactPlate_heavy_001, impactPlate_heavy_002, impactPunch_heavy_000, impactPunch_heavy_001, impactPunch_heavy_002 |
+| `cast_bow` | synth | bow_twang: a short plucked string with a band-passed noise snap |
+| `hit_arrow` | synth | arrow_thunk: a low-passed noise knock over a falling low tone |
+| `cast_fire` | synth | fire_whoosh: noise through a rising band-pass |
+| `hit_fire` | synth | fire_crackle: a crackle of noise pops over low noise |
+| `cast_frost` | ui/ | glass_001, glass_002, glass_003 |
+| `hit_frost` | synth | frost_shatter: a high noise burst, three ringing partials and a fast crackle |
+| `cast_shock` | synth | shock_zap: a falling square buzz, a falling saw and a crackle |
+| `hit_shock` | synth | shock_crackle: a short dense crackle over band-passed noise |
+| `cast_earth` | synth | earth_rumble: falling low-passed noise under a sub-bass tone |
+| `hit_earth` | impact/ | impactWood_medium_000, impactWood_medium_001, impactWood_medium_002 |
+| `cast_poison` | synth | poison_bubble: three rising sine blips |
+| `hit_poison` | synth | poison_splat: a low-passed noise splat over a falling low tone |
+| `cast_shadow` | synth | shadow_swell: two detuned low tones and resonant noise, played backwards (a swell) |
+| `hit_shadow` | synth | shadow_hit: two detuned falling low tones and band-passed noise |
+| `hit_crit_ping` | impact/ | impactMetal_medium_000, impactMetal_medium_001, impactMetal_medium_002 (its `R-31.14` pitch range is high, so it rings over the hit's own cue) |
+| `hit_explosion` | synth | explosion: noise under a falling low-pass, a falling sub-bass tone and sparse pops |
 
 ### 9.4 Music
 

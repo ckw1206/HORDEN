@@ -5,10 +5,11 @@
  * the registry covers them and that no cue is orphaned) and the function that picks one from
  * the event. Adding a sound for an event is one entry here; nothing branches on a kind.
  * A world sound is placed with `positionOf`, looked up only after the mixer says the cue
- * would sound, so a crowd's dropped plays cost no lookup.
+ * would sound, so a crowd's dropped plays cost no lookup. `UltimateUsed` has no entry: the
+ * ultimate's own `AbilityFired`, emitted beside it, plays `cast_ultimate` once (`R-31.12`).
  */
 
-import { ABILITY_DEFS, abilityRowOf } from "@/content/abilities";
+import { ABILITY_DEFS, abilityRowOf, type AbilityDef } from "@/content/abilities";
 import type { EventKind, GameEvent } from "@/core/events";
 import { AUDIO_HEAVY_HIT_AMOUNT } from "./constants";
 import type { Mixer } from "./mixer";
@@ -33,42 +34,101 @@ export interface EventBinding {
   play(event: GameEvent, ctx: BindContext): void;
 }
 
-const CAST_BY_DELIVERY: Readonly<Record<string, string>> = {
-  melee_arc: "cast_melee",
-  projectile: "cast_projectile",
-  chain: "cast_projectile",
-  aoe_burst: "cast_area",
-  ground_zone: "cast_area",
-  ground_line: "cast_area",
-  aura: "cast_support",
-  self_buff: "cast_support",
-  summon: "cast_support",
-};
-
-const HIT_BY_DELIVERY: Readonly<Record<string, string>> = {
-  melee_arc: "hit_melee",
-  projectile: "hit_projectile",
-  chain: "hit_projectile",
-  aoe_burst: "hit_area",
-  ground_zone: "hit_area",
-  ground_line: "hit_area",
-  aura: "hit_area",
-};
-
-/** The cue of a skill's cast (`R-31.15`): the ultimate's, else the delivery kind's. */
-export function castCueOf(skillId: string): string {
-  const row = abilityRowOf(skillId);
-  if (row < 0) return "cast_melee";
-  const def = ABILITY_DEFS[row]!;
-  return def.isUltimate ? "cast_ultimate" : (CAST_BY_DELIVERY[def.deliveryKind] ?? "cast_area");
+/** The cast and the hit cue of a kind of attack (`R-31.12`, `R-31.18`). */
+export interface AttackCues {
+  readonly cast: string;
+  readonly hit: string;
 }
 
-/** The cue of a hit a skill lands (`R-31.15`); a hit with no known skill is the light one. */
+/**
+ * The attack cues by `deliveryKind/element`, either side `*` (`R-31.18`). A skill takes the
+ * exact pair, else its element's row, else its delivery kind's row.
+ */
+const ATTACK_CUES: Readonly<Record<string, AttackCues>> = {
+  "melee_arc/*": { cast: "cast_slash", hit: "hit_slash" },
+  "projectile/*": { cast: "cast_projectile", hit: "hit_projectile" },
+  "chain/*": { cast: "cast_projectile", hit: "hit_projectile" },
+  "aoe_burst/*": { cast: "cast_area", hit: "hit_area" },
+  "ground_zone/*": { cast: "cast_area", hit: "hit_area" },
+  "ground_line/*": { cast: "cast_area", hit: "hit_area" },
+  "aura/*": { cast: "cast_support", hit: "hit_area" },
+  "self_buff/*": { cast: "cast_support", hit: "hit_light" },
+  "summon/*": { cast: "cast_support", hit: "hit_light" },
+  "*/Fire": { cast: "cast_fire", hit: "hit_fire" },
+  "*/Water": { cast: "cast_frost", hit: "hit_frost" },
+  "*/Lightning": { cast: "cast_shock", hit: "hit_shock" },
+  "*/Earth": { cast: "cast_earth", hit: "hit_earth" },
+  "*/Shadow": { cast: "cast_shadow", hit: "hit_shadow" },
+  "aoe_burst/Fire": { cast: "cast_fire", hit: "hit_explosion" },
+};
+
+/**
+ * Skills whose sound is not their kind's (`R-31.18`): the bow's arrows, the poisons, the
+ * thrown blades and the eruptions. A missing side keeps the table's cue.
+ */
+const ATTACK_CUE_OVERRIDES: Readonly<Record<string, Partial<AttackCues>>> = {
+  swiftshot: { cast: "cast_bow", hit: "hit_arrow" },
+  skyfall_volley: { cast: "cast_bow", hit: "hit_arrow" },
+  ember_arrow: { cast: "cast_bow" },
+  rime_arrow: { cast: "cast_bow" },
+  storm_arrow: { cast: "cast_bow" },
+  venom_arrow: { cast: "cast_bow", hit: "hit_poison" },
+  creeping_blight: { cast: "cast_poison", hit: "hit_poison" },
+  cleaving_wave: { cast: "cast_slash", hit: "hit_slash" },
+  wheeling_blade: { cast: "cast_slash", hit: "hit_slash" },
+  stone_eruption: { cast: "cast_heavy", hit: "hit_slam" },
+  thornline_eruption: { cast: "cast_heavy", hit: "hit_slam" },
+  sundering_arc: { hit: "hit_slam" },
+  pyre_cataclysm: { hit: "hit_explosion" },
+};
+
+const FALLBACK: AttackCues = { cast: "cast_area", hit: "hit_light" };
+
+/**
+ * The cues of a skill (`R-31.18`). An ultimate casts `cast_ultimate`; its hit is its
+ * override's, else `hit_ultimate`.
+ */
+export function attackCuesFor(
+  def: Pick<AbilityDef, "id" | "deliveryKind" | "element" | "isUltimate">,
+): AttackCues {
+  const table =
+    ATTACK_CUES[`${def.deliveryKind}/${def.element}`] ??
+    ATTACK_CUES[`*/${def.element}`] ??
+    ATTACK_CUES[`${def.deliveryKind}/*`] ??
+    FALLBACK;
+  const override = ATTACK_CUE_OVERRIDES[def.id];
+  return {
+    cast: def.isUltimate ? "cast_ultimate" : (override?.cast ?? table.cast),
+    hit: override?.hit ?? (def.isUltimate ? "hit_ultimate" : table.hit),
+  };
+}
+
+/** Each ability row's cues, resolved once at load so a play reads an array. */
+const CUES_BY_ROW: readonly AttackCues[] = ABILITY_DEFS.map(attackCuesFor);
+
+const distinct = (cues: readonly string[]): readonly string[] => [...new Set(cues)];
+const TABLE_CUES = Object.values(ATTACK_CUES);
+const CAST_CUES = distinct([
+  "cast_slash",
+  ...CUES_BY_ROW.map((c) => c.cast),
+  ...TABLE_CUES.map((c) => c.cast),
+]);
+const HIT_CUES = distinct([
+  "hit_light",
+  ...CUES_BY_ROW.map((c) => c.hit),
+  ...TABLE_CUES.map((c) => c.hit),
+]);
+
+/** The cue of a skill's cast (`R-31.12`, `R-31.18`): the ultimate's, else its attack's. */
+export function castCueOf(skillId: string): string {
+  const row = abilityRowOf(skillId);
+  return row < 0 ? "cast_slash" : CUES_BY_ROW[row]!.cast;
+}
+
+/** The cue of a hit a skill lands (`R-31.12`, `R-31.18`); with no known skill, the light one. */
 export function hitCueOf(skillId: string | null): string {
   const row = skillId === null ? -1 : abilityRowOf(skillId);
-  if (row < 0) return "hit_light";
-  const def = ABILITY_DEFS[row]!;
-  return def.isUltimate ? "hit_ultimate" : (HIT_BY_DELIVERY[def.deliveryKind] ?? "hit_light");
+  return row < 0 ? "hit_light" : CUES_BY_ROW[row]!.hit;
 }
 
 const point: GroundPoint = { x: 0, z: 0 };
@@ -90,28 +150,20 @@ function single(cue: string, play: (event: GameEvent, ctx: BindContext) => void)
 
 export const EVENT_BINDINGS: Readonly<Partial<Record<EventKind, EventBinding>>> = {
   DamageDealt: {
-    cues: [
-      "player_hurt",
-      "hit_crit",
-      "hit_heavy",
-      "hit_light",
-      "hit_melee",
-      "hit_projectile",
-      "hit_area",
-      "hit_ultimate",
-    ],
+    cues: distinct(["player_hurt", "hit_slam", "hit_crit_ping", ...HIT_CUES]),
     play(event, ctx) {
       const e = event as GameEvent<"DamageDealt">;
       if (e.targetHandle === ctx.playerHandle) {
         playPlain(ctx, "player_hurt");
         return;
       }
-      const cue = e.wasCrit
-        ? "hit_crit"
-        : e.amount >= AUDIO_HEAVY_HIT_AMOUNT
-          ? "hit_heavy"
-          : hitCueOf(e.abilityId);
-      playAt(ctx, cue, e.targetHandle);
+      // A critical hit layers the ping over the hit's own cue (`R-31.12`).
+      playAt(
+        ctx,
+        e.amount >= AUDIO_HEAVY_HIT_AMOUNT ? "hit_slam" : hitCueOf(e.abilityId),
+        e.targetHandle,
+      );
+      if (e.wasCrit) playAt(ctx, "hit_crit_ping", e.targetHandle);
     },
   },
   EntityDied: single("enemy_death", (event, ctx) => {
@@ -133,7 +185,7 @@ export const EVENT_BINDINGS: Readonly<Partial<Record<EventKind, EventBinding>>> 
     playPlain(ctx, "stinger_boss_defeated"),
   ),
   AbilityFired: {
-    cues: ["cast_melee", "cast_projectile", "cast_area", "cast_support", "cast_ultimate"],
+    cues: CAST_CUES,
     play(event, ctx) {
       const e = event as GameEvent<"AbilityFired">;
       const cue = castCueOf(e.abilityId);
@@ -141,7 +193,6 @@ export const EVENT_BINDINGS: Readonly<Partial<Record<EventKind, EventBinding>>> 
       ctx.mixer.play(cue, { x: e.origin.x, z: e.origin.z });
     },
   },
-  UltimateUsed: single("cast_ultimate", (_event, ctx) => playPlain(ctx, "cast_ultimate")),
   XpCollected: single("xp_pickup", (_event, ctx) => playPlain(ctx, "xp_pickup")),
   EssenceBanked: single("essence_pickup", (event, ctx) => {
     const e = event as GameEvent<"EssenceBanked">;

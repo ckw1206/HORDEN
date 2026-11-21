@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { ABILITY_DEFS } from "@/content/abilities";
 import type { GameEvent } from "@/core/events";
+import { attackCuesFor } from "@/services/audio/bindings";
 import {
   castCueOf,
   createLocomotion,
@@ -78,20 +79,58 @@ describe("R-31.12 which cue a hit and a cast play", () => {
     }
   });
 
-  it("R-31.12: gives the three delivery families their own cues and an ultimate its own", () => {
-    const of = (kind: string) =>
-      ABILITY_DEFS.find((d) => d.deliveryKind === kind && !d.isUltimate)!.id;
-    expect(castCueOf(of("melee_arc"))).toBe("cast_melee");
-    expect(hitCueOf(of("melee_arc"))).toBe("hit_melee");
-    expect(castCueOf(of("projectile"))).toBe("cast_projectile");
-    expect(hitCueOf(of("projectile"))).toBe("hit_projectile");
-    expect(castCueOf(of("ground_zone"))).toBe("cast_area");
-    expect(hitCueOf(of("ground_zone"))).toBe("hit_area");
-    expect(castCueOf(of("aura"))).toBe("cast_support");
-    expect(hitCueOf(of("aura"))).toBe("hit_area");
-    const ultimate = ABILITY_DEFS.find((d) => d.isUltimate)!.id;
-    expect(castCueOf(ultimate)).toBe("cast_ultimate");
-    expect(hitCueOf(ultimate)).toBe("hit_ultimate");
+  // The D-580 attack table, written out per skill: [cast, hit].
+  const EXPECTED: Record<string, readonly [string, string]> = {
+    bramble_sweep: ["cast_slash", "hit_slash"],
+    cleave: ["cast_slash", "hit_slash"],
+    thornstorm_flurry: ["cast_slash", "hit_slash"],
+    cleaving_wave: ["cast_slash", "hit_slash"],
+    wheeling_blade: ["cast_slash", "hit_slash"],
+    stone_eruption: ["cast_heavy", "hit_slam"],
+    thornline_eruption: ["cast_heavy", "hit_slam"],
+    sundering_arc: ["cast_ultimate", "hit_slam"],
+    swiftshot: ["cast_bow", "hit_arrow"],
+    skyfall_volley: ["cast_bow", "hit_arrow"],
+    ember_arrow: ["cast_bow", "hit_fire"],
+    rime_arrow: ["cast_bow", "hit_frost"],
+    storm_arrow: ["cast_bow", "hit_shock"],
+    venom_arrow: ["cast_bow", "hit_poison"],
+    cinder_bolt: ["cast_fire", "hit_fire"],
+    ember_mote: ["cast_fire", "hit_fire"],
+    inferno_maelstrom: ["cast_fire", "hit_fire"],
+    flame_nova: ["cast_fire", "hit_explosion"],
+    pyre_cataclysm: ["cast_ultimate", "hit_explosion"],
+    frost_shard: ["cast_frost", "hit_frost"],
+    tide_lance: ["cast_frost", "hit_frost"],
+    glacial_bloom: ["cast_frost", "hit_frost"],
+    deep_current: ["cast_frost", "hit_frost"],
+    voltaic_arc: ["cast_shock", "hit_shock"],
+    root_network: ["cast_earth", "hit_earth"],
+    creeping_blight: ["cast_poison", "hit_poison"],
+    umbral_darts: ["cast_shadow", "hit_shadow"],
+    umbral_tempest: ["cast_shadow", "hit_shadow"],
+    quickening_gale: ["cast_ultimate", "hit_ultimate"],
+    verdant_maw: ["cast_ultimate", "hit_ultimate"],
+  };
+
+  it("R-31.18: gives every skill the cast and hit cue of its attack kind, element and override", () => {
+    expect(Object.keys(EXPECTED).sort()).toEqual(ABILITY_DEFS.map((d) => d.id).sort());
+    for (const def of ABILITY_DEFS) {
+      expect([castCueOf(def.id), hitCueOf(def.id)], def.id).toEqual(EXPECTED[def.id]);
+    }
+  });
+
+  it("R-31.18: falls back to the delivery kind's cues for a physical skill with no row of its own", () => {
+    const of = (deliveryKind: string, element = "Physical", isUltimate = false) =>
+      attackCuesFor({ id: "no_such_skill", deliveryKind, element, isUltimate } as never);
+    expect(of("projectile")).toEqual({ cast: "cast_projectile", hit: "hit_projectile" });
+    expect(of("chain")).toEqual({ cast: "cast_projectile", hit: "hit_projectile" });
+    expect(of("ground_zone")).toEqual({ cast: "cast_area", hit: "hit_area" });
+    expect(of("aura")).toEqual({ cast: "cast_support", hit: "hit_area" });
+    expect(of("summon")).toEqual({ cast: "cast_support", hit: "hit_light" });
+    expect(of("melee_arc", "Fire")).toEqual({ cast: "cast_fire", hit: "hit_fire" });
+    expect(of("aoe_burst", "Fire")).toEqual({ cast: "cast_fire", hit: "hit_explosion" });
+    expect(of("aoe_burst", "Water", true)).toEqual({ cast: "cast_ultimate", hit: "hit_ultimate" });
   });
 
   it("R-31.12: falls back to the light hit for an unknown skill or none", () => {
@@ -109,18 +148,31 @@ describe("R-31.15 events to cues", () => {
     expect(played).toEqual([{ cue: "player_hurt" }]);
   });
 
-  it("R-31.12: picks crit over heavy over the delivery cue for a hit on an enemy, placed at the target", () => {
+  it("R-31.12: plays heavy over the attack's cue and layers the crit ping over either, placed at the target", () => {
     const { ctx, played } = context({ at: { 100: [4, -3] } });
+    fire(damage({ wasCrit: true, amount: 1, abilityId: "frost_shard" }), ctx);
     fire(damage({ wasCrit: true, amount: 1000, abilityId: melee }), ctx);
     fire(damage({ amount: AUDIO_HEAVY_HIT_AMOUNT, abilityId: melee }), ctx);
     fire(damage({ amount: AUDIO_HEAVY_HIT_AMOUNT - 1, abilityId: melee }), ctx);
     fire(damage({ amount: 1, abilityId: null }), ctx);
     expect(played).toEqual([
-      { cue: "hit_crit", x: 4, z: -3 },
-      { cue: "hit_heavy", x: 4, z: -3 },
-      { cue: "hit_melee", x: 4, z: -3 },
+      { cue: "hit_frost", x: 4, z: -3 },
+      { cue: "hit_crit_ping", x: 4, z: -3 },
+      { cue: "hit_slam", x: 4, z: -3 },
+      { cue: "hit_crit_ping", x: 4, z: -3 },
+      { cue: "hit_slam", x: 4, z: -3 },
+      { cue: "hit_slash", x: 4, z: -3 },
       { cue: "hit_light", x: 4, z: -3 },
     ]);
+  });
+
+  it("R-31.12: plays an ultimate's cast once, from its AbilityFired, not again for UltimateUsed", () => {
+    const { ctx, played } = context();
+    const ultimate = ABILITY_DEFS.find((d) => d.isUltimate)!.id;
+    const origin = { x: 1, y: 0, z: 2 };
+    fire({ kind: "AbilityFired", tick: 1, ownerHandle: 7, abilityId: ultimate, slotIndex: 255, targetHandle: 0, origin }, ctx); // prettier-ignore
+    fire({ kind: "UltimateUsed", tick: 1, ownerHandle: 7, abilityId: ultimate }, ctx);
+    expect(played).toEqual([{ cue: "cast_ultimate", x: 1, z: 2 }]);
   });
 
   it("R-31.15: plays a hit centred when the target is not drawn, and looks nothing up when the mixer would drop it", () => {
@@ -178,7 +230,6 @@ describe("R-31.15 events to cues", () => {
       },
       ctx,
     );
-    fire({ kind: "UltimateUsed", tick: 1, ownerHandle: 7, abilityId: "x" }, ctx);
     fire({ kind: "XpCollected", tick: 1, orbValue: 1, totalXp: 1, level: 1 }, ctx);
     fire({ kind: "EssenceBanked", tick: 1, amount: 1, reason: "kill", total: 1, x: 6, z: 7 }, ctx);
     fire(
@@ -197,8 +248,7 @@ describe("R-31.15 events to cues", () => {
     fire({ kind: "LootCollected", tick: 1, lootIndex: 0 }, ctx);
     fire({ kind: "GoldMerged", tick: 1, lootIndex: 0, amount: 1 }, ctx);
     expect(played).toEqual([
-      { cue: "cast_melee", x: 3, z: 4 },
-      { cue: "cast_ultimate" },
+      { cue: "cast_slash", x: 3, z: 4 },
       { cue: "xp_pickup" },
       { cue: "essence_pickup", x: 6, z: 7 },
       { cue: "loot_drop", x: 1, z: 2 },
@@ -226,7 +276,13 @@ describe("R-31.15 events to cues", () => {
   });
 
   it("R-31.15: has no binding for an event that stays silent", () => {
-    for (const kind of ["RunStarted", "EntitySpawned", "WaveStarted", "DamageEvaded"] as const) {
+    for (const kind of [
+      "RunStarted",
+      "EntitySpawned",
+      "WaveStarted",
+      "DamageEvaded",
+      "UltimateUsed",
+    ] as const) {
       expect(EVENT_BINDINGS[kind], kind).toBeUndefined();
     }
   });

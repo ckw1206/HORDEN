@@ -146,7 +146,7 @@ const BUS_IDS: readonly BusId[] = ["sfx", "ui", "music"];
 const POOL_SIZE = AUDIO_VOICES_SFX + AUDIO_VOICES_UI + AUDIO_VOICES_MUSIC;
 
 /** A small seeded generator (mulberry32): the audio-only jitter stream (`R-31.7`). */
-function createJitter(seed: number): () => number {
+export function createJitter(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

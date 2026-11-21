@@ -2445,7 +2445,7 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 
 ## 31. Audio
 
-**Status: built.** Presentation only (`09` §9): nothing here reads sim state beyond the published events and snapshot, draws from a sim stream, reads a clock inside the deterministic core, or changes the hash. Every number below is a presentation tunable, chosen by proxy for a mix nobody has yet listened to; an owner playtest is the first real test of all of them. The sounds are CC0 files from four Kenney packs (`DECISIONS.md` D-540). Looping music is not built: the music bus carries stingers only.
+**Status: built.** Presentation only (`09` §9): nothing here reads sim state beyond the published events and snapshot, draws from a sim stream, reads a clock inside the deterministic core, or changes the hash. Every number below is a presentation tunable, chosen by proxy for a mix nobody has yet listened to; an owner playtest is the first real test of all of them. The sounds are CC0 files from four Kenney packs (`DECISIONS.md` D-540) and, for the attack cues, sounds rendered in code (R-31.17, D-580). Looping music is not built: the music bus carries stingers only.
 
 **R-31.1 — Silent without audio.** The mixer is created on the first user gesture (browsers keep an `AudioContext` suspended until then) and resumed on later gestures after an interruption. A play before the unlock, with no `AudioContext`, or for an unknown cue is dropped and counted, never queued. The game plays the same, silently, in every one of those cases.
 
@@ -2469,7 +2469,7 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 
 **R-31.11 — Locomotion cues.** The sim emits no dash, jump, landing or step event, so these are read off the drawn player: a ground speed above `AUDIO_DASH_SPEED_MPS`, newly reached, is a dash; leaving the ground while climbing faster than `AUDIO_JUMP_RISE_MPS` is a jump; touching down is a landing; and each `AUDIO_STEP_STRIDE_M` of ground covered on foot (not dashing, faster than a standstill) is a step. A frame gap over a quarter second, or a restart, only re-baselines. A paused frame makes none of these sounds.
 
-**R-31.12 — Which hit cue.** A hit on the player is `player_hurt`. A critical hit on anything else is `hit_crit`; a non-critical hit of at least `AUDIO_HEAVY_HIT_AMOUNT` damage is `hit_heavy`; every other hit is the cue of the delivery kind of the skill that dealt it (`melee_arc` melee, `projectile` and `chain` projectile, the burst, zone, line and aura kinds area, an ultimate its own), or `hit_light` when the skill is unknown. A cast is the same by delivery kind (`aura`, `self_buff` and `summon` are `cast_support`).
+**R-31.12 — Which hit cue.** A hit on the player is `player_hurt`. A hit on anything else of at least `AUDIO_HEAVY_HIT_AMOUNT` damage is `hit_slam`; every other hit is the hit cue of the skill that dealt it (R-31.18), or `hit_light` when the skill is unknown. A critical hit plays `hit_crit_ping` as well, layered over that cue, not instead of it. A cast is the skill's cast cue (R-31.18), `cast_slash` for an unknown skill. An ultimate's cast sounds once: its `AbilityFired` plays `cast_ultimate` and `UltimateUsed`, emitted beside it, has no binding.
 
 **R-31.13 — Loading and queue.** The audio code is its own chunk and the files are fetched after the page loads, `AUDIO_PRELOAD_CONCURRENCY` at a time, decoded once and kept; a cue whose file failed to load or decode is silent (counted as dropped). A frame queues at most `AUDIO_QUEUE_CAPACITY` events for the mixer; later ones are dropped.
 
@@ -2478,18 +2478,14 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 | Cue | Bus | Gain | Pitch min | Pitch max | Cooldown s | Voices | Priority | Spatial | Streak |
 |---|---|---|---|---|---|---|---|---|---|
 | `hit_light` | sfx | 0.5 | 0.92 | 1.08 | 0.05 | 3 | 0 | yes | no |
-| `hit_melee` | sfx | 0.55 | 0.92 | 1.06 | 0.06 | 3 | 0 | yes | no |
 | `hit_projectile` | sfx | 0.5 | 0.95 | 1.1 | 0.06 | 3 | 0 | yes | no |
 | `hit_area` | sfx | 0.5 | 0.9 | 1.05 | 0.08 | 2 | 0 | yes | no |
 | `hit_ultimate` | sfx | 0.8 | 0.95 | 1 | 0.1 | 2 | 1 | yes | no |
-| `hit_heavy` | sfx | 0.7 | 0.9 | 1 | 0.08 | 2 | 1 | yes | no |
-| `hit_crit` | sfx | 0.7 | 1 | 1.15 | 0.08 | 2 | 1 | yes | no |
 | `player_hurt` | sfx | 0.85 | 0.95 | 1.05 | 0.12 | 2 | 2 | no | no |
 | `player_stun` | sfx | 0.8 | 0.7 | 0.75 | 0.3 | 1 | 2 | no | no |
 | `enemy_death` | sfx | 0.45 | 0.85 | 1.15 | 0.05 | 4 | 0 | yes | no |
 | `boss_telegraph` | sfx | 0.8 | 0.98 | 1.02 | 0.5 | 2 | 2 | yes | no |
 | `boss_impact` | sfx | 0.9 | 0.95 | 1 | 0.2 | 2 | 2 | yes | no |
-| `cast_melee` | sfx | 0.4 | 0.95 | 1.1 | 0.08 | 2 | 1 | yes | no |
 | `cast_projectile` | sfx | 0.3 | 0.9 | 1.15 | 0.06 | 3 | 0 | yes | no |
 | `cast_area` | sfx | 0.5 | 0.95 | 1.05 | 0.12 | 2 | 1 | yes | no |
 | `cast_support` | sfx | 0.4 | 0.98 | 1.05 | 0.15 | 1 | 1 | yes | no |
@@ -2513,10 +2509,36 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 | `stinger_victory` | music | 0.8 | 1 | 1 | 1 | 1 | 2 | no | no |
 | `stinger_defeat` | music | 0.8 | 1 | 1 | 1 | 1 | 2 | no | no |
 | `stinger_boss_defeated` | music | 0.8 | 1 | 1 | 1 | 1 | 2 | no | no |
+| `cast_slash` | sfx | 0.4 | 0.95 | 1.1 | 0.08 | 2 | 1 | yes | no |
+| `hit_slash` | sfx | 0.55 | 0.92 | 1.06 | 0.06 | 2 | 0 | yes | no |
+| `cast_heavy` | sfx | 0.6 | 0.95 | 1.05 | 0.12 | 2 | 1 | yes | no |
+| `hit_slam` | sfx | 0.7 | 0.9 | 1 | 0.1 | 2 | 0 | yes | no |
+| `cast_bow` | sfx | 0.4 | 0.95 | 1.08 | 0.06 | 2 | 1 | yes | no |
+| `hit_arrow` | sfx | 0.5 | 0.92 | 1.08 | 0.06 | 2 | 0 | yes | no |
+| `cast_fire` | sfx | 0.45 | 0.95 | 1.08 | 0.1 | 2 | 1 | yes | no |
+| `hit_fire` | sfx | 0.45 | 0.92 | 1.08 | 0.08 | 2 | 0 | yes | no |
+| `cast_frost` | sfx | 0.4 | 0.95 | 1.05 | 0.1 | 2 | 1 | yes | no |
+| `hit_frost` | sfx | 0.45 | 0.95 | 1.1 | 0.08 | 2 | 0 | yes | no |
+| `cast_shock` | sfx | 0.4 | 0.95 | 1.08 | 0.1 | 2 | 1 | yes | no |
+| `hit_shock` | sfx | 0.45 | 0.92 | 1.1 | 0.06 | 2 | 0 | yes | no |
+| `cast_earth` | sfx | 0.5 | 0.95 | 1.05 | 0.12 | 2 | 1 | yes | no |
+| `hit_earth` | sfx | 0.5 | 0.92 | 1.05 | 0.08 | 2 | 0 | yes | no |
+| `cast_poison` | sfx | 0.4 | 0.95 | 1.1 | 0.1 | 2 | 1 | yes | no |
+| `hit_poison` | sfx | 0.45 | 0.92 | 1.08 | 0.08 | 2 | 0 | yes | no |
+| `cast_shadow` | sfx | 0.45 | 0.95 | 1.05 | 0.12 | 2 | 1 | yes | no |
+| `hit_shadow` | sfx | 0.5 | 0.92 | 1.05 | 0.08 | 2 | 0 | yes | no |
+| `hit_crit_ping` | sfx | 0.6 | 1.25 | 1.4 | 0.08 | 2 | 1 | yes | no |
+| `hit_explosion` | sfx | 0.7 | 0.92 | 1.02 | 0.12 | 2 | 1 | yes | no |
+
+The rows from `cast_slash` on are the attack cues of `DECISIONS.md` D-580: each has 2 voices, a cooldown of 0.06 to 0.12 s, and priority 0 for a hit and 1 for a cast, the explosion and the crit layer. `cast_slash`, `hit_slash`, `hit_slam` and `hit_crit_ping` replace the retired `cast_melee`, `hit_melee`, `hit_heavy` and `hit_crit` and play the same files (`hit_slam` adds the boss-impact plates).
 
 **R-31.15 — Event bindings.** Each sim event that sounds has one binding in `src/services/audio/bindings.ts`, listed in `09` §9.3; an event with no binding is silent. Every binding names the cues it can play, and every cue in R-31.14 is played by a binding, the UI host (R-31.16) or the locomotion tracker (R-31.11).
 
 **R-31.16 — Menu sounds.** A pointer entering a button is `ui_hover`; a click is `ui_error` on a button marked `aria-disabled`, else `ui_back`, `ui_tab` or `ui_confirm` by the button's `data-testid` (`app/shell/audio-host`'s rule table), else `ui_click`.
+
+**R-31.17 — Procedural sounds.** A cue file named `synth:<recipe>_a` or `synth:<recipe>_b` is not fetched: `src/services/audio/synth.ts` renders its recipe once, at preload, into a 16-bit mono WAV that the mixer decodes like any other file (R-31.13), so the cue rules (R-31.5 to R-31.8) apply unchanged and nothing is rendered per play. A recipe is a sum of layers (a swept tone, filtered noise, a crackle of noise pops, a plucked string) peak-normalised to 0.9 and faded at both ends; its noise comes from a seeded generator, so a render is the same every time. The `_b` variant takes another seed and every frequency times 0.94. The recipes are original work and need no licence (`09` §9.3 lists which cue plays which).
+
+**R-31.18 — Attack cues.** A skill's cast and hit cue come from one table in `src/services/audio/bindings.ts` keyed by `deliveryKind/element`, either side a wildcard: the exact pair first, then the element's row, then the delivery kind's row. Physical skills take their delivery kind's cues (`melee_arc` slash; `projectile` and `chain` projectile; the burst, zone and line kinds area; `aura` support cast and area hit; `self_buff` and `summon` support cast and light hit); Fire, Water, Lightning, Earth and Shadow skills take `cast_fire`/`hit_fire`, `cast_frost`/`hit_frost`, `cast_shock`/`hit_shock`, `cast_earth`/`hit_earth` and `cast_shadow`/`hit_shadow`; a Fire `aoe_burst` hits with `hit_explosion`. A short table by skill id overrides either side: the bow's arrows cast `cast_bow` (the physical ones also hit with `hit_arrow`), the poisons (`venom_arrow`, `creeping_blight`) hit with `hit_poison` (`creeping_blight` casts `cast_poison`), the thrown blades (`cleaving_wave`, `wheeling_blade`) are slashes, the eruptions are `cast_heavy`/`hit_slam`, `sundering_arc` hits with `hit_slam` and `pyre_cataclysm` with `hit_explosion`. An ultimate always casts `cast_ultimate` and hits with its override's cue, else `hit_ultimate`. The cues are resolved per ability row once, at load.
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|

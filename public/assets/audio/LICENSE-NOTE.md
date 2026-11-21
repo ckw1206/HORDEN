@@ -13,3 +13,7 @@ its files.
 | `jingle/` | Kenney Music Jingles    | —       | <https://kenney.nl/assets/music-jingles>    |
 
 Which file plays for which cue: `src/services/audio/cues.ts` and `docs/design/09-presentation.md` §9.3.
+
+The attack cues whose files are named `synth:<recipe>_a` and `synth:<recipe>_b` are not files
+here: `src/services/audio/synth.ts` renders them in code at load (`docs/design/01-core-rules.md`
+R-31.17). They are original work, from no third-party source, and need no licence.
