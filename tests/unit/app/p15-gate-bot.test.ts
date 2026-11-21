@@ -1705,20 +1705,28 @@ describe("the Survival drive on the real sim (R-1.12)", () => {
    * 15, 19 and 22 die), so the floor of 8 fails a drive no better than fend. With `HORDEN_DRIVE_GRID=long` the
    * drive plays 24 seeds at 1, 2 and 5 ticks a frame and reports its rate instead: 71 of 72,
    * the same seed 22 at one tick a frame the one death.
+   *
+   * Its timeout is its own: the nine runs took 118.5 s on the self-hosted CI host, about 13.2 s a
+   * seed, against the suite's 120 s default, and a busier run of the same file was cut off past
+   * it. 9 seeds × 13.2 s × 2.5 for a loaded host ≈ 297 s, so 300 s.
    */
-  it("lap reaches the boss on at least 8 of 9 fixed seeds at one tick a frame", () => {
-    if (process.env["HORDEN_DRIVE_GRID"] === "long") {
-      const cells = Array.from({ length: 24 }, (_, i) => i).flatMap((i) =>
-        [1, 2, 5].map((rate) => [i === 0 ? P2_SEED : i, rate] as const),
-      );
+  it(
+    "lap reaches the boss on at least 8 of 9 fixed seeds at one tick a frame",
+    { timeout: 300_000 },
+    () => {
+      if (process.env["HORDEN_DRIVE_GRID"] === "long") {
+        const cells = Array.from({ length: 24 }, (_, i) => i).flatMap((i) =>
+          [1, 2, 5].map((rate) => [i === 0 ? P2_SEED : i, rate] as const),
+        );
+        const { reached, short } = survivalRate(cells, lap);
+        console.log(`lap reached the boss in ${reached} of ${cells.length} cells`, short);
+        return;
+      }
+      const cells = Array.from({ length: 9 }, (_, i) => [14 + i, 1] as const);
       const { reached, short } = survivalRate(cells, lap);
-      console.log(`lap reached the boss in ${reached} of ${cells.length} cells`, short);
-      return;
-    }
-    const cells = Array.from({ length: 9 }, (_, i) => [14 + i, 1] as const);
-    const { reached, short } = survivalRate(cells, lap);
-    expect(reached, short.join("; ")).toBeGreaterThanOrEqual(8);
-  });
+      expect(reached, short.join("; ")).toBeGreaterThanOrEqual(8);
+    },
+  );
 });
 
 describe("the capture's cross-check with the renderer (15 §11.5)", () => {
