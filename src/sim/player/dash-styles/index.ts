@@ -19,3 +19,16 @@ export const DASH_STYLES: Readonly<Record<DashStyleKey, DashStyle>> = {
   blink: blinkStyle,
   leap: leapStyle,
 };
+
+/** `R-21.2`, `R-21.3`: an instant move exists only as a through-solids move; reject any other. */
+export function validateDashStyle(key: string, style: DashStyle): void {
+  if (style.instantDistanceM > 0 && !style.passesSolids) {
+    throw new Error(
+      `dash style "${key}": instantDistanceM ${style.instantDistanceM} > 0 requires passesSolids (R-21.2, R-21.3)`,
+    );
+  }
+}
+
+for (const key of Object.keys(DASH_STYLES) as DashStyleKey[]) {
+  validateDashStyle(key, DASH_STYLES[key]);
+}

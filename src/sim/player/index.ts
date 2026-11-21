@@ -12,7 +12,7 @@
 export { PLAYER_INITIAL_ROW, allocatePlayerEntity, playerHandleOf } from "./player-entity";
 export type { PlayerWorldSlice } from "./player-entity";
 export { healPlayer, playerIsDowned, syncPlayerMaxHealth } from "./player-stats";
-export { DASH_STYLES } from "./dash-styles";
+export { DASH_STYLES, validateDashStyle } from "./dash-styles";
 export type { DashStyle } from "./dash-styles";
 export type { RunClass } from "./run-class";
 export {

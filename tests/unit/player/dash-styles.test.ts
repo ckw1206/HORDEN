@@ -21,6 +21,7 @@ import {
   DASH_STARTED,
   DASH_STYLES,
   stepPlayerKinematics,
+  validateDashStyle,
   type KinematicBody,
   type KinematicEnv,
   type KinematicRow,
@@ -38,6 +39,8 @@ interface RigOptions {
   readonly platforms?: readonly { aabb: Record<string, number>; isRamp: boolean }[];
   readonly bounds?: { minX: number; maxX: number; minZ: number; maxZ: number };
   readonly dashDistanceMult?: number;
+  /** Press forward (+z) instead of toward +x. */
+  readonly towardZ?: boolean;
 }
 
 function rig(style: "dash" | "blink" | "leap", wall?: number, options: RigOptions = {}) {
@@ -83,7 +86,7 @@ function rig(style: "dash" | "blink" | "leap", wall?: number, options: RigOption
   function tick(press = false): number {
     seq += 1;
     const frame: InputFrame = {
-      move: { x: press ? -1 : 0, y: 0 },
+      move: { x: press && !options.towardZ ? -1 : 0, y: press && options.towardZ ? 1 : 0 },
       aimYaw: 0,
       aimPitch: 0,
       buttons: press ? INPUT_BUTTON.DASH : 0,
@@ -109,6 +112,21 @@ describe("R-21.2 dash styles registry", () => {
     expect(DASH_STYLES.blink.instantDistanceM).toBe(DASH_DISTANCE_M);
     expect(DASH_STYLES.leap.landingStrike).toBe(true);
     expect(DASH_STYLES.dash.landingStrike).toBe(false);
+  });
+});
+
+describe("R-21.2 dash style validation", () => {
+  it("R-21.2, R-21.3: an instant move without passesSolids is rejected, naming style, field and rules", () => {
+    const bad = { ...DASH_STYLES.dash, instantDistanceM: 3 };
+    expect(() => validateDashStyle("bad", bad)).toThrow(
+      /"bad".*instantDistanceM.*R-21\.2, R-21\.3/,
+    );
+  });
+
+  it("R-21.2, R-21.3: every shipped style passes", () => {
+    for (const key of Object.keys(DASH_STYLES) as (keyof typeof DASH_STYLES)[]) {
+      expect(() => validateDashStyle(key, DASH_STYLES[key])).not.toThrow();
+    }
   });
 });
 
@@ -154,6 +172,27 @@ describe("R-21.3 blink", () => {
     const r = rig("blink", undefined, { bounds });
     r.tick(true);
     expect(r.body.playerX).toBe(3 - PLAYER_CAPSULE_RADIUS_M);
+  });
+
+  it("R-21.3 amendment, R-2.4: a candidate past the z arena bound is clamped before the solid test", () => {
+    const bounds = { minX: -100, maxX: 100, minZ: -100, maxZ: 4 };
+    const box = { aabb: { minX: -2, maxX: 2, minY: 0, maxY: 5, minZ: 3, maxZ: 4 } };
+    const r = rig("blink", undefined, { bounds, obstacles: [box], towardZ: true });
+    r.tick(true);
+    const solids = buildSolidSet(0, [], [box] as never);
+    expect(r.body.playerZ).toBeLessThanOrEqual(3 - PLAYER_CAPSULE_RADIUS_M);
+    expect(r.body.playerZ).toBeGreaterThan(0);
+    expect(
+      capsuleOverlapsSolid(
+        solids,
+        r.body.playerX,
+        r.body.playerZ,
+        r.body.playerY,
+        PLAYER_CAPSULE_RADIUS_M,
+        PLAYER_CAPSULE_HEIGHT_M,
+        MAX_STEP_HEIGHT_M,
+      ),
+    ).toBe(false);
   });
 
   it("R-21.3 amendment, R-2.4: a candidate past the arena bound is clamped before the solid test", () => {
