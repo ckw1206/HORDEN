@@ -487,9 +487,12 @@ function steerToward(projectile: Projectile, target: Vec3 | null): void {
 }
 
 /**
- * Turn the unit heading `(cx, cy, cz)` by `turn` radians toward the fixed perpendicular
- * `(cz, 0, -cx)` normalised (`+X` when the heading is vertical), and write it back at speed
- * `vLen`. The perpendicular is orthogonal to the heading, so the turn is exactly `turn`.
+ * Turn the unit heading `(cx, cy, cz)` by about `turn` radians toward the fixed perpendicular
+ * `(cz, 0, -cx)` normalised, or toward `+X` when that has a length below `EPS_NORM`, and write
+ * `cos·heading + sin·perpendicular` scaled by `vLen`. The normalised perpendicular is orthogonal
+ * to the heading up to rounding; the `+X` fallback is not exactly orthogonal to a heading that is
+ * only nearly vertical. The result is not renormalised, so its length is `vLen` only up to those
+ * errors and `sinCosOf`'s; it is always finite (`R-18.18`).
  */
 function turnAboutFixedPerpendicular(
   projectile: Projectile,
