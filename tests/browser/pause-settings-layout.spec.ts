@@ -19,7 +19,7 @@ import { openCamp, beginRunFromCamp } from "./p2-flow";
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/pause-settings");
 const SECTIONS = ["controls", "display", "look", "accessibility", "audio", "progress"] as const;
-/** A short window, and the `08` §13 floor below which no run starts. */
+/** A window shorter than the `08` §13 floor of 960x540, and the floor itself. */
 const PAUSE_VIEWPORTS = [
   { width: 1000, height: 470 },
   { width: 960, height: 540 },
