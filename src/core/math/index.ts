@@ -61,6 +61,7 @@ export function hash01(n: number): number {
 
 export {
   UNIT_CIRCLE_STEPS,
+  atan2Of,
   sinCosOf,
   unitCircleIndex,
   unitCircleX,

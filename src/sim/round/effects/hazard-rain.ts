@@ -25,6 +25,7 @@
 
 import { ELITE_HEAL_AMOUNT, SPAWN_PLACEMENT_MAX_TRIES } from "@/content/balance";
 import { idx } from "@/core/ecs";
+import { sinCosOf, type SinCos } from "@/core/math";
 import type { EntityHandle } from "@/core/ids";
 import { secondsToTicks } from "@/core/time";
 import type { Sim } from "../../bootstrap";
@@ -34,6 +35,9 @@ import { playerHandleOf } from "../../player";
 import { spawnHealGlobe, spawnXpOrbs, xpRegionIndex } from "../../progression";
 import { withinBounds } from "../../spawn";
 import { numberParam, type RoundEffectContext, type RoundEventEffect } from "./effect";
+
+/** Scratch for `sinCosOf`, written and read inside one call (`R-16.6`'s platform-safe set). */
+const trig: SinCos = { sin: 0, cos: 0 };
 
 /** The `Enemy` store surface a star impact reads. */
 interface EnemyPresence {
@@ -77,8 +81,9 @@ function findStarPoint(ctx: RoundEffectContext): boolean {
   for (let attempt = 0; attempt < SPAWN_PLACEMENT_MAX_TRIES; attempt += 1) {
     const angle = 2 * Math.PI * rng.nextFloat();
     const distance = radius * Math.sqrt(rng.nextFloat());
-    const x = world.progression.playerX + Math.cos(angle) * distance;
-    const z = world.progression.playerZ + Math.sin(angle) * distance;
+    sinCosOf(angle, trig);
+    const x = world.progression.playerX + trig.cos * distance;
+    const z = world.progression.playerZ + trig.sin * distance;
     if (!withinBounds(x, z, 0, surface.bounds)) continue;
     let blocked = false;
     for (let i = 0; i < surface.obstacles.length; i += 1) {

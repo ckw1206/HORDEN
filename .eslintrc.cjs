@@ -35,14 +35,16 @@ const IR9_GLOBALS = [
 // R-16.6 float policy, enforced as an ALLOW-LIST. The previous guard banned
 // seven literal `Math.<name>` spellings, which is a deny-list: `**`, `Math.log2`,
 // `Math.tanh`, `Math.cbrt`, `Math.expm1`, `Math.atanh` and every future member
-// passed it. R-16.6 is the inverse shape -- exactly
-// `sin`/`cos`/`atan2`/`sqrt` and the IEEE-754 basic operations are permitted,
-// everything else is not -- so the rule below flags **any** `Math.<name>` whose
-// name is not on the permitted list. A new `Math` member therefore fails by
+// passed it. R-16.6 is the inverse shape -- `sqrt` and the IEEE-754 basic
+// operations are permitted, everything else is not -- so the rule below flags
+// **any** `Math.<name>` whose name is not on the permitted list. A new `Math` member therefore fails by
 // default, which is the only direction that closes the class.
 //
-// The permitted list is R-16.6's permitted transcendentals plus the *exact*
-// operations and constants it leaves in scope: basic integer/compare/rounding
+// `sin`, `cos` and `atan2` are R-16.6's permitted set but return different bits
+// on arm64 and x64, so sim reaches them only through `core/math`'s platform-safe
+// `sinCosOf` and `atan2Of` (R-16.6 amendment, D-581) and `Math.sin`, `Math.cos`
+// and `Math.atan2` are not on the list. The permitted list is `sqrt` plus the
+// *exact* operations and constants R-16.6 leaves in scope: basic integer/compare/rounding
 // ops (`abs`, `floor`, `ceil`, `round`, `trunc`, `sign`, `min`, `max`) and the
 // constants (`PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2`).
 // These are not transcendentals and R-16.6 does not forbid them; `src/sim`
@@ -52,10 +54,7 @@ const IR9_GLOBALS = [
 // `asinh`/`acosh`/`atanh`, `cbrt`, `hypot`, `fround`, `imul`, `clz32`,
 // `random` -- is rejected. `**` is rejected by its own selector below.
 const R166_ALLOWED_MATH = [
-  // R-16.6 permitted transcendentals.
-  "sin",
-  "cos",
-  "atan2",
+  // R-16.6: exact under IEEE-754 on every platform.
   "sqrt",
   // Exact integer / compare / rounding operations.
   "abs",
@@ -99,7 +98,7 @@ const IR9_SYNTAX = [
   {
     selector: `MemberExpression[object.name='Math'][property.name=/^(?!(${R166_ALLOWED_MATH_RE})$).*/]`,
     message:
-      "R-16.6: only sin/cos/atan2/sqrt and exact ops/constants are permitted in sim; this Math member is not on the allow-list.",
+      "R-16.6: only sqrt and exact ops/constants are permitted in sim (sin/cos/atan2 through core/math's sinCosOf/atan2Of, D-581); this Math member is not on the allow-list.",
   },
   // R-16.6: the `**` operator is `Math.pow` in disguise and is forbidden in sim.
   {

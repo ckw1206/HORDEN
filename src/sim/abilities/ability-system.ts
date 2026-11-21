@@ -42,6 +42,7 @@ import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import type { EffectKind } from "@/content/keys";
 import type { AbilityDefId, EntityHandle } from "@/core/ids";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
+import { atan2Of, sinCosOf, type SinCos } from "@/core/math";
 import type { Sim, World } from "../bootstrap";
 import { RANGE_EPSILON_M } from "../combat/targeting";
 import { takeEdgesForTick } from "../input-edges";
@@ -243,11 +244,13 @@ function castInstance(
     area.originZ = aim.originZ;
     area.targetHandle = targetHandleFor(sim, instance.slotIndex);
     if (def.aimInherit) {
-      area.aimX = Math.sin(input.aimYaw);
-      area.aimZ = Math.cos(input.aimYaw);
+      sinCosOf(input.aimYaw, trig);
+      area.aimX = trig.sin;
+      area.aimZ = trig.cos;
     } else {
-      area.aimX = Math.cos(aim.aimRad);
-      area.aimZ = Math.sin(aim.aimRad);
+      sinCosOf(aim.aimRad, trig);
+      area.aimX = trig.cos;
+      area.aimZ = trig.sin;
     }
   } else {
     // `R-5.6` `self_centered`: origin = the caster, no target id.
@@ -261,6 +264,9 @@ function castInstance(
   // own (level-scaled) cadence, scaled by the run's `R-20.4` keys.
   startScaledCooldown(sim, instance, def);
 }
+
+/** Scratch for `sinCosOf`, written and read inside one call (`R-16.6`'s platform-safe set). */
+const trig: SinCos = { sin: 0, cos: 0 };
 
 /** `AbilityFired.slotIndex` for a cast from outside the active slots. */
 const NOT_AN_ACTIVE_SLOT = 0xff;
@@ -318,13 +324,14 @@ function aimSelfCentered(scratch: FireScratch, input: InputFrame): void {
   const area = scratch.area;
   const emission = scratch.emission;
   area.targetHandle = null;
-  area.aimX = Math.sin(input.aimYaw);
-  area.aimZ = Math.cos(input.aimYaw);
+  sinCosOf(input.aimYaw, trig);
+  area.aimX = trig.sin;
+  area.aimZ = trig.cos;
   emission.ownerHandle = area.ownerHandle!;
   emission.originX = area.originX;
   emission.originY = area.originY;
   emission.originZ = area.originZ;
-  emission.aimRad = Math.atan2(area.aimZ, area.aimX);
+  emission.aimRad = atan2Of(area.aimZ, area.aimX);
   emission.homingTarget = null;
 }
 
@@ -468,8 +475,9 @@ function enqueueTargetRequests(sim: Sim, slots: AbilitySlots, input: InputFrame)
   }
   const requests = sim.targetRequests;
   const progression = sim.world.progression;
-  const aimX = Math.sin(input.aimYaw);
-  const aimZ = Math.cos(input.aimYaw);
+  sinCosOf(input.aimYaw, trig);
+  const aimX = trig.sin;
+  const aimZ = trig.cos;
   const active = slots.active;
   for (let i = 0; i < active.length; i += 1) {
     const instance = active[i];

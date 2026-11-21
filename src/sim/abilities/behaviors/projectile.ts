@@ -49,6 +49,7 @@
 import type { AbilityDef } from "@/content/abilities";
 import type { BehaviorKey } from "@/content/keys";
 import type { EntityHandle } from "@/core/ecs";
+import { sinCosOf, type SinCos } from "@/core/math";
 import type { Rng } from "@/core/rng";
 import {
   DEFAULT_PROJECTILE_LIFETIME_S,
@@ -261,6 +262,9 @@ export const projectileBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext)
   };
 };
 
+/** Scratch for `sinCosOf`, written and read inside one call (`R-16.6`'s platform-safe set). */
+const trig: SinCos = { sin: 0, cos: 0 };
+
 /**
  * Emit one `R-5.10` fan of projectiles, in ascending projectile-index order.
  *
@@ -268,9 +272,8 @@ export const projectileBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext)
  * geometry and of its `STREAM_COMBAT` draw — so the rule's arithmetic exists once
  * and this function only supplies inputs and turns each angle into a velocity.
  *
- * `sin`/`cos` are emission geometry, which `R-16.6` permits; no gameplay
- * *selection* (which unit is hit, which ability fires, which index wins a tie)
- * derives from their low bits.
+ * Each angle becomes a direction through `sinCosOf`, the same bits on every platform
+ * (`R-16.6`'s platform-safe set, D-581).
  */
 function emitFan(
   def: AbilityDef,
@@ -308,9 +311,10 @@ function emitFan(
     template.position.x = emission.originX;
     template.position.y = emission.originY;
     template.position.z = emission.originZ;
-    template.velocity.x = Math.cos(angle) * speed;
+    sinCosOf(angle, trig);
+    template.velocity.x = trig.cos * speed;
     template.velocity.y = 0;
-    template.velocity.z = Math.sin(angle) * speed;
+    template.velocity.z = trig.sin * speed;
     template.lifetimeTicks = lifetimeTicks;
     // `R-5.11`: pierce starts at the ability's authored `piercing`.
     template.pierceRemaining = stats.piercing;

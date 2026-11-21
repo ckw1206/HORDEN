@@ -28,6 +28,7 @@
 
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { TargetStrategy } from "@/content/keys";
+import { atan2Of } from "@/core/math";
 import type { Sim } from "../bootstrap";
 
 /** A resolved muzzle and aim for one ability instance's fire. */
@@ -98,7 +99,7 @@ export function resolveFireAim(sim: Sim, slotIndex: number, out: FireAim): boole
     // ability still emits a deterministic direction. `facingZ`/`facingX` are the
     // transform's own facing columns (`R-3.14`); no target is invented.
     out.homingTarget = null;
-    out.aimRad = self === undefined ? 0 : Math.atan2(self["facingZ"] ?? 0, self["facingX"] ?? 1);
+    out.aimRad = self === undefined ? 0 : atan2Of(self["facingZ"] ?? 0, self["facingX"] ?? 1);
     return true;
   }
 
@@ -108,13 +109,13 @@ export function resolveFireAim(sim: Sim, slotIndex: number, out: FireAim): boole
     // targeting pass and this one. Aim along the facing rather than inventing a
     // position; the damage path will find nothing to hit, which is honest.
     out.homingTarget = null;
-    out.aimRad = self === undefined ? 0 : Math.atan2(self["facingZ"] ?? 0, self["facingX"] ?? 1);
+    out.aimRad = self === undefined ? 0 : atan2Of(self["facingZ"] ?? 0, self["facingX"] ?? 1);
     return true;
   }
 
   const dx = (targetPos["x"] ?? 0) - out.originX;
   const dz = (targetPos["z"] ?? 0) - out.originZ;
-  out.aimRad = Math.atan2(dz, dx);
+  out.aimRad = atan2Of(dz, dx);
   out.homingTarget = target;
   return true;
 }

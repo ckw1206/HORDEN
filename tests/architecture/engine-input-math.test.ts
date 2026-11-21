@@ -1,11 +1,8 @@
-// R-16.6 (platform-safe set, D-528): V8's sin, cos, atan2, log, pow and tan return different bits
-// on arm64 and x64, so no value fed to the physics engine may come from them. This test holds two
-// lines:
-//   1. `src/sim/physics` (the module that hands values to the engine) uses none of them.
-//   2. A ratchet over the rest of `src/sim`: the files that use them today are listed, and a new
-//      file or a new function in a listed file fails. The list only shrinks. A change that feeds
-//      the engine from a value one of these files computes first removes the call from that file
-//      (a table or a basic-operation form) and deletes its entry here.
+// R-16.6 (platform-safe set, D-528, D-581): V8's sin, cos, atan2, log, pow and tan return
+// different bits on arm64 and x64, so no file under `src/sim` calls any of them (nor the other
+// non-basic `Math` functions). Sin, cos and atan2 come from `core/math`'s `sinCosOf` and
+// `atan2Of`, which use basic operations only. The lint allow-list (`.eslintrc.cjs`, R-16.6) holds
+// the same line at authoring time; this test holds it over the source text.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -37,19 +34,7 @@ function tsFiles(dir: string): string[] {
   return out.sort();
 }
 
-/** Files under `src/sim` that use a function from the banned set today, and which ones. */
-const RATCHET: Readonly<Record<string, readonly string[]>> = {
-  "src/sim/abilities/ability-system.ts": ["atan2", "cos", "sin"],
-  "src/sim/abilities/behaviors/projectile.ts": ["cos", "sin"],
-  "src/sim/abilities/behaviors/sector-strike.ts": ["cos"],
-  "src/sim/abilities/targeting-side.ts": ["atan2"],
-  "src/sim/combat/projectiles.ts": ["atan2", "sin"],
-  "src/sim/combat/targeting.ts": ["cos"],
-  "src/sim/loot/sources.ts": ["cos", "sin"],
-  "src/sim/round/effects/hazard-rain.ts": ["cos", "sin"],
-};
-
-describe("platform-safe math for engine inputs (R-16.6, D-528)", () => {
+describe("platform-safe math in sim (R-16.6, D-528, D-581)", () => {
   it("src/sim/physics uses none of the platform-divergent functions", () => {
     const files = tsFiles("src/sim/physics");
     expect(files.length).toBeGreaterThan(0);
@@ -57,30 +42,17 @@ describe("platform-safe math for engine inputs (R-16.6, D-528)", () => {
     expect(hits).toEqual([]);
   });
 
-  it("no new sim file or function joins the ratchet list", () => {
-    const grew: string[] = [];
-    for (const f of tsFiles("src/sim")) {
-      const fns = bannedIn(f);
-      if (fns.length === 0) continue;
-      const allowed = RATCHET[f];
-      if (allowed === undefined) grew.push(`${f}: new file uses ${fns.join(", ")}`);
-      else for (const fn of fns) if (!allowed.includes(fn)) grew.push(`${f}: new function ${fn}`);
-    }
-    expect(grew).toEqual([]);
-  });
-
-  it("every ratchet entry still names a file that uses the function (the list shrinks as it is fixed)", () => {
-    const stale: string[] = [];
-    for (const [f, fns] of Object.entries(RATCHET)) {
-      const now = bannedIn(f);
-      for (const fn of fns)
-        if (!now.includes(fn)) stale.push(`${f}: ${fn} is gone, remove it from the list`);
-    }
-    expect(stale).toEqual([]);
+  it("no file under src/sim uses a platform-divergent function", () => {
+    const files = tsFiles("src/sim");
+    expect(files.length).toBeGreaterThan(100);
+    const hits = files
+      .map((f) => `${f}: ${bannedIn(f).join(", ")}`)
+      .filter((l) => !l.endsWith(": "));
+    expect(hits).toEqual([]);
   });
 
   it("the detector sees a banned call and ignores prose (the control)", () => {
-    expect(bannedIn("src/sim/combat/projectiles.ts")).toEqual(["atan2", "sin"]);
-    expect(bannedIn("src/sim/physics/static-world.ts")).toEqual([]);
+    expect(bannedIn("src/render/scene/camera-rig.ts").length).toBeGreaterThan(0);
+    expect(bannedIn("src/core/math/unit-circle.ts")).toEqual([]);
   });
 });

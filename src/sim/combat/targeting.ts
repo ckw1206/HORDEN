@@ -23,7 +23,7 @@
  * owns. Nothing is allocated per call.
  */
 
-import { type Vec3 } from "@/core/math";
+import { sinCosOf, type SinCos, type Vec3 } from "@/core/math";
 import type { EntityHandle } from "@/core/ecs";
 import type { Rng } from "@/core/rng";
 import type { CandidateBuffer } from "../spatial";
@@ -257,6 +257,9 @@ const randomValid: Resolver = (_world, query, candidates, rng, out) => {
   setPoint(out, entry.x, entry.z, query.origin.y);
 };
 
+/** Scratch for `sinCosOf`, written and read inside one call (`R-16.6`'s platform-safe set). */
+const trig: SinCos = { sin: 0, cos: 0 };
+
 const directional: Resolver = (_world, query, candidates, _rng, out) => {
   const aim = query.aimDir;
   if (aim === undefined || candidates.length === 0) {
@@ -273,7 +276,7 @@ const directional: Resolver = (_world, query, candidates, _rng, out) => {
   }
   const ax = aim.x / aimLen;
   const az = aim.z / aimLen;
-  const cosHalf = Math.cos(DIRECTIONAL_CONE_RAD);
+  const cosHalf = sinCosOf(DIRECTIONAL_CONE_RAD, trig).cos;
   let best: (typeof candidates.entries)[number] | undefined;
   let bestD2 = Infinity;
   for (let i = 0; i < candidates.length; i += 1) {

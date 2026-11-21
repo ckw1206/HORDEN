@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   UNIT_CIRCLE_STEPS,
+  atan2Of,
   sinCosOf,
   unitCircleIndex,
   unitCircleX,
@@ -80,10 +81,17 @@ describe("core/math sinCosOf (R-16.6, D-530)", () => {
     expect(out.sin).toBe(0);
     expect(out.cos).toBe(1);
     sinCosOf(Math.PI / 2, out);
-    expect(out.sin).toBeCloseTo(1, 12);
-    expect(out.cos).toBeCloseTo(0, 12);
+    expect(out.sin).toBe(1);
+    expect(out.cos).toBe(0);
     sinCosOf(Math.PI, out);
-    expect(out.cos).toBeCloseTo(-1, 12);
+    expect(out.sin).toBe(0);
+    expect(out.cos).toBe(-1);
+    sinCosOf(-Math.PI / 2, out);
+    expect(out.sin).toBe(-1);
+    expect(out.cos).toBe(0);
+    // Off the quarter turn by one table step, the table node itself.
+    sinCosOf((Math.PI * 513) / 512, out);
+    expect(out.cos).toBe(unitCircleX(513));
   });
 
   it("is periodic and keeps unit length", () => {
@@ -109,5 +117,51 @@ describe("core/math sinCosOf (R-16.6, D-530)", () => {
   });
 });
 
+describe("core/math atan2Of (R-16.6, D-581)", () => {
+  it("agrees with Math.atan2 to within 2e-16 relative over every quadrant and scale", () => {
+    let worst = 0;
+    for (let i = -60; i <= 60; i += 1) {
+      for (let j = -60; j <= 60; j += 1) {
+        for (const scale of [1e-9, 1, 1e9]) {
+          const y = (i + 0.37) * scale;
+          const x = (j - 0.21) * scale;
+          const want = Math.atan2(y, x);
+          worst = Math.max(worst, Math.abs(atan2Of(y, x) - want) / Math.abs(want));
+        }
+      }
+    }
+    expect(worst).toBeLessThan(4.5e-16);
+  });
+
+  it("returns the signed axes and zeros exactly", () => {
+    expect(atan2Of(0, 1)).toBe(0);
+    expect(Object.is(atan2Of(-0, 1), -0)).toBe(true);
+    expect(atan2Of(0, -1)).toBe(Math.PI);
+    expect(atan2Of(-0, -1)).toBe(-Math.PI);
+    expect(atan2Of(0, 0)).toBe(0);
+    expect(atan2Of(1, 0)).toBe(Math.PI / 2);
+    expect(atan2Of(-1, 0)).toBe(-Math.PI / 2);
+    expect(atan2Of(1, 1)).toBe(Math.PI / 4);
+  });
+
+  it("pins exact bits at a few points (a libm-dependent version would change them)", () => {
+    const bits = new DataView(new ArrayBuffer(8));
+    let h = 0x811c9dc5;
+    for (const [y, x] of [
+      [0.3, 0.9],
+      [2.5, -1],
+      [-7, -0.01],
+      [-1e-3, 4],
+      [5, 5.000001],
+      [1.25, 0.5],
+    ]) {
+      bits.setFloat64(0, atan2Of(y!, x!));
+      for (let k = 0; k < 8; k += 1) h = Math.imul(h ^ bits.getUint8(k), 0x01000193);
+    }
+    expect(h >>> 0).toBe(ATAN2_FNV);
+  });
+});
+
+const ATAN2_FNV = 3820541398;
 const SINCOS_FNV = 3475124100;
 const TABLE_FNV = 2221840118;

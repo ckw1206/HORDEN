@@ -19,8 +19,8 @@
  * forbids sharing a stream between systems because a system's draw count depends
  * on runtime conditions. The director therefore never touches the combat, loot or
  * choice streams. No unseeded random source, no wall clock, no `sort`; the
- * weighted walk is ascending-id and arithmetic is `+ - * /` plus the
- * `R-16.6`-permitted `sin`/`cos` inside placement. Randomness comes only from
+ * weighted walk is ascending-id and arithmetic is `+ - * /` plus `core/math`'s
+ * unit-circle table inside placement (`R-16.6`'s platform-safe set). Randomness comes only from
  * the seeded streams and time only from the tick counter (`R-16.3`).
  *
  * **Hot path (`AGENTS.md` §4).** `stepSpawnDirector` runs every fixed-timestep

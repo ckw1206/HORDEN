@@ -11,6 +11,7 @@
 
 import type { EventSink } from "@/core/contracts";
 import type { ClassId, GearRarity } from "@/content/keys";
+import { sinCosOf, type SinCos } from "@/core/math";
 import {
   ELITE_GEAR_CHANCE,
   ELITE_SHARDS,
@@ -44,6 +45,9 @@ import {
 import { acquireGear, announceGear, discardGear, spawnGold, spawnMaterial } from "./pickups";
 import { rollGearInto, type GearRng } from "./rolls";
 import type { LootState, OrbMagnet } from "./types";
+
+/** Scratch for `sinCosOf`, written and read inside one call (`R-16.6`'s platform-safe set). */
+const trig: SinCos = { sin: 0, cos: 0 };
 
 type Setting = "easy" | "normal" | "hard";
 
@@ -115,8 +119,9 @@ function dropGear(
   let pz = z;
   if (scatter) {
     const angle = 2 * Math.PI * rng.nextFloat();
-    px += LOOT_SCATTER_RADIUS_M * Math.cos(angle);
-    pz += LOOT_SCATTER_RADIUS_M * Math.sin(angle);
+    sinCosOf(angle, trig);
+    px += LOOT_SCATTER_RADIUS_M * trig.cos;
+    pz += LOOT_SCATTER_RADIUS_M * trig.sin;
   }
   announceGear(loot, slot, px, pz, world.tick, events);
 }
@@ -135,8 +140,9 @@ function dropMaterial(
   let pz = z;
   if (scatter) {
     const angle = 2 * Math.PI * world.rng.STREAM_GEAR.nextFloat();
-    px += LOOT_SCATTER_RADIUS_M * Math.cos(angle);
-    pz += LOOT_SCATTER_RADIUS_M * Math.sin(angle);
+    sinCosOf(angle, trig);
+    px += LOOT_SCATTER_RADIUS_M * trig.cos;
+    pz += LOOT_SCATTER_RADIUS_M * trig.sin;
   }
   spawnMaterial(world.loot, world.progression.orbs, kind, qty, px, pz, world.tick, events);
 }
@@ -153,8 +159,9 @@ function dropGold(
   let pz = z;
   if (scatter) {
     const angle = 2 * Math.PI * world.rng.STREAM_GEAR.nextFloat();
-    px += LOOT_SCATTER_RADIUS_M * Math.cos(angle);
-    pz += LOOT_SCATTER_RADIUS_M * Math.sin(angle);
+    sinCosOf(angle, trig);
+    px += LOOT_SCATTER_RADIUS_M * trig.cos;
+    pz += LOOT_SCATTER_RADIUS_M * trig.sin;
   }
   spawnGold(world.loot, world.progression.orbs, amount, px, pz, world.tick, events);
 }

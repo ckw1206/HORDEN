@@ -4,11 +4,11 @@
 // The earlier guard was a **deny-list**: it banned seven
 // literal `Math.<name>` spellings, so `**`, `Math.log2`, `Math.tanh`,
 // `Math.cbrt`, `Math.expm1`, `Math.atanh` and every *future* member passed it.
-// R-16.6 is an allow-list — exactly
-// `sin`/`cos`/`atan2`/`sqrt` plus the exact IEEE-754 basic operations, and
-// nothing else — so this test drives the **real linter** against a table of
+// R-16.6 is an allow-list — `sqrt` plus the exact IEEE-754 basic operations,
+// and nothing else (`sin`/`cos`/`atan2` only through `core/math`'s
+// platform-safe `sinCosOf`/`atan2Of`, D-581) — so this test drives the **real linter** against a table of
 // expressions and asserts the verdicts. Every currently-unbanned member the
-// review named is in the "must fail" column, and the four permitted calls are in
+// review named is in the "must fail" column, and the permitted exact calls are in
 // the "must pass" column, so the check cannot pass by rejecting nothing.
 //
 // The probe is fed to `eslint` on stdin with `--stdin-filename src/sim/<probe>.ts`,
@@ -28,15 +28,16 @@ interface Row {
 }
 
 /**
- * The table the acceptance criteria name: the four permitted calls, `**`, and
+ * The table the acceptance criteria name: the permitted exact calls, the three platform-divergent ones, `**`, and
  * at least five members a deny-list of the usual spellings would leave unbanned.
  */
 const TABLE: readonly Row[] = [
-  // R-16.6 permitted transcendentals — must pass.
-  { expr: "Math.sin(1)", mustFail: false },
-  { expr: "Math.cos(1)", mustFail: false },
-  { expr: "Math.atan2(1, 2)", mustFail: false },
+  // Exact on every platform — must pass.
   { expr: "Math.sqrt(2)", mustFail: false },
+  // Platform-divergent on arm64 and x64 (D-581): sim uses `sinCosOf`/`atan2Of` — must fail.
+  { expr: "Math.sin(1)", mustFail: true },
+  { expr: "Math.cos(1)", mustFail: true },
+  { expr: "Math.atan2(1, 2)", mustFail: true },
   // Exact basic ops/constants sim already uses — must pass (R-16.6 permits them).
   { expr: "Math.abs(-1)", mustFail: false },
   { expr: "Math.floor(1.5)", mustFail: false },

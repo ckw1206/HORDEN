@@ -6,6 +6,7 @@
 
 import type { AbilityDef } from "@/content/abilities";
 import { idx } from "@/core/ecs";
+import { sinCosOf, type SinCos } from "@/core/math";
 import type { EntityHandle } from "@/core/ids";
 import type { Sim } from "../../bootstrap";
 import { STUN_BASE_DURATION_TICKS, type StatusStore } from "../../combat";
@@ -14,6 +15,9 @@ import { gatherHostiles } from "../../systems/ability-targets";
 import { enqueuePlayerHit } from "../../systems/ability-damage";
 import type { AbilityStats } from "../stats";
 import { applyKnockback, type AreaFire } from "./area";
+
+/** Scratch for `sinCosOf`, written and read inside one call (`R-16.6`'s platform-safe set). */
+const trig: SinCos = { sin: 0, cos: 0 };
 
 /**
  * Hit every hostile whose capsule meets the sector of `reachM` and `stats.angleDeg` about
@@ -30,7 +34,7 @@ export function strikeSector(
   const reach = reachM + RANGE_EPSILON_M;
   const list = area.hostiles;
   gatherHostiles(sim, area.originX, area.originZ, reach, list);
-  const cosHalf = Math.cos((stats.angleDeg * 0.5 * Math.PI) / 180);
+  const cosHalf = sinCosOf((stats.angleDeg * 0.5 * Math.PI) / 180, trig).cos;
   for (let i = 0; i < list.count; i += 1) {
     const hit = list.items[i]!;
     const dx = hit.x - area.originX;

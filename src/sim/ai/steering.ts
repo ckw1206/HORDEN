@@ -25,8 +25,8 @@
  *   iteration: every
  *   function is a fold over a caller-supplied ascending-index array (`R-2.11`)
  *   or a scalar computation.
- * - No transcendentals in a *decision*. `R-16.6` permits `sin`/`cos`/`atan2`/
- *   `sqrt`, and the only `sqrt` here is inside {@link normalizeXZ} for a
+ * - No transcendentals. `R-16.6` leaves `sqrt` in sim (and `sin`/`cos`/`atan2`
+ *   only through `core/math`'s platform-safe forms), and the only `sqrt` here is inside {@link normalizeXZ} for a
  *   normalisation length — never a selection key, tie-break or ordering. No
  *   `Array.sort` appears anywhere in this module.
  * - Summation order is the caller's: `06` §4.2 requires the sum to accumulate in
@@ -358,9 +358,9 @@ export function wallSlide(
  * keeps a draw count auditable and a replay reproducible.
  *
  * The rotation is written against precomputed `sin`/`cos` of the *supplied*
- * angle. `R-16.6` permits `sin`/`cos` for angle-to-vector conversion and names
- * `06` §4.2's wander module as a permitted use; the result feeds a *velocity
- * magnitude*, never a selection or ordering key.
+ * angle, which a caller takes from `core/math`'s platform-safe `sinCosOf`
+ * (`R-16.6`, D-581); the result feeds a *velocity magnitude*, never a selection
+ * or ordering key.
  */
 export function wander(
   facingX: number,

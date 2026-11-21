@@ -35,7 +35,7 @@ import type { AbilityDefId, EntityHandle } from "@/core/ids";
 import type { Element } from "@/core/content-enums";
 import type { Rng } from "@/core/rng";
 import type { Vec3 } from "@/core/math";
-import { EPS_NORM } from "@/core/math";
+import { EPS_NORM, atan2Of, sinCosOf, type SinCos } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { BehaviorKey } from "@/content/keys";
 import { BOUNCE_DAMAGE_FALLOFF, RETURN_CATCH_RADIUS_M } from "@/content/classes";
@@ -403,6 +403,9 @@ export function stepProjectile(
   return null;
 }
 
+/** Scratch for `sinCosOf`, written and read inside one call (`R-16.6`'s platform-safe set). */
+const trig: SinCos = { sin: 0, cos: 0 };
+
 /**
  * Rotate `projectile.velocity` toward `target` by at most the turn rate × dt
  * (`R-5.8`). A `null` target (lost/dead) clears homing and leaves velocity
@@ -432,10 +435,9 @@ function steerToward(projectile: Projectile, target: Vec3 | null): void {
     (projectile.velocity.y / vLen) * desiredY +
     (projectile.velocity.z / vLen) * desiredZ;
   // Angle from current heading to the desired heading, clamped to [0, π].
-  // `R-16.6`: the permitted transcendental set is exactly `sin`, `cos`, `atan2`,
-  // `sqrt` — `acos` is **forbidden**. The angle is recovered with `atan2` over the
-  // cross/dot pair, `atan2(‖a×b‖, a·b)`, which is the rule's own sanctioned
-  // "vector-to-angle conversion" use.
+  // `R-16.6`: `acos` is forbidden, so the angle is recovered as `atan2(‖a×b‖, a·b)`
+  // over the cross/dot pair, through `atan2Of` and `sinCosOf` (the platform-safe
+  // set, D-581) rather than `Math.atan2` and `Math.sin`.
   const cx0 = projectile.velocity.x / vLen;
   const cy0 = projectile.velocity.y / vLen;
   const cz0 = projectile.velocity.z / vLen;
@@ -444,7 +446,7 @@ function steerToward(projectile: Projectile, target: Vec3 | null): void {
   const crZ = cx0 * desiredY - cy0 * desiredX;
   const crLen = Math.sqrt(crX * crX + crY * crY + crZ * crZ);
   const dotClamped = Math.max(-1, Math.min(1, dot));
-  const angle = Math.atan2(crLen, dotClamped);
+  const angle = atan2Of(crLen, dotClamped);
   const maxTurn = HOMING_TURN_RATE_RAD_PER_S * DT_S;
   if (angle <= maxTurn || angle < EPS_NORM) {
     projectile.velocity.x = desiredX * vLen;
@@ -456,9 +458,9 @@ function steerToward(projectile: Projectile, target: Vec3 | null): void {
   // the clamped fraction. This is a slerp; no gameplay result depends on a
   // transcendental *key*, only on the resulting direction.
   const t = maxTurn / angle;
-  const denom = Math.sin(angle);
-  const s0 = Math.sin((1 - t) * angle) / denom;
-  const s1 = Math.sin(t * angle) / denom;
+  const denom = sinCosOf(angle, trig).sin;
+  const s0 = sinCosOf((1 - t) * angle, trig).sin / denom;
+  const s1 = sinCosOf(t * angle, trig).sin / denom;
   const cx = projectile.velocity.x / vLen;
   const cy = projectile.velocity.y / vLen;
   const cz = projectile.velocity.z / vLen;
