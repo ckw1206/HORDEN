@@ -87,7 +87,7 @@ queue; they do not fail.
 | Step | Command |
 |---|---|
 | List what is set | `gh variable list -R ckw1206/HORDEN` |
-| Dry run on GitHub-hosted runners in software WebGL (the software-rendering check), variables untouched | `gh workflow run ci.yml --ref dev -f runner=ubuntu-latest` and `gh workflow run browser.yml --ref dev -f runner=ubuntu-latest` |
+| Dry run on GitHub-hosted runners in software WebGL (the software-rendering check), variables untouched; while a variable is set its browser shards are marked `, host options`, so it is never the verdict for the configured host | `gh workflow run ci.yml --ref dev -f runner=ubuntu-latest` and `gh workflow run browser.yml --ref dev -f runner=ubuntu-latest` |
 | Switch every run back | `gh variable delete <name> -R ckw1206/HORDEN` for each of `CI_RUNNER_LABELS`, `CI_BROWSER_MAX_PARALLEL`, `CI_CONTAINER_OPTIONS` and `CI_BROWSER_GPU_ARGS` that the list shows |
 
 Before reporting, a session runs typecheck, lint, headless tests and the determinism gate

@@ -38,12 +38,18 @@ function violations(yaml: string): string[] {
 }
 
 /**
- * The browser shard name `verified` reads a verdict from (D-564, "Verdict reuse"): only a
- * dispatch's `gpu_args` or `container_options` input marks it, never the repository variables,
- * so a push run and a dispatch run on the configured host compare like with like.
+ * The browser shard name `verified` reads a verdict from (D-564, "Verdict reuse"): a dispatch's
+ * `gpu_args` or `container_options` input marks it, and so does a `runner=ubuntu-latest` dispatch
+ * that sets aside a configured runner, device or GPU switches (that run renders in software). The
+ * repository variables never mark it on their own, so a push run and a dispatch run on the
+ * configured host compare like with like.
  */
+const RUNNER_OVERRIDE =
+  "(inputs.runner == 'ubuntu-latest' && (vars.CI_RUNNER_LABELS || vars.CI_CONTAINER_OPTIONS || vars.CI_BROWSER_GPU_ARGS))";
 const BROWSER_SHARD_NAME =
-  "name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options) && ', host options' || '' }})";
+  "name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options || " +
+  RUNNER_OVERRIDE +
+  ") && ', host options' || '' }})";
 
 /** The browser workflow's lines that name a shard job `browser (...)`, trimmed. */
 function shardNames(yaml: string): string[] {
@@ -57,14 +63,18 @@ describe("the browser shard's verdict mark (D-564)", () => {
   it("marks a dispatch override and not the repository variables", () => {
     const names = shardNames(readFileSync(resolve(WORKFLOWS, "browser.yml"), "utf8"));
     expect(names).toEqual([BROWSER_SHARD_NAME]);
-    expect(names[0]).not.toMatch(/vars\./);
+    // Every `vars.` read sits behind the `runner=ubuntu-latest` gate, which a push never meets.
+    expect((names[0] as string).replace(RUNNER_OVERRIDE, "")).not.toMatch(/vars\./);
   });
 
-  it("the check fails on a name that the variables mark, and on a name with no mark", () => {
+  it("the check fails on a name that the variables mark, on a name with no mark, and on one without the runner mark", () => {
     const withVars =
       "    name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options || vars.CI_BROWSER_GPU_ARGS) && ', host options' || '' }})";
     expect(shardNames(withVars)).not.toEqual([BROWSER_SHARD_NAME]);
     expect(shardNames("    name: browser (${{ matrix.name }})")).not.toEqual([BROWSER_SHARD_NAME]);
+    const noRunnerMark =
+      "    name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options) && ', host options' || '' }})";
+    expect(shardNames(noRunnerMark)).not.toEqual([BROWSER_SHARD_NAME]);
     expect(shardNames(`    ${BROWSER_SHARD_NAME}`)).toEqual([BROWSER_SHARD_NAME]);
   });
 });

@@ -100,8 +100,8 @@ jobs:
   # Does not wait for `ci.yml`: each Playwright server builds the bundle
   # itself, so a broken build fails here on its own, and every job is its own verdict.
   browser:
-    # A dispatch whose inputs override the GPU switches or container options marks every shard job, so `verified` never takes a one-run override as the verdict; the repository variables are the configured host and leave the name unmarked (D-564).
-    name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options) && ', host options' || '' }})
+    # A dispatch whose inputs override the GPU switches or container options, or whose `runner=ubuntu-latest` sets aside a configured runner, device or GPU switches, marks every shard job, so `verified` never takes a one-run override as the verdict; the repository variables are the configured host and leave the name unmarked on their own (D-564).
+    name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options || (inputs.runner == 'ubuntu-latest' && (vars.CI_RUNNER_LABELS || vars.CI_CONTAINER_OPTIONS || vars.CI_BROWSER_GPU_ARGS))) && ', host options' || '' }})
     needs: verified
     if: needs.verified.outputs.skip != 'true' && !inputs.filter
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
