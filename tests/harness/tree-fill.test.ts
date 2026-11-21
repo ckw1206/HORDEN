@@ -45,7 +45,7 @@ const TOY: SkillTreeDef = {
 const TOY_POINTS = 13;
 
 /**
- * Direction `d` only: start → p1 → {p2, p3 → p5, p4} and a one-rank skill k off the start.
+ * `directions` is `["d", "e"]` but every node is in `d` and `e` has none: start → p1 → {p2, p3 → p5, p4} and a one-rank skill k off the start.
  * At 11 points the reordered cheapest-next-point order misses the minimum; the beam reaches it.
  */
 const BEAM_TOY: SkillTreeDef = {

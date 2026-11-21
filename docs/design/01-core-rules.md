@@ -419,7 +419,9 @@ This rule introduces no new value and changes no existing one: `MIN_DAMAGE` (`R-
 
 ## 7. Health, death, and revival
 
-**R-7.1 — Health model.** Every damageable entity has `{ health, maxHealth, shield, shieldMax }`, all floats, all `≥ 0`. `maxHealth` is `baseMaxHealth × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat`.
+**R-7.1 — Health model.** Every damageable entity has `{ health, maxHealth, shield, shieldMax }`, all floats, all `≥ 0`. `maxHealth` is `(baseMaxHealth × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat) × k`, where `k = 1 + maxHealthLastTerm` is the last factor: `k = playerMaxHealthMult` (R-1.18; 1 when no challenge modifier sets it, 0.5 under `glass_jaw`).
+
+- **Amended (D-576):** the formula now states its last factor `× k` (`computeMaxHealth` in `src/sim/combat/health.ts`), which R-1.18's `glass_jaw` already used; R-7.11's `PLAYER_BASE_HEALTH` form is this formula with `k = 1`.
 
 **R-7.2 — Health regen.** Entities may carry `healthRegenPerSecond` (default 0 for enemies; the player's base is `PLAYER_BASE_REGEN_PER_S = 0.0` with regen supplied by upgrades). Regen applies once per tick as `health = min(maxHealth, health + regenPerSecond × dt)` and never revives a dead entity.
 

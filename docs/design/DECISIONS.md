@@ -2461,6 +2461,7 @@
 - **Determinism:** `golden.bin` and `rich.bin` hold an empty meta term, which the hash folded only when non-empty, so both replay to their recorded hashes unchanged (`pnpm run test:determinism`).
 - **Why:** the owner's ruling; the skill tree already gives Essence a durable use, and no real user holds Lab levels whose Essence needs a refund.
 - **Reversal:** restore the code and rules from git history; re-adding D2 needs a new forward save step (a `1.6` save has no levels to restore), and R-15.15 gets a tombstone.
+- **Open (owner to confirm):** the P3 gate's unlock clause (thornback after a Classic Easy victory, aquafin after a Guardian kill, through `settleRun` into a fake-indexeddb profile) has no `p3-` headless test yet and stays open (`15` §12 P3 item 2).
 - **Date:** 2026-11-21.
 
 ## D-579 — Bigger ultimates, area effects drawn at their reach, more ground marks and larger casts and impacts (rule R-25.11, R-25.12, R-25.4, R-32.5)
