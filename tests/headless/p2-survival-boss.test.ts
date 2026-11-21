@@ -5,7 +5,9 @@
  * The gate is a fixed seed set, not one seed (`DECISIONS.md` D-568, D-582): whether one bot run
  * lives to the boss turns on that run's luck, so a single-seed gate moves whenever the offers
  * change. The threshold is `floor(n·p̂ − 2·sqrt(n·p̂·(1 − p̂)))` for the `n = 40` seeds and the rate
- * `p̂` measured on the build whose runs are identical on linux/amd64 and darwin arm64 (D-582).
+ * `p̂` measured on the build whose runs are identical on linux/amd64 and darwin arm64 (D-582). At
+ * `p̂ = 1` or `p̂ = 0` that formula leaves no margin, so the rule-of-three bound applies instead:
+ * `n − 3` at `p̂ = 1`, at most 3 at `p̂ = 0` (D-582).
  */
 
 import { describe, expect, it } from "vitest";
@@ -25,10 +27,10 @@ const MAX_TICKS = 30_000;
  */
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 /**
- * Seeds that must reach the boss: p̂ = 40/40 = 1, floor(40 − 2·sqrt(40 · 1 · 0)) = 40. At p̂ = 1 the
- * formula leaves no margin (D-582).
+ * Seeds that must reach the boss: p̂ = 40/40 = 1, where floor(40 − 2·sqrt(40 · 1 · 0)) = 40 leaves
+ * no margin, so the rule-of-three bound applies: n − 3 = 40 − 3 = 37 (D-582).
  */
-const MIN_REACH_BOSS = 40;
+const MIN_REACH_BOSS = 37;
 /** The seed the determinism check replays. */
 const HASH_SEED = 2;
 
@@ -72,7 +74,7 @@ describe("P2 Survival to the first periodic boss (bot, Easy, seeds 1-40)", () =>
    * host slower than either machine (not measured there) and loaded.
    */
   it(
-    "survives to the first periodic boss on all 40 seeds and observes it spawn, deterministically (R-1.12, R-12.11, R-16.5)",
+    "survives to the first periodic boss on at least 37 of 40 seeds and observes it spawn, deterministically (R-1.12, R-12.11, R-16.5)",
     // 41 runs (40 seeds and the replay) × 2.8 s × 10 ≈ 1,150 s.
     { timeout: 1_150_000 },
     () => {

@@ -12,7 +12,9 @@
  * Each count's threshold is `floor(n·p̂ − 2·sqrt(n·p̂·(1 − p̂)))` for the `n = 40` seeds and the
  * rate `p̂` measured on the build whose runs are identical on linux/amd64 and darwin arm64
  * (D-582): two binomial standard deviations below the measured count, so a change that leaves
- * the bot's real rate alone keeps passing while one that halves it fails.
+ * the bot's real rate alone keeps passing while one that halves it fails. At `p̂ = 1` or `p̂ = 0`
+ * that formula leaves no margin, so the rule-of-three bound applies instead: `n − 3` at `p̂ = 1`,
+ * at most 3 at `p̂ = 0` (D-582).
  */
 
 import { describe, expect, it } from "vitest";
@@ -199,6 +201,17 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-40)", () => {
       for (const seed of SEEDS) runs.push(runClassic(seed));
       console.log(runs.map(summary).join("\n"));
       const victories = runs.filter((r) => r.outcome === "victory");
+      // The two counts are soft assertions checked first, so each reports its own failure even
+      // when a per-run assertion below fails too. No invulnerability is shown by the count of
+      // victories hurt before region 3, not per victory: a bot run can dodge every hit and still
+      // win (seed 14).
+      const hurt = victories.filter(
+        (r) => r.minHealthAtRegion3 !== null && r.minHealthAtRegion3 < 1,
+      );
+      expect.soft(victories.length, "victories").toBeGreaterThanOrEqual(MIN_VICTORIES);
+      expect
+        .soft(hurt.length, "victories hurt before region 3")
+        .toBeGreaterThanOrEqual(MIN_HURT_VICTORIES);
       for (const r of runs) {
         // R-10.15 / D-92: no offer was ever empty. R-15.4: the ledger sums to the earned total.
         expect(r.stats.emptyOffers, `seed ${r.seed}`).toBe(0);
@@ -232,15 +245,6 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-40)", () => {
         }
         expect(at(3, "GATE_ENCOUNTER")!.d).toBeGreaterThan(at(1, "PORTAL_SPAWNED")!.d);
       }
-      // No invulnerability is shown by the count of victories hurt before region 3, not per
-      // victory: a bot run can dodge every hit and still win (seed 14).
-      expect(victories.length).toBeGreaterThanOrEqual(MIN_VICTORIES);
-      const hurt = victories.filter(
-        (r) => r.minHealthAtRegion3 !== null && r.minHealthAtRegion3 < 1,
-      );
-      expect(hurt.length, "victories hurt before region 3").toBeGreaterThanOrEqual(
-        MIN_HURT_VICTORIES,
-      );
     },
   );
 
