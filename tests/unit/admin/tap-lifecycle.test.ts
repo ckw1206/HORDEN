@@ -11,7 +11,16 @@
  * - D-541 decision 2: a `next run` value is written when the next run is built, not before.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRunLifecycle, installRunDevTap, isRunModified, setRunModified } from "@/app/run";
+import {
+  createRunLifecycle,
+  createRunSim,
+  installRunDevTap,
+  isRunModified,
+  P1_RUN_SETUP,
+  setRunModified,
+} from "@/app/run";
+import { stepSimulation } from "@/sim";
+import { TransformStore } from "@/sim/combat";
 import { createAdminHost } from "@/app/dev/admin";
 import { restoreDefaults } from "@/app/dev/admin/overrides";
 import { LIVE_TUNING } from "@/content/tuning";
@@ -326,5 +335,59 @@ describe("modified run", () => {
     clean.lifecycle.bridge.keepProgress?.();
     expect(clean.save.settleRun).toHaveBeenCalled();
     expect(clean.lifecycle.persistence().modifiedNotice).toBeUndefined();
+  });
+});
+
+describe("freeze enemies", () => {
+  /** Spawn crawlers through the tap, then step `ticks` with the flag set; the enemies' XZ moves. */
+  function enemyMoves(freeze: boolean, ticks: number): number[] {
+    const sim = createRunSim({ ...P1_RUN_SETUP, runSeed: 0x5eed_f2ee });
+    const host = createAdminHost({ releasePointerLock: () => {}, download: () => {} });
+    host.tap.runStarted({
+      sim,
+      renderer: {} as never,
+      restart() {},
+      requestPointerLock() {},
+    });
+    const transform = sim.world.stores.byName.get("Transform") as TransformStore;
+    expect(transform).toBeInstanceOf(TransformStore);
+    const enemy = sim.world.stores.byName.get("Enemy") as { slots(): Iterable<number> };
+    const frame: InputFrame = {
+      move: { x: 0, y: 0 },
+      aimYaw: 0,
+      aimPitch: 0,
+      buttons: 0,
+      pressed: 0,
+      seq: 0,
+    };
+    const step = (): void => {
+      host.tap.beforeTick(sim);
+      frame.seq += 1;
+      stepSimulation(sim, 1, frame);
+    };
+    host.actions.spawn("basic_crawler", 6, 20);
+    host.tap.beforeFrame(sim);
+    for (let i = 0; i < 5; i += 1) step();
+    host.actions.setFlag("freezeEnemies", freeze);
+    step();
+    const start = new Map<number, { x: number; z: number }>();
+    for (const slot of enemy.slots()) {
+      const row = transform.get(slot)!;
+      start.set(slot, { x: row.x, z: row.z });
+    }
+    expect(start.size).toBeGreaterThanOrEqual(6);
+    for (let i = 0; i < ticks; i += 1) step();
+    const moves: number[] = [];
+    for (const [slot, at] of start) {
+      const row = transform.get(slot)!;
+      moves.push(Math.hypot(row.x - at.x, row.z - at.z));
+    }
+    host.actions.setFlag("freezeEnemies", false);
+    return moves;
+  }
+
+  it("a frozen enemy does not move, and the same enemies move without the flag (R-8.9)", () => {
+    expect(Math.max(...enemyMoves(true, 60))).toBe(0);
+    expect(Math.max(...enemyMoves(false, 60))).toBeGreaterThan(0.5);
   });
 });

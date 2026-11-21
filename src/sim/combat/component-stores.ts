@@ -139,6 +139,9 @@ type BuiltStoresAreFoldOrdered = keyof typeof M2_STORE_KEYING extends HashStoreN
  */
 export const BUILT_STORES_ARE_FOLD_ORDERED: BuiltStoresAreFoldOrdered = true;
 
+/** The `02` §4.4 name the {@link StatusStore} is registered under in `world.stores.byName`. */
+export const STATUS_EFFECTS_STORE = "StatusEffects";
+
 /**
  * The minimal world shape {@link PER_ENTITY_STORES} needs: the store set by
  * `02` §4.4 name. Structural, and deliberately **not** `World` — `sim/bootstrap`
@@ -191,9 +194,9 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
     },
   },
   {
-    name: "StatusEffects",
+    name: STATUS_EFFECTS_STORE,
     remove: (host, handle) => {
-      (host.stores.byName.get("StatusEffects") as StatusStore | undefined)?.remove(handle);
+      (host.stores.byName.get(STATUS_EFFECTS_STORE) as StatusStore | undefined)?.remove(handle);
     },
   },
   {
@@ -311,7 +314,7 @@ export function createM2ComponentStores(): Map<string, unknown> {
   return new Map<string, unknown>([
     ["Health", new HealthStore()],
     ["Projectile", new ProjectileStore()],
-    ["StatusEffects", new StatusStore()],
+    [STATUS_EFFECTS_STORE, new StatusStore()],
     ["Summon", new SummonStore()],
     // The `Boss` store: declared `=hashed` in `HASHED_FIELDS` and named in
     // `HASH_STORE_ORDER`, so it must exist for a whole-run `R-16.5` hash to

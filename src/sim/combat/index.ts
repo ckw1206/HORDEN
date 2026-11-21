@@ -109,7 +109,12 @@ export { VELOCITY_STORE_FIELDS, VelocityStore } from "./velocity-store";
 export type { VelocityRow } from "./velocity-store";
 export { createM2ComponentStores, M2_STORE_KEYING } from "./component-stores";
 export { BUILT_STORES_ARE_FOLD_ORDERED } from "./component-stores";
-export { PER_ENTITY_STORES, releaseEntityStores, storeReleaseForWorld } from "./component-stores";
+export {
+  PER_ENTITY_STORES,
+  releaseEntityStores,
+  STATUS_EFFECTS_STORE,
+  storeReleaseForWorld,
+} from "./component-stores";
 export type { PerEntityStore, StoreHost, StoreKeying } from "./component-stores";
 
 export { SUMMON_FACTION, SUMMON_TARGET_FILTER, SummonStore, expireSummons } from "./summon-store";

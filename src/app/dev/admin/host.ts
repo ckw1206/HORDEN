@@ -23,7 +23,12 @@ import type { RunDevHandle, RunDevTap } from "@/app/run/run-dev-tap";
 import { setRunModified } from "@/app/run/run-modified";
 import type { Sim } from "@/sim";
 import { aiRecordsFor, type EnemyAiHost } from "@/sim/ai";
-import { baseArchetypeCode, setInvulnerable } from "@/sim/combat";
+import {
+  baseArchetypeCode,
+  setInvulnerable,
+  STATUS_EFFECTS_STORE,
+  type StatusStore,
+} from "@/sim/combat";
 import { playerHandleOf } from "@/sim/player";
 import { PLAYER_LEVEL_CAP, xpToNext } from "@/sim/progression";
 import { enemiesAlive, livePooledEnemies } from "@/sim/spawn";
@@ -548,8 +553,7 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
     const enemy = world.stores.byName.get("Enemy") as
       | { slots(): Iterable<number>; get(i: number): { archetypeId: number } | undefined }
       | undefined;
-    const statuses = world.stores.byName.get("Status") as
-      { containerFor(h: number): { applyStun(now: number, ticks: number): void } } | undefined;
+    const statuses = world.stores.byName.get(STATUS_EFFECTS_STORE) as StatusStore | undefined;
     if (enemy === undefined || statuses === undefined) return;
     for (const slot of enemy.slots()) {
       if (ENEMY_DEFS[baseArchetypeCode(enemy.get(slot)?.archetypeId ?? -1)] === undefined) continue;
@@ -703,8 +707,8 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
           | undefined;
         const health = sim.world.stores.byName.get("Health") as
           { recordAt(i: number): { maxHealth: number; health: number } | undefined } | undefined;
-        const statuses = sim.world.stores.byName.get("StatusEffects") as
-          { get(index: number): { count: number } | undefined } | undefined;
+        const statuses = sim.world.stores.byName.get(STATUS_EFFECTS_STORE) as
+          StatusStore | undefined;
         const ai =
           (sim.world as Partial<EnemyAiHost>).enemyAi === undefined
             ? undefined
