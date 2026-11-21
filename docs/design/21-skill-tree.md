@@ -1,9 +1,9 @@
 # 21 — Class skill tree
 
-**Status:** redesigned in D-545 (the first tree shipped in branch B5, D-506). Built: the tree records, the validator, the allocation rules with ranks, the keystone registry, tunings, the run-start fold, the signature guarantee, the `skillTrees` save domain at `1.1` with its `1.3 → 1.4` migration, the hash folds and the Tree tab. Every value is owner-to-confirm (`DECISIONS.md` D-464, D-465, D-545); the owner decided the shape ("Branch inside lanes"), the signature guarantee and the free reset of old saves (D-545); the names follow D-473's style and are checked for collisions by `tests/unit/content/skill-trees`.
+**Status:** redesigned in D-545 (the first tree shipped in branch B5, D-506). Built: the tree records, the validator, the allocation rules with ranks, the keystone registry, tunings, the run-start fold, the signature guarantee, the `skillTrees` save domain at `1.1` with its `1.3 → 1.4` migration, the hash folds and the Tree tab. Every value is owner-to-confirm (`DECISIONS.md` D-464, D-465, D-545); the owner decided the shape ("Branch inside lanes"), the signature guarantee and the free reset of old saves (D-545), and the deeper ranks, rank requirements and the 50-point cap (D-575); the names follow D-473's style and are checked for collisions by `tests/unit/content/skill-trees`.
 **Owner layer(s):** L1 `content` (tree graphs, keystone ids, tunings), L2 `sim` (the fold, the tuning application, the first-offer guarantee, the keystone effects), L3 `services/save` (ranks), L5 `ui` (the Tree screen), L6 `app` (the run-start fold).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` §20 and §22 (every number), `04-abilities-upgrades.md` §15, `05-progression-meta.md` §20, `12-save.md` §16, `08-ui-ux.md` §16.
-**Rule IDs owned:** none. Every number is in `01-core-rules.md` §22 (R-22.4, R-22.5, R-22.7, R-22.8, R-22.10 to R-22.20; R-22.1 to R-22.3 and R-22.6 are retired) and cited by ID. The design reasoning is in `research/skill-tree-redesign.md`.
+**Rule IDs owned:** none. Every number is in `01-core-rules.md` §22 (R-22.4, R-22.5, R-22.7, R-22.8, R-22.10 to R-22.22; R-22.1 to R-22.3 and R-22.6 are retired) and cited by ID. The design reasoning is in `research/skill-tree-redesign.md`.
 
 ## 1. Purpose
 
@@ -19,7 +19,7 @@ Node ids are `<class>_<direction>_<slot>` with slot `t1`, `t2`, `sig`, `a1` to `
 
 ## 3. The three trees
 
-Each class has three directions. A direction is a trunk (`T1`, `T2`, `SIG`), two branches of three (`A`, offence; `B`, utility) and a keystone `K` linked to `A3` and `B3`; the three crossings join the facing branches' middle skills in a ring (R-22.12). Passives rank up to 2 (`TREE_PASSIVE_MAX_RANK`); one rank is `TREE_PASSIVE_RANK_BP` of the stat. A tuning is one signature step of an ability's track (`04` §15.3). Values below are per rank. "Signature" is the class-pool ability the direction's `SIG` skill can guarantee in the first level-up offer: only the first `TREE_GUARANTEE_MAX` invested directions, by points held, are guaranteed (R-22.17). A `statusChanceAdd` tuning raises the chance of the ability's first status application only (R-22.16).
+Each class has three directions. A direction is a trunk (`T1`, `T2`, `SIG`), two branches of three (`A`, offence; `B`, utility) and a keystone `K` linked to `A3` and `B3`; the three crossings join the facing branches' middle skills in a ring (R-22.12). Passives rank up to `TREE_PASSIVE_MAX_RANK` (4); one rank is `TREE_PASSIVE_RANK_BP` of the stat, the same at every rank. Ranks 3 and 4 need points in the passive's direction first (`TREE_RANK_GATE`) and cost more (`TREE_RANK_COST_MULT`, R-22.21). A tuning is one signature step of an ability's track (`04` §15.3). Values below are per rank. "Signature" is the class-pool ability the direction's `SIG` skill can guarantee in the first level-up offer: only the first `TREE_GUARANTEE_MAX` invested directions, by points held, are guaranteed (R-22.17). A `statusChanceAdd` tuning raises the chance of the ability's first status application only (R-22.16).
 
 
 
@@ -110,7 +110,7 @@ Branch A is **Skirmish · 游擊** (A1–A3, offence); branch B is **Evasion · 
 ```
 `(o)` passive, `[#]` skill (shown `[ ]`), `<K>` keystone; the three lanes stack top to bottom as drawn in the screen, start node at the left.
 
-Points available if everything were bought: **54** (passives rank 2, skills their max, 3 keystones, 3 crossings); cap 30.
+Points available if everything were bought: **90** (passives rank 4, skills their max, 3 keystones, 3 crossings); cap `TREE_POINTS_MAX` (50).
 
 ### 3.Mage · 法師
 
@@ -199,7 +199,7 @@ Branch A is **Bulwark · 壁壘** (A1–A3, offence); branch B is **Evasion · �
 ```
 `(o)` passive, `[#]` skill (shown `[ ]`), `<K>` keystone; the three lanes stack top to bottom as drawn in the screen, start node at the left.
 
-Points available if everything were bought: **54** (passives rank 2, skills their max, 3 keystones, 3 crossings); cap 30.
+Points available if everything were bought: **90** (passives rank 4, skills their max, 3 keystones, 3 crossings); cap `TREE_POINTS_MAX` (50).
 
 ### 3.Warrior · 戰士
 
@@ -288,7 +288,7 @@ Branch A is **Cataclysm · 天崩** (A1–A3, offence); branch B is **Reach · �
 ```
 `(o)` passive, `[#]` skill (shown `[ ]`), `<K>` keystone; the three lanes stack top to bottom as drawn in the screen, start node at the left.
 
-Points available if everything were bought: **55** (passives rank 2, skills their max, 3 keystones, 3 crossings); cap 30.
+Points available if everything were bought: **91** (passives rank 4, skills their max, 3 keystones, 3 crossings); cap `TREE_POINTS_MAX` (50).
 
 
 ### 3.4 Stat labels
@@ -316,7 +316,11 @@ The one label set for passives, bundles and item lines, tooltips and the Armory 
 
 ## 4. Cost, worked
 
-R-22.14 prices the `n`-th point (0-based, the start excluded; a rank is a point) at `TREE_KIND_MULT[kind] × (30 + 10n)`. Thirty passive points cost `30 × 30 + 10 × (0 + … + 29) = 5,250` Essence; a mixed 30 points (18 passives, 9 skills, two keystones...) about 9,060. One full direction of about 16 points costs about 2,360, which the economy report (`tools/economy-report.mjs`, 6 seeds, `8d5aa7d`) puts at about 8 median region-1 runs (308 Essence each) or 3 full clears (815 each). The whole 30-point build is about 11 full clears, roughly twice the first tree's total; the cheaper multipliers 1 / 1.5 / 1.5 / 2 are the documented fallback (D-545).
+R-22.14 prices the `n`-th point (0-based, the start excluded; a rank is a point) at `TREE_KIND_MULT[kind] × (30 + 10n)`, and R-22.21 multiplies rank 3 by 1.5 and rank 4 by 2. Thirty passive points at ranks 1 and 2 cost `30 × 30 + 10 × (0 + … + 29) = 5,250` Essence; a mixed 30 points (18 passives, 9 skills, two keystones...) about 9,060. These first 30 points cost exactly what they cost before D-575: ranks 1 and 2, `TREE_COST_BASE` and `TREE_COST_STEP` are unchanged.
+
+Rank 3 of a passive opens at 8 points in its direction and rank 4 at 14, so the deep ranks come after a direction is built up: at `n` = 8 a rank 3 costs `1.5 × 110 = 165`, at `n` = 14 a rank 4 costs `2 × 170 = 340`, and the last point of a 50-point build costs up to `2 × 520 = 1,040` (a rank 4) or `3 × 520 = 1,560` (a keystone).
+
+R-22.22's measure, the cheapest legal order of 50 points (each next point the cheapest allowed), costs 20,105 Essence for the Archer, 19,995 for the Mage and 19,910 for the Warrior. The economy report (`tools/economy-report.mjs --run`, 10 seeds, Normal) puts a full-clear bot run at a median 818 Essence, so a class fills in 24.3 to 24.6 full clears at the least, inside the 22–34 band; a build with keystones costs more (an illustrative 50 points with keystones, about 22,600, is about 28). `TREE_COST_STEP` was therefore not retuned (D-575).
 
 ## 5. Respec and the free reset of old saves
 

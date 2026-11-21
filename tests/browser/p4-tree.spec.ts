@@ -147,7 +147,7 @@ test.describe("@P4-tree Skill Tree", () => {
     await page.getByTestId("tab-tree").click();
     await expect(page.getByTestId("skill-tree")).toBeVisible();
     await expect(page.getByTestId("tree-class-mage")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("tree-points")).toContainText("0 / 30");
+    await expect(page.getByTestId("tree-points")).toContainText("0 / 50");
     await expect(page.getByTestId(`tree-node-mage_ward_t2`)).toHaveAttribute(
       "data-state",
       "locked",
@@ -163,7 +163,7 @@ test.describe("@P4-tree Skill Tree", () => {
     await page.getByTestId("tree-allocate").click();
     await expect(page.getByTestId("tree-toast")).toBeVisible();
     await expect(page.getByTestId(`tree-node-${NODE}`)).toHaveAttribute("data-state", "allocated");
-    await expect(page.getByTestId("tree-points")).toContainText("1 / 30");
+    await expect(page.getByTestId("tree-points")).toContainText("1 / 50");
     await expect.poll(() => chipEssence(page)).toBe(ESSENCE - PRICE);
     await page.screenshot({ path: resolve(ARTIFACTS, "P4-tree.png") });
     expect(statSync(resolve(ARTIFACTS, "P4-tree.png")).size).toBeGreaterThan(0);

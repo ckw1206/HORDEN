@@ -2,7 +2,8 @@
  * Skill Tree screen (`08` §16.3, `21` §8, `08` §10). Rules: R-22.13 (states, ranks, points,
  * gate), R-22.14 (price and refusal reasons), R-22.4 (respec refund named, behind a confirm),
  * R-22.7 (keystone text with its drawback), R-22.10 (every node an icon, a rank and a
- * description), R-22.16 and R-22.17 (tuning and signature lines). The view's parts that hold
+ * description), R-22.16 and R-22.17 (tuning and signature lines), R-22.21 (rank requirement
+ * named on a disabled Allocate). The view's parts that hold
  * state (the canvas) are covered by the markup tests and the browser spec.
  */
 import type { ReactElement, ReactNode } from "react";
@@ -86,20 +87,20 @@ describe("buildTreeView", () => {
     expect(v.canRespec).toBe(false);
   });
 
-  it("R-22.13: a rank-1 passive is held but not maxed, a rank-2 one is maxed; the keystone and crossing max at 1", () => {
+  it("R-22.13: a rank-1 passive is held but not maxed, a rank-4 one is maxed; the keystone and crossing max at 1", () => {
     const v = buildTreeView(
-      input({ allocated: { mage_pyreheart_t1: 1, mage_pyreheart_t2: 2 }, spent: 120 }),
+      input({ allocated: { mage_pyreheart_t1: 1, mage_pyreheart_t2: 4 }, spent: 120 }),
     );
     const node = (id: string) => v.nodes.find((n) => n.id === id)!;
     expect([
       node("mage_pyreheart_t1").rank,
       node("mage_pyreheart_t1").maxRank,
       node("mage_pyreheart_t1").maxed,
-    ]).toEqual([1, 2, false]);
-    expect([node("mage_pyreheart_t2").rank, node("mage_pyreheart_t2").maxed]).toEqual([2, true]);
+    ]).toEqual([1, 4, false]);
+    expect([node("mage_pyreheart_t2").rank, node("mage_pyreheart_t2").maxed]).toEqual([4, true]);
     expect(node("mage_start").isStart).toBe(true);
     expect(node("mage_pyreheart_sig").state).toBe("allocatable");
-    expect(v.pointsUsed).toBe(3);
+    expect(v.pointsUsed).toBe(5);
   });
 
   it("R-22.14: names the refusal on a disabled Allocate, and Rank up on a held node", () => {
@@ -124,7 +125,7 @@ describe("buildTreeView", () => {
       priceText: "40",
     });
     expect(
-      card("mage_pyreheart_t1", { allocated: { mage_pyreheart_t1: 2 }, spent: 70 }),
+      card("mage_pyreheart_t1", { allocated: { mage_pyreheart_t1: 4 }, spent: 70 }),
     ).toMatchObject({
       canAllocate: false,
       allocateLabel: "Maxed",
@@ -149,21 +150,50 @@ describe("buildTreeView", () => {
     expect(card("mage_pyreheart_t1").gate).toBeNull();
   });
 
-  it("R-22.13: shows All points spent at the cap", () => {
-    const held = {
+  it("R-22.21: names the points a rank 3 or rank 4 needs in the direction, and allows it at the gate", () => {
+    const seven = {
       mage_pyreheart_t1: 2,
       mage_pyreheart_t2: 2,
-      mage_rimeweaver_t1: 2,
-      mage_rimeweaver_t2: 2,
-      mage_ward_t1: 2,
-      mage_ward_t2: 2,
+      mage_pyreheart_sig: 1,
+      mage_pyreheart_a1: 2,
+    };
+    expect(card("mage_pyreheart_t1", { allocated: seven, spent: 400 })).toMatchObject({
+      canAllocate: false,
+      allocateLabel: "Needs 8 points in this direction",
+      priceText: "—",
+    });
+    expect(
+      card("mage_pyreheart_t1", { allocated: seven, spent: 400 }, "zh-Hant-TW").allocateLabel,
+    ).toBe("需要 8 點（此方向）");
+    const eight = { ...seven, mage_pyreheart_b1: 1 };
+    expect(card("mage_pyreheart_t1", { allocated: eight, spent: 500 })).toMatchObject({
+      canAllocate: true,
+      allocateLabel: "Rank up",
+      priceText: "165",
+    });
+    const thirteen = { ...eight, mage_pyreheart_t1: 3, mage_pyreheart_a1: 4, mage_pyreheart_b1: 2 };
+    expect(card("mage_pyreheart_t1", { allocated: thirteen, spent: 900 })).toMatchObject({
+      canAllocate: false,
+      allocateLabel: "Needs 14 points in this direction",
+    });
+    expect(card("mage_pyreheart_t1", { allocated: eight, spent: 500 }).maxRank).toBe(4);
+  });
+
+  it("R-22.13: shows All points spent at the cap", () => {
+    const held = {
+      mage_pyreheart_t1: 4,
+      mage_pyreheart_t2: 4,
+      mage_rimeweaver_t1: 4,
+      mage_rimeweaver_t2: 4,
+      mage_ward_t1: 4,
+      mage_ward_t2: 4,
       mage_pyreheart_sig: 1,
       mage_rimeweaver_sig: 1,
       mage_ward_sig: 1,
-      mage_pyreheart_a1: 2,
-      mage_pyreheart_b1: 2,
-      mage_rimeweaver_a1: 2,
-      mage_rimeweaver_b1: 2,
+      mage_pyreheart_a1: 4,
+      mage_pyreheart_b1: 4,
+      mage_rimeweaver_a1: 4,
+      mage_rimeweaver_b1: 4,
       mage_ward_a1: 2,
       mage_ward_b1: 2,
       mage_pyreheart_a2: 1,
@@ -174,6 +204,7 @@ describe("buildTreeView", () => {
       input({ allocated: held, selectedId: "mage_pyreheart_b2", essenceBalance: 1e9, spent: 9000 }),
     );
     expect(v.pointsUsed).toBe(TREE_POINTS_MAX);
+    expect(v.pointsText).toBe("50 / 50");
     expect(v.card?.allocateLabel).toBe("All points spent");
   });
 
@@ -462,7 +493,7 @@ describe("SkillTreeView markup (R-22.10)", () => {
         view={buildTreeView(
           input({
             selectedId: "mage_pyreheart_t1",
-            allocated: { mage_pyreheart_t1: 1, mage_pyreheart_t2: 2 },
+            allocated: { mage_pyreheart_t1: 1, mage_pyreheart_t2: 4 },
             spent: 100,
             orientation: "across",
           }),
@@ -499,8 +530,8 @@ describe("SkillTreeView markup (R-22.10)", () => {
     const out = html();
     expect(out).toContain('data-icon="lock"');
     expect(out).toContain('data-icon="check"');
-    expect(out).toContain("1/2");
-    expect(out).toContain("2/2");
+    expect(out).toContain("1/4");
+    expect(out).toContain("4/4");
     expect(out).toContain("0/1");
   });
 

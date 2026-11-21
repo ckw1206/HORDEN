@@ -2421,6 +2421,21 @@
 - **Reversal:** restore the three constants and the beam's pulsed width in `render/scene/loot-actors.ts`.
 - **Date:** 2026-11-21.
 
+## D-575 — Deeper passive ranks, rank requirements and a 50-point cap (rules R-22.13, R-22.14, R-22.21, R-22.22)
+
+- **Source:** the owner: "The current skill tree design is good. Add more levels and upgrade requirements; right now it's too easy to learn all the skills." Approved as designed. **Owner-approved.**
+- **Decision:**
+  1. `TREE_PASSIVE_MAX_RANK` 2 → 4; `TREE_PASSIVE_RANK_BP` stays 4, so every rank adds the same stat. Skills, keystones and crossings are unchanged.
+  2. `TREE_POINTS_MAX` 30 → 50. Buying everything is 90 points (Archer, Mage) or 91 (Warrior).
+  3. R-22.21: rank 3 of a node needs 8 points in its direction and rank 4 needs 14 (`TREE_RANK_GATE`); they cost 1.5× and 2× R-22.14's price (`TREE_RANK_COST_MULT`). A refused purchase reports `RANK_GATE`, and the Tree screen's detail panel names the points needed with the keystone gate's existing words ("Needs 8 points in this direction" / 「需要 8 點（此方向）」: the screen and `localization-zh-hant.md` call a lane a direction, 方向; "branch" is a lane's A or B side). `TREE_KEYSTONE_GATE` stays 8.
+  4. R-22.22: filling a class to the cap should cost `TREE_RUNS_TO_CAP_TARGET` (28) full clears, band 22–34, measured by the economy report; outside the band a balance pass retunes `TREE_COST_STEP` alone, as R-23.21 does for gold.
+  5. Respec (R-22.4) is unchanged: `essenceSpent` holds what every point cost, rank 3 and 4 included, and is refunded in full.
+- **Measured:** `node tools/economy-report.mjs --run` (10 seeds, Normal): full-clear bot median 818 Essence; the cheapest 50-point fill is 20,105 (Archer), 19,995 (Mage), 19,910 (Warrior) Essence, 24.6, 24.4 and 24.3 runs: in band, so `TREE_COST_STEP` is not retuned and the first 30 points keep their prices. The measure is a floor (no keystones); the planner's illustrative 50-point build with keystones, about 22,600 Essence, is about 28 runs.
+- **Saves:** no migration. No saved tree holds a rank above 2 or more than 30 points, so load-time repair (`12` §16.3), which now also checks the rank requirement, resets nothing; `tests/save/service/skill-tree.test.ts` loads a 1.5 record with rank-2 passives and a gated keystone through the real service and gets it back unchanged with no refund.
+- **Determinism:** the tapes hold an empty tree, so the hashes do not move (`pnpm run test:determinism`).
+- **Reversal:** set the two constants back, drop `TREE_RANK_GATE` and `TREE_RANK_COST_MULT`; R-22.21 and R-22.22 get tombstones. A save holding a rank above 2 or more than 30 points would then be reset and refunded by §16.3's repair.
+- **Date:** 2026-11-21.
+
 ## D-579 — Bigger ultimates, area effects drawn at their reach, more ground marks and larger casts and impacts (rule R-25.11, R-25.12, R-25.4, R-32.5)
 
 - **Source:** the owner, after a playtest: the Archer's ultimate animation looks too weak; make it bigger and more powerful, and review the other two characters' ultimates too; and enrich the skill effects. Owner-approved, including the ultimate bounds of 0.5 s cast, 0.6 s impact and 1.4 s linger.

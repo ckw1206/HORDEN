@@ -16,6 +16,7 @@ import {
   guaranteedSignatures,
   isKind,
   pointsHeld,
+  rankGate,
   rankOf,
   respecRefund,
   statLabel,
@@ -398,6 +399,7 @@ function cardFor(
     UNKNOWN_NODE: strings.reasonNotLinked,
     NOT_LINKED: strings.reasonNotLinked,
     KEYSTONE_GATE: `${strings.reasonGatePrefix} ${TREE_KEYSTONE_GATE} ${strings.reasonGateSuffix}`,
+    RANK_GATE: `${strings.reasonGatePrefix} ${rankGate(rank + 1)} ${strings.reasonGateSuffix}`,
     POINTS_MAX: strings.reasonPointsMax,
     INSUFFICIENT_ESSENCE: `${strings.reasonNeedPrefix} ${formatNumber(price ?? 0, locale)} ${strings.reasonNeedSuffix}`,
   };

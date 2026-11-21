@@ -1,7 +1,8 @@
 /**
  * Skill trees (`21` §2–§5). Rules: R-22.12 (shape, symmetric links, connected, keystone depth),
  * R-22.13 (ranks, points, gate), R-22.14 (cost), R-22.4 (respec), R-22.15 (budgets),
- * R-22.16 (tunings), R-22.17 (signatures), R-22.18 (keystone ids), R-22.20 (constants).
+ * R-22.16 (tunings), R-22.17 (signatures), R-22.18 (keystone ids), R-22.20 (constants),
+ * R-22.21 (rank requirements), R-22.22 (pacing target constants).
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -29,7 +30,12 @@ import {
   TREE_PASSIVE_NODES,
   TREE_PASSIVE_RANK_BP,
   TREE_POINTS_MAX,
+  TREE_RANK_COST_MULT,
+  TREE_RANK_GATE,
   TREE_RESPEC_REFUND_PCT,
+  TREE_RUNS_TO_CAP_MAX,
+  TREE_RUNS_TO_CAP_MIN,
+  TREE_RUNS_TO_CAP_TARGET,
   TREE_SKILL_NODES,
   treeByClass,
   TUNING_FIELD_DELIVERIES,
@@ -413,9 +419,70 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
       ok: true,
       cost: 40,
     });
-    expect(checkAllocate(ARCHER, { archer_quickdraw_t1: 2 }, "archer_quickdraw_t1", 1000)).toEqual({
+    const maxed = {
+      archer_quickdraw_t1: TREE_PASSIVE_MAX_RANK,
+      archer_quickdraw_t2: 4,
+      archer_quickdraw_sig: 1,
+      archer_quickdraw_a1: 4,
+      archer_quickdraw_b1: 4,
+    };
+    expect(checkAllocate(ARCHER, maxed, "archer_quickdraw_t1", 1e9)).toEqual({
       ok: false,
       reason: "MAX_RANK",
+    });
+  });
+
+  it("R-22.21: prices rank 3 at 1.5x and rank 4 at 2x the R-22.14 price; ranks 1 and 2 keep it", () => {
+    expect(nodeCost("passive", 8, 1)).toBe(110);
+    expect(nodeCost("passive", 8, 2)).toBe(110);
+    expect(nodeCost("passive", 8, 3)).toBe(165);
+    expect(nodeCost("passive", 14, 4)).toBe(340);
+    expect(nodeCost("passive", 29)).toBe(320);
+  });
+
+  it("R-22.21: refuses rank 3 below 8 and rank 4 below 14 points in the direction, allows them at 8 and 14", () => {
+    const seven = {
+      archer_quickdraw_t1: 2,
+      archer_quickdraw_t2: 2,
+      archer_quickdraw_sig: 1,
+      archer_quickdraw_a1: 2,
+    };
+    expect(directionPoints(ARCHER, seven, "quickdraw")).toBe(7);
+    expect(checkAllocate(ARCHER, seven, "archer_quickdraw_t1", 1e9)).toEqual({
+      ok: false,
+      reason: "RANK_GATE",
+    });
+    const eight = { ...seven, archer_quickdraw_b1: 1 };
+    expect(directionPoints(ARCHER, eight, "quickdraw")).toBe(8);
+    expect(checkAllocate(ARCHER, eight, "archer_quickdraw_t1", 1e9)).toEqual({
+      ok: true,
+      cost: 165,
+    });
+    const thirteen = {
+      ...eight,
+      archer_quickdraw_t1: 3,
+      archer_quickdraw_b1: 2,
+      archer_quickdraw_a2: 1,
+      archer_quickdraw_a3: 2,
+    };
+    expect(directionPoints(ARCHER, thirteen, "quickdraw")).toBe(13);
+    expect(checkAllocate(ARCHER, thirteen, "archer_quickdraw_t1", 1e9)).toEqual({
+      ok: false,
+      reason: "RANK_GATE",
+    });
+    expect(checkAllocate(ARCHER, thirteen, "archer_quickdraw_a1", 1e9)).toEqual({
+      ok: true,
+      cost: 1.5 * (TREE_COST_BASE + 13 * TREE_COST_STEP),
+    });
+    const fourteen = { ...thirteen, archer_quickdraw_a1: 3 };
+    expect(directionPoints(ARCHER, fourteen, "quickdraw")).toBe(14);
+    expect(checkAllocate(ARCHER, fourteen, "archer_quickdraw_t1", 1e9)).toEqual({
+      ok: true,
+      cost: 340,
+    });
+    expect(checkAllocate(ARCHER, fourteen, "archer_quickdraw_t1", 339)).toEqual({
+      ok: false,
+      reason: "INSUFFICIENT_ESSENCE",
     });
   });
 
@@ -444,26 +511,27 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
 
   it("refuses at TREE_POINTS_MAX points and for an unknown node or the start node", () => {
     const full = {
-      archer_quickdraw_t1: 2,
-      archer_quickdraw_t2: 2,
-      archer_skysquall_t1: 2,
-      archer_skysquall_t2: 2,
-      archer_driftwind_t1: 2,
-      archer_driftwind_t2: 2,
+      archer_quickdraw_t1: 4,
+      archer_quickdraw_t2: 4,
+      archer_skysquall_t1: 4,
+      archer_skysquall_t2: 4,
+      archer_driftwind_t1: 4,
+      archer_driftwind_t2: 4,
       archer_quickdraw_sig: 1,
       archer_skysquall_sig: 1,
       archer_driftwind_sig: 1,
-      archer_quickdraw_a1: 2,
-      archer_quickdraw_b1: 2,
-      archer_skysquall_a1: 2,
-      archer_skysquall_b1: 2,
-      archer_driftwind_a1: 2,
-      archer_driftwind_b1: 2,
-      archer_skysquall_a2: 1,
-      archer_driftwind_a2: 1,
-      archer_quickdraw_b2: 1,
+      archer_quickdraw_a1: 4,
+      archer_quickdraw_b1: 4,
+      archer_skysquall_a1: 4,
+      archer_skysquall_b1: 4,
+      archer_driftwind_a1: 4,
+      archer_driftwind_b1: 3,
     };
+    expect(pointsHeld(full)).toBe(50);
     expect(pointsHeld(full)).toBe(TREE_POINTS_MAX);
+    expect(
+      checkAllocate(ARCHER, { ...full, archer_driftwind_b1: 2 }, "archer_quickdraw_a2", 1e9),
+    ).toEqual({ ok: true, cost: 2 * (TREE_COST_BASE + 49 * TREE_COST_STEP) });
     expect(checkAllocate(ARCHER, full, "archer_quickdraw_a2", 1e9)).toEqual({
       ok: false,
       reason: "POINTS_MAX",
@@ -540,6 +608,14 @@ describe("R-22.20 constants are the rulebook's table", () => {
     ];
     for (const [name, value] of pins) expect(Number(valueOf(name)), name).toBe(value);
     expect(valueOf("TREE_KIND_MULT")).toBe("1 / 2 / 2 / 3");
+    expect(valueOf("TREE_RANK_GATE")).toBe(`${TREE_RANK_GATE[3]} / ${TREE_RANK_GATE[4]}`);
+    expect(valueOf("TREE_RANK_COST_MULT")).toBe(
+      `${TREE_RANK_COST_MULT[3]} / ${TREE_RANK_COST_MULT[4]}`,
+    );
+    expect(Number(valueOf("TREE_RUNS_TO_CAP_TARGET"))).toBe(TREE_RUNS_TO_CAP_TARGET);
+    expect(Number(valueOf("TREE_RUNS_TO_CAP_MIN"))).toBe(TREE_RUNS_TO_CAP_MIN);
+    expect(Number(valueOf("TREE_RUNS_TO_CAP_MAX"))).toBe(TREE_RUNS_TO_CAP_MAX);
+    expect([TREE_POINTS_MAX, TREE_PASSIVE_MAX_RANK, TREE_KEYSTONE_GATE]).toEqual([50, 4, 8]);
     expect([
       nodeCost("passive", 0),
       nodeCost("skill", 0),

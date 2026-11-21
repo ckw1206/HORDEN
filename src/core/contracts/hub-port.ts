@@ -123,7 +123,7 @@ export interface ClassTreeReadModel {
   readonly essenceSpent: number;
 }
 
-/** `R-22.13`, `R-22.14`, `R-22.4` — the result of a camp tree action. A refusal changes nothing. */
+/** `R-22.13`, `R-22.14`, `R-22.21`, `R-22.4` — the result of a camp tree action. A refusal changes nothing. */
 export type TreeOutcome =
   | { readonly ok: true }
   | {
@@ -135,6 +135,7 @@ export type TreeOutcome =
         | "NOT_CONNECTED"
         | "MAX_RANK"
         | "KEYSTONE_GATE"
+        | "RANK_GATE"
         | "POINTS_MAX"
         | "INSUFFICIENT_ESSENCE"
         | "NOTHING_TO_RESET";

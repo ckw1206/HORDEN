@@ -1678,9 +1678,9 @@ A stat key not in this table cannot appear on a node or an item.
 
 **R-22.12 — Tree shape.** Each class has one tree (`SkillTreeDef`): the free start node, three directions and three crossings. A direction is ten nodes: a trunk `T1`, `T2`, `SIG`; two branches of three, `A1`–`A3` (offence) and `B1`–`B3` (utility), each leaving `SIG`; and a keystone `K` linked to `A3` and to `B3`. `T1`, `T2`, `A1`, `A3`, `B1`, `B3` are *passives*, `SIG`, `A2`, `B2` are *skills*, `K` is a *keystone*. A crossing links the `B2` of one direction and the `A2` of the next (in the tree's direction order, wrapping); the three directions and three crossings form a ring. Per class besides the start node: `TREE_PASSIVE_NODES` passives, `TREE_SKILL_NODES` skills, `TREE_KEYSTONE_NODES` keystones, `TREE_CROSSING_NODES` crossings. Links are undirected. The validator requires symmetric links, a graph connected from the start node, and every keystone at a shortest-path distance of at least `TREE_KEYSTONE_MIN_DEPTH` from it, naming the tree file, the node and this rule.
 
-**R-22.13 — Allocation and ranks.** The start node is always held. A node is bought at rank 1 only when it links to the start node or to a held node (rank at least 1). A held node gains one rank per purchase up to its `maxRank` (a passive `TREE_PASSIVE_MAX_RANK`; any other node as its record says, one or two). A class holds at most `TREE_POINTS_MAX` *points* (the sum of ranks held, the start node excluded). A keystone may be bought only when the class holds at least `TREE_KEYSTONE_GATE` points in the keystone's own direction (the sum of ranks of that direction's nodes). A crossing belongs to no direction and counts for none. Allocation happens only at camp, never during a run.
+**R-22.13 — Allocation and ranks.** The start node is always held. A node is bought at rank 1 only when it links to the start node or to a held node (rank at least 1). A held node gains one rank per purchase up to its `maxRank` (a passive `TREE_PASSIVE_MAX_RANK`; any other node as its record says, one or two). A class holds at most `TREE_POINTS_MAX` *points* (the sum of ranks held, the start node excluded). A keystone may be bought only when the class holds at least `TREE_KEYSTONE_GATE` points in the keystone's own direction (the sum of ranks of that direction's nodes). A rank above 2 has its own requirement in its node's direction (R-22.21). A crossing belongs to no direction and counts for none. Allocation happens only at camp, never during a run.
 
-**R-22.14 — Cost.** Buying one point (a first rank or a further rank) of a node of kind `k` when the class already holds `n` points costs `TREE_KIND_MULT[k] × (TREE_COST_BASE + TREE_COST_STEP × n)` Essence, paid from the account balance (D1). The purchase fails with no change when the balance is short. R-22.4 (respec) is unchanged: every point is refunded in full and single points are not refunded.
+**R-22.14 — Cost.** Buying one point (a first rank or a further rank) of a node of kind `k` when the class already holds `n` points costs `TREE_KIND_MULT[k] × (TREE_COST_BASE + TREE_COST_STEP × n)` Essence, paid from the account balance (D1); rank 3 and rank 4 are further multiplied by `TREE_RANK_COST_MULT` (R-22.21). The purchase fails with no change when the balance is short. R-22.4 (respec) is unchanged: every point is refunded in full, rank 3 and 4 points included (the class's spent counter holds what each cost), and single points are not refunded.
 
 **R-22.15 — Node budgets.** A passive carries one stat entry of `TREE_PASSIVE_RANK_BP` per rank, so a rank adds `TREE_PASSIVE_RANK_BP` × the stat's weight (R-22.5). A skill carries either a bundle (entries summing to `TREE_BUNDLE_BP`, one rank) or tunings (R-22.16) and no stat budget. A crossing carries a bundle of `TREE_BUNDLE_BP` from two stats. A keystone carries a heartwood effect (R-22.7, R-22.18) and no budget. The validator checks each node's sum against R-22.5 within `TREE_BUDGET_TOLERANCE`.
 
@@ -1707,9 +1707,9 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_KEYSTONE_NODES` | 3 | count per class | R-22.12 |
 | `TREE_CROSSING_NODES` | 3 | count per class | R-22.12 |
 | `TREE_KEYSTONE_MIN_DEPTH` | 6 | links | R-22.12 |
-| `TREE_POINTS_MAX` | 30 | points | R-22.13 |
+| `TREE_POINTS_MAX` | 50 | points | R-22.13 |
 | `TREE_KEYSTONE_GATE` | 8 | points in the direction | R-22.13 |
-| `TREE_PASSIVE_MAX_RANK` | 2 | ranks | R-22.13 |
+| `TREE_PASSIVE_MAX_RANK` | 4 | ranks | R-22.13 |
 | `TREE_COST_BASE` | 30 | Essence | R-22.14 |
 | `TREE_COST_STEP` | 10 | Essence per point held | R-22.14 |
 | `TREE_KIND_MULT` passive / skill / crossing / keystone | 1 / 2 / 2 / 3 | × | R-22.14 |
@@ -1719,8 +1719,19 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_BUDGET_TOLERANCE` | 0.01 | BP | R-22.15 |
 | `TREE_GUARANTEE_MAX` | 2 | upgrades | R-22.17 |
 | `TREE_PHONE_MAX_WIDTH` | 600 | CSS px of window width | R-22.11 |
+| `TREE_RANK_GATE` rank 3 / rank 4 | 8 / 14 | points in the node's direction | R-22.21 |
+| `TREE_RANK_COST_MULT` rank 3 / rank 4 | 1.5 / 2 | × | R-22.21 |
+| `TREE_RUNS_TO_CAP_TARGET` | 28 | Normal Classic full clears per class | R-22.22 |
+| `TREE_RUNS_TO_CAP_MIN` | 22 | Normal Classic full clears per class | R-22.22 |
+| `TREE_RUNS_TO_CAP_MAX` | 34 | Normal Classic full clears per class | R-22.22 |
+
+Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passives at `TREE_PASSIVE_MAX_RANK`, skills at their maximum, three keystones and three crossings; `TREE_POINTS_MAX` holds a class to a little over half of it.
 
 `TREE_BUD_NODES`, `TREE_BLOOM_NODES`, `TREE_HEARTWOOD_NODES`, `TREE_HEARTWOOD_MIN_DEPTH`, `TREE_BUD_BP`, `TREE_BLOOM_BP` and `TREE_KIND_MULT` bud / bloom / heartwood of R-22.9 are retired.
+
+**R-22.21 — Rank requirements.** Buying rank `r` of a node needs at least `TREE_RANK_GATE[r]` points held in the node's direction (R-22.13's count, the node's own ranks included); a rank with no entry has no requirement, so ranks 1 and 2 are ungated. Rank `r` costs R-22.14's price times `TREE_RANK_COST_MULT[r]` (1 for a rank with no entry). Only passives reach rank 3 or 4 (`TREE_PASSIVE_MAX_RANK`). The purchase is refused with `RANK_GATE` and no change when the direction holds fewer points; the Tree screen names the points needed. Load-time repair (`12` §16.3) treats a rank held without its requirement as an invalid allocation; a save written before this rule holds no rank above 2, so the rule cannot fault it. `TREE_KEYSTONE_GATE` is unchanged.
+
+**R-22.22 — Pacing target.** Filling one class's tree to `TREE_POINTS_MAX` should cost the Essence of `TREE_RUNS_TO_CAP_TARGET` Normal Classic full clears. The measure is the cheapest legal order of `TREE_POINTS_MAX` points (each next point the cheapest one R-22.13 and R-22.21 allow, ties by record order) divided by the median Essence of the economy report's full-clear bot runs (`tools/economy-report.mjs`), per class. If a class's measure falls outside `[TREE_RUNS_TO_CAP_MIN, TREE_RUNS_TO_CAP_MAX]`, a balance pass retunes `TREE_COST_STEP` alone, as R-23.21 retunes `GOLD_UPGRADE_BASE`.
 
 ---
 

@@ -75,6 +75,17 @@ if (report.gold !== undefined) {
       `one Ultimate to +10 costs ${fmt(g.ultimateMaxGold)} -> ${fmt(g.runsToMaxAtMedian)} runs -> ${g.runsToMaxInBand ? "IN BAND" : "OUT OF BAND"}`,
   );
 }
+if (report.tree !== undefined) {
+  const t = report.tree;
+  console.log("");
+  console.log(`tree target: ${t.target}`);
+  for (const c of t.byClass) {
+    console.log(
+      `${c.classId}: cheapest ${fmt(c.capCost)} Essence to the cap / ${fmt(t.classicFullEssenceMedian)} per full clear -> ` +
+        `${fmt(c.runsToCap)} runs -> ${c.inBand ? "IN BAND" : "OUT OF BAND"}`,
+    );
+  }
+}
 console.log(
   `idle to death: median ${fmt(report.verdict.idleToDeathMedian)} (min ${fmt(report.verdict.idleToDeathMin)}) -> ${
     report.verdict.idleToDeathHolds ? "HOLDS" : "DOES NOT HOLD"

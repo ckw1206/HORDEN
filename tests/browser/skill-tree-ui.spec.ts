@@ -293,14 +293,14 @@ test.describe("@P22-tree-ui Skill Tree screen", () => {
     await openCamp(page);
     await page.getByTestId("tab-tree").click();
     await page.getByTestId("tree-class-warrior").click();
-    await expect(page.getByTestId("tree-points")).toContainText("0 / 30");
+    await expect(page.getByTestId("tree-points")).toContainText("0 / 50");
     await page.getByTestId("tree-node-warrior_mossguard_t1").click();
     await page.getByTestId("tree-allocate").click();
     await expect(page.getByTestId("tree-node-warrior_mossguard_t1")).toHaveAttribute(
       "data-state",
       "allocated",
     );
-    await expect(page.getByTestId("tree-points")).toContainText("1 / 30");
+    await expect(page.getByTestId("tree-points")).toContainText("1 / 50");
     await page.reload();
     await expect(page.getByTestId("start-play")).toBeVisible({ timeout: 60_000 });
     await openCamp(page);
@@ -312,11 +312,45 @@ test.describe("@P22-tree-ui Skill Tree screen", () => {
     );
     await page.getByTestId("tree-respec").click();
     await page.getByTestId("confirm-danger").click();
-    await expect(page.getByTestId("tree-points")).toContainText("0 / 30");
+    await expect(page.getByTestId("tree-points")).toContainText("0 / 50");
     await expect(page.getByTestId("tree-node-warrior_mossguard_t1")).toHaveAttribute(
       "data-state",
       "allocatable",
     );
+  });
+
+  test("rank 3 waits for 8 points in its direction, then is bought at its price (R-22.21)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    await expect(page.getByTestId("start-play")).toBeVisible({ timeout: 60_000 });
+    await seed(page, false);
+    await openCamp(page);
+    await page.getByTestId("tab-tree").click();
+    await page.getByTestId("tree-class-warrior").click();
+    const buy = async (id: string, points: number): Promise<void> => {
+      await page.getByTestId(`tree-node-${id}`).click();
+      await page.getByTestId("tree-allocate").click();
+      await expect(page.getByTestId("tree-points")).toContainText(`${points} / 50`);
+    };
+    const T1 = "warrior_mossguard_t1";
+    const seven = [T1, T1, "warrior_mossguard_t2", "warrior_mossguard_t2"];
+    seven.push("warrior_mossguard_sig", "warrior_mossguard_a1", "warrior_mossguard_a1");
+    for (let i = 0; i < seven.length; i++) await buy(seven[i] as string, i + 1);
+    await page.getByTestId(`tree-node-${T1}`).click();
+    await expect(page.getByTestId("tree-card-rank")).toContainText("2/4");
+    await expect(page.getByTestId("tree-allocate")).toBeDisabled();
+    await expect(page.getByTestId("tree-allocate")).toHaveText("Needs 8 points in this direction");
+    await buy("warrior_mossguard_b1", 8);
+    await page.getByTestId(`tree-node-${T1}`).click();
+    await expect(page.getByTestId("tree-card-price")).toContainText("165");
+    await expect(page.getByTestId("tree-allocate")).toBeEnabled();
+    await page.getByTestId("tree-allocate").click();
+    await expect(page.getByTestId("tree-points")).toContainText("9 / 50");
+    await expect(page.getByTestId("tree-card-rank")).toContainText("3/4");
+    await expect(page.getByTestId(`tree-rank-${T1}`)).toHaveText("3/4");
+    await page.screenshot({ path: resolve(OUT, "tree-rank3.png") });
   });
 
   test("a lane header is drawn whole or not at all, on a phone too", async ({ page }) => {

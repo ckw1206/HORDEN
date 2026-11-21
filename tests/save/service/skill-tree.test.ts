@@ -8,6 +8,8 @@ import { parseEnvelope } from "@/services/save/envelope";
 import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
+  V15_ENVELOPE,
+  clone,
   drainWriteQueue,
   envelopeText,
   freshIndexedDb,
@@ -146,5 +148,41 @@ describe("R-22.4 reset is one atomic profile write", () => {
     } finally {
       spy.restore();
     }
+  });
+});
+
+describe("R-22.21 a save written before rank 3 and 4 existed loads unchanged (12 §16.3)", () => {
+  beforeEach(() => {
+    freshIndexedDb();
+  });
+
+  it("a 1.5 record holding rank-2 passives and a gated keystone loads as it was, with no refund", async () => {
+    const payload = clone(V15_ENVELOPE["payload"] as ProfileDoc);
+    // The densest holding the old rules allowed in one direction: its passives at rank 2,
+    // the keystone bought at TREE_KEYSTONE_GATE, and rank-2 passives in a second direction.
+    const archer = {
+      allocated: {
+        archer_quickdraw_a1: 2,
+        archer_quickdraw_a2: 1,
+        archer_quickdraw_a3: 2,
+        archer_quickdraw_b1: 2,
+        archer_quickdraw_sig: 1,
+        archer_quickdraw_t1: 2,
+        archer_quickdraw_t2: 2,
+        archer_skysquall_t1: 2,
+        archer_skysquall_t2: 2,
+        hair_trigger: 1,
+      },
+      essenceSpent: 2310,
+    };
+    const mage = { allocated: { mage_ward_t1: 2, mage_ward_t2: 1 }, essenceSpent: 120 };
+    payload.skillTrees = { byClass: { ...payload.skillTrees.byClass, archer, mage } };
+    await plant("profile", SAVE_LOCAL_KEY, envelopeText(payload));
+    const { doc, load } = await quietService().load();
+    expect(load.class).toBe("loaded");
+    expect(doc.skillTrees.byClass.archer).toEqual(archer);
+    expect(doc.skillTrees.byClass.mage).toEqual(mage);
+    expect(doc.currency.essenceBalance).toBe(payload.currency.essenceBalance);
+    expect(doc).toEqual(payload);
   });
 });

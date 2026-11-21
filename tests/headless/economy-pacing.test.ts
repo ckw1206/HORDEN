@@ -24,6 +24,14 @@ import {
   GOLD_RUNS_TO_MAX_MIN,
   upgradeCost,
 } from "@/content/gear";
+import {
+  checkAllocate,
+  SKILL_TREE_DEFS,
+  TREE_POINTS_MAX,
+  TREE_RUNS_TO_CAP_MAX,
+  TREE_RUNS_TO_CAP_MIN,
+  type SkillTreeDef,
+} from "@/content/skill-trees";
 import { stepSimulation } from "@/sim";
 import { ESSENCE_SOURCES, essenceFor, type EssenceSource, type RunResult } from "@/sim/progression";
 import { endRunManually } from "@/sim/systems/run-termination-system";
@@ -63,6 +71,30 @@ const ULTIMATE_MAX_GOLD = Array.from(
   { length: GEAR_UPGRADE_MAX.ultimate },
   (_, level) => upgradeCost("ultimate", level)!.gold,
 ).reduce((a, b) => a + b, 0);
+
+/**
+ * `R-22.22` — the Essence of the cheapest legal order of `TREE_POINTS_MAX` points in `tree`:
+ * each next point is the cheapest one `checkAllocate` allows, ties by record order.
+ */
+function cheapestCapCost(tree: SkillTreeDef): number {
+  const held: Record<string, number> = {};
+  let total = 0;
+  for (let point = 0; point < TREE_POINTS_MAX; point += 1) {
+    let bestId: string | null = null;
+    let bestCost = Number.POSITIVE_INFINITY;
+    for (const node of tree.nodes) {
+      const check = checkAllocate(tree, held, node.id, Number.POSITIVE_INFINITY);
+      if (check.ok && check.cost < bestCost) {
+        bestId = node.id;
+        bestCost = check.cost;
+      }
+    }
+    if (bestId === null) throw new Error(`${tree.classId}: no point to buy at ${point}`);
+    held[bestId] = (held[bestId] ?? 0) + 1;
+    total += bestCost;
+  }
+  return total;
+}
 
 type Scenario =
   | "classic-r1-bot"
@@ -401,6 +433,25 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
         ULTIMATE_MAX_GOLD / full.goldMedian >= GOLD_RUNS_TO_MAX_MIN &&
         ULTIMATE_MAX_GOLD / full.goldMedian <= GOLD_RUNS_TO_MAX_MAX,
     };
+    // R-22.22: the cheapest fill of each class's tree against the full bot runs' Essence.
+    const tree = {
+      target:
+        "filling one class's tree costs TREE_RUNS_TO_CAP_MIN..TREE_RUNS_TO_CAP_MAX full clears of Essence",
+      classicFullEssenceMedian: full.median,
+      byClass: SKILL_TREE_DEFS.map((def) => {
+        const capCost = cheapestCapCost(def);
+        const runsToCap = full.median > 0 ? capCost / full.median : null;
+        return {
+          classId: def.classId,
+          capCost,
+          runsToCap,
+          inBand:
+            runsToCap !== null &&
+            runsToCap >= TREE_RUNS_TO_CAP_MIN &&
+            runsToCap <= TREE_RUNS_TO_CAP_MAX,
+        };
+      }),
+    };
     const report = {
       generatedBy: "tests/headless/economy-pacing.test.ts",
       seeds: SEEDS,
@@ -413,11 +464,12 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
       distribution: dist,
       verdict,
       gold,
+      tree,
       samples,
     };
     mkdirSync("artifacts/playtest", { recursive: true });
     writeFileSync("artifacts/playtest/P3-economy.json", `${JSON.stringify(report, null, 2)}\n`);
-    console.log(JSON.stringify({ distribution: dist, verdict, gold }, null, 2));
+    console.log(JSON.stringify({ distribution: dist, verdict, gold, tree }, null, 2));
     expect(samples["classic-r1-bot"].length).toBeGreaterThan(0);
   });
 });

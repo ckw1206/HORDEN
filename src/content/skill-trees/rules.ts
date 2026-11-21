@@ -13,6 +13,8 @@ import {
   TREE_KEYSTONE_MULT,
   TREE_PASSIVE_MULT,
   TREE_POINTS_MAX,
+  TREE_RANK_COST_MULT,
+  TREE_RANK_GATE,
   TREE_RESPEC_REFUND_PCT,
   TREE_SKILL_MULT,
 } from "./constants";
@@ -29,9 +31,26 @@ const KIND_MULT: Readonly<Record<TreeNodeKind, number>> = {
   keystone: TREE_KEYSTONE_MULT,
 };
 
-/** `R-22.14` — the price of one point of a node of `kind` when `held` points are held. */
-export function nodeCost(kind: TreeNodeKind, held: number): number {
-  return KIND_MULT[kind] * (TREE_COST_BASE + TREE_COST_STEP * held);
+/**
+ * `R-22.14`, `R-22.21` — the price of rank `rank` (1-based) of a node of `kind` when `held`
+ * points are held.
+ */
+export function nodeCost(kind: TreeNodeKind, held: number, rank: number = 1): number {
+  return KIND_MULT[kind] * rankCostMult(rank) * (TREE_COST_BASE + TREE_COST_STEP * held);
+}
+
+/** `R-22.21` — the price multiplier of rank `rank`, `1` for a rank without one. */
+function rankCostMult(rank: number): number {
+  return Object.prototype.hasOwnProperty.call(TREE_RANK_COST_MULT, rank)
+    ? (TREE_RANK_COST_MULT[rank] as number)
+    : 1;
+}
+
+/** `R-22.21` — the points a direction must hold before rank `rank` of its nodes, `0` for an ungated rank. */
+export function rankGate(rank: number): number {
+  return Object.prototype.hasOwnProperty.call(TREE_RANK_GATE, rank)
+    ? (TREE_RANK_GATE[rank] as number)
+    : 0;
 }
 
 /** The rank of `nodeId` in `allocation`, `0` when not held. */
@@ -66,6 +85,7 @@ export type AllocateRefusal =
   | "MAX_RANK"
   | "NOT_LINKED"
   | "KEYSTONE_GATE"
+  | "RANK_GATE"
   | "POINTS_MAX"
   | "INSUFFICIENT_ESSENCE";
 
@@ -74,7 +94,7 @@ export type AllocateCheck =
   | { readonly ok: false; readonly reason: AllocateRefusal };
 
 /**
- * `R-22.13`, `R-22.14` — whether one more point of `nodeId` may be bought now. The checks run
+ * `R-22.13`, `R-22.14`, `R-22.21` — whether one more point of `nodeId` may be bought now. The checks run
  * in the order of the refusal list.
  */
 export function checkAllocate(
@@ -98,9 +118,15 @@ export function checkAllocate(
       return { ok: false, reason: "KEYSTONE_GATE" };
     }
   }
+  if (
+    node.direction !== undefined &&
+    directionPoints(tree, allocation, node.direction) < rankGate(rank + 1)
+  ) {
+    return { ok: false, reason: "RANK_GATE" };
+  }
   const held = pointsHeld(allocation);
   if (held >= TREE_POINTS_MAX) return { ok: false, reason: "POINTS_MAX" };
-  const cost = nodeCost(node.kind, held);
+  const cost = nodeCost(node.kind, held, rank + 1);
   if (essence < cost) return { ok: false, reason: "INSUFFICIENT_ESSENCE" };
   return { ok: true, cost };
 }

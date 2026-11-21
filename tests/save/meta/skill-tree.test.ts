@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   TREE_KEYSTONE_GATE,
+  TREE_PASSIVE_MAX_RANK,
   TREE_POINTS_MAX,
   nodeCost,
   pointsHeld,
@@ -21,6 +22,25 @@ const T2 = "archer_quickdraw_t2";
 const SIG = "archer_quickdraw_sig";
 const A1 = "archer_quickdraw_a1";
 const KEY = "hair_trigger";
+const B1 = "archer_quickdraw_b1";
+/** Points bought in order to rank 4 of `T1`: rank 3 at 8 points in the direction, rank 4 at 14. */
+const TO_RANK_4 = [
+  T1,
+  T1,
+  T2,
+  T2,
+  SIG,
+  A1,
+  A1,
+  B1, // 8 points
+  T1, // rank 3
+  A1,
+  B1,
+  "archer_quickdraw_a2",
+  "archer_quickdraw_a3",
+  "archer_quickdraw_a3", // 14 points
+  T1, // rank 4
+];
 
 function withEssence(essence: number): ProfileDoc {
   const base = defaultProfile();
@@ -121,9 +141,22 @@ describe("R-22.13 refusals change nothing", () => {
     });
   });
 
-  it("MAX_RANK for a passive at rank 2, and a keystone or crossing at rank 1", () => {
-    const doc = buy(withEssence(5000), "archer", T1, T1);
+  it("MAX_RANK for a passive at rank TREE_PASSIVE_MAX_RANK", () => {
+    const doc = buy(withEssence(100_000), "archer", ...TO_RANK_4);
+    expect(doc.skillTrees.byClass.archer.allocated[T1]).toBe(TREE_PASSIVE_MAX_RANK);
     expect(allocateTreeNode(doc, "archer", T1)).toEqual({ ok: false, reason: "MAX_RANK" });
+  });
+
+  it("R-22.21: RANK_GATE for rank 3 at 7 points in the direction, changing nothing", () => {
+    const doc = buy(withEssence(100_000), "archer", T1, T1, T2, T2, SIG, A1, A1);
+    const out = allocateTreeNode(doc, "archer", T1);
+    expect(out).toEqual({ ok: false, reason: "RANK_GATE" });
+    const opened = buy(doc, "archer", B1);
+    const before = opened.currency.essenceBalance;
+    const bought = allocateTreeNode(opened, "archer", T1);
+    expect(bought.ok && before - bought.doc.currency.essenceBalance).toBe(
+      nodeCost("passive", 8, 3),
+    );
   });
 
   it("KEYSTONE_GATE for a linked keystone with fewer than TREE_KEYSTONE_GATE points in its direction", () => {
@@ -216,6 +249,17 @@ describe("R-22.4 reset clears the tree and refunds the class's spent Essence", (
     if (!out.ok) return;
     expect(out.doc.skillTrees.byClass.archer).toEqual({ allocated: {}, essenceSpent: 0 });
     expect(out.doc.currency.essenceBalance).toBe(1000);
+  });
+
+  it("R-22.4, R-22.21: reset refunds rank 3 and rank 4 spend with the rest", () => {
+    const doc = buy(withEssence(100_000), "archer", ...TO_RANK_4);
+    // Rank 3 of T1 at 8 points (165), rank 3 of A1 at 9 (180) and rank 4 of T1 at 14 (340).
+    expect(doc.skillTrees.byClass.archer.essenceSpent).toBe(1995);
+    expect(doc.currency.essenceBalance).toBe(100_000 - 1995);
+    const out = resetSkillTree(doc, "archer");
+    if (!out.ok) throw new Error(out.reason);
+    expect(out.doc.skillTrees.byClass.archer).toEqual({ allocated: {}, essenceSpent: 0 });
+    expect(out.doc.currency.essenceBalance).toBe(100_000);
   });
 
   it("reset refuses nothing-to-reset on an empty tree and changes nothing", () => {

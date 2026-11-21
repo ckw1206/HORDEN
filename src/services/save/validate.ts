@@ -778,14 +778,14 @@ export function validateInventoryDoc(raw: unknown): SaveValidationOutcome<Invent
 }
 
 /* ------------------------------------------------------------------ *
- * D10 — skillTrees (§16.1, §16.3; R-22.13, R-22.14, R-22.4)          *
+ * D10 — skillTrees (§16.1, §16.3; R-22.13, R-22.14, R-22.21, R-22.4) *
  * ------------------------------------------------------------------ */
 
 const SKILL_TREES_DECLARED = ["byClass"] as const;
 const TREE_ENTRY_DECLARED = ["allocated", "essenceSpent"] as const;
-const SKILL_TREES_RULE = "12-save.md §16.3 (R-22.13, R-22.14, R-22.4)";
+const SKILL_TREES_RULE = "12-save.md §16.3 (R-22.13, R-22.14, R-22.21, R-22.4)";
 
-/** Why a class's allocation is not a legal holding, or `null` when it is (R-22.13). */
+/** Why a class's allocation is not a legal holding, or `null` when it is (R-22.13, R-22.21). */
 function treeAllocationFault(classId: string, allocated: unknown): string | null {
   const tree = treeByClass(classId);
   if (tree === undefined) return "the class has no tree";

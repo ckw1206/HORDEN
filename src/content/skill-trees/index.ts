@@ -35,7 +35,12 @@ export {
   TREE_PASSIVE_NODES,
   TREE_PASSIVE_RANK_BP,
   TREE_POINTS_MAX,
+  TREE_RANK_COST_MULT,
+  TREE_RANK_GATE,
   TREE_RESPEC_REFUND_PCT,
+  TREE_RUNS_TO_CAP_MAX,
+  TREE_RUNS_TO_CAP_MIN,
+  TREE_RUNS_TO_CAP_TARGET,
   TREE_SKILL_NODES,
 } from "./constants";
 export { directionLabel, statLabel } from "./labels";
@@ -47,6 +52,7 @@ export {
   guaranteedSignatures,
   nodeCost,
   pointsHeld,
+  rankGate,
   rankOf,
   respecRefund,
 } from "./rules";

@@ -14,11 +14,11 @@ export const TREE_CROSSING_NODES = 3;
 /** `R-22.12` — the least shortest-path distance from the start node to a keystone, in links. */
 export const TREE_KEYSTONE_MIN_DEPTH = 6;
 /** `R-22.13` — the most points (ranks held) a class holds. */
-export const TREE_POINTS_MAX = 30;
+export const TREE_POINTS_MAX = 50;
 /** `R-22.13` — points a direction must hold before its keystone may be bought. */
 export const TREE_KEYSTONE_GATE = 8;
 /** `R-22.13` — the ranks of a passive. */
-export const TREE_PASSIVE_MAX_RANK = 2;
+export const TREE_PASSIVE_MAX_RANK = 4;
 /** `R-22.14` — the price base, Essence. */
 export const TREE_COST_BASE = 30;
 /** `R-22.14` — the price added per point already held, Essence. */
@@ -39,6 +39,16 @@ export const TREE_PASSIVE_RANK_BP = 4;
 export const TREE_BUNDLE_BP = 12;
 /** `R-22.15` — how far a node's summed BP may sit from its budget. */
 export const TREE_BUDGET_TOLERANCE = 0.01;
+/** `R-22.21` — points a node's direction must hold before that rank of the node may be bought, by rank. */
+export const TREE_RANK_GATE: Readonly<Record<number, number>> = { 3: 8, 4: 14 };
+/** `R-22.21` — the multiplier on `R-22.14`'s price of that rank of a node, by rank; a rank not listed is 1. */
+export const TREE_RANK_COST_MULT: Readonly<Record<number, number>> = { 3: 1.5, 4: 2.0 };
+/** `R-22.22` — the full clears whose Essence fills one class's tree to `TREE_POINTS_MAX`. */
+export const TREE_RUNS_TO_CAP_TARGET = 28;
+/** `R-22.22` — the least runs-to-cap in band. */
+export const TREE_RUNS_TO_CAP_MIN = 22;
+/** `R-22.22` — the most runs-to-cap in band. */
+export const TREE_RUNS_TO_CAP_MAX = 34;
 /** `R-22.17` — the most guaranteed signature upgrades in the first level-up offer. */
 export const TREE_GUARANTEE_MAX = 2;
 

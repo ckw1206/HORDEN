@@ -14,8 +14,9 @@ const ARCHER_2 = "archer_quickdraw_t2";
 
 /**
  * A legal allocation of `points` points of `classId`'s tree: nodes in breadth-first order from
- * the start (keystones skipped), each taken to its maximum rank, so every held node is
- * connected and no keystone gate is in play (R-22.13).
+ * the start (keystones skipped), each taken to rank 2 at most, then passives raised to their
+ * maximum in the same order, so every held node is connected, no keystone gate is in play
+ * (R-22.13) and every rank above 2 is backed by its direction's points (R-22.21).
  */
 function connected(classId: string, points: number): Record<string, number> {
   const tree = treeByClass(classId)!;
@@ -29,12 +30,19 @@ function connected(classId: string, points: number): Record<string, number> {
       if (seen.has(link) || node.kind === "keystone") continue;
       seen.add(link);
       queue.push(link);
-      const rank = Math.min(node.maxRank, points - held);
+      const rank = Math.min(node.maxRank, 2, points - held);
       if (rank > 0) {
         out[link] = rank;
         held += rank;
       }
     }
+  }
+  for (const id of queue) {
+    const node = tree.nodes.find((n) => n.id === id)!;
+    if (out[id] === undefined) continue;
+    const rank = Math.min(node.maxRank, out[id] + points - held);
+    held += rank - out[id];
+    out[id] = rank;
   }
   return Object.fromEntries(
     Object.keys(out)
@@ -93,7 +101,11 @@ describe("D10 skillTrees — an invalid allocation resets the class tree and ref
     ["the implicit start node stored (R-22.13)", { archer_start: 1, [ARCHER]: 1 }],
     ["a node not connected to the start through held nodes (R-22.13)", { [ARCHER_2]: 1 }],
     ["a rank of 0", { [ARCHER]: 0 }],
-    ["a rank above the node's maximum", { [ARCHER]: 3 }],
+    ["a rank above the node's maximum", { [ARCHER]: 5 }],
+    [
+      "a rank 3 held without TREE_RANK_GATE points in its direction (R-22.21)",
+      { ...connected("archer", 3), [ARCHER]: 3 },
+    ],
     ["a fractional rank", { [ARCHER]: 1.5 }],
     ["a non-numeric rank", { [ARCHER]: "1" }],
     ["more than TREE_POINTS_MAX points (R-22.13)", connected("archer", TREE_POINTS_MAX + 1)],
@@ -117,7 +129,7 @@ describe("D10 skillTrees — an invalid allocation resets the class tree and ref
   }
 
   for (const [name, allocated] of [
-    ["a rank above the node's maximum", { [ARCHER]: 3 }],
+    ["a rank above the node's maximum", { [ARCHER]: 5 }],
     ["more than TREE_POINTS_MAX points", connected("archer", TREE_POINTS_MAX + 1)],
   ] as const) {
     it(`${name}: the repair's rule names 12-save.md §16.3 and R-22.13`, () => {

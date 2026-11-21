@@ -14,6 +14,7 @@ import {
   directionPoints,
   isKind,
   pointsHeld,
+  rankGate,
   rankOf,
   respecRefund,
   treeByClass,
@@ -64,9 +65,10 @@ export function sortedAllocation(
 /**
  * R-22.13 — whether `allocation` is a legal holding of `tree`: every id a known non-start
  * node, every rank an integer from 1 to the node's maximum, the points within
- * `TREE_POINTS_MAX`, every held node reachable from the start node through held nodes, and
- * every held keystone backed by `TREE_KEYSTONE_GATE` points in its direction. Returns the
- * reason it is not, or `null`.
+ * `TREE_POINTS_MAX`, every held node reachable from the start node through held nodes, every
+ * held keystone backed by `TREE_KEYSTONE_GATE` points in its direction, and every rank backed
+ * by its `TREE_RANK_GATE` points in its node's direction (R-22.21). Returns the reason it is
+ * not, or `null`.
  */
 export function allocationFault(tree: SkillTreeDef, allocation: TreeAllocation): string | null {
   const ids = Object.keys(allocation);
@@ -100,6 +102,12 @@ export function allocationFault(tree: SkillTreeDef, allocation: TreeAllocation):
       directionPoints(tree, allocation, node.direction) < TREE_KEYSTONE_GATE
     )
       return `keystone ${id} is held without ${TREE_KEYSTONE_GATE} points in its direction`;
+    if (
+      node !== undefined &&
+      node.direction !== undefined &&
+      directionPoints(tree, allocation, node.direction) < rankGate(allocation[id] as number)
+    )
+      return `${id} holds rank ${String(allocation[id])} without ${rankGate(allocation[id] as number)} points in its direction`;
   }
   return null;
 }
@@ -116,7 +124,7 @@ function withTree(
   return { ...profile, currency: { ...profile.currency, essenceBalance }, skillTrees };
 }
 
-/** R-22.13, R-22.14 — buy one more point of `nodeId` in `classId`'s tree, paying its price from Essence. */
+/** R-22.13, R-22.14, R-22.21 — buy one more point of `nodeId` in `classId`'s tree, paying its price from Essence. */
 export function allocateTreeNode(profile: ProfileDoc, classId: string, nodeId: string): TreeResult {
   const tree = treeByClass(classId);
   if (tree === undefined) return { ok: false, reason: "unknown-class" };
