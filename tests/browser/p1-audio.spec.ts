@@ -29,6 +29,10 @@ interface Probe {
   contexts: Array<{ state: string }>;
   /** The file of each voice started, in order (`impact/…`, `ui/…`). */
   started: string[];
+  /** The synth path each unfetched buffer was known as, in decode order. */
+  synthDecoded: string[];
+  /** Decoded buffers that were neither fetched nor a known synth path. */
+  unknownDecodes: number;
 }
 
 /** FNV-1a of a synth path's WAV bytes, as the loader produces them (`R-31.17`), to its path. */
@@ -44,7 +48,7 @@ function synthHashes(): Record<string, string> {
 }
 
 function installAudioProbe(synthByHash: Record<string, string>): void {
-  const probe: Probe = { contexts: [], started: [] };
+  const probe: Probe = { contexts: [], started: [], synthDecoded: [], unknownDecodes: 0 };
   (window as unknown as { __audioProbe: Probe }).__audioProbe = probe;
   const Real = window.AudioContext;
   class Spy extends Real {
@@ -85,6 +89,8 @@ function installAudioProbe(synthByHash: Record<string, string>): void {
       let h = 0x811c9dc5;
       for (let i = 0; i < bytes.length; i += 1) h = Math.imul(h ^ bytes[i]!, 0x01000193);
       url = synthByHash[(h >>> 0).toString(16)];
+      if (url === undefined) probe.unknownDecodes += 1;
+      else probe.synthDecoded.push(url);
     }
     const decoded = await realDecode.call(this, data);
     if (url !== undefined) decodedUrl.set(decoded, url);
@@ -109,17 +115,33 @@ function installAudioProbe(synthByHash: Record<string, string>): void {
 async function probeState(page: Page): Promise<Probe> {
   return page.evaluate(() => {
     const p = (window as unknown as { __audioProbe: Probe }).__audioProbe;
-    return { contexts: p.contexts.map((c) => ({ state: c.state })), started: [...p.started] };
+    return {
+      contexts: p.contexts.map((c) => ({ state: c.state })),
+      started: [...p.started],
+      synthDecoded: [...p.synthDecoded],
+      unknownDecodes: p.unknownDecodes,
+    };
   });
 }
 
 const filesOf = (...cues: string[]): Set<string> =>
   new Set(cues.flatMap((id) => [...cueDef(id)!.files]));
 
-// Every cue an enemy hit can play (`R-31.12`); a synthesized one has no file the probe sees.
-const HIT_FILES = filesOf(
-  ...EVENT_BINDINGS.DamageDealt!.cues.filter((cue) => cue !== "player_hurt"),
+// The cues an enemy hit can play (`R-31.12`), less the crit ping: the ping only layers over a
+// hit's own cue, so hearing it says nothing about which cue the hit chose.
+const ENEMY_HIT_CUES = EVENT_BINDINGS.DamageDealt!.cues.filter(
+  (cue) => cue !== "player_hurt" && cue !== "hit_crit_ping",
 );
+const OTHER_FILES = filesOf(
+  ...CUE_DEFS.map((def) => def.id).filter((id) => !ENEMY_HIT_CUES.includes(id)),
+);
+// A file another cue also plays is left out (`hit_earth` shares `cast_area`'s, `hit_slam`
+// shares `boss_impact`'s), so a voice of one of these files is a hit and nothing else.
+const HIT_FILES = new Set([...filesOf(...ENEMY_HIT_CUES)].filter((f) => !OTHER_FILES.has(f)));
+const SYNTH_HIT_FILES = new Set([...HIT_FILES].filter((f) => f.startsWith("synth:")));
+const SYNTH_CUE_FILES = allCueFiles()
+  .filter((f) => f.startsWith("synth:"))
+  .sort();
 const KILL_FILES = filesOf("enemy_death");
 const CLICK_FILES = filesOf("ui_click", "ui_confirm", "ui_back", "ui_tab", "ui_hover");
 
@@ -130,6 +152,13 @@ test.describe("[P1-audio] sound, production build", () => {
     expect(KILL_FILES.size).toBeGreaterThan(0);
     for (const file of KILL_FILES) expect(HIT_FILES.has(file) || CLICK_FILES.has(file)).toBe(false);
     for (const file of HIT_FILES) expect(CLICK_FILES.has(file)).toBe(false);
+    // No file of a hit is one any other binding plays.
+    for (const [kind, binding] of Object.entries(EVENT_BINDINGS)) {
+      if (kind === "DamageDealt") continue;
+      for (const file of filesOf(...binding!.cues)) expect(HIT_FILES.has(file), file).toBe(false);
+    }
+    expect(SYNTH_HIT_FILES.size).toBeGreaterThan(0);
+    expect(SYNTH_CUE_FILES).toEqual([...SYNTH_PATHS].sort());
     expect(Object.keys(synthHashes())).toHaveLength(SYNTH_PATHS.length);
     expect(CUE_DEFS.length).toBeGreaterThan(20);
     expect(allCueFiles().length).toBeGreaterThan(40);
@@ -146,7 +175,12 @@ test.describe("[P1-audio] sound, production build", () => {
 
     // Control: no gesture yet, so no context and no voice.
     await page.waitForTimeout(500);
-    expect(await probeState(page)).toEqual({ contexts: [], started: [] });
+    expect(await probeState(page)).toEqual({
+      contexts: [],
+      started: [],
+      synthDecoded: [],
+      unknownDecodes: 0,
+    });
 
     // Open the hub (the click is the gesture) and begin a run.
     await beginRun(page);
@@ -161,7 +195,7 @@ test.describe("[P1-audio] sound, production build", () => {
     const started = Date.now();
     let state = await probeState(page);
     for (let leg = 0; Date.now() - started < 150_000; leg += 1) {
-      if (heard(state.started, HIT_FILES) && heard(state.started, KILL_FILES)) break;
+      if (heard(state.started, SYNTH_HIT_FILES) && heard(state.started, KILL_FILES)) break;
       const key = keys[leg % keys.length]!;
       await page.keyboard.down(key);
       await page.waitForTimeout(900);
@@ -171,6 +205,12 @@ test.describe("[P1-audio] sound, production build", () => {
       state = await probeState(page);
     }
     expect(heard(state.started, HIT_FILES), "an enemy hit sounded").toBe(true);
+    expect(heard(state.started, SYNTH_HIT_FILES), "a synthesized hit voice started").toBe(true);
+    // Every buffer that was not fetched was known as one of the cue table's synth paths.
+    expect(state.unknownDecodes, "decoded buffers with no file").toBe(0);
+    expect([...state.synthDecoded].sort(), "every synth path decoded once").toEqual(
+      SYNTH_CUE_FILES,
+    );
     expect(heard(state.started, KILL_FILES), "an enemy death sounded").toBe(true);
     expect(state.contexts[0]!.state).toBe("running");
     assertNoErrors(diagnostics);

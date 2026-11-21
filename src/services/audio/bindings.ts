@@ -157,12 +157,10 @@ export const EVENT_BINDINGS: Readonly<Partial<Record<EventKind, EventBinding>>> 
         playPlain(ctx, "player_hurt");
         return;
       }
-      // A critical hit layers the ping over the hit's own cue (`R-31.12`).
-      playAt(
-        ctx,
-        e.amount >= AUDIO_HEAVY_HIT_AMOUNT ? "hit_slam" : hitCueOf(e.abilityId),
-        e.targetHandle,
-      );
+      // A heavy hit sounds the slam only when it has no element; an elemental hit keeps its
+      // own cue at any damage, and a critical hit layers the ping over either (`R-31.12`).
+      const heavy = e.element === "Physical" && e.amount >= AUDIO_HEAVY_HIT_AMOUNT;
+      playAt(ctx, heavy ? "hit_slam" : hitCueOf(e.abilityId), e.targetHandle);
       if (e.wasCrit) playAt(ctx, "hit_crit_ping", e.targetHandle);
     },
   },

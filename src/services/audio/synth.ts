@@ -4,8 +4,8 @@
  * A cue file that starts with `synth:` is not fetched: the loader renders it here, once, at
  * preload, into a 16-bit mono WAV that the mixer decodes like any other file, so the mixer and
  * the cue path do not know the difference. Each sound is a recipe of layers (a tone, filtered
- * noise, a crackle of noise pops, a plucked string), summed, peak-normalised to `SYNTH_PEAK`
- * and faded at both ends so it does not click. Noise comes from a seeded generator, so the
+ * noise, a crackle of noise pops, a plucked string), summed, faded at both ends so it does
+ * not click, then peak-normalised to `SYNTH_PEAK`. Noise comes from a seeded generator, so the
  * same recipe renders the same samples every time. Original work: no third-party source.
  *
  * Every recipe has two variants, `_a` and `_b`; `_b` takes another seed and every frequency
@@ -99,17 +99,41 @@ export const SYNTH_PATHS: readonly string[] = Object.keys(RECIPES).flatMap((name
   `${SYNTH_PREFIX}${name}_b`,
 ]);
 
-function envelope(layer: Env, t: number): number {
-  const local = t - (layer.delay ?? 0);
-  if (local < 0) return 0;
-  if (local < layer.attack) return (layer.gain * local) / layer.attack;
-  return layer.gain * Math.exp(-(local - layer.attack) / layer.decay);
+/**
+ * A layer's envelope, one value per sample. The decay is stepped by a constant factor per
+ * sample rather than an `exp` per sample, so a render costs little at preload (`09` §9.3).
+ */
+function envelope(layer: Env, n: number): Float64Array {
+  const env = new Float64Array(n);
+  const delay = layer.delay ?? 0;
+  const fall = Math.exp(-1 / (layer.decay * SYNTH_SAMPLE_RATE));
+  let level = -1;
+  for (let i = 0; i < n; i += 1) {
+    const local = i / SYNTH_SAMPLE_RATE - delay;
+    if (local < 0) continue;
+    if (local < layer.attack) {
+      env[i] = (layer.gain * local) / layer.attack;
+      continue;
+    }
+    level = level < 0 ? layer.gain * Math.exp(-(local - layer.attack) / layer.decay) : level * fall;
+    env[i] = level;
+  }
+  return env;
+}
+
+/** `f0` swept exponentially to `f1` over `n` samples, times `pitch`: a constant step per sample. */
+function sweep(f0: number, f1: number, pitch: number, n: number): Float64Array {
+  const out = new Float64Array(n);
+  const step = Math.pow(f1 / f0, 1 / n);
+  let f = f0 * pitch;
+  for (let i = 0; i < n; i += 1) {
+    out[i] = f;
+    f *= step;
+  }
+  return out;
 }
 
 type Render = (layer: never, out: Float32Array, pitch: number, random: () => number) => void;
-
-const sweep = (f0: number, f1: number, i: number, n: number): number =>
-  f0 * Math.pow(f1 / f0, i / n);
 
 const WAVES: Readonly<Record<Tone["shape"], (phase: number) => number>> = {
   sine: (phase) => Math.sin(2 * Math.PI * phase),
@@ -119,39 +143,46 @@ const WAVES: Readonly<Record<Tone["shape"], (phase: number) => number>> = {
 
 const RENDER: Readonly<Record<Layer["kind"], Render>> = {
   tone: ((layer: Tone, out, pitch) => {
+    const env = envelope(layer, out.length);
+    const freq = sweep(layer.f0, layer.f1, pitch, out.length);
+    const wave = WAVES[layer.shape];
     let phase = 0;
     for (let i = 0; i < out.length; i += 1) {
-      phase = (phase + (sweep(layer.f0, layer.f1, i, out.length) * pitch) / SYNTH_SAMPLE_RATE) % 1;
-      out[i]! += WAVES[layer.shape](phase) * envelope(layer, i / SYNTH_SAMPLE_RATE);
+      phase = (phase + freq[i]! / SYNTH_SAMPLE_RATE) % 1;
+      out[i]! += wave(phase) * env[i]!;
     }
   }) as Render,
   noise: ((layer: Noise, out, pitch, random) => {
     // A state-variable filter (Chamberlin), cutoff swept exponentially.
+    const env = envelope(layer, out.length);
+    const freq = sweep(layer.f0, layer.f1, pitch, out.length);
+    const lowPass = layer.filter === "low";
     let low = 0;
     let band = 0;
     const damp = 1 / layer.q;
     for (let i = 0; i < out.length; i += 1) {
-      const fc = Math.min(6000, sweep(layer.f0, layer.f1, i, out.length) * pitch);
-      const f = 2 * Math.sin((Math.PI * fc) / SYNTH_SAMPLE_RATE);
+      const f = 2 * Math.sin((Math.PI * Math.min(6000, freq[i]!)) / SYNTH_SAMPLE_RATE);
       const input = random() * 2 - 1;
       low += f * band;
       const high = input - low - damp * band;
       band += f * high;
-      out[i]! += (layer.filter === "low" ? low : band) * envelope(layer, i / SYNTH_SAMPLE_RATE);
+      out[i]! += (lowPass ? low : band) * env[i]!;
     }
   }) as Render,
   crackle: ((layer: Crackle, out, _pitch, random) => {
+    const env = envelope(layer, out.length);
     const fall = Math.exp(-1 / (layer.pop * SYNTH_SAMPLE_RATE));
     const chance = layer.rate / SYNTH_SAMPLE_RATE;
     let level = 0;
     for (let i = 0; i < out.length; i += 1) {
       if (random() < chance) level = 0.3 + 0.7 * random();
       level *= fall;
-      out[i]! += level * (random() * 2 - 1) * envelope(layer, i / SYNTH_SAMPLE_RATE);
+      out[i]! += level * (random() * 2 - 1) * env[i]!;
     }
   }) as Render,
   pluck: ((layer: Pluck, out, pitch, random) => {
     // Karplus-Strong: a noise burst circulating through an averaging delay line.
+    const env = envelope(layer, out.length);
     const line = new Float32Array(Math.max(2, Math.round(SYNTH_SAMPLE_RATE / (layer.f0 * pitch))));
     for (let j = 0; j < line.length; j += 1) line[j] = random() * 2 - 1;
     let k = 0;
@@ -160,7 +191,7 @@ const RENDER: Readonly<Record<Layer["kind"], Render>> = {
       const y = line[k]!;
       line[k] = layer.damping * 0.5 * (y + line[next]!);
       k = next;
-      out[i]! += y * envelope(layer, i / SYNTH_SAMPLE_RATE);
+      out[i]! += y * env[i]!;
     }
   }) as Render,
 };
@@ -180,14 +211,15 @@ export function renderSynth(path: string): Float32Array {
   for (const layer of recipe.layers) RENDER[layer.kind](layer as never, out, pitch, random);
   if (recipe.reverse === true) out.reverse();
 
-  let peak = 0;
-  for (let i = 0; i < out.length; i += 1) peak = Math.max(peak, Math.abs(out[i]!));
-  const scale = peak > 0 ? SYNTH_PEAK / peak : 0;
+  // Fade first, then normalise, so a peak inside a fade still ends at `SYNTH_PEAK`.
   const fade = Math.round(FADE_S * SYNTH_SAMPLE_RATE);
+  let peak = 0;
   for (let i = 0; i < out.length; i += 1) {
-    const edge = Math.min(1, i / fade, (out.length - 1 - i) / fade);
-    out[i] = out[i]! * scale * edge;
+    out[i] = out[i]! * Math.min(1, i / fade, (out.length - 1 - i) / fade);
+    peak = Math.max(peak, Math.abs(out[i]!));
   }
+  const scale = peak > 0 ? SYNTH_PEAK / peak : 0;
+  for (let i = 0; i < out.length; i += 1) out[i] = out[i]! * scale;
   return out;
 }
 

@@ -481,8 +481,8 @@ AudioContext
 |---|---|---|---|
 | `DamageDealt` on the player | `player_hurt` | sfx | centred |
 | `DamageDealt`, critical | `hit_crit_ping`, layered over the hit's own cue (below) | sfx | the target |
-| `DamageDealt`, at least `AUDIO_HEAVY_HIT_AMOUNT` | `hit_slam` | sfx | the target |
-| `DamageDealt`, otherwise (`R-31.12`, `R-31.18`) | the skill's hit cue: `hit_slash`, `hit_slam`, `hit_arrow`, `hit_fire`, `hit_explosion`, `hit_frost`, `hit_shock`, `hit_earth`, `hit_poison`, `hit_shadow`, `hit_projectile`, `hit_area`, `hit_ultimate`, or `hit_light` for no known skill | sfx | the target |
+| `DamageDealt` with no element (`Physical`), at least `AUDIO_HEAVY_HIT_AMOUNT` | `hit_slam` | sfx | the target |
+| `DamageDealt`, otherwise, an elemental hit at any damage included (`R-31.12`, `R-31.18`) | the skill's hit cue: `hit_slash`, `hit_slam`, `hit_arrow`, `hit_fire`, `hit_explosion`, `hit_frost`, `hit_shock`, `hit_earth`, `hit_poison`, `hit_shadow`, `hit_projectile`, `hit_area`, `hit_ultimate`, or `hit_light` for no known skill | sfx | the target |
 | `EntityDied` (not the player) | `enemy_death` | sfx | the unit |
 | `TelegraphStarted` | `boss_telegraph` | sfx | the boss |
 | `BossPhaseChanged` | `boss_impact` | sfx | the boss |

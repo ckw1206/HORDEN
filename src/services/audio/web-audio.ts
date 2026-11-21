@@ -20,13 +20,19 @@ export function createBrowserContext(): AudioContextLike | null {
   return new Ctor({ latencyHint: "interactive" });
 }
 
+/** Resolve on a later macrotask, so the page gets a turn between two renders. */
+const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 /**
  * A loader of cue files under `baseUrl` (the folder that holds `impact/`, `ui/` and the rest);
- * a `synth:` path is rendered instead of fetched (`R-31.17`).
+ * a `synth:` path is rendered instead of fetched (`R-31.17`), each render in a task of its own.
  */
 export function createFileLoader(baseUrl: string): (path: string) => Promise<ArrayBuffer> {
   return async (path) => {
-    if (path.startsWith(SYNTH_PREFIX)) return encodeWav(renderSynth(path));
+    if (path.startsWith(SYNTH_PREFIX)) {
+      await nextTask();
+      return encodeWav(renderSynth(path));
+    }
     const response = await fetch(`${baseUrl}${path}`);
     if (!response.ok) throw new Error(`audio: ${path} answered ${response.status}`);
     return response.arrayBuffer();

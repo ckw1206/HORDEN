@@ -63,7 +63,7 @@ const damage = (over: Record<string, unknown>) => ({
   targetHandle: 100,
   amount: 5,
   overkill: 0,
-  element: "physical",
+  element: "Physical",
   wasCrit: false,
   abilityId: null,
   ...over,
@@ -163,6 +163,24 @@ describe("R-31.15 events to cues", () => {
       { cue: "hit_slam", x: 4, z: -3 },
       { cue: "hit_slash", x: 4, z: -3 },
       { cue: "hit_light", x: 4, z: -3 },
+    ]);
+  });
+
+  it("R-31.12: plays the slam for a heavy Physical hit only; a heavy elemental hit keeps its own cue, crit or not", () => {
+    const { ctx, played } = context({ at: { 100: [4, -3] } });
+    const fireSkill = ABILITY_DEFS.find(
+      (d) => d.element === "Fire" && hitCueOf(d.id) === "hit_fire",
+    )!.id;
+    fire(damage({ amount: 60, element: "Fire", abilityId: fireSkill }), ctx);
+    fire(damage({ amount: 60, element: "Physical", abilityId: melee }), ctx);
+    fire(damage({ amount: 60, element: "Fire", abilityId: fireSkill, wasCrit: true }), ctx);
+    fire(damage({ amount: 60, element: "Fire", abilityId: "pyre_cataclysm" }), ctx);
+    expect(played.map((p) => p.cue)).toEqual([
+      "hit_fire",
+      "hit_slam",
+      "hit_fire",
+      "hit_crit_ping",
+      "hit_explosion",
     ]);
   });
 
