@@ -77,7 +77,7 @@ export interface GlyphProps {
 export function Glyph({ name, size = 16, label }: GlyphProps) {
   return (
     <svg
-      className="hz-glyph"
+      className="hz-ui-glyph"
       viewBox="0 0 24 24"
       width={size}
       height={size}

@@ -27,7 +27,16 @@ import { ControlsList } from "@/ui/settings";
 import { RunUiRoot } from "@/ui/root";
 import { TopBar } from "@/ui/shell";
 import { BootScreenView, StartScreen } from "@/ui/start";
-import { glyphId, Hint, hintActionIds, hintPlain, InputPrompt, promptStrings } from "@/ui/root/kit";
+import {
+  Glyph,
+  glyphId,
+  Hint,
+  hintActionIds,
+  hintPlain,
+  InputPrompt,
+  promptStrings,
+  WINDOW_CSS,
+} from "@/ui/root/kit";
 import {
   createRunUiStore,
   createSettingsStore,
@@ -623,6 +632,18 @@ describe("R-33.11 InputPrompt behaviour", () => {
     const sprite = (await import("node:fs")).readFileSync("public/assets/input/glyphs.svg", "utf8");
     expect(sprite).toContain('stroke="currentColor"');
     expect(sprite).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+  });
+
+  it("R-33.11: an interface Glyph never shares a class with the keycap, so it takes none of the keycap tile (08 §6.5)", () => {
+    patchInput(PAD);
+    const classesOf = (html: string): string[] =>
+      (/^<[a-z]+ class="([^"]*)"/.exec(html)?.[1] ?? "").split(" ").filter(Boolean);
+    const keycap = classesOf(prompt({ action: "ultimate" }));
+    const glyph = classesOf(renderToStaticMarkup(<Glyph name="essence" />));
+    expect(keycap).toContain("hz-glyph");
+    expect(glyph.length).toBeGreaterThan(0);
+    expect(glyph.filter((c) => keycap.includes(c))).toEqual([]);
+    for (const c of glyph) expect(WINDOW_CSS, c).not.toContain(`.${c}`);
   });
 
   it("R-33.11: a card shortcut shows only for the first nine positions", () => {
