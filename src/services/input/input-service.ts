@@ -137,10 +137,11 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
 
   function onMouseMove(event: MouseEvent): void {
     if (!locked || !live) return;
-    // Mouse right turns right: `aimYaw` grows towards +X (R-14.7: forward is `(sin, 0, cos)`).
-    // Mouse down raises the camera, which is a larger pitch (`09` §5.2).
+    // Mouse right turns right: with forward `(sin yaw, 0, cos yaw)` (R-14.7), yaw falls to
+    // face −X — screen-right at yaw 0 (`09` §5.3).
+    // Mouse down raises the eye, a larger pitch (`09` §5.2); Invert Y flips this axis only (`08` §11.1).
     const scale = LOOK_RAD_PER_PIXEL * sensitivity;
-    yaw += event.movementX * scale;
+    yaw -= event.movementX * scale;
     pitch = clamp(
       pitch + event.movementY * scale * pitchSign,
       CAM_PITCH_MIN_RAD,

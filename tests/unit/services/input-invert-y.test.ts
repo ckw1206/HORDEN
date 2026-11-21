@@ -62,7 +62,7 @@ describe("Invert Y (`08` §11.1)", () => {
     b.svc.setInvertY(true);
     b.mouse(30, 0);
     const yawA = a.svc.sampleFrame().aimYaw;
-    expect(yawA).toBeGreaterThan(0);
+    expect(yawA).toBeLessThan(0);
     const frameB = b.svc.sampleFrame();
     expect(frameB.aimYaw).toBe(yawA);
     // A pure horizontal move leaves pitch alone either way.

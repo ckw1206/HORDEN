@@ -554,9 +554,9 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
   it("pointer deltas move yaw and pitch while locked and live; yaw is unclamped", async () => {
     const r = await lockedRig();
     r.mouse(100, 0);
-    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(100 * LOOK_RAD_PER_PIXEL, 12);
+    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(-100 * LOOK_RAD_PER_PIXEL, 12);
     r.mouse(100_000, 0);
-    expect(r.svc.sampleFrame().aimYaw).toBeGreaterThan(Math.PI * 2);
+    expect(r.svc.sampleFrame().aimYaw).toBeLessThan(-Math.PI * 2);
     r.mouse(0, 100);
     expect(r.svc.sampleFrame().aimPitch).toBeCloseTo(
       DEFAULT_CAMERA_PITCH_RAD + 100 * LOOK_RAD_PER_PIXEL,
@@ -577,7 +577,7 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     const r = await lockedRig();
     r.mouse(-40, -10);
     const f = r.svc.sampleFrame();
-    expect(f.aimYaw).toBeCloseTo(-40 * LOOK_RAD_PER_PIXEL, 12);
+    expect(f.aimYaw).toBeCloseTo(40 * LOOK_RAD_PER_PIXEL, 12);
     expect(f.aimPitch).toBeCloseTo(DEFAULT_CAMERA_PITCH_RAD - 10 * LOOK_RAD_PER_PIXEL, 12);
   });
 
@@ -593,7 +593,7 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     const r = await lockedRig();
     r.svc.setCamSensitivity(2);
     r.mouse(50, 0);
-    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(50 * LOOK_RAD_PER_PIXEL * 2, 12);
+    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(-50 * LOOK_RAD_PER_PIXEL * 2, 12);
     r.mouse(0, 1e6);
     expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MAX_RAD);
   });
@@ -603,20 +603,20 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     r.svc.setCamSensitivity(1000);
     r.mouse(10, 0);
     expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(
-      10 * LOOK_RAD_PER_PIXEL * CAM_SENSITIVITY_MAX,
+      -10 * LOOK_RAD_PER_PIXEL * CAM_SENSITIVITY_MAX,
       12,
     );
     const r2 = await lockedRig();
     r2.svc.setCamSensitivity(-3);
     r2.mouse(10, 0);
     expect(r2.svc.sampleFrame().aimYaw).toBeCloseTo(
-      10 * LOOK_RAD_PER_PIXEL * CAM_SENSITIVITY_MIN,
+      -10 * LOOK_RAD_PER_PIXEL * CAM_SENSITIVITY_MIN,
       12,
     );
     const r3 = await lockedRig();
     r3.svc.setCamSensitivity(Number.NaN);
     r3.mouse(10, 0);
-    expect(r3.svc.sampleFrame().aimYaw).toBeCloseTo(10 * LOOK_RAD_PER_PIXEL, 12);
+    expect(r3.svc.sampleFrame().aimYaw).toBeCloseTo(-10 * LOOK_RAD_PER_PIXEL, 12);
   });
 
   it("pointer movement without the lock, or while not live, does not aim", async () => {
@@ -637,7 +637,7 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     const r = await lockedRig();
     r.mouse(100, 0);
     r.svc.setSessionPhase("PAUSED");
-    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(100 * LOOK_RAD_PER_PIXEL, 12);
+    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(-100 * LOOK_RAD_PER_PIXEL, 12);
   });
 });
 
