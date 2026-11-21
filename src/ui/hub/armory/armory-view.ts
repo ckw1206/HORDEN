@@ -382,11 +382,12 @@ function cardOf(
     oddsText:
       upCost === null
         ? null
-        : `${t.oddsHead}: ${
-            odds === null
-              ? t.oddsSafe
-              : fill(t.odds, { success: odds[0], fail: odds[1], reset: odds[2], brk: odds[3] })
-          }`,
+        : fill(t.oddsLine, {
+            odds:
+              odds === null
+                ? t.oddsSafe
+                : fill(t.odds, { success: odds[0], fail: odds[1], reset: odds[2], brk: odds[3] }),
+          }),
     equip: {
       mode: equippedHere ? "unequip" : "equip",
       slot,
@@ -553,4 +554,9 @@ export function armoryDoneText(done: ArmoryDone, locale: Locale = DEFAULT_LOCALE
   const name = baseName(done.baseId, locale);
   const text = DONE_TEXT[done.kind] as (d: ArmoryDone, n: string, l: Locale) => string;
   return text(done, name, locale);
+}
+
+/** `R-23.24` — whether the toast reports an upgrade attempt that did not succeed (fail, reset or break). */
+export function armoryDoneFailed(done: ArmoryDone): boolean {
+  return "outcome" in done && done.outcome !== "success";
 }

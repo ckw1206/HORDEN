@@ -92,7 +92,11 @@ export function itemBudgetBp(
   return GEAR_RARITY_BP[rarity] * GEAR_SLOT_MULT[slot] * upgradeBudgetMult(level);
 }
 
-/** `R-23.24` — the percent outcome weights of the attempt from `level`, or `null` when it always succeeds. */
+/**
+ * `R-23.24` — the percent outcome weights of the attempt from `level`, or `null` when the attempt
+ * always succeeds (below `GEAR_UPGRADE_RISK_FROM`) or when no attempt is possible (past the last
+ * odds row, at the maximum level).
+ */
 export function upgradeOdds(
   level: number,
 ): readonly [success: number, fail: number, reset: number, brk: number] | null {

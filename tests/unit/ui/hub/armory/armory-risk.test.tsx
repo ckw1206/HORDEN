@@ -11,6 +11,7 @@ import { createHubPort, toProfileReadModel } from "@/app/hub";
 import { upgradeOutcomeOf, upgradeRoll } from "@/services/save/inventory";
 import type { ItemRecord } from "@/services/save";
 import {
+  armoryDoneFailed,
   armoryDoneText,
   ArmoryTabView,
   buildArmoryView,
@@ -162,7 +163,7 @@ describe("the card (R-23.24, R-23.26, R-23.27)", () => {
       },
       "zh-Hant-TW",
     ).card!;
-    expect(zh.oddsText).toBe("下次強化: 成功 75% · 無變化 22% · 歸零 2% · 損壞 1%");
+    expect(zh.oddsText).toBe("下次強化：成功 75% · 無變化 22% · 歸零 2% · 損壞 1%");
     expect(zh.brokenText).toBe("已損壞：修復前不提供任何屬性。");
     expect(zh.repair?.label).toBe("修復");
   });
@@ -238,5 +239,14 @@ describe("the store (R-23.24, R-23.27)", () => {
     expect(armoryDoneText({ ...base, level: 8, outcome: "success" })).toBe(
       "Wildgrip Gloves is now +8",
     );
+  });
+
+  it("R-23.24: the toast marks a success ✓ and a fail, reset or break ✕", () => {
+    const base = { kind: "upgraded", baseId: "wildgrip_gloves", level: 6 } as const;
+    expect(armoryDoneFailed({ ...base, outcome: "success" })).toBe(false);
+    expect(armoryDoneFailed({ ...base, outcome: "fail" })).toBe(true);
+    expect(armoryDoneFailed({ ...base, outcome: "reset" })).toBe(true);
+    expect(armoryDoneFailed({ ...base, outcome: "break" })).toBe(true);
+    expect(armoryDoneFailed({ kind: "repaired", baseId: "wildgrip_gloves" })).toBe(false);
   });
 });

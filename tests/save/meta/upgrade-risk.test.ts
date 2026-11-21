@@ -5,15 +5,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { splitmix64Next } from "@/core/rng";
-import { upgradeCost, upgradeOdds } from "@/content/gear";
+import { MATERIAL_STACK_MAX, upgradeCost, upgradeOdds } from "@/content/gear";
 import { defaultProfile } from "@/services/save/defaults";
-import {
-  repairItem,
-  upgradeItem,
-  upgradeOutcomeOf,
-  upgradeRoll,
-  type UpgradeOutcome,
-} from "@/services/save/inventory";
+import { repairItem, upgradeItem, upgradeOutcomeOf, upgradeRoll } from "@/services/save/inventory";
+import type { UpgradeAttemptOutcome } from "@/core/contracts";
 import type { ItemRecord, ProfileDoc } from "@/services/save/types";
 import { validateInventoryDoc } from "@/services/save/validate";
 import { clone, deepFreeze } from "../service/env";
@@ -49,7 +44,7 @@ function profileWith(record: ItemRecord, sigils = 0): ProfileDoc {
 }
 
 /** The first attempt count at which item `uid`'s attempt from `level` has `outcome`. */
-function attemptsFor(uid: number, level: number, outcome: UpgradeOutcome): number {
+function attemptsFor(uid: number, level: number, outcome: UpgradeAttemptOutcome): number {
   for (let attempts = 0; attempts < 100_000; attempts += 1) {
     if (upgradeOutcomeOf(level, upgradeRoll(uid, attempts)) === outcome) return attempts;
   }
@@ -98,7 +93,12 @@ describe("R-23.24 the outcome distribution", () => {
   const N = 20_000;
   for (const level of [5, 6, 7, 8, 9]) {
     it(`R-23.24: the attempt from +${level} lands within 1.2 points of its table row over ${N} seeds`, () => {
-      const counts: Record<UpgradeOutcome, number> = { success: 0, fail: 0, reset: 0, break: 0 };
+      const counts: Record<UpgradeAttemptOutcome, number> = {
+        success: 0,
+        fail: 0,
+        reset: 0,
+        break: 0,
+      };
       for (let i = 0; i < N; i += 1) {
         // Spread over uids and attempt counts, as real items are.
         counts[upgradeOutcomeOf(level, upgradeRoll(1 + (i % 2000), Math.floor(i / 2000)))] += 1;
@@ -137,12 +137,16 @@ describe("R-23.6 / R-23.24 one attempt", () => {
     }
   });
 
-  const cases: readonly [UpgradeOutcome, (before: ItemRecord, after: ItemRecord) => void][] = [
-    ["success", (b, a) => expect([a.upgradeLevel, a.broken]).toEqual([b.upgradeLevel + 1, false])],
-    ["fail", (b, a) => expect([a.upgradeLevel, a.broken]).toEqual([b.upgradeLevel, false])],
-    ["reset", (_b, a) => expect([a.upgradeLevel, a.broken]).toEqual([0, false])],
-    ["break", (b, a) => expect([a.upgradeLevel, a.broken]).toEqual([b.upgradeLevel, true])],
-  ];
+  const cases: readonly [UpgradeAttemptOutcome, (before: ItemRecord, after: ItemRecord) => void][] =
+    [
+      [
+        "success",
+        (b, a) => expect([a.upgradeLevel, a.broken]).toEqual([b.upgradeLevel + 1, false]),
+      ],
+      ["fail", (b, a) => expect([a.upgradeLevel, a.broken]).toEqual([b.upgradeLevel, false])],
+      ["reset", (_b, a) => expect([a.upgradeLevel, a.broken]).toEqual([0, false])],
+      ["break", (b, a) => expect([a.upgradeLevel, a.broken]).toEqual([b.upgradeLevel, true])],
+    ];
   for (const [outcome, check] of cases) {
     it(`R-23.24: ${outcome} from +7 is paid in full and counts one attempt`, () => {
       const before = item({ upgradeLevel: 7, attempts: attemptsFor(7, 7, outcome) });
@@ -226,5 +230,21 @@ describe("12 §16.3 validation of the 1.7 fields", () => {
     expect(fixed.status).toBe("repaired");
     expect(fixed.value.items[0]).toMatchObject({ broken: false, attempts: 0 });
     expect(fixed.value.mendingSigils).toBe(0);
+  });
+
+  it("R-23.27: a mendingSigils count above MATERIAL_STACK_MAX is clamped to it, and the repair is logged", () => {
+    const raw = clone(profileWith(item(), 0).inventory) as unknown as { mendingSigils: unknown };
+    raw.mendingSigils = MATERIAL_STACK_MAX + 1;
+    const fixed = validateInventoryDoc(raw);
+    if (fixed.status !== "repaired") throw new Error(`expected a repair, got ${fixed.status}`);
+    expect(fixed.value.mendingSigils).toBe(MATERIAL_STACK_MAX);
+    expect(fixed.repairs).toContainEqual(
+      expect.objectContaining({
+        path: "inventory.mendingSigils",
+        action: "out-of-range-clamped",
+        from: MATERIAL_STACK_MAX + 1,
+        to: MATERIAL_STACK_MAX,
+      }),
+    );
   });
 });

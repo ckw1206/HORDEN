@@ -14,7 +14,7 @@
  */
 
 import { splitmix64Next } from "@/core/rng";
-import type { RunLootLedger } from "@/core/contracts";
+import type { RunLootLedger, UpgradeAttemptOutcome } from "@/core/contracts";
 import { classById } from "@/content/classes";
 import {
   affixById,
@@ -358,9 +358,6 @@ function shortfallOf(profile: ProfileDoc, cost: GearAmounts): GearAmounts | null
   return need.ember_shard > 0 || need.aether_core > 0 || need.gold > 0 ? need : null;
 }
 
-/** R-23.24 — what one upgrade attempt did. */
-export type UpgradeOutcome = "success" | "fail" | "reset" | "break";
-
 /** R-23.25 — the XOR that keeps the upgrade seed apart from R-23.20's reroll seed. */
 const UPGRADE_SEED_XOR = 1n << 63n;
 /** R-23.24 — the outcome weights are percentages. */
@@ -379,7 +376,7 @@ export function upgradeRoll(uid: number, attempts: number): number {
 }
 
 /** R-23.24 — the outcome of `roll` against the attempt from `level`, walking success, fail, reset, break. */
-export function upgradeOutcomeOf(level: number, roll: number): UpgradeOutcome {
+export function upgradeOutcomeOf(level: number, roll: number): UpgradeAttemptOutcome {
   const odds = upgradeOdds(level);
   if (odds === null) return "success";
   const [success, fail, reset] = odds;
@@ -399,7 +396,7 @@ export function upgradeOutcomeOf(level: number, roll: number): UpgradeOutcome {
 export function upgradeItem(
   profile: ProfileDoc,
   uid: number,
-): CampResult<{ readonly cost: GearAmounts; readonly outcome: UpgradeOutcome }> {
+): CampResult<{ readonly cost: GearAmounts; readonly outcome: UpgradeAttemptOutcome }> {
   const found = profile.inventory.items.find((candidate) => candidate.uid === uid);
   if (found === undefined) return { ok: false, reason: "no-such-item" };
   if (found.broken) return { ok: false, reason: "item-broken" };

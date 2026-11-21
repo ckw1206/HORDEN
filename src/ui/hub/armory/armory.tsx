@@ -25,6 +25,7 @@ import {
 import { createArmoryStore } from "./armory-store";
 import { armoryStrings, CAMP_REFUSAL_KEY } from "./armory-strings";
 import {
+  armoryDoneFailed,
   armoryDoneText,
   buildArmoryView,
   FILTER_ALL,
@@ -618,7 +619,7 @@ export function Armory({
       rarityFilter={state.rarityFilter}
       rerollIndex={state.rerollIndex}
       toast={done === null ? null : armoryDoneText(done, locale)}
-      toastFailed={done !== null && "outcome" in done && done.outcome !== "success"}
+      toastFailed={done !== null && armoryDoneFailed(done)}
       refusal={state.refusal === null ? null : t[CAMP_REFUSAL_KEY[state.refusal]]}
       pending={state.pending}
       actions={{

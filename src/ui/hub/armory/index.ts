@@ -1,7 +1,7 @@
 // `ui/hub/armory` module barrel (`10` §4.1). Re-exports only, by name.
 export { Armory, ArmoryTabView } from "./armory";
 export type { ArmoryActions, ArmoryProps, ArmoryViewProps } from "./armory";
-export { armoryDoneText, buildArmoryView, FILTER_ALL } from "./armory-view";
+export { armoryDoneFailed, armoryDoneText, buildArmoryView, FILTER_ALL } from "./armory-view";
 export type {
   ArmoryActionView,
   ArmoryCardView,

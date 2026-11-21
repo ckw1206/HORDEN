@@ -1336,7 +1336,7 @@ States: **Upgrade** is disabled with the shortfall named ("Need 4 more Ember Sha
 not met, reads "Max level" at R-23.6's cap, and is disabled on a broken item ("Repair it before
 upgrading"). **Repair** is disabled with no sigil ("Need a Mending Sigil"). After an attempt the
 toast names its result: the new level, "stays +N", "fell back to +0" or "broke at +N", a result
-that is not a success marked with a cross instead of a tick. **Salvage** is disabled for an equipped item and
+that is not a success (fail, reset or break) marked with a cross instead of a tick; the view-model decides the mark. **Salvage** is disabled for an equipped item and
 asks for confirmation for Epic and Ultimate items. **Reroll** names the affix it replaces, shows the
 cost of the next reroll on that item, and reveals the result in place; there is no undo. An item of another class can be inspected but
 not equipped ("Warrior only").

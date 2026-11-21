@@ -147,7 +147,7 @@ test.describe("@P4-gear upgrade risk", () => {
 
     // R-23.25, R-23.26: this attempt count breaks the item; it stays +5, labelled and locked.
     await page.getByTestId("armory-upgrade").click();
-    await expect(page.getByTestId("armory-toast")).toContainText("broke at +5");
+    await expect(page.getByTestId("armory-toast")).toHaveText(/^✕ .*broke at \+5/);
     await expect(page.getByTestId("armory-card-broken")).toHaveText("Broken");
     await expect(page.getByTestId("armory-broken-text")).toBeVisible();
     await expect(page.getByTestId("armory-upgrade")).toBeDisabled();
@@ -164,7 +164,7 @@ test.describe("@P4-gear upgrade risk", () => {
 
     // R-23.27: Repair spends the sigil and clears the state.
     await page.getByTestId("armory-repair").click();
-    await expect(page.getByTestId("armory-toast")).toContainText("Repaired");
+    await expect(page.getByTestId("armory-toast")).toHaveText(/^✓ .*Repaired/);
     await expect(page.getByTestId("armory-card-broken")).toHaveCount(0);
     await expect(page.getByTestId("armory-repair")).toHaveCount(0);
     await expect(page.getByTestId("armory-sigils")).toContainText("0");

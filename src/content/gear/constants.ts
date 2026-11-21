@@ -66,7 +66,7 @@ export const UPGRADE_SHARD_STEP = 2;
 /** `R-23.6` — the level from which an upgrade costs Aether Cores. */
 export const UPGRADE_CORE_FROM_LEVEL = 5;
 /** `R-23.6` — gold: base. */
-export const GOLD_UPGRADE_BASE = 15;
+export const GOLD_UPGRADE_BASE = 10;
 /** `R-23.6` — the gold multiplier per rarity (upgrades and rerolls). */
 export const GEAR_RARITY_COST_MULT: ByRarity = { common: 1, rare: 1.5, epic: 2, ultimate: 3 };
 /** `R-23.7` — shards returned by salvaging an item of each rarity. */

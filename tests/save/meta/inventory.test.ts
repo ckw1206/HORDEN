@@ -526,16 +526,22 @@ describe("R-23.6 upgrade", () => {
     expect(exact.ok && exact.doc.currency.goldBalance).toBe(0);
   });
 
-  it("R-23.6 a Rare item's fractional gold price is charged whole (the balance is a whole number, R-23.17)", () => {
-    const fractional = upgradeCost("rare", 0)!.gold;
-    expect(Number.isInteger(fractional)).toBe(false); // the premise
+  it("R-23.6 every rarity's gold price is whole, and an attempt charges it exactly (R-23.17: the balance is a whole number)", () => {
+    for (const rarity of ["common", "rare", "epic", "ultimate"] as const) {
+      for (let level = 0; level < GEAR_UPGRADE_MAX[rarity]; level += 1) {
+        expect(Number.isInteger(upgradeCost(rarity, level)!.gold), `${rarity} +${level}`).toBe(
+          true,
+        );
+      }
+    }
+    const price = upgradeCost("rare", 0)!.gold;
     const out = upgradeItem(
       profileWith([item(1, { rarity: "rare" })], { gold: 1000, materials: rich }),
       1,
     );
     if (!out.ok) throw new Error("setup");
-    expect(Number.isInteger(out.doc.currency.goldBalance)).toBe(true);
-    expect(out.cost.gold).toBe(Math.ceil(fractional));
+    expect(out.cost.gold).toBe(price);
+    expect(out.doc.currency.goldBalance).toBe(1000 - price);
   });
 
   it("R-23.6 stops at GEAR_UPGRADE_MAX[rarity] (max-level) with no change", () => {

@@ -124,22 +124,23 @@ The same item at `+4` recomputes every line from the new budget; the rolls `q` n
 ## 6. Upgrade, reroll and salvage totals
 
 Totals to raise a fresh item to its maximum level (`+10` for every rarity, R-23.6), from R-23.6
-(gold is `15 × GEAR_RARITY_COST_MULT × Σ (L + 1)(L + 2) / 2`). The price path is the cost if
+(gold is `10 × GEAR_RARITY_COST_MULT × Σ (L + 1)(L + 2) / 2`; every per-step price is a whole
+number, so the path and the expected cost price each step the same way). The price path is the cost if
 every attempt succeeds; the expected cost adds R-23.24's failed, reset and broken attempts (each
 paid in full, a break repaired with a sigil and retried), solved exactly by
 `tests/harness/upgrade-gold.ts`:
 
 | Rarity | Max level | Ember Shards (path / expected) | Aether Cores (path / expected) | Gold (path / expected) |
 |---|---|---|---|---|
-| Common | 10 | 120 / 349 | 15 / 47 | 3,300 / 9,905 |
-| Rare | 10 | 120 / 349 | 15 / 47 | 4,950 / 14,865 |
-| Epic | 10 | 120 / 349 | 15 / 47 | 6,600 / 19,809 |
-| Ultimate | 10 | 120 / 349 | 15 / 47 | 9,900 / 29,714 |
+| Common | 10 | 120 / 349 | 15 / 47 | 2,200 / 6,603 |
+| Rare | 10 | 120 / 349 | 15 / 47 | 3,300 / 9,905 |
+| Epic | 10 | 120 / 349 | 15 / 47 | 4,400 / 13,206 |
+| Ultimate | 10 | 120 / 349 | 15 / 47 | 6,600 / 19,809 |
 
 An item also breaks about 0.68 times on the way from `+0` to `+10` (expected), each break costing
 one Mending Sigil (R-23.27).
 
-Per-level gold for an Ultimate: 45, 135, 270, 450, 675, 945, 1,260, 1,620, 2,025, 2,475. The quadratic
+Per-level gold for an Ultimate: 30, 90, 180, 300, 450, 630, 840, 1,080, 1,350, 1,650. The quadratic
 price is the upgrade half of R-23.21's anti-inflation curve.
 
 Affix rerolls (R-23.20) cost `150 × GEAR_RARITY_COST_MULT × 2^min(n, 4)` gold and 5 Ember Shards:
@@ -161,9 +162,12 @@ clears, the Guardian and the final boss:
   `20 × 8` = 160; the Gilded Imp `2.25 × 30` = 67; kill gold `1,000 × 0.20 × 1.3` = 260. About
   1,017 gold in all.
 
-So one Ultimate at `+10` takes about eight runs of shards and about 29.2 runs of expected gold
-(9.7 on the price path alone), at R-23.21's target of `GOLD_RUNS_TO_MAX_TARGET`. The kill count and mean kill amount are R-23.23's model values: branch B4 measures them with `tools/economy-report.mjs` and,
-if the runs-to-max figure leaves `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`, retunes
+So one Ultimate at `+10` takes about eight runs of shards and, against this model, about 19.5 runs
+of expected gold (6.5 on the price path alone). The model is not R-23.21's check: the headless
+economy test (`tests/headless/economy-pacing.test.ts`) measures a median of 657 gold per full-clear
+bot run (10 seeds, Normal Classic), so the expected 19,809 gold is about 30.2 runs, at R-23.21's
+target of `GOLD_RUNS_TO_MAX_TARGET`, and the test asserts `[GOLD_RUNS_TO_MAX_MIN,
+GOLD_RUNS_TO_MAX_MAX]`. If the measured figure leaves the band, a balance pass retunes
 `GOLD_UPGRADE_BASE` alone (R-23.21).
 
 ## 8. Loot flow

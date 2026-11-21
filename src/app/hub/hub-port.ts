@@ -18,6 +18,7 @@ import type {
   ProfileReadModel,
   ResetProgressOutcome,
   TreeOutcome,
+  UpgradeAttemptOutcome,
 } from "@/core/contracts";
 import type { GearSlot } from "@/content/keys";
 import { ProfileWriteRefusedError } from "@/services/save";
@@ -27,7 +28,6 @@ import type {
   LoadResult,
   TreeResult,
   TreeRefusal,
-  UpgradeOutcome,
   ProfileDoc,
 } from "@/services/save";
 import type { SettingsService } from "@/services/settings";
@@ -39,7 +39,7 @@ export interface HubPortSave {
   /** `R-23.1` — each camp operation is one atomic profile write; a refusal changes nothing, a failed write rejects. */
   equipItem(classId: string, uid: number): Promise<CampResult>;
   unequipSlot(classId: string, slot: GearSlot): Promise<CampResult>;
-  upgradeItem(uid: number): Promise<CampResult<{ readonly outcome?: UpgradeOutcome }>>;
+  upgradeItem(uid: number): Promise<CampResult<{ readonly outcome?: UpgradeAttemptOutcome }>>;
   repairItem(uid: number): Promise<CampResult>;
   rerollAffix(uid: number, affixIndex: number): Promise<CampResult>;
   salvageItem(uid: number): Promise<CampResult>;
@@ -149,10 +149,10 @@ const TREE_REASON: Readonly<Record<TreeRefusal, Extract<TreeOutcome, { ok: false
 export function createHubPort(deps: HubPortDeps): HubPort {
   /** One camp operation: refused while a run is live, a rejected write is `WRITE_FAILED`, a commit re-publishes the profile. */
   async function camp(
-    op: () => Promise<CampResult<{ readonly outcome?: UpgradeOutcome }>>,
+    op: () => Promise<CampResult<{ readonly outcome?: UpgradeAttemptOutcome }>>,
   ): Promise<CampOutcome> {
     if (deps.isRunLive()) return { ok: false, reason: "RUN_LIVE" };
-    let result: CampResult<{ readonly outcome?: UpgradeOutcome }>;
+    let result: CampResult<{ readonly outcome?: UpgradeAttemptOutcome }>;
     try {
       result = await op();
     } catch {

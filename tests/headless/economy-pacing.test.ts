@@ -4,7 +4,8 @@
  *
  * Hard assertions are the ledger invariants on every outcome. Pace is an observation: the
  * distribution and the pacing verdict are written to `artifacts/playtest/P3-economy.json` and
- * printed, and are not asserted (a bot measures pace, not feel), except R-22.22's tree band.
+ * printed, and are not asserted (a bot measures pace, not feel), except R-22.22's tree band and
+ * R-23.21's runs-to-max band.
  *
  * The pacing target (`DECISIONS.md` D-307): a class's first tree point (R-22.14) is affordable
  * after one median failed Normal region-1 run.
@@ -353,7 +354,7 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     expect(again.ticks).toBe(samples["classic-r1-bot"][0]!.ticks);
   });
 
-  it("reports the distribution and the pacing verdict, and holds R-22.22's band", () => {
+  it("reports the distribution and the pacing verdict, and holds R-22.22's and R-23.21's bands", () => {
     const dist = Object.fromEntries(
       (Object.keys(samples) as Scenario[]).map((k) => [k, distribution(samples[k])]),
     );
@@ -374,8 +375,8 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
       idleToDeathMin: idleFail.min,
       idleToDeathHolds: idleFail.median >= CHEAPEST_PRICE,
     };
-    // R-23.21 / R-23.23: the measured gold of the full bot runs against the model's
-    // expected-gold Ultimate (20-equipment.md §6). An observation, not asserted.
+    // R-23.21: the expected gold to max one Ultimate (20-equipment.md §6) against the
+    // measured median gold of the full bot runs; asserted below.
     const full = distribution(samples["classic-full-bot"]);
     const gold = {
       target:
@@ -434,5 +435,11 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
       expect(c.runsToCap, `${c.classId}: R-22.22 runs to cap`).not.toBeNull();
       expect(c.inBand, `${c.classId}: ${c.runsToCap} runs to cap, R-22.22 band`).toBe(true);
     }
+    // R-23.21 is asserted: the expected Ultimate gold over the measured median sits in the band.
+    expect(gold.runsToMaxAtMedian, "R-23.21 runs to max").not.toBeNull();
+    expect(
+      gold.runsToMaxInBand,
+      `${gold.runsToMaxAtMedian} runs to max one Ultimate, R-23.21 band`,
+    ).toBe(true);
   });
 });
