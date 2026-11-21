@@ -70,8 +70,10 @@ function run(seed: number): string[] {
 }
 
 describe("cross-platform Survival bot hashes (R-16.5, R-16.6, D-581)", () => {
-  // Measured: 4 runs take about 15 s on darwin arm64 and 32 s under emulated linux/amd64.
-  it("seeds 4, 7, 8 and 10 give the hashes recorded on linux/amd64", { timeout: 200_000 }, () => {
+  // Measured: 4 runs take about 15 s on darwin arm64 and 32 s under emulated linux/amd64. The
+  // timeout is about 3 times the CI unit job's 59.9 s, scaled by the end ticks against the
+  // measured build's: 59.9 s × (74,793 / 59,777 ticks = 1.251) × 3 ≈ 225 s.
+  it("seeds 4, 7, 8 and 10 give the hashes recorded on linux/amd64", { timeout: 225_000 }, () => {
     const got: Record<number, string[]> = {};
     for (const seed of [4, 7, 8, 10]) got[seed] = run(seed);
     expect(got).toEqual(PINNED);

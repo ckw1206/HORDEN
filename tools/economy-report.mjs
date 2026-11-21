@@ -1,11 +1,16 @@
 // Economy pacing report: prints the Essence-per-run distribution and the pacing verdict
 // that `tests/headless/economy-pacing.test.ts` writes to `artifacts/playtest/P3-economy.json`.
 //
-//   node tools/economy-report.mjs [--run] [--seeds 10]
+//   node tools/economy-report.mjs [--run] [--seeds 10] [--full-seeds 40]
 //
 // With `--run` (or when the JSON does not exist) the test is run first, headless, through
-// vitest; `--seeds` sets `ECONOMY_SEEDS`. The report applies no threshold; the test asserts
-// R-22.22's band, so `--run` stops with its failure when a class falls outside it.
+// vitest; `--seeds` sets `ECONOMY_SEEDS` (every scenario but the full Classic bot run) and
+// `--full-seeds` sets `ECONOMY_FULL_SEEDS` (the full Classic bot run). The report applies no
+// threshold; the test asserts R-22.22's band, R-23.21's band and R-23.34's minimum victories, so
+// `--run` stops with its failure when any of them fails.
+//
+// The distribution table's `classic-full-bot` row covers every full Classic attempt; the gold
+// and tree lines below it use the victories only, as R-22.22 and R-23.21 measure.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -16,11 +21,12 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = resolve(REPO, "artifacts/playtest/P3-economy.json");
 
 function parseArgs(argv) {
-  const out = { run: false, seeds: undefined };
+  const out = { run: false, seeds: undefined, fullSeeds: undefined };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--run") out.run = true;
     else if (a === "--seeds") out.seeds = String(Number(argv[++i]));
+    else if (a === "--full-seeds") out.fullSeeds = String(Number(argv[++i]));
     else throw new Error(`economy-report: unknown argument ${a}`);
   }
   return out;
@@ -28,7 +34,11 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 if (args.run || !existsSync(OUT)) {
-  const env = { ...process.env, ...(args.seeds === undefined ? {} : { ECONOMY_SEEDS: args.seeds }) };
+  const env = {
+    ...process.env,
+    ...(args.seeds === undefined ? {} : { ECONOMY_SEEDS: args.seeds }),
+    ...(args.fullSeeds === undefined ? {} : { ECONOMY_FULL_SEEDS: args.fullSeeds }),
+  };
   const r = spawnSync("npx", ["vitest", "run", "tests/headless/economy-pacing.test.ts"], {
     cwd: REPO,
     env,
@@ -42,7 +52,7 @@ const fmt = (n) => (n === null || n === undefined ? "-" : Number.isInteger(n) ? 
 const rows = [["scenario", "n", "p10", "median", "p90", "deaths", "runs to 1st buy (median)", "(p10)"]];
 for (const [name, d] of Object.entries(report.distribution)) {
   rows.push([
-    name,
+    name === "classic-full-bot" ? `${name} (all attempts)` : name,
     fmt(d.n),
     fmt(d.p10),
     fmt(d.median),

@@ -171,6 +171,12 @@ export interface BotStats {
   /** Offers whose every candidate was a fallback record. */
   gates: GateRecord[];
   minHealthFrac: number;
+  /**
+   * Health the player lost, summed over ticks: each tick's drop in absolute health. Damage that
+   * a shield absorbs, or that a heal on the same tick outweighs, does not count; a max-health
+   * gain does not count either, unlike a drop in {@link minHealthFrac}.
+   */
+  healthLost: number;
 }
 
 /** Construction-time deviations from the shipped bot. Every default is the
@@ -194,6 +200,7 @@ export class PlayBot {
     emptyOffers: 0,
     gates: [],
     minHealthFrac: 1,
+    healthLost: 0,
   };
 
   readonly #sim: Sim;
@@ -325,7 +332,10 @@ export class PlayBot {
     if (hp !== null) {
       const frac = hp.maxHealth > 0 ? hp.health / hp.maxHealth : 1;
       if (frac < this.stats.minHealthFrac) this.stats.minHealthFrac = frac;
-      if (this.#lastHealth >= 0 && hp.health < this.#lastHealth) this.#hurtTick = w.tick;
+      if (this.#lastHealth >= 0 && hp.health < this.#lastHealth) {
+        this.#hurtTick = w.tick;
+        this.stats.healthLost += this.#lastHealth - hp.health;
+      }
       this.#lastHealth = hp.health;
     }
     if (key === this.#lastGateKey) return;

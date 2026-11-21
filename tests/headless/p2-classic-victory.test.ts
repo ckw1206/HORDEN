@@ -32,22 +32,29 @@ import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
  * contiguous range chosen before measuring, large enough that two standard deviations of the
  * counts below leave a margin of several seeds, and short enough that each seed-set test stays
  * within a few minutes on one core. Measured (D-582), identical on emulated linux/amd64 and darwin
- * arm64, run for run: 27 of 40 win (seeds 3, 4, 6, 8, 9, 10, 11, 15, 19, 24, 29, 31 and 39 lose);
- * 24 of the winners are hurt before region 3 (seeds 14, 21 and 30 enter it unhurt, and seed 14 wins without losing any health); 28 of 40 reach
- * the final boss, and standing still in front of it each takes 2 to 4 boss-move hits.
+ * arm64, run for run: 30 of 40 win (seeds 1, 3, 4, 9, 10, 18, 22, 29 and 31 lose, and seed 25
+ * reaches the tick cap); 26 of the winners lose health before region 3, and the other 4 (seeds
+ * 12, 21, 23 and 39) lose none over the whole run; 30 of 40 reach the final boss, and standing
+ * still in front of it each takes 1 to 4 boss-move hits.
  */
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
-/** Victories required: p̂ = 27/40 = 0.675, floor(27 − 2·sqrt(40 · 0.675 · 0.325)) = floor(21.08) = 21. */
-const MIN_VICTORIES = 21;
-/** Victories hurt before region 3 required: p̂ = 24/40 = 0.6, floor(24 − 2·sqrt(9.6)) = floor(17.80) = 17. */
-const MIN_HURT_VICTORIES = 17;
-/** Seeds that must reach the final boss: p̂ = 28/40 = 0.7, floor(28 − 2·sqrt(8.4)) = floor(22.20) = 22. */
-const MIN_REACH_FINAL_BOSS = 22;
+/** Victories required: p̂ = 30/40 = 0.75, floor(30 − 2·sqrt(40 · 0.75 · 0.25)) = floor(24.52) = 24. */
+const MIN_VICTORIES = 24;
+/** Victories hurt before region 3 required: p̂ = 26/40 = 0.65, floor(26 − 2·sqrt(9.1)) = floor(19.97) = 19. */
+const MIN_HURT_VICTORIES = 19;
+/**
+ * Victories never hurt over the whole run allowed, a count that must stay rare: p̂ = 4/40 = 0.1,
+ * max(3, ceil(4 + 2·sqrt(40 · 0.1 · 0.9))) = max(3, ceil(7.79)) = 8. At p̂ = 0 this is the
+ * rule-of-three bound, 3 (D-582).
+ */
+const MAX_NEVER_HURT_VICTORIES = 8;
+/** Seeds that must reach the final boss: p̂ = 30/40 = 0.75, floor(30 − 2·sqrt(7.5)) = floor(24.52) = 24. */
+const MIN_REACH_FINAL_BOSS = 24;
 /** Ticks of empty input in front of the final boss (20 s at 60 Hz). */
 const STAND_TICKS = 1200;
 /** The seed the determinism and vacuity checks replay. */
 const HASH_SEED = 1;
-/** Hard cap on a run, ticks. Measured: victory between ticks 28,963 and 42,263. */
+/** Hard cap on a run, ticks. Measured: victory between ticks 28,739 and 48,015. */
 const MAX_TICKS = 100_000;
 /** Tick at which the vacuity run perturbs one frame. */
 const MUTATE_TICK = 5000;
@@ -71,8 +78,8 @@ interface RunResult {
   readonly outcome: string | null;
   readonly unlocksEarned: readonly string[];
   readonly resultEssence: number | null;
-  /** The bot's lowest health fraction when it entered region 3, or `null` if it never did. */
-  readonly minHealthAtRegion3: number | null;
+  /** Health the player had lost when it entered region 3, or `null` if it never did. */
+  readonly healthLostAtRegion3: number | null;
   /** The tick the final boss was first seen, or -1. */
   readonly finalBossTick: number;
   /** Boss-move hits on the player from the tick the final boss was first seen on (`R-12.14`). */
@@ -111,7 +118,7 @@ function runClassic(
   );
   const bot = new PlayBot(sim, content, "normal");
   const w = sim.world;
-  let minHealthAtRegion3: number | null = null;
+  let healthLostAtRegion3: number | null = null;
   const stand = opts.standAtFinalBoss;
   driveRun(
     sim,
@@ -130,8 +137,8 @@ function runClassic(
       maxTicks: opts.maxTicks ?? MAX_TICKS,
       ...(opts.emptyInput === true ? { emptyInput: true } : {}),
       onTick: () => {
-        if (minHealthAtRegion3 === null && w.stage.regionIndex === 3) {
-          minHealthAtRegion3 = bot.stats.minHealthFrac;
+        if (healthLostAtRegion3 === null && w.stage.regionIndex === 3) {
+          healthLostAtRegion3 = bot.stats.healthLost;
         }
         if (
           finalBossTick < 0 &&
@@ -164,7 +171,7 @@ function runClassic(
     outcome: result?.outcome ?? null,
     unlocksEarned: result?.unlocksEarned ?? [],
     resultEssence: result?.essenceEarned ?? null,
-    minHealthAtRegion3,
+    healthLostAtRegion3,
     finalBossTick,
     bossMoveHits,
   };
@@ -176,7 +183,8 @@ function summary(r: RunResult): string {
     seed: r.seed,
     outcome: r.outcome ?? r.phase,
     ticks: r.ticks,
-    minHealthAtRegion3: r.minHealthAtRegion3,
+    healthLostAtRegion3: r.healthLostAtRegion3,
+    healthLost: r.stats.healthLost,
     finalBossTick: r.finalBossTick,
     bossMoveHits: r.bossMoveHits,
   });
@@ -186,32 +194,35 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-40)", () => {
   const runs: RunResult[] = [];
 
   /*
-   * The two seed-set tests carry their own timeouts, from measured runtime with the other bot
-   * files running in parallel and the darwin and linux/amd64 runs at the same time: a whole run
-   * took 2.6 s a seed on darwin arm64 and 5.2 s under emulated linux/amd64; a stand run 1.9 s
-   * and 2.8 s. Each budget is the slower figure times the
-   * run count times 10, headroom for a CI host slower than either machine (not measured there)
-   * and loaded. The single-run tests fit the suite's 120 s default.
+   * The two seed-set tests carry their own timeouts: about 3 times the duration the CI unit job
+   * measured for each, scaled by the ticks this build's runs take against the measured build's
+   * (the runs' cost is close to linear in ticks). The single-run tests fit the suite's 120 s
+   * default.
    */
   it(
-    "wins at least 21 of 40 seeds and at least 17 of the victories were hurt before region 3 (R-1.11, R-12.13, R-15.4)",
-    // 40 runs × 5.2 s × 10 ≈ 2,080 s.
-    { timeout: 2_080_000 },
+    "wins at least 24 of 40 seeds, at least 19 of the victories were hurt before region 3 and at most 8 were never hurt (R-1.11, R-12.13, R-15.4)",
+    // CI 381.3 s × (1,200,633 / 1,039,291 ticks = 1.155) × 3 ≈ 1,322 s.
+    { timeout: 1_322_000 },
     () => {
       for (const seed of SEEDS) runs.push(runClassic(seed));
       console.log(runs.map(summary).join("\n"));
       const victories = runs.filter((r) => r.outcome === "victory");
-      // The two counts are soft assertions checked first, so each reports its own failure even
-      // when a per-run assertion below fails too. No invulnerability is shown by the count of
-      // victories hurt before region 3, not per victory: a bot run can dodge every hit and still
-      // win (seed 14).
+      // The three counts are soft assertions checked first, so each reports its own failure even
+      // when a per-run assertion below fails too. No invulnerability is shown by counts, not per
+      // victory, because a bot run can dodge every hit and still win: enough victories lose
+      // health before region 3, and few lose none over the whole run. "Hurt" is health actually
+      // lost (`BotStats.healthLost`), not a lower health fraction, which a max-health gain gives.
       const hurt = victories.filter(
-        (r) => r.minHealthAtRegion3 !== null && r.minHealthAtRegion3 < 1,
+        (r) => r.healthLostAtRegion3 !== null && r.healthLostAtRegion3 > 0,
       );
+      const neverHurt = victories.filter((r) => r.stats.healthLost === 0);
       expect.soft(victories.length, "victories").toBeGreaterThanOrEqual(MIN_VICTORIES);
       expect
         .soft(hurt.length, "victories hurt before region 3")
         .toBeGreaterThanOrEqual(MIN_HURT_VICTORIES);
+      expect
+        .soft(neverHurt.length, "victories never hurt over the whole run")
+        .toBeLessThanOrEqual(MAX_NEVER_HURT_VICTORIES);
       for (const r of runs) {
         // R-10.15 / D-92: no offer was ever empty. R-15.4: the ledger sums to the earned total.
         expect(r.stats.emptyOffers, `seed ${r.seed}`).toBe(0);
@@ -270,8 +281,8 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-40)", () => {
 
   it(
     "boss moves land on a player standing in front of the final boss, on every seed that reaches it (R-12.14)",
-    // 40 runs × 2.8 s × 10 ≈ 1,120 s.
-    { timeout: 1_120_000 },
+    // CI 119.3 s × (990,049 / 859,941 ticks = 1.151) × 3 ≈ 412 s.
+    { timeout: 412_000 },
     () => {
       const stood = SEEDS.map((seed) => runClassic(seed, { standAtFinalBoss: STAND_TICKS }));
       console.log(stood.map(summary).join("\n"));

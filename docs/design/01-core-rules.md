@@ -1737,7 +1737,7 @@ Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passive
 
 **R-22.22 — Pacing target.** Filling one class's tree to `TREE_POINTS_MAX` should cost the Essence of `TREE_RUNS_TO_CAP_TARGET` Normal Classic full clears. The measure is the lowest-cost legal order of `TREE_POINTS_MAX` points found by the documented search of `tests/harness/tree-fill.ts` (the cheapest of fixed witness orders that buy no rank 3 or 4, a beam search over purchase prefixes with every rank and with ranks capped at 2, and each of those allocations rebought highest price multiplier first), an upper bound on the true minimum and not a proven one, divided by the median Essence of the economy report's full-clear bot runs (`tools/economy-report.mjs`), per class. If a class's measure falls outside `[TREE_RUNS_TO_CAP_MIN, TREE_RUNS_TO_CAP_MAX]`, a balance pass retunes `TREE_COST_STEP` alone, as R-23.21 retunes `GOLD_UPGRADE_BASE`. The headless economy test asserts the band per class.
 
-**R-22.22 amendment (`DECISIONS.md` D-582): the median is over victories.** "Full clears" are victories: the divisor is the median Essence of the economy test's full Classic bot runs **that end in victory**, on Normal as the Emberling, over seeds 1 to 40; a run that dies or reaches its tick cap is not a full clear and is left out. The seed range is fixed before measuring and sized so the victories number about 15 or more; `tests/headless/economy-pacing.test.ts` asserts the band per class on that median.
+**R-22.22 amendment (`DECISIONS.md` D-582): the median is over victories.** "Full clears" are victories: the divisor is the median Essence of the economy test's full Classic bot runs **that end in victory**, on Normal as the Emberling, over seeds 1 to 40; a run that dies or reaches its tick cap is not a full clear and is left out. The seed range is fixed before measuring and sized so the victories number at least R-23.34's minimum; `tests/headless/economy-pacing.test.ts` asserts the band per class on that median.
 
 ---
 
@@ -1858,7 +1858,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 **R-23.21 — Anti-inflation curve.** Three rules keep gold from piling up: income is linear (a flat amount per kill and per boss, a round amount linear in `roundIndex`, and no multiplier from any build, R-23.17); upgrade prices grow with the square of the level (R-23.6) and reroll prices double per reroll on the same item (R-23.20); and the balance is capped (R-23.17). The tuning target is that maxing one Ultimate item from `+0` to `+10` costs the gold of `GOLD_RUNS_TO_MAX_TARGET` Normal Classic victories; if a measured economy report (`20` §7) puts it outside `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`, a balance pass retunes `GOLD_UPGRADE_BASE` alone.
 **Amendment (`DECISIONS.md` D-577).** With R-23.24's risk the cost of maxing is the *expected* gold of the attempts: a fail retries at the same level, a reset restarts at `+0`, and a break is repaired (no gold, R-23.27) and retried at its level. `tests/harness/upgrade-gold.ts` solves it exactly. The band moved with the target in the same proportion. The check divides that expected gold by the measured median gold of the full-clear bot runs of the headless economy test (`tests/headless/economy-pacing.test.ts`), which asserts the band; R-23.23's model is not the check.
 
-**R-23.21 amendment (`DECISIONS.md` D-582): the median is over victories.** The measured gold per run is the median gold of the economy test's full Classic bot runs **that end in victory** (Normal, the Emberling, seeds 1 to 40), the "Normal Classic victories" the target names; a run that dies or reaches its tick cap is left out. The seed range is fixed before measuring and sized so the victories number about 15 or more.
+**R-23.21 amendment (`DECISIONS.md` D-582): the median is over victories.** The measured gold per run is the median gold of the economy test's full Classic bot runs **that end in victory** (Normal, the Emberling, seeds 1 to 40), the "Normal Classic victories" the target names; a run that dies or reaches its tick cap is left out. The seed range is fixed before measuring and sized so the victories number at least R-23.34's minimum.
 
 **R-23.22 — Constants of the gold rules.**
 
@@ -1889,7 +1889,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `GOLD_MODEL_KILLS` | 1,000 | deaths per run | R-23.23 |
 | `GOLD_MODEL_KILL_AMOUNT_MEAN` | 1.3 | gold | R-23.23 |
 
-**Amendment (`DECISIONS.md` D-577).** Under R-23.24's risk one Ultimate from `+0` to `+10` costs about `19,809` expected gold (R-23.21's amendment) against the `6,600` of its price path (`20-equipment.md` §6). R-23.21's band is held against the measured median: with D-578's drops in the run, the victorious full Classic bot runs bank a median of `673` gold per Normal Classic victory (27 victories of seeds 1 to 40, `DECISIONS.md` D-582), so about `29.4` runs, inside the band. Against this model's `1,017` the same cost is about `19.5` runs; that modelled figure is not the check.
+**Amendment (`DECISIONS.md` D-577).** Under R-23.24's risk one Ultimate from `+0` to `+10` costs about `19,809` expected gold (R-23.21's amendment) against the `6,600` of its price path (`20-equipment.md` §6). R-23.21's band is held against the measured median: with D-578's drops in the run, the victorious full Classic bot runs bank a median of `669.5` gold per Normal Classic victory (30 victories of seeds 1 to 40, `DECISIONS.md` D-582), so about `29.6` runs, inside the band. Against this model's `1,017` the same cost is about `19.5` runs; that modelled figure is not the check.
 
 **R-23.24 — Upgrade outcomes.** An attempt from a level below `GEAR_UPGRADE_RISK_FROM` always succeeds. An attempt from level `L ≥ GEAR_UPGRADE_RISK_FROM` has one of four outcomes, with the percent weights of `GEAR_UPGRADE_ODDS` row `L − GEAR_UPGRADE_RISK_FROM`, in this order: **success** (the level rises by one), **fail** (nothing changes), **reset** (the level becomes 0) and **break** (the level stays and the item is broken, R-23.26). The outcome takes R-23.25's roll `r`, an integer in `[0, 100)`, and walks the four weights in that order, taking the first whose running total exceeds `r`; integer thresholds only, no float comparison. The stat multiplier after a success to level `L > GEAR_UPGRADE_RISK_FROM` is the level's `GEAR_UPGRADE_RISK_MULT` entry (R-23.4's amendment). Every attempt is paid in full (R-23.6) and adds one to the item's attempt count.
 
@@ -1926,6 +1926,12 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 
 **R-23.33 — `STREAM_FIND`.** *(`DECISIONS.md` D-578)* Stream index 7, appended after `STREAM_GEAR`, so `RNG_STREAM_COUNT` becomes 8 (R-16.1's amendment). Its only draws are the Lodestone roll of R-23.29 and the Mending Sigil roll of R-23.31, one per elite or boss death, always taken. Because they are not on `STREAM_GEAR`, every `STREAM_GEAR` draw of R-23.13 is the one it would be without them: adding a find changes no gear, gold or material outcome. The stream is folded into the hash (R-16.5).
 _Why: new content must not reshuffle existing random outcomes; on `STREAM_GEAR` one extra draw per elite death shifted every later gear draw._
+
+**R-23.34 — Economy measure size.** *(`DECISIONS.md` D-582)* The medians of R-22.22's and R-23.21's amendments are read only over at least `ECONOMY_MIN_VICTORIES` victorious full Classic bot runs. With fewer, `tests/headless/economy-pacing.test.ts` fails instead of asserting either band on them, so a seed range shrunk for a quick run (`ECONOMY_SEEDS`, `ECONOMY_FULL_SEEDS`) or a change that makes the bot lose cannot pass the bands on a handful of runs.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `ECONOMY_MIN_VICTORIES` | 15 | victories | R-23.34 |
 
 ---
 

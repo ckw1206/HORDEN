@@ -5,7 +5,7 @@
  * Hard assertions are the ledger invariants on every outcome. Pace is an observation: the
  * distribution and the pacing verdict are written to `artifacts/playtest/P3-economy.json` and
  * printed, and are not asserted (a bot measures pace, not feel), except R-22.22's tree band and
- * R-23.21's runs-to-max band.
+ * R-23.21's runs-to-max band, read over at least `ECONOMY_MIN_VICTORIES` victories (R-23.34).
  *
  * The pacing target (`DECISIONS.md` D-307): a class's first tree point (R-22.14) is affordable
  * after one median failed Normal region-1 run.
@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
 import {
+  ECONOMY_MIN_VICTORIES,
   GOLD_ROUND_BASE,
   GOLD_ROUND_STEP,
   GOLD_RUNS_TO_MAX_MAX,
@@ -33,8 +34,8 @@ import { expectedUpgradeGold } from "../harness/upgrade-gold";
 const SEEDS = Number(process.env.ECONOMY_SEEDS ?? 10);
 /**
  * Seeds 1 to this of the full Classic bot run, whose victories R-22.22 and R-23.21 measure
- * (D-582): sized so the victories number about 15 or more (measured 27 of 40) and their median
- * is stable. The other scenarios keep {@link SEEDS}.
+ * (D-582): sized so the victories number at least `ECONOMY_MIN_VICTORIES` (R-23.34) and their
+ * median is stable. The other scenarios keep {@link SEEDS}.
  */
 const FULL_SEEDS = Number(process.env.ECONOMY_FULL_SEEDS ?? 40);
 const CLASSIC_FULL_CAP_TICKS = 50_000;
@@ -223,7 +224,10 @@ function distribution(samples: readonly Sample[]) {
   };
 }
 
-describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
+// Each test's timeout: about 3 times the 553.8 s the CI unit job measured for the whole file
+// (533.8 s of it in the first test, which plays every run), scaled by the P2 Classic gate's
+// 1.155 ratio of this build's ticks to the measured build's: 553.8 × 1.155 × 3 ≈ 1,919 s.
+describe("P3 economy pacing (bot, Normal)", { timeout: 1_919_000 }, () => {
   const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
   const fullSeeds = Array.from({ length: FULL_SEEDS }, (_, i) => i + 1);
   const samples: Record<Scenario, Sample[]> = {
@@ -361,7 +365,7 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     expect(again.ticks).toBe(samples["classic-r1-bot"][0]!.ticks);
   });
 
-  it("reports the distribution and the pacing verdict, and holds R-22.22's and R-23.21's bands", () => {
+  it("reports the distribution and the pacing verdict, and holds R-22.22's and R-23.21's bands over at least R-23.34's victories", () => {
     const dist = Object.fromEntries(
       (Object.keys(samples) as Scenario[]).map((k) => [k, distribution(samples[k])]),
     );
@@ -440,6 +444,10 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     writeFileSync("artifacts/playtest/P3-economy.json", `${JSON.stringify(report, null, 2)}\n`);
     console.log(JSON.stringify({ distribution: dist, verdict, gold, tree }, null, 2));
     expect(samples["classic-r1-bot"].length).toBeGreaterThan(0);
+    // R-23.34: the bands below are read over enough victories to measure, or not at all.
+    expect(full.n, "R-23.34 victorious full Classic runs").toBeGreaterThanOrEqual(
+      ECONOMY_MIN_VICTORIES,
+    );
     // R-22.22 is asserted: each class's measure sits in the band.
     for (const c of tree.byClass) {
       expect(c.runsToCap, `${c.classId}: R-22.22 runs to cap`).not.toBeNull();

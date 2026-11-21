@@ -89,6 +89,8 @@ describe("R-23.22 constants of the gold rules", () => {
       gear.GOLD_RUNS_TO_MAX_MIN,
       gear.GOLD_RUNS_TO_MAX_MAX,
     ]).toEqual([30, 24, 39]);
+    // R-23.34: the economy medians need at least this many victories.
+    expect(gear.ECONOMY_MIN_VICTORIES).toBe(15);
   });
 });
 

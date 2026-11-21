@@ -148,6 +148,8 @@ export const REROLL_SHARDS = 5;
 export const GOLD_RUNS_TO_MAX_TARGET = 30;
 export const GOLD_RUNS_TO_MAX_MIN = 24;
 export const GOLD_RUNS_TO_MAX_MAX = 39;
+/** `R-23.34` — the fewest victories the economy medians of R-22.22 and R-23.21 are read over. */
+export const ECONOMY_MIN_VICTORIES = 15;
 /** `R-23.23` — the modelled kills per run and mean kill amount. */
 export const GOLD_MODEL_KILLS = 1000;
 export const GOLD_MODEL_KILL_AMOUNT_MEAN = 1.3;
