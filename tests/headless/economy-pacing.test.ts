@@ -31,6 +31,12 @@ import { cheapestNextFillCost, lowestFoundFill } from "../harness/tree-fill";
 import { expectedUpgradeGold } from "../harness/upgrade-gold";
 
 const SEEDS = Number(process.env.ECONOMY_SEEDS ?? 10);
+/**
+ * Seeds 1 to this of the full Classic bot run, whose victories R-22.22 and R-23.21 measure
+ * (D-582): sized so the victories number about 15 or more (measured 27 of 40) and their median
+ * is stable. The other scenarios keep {@link SEEDS}.
+ */
+const FULL_SEEDS = Number(process.env.ECONOMY_FULL_SEEDS ?? 40);
 const CLASSIC_FULL_CAP_TICKS = 50_000;
 const IDLE_CAP_TICKS = 20_000;
 const SURVIVAL_CAP_TICKS = 24_000;
@@ -219,6 +225,7 @@ function distribution(samples: readonly Sample[]) {
 
 describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
   const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
+  const fullSeeds = Array.from({ length: FULL_SEEDS }, (_, i) => i + 1);
   const samples: Record<Scenario, Sample[]> = {
     "classic-r1-bot": [],
     "classic-early-bot": [],
@@ -238,7 +245,7 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
 
   it("R-15.4: every outcome's ledger sums to essenceEarned, over every scenario and seed", () => {
     for (const scenario of Object.keys(samples) as Scenario[]) {
-      for (const seed of seeds) {
+      for (const seed of scenario === "classic-full-bot" ? fullSeeds : seeds) {
         const s = runOne(scenario, seed);
         samples[scenario].push(s);
         expect(bySourceTotal(s.bySource), `${scenario}#${seed} Σ essenceBySource`).toBe(s.essence);
@@ -375,16 +382,18 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
       idleToDeathMin: idleFail.min,
       idleToDeathHolds: idleFail.median >= CHEAPEST_PRICE,
     };
-    // R-23.21: the expected gold to max one Ultimate (20-equipment.md §6) against the
-    // measured median gold of the full bot runs; asserted below.
-    const full = distribution(samples["classic-full-bot"]);
+    // R-23.21 and R-22.22 measure Normal Classic victories (full clears) only, D-582: the
+    // medians below are over the victorious full bot runs, not every attempt.
+    const fullRuns = samples["classic-full-bot"];
+    const full = distribution(fullRuns.filter((s) => s.endedBy === "victory"));
     const gold = {
       target:
         "maxing one Ultimate costs GOLD_RUNS_TO_MAX_MIN..GOLD_RUNS_TO_MAX_MAX Classic runs of gold",
       ultimateMaxGold: ULTIMATE_MAX_GOLD,
       classicFullGoldMedian: full.goldMedian,
       classicFullGoldP90: full.goldP90,
-      classicFullVictories: full.victories,
+      classicFullAttempts: fullRuns.length,
+      classicFullVictories: full.n,
       runsToMaxAtMedian: full.goldMedian > 0 ? ULTIMATE_MAX_GOLD / full.goldMedian : null,
       runsToMaxInBand:
         full.goldMedian > 0 &&
@@ -392,7 +401,7 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
         ULTIMATE_MAX_GOLD / full.goldMedian <= GOLD_RUNS_TO_MAX_MAX,
     };
     // R-22.22: the lowest-cost fill the search finds (`tests/harness/tree-fill.ts`) of each
-    // class's tree against the full bot runs' Essence; asserted below.
+    // class's tree against the victorious full bot runs' median Essence; asserted below.
     const tree = {
       target:
         "filling one class's tree costs TREE_RUNS_TO_CAP_MIN..TREE_RUNS_TO_CAP_MAX full clears of Essence",
@@ -414,6 +423,7 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     const report = {
       generatedBy: "tests/headless/economy-pacing.test.ts",
       seeds: SEEDS,
+      fullSeeds: FULL_SEEDS,
       difficulty: "Normal",
       caps: {
         classicFull: CLASSIC_FULL_CAP_TICKS,

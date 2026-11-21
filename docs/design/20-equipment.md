@@ -164,10 +164,12 @@ clears, the Guardian and the final boss:
 
 So one Ultimate at `+10` takes about eight runs of shards and, against this model, about 19.5 runs
 of expected gold (6.5 on the price path alone). The model is not R-23.21's check: the headless
-economy test (`tests/headless/economy-pacing.test.ts`) measures a median of 637 gold per full-clear
-bot run (10 seeds, Normal Classic, with the Lodestone and sigil drops of `DECISIONS.md` D-578), so
-the expected 19,809 gold is about 31.1 runs, near R-23.21's target of `GOLD_RUNS_TO_MAX_TARGET`,
-and the test asserts `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`. If the measured figure leaves the band, a balance pass retunes
+economy test (`tests/headless/economy-pacing.test.ts`) plays the full Classic bot run (Normal, the
+Emberling, with the Lodestone and sigil drops of `DECISIONS.md` D-578) on seeds 1 to 40 and takes
+the median gold of the runs that end in victory only (R-23.21's amendment, D-582): 27 of the 40 win,
+with a median of 673 gold, so the expected 19,809 gold is about 29.4 runs, near R-23.21's target
+of `GOLD_RUNS_TO_MAX_TARGET`, and the test asserts `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`.
+A run that dies or reaches its tick cap is not a victory and does not enter the median. If the measured figure leaves the band, a balance pass retunes
 `GOLD_UPGRADE_BASE` alone (R-23.21).
 
 ## 8. Loot flow

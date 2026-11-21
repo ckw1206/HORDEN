@@ -2585,6 +2585,25 @@
 - **Reversal:** restore `sin`, `cos` and `atan2` to the lint allow-list, the ratchet list and the call sites; R-16.6's amendment gets a tombstone.
 - **Date:** 2026-11-22. The coordinator's ruling, owner to confirm.
 
+## D-582 — Seed-set measures sized to measure the rule, not one seed's luck: economy medians over victories, P2 gates from a binomial floor (rules R-22.22 amendment, R-23.21 amendment, R-1.11, R-1.12, R-12.14)
+
+- **Source:** D-581 moves many sim values by less than 1e-9, and the bot runs are chaotic, so per-seed outcomes reshuffle. On the D-581 build without this decision, P2 Classic fell from 6 of 8 wins to 4 and from 6 seeds reaching the final boss to 5, and the economy test's full-clear medians fell from 637 to 369 gold and 794.5 to 413 Essence, failing R-22.22's band at 57.8 runs. Seeds 11 to 40 moved nothing systematic: the fixed sets were too small, the thresholds sat at the measured count less one, and the economy medians were taken over every full Classic bot attempt, failures included, so with about half the runs winning the median fell on the win/loss boundary. The coordinator's ruling; **the owner's call to confirm.**
+- **(a) Economy measures over victories.** R-22.22 says "Normal Classic full clears" and R-23.21 "Normal Classic victories", so both now take their median over the full Classic bot runs **that end in victory** only (both rules gain an amendment; `20` §7 and `21` say what is measured). `tests/headless/economy-pacing.test.ts` plays the full Classic bot run (Normal, the Emberling) on seeds 1 to 40 (`ECONOMY_FULL_SEEDS`; its other scenarios keep their 10 seeds), a contiguous range fixed before measuring and sized so that at a win rate near one half the victories number about 15 or more. Measured, identical on darwin arm64 and emulated linux/amd64 (`node:26.13.0-slim`, pnpm 10.33.0), run for run:
+
+  | Measure | Value | Band | Verdict |
+  |---|---|---|---|
+  | Victories of 40 | 27 (seeds 3, 4, 6, 8, 9, 10, 11, 15, 19, 24, 29, 31, 39 lose) | ≥ about 15 | met |
+  | Median gold per victory | 673 | | |
+  | Median Essence per victory | 854 | | |
+  | R-23.21: 19,809 expected gold to max one Ultimate ÷ 673 | 29.4 runs | `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]` | in band |
+  | R-22.22 Archer: 23,872 ÷ 854 | 28.0 runs | `[TREE_RUNS_TO_CAP_MIN, TREE_RUNS_TO_CAP_MAX]` | in band |
+  | R-22.22 Mage: 23,872 ÷ 854 | 28.0 runs | same | in band |
+  | R-22.22 Warrior: 24,526 ÷ 854 | 28.7 runs | same | in band |
+
+  No constant was retuned. Runtime: the economy file took 103 s on darwin arm64 and 250 s under emulated linux/amd64 with three other bot files in parallel; its describe timeout of an hour is unchanged.
+- **Reversal:** take the medians over every full Classic attempt again on 10 seeds; the R-22.22 and R-23.21 amendments get tombstones.
+- **Date:** 2026-11-22. The coordinator's ruling, owner to confirm.
+
 ## D-583 — A kill on the victory tick is settled before the run result is built (rules R-15.4, R-14.10, R-9.3)
 
 - **Source:** a probe with an invulnerable-player mutant ended a Classic Normal victory with the Essence ledger at 792 and the run result's `essenceEarned` at 790.

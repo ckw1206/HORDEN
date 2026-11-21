@@ -72,7 +72,7 @@ if (report.gold !== undefined) {
   console.log("");
   console.log(`gold target: ${g.target}`);
   console.log(
-    `classic full bot: median ${fmt(g.classicFullGoldMedian)} gold per run (p90 ${fmt(g.classicFullGoldP90)}, ${fmt(g.classicFullVictories)} victories); ` +
+    `classic full bot: median ${fmt(g.classicFullGoldMedian)} gold per victory (p90 ${fmt(g.classicFullGoldP90)}, ${fmt(g.classicFullVictories)} victories of ${fmt(g.classicFullAttempts)} runs); ` +
       `one Ultimate to +10 costs ${fmt(g.ultimateMaxGold)} -> ${fmt(g.runsToMaxAtMedian)} runs -> ${g.runsToMaxInBand ? "IN BAND" : "OUT OF BAND"}`,
   );
 }
