@@ -49,16 +49,17 @@ const BANDED_CHEST: readonly ModelPart[] = [
   scaledPart(d, "box", [0.26, 0.3, 0.08], [0, 0.2, 0.54], "ink"),
 ];
 
-/** R-24.7, ultimate: an ornate chest, a domed lid with two bands, eight corner caps and a jewel. */
+/**
+ * R-24.7, ultimate: an ornate chest, a domed lid, eight corner caps and a jewel. Kept no heavier
+ * than the gold heap, so the loot lanes' share of the worst-case frame does not grow (`13` §7.5).
+ */
 const ORNATE_CHEST: readonly ModelPart[] = [
   scaledPart(d, "box", [1.6, 0.9, 1.1], [0, -0.25, 0], "drop.ultimate"),
-  scaledPart(d, "cylinder", [1.1, 1.6, 1.1], [0, 0.2, 0], "drop.ultimate", AXIS_X, 10),
-  scaledPart(d, "cylinder", [1.18, 0.12, 1.18], [-0.5, 0.2, 0], "stone", AXIS_X, 10),
-  scaledPart(d, "cylinder", [1.18, 0.12, 1.18], [0.5, 0.2, 0], "stone", AXIS_X, 10),
+  scaledPart(d, "cylinder", [1.1, 1.6, 1.1], [0, 0.2, 0], "drop.ultimate", AXIS_X),
   ...[-1, 1].flatMap((x) =>
     [-1, 1].flatMap((z) =>
       [-0.64, 0.2].map((y) =>
-        scaledPart(d, "box", [0.22, 0.22, 0.22], [x * 0.76, y, z * 0.51], "stone"),
+        scaledPart(d, "octahedron", [0.3, 0.3, 0.3], [x * 0.76, y, z * 0.51], "stone"),
       ),
     ),
   ),
