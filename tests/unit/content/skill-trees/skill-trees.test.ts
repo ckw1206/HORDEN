@@ -440,6 +440,24 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
     expect(nodeCost("passive", 29)).toBe(320);
   });
 
+  it("R-22.21: the validator rejects a rank 3 or rank 4 price that is not positive and finite", () => {
+    const costRules = (bad: number, atRank: number) =>
+      validateSkillTrees([ARCHER], HEARTWOOD_IDS, (kind, held, rank = 1) =>
+        rank === atRank ? bad : nodeCost(kind, held, rank),
+      ).map((i) => `${i.ruleId}:${i.field}`);
+    expect(costRules(1, 3)).toEqual([]);
+    for (const bad of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      for (const atRank of [3, 4]) {
+        expect(costRules(bad, atRank), `rank ${atRank} at ${bad}`).toEqual([
+          "R-22.21:cost.passive",
+          "R-22.21:cost.skill",
+          "R-22.21:cost.crossing",
+          "R-22.21:cost.keystone",
+        ]);
+      }
+    }
+  });
+
   it("R-22.21: refuses rank 3 below 8 and rank 4 below 14 points in the direction, allows them at 8 and 14", () => {
     const seven = {
       archer_quickdraw_t1: 2,

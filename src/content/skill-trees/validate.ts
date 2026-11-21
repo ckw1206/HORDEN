@@ -164,12 +164,20 @@ export function validateSkillTrees(
       if (signatures.length !== 1)
         add(`directions.${direction}`, "R-22.17", `${signatures.length} signature skills, need 1`);
     }
-    // R-22.14: every price a node of each kind can cost must be positive.
+    // R-22.14, R-22.21: every price a node of each kind can cost, at every rank, must be
+    // positive and finite.
     for (const kind of KINDS) {
-      for (let n = 0; n < TREE_POINTS_MAX; n++) {
-        if (!(cost(kind, n) > 0)) {
-          add(`cost.${kind}`, "R-22.14", `cost of a ${kind} at n=${n} is not positive`);
-          break;
+      scan: for (let rank = 1; rank <= TREE_PASSIVE_MAX_RANK; rank++) {
+        for (let n = 0; n < TREE_POINTS_MAX; n++) {
+          const price = cost(kind, n, rank);
+          if (!(price > 0 && Number.isFinite(price))) {
+            add(
+              `cost.${kind}`,
+              rank > 2 ? "R-22.21" : "R-22.14",
+              `cost of rank ${rank} of a ${kind} at n=${n} is not positive and finite`,
+            );
+            break scan;
+          }
         }
       }
     }
