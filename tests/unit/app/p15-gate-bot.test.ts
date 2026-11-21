@@ -25,7 +25,7 @@ import { INPUT_BUTTON } from "@/core/input";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { ARENA_HALF_EXTENT_M } from "@/render/scene";
 import { stepSimulation, type Sim } from "@/sim";
-import { deliverLevelUpSelection } from "@/sim/progression";
+import { deliverLevelUpSelection, selectionTargetValid } from "@/sim/progression";
 import {
   DASH_COOLDOWN_MS,
   JUMP_COOLDOWN_MS,
@@ -1492,13 +1492,18 @@ class SimRun {
       drive.answerLevelWith === "pick"
         ? pickCardIndex(cards, newAbilityIsFireable, drive.watchHp ? this.hpFrac() : null)
         : null;
-    deliverLevelUpSelection(
-      run,
+    const slots = this.sim.world.slots;
+    const apply =
       pick === null
-        ? { kind: "skip" }
-        : { kind: "apply", upgradeDefId: run.openOffer[pick]!.upgradeDefId },
-      this.sim.world.slots,
-    );
+        ? null
+        : ({ kind: "apply", upgradeDefId: run.openOffer[pick]!.upgradeDefId } as const);
+    // R-10.9: a full-slot new ability without a replace target is refused and the offer stays
+    // open, so this bot, which names no target, skips that card instead of re-picking it forever.
+    if (apply === null || !selectionTargetValid(apply, slots)) {
+      deliverLevelUpSelection(run, { kind: "skip" });
+    } else {
+      deliverLevelUpSelection(run, apply, slots);
+    }
     return "answered";
   }
 
