@@ -78,7 +78,8 @@ export interface AdminTestState {
     readonly orbs: number;
     readonly loot: number;
     readonly vacuumed: number;
-    readonly ledgerGold: number;
+    /** Everything the run ledger holds: gold, shards, cores, items and sigils, summed. */
+    readonly ledgerTotal: number;
     readonly ledgerSigils: number;
   };
   readonly readout: {
@@ -732,7 +733,14 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
           vacuumed:
             (sim?.world.progression.orbs.filter((o) => o.magnetState === "vacuumed").length ?? 0) +
             (sim?.world.loot.pickups.filter((p) => p.magnetState === "vacuumed").length ?? 0),
-          ledgerGold: sim?.world.loot.ledger.gold ?? 0,
+          ledgerTotal:
+            sim === undefined
+              ? 0
+              : sim.world.loot.ledger.gold +
+                sim.world.loot.ledger.emberShards +
+                sim.world.loot.ledger.aetherCores +
+                sim.world.loot.ledger.items.length +
+                sim.world.loot.ledger.mendingSigils,
           ledgerSigils: sim?.world.loot.ledger.mendingSigils ?? 0,
         },
         readout: {

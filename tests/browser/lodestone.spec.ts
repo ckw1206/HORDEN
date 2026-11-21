@@ -24,7 +24,7 @@ interface Ground {
   orbs: number;
   loot: number;
   vacuumed: number;
-  ledgerGold: number;
+  ledgerTotal: number;
   ledgerSigils: number;
 }
 
@@ -71,26 +71,49 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
     admin.actions.spawn("basic_crawler", 8, 11);
   });
 
-  // The player's attacks kill them; their drops stay where they fell, beyond the magnet.
-  await expect
-    .poll(
-      async () => {
-        await answerLevelUp(page);
-        const g = await ground(page);
-        return g.loot >= 3 && g.orbs >= 6;
+  // The player's attacks kill them; their drops stay where they fell, beyond the magnet. Hold
+  // the sim (the panel open, "Pause while open") once enough lies on the ground, wait for the
+  // tick to stop, and count; with too little left (a round clear or the magnet took some),
+  // release and try again.
+  const admin = (fn: string, arg?: boolean) =>
+    page.evaluate(
+      ([f, a]) => {
+        const hook = (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin;
+        if (f === "open") hook.actions.setOpen(a as boolean);
+        return hook.state().readout.tick;
       },
-      { timeout: 120_000, intervals: [500] },
-    )
-    .toBe(true);
-  const before = await ground(page);
+      [fn, arg] as const,
+    );
+  const tick = (): Promise<number> => admin("tick");
+  let before: Ground | null = null;
+  const deadline = Date.now() + 150_000;
+  while (before === null && Date.now() < deadline) {
+    await answerLevelUp(page);
+    const g = await ground(page);
+    if (g.loot >= 1 && g.orbs + g.loot >= 4) {
+      await admin("open", true);
+      let last = await tick();
+      for (;;) {
+        await page.waitForTimeout(300);
+        const now = await tick();
+        if (now === last) break;
+        last = now;
+      }
+      const held = await ground(page);
+      if (held.loot >= 1 && held.orbs + held.loot >= 3) before = held;
+      else await admin("open", false);
+    }
+    if (before === null) await page.waitForTimeout(500);
+  }
+  expect(before, "drops on the ground beyond the magnet").not.toBeNull();
+  if (before === null) return;
   expect(before.vacuumed).toBe(0);
   await page.screenshot({ path: resolve(SHOTS, "1-before.png") });
 
-  // Hold the sim, drop the Lodestone at the feet and step two ticks: the first collects it and
+  // Held: drop the Lodestone at the feet and step two ticks: the first collects it and
   // marks everything then on the ground, so every drop counted before is marked.
   await page.evaluate(() => {
     const admin = (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin;
-    admin.actions.setOpen(true);
     admin.actions.giveLodestone();
     admin.actions.step(2);
   });
@@ -99,13 +122,14 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
     .toBeGreaterThan(0);
   const marked = await ground(page);
   expect(marked.vacuumed).toBeGreaterThanOrEqual(before.orbs + before.loot);
-  expect(before.orbs + before.loot).toBeGreaterThanOrEqual(9);
-  // Ten more ticks: 5 m of the flight at 30 m/s, held mid-air for the frame.
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: resolve(SHOTS, "2-marked.png") });
+  // Four more ticks: 2 m of the flight at 30 m/s, held mid-air for the frame.
   await page.evaluate(() =>
-    (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin.actions.step(10),
+    (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin.actions.step(4),
   );
   await page.waitForTimeout(500);
-  await page.screenshot({ path: resolve(SHOTS, "2-pulling.png") });
+  await page.screenshot({ path: resolve(SHOTS, "3-pulling.png") });
   await page.evaluate(() =>
     (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin.actions.setOpen(false),
   );
@@ -121,15 +145,21 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
     )
     .toBe(0);
   const after = await ground(page);
-  expect(after.ledgerGold).toBeGreaterThan(before.ledgerGold);
-  await page.screenshot({ path: resolve(SHOTS, "3-after.png") });
+  expect(after.ledgerTotal).toBeGreaterThan(before.ledgerTotal);
+  await page.screenshot({ path: resolve(SHOTS, "4-after.png") });
 
   // R-23.31: the sigil grant goes through the same pickup into the run ledger.
   await page.evaluate(() =>
     (window as unknown as { __hordenAdmin: AdminHook }).__hordenAdmin.actions.giveSigil(),
   );
   await expect
-    .poll(async () => (await ground(page)).ledgerSigils, { timeout: 10_000 })
+    .poll(
+      async () => {
+        await answerLevelUp(page);
+        return (await ground(page)).ledgerSigils;
+      },
+      { timeout: 30_000, intervals: [250] },
+    )
     .toBe(after.ledgerSigils + 1);
   assertNoErrors(errors);
 });

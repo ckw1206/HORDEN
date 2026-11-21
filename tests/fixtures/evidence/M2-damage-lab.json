@@ -2,7 +2,7 @@
   "tapeId": "M2-damage-lab",
   "seed": 1592590338,
   "contentVersion": "feel-harness-m2",
-  "revisionNote": "Revised by branch B4 (R-16.5, R-23.13, R-23.14, R-23.15, R-22.8): the hash folds STREAM_GEAR, the run loot, the weapon type and the permanent build, so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun on linux/amd64. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-529: enemy movement resolves in the physics engine's static world and the spawn ring reads a table instead of sin/cos, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-529: enemy movement resolves in the physics engine's static world and the spawn ring reads a table instead of sin/cos, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-556: the Player row gains the stunImmunityTicksLeft column, so the same tape hashes new checkpoint values.",
+  "revisionNote": "Revised by branch B4 (R-16.5, R-23.13, R-23.14, R-23.15, R-22.8): the hash folds STREAM_GEAR, the run loot, the weapon type and the permanent build, so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun on linux/amd64. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-529: enemy movement resolves in the physics engine's static world and the spawn ring reads a table instead of sin/cos, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-529: enemy movement resolves in the physics engine's static world and the spawn ring reads a table instead of sin/cos, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-556: the Player row gains the stunImmunityTicksLeft column, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-578: the run loot fold gains the Mending Sigil count and the vacuum flags, so the same tape hashes new checkpoint values.",
   "progression": {
     "level": 1,
     "xp": 0
@@ -11,15 +11,15 @@
   "checkpoints": [
     {
       "tick": 0,
-      "hash": "0x4456ea391fb1f020"
+      "hash": "0x1cf09500954723fb"
     },
     {
       "tick": 60,
-      "hash": "0x27fa864eff08a922"
+      "hash": "0x8a76941303ec8415"
     },
     {
       "tick": 120,
-      "hash": "0x08da5890869e7fe5"
+      "hash": "0xad444914a705afc2"
     }
   ]
 }
