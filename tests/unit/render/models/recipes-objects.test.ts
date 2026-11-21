@@ -119,6 +119,8 @@ describe("object recipes (16 §12.4)", () => {
       ["gold_coin", MESH_KIND.GOLD_COIN],
       ["gold_pouch", MESH_KIND.GOLD_POUCH],
       ["gold_heap", MESH_KIND.GOLD_HEAP],
+      ["loot_lodestone", MESH_KIND.LOOT_LODESTONE],
+      ["loot_mending_sigil", MESH_KIND.LOOT_MENDING_SIGIL],
     ]);
   });
 

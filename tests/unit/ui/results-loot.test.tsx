@@ -21,6 +21,7 @@ const LEDGER: RunLootLedger = {
   gold: 1234,
   emberShards: 12,
   aetherCores: 2,
+  mendingSigils: 0,
   items: [
     { baseId: "windthread_longbow", rarity: "rare", affixes: [] },
     { baseId: "emberheart_pendant", rarity: "ultimate", affixes: [] },
@@ -61,10 +62,23 @@ describe("collected loot (R-23.14, R-23.17)", () => {
     expect(view.any).toBe(true);
   });
 
+  it("R-23.31: collected Mending Sigils are listed after the materials, or alone", () => {
+    expect(buildLootView(withLoot({ ...LEDGER, mendingSigils: 1 }))!.materials).toBe(
+      "12 Ember Shards, 2 Aether Cores, 1 Mending Sigils",
+    );
+    const only = { items: [], emberShards: 0, aetherCores: 0, gold: 0, mendingSigils: 2 };
+    expect(buildLootView(withLoot(only))).toMatchObject({
+      materials: "2 Mending Sigils",
+      any: true,
+    });
+  });
+
   it("R-23.14: a summary with no ledger has no Loot panel; an empty ledger still shows gold 0", () => {
     expect(buildLootView(withLoot(undefined))).toBeNull();
     expect(html({})).not.toContain('data-testid="results-loot"');
-    const empty = buildLootView(withLoot({ items: [], emberShards: 0, aetherCores: 0, gold: 0 }))!;
+    const empty = buildLootView(
+      withLoot({ items: [], emberShards: 0, aetherCores: 0, gold: 0, mendingSigils: 0 }),
+    )!;
     expect(empty).toMatchObject({ gold: "0", items: [], materials: null, any: false });
   });
 
@@ -154,7 +168,7 @@ describe("the unbanked notice (08 §2.5)", () => {
 
   it("08 §2.5: a run that collected nothing has nothing to bank, so the panel carries no notice", () => {
     const out = html({
-      loot: { items: [], emberShards: 0, aetherCores: 0, gold: 0 },
+      loot: { items: [], emberShards: 0, aetherCores: 0, gold: 0, mendingSigils: 0 },
       persistence: GUEST,
     });
     expect(out).toContain('data-testid="results-loot"');

@@ -67,6 +67,7 @@ describe("settle credits the run's loot in its one transaction (R-23.14)", () =>
     emberShards: 12,
     aetherCores: 1,
     gold: 80,
+    mendingSigils: 2,
   };
 
   it("R-23.14 one profile put carries the Essence fold and the credit; the result reports the loot; a reload reads it back", async () => {
@@ -88,6 +89,7 @@ describe("settle credits the run's loot in its one transaction (R-23.14)", () =>
       expect(onDisk.inventory.items).toHaveLength(1);
       expect(onDisk.inventory.materials).toEqual({ ember_shard: 12, aether_core: 1 });
       expect(onDisk.currency.goldBalance).toBe(80);
+      expect(onDisk.inventory.mendingSigils).toBe(2); // R-23.31, on a failure outcome
       expect(onDisk.lastSettledRunId).toBe(31);
       const reloaded = await quietService().load();
       expect(reloaded.load.class).toBe("loaded");

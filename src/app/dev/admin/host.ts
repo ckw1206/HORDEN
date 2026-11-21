@@ -73,6 +73,14 @@ export interface AdminTestState {
     readonly maxHealth: number;
     readonly health: number;
   }[];
+  /** `R-23.30` — the orbs and loot pickups on the ground, how many are vacuumed, and the ledger. */
+  readonly ground: {
+    readonly orbs: number;
+    readonly loot: number;
+    readonly vacuumed: number;
+    readonly ledgerGold: number;
+    readonly ledgerSigils: number;
+  };
   readonly readout: {
     readonly tick: number;
     readonly enemies: number;
@@ -604,6 +612,8 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
     upgradeSkill: (abilityId) => queueCommand({ kind: "upgradeSkill", abilityId }),
     giveEssence: (amount) => queueCommand({ kind: "giveEssence", amount }),
     giveLoot: () => queueCommand({ kind: "giveLoot" }),
+    giveLodestone: () => queueCommand({ kind: "giveLodestone" }),
+    giveSigil: () => queueCommand({ kind: "giveSigil" }),
     jumpToWave: (wave) => queueCommand({ kind: "jumpToWave", wave }),
     jumpToTime: (seconds) => queueCommand({ kind: "jumpToTime", seconds }),
     setNextRun(next) {
@@ -715,6 +725,16 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
         modified: modifiedReasons().length > 0,
         overrides: { ...store.state().values },
         enemies,
+        // R-23.30: what lies on the ground, and how much of it a Lodestone has vacuumed.
+        ground: {
+          orbs: sim?.world.progression.orbs.length ?? 0,
+          loot: sim?.world.loot.pickups.length ?? 0,
+          vacuumed:
+            (sim?.world.progression.orbs.filter((o) => o.magnetState === "vacuumed").length ?? 0) +
+            (sim?.world.loot.pickups.filter((p) => p.magnetState === "vacuumed").length ?? 0),
+          ledgerGold: sim?.world.loot.ledger.gold ?? 0,
+          ledgerSigils: sim?.world.loot.ledger.mendingSigils ?? 0,
+        },
         readout: {
           tick: sim?.world.tick ?? 0,
           enemies: enemies.length,

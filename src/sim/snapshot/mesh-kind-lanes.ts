@@ -99,14 +99,22 @@ export const LANE_BY_GEAR_RARITY: Readonly<Record<GearRarity, MeshKindId>> = {
   ultimate: MESH_KIND.LOOT_GEAR_ULTIMATE,
 };
 
+/** A material's, the Lodestone's (`R-23.29`) and the Mending Sigil's (`R-23.31`) lane. */
+export const LANE_BY_SINGLE_LOOT: Readonly<Record<Exclude<LootKind, "gear" | "gold">, MeshKindId>> =
+  {
+    ember_shard: MESH_KIND.LOOT_EMBER_SHARD,
+    aether_core: MESH_KIND.LOOT_AETHER_CORE,
+    lodestone: MESH_KIND.LOOT_LODESTONE,
+    mending_sigil: MESH_KIND.LOOT_MENDING_SIGIL,
+  };
+
 /**
  * The lane of a loot pickup (`R-23.12`): gear by rarity, a material by kind, and gold by its
  * current amount, so a merge that crosses a tier threshold changes the lane (`R-24.9`).
  */
 export function laneForLoot(kind: LootKind, rarity: GearRarity, amount: number): MeshKindId {
   if (kind === "gear") return LANE_BY_GEAR_RARITY[rarity];
-  if (kind === "ember_shard") return MESH_KIND.LOOT_EMBER_SHARD;
-  if (kind === "aether_core") return MESH_KIND.LOOT_AETHER_CORE;
+  if (kind !== "gold") return LANE_BY_SINGLE_LOOT[kind];
   if (amount < GOLD_TIER_MEDIUM) return MESH_KIND.GOLD_COIN;
   if (amount < GOLD_TIER_LARGE) return MESH_KIND.GOLD_POUCH;
   return MESH_KIND.GOLD_HEAP;

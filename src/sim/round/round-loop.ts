@@ -24,7 +24,7 @@ import type { RoundEventDef } from "@/content/keys";
 import { applyRoundBurst } from "../spawn";
 import { LIVE_TUNING } from "@/content/tuning";
 import type { Sim } from "../bootstrap";
-import { collectAllLoot, dropRoundClearLoot } from "../loot";
+import { collectAllLoot, dropRoundClearLoot, vacuumOrbs } from "../loot";
 import { drawRoundEvent } from "./event-draw";
 import { ROUND_EVENT_EFFECTS } from "./effects/registry";
 import type { RoundScratch } from "./effects/scratch";
@@ -77,6 +77,8 @@ function clearRound(sim: Sim, defs: readonly RoundEventDef[], scratch: RoundScra
   sim.events.emit({ kind: "RoundCleared", tick: world.tick, roundIndex: world.round.roundIndex });
   // R-23.12: every live pickup is collected first, then the clear's own loot spawns (R-23.9).
   collectAllLoot(world.loot, world.tick, sim.events);
+  // R-23.30: a Lodestone among them marks the orbs before the clear's own loot spawns.
+  vacuumOrbs(world);
   dropRoundClearLoot(world, sim.events);
   if (roundChoiceDue(world.round.roundIndex)) world.round.pendingRoundChoice = true;
 }

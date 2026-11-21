@@ -123,6 +123,24 @@ export const LOOT_LANES: readonly LootLaneSpec[] = [
   spec(MESH_KIND.GOLD_COIN, GOLD_PICKUP_SCALE[0]!, 0, null, 0),
   spec(MESH_KIND.GOLD_POUCH, GOLD_PICKUP_SCALE[1]!, 0, null, 0),
   spec(MESH_KIND.GOLD_HEAP, GOLD_PICKUP_SCALE[2]!, 0, null, 0, 0, false, true),
+  // R-23.29: the Lodestone takes the rare beam's height in its own blue and a slow pulse, so it
+  // reads as a find, not as gear; R-23.31: the Mending Sigil the same in the heal green.
+  spec(
+    MESH_KIND.LOOT_LODESTONE,
+    1,
+    DROP_BEAM_RARE_M,
+    "drop.rare",
+    LOOT_PULSE_SLOW_HZ,
+    LOOT_PULSE_AMP,
+  ),
+  spec(
+    MESH_KIND.LOOT_MENDING_SIGIL,
+    1,
+    DROP_BEAM_RARE_M,
+    "orb_heal",
+    LOOT_PULSE_SLOW_HZ,
+    LOOT_PULSE_AMP,
+  ),
 ];
 
 /** The pooled effect sets and the per-frame pass over the loot lanes. */

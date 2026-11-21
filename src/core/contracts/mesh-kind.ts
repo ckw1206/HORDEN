@@ -42,6 +42,9 @@ export const MESH_KIND = {
   GOLD_COIN: 23,
   GOLD_POUCH: 24,
   GOLD_HEAP: 25,
+  // Lanes 26-27: the Lodestone (`R-23.29`) and the Mending Sigil (`R-23.31`). Appended.
+  LOOT_LODESTONE: 26,
+  LOOT_MENDING_SIGIL: 27,
 } as const;
 
 /** One defined mesh-kind lane value. */

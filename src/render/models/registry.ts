@@ -47,6 +47,8 @@ const LANE_CLASS: Readonly<Record<MeshKindId, LaneClass>> = {
   [MESH_KIND.GOLD_COIN]: "loot",
   [MESH_KIND.GOLD_POUCH]: "loot",
   [MESH_KIND.GOLD_HEAP]: "loot",
+  [MESH_KIND.LOOT_LODESTONE]: "loot",
+  [MESH_KIND.LOOT_MENDING_SIGIL]: "loot",
 };
 
 /**

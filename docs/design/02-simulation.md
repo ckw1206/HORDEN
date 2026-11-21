@@ -725,7 +725,7 @@ Lane S, emitted by the named systems. They join this catalogue in the branch tha
 
 `EssenceBanked` gains two appended fields (built in branch B4), `x: f64, z: f64`: the world position of the award (the
 dead unit for a kill, the player for every other reason), read only by the Essence wisp (R-24.6).
-`LootKind` is `gear | ember_shard | aether_core | gold`, declared in `core` beside the payload; in `LootDropped` the field is `lootKind`. `rarity` is `GearRarity | null` (`null` for a material or gold).
+`LootKind` is `gear | ember_shard | aether_core | gold | lodestone | mending_sigil` (the last two appended by R-23.29 and R-23.31, `DECISIONS.md` D-578), declared in `core` beside the payload; in `LootDropped` the field is `lootKind`. `rarity` is `GearRarity | null` (`null` for a material or gold).
 
 ### 8.3 Sync vs queued delivery
 

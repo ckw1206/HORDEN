@@ -76,7 +76,7 @@ function profileWith(
 }
 
 function ledger(over: Partial<RunLootLedger> = {}): RunLootLedger {
-  return { items: [], emberShards: 0, aetherCores: 0, gold: 0, ...over };
+  return { items: [], emberShards: 0, aetherCores: 0, gold: 0, mendingSigils: 0, ...over };
 }
 
 function drop(
@@ -156,6 +156,35 @@ describe("R-23.14 creditLoot — items, materials and gold join the profile", ()
     );
     expect(doc.currency.goldBalance).toBe(5);
     expect(doc.inventory.materials).toEqual({ ember_shard: 0, aether_core: 0 });
+  });
+});
+
+describe("R-23.31 Mending Sigils bank into the inventory's own count", () => {
+  const withSigils = (n: number): ProfileDoc => {
+    const base = profileWith([]);
+    return { ...base, inventory: { ...base.inventory, mendingSigils: n } };
+  };
+
+  it("R-23.31 adds the ledger's sigils to the count held, and leaves the materials alone", () => {
+    const { doc, report } = creditLoot(withSigils(3), ledger({ mendingSigils: 2 }));
+    expect(doc.inventory.mendingSigils).toBe(5);
+    expect(doc.inventory.materials).toEqual({ ember_shard: 0, aether_core: 0 });
+    expect(report.materialsDiscarded).toEqual({ ember_shard: 0, aether_core: 0 });
+  });
+
+  it("R-23.31, R-23.27 the count is clamped at MATERIAL_STACK_MAX", () => {
+    const near = creditLoot(withSigils(MATERIAL_STACK_MAX - 1), ledger({ mendingSigils: 5 }));
+    expect(near.doc.inventory.mendingSigils).toBe(MATERIAL_STACK_MAX);
+    const full = creditLoot(withSigils(MATERIAL_STACK_MAX), ledger({ mendingSigils: 1 }));
+    expect(full.doc.inventory.mendingSigils).toBe(MATERIAL_STACK_MAX);
+  });
+
+  it("R-23.31 a non-finite or negative sigil count credits nothing", () => {
+    for (const bad of [Number.NaN, -2, Number.POSITIVE_INFINITY]) {
+      expect(
+        creditLoot(withSigils(4), ledger({ mendingSigils: bad })).doc.inventory.mendingSigils,
+      ).toBe(4);
+    }
   });
 });
 
@@ -316,6 +345,7 @@ describe("R-23.14 applySettle credits the run's loot in the same fold as Essence
     emberShards: 6,
     aetherCores: 1,
     gold: 40,
+    mendingSigils: 2,
   });
 
   for (const outcome of ["victory", "failure", "abandoned"] as const) {
@@ -327,6 +357,7 @@ describe("R-23.14 applySettle credits the run's loot in the same fold as Essence
       expect(out.doc.inventory.items).toHaveLength(1);
       expect(out.doc.inventory.materials).toEqual({ ember_shard: 6, aether_core: 1 });
       expect(out.doc.currency.goldBalance).toBe(40);
+      expect(out.doc.inventory.mendingSigils).toBe(2); // R-23.31: sigils bank on every outcome
       expect(out.loot?.added).toHaveLength(1);
       expect(out.event?.runId).toBe(777); // the same settle that banks Essence
     });

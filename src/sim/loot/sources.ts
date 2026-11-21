@@ -27,6 +27,7 @@ import {
   GOLD_TREASURE_IMP,
   GUARDIAN_CORES,
   GUARDIAN_GEAR_COUNT,
+  LODESTONE_CHANCE,
   LOOT_GEAR_CHANCE_MULT,
   LOOT_QTY_MULT,
   LOOT_SCATTER_RADIUS_M,
@@ -36,8 +37,17 @@ import {
   ROUND_GEAR_CHANCE,
   ROUND_SHARDS_BASE,
   ROUND_SHARDS_EVERY,
+  SIGIL_FINAL_BOSS_CHANCE,
+  SIGIL_GUARDIAN_CHANCE,
 } from "@/content/gear";
-import { acquireGear, announceGear, discardGear, spawnGold, spawnMaterial } from "./pickups";
+import {
+  acquireGear,
+  announceGear,
+  discardGear,
+  spawnGold,
+  spawnMaterial,
+  vacuumOrbs,
+} from "./pickups";
 import { rollGearInto, type GearRng } from "./rolls";
 import type { LootState } from "./types";
 
@@ -51,7 +61,12 @@ export interface LootWorld {
   readonly playerClass: { readonly classId: ClassId } | null;
   readonly difficultySetting: Setting;
   readonly round: { readonly roundIndex: number };
-  readonly progression: { readonly playerX: number; readonly playerZ: number };
+  readonly progression: {
+    readonly playerX: number;
+    readonly playerZ: number;
+    /** The run's orbs (XP orbs and heal globes), for `R-23.30`'s vacuum. */
+    readonly orbs: readonly { magnetState: string }[];
+  };
 }
 
 type Emit = Pick<EventSink, "emit">;
@@ -115,7 +130,7 @@ function dropGear(
 function dropMaterial(
   world: LootWorld,
   events: Emit,
-  kind: "ember_shard" | "aether_core",
+  kind: "ember_shard" | "aether_core" | "lodestone" | "mending_sigil",
   qty: number,
   x: number,
   z: number,
@@ -187,6 +202,12 @@ export function dropKillLoot(
         dropGear(world, events, x, z, false, "common");
       }
       dropMaterial(world, events, "ember_shard", quantity(ELITE_SHARDS, setting), x, z, false);
+      // R-23.29: the Lodestone rolls last, scaled like a gear chance.
+      if (rng.nextFloat() < gearChance(LODESTONE_CHANCE, setting)) {
+        dropMaterial(world, events, "lodestone", 1, x, z, false);
+      }
+      // R-23.30: a spawn at a cap may have collected a Lodestone.
+      vacuumOrbs(world);
       return;
     default:
       return;
@@ -225,6 +246,28 @@ export function dropBossLoot(
     z,
     false,
   );
+  // R-23.31: the Mending Sigil rolls last, at its boss's chance, with no difficulty multiplier.
+  const sigilChance = final ? SIGIL_FINAL_BOSS_CHANCE : SIGIL_GUARDIAN_CHANCE;
+  if (world.rng.STREAM_GEAR.nextFloat() < sigilChance) {
+    dropMaterial(world, events, "mending_sigil", 1, x, z, false);
+  }
+  // R-23.30: a spawn at a cap may have collected a Lodestone.
+  vacuumOrbs(world);
+}
+
+/**
+ * One Lodestone (`R-23.29`) or Mending Sigil (`R-23.31`) at (`x`,`z`), as its source spawns it,
+ * with no roll: the dev admin's grant.
+ */
+export function dropOneFind(
+  world: LootWorld,
+  events: Emit,
+  kind: "lodestone" | "mending_sigil",
+  x: number,
+  z: number,
+): void {
+  dropMaterial(world, events, kind, 1, x, z, false);
+  vacuumOrbs(world);
 }
 
 /**
@@ -263,4 +306,6 @@ export function dropRoundClearLoot(world: LootWorld, events: Emit): void {
   if (rng.nextFloat() < coreChance) {
     dropMaterial(world, events, "aether_core", quantity(1, setting), playerX, playerZ, true);
   }
+  // R-23.30: a spawn at a cap may have collected a Lodestone.
+  vacuumOrbs(world);
 }

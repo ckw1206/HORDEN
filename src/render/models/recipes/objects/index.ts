@@ -23,6 +23,7 @@ import {
 } from "./props";
 import type { UnlanedRecipe } from "./unlaned";
 import { LOOT_RECIPES } from "./loot";
+import { LODESTONE, MENDING_SIGIL } from "./lodestone";
 import { XP_ORB } from "./xp-orb";
 
 export type { UnlanedRecipe } from "./unlaned";
@@ -34,6 +35,8 @@ export const OBJECT_RECIPES: readonly ModelRecipe[] = [
   XP_ORB,
   HEAL_GLOBE,
   ...LOOT_RECIPES,
+  LODESTONE,
+  MENDING_SIGIL,
 ];
 
 /** The decoration props, each authored for a unit slot. */

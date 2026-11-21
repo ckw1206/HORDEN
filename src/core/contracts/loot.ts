@@ -27,6 +27,8 @@ export interface RunLootLedger {
   readonly aetherCores: number;
   /** `R-23.17` — gold collected (before the balance cap). */
   readonly gold: number;
+  /** `R-23.31` — Mending Sigils collected. */
+  readonly mendingSigils: number;
 }
 
 /** A ledger with nothing in it. */
@@ -35,4 +37,5 @@ export const EMPTY_LOOT_LEDGER: RunLootLedger = Object.freeze({
   emberShards: 0,
   aetherCores: 0,
   gold: 0,
+  mendingSigils: 0,
 });

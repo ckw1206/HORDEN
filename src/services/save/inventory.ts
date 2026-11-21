@@ -223,7 +223,7 @@ function bankAmounts(
 /**
  * R-23.14 — credit a run's loot ledger to the profile: append its items with fresh uids from
  * `nextItemUid` (monotone), add its materials (R-23.8 cap, the excess discarded) and its gold
- * (R-23.17 cap, the excess discarded), then apply R-23.8's overflow salvage to the unequipped
+ * (R-23.17 cap, the excess discarded) and its Mending Sigils (R-23.31), then apply R-23.8's overflow salvage to the unequipped
  * set — lowest rarity first, then latest drop (highest uid) first — through R-23.7's return.
  * Gold enters the balance only here and through a salvage return (R-23.17).
  */
@@ -259,6 +259,14 @@ export function creditLoot(profile: ProfileDoc, ledger: RunLootLedger): LootCred
     },
     discard,
   );
+
+  // R-23.31: the run's Mending Sigils bank into the inventory's own count, held to
+  // MATERIAL_STACK_MAX like a material (R-23.8, R-23.27).
+  inv.mendingSigils = addCapped(
+    inv.mendingSigils,
+    sanitizeCount(ledger.mendingSigils),
+    MATERIAL_STACK_MAX,
+  ).value;
 
   // R-23.8 overflow: one pass per surplus item, each removing the lowest-rarity, latest-drop one.
   const salvaged: SalvagedItem[] = [];

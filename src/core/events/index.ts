@@ -34,8 +34,9 @@ export interface ChoiceCandidate {
   drawnIndex: number;
 }
 
-/** `R-23.12` — what a loot pickup holds (`02` §8.2). */
-export type LootKind = "gear" | "ember_shard" | "aether_core" | "gold";
+/** `R-23.12` — what a loot pickup holds (`02` §8.2); `R-23.29` and `R-23.31` add the last two. */
+export type LootKind =
+  "gear" | "ember_shard" | "aether_core" | "gold" | "lodestone" | "mending_sigil";
 
 /** `R-23.2` — the gear rarity tiers, as the events name them. */
 export type GearRarity = "common" | "rare" | "epic" | "ultimate";

@@ -19,5 +19,6 @@ export function lootLedgerSnapshot(loot: LootState): RunLootLedger {
     emberShards: loot.ledger.emberShards,
     aetherCores: loot.ledger.aetherCores,
     gold: loot.ledger.gold,
+    mendingSigils: loot.ledger.mendingSigils,
   });
 }

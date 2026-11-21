@@ -48,7 +48,7 @@ function makeWorld(
     playerClass: classId === null ? null : { classId },
     difficultySetting: setting,
     round: { roundIndex },
-    progression: { playerX: 10, playerZ: 20 },
+    progression: { playerX: 10, playerZ: 20, orbs: [] },
   };
   return { world, events, emit: { emit: (e) => void events.push(e as unknown as GameEvent) } };
 }

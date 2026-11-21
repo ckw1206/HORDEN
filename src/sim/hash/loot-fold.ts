@@ -18,7 +18,11 @@ const LOOT_KIND_INDEX: Readonly<Record<string, number>> = {
   ember_shard: 1,
   aether_core: 2,
   gold: 3,
+  lodestone: 4,
+  mending_sigil: 5,
 };
+/** `R-9.4`, `R-23.30` — a pickup's magnet state as one number. */
+const MAGNET_STATE_INDEX: Readonly<Record<string, number>> = { idle: 0, pulled: 1, vacuumed: 2 };
 const RARITY_INDEX: Readonly<Record<string, number>> = { common: 0, rare: 1, epic: 2, ultimate: 3 };
 const ELEMENT_ORDER: readonly Element[] = [
   "Physical",
@@ -40,7 +44,7 @@ export function weaponTypeByte(weaponType: WeaponType | undefined): number {
 /**
  * `R-23.14` — the live pickups in list order, then the ledger. A pickup contributes its index,
  * kind, amount, rarity, base, affixes in use, magnet state and position; the ledger its items
- * in collection order and its three totals.
+ * in collection order and its four totals, then `R-23.30`'s two vacuum flags.
  */
 export function lootProjection(loot: LootState): (number | string)[] {
   const out: (number | string)[] = [loot.nextIndex, loot.pickups.length];
@@ -48,7 +52,7 @@ export function lootProjection(loot: LootState): (number | string)[] {
     out.push(p.index, LOOT_INDEX_KIND(p.lootKind), p.amount, RARITY_INDEX[p.rarity]!, p.baseIndex);
     out.push(p.affixCount);
     for (let i = 0; i < p.affixCount; i += 1) out.push(p.affixIndex[i]!, p.affixQ[i]!);
-    out.push(p.magnetState === "pulled" ? 1 : 0, p.x, p.y, p.z);
+    out.push(MAGNET_STATE_INDEX[p.magnetState]!, p.x, p.y, p.z);
   }
   const ledger = loot.ledger;
   out.push(ledger.items.length);
@@ -57,7 +61,8 @@ export function lootProjection(loot: LootState): (number | string)[] {
     for (const a of item.affixes) out.push(a.affixId, a.q);
     out.push(item.baseId);
   }
-  out.push(ledger.emberShards, ledger.aetherCores, ledger.gold);
+  out.push(ledger.emberShards, ledger.aetherCores, ledger.gold, ledger.mendingSigils);
+  out.push(loot.vacuumPending ? 1 : 0, loot.orbVacuumPending ? 1 : 0);
   return out;
 }
 

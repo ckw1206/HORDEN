@@ -66,6 +66,8 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
       [32, 32],
       [64, 64],
       [128, 128],
+      [68, 68],
+      [64, 64],
     ]);
     expect(worstCaseTriangles(lodPlan("high").nearCap, "high")).toBe(1204000);
     expect(worstCaseTriangles(lodPlan("medium").nearCap, "medium")).toBe(798176);

@@ -1887,6 +1887,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 **R-23.26 — Broken.** A broken item keeps its level, its affixes and their rolls, and gives no stat lines (R-23.4) until repaired: an equipped broken item adds no entry to `RunConfig.buildEntries` (R-23.15); a broken weapon still sets `RunConfig.weaponType`, which is a property of the weapon type and not a stat line (R-23.3). It can be equipped, unequipped, rerolled and salvaged as usual; an upgrade attempt on it is refused with no change.
 
 **R-23.27 — Repair.** At camp a broken item is repaired by consuming `REPAIR_SIGILS` Mending Sigils, which clears its broken flag and changes nothing else. The profile holds a whole count of Mending Sigils, `0..MATERIAL_STACK_MAX` (`12` §16). A repair is refused with no change for an item that is not broken or when too few sigils are held. No source of sigils is built yet: their drops are `DECISIONS.md` D-578's.
+**Amendment (`DECISIONS.md` D-578).** Sigils drop from bosses (R-23.31) and bank at the settle like the run's materials (R-23.14).
 
 **R-23.28 — Constants of the upgrade-risk rules.**
 
@@ -1896,6 +1897,21 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `GEAR_UPGRADE_ODDS` from +5 / +6 / +7 / +8 / +9 (success, fail, reset, break) | 75, 22, 2, 1 / 65, 28, 5, 2 / 55, 33, 8, 4 / 45, 37, 12, 6 / 35, 40, 16, 9 | percent | R-23.24 |
 | `GEAR_UPGRADE_RISK_MULT` at +6 / +7 / +8 / +9 / +10 | 1.52 / 1.64 / 1.76 / 1.92 / 2.10 | × | R-23.24, R-23.4 |
 | `REPAIR_SIGILS` | 1 | sigils | R-23.27 |
+
+**R-23.29 — Lodestone.** *(`DECISIONS.md` D-578)* An elite death (the reward step, R-5.14 step 4) rolls a Lodestone after R-23.9's elite row: one `STREAM_GEAR` draw `u`, and a Lodestone drops when `u < min(LODESTONE_CHANCE × LOOT_GEAR_CHANCE_MULT[setting], 1)`, the same scaling and clamp as a gear chance (R-23.9). Nothing else drops one. It is a loot pickup (R-23.12) of kind `lodestone` at the dead unit, collected, pulled, capped, auto-collected and lost on death exactly as loot pickups are. It is an in-run pickup only: collecting it credits nothing to the ledger (R-23.14) and nothing to the save; it triggers R-23.30 once.
+
+**R-23.30 — Vacuum.** When a collection takes a Lodestone (the pickup radius, a round clear, a portal, the live cap or the final boss's collection, R-23.12), every XP orb, heal globe (R-9.3) and loot pickup on the ground at that moment is marked *vacuumed*, before anything new can spawn. A vacuumed pickup moves each tick `LODESTONE_PULL_SPEED_MPS × dt` along the straight XZ line to the player, landing on the player when the step would pass it, and is then tested for collection by R-9.2's radius. It ignores the magnet radius (R-9.4) and the flee (R-1.19), and stays vacuumed until collected. A pickup or orb that spawns after the collection is not marked: the effect is one-shot, not a buff. The vacuumed state is run state, folded into the hash (R-16.5), and a pooled slot is reset from it on reuse.
+
+**R-23.31 — Mending Sigil drops.** *(`DECISIONS.md` D-578)* After R-23.9's boss row, a boss death rolls one `STREAM_GEAR` draw `u`: the final boss drops a Mending Sigil when `u < SIGIL_FINAL_BOSS_CHANCE`, a Guardian or a Survival boss when `u < SIGIL_GUARDIAN_CHANCE`. No difficulty multiplier applies. The sigil is a loot pickup (R-23.12) of kind `mending_sigil`, quantity 1, at the dead unit. A collected sigil adds one to the run loot ledger's `mendingSigils`, which is credited in the settle (R-23.14) on every outcome to the profile's Mending Sigil count (R-23.27), held to `MATERIAL_STACK_MAX`; the excess is discarded. A sigil still on the ground when the player dies is lost, like any pickup.
+
+**R-23.32 — Constants of the Lodestone and sigil rules.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `LODESTONE_CHANCE` | 0.04 | chance | R-23.29 |
+| `LODESTONE_PULL_SPEED_MPS` | 30 | m/s | R-23.30 |
+| `SIGIL_FINAL_BOSS_CHANCE` | 0.08 | chance | R-23.31 |
+| `SIGIL_GUARDIAN_CHANCE` | 0.02 | chance | R-23.31 |
 
 ---
 

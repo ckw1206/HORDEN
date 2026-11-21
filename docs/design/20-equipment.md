@@ -174,11 +174,14 @@ GOLD_RUNS_TO_MAX_MAX]`. If the measured figure leaves the band, a balance pass r
 
 1. **Drop (sim).** At a round clear or a qualifying death, the loot system rolls R-23.9–R-23.11 and
    R-23.18 from `STREAM_GEAR` and spawns pickups (R-23.12, R-23.19; gold may merge into a live gold
-   pickup). Each spawn emits `LootDropped` (`02` §8.2).
+   pickup), then an elite's Lodestone roll (R-23.29) or a boss's Mending Sigil roll (R-23.31). Each
+   spawn emits `LootDropped` (`02` §8.2).
 2. **Collect (sim).** A pickup inside the pickup radius is collected into `world.loot`
-   (R-23.14) and emits `LootCollected`. Round clears and portal entry collect every live pickup.
+   (R-23.14) and emits `LootCollected`. Round clears and portal entry collect every live pickup. A
+   collected Lodestone vacuums everything then on the ground (R-23.30).
 3. **Settle (services).** At `RUN_RESULTS` the settle transaction (R-18.8) appends the ledger's
-   items to the inventory with fresh `uid`s (`12` §16), adds the materials and the gold, then applies
+   items to the inventory with fresh `uid`s (`12` §16), adds the materials, the gold and the Mending
+   Sigils (R-23.31), then applies
    R-23.8's overflow salvage. An unconverted guest run credits nothing (`12` §8.1.2).
 4. **Camp (ui → services).** The Armory equips, upgrades, rerolls and salvages (`08` §16); each action is
    one profile write (`12` §8).

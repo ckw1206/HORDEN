@@ -30,7 +30,7 @@
 
 import type { GearRarity } from "@/content/keys";
 import type { StatusKind, UpgradeCategory } from "@/core/content-enums";
-import type { EventKind, GameEvent } from "@/core/events";
+import type { EventKind, GameEvent, LootKind } from "@/core/events";
 import type { AbilityDefId, EntityHandle, UpgradeDefId } from "@/core/ids";
 
 /** One upgrade the player took, in pick order. */
@@ -56,7 +56,7 @@ export interface StatusCount {
 export interface LootFeedEntry {
   /** Grows on every new or updated entry, so a toast restarts when its entry changes. */
   readonly seq: number;
-  readonly lootKind: "gear" | "ember_shard" | "aether_core";
+  readonly lootKind: Exclude<LootKind, "gold">;
   /** The gear's rarity; `null` for a material. */
   readonly rarity: GearRarity | null;
   /** `1` for gear; the round's collected count for a material. */
@@ -137,10 +137,7 @@ interface TallyState {
   /** The status counts changed since the last snapshot. */
   statusesDirty: boolean;
   /** Dropped pickups not yet collected, by `lootIndex`. */
-  pickups: Map<
-    number,
-    { lootKind: LootFeedEntry["lootKind"] | "gold"; rarity: GearRarity | null; amount: number }
-  >;
+  pickups: Map<number, { lootKind: LootKind; rarity: GearRarity | null; amount: number }>;
   feed: LootFeedEntry[];
   feedSeq: number;
   feedDirty: boolean;

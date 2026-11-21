@@ -62,8 +62,46 @@ function creditToLedger(loot: LootState, pickup: LootPickup, tick: number, event
     case "gold":
       ledger.gold += pickup.amount;
       break;
+    case "mending_sigil":
+      ledger.mendingSigils += pickup.amount;
+      break;
+    case "lodestone":
+      // R-23.30: in-run only, never banked; the collection marks what is left on the ground.
+      loot.vacuumPending = true;
+      break;
   }
   events.emit({ kind: "LootCollected", tick, lootIndex: pickup.index });
+}
+
+/**
+ * `R-23.30` — after a collection that took a Lodestone, mark every pickup still on the ground as
+ * vacuumed, and leave the orbs to {@link vacuumOrbs}. Runs at the end of each collection, before
+ * anything new can spawn, so a later pickup is never marked.
+ */
+function markVacuumed(loot: LootState): void {
+  if (!loot.vacuumPending) return;
+  loot.vacuumPending = false;
+  loot.orbVacuumPending = true;
+  for (let i = 0; i < loot.pickups.length; i += 1) loot.pickups[i]!.magnetState = "vacuumed";
+}
+
+/** What {@link vacuumOrbs} reads: the loot and the run's orb list (XP orbs and heal globes). */
+export interface VacuumWorld {
+  readonly loot: LootState;
+  readonly progression: { readonly orbs: readonly { magnetState: string }[] };
+}
+
+/**
+ * `R-23.30` — mark every orb on the ground (XP orbs and heal globes, `R-9.3`) as vacuumed when a
+ * Lodestone was collected since the last call. Every caller of a collection calls it straight
+ * after, before anything new can spawn.
+ */
+export function vacuumOrbs(world: VacuumWorld): void {
+  const loot = world.loot;
+  if (!loot.orbVacuumPending) return;
+  loot.orbVacuumPending = false;
+  const orbs = world.progression.orbs;
+  for (let i = 0; i < orbs.length; i += 1) orbs[i]!.magnetState = "vacuumed";
 }
 
 /** Collect and release the pickup at `pickups[at]`, keeping the order of the rest. */
@@ -85,6 +123,7 @@ function acquire(loot: LootState, kind: LootKind, tick: number, events: Emit): L
   if (liveInClass(loot, gold) >= cap) {
     const oldest = oldestInClass(loot, gold);
     if (oldest >= 0) collectAt(loot, oldest, tick, events);
+    markVacuumed(loot);
   }
   const slot = loot.pool.acquire();
   if (slot === null) return null;
@@ -120,10 +159,13 @@ function announce(
   });
 }
 
-/** `R-23.12` — spawn a pickup of `quantity` of a material at (`x`,`z`). */
+/**
+ * `R-23.12` — spawn a pickup of `quantity` of a material at (`x`,`z`); also a Lodestone
+ * (`R-23.29`) or a Mending Sigil (`R-23.31`), each with quantity 1.
+ */
 export function spawnMaterial(
   loot: LootState,
-  kind: "ember_shard" | "aether_core",
+  kind: "ember_shard" | "aether_core" | "lodestone" | "mending_sigil",
   quantity: number,
   x: number,
   z: number,
@@ -201,6 +243,7 @@ export function announceGear(
  */
 export function collectAllLoot(loot: LootState, tick: number, events: Emit): void {
   while (loot.pickups.length > 0) collectAt(loot, 0, tick, events);
+  markVacuumed(loot);
 }
 
 /**
@@ -227,4 +270,5 @@ export function collectLootWhere(
     }
   }
   pickups.length = write;
+  markVacuumed(loot);
 }

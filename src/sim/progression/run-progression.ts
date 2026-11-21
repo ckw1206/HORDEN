@@ -609,9 +609,10 @@ export function stepOrbCollection(
   const orbs = run.orbs;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i]!;
-    // R-1.19: under Shy Gems an orb flees inside the arena instead of being pulled.
+    // R-1.19: under Shy Gems an orb flees inside the arena instead of being pulled; a vacuumed
+    // orb (R-23.30) ignores the flee and flies to the player.
     const collected =
-      fleeArena !== undefined && run.challenge.orbFleeSpeedMps > 0
+      fleeArena !== undefined && run.challenge.orbFleeSpeedMps > 0 && orb.magnetState !== "vacuumed"
         ? stepOrbFlee(
             orb,
             run.playerX,

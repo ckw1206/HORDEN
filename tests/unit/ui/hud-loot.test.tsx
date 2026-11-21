@@ -201,6 +201,19 @@ describe("loot toast (R-24.7, 08 §12, §16.4)", () => {
     expect(lootToastText(shard, HUD_STRINGS, "zh-Hant-TW")).toBe("+7 燼晶碎片");
   });
 
+  it("R-23.29, R-23.31: a Lodestone and a Mending Sigil each name themselves", () => {
+    const one = (lootKind: LootFeedEntry["lootKind"]): LootFeedEntry => ({
+      seq: 1,
+      lootKind,
+      rarity: null,
+      amount: 1,
+      round: 1,
+    });
+    expect(lootToastText(one("lodestone"), HUD_STRINGS, "en-US")).toBe("+1 Lodestone");
+    expect(lootToastText(one("mending_sigil"), HUD_STRINGS, "en-US")).toBe("+1 Mending Sigils");
+    expect(lootToastText(one("mending_sigil"), HUD_STRINGS, "zh-Hant-TW")).toBe("+1 修復印記");
+  });
+
   it("08 §16.4: shows at most LOOT_TOASTS_SHOWN toasts, newest last", () => {
     const entries = Array.from({ length: LOOT_TOASTS_SHOWN + 2 }, (_, i) => gear("common", i + 1));
     const html = plain(renderToString(<LootToastsView entries={entries} />));

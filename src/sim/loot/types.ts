@@ -31,7 +31,8 @@ export interface LootPickup {
   readonly affixIndex: number[];
   /** Gear only: the rolled qualities (`R-23.5`), parallel to `affixIndex`. */
   readonly affixQ: number[];
-  magnetState: "idle" | "pulled";
+  /** `R-9.4` pulled or idle; `R-23.30` vacuumed by a collected Lodestone. */
+  magnetState: "idle" | "pulled" | "vacuumed";
   x: number;
   y: number;
   z: number;
@@ -86,6 +87,8 @@ export interface LootLedgerState {
   emberShards: number;
   aetherCores: number;
   gold: number;
+  /** `R-23.31` — Mending Sigils collected. */
+  mendingSigils: number;
 }
 
 /** The loot aggregate on the `World` (`world.loot`, `R-23.14`). */
@@ -98,6 +101,16 @@ export interface LootState {
   /** Scratch for the affix draw; written before it is read on every use. */
   readonly affixScratch: number[];
   readonly ledger: LootLedgerState;
+  /**
+   * `R-23.30` — a Lodestone was collected and the pickups on the ground are not yet marked.
+   * Set by the collection, cleared by the same collection call once it has marked them.
+   */
+  vacuumPending: boolean;
+  /**
+   * `R-23.30` — the pickups are marked and the orbs are not yet: cleared by `vacuumOrbs`, which
+   * every caller of a collection runs before anything new can spawn.
+   */
+  orbVacuumPending: boolean;
 }
 
 /** Build a run's loot state. Called once per run; every pickup slot is allocated here. */
@@ -111,6 +124,8 @@ export function createLootState(): LootState {
     }),
     nextIndex: 0,
     affixScratch: new Array<number>(AFFIXES.length).fill(0),
-    ledger: { items: [], emberShards: 0, aetherCores: 0, gold: 0 },
+    ledger: { items: [], emberShards: 0, aetherCores: 0, gold: 0, mendingSigils: 0 },
+    vacuumPending: false,
+    orbVacuumPending: false,
   };
 }

@@ -31,9 +31,17 @@ export function lootToastText(entry: LootFeedEntry, strings: HudStrings, locale:
   const gear = gearStrings(locale);
   return fill(strings.lootMaterial, {
     amount: entry.amount,
-    name: entry.lootKind === "ember_shard" ? gear.emberShards : gear.aetherCores,
+    name: gear[TOAST_NAME[entry.lootKind]],
   });
 }
+
+/** The gear-text key naming each non-gear pickup (`R-23.29`, `R-23.31` add the last two). */
+const TOAST_NAME = {
+  ember_shard: "emberShards",
+  aether_core: "aetherCores",
+  lodestone: "lodestone",
+  mending_sigil: "mendingSigils",
+} as const satisfies Record<Exclude<LootFeedEntry["lootKind"], "gear">, string>;
 
 /** The toast list's markup, hook-free. */
 export function LootToastsView({ entries }: { readonly entries: readonly LootFeedEntry[] }) {

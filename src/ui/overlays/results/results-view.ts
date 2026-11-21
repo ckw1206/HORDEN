@@ -117,15 +117,21 @@ export function buildLootView(
       rarityWord: gearRarityWord(drop.rarity, locale),
     };
   });
-  const materials = gearAmountsText(
+  const sigils = ledger.mendingSigils;
+  const anyMaterial = ledger.emberShards > 0 || ledger.aetherCores > 0;
+  const materialText = gearAmountsText(
     { ember_shard: ledger.emberShards, aether_core: ledger.aetherCores, gold: 0 },
     locale,
   );
+  // R-23.31: collected Mending Sigils are listed after the materials.
+  const sigilText = `${formatNumber(sigils, locale)} ${gearStrings(locale).mendingSigils}`;
+  const materials =
+    sigils > 0 ? (anyMaterial ? `${materialText}, ${sigilText}` : sigilText) : materialText;
   return {
     gold: formatNumber(ledger.gold, locale),
     items,
-    materials: ledger.emberShards > 0 || ledger.aetherCores > 0 ? materials : null,
-    any: ledger.gold > 0 || ledger.emberShards > 0 || ledger.aetherCores > 0 || items.length > 0,
+    materials: anyMaterial || sigils > 0 ? materials : null,
+    any: ledger.gold > 0 || anyMaterial || sigils > 0 || items.length > 0,
   };
 }
 

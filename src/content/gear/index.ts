@@ -77,6 +77,10 @@ export {
   GEAR_UPGRADE_ODDS,
   GEAR_UPGRADE_RISK_MULT,
   REPAIR_SIGILS,
+  LODESTONE_CHANCE,
+  LODESTONE_PULL_SPEED_MPS,
+  SIGIL_FINAL_BOSS_CHANCE,
+  SIGIL_GUARDIAN_CHANCE,
 } from "./constants";
 export { AFFIXES, IMPLICIT_STAT } from "./affixes";
 export { BASE_ITEMS } from "./bases";

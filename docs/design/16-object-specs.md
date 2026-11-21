@@ -861,6 +861,8 @@ Lane values are `MESH_KIND` in `core/contracts/mesh-kind` and are extended by ap
 | 23 | `GOLD_COIN` | `gold_coin` |
 | 24 | `GOLD_POUCH` | `gold_pouch` |
 | 25 | `GOLD_HEAP` | `gold_heap` |
+| 26 | `LOOT_LODESTONE` | `loot_lodestone` |
+| 27 | `LOOT_MENDING_SIGIL` | `loot_mending_sigil` |
 
 The sim maps an enemy by its `EnemyDef` id, a boss by its `BossDef` id and the player by its creature's ultimate ability id (`LANE_BY_ENEMY_ID`, `LANE_BY_BOSS_ID`, `LANE_BY_CREATURE_ULTIMATE_ID` in `sim/snapshot/mesh-kind-lanes.ts`).
 

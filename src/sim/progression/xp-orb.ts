@@ -20,6 +20,7 @@
 
 import { clamp, moveTowards } from "@/core/math";
 import { segmentBlocked, type SolidSet } from "@/sim/world";
+import { LODESTONE_PULL_SPEED_MPS } from "@/content/gear";
 import {
   MAGNET_PULL_SPEED_MPS,
   MAGNET_RADIUS_MULT,
@@ -29,8 +30,11 @@ import {
   XP_REGION_MULTIPLIER_SLOPE,
 } from "./constants";
 
-/** `R-9.4` — whether an orb has been pulled (`pulled`) or not (`idle`). */
-export type MagnetState = "idle" | "pulled";
+/**
+ * `R-9.4` — whether an orb has been pulled (`pulled`) or not (`idle`); `R-23.30` — `vacuumed`
+ * once a collected Lodestone has marked it, which it stays until it is collected.
+ */
+export type MagnetState = "idle" | "pulled" | "vacuumed";
 
 /**
  * The mutable runtime state of one orb (`05` §2.1's `OrbComponent` plus the
@@ -147,8 +151,11 @@ export function stepOrbMagnetAndPickup(
   const magnet = effectivePickupRadius(pickupRadiusPct) * magnetRadiusMult;
   const beforeDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
 
-  // R-9.4: pull first, when the orb is inside the magnet radius.
-  if (beforeDistance <= magnet) {
+  // R-23.30: a vacuumed orb flies straight at the player whatever the magnet radius.
+  if (orb.magnetState === "vacuumed") {
+    stepVacuumed(orb, playerX, playerZ, beforeDistance, dt);
+  } else if (beforeDistance <= magnet) {
+    // R-9.4: pull first, when the orb is inside the magnet radius.
     const step = MAGNET_PULL_SPEED_MPS * dt;
     orb.x = moveTowards(orb.x, playerX, step);
     orb.z = moveTowards(orb.z, playerZ, step);
@@ -159,6 +166,29 @@ export function stepOrbMagnetAndPickup(
   const pickup = effectivePickupRadius(pickupRadiusPct);
   const afterDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
   return afterDistance <= pickup;
+}
+
+/**
+ * `R-23.30` — move a vacuumed pickup `LODESTONE_PULL_SPEED_MPS × dt` along the straight line to
+ * the player, landing on the player when the step would pass it. `distance` is the XZ distance
+ * before the step.
+ */
+export function stepVacuumed(
+  orb: Pick<OrbState, "x" | "z">,
+  playerX: number,
+  playerZ: number,
+  distance: number,
+  dt: number,
+): void {
+  const step = LODESTONE_PULL_SPEED_MPS * dt;
+  if (distance <= step) {
+    orb.x = playerX;
+    orb.z = playerZ;
+    return;
+  }
+  const t = step / distance;
+  orb.x += (playerX - orb.x) * t;
+  orb.z += (playerZ - orb.z) * t;
 }
 
 /** The arena an orb flees inside (`R-2.4` bounds, `R-2.2` obstacles). */

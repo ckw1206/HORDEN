@@ -170,3 +170,12 @@ export const GEAR_UPGRADE_ODDS: readonly (readonly [number, number, number, numb
 export const GEAR_UPGRADE_RISK_MULT: readonly number[] = [1.52, 1.64, 1.76, 1.92, 2.1];
 /** `R-23.27` — the Mending Sigils one repair consumes. */
 export const REPAIR_SIGILS = 1;
+
+/** `R-23.29` — chance an elite death drops a Lodestone, before the gear-chance multiplier. */
+export const LODESTONE_CHANCE = 0.04;
+/** `R-23.30` — how fast a vacuumed pickup flies to the player, metres per second. */
+export const LODESTONE_PULL_SPEED_MPS = 30;
+/** `R-23.31` — chance the final boss drops a Mending Sigil. */
+export const SIGIL_FINAL_BOSS_CHANCE = 0.08;
+/** `R-23.31` — chance a Guardian or a Survival boss drops a Mending Sigil. */
+export const SIGIL_GUARDIAN_CHANCE = 0.02;

@@ -129,6 +129,27 @@ describe("debug commands", () => {
     expect(sim.world.loot.pickups.length).toBeGreaterThan(0);
   });
 
+  it("R-23.31: a granted Mending Sigil is collected at the feet into the run ledger", () => {
+    const sim = fresh();
+    expect(executeCommand(sim, { kind: "giveSigil" }).ok).toBe(true);
+    expect(sim.world.loot.pickups.map((p) => p.lootKind)).toEqual(["mending_sigil"]);
+    step(sim, 2);
+    expect(sim.world.loot.ledger.mendingSigils).toBe(1);
+  });
+
+  it("R-23.30: a granted Lodestone is collected at the feet and vacuums the loot on the ground", () => {
+    const sim = fresh();
+    executeCommand(sim, { kind: "giveLoot" });
+    for (const p of sim.world.loot.pickups) p.x += 30; // move the boss's loot 30 m away
+    executeCommand(sim, { kind: "giveLodestone" });
+    step(sim, 2);
+    expect(sim.world.loot.pickups.length).toBeGreaterThan(0);
+    expect(sim.world.loot.pickups.every((p) => p.magnetState === "vacuumed")).toBe(true);
+    step(sim, 90);
+    expect(sim.world.loot.pickups.length).toBe(0);
+    expect(sim.world.loot.ledger.gold).toBeGreaterThan(0);
+  });
+
   it("jumps to a wave and to a time", () => {
     const sim = fresh();
     expect(executeCommand(sim, { kind: "jumpToWave", wave: 3 }).ok).toBe(true);

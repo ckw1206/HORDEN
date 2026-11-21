@@ -23,7 +23,7 @@ import {
 describe("mesh-kind registry — 10 §8 R14, 16 §12.1", () => {
   it("has a visual for every mesh kind the contract names, at the index equal to its lane", () => {
     const named = Object.values(MESH_KIND);
-    expect(named).toHaveLength(26);
+    expect(named).toHaveLength(28);
     expect(MESH_KIND_COUNT).toBe(named.length);
     expect(VISUALS).toHaveLength(named.length);
     for (const lane of named) {
@@ -77,7 +77,7 @@ describe("mesh-kind registry — 10 §8 R14, 16 §12.1", () => {
 
   it("draws a lane it does not define as kind 0 and a defined lane as itself", () => {
     for (const lane of MESH_KIND_IDS) expect(visualIndexForMeshKind(lane)).toBe(lane);
-    for (const bad of [-1, 26, 999, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const bad of [-1, 28, 999, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(visualIndexForMeshKind(bad), String(bad)).toBe(MESH_KIND.UNSPECIFIED_OR_PROJECTILE);
     }
   });

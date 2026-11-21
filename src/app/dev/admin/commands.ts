@@ -19,7 +19,7 @@ import { requireRegion } from "@/content/maps";
 import { LIVE_TUNING } from "@/content/tuning";
 import type { EntityHandle } from "@/core/ids";
 import { applyLevelUpSelection, setRunTimeS, type Sim } from "@/sim";
-import { dropBossLoot } from "@/sim/loot";
+import { dropBossLoot, dropOneFind } from "@/sim/loot";
 import { bankEssence, awardXp, selectionTargetValid, xpToNext } from "@/sim/progression";
 import { baseArchetypeCode } from "@/sim/combat";
 import {
@@ -52,6 +52,8 @@ export type DebugCommand =
   | { readonly kind: "upgradeSkill"; readonly abilityId: string }
   | { readonly kind: "giveEssence"; readonly amount: number }
   | { readonly kind: "giveLoot" }
+  | { readonly kind: "giveLodestone" }
+  | { readonly kind: "giveSigil" }
   | { readonly kind: "jumpToWave"; readonly wave: number }
   | { readonly kind: "jumpToTime"; readonly seconds: number };
 
@@ -277,6 +279,16 @@ const HANDLERS: Handlers = {
     const { x, z } = playerXZ(sim);
     dropBossLoot(sim.world, sim.events, false, x, z);
     return ok("Dropped a boss's loot at your feet.");
+  },
+  giveLodestone: (sim) => {
+    const { x, z } = playerXZ(sim);
+    dropOneFind(sim.world, sim.events, "lodestone", x, z);
+    return ok("Dropped a Lodestone at your feet (R-23.29).");
+  },
+  giveSigil: (sim) => {
+    const { x, z } = playerXZ(sim);
+    dropOneFind(sim.world, sim.events, "mending_sigil", x, z);
+    return ok("Dropped a Mending Sigil at your feet (R-23.31).");
   },
   jumpToWave: (sim, c) => jumpToWave(sim, c.wave),
   jumpToTime: (sim, c) => jumpToTime(sim, c.seconds),

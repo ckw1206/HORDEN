@@ -638,6 +638,22 @@ function Debug({ vm, actions }: { readonly vm: AdminViewModel; readonly actions:
         <button type="button" className="hz-btn" onClick={actions.giveLoot}>
           Give loot and gold
         </button>
+        <button
+          type="button"
+          className="hz-btn"
+          onClick={actions.giveLodestone}
+          data-testid="admin-give-lodestone"
+        >
+          Give Lodestone
+        </button>
+        <button
+          type="button"
+          className="hz-btn"
+          onClick={actions.giveSigil}
+          data-testid="admin-give-sigil"
+        >
+          Give Mending Sigil
+        </button>
       </div>
       <h3 className="hz-admin-sub">Jump</h3>
       <div className="hz-admin-grid">

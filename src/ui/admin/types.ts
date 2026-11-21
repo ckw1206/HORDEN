@@ -165,6 +165,8 @@ export interface AdminActions {
   upgradeSkill(abilityId: string): void;
   giveEssence(amount: number): void;
   giveLoot(): void;
+  giveLodestone(): void;
+  giveSigil(): void;
   jumpToWave(wave: number): void;
   jumpToTime(seconds: number): void;
   setNextRun(next: Partial<NextRunView>): void;
