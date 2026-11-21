@@ -37,8 +37,14 @@ const IR9_GLOBALS = [
 // deterministic code (`src/sim`, `src/core`, `src/content`, `src/services/clock`)
 // must be a non-computed `Math.<name>` with `<name>` on the list below; a member off
 // the list, `Math["sin"]`, `const m = Math`, `const { sin } = Math`, passing `Math`
-// as a value and `globalThis.Math` all fail. A new `Math` member therefore fails by
-// default, and no spelling reaches a forbidden one.
+// as a value and `.Math` off any object fail. A new `Math` member therefore fails by
+// default. The global objects `globalThis`, `window` and `self` may appear only as a
+// non-computed `<global>.<name>` naming none of `Math`, `globalThis`, `window`, `self`:
+// a computed access with any key, a destructure, an alias and passing one as a value
+// fail. Any reference to the global `Function` and any `.constructor` access fail, and
+// `no-eval`, `no-new-func` and `no-implied-eval` reject code built from strings. What
+// the rule cannot see is a `Math` reached through a value whose origin it does not
+// track, such as an object handed in from outside these directories.
 //
 // `sin`, `cos` and `atan2` are R-16.6's permitted set but return different bits
 // on arm64 and x64, so this code reaches them only through `core/math`'s
@@ -255,7 +261,13 @@ module.exports = {
         "src/content/**/*.{ts,tsx}",
         "src/services/clock/**/*.ts",
       ],
-      rules: { "horden/math-allow-list": ["error", { allowed: R166_ALLOWED_MATH }] },
+      rules: {
+        "horden/math-allow-list": ["error", { allowed: R166_ALLOWED_MATH }],
+        // Code built from a string can name any `Math` member the allow-list never sees.
+        "no-eval": "error",
+        "no-new-func": "error",
+        "no-implied-eval": "error",
+      },
     },
   ],
 };

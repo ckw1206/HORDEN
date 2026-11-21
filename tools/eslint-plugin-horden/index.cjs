@@ -140,7 +140,19 @@ const noHistoryComments = {
  * (`const { sin } = Math`), passing `Math` as a value, writing to a member, and reaching `Math`
  * through another object (`globalThis.Math`). A local binding named `Math` is not the global
  * and is left alone (scope analysis resolves it).
+ *
+ * The global objects `globalThis`, `window` and `self` are held to the same shape, because any
+ * other use of them can reach `Math` by a name the rule cannot read: each may appear only as a
+ * non-computed, non-optional `<global>.<name>` whose name is not `Math`, `globalThis`, `window`
+ * or `self`. A computed access with any key (`globalThis[k]`), a destructure
+ * (`const { Math: M } = globalThis`), an alias and passing one as a value are reported. A local
+ * binding with one of those names is left alone. Every reference to the global `Function` and
+ * every `.constructor` access (`(() => 0).constructor(...)` builds a function from a string) are
+ * reported too; `no-eval`, `no-new-func` and `no-implied-eval` (`.eslintrc.cjs`) cover the rest of
+ * code built from strings.
  */
+const GLOBAL_OBJECTS = new Set(["globalThis", "window", "self"]);
+
 const mathAllowList = {
   meta: {
     type: "problem",
@@ -158,6 +170,10 @@ const mathAllowList = {
         "R-16.6: Math.{{name}} is not on the allow-list (sqrt and exact ops/constants only; sin/cos/atan2 through core/math's sinCosOf/atan2Of, D-581).",
       shape:
         "R-16.6: use `Math` only as `Math.<allowed member>`; aliasing, destructuring, computed access and passing Math as a value bypass the allow-list.",
+      global:
+        "R-16.6: use `{{name}}` only as `{{name}}.<name>`; computed access, destructuring, aliasing and passing it as a value can reach Math past the allow-list.",
+      dynamic:
+        "R-16.6: `{{name}}` builds code from a string, which can reach Math past the allow-list.",
     },
   },
   create(context) {
@@ -183,20 +199,39 @@ const mathAllowList = {
         (grand.type === "UnaryExpression" && grand.operator === "delete");
       if (written) context.report({ node: parent, messageId: "shape" });
     }
+    function checkGlobalObject(id) {
+      const parent = id.parent;
+      const ok =
+        parent &&
+        parent.type === "MemberExpression" &&
+        parent.object === id &&
+        !parent.computed &&
+        !parent.optional &&
+        !GLOBAL_OBJECTS.has(parent.property.name) &&
+        parent.property.name !== "Math";
+      if (!ok) context.report({ node: id, messageId: "global", data: { name: id.name } });
+    }
+    function globalRefs(globalScope, name) {
+      const variable = globalScope.set.get(name);
+      const refs = variable ? [...variable.references] : [];
+      for (const ref of globalScope.through) if (ref.identifier.name === name) refs.push(ref);
+      return refs;
+    }
     return {
       "Program:exit"(program) {
         const globalScope = sourceCode.getScope ? sourceCode.getScope(program) : context.getScope();
-        const variable = globalScope.set.get("Math");
-        const refs = variable ? [...variable.references] : [];
-        for (const ref of globalScope.through) if (ref.identifier.name === "Math") refs.push(ref);
-        for (const ref of refs) check(ref.identifier);
+        for (const ref of globalRefs(globalScope, "Math")) check(ref.identifier);
+        for (const name of GLOBAL_OBJECTS)
+          for (const ref of globalRefs(globalScope, name)) checkGlobalObject(ref.identifier);
+        for (const ref of globalRefs(globalScope, "Function"))
+          context.report({ node: ref.identifier, messageId: "dynamic", data: { name: "Function" } });
       },
       MemberExpression(node) {
         const p = node.property;
-        const viaObject = node.computed
-          ? p.type === "Literal" && p.value === "Math"
-          : p.type === "Identifier" && p.name === "Math";
-        if (viaObject) context.report({ node, messageId: "shape" });
+        const key = node.computed ? (p.type === "Literal" ? p.value : undefined) : p.name;
+        if (key === "Math") context.report({ node, messageId: "shape" });
+        else if (key === "constructor")
+          context.report({ node, messageId: "dynamic", data: { name: ".constructor" } });
       },
     };
   },
