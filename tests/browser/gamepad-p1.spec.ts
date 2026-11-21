@@ -28,7 +28,7 @@ import { installProbe, readPositions } from "./p15-probe";
 import { beginRun } from "./p2-flow";
 import { throttleCpu } from "./support/cpu-throttle";
 import { afterPolls, installPadStub, pad, tap } from "./support/pad-stub";
-import { untilRun } from "./support/run-clock";
+import { untilRun, wallBackstopMs } from "./support/run-clock";
 
 const ARTIFACTS = resolve("artifacts/gamepad-p1");
 const PINNED_SEED = 0xc1a5_51c0;
