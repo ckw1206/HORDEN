@@ -238,22 +238,30 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
 }
 
 /**
- * `R-5.14` step 4 / `R-9.3` — the reward step's `SystemDef` (`02` §5.1).
- * Sweeps the `Health` store in ascending entity index (`R-2.11`), so two runs of
- * one seed grant, and draw from `STREAM_LOOT` (R-16.1), in the same order.
+ * `R-5.14` step 4 / `R-9.3` — settles every death not yet latched. Sweeps the
+ * `Health` store in ascending entity index (`R-2.11`), so two runs of one seed
+ * grant, and draw from `STREAM_LOOT` (R-16.1), in the same order. A death already
+ * latched is skipped, so a second call on one tick grants nothing. `StageSystem`
+ * calls it on a victory tick so that tick's deaths are in the run result
+ * (R-15.4, `02` §5.4).
  */
+export function settleDeaths(sim: Sim): void {
+  const state = rewardStateFor(sim);
+  const byName = sim.world.stores.byName;
+  state.sim = sim;
+  state.enemies = (byName.get("Enemy") as EnemyStore | undefined) ?? null;
+  state.transforms = (byName.get("Transform") as TransformStore | undefined) ?? null;
+  rewardHealthStore(sim.world).forEachAscending(state.visit);
+  state.sim = null;
+}
+
+/** `R-5.14` step 4 / `R-9.3` — the reward step's `SystemDef` (`02` §5.1). */
 export const RewardSystem: SystemDef = {
   id: "RewardSystem",
   order: 1400,
   phaseMask: phaseMask("RUN_ACTIVE"),
   needsRender: false,
   run(sim: Sim): void {
-    const state = rewardStateFor(sim);
-    const byName = sim.world.stores.byName;
-    state.sim = sim;
-    state.enemies = (byName.get("Enemy") as EnemyStore | undefined) ?? null;
-    state.transforms = (byName.get("Transform") as TransformStore | undefined) ?? null;
-    rewardHealthStore(sim.world).forEachAscending(state.visit);
-    state.sim = null;
+    settleDeaths(sim);
   },
 };

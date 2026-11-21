@@ -5,8 +5,9 @@
  * A seeded bot run is played to victory once to find the victory tick, then replayed with one
  * extra lethal hit, from the player, on a live non-boss enemy that resolves on that tick, as an
  * area hit that catches an add with the boss would. The result's Essence and kill count must
- * equal the ledger's: what the run banked is what the run reports and settles (R-15.4), and
- * nothing is banked after `RUN_RESULTS` is entered (R-14.10).
+ * equal the ledger's: what the run banked is what the run reports and settles (R-15.4), no loot
+ * is left on the ground (R-23.12, R-23.14), and nothing is banked or dropped after the run result
+ * is built (R-14.10).
  */
 
 import { describe, expect, it } from "vitest";
@@ -31,13 +32,23 @@ interface Played {
   /** Kill Essence banked on the victory tick. */
   readonly killEssenceOnEndTick: number;
   readonly victim: EntityHandle | null;
+  /** Loot pickups still on the ground once the run has ended. */
+  readonly pickupsLeft: number;
+  /** Kinds of the `EssenceBanked` and `LootDropped` events emitted after `RunEnded`. */
+  readonly afterRunEnded: string[];
 }
 
 function play(extraKillAt: number | null): Played {
   const banked: { tick: number; reason: string; amount: number }[] = [];
+  const afterRunEnded: string[] = [];
+  let runEnded = false;
   const events: EventSink = {
     emit(e): void {
       if (e.kind === "EssenceBanked") banked.push(e as unknown as (typeof banked)[number]);
+      if (e.kind === "RunEnded") runEnded = true;
+      else if (runEnded && (e.kind === "EssenceBanked" || e.kind === "LootDropped")) {
+        afterRunEnded.push(e.kind);
+      }
     },
   };
   const content = loadRunContent();
@@ -97,6 +108,8 @@ function play(extraKillAt: number | null): Played {
     kills,
     killEssenceOnEndTick,
     victim,
+    pickupsLeft: w.loot.pickups.length,
+    afterRunEnded,
   };
 }
 
@@ -117,6 +130,10 @@ describe("a kill on the victory tick (R-15.4, R-14.10)", () => {
       expect(replay.ledger).toBeGreaterThan(first.ledger);
       expect(replay.result!.essenceEarned).toBe(replay.ledger);
       expect(replay.result!.totalKills).toBe(replay.kills);
+      // R-23.12, R-23.14: the kill's loot is collected into the ledger, not left on the ground,
+      // and nothing is banked or dropped once the result is built (R-15.4, R-14.10).
+      expect(replay.pickupsLeft).toBe(0);
+      expect(replay.afterRunEnded).toEqual([]);
     },
   );
 });

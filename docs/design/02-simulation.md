@@ -337,7 +337,7 @@ Every system in ascending `order`, with its rulebook responsibility. The `#` col
 | 14 | `BossSystem` | 1300 | Boss FSM: intro framing gate, phases, telegraph windows, enrage, arena mechanics (R-12). |
 | 15 | `StageSystem` | **1350** | Wave progression, gate detection, portal spawn/charge, region transition (R-1.6, R-1.9, R-13.5, R-13.6). |
 | — | `RoundSystem` | 1375 | The round lifecycle: round start, the event draw and its effect `start`/`tick`/`end`, the round burst, the round-clear request for the round-end choice (R-19.2, R-19.5–R-19.9, R-11.24). Not a separate rank in this table; `1375` is `ORDER_GAP / 4` above `StageSystem`'s `1350` and below `RewardSystem`'s `1400`, so it reads the wave the stage machine just entered or completed on this tick. |
-| — | `RewardSystem` | 1400 | The `R-5.14`/`R-15.7` reward step: Essence and XP payloads on a death. Not a separate rank in this table; it runs after the stage machine so it reads the stage state that machine just moved. |
+| — | `RewardSystem` | 1400 | The `R-5.14`/`R-15.7` reward step: Essence and XP payloads on a death. Not a separate rank in this table; it runs after the stage machine so it reads the stage state that machine just moved. Its sweep is `settleDeaths`, which `StageSystem` also calls on a victory tick (§5.4). |
 | — | `RunTerminationSystem` | 1500 | The terminal `R-1.14` move into `RUN_RESULTS` on player death (`R-1.11(b)`) or manual exit (`R-1.11(c)`), the `RunEnded` emit (§8.2) and the frozen `RunResult` (R-14.10). Not a separate rank in this table. |
 | 16 | `CleanupSystem` | 1600 | Drain destroy queue, finalise `DYING`, free slots, emit `EntityDespawned` (R-7.6, R-7.7). |
 
@@ -375,7 +375,7 @@ R-14.3 also names two rows that no registered system carries (§5.3 rows 1 and 1
 - `InputSystem`: every phase, but input is *latched, not applied*, in `BOSS_INTRO` (R-14.3).
 - `UpgradeSystem`: `RUN_ACTIVE` (resolve) + `LEVEL_UP` (selection resolution only) + `REGION_TRANSITION` (forced choice) (R-14.3, R-1.10).
 
-**The live phase is re-checked per system.** The scheduler runs a system only if its mask includes both the phase latched at the start of the tick and the session's live phase when its turn comes. A system earlier in the tick can move the session (a level-up opening `LEVEL_UP`), and every later system whose mask excludes the new phase stops from that point, not one tick late (`07` §8.4, R-19.11). `RewardSystem` is the exception: it settles deaths that already happened this tick (R-5.14, R-9.3), so it is gated on the latched phase only (`LATCHED_PHASE_ONLY_ID` in `sim/systems/registry`).
+**The live phase is re-checked per system.** The scheduler runs a system only if its mask includes both the phase latched at the start of the tick and the session's live phase when its turn comes. A system earlier in the tick can move the session (a level-up opening `LEVEL_UP`), and every later system whose mask excludes the new phase stops from that point, not one tick late (`07` §8.4, R-19.11). `RewardSystem` is the exception: it settles deaths that already happened this tick (R-5.14, R-9.3), so it is gated on the latched phase only (`LATCHED_PHASE_ONLY_ID` in `sim/systems/registry`). On a victory tick `StageSystem` settles that tick's deaths through `settleDeaths` (`sim/systems/reward-system`) before it builds the run result, so the later `RewardSystem` pass that tick is a no-op through the R-5.14 latch (R-15.4).
 
 ### 5.5 Deferred trigger rule
 
