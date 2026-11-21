@@ -58,7 +58,7 @@ the linger lasts the zone's or buff's sim lifetime.
 | 6 | `storm_arrow` | Archer | lightning | `fork` | crackle at the bow, 0.10 s | yellow arrow with a jittering arc; on each bounce a forked bolt from the hit point to the next target, one frame on, 0.08 s fade | star flash, 0.10 s | — |
 | 7 | `venom_arrow` | Archer | poison | `drip` | green drip from the bow, 0.10 s | arrow dripping green droplets that fall under gravity | bubbling splat, 0.35 s | small green puddle, 0.6 s |
 | 8 | `skyfall_volley` | Archer | physical | `arrow_rain` | five streaks shoot straight up from the player, 0.20 s | — | each tick, arrows fall as vertical streaks into the circle, dust puffs where they land | dashed white-gold ground ring at the zone radius, sim |
-| 9 | `quickening_gale` | Archer | wind | `orbit_ribbons` | spiral wind burst around the player, 0.25 s | — | — | two mint ribbons orbit the player and the bow leaves an afterimage on each shot, sim (the buff) |
+| 9 | `quickening_gale` | Archer | wind | `orbit_ribbons` | a gust ring blowing out to 6 m, a sixteen-streak spiral updraft to 3.2 m, twelve swirls flung to 4.5 m and a hot core at chest height, 0.5 s (R-25.11) | — | — | eight mint ribbons orbit the player at two heights over dark under-strokes that keep them legible on grass, a faint ground ring, and a gust pulse ring every second, sim (the buff) |
 | 10 | `dash` (Archer) | Archer | wind | `afterimage` | dust kick at the start, 0.10 s | three fading silhouettes along the path | — | — |
 | 11 | `ember_mote` | Mage | fire | `ember_orb` | small orange orb pops from the hand, 0.08 s | slow homing orb with a curling flicker trail | tiny ember pop, 0.15 s | — |
 | 12 | `cinder_bolt` | Mage | fire | `smoke_bolt` | hand flare, 0.10 s | fast fire bolt with a dense grey smoke trail | fire burst with scattered embers, 0.30 s | — |
@@ -67,7 +67,7 @@ the linger lasts the zone's or buff's sim lifetime.
 | 15 | `flame_nova` | Mage | fire | `fire_ring` | flame drawn inward to the player, 0.20 s | fire ring expands along the ground to the radius, 0.30 s | flicker on each target, 0.15 s | heat-shimmer ring, 0.4 s |
 | 16 | `glacial_bloom` | Mage | water | `ice_flower` | blue glyph at the target point, 0.20 s | — | ice petals erupt in a flower pattern each tick | frosted circle with growing petals, sim |
 | 17 | `creeping_blight` | Mage | poison | `spore_tendril` | green mist puff, 0.10 s | wobbling spore orb | spore pop, 0.20 s | on each contagion spread, a green tendril from the dead enemy to each new target, 0.3 s |
-| 18 | `pyre_cataclysm` | Mage | fire | `fire_pillar` | fire pillar rises from the player with a warm screen tint, 0.25 s | — | ring of fire columns bursts outward, 0.40 s | scorched ground ring, 0.6 s |
+| 18 | `pyre_cataclysm` | Mage | fire | `fire_pillar` | a 3.5 m fire pillar, eight flames spreading to 1.5 m and a hot core, 0.45 s (R-25.11) | three fire rings, one per hit tick (0.4 s apart), each expanding to the 10 m radius, the first carrying sixteen flame columns and rolling flame sprites, 1.6 s (R-25.12) | explosion on each target, 0.40 s | dark scorched ring at the radius, sixteen rising embers and smoke curling off six scorched spots, 1.4 s |
 | 19 | `blink` | Mage | arcane | `implode_burst` | particles pulled into the start point, 0.10 s | a thin magenta line from start to end, 0.05 s | burst out at the destination, 0.15 s | — |
 | 20 | `cleave` | Warrior | physical | `crescent` | — | wide steel-white crescent sweeping the arc, 0.12 s | spark on each target, 0.10 s | — |
 | 21 | `bramble_sweep` | Warrior | physical | `vine_whip` | — | pale thorned whip streaking the arc, 0.15 s | sparks and a scatter of thorns, 0.20 s | — |
@@ -76,7 +76,7 @@ the linger lasts the zone's or buff's sim lifetime.
 | 24 | `cleaving_wave` | Warrior | physical | `ground_crescent` | blade flash, 0.08 s | three translucent crescent blades sliding along the ground, scratching a line behind them | cross-shaped slash mark, 0.20 s | — |
 | 25 | `wheeling_blade` | Warrior | physical | `spin_disc` | — | spinning steel disc with a circular blur ring; a faint pull line to the player on the way back | ring of sparks, 0.15 s | — |
 | 26 | `thornline_eruption` | Warrior | earth | `line_spikes` | crack runs forward along the line, 0.15 s | — | thorn spikes burst up one by one along the line, each on its eruption's tick, with brown dust | spikes sink back, 0.4 s |
-| 27 | `sundering_arc` | Warrior | physical | `giant_cone` | the blade glows during wind-up, 0.25 s | a giant cone-shaped crescent tears a ground decal | heavy dust burst with stun stars on stunned targets, 0.40 s | fissure decal, 0.6 s |
+| 27 | `sundering_arc` | Warrior | physical | `giant_cone` | the blade glows at the hand and a slash flares through the wind-up, sparks drawn in and a dust ring, 0.45 s (R-25.11) | five crescents tear across the true 140° cone out to its 8 m range, twelve shard streaks and eight dust spikes racing outward, 0.25 s (R-25.12) | heavy dust explosion, debris and a dust ring, with stun stars circling the head, 0.60 s | a three-crack fissure out to the cone's range with dust and rubble along it, 1.2 s |
 | 28 | `leap` | Warrior | physical | `shockwave` | dust launch ring, 0.12 s | motion trail behind the player's arc | pale shockwave ring at the landing radius with sparks and dust, 0.30 s | scuffed ground, 0.5 s |
 | 29 | `inferno_maelstrom` | Mage (evolution) | fire | `fire_vortex` | — | — | flicker on each target, 0.15 s | rotating flame vortex around the player, sim |
 | 30 | `deep_current` | Archer (evolution) | water | `water_current` | — | — | bubble pop on each target, 0.15 s | circling water currents with bubbles, sim |
@@ -103,6 +103,11 @@ rise). The meshes are procedural (`09` §11.11) and each has a small shader (`ma
 a dark rim so a pale part reads on bright ground, an additive-leaning radial glow, flickering flame, soft ribbons. Every
 value the shader writes is finite: each `pow()` base is clamped at 0, and no `normalize()` or `atan()` takes a zero vector (R-29.13).
 A new skill's set is one record plus one registry line; a new look is one entry in the shape table.
+A record may author its linger apart from its travel body (`sundering_arc`'s fissure). An area look's layers that span the
+skill's reach carry the `reach` flag and the record names the reach they are authored at (`refM`), so the drawing follows the
+content's radius or range (R-25.12): `skyfall_volley`, `stone_eruption`, `glacial_bloom`, `flame_nova`, `thornline_eruption`
+and the Warrior's and Mage's ultimates. `cleaving_wave` is not scaled: its body rides the projectile (R-32.2) and is the
+blade, not the reach. The three ultimates have their own, larger bounds (R-25.11).
 The **arrow** primitive is slim: a thin shaft, a short narrow head and a narrow cross of vanes, its proportions
 owned by `render/effects/geometry` (`DECISIONS.md` D-571). Every look that draws it shares that one mesh (R-25.9
 allows one mesh per primitive); a look that needs a heavier shaft, the lance of `tide_lance` (`spear`), gets it from

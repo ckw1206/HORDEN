@@ -1990,9 +1990,9 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 
 Ice reads by shape (crystals) as well as colour, fire by upward motion, lightning by jagged single-frame lines, poison by dripping blobs: every element differs in motion as well as hue (`08` §12).
 
-**R-25.3 — Phase timing.** A cast phase lasts at most `VFX_CAST_MAX_S`, an impact phase at most `VFX_IMPACT_MAX_S`. A zone's or buff's linger phase lasts exactly the sim lifetime it shows (read from the snapshot, never authored); any other linger lasts at most `VFX_LINGER_MAX_S`. A travel phase lives as long as its projectile or movement.
+**R-25.3 — Phase timing.** A cast phase lasts at most `VFX_CAST_MAX_S`, an impact phase at most `VFX_IMPACT_MAX_S`. A zone's or buff's linger phase lasts exactly the sim lifetime it shows (read from the snapshot, never authored); any other linger lasts at most `VFX_LINGER_MAX_S`. A travel phase lives as long as its projectile or movement. An ultimate's set has R-25.11's longer bounds instead.
 
-**R-25.4 — Caps and pools.** Every phase instance is one pooled effect: per-effect particles obey `PERF_PARTICLES_PER_EFFECT_MAX` and the total `PERF_PARTICLES_TOTAL_MAX` (`13` §3 rows 9–10), scaled by `PERF_EFFECT_DENSITY`. At most `VFX_INSTANCES_PER_SET_MAX` instances of one set are live; past it the oldest instance of that set is recycled. At most `VFX_SKILL_LIVE_MAX` skill-effect instances are live in all, from a pool of `POOL_SKILL_VFX_CAPACITY`; past the live cap the request is dropped and counted. Impacts of one set on one target within `VFX_IMPACT_COALESCE_S` play once. Skill effects have priority 1 under `09` §6.5, ultimate cast phases priority 2.
+**R-25.4 — Caps and pools.** Every phase instance is one pooled effect: per-effect particles obey `PERF_PARTICLES_PER_EFFECT_MAX` and the total `PERF_PARTICLES_TOTAL_MAX` (`13` §3 rows 9–10), scaled by `PERF_EFFECT_DENSITY`. At most `VFX_INSTANCES_PER_SET_MAX` instances of one set are live; past it the oldest instance of that set is recycled. At most `VFX_SKILL_LIVE_MAX` skill-effect instances are live in all, from a pool of `POOL_SKILL_VFX_CAPACITY`; past the live cap the request is dropped and counted. Impacts of one set on one target within `VFX_IMPACT_COALESCE_S` play once. Skill effects have priority 1 under `09` §6.5, ultimate cast phases priority 2. (*Amendment, `DECISIONS.md` D-579:* an impact that meets its set's cap recycles the oldest impact of that set, never its cast, travel or linger; a set whose live instances are all non-impacts drops the impact and counts it, so a crowd hit by one skill never erases the skill's own body.)
 
 **R-25.5 — Frame budget.** Skill effects spend at most `VFX_SKILL_CPU_MS` of `PERF_VFX_BUDGET_MS` (`13` §2) per frame and at most `VFX_SKILL_DRAW_CALLS_MAX` draw calls (one instanced set per mesh kind and blend mode). They use the procedural material library (`09` §10.13) and one shared particle atlas of `VFX_ATLAS_PX` square; no other texture.
 
@@ -2026,6 +2026,19 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `VFX_LAYERS_MAX` | 4 | layers per phase | R-25.8 |
 | `VFX_PRIM_INSTANCES_PER_EFFECT_MAX` | 16 | parts per primitive per effect | R-25.8 |
 | `VFX_PRIM_KINDS` | 14 | meshes | R-25.9 |
+
+**R-25.11 — Ultimate bounds.** The set of a skill whose content record has `isUltimate` may play a cast phase of up to `VFX_ULT_CAST_MAX_S`, an impact of up to `VFX_ULT_IMPACT_MAX_S` and an authored linger of up to `VFX_ULT_LINGER_MAX_S`, and a layer of its phases may draw up to `VFX_ULT_PARTS_MAX` parts. Every other cap holds as for any set: `VFX_LAYERS_MAX` layers per phase, `VFX_PRIM_INSTANCES_PER_EFFECT_MAX` parts per primitive per effect, the `VFX_PRIM_KINDS` meshes and their draw calls (R-25.5, R-25.9), and R-25.6's reduced motion. A ground body of an ultimate is drawn as perimeter rings, crescents and parts, never a filled disc wider than 2 m, and no glow of its body lasts longer than 0.5 s, so no ultimate covers more than 60 % of the screen for more than 0.5 s (`13` §7.3). The bounds are presentation numbers; they change no sim timing (`DECISIONS.md` D-579).
+
+**R-25.12 — Reach scaling.** A layer flagged `reach` spans its skill's reach: the range of a line (`deliveryKind` `ground_line`) or a cone (`shape` `cone`), else the skill's `radiusM`, read from the content record. Its record names the reach its numbers are authored at, `refM`; the layer's `r0`, `r1`, `along` and flat radii are true metres at `refM` (R-25.8's overall size factor does not apply to them) and are multiplied by reach ÷ `refM`, every flat part spans the full radius, and the layer stays at the cast origin (a flight does not carry it). Part sizes do not scale. A set with no reach, or a record with no `refM`, scales by 1. `AbilityFired` carries no radius, so the reach is the base value of the content record: an upgraded radius is not shown (`DECISIONS.md` D-579).
+
+**R-25.13 — Constants of R-25.11.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `VFX_ULT_CAST_MAX_S` | 0.5 | s | R-25.11 |
+| `VFX_ULT_IMPACT_MAX_S` | 0.6 | s | R-25.11 |
+| `VFX_ULT_LINGER_MAX_S` | 1.4 | s | R-25.11 |
+| `VFX_ULT_PARTS_MAX` | 16 | parts per layer | R-25.11 |
 
 ## 26. Second map: Ashen Highlands
 
@@ -2589,7 +2602,7 @@ The rows from `cast_slash` on are the attack cues of `DECISIONS.md` D-580: each 
 
 **R-32.4 — Soft ground fade.** A glow or sprite fades in over the first `SOFT_FADE_M` of height above the ground (taken as the player's height), so a billboard does not cut a hard line into the floor. A depth-texture soft particle (fading by the distance to the scene's depth) is not built: the effects draw in the same pass as the scene whose depth they would read, and reading an attachment that is being written is undefined in WebGL; it needs a depth copy before the effect pass.
 
-**R-32.5 — Ground marks.** A hit of a fire skill leaves a scorch, of a water skill frost, of an earth skill cracks: flat dark or pale rings on the ground for `MARK_S`, fading over the last quarter. They come from a pool of their own of `MARK_LIVE_MAX`, apart from the skill effects (R-25.7) and from the telegraph decals (`09` §8.2), so a crowd of marks never takes a live effect's slot.
+**R-32.5 — Ground marks.** A hit of a fire skill leaves a scorch, of a water skill frost, of an earth skill cracks: flat dark or pale rings on the ground for `MARK_S`, fading over the last quarter. (*Amendment, `DECISIONS.md` D-579:* a hit of a physical skill leaves a scuff, of a lightning skill a blue scorch, of a poison skill a puddle and of a shadow skill a void ring, from the same pool; wind and arcane skills leave none.) They come from a pool of their own of `MARK_LIVE_MAX`, apart from the skill effects (R-25.7) and from the telegraph decals (`09` §8.2), so a crowd of marks never takes a live effect's slot.
 
 **R-32.6 — Constants pinned.** Every constant of the table below is held equal to the code by `tests/unit/render/scene/fx-rules.test.ts`.
 

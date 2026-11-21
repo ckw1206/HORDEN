@@ -13,6 +13,10 @@ import {
   VFX_PARTS_MAX,
   VFX_PRIM_INSTANCES_PER_EFFECT_MAX,
   VFX_PRIM_KINDS,
+  VFX_ULT_CAST_MAX_S,
+  VFX_ULT_IMPACT_MAX_S,
+  VFX_ULT_LINGER_MAX_S,
+  VFX_ULT_PARTS_MAX,
   FX_FLOATS,
   MATRIX_FLOATS,
   RGB_FLOATS,
@@ -50,6 +54,15 @@ describe("effect meshes", () => {
       VFX_PRIM_INSTANCES_PER_EFFECT_MAX,
       VFX_PRIM_KINDS,
     ]).toEqual([8, 4, 16, 14]);
+  });
+
+  it("R-25.13: the ultimate constants match the rulebook", () => {
+    expect([
+      VFX_ULT_CAST_MAX_S,
+      VFX_ULT_IMPACT_MAX_S,
+      VFX_ULT_LINGER_MAX_S,
+      VFX_ULT_PARTS_MAX,
+    ]).toEqual([0.5, 0.6, 1.4, 16]);
   });
 
   it("R-25.2: a fire skill's instance colours are fire's, not the default white", () => {

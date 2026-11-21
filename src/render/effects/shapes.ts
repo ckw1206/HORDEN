@@ -790,21 +790,22 @@ const BASE_SHAPES = {
   // The Archer's ultimate (R-25.11): a gust that blows out to the buff's ribbons.
   orbit_ribbons: s({
     body: [
-      // A dark under-stroke under each ribbon, so the pale wind reads on grass.
+      // A dark under-stroke trailing each ribbon, so the pale wind reads on grass.
       L({
         prim: "streak",
         parts: 8,
         spread: FULL,
+        angle0: -0.2,
         r0: 1.2,
         r1: 1.2,
-        y0: 0.5,
+        y0: 0.45,
         yAlt: 0.8,
         spin: 5,
-        size0: 0.17,
-        aspect: 5.5,
+        size0: 0.24,
+        aspect: 4.2,
         face: Math.PI / 2,
         tint: "dark",
-        alpha: 0.45,
+        alpha: 0.9,
       }),
       L({
         prim: "streak",
@@ -1648,12 +1649,12 @@ const BASE_SHAPES = {
         r1: 2.5,
         along: 5,
         y0: 0.04,
-        size0: 0.05,
-        size1: 0.05,
-        aspect: 30,
+        size0: 0.09,
+        size1: 0.09,
+        aspect: 17,
         stagger: 0.2,
         tint: "dark",
-        alpha: 0.8,
+        alpha: 0.85,
         reach: true,
       }),
       L({
