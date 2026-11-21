@@ -23,10 +23,10 @@ import {
   Vector2,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RING_INNER } from "./constants";
 import type { VfxPrim } from "./shapes";
 
-/** Inner radius of the ring and crescent meshes, as a fraction of the outer (the shader reads it). */
-export const RING_INNER = 0.7;
+/** Inner radius of the crescent mesh, as a fraction of the outer (the shader reads it). */
 export const CRESCENT_INNER = 0.55;
 /** Half the angular sweep of the crescent mesh, radians. */
 export const CRESCENT_HALF_SWEEP = 1.22;

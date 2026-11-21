@@ -58,7 +58,7 @@ export const VFX_SETS: readonly VfxSetDef[] = [
   }),
   set("pyre_cataclysm", "fire_pillar", "fire", {
     castS: 0.45,
-    travelS: 1.6,
+    travelS: 1.2,
     impactS: 0.4,
     linger: authored(1.4),
   }),

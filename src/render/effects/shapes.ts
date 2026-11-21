@@ -1214,7 +1214,10 @@ const BASE_SHAPES = {
       L({ prim: "glow", size0: 0.8, size1: 0.6, alpha: 0.6 }),
     ],
   }),
-  // The Mage's ultimate (R-25.11, R-25.12): the body is the three waves, one per hit tick.
+  // The Mage's ultimate (R-25.11, R-25.12): the body is the three waves, one per hit tick. With
+  // `stagger` 1 over three parts the waves start at 0, 1/3 and 2/3 of the travel phase, so a travel
+  // of `VFX_ULT_TRAVEL_MAX_S` puts them the hit interval apart and gives the last one an interval
+  // to reach the rim. The perimeter rings keep a thin band at any reach.
   fire_pillar: s({
     refM: 10,
     body: [
@@ -1224,12 +1227,13 @@ const BASE_SHAPES = {
         r0: 0.5,
         r1: 10,
         y0: 0.06,
-        stagger: 0.75,
+        stagger: 1,
         accentEvery: 2,
         flicker: 0.5,
         fadePow: 0.5,
         alpha: 0.9,
         reach: true,
+        band: 0.5,
       }),
       L({
         prim: "flame",
@@ -1303,6 +1307,7 @@ const BASE_SHAPES = {
         alpha: 0.55,
         grow: 1,
         reach: true,
+        band: 0.5,
       }),
       L({
         prim: "orb",

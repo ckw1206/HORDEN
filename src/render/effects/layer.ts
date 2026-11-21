@@ -108,6 +108,11 @@ export interface Layer {
    * do not scale.
    */
   reach: boolean;
+  /**
+   * Drawn width of a ring's band, metres, held as the ring grows (R-25.11's perimeter rings);
+   * 0 keeps the mesh's band, `RING_INNER` of the outer radius. Only a `ring` reads it.
+   */
+  band: number;
 }
 
 /** A full circle, radians (a layer with `spread` at or past 6.2 spreads its parts all round). */
@@ -143,6 +148,7 @@ export function L(o: Partial<Layer> & Pick<Layer, "prim">): Layer {
     fps: 0,
     yAlt: 0,
     reach: false,
+    band: 0,
     ...o,
   };
 }

@@ -20,9 +20,10 @@ import {
   FLIPBOOK_PAD_PX,
   FX_CORE_GAIN,
   FX_CORE_WHITE,
+  RING_INNER,
   SOFT_FADE_M,
 } from "./constants";
-import { CRESCENT_HALF_SWEEP, CRESCENT_INNER, RING_INNER } from "./geometry";
+import { CRESCENT_HALF_SWEEP, CRESCENT_INNER } from "./geometry";
 import type { VfxPrim } from "./shapes";
 
 /** Shader family of each primitive. */
@@ -226,7 +227,9 @@ void main() {
   outc = vec4(col * al * 1.15, al * 0.92);
 #elif MODE == 4
   float d = length(vUv - 0.5) * 2.0;
-  float t = clamp((d - ${RING_INNER.toFixed(2)}) / ${(1 - RING_INNER).toFixed(2)}, 0.0, 1.0);
+  // The band's inner radius over the outer arrives in the flicker slot (layout writes it).
+  float inner = clamp(vFx.w, ${RING_INNER.toFixed(2)}, 0.98);
+  float t = clamp((d - inner) / (1.0 - inner), 0.0, 1.0);
   float k = pow(max(sin(PI * t), 0.0), 0.8) * a;
   outc = vec4(vCol * k * 1.2, k * 0.8);
 #elif MODE == 5

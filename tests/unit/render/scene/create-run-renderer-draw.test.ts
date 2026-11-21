@@ -1003,6 +1003,41 @@ describe("createRunRenderer — kill shots, element tint and skill effects (R-24
     // Two different skills draw different things.
     expect(meshesFor("cinder_bolt")).not.toEqual(meshesFor("flame_nova"));
   });
+
+  it("R-25.12: a cast's heading reaches its linger: a cone's fissure turns with the caster", () => {
+    /** Every effect part's ground position once the cast and flight are over and only the linger draws. */
+    const lingerAt = (rotY: number): number[][] => {
+      const renderer = mount();
+      const snap = makeSnapshot([], { tick: 1, alpha: 0, player: { index: 9999, rotY } });
+      renderer.draw(snap, 0, null);
+      renderer.skillCast?.({
+        skillId: "sundering_arc",
+        x: 0,
+        y: 0,
+        z: 0,
+        targetHandle: NULL_HANDLE,
+      });
+      for (let i = 0; i < 45; i += 1) renderer.draw(snap, 1 / 60, null);
+      const out: number[][] = [];
+      for (const m of effectMeshes()) {
+        const a = m.instanceMatrix.array;
+        for (let i = 0; i < m.count; i += 1) out.push([a[i * 16 + 12]!, a[i * 16 + 14]!]);
+      }
+      renderer.dispose();
+      return out;
+    };
+    const theta = 0.9;
+    const straight = lingerAt(0);
+    const turned = lingerAt(theta);
+    expect(straight.length).toBeGreaterThan(0);
+    expect(turned).toHaveLength(straight.length);
+    expect(straight.some(([x, z]) => Math.hypot(x!, z!) > 1)).toBe(true);
+    // Heading (sin yaw, cos yaw): a turn by θ maps (x, z) to (x cos θ + z sin θ, z cos θ − x sin θ).
+    straight.forEach(([x, z], i) => {
+      expect(turned[i]![0]!).toBeCloseTo(x! * Math.cos(theta) + z! * Math.sin(theta), 3);
+      expect(turned[i]![1]!).toBeCloseTo(z! * Math.cos(theta) - x! * Math.sin(theta), 3);
+    });
+  });
 });
 
 describe("createRunRenderer — the reward loop and the camera feel (R-4.9, R-4.10, R-24.12–R-24.14, R-28.9–R-28.12)", () => {

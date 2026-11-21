@@ -18,6 +18,13 @@ export const VFX_ULT_IMPACT_MAX_S = 0.6;
 export const VFX_ULT_LINGER_MAX_S = 1.4;
 /** `R-25.11` `VFX_ULT_PARTS_MAX`: most parts one layer of an ultimate's set draws. */
 export const VFX_ULT_PARTS_MAX = 16;
+/** `R-25.11` `VFX_ULT_TRAVEL_MAX_S`: the longest authored travel phase of an ultimate's set, seconds. */
+export const VFX_ULT_TRAVEL_MAX_S = 1.2;
+/**
+ * Inner radius of the ring mesh, as a fraction of the outer: the band a ring layer with no `band`
+ * draws (`22` §4). Presentation choice.
+ */
+export const RING_INNER = 0.7;
 /** `R-25.7` `VFX_INSTANCES_PER_SET_MAX`: live instances of one set. */
 export const VFX_INSTANCES_PER_SET_MAX = 16;
 /** `R-25.7` `VFX_SKILL_LIVE_MAX`: live skill-effect instances in all. */

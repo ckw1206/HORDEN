@@ -32,6 +32,7 @@ import {
   createEffectPool,
   layersOf,
   layoutEffects,
+  playLinger,
   shapeIndex,
   type VfxColourToken,
 } from "@/render/effects";
@@ -308,7 +309,7 @@ describe("R-25.12 reach scaling", () => {
         shapeIndex("fire_pillar"),
         1,
         PHASE_TRAVEL,
-        1.6,
+        VFX_SETS[set]!.travelS!,
         0,
         0,
         0,
@@ -352,8 +353,9 @@ describe("R-25.12 reach scaling", () => {
     const base = waves(VFX_SHAPES.fire_pillar.refM!);
     const ring = VFX_PRIMS.indexOf("ring");
     const row = VFX_SHAPES.fire_pillar.body[0]!;
-    // The first wave at 0.5 of 1.6 s, its radius unboosted (R-25.12).
-    const want = row.r0 + (row.r1 - row.r0) * (0.5 / 1.6);
+    // The first wave at 0.5 s of the travel phase, its radius unboosted (R-25.12).
+    const travel = VFX_SETS.find((s) => s.skillId === "pyre_cataclysm")!.travelS!;
+    const want = row.r0 + (row.r1 - row.r0) * (0.5 / travel);
     expect(base.mats[ring]![0]!).toBeCloseTo(want, 4);
     expect(base.mats[ring]![12]!).toBeCloseTo(0, 6);
     expect(base.mats[ring]![14]!).toBeCloseTo(0, 6);
@@ -429,5 +431,103 @@ describe("R-25.9 sprite atlas", () => {
         hit.some((l) => l.prim === "sprite" && l.sprite === VFX_SPRITES.indexOf("sparkle")),
       ).toBe(true);
     }
+  });
+});
+
+describe("R-25.11, R-25.12 an ultimate's ground body", () => {
+  /** Every part's primitive and ground position in `pool`, laid out now. */
+  const positions = (pool: ReturnType<typeof createEffectPool>): number[][] => {
+    const b = buffers();
+    layoutEffects(pool, b.mats, b.cols, b.fxs, b.counts, false);
+    const out: number[][] = [];
+    b.counts.forEach((n, p) => {
+      for (let i = 0; i < n; i += 1) {
+        const o = i * MATRIX_FLOATS;
+        out.push([p, b.mats[p]![o + 12]!, b.mats[p]![o + 14]!]);
+      }
+    });
+    return out;
+  };
+
+  it("R-25.12: a cone's or a line's linger spawned at yaw θ is its yaw-0 linger turned by θ", () => {
+    const theta = 0.9;
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    for (const skillId of ["sundering_arc", "thornline_eruption"]) {
+      const at = (yaw: number) => {
+        const pool = createEffectPool();
+        expect(playLinger(pool, skillId, 0, 0, 0, 0, yaw), skillId).toBe(true);
+        pool.update(0.2);
+        return positions(pool);
+      };
+      const straight = at(0);
+      const turned = at(theta);
+      expect(turned.length, skillId).toBe(straight.length);
+      expect(
+        straight.some(([, x, z]) => Math.hypot(x!, z!) > 1),
+        skillId,
+      ).toBe(true);
+      // The heading is (sin yaw, cos yaw): a turn by θ maps (x, z) to (x cos θ + z sin θ, z cos θ − x sin θ).
+      straight.forEach(([p, x, z], i) => {
+        expect(turned[i]![0]).toBe(p);
+        expect(turned[i]![1]!, `${skillId} part ${i}`).toBeCloseTo(x! * c + z! * s, 4);
+        expect(turned[i]![2]!, `${skillId} part ${i}`).toBeCloseTo(z! * c - x! * s, 4);
+      });
+    }
+  });
+
+  it("R-25.11: every reach ring of an ultimate's body or linger is a perimeter ring with its own band", () => {
+    let rings = 0;
+    for (const set of VFX_SETS) {
+      if (ABILITY_DEFS.find((d) => d.id === set.skillId)?.isUltimate !== true) continue;
+      const d = VFX_SHAPES[set.shape];
+      for (const l of [...d.body, ...(d.linger ?? [])]) {
+        if (l.prim !== "ring" || !l.reach) continue;
+        rings += 1;
+        expect(l.band, set.id).toBeGreaterThan(0);
+      }
+    }
+    expect(rings).toBe(2);
+  });
+
+  it("R-25.11: the pyre's rings draw their band at its authored width however far they have spread", () => {
+    const set = VFX_SETS.findIndex((d) => d.skillId === "pyre_cataclysm");
+    const def = VFX_SETS[set]!;
+    const ring = VFX_PRIMS.indexOf("ring");
+    /** Each ring part's drawn outer radius and band width, metres. */
+    const bands = (phase: number, life: number, at: number): [number, number][] => {
+      const pool = createEffectPool();
+      pool.spawn(set, shapeIndex(def.shape), 0, phase, life, 0, 0, 0, 0, 0, 0, 1, -1, false);
+      pool.update(at);
+      const b = buffers();
+      layoutEffects(pool, b.mats, b.cols, b.fxs, b.counts, false);
+      const out: [number, number][] = [];
+      for (let i = 0; i < b.counts[ring]!; i += 1) {
+        const o = i * MATRIX_FLOATS;
+        const rr = Math.hypot(b.mats[ring]![o]!, b.mats[ring]![o + 2]!);
+        out.push([rr, rr * (1 - b.fxs[ring]![i * FX_FLOATS + 3]!)]);
+      }
+      return out;
+    };
+    const travel = def.travelS!;
+    const wave = VFX_SHAPES.fire_pillar.body.find((l) => l.prim === "ring")!;
+    const scorch = VFX_SHAPES.fire_pillar.linger!.find((l) => l.prim === "ring")!;
+    // Early and late in the waves, and the scorch ring at the full reach.
+    const early = bands(PHASE_TRAVEL, travel, travel * 0.3);
+    const late = bands(PHASE_TRAVEL, travel, travel * 0.9);
+    const linger = bands(PHASE_LINGER, 1.4, 1.05);
+    expect(early.length).toBeGreaterThan(0);
+    expect(late).toHaveLength(3);
+    const reachOf = (rows: [number, number][]) => Math.max(...rows.map(([rr]) => rr));
+    expect(reachOf(late)).toBeGreaterThan(reachOf(early) * 1.5);
+    let checked = 0;
+    for (const [rr, band] of [...early, ...late]) {
+      if (rr * 0.3 <= wave.band) continue;
+      expect(band).toBeCloseTo(wave.band, 4);
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThanOrEqual(3);
+    expect(linger[0]![0]).toBeGreaterThan(9);
+    expect(linger[0]![1]).toBeCloseTo(scorch.band, 4);
   });
 });

@@ -9,6 +9,7 @@ import {
   PHASE_IMPACT,
   PHASE_LINGER,
   PHASE_TRAVEL,
+  RING_INNER,
   VFX_COLOURS,
   VFX_COLOUR_TOKENS,
   VFX_REDUCED_FLASH_MULT,
@@ -86,10 +87,11 @@ function reachScale(set: number, shapeIdx: number): number {
 }
 
 /** Presentation choice (R-25.8): the overall size factor. */
-const SIZE_BOOST = 1.8;
+export const SIZE_BOOST = 1.8;
 const PRIM_INDEX: Readonly<Record<string, number>> = Object.fromEntries(
   VFX_PRIMS.map((p, i) => [p, i]),
 );
+const RING_PRIM = PRIM_INDEX["ring"]!;
 /** The shared smoke grey, sRGB. */
 const SMOKE_RGB: readonly [number, number, number] = [0.62, 0.58, 0.64];
 /** The steel of a Physical arrow's shaft (R-32.3), sRGB: a hued grey, not the near-white token. */
@@ -372,6 +374,8 @@ function layoutOne(
       let sx = sz;
       let sy = sz;
       let sw = sz;
+      // A ring's band inner radius over its outer rides in the flicker slot (the ring shader reads it).
+      let fxW = axis === "sprite" ? spriteCode(lay) : flicker;
       if (flat) {
         // A reach layer's radius is true metres and every part spans it (R-25.12).
         const rr = lay.reach
@@ -380,6 +384,10 @@ function layoutOne(
         sx = rr;
         sy = 1;
         sw = rr;
+        if (prim === RING_PRIM) {
+          const inner = lay.band > 0 ? 1 - lay.band / rr : RING_INNER;
+          fxW = inner < RING_INNER ? RING_INNER : inner > 0.98 ? 0.98 : inner;
+        }
       } else if (axis === "length") {
         sx = sy = sz;
         sw = sz * lay.aspect;
@@ -407,7 +415,7 @@ function layoutOne(
         lay.alpha * Math.min(1, fade * 2.5) * flash,
         age,
         axis === "sprite" ? ang : k * 1.7 + e * 0.61,
-        axis === "sprite" ? spriteCode(lay) : flicker,
+        fxW,
       );
     }
   }

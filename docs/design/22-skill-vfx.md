@@ -67,7 +67,7 @@ the linger lasts the zone's or buff's sim lifetime.
 | 15 | `flame_nova` | Mage | fire | `fire_ring` | flame drawn inward to the player, 0.20 s | fire ring expands along the ground to the radius, 0.30 s | flicker on each target, 0.15 s | heat-shimmer ring, 0.4 s |
 | 16 | `glacial_bloom` | Mage | water | `ice_flower` | blue glyph at the target point, 0.20 s | — | ice petals erupt in a flower pattern each tick | frosted circle with growing petals, sim |
 | 17 | `creeping_blight` | Mage | poison | `spore_tendril` | green mist puff, 0.10 s | wobbling spore orb | spore pop, 0.20 s | on each contagion spread, a green tendril from the dead enemy to each new target, 0.3 s |
-| 18 | `pyre_cataclysm` | Mage | fire | `fire_pillar` | a 3.5 m fire pillar, eight flames spreading to 1.5 m and a hot core, 0.45 s (R-25.11) | three fire rings, one per hit tick (0.4 s apart), each expanding to the 10 m radius, the first carrying sixteen flame columns and rolling flame sprites, 1.6 s (R-25.12) | explosion on each target, 0.40 s | dark scorched ring at the radius, sixteen rising embers and smoke curling off six scorched spots, 1.4 s |
+| 18 | `pyre_cataclysm` | Mage | fire | `fire_pillar` | a 3.5 m fire pillar, eight flames spreading to 1.5 m and a hot core, 0.45 s (R-25.11) | three thin fire rings, one per hit tick (0.4 s apart), each expanding to the 10 m radius with a 0.5 m band, the first carrying sixteen flame columns and rolling flame sprites, 1.2 s (R-25.11, R-25.12) | explosion on each target, 0.40 s | thin dark scorched ring at the radius (a 0.5 m band), sixteen rising embers and smoke curling off six scorched spots, 1.4 s |
 | 19 | `blink` | Mage | arcane | `implode_burst` | particles pulled into the start point, 0.10 s | a thin magenta line from start to end, 0.05 s | burst out at the destination, 0.15 s | — |
 | 20 | `cleave` | Warrior | physical | `crescent` | — | wide steel-white crescent sweeping the arc, 0.12 s | spark on each target, 0.10 s | — |
 | 21 | `bramble_sweep` | Warrior | physical | `vine_whip` | — | pale thorned whip streaking the arc, 0.15 s | sparks and a scatter of thorns, 0.20 s | — |
@@ -107,7 +107,11 @@ A record may author its linger apart from its travel body (`sundering_arc`'s fis
 skill's reach carry the `reach` flag and the record names the reach they are authored at (`refM`), so the drawing follows the
 content's radius or range (R-25.12): `skyfall_volley`, `stone_eruption`, `glacial_bloom`, `flame_nova`, `thornline_eruption`
 and the Warrior's and Mage's ultimates. `cleaving_wave` is not scaled: its body rides the projectile (R-32.2) and is the
-blade, not the reach. The three ultimates have their own, larger bounds (R-25.11).
+blade, not the reach. The three ultimates have their own, larger bounds (R-25.11). A ring layer may name a `band`, the drawn
+width of its band in metres: the layout passes the band's inner radius over its outer to the ring shader in the flicker slot, so
+the band stays that wide as the ring spreads, where the ring mesh's own band (`RING_INNER` of the outer radius) would grow to
+3 m at 10 m. The ultimates' reach rings are perimeter rings with a 0.5 m band (a presentation choice, R-25.11); no mesh is added
+(R-25.9).
 The **arrow** primitive is slim: a thin shaft, a short narrow head and a narrow cross of vanes, its proportions
 owned by `render/effects/geometry` (`DECISIONS.md` D-571). Every look that draws it shares that one mesh (R-25.9
 allows one mesh per primitive); a look that needs a heavier shaft, the lance of `tide_lance` (`spear`), gets it from
@@ -128,6 +132,12 @@ skill-effect draw calls and CPU time against R-25.5.
   token matches its skill's element by R-25.2 (`physical` for the leap, whose landing strike is Physical; `wind` or `arcane` for the other skills with no element; `poison` for an Earth skill whose main status is Poison);
   every authored phase lifetime is within R-25.3; every zone or buff linger is `lifetimeFrom: "sim"`.
   Each check is tested both ways: a duplicated shape, a missing set or an over-long cast must fail.
+  For R-25.11: an ultimate's travel phase is within `VFX_ULT_TRAVEL_MAX_S`, and no ultimate's ground body
+  (travel and linger) draws a filled disc wider than 2 m (measured as layout draws it, reach scaling
+  included) or a glow living past 0.5 s; for R-25.12, each reach shape's `refM` is its skill's radius,
+  or the range of a cone or line, read from the content record, and the outer radius of its reach layers.
+  The layout tests hold that a cone's and a line's linger turn with the cast's heading, that the run
+  renderer passes that heading on, and that the pyre's rings draw their authored band at any spread.
 - **Headless, finite output (`tests/unit/render/effects/material-finite.test.ts`).** Every `pow()` base in
   every family's vertex and fragment shader is clamped at 0, and no `normalize()` or `atan()` takes a
   vector that can be zero (R-29.13); the check is tested both ways.
