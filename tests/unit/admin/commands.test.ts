@@ -102,7 +102,7 @@ describe("debug commands", () => {
     }
     const before = sim.world.slots!.active.map((s) => s?.defId);
     const result = executeCommand(sim, { kind: "grantSkill", abilityId: "cinder_bolt" });
-    expect(result).toEqual({ ok: false, message: "Slots full: name a slot to replace (R-10.9)." });
+    expect(result).toEqual({ ok: false, message: "Slots full: this grant cannot replace a skill (R-10.9)." });
     expect(sim.world.slots!.active.map((s) => s?.defId)).toEqual(before);
     expect(
       sim.world.progression.appliedCounts.find((c) => c.id === "up_new_cinder_bolt"),

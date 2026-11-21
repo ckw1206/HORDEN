@@ -65,7 +65,7 @@ interface RunResult {
   readonly minHealthAtRegion3: number | null;
   /** The tick the final boss was first seen, or -1. */
   readonly finalBossTick: number;
-  /** Boss-move hits on the player (`R-12.14`). */
+  /** Boss-move hits on the player from the tick the final boss was first seen on (`R-12.14`). */
   readonly bossMoveHits: number;
 }
 
@@ -80,10 +80,15 @@ function runClassic(
   } = {},
 ): RunResult {
   let bossMoveHits = 0;
+  let finalBossTick = -1;
   const events: EventSink = {
     emit(event): void {
       if (event.kind !== "DamageDealt") return;
-      if (BOSS_MOVE_IDS.has((event as unknown as { abilityId: string }).abilityId)) {
+      // Only hits after the final boss is on the field count (R-12.14); an earlier Guardian hit does not.
+      if (
+        finalBossTick >= 0 &&
+        BOSS_MOVE_IDS.has((event as unknown as { abilityId: string }).abilityId)
+      ) {
         bossMoveHits += 1;
       }
     },
@@ -97,7 +102,6 @@ function runClassic(
   const bot = new PlayBot(sim, content, "normal");
   const w = sim.world;
   let minHealthAtRegion3: number | null = null;
-  let finalBossTick = -1;
   const stand = opts.standAtFinalBoss;
   driveRun(
     sim,
@@ -231,7 +235,7 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-8)", () => {
   );
 
   it("is deterministic: a second run of one seed gives the same hash (R-16.5)", () => {
-    const first = runs.find((r) => r.seed === HASH_SEED)!;
+    const first = runClassic(HASH_SEED);
     const again = runClassic(HASH_SEED);
     expect(again.hash).toBe(first.hash);
     expect(again.ticks).toBe(first.ticks);

@@ -204,7 +204,7 @@ function grantSkill(sim: Sim, abilityId: string, mode: "grant" | "raise"): Comma
   const selection = { kind: "apply", upgradeDefId: def.id } as const;
   // R-10.9: with no replace target, the only refusal is a new ability while every slot is full.
   if (!selectionTargetValid(selection, sim.world.slots)) {
-    return refused("Slots full: name a slot to replace (R-10.9).");
+    return refused("Slots full: this grant cannot replace a skill (R-10.9).");
   }
   applyLevelUpSelection(sim, sim.world.progression, selection);
   return ok(`Applied ${def.id}.`);
