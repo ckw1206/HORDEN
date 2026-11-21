@@ -16,6 +16,7 @@ import type { SettingsStore } from "../store/settings-store";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
 import {
+  appliedUiScale,
   CAM_DISTANCE_SCALE_CHOICES,
   CAM_SENSITIVITY_RANGE,
   createSettingsActions,
@@ -25,6 +26,7 @@ import {
   SHAKE_INTENSITY_CHOICES,
   stepChoice,
   UI_SCALE_CHOICES,
+  useViewportHeight,
   PROGRESS_IDLE,
   progressControls,
   type ProgressControls,
@@ -55,6 +57,8 @@ export interface SettingsPanelViewProps {
   readonly onSection?: (section: SettingsSection) => void;
   /** `R-15.14` — the reset control; absent in a run, where the control is disabled with a reason. */
   readonly progress?: ProgressControls;
+  /** The viewport's height, for the UI scale the run applies (`08` §11.1); unclamped when omitted. */
+  readonly viewportHeight?: number;
 }
 
 interface ToggleProps {
@@ -241,7 +245,8 @@ function ControlsRows({ settings, actions, inRun, strings }: RowsProps) {
   );
 }
 
-function DisplayRows({ settings, actions, strings }: RowsProps) {
+function DisplayRows({ settings, actions, strings, viewportHeight }: RowsProps) {
+  const applied = appliedUiScale(settings.uiScale, viewportHeight ?? Number.POSITIVE_INFINITY);
   return (
     <>
       <div className="hz-setting" data-testid="setting-language">
@@ -261,6 +266,9 @@ function DisplayRows({ settings, actions, strings }: RowsProps) {
         value={settings.uiScale}
         onChange={actions.setUiScale}
         sessionTag={strings}
+        {...(applied === settings.uiScale
+          ? {}
+          : { note: strings.uiScaleLimited.replace("{scale}", String(applied)) })}
       />
     </>
   );
@@ -407,6 +415,7 @@ interface RowsProps {
   readonly inRun: boolean;
   readonly strings: SettingsStrings;
   readonly progress?: ProgressControls | undefined;
+  readonly viewportHeight?: number | undefined;
 }
 
 /** `R-15.14` — the line a failed or refused reset shows; each says that nothing was erased. */
@@ -485,6 +494,7 @@ export function SettingsPanelView({
   section = "controls",
   onSection,
   progress,
+  viewportHeight,
 }: SettingsPanelViewProps) {
   const strings = settingsStrings(settings.locale);
   const Rows = ROWS[section];
@@ -527,6 +537,7 @@ export function SettingsPanelView({
               inRun={inRun}
               strings={strings}
               progress={progress}
+              viewportHeight={viewportHeight}
             />
           </div>
           <div className="hz-settings-later">
@@ -595,11 +606,13 @@ export function SettingsPanel({
     (patch) => setProgressState((current) => ({ ...current, ...patch })),
   );
   useEffect(() => subscribeSectionStep(inRun, setSection), [inRun]);
+  const viewportHeight = useViewportHeight();
   return (
     <SettingsPanelView
       settings={settings}
       actions={actions}
       inRun={inRun}
+      viewportHeight={viewportHeight}
       section={section}
       onSection={setSection}
       {...(progress === undefined ? {} : { progress })}

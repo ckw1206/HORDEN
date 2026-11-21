@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { UiScale } from "@/core/contracts";
+import { appliedUiScale } from "@/ui/settings";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +17,9 @@ import { openCamp, beginRunFromCamp } from "./p2-flow";
  * and wave readouts each sit on one line. The layout holds as a whole: the top-left and top-right
  * windows never overlap, no HUD element leaves the viewport, and with a phased boss on the field
  * (and an Enraged tag in its head row) every part of the boss window, its phase pips included,
- * lies inside it (`08` §6.5, §6.6).
+ * lies inside it (`08` §6.5, §6.6). The boss window meets neither top window nor the dock, and no
+ * top window meets the dock. A window too short for the chosen UI scale applies the largest step
+ * that fits; each case checks the applied scale and measures at it (`08` §11.1).
  *
  * Essence reaches seven digits through the dev admin's `giveEssence`; gold has no admin command,
  * so the gold chip's number text is set in the page to the same width just before it is measured.
@@ -219,6 +223,17 @@ function measureLayout(page: Page, enraged: string): Promise<string[]> {
         `top windows overlap: left ends ${tl.right.toFixed(1)}, right starts ${tr.left.toFixed(1)}`,
       );
     }
+    const dock = document.querySelector('[data-testid="hud-dock"]')?.getBoundingClientRect();
+    for (const [name, r] of [
+      ["top-left", tl],
+      ["top-right", tr],
+    ] as const) {
+      if (r !== undefined && dock !== undefined && hit(r, dock)) {
+        out.push(
+          `${name} window overlaps the dock: ends ${r.bottom.toFixed(1)}, dock starts ${dock.top.toFixed(1)}`,
+        );
+      }
+    }
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;
     for (const el of document.querySelectorAll('[data-testid="hud"] *')) {
@@ -240,6 +255,17 @@ function measureLayout(page: Page, enraged: string): Promise<string[]> {
       boss.querySelector('[data-testid="hud-boss-phase"]')?.before(tag);
     }
     const box = boss.getBoundingClientRect();
+    for (const [name, r] of [
+      ["top-left window", tl],
+      ["top-right window", tr],
+      ["dock", dock],
+    ] as const) {
+      if (r !== undefined && hit(box, r)) {
+        const w = Math.min(box.right, r.right) - Math.max(box.left, r.left);
+        const h = Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top);
+        out.push(`boss window overlaps the ${name} by ${w.toFixed(1)}x${h.toFixed(1)}px`);
+      }
+    }
     for (const el of boss.querySelectorAll("*")) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
@@ -291,10 +317,13 @@ async function setUiScale(page: Page, scale: string): Promise<void> {
   await page.getByTestId("pause-settings").click();
   await page.getByTestId("settings-section-display").click();
   await page.getByTestId(`setting-ui-scale-${scale}`).click();
+  await expect(page.getByTestId(`setting-ui-scale-${scale}`)).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
   await page.getByTestId("settings-back").click();
   await page.getByTestId("pause-resume").click();
   await expect(page.getByTestId("pause-menu")).toHaveCount(0);
-  await expect(page.getByTestId("run-ui")).toHaveAttribute("style", new RegExp(`${scale}`));
 }
 
 for (const locale of LOCALES) {
@@ -345,13 +374,31 @@ for (const locale of LOCALES) {
         await page.evaluate(
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
         );
+        // A window too short for the chosen scale applies the largest step that fits (`08` §11.1).
+        const applied = appliedUiScale(Number(scale) as UiScale, viewport.height);
+        await expect(page.getByTestId("run-ui")).toHaveAttribute(
+          "style",
+          new RegExp(`--hz-ui-scale:\\s*${String(applied).replace(".", "\\.")}(;|$)`),
+        );
         const fit = await measure(page, BIG_TEXT);
-        const where = `${locale} ${viewport.width}x${viewport.height} scale ${scale}`;
+        const where = `${locale} ${viewport.width}x${viewport.height} scale ${scale} (applied ${applied})`;
         const text = await measureText(page);
         const layout = await measureLayout(page, ENRAGED[locale]);
         for (const line of [...fit.offscreen, ...fit.sideScroll, ...fit.cut, ...text, ...layout]) {
           failures.push(`${where}: ${line}`);
         }
+        // A level-up overlay would hide the HUD in the screenshot: keep taking the first card
+        // until no level-up is left on screen, as `pause` does.
+        const card = page.getByTestId("level-up-card-0");
+        await expect
+          .poll(
+            async () => {
+              if (await card.isVisible()) await card.click();
+              return card.count();
+            },
+            { timeout: 20_000, message: "the level-up overlay closes" },
+          )
+          .toBe(0);
         await page.screenshot({
           path: resolve(OUT, `hud-${locale}-${viewport.width}x${viewport.height}-x${scale}.png`),
         });

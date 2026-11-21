@@ -3,10 +3,12 @@
  * Plain CSS reading the `--hz-*` tokens of `ui/root/ui-tokens`, so it holds no colour literal.
  *
  * Every dimension is at 1× UI scale; `.hz-hud` is zoomed by `--hz-ui-scale`, which the run UI
- * root sets from the UI-scale setting (`08` §11). The narrow layout (`R-28.13`) reads the
- * viewport's width. The top-left and top-right windows each take at most half the HUD's width
- * less the safe margin and a gap, so they never meet; the top-right chips wrap rather than leave
- * the window and a number never breaks (`08` §6.5). A label or tag wraps only between words,
+ * root sets from the UI-scale setting, clamped to the window's height (`08` §11.1). The narrow
+ * layout (`R-28.13`) reads the viewport's width. The top-left and top-right windows each take at
+ * most half the HUD's width less the safe margin and a gap, so they never meet; while the boss
+ * window sits top-centre the top-right one takes at most its side of it, and on a narrower HUD
+ * the boss window drops to its own row (see `BOSS_ROW_MIN_PX`). The top-right chips wrap rather
+ * than leave the window and a number never breaks (`08` §6.5). A label or tag wraps only between words,
  * never between two CJK characters, and a numeric readout keeps one line, so a squeezed flex row
  * or a shrink-to-fit tag grows to its words instead of stacking characters. The boss head row
  * wraps, so its name, Enraged tag, phase readout and pips stay inside the boss window (`08`
@@ -47,8 +49,19 @@ const NO_MOTION = [
   '.hz-ult[data-ready="true"] .hz-slot-ult::after',
 ];
 
+/**
+ * The HUD width (its own zoomed width W, read by the `hz-hud` container query) from which the boss
+ * window keeps the top-centre spot (`08` §6.5). The boss window is 44% of W, centred, so each side
+ * has (100% - 44%) / 2 = 28% of W for the safe margin (24px), a gap (`--hz-space-1`, 4px) and a
+ * top window. The top-right window is capped at that share, 28% - 24 - 4, and its chips wrap
+ * inside it; the top-left window is a fixed 310px, so it fits when 0.28W - 24 - 4 >= 310, that is
+ * W >= 1207.2. Below 1208px the boss window takes its own full-width row under the taller of the
+ * two top windows, and the cap no longer binds there: each top window gets half the row.
+ */
+const BOSS_ROW_MIN_PX = 1208;
+
 export const HUD_CSS = `
-.hz-hud{position:absolute;inset:0;pointer-events:none;user-select:none;zoom:var(--hz-ui-scale,1);font-family:var(--hz-font-body);font-size:var(--hz-fs-14);color:var(--hz-ink)}
+.hz-hud{position:absolute;inset:0;container:hz-hud/inline-size;pointer-events:none;user-select:none;zoom:var(--hz-ui-scale,1);font-family:var(--hz-font-body);font-size:var(--hz-fs-14);color:var(--hz-ink)}
 .hz-hud:lang(zh-Hant){--hz-font-body:var(--hz-font-cjk-body);--hz-label-case:none;--hz-label-tracking:0;--hz-fs-11:14px;--hz-fs-13:14px}
 .hz-hud svg{flex:none;display:block}
 .hz-hud .hz-tag{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;${LABEL};font-size:var(--hz-fs-11);color:var(--hz-ink);background:var(--hz-cream);border:2px solid var(--hz-ink)}
@@ -76,7 +89,7 @@ export const HUD_CSS = `
 .hz-wave-seg[data-state="current"]{background:var(--hz-gold)}
 .hz-wave-elite{position:absolute;top:calc(100% + 2px);right:-2px}
 
-.hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);max-width:calc(50% - var(--hz-safe) - var(--hz-space-1));box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
+.hz-hud-top-right{position:absolute;top:var(--hz-safe);right:var(--hz-safe);max-width:calc(28% - var(--hz-safe) - var(--hz-space-1));box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-end;gap:var(--hz-space-1)}
 .hz-timer{display:flex;align-items:center;gap:var(--hz-space-2);font-family:var(--hz-font-label);font-size:var(--hz-fs-32);line-height:1;font-variant-numeric:tabular-nums}
 .hz-timer .hz-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .hz-hud-chips{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--hz-space-1)}
@@ -93,6 +106,7 @@ export const HUD_CSS = `
 .hz-round{font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
 
 .hz-scene-marker{position:absolute;bottom:var(--hz-safe);left:50%;transform:translateX(-50%);padding:2px 10px;background:var(--hz-danger);color:var(--hz-cream);border:2px solid var(--hz-ink);font-family:var(--hz-font-label);font-size:var(--hz-fs-13);letter-spacing:.08em;pointer-events:none}
+.hz-hud-top{display:contents}
 .hz-hud-top-centre{position:absolute;top:var(--hz-safe);left:50%;transform:translateX(-50%);width:44%;display:flex;flex-direction:column;align-items:center;gap:var(--hz-space-2)}
 .hz-boss{align-self:stretch;display:flex;flex-direction:column;gap:var(--hz-space-1)}
 .hz-boss-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--hz-space-1) var(--hz-space-2)}
@@ -185,6 +199,12 @@ export const HUD_CSS = `
 .hz-dock-rule{display:none}
 .hz-dock-abilities{flex:1 1 100%;justify-content:center;gap:var(--hz-space-2)}
 .hz-dock-slots{flex-wrap:wrap;justify-content:center}
+}
+@container hz-hud (width < ${BOSS_ROW_MIN_PX}px){
+.hz-hud-top{position:absolute;top:var(--hz-safe);left:var(--hz-safe);right:var(--hz-safe);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:var(--hz-space-1) calc(2 * var(--hz-space-1))}
+.hz-hud-top-left,.hz-hud-top-right{position:static;max-width:100%}
+.hz-hud-top-right{justify-self:end}
+.hz-hud-top-centre{position:static;transform:none;grid-column:1/-1;width:auto}
 }
 @media (prefers-reduced-motion:reduce){${NO_MOTION.join(",")}{animation:none;transition:none}}
 ${NO_MOTION.map((s) => `.hz-root[data-reduce-motion="true"] ${s}`).join(",")}{animation:none;transition:none}

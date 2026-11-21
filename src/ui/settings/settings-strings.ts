@@ -60,6 +60,7 @@ export const SETTINGS_CATALOG = defineCatalog(
     camSensitivity: "Mouse sensitivity",
     invertY: "Invert Y",
     uiScale: "UI scale",
+    uiScaleLimited: "Limited to {scale} by window size",
     language: "Language",
     reducedMotion: "Reduced motion",
     reducedMotionHelp:
@@ -122,6 +123,7 @@ export const SETTINGS_CATALOG = defineCatalog(
     camSensitivity: "滑鼠靈敏度",
     invertY: "反轉 Y 軸",
     uiScale: "介面縮放",
+    uiScaleLimited: "受視窗大小限制為 {scale}",
     language: "語言",
     reducedMotion: "減少動態效果",
     reducedMotionHelp: "畫面效果立即改變；頭目登場的長度於下次冒險開始時套用。",

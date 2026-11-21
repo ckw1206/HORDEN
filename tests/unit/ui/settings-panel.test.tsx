@@ -309,6 +309,30 @@ describe("C8 segmented: UI scale and difficulty", () => {
     expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ uiScale: 1.25 });
   });
 
+  it("notes the scale a short window applies, and leaves the setting as chosen (08 §11.1)", () => {
+    const store = createSettingsStore({ ...BASE, uiScale: 1.5 });
+    const port = { readSettings: () => store.getState().settings, writeSettings: vi.fn() };
+    const render = (locale: SettingsModel["locale"], viewportHeight: number): string =>
+      plain(
+        renderToString(
+          <SettingsPanelView
+            settings={{ ...BASE, uiScale: 1.5, locale }}
+            actions={createSettingsActions(store, port)}
+            inRun
+            section="display"
+            viewportHeight={viewportHeight}
+          />,
+        ),
+      );
+    expect(render("en-US", 470)).toContain("Limited to 1 by window size");
+    expect(render("en-US", 600)).toContain("Limited to 1.25 by window size");
+    expect(render("zh-Hant-TW", 600)).toContain("受視窗大小限制為 1.25");
+    expect(render("en-US", 720)).not.toContain("setting-ui-scale-note");
+    expect(render("en-US", 470)).toMatch(
+      /aria-checked="true"[^>]*data-testid="setting-ui-scale-1\.5"/,
+    );
+  });
+
   it("only the chosen option is in the tab order (roving focus)", () => {
     const { els } = setup({}, false, "display");
     expect(byId(els, "setting-ui-scale-1").props["tabIndex"]).toBe(0);

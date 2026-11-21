@@ -5,6 +5,7 @@ export { SETTINGS_CSS } from "./settings-css";
 export { NOT_IN_PHASE, SETTINGS_CATALOG, settingsStrings } from "./settings-strings";
 export type { SettingsStrings } from "./settings-strings";
 export {
+  appliedUiScale,
   CAM_SENSITIVITY_RANGE,
   clampSensitivity,
   createSettingsActions,
@@ -15,6 +16,8 @@ export {
   SETTINGS_SECTIONS,
   stepChoice,
   UI_SCALE_CHOICES,
+  UI_SCALE_MIN_HEIGHT,
+  useViewportHeight,
 } from "./settings-view";
 export type {
   LaterRow,

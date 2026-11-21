@@ -70,31 +70,33 @@ export function HudBars({
     <div className="hz-hud" lang={locale} data-testid="hud">
       {slots.screenEdge}
       {slots.threats}
-      {slots.topLeft}
-      <div className="hz-hud-top-right hz-hud-window">
-        <div className="hz-timer" data-testid="hud-timer">
-          <Glyph name="clock" size={20} />
-          <span className="hz-label">{strings.time}</span> {view.timerText}
-        </div>
-        <div className="hz-hud-chips">
-          <div className="hz-hud-chip hz-essence" data-testid="hud-essence">
-            <span className="hz-chip-glyph" data-kind="essence">
-              <Glyph name="essence" />
-            </span>
-            <span className="hz-label">{strings.essence}</span> {view.essenceText}
+      <div className="hz-hud-top">
+        {slots.topLeft}
+        <div className="hz-hud-top-right hz-hud-window">
+          <div className="hz-timer" data-testid="hud-timer">
+            <Glyph name="clock" size={20} />
+            <span className="hz-label">{strings.time}</span> {view.timerText}
           </div>
-          <div className="hz-hud-chip hz-gold-run" data-testid="hud-gold">
-            <span className="hz-chip-glyph" data-kind="gold">
-              <Glyph name="coins" />
-            </span>
-            <span className="hz-label">{gearStrings(locale).gold}</span> {view.goldText}
+          <div className="hz-hud-chips">
+            <div className="hz-hud-chip hz-essence" data-testid="hud-essence">
+              <span className="hz-chip-glyph" data-kind="essence">
+                <Glyph name="essence" />
+              </span>
+              <span className="hz-label">{strings.essence}</span> {view.essenceText}
+            </div>
+            <div className="hz-hud-chip hz-gold-run" data-testid="hud-gold">
+              <span className="hz-chip-glyph" data-kind="gold">
+                <Glyph name="coins" />
+              </span>
+              <span className="hz-label">{gearStrings(locale).gold}</span> {view.goldText}
+            </div>
           </div>
+          {slots.round}
         </div>
-        {slots.round}
-      </div>
-      <div className="hz-hud-top-centre">
-        {slots.boss}
-        {slots.banner}
+        <div className="hz-hud-top-centre">
+          {slots.boss}
+          {slots.banner}
+        </div>
       </div>
       {slots.loot}
       <div className="hz-dock hz-hud-window" data-testid="hud-dock">

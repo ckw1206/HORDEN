@@ -16,6 +16,7 @@ import {
   type SettingsModel,
   type UiScale,
 } from "@/core/contracts";
+import { useSyncExternalStore } from "react";
 import type { Locale } from "../root/kit";
 import type { SettingsStore } from "../store/settings-store";
 import type { SettingsStrings } from "./settings-strings";
@@ -28,6 +29,44 @@ export { CAM_SENSITIVITY_RANGE };
 
 /** `08` §11.1 — the UI scale choices, in display order. */
 export const UI_SCALE_CHOICES: readonly UiScale[] = [0.8, 1, 1.25, 1.5];
+
+/**
+ * `08` §11.1 — the shortest viewport, in CSS px, at which each UI scale step lays the run HUD out
+ * whole: the top windows, the boss row and the dock apart, nothing off screen. The 0.8 floor
+ * always applies. Each value is the shortest passing height measured at widths 960, 1000 and
+ * 1280 in both locales, plus a 30px margin (`DECISIONS.md` D-572).
+ */
+export const UI_SCALE_MIN_HEIGHT: Readonly<Record<UiScale, number>> = {
+  0.8: 0,
+  1: 0,
+  1.25: 520,
+  1.5: 680,
+};
+
+/**
+ * The UI scale the run UI applies: the largest step that is at most the player's setting and fits
+ * a viewport this tall (`08` §11.1, §13). The setting itself is left as the player chose it.
+ */
+export function appliedUiScale(setting: UiScale, viewportHeight: number): UiScale {
+  for (let i = UI_SCALE_CHOICES.length - 1; i > 0; i--) {
+    const step = UI_SCALE_CHOICES[i]!;
+    if (step <= setting && viewportHeight >= UI_SCALE_MIN_HEIGHT[step]) return step;
+  }
+  return UI_SCALE_CHOICES[0]!;
+}
+
+const onResize = (notify: () => void): (() => void) => {
+  window.addEventListener("resize", notify);
+  return () => window.removeEventListener("resize", notify);
+};
+const readHeight = (): number => window.innerHeight;
+/** Server rendering has no window, so nothing clamps there. */
+const noHeight = (): number => Number.POSITIVE_INFINITY;
+
+/** The viewport's height in CSS px, re-read on every window resize. */
+export function useViewportHeight(): number {
+  return useSyncExternalStore(onResize, readHeight, noHeight);
+}
 
 /** `R-28.15`, `R-4.14` — the shake and camera-distance choices, in display order. */
 export { CAM_DISTANCE_SCALE_CHOICES, SHAKE_INTENSITY_CHOICES };

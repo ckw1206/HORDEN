@@ -15,7 +15,7 @@ import {
   type ResultsPersistence,
   type UpgradeCopyResolver,
 } from "../overlays";
-import type { SettingsPort } from "../settings";
+import { appliedUiScale, useViewportHeight, type SettingsPort } from "../settings";
 import { RunUiProvider, useInput, type RunUiStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
@@ -58,7 +58,7 @@ export function RunUiRoot(props: {
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
 }) {
   const settings = useRunSettings(props.settings?.store);
-  const uiScale = settings?.uiScale ?? 1;
+  const uiScale = appliedUiScale(settings?.uiScale ?? 1, useViewportHeight());
   const locale = settings?.locale ?? DEFAULT_LOCALE;
   const inputMethod = useInput((s) => s.method);
   return (
