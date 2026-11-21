@@ -21,7 +21,12 @@ import { playerHandleOf } from "@/sim/player";
 import { essenceLedgerTotal, type RunResult } from "@/sim/progression";
 import { PlayBot, driveRun } from "../harness/play-bot";
 
-const SEED = 1;
+/**
+ * A seed the Classic Normal bot wins as the Emberling with a live non-boss enemy on the victory
+ * tick whose added kill drops loot, so the test fails both without the settle and with the settle
+ * after the loot collection (`DECISIONS.md` D-583).
+ */
+const SEED = 7;
 const MAX_TICKS = 100_000;
 
 interface Played {
