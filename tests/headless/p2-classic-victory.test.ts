@@ -22,16 +22,16 @@ import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
 
 /**
  * The fixed seeds, played as the Emberling (a Mage, `R-20.1`, `R-20.2`) on Normal. Measured
- * (D-568), identical on emulated linux/amd64 and darwin arm64: 7 of 8 win (seed 8 loses in
- * region 1); 6 of the 7 winners are hurt before region 3 (seed 7 enters it unhurt); 7 of 8
- * reach the final boss, and standing still in front of it each takes 2 to 4 boss-move hits.
+ * (D-568), identical on emulated linux/amd64 and darwin arm64: 6 of 8 win (seeds 5 and 8
+ * lose); 5 of the 6 winners are hurt before region 3 (seed 7 enters it unhurt); 6 of 8 reach
+ * the final boss, and standing still in front of it each takes 2 to 4 boss-move hits.
  */
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-/** Victories required of {@link SEEDS}: measured 7, one seed of margin. */
+/** Victories required of {@link SEEDS}: measured 6, no seed of margin. */
 const MIN_VICTORIES = 6;
-/** Victories hurt before region 3 required: measured 6 of 7, one seed of margin. */
+/** Victories hurt before region 3 required: measured 5 of 6, no seed of margin. */
 const MIN_HURT_VICTORIES = 5;
-/** Seeds that must reach the final boss for the R-12.14 check: measured 7, one of margin. */
+/** Seeds that must reach the final boss for the R-12.14 check: measured 6, no margin. */
 const MIN_REACH_FINAL_BOSS = 6;
 /** Ticks of empty input in front of the final boss (20 s at 60 Hz). */
 const STAND_TICKS = 1200;

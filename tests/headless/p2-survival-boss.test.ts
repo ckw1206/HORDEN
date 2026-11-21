@@ -17,10 +17,10 @@ import { PlayBot, driveRun } from "../harness/play-bot";
 const MAX_TICKS = 30_000;
 /**
  * The fixed seeds, played as the Emberling on Easy. Measured (D-568), identical on emulated
- * linux/amd64 and darwin arm64: all 11 reach the first periodic boss.
+ * linux/amd64 and darwin arm64: 10 of 11 reach the first periodic boss (seed 3 does not).
  */
 const SEEDS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
-/** Seeds that must reach the boss: measured 11 of 11, one seed of margin. */
+/** Seeds that must reach the boss: measured 10 of 11, no seed of margin. */
 const MIN_REACH_BOSS = 10;
 /** The seed the determinism check replays. */
 const HASH_SEED = 2;
