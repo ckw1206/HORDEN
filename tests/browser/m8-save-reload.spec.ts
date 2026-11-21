@@ -334,6 +334,7 @@ const FIXTURE_INVENTORY = {
   items: [],
   equipped: { archer: {}, mage: {}, warrior: {} },
   materials: { ember_shard: 0, aether_core: 0 },
+  mendingSigils: 0,
   quarantined: [],
 };
 const FIXTURE_SKILL_TREES = {
@@ -1217,7 +1218,18 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(seeded.starterId, "F1_FRESH_STARTER_ID is the product's STARTER_CREATURE_ID").toBe(
         F1_FRESH_STARTER_ID,
       );
-      expect(seeded.saveVersion, "the fixture is stamped at the build's SAVE_VERSION").toBe("1.6");
+      const buildSaveVersion = /export const SAVE_VERSION: SaveVersion = "([^"]+)";/.exec(
+        readFileSync(
+          resolve(
+            dirname(fileURLToPath(import.meta.url)),
+            "../../src/services/save/migrations/index.ts",
+          ),
+          "utf8",
+        ),
+      )?.[1];
+      expect(seeded.saveVersion, "the fixture is stamped at the build's SAVE_VERSION").toBe(
+        buildSaveVersion,
+      );
       expect(seeded.contentVersion, "the record carries the running registry fingerprint").toBe(
         "m3-1",
       );
