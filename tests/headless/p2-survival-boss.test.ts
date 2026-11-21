@@ -12,10 +12,16 @@ import { PlayBot, driveRun } from "../harness/play-bot";
 
 /** Measured: the first periodic boss starts before tick 12,000 on this seed. */
 const MAX_TICKS = 30_000;
+/**
+ * Seed 2: seed 1's bot dies before the boss since a new ability may replace a skill when the
+ * slots are full (R-10.9, `DECISIONS.md` D-568); seeds 2 to 12 all reach it, with identical runs
+ * on emulated linux/amd64 and darwin arm64.
+ */
+const SEED = 2;
 
 function runSurvival() {
   const sim = createRunSim({
-    runSeed: 1,
+    runSeed: SEED,
     mode: "survival",
     creatureId: "emberling",
     difficulty: "Easy",

@@ -15,6 +15,7 @@ import {
   LEVEL_UP_GRACE_TICKS,
   startRunLoadout,
 } from "@/sim/progression";
+import { RUN_PROGRESSION_PLACEMENT, stateHash } from "@/sim/hash";
 import { buildOfferInput } from "@/sim/systems/level-up-system";
 import { eligiblePool, isEligible } from "@/sim/upgrades";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
@@ -68,6 +69,27 @@ function openOffer(harness: SimHarness): void {
 const isNewAbility = (id: string): boolean => up(id).category === "NewAbility";
 
 describe("skill replace (R-10.9, D-568)", () => {
+  it("R-16.5: the replace target is folded only when present, so a selection without one folds as before", () => {
+    const harness = fullRun();
+    const run = ensureProgression(harness.sim.world);
+    const reader = RUN_PROGRESSION_PLACEMENT.pendingLevelUpSelection.reader;
+    run.pendingLevelUpSelection = { kind: "apply", upgradeDefId: "up_new_cinder_bolt" };
+    expect(reader(run)).toEqual(["apply", "up_new_cinder_bolt"]);
+    const plain = stateHash(harness.sim.world);
+    run.pendingLevelUpSelection = { kind: "skip" };
+    expect(reader(run)).toEqual(["skip", null]);
+    run.pendingLevelUpSelection = {
+      kind: "apply",
+      upgradeDefId: "up_new_cinder_bolt",
+      replaceSlot: 2,
+    };
+    expect(reader(run)).toEqual(["apply", "up_new_cinder_bolt", 2]);
+    const two = stateHash(harness.sim.world);
+    run.pendingLevelUpSelection = { ...run.pendingLevelUpSelection, replaceSlot: 3 };
+    const three = stateHash(harness.sim.world);
+    expect(new Set([plain, two, three]).size).toBe(3);
+  });
+
   it("R-10.9/R-10.6: with every active slot full a NewAbility is eligible and appears on a real screen", () => {
     const harness = fullRun();
     const run = ensureProgression(harness.sim.world);

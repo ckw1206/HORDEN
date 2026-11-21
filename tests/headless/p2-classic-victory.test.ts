@@ -21,15 +21,16 @@ import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
  * The seed the bot wins with, playing the Emberling as the Mage (`R-20.1`, `R-20.2`: 80 base
  * health), on Normal. The victory run asserts a boss-move hit (R-12.14) and the milestone run
  * asserts the bot was hurt before region 3, so the gate takes a seed that wins and satisfies
- * both: seed 6, the first of seeds 1 to 12 that does with the Mage's crit ceiling (R-20.12), measured
- * on emulated linux/amd64 and on darwin arm64 with identical runs. A whole run's path can differ
- * in the last bit of a transcendental between engines (R-16.6); the choice was measured on
- * linux/amd64, the pinned engine. No rule is weakened and the player is never invulnerable.
+ * both: seed 38, the first of seeds 1 to 40 that does since a new ability may replace a skill
+ * when the slots are full (R-10.9, `DECISIONS.md` D-568), measured on emulated linux/amd64 and
+ * on darwin arm64 with identical runs. A whole run's path can differ in the last bit of a
+ * transcendental between engines (R-16.6); the choice was measured on linux/amd64, the pinned
+ * engine. No rule is weakened and the player is never invulnerable.
  */
-const SEED = 6;
+const SEED = 38;
 /** Region 3 entered plus this many ticks, so the final boss's start is observed. */
 const TICKS_PAST_REGION_3 = 300;
-/** Hard cap on a run, ticks. Measured: region 3 is entered near tick 25,400, victory near 33,000. */
+/** Hard cap on a run, ticks. Measured: region 3 is entered near tick 26,000, victory near 36,000. */
 const MAX_TICKS = 100_000;
 /** Tick at which the vacuity run perturbs one frame. */
 const MUTATE_TICK = 5000;

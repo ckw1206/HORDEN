@@ -21,7 +21,8 @@ import {
 } from "@/content/abilities";
 import { EVOLUTION_DEFS, evolutionsById } from "@/content/evolutions";
 import { createRngStreams } from "@/core/rng";
-import { createStartingLoadout, setAbilitySlots } from "@/sim/abilities";
+import { createStartingLoadout, lowestFreeActiveSlot, setAbilitySlots } from "@/sim/abilities";
+import { placesActiveAbility } from "@/sim/progression";
 import {
   appliedCountOf,
   applyUpgrade,
@@ -90,7 +91,15 @@ function runWith(seed: number, ultimate: AbilityDef) {
     };
     const result = generateOffers(offerInput, rng, { ownedTags: new Set() });
     const pick = result.offers.find((o) => touchesAbility(o.effects)) ?? result.offers[0]!;
-    applyUpgrade(state, pick, { upgradeDefId: pick.id, selectionId: selection++ });
+    // R-10.9: a new ability taken with every active slot full replaces slot 1..3.
+    const full = placesActiveAbility(pick) && lowestFreeActiveSlot(slots) < 0;
+    applyUpgrade(
+      state,
+      pick,
+      full
+        ? { upgradeDefId: pick.id, selectionId: selection++, replaceSlot: 1 + (level % 3) }
+        : { upgradeDefId: pick.id, selectionId: selection++ },
+    );
     expect(appliedCountOf(state, pick.id)).toBeGreaterThan(0);
     for (let t = 0; t < TICKS_PER_LEVEL; t += 1) {
       h.sim.world.round.buffDamagePct = 0;
