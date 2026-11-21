@@ -37,6 +37,38 @@ function violations(yaml: string): string[] {
   return found;
 }
 
+/**
+ * The browser shard name `verified` reads a verdict from (D-564, "Verdict reuse"): only a
+ * dispatch's `gpu_args` or `container_options` input marks it, never the repository variables,
+ * so a push run and a dispatch run on the configured host compare like with like.
+ */
+const BROWSER_SHARD_NAME =
+  "name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options) && ', host options' || '' }})";
+
+/** The browser workflow's lines that name a shard job `browser (...)`, trimmed. */
+function shardNames(yaml: string): string[] {
+  return yaml
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("name: browser ("));
+}
+
+describe("the browser shard's verdict mark (D-564)", () => {
+  it("marks a dispatch override and not the repository variables", () => {
+    const names = shardNames(readFileSync(resolve(WORKFLOWS, "browser.yml"), "utf8"));
+    expect(names).toEqual([BROWSER_SHARD_NAME]);
+    expect(names[0]).not.toMatch(/vars\./);
+  });
+
+  it("the check fails on a name that the variables mark, and on a name with no mark", () => {
+    const withVars =
+      "    name: browser (${{ matrix.name }}${{ (inputs.gpu_args || inputs.container_options || vars.CI_BROWSER_GPU_ARGS) && ', host options' || '' }})";
+    expect(shardNames(withVars)).not.toEqual([BROWSER_SHARD_NAME]);
+    expect(shardNames("    name: browser (${{ matrix.name }})")).not.toEqual([BROWSER_SHARD_NAME]);
+    expect(shardNames(`    ${BROWSER_SHARD_NAME}`)).toEqual([BROWSER_SHARD_NAME]);
+  });
+});
+
 describe("workflow files name no host (D-564)", () => {
   it("flags host paths, mounts, host container options, a self-hosted label and a literal runs-on", () => {
     for (const dir of ["home", "opt", "var", "srv", "mnt", "dev"]) {
