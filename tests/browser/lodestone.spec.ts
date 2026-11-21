@@ -58,6 +58,8 @@ interface Flight {
   tick: number;
   regionIndex: number;
   vacuumed: number;
+  /** Every orb and pickup on the ground beyond `FAR_M`, vacuumed or not. */
+  farOnGround: number;
   far: { onGround: boolean; vacuumed: boolean; closerM: number }[];
 }
 
@@ -113,6 +115,7 @@ const flight = (page: Page, track: boolean): Promise<Flight> =>
         tick: world.tick,
         regionIndex: world.stage.regionIndex,
         vacuumed: vacuumed.length,
+        farOnGround: bodies.filter((b) => dist(b) > farM).length,
         far,
       };
     },
@@ -164,6 +167,7 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
       [fn, arg] as const,
     );
   const tick = (): Promise<number> => admin("tick");
+  await tapSim(page);
   let before: Ground | null = null;
   const deadline = Date.now() + 150_000;
   while (before === null && Date.now() < deadline) {
@@ -179,7 +183,8 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
         last = now;
       }
       const held = await ground(page);
-      if (held.loot >= 1 && held.orbs + held.loot >= 3) before = held;
+      const far = (await flight(page, false)).farOnGround;
+      if (held.loot >= 1 && held.orbs + held.loot >= 3 && far >= 1) before = held;
       else await admin("open", false);
     }
     if (before === null) await page.waitForTimeout(500);
@@ -188,7 +193,6 @@ test("@lodestone a granted Lodestone pulls the orbs and loot on the ground into 
   if (before === null) return;
   expect(before.vacuumed).toBe(0);
   await page.screenshot({ path: resolve(SHOTS, "1-before.png") });
-  await tapSim(page);
 
   // Held: drop the Lodestone at the feet and step one tick: `LootSystem` collects it and marks
   // everything then on the ground, after `ExperienceSystem` has moved the orbs, so nothing
