@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { BASE_ITEMS } from "@/content/gear";
 import { LOOT_ITEM_FILES, lootItemKey } from "@/render/models";
 import { MODEL_GLTF_MATERIALS_MAX, MODEL_LOOT_TRIANGLES_MAX } from "@/render/models/joints";
 
-/** R-27.5 for the loot-drop meshes (`23` §8): the committed files, read as bytes. */
+/**
+ * R-27.5 for the committed loot-drop files of `tools/models/loot.py` (`23` §8), read as bytes.
+ * No drop draws them: a gear pickup draws its rarity's container (`R-24.7`).
+ */
 
 const DIR = "public/assets/models/loot";
 
@@ -26,7 +30,7 @@ function read(file: string): { json: Gltf; bytes: number } {
   };
 }
 
-describe.each(Object.entries(LOOT_ITEM_FILES))("loot mesh %s", (_key, file) => {
+describe.each(["loot_sword", "loot_bow", "loot_axe"])("loot file %s", (file) => {
   const { json, bytes } = read(file);
   const prims = json.meshes.flatMap((m) => m.primitives);
 
@@ -58,13 +62,9 @@ describe.each(Object.entries(LOOT_ITEM_FILES))("loot mesh %s", (_key, file) => {
   });
 });
 
-describe("the loot registry", () => {
-  it("maps a gear base item to its mesh key and returns null for one with none (no switch on the item)", () => {
-    expect(lootItemKey("windthread_longbow")).toBe("bow");
-    expect(lootItemKey("ironroot_axe")).toBe("axe");
-    expect(lootItemKey("dawnsplitter_greatsword")).toBe("sword");
-    expect(lootItemKey("ashweave_robe")).toBeNull();
-    expect(lootItemKey("no_such_item")).toBeNull();
-    expect(Object.keys(LOOT_ITEM_FILES).sort()).toEqual(["axe", "bow", "sword"]);
+describe("the loot registry — R-24.7", () => {
+  it("routes no gear base item to a mesh, so every gear drop draws its rarity container", () => {
+    for (const base of BASE_ITEMS) expect(lootItemKey(base.id), base.id).toBeNull();
+    expect(Object.keys(LOOT_ITEM_FILES)).toEqual([]);
   });
 });

@@ -1110,10 +1110,16 @@ Pickups and projectiles are unlit with no outline (`09` §10.9). Sizes are fract
 | `bolt_hostile` (16) | core sphere `1.0d` pale; shell sphere `1.4d` | shell `warning`, core `physical` |
 | `xp_orb` (5) | gem octahedron `1.4d`; inner icosahedron `0.7d`; spins about Y and bobs | `orb_xp`, inner `physical` |
 | `heal_globe` (6) | sphere `1.4d`; plus sign from two boxes `1.0d × 0.3d × 0.3d`; bobs | `orb_heal`, plus `flower_white` |
+| `loot_gear_common` (17) | parcel: a box bundle, two crossing twine bands, a knot and two bow loops on top | body `drop.common`, twine `bark` |
+| `loot_gear_rare` (18) | satchel: a box body on a lying cylinder, a lid band, a front flap, a buckle, a strap of three bars over the top | body `drop.rare`, buckle `flower_gold`, strap `bark` |
+| `loot_gear_epic` (19) | banded chest: a box body, a flat lid, two upright bands and a lid seam band, a lock plate | body `drop.epic`, bands `stone`, lock `ink` |
+| `loot_gear_ultimate` (20) | ornate chest: a box body, a domed lid (a cylinder along X), two dome bands, eight corner caps, a front jewel | body `drop.ultimate`, bands and caps `stone`, jewel `demon_glow` |
 
 `portal`: a torus ring of radius `OBJ_PORTAL_RADIUS_M`, a base cylinder, two crystal pillars (octahedra) beside it, and a face disc scaled by the charge fraction (`07` §9.4); tokens `sanctum_light`, `stone`, `sanctum_mid`, face `sky_horizon`. Outlined, an individual mesh (`09` §3.1).
 
 Props (instanced per kind, each sized by its recipe's extents `(sx, sy, sz)` and placed by `PROP_CONFIG`'s hash scatter, `render/scene/props.ts`): **round tree** (trunk cylinder `0.2sx, 0.5sy` in `bark`; two crown spheres `0.9sx, 0.5sy` at `0.6sy` and `0.8sy` in `leaf_light` and `leaf_dark`); **rock** (icosahedron `sx, 0.8sy, sz`, `stone`); **bush** (three spheres of `0.6sx` in `leaf_light` and `leaf_dark`); **crystal cluster** for region 3 (three octahedra in `sanctum_light`); **flower dot** (`flower_pink`, `flower_gold`, `flower_white`: a sphere `0.3sx` in the matching `flower_*` token); **grass tuft** (three crossed wedges in `grass_mid`). Outlined except tufts and flowers.
+
+The gear rows are R-24.7's containers (`DECISIONS.md` D-566); their sizes live in `render/models/recipes/objects/loot.ts`, inside `MODEL_LOOT_TRIANGLES_MAX` and `MODEL_PROC_PARTS_MAX` (R-27.5).
 
 Ground and sky are `09` §10.9, not recipes.
 

@@ -1203,16 +1203,17 @@ Loot pickups (R-23.12) render from the snapshot like orbs, in instanced sets per
 across ticks. Beams, rings and sparkles are three more pooled sets (`render/scene/loot-actors.ts`,
 `loot-meshes.ts`) filled each frame from the lane pools:
 
-- the item silhouette (one generic mesh for every slot and base, per rarity lane) in the rarity colour,
-  slowly spinning and bobbing (render-only, §10.10);
+- the rarity's container (R-24.7: a parcel, a satchel, a banded chest, an ornate chest; one mesh per
+  rarity lane, whatever the slot or base item) in the rarity colour, slowly spinning and bobbing
+  (render-only, §10.10);
 - the rarity's light beam (R-24.7), an additive unlit cylinder of the rarity's height, absent for
   common;
 - Epic pulses slowly; Ultimate pulses fast and adds a ground ring;
 - materials use their crystal meshes and colours.
 
 `LootCollected` triggers a short pull-in streak to the player and the `08` §16.4 toast. Colour
-tokens join §10.8's palette under the names of R-24.7. Beam height, pulse and silhouette carry the
-tier without colour (`08` §12).
+tokens join §10.8's palette under the names of R-24.7. Beam height, pulse and the container's shape carry
+the tier without colour (`08` §12).
 
 ### 15.4 Skill effects
 

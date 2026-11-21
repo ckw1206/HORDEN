@@ -1874,14 +1874,14 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 
 **R-24.6 — Essence wisps.** Each `EssenceBanked` with a world position (`02` §8.2) spawns a wisp that arcs from that position to the player over `ESSENCE_WISP_FLIGHT_S` and disappears. It is the picture of an award already banked (R-9.3), not a pickup, and it never touches the ground, so it cannot be mistaken for gold (R-24.9). Its size tier follows the amount: below `ESSENCE_WISP_TIER_MEDIUM` small, below `ESSENCE_WISP_TIER_LARGE` medium, else large with a sparkle trail. At most `ESSENCE_WISP_LIVE_MAX` are live; past it the newest is dropped and counted.
 
-**R-24.7 — Drop colours and beams.** Loot pickups (R-23.12) glow in their rarity colour and carry a vertical light beam of their rarity's height; materials have their own shape and colour. Every tier differs in shape or beam height as well as colour (`08` §12).
+**R-24.7 — Drop colours and beams.** Loot pickups (R-23.12) glow in their rarity colour and carry a vertical light beam of their rarity's height; materials have their own shape and colour. A gear pickup is drawn as its rarity's container, whatever the item in it (`DECISIONS.md` D-566). Every tier differs in shape or beam height as well as colour (`08` §12); the four gear containers differ in shape from each other as well.
 
 | Drop | Colour token | Hex | Beam height | Shape |
 |---|---|---|---|---|
-| Gear, common | `drop.common` | `#E8E4DA` | 0 m (no beam) | item silhouette |
-| Gear, rare | `drop.rare` | `#4DA3FF` | `DROP_BEAM_RARE_M` | item silhouette |
-| Gear, epic | `drop.epic` | `#B45CFF` | `DROP_BEAM_EPIC_M` | item silhouette, slow pulse |
-| Gear, ultimate | `drop.ultimate` | `#FFB21E` | `DROP_BEAM_ULTIMATE_M` | item silhouette, fast pulse and ground ring |
+| Gear, common | `drop.common` | `#E8E4DA` | 0 m (no beam) | parcel: a wrapped bundle tied with twine |
+| Gear, rare | `drop.rare` | `#4DA3FF` | `DROP_BEAM_RARE_M` | satchel: a bag with a flap and a strap |
+| Gear, epic | `drop.epic` | `#B45CFF` | `DROP_BEAM_EPIC_M` | banded chest: a small chest with metal bands; slow pulse |
+| Gear, ultimate | `drop.ultimate` | `#FFB21E` | `DROP_BEAM_ULTIMATE_M` | ornate chest: a domed lid and corner caps; fast pulse and ground ring |
 | Ember Shard | `drop.shard` | `#3FD6C4` | 0 m | small crystal |
 | Aether Core | `drop.core` | `#E05BB5` | 0 m | large crystal |
 | XP orb small / medium / large | `xp.small` / `xp.medium` / `xp.large` | `#7FE3FF` / `#4CF08A` / `#C07BFF` | 0 m | sphere |

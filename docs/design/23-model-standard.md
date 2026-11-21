@@ -209,17 +209,15 @@ is built in the script (the pack has none).
 
 **Loot-drop meshes.** Three weapon pickups (`sword`, `bow`, `axe`) are built by `tools/models/loot.py` from the same pack into
 `public/assets/models/loot/`: static, centred on the pivot, flat palette slots, at most
-`MODEL_LOOT_TRIANGLES_MAX` triangles. `render/models/loot-items` is the registry (a lookup,
-no switch): a gear base item id gives a mesh key, and an item with no entry keeps the rarity
-marker (`R-24.7`). The render snapshot's loot row names its item through the optional
-`lootItems` lane (`02` §9.1, a read-only projection: no sim state, not in the `R-16.5`
-fold). `render/scene/loot-item-meshes` loads the meshes; the bridge routes a gear pickup whose
-item has an enabled mesh into that mesh's pool and collapses the rarity silhouette of its
-row (the beam and ring keep the row's position); a mesh that has not loaded is never
-enabled, so the marker stays. Three base items have a mesh (the longbow, the axe, the
-greatsword); a shield, hammer or dagger mesh is built when a base item needs one (none has an
-off-hand slot or such a weapon type). An item mesh is drawn still for now (it does not yet spin or bob like the rarity
-silhouette it replaces, `09` §15.3).
+`MODEL_LOOT_TRIANGLES_MAX` triangles. No drop draws them: a gear pickup draws its rarity's
+container, a procedural recipe (`R-24.7`, `DECISIONS.md` D-566). The files and the script stay;
+`loot-glb.test.ts` still holds the files to `R-27.5` and `characters-skin.test.ts` reads
+`loot_sword.glb` for `R-27.16`. `render/models/loot-items` is the registry (a lookup, no switch)
+from a gear base item id to a mesh key, and it maps no item. The render snapshot's loot row
+still names its item through the optional `lootItems` lane (`02` §9.1, a read-only projection:
+no sim state, not in the `R-16.5` fold), and the bridge would route a row whose item had an
+enabled mesh into that mesh's pool (`render/scene/loot-item-meshes`); with no item mapped,
+no pool is made and nothing is loaded.
 
 **Class icons.** The build also renders a 128-pixel head-and-shoulders still of each class
 (`<class>-icon.png`, transparent) for the camp roster and the creature collection, where a

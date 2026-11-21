@@ -2260,6 +2260,21 @@
 - **Reversal:** set the Mage's `critChanceMax` to 1.0, drop the two `classIds`, the override and Pyre Focus's stat change; R-20.12 gets a tombstone.
 - **Date:** 2026-11-21. Owner to confirm.
 
+## D-566 — Gear drops are drawn as containers, one per rarity (rule R-24.7)
+
+- **Source:** after a playtest the owner asked to show equipment drops as special models: a chest, a bag, a parcel. The coordinator's rulings under the owner's standing authority, **owner to confirm**.
+- **Decision:**
+  1. Only gear item pickups (R-23.12) change. Materials (R-24.7's crystal rows) and gold (R-24.9) keep their shapes.
+  2. R-24.7's four Gear rows change from one generic item silhouette to one container per rarity: Common a **parcel** (a wrapped bundle tied with twine), Rare a **satchel** (a bag with a flap and a strap), Epic a **banded chest** (a small chest with metal bands), Ultimate an **ornate chest** (a domed lid and corner caps).
+  3. The rarity colours, beams, pulses, the Ultimate ground ring, the spin and bob and the reduced-motion behaviour are unchanged. Each tier differs from the others in shape as well as beam height, so rarity reads without colour (`08` §12).
+  4. The containers are original procedural low-poly recipes from primitives in `render/models/recipes/objects/loot.ts`, on the four existing gear lanes: no new lane and no new draw call. Each stays inside `MODEL_LOOT_TRIANGLES_MAX` and `MODEL_PROC_PARTS_MAX` (R-27.5). As built: parcel 68 triangles in 6 parts, satchel 116 in 8, banded chest 72 in 6, ornate chest 236 in 13.
+  5. The three weapon `.glb` drop routes (sword, bow, axe) are retired: the registry in `render/models/loot-items` maps no base item, so no item pool is made and no `.glb` is loaded for a drop. `public/assets/models/loot/*.glb` and `tools/models/loot.py` stay; the only remaining readers are two tests (`loot-glb.test.ts` for R-27.5, `characters-skin.test.ts` for R-27.16). The `lootItems` snapshot lane and the bridge's item-pool path remain, unused; removing them touches `sim/snapshot`, `render/scene/snapshot-bridge` and `render/scene/create-run-renderer` and is left for a change scoped to those files.
+- **Why:** a shape per rarity reads at a glance and keeps the tier legible without colour; containers say "a reward to pick up" without promising a particular item, and three weapon meshes covered only three base items.
+- **Amended in the same change:** `01` R-24.7, `09` §15.3, `16` §12.4, `23` §8.
+- **Tests:** `tests/unit/render/models/recipes-loot.test.ts` (each tier inside both caps; the four pairwise distinct by shape and by bounding box), `tests/unit/render/models/loot-glb.test.ts` and `tests/unit/render/scene/loot-item-routing.test.ts` (no base item routes to a mesh; a weapon pickup stays on its rarity lane), `tests/browser/b4-loot.spec.ts` (`artifacts/browser/B4-gear-containers.png`, the four tiers dropped together).
+- **Reversal:** restore the four gear recipes and the three registry rows from git history.
+- **Date:** 2026-11-21. Owner to confirm.
+
 ## D-570 — The camera's screen-right is `(-cos yaw, 0, sin yaw)`: strafe, left stick, right-stick look and mouse look follow it
 
 - **Source:** the owner reported, playtesting `dev`, that `A` moved the player towards screen-right and `D` towards screen-left with the camera behind the player.

@@ -4,9 +4,10 @@
  *
  * A gear pickup row names its base item (`RenderSnapshot.lootItems`); when the item has a mesh
  * (`render/models` `lootItemKey`) the bridge routes the row into that mesh's pool and the run
- * draws the item instead of the generic rarity silhouette. The rarity beam and ring stay the
- * rarity's (`loot-actors`). A mesh that has not loaded, or failed to, is never enabled, so the
- * pickup keeps its rarity marker.
+ * draws the item instead of the rarity container. The rarity beam and ring stay the rarity's
+ * (`loot-actors`). A mesh that has not loaded, or failed to, is never enabled, so the pickup
+ * keeps its rarity container. No base item has a mesh (`R-24.7`), so no key is listed, no pool
+ * is made and nothing is loaded.
  */
 
 import { BASE_ITEMS } from "@/content/gear";
