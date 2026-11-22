@@ -920,6 +920,7 @@ InputFrame {
 
 **R-15.4 — Run reward calculation.** Run rewards are the sum of (a) all Essence banked during the run (kills, elites, bosses), (b) the completion bonus (R-15.3), and (c) the survival scoreboard Essence in Survival. The total is added to the persistent Essence balance at `RUN_RESULTS` and the transaction is persisted once (R-18.8).
 **Amendment (`DECISIONS.md` D-583).** "All Essence banked during the run" includes every enemy that dies on the tick the run ends. On a victory the kill rewards of R-9.3 for that tick's deaths (Essence, kill tally and loot) are settled before the result is built, so the result's `essenceEarned` and `essenceBySource` equal the run's ledger and nothing is banked after the run result is built (R-14.10 as amended).
+**Amendment (`DECISIONS.md` D-586).** The in-run total may be fractional (R-9.6 converts capped XP at a fractional rate). The persistent Essence balance receives `floor(total)`; the fraction under 1 is dropped. `totalEssenceEarned` (R-15.1) accumulates the same floored value, and the results screen shows it.
 
 **R-15.5 — Permanent upgrades. RETIRED (tombstone).** Replaced by R-15.15 (the Lab is retired). The five upgrades, their cost formulas and `META_UPGRADE_LEVEL_MAX` no longer apply.
 

@@ -83,6 +83,16 @@ function counterContribution(value: number): number {
 }
 
 /**
+ * The whole Essence a settle adds for an earned total: `floor(essenceEarned)`
+ * (R-15.4, `DECISIONS.md` D-586). The in-run total may be fractional (R-9.6);
+ * the fraction under 1 is dropped. The balance, `totalEssenceEarned` and the
+ * results screen's Essence total all read this value.
+ */
+export function settledEssence(essenceEarned: number): number {
+  return Math.floor(essenceEarned);
+}
+
+/**
  * Fold the run's `RunResult` onto the current durable statistics, field by
  * field per the 05 §11.2 table (`05-progression-meta.md`), and return
  * a FRESH `StatisticsDoc` (inputs never mutated; purity asserted in
@@ -123,9 +133,10 @@ function counterContribution(value: number): number {
  * - `bestRunScore`       `max(current, result.score)` (05 §11.2; int ≥
  *                          0, `12-save.md`; R-1.13 — a Classic score of 0
  *                          can never lower a stored best).
- * - `totalEssenceEarned` `+= result.essenceEarned` (05 §11.2;
+ * - `totalEssenceEarned` `+= settledEssence(result.essenceEarned)` (05 §11.2;
  *                          `12-save.md` "accumulates `RunResult.essenceEarned`
- *                          … a lifetime gross figure", int ≥ 0).
+ *                          … a lifetime gross figure", int ≥ 0; the
+ *                          floored value the balance receives, R-15.4).
  */
 export function foldStatistics(
   current: StatisticsDoc,
@@ -142,6 +153,6 @@ export function foldStatistics(
     totalPlaytimeS: current.totalPlaytimeS + result.runTimeS,
     bestSurvivalTimeS: Math.max(current.bestSurvivalTimeS, result.survivalSeconds),
     bestRunScore: Math.max(current.bestRunScore, result.score),
-    totalEssenceEarned: current.totalEssenceEarned + result.essenceEarned,
+    totalEssenceEarned: current.totalEssenceEarned + settledEssence(result.essenceEarned),
   };
 }

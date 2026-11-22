@@ -2648,3 +2648,13 @@
 - **Effect on hashes:** none on the recorded replays; `golden.bin` and `rich.bin` hash as before (`pnpm run test:determinism` passes unchanged).
 - **Reversal:** remove the `settleDeaths` call in `stage-system.ts` (and fold `settleDeaths` back into `RewardSystem.run`), the R-15.4 amendment, the `02-simulation.md` §5.4 sentence and the test.
 - **Date:** 2026-11-22.
+
+## D-586 — Settle adds whole Essence; the load repair floors a fractional currency field (rules R-15.4 amendment, R-9.6, R-15.10)
+
+- **Source:** a fractional Essence total wiped the whole balance. At the level cap R-9.6 banks `amount × XP_ORB_VALUE_TO_ESSENCE` per XP award, so `RunResult.essenceEarned` can be fractional. The settle added it unrounded, and on the next load `validateCurrencyDoc` repaired the non-integer balance (declared integer ≥ 0, `12-save.md` §2.1) to `0`: `{ essenceBalance: 742.5 }` loaded as `0`.
+- **Decision 1:** the settle adds `floor(essenceEarned)` (`settledEssence`, `services/save/stats.ts`), the one value used for the balance, `RunResultCommitted.essenceAdded`, `totalEssenceEarned` and the results screen's Essence total. The fraction under 1 is dropped. The sim keeps the fractional in-run total; R-9.6 is unchanged.
+- **Decision 2:** a finite, non-negative, non-integer `essenceBalance`, `goldBalance` or `totalEssenceEarned` loads as `floor(value)` with the repair action `fraction-floored` (`12-save.md` §7.3), not `0`. Negative, non-finite and non-number values repair as before (§7.4).
+- **Save version:** not bumped. §6.1 moves `saveVersion` for a change of a record's shape; this changes no shape, only what the settle writes and how one repair resolves.
+- **Tests:** `tests/save/gate/essence-fraction.test.ts` (settle, repair, and a headless capped-XP run settled, saved and reloaded through `SaveService`), `tests/unit/ui/results.test.tsx` (the floored total); `tests/save/schema/validate-inventory.test.ts` now expects a `goldBalance` of 1.5 to load as 1, not 0.
+- **Reversal:** make `settledEssence` the identity, drop `floorFraction` from the three field rules in `validate.ts`, and remove the R-15.4 amendment and the `12-save.md` sentences.
+- **Date:** 2026-11-22. The coordinator's ruling, owner to confirm.

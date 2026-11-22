@@ -17,6 +17,7 @@ import { classById } from "@/content/classes";
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { baseItemById } from "@/content/gear";
 import type { GearRarity } from "@/content/keys";
+import { settledEssence } from "@/services/save";
 import {
   fill as fillTemplate,
   formatNumber,
@@ -199,7 +200,7 @@ export interface ResultsView {
   readonly essenceRows: readonly ResultsRow[];
   /** How many ledger sources were zero, folded into one line. */
   readonly essenceZeroCount: number;
-  /** `essenceEarned`, as the summary reports it. */
+  /** The whole Essence the settle adds, `floor(essenceEarned)` (`R-15.4`), so it matches the balance. */
   readonly essenceTotal: string;
   readonly unlocks: readonly ResultsUnlock[];
   /** The first {@link RECAP_SHOWN} picks, in pick order (F5). */
@@ -353,7 +354,7 @@ export function buildResultsView(
     })),
     essenceRows,
     essenceZeroCount,
-    essenceTotal: formatNumber(summary.essenceEarned, locale),
+    essenceTotal: formatNumber(settledEssence(summary.essenceEarned), locale),
     unlocks: summary.unlocksEarned.map((id) => unlockCard(id, locale)),
     recap: recap.slice(0, RECAP_SHOWN),
     recapMore: Math.max(0, recap.length - RECAP_SHOWN),

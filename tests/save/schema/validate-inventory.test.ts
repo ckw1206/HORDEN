@@ -207,7 +207,7 @@ describe("D9 / D1 — clamps (12 §16.3)", () => {
     expect(gold(GOLD_BALANCE_MAX)).toBe(GOLD_BALANCE_MAX); // control: the cap itself is legal
     expect(gold(-1)).toBe(0);
     expect(gold("9")).toBe(0);
-    expect(gold(1.5)).toBe(0);
+    expect(gold(1.5)).toBe(1); // a fraction floors, never wipes (12 §7.3, D-586)
     const missing = validateCurrencyDoc({ essenceBalance: 1 });
     expect(missing.status).toBe("repaired");
     if (missing.status === "repaired") expect(missing.value.goldBalance).toBe(0);

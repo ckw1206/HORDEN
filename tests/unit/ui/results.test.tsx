@@ -221,6 +221,10 @@ describe("Essence split (R-15.4, 08 §8.3)", () => {
     expect(view.essenceTotal).toBe(String(summary.essenceEarned));
   });
 
+  it("R-15.4: a fractional total shows floor(essenceEarned), the amount the settle adds", () => {
+    expect(buildResultsView({ ...summary, essenceEarned: 742.7 }).essenceTotal).toBe("742");
+  });
+
   it("shows every one of the nine sources that earned something, with its label", () => {
     const nine: RunResultSummary = {
       ...summary,

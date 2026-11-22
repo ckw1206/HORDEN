@@ -128,6 +128,8 @@ export type SaveRepairAction =
   | "enum-defaulted"
   /** Present but outside the field's declared type grammar → the field's default (F3 "repair-with-defaults (per field)"). */
   | "out-of-grammar-defaulted"
+  /** A finite, non-negative, non-integer value in a whole-currency field → `floor(value)` (§7.3, `12-save.md`; R-15.4). */
+  | "fraction-floored"
   /** A map entry outside the entry grammar → the entry removed (F3, `12-save.md` §7.3; removals are logged, never silent). */
   | "entry-dropped"
   /** `ownedCreatureIds` sorted + deduped (§5.4 table row, `12-save.md`). */
@@ -209,15 +211,22 @@ interface NumericFieldRule {
   readonly default: number;
   /** Rulebook ID / doc line behind the field's declaration (for the repair log). */
   readonly rule: string;
+  /**
+   * A whole-currency field: a finite in-range non-integer is floored, not
+   * defaulted, so a fractional settle never wipes the balance (`12-save.md`
+   * §7.3; R-15.4).
+   */
+  readonly floorFraction?: boolean;
 }
 
 /**
  * The one numeric-field repair ladder, §7.4 order: absent → default;
  * wrong type → default (F3 per-field); non-finite → default;
- * outside range → nearest bound; non-integer where the schema
- * declares int → default (the declared grammar, `12-save.md` "integer ≥ 0"
- * etc. — F3 per-field default repair; no rounding direction is
- * invented because the docs state none); an int beyond
+ * outside range → nearest bound; non-integer in a whole-currency field
+ * (`floorFraction`) → `floor(value)` (`12-save.md` §7.3, R-15.4);
+ * any other non-integer where the schema declares int → default (the
+ * declared grammar, `12-save.md` "integer ≥ 0" etc. — F3 per-field default
+ * repair); an int beyond
  * `Number.MAX_SAFE_INTEGER` → the class (beyond it `Number.isInteger`
  * is a lie, so the declared int grammar is what fails); `-0` → the declared
  * bound `0` (because canonical bytes already spell it `0`).
@@ -280,6 +289,17 @@ function repairNumericField(
       to: fieldRule.max,
     });
     return fieldRule.max;
+  }
+  if (fieldRule.int && fieldRule.floorFraction === true && !Number.isInteger(value)) {
+    const floored = Math.floor(value);
+    repairs.push({
+      path: fieldPath,
+      action: "fraction-floored",
+      rule: `12-save.md §7.3; ${fieldRule.rule}`,
+      from: value,
+      to: floored,
+    });
+    return floored;
   }
   if (fieldRule.int && !Number.isInteger(value)) {
     repairs.push({
@@ -387,6 +407,7 @@ function buildCurrencyDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
       max: Number.POSITIVE_INFINITY,
       default: defaults.essenceBalance,
       rule: "12-save.md §2.1 (R-15.4, R-15.10)",
+      floorFraction: true,
     },
     repairs,
   );
@@ -400,6 +421,7 @@ function buildCurrencyDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
       max: GOLD_BALANCE_MAX,
       default: defaults.goldBalance,
       rule: "12-save.md §16.1 (R-23.17)",
+      floorFraction: true,
     },
     repairs,
   );
@@ -1005,7 +1027,13 @@ const STATISTICS_RULES: Record<keyof StatisticsDoc, Omit<NumericFieldRule, "defa
   totalPlaytimeS: { int: false, min: 0, max: Number.POSITIVE_INFINITY, rule: "R-15.1" },
   bestSurvivalTimeS: { int: false, min: 0, max: Number.POSITIVE_INFINITY, rule: "R-15.1" },
   bestRunScore: { int: true, min: 0, max: Number.POSITIVE_INFINITY, rule: "R-15.1, R-1.13" },
-  totalEssenceEarned: { int: true, min: 0, max: Number.POSITIVE_INFINITY, rule: "R-15.1" },
+  totalEssenceEarned: {
+    int: true,
+    min: 0,
+    max: Number.POSITIVE_INFINITY,
+    rule: "R-15.1",
+    floorFraction: true,
+  },
 };
 
 /** The nine names, derived from the table above — one spelling, zero drift. */

@@ -80,7 +80,7 @@ D1–D5 (D2 retired, §2.2), D7, D9 and the D8 map's account half live in one `p
 | `essenceBalance` | `number` (integer ≥ 0) | `0` | R-15.4, R-15.10 |
 | `goldBalance` | `number` (integer `0..GOLD_BALANCE_MAX`) | `0` | R-23.17 (added at `"1.2"`, §16) |
 
-Essence is **never lost** on a failed run (R-15.10); the balance only ever increases via settle (05 §8.2) or decreases via a skill-tree point (R-22.14, §16.4), or is cleared by the player's own progress reset (R-15.14). Gold is a second scalar with its own rules (R-23.17: earned only from pickups and salvage refunds, spent only at camp, capped).
+A settle adds `floor(RunResult.essenceEarned)` (R-15.4, `DECISIONS.md` D-586): the in-run total may be fractional, the balance stays an integer. A stored non-integer balance is repaired to `floor(value)`, not to `0` (§7.3). Essence is **never lost** on a failed run (R-15.10); the balance only ever increases via settle (05 §8.2) or decreases via a skill-tree point (R-22.14, §16.4), or is cleared by the player's own progress reset (R-15.14). Gold is a second scalar with its own rules (R-23.17: earned only from pickups and salvage refunds, spent only at camp, capped).
 
 ### 2.2 D2 Permanent upgrades
 
@@ -110,7 +110,7 @@ Exactly `05-progression-meta.md` §11.1 `PersistentStats`; field names are copie
 | `bestRunScore` | `number` (int ≥ 0) | `0` | R-15.1, R-1.13 |
 | `totalEssenceEarned` | `number` (int ≥ 0) | `0` | R-15.1 |
 
-`creaturesUnlocked` is stored (R-15.1 requires the counter) but is **recomputed** from D3 on every load and every settle, never accumulated independently (05 §11.4). `totalEssenceEarned` accumulates `RunResult.essenceEarned` (05 §11.2); it is a lifetime gross figure and is **not** the same as `essenceBalance` (which is net of purchases).
+`creaturesUnlocked` is stored (R-15.1 requires the counter) but is **recomputed** from D3 on every load and every settle, never accumulated independently (05 §11.4). `totalEssenceEarned` accumulates `floor(RunResult.essenceEarned)`, the amount the balance receives (05 §11.2; R-15.4, D-586); it is a lifetime gross figure and is **not** the same as `essenceBalance` (which is net of purchases).
 
 ### 2.5 D5 Completed stages
 
@@ -879,6 +879,8 @@ Each class states the outcome (repair-with-defaults / partial recovery / refuse-
 | **F5** | a migration step throws, or no step bridges the gap | **refuse-and-start-fresh** — original untouched, quarantined copy taken | "Your saved progress is from an older format we couldn't upgrade. A fresh profile was started; your old save is kept for support." |
 | **F6** | integrity bad **and** backup bad (primary + backup both **read** and both unusable) | **refuse-and-start-fresh** — both quarantined | "Your saved progress could not be read. A fresh profile was started." |
 
+**F3 — whole-currency fractions.** A finite, non-negative, non-integer value in a whole-currency field (`currency.essenceBalance`, `currency.goldBalance`, `statistics.totalEssenceEarned`) is repaired to `floor(value)` with the action `fraction-floored`, logged with the field path; it is never defaulted to `0`, because defaulting would erase earned currency (R-15.10, `DECISIONS.md` D-586). Every other declared-int field with a non-integer value still takes its default (`out-of-grammar-defaulted`). A negative, non-finite or non-number value in a currency field is repaired by §7.4 as before.
+
 **F3 note.** Repair is silent in the common case (a missing optional field filled with its default, an unknown future field dropped). It is **not** silent when repair *removes earned data* — a dropped meta-upgrade key, a dropped owned creature, **or a dropped `characters[id]` record that held non-default values** — in which case the loader logs it and, if the removed item is player-visible (an owned creature, or a character's rank/personal best), shows a one-line note ("One unlock referenced content that is no longer present."). No repair ever fabricates a replacement. **A dropped D8 record that held only defaults is deleted silently** — nothing the player earned was removed.
 
 **Scope note — which record a class applies to (§6.10).** F1–F6 above are written for the single `profile` record. Applied to the **`characters` store** they are **per record**: F1 reads one character as `defaultCharacter()`; F2 tries `characters_backup[id]`; F4/F5 **drop that character's entry** rather than starting a fresh profile; F6 resets **that character** to its default. **A D8 failure never produces a fresh `defaultProfile()`** and never blocks play. The `settings` record keeps the whole-record meaning §10.2 gives it. This is a scoping clarification of the existing classes — **no new class, no new `R-*` ID**.
@@ -1168,7 +1170,7 @@ The rule is R-15.4 ("a run's Essence is banked exactly once") and the state mach
 
 ### 11.2 Why one transaction, not two
 
-The three things that must be true together — `essenceBalance` increased, the unlock recorded, and `lastSettledRunId = runId` — are written in **one** `readwrite` transaction (§8.3). If they were split, a crash between them could bank the Essence without recording `lastSettledRunId` (→ a re-delivery double-banks) or record `lastSettledRunId` without banking (→ the Essence is lost silently). The single transaction makes "banked" and "marked banked" the same event, which is the whole point of the §8.3 state machine.
+The three things that must be true together — `essenceBalance` increased by `floor(essenceEarned)` (R-15.4), the unlock recorded, and `lastSettledRunId = runId` — are written in **one** `readwrite` transaction (§8.3). If they were split, a crash between them could bank the Essence without recording `lastSettledRunId` (→ a re-delivery double-banks) or record `lastSettledRunId` without banking (→ the Essence is lost silently). The single transaction makes "banked" and "marked banked" the same event, which is the whole point of the §8.3 state machine.
 
 ### 11.3 Reload after a crash between the run ending and the write completing
 

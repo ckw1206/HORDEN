@@ -35,8 +35,8 @@
  * | `runSeed`                 | `profile.lastSettledRunId` (commit)    | `12-save.md`; 05 |
  * | `runSeed`                 | the duplicate guard                    | `12-save.md` |
  * | `runSeed`                 | `event.runId` (`runId == runSeed`)     | 05; `02` §8.2; `core/events/index.ts` |
- * | `essenceEarned`           | D1 `essenceBalance +=`                 | 05 §8.2 step 3; R-15.4 `01-core-rules.md`; `12-save.md` "only ever increases via settle" |
- * | `essenceEarned`           | `event.essenceAdded`                   | 05 §8.2 step 7 |
+ * | `essenceEarned`           | D1 `essenceBalance += floor(…)`        | 05 §8.2 step 3; R-15.4 `01-core-rules.md`; `12-save.md` "only ever increases via settle" |
+ * | `essenceEarned`           | `event.essenceAdded` (floored)         | 05 §8.2 step 7; R-15.4 |
  * | the new D1 balance        | `event.newBalance`                     | 05; `12-save.md` |
  * | `unlocksEarned`           | D3 merge via `unlocks.ts`              | 05 §8.2 step 4; `12-save.md` sorted/unique; R-15.7 |
  * | merged D3 size            | D4 `creaturesUnlocked` (derived)       | 05 §11.4; `12-save.md` |
@@ -98,7 +98,7 @@ import type { RunResult } from "@/sim";
 import { cloneInventory, creditLoot, type LootCreditReport } from "./inventory";
 import { cloneSkillTrees } from "./skill-tree";
 import { mergeUnlocks } from "./unlocks";
-import { foldStatistics } from "./stats";
+import { foldStatistics, settledEssence } from "./stats";
 import type { ProfileDoc, ProgressDoc, StageId } from "./types";
 
 /**
@@ -161,7 +161,7 @@ function stagesAfterSettlement(
  * (`12-save.md`), and run seeds are non-zero by §11.1, so a fresh
  * profile can never false-positive the guard for a legal payload.
  *
- * First settle: D1 balance += `essenceEarned` (05 §8.2, R-15.4), the run's loot ledger credited
+ * First settle: D1 balance += `floor(essenceEarned)` (05 §8.2, R-15.4), the run's loot ledger credited
  * to D1 gold and D9 (R-23.14, R-23.8, R-23.17; `inventory.ts`), D3 =
  * `mergeUnlocks` of `unlocksEarned` (sorted/unique/starter in
  * `unlocks.ts`), D5 = `stagesAfterSettlement` (the Classic-victory completion,
@@ -181,9 +181,11 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
     return { doc: profile, event: null, loot: null };
   }
 
-  // Step 3 (05): D1 essence delta. R-15.4 (01) — the whole earned
-  // total lands; a failure run banks what it banked (R-15.10, 01).
-  const essenceAdded = result.essenceEarned;
+  // Step 3 (05): D1 essence delta. R-15.4 (01) — the balance receives the
+  // whole Essence of the earned total, `floor(essenceEarned)`: the in-run total
+  // may be fractional (R-9.6) and the balance is an integer (12-save.md §2.1).
+  // A failure run banks what it banked (R-15.10, 01).
+  const essenceAdded = settledEssence(result.essenceEarned);
   const newBalance = profile.currency.essenceBalance + essenceAdded;
 
   // Step 4 (05): D3 merge (dedupe + sort + starter, 12-save.md).
