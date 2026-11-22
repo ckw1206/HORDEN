@@ -2,6 +2,17 @@
 
 Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-23 at the end of the session, after the Mage and Brutal ship. Earlier ships are in `DECISIONS.md` and git history.
 
+## Start here (next session)
+
+`dev` is red on CI (3 tests) and on one Browser shard; nothing else is in flight and no branch waits to ship. In order:
+
+1. Make `dev` green: the three CI reds and the p15 Browser shard under Verification, each with its next step. All but the boss-move timeout come from the slower Mage (`9fb64194`) changing which seeds win.
+2. Fix the review findings left open on `9fb64194` (Open items).
+3. Class balance: the Warrior (Open items).
+4. Wave 4 step 6, then wave 5 (needs the owner's asset packs).
+
+The next free decision ID is **D-599**. Ship to `dev` by fast-forward only (`git push origin <sha>:dev`); the CI runner and how to switch it back are in `README.md` ("Switching CI back to GitHub-hosted runners") and charter §6. Shell access to the self-hosted runner host is not in the repo: ask the owner.
+
 **Ship rule this session (owner override, 2026-11-22):** from the spawn-clock ship onward, fixes went to `dev` after local typecheck, lint, the tests for the changed files and one quick fresh review, without a CI and Browser pair first. CI and Browser run on the last `dev` commit (a push to `dev` starts both). Before that point every ship had a green CI and Browser pair on one SHA on the Deck.
 
 ## Shipped this session (`dev`)
@@ -26,8 +37,9 @@ Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-23 at the end of t
 
 ## In progress (not on `dev`)
 
-- None. `tune/mage-attack-speed` shipped as `9fb64194`.
-- Archer arrow-attribute balance measurement: pushed by the owner as `measure/archer-attribute-balance` @ `77e8bd0b` (probe `tests/measure/archer-attribute-damage.measure.test.ts`, handoff `docs/handoff/archer-attribute-balance.md`). Not for `dev` as is; key results below.
+No code work is in progress. All local worktrees and merged local branches were removed at the end of this session.
+
+- Archer arrow-attribute balance measurement: pushed as `measure/archer-attribute-balance` @ `77e8bd0b` (probe `tests/measure/archer-attribute-damage.measure.test.ts`, handoff `docs/handoff/archer-attribute-balance.md`). Not for `dev` as is; key results below.
 
 ### Archer arrow attributes, measured
 
@@ -43,15 +55,13 @@ Controlled damage (Archer standing still, 60 s, seeds 1–10; gain over plain sw
 
 Whole runs, Normal, seeds 1–40: with no build, forced lightning won 33/40 at D-591 and 5/40 with the bounce factor at 0.12; the plain bot wins 3/40. With the mid build every variant wins 39–40/40. Ice showed no defensive value at Normal; measure it at Hard. Chain Fletching (B2, +1 bounce) is not yet measured at 0.05.
 
-Cross-class, Normal mid, seeds 1–40: **Archer 39/40, Mage 25/40, Warrior 2/40.** The Archer was already 39/40 before D-591. The Warrior is far behind; part of the gap may be the play bot (it kites), but it needs a look.
+Cross-class, Normal mid, seeds 1–40: **Archer 39/40, Mage 16/40 (25/40 before the D-594 slowdown), Warrior 2/40.** The Archer was already 39/40 before D-591. The Warrior is far behind; part of the gap may be the play bot (it kites), but it needs a look.
 
 ## Verification
 
 - CI and Browser on `187e7470` (spawn clock): CI green (45019655248); Browser failed 2 specs (skill-tree price literal, rewards spec dying before its level-up), fixed in `ef7c3d56`.
 - Final Browser on `c3383972`: **green**, all six shards (run 45040108554).
-- Final CI on `56f64db5`: **red**, 2 failed / 8,179 passed (run 45040179806). Both are in the `gates` project:
-  1. `tests/headless/difficulty-calibration-midbuild.test.ts`, "Normal/mid: wins 12 to 20 of 40 (R-11.25)": **25 of 40**, above R-11.25's 0.50. It was 19 at `187e7470`. Something shipped since made Normal mid easier for the Emberling bot. Suspects, in order: the boss placement rule (`e1be1e2a`, D-592), and removing the four arrow cards from the shared upgrade pool (`954abb58`, D-591), which changes the offer draws for every class. **Next:** run that file (or `tools/balance-probe.mjs --mode bot --seeds 40 --difficulty Normal --build mid`) on `187e7470`, `1497b722`, `954abb58`, `e1be1e2a` and `56f64db5` to find the commit; then retune by the D-582 method (or re-take MEASURED if the targets hold under the 80-seed probe) and amend D-569.
-  2. `tests/headless/p2-classic-victory.test.ts`, "boss moves land on a player standing in front of the final boss" (R-12.14): **timed out at 410 s**. Probably more seeds reach the final boss now; measure its CI time and size the timeout per D-582 (d), or fix together with item 1.
+- CI on `56f64db5`: red, 2 failed (run 45040179806): the Normal mid calibration count (25/40, above R-11.25's 0.50) and the boss-move timeout. The calibration red is fixed by `9fb64194` (D-598 re-took MEASURED; Normal mid is 16/40); the timeout is still open (below).
 - **Final CI on `9fb64194` (Mage + Brutal): red, 3 failed / 8,178 passed (run 45062506772).** The four calibration files are now green (the 25/40 red is gone).
   1. `tests/headless/p2-classic-victory.test.ts`, boss moves (R-12.14): timed out at 484 s against 410 s. Inherited from `56f64db5`. Measure its CI time and size the timeout per D-582 (d), or cut its seed list.
   2. `tests/headless/ashen-highlands-guardian.test.ts`, "regions 1, 2, 3 in order" (R-26.1/R-26.5): the seeded run now stops after 2 regions. New with `9fb64194` (the slower Mage); re-pick that test's seed by the D-583 method.
@@ -74,11 +84,18 @@ Cross-class, Normal mid, seeds 1–40: **Archer 39/40, Mage 25/40, Warrior 2/40.
 
 ## Open items
 
-- Class balance: the Warrior wins 2/40 on Normal mid against the Archer's 39/40 and the Mage's 25/40 (see above).
+- Review findings on `9fb64194`, open (no Blocker or High):
+  - Medium: `tests/unit/app/p15-gate-bot.test.ts` comments (the long grid "frames the crowd in 71 of 72 cells", twice) state an earlier build's measurement; seed 5 at 1 tick a frame now dies. Re-measure with `HORDEN_DRIVE_GRID=long npx vitest run tests/unit/app/p15-gate-bot.test.ts -t "gather frames"` and update the comment, together with the p15 Browser red.
+  - Low: R-20.8's sentence in `01-core-rules.md` can read as greatsword > Mage per hit (false: the Mage's 40.8 is the highest); reword.
+  - Low: the variable `tied` in `tests/unit/content/classes/class-table.test.ts` raises the Archer above the Warrior; rename.
+  - Low: D-594 says the change "keeps" DPS; it is 26.621 against 26.622 (0.1333 is rounded).
+  - Low: `docs/handoff/mage-attack-speed.md` still says "Ready for review" (it shipped) and "lab-run values unchanged" (true against D-594, not against the old Mage). The note can be deleted once the items above are done.
+- Class balance: the Warrior wins 2/40 on Normal mid against the Archer's 39/40 and the Mage's 16/40 (see above).
+- Nobody has played the slower Mage or the 1.75× Brutal.
 - Wave 4 step 6: dual-modifier elites (R-11.26), then a retune so Brutal's and Swarm's drops stay at or above 0.10.
 - Wave 5: Warrior rebuild and upgrade glow. Needs three Quaternius packs on this laptop (Universal Base Characters, `UAL1_Standard.glb`, Medieval Weapons). The same packs let `archer.glb` be rebuilt and the D-595 fix-up removed.
 - Ice arrow attribute: no measurable value at Normal; measure at Hard.
 - HUD boss bar shows only the lowest-slot boss when two bosses are alive.
 - Prove scope-based CI with three probe dispatches (docs-only, UI-only, sim); commands are in D-596. Measure the real unit-job time and set `timeout-minutes` to 1.5× it.
 - Two GitHub runs from 2026-11-11 on `tmp/tape-x64-record` (43098022129, 43098022116) show as queued and can be neither cancelled nor deleted (HTTP 403); they do not use the runner.
-- Carried over: 08 §13 run-start floor refusal unbuilt; area-effect glow audit; nobody has listened to the attack or forge sounds; engine-mover allocation flake; stale branch and worktree cleanup (ask first).
+- Carried over: 08 §13 run-start floor refusal unbuilt; area-effect glow audit; nobody has listened to the attack or forge sounds; engine-mover allocation flake. Roughly 50 old feature branches remain on GitHub (most merged); deleting them needs the owner's OK.
