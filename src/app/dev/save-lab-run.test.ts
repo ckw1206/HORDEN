@@ -113,13 +113,13 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     // against the authored region through the shared XZ slide mover plus the think tick's
     // forward avoidance probe (`06` §4.3, `06` §4.4, `R-11.8`, `R-3.10`), so an enemy whose
     // pursuit line runs into a blocked face travels around it instead of reaching the kit
-    // through it: inside the driven ticks the starting kit kills 5 of the drained enemies, and
+    // through it: inside the driven ticks the starting kit kills 4 of the drained enemies, and
     // no boss falls.
-    expect(run.result.totalKills).toBe(5);
+    expect(run.result.totalKills).toBe(4);
     // R-1.13's Survival score is time plus the kill tally, so it moves with the count above:
-    // floor(`SURVIVAL_SCORE_PER_SECOND` × 441/60) = 73, plus the 5 kills' summed
+    // floor(`SURVIVAL_SCORE_PER_SECOND` × 441/60) = 73, plus the 4 kills' summed
     // `enemyTierScore` (R-15.2) at 50.
-    expect(run.result.score).toBe(123);
+    expect(run.result.score).toBe(113);
     expect(run.result.bossesDefeated).toBe(0);
     expect(run.result.unlocksEarned).toEqual([]);
     expect(run.ticksDriven).toBe(SAVE_LAB_TICKS + 1);
@@ -220,7 +220,7 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
   });
 
   it("measured: the two seeds differ in kills and score, and the weaker run folds into the stronger one's rank unchanged", () => {
-    // Seed a kills 5 enemies and scores 123, above seed b (4 kills, 113); both runs last the same
+    // Seed a kills 4 enemies and scores 113, above seed b (3 kills, 103); both runs last the same
     // number of ticks, so `survivalSeconds` is equal. Recorded here because it decides the
     // browser gate's design: the rank record keeps the best of each field, so once seed a has
     // written it, seed b's fold changes no byte and the rank lane commits nothing for the second
@@ -228,9 +228,9 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
     // re-delivered run from a new one.
     const a = driveSaveLabRun("a").result;
     const b = driveSaveLabRun("b").result;
-    expect(a.totalKills).toBe(5);
-    expect(b.totalKills).toBe(4);
-    expect(b.score).toBe(113);
+    expect(a.totalKills).toBe(4);
+    expect(b.totalKills).toBe(3);
+    expect(b.score).toBe(103);
     expect(a.totalKills).toBeGreaterThan(b.totalKills);
     expect(a.score).toBeGreaterThan(b.score);
     expect(b.survivalSeconds).toBe(a.survivalSeconds);

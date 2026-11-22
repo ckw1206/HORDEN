@@ -62,7 +62,7 @@ interface Ordering {
   readonly field: string;
   readonly label: string;
   /** Classes from the largest measure to the smallest. */
-  readonly order: readonly [ClassId, ClassId, ClassId];
+  readonly order: readonly ClassId[];
   readonly measure: (def: ClassDef, basic: BasicAttack, weapon: WeaponType) => number;
 }
 
@@ -113,7 +113,7 @@ const ORDERINGS: readonly Ordering[] = [
   {
     field: "statModifiers.basicAttackDamagePct",
     label: "basic-attack damage",
-    order: ["warrior", "archer", "mage"],
+    order: ["warrior", "archer"],
     measure: basicAttackDamage,
   },
 ];

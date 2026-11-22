@@ -42,8 +42,8 @@ const R20_7: Record<string, readonly [number, number, number]> = {
   dashRechargePct: [0.22, 0.0, -0.2],
   areaDamagePct: [-0.1, 0.25, 0.1],
   skillCooldownPct: [0.15, -0.1, 0.05],
-  basicAttackSpeedPct: [0.28, -0.13, 0.1],
-  basicAttackDamagePct: [0.0, -0.15, 0.3],
+  basicAttackSpeedPct: [0.28, -0.3475, 0.1],
+  basicAttackDamagePct: [0.0, 0.1333, 0.3],
   evadeChance: [0.08, 0.0, 0.0],
 };
 

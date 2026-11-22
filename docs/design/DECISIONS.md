@@ -2922,6 +2922,17 @@
 - **Reversal:** restore the lowest-entry read in `bossLane`.
 - **Date:** 2026-11-22. Keeping the procedural fallback recipes is the coordinator's call, owner to confirm.
 
+## D-594 — The Mage's basic attack is 25% slower and hits harder (rules R-20.2, R-20.5, R-20.7, R-20.8, R-20.10)
+
+- **Source:** the owner reported the Mage's attack speed as too fast and ruled that its basic attack becomes 25% slower, meaning the interval between attacks is 4/3 of the former interval.
+- **Problem:** slowing the attack alone left the Mage's basic DPS below `CLASS_START_DPS_MIN` (R-20.10), and any per-hit damage that clears the floor puts the Mage above the Archer, which breaks the per-hit row of R-20.5.
+- **Options put to the owner:** (1) lower `CLASS_START_DPS_MIN`; (2) slow the attack, raise per-hit damage to keep DPS, and exempt the Mage from the per-hit ordering; (3) slow it by at most about 4.4% so nothing else moves.
+- **Decision: option 2.** `CLASS_BASIC_SPEED_PCT_MAGE` goes from −0.13 to −0.3475, so (1 + pct) is 0.87 × 0.75 and the interval is ×4/3 exactly. `CLASS_BASIC_DMG_PCT_MAGE` goes from −0.15 to +0.1333, which keeps the Mage's basic DPS at the R-20.8 figure, above the R-20.10 floor. R-20.5's per-hit row becomes Warrior > Archer, the Mage exempt as the slow heavy caster; the validator's ordering check takes a two-class row, and a test rejects Archer at or above Warrior and accepts the shipped Mage above both.
+- **Not changed:** `ember_mote` itself, `CLASS_START_DPS_MIN`, every other class and every other ordering.
+- **Owner to confirm:** the slower, heavier feel by playtest; nobody has played it. Mage per-hit damage now exceeds the Warrior's greatsword by a small margin.
+- **Effect on hashes:** see the commit message and report; determinism is run on this change.
+- **Reversal:** restore the two Mage values, the three-class damage row in `validate.ts` and R-20.5, and delete this entry.
+
 ## D-595 — The Archer's bow is turned the right way round at load; the build script is corrected (design `09` §15.5, `23` §8)
 
 - **Source:** the owner reported that the Archer holds the bow backwards. Measured on the shipped `archer.glb` (posed in three.js, the vertices weighted fully to `hand_l`): in the `attack` pose the string (`slot_metal`) is 0.20 m on the target's side of the grip wrap (`slot_wood`), and the grip sits 0.17 m behind the wrist joint while the string sits in the palm. Every clip shows the same flip: the bow is turned 180° about its long axis. The limbs are vertical as intended; the hand is not mirrored and the clip is not at fault.

@@ -89,20 +89,23 @@ describe("the class table (R-20.1, R-20.2, R-20.5)", () => {
       const damage = basicAttackDamage(warrior, basic(warrior), weapon);
       expect(damage).toBeGreaterThan(basicAttackDamage(archer, basic(archer), "bow"));
     }
-    expect(basicAttackDamage(archer, basic(archer), "bow")).toBeGreaterThan(
-      basicAttackDamage(mage, basic(mage), "staff"),
-    );
+    // The Mage is exempt from the per-hit ordering (R-20.5's amendment, D-594): it hits hardest.
+    for (const weapon of warrior.weaponTypes) {
+      expect(basicAttackDamage(mage, basic(mage), "staff")).toBeGreaterThan(
+        basicAttackDamage(warrior, basic(warrior), weapon),
+      );
+    }
   });
 
   it("R-20.8: the worked figures", () => {
     expect(basicAttackDamage(warrior, basic(warrior), "axe")).toBeCloseTo(33.6, 6);
     expect(basicAttackDamage(warrior, basic(warrior), "greatsword")).toBeCloseTo(40.6, 6);
     expect(basicAttackDamage(archer, basic(archer), "bow")).toBeCloseTo(32, 6);
-    expect(basicAttackDamage(mage, basic(mage), "staff")).toBeCloseTo(30.6, 6);
+    expect(basicAttackDamage(mage, basic(mage), "staff")).toBeCloseTo(40.8, 1);
     expect(basicAttackRate(archer, basic(archer), "bow")).toBeCloseTo(1.6, 6);
     expect(basicAttackRate(warrior, basic(warrior), "axe")).toBeCloseTo(1.18, 6);
     expect(basicAttackRate(warrior, basic(warrior), "greatsword")).toBeCloseTo(0.98, 6);
-    expect(basicAttackRate(mage, basic(mage), "staff")).toBeCloseTo(0.87, 6);
+    expect(basicAttackRate(mage, basic(mage), "staff")).toBeCloseTo(0.6525, 6);
     expect(dashPeriodS(classStat(archer, "dashRechargePct"))).toBeCloseTo(1.95, 6);
     expect(dashPeriodS(classStat(mage, "dashRechargePct"))).toBeCloseTo(2.5, 6);
     expect(dashPeriodS(classStat(warrior, "dashRechargePct"))).toBeCloseTo(3.0, 6);
@@ -111,7 +114,7 @@ describe("the class table (R-20.1, R-20.2, R-20.5)", () => {
     expect(dps(archer, "bow")).toBeCloseTo(51.2, 1);
     expect(dps(warrior, "axe")).toBeCloseTo(39.6, 1);
     expect(dps(warrior, "greatsword")).toBeCloseTo(39.8, 1);
-    expect(dps(mage, "staff")).toBeCloseTo(26.6, 1);
+    expect(dps(mage, "staff")).toBeCloseTo(26.62, 2);
   });
 });
 
@@ -121,44 +124,43 @@ describe("the class validator (R-20.5, R-20.10)", () => {
   });
 
   /** Each row: the field a failure names, the order, and a patch that lifts a class past any other. */
-  const rows: readonly [string, readonly [ClassId, ClassId, ClassId], (d: ClassDef) => ClassDef][] =
+  const rows: readonly [string, readonly ClassId[], (d: ClassDef) => ClassDef][] = [
+    ["healthMult", ["warrior", "archer", "mage"], (d) => ({ ...d, healthMult: 10 })],
     [
-      ["healthMult", ["warrior", "archer", "mage"], (d) => ({ ...d, healthMult: 10 })],
-      [
-        "statModifiers.damageReduction",
-        ["warrior", "archer", "mage"],
-        (d) => withStat(d, "damageReduction", 0.9),
-      ],
-      ["moveSpeedMult", ["archer", "mage", "warrior"], (d) => ({ ...d, moveSpeedMult: 10 })],
-      [
-        "statModifiers.dashRechargePct",
-        ["archer", "mage", "warrior"],
-        (d) => withStat(d, "dashRechargePct", 0.45),
-      ],
-      [
-        "statModifiers.areaDamagePct",
-        ["mage", "warrior", "archer"],
-        (d) => withStat(d, "areaDamagePct", 5),
-      ],
-      [
-        "statModifiers.skillCooldownPct",
-        ["archer", "warrior", "mage"],
-        (d) => withStat(d, "skillCooldownPct", 0.9),
-      ],
-      [
-        "statModifiers.basicAttackSpeedPct",
-        ["archer", "warrior", "mage"],
-        (d) => withStat(d, "basicAttackSpeedPct", 5),
-      ],
-      [
-        "statModifiers.basicAttackDamagePct",
-        ["warrior", "archer", "mage"],
-        (d) => withStat(d, "basicAttackDamagePct", 5),
-      ],
-    ];
+      "statModifiers.damageReduction",
+      ["warrior", "archer", "mage"],
+      (d) => withStat(d, "damageReduction", 0.9),
+    ],
+    ["moveSpeedMult", ["archer", "mage", "warrior"], (d) => ({ ...d, moveSpeedMult: 10 })],
+    [
+      "statModifiers.dashRechargePct",
+      ["archer", "mage", "warrior"],
+      (d) => withStat(d, "dashRechargePct", 0.45),
+    ],
+    [
+      "statModifiers.areaDamagePct",
+      ["mage", "warrior", "archer"],
+      (d) => withStat(d, "areaDamagePct", 5),
+    ],
+    [
+      "statModifiers.skillCooldownPct",
+      ["archer", "warrior", "mage"],
+      (d) => withStat(d, "skillCooldownPct", 0.9),
+    ],
+    [
+      "statModifiers.basicAttackSpeedPct",
+      ["archer", "warrior", "mage"],
+      (d) => withStat(d, "basicAttackSpeedPct", 5),
+    ],
+    [
+      "statModifiers.basicAttackDamagePct",
+      ["warrior", "archer"],
+      (d) => withStat(d, "basicAttackDamagePct", 5),
+    ],
+  ];
 
   for (const [field, order, lift] of rows) {
-    for (const pair of [0, 1] as const) {
+    for (let pair = 0; pair + 1 < order.length; pair += 1) {
       const lower = order[pair + 1]!;
       it(`R-20.5: ${field} is red when ${lower} is lifted past ${order[pair]}`, () => {
         const issues = validateClasses(tableWith(lower, lift), ABILITIES);
@@ -172,6 +174,14 @@ describe("the class validator (R-20.5, R-20.10)", () => {
       });
     }
   }
+
+  it("R-20.5: the per-hit row accepts the Mage above both and rejects Archer at or above Warrior", () => {
+    expect(validateClasses(CLASS_DEFS, ABILITIES)).toEqual([]);
+    const tied = tableWith("archer", (d) => withStat(d, "basicAttackDamagePct", 0.4));
+    expect(validateClasses(tied, ABILITIES).map((i) => i.field)).toContain(
+      "archer.statModifiers.basicAttackDamagePct",
+    );
+  });
 
   it("R-20.5: a tie is red (every comparison is strict)", () => {
     const issues = validateClasses(

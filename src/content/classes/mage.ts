@@ -17,8 +17,8 @@ export const mage: ClassDef = {
   statModifiers: [
     { stat: "areaDamagePct", mode: "pct", value: 0.25 },
     { stat: "skillCooldownPct", mode: "pct", value: -0.1 },
-    { stat: "basicAttackSpeedPct", mode: "pct", value: -0.13 },
-    { stat: "basicAttackDamagePct", mode: "pct", value: -0.15 },
+    { stat: "basicAttackSpeedPct", mode: "pct", value: -0.3475 },
+    { stat: "basicAttackDamagePct", mode: "pct", value: 0.1333 },
   ],
   basicAttackId: emberMote.id,
   dashStyle: "blink",

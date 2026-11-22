@@ -1463,13 +1463,15 @@ All four allow both modes.
 | dash recharge | `CLASS_DASH_RECHARGE_PCT_{…}` | +0.22 | 0.00 | −0.20 | `ΣdashRechargePct` (R-3.16) |
 | area damage | `CLASS_AREA_DMG_PCT_{…}` | −0.10 | +0.25 | +0.10 | `areaDamagePct` (R-20.4) |
 | skill cooldown reduction | `CLASS_SKILL_CDR_PCT_{…}` | +0.15 | −0.10 | +0.05 | `skillCooldownPct` (R-20.4) |
-| basic-attack speed | `CLASS_BASIC_SPEED_PCT_{…}` | +0.28 | −0.13 | +0.10 | `basicAttackSpeedPct` (R-20.4) |
-| basic-attack damage | `CLASS_BASIC_DMG_PCT_{…}` | 0.00 | −0.15 | +0.30 | `basicAttackDamagePct` (R-20.4) |
+| basic-attack speed | `CLASS_BASIC_SPEED_PCT_{…}` | +0.28 | −0.3475 | +0.10 | `basicAttackSpeedPct` (R-20.4) |
+| basic-attack damage | `CLASS_BASIC_DMG_PCT_{…}` | 0.00 | +0.1333 | +0.30 | `basicAttackDamagePct` (R-20.4) |
 | evade chance | `CLASS_EVADE_{…}` | 0.08 | 0.00 | 0.00 | `evadeChance` (R-21.5) |
 | crit chance ceiling | `CLASS_CRIT_CHANCE_MAX_{…}` | 1.0 | 0 | 1.0 | the ceiling on the player's crit chance, not a pool entry (R-20.12) |
 | attack reach | `CLASS_ATTACK_RANGE_MAX_{…}` | 18 | 16 | 14 | the ceiling on every player ability's `range` in metres, not a pool entry (R-20.13) |
 
 The R-15.8 cap still binds: no class value lifts a derived stat above `CREATURE_STAT_MULT_MAX` (the largest are the Warrior's health and basic-attack damage, at the cap, and the Archer's basic-attack rate `1.28`). A value below the reference profile is not capped. This supersedes R-15.8's amendment (D-91): the three records are no longer equal.
+
+**Amendment (`DECISIONS.md` D-594, the owner's ruling).** The Mage's basic-attack speed is `−0.3475` (was `−0.13`), so its basic attack's interval is 4/3 of the former interval, and its basic-attack damage is `+0.1333` (was `−0.15`), so its basic DPS stays at the R-20.8 figure. Owner to confirm.
 
 **R-20.3 — Run-start entries.** At run start the class block is folded into the run's derived stats once, as creature `statModifiers` (R-15.8) and the two base multipliers. These entries sit in the in-run pools of R-6.2 beside upgrades; they are not capped by R-22.8's permanent-build clamp. They are part of the content record, so `contentVersion` (R-16.8) covers them and no new run constant is needed.
 
@@ -1489,7 +1491,9 @@ The R-15.8 cap still binds: no class value lifts a derived stat above `CREATURE_
 | AoE damage: Mage > Warrior > Archer | `1 + CLASS_AREA_DMG_PCT`, and separately R-20.9's peak and kit area scores |
 | Skill cast speed: Archer > Warrior > Mage | `1 / (1 − CLASS_SKILL_CDR_PCT)` |
 | Basic-attack speed: Archer > Warrior > Mage | `(1 + basicAttackSpeedPct) / attackIntervalS` of the basic attack, weapon type included |
-| Basic-attack damage: Warrior > Archer > Mage | `baseDamage × (1 + basicAttackDamagePct)` of the basic attack, weapon type included |
+| Basic-attack damage: Warrior > Archer (the Mage is exempt) | `baseDamage × (1 + basicAttackDamagePct)` of the basic attack, weapon type included; the Mage is not compared |
+
+**Amendment (`DECISIONS.md` D-594, the owner's ruling).** The per-hit row orders the Warrior above the Archer only. The Mage is exempt as the slow heavy caster: after its basic attack slowed (R-20.2), its per-hit damage is raised so its basic DPS stays above `CLASS_START_DPS_MIN` (R-20.10), and it hits hardest per hit. The validator checks that row with two classes; every other row keeps its three-class order. Owner to confirm.
 
 The orderings bind the base class and are hard constraints there (D-460). At equal investment they hold too: tree nodes and gear lines are sized by the same R-22.5 weights for every class and enter additive pools, so the same entry added to every class keeps each single-stat ordering above; two classes can only tie, where a clamp or floor binds (`SKILL_CDR_CAP`, `BASIC_ATTACK_INTERVAL_FLOOR_S`, R-22.8). R-20.9's area scores are the exception and cannot be guaranteed at equal investment: the kits differ, so an `areaDamagePct` entry scales every Archer and Mage area tool but not the Warrior's `cleave`, and a large enough equal entry lifts the Archer's peak above the Warrior's. Unequal investment (one class's tree pushed into a stat) may cross any ordering; that is a player's build, not a class property (D-462).
 
@@ -1505,8 +1509,8 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 | `CLASS_DASH_RECHARGE_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.22 / 0.00 / −0.20 | fraction | R-20.2 |
 | `CLASS_AREA_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | −0.10 / 0.25 / 0.10 | fraction | R-20.2 |
 | `CLASS_SKILL_CDR_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.15 / −0.10 / 0.05 | fraction | R-20.2 |
-| `CLASS_BASIC_SPEED_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.28 / −0.13 / 0.10 | fraction | R-20.2 |
-| `CLASS_BASIC_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.00 / −0.15 / 0.30 | fraction | R-20.2 |
+| `CLASS_BASIC_SPEED_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.28 / −0.3475 / 0.10 | fraction | R-20.2 |
+| `CLASS_BASIC_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.00 / +0.1333 / 0.30 | fraction | R-20.2 |
 | `CLASS_EVADE_ARCHER` / `_MAGE` / `_WARRIOR` | 0.08 / 0.00 / 0.00 | chance | R-20.2 |
 | `CLASS_CRIT_CHANCE_MAX_ARCHER` / `_MAGE` / `_WARRIOR` | 1.0 / 0 / 1.0 | chance | R-20.12 |
 | `CLASS_ATTACK_RANGE_MAX_ARCHER` / `_MAGE` / `_WARRIOR` | 18 / 16 / 14 | m | R-20.13 |
@@ -1514,7 +1518,7 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 | `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
 | `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
 
-**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the axe): damage per hit Warrior axe `28 × 1.20 = 33.6`, greatsword `28 × 1.45 = 40.6` > Archer `32` > Mage `36 × 0.85 = 30.6`; rate Archer `1.28 / 0.80 = 1.60/s` > Warrior axe `1.18 / 1.00 = 1.18/s`, greatsword `0.98/s` > Mage `0.87 / 1.00 = 0.87/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior axe `39.6`, greatsword `39.8`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the axe): damage per hit Warrior axe `28 × 1.20 = 33.6`, greatsword `28 × 1.45 = 40.6` > Archer `32` and the Mage `36 × 1.1333 = 40.8` per hit, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior axe `1.18 / 1.00 = 1.18/s`, greatsword `0.98/s` > Mage `0.6525 / 1.00 = 0.6525/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior axe `39.6`, greatsword `39.8`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
 
 **R-20.9 — Area benchmark.** The AoE ordering of R-20.5 is also checked on real area damage. For each class (the Warrior once per weapon type) the validator takes every *area tool* of the base kit: the basic attack when its delivery is `melee_arc`, the leap's landing strike (R-21.4), and each class-pool ability at level 1 whose delivery is area-flagged (R-20.4), `melee_arc` or `chain`. The ultimate, evolutions, statuses, crits and knockback are left out. Each tool's *crowd DPS* is `D × m × E / P`:
 - `D`, damage per activation per enemy: `baseDamage` times the instances one enemy in the footprint takes (a zone's `floor(areaDurationS / areaTickIntervalS)` ticks, a flurry's hits; a `ground_line` counts each circle separately in `E`);
