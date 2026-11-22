@@ -70,6 +70,8 @@ export interface EssenceBank {
   essenceLedger: number[];
   /** Whether {@link settleRunEssence} has run; freezes the ledger. */
   essenceSettled: boolean;
+  /** `R-1.21` — the run's challenge reward multiplier; absent means 1. */
+  readonly challenge?: { readonly rewardMult: number };
 }
 
 /** A zeroed ledger array. */
@@ -103,6 +105,9 @@ export function bankEssence(
   at?: EssenceBankedAt,
 ): void {
   if (bank.essenceSettled || amount === 0) return;
+  // R-1.21: a challenge's reward multiplier scales the award, floored; with none it is as given.
+  const mult = bank.challenge?.rewardMult ?? 1;
+  if (mult !== 1) amount = Math.floor(amount * mult);
   bank.essenceLedger[SLOT[source]] = (bank.essenceLedger[SLOT[source]] ?? 0) + amount;
   bank.essenceEarned += amount;
   if (at !== undefined) emitEssenceBanked(at, source, amount, bank.essenceEarned);

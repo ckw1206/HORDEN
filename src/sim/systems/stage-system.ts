@@ -664,6 +664,9 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
   // R-23.12, R-23.14: the final boss's own drops lie where it fell and the run ends this tick, so
   // everything still on the ground is collected into the ledger before the result is built.
   collectAllLoot(sim.world.loot, sim.world.progression.orbs, sim.world.tick, sim.events);
+  // R-1.21: a challenge's victory Mending Sigils join the ledger after the last collection and
+  // before the result is built, so the result and the settle both carry them.
+  sim.world.loot.ledger.mendingSigils += sim.world.progression.challenge.victorySigils;
   // `R-1.11(a)`/`02` §8.2: the run ends here, so `RunEnded` and the payload are
   // produced on this tick, with the completion bonus settled into the ledger.
   endRunAsVictory(sim);

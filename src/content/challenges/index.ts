@@ -33,11 +33,15 @@ export { assertValidChallengeCatalog, validateChallengeCatalog } from "./validat
 export { foldChallenge, NO_CHALLENGE } from "./resolve";
 export {
   BRUTAL_ENEMY_DAMAGE_MULT,
+  BRUTAL_REWARD_MULT,
+  GAUNTLET_REWARD_MULT,
+  GAUNTLET_VICTORY_SIGILS,
   GLASS_JAW_MAX_HEALTH_MULT,
   NO_HEALING_MULT,
   PUFFED_UP_RENDER_SCALE,
   SHY_GEMS_FLEE_RADIUS_MULT,
   SHY_GEMS_FLEE_SPEED_MPS,
+  SWARM_REWARD_MULT,
   SWARM_SPAWN_MULT,
 } from "./constants";
 

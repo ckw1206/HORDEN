@@ -16,3 +16,11 @@ export const SHY_GEMS_FLEE_RADIUS_MULT = 2.0;
 export const BRUTAL_ENEMY_DAMAGE_MULT = 1.5;
 /** R-1.20 — `swarm`: the effective spawn rate (`R-11.17`) is multiplied by this. */
 export const SWARM_SPAWN_MULT = 1.5;
+/** R-1.21 — `brutal`: every Essence and gold award is multiplied by this, floored. */
+export const BRUTAL_REWARD_MULT = 1.5;
+/** R-1.21 — `swarm`: every Essence and gold award is multiplied by this, floored. */
+export const SWARM_REWARD_MULT = 1.5;
+/** R-1.21 — `gauntlet`: every Essence and gold award is multiplied by this, floored. */
+export const GAUNTLET_REWARD_MULT = 2;
+/** R-1.21 — `gauntlet`: Mending Sigils added to the loot ledger on a Classic victory. */
+export const GAUNTLET_VICTORY_SIGILS = 1;

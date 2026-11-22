@@ -130,6 +130,24 @@ export function validateChallengeCatalog(
       });
     }
     challengeIds.push(def.id);
+    const reward = def.rewardMult;
+    if (reward !== undefined && !(Number.isFinite(reward) && reward > 0)) {
+      out.push({
+        file,
+        field: "rewardMult",
+        ruleId: "R-1.21",
+        message: `must be a finite number > 0, got ${reward}`,
+      });
+    }
+    const sigils = def.victorySigils;
+    if (sigils !== undefined && !(Number.isInteger(sigils) && sigils >= 0)) {
+      out.push({
+        file,
+        field: "victorySigils",
+        ruleId: "R-1.21",
+        message: `must be a whole number ≥ 0, got ${sigils}`,
+      });
+    }
     if (def.modifiers.length === 0) {
       out.push({ file, field: "modifiers", ruleId: "R-1.17", message: "lists no modifier" });
     }

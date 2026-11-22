@@ -2,7 +2,8 @@
  * `content/challenges/resolve` — fold a challenge's modifiers into one frozen effect record
  * (R-1.17). L1, pure.
  *
- * Multipliers multiply; the two `shy_gems` fields take the largest value. Modifiers fold in
+ * Multipliers multiply; the two `shy_gems` fields take the largest value. The reward fields
+ * (R-1.21) are read from the challenge record itself. Modifiers fold in
  * the challenge's listed order, by index. No challenge resolves to {@link NO_CHALLENGE}, whose
  * every field is neutral, so a run with none is the run it was before the layer existed.
  */
@@ -19,7 +20,9 @@ export const NO_CHALLENGE: ResolvedChallenge = Object.freeze({
   orbFleeRadiusMult: 0,
   enemyDamageMult: 1,
   spawnRateMult: 1,
-  vector: Object.freeze([1, 1, 0, 0, 1, 1]),
+  rewardMult: 1,
+  victorySigils: 0,
+  vector: Object.freeze([1, 1, 0, 0, 1, 1, 1, 0]),
   isNone: true,
 });
 
@@ -52,6 +55,10 @@ export function foldChallenge(
     enemyDamageMult *= e.enemyDamageMult ?? 1;
     spawnRateMult *= e.spawnRateMult ?? 1;
   }
+  // R-1.21: the rewards are the challenge's own, not its modifiers', so a challenge built from
+  // two rewarded modifiers pays what its record says rather than their product.
+  const rewardMult = challenge.rewardMult ?? 1;
+  const victorySigils = challenge.victorySigils ?? 0;
   return Object.freeze({
     id: challenge.id,
     healingMult,
@@ -61,6 +68,8 @@ export function foldChallenge(
     orbFleeRadiusMult,
     enemyDamageMult,
     spawnRateMult,
+    rewardMult,
+    victorySigils,
     vector: Object.freeze([
       healingMult,
       playerMaxHealthMult,
@@ -68,6 +77,8 @@ export function foldChallenge(
       orbFleeRadiusMult,
       enemyDamageMult,
       spawnRateMult,
+      rewardMult,
+      victorySigils,
     ]),
     isNone: false,
   });

@@ -64,6 +64,8 @@ export interface LootWorld {
     readonly playerZ: number;
     /** The run's orbs (XP orbs and heal globes), for `R-23.30`'s vacuum. */
     readonly orbs: readonly OrbMagnet[];
+    /** `R-1.21` — the run's challenge reward multiplier; absent means 1. */
+    readonly challenge?: { readonly rewardMult: number };
   };
 }
 
@@ -163,7 +165,10 @@ function dropGold(
     px += LOOT_SCATTER_RADIUS_M * trig.cos;
     pz += LOOT_SCATTER_RADIUS_M * trig.sin;
   }
-  spawnGold(world.loot, world.progression.orbs, amount, px, pz, world.tick, events);
+  // `R-1.21`: a challenge's reward multiplier scales the drop, floored; with none it is as given.
+  const mult = world.progression.challenge?.rewardMult ?? 1;
+  const paid = mult === 1 ? amount : Math.floor(amount * mult);
+  spawnGold(world.loot, world.progression.orbs, paid, px, pz, world.tick, events);
 }
 
 /**

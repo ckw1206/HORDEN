@@ -41,6 +41,10 @@ export interface ChallengeDef {
   readonly nameZhHant: string;
   readonly descriptionZhHant: string;
   readonly modifiers: readonly string[];
+  /** R-1.21 — multiplies every Essence and gold award, floored per award; omitted means 1. */
+  readonly rewardMult?: number;
+  /** R-1.21 — Mending Sigils added to the loot ledger on a Classic victory; omitted means 0. */
+  readonly victorySigils?: number;
 }
 
 /**
@@ -50,6 +54,10 @@ export interface ChallengeDef {
  */
 export interface ResolvedChallenge extends ChallengeEffects {
   readonly id: string | null;
+  /** R-1.21 — the challenge's reward multiplier; neutral 1. */
+  readonly rewardMult: number;
+  /** R-1.21 — the challenge's Classic-victory Mending Sigils; neutral 0. */
+  readonly victorySigils: number;
   readonly vector: readonly number[];
   readonly isNone: boolean;
 }

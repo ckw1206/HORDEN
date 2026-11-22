@@ -80,7 +80,7 @@ describe("R-1.17: the shipped catalogue", () => {
     expect(r.playerMaxHealthMult).toBe(GLASS_JAW_MAX_HEALTH_MULT);
     expect(r.enemyRenderScale).toBe(1);
     expect(r.orbFleeSpeedMps).toBe(0);
-    expect(r.vector).toEqual([NO_HEALING_MULT, GLASS_JAW_MAX_HEALTH_MULT, 0, 0, 1, 1]);
+    expect(r.vector).toEqual([NO_HEALING_MULT, GLASS_JAW_MAX_HEALTH_MULT, 0, 0, 1, 1, 1, 0]);
   });
 
   it("R-1.18/R-1.19: carnival folds Puffed Up and Shy Gems, and nothing else", () => {

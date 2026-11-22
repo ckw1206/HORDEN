@@ -113,6 +113,8 @@ export function latchReward(ledger: RewardLedger, slot: number, handle: EntityHa
  * module needs no upward import. */
 export interface RewardRun {
   essenceEarned: number;
+  /** `R-1.21` — the run's challenge reward multiplier; absent means 1. */
+  readonly challenge?: { readonly rewardMult: number };
 }
 
 /** The seeded stream surface the reward step draws from (`R-16.1`). */
@@ -182,8 +184,11 @@ export function grantKillRewards<R extends RewardRun>(
   // 2. `R-9.3` — the Essence is banked directly, gated by `essenceDropChance`.
   // Default 1.0 banks always; 0.0 banks never. The tests assert both directions,
   // because an ungated `+=` would pass a one-directional check vacuously.
+  // `R-1.21`: a challenge's reward multiplier scales the award once, floored. The award does
+  // not pass through `bankEssence`, so it is never multiplied a second time.
   if (rollSucceeds(claim.essenceDropChance, rng)) {
-    run.essenceEarned += claim.essenceValue;
+    const mult = run.challenge?.rewardMult ?? 1;
+    run.essenceEarned += mult === 1 ? claim.essenceValue : Math.floor(claim.essenceValue * mult);
   }
 
   // 3. `R-9.3` — an elite additionally drops a heal globe with probability
