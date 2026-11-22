@@ -36,6 +36,7 @@ export const LEVEL_UP_CSS = `
 .hz-replace-slot[data-focused="true"],.hz-replace-slot:focus-visible{transform:translateY(-6px);border-style:double;border-width:6px;outline:none;box-shadow:0 0 0 3px var(--hz-go),0 0 0 6px var(--hz-ink)}
 .hz-replace-slot[data-locked="true"]{cursor:not-allowed;background:var(--hz-sand);opacity:.7}
 .hz-replace-slot .hz-card-icon{width:56px;height:56px;display:grid;place-items:center;box-sizing:border-box;background:var(--hz-sand);border:3px solid var(--hz-ink)}
+.hz-replace-slot .hz-card-level{align-self:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 .hz-replace-name{font-weight:600;font-size:var(--hz-fs-16);text-align:center}
 .hz-replace-line{font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking);text-align:center}
 .hz-replace-note{margin:0;font-family:var(--hz-font-flavour);font-style:italic;font-size:var(--hz-fs-16)}

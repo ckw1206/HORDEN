@@ -111,6 +111,13 @@ function replaceRow(props: LevelUpOverlayViewProps, cardIndex: number) {
               <GameIcon iconId={slot.iconId} name={slot.name} size={40} />
             </span>
             <span className="hz-replace-name">{slot.name}</span>
+            <span
+              className="hz-card-level"
+              data-testid={`level-up-slot-level-${slot.slotIndex}`}
+              data-level={slot.level}
+            >
+              {slot.levelLabel}
+            </span>
             <span className="hz-replace-line" data-testid={`level-up-slot-line-${slot.slotIndex}`}>
               {slot.line}
             </span>

@@ -81,15 +81,20 @@ function buildAbilities(): ReadonlyMap<string, AbilityTrackCopy> {
   return abilities;
 }
 
-/** An owned ability's name (in `locale`) and icon, for the replace step (`R-10.9`). */
+/** An owned ability's name (in `locale`), icon and last level, for the replace step (`R-10.9`). */
 export function contentAbilityCopy(
   abilityId: string,
   locale: Locale,
-): { readonly name: string; readonly iconId: string } | undefined {
+):
+  { readonly name: string; readonly iconId: string; readonly levelMax: number | null } | undefined {
   abilityById ??= buildAbilities();
   const track = abilityById.get(abilityId);
   if (track === undefined) return undefined;
-  return { name: pickLocalized(locale, track.name, track.nameZhHant), iconId: track.iconId };
+  return {
+    name: pickLocalized(locale, track.name, track.nameZhHant),
+    iconId: track.iconId,
+    levelMax: ABILITY_DEFS.find((d) => d.id === abilityId)?.levelMax ?? null,
+  };
 }
 
 function buildCopy(): ReadonlyMap<string, UpgradeCopy> {

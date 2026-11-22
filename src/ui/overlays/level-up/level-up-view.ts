@@ -12,8 +12,8 @@
  * projection resolved it (`R-20.13`).
  *
  * With every active slot full, a new ability's card reads "Replaces a skill" and picking it
- * opens the replace step: the owned active skills from the projection, slot 0 locked
- * (`R-10.9`, `R-5.1`).
+ * opens the replace step: the owned active skills from the projection, each with its level
+ * badge so the weakest is plain, slot 0 locked (`R-10.9`, `R-5.1`).
  */
 
 import {
@@ -84,9 +84,11 @@ export interface ReplaceSlotView {
   readonly name: string;
   readonly iconId: string | null;
   readonly level: number;
+  /** The level badge every slot shows, "Lv n / max" ("Lv n" with no known track), slot 0 too. */
+  readonly levelLabel: string;
   /** Slot 0, the basic attack, is shown but never a target (`R-5.1`). */
   readonly locked: boolean;
-  /** "Lv n — lost", or the locked slot's reason. */
+  /** "Lost if replaced", or the locked slot's reason. */
   readonly line: string;
   /** The digit that picks it (`1`..`3`, by slot position), or `null` for the locked slot. */
   readonly hotkey: string | null;
@@ -214,14 +216,19 @@ function replaceSlots(build: LevelUpBuild, t: OverlayStrings, locale: Locale): R
   return build.activeAbilities.map((row): ReplaceSlotView => {
     const copy = contentAbilityCopy(row.abilityId, locale);
     const locked = row.slotIndex === 0;
+    const max = copy?.levelMax ?? null;
     return {
       slotIndex: row.slotIndex,
       abilityId: row.abilityId,
       name: copy?.name ?? row.abilityId,
       iconId: copy?.iconId ?? null,
       level: row.level,
+      levelLabel:
+        max === null
+          ? fill(t.levelOnly, { level: row.level })
+          : fill(t.levelOfMax, { level: row.level, max }),
       locked,
-      line: locked ? t.basicLocked : fill(t.slotLost, { level: row.level }),
+      line: locked ? t.basicLocked : t.slotLost,
       hotkey: locked ? null : String(row.slotIndex),
     };
   });

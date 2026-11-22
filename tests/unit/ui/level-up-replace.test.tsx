@@ -5,6 +5,7 @@
  * back button go Back there instead of skipping; Skip still resolves the offer.
  */
 import { describe, expect, it } from "vitest";
+import { ABILITY_DEFS } from "@/content/abilities";
 import { PAD_BUTTON } from "@/services/input";
 import {
   buildLevelUpView,
@@ -111,10 +112,28 @@ describe("view (R-10.9, R-5.1)", () => {
     expect(step.backLabel).toBe("Back");
     expect(step.slots.map((s) => [s.slotIndex, s.name, s.line, s.locked, s.hotkey])).toEqual([
       [0, "Ember Mote", "Basic attack cannot be replaced", true, null],
-      [1, "Flame Nova", "Lv 1 — lost", false, "1"],
-      [2, "Frost Shard", "Lv 3 — lost", false, "2"],
-      [3, "Voltaic Arc", "Lv 1 — lost", false, "3"],
+      [1, "Flame Nova", "Lost if replaced", false, "1"],
+      [2, "Frost Shard", "Lost if replaced", false, "2"],
+      [3, "Voltaic Arc", "Lost if replaced", false, "3"],
     ]);
+  });
+
+  it("every slot, slot 0 too, carries a level badge from the projection's level and the track's last level (R-10.9)", () => {
+    const max = (id: string) => ABILITY_DEFS.find((d) => d.id === id)!.levelMax;
+    const slots = viewWith(FULL).replace.slots;
+    expect(slots.map((s) => [s.slotIndex, s.level, s.levelLabel])).toEqual(
+      FULL.map((r) => [r.slotIndex, r.level, `Lv ${r.level} / ${max(r.abilityId)}`]),
+    );
+    expect(slots[2]!.levelLabel).toBe("Lv 3 / 5");
+    // Changing only the projected level changes the badge: it is not a constant.
+    const raised = viewWith(FULL.map((r) => (r.slotIndex === 2 ? { ...r, level: 4 } : r)));
+    expect(raised.replace.slots[2]!.levelLabel).toBe("Lv 4 / 5");
+    // An ability with no content record keeps the bare level.
+    const unknown = viewWith(
+      FULL.map((r) => (r.slotIndex === 3 ? { ...r, abilityId: "nope" } : r)),
+    );
+    expect(unknown.replace.slots[3]!.levelLabel).toBe("Lv 1");
+    expect(viewWith(FULL, "zh-Hant-TW").replace.slots[2]!.levelLabel).toBe("Lv 3 / 5");
   });
 
   it("zh-Hant-TW strings follow the glossary (技能, 普通攻擊)", () => {
@@ -124,7 +143,7 @@ describe("view (R-10.9, R-5.1)", () => {
     expect(view.replace.note).toBe("新技能從 Lv 1 開始");
     expect(view.replace.backLabel).toBe("返回");
     expect(view.replace.slots[0]!.line).toBe("普通攻擊無法取代");
-    expect(view.replace.slots[2]!.line).toBe("Lv 3 — 將失去");
+    expect(view.replace.slots[2]!.line).toBe("取代後將失去");
   });
 });
 
@@ -245,6 +264,15 @@ describe("mouse (08 §7.4)", () => {
     const click = (id: string): void => (el(id).props["onClick"] as () => void)();
     return { bridge, calls, el, click, node };
   }
+
+  it("the replace step renders each slot's level badge with its level", () => {
+    const t = tree(1);
+    for (const r of FULL) {
+      const badge = t.el(`level-up-slot-level-${r.slotIndex}`);
+      expect(badge.props["data-level"]).toBe(r.level);
+      expect(badge.props["children"]).toBe(`Lv ${r.level} / 5`);
+    }
+  });
 
   it("clicking the new-ability card opens the replace step; the cards step shows no slots", () => {
     const t = tree(null);

@@ -5,8 +5,9 @@
  * "Replaces a skill", picking it opens the replace step (Skip shows no keycap there), `Esc` goes
  * Back, `Enter` on a Tab-focused Back goes Back, and `→` `Enter` replace slot 2. The HUD's slot 2
  * then holds the new ability at Lv 1. On a later offer, `Enter` on a Tab-focused Skip skips and
- * replaces nothing. Screenshots of both steps go to
- * `artifacts/skill-replace/`.
+ * replaces nothing. Every slot in the replace step shows a level badge matching the HUD's level,
+ * on one line, in both locales at the narrowest window (960 px wide) and UI scale 1.5.
+ * Screenshots go to `artifacts/skill-replace/`.
  *
  *   pnpm exec playwright test tests/browser/skill-replace.spec.ts --project=chromium --workers=1
  */
@@ -14,9 +15,10 @@
 import { mkdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { ABILITY_DEFS } from "@/content/abilities";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
-import { beginRun } from "./p2-flow";
+import { beginRun, beginRunFromCamp, openCamp } from "./p2-flow";
 
 const ARTIFACTS = resolve("artifacts/skill-replace");
 
@@ -45,6 +47,67 @@ function grantedAbility(upgradeId: string): string {
   const def = UPGRADE_DEFS.find((d) => d.id === upgradeId);
   const effect = def?.effects.find((e) => "abilityId" in e) as { abilityId: string } | undefined;
   return effect?.abilityId ?? "";
+}
+
+/**
+ * `R-10.9`: every slot of the replace step, slot 0 too, shows a level badge that matches the
+ * HUD's level for the ability in that slot, on one line.
+ */
+async function expectLevelBadges(page: Page): Promise<void> {
+  for (const slot of [0, 1, 2, 3]) {
+    const hud = page.getByTestId(`hud-ability-slot-${slot}`);
+    const abilityId = (await hud.getAttribute("data-ability-id")) ?? "";
+    const level = (await hud.getAttribute("data-level")) ?? "";
+    const max = ABILITY_DEFS.find((d) => d.id === abilityId)?.levelMax;
+    expect(max, `slot ${slot} holds a known ability`).toBeDefined();
+    const badge = page.getByTestId(`level-up-slot-level-${slot}`);
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveText(`Lv ${level} / ${max}`);
+    await expect(badge).toHaveAttribute("data-level", level);
+    const fit = await badge.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+      return { lines: tops.size, fits: el.scrollWidth <= el.clientWidth };
+    });
+    expect(fit, `slot ${slot}'s level badge sits on one line`).toEqual({ lines: 1, fits: true });
+  }
+}
+
+async function setHidden(page: Page, hidden: boolean): Promise<void> {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+}
+
+/** Set the UI scale from the pause menu's display settings (the run pauses as a hidden page). */
+async function setUiScale(page: Page, scale: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await setHidden(page, true);
+        const paused = await page.getByTestId("pause-menu").count();
+        await setHidden(page, false);
+        return paused;
+      },
+      { timeout: 20_000, message: "the hidden page pauses" },
+    )
+    .toBe(1);
+  await page.getByTestId("pause-settings").click();
+  await page.getByTestId("settings-section-display").click();
+  await page.getByTestId(`setting-ui-scale-${scale}`).click();
+  await expect(page.getByTestId(`setting-ui-scale-${scale}`)).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByTestId("settings-back").click();
+  await page.getByTestId("pause-resume").click();
+  await expect(page.getByTestId("pause-menu")).toHaveCount(0);
+  await expect(page.getByTestId("run-ui")).toHaveAttribute(
+    "style",
+    new RegExp(`--hz-ui-scale:\\s*${scale.replace(".", "\\.")}(;|$)`),
+  );
 }
 
 /** Grant levels until an offer holds a new ability, skipping every other offer. */
@@ -112,8 +175,9 @@ test("@SkillReplace a full-slot new ability replaces the chosen skill, which sta
     "Basic attack cannot be replaced",
   );
   for (const slot of [1, 2, 3]) {
-    await expect(page.getByTestId(`level-up-slot-line-${slot}`)).toHaveText("Lv 1 — lost");
+    await expect(page.getByTestId(`level-up-slot-line-${slot}`)).toHaveText("Lost if replaced");
   }
+  await expectLevelBadges(page);
   await expect(page.getByTestId("level-up-skip")).toBeVisible();
   await expect(page.getByTestId("level-up-skip")).toBeEnabled();
   await shot(page, "step-2-replace.png");
@@ -185,3 +249,43 @@ test("@SkillReplace a full-slot new ability replaces the chosen skill, which sta
 
   assertNoErrors(diagnostics);
 });
+
+for (const locale of ["en-US", "zh-Hant-TW"] as const) {
+  test(`@SkillReplace each replace slot shows its real level on one line at 960 px and UI scale 1.5 in ${locale}`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    mkdirSync(ARTIFACTS, { recursive: true });
+    const diagnostics = collectErrors(page);
+    await page.setViewportSize({ width: 960, height: 720 });
+    await page.goto("/");
+    await openCamp(page);
+    await page.getByTestId("hub-locale-button").click();
+    await page.getByTestId(`hub-locale-${locale}`).click();
+    await beginRunFromCamp(page);
+    await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
+    await page.waitForFunction(
+      () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
+    );
+    await admin(page, "setFlag", "godMode", true);
+    await setUiScale(page, "1.5");
+
+    // Distinct levels, so a badge that showed another slot's level would fail.
+    for (const id of ["flame_nova", "frost_shard", "voltaic_arc"])
+      await admin(page, "grantSkill", id);
+    for (const id of ["frost_shard", "frost_shard", "voltaic_arc"])
+      await admin(page, "upgradeSkill", id);
+    await expect(page.getByTestId("hud-ability-slot-1")).toHaveAttribute("data-level", "1");
+    await expect(page.getByTestId("hud-ability-slot-2")).toHaveAttribute("data-level", "3");
+    await expect(page.getByTestId("hud-ability-slot-3")).toHaveAttribute("data-level", "2");
+
+    await openNewAbilityOffer(page);
+    const overlay = page.getByTestId("level-up-overlay");
+    await overlay.locator(".hz-card[data-kind='NewAbility']").first().click();
+    await expect(overlay).toHaveAttribute("data-step", "replace");
+    await page.mouse.move(4, 4);
+    await expectLevelBadges(page);
+    await shot(page, `replace-levels-${locale}-960x720-x1.5.png`);
+    assertNoErrors(diagnostics);
+  });
+}
