@@ -26,7 +26,9 @@ import {
   type Material,
   type Mesh,
   type Object3D,
+  type SkinnedMesh,
 } from "three";
+import { applyPropFlip, propFlipOf } from "./gltf-fixups";
 import {
   MODEL_BONES_ENEMY_MAX,
   MODEL_BONES_HERO_MAX,
@@ -217,14 +219,34 @@ export interface LoadedCharacter {
  * is imported here so a build that never loads a model carries none of it.
  */
 export async function loadCharacterGltf(url: string, role: GltfRole): Promise<LoadedCharacter> {
+  // The bytes are fetched here, not by `loadAsync`, so the file's size is known (`R-27.17`).
+  const buffer = (await new FileLoader()
+    .setResponseType("arraybuffer")
+    .loadAsync(url)) as ArrayBuffer;
+  return parseCharacterGltf(buffer, url, role);
+}
+
+/**
+ * Parse the bytes of `url`, apply its prop fix-up if it has one (`gltf-fixups`, D-595) and
+ * validate it as {@link loadCharacterGltf} does.
+ */
+export async function parseCharacterGltf(
+  buffer: ArrayBuffer,
+  url: string,
+  role: GltfRole,
+): Promise<LoadedCharacter> {
   const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
   const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  // The bytes are fetched here, not by `loadAsync`, so the file's size is known (`R-27.17`).
-  const buffer = (await new FileLoader(loader.manager)
-    .setResponseType("arraybuffer")
-    .loadAsync(url)) as ArrayBuffer;
   const gltf = await loader.parseAsync(buffer, LoaderUtils.extractUrlBase(url));
+  const flip = propFlipOf(url);
+  if (flip !== undefined) {
+    const meshes: SkinnedMesh[] = [];
+    gltf.scene.traverse((n) => {
+      if ((n as SkinnedMesh).isSkinnedMesh === true) meshes.push(n as SkinnedMesh);
+    });
+    applyPropFlip(meshes, flip, url);
+  }
   const summary = summarizeGltf(gltf);
   const violations = validateGltfCharacter(summary, { file: url, role });
   if (violations.length > 0) {

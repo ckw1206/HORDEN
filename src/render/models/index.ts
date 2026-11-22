@@ -80,6 +80,7 @@ export {
   GLTF_REQUIRED_BONES,
   cloneCharacter,
   loadCharacterGltf,
+  parseCharacterGltf,
   loadGltfAsset,
   summarizeGltf,
   validateGltfCharacter,

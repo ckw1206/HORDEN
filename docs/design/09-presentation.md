@@ -1256,6 +1256,13 @@ creature's held prop, attached at a hand anchor that branch B2 adds to each crea
 for the Mage, and the equipped weapon type's axe or greatsword for the Warrior (R-23.3). The props
 are original procedural meshes (§11.11) until authored assets exist.
 
+The class models carry their weapons baked into the `.glb`, each weighted to one hand bone
+(`23` §8). The Archer's bow is held with its grip in the left palm and its string toward the
+archer, so the bow's back faces the target. The shipped `archer.glb` has the bow turned the
+other way round; `render/models/gltf-fixups` turns it half a revolution about its long axis
+when the file is loaded, once, before any view clones it, so the run, the hub preview and the
+model views all draw it the same way (`DECISIONS.md` D-595).
+
 ---
 
 ## Deferred (needs a decision)

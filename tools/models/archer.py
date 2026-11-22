@@ -17,13 +17,14 @@ import common as c  # noqa: E402
 
 def build_gear(arm, P, a):
     g = []
-    # bow in the left hand (Quaternius Medieval Weapons, CC0): the grip is the hand's own Z,
-    # the limbs run up and down it, the belly faces the target
+    # bow in the left hand (Quaternius Medieval Weapons, CC0): the limbs run along the hand's
+    # own Z; the grip wrap's centre is the pack's origin and sits in the palm, 0.035 m along the
+    # hand bone; the string lies on the pack's +X, which goes to the hand's -Y, toward the
+    # archer, so the bow's back faces the target and its belly the archer (D-595)
     bow = c.import_weapon(a.weapons, "Bow_Wooden", P, 420, 2, 1.15)
-    scale = 1.15 / 5.436
-    to_hand = c.axes((0, 1, 0), (-1, 0, 0), (0, 0, 1))
+    to_hand = c.axes((0, -1, 0), (1, 0, 0), (0, 0, 1))
     g.append(c.attach_weapon(bow, arm, "hand_l",
-                             c.local_xf(arm, "hand_l", (0, 0.035 - 1.0 * scale, 0)) @ to_hand))
+                             c.local_xf(arm, "hand_l", (0, 0.035, 0)) @ to_hand))
     # quiver on the back with three arrows from the same pack
     q = c.local_xf(arm, "spine_03", (-0.06, 0.08, -0.15), (0.35, 0, 0.25))
     g.append(c.prim("cyl", "quiver", q, (0.1, 0.1, 0.34), P["leather"], "spine_03", arm, seg=8))
