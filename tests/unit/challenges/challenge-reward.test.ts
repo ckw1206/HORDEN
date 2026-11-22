@@ -43,8 +43,8 @@ import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
 import { PlayBot, driveRun } from "../../harness/play-bot";
 
-/** The seed `tests/headless/victory-tick-essence.test.ts` wins on this build. */
-const WIN_SEED = 7;
+/** The one seed of 1 to 80 the Classic Normal bot wins without a build on this build (`DECISIONS.md` D-569). */
+const WIN_SEED = 31;
 /** A seed the Classic Normal bot loses (`DECISIONS.md` D-582). */
 const LOSS_SEED = 1;
 const MAX_TICKS = 100_000;
