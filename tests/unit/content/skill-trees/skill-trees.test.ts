@@ -399,7 +399,7 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
     expect(nodeCost("passive", 0)).toBe(TREE_COST_BASE);
     expect(nodeCost("passive", 5)).toBe(TREE_COST_BASE + 5 * TREE_COST_STEP);
     expect([nodeCost("skill", 2), nodeCost("crossing", 2), nodeCost("keystone", 2)]).toEqual([
-      124, 124, 186,
+      188, 188, 282,
     ]);
     expect(nodeCost("start", 3)).toBe(0);
   });
@@ -413,11 +413,11 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
     const held = { archer_quickdraw_t1: 1 };
     expect(checkAllocate(ARCHER, held, "archer_quickdraw_t1", 1000)).toEqual({
       ok: true,
-      cost: 46,
+      cost: 62,
     });
     expect(checkAllocate(ARCHER, held, "archer_quickdraw_t2", 1000)).toEqual({
       ok: true,
-      cost: 46,
+      cost: 62,
     });
     const maxed = {
       archer_quickdraw_t1: TREE_PASSIVE_MAX_RANK,
@@ -433,11 +433,11 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
   });
 
   it("R-22.21: prices rank 3 at 1.5x and rank 4 at 2x the R-22.14 price; ranks 1 and 2 keep it", () => {
-    expect(nodeCost("passive", 8, 1)).toBe(158);
-    expect(nodeCost("passive", 8, 2)).toBe(158);
-    expect(nodeCost("passive", 8, 3)).toBe(237);
-    expect(nodeCost("passive", 14, 4)).toBe(508);
-    expect(nodeCost("passive", 29)).toBe(494);
+    expect(nodeCost("passive", 8, 1)).toBe(286);
+    expect(nodeCost("passive", 8, 2)).toBe(286);
+    expect(nodeCost("passive", 8, 3)).toBe(429);
+    expect(nodeCost("passive", 14, 4)).toBe(956);
+    expect(nodeCost("passive", 29)).toBe(958);
   });
 
   it("R-22.21: the validator rejects a rank 3 or rank 4 price that is not positive and finite", () => {
@@ -474,7 +474,7 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
     expect(directionPoints(ARCHER, eight, "quickdraw")).toBe(8);
     expect(checkAllocate(ARCHER, eight, "archer_quickdraw_t1", 1e9)).toEqual({
       ok: true,
-      cost: 237,
+      cost: 429,
     });
     const thirteen = {
       ...eight,
@@ -496,7 +496,7 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
     expect(directionPoints(ARCHER, fourteen, "quickdraw")).toBe(14);
     expect(checkAllocate(ARCHER, fourteen, "archer_quickdraw_t1", 1e9)).toEqual({
       ok: true,
-      cost: 508,
+      cost: 956,
     });
     expect(checkAllocate(ARCHER, fourteen, "archer_quickdraw_t1", 507)).toEqual({
       ok: false,

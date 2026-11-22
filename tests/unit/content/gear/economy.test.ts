@@ -24,7 +24,7 @@ describe("R-23.16 constants of the gear section", () => {
       gear.UPGRADE_SHARD_STEP,
       gear.UPGRADE_CORE_FROM_LEVEL,
       gear.GOLD_UPGRADE_BASE,
-    ]).toEqual([3, 2, 5, 10]);
+    ]).toEqual([3, 2, 5, 14]);
     expect(Object.values(gear.GEAR_RARITY_COST_MULT)).toEqual([1, 1.5, 2, 3]);
     expect(Object.values(gear.GEAR_SALVAGE_SHARDS)).toEqual([2, 5, 10, 20]);
     expect(Object.values(gear.GEAR_SALVAGE_CORES)).toEqual([0, 0, 1, 3]);
@@ -111,23 +111,23 @@ describe("R-23.23 economy model and R-23.21 anti-inflation curve", () => {
     expect(gear.GOLD_MODEL_KILL_AMOUNT_MEAN).toBe(1.3);
     expect(Math.floor(model())).toBe(1017);
   });
-  it("one Ultimate's price path from +0 to +10 sums to 6,600 gold (R-23.6)", () => {
+  it("one Ultimate's price path from +0 to +10 sums to 9,240 gold (R-23.6)", () => {
     let gold = 0;
     for (let l = 0; l < gear.GEAR_UPGRADE_MAX.ultimate; l += 1)
       gold += upgradeCost("ultimate", l)!.gold;
-    expect(gold).toBe(6600);
+    expect(gold).toBe(9240);
   });
-  it("the modelled figure: maxing one Ultimate under R-23.24's odds costs about 19,809 expected gold, 19.5 modelled runs (R-23.23)", () => {
+  it("the modelled figure: maxing one Ultimate under R-23.24's odds costs about 27,733 expected gold, 27.3 modelled runs (R-23.23)", () => {
     // The modelled figure only. R-23.21's band is held against the measured bot median in
     // tests/headless/economy-pacing.test.ts, not against this model.
     const gold = expectedUpgradeGold("ultimate");
-    // Exact solve: a risk-free path would be 6,600, so this cannot pass with the odds ignored.
-    expect(Math.round(gold)).toBe(19809);
-    expect(Math.round((gold / model()) * 10) / 10).toBe(19.5);
+    // Exact solve: a risk-free path would be 9,240, so this cannot pass with the odds ignored.
+    expect(Math.round(gold)).toBe(27733);
+    expect(Math.round((gold / model()) * 10) / 10).toBe(27.3);
   });
   it("upgrade prices grow with the square of the level (R-23.21)", () => {
     const g = (l: number): number => upgradeCost("ultimate", l)!.gold;
-    expect([0, 1, 2, 3].map(g)).toEqual([30, 90, 180, 300]);
+    expect([0, 1, 2, 3].map(g)).toEqual([42, 126, 252, 420]);
     expect(g(9) / g(4)).toBeGreaterThan(3);
   });
 });

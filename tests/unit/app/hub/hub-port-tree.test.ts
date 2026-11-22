@@ -87,7 +87,7 @@ describe("tree actions (R-22.13, R-22.14, R-22.4, R-18.15)", () => {
     const r = rig(100);
     await r.port.allocateTreeNode("archer", "archer_quickdraw_t1");
     await r.port.allocateTreeNode("archer", "archer_quickdraw_t2");
-    expect(r.held.doc.currency.essenceBalance).toBe(24);
+    expect(r.held.doc.currency.essenceBalance).toBe(8);
     expect(await r.port.resetSkillTree("archer")).toEqual({ ok: true });
     expect(r.held.doc.currency.essenceBalance).toBe(100);
     expect(r.held.doc.skillTrees.byClass.archer).toEqual({ allocated: {}, essenceSpent: 0 });

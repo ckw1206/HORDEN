@@ -71,11 +71,11 @@ describe("R-11.5 D is a pure function of run state", () => {
     expect(levelMult(51)).toBeCloseTo(2.0, 12);
   });
 
-  it("R-11.5: the three difficulty settings are 0.8 / 1.0 / 1.25", () => {
+  it("R-11.5: the three difficulty settings are 0.5 / 1.0 / 1.25", () => {
     expect(settingMult("easy")).toBe(DIFFICULTY_SETTING_MULT_EASY);
     expect(settingMult("normal")).toBe(DIFFICULTY_SETTING_MULT_NORMAL);
     expect(settingMult("hard")).toBe(DIFFICULTY_SETTING_MULT_HARD);
-    expect(settingMult("easy")).toBe(0.8);
+    expect(settingMult("easy")).toBe(0.5);
     expect(settingMult("hard")).toBe(1.25);
   });
 
@@ -116,10 +116,8 @@ describe("R-11.5 D is a pure function of run state", () => {
   });
 
   it("R-11.5/R-18.19: D clamps to DIFFICULTY_MIN at the low end", () => {
-    // Easy at run start: 1.0 * 1.0 * 1.0 * 0.8 = 0.8, which IS the floor. Push
-    // below it with a hypothetical sub-1 factor set to prove the clamp binds
-    // rather than merely coinciding: a fractional level is not legal content,
-    // but the clamp must not depend on that.
+    // Easy at run start: 1.0 * 1.0 * 1.0 * 0.5 = 0.5, below the floor, so the
+    // clamp binds rather than merely coinciding.
     const d = difficulty({
       runTimeS: 0,
       regionIndex: 1,

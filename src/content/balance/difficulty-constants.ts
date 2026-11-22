@@ -24,7 +24,7 @@
 export const SPAWN_RAMP_TIME_S = 120.0;
 
 /** `R-11.5` — the Easy setting's multiplier on `D`. */
-export const DIFFICULTY_SETTING_MULT_EASY = 0.8;
+export const DIFFICULTY_SETTING_MULT_EASY = 0.5;
 
 /** `R-11.5` — the Normal setting's multiplier on `D`. */
 export const DIFFICULTY_SETTING_MULT_NORMAL = 1.0;

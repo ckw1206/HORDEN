@@ -141,7 +141,9 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end", () => {
       runSeed: 0xc1a5_51c0,
       mode: "classic",
       creatureId: "fix_creature",
-      difficulty: "Normal",
+      // Hard: at `SPAWN_BASE_RATE = 0.5` (R-11.13) a Normal region 1 peaks at 217 alive before its
+      // waves end; on Hard (R-11.5) the director reaches the cap at tick 9,262 (D-569).
+      difficulty: "Hard",
       answerLevelUps: true,
     });
     // Fixture condition (the same family as `keepStageWindowAlive` in
@@ -154,7 +156,7 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end", () => {
     // subject, so the fixture scripts `R-7.5` invulnerability through the
     // production setter (one deterministic integer store write, no clock) and
     // every assertion below stays exactly as written — the cap is still
-    // reached by the director's own spawns, measured at tick 7,216.
+    // reached by the director's own spawns, measured at tick 9,262.
     const player = playerHandleOf(h.sim.world);
     if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
     while (h.sim.world.tick < 9900) h.step(1, { at: frame });

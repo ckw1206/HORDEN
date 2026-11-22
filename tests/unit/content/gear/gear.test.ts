@@ -166,10 +166,10 @@ describe("R-23.5 the affix pool", () => {
 
 describe("R-23.6 upgrade totals match 20-equipment.md §6", () => {
   it.each([
-    ["common", 120, 15, 2200],
-    ["rare", 120, 15, 3300],
-    ["epic", 120, 15, 4400],
-    ["ultimate", 120, 15, 6600],
+    ["common", 120, 15, 3080],
+    ["rare", 120, 15, 4620],
+    ["epic", 120, 15, 6160],
+    ["ultimate", 120, 15, 9240],
   ] as const)("%s", (rarity, shards, cores, gold) => {
     let s = 0;
     let c = 0;

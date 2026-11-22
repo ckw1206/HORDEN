@@ -36,13 +36,13 @@ function frame(seq: number): InputFrame {
 const TAPE = { at: frame };
 
 /** A live Classic sim, driven through the real `stepSimulation` path. */
-function liveSim(seed = 0xc1a5_51c0): SimHarness {
+function liveSim(seed = 0xc1a5_51c0, difficulty: "Normal" | "Hard" = "Normal"): SimHarness {
   return makeSim({
     content: createFixtureSpec().build(),
     runSeed: seed,
     mode: "classic",
     creatureId: "fix_creature",
-    difficulty: "Normal",
+    difficulty,
     answerLevelUps: true,
   });
 }
@@ -187,7 +187,9 @@ describe("the spawn drain realises requests as entities", () => {
     // a budget at its clamp is ALSO what a run that never spawns produces, so the
     // population sitting at exactly the cap is what shows the clamp is a
     // consequence of the cap rather than of an inert director.
-    const h = liveSim();
+    // Hard: at `SPAWN_BASE_RATE = 0.5` (R-11.13) a Normal region 1 peaks at 217 alive before its
+    // waves end; on Hard (R-11.5) the population reaches the cap (D-569).
+    const h = liveSim(0xc1a5_51c0, "Hard");
     // Fixture condition (see the note in
     // `tests/unit/sim/stage-wiring.test.ts`'s `keepStageWindowAlive`): a zero-tape run dies at the measured
     // death deadline (~tick 4408, terminal at 4480 after `R-7.8`'s lockout),
@@ -197,7 +199,7 @@ describe("the spawn drain realises requests as entities", () => {
     // invulnerability through the production setter (one deterministic integer
     // write) and keeps every assertion below exactly as it was: measured at
     // 9900 ticks, the population reaches `MAX_ENEMIES_ALIVE` (250) at tick
-    // 7216 — 78 was the cap test cut short by death, not a director that never
+    // 9262 — 78 was the cap test cut short by death, not a director that never
     // spawns — and the banked budget sits clamped at `SPAWN_BUDGET_BACKLOG_MAX`.
     const player = playerHandleOf(h.sim.world);
     if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);

@@ -25,9 +25,7 @@
  * Held movement is a constant `InputFrame` with `move` toward +x, fed through the
  * ordinary `stepSimulation` seam (R-14.6, R-14.8). The run answers each level-up
  * screen with a skip so a kill cannot freeze it (R-9.8). The seed is a measured
- * basis: under this tape seed 12 banks XP across the wave and holds 16 at N at
- * level 2 (seeds 1, 2, 3 and 11 bank none inside the wave while the player runs
- * straight).
+ * basis, chosen below.
  *
  * The positions are read from the sim's own state, never from the projection under
  * test: the player from `world.progression`, enemies from the `Enemy` and
@@ -46,12 +44,12 @@ import type { InputFrame } from "@/core/input";
 
 /**
  * Measured on the sim with the tracking drive (R-11.7): the player's kit kills
- * most pursuers inside the wave, so on many seeds (5 among them) no mid-sample
- * enemy is still alive at N and the moved-enemy check sees nobody. Seed 12
- * keeps one mid-sample enemy alive, and it has moved, with XP 0→16 and level
- * 1→2 at N.
+ * most pursuers inside the wave, so on most seeds no mid-sample enemy is still
+ * alive at N and the moved-enemy check sees nobody. At `SPAWN_BASE_RATE = 0.5`
+ * (R-11.13, D-569) seed 14 is the lowest of seeds 1 to 30 on which every check
+ * of this test holds (14, 16, 17 and 23 do).
  */
-const SEED = 12;
+const SEED = 14;
 
 /** R-1.6 × R-1.1: one wave, in ticks. */
 const N = WAVE_DURATION_S * TICKS_PER_SECOND;

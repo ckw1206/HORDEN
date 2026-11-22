@@ -122,7 +122,7 @@ describe("buildTreeView", () => {
     ).toMatchObject({
       canAllocate: true,
       allocateLabel: "Rank up",
-      priceText: "46",
+      priceText: "62",
     });
     expect(
       card("mage_pyreheart_t1", { allocated: { mage_pyreheart_t1: 4 }, spent: 70 }),
@@ -169,7 +169,7 @@ describe("buildTreeView", () => {
     expect(card("mage_pyreheart_t1", { allocated: eight, spent: 500 })).toMatchObject({
       canAllocate: true,
       allocateLabel: "Rank up",
-      priceText: "237",
+      priceText: "429",
     });
     const thirteen = { ...eight, mage_pyreheart_t1: 3, mage_pyreheart_a1: 4, mage_pyreheart_b1: 2 };
     expect(card("mage_pyreheart_t1", { allocated: thirteen, spent: 900 })).toMatchObject({

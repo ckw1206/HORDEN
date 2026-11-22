@@ -57,8 +57,8 @@ function buy(profile: ProfileDoc, classId: string, ...ids: string[]): ProfileDoc
   return doc;
 }
 
-describe("R-22.14 a point costs 30 + 16n times its kind multiplier, a rank counting as a point", () => {
-  it("three points in a row (two nodes, a rank-up between) cost 30, 46, 62", () => {
+describe("R-22.14 a point costs 30 + 32n times its kind multiplier, a rank counting as a point", () => {
+  it("three points in a row (two nodes, a rank-up between) cost 30, 62, 94", () => {
     let doc = withEssence(1000);
     const paid: number[] = [];
     for (const id of [T1, T1, T2]) {
@@ -69,21 +69,21 @@ describe("R-22.14 a point costs 30 + 16n times its kind multiplier, a rank count
       paid.push(before - out.doc.currency.essenceBalance);
       doc = out.doc;
     }
-    expect(paid).toEqual([30, 46, 62]);
+    expect(paid).toEqual([30, 62, 94]);
     expect(doc.skillTrees.byClass.archer.allocated).toEqual({ [T1]: 2, [T2]: 1 });
-    expect(doc.skillTrees.byClass.archer.essenceSpent).toBe(138);
-    expect(doc.currency.essenceBalance).toBe(862);
+    expect(doc.skillTrees.byClass.archer.essenceSpent).toBe(186);
+    expect(doc.currency.essenceBalance).toBe(814);
   });
 
-  it("a skill after four points costs nodeCost('skill', 4), more than a passive's 94", () => {
+  it("a skill after four points costs nodeCost('skill', 4), more than a passive's 158", () => {
     const doc = buy(withEssence(1000), "archer", T1, T1, T2, T2);
     const out = allocateTreeNode(doc, "archer", SIG);
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     const price = nodeCost("skill", 4);
-    expect(price).toBeGreaterThan(94);
+    expect(price).toBeGreaterThan(158);
     expect(doc.currency.essenceBalance - out.doc.currency.essenceBalance).toBe(price);
-    expect(out.doc.skillTrees.byClass.archer.essenceSpent).toBe(30 + 46 + 62 + 78 + price);
+    expect(out.doc.skillTrees.byClass.archer.essenceSpent).toBe(30 + 62 + 94 + 126 + price);
   });
 
   it("allocated keys stay sorted ascending whatever the purchase order, and the start node is never stored", () => {
@@ -238,9 +238,9 @@ describe("R-22.4 reset clears the tree and refunds the class's spent Essence", (
 
   it("R-22.4, R-22.21: reset refunds rank 3 and rank 4 spend with the rest", () => {
     const doc = buy(withEssence(100_000), "archer", ...TO_RANK_4);
-    // Rank 3 of T1 at 8 points (237), rank 3 of A1 at 9 (261) and rank 4 of T1 at 14 (508).
-    expect(doc.skillTrees.byClass.archer.essenceSpent).toBe(2850);
-    expect(doc.currency.essenceBalance).toBe(100_000 - 2850);
+    // Rank 3 of T1 at 8 points (429), rank 3 of A1 at 9 (477) and rank 4 of T1 at 14 (956).
+    expect(doc.skillTrees.byClass.archer.essenceSpent).toBe(5130);
+    expect(doc.currency.essenceBalance).toBe(100_000 - 5130);
     const out = resetSkillTree(doc, "archer");
     if (!out.ok) throw new Error(out.reason);
     expect(out.doc.skillTrees.byClass.archer).toEqual({ allocated: {}, essenceSpent: 0 });
