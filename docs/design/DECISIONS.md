@@ -2930,7 +2930,8 @@
 - **Decision: option 2.** `CLASS_BASIC_SPEED_PCT_MAGE` goes from −0.13 to −0.3475, so (1 + pct) is 0.87 × 0.75 and the interval is ×4/3 exactly. `CLASS_BASIC_DMG_PCT_MAGE` goes from −0.15 to +0.1333, which keeps the Mage's basic DPS at the R-20.8 figure, above the R-20.10 floor. R-20.5's per-hit row becomes Warrior > Archer, the Mage exempt as the slow heavy caster; the validator's ordering check takes a two-class row, and a test rejects Archer at or above Warrior and accepts the shipped Mage above both.
 - **Not changed:** `ember_mote` itself, `CLASS_START_DPS_MIN`, every other class and every other ordering.
 - **Owner to confirm:** the slower, heavier feel by playtest; nobody has played it. Mage per-hit damage now exceeds the Warrior's greatsword by a small margin.
-- **Effect on hashes:** see the commit message and report; determinism is run on this change.
+- **Measured effect (bot, the Emberling, Normal, mid build):** over seeds 1-80 the Normal mid wins fall from 39 to 25 (target 0.25-0.50, held), the Brutal paired drop from 24 to 6 (R-11.25 asks at least 8, so it is **not met**), the Swarm paired drop from 29 to 19 (met). The 40-seed gates read Normal none 1, Easy none 12, Normal mid 16, Hard mid 13, Brutal drop 3, Swarm drop 10. The Brutal drop is open: the owner decides between a smaller slowdown and a calibration change. `MEASURED` is not updated.
+- **Effect on hashes:** every recorded run that plays the Mage changes (`rich.bin`, the `xplat-survival-bot` pins and the lab-run kill counts); they are not re-recorded on this branch.
 - **Reversal:** restore the two Mage values, the three-class damage row in `validate.ts` and R-20.5, and delete this entry.
 
 ## D-595 — The Archer's bow is turned the right way round at load; the build script is corrected (design `09` §15.5, `23` §8)
