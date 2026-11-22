@@ -21,7 +21,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { recordLabRun, type LabRecording } from "@/app/dev";
 import type { LabTape } from "@/app/dev";
@@ -49,6 +49,14 @@ describe("M2 lab recording — the committed JSON re-derives from its own tape",
   for (const lab of LABS) {
     it(`${lab}: every recorded checkpoint hash re-derives from the recorded tape`, () => {
       const tape = readJson<LabTape>(tapeUrl(lab));
+      // `RECORD_LABS=1` re-makes the evidence from the committed tape, keeping its provenance and
+      // appending `RECORD_LABS_NOTE`, the reason the digests moved; run it on linux/amd64.
+      const note = process.env["RECORD_LABS_NOTE"];
+      if (process.env["RECORD_LABS"] === "1" && note !== undefined && note.length > 0) {
+        const prior = readJson<LabRecording>(evidenceUrl(lab)).revisionNote ?? "";
+        const fresh = recordLabRun(lab, tape, `${prior} ${note}`.trim());
+        writeFileSync(fileURLToPath(evidenceUrl(lab)), `${JSON.stringify(fresh, null, 2)}\n`);
+      }
       const recorded = readJson<LabRecording>(evidenceUrl(lab));
 
       // The JSON names a real committed tape; the id must resolve to that file.

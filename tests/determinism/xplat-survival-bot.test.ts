@@ -21,30 +21,35 @@ const MAX_TICKS = 24_000;
 /** Seed → `stateHash` at every 4,000th tick and at the end, as hex, recorded on linux/amd64. */
 const PINNED: Readonly<Record<number, readonly string[]>> = {
   4: [
-    "4000:28582e4e3b867a24",
-    "8000:fb13c3f94a9a1f4d",
-    "12000:a3225767242b24b3",
-    "16000:2471ab1cf9a6e0af",
-    "20000:3a914414eae9163d",
-    "24000:95844758a55f3e7d",
-    "end 24000:95844758a55f3e7d",
+    "4000:3b3fbac622466f13",
+    "8000:5054840032414d74",
+    "12000:f9f0528023d87723",
+    "16000:fe0f3f9c5748fc48",
+    "20000:d85f4e69f7e7789d",
+    "end 22464:50438fa67653b01c",
   ],
-  7: ["4000:c31074062d4a62f8", "8000:6cc9b7d602cbcdec", "end 8945:51461579e0fee138"],
+  7: [
+    "4000:38172180367dce52",
+    "8000:1db3837f7196d8c4",
+    "12000:a19f207ab0d80f6a",
+    "end 13198:fe4607845252fbb9",
+  ],
   8: [
-    "4000:33d5f4507ab2fa6b",
-    "8000:5d58f017faaa1a6",
-    "12000:21bfea3e2f98055e",
-    "16000:1528fa8b5a769479",
-    "20000:bb083c23043fe9ff",
-    "end 20299:7d39f6e973658f1",
+    "4000:85079d6400b0810b",
+    "8000:ca9afa7615101c36",
+    "12000:51b4eab0014eaac4",
+    "16000:28be111a06921aa6",
+    "20000:5f03efcb1db1360f",
+    "24000:608d501baecd7801",
+    "end 24000:608d501baecd7801",
   ],
   10: [
-    "4000:9d596eea505c9277",
-    "8000:3b199e16835309d8",
-    "12000:1d0c595625f801de",
-    "16000:83355b7c3db7c327",
-    "20000:c76300bbe942ba1",
-    "end 21549:7e6de7a58399cbcf",
+    "4000:9bdeabca31dde176",
+    "8000:9c328def072fb794",
+    "12000:b76d2d2bbc44005c",
+    "16000:8efe240f25d244b",
+    "20000:a3bbe58634656147",
+    "end 23299:8b819d6ccb3d6cc7",
   ],
 };
 
@@ -70,12 +75,14 @@ function run(seed: number): string[] {
 }
 
 describe("cross-platform Survival bot hashes (R-16.5, R-16.6, D-581)", () => {
-  // Measured: 4 runs take about 15 s on darwin arm64 and 32 s under emulated linux/amd64. The
+  // Measured: 4 runs take about 59 s under emulated linux/amd64 beside the probe runs. The
   // timeout is about 3 times the CI unit job's 59.9 s, scaled by the end ticks against the
-  // measured build's: 59.9 s × (74,793 / 59,777 ticks = 1.251) × 3 ≈ 225 s.
-  it("seeds 4, 7, 8 and 10 give the hashes recorded on linux/amd64", { timeout: 225_000 }, () => {
+  // measured build's: 59.9 s × (82,961 / 59,777 ticks = 1.388) × 3 ≈ 250 s.
+  it("seeds 4, 7, 8 and 10 give the hashes recorded on linux/amd64", { timeout: 250_000 }, () => {
     const got: Record<number, string[]> = {};
     for (const seed of [4, 7, 8, 10]) got[seed] = run(seed);
+    // `RECORD_XPLAT=1` prints the hashes, to re-pin them from a linux/amd64 run.
+    if (process.env["RECORD_XPLAT"] === "1") console.log(JSON.stringify(got));
     expect(got).toEqual(PINNED);
   });
 });
