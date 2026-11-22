@@ -13,6 +13,8 @@ import { poisonArrow } from "./poison";
 import type { ArrowAttributeDef } from "./types";
 
 export type { ArrowAttributeDef } from "./types";
+export { ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT } from "./lightning";
+export { ARROW_ATTRIBUTE_POISON_TICK_MULT } from "./poison";
 
 /** Every attribute, in declaration order (not a gameplay order). */
 export const ARROW_ATTRIBUTE_DEFS: readonly ArrowAttributeDef[] = [

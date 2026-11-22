@@ -129,6 +129,8 @@ export interface Projectile {
   hitHandles: EntityHandle[];
   /** `R-21.6`: bounces still available; `0` for a projectile that never bounces. */
   bounceRemaining: number;
+  /** `R-21.6`, `R-21.16`: true once the projectile has bounced. */
+  bounced: boolean;
   /** `R-21.7`: where the projectile started, metres on XZ (the `returning` motion's origin). */
   originX: number;
   originZ: number;
@@ -177,6 +179,7 @@ export function createProjectile(): Projectile {
     ballistic: false,
     hitHandles: [],
     bounceRemaining: 0,
+    bounced: false,
     originX: 0,
     originZ: 0,
     returnRangeM: 0,
@@ -213,6 +216,7 @@ export function resetProjectile(projectile: Projectile): void {
   projectile.ballistic = false;
   projectile.hitHandles.length = 0;
   projectile.bounceRemaining = 0;
+  projectile.bounced = false;
   projectile.originX = 0;
   projectile.originZ = 0;
   projectile.returnRangeM = 0;
@@ -321,6 +325,11 @@ export interface ProjectileStepContext {
    * supplies no bounce.
    */
   readonly bounceTarget?: (projectile: Projectile) => EntityHandle | null;
+  /**
+   * `R-21.16`: the factor the projectile's first bounce applies to its base damage on top of
+   * `R-21.6`'s falloff, so every later hop carries it too. Absent: 1.
+   */
+  readonly bounceDamageMult?: (projectile: Projectile) => number;
   /**
    * `R-21.7`: where the projectile's owner is now. The player has no `Transform` row, so the
    * caller reads it from the run's position; absent, `capsuleCentreOf(ownerHandle)` is used.
@@ -551,7 +560,8 @@ function resolveUnitHits(projectile: Projectile, ctx: ProjectileStepContext): Pr
 /**
  * `R-21.6` — retarget `projectile` to the nearest unhit enemy within range: turn its
  * velocity toward that enemy's capsule centre at unchanged speed, spend one bounce, scale
- * its base damage by `BOUNCE_DAMAGE_FALLOFF` and restart its pierce count. Returns false
+ * its base damage by `BOUNCE_DAMAGE_FALLOFF` (and, on the first bounce, by `R-21.16`'s
+ * factor) and restart its pierce count. Returns false
  * (the projectile despawns) with no bounce left or no candidate.
  */
 function tryBounce(projectile: Projectile, ctx: ProjectileStepContext): boolean {
@@ -575,6 +585,10 @@ function tryBounce(projectile: Projectile, ctx: ProjectileStepContext): boolean 
   projectile.velocity.z = (toZ / toLen) * speed;
   projectile.bounceRemaining -= 1;
   projectile.damage.baseDamage *= BOUNCE_DAMAGE_FALLOFF;
+  if (!projectile.bounced && ctx.bounceDamageMult !== undefined) {
+    projectile.damage.baseDamage *= ctx.bounceDamageMult(projectile);
+  }
+  projectile.bounced = true;
   projectile.pierceRemaining = 0;
   return true;
 }

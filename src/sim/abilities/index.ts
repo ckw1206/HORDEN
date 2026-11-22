@@ -81,6 +81,7 @@ export {
   activeArrowAttribute,
   arrowAttributeActingOn,
   arrowAttributeBounces,
+  arrowAttributeBounceDamageMult,
   arrowAttributeStatuses,
   arrowAttributeTuning,
   attributeOfUpgrade,

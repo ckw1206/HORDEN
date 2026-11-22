@@ -59,6 +59,10 @@ import { BOUNCE_RANGE_M } from "@/content/classes";
 import { createCandidateBuffer } from "../spatial";
 import { playerHandleOf } from "../player";
 import { abilityCritBonus, stampPlayerDamage } from "./ability-damage";
+import {
+  arrowAttributeActingOn,
+  arrowAttributeBounceDamageMult,
+} from "../abilities/arrow-attribute";
 import { rebuildSpatialHash } from "./collision-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -163,6 +167,7 @@ function stepContext(sim: Sim): ProjectileStepContext {
     worldBlocks: worldBlocksOf(sim.world.stage as { readonly regionId?: string } | undefined),
     arenaBounds: arenaBoundsOf(sim.world.stage as { readonly regionId?: string } | undefined),
     bounceTarget: (projectile) => nearestUnhitEnemy(sim, projectile),
+    bounceDamageMult: (projectile) => attributeBounceDamageMult(sim, projectile),
     ownerCentre: (projectile) => ownerCentreOf(sim, projectile),
     applyDamage: (projectile, target) => {
       const instance = createDamageInstance();
@@ -289,6 +294,19 @@ function ownerCentreOf(
   ownerCentre.y = run.playerY;
   ownerCentre.z = run.playerZ;
   return ownerCentre;
+}
+
+/**
+ * `R-21.16` — the bounce damage factor of the arrow attribute acting on `projectile`'s ability,
+ * or 1 when none acts on it.
+ */
+function attributeBounceDamageMult(sim: Sim, projectile: Projectile): number {
+  const attribute = arrowAttributeActingOn(
+    sim.world.progression.appliedCounts,
+    sim.world.playerClass,
+    projectile.abilityId,
+  );
+  return attribute === null ? 1 : arrowAttributeBounceDamageMult(attribute);
 }
 
 /** The broad-phase buffer the bounce search fills (separate from the probe's). */

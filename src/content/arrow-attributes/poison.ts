@@ -2,6 +2,9 @@
 
 import type { ArrowAttributeDef } from "./types";
 
+/** `R-21.17` — the factor on the poison attribute's Poison tick. */
+export const ARROW_ATTRIBUTE_POISON_TICK_MULT = 2.0;
+
 export const poisonArrow: ArrowAttributeDef = {
   id: "poison",
   name: "Blightfletch Arrow",
@@ -14,4 +17,5 @@ export const poisonArrow: ArrowAttributeDef = {
   statusApplications: [{ kind: "Poison", chance: 0.6 }],
   skillIntervalS: 1.5,
   bounceCount: 0,
+  statusDamageMult: ARROW_ATTRIBUTE_POISON_TICK_MULT,
 };

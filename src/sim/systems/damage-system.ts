@@ -251,6 +251,7 @@ function applyArrowAttributeStatuses(
     attribute.id,
     attributeChanceBonusFor(sim),
     ctx,
+    attribute.statusDamageMult ?? 1,
   );
 }
 

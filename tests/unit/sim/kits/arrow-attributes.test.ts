@@ -2,19 +2,23 @@
  * The Archer's arrow attributes. Rules: R-21.14 (an Archer-only slot holding one attribute,
  * offered on level-up cards, replaced by picking another; the basic attack carries its statuses
  * and bounces), R-21.15 (the status chance scale), R-21.1 amendment (the elemental arrows left
- * the skill pool), R-22.23 (attribute tunings).
+ * the skill pool), R-22.23 (attribute tunings), R-21.16 (the bounce hop damage factor), R-21.17
+ * (the poison attribute's tick factor).
  */
 import { describe, expect, it } from "vitest";
 import { ABILITY_DEFS, abilityDefsById, swiftshot } from "@/content/abilities";
 import {
+  ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT,
   ARROW_ATTRIBUTE_DEFS,
+  ARROW_ATTRIBUTE_POISON_TICK_MULT,
   arrowAttributeById,
   arrowAttributeChance,
 } from "@/content/arrow-attributes";
 import { classPools } from "@/content/classes";
 import type { BuildTuning } from "@/content/skill-trees";
 import { ARROW_ATTRIBUTE_UPGRADES, UPGRADE_DEFS, type UpgradeDef } from "@/content/upgrades";
-import { isStatusApplied, type GameEvent } from "@/core/events";
+import { isDamageDealt, isStatusApplied, type GameEvent } from "@/core/events";
+import { BOUNCE_DAMAGE_FALLOFF } from "@/content/classes";
 import {
   activeArrowAttribute,
   arrowAttributeActingOn,
@@ -30,6 +34,7 @@ import {
   type AppliedUpgradeCount,
 } from "@/sim/upgrades";
 import { projectileStoreFor } from "@/sim/systems/projectile-system";
+import { statusStoreFor } from "@/sim/systems/status-effect-system";
 import { createUiProjection, publishRenderSnapshot, publishUiProjection } from "@/sim/snapshot";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim } from "../../../harness/make-sim";
@@ -231,7 +236,20 @@ describe("R-21.14 each attribute acts on the basic arrow in a live run", () => {
           (e as { abilityId: string | null }).abilityId === "swiftshot" &&
           (e as { targetHandle: number }).targetHandle === target,
       ).length;
-    return { statuses, hitsOn, front, side, maxBounce };
+    /** Physical `swiftshot` damage amounts landed on `target`, in event order. */
+    const arrowDamageOn = (target: number) =>
+      events
+        .filter(isDamageDealt)
+        .filter(
+          (e) =>
+            e.abilityId === "swiftshot" && e.element === "Physical" && e.targetHandle === target,
+        )
+        .map((e) => e.amount);
+    const poisonSourcesOnFront = statusStoreFor(h.sim.world)
+      .containerFor(front)
+      .instances.filter((s) => s.kind === "Poison")
+      .map((s) => s.sourceDamage);
+    return { statuses, hitsOn, front, side, maxBounce, arrowDamageOn, poisonSourcesOnFront };
   }
 
   it("R-21.14: with no attribute the basic arrow applies no status and does not bounce", () => {
@@ -261,6 +279,28 @@ describe("R-21.14 each attribute acts on the basic arrow in a live run", () => {
     expect(r.statuses("Shock")).toBeGreaterThan(0);
     expect(r.hitsOn(r.side)).toBeGreaterThan(0);
     expect(r.maxBounce).toBe(3);
+  });
+
+  it("R-21.16: a lightning bounce hop deals the factor x R-21.6's falloff x the arrow's hit", () => {
+    const r = run(["up_arrow_lightning"]);
+    // The first arrow hits the front dummy directly and its first hop lands on the side dummy,
+    // which only hops reach; neither target is shocked yet.
+    const direct = r.arrowDamageOn(r.front)[0]!;
+    const firstHop = r.arrowDamageOn(r.side)[0]!;
+    expect(firstHop).toBeCloseTo(
+      direct * BOUNCE_DAMAGE_FALLOFF * ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT,
+      9,
+    );
+    expect(firstHop).toBeLessThan(direct * BOUNCE_DAMAGE_FALLOFF * 0.5);
+  });
+
+  it("R-21.17: the poison attribute's Poison captures the factor x the hit as R-8.5's S", () => {
+    const r = run(["up_arrow_poison"]);
+    const hit = Math.min(...r.arrowDamageOn(r.front));
+    expect(r.poisonSourcesOnFront.length).toBeGreaterThan(0);
+    for (const s of r.poisonSourcesOnFront) {
+      expect(s).toBeCloseTo(hit * ARROW_ATTRIBUTE_POISON_TICK_MULT, 9);
+    }
   });
 
   it("R-21.14: poison poisons", () => {

@@ -100,13 +100,16 @@ export function applyAbilityStatuses(
     instance.abilityId,
     ctx.chanceBonus,
     ctx,
+    1,
   );
 }
 
 /**
  * Roll and apply `applications` for `instance`, in record order. `chanceBonus(bonusKey, i)`
  * adds to record `i`'s chance (absent: none). Shared by an ability's own statuses and the arrow attribute's
- * (`R-21.14`), so both draw from `STREAM_COMBAT` the same way. Returns the applications made.
+ * (`R-21.14`), so both draw from `STREAM_COMBAT` the same way. `sourceDamageMult` scales the
+ * `R-8.5` `S` the statuses capture (`R-21.17`; 1 for an ability's own). Returns the
+ * applications made.
  */
 export function applyStatusRecords(
   instance: DamageInstance,
@@ -114,6 +117,7 @@ export function applyStatusRecords(
   bonusKey: string,
   chanceBonus: ((bonusKey: string, statusIndex: number) => number) | undefined,
   ctx: StatusApplicationContext,
+  sourceDamageMult: number,
 ): number {
   if (applications.length === 0) return 0;
   let applied = 0;
@@ -132,8 +136,8 @@ export function applyStatusRecords(
       application.magnitudeOverride === undefined ? undefined : application.magnitudeOverride;
     ctx.applyStatus(instance.targetHandle, application.kind as EffectKind, {
       sourceHandle: instance.sourceHandle,
-      // R-8.5's `S`: the applying instance's post-mitigation damage.
-      sourceDamage: instance.finalDamage,
+      // R-8.5's `S`: the applying instance's post-mitigation damage, times R-21.17's factor.
+      sourceDamage: instance.finalDamage * sourceDamageMult,
       nowTick: ctx.nowTick,
       element: instance.element,
       ...(magnitude === undefined ? {} : { magnitude }),

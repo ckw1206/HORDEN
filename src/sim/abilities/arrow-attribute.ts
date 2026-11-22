@@ -113,3 +113,8 @@ export function arrowAttributeBounces(
 ): number {
   return attribute.bounceCount + arrowAttributeTuning(tunings, attribute, "bounceCountAdd");
 }
+
+/** `R-21.16` — the damage factor on the attribute's bounce hops (1 when it sets none). */
+export function arrowAttributeBounceDamageMult(attribute: ArrowAttributeDef): number {
+  return attribute.bounceDamageMult ?? 1;
+}

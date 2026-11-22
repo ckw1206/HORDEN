@@ -30,4 +30,14 @@ export interface ArrowAttributeDef {
   readonly skillIntervalS: number;
   /** `R-21.6` bounces the basic attack gains while the attribute is active. */
   readonly bounceCount: number;
+  /**
+   * `R-21.16` — the factor on the damage of each bounce hop the attribute gives the basic
+   * attack, on top of `R-21.6`'s falloff; absent: 1.
+   */
+  readonly bounceDamageMult?: number;
+  /**
+   * `R-21.17` — the factor on `R-8.5`'s `S` for the attribute's statuses, so their periodic
+   * ticks scale by it; absent: 1.
+   */
+  readonly statusDamageMult?: number;
 }
