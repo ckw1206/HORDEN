@@ -143,7 +143,7 @@ one Mending Sigil (R-23.27).
 Per-level gold for an Ultimate: 42, 126, 252, 420, 630, 882, 1,176, 1,512, 1,890, 2,310. The quadratic
 price is the upgrade half of R-23.21's anti-inflation curve.
 
-Affix rerolls (R-23.20) cost `150 × GEAR_RARITY_COST_MULT × 2^min(n, 4)` gold and 5 Ember Shards:
+Affix rerolls (R-23.20) cost `GOLD_REROLL_BASE × GEAR_RARITY_COST_MULT × 2^min(n, GOLD_REROLL_DOUBLINGS_MAX)` gold and 5 Ember Shards:
 an Ultimate's first reroll costs 450 gold, its fifth and every later one 7,200.
 
 Salvage (R-23.7) returns the rarity's base materials, half of the materials spent on upgrades and a

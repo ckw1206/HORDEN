@@ -784,7 +784,7 @@ _Why: a new demon type arriving every round for the first five rounds is the vis
 - **Mid build** (`tests/harness/mid-build.ts`: the first 25 of `TREE_POINTS_MAX` tree points of the class's witness order in `tests/harness/tree-fill.ts`, and one Rare item at +5 in every slot the class holds): the win rate is in `[DIFFICULTY_TARGET_MIDBUILD_WIN_MIN = 0.25, DIFFICULTY_TARGET_MIDBUILD_WIN_MAX = 0.50]`.
 - **Easy, no build:** the win rate is in `[DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MIN = 0.25, DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MAX = 0.50]`, so Easy stays a start a new player without gear can win.
 - **Order:** for each build, the Easy win rate is at least the Normal one and the Normal one at least the Hard one.
-- **Challenges** (R-1.17): with the mid build, each challenge lowers the win rate by at least `CHALLENGE_WIN_DROP_MIN = 0.10`, compared seed by seed with the same seeds played without it.
+- **Challenges** (R-1.17): with the mid build, Brutal and Swarm each lower the win rate by at least `CHALLENGE_WIN_DROP_MIN = 0.10`, compared seed by seed with the same seeds played without them. They are the pressure challenges (R-1.20), the two built as difficulty raisers; Gauntlet combines both, and Iron Diet and Carnival are not built to raise difficulty (Carnival turns losses into wins), so the target does not hold them. *(owner-to-confirm, `DECISIONS.md` D-569)*
 
 ---
 

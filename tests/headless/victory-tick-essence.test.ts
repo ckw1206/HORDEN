@@ -62,7 +62,10 @@ function play(extraKillAt: number | null): Played {
         lootDropTicks.push(e.tick);
       }
       if (e.kind === "RunEnded") runEnded = true;
-      else if (runEnded && (e.kind === "EssenceBanked" || e.kind === "LootDropped")) {
+      else if (
+        runEnded &&
+        (e.kind === "EssenceBanked" || e.kind === "LootDropped" || e.kind === "GoldMerged")
+      ) {
         afterRunEnded.push(e.kind);
       }
     },

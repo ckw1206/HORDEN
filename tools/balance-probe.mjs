@@ -2,15 +2,16 @@
 // kiting bot, reporting time-to-death, round reached, first level-up offer time, kills and
 // kills per second (no per-hit damage event is emitted, so kills/s stands in for output).
 //
-//   node tools/balance-probe.mjs [--seeds 10] [--ticks 18000] [--stop-round 5] [--mode idle|kite] [--difficulty Easy|Normal|Hard] [--json]
+//   node tools/balance-probe.mjs [--seeds 10] [--ticks 18000] [--stop-round 5] [--mode idle|kite] [--difficulty Easy|Normal|Hard] [--creature emberling] [--json]
 //
 // `--mode bot` plays whole Classic runs with the P2 gate's play bot (`tests/harness/play-bot.ts`
 // `driveRun`, up to 100,000 ticks unless `--ticks`) and reports, per seed and in aggregate, the
 // outcome, whether the run reached the final boss, `D` at each boss start and the share of ticks
 // where `D` is clamped at `DIFFICULTY_MAX` (R-11.5, R-11.25):
 //
-//   node tools/balance-probe.mjs --mode bot [--seeds 80] [--ticks 100000] [--difficulty Easy|Normal|Hard] [--build none|mid] [--creature emberling] [--challenge <id>] [--diag] [--json]
+//   node tools/balance-probe.mjs --mode bot [--seeds N] [--ticks 100000] [--difficulty Easy|Normal|Hard] [--build none|mid] [--creature emberling] [--challenge <id>] [--diag] [--json]
 //
+// `--seeds` defaults to 10 in every mode; R-11.25 measures 80 (`--seeds 80`).
 // `--build mid` starts each run with `tests/harness/mid-build.ts`'s tree points and gear for the
 // creature's class; `--build none` (the default) with neither.
 //

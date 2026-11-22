@@ -67,7 +67,7 @@ function crossPortal(
   h: SimHarness,
   regionId: string,
   waveIndex: number,
-): { before: ClockSnapshot; after: ClockSnapshot } {
+): { before: ClockSnapshot; after: ClockSnapshot; budgetRegionIndex: number } {
   const { world } = h.sim;
   const anchor = requireRegion(regionId as never).portalAnchors[0]!;
   const from = world.stage.regionIndex;
@@ -84,7 +84,7 @@ function crossPortal(
     before = snapshot(h);
     h.step(1, { at: () => IDLE });
   }
-  return { before, after: snapshot(h) };
+  return { before, after: snapshot(h), budgetRegionIndex: world.budget.regionIndex };
 }
 
 describe("region transitions reset the director's wave clock (R-13.5, R-11.13, R-11.17, R-1.6, R-1.7)", () => {
@@ -139,7 +139,7 @@ describe("region transitions reset the director's wave clock (R-13.5, R-11.13, R
   it("1 → 2: the clock restarts at wave 1 with no pause, no time and no pending elite", () => {
     expect(into2.before.regionIndex).toBe(1);
     expect(into2.after.regionIndex).toBe(2);
-    expect(world.budget.regionIndex).toBeGreaterThanOrEqual(2);
+    expect(into2.budgetRegionIndex).toBe(2);
     expect(into2.after.waveIndex).toBe(1);
     expect(into2.after.interWavePauseS).toBe(0);
     expect(into2.after.waveElapsedS).toBe(0);
@@ -157,6 +157,7 @@ describe("region transitions reset the director's wave clock (R-13.5, R-11.13, R
   it("2 → 3: entering the final region restarts the clock at wave 1 and keeps the bank", () => {
     expect(into3.before.regionIndex).toBe(2);
     expect(into3.after.regionIndex).toBe(3);
+    expect(into3.budgetRegionIndex).toBe(3);
     expect(into3.after.waveIndex).toBe(1);
     expect(into3.after.interWavePauseS).toBe(0);
     expect(into3.after.waveElapsedS).toBe(0);
