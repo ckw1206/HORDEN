@@ -2864,3 +2864,12 @@
 - **Owner to confirm:** (a) **Chosen by proxy, never by ear.** Nobody has listened to the five sounds; the recipes, the gains and the choice of `confirmation_003`/`004` for repair need a playtest, as D-540 (e) said of every cue. (b) Success sounds the same from a risk-free level and a risky one; a separate risky-success cue is a later cue record if wanted.
 - **Effect on hashes:** none. Presentation only; no sim file changed (`pnpm run test:determinism` unchanged).
 - **Reversal:** delete the five cue rows and the four recipes, `FORGE_CUES`, `playForge`, `onForgeResult` and its two wiring lines, `R-31.19` and the `09` §9.3 rows.
+
+## D-590 — The Collection tab is renamed Characters (rules R-15.7; design `08` §4.1, §4.2)
+
+- **Source:** the owner found the tab title "Collection" and the window label "Creature collection" odd.
+- **Decision:** every player-visible string renames. Tab and window heading: "Characters" (en-US), 「角色」 (zh-Hant-TW; was 圖鑑 and 生物圖鑑). Progress line: "{owned} / {total} characters" and 「{owned} / {total} 個角色」. The heading is the aria label of the progress bar. No visible string on the page says "collection". Added 角色 to the zh-Hant glossary (`localization-zh-hant.md` §7).
+- **Unchanged:** internal names (`CreatureCollection`, `COLLECTION_CSS`, `hz-collection*`, the `collection` tab id and test ids) and every save key.
+- **Tests:** `tests/unit/ui/hub-screens.test.tsx` (heading and progress line), `tests/browser/ui-v2-camp.spec.ts` (heading and tab in both locales, no old text, one line at 960 × 540).
+- **Reversal:** restore the six strings in `src/ui/hub/hub-strings.ts` and the docs lines.
+- **Date:** 2026-11-22. The owner's ruling.

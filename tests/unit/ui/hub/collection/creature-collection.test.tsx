@@ -59,7 +59,7 @@ describe("CreatureCollection (08 §4.2, R-15.7)", () => {
       expect(nodeOf(["emberling"], "emberling", `collection-${def.id}`)).toBeDefined();
     }
     expect(textOf(nodeOf(["emberling"], "emberling", "collection-progress"))).toBe(
-      "1 / 3 creatures",
+      "1 / 3 characters",
     );
   });
 

@@ -511,7 +511,8 @@ describe("Collection (08 §4.2, UI v2 §5.3)", () => {
       />,
     );
     const byId = (id: string): El => els.find((el) => el.props["data-testid"] === id) as El;
-    expect(textOf(byId("collection-progress"))).toBe("2 / 3 creatures");
+    expect(textOf(byId("collection-progress"))).toBe("2 / 3 characters");
+    expect(textOf(byId("collection-heading"))).toBe("Characters");
     expect(els.some((el) => el.props["data-testid"] === "begin-run")).toBe(false);
     expect(els.some((el) => el.props["data-variant"] === "primary")).toBe(false);
     const bestiary = byId("later-bestiary");

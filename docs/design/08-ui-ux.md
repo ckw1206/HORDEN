@@ -317,7 +317,7 @@ All six hub tabs are full-screen, live in `ui/hub`, read durable state through `
 | Region | Content | Interaction | Source |
 |---|---|---|---|
 | Top bar: identity | game name, original-IP wordmark | none | static |
-| Top bar: tabs (replaces the meta row) | **Camp**, **Collection**, **Armory** (§16.2), **Skill Tree** (§16.3), **Statistics**, **Settings**; the active tab is gold | one tab each → its screen; `Q`/`E` cycle; present on every hub tab | — |
+| Top bar: tabs (replaces the meta row) | **Camp**, **Characters**, **Armory** (§16.2), **Skill Tree** (§16.3), **Statistics**, **Settings**; the active tab is gold | one tab each → its screen; `Q`/`E` cycle; present on every hub tab | — |
 | Top bar: language | the C17 language button (UI v2 F9) | opens the language menu | settings store `locale` (§11.1) |
 | Top bar: gold chip | current **gold** balance (`R-23.17`, §16.4), beside the Essence chip | read-only | durable balance (`CurrencyDoc.goldBalance`) |
 | Top bar: currency chip | current **Essence** balance, at the right end of the bar | read-only | durable balance (`R-15.1` tracks `totalEssenceEarned`; the balance is the save's Essence field, `05` §8) |
@@ -327,6 +327,8 @@ All six hub tabs are full-screen, live in `ui/hub`, read durable state through `
 No **Achievements** entry: achievements are out of MVP (`05-progression-meta.md` §12). No account or "store" affordance (init brief §9: no pay-to-win; `R-15.11`) — and no sign-in or create-account entry either: the two disabled account controls live on `N-1` and are **not duplicated here**, because a second copy would be a second surface to keep labelled and would misleadingly suggest Camp is where accounts belong. Init brief §12.1's main-menu list is unchanged by §2.5; Camp carries it.
 
 ### 4.2 `CreatureCollection` (N4)
+
+The player-facing name of this tab is **Characters** (zh-Hant 角色): the top-bar tab and the window heading carry it, and no visible string says "collection" (D-590). `CreatureCollection`, `hz-collection*` and the `collection` tab id are internal names and stay.
 
 Every field from init brief §9.2, per creature in the roster (MVP: the three of `R-15.7`). One card per creature:
 
@@ -341,7 +343,7 @@ Every field from init brief §9.2, per creature in the roster (MVP: the three of
 | Ultimate | `ultimateId` → name + description | shown |
 | Unlock status + requirement | `UNLOCK_DEFS` (`05` §10.1, §10.6): `starter` / `bossDefeat guardian_rootbeast` / `stageCompletion classic`; the line shown is the record's `requirementText` | shown verbatim as the requirement text (R-15.7) |
 
-The collection renders exactly the three creatures of R-15.7, one card each, from `CHARACTER_DEFS` (content) and the profile's `ownedCreatureIds` (the port, §4.6). The collection is **read-only**: it displays; it does not select or launch a run. It is a 3-column grid of creature chips over a progress line ("2 / 3 creatures"), and selecting a chip opens a read-only details window identical to Camp's (UI v2 §5.3). Locked cards show the requirement but have no launch control at all (not a disabled one) — the launch control lives only on `Camp` (§5).
+The collection renders exactly the three creatures of R-15.7, one card each, from `CHARACTER_DEFS` (content) and the profile's `ownedCreatureIds` (the port, §4.6). The collection is **read-only**: it displays; it does not select or launch a run. It is a 3-column grid of creature chips over a progress line ("2 / 3 characters"), and selecting a chip opens a read-only details window identical to Camp's (UI v2 §5.3). Locked cards show the requirement but have no launch control at all (not a disabled one) — the launch control lives only on `Camp` (§5).
 
 ### 4.3 `UpgradeLaboratory` (N5)
 
@@ -1316,8 +1318,8 @@ number comes from a rule ID or from the save; this section fixes layout, flow an
 
 ### 16.1 Hub tabs
 
-The hub gains two tabs after **Collection**: **Armory** (§16.2) and **Skill Tree** (§16.3), making
-six (Camp, Collection, Armory, Skill Tree, Statistics, Settings; the Laboratory is retired, R-15.15, D-576); `Q`/`E` and the pad bumpers cycle all six (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
+The hub gains two tabs after **Characters**: **Armory** (§16.2) and **Skill Tree** (§16.3), making
+six (Camp, Characters, Armory, Skill Tree, Statistics, Settings; the Laboratory is retired, R-15.15, D-576); `Q`/`E` and the pad bumpers cycle all six (§4.1). Both are full-screen hub screens in `ui/hub`, read durable
 state through `services/save`, and never touch a sim. Each is added in the branch that builds its
 data (B4, B5); until then it does not appear (no disabled placeholder tab, `AGENTS.md` §5). The Armory is built (`ui/hub/armory`, branch B4): the class switcher opens on the highlighted creature's class, the slot grid is the class's slots, and every control of §16.2 works: Equip, Unequip, Upgrade, Reroll on a selected affix, Salvage (Epic and Ultimate behind the confirm dialog) and the slot and rarity filters. A control the profile cannot afford is a native disabled button with its reason beside it ("Need 4 more Ember Shards", "Max level", "Select an affix to reroll", "Warrior only", "Inventory full", "Unequip to salvage"). Every action is one profile write through `HubPort` and is refused while a run is live (`R-18.15`). Stat values are `itemStatEntries` formatted as a percentage, except Max HP (points) and HP Regen (per second); the card's cost lines are derived from the item's level and reroll count with the `content/gear` formulas, and its refund from the item's saved `spent` (a failed attempt costs as much as a success, R-23.24).
 

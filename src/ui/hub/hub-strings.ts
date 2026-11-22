@@ -18,7 +18,7 @@ export const HUB_CATALOG = defineCatalog(
     tabs: "Hub",
     back: "Back",
     tab_camp: "Camp",
-    tab_collection: "Collection",
+    tab_collection: "Characters",
     tab_armory: "Armory",
     tab_tree: "Skill Tree",
     tab_statistics: "Statistics",
@@ -62,10 +62,10 @@ export const HUB_CATALOG = defineCatalog(
     route: "Route · a Classic run visits these in order",
     beginRun: "Begin run",
 
-    collectionHeading: "Creature collection",
+    collectionHeading: "Characters",
     readOnlyCaption: "Read-only",
     /** The progress line over the grid (`08` §4.2); `{owned}` and `{total}` are filled in. */
-    collectionProgress: "{owned} / {total} creatures",
+    collectionProgress: "{owned} / {total} characters",
     bestiaryNotInPhase: "Bestiary — not in this phase",
   },
   {
@@ -75,7 +75,7 @@ export const HUB_CATALOG = defineCatalog(
     tabs: "營地分頁",
     back: "返回",
     tab_camp: "營地",
-    tab_collection: "圖鑑",
+    tab_collection: "角色",
     tab_armory: "軍械庫",
     tab_tree: "技能樹",
     tab_statistics: "統計",
@@ -119,9 +119,9 @@ export const HUB_CATALOG = defineCatalog(
     route: "路線 · 經典模式依序經過",
     beginRun: "開始冒險",
 
-    collectionHeading: "生物圖鑑",
+    collectionHeading: "角色",
     readOnlyCaption: "唯讀",
-    collectionProgress: "{owned} / {total} 隻生物",
+    collectionProgress: "{owned} / {total} 個角色",
     bestiaryNotInPhase: "怪物圖鑑 — 本階段尚未開放",
   },
 );

@@ -124,3 +124,51 @@ test.describe("@UIv2-camp Start and Camp", () => {
     assertNoErrors(errors);
   });
 });
+
+test.describe("@UIv2-camp Characters page naming (D-590)", () => {
+  test.use({ viewport: { width: 960, height: 540 } });
+
+  test("the tab, heading and progress line read Characters / 角色, with no collection or 圖鑑 text, on one line", async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await page.goto("/");
+    await expect(page.getByTestId("start-play")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("camp")).toBeVisible({ timeout: 60_000 });
+    const cases = [
+      { locale: "en-US", label: "Characters", old: /collection/i, file: "characters-en.png" },
+      {
+        locale: "zh-Hant-TW",
+        label: "角色",
+        old: /(?<!怪物)圖鑑|collection/i,
+        file: "characters-zh.png",
+      },
+    ] as const;
+    for (const c of cases) {
+      await page.getByTestId("hub-locale-button").click();
+      await page.getByTestId(`hub-locale-${c.locale}`).click();
+      await page.getByTestId("tab-collection").click();
+      const page_ = page.getByTestId("creature-collection");
+      await expect(page_).toBeVisible();
+      await expect(page.getByTestId("tab-collection")).toHaveText(c.label);
+      await expect(page.getByTestId("collection-heading")).toHaveText(c.label);
+      await expect(page.getByTestId("collection-bar")).toHaveAttribute("aria-label", c.label);
+      await expect(page.getByTestId("collection-progress")).not.toHaveText(c.old);
+      expect(await page.locator("body").innerText()).not.toMatch(c.old);
+      expect(await page.locator("body").innerHTML()).not.toMatch(
+        /aria-label="[^"]*(collection|(?<!怪物)圖鑑)/i,
+      );
+      for (const id of ["tab-collection", "collection-heading", "collection-progress"]) {
+        const oneLine = await page.getByTestId(id).evaluate((el) => {
+          const lh =
+            parseFloat(getComputedStyle(el).lineHeight) || el.getBoundingClientRect().height;
+          return el.getBoundingClientRect().height <= lh * 1.5;
+        });
+        expect(oneLine, id).toBe(true);
+      }
+      await shot(page, c.file);
+    }
+    assertNoErrors(errors);
+  });
+});

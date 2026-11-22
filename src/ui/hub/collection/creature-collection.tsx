@@ -46,7 +46,7 @@ export function CreatureCollectionView({
       <section className="hz-window hz-collection-grid">
         <header className="hz-window-bar">
           <Glyph name="backpack" size={16} />
-          <h1 id="hz-collection-title" className="hz-window-title">
+          <h1 id="hz-collection-title" className="hz-window-title" data-testid="collection-heading">
             {strings.collectionHeading}
           </h1>
         </header>
