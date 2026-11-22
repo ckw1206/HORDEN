@@ -200,8 +200,10 @@ export interface ResultsView {
   readonly essenceRows: readonly ResultsRow[];
   /** How many ledger sources were zero, folded into one line. */
   readonly essenceZeroCount: number;
-  /** The whole Essence the settle adds, `floor(essenceEarned)` (`R-15.4`), so it matches the balance. */
+  /** The whole Essence the settle adds, `settledEssence(essenceEarned)` (`R-15.4`), as text. */
   readonly essenceTotal: string;
+  /** {@link essenceTotal} as a number: the reveal's running total never passes it. */
+  readonly essenceSettled: number;
   readonly unlocks: readonly ResultsUnlock[];
   /** The first {@link RECAP_SHOWN} picks, in pick order (F5). */
   readonly recap: readonly ResultsPick[];
@@ -267,6 +269,7 @@ export function buildResultsView(
       essenceRows: [],
       essenceZeroCount: 0,
       essenceTotal: "0",
+      essenceSettled: 0,
       unlocks: [],
       recap: [],
       recapMore: 0,
@@ -335,7 +338,7 @@ export function buildResultsView(
     essenceRows.push({
       id: `essence-${source}`,
       label: t[ESSENCE_SOURCE_KEYS[source]],
-      value: formatNumber(amount, locale),
+      value: formatNumber(Math.round(amount * 10) / 10, locale),
       amount,
     });
   }
@@ -355,6 +358,7 @@ export function buildResultsView(
     essenceRows,
     essenceZeroCount,
     essenceTotal: formatNumber(settledEssence(summary.essenceEarned), locale),
+    essenceSettled: settledEssence(summary.essenceEarned),
     unlocks: summary.unlocksEarned.map((id) => unlockCard(id, locale)),
     recap: recap.slice(0, RECAP_SHOWN),
     recapMore: Math.max(0, recap.length - RECAP_SHOWN),
@@ -376,4 +380,16 @@ export function buildResultsView(
     locale,
     strings: t,
   };
+}
+
+/**
+ * The Essence total shown while the first `tick` rows have ticked in (`08` §8.4 step 3): the
+ * settled whole Essence of their sum, never above the view's settled total (`R-15.4`).
+ */
+export function revealEssenceTotal(view: ResultsView, tick: number): string {
+  let total = 0;
+  for (let i = 0; i < tick && i < view.essenceRows.length; i += 1) {
+    total += view.essenceRows[i]?.amount ?? 0;
+  }
+  return formatNumber(Math.min(settledEssence(total), view.essenceSettled), view.locale);
 }

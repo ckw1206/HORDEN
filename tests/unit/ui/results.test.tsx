@@ -14,6 +14,7 @@ import {
   nextReveal,
   overlayStrings,
   revealDelayMs,
+  revealEssenceTotal,
   RESULTS_EXTRA_STRINGS,
   ResultsScreenView,
   type ResultsPersistence,
@@ -223,6 +224,41 @@ describe("Essence split (R-15.4, 08 §8.3)", () => {
 
   it("R-15.4: a fractional total shows floor(essenceEarned), the amount the settle adds", () => {
     expect(buildResultsView({ ...summary, essenceEarned: 742.7 }).essenceTotal).toBe("742");
+  });
+
+  it("R-15.4: rows keep their true amounts with at most one decimal; the reveal ends at the settled total and never passes it", () => {
+    const fractional: RunResultSummary = {
+      ...summary,
+      essenceBySource: {
+        kill: 700.04,
+        elite: 0,
+        boss: 0,
+        regionClear: 0,
+        skip: 0,
+        xpCap: 42.56,
+        runComplete: 0,
+        survivalScore: 0,
+        roundEvent: 0,
+      },
+      essenceEarned: 742.6,
+    };
+    const view = buildResultsView(fractional);
+    expect(view.essenceRows.map((r) => r.value)).toEqual(["700", "42.6"]);
+    expect(view.essenceTotal).toBe("742");
+    const total = (tick: number) =>
+      plain(
+        renderToString(
+          <ResultsScreenView
+            view={view}
+            actions={createResultsActions(fakeBridge())}
+            reveal={{ stage: 2, tick }}
+          />,
+        ),
+      ).match(/results-essence-total">([\d.,]+)</)?.[1];
+    expect([0, 1, 2].map(total)).toEqual(["0", "700", "742"]);
+    // The rows sum to 742.6; the running total stops at the settled 742, never 742.6 or 743.
+    expect(revealEssenceTotal(view, 2)).toBe("742");
+    expect(revealEssenceTotal({ ...view, essenceSettled: 741 }, 2)).toBe("741");
   });
 
   it("shows every one of the nine sources that earned something, with its label", () => {

@@ -43,6 +43,7 @@ import { STEP_RAIL } from "./results-strings";
 import {
   buildLootSettleLines,
   buildResultsView,
+  revealEssenceTotal,
   type ResultsLootSettle,
   type ResultsRow,
   type ResultsView,
@@ -96,13 +97,6 @@ function Ledger(props: { readonly rows: readonly ResultsRow[]; readonly testId: 
   );
 }
 
-/** The sum of the first `count` rows' values; the partial total while the rows tick in. */
-function partialTotal(rows: readonly ResultsRow[], count: number): number {
-  let total = 0;
-  for (let i = 0; i < count && i < rows.length; i += 1) total += rows[i]?.amount ?? 0;
-  return total;
-}
-
 /** Whether Keep progress is offered: a guest's unsaved, unmodified run outside the stress scene. */
 export function canKeepProgress(persistence: ResultsPersistence): boolean {
   return (
@@ -151,9 +145,7 @@ export function ResultsScreenView(props: {
   const stage = reveal.stage;
   const ticking = stage === 2 && reveal.tick < view.essenceRows.length;
   const essenceRows = stage === 2 ? view.essenceRows.slice(0, reveal.tick) : view.essenceRows;
-  const essenceTotal = ticking
-    ? formatNumber(partialTotal(view.essenceRows, reveal.tick), view.locale)
-    : view.essenceTotal;
+  const essenceTotal = ticking ? revealEssenceTotal(view, reveal.tick) : view.essenceTotal;
   // `08` §2.5.5: on the guest path the chip renders only while an accepted conversion is in
   // flight, never against a lane that has nothing to save.
   const showChip = (!guest && persistence.saving) || (guest && keepRequested && !persistence.kept);

@@ -42,7 +42,7 @@ export {
   handleResultsPad,
 } from "./results/results-actions";
 export type { ResultsActions, ResultsKeyContext } from "./results/results-actions";
-export { buildResultsView } from "./results/results-view";
+export { buildResultsView, revealEssenceTotal } from "./results/results-view";
 export { buildLootSettleLines, buildLootView } from "./results/results-view";
 export type {
   ResultsLootItem,
