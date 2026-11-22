@@ -10,6 +10,7 @@ import { createRunSim, P1_RUN_SETUP } from "@/app/run";
 import type { InputFrame } from "@/core/input";
 import { stepSimulation } from "@/sim";
 import { PLAYER_LEVEL_CAP, awardXp, buildRunResult, ensureProgression } from "@/sim/progression";
+import { SETTLE_EPSILON, settledEssence } from "@/services/save";
 import { applySettle } from "@/services/save/settle";
 import { SAVE_LOCAL_KEY } from "@/services/save/storage";
 import {
@@ -53,6 +54,29 @@ describe("applySettle adds floor(essenceEarned) (R-15.4, D-586)", () => {
     expect(outcome.doc.currency.essenceBalance).toBe(16);
     expect(outcome.doc.statistics.totalEssenceEarned).toBe(31);
     expect(outcome.event?.essenceAdded).toBe(11);
+  });
+});
+
+describe("settledEssence absorbs float drift and keeps true fractions (R-15.4 SETTLE_EPSILON, D-586)", () => {
+  it("R-15.4: ten 1-XP awards at PLAYER_LEVEL_CAP settle as exactly 1 Essence", () => {
+    const sim = createRunSim({ ...P1_RUN_SETUP, runSeed: 0x5a2 });
+    const run = ensureProgression(sim.world);
+    run.level = PLAYER_LEVEL_CAP;
+    for (let i = 0; i < 10; i += 1) awardXp(run, 1); // R-9.6: ten awards of 0.1 Essence
+    sim.world.run.outcome = "lost";
+    const result = buildRunResult({ world: sim.world });
+    expect(result.essenceEarned).toBeLessThan(1); // the IEEE sum is 0.9999999999999999
+    const profile = makeProfile({ balance: 5, statistics: { totalEssenceEarned: 20 } });
+    const outcome = applySettle(profile, result);
+    expect(outcome.doc.currency.essenceBalance).toBe(6);
+    expect(outcome.doc.statistics.totalEssenceEarned).toBe(21);
+  });
+
+  it("R-15.4: a true fraction is dropped, never rounded up", () => {
+    expect(settledEssence(0.95)).toBe(0);
+    expect(settledEssence(742.5)).toBe(742);
+    expect(settledEssence(1 - 2 * SETTLE_EPSILON)).toBe(0);
+    expect(settledEssence(3)).toBe(3);
   });
 });
 

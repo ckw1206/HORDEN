@@ -80,7 +80,7 @@ D1–D5 (D2 retired, §2.2), D7, D9 and the D8 map's account half live in one `p
 | `essenceBalance` | `number` (integer ≥ 0) | `0` | R-15.4, R-15.10 |
 | `goldBalance` | `number` (integer `0..GOLD_BALANCE_MAX`) | `0` | R-23.17 (added at `"1.2"`, §16) |
 
-A settle adds `floor(RunResult.essenceEarned)` (R-15.4, `DECISIONS.md` D-586): the in-run total may be fractional, the balance stays an integer. A stored non-integer balance is repaired to `floor(value)`, not to `0` (§7.3). Essence is **never lost** on a failed run (R-15.10); the balance only ever increases via settle (05 §8.2) or decreases via a skill-tree point (R-22.14, §16.4), or is cleared by the player's own progress reset (R-15.14). Gold is a second scalar with its own rules (R-23.17: earned only from pickups and salvage refunds, spent only at camp, capped).
+A settle adds `floor(RunResult.essenceEarned + SETTLE_EPSILON)`, the settled whole Essence (R-15.4, `DECISIONS.md` D-586): the in-run total may be fractional, the balance stays an integer. A stored non-integer balance is repaired to `floor(value)`, not to `0` (§7.3). Essence is **never lost** on a failed run (R-15.10); the balance only ever increases via settle (05 §8.2) or decreases via a skill-tree point (R-22.14, §16.4), or is cleared by the player's own progress reset (R-15.14). Gold is a second scalar with its own rules (R-23.17: earned only from pickups and salvage refunds, spent only at camp, capped).
 
 ### 2.2 D2 Permanent upgrades
 
@@ -110,7 +110,7 @@ Exactly `05-progression-meta.md` §11.1 `PersistentStats`; field names are copie
 | `bestRunScore` | `number` (int ≥ 0) | `0` | R-15.1, R-1.13 |
 | `totalEssenceEarned` | `number` (int ≥ 0) | `0` | R-15.1 |
 
-`creaturesUnlocked` is stored (R-15.1 requires the counter) but is **recomputed** from D3 on every load and every settle, never accumulated independently (05 §11.4). `totalEssenceEarned` accumulates `floor(RunResult.essenceEarned)`, the amount the balance receives (05 §11.2; R-15.4, D-586); it is a lifetime gross figure and is **not** the same as `essenceBalance` (which is net of purchases).
+`creaturesUnlocked` is stored (R-15.1 requires the counter) but is **recomputed** from D3 on every load and every settle, never accumulated independently (05 §11.4). `totalEssenceEarned` accumulates the settled whole Essence of `RunResult.essenceEarned` (R-15.4), the amount the balance receives (05 §11.2; R-15.4, D-586); it is a lifetime gross figure and is **not** the same as `essenceBalance` (which is net of purchases).
 
 ### 2.5 D5 Completed stages
 
@@ -1170,7 +1170,7 @@ The rule is R-15.4 ("a run's Essence is banked exactly once") and the state mach
 
 ### 11.2 Why one transaction, not two
 
-The three things that must be true together — `essenceBalance` increased by `floor(essenceEarned)` (R-15.4), the unlock recorded, and `lastSettledRunId = runId` — are written in **one** `readwrite` transaction (§8.3). If they were split, a crash between them could bank the Essence without recording `lastSettledRunId` (→ a re-delivery double-banks) or record `lastSettledRunId` without banking (→ the Essence is lost silently). The single transaction makes "banked" and "marked banked" the same event, which is the whole point of the §8.3 state machine.
+The three things that must be true together — `essenceBalance` increased by the settled whole Essence of `essenceEarned` (R-15.4), the unlock recorded, and `lastSettledRunId = runId` — are written in **one** `readwrite` transaction (§8.3). If they were split, a crash between them could bank the Essence without recording `lastSettledRunId` (→ a re-delivery double-banks) or record `lastSettledRunId` without banking (→ the Essence is lost silently). The single transaction makes "banked" and "marked banked" the same event, which is the whole point of the §8.3 state machine.
 
 ### 11.3 Reload after a crash between the run ending and the write completing
 

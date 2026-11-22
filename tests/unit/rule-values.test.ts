@@ -120,6 +120,7 @@ import {
 } from "@/content/upgrades";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { MAX_SUB_STEPS } from "@/services/clock";
+import { SETTLE_EPSILON } from "@/services/save";
 import {
   AI_THINK_INTERVAL_TICKS,
   ENEMY_AGGRO_LEASH_M,
@@ -366,6 +367,7 @@ const RULE_VALUES: readonly (readonly [
   ["PORTAL_MIN_ENEMY_CLEAR_M", "R-13.4", PORTAL_MIN_ENEMY_CLEAR_M, 10],
   ["BOSS_TRIGGER_RADIUS_M", "R-13.6", BOSS_TRIGGER_RADIUS_M, 25],
   ["MAX_SUB_STEPS", "R-14.2", MAX_SUB_STEPS, 5],
+  ["SETTLE_EPSILON", "R-15.4", SETTLE_EPSILON, 1e-6],
   ["PROP_AUTHORED_CLEAR_M", "R-27.8", PROP_AUTHORED_CLEAR_M, 4.5],
   ["PROP_WALL_CLEAR_M", "R-27.8", PROP_WALL_CLEAR_M, 4.5],
   ["PROP_PROP_CLEAR_M", "R-27.8", PROP_PROP_CLEAR_M, 4.5],

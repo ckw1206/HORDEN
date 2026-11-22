@@ -83,13 +83,21 @@ function counterContribution(value: number): number {
 }
 
 /**
- * The whole Essence a settle adds for an earned total: `floor(essenceEarned)`
- * (R-15.4, `DECISIONS.md` D-586). The in-run total may be fractional (R-9.6);
- * the fraction under 1 is dropped. The balance, `totalEssenceEarned` and the
- * results screen's Essence total all read this value.
+ * Float drift a settle absorbs before flooring (R-15.4, `DECISIONS.md` D-586).
+ * A true fractional part is a multiple of 0.05, so this never rounds one up.
+ */
+export const SETTLE_EPSILON = 1e-6;
+
+/**
+ * The whole Essence a settle adds for an earned total:
+ * `floor(essenceEarned + SETTLE_EPSILON)` (R-15.4, `DECISIONS.md` D-586). The
+ * in-run total may be fractional (R-9.6); a true fraction is dropped, and a sum
+ * that drifted just under a whole number (ten awards of 0.1) settles as that
+ * whole number. The balance, `totalEssenceEarned`, the HUD's Essence readout and
+ * the results screen's Essence total all read this value.
  */
 export function settledEssence(essenceEarned: number): number {
-  return Math.floor(essenceEarned);
+  return Math.floor(essenceEarned + SETTLE_EPSILON);
 }
 
 /**
