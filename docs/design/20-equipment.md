@@ -132,15 +132,15 @@ paid in full, a break repaired with a sigil and retried), solved exactly by
 
 | Rarity | Max level | Ember Shards (path / expected) | Aether Cores (path / expected) | Gold (path / expected) |
 |---|---|---|---|---|
-| Common | 10 | 120 / 349 | 15 / 47 | 2,200 / 6,603 |
-| Rare | 10 | 120 / 349 | 15 / 47 | 3,300 / 9,905 |
-| Epic | 10 | 120 / 349 | 15 / 47 | 4,400 / 13,206 |
-| Ultimate | 10 | 120 / 349 | 15 / 47 | 6,600 / 19,809 |
+| Common | 10 | 120 / 349 | 15 / 47 | 3,080 / 9,244 |
+| Rare | 10 | 120 / 349 | 15 / 47 | 4,620 / 13,866 |
+| Epic | 10 | 120 / 349 | 15 / 47 | 6,160 / 18,489 |
+| Ultimate | 10 | 120 / 349 | 15 / 47 | 9,240 / 27,733 |
 
 An item also breaks about 0.68 times on the way from `+0` to `+10` (expected), each break costing
 one Mending Sigil (R-23.27).
 
-Per-level gold for an Ultimate: 30, 90, 180, 300, 450, 630, 840, 1,080, 1,350, 1,650. The quadratic
+Per-level gold for an Ultimate: 42, 126, 252, 420, 630, 882, 1,176, 1,512, 1,890, 2,310. The quadratic
 price is the upgrade half of R-23.21's anti-inflation curve.
 
 Affix rerolls (R-23.20) cost `150 × GEAR_RARITY_COST_MULT × 2^min(n, 4)` gold and 5 Ember Shards:
@@ -162,12 +162,13 @@ clears, the Guardian and the final boss:
   `20 × 8` = 160; the Gilded Imp `2.25 × 30` = 67; kill gold `1,000 × 0.20 × 1.3` = 260. About
   1,017 gold in all.
 
-So one Ultimate at `+10` takes about eight runs of shards and, against this model, about 19.5 runs
-of expected gold (6.5 on the price path alone). The model is not R-23.21's check: the headless
+So one Ultimate at `+10` takes about eight runs of shards and, against this model, about 27.3 runs
+of expected gold (9.1 on the price path alone). The model is not R-23.21's check: the headless
 economy test (`tests/headless/economy-pacing.test.ts`) plays the full Classic bot run (Normal, the
-Emberling, with the Lodestone and sigil drops of `DECISIONS.md` D-578) on seeds 1 to 40 and takes
-the median gold of the runs that end in victory only (R-23.21's amendment, D-582): 30 of the 40 win,
-with a median of 669.5 gold, so the expected 19,809 gold is about 29.6 runs, near R-23.21's target
+Emberling with the mid build of `tests/harness/mid-build.ts`, with the Lodestone and sigil drops of
+`DECISIONS.md` D-578) on seeds 1 to 80 and takes the median gold of the runs that end in victory
+only (R-23.21's amendment, D-582, D-569): 33 of the 80 win, with a median of 939 gold, so the
+expected 27,733 gold is about 29.5 runs, near R-23.21's target
 of `GOLD_RUNS_TO_MAX_TARGET`, and the test asserts `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`.
 A run that dies or reaches its tick cap is not a victory and does not enter the median. If the measured figure leaves the band, a balance pass retunes
 `GOLD_UPGRADE_BASE` alone (R-23.21).

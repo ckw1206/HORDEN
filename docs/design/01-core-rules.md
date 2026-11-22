@@ -28,9 +28,15 @@ _Why: single authoritative conversion point keeps balance numbers readable and r
 
 **R-1.5 — Region kinds.** Region 1 is a **wave region**. Region 2 is a **wave region with a Guardian gate**. Region 3 is the **final-boss region**. Region index is 1-based.
 
+**Amendment (`DECISIONS.md` D-569): the spawn director runs in every Classic region.** Region-scoped state resets at each region transition (R-13.5), and the spawn director's wave clock (R-1.6, R-11.17) is region-scoped: it restarts at wave 1 when region 2 and when region 3 is entered. The final-boss region therefore also runs the director's `WAVES_PER_WAVE_REGION` timed waves of trash (R-11.13) beside the final boss, though its stage machine has no waves of its own (R-1.8, R-13.6).
+
 **R-1.6 — Waves per region.** A wave region consists of `WAVES_PER_WAVE_REGION = 5` sequential waves. Each wave has `WAVE_DURATION_S = 30` seconds during which the spawn system (R-11.13) spends the wave's spawn budget. A wave completes when its duration elapses; the region completes when all waves complete.
 
+**Amendment (`DECISIONS.md` D-569): two wave clocks.** The stage machine counts a wave region's waves (its `WAVE_ACTIVE` and `WAVE_COMPLETE` states; R-11.22 and R-19.1 read them); the spawn director keeps its own clock of the same waves, durations and pauses, which throttles the spawn rate (R-11.17). Both start on entry to a region (R-13.5). In region 3 only the director's clock runs: five waves with their pauses, after which the director's rate is 0 for the rest of the region.
+
 **R-1.7 — Elite wave rule.** The final wave of each wave region (`waveIndex == 5`) is an **elite wave**: its spawn budget is multiplied by `ELITE_WAVE_BUDGET_MULT = 1.5` and `ELITE_WAVE_GUARANTEED_ELITES = 1` elite is force-spawned at wave start (R-11.18).
+
+**Amendment (`DECISIONS.md` D-569):** the elite wave is the director's fifth wave, so it applies in region 3 as well: there the fifth wave's rate is multiplied by `ELITE_WAVE_BUDGET_MULT` and `ELITE_WAVE_GUARANTEED_ELITES` elite is force-spawned at its start. A guaranteed elite still pending at a region transition is dropped with the rest of the old region's wave state (R-13.5).
 
 **R-1.8 — Boss gate.** A gate is a single-entity encounter that must be defeated to open the region portal.
 - Region 1 gate: none (region ends on wave completion).
@@ -663,9 +669,11 @@ _The modifier an elite carries is drawn from `STREAM_SIM` when the spawn drain r
 | region | `1 + 0.25 × (regionIndex - 1)` (Classic); `1.0` (Survival) | — |
 | round | `1 + ROUND_DIFFICULTY_STEP × (waveIndex - 1)` while a wave region's wave is running or just completed; `1.0` in every other state (R-11.22) | `ROUND_DIFFICULTY_STEP` |
 | player level | `1 + 0.02 × (playerLevel - 1)` | — |
-| setting | `1.0` Normal; `0.8` Easy; `1.25` Hard | `DIFFICULTY_SETTING_MULT_EASY`, `DIFFICULTY_SETTING_MULT_NORMAL`, `DIFFICULTY_SETTING_MULT_HARD` |
+| setting | `1.0` Normal; `0.5` Easy; `1.25` Hard | `DIFFICULTY_SETTING_MULT_EASY`, `DIFFICULTY_SETTING_MULT_NORMAL`, `DIFFICULTY_SETTING_MULT_HARD` |
 
 `t` is `runTimeS` (R-1.15). `D` is clamped to `[DIFFICULTY_MIN = 0.8, DIFFICULTY_MAX = 6.0]`.
+
+**Amendment (`DECISIONS.md` D-569):** `DIFFICULTY_SETTING_MULT_EASY` is `0.5`, the value at which the Easy no-build target of R-11.25 is met. While the unclamped product is below `DIFFICULTY_MIN` (early region 1 on Easy) `D` is the clamp's `0.8`, so the Easy multiplier acts once the other factors lift the product past it.
 
 _Why: `DIFFICULTY_MAX = 6.0` is the cap at which a bot-driven Classic run on all three settings reaches a legal victory (`tools/balance-probe.mjs`, `DECISIONS.md` D-448). A late encounter reads at most `D = 6.0` through R-11.6 and R-12.11; the ramp factors still lift `D` to the cap, and R-18.19's late-Survival plateau follows the same value._
 
@@ -688,8 +696,8 @@ _Why: staggering avoids a single-tick think spike with 250 enemies alive._
 
 **R-11.12 — Spawn budget concept.** The spawn system maintains a **budget accumulator** in points. Each tick it adds `spawnBudgetRate(t)` points (R-11.13) and spends them to spawn enemies while `aliveEnemies < MAX_ENEMIES_ALIVE` and the accumulator can afford the cheapest gated archetype.
 
-**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 0.7` points/s (so at `D = 1`, 0.7 points/s ≈ one basic enemy per 1.43 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
-_Why: at `SPAWN_BASE_RATE = 0.7`, with R-9.1's basic `xpValue` and the starting abilities of `04` §3.1, every idle seed survives round 1 (R-1.6) on Normal (`tools/balance-probe.mjs`, `DECISIONS.md` D-52). `ROUND_DIFFICULTY_STEP`, the archetype unlocks (R-11.23) and `D`'s time ramp (R-11.5) still raise the pace each round._
+**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 0.5` points/s (so at `D = 1`, 0.5 points/s ≈ one basic enemy per 2 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
+_Why: `SPAWN_BASE_RATE = 0.5` is the rate at which, with the director's wave clock restarted in every region (R-13.5), the play bot's whole Classic runs meet R-11.25's Normal targets on seeds 1 to 80 (`tools/balance-probe.mjs --mode bot`, `DECISIONS.md` D-569); it is the one easing lever measured there that also thins region 1, where the earlier 0.7 was sized against regions 2 and 3 that the director left empty. `ROUND_DIFFICULTY_STEP`, the archetype unlocks (R-11.23) and `D`'s time ramp (R-11.5) still raise the pace each round._
 _Why: backlog cap bounds a post-pause burst; it is the spawn analogue of the accumulator clamp in R-14.2._
 
 **R-11.14 — Hard caps.** `MAX_ENEMIES_ALIVE = 250`, counted over the rows of the `Enemy` store: summons stay outside it (`R-5.16` excludes them and they take no `Enemy` row), while a materialised boss is inside it — the moment `R-1.8`'s gate encounter is materialised the boss takes an `Enemy` row of its own, so `R-12.1`'s single-entity encounter occupies one of the 250. When at cap, no spawns occur and the accumulator holds (clamped). Pool capacity `POOL_ENEMY_CAPACITY = 320`. `MAX_PROJECTILES_ALIVE = 900`; at cap, new projectile spawns are dropped (oldest player-faction projectile is not recycled — new spawn is simply dropped) and the event is counted for profiling.
@@ -715,6 +723,8 @@ Weights are then gated: an archetype is only spawnable once `runTimeS ≥ ARCHET
 _Why: raw spawn weights rather than a bespoke wave-script per region keeps the spawn table a single data-driven constant set (init brief §6.3 "explicit spawn budgets")._
 
 **R-11.17 — Wave budget interaction.** During a wave, the budget accumulator is *throttled* rather than replaced: the wave's spawn multiplier `waveSpawnMult` = `1.0` for waves 1–4 and `ELITE_WAVE_BUDGET_MULT = 1.5` for wave 5 (R-1.7). Effective rate is `spawnBudgetRate(t) × waveSpawnMult × eventSpawnMult`, where `eventSpawnMult` is `SURGE_SPAWN_MULT` while `demon_surge` is active (R-19.7) and `1.0` otherwise. A Swarm challenge adds one more factor, `spawnRateMult` (R-1.20; `1.0` with no challenge). Between waves the rate drops to 0 for `INTER_WAVE_PAUSE_S = 3.0` s to let orbs be collected.
+
+**Amendment (`DECISIONS.md` D-569):** the wave clock that sets `waveSpawnMult` and the pause is the spawn director's, restarted at wave 1 with no pause and no pending elite at every region transition (R-13.5), region 3 included (R-1.5, R-1.6). Once its fifth wave has run, the rate is 0 until the next transition. R-11.22's `roundMult` is `1.0` throughout region 3, which has no stage-machine waves, so there the director's waves are throttled by `waveSpawnMult` alone. The banked accumulator is not region-scoped and carries over the transition, clamped as R-11.13 says.
 
 **R-11.18 — Elite promotion.** Elites are spawned directly on the **elite wave** (R-1.7) and, with probability `ELITE_RANDOM_CHANCE = 0.02` per normal spawn, a normal spawn is promoted to `elite_alpha` carrying the base archetype's stats × `ELITE_STAT_MULT = 3.0` (health and damage; speed ×1.0). Elite HP scales additionally with `D` per R-11.6. Elites use `FREEZE_IMMUNITY_ELITE_S = 5.0` s and `poise = 1` (stagger-immune).
 
@@ -768,10 +778,12 @@ _Why: a new demon type arriving every round for the first five rounds is the vis
 
 **R-11.24 — Round burst.** At each round start (R-19.2) the spawn accumulator gains `ROUND_BURST_BASE_POINTS + ROUND_BURST_STEP_POINTS × (roundIndex − 1)` points. The R-11.13 backlog clamp applies after the addition, so the burst never exceeds `SPAWN_BUDGET_BACKLOG_MAX`, and the R-11.14 caps still hold (at cap, spawns pause). The burst is spent by the ordinary director path (R-11.15 placement, `STREAM_SIM`): it draws nothing of its own. `ROUND_BURST_BASE_POINTS = 4`, `ROUND_BURST_STEP_POINTS = 1`.
 
-**R-11.26 — Difficulty calibration targets.** *(owner-to-confirm, `DECISIONS.md` D-569)* R-11.5's formula and the values it feeds are calibrated against whole Classic runs played by the P2 gate's play bot (`tests/harness/play-bot.ts`, `driveRun`, at most 100,000 ticks a run) as the Emberling on the Normal setting, over seeds 1 to 80, a contiguous range fixed before measuring. A run's win counts only when it ends in victory; a run that dies or reaches the tick cap does not. `tools/balance-probe.mjs --mode bot` measures them.
+**R-11.25 — Difficulty calibration targets.** *(owner-to-confirm, `DECISIONS.md` D-569)* R-11.5's formula and the values it feeds are calibrated against whole Classic runs played by the P2 gate's play bot (`tests/harness/play-bot.ts`, `driveRun`, at most 100,000 ticks a run) as the Emberling, over seeds 1 to 80, a contiguous range fixed before measuring. The setting is Normal unless a bullet names another. A run's win counts only when it ends in victory; a run that dies or reaches the tick cap does not. `tools/balance-probe.mjs --mode bot` measures them.
 
 - **No build** (no tree points, no gear: `createRunSim` with neither `allocatedNodes` nor `equippedGear`): the win rate is at most `DIFFICULTY_TARGET_NOBUILD_WIN_MAX = 0.10`.
 - **Mid build** (`tests/harness/mid-build.ts`: the first 25 of `TREE_POINTS_MAX` tree points of the class's witness order in `tests/harness/tree-fill.ts`, and one Rare item at +5 in every slot the class holds): the win rate is in `[DIFFICULTY_TARGET_MIDBUILD_WIN_MIN = 0.25, DIFFICULTY_TARGET_MIDBUILD_WIN_MAX = 0.50]`.
+- **Easy, no build:** the win rate is in `[DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MIN = 0.25, DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MAX = 0.50]`, so Easy stays a start a new player without gear can win.
+- **Order:** for each build, the Easy win rate is at least the Normal one and the Normal one at least the Hard one.
 - **Challenges** (R-1.17): with the mid build, each challenge lowers the win rate by at least `CHALLENGE_WIN_DROP_MIN = 0.10`, compared seed by seed with the same seeds played without it.
 
 ---
@@ -1186,7 +1198,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `ATTRIBUTE_LEVEL_MAX` | 10 | level | R-10.8 |
 | `PASSIVE_LEVEL_MAX` | 8 | level | R-10.8 |
 | `SPAWN_RAMP_TIME_S` | 120.0 | s | R-11.5 |
-| `DIFFICULTY_SETTING_MULT_EASY` | 0.8 | × | R-11.5 |
+| `DIFFICULTY_SETTING_MULT_EASY` | 0.5 | × | R-11.5 |
 | `DIFFICULTY_SETTING_MULT_NORMAL` | 1.0 | × | R-11.5 |
 | `DIFFICULTY_SETTING_MULT_HARD` | 1.25 | × | R-11.5 |
 | `DIFFICULTY_MIN` | 0.8 | × | R-11.5 |
@@ -1205,7 +1217,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `EXPLOSIVE_RADIUS_M` | 3.5 | m | R-11.10 |
 | `HIT_STAGGER_S` | 0.12 | s | R-11.11 |
 | `STAGGER_MIN_HIT_FRAC` | 0.25 | × max health | R-11.11 |
-| `SPAWN_BASE_RATE` | 0.7 | pts/s | R-11.13 |
+| `SPAWN_BASE_RATE` | 0.5 | pts/s | R-11.13 |
 | `SPAWN_BUDGET_BACKLOG_MAX` | 20 | pts | R-11.13 |
 | `MAX_ENEMIES_ALIVE` | 250 | count | R-11.14 |
 | `POOL_ENEMY_CAPACITY` | 320 | count | R-11.14 |
@@ -1271,10 +1283,12 @@ Every named constant introduced above. Value, unit, owning rule.
 | `ARCHETYPE_UNLOCK_ROUND_EXPLOSIVE` | 5 | round | R-11.23 |
 | `ROUND_BURST_BASE_POINTS` | 4 | pts | R-11.24 |
 | `ROUND_BURST_STEP_POINTS` | 1 | pts per round | R-11.24 |
-| `DIFFICULTY_TARGET_NOBUILD_WIN_MAX` | 0.10 | win rate | R-11.26 |
-| `DIFFICULTY_TARGET_MIDBUILD_WIN_MIN` | 0.25 | win rate | R-11.26 |
-| `DIFFICULTY_TARGET_MIDBUILD_WIN_MAX` | 0.50 | win rate | R-11.26 |
-| `CHALLENGE_WIN_DROP_MIN` | 0.10 | win rate | R-11.26 |
+| `DIFFICULTY_TARGET_NOBUILD_WIN_MAX` | 0.10 | win rate | R-11.25 |
+| `DIFFICULTY_TARGET_MIDBUILD_WIN_MIN` | 0.25 | win rate | R-11.25 |
+| `DIFFICULTY_TARGET_MIDBUILD_WIN_MAX` | 0.50 | win rate | R-11.25 |
+| `DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MIN` | 0.25 | win rate | R-11.25 |
+| `DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MAX` | 0.50 | win rate | R-11.25 |
+| `CHALLENGE_WIN_DROP_MIN` | 0.10 | win rate | R-11.25 |
 | `ROUND_CHOICE_EVERY_N_ROUNDS` | 1 | rounds | R-19.9 |
 | `ROUND_CHOICE_NONCOMMON_WEIGHT_MULT` | 1.5 | × | R-19.9 |
 | `EVENT_BLESSING_WEIGHT` | 30 | weight | R-19.7 |
@@ -1739,7 +1753,7 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_KEYSTONE_GATE` | 8 | points in the direction | R-22.13 |
 | `TREE_PASSIVE_MAX_RANK` | 4 | ranks | R-22.13 |
 | `TREE_COST_BASE` | 30 | Essence | R-22.14 |
-| `TREE_COST_STEP` | 16 | Essence per point held | R-22.14 |
+| `TREE_COST_STEP` | 32 | Essence per point held | R-22.14 |
 | `TREE_KIND_MULT` passive / skill / crossing / keystone | 1 / 2 / 2 / 3 | × | R-22.14 |
 | `TREE_RESPEC_REFUND_PCT` | 1.0 | fraction | R-22.4 |
 | `TREE_PASSIVE_RANK_BP` | 4 | BP per rank | R-22.15 |
@@ -1761,7 +1775,9 @@ Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passive
 
 **R-22.22 — Pacing target.** Filling one class's tree to `TREE_POINTS_MAX` should cost the Essence of `TREE_RUNS_TO_CAP_TARGET` Normal Classic full clears. The measure is the lowest-cost legal order of `TREE_POINTS_MAX` points found by the documented search of `tests/harness/tree-fill.ts` (the cheapest of fixed witness orders that buy no rank 3 or 4, a beam search over purchase prefixes with every rank and with ranks capped at 2, and each of those allocations rebought highest price multiplier first), an upper bound on the true minimum and not a proven one, divided by the median Essence of the economy report's full-clear bot runs (`tools/economy-report.mjs`), per class. If a class's measure falls outside `[TREE_RUNS_TO_CAP_MIN, TREE_RUNS_TO_CAP_MAX]`, a balance pass retunes `TREE_COST_STEP` alone, as R-23.21 retunes `GOLD_UPGRADE_BASE`. The headless economy test asserts the band per class.
 
-**R-22.22 amendment (`DECISIONS.md` D-582): the median is over victories.** "Full clears" are victories: the divisor is the median Essence of the economy test's full Classic bot runs **that end in victory**, on Normal as the Emberling, over seeds 1 to 40; a run that dies or reaches its tick cap is not a full clear and is left out. The seed range is fixed before measuring and sized so the victories number at least R-23.34's minimum; `tests/headless/economy-pacing.test.ts` asserts the band per class on that median.
+**R-22.22 amendment (`DECISIONS.md` D-582): the median is over victories.** "Full clears" are victories: the divisor is the median Essence of the economy test's full Classic bot runs **that end in victory**, on Normal as the Emberling with the mid build of `tests/harness/mid-build.ts` (R-11.25), over seeds 1 to 80 (`DECISIONS.md` D-569); a run that dies or reaches its tick cap is not a full clear and is left out. The seed range is fixed before measuring and sized so the victories number at least R-23.34's minimum; `tests/headless/economy-pacing.test.ts` asserts the band per class on that median.
+
+**R-22.22 amendment (`DECISIONS.md` D-569): `TREE_COST_STEP` retuned.** Measured on the mid build's victories (median `1,696` Essence, 33 of seeds 1 to 80), the fill of `tests/harness/tree-fill.ts` at a step of `16` was `14.1` (Archer, Mage) and `14.5` (Warrior) full clears, below the band. `TREE_COST_STEP` was retuned alone to `32`: the fill costs `45,824` (Archer, Mage) and `47,102` (Warrior), `27.0` and `27.8` full clears, near `TREE_RUNS_TO_CAP_TARGET`. A step of `33` fills in `27.8` and `28.6` but is odd, so a rank 3 at an odd point count would cost a half Essence (R-22.21's `1.5 ×`); an even step keeps every price whole.
 
 ---
 
@@ -1835,7 +1851,7 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 | `UPGRADE_SHARD_BASE` | 3 | shards | R-23.6 |
 | `UPGRADE_SHARD_STEP` | 2 | shards per level | R-23.6 |
 | `UPGRADE_CORE_FROM_LEVEL` | 5 | level | R-23.6 |
-| `GOLD_UPGRADE_BASE` | 10 | gold | R-23.6 |
+| `GOLD_UPGRADE_BASE` | 14 | gold | R-23.6 |
 | `GEAR_RARITY_COST_MULT` common / rare / epic / ultimate | 1 / 1.5 / 2 / 3 | × | R-23.6 |
 | `GEAR_SALVAGE_SHARDS` common / rare / epic / ultimate | 2 / 5 / 10 / 20 | shards | R-23.7 |
 | `GEAR_SALVAGE_CORES` common / rare / epic / ultimate | 0 / 0 / 1 / 3 | cores | R-23.7 |
@@ -1882,7 +1898,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 **R-23.21 — Anti-inflation curve.** Three rules keep gold from piling up: income is linear (a flat amount per kill and per boss, a round amount linear in `roundIndex`, and no multiplier from any build, R-23.17); upgrade prices grow with the square of the level (R-23.6) and reroll prices double per reroll on the same item (R-23.20); and the balance is capped (R-23.17). The tuning target is that maxing one Ultimate item from `+0` to `+10` costs the gold of `GOLD_RUNS_TO_MAX_TARGET` Normal Classic victories; if a measured economy report (`20` §7) puts it outside `[GOLD_RUNS_TO_MAX_MIN, GOLD_RUNS_TO_MAX_MAX]`, a balance pass retunes `GOLD_UPGRADE_BASE` alone.
 **Amendment (`DECISIONS.md` D-577).** With R-23.24's risk the cost of maxing is the *expected* gold of the attempts: a fail retries at the same level, a reset restarts at `+0`, and a break is repaired (no gold, R-23.27) and retried at its level. `tests/harness/upgrade-gold.ts` solves it exactly. The band moved with the target in the same proportion. The check divides that expected gold by the measured median gold of the full-clear bot runs of the headless economy test (`tests/headless/economy-pacing.test.ts`), which asserts the band; R-23.23's model is not the check.
 
-**R-23.21 amendment (`DECISIONS.md` D-582): the median is over victories.** The measured gold per run is the median gold of the economy test's full Classic bot runs **that end in victory** (Normal, the Emberling, seeds 1 to 40), the "Normal Classic victories" the target names; a run that dies or reaches its tick cap is left out. The seed range is fixed before measuring and sized so the victories number at least R-23.34's minimum.
+**R-23.21 amendment (`DECISIONS.md` D-582): the median is over victories.** The measured gold per run is the median gold of the economy test's full Classic bot runs **that end in victory** (Normal, the Emberling with the mid build of `tests/harness/mid-build.ts` (R-11.25), seeds 1 to 80, `DECISIONS.md` D-569), the "Normal Classic victories" the target names; a run that dies or reaches its tick cap is left out. The seed range is fixed before measuring and sized so the victories number at least R-23.34's minimum.
 
 **R-23.21 note (`DECISIONS.md` D-585): challenge runs are left out.** The economy measure reads runs with no challenge only. A challenge's reward multiplier (R-1.21) would inflate the gold and Essence per victory, so a run that carries a challenge is never a sample of the median.
 
@@ -1916,6 +1932,8 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `GOLD_MODEL_KILL_AMOUNT_MEAN` | 1.3 | gold | R-23.23 |
 
 **Amendment (`DECISIONS.md` D-577).** Under R-23.24's risk one Ultimate from `+0` to `+10` costs about `19,809` expected gold (R-23.21's amendment) against the `6,600` of its price path (`20-equipment.md` §6). R-23.21's band is held against the measured median: with D-578's drops in the run, the victorious full Classic bot runs bank a median of `669.5` gold per Normal Classic victory (30 victories of seeds 1 to 40, `DECISIONS.md` D-582), so about `29.6` runs, inside the band. Against this model's `1,017` the same cost is about `19.5` runs; that modelled figure is not the check.
+
+**Amendment (`DECISIONS.md` D-569): the figures above are superseded.** With the spawn director running in every region (R-13.5) and the median taken over the mid build's victories (R-23.21's amendment), the victorious full Classic bot runs bank a median of `939` gold (33 victories of seeds 1 to 80), so `19,809` gold was `21.1` runs, below the band. `GOLD_UPGRADE_BASE` was retuned alone to `14`: one Ultimate from `+0` to `+10` now costs about `27,733` expected gold against the `9,240` of its price path, `29.5` runs at the measured median, near `GOLD_RUNS_TO_MAX_TARGET`. Against this model's `1,017` it is about `27.3` runs; that modelled figure is not the check.
 
 **R-23.24 — Upgrade outcomes.** An attempt from a level below `GEAR_UPGRADE_RISK_FROM` always succeeds. An attempt from level `L ≥ GEAR_UPGRADE_RISK_FROM` has one of four outcomes, with the percent weights of `GEAR_UPGRADE_ODDS` row `L − GEAR_UPGRADE_RISK_FROM`, in this order: **success** (the level rises by one), **fail** (nothing changes), **reset** (the level becomes 0) and **break** (the level stays and the item is broken, R-23.26). The outcome takes R-23.25's roll `r`, an integer in `[0, 100)`, and walks the four weights in that order, taking the first whose running total exceeds `r`; integer thresholds only, no float comparison. The stat multiplier after a success to level `L > GEAR_UPGRADE_RISK_FROM` is the level's `GEAR_UPGRADE_RISK_MULT` entry (R-23.4's amendment). Every attempt is paid in full (R-23.6) and adds one to the item's attempt count.
 
