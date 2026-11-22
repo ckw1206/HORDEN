@@ -89,7 +89,6 @@ Cross-class, Normal mid, seeds 1–40: **Archer 39/40, Mage 16/40 (25/40 before 
   - Low: R-20.8's sentence in `01-core-rules.md` can read as greatsword > Mage per hit (false: the Mage's 40.8 is the highest); reword.
   - Low: the variable `tied` in `tests/unit/content/classes/class-table.test.ts` raises the Archer above the Warrior; rename.
   - Low: D-594 says the change "keeps" DPS; it is 26.621 against 26.622 (0.1333 is rounded).
-  - Low: `docs/handoff/mage-attack-speed.md` still says "Ready for review" (it shipped) and "lab-run values unchanged" (true against D-594, not against the old Mage). The note can be deleted once the items above are done.
 - Class balance: the Warrior wins 2/40 on Normal mid against the Archer's 39/40 and the Mage's 16/40 (see above).
 - Nobody has played the slower Mage or the 1.75× Brutal.
 - Wave 4 step 6: dual-modifier elites (R-11.26), then a retune so Brutal's and Swarm's drops stay at or above 0.10.
