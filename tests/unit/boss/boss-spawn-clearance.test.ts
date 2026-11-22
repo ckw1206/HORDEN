@@ -128,7 +128,7 @@ describe("R-12.16 — an anchor between two obstacles closer than the boss's bod
     expect(bossSpawnAnchorFor(region, -10, 0, 1.4)).toEqual({ x: 10, z: 0 });
   });
 
-  it("with no anchor that fits it takes the arena centre", () => {
+  it("with no anchor that fits it takes playerStart (this region has no boss arena)", () => {
     const only = { ...region, spawnAnchors: [{ x: 10, y: 0, z: 0 }] } as unknown as RegionDef;
     expect(bossSpawnAnchorFor(only, -10, 0, GUARDIAN.capsule.radius)).toBeUndefined();
     expect(bossFallbackAnchorFor(only, -10, 0, GUARDIAN.capsule.radius)).toEqual({
@@ -139,8 +139,11 @@ describe("R-12.16 — an anchor between two obstacles closer than the boss's bod
 });
 
 describe("R-12.16 — every region, every boss, every player position", () => {
-  it("R-12.16: the chosen point always fits the boss's capsule", () => {
+  it("R-12.16: the chosen point is always an anchor that fits the boss's capsule", () => {
+    // The fallback's last step (arena centre, then playerStart) is checked neither for fit nor
+    // for the player floor, so shipped content must never reach it.
     const misses: string[] = [];
+    const lastStep: string[] = [];
     for (const map of MAP_DEFS) {
       for (const id of map.regionOrder) {
         const region = loadRegion(id)!;
@@ -152,11 +155,15 @@ describe("R-12.16 — every region, every boss, every player position", () => {
               if (overlapsBossSolid(region, p.x, p.z, def.capsule.radius)) {
                 misses.push(`${id} ${def.id} player (${x}, ${z}) -> (${p.x}, ${p.z})`);
               }
+              if (!region.spawnAnchors.some((a) => a.x === p.x && a.z === p.z)) {
+                lastStep.push(`${id} ${def.id} player (${x}, ${z}) -> (${p.x}, ${p.z})`);
+              }
             }
           }
         }
       }
     }
     expect(misses).toEqual([]);
+    expect(lastStep).toEqual([]);
   });
 });
