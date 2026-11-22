@@ -13,7 +13,7 @@ export const SHY_GEMS_FLEE_SPEED_MPS = 4.0;
 /** R-1.19 — `shy_gems`: the flee band's outer edge, as a multiple of the pickup radius. */
 export const SHY_GEMS_FLEE_RADIUS_MULT = 2.0;
 /** R-1.20 — `brutal`: every hit on the player that has an attacker is multiplied by this. */
-export const BRUTAL_ENEMY_DAMAGE_MULT = 1.5;
+export const BRUTAL_ENEMY_DAMAGE_MULT = 1.75;
 /** R-1.20 — `swarm`: the effective spawn rate (`R-11.17`) is multiplied by this. */
 export const SWARM_SPAWN_MULT = 1.5;
 /** R-1.21 — `brutal`: reward multiplier; Essence takes it unfloored, gold per drop with the remainder carry. */

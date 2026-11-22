@@ -48,10 +48,10 @@ import { PlayBot, driveRun } from "../../harness/play-bot";
 const WIN_SEED = 31;
 /**
  * A seed the Classic Normal bot wins as the Emberling with the mid build (`tests/harness/mid-build.ts`),
- * one of its 33 victories of seeds 1 to 80 (`DECISIONS.md` D-569); the seed
+ * one of its 25 victories of seeds 1 to 80 (`DECISIONS.md` D-569, D-598); the seed
  * `tests/headless/victory-tick-essence.test.ts` plays.
  */
-const MID_WIN_SEED = 4;
+const MID_WIN_SEED = 12;
 /** A seed the Classic Normal bot loses (`DECISIONS.md` D-582). */
 const LOSS_SEED = 1;
 const MAX_TICKS = 100_000;

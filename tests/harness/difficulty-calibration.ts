@@ -51,20 +51,20 @@ interface Range {
  * the Normal mid row are in {@link MEASURED_FLIPS}.
  */
 const MEASURED: Readonly<Record<string, number>> = {
-  "Easy/none": 17,
-  "Easy/mid": 40,
+  "Easy/none": 12,
+  "Easy/mid": 39,
   "Normal/none": 1,
-  "Normal/mid": 19,
-  "Hard/none": 1,
-  "Hard/mid": 9,
-  "Normal/mid/brutal": 6,
-  "Normal/mid/swarm": 5,
+  "Normal/mid": 16,
+  "Hard/none": 0,
+  "Hard/mid": 13,
+  "Normal/mid/brutal": 8,
+  "Normal/mid/swarm": 6,
 };
 
 /** Seeds that win on the Normal mid build and lose with the challenge, and the reverse (D-569). */
 const MEASURED_FLIPS: Readonly<Record<Challenge, { winToLoss: number; lossToWin: number }>> = {
-  brutal: { winToLoss: 14, lossToWin: 1 },
-  swarm: { winToLoss: 14, lossToWin: 0 },
+  brutal: { winToLoss: 8, lossToWin: 0 },
+  swarm: { winToLoss: 11, lossToWin: 1 },
 };
 
 /** A target rate range as whole counts of `N`: the counts whose rate lies in it. */

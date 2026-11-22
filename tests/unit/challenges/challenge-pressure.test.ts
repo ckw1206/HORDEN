@@ -42,15 +42,15 @@ function run(mode: "classic" | "survival", challengeId?: string) {
 
 describe("R-1.20: the pressure challenges fold", () => {
   it("R-1.20: Pins BRUTAL_ENEMY_DAMAGE_MULT and SWARM_SPAWN_MULT to their rulebook values", () => {
-    expect(BRUTAL_ENEMY_DAMAGE_MULT).toBe(1.5);
+    expect(BRUTAL_ENEMY_DAMAGE_MULT).toBe(1.75);
     expect(SWARM_SPAWN_MULT).toBe(1.5);
   });
 
-  it("R-1.20: Gauntlet folds to 1.5 enemy damage and 1.5 spawn rate, appended to the vector", () => {
+  it("R-1.20: Gauntlet folds to 1.75 enemy damage and 1.5 spawn rate, appended to the vector", () => {
     const g = resolveChallenge("gauntlet");
-    expect(g.enemyDamageMult).toBe(1.5);
+    expect(g.enemyDamageMult).toBe(1.75);
     expect(g.spawnRateMult).toBe(1.5);
-    expect(g.vector.slice(4, 6)).toEqual([1.5, 1.5]);
+    expect(g.vector.slice(4, 6)).toEqual([1.75, 1.5]);
     expect([g.healingMult, g.playerMaxHealthMult, g.orbFleeSpeedMps]).toEqual([1, 1, 0]);
   });
 
@@ -122,12 +122,12 @@ describe("R-1.20: Brutal on the damage path", () => {
     inst.ignoresAttackerPools = false;
   };
 
-  it("R-1.20: a Brutal enemy hit on the player is 1.5 × the same hit with no challenge", () => {
+  it("R-1.20: a Brutal enemy hit on the player is 1.75 × the same hit with no challenge", () => {
     const plain = hit(undefined, enemyHit).finalDamage;
     const brutal = hit("brutal", enemyHit).finalDamage;
     expect(plain).toBeGreaterThan(0);
     expect(brutal).toBe(plain * BRUTAL_ENEMY_DAMAGE_MULT);
-    expect(hit("gauntlet", enemyHit).finalDamage).toBe(plain * 1.5);
+    expect(hit("gauntlet", enemyHit).finalDamage).toBe(plain * 1.75);
   });
 
   it("R-1.20: a hit with no attacker (a status tick) on the player is unchanged", () => {

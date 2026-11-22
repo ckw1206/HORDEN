@@ -2930,8 +2930,8 @@
 - **Decision: option 2.** `CLASS_BASIC_SPEED_PCT_MAGE` goes from −0.13 to −0.3475, so (1 + pct) is 0.87 × 0.75 and the interval is ×4/3 exactly. `CLASS_BASIC_DMG_PCT_MAGE` goes from −0.15 to +0.1333, which keeps the Mage's basic DPS at the R-20.8 figure, above the R-20.10 floor. R-20.5's per-hit row becomes Warrior > Archer, the Mage exempt as the slow heavy caster; the validator's ordering check takes a two-class row, and a test rejects Archer at or above Warrior and accepts the shipped Mage above both.
 - **Not changed:** `ember_mote` itself, `CLASS_START_DPS_MIN`, every other class and every other ordering.
 - **Owner to confirm:** the slower, heavier feel by playtest; nobody has played it. Mage per-hit damage now exceeds the Warrior's greatsword by a small margin.
-- **Measured effect (bot, the Emberling, Normal, mid build):** over seeds 1-80 the Normal mid wins fall from 39 to 25 (target 0.25-0.50, held), the Brutal paired drop from 24 to 6 (R-11.25 asks at least 8, so it is **not met**), the Swarm paired drop from 29 to 19 (met). The 40-seed gates read Normal none 1, Easy none 12, Normal mid 16, Hard mid 13, Brutal drop 3, Swarm drop 10. The Brutal drop is open: the owner decides between a smaller slowdown and a calibration change. `MEASURED` is not updated.
-- **Effect on hashes:** every recorded run that plays the Mage changes (`rich.bin`, the `xplat-survival-bot` pins and the lab-run kill counts); they are not re-recorded on this branch.
+- **Measured effect (bot, the Emberling, Normal, mid build):** over seeds 1-80 the Normal mid wins fall from 39 to 25 (target 0.25-0.50, held), the Brutal paired drop from 24 to 6 (R-11.25 asks at least 8, so it is **not met**), the Swarm paired drop from 29 to 19 (met). The 40-seed gates read Normal none 1, Easy none 12, Normal mid 16, Hard mid 13, Brutal drop 3, Swarm drop 10. The Brutal drop is closed by D-598 (Brutal's enemy damage 1.75), which also re-takes `MEASURED`.
+- **Effect on hashes:** every recorded run that plays the Mage changes (`rich.bin`, the `xplat-survival-bot` pins and the lab-run kill counts); they are re-recorded with D-598.
 - **Reversal:** restore the two Mage values, the three-class damage row in `validate.ts` and R-20.5, and delete this entry.
 
 ## D-595 — The Archer's bow is turned the right way round at load; the build script is corrected (design `09` §15.5, `23` §8)
@@ -2972,3 +2972,26 @@
 - **Reversal:** delete the two record fields and their constants, the projectile's `bounced` flag and the step context's `bounceDamageMult`, and the `sourceDamageMult` argument of `applyStatusRecords`; retire R-21.16 and R-21.17 with tombstones.
 - **Measured table** (gain over plain `swiftshot`, single target / sustained pack of 8; before = D-591's values, after = this decision): fire +8.9% / +8.9% → unchanged; ice 0 / 0 → unchanged; lightning +10.0% / +275.2% → +10.0% / +35.7%; poison +4.7% / +4.7% → +9.1% / +9.1%. Level-1 `tide_lance` on the same test: +15.8% / +35.3%.
 - **Date:** 2026-11-22. The coordinator's call on the measured imbalance while the owner is away; owner to confirm.
+
+## D-598 — Brutal's enemy damage multiplier is 1.75 (rules R-1.20, R-11.25)
+
+- **Source:** the owner approved, in chat, shipping D-594's slower Mage together with a harder Brutal challenge. With D-594 in place and `BRUTAL_ENEMY_DAMAGE_MULT` at 1.5, R-11.25's Brutal paired drop was 6 of 80 (target at least 8) and 3 of 40 in the gate (target at least 4).
+- **Decision:** `BRUTAL_ENEMY_DAMAGE_MULT` goes from 1.5 to **1.75**, the smallest tested value whose 80-seed paired drop is at least 10, which leaves a margin of 2 over the target of 8 so the 40-seed gate's target of 4 also holds. Gauntlet folds Brutal, so its `enemyDamageMult` is 1.75 too. `rewardMult` (R-1.21) is unchanged: it is set per challenge and is not derived from the damage factor.
+- **Measured (bot, the Emberling, Normal, mid build, seeds 1 to 80, `node tools/balance-probe.mjs --mode bot --seeds 80 --difficulty Normal --build mid --challenge brutal`, darwin arm64, on D-594):** no challenge 25 of 80.
+
+  | `BRUTAL_ENEMY_DAMAGE_MULT` | Brutal wins | win → loss | loss → win | paired drop |
+  |---|---|---|---|---|
+  | 1.5 | 19 | 7 | 1 | 6 |
+  | **1.75** | **13** | **13** | **1** | **12** |
+  | 2.0 | 7 | 19 | 1 | 18 |
+  | 2.25 | 6 | 19 | 0 | 19 |
+
+- **The 40-seed gates, re-taken on D-594 with this value (`tests/headless/difficulty-calibration-{nobuild,midbuild,brutal,swarm}.test.ts`, darwin arm64; `MEASURED` and `MEASURED_FLIPS` in `tests/harness/difficulty-calibration.ts` now carry these counts):** Easy none 12, Normal none 1, Hard none 0, Easy mid 39, Normal mid 16, Hard mid 13; Brutal 8 of 40 (8 win → loss: seeds 5, 19, 21, 22, 23, 30, 34, 36; none the other way), a paired drop of 8; Swarm 6 of 40 (11 win → loss: seeds 5, 12, 19, 21, 22, 23, 26, 28, 30, 34, 36; 1 loss → win: seed 6), a drop of 10. Every R-11.25 target holds. D-582's ranges around these counts: Normal no build 0 to 3, Normal mid 10 to 20, Easy no build 10 to 18, Brutal drop 4 to 14 (8 ± 2·sqrt(6.4)), Swarm drop 4 to 17 (10 ± 2·sqrt(9.5)).
+- **Fixed seeds and fixtures that followed D-594 and this value:**
+  1. `tests/headless/victory-tick-essence.test.ts` plays seed 12 (was 6, which now loses), picked by D-583's procedure, the lowest seed that passes and fails both mutants: seeds 2, 3, 4, 7, 8, 9, 10 and 11 lose; seed 1 wins but its added kill drops no loot before `RunEnded` (`expected 4 to be greater than 4` on the loot check); seed 5 has no live non-boss enemy on the victory tick. On seed 12, without the victory-tick `settleDeaths` call the test fails on the loot check (`expected 4 to be greater than 4`), and with the settle after the loot collection it fails (`expected 1 to be +0`, a pickup left on the ground). Each probe ran in a scratch copy with only that edit, darwin arm64.
+  2. `tests/unit/challenges/challenge-reward.test.ts`'s `MID_WIN_SEED` follows it to 12 (seed 4 now loses with the mid build).
+  3. `tests/unit/app/p15-gate-bot.test.ts`'s crowd grid plays seed 4 in place of seed 5 (seed 5 at 1 tick a frame now dies with 15 framed); seed 4 is the lowest that frames at both rates. The long grid's 71-of-72 figure was not re-measured.
+  4. `rich.bin` and the `xplat-survival-bot` pins were re-recorded on linux/amd64 (`node:26.13.0-slim`, pnpm 10.33.0) and are identical on darwin arm64; `golden.bin` is unchanged. The rich replay's altered-frame control now picks the first steered frame at or after tick 200 on which the run is active: on the new tape that first steered frame (tick 1,111) falls in a level-up pause, so reversing it changed nothing.
+- **Not changed:** Swarm, every reward field, `CHALLENGE_WIN_DROP_MIN`.
+- **Owner approval:** given in chat for the value range; the slower, harsher Brutal has not been playtested.
+- **Reversal:** set the constant and R-1.20's two values back to 1.5, restore the R-1.20 tests and re-take `MEASURED_FLIPS.brutal`.
