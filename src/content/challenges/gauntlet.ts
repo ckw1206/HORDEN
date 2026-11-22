@@ -10,7 +10,7 @@ export const gauntlet: ChallengeDef = {
     "Harder hits and faster spawns, both at once. Essence and gold pay ×2, and a Classic victory adds a Mending Sigil.",
   nameZhHant: "試煉",
   descriptionZhHant:
-    "更重的傷害與更快的敵人湧入，同時出現。精華與金幣 ×2，經典模式勝利額外獲得一枚癒合符印。",
+    "更重的傷害與更快的敵人湧入，同時出現。精華與金幣 ×2，經典模式勝利額外獲得一枚修復印記。",
   modifiers: ["brutal", "swarm"],
   rewardMult: GAUNTLET_REWARD_MULT,
   victorySigils: GAUNTLET_VICTORY_SIGILS,
