@@ -218,6 +218,20 @@ function consumeWaveTime(state: WaveClockState, dtS: number): void {
 }
 
 /**
+ * `R-13.5` — resets the wave clock at a region transition: wave index, wave time,
+ * pause and pending guaranteed elites are region-scoped, so the new region starts
+ * its waves as region 1 does (`R-1.6`, `R-11.17`). The banked accumulator is not
+ * region-scoped (`R-11.13`) and the Survival fields belong to a mode without
+ * regions, so neither is touched. Allocates nothing.
+ */
+export function resetWaveClockForRegion(state: WaveClockState): void {
+  state.waveIndex = 1;
+  state.waveElapsedS = 0;
+  state.interWavePauseS = 0;
+  state.guaranteedElitesPending = 0;
+}
+
+/**
  * The wave-clock fields of `06` §7.8's director state, as a structural view.
  *
  * Declared structurally so this module stays a leaf that `spawn-director.ts` can

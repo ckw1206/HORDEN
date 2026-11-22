@@ -89,6 +89,7 @@ export {
   waveSpawnMult,
   survivalEliteWindowMult,
   isEliteWave,
+  resetWaveClockForRegion,
 } from "./wave-controller";
 export type { WaveClockState, WaveThrottle } from "./wave-controller";
 

@@ -117,6 +117,7 @@ import {
   type SurvivalCadenceState,
 } from "../spawn";
 import { collectAllLoot } from "../loot";
+import { resetWaveClockForRegion } from "../spawn";
 import { bankEssence, forceLevelUp, progressionFor } from "../progression";
 import { idx as idxOf, type EntityHandle } from "@/core/ecs";
 import type { PlayerRow, PlayerStore } from "../combat";
@@ -509,8 +510,10 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   applyRegionEntry(sim, scratch, outcome.playerStart);
 
   // `R-11.5`/`R-11.16`: the director's region factor and weight column follow the
-  // stage machine's region index, written once here on the transition.
+  // stage machine's region index, written once here on the transition. `R-13.5`:
+  // the director's wave clock is region-scoped and restarts with the region.
   world.budget.regionIndex = fsm.regionIndex;
+  resetWaveClockForRegion(world.budget);
 
   // `07` §10.1 steps 1 and 7 are the bracket events; step 2 is the session phase
   // the caller must enter; step 5 is the `R-1.10` forced level-up and its Essence.
