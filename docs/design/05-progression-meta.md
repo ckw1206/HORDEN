@@ -167,10 +167,11 @@ const XP_CURVE: readonly number[] = buildXpCurve(); // index L -> xpToNext(L), L
 
 ### 2.7 Challenge modifiers on the experience path
 
-A run's challenge (`R-1.17`) can change two things here. Both are read from the run's frozen challenge record, and both are neutral with no challenge.
+A run's challenge (`R-1.17`) can change three things here. Each is read from the run's frozen challenge record, and each is neutral with no challenge.
 
 - **Shy Gems (`R-1.19`).** With a flee speed above 0, §2.3's order changes for every orb, XP orbs and heal globes alike: the collection test runs first, and an uncollected orb inside `pickupRadius × orbFleeRadiusMult` moves straight away from the player at `orbFleeSpeedMps` instead of being pulled. It stays inside the region's bounds and does not move through an obstacle. The magnet does not act. Collection, ordering (§2.4) and the award path (§2.5) are otherwise unchanged.
 - **No Healing (`R-1.18`).** The heal from a collected heal globe passes through the healing-effectiveness term, which the challenge's `healingMult` multiplies, so under `no_healing` it restores nothing. The same term covers regen, upgrades and round-event heals.
+- **Reward multiplier (`R-1.21`).** The challenge's `rewardMult` multiplies every Essence award with no floor, including the `R-9.6` xpCap conversion through `bankEssence`. With a multiplier of 1 the award is unchanged.
 
 ## 3. Level-up state machine
 

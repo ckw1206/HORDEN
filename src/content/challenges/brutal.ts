@@ -1,4 +1,4 @@
-/** `brutal` — Brutal (R-1.20): every enemy-faction hit on the player lands harder. */
+/** `brutal` — Brutal (R-1.20): every hit on the player that has an attacker lands harder. */
 
 import { BRUTAL_ENEMY_DAMAGE_MULT } from "./constants";
 import type { ChallengeModifierDef } from "./types";

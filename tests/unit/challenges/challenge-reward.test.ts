@@ -326,10 +326,12 @@ describe("R-1.21: each multiply site, alone", () => {
 
   it("R-1.21: dropGold at 1 pays each drop as given and never writes the carry", () => {
     const { world, emit } = goldWorld(1);
-    world.progression.goldRewardRemainder = 0.75;
+    // Seeded above 1 on purpose: with whole drops and a carry below 1 the multiply path pays the same,
+    // so only this seed pays 2 and rewrites the carry if the `mult !== 1` guard goes.
+    world.progression.goldRewardRemainder = 1.5;
     for (let i = 0; i < 2; i += 1) dropKillLoot(world, emit, "basic", false, i * 100, 0);
     expect(world.loot.pickups.map((p) => p.amount)).toEqual([1, 1]);
-    expect(world.progression.goldRewardRemainder).toBe(0.75);
+    expect(world.progression.goldRewardRemainder).toBe(1.5);
   });
 
   it("R-1.21/R-9.6: at the level cap a challenge run's xpCap Essence is the plain run's × rewardMult", () => {

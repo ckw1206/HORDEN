@@ -12,15 +12,15 @@ export const PUFFED_UP_RENDER_SCALE = 1.6;
 export const SHY_GEMS_FLEE_SPEED_MPS = 4.0;
 /** R-1.19 — `shy_gems`: the flee band's outer edge, as a multiple of the pickup radius. */
 export const SHY_GEMS_FLEE_RADIUS_MULT = 2.0;
-/** R-1.20 — `brutal`: every enemy-faction hit on the player is multiplied by this. */
+/** R-1.20 — `brutal`: every hit on the player that has an attacker is multiplied by this. */
 export const BRUTAL_ENEMY_DAMAGE_MULT = 1.5;
 /** R-1.20 — `swarm`: the effective spawn rate (`R-11.17`) is multiplied by this. */
 export const SWARM_SPAWN_MULT = 1.5;
-/** R-1.21 — `brutal`: every Essence and gold award is multiplied by this, floored. */
+/** R-1.21 — `brutal`: reward multiplier; Essence takes it unfloored, gold per drop with the remainder carry. */
 export const BRUTAL_REWARD_MULT = 1.5;
-/** R-1.21 — `swarm`: every Essence and gold award is multiplied by this, floored. */
+/** R-1.21 — `swarm`: reward multiplier; Essence takes it unfloored, gold per drop with the remainder carry. */
 export const SWARM_REWARD_MULT = 1.5;
-/** R-1.21 — `gauntlet`: every Essence and gold award is multiplied by this, floored. */
+/** R-1.21 — `gauntlet`: reward multiplier; Essence takes it unfloored, gold per drop with the remainder carry. */
 export const GAUNTLET_REWARD_MULT = 2;
 /** R-1.21 — `gauntlet`: Mending Sigils added to the loot ledger on a Classic victory. */
 export const GAUNTLET_VICTORY_SIGILS = 1;

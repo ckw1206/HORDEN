@@ -17,7 +17,7 @@ export interface ChallengeEffects {
   readonly orbFleeSpeedMps: number;
   /** R-1.19 — the flee band's outer edge as a multiple of the pickup radius; neutral 0. */
   readonly orbFleeRadiusMult: number;
-  /** R-1.20 — multiplies every enemy-faction hit on the player (`R-6.13` step `5b`); neutral 1. */
+  /** R-1.20 — multiplies every hit on the player that has an attacker (`R-6.13` step `5b`); neutral 1. */
   readonly enemyDamageMult: number;
   /** R-1.20 — multiplies `R-11.17`'s effective spawn rate; neutral 1. */
   readonly spawnRateMult: number;
@@ -41,7 +41,7 @@ export interface ChallengeDef {
   readonly nameZhHant: string;
   readonly descriptionZhHant: string;
   readonly modifiers: readonly string[];
-  /** R-1.21 — multiplies every Essence and gold award, floored per award; omitted means 1. */
+  /** R-1.21 — multiplies Essence with no floor and each gold drop with the carry; omitted means 1. */
   readonly rewardMult?: number;
   /** R-1.21 — Mending Sigils added to the loot ledger on a Classic victory; omitted means 0. */
   readonly victorySigils?: number;

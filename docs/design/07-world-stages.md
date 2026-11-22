@@ -529,7 +529,7 @@ The round-end choice opens in session `LEVEL_UP`, where `StageSystem` is frozen 
 
 ### 8.5 Challenges leave the stage machine alone
 
-A challenge (`R-1.17`) lays modifiers over a Classic or Survival run. It adds no stage state, no region, no portal rule and no end condition. The stage machine, the round edges and the run graph are the mode's, unchanged. Its effects live in the experience path (`05` §2.7), the player's health (`R-1.18`) and the enemy models' drawn size.
+A challenge (`R-1.17`) lays modifiers over a Classic or Survival run. It adds no stage state, no region, no portal rule and no end condition. The stage machine, the round edges and the run graph are the mode's, unchanged. Its effects live in the experience path (`05` §2.7), the player's health (`R-1.18`) and the enemy models' drawn size. It also scales enemy hits on the player (`R-1.20`) and the spawn rate (`R-11.17`, `R-1.20`), and it scales rewards (`R-1.21`): `StageSystem` adds `R-1.21`'s victory sigil on the Classic victory tick.
 
 
 ---
