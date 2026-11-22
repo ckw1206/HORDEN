@@ -1,7 +1,7 @@
 /**
  * A fractional run Essence total never wipes the balance (R-15.4, `DECISIONS.md` D-586).
  * The in-run total may be fractional (R-9.6 converts capped XP at a fractional rate); the
- * settle adds `floor(essenceEarned)`, and the load repair floors a fractional whole-currency
+ * settle adds `settledEssence(essenceEarned)` (R-15.4), and the load repair floors a fractional whole-currency
  * field instead of defaulting it to 0 (`12-save.md` §7.3).
  */
 

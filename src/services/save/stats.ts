@@ -84,7 +84,7 @@ function counterContribution(value: number): number {
 
 /**
  * Float drift a settle absorbs before flooring (R-15.4, `DECISIONS.md` D-586).
- * A true fractional part is a multiple of 0.05, so this never rounds one up.
+ * A true fractional part is a multiple of 0.005 (R-9.1, R-9.6), far above this, so it never rounds one up.
  */
 export const SETTLE_EPSILON = 1e-6;
 
