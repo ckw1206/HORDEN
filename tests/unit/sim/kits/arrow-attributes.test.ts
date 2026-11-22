@@ -308,6 +308,9 @@ describe("R-21.14 the active attribute reaches the HUD projection and the render
       return [ui.arrowAttribute, publishRenderSnapshot(h.sim, 0).arrowAttribute];
     };
     expect(read()).toEqual([undefined, undefined]);
+    // The field is assigned, not deleted, so both objects keep the key and their shape.
+    expect(Object.keys(ui)).toContain("arrowAttribute");
+    expect(Object.keys(publishRenderSnapshot(h.sim, 0))).toContain("arrowAttribute");
     h.sim.world.progression.appliedCounts.push({ id: "up_arrow_fire", count: 1 });
     expect(read()).toEqual(["fire", "fire"]);
     h.sim.world.progression.appliedCounts.push({ id: "up_arrow_poison", count: 1 });

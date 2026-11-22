@@ -211,8 +211,8 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   fillAbilities(world.slots, out, scratch);
   // R-21.14: the active arrow attribute, for the HUD's badge.
   const attribute = activeArrowAttribute(run.appliedCounts);
-  if (attribute === null) delete out.arrowAttribute;
-  else out.arrowAttribute = attribute.id;
+  // Assigned on every publish, never deleted, so the object keeps one shape.
+  out.arrowAttribute = attribute === null ? undefined : attribute.id;
   fillBoss(stores.get("Boss") as BossStore | undefined, out, scratch);
   fillRound(world.round, out, scratch);
 

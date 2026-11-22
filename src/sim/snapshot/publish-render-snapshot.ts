@@ -1023,8 +1023,8 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
   // R-21.14: the active arrow attribute; render glows the basic attack's body in its colour.
   const run = world.progression as Sim["world"]["progression"] | undefined;
   const attribute = run === undefined ? null : activeArrowAttribute(run.appliedCounts);
-  if (attribute === null) delete out.arrowAttribute;
-  else out.arrowAttribute = attribute.id;
+  // Assigned on every publish, never deleted, so the object keeps one shape.
+  out.arrowAttribute = attribute === null ? undefined : attribute.id;
 
   if (stage?.portalLive === true) {
     const anchor = requireRegion(stage.regionId).portalAnchors[0];

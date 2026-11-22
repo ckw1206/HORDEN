@@ -53,16 +53,21 @@ async function openOfferWith(page: Page, upgradeId: string): Promise<void> {
   throw new Error(`no offer held ${upgradeId}`);
 }
 
-/** Wait until the renderer has drawn glowing arrows of `hex`, then capture the frame. */
+/**
+ * Wait until the renderer has drawn glowing arrows of `hex`, then capture the frame. Kills can
+ * open a level-up offer, which pauses the run; such an offer is skipped so the arrows fly again.
+ */
 async function expectGlow(page: Page, hex: number, shot: string): Promise<void> {
   await admin(page, "spawn", "basic_crawler", 6, 9);
+  const skip = page.getByTestId("level-up-skip");
   await expect
     .poll(
       async () => {
+        if (await skip.isVisible()) await skip.click().catch(() => {});
         const g = await glow(page);
         return g.arrowGlowing > 0 ? g.arrowGlow : -1;
       },
-      { timeout: 30_000, intervals: [50] },
+      { timeout: 60_000, intervals: [50] },
     )
     .toBe(hex);
   const path = resolve(SHOTS, shot);
