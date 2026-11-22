@@ -77,6 +77,11 @@ describe("HUD formatting", () => {
   it("formats the run currency as a whole number, reading 0 when the run has banked nothing (08 §6.2 H8, R-15.4)", () => {
     expect(buildHudView(fields({ essenceRunTotal: 0 }), "MAX").essenceText).toBe("0");
     expect(buildHudView(fields({ essenceRunTotal: 31 }), "MAX").essenceText).toBe("31");
+    // R-15.4: H8 shows the settled whole Essence, the amount the settle banks, not a ceiling.
+    expect(buildHudView(fields({ essenceRunTotal: 742.5 }), "MAX").essenceText).toBe("742");
+    expect(buildHudView(fields({ essenceRunTotal: 0.9999999999999999 }), "MAX").essenceText).toBe(
+      "1",
+    );
   });
 });
 

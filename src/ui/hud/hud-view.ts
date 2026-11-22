@@ -3,6 +3,7 @@
  * values and never computes game state (`08` §6.1). A bar's fill is a display ratio.
  */
 
+import { settledEssence } from "@/services/save";
 import type { HudFields } from "../store";
 
 /** The HUD's drawn values. */
@@ -17,7 +18,7 @@ export interface HudView {
   /** H2 at the level cap: the bar is full and reads "MAX" (`R-9.6`). */
   readonly xpMaxed: boolean;
   readonly timerText: string;
-  /** H8: the Essence banked so far this run, as text (`08` §6.2, `R-15.4`). */
+  /** H8: the whole Essence the settle would bank for the run so far (`08` §6.2, `R-15.4`). */
   readonly essenceText: string;
   /** The gold collected so far this run, as text (`08` §16.4, `R-23.14`). */
   readonly goldText: string;
@@ -59,7 +60,7 @@ export function buildHudView(fields: HudFields, maxLabel: string): HudView {
     xpFillPct: xpMaxed ? 100 : fillPercent(fields.xp, fields.xpToNext),
     xpMaxed,
     timerText: formatRunTimer(fields.runTimeS),
-    essenceText: formatWhole(fields.essenceRunTotal),
+    essenceText: formatWhole(settledEssence(fields.essenceRunTotal)),
     goldText: formatWhole(fields.goldRunTotal),
   };
 }
