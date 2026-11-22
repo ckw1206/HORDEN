@@ -1,5 +1,5 @@
 /**
- * A gate boss is never realised without a position (R-11.21, R-12.1, D-260).
+ * A gate boss is never realised without a position (R-11.21, R-12.1, R-12.16, D-260).
  *
  * `bossSpawnAnchorFor` is the strict R-11.21 search and still returns `undefined` when no anchor
  * lies inside the window and outside the floor. `materialiseBossEntity` then takes
@@ -20,6 +20,7 @@ import {
 
 const REGION_3: RegionDef = requireRegion("region_rootheart_sanctum" as never);
 const FINAL_BOSS = BOSS_DEFS.find((def) => def.isFinal)!;
+const R = FINAL_BOSS.capsule.radius;
 
 /** The position the stale carried-over portal position put the player at when region 3 loaded. */
 const STALE = { x: -44.6, z: -44.6 };
@@ -68,12 +69,12 @@ describe("boss spawn fallback (R-11.21, D-260)", () => {
     for (const a of REGION_3.spawnAnchors) {
       expect(Math.hypot(a.x - STALE.x, a.z - STALE.z)).toBeGreaterThan(SPAWN_ANCHOR_MAX_M);
     }
-    expect(bossSpawnAnchorFor(REGION_3, STALE.x, STALE.z)).toBeUndefined();
+    expect(bossSpawnAnchorFor(REGION_3, STALE.x, STALE.z, R)).toBeUndefined();
 
     const { result, placed } = materialise(REGION_3, STALE.x, STALE.z);
     expect(result.transformRow).toBe(true);
     expect(placed).toBeDefined();
-    const nearest = bossFallbackAnchorFor(REGION_3, STALE.x, STALE.z);
+    const nearest = bossFallbackAnchorFor(REGION_3, STALE.x, STALE.z, R);
     expect(placed).toEqual(nearest);
   });
 
@@ -86,8 +87,8 @@ describe("boss spawn fallback (R-11.21, D-260)", () => {
         { x: 0, y: 0, z: 70 },
       ],
     } as unknown as RegionDef;
-    expect(bossSpawnAnchorFor(region, 0, 0)).toBeUndefined();
-    const picked = bossFallbackAnchorFor(region, 0, 0);
+    expect(bossSpawnAnchorFor(region, 0, 0, R)).toBeUndefined();
+    const picked = bossFallbackAnchorFor(region, 0, 0, R);
     expect(picked).toEqual({ x: 0, z: 70 });
     expect(Math.hypot(picked.x, picked.z)).toBeGreaterThanOrEqual(SPAWN_MIN_PLAYER_DIST_M);
   });
@@ -100,17 +101,17 @@ describe("boss spawn fallback (R-11.21, D-260)", () => {
         { x: 2, y: 0, z: 0 },
       ],
     } as unknown as RegionDef;
-    expect(bossFallbackAnchorFor(region, 0, 0)).toEqual({ x: 2, z: 0 });
+    expect(bossFallbackAnchorFor(region, 0, 0, R)).toEqual({ x: 2, z: 0 });
     expect(materialise(region, 0, 0).result.transformRow).toBe(true);
   });
 
   it("with no anchors it falls back to the arena centre, then playerStart", () => {
     const withArena = { ...REGION_3, spawnAnchors: [] } as unknown as RegionDef;
     const centre = REGION_3.bossArena!.arenaCenter;
-    expect(bossFallbackAnchorFor(withArena, 9, 9)).toEqual({ x: centre.x, z: centre.z });
+    expect(bossFallbackAnchorFor(withArena, 9, 9, R)).toEqual({ x: centre.x, z: centre.z });
 
     const bare = { ...withArena, bossArena: undefined, playerStart: { x: 3, y: 0, z: 4 } };
-    expect(bossFallbackAnchorFor(bare as unknown as RegionDef, 9, 9)).toEqual({ x: 3, z: 4 });
+    expect(bossFallbackAnchorFor(bare as unknown as RegionDef, 9, 9, R)).toEqual({ x: 3, z: 4 });
   });
 
   it("a tie resolves to the lower-ranked anchor, with no RNG", () => {
@@ -121,6 +122,6 @@ describe("boss spawn fallback (R-11.21, D-260)", () => {
         { x: -20, y: 0, z: 0 },
       ],
     } as unknown as RegionDef;
-    expect(bossFallbackAnchorFor(region, 0, 0)).toEqual({ x: 20, z: 0 });
+    expect(bossFallbackAnchorFor(region, 0, 0, R)).toEqual({ x: 20, z: 0 });
   });
 });

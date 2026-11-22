@@ -271,7 +271,7 @@ describe("R-11.15 — the one-shot anchor selection", () => {
     // choice continues the search. This drives the player to that exact position.
     const playerX = 23.379;
     const playerZ = -23.379;
-    const anchor = bossSpawnAnchorFor(REGION, playerX, playerZ);
+    const anchor = bossSpawnAnchorFor(REGION, playerX, playerZ, GUARDIAN.capsule.radius);
 
     expect(anchor, "an eligible anchor must exist (R-13.1)").toBeDefined();
     const distSq = (anchor!.x - playerX) ** 2 + (anchor!.z - playerZ) ** 2;
@@ -285,7 +285,7 @@ describe("R-11.15 — the one-shot anchor selection", () => {
   it("the returned anchor is within SPAWN_ANCHOR_MAX_M of the player", () => {
     // The other half of the window: the continuation must not walk past the
     // rule's own range to find something.
-    const anchor = bossSpawnAnchorFor(REGION, 0, 0);
+    const anchor = bossSpawnAnchorFor(REGION, 0, 0, GUARDIAN.capsule.radius);
     expect(anchor).toBeDefined();
     const dist = Math.sqrt(anchor!.x ** 2 + anchor!.z ** 2);
     expect(dist).toBeLessThanOrEqual(45);
@@ -316,7 +316,7 @@ describe("R-11.15 — the one-shot anchor selection", () => {
       ],
     } as unknown as RegionDef;
 
-    const chosen = bossSpawnAnchorFor(tieRegion, 0, 0);
+    const chosen = bossSpawnAnchorFor(tieRegion, 0, 0, GUARDIAN.capsule.radius);
     expect(chosen).toBeDefined();
 
     const d0 = Math.hypot(20 - 0, 0);
@@ -334,9 +334,12 @@ describe("R-11.15 — the one-shot anchor selection", () => {
     // is a pure function of authored anchors and the player's position with no
     // RNG, no clock and no sort (`AGENTS.md` §4, `R-16.4`). What it is **not** is
     // evidence about ties: it never constructs one.
-    const first = bossSpawnAnchorFor(REGION, 0, 0);
+    const first = bossSpawnAnchorFor(REGION, 0, 0, GUARDIAN.capsule.radius);
     for (let i = 0; i < 20; i += 1) {
-      expect(bossSpawnAnchorFor(REGION, 0, 0), `call ${i} must be identical`).toEqual(first);
+      expect(
+        bossSpawnAnchorFor(REGION, 0, 0, GUARDIAN.capsule.radius),
+        `call ${i} must be identical`,
+      ).toEqual(first);
     }
   });
 
@@ -344,7 +347,7 @@ describe("R-11.15 — the one-shot anchor selection", () => {
     // The strict search has nothing to return, but a gate boss is never realised without a
     // position: the fallback places it at the region's arena centre or `playerStart`.
     const emptyRegion = { ...REGION, spawnAnchors: [] } as RegionDef;
-    expect(bossSpawnAnchorFor(emptyRegion, 0, 0)).toBeUndefined();
+    expect(bossSpawnAnchorFor(emptyRegion, 0, 0, GUARDIAN.capsule.radius)).toBeUndefined();
 
     const rec = recordingWorld();
     const result = materialiseBossEntity(
@@ -373,6 +376,6 @@ describe("R-11.15 — the one-shot anchor selection", () => {
         { x: 0, z: 1 },
       ],
     } as unknown as RegionDef;
-    expect(bossSpawnAnchorFor(floorRegion, 0, 0)).toBeUndefined();
+    expect(bossSpawnAnchorFor(floorRegion, 0, 0, GUARDIAN.capsule.radius)).toBeUndefined();
   });
 });

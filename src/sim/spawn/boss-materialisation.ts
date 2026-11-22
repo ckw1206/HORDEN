@@ -104,6 +104,8 @@ import { idx, type EntityHandle } from "@/core/ecs";
 import type { RegionDef } from "@/content/maps/verdant_wilds";
 import type { BossDef } from "@/content/bosses";
 import { SPAWN_ANCHOR_MAX_M, SPAWN_MIN_PLAYER_DIST_M } from "@/content/balance";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { solidsFor } from "@/sim/world";
 // `boss-encounter`, **not** the `@/sim/boss` barrel. `BossEncounter` is produced
 // by `sim/boss` and this module only reads `fsm.maxHealth` off it, but importing
 // the barrel closes a concrete `IR-8` cycle, reported by `pnpm run depcruise`:
@@ -284,14 +286,19 @@ export interface BossMaterialisationResult {
  * point; the caller reads it from `world.progression.playerX/Z`, the same mirror
  * `stage-system`'s `playerPositionFor` reads.
  *
+ * An anchor where the boss's capsule does not fit (`R-12.16`, {@link bossFitsAt}) is
+ * skipped like one inside the floor.
+ *
  * @param region the **loaded** region, for `R-11.15`'s authored anchor set.
  * @param playerX the player's X position, metres.
  * @param playerZ the player's Z position, metres.
+ * @param radius the boss's capsule radius, metres (`R-2.7`).
  */
 export function bossSpawnAnchorFor(
   region: RegionDef,
   playerX: number,
   playerZ: number,
+  radius: number,
 ): { x: number; z: number } | undefined {
   const anchors = region.spawnAnchors;
   const maxSq = SPAWN_ANCHOR_MAX_M * SPAWN_ANCHOR_MAX_M;
@@ -314,6 +321,7 @@ export function bossSpawnAnchorFor(
     // reject, never a reason to search beyond the rule's own range.
     if (sq > maxSq) continue;
     if (sq < floorSq) continue;
+    if (!bossFitsAt(region, anchor.x, anchor.z, radius)) continue;
     if (bestX === undefined || sq < bestSq) {
       bestSq = sq;
       bestX = anchor.x;
@@ -328,13 +336,14 @@ export function bossSpawnAnchorFor(
 /**
  * `R-11.21` fallback — the position of a boss whose strict anchor search found
  * nothing. A boss is a one-shot spawn that must be targetable, so it is never
- * realised without a position. In order:
+ * realised without a position. Only anchors where the boss's capsule fits are
+ * considered (`R-12.16`, {@link bossFitsAt}). In order:
  *
- * 1. the nearest anchor that clears `SPAWN_MIN_PLAYER_DIST_M`, at any distance
+ * 1. the nearest such anchor that clears `SPAWN_MIN_PLAYER_DIST_M`, at any distance
  *    (the floor is kept, only the `SPAWN_ANCHOR_MAX_M` window is widened);
- * 2. the nearest anchor of any kind, when every anchor lies inside the floor;
- * 3. the region's `bossArena.arenaCenter`, then its `playerStart`, when the region
- *    authors no anchor at all.
+ * 2. the nearest such anchor, when every one lies inside the floor;
+ * 3. the region's `bossArena.arenaCenter`, then its `playerStart`, when no anchor
+ *    fits.
  *
  * Squared distances, strict-less replacement and index order: the same
  * deterministic scan as {@link bossSpawnAnchorFor}, with no RNG and no sort.
@@ -343,6 +352,7 @@ export function bossFallbackAnchorFor(
   region: RegionDef,
   playerX: number,
   playerZ: number,
+  radius: number,
 ): { x: number; z: number } {
   const anchors = region.spawnAnchors;
   const floorSq = SPAWN_MIN_PLAYER_DIST_M * SPAWN_MIN_PLAYER_DIST_M;
@@ -352,6 +362,7 @@ export function bossFallbackAnchorFor(
   let anyIdx = -1;
   let anySq = 0;
   for (let i = 0; i < anchors.length; i += 1) {
+    if (!bossFitsAt(region, anchors[i]!.x, anchors[i]!.z, radius)) continue;
     const dx = anchors[i]!.x - playerX;
     const dz = anchors[i]!.z - playerZ;
     const sq = dx * dx + dz * dz;
@@ -368,6 +379,29 @@ export function bossFallbackAnchorFor(
   if (chosen >= 0) return { x: anchors[chosen]!.x, z: anchors[chosen]!.z };
   const centre = region.bossArena?.arenaCenter ?? region.playerStart;
   return { x: centre.x, z: centre.z };
+}
+
+/**
+ * `R-12.16` — whether a boss capsule of `radius` standing at `(x, z)` is clear of every solid a
+ * boss collides with: the region's platforms and its obstacles taller than a step, generated
+ * solid props included, never a ramp (the boss's collision groups, `R-12.15`'s D-529
+ * amendment). A capsule that starts inside one is pushed out by the mover, and between two
+ * solids closer than its diameter the push-out lands it in the other, where it stays. Touching
+ * a face is clear. Squared distances, index order, no allocation beyond the cached solid set.
+ */
+export function bossFitsAt(region: RegionDef, x: number, z: number, radius: number): boolean {
+  const solids = solidsFor(region);
+  const platformCount = region.elevation.length;
+  const radiusSq = radius * radius;
+  for (let i = 0; i < solids.boxes.length; i += 1) {
+    const b = solids.boxes[i]!;
+    if (b.isRamp) continue;
+    if (i >= platformCount && b.maxY - solids.floorY <= MAX_STEP_HEIGHT_M) continue;
+    const dx = x < b.minX ? b.minX - x : x > b.maxX ? x - b.maxX : 0;
+    const dz = z < b.minZ ? b.minZ - z : z > b.maxZ ? z - b.maxZ : 0;
+    if (dx * dx + dz * dz < radiusSq) return false;
+  }
+  return true;
 }
 
 /**
@@ -498,7 +532,8 @@ export function materialiseBossEntity(
   // `R-11.21`'s strict search first; a boss is never left without a position, so a
   // miss takes `bossFallbackAnchorFor` (the fallback chain recorded in D-260).
   const anchor =
-    bossSpawnAnchorFor(region, playerX, playerZ) ?? bossFallbackAnchorFor(region, playerX, playerZ);
+    bossSpawnAnchorFor(region, playerX, playerZ, def.capsule.radius) ??
+    bossFallbackAnchorFor(region, playerX, playerZ, def.capsule.radius);
   let wroteTransform = false;
   if (transformStore !== undefined && anchor !== undefined) {
     // `rotY` starts at 0: `R-11.7`'s facing is written from a behaviour's intent
