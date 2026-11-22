@@ -10,12 +10,19 @@ import type { CSSProperties } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
 import { GameIcon, InputPrompt } from "../root/kit";
-import { selectActiveAbilities, useRunUiSelector, type RunUiState } from "../store";
+import {
+  selectActiveAbilities,
+  selectArrowAttribute,
+  useRunUiSelector,
+  type RunUiState,
+} from "../store";
 import { useHudLocale, useHudStrings } from "./hud-context";
 import {
   buildAbilityBarView,
+  buildArrowAttributeView,
   buildUltimateView,
   type AbilitySlotView,
+  type ArrowAttributeView,
   type UltimateView,
 } from "./ability-view";
 
@@ -104,11 +111,40 @@ export function UltimateSlotView({ view }: { readonly view: UltimateView }) {
   );
 }
 
+/**
+ * `R-21.14`: the arrow attribute badge, its own socket beside the skill slots: the active
+ * attribute's icon, its name as the accessible name. Nothing draws while no attribute is active.
+ */
+export function ArrowAttributeBadgeView({ view }: { readonly view: ArrowAttributeView | null }) {
+  const strings = useHudStrings();
+  if (view === null) return null;
+  return (
+    <div
+      className="hz-slot hz-slot-attr"
+      role="img"
+      aria-label={`${strings.arrowAttribute}: ${view.name}`}
+      title={view.name}
+      data-testid="hud-arrow-attribute"
+      data-attribute-id={view.attributeId}
+    >
+      <span className="hz-slot-art" aria-hidden="true">
+        <GameIcon iconId={view.iconId} name={view.name} size={26} />
+      </span>
+    </div>
+  );
+}
+
 /** The bar wired to the store: it redraws when the projection republishes (an edge or the heartbeat). */
 export function ConnectedAbilityBar() {
   const rows = useRunUiSelector(selectActiveAbilities);
+  const attribute = useRunUiSelector(selectArrowAttribute);
   const locale = useHudLocale();
-  return <AbilityBarView slots={buildAbilityBarView(rows, SLOTS_ACTIVE_MAX, locale)} />;
+  return (
+    <>
+      <AbilityBarView slots={buildAbilityBarView(rows, SLOTS_ACTIVE_MAX, locale)} />
+      <ArrowAttributeBadgeView view={buildArrowAttributeView(attribute, locale)} />
+    </>
+  );
 }
 
 function selectUltimate(state: RunUiState) {

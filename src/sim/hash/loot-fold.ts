@@ -9,6 +9,7 @@ import type { BuildEntry } from "@/content/gear";
 import type { Element } from "@/core/content-enums";
 import type { WeaponType } from "@/content/classes";
 import { abilityRowOf } from "@/content/abilities";
+import { ARROW_ATTRIBUTE_ACTIVE, ARROW_ATTRIBUTE_DEFS } from "@/content/arrow-attributes";
 import { HEARTWOOD_IDS, type BuildTuning, type TuningField } from "@/content/skill-trees";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import type { LootState } from "../loot";
@@ -108,11 +109,21 @@ const TUNING_FIELD_ORDER: readonly TuningField[] = [
   "cooldownMult",
 ];
 
-/** `R-22.19` — the tunings as `ability row, field index, value` triples. */
+/** `R-22.23` — an attribute tuning's target as a negative row: `active` is `-2`, then `-3 - registry index`. */
+function attributeRow(attributeId: string): number {
+  if (attributeId === ARROW_ATTRIBUTE_ACTIVE) return -2;
+  return -3 - ARROW_ATTRIBUTE_DEFS.findIndex((d) => d.id === attributeId);
+}
+
+/** `R-22.19` — the tunings as `ability row, field index, value` triples (`R-22.23`: attribute rows are negative). */
 export function tuningProjection(tunings: readonly BuildTuning[]): number[] {
   const out: number[] = [];
   for (const t of tunings)
-    out.push(abilityRowOf(t.abilityId), TUNING_FIELD_ORDER.indexOf(t.field), t.value);
+    out.push(
+      t.attributeId === undefined ? abilityRowOf(t.abilityId) : attributeRow(t.attributeId),
+      TUNING_FIELD_ORDER.indexOf(t.field),
+      t.value,
+    );
   return out;
 }
 

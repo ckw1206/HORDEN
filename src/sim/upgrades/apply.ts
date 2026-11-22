@@ -262,6 +262,10 @@ const EFFECT_HANDLERS: Record<UpgradeEffect["kind"], EffectHandler> = {
   evolution: (state, _def, effect) => {
     applyEvolutionEffect(state, (effect as { evolutionId: string }).evolutionId);
   },
+  // `R-21.14`: the active arrow attribute is derived from the applied counts (the last attribute
+  // card applied, `sim/abilities/arrow-attribute`), so recording this def's count below is what
+  // makes it active and replaces the one before.
+  setArrowAttribute: () => {},
 };
 
 /**

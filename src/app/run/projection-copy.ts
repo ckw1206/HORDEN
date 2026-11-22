@@ -30,6 +30,7 @@ export function copyProjection(source: Readonly<UiProjection>): UiProjection {
     regionNameKey: source.regionNameKey,
   };
   if (source.stun !== undefined) copy.stun = { ...source.stun };
+  if (source.arrowAttribute !== undefined) copy.arrowAttribute = source.arrowAttribute;
   if (source.waveIndex !== undefined) copy.waveIndex = source.waveIndex;
   if (source.portal !== undefined) copy.portal = { ...source.portal };
   if (source.boss !== undefined) copy.boss = { ...source.boss };

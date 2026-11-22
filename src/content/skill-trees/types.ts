@@ -37,19 +37,34 @@ export type TuningField =
   | "statusChanceAdd"
   | "cooldownMult";
 
-/** `R-22.16` — one change a skill makes to the named abilities, per rank. */
+/**
+ * `R-22.16` — one change a skill makes to the named abilities, per rank. `R-22.23`: an
+ * attribute tuning names arrow attributes instead (`attributeIds`, with `abilityIds` empty).
+ */
 export interface TreeTuning {
   readonly abilityIds: readonly string[];
+  /** `R-22.23` — attribute ids, or `"active"` for whichever attribute is active. */
+  readonly attributeIds?: readonly string[];
   readonly field: TuningField;
   readonly value: number;
 }
 
-/** `R-22.19` — one folded tuning of the run: `value` summed per ability and field (`cooldownMult` multiplied). */
+/**
+ * `R-22.19` — one folded tuning of the run: `value` summed per ability and field (`cooldownMult`
+ * multiplied). `R-22.23`: an attribute tuning carries `attributeId` and an empty `abilityId`.
+ */
 export interface BuildTuning {
   readonly abilityId: string;
+  readonly attributeId?: string;
   readonly field: TuningField;
   readonly value: number;
 }
+
+/** `R-22.23` — the fields an attribute tuning may change. */
+export const ATTRIBUTE_TUNING_FIELDS: readonly TuningField[] = [
+  "statusChanceAdd",
+  "bounceCountAdd",
+];
 
 export interface TreeNode {
   readonly id: string;

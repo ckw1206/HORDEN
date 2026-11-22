@@ -183,26 +183,29 @@ const AREA_ORDER: readonly ClassId[] = ["mage", "warrior", "archer"];
 
 /**
  * Validate the class pools (`R-21.1`), the kits' reach (`R-20.13`) and the area benchmark (`R-20.9`). `pools` is
- * {@link classPools}'s result. Every weapon type of a class is scored and compared against
- * every weapon type of the next class.
+ * {@link classPools}'s result; `attributeCounts` is each class's number of arrow attribute
+ * records (`R-21.1` amendment, `R-21.14`). Every weapon type of a class is scored and compared
+ * against every weapon type of the next class.
  */
 export function validateKits(
   classes: readonly ClassDef[],
   abilityById: ReadonlyMap<string, AbilityDef>,
   pools: ReadonlyMap<ClassId, readonly AbilityDef[]>,
+  attributeCounts: ReadonlyMap<ClassId, number>,
 ): readonly ClassIssue[] {
   const issues: ClassIssue[] = [];
   const byId = new Map<ClassId, ClassDef>();
   for (const cls of classes) byId.set(cls.id, cls);
   for (const cls of classes) {
     issues.push(...reachIssues(cls, abilityById, pools.get(cls.id) ?? []));
-    const size = pools.get(cls.id)?.length ?? 0;
+    // R-21.1 amendment: the pool counts the class's skill records plus its attribute records.
+    const size = (pools.get(cls.id)?.length ?? 0) + (attributeCounts.get(cls.id) ?? 0);
     if (size < CLASS_POOL_MIN_ABILITIES) {
       issues.push({
         file: `content/classes/${cls.id}.ts`,
         field: `${cls.id}.pool`,
         ruleId: "R-21.1",
-        message: `the class pool holds ${size} abilities, below CLASS_POOL_MIN_ABILITIES`,
+        message: `the class pool holds ${size} skills and attributes, below CLASS_POOL_MIN_ABILITIES`,
       });
     }
   }

@@ -16,6 +16,7 @@
 
 import type { UpgradeDef } from "./types";
 import { ABILITY_UPGRADES } from "./ability-upgrades";
+import { ARROW_ATTRIBUTE_UPGRADES } from "./arrow-attributes";
 import { ATTRIBUTE_UPGRADES } from "./attributes";
 import { FALLBACK_UPGRADES } from "./fallbacks";
 import { NEW_ABILITY_UPGRADES } from "./new-abilities";
@@ -79,10 +80,6 @@ export {
   newTideLance,
   newUmbralDarts,
   newVoltaicArc,
-  newRimeArrow,
-  newEmberArrow,
-  newStormArrow,
-  newVenomArrow,
   newSkyfallVolley,
   newGlacialBloom,
   newCreepingBlight,
@@ -93,6 +90,7 @@ export {
 } from "./new-abilities";
 export { evoInfernoMaelstromUpgrade } from "./specials";
 export { ABILITY_UPGRADES } from "./ability-upgrades";
+export { ARROW_ATTRIBUTE_RARITY, ARROW_ATTRIBUTE_UPGRADES } from "./arrow-attributes";
 export { ATTRIBUTE_UPGRADES } from "./attributes";
 export { FALLBACK_UPGRADES } from "./fallbacks";
 export { NEW_ABILITY_UPGRADES } from "./new-abilities";
@@ -118,6 +116,7 @@ export const UPGRADE_DEFS: readonly UpgradeDef[] = [
   ...PASSIVE_UPGRADES,
   ...CLASS_PASSIVE_UPGRADES,
   ...SPECIAL_UPGRADES,
+  ...ARROW_ATTRIBUTE_UPGRADES,
   ...FALLBACK_UPGRADES,
 ];
 
@@ -149,6 +148,7 @@ function sourceSlug(def: UpgradeDef): string {
   if (ABILITY_UPGRADES.includes(def)) return "ability-upgrades";
   if (NEW_ABILITY_UPGRADES.includes(def)) return "new-abilities";
   if (SPECIAL_UPGRADES.includes(def)) return "specials";
+  if (ARROW_ATTRIBUTE_UPGRADES.includes(def)) return "arrow-attributes";
   if (FALLBACK_UPGRADES.includes(def)) return "fallbacks";
   return def.id as string;
 }

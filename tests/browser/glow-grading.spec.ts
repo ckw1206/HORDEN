@@ -60,7 +60,7 @@ const SCENARIOS: readonly Scenario[] = [
   },
   {
     name: "frost",
-    skills: ["frost_shard", "tide_lance", "glacial_bloom", "rime_arrow"],
+    skills: ["frost_shard", "tide_lance", "glacial_bloom"],
     element: "Water",
     loot: [],
     mapId: null,
@@ -71,7 +71,7 @@ const SCENARIOS: readonly Scenario[] = [
   },
   {
     name: "lightning",
-    skills: ["voltaic_arc", "storm_arrow", "voltaic_arc"],
+    skills: ["voltaic_arc", "voltaic_arc"],
     element: "Lightning",
     loot: [],
     mapId: null,
@@ -93,7 +93,7 @@ const SCENARIOS: readonly Scenario[] = [
   },
   {
     name: "poison",
-    skills: ["creeping_blight", "venom_arrow"],
+    skills: ["creeping_blight"],
     element: "Poison",
     loot: [],
     mapId: null,

@@ -6,6 +6,11 @@
  */
 
 import { ABILITY_DEFS } from "@/content/abilities";
+import {
+  ARROW_ATTRIBUTE_ACTIVE,
+  arrowAttributeById,
+  arrowAttributesOf,
+} from "@/content/arrow-attributes";
 import { classById } from "@/content/classes";
 import { BP_WEIGHT } from "@/content/gear";
 import { UPGRADE_DEFS } from "@/content/upgrades";
@@ -23,6 +28,7 @@ import {
 } from "./constants";
 import { nodeCost } from "./rules";
 import {
+  ATTRIBUTE_TUNING_FIELDS,
   isKind,
   TUNING_FIELD_DELIVERIES,
   type SkillTreeDef,
@@ -349,8 +355,21 @@ function validatePayload(
   }
   // Tunings (R-22.16).
   for (const tuning of node.tunings ?? []) {
-    if (tuning.abilityIds.length === 0)
+    const attributeIds = tuning.attributeIds ?? [];
+    if (tuning.abilityIds.length === 0 && attributeIds.length === 0)
       add(`${at}.tunings`, "R-22.16", "a tuning names no ability");
+    if (tuning.abilityIds.length > 0 && attributeIds.length > 0)
+      add(`${at}.tunings`, "R-22.23", "a tuning names abilities or attributes, not both");
+    // R-22.23: an attribute target is an attribute of the tree's class, or "active".
+    for (const id of attributeIds) {
+      const attribute = arrowAttributeById(id);
+      if (id !== ARROW_ATTRIBUTE_ACTIVE && attribute?.classId !== tree.classId)
+        add(`${at}.tunings`, "R-22.23", `attribute ${id} is not an attribute of ${tree.classId}`);
+      if (id === ARROW_ATTRIBUTE_ACTIVE && arrowAttributesOf(tree.classId).length === 0)
+        add(`${at}.tunings`, "R-22.23", `${tree.classId} has no attribute to be active`);
+      if (!ATTRIBUTE_TUNING_FIELDS.includes(tuning.field))
+        add(`${at}.tunings`, "R-22.23", `${tuning.field} is not an attribute tuning field`);
+    }
     for (const id of tuning.abilityIds) {
       const ability = abilityById.get(id);
       if (ability === undefined) {

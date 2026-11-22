@@ -42,7 +42,13 @@ import {
 } from "../combat";
 import type { DamageInstance, StatusWorldHooks, TriggerOrderContext } from "../combat";
 import { createCandidateBuffer } from "../spatial";
-import { applyAbilityStatuses } from "../abilities/status-application";
+import { applyAbilityStatuses, applyStatusRecords } from "../abilities/status-application";
+import {
+  arrowAttributeActingOn,
+  arrowAttributeStatuses,
+  arrowAttributeTuning,
+} from "../abilities/arrow-attribute";
+import { arrowAttributeById } from "@/content/arrow-attributes";
 import type { StatusApplicationContext } from "../abilities/status-application";
 import { abilityStatusChanceBonus } from "./ability-damage";
 import { spreadContagion } from "./status-contagion";
@@ -221,6 +227,49 @@ export function statusApplicationContext(sim: Sim): StatusApplicationContext {
   ctx.nowTick = sim.world.tick;
   return ctx;
 }
+
+/**
+ * `R-21.14`, `R-21.15` — the active arrow attribute's statuses on a hit of the class's basic
+ * attack, rolled after the ability's own (step 3 of `R-5.14`). `R-22.23`: the tree's
+ * `statusChanceAdd` raises the first one.
+ */
+function applyArrowAttributeStatuses(
+  sim: Sim,
+  inst: DamageInstance,
+  ctx: StatusApplicationContext,
+): void {
+  const world = sim.world;
+  const attribute = arrowAttributeActingOn(
+    world.progression.appliedCounts,
+    world.playerClass,
+    inst.abilityId,
+  );
+  if (attribute === null) return;
+  applyStatusRecords(
+    inst,
+    arrowAttributeStatuses(attribute),
+    attribute.id,
+    attributeChanceBonusFor(sim),
+    ctx,
+  );
+}
+
+/** The attribute chance bonus of `R-22.23`, one closure per sim so a hit allocates none. */
+function attributeChanceBonusFor(sim: Sim): (attributeId: string, statusIndex: number) => number {
+  let fn = attributeChanceBonuses.get(sim);
+  if (fn === undefined) {
+    fn = (attributeId, statusIndex) => {
+      const attribute = arrowAttributeById(attributeId);
+      return statusIndex !== 0 || attribute === undefined
+        ? 0
+        : arrowAttributeTuning(sim.world.progression.tunings, attribute, "statusChanceAdd");
+    };
+    attributeChanceBonuses.set(sim, fn);
+  }
+  return fn;
+}
+
+const attributeChanceBonuses = new WeakMap<Sim, (id: string, statusIndex: number) => number>();
 
 /** One status context per sim, refreshed with the current tick on each call. */
 const statusApplicationContexts = new WeakMap<
@@ -471,6 +520,7 @@ export const DamageSystem: SystemDef = {
         applyStatuses: (inst) => {
           fireOnHitTriggers(sim, inst);
           applyAbilityStatuses(inst, statusApplicationContext(sim));
+          applyArrowAttributeStatuses(sim, inst, statusApplicationContext(sim));
         },
         emitEntityDied: (inst) => {
           if (record !== undefined) enterDying(record, nowTick);

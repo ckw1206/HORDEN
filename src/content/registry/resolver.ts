@@ -16,6 +16,7 @@
 
 import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
+import { arrowAttributeCounts } from "@/content/arrow-attributes";
 import { BOSS_DEFS } from "@/content/bosses";
 import { CLASS_DEFS, classPools, validateClasses, validateKits } from "@/content/classes";
 import { HEARTWOOD_IDS, SKILL_TREE_DEFS, validateSkillTrees } from "@/content/skill-trees";
@@ -81,9 +82,15 @@ export function validateAuthoredContent(): void {
   // R-20.5, R-20.10: the class orderings and the starting damage floor.
   const classIssues = validateClasses(CLASS_DEFS, abilityDefsById(ABILITY_DEFS));
   assertValid({ issues: classIssues, ok: classIssues.length === 0 });
-  // R-21.1, R-20.9: each class pool is large enough and the area benchmark orders the classes.
+  // R-21.1, R-20.9: each class pool (skills plus attributes) is large enough and the area
+  // benchmark orders the classes.
   const abilities = abilityDefsById(ABILITY_DEFS);
-  const kitIssues = validateKits(CLASS_DEFS, abilities, classPools(UPGRADE_DEFS, abilities));
+  const kitIssues = validateKits(
+    CLASS_DEFS,
+    abilities,
+    classPools(UPGRADE_DEFS, abilities),
+    arrowAttributeCounts(),
+  );
   assertValid({ issues: kitIssues, ok: kitIssues.length === 0 });
   // R-22.12, R-22.14, R-22.15, R-22.5, R-22.7: the class trees.
   const treeIssues = validateSkillTrees(SKILL_TREE_DEFS, HEARTWOOD_IDS);

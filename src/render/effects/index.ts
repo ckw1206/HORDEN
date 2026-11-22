@@ -45,6 +45,13 @@ export {
   VFX_SKILL_LIVE_MAX,
 } from "./constants";
 export { createAttachedBodies } from "./attached";
+export {
+  ARROW_ATTRIBUTE_GLOW,
+  ARROW_GLOW_HEX,
+  ARROW_GLOW_RGB,
+  arrowGlowFor,
+  arrowGlowIndex,
+} from "./arrow-glow";
 export { FLIP, FLIP_FRAMES, VFX_FLIPS } from "./layer";
 export { VFX_LOOKS, castLayers, hitLayers, withLooks } from "./looks";
 export type { AttachedBodies } from "./attached";

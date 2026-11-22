@@ -169,7 +169,7 @@ describe("R-32.5 ground marks", () => {
       "stone_eruption",
       "swiftshot",
       "voltaic_arc",
-      "venom_arrow",
+      "creeping_blight",
       "umbral_darts",
     ];
     for (const id of hits) expect(playMark(marks, id, 1, 0, 2, 0), id).toBe(true);

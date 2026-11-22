@@ -70,10 +70,6 @@ const ATTACK_CUES: Readonly<Record<string, AttackCues>> = {
 const ATTACK_CUE_OVERRIDES: Readonly<Record<string, Partial<AttackCues>>> = {
   swiftshot: { cast: "cast_bow", hit: "hit_arrow" },
   skyfall_volley: { cast: "cast_bow", hit: "hit_arrow" },
-  ember_arrow: { cast: "cast_bow" },
-  rime_arrow: { cast: "cast_bow" },
-  storm_arrow: { cast: "cast_bow" },
-  venom_arrow: { cast: "cast_bow", hit: "hit_poison" },
   creeping_blight: { cast: "cast_poison", hit: "hit_poison" },
   cleaving_wave: { cast: "cast_slash", hit: "hit_slash" },
   wheeling_blade: { cast: "cast_slash", hit: "hit_slash" },

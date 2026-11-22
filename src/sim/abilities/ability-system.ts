@@ -72,6 +72,7 @@ import { abilitySlotsFor, type AbilitySlots } from "./slots";
 import { fireInstance, fireScratchFor, type FireScratch } from "./behaviors/dispatch";
 import { homingTargetForMotion } from "./behaviors/projectile";
 import { resolveAbilityStats } from "./resolve-stats";
+import { arrowAttributeActingOn, arrowAttributeBounces } from "./arrow-attribute";
 import { createAbilityStats } from "./stats";
 import { tuningCooldownMult } from "./tunings";
 import {
@@ -226,6 +227,15 @@ function castInstance(
   // `R-22.7`: a heartwood adds projectiles to the class's basic attack only.
   if (sim.world.playerClass?.basicAttackId === def.id) {
     scratch.stats.projectileCount += heartwoodProjectileAdd(sim.world.progression.heartwoods);
+  }
+  // `R-21.14`, `R-21.6`: the active arrow attribute's bounces ride the basic attack.
+  const attribute = arrowAttributeActingOn(
+    sim.world.progression.appliedCounts,
+    sim.world.playerClass,
+    def.id,
+  );
+  if (attribute !== null) {
+    scratch.stats.bounceCount += arrowAttributeBounces(sim.world.progression.tunings, attribute);
   }
   scratch.context.stats = scratch.stats;
 

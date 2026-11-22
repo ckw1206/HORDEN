@@ -26,6 +26,20 @@ export function tune(
   return { abilityIds: typeof abilityIds === "string" ? [abilityIds] : abilityIds, field, value };
 }
 
+/** One tuning of one or more arrow attributes, or of the active one (`R-22.23`). */
+export function tuneAttribute(
+  attributeIds: string | readonly string[],
+  field: TuningField,
+  value: number,
+): TreeTuning {
+  return {
+    abilityIds: [],
+    attributeIds: typeof attributeIds === "string" ? [attributeIds] : attributeIds,
+    field,
+    value,
+  };
+}
+
 /** A tuning skill. */
 export function skill(
   name: string,

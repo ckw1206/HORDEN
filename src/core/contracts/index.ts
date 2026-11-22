@@ -138,6 +138,11 @@ export interface RenderSnapshot {
    * the boss whose intro runs (the lowest slot in `INTRO`), `NULL_HANDLE` when none does.
    */
   bossIntro: { handle: EntityHandle; ticksLeft: number; ticksTotal: number };
+  /**
+   * `R-21.14` — the run's active arrow attribute id, absent when none. Render glows the class
+   * basic attack's projectile body in the attribute's colour. Publish-only, not hashed.
+   */
+  arrowAttribute?: string;
 }
 
 /** Read-only view of the run for the renderer (`10` §11). */
@@ -236,6 +241,8 @@ export interface UiProjection {
   portal?: { chargeTicks: number; chargeTicksMax: number };
   /** The current `RegionDef.id` (`07` §2); the HUD resolves the display name from content. */
   regionNameKey: string;
+  /** `R-21.14` — the run's active arrow attribute id, absent when none (the HUD's attribute badge). */
+  arrowAttribute?: string;
 }
 
 /** Read-only, throttled view for the UI (`02` §9.2, `10` §11). */

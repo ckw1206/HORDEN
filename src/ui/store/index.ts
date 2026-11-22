@@ -3,6 +3,7 @@ export { createRunUiStore } from "./run-ui-store";
 export type { RunUiSeed, RunUiState, RunUiStore } from "./run-ui-store";
 export {
   selectActiveAbilities,
+  selectArrowAttribute,
   selectBoss,
   selectChoice,
   selectDash,

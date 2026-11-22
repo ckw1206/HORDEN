@@ -28,7 +28,7 @@
  * status-proc damage a handler enqueues goes to the next-tick queue (`R-18.6`).
  */
 
-import type { AbilityDef } from "@/content/abilities";
+import type { AbilityDef, StatusApplication } from "@/content/abilities";
 import type { Element } from "@/core/content-enums";
 import type { EntityHandle } from "@/core/ids";
 import type { Rng } from "@/core/rng";
@@ -94,18 +94,35 @@ export function applyAbilityStatuses(
   if (instance.abilityId === null) return 0;
   const def = ctx.lookup(instance.abilityId);
   if (def === undefined) return 0;
-  const applications = def.statusApplications;
-  if (applications.length === 0) return 0;
+  return applyStatusRecords(
+    instance,
+    def.statusApplications,
+    instance.abilityId,
+    ctx.chanceBonus,
+    ctx,
+  );
+}
 
+/**
+ * Roll and apply `applications` for `instance`, in record order. `chanceBonus(bonusKey, i)`
+ * adds to record `i`'s chance (absent: none). Shared by an ability's own statuses and the arrow attribute's
+ * (`R-21.14`), so both draw from `STREAM_COMBAT` the same way. Returns the applications made.
+ */
+export function applyStatusRecords(
+  instance: DamageInstance,
+  applications: readonly StatusApplication[],
+  bonusKey: string,
+  chanceBonus: ((bonusKey: string, statusIndex: number) => number) | undefined,
+  ctx: StatusApplicationContext,
+): number {
+  if (applications.length === 0) return 0;
   let applied = 0;
   // Ascending array order — the record order, never a key order (AGENTS.md §4).
   for (let i = 0; i < applications.length; i += 1) {
     const application = applications[i]!;
     // A chance of 1 applies unconditionally (no draw); a chance in (0,1) rolls
     // from STREAM_COMBAT (R-8, R-16.1); a chance of 0 never applies.
-    const chance =
-      application.chance +
-      (ctx.chanceBonus === undefined ? 0 : ctx.chanceBonus(instance.abilityId, i));
+    const chance = application.chance + (chanceBonus === undefined ? 0 : chanceBonus(bonusKey, i));
     if (chance <= 0) continue;
     if (chance < 1) {
       const roll = ctx.rng.nextFloat();

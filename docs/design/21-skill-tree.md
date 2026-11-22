@@ -58,10 +58,10 @@ Branch A is **Precision · 精準** (A1–A3, offence); branch B is **Volume · 
 | T2 | passive | Rime Fletching | 霜羽 | +6% Water Damage per rank | 2 | T1 |
 | SIG | skill | Sky Quiver | 天穹箭袋 | signature: guarantees `skyfall_volley` in the first level-up offer (R-22.16); `skyfall_volley` radiusAdd +1.0 | 1 | T2 |
 | A1 | passive | Storm Fletching | 雷羽 | +6% Lightning Damage per rank | 2 | SIG |
-| A2 | skill | Tempest Quiver | 風暴箭袋 | `ember_arrow`, `rime_arrow`, `storm_arrow`, `venom_arrow` statusChanceAdd +0.10 per rank | 2 | A1 |
+| A2 | skill | Tempest Quiver | 風暴箭袋 | active arrow attribute statusChanceAdd +0.10 per rank (`01` R-22.23) | 2 | A1 |
 | A3 | passive | Blight Fletching | 枯羽 | +6% Earth Damage per rank | 2 | A2 |
 | B1 | passive | Wide Pattern | 廣陣 | +4.8% Area Damage per rank | 2 | SIG |
-| B2 | skill | Chain Fletching | 連鎖羽 | `storm_arrow` bounceCountAdd +1 per rank | 2 | B1 |
+| B2 | skill | Chain Fletching | 連鎖羽 | `lightning` arrow attribute bounceCountAdd +1 per rank (`01` R-22.23) | 2 | B1 |
 | B3 | passive | Steady Rain | 綿雨 | +2.4% Cooldown Reduction per rank | 2 | B2 |
 | K | keystone | Splinterfletch | 裂羽 | existing heartwood `splinterfletch`: basic +2 projectiles, basic damage −30%, area +25% | 1 | A3 or B3 (either); needs 8 points in this direction |
 

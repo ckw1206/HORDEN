@@ -20,6 +20,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   selectActiveAbilities,
+  selectArrowAttribute,
   selectChoice,
   selectLevelUpOpen,
   selectTally,
@@ -433,15 +434,25 @@ export function ConnectedLevelUp(props: {
   const open = useRunUiSelector(selectLevelUpOpen);
   const choice = useRunUiSelector(selectChoice);
   const activeAbilities = useRunUiSelector(selectActiveAbilities);
+  const arrowAttribute = useRunUiSelector(selectArrowAttribute);
   const tally = useRunUiSelector(selectTally);
   const bridge = useRunUiBridge();
   const resolveCopy = props.resolveCopy ?? contentUpgradeCopy;
   const view = useMemo(
     () =>
       open && choice !== null
-        ? buildLevelUpView(choice, resolveCopy, { activeAbilities, picks: tally.picks }, locale)
+        ? buildLevelUpView(
+            choice,
+            resolveCopy,
+            {
+              activeAbilities,
+              picks: tally.picks,
+              ...(arrowAttribute === null ? {} : { arrowAttribute }),
+            },
+            locale,
+          )
         : null,
-    [open, choice, resolveCopy, activeAbilities, tally.picks, locale],
+    [open, choice, resolveCopy, activeAbilities, arrowAttribute, tally.picks, locale],
   );
   const key = view === null ? null : offerKey(view);
   // One actions object per offer, so the resolved latch resets exactly when the offer changes.

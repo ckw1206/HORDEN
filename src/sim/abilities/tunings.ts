@@ -77,6 +77,20 @@ export function tuningSum(
   return sum;
 }
 
+/** `R-22.23` — the run's summed `field` for attribute target `attributeId` (`0` when none). */
+export function attributeTuningSum(
+  tunings: readonly BuildTuning[],
+  attributeId: string,
+  field: TuningField,
+): number {
+  let sum = 0;
+  for (let i = 0; i < tunings.length; i += 1) {
+    const t = tunings[i] as BuildTuning;
+    if (t.attributeId === attributeId && t.field === field) sum += t.value;
+  }
+  return sum;
+}
+
 /** `R-22.16` — the run's cooldown factor for `abilityId` (`1` when none). */
 export function tuningCooldownMult(tunings: readonly BuildTuning[], abilityId: string): number {
   let mult = 1;

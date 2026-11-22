@@ -67,6 +67,7 @@ import { ENEMY_DEFS, ARCHETYPE_STATS } from "@/content/enemies";
 import { bossMoveEffectFor } from "@/content/bosses";
 import { sampleGroundHeight, type GroundSurface } from "../world";
 import type { Sim } from "../bootstrap";
+import { activeArrowAttribute } from "../abilities";
 import type { BossStore } from "../boss";
 import { BOSS_TRANSITION_TICKS, introTicksFor, phaseAt } from "../boss";
 import { aiRecordsFor, type EnemyAiHost } from "../ai/enemy-ai-registry";
@@ -1019,6 +1020,11 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
   const stage = world.stage as Sim["world"]["stage"] | undefined;
   out.regionIndex = stage?.regionIndex ?? 0;
   if (stage !== undefined) out.mapId = requireRegion(stage.regionId).mapId;
+  // R-21.14: the active arrow attribute; render glows the basic attack's body in its colour.
+  const run = world.progression as Sim["world"]["progression"] | undefined;
+  const attribute = run === undefined ? null : activeArrowAttribute(run.appliedCounts);
+  if (attribute === null) delete out.arrowAttribute;
+  else out.arrowAttribute = attribute.id;
 
   if (stage?.portalLive === true) {
     const anchor = requireRegion(stage.regionId).portalAnchors[0];

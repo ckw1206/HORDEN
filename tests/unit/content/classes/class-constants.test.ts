@@ -116,15 +116,7 @@ describe("R-21.1 kit composition", () => {
       .sort();
 
   it("R-21.1: each class's pool, ultimate, dash style and basic attack", () => {
-    expect(poolOf("archer")).toEqual([
-      "ember_arrow",
-      "rime_arrow",
-      "skyfall_volley",
-      "storm_arrow",
-      "tide_lance",
-      "umbral_darts",
-      "venom_arrow",
-    ]);
+    expect(poolOf("archer")).toEqual(["skyfall_volley", "tide_lance", "umbral_darts"]);
     expect(poolOf("mage")).toEqual([
       "cinder_bolt",
       "creeping_blight",

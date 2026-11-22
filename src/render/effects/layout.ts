@@ -27,6 +27,7 @@ import {
 } from "@/render/feedback";
 import { ABILITY_DEFS } from "@/content/abilities";
 import type { AttachedBodies } from "./attached";
+import { ARROW_GLOW_RGB } from "./arrow-glow";
 import type { EffectPool } from "./pool";
 import { VFX_SETS } from "./sets";
 import {
@@ -247,6 +248,7 @@ export function layoutAttached(
 ): void {
   for (let b = 0; b < bodies.count; b += 1) {
     const set = bodies.setIdx[b]!;
+    const glow = bodies.glow[b]!;
     layoutOne(
       mats,
       cols,
@@ -268,6 +270,7 @@ export function layoutAttached(
       0,
       0,
       bodies.yaw[b]!,
+      glow >= 0 ? (ARROW_GLOW_RGB[glow] ?? null) : null,
     );
   }
 }
@@ -294,6 +297,7 @@ function layoutOne(
   dx: number,
   dz: number,
   yaw: number,
+  glowRgb: readonly [number, number, number] | null = null,
 ): void {
   const layers = layersOf(shapeIdx, colourIdx, ph);
   const t = tFixed >= 0 ? tFixed : clamp01(age / life);
@@ -330,9 +334,11 @@ function layoutOne(
           ? DARK_RGB
           : lay.tint === "steel"
             ? STEEL_RGB
-            : lay.tint === "accent"
-              ? RGB_ACCENT[colourIdx]!
-              : RGB_PRIMARY[colourIdx]!;
+            : glowRgb !== null
+              ? glowRgb
+              : lay.tint === "accent"
+                ? RGB_ACCENT[colourIdx]!
+                : RGB_PRIMARY[colourIdx]!;
     for (let k = 0; k < n; k += 1) {
       const off = n > 1 && !repeats ? (lay.stagger * k) / n : 0;
       if (t < off) continue;
@@ -395,7 +401,7 @@ function layoutOne(
       else if (axis === "sprite") sy = sz * lay.aspect;
       const rgb =
         lay.accentEvery > 0 && k % lay.accentEvery === lay.accentEvery - 1
-          ? RGB_ACCENT[colourIdx]!
+          ? (glowRgb ?? RGB_ACCENT[colourIdx]!)
           : baseRgb;
       put(
         mats,

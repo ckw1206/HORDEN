@@ -1,5 +1,6 @@
 import { buildTree } from "./build-tree";
-import { bundle, passive, signature, skill, stat, tune } from "./spec-helpers";
+import { ARROW_ATTRIBUTE_ACTIVE } from "@/content/arrow-attributes";
+import { bundle, passive, signature, skill, stat, tune, tuneAttribute } from "./spec-helpers";
 
 /** The Archer's tree (`21` §3, `R-22.12`). */
 export const archerTree = buildTree({
@@ -49,13 +50,13 @@ export const archerTree = buildTree({
           "Tempest Quiver",
           "風暴箭袋",
           2,
-          tune(["ember_arrow", "rime_arrow", "storm_arrow", "venom_arrow"], "statusChanceAdd", 0.1),
+          tuneAttribute(ARROW_ATTRIBUTE_ACTIVE, "statusChanceAdd", 0.1),
         ),
         passive("Blight Fletching", "枯羽", "elementPct", "Earth"),
       ],
       b: [
         passive("Wide Pattern", "廣陣", "areaDamagePct"),
-        skill("Chain Fletching", "連鎖羽", 2, tune("storm_arrow", "bounceCountAdd", 1)),
+        skill("Chain Fletching", "連鎖羽", 2, tuneAttribute("lightning", "bounceCountAdd", 1)),
         passive("Steady Rain", "綿雨", "skillCooldownPct"),
       ],
       keystone: { id: "splinterfletch", name: "Splinterfletch", zh: "裂羽" },

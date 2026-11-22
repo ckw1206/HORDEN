@@ -9,7 +9,7 @@ import { mageTree } from "./mage";
 import type { SkillTreeDef } from "./types";
 import { warriorTree } from "./warrior";
 
-export { isKind, TUNING_FIELD_DELIVERIES } from "./types";
+export { ATTRIBUTE_TUNING_FIELDS, isKind, TUNING_FIELD_DELIVERIES } from "./types";
 export type {
   BuildTuning,
   SkillTreeDef,

@@ -59,8 +59,8 @@ for (const post of ["on", "off"] as const) {
       act.restart!();
       await wait(4000);
       act.setFlag!("godMode", true);
-      act.grantSkill!("rime_arrow");
-      act.grantSkill!("storm_arrow");
+      act.grantSkill!("tide_lance");
+      act.grantSkill!("umbral_darts");
       act.spawn!("basic_crawler", 15, 10);
       const picker = setInterval(pick, 250);
       const spawner = setInterval(() => act.spawn!("basic_crawler", 10, 10), 3000);

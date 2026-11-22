@@ -76,7 +76,15 @@ export {
   tickAbilityCooldowns,
 } from "./firing";
 
-export { applyAbilityStatuses } from "./status-application";
+export { applyAbilityStatuses, applyStatusRecords } from "./status-application";
+export {
+  activeArrowAttribute,
+  arrowAttributeActingOn,
+  arrowAttributeBounces,
+  arrowAttributeStatuses,
+  arrowAttributeTuning,
+  attributeOfUpgrade,
+} from "./arrow-attribute";
 export type {
   AbilityDefLookup,
   ApplyStatusSink,

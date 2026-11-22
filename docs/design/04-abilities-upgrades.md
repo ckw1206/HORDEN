@@ -1635,8 +1635,6 @@ two signature steps:
 | `swiftshot` | `projectileCountAdd` +1 | `critChanceAdd` +0.05 |
 | `ember_mote` | `statusChanceAdd` +0.15 | `projectileCountAdd` +1 |
 | `cleave` | `angleDegAdd` +20 | `knockbackAdd` +1 |
-| `rime_arrow`, `ember_arrow`, `venom_arrow` | `statusChanceAdd` +0.15 | `projectileCountAdd` +1 |
-| `storm_arrow` | bounce +1 (`bounceCount`) | `statusChanceAdd` +0.15 |
 | `skyfall_volley` | `radiusAdd` +1.0 | `areaDurationAddS` +0.5 |
 | `glacial_bloom` | `radiusAdd` +1.0 | `statusChanceAdd` +0.10 |
 | `creeping_blight` | `projectileCountAdd` +1 | `attackIntervalMult` 0.85 |
@@ -1645,10 +1643,10 @@ two signature steps:
 | `wheeling_blade` | `rangeAdd` +2 | `projectileCountAdd` +1 |
 | `thornline_eruption` | line +2 eruptions | `radiusAdd` +0.4 |
 
-`storm_arrow` L3 and `thornline_eruption` L3 use two track fields, `bounceCountAdd` and
-`lineCountAdd`, appended to the track shape in branch B3 (`11` §13). A `statusChanceAdd` step on a
-record with two statuses adds to the first (`rime_arrow` and `glacial_bloom`: Freeze). Ultimates
-have no track (§6).
+`thornline_eruption` L3 uses the track field `lineCountAdd`, appended to the track shape in branch B3
+(`11` §13) with `bounceCountAdd`, which no shipped record's track uses since the elemental arrows
+became arrow attributes (`01` R-21.14). A `statusChanceAdd` step on a record with two statuses adds
+to the first (`glacial_bloom`: Freeze). Ultimates have no track (§6).
 
 
 ### 15.4 Names
@@ -1670,10 +1668,10 @@ Lance, Bramble Sweep), and are original (`AGENTS.md` §5). Existing records keep
 | Basic attack | `cleave` | Cleave | 劈斬 |
 | Archer pool | `tide_lance` | Tide Lance | 潮汐之矛 |
 | Archer pool | `umbral_darts` | Umbral Darts | 暗影飛鏢 |
-| Archer pool | `rime_arrow` | Rime Arrow | 霜凝箭 |
-| Archer pool | `ember_arrow` | Cinderfletch Arrow | 燼羽箭 |
-| Archer pool | `storm_arrow` | Stormfletch Arrow | 雷羽箭 |
-| Archer pool | `venom_arrow` | Blightfletch Arrow | 枯羽箭 |
+| Archer arrow attribute | `ice` | Rime Arrow | 霜凝箭 |
+| Archer arrow attribute | `fire` | Cinderfletch Arrow | 燼羽箭 |
+| Archer arrow attribute | `lightning` | Stormfletch Arrow | 雷羽箭 |
+| Archer arrow attribute | `poison` | Blightfletch Arrow | 枯羽箭 |
 | Archer pool | `skyfall_volley` | Skyfall Volley | 天墜箭雨 |
 | Archer passive | `windstep` | Windstep | 踏風 |
 | Archer ultimate | `quickening_gale` | Quickening Gale | 迅流疾風 |

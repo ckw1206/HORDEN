@@ -45,7 +45,7 @@ remain for damage with no skill set (enemy attacks, hazards, round-event stars).
 
 ## 3. The effect table
 
-One row per skill; 32 sets. "—" is an empty phase. Durations are within R-25.3's bounds; "sim" means
+One row per skill; 28 sets. Rows 4 to 7 (the elemental arrows) are retired: those skills became the Archer's arrow attributes (`01` R-21.14), drawn as the `swiftshot` body with a coloured glow (§4); the other rows keep their numbers. "—" is an empty phase. Durations are within R-25.3's bounds; "sim" means
 the linger lasts the zone's or buff's sim lifetime.
 
 | # | Skill | Class | Colour | Shape key | Cast | Travel | Impact | Linger |
@@ -53,10 +53,6 @@ the linger lasts the zone's or buff's sim lifetime.
 | 1 | `swiftshot` | Archer | physical | `needle` | bowstring glint, a thin white arc, 0.06 s | thin white streak with a short fading trail | four sparks and a chip of dust, 0.12 s | — |
 | 2 | `tide_lance` | Archer | water | `spear` | water ring at the bow, 0.12 s | elongated water spear trailing spiralling droplets | splash crown rising and falling, 0.25 s | — |
 | 3 | `umbral_darts` | Archer | shadow | `dart_fan` | three violet puffs in a fan, 0.10 s | three smoke-tailed darts that wobble | smoke implodes into the target, 0.20 s | — |
-| 4 | `rime_arrow` | Archer | water | `ice_crystal` | frost glint at the arrowhead, 0.08 s | arrow shedding falling ice flakes | hexagonal ice crystal bursts and shatters, 0.35 s | frost decal fading, 0.5 s |
-| 5 | `ember_arrow` | Archer | fire | `flame_arrow` | ember spark at the bow, 0.08 s | burning arrow with embers rising off its trail | flame puff, 0.30 s | scorch decal, 0.5 s |
-| 6 | `storm_arrow` | Archer | lightning | `fork` | crackle at the bow, 0.10 s | yellow arrow with a jittering arc; on each bounce a forked bolt from the hit point to the next target, one frame on, 0.08 s fade | star flash, 0.10 s | — |
-| 7 | `venom_arrow` | Archer | poison | `drip` | green drip from the bow, 0.10 s | arrow dripping green droplets that fall under gravity | bubbling splat, 0.35 s | small green puddle, 0.6 s |
 | 8 | `skyfall_volley` | Archer | physical | `arrow_rain` | five streaks shoot straight up from the player, 0.20 s | — | each tick, arrows fall as vertical streaks into the circle, dust puffs where they land | dashed white-gold ground ring at the zone radius, sim |
 | 9 | `quickening_gale` | Archer | wind | `orbit_ribbons` | a gust ring blowing out to 6 m, a sixteen-streak spiral updraft to 3.2 m, twelve swirls flung to 4.5 m and a hot core at chest height, 0.5 s (R-25.11) | — | — | eight mint ribbons orbit the player at two heights over dark under-strokes that keep them legible on grass, a faint ground ring, and a gust pulse ring every second, sim (the buff) |
 | 10 | `dash` (Archer) | Archer | wind | `afterimage` | dust kick at the start, 0.10 s | three fading silhouettes along the path | — | — |
@@ -117,6 +113,13 @@ owned by `render/effects/geometry` (`DECISIONS.md` D-571). Every look that draws
 allows one mesh per primitive); a look that needs a heavier shaft, the lance of `tide_lance` (`spear`), gets it from
 its own layer row, a larger size and a shorter aspect, never from a second arrow mesh or a branch on the skill.
 
+**Arrow attribute glow (`01` R-21.14).** While an arrow attribute is active, the body of the class
+basic attack's projectile (the Archer's `needle`) draws its trail and glow layers in the attribute's
+colour (`render/effects/arrow-glow`: red fire, blue ice, yellow lightning, green poison); the shaft
+keeps its steel. Render reads the attribute from the snapshot's `arrowAttribute` (`02` §9.1), so the
+glow is presentation only, and a glowing body is counted in the renderer's stats (`arrowGlowing`,
+`arrowGlow`) for the browser spec.
+
 ## 5. Budget
 
 Per frame, skill effects stay within R-25.5's CPU and draw-call share. The worst case is the
@@ -163,7 +166,7 @@ shape union: one record of layers per key, and the element muzzle and burst tabl
 skill id), `pool` (R-25.4's pool, per-set recycling, live cap and coalescing), `layout` (turns live
 instances into per-primitive matrices, colours and effect parameters; a part fades by shrinking and by opacity), `geometry` and `material` (the fourteen meshes and their shaders, R-25.9; the sprite atlas is `assets/kenney/atlas.png` with its `License.txt`), `play` (starts a set's phases) and
 `mesh` (fourteen instanced meshes, fourteen draw calls at most, R-25.9). The gallery lab is `src/app/dev/vfx-gallery.ts`
-(`?vfx=1` in a dev build). Sets exist for all 32 skills of §3: the abilities and evolutions in the catalogue and the three
+(`?vfx=1` in a dev build). Sets exist for all 28 skills of §3: the abilities and evolutions in the catalogue and the three
 dash styles.
 
 **Since the skill-effect upgrade (`01` §32, `DECISIONS.md` D-538).** A `sprite` layer can play a flipbook (R-32.1, `assets/flipbook/flipbook.png`, drawn by `tools/vfx/pack-flipbook.mjs`); projectile skills ride their projectile (R-32.2); every skill has its own cast and impact from `render/effects/looks` (R-32.3); glows and sprites fade in over the ground (R-32.4); fire, water and earth hits leave ground marks (R-32.5). Not built: depth-texture soft particles and point lights for ultimates (D-538 says why).

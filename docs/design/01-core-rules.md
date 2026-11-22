@@ -1554,11 +1554,13 @@ Mage/Warrior: peak `200.8 / 102.1 = 1.97`, kit `368.9 / 301.8 = 1.22`; Warrior/A
 
 | Class | Ultimate | Pool (existing records) | Pool (new records, R-21.11) |
 |---|---|---|---|
-| Archer | `quickening_gale` | `tide_lance`, `umbral_darts` | `rime_arrow`, `ember_arrow`, `storm_arrow`, `venom_arrow`, `skyfall_volley` |
+| Archer | `quickening_gale` | `tide_lance`, `umbral_darts` | `skyfall_volley` |
 | Mage | `pyre_cataclysm` | `cinder_bolt`, `frost_shard`, `voltaic_arc`, `flame_nova` | `glacial_bloom`, `creeping_blight` |
 | Warrior | `sundering_arc` | `bramble_sweep`, `stone_eruption` | `thornstorm_flurry`, `cleaving_wave`, `wheeling_blade`, `thornline_eruption` |
 
 Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. An evolution (R-10.12) belongs to the class of its ability ingredient. `verdant_maw` belongs to no class and is retired from the creature records (D-469); `bulwark_tide` was removed from the catalogue (D-556). R-10.15's `MVP_STANDARD_ABILITY_COUNT` counts the existing catalogue and is not raised by the new records.
+
+**R-21.1 amendment (`DECISIONS.md` D-591, owner ruling): the pool count includes attributes.** A class's pool count for `CLASS_POOL_MIN_ABILITIES` is its skill records (the table above) plus its arrow attribute records (R-21.14), because both are level-up offers and the floor exists for offer variety. The Archer counts 3 skills and 4 attributes. `rime_arrow`, `ember_arrow`, `storm_arrow` and `venom_arrow` left the Archer's skill pool and the catalogue: they are the Archer's arrow attributes now (R-21.14).
 
 **R-21.2 — Dash styles.** The dash input (R-3.8) runs the class's dash style, a registry key: `dash` (Archer, R-3.8 unchanged), `blink` (Mage, R-21.3), `leap` (Warrior, R-21.4). Every style spends and recharges charges by R-3.9 and R-3.16, is blocked by `STUNNED` and `FROZEN`, and fixes its direction at its first tick (R-3.15).
 
@@ -1595,10 +1597,6 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 | `swiftshot` | Swiftshot | Archer | `projectile` / `straight` | Physical | interval 0.80 | 32 | 18 / — | speed 30 m/s, `nearest` |
 | `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.00 | 36 | 15 / — | speed 14 m/s, Burn 0.20 |
 | `cleave` | Cleave | Warrior | `melee_arc` | Physical | interval 1.00 | 28 | 2.8 / — | `angleDeg` 120, knockback 2 |
-| `rime_arrow` | Rime Arrow | Archer | `projectile` / `straight` | Water | interval 1.40 | 11 | 18 / — | Freeze 0.20, Slow 0.50 |
-| `ember_arrow` | Cinderfletch Arrow | Archer | `projectile` / `straight` | Fire | interval 1.40 | 11 | 18 / — | Burn 0.45 |
-| `storm_arrow` | Stormfletch Arrow | Archer | `projectile` / `straight` | Lightning | interval 1.60 | 10 | 18 / — | Shock 0.35, `bounceCount` 3 |
-| `venom_arrow` | Blightfletch Arrow | Archer | `projectile` / `straight` | Earth | interval 1.50 | 8 | 18 / — | Poison 0.60 |
 | `skyfall_volley` | Skyfall Volley | Archer | `ground_zone`, `ground_targeted` | Physical | cooldown 7.0 | 5 per tick | 16 / 4.5 | area 1.5 s, tick 0.25 s |
 | `quickening_gale` | Quickening Gale | Archer | `self_buff` | — | manual (R-5.15) | — | — | 6 s: `basicAttackSpeedPct` +0.60, `moveSpeedPct` +0.15, `evadeChance` +0.15 |
 | `glacial_bloom` | Glacial Bloom | Mage | `ground_zone`, `ground_targeted` | Water | cooldown 8.0 | 18 per tick | 15 / 5.0 | area 2.0 s, tick 0.5 s, Freeze 0.25, Slow 0.80 |
@@ -1629,6 +1627,19 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 | `CONTAGION_RADIUS_M` | 5.0 | m | R-21.10 |
 | `CONTAGION_MAX_TARGETS` | 3 | count | R-21.10 |
 | `CLASS_POOL_MIN_ABILITIES` | 6 | count | R-21.1 |
+
+**R-21.14 — Arrow attributes.** *(owner ruling, `DECISIONS.md` D-591.)* The Archer has an *arrow attribute* slot, separate from the skill slots (R-5.1), that holds at most one attribute. The attributes are records of the attribute registry (`content/arrow-attributes`), each naming its one class: `fire`, `ice`, `lightning` and `poison`, all Archer. Each attribute is offered by one level-up card: a `Special` upgrade (R-10.1) with `maxLevel` 1, `uniquePerRun` true, `classIds` equal to its class (R-21.12) and rarity Rare, so its offer weight is R-10.3's Rare weight with R-10.4 and R-10.13 applied as to any card. Picking a card makes its attribute the active one and replaces the attribute held before; attributes have no levels, and a replaced attribute's card is not offered again in the run (`uniquePerRun`, as a replaced skill does not return under R-10.9's amendment). The active attribute is the attribute of the last attribute card applied (R-10.11's applied counts, which are hashed), so no other state is added. While an attribute is active, every damage instance of the class's basic attack (R-20.6) rolls the attribute's status applications after the ability's own (R-5.14 step 3), at R-21.15's chances, and the basic attack's projectiles gain the attribute's `bounceCount` (R-21.6). The basic attack's damage, element (Physical) and other numbers are unchanged. The status and bounce values are the attribute records', listed in R-21.15. Presentation: while an attribute is active the basic attack's projectile body glows in the attribute's colour (red fire, blue ice, yellow lightning, green poison), read by render from the snapshot (`22` §4), and the HUD shows the attribute as its own badge beside the skill slots (`08` §6.2). A card's level line reads "Arrow attribute" and, while another attribute is active, its compare row names the attribute it replaces (`08` §7.1).
+
+**R-21.15 — Attribute status chance.** Each attribute carries the status applications of the skill it replaced at that skill's level-1 chance, and that skill's level-1 interval. The basic attack rolls each at `chance × basicIntervalS / skillIntervalS`, where `basicIntervalS` is the class basic attack's `attackIntervalS` (Archer: `swiftshot`, 0.80 s), so the status applications per second match the level-1 skill's. The tree's `statusChanceAdd` attribute tuning (R-22.23) adds to the first scaled chance. Values (owner to confirm):
+
+| Attribute | Replaced skill | Statuses at level 1 | Skill interval | Basic attack chance | `bounceCount` |
+|---|---|---|---|---|---|
+| `fire` | `ember_arrow` | Burn 0.45 | 1.40 s | Burn 0.2571 | 0 |
+| `ice` | `rime_arrow` | Freeze 0.20, Slow 0.50 | 1.40 s | Freeze 0.1143, Slow 0.2857 | 0 |
+| `lightning` | `storm_arrow` | Shock 0.35 | 1.60 s | Shock 0.175 | 3 |
+| `poison` | `venom_arrow` | Poison 0.60 | 1.50 s | Poison 0.32 | 0 |
+
+The basic attack chances are rounded here; the sim computes them at load from the record values, so the first three are not the rounded figures.
 
 ---
 
@@ -1778,6 +1789,8 @@ Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passive
 **R-22.22 amendment (`DECISIONS.md` D-582): the median is over victories.** "Full clears" are victories: the divisor is the median Essence of the economy test's full Classic bot runs **that end in victory**, on Normal as the Emberling with the mid build of `tests/harness/mid-build.ts` (R-11.25), over seeds 1 to 80 (`DECISIONS.md` D-569); a run that dies or reaches its tick cap is not a full clear and is left out. The seed range is fixed before measuring and sized so the victories number at least R-23.34's minimum; `tests/headless/economy-pacing.test.ts` asserts the band per class on that median.
 
 **R-22.22 amendment (`DECISIONS.md` D-569): `TREE_COST_STEP` retuned.** Measured on the mid build's victories (median `1,696` Essence, 33 of seeds 1 to 80), the fill of `tests/harness/tree-fill.ts` at a step of `16` was `14.1` (Archer, Mage) and `14.5` (Warrior) full clears, below the band. `TREE_COST_STEP` was retuned alone to `32`: the fill costs `45,824` (Archer, Mage) and `47,102` (Warrior), `27.0` and `27.8` full clears, near `TREE_RUNS_TO_CAP_TARGET`. A step of `33` fills in `27.8` and `28.6` but is odd, so a rank 3 at an odd point count would cost a half Essence (R-22.21's `1.5 ×`); an even step keeps every price whole.
+
+**R-22.23 — Attribute tunings.** *(owner ruling, `DECISIONS.md` D-591.)* A tuning (R-22.16) may name arrow attributes (R-21.14) instead of abilities: `(attribute ids, field, value)`, where an id is an attribute of the tree's class or `active`, meaning whichever attribute is active. The field is `statusChanceAdd` (added to the attribute's first scaled chance, R-21.15) or `bounceCountAdd` (added to the bounces the attribute gives the basic attack). Ranks apply as in R-22.16, and a tuning acts only while its attribute is the active one (`active`: always while one is). The fold (R-22.19) adds one record per attribute id and field, with an empty ability id, ordered before the ability records and then by attribute id and field; the hash projection writes `active` as row `-2` and the `i`-th attribute of the registry as `-3 − i`. The validator rejects an id that is not an attribute of the tree's class or `active`, `active` on a class with no attribute, any other field, and a tuning that names both abilities and attributes, naming the tree file, the node and this rule. The Archer's Tempest Quiver (`skysquall` A2) is `active` `statusChanceAdd` +0.10 per rank and Chain Fletching (`skysquall` B2) is `lightning` `bounceCountAdd` +1 per rank; their node ids are unchanged, so saved ranks carry over with no save step.
 
 ---
 

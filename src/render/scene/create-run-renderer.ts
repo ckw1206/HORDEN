@@ -47,6 +47,7 @@ import type { InputFrame } from "@/core/input";
 import {
   colourTokenOfElement,
   createEffectMesh,
+  ARROW_GLOW_HEX,
   createEffectPool,
   createStatusFx,
   stunTintAt,
@@ -427,6 +428,8 @@ function assemble(
     numbersDrawn: 0,
     enemiesDrawn: 0,
     playerModel: "",
+    arrowGlowing: 0,
+    arrowGlow: 0,
   };
   // Reward, dash and run-end presentation (R-24.13, R-24.14, R-28.10, R-28.12): the limiters run on
   // the render clock below, and the dash detector keeps the last drawn player position.
@@ -1055,6 +1058,8 @@ function assemble(
       }
       shadowMesh.sync(bridge.shadows.live);
       stats.shadows = bridge.shadows.live;
+      stats.arrowGlowing = bridge.stats.glowing;
+      stats.arrowGlow = bridge.stats.glow >= 0 ? (ARROW_GLOW_HEX[bridge.stats.glow] ?? 0) : 0;
       stats.ghosts = ghosts.live;
       stats.shakeImpulses = shake.liveImpulses;
       // A held frame redraws rows the last bend already moved, so it must not bend them again.

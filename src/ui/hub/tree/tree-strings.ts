@@ -85,6 +85,9 @@ export const TREE_CATALOG = defineCatalog(
     tuneDuration: "+{v} s zone duration",
     tuneStatus: "+{v}% status chance",
     tuneCooldown: "−{v}% cooldown",
+    /** `R-22.23`: the target of an attribute tuning that follows the active arrow attribute. */
+    activeAttribute: "Active arrow attribute",
+
     respec: "Reset tree",
     respecTitle: "Reset tree",
     respecMessage: "Clears every node but the start node and refunds",
@@ -178,6 +181,8 @@ export const TREE_CATALOG = defineCatalog(
     tuneDuration: "區域持續 +{v} 秒",
     tuneStatus: "狀態機率 +{v}%",
     tuneCooldown: "冷卻 −{v}%",
+    activeAttribute: "生效的箭矢屬性",
+
     respec: "重置技能樹",
     respecTitle: "重置技能樹",
     respecMessage: "清除起點以外的所有節點，並退還",

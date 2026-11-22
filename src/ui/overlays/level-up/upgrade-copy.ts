@@ -50,6 +50,8 @@ export interface UpgradeCopy {
   readonly replaces: readonly string[];
   /** The same names in zh-Hant-TW, each falling back to English; empty with no evolution. */
   readonly replacesZhHant?: readonly string[];
+  /** `R-21.14` — the arrow attribute an attribute card sets; absent on every other card. */
+  readonly attributeId?: string;
 }
 
 /** Looks up an upgrade's card copy; `undefined` for an id with no record. */
@@ -120,7 +122,9 @@ function buildCopy(): ReadonlyMap<string, UpgradeCopy> {
     let ability: AbilityTrackCopy | null = null;
     let replaces: readonly string[] = [];
     let replacesZhHant: readonly string[] = [];
+    let attributeId: string | undefined;
     for (const effect of def.effects) {
+      if ("attributeId" in effect) attributeId = effect.attributeId;
       if ("abilityId" in effect) ability = abilities.get(effect.abilityId) ?? null;
       if ("evolutionId" in effect) {
         replaces = evolutions.get(effect.evolutionId)?.names ?? [];
@@ -137,6 +141,7 @@ function buildCopy(): ReadonlyMap<string, UpgradeCopy> {
       ability,
       replaces,
       replacesZhHant,
+      ...(attributeId === undefined ? {} : { attributeId }),
     });
   }
   return built;

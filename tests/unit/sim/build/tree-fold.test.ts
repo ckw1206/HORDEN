@@ -122,17 +122,16 @@ describe("R-22.19 folding held ranks", () => {
 });
 
 describe("R-22.16, R-22.19 folding tunings", () => {
-  it("R-22.16: an *Add tuning is summed over ranks and abilities, in ascending ability id then field", () => {
+  it("R-22.16, R-22.23: an *Add tuning is summed over ranks; attribute tunings sort first, by attribute then field", () => {
     const { tunings } = foldBuild("archer", [], {
       archer_skysquall_a2: 2,
+      archer_skysquall_b2: 1,
       archer_quickdraw_b2: 1,
     });
     expect(tunings).toEqual([
-      { abilityId: "ember_arrow", field: "statusChanceAdd", value: 0.2 },
-      { abilityId: "rime_arrow", field: "statusChanceAdd", value: 0.2 },
-      { abilityId: "storm_arrow", field: "statusChanceAdd", value: 0.2 },
+      { abilityId: "", attributeId: "active", field: "statusChanceAdd", value: 0.2 },
+      { abilityId: "", attributeId: "lightning", field: "bounceCountAdd", value: 1 },
       { abilityId: "swiftshot", field: "projectileCountAdd", value: 1 },
-      { abilityId: "venom_arrow", field: "statusChanceAdd", value: 0.2 },
     ]);
   });
 

@@ -58,11 +58,11 @@ describe("R-22.16 a tuning changes the ability's numbers", () => {
 
   it("R-22.16: sums statusChanceAdd and multiplies cooldownMult, per ability", () => {
     const list = [
-      tune("ember_arrow", "statusChanceAdd", 0.2),
+      tune("glacial_bloom", "statusChanceAdd", 0.2),
       tune("quickening_gale", "cooldownMult", 0.81),
     ];
-    expect(tuningSum(list, "ember_arrow", "statusChanceAdd")).toBeCloseTo(0.2, 9);
-    expect(tuningSum(list, "rime_arrow", "statusChanceAdd")).toBe(0);
+    expect(tuningSum(list, "glacial_bloom", "statusChanceAdd")).toBeCloseTo(0.2, 9);
+    expect(tuningSum(list, "frost_shard", "statusChanceAdd")).toBe(0);
     expect(tuningCooldownMult(list, "quickening_gale")).toBeCloseTo(0.81, 9);
     expect(tuningCooldownMult(list, "swiftshot")).toBe(1);
     expect(tuningCooldownMult([], "swiftshot")).toBe(1);
@@ -105,11 +105,11 @@ describe("R-22.16 a tuning changes the ability's numbers", () => {
       creatureId: "aquafin",
       difficulty: "Normal",
     });
-    const before = abilityStatusChanceBonus(h.sim, "ember_arrow", 0);
-    const beforeSecond = abilityStatusChanceBonus(h.sim, "ember_arrow", 1);
-    h.sim.world.progression.tunings = [tune("ember_arrow", "statusChanceAdd", 0.2)];
-    expect(abilityStatusChanceBonus(h.sim, "ember_arrow", 0)).toBeCloseTo(before + 0.2, 9);
-    expect(abilityStatusChanceBonus(h.sim, "ember_arrow", 1)).toBe(beforeSecond);
+    const before = abilityStatusChanceBonus(h.sim, "glacial_bloom", 0);
+    const beforeSecond = abilityStatusChanceBonus(h.sim, "glacial_bloom", 1);
+    h.sim.world.progression.tunings = [tune("glacial_bloom", "statusChanceAdd", 0.2)];
+    expect(abilityStatusChanceBonus(h.sim, "glacial_bloom", 0)).toBeCloseTo(before + 0.2, 9);
+    expect(abilityStatusChanceBonus(h.sim, "glacial_bloom", 1)).toBe(beforeSecond);
   });
 });
 

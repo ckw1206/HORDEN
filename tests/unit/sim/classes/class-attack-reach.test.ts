@@ -3,6 +3,7 @@
  * ability's resolved `range` is held at or below it after the level track and the tree tunings,
  * `radiusM` and `chainRangeM` are not, and the kit validator rejects a base `range` above it.
  */
+import { arrowAttributeCounts } from "@/content/arrow-attributes";
 import { describe, expect, it } from "vitest";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
 import {
@@ -39,7 +40,7 @@ const BY_ID = abilityDefsById(ABILITY_DEFS);
 const POOLS = classPools(UPGRADE_DEFS, BY_ID);
 const def = (id: string): AbilityDef => BY_ID.get(id)!;
 const reachIssues = (classes: readonly ClassDef[], pools = POOLS) =>
-  validateKits(classes, BY_ID, pools).filter((i) => i.ruleId === "R-20.13");
+  validateKits(classes, BY_ID, pools, arrowAttributeCounts()).filter((i) => i.ruleId === "R-20.13");
 
 describe("R-20.13 class attack reach", () => {
   it("R-20.13: the class records carry CLASS_ATTACK_RANGE_MAX", () => {
@@ -129,7 +130,9 @@ describe("R-20.13 class attack reach", () => {
     pools.set("archer", [...POOLS.get("archer")!, far]);
     const byId = new Map(BY_ID);
     byId.set(far.id, far);
-    const issues = validateKits(CLASS_DEFS, byId, pools).filter((i) => i.ruleId === "R-20.13");
+    const issues = validateKits(CLASS_DEFS, byId, pools, arrowAttributeCounts()).filter(
+      (i) => i.ruleId === "R-20.13",
+    );
     expect(issues.map((i) => i.message)).toEqual([
       "far_lance has base range 19 m, above attackRangeMax 18 m",
     ]);
@@ -140,7 +143,11 @@ describe("R-20.13 class attack reach", () => {
     expect(POOLS.get("warrior")!.some((a) => a.id === rootNetwork.id)).toBe(false);
     const byId = new Map(BY_ID);
     byId.set(rootNetwork.id, rootNetwork);
-    expect(validateKits(CLASS_DEFS, byId, POOLS).filter((i) => i.ruleId === "R-20.13")).toEqual([
+    expect(
+      validateKits(CLASS_DEFS, byId, POOLS, arrowAttributeCounts()).filter(
+        (i) => i.ruleId === "R-20.13",
+      ),
+    ).toEqual([
       {
         file: "content/classes/warrior.ts",
         field: "warrior.attackRangeMax",

@@ -165,6 +165,7 @@ export const HUD_CSS = `
 .hz-dash-pip[data-state="recharging"]{background:conic-gradient(var(--hz-sand) calc(var(--hz-recharge,0) * 1%),var(--hz-go) 0)}
 .hz-dock-abilities{display:flex;align-items:center;gap:var(--hz-space-3)}
 .hz-dock-slots{display:flex;gap:var(--hz-space-2)}
+.hz-slot-attr{width:40px;height:40px;border-width:2px;border-radius:50%}
 .hz-root[data-ui-wrap="true"] .hz-dock-slots{flex-wrap:wrap;width:calc(56px * 2 + var(--hz-space-2))}
 .hz-slot{position:relative;flex:none;width:56px;height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--hz-sand);border:3px solid var(--hz-ink);box-shadow:var(--hz-well-inset)}
 .hz-slot[data-state="empty"]{border-style:dashed;background:color-mix(in srgb,var(--hz-sand) 50%,transparent);box-shadow:none}

@@ -134,16 +134,6 @@ export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
     cast: k("smoke", 1.1, 80, "orb", 3, { tint: "smoke" }),
     hit: k("smoke", 1.4, 40, "none", 0, { tint: "smoke", implode: true }),
   },
-  ice_crystal: { cast: k("glint", 1.1, 100, "crystal", 4) },
-  flame_arrow: {
-    cast: k("spark", 1.0, 100, "orb", 3, { rise: 0.8 }),
-    hit: k("flame", 1.4, 26, "orb", 6, { rise: 1.0, tint: "primary", ring: 0.8 }),
-  },
-  fork: {
-    cast: k("spark", 1.1, 80, "streak", 4),
-    hit: k("glint", 1.6, 80, "streak", 7),
-  },
-  drip: { cast: k("smoke", 0.9, 80, "orb", 4, { gravity: 5 }) },
   arrow_rain: { hit: k("explosion", 0.9, 40, "streak", 5, { tint: "accent" }) },
   afterimage: { cast: k("smoke", 1.0, 80, "none", 0, { tint: "smoke" }) },
   // --- Mage ---

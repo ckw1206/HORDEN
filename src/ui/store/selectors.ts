@@ -63,6 +63,11 @@ export function selectActiveAbilities(state: RunUiState): UiProjection["activeAb
   return state.projection?.activeAbilities ?? NO_ABILITIES;
 }
 
+/** `R-21.14` — the active arrow attribute id, or `null` when none (`08` §6.2, the HUD badge). */
+export function selectArrowAttribute(state: RunUiState): string | null {
+  return state.projection?.arrowAttribute ?? null;
+}
+
 /** The level-up offer, or `null` when the projection carries none (`08` §7). */
 export function selectChoice(state: RunUiState): Choice | null {
   return state.projection?.choice ?? null;

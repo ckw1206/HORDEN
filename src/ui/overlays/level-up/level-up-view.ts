@@ -24,8 +24,9 @@ import {
 import type { UiProjection } from "@/core/contracts";
 import type { UpgradeDefId } from "@/core/ids";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import { arrowAttributeById } from "@/content/arrow-attributes";
 import type { BuildPick } from "../../store";
-import type { Locale } from "../../root/kit";
+import { pickLocalized, type Locale } from "../../root/kit";
 import {
   CATEGORY_KEYS,
   fill,
@@ -128,6 +129,8 @@ export interface LevelUpView {
 export interface LevelUpBuild {
   readonly activeAbilities: UiProjection["activeAbilities"];
   readonly picks: readonly BuildPick[];
+  /** `R-21.14` — the active arrow attribute id; absent when none. */
+  readonly arrowAttribute?: string;
 }
 
 const NO_BUILD: LevelUpBuild = { activeAbilities: [], picks: [] };
@@ -144,6 +147,7 @@ type FactsFor = (
   id: UpgradeDefId,
   build: LevelUpBuild,
   t: OverlayStrings,
+  locale: Locale,
 ) => CardFacts;
 
 function ownedLevel(build: LevelUpBuild, abilityId: string | undefined): number {
@@ -196,7 +200,8 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
       },
     };
   },
-  Special(copy, _id, _build, t) {
+  Special(copy, _id, build, t, locale) {
+    if (copy.attributeId !== undefined) return attributeFacts(build, t, locale);
     return {
       levelLine: t.levelEvolve,
       levelKind: "evolve",
@@ -210,6 +215,29 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
   Attribute: stackable,
   Passive: stackable,
 };
+
+/**
+ * `R-21.14` — an arrow attribute card: no level, and while another attribute is active the
+ * compare row names the one it replaces.
+ */
+function attributeFacts(build: LevelUpBuild, t: OverlayStrings, locale: Locale): CardFacts {
+  const active =
+    build.arrowAttribute === undefined ? undefined : arrowAttributeById(build.arrowAttribute);
+  return {
+    levelLine: t.levelAttribute,
+    levelKind: "new",
+    effectText: null,
+    compare:
+      active === undefined
+        ? null
+        : {
+            now: null,
+            next: fill(t.replaces, {
+              names: pickLocalized(locale, active.name, active.nameZhHant),
+            }),
+          },
+  };
+}
 
 /** `R-10.9`, `R-5.1` — the replace step's slots, in slot order; slot 0 is locked. */
 function replaceSlots(build: LevelUpBuild, t: OverlayStrings, locale: Locale): ReplaceSlotView[] {
@@ -256,7 +284,9 @@ export function buildLevelUpView(
     const record = resolveCopy(candidate.upgradeDefId);
     const copy = record === undefined ? undefined : localizeUpgradeCopy(record, locale);
     const facts =
-      copy === undefined ? null : FACTS[copy.category](copy, candidate.upgradeDefId, build, t);
+      copy === undefined
+        ? null
+        : FACTS[copy.category](copy, candidate.upgradeDefId, build, t, locale);
     return {
       upgradeDefId: candidate.upgradeDefId,
       name: copy?.name ?? candidate.upgradeDefId,

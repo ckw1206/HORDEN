@@ -80,8 +80,8 @@ describe("effect meshes", () => {
   it("each element's skill reaches its own colour in the buffer", () => {
     const cases: [string, VfxColourTokenName][] = [
       ["frost_shard", "water"],
-      ["venom_arrow", "poison"],
-      ["storm_arrow", "lightning"],
+      ["creeping_blight", "poison"],
+      ["voltaic_arc", "lightning"],
       ["umbral_darts", "shadow"],
       ["stone_eruption", "earth"],
     ];

@@ -782,6 +782,7 @@ interface RenderSnapshot {
   telegraphs: Float32Array;     // packed [x, z, radius, startTick, endTick] per row, rows [0, telegraphCount), at most POOL_CAPACITIES.zone
   telegraphCount: number;
   bossIntro: { handle, ticksLeft, ticksTotal };       // the publisher carries it every frame; the intro runs while ticksLeft > 0 (R-12.9); handle is the lowest-slot boss in INTRO, NULL_HANDLE when none
+  arrowAttribute?: string;      // the active arrow attribute id, absent when none (R-21.14); render glows the basic attack's body
   // prevTick transforms retained by render for interpolation — NOT in this payload
 }
 ```
@@ -818,6 +819,7 @@ interface UiState {
   waveIndex?: u16;                // 1-based wave of a wave region; absent in every other stage state (R-1.6, R-11.22)
   portal?: { chargeTicks: u16; chargeTicksMax: u16 };  // present from PortalSpawned until activation or leave (R-1.9)
   regionNameKey: string;          // the current RegionDef.id; the HUD resolves the display name from content (07 §2)
+  arrowAttribute?: string;        // the active arrow attribute id, absent when none (R-21.14); the HUD's attribute badge
 }
 ```
 

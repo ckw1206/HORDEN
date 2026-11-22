@@ -3,6 +3,7 @@
  * figures, and red for a record mutated to break each score for each neighbouring pair of
  * classes (both directions, `AGENTS.md` §6). `R-21.1`'s pool floor is checked the same way.
  */
+import { arrowAttributeCounts } from "@/content/arrow-attributes";
 import { describe, expect, it } from "vitest";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
 import {
@@ -34,7 +35,7 @@ const copyOf = (def: AbilityDef, n: number): AbilityDef => ({
 const inPool = (id: ClassId, ability: string): AbilityDef =>
   POOLS.get(id)!.find((a) => a.id === ability)!;
 
-const issuesOf = (pools = POOLS) => validateKits(CLASS_DEFS, BY_ID, pools);
+const issuesOf = (pools = POOLS) => validateKits(CLASS_DEFS, BY_ID, pools, arrowAttributeCounts());
 
 describe("R-20.9 area benchmark", () => {
   it("R-20.9: is green on the shipped records", () => {
@@ -153,22 +154,42 @@ describe("R-20.9 area benchmark", () => {
           }
         : c,
     );
-    expect(validateKits(hot, BY_ID, POOLS).some((i) => i.ruleId === "R-20.9")).toBe(true);
+    expect(
+      validateKits(hot, BY_ID, POOLS, arrowAttributeCounts()).some((i) => i.ruleId === "R-20.9"),
+    ).toBe(true);
   });
 });
 
 describe("R-21.1 pool floor", () => {
-  it("R-21.1: is red for a class whose pool drops below CLASS_POOL_MIN_ABILITIES, naming the class", () => {
+  const ATTRIBUTES = arrowAttributeCounts();
+  const floorIssues = (pools: typeof POOLS, counts: ReadonlyMap<ClassId, number> = ATTRIBUTES) =>
+    validateKits(CLASS_DEFS, BY_ID, pools, counts).filter((i) => i.ruleId === "R-21.1");
+
+  it("R-21.1: is red for a class whose skills plus attributes drop below CLASS_POOL_MIN_ABILITIES, naming the class", () => {
     for (const id of ["archer", "mage", "warrior"] as const) {
-      const short = poolsWith(id, (p) => p.slice(0, CLASS_POOL_MIN_ABILITIES - 1));
-      const issue = issuesOf(short).find((i) => i.ruleId === "R-21.1");
-      expect(issue?.field).toBe(`${id}.pool`);
+      const keep = CLASS_POOL_MIN_ABILITIES - 1 - (ATTRIBUTES.get(id) ?? 0);
+      const short = poolsWith(id, (p) => p.slice(0, keep));
+      const issue = floorIssues(short).find((i) => i.field === `${id}.pool`);
       expect(issue?.file).toBe(`content/classes/${id}.ts`);
     }
   });
 
   it("R-21.1: is green at exactly the floor", () => {
     const exact = poolsWith("mage", (p) => p.slice(0, CLASS_POOL_MIN_ABILITIES));
-    expect(issuesOf(exact).filter((i) => i.ruleId === "R-21.1")).toEqual([]);
+    expect(floorIssues(exact)).toEqual([]);
+  });
+
+  it("R-21.1 amendment: the shipped Archer passes on its 3 skills plus its 4 attributes", () => {
+    expect(POOLS.get("archer")).toHaveLength(3);
+    expect(ATTRIBUTES.get("archer")).toBe(4);
+    expect(floorIssues(POOLS)).toEqual([]);
+  });
+
+  it("R-21.1 amendment: an Archer with too few skills plus attributes is rejected", () => {
+    const fewer = new Map(ATTRIBUTES);
+    fewer.set("archer", 2); // 3 skills + 2 attributes = 5
+    expect(floorIssues(POOLS, fewer).map((i) => i.field)).toEqual(["archer.pool"]);
+    // Without its attributes the Archer's 3 skills alone fall short: the attributes are counted.
+    expect(floorIssues(POOLS, new Map()).map((i) => i.field)).toEqual(["archer.pool"]);
   });
 });

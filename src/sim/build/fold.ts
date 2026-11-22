@@ -130,6 +130,13 @@ export function foldTreeNodes(
       for (let i = 0; i < times; i += 1) lines.push(treeLine(entry));
     }
     for (const tuning of node.tunings ?? []) {
+      // R-22.23: an attribute tuning folds like an ability's, keyed apart by its attribute id.
+      for (const attributeId of tuning.attributeIds ?? []) {
+        const key = `\u0001${attributeId}\u0000${tuning.field}`;
+        const prev = sums.get(key);
+        const value = tuning.value * rank + (prev === undefined ? 0 : prev.value);
+        sums.set(key, { abilityId: "", attributeId, field: tuning.field, value });
+      }
       for (const abilityId of tuning.abilityIds) {
         const key = `${abilityId}\u0000${tuning.field}`;
         const prev = sums.get(key);
@@ -154,7 +161,10 @@ export function foldTreeNodes(
   }
   heartwoods.sort(byCodeUnit);
   out.tunings = [...sums.values()].sort(
-    (a, b) => byCodeUnit(a.abilityId, b.abilityId) || byCodeUnit(a.field, b.field),
+    (a, b) =>
+      byCodeUnit(a.abilityId, b.abilityId) ||
+      byCodeUnit(a.attributeId ?? "", b.attributeId ?? "") ||
+      byCodeUnit(a.field, b.field),
   );
   out.guaranteedOffers = guaranteedSignatures(tree, allocation).map(
     (n) => n.signatureUpgradeId as string,

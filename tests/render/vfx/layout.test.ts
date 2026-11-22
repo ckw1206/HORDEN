@@ -216,9 +216,7 @@ describe("effect layout", () => {
     expect(VFX_SHAPES.needle.hit).not.toBe(VFX_BURSTS.fire);
     expect(VFX_SHAPES.needle.cast).not.toBe(VFX_MUZZLES.fire);
     expect(layersOf(shapeIndex("needle"), fire, PHASE_TRAVEL)).toBe(VFX_SHAPES.needle.body);
-    expect(layersOf(shapeIndex("ice_crystal"), fire, PHASE_IMPACT)).toBe(
-      VFX_SHAPES.ice_crystal.hit,
-    );
+    expect(layersOf(shapeIndex("arrow_rain"), fire, PHASE_IMPACT)).toBe(VFX_SHAPES.arrow_rain.hit);
   });
 
   it("no two skills draw the same picture", () => {
@@ -420,7 +418,7 @@ describe("R-25.9 sprite atlas", () => {
   });
 
   it("ice shatters into code-built crystal shards and cold sparkle sprites", () => {
-    for (const key of ["spin_shard", "ice_crystal", "ice_flower"] as const) {
+    for (const key of ["spin_shard", "ice_flower"] as const) {
       const hit = VFX_SHAPES[key].hit ?? [];
       expect(
         hit.some((l) => l.prim === "crystal") ||

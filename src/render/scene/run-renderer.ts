@@ -147,6 +147,12 @@ export interface ImpactStats {
   enemiesDrawn: number;
   /** The class file of the player model the last frame drew (`23` §8), or `""` when none draws. */
   playerModel: string;
+  /**
+   * `R-21.14`: projectile bodies the last drawn frame lit with an arrow attribute's glow, and that
+   * glow's sRGB hex (`0` when none glowed).
+   */
+  arrowGlowing: number;
+  arrowGlow: number;
 }
 
 /** The output pipeline's state (`R-29.1`, `R-29.7`), for tests, the capture tools and the perf notes. */

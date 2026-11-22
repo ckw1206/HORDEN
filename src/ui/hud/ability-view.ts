@@ -8,6 +8,7 @@
 
 import type { UiProjection } from "@/core/contracts";
 import { ABILITY_DEFS } from "@/content/abilities";
+import { arrowAttributeById } from "@/content/arrow-attributes";
 import { monogram, pickLocalized, type Locale } from "../root/kit";
 
 /** The projection's active-ability rows (`02` §9.2). */
@@ -158,5 +159,26 @@ export function buildUltimateView(
         ? null
         : String(Math.ceil(ultimate.cooldownLeft)),
     ready: ultimate.ready,
+  };
+}
+
+/** `R-21.14` — the arrow attribute badge's view. */
+export interface ArrowAttributeView {
+  readonly attributeId: string;
+  readonly name: string;
+  readonly iconId: string;
+}
+
+/** The badge for attribute `id` in `locale`, or `null` when none is active or the id is unknown. */
+export function buildArrowAttributeView(
+  id: string | null,
+  locale: Locale = "en-US",
+): ArrowAttributeView | null {
+  const def = id === null ? undefined : arrowAttributeById(id);
+  if (def === undefined) return null;
+  return {
+    attributeId: def.id,
+    name: pickLocalized(locale, def.name, def.nameZhHant),
+    iconId: def.iconId,
   };
 }

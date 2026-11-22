@@ -72,7 +72,12 @@ import {
 } from "./instance-pool";
 import { writeTintColor } from "./palette";
 import { PROJECTILE_SET_OF_TINT, writeProjectileTint } from "./projectile-tint";
-import { createAttachedBodies, type AttachedBodies } from "@/render/effects";
+import {
+  arrowGlowFor,
+  arrowGlowIndex,
+  createAttachedBodies,
+  type AttachedBodies,
+} from "@/render/effects";
 import {
   ENEMY_INSTANCE_CAPACITY,
   LOOT_INSTANCE_CAPACITY,
@@ -179,6 +184,10 @@ export interface BridgeStats {
   blended: number;
   /** Rows present only in the snapshot. */
   spawned: number;
+  /** `R-21.14`: projectile bodies drawn with an arrow attribute's glow. */
+  glowing: number;
+  /** `R-21.14`: the glow index (`arrow-glow`) of the last glowing body, `-1` when none glowed. */
+  glow: number;
 }
 
 /** The bridge: one pool per registry kind, refilled each frame. */
@@ -380,6 +389,8 @@ export function createSnapshotBridge(
     dropped: 0,
     skipped: 0,
     blended: 0,
+    glowing: 0,
+    glow: -1,
     spawned: 0,
   };
 
@@ -586,6 +597,10 @@ export function createSnapshotBridge(
       }
       shadows.releaseAll();
       attached.clear();
+      // R-21.14: the active arrow attribute glows the basic attack's body in its colour.
+      const arrowGlow = arrowGlowIndex(snapshot.arrowAttribute);
+      stats.glowing = 0;
+      stats.glow = -1;
       let nearEnemyRows = 0;
       stats.drawn = 0;
       stats.coarse = 0;
@@ -738,7 +753,12 @@ export function createSnapshotBridge(
               }
               rotY = projHeading[k]!;
             }
-            if (body >= 0 && attached.add(body, x, y, z, rotY)) {
+            const glow = body >= 0 ? arrowGlowFor(arrowGlow, body) : -1;
+            if (body >= 0 && attached.add(body, x, y, z, rotY, glow)) {
+              if (glow >= 0) {
+                stats.glowing += 1;
+                stats.glow = glow;
+              }
               // The skill's own body draws; the generic bolt keeps its translation, nothing else.
               pool.matrices.fill(
                 0,

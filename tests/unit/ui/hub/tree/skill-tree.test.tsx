@@ -221,8 +221,13 @@ describe("buildTreeView", () => {
       ...input({ selectedId: "archer_skysquall_a2" }),
       tree: treeByClass("archer")!,
     }).card!;
-    expect(quiver.lines).toHaveLength(4);
-    expect(quiver.lines[0]).toMatch(/\+10% status chance$/);
+    // R-22.23: an attribute tuning names its attribute, or the active one.
+    expect(quiver.lines).toEqual(["Active arrow attribute: +10% status chance"]);
+    const chain = buildTreeView({
+      ...input({ selectedId: "archer_skysquall_b2" }),
+      tree: treeByClass("archer")!,
+    }).card!;
+    expect(chain.lines).toEqual(["Stormfletch Arrow: +1 bounce"]);
     const ward = card("mage_ward_a2");
     expect(ward.lines).toEqual(["+1.8% Damage Reduction", "+9% Max HP %"]);
     expect(ward.linesLabel).toBe("entries");

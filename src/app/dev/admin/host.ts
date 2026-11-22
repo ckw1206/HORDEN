@@ -121,6 +121,9 @@ export interface AdminTestState {
       readonly numbersDrawn: number;
       /** Demon rows the last frame drew at their own size (`23` §8, `09` §11.9). */
       readonly enemiesDrawn: number;
+      /** `R-21.14`: arrow bodies lit by an arrow attribute's glow, and the glow's sRGB hex (`0`: none). */
+      readonly arrowGlowing: number;
+      readonly arrowGlow: number;
       readonly bloomOn: boolean;
     };
   };
@@ -761,6 +764,8 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
             numbersLive: handle?.renderer.stats?.numbersLive ?? 0,
             numbersDrawn: handle?.renderer.stats?.numbersDrawn ?? 0,
             enemiesDrawn: handle?.renderer.stats?.enemiesDrawn ?? 0,
+            arrowGlowing: handle?.renderer.stats?.arrowGlowing ?? 0,
+            arrowGlow: handle?.renderer.stats?.arrowGlow ?? 0,
             bloomOn: handle?.renderer.post?.bloomOn ?? false,
           },
         },

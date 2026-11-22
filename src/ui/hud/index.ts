@@ -5,7 +5,12 @@ export {
   ConnectedUltimate,
   UltimateSlotView,
 } from "./ability-bar";
-export { abilityName, buildAbilityBarView, buildUltimateView } from "./ability-view";
+export {
+  abilityName,
+  buildAbilityBarView,
+  buildArrowAttributeView,
+  buildUltimateView,
+} from "./ability-view";
 export type { AbilitySlotView, UltimateView } from "./ability-view";
 export { ConnectedHud, HudBars, hudViewFromFields } from "./hud";
 export type { HudSlots } from "./hud";

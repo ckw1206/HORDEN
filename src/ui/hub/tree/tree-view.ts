@@ -8,6 +8,7 @@
  */
 
 import { ABILITY_DEFS } from "@/content/abilities";
+import { ARROW_ATTRIBUTE_ACTIVE, arrowAttributeById } from "@/content/arrow-attributes";
 import { CLASS_DEFS } from "@/content/classes";
 import {
   checkAllocate,
@@ -231,10 +232,20 @@ function abilityName(id: string, locale: Locale): string {
   return def === undefined ? id : pickLocalized(locale, def.name, def.nameZhHant);
 }
 
-/** One tuning as card lines, one per ability it names: "Cleave: +20° arc". */
+/** `R-22.23` — an attribute tuning's target as a card shows it. */
+function attributeLabel(id: string, strings: TreeStrings, locale: Locale): string {
+  if (id === ARROW_ATTRIBUTE_ACTIVE) return strings.activeAttribute;
+  const def = arrowAttributeById(id);
+  return def === undefined ? id : pickLocalized(locale, def.name, def.nameZhHant);
+}
+
+/** One tuning as card lines, one per ability or attribute it names: "Cleave: +20° arc". */
 export function formatTuning(tuning: TreeTuning, strings: TreeStrings, locale: Locale): string[] {
   const text = strings[TUNING_KEY[tuning.field]].replace("{v}", tuningNumber(tuning, locale));
-  return tuning.abilityIds.map((id) => `${abilityName(id, locale)}: ${text}`);
+  return [
+    ...tuning.abilityIds.map((id) => `${abilityName(id, locale)}: ${text}`),
+    ...(tuning.attributeIds ?? []).map((id) => `${attributeLabel(id, strings, locale)}: ${text}`),
+  ];
 }
 
 function kindLabel(kind: TreeNodeKind, strings: TreeStrings): string {

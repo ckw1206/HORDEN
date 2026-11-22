@@ -27,6 +27,8 @@ export const OVERLAY_CATALOG = defineCatalog(
     skip: "Skip · +◆ Essence",
     levelNew: "New",
     levelEvolve: "Evolve",
+    /** `R-21.14`: an arrow attribute card's level line (attributes have no levels). */
+    levelAttribute: "Arrow attribute",
     levels: "Lv {current} → {next}",
     levelOnly: "Lv {level}",
     /** `R-10.9`: an equipped skill's level against its track's last level in the replace step. */
@@ -68,6 +70,7 @@ export const OVERLAY_CATALOG = defineCatalog(
     skip: "略過 · +◆ 精華",
     levelNew: "新",
     levelEvolve: "進化",
+    levelAttribute: "箭矢屬性",
     levels: "Lv {current} → {next}",
     levelOnly: "Lv {level}",
     levelOfMax: "Lv {level} / {max}",

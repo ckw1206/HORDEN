@@ -64,7 +64,9 @@ export type UpgradeEffect =
       readonly patch: Partial<AbilityDef>;
     }
   | { readonly kind: "grantTrigger"; readonly on: TriggerOn; readonly effect: TriggerEffect }
-  | { readonly kind: "evolution"; readonly evolutionId: string };
+  | { readonly kind: "evolution"; readonly evolutionId: string }
+  /** `R-21.14` — makes the named arrow attribute the class's active one, replacing any other. */
+  | { readonly kind: "setArrowAttribute"; readonly attributeId: string };
 
 /** An upgrade's eligibility prerequisite (`R-10.10`, `04` §7.5). All must hold. */
 export interface Prerequisite {

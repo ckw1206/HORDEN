@@ -752,6 +752,7 @@ registry joins §8's table, in the branch that creates it; until then neither ex
 | `content/classes` | L1 | `ClassDef` records, the dash-style key union, the `WeaponType` union and R-23.3's rows, validation (R-20.5) | classes; dash styles; weapon types |
 | `content/gear` | L1 | base items, affixes, materials, slots, validation | gear bases; affixes |
 | `content/skill-trees` | L1 | tree records, heartwood ids, validation | skill trees; heartwood ids |
+| `content/arrow-attributes` (built, D-591) | L1 | the arrow attribute records, their lookup and R-21.15's chance scale | arrow attributes |
 | `sim/build` | L2 | the pure tree-and-gear fold, the R-22.8 clamp, heartwood effects | heartwood effects |
 | `sim/loot` | L2 | the loot system, loot pickups, the run loot ledger | — |
 | `ui/hub/armory`, `ui/hub/tree` | L5 | the two hub screens (`08` §16) | — |

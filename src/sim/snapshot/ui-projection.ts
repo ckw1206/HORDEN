@@ -44,7 +44,12 @@ import { UPGRADE_DEFS } from "@/content/upgrades";
 import { LIVE_TUNING } from "@/content/tuning";
 import { ROUND_EVENT_DEFS } from "@/content/events";
 import type { Sim } from "../bootstrap";
-import { createAbilityStats, resolveAbilityStats, type AbilityInstance } from "../abilities";
+import {
+  activeArrowAttribute,
+  createAbilityStats,
+  resolveAbilityStats,
+  type AbilityInstance,
+} from "../abilities";
 import type { BossStore } from "../boss";
 import { playerStunTicks, type HealthStore, type PlayerRow } from "../combat";
 import { DASH_RECHARGE_MIN_TICKS, DASH_RECHARGE_TICKS } from "../player";
@@ -204,6 +209,10 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   out.regionNameKey = world.stage.regionId; // 07 §2: the HUD resolves the display name
 
   fillAbilities(world.slots, out, scratch);
+  // R-21.14: the active arrow attribute, for the HUD's badge.
+  const attribute = activeArrowAttribute(run.appliedCounts);
+  if (attribute === null) delete out.arrowAttribute;
+  else out.arrowAttribute = attribute.id;
   fillBoss(stores.get("Boss") as BossStore | undefined, out, scratch);
   fillRound(world.round, out, scratch);
 

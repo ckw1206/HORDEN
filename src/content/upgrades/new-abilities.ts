@@ -176,90 +176,6 @@ export const newBrambleSweep: UpgradeDef = {
   fallback: false,
 };
 
-/** `up_new_rime_arrow` — grants `rime_arrow` (`R-21.1`, `R-21.11`). */
-export const newRimeArrow: UpgradeDef = {
-  id: "up_new_rime_arrow" as UpgradeDef["id"],
-  name: "Rime Arrow",
-  description: "A frost-tipped arrow that freezes.",
-  nameZhHant: "霜凝箭",
-  descriptionZhHant: "會凍結敵人的霜寒箭矢。",
-  iconId: "ico_rime_arrow",
-  category: "NewAbility",
-  rarity: "Rare",
-  maxLevel: 1,
-  compatibleTags: ["any"],
-  synergyTags: ["element:water"],
-  prerequisites: [],
-  excludes: [],
-  uniquePerRun: false,
-  effects: [{ kind: "grantAbility", abilityId: "rime_arrow" as AbilityDefId }],
-  classIds: ["archer"],
-  fallback: false,
-};
-
-/** `up_new_ember_arrow` — grants `ember_arrow` (`R-21.1`, `R-21.11`). */
-export const newEmberArrow: UpgradeDef = {
-  id: "up_new_ember_arrow" as UpgradeDef["id"],
-  name: "Cinderfletch Arrow",
-  description: "An arrow that sets foes alight.",
-  nameZhHant: "燼羽箭",
-  descriptionZhHant: "會點燃敵人的箭矢。",
-  iconId: "ico_ember_arrow",
-  category: "NewAbility",
-  rarity: "Rare",
-  maxLevel: 1,
-  compatibleTags: ["any"],
-  synergyTags: ["element:fire", "dot"],
-  prerequisites: [],
-  excludes: [],
-  uniquePerRun: false,
-  effects: [{ kind: "grantAbility", abilityId: "ember_arrow" as AbilityDefId }],
-  classIds: ["archer"],
-  fallback: false,
-};
-
-/** `up_new_storm_arrow` — grants `storm_arrow` (`R-21.1`, `R-21.11`). */
-export const newStormArrow: UpgradeDef = {
-  id: "up_new_storm_arrow" as UpgradeDef["id"],
-  name: "Stormfletch Arrow",
-  description: "A shocking arrow that bounces between foes.",
-  nameZhHant: "雷羽箭",
-  descriptionZhHant: "在敵人之間彈跳的電擊箭矢。",
-  iconId: "ico_storm_arrow",
-  category: "NewAbility",
-  rarity: "Rare",
-  maxLevel: 1,
-  compatibleTags: ["any"],
-  synergyTags: ["element:lightning"],
-  prerequisites: [],
-  excludes: [],
-  uniquePerRun: false,
-  effects: [{ kind: "grantAbility", abilityId: "storm_arrow" as AbilityDefId }],
-  classIds: ["archer"],
-  fallback: false,
-};
-
-/** `up_new_venom_arrow` — grants `venom_arrow` (`R-21.1`, `R-21.11`). */
-export const newVenomArrow: UpgradeDef = {
-  id: "up_new_venom_arrow" as UpgradeDef["id"],
-  name: "Blightfletch Arrow",
-  description: "A poisoned arrow.",
-  nameZhHant: "枯羽箭",
-  descriptionZhHant: "淬毒的箭矢。",
-  iconId: "ico_venom_arrow",
-  category: "NewAbility",
-  rarity: "Rare",
-  maxLevel: 1,
-  compatibleTags: ["any"],
-  synergyTags: ["element:earth", "dot"],
-  prerequisites: [],
-  excludes: [],
-  uniquePerRun: false,
-  effects: [{ kind: "grantAbility", abilityId: "venom_arrow" as AbilityDefId }],
-  classIds: ["archer"],
-  fallback: false,
-};
-
 /** `up_new_skyfall_volley` — grants `skyfall_volley` (`R-21.1`, `R-21.11`). */
 export const newSkyfallVolley: UpgradeDef = {
   id: "up_new_skyfall_volley" as UpgradeDef["id"],
@@ -417,10 +333,6 @@ export const NEW_ABILITY_UPGRADES: readonly UpgradeDef[] = [
   newTideLance,
   newCinderBolt,
   newBrambleSweep,
-  newRimeArrow,
-  newEmberArrow,
-  newStormArrow,
-  newVenomArrow,
   newSkyfallVolley,
   newGlacialBloom,
   newCreepingBlight,

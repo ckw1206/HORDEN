@@ -3,7 +3,7 @@
  * target search inside a real sim, and the pools those projectiles come from.
  */
 import { describe, expect, it } from "vitest";
-import { stormArrow, wheelingBlade } from "@/content/abilities";
+import { swiftshot, wheelingBlade } from "@/content/abilities";
 import { BOUNCE_DAMAGE_FALLOFF, BOUNCE_RANGE_M, RETURN_CATCH_RADIUS_M } from "@/content/classes";
 import type { EntityHandle } from "@/core/ids";
 import { TICKS_PER_SECOND } from "@/core/time";
@@ -169,7 +169,7 @@ describe("R-21.6 bounce", () => {
       template.bounceRemaining = 2;
       template.damage.baseDamage = 10;
       const spawned = projectileStoreFor(h.sim.world).spawn(template)!;
-      spawned.abilityId = stormArrow.id;
+      spawned.abilityId = swiftshot.id;
       return spawned;
     }
 
@@ -208,28 +208,6 @@ describe("R-21.6 bounce", () => {
       // `second` was hit once; with `first` in the hit set nothing is left to bounce to.
       expect(p.hitHandles).toEqual([first, second].sort((x, y) => x - y));
       expect(store.liveCount).toBe(0);
-    });
-
-    it("R-21.6: storm_arrow bounces in a live run: the next enemy is hit once, the first not again", () => {
-      const { h } = sim();
-      equip(h.sim, [stormArrow]);
-      placePlayer(h.sim, 0, 0);
-      const struck = spawnDummy(h.sim, 6, 0);
-      const other = spawnDummy(h.sim, 9, 1);
-      h.drainEvents();
-      drive(h, 90, tape(Math.PI / 2));
-      const events = h
-        .drainEvents()
-        .filter(
-          (e) =>
-            e.kind === "DamageDealt" && (e as { abilityId: string }).abilityId === "storm_arrow",
-        )
-        .map((e) => (e as { targetHandle: number }).targetHandle);
-      // One arrow per 1.6 s: the first strikes then bounces, so each target is hit by it once.
-      expect(events.filter((t) => t === struck).length).toBeGreaterThanOrEqual(1);
-      expect(events.filter((t) => t === other).length).toBeGreaterThanOrEqual(1);
-      const arrows = Math.ceil(90 / (stormArrow.attackIntervalS! * 60));
-      expect(events.filter((t) => t === struck).length).toBeLessThanOrEqual(arrows);
     });
   });
 });

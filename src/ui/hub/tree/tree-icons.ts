@@ -14,10 +14,16 @@
 
 import { ABILITY_DEFS } from "@/content/abilities";
 import {
+  ARROW_ATTRIBUTE_ACTIVE,
+  arrowAttributeById,
+  arrowAttributesOf,
+} from "@/content/arrow-attributes";
+import {
   isKind,
   type SkillTreeDef,
   type TreeEntry,
   type TreeNode,
+  type TreeTuning,
   type TuningField,
 } from "@/content/skill-trees";
 
@@ -811,6 +817,19 @@ function fieldGlyph(field: TuningField): string {
   return `field.${field}`;
 }
 
+/**
+ * `R-22.23` — an attribute tuning's icon: the named attribute's; for `active`, the first
+ * attribute of the tree's class.
+ */
+function attributeIcon(tree: SkillTreeDef, tuning: TreeTuning): string {
+  const id = tuning.attributeIds?.[0];
+  const def =
+    id === ARROW_ATTRIBUTE_ACTIVE
+      ? arrowAttributesOf(tree.classId)[0]
+      : arrowAttributeById(id ?? "");
+  return def?.iconId ?? "";
+}
+
 /** The icon of one node of `tree`. */
 export function nodeIcon(tree: SkillTreeDef, node: TreeNode): NodeIcon {
   if (isKind(node, "start")) return { primary: `start.${tree.classId}`, badge: null };
@@ -819,7 +838,7 @@ export function nodeIcon(tree: SkillTreeDef, node: TreeNode): NodeIcon {
   if (tuning !== undefined) {
     const ability = ABILITY_DEFS.find((a) => a.id === tuning.abilityIds[0]);
     return {
-      primary: `${ABILITY_ICON_PREFIX}${ability?.iconId ?? ""}`,
+      primary: `${ABILITY_ICON_PREFIX}${ability?.iconId ?? attributeIcon(tree, tuning)}`,
       badge: fieldGlyph(tuning.field),
     };
   }

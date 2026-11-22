@@ -20,6 +20,7 @@
  * generate offers, apply upgrades, or resolve evolutions — that belongs to the offer generator and evolution resolver in `sim/upgrades`.
  */
 
+import { arrowAttributeById } from "@/content/arrow-attributes";
 import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_LEVEL_MAX } from "@/content/abilities";
 import type { EvolutionDef } from "@/content/evolutions";
@@ -341,6 +342,30 @@ function validateEffect(
     }
     case "grantTrigger": {
       validateTriggerEffect(def, effect.effect, i, file, issues);
+      break;
+    }
+    case "setArrowAttribute": {
+      // R-21.14: the card names a real attribute and is offered to that attribute's class only.
+      const attribute = arrowAttributeById(effect.attributeId);
+      if (attribute === undefined) {
+        issues.push(
+          issue(
+            file,
+            at(`effects[${i}].attributeId`),
+            "R-21.14",
+            `setArrowAttribute references unknown attribute "${effect.attributeId}"`,
+          ),
+        );
+      } else if (def.classIds?.length !== 1 || def.classIds[0] !== attribute.classId) {
+        issues.push(
+          issue(
+            file,
+            at("classIds"),
+            "R-21.14",
+            `an attribute card is offered to its attribute's class ${attribute.classId} only`,
+          ),
+        );
+      }
       break;
     }
     default:

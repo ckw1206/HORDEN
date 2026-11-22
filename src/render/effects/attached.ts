@@ -17,10 +17,12 @@ export interface AttachedBodies {
   readonly y: Float32Array;
   readonly z: Float32Array;
   readonly yaw: Float32Array;
+  /** `R-21.14`: the arrow attribute glow of each body (an `arrow-glow` index), `-1` for none. */
+  readonly glow: Int8Array;
   /** Drop every body (a frame starts empty). */
   clear(): void;
-  /** Append a body; returns `false` when full. */
-  add(setIdx: number, x: number, y: number, z: number, yaw: number): boolean;
+  /** Append a body, with its glow index (`-1`: none); returns `false` when full. */
+  add(setIdx: number, x: number, y: number, z: number, yaw: number, glow?: number): boolean;
 }
 
 export function createAttachedBodies(capacity: number): AttachedBodies {
@@ -32,10 +34,11 @@ export function createAttachedBodies(capacity: number): AttachedBodies {
     y: new Float32Array(capacity),
     z: new Float32Array(capacity),
     yaw: new Float32Array(capacity),
+    glow: new Int8Array(capacity),
     clear(): void {
       bodies.count = 0;
     },
-    add(setIdx, x, y, z, yaw): boolean {
+    add(setIdx, x, y, z, yaw, glow = -1): boolean {
       const i = bodies.count;
       if (i >= capacity) return false;
       bodies.setIdx[i] = setIdx;
@@ -43,6 +46,7 @@ export function createAttachedBodies(capacity: number): AttachedBodies {
       bodies.y[i] = y;
       bodies.z[i] = z;
       bodies.yaw[i] = yaw;
+      bodies.glow[i] = glow;
       bodies.count = i + 1;
       return true;
     },

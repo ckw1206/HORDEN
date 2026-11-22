@@ -13,6 +13,8 @@ const EN = {
   /** H6 ability bar: the list's label, an empty socket's label and the slot's level prefix. */
   abilities: "Abilities",
   emptySlot: "Empty ability slot",
+  /** `R-21.14`: the arrow attribute badge's accessible name prefix. */
+  arrowAttribute: "Arrow attribute",
   levelShort: "Lv",
   xp: "XP",
   /** H2 at the level cap: "full + MAX" (`08` §6.2). */
@@ -65,6 +67,7 @@ export const HUD_CATALOG = defineCatalog(EN, {
   level: "等級",
   abilities: "技能",
   emptySlot: "空的技能欄",
+  arrowAttribute: "箭矢屬性",
   levelShort: "等級",
   xp: "經驗",
   xpMax: "MAX",

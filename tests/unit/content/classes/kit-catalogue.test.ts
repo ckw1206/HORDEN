@@ -4,6 +4,7 @@
  * cannot drift from the numbers they implement. Also the class pools of `R-21.1` and the
  * class-gated offers of `R-21.12`.
  */
+import { arrowAttributeCounts } from "@/content/arrow-attributes";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,9 +61,9 @@ function classOf(id: string): ClassId | undefined {
 
 describe("R-21.11 the catalogue table equals the records", () => {
   it("R-21.11: is parsed: every row but the passive upgrade names an ability record", () => {
-    expect(CATALOGUE.length).toBe(17);
+    expect(CATALOGUE.length).toBe(13);
     const ids = CATALOGUE.map((r) => ticks(r[0]!)[0]!).filter((id) => id !== "windstep");
-    expect(ids.length).toBe(16);
+    expect(ids.length).toBe(12);
     for (const id of ids) expect(BY_ID.has(id), id).toBe(true);
   });
 
@@ -181,7 +182,7 @@ describe("04 §15.3 upgrade tracks", () => {
   }
 
   it("R-21.11: parses a row for every record the table names", () => {
-    expect(rows.length).toBe(12);
+    expect(rows.length).toBe(10);
   });
 
   for (const row of rows) {
@@ -205,12 +206,9 @@ describe("04 §15.3 upgrade tracks", () => {
     }
   }
 
-  it("R-21.11: storm_arrow L3 adds a bounce and thornline_eruption L3 adds two eruptions to the stats", () => {
-    const storm = BY_ID.get("storm_arrow")!;
+  it("R-21.11: thornline_eruption L3 adds two eruptions to the stats", () => {
     const line = BY_ID.get("thornline_eruption")!;
     const out = createAbilityStats();
-    expect(fillAbilityStats(storm, 1, out).bounceCount).toBe(3);
-    expect(fillAbilityStats(storm, 3, out).bounceCount).toBe(4);
     expect(fillAbilityStats(line, 1, out).lineCount).toBe(6);
     expect(fillAbilityStats(line, 3, out).lineCount).toBe(8);
   });
@@ -233,9 +231,11 @@ describe("R-21.1 class pools", () => {
     }
   });
 
-  it("R-21.1: each pool holds at least CLASS_POOL_MIN_ABILITIES records", () => {
+  it("R-21.1: each pool holds at least CLASS_POOL_MIN_ABILITIES skills plus attributes (D-591)", () => {
+    const attributes = arrowAttributeCounts();
     for (const cls of CLASS_DEFS) {
-      expect(POOLS.get(cls.id)!.length).toBeGreaterThanOrEqual(CLASS_POOL_MIN_ABILITIES);
+      const count = POOLS.get(cls.id)!.length + (attributes.get(cls.id) ?? 0);
+      expect(count, cls.id).toBeGreaterThanOrEqual(CLASS_POOL_MIN_ABILITIES);
     }
   });
 
