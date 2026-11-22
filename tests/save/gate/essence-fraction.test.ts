@@ -12,7 +12,7 @@ import { stepSimulation } from "@/sim";
 import { PLAYER_LEVEL_CAP, awardXp, buildRunResult, ensureProgression } from "@/sim/progression";
 import { SETTLE_EPSILON, settledEssence } from "@/services/save";
 import { applySettle } from "@/services/save/settle";
-import { SAVE_LOCAL_KEY } from "@/services/save/storage";
+import { readRecord, SAVE_LOCAL_KEY } from "@/services/save/storage";
 import {
   validateCurrencyDoc,
   validateStatisticsDoc,
@@ -20,6 +20,7 @@ import {
 } from "@/services/save/validate";
 import { defaultProfile } from "@/services/save/defaults";
 import {
+  drainWriteQueue,
   freshIndexedDb,
   goldenText,
   makeProfile,
@@ -142,13 +143,27 @@ describe("end to end: a capped-XP run settles, saves and reloads without losing 
     const service = quietService();
     await service.load();
     const before = service.peekProfile()!.currency.essenceBalance;
+    const totalBefore = service.peekProfile()!.statistics.totalEssenceEarned;
     expect(before).toBeGreaterThan(0);
     await service.settleRun(result);
+    await drainWriteQueue();
+
+    // The settle half: the stored record already holds whole Essence, before any load repair.
+    const expected = before + Math.floor(result.essenceEarned);
+    const stored = JSON.parse((await readRecord("profile", SAVE_LOCAL_KEY))!) as {
+      payload: { currency: { essenceBalance: number }; statistics: { totalEssenceEarned: number } };
+    };
+    expect(Number.isInteger(stored.payload.currency.essenceBalance)).toBe(true);
+    expect(stored.payload.currency.essenceBalance).toBe(expected);
+    expect(stored.payload.statistics.totalEssenceEarned).toBe(
+      totalBefore + Math.floor(result.essenceEarned),
+    );
 
     const reloaded = quietService();
-    await reloaded.load();
+    const reload = await reloaded.load();
+    expect(reload.load.class).toBe("loaded"); // no repair ran on the reload
     const after = reloaded.peekProfile()!.currency.essenceBalance;
-    expect(after).toBe(before + Math.floor(result.essenceEarned));
+    expect(after).toBe(expected);
     expect(after).not.toBe(0);
   });
 });
