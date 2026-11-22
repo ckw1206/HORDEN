@@ -112,12 +112,12 @@ import type { WorldSessionFsm } from "../session";
 import {
   createSurvivalBossAdvance,
   createSurvivalCadenceState,
+  resetWaveClockForRegion,
   stepSurvivalBossCadence,
   type SurvivalBossAdvance,
   type SurvivalCadenceState,
 } from "../spawn";
 import { collectAllLoot } from "../loot";
-import { resetWaveClockForRegion } from "../spawn";
 import { bankEssence, forceLevelUp, progressionFor } from "../progression";
 import { idx as idxOf, type EntityHandle } from "@/core/ecs";
 import type { PlayerRow, PlayerStore } from "../combat";

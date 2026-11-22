@@ -480,7 +480,7 @@ The director ticks every simulation tick while `SpawnSystem` is enabled (R-14.3)
 `SpawnSystem` is enabled exactly per the R-14.3 matrix: **tick** in `RUN_ACTIVE` and `BOSS_INTRO`, **frozen** in `LEVEL_UP`, `PAUSED`, `REGION_TRANSITION`, `RUN_RESULTS`. Therefore:
 
 - **No spawning during level-up** (frozen, R-14.3/R-14.4).
-- **No spawning during boss intro's freeze semantics beyond the matrix** — spawns continue during `BOSS_INTRO` (R-14.3) and the run timer continues (R-1.15), but no new wave starts there.
+- **No spawning during boss intro's freeze semantics beyond the matrix** — spawns continue during `BOSS_INTRO` (R-14.3) and the run timer continues (R-1.15). No stage-machine wave starts there: a wave region's waves are over before its gate, and region 3 has none. The spawn director's own wave clock (R-1.6's amendment, `DECISIONS.md` D-569) keeps running through the intro, so in region 3, where the director runs its five waves beside the final boss, one of its waves or pauses can begin or end during the final boss's intro.
 - **No spawning during region transition or results** (frozen, R-14.3).
 - **Run timer** advances only in `RUN_ACTIVE`/`BOSS_INTRO` (R-1.15), so `D`'s time term does not advance while frozen (R-1.15).
 

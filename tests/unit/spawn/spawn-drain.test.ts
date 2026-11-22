@@ -187,7 +187,7 @@ describe("the spawn drain realises requests as entities", () => {
     // a budget at its clamp is ALSO what a run that never spawns produces, so the
     // population sitting at exactly the cap is what shows the clamp is a
     // consequence of the cap rather than of an inert director.
-    // Hard: at `SPAWN_BASE_RATE = 0.5` (R-11.13) a Normal region 1 peaks at 217 alive before its
+    // Hard: at R-11.13's `SPAWN_BASE_RATE` a Normal region 1 peaks at 217 alive before its
     // waves end; on Hard (R-11.5) the population reaches the cap (D-569).
     const h = liveSim(0xc1a5_51c0, "Hard");
     // Fixture condition (see the note in

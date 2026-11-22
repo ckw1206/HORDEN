@@ -124,7 +124,7 @@ The same item at `+4` recomputes every line from the new budget; the rolls `q` n
 ## 6. Upgrade, reroll and salvage totals
 
 Totals to raise a fresh item to its maximum level (`+10` for every rarity, R-23.6), from R-23.6
-(gold is `10 × GEAR_RARITY_COST_MULT × Σ (L + 1)(L + 2) / 2`; every per-step price is a whole
+(gold is `GOLD_UPGRADE_BASE × GEAR_RARITY_COST_MULT × Σ (L + 1)(L + 2) / 2`; every per-step price is a whole
 number, so the path and the expected cost price each step the same way). The price path is the cost if
 every attempt succeeds; the expected cost adds R-23.24's failed, reset and broken attempts (each
 paid in full, a break repaired with a sigil and retried), solved exactly by

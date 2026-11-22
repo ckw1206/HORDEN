@@ -498,7 +498,7 @@ describe("R-22.14 cost and R-22.13 allocation", () => {
       ok: true,
       cost: 956,
     });
-    expect(checkAllocate(ARCHER, fourteen, "archer_quickdraw_t1", 507)).toEqual({
+    expect(checkAllocate(ARCHER, fourteen, "archer_quickdraw_t1", 955)).toEqual({
       ok: false,
       reason: "INSUFFICIENT_ESSENCE",
     });

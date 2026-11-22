@@ -41,10 +41,17 @@ import {
 } from "@/sim/progression";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
+import { midBuildFor } from "../../harness/mid-build";
 import { PlayBot, driveRun } from "../../harness/play-bot";
 
 /** The one seed of 1 to 80 the Classic Normal bot wins without a build on this build (`DECISIONS.md` D-569). */
 const WIN_SEED = 31;
+/**
+ * A seed the Classic Normal bot wins as the Emberling with the mid build (`tests/harness/mid-build.ts`),
+ * one of its 33 victories of seeds 1 to 80 (`DECISIONS.md` D-569); the seed
+ * `tests/headless/victory-tick-essence.test.ts` plays.
+ */
+const MID_WIN_SEED = 4;
 /** A seed the Classic Normal bot loses (`DECISIONS.md` D-582). */
 const LOSS_SEED = 1;
 const MAX_TICKS = 100_000;
@@ -68,7 +75,7 @@ function rewardOnly(): ResolvedChallenge {
 
 function play(
   seed: number,
-  opts: { challengeId?: string; record?: ResolvedChallenge } = {},
+  opts: { challengeId?: string; record?: ResolvedChallenge; midBuild?: boolean } = {},
 ): Played {
   const awards: number[] = [];
   const afterRunEnded: string[] = [];
@@ -96,6 +103,7 @@ function play(
     },
     content,
     events,
+    opts.midBuild === true ? midBuildFor("emberling") : {},
   );
   const w = sim.world;
   if (opts.record !== undefined) {
@@ -196,9 +204,9 @@ describe("R-1.21: challenge rewards", () => {
     "R-1.21/R-15.4: a Gauntlet-paid victory banks each award at 2 ×, once, plus one Mending Sigil, and nothing after RunEnded",
     { timeout: 120_000 },
     () => {
-      const plain = play(WIN_SEED);
-      expect(plain.result.outcome, `seed ${WIN_SEED} must win`).toBe("victory");
-      const paid = play(WIN_SEED, { record: rewardOnly() });
+      const plain = play(MID_WIN_SEED, { midBuild: true });
+      expect(plain.result.outcome, `seed ${MID_WIN_SEED} must win`).toBe("victory");
+      const paid = play(MID_WIN_SEED, { record: rewardOnly(), midBuild: true });
       // The same run: the reward fields change no tick of play.
       expect(paid.tick).toBe(plain.tick);
       expect(paid.result.outcome).toBe("victory");

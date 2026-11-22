@@ -141,7 +141,7 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end", () => {
       runSeed: 0xc1a5_51c0,
       mode: "classic",
       creatureId: "fix_creature",
-      // Hard: at `SPAWN_BASE_RATE = 0.5` (R-11.13) a Normal region 1 peaks at 217 alive before its
+      // Hard: at R-11.13's `SPAWN_BASE_RATE` a Normal region 1 peaks at 217 alive before its
       // waves end; on Hard (R-11.5) the director reaches the cap at tick 9,262 (D-569).
       difficulty: "Hard",
       answerLevelUps: true,

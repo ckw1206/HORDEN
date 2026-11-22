@@ -183,7 +183,8 @@ jobs:
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     container:
       image: node:26.13.0-slim
-    timeout-minutes: 45
+    # At least 1.5 times the projected unit-job duration (DECISIONS.md D-582 (e)).
+    timeout-minutes: 60
     steps:
       - run: echo "Host $RUNNER_NAME" >> "$GITHUB_STEP_SUMMARY"
       # The slim image has no git or CA bundle, which `actions/checkout` needs.

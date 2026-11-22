@@ -41,6 +41,11 @@ interface Played {
   readonly victim: EntityHandle | null;
   /** Loot pickups still on the ground once the run has ended. */
   readonly pickupsLeft: number;
+  /**
+   * Loot drops on the victory tick before `RunEnded`: a new pickup (`LootDropped`) or gold merged
+   * into a gold pickup already on the ground (`GoldMerged`, R-23.19).
+   */
+  readonly lootOnEndTick: number;
   /** Kinds of the `EssenceBanked` and `LootDropped` events emitted after `RunEnded`. */
   readonly afterRunEnded: string[];
 }
@@ -48,10 +53,14 @@ interface Played {
 function play(extraKillAt: number | null): Played {
   const banked: { tick: number; reason: string; amount: number }[] = [];
   const afterRunEnded: string[] = [];
+  const lootDropTicks: number[] = [];
   let runEnded = false;
   const events: EventSink = {
     emit(e): void {
       if (e.kind === "EssenceBanked") banked.push(e as unknown as (typeof banked)[number]);
+      if ((e.kind === "LootDropped" || e.kind === "GoldMerged") && !runEnded) {
+        lootDropTicks.push(e.tick);
+      }
       if (e.kind === "RunEnded") runEnded = true;
       else if (runEnded && (e.kind === "EssenceBanked" || e.kind === "LootDropped")) {
         afterRunEnded.push(e.kind);
@@ -116,6 +125,7 @@ function play(extraKillAt: number | null): Played {
     kills,
     killEssenceOnEndTick,
     victim,
+    lootOnEndTick: lootDropTicks.filter((t) => t === w.tick).length,
     pickupsLeft: w.loot.pickups.length,
     afterRunEnded,
   };
@@ -136,6 +146,9 @@ describe("a kill on the victory tick (R-15.4, R-14.10)", () => {
       expect(replay.result?.outcome).toBe("victory");
       expect(replay.killEssenceOnEndTick).toBeGreaterThan(first.killEssenceOnEndTick);
       expect(replay.ledger).toBeGreaterThan(first.ledger);
+      // The added kill drops loot on the victory tick (its gold merges into a pickup on the
+      // ground), so the two loot checks below have a drop to settle and collect (D-583).
+      expect(replay.lootOnEndTick).toBeGreaterThan(first.lootOnEndTick);
       expect(replay.result!.essenceEarned).toBe(replay.ledger);
       expect(replay.result!.totalKills).toBe(replay.kills);
       // R-23.12, R-23.14: the kill's loot is collected into the ledger, not left on the ground,

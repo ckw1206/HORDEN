@@ -57,3 +57,27 @@ export const DIFFICULTY_SETTINGS = ["easy", "normal", "hard"] as const;
 
 /** The `R-11.5` difficulty-setting union, derived from the settings list. */
 export type DifficultySetting = (typeof DIFFICULTY_SETTINGS)[number];
+
+/**
+ * `R-11.25` — the highest Normal win rate of the play bot's whole Classic runs without a build.
+ * A calibration target that tests and the balance probe measure against; the sim never reads it.
+ */
+export const DIFFICULTY_TARGET_NOBUILD_WIN_MAX = 0.1;
+
+/** `R-11.25` — the lowest Normal win rate with the mid build. */
+export const DIFFICULTY_TARGET_MIDBUILD_WIN_MIN = 0.25;
+
+/** `R-11.25` — the highest Normal win rate with the mid build. */
+export const DIFFICULTY_TARGET_MIDBUILD_WIN_MAX = 0.5;
+
+/** `R-11.25` — the lowest Easy win rate without a build. */
+export const DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MIN = 0.25;
+
+/** `R-11.25` — the highest Easy win rate without a build. */
+export const DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MAX = 0.5;
+
+/**
+ * `R-11.25` — the least each challenge lowers the Normal mid-build win rate, paired by seed with
+ * the same seeds played without it.
+ */
+export const CHALLENGE_WIN_DROP_MIN = 0.1;

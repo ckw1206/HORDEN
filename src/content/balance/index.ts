@@ -20,7 +20,7 @@
  * find its leaf without guessing:
  * - `R-11.13` spawn budget → `./budget-constants`
  * - `R-11.14` hard caps → `./caps`
- * - `R-11.5` difficulty → `./difficulty-constants`
+ * - `R-11.5` difficulty and `R-11.25` calibration targets → `./difficulty-constants`
  * - `R-11.6` scaling caps → `./enemy-scaling`
  * - `R-11.18`/`R-11.20` elites → `./elite-constants`
  * - `R-11.15` placement → `./placement-constants`
@@ -36,7 +36,7 @@ export { SPAWN_BASE_RATE, SPAWN_BUDGET_BACKLOG_MAX } from "./budget-constants";
 // `R-11.14` — the hard caps. Read from their owner, never re-declared in `sim/`.
 export { MAX_ENEMIES_ALIVE, POOL_ENEMY_CAPACITY, MAX_PROJECTILES_ALIVE } from "./caps";
 
-// `R-11.5` — the difficulty constants `D`'s formula reads.
+// `R-11.5` — the difficulty constants `D`'s formula reads; `R-11.25` — the calibration targets.
 export {
   SPAWN_RAMP_TIME_S,
   DIFFICULTY_SETTING_MULT_EASY,
@@ -45,6 +45,12 @@ export {
   DIFFICULTY_MIN,
   DIFFICULTY_MAX,
   DIFFICULTY_SETTINGS,
+  DIFFICULTY_TARGET_NOBUILD_WIN_MAX,
+  DIFFICULTY_TARGET_MIDBUILD_WIN_MIN,
+  DIFFICULTY_TARGET_MIDBUILD_WIN_MAX,
+  DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MIN,
+  DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MAX,
+  CHALLENGE_WIN_DROP_MIN,
 } from "./difficulty-constants";
 export type { DifficultySetting } from "./difficulty-constants";
 
