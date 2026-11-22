@@ -281,6 +281,23 @@ describe("snapshot bridge player — 09 §3.1, 09 §5.2", () => {
     expect(y).toBeCloseTo(1, 5);
     expect(z).toBeCloseTo(-2, 5);
   });
+
+  it("keeps the class lane after the player row despawns (R-7.6, R-27.13), not the first class", () => {
+    for (const cls of [MESH_KIND.PLAYER_AQUAFIN, MESH_KIND.PLAYER_THORNBACK]) {
+      const bridge = nearBridge();
+      const alive = { index: 7, x: 0, z: 0, meshKind: cls };
+      bridge.update(makeSnapshot([alive], { tick: 1, alpha: 0, player: { index: 7 } }));
+      expect(bridge.player.lane).toBe(cls);
+      // Despawned: the block carries no player row and the snapshot's handle is null.
+      bridge.update(makeSnapshot([basicRow(1, 3)], { tick: 2, alpha: 0, player: { index: 0 } }));
+      expect(bridge.player.lane).toBe(cls);
+      expect(bridge.pools[cls]!.live).toBe(1);
+      expect(bridge.pools[MESH_KIND.PLAYER]!.live).toBe(0);
+      bridge.reset();
+      bridge.update(makeSnapshot([basicRow(1, 3)], { tick: 1, alpha: 0, player: { index: 0 } }));
+      expect(bridge.player.lane).toBe(MESH_KIND.PLAYER);
+    }
+  });
 });
 
 describe("snapshot bridge distance cull — 13 §7.5 PERF_RENDER_DISTANCE_M", () => {

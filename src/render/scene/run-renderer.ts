@@ -145,6 +145,8 @@ export interface ImpactStats {
    * model to load (`23` §8, `09` §11.9).
    */
   enemiesDrawn: number;
+  /** The class file of the player model the last frame drew (`23` §8), or `""` when none draws. */
+  playerModel: string;
 }
 
 /** The output pipeline's state (`R-29.1`, `R-29.7`), for tests, the capture tools and the perf notes. */

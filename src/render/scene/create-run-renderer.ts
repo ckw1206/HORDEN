@@ -426,6 +426,7 @@ function assemble(
     numbersLive: 0,
     numbersDrawn: 0,
     enemiesDrawn: 0,
+    playerModel: "",
   };
   // Reward, dash and run-end presentation (R-24.13, R-24.14, R-28.10, R-28.12): the limiters run on
   // the render clock below, and the dash detector keeps the last drawn player position.
@@ -1125,6 +1126,7 @@ function assemble(
           characters.awaiting(player.lane)
             ? player.lane
             : -1;
+        stats.playerModel = characters.drawnFile ?? "";
         if (bosses.ready) bosses.update(snapshot, clockDt);
         if (statusFx.glowOf(snapshot.player.handle, playerGlow)) {
           characters.glow(playerGlow.r, playerGlow.g, playerGlow.b, playerGlow.amount);

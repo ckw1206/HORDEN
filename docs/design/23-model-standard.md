@@ -257,7 +257,11 @@ reads the committed files and runs the validator as a boss.
   leaves the procedural model (`09` §11.9), as does a class file without the player clips. It
   feeds `player-animation` the lane's pose and `player.grounded` and the cues `cueSkill`
   (from `skillCast`), `cueHit` (from `flashHit`) and `cueDeath`, and applies the result to the
-  model's rig (D-532). The facing is presentation state (`R-27.20`): a dash's or leap's travel, else a
+  model's rig (D-532). The lane is the one the snapshot bridge last drew the player row in;
+  once the player despawns (`R-7.6`) the entity block carries no player row and the bridge keeps
+  that class lane, so the class model that played the death cue holds its death pose (`R-27.13`)
+  through the run-end beat (`R-28.12`) instead of falling back to the `PLAYER` lane's Mage
+  (D-589). `stats.playerModel` names the class file drawn last frame. The facing is presentation state (`R-27.20`): a dash's or leap's travel, else a
   cast's target or (for a cast fired along the aim) the aim for the clip and a hold, else the
   heading, else the last facing; the hips turn toward the heading, and a heading more than 115
   degrees off plays the gait backwards (`R-27.12`; this replaces D-525's single reversed

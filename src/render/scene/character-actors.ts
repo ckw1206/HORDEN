@@ -38,6 +38,8 @@ export interface CharacterActors {
   readonly root: Group;
   /** Whether any model has loaded; until then {@link update} has nothing to do and need not be called. */
   readonly ready: boolean;
+  /** The class file of the model the last {@link update} drew (`"mage"`, `"archer"`, `"warrior"`), or `null`. */
+  readonly drawnFile: string | null;
   /**
    * Whether `lane`'s class model is still loading. The caller draws nothing of the lane's
    * instanced model meanwhile, so the procedural model never shows before the class model;
@@ -99,6 +101,7 @@ export function createCharacterActors(
   const animators = new Map<string, PlayerAnimator>();
   const frame: PlayerFrame = { x: 0, y: 0, z: 0, rotY: 0, grounded: true };
   let active: CharacterModel | null = null;
+  let activeFile: string | null = null;
   let animator: PlayerAnimator | null = null;
 
   function load(file: string): void {
@@ -129,6 +132,9 @@ export function createCharacterActors(
     get ready(): boolean {
       return models.size > 0;
     },
+    get drawnFile(): string | null {
+      return activeFile;
+    },
     awaiting(lane): boolean {
       const file = CHARACTER_FILES[lane];
       return file !== undefined && loading.has(file) && !models.has(file) && !failed.has(file);
@@ -140,6 +146,7 @@ export function createCharacterActors(
         if (active !== null) {
           root.remove(active.root);
           active = null;
+          activeFile = null;
           animator = null;
         }
         root.visible = false;
@@ -149,6 +156,7 @@ export function createCharacterActors(
         if (active !== null) root.remove(active.root);
         root.add(model.root);
         active = model;
+        activeFile = file!;
         animator = animators.get(file!)!;
         animator.reset();
       }

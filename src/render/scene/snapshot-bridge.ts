@@ -318,6 +318,10 @@ export function createSnapshotBridge(
   }
   const lodDistanceSq = lod.distanceM * lod.distanceM;
   const playerVisual: number = MESH_KIND.PLAYER;
+  // The class lane of the last player row drawn. Once the player despawns (`R-7.6`) the block
+  // carries no player row, and the player keeps this lane, so the class model that plays the
+  // death clip (`R-27.13`) stays the run's class; `MESH_KIND.PLAYER` only before any row is seen.
+  let classLane: number = playerVisual;
   const xpOrbVisual: number = MESH_KIND.XP_ORB;
   const projectileVisual: number = MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
 
@@ -534,6 +538,7 @@ export function createSnapshotBridge(
       headingTick.fill(-1);
       yawSeen.fill(0);
       ground[GROUND_SET] = 0;
+      classLane = playerVisual;
       shadows.releaseAll();
     },
 
@@ -677,7 +682,8 @@ export function createSnapshotBridge(
           player.y = y;
           player.z = z;
           player.rotY = rotY;
-          const lane = VISUALS[visualIndex]!.cls === "player" ? visualIndex : playerVisual;
+          if (VISUALS[visualIndex]!.cls === "player") classLane = visualIndex;
+          const lane = classLane;
           player.lane = lane;
           if (snapshot.player.grounded || ground[GROUND_SET] === 0) {
             ground[GROUND_Y] = y;
@@ -755,15 +761,15 @@ export function createSnapshotBridge(
         player.y = sp.y;
         player.z = sp.z;
         player.rotY = sp.rotY;
-        player.lane = playerVisual;
+        player.lane = classLane;
         if (sp.grounded || ground[GROUND_SET] === 0) {
           ground[GROUND_Y] = sp.y;
           ground[GROUND_SET] = 1;
         }
         if (
           emit(
-            pools[playerVisual]!,
-            playerVisual,
+            pools[classLane]!,
+            classLane,
             playerHandle,
             sp.x,
             sp.y,
