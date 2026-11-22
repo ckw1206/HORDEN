@@ -2,10 +2,10 @@ import { defineConfig, configDefaults } from "vitest/config";
 import { fileURLToPath } from "node:url";
 
 /**
- * The slow balance gates: whole-run bot files that each took about 2 min or more in the CI unit
+ * The slow balance gates: whole-run bot files that each took more than 2 min in the CI unit
  * job (DECISIONS.md D-582 (e)). They form the `gates` project; everything else is the `unit`
  * project. `pnpm run test` runs both. CI runs `gates` only when a change touches the balance scope
- * (`tools/ci/scope.mjs`, D-596).
+ * (`tools/ci/scope.sh`, D-596).
  */
 export const GATE_FILES = [
   "tests/headless/difficulty-calibration-*.test.ts",
@@ -14,7 +14,6 @@ export const GATE_FILES = [
   "tests/headless/p2-survival-boss.test.ts",
   "tests/headless/campaign-driving.test.ts",
   "tests/headless/aim-assist-gap.test.ts",
-  "tests/unit/app/p15-gate-bot.test.ts",
 ];
 
 export default defineConfig({

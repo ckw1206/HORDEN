@@ -15,7 +15,7 @@
 set -euo pipefail
 
 docs='^docs/|\.md$'
-balance='^src/|^tests/(harness|headless|setup)/|^tests/unit/app/p15-gate-bot\.test\.ts$|^vitest[^/]*\.config\.ts$|^(package\.json|pnpm-lock\.yaml|tsconfig\.json)$|^\.github/workflows/ci\.yml$|^tools/ci/'
+balance='^src/|^tests/(harness|headless|setup)/|^vitest[^/]*\.config\.ts$|^(package\.json|pnpm-lock\.yaml|tsconfig\.json)$|^\.github/workflows/ci\.yml$|^tools/ci/'
 presentation='^src/(ui|render|services/audio)/'
 
 code=false
