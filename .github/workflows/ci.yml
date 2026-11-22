@@ -1,10 +1,13 @@
 name: CI
 
-# The docs are read by the headless tests (the rulebook-parsing tests, the section-citation
-# test), so a docs-only change still runs `unit`. It skips `static`, whose gates read no doc:
-# the job is skipped, not the workflow, so every job still reports a result and a required
-# check on it is satisfied (a workflow-level `paths` filter would leave it pending). The browser
-# jobs live in `browser.yml`, which skips docs-only changes.
+# What runs depends on the files a change touches (docs/design/DECISIONS.md D-596, classified by
+# `tools/ci/scope.sh`): a docs-only change runs lint and the `unit` vitest project (the unit tests
+# read the docs: the rulebook-parsing tests, the section-citation test); any other change adds
+# typecheck and build; a change in the balance scope also runs the `gates` project, the slow bot
+# gates. An unknown diff, or a dispatch with `full`, runs everything. Every job still reports a
+# result, so a required check on it is satisfied (a workflow-level `paths` filter would leave it
+# pending), and `verdict` is the workflow's single result. The browser jobs live in
+# `browser.yml`, which skips docs-only changes.
 on:
   workflow_dispatch:
     inputs:
@@ -13,6 +16,10 @@ on:
         type: choice
         default: variable
         options: [variable, ubuntu-latest]
+      full:
+        description: "Run every gate, whatever the changed files"
+        type: boolean
+        default: false
   push:
     branches: [dev]
   pull_request:
@@ -27,12 +34,16 @@ permissions:
   actions: read
   contents: read
 
-# Layout. Two independent jobs:
+# Layout. Two independent jobs and a verdict:
 #
-#   static  typecheck + lint + build
-#   unit    `pnpm run test`, which includes `tests/determinism`, so the determinism gate runs
-#           here. One job, not shards: shards would repeat the install, and Vitest already
-#           uses every core of the runner.
+#   static   lint, and typecheck + build when the change is not docs-only
+#   unit     `pnpm run test`: the `unit` vitest project, which includes `tests/determinism`, so
+#            the determinism gate runs here, and the `gates` project when the balance scope is
+#            touched. One job, not shards and not a separate gates job: the runner host runs one
+#            job at a time, so a second job would wait rather than overlap, and Vitest already
+#            uses every core of the runner.
+#   verdict  passes only when every job passed or was skipped because this SHA already has a
+#            verdict run, and lists what each scope skipped.
 #
 # Every job runs in `node:26.13.0-slim`, the image the golden fixtures are recorded in
 # (docs/design/DECISIONS.md D-558), on the runner the repository variable CI_RUNNER_LABELS
@@ -40,14 +51,14 @@ permissions:
 # green.
 jobs:
   # Skips every job below on a push whose exact SHA already has a run of this workflow that is a verdict (for example a branch verified by a manual dispatch, then fast-forwarded into dev).
-  # A verdict is a successful push or dispatch run in which `static` and `unit` both ran and succeeded; a run that skipped `static` as docs-only is not one.
+  # A verdict is a successful push or dispatch run in which `static` and `unit` both ran and succeeded and `verdict`, where the run has one, succeeded. Its scopes came from the same SHA's diff against the same base, so a scope it skipped is untouched here too.
   # Any failed call or doubt runs everything.
   verified:
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     timeout-minutes: 2
     outputs:
       skip: ${{ steps.check.outputs.skip }}
-      docs_only: ${{ steps.changes.outputs.docs_only }}
+      files: ${{ steps.changes.outputs.files }}
     steps:
       - if: vars.CI_RUNNER_LABELS != '' && inputs.runner != 'ubuntu-latest'
         run: echo "This run used the runner labels in the repository variable CI_RUNNER_LABELS. Deleting that variable switches CI back to GitHub-hosted runners." >> "$GITHUB_STEP_SUMMARY"
@@ -74,41 +85,51 @@ jobs:
           ids=$(printf '%s' "$runs" | jq -r --argjson id "$RUN_ID" '.workflow_runs[] | select(.id != $id and .status == "completed" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .id') || exit 0
           for prior in $ids; do
             jobs=$(get "$ACTIONS_API/runs/$prior/jobs?per_page=100") || continue
-            verdict=$(printf '%s' "$jobs" | jq -r '.total_count == (.jobs | length) and ([.jobs[] | select(.name == "static" or .name == "unit")] | length == 2 and all(.conclusion == "success"))') || continue
+            verdict=$(printf '%s' "$jobs" | jq -r '.total_count == (.jobs | length) and ([.jobs[] | select(.name == "static" or .name == "unit")] | length == 2 and all(.conclusion == "success")) and ([.jobs[] | select(.name == "verdict")] | all(.conclusion == "success"))') || continue
             if [ "$verdict" = true ]; then
               skip=true
               echo "Skipped: this SHA already passed \`static\` and \`unit\` in run $prior (that run is the verdict)." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           done
-      # True when every changed file is one no `static` gate reads: under `docs/`, or `AGENTS.md` or `README.md` (`.prettierignore` lists all three). A manual run, a failed call or a truncated file list (300 files) counts as not docs-only.
+      # The changed files as a JSON list, for `tools/ci/scope.sh`, which `static` and `unit` run (D-596): a pull request against its base, a push against the commit before it, a dispatch of a branch against its merge-base with dev (`dev...SHA`). A rename lists both paths. Empty means unknown, which runs everything: a dispatch of dev or with `full`, a push that opens a branch, a failed call, or 300 files or more (the compare API's limit).
       - id: changes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          API: https://api.github.com/repos/${{ github.repository }}/compare/${{ github.event.pull_request.base.sha || github.event.before }}...${{ github.event.pull_request.head.sha || github.sha }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          REPO_API: https://api.github.com/repos/${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          FULL: ${{ inputs.full }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
         run: |
-          echo "docs_only=false" >> "$GITHUB_OUTPUT"
-          [ -n "$BASE" ] || exit 0
+          files=""
+          trap 'echo "files=$files" >> "$GITHUB_OUTPUT"; [ -n "$files" ] || echo "Scope: every gate runs (no usable diff, or \`full\`)." >> "$GITHUB_STEP_SUMMARY"' EXIT
+          range=""
+          case "$EVENT" in
+            pull_request) [ -z "$PR_BASE" ] || range="$PR_BASE...$PR_HEAD" ;;
+            push) [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ] || range="$BEFORE...$SHA" ;;
+            workflow_dispatch) [ "$REF" = refs/heads/dev ] || range="dev...$SHA" ;;
+          esac
+          [ "$FULL" != true ] || range=""
+          [ -n "$range" ] || exit 0
           if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
-            echo "::warning::curl or jq is missing; running every job."
+            echo "::warning::curl or jq is missing; running every gate."
             exit 0
           fi
-          if ! diff=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API"); then
-            echo "::warning::could not list the changed files; running every job."
+          if ! diff=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$REPO_API/compare/$range"); then
+            echo "::warning::could not list the changed files; running every gate."
             exit 0
           fi
-          docs='^(docs/|AGENTS\.md$|README\.md$)'
-          only=$(printf '%s' "$diff" | jq -r --arg docs "$docs" '(.files | length) as $n | $n > 0 and $n < 300 and all(.files[]; (.filename | test($docs)) and ((.previous_filename // "docs/") | test($docs)))')
-          if [ "$only" = true ]; then
-            echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            echo "Docs-only change: \`static\` is skipped; \`unit\` still runs, because the headless tests read the docs." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          files=$(printf '%s' "$diff" | jq -c '(.files | length) as $n | if $n > 0 and $n < 300 then [.files[] | .filename, (.previous_filename // empty)] else empty end') || files=""
+          [ -z "$files" ] || echo "Scope: the files changed in \`$range\`." >> "$GITHUB_STEP_SUMMARY"
 
   # Runner labels come from the repository variable CI_RUNNER_LABELS (a JSON list); unset, every job runs on `ubuntu-latest`. While the variable names labels no online runner has, jobs queue (D-564).
   static:
     needs: verified
-    if: needs.verified.outputs.skip != 'true' && needs.verified.outputs.docs_only != 'true'
+    if: needs.verified.outputs.skip != 'true'
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     container:
       image: node:26.13.0-slim
@@ -127,17 +148,28 @@ jobs:
           key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-
       - run: pnpm install --frozen-lockfile
+      # `code` and `balance` for this change (D-596); an empty list runs everything.
+      - id: scope
+        shell: bash
+        env:
+          FILES: ${{ needs.verified.outputs.files }}
+        run: |
+          set -o pipefail
+          node -e 'for (const f of JSON.parse(process.env.FILES || "[]")) console.log(f)' | bash tools/ci/scope.sh | tee -a "$GITHUB_OUTPUT"
       # Every gate carries `continue-on-error`, and the reporting step that follows reads each
       # one's own outcome. A plain `run:` sequence stops at the first failure and marks the
       # rest `skipped`, so one red gate would hide the verdicts of the others. The report step
       # exits non-zero unless all of them succeeded.
+      # A docs-only change skips typecheck and build, whose inputs it does not touch.
       - id: typecheck
+        if: steps.scope.outputs.code == 'true'
         continue-on-error: true
         run: pnpm run typecheck
       - id: lint
         continue-on-error: true
         run: pnpm run lint
       - id: build
+        if: steps.scope.outputs.code == 'true'
         continue-on-error: true
         run: pnpm run build
       - name: Report gate results
@@ -157,6 +189,8 @@ jobs:
             esac
             if [ "$outcome" = "success" ]; then
               rows="$rows| $gate | pass |"$'\n'
+            elif [ "$outcome" = "skipped" ] && [ "$gate" != lint ] && [ '${{ steps.scope.outputs.code }}' = false ]; then
+              rows="$rows| $gate | skipped by scope: docs-only change |"$'\n'
             else
               rows="$rows| $gate | **$outcome** |"$'\n'
               status=1
@@ -180,11 +214,14 @@ jobs:
   unit:
     needs: verified
     if: needs.verified.outputs.skip != 'true'
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      balance: ${{ steps.scope.outputs.balance }}
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     container:
       image: node:26.13.0-slim
     # At least 1.5 times the projected unit-job duration (DECISIONS.md D-582 (e)).
-    timeout-minutes: 60
+    timeout-minutes: 43
     steps:
       - run: echo "Host $RUNNER_NAME" >> "$GITHUB_STEP_SUMMARY"
       # The slim image has no git or CA bundle, which `actions/checkout` needs.
@@ -199,4 +236,73 @@ jobs:
           key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run test
+      # `code` and `balance` for this change (D-596); an empty list runs everything.
+      - id: scope
+        shell: bash
+        env:
+          FILES: ${{ needs.verified.outputs.files }}
+        run: |
+          set -o pipefail
+          node -e 'for (const f of JSON.parse(process.env.FILES || "[]")) console.log(f)' | bash tools/ci/scope.sh | tee -a "$GITHUB_OUTPUT"
+      - env:
+          BALANCE: ${{ steps.scope.outputs.balance }}
+        run: |
+          if [ "$BALANCE" = true ]; then
+            echo "Vitest projects: \`unit\` and \`gates\`." >> "$GITHUB_STEP_SUMMARY"
+            pnpm run test
+          else
+            echo "Vitest projects: \`unit\`; \`gates\` skipped by scope, no file in the balance scope changed (D-596)." >> "$GITHUB_STEP_SUMMARY"
+            pnpm run test --project unit
+          fi
+
+  # The workflow's single result (D-596). It passes only when `verified` succeeded and `static` and `unit` each succeeded, or were both skipped because `verified` found this SHA already verified. Any other skip, a failure or a cancellation fails it. It prints what each scope skipped and why.
+  verdict:
+    needs: [verified, static, unit]
+    if: always()
+    runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
+    timeout-minutes: 2
+    steps:
+      - env:
+          VERIFIED: ${{ needs.verified.result }}
+          SKIP: ${{ needs.verified.outputs.skip }}
+          STATIC: ${{ needs.static.result }}
+          UNIT: ${{ needs.unit.result }}
+          CODE: ${{ needs.unit.outputs.code }}
+          BALANCE: ${{ needs.unit.outputs.balance }}
+        run: |
+          status=0
+          rows="| verified | $VERIFIED | |"$'\n'
+          [ "$VERIFIED" = success ] || status=1
+          for job in static unit; do
+            case "$job" in
+              static) result=$STATIC ;;
+              unit) result=$UNIT ;;
+            esac
+            if [ "$result" = success ]; then
+              why=""
+            elif [ "$result" = skipped ] && [ "$VERIFIED" = success ] && [ "$SKIP" = true ]; then
+              why="skipped: this SHA already has a verdict run"
+            else
+              why="**not a pass**"
+              status=1
+            fi
+            rows="$rows| $job | $result | $why |"$'\n'
+          done
+          notes=""
+          if [ "$UNIT" = success ]; then
+            [ "$CODE" != false ] || notes="$notes- typecheck and build skipped by scope: every changed file is under docs/ or a .md file."$'\n'
+            [ "$BALANCE" != false ] || notes="$notes- the \`gates\` vitest project skipped by scope: no changed file is in the balance scope (\`tools/ci/scope.sh\`)."$'\n'
+          fi
+          {
+            echo "## CI verdict"
+            echo
+            echo "| job | result | note |"
+            echo "|---|---|---|"
+            printf '%s' "$rows"
+            echo
+            printf '%s' "$notes"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::CI verdict: a job neither passed nor was skipped as already verified (see the table above)."
+          fi
+          exit $status

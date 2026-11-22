@@ -1,6 +1,8 @@
 /**
  * `R-11.25` — the difficulty calibration targets, asserted against whole Classic runs of the play
- * bot (`tests/harness/play-bot.ts`, `driveRun`) as the Emberling (`DECISIONS.md` D-569).
+ * bot (`tests/harness/play-bot.ts`, `driveRun`) as the Emberling (`DECISIONS.md` D-569). The gate
+ * is split across `tests/headless/difficulty-calibration-*.test.ts` so the worker pool runs its
+ * parts side by side (D-582 (e)); this module holds everything they share.
  *
  * Each count is over seeds 1 to 40, a contiguous range fixed before measuring (D-582's gate size;
  * R-11.25's own measure is the probe's seeds 1 to 80). Each asserted range is the target's range
@@ -9,11 +11,11 @@
  * target's range cannot pass when the target is missed, and a shift the seed set cannot tell from
  * luck does not fail it.
  *
- * Each setting, build and challenge is its own test with its own timeout. The runs are cached by
- * key, so the Normal mid-build runs the challenge tests pair against are played once.
+ * Each test file imports its own copy of this module, so the run cache is per file: a challenge
+ * file plays the Normal mid-build runs it pairs against itself.
  */
 
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
 import {
@@ -25,16 +27,18 @@ import {
   DIFFICULTY_TARGET_NOBUILD_WIN_MAX,
 } from "@/content/balance";
 import { stepSimulation } from "@/sim";
-import { midBuildFor } from "../harness/mid-build";
-import { PlayBot, driveRun } from "../harness/play-bot";
+import { midBuildFor } from "./mid-build";
+import { PlayBot, driveRun } from "./play-bot";
 
-const N = 40;
+export const N = 40;
 const SEEDS = Array.from({ length: N }, (_, i) => i + 1);
 const MAX_TICKS = 100_000;
 
-type Build = "none" | "mid";
-type Setting = "Easy" | "Normal" | "Hard";
-type Challenge = "brutal" | "swarm";
+export type Build = "none" | "mid";
+export type Setting = "Easy" | "Normal" | "Hard";
+export type Challenge = "brutal" | "swarm";
+
+export const SETTINGS: readonly Setting[] = ["Easy", "Normal", "Hard"];
 
 interface Range {
   readonly min: number;
@@ -126,7 +130,7 @@ function dropBounds(challenge: Challenge): Range {
 
 const runs = new Map<string, readonly boolean[]>();
 
-/** Per-seed victories of one configuration, played once and cached by key. */
+/** Per-seed victories of one configuration, played once per test file and cached by key. */
 function victories(setting: Setting, build: Build, challenge?: Challenge): readonly boolean[] {
   const key = [setting, build, challenge].filter((s) => s !== undefined).join("/");
   const cached = runs.get(key);
@@ -162,65 +166,63 @@ function victories(setting: Setting, build: Build, challenge?: Challenge): reado
 const wins = (won: readonly boolean[]): number => won.filter(Boolean).length;
 
 /**
- * Timeouts. The CI unit job played the six setting runs in 1,480.5 s, 2.026 times their 730.7 s
- * on darwin arm64 beside the other bot files, so no setting test is expected to take more than
- * about 470 s there; under emulated linux/amd64 one took 625 s. Each setting test gets 1,800 s and
- * each challenge test 2,400 s, which also covers the Normal mid-build runs it pairs against if it
- * runs alone; both stay below the unit job's 3,600 s (D-582 (e)).
+ * Timeouts, each below the unit job's `timeout-minutes` (D-582 (e) gives the measured durations
+ * and the arithmetic). A challenge test also plays the Normal mid-build runs it pairs against.
  */
 const SETTING_TIMEOUT_MS = 1_800_000;
 const CHALLENGE_TIMEOUT_MS = 2_400_000;
 
-describe("R-11.25 difficulty calibration (bot, the Emberling, seeds 1-40)", () => {
-  for (const setting of ["Easy", "Normal", "Hard"] as const) {
-    for (const build of ["none", "mid"] as const) {
-      const key = `${setting}/${build}`;
-      const range = BOUNDS[key];
-      it(
-        range === undefined
-          ? `${key}: plays seeds 1-40 for R-11.25's order`
-          : `${key}: wins ${range.min} to ${range.max} of 40 (R-11.25)`,
-        { timeout: SETTING_TIMEOUT_MS },
-        () => {
-          const w = wins(victories(setting, build));
-          if (range === undefined) return;
-          expect.soft(w, `${key} victories of 40`).toBeGreaterThanOrEqual(range.min);
-          expect.soft(w, `${key} victories of 40`).toBeLessThanOrEqual(range.max);
-        },
-      );
-    }
-  }
-
-  it("Easy ≥ Normal ≥ Hard for each build, seed set against the same seed set (R-11.25)", () => {
-    for (const build of ["none", "mid"] as const) {
-      const easy = runs.get(`Easy/${build}`);
-      const normal = runs.get(`Normal/${build}`);
-      const hard = runs.get(`Hard/${build}`);
-      expect(easy && normal && hard, `the ${build} runs were played`).toBeTruthy();
-      expect.soft(wins(easy!), `Easy ≥ Normal, ${build}`).toBeGreaterThanOrEqual(wins(normal!));
-      expect.soft(wins(normal!), `Normal ≥ Hard, ${build}`).toBeGreaterThanOrEqual(wins(hard!));
-    }
-  });
-
-  for (const challenge of ["brutal", "swarm"] as const) {
-    const range = dropBounds(challenge);
+/** One test per setting for `build`, each holding its R-11.25 range when R-11.25 sets one. */
+export function settingTests(build: Build): void {
+  for (const setting of SETTINGS) {
+    const key = `${setting}/${build}`;
+    const range = BOUNDS[key];
     it(
-      `${challenge} cuts the Normal mid build's wins by ${range.min} to ${range.max} of 40, paired by seed (R-11.25 CHALLENGE_WIN_DROP_MIN)`,
-      { timeout: CHALLENGE_TIMEOUT_MS },
+      range === undefined
+        ? `${key}: plays seeds 1-40 for R-11.25's order`
+        : `${key}: wins ${range.min} to ${range.max} of 40 (R-11.25)`,
+      { timeout: SETTING_TIMEOUT_MS },
       () => {
-        const base = victories("Normal", "mid");
-        const withIt = victories("Normal", "mid", challenge);
-        let winToLoss = 0;
-        let lossToWin = 0;
-        for (let i = 0; i < N; i += 1) {
-          if (base[i] && !withIt[i]) winToLoss += 1;
-          if (!base[i] && withIt[i]) lossToWin += 1;
-        }
-        const drop = winToLoss - lossToWin;
-        console.log(`${challenge} drop ${drop} (win→loss ${winToLoss}, loss→win ${lossToWin})`);
-        expect.soft(drop, `${challenge} paired drop of 40`).toBeGreaterThanOrEqual(range.min);
-        expect.soft(drop, `${challenge} paired drop of 40`).toBeLessThanOrEqual(range.max);
+        const w = wins(victories(setting, build));
+        if (range === undefined) return;
+        expect.soft(w, `${key} victories of 40`).toBeGreaterThanOrEqual(range.min);
+        expect.soft(w, `${key} victories of 40`).toBeLessThanOrEqual(range.max);
       },
     );
   }
-});
+}
+
+/** R-11.25's order for `build`, over the runs {@link settingTests} played in the same file. */
+export function orderTest(build: Build): void {
+  it(`Easy ≥ Normal ≥ Hard for the ${build} build, seed set against the same seed set (R-11.25)`, () => {
+    const easy = runs.get(`Easy/${build}`);
+    const normal = runs.get(`Normal/${build}`);
+    const hard = runs.get(`Hard/${build}`);
+    expect(easy && normal && hard, `the ${build} runs were played`).toBeTruthy();
+    expect.soft(wins(easy!), `Easy ≥ Normal, ${build}`).toBeGreaterThanOrEqual(wins(normal!));
+    expect.soft(wins(normal!), `Normal ≥ Hard, ${build}`).toBeGreaterThanOrEqual(wins(hard!));
+  });
+}
+
+/** R-11.25's challenge drop: `challenge` against the Normal mid build, paired by seed. */
+export function challengeTest(challenge: Challenge): void {
+  const range = dropBounds(challenge);
+  it(
+    `${challenge} cuts the Normal mid build's wins by ${range.min} to ${range.max} of 40, paired by seed (R-11.25 CHALLENGE_WIN_DROP_MIN)`,
+    { timeout: CHALLENGE_TIMEOUT_MS },
+    () => {
+      const base = victories("Normal", "mid");
+      const withIt = victories("Normal", "mid", challenge);
+      let winToLoss = 0;
+      let lossToWin = 0;
+      for (let i = 0; i < N; i += 1) {
+        if (base[i] && !withIt[i]) winToLoss += 1;
+        if (!base[i] && withIt[i]) lossToWin += 1;
+      }
+      const drop = winToLoss - lossToWin;
+      console.log(`${challenge} drop ${drop} (win→loss ${winToLoss}, loss→win ${lossToWin})`);
+      expect.soft(drop, `${challenge} paired drop of 40`).toBeGreaterThanOrEqual(range.min);
+      expect.soft(drop, `${challenge} paired drop of 40`).toBeLessThanOrEqual(range.max);
+    },
+  );
+}

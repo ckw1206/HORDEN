@@ -35,6 +35,9 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Dev server | `pnpm run dev` (`http://localhost:5173/`) |
 | Production build | `pnpm run build` (→ `dist/`) |
 | Headless tests | `pnpm run test` (Vitest; excludes `tests/browser/**`) |
+| Headless tests without the slow gates | `pnpm run test --project unit` (the `unit` vitest project: everything but `GATE_FILES` in `vitest.config.ts`) |
+| Slow balance gates only | `pnpm run test --project gates` (the whole-run bot gates: difficulty calibration, economy pacing, the P2 and P1.5 bot gates, campaign driving, the aim-assist gap) |
+| CI scope of a change | `git diff --name-only origin/dev... \| bash tools/ci/scope.sh` (prints `code=` and `balance=`; `docs/design/DECISIONS.md` D-596) |
 | Fast headless subset | `pnpm run test:fast` (skips `tests/headless/**` and the tick-heavy stage, spawn and movement files; use `pnpm run test` before reporting) |
 | One test file | `pnpm exec vitest run <path>` (not `pnpm run test -- <path>`, which runs the whole suite) |
 | Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` and the long `rich.bin` run twice each, compares the `R-16.5` hash, plus mutated-tick controls) |
@@ -63,7 +66,16 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 
 CI runs on push to and pull requests against `dev`, in two workflows. `.github/workflows/ci.yml`:
 job `static` runs typecheck, lint and the build; job `unit` runs the headless tests as one job,
-`pnpm run test`, which includes the determinism gate (`tests/determinism`).
+`pnpm run test`, which includes the determinism gate (`tests/determinism`); job `verdict` is the
+workflow's result. What runs follows the changed files (`docs/design/DECISIONS.md` D-596,
+`tools/ci/scope.sh`): a change confined to `docs/**` and `*.md` files runs lint and the `unit`
+vitest project only; any other change adds typecheck and build; a change in the balance scope (the
+sim, core, content, app and services code, the test harness, the gate files, the config and
+dependency files, `ci.yml` and `tools/ci/`) also runs the `gates` project. A pull request diffs
+against its base, a push against the commit before it, and a dispatch of a branch against its
+merge-base with `dev`; a dispatch of `dev`, an unknown diff or `-f full=true` runs everything.
+`verdict` passes only when every job passed or was skipped because the SHA already has a verdict
+run, and lists what each scope skipped.
 `.github/workflows/browser.yml`: job `browser` runs the Playwright suite as 6 shards with no
 `needs` on `ci.yml` (the P2 gate; the P1.5 gate; the P3 render counters; the other
 production-build specs, where a new production spec lands; the five longest dev-server spec

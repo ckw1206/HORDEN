@@ -1,6 +1,22 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import { fileURLToPath } from "node:url";
 
+/**
+ * The slow balance gates: whole-run bot files that each took about 2 min or more in the CI unit
+ * job (DECISIONS.md D-582 (e)). They form the `gates` project; everything else is the `unit`
+ * project. `pnpm run test` runs both. CI runs `gates` only when a change touches the balance scope
+ * (`tools/ci/scope.mjs`, D-596).
+ */
+export const GATE_FILES = [
+  "tests/headless/difficulty-calibration-*.test.ts",
+  "tests/headless/economy-pacing.test.ts",
+  "tests/headless/p2-classic-victory.test.ts",
+  "tests/headless/p2-survival-boss.test.ts",
+  "tests/headless/campaign-driving.test.ts",
+  "tests/headless/aim-assist-gap.test.ts",
+  "tests/unit/app/p15-gate-bot.test.ts",
+];
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -41,5 +57,9 @@ export default defineConfig({
     // No test file matching is not an error, so a broken glob cannot be told apart
     // from an empty suite by exit code alone.
     passWithNoTests: true,
+    projects: [
+      { extends: true, test: { name: "unit", exclude: GATE_FILES } },
+      { extends: true, test: { name: "gates", include: GATE_FILES } },
+    ],
   },
 });
