@@ -112,11 +112,10 @@ function runSpanS(rc: Record<string, number>, from: string, to: string): number 
 const OFFER_DRIVE_S = 240;
 
 /**
- * Run seconds the player, standing still, may live before the defeat: measured locally, the
- * health reached zero 10 s to 12 s of the run after the stand-still began, so this keeps a margin
- * of five times.
+ * Run seconds the player, standing still, may live before the defeat. The run is on Normal: on
+ * Hard the player dies before its first level-up, on Easy it outlives a stand-still.
  */
-const DEFEAT_WAIT_S = 60;
+const DEFEAT_WAIT_S = 120;
 
 /**
  * Wall ms the steps around the two drives take: calibration, the beats' holds, the dash and the
@@ -158,7 +157,7 @@ test.describe("[Rewards] the reward loop and the camera", () => {
     await page.addInitScript(installTimeline);
     await throttleCpu(page);
     await page.goto("/");
-    await beginRun(page, { difficulty: "Hard" });
+    await beginRun(page, { difficulty: "Normal" });
     await page.locator("[data-game-host]").focus();
     await page.waitForTimeout(1_000);
 

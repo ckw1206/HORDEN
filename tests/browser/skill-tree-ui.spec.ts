@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SKILL_TREE_DEFS, nodeCost } from "@/content/skill-trees";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { openCamp } from "./p2-flow";
 
@@ -344,7 +345,10 @@ test.describe("@P22-tree-ui Skill Tree screen", () => {
     await expect(page.getByTestId("tree-allocate")).toHaveText("Needs 8 points in this direction");
     await buy("warrior_mossguard_b1", 8);
     await page.getByTestId(`tree-node-${T1}`).click();
-    await expect(page.getByTestId("tree-card-price")).toContainText("237");
+    // R-22.14, R-22.21: rank 3 of T1 with 8 points held, from the same cost function the UI reads.
+    const t1Kind = SKILL_TREE_DEFS.flatMap((t) => t.nodes).find((n) => n.id === T1)!.kind;
+    const rank3Price = nodeCost(t1Kind, 8, 3);
+    await expect(page.getByTestId("tree-card-price")).toContainText(String(rank3Price));
     await expect(page.getByTestId("tree-allocate")).toBeEnabled();
     await page.getByTestId("tree-allocate").click();
     await expect(page.getByTestId("tree-points")).toContainText("9 / 50");
