@@ -7,13 +7,18 @@
  * field and rule, before the sim reads it.
  */
 
+import { brutal } from "./brutal";
+import { brutalChallenge } from "./brutal-challenge";
 import { carnival } from "./carnival";
+import { gauntlet } from "./gauntlet";
 import { glassJaw } from "./glass-jaw";
 import { ironDiet } from "./iron-diet";
 import { noHealing } from "./no-healing";
 import { puffedUp } from "./puffed-up";
 import { foldChallenge, NO_CHALLENGE } from "./resolve";
 import { shyGems } from "./shy-gems";
+import { swarm } from "./swarm";
+import { swarmChallenge } from "./swarm-challenge";
 import type { ChallengeDef, ChallengeModifierDef, ResolvedChallenge } from "./types";
 import { assertValidChallengeCatalog, type ChallengeSource, type ModifierSource } from "./validate";
 
@@ -27,11 +32,13 @@ export type { ChallengeContentIssue, ChallengeSource, ModifierSource } from "./v
 export { assertValidChallengeCatalog, validateChallengeCatalog } from "./validate";
 export { foldChallenge, NO_CHALLENGE } from "./resolve";
 export {
+  BRUTAL_ENEMY_DAMAGE_MULT,
   GLASS_JAW_MAX_HEALTH_MULT,
   NO_HEALING_MULT,
   PUFFED_UP_RENDER_SCALE,
   SHY_GEMS_FLEE_RADIUS_MULT,
   SHY_GEMS_FLEE_SPEED_MPS,
+  SWARM_SPAWN_MULT,
 } from "./constants";
 
 /** The authored modifiers with their files. */
@@ -40,12 +47,17 @@ export const CHALLENGE_MODIFIER_SOURCES: readonly ModifierSource[] = [
   { file: "content/challenges/glass-jaw.ts", def: glassJaw },
   { file: "content/challenges/puffed-up.ts", def: puffedUp },
   { file: "content/challenges/shy-gems.ts", def: shyGems },
+  { file: "content/challenges/brutal.ts", def: brutal },
+  { file: "content/challenges/swarm.ts", def: swarm },
 ];
 
 /** The authored challenges with their files, in hub display order. */
 export const CHALLENGE_SOURCES: readonly ChallengeSource[] = [
   { file: "content/challenges/iron-diet.ts", def: ironDiet },
   { file: "content/challenges/carnival.ts", def: carnival },
+  { file: "content/challenges/brutal-challenge.ts", def: brutalChallenge },
+  { file: "content/challenges/swarm-challenge.ts", def: swarmChallenge },
+  { file: "content/challenges/gauntlet.ts", def: gauntlet },
 ];
 
 assertValidChallengeCatalog(CHALLENGE_MODIFIER_SOURCES, CHALLENGE_SOURCES);

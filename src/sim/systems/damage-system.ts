@@ -415,7 +415,13 @@ export const DamageSystem: SystemDef = {
       else if (instance.targetHandle === playerHandleOf(world)) {
         instance.defenderDR = runDamageReduction(world.progression);
       }
-      runPipeline(instance, world.rng.STREAM_COMBAT);
+      // R-1.20: the challenge's enemy-damage factor applies to hits on the player only.
+      runPipeline(
+        instance,
+        world.rng.STREAM_COMBAT,
+        undefined,
+        instance.targetHandle === playerHandle ? world.progression.challenge.enemyDamageMult : 1,
+      );
       if (record !== undefined) applyDamageInstance(record, instance);
       // `R-11.11`: an ability hit (not a status tick) staggers an enemy whose
       // `poise` is below the immune threshold and the hit is at least

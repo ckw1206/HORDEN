@@ -2,7 +2,8 @@
  * `@Challenge` — choosing a Challenge on Camp in a real browser and starting a run with it
  * (R-1.17; `08` §5's Challenge row). None is checked by default; choosing Carnival of Nonsense
  * shows its description and the run starts at full health. Iron Diet reaches the run: the HUD
- * reads half the base health (R-1.18). Writes the Camp and in-run captures to
+ * reads half the base health (R-1.18). Camp lists Brutal, Swarm and Gauntlet and describes
+ * Gauntlet when it is chosen (R-1.20). Writes the Camp and in-run captures to
  * `artifacts/browser/challenge/`.
  */
 
@@ -55,6 +56,33 @@ test.describe("@Challenge Camp's Challenge control", () => {
     // Long enough for the first enemies to arrive and be drawn at the Puffed Up size.
     await page.waitForTimeout(8_000);
     await shot(page, "run-carnival.png");
+    assertNoErrors(errors);
+  });
+
+  test("R-1.20: Camp lists every challenge, Brutal, Swarm and Gauntlet included", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await page.goto("/");
+    await expect(page.getByTestId("start-play")).toBeFocused({ timeout: 60_000 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("camp")).toBeVisible({ timeout: 60_000 });
+
+    expect(CHALLENGE_DEFS.map((def) => def.id)).toEqual(
+      expect.arrayContaining(["brutal", "swarm", "gauntlet"]),
+    );
+    for (const def of CHALLENGE_DEFS) {
+      await expect(page.getByTestId(`challenge-${def.id}`)).toHaveCount(1);
+    }
+    const gauntlet = CHALLENGE_DEFS.find((def) => def.id === "gauntlet")!;
+    await page
+      .getByTestId("challenge-group")
+      .locator("label", { hasText: gauntlet.displayName })
+      .click();
+    await expect(page.getByTestId("challenge-gauntlet")).toBeChecked();
+    await expect(page.getByTestId("challenge-description")).toHaveText(gauntlet.description);
+    await shot(page, "camp-gauntlet.png");
     assertNoErrors(errors);
   });
 

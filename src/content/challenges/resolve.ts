@@ -17,7 +17,9 @@ export const NO_CHALLENGE: ResolvedChallenge = Object.freeze({
   enemyRenderScale: 1,
   orbFleeSpeedMps: 0,
   orbFleeRadiusMult: 0,
-  vector: Object.freeze([1, 1, 0, 0]),
+  enemyDamageMult: 1,
+  spawnRateMult: 1,
+  vector: Object.freeze([1, 1, 0, 0, 1, 1]),
   isNone: true,
 });
 
@@ -31,6 +33,8 @@ export function foldChallenge(
   let enemyRenderScale = 1;
   let orbFleeSpeedMps = 0;
   let orbFleeRadiusMult = 0;
+  let enemyDamageMult = 1;
+  let spawnRateMult = 1;
   for (let i = 0; i < challenge.modifiers.length; i += 1) {
     const id = challenge.modifiers[i]!;
     let def: ChallengeModifierDef | undefined;
@@ -45,6 +49,8 @@ export function foldChallenge(
     enemyRenderScale *= e.enemyRenderScale ?? 1;
     orbFleeSpeedMps = Math.max(orbFleeSpeedMps, e.orbFleeSpeedMps ?? 0);
     orbFleeRadiusMult = Math.max(orbFleeRadiusMult, e.orbFleeRadiusMult ?? 0);
+    enemyDamageMult *= e.enemyDamageMult ?? 1;
+    spawnRateMult *= e.spawnRateMult ?? 1;
   }
   return Object.freeze({
     id: challenge.id,
@@ -53,7 +59,16 @@ export function foldChallenge(
     enemyRenderScale,
     orbFleeSpeedMps,
     orbFleeRadiusMult,
-    vector: Object.freeze([healingMult, playerMaxHealthMult, orbFleeSpeedMps, orbFleeRadiusMult]),
+    enemyDamageMult,
+    spawnRateMult,
+    vector: Object.freeze([
+      healingMult,
+      playerMaxHealthMult,
+      orbFleeSpeedMps,
+      orbFleeRadiusMult,
+      enemyDamageMult,
+      spawnRateMult,
+    ]),
     isNone: false,
   });
 }

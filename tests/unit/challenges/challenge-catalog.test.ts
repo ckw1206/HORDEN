@@ -55,7 +55,13 @@ describe("R-1.18 / R-1.19: the Challenge rule values", () => {
 describe("R-1.17: the shipped catalogue", () => {
   it("R-1.17: validates clean and ships both the hardship set and the funny set", () => {
     expect(validateChallengeCatalog(CHALLENGE_MODIFIER_SOURCES, CHALLENGE_SOURCES)).toEqual([]);
-    expect(CHALLENGE_DEFS.map((def) => def.id)).toEqual(["iron_diet", "carnival"]);
+    expect(CHALLENGE_DEFS.map((def) => def.id)).toEqual([
+      "iron_diet",
+      "carnival",
+      "brutal",
+      "swarm",
+      "gauntlet",
+    ]);
   });
 
   it("R-1.17: no challenge resolves to the neutral record, which folds nothing into the hash", () => {
@@ -64,6 +70,7 @@ describe("R-1.17: the shipped catalogue", () => {
     expect(none.isNone).toBe(true);
     expect([none.healingMult, none.playerMaxHealthMult, none.enemyRenderScale]).toEqual([1, 1, 1]);
     expect([none.orbFleeSpeedMps, none.orbFleeRadiusMult]).toEqual([0, 0]);
+    expect([none.enemyDamageMult, none.spawnRateMult]).toEqual([1, 1]);
   });
 
   it("R-1.18: iron_diet folds No Healing and Glass Jaw, and nothing else", () => {
@@ -73,7 +80,7 @@ describe("R-1.17: the shipped catalogue", () => {
     expect(r.playerMaxHealthMult).toBe(GLASS_JAW_MAX_HEALTH_MULT);
     expect(r.enemyRenderScale).toBe(1);
     expect(r.orbFleeSpeedMps).toBe(0);
-    expect(r.vector).toEqual([NO_HEALING_MULT, GLASS_JAW_MAX_HEALTH_MULT, 0, 0]);
+    expect(r.vector).toEqual([NO_HEALING_MULT, GLASS_JAW_MAX_HEALTH_MULT, 0, 0, 1, 1]);
   });
 
   it("R-1.18/R-1.19: carnival folds Puffed Up and Shy Gems, and nothing else", () => {

@@ -12,3 +12,7 @@ export const PUFFED_UP_RENDER_SCALE = 1.6;
 export const SHY_GEMS_FLEE_SPEED_MPS = 4.0;
 /** R-1.19 — `shy_gems`: the flee band's outer edge, as a multiple of the pickup radius. */
 export const SHY_GEMS_FLEE_RADIUS_MULT = 2.0;
+/** R-1.20 — `brutal`: every enemy-faction hit on the player is multiplied by this. */
+export const BRUTAL_ENEMY_DAMAGE_MULT = 1.5;
+/** R-1.20 — `swarm`: the effective spawn rate (`R-11.17`) is multiplied by this. */
+export const SWARM_SPAWN_MULT = 1.5;

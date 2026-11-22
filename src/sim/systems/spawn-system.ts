@@ -125,6 +125,7 @@ const worldView = {
   stageWaveIndex: 0,
   roundIndex: 0,
   eventSpawnMult: 1,
+  spawnRateMult: 1,
   weightColumn: undefined as RegionWeightKey | undefined,
   concurrentEnemiesAlive: 0,
   livePooledEnemies: 0,
@@ -366,6 +367,8 @@ export const SpawnSystem: SystemDef = {
     worldView.stageWaveIndex = world.stage.waveIndex;
     worldView.roundIndex = world.round.roundIndex;
     worldView.eventSpawnMult = world.round.eventSpawnMult;
+    // `R-1.20`: the challenge's spawn-rate factor, a frozen run constant.
+    worldView.spawnRateMult = world.progression.challenge.spawnRateMult;
     // `R-26.4`: a Classic region may name the `R-11.16` column its waves draw from.
     worldView.weightColumn = regionWeightColumn(world.stage);
     // `R-11.15`, `R-18.3`: the ring is tested against the loaded region, never an empty arena.

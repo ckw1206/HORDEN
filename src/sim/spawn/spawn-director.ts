@@ -121,6 +121,8 @@ export interface SpawnDirectorWorld {
   readonly weightColumn?: RegionWeightKey | undefined;
   /** `world.round.eventSpawnMult` (`R-11.17`); omitted means `1.0`. */
   readonly eventSpawnMult?: number;
+  /** The run's challenge spawn-rate factor (`R-1.20`, `R-11.17`); omitted means `1.0`. */
+  readonly spawnRateMult?: number;
   /** Enemy rows alive (`R-11.14`; summons out per `R-5.16`, materialised boss in per `R-12.1`). */
   readonly concurrentEnemiesAlive: number;
   /** Live pooled enemies, versus `POOL_ENEMY_CAPACITY` (`R-18.17`). */
@@ -314,6 +316,7 @@ export function stepSpawnDirector(
   // `R-19.1`: a reader that needs a round while none has started clamps to 1.
   const roundIndex = world.roundIndex === undefined || world.roundIndex < 1 ? 1 : world.roundIndex;
   const eventSpawnMult = world.eventSpawnMult ?? 1.0;
+  const spawnRateMult = world.spawnRateMult ?? 1.0;
 
   // `R-1.12`: the Survival elite window advances on run time.
   if (state.mode === "survival") {
@@ -331,8 +334,14 @@ export function stepSpawnDirector(
     state.waveSpawnMult = scratch.throttle.waveSpawnMult;
 
     // `R-11.13`: accrue, then clamp — excess is discarded, never banked.
-    // `R-11.17`: effective rate is `spawnBudgetRate × waveSpawnMult × eventSpawnMult`.
-    const rate = LIVE_TUNING.spawnBaseRate * d * scratch.throttle.rateMultiplier * eventSpawnMult;
+    // `R-11.17`: effective rate is `spawnBudgetRate × waveSpawnMult × eventSpawnMult`, times
+    // the challenge's `spawnRateMult` (`R-1.20`). The caps below are unchanged (`R-11.14`).
+    const rate =
+      LIVE_TUNING.spawnBaseRate *
+      d *
+      scratch.throttle.rateMultiplier *
+      eventSpawnMult *
+      spawnRateMult;
     const accrued = state.budget + rate / TICKS_PER_SECOND;
     state.budget = accrued > SPAWN_BUDGET_BACKLOG_MAX ? SPAWN_BUDGET_BACKLOG_MAX : accrued;
 

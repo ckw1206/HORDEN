@@ -2649,6 +2649,18 @@
 - **Reversal:** remove the `settleDeaths` call in `stage-system.ts` (and fold `settleDeaths` back into `RewardSystem.run`), the R-15.4 amendment, the `02-simulation.md` §5.4 sentence and the test.
 - **Date:** 2026-11-22.
 
+## D-584 — Brutal, Swarm and Gauntlet: three pressure challenges on the challenge layer (rules R-1.20, R-1.17, R-6.13, R-11.17)
+
+- **Source:** D-452 left brief §8.3's "increased enemy damage" and "increased enemy density" unbuilt for want of hooks in the damage pipeline and the spawn director. This change adds those two hooks and the challenges that use them.
+- **Decision:** two new effect fields, each neutral at 1 and multiplied in the fold (R-1.17): `enemyDamageMult` and `spawnRateMult`, appended in that order to the hashed vector after the four existing sim fields. `brutal` sets `enemyDamageMult = BRUTAL_ENEMY_DAMAGE_MULT = 1.5`; `swarm` sets `spawnRateMult = SWARM_SPAWN_MULT = 1.5`. Shipped challenges `brutal`, `swarm` and `gauntlet` (both modifiers), listed after `iron_diet` and `carnival`, so Camp shows them with no UI change.
+  - **Brutal's reach:** every instance aimed at the player that has an attacker (`sourceHandle` set): enemy and elite attacks, enemy on-hit effects, boss moves and boss-owned hazards. It is one more factor at R-6.13's `5b`, after the floor and the cap, so a Brutal hit is exactly 1.5 times the same hit with no challenge. An instance with no attacker (a status tick, a round event's environmental strike) is unchanged, so a Burn applied by an enemy ticks at its usual rate.
+  - **Swarm's reach:** R-11.17's effective rate only. The caps (R-11.14), the backlog clamp (R-11.13), R-11.24's round-start burst, R-1.7's guaranteed elites and R-1.12's Survival elite window are untouched.
+- **Wiring outside the two named sites:** the pipeline cannot see who the player is, and the director reads a world view, so `damage-system.ts` passes the multiplier to `runPipeline` for hits on the player and `spawn-system.ts` copies the run's `spawnRateMult` into the director's view. Each is a few lines.
+- **Effect on hashes:** none for a run with no challenge: the factor is exactly 1 and the vector is folded only when a challenge is present (`pnpm run test:determinism` passes with `golden.bin` and `rich.bin` unchanged). A run on `iron_diet` or `carnival` hashes differently from before, because its vector is two entries longer; no recorded replay carries a challenge.
+- **Tests:** `tests/unit/challenges/challenge-pressure.test.ts` (the fold, a Brutal hit through `DamageSystem`, Swarm's rate on the director and through `SpawnSystem`, the cap under Swarm); `tests/browser/challenge-camp.spec.ts` checks Camp lists the three and that Gauntlet's description shows.
+- **Reversal:** delete the five record files, the two fields and constants, the `5b` factor and the rate factor with their wiring, R-1.20 and its §17 rows, and restore R-1.17's five-field sentence.
+- **Date:** 2026-11-22. The coordinator's ruling, owner to confirm.
+
 ## D-586 — Settle adds whole Essence; the load repair floors a fractional currency field (rules R-15.4 amendment, R-9.6, R-15.10)
 
 - **Source:** a fractional Essence total wiped the whole balance. At the level cap R-9.6 banks `amount × XP_ORB_VALUE_TO_ESSENCE` per XP award, so `RunResult.essenceEarned` can be fractional. The settle added it unrounded, and on the next load `validateCurrencyDoc` repaired the non-integer balance (declared integer ≥ 0, `12-save.md` §2.1) to `0`: `{ essenceBalance: 742.5 }` loaded as `0`.

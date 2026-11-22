@@ -36,6 +36,8 @@ const EFFECT_FIELDS = [
   "enemyRenderScale",
   "orbFleeSpeedMps",
   "orbFleeRadiusMult",
+  "enemyDamageMult",
+  "spawnRateMult",
 ] as const;
 
 function textIssues(

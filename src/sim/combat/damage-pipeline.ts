@@ -96,11 +96,17 @@ export function rollEvasion(
  * `combatRng` is the `STREAM_COMBAT` stream, drawn from only when the instance
  * is crit-eligible (`R-6.3`). `events`, when supplied, receives the step-8
  * `DamageDealt` publication (`R-6.12`).
+ *
+ * `enemyDamageMult` is the run's challenge multiplier (`R-1.20`) when the defender is the
+ * player, and `1` otherwise. It joins `5b` as one more factor on an instance with an attacker
+ * (an enemy, a boss, or a hazard an enemy owns); an instance with no attacker (a status tick,
+ * a round event) keeps `M` alone. A friendly instance never reaches `5b` (`R-6.11`).
  */
 export function runPipeline(
   instance: DamageInstance,
   combatRng: Rng,
   events?: Pick<EventSink, "emit">,
+  enemyDamageMult = 1,
 ): DamageInstance {
   // --- stage 0: resolve (already populated by the constructor) ---
   // R-6.11: a friendly/self instance is not eligible to deal damage. It is
@@ -152,9 +158,11 @@ export function runPipeline(
   // 5c: per-hit cap — 0 means UNCAPPED (R-12.10), else min(D5f, cap)
   const d5c = instance.damageCapPerHit === 0 ? d5f : Math.min(d5f, instance.damageCapPerHit);
 
-  // 5b: amplifier — D5b = D5c × M, and D5b IS finalDamage, set once (R-6.1, R-8.7)
+  // 5b: amplifier — D5b = D5c × M, and D5b IS finalDamage, set once (R-6.1, R-8.7);
+  // an attacker's hit on the player also takes the challenge factor (R-1.20).
   const m = incomingMultiplier(instance.shockStacks, instance.vulnStacks);
-  instance.finalDamage = d5c * m;
+  const challenge = instance.sourceHandle === null ? 1 : enemyDamageMult;
+  instance.finalDamage = d5c * m * challenge;
   instance.working = instance.finalDamage;
 
   // ===== end of R-6.13's window =====

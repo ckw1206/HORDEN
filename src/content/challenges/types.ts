@@ -17,6 +17,10 @@ export interface ChallengeEffects {
   readonly orbFleeSpeedMps: number;
   /** R-1.19 — the flee band's outer edge as a multiple of the pickup radius; neutral 0. */
   readonly orbFleeRadiusMult: number;
+  /** R-1.20 — multiplies every enemy-faction hit on the player (`R-6.13` step `5b`); neutral 1. */
+  readonly enemyDamageMult: number;
+  /** R-1.20 — multiplies `R-11.17`'s effective spawn rate; neutral 1. */
+  readonly spawnRateMult: number;
 }
 
 /** One modifier record (R-1.17). */
