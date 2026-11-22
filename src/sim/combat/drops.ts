@@ -113,8 +113,8 @@ export function latchReward(ledger: RewardLedger, slot: number, handle: EntityHa
  * module needs no upward import. */
 export interface RewardRun {
   essenceEarned: number;
-  /** `R-1.21` — the run's challenge reward multiplier; absent means 1. */
-  readonly challenge?: { readonly rewardMult: number };
+  /** `R-1.21` — the run's challenge reward multiplier, 1 with no challenge; required, so no caller pays ×1 by omission. */
+  readonly challenge: { readonly rewardMult: number };
 }
 
 /** The seeded stream surface the reward step draws from (`R-16.1`). */
@@ -187,7 +187,7 @@ export function grantKillRewards<R extends RewardRun>(
   // `R-1.21`: a challenge's reward multiplier scales the award once, with no floor. The award
   // does not pass through `bankEssence`, so it is never multiplied a second time.
   if (rollSucceeds(claim.essenceDropChance, rng)) {
-    const mult = run.challenge?.rewardMult ?? 1;
+    const mult = run.challenge.rewardMult;
     run.essenceEarned += mult === 1 ? claim.essenceValue : claim.essenceValue * mult;
   }
 

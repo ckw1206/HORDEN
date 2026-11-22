@@ -22,7 +22,12 @@ import {
 } from "@/sim/progression";
 
 function bank(): EssenceBank {
-  return { essenceEarned: 0, essenceLedger: createEssenceLedger(), essenceSettled: false };
+  return {
+    essenceEarned: 0,
+    essenceLedger: createEssenceLedger(),
+    essenceSettled: false,
+    challenge: { rewardMult: 1 },
+  };
 }
 
 /** `05` §7.5's Classic victory, inputs read from `R-9.1`/`R-1.10`/`R-9.10` owners. */

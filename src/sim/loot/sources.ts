@@ -64,8 +64,8 @@ export interface LootWorld {
     readonly playerZ: number;
     /** The run's orbs (XP orbs and heal globes), for `R-23.30`'s vacuum. */
     readonly orbs: readonly OrbMagnet[];
-    /** `R-1.21` — the run's challenge reward multiplier; absent means 1. */
-    readonly challenge?: { readonly rewardMult: number };
+    /** `R-1.21` — the run's challenge reward multiplier, 1 with no challenge; required, so no caller pays ×1 by omission. */
+    readonly challenge: { readonly rewardMult: number };
     /** `R-1.21` — the unpaid fraction of a gold unit carried between gold drops. */
     goldRewardRemainder: number;
   };
@@ -171,7 +171,7 @@ function dropGold(
   // fraction carried to the next drop, so the run's gold is the multiple over the run. At 1 the
   // drop is as given and the carry is never touched.
   const progression = world.progression;
-  const mult = progression.challenge?.rewardMult ?? 1;
+  const mult = progression.challenge.rewardMult;
   let paid = amount;
   if (mult !== 1) {
     const owed = amount * mult + progression.goldRewardRemainder;

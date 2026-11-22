@@ -52,7 +52,13 @@ function makeWorld(
     playerClass: { classId: "archer" },
     difficultySetting: setting,
     round: { roundIndex: 1 },
-    progression: { playerX: 0, playerZ: 0, orbs, goldRewardRemainder: 0 },
+    progression: {
+      playerX: 0,
+      playerZ: 0,
+      orbs,
+      challenge: { rewardMult: 1 },
+      goldRewardRemainder: 0,
+    },
   };
   return { world, events, emit: { emit: (e) => void events.push(e as unknown as GameEvent) } };
 }
