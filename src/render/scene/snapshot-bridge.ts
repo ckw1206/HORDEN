@@ -566,6 +566,7 @@ export function createSnapshotBridge(
         projTick.fill(-1);
         yawSeen.fill(0);
         ground[GROUND_SET] = 0;
+        classLane = playerVisual;
       }
       if (!hasLast || snapshot.tick !== lastTick) {
         const recycled = prev;

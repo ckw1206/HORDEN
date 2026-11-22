@@ -296,6 +296,13 @@ describe("snapshot bridge player — 09 §3.1, 09 §5.2", () => {
       bridge.reset();
       bridge.update(makeSnapshot([basicRow(1, 3)], { tick: 1, alpha: 0, player: { index: 0 } }));
       expect(bridge.player.lane).toBe(MESH_KIND.PLAYER);
+      // A smaller tick is a new run, as `reset` is: the default until a player row arrives.
+      bridge.update(makeSnapshot([alive], { tick: 5, alpha: 0, player: { index: 7 } }));
+      expect(bridge.player.lane).toBe(cls);
+      bridge.update(makeSnapshot([basicRow(1, 3)], { tick: 2, alpha: 0, player: { index: 0 } }));
+      expect(bridge.player.lane).toBe(MESH_KIND.PLAYER);
+      bridge.update(makeSnapshot([alive], { tick: 3, alpha: 0, player: { index: 7 } }));
+      expect(bridge.player.lane).toBe(cls);
     }
   });
 });
