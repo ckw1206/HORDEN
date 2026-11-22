@@ -50,7 +50,7 @@ The run settle is the one flow below that emits a lane-D event; the camp's tree 
 
 | Flow | Trigger | Write | Commit-completion event (lane D) |
 |---|---|---|---|
-| Run settle | `RunEnded` (lane S; the frozen `RunResult` of §6 is read alongside it) | Add run Essence to balance, bump statistics, apply unlocks earned this run (one transaction, R-18.8) | `RunResultCommitted { runId, essenceAdded, newBalance }` |
+| Run settle | `RunEnded` (lane S; the frozen `RunResult` of §6 is read alongside it) | Add the run's whole Essence to balance (the settled amount, R-15.4; `DECISIONS.md` D-586), bump statistics, apply unlocks earned this run (one transaction, R-18.8) | `RunResultCommitted { runId, essenceAdded, newBalance }` |
 | Meta purchase | **Retired** (R-15.15, `DECISIONS.md` D-576): the Lab is removed | — | — (`MetaUpgradePurchased` is a retired catalogue row, `02` §8.2) |
 
 Creature unlocks earned by a run are written in the run-settle transaction, not a second write.
@@ -562,7 +562,7 @@ At `RUN_RESULTS`, the SaveService:
 
 1. Receives `RunEnded` (`02` §8.2: `outcome, runTimeS, tick`) as the run-end **trigger**, and is handed the frozen `RunResult` payload (§6.4) — a read of the in-memory payload, not an event field, since no catalogue row carries a `RunResult`.
 2. Reads `result.essenceEarned` and `result.essenceBySource`.
-3. Adds `essenceEarned` to the durable balance.
+3. Adds the settled amount of `essenceEarned` to the durable balance: the whole Essence of R-15.4's amendment (`DECISIONS.md` D-586), not the possibly fractional in-run total (R-9.6). `essenceAdded` in step 7 is the same value.
 4. Applies `result.unlocksEarned` to the durable unlock set.
 5. Applies the run's counters to durable statistics (section 11), field by field from the frozen payload — §11.2 is the authoritative list of which field feeds which counter. The `RunResult` interface (§6) has no single `statisticsDelta` field, so the step points at §11.2.
 6. Persists **once** (a single IndexedDB transaction).
@@ -745,7 +745,7 @@ interface RunStats {              // run-scoped; folds into PersistentStats at s
 | `totalPlaytimeS` | settle, `+= result.runTimeS` | `RunEnded` |
 | `bestSurvivalTimeS` | settle, `max(current, result.survivalSeconds)` | `RunEnded` |
 | `bestRunScore` | settle, `max(current, result.score)` | `RunEnded` |
-| `totalEssenceEarned` | settle, `+= result.essenceEarned` | `RunResultCommitted` |
+| `totalEssenceEarned` | settle, `+=` the settled amount of `result.essenceEarned`, the same whole Essence the balance receives (R-15.4 amendment, `DECISIONS.md` D-586) | `RunResultCommitted` |
 
 > `stagesCompleted` is **derived**: `12` §2.5 defines it as the count of D5 (`progress.stages`) completed entries and `12` §5.4 recomputes it from D5 at load. What remains `05`'s rule is *when a stage entry is recorded* — `R-1.11`'s victory clause (a); the independent `+= 1` count is not `05`'s to state.
 
