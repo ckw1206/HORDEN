@@ -2884,6 +2884,17 @@
 - **Reversal:** restore the six strings in `src/ui/hub/hub-strings.ts` and the docs lines.
 - **Date:** 2026-11-22. The owner's ruling.
 
+## D-593 — Each bound boss is published on its own model lane; no enemy or boss model is removed (rules R-1.12, R-12.1, `16` §12.1, `09` §11.9)
+
+- **Source:** the owner reported that from the second boss spawn on, the bosses turn into the old boss model, and asked to remove every old enemy model no longer needed.
+- **Cause:** `sim/snapshot/mesh-kind-lanes` gave a `Boss` row its own boss's lane only when that row was the store's lowest-slot entry, on the assumption that one boss is live at a time. A Survival boss comes due while the previous one may still live (R-1.12; the start guard blocks only a second encounter of the same `BossDef`), so the store holds two encounters and the higher-slot boss was published on the generic `BOSS` lane. Two rows then shared that lane, `render/scene/boss-actors` draws a lane's model only for exactly one boss, and both bosses fell back to the lane's procedural placeholder (`09` §11.9).
+- **Decision 1:** a boss row's lane is the `BossDef` lane of the encounter bound at that row's slot, found by walking the store's entries in slot order (`entryAtRank`, no allocation). The generic `BOSS` lane stays the fallback for a row with no bound encounter.
+- **Decision 2:** no model file, recipe or loader is removed. Every committed enemy and boss `.glb` is named by `ENEMY_MODEL_FILES` or `BOSS_FILES`. The procedural demon and boss recipes are the documented fallback for a missing or failed `.glb` (`09` §3.1, §11.9), the registry requires one recipe per lane, and enemy sizing reads `DEMON_DIMS`, so none of them is unused. Removing the fallback is the owner's call.
+- **Effect on hashes:** none. The lane is presentation data, not hashed (`16` §12.1), and `pnpm run test:determinism` is unchanged.
+- **Tests:** `tests/unit/snapshot/mesh-kind-lanes.test.ts` (two bosses bound in one world, in both slot orders, each published on its own lane); `tests/browser/boss-models.spec.ts` (a run with both bosses spawned through the dev admin draws neither as a placeholder; writes `tmp/second-boss.png`).
+- **Reversal:** restore the lowest-entry read in `bossLane`.
+- **Date:** 2026-11-22. Keeping the procedural fallback recipes is the coordinator's call, owner to confirm.
+
 ## D-595 — The Archer's bow is turned the right way round at load; the build script is corrected (design `09` §15.5, `23` §8)
 
 - **Source:** the owner reported that the Archer holds the bow backwards. Measured on the shipped `archer.glb` (posed in three.js, the vertices weighted fully to `hand_l`): in the `attack` pose the string (`slot_metal`) is 0.20 m on the target's side of the grip wrap (`slot_wood`), and the grip sits 0.17 m behind the wrist joint while the string sits in the palm. Every clip shows the same flip: the bow is turned 180° about its long axis. The limbs are vertical as intended; the hand is not mirrored and the clip is not at fault.

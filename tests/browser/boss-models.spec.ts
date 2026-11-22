@@ -3,6 +3,7 @@ import { mkdirSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { collectErrors, assertNoErrors } from "./m0-canvas.assert";
+import { beginRun } from "./p2-flow";
 
 /**
  * `@BossModels` — the rigged boss models in the run renderer (`23` §8). The renderer is driven
@@ -122,3 +123,56 @@ for (const boss of BOSSES) {
     assertNoErrors(diagnostics);
   });
 }
+
+interface AdminHandle {
+  actions: Record<string, (...a: unknown[]) => void>;
+  state(): { readout: { enemies: number; render: { enemiesDrawn: number } } };
+}
+
+/**
+ * Two bosses alive in one run, as when a Survival boss comes due while the last one still lives
+ * (`R-1.12`). Each must be drawn as its own rigged model: an instanced placeholder boss counts in
+ * `enemiesDrawn` (`09` §11.9), so with no other enemy left the two counts differ by exactly the
+ * two boss rows. The screenshot is written to `tmp/second-boss.png`.
+ */
+test("@BossModels a second boss alive beside the first is drawn as its own rigged model", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const diagnostics = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto("/");
+  await beginRun(page);
+  await page.waitForFunction(
+    () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
+  );
+  await page.evaluate(() => {
+    const act = (window as unknown as { __hordenAdmin: AdminHandle }).__hordenAdmin.actions;
+    act["setFlag"]!("godMode", true);
+    act["setFlag"]!("freezeEnemies", true);
+    act["spawnBoss"]!("guardian_rootbeast", 24);
+    act["spawnBoss"]!("finalboss_rootheart", 9);
+  });
+  const placeholders = (): Promise<number> =>
+    page.evaluate(() => {
+      const admin = (window as unknown as { __hordenAdmin: AdminHandle }).__hordenAdmin;
+      admin.actions["killAll"]!();
+      const { enemies, render } = admin.state().readout;
+      // Two boss rows on the field, neither drawn as an instanced placeholder.
+      return enemies === 2 ? render.enemiesDrawn : -1;
+    });
+  await expect.poll(placeholders, { timeout: 60_000, intervals: [250] }).toBe(0);
+  // A lane whose model is still loading is also held at zero size: the count must stay at zero
+  // once every model has had time to load.
+  await page.waitForTimeout(4_000);
+  await expect.poll(placeholders, { timeout: 20_000, intervals: [250] }).toBe(0);
+  // Close any level-up overlay so the screenshot shows the field.
+  const card = page.getByTestId("level-up-card-0");
+  if (await card.isVisible()) await card.click();
+  mkdirSync(resolve(ARTIFACTS, "../../tmp"), { recursive: true });
+  const shot = resolve(ARTIFACTS, "../../tmp/second-boss.png");
+  await page.screenshot({ path: shot });
+  expect(statSync(shot).size).toBeGreaterThan(0);
+  assertNoErrors(diagnostics);
+});

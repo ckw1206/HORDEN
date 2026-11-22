@@ -108,6 +108,26 @@ describe("boss lanes match 16 §12.1", () => {
       expect(publishedLane(h, handle), def.id).toBe(BOSS_LANE_16[def.id]);
     }
   });
+  it("publishes each of two bound bosses on its own lane, whichever holds the lower slot", () => {
+    // A Survival boss comes due while the previous one still lives (R-1.12), so the Boss store
+    // holds two encounters; each boss's lane comes from its own encounter, not the first one's.
+    for (const order of [BOSS_DEFS, BOSS_DEFS.slice().reverse()]) {
+      const h = run();
+      h.step(1);
+      const world = h.sim.world;
+      const store = world.stores.byName.get("Boss") as BossStore;
+      const transforms = world.stores.byName.get("Transform") as TransformStore;
+      const handles = order.map((def, i) => {
+        const handle = world.handles.alloc();
+        store.bind(handle, startBossEncounter(world, def, 1, 1, handle));
+        transforms.place(handle >>> 0, { x: 4 + i, z: 5 }, 0);
+        return handle;
+      });
+      for (let i = 0; i < order.length; i += 1) {
+        expect(publishedLane(h, handles[i]!), order[i]!.id).toBe(BOSS_LANE_16[order[i]!.id]);
+      }
+    }
+  });
 });
 
 describe("creature lanes match 16 §12.1", () => {

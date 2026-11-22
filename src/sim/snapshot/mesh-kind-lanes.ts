@@ -128,8 +128,11 @@ interface EnemyArchetypeColumn {
   archetypeCodeAt?(index: number): number | undefined;
 }
 
-interface BossLowestEntry {
-  lowestEntry?():
+interface BossEntries {
+  readonly size?: number;
+  entryAtRank?(
+    i: number,
+  ):
     | { readonly handle: number; readonly encounter: { readonly def: { readonly id: string } } }
     | undefined;
 }
@@ -144,14 +147,21 @@ function laneFrom(
 }
 
 /**
- * A boss's lane: the lowest bound encounter's `BossDef` when it is the one in slot
- * `index` (one gate boss is live at a time), else the generic boss lane. Reads
- * `lowestEntry`, which allocates nothing.
+ * A boss's lane: the `BossDef` of the encounter bound at slot `index`, else the generic
+ * boss lane. Two encounters can be bound at once (a Survival boss due while the last one
+ * lives, `R-1.12`), so the walk checks every entry, not only the lowest. Reads
+ * `entryAtRank`, which allocates nothing.
  */
 function bossLane(store: unknown, index: number, fallback: MeshKindId): MeshKindId {
-  const entry = (store as BossLowestEntry | undefined)?.lowestEntry?.();
-  if (entry === undefined || idx(entry.handle as EntityHandle) !== index) return fallback;
-  return laneFrom(LANE_BY_BOSS_ID, entry.encounter.def.id, fallback);
+  const bosses = store as BossEntries | undefined;
+  const size = bosses?.size ?? 0;
+  for (let i = 0; i < size; i += 1) {
+    const entry = bosses!.entryAtRank?.(i);
+    if (entry !== undefined && idx(entry.handle as EntityHandle) === index) {
+      return laneFrom(LANE_BY_BOSS_ID, entry.encounter.def.id, fallback);
+    }
+  }
+  return fallback;
 }
 
 /**
