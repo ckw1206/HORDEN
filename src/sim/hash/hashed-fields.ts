@@ -885,6 +885,14 @@ export const RUN_PROGRESSION_PLACEMENT = {
     reader: (run: RunProgression) => (run.guaranteeSpent ? 1 : 0),
     foldWhen: (run: RunProgression) => run.guaranteedOffers.length > 0,
   },
+  // `R-1.21` — the unpaid fraction of a gold unit, carried to the next gold drop. It is state
+  // only while the reward multiplier is not 1, and folded only then, so a run with no reward
+  // multiplier keeps its hash.
+  goldRewardRemainder: {
+    hashed: true,
+    reader: (run: RunProgression) => run.goldRewardRemainder,
+    foldWhen: (run: RunProgression) => run.challenge.rewardMult !== 1,
+  },
   killsByTier: {
     hashed: false,
     excluded:
@@ -974,6 +982,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "tunings",
   "guaranteedOffers",
   "guaranteeSpent",
+  "goldRewardRemainder",
 ] as const;
 
 /** The element union of {@link RUN_PROGRESSION_FOLD_ORDER}. */

@@ -105,9 +105,9 @@ export function bankEssence(
   at?: EssenceBankedAt,
 ): void {
   if (bank.essenceSettled || amount === 0) return;
-  // R-1.21: a challenge's reward multiplier scales the award, floored; with none it is as given.
+  // R-1.21: a challenge's reward multiplier scales the award, with no floor; at 1 it is as given.
   const mult = bank.challenge?.rewardMult ?? 1;
-  if (mult !== 1) amount = Math.floor(amount * mult);
+  if (mult !== 1) amount *= mult;
   bank.essenceLedger[SLOT[source]] = (bank.essenceLedger[SLOT[source]] ?? 0) + amount;
   bank.essenceEarned += amount;
   if (at !== undefined) emitEssenceBanked(at, source, amount, bank.essenceEarned);

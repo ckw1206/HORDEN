@@ -66,6 +66,8 @@ export interface LootWorld {
     readonly orbs: readonly OrbMagnet[];
     /** `R-1.21` — the run's challenge reward multiplier; absent means 1. */
     readonly challenge?: { readonly rewardMult: number };
+    /** `R-1.21` — the unpaid fraction of a gold unit carried between gold drops. */
+    goldRewardRemainder: number;
   };
 }
 
@@ -165,9 +167,17 @@ function dropGold(
     px += LOOT_SCATTER_RADIUS_M * trig.cos;
     pz += LOOT_SCATTER_RADIUS_M * trig.sin;
   }
-  // `R-1.21`: a challenge's reward multiplier scales the drop, floored; with none it is as given.
-  const mult = world.progression.challenge?.rewardMult ?? 1;
-  const paid = mult === 1 ? amount : Math.floor(amount * mult);
+  // `R-1.21`: a challenge's reward multiplier scales the drop; the whole part is paid and the
+  // fraction carried to the next drop, so the run's gold is the multiple over the run. At 1 the
+  // drop is as given and the carry is never touched.
+  const progression = world.progression;
+  const mult = progression.challenge?.rewardMult ?? 1;
+  let paid = amount;
+  if (mult !== 1) {
+    const owed = amount * mult + progression.goldRewardRemainder;
+    paid = Math.floor(owed);
+    progression.goldRewardRemainder = owed - paid;
+  }
   spawnGold(world.loot, world.progression.orbs, paid, px, pz, world.tick, events);
 }
 

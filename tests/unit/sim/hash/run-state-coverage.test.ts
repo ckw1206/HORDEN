@@ -179,6 +179,12 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
     run.guaranteedOffers = ["up_new_umbral_darts"];
     run.guaranteeSpent = true;
   },
+  // R-1.21: the gold carry; folded only while the reward multiplier is not 1, so the challenge is
+  // set too. The test below isolates the carry on a world that already has the challenge.
+  goldRewardRemainder: (run) => {
+    (run as { challenge: RunProgression["challenge"] }).challenge = resolveChallenge("brutal");
+    run.goldRewardRemainder = 0.5;
+  },
   orbs: (run) => {
     run.orbs.push({ value: 1, magnetState: "idle", x: 1, y: 0, z: 0 });
   },
@@ -336,6 +342,15 @@ describe("sim/hash: every field classified =hashed in a world-resident row is fo
       );
     },
   );
+
+  it("R-1.21: goldRewardRemainder alone changes the hash of a run whose reward multiplier is not 1", () => {
+    const base = freshWorld();
+    (base.progression as { challenge: RunProgression["challenge"] }).challenge =
+      resolveChallenge("brutal");
+    const h0 = stateHash(base);
+    base.progression.goldRewardRemainder = 0.5;
+    expect(stateHash(base)).not.toBe(h0);
+  });
 
   it("the mutation set covers exactly the hashed classifications, no extras", () => {
     // The other direction (`AGENTS.md` §6): a mutator for a field the manifest

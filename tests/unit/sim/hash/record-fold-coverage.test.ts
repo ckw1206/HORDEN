@@ -204,7 +204,7 @@ describe("R-16.5: the fold order is an explicit list, never Object.keys", () => 
     // so a reordering that changed every hash is a deliberate, visible edit.
     expect(RUN_PROGRESSION_FOLD_ORDER[0]).toBe("level");
     expect(RUN_PROGRESSION_FOLD_ORDER[RUN_PROGRESSION_FOLD_ORDER.length - 1]).toBe(
-      "guaranteeSpent",
+      "goldRewardRemainder",
     );
   });
 

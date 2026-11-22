@@ -4,9 +4,9 @@
  * A seeded Classic Normal bot run is played with no challenge, then again with the run's
  * challenge record set to Gauntlet's reward fields and neutral combat fields (enemy damage and
  * spawn rate 1), so the two runs play the same ticks and differ only in what they pay. Each
- * award is floored on its own (R-1.21); every award is a whole number (checked on the plain
- * run's announced awards), so each per-award floor of 2 × the award is exactly 2 × it and every
- * ledger slot is exactly twice the plain run's. An award multiplied twice would pay four times.
+ * Essence award is multiplied with no floor (R-1.21), so every ledger slot is exactly twice the
+ * plain run's, and each gold drop pays its whole part with the fraction carried, which at 2 ×
+ * carries nothing. An award multiplied twice would pay four times.
  * A victory adds one Mending Sigil to the loot ledger, a loss adds none, and nothing is banked
  * after `RunEnded`. A real Gauntlet run keeps R-15.4: the result's Essence equals the
  * ledger's sum.
@@ -164,18 +164,19 @@ describe("R-1.21: challenge rewards", () => {
     );
   });
 
-  it("R-1.21: bankEssence floors each award at the multiplier, once, and banks nothing after settle", () => {
+  it("R-1.21: bankEssence multiplies each award once with no floor, and banks nothing after settle", () => {
     const bank = {
       essenceEarned: 0,
       essenceLedger: createEssenceLedger(),
       essenceSettled: false,
       challenge: { rewardMult: 1.5 },
     };
-    // floor(1.5 × 3) + floor(1.5 × 1) = 4 + 1, not floor(1.5 × 4) = 6.
+    // 1.5 × 3 + 1.5 × 1 = 4.5 + 1.5 = 6; a per-award floor would pay 4 + 1 = 5.
     bankEssence(bank, "regionClear", 3);
+    expect(bank.essenceEarned).toBe(4.5);
     bankEssence(bank, "regionClear", 1);
-    expect(essenceFor(bank, "regionClear")).toBe(5);
-    expect(bank.essenceEarned).toBe(5);
+    expect(essenceFor(bank, "regionClear")).toBe(6);
+    expect(bank.essenceEarned).toBe(6);
     settleRunEssence(bank, { mode: "classic", outcome: "victory", regionsCleared: 1, score: 0 });
     const settled = bank.essenceEarned;
     bankEssence(bank, "skip", 10);
@@ -184,7 +185,7 @@ describe("R-1.21: challenge rewards", () => {
   });
 
   it(
-    "R-1.21/R-15.4: a Gauntlet-paid victory banks each award floored at 2 ×, once, plus one Mending Sigil, and nothing after RunEnded",
+    "R-1.21/R-15.4: a Gauntlet-paid victory banks each award at 2 ×, once, plus one Mending Sigil, and nothing after RunEnded",
     { timeout: 120_000 },
     () => {
       const plain = play(WIN_SEED);
@@ -195,7 +196,7 @@ describe("R-1.21: challenge rewards", () => {
       expect(paid.result.outcome).toBe("victory");
       expect(paid.result.totalKills).toBe(plain.result.totalKills);
 
-      // Whole-number awards, so the per-award floor sum is exactly 2 × each slot and the total.
+      // Each award is doubled with no floor, so each slot and the total are exactly 2 ×.
       expect(plain.awards.length).toBeGreaterThan(0);
       expect(plain.awards.every((a) => Number.isInteger(a))).toBe(true);
       expect(plain.ledger.every((v) => Number.isInteger(v))).toBe(true);
@@ -205,7 +206,7 @@ describe("R-1.21: challenge rewards", () => {
       expect(plain.ledger[ESSENCE_SOURCES.indexOf("kill")]).toBeGreaterThan(0);
       expect(plain.ledger[ESSENCE_SOURCES.indexOf("runComplete")]).toBeGreaterThan(0);
 
-      // Gold: every drop is floored at 2 ×; the drops are integers, so the total is 2 ×.
+      // Gold: every drop is a whole number, so 2 × it carries no fraction and the total is 2 ×.
       expect(plain.result.loot.gold).toBeGreaterThan(0);
       expect(paid.result.loot.gold).toBe(plain.result.loot.gold * GAUNTLET_REWARD_MULT);
 

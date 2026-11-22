@@ -219,6 +219,12 @@ export interface RunProgression {
   essenceLedger: number[];
   /** `R-15.4` — set once the run-end awards are banked; freezes the ledger. */
   essenceSettled: boolean;
+  /**
+   * `R-1.21` — the fraction of a gold unit a challenge's reward multiplier has earned but not
+   * yet paid; each gold drop pays the whole part of `amount × rewardMult` plus this and keeps
+   * the rest. Stays 0 when `rewardMult` is 1. Starts at 0 every run.
+   */
+  goldRewardRemainder: number;
   /** The live XP orbs (`R-9.2`); removed on collection. */
   orbs: OrbState[];
   /** The reusable storage `orbs` draws from; not gameplay state ({@link OrbPool}). */
@@ -314,6 +320,7 @@ export function createRunProgression(challenge: ResolvedChallenge = NO_CHALLENGE
     essenceEarned: 0,
     essenceLedger: createEssenceLedger(),
     essenceSettled: false,
+    goldRewardRemainder: 0,
     orbs: [],
     orbPool: createOrbPool(),
     playerX: 0,
