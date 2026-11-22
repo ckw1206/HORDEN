@@ -39,6 +39,8 @@ import {
   settleRunEssence,
   type RunResult,
 } from "@/sim/progression";
+import { createFixtureSpec } from "../../harness/content-fixture";
+import { makeSim } from "../../harness/make-sim";
 import { PlayBot, driveRun } from "../../harness/play-bot";
 
 /** The seed `tests/headless/victory-tick-essence.test.ts` wins on this build. */
@@ -346,4 +348,63 @@ describe("R-1.21: each multiply site, alone", () => {
     // Doubling is exact in binary, so Gauntlet's total is exactly twice the plain total.
     expect(capped("gauntlet")).toBe(plain * GAUNTLET_REWARD_MULT);
   });
+});
+
+describe("R-1.21: Survival", () => {
+  it("R-1.21/R-15.6: the survivalScore Essence is multiplied by rewardMult", () => {
+    const settled = (rewardMult: number) => {
+      const bank = {
+        essenceEarned: 0,
+        essenceLedger: createEssenceLedger(),
+        essenceSettled: false,
+        challenge: { rewardMult },
+      };
+      settleRunEssence(bank, {
+        mode: "survival",
+        outcome: "failure",
+        regionsCleared: 0,
+        score: 1050,
+      });
+      return essenceFor(bank, "survivalScore");
+    };
+    // floor(1050 / 100) = 10, then × rewardMult.
+    expect([settled(1), settled(1.5), settled(GAUNTLET_REWARD_MULT)]).toEqual([10, 15, 20]);
+  });
+
+  it(
+    "R-1.21: a Gauntlet Survival run ends with no victory Mending Sigil",
+    { timeout: 120_000 },
+    () => {
+      const h = makeSim({
+        content: createFixtureSpec().build(),
+        runSeed: 0x5a2b_1a1c,
+        mode: "survival",
+        creatureId: "emberling",
+        difficulty: "Normal",
+        answerLevelUps: true,
+        challengeId: "gauntlet",
+      });
+      expect(h.sim.world.progression.challenge.victorySigils).toBe(GAUNTLET_VICTORY_SIGILS);
+      const idle = {
+        at: (seq: number) => ({
+          move: { x: 0, y: 0 },
+          aimYaw: 0,
+          aimPitch: 0,
+          buttons: 0,
+          pressed: 0,
+          seq,
+        }),
+      };
+      let ticks = 0;
+      while (h.sim.world.run.phase !== "RUN_RESULTS" && ticks < 20_000) {
+        h.step(1, idle);
+        ticks += 1;
+      }
+      const result = h.sim.terminationScratch.result as RunResult | null;
+      expect(result, "the idle Survival run must die within 20000 ticks").not.toBeNull();
+      expect(result!.mode).toBe("survival");
+      expect(result!.loot.mendingSigils).toBe(0);
+      expect(h.sim.world.loot.ledger.mendingSigils).toBe(0);
+    },
+  );
 });
