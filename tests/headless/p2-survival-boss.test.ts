@@ -25,12 +25,12 @@ import { PlayBot, driveRun } from "../harness/play-bot";
 const MAX_TICKS = 30_000;
 /**
  * The fixed seeds, 1 to 40, played as the Emberling on Easy: a contiguous range chosen before
- * measuring, the size of the Classic gate's set. Measured (D-582), identical on emulated
- * linux/amd64 and darwin arm64, run for run: 39 of 40 reach the first periodic boss, between
- * ticks 10,821 and 10,827 (seed 20 dies before it), and 24 of 40 lose no health on the way.
+ * measuring, the size of the Classic gate's set. Measured (D-582, D-569), identical on emulated
+ * linux/amd64 and darwin arm64, run for run: 40 of 40 reach the first periodic boss, between
+ * ticks 10,823 and 10,825, and 25 of 40 lose no health on the way.
  */
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
-/** Seeds that must reach the boss: p̂ = 39/40 = 0.975, floor(39 − 2·sqrt(0.975)) = floor(37.03) = 37. */
+/** Seeds that must reach the boss: p̂ = 40/40 = 1, so the rule-of-three bound applies: 40 − 3 = 37. */
 const MIN_REACH_BOSS = 37;
 /** The seed the determinism check replays. */
 const HASH_SEED = 2;
@@ -75,8 +75,8 @@ describe("P2 Survival to the first periodic boss (bot, Easy, seeds 1-40)", () =>
    */
   it(
     "survives to the first periodic boss on at least 37 of 40 seeds and observes it spawn, deterministically (R-1.12, R-12.11, R-16.5)",
-    // CI 180.4 s × (452,109 / 432,930 ticks = 1.044) × 3 ≈ 565 s.
-    { timeout: 565_000 },
+    // CI 180.4 s × (432,934 / 432,930 ticks = 1.000) × 3 ≈ 541 s.
+    { timeout: 541_000 },
     () => {
       const runs = SEEDS.map((seed) => runSurvival(seed));
       console.log(

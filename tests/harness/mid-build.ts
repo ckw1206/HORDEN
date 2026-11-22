@@ -1,5 +1,5 @@
 /**
- * `tests/harness/mid-build` — the mid build of `R-11.26`'s calibration targets: what a player
+ * `tests/harness/mid-build` — the mid build of `R-11.25`'s calibration targets: what a player
  * part way through the meta progression carries into a run, as `createRunSim`'s
  * `allocatedNodes` and `equippedGear` (`DECISIONS.md` D-569).
  *
@@ -14,6 +14,7 @@
  */
 
 import { classById } from "@/content/classes";
+import { CHARACTER_DEFS } from "@/content/creatures";
 import {
   BASE_ITEMS,
   GEAR_AFFIX_COUNT,
@@ -70,4 +71,12 @@ export function midBuild(classId: string): MidBuild {
     equippedGear: def.slots.map((slot) => midItem(classId, slot)),
     treeOrder,
   };
+}
+
+/** The mid build of a creature's class, as `createRunSim`'s build options. */
+export function midBuildFor(creatureId: string): Pick<MidBuild, "allocatedNodes" | "equippedGear"> {
+  const classId = CHARACTER_DEFS.find((c) => c.id === creatureId)?.classId;
+  if (classId === undefined) throw new Error(`mid build: unknown creature ${creatureId}`);
+  const { allocatedNodes, equippedGear } = midBuild(classId);
+  return { allocatedNodes, equippedGear };
 }

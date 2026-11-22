@@ -7,7 +7,8 @@
  * The gate is a fixed seed set, not one seed (`DECISIONS.md` D-568, D-582): whether one bot run
  * wins, is hurt early or is struck by a boss move turns on that run's luck, so a single-seed gate
  * keeps moving whenever the offers change. The victory flow is asserted as a count over seeds
- * 1 to 40; R-12.14 is asserted in a real run by standing still in front of the final boss.
+ * 1 to 40 on Easy with the mid build (`tests/harness/mid-build.ts`, D-569), as the roadmap's P2
+ * gate names; R-12.14 is asserted in a real run by standing still in front of the final boss.
  *
  * Each count's threshold is `floor(n·p̂ − 2·sqrt(n·p̂·(1 − p̂)))` for the `n = 40` seeds and the
  * rate `p̂` measured on the build whose runs are identical on linux/amd64 and darwin arm64
@@ -25,36 +26,36 @@ import type { EventSink } from "@/core/contracts";
 import { stepSimulation } from "@/sim";
 import { stateHash } from "@/sim/hash";
 import { essenceLedgerTotal } from "@/sim/progression";
+import { midBuildFor } from "../harness/mid-build";
 import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
 
 /**
- * The fixed seeds, 1 to 40, played as the Emberling (a Mage, `R-20.1`, `R-20.2`) on Normal: a
- * contiguous range chosen before measuring, large enough that two standard deviations of the
- * counts below leave a margin of several seeds, and short enough that each seed-set test stays
- * within a few minutes on one core. Measured (D-582), identical on emulated linux/amd64 and darwin
- * arm64, run for run: 30 of 40 win (seeds 1, 3, 4, 9, 10, 18, 22, 29 and 31 lose, and seed 25
- * reaches the tick cap); 26 of the winners lose health before region 3, and the other 4 (seeds
- * 12, 21, 23 and 39) lose none over the whole run; 30 of 40 reach the final boss, and standing
- * still in front of it each takes 1 to 4 boss-move hits.
+ * The fixed seeds, 1 to 40, played as the Emberling (a Mage, `R-20.1`, `R-20.2`) on Easy with the
+ * mid build: a contiguous range chosen before measuring, large enough that two standard deviations
+ * of the counts below leave a margin of several seeds, and short enough that each seed-set test
+ * stays within a few minutes on one core. Measured (D-582, D-569), identical on emulated
+ * linux/amd64 and darwin arm64, run for run: 40 of 40 win, between ticks 26,435 and 36,306; 32 of
+ * them lose health before region 3 (seeds 12, 13, 14, 15, 29, 31, 36 and 39 do not), and none goes
+ * the whole run without losing health; 40 of 40 reach the final boss, and standing still in front
+ * of it each takes 1 to 4 boss-move hits.
  */
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
-/** Victories required: p̂ = 30/40 = 0.75, floor(30 − 2·sqrt(40 · 0.75 · 0.25)) = floor(24.52) = 24. */
-const MIN_VICTORIES = 24;
-/** Victories hurt before region 3 required: p̂ = 26/40 = 0.65, floor(26 − 2·sqrt(9.1)) = floor(19.97) = 19. */
-const MIN_HURT_VICTORIES = 19;
+/** Victories required: p̂ = 40/40 = 1, so the rule-of-three bound applies: 40 − 3 = 37. */
+const MIN_VICTORIES = 37;
+/** Victories hurt before region 3 required: p̂ = 32/40 = 0.8, floor(32 − 2·sqrt(6.4)) = floor(26.94) = 26. */
+const MIN_HURT_VICTORIES = 26;
 /**
- * Victories never hurt over the whole run allowed, a count that must stay rare: p̂ = 4/40 = 0.1,
- * max(3, ceil(4 + 2·sqrt(40 · 0.1 · 0.9))) = max(3, ceil(7.79)) = 8. At p̂ = 0 this is the
- * rule-of-three bound, 3 (D-582).
+ * Victories never hurt over the whole run allowed, a count that must stay rare: p̂ = 0/40 = 0, so
+ * the rule-of-three bound applies: at most 3 (D-582).
  */
-const MAX_NEVER_HURT_VICTORIES = 8;
-/** Seeds that must reach the final boss: p̂ = 30/40 = 0.75, floor(30 − 2·sqrt(7.5)) = floor(24.52) = 24. */
-const MIN_REACH_FINAL_BOSS = 24;
+const MAX_NEVER_HURT_VICTORIES = 3;
+/** Seeds that must reach the final boss: p̂ = 40/40 = 1, so the rule-of-three bound applies: 40 − 3 = 37. */
+const MIN_REACH_FINAL_BOSS = 37;
 /** Ticks of empty input in front of the final boss (20 s at 60 Hz). */
 const STAND_TICKS = 1200;
 /** The seed the determinism and vacuity checks replay. */
 const HASH_SEED = 1;
-/** Hard cap on a run, ticks. Measured: victory between ticks 28,739 and 48,015. */
+/** Hard cap on a run, ticks. Measured: victory between ticks 26,435 and 36,306. */
 const MAX_TICKS = 100_000;
 /** Tick at which the vacuity run perturbs one frame. */
 const MUTATE_TICK = 5000;
@@ -112,11 +113,12 @@ function runClassic(
   };
   const content = loadRunContent();
   const sim = createRunSim(
-    { runSeed: seed, mode: "classic", creatureId: "emberling", difficulty: "Normal" },
+    { runSeed: seed, mode: "classic", creatureId: "emberling", difficulty: "Easy" },
     content,
     events,
+    midBuildFor("emberling"),
   );
-  const bot = new PlayBot(sim, content, "normal");
+  const bot = new PlayBot(sim, content, "easy");
   const w = sim.world;
   let healthLostAtRegion3: number | null = null;
   const stand = opts.standAtFinalBoss;
@@ -190,7 +192,7 @@ function summary(r: RunResult): string {
   });
 }
 
-describe("P2 Classic whole run (bot, Normal, seeds 1-40)", () => {
+describe("P2 Classic whole run (bot, Easy, mid build, seeds 1-40)", () => {
   const runs: RunResult[] = [];
 
   /*
@@ -200,9 +202,9 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-40)", () => {
    * default.
    */
   it(
-    "wins at least 24 of 40 seeds, at least 19 of the victories were hurt before region 3 and at most 8 were never hurt (R-1.11, R-12.13, R-15.4)",
-    // CI 381.3 s × (1,200,633 / 1,039,291 ticks = 1.155) × 3 ≈ 1,322 s.
-    { timeout: 1_322_000 },
+    "wins at least 37 of 40 seeds, at least 26 of the victories were hurt before region 3 and at most 3 were never hurt (R-1.11, R-12.13, R-15.4)",
+    // CI 381.3 s × (1,204,735 / 1,039,291 ticks = 1.159) × 3 ≈ 1,326 s.
+    { timeout: 1_326_000 },
     () => {
       for (const seed of SEEDS) runs.push(runClassic(seed));
       console.log(runs.map(summary).join("\n"));
@@ -281,8 +283,8 @@ describe("P2 Classic whole run (bot, Normal, seeds 1-40)", () => {
 
   it(
     "boss moves land on a player standing in front of the final boss, on every seed that reaches it (R-12.14)",
-    // CI 119.3 s × (990,049 / 859,941 ticks = 1.151) × 3 ≈ 412 s.
-    { timeout: 412_000 },
+    // CI 119.3 s × (983,904 / 859,941 ticks = 1.144) × 3 ≈ 410 s.
+    { timeout: 410_000 },
     () => {
       const stood = SEEDS.map((seed) => runClassic(seed, { standAtFinalBoss: STAND_TICKS }));
       console.log(stood.map(summary).join("\n"));

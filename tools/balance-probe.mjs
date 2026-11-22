@@ -7,7 +7,7 @@
 // `--mode bot` plays whole Classic runs with the P2 gate's play bot (`tests/harness/play-bot.ts`
 // `driveRun`, up to 100,000 ticks unless `--ticks`) and reports, per seed and in aggregate, the
 // outcome, whether the run reached the final boss, `D` at each boss start and the share of ticks
-// where `D` is clamped at `DIFFICULTY_MAX` (R-11.5, R-11.26):
+// where `D` is clamped at `DIFFICULTY_MAX` (R-11.5, R-11.25):
 //
 //   node tools/balance-probe.mjs --mode bot [--seeds 80] [--difficulty Normal] [--build none|mid] [--creature emberling] [--challenge <id>] [--diag] [--json]
 //

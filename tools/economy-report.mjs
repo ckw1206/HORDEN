@@ -1,11 +1,12 @@
 // Economy pacing report: prints the Essence-per-run distribution and the pacing verdict
 // that `tests/headless/economy-pacing.test.ts` writes to `artifacts/playtest/P3-economy.json`.
 //
-//   node tools/economy-report.mjs [--run] [--seeds 10] [--full-seeds 40]
+//   node tools/economy-report.mjs [--run] [--seeds 10] [--full-seeds 80]
 //
 // With `--run` (or when the JSON does not exist) the test is run first, headless, through
 // vitest; `--seeds` sets `ECONOMY_SEEDS` (every scenario but the full Classic bot run) and
-// `--full-seeds` sets `ECONOMY_FULL_SEEDS` (the full Classic bot run). The report applies no
+// `--full-seeds` sets `ECONOMY_FULL_SEEDS` (the full Classic bot run, played with the mid build of
+// `tests/harness/mid-build.ts`). The report applies no
 // threshold; the test asserts R-22.22's band, R-23.21's band and R-23.34's minimum victories, so
 // `--run` stops with its failure when any of them fails.
 //

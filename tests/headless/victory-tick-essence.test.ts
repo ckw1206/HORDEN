@@ -19,14 +19,16 @@ import { stepSimulation } from "@/sim";
 import { createDamageInstance } from "@/sim/combat";
 import { playerHandleOf } from "@/sim/player";
 import { essenceLedgerTotal, type RunResult } from "@/sim/progression";
+import { midBuildFor } from "../harness/mid-build";
 import { PlayBot, driveRun } from "../harness/play-bot";
 
 /**
- * A seed the Classic Normal bot wins as the Emberling with a live non-boss enemy on the victory
- * tick whose added kill drops loot, so the test fails both without the settle and with the settle
- * after the loot collection (`DECISIONS.md` D-583).
+ * A seed the Classic Normal bot wins as the Emberling with the mid build
+ * (`tests/harness/mid-build.ts`) and a live non-boss enemy on the victory tick whose added kill
+ * drops loot, so the test fails both without the settle and with the settle after the loot
+ * collection (`DECISIONS.md` D-583).
  */
-const SEED = 7;
+const SEED = 4;
 const MAX_TICKS = 100_000;
 
 interface Played {
@@ -61,6 +63,7 @@ function play(extraKillAt: number | null): Played {
     { runSeed: SEED, mode: "classic", creatureId: "emberling", difficulty: "Normal" },
     content,
     events,
+    midBuildFor("emberling"),
   );
   const w = sim.world;
   const bot = new PlayBot(sim, content, "normal");
@@ -121,7 +124,7 @@ function play(extraKillAt: number | null): Played {
 describe("a kill on the victory tick (R-15.4, R-14.10)", () => {
   it(
     "is in the result's Essence and kill count, and the result equals the ledger (R-15.4, R-14.10, R-9.3)",
-    // Two whole bot runs, about 1.5 s each on darwin arm64.
+    // Two whole bot runs, about 5.6 s each on darwin arm64 with other bot files running.
     { timeout: 60_000 },
     () => {
       const first = play(null);

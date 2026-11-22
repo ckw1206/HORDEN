@@ -27,17 +27,19 @@ import { SKILL_TREE_DEFS, TREE_RUNS_TO_CAP_MAX, TREE_RUNS_TO_CAP_MIN } from "@/c
 import { stepSimulation } from "@/sim";
 import { ESSENCE_SOURCES, essenceFor, type EssenceSource, type RunResult } from "@/sim/progression";
 import { endRunManually } from "@/sim/systems/run-termination-system";
+import { midBuildFor } from "../harness/mid-build";
 import { PlayBot, driveRun } from "../harness/play-bot";
 import { cheapestNextFillCost, lowestFoundFill } from "../harness/tree-fill";
 import { expectedUpgradeGold } from "../harness/upgrade-gold";
 
 const SEEDS = Number(process.env.ECONOMY_SEEDS ?? 10);
 /**
- * Seeds 1 to this of the full Classic bot run, whose victories R-22.22 and R-23.21 measure
- * (D-582): sized so the victories number at least `ECONOMY_MIN_VICTORIES` (R-23.34) and their
- * median is stable. The other scenarios keep {@link SEEDS}.
+ * Seeds 1 to this of the full Classic bot run with the mid build (`tests/harness/mid-build.ts`),
+ * whose victories R-22.22 and R-23.21 measure (D-582, D-569): sized so the victories number at
+ * least `ECONOMY_MIN_VICTORIES` (R-23.34) at the mid build's win rate and their median is stable.
+ * The other scenarios keep {@link SEEDS} and play without a build.
  */
-const FULL_SEEDS = Number(process.env.ECONOMY_FULL_SEEDS ?? 40);
+const FULL_SEEDS = Number(process.env.ECONOMY_FULL_SEEDS ?? 80);
 const CLASSIC_FULL_CAP_TICKS = 50_000;
 const IDLE_CAP_TICKS = 20_000;
 const SURVIVAL_CAP_TICKS = 24_000;
@@ -106,12 +108,17 @@ function bySourceTotal(s: RunResult["essenceBySource"]): number {
 function runOne(scenario: Scenario, seed: number): Sample {
   const survival = scenario.startsWith("survival");
   const idle = scenario.endsWith("idle");
-  const sim = createRunSim({
-    runSeed: seed,
-    mode: survival ? "survival" : "classic",
-    creatureId: "emberling",
-    difficulty: "Normal",
-  });
+  const sim = createRunSim(
+    {
+      runSeed: seed,
+      mode: survival ? "survival" : "classic",
+      creatureId: "emberling",
+      difficulty: "Normal",
+    },
+    undefined,
+    undefined,
+    scenario === "classic-full-bot" ? midBuildFor("emberling") : {},
+  );
   const bot = new PlayBot(sim, loadRunContent(), "normal");
   const w = sim.world;
   const stopAtRegion1End = scenario === "classic-r1-bot";
@@ -225,9 +232,10 @@ function distribution(samples: readonly Sample[]) {
 }
 
 // Each test's timeout: about 3 times the 553.8 s the CI unit job measured for the whole file
-// (533.8 s of it in the first test, which plays every run), scaled by the P2 Classic gate's
-// 1.155 ratio of this build's ticks to the measured build's: 553.8 × 1.155 × 3 ≈ 1,919 s.
-describe("P3 economy pacing (bot, Normal)", { timeout: 1_919_000 }, () => {
+// (533.8 s of it in the first test, which plays every run), scaled by this file's darwin arm64
+// duration against the measured build's (265.8 s against 190 s, both beside other bot files, a
+// ratio of 1.40; the full runs are now 80 mid-build runs): 553.8 × 1.40 × 3 ≈ 2,326 s.
+describe("P3 economy pacing (bot, Normal)", { timeout: 2_326_000 }, () => {
   const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
   const fullSeeds = Array.from({ length: FULL_SEEDS }, (_, i) => i + 1);
   const samples: Record<Scenario, Sample[]> = {
@@ -428,6 +436,7 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 1_919_000 }, () => {
       generatedBy: "tests/headless/economy-pacing.test.ts",
       seeds: SEEDS,
       fullSeeds: FULL_SEEDS,
+      fullBuild: "mid",
       difficulty: "Normal",
       caps: {
         classicFull: CLASSIC_FULL_CAP_TICKS,
