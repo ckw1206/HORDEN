@@ -47,7 +47,11 @@ Cross-class, Normal mid, seeds 1–40: **Archer 39/40, Mage 25/40, Warrior 2/40.
 ## Verification
 
 - CI and Browser on `187e7470` (spawn clock): CI green (45019655248); Browser failed 2 specs (skill-tree price literal, rewards spec dying before its level-up), fixed in `ef7c3d56`.
-- CI and Browser on the final `dev` commits: not yet reported when this file was written. Check `gh run list --branch dev` and fix any red before the next ship. The full headless suite was not run locally on most fixes this session (owner speed order); watch `p2-classic-victory`, `p15-gate-bot`, `stage-wiring`, `budget-wiring` and `xplat-survival-bot`, which only timed out under laptop load.
+- Final Browser on `c3383972`: **green**, all six shards (run 45040108554).
+- Final CI on `56f64db5`: **red**, 2 failed / 8,179 passed (run 45040179806). Both are in the `gates` project:
+  1. `tests/headless/difficulty-calibration-midbuild.test.ts`, "Normal/mid: wins 12 to 20 of 40 (R-11.25)": **25 of 40**, above R-11.25's 0.50. It was 19 at `187e7470`. Something shipped since made Normal mid easier for the Emberling bot. Suspects, in order: the boss placement rule (`e1be1e2a`, D-592), and removing the four arrow cards from the shared upgrade pool (`954abb58`, D-591), which changes the offer draws for every class. **Next:** run that file (or `tools/balance-probe.mjs --mode bot --seeds 40 --difficulty Normal --build mid`) on `187e7470`, `1497b722`, `954abb58`, `e1be1e2a` and `56f64db5` to find the commit; then retune by the D-582 method (or re-take MEASURED if the targets hold under the 80-seed probe) and amend D-569.
+  2. `tests/headless/p2-classic-victory.test.ts`, "boss moves land on a player standing in front of the final boss" (R-12.14): **timed out at 410 s**. Probably more seeds reach the final boss now; measure its CI time and size the timeout per D-582 (d), or fix together with item 1.
+- The full headless suite was not run locally on most fixes this session (owner speed order). `p15-gate-bot`, `stage-wiring`, `budget-wiring` and `xplat-survival-bot`, which only timed out under laptop load, passed in this CI run.
 - Each fix had one fresh quick review; every Blocker and High found was fixed before it shipped.
 
 ## Owner to confirm
