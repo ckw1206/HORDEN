@@ -23,11 +23,17 @@ import {
   type ResolvedChallenge,
 } from "@/content/challenges";
 import type { EventSink } from "@/core/contracts";
+import type { GameEvent } from "@/core/events";
 import { stepSimulation } from "@/sim";
+import { createRewardLedger, grantKillRewards, type KillRewardClaim } from "@/sim/combat/drops";
+import { createLootState, dropKillLoot, type LootWorld } from "@/sim/loot";
 import {
   ESSENCE_SOURCES,
+  PLAYER_LEVEL_CAP,
+  awardXp,
   bankEssence,
   createEssenceLedger,
+  createRunProgression,
   essenceFor,
   essenceLedgerTotal,
   settleRunEssence,
@@ -242,4 +248,102 @@ describe("R-1.21: challenge rewards", () => {
       expect(g.afterRunEnded).toEqual([]);
     },
   );
+});
+
+describe("R-1.21: each multiply site, alone", () => {
+  /** A non-elite kill claim worth `essenceValue`, banked unconditionally (no draw). */
+  function killClaim(essenceValue: number): KillRewardClaim {
+    return {
+      tier: "basic",
+      xpOrbCount: 0,
+      essenceValue,
+      essenceDropChance: 1,
+      isElite: false,
+      lootTableId: undefined,
+      x: 0,
+      z: 0,
+    };
+  }
+  const noRng = {
+    nextFloat(): number {
+      throw new Error("no draw expected");
+    },
+  };
+
+  it("R-1.21: grantKillRewards at 1.5 pays 1.5 for 1 Essence and 4.5 for 3, unfloored", () => {
+    const run = { essenceEarned: 0, challenge: { rewardMult: 1.5 } };
+    const paid: number[] = [];
+    for (const value of [1, 3]) {
+      const before = run.essenceEarned;
+      grantKillRewards(killClaim(value), run, 0, createRewardLedger(), noRng, () => undefined);
+      paid.push(run.essenceEarned - before);
+    }
+    // No multiply pays 1 and 3; a floor pays 1 and 4; a double multiply pays 2.25 and 6.75.
+    expect(paid).toEqual([1.5, 4.5]);
+  });
+
+  /** A loot world whose every gold-chance draw passes, so each basic kill drops 1 gold. */
+  function goldWorld(rewardMult: number): {
+    world: { -readonly [K in keyof LootWorld]: LootWorld[K] };
+    events: GameEvent[];
+    emit: EventSink;
+  } {
+    const events: GameEvent[] = [];
+    const draw = { nextFloat: (): number => 0 };
+    return {
+      world: {
+        tick: 1,
+        loot: createLootState(),
+        rng: { STREAM_GEAR: draw, STREAM_FIND: draw },
+        playerClass: { classId: "archer" },
+        difficultySetting: "normal",
+        round: { roundIndex: 1 },
+        progression: {
+          playerX: 0,
+          playerZ: 0,
+          orbs: [],
+          challenge: { rewardMult },
+          goldRewardRemainder: 0,
+        },
+      },
+      events,
+      emit: { emit: (e) => void events.push(e as unknown as GameEvent) },
+    };
+  }
+
+  it("R-1.21: dropGold at 1.5 pays four 1-gold drops as 1, 2, 1, 2 with the fraction carried", () => {
+    const { world, emit } = goldWorld(1.5);
+    // Far apart, so no drop merges into another (R-23.19) and each pickup holds its own pay.
+    for (let i = 0; i < 4; i += 1) dropKillLoot(world, emit, "basic", false, i * 100, 0);
+    const amounts = world.loot.pickups.map((p) => p.amount);
+    // No multiply pays 1, 1, 1, 1; no carry pays 1, 1, 1, 1; no floor pays 1.5 each.
+    expect(amounts).toEqual([1, 2, 1, 2]);
+    expect(amounts.reduce((a, b) => a + b, 0)).toBe(6);
+    expect(world.progression.goldRewardRemainder).toBe(0);
+  });
+
+  it("R-1.21: dropGold at 1 pays each drop as given and never writes the carry", () => {
+    const { world, emit } = goldWorld(1);
+    world.progression.goldRewardRemainder = 0.75;
+    for (let i = 0; i < 2; i += 1) dropKillLoot(world, emit, "basic", false, i * 100, 0);
+    expect(world.loot.pickups.map((p) => p.amount)).toEqual([1, 1]);
+    expect(world.progression.goldRewardRemainder).toBe(0.75);
+  });
+
+  it("R-1.21/R-9.6: at the level cap a challenge run's xpCap Essence is the plain run's × rewardMult", () => {
+    const capped = (id: string | undefined) => {
+      const run = createRunProgression(resolveChallenge(id));
+      run.level = PLAYER_LEVEL_CAP;
+      for (let i = 0; i < 100; i += 1) awardXp(run, 4);
+      return essenceFor(run, "xpCap");
+    };
+    const plain = capped(undefined);
+    expect(plain).toBeCloseTo(40, 9);
+    // A per-award floor banks 0 here; the multiply is unfloored, so each pays exactly × mult.
+    const brutal = capped("brutal");
+    expect(brutal).toBeGreaterThanOrEqual(plain);
+    expect(brutal).toBeCloseTo(plain * 1.5, 9);
+    // Doubling is exact in binary, so Gauntlet's total is exactly twice the plain total.
+    expect(capped("gauntlet")).toBe(plain * GAUNTLET_REWARD_MULT);
+  });
 });
