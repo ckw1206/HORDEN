@@ -1,6 +1,6 @@
 # HORDEN status
 
-Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-23 before the scheduled 02:00 pause. Earlier ships are in `DECISIONS.md` and git history.
+Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-23 at the end of the session, after the Mage and Brutal ship. Earlier ships are in `DECISIONS.md` and git history.
 
 **Ship rule this session (owner override, 2026-11-22):** from the spawn-clock ship onward, fixes went to `dev` after local typecheck, lint, the tests for the changed files and one quick fresh review, without a CI and Browser pair first. CI and Browser run on the last `dev` commit (a push to `dev` starts both). Before that point every ship had a green CI and Browser pair on one SHA on the Deck.
 
@@ -22,11 +22,12 @@ Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-23 before the sche
 | `954abb58` | Archer elemental arrows become Archer-only arrow attributes (one slot, level-up cards, coloured glow) | D-591 |
 | `e1be1e2a` | A boss spawns only where its capsule fits among solids (it wedged between two) | D-592 |
 | `331dede4`, `c3383972` | Arrow attribute tuning: lightning bounce hops deal 0.05× (R-21.16), poison attribute ticks ×2 (R-21.17) | D-597 |
+| `9fb64194` | Mage basic attack 4/3 slower with heavier hits, same DPS, R-20.5 per-hit ordering exempts the Mage; Brutal enemy damage 1.5 → 1.75 (Gauntlet folds to it); calibration MEASURED re-taken (Normal mid 16/40, Brutal drop 8, Swarm drop 10); victory-tick seed 12, rich.bin and xplat pins re-recorded on linux/amd64 | D-594, D-598 |
 
 ## In progress (not on `dev`)
 
-- `tune/mage-attack-speed` (HEAD `431c28fc`, handoff `docs/handoff/mage-attack-speed.md` on that branch). Mage basic attack 25% slower with heavier hits, same DPS (D-594). **Blocked on an owner decision:** it misses R-11.25's Brutal target. Over seeds 1–80 (probe, Normal mid): the Brutal drop is 6, the target is ≥ 8; on `dev` without the change it is 24. Normal mid wins fall from 39 to 25 of 80 (still inside 20–40). Options: (a) a smaller slowdown (≤ about 4.4% keeps the DPS floor with damage unchanged), (b) retune Brutal, (c) lower the Brutal target. Replays, two test seeds and the lab-run values still need redoing on the branch.
-- Archer arrow-attribute balance measurement: the probe (`tests/measure/archer-attribute-damage.measure.test.ts`) and a 353-line handoff note sit uncommitted in the local worktree `/private/tmp/claude-501/-Users-kylewang-Downloads-HORDEN/97eeeb36-2f4c-4bb2-b60c-346fce084652/scratchpad/archer-bal/branch` (branch `measure/archer-attribute-balance`). The agent's commit and push were refused by the permission system. The owner publishes it with, in that worktree: `git add docs/handoff/archer-attribute-balance.md tests/measure/archer-attribute-damage.measure.test.ts && git commit -m "Add the Archer arrow attribute balance measurements and handoff note (R-21.14, R-21.15, R-22.23, D-591, D-597)" && git push -u origin measure/archer-attribute-balance`. The scratchpad folder can be cleared by a reboot; the key results are below.
+- None. `tune/mage-attack-speed` shipped as `9fb64194`.
+- Archer arrow-attribute balance measurement: pushed by the owner as `measure/archer-attribute-balance` @ `77e8bd0b` (probe `tests/measure/archer-attribute-damage.measure.test.ts`, handoff `docs/handoff/archer-attribute-balance.md`). Not for `dev` as is; key results below.
 
 ### Archer arrow attributes, measured
 
@@ -51,6 +52,12 @@ Cross-class, Normal mid, seeds 1–40: **Archer 39/40, Mage 25/40, Warrior 2/40.
 - Final CI on `56f64db5`: **red**, 2 failed / 8,179 passed (run 45040179806). Both are in the `gates` project:
   1. `tests/headless/difficulty-calibration-midbuild.test.ts`, "Normal/mid: wins 12 to 20 of 40 (R-11.25)": **25 of 40**, above R-11.25's 0.50. It was 19 at `187e7470`. Something shipped since made Normal mid easier for the Emberling bot. Suspects, in order: the boss placement rule (`e1be1e2a`, D-592), and removing the four arrow cards from the shared upgrade pool (`954abb58`, D-591), which changes the offer draws for every class. **Next:** run that file (or `tools/balance-probe.mjs --mode bot --seeds 40 --difficulty Normal --build mid`) on `187e7470`, `1497b722`, `954abb58`, `e1be1e2a` and `56f64db5` to find the commit; then retune by the D-582 method (or re-take MEASURED if the targets hold under the 80-seed probe) and amend D-569.
   2. `tests/headless/p2-classic-victory.test.ts`, "boss moves land on a player standing in front of the final boss" (R-12.14): **timed out at 410 s**. Probably more seeds reach the final boss now; measure its CI time and size the timeout per D-582 (d), or fix together with item 1.
+- **Final CI on `9fb64194` (Mage + Brutal): red, 3 failed / 8,178 passed (run 45062506772).** The four calibration files are now green (the 25/40 red is gone).
+  1. `tests/headless/p2-classic-victory.test.ts`, boss moves (R-12.14): timed out at 484 s against 410 s. Inherited from `56f64db5`. Measure its CI time and size the timeout per D-582 (d), or cut its seed list.
+  2. `tests/headless/ashen-highlands-guardian.test.ts`, "regions 1, 2, 3 in order" (R-26.1/R-26.5): the seeded run now stops after 2 regions. New with `9fb64194` (the slower Mage); re-pick that test's seed by the D-583 method.
+  3. `tests/headless/p1-liveness.test.ts`, "moves the player and an enemy and changes HP or XP over one wave": hp 80→80, xp 0→0. New with `9fb64194`: the slower Mage no longer kills in that window. Re-pick the seed or lengthen the window to one full Mage attack interval.
+  The builder ran only targeted tests locally (owner speed order), so 2 and 3 were missed.
+- **Browser on `9fb64194` (run 45062506791):** `browser (p15)` failed (new; it was green on `c3383972`); the other five shards green. Its log has not been read. Likely the same slower-Mage seed effect as the P15 headless grid, whose comment ("71 of 72 cells") is also stale.
 - The full headless suite was not run locally on most fixes this session (owner speed order). `p15-gate-bot`, `stage-wiring`, `budget-wiring` and `xplat-survival-bot`, which only timed out under laptop load, passed in this CI run.
 - Each fix had one fresh quick review; every Blocker and High found was fixed before it shipped.
 
@@ -60,7 +67,7 @@ Cross-class, Normal mid, seeds 1–40: **Archer 39/40, Mage 25/40, Warrior 2/40.
 - D-587: the "/ max" suffix and the reworded "Lost if replaced" / 「取代後將失去」 line.
 - D-591: a replaced attribute is not offered again in the run; Burn and Poison per proc scale with the basic arrow's hit.
 - D-592: placement rule R-12.16 instead of a steering change.
-- D-594 (branch only): see In progress.
+- D-594: Mage slower, heavier hits, per-hit ordering exempt. D-598: Brutal 1.75 enemy damage (Gauntlet too).
 - D-595: load-time bow fix-up until `archer.glb` is rebuilt with the corrected script (needs the asset packs).
 - D-596: docs-only changes still run the unit project; the gates stay inside the unit job.
 - D-597: lightning bounce hop factor 0.05 (a free passive sits at about an L1 slotted skill); poison attribute ticks ×2.
