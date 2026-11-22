@@ -9,10 +9,19 @@
 // outcome, whether the run reached the final boss, `D` at each boss start and the share of ticks
 // where `D` is clamped at `DIFFICULTY_MAX` (R-11.5, R-11.26):
 //
-//   node tools/balance-probe.mjs --mode bot [--seeds 80] [--difficulty Normal] [--build none|mid] [--creature emberling] [--challenge <id>] [--json]
+//   node tools/balance-probe.mjs --mode bot [--seeds 80] [--difficulty Normal] [--build none|mid] [--creature emberling] [--challenge <id>] [--diag] [--json]
 //
 // `--build mid` starts each run with `tests/harness/mid-build.ts`'s tree points and gear for the
 // creature's class; `--build none` (the default) with neither.
+//
+// `--diag` (bot mode) adds, per segment (each region, split into its waves and its boss fight):
+// the health the player lost, the shield absorbed and the healing received (regen apart, R-7.2,
+// R-7.10), the lowest health fraction, incoming and outgoing damage per second, kills and spawns
+// per second, the live-enemy count against `MAX_ENEMIES_ALIVE` (R-11.14), the mean `D` with
+// R-11.6's health and damage scales at that `D` and R-12.11's boss scales, the player's level,
+// and the damage the player took by source: base archetype, elite and elite modifier (R-11.3),
+// boss move (R-12.14), or no source (hazards and damage over time). The probe reads the damage
+// queue's instances as they drain (the player's health before and after each), and writes nothing.
 //
 // The sim is loaded through Vite's SSR loader so the `@/` alias and TypeScript resolve exactly as
 // they do in the tests. The probe only presses keys: it reads positions and writes an
@@ -36,6 +45,7 @@ function parseArgs(argv) {
     build: "none",
     creature: "emberling",
     challenge: undefined,
+    diag: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -48,6 +58,7 @@ function parseArgs(argv) {
     else if (a === "--build") out.build = String(argv[++i]);
     else if (a === "--creature") out.creature = String(argv[++i]);
     else if (a === "--challenge") out.challenge = String(argv[++i]);
+    else if (a === "--diag") out.diag = true;
     else throw new Error(`balance-probe: unknown argument ${a}`);
   }
   if (out.build !== "none" && out.build !== "mid") {
@@ -122,6 +133,263 @@ const median = (xs) => {
   return s.length === 0 ? null : s[Math.floor(s.length / 2)];
 };
 
+/** A run segment: the region, and whether a boss is on the field (`r1`, `r1:boss`, ...). */
+const segmentOf = (region, bosses) => `r${region}${bosses > 0 ? ":boss" : ""}`;
+
+const SEGMENT_ORDER = ["r1", "r1:boss", "r2", "r2:boss", "r3", "r3:boss"];
+
+/** The sim and content modules `--diag` reads, each through its entrypoint where it has one. */
+async function loadDiagModules(server) {
+  const load = (path) => server.ssrLoadModule(path);
+  const [enemies, combat, ecs, player, progression, scaling, balance, bosses, time] = await Promise.all([
+    load("/src/content/enemies/index.ts"),
+    load("/src/sim/combat/index.ts"),
+    load("/src/core/ecs/index.ts"),
+    load("/src/sim/player/index.ts"),
+    load("/src/sim/progression/index.ts"),
+    load("/src/sim/spawn/difficulty.ts"),
+    load("/src/content/balance/index.ts"),
+    load("/src/content/bosses/index.ts"),
+    load("/src/core/time/index.ts"),
+  ]);
+  return {
+    ENEMY_DEFS: enemies.ENEMY_DEFS,
+    baseArchetypeCode: combat.baseArchetypeCode,
+    eliteDefForArchetypeCode: combat.eliteDefForArchetypeCode,
+    eliteModifierForArchetypeCode: combat.eliteModifierForArchetypeCode,
+    idx: ecs.idx,
+    playerHandleOf: player.playerHandleOf,
+    runHealthRegenPerSecond: progression.runHealthRegenPerSecond,
+    healthScaleOf: scaling.healthScaleOf,
+    damageScaleOf: scaling.damageScaleOf,
+    MAX_ENEMIES_ALIVE: balance.MAX_ENEMIES_ALIVE,
+    DIFFICULTY_MAX: balance.DIFFICULTY_MAX,
+    BOSS_HEALTH_SCALE_COEF: bosses.BOSS_HEALTH_SCALE_COEF,
+    BOSS_DAMAGE_SCALE_COEF: bosses.BOSS_DAMAGE_SCALE_COEF,
+    TICKS_PER_SECOND: time.TICKS_PER_SECOND,
+  };
+}
+
+/**
+ * Per-run segment tallies. The damage queue's `drain` is wrapped on this world's queue instance:
+ * each instance aimed at the player is visited as before, and the player's health and shield are
+ * read before and after it, so the loss is attributed to that instance's source exactly. Nothing
+ * the sim reads is written.
+ */
+function createDiag(m, sim) {
+  const w = sim.world;
+  const stores = w.stores.byName;
+  const enemyStore = stores.get("Enemy");
+  const healthStore = stores.get("Health");
+  const playerStore = stores.get("Player");
+  const dt = 1 / m.TICKS_PER_SECOND;
+  const playerRecord = () => {
+    for (const slot of playerStore.slots()) return healthStore.get(slot);
+    return undefined;
+  };
+  const sourceLabel = (inst, playerHandle) => {
+    const src = inst.sourceHandle;
+    if (src === null) return `${inst.bypassShield ? "dot" : "hazard"} ${inst.element}`;
+    if (src === playerHandle) return "self";
+    const code = enemyStore.archetypeCodeAt(m.idx(src));
+    if (code === undefined || code < 0) return `boss ${inst.abilityId ?? "?"}`;
+    const base = m.ENEMY_DEFS[m.baseArchetypeCode(code)]?.id ?? `code${code}`;
+    const elite = m.eliteDefForArchetypeCode(code);
+    if (elite === undefined) return base;
+    const mod = m.eliteModifierForArchetypeCode(code);
+    return `${elite.id}(${base}) ${mod?.id ?? "no modifier"}`;
+  };
+  const pending = new Map();
+  let pendingLost = 0;
+  const queue = w.queues.damage;
+  const drain = queue.drain.bind(queue);
+  queue.drain = (visitor) =>
+    drain((inst) => {
+      const playerHandle = m.playerHandleOf(w);
+      const before = inst.targetHandle === playerHandle ? playerRecord() : undefined;
+      if (before === undefined) {
+        visitor(inst);
+        return;
+      }
+      const h0 = before.health;
+      const s0 = before.shield;
+      visitor(inst);
+      const after = playerRecord();
+      const lost = h0 - after.health;
+      const absorbed = s0 - after.shield;
+      if (lost + absorbed <= 0) return;
+      const label = sourceLabel(inst, playerHandle);
+      const row = pending.get(label) ?? { lost: 0, absorbed: 0, hits: 0 };
+      row.lost += lost;
+      row.absorbed += absorbed;
+      row.hits += 1;
+      pending.set(label, row);
+      pendingLost += lost;
+    });
+
+  const segs = {};
+  let prevHealth = null;
+  let prevAlive = 0;
+  let prevKills = 0;
+  let prevDealt = 0;
+  const totalKills = () => {
+    let k = 0;
+    for (const v of Object.values(w.progression.killsByTier)) k += v;
+    return k;
+  };
+  return {
+    tick(segment, d, raw) {
+      let seg = segs[segment];
+      if (seg === undefined) {
+        seg = segs[segment] = {
+          ticks: 0, lost: 0, absorbed: 0, healed: 0, regen: 0, minFrac: 1, dSum: 0, clampTicks: 0,
+          dStart: d, kills: 0, spawned: 0, aliveSum: 0, aliveMax: 0, capTicks: 0, dealt: 0,
+          levelStart: w.progression.level, levelEnd: w.progression.level, maxHealth: 0, sources: {},
+        };
+      }
+      seg.ticks += 1;
+      seg.dSum += d;
+      if (raw >= m.DIFFICULTY_MAX) seg.clampTicks += 1;
+      const alive = Array.from(enemyStore.slots()).length;
+      const kills = totalKills();
+      seg.kills += kills - prevKills;
+      seg.spawned += Math.max(0, alive - prevAlive + (kills - prevKills));
+      seg.aliveSum += alive;
+      if (alive > seg.aliveMax) seg.aliveMax = alive;
+      if (alive >= m.MAX_ENEMIES_ALIVE) seg.capTicks += 1;
+      prevAlive = alive;
+      prevKills = kills;
+      seg.dealt += w.progression.damageDealt - prevDealt;
+      prevDealt = w.progression.damageDealt;
+      seg.levelEnd = w.progression.level;
+      const hp = playerRecord();
+      if (hp !== undefined) {
+        seg.maxHealth = hp.maxHealth;
+        const frac = hp.maxHealth > 0 ? hp.health / hp.maxHealth : 1;
+        if (frac < seg.minFrac) seg.minFrac = frac;
+        if (prevHealth !== null) {
+          const healed = hp.health - prevHealth + pendingLost;
+          if (healed > 1e-9) {
+            seg.healed += healed;
+            seg.regen += Math.min(healed, m.runHealthRegenPerSecond(w.progression) * dt);
+          }
+        }
+        prevHealth = hp.health;
+      }
+      for (const [label, row] of pending) {
+        const into = seg.sources[label] ?? (seg.sources[label] = { lost: 0, absorbed: 0, hits: 0 });
+        into.lost += row.lost;
+        into.absorbed += row.absorbed;
+        into.hits += row.hits;
+        seg.lost += row.lost;
+        seg.absorbed += row.absorbed;
+      }
+      pending.clear();
+      pendingLost = 0;
+    },
+    result: () => segs,
+  };
+}
+
+const cloneSeg = (s) => ({
+  ...s,
+  sources: Object.fromEntries(Object.entries(s.sources).map(([k, v]) => [k, { ...v }])),
+});
+
+/** `a` with the later segment `b` of the same run folded in. */
+function mergeSeg(a, b) {
+  for (const k of ["ticks", "lost", "absorbed", "healed", "regen", "dSum", "clampTicks", "kills", "spawned", "aliveSum", "capTicks", "dealt"]) {
+    a[k] += b[k];
+  }
+  a.minFrac = Math.min(a.minFrac, b.minFrac);
+  a.aliveMax = Math.max(a.aliveMax, b.aliveMax);
+  a.levelEnd = b.levelEnd;
+  a.maxHealth = b.maxHealth;
+  for (const [label, row] of Object.entries(b.sources)) {
+    const into = a.sources[label] ?? (a.sources[label] = { lost: 0, absorbed: 0, hits: 0 });
+    into.lost += row.lost;
+    into.absorbed += row.absorbed;
+    into.hits += row.hits;
+  }
+  return a;
+}
+
+/** The `--diag` tables: per segment over every run that entered it, then its damage sources. */
+function printDiag(m, rows) {
+  const f = (v, n = 2) => (v === null || !Number.isFinite(v) ? "-" : v.toFixed(n));
+  // Each region-and-boss segment, then its stage states (R-1.6), in the order runs entered them.
+  const fineKeys = [];
+  for (const r of rows) for (const k of Object.keys(r.diag)) if (!fineKeys.includes(k)) fineKeys.push(k);
+  const keys = SEGMENT_ORDER.flatMap((c) => [c, ...fineKeys.filter((k) => k.split(" ")[0] === c)]);
+  for (const r of rows) {
+    for (const [k, s] of Object.entries(r.diag)) {
+      const c = k.split(" ")[0];
+      r.diag[c] = r.diag[c] === undefined ? cloneSeg(s) : mergeSeg(r.diag[c], s);
+    }
+  }
+  console.log("\n== diag: per segment, summed over the runs that entered it ==");
+  console.log(
+    "segment  runs deaths  seconds/run  lost/run  absorbed/run  healed/run (regen)  minHP med/min  in dps  out dps  kills/s  spawns/s  alive mean/max  cap share  D mean (start)  clamp share  hpScale dmgScale  bossHp bossDmg  level start>end  maxHP",
+  );
+  for (const key of keys) {
+    const entered = rows.filter((r) => r.diag[key] !== undefined);
+    if (entered.length === 0) continue;
+    const segs = entered.map((r) => r.diag[key]);
+    const sum = (fn) => segs.reduce((a, s) => a + fn(s), 0);
+    const ticks = sum((s) => s.ticks);
+    const secs = ticks / m.TICKS_PER_SECOND;
+    const n = entered.length;
+    const deaths = entered.filter((r) => r.outcome === "failure" && (r.endSegment === key || r.endFine === key)).length;
+    const dMean = sum((s) => s.dSum) / ticks;
+    const dStart = median(segs.map((s) => s.dStart));
+    console.log(
+      [
+        key.padEnd(8),
+        String(n).padStart(4),
+        String(deaths).padStart(6),
+        f(secs / n, 1).padStart(12),
+        f(sum((s) => s.lost) / n, 1).padStart(9),
+        f(sum((s) => s.absorbed) / n, 1).padStart(13),
+        `${f(sum((s) => s.healed) / n, 1)} (${f(sum((s) => s.regen) / n, 1)})`.padStart(19),
+        `${f(median(segs.map((s) => s.minFrac)))}/${f(Math.min(...segs.map((s) => s.minFrac)))}`.padStart(14),
+        f(sum((s) => s.lost + s.absorbed) / secs).padStart(7),
+        f(sum((s) => s.dealt) / secs, 0).padStart(8),
+        f(sum((s) => s.kills) / secs).padStart(8),
+        f(sum((s) => s.spawned) / secs).padStart(9),
+        `${f(sum((s) => s.aliveSum) / ticks, 1)}/${Math.max(...segs.map((s) => s.aliveMax))}`.padStart(15),
+        f(sum((s) => s.capTicks) / ticks, 3).padStart(10),
+        `${f(dMean, 2)} (${f(dStart, 2)})`.padStart(15),
+        f(sum((s) => s.clampTicks) / ticks, 3).padStart(12),
+        `${f(m.healthScaleOf(dMean))} ${f(m.damageScaleOf(dMean))}`.padStart(17),
+        `${f(1 + m.BOSS_HEALTH_SCALE_COEF * (dStart - 1))} ${f(1 + m.BOSS_DAMAGE_SCALE_COEF * (dStart - 1))}`.padStart(15),
+        `${median(segs.map((s) => s.levelStart))}>${median(segs.map((s) => s.levelEnd))}`.padStart(16),
+        f(median(segs.map((s) => s.maxHealth)), 0).padStart(6),
+      ].join(" "),
+    );
+  }
+  console.log("\n== diag: damage taken by source, per segment (health lost + shield absorbed, share, hits, mean hit) ==");
+  for (const key of keys) {
+    const entered = rows.filter((r) => r.diag[key] !== undefined);
+    if (entered.length === 0) continue;
+    const bySource = {};
+    for (const r of entered) {
+      for (const [label, row] of Object.entries(r.diag[key].sources)) {
+        const into = bySource[label] ?? (bySource[label] = { dmg: 0, hits: 0 });
+        into.dmg += row.lost + row.absorbed;
+        into.hits += row.hits;
+      }
+    }
+    const total = Object.values(bySource).reduce((a, b) => a + b.dmg, 0);
+    const ranked = Object.entries(bySource).sort((a, b) => b[1].dmg - a[1].dmg || (a[0] < b[0] ? -1 : 1));
+    console.log(`${key}: total ${f(total, 0)} over ${entered.length} runs`);
+    for (const [label, row] of ranked) {
+      console.log(
+        `  ${label.padEnd(44)} ${f(row.dmg, 0).padStart(8)}  ${f(row.dmg / total, 3)}  hits ${String(row.hits).padStart(6)}  mean ${f(row.dmg / row.hits, 2)}`,
+      );
+    }
+  }
+}
+
 /**
  * `--mode bot`: whole Classic runs played by the gate's bot. A boss start is a tick on which the
  * bot sees a boss and saw none on the tick before; it is labelled with its region. `rawD` is
@@ -137,6 +405,7 @@ async function runBotMode(server, args) {
   const { CHARACTER_DEFS } = await server.ssrLoadModule("/src/content/creatures/index.ts");
   const { PlayBot, driveRun } = await server.ssrLoadModule("/tests/harness/play-bot.ts");
   const { midBuild } = await server.ssrLoadModule("/tests/harness/mid-build.ts");
+  const diagModules = args.diag ? await loadDiagModules(server) : null;
 
   const setting = args.difficulty.toLowerCase();
   const classId = CHARACTER_DEFS.find((c) => c.id === args.creature)?.classId;
@@ -172,6 +441,9 @@ async function runBotMode(server, args) {
     let bossesBefore = 0;
     let clampedTicks = 0;
     let finalBoss = false;
+    let endSegment = "r1";
+    let endFine = "";
+    const diag = diagModules === null ? null : createDiag(diagModules, sim);
     const out = driveRun(sim, bot, (f) => stepSimulation(sim, 1, f), {
       maxTicks: args.ticks ?? BOT_MAX_TICKS,
       onTick: () => {
@@ -187,6 +459,9 @@ async function runBotMode(server, args) {
         }
         bossesBefore = bosses;
         if (w.stage.regionIndex === 3 && w.stage.state === "GATE_ENCOUNTER" && bosses > 0) finalBoss = true;
+        endSegment = segmentOf(w.stage.regionIndex, bosses);
+        endFine = `${endSegment} ${w.stage.state}`;
+        diag?.tick(endFine, d, raw);
         return false;
       },
     });
@@ -199,6 +474,9 @@ async function runBotMode(server, args) {
       regionIndex: w.stage.regionIndex,
       bossStarts,
       clampedShare: clampedTicks / Math.max(out.ticks, 1),
+      endSegment,
+      endFine,
+      ...(diag === null ? {} : { diag: diag.result() }),
     };
   };
 
@@ -231,6 +509,15 @@ async function runBotMode(server, args) {
   console.log(
     `clamped-tick share: median ${median(shares).toFixed(3)}, mean ${(shares.reduce((a, b) => a + b, 0) / shares.length).toFixed(3)}`,
   );
+  const lost = rows.filter((r) => r.outcome !== "victory");
+  const bySegment = {};
+  for (const r of lost) {
+    const key = `${r.endSegment}${r.outcome === "cap" ? " (cap)" : ""}`;
+    bySegment[key] = (bySegment[key] ?? 0) + 1;
+  }
+  const segText = Object.keys(bySegment).sort().map((k) => `${k} ${bySegment[k]}`).join(", ");
+  console.log(`losses by segment: ${lost.length === 0 ? "none" : segText}`);
+  if (diagModules !== null) printDiag(diagModules, rows);
 }
 
 async function main() {
