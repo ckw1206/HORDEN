@@ -73,6 +73,21 @@ describe("settledEssence absorbs float drift and keeps true fractions (R-15.4 SE
     expect(outcome.doc.statistics.totalEssenceEarned).toBe(21);
   });
 
+  it("R-15.4/R-1.21: a Brutal run's drifted capped-XP Essence settles as the whole number", () => {
+    const sim = createRunSim({ ...P1_RUN_SETUP, runSeed: 0x5a3, challengeId: "brutal" });
+    const run = ensureProgression(sim.world);
+    run.level = PLAYER_LEVEL_CAP;
+    for (let i = 0; i < 20; i += 1) awardXp(run, 1); // R-9.6 × R-1.21: twenty awards of 0.1 × 1.5
+    sim.world.run.outcome = "lost";
+    const result = buildRunResult({ world: sim.world });
+    expect(result.essenceEarned).toBeLessThan(3); // the IEEE sum is 2.999999999999999
+    expect(result.essenceEarned).toBeGreaterThan(2.99);
+    const profile = makeProfile({ balance: 5, statistics: { totalEssenceEarned: 20 } });
+    const outcome = applySettle(profile, result);
+    expect(outcome.doc.currency.essenceBalance).toBe(8);
+    expect(outcome.doc.statistics.totalEssenceEarned).toBe(23);
+  });
+
   it("R-15.4: a true fraction is dropped, never rounded up", () => {
     expect(settledEssence(0.95)).toBe(0);
     expect(settledEssence(742.5)).toBe(742);
