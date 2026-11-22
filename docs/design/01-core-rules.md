@@ -768,6 +768,12 @@ _Why: a new demon type arriving every round for the first five rounds is the vis
 
 **R-11.24 — Round burst.** At each round start (R-19.2) the spawn accumulator gains `ROUND_BURST_BASE_POINTS + ROUND_BURST_STEP_POINTS × (roundIndex − 1)` points. The R-11.13 backlog clamp applies after the addition, so the burst never exceeds `SPAWN_BUDGET_BACKLOG_MAX`, and the R-11.14 caps still hold (at cap, spawns pause). The burst is spent by the ordinary director path (R-11.15 placement, `STREAM_SIM`): it draws nothing of its own. `ROUND_BURST_BASE_POINTS = 4`, `ROUND_BURST_STEP_POINTS = 1`.
 
+**R-11.26 — Difficulty calibration targets.** *(owner-to-confirm, `DECISIONS.md` D-569)* R-11.5's formula and the values it feeds are calibrated against whole Classic runs played by the P2 gate's play bot (`tests/harness/play-bot.ts`, `driveRun`, at most 100,000 ticks a run) as the Emberling on the Normal setting, over seeds 1 to 80, a contiguous range fixed before measuring. A run's win counts only when it ends in victory; a run that dies or reaches the tick cap does not. `tools/balance-probe.mjs --mode bot` measures them.
+
+- **No build** (no tree points, no gear: `createRunSim` with neither `allocatedNodes` nor `equippedGear`): the win rate is at most `DIFFICULTY_TARGET_NOBUILD_WIN_MAX = 0.10`.
+- **Mid build** (`tests/harness/mid-build.ts`: the first 25 of `TREE_POINTS_MAX` tree points of the class's witness order in `tests/harness/tree-fill.ts`, and one Rare item at +5 in every slot the class holds): the win rate is in `[DIFFICULTY_TARGET_MIDBUILD_WIN_MIN = 0.25, DIFFICULTY_TARGET_MIDBUILD_WIN_MAX = 0.50]`.
+- **Challenges** (R-1.17): with the mid build, each challenge lowers the win rate by at least `CHALLENGE_WIN_DROP_MIN = 0.10`, compared seed by seed with the same seeds played without it.
+
 ---
 
 ## 12. Boss encounters
@@ -1265,6 +1271,10 @@ Every named constant introduced above. Value, unit, owning rule.
 | `ARCHETYPE_UNLOCK_ROUND_EXPLOSIVE` | 5 | round | R-11.23 |
 | `ROUND_BURST_BASE_POINTS` | 4 | pts | R-11.24 |
 | `ROUND_BURST_STEP_POINTS` | 1 | pts per round | R-11.24 |
+| `DIFFICULTY_TARGET_NOBUILD_WIN_MAX` | 0.10 | win rate | R-11.26 |
+| `DIFFICULTY_TARGET_MIDBUILD_WIN_MIN` | 0.25 | win rate | R-11.26 |
+| `DIFFICULTY_TARGET_MIDBUILD_WIN_MAX` | 0.50 | win rate | R-11.26 |
+| `CHALLENGE_WIN_DROP_MIN` | 0.10 | win rate | R-11.26 |
 | `ROUND_CHOICE_EVERY_N_ROUNDS` | 1 | rounds | R-19.9 |
 | `ROUND_CHOICE_NONCOMMON_WEIGHT_MULT` | 1.5 | × | R-19.9 |
 | `EVENT_BLESSING_WEIGHT` | 30 | weight | R-19.7 |

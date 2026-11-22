@@ -45,6 +45,8 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-4.3": "not implemented: camera collision push-in",
   "R-4.7": "render camera is read-only by construction; no test names the invariant",
   "R-11.19": "no MVP encounter spawns a mini-boss; existing tests cite it outside their titles",
+  "R-11.26":
+    "calibration targets measured with tools/balance-probe.mjs (D-569); no test asserts them yet",
   "R-12.6": "validated at content load; existing tests cite it outside their titles",
   "R-13.3": "implemented in sim/spawn/difficulty; existing tests cite it outside their titles",
   "R-13.7": "enforced under R-1.10 (region-clear award); no test names R-13.7",
