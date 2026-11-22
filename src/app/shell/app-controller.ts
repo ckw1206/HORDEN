@@ -36,6 +36,7 @@ import {
   type SettingsSavePort,
   type SettingsService,
 } from "@/services/settings";
+import type { ForgeResult } from "@/services/audio";
 import type { LoadOutcome } from "@/services/save";
 import { createHubStore, createSettingsStore, type HubStore, type SettingsStore } from "@/ui/store";
 import { createInputRelay, relayInputFactory } from "./input-relay";
@@ -70,6 +71,8 @@ export interface AppControllerDeps extends Pick<
   readonly leaveScene?: () => boolean;
   /** Report an error that is also shown to the player (the console, in the browser). */
   readonly onError?: (error: unknown) => void;
+  /** Sound a committed Armory forge result (`R-31.19`). */
+  readonly onForgeResult?: (result: ForgeResult) => void;
 }
 
 /** The controller. */
@@ -119,6 +122,7 @@ export function createAppController(deps: AppControllerDeps): AppController {
     isRunLive: () => route !== null,
     onProfileChanged: (profile) => hubStore.getState().profileRefreshed(profile),
     isSaveWritable: () => writable,
+    ...(deps.onForgeResult === undefined ? {} : { onForgeResult: deps.onForgeResult }),
     // The reset left a first-launch profile on disk, which is writable (`R-15.14`).
     onProgressReset: () => {
       writable = true;

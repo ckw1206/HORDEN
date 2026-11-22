@@ -116,6 +116,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     createInput: (inputDeps) =>
       deps.createInput({ ...inputDeps, devices, onMenuPress: publishMenuPress }),
     audio,
+    onForgeResult: (result) => audio.playForge(result),
     createRunSurface: () => createRunSurface(root),
     onNotice: notices.notify,
     // A run that cannot start is told to the player; the cause also goes to the console.

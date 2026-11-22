@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cueDef, FORGE_CUES, type ForgeResult } from "@/services/audio";
+import { encodeWav, renderSynth, SYNTH_PATHS } from "@/services/audio/synth";
 import { upgradeOutcomeOf, upgradeRoll } from "@/services/save/inventory";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { openCamp } from "./p2-flow";
@@ -16,6 +18,11 @@ import { openCamp } from "./p2-flow";
  * item, the card labels it broken and disables Upgrade; Repair spends the sigil and clears it.
  * The saved item is read back from IndexedDB. Captures: `artifacts/browser/P4-upgrade-broken.png`
  * and `artifacts/browser/P4-upgrade-repaired.png`; `artifacts/browser/P4-upgrade-risk.json`.
+ *
+ * Forge cues (R-31.19): as in `p1-audio.spec.ts`, an init script wraps `fetch`,
+ * `decodeAudioData` and `AudioBufferSourceNode.start` so each started voice is known by its file
+ * (a synth sound by the hash of its WAV bytes). The break, the repair and, in a second test, a
+ * success must each start a voice of their own cue's files. Nobody listens.
  */
 
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/browser");
@@ -26,6 +33,113 @@ const LEVEL = 5;
 function breakingAttempts(): number {
   for (let attempts = 0; ; attempts += 1) {
     if (upgradeOutcomeOf(LEVEL, upgradeRoll(UID, attempts)) === "break") return attempts;
+  }
+}
+
+interface AudioProbe {
+  /** Every file decoded (`ui/…` or `synth:…`), in order. */
+  decoded: string[];
+  /** The file of each voice started, in order. */
+  started: string[];
+}
+
+/** FNV-1a of each synth path's WAV bytes, as the loader renders them (R-31.17), to its path. */
+function synthHashes(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const path of SYNTH_PATHS) {
+    const bytes = new Uint8Array(encodeWav(renderSynth(path)));
+    let h = 0x811c9dc5;
+    for (let i = 0; i < bytes.length; i += 1) h = Math.imul(h ^ bytes[i]!, 0x01000193);
+    out[(h >>> 0).toString(16)] = path;
+  }
+  return out;
+}
+
+function installAudioProbe(synthByHash: Record<string, string>): void {
+  const probe: AudioProbe = { decoded: [], started: [] };
+  (window as unknown as { __audioProbe: AudioProbe }).__audioProbe = probe;
+  const bufferUrl = new WeakMap<object, string>();
+  const decodedUrl = new WeakMap<object, string>();
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const response = await realFetch(input, init);
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const marker = url.indexOf("assets/audio/");
+    if (marker < 0) return response;
+    const realArrayBuffer = response.arrayBuffer.bind(response);
+    response.arrayBuffer = async () => {
+      const bytes = await realArrayBuffer();
+      bufferUrl.set(bytes, url.slice(marker + "assets/audio/".length));
+      return bytes;
+    };
+    return response;
+  };
+  const realDecode = BaseAudioContext.prototype.decodeAudioData as (
+    this: BaseAudioContext,
+    data: ArrayBuffer,
+  ) => Promise<AudioBuffer>;
+  BaseAudioContext.prototype.decodeAudioData = async function decode(
+    this: BaseAudioContext,
+    data: ArrayBuffer,
+  ): Promise<AudioBuffer> {
+    let file = bufferUrl.get(data);
+    if (file === undefined) {
+      const bytes = new Uint8Array(data);
+      let h = 0x811c9dc5;
+      for (let i = 0; i < bytes.length; i += 1) h = Math.imul(h ^ bytes[i]!, 0x01000193);
+      file = synthByHash[(h >>> 0).toString(16)];
+    }
+    const decoded = await realDecode.call(this, data);
+    if (file !== undefined) {
+      decodedUrl.set(decoded, file);
+      probe.decoded.push(file);
+    }
+    return decoded;
+  } as typeof BaseAudioContext.prototype.decodeAudioData;
+  const realStart = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function start(
+    this: AudioBufferSourceNode,
+    ...args: [number?, number?, number?]
+  ): void {
+    const file = this.buffer === null ? undefined : decodedUrl.get(this.buffer);
+    if (file !== undefined) probe.started.push(file);
+    realStart.apply(this, args);
+  };
+}
+
+async function audioProbe(page: Page): Promise<AudioProbe> {
+  return page.evaluate(() => {
+    const p = (window as unknown as { __audioProbe: AudioProbe }).__audioProbe;
+    return { decoded: [...p.decoded], started: [...p.started] };
+  });
+}
+
+const forgeFiles = (result: ForgeResult): readonly string[] => cueDef(FORGE_CUES[result])!.files;
+
+/** Wait until every file of the forge cues is decoded, so a play is not dropped as unloaded (R-31.13). */
+async function awaitForgeLoaded(page: Page): Promise<void> {
+  const all = (Object.keys(FORGE_CUES) as ForgeResult[]).flatMap(forgeFiles);
+  await expect
+    .poll(
+      async () => {
+        const { decoded } = await audioProbe(page);
+        return all.filter((f) => !decoded.includes(f));
+      },
+      { timeout: 60_000 },
+    )
+    .toEqual([]);
+}
+
+/** The voices started since `from` that play one of `result`'s cue files. */
+async function forgeVoices(page: Page, result: ForgeResult, from: number): Promise<string[]> {
+  const files = forgeFiles(result);
+  return (await audioProbe(page)).started.slice(from).filter((f) => files.includes(f));
+}
+
+/** The first attempt count whose attempt from +5 succeeds (R-23.25), found in Node. */
+function succeedingAttempts(): number {
+  for (let attempts = 0; ; attempts += 1) {
+    if (upgradeOutcomeOf(LEVEL, upgradeRoll(UID, attempts)) === "success") return attempts;
   }
 }
 
@@ -121,6 +235,17 @@ async function storedItem(page: Page): Promise<{
 
 test.describe("@P4-gear upgrade risk", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(installAudioProbe, synthHashes());
+  });
+
+  test("R-31.19: the forge cues the probe reads are distinct, so a break is not mistaken for a success", () => {
+    const results = Object.keys(FORGE_CUES) as ForgeResult[];
+    const files = results.flatMap(forgeFiles);
+    expect(results).toHaveLength(5);
+    expect(new Set(files).size).toBe(files.length);
+    expect(Object.keys(synthHashes())).toHaveLength(SYNTH_PATHS.length);
+  });
 
   test("an attempt from +5 can break an item, the card says so, and a Mending Sigil repairs it", async ({
     page,
@@ -137,6 +262,7 @@ test.describe("@P4-gear upgrade risk", () => {
     await expect(page.getByTestId("armory")).toBeVisible();
     await expect(page.getByTestId("armory-sigils")).toContainText("1");
     await page.getByTestId(`armory-item-${UID}`).click();
+    await awaitForgeLoaded(page);
 
     // R-23.24: the next attempt's odds from +5.
     await expect(page.getByTestId("armory-odds")).toHaveText(
@@ -146,8 +272,13 @@ test.describe("@P4-gear upgrade risk", () => {
     await expect(page.getByTestId("armory-repair")).toHaveCount(0);
 
     // R-23.25, R-23.26: this attempt count breaks the item; it stays +5, labelled and locked.
+    const beforeBreak = (await audioProbe(page)).started.length;
     await page.getByTestId("armory-upgrade").click();
     await expect(page.getByTestId("armory-toast")).toHaveText(/^✕ .*broke at \+5/);
+    // R-31.19: the break sounds its own cue, once, and no success or repair cue.
+    await expect.poll(() => forgeVoices(page, "break", beforeBreak)).toHaveLength(1);
+    expect(await forgeVoices(page, "success", beforeBreak)).toEqual([]);
+    expect(await forgeVoices(page, "repair", beforeBreak)).toEqual([]);
     await expect(page.getByTestId("armory-card-broken")).toHaveText("Broken");
     await expect(page.getByTestId("armory-broken-text")).toBeVisible();
     await expect(page.getByTestId("armory-upgrade")).toBeDisabled();
@@ -163,8 +294,12 @@ test.describe("@P4-gear upgrade risk", () => {
     });
 
     // R-23.27: Repair spends the sigil and clears the state.
+    const beforeRepair = (await audioProbe(page)).started.length;
     await page.getByTestId("armory-repair").click();
     await expect(page.getByTestId("armory-toast")).toHaveText(/^✓ .*Repaired/);
+    // R-31.19: the repair sounds its own cue, once.
+    await expect.poll(() => forgeVoices(page, "repair", beforeRepair)).toHaveLength(1);
+    expect(await forgeVoices(page, "break", beforeRepair)).toEqual([]);
     await expect(page.getByTestId("armory-card-broken")).toHaveCount(0);
     await expect(page.getByTestId("armory-repair")).toHaveCount(0);
     await expect(page.getByTestId("armory-sigils")).toContainText("0");
@@ -180,6 +315,30 @@ test.describe("@P4-gear upgrade risk", () => {
       `${JSON.stringify({ attempts, broken, repaired }, null, 2)}\n`,
       "utf8",
     );
+    assertNoErrors(errors);
+  });
+
+  test("R-31.19: a successful attempt from +5 sounds the success cue, not a failure cue", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const errors = collectErrors(page);
+    await page.goto("/");
+    await expect(page.getByTestId("start-play")).toBeVisible({ timeout: 60_000 });
+    await seedProfile(page, succeedingAttempts());
+    await openCamp(page);
+    await page.getByTestId("tab-armory").click();
+    await expect(page.getByTestId("armory")).toBeVisible();
+    await page.getByTestId(`armory-item-${UID}`).click();
+    await awaitForgeLoaded(page);
+
+    const before = (await audioProbe(page)).started.length;
+    await page.getByTestId("armory-upgrade").click();
+    await expect(page.getByTestId("armory-toast")).toHaveText(/^✓ .*is now \+6/);
+    await expect.poll(() => forgeVoices(page, "success", before)).toHaveLength(1);
+    for (const failure of ["fail", "reset", "break"] as const) {
+      expect(await forgeVoices(page, failure, before), failure).toEqual([]);
+    }
     assertNoErrors(errors);
   });
 });

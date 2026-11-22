@@ -499,6 +499,7 @@ AudioContext
 | (drawn player: `stunned` turns true; `R-30.8`) | `player_stun` | sfx | centred |
 | (drawn player: dash, jump, landing, stride; `R-31.11`) | `dash`, `jump`, `land`, `step` | sfx | centred |
 | (menu pointer and click; `R-31.16`) | `ui_hover`, `ui_click`, `ui_confirm`, `ui_back`, `ui_tab`, `ui_error` | ui | centred |
+| (Armory upgrade attempt committed: success / fail / reset / break; repair committed; `R-31.19`, reported by the hub port to `app/shell/audio-host`) | `forge_success` / `forge_fail` / `forge_reset` / `forge_break`; `forge_repair` | ui | centred |
 
 Every other event is silent. `RunStarted`, `RewardGranted`, `WaveStarted`, `StatusApplied`, `PortalSpawned`, `BossIntroStarted`, `BossEnraged`, `SummonCreated` and the reroll and banish events have no cue yet: adding one is a cue record plus a binding entry.
 
@@ -560,6 +561,11 @@ Pack files are unmodified Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE
 | `hit_shadow` | synth | shadow_hit: two detuned falling low tones and band-passed noise |
 | `hit_crit_ping` | impact/ | impactMetal_medium_000, impactMetal_medium_001, impactMetal_medium_002 (its `R-31.14` pitch range is high, so it rings over the hit's own cue) |
 | `hit_explosion` | synth | explosion: noise under a falling low-pass, a falling sub-bass tone and sparse pops |
+| `forge_success` | synth | forge_chime: a short high anvil ping, then a rising major arpeggio (C5, E5, G5, C6) with an octave shimmer on the top note |
+| `forge_fail` | synth | forge_fizzle: two soft square notes stepping down (G4, then E4 sagging to E♭4) over a low-passed noise puff; short and light |
+| `forge_reset` | synth | forge_slide: a falling saw sweep under three square notes stepping down (G4, E♭4, C4 sagging to G3); longer and lower than the fail |
+| `forge_break` | synth | forge_shatter: a falling sub-bass boom, low-passed noise, a high band-passed shatter burst, debris crackle and a falling saw growl; the heaviest forge sound |
+| `forge_repair` | ui/ | confirmation_003, confirmation_004 (the files of `cast_support`, which plays only in a run; no menu cue uses them) |
 
 ### 9.4 Music
 

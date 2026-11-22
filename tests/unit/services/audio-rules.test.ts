@@ -12,6 +12,7 @@ import {
   CUE_DEFS,
   cueDef,
   EVENT_BINDINGS,
+  FORGE_CUES,
   LOCOMOTION_CUES,
   STATE_CUES,
   UI_CUES,
@@ -122,6 +123,7 @@ describe("R-31.15 and R-31.16 every cue is reachable and every reference is real
       ...UI_CUES,
       ...LOCOMOTION_CUES,
       ...STATE_CUES,
+      ...Object.values(FORGE_CUES),
       ...uiClicks,
       "ui_click",
       "ui_hover",
@@ -132,7 +134,13 @@ describe("R-31.15 and R-31.16 every cue is reachable and every reference is real
   });
 
   it("R-31.15: leaves no registered cue unplayed", () => {
-    const played = new Set([...bound, ...UI_CUES, ...LOCOMOTION_CUES, ...STATE_CUES]);
+    const played = new Set([
+      ...bound,
+      ...UI_CUES,
+      ...LOCOMOTION_CUES,
+      ...STATE_CUES,
+      ...Object.values(FORGE_CUES),
+    ]);
     expect(CUE_DEFS.map((d) => d.id).filter((id) => !played.has(id))).toEqual([]);
   });
 

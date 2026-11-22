@@ -2,8 +2,9 @@
  * `services/audio/cues` — the cue registry (`R-31.14`, `09` §9.3). L3.
  *
  * One record per cue: its file variants, bus, base gain, pitch range, cooldown, voice cap and
- * priority. Adding a sound is one record here, one row in the `R-31.14` table and a file
- * under `public/assets/audio/`; no system branches on a cue. A file path is relative to that
+ * priority. Adding a sound is one record here, one row in the `R-31.14` table (the forge cues'
+ * rows are `R-31.19`'s) and a file under `public/assets/audio/`; no system branches on a cue.
+ * A file path is relative to that
  * folder and starts with its pack directory (`impact/`, `rpg/`, `ui/`, `jingle/`).
  */
 
@@ -107,6 +108,11 @@ const ROWS: readonly Row[] = [
   ["hit_shadow", "sfx", synth("shadow_hit"), 0.5, 0.92, 1.05, 0.08, 2, 0, "spatial"],
   ["hit_crit_ping", "sfx", impact("impactMetal_medium_000 impactMetal_medium_001 impactMetal_medium_002"), 0.6, 1.25, 1.4, 0.08, 2, 1, "spatial"],
   ["hit_explosion", "sfx", synth("explosion"), 0.7, 0.92, 1.02, 0.12, 2, 1, "spatial"],
+  ["forge_success", "ui", synth("forge_chime"), 0.7, 0.99, 1.01, 0.05, 2, 2, ""],
+  ["forge_fail", "ui", synth("forge_fizzle"), 0.55, 0.99, 1.01, 0.05, 2, 2, ""],
+  ["forge_reset", "ui", synth("forge_slide"), 0.65, 0.99, 1.01, 0.05, 2, 2, ""],
+  ["forge_break", "ui", synth("forge_shatter"), 0.9, 0.99, 1.01, 0.05, 2, 2, ""],
+  ["forge_repair", "ui", ui("confirmation_003 confirmation_004"), 0.65, 0.99, 1.01, 0.05, 2, 2, ""],
 ];
 
 /** Every cue, in the order of the `R-31.14` table. */

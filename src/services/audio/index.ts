@@ -5,12 +5,13 @@ export type { CueDef } from "./cues";
 export {
   castCueOf,
   EVENT_BINDINGS,
+  FORGE_CUES,
   hitCueOf,
   LOCOMOTION_CUES,
   STATE_CUES,
   UI_CUES,
 } from "./bindings";
-export type { BindContext, EventBinding, GroundPoint } from "./bindings";
+export type { BindContext, EventBinding, ForgeResult, GroundPoint } from "./bindings";
 export { createLocomotion } from "./locomotion";
 export type { Locomotion } from "./locomotion";
 export { createMixer } from "./mixer";

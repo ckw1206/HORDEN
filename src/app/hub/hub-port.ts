@@ -21,6 +21,7 @@ import type {
   UpgradeAttemptOutcome,
 } from "@/core/contracts";
 import type { GearSlot } from "@/content/keys";
+import type { ForgeResult } from "@/services/audio";
 import { ProfileWriteRefusedError } from "@/services/save";
 import type {
   CampRefusal,
@@ -62,6 +63,8 @@ export interface HubPortDeps {
   readonly onProgressReset?: () => void;
   /** Whether the session's load left the profile writable (`12` §7.3); writable when absent. */
   readonly isSaveWritable?: () => boolean;
+  /** Called after an upgrade attempt or a repair committed, with what it did, so the host sounds it (`R-31.19`). */
+  readonly onForgeResult?: (result: ForgeResult) => void;
 }
 
 /** The inventory figures of `doc` (`R-23.1`–`R-23.8`): items ascending by uid, never the quarantined ones (`12` §16.3). */
@@ -150,6 +153,7 @@ export function createHubPort(deps: HubPortDeps): HubPort {
   /** One camp operation: refused while a run is live, a rejected write is `WRITE_FAILED`, a commit re-publishes the profile. */
   async function camp(
     op: () => Promise<CampResult<{ readonly outcome?: UpgradeAttemptOutcome }>>,
+    repair = false,
   ): Promise<CampOutcome> {
     if (deps.isRunLive()) return { ok: false, reason: "RUN_LIVE" };
     let result: CampResult<{ readonly outcome?: UpgradeAttemptOutcome }>;
@@ -169,6 +173,8 @@ export function createHubPort(deps: HubPortDeps): HubPort {
       return { ok: false, reason: goldOnly ? "INSUFFICIENT_GOLD" : CAMP_REASON[result.reason] };
     }
     deps.onProfileChanged?.(toProfileReadModel(result.doc));
+    const forge: ForgeResult | undefined = repair ? "repair" : result.outcome;
+    if (forge !== undefined) deps.onForgeResult?.(forge);
     return result.outcome === undefined ? { ok: true } : { ok: true, upgrade: result.outcome };
   }
 
@@ -200,7 +206,7 @@ export function createHubPort(deps: HubPortDeps): HubPort {
           : deps.save.equipItem(classId, uid),
       ),
     upgradeItem: (uid) => camp(() => deps.save.upgradeItem(uid)),
-    repairItem: (uid) => camp(() => deps.save.repairItem(uid)),
+    repairItem: (uid) => camp(() => deps.save.repairItem(uid), true),
     rerollAffix: (uid, affixIndex) => camp(() => deps.save.rerollAffix(uid, affixIndex)),
     salvageItem: (uid) => camp(() => deps.save.salvageItem(uid)),
     allocateTreeNode: (classId, nodeId) => tree(() => deps.save.allocateTreeNode(classId, nodeId)),

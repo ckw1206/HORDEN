@@ -1,5 +1,5 @@
 /**
- * `services/audio/synth` — the procedurally made attack sounds (`R-31.17`, `09` §9.3). L3.
+ * `services/audio/synth` — the procedurally made attack and forge sounds (`R-31.17`, `R-31.19`, `09` §9.3). L3.
  *
  * A cue file that starts with `synth:` is not fetched: the loader renders it here, once, at
  * preload, into a 16-bit mono WAV that the mixer decodes like any other file, so the mixer and
@@ -91,6 +91,10 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   shadow_swell: { seconds: 0.35, reverse: true, layers: [noise("band", 600, 200, 3, 0.8, 0.002, 0.1), tone("sine", 110, 55, 0.5, 0.002, 0.12), tone("sine", 116, 58, 0.4, 0.002, 0.12)] },
   shadow_hit: { seconds: 0.2, layers: [tone("sine", 90, 45, 0.7, 0.002, 0.06), tone("sine", 95, 47, 0.5, 0.002, 0.06), noise("band", 400, 150, 2, 0.5, 0.001, 0.05)] },
   explosion: { seconds: 0.6, layers: [noise("low", 2400, 120, 0.7, 1, 0.003, 0.18), tone("sine", 55, 30, 0.7, 0.005, 0.15), crackle(60, 0.01, 0.3, 0.003, 0.2)] },
+  forge_chime: { seconds: 0.6, layers: [tone("sine", 2093, 2093, 0.35, 0.001, 0.04), tone("sine", 523, 523, 0.6, 0.003, 0.1), tone("sine", 659, 659, 0.6, 0.003, 0.1, 0.07), tone("sine", 784, 784, 0.6, 0.003, 0.12, 0.14), tone("sine", 1047, 1047, 0.7, 0.003, 0.18, 0.21), tone("sine", 2094, 2094, 0.2, 0.003, 0.15, 0.21)] },
+  forge_fizzle: { seconds: 0.35, layers: [tone("square", 392, 392, 0.35, 0.004, 0.06), tone("square", 330, 311, 0.35, 0.004, 0.1, 0.11), noise("low", 1200, 300, 0.7, 0.2, 0.005, 0.05)] },
+  forge_slide: { seconds: 0.55, layers: [tone("saw", 600, 150, 0.3, 0.005, 0.15), tone("square", 392, 392, 0.35, 0.004, 0.07), tone("square", 311, 311, 0.35, 0.004, 0.07, 0.12), tone("square", 262, 196, 0.4, 0.004, 0.14, 0.24)] },
+  forge_shatter: { seconds: 0.6, layers: [tone("sine", 70, 35, 1, 0.003, 0.18), noise("low", 2000, 100, 0.7, 0.8, 0.002, 0.15), noise("band", 5000, 2500, 1, 0.6, 0.0005, 0.06), crackle(250, 0.003, 0.5, 0.001, 0.12), tone("saw", 220, 55, 0.35, 0.003, 0.2)] },
 };
 
 /** Every synth path a cue may name: `synth:<recipe>_a` and `synth:<recipe>_b`. */

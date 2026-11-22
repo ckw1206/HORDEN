@@ -2645,6 +2645,16 @@ The rows from `cast_slash` on are the attack cues of `DECISIONS.md` D-580: each 
 
 **R-31.18 — Attack cues.** A skill's cast and hit cue come from one table in `src/services/audio/bindings.ts` keyed by `deliveryKind/element`, either side a wildcard: the exact pair first, then the element's row, then the delivery kind's row. Physical skills take their delivery kind's cues (`melee_arc` slash; `projectile` and `chain` projectile; the burst, zone and line kinds area; `aura` support cast and area hit; `self_buff` and `summon` support cast and light hit); Fire, Water, Lightning, Earth and Shadow skills take `cast_fire`/`hit_fire`, `cast_frost`/`hit_frost`, `cast_shock`/`hit_shock`, `cast_earth`/`hit_earth` and `cast_shadow`/`hit_shadow`; a Fire `aoe_burst` hits with `hit_explosion`. A short table by skill id overrides either side: the bow's arrows cast `cast_bow` (the physical ones also hit with `hit_arrow`), the poisons (`venom_arrow`, `creeping_blight`) hit with `hit_poison` (`creeping_blight` casts `cast_poison`), the thrown blades (`cleaving_wave`, `wheeling_blade`) are slashes, the eruptions are `cast_heavy`/`hit_slam`, `sundering_arc` hits with `hit_slam` and `pyre_cataclysm` with `hit_explosion`. An ultimate always casts `cast_ultimate` and hits with its override's cue, else `hit_ultimate`. The cues are resolved per ability row once, at load.
 
+**R-31.19 — Forge cues.** A committed Armory forge action sounds once, on the UI bus, with the cue of what it did: an upgrade attempt's outcome (R-23.24) `success` is `forge_success`, `fail` is `forge_fail`, `reset` is `forge_reset` and `break` is `forge_break`, and a repair (R-23.27) is `forge_repair`. The map is `FORGE_CUES` in `src/services/audio/bindings.ts`; no two results share a cue or a file, and no menu cue (R-31.16) plays one of their files. The hub port reports the result after the action committed, never for a refusal, and `app/shell/audio-host` plays it through the mixer, so the bus, the SFX slider and the mute apply as to any menu sound. The cue records are R-31.14 records, listed here in registry order after R-31.14's rows (`09` §9.3 lists their files). Each is priority `AUDIO_NEVER_STEAL_PRIORITY`, so a hover tick never evicts it and the bus rate never drops it.
+
+| Cue | Bus | Gain | Pitch min | Pitch max | Cooldown s | Voices | Priority | Spatial | Streak |
+|---|---|---|---|---|---|---|---|---|---|
+| `forge_success` | ui | 0.7 | 0.99 | 1.01 | 0.05 | 2 | 2 | no | no |
+| `forge_fail` | ui | 0.55 | 0.99 | 1.01 | 0.05 | 2 | 2 | no | no |
+| `forge_reset` | ui | 0.65 | 0.99 | 1.01 | 0.05 | 2 | 2 | no | no |
+| `forge_break` | ui | 0.9 | 0.99 | 1.01 | 0.05 | 2 | 2 | no | no |
+| `forge_repair` | ui | 0.65 | 0.99 | 1.01 | 0.05 | 2 | 2 | no | no |
+
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
 | `AUDIO_RANGE_DB` | 40 | dB | R-31.2 |

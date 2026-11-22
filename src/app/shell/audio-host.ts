@@ -11,14 +11,15 @@
  *
  * Menu sounds are read off the DOM, not wired per screen: a `pointerover` on a button is a
  * hover, a click is classified by the button's `data-testid` against `UI_CLICK_RULES`
- * (a button marked `aria-disabled` is the error cue). The page publishes no test API
+ * (a button marked `aria-disabled` is the error cue). An Armory forge result is told to the
+ * host by the hub port once it commits, and plays its `FORGE_CUES` entry (`R-31.19`). The page publishes no test API
  * (`DECISIONS.md` D-11): the browser spec observes the real `AudioContext` from outside.
  */
 
 import type { SettingsModel } from "@/core/contracts";
 import type { SettingsStore } from "@/ui/store";
 import type { AudioEngine, AudioPort } from "@/app/run/audio-sink";
-import type { Mixer } from "@/services/audio";
+import type { ForgeResult, Mixer } from "@/services/audio";
 
 /** Which cue a click on a button plays: the first rule whose pattern matches its `data-testid`. */
 export const UI_CLICK_RULES: readonly (readonly [RegExp, string])[] = [
@@ -43,6 +44,8 @@ export function uiClickCue(element: Element | null): string | null {
 export interface AudioHost extends AudioPort {
   /** Follow `store`'s volume settings from now on, and apply the current ones. */
   bindSettings(store: SettingsStore): void;
+  /** Play the cue of a committed forge result (`R-31.19`); silent until the mixer has loaded. */
+  playForge(result: ForgeResult): void;
   dispose(): void;
 }
 
@@ -51,6 +54,7 @@ interface AudioModule {
   readonly createBrowserContext: typeof import("@/services/audio").createBrowserContext;
   readonly createFileLoader: typeof import("@/services/audio").createFileLoader;
   readonly EVENT_BINDINGS: typeof import("@/services/audio").EVENT_BINDINGS;
+  readonly FORGE_CUES: typeof import("@/services/audio").FORGE_CUES;
   readonly createLocomotion: typeof import("@/services/audio").createLocomotion;
   readonly AUDIO_QUEUE_CAPACITY: number;
 }
@@ -58,6 +62,7 @@ interface AudioModule {
 /** Make the page's audio host. `baseUrl` is the folder that holds `assets/audio/`. */
 export function createAudioHost(doc: Document, baseUrl: string): AudioHost {
   let engine: AudioEngine | null = null;
+  let forgeCues: AudioModule["FORGE_CUES"] | null = null;
   let settings: SettingsModel | null = null;
   let unsubscribe: (() => void) | null = null;
   let hoverTarget: Element | null = null;
@@ -111,6 +116,7 @@ export function createAudioHost(doc: Document, baseUrl: string): AudioHost {
         createContext: mod.createBrowserContext,
         loadFile: mod.createFileLoader(`${baseUrl}assets/audio/`),
       });
+      forgeCues = mod.FORGE_CUES;
       engine = {
         mixer,
         bindings: mod.EVENT_BINDINGS,
@@ -133,6 +139,9 @@ export function createAudioHost(doc: Document, baseUrl: string): AudioHost {
         applySettings();
       });
       applySettings();
+    },
+    playForge(result): void {
+      if (forgeCues !== null) play(forgeCues[result]);
     },
     dispose(): void {
       disposed = true;

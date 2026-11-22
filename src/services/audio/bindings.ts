@@ -10,6 +10,7 @@
  */
 
 import { ABILITY_DEFS, abilityRowOf, type AbilityDef } from "@/content/abilities";
+import type { UpgradeAttemptOutcome } from "@/core/contracts";
 import type { EventKind, GameEvent } from "@/core/events";
 import { AUDIO_HEAVY_HIT_AMOUNT } from "./constants";
 import type { Mixer } from "./mixer";
@@ -232,3 +233,15 @@ export const LOCOMOTION_CUES: readonly string[] = ["dash", "jump", "land", "step
 
 /** The cues the run's audio sink plays off the drawn player's state (`R-31.11`, `R-30.8`). */
 export const STATE_CUES: readonly string[] = ["player_stun"];
+
+/** A committed Armory forge action that sounds: an upgrade attempt's outcome, or a repair (`R-31.19`). */
+export type ForgeResult = UpgradeAttemptOutcome | "repair";
+
+/** The cue of each forge result (`R-31.19`), played by the UI host (`app/shell/audio-host`). */
+export const FORGE_CUES: Readonly<Record<ForgeResult, string>> = {
+  success: "forge_success",
+  fail: "forge_fail",
+  reset: "forge_reset",
+  break: "forge_break",
+  repair: "forge_repair",
+};
