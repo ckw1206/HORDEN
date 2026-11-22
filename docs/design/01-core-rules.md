@@ -2637,7 +2637,7 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 
 The rows from `cast_slash` on are the attack cues of `DECISIONS.md` D-580: each has 2 voices, a cooldown of 0.06 to 0.12 s, and priority 0 for a hit and 1 for a cast, the explosion and the crit layer. `cast_slash`, `hit_slash`, `hit_slam` and `hit_crit_ping` replace the retired `cast_melee`, `hit_melee`, `hit_heavy` and `hit_crit` and play the same files (`hit_slam` adds the boss-impact plates).
 
-**R-31.15 — Event bindings.** Each sim event that sounds has one binding in `src/services/audio/bindings.ts`, listed in `09` §9.3; an event with no binding is silent. Every binding names the cues it can play, and every cue in R-31.14 is played by a binding, the UI host (R-31.16) or the locomotion tracker (R-31.11).
+**R-31.15 — Event bindings.** Each sim event that sounds has one binding in `src/services/audio/bindings.ts`, listed in `09` §9.3; an event with no binding is silent. Every binding names the cues it can play, and every cue in R-31.14 is played by a binding, the UI host (R-31.16), the locomotion tracker (R-31.11) or the app shell's forge result host (R-31.19).
 
 **R-31.16 — Menu sounds.** A pointer entering a button is `ui_hover`; a click is `ui_error` on a button marked `aria-disabled`, else `ui_back`, `ui_tab` or `ui_confirm` by the button's `data-testid` (`app/shell/audio-host`'s rule table), else `ui_click`.
 
