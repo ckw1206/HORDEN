@@ -40,7 +40,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` and the long `rich.bin` run twice each, compares the `R-16.5` hash, plus mutated-tick controls) |
 | Feel-harness exit test | `pnpm run test:feel` (needs headless Chromium) |
 | Feel lab, headless capture | `pnpm feel --lab <lab>` (`tools/feel-lab.mjs`: drives the lab in headless Chromium, prints its numbers, writes the artifact, exits) |
-| Balance / economy probes | `pnpm balance:probe [--seeds 10 …]`, `pnpm economy:report [--run]` (headless bot runs; the numbers cited in `01` and `20`) |
+| Balance / economy probes | `pnpm balance:probe [--seeds 10 …]`, `pnpm balance:probe --mode bot --seeds 80 --difficulty Normal --build none\|mid [--creature emberling] [--challenge <id>] [--json]` (whole Classic runs by the gate bot: outcome, final-boss reach, `D` at each boss start, clamped-tick share; R-11.26), `pnpm economy:report [--run]` (headless bot runs; the numbers cited in `01` and `20`) |
 | Feel lab, interactive | `pnpm feel:serve --lab <lab>` (dev server opened at `?feel=1&lab=<lab>`; default lab `damage`) |
 | Rule-coverage report | `pnpm run rule-coverage` (every `01-core-rules.md` rule ID named by a test or listed as known-uncovered) |
 | Perf smoke (headless) | `pnpm run test:perf:smoke` (the `13` §10 stress scene: the 10 s smoke and the ten wave pool cycles; sim timing harness: `node tools/perf-sim.mjs`) |

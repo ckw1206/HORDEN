@@ -4,6 +4,16 @@
 //
 //   node tools/balance-probe.mjs [--seeds 10] [--ticks 18000] [--stop-round 5] [--mode idle|kite] [--difficulty Normal] [--json]
 //
+// `--mode bot` plays whole Classic runs with the P2 gate's play bot (`tests/harness/play-bot.ts`
+// `driveRun`, up to 100,000 ticks unless `--ticks`) and reports, per seed and in aggregate, the
+// outcome, whether the run reached the final boss, `D` at each boss start and the share of ticks
+// where `D` is clamped at `DIFFICULTY_MAX` (R-11.5, R-11.26):
+//
+//   node tools/balance-probe.mjs --mode bot [--seeds 80] [--difficulty Normal] [--build none|mid] [--creature emberling] [--challenge <id>] [--json]
+//
+// `--build mid` starts each run with `tests/harness/mid-build.ts`'s tree points and gear for the
+// creature's class; `--build none` (the default) with neither.
+//
 // The sim is loaded through Vite's SSR loader so the `@/` alias and TypeScript resolve exactly as
 // they do in the tests. The probe only presses keys: it reads positions and writes an
 // `InputFrame`, never sim state. Level-up and round-choice screens are answered with Skip so a
@@ -16,7 +26,17 @@ import { createServer } from "vite";
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 function parseArgs(argv) {
-  const out = { seeds: 10, ticks: 18000, stopRound: 5, difficulty: "Normal", json: false, modes: ["idle", "kite"] };
+  const out = {
+    seeds: 10,
+    ticks: null,
+    stopRound: 5,
+    difficulty: "Normal",
+    json: false,
+    modes: ["idle", "kite"],
+    build: "none",
+    creature: "emberling",
+    challenge: undefined,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--json") out.json = true;
@@ -25,10 +45,19 @@ function parseArgs(argv) {
     else if (a === "--stop-round") out.stopRound = Number(argv[++i]);
     else if (a === "--mode") out.modes = [String(argv[++i])];
     else if (a === "--difficulty") out.difficulty = String(argv[++i]);
+    else if (a === "--build") out.build = String(argv[++i]);
+    else if (a === "--creature") out.creature = String(argv[++i]);
+    else if (a === "--challenge") out.challenge = String(argv[++i]);
     else throw new Error(`balance-probe: unknown argument ${a}`);
+  }
+  if (out.build !== "none" && out.build !== "mid") {
+    throw new Error(`balance-probe: --build must be none or mid, not ${out.build}`);
   }
   return out;
 }
+
+/** Bot mode's tick cap: the P2 Classic gate's. */
+const BOT_MAX_TICKS = 100_000;
 
 /** Demons within this distance push the kiting bot, metres. */
 const THREAT_RADIUS_M = 6;
@@ -93,6 +122,117 @@ const median = (xs) => {
   return s.length === 0 ? null : s[Math.floor(s.length / 2)];
 };
 
+/**
+ * `--mode bot`: whole Classic runs played by the gate's bot. A boss start is a tick on which the
+ * bot sees a boss and saw none on the tick before; it is labelled with its region. `rawD` is
+ * R-11.5's product before the clamp, so `D` is clamped at the maximum where `rawD ≥ DIFFICULTY_MAX`.
+ */
+async function runBotMode(server, args) {
+  const { createRunSim, loadRunContent } = await server.ssrLoadModule("/src/app/run/create-run-sim.ts");
+  const { stepSimulation } = await server.ssrLoadModule("/src/sim/index.ts");
+  const spawn = await server.ssrLoadModule("/src/sim/spawn/index.ts");
+  const { DIFFICULTY_MAX, DIFFICULTY_MIN, SPAWN_RAMP_TIME_S } = await server.ssrLoadModule(
+    "/src/content/balance/index.ts",
+  );
+  const { CHARACTER_DEFS } = await server.ssrLoadModule("/src/content/creatures/index.ts");
+  const { PlayBot, driveRun } = await server.ssrLoadModule("/tests/harness/play-bot.ts");
+  const { midBuild } = await server.ssrLoadModule("/tests/harness/mid-build.ts");
+
+  const setting = args.difficulty.toLowerCase();
+  const classId = CHARACTER_DEFS.find((c) => c.id === args.creature)?.classId;
+  if (classId === undefined) throw new Error(`balance-probe: unknown creature ${args.creature}`);
+  const build = args.build === "mid" ? midBuild(classId) : null;
+  const content = loadRunContent();
+
+  // R-11.5's factors from `sim/spawn`, multiplied without the clamp. Each tick checks that the
+  // clamped product equals `difficulty()`, so this cannot drift from the one declaration of `D`.
+  const rawD = (w) =>
+    (1 + w.run.runTimeS / SPAWN_RAMP_TIME_S) *
+    spawn.regionMult(w.stage.regionIndex) *
+    spawn.roundMult(spawn.roundWaveOf(w.budget.mode, w.stage.state, w.stage.waveIndex)) *
+    spawn.levelMult(w.progression.level) *
+    spawn.settingMult(setting);
+
+  const runOne = (seed) => {
+    const sim = createRunSim(
+      {
+        runSeed: seed,
+        mode: "classic",
+        creatureId: args.creature,
+        difficulty: args.difficulty,
+        ...(args.challenge === undefined ? {} : { challengeId: args.challenge }),
+      },
+      content,
+      undefined,
+      build === null ? {} : { allocatedNodes: build.allocatedNodes, equippedGear: build.equippedGear },
+    );
+    const bot = new PlayBot(sim, content, setting);
+    const w = sim.world;
+    const bossStarts = [];
+    let bossesBefore = 0;
+    let clampedTicks = 0;
+    let finalBoss = false;
+    const out = driveRun(sim, bot, (f) => stepSimulation(sim, 1, f), {
+      maxTicks: args.ticks ?? BOT_MAX_TICKS,
+      onTick: () => {
+        const raw = rawD(w);
+        const d = bot.currentD();
+        if (Math.min(Math.max(raw, DIFFICULTY_MIN), DIFFICULTY_MAX) !== d) {
+          throw new Error(`balance-probe: raw D ${raw} disagrees with difficulty() ${d} at tick ${w.tick}`);
+        }
+        if (raw >= DIFFICULTY_MAX) clampedTicks += 1;
+        const bosses = bot.bossCount();
+        if (bosses > 0 && bossesBefore === 0) {
+          bossStarts.push({ region: w.stage.regionIndex, d, rawD: raw });
+        }
+        bossesBefore = bosses;
+        if (w.stage.regionIndex === 3 && w.stage.state === "GATE_ENCOUNTER" && bosses > 0) finalBoss = true;
+        return false;
+      },
+    });
+    const result = sim.terminationScratch.result;
+    return {
+      seed,
+      outcome: out.ended ? (result?.outcome ?? w.run.phase) : "cap",
+      reachedFinalBoss: finalBoss,
+      ticks: w.tick,
+      regionIndex: w.stage.regionIndex,
+      bossStarts,
+      clampedShare: clampedTicks / Math.max(out.ticks, 1),
+    };
+  };
+
+  const rows = [];
+  for (let s = 1; s <= args.seeds; s += 1) rows.push(runOne(s));
+  const label = `${args.difficulty}, build ${args.build}, ${args.creature}, challenge ${args.challenge ?? "none"}, seeds 1-${args.seeds}`;
+  if (args.json) {
+    console.log(JSON.stringify({ label, rows }, null, 2));
+    return;
+  }
+  console.log(`== bot (${label}) ==`);
+  for (const r of rows) {
+    const starts = r.bossStarts.map((b) => `r${b.region}:${b.d.toFixed(3)}/${b.rawD.toFixed(3)}`).join(" ");
+    console.log(
+      `seed ${String(r.seed).padStart(3)}  ${r.outcome.padEnd(11)} finalBoss ${String(r.reachedFinalBoss).padEnd(5)} ticks ${String(r.ticks).padStart(6)} region ${r.regionIndex}  clamped ${r.clampedShare.toFixed(3)}  bossD(D/raw) ${starts}`,
+    );
+  }
+  const wins = rows.filter((r) => r.outcome === "victory").length;
+  const reach = rows.filter((r) => r.reachedFinalBoss).length;
+  console.log(`victories ${wins}/${rows.length} (${(wins / rows.length).toFixed(3)})`);
+  console.log(`reached final boss ${reach}/${rows.length} (${(reach / rows.length).toFixed(3)})`);
+  const regions = [...new Set(rows.flatMap((r) => r.bossStarts.map((b) => b.region)))].sort((a, b) => a - b);
+  for (const region of regions) {
+    const firsts = rows.map((r) => r.bossStarts.find((b) => b.region === region)).filter((b) => b !== undefined);
+    console.log(
+      `boss start, region ${region}: ${firsts.length} runs, median D ${median(firsts.map((b) => b.d)).toFixed(3)}, median raw D ${median(firsts.map((b) => b.rawD)).toFixed(3)}`,
+    );
+  }
+  const shares = rows.map((r) => r.clampedShare);
+  console.log(
+    `clamped-tick share: median ${median(shares).toFixed(3)}, mean ${(shares.reduce((a, b) => a + b, 0) / shares.length).toFixed(3)}`,
+  );
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const server = await createServer({
@@ -104,6 +244,14 @@ async function main() {
     optimizeDeps: { noDiscovery: true },
   });
   try {
+    // A run always resolves through the physics engine's mover (D-529), as in every headless
+    // test file (`tests/setup/physics.ts`); without it enemies move by the stock slide.
+    const { initPhysics } = await server.ssrLoadModule("/src/sim/physics/index.ts");
+    await initPhysics();
+    if (args.modes.length === 1 && args.modes[0] === "bot") {
+      await runBotMode(server, args);
+      return;
+    }
     const { createRunSim } = await server.ssrLoadModule("/src/app/run/create-run-sim.ts");
     const { stepSimulation } = await server.ssrLoadModule("/src/sim/index.ts");
     const { deliverLevelUpSelection } = await server.ssrLoadModule("/src/sim/progression/index.ts");
@@ -112,7 +260,7 @@ async function main() {
     const runOne = (seed, mode) => {
       const events = [];
       const sim = createRunSim(
-        { runSeed: seed, mode: "classic", creatureId: "emberling", difficulty: args.difficulty },
+        { runSeed: seed, mode: "classic", creatureId: args.creature, difficulty: args.difficulty },
         undefined,
         { emit: (e) => events.push(e) },
       );
@@ -123,7 +271,7 @@ async function main() {
       let deathTick = null;
       const skip = { kind: "skip" };
       let seq = 0;
-      for (let t = 0; t < args.ticks; t += 1) {
+      for (let t = 0; t < (args.ticks ?? 18000); t += 1) {
         let move = { x: 0, y: 0 };
         if (mode === "kite") {
           const here = { x: w.progression.playerX, z: w.progression.playerZ };
