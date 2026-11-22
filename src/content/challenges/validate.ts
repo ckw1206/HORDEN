@@ -40,6 +40,9 @@ const EFFECT_FIELDS = [
   "spawnRateMult",
 ] as const;
 
+/** R-1.20 — the multipliers that must be > 0: 0 would leave the player unhurtable or spawn nothing. */
+const POSITIVE_EFFECT_FIELDS: readonly string[] = ["enemyDamageMult", "spawnRateMult"];
+
 function textIssues(
   file: string,
   def: {
@@ -83,7 +86,16 @@ export function validateChallengeCatalog(
       const value = def.effects[field];
       if (value === undefined) continue;
       setCount += 1;
-      if (!Number.isFinite(value) || value < 0) {
+      if (POSITIVE_EFFECT_FIELDS.includes(field)) {
+        if (!(Number.isFinite(value) && value > 0)) {
+          out.push({
+            file,
+            field: `effects.${field}`,
+            ruleId: "R-1.20",
+            message: `must be a finite number > 0, got ${value}`,
+          });
+        }
+      } else if (!Number.isFinite(value) || value < 0) {
         out.push({
           file,
           field: `effects.${field}`,

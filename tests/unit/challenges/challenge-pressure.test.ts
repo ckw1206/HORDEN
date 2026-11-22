@@ -7,7 +7,13 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { BRUTAL_ENEMY_DAMAGE_MULT, SWARM_SPAWN_MULT, resolveChallenge } from "@/content/challenges";
+import {
+  BRUTAL_ENEMY_DAMAGE_MULT,
+  SWARM_SPAWN_MULT,
+  resolveChallenge,
+  validateChallengeCatalog,
+  type ChallengeModifierDef,
+} from "@/content/challenges";
 import { MAX_ENEMIES_ALIVE, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
 import type { EntityHandle } from "@/core/ids";
 import { createRngStreams } from "@/core/rng";
@@ -53,6 +59,40 @@ describe("R-1.20: the pressure challenges fold", () => {
     const s = resolveChallenge("swarm");
     expect([b.enemyDamageMult, b.spawnRateMult]).toEqual([BRUTAL_ENEMY_DAMAGE_MULT, 1]);
     expect([s.enemyDamageMult, s.spawnRateMult]).toEqual([1, SWARM_SPAWN_MULT]);
+  });
+});
+
+describe("R-1.20: load-time validation of the two multipliers", () => {
+  const mod = (id: string, effects: ChallengeModifierDef["effects"]) => ({
+    file: `content/challenges/${id}.ts`,
+    def: { id, displayName: id, description: "d", nameZhHant: id, descriptionZhHant: "d", effects },
+  });
+
+  it("R-1.20: rejects 0, a negative and a non-finite enemyDamageMult or spawnRateMult under R-1.20", () => {
+    const issues = validateChallengeCatalog(
+      [
+        mod("a", { enemyDamageMult: 0 }),
+        mod("b", { spawnRateMult: 0 }),
+        mod("c", { enemyDamageMult: -1 }),
+        mod("d", { spawnRateMult: Number.POSITIVE_INFINITY }),
+      ],
+      [],
+    );
+    expect(issues.map((i) => `${i.file}:${i.field}:${i.ruleId}`)).toEqual([
+      "content/challenges/a.ts:effects.enemyDamageMult:R-1.20",
+      "content/challenges/b.ts:effects.spawnRateMult:R-1.20",
+      "content/challenges/c.ts:effects.enemyDamageMult:R-1.20",
+      "content/challenges/d.ts:effects.spawnRateMult:R-1.20",
+    ]);
+  });
+
+  it("R-1.20: accepts any finite value above 0, below 1 included", () => {
+    expect(
+      validateChallengeCatalog(
+        [mod("e", { enemyDamageMult: 0.5 }), mod("f", { spawnRateMult: 2 })],
+        [],
+      ),
+    ).toEqual([]);
   });
 });
 
