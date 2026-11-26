@@ -1621,8 +1621,8 @@ describe("the crowd drive on the real sim (15 §11.5)", () => {
 
   /**
    * The default grid asserts every cell. The long grid reports its rate instead: measured
-   * there, gather frames the crowd in 71 of 72 cells; seed 15 at 5 ticks a frame dies with 19
-   * framed.
+   * there, gather frames the crowd in 67 of 72 cells; the 5 misses are seeds 2, 5 and 22,
+   * each ending by dying before the crowd is framed.
    */
   it("gather frames the crowd in every cell of the grid, level-ups skipped", () => {
     const short = grid
