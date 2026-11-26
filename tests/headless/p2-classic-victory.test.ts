@@ -283,8 +283,8 @@ describe("P2 Classic whole run (bot, Easy, mid build, seeds 1-40)", () => {
 
   it(
     "boss moves land on a player standing in front of the final boss, on every seed that reaches it (R-12.14)",
-    // CI 119.3 s × (983,904 / 859,941 ticks = 1.144) × 3 ≈ 410 s.
-    { timeout: 410_000 },
+    // CI 477.0 s (run 45829956097, the gate files sharing the runner's cores since D-596) × 3 ≈ 1,431 s.
+    { timeout: 1_431_000 },
     () => {
       const stood = SEEDS.map((seed) => runClassic(seed, { standAtFinalBoss: STAND_TICKS }));
       console.log(stood.map(summary).join("\n"));
