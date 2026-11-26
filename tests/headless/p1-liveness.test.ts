@@ -43,13 +43,15 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import type { InputFrame } from "@/core/input";
 
 /**
- * Measured on the sim with the tracking drive (R-11.7): the player's kit kills
- * most pursuers inside the wave, so on most seeds no mid-sample enemy is still
- * alive at N and the moved-enemy check sees nobody. At `SPAWN_BASE_RATE = 0.5`
- * (R-11.13, D-569) seed 14 is the lowest of seeds 1 to 30 on which every check
- * of this test holds (14, 16, 17 and 23 do).
+ * Measured on the sim with the tracking drive (R-11.7): with the D-594 Mage's
+ * kit, on each of seeds 1 to 8 a liveness check fails — on some no mid-sample
+ * pursuer is still alive at N and the moved-enemy check sees nobody; on others
+ * nothing dies inside the wave window at all, so neither HP nor XP changes by
+ * N and the HP-or-XP check sees nobody. At the spawn base rate (R-11.13,
+ * D-569) seed 9 is the lowest of seeds 1 to 30 on which every check of this
+ * test holds (9, 10, 12, 15, 16, 17, 18, 19, 23, 24, 25 and 28 do).
  */
-const SEED = 14;
+const SEED = 9;
 
 /** R-1.6 × R-1.1: one wave, in ticks. */
 const N = WAVE_DURATION_S * TICKS_PER_SECOND;
