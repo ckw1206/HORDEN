@@ -12,10 +12,11 @@ import { stepSimulation } from "@/sim";
 import { PlayBot, driveRun } from "../harness/play-bot";
 
 /**
- * Measured on Normal on darwin arm64 and linux/amd64: seed 10, the first of seeds 1 to 24, reaches
- * both gate encounters with the spawn director running in every region (R-13.5, D-569).
+ * Measured on Normal on linux/arm64: seed 5, the lowest seed that passes under D-583's procedure
+ * (seeds scanned ascending from 1; 1 to 4 stop before region 3), reaches both gate encounters with
+ * the spawn director running in every region (R-13.5, D-569).
  */
-const SEED = 10;
+const SEED = 5;
 const MAX_TICKS = 100_000;
 
 function playToFinalBoss(seed: number) {
