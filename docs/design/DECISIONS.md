@@ -2997,3 +2997,12 @@
 - **Not changed:** Swarm, every reward field, `CHALLENGE_WIN_DROP_MIN`.
 - **Owner approval:** given in chat for the value range; the slower, harsher Brutal has not been playtested.
 - **Reversal:** set the constant and R-1.20's two values back to 1.5, restore the R-1.20 tests and re-take `MEASURED_FLIPS.brutal`.
+
+## D-600 — A push to dev skips a workflow when a merged pull request's head with the same tree already passed it
+
+- **Source:** the owner, in chat (2026-11-27): every change ran each workflow twice, once on the pull request and again on the push its merge made, and the single CI runner and the hosted-runner quota cannot spare the second run.
+- **Finding:** `verified` (D-558) skipped a push only when that exact SHA already had a verdict. A merge, a squash and GitHub's rebase-and-merge all write a new SHA, so the push never matched and always re-ran everything.
+- **Decision:** in `ci.yml` and `browser.yml`, `verified` also checks the head of each merged pull request that landed the pushed commit (`GET /commits/{sha}/pulls`). When that head's tree equals the pushed commit's tree, a successful pull-request run of that head counts as a verdict under the same job checks as before. Equal trees mean the push lands byte for byte what the pull request's run tested. A pull request that was behind dev lands a different tree and the push runs everything. A scoped CI run still never counts (its verdict job is `verdict (scoped)`), so CI skips only after a full pull-request run. Both workflows gain `pull-requests: read`. Any failed call runs everything, as before.
+- **Owner setting that goes with it:** the dev rule's "Require branches to be up to date before merging", so a merged pull request's tree is the tree its run tested.
+- **Verified:** the new `verified` step, run locally against the live API for the push of `73532db1` (the #46 squash) with that push's own runs excluded: both workflows skip, citing #46's head `7a5eee15` (its CI run 45915075455 and Browser run 45915075520). For the direct push `1931e638`, which no pull request landed, Browser does not skip.
+- **Reversal:** drop the candidate loop and `pull-requests: read` from both `verified` steps.
