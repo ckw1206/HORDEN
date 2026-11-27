@@ -538,13 +538,12 @@ export const DamageSystem: SystemDef = {
 };
 
 /**
- * `R-6.12` — publish `DamageDealt` for a resolved instance. The guard is the
- * pipeline's own (`sourceHandle` and `abilityId` present), preserved here so the
- * event still fires for exactly the instances it did before the ordering moved
- * the publication.
+ * `R-6.12` — publish `DamageDealt` for a resolved instance with a source. An enemy
+ * melee or detonation hit has no ability, so its `abilityId` is `null`; it still
+ * publishes, so the player's hurt feedback and damage taken see it (`DECISIONS.md` D-599).
  */
 function emitDamageDealt(sim: Sim, instance: DamageInstance): void {
-  if (instance.sourceHandle === null || instance.abilityId === null) return;
+  if (instance.sourceHandle === null) return;
   // The run's damage tallies are Σ of the published `DamageDealt.amount`
   // (`05` §6): against the player is damage taken, anything else damage dealt.
   const run = sim.world.progression;

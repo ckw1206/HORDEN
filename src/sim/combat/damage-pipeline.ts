@@ -182,7 +182,7 @@ export function runPipeline(
   instance.overkill = Math.max(0, instance.healthDamage - instance.healthBefore);
 
   // --- stage 8: events — publish finalDamage as DamageDealt.amount (R-6.12) ---
-  if (events !== undefined && instance.sourceHandle !== null && instance.abilityId !== null) {
+  if (events !== undefined && instance.sourceHandle !== null) {
     events.emit({
       kind: "DamageDealt",
       tick: instance.tick,

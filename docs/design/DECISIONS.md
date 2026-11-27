@@ -2998,6 +2998,14 @@
 - **Owner approval:** given in chat for the value range; the slower, harsher Brutal has not been playtested.
 - **Reversal:** set the constant and R-1.20's two values back to 1.5, restore the R-1.20 tests and re-take `MEASURED_FLIPS.brutal`.
 
+## D-599 — `DamageDealt` publishes enemy melee and detonation hits, with a null ability id (R-6.12)
+
+- **Source:** the owner asked for the flaky `settings-look-and-feel.spec.ts` browser test to be fixed (2026-11-27). Its run lost the camera shake about one run in three locally.
+- **Finding:** `emitDamageDealt` (`src/sim/systems/damage-system.ts`) and the pipeline's stage 8 (`src/sim/combat/damage-pipeline.ts`) published only instances with an ability. Enemy melee and detonation hits set `abilityId = null` (`src/sim/ai/enemy-attack-executor.ts`, `src/sim/ai/enemy-hit-effects.ts`), so no hit on the player by an enemy ever published `DamageDealt`. R-6.12 makes that event the only damage signal the UI, audio and effects read, so the player's hurt shake (R-28.4), hurt number (R-24.2) and hurt flash never showed for those hits, and `damageTaken` left them out. The browser test passed only when one of the player's own hits on the spawned crawlers rolled a critical, which shakes the camera too.
+- **Decision:** `DamageDealt.abilityId` is `AbilityDefId | null`, as D-501 made `DamageEvaded.abilityId`, and both publishers drop the ability guard: every resolved instance with a source publishes. `null` is an enemy hit (melee, detonation or ranged projectile). Consumers already treat a missing ability as no ability-specific effect.
+- **Verified:** `tests/unit/sim/classes/class-combat.test.ts` asserts a landed melee hit publishes `DamageDealt` with a null `abilityId` and that `damageTaken` grows by its amount (it fails without the change). The full Vitest suite, `gates` included, passes unchanged, so no hash, replay or balance figure moved. The browser test passed 18 of 18 local runs.
+- **Reversal:** restore the `abilityId === null` guard in both publishers and the non-null type; the hurt feedback is then lost again for enemy hits.
+
 ## D-600 — A push to dev skips a workflow when a merged pull request's head with the same tree already passed it
 
 - **Source:** the owner, in chat (2026-11-27): every change ran each workflow twice, once on the pull request and again on the push its merge made, and the single CI runner and the hosted-runner quota cannot spare the second run.

@@ -562,3 +562,29 @@ describe("R-21.5 evasion of an enemy melee hit", () => {
     }
   });
 });
+
+describe("R-6.12 an enemy melee hit on the player", () => {
+  it("R-6.12: a landed melee hit with no ability emits DamageDealt with a null abilityId and counts as damage taken", () => {
+    const h = classSim("emberling");
+    immortal(h.sim);
+    const player = playerHandleOf(h.sim.world)!;
+    const attacker = h.sim.world.handles.alloc();
+    const taken0 = h.sim.world.progression.damageTaken;
+    for (let i = 0; i < 20; i += 1) {
+      resolveMeleeAttack(h.sim.world, attacker, player, 1, "Physical");
+      h.step(1, { at: (seq) => frame(seq) });
+    }
+    const dealt = h
+      .drainEvents()
+      .filter((e) => e.kind === "DamageDealt")
+      .map(
+        (e) => e as unknown as { targetHandle: number; amount: number; abilityId: string | null },
+      )
+      .filter((e) => e.targetHandle === player);
+    // The renderer's hurt shake, hurt number and hurt flash read this event (R-28.4, R-24.2).
+    expect(dealt.length).toBeGreaterThan(0);
+    for (const e of dealt) expect(e.abilityId).toBeNull();
+    const sum = dealt.reduce((s, e) => s + e.amount, 0);
+    expect(h.sim.world.progression.damageTaken - taken0).toBeCloseTo(sum, 9);
+  });
+});

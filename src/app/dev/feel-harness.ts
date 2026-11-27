@@ -222,9 +222,10 @@ export function driveHit(sim: Sim, targetIndex: number, amount: number, wasCrit:
   const instance = createDamageInstance();
   instance.sourceHandle = allocHandle(1, 0);
   instance.targetHandle = allocHandle(targetIndex, 0);
-  // R-6.12: the pipeline publishes `DamageDealt` only for an ability-sourced hit,
-  // so the lab's hits carry a fixture ability id; a hit with no ability is a
-  // hazard tick (R-2.6) and publishes nothing.
+  // R-6.12: a hit with no source (a hazard tick, R-2.6) publishes nothing; a sourced
+  // hit publishes whether or not it carries an ability. The lab's hits carry a fixture
+  // ability id because an ability hit (not a status tick) staggers an enemy (R-11.11)
+  // and a hit with no ability id is not an ability hit.
   instance.abilityId = "lab_hit" as AbilityDefId;
   instance.element = "Physical";
   instance.baseDamage = amount;
