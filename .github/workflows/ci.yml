@@ -27,7 +27,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Every ref, dev included, cancels a superseded run: the one self-hosted runner only finishes the newest commit's verdict (D-558).
+  # Every ref, dev included, cancels a superseded run: the single CI runner only finishes the newest commit's verdict (D-558).
   cancel-in-progress: true
 
 permissions:
