@@ -36,6 +36,7 @@ interface Render {
 interface Admin {
   actions: {
     spawn(id: string, count: number, distM: number): void;
+    grantLevels(count: number): void;
   };
   state(): { readout: { render: Render } };
 }
@@ -78,13 +79,20 @@ async function observeRun(
   // An in-page frame loop keeps the maxima, so no frame's counters are missed between reads.
   await page.evaluate(() => {
     const w = window as unknown as { __hordenAdmin: Admin; __max: Record<string, number> };
-    w.__max = { shake: 0, live: 0, drawn: 0, frames: 0 };
+    w.__max = { shake: 0, live: 0, drawn: 0, frames: 0, leveled: 0 };
     const loop = (): void => {
       const r = w.__hordenAdmin.state().readout.render;
       w.__max.shake = Math.max(w.__max.shake!, r.shakeImpulses);
       w.__max.live = Math.max(w.__max.live!, r.numbersLive);
       w.__max.drawn = Math.max(w.__max.drawn!, r.numbersDrawn);
       w.__max.frames! += 1;
+      // The player's attack kills the crawlers before any reaches it, so no hurt cue is certain:
+      // once a hit has landed, a level-up gives the shake its cue (`R-28.9`). Not sooner, as the
+      // level-up pauses the run before a hit could land.
+      if (w.__max.live! > 0 && !w.__max.leveled) {
+        w.__max.leveled = 1;
+        w.__hordenAdmin.actions.grantLevels(1);
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -160,7 +168,7 @@ test.describe("[SettingsFeel] look and feel", () => {
 
     const before = await observeRun(page, true);
     expect(before.eyeDistance, "the camera sits at the base distance (7 m)").toBeCloseTo(7, 1);
-    expect(before.maxShake, "a hit shakes the camera").toBeGreaterThan(0);
+    expect(before.maxShake, "a level-up shakes the camera").toBeGreaterThan(0);
     expect(before.maxLive, "numbers are produced").toBeGreaterThan(0);
     expect(before.maxDrawn, "and drawn").toBeGreaterThan(0);
     await page.goto(POST_ON);
