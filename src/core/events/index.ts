@@ -134,12 +134,13 @@ export interface EventPayload {
     overkill: number;
     element: Element;
     wasCrit: boolean;
-    abilityId: AbilityDefId;
+    /** `null` for an enemy hit (melee, detonation or ranged projectile), which carries no ability (`R-6.12`). */
+    abilityId: AbilityDefId | null;
   };
   DamageEvaded: {
     sourceHandle: EntityHandle;
     targetHandle: EntityHandle;
-    /** `null` for an enemy melee or detonation hit, which carries no ability (`R-21.5`). */
+    /** `null` for an enemy hit (melee, detonation or ranged projectile), which carries no ability (`R-21.5`). */
     abilityId: AbilityDefId | null;
   };
   KnockbackApplied: { targetHandle: EntityHandle; sourceHandle: EntityHandle; impulse: number };

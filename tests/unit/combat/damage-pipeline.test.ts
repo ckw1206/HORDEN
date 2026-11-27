@@ -378,7 +378,27 @@ describe("damage pipeline — R-6.13's fixed sub-stage order", () => {
     expect(dealt.tick).toBe(7);
   });
 
-  it("R-6.12: a hazard tick (no sourceHandle / abilityId) emits no DamageDealt", () => {
+  it("R-6.12: a sourced hit with a null abilityId (an enemy hit) emits one DamageDealt with a null abilityId", () => {
+    const { events, sink } = captureSink();
+    const inst = instanceWithD5(0);
+    inst.sourceHandle = 1 as DamageInstance["targetHandle"];
+    inst.targetHandle = 2 as DamageInstance["targetHandle"];
+    inst.abilityId = null;
+    inst.ignoresAttackerPools = false;
+    inst.baseDamage = 40;
+    inst.pctPool = 1;
+    runPipeline(inst, combatRng(), sink);
+
+    expect(events).toHaveLength(1);
+    const event = events[0]!;
+    if (event.kind !== "DamageDealt") throw new Error("unreachable");
+    const dealt = event as GameEvent<"DamageDealt">;
+    expect(dealt.abilityId).toBeNull();
+    expect(dealt.amount).toBe(inst.finalDamage);
+    expect(inst.finalDamage).toBeGreaterThan(0);
+  });
+
+  it("R-6.12: a hazard tick (no sourceHandle) emits no DamageDealt", () => {
     const { events, sink } = captureSink();
     const inst = instanceWithD5(50.0); // ignoresAttackerPools, null source
     runPipeline(inst, combatRng(), sink);

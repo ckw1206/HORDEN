@@ -388,7 +388,7 @@ _Why: a rule that reports absorbed damage as overkill contradicts `R-7.3`, and a
 **R-6.11 — Self and friendly damage.** The player cannot damage the player or their summons. Player-owned summons cannot damage each other or the player. Enemy-vs-enemy friendly fire is **off** in the MVP.
 _Why: minimal-MVP choice; friendly fire adds a targeting/relations layer the brief does not ask for._
 
-**R-6.12 — Damage event payload.** `DamageDealt { sourceHandle, targetHandle, amount: float, overkill: float, element, wasCrit: bool, abilityId, tick }`. This is the only damage signal the UI, audio, and effects layers consume.
+**R-6.12 — Damage event payload.** `DamageDealt { sourceHandle, targetHandle, amount: float, overkill: float, element, wasCrit: bool, abilityId | null, tick }`; `abilityId` is `null` for an enemy hit (`02` §8.2 owns the payload). This is the only damage signal the UI, audio, and effects layers consume.
 
 **R-6.13 — Sub-stages between steps 5 and 6.** `R-6.1`'s table names the pipeline's numbered stages; three operations mandated elsewhere in this section and in §8 and §12 sit **between** its steps 5 and 6 and therefore carry no step number. This rule fixes their order and their names, so that every document can cite them instead of restating the sequence. Write `D5` for step 5's output, then:
 
