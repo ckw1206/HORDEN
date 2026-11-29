@@ -784,7 +784,7 @@ _Why: a new demon type arriving every round for the first five rounds is the vis
 - **Mid build** (`tests/harness/mid-build.ts`: the first 25 of `TREE_POINTS_MAX` tree points of the class's witness order in `tests/harness/tree-fill.ts`, and one Rare item at +5 in every slot the class holds): the win rate is in `[DIFFICULTY_TARGET_MIDBUILD_WIN_MIN = 0.25, DIFFICULTY_TARGET_MIDBUILD_WIN_MAX = 0.50]`.
 - **Easy, no build:** the win rate is in `[DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MIN = 0.25, DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MAX = 0.50]`, so Easy stays a start a new player without gear can win.
 - **Order:** for each build, the Easy win rate is at least the Normal one and the Normal one at least the Hard one.
-- **Challenges** (R-1.17): with the mid build, Brutal and Swarm each lower the win rate by at least `CHALLENGE_WIN_DROP_MIN = 0.10`, compared seed by seed with the same seeds played without them. They are the pressure challenges (R-1.20), the two built as difficulty raisers; Gauntlet combines both, and Iron Diet and Carnival are not built to raise difficulty (Carnival turns losses into wins), so the target does not hold them. *(owner-to-confirm, `DECISIONS.md` D-569)*
+- **Challenges** (R-1.17): with the mid build, Brutal and Swarm each lower the win rate by at least `CHALLENGE_WIN_DROP_MIN = 0.10`, compared seed by seed with the same seeds played without them. They are the pressure challenges (R-1.20), the two built as difficulty raisers; Gauntlet combines both, and Iron Diet and Carnival are not built to raise difficulty (Carnival turns losses into wins), so the target does not hold them. *(owner-to-confirm, `DECISIONS.md` D-569)* R-20.2's amendment (`DECISIONS.md` D-604) applies the mid-build band to the Warrior.
 
 ---
 
@@ -963,7 +963,7 @@ Unlocks are one-way booleans, persisted, and never revocable.
 **Amendment (`DECISIONS.md` D-561).** The player's own progress reset (R-15.14) is the one exception: it erases every unlock with the rest of the profile, back to the starter grant.
 **Amendment (`DECISIONS.md` D-461; built in branch B2).** The three creatures keep these requirements and become the three classes (R-20.1): `emberling` the Mage, `aquafin` the Archer, `thornback` the Warrior. From branch B2 they no longer share one stat block or the starting abilities and ultimates of R-15.8's amendment; each takes its class's (R-20.2, R-20.6, R-21.1).
 
-**R-15.8 — Creature stat schema.** Each creature record provides: base max health, base move speed modifier, starting ability id, passive trait id, ultimate id, per-stat modifiers, tags, and unlock requirement. Modifiers are additive percentages applied in the same pools as upgrades (R-6.2). No creature may exceed `CREATURE_STAT_MULT_MAX = 1.30` on any single derived stat relative to `kinematics_default`.
+**R-15.8 — Creature stat schema.** Each creature record provides: base max health, base move speed modifier, starting ability id, passive trait id, ultimate id, per-stat modifiers, tags, and unlock requirement. Modifiers are additive percentages applied in the same pools as upgrades (R-6.2). No creature may exceed `CREATURE_STAT_MULT_MAX = 1.30` on any single derived stat relative to `kinematics_default`. The cap binds each creature or class record's own values; a default weapon's line adds on top (`DECISIONS.md` D-604).
 **Amendment (`DECISIONS.md` D-91).** The three MVP creature records (R-15.7) have the **same** base max health, base move speed modifier, per-stat modifiers and tags, and differ only in their starting ability and their ultimate. Until passive content exists, a record's passive trait id may be null: a null passive grants nothing (R-5.2's "its passive trait active" applies only to a non-null id), and the character-select screen shows it as "not in this phase" (`08` §2.4). The R-15.8 cap holds trivially while the records are equal.
 **Amendment (`DECISIONS.md` D-462; built in branch B2).** From branch B2 the class stat block of R-20.2 replaces D-91's equality: each creature record takes its class's values (R-20.1–R-20.3), and the R-15.8 cap binds them.
 
@@ -1463,15 +1463,17 @@ All four allow both modes.
 | dash recharge | `CLASS_DASH_RECHARGE_PCT_{…}` | +0.22 | 0.00 | −0.20 | `ΣdashRechargePct` (R-3.16) |
 | area damage | `CLASS_AREA_DMG_PCT_{…}` | −0.10 | +0.25 | +0.10 | `areaDamagePct` (R-20.4) |
 | skill cooldown reduction | `CLASS_SKILL_CDR_PCT_{…}` | +0.15 | −0.10 | +0.05 | `skillCooldownPct` (R-20.4) |
-| basic-attack speed | `CLASS_BASIC_SPEED_PCT_{…}` | +0.28 | −0.3475 | +0.10 | `basicAttackSpeedPct` (R-20.4) |
+| basic-attack speed | `CLASS_BASIC_SPEED_PCT_{…}` | +0.28 | −0.3475 | +0.30 | `basicAttackSpeedPct` (R-20.4) |
 | basic-attack damage | `CLASS_BASIC_DMG_PCT_{…}` | 0.00 | +0.1333 | +0.30 | `basicAttackDamagePct` (R-20.4) |
 | evade chance | `CLASS_EVADE_{…}` | 0.08 | 0.00 | 0.00 | `evadeChance` (R-21.5) |
 | crit chance ceiling | `CLASS_CRIT_CHANCE_MAX_{…}` | 1.0 | 0 | 1.0 | the ceiling on the player's crit chance, not a pool entry (R-20.12) |
 | attack reach | `CLASS_ATTACK_RANGE_MAX_{…}` | 18 | 16 | 14 | the ceiling on every player ability's `range` in metres, not a pool entry (R-20.13) |
 
-The R-15.8 cap still binds: no class value lifts a derived stat above `CREATURE_STAT_MULT_MAX` (the largest are the Warrior's health and basic-attack damage, at the cap, and the Archer's basic-attack rate `1.28`). A value below the reference profile is not capped. This supersedes R-15.8's amendment (D-91): the three records are no longer equal.
+The R-15.8 cap still binds: no class value lifts a derived stat above `CREATURE_STAT_MULT_MAX` (the largest are the Warrior's health, basic-attack damage and basic-attack rate, at the cap, and the Archer's basic-attack rate `1.28`). A value below the reference profile is not capped. This supersedes R-15.8's amendment (D-91): the three records are no longer equal.
 
 **Amendment (`DECISIONS.md` D-594, the owner's ruling).** The Mage's basic-attack speed is `−0.3475` (was `−0.13`), so its basic attack's interval is 4/3 of the former interval, and its basic-attack damage is `+0.1333` (was `−0.15`), so its basic DPS stays at the R-20.8 figure. Owner to confirm.
+
+**Amendment (`DECISIONS.md` D-604, owner-approved).** The Warrior's basic-attack speed is `+0.30` (was `+0.10`), the value at which the Warrior's mid-build Normal win rate meets R-11.25's mid-build band under the play bot's close-range branch; that band applies to the Warrior by owner decision (D-604), and R-11.25's other targets stay Emberling-only. Its basic-attack rate is at the R-15.8 cap; R-20.8 and R-20.9 give the new figures.
 
 **R-20.3 — Run-start entries.** At run start the class block is folded into the run's derived stats once, as creature `statModifiers` (R-15.8) and the two base multipliers. These entries sit in the in-run pools of R-6.2 beside upgrades; they are not capped by R-22.8's permanent-build clamp. They are part of the content record, so `contentVersion` (R-16.8) covers them and no new run constant is needed.
 
@@ -1509,7 +1511,7 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 | `CLASS_DASH_RECHARGE_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.22 / 0.00 / −0.20 | fraction | R-20.2 |
 | `CLASS_AREA_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | −0.10 / 0.25 / 0.10 | fraction | R-20.2 |
 | `CLASS_SKILL_CDR_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.15 / −0.10 / 0.05 | fraction | R-20.2 |
-| `CLASS_BASIC_SPEED_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.28 / −0.3475 / 0.10 | fraction | R-20.2 |
+| `CLASS_BASIC_SPEED_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.28 / −0.3475 / 0.30 | fraction | R-20.2 |
 | `CLASS_BASIC_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.00 / +0.1333 / 0.30 | fraction | R-20.2 |
 | `CLASS_EVADE_ARCHER` / `_MAGE` / `_WARRIOR` | 0.08 / 0.00 / 0.00 | chance | R-20.2 |
 | `CLASS_CRIT_CHANCE_MAX_ARCHER` / `_MAGE` / `_WARRIOR` | 1.0 / 0 / 1.0 | chance | R-20.12 |
@@ -1518,7 +1520,7 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 | `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
 | `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
 
-**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the axe): damage per hit Warrior axe `28 × 1.20 = 33.6`, greatsword `28 × 1.45 = 40.6` > Archer `32` and the Mage `36 × 1.1333 = 40.8` per hit, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior axe `1.18 / 1.00 = 1.18/s`, greatsword `0.98/s` > Mage `0.6525 / 1.00 = 0.6525/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior axe `39.6`, greatsword `39.8`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the axe): damage per hit Warrior axe `28 × 1.20 = 33.6`, greatsword `28 × 1.45 = 40.6` > Archer `32` and the Mage `36 × 1.1333 = 40.8` per hit, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior axe `1.38 / 1.00 = 1.38/s`, greatsword `1.18/s` > Mage `0.6525 / 1.00 = 0.6525/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior axe `46.4`, greatsword `47.9`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
 
 **R-20.9 — Area benchmark.** The AoE ordering of R-20.5 is also checked on real area damage. For each class (the Warrior once per weapon type) the validator takes every *area tool* of the base kit: the basic attack when its delivery is `melee_arc`, the leap's landing strike (R-21.4), and each class-pool ability at level 1 whose delivery is area-flagged (R-20.4), `melee_arc` or `chain`. The ultimate, evolutions, statuses, crits and knockback are left out. Each tool's *crowd DPS* is `D × m × E / P`:
 - `D`, damage per activation per enemy: `baseDamage` times the instances one enemy in the footprint takes (a zone's `floor(areaDurationS / areaTickIntervalS)` ticks, a flurry's hits; a `ground_line` counts each circle separately in `E`);
@@ -1531,11 +1533,11 @@ A class's *peak* score is its largest crowd DPS and its *kit* score the sum over
 | Class | Area tools: crowd DPS | Peak | Kit |
 |---|---|---|---|
 | Mage | `glacial_bloom` 200.8, `flame_nova` 139.2, `voltaic_arc` 28.9 | 200.8 | 368.9 |
-| Warrior, axe | `cleave` 81.4, `stone_eruption` 66.8, `thornline_eruption` 46.6, landing strike 43.2, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 81.4 | 281.1 |
-| Warrior, greatsword | as the axe, `cleave` 102.1 | 102.1 | 301.8 |
+| Warrior, axe | `cleave` 95.2, `stone_eruption` 66.8, `thornline_eruption` 46.6, landing strike 43.2, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 95.2 | 294.8 |
+| Warrior, greatsword | as the axe, `cleave` 122.9 | 122.9 | 322.6 |
 | Archer | `skyfall_volley` 72.2 | 72.2 | 72.2 |
 
-Mage/Warrior: peak `200.8 / 102.1 = 1.97`, kit `368.9 / 301.8 = 1.22`; Warrior/Archer: peak `81.4 / 72.2 = 1.13`, kit `281.1 / 72.2 = 3.9`. The validator test (`tests/unit/content/classes/area-benchmark.test.ts`) asserts both scores and a mutated record that breaks each score for each neighbouring pair of classes; a failure names the class, the score and this rule.
+Mage/Warrior: peak `200.8 / 122.9 = 1.63`, kit `368.9 / 322.6 = 1.14`; Warrior/Archer: peak `95.2 / 72.2 = 1.32`, kit `294.8 / 72.2 = 4.1`. The validator test (`tests/unit/content/classes/area-benchmark.test.ts`) asserts both scores and a mutated record that breaks each score for each neighbouring pair of classes; a failure names the class, the score and this rule.
 
 **R-20.10 — Starting damage floor.** Each class's basic attack alone, with its class block and each weapon type it can hold, deals at least `CLASS_START_DPS_MIN` single-target damage per second, `baseDamage × (1 + basicAttackDamagePct) × (1 + basicAttackSpeedPct) / attackIntervalS`. The floor is the starting weapon `DECISIONS.md` D-52 measured as enough for an idle player to survive round 1, `cinder_bolt` at 28 per 1.1 s. The validator checks it; a failure names the class file and this rule.
 

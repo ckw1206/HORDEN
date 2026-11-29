@@ -104,7 +104,8 @@ export function runAimTrial(seed: number, model: AimModel, ticks: number): AimTr
     content,
     { emit() {} },
   );
-  const bot = new PlayBot(sim, content, "normal");
+  // The aim models act on the yaw-0 frames of the kiting bot, so the close-range branch is off.
+  const bot = new PlayBot(sim, content, "normal", { closeRange: false });
   const w = sim.world;
   const enemies = w.stores.byName.get("Enemy") as {
     slots(): Iterable<number>;
