@@ -66,15 +66,11 @@ import type { EnemyDefId } from "@/core/ids";
 import type { EnemyTier } from "@/core/content-enums";
 import { ARCHETYPE_STATS, ENEMY_DEFS, type EnemyDef } from "@/content/enemies";
 import { onTuningApplied } from "@/content/tuning";
-import {
-  ELITE_DEFS,
-  ELITE_MODIFIER_DEFS,
-  eliteModifierIndexOf,
-  type EliteDef,
-} from "@/content/enemies/elites";
-import type { EliteModifierId } from "@/content/keys";
+import { DUAL_MODIFIER_REGION_MIN } from "@/content/balance";
+import { ELITE_DEFS, type EliteDef } from "@/content/enemies/elites";
 import { ENEMY_FACTION_HOSTILE, type EnemyRow } from "@/sim/combat/enemy-store";
 import {
+  ELITE_POOL_INDICES,
   NOT_ELITE,
   NO_MODIFIER,
   eliteDamage,
@@ -138,6 +134,13 @@ export interface SpawnDrainWorld {
   readonly rng?: { readonly STREAM_SIM: { nextFloat(): number } };
   /** `02` §2.2's `enemyAi` row: the table `attachEnemy` writes each realised enemy into. */
   readonly enemyAi: EnemyAiTable;
+  /**
+   * The spawn director's wave-clock state (`02` §2.2's `budget` row, folded by
+   * `R-16.5`): the region index `06` §8.3 tracks, which the drain reads to
+   * decide the `R-11.26` dual-modifier case. Declared structurally like every
+   * other member here; a world without it realises single-modifier elites only.
+   */
+  readonly budget?: { readonly regionIndex: number };
 }
 
 /**
@@ -287,37 +290,6 @@ const ELITE_ROW_BY_PROMOTION: readonly (EliteRow | undefined)[] = (() => {
   rows[Promotion.Stormshell] = eliteRowFor(eliteStormshellId());
   return Object.freeze(rows);
 })();
-
-/**
- * The `ELITE_MODIFIER_DEFS` indices of `pool`'s shipped modifiers, ascending.
- *
- * Built by walking the registry in ascending index and keeping each modifier the
- * pool names, so the order is the registry's by construction rather than by a
- * sort (`AGENTS.md` §4 forbids the built-in sort for an outcome-affecting order;
- * `R-16.4`: weighted-table walks are ascending id). An id the registry does not
- * ship is skipped, and a modifier is listed once however often the pool names it.
- */
-export function elitePoolIndices(pool: readonly EliteModifierId[]): number[] {
-  const indices: number[] = [];
-  for (let at = 0; at < ELITE_MODIFIER_DEFS.length; at += 1) {
-    for (let i = 0; i < pool.length; i += 1) {
-      if (eliteModifierIndexOf(pool[i]!) === at) {
-        indices.push(at);
-        break;
-      }
-    }
-  }
-  return indices;
-}
-
-/**
- * Per elite (indexed as `ELITE_DEFS`), the `ELITE_MODIFIER_DEFS` indices of its
- * `modifierPool`, ascending. `R-11.3`'s draw indexes this list, so the order is
- * the registry's, not the order the record happens to list ids in (`R-16.4`).
- */
-const ELITE_POOL_INDICES: readonly (readonly number[])[] = ELITE_DEFS.map((def) =>
-  Object.freeze(elitePoolIndices(def.modifierPool)),
-);
 
 /**
  * `R-11.3`: draw the one modifier of the elite at `eliteIndex`. Exactly one
@@ -651,7 +623,13 @@ export function drainSpawnRequests(
     // `R-11.3`: an elite draws its one modifier from `STREAM_SIM`.
     const modifierIndex =
       elite === undefined ? NO_MODIFIER : drawEliteModifier(elite.index, sim.rng?.STREAM_SIM);
-    const code = encodeArchetypeCode(archetype.code, eliteIndex, modifierIndex);
+    // `R-11.26`: from region `DUAL_MODIFIER_REGION_MIN` on, an elite carries a
+    // second modifier — the next entry after the drawn one in its pool's
+    // `ELITE_POOL_INDICES` list, wrapping, derived by the code's decoder rather
+    // than drawn, so the one `STREAM_SIM` draw per elite (`R-11.3`) stays. Survival's
+    // region index is `0` (`06` §8.3), so its elites keep one modifier.
+    const dual = elite !== undefined && (sim.budget?.regionIndex ?? 0) >= DUAL_MODIFIER_REGION_MIN;
+    const code = encodeArchetypeCode(archetype.code, eliteIndex, modifierIndex, dual);
     // `R-11.6`: the request carries the `D` it was funded under; a request that
     // names none (a hand-built buffer) is unscaled.
     const d = Number.isFinite(requests.ds[i]) ? (requests.ds[i] as number) : 1;

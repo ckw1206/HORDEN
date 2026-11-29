@@ -32,7 +32,8 @@ import type { EnemyStats } from "../types";
  * An elite record (`06` §6.1, `R-11.20`).
  *
  * An elite is **not a base archetype** (`R-11.20`): it composes as *base
- * archetype behaviour + exactly one `EliteModifier`* (`R-11.3`), carries
+ * archetype behaviour + one `EliteModifier`* (`R-11.3`; two from
+ * `DUAL_MODIFIER_REGION_MIN` on, `R-11.26`), carries
  * `poise = 1` (stagger-immune, `R-11.11`) and uses `FREEZE_IMMUNITY_ELITE_S`
  * (`R-11.18`). It is produced two ways — promotion (`R-11.18`) or the elite
  * wave's guaranteed spawn (`R-1.7`) — and never by an `R-11.16` weight draw,
@@ -49,7 +50,7 @@ export interface EliteDef {
    * The base archetype this elite composes onto when it is spawned **without** a
    * drawn base — the elite wave's guaranteed spawn (`R-1.7`), whose request names
    * the elite itself — and the archetype a fixed elite takes its behaviour from
-   * (`R-11.3`: base archetype behaviour + exactly one modifier). A randomly
+   * (`R-11.3`: base archetype behaviour + one modifier, two from `DUAL_MODIFIER_REGION_MIN` on, `R-11.26`). A randomly
    * promoted spawn composes onto the archetype it was drawn as instead.
    */
   readonly baseArchetypeId: EnemyDefId;

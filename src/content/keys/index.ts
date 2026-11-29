@@ -460,7 +460,8 @@ export const ENEMY_ATTACK_KINDS: readonly EnemyAttackKind[] = ["melee", "ranged"
 
 /**
  * The **elite modifier** key union (`06` §6.2, `R-11.3`, `R-11.20`). An elite is
- * `base archetype behaviour + exactly one EliteModifier`; this union is the
+ * `base archetype behaviour + one EliteModifier` (two from `DUAL_MODIFIER_REGION_MIN`
+ * on, `R-11.26`); this union is the
  * `modifierId` vocabulary those records reference.
  *
  * **Declared empty-by-construction at M4.** `06` §6.2 owns the pool and no M4

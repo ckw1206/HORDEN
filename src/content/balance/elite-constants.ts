@@ -1,14 +1,16 @@
 /**
  * `content/balance/elite-constants` — the **single declaration site** for
- * `R-11.18`/`R-11.20`'s elite constants (L1).
+ * `R-11.18`/`R-11.20`/`R-11.26`'s elite constants (L1).
  *
  * **Why this file exists.** `R-11.18` fixes `ELITE_RANDOM_CHANCE`,
  * `ELITE_STAT_MULT` and `FREEZE_IMMUNITY_ELITE_S`; `R-11.20` fixes
- * `ELITE_TYPE_COUNT_MVP`, `ELITE_ALPHA_WEIGHT` and `ELITE_STORMSHELL_WEIGHT`.
- * These have three consumers in M4 — the elite records (which read their
+ * `ELITE_TYPE_COUNT_MVP`, `ELITE_ALPHA_WEIGHT` and `ELITE_STORMSHELL_WEIGHT`;
+ * `R-11.26` fixes `DUAL_MODIFIER_REGION_MIN`.
+ * These have four consumers — the elite records (which read their
  * multiplier and immunity), `sim/spawn/elite-promotion.ts` (which rolls the
- * promotion chance and draws the type), and `sim/spawn/difficulty.ts` (which
- * applies `ELITE_STAT_MULT` before `R-11.6`). One home, read downward.
+ * promotion chance and draws the type), `sim/spawn/difficulty.ts` (which
+ * applies `ELITE_STAT_MULT` before `R-11.6`), and the spawn drain (which reads
+ * `DUAL_MODIFIER_REGION_MIN`). One home, read downward.
  *
  * **Why `content/balance`.** A balance number belongs to L1 `content`, not to
  * `sim`: `10` §2.1 puts balance tables in L1 `content` (`content/balance`,
@@ -56,6 +58,13 @@ export const ELITE_ALPHA_WEIGHT = 60;
 
 /** `R-11.20` — the guaranteed-elite spawn's selection weight for `elite_stormshell`. */
 export const ELITE_STORMSHELL_WEIGHT = 40;
+
+/**
+ * `R-11.26` — the lowest region index whose elites carry a second modifier. The
+ * spawn drain compares the wave-clock's region index against it when it realises
+ * an elite; Survival's region index (`0`, `06` §8.3) is below it.
+ */
+export const DUAL_MODIFIER_REGION_MIN = 2;
 
 /**
  * `R-11.20` — the elite type ids, in **ascending id order** (`R-16.4`).
