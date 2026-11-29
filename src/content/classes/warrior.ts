@@ -19,7 +19,7 @@ export const warrior: ClassDef = {
     { stat: "dashRechargePct", mode: "pct", value: -0.2 },
     { stat: "areaDamagePct", mode: "pct", value: 0.1 },
     { stat: "skillCooldownPct", mode: "pct", value: 0.05 },
-    { stat: "basicAttackSpeedPct", mode: "pct", value: 0.1 },
+    { stat: "basicAttackSpeedPct", mode: "pct", value: 0.3 },
     { stat: "basicAttackDamagePct", mode: "pct", value: 0.3 },
   ],
   basicAttackId: cleave.id,

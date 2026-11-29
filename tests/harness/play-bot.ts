@@ -30,6 +30,21 @@
  *
  * While a boss is up, a move into a wall or a ramp's side slides along it instead.
  *
+ * Close range: a run whose starting ability (active slot 0, `R-20.6`) delivers as a
+ * `melee_arc` cannot hit from a kiting distance, so for it (and only for it;
+ * {@link PlayBotOptions.closeRange}) the bot fights in reach instead:
+ *  - it aims at the nearest demon every tick, since a `directional` swing goes where the
+ *    aim points (`R-5.6`), and sends its move camera-relative to that aim (`R-3.3`);
+ *  - priority 6 closes on the nearest demon and holds at {@link MELEE_HOLD_M} rather than
+ *    fleeing the pack, rings a live boss at {@link MELEE_BOSS_RING_M} rather than at
+ *    {@link BOSS_RING_M}, and collects orbs only while no demon is inside
+ *    {@link THREAT_RADIUS_M};
+ *  - priority 3 starts the retreat at {@link MELEE_RETREAT_HP_FRAC} (the retreat itself is
+ *    the same flee);
+ *  - priority 7 dashes only to escape (a telegraph or the retreat), since a dash goes along
+ *    the move and the move now points into the pack.
+ * Every other run's frames are those of the ranged bot above, byte for byte.
+ *
  * Card choice: a fixed preference by upgrade category, powers (ability upgrades, new
  * abilities, passives, specials) before attributes, ties broken by the offer's drawn
  * order. A new ability taken with every active slot full replaces the lowest-level active
@@ -49,6 +64,8 @@ import { bossEncountersFor } from "@/sim/boss";
 import { probeBlocked, rampBlocks, sampleSupportHeight, solidsFor } from "@/sim/world";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import { PLAYER_CAPSULE_HEIGHT_M, PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
+import type { AbilityDef } from "@/content/abilities";
+import { atan2Of, sinCosOf, type SinCos } from "@/core/math";
 import type { Sim } from "@/sim";
 
 /** Demons within this distance push the bot, metres. */
@@ -113,6 +130,15 @@ const RETREAT_BOSS_RADIAL = 2.5;
 /** Tangential share of the boss flee: circle the arena instead of running
  * straight away from it into the far wall. */
 const RETREAT_BOSS_TANGENT = 1.5;
+
+/** A close-range bot stops closing on a demon this near, metres (inside `cleave`'s reach). */
+export const MELEE_HOLD_M = 1.6;
+/** The distance a close-range bot holds from a live boss, metres. */
+export const MELEE_BOSS_RING_M = 2.4;
+/** Health fraction below which a close-range bot breaks contact (R-7.2): higher than
+ * {@link RETREAT_HP_FRAC}, since a bot in reach takes contact damage every tick and cannot
+ * kite while it waits for the retreat to open a gap. */
+const MELEE_RETREAT_HP_FRAC = 0.5;
 
 /** Offer categories, most wanted first. */
 export const CATEGORY_RANK: Readonly<Record<string, number>> = Object.freeze({
@@ -187,6 +213,9 @@ export interface PlayBotOptions {
    * not walk onto the anchor. The charge (`R-1.9`) is a pure distance test, so
    * what this removes is the seek — release still needs the radius. */
   readonly holdPortal?: boolean;
+  /** Fight in reach (the header's "Close range"). Omitted, it is true exactly when the run's
+   * starting ability (active slot 0) delivers as a `melee_arc`, read from the ability data. */
+  readonly closeRange?: boolean;
 }
 
 /** Fixed per-run bot state. */
@@ -225,6 +254,11 @@ export class PlayBot {
   #retreatHp = 0;
   #retreatRiseTick = 0;
   #retreatBarredUntil = 0;
+  /** {@link PlayBotOptions.closeRange}, resolved; null until the run's slots exist. */
+  #closeRange: boolean | null;
+  /** The close-range bot's aim yaw, kept while no demon is live. */
+  #aimYaw = 0;
+  readonly #trig: SinCos = { sin: 0, cos: 0 };
 
   constructor(
     sim: Sim,
@@ -236,6 +270,7 @@ export class PlayBot {
     this.#content = content;
     this.#setting = setting;
     this.#holdPortal = options.holdPortal ?? true;
+    this.#closeRange = options.closeRange ?? null;
     const stores = sim.world.stores.byName;
     this.#enemies = stores.get("Enemy") as StoreView<{ faction?: number }>;
     this.#transforms = stores.get("Transform") as TransformView;
@@ -354,10 +389,21 @@ export class PlayBot {
     });
   }
 
+  /** Whether this run fights in reach ({@link PlayBotOptions.closeRange}). */
+  closeRange(): boolean {
+    if (this.#closeRange !== null) return this.#closeRange;
+    const first = this.#sim.world.slots?.active[0];
+    if (first == null) return false;
+    const looked = this.#content.lookup<AbilityDef>("ability", first.defId);
+    this.#closeRange = looked.found && looked.record.deliveryKind === "melee_arc";
+    return this.#closeRange;
+  }
+
   /** The input frame for the sim's current tick. */
   frame(seq: number): InputFrame {
     const sim = this.#sim;
     const w = sim.world;
+    const melee = this.closeRange();
     const here: Xz = { x: w.progression.playerX, z: w.progression.playerZ };
 
     // Gather hostile positions (ascending slot index) into the reused buffer.
@@ -406,11 +452,15 @@ export class PlayBot {
     const oz = here.z - cz;
     const reach = Math.max(Math.abs(ox), Math.abs(oz));
     const free = half * WALL_FREE_FRACTION;
+    let wallX = 0;
+    let wallZ = 0;
     if (reach > free) {
       const pull = (reach - free) / (half - free);
       const len = Math.hypot(ox, oz);
-      fx -= (ox / len) * pull * 2;
-      fz -= (oz / len) * pull * 2;
+      wallX = (ox / len) * pull * 2;
+      wallZ = (oz / len) * pull * 2;
+      fx -= wallX;
+      fz -= wallZ;
     }
     const fleeing = Math.hypot(fx, fz) >= 1e-6;
 
@@ -422,7 +472,8 @@ export class PlayBot {
     // leave nearly full, so the state never chatters.
     const hp = this.playerHealth();
     const hpFrac = hp !== null && hp.maxHealth > 0 ? hp.health / hp.maxHealth : 1;
-    if (hpFrac < RETREAT_HP_FRAC && !this.#retreating && w.tick >= this.#retreatBarredUntil) {
+    const retreatAt = melee ? MELEE_RETREAT_HP_FRAC : RETREAT_HP_FRAC;
+    if (hpFrac < retreatAt && !this.#retreating && w.tick >= this.#retreatBarredUntil) {
       this.#retreating = true;
       this.#retreatHp = hpFrac;
       this.#retreatRiseTick = w.tick;
@@ -435,7 +486,7 @@ export class PlayBot {
       // not healed in a while resumes the fight rather than hiding until the run cap.
       if (hpFrac >= RETURN_HP_FRAC || w.tick - this.#retreatRiseTick >= RETREAT_STALL_TICKS) {
         this.#retreating = false;
-        if (hpFrac < RETREAT_HP_FRAC) this.#retreatBarredUntil = Infinity;
+        if (hpFrac < retreatAt) this.#retreatBarredUntil = Infinity;
       }
     }
 
@@ -532,6 +583,28 @@ export class PlayBot {
         mx += fx * 4;
         mz += fz * 4;
       }
+    } else if (melee) {
+      // Close range: no flee from the pack, only the wall pull keeps it off the edge.
+      mx = -wallX;
+      mz = -wallZ;
+      if (boss !== undefined) {
+        const bx = boss.x - here.x;
+        const bz = boss.z - here.z;
+        const bd = Math.max(Math.hypot(bx, bz), 1e-3);
+        const radial = (bd - MELEE_BOSS_RING_M) / MELEE_BOSS_RING_M;
+        mx += (bx / bd) * radial * 2 + (-bz / bd) * 0.8;
+        mz += (bz / bd) * radial * 2 + (bx / bd) * 0.8;
+      } else {
+        const ob = this.#nearestOrb(here);
+        const obD = ob === null ? Infinity : Math.hypot(ob.x - here.x, ob.z - here.z);
+        if (ob !== null && nearestD > THREAT_RADIUS_M && obD <= ORB_SEEK_M && obD > 0.3) {
+          mx += ob.x - here.x;
+          mz += ob.z - here.z;
+        } else if (nearest !== null && nearestD > MELEE_HOLD_M) {
+          mx += (nearest.x - here.x) / nearestD;
+          mz += (nearest.z - here.z) / nearestD;
+        }
+      }
     } else if (boss !== undefined) {
       const bx = boss.x - here.x;
       const bz = boss.z - here.z;
@@ -589,7 +662,9 @@ export class PlayBot {
 
     const swarmed = closeCount >= 2 || (closeCount >= 1 && tick - this.#hurtTick < 10);
     if (
-      (hazardUrgent || (swarmed && fleeing) || (this.#retreating && nearestD < CLOSE_M + 2)) &&
+      (hazardUrgent ||
+        (!melee && swarmed && fleeing) ||
+        (this.#retreating && nearestD < CLOSE_M + 2)) &&
       player !== undefined &&
       (player.dashCharges ?? 0) > 0 &&
       tick - this.#lastDash >= DASH_GAP_TICKS
@@ -619,6 +694,22 @@ export class PlayBot {
       this.stats.ultimates += 1;
     }
 
+    if (melee) {
+      // Aim at the nearest demon (`R-5.6`: the swing goes where the aim points); the move is
+      // camera-relative, forward `(sin yaw, cos yaw)` and screen-right `(-cos yaw, sin yaw)` (`R-3.3`).
+      if (nearest !== null && nearestD > 1e-3) {
+        this.#aimYaw = atan2Of(nearest.x - here.x, nearest.z - here.z);
+      }
+      const t = sinCosOf(this.#aimYaw, this.#trig);
+      return {
+        move: { x: -t.cos * moveX + t.sin * moveZ, y: t.sin * moveX + t.cos * moveZ },
+        aimYaw: this.#aimYaw,
+        aimPitch: 0,
+        buttons: pressed,
+        pressed,
+        seq,
+      };
+    }
     // At aim yaw 0 the camera's screen-right, and so `move.x`, points along -X (`R-3.3`).
     return {
       move: { x: moveX === 0 ? 0 : -moveX, y: moveZ },
@@ -628,6 +719,20 @@ export class PlayBot {
       pressed,
       seq,
     };
+  }
+
+  /** The nearest XP orb, or null. */
+  #nearestOrb(here: Xz): Xz | null {
+    let ob: Xz | null = null;
+    let obD = Infinity;
+    for (const o of this.#sim.world.progression.orbs) {
+      const d = Math.hypot(o.x - here.x, o.z - here.z);
+      if (d < obD) {
+        obD = d;
+        ob = o;
+      }
+    }
+    return ob;
   }
 
   /**
