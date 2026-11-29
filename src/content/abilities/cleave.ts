@@ -55,7 +55,7 @@ export const cleave: AbilityDef = {
   projectileCount: 1,
   spreadJitterDeg: 2,
   bounceCount: 0,
-  knockback: 2,
+  knockback: 3,
   stunChance: 0,
   chainCount: 0,
   chainRangeM: 0,
