@@ -24,8 +24,14 @@ export {
 export type { Catalog, LaterItem, Locale, Strings } from "./kit";
 export {
   buildUiCustomProperties,
+  HUB_TOPBAR_HEIGHT_PX,
+  refusesRunStart,
   UI_FONT_STACKS,
   UI_SAFE_MARGIN_PX,
   UI_SPACE,
   UI_TYPE_SIZES,
+  VIEWPORT_FLOOR_H_PX,
+  VIEWPORT_FLOOR_W_PX,
 } from "./ui-tokens";
+export type { ViewportSize } from "./ui-tokens";
+export { RUN_START_FLOOR_CATALOG, runStartFloorNotice } from "./run-start-floor-strings";

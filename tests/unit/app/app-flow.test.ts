@@ -8,7 +8,8 @@
  * leave the save unwritten), R-1.2 and `08` §8.5 (Retry keeps the setup and draws a new seed),
  * R-15.7 (a locked creature cannot start a run), `08` §3.2 (no WebGL context before the first
  * run begins), `08` §3.4 (quit disposes the run and returns to the menu), R-4.2 / `08` §11
- * (sensitivity, invert-Y and reduce-motion reach the run).
+ * (sensitivity, invert-Y and reduce-motion reach the run), R-1.22 / `08` §13 (below the run-start
+ * floor Begin run and Retry build nothing, the hub returns, and the notice names the minimum).
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -22,15 +23,19 @@ import { START_STRINGS, StartScreen } from "@/ui/start";
 import {
   createAppController,
   NOTICE_CREATURE_UNAVAILABLE,
+  NOTICE_KEY_RUN_START_FLOOR,
   type AppController,
   type AppSave,
+  type NoticeOptions,
 } from "@/app/shell";
+import { runStartFloorNotice } from "@/ui";
 import {
   createRunSim,
   foldCharacterRank,
   NOTICE_KEEP_FAILED,
   RunStartRefusedError,
   START_FAILURE_MESSAGE,
+  type RunLifecycle,
   type RunSurface,
 } from "@/app/run";
 import type { RunSetup } from "@/core/contracts";
@@ -163,13 +168,19 @@ function createHarness(
   options: {
     save?: FakeSave;
     failRenderer?: boolean;
+    /** The window the run-start floor reads (`R-1.22`); the minimum supported viewport by default. */
+    viewport?: { width: number; height: number };
   } = {},
 ) {
   const save = options.save ?? createFakeSave();
+  const viewport = options.viewport ?? { width: 1280, height: 720 };
   const notices: string[] = [];
+  const noticeOptions: Array<NoticeOptions | undefined> = [];
   const renderers: Array<RunRenderer & { disposed: boolean }> = [];
   const inputs: FakeInput[] = [];
   const surfaces: Array<RunSurface & { attached: number; disposed: boolean }> = [];
+  // The lifecycle each surface was handed by `attach`: what the run UI actually drives.
+  const attachedLifecycles: RunLifecycle[] = [];
   const pending = new Map<number, (nowMs: number) => void>();
   let nextToken = 1;
   let seedIndex = 0;
@@ -238,8 +249,9 @@ function createHarness(
         host: { focus: vi.fn() } as unknown as HTMLElement,
         attached: 0,
         disposed: false,
-        attach() {
+        attach(lifecycle: RunLifecycle) {
           surface.attached += 1;
+          attachedLifecycles.push(lifecycle);
         },
         dispose() {
           surface.disposed = true;
@@ -248,7 +260,12 @@ function createHarness(
       surfaces.push(surface);
       return surface;
     },
-    onNotice: (text) => void notices.push(text),
+    // Read live, so a case can resize the window between a run's start and its Retry (`R-1.22`).
+    readViewport: () => ({ width: viewport.width, height: viewport.height }),
+    onNotice: (text, noticeOpts) => {
+      notices.push(text);
+      noticeOptions.push(noticeOpts);
+    },
     onError: () => undefined,
   });
 
@@ -291,10 +308,13 @@ function createHarness(
   return {
     controller,
     save,
+    viewport,
     notices,
+    noticeOptions,
     renderers,
     inputs,
     surfaces,
+    attachedLifecycles,
     run,
     walkToModeSelect,
     begin,
@@ -936,5 +956,101 @@ describe("the permanent build reaches the next run (R-22.8, R-18.15)", () => {
     await flush();
     h.controller.activeRun()!.bridge.restartRun();
     expect(startingMaxHealth(h)).toBeCloseTo(boosted, 6);
+  });
+});
+
+describe("the run-start floor refuses Begin run and Retry below it (R-1.22, `08` §13)", () => {
+  const BELOW = { width: 900, height: 500 };
+  const FLOOR_LINE = runStartFloorNotice("en-US", BELOW);
+
+  it("at 900 × 500 Begin run builds nothing, returns to Camp, and shows the notice once", async () => {
+    const h = createHarness({ viewport: { ...BELOW } });
+    await h.walkToModeSelect("emberling", "classic");
+    const setup = h.begin();
+    expect(setup).not.toBeNull();
+
+    // Nothing of the run exists: no surface, renderer, input or lifecycle.
+    expect(h.surfaces).toHaveLength(0);
+    expect(h.renderers).toHaveLength(0);
+    expect(h.inputs).toHaveLength(0);
+    expect(h.controller.activeRun()).toBeNull();
+    // The hub is back at once, before any read resolves.
+    expect(h.controller.hubStore.getState().screen).toBe("camp");
+    // One line, naming the minimum and the measured window, in the player's locale.
+    expect(h.notices).toEqual([FLOOR_LINE]);
+    expect(FLOOR_LINE).toContain("960 × 540");
+    expect(FLOOR_LINE).toContain("900 × 500");
+    expect(h.noticeOptions).toEqual([{ lang: "en-US", key: NOTICE_KEY_RUN_START_FLOOR }]);
+
+    await flush();
+    expect(h.controller.hubStore.getState().screen).toBe("camp");
+    h.controller.dispose();
+    expect(h.surfaces).toHaveLength(0);
+    expect(h.renderers).toHaveLength(0);
+    expect(h.inputs).toHaveLength(0);
+    expect(h.controller.activeRun()).toBeNull();
+  });
+
+  it("names the window in the player's locale", async () => {
+    const h = createHarness({ viewport: { ...BELOW } });
+    await h.walkToModeSelect("emberling", "classic");
+    h.controller.settings.write({ locale: "zh-Hant-TW" });
+    h.begin();
+    expect(h.notices).toEqual([runStartFloorNotice("zh-Hant-TW", BELOW)]);
+    expect(h.noticeOptions[0]?.lang).toBe("zh-Hant-TW");
+    h.controller.dispose();
+  });
+
+  it("at 960 × 540 Begin run starts the run with no notice", async () => {
+    const h = createHarness({ viewport: { width: 960, height: 540 } });
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    expect(h.controller.activeRun()).not.toBeNull();
+    expect(h.controller.hubStore.getState().screen).toBe("run");
+    expect(h.surfaces).toHaveLength(1);
+    expect(h.renderers).toHaveLength(1);
+    expect(h.notices).toEqual([]);
+    h.controller.dispose();
+    expect(h.surfaces[0]!.disposed).toBe(true);
+    expect(h.renderers[0]!.disposed).toBe(true);
+  });
+
+  it("a Retry under the floor ends the run, builds no new one, and returns to Camp with the notice", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
+    const lifecycle = h.controller.activeRun()!;
+    // The run UI drives the lifecycle `attach` was handed, which must be the guarded one.
+    const uiLifecycle = h.attachedLifecycles[0]!;
+    expect(uiLifecycle).toBe(lifecycle);
+    // The window shrinks under the floor while the run lives; the run itself goes on (R-1.22).
+    h.viewport.width = BELOW.width;
+    h.viewport.height = BELOW.height;
+    h.run(10);
+    expect(h.controller.activeRun()).toBe(lifecycle);
+
+    uiLifecycle.bridge.restartRun();
+    await flush();
+    expect(h.controller.activeRun()).toBeNull();
+    expect(h.surfaces).toHaveLength(1);
+    expect(h.surfaces[0]!.disposed).toBe(true);
+    expect(h.renderers).toHaveLength(1);
+    expect(h.renderers[0]!.disposed).toBe(true);
+    expect(h.inputs).toHaveLength(1);
+    expect(h.controller.hubStore.getState().screen).toBe("camp");
+    expect(h.notices).toEqual([FLOOR_LINE]);
+  });
+
+  it("a Retry at the floor builds the next run", async () => {
+    const h = createHarness({ viewport: { width: 960, height: 540 } });
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
+    h.attachedLifecycles[0]!.bridge.restartRun();
+    expect(h.controller.activeRun()).not.toBeNull();
+    expect(h.renderers).toHaveLength(2);
+    expect(h.notices).toEqual([]);
+    h.controller.dispose();
   });
 });

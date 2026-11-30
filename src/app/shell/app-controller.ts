@@ -15,6 +15,11 @@
  * - **No WebGL before the first run:** nothing here creates a renderer. The run route's
  *   surface and lifecycle are built inside {@link AppController.beginRun}, and a run that
  *   cannot start (no WebGL, a locked creature) leaves the player on the main menu with a notice.
+ * - **Run-start floor (`R-1.22`, `08` §13):** the hub's Begin run and the results screen's Retry
+ *   read the window first. Below the floor nothing of the run is built (no surface, lifecycle,
+ *   renderer or input): the hub store goes back to Camp, a Retry's run is ended first, and the
+ *   notices strip shows the required minimum and the measured window in the player's locale.
+ *   A scripted run (the stress scene) and the dev admin's restart are tooling and skip the check.
  */
 
 import { CHARACTER_DEFS } from "@/content/creatures";
@@ -39,10 +44,16 @@ import {
 import type { ForgeResult } from "@/services/audio";
 import type { LoadOutcome } from "@/services/save";
 import { createHubStore, createSettingsStore, type HubStore, type SettingsStore } from "@/ui/store";
+import { refusesRunStart, runStartFloorNotice, type ViewportSize } from "@/ui";
+import type { RunUiBridge } from "@/core/contracts";
 import { createInputRelay, relayInputFactory } from "./input-relay";
+import type { NoticeOptions } from "./notices";
 
 /** The part of `SaveService` the shell uses. */
 export interface AppSave extends RunSaveSeam, SettingsSavePort, HubPortSave {}
+
+/** The notices-strip key of the run-start floor's line: a newer refusal replaces an older one (`R-1.22`). */
+export const NOTICE_KEY_RUN_START_FLOOR = "run-start-floor";
 
 /** Shown when a run is refused because its creature is locked or unknown (R-15.7). */
 export const NOTICE_CREATURE_UNAVAILABLE = "That creature is not unlocked yet.";
@@ -57,8 +68,10 @@ export interface AppControllerDeps extends Pick<
   readonly createInput: CreateInputService;
   /** Make the DOM half of a run route. Called when a run begins, never before. */
   readonly createRunSurface: () => RunSurface;
-  /** A non-blocking player-facing line. */
-  readonly onNotice: (text: string) => void;
+  /** Read the window size in CSS px; read at a guarded run start only (`R-1.22`, `08` §13). */
+  readonly readViewport: () => ViewportSize;
+  /** A non-blocking player-facing line; `options` set its language and replacement key. */
+  readonly onNotice: (text: string, options?: NoticeOptions) => void;
   /** Validate the content at boot; throws to show the Boot failure panel. */
   readonly validateContent?: () => void;
   /** Loads the physics engine before the Start screen is usable; defaults to the real loader (D-529). */
@@ -167,6 +180,42 @@ export function createAppController(deps: AppControllerDeps): AppController {
     void returnToMenu();
   }
 
+  /**
+   * `R-1.22`, `08` §13: the one run-start floor check, for the hub's Begin run and the results
+   * screen's Retry. True when the window is under the floor; the notice is then shown, and the
+   * caller builds nothing. A scripted run is tooling and is never refused.
+   */
+  function refusedByFloor(): boolean {
+    if (deps.scenario !== undefined) return false;
+    const viewport = deps.readViewport();
+    if (!refusesRunStart(viewport)) return false;
+    const locale = settings.read().locale;
+    deps.onNotice(runStartFloorNotice(locale, viewport), {
+      lang: locale,
+      key: NOTICE_KEY_RUN_START_FLOOR,
+    });
+    return true;
+  }
+
+  /**
+   * The run's lifecycle as the run UI sees it: the results screen's Retry passes the floor check
+   * first, and a refused Retry ends the run and returns to Camp. The dev admin's restart reaches
+   * the driver directly and is not checked (`R-1.22`).
+   */
+  function guardRetry(lifecycle: RunLifecycle): RunLifecycle {
+    const bridge: RunUiBridge = {
+      ...lifecycle.bridge,
+      restartRun() {
+        if (refusedByFloor()) {
+          void controller.quitRun();
+          return;
+        }
+        lifecycle.bridge.restartRun();
+      },
+    };
+    return { ...lifecycle, bridge };
+  }
+
   /** The engine is its own lazy chunk: the Start screen does not wait on its download until boot. */
   const loadPhysics = async (): Promise<void> => (await import("@/sim/physics")).initPhysics();
 
@@ -229,10 +278,19 @@ export function createAppController(deps: AppControllerDeps): AppController {
     },
     beginRun(setup) {
       if (route !== null) return;
+      // The run-start floor is read before anything of the run is built (`R-1.22`, `08` §13).
+      if (refusedByFloor()) {
+        // Nothing changed since Camp, so the hub returns at once with the profile it holds and
+        // stays mounted, focus included; only a store without a profile waits for a fresh read.
+        const { profile } = hubStore.getState();
+        if (profile === null || profile === undefined) void returnToMenu();
+        else hubStore.getState().returnToMainMenu(profile);
+        return;
+      }
       // The pending settings write goes down before the run starts (`12` §8.2).
       void settings.flush().catch(() => undefined);
       const surface = deps.createRunSurface();
-      const lifecycle = createRunLifecycle(surface.host, {
+      const built = createRunLifecycle(surface.host, {
         createRenderer: deps.createRenderer,
         createInput,
         newSeed: deps.newSeed,
@@ -255,6 +313,7 @@ export function createAppController(deps: AppControllerDeps): AppController {
           void controller.quitRun();
         },
       });
+      const lifecycle = guardRetry(built);
       route = { surface, lifecycle };
       try {
         const { ownedCreatureIds, profile } = hubStore.getState();

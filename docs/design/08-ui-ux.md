@@ -1187,8 +1187,8 @@ Screen-reader narration of gameplay, full key **rebinding**, colour-blind **pale
 | Concern | Policy |
 |---|---|
 | **Minimum supported viewport** | `1280 × 720` CSS px **`[DEFAULT]`** — the HUD's Dock layout (§6.5) and the three-card level-up row are laid out to fit here without overlap |
-| **Below minimum** | between `960 × 540` and the minimum, the app runs and the HUD stays legible via the **UI-scale floor** (`0.8`) plus a single non-blocking banner ("Best played at 1280×720 or larger"); a window shorter than a UI scale step's minimum height applies the largest step that fits, and the settings row says so (§11.1); no feature is disabled |
-| **Unsupported floor** | below `960 × 540` the run route refuses to start a run and shows a labelled notice with the required minimum; the hub screens remain navigable |
+| **Below minimum** | between the `R-1.22` run-start floor and the minimum, the app runs and the HUD stays legible via the **UI-scale floor** (`0.8`) plus a single non-blocking banner ("Best played at 1280×720 or larger"); a window shorter than a UI scale step's minimum height applies the largest step that fits, and the settings row says so (§11.1); no feature is disabled |
+| **Unsupported floor** | below the `R-1.22` floor the run route refuses to start a run and shows a labelled notice with the required minimum; the hub screens remain navigable. Built as: Camp's Begin run and the results screen's Retry read the window first; a refused Begin run leaves the player on Camp, a refused Retry ends the run and returns to Camp, and the notices strip shows the minimum and the measured window in the player's locale. What is guarded and what is exempt is `R-1.22`'s |
 | **Aspect ratio** | any ≥ 16:9-ish desktop ratio; the HUD anchors to the viewport edges, and the canvas fills the route |
 | **Mobile / touch** | **out of MVP** (init brief §3.3 desktop-first; no touch controls are designed) |
 | **Gamepad** | out of MVP, seam named (§10.4) |
@@ -1214,6 +1214,7 @@ In-scope rule IDs, the section of this document that implements them, and the mo
 | `R-1.13` | score & survival scoreboard | §8.3 | `ui/overlays` |
 | `R-1.14` | session phases / lifecycle (the start screen is **pre-session** — no `Run` exists until `Camp` → `Run`, so no session phase is entered, read, or published by `N-1` or `N0`) | §2, §7.7, §8.2 | `ui/store`, `ui/overlays` |
 | `R-1.15` | run timer semantics | §6.2 H3 | `ui/hud` |
+| `R-1.22` | run-start floor: Begin run and Retry refused below it, with the notice | §13 | `app/shell` (the check), `ui/root` (the floor and its copy) |
 | `R-2.1` | angles in degrees only in UI text | §10.3 | `ui/hub` |
 | `R-3.3` | camera-relative movement | §10.1, §10.2, §10.10 | `services/input` |
 | `R-3.8` | jump | §10.2 | `services/input` |

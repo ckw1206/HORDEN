@@ -38,7 +38,10 @@ export interface AppHandle {
 }
 
 /** The seams {@link mountApp} takes: the controller's, less what the DOM layer supplies itself. */
-export type AppShellDeps = Omit<AppControllerDeps, "createRunSurface" | "onNotice" | "onError">;
+export type AppShellDeps = Omit<
+  AppControllerDeps,
+  "createRunSurface" | "readViewport" | "onNotice" | "onError"
+>;
 
 /** The real browser seams. */
 export function browserShellDeps(): AppShellDeps {
@@ -118,6 +121,10 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     audio,
     onForgeResult: (result) => audio.playForge(result),
     createRunSurface: () => createRunSurface(root),
+    readViewport: () => {
+      const view = root.ownerDocument.defaultView;
+      return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };
+    },
     onNotice: notices.notify,
     // A run that cannot start is told to the player; the cause also goes to the console.
     onError: (error) => console.error(error),

@@ -5,22 +5,37 @@
  * The save and settings services produce lines the player must be told (a recovered backup, a
  * refused newer save, a settings reset, a run that could not start). The hub and run UIs carry
  * no surface for them, so the shell shows each in one fixed strip above whichever screen is
- * up. A line is dismissed by its button and never blocks input; an identical line already
- * showing is not repeated.
+ * up. The strip starts below the hub's top bar, so a standing line never covers the tabs and
+ * the hub stays navigable (`08` §13); during a run it sits at the top centre over the HUD. A
+ * line is dismissed by its button and never blocks input; an identical line already
+ * showing is not repeated, and a line given a `key` replaces the one showing under that key.
  */
 
 import { FALLBACK_COLORS } from "@/app/fallback-colors";
+import { HUB_TOPBAR_HEIGHT_PX } from "@/ui";
+
+/** How one line is shown. */
+export interface NoticeOptions {
+  /** The language of `text`, set as the message's `lang`; absent, the page's applies. */
+  readonly lang?: string;
+  /** A line showing under the same key is removed first, so a newer line replaces it. */
+  readonly key?: string;
+}
 
 /** The mounted strip. */
 export interface Notices {
   /** Show `text` unless the same line is already showing. */
-  notify(text: string): void;
+  notify(text: string, options?: NoticeOptions): void;
   /** Remove the strip. */
   dispose(): void;
 }
 
+/** The space between the hub's top bar and the strip, CSS px. */
+const STRIP_GAP_PX = 8;
+
 const STRIP_STYLE =
-  "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:40;display:flex;" +
+  `position:fixed;top:${HUB_TOPBAR_HEIGHT_PX + STRIP_GAP_PX}px;left:50%;` +
+  "transform:translateX(-50%);z-index:40;display:flex;" +
   "flex-direction:column;gap:6px;max-width:min(92vw,640px);pointer-events:none;" +
   'font:14px/1.35 system-ui,"Segoe UI",Roboto,sans-serif';
 
@@ -44,15 +59,19 @@ export function mountNotices(root: HTMLElement): Notices {
   root.appendChild(strip);
 
   return {
-    notify(text) {
+    notify(text, options) {
+      const key = options?.key;
       for (const child of Array.from(strip.children)) {
         if (child.getAttribute("data-notice-text") === text) return;
+        if (key !== undefined && child.getAttribute("data-notice-key") === key) child.remove();
       }
       const line = doc.createElement("div");
       line.setAttribute("data-testid", "app-notice");
       line.setAttribute("data-notice-text", text);
+      if (key !== undefined) line.setAttribute("data-notice-key", key);
       line.style.cssText = LINE_STYLE;
       const message = doc.createElement("span");
+      if (options?.lang !== undefined) message.lang = options.lang;
       message.textContent = text;
       const dismiss = doc.createElement("button");
       dismiss.type = "button";
