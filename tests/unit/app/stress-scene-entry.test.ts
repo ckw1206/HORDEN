@@ -13,10 +13,12 @@
  * - the scene says so: the results state it and offer no Keep progress, the HUD carries a marker;
  * - leaving the scene reloads the page without the parameter;
  * - settings are not progress: a setting changed during the scene is saved as usual;
- * - a Retry rebuilds the scene from fresh driver state, so it replays the same ticks.
+ * - a Retry rebuilds the scene from fresh driver state, so it replays the same ticks;
+ * - the run-start floor (`R-1.22`) does not apply to the scene, which is tooling.
  */
 import { describe, expect, it, vi } from "vitest";
 import { createAppController, type AppSave } from "@/app/shell";
+import { runStartFloorNotice } from "@/ui";
 import {
   createRunLifecycle,
   createStressScenario,
@@ -256,7 +258,10 @@ describe("the stress scene as a scripted run (D-557)", () => {
   });
 });
 
-function createControllerEnv(scenario: boolean) {
+function createControllerEnv(
+  scenario: boolean,
+  viewport: { width: number; height: number } = { width: 1280, height: 720 },
+) {
   const profile = defaultProfile();
   const calls = { saveSettings: 0, rank: 0, settle: 0, character: 0 };
   const save = {
@@ -298,6 +303,7 @@ function createControllerEnv(scenario: boolean) {
     },
   } as unknown as AppSave;
   const left = vi.fn(() => true);
+  const notices: string[] = [];
   const controller = createAppController({
     save,
     createRenderer: () =>
@@ -329,13 +335,15 @@ function createControllerEnv(scenario: boolean) {
       attach() {},
       dispose() {},
     }),
-    onNotice() {},
+    // The window the run-start floor reads (`R-1.22`); a scripted run never reads it.
+    readViewport: () => viewport,
+    onNotice: (text: string) => void notices.push(text),
     onError() {},
     validateContent() {},
     initPhysics: () => Promise.resolve(),
     ...(scenario ? { scenario: createStressScenario(), leaveScene: left } : {}),
   });
-  return { controller, calls, left };
+  return { controller, calls, left, notices };
 }
 
 describe("the app controller under the stress scene (D-557)", () => {
@@ -377,6 +385,24 @@ describe("the app controller under the stress scene (D-557)", () => {
       expect(readProfile.mock.calls.length > 0).toBe(!canLeave);
       controller.dispose();
     }
+  });
+
+  it("starts the scene below the run-start floor: a scripted run is tooling, never refused (R-1.22)", async () => {
+    const below = { width: 900, height: 500 };
+    const scene = createControllerEnv(true, below);
+    await scene.controller.loadContent();
+    scene.controller.beginRun(STRESS_SETUP);
+    expect(scene.controller.activeRun()).not.toBeNull();
+    expect(scene.notices).toEqual([]);
+    scene.controller.dispose();
+
+    // The control: the same window without a scenario is refused.
+    const normal = createControllerEnv(false, below);
+    await normal.controller.loadContent();
+    normal.controller.beginRun(STRESS_SETUP);
+    expect(normal.controller.activeRun()).toBeNull();
+    expect(normal.notices).toEqual([runStartFloorNotice("en-US", below)]);
+    normal.controller.dispose();
   });
 
   it("saves a setting changed during the scene as usual, and still writes no progress", async () => {

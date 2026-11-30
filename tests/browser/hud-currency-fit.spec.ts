@@ -342,7 +342,10 @@ for (const locale of LOCALES) {
     test.setTimeout(240_000);
     mkdirSync(OUT, { recursive: true });
     const diagnostics = collectErrors(page);
-    await page.setViewportSize(VIEWPORTS[0]);
+    // The run starts at the minimum supported viewport: a guarded start below the `R-1.22`
+    // floor is refused, while a live run is never stopped by a resize, so each case's size is
+    // set after the run is up.
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto("/");
     await openCamp(page);
     await page.getByTestId("hub-locale-button").click();

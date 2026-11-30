@@ -49,6 +49,32 @@ export const UI_SPACE: readonly number[] = [4, 8, 12, 16, 24, 32, 48];
 export const UI_SAFE_MARGIN_PX = 24;
 
 /**
+ * The hub's top bar height in CSS px, its bottom border included (`.hz-topbar` in the hub
+ * stylesheet). The app's notices strip starts below it, so a standing notice never covers the
+ * tabs (`08` §13, D-602). A presentation tunable, not a rulebook value.
+ */
+export const HUB_TOPBAR_HEIGHT_PX = 50;
+
+/** `R-1.22` `VIEWPORT_FLOOR_W_PX`, CSS px: a window narrower than this refuses a guarded run start (`08` §13). */
+export const VIEWPORT_FLOOR_W_PX = 960;
+/** `R-1.22` `VIEWPORT_FLOOR_H_PX`, CSS px: a window shorter than this refuses a guarded run start (`08` §13). */
+export const VIEWPORT_FLOOR_H_PX = 540;
+
+/** A window size in CSS px, as the run-start floor reads it (`R-1.22`). */
+export interface ViewportSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * `R-1.22`: whether a guarded run start is refused at `viewport`: strictly below the floor
+ * width or strictly below the floor height refuses; at or above both, the run starts.
+ */
+export function refusesRunStart(viewport: ViewportSize): boolean {
+  return viewport.width < VIEWPORT_FLOOR_W_PX || viewport.height < VIEWPORT_FLOOR_H_PX;
+}
+
+/**
  * The type sizes, each as `--hz-fs-<px>`: Silkscreen labels at 11, 13, 16, 22, 32 and 56;
  * Pixelify Sans body at 14, 16 and 20. Effect text is never below 16.
  */

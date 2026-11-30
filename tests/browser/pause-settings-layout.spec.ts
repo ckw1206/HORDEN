@@ -19,7 +19,7 @@ import { openCamp, beginRunFromCamp } from "./p2-flow";
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/pause-settings");
 const SECTIONS = ["controls", "display", "look", "accessibility", "audio", "progress"] as const;
-/** A window shorter than the `08` §13 floor of 960x540, and the floor itself. */
+/** A window shorter than the `R-1.22` run-start floor, and the floor itself (`08` §13). */
 const PAUSE_VIEWPORTS = [
   { width: 1000, height: 470 },
   { width: 960, height: 540 },
@@ -116,7 +116,10 @@ for (const locale of LOCALES) {
     test.setTimeout(180_000);
     mkdirSync(OUT, { recursive: true });
     const diagnostics = collectErrors(page);
-    await page.setViewportSize(PAUSE_VIEWPORTS[0]);
+    // The run starts at the minimum supported viewport: a guarded start below the `R-1.22`
+    // floor is refused, while a live run is never stopped by a resize, so each case's size is
+    // set after the run is up.
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto("/");
     await openCamp(page);
     await setLocale(page, locale);

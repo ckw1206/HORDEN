@@ -5,6 +5,8 @@
  * rules skip `.hz-v2` subtrees, which take the kit's look (`ui/root/kit`).
  */
 
+import { HUB_TOPBAR_HEIGHT_PX } from "../root";
+
 export const HUB_CSS = `
 .hz-shell{pointer-events:auto;overflow:auto;background:var(--hz-hover)}
 .hz-screen{display:flex;flex-direction:column;align-items:center;gap:16px;min-height:100%;padding:32px 20px}
@@ -35,7 +37,7 @@ export const HUB_CSS = `
 .hz-v2.hz-hub{display:flex;flex-direction:column;min-height:100%;background:var(--hz-ground);color:var(--hz-ink)}
 .hz-v2.hz-hub:has(.hz-camp){background:linear-gradient(var(--hz-meadow),var(--hz-meadow)) left bottom/100% 220px no-repeat,var(--hz-ground)}
 .hz-v2.hz-hub:has(.hz-collection){background:linear-gradient(var(--hz-meadow),var(--hz-meadow)) left bottom/100% 200px no-repeat,var(--hz-ground)}
-.hz-v2 .hz-topbar{display:flex;align-items:center;gap:10px;height:50px;box-sizing:border-box;padding:0 0 0 18px;background:var(--hz-cream);border-bottom:3px solid var(--hz-ink)}
+.hz-v2 .hz-topbar{display:flex;align-items:center;gap:10px;height:${HUB_TOPBAR_HEIGHT_PX}px;box-sizing:border-box;padding:0 0 0 18px;background:var(--hz-cream);border-bottom:3px solid var(--hz-ink)}
 .hz-v2 .hz-topbar-mark{font-family:var(--hz-font-label);font-size:18px;font-weight:700;letter-spacing:.08em;flex:none;text-shadow:2px 2px 0 var(--hz-gold)}
 .hz-v2 .hz-topbar>.hz-key{flex:none}
 .hz-v2 .hz-topbar-spacer{flex:1}

@@ -21,5 +21,12 @@ export type {
   RunUiStore,
   ThreatArrow,
 } from "./store";
-export { mountRunUi } from "./root";
-export type { MountRunUiOptions, RunUiHandle } from "./root";
+export {
+  HUB_TOPBAR_HEIGHT_PX,
+  mountRunUi,
+  refusesRunStart,
+  runStartFloorNotice,
+  VIEWPORT_FLOOR_H_PX,
+  VIEWPORT_FLOOR_W_PX,
+} from "./root";
+export type { MountRunUiOptions, RunUiHandle, ViewportSize } from "./root";
