@@ -1,24 +1,34 @@
 # HORDEN status
 
-Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-30, after three pull requests landed and with the run-start viewport floor in its review fix round. Earlier ships are in `DECISIONS.md` and git history.
+Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-30, after four pull requests landed and the repository's branches were cleaned up. Earlier ships are in `DECISIONS.md` and git history.
 
 ## Start here (next session)
 
-`dev` is at `d81677f9`. Landed this session, each with its tree equal to the CI-tested head:
+`dev` is at `0c7d331b`. Landed this session, each with its tree equal to the CI-tested head:
 
 | PR | On `dev` | What | Decision |
 |---|---|---|---|
 | [#47](https://github.com/ckw1206/HORDEN/pull/47) | `3fe2a4ea` | `DamageDealt` for enemy hits on the player, null ability id (R-6.12) | D-599 |
 | [#50](https://github.com/ckw1206/HORDEN/pull/50) | `fc5f2351` | the play bot fights in reach for a melee class; Warrior basic-attack speed 0.30; cleave knockback 3 (R-20.2, R-21.11, R-15.8) | D-604 |
 | [#49](https://github.com/ckw1206/HORDEN/pull/49) | `d81677f9` | elites from region 2 on carry two modifiers (R-11.26) | D-601 |
+| [#52](https://github.com/ckw1206/HORDEN/pull/52) | `0c7d331b` | below the run-start viewport floor, Begin run and Retry refuse with a notice over the hub (R-1.22, 08 §13) | D-602 |
 
 In order:
 
-1. **Run-start viewport floor** (08 §13, R-1.22, D-602): built by the other harness, ported onto `dev` in `scratchpad/wt-floor` (branch `feat/run-start-floor-review`), reviewed once. The review found a Blocker (two browser specs start a run at 1000×470 and would fail in CI) and three Highs (refusal strands the page on an unstyled notice; Results → Retry bypasses the check; the controller refusal has no test). A fix round is applying them: refusal returns to a live hub with the notice over it, Retry is guarded, dev/stress/admin entries are exempt (coordinator's choices, owner to confirm in D-602). Then the full suite, a second review, and a PR; the browser specs only run in CI (this host lacks `libatk-1.0.so.0`). The other harness's own worktree `scratchpad/wt-run-start-floor` (on `ee503b53`) is superseded by `wt-floor` and can be removed once that PR is open.
-2. **Confirm** D-601 (R-11.26: the derived second modifier uses R-11.3's draw list; regions 2 and 3 only; Survival excluded; HUD unchanged) and D-604 (Warrior speed 0.30; R-15.8 binds a record's own values; the Warrior uses R-11.25's mid band by owner decision; cleave knockback 3 is the coordinator's choice).
-3. **Repo merge settings:** #50 landed as a squash, so squash merging is still enabled; the API reads `allow_merge_commit: true`, `allow_squash_merge: true`. Once Settings → General → Pull Requests is set (rebase only) and `dev` requires linear history, record land-by-push in `README.md` and D-603.
+1. **Review-findings cleanup** (the open findings on `9fb64194`, listed under Open items): in progress in `scratchpad/wt-review-findings` on branch `chore/review-findings-9fb64194` (on `03006dd9`), uncommitted, touching `01-core-rules.md`, `DECISIONS.md`, `p15-gate-bot.test.ts` and `class-table.test.ts`. When it reports, rebase it onto `dev`, review it, and open a PR.
+2. **Confirm** D-601, D-602 and D-604 (Owner to confirm, below).
+3. **Repo merge settings:** the API now reads `allow_merge_commit: false`, `allow_rebase_merge: true`, `allow_squash_merge: true`. Squash merging is still enabled, and whether `dev` requires linear history is unknown (the session's token cannot read branch protection). Once squash is off and linear history is required, record land-by-push in `README.md` and D-603.
 
-Decision IDs: D-602 is used on the floor branch and D-603 is reserved for the merge-settings write-up. The next free decision ID is **D-605**.
+Decision IDs: D-603 is reserved for the merge-settings write-up. The next free decision ID is **D-605**.
+
+## Run-start viewport floor (#52)
+
+- R-1.22 holds the floor (960 × 540, 08 §13's value). A run is refused strictly below it in either dimension.
+- Begin run refuses and the hub stays on Camp. Retry on the results screen is guarded too: a refused Retry ends the run the way the Camp button does.
+- Scripted entries (stress and scenario) and the admin restart are exempt.
+- The message uses the notices strip (en and zh-Hant). A refusal replaces the standing floor notice instead of stacking. The strip now starts below the hub top bar (`HUB_TOPBAR_HEIGHT_PX`), so it no longer covers the tabs.
+- `hud-currency-fit` and `pause-settings-layout` start their run at 1280 × 720, then resize.
+- Evidence: unit tests (`app-flow.test.ts`, `notices.test.ts`) and `tests/browser/run-start-floor.spec.ts`, green in CI's Browser `dev` shard on `e9a49a60` and again on `0c7d331b`. The browser spec cannot run on this host (missing `libatk-1.0.so.0`).
 
 ## Measured this session (linux arm64, `tools/balance-probe.mjs --mode bot`)
 
@@ -31,27 +41,36 @@ Decision IDs: D-602 is used on the floor branch and D-603 is reserved for the me
 
 ## Verification
 
-- CI and Browser were green on each landed head (`8e8149d6`, `2876e125`, `b738bba0`); one `p15` failure on #49's earlier head passed on re-run (the known flake).
+- CI and Browser were green on each landed head; on `dev` itself at `0c7d331b` both workflows passed. One `p15` failure on #49's earlier head passed on re-run (the known flake).
 - Run one full suite at a time on this 4-core host: two suites, or a suite beside a probe, produce timeout reds (Swarm calibration gate, economy ledger, mover allocation) that pass when re-run alone.
-- A worktree whose `node_modules` is a symlink to the main checkout fails `no-history-comments › eslint-plugin resolves…`; base fails it the same way.
-- The main checkout had 1,484 root-owned files (git could not update them or write `.git/refs/remotes`); the owner ran `chown -R opc:opc /opt/HORDEN`. If git reports "Permission denied" on a ref or leaves files at an old revision after a switch, check ownership first.
+- A worktree whose `node_modules` is a symlink to the main checkout fails `no-history-comments › eslint-plugin resolves…`; base fails it the same way. `git worktree remove` refuses such a worktree because the symlink is untracked; check `git status` shows only `node_modules`, then use `--force`.
+- The main checkout had 1,484 root-owned files; the owner ran `chown -R opc:opc /opt/HORDEN`. If git reports "Permission denied" on a ref or leaves files at an old revision after a switch, check ownership first.
+
+## Branch cleanup
+
+- With the owner's OK, 55 merged or abandoned remote branches were deleted. GitHub now has only `dev` and `measure/archer-attribute-balance`.
+- Each deleted tip is kept as a local ref under `refs/archive/remote/…` (local branches under `refs/archive/local/…`) in the main checkout; the list is in `rec-out/archived-branches-2026-11-30.txt` (untracked). The other harness's uncommitted floor work is saved in `rec-out/archive/`.
 
 ## Owner to confirm
 
-- D-601, D-602 (once its PR is up) and D-604 (above).
+- D-601: R-11.26's derived second modifier uses R-11.3's draw list; regions 2 and 3 only; Survival excluded; HUD unchanged.
+- D-602: Retry guarded and ending the run; scripted entries and the admin restart exempt; the notices strip as the surface, below the top bar.
+- D-604: Warrior speed 0.30; R-15.8 binds a record's own values; the Warrior uses R-11.25's mid band; cleave knockback 3.
 - D-569: per-region wave clock; SPAWN_BASE_RATE 0.5; Easy ×0.5; TREE_COST_STEP 32 and GOLD_UPGRADE_BASE 14; R-11.25's challenge target narrowed to Brutal and Swarm.
 - D-587, D-591, D-592, D-594 (Mage slower, heavier hits), D-598 (Brutal 1.75), D-595, D-596, D-597.
 
 ## Open items
 
-- Whether to add a gate for the Warrior's mid band (D-604).
+- Resizing below R-1.22's floor during a live run does nothing; the design is silent on it.
 - 08 §13's "Below minimum" banner ("Best played at 1280×720 or larger") is in the design but not in the code.
-- Review findings on `9fb64194`, open: Medium, `p15-gate-bot.test.ts` comments state an earlier build's measurement; Low, the variable `tied` in `class-table.test.ts`; Low, D-594's "keeps" DPS wording; re-check the R-20.8 "greatsword > Mage" Low against R-20.8's current text.
-- Nobody has played the slower Mage, the 1.75× Brutal, the faster Warrior or dual elites.
+- The notices strip's "Dismiss" button is English in every locale.
+- Whether to add a gate for the Warrior's mid band (D-604).
+- Review findings on `9fb64194`, being fixed (Start here, item 1): Medium, `p15-gate-bot.test.ts` comments state an earlier build's measurement; Low, the variable `tied` in `class-table.test.ts`; Low, D-594's "keeps" DPS wording; re-check the R-20.8 "greatsword > Mage" Low against R-20.8's current text.
+- Nobody has played the slower Mage, the 1.75× Brutal, the faster Warrior, dual elites or the floor notice.
 - Wave 5: Warrior rebuild and upgrade glow; needs three Quaternius packs (Universal Base Characters, `UAL1_Standard.glb`, Medieval Weapons), which also let `archer.glb` be rebuilt and the D-595 fix-up removed.
 - Ice arrow attribute: measure at Hard.
 - HUD boss bar shows only the lowest-slot boss when two bosses are alive (no design yet: the projection holds one boss).
 - Prove scope-based CI with three probe dispatches (D-596); set `timeout-minutes` to 1.5× the measured unit job.
 - Two GitHub runs from 2026-11-11 on `tmp/tape-x64-record` (43098022129, 43098022116) stay queued and cannot be cancelled (HTTP 403).
 - The session's token cannot read branch protection or change repo settings (HTTP 403); those need the owner.
-- Carried over: area-effect glow audit; nobody has listened to the attack or forge sounds; engine-mover allocation flake; roughly 50 old feature branches on GitHub (deleting them needs the owner's OK).
+- Carried over: area-effect glow audit; nobody has listened to the attack or forge sounds; engine-mover allocation flake.
