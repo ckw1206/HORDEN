@@ -1709,8 +1709,9 @@ describe("the Survival drive on the real sim (R-1.12)", () => {
    * A fixed run of seeds at one tick a frame. Measured on it: lap reaches the boss on 8 of 9
    * (seed 22 dies at level 2 to hits from beyond contact range), the fend policy on 5 of 9 (14,
    * 15, 19 and 22 die), so the floor of 8 fails a drive no better than fend. With `HORDEN_DRIVE_GRID=long` the
-   * drive plays 24 seeds at 1, 2 and 5 ticks a frame and reports its rate instead: 71 of 72,
-   * the same seed 22 at one tick a frame the one death.
+   * drive plays 24 seeds at 1, 2 and 5 ticks a frame and reports its rate instead: 69 of 72;
+   * the misses are seed 9 at one tick a frame, seed 15 at two and seed 21 at two, each ending
+   * by dying before the first boss stands.
    *
    * Its timeout is its own: the nine runs took 118.5 s on the self-hosted CI host, about 13.2 s a
    * seed, against the suite's 120 s default, and a busier run of the same file was cut off past

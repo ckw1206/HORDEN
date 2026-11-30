@@ -177,8 +177,8 @@ describe("the class validator (R-20.5, R-20.10)", () => {
 
   it("R-20.5: the per-hit row accepts the Mage above both and rejects Archer at or above Warrior", () => {
     expect(validateClasses(CLASS_DEFS, ABILITIES)).toEqual([]);
-    const tied = tableWith("archer", (d) => withStat(d, "basicAttackDamagePct", 0.4));
-    expect(validateClasses(tied, ABILITIES).map((i) => i.field)).toContain(
+    const archerAbove = tableWith("archer", (d) => withStat(d, "basicAttackDamagePct", 0.4));
+    expect(validateClasses(archerAbove, ABILITIES).map((i) => i.field)).toContain(
       "archer.statModifiers.basicAttackDamagePct",
     );
   });
