@@ -1603,47 +1603,65 @@ function crowdRun(
   return drive.end === "done" ? "framed" : `${drive.end}, peak ${drive.page.capture()?.peakFramed}`;
 }
 
+/**
+ * The opt-in long grid: 24 seeds at 1, 2 and 5 ticks a frame, 72 cells a drive. The drives that
+ * play it carry a longer timeout than the default grid's, each derived beside its test.
+ */
+const LONG_GRID = process.env["HORDEN_DRIVE_GRID"] === "long";
+
 describe("the crowd drive on the real sim (15 §11.5)", () => {
   /** Seed by ticks a frame: the gate's seed and two more, on a fast host and on the slowest. */
-  const grid: [number, number][] =
-    process.env["HORDEN_DRIVE_GRID"] === "long"
-      ? Array.from({ length: 24 }, (_, i) => i).flatMap((i): [number, number][] =>
-          [1, 2, 5].map((rate): [number, number] => [i === 0 ? P15_SEED : i, rate]),
-        )
-      : [
-          [P15_SEED, 1],
-          [P15_SEED, 5],
-          [3, 1],
-          [3, 5],
-          [4, 1],
-          [4, 5],
-        ];
+  const grid: [number, number][] = LONG_GRID
+    ? Array.from({ length: 24 }, (_, i) => i).flatMap((i): [number, number][] =>
+        [1, 2, 5].map((rate): [number, number] => [i === 0 ? P15_SEED : i, rate]),
+      )
+    : [
+        [P15_SEED, 1],
+        [P15_SEED, 5],
+        [3, 1],
+        [3, 5],
+        [4, 1],
+        [4, 5],
+      ];
 
   /**
    * The default grid asserts every cell. The long grid reports its rate instead: measured
-   * there, gather frames the crowd in 67 of 72 cells; the 5 misses are seeds 2, 5 and 22,
-   * each ending by dying before the crowd is framed.
+   * twice there, gather frames the crowd in 67 of 72 cells; the 5 misses are seed 2 at one tick
+   * a frame, seed 5 at one and at two, and seed 22 at one and at two, each ending by dying
+   * before the crowd is framed.
+   *
+   * The long grid takes about 140 s (138.8 s and 142.4 s measured), past the suite's 120 s
+   * default, so it carries its own timeout: 140 s × 2.5 for a loaded host ≈ 350 s, so 360 s.
+   * The default grid keeps the 120 s default.
    */
-  it("gather frames the crowd in every cell of the grid, level-ups skipped", () => {
-    const short = grid
-      .map(([seed, rate]) => ({
-        cell: `seed ${seed} at ${rate} ticks a frame`,
-        end: crowdRun(seed, rate, { policy: "gather", answerLevelWith: "skip", watchHp: false }),
-      }))
-      .filter((cell) => cell.end !== "framed");
-    if (process.env["HORDEN_DRIVE_GRID"] === "long") {
-      console.log(
-        `gather framed the crowd in ${grid.length - short.length} of ${grid.length} cells`,
-        short,
-      );
-      return;
-    }
-    expect(short).toEqual([]);
-  });
+  it(
+    "gather frames the crowd in every cell of the grid, level-ups skipped",
+    { timeout: LONG_GRID ? 360_000 : 120_000 },
+    () => {
+      const short = grid
+        .map(([seed, rate]) => ({
+          cell: `seed ${seed} at ${rate} ticks a frame`,
+          end: crowdRun(seed, rate, { policy: "gather", answerLevelWith: "skip", watchHp: false }),
+        }))
+        .filter((cell) => cell.end !== "framed");
+      if (LONG_GRID) {
+        console.log(
+          `gather framed the crowd in ${grid.length - short.length} of ${grid.length} cells`,
+          short,
+        );
+        return;
+      }
+      expect(short).toEqual([]);
+    },
+  );
 
-  /** About 20 s of sim, so it runs with the long grid only. */
-  it.runIf(process.env["HORDEN_DRIVE_GRID"] === "long")(
+  /**
+   * About 20 s of sim, so it runs with the long grid only. The 72 cells took 364.2 s measured,
+   * past the suite's 120 s default; 364 s × 2.5 for a loaded host ≈ 910 s, so 920 s.
+   */
+  it.runIf(LONG_GRID)(
     "push misses the crowd in at least one cell of the grid",
+    { timeout: 920_000 },
     () => {
       const framed = grid.filter(
         ([seed, rate]) =>
@@ -1715,13 +1733,14 @@ describe("the Survival drive on the real sim (R-1.12)", () => {
    *
    * Its timeout is its own: the nine runs took 118.5 s on the self-hosted CI host, about 13.2 s a
    * seed, against the suite's 120 s default, and a busier run of the same file was cut off past
-   * it. 9 seeds × 13.2 s × 2.5 for a loaded host ≈ 297 s, so 300 s.
+   * it. 9 seeds × 13.2 s × 2.5 for a loaded host ≈ 297 s, so 300 s. The 72-cell long grid took
+   * 295.5 s and 298.5 s measured; 298.5 s × 2.5 ≈ 746 s, so 750 s there.
    */
   it(
     "lap reaches the boss on at least 8 of 9 fixed seeds at one tick a frame",
-    { timeout: 300_000 },
+    { timeout: LONG_GRID ? 750_000 : 300_000 },
     () => {
-      if (process.env["HORDEN_DRIVE_GRID"] === "long") {
+      if (LONG_GRID) {
         const cells = Array.from({ length: 24 }, (_, i) => i).flatMap((i) =>
           [1, 2, 5].map((rate) => [i === 0 ? P2_SEED : i, rate] as const),
         );
