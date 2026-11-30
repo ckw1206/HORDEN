@@ -26,13 +26,16 @@ import { eliteStormshell } from "./elite-stormshell";
 export type { EliteDef } from "./types";
 export {
   ELITE_MODIFIER_DEFS,
+  MODIFIER_PARAM_COMBINE,
+  MODIFIER_PARAM_NAMES,
   eliteModifierIndexOf,
   modFrenzied,
   modVolatile,
   modWarded,
   modifierParam,
+  validateModifierRegistry,
 } from "./modifiers";
-export type { EliteModifierDef, EliteModifierKind } from "./modifiers";
+export type { EliteModifierDef, EliteModifierKind, ModifierParamCombine } from "./modifiers";
 
 // The individual records, so a consumer (or a test) can name a def directly.
 export { eliteAlpha } from "./elite-alpha";

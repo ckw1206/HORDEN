@@ -302,7 +302,7 @@ One conflict to flag rather than paper over:
 
 - **`elite_stormshell`'s base archetype is `tank_bulwark`** (`06` §2.3's elite table, R-11.20; `baseArchetypeId` in `src/content/enemies/elites/elite-stormshell.ts`), so its capsule resolves from `01` R-11.2's `tank_bulwark` row. `11` §5.8a's worked example names `shellback_brute`, which is on no `01` R-11.2 row; that example is `11`'s to reconcile.
 
-Also note: `R-11.20` says both elites compose as "base archetype behavior + exactly one EliteModifier" (R-11.3), and `11` §5.8a distinguishes `statMode: "promoted"` (`elite_alpha`) from `"fixed"` (`elite_stormshell`). This matters to the **placeholder**: a promoted elite hosts an arbitrary base archetype's silhouette, so one greybox cannot serve every promotion. §5.3's shared-primitive rule handles this by keying the placeholder on the **resolved base archetype** at spawn, not on `elite_alpha`.
+Also note: `R-11.20` says both elites compose as "base archetype behavior + exactly one EliteModifier" (R-11.3; two from `DUAL_MODIFIER_REGION_MIN` on, R-11.26), and `11` §5.8a distinguishes `statMode: "promoted"` (`elite_alpha`) from `"fixed"` (`elite_stormshell`). This matters to the **placeholder**: a promoted elite hosts an arbitrary base archetype's silhouette, so one greybox cannot serve every promotion. §5.3's shared-primitive rule handles this by keying the placeholder on the **resolved base archetype** at spawn, not on `elite_alpha`.
 
 **P1.5 supersedes two placeholder rules for elites.** Each elite has its own procedural model (§12.3), keyed by its own mesh-kind lane, not by the resolved base archetype; the shared-primitive rule above no longer applies, and `elite_stormshell`'s model is authored against its base `tank_bulwark` capsule (§12.3).
 

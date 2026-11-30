@@ -657,8 +657,8 @@ The `elite_alpha`, `guardian_rootbeast` and `finalboss_rootheart` rows follow th
 
 All non-boss archetypes are subject to region/pass scaling (R-11.6).
 
-**R-11.3 — Behavior modules.** Modules are registry-keyed factories (`kind → factory(ctx)`), per charter §2.4. MVP modules: `pursue_melee`, `kite_ranged`, `rush_detonate`, `flee_low_hp` (the Gilded Imp, R-19.7), `pattern_scripted` (used only by mini-bosses, post-MVP), plus the boss FSM. Behaviors may be composed: `elite_alpha` = base archetype behavior + exactly one `EliteModifier`.
-_The modifier an elite carries is drawn from `STREAM_SIM` when the spawn drain realises the elite, one draw per elite whose pool holds a shipped modifier, in request order (R-16.4)._
+**R-11.3 — Behavior modules.** Modules are registry-keyed factories (`kind → factory(ctx)`), per charter §2.4. MVP modules: `pursue_melee`, `kite_ranged`, `rush_detonate`, `flee_low_hp` (the Gilded Imp, R-19.7), `pattern_scripted` (used only by mini-bosses, post-MVP), plus the boss FSM. Behaviors may be composed: `elite_alpha` = base archetype behavior + exactly one `EliteModifier` (from region 2 on, two — R-11.26).
+_The modifier an elite carries is drawn from `STREAM_SIM` when the spawn drain realises the elite, one draw per elite whose pool holds a shipped modifier, in request order (R-16.4); `R-11.26`'s second modifier is the next entry in this list after the drawn one (wrapping, as R-11.26 says) — derived, never drawn, so the one draw stays._
 
 **R-11.4 — AI capability list.** Each behavior may use: player detection, target tracking, steering, local avoidance, attack-range check, attack cooldown, special-ability activation, stagger/hit reaction, death/reward drop. Full pathfinding is **not** used for basic enemies (init brief §6.2); the MVP uses steering + direct pursuit + local avoidance only.
 
@@ -730,7 +730,7 @@ _Why: raw spawn weights rather than a bespoke wave-script per region keeps the s
 
 **R-11.19 — Mini-boss.** `Mini-boss` is declared in the archetype list for completeness but **no MVP encounter spawns it**; it is deferred (see Deferred). It carries no MVP constants beyond the R-9.1 tier row used by the spawn/score code paths.
 
-**R-11.20 — Elite count and composition (resolves the R-11.1/§Deferred gap).** The MVP has exactly `ELITE_TYPE_COUNT_MVP = 2` elite types: `elite_alpha` (promotion-derived) and `elite_stormshell` (fixed-stat). Both are **elite records**, not base archetypes, and both compose as `base archetype behavior + exactly one EliteModifier` (R-11.3), carry `poise = 1` (R-11.11), and use `FREEZE_IMMUNITY_ELITE_S = 5.0` s (R-11.18).
+**R-11.20 — Elite count and composition (resolves the R-11.1/§Deferred gap).** The MVP has exactly `ELITE_TYPE_COUNT_MVP = 2` elite types: `elite_alpha` (promotion-derived) and `elite_stormshell` (fixed-stat). Both are **elite records**, not base archetypes, and both compose as `base archetype behavior + exactly one EliteModifier` (R-11.3; from region 2 on, two — R-11.26), carry `poise = 1` (R-11.11), and use `FREEZE_IMMUNITY_ELITE_S = 5.0` s (R-11.18).
 Elite type selection is deterministic and total:
 - **Elite wave (R-1.7):** each forced elite spawn (R-11.18) selects its type by the weighted table below, drawn from `STREAM_SIM`. There is no region or run-time gating in the MVP.
 - **Random promotion (R-11.18):** a promoted spawn is always `elite_alpha`; `elite_alpha` is the promotion carrier for every base archetype.
@@ -785,6 +785,8 @@ _Why: a new demon type arriving every round for the first five rounds is the vis
 - **Easy, no build:** the win rate is in `[DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MIN = 0.25, DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MAX = 0.50]`, so Easy stays a start a new player without gear can win.
 - **Order:** for each build, the Easy win rate is at least the Normal one and the Normal one at least the Hard one.
 - **Challenges** (R-1.17): with the mid build, Brutal and Swarm each lower the win rate by at least `CHALLENGE_WIN_DROP_MIN = 0.10`, compared seed by seed with the same seeds played without them. They are the pressure challenges (R-1.20), the two built as difficulty raisers; Gauntlet combines both, and Iron Diet and Carnival are not built to raise difficulty (Carnival turns losses into wins), so the target does not hold them. *(owner-to-confirm, `DECISIONS.md` D-569)* R-20.2's amendment (`DECISIONS.md` D-604) applies the mid-build band to the Warrior.
+
+**R-11.26 — Dual modifiers from region 2 on.** *(owner-to-confirm, `DECISIONS.md` D-601)* An elite realised in a region whose index is at least `DUAL_MODIFIER_REGION_MIN = 2` carries two `EliteModifierDef`s instead of one; Survival's region index is 0 (`06` §8.3), so a Survival elite carries one. The two are the drawn one (R-11.3) and the next entry after it in the elite's pool list — the list R-11.3's draw indexes: the `ELITE_MODIFIER_DEFS` indices of the pool's shipped modifiers, ascending by registry index, each listed once — wrapping from the last entry to the first. The second is derived from that list, never drawn, so R-11.3's one `STREAM_SIM` draw per elite stays. The generic applier reads the pair through one decode (content over special cases, charter §2.4): the armours add (R-6.4), the speed and attack-interval factors multiply as factors (`(1 + a)(1 + b) − 1`) and R-11.6's floor still applies to the product, and the on-death burst fires if either side declares one (the drawn side's burst when both do). The code's decoder derives the second record from the pool list, so the column carries one value and two runs agree on which enemies carry the pair (R-16.5).
 
 ---
 
@@ -1292,6 +1294,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MIN` | 0.25 | win rate | R-11.25 |
 | `DIFFICULTY_TARGET_EASY_NOBUILD_WIN_MAX` | 0.50 | win rate | R-11.25 |
 | `CHALLENGE_WIN_DROP_MIN` | 0.10 | win rate | R-11.25 |
+| `DUAL_MODIFIER_REGION_MIN` | 2 | region index | R-11.26 |
 | `ROUND_CHOICE_EVERY_N_ROUNDS` | 1 | rounds | R-19.9 |
 | `ROUND_CHOICE_NONCOMMON_WEIGHT_MULT` | 1.5 | × | R-19.9 |
 | `EVENT_BLESSING_WEIGHT` | 30 | weight | R-19.7 |

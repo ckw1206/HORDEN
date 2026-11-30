@@ -3015,6 +3015,30 @@
 - **Verified:** the new `verified` step, run locally against the live API for the push of `73532db1` (the #46 squash) with that push's own runs excluded: both workflows skip, citing #46's head `7a5eee15` (its CI run 45915075455 and Browser run 45915075520). For the direct push `1931e638`, which no pull request landed, Browser does not skip.
 - **Reversal:** drop the candidate loop and `pull-requests: read` from both `verified` steps.
 
+## D-601 — Elites from region 2 on carry two EliteModifierDefs instead of one
+
+- **Source:** the owner's wave 4 plan (Wave 4 step 6 in `docs/STATUS.md`), dispatched in chat (2026-11-28): an elite realised from region 2 on carries two `EliteModifierDef`s instead of one, written as a new rulebook rule; the R-11.25 challenge targets (D-569's table) re-measure with it in place.
+- **Finding:** R-11.3 composes exactly one `EliteModifier` onto the base archetype behavior, and R-11.20 repeats that composition for both elite records; the code's decoder returns the drawn record alone.
+- **Decision:** R-11.26 (01 §11, appended at the end of the R-11 section) gates the pair on `DUAL_MODIFIER_REGION_MIN` (01 §17) and names the second `EliteModifierDef` the next entry after the drawn one in the elite's pool list, wrapping. That list is the one R-11.3's draw indexes (`elitePoolIndices` in `src/sim/combat/elite-codes.ts`, used by both the drain's draw and the code's decoder): the pool's shipped modifiers, ascending by registry index, each listed once. The second is derived from that list, never drawn, so R-11.3's one `STREAM_SIM` draw per elite stays. The generic applier reads the pair through one decode (content over special cases, charter §2.4): the armours add (R-6.4), the speed and attack-interval factors multiply as factors and R-11.6's floor still applies to the product, and the on-death burst fires if either side declares one. The code carries a flag digit, not a second drawn index (R-16.5 folds the one column value). R-11.3 and R-11.20 amended to point here; `tests/unit/spawn/elite-dual-modifier.test.ts` pins the pair against the single, seed by seed and region by region.
+- **Pool order:** "next" walks R-11.3's ascending-registry list rather than the order a record authors its `modifierPool` in, so one list defines both the draw and the pair. This is a coordinator choice for the owner to confirm. For the shipped pools (both elites list `mod_volatile`, `mod_warded`, `mod_frenzied`; the registry orders `mod_frenzied`, `mod_volatile`, `mod_warded`) the two orders give the same cycle, so the pairs are unchanged; the draw's results are unchanged because the draw already indexed this list.
+- **Measured** (`node tools/balance-probe.mjs --mode bot --seeds 80`, Emberling, seeds 1–80, linux arm64; wins out of 80, this change / base tree):
+
+  | Row | Changed | Base |
+  |---|---|---|
+  | Normal, no build | 0 | 3 |
+  | Normal, mid build | 29 | 25 |
+  | Easy, no build | 33 | 28 |
+  | Easy, mid build | 74 | 77 |
+  | Hard, no build | 0 | 0 |
+  | Hard, mid build | 17 | 20 |
+  | Brutal, mid build | 10 | 13 |
+  | Swarm, mid build | 9 | 6 |
+
+  Paired drop against the same seeds without the challenge: Brutal 19 / 12 (win→loss 21 / 13, loss→win 2 / 1); Swarm 20 / 19 (win→loss 25 / 20, loss→win 5 / 1). Every R-11.25 target holds on both trees. The Normal mid-build rise (+4) and the Easy no-build rise (+5) are within the noise of 80 seeds and were not repeated on a second seed range; no second-platform run was made (D-582).
+- **Owner-to-confirm:** R-11.26's line, `DUAL_MODIFIER_REGION_MIN`, the pool order above, and this decision; the R-11.25 targets were re-run, not retuned.
+- **Reversal:** drop R-11.26's line, its appendix row and the code's flag digit; every elite realises with one modifier again, as before.
+- **Victory-tick test seed:** dual elites change how seed 12 plays, so `tests/headless/victory-tick-essence.test.ts` no longer drops loot from its added kill on that seed (`expected 4 to be greater than 4` on the loot check). It now plays seed 1, picked by D-583's procedure, the lowest seed that passes and fails both mutants; no lower seed exists. On seed 1, without the victory-tick `settleDeaths` call the test fails on the loot check (`expected 4 to be greater than 4`), and with the settle after the loot collection it fails (`expected 1 to be +0`, a pickup left on the ground). Each probe ran in a scratch copy with only that edit, linux arm64.
+
 ## D-604 — The play bot fights in reach for a melee class; the Warrior's basic attack is faster (rules R-11.25, R-15.8, R-33.15, R-5.6, R-20.2, R-20.6, R-20.7, R-20.8, R-20.9, R-21.11)
 
 - **Source:** the owner, in chat (2026-11-28), on the Warrior's Normal mid win rate (6/80 = 0.075 over seeds 1–80, against R-11.25's mid band). Play bot: "Yes, Warrior-only". Stats: "Propose, I confirm", then "Approve 0.30". On R-11.25's scope: "Mid band only". On the bot's arctangent: "Fix, report if below". On this entry and the aim gate: "Doc fix + re-run aim" (correct this entry and re-run the R-33.15 measurement on the 0.30 Warrior). On R-15.8: "Class value only" (`CREATURE_STAT_MULT_MAX` binds the class record's own values, not class plus default weapon). The 6/80 is measured in the session, no artifact kept.

@@ -159,10 +159,10 @@ The roster's display names are **demon** names (the look is `09` §10): every ar
 
 | id | displayName | base | eliteModifiers | flags |
 |---|---|---|---|---|
-| `elite_alpha` | Gloomlord | promotion carrier (R-11.18); a guaranteed elite-wave spawn composes on `basic_crawler` | one modifier from the pool (§6.2) | `poise: 1` (R-11.18), `ccImmune: elite` |
-| `elite_stormshell` | Thunderhorn | fixed-stat, base `tank_bulwark` (R-11.20) | one modifier from the pool (§6.2) | `poise: 1`, `ccImmune: elite` |
+| `elite_alpha` | Gloomlord | promotion carrier (R-11.18); a guaranteed elite-wave spawn composes on `basic_crawler` | one modifier from the pool (§6.2), or two from `DUAL_MODIFIER_REGION_MIN` on (R-11.26) | `poise: 1` (R-11.18), `ccImmune: elite` |
+| `elite_stormshell` | Thunderhorn | fixed-stat, base `tank_bulwark` (R-11.20) | one modifier from the pool (§6.2), or two from `DUAL_MODIFIER_REGION_MIN` on (R-11.26) | `poise: 1`, `ccImmune: elite` |
 
-R-11.1 requires **two elite types** in the MVP; R-11.20 names them and their composition. Both records ship under `content/enemies/elites/`. Both elites carry exactly one `EliteModifier` (§6), per R-11.3 ("base archetype behavior + exactly one EliteModifier"). Freeze immunity for elites uses `FREEZE_IMMUNITY_ELITE_S` (R-11.18).
+R-11.1 requires **two elite types** in the MVP; R-11.20 names them and their composition. Both records ship under `content/enemies/elites/`. Both elites carry one `EliteModifier` (§6), per R-11.3 ("base archetype behavior + exactly one EliteModifier"), or two from `DUAL_MODIFIER_REGION_MIN` on (R-11.26). Freeze immunity for elites uses `FREEZE_IMMUNITY_ELITE_S` (R-11.18).
 
 #### Boss tier
 
@@ -407,7 +407,7 @@ interface EliteModifierDef {
 }
 ```
 
-Records: `src/content/enemies/elites/modifiers/` (three shipped). Selection is deterministic: exactly one modifier is drawn from the pool using `STREAM_SIM` indexed in ascending modifier id (R-16.4). Only `mod_summoner` changes the behaviour module list (appends `summoner`); the others are applied by the generic modifier applier.
+Records: `src/content/enemies/elites/modifiers/` (three shipped). Selection is deterministic: exactly one modifier is drawn from the pool using `STREAM_SIM` indexed in ascending modifier id (R-16.4); an elite realised at or above `DUAL_MODIFIER_REGION_MIN` carries a second — the next entry in R-11.3's list after the drawn one, wrapping (R-11.26) — derived by the code's decoder, never drawn, so the one draw per elite stays (`R-11.3`, `R-11.26`). Only `mod_summoner` changes the behaviour module list (appends `summoner`); the others are applied by the generic modifier applier.
 
 **Implementation status (gap notes).** Three modifiers ship as `EliteModifierDef` records in `src/content/enemies/elites/modifiers/`: `mod_volatile`, `mod_warded` and `mod_frenzied`, applied by a generic reader of their `params`. **`mod_summoner` is not shipped.** This section gives it no numbers: `params` names only `addBehaviour: "summoner"`, and §3.3's `summoner` row needs a `summonAbilityRef`, an interval and a cap that no rule fixes for an elite, and the module itself is not built. It needs a rulebook value set before it can be added (`DECISIONS.md` D-37). The elite records' `modifierPool` lists the three shipped ids.
 

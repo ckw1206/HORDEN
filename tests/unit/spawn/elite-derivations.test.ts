@@ -17,7 +17,7 @@ import type { EliteModifierId } from "@/content/keys";
 import { secondsToTicks } from "@/core/time";
 import { NO_MODIFIER, NOT_ELITE, encodeArchetypeCode } from "@/sim/combat";
 import { eliteFreezeImmunityTicks } from "@/sim/spawn";
-import { elitePoolIndices } from "@/sim/spawn/spawn-drain";
+import { elitePoolIndices } from "@/sim/combat/elite-codes";
 
 describe("R-11.18: the elite Freeze-Immunity window is derived from the archetype code", () => {
   it("an elite code yields FREEZE_IMMUNITY_ELITE_S in ticks, for every elite", () => {

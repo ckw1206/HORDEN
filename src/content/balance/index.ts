@@ -57,7 +57,7 @@ export type { DifficultySetting } from "./difficulty-constants";
 // `R-11.6` — the scaling caps.
 export { ENEMY_SPEED_CAP_MPS, ENEMY_ATTACK_INTERVAL_FLOOR_S } from "./enemy-scaling";
 
-// `R-11.18`/`R-11.20` — the elite constants and the ascending-id type walk order.
+// `R-11.18`/`R-11.20`/`R-11.26` — the elite constants and the ascending-id type walk order.
 export {
   ELITE_RANDOM_CHANCE,
   ELITE_STAT_MULT,
@@ -65,6 +65,7 @@ export {
   ELITE_TYPE_COUNT_MVP,
   ELITE_ALPHA_WEIGHT,
   ELITE_STORMSHELL_WEIGHT,
+  DUAL_MODIFIER_REGION_MIN,
   ELITE_TYPE_IDS,
   ELITE_HEAL_AMOUNT,
   ELITE_HEAL_GLOBE_CHANCE,

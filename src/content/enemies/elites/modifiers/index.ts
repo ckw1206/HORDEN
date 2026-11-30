@@ -27,7 +27,7 @@ export const ELITE_MODIFIER_DEFS: readonly EliteModifierDef[] = [
 ];
 
 /** Param names the generic applier reads, each a finite number. */
-const NUMERIC_PARAMS: readonly string[] = [
+export const MODIFIER_NUMERIC_PARAMS: readonly string[] = [
   "armorDRAdd",
   "moveSpeedPct",
   "attackIntervalPct",
@@ -35,7 +35,44 @@ const NUMERIC_PARAMS: readonly string[] = [
   "damageFrac",
 ];
 
-function validate(defs: readonly EliteModifierDef[]): void {
+/** Every param name a record may declare: the numeric ones, then the burst's string `element`. */
+export const MODIFIER_PARAM_NAMES: readonly string[] = [...MODIFIER_NUMERIC_PARAMS, "element"];
+
+/** How an `R-11.26` pair combines one param. */
+export type ModifierParamCombine = "additive" | "factor" | "burst";
+
+/**
+ * How each param combines when an elite carries two modifiers (`R-11.26`): an
+ * `additive` param sums, a `factor` param multiplies as `1 + pct` factors (so the
+ * `R-11.6` interval floor still applies to the product), and a `burst` param comes
+ * from whichever side declares the on-death burst. Every name in
+ * {@link MODIFIER_PARAM_NAMES} has one rule.
+ */
+export const MODIFIER_PARAM_COMBINE: Readonly<Record<string, ModifierParamCombine>> = {
+  armorDRAdd: "additive",
+  moveSpeedPct: "factor",
+  attackIntervalPct: "factor",
+  radiusM: "burst",
+  damageFrac: "burst",
+  element: "burst",
+};
+
+/**
+ * Load-time check of the registry: ascending ids, finite numeric params, and a
+ * combine rule (`combine`) for every param name the applier reads or a record declares.
+ */
+export function validateModifierRegistry(
+  defs: readonly EliteModifierDef[],
+  combine: Readonly<Record<string, ModifierParamCombine>> = MODIFIER_PARAM_COMBINE,
+): void {
+  for (let p = 0; p < MODIFIER_PARAM_NAMES.length; p += 1) {
+    const name = MODIFIER_PARAM_NAMES[p] as string;
+    if (combine[name] === undefined) {
+      throw new Error(
+        `content/enemies/elites/modifiers/index.ts: param "${name}" has no combine rule (R-11.26)`,
+      );
+    }
+  }
   for (let i = 0; i < defs.length; i += 1) {
     const def = defs[i] as EliteModifierDef;
     if (i > 0 && (defs[i - 1] as EliteModifierDef).id >= def.id) {
@@ -44,18 +81,25 @@ function validate(defs: readonly EliteModifierDef[]): void {
           `is not in strictly ascending order (R-11.3, R-16.4)`,
       );
     }
-    for (let p = 0; p < NUMERIC_PARAMS.length; p += 1) {
-      const value = def.params[NUMERIC_PARAMS[p] as string];
+    for (let p = 0; p < MODIFIER_NUMERIC_PARAMS.length; p += 1) {
+      const value = def.params[MODIFIER_NUMERIC_PARAMS[p] as string];
       if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value))) {
         throw new Error(
-          `content/enemies/elites/modifiers: ${def.id} params.${NUMERIC_PARAMS[p]} must be a ` +
+          `content/enemies/elites/modifiers: ${def.id} params.${MODIFIER_NUMERIC_PARAMS[p]} must be a ` +
             `finite number (R-11.3, 06 §6.2)`,
+        );
+      }
+    }
+    for (const name of Object.keys(def.params)) {
+      if (combine[name] === undefined) {
+        throw new Error(
+          `content/enemies/elites/modifiers: ${def.id} params.${name} has no combine rule (R-11.26)`,
         );
       }
     }
   }
 }
-validate(ELITE_MODIFIER_DEFS);
+validateModifierRegistry(ELITE_MODIFIER_DEFS);
 
 /** The index in {@link ELITE_MODIFIER_DEFS} of `id`, or `-1`. Linear, allocation-free. */
 export function eliteModifierIndexOf(id: EliteModifierId): number {
