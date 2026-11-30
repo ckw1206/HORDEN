@@ -1,10 +1,10 @@
 # HORDEN status
 
-Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-30, after four pull requests landed and the repository's branches were cleaned up. Earlier ships are in `DECISIONS.md` and git history.
+Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-30, after five pull requests landed and the repository's branches were cleaned up. Earlier ships are in `DECISIONS.md` and git history.
 
 ## Start here (next session)
 
-`dev` is at `0c7d331b`. Landed this session, each with its tree equal to the CI-tested head:
+`dev` is at `a2089600`. Landed this session, each with its tree equal to the CI-tested head:
 
 | PR | On `dev` | What | Decision |
 |---|---|---|---|
@@ -12,12 +12,12 @@ Overwritten each session (`AGENTS.md` §2.1). Written 2026-11-30, after four pul
 | [#50](https://github.com/ckw1206/HORDEN/pull/50) | `fc5f2351` | the play bot fights in reach for a melee class; Warrior basic-attack speed 0.30; cleave knockback 3 (R-20.2, R-21.11, R-15.8) | D-604 |
 | [#49](https://github.com/ckw1206/HORDEN/pull/49) | `d81677f9` | elites from region 2 on carry two modifiers (R-11.26) | D-601 |
 | [#52](https://github.com/ckw1206/HORDEN/pull/52) | `0c7d331b` | below the run-start viewport floor, Begin run and Retry refuse with a notice over the hub (R-1.22, 08 §13) | D-602 |
+| [#53](https://github.com/ckw1206/HORDEN/pull/53) | `a2089600` | the review findings on `9fb64194`: R-20.8's per-hit clause in order, D-594's DPS wording, `class-table.test.ts`'s variable; p15's `HORDEN_DRIVE_GRID=long` drives carry long-grid timeouts and state measured rates (R-20.8, D-594, R-1.12) | — |
 
 In order:
 
-1. **Review-findings cleanup** (the open findings on `9fb64194`, listed under Open items): in progress in `scratchpad/wt-review-findings` on branch `chore/review-findings-9fb64194` (on `03006dd9`), uncommitted, touching `01-core-rules.md`, `DECISIONS.md`, `p15-gate-bot.test.ts` and `class-table.test.ts`. When it reports, rebase it onto `dev`, review it, and open a PR.
-2. **Confirm** D-601, D-602 and D-604 (Owner to confirm, below).
-3. **Repo merge settings:** the API now reads `allow_merge_commit: false`, `allow_rebase_merge: true`, `allow_squash_merge: true`. Squash merging is still enabled, and whether `dev` requires linear history is unknown (the session's token cannot read branch protection). Once squash is off and linear history is required, record land-by-push in `README.md` and D-603.
+1. **Confirm** D-601, D-602 and D-604 (Owner to confirm, below).
+2. **Repo merge settings:** the API now reads `allow_merge_commit: false`, `allow_rebase_merge: true`, `allow_squash_merge: true`. Squash merging is still enabled, and whether `dev` requires linear history is unknown (the session's token cannot read branch protection). Once squash is off and linear history is required, record land-by-push in `README.md` and D-603.
 
 Decision IDs: D-603 is reserved for the merge-settings write-up. The next free decision ID is **D-605**.
 
@@ -65,7 +65,7 @@ Decision IDs: D-603 is reserved for the merge-settings write-up. The next free d
 - 08 §13's "Below minimum" banner ("Best played at 1280×720 or larger") is in the design but not in the code.
 - The notices strip's "Dismiss" button is English in every locale.
 - Whether to add a gate for the Warrior's mid band (D-604).
-- Review findings on `9fb64194`, being fixed (Start here, item 1): Medium, `p15-gate-bot.test.ts` comments state an earlier build's measurement; Low, the variable `tied` in `class-table.test.ts`; Low, D-594's "keeps" DPS wording; re-check the R-20.8 "greatsword > Mage" Low against R-20.8's current text.
+- Long-grid p15 rates (`HORDEN_DRIVE_GRID=long`, 72 cells each): gather 67 of 72, lap 69 of 72, push passes. Vitest hides a passing test's `console.log` here unless run with `--reporter=verbose`.
 - Nobody has played the slower Mage, the 1.75× Brutal, the faster Warrior, dual elites or the floor notice.
 - Wave 5: Warrior rebuild and upgrade glow; needs three Quaternius packs (Universal Base Characters, `UAL1_Standard.glb`, Medieval Weapons), which also let `archer.glb` be rebuilt and the D-595 fix-up removed.
 - Ice arrow attribute: measure at Hard.
