@@ -87,6 +87,12 @@ on the same SHA is a verdict (`docs/design/DECISIONS.md` D-564, "Verdict reuse")
 
 ### Switching CI back to GitHub-hosted runners
 
+CI runs on GitHub-hosted `ubuntu-latest` (`docs/design/DECISIONS.md` D-605): the self-hosted
+host is retired, so none of the four variables below should be set. `ci.yml` runs `static`,
+`unit` and `gates` as three parallel jobs, the browser shards all run at once in software WebGL,
+and a push to `dev` no longer cancels the dev run before it. The variables still work for a
+future self-hosted runner.
+
 Both workflows read their host from repository variables (`docs/design/DECISIONS.md` D-564):
 `CI_RUNNER_LABELS` (a JSON list of runner labels, both workflows), `CI_BROWSER_MAX_PARALLEL`
 (how many browser shards run at once), `CI_CONTAINER_OPTIONS` (extra `docker create` options for

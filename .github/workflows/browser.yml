@@ -45,8 +45,8 @@ on:
 
 concurrency:
   group: browser-${{ github.ref }}
-  # Every ref, dev included, cancels a superseded run: the single CI runner only finishes the newest commit's verdict (D-558).
-  cancel-in-progress: true
+  # A branch cancels a superseded run; a push to dev does not, so every dev commit gets a finished verdict. GitHub-hosted runners run side by side, so a dev run no longer queues the next one behind a single host (D-605).
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' }}
 
 permissions:
   actions: read
