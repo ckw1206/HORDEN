@@ -120,6 +120,8 @@ export {
 export type { StatusLook } from "./status-looks";
 export { createStatusFx } from "./status-fx";
 export { STATUS_LAYER_PARTS, createStatusLayers } from "./status-layers";
+export { createStatusShells } from "./status-shell";
+export type { ShellSink, StatusShells } from "./status-shell";
 export type { StatusLayerBuffers, StatusLayerSource, StatusLayers } from "./status-layers";
 export {
   STATUS_MOMENT,

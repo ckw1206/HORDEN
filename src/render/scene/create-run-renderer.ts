@@ -53,6 +53,7 @@ import {
   createStatusFx,
   playStatusBurst,
   createStatusLayers,
+  createStatusShells,
   playStatusMoment,
   STATUS_KINDS,
   STATUS_MOMENT,
@@ -665,6 +666,8 @@ function assemble(
         statusFx,
         (meshKind) => VISUALS[visualIndexForMeshKind(meshKind)]!.heightM,
       );
+  const statusShells = createStatusShells();
+  effectsRoot.add(statusShells.mesh);
   const poisonBit = 1 << STATUS_KINDS.indexOf("Poison");
   const freezeBit = 1 << STATUS_KINDS.indexOf("Freeze");
   const playerGlow = { r: 0, g: 0, b: 0, amount: 0 };
@@ -674,7 +677,15 @@ function assemble(
   const crowdClear = createCrowdClear();
   const layStatusLayers = (buffers: StatusLayerBuffers): void => {
     if (statusLayers === null || frameSnapshot === null) return;
-    statusLayers.layout(frameSnapshot, clock[0]!, buffers, reducedMotion, crowdClear.scaleOf);
+    statusLayers.layout(
+      frameSnapshot,
+      clock[0]!,
+      buffers,
+      reducedMotion,
+      crowdClear.scaleOf,
+      statusShells,
+      camera.position,
+    );
   };
   // The attacker's tell (`R-30.6`): one callback for the renderer's life.
   animator.setTellTint(TELL_TINT_MULT[0], TELL_TINT_MULT[1], TELL_TINT_MULT[2]);
@@ -1160,6 +1171,7 @@ function assemble(
       wisps.update(animDt);
       statusFx.update(snapshot, clock[0]!, crowdClear.scaleOf, reducedMotion);
       frameSnapshot = snapshot;
+      statusShells.begin();
       effectMesh.update(
         effects,
         reducedMotion,
@@ -1170,6 +1182,7 @@ function assemble(
         undefined,
         layStatusLayers,
       );
+      statusShells.commit();
       frameSnapshot = null;
       const frame: WorldFrame = snapshot;
       // The stone boxes of the authored tree and rock obstacles give way once their models draw.
@@ -1378,6 +1391,7 @@ function assemble(
       numberMesh.dispose();
       effectMesh.dispose();
       statusFx.dispose();
+      statusShells.dispose();
       shadowMesh.dispose();
       lootMeshes.dispose();
       library.dispose();

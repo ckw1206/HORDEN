@@ -85,10 +85,12 @@ describe("status layers (R-30.10)", () => {
       fx.update(frame, 0.1);
       const out = buffers();
       const drawn = layers.layout(frame, 0.1, out, false);
+      // A shell is a part drawn through its own sink, not through these buffers.
+      const shell = kind === "Freeze" ? 1 : 0;
       // One shocked body has nobody to arc to.
       const parts = kind === "Shock" ? 0 : (STATUS_LAYER_PARTS[kind] ?? 0);
       expect(drawn, kind).toBe(parts);
-      expect(total(out), kind).toBe(parts);
+      expect(total(out), kind).toBe(parts - shell);
     }
   });
 
@@ -97,12 +99,18 @@ describe("status layers (R-30.10)", () => {
     const ice = rig(frame, ["Freeze"]);
     const a = buffers();
     ice.layers.layout(frame, 0.1, a, false);
-    expect(countOf(a, "crystal")).toBe(4);
+    expect(countOf(a, "crystal")).toBe(3);
+    const shells: number[] = [];
+    ice.layers.layout(frame, 0.1, buffers(), false, null, {
+      add: (x) => shells.push(x),
+    });
+    expect(shells).toEqual([3]);
     const fire = rig(frame, ["Burn"]);
     const b = buffers();
     fire.layers.layout(frame, 0.1, b, false);
     expect(countOf(b, "ring")).toBe(1);
-    expect(countOf(b, "glow")).toBe(3);
+    expect(countOf(b, "glow")).toBe(2);
+    expect(countOf(b, "sprite")).toBe(2);
   });
 
   it("sprites and parts together stay within STATUS_FX_LIVE_MAX, sprites first", () => {
@@ -113,14 +121,14 @@ describe("status layers (R-30.10)", () => {
       fx.update(frame, 0.1);
       const drawn = layers.layout(frame, 0.1, buffers(), false);
       expect(fx.live + drawn, `${n}`).toBeLessThanOrEqual(STATUS_FX_LIVE_MAX);
-      if (n === 5) expect(drawn).toBe(5 * 8);
+      if (n === 5) expect(drawn).toBe(5 * 9);
       if (n === 250) expect(drawn).toBe(0);
     }
   });
 
   it("nothing is drawn past STATUS_FX_RANGE_M", () => {
     for (const [dist, parts] of [
-      [STATUS_FX_RANGE_M - 1, 4],
+      [STATUS_FX_RANGE_M - 1, 5],
       [STATUS_FX_RANGE_M + 1, 0],
     ] as const) {
       const frame = frameOf([[dist, 0]]);
@@ -141,7 +149,7 @@ describe("status layers (R-30.10)", () => {
       const { layers } = rig(frame, ["Shock"]);
       const out = buffers();
       layers.layout(frame, 0.1, out, false);
-      expect(countOf(out, "bolt"), `${gap}`).toBe(arcs);
+      expect(countOf(out, "bolt"), `${gap}`).toBe(arcs * 2);
       if (arcs === 1) {
         const m = out.mats[VFX_PRIMS.indexOf("bolt")]!;
         // Head at the far body, the length axis reaching back to the near one.
@@ -210,8 +218,8 @@ describe("status layers (R-30.10)", () => {
       out.counts.fill(0);
       layers.layout(frame, 0.2, out, false);
     }, 400);
-    // Boxed doubles of the dozen part writes; a literal or two per part would pass the bound.
-    expect(bytes).toBeLessThan(1300);
+    // Boxed doubles of the nineteen part writes, which a literal or two per part would exceed.
+    expect(bytes).toBeLessThan(1900);
   });
 });
 

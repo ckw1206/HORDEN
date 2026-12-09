@@ -50,6 +50,9 @@ const KINDS = STATUS_KINDS.length;
 const FREEZE_BIT = STATUS_KINDS.indexOf("Freeze");
 const ATLAS_URL = new URL("./assets/kenney/atlas.png", import.meta.url).href;
 
+/** Presentation choice: how far toward the eye a status drawing is brought, to clear its body. */
+export const STATUS_EYE_PULL_M = 0.9;
+
 /** What the sprite pass reads of a snapshot. */
 export type StatusFrame = Pick<RenderSnapshot, "entities" | "entityHandles" | "player">;
 
@@ -98,6 +101,7 @@ export interface StatusFx {
 }
 
 const VERTEX = /* glsl */ `
+#define STATUS_EYE_PULL_M ${STATUS_EYE_PULL_M.toFixed(2)}
 attribute vec4 aFx;
 varying vec3 vCol;
 vec3 srgbToLinear(vec3 c) {
@@ -118,7 +122,11 @@ void main() {
   q *= length(instanceMatrix[0].xyz);
   // aFx.y marks a sprite laid on the ground (R-30.7: the Slow ring).
   vec3 at = aFx.y > 0.5 ? c + vec3(q.x, 0.0, q.y) : c + right * q.x + up * q.y;
-  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  vec4 mv = viewMatrix * vec4(at, 1.0);
+  // A sprite sits on its body's axis, so it is drawn at the depth of a point nearer the eye: the
+  // body does not hide it, and scaling about the eye keeps its place and size on screen.
+  if (aFx.y <= 0.5) mv.xyz *= max(1.0 - STATUS_EYE_PULL_M / max(-mv.z, 0.001), 0.5);
+  gl_Position = projectionMatrix * mv;
 }
 `;
 
