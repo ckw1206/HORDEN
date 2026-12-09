@@ -3112,3 +3112,12 @@
 - **Measured:** at most 220 triangles and 6 KB a file; 24 draw calls a map. Whole-map triangles 67,760 (Verdant) and 68,062 (Ashen), under the 80,000 of the test. `render/scene/lod` caps: High 320, Medium 160, Low 7.
 - **Owner to confirm:** the two collider and ladder mismatches above; `R-30.5`'s examples of low ground cover now also include the fairy ring and the Verdant stones.
 - **Reversal:** restore the prop files, `content/maps/props`, `render/models/nature-props` and the provenance record from the commit before this one.
+
+## D-626 — The Rootbeast is remodelled: a fused root body, carved detail and a size on the ladder (R-27.4, R-27.5, 23 §8; supersedes the mesh of D-516 for this boss)
+
+- **Source:** the owner's model-polish instruction (December 2026): both bosses are too crude and get a total redesign in Blender; original work only.
+- **Decision:** the same 21-bone rig and ten authored clips carry a new mesh: voxel-fused bark masses with weights blended across the joints, bark cords and back roots, a horned skull mask with a fanged maw, branching antlers, a moss mantle with hanging beards, a sapling on the hump, thorns, claws, shelf fungus and burning sap in the chest. Four palette tokens: `boss_bark`, `boss_moss`, `demon_horn`, `boss_glow`.
+- **Measured:** 18,814 triangles, about 466 KB, 4.07 m tall and 3.83 m wide at rest (before: 3.95 and 3.41). The collider is unchanged.
+- **Also:** `common.export` no longer fails on a clip that `bake_clip` did not record, so the boss builds export again.
+- **Owner to confirm:** antlers and shoulder thorns overhang the collider's width by more than before.
+- **Reversal:** restore the script, `boss_common.py` and the file from the commit before this one.
