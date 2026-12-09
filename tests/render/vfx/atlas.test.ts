@@ -241,7 +241,11 @@ describe("R-25.9 sprite atlas as an array texture", () => {
 
   it("the status sprites (status-fx) sample a layer of the same array, not a flat atlas", () => {
     const fx = createStatusFx(
-      { setStatusTint: () => undefined, clearStatusTint: () => undefined },
+      {
+        setStatusTint: () => undefined,
+        clearStatusTint: () => undefined,
+        setPoseHold: () => undefined,
+      },
       () => 1,
     );
     const mesh = fx.root.children[0] as InstancedMesh;

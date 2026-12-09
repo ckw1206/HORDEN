@@ -686,6 +686,134 @@ const LOOT_COLLECT_LAYERS: readonly Layer[] = [
   L({ prim: "glow", size0: 1.1, size1: 0.3, y0: 0.9, tint: "accent", alpha: 0.9, fadePow: 2 }),
 ];
 
+/** `R-30.9`: Burn lands as a fire puff: tongues of flame, embers and a little smoke. */
+const STATUS_BURN_LAYERS: readonly Layer[] = [
+  L({ prim: "glow", size0: 1.3, size1: 0.3, y0: 0.8, tint: "accent", alpha: 0.9, fadePow: 2 }),
+  L({
+    prim: "sprite",
+    sprite: SPR.flame,
+    parts: 5,
+    spread: FULL,
+    r0: 0.1,
+    r1: 0.7,
+    y0: 0.6,
+    rise: 0.9,
+    size0: 1.3,
+    size1: 0.7,
+    alpha: 0.95,
+  }),
+  L({
+    prim: "orb",
+    parts: 6,
+    angle0: 0.3,
+    spread: FULL,
+    r0: 0.2,
+    r1: 0.8,
+    y0: 0.7,
+    rise: 1.2,
+    size0: 0.08,
+    size1: 0.02,
+    tint: "accent",
+  }),
+];
+
+/** `R-30.9`: Poison lands as a green splash: thrown drops that fall and a ring at the feet. */
+const STATUS_POISON_LAYERS: readonly Layer[] = [
+  L({
+    prim: "orb",
+    parts: 8,
+    spread: FULL,
+    r0: 0.15,
+    r1: 0.9,
+    y0: 0.8,
+    rise: 0.9,
+    gravity: 8,
+    size0: 0.13,
+    size1: 0.06,
+    accentEvery: 3,
+  }),
+  L({ prim: "ring", r0: 0.2, r1: 0.9, y0: 0.05, size0: 1, alpha: 0.7, fadePow: 1.2 }),
+  L({
+    prim: "sprite",
+    sprite: SPR.smoke,
+    parts: 3,
+    spread: FULL,
+    r0: 0.1,
+    r1: 0.4,
+    y0: 0.8,
+    rise: 0.4,
+    size0: 0.6,
+    size1: 1,
+    alpha: 0.6,
+  }),
+];
+
+/** `R-30.9`: Freeze lands as an ice crack: shards bursting out over cracks in the ground. */
+const STATUS_FREEZE_LAYERS: readonly Layer[] = [
+  L({
+    prim: "crystal",
+    parts: 6,
+    spread: FULL,
+    r0: 0.25,
+    r1: 0.7,
+    y0: 0.5,
+    rise: 0.4,
+    size0: 0.14,
+    size1: 0.05,
+    aspect: 2.5,
+    accentEvery: 2,
+    fadePow: 0.8,
+  }),
+  L({ prim: "crescent", parts: 5, spread: FULL, r0: 0.5, r1: 0.8, y0: 0.05, alpha: 0.7 }),
+  L({
+    prim: "sprite",
+    sprite: SPR.sparkle,
+    parts: 3,
+    spread: FULL,
+    r0: 0.1,
+    r1: 0.5,
+    y0: 1,
+    size0: 0.8,
+    size1: 0.2,
+    tint: "accent",
+    alpha: 0.9,
+  }),
+];
+
+/** `R-30.9`: Shock lands as a spark: short bolts and a hard flash. */
+const STATUS_SHOCK_LAYERS: readonly Layer[] = [
+  L({ prim: "glow", size0: 1.2, size1: 0.2, y0: 1, tint: "accent", alpha: 1, fadePow: 2 }),
+  L({
+    prim: "bolt",
+    parts: 4,
+    spread: FULL,
+    r0: 0.1,
+    r1: 0.7,
+    y0: 1,
+    size0: 0.09,
+    aspect: 6,
+    flicker: 1,
+    fadePow: 0.4,
+  }),
+  L({ prim: "sprite", sprite: SPR.burst, y0: 1, size0: 1.1, size1: 0.3, alpha: 0.9 }),
+];
+
+/** `R-30.9`: Slow lands as a frost ring spreading over the ground at the feet. */
+const STATUS_SLOW_LAYERS: readonly Layer[] = [
+  L({
+    prim: "ring",
+    parts: 2,
+    r0: 0.2,
+    r1: 1.1,
+    y0: 0.05,
+    size0: 1,
+    tint: "accent",
+    stagger: 0.3,
+    alpha: 0.8,
+    fadePow: 1.2,
+  }),
+];
+
 /** `R-28.10`: the dash: speed lines fanned out behind the player, a dust ring and a puff. */
 const DASH_LAYERS: readonly Layer[] = [
   L({
@@ -2200,6 +2328,12 @@ const BASE_SHAPES = {
   pickup_sparkle: s({ body: PICKUP_SPARKLE_LAYERS, hit: PICKUP_SPARKLE_LAYERS }),
   loot_collect: s({ body: LOOT_COLLECT_LAYERS, hit: LOOT_COLLECT_LAYERS }),
   dash_streaks: s({ body: DASH_LAYERS, hit: DASH_LAYERS }),
+  // --- Status moments (R-30.9) ---
+  status_burn: s({ body: STATUS_BURN_LAYERS, hit: STATUS_BURN_LAYERS }),
+  status_poison: s({ body: STATUS_POISON_LAYERS, hit: STATUS_POISON_LAYERS }),
+  status_freeze: s({ body: STATUS_FREEZE_LAYERS, hit: STATUS_FREEZE_LAYERS }),
+  status_shock: s({ body: STATUS_SHOCK_LAYERS, hit: STATUS_SHOCK_LAYERS }),
+  status_slow: s({ body: STATUS_SLOW_LAYERS, hit: STATUS_SLOW_LAYERS }),
 } as const satisfies Record<string, ShapeDef>;
 
 export type VfxShapeKey = keyof typeof BASE_SHAPES;

@@ -22,6 +22,7 @@ import {
 const noop = {
   setStatusTint(): void {},
   clearStatusTint(): void {},
+  setPoseHold(): void {},
 };
 const frame = (stunned: boolean): StatusFrame => ({
   entities: new Float32Array(0),
@@ -81,7 +82,7 @@ describe("stun icon (R-30.8)", () => {
     expect(look.sizeM).toBe(STUN_ICON_SIZE_M);
     expect([...look.tint]).toEqual([...STUN_TINT_MULT]);
     expect(look.sprite).toBe("star");
-    expect(look.colour).toBe(0xcfd4ff);
+    expect(look.colour).toBe("status_stun");
     expect(look.priority).toBeGreaterThan(STATUS_LOOKS.Freeze.priority);
     expect(mesh(fx).geometry.getAttribute("aFx").array[3]).toBe(VFX_SPRITES.indexOf(look.sprite));
     expect(m[13]!).toBeCloseTo(1.7 * look.heightFrac, 3);

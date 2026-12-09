@@ -27,6 +27,7 @@ import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 import { idx, type EntityHandle } from "@/core/ecs";
 import { healthStoreFor } from "@/sim/systems/health-system";
+import { StatusEffectSystem, applyStatusToEntity } from "@/sim/systems/status-effect-system";
 import {
   EnemyAISystem,
   attachEnemy,
@@ -411,6 +412,49 @@ describe("06 §3.4 (binding) — behaviour intent is pure and application is the
     // And the magnitudes are bounded by the SEPARATION_STRENGTH term, so this is
     // repulsion rather than an unbounded explosion.
     expect(Math.abs(bX - aX)).toBeLessThan(0.2 + SEPARATION_STRENGTH * 3);
+  });
+
+  it("R-8.3: a frozen enemy does not move, and moves again once the Freeze is gone", () => {
+    const sim = createSim(deps());
+    const counter = { thinks: 0 };
+    const handle = sim.world.handles.alloc();
+    healthStoreFor(sim.world).recordFor(handle).health = 20;
+    placeAt(sim, handle, 0, 0);
+    attachEnemy(sim.world, handle, 0, 0, 3, countingBehaviour(counter), spawnCtxFor(sim));
+    const transform = (sim.world.stores as { byName: Map<string, unknown> }).byName.get(
+      "Transform",
+    ) as { get(i: number): Record<string, number> | undefined };
+    const x = (): number => transform.get(idx(handle))!["x"]!;
+
+    const run = (from: number, ticks: number): void => {
+      for (let t = from; t < from + ticks; t += 1) {
+        sim.world.tick = t;
+        EnemyAISystem.run(sim, sim.world.input);
+      }
+    };
+    run(0, AI_THINK_INTERVAL_TICKS * 2);
+    const walked = x();
+    expect(walked).toBeGreaterThan(0);
+
+    const applied = applyStatusToEntity(
+      sim,
+      handle,
+      "Freeze",
+      { sourceHandle: null, sourceDamage: 0, nowTick: sim.world.tick, element: "Water" },
+      { alive: true, invulnerable: false, cappedToZero: false },
+    );
+    expect(applied?.kind).toBe("Freeze");
+    run(AI_THINK_INTERVAL_TICKS * 2, 30);
+    expect(x()).toBe(walked);
+
+    // Past the 1.5 s of R-8.3: the status system expires it.
+    const later = AI_THINK_INTERVAL_TICKS * 2 + 200;
+    for (let t = AI_THINK_INTERVAL_TICKS * 2; t < later; t += 1) {
+      sim.world.tick = t;
+      StatusEffectSystem.run(sim, sim.world.input);
+    }
+    run(later, 30);
+    expect(x()).toBeGreaterThan(walked);
   });
 
   it("06.3.1: detaching an enemy clears its AI record so a recycled slot is clean", () => {

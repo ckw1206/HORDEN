@@ -3,10 +3,11 @@
  * multiplier for the afflicted body, a flicker, and the looping sprite drawn on it. L4, headless.
  *
  * Keyed by the status roster of `R-8.3` (`StatusKind`), so a status added to the roster without a
- * look fails to type-check. Colours are named tokens here so the grading can re-balance them.
+ * look fails to type-check. A sprite colour is a `render/models` palette token.
  */
 
 import type { StatusKind } from "@/core/content-enums";
+import type { PaletteToken } from "@/render/models";
 import type { VfxSprite } from "./shapes";
 import { STUN_ICON_SIZE_M, STUN_PULSE_DEPTH, STUN_TINT_MULT } from "./stun-look";
 
@@ -28,8 +29,10 @@ export interface StatusLook {
   readonly pulse: number;
   /** The atlas cell of the looping sprite. */
   readonly sprite: VfxSprite;
-  /** The sprite's colour, sRGB hex. */
-  readonly colour: number;
+  /** The sprite's colour. */
+  readonly colour: PaletteToken;
+  /** `true` lays the sprite flat on the ground instead of facing the camera. */
+  readonly flat?: boolean;
   /** The sprite's size in metres. */
   readonly sizeM: number;
   /** Where the sprite sits, as a fraction of the body's height above its base. */
@@ -44,7 +47,6 @@ export interface StatusLook {
   readonly baseDurationS: number;
 }
 
-/** Every status's look. */
 /**
  * Every status's look, plus the player's `Stun` (`R-30.8`): a stun is `R-8.9`'s state, not a `StatusKind` of
  * `R-8.3`, so it has no tracker bit and is drawn from the snapshot's `player.stunned`.
@@ -54,7 +56,7 @@ export const STATUS_LOOKS: Readonly<Record<StatusKind | "Stun", StatusLook>> = {
     tint: [2.2, 0.75, 0.3],
     pulse: 1,
     sprite: "flame",
-    colour: 0xff7a2a,
+    colour: "status_burn",
     sizeM: 1.3,
     heightFrac: 0.45,
     riseM: 0.5,
@@ -65,9 +67,10 @@ export const STATUS_LOOKS: Readonly<Record<StatusKind | "Stun", StatusLook>> = {
   Slow: {
     tint: [0.7, 0.85, 1.3],
     pulse: 0,
-    sprite: "swirl",
-    colour: 0x8fb4ff,
-    sizeM: 1.6,
+    sprite: "ring",
+    colour: "status_slow",
+    flat: true,
+    sizeM: 2.2,
     heightFrac: 0.04,
     riseM: 0,
     loopS: 1.4,
@@ -78,7 +81,7 @@ export const STATUS_LOOKS: Readonly<Record<StatusKind | "Stun", StatusLook>> = {
     tint: [1.7, 1.7, 0.55],
     pulse: 1,
     sprite: "lightning",
-    colour: 0xf5f06a,
+    colour: "status_shock",
     sizeM: 1.4,
     heightFrac: 0.75,
     riseM: 0,
@@ -90,7 +93,7 @@ export const STATUS_LOOKS: Readonly<Record<StatusKind | "Stun", StatusLook>> = {
     tint: [0.6, 1.4, 0.5],
     pulse: 0.4,
     sprite: "wisp",
-    colour: 0x7bd34a,
+    colour: "status_poison",
     sizeM: 0.9,
     heightFrac: 0.55,
     riseM: 0.7,
@@ -102,7 +105,7 @@ export const STATUS_LOOKS: Readonly<Record<StatusKind | "Stun", StatusLook>> = {
     tint: [0.55, 1.15, 2.1],
     pulse: 0,
     sprite: "sparkle",
-    colour: 0xb8ecff,
+    colour: "status_freeze",
     sizeM: 1.5,
     heightFrac: 0.6,
     riseM: 0,
@@ -114,7 +117,7 @@ export const STATUS_LOOKS: Readonly<Record<StatusKind | "Stun", StatusLook>> = {
     tint: [1.5, 0.6, 1.6],
     pulse: 0.5,
     sprite: "halo",
-    colour: 0xd35bff,
+    colour: "status_vulnerability",
     sizeM: 1.2,
     heightFrac: 1.2,
     riseM: 0,
@@ -126,7 +129,7 @@ export const STATUS_LOOKS: Readonly<Record<StatusKind | "Stun", StatusLook>> = {
     tint: STUN_TINT_MULT,
     pulse: STUN_PULSE_DEPTH,
     sprite: "star",
-    colour: 0xcfd4ff,
+    colour: "status_stun",
     sizeM: STUN_ICON_SIZE_M,
     heightFrac: 1.206,
     riseM: 0,

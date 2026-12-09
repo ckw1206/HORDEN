@@ -5,6 +5,7 @@ export {
   LEVEL_UP_BURST_S,
   LOOT_COLLECT_S,
   PICKUP_SPARKLE_S,
+  STATUS_BURST_S,
   PHASE_CAST,
   PHASE_IMPACT,
   PHASE_LINGER,
@@ -79,6 +80,7 @@ export {
   DASH_SET,
   LEVEL_UP_SET,
   PICKUP_SET,
+  STATUS_SET,
   SYSTEM_SET,
   SET_ATTACHED,
   playMark,
@@ -90,6 +92,7 @@ export {
   playLevelUpBurst,
   playLootCollect,
   playPickupSparkle,
+  playStatusBurst,
   playLinger,
   playLingerAtCast,
 } from "./play";

@@ -266,6 +266,9 @@ test.describe("[P29] telegraphs and status looks", () => {
       const kinds = ["Burn", "Slow", "Shock", "Poison", "Freeze", "Vulnerability"];
       const status: Record<string, { changed: number; rb: number }> = {};
       for (const kind of kinds) {
+        // A target not in the frame drawn last plays no landing burst (R-30.9), so only the
+        // standing look is measured.
+        renderer.draw(snapshot(TICK, [], []), 1 / 60, null);
         renderer.statusChanged({ handle: handleOf(2), statusKind: kind, applied: true });
         const c = capture(snapshot(TICK, target, []), 4);
         status[kind] = { changed: c.changed, rb: c.changedRB };

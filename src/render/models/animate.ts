@@ -119,6 +119,11 @@ export interface Animator {
   /** Remove the standing colour multiplier of the row of `handle`. */
   clearStatusTint(handle: number): void;
   /**
+   * Hold the pose of the row of `handle` (`R-30.7`, a Freeze): its walk and idle phases stop
+   * until it is released or a different entity takes the slot.
+   */
+  setPoseHold(handle: number, held: boolean): void;
+  /**
    * Write the animated matrix into `matrices[matrixOffset..+15]` and scale the row's colour
    * in `colors[colorOffset..+2]` by its flash. `lane` indexes the profiles; `(x, y, z, rotY)`
    * is the interpolated ground pose. With `poses` it also writes the joint pose of the row,
@@ -198,6 +203,8 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
   const statusMul = new Float32Array(ANIM_SLOTS * 3);
   const statusPulse = new Float32Array(ANIM_SLOTS);
   const popStart = new Float64Array(ANIM_SLOTS);
+  // R-30.7: the render clock a held pose stopped at; -1 while the pose runs.
+  const holdAt = new Float64Array(ANIM_SLOTS).fill(-1);
   const bobPhase = new Float32Array(ANIM_SLOTS);
   const seen = new Uint8Array(ANIM_SLOTS);
 
@@ -225,6 +232,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
     flashGain[slot] = 0;
     tellFrame[slot] = -1;
     statusOn[slot] = 0;
+    holdAt[slot] = -1;
     popStart[slot] = time[CLOCK]!;
     bobPhase[slot] = hash01(slot) * TWO_PI;
   }
@@ -247,6 +255,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       statusPulse,
       popStart,
       bobPhase,
+      holdAt,
     ],
 
     begin(dtSeconds: number): void {
@@ -287,6 +296,16 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       if (seen[slot] === 1 && handleOf[slot] === handle) statusOn[slot] = 0;
     },
 
+    setPoseHold(handle: number, held: boolean): void {
+      const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
+      if (held) {
+        claim(slot, handle, lastX[slot]!, lastZ[slot]!);
+        if (holdAt[slot]! < 0) holdAt[slot] = time[CLOCK]!;
+      } else if (seen[slot] === 1 && handleOf[slot] === handle) {
+        holdAt[slot] = -1;
+      }
+    },
+
     flash(handle: number, tier?: HitFlashTier): void {
       const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
       // An entity not yet drawn keeps its flash: claim with a placeholder position that
@@ -324,8 +343,10 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       lastX[slot] = x;
       lastZ[slot] = z;
 
+      const held = holdAt[slot]! >= 0;
+      if (held) step = 0;
       const dt = time[DT]!;
-      if (dt > 0) {
+      if (dt > 0 && !held) {
         const blend = Math.min(1, dt * SPEED_SMOOTH_PER_S);
         speed[slot] = speed[slot]! + (step / dt - speed[slot]!) * blend;
       }
@@ -348,9 +369,10 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       const scaleXZ = (1 - (k * s) / 2) * (1 + punch / 2);
 
       const hz = bobHz[lane]!;
+      const poseClock = held ? holdAt[slot]! : clock;
       const bob =
         hz > 0 && bobOn[lane]! > 0
-          ? PRES_BOB_AMP_FRAC * heightM[lane]! * Math.sin(TWO_PI * hz * clock + bobPhase[slot]!)
+          ? PRES_BOB_AMP_FRAC * heightM[lane]! * Math.sin(TWO_PI * hz * poseClock + bobPhase[slot]!)
           : 0;
 
       // The pop is eased out (`09` §10.10): the growth arrives quickly and the last of it
@@ -402,7 +424,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
         poses[q] = walkPhase[slot]!;
         poses[q + 1] = walkFade;
         poses[q + 2] = recoil;
-        poses[q + 3] = (TWO_PI * hz * clock + bobPhase[slot]!) % TWO_PI;
+        poses[q + 3] = (TWO_PI * hz * poseClock + bobPhase[slot]!) % TWO_PI;
       }
 
       if (acts !== undefined && tellFrame[slot] === time[FRAME]) {

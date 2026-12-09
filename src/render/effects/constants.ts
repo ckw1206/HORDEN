@@ -10,6 +10,8 @@ export const VFX_IMPACT_MAX_S = 0.4;
 export const VFX_LINGER_MAX_S = 0.6;
 /** `R-28.3` `DEATH_PUFF_S`: the death puff's length, seconds (within `VFX_IMPACT_MAX_S`). */
 export const DEATH_PUFF_S = 0.38;
+/** `R-30.9` `STATUS_BURST_S`: the length of the burst a newly landed status plays, seconds. */
+export const STATUS_BURST_S = 0.3;
 /** `R-25.11` `VFX_ULT_CAST_MAX_S`: the longest cast phase of an ultimate's set, seconds. */
 export const VFX_ULT_CAST_MAX_S = 0.5;
 /** `R-25.11` `VFX_ULT_IMPACT_MAX_S`: the longest impact phase of an ultimate's set, seconds. */

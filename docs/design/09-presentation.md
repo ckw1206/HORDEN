@@ -663,6 +663,13 @@ Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `pal
 | `ink_soft` / `ink_faint` | `#5c5270` / `#8a7f99` | **UI only:** secondary and disabled text on cream |
 | `on_dark_soft` | `#cfc6e0` | **UI only:** secondary text on HUD glass |
 | `focus_green` | `#2e8a42` | **UI only:** the keyboard focus ring |
+| `status_burn` | `#ff7a2a` | **Effects only:** the Burn sprite (`R-30.7`) |
+| `status_slow` | `#dbe8ff` | **Effects only:** the Slow ground ring, paler than Freeze (`R-30.7`) |
+| `status_shock` | `#f5f06a` | **Effects only:** the Shock sprite (`R-30.7`) |
+| `status_poison` | `#7bd34a` | **Effects only:** the Poison sprite (`R-30.7`) |
+| `status_freeze` | `#b8ecff` | **Effects only:** the Freeze sprite (`R-30.7`) |
+| `status_vulnerability` | `#d35bff` | **Effects only:** the Vulnerability sprite (`R-30.7`) |
+| `status_stun` | `#cfd4ff` | **Effects only:** the player's Stun icon (`R-30.7`) |
 
 The demon hues avoid the `warning` band, so "red-orange means danger" stays true (§10.3). A model never uses `warning`. This table is the machine-readable vocabulary `11` Deferred item 31 asked for.
 

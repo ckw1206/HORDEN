@@ -49,7 +49,9 @@ import {
   createEffectMesh,
   ARROW_GLOW_HEX,
   createEffectPool,
+  STATUS_FX_RANGE_M,
   createStatusFx,
+  playStatusBurst,
   stunTintAt,
   playCast,
   playCritBurst,
@@ -980,8 +982,23 @@ function assemble(
 
     statusChanged(info: StatusChangeInfo): void {
       if (disposed) return;
-      if (info.applied) statusFx.applied(info.handle, info.statusKind);
-      else statusFx.expired(info.handle, info.statusKind);
+      if (!info.applied) {
+        statusFx.expired(info.handle, info.statusKind);
+        return;
+      }
+      // R-30.9: a status the target did not carry lands with a burst, in range of the player.
+      const snap = lastDrawn;
+      if (!statusFx.applied(info.handle, info.statusKind) || snap === null) return;
+      const p = snap.player;
+      if (info.handle === p.handle) {
+        playStatusBurst(effects, info.statusKind, info.handle, p.x, p.y, p.z);
+        return;
+      }
+      if (!rowIn(snap, info.handle)) return;
+      const dx = deathRow.x - p.x;
+      const dz = deathRow.z - p.z;
+      if (dx * dx + dz * dz > STATUS_FX_RANGE_M * STATUS_FX_RANGE_M) return;
+      playStatusBurst(effects, info.statusKind, info.handle, deathRow.x, deathRow.y, deathRow.z);
     },
 
     skillCast(info: SkillCastInfo): void {
