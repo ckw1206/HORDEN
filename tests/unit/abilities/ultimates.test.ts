@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cinderBolt, pyreCataclysm, verdantMaw } from "@/content/abilities";
+import { cinderBolt, pyreCataclysm, sunderingArc, verdantMaw } from "@/content/abilities";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { secondsToTicks } from "@/core/time";
 import type { GameEvent } from "@/core/events";
@@ -50,6 +50,22 @@ function used(events: readonly GameEvent[], id: string): number {
     (e) => e.kind === "UltimateUsed" && (e as unknown as { abilityId: string }).abilityId === id,
   ).length;
 }
+
+describe("sundering_arc — delayed cone (R-5.19)", () => {
+  it("R-5.19: the cone strikes impactDelayS after the cast, not on it", () => {
+    const h = newHarness();
+    const unit = spawnDummy(h.sim, 0, 4);
+    equip(h.sim, [cinderBolt], sunderingArc);
+    drive(h, 10, pressAt([5]));
+    const cast = h.drainEvents();
+    const castTick = cast.find((e) => e.kind === "UltimateUsed")!.tick;
+    expect(damageEvents(cast, unit).filter((e) => e.abilityId === "sundering_arc")).toHaveLength(0);
+    drive(h, secondsToTicks(2), pressAt([]));
+    const hits = damageEvents(h.drainEvents(), unit).filter((e) => e.abilityId === "sundering_arc");
+    expect(hits).toHaveLength(1);
+    expect(hits[0]!.tick - castTick).toBe(secondsToTicks(sunderingArc.impactDelayS!));
+  });
+});
 
 describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
   it("casts on its button: three Fire waves spaced multiHitIntervalS, each burning the unit", () => {
@@ -175,6 +191,20 @@ describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
 });
 
 describe("verdant_maw — Thornback (R-5.16)", () => {
+  it("R-5.19: the guardian's damage zone starts impactDelayS after the cast", () => {
+    const h = newHarness(undefined, true);
+    const unit = spawnDummy(h.sim, 0, 1.5);
+    equip(h.sim, [], verdantMaw);
+    h.step(10, pressAt([3]));
+    const cast = h.drainEvents();
+    const castTick = cast.find((e) => e.kind === "UltimateUsed")!.tick;
+    expect(damageEvents(cast, unit).filter((e) => e.abilityId === "verdant_maw")).toHaveLength(0);
+    h.step(secondsToTicks(2), pressAt([]));
+    const hits = damageEvents(h.drainEvents(), unit).filter((e) => e.abilityId === "verdant_maw");
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0]!.tick - castTick).toBe(secondsToTicks(verdantMaw.impactDelayS!));
+  });
+
   it("summons a guardian that lives summon.lifetimeS and then expires", () => {
     // The guardian cleaves (D-273), so it kills the harness's wave enemies and the resulting
     // level-ups would pause the sim and freeze the summon's lifetime; `true` answers them.

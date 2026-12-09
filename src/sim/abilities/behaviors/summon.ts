@@ -88,6 +88,8 @@ export const summonBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): Be
           hits: -1,
           intervalTicks: secondsToTicks(def.areaTickIntervalS),
           refresh: false,
+          // R-5.19: the summon's damage zone starts when the maw has burst out.
+          startDelayTicks: secondsToTicks(def.impactDelayS ?? 0),
         });
       }
       return instance.cadenceTicks;
