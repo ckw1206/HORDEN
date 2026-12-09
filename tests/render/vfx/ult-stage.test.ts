@@ -47,7 +47,9 @@ function assets(): UltAssets {
 const withinBounds = (t: UltTimeline): boolean =>
   t.castS <= VFX_ULT_CAST_MAX_S &&
   t.travelS <= VFX_ULT_TRAVEL_MAX_S &&
-  t.lingerS <= VFX_ULT_STAGE_LINGER_MAX_S;
+  t.lingerS <= VFX_ULT_STAGE_LINGER_MAX_S &&
+  t.activeS > 0 &&
+  t.activeS < t.lingerS;
 
 function count(root: { traverse(f: (o: unknown) => void): void }): number {
   let n = 0;
@@ -87,6 +89,7 @@ describe("staged ultimates — R-25.14", () => {
     }
     expect(ultIndex("swiftshot")).toBe(-1);
     expect(withinBounds({ ...ULT_DEFS[0]!.timeline, castS: VFX_ULT_CAST_MAX_S + 0.1 })).toBe(false);
+    expect(withinBounds({ ...ULT_DEFS[0]!.timeline, activeS: 9 })).toBe(false);
   });
 
   it("R-25.14: a cast plays within the draw-call budget with one parked light, and ends clean", () => {
@@ -105,6 +108,30 @@ describe("staged ultimates — R-25.14", () => {
     expect(stage.drawCalls).toBe(0);
     expect(stage.post).toBeNull();
     expect(lights[0]!.intensity).toBe(0);
+  });
+
+  it("R-25.14: after the active phase only the ground cracks and embers draw, and the light is released", () => {
+    const stage = createUltStage(0.1, 400, false);
+    stage.build(assets());
+    stage.cast("pyre_cataclysm", 0, 0, 0, 0, 0, 10);
+    const def = ULT_DEFS[0]!;
+    const light = stage.root.children.find(
+      (o) => (o as PointLight).isPointLight === true,
+    ) as PointLight;
+    let landed = 0;
+    let sawLight = false;
+    for (let i = 0; i < 2000 && stage.active; i += 1) {
+      if (stage.update(1 / 60, false)) landed += 1;
+      const age = (i + 1) / 60 - (def.timeline.castS + def.timeline.travelS);
+      if (light.intensity > 0) sawLight = true;
+      if (stage.active && age > def.timeline.activeS + 0.05) {
+        expect(stage.drawCalls).toBe(2);
+        expect(light.intensity).toBe(0);
+        expect(stage.post!.shockAmt).toBe(0);
+      }
+    }
+    expect(landed).toBe(1);
+    expect(sawLight).toBe(true);
   });
 
   it("R-25.14: casts allocate nothing, and dispose frees the loaded assets", () => {
@@ -139,13 +166,13 @@ describe("staged ultimates — R-25.14", () => {
     expect(peak(true)).toBe(Math.round(420 * VFX_LOW_PARTICLE_FRAC));
   });
 
-  it("R-25.14: a staged set plays no primitive cast or linger, only its per-target impact", () => {
+  it("R-25.14: a staged set plays no primitive cast, impact or linger", () => {
     const pool = createEffectPool();
     expect(playCast(pool, "pyre_cataclysm", 0, 0, 0, 3, 0, 0)).toBe(true);
     expect(pool.live).toBe(0);
     expect(playLinger(pool, "pyre_cataclysm", 0, 0, 0, 1)).toBe(false);
-    expect(playImpact(pool, "pyre_cataclysm", 1, 0, 0, 0, 0)).toBe(true);
-    expect(pool.live).toBe(1);
+    expect(playImpact(pool, "pyre_cataclysm", 1, 0, 0, 0, 0)).toBe(false);
+    expect(pool.live).toBe(0);
   });
 });
 

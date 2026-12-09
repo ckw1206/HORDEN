@@ -16,7 +16,9 @@ export interface UltTimeline {
   readonly castS: number;
   /** The fall from the sky to the ground, seconds (R-25.11 `VFX_ULT_TRAVEL_MAX_S`). */
   readonly travelS: number;
-  /** The aftermath from the impact: shockwave, debris, scorch, embers, seconds (R-25.14). */
+  /** The active aftermath from the impact: light, shockwave and burst emitters, seconds (R-25.14). */
+  readonly activeS: number;
+  /** The whole aftermath from the impact, active plus cooling (ground cracks, embers), seconds (R-25.14). */
   readonly lingerS: number;
 }
 
@@ -27,7 +29,7 @@ export interface UltDef {
   readonly timeline: UltTimeline;
   /** Draw calls the staged ultimate costs at most (R-25.14). */
   readonly drawCalls: number;
-  /** Where the impact lands, metres ahead of the caster along the cast's heading. */
+  /** Where the impact lands, metres ahead of the caster along the cast's heading (0: the damage centre). */
   readonly landAheadM: number;
 }
 
@@ -36,9 +38,9 @@ export const ULT_DEFS: readonly UltDef[] = [
   {
     skillId: "pyre_cataclysm",
     colour: "fire",
-    timeline: { castS: 0.5, travelS: 0.9, lingerS: 4.2 },
-    drawCalls: 10,
-    landAheadM: 5,
+    timeline: { castS: 0.5, travelS: 0.9, activeS: 1, lingerS: 4.5 },
+    drawCalls: 11,
+    landAheadM: 0,
   },
 ];
 

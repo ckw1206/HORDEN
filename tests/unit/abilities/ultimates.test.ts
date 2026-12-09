@@ -61,7 +61,7 @@ describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
     const events = h.drainEvents();
     expect(used(events, "pyre_cataclysm")).toBe(1);
     expect(ultimate!.cooldownRemainingTicks).toBeGreaterThan(0);
-    drive(h, secondsToTicks(1.5), pressAt([]));
+    drive(h, secondsToTicks(3), pressAt([]));
     const all = events.concat(h.drainEvents());
     const waves = damageEvents(all, unit).filter((e) => e.abilityId === "pyre_cataclysm");
     expect(waves).toHaveLength(3);
@@ -69,6 +69,23 @@ describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
     expect(waves[1]!.tick - waves[0]!.tick).toBe(secondsToTicks(0.4));
     expect(waves[2]!.tick - waves[1]!.tick).toBe(secondsToTicks(0.4));
     expect(all.filter((e) => e.kind === "StatusApplied").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("R-5.19: no damage before impactDelayS; the first wave lands on that tick after the cast", () => {
+    const h = newHarness();
+    const unit = spawnDummy(h.sim, 8, 0);
+    equip(h.sim, [cinderBolt], pyreCataclysm);
+    drive(h, 10, pressAt([5]));
+    const cast = h.drainEvents();
+    const castTick = cast.find((e) => e.kind === "UltimateUsed")!.tick;
+    expect(damageEvents(cast, unit).filter((e) => e.abilityId === "pyre_cataclysm")).toHaveLength(
+      0,
+    );
+    drive(h, secondsToTicks(3), pressAt([]));
+    const waves = damageEvents(h.drainEvents(), unit).filter(
+      (e) => e.abilityId === "pyre_cataclysm",
+    );
+    expect(waves[0]!.tick - castTick).toBe(secondsToTicks(pyreCataclysm.impactDelayS!));
   });
 
   it("does not cast without the button, and not again while on cooldown (R-5.17)", () => {

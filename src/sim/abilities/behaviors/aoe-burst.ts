@@ -22,6 +22,8 @@ export const aoeBurstBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): 
   const pctx = ctx as ProjectileBehaviorContext;
   const def = pctx.def;
   const spacing = secondsToTicks(def.multiHitIntervalS);
+  // R-5.19: the first wave waits this many ticks, so damage, knockback and hit flash land on the impact.
+  const delay = secondsToTicks(def.impactDelayS ?? 0);
   const cone = def.shape === "cone";
   return {
     isReady(instance: AbilityInstance): boolean {
@@ -44,6 +46,7 @@ export const aoeBurstBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): 
         hits: stats.multiHitTicks > 1 ? stats.multiHitTicks : 1,
         intervalTicks: spacing,
         refresh: false,
+        startDelayTicks: delay,
       });
       return instance.cadenceTicks;
     },

@@ -894,6 +894,8 @@ function assemble(
           hitPause.request(HIT_PAUSE_BOSS_DEFEAT_S);
           return;
         case IMPACT_KIND.ULTIMATE:
+          // A staged ultimate fires its camera cues on its impact (R-25.14), not on the cast.
+          if (ultimates.stats.ready) return;
           cues.ultimate();
           // R-4.9, R-28.11: the field of view opens and the picture holds for a beat.
           rig.kickFov(CAM_FOV_KICK_ULT_DEG);
@@ -1357,7 +1359,12 @@ function assemble(
         }
       }
 
-      ultimates.update(animDt, reducedMotion);
+      // R-25.14: the shake, hit pause and field-of-view kick of a staged ultimate fire on its impact.
+      if (ultimates.update(animDt, reducedMotion)) {
+        cues.ultimate();
+        rig.kickFov(CAM_FOV_KICK_ULT_DEG);
+        hitPause.request(HIT_PAUSE_ULTIMATE_S);
+      }
       gpuTimer?.begin();
       if (post === null) {
         renderer.render(scene, camera);

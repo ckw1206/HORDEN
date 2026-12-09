@@ -40,8 +40,8 @@ export interface UltimateRig {
   readonly stats: UltimateRigStats;
   /** Start `skillId`'s ultimate for a caster at `(x, y, z)` heading `yaw`; `false` when it has none. */
   cast(skillId: string, x: number, y: number, z: number, yaw: number): boolean;
-  /** Advance by `dtS` and push the distortion state. Call after the camera has moved. */
-  update(dtS: number, reducedMotion: boolean): void;
+  /** Advance by `dtS` and push the distortion state; `true` on the frame an ultimate lands. Call after the camera has moved. */
+  update(dtS: number, reducedMotion: boolean): boolean;
   /** Run the depth pre-pass when an ultimate needs it. Call right before the post chain draws. */
   beforeRender(): void;
   setSize(width: number, height: number): void;
@@ -131,12 +131,12 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
       if (ok) stats.casts += 1;
       return ok;
     },
-    update(dtS: number, reducedMotion: boolean): void {
-      stage.update(dtS, reducedMotion);
+    update(dtS: number, reducedMotion: boolean): boolean {
+      const landed = stage.update(dtS, reducedMotion);
       stats.drawCalls = stage.drawCalls;
       stats.programs =
         (renderer as { info?: { programs?: unknown[] } }).info?.programs?.length ?? 0;
-      if (distortion === null) return;
+      if (distortion === null) return landed;
       const p = stage.post;
       const s = distortion.state;
       if (p === null) {
@@ -146,7 +146,7 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
         distortion.enabled = false;
         stats.distorting = false;
         stats.dim = 0;
-        return;
+        return landed;
       }
       // World metres to uv heights at the centre's distance, with the centre in uv.
       projected.copy(p.centre).project(camera);
@@ -165,6 +165,7 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
       distortion.enabled = distortion.wanted();
       stats.distorting = distortion.enabled;
       stats.dim = s.dim;
+      return landed;
     },
     beforeRender(): void {
       if (depth === null) return;

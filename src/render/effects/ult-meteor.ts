@@ -41,6 +41,7 @@ import {
   RUNE,
   SCORCH,
   SHOCK,
+  SMOKE,
   WAKE,
 } from "./ult-meteor-glsl";
 import { ultMaterial } from "./ult-material";
@@ -50,10 +51,11 @@ const EMBER_COUNT = 420;
 /** The rock's radius, metres (the modelled mesh's). */
 const ROCK_RADIUS_M = 2.1;
 /** Where the fall begins: height over the impact and distance back along the view. */
-const FALL_HEIGHT_M = 15;
-const FALL_BACK_M = 20;
+const FALL_HEIGHT_M = 7;
+const FALL_BACK_M = 9;
 /** The seconds the fall holds before the impact's hit-stop beat, and the fireball plume's flipbook row. */
 const FLIPBOOK_ROW = FLIP.explosion / 8;
+const SMOKE_ROW = FLIP.smoke / 8;
 
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
 const outExpo = (t: number): number => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
@@ -164,6 +166,17 @@ export const meteorBuilder: UltBuilder = {
       { premultiplied: true },
     );
     const fire = addOwn(new PlaneGeometry(1, 1), fireMat, 4);
+    // Daylight contrast: dark smoke, normally blended, under the fire.
+    const smokeMat = ultMaterial(
+      shared,
+      ramp,
+      "ult.smoke",
+      { uAge: T.uAge, uRow: { value: SMOKE_ROW }, uActive: { value: def.timeline.activeS } },
+      SMOKE.vertex,
+      SMOKE.fragment,
+      { additive: false },
+    );
+    const smoke = addOwn(new PlaneGeometry(1, 1), smokeMat, 2);
 
     // Flow shell: the pillar; core: the impact flash.
     const pillarMat = ultMaterial(
@@ -244,6 +257,7 @@ export const meteorBuilder: UltBuilder = {
     );
     const debris = addOwn(instanced(assets.chunk, debrisCount, 0x51ed), debrisMat, 2);
     const emberCount = Math.max(1, Math.round(EMBER_COUNT * keep));
+    const activeS = def.timeline.activeS;
     const emberMat = ultMaterial(
       shared,
       ramp,
@@ -314,12 +328,15 @@ export const meteorBuilder: UltBuilder = {
         wake.position.copy(rockPos);
         wake.quaternion.copy(back);
         const after = age >= 0;
-        pillar.visible = after;
-        flash.visible = after && age < 0.5;
-        fire.visible = after;
-        shock.visible = after;
+        // Active: light, shockwave and the burst emitters. Cooling: only the ground cracks and embers.
+        const active = after && age < activeS;
+        pillar.visible = active;
+        flash.visible = active && age < 0.5;
+        fire.visible = active;
+        smoke.visible = active;
+        shock.visible = active;
+        debris.visible = active;
         scorch.visible = after;
-        debris.visible = after;
         embers.visible = after;
         rune.visible = t < impactAt;
         pillarMat.uniforms.uR!.value = 2.2 * outExpo(clamp01(age / 0.5)) + 0.5;
@@ -329,14 +346,17 @@ export const meteorBuilder: UltBuilder = {
         flash.position.set(0, 1.5, 0);
         // Light: warm on the approach, a bright decaying flash at the impact.
         light.position.copy(inFlight ? rockPos : lightPos).add(group.position);
-        light.intensity = (inFlight ? 20 * kk : 0) + (after ? 120 * Math.exp(-age * 1.1) : 0);
+        light.intensity =
+          (inFlight ? 20 * kk : 0) +
+          (active ? 120 * Math.exp(-age * 1.1) * (1 - clamp01((age - 0.7) / 0.3)) : 0);
         // The shared post pass: one shockwave, a haze column and the sky dim (none under reduced motion).
-        post.shockRadiusM = after && !reduced ? age * 30 * (1 - 0.25 * age) : -1;
-        post.shockAmt = after && !reduced ? 0.06 * Math.exp(-age * 1.6) : 0;
-        post.hazeAmt = after && !reduced ? 0.012 * Math.exp(-age * 0.55) : 0;
+        post.shockRadiusM = active && !reduced ? age * 30 * (1 - 0.25 * age) : -1;
+        post.shockAmt = active && !reduced ? 0.06 * Math.exp(-age * 1.6) : 0;
+        post.hazeAmt =
+          active && !reduced ? 0.012 * Math.exp(-age * 0.55) * (1 - clamp01((age - 0.6) / 0.4)) : 0;
         post.dim = reduced
           ? 0
-          : 0.35 * clamp01((t - 0.15) / 0.4) * (1 - clamp01((t - impactAt - 0.25) / 1));
+          : 0.35 * clamp01((t - 0.15) / 0.4) * (1 - clamp01((t - impactAt - 0.25) / 0.75));
         let calls = 0;
         for (let i = 0; i < meshes.length; i += 1) if (meshes[i]!.visible) calls += 1;
         drawCalls = calls;
@@ -355,6 +375,9 @@ export const meteorBuilder: UltBuilder = {
         group.visible = true;
         for (let i = 0; i < meshes.length; i += 1) meshes[i]!.visible = true;
         renderer.compile(group, camera, scene);
+        // One real draw uploads the geometry buffers and the flipbook now, not on the first impact.
+        T.uAge.value = 0.2;
+        renderer.render(group, camera);
         fx.hide();
       },
       dispose(): void {

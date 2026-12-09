@@ -8,7 +8,7 @@
  */
 
 import { Group, type Camera, type Scene, type WebGLRenderer } from "three";
-import { ULT_DEFS, ultEndS, ultIndex } from "./ult-data";
+import { ULT_DEFS, ultEndS, ultImpactAtS, ultIndex } from "./ult-data";
 import type { UltAssets, UltCast, UltFx, UltPost } from "./ult-fx";
 import { meteorBuilder } from "./ult-meteor";
 import { createUltShared, rampOf, type UltShared } from "./ult-material";
@@ -50,8 +50,8 @@ export interface UltStage {
     camX: number,
     camZ: number,
   ): boolean;
-  /** Advance the playing ultimate by `dtS` seconds and pose it. */
-  update(dtS: number, reducedMotion: boolean): void;
+  /** Advance the playing ultimate by `dtS` seconds and pose it; `true` on the frame it reaches its impact. */
+  update(dtS: number, reducedMotion: boolean): boolean;
   /** Stop whatever plays. */
   stop(): void;
   dispose(): void;
@@ -129,16 +129,19 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
       ageS = 0;
       return true;
     },
-    update(dtS: number, reducedMotion: boolean): void {
-      if (playing < 0) return;
+    update(dtS: number, reducedMotion: boolean): boolean {
+      if (playing < 0) return false;
+      const before = ageS;
       ageS += dtS;
       const def = ULT_DEFS[playing]!;
       if (ageS >= ultEndS(def)) {
         fxs[playing]!.hide();
         playing = -1;
-        return;
+        return false;
       }
       fxs[playing]!.update(ageS, reducedMotion);
+      const at = ultImpactAtS(def);
+      return before < at && ageS >= at;
     },
     stop(): void {
       if (playing >= 0) fxs[playing]!.hide();

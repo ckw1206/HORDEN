@@ -3197,3 +3197,10 @@
 - **Rulebook:** R-25.14 and R-25.15 added; ultimate stage linger 4.5 s replaces R-25.11's 1.4 s for staged ultimates because the approved prototype cools the cracks over about 4 s (owner to confirm).
 - **Evidence:** `tools/vfx/capture-ultimate.mjs`, frames in `docs/design/23-mockups/ingame/`.
 - **Reversal:** revert the commits; the primitive pyre set still exists.
+
+## D-630 — Pyre Cataclysm tuning: tick-delayed damage, split aftermath, impact-time cues
+- **Source:** owner answers to the D-629 questions (2026-12-09).
+- **Decision:** `impactDelayS` on an `aoe_burst` becomes the zone record's `startDelayTicks` (R-5.19); `pyre_cataclysm` uses 1.4 s so damage, knockback and hit flash land on meteor impact. Staged sets play no per-target pool impact; hit pause, shake and FOV kick fire from the stage's impact frame. Aftermath splits into active 1.0 s and cooling 3.5 s (R-25.14). Dark smoke under the additive fire, spawn height/back lowered, landing at the damage centre.
+- **Rulebook:** R-5.19 added; R-25.14 amended.
+- **Evidence:** `tests/unit/abilities/ultimates.test.ts`, `tests/render/vfx/ult-stage.test.ts`, `tools/vfx/capture-ultimate.mjs` (contrast check).
+- **Reversal:** remove `impactDelayS`; revert the render commit.

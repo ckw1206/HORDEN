@@ -32,7 +32,7 @@ export interface UltRamp {
 
 /** The ramps of the staged ultimates, by `VFX_COLOURS` token (`23` §4). */
 export const ULT_RAMPS: Readonly<Partial<Record<VfxColourToken, UltRamp>>> = {
-  fire: { rim: 0x1a0603, body: 0xff4a0a, hot: 0xfff0a0, bodyGain: 1.6, hotGain: 3.5 },
+  fire: { rim: 0x1a0603, body: 0xff4a0a, hot: 0xfff0a0, bodyGain: 1.5, hotGain: 2.6 },
 };
 
 /** The ramp of `token`; throws for a token with no staged ultimate. */

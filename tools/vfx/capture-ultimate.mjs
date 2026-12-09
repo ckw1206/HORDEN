@@ -92,7 +92,16 @@ const base = await page.evaluate(() => {
     t.push(performance.now() - a);
   }
   t.sort((x, y) => x - y);
-  return { cpuMedianMs: t[15], gpuMs: u.renderer.post?.gpuMs, programs: u.renderer.ultimate.programs };
+  const probe = document.createElement("canvas");
+  probe.width = u.renderer.canvas.width;
+  probe.height = u.renderer.canvas.height;
+  const ctx = probe.getContext("2d", { willReadFrequently: true });
+  u.renderer.draw(u.snapshot(u.tick++), 1 / 60, null);
+  ctx.drawImage(u.renderer.canvas, 0, 0);
+  const px = ctx.getImageData(0, 0, probe.width, probe.height).data;
+  let luma = 0;
+  for (let i = 0; i < px.length; i += 4) luma += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+  return { meanLuma: luma / (px.length / 4), cpuMedianMs: t[15], gpuMs: u.renderer.post?.gpuMs, programs: u.renderer.ultimate.programs };
 });
 await page.evaluate((id) => {
   const u = window.__ult;
@@ -112,7 +121,22 @@ for (const t of times) {
         u.renderer.draw(u.snapshot(u.tick++), 1 / 60, null);
         cpu.push(performance.now() - a);
       }
+      const probe = document.createElement("canvas");
+      probe.width = u.renderer.canvas.width;
+      probe.height = u.renderer.canvas.height;
+      const ctx = probe.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(u.renderer.canvas, 0, 0);
+      const px = ctx.getImageData(0, 0, probe.width, probe.height).data;
+      let luma = 0;
+      let white = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        luma += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+        if (px[i] > 235 && px[i + 1] > 235 && px[i + 2] > 235) white += 1;
+      }
+      const n = px.length / 4;
       return {
+        meanLuma: luma / n,
+        whiteFraction: white / n,
         cpuMaxMs: Math.max(...cpu),
         cpuMeanMs: cpu.reduce((s, x) => s + x, 0) / cpu.length,
         drawCalls: u.renderer.ultimate.drawCalls,
@@ -131,5 +155,17 @@ for (const t of times) {
   samples.push({ t, ...info });
 }
 console.log(JSON.stringify({ baseline: base, samples }, null, 1));
+// Daylight contrast (R-25.14): the impact frames must not wash to white.
+const WHITE_MAX = Number(process.env.WHITE_MAX ?? 0.06);
+const LUMA_RISE_MAX = Number(process.env.LUMA_RISE_MAX ?? 45);
+let failed = false;
+for (const s of samples) {
+  if (s.t >= 1.4 && s.t <= 2.2 && (s.whiteFraction > WHITE_MAX || s.meanLuma > base.meanLuma + LUMA_RISE_MAX)) {
+    failed = true;
+    console.log("CONTRAST FAIL", JSON.stringify(s));
+  }
+}
+console.log(failed ? "contrast: FAIL" : "contrast: ok");
 console.log(errors.slice(0, 8).join("\n---\n"));
 await browser.close();
+if (failed) process.exitCode = 1;
