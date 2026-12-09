@@ -26,7 +26,7 @@ import {
   STATUS_LOOKS,
 } from "./status-looks";
 import { putPart } from "./layout";
-import { VFX_PRIMS, VFX_SPRITES } from "./shapes";
+import { VFX_PRIMS } from "./shapes";
 
 const ENTITY_LANES = 7;
 /** Presentation choice: a body shrunk below this share of whole (`R-28.14`) draws no layer. */
@@ -46,7 +46,6 @@ const ORB = VFX_PRIMS.indexOf("orb");
 const BOLT = VFX_PRIMS.indexOf("bolt");
 const CRYSTAL = VFX_PRIMS.indexOf("crystal");
 const SPRITE = VFX_PRIMS.indexOf("sprite");
-const BUBBLE_CELL = VFX_SPRITES.indexOf("ring");
 
 const rgbOf = (token: VfxColourToken, part: "primary" | "accent"): readonly number[] => {
   const hex = VFX_COLOURS[token][part];
@@ -64,7 +63,7 @@ const ARC_ACCENT = rgbOf("lightning", "accent");
 /** `R-30.10`: the parts one body draws for each status with a looping layer. */
 export const STATUS_LAYER_PARTS: Readonly<Partial<Record<StatusKind, number>>> = {
   Burn: 5,
-  Poison: 4,
+  Poison: 5,
   Freeze: 4,
   Shock: 2,
 };
@@ -241,7 +240,7 @@ export function createStatusLayers(
     }
   }
 
-  /** A puddle ring, a toxic cloud over the head, a large bubble rising and a drip falling. */
+  /** A puddle ring, a toxic cloud over the head, two dark bubbles rising and a drip falling. */
   function poison(x: number, y: number, z: number, h: number, f: number, seed: number): void {
     const r = 0.85 * f;
     put(RING, x, y + 0.05, z, 0, 0, r, 1, r, POISON, 1, seed, RING_INNER);
@@ -259,20 +258,27 @@ export function createStatusLayers(
       CLOUD_CODE,
       (c * FLIP_FRAMES) / CLOUD_FPS,
     );
-    const b = phaseOf(0, 1, 1.1, seed + 0.25);
-    const big = (0.36 + 0.3 * b) * f;
-    billboard(
-      SPRITE,
-      x + Math.sin(seed * 1.7) * 0.45 * f,
-      y + (0.55 + 0.9 * b) * h * f,
-      z + Math.cos(seed * 1.7) * 0.45 * f,
-      big,
-      big,
-      POISON,
-      b < 0.85 ? 1 : 0.45,
-      0,
-      BUBBLE_CELL,
-    );
+    // Dark solid blobs rising: they read against the light green of the ground and the body.
+    for (let k = 0; k < 2; k += 1) {
+      const b = phaseOf(k, 2, 1.1, seed + 0.25);
+      const big = (0.2 + 0.16 * b) * f;
+      const a = seed * 1.7 + k * 3.1;
+      put(
+        ORB,
+        x + Math.sin(a) * 0.45 * f,
+        y + (0.55 + 0.9 * b) * h * f,
+        z + Math.cos(a) * 0.45 * f,
+        0,
+        0,
+        big,
+        big,
+        big,
+        POISON_DEEP,
+        b < 0.85 ? 1 : 0.45,
+        k,
+        0,
+      );
+    }
     const t = phaseOf(0, 1, 0.8, seed + 0.5);
     const size = 0.2 * f;
     put(

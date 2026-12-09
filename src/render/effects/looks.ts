@@ -137,8 +137,11 @@ export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
     cast: k("smoke", 1.1, 80, "orb", 3, { tint: "smoke" }),
     hit: k("smoke", 1.4, 40, "none", 0, { tint: "smoke", implode: true }),
   },
-  arrow_rain: { hit: k("explosion", 0.9, 40, "streak", 5, { tint: "accent" }) },
-  afterimage: { cast: k("smoke", 1.0, 80, "none", 0, { tint: "smoke" }) },
+  arrow_rain: { hit: k("explosion", 0.9, 40, "streak", 6, { tint: "accent", ring: 0.7 }) },
+  afterimage: {
+    cast: k("smoke", 1.0, 80, "none", 0, { tint: "smoke" }),
+    hit: k("smoke", 1.2, 53, "orb", 4, { tint: "smoke", implode: true }),
+  },
   // --- Mage ---
   ember_orb: {
     cast: k("flame", 0.8, 100, "orb", 3, { rise: 0.5 }),
@@ -165,16 +168,19 @@ export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
   fire_pillar: { hit: k("explosion", 2.0, 20, "orb", 8, { rise: 1.2, ring: 2.4 }) },
   implode_burst: {
     cast: k("magic", 1.0, 80, "orb", 5, { implode: true }),
-    hit: k("magic", 1.5, 53, "streak", 6, { ring: 1.3 }),
+    hit: k("magic", 1.5, 53, "streak", 6, { ring: 1.3, rise: 0.5 }),
   },
   // --- Warrior ---
   crescent: { hit: k("spark", 1.2, 80, "streak", 6, { ring: 0.8 }) },
-  stone_spikes: { cast: k("smoke", 1.0, 53, "spike", 4, { tint: "smoke" }) },
+  stone_spikes: {
+    cast: k("smoke", 1.0, 53, "spike", 4, { tint: "smoke" }),
+    hit: k("smoke", 1.2, 40, "spike", 5, { tint: "smoke", rise: 0.8, ring: 0.7 }),
+  },
   shockwave: {
     cast: k("pulse", 1.4, 66, "orb", 5, { tint: "smoke", ring: 1.4 }),
     hit: k("pulse", 2.4, 26, "streak", 8, { ring: 2.8 }),
   },
-  multi_crescent: { hit: k("spark", 1.0, 100, "streak", 4) },
+  multi_crescent: { hit: k("spark", 1.0, 100, "streak", 5, { ring: 0.6 }) },
   ground_crescent: {
     cast: k("slash", 1.1, 100, "streak", 3),
     hit: k("slash", 1.5, 40, "streak", 2, { ring: 0.9 }),
