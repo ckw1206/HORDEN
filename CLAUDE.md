@@ -30,3 +30,21 @@ ramp, soft depth and bloom, never a raw unlit PNG.
 
 Pushes and PRs still need the owner; local commits are fine. Run targeted tests per step; full suite and Playwright
 once before the combined PR.
+
+## Models, characters and environment (owner, 2026-12-09)
+
+1. **Texture-free toon + rim:** characters, horde enemies and environment props use texture-free toon shading with a Fresnel
+   rim light, driven by vertex colours, palette colours and shading bands. Image textures are reserved for VFX
+   (flipbooks, noise masks, decals). Keep terrain and horde enemies muted and lower in saturation so heroes and HDR
+   3-stop VFX stay readable.
+2. **Horde-scale rendering:** `InstancedMesh` is the default for horde enemies, repeated props and clutter. Use
+   `BatchedMesh` only when profiling shows it cuts draw calls across distinct geometries. All enemy blob shadows go through
+   one shared `InstancedMesh` decal for the whole horde; no per-enemy shadow meshes or dynamic shadow casters. Hit flashes
+   and elemental tints are per-instance attributes (`aFlash`, `aTint`), never cloned or swapped materials. Temporary
+   procedural stand-ins are compound silhouettes merged with `mergeGeometries` and vertex colours, not bare capsules or
+   boxes.
+3. **Assets:** `.glb` follows 1 unit = 1 m, pivot at bottom-centre `(0, 0, 0)`, forward +Z (`09` §11.3). Meshopt
+   compression by default; Draco only for a specific asset that needs it.
+4. **Backlog:** a central `AssetLoader` that configures `MeshoptDecoder`, applies the toon + rim shader automatically and
+   enforces explicit disposal (`disposeHierarchy`). Today loading is spread across `render/models/gltf.ts`, nature props and
+   effects; this is a separate small refactor, not part of the VFX work.
