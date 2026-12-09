@@ -3204,3 +3204,11 @@
 - **Rulebook:** R-5.19 added; R-25.14 amended.
 - **Evidence:** `tests/unit/abilities/ultimates.test.ts`, `tests/render/vfx/ult-stage.test.ts`, `tools/vfx/capture-ultimate.mjs` (contrast check).
 - **Reversal:** remove `impactDelayS`; revert the render commit.
+
+## D-640: layered normal-skill effects (Mage)
+
+- **Source:** owner standard for skill VFX (`23`), owner directive that normal skills stay compact and restrained.
+- **Decision:** the Mage's eight normal skills draw through the skill stage (`render/effects/skill-*`): instanced layers with per-instance birth time, shared ramp, soft depth and flipbook, no lights, no distortion. The set in `sets` stays for the event bindings; the renderer plays one or the other. `skill-kit` carries its own small instancing helpers because `ult-build` is not on this branch's base.
+- **Rulebook:** none changed; the stage stays inside `VFX_SKILL_DRAW_CALLS_MAX`.
+- **Evidence:** `tests/render/vfx/skill-stage.test.ts`, `tools/vfx/capture-skill.mjs`.
+- **Reversal:** remove the stage's builder lines; the primitive sets draw again.

@@ -37,6 +37,8 @@ export interface UltimateRigStats {
 
 export interface UltimateRig {
   readonly stage: UltStage;
+  /** The shared distortion pass (HIGH tier), or `null`: the skills' small rings use it when no ultimate does. */
+  readonly distortion: DistortionPass | null;
   readonly stats: UltimateRigStats;
   /** Start `skillId`'s ultimate for a caster at `(x, y, z)` heading `yaw`; `false` when it has none. */
   cast(skillId: string, x: number, y: number, z: number, yaw: number): boolean;
@@ -125,6 +127,7 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
 
   const rig: UltimateRig = {
     stage,
+    distortion,
     stats,
     cast(skillId, x, y, z, yaw): boolean {
       const ok = stage.cast(skillId, x, y, z, yaw, camera.position.x, camera.position.z);

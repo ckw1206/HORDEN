@@ -13,6 +13,7 @@ import type { RenderSnapshot, SettingsModel } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import type { StatusKind } from "@/core/content-enums";
 import type { UltimateRigStats } from "./ultimate-rig";
+import type { SkillRigStats } from "./skill-rig";
 
 /** One mounted run renderer. */
 /**
@@ -213,6 +214,8 @@ export interface RunRenderer {
   readonly post?: Readonly<PostStats>;
   /** The staged ultimates' counters (`R-25.14`). */
   readonly ultimate?: Readonly<UltimateRigStats>;
+  /** The layered normal-skill effects' counters (`R-25.7`). */
+  readonly skills?: Readonly<SkillRigStats>;
   /**
    * Turn one reward event into presentation: the level-up burst, an XP orb's sparkle, a loot
    * collection ring (`R-24.13`, `R-24.14`, `R-28.9`). Render only; rate-limited inside.
