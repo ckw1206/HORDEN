@@ -15,12 +15,15 @@ import { FLIP } from "./layer";
 import { createUltLayers, ground, instanced } from "./ult-build";
 import { ultEndS, ultImpactAtS } from "./ult-data";
 import type { UltBuilder, UltCast, UltFx, UltFxEnv, UltPost } from "./ult-fx";
-import { ultMaterial, rampOf } from "./ult-material";
+import { rampOf, ultMaterial } from "./ult-material";
 import { EMBERS } from "./ult-meteor-glsl";
-import { JAW, MIST, POLLEN, SEED, THORNS, VINES } from "./ult-maw-glsl";
+import { JAW, MIST, POLLEN, SEED, SOIL, THORNS, VINES } from "./ult-maw-glsl";
 
 const THORN_COUNT = 14;
 const SPORE_COUNT = 90;
+const SOIL_COUNT = 30;
+/** The jaw dome is authored 6 m across; this scales it to the guardian's footprint. */
+const JAW_SCALE = 0.62;
 
 /** The spores are the ember billboards, slower and tighter: pollen drifting up, not sparks flung out. */
 const SPORES_VERTEX = EMBERS.vertex
@@ -31,14 +34,18 @@ export const mawBuilder: UltBuilder = {
   skillId: "verdant_maw",
   build(env: UltFxEnv): UltFx {
     const { def, shared, ramp, assets, light } = env;
-    const earth = rampOf("earth");
     const impactAt = ultImpactAtS(def);
     const endS = ultEndS(def);
     const { activeS, lingerS } = def.timeline;
     const keep = env.lowTier ? VFX_LOW_PARTICLE_FRAC : 1;
     const layers = createUltLayers();
     const T = { uT: { value: 0 }, uAge: { value: -1 } };
-    const phase = { uActive: { value: activeS }, uLinger: { value: lingerS } };
+    // uRadius is the sim hitbox (UltDef.radiusM, R-5.13): the seed, vines, thorns and pollen ring stop there.
+    const phase = {
+      uActive: { value: activeS },
+      uLinger: { value: lingerS },
+      uRadius: { value: def.radiusM },
+    };
 
     const seedMat = ultMaterial(
       shared,
@@ -61,29 +68,33 @@ export const mawBuilder: UltBuilder = {
     );
     const vines = layers.add(ground(14, 0.05), vineMat, 1, true);
 
-    // The jaw's axis runs along -z in the file; stand it on its base.
-    const jawGeo = assets.models.maw_jaw!.clone().rotateX(Math.PI / 2);
-    const jawMat = ultMaterial(
-      shared,
-      earth,
-      "ult.maw_jaw",
-      { uAge: T.uAge, ...phase },
-      JAW.vertex,
-      JAW.fragment,
-      {
-        additive: false,
-        depthWrite: true,
-        transparent: false,
-        vertexColors: true,
-        side: DoubleSide,
-      },
-    );
-    const jaw = layers.add(jawGeo, jawMat, 3, true);
+    // The jaw file is a dome bulging toward -z with its rim ring (and teeth) at z = 0: stood as a bowl
+    // (bulge down, rim up) it is the lower jaw; the shader mirrors it for the upper one. Both are
+    // hinged at the back and open toward the aim (+z).
+    const jawGeo = assets.models.maw_jaw!.clone().rotateX(-Math.PI / 2);
+    const jawMaterial = (name: string, upper: number) =>
+      ultMaterial(
+        shared,
+        rampOf("earth"),
+        name,
+        { uAge: T.uAge, ...phase, uUpper: { value: upper }, uScale: { value: JAW_SCALE } },
+        JAW.vertex,
+        JAW.fragment,
+        {
+          additive: false,
+          depthWrite: true,
+          transparent: false,
+          vertexColors: true,
+          side: DoubleSide,
+        },
+      );
+    const jawLower = layers.add(jawGeo, jawMaterial("ult.maw_jaw_lower", 0), 3, true);
+    const jawUpper = layers.add(jawGeo, jawMaterial("ult.maw_jaw_upper", 1), 3, false);
 
     const thornGeo = assets.models.maw_thorn!.clone().rotateX(Math.PI / 2);
     const thornMat = ultMaterial(
       shared,
-      earth,
+      ramp,
       "ult.maw_thorns",
       { uAge: T.uAge, ...phase },
       THORNS.vertex,
@@ -97,7 +108,7 @@ export const mawBuilder: UltBuilder = {
       shared,
       ramp,
       "ult.maw_pollen",
-      { uAge: T.uAge, uActive: phase.uActive },
+      { uAge: T.uAge, uActive: phase.uActive, uRadius: phase.uRadius },
       POLLEN.vertex,
       POLLEN.fragment,
       { premultiplied: true, side: DoubleSide },
@@ -130,6 +141,22 @@ export const mawBuilder: UltBuilder = {
       true,
     );
 
+    const soilMat = ultMaterial(
+      shared,
+      ramp,
+      "ult.maw_soil",
+      { uAge: T.uAge },
+      SOIL.vertex,
+      SOIL.fragment,
+      { additive: false, depthWrite: true, transparent: false },
+    );
+    const soil = layers.add(
+      instanced(assets.chunk, Math.max(1, Math.round(SOIL_COUNT * keep)), 0x50d1),
+      soilMat,
+      2,
+      false,
+    );
+
     const post: UltPost = {
       centre: new Vector3(),
       shockRadiusM: -1,
@@ -150,6 +177,8 @@ export const mawBuilder: UltBuilder = {
       },
       start(cast: UltCast): void {
         layers.group.position.set(cast.x, cast.y, cast.z);
+        // The mouth opens toward the viewer: against the cast-to-camera direction.
+        layers.group.rotation.y = Math.atan2(-cast.fromX, -cast.fromZ);
         post.centre.set(cast.x, cast.y + 0.5, cast.z);
         light.color.setHex(0x8aff4a);
         light.position.set(cast.x, cast.y + 2.5, cast.z);
@@ -168,7 +197,10 @@ export const mawBuilder: UltBuilder = {
         const alive = age < lingerS;
         seed.visible = true;
         vines.visible = true;
-        jaw.visible = age > -0.12 && alive;
+        const standing = age > -0.12 && alive;
+        jawLower.visible = standing;
+        jawUpper.visible = standing;
+        soil.visible = after && age < 1.5;
         thorns.visible = after && alive;
         pollen.visible = after && age < activeS;
         mist.visible = after && age < activeS;
