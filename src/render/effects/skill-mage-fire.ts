@@ -49,11 +49,12 @@ void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float t=uTime+vS.x*10.;f
 /** The baked flame flipbook through the ramp, with a hot pop in its first frames. */
 const FLAME_PUFF_FRAGMENT = /* glsl */ `
 uniform float uRow;
-void main(){float cov=flipCover(vUv,uRow,vT);float v=cov*(1.-vT*.55);
- float a=clamp(cov*1.5,0.,1.)*(1.-smoothstep(.55,1.,vT));
- float pop=pow(max(1.-length((vUv-.5)*2.),0.),2.)*(1.-smoothstep(0.,.35,vT))*uFlash;
+void main(){float cov=flipCover(vUv,uRow,vT);float v=cov*(1.-vT*.5);
+ float a=smoothstep(.2,.55,cov)*(1.-smoothstep(.55,1.,vT));
+ float rim=smoothstep(.12,.4,cov)*(1.-smoothstep(.2,.5,cov))*(1.-smoothstep(.5,1.,vT));
+ float pop=pow(max(1.-length((vUv-.5)*2.),0.),3.)*(1.-smoothstep(0.,.25,vT))*uFlash;
  float sd=softDepth(vZ,.8);
- gl_FragColor=vec4((ramp3(v*.9)*a*2.0+ramp3(.95)*pop*2.6)*sd,a*.5*sd);}`;
+ gl_FragColor=vec4((ramp3(.35+v*.65)*a*1.8+uRim*rim*.5+ramp3(.95)*pop*1.6)*sd,(a*.6+rim*.5)*sd);}`;
 
 /** A scorch speck: dark soot with a glowing crackle that cools. */
 const SPECK_FRAGMENT = /* glsl */ `
@@ -66,16 +67,17 @@ void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float n=fbm(vec3(p*3.,vS.x*9.))
 /** Cinder Bolt's body: a dark lava-cracked core in a smoke trail with embers racing through it. */
 const BOLT_FRAGMENT = /* glsl */ `${BODY_FRAME}
 void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float x=p.x;float rc=length(p);
- float core=smoothstep(1.,.78,rc);
- vec2 vv=voronoiEdge(p*2.2+vS.x*5.);float crack=1.-smoothstep(0.,.22,vv.y);
- float along=clamp(-x/tail,0.,1.);float wid=mix(.8,2.2,along);
+ float disc=1.-smoothstep(.78,1.,rc);float rimBand=smoothstep(.55,.8,rc)*disc;
+ vec2 vv=voronoiEdge(p*2.4+vS.x*5.);float crack=1.-smoothstep(0.,.2,vv.y);
+ float lava=crack*(1.-smoothstep(.7,1.,rc));
+ float along=clamp(-x/tail,0.,1.);float wid=mix(.9,2.0,along);
  float n=fbm(vec3(x*.45+uTime*3.,p.y*.9,uTime*.7+vS.x));
- float sm=clamp(1.-abs(p.y)/(wid*(.45+.9*n)),0.,1.)*(1.-along)*(x<0.?1.:0.);
- float em=smoothstep(.7,.95,fbm(vec3(x*1.4+uTime*9.,p.y*2.5,3.+vS.x)))*sm;
- float halo=pow(max(1.-rc/2.6,0.),2.);
- float sd=softDepth(vZ,.5);
- vec3 rgb=uRim*sm*.5+ramp3(.45+.5*em)*em*1.6+core*(uRim*.5+ramp3(.58)*crack*1.5)+ramp3(.8)*halo*.45;
- gl_FragColor=vec4(rgb*sd,clamp(sm*.6+core*.95,0.,1.)*sd);}`;
+ float sm=clamp(1.-abs(p.y)/(wid*(.5+.8*n)),0.,1.)*(1.-along)*step(x,0.);
+ float em=smoothstep(.68,.92,fbm(vec3(x*1.4+uTime*9.,p.y*2.5,3.+vS.x)))*sm;
+ float halo=pow(max(1.-rc/2.6,0.),2.);float sd=softDepth(vZ,.5);
+ vec3 core=mix(ramp3(.3)*.9,uRim*.6,rimBand)+ramp3(.75)*lava*1.8;
+ vec3 rgb=uRim*sm*.55+ramp3(.5+.45*em)*em*1.8+core*disc+ramp3(.75)*halo*.5;
+ gl_FragColor=vec4(rgb*sd,clamp(sm*.7+disc,0.,1.)*sd);}`;
 
 /** The impact plume: baked smoke (dark) under the baked flame (additive). */
 const PLUME_FRAGMENT = /* glsl */ `
@@ -191,7 +193,7 @@ export function boltFx(
       seed += 1;
       const roll = (seed * 2.399963) % 6.2831853;
       plume.burst(1, h.x, h.y + 0.9, h.z, nowS, 1, roll, 0, 0, look.plumeSize[0]);
-      burstMotes.burst(burstN, h.x, h.y + 0.9, h.z, nowS, 0, 0, 1, 0, look.burstMotion[3] * 1.5);
+      burstMotes.burst(burstN, h.x, h.y + 0.9, h.z, nowS, Math.sin(h.yaw), Math.cos(h.yaw), 1, 0, look.burstMotion[3] * 1.5);
       ground.burst(1, h.x, h.y, h.z, nowS, 0, 0, look.groundRadius, roll, look.groundLife);
     },
   };
@@ -230,7 +232,7 @@ export const cinderBoltBuilder: SkillBuilder = {
       length: 3.2,
       width: 1.2,
       head: 0.86,
-      r0: 0.28,
+      r0: 0.34,
       fragment: BOLT_FRAGMENT,
       motion: [2.6, 1.5, 0.8, 0.7],
       size: [0.2, 0.03, 5, 0.34],

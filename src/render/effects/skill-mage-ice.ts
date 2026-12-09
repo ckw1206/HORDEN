@@ -52,8 +52,8 @@ vec4 iceShade(float inner,float fade){
  vec3 N=facetNormal();vec3 toCam=cameraPosition-vP;float cl=length(toCam);vec3 V=cl>1e-4?toCam/cl:vec3(0.,0.,1.);
  vec3 L=vec3(.28,.88,.4);float f=pow(max(1.-abs(dot(N,V)),0.),2.2);
  float facet=.4+.6*max(0.,dot(N,L));float spec=pow(max(dot(reflect(-L,N),V),0.),24.);
- float v=clamp(.22+facet*.35+f*.6+inner*.35+spec,0.,1.);
- vec3 rgb=ramp3(v)*(.6+.8*inner)+ramp3(1.)*spec*.8*uFlash;
+ float v=clamp(.12+facet*.3+f*.35+inner*.12,0.,.72);
+ vec3 rgb=ramp3(v)*(.8+.3*inner)+ramp3(1.)*spec*.45*uFlash;
  return vec4(rgb*fade,fade);}
 `;
 
@@ -87,7 +87,7 @@ void main(){float along=clamp((uHead-vUv.x)/uHead,0.,1.);float side=abs(vUv.y-.5
  float n=fbm(vec3(vUv.x*5.-uTime*6.,vUv.y*4.,uTime*.8+vS.x));
  float w=mix(.35,.95,along);float body=clamp((1.-side/w)*(.5+n)-along*.5,0.,1.)*step(vUv.x,uHead+.04);
  float sd=softDepth(vZ,.8);float a=smoothstep(.04,.4,body)*sd;
- gl_FragColor=vec4(ramp3(body)*a*1.2+uRim*a*.15,a*.55);}`;
+ gl_FragColor=vec4(ramp3(min(body,.6))*a*1.1+uRim*a*.2,a*.6);}`;
 
 /** The frost ring: SDF with seven crystal spikes, voronoi ice, expanding and freezing. */
 const FROST_RING_FRAGMENT = /* glsl */ `

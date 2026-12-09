@@ -205,22 +205,25 @@ varying vec2 vUv;varying vec4 vS;varying vec4 vA;varying float vAge;varying floa
 const CULL = "gl_Position=vec4(2.,2.,2.,1.);return;";
 
 /**
- * Stretched view-aligned quad along a heading: `aA = (dirX, dirZ, scale, mode)`. `uSize` is its
+ * Stretched view-aligned quad along the heading projected on the screen (never shorter than 0.4 of its length, so a bolt flying along the view still shows): `aA = (dirX, dirZ, scale, mode)`. `uSize` is its
  * length and width at scale 1, `uHead` the fraction of the length ahead of the origin's tail.
  */
 const BODY_VERTEX = /* glsl */ `${VERTEX_HEAD}
 uniform vec2 uSize;uniform float uHead;
 void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=0.;
  if(aA.z<=0.){${CULL}}
- vec3 along=vec3(aA.x,0.,aA.y);vec3 toCam=cameraPosition-aO.xyz;vec3 side=cross(along,toCam);float sl=length(side);
- side=sl>1e-4?side/sl:vec3(0.,1.,0.);
- vec3 p=aO.xyz+along*(uv.x-uHead)*uSize.x*aA.z+side*(uv.y-.5)*uSize.y*aA.z;
- vec4 mv=viewMatrix*vec4(p,1.);vZ=mv.z;gl_Position=projectionMatrix*mv;}`;
+ vec4 mv=viewMatrix*vec4(aO.xyz,1.);
+ vec2 vd=(viewMatrix*vec4(aA.x,0.,aA.y,0.)).xy;float l2=length(vd);
+ vec2 ax=l2>1e-3?vd/l2:vec2(0.,-1.);float stretch=max(l2,.4);
+ vec2 ay=vec2(-ax.y,ax.x);
+ mv.xy+=ax*(uv.x-uHead)*uSize.x*aA.z*stretch+ay*(uv.y-.5)*uSize.y*aA.z;
+ vZ=mv.z;gl_Position=projectionMatrix*mv;}`;
 
 /**
  * Billboard particles ballistic in the shader: `aA = (dirX, dirZ, scale, mode)`; mode 0 is a burst
  * from the origin, 1 a swarm following a body along its heading, 2 a ring front spreading to radius
- * `scale`. `uP = (speed, gravity, drag, life)`, `uQ = (size0, size1, swirl, rise)`.
+ * `scale`, 3 embers orbiting the origin at radius `scale`. A mode 0 burst with a heading in `aA.xy`
+ * throws along it (hit normal). `uP = (speed, gravity, drag, life)`, `uQ = (size0, size1, swirl, rise)`.
  */
 const MOTES_VERTEX = /* glsl */ `${VERTEX_HEAD}
 uniform vec4 uP;uniform vec4 uQ;
@@ -228,6 +231,7 @@ void main(){vUv=uv;vS=aSeed;vA=aA;
  float life=uP.w*(.55+.9*aSeed.w);float age=uTime-aO.w;float t=0.;
  float ang=aSeed.x*6.2831853;float el=.1+.9*aSeed.y;float cr=sqrt(max(1.-el*el,0.));
  vec3 dir=vec3(cos(ang)*cr,el,sin(ang)*cr);float sp=uP.x*(.35+.9*aSeed.z);
+ if(aA.w<.5&&abs(aA.x)+abs(aA.y)>.01)dir=mix(dir,vec3(aA.x,.25,aA.y),.65);
  vec3 pos=aO.xyz;
  if(aA.w<.5){t=age/life;float k=max(uP.z,.001);
   pos+=dir*sp*aA.z*(1.-exp(-k*max(age,0.)))/k;pos.y+=uQ.w*age-.5*uP.y*age*age;}
@@ -235,6 +239,9 @@ void main(){vUv=uv;vS=aSeed;vA=aA;
   float ph=fract(uTime/life+aSeed.w);t=ph;age=ph*life;
   vec3 along=vec3(aA.x,0.,aA.y);vec3 side=vec3(-aA.y,0.,aA.x);float a2=ang+uTime*uQ.z*(.5+aSeed.z);
   pos+=-along*sp*ph*life*.5*aA.z+(side*cos(a2)+vec3(0.,1.,0.)*sin(a2))*uQ.w*(.3+.7*aSeed.y)*(.4+t);}
+ else if(aA.w>2.5){if(aO.w<-1000.){${CULL}}
+  float ph=fract(uTime*.55+aSeed.w);t=ph;age=ph*life;float a3=ang+uTime*uQ.z*(.6+.4*aSeed.y);
+  pos+=vec3(cos(a3),0.,sin(a3))*aA.z*(.55+.45*aSeed.z)+vec3(0.,.15+ph*uQ.w,0.);}
  else{t=age/life;float R=aA.z*(1.-exp(-5.5*max(age,0.)));
   pos+=vec3(cos(ang),0.,sin(ang))*R*(.8+.25*aSeed.y)+dir*sp*max(age,0.)*.25;pos.y+=.15+uQ.w*max(age,0.)*(.4+aSeed.z);}
  vAge=age;vT=t;if(t<0.||t>=1.){${CULL}}

@@ -3,7 +3,7 @@
 // layers, draw footprints read from the ability record, and write finite shader values (R-29.13).
 import { describe, expect, it } from "vitest";
 import type { Mesh, InstancedBufferGeometry, ShaderMaterial } from "three";
-import { flameNova, infernoMaelstrom } from "@/content/abilities";
+import { flameNova, glacialBloom, infernoMaelstrom } from "@/content/abilities";
 import {
   SKILL_BUILDERS,
   SKILL_FX_DEFS,
@@ -121,6 +121,28 @@ describe("layered normal skills — R-25.7", () => {
     )!;
     const r = (ring.geometry as InstancedBufferGeometry).getAttribute("aA");
     expect(r.getZ(0)).toBe(infernoMaelstrom.radiusM);
+    stage.dispose();
+  });
+
+  it("R-5.19: the flame wall and ring reach the radius on the tick the record's first wave lands", () => {
+    expect(flameNova.impactDelayS).toBeGreaterThan(0);
+    const stage = built();
+    const travel = `/${flameNova.impactDelayS!.toFixed(2)}`;
+    const mats = ofSkill(stage, "flame_nova").map((m) => m.material as ShaderMaterial);
+    const timed = mats.filter((m) => m.vertexShader.includes(travel) || m.fragmentShader.includes(travel));
+    expect(timed.length).toBeGreaterThanOrEqual(2);
+    stage.dispose();
+  });
+
+  it("R-5.13: glacial bloom draws its zone at the record's radius", () => {
+    const stage = built();
+    stage.cast("glacial_bloom", 0, 0, 0, 0, 0, 0, false);
+    const radii: number[] = [];
+    for (const m of ofSkill(stage, "glacial_bloom")) {
+      const a = (m.geometry as InstancedBufferGeometry).getAttribute("aA");
+      for (let i = 0; i < a.count; i += 1) radii.push(a.getZ(i));
+    }
+    expect(radii).toContain(glacialBloom.radiusM);
     stage.dispose();
   });
 

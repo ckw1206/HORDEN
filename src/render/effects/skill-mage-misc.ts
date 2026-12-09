@@ -139,7 +139,8 @@ function voltaicArc(env: SkillEnv): SkillFx {
 
 // ----------------------------------------------------------------- Flame Nova
 
-const NOVA_TRAVEL_S = 0.28;
+/** The ring front reaches the radius on the tick the sim applies the burst (R-5.19). */
+const NOVA_TRAVEL_S = Math.max(recordOf("flame_nova").impactDelayS ?? 0, 0.05);
 
 /** The flame wall: an open cylinder racing out to the record's radius, noise scrolled upward. */
 const WALL_VERTEX = /* glsl */ `${SKILL_VERTEX_HEAD}varying vec3 vP;varying vec3 vN;varying float vH;
