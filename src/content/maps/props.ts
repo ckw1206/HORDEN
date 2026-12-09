@@ -132,8 +132,8 @@ export interface PropSet {
 const GROUND_SCALE = { minScale: 0.8, maxScale: 1.4 } as const;
 const PROP_SCALE = { minScale: 0.8, maxScale: 1.3 } as const;
 
-// Footprints: a tree's is its trunk (the first mesh of the model, from the file's own bounds), at
-// least 0.3 m; a rock's is about three quarters of its base. Heights are the models' own.
+// Footprints: a tree's is its trunk, at least 0.3 m; a rock's is about three quarters of its base.
+// Heights are the collider's: a model may be drawn lower than it (the size ladder, `23` §8.1).
 const VERDANT: PropSet = {
   kindBase: 16,
   kinds: [
@@ -150,6 +150,8 @@ const VERDANT: PropSet = {
     { id: "verdant_rock_tall", count: 30, ...PROP_SCALE, solid: { halfM: 0.8, heightM: 2.2 } },
     { id: "verdant_log", count: 30, ...PROP_SCALE, footM: 1.2 },
     { id: "verdant_stump", count: 40, ...PROP_SCALE, footM: 0.8 },
+    { id: "verdant_mushrooms", count: 24, ...PROP_SCALE, footM: 0.8 },
+    { id: "verdant_stone", count: 90, ...GROUND_SCALE, clump: { size: 3, radiusM: 2 } },
   ],
 };
 
@@ -166,6 +168,9 @@ const ASHEN: PropSet = {
     { id: "ashen_rock_large", count: 30, ...PROP_SCALE, solid: { halfM: 0.9, heightM: 0.72 } },
     { id: "ashen_rock_spire", count: 16, ...PROP_SCALE, solid: { halfM: 1.2, heightM: 2.86 } },
     { id: "ashen_stone", count: 1100, ...GROUND_SCALE, clump: { size: 8, radiusM: 4 } },
+    { id: "ashen_dry_grass", count: 340, ...GROUND_SCALE, clump: { size: 5, radiusM: 3 } },
+    { id: "ashen_thorn", count: 56, ...PROP_SCALE, clump: { size: 2, radiusM: 2 }, footM: 0.7 },
+    { id: "ashen_obsidian", count: 32, ...PROP_SCALE, footM: 0.8 },
   ],
 };
 

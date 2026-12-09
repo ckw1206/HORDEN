@@ -412,11 +412,29 @@ pack instead of being built in code. The rules:
 - **Original IP.** The pack's licence does not waive `09` §10.6: nothing recognisably from a
   franchise is imported.
 
-**Built:** the Kenney Nature Kit (CC0) props of the Verdant Wilds and the Ashen Highlands
-(`DECISIONS.md` D-522, `R-27.8`). `tools/models/props/nature.py` is the script,
-`public/assets/models/props/` the files and the provenance record, `render/models/nature-props` the
-per-map registry and `render/scene/nature-props` the loader. A map's props load on first use; until
-a set has loaded (or when it cannot) the code-built props of `09` §10.9 draw.
+**Built:** the props of the Verdant Wilds and the Ashen Highlands are not imported. They are original
+geometry built by `tools/models/props/nature.py` over `tools/models/kit.py` (D-625, replacing the
+Kenney Nature Kit set of D-522), one file each in `public/assets/models/props/` with the record
+`SOURCE.md`, colours read from `palette.ts`, flat facets, positions on a 1/256 m grid and no normals
+(the loader computes one per facet, which keeps each file well under `MODEL_PROP_BYTES_MAX`).
+`render/models/nature-props` is the per-map registry and `render/scene/nature-props` the loader. A
+map's props load on first use; until a set has loaded (or when it cannot) the code-built props of
+`09` §10.9 draw. The rules above for licence, provenance and normalisation still govern any future
+import.
+
+| Group | Verdant Wilds | Ashen Highlands | Height at scale 1, m |
+|---|---|---|---|
+| trees (3 or 4 shapes) | broadleaf, oak, birch tiers, pine | forked dead oak, bare spar, snapped bole | 3.8 to 5.0 |
+| large rocks | mossy boulder, standing stone | basalt columns, broken slabs, needles | 0.7 to 2.8 |
+| bush | berry bush | thorn bush | 0.8 to 0.9 |
+| grass, flowers, small stone | tuft, three flowers, stones | dry tuft, stones | 0.25 to 0.4 |
+| log, stump | log, stump | log, two stumps | 0.45 to 0.65 |
+| signature piece | fairy ring | obsidian shards over an ember crack | 0.4 and 0.95 |
+
+A big prop's trunk or base matches its collider's half-width. Where the size ladder and a collider
+disagree, the collider is unchanged and is the sim's: the birch and pine are drawn 5.0 m under
+colliders of 6.2 and 6.6 m, and the two low rocks stay about as high as their colliders (0.61 and
+0.72 m), under the ladder's 1.0 m for a large rock.
 
 ## 12. Open items
 

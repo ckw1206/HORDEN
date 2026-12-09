@@ -1,5 +1,14 @@
 import { readFileSync } from "node:fs";
-import { Group, InstancedMesh, MeshToonMaterial, type Material } from "three";
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshStandardMaterial,
+  MeshToonMaterial,
+  type Material,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it, vi } from "vitest";
@@ -17,12 +26,12 @@ import {
   requireRegion,
   solidPropInstances,
 } from "@/content/maps";
-import { createNatureProps } from "@/render/scene/nature-props";
+import { createNatureProps, mergedGeometry } from "@/render/scene/nature-props";
 import { createOutlineMaterial, createGradientMap, createToonMaterial } from "@/render/scene/toon";
 import { createProps } from "@/render/scene/props";
 import { fixedTriangles } from "@/render/scene/lod";
 
-/** `23` §11, `R-27.8`: the imported props of the map in play, from the committed files. */
+/** `23` §11, `R-27.8`: the props of the map in play, from the committed files. */
 
 const VERDANT = "map_verdant_wilds";
 const ASHEN = "map_ashen_highlands";
@@ -324,10 +333,12 @@ describe("createNatureProps", () => {
       "verdant_flower_pink",
       "verdant_flower_gold",
       "verdant_flower_white",
+      "verdant_mushrooms",
+      "verdant_stone",
     ]);
     for (const id of ["verdant_bush", "verdant_log", "verdant_stump"])
       expect(ids(false)).toContain(id);
-    expect(seen.ground).toBe(4);
+    expect(seen.ground).toBe(6);
     nature.dispose();
   });
 
@@ -377,5 +388,25 @@ describe("createNatureProps", () => {
   it("13 section 5: the fixed triangle load covers the larger imported set", () => {
     const worst = Math.max(...Object.keys(NATURE_PROPS).map(natureTriangles));
     expect(fixedTriangles().props).toBeGreaterThanOrEqual(worst);
+  });
+});
+
+describe("R-27.8: a prop file with no normals gets one per facet", () => {
+  it("computes flat normals on unshared vertices and keeps the slot colour", () => {
+    const geometry = new BufferGeometry();
+    // two triangles sharing an edge, folded at a right angle
+    geometry.setAttribute(
+      "position",
+      new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], 3),
+    );
+    geometry.setIndex([0, 1, 2, 1, 0, 3]);
+    const scene = new Group();
+    scene.add(new Mesh(geometry, new MeshStandardMaterial()));
+    const merged = mergedGeometry(scene);
+    const normal = merged.getAttribute("normal");
+    expect(normal.count).toBe(6);
+    expect([normal.getX(0), normal.getY(0), normal.getZ(0)]).toEqual([0, 0, 1]);
+    expect([normal.getX(3), normal.getY(3), normal.getZ(3)]).toEqual([0, 1, 0]);
+    expect(merged.getAttribute("color").count).toBe(6);
   });
 });
