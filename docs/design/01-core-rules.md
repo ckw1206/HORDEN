@@ -43,7 +43,7 @@ _Why: single authoritative conversion point keeps balance numbers readable and r
 - Region 2 gate: the **regional Guardian** `guardian_rootbeast` (R-12, R-13).
 - Region 3 gate: the **final boss** `finalboss_rootheart` (R-12, R-13). Defeating it completes the run.
 
-**R-1.9 — Portal.** On a region's gate clear (or wave-region completion for region 1), a portal spawns at the region's `portalAnchor` (R-13.4). A portal is activated by the player standing within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S = 1.5` s continuously (charge resets to zero if the player leaves the radius). On activation the run transitions to `REGION_TRANSITION` and the next region loads.
+**R-1.9 — Portal.** On a region's gate clear (or wave-region completion for region 1), a portal spawns at the region's `portalAnchor` (R-13.4). A portal is activated by the player walking into it: being within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S = 0.8` s continuously (charge resets to zero if the player leaves the radius). The player need not stop; the HUD prompt reads "走進傳送門" and the portal's ring fills over the charge (D-628). On activation the run transitions to `REGION_TRANSITION` and the next region loads.
 
 **R-1.10 — Between-region reward.** On each portal entry the player is granted a **region clear reward**: a level-up choice (R-9.8) is forced, and `ESSENCE_REGION_CLEAR = 20` Essence is banked (R-15.3). Regions 2 and 3 additionally apply their difficulty step (R-13.6). The region clear reward is granted once per portal entry, so a Classic run grants it exactly twice (region 1 to region 2, and region 2 to region 3); the third region is the final-boss region and is rewarded by the run-completion reward (R-15.3), not by a third region-clear award.
 
@@ -1056,7 +1056,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `ELITE_WAVE_BUDGET_MULT` | 1.5 | × | R-1.7 |
 | `ELITE_WAVE_GUARANTEED_ELITES` | 1 | count | R-1.7 |
 | `PORTAL_ACTIVATION_RADIUS_M` | 3.0 | m | R-1.9 |
-| `PORTAL_CHARGE_TIME_S` | 1.5 | s | R-1.9 |
+| `PORTAL_CHARGE_TIME_S` | 0.8 | s | R-1.9 |
 | `ESSENCE_REGION_CLEAR` | 20 | Essence | R-1.10 |
 | `SURVIVAL_ELITE_PERIOD_S` | 60 | s | R-1.12 |
 | `SURVIVAL_ELITE_BUDGET_MULT` | 2.0 | × | R-1.12 |

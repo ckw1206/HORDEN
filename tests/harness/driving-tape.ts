@@ -22,7 +22,7 @@
  * ## The two jobs a campaign input has to do, and why one rule cannot do both
  *
  * A region advances only when the player stands inside
- * `PORTAL_ACTIVATION_RADIUS_M` of a `portalAnchors` entry for 90 contiguous
+ * `PORTAL_ACTIVATION_RADIUS_M` of a `portalAnchors` entry for 48 contiguous
  * ticks (`sim/stage/portal.ts`), and it only clears if enemies die. Measured in
  * this change, the two naive single-rule tapes each fail for opposite reasons:
  *
@@ -103,7 +103,7 @@ export const DRIVE_FIGHT_TICKS = 7000;
 
 /**
  * Ticks spent on the portal anchor each cycle. `PORTAL_CHARGE_TICKS_REQUIRED`
- * is 90, so this is ~55× the charge: the leg must be long enough to (a) walk
+ * is 48, so this is ~100× the charge: the leg must be long enough to (a) walk
  * the ~35 m to the anchor after mid-map FIGHT-leg displacement and (b) hold in
  * the radius while the automatic fire defends the position.
  */

@@ -661,12 +661,12 @@ The full Classic run as a node/edge sequence from character confirmation to end.
 | 2 | `WAVE_ACTIVE` waves 1–4 (`RUN_ACTIVE`) | `REGION_ENTER` / `WAVE_COMPLETE` | wave timer (`WAVE_DURATION_S` ×4) | ~120 s | no |
 | 3 | Elite wave 5 (`RUN_ACTIVE`, elite `waveSpawnMult`) | `WAVE_COMPLETE` | wave timer | ~30 s | no |
 | 4 | `REGION_COMPLETE` → `PORTAL_SPAWNED` (region 1) | wave 5 done | `INTER_WAVE_PAUSE_S` | ~3 s | no |
-| 5 | `PORTAL_CHARGING` (region 1) | player in radius | `PORTAL_CHARGE_TIME_S` contiguous | ~1.5 s | no |
+| 5 | `PORTAL_CHARGING` (region 1) | player in radius | `PORTAL_CHARGE_TIME_S` contiguous | ~0.8 s | no |
 | 6 | `REGION_TRANSITION` → region 2 + forced level-up | portal activated | choice made | ~2 s + choice | no |
 | 7 | `WAVE_ACTIVE` waves 1–4 (region 2, lava, region 2's `regionMult`) | `RUN_ACTIVE` | wave timer ×4 | ~120 s | no |
 | 8 | Elite wave 5 (region 2) | `WAVE_COMPLETE` | wave timer | ~30 s | no |
 | 9 | `GATE_ENCOUNTER` `guardian_rootbeast` → session `BOSS_INTRO` | wave 5 done | `BOSS_INTRO_S` then boss death | ~3 s + fight | no |
-| 10 | `PORTAL_SPAWNED` → `PORTAL_CHARGING` (region 2) | Guardian dead | `PORTAL_CHARGE_TIME_S` | ~1.5 s | no |
+| 10 | `PORTAL_SPAWNED` → `PORTAL_CHARGING` (region 2) | Guardian dead | `PORTAL_CHARGE_TIME_S` | ~0.8 s | no |
 | 11 | `REGION_TRANSITION` → region 3 + forced level-up (region 3's `regionMult`) | portal activated | choice made | ~2 s + choice | no |
 | 12 | `FINAL_REGION` (`RUN_ACTIVE`, small arena, spikes) | transition | player crosses `BOSS_TRIGGER_RADIUS_M` | player-driven | no |
 | 13 | `GATE_ENCOUNTER` `finalboss_rootheart` → `BOSS_INTRO` | trigger radius passed | 3 phases + boss death | ~3 s + fight | no |
