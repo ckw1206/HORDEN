@@ -772,13 +772,12 @@ Per `10-modules.md` §3.1, all presentation and data assets live under `public/a
 ```text
 public/assets/
 ├── models/
-│   ├── player/<creatureId>.glb            # emberling, aquafin, thornback (init brief §20.1)
-│   ├── enemies/<archetypeId>.glb          # basic_crawler, fast_skitter, tank_bulwark,
-│   │                                      #   ranged_spitter, explosive_bloom, elite_alpha, elite_stormshell
+│   ├── characters/<classId>.glb           # the three player classes (R-27.5, 23 §8)
+│   ├── enemies/<objectId>.glb             # the eight rigged horde models (R-27.17)
 │   ├── bosses/<bossId>.glb                # guardian_rootbeast, finalboss_rootheart
 │   ├── projectiles/<projectileId>.glb     # fireball, spitter_bolt, ...
 │   ├── summons/<summonId>.glb
-│   └── props/<propKindId>.glb             # instanced decorations + interactives
+│   └── props/<propId>.glb                 # instanced map props (R-27.8, 23 §11)
 ├── textures/
 │   ├── characters/<assetId>_{albedo|normal|orm}.ktx2
 │   ├── props/<assetId>_{albedo|orm}.ktx2
@@ -815,11 +814,13 @@ Every GLB is authored to the same contract; asset intake rejects a file that vio
 | **Pivot** | At the **feet centre** — origin at the ground-contact point between the feet, horizontally at the capsule centre | An instance's origin is the entity's XZ position; `y = 0` is the ground; no per-asset pivot correction at runtime |
 | **Scale** | Uniform 1.0; the mesh is authored at its real size | Anchors the triangle/texture budgets to a known size |
 | **Animation naming** | Clips named from a fixed set: `idle`, `move`, `attack`, `cast`, `hit`, `death` (`R-27.4`); bosses add `windup`, `active`, `recovery`, `phase_break`. One clip per name per asset | The render layer selects by name; no per-asset animation wiring |
-| **Materials** | glTF PBR metallic-roughness only; **≤ 2 materials per enemy/projectile mesh**, ≤ 4 per boss (phase swap) | Material count drives draw calls under instancing (`13` §7.1) |
-| **Textures** | Power-of-two; max **2048²** per texture (`13` §7.6); albedo + optional normal/ORM/emissive; no textures authored only for close-up detail the game never shows | Texture-memory budget (`13` §7.6) and low-poly look |
+| **Materials** | Flat `slot_<token>` materials of palette colours only (`R-27.5`, `R-27.8`): at most `MODEL_GLTF_MATERIALS_MAX` per glTF model, at most 4 per boss (`23` §8) | Material count drives draw calls under instancing (`13` §7.1) |
+| **Textures** | None authored (`R-27.5`, `R-27.8`, `R-27.17`): colour comes from the palette slot of each material, so there is no texture memory to budget (`13` §7.6 applies only if a texture is ever added) | Texture-memory budget (`13` §7.6) and low-poly look |
 | **Triangles** | Per asset class (below), which sum inside the `13` §7.2 frame budget | `13` §7.2 is the ceiling; per-asset budgets are its division |
 | **Skeleton** | The bone caps are `MODEL_BONES_ENEMY_MAX` and `MODEL_BONES_HERO_MAX` (`R-27.5`); bones named `head`, `leg_l`, `leg_r` (and the `arm_l`/`arm_r` pair, `tail`) exist (`R-27.2`, `R-27.6`; `23` §8). Bone count is a `13` §2.1 animation-budget input | Keeps skinning cost inside `PERF_ANIMATION_BUDGET_MS` |
 | **Original IP** | §10.6; confirmed at intake | AGENTS §5 |
+
+**Where the rulebook sets a row it wins:** a rigged horde model (every non-boss enemy, an elite included) is held to `MODEL_ENEMY_TRIANGLES_MAX` and `MODEL_ENEMY_COARSE_TRIANGLES_MAX` (`R-27.17`), a map prop to `MODEL_PROP_TRIANGLES_MAX` (`R-27.8`) and a player class to `MODEL_PLAYER_TRIANGLES_MAX` (`R-27.5`); the rows below that are larger are ceilings no shipped model reaches.
 
 **Per-asset triangle budgets** (**new (this document)**, constrained so that a worst-case frame fits `13` §7.2's `PERF_TRIANGLE_BUDGET_HIGH = 1,500,000`):
 

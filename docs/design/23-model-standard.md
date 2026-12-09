@@ -220,16 +220,18 @@ the render snapshot's loot row names only its lane (`02` §9.1), and the bridge 
 flat picture is needed (`08` §3.2: HTML and CSS only, never a canvas). The camp portrait is
 the turntable of §8 below.
 
-**Bosses.** `guardian_rootbeast` (a hunched, thorned forest brute) and `finalboss_rootheart`
-(a tall crowned archfiend around a glowing root-heart) are built by
+**Bosses.** `guardian_rootbeast` (a wide, hunched root colossus with antlers, moss and burning sap) and `finalboss_rootheart`
+(a tall robed archfiend with an open ribcage round a glowing root-heart, a crown of spires and a broken halo) are built by
 `tools/models/bosses/<boss>.py` over `tools/models/bosses/boss_common.py` (`tools/models/bosses/build.sh`
 builds both into `public/assets/models/bosses/<boss>.glb`). Nothing is imported: the meshes are
-original, from tapered cones, spheres and boxes, each weighted to one bone, in four palette
-slots (the boss cap of `09` §11.3); the skeleton is generated from a table of points; the
+original, built with the shared shape kit (`tools/models/kit.py`): organic masses fused by voxel
+remesh with weights blended across the joints, and hard details (horns, plates, thorns, ridges,
+crystals) laid on them, in four palette tokens (the boss cap of `09` §11.3; the Rootbeast `boss_bark`,
+`boss_moss`, `demon_horn`, `boss_glow`, the Rootheart `boss_dark`, `boss_main`, `demon_horn`, `boss_heart`); the skeleton is generated from a table of points; the
 ten clips (`idle`, `move`, `attack`, `cast`, `hit`, `death`, `windup`, `active`, `recovery`,
 `phase_break`) are authored from poses, with the body lifted at every key so no vertex goes
-below the ground. As built: Rootbeast 1,892 triangles, 21 bones, about 220 KB (a three-bone
-`tail`); Rootheart 1,502 triangles, 18 bones, about 198 KB. `tests/unit/render/models/bosses-glb.test.ts`
+below the ground. Each is drawn on the size ladder (3.5 to 4.5 m): the Rootbeast 18,814 triangles, 21 bones, about 466 KB, 4.07 m tall
+(a three-bone `tail`); the Rootheart 13,996 triangles, 18 bones, about 352 KB, 4.4 m with its halo. `tests/unit/render/models/bosses-glb.test.ts`
 reads the committed files and runs the validator as a boss.
 
 **Runtime** (`09` §3.3 path 1: one player and one or two bosses are below

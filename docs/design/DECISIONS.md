@@ -3121,3 +3121,12 @@
 - **Also:** `common.export` no longer fails on a clip that `bake_clip` did not record, so the boss builds export again.
 - **Owner to confirm:** antlers and shoulder thorns overhang the collider's width by more than before.
 - **Reversal:** restore the script, `boss_common.py` and the file from the commit before this one.
+
+## D-627 — The Rootheart is remodelled as a robed archfiend with an open ribcage and a halo (R-27.4, R-27.5, 23 §8)
+
+- **Source:** the owner's model-polish instruction (December 2026): both bosses are too crude; original work only.
+- **Decision:** the same 18-bone rig and ten clips carry a new mesh built with the shape kit: a narrow dark body, an open ribcage of pale roots round a faceted heart, a masked face with a crown of spires and swept horns, layered pauldrons, forearm crystals, long talons, a robe of root petals and a broken thorned halo. Four tokens: `boss_dark`, `boss_main`, `demon_horn`, `boss_heart`. Drawn at 0.88 of the layout size so the halo fits the ladder.
+- **Measured:** 13,996 triangles, about 352 KB; rebuild is byte-identical.
+- **Docs:** `09` §11.1 and §11.3 now follow `R-27.5`, `R-27.8` and `R-27.17` where they disagreed (materials, textures, folder names, triangle rows); the rulebook wins.
+- **Owner to confirm:** the halo is detached geometry floating behind the shoulders; the robe petals follow the pelvis only.
+- **Reversal:** restore the script and file from the commit before this one.
