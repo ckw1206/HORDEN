@@ -191,6 +191,32 @@ describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
 });
 
 describe("verdant_maw — Thornback (R-5.16)", () => {
+  /** Steps a tick at a time; the tick offset from the cast at which the first guardian is live, or -1. */
+  function spawnOffset(cancelAt: number | null): number {
+    const h = newHarness(undefined, true);
+    const caster = casterHandleFor(h.sim)!;
+    equip(h.sim, [], verdantMaw);
+    h.step(10, pressAt([3]));
+    const store = summonStoreFor(h.sim.world);
+    const start = h.drainEvents().find((e) => e.kind === "UltimateUsed")!.tick;
+    expect(store.liveCount()).toBe(0);
+    for (let i = 0; i < secondsToTicks(2); i += 1) {
+      if (cancelAt === i) h.sim.world.queues.destroy.destroy(caster);
+      h.step(1, pressAt([]));
+      if (store.liveCount() > 0) return h.sim.world.tick - start;
+    }
+    return -1;
+  }
+
+  it("R-5.20: no guardian at the cast, one exactly secondsToTicks(impactDelayS) later", () => {
+    const at = spawnOffset(null);
+    expect(at).toBe(secondsToTicks(verdantMaw.impactDelayS!));
+  });
+
+  it("R-5.20: a caster gone before the due tick cancels the spawn", () => {
+    expect(spawnOffset(5)).toBe(-1);
+  });
+
   it("R-5.19: the guardian's damage zone starts impactDelayS after the cast", () => {
     const h = newHarness(undefined, true);
     const unit = spawnDummy(h.sim, 0, 1.5);
@@ -213,6 +239,8 @@ describe("verdant_maw — Thornback (R-5.16)", () => {
     h.step(10, pressAt([3]));
     expect(used(h.drainEvents(), "verdant_maw")).toBe(1);
     const store = summonStoreFor(h.sim.world);
+    expect(store.liveCount()).toBe(0); // R-5.20: it spawns at impactDelayS
+    h.step(secondsToTicks(1), pressAt([]));
     expect(store.liveCount()).toBe(1);
     h.step(secondsToTicks(12) + 5, pressAt([]));
     expect(store.liveCount()).toBe(0);

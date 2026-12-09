@@ -3214,3 +3214,10 @@
 - **Decision:** `quickening_gale` (self buff, tornado, no damage, so no delay), `sundering_arc` (cone, `impactDelayS` 0.7 delays the cone strike as one sector zone wave, R-5.19) and `verdant_maw` (summon; `impactDelayS` 0.9 delays only its damage zone, the summon entity itself still spawns at the cast: owner to confirm whether the entity spawn should also be delayed) are staged; models come from `assets/ultimates/*.glb` through `UltAssets.models`; one light shared by all staged ultimates.
 - **Evidence:** `tests/render/vfx/ult-stage.test.ts`, `tests/unit/abilities/ultimates.test.ts`, frames `docs/design/23-mockups/ingame/`.
 - **Reversal:** revert the commits.
+
+## D-633 — Verdant Maw guardian spawns on the bite
+- **Source:** owner approval 2026-12-09.
+- **Decision:** pending spawn is a zone-pool record with a summon flag (no new store, hashed); `spawnSummons` moved to `sim/abilities/summon-spawn.ts` to avoid an import cycle.
+- **Rulebook:** R-5.20 added.
+- **Evidence:** `tests/unit/abilities/ultimates.test.ts` (R-5.20 tests), determinism hash tests.
+- **Reversal:** remove `impactDelayS` from `verdant_maw`.
