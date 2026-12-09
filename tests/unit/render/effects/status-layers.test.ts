@@ -78,7 +78,7 @@ const countOf = (b: StatusLayerBuffers, prim: string): number =>
   b.counts[VFX_PRIMS.indexOf(prim as never)]!;
 
 describe("status layers (R-30.10)", () => {
-  it("each layered status draws its parts and the others draw none", () => {
+  it("R-30.10: each layered status draws its parts and the others draw none", () => {
     const frame = frameOf([[3, 0]]);
     for (const kind of ["Burn", "Poison", "Freeze", "Slow", "Vulnerability", "Shock"] as const) {
       const { fx, layers } = rig(frame, [kind]);
@@ -224,7 +224,7 @@ describe("status layers (R-30.10)", () => {
 });
 
 describe("status moments (R-30.11)", () => {
-  it("play in range only, coalesce on one body and share one capped set", () => {
+  it("R-30.11: play in range only, coalesce on one body and share one capped set", () => {
     const pool = createEffectPool();
     const far = STATUS_FX_RANGE_M + 1;
     expect(playStatusMoment(pool, STATUS_MOMENT.SHATTER, handleOf(1), far, 0, 0, 0, 0)).toBe(false);
