@@ -231,7 +231,7 @@ crystals) laid on them, in four palette tokens (the boss cap of `09` §11.3; the
 ten clips (`idle`, `move`, `attack`, `cast`, `hit`, `death`, `windup`, `active`, `recovery`,
 `phase_break`) are authored from poses, with the body lifted at every key so no vertex goes
 below the ground. Each is drawn on the size ladder (3.5 to 4.5 m): the Rootbeast 18,814 triangles, 21 bones, about 466 KB, 4.07 m tall
-(a three-bone `tail`); the Rootheart 13,996 triangles, 18 bones, about 352 KB, 4.4 m with its halo. `tests/unit/render/models/bosses-glb.test.ts`
+(a three-bone `tail`); the Rootheart 14,092 triangles, 18 bones, about 353 KB, 4.4 m with its halo. `tests/unit/render/models/bosses-glb.test.ts`
 reads the committed files and runs the validator as a boss.
 
 **Runtime** (`09` §3.3 path 1: one player and one or two bosses are below

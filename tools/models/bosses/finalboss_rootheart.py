@@ -185,6 +185,12 @@ def robe_and_halo(b):
     for ang in (0.6, 1.3, 2.1, 2.75, 3.6, 4.4, 5.2):
         pos = centre + Vector((1.1 * math.cos(ang) * 0.0, 0, 0)) + Vector((0.78 * math.cos(ang), 0.0, 0.78 * math.sin(ang)))
         b.add(k.bm_crystal(pos, pos + Vector((0.0, -0.04, 0.0)) + Vector((0.07 * math.cos(ang), 0, 0.2)), 0.05, 5, twist=0.3), HEART, "spine_02")
+    # spokes: roots grow from the nape up to the upper arc, so the halo is held to the body
+    nape = V(0, -0.3, 3.4)
+    for ang in (0.75, 1.5708, 2.39):
+        on = centre + Vector((1.1 * math.cos(ang), 0, 1.1 * math.sin(ang)))
+        mid = nape.lerp(on, 0.5) + Vector((0, -0.12, 0))
+        b.add(k.bm_tube([nape, mid, on], [0.1, 0.07, 0.07], 6), MAIN, "spine_02")
     # struts joining the halo to the back
     for sx in (1, -1):
         b.add(k.bm_tube([V(sx * 0.2, -0.3, 3.0), V(sx * 0.7, -0.5, 3.1), V(sx * 1.2, -0.55, 3.35)], [0.08, 0.075, 0.05], 6),
