@@ -7,5 +7,5 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${OUT_DIR:-$HERE/../../../public/assets/models/bosses}"
 mkdir -p "$OUT"
 for b in guardian_rootbeast finalboss_rootheart; do
-  "$BLENDER" --background --python "$HERE/$b.py" -- --out "$OUT/$b.glb" ${1:+--preview "$1"}
+  "$BLENDER" --background --factory-startup --python-exit-code 1 --python "$HERE/$b.py" -- --out "$OUT/$b.glb" ${1:+--preview "$1"}
 done

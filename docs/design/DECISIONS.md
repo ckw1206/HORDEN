@@ -3145,3 +3145,38 @@
 - **Source:** a live capture at the `R-1.22` floor: below `BOSS_ROW_MIN_PX` the banner took the boss's row under the minimap and covered the player. The design system asks for nothing opaque over the centre.
 - **Decision:** from `BANNER_BESIDE_MIN_PX` of HUD width and with no boss up, the banner sits between the two corners and wraps its text. A narrower HUD (a large UI scale) and every boss fight keep D-572's placement.
 - **Reversal:** delete the `BANNER_BESIDE_MIN_PX` container query in `ui/hud/hud-css.ts`.
+
+## D-624 — The horde is finished by a second build step: palette-token colours, a size ladder, new detail and an original Gloomlord (R-27.17, 09 §10.2, §10.8; amends D-553)
+
+- **Source:** the owner's model-polish instruction (December 2026): keep the cute cartoon style, polish toward more real forms with more variety, put enemy colours on palette tokens, apply the size ladder of the model spec, remove the source pack's leftover props, and make the elite distinct instead of a scaled crawler.
+- **Decision:** `tools/models/horde.py` finishes the eight shipped files from the base files `enemies.py` builds, which are now committed in `tools/models/base/enemies/`. Hand weapons, the floating ring, the wide hat, the earring and the crest are removed. Every material is a palette token, at most six a model; nine tokens are added (`09` §10.8). Standing heights follow the ladder in `23` §8.1; colliders, speeds and the sim are unchanged, so a model's drawn height now differs from its collider height. `elite_alpha` keeps only the pack's skeleton and clips; its body is original.
+- **Measured:** `lod0` 1,499 to 1,500 triangles and `lod1` 466 to 489; files 197 to 208 KB of the 220 KB cap (`R-27.17`). `render/scene/lod` worst case: High 1,204,000 at 320 (unchanged), Medium 798,935 at 161 (was 798,176 at 160), Low 398,689 at 7 (was 399,624 at 6).
+- **Owner to confirm:** the nine new colours and the heights.
+- **Reversal:** restore the eight `.glb` files and `ENEMY_MODEL_FILES` from the commit before this one.
+
+## D-625 — The map props are original geometry with more variety; the Kenney set is removed (R-27.8, 23 §11; supersedes the source of D-522)
+
+- **Source:** the owner's model-polish instruction (December 2026): keep the props' style, polish toward more real forms with more variety, apply the model spec's size ladder; no new third-party assets. The Kenney source pack is not available to rebuild from.
+- **Decision:** `tools/models/props/nature.py` builds every prop from numbers. Verdant gains a fairy ring and small stones (15 kinds, `MODEL_PROP_SET_MAX`); Ashen gains dry grass, a thorn bush and obsidian shards (13 kinds). The new kinds are decoration, appended after the existing ones, so no collider, placement of an existing kind or sim outcome changes. The files carry no normals; the loader computes flat ones.
+- **Colliders unchanged:** `content/maps/props` `solid` entries are as before, so the birch and pine are drawn lower than their colliders and the low rocks stay under the ladder's large-rock height.
+- **Measured:** at most 220 triangles and 6 KB a file; 24 draw calls a map. Whole-map triangles 67,760 (Verdant) and 68,062 (Ashen), under the 80,000 of the test. `render/scene/lod` caps: High 320, Medium 160, Low 7.
+- **Owner to confirm:** the two collider and ladder mismatches above; `R-30.5`'s examples of low ground cover now also include the fairy ring and the Verdant stones.
+- **Reversal:** restore the prop files, `content/maps/props`, `render/models/nature-props` and the provenance record from the commit before this one.
+
+## D-626 — The Rootbeast is remodelled: a fused root body, carved detail and a size on the ladder (R-27.4, R-27.5, 23 §8; supersedes the mesh of D-516 for this boss)
+
+- **Source:** the owner's model-polish instruction (December 2026): both bosses are too crude and get a total redesign in Blender; original work only.
+- **Decision:** the same 21-bone rig and ten authored clips carry a new mesh: voxel-fused bark masses with weights blended across the joints, bark cords and back roots, a horned skull mask with a fanged maw, branching antlers, a moss mantle with hanging beards, a sapling on the hump, thorns, claws, shelf fungus and burning sap in the chest. Four palette tokens: `boss_bark`, `boss_moss`, `demon_horn`, `boss_glow`.
+- **Measured:** 18,814 triangles, about 466 KB, 4.07 m tall and 3.83 m wide at rest (before: 3.95 and 3.41). The collider is unchanged.
+- **Also:** `common.export` no longer fails on a clip that `bake_clip` did not record, so the boss builds export again.
+- **Owner to confirm:** antlers and shoulder thorns overhang the collider's width by more than before.
+- **Reversal:** restore the script, `boss_common.py` and the file from the commit before this one.
+
+## D-627 — The Rootheart is remodelled as a robed archfiend with an open ribcage and a halo (R-27.4, R-27.5, 23 §8)
+
+- **Source:** the owner's model-polish instruction (December 2026): both bosses are too crude; original work only.
+- **Decision:** the same 18-bone rig and ten clips carry a new mesh built with the shape kit: a narrow dark body, an open ribcage of pale roots round a faceted heart, a masked face with a crown of spires and swept horns, layered pauldrons, forearm crystals, long talons, a robe of root petals and a broken thorned halo. Four tokens: `boss_dark`, `boss_main`, `demon_horn`, `boss_heart`. Drawn at 0.88 of the layout size so the halo fits the ladder.
+- **Measured:** 14,092 triangles, about 353 KB; rebuild is byte-identical.
+- **Docs:** `09` §11.1 and §11.3 now follow `R-27.5`, `R-27.8` and `R-27.17` where they disagreed (materials, textures, folder names, triangle rows); the rulebook wins.
+- **Owner to confirm:** the halo is held to the nape by three spokes; the robe petals follow the pelvis only.
+- **Reversal:** restore the script and file from the commit before this one.

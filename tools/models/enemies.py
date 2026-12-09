@@ -466,4 +466,5 @@ def main():
             build(a, eid, spec)
 
 
-main()
+if __name__ == "__main__":
+    main()

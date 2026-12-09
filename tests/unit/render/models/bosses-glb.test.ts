@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { Mesh, Vector3 } from "three";
+import { Box3, Mesh, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it } from "vitest";
 import { summarizeGltf, validateGltfCharacter } from "@/render/models";
+import { PALETTE_HEX, PALETTE_LINEAR } from "@/render/models/palette";
 
 /**
  * R-27.1, R-27.2, R-27.4, R-27.5, R-27.6 for the committed boss models (`23` §8): each `.glb` is
@@ -62,6 +63,46 @@ describe.each(BOSSES)("%s.glb", (id) => {
     expect(x("arm_l")).toBeGreaterThan(0.1);
     expect(x("leg_r")).toBeLessThan(-0.1);
     expect(x("arm_r")).toBeLessThan(-0.1);
+  });
+
+  it("09 §10.8: every slot is a palette token in that token's colour", async () => {
+    const { gltf } = await load(id);
+    let slots = 0;
+    gltf.scene.traverse((n) => {
+      const m = n as Mesh;
+      if (m.isMesh !== true) return;
+      const material = m.material as unknown as {
+        name: string;
+        color: { r: number; g: number; b: number };
+      };
+      const token = material.name.replace(/^slot_/, "").replace(/[.][0-9]+$/, "");
+      expect(token in PALETTE_HEX, material.name).toBe(true);
+      expect(token).not.toBe("warning");
+      const want = PALETTE_LINEAR[token as keyof typeof PALETTE_LINEAR];
+      expect(Math.abs(material.color.r - want[0]), token).toBeLessThan(0.004);
+      expect(Math.abs(material.color.g - want[1]), token).toBeLessThan(0.004);
+      expect(Math.abs(material.color.b - want[2]), token).toBeLessThan(0.004);
+      slots += 1;
+    });
+    expect(slots).toBeGreaterThan(1);
+  });
+
+  it("23 §8: stands 3.5 to 4.5 m on the size ladder, feet on the ground", async () => {
+    const { gltf } = await load(id);
+    gltf.scene.updateMatrixWorld(true);
+    const box = new Box3();
+    const v = new Vector3();
+    gltf.scene.traverse((n) => {
+      const m = n as SkinnedMesh;
+      if (m.isSkinnedMesh !== true) return;
+      const position = m.geometry.getAttribute("position");
+      for (let i = 0; i < position.count; i += 1)
+        box.expandByPoint(m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld));
+    });
+    expect(box.min.y).toBeGreaterThan(-0.03);
+    expect(box.min.y).toBeLessThan(0.05);
+    expect(box.max.y - box.min.y).toBeGreaterThanOrEqual(3.5);
+    expect(box.max.y - box.min.y).toBeLessThanOrEqual(4.55);
   });
 
   it("R-27.4: the validator fails this model without a boss clip (negative control)", async () => {

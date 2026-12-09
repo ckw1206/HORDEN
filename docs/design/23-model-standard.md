@@ -220,16 +220,18 @@ the render snapshot's loot row names only its lane (`02` §9.1), and the bridge 
 flat picture is needed (`08` §3.2: HTML and CSS only, never a canvas). The camp portrait is
 the turntable of §8 below.
 
-**Bosses.** `guardian_rootbeast` (a hunched, thorned forest brute) and `finalboss_rootheart`
-(a tall crowned archfiend around a glowing root-heart) are built by
+**Bosses.** `guardian_rootbeast` (a wide, hunched root colossus with antlers, moss and burning sap) and `finalboss_rootheart`
+(a tall robed archfiend with an open ribcage round a glowing root-heart, a crown of spires and a broken halo) are built by
 `tools/models/bosses/<boss>.py` over `tools/models/bosses/boss_common.py` (`tools/models/bosses/build.sh`
 builds both into `public/assets/models/bosses/<boss>.glb`). Nothing is imported: the meshes are
-original, from tapered cones, spheres and boxes, each weighted to one bone, in four palette
-slots (the boss cap of `09` §11.3); the skeleton is generated from a table of points; the
+original, built with the shared shape kit (`tools/models/kit.py`): organic masses fused by voxel
+remesh with weights blended across the joints, and hard details (horns, plates, thorns, ridges,
+crystals) laid on them, in four palette tokens (the boss cap of `09` §11.3; the Rootbeast `boss_bark`,
+`boss_moss`, `demon_horn`, `boss_glow`, the Rootheart `boss_dark`, `boss_main`, `demon_horn`, `boss_heart`); the skeleton is generated from a table of points; the
 ten clips (`idle`, `move`, `attack`, `cast`, `hit`, `death`, `windup`, `active`, `recovery`,
 `phase_break`) are authored from poses, with the body lifted at every key so no vertex goes
-below the ground. As built: Rootbeast 1,892 triangles, 21 bones, about 220 KB (a three-bone
-`tail`); Rootheart 1,502 triangles, 18 bones, about 198 KB. `tests/unit/render/models/bosses-glb.test.ts`
+below the ground. Each is drawn on the size ladder (3.5 to 4.5 m): the Rootbeast 18,814 triangles, 21 bones, about 466 KB, 4.07 m tall
+(a three-bone `tail`); the Rootheart 14,092 triangles, 18 bones, about 353 KB, 4.4 m with its halo. `tests/unit/render/models/bosses-glb.test.ts`
 reads the committed files and runs the validator as a boss.
 
 **Runtime** (`09` §3.3 path 1: one player and one or two bosses are below
@@ -287,7 +289,7 @@ roster `objectId`, and are drawn with **instanced skinning** over a **baked bone
 
 | Step | Where | What |
 |---|---|---|
-| Build | `tools/models/enemies.py` (Blender, `tools/models/enemies.sh`) | a monster of the CC0 Quaternius Ultimate Monsters, `Big` folder (`public/assets/models/enemies/SOURCES.md`); its atlas colours become flat `slot_<name>` materials; fingers folded into the hands, joints renamed to the standard's names, the clips `idle`, `move`, `attack`, `cast`, `hit`, `death` sampled at 30 fps, `lod0` and `lod1` decimated, the model scaled to its collider, `strideM` measured and written to the armature |
+| Build | `tools/models/enemies.py`, then `tools/models/horde.py` (Blender; `enemies.sh`, `horde.sh`) | the base file of each enemy (a monster of the CC0 Quaternius Ultimate Monsters, `Big` folder: rig, the clips `idle`, `move`, `attack`, `cast`, `hit`, `death` at 30 fps, `strideM`; committed in `tools/models/base/enemies/`), then the finishing pass described below |
 | Load | `render/models/gltf` (`loadCharacterGltf`, role `enemy`) then `render/models/enemy-models` (`bakeEnemy`) | the glTF standard as an enemy, then `R-27.17`; every clip is sampled once into a float texture (3 texels per bone, one row per frame) and each level's primitives are merged into one geometry with a vertex colour per slot and four bone indices and weights |
 | Draw | `render/scene/baked-skin`, `render/scene/enemy-actors`, the lane's `InstancedMesh` in `create-run-renderer` | the vertex shader reads the rows it needs from the texture and skins the vertex; one body mesh, one outline hull (built from the coarse level) and one coarse mesh per lane, whatever the crowd |
 
@@ -310,6 +312,25 @@ its file has loaded or failed, so no recipe enemy shows before the model (the sa
 bosses, §8). A failed load leaves the lane's recipe, which `render/scene/lod` accounts at the larger of recipe
 and file (`ENEMY_MODEL_FILES` states each file's triangles). The `cast` clip is authored and not
 played.
+
+**The finishing pass (D-624).** `horde.py` removes the pack's hand weapons and costume pieces,
+reshapes each kind's proportions, adds original detail weighted to the surface it sits on, and paints
+every face with a palette token (at most six `slot_<token>` materials a model, the colours read from
+`palette.ts`). The Gloomlord (`elite_alpha`) keeps the pack's skeleton and clips only: its body is
+original, so it is not a larger crawler. `lod0` and `lod1` stay inside `R-27.17`; a rebuild writes
+the same bytes (`kit.canonical` fixes the element order the collapse depends on).
+
+**Size ladder.** A model's standing height (the idle pose) is chosen by its role. This is presentation
+scale only: colliders (`recipes/demons/dims`) and the sim are unchanged, and a model is never
+narrower than its collider (`R-27.17`). Heights in metres; heroes stand 1.8 to 1.95.
+
+| Role | Band | Built |
+|---|---|---|
+| fast, small, treasure | 0.8 to 1.1 | Flitfiend 0.98, Gilded Imp 1.04 |
+| basic horde | 1.0 to 1.3 | Gloomimp 1.18, burster 1.18 |
+| tank, ranged | 1.4 to 1.7 | Obsidian Brute 1.62, Bogcaster 1.42 |
+| elite | 1.6 to 2.0 | Gloomlord 1.98, Thunderhorn 1.90 |
+| boss | 3.5 to 4.5 | §8 |
 
 Tests: `tests/unit/render/models/enemies-glb.test.ts` (every file, the bake, the budgets, both
 directions), `tests/unit/render/scene/baked-skin.test.ts` (the shader stage and its driving),
@@ -393,11 +414,29 @@ pack instead of being built in code. The rules:
 - **Original IP.** The pack's licence does not waive `09` §10.6: nothing recognisably from a
   franchise is imported.
 
-**Built:** the Kenney Nature Kit (CC0) props of the Verdant Wilds and the Ashen Highlands
-(`DECISIONS.md` D-522, `R-27.8`). `tools/models/props/nature.py` is the script,
-`public/assets/models/props/` the files and the provenance record, `render/models/nature-props` the
-per-map registry and `render/scene/nature-props` the loader. A map's props load on first use; until
-a set has loaded (or when it cannot) the code-built props of `09` §10.9 draw.
+**Built:** the props of the Verdant Wilds and the Ashen Highlands are not imported. They are original
+geometry built by `tools/models/props/nature.py` over `tools/models/kit.py` (D-625, replacing the
+Kenney Nature Kit set of D-522), one file each in `public/assets/models/props/` with the record
+`SOURCE.md`, colours read from `palette.ts`, flat facets, positions on a 1/256 m grid and no normals
+(the loader computes one per facet, which keeps each file well under `MODEL_PROP_BYTES_MAX`).
+`render/models/nature-props` is the per-map registry and `render/scene/nature-props` the loader. A
+map's props load on first use; until a set has loaded (or when it cannot) the code-built props of
+`09` §10.9 draw. The rules above for licence, provenance and normalisation still govern any future
+import.
+
+| Group | Verdant Wilds | Ashen Highlands | Height at scale 1, m |
+|---|---|---|---|
+| trees (3 or 4 shapes) | broadleaf, oak, birch tiers, pine | forked dead oak, bare spar, snapped bole | 3.8 to 5.0 |
+| large rocks | mossy boulder, standing stone | basalt columns, broken slabs, needles | 0.7 to 2.8 |
+| bush | berry bush | thorn bush | 0.8 to 0.9 |
+| grass, flowers, small stone | tuft, three flowers, stones | dry tuft, stones | 0.25 to 0.4 |
+| log, stump | log, stump | log, two stumps | 0.45 to 0.65 |
+| signature piece | fairy ring | obsidian shards over an ember crack | 0.4 and 0.95 |
+
+A big prop's trunk or base matches its collider's half-width. Where the size ladder and a collider
+disagree, the collider is unchanged and is the sim's: the birch and pine are drawn 5.0 m under
+colliders of 6.2 and 6.6 m, and the two low rocks stay about as high as their colliders (0.61 and
+0.72 m), under the ladder's 1.0 m for a large rock.
 
 ## 12. Open items
 

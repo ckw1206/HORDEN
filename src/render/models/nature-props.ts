@@ -1,9 +1,9 @@
 /**
- * `render/models/nature-props` — the imported decorative props of each map (`23` §11, `R-27.8`).
+ * `render/models/nature-props` — the decorative props of each map (`23` §11, `R-27.8`).
  * L4, headless: data only.
  *
  * One committed `.glb` per prop (`public/assets/models/props`, built by
- * `tools/models/props/nature.py` from the CC0 Kenney Nature Kit). A map's list is the set that
+ * `tools/models/props/nature.py`; original geometry). A map's list is the set that
  * map scatters; a map with no entry keeps the code-built props. `triangles` is the file's own
  * count, which `tests/unit/render/models/nature-props-glb.test.ts` checks against the bytes.
  * Where props stand, how many and which are big enough to block is `content/maps/props`; this
@@ -37,29 +37,34 @@ export interface NatureProp {
 
 /** The mesh facts of each prop file; where and how many come from `content/maps/props`. */
 const FILES: Readonly<Record<string, { readonly outline: boolean; readonly triangles: number }>> = {
-  verdant_tree_round: { outline: true, triangles: 114 },
-  verdant_tree_oak: { outline: true, triangles: 196 },
-  verdant_tree_tall: { outline: true, triangles: 72 },
-  verdant_tree_pine: { outline: true, triangles: 78 },
-  verdant_bush: { outline: true, triangles: 60 },
-  verdant_grass: { outline: false, triangles: 36 },
-  verdant_flower_pink: { outline: false, triangles: 76 },
-  verdant_flower_gold: { outline: false, triangles: 76 },
-  verdant_flower_white: { outline: false, triangles: 76 },
-  verdant_rock_large: { outline: true, triangles: 80 },
-  verdant_rock_tall: { outline: true, triangles: 136 },
-  verdant_log: { outline: true, triangles: 96 },
-  verdant_stump: { outline: true, triangles: 56 },
-  ashen_tree_dead_oak: { outline: true, triangles: 132 },
-  ashen_tree_dead_thin: { outline: true, triangles: 66 },
-  ashen_tree_dead_round: { outline: true, triangles: 74 },
-  ashen_stump: { outline: true, triangles: 120 },
-  ashen_stump_round: { outline: true, triangles: 56 },
-  ashen_log: { outline: true, triangles: 96 },
-  ashen_rock_tall: { outline: true, triangles: 136 },
-  ashen_rock_large: { outline: true, triangles: 80 },
-  ashen_rock_spire: { outline: true, triangles: 38 },
-  ashen_stone: { outline: false, triangles: 16 },
+  verdant_tree_round: { outline: true, triangles: 208 },
+  verdant_tree_oak: { outline: true, triangles: 220 },
+  verdant_tree_tall: { outline: true, triangles: 160 },
+  verdant_tree_pine: { outline: true, triangles: 132 },
+  verdant_bush: { outline: true, triangles: 72 },
+  verdant_grass: { outline: false, triangles: 24 },
+  verdant_flower_pink: { outline: false, triangles: 60 },
+  verdant_flower_gold: { outline: false, triangles: 57 },
+  verdant_flower_white: { outline: false, triangles: 60 },
+  verdant_rock_large: { outline: true, triangles: 178 },
+  verdant_rock_tall: { outline: true, triangles: 180 },
+  verdant_log: { outline: true, triangles: 138 },
+  verdant_stump: { outline: true, triangles: 101 },
+  verdant_mushrooms: { outline: false, triangles: 100 },
+  verdant_stone: { outline: false, triangles: 28 },
+  ashen_tree_dead_oak: { outline: true, triangles: 162 },
+  ashen_tree_dead_thin: { outline: true, triangles: 133 },
+  ashen_tree_dead_round: { outline: true, triangles: 135 },
+  ashen_stump: { outline: true, triangles: 80 },
+  ashen_stump_round: { outline: true, triangles: 88 },
+  ashen_log: { outline: true, triangles: 162 },
+  ashen_rock_tall: { outline: true, triangles: 126 },
+  ashen_rock_large: { outline: true, triangles: 117 },
+  ashen_rock_spire: { outline: true, triangles: 140 },
+  ashen_stone: { outline: false, triangles: 20 },
+  ashen_dry_grass: { outline: false, triangles: 24 },
+  ashen_thorn: { outline: true, triangles: 72 },
+  ashen_obsidian: { outline: true, triangles: 116 },
 };
 
 function propsOf(set: PropSet): readonly NatureProp[] {

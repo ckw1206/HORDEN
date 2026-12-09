@@ -41,18 +41,18 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
   it("keeps the exact per-lane table and the exact tier worst cases", () => {
     expect(laneTriangles().map((lane) => [lane.near, lane.far])).toEqual([
       [104, 104],
-      [2998, 500],
-      [3008, 499],
+      [3000, 482],
+      [3008, 466],
       [2368, 340],
       [4032, 544],
       [28, 28],
       [72, 72],
-      [2996, 500],
-      [2998, 499],
-      [2998, 500],
-      [3000, 500],
-      [3000, 500],
-      [2986, 499],
+      [3000, 486],
+      [2998, 489],
+      [2998, 466],
+      [3000, 489],
+      [3000, 489],
+      [3000, 483],
       [2424, 368],
       [4224, 592],
       [4000, 528],
@@ -69,12 +69,12 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
       [68, 68],
       [64, 64],
     ]);
-    expect(worstCaseTriangles(lodPlan("high").nearCap, "high")).toBe(1204000);
-    expect(worstCaseTriangles(lodPlan("medium").nearCap, "medium")).toBe(798176);
-    expect(worstCaseTriangles(lodPlan("low").nearCap, "low")).toBe(399624);
-    // The imported prop sets add nothing to Low's fixed load: the decoration inside its render
+    expect(worstCaseTriangles(lodPlan("high").nearCap, "high")).toBe(1206118);
+    expect(worstCaseTriangles(lodPlan("medium").nearCap, "medium")).toBe(799326);
+    expect(worstCaseTriangles(lodPlan("low").nearCap, "low")).toBe(398689);
+    // The prop sets add nothing to Low's fixed load: the decoration inside its render
     // distance fits under the code-built floor, so the cap is the one the enemy lanes alone give.
-    expect(lodPlan("low").nearCap).toBe(6);
+    expect(lodPlan("low").nearCap).toBe(7);
   });
 
   it("counts an outlined hull as a second copy of the body, and nothing where there is no hull", () => {

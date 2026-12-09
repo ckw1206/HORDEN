@@ -964,7 +964,7 @@ def prune_static_channels(path):
     renamed = {new: old for old, new in RENAMES.items()}
     names = [n.get("name", "") for n in doc["nodes"]]
     for anim in doc["animations"]:
-        static = STATIC_CHANNELS[anim["name"]]
+        static = STATIC_CHANNELS.get(anim["name"], set())  # a clip not baked by bake_clip keeps all
         keep = [ch for ch in anim["channels"]
                 if (renamed.get(names[ch["target"]["node"]], names[ch["target"]["node"]]), ch["target"]["path"]) not in static]
         used = sorted({ch["sampler"] for ch in keep})

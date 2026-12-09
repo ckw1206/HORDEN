@@ -651,8 +651,12 @@ Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `pal
 | `thorn_body` / `thorn_shell` / `thorn_belly` | `#8fd36e` / `#c99a5b` / `#f3e6b8` | Thornback |
 | `demon_imp` / `demon_fast` / `demon_tank` / `demon_ranged` / `demon_blast` | `#b878e0` / `#f08ac0` / `#7d74d6` / `#6fd1c0` / `#9a7ae8` | the five demon archetypes |
 | `demon_horn` / `demon_glow` | `#f7efe0` / `#fff3a0` | horns, eyes, mouths |
+| `demon_dark` / `demon_pale` | `#5b4390` / `#e6d2f2` | demon shadow skin, bellies |
+| `demon_fast_dark` / `demon_ranged_dark` / `demon_gold_dark` | `#a94a82` / `#3b8a82` / `#b8892c` | the second skin tone of the fast, ranged and treasure kinds |
+| `demon_storm` | `#5b82d6` | the Thunderhorn |
 | `elite_gold` | `#ffd45e` | elite crown and trim |
 | `boss_main` / `boss_dark` / `boss_glow` | `#6a52c2` / `#3a2d78` / `#ffe27a` | bosses |
+| `boss_bark` / `boss_moss` / `boss_heart` | `#8a5f3a` / `#6aa84a` / `#ff6fb4` | boss wood, growth and the root-heart |
 | `tint_imp_gold` | `#ffcf4d` | Gilded Imp |
 | `orb_xp` / `orb_heal` | `#59e0ff` / `#7dffb0` | pickups |
 | `fire` / `water` / `lightning` | `#ff9040` / `#4fb9ff` / `#ffe84d` | friendly projectile elements, hit flashes |
@@ -680,7 +684,7 @@ The demon hues avoid the `warning` band, so "red-orange means danger" stays true
 - **Outline.** A second `InstancedMesh` per kind sharing the body's instance matrices, drawn with a `BackSide` `MeshBasicMaterial` in `ink`. The outline width is baked into the hull geometry: `buildOutlineGeometry` copies the body's geometry, gives the copy creased smooth normals (`toCreasedNormals`, so the line has no gaps at hard edges) and offsets each vertex along its normal by `PRES_OUTLINE_WIDTH_M` (`PRES_OUTLINE_WIDTH_BOSS_M` for bosses), once, when the renderer is built. The material therefore has no width uniform and the line costs no per-frame vertex work. Pickups, projectiles and telegraphs have no outline.
 - **Light.** One directional key light and one hemisphere light (a cool sky colour above, `grass_dark` below), graded by `R-29.5`: a darker shadow band in the toon ramp, a stronger rim and intensities that keep a fully lit mid-tone under the bloom threshold. A map's `worldLighting` is read in full (`R-29.6`): sun direction, fog range and exposure as well as the three colours. **Real-time shadow maps are not built**; when built they follow the tier table (`13` §9.2). What grounds an actor today is the blob shadow lane below. The renderer is fixed at the High plan until a tier selector exists.
 - **Sky.** One inside-out sphere with a vertical gradient `sky_top` → `sky_horizon`, drawn first with depth writes off, and linear fog in `sky_horizon`. One draw call.
-- **Ground.** A single plane for the arena extent with a vertex-colour patchwork of the region's three ground tokens, the patch pattern a pure function of position (a hash, not a random draw), plus one instanced mesh of grass tufts (`PRES_GRASS_TUFT_MAX` at most) and flower dots. Props (round trees, rocks, bushes, crystals, flowers) are instanced per prop kind and scattered by a position hash from `PROP_CONFIG` (`render/scene/props.ts`). On the Verdant Wilds and the Ashen Highlands the props are imported Nature Kit models (`23` §11, `R-27.8`, `render/scene/nature-props.ts`), one instanced mesh per kind placed from the same hash; the code-built props are the fallback while a set has not loaded. Region 1 uses the `grass_*` tokens, region 2 the `grove_*`, region 3 the `sanctum_*`.
+- **Ground.** A single plane for the arena extent with a vertex-colour patchwork of the region's three ground tokens, the patch pattern a pure function of position (a hash, not a random draw), plus one instanced mesh of grass tufts (`PRES_GRASS_TUFT_MAX` at most) and flower dots. Props (round trees, rocks, bushes, crystals, flowers) are instanced per prop kind and scattered by a position hash from `PROP_CONFIG` (`render/scene/props.ts`). On the Verdant Wilds and the Ashen Highlands the props are modelled files built by script (`23` §11, `R-27.8`, `render/scene/nature-props.ts`), one instanced mesh per kind placed from the same hash; the code-built props are the fallback while a set has not loaded. Region 1 uses the `grass_*` tokens, region 2 the `grove_*`, region 3 the `sanctum_*`.
 - **Post and output (`01` §29, §10.9b).** Built. Every run is tone mapped (`NeutralToneMapping`, per-map exposure) and sRGB encoded; on the High plan the scene also passes through bloom and a vignette. Bloom and vignette only, as `13` §9.2 allows.
 
 ### 10.9a Blob shadows (`01` R-28.1)
@@ -775,13 +779,12 @@ Per `10-modules.md` §3.1, all presentation and data assets live under `public/a
 ```text
 public/assets/
 ├── models/
-│   ├── player/<creatureId>.glb            # emberling, aquafin, thornback (init brief §20.1)
-│   ├── enemies/<archetypeId>.glb          # basic_crawler, fast_skitter, tank_bulwark,
-│   │                                      #   ranged_spitter, explosive_bloom, elite_alpha, elite_stormshell
+│   ├── characters/<classId>.glb           # the three player classes (R-27.5, 23 §8)
+│   ├── enemies/<objectId>.glb             # the eight rigged horde models (R-27.17)
 │   ├── bosses/<bossId>.glb                # guardian_rootbeast, finalboss_rootheart
 │   ├── projectiles/<projectileId>.glb     # fireball, spitter_bolt, ...
 │   ├── summons/<summonId>.glb
-│   └── props/<propKindId>.glb             # instanced decorations + interactives
+│   └── props/<propId>.glb                 # instanced map props (R-27.8, 23 §11)
 ├── textures/
 │   ├── characters/<assetId>_{albedo|normal|orm}.ktx2
 │   ├── props/<assetId>_{albedo|orm}.ktx2
@@ -818,11 +821,13 @@ Every GLB is authored to the same contract; asset intake rejects a file that vio
 | **Pivot** | At the **feet centre** — origin at the ground-contact point between the feet, horizontally at the capsule centre | An instance's origin is the entity's XZ position; `y = 0` is the ground; no per-asset pivot correction at runtime |
 | **Scale** | Uniform 1.0; the mesh is authored at its real size | Anchors the triangle/texture budgets to a known size |
 | **Animation naming** | Clips named from a fixed set: `idle`, `move`, `attack`, `cast`, `hit`, `death` (`R-27.4`); bosses add `windup`, `active`, `recovery`, `phase_break`. One clip per name per asset | The render layer selects by name; no per-asset animation wiring |
-| **Materials** | glTF PBR metallic-roughness only; **≤ 2 materials per enemy/projectile mesh**, ≤ 4 per boss (phase swap) | Material count drives draw calls under instancing (`13` §7.1) |
-| **Textures** | Power-of-two; max **2048²** per texture (`13` §7.6); albedo + optional normal/ORM/emissive; no textures authored only for close-up detail the game never shows | Texture-memory budget (`13` §7.6) and low-poly look |
+| **Materials** | Flat `slot_<token>` materials of palette colours only (`R-27.5`, `R-27.8`): at most `MODEL_GLTF_MATERIALS_MAX` per glTF model, at most 4 per boss (`23` §8) | Material count drives draw calls under instancing (`13` §7.1) |
+| **Textures** | None authored (`R-27.5`, `R-27.8`, `R-27.17`): colour comes from the palette slot of each material, so there is no texture memory to budget (`13` §7.6 applies only if a texture is ever added) | Texture-memory budget (`13` §7.6) and low-poly look |
 | **Triangles** | Per asset class (below), which sum inside the `13` §7.2 frame budget | `13` §7.2 is the ceiling; per-asset budgets are its division |
 | **Skeleton** | The bone caps are `MODEL_BONES_ENEMY_MAX` and `MODEL_BONES_HERO_MAX` (`R-27.5`); bones named `head`, `leg_l`, `leg_r` (and the `arm_l`/`arm_r` pair, `tail`) exist (`R-27.2`, `R-27.6`; `23` §8). Bone count is a `13` §2.1 animation-budget input | Keeps skinning cost inside `PERF_ANIMATION_BUDGET_MS` |
 | **Original IP** | §10.6; confirmed at intake | AGENTS §5 |
+
+**Where the rulebook sets a row it wins:** a rigged horde model (every non-boss enemy, an elite included) is held to `MODEL_ENEMY_TRIANGLES_MAX` and `MODEL_ENEMY_COARSE_TRIANGLES_MAX` (`R-27.17`), a map prop to `MODEL_PROP_TRIANGLES_MAX` (`R-27.8`) and a player class to `MODEL_PLAYER_TRIANGLES_MAX` (`R-27.5`); the rows below that are larger are ceilings no shipped model reaches.
 
 **Per-asset triangle budgets** (**new (this document)**, constrained so that a worst-case frame fits `13` §7.2's `PERF_TRIANGLE_BUDGET_HIGH = 1,500,000`):
 

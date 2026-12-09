@@ -1,5 +1,5 @@
 /**
- * `render/scene/nature-props` — the imported props of the map in play (`23` §11, `R-27.8`). L4.
+ * `render/scene/nature-props` — the modelled props of the map in play (`23` §11, `R-27.8`). L4.
  *
  * Each map's set (`render/models` `NATURE_PROPS`) loads once, on the first run that is on that
  * map, and becomes one static `InstancedMesh` per prop kind (plus an outline hull for the kinds
@@ -93,7 +93,7 @@ interface KindMeshes {
   };
 }
 
-/** The imported props of a run. */
+/** The modelled props of a run. */
 export interface NatureProps {
   /** Show the set of `mapId` (loading it on first use) and hide the others. */
   setMap(mapId: string): void;
@@ -421,7 +421,7 @@ function staticMesh(
  * A static glTF's meshes as one geometry with a linear vertex colour from each material: a mesh
  * with several materials (a prop's palette slots) colours each material group from its own.
  */
-function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferGeometry {
+export function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferGeometry {
   const parts: BufferGeometry[] = [];
   scene.traverse((node) => {
     const mesh = node as Mesh;
@@ -436,6 +436,8 @@ function mergedGeometry(scene: Group | { traverse: Group["traverse"] }): BufferG
       if (name !== "position" && name !== "normal") source.deleteAttribute(name);
     }
     const geometry = source.index === null ? source : source.toNonIndexed();
+    // The prop files carry no normals: on unshared vertices this gives each facet its own.
+    if (geometry.getAttribute("normal") === undefined) geometry.computeVertexNormals();
     const count = geometry.getAttribute("position").count;
     const colors = new Float32Array(count * 3);
     const groups =

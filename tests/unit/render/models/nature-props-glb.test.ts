@@ -19,7 +19,7 @@ import {
   MODEL_PROP_TRIANGLES_MAX,
 } from "@/render/models/joints";
 
-/** R-27.8: the committed imported props, read as bytes (`23` §11). */
+/** R-27.8: the committed map props, read as bytes (`23` §11). */
 
 const DIR = "public/assets/models/props";
 
@@ -117,11 +117,9 @@ describe("the imported prop registry", () => {
     const registered = new Set(all.map(([, p]) => `${p.id}.glb`));
     const files = readdirSync(DIR).filter((f) => f.endsWith(".glb"));
     expect(files.sort()).toEqual([...registered].sort());
-    for (const f of ["LICENSE.txt", "SOURCE.md"]) expect(existsSync(`${DIR}/${f}`), f).toBe(true);
-    expect(readFileSync(`${DIR}/LICENSE.txt`, "utf8")).toContain("Creative Commons Zero");
-    expect(readFileSync(`${DIR}/SOURCE.md`, "utf8")).toContain(
-      "https://kenney.nl/assets/nature-kit",
-    );
+    // The props are original work: the record names the script that builds them.
+    expect(existsSync(`${DIR}/SOURCE.md`)).toBe(true);
+    expect(readFileSync(`${DIR}/SOURCE.md`, "utf8")).toContain("tools/models/props/nature.py");
     const total = files.reduce((n, f) => n + statSync(`${DIR}/${f}`).size, 0);
     expect(total).toBeLessThan(150_000);
   });
