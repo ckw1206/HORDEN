@@ -4,9 +4,11 @@
  * ability's element tile (the monogram when the def has none, UI v3 §4.2), its level badge and a
  * cooldown sweep; dashed empty sockets up to `SLOTS_ACTIVE_MAX` (`R-5.1`); the arrow attribute
  * socket (`R-21.14`); the ultimate with its key prompt and, while it cools, its whole seconds left;
+ * a cooling slot (`data-cooling`) is veiled, with the share still to run swept dark over it;
  * and Flash, the class's dash (`R-21.2`), as a normal slot with its key prompt, a pip per charge
  * and the recharge sweep. Abilities fire on their own, so only the ultimate and Flash carry a key
- * prompt (`InputPrompt`: the key or the pad button, `R-33.11`). A name is the slot's accessible
+ * prompt (`InputPrompt`: the key or the pad button, `R-33.11`), on its own line over the slot so
+ * it never covers the icon; a long key name widens that slot's column. A name is the slot's accessible
  * name, not drawn text. Read-only display: no slot is focusable (`08` §10.7).
  */
 
@@ -65,6 +67,7 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
             data-el={slot.element ?? undefined}
             data-ability-id={slot.abilityId}
             data-level={slot.level}
+            data-cooling={slot.cooldownPct > 0 ? "true" : "false"}
             style={{ "--hz-cooldown": slot.cooldownPct } as CSSProperties}
           >
             <span className="hz-slot-art" aria-hidden="true">
@@ -98,9 +101,13 @@ export function UltimateSlotView({ view }: { readonly view: UltimateView }) {
       data-ready={view.ready ? "true" : "false"}
       data-ability-id={view.abilityId}
     >
+      <span className="hz-slot-prompt">
+        <InputPrompt action="ultimate" className="hz-slot-key" testId="hud-ultimate-key" hidden />
+      </span>
       <div
         className="hz-slot hz-slot-ult"
         data-el={view.element ?? undefined}
+        data-cooling={view.cooldownPct > 0 ? "true" : "false"}
         style={{ "--hz-cooldown": view.cooldownPct } as CSSProperties}
       >
         <span className="hz-slot-art" aria-hidden="true">
@@ -112,7 +119,6 @@ export function UltimateSlotView({ view }: { readonly view: UltimateView }) {
             {view.secondsText}
           </span>
         ) : null}
-        <InputPrompt action="ultimate" className="hz-slot-key" testId="hud-ultimate-key" hidden />
       </div>
     </div>
   );
@@ -212,11 +218,15 @@ export function FlashSlotView({
           />
         </div>
       ) : null}
+      <span className="hz-slot-prompt">
+        <InputPrompt action="dash" className="hz-slot-key" testId="hud-dash-key" hidden />
+      </span>
       <div
         className="hz-slot hz-slot-flash"
         data-el="shadow"
         data-flash="true"
         data-spent={spent ? "true" : "false"}
+        data-cooling={spent ? "true" : "false"}
         style={{ "--hz-cooldown": spent ? view.rechargeLeftPct : 0 } as CSSProperties}
       >
         <span className="hz-slot-art" aria-hidden="true">
@@ -249,7 +259,6 @@ export function FlashSlotView({
             {tenths(dash.rechargeLeft)}
           </span>
         ) : null}
-        <InputPrompt action="dash" className="hz-slot-key" testId="hud-dash-key" hidden />
       </div>
       <span className="hz-flash-pips" aria-hidden="true">
         {view.pips.map((state, i) => (

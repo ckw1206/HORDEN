@@ -13,8 +13,10 @@
  * raised controls with a light top edge and a dark bottom lip; gold for the primary action and
  * the active choice of a tab strip, green for a selected option. Motion: a window rises 8px and
  * fades; with reduced motion (the media query or `data-reduce-motion="true"` on an ancestor)
- * it only fades. A pressed control drops 1px. Focus is a 3px `--hz-focus` outline at a 2px
- * offset. Hit targets are at least 44px.
+ * it only fades. A pressed control drops 1px; a hovered one turns sand, and a chosen one keeps
+ * its colour and brightens. Focus is a 3px `--hz-focus` outline at a 2px offset: named per kit
+ * control, with a lowest-specificity fallback for any other control under `.hz-v2`, so a
+ * screen's own focus rule wins. Disabled controls take no hover. Hit targets are at least 44px.
  */
 
 import { FLAG_US } from "./flag-colors";
@@ -61,6 +63,11 @@ export const WINDOW_CSS = `${FONT_FACE_CSS}
 .hz-v2 .hz-btn:active:not(:disabled),.hz-v2 .hz-icon-btn:active:not(:disabled){box-shadow:var(--hz-bevel-sunken);transform:translateY(1px)}
 .hz-v2 .hz-btn:disabled{color:var(--hz-ink-faint);background:var(--hz-sand);box-shadow:none;cursor:not-allowed}
 .hz-v2 .hz-btn:focus-visible,.hz-v2 .hz-icon-btn:focus-visible,.hz-v2 .hz-seg button:focus-visible,.hz-v2 .hz-toggle:focus-visible,.hz-v2 .hz-slider:focus-visible,.hz-v2 .hz-locale-option:focus-visible,.hz-v2 .hz-later-item:focus-visible{${FOCUS}}
+.hz-v2 .hz-icon-btn:hover:not(:disabled),.hz-v2 .hz-toggle:hover:not(:disabled):not([aria-pressed="true"]),.hz-v2 .hz-seg button:hover:not(:disabled):not([aria-checked="true"]){background:linear-gradient(var(--hz-cream),var(--hz-sand))}
+.hz-v2 .hz-toggle[aria-pressed="true"]:hover:not(:disabled),.hz-v2 .hz-seg button[aria-checked="true"]:hover:not(:disabled){filter:brightness(1.06)}
+.hz-v2 .hz-slider:hover:not(:disabled){cursor:pointer;filter:brightness(1.1)}
+.hz-v2 .hz-locale-option:hover:not(:disabled){background:var(--hz-sand)}
+:where(.hz-v2) :where(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible{${FOCUS}}
 .hz-v2 .hz-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 8px;color:var(--hz-ink);background:linear-gradient(var(--hz-cream),var(--hz-warm));${RAISED};cursor:pointer;font-size:var(--hz-fs-14);${LABEL}}
 .hz-v2 .hz-key{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;font:700 var(--hz-fs-12)/12px var(--hz-font-key);color:var(--hz-cream);background:var(--hz-ink);border:1px solid var(--hz-plum-500);border-bottom-width:2px;border-radius:var(--hz-radius-xs)}
 .hz-glyph{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:calc(var(--hz-fs-11) * 2.9);height:calc(var(--hz-fs-11) * 2.1);padding:2px 0;vertical-align:middle;color:var(--hz-cream);background:var(--hz-ink);border:1px solid var(--hz-plum-500);border-bottom-width:2px;border-radius:var(--hz-radius-xs)}

@@ -3101,3 +3101,22 @@
 - **Source:** the owner, in chat (2026-12-08), with the HORDEN UI design system: top nav with currencies and language; one band of roster cards, large preview and character info; one run-setup row of map, mode, difficulty, modifiers, summary and start. Every piece is bound to real data.
 - **Decision:** where the design and the data differ, the data wins. The map stays a segmented radio group rather than a drop-down list, so the gamepad and the arrow keys drive it as they drive mode and difficulty. The challenge chips stay a single choice with `None` (R-1.17 allows one challenge), not stackable toggles, and carry no per-chip effect line: the chosen challenge's description shows under them. The Classic route stays, as a line under the setup row. The button keeps the ratified label "Begin run". The stat bars are removed; the stats are labelled numbers. In a window no taller than 660 px and wider than 900 px the screen does not scroll: the roster sits in one row and the details window scrolls inside itself, so every field stays reachable and Begin run stays visible at the R-1.22 floor.
 - **Reversal:** restore `ui/hub/camp.tsx`, `creature-details.tsx` and the Camp rules of `hub-css.ts` from git.
+
+## D-621 — A cooling skill slot is veiled as well as swept
+
+- **Source:** the design system's SkillSlot (cooldown overlay), under the HUD polish phase; `08` §6.11.
+- **Decision:** a slot with cooldown left is marked `data-cooling` and drawn with a conic fill: dark over the share still to run, a light veil over the rest. Ready slots draw nothing. The design preview prints seconds on an ordinary slot; ability slots keep sweep only (UI v3 §5.4), because their intervals are short and the readout would change several times a second. Seconds stay on the ultimate and the spent Flash.
+- **Reversal:** restore the transparent second stop in `SWEEP` (`ui/hud/hud-css.ts`) and drop the `data-cooling` attribute.
+- **Key prompts, same overlay concern:** the corner keycap covered the icon, and a long name such as the left Shift key's covered the cooldown readout too. The prompt moves to its own line over the slot (the design preview has it on the corner), and the slot's column takes the name's width. Reversal: restore the absolute `.hz-slot-key` rules and move `InputPrompt` back inside the slot.
+
+## D-622 — Hover and focus live on kit controls; the run HUD has none
+
+- **Source:** `08` §10.7 (the run HUD carries no focusable element) against the design system's "glow-gold on the HUD" focus rule.
+- **Decision:** no HUD element is made focusable or given pointer events, so the gold glow focus has nothing to apply to on the HUD and no rule is written for it; the owner confirms. The kit gains hover faces for icon buttons, toggles, segmented controls, sliders and language options, and a lowest-specificity 3px focus ring for any other control under `.hz-v2`.
+- **Reversal:** delete the added rules in `ui/root/kit/window-css.ts`.
+
+## D-623 — With no boss, the round banner stays on the top row of a narrow HUD
+
+- **Source:** a live capture at the `R-1.22` floor: below `BOSS_ROW_MIN_PX` the banner took the boss's row under the minimap and covered the player. The design system asks for nothing opaque over the centre.
+- **Decision:** from `BANNER_BESIDE_MIN_PX` of HUD width and with no boss up, the banner sits between the two corners and wraps its text. A narrower HUD (a large UI scale) and every boss fight keep D-572's placement.
+- **Reversal:** delete the `BANNER_BESIDE_MIN_PX` container query in `ui/hud/hud-css.ts`.
