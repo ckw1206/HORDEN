@@ -73,7 +73,7 @@ export const ULT_DEFS: readonly UltDef[] = [
     skillId: "verdant_maw",
     colour: "poison",
     timeline: { castS: 0.4, travelS: 0.5, activeS: 1.2, lingerS: 2.2 },
-    drawCalls: 9,
+    drawCalls: 7,
     radiusM: 2.6,
     landAheadM: 0,
     impactWeight: 0.5,

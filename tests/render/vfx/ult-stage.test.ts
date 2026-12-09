@@ -58,7 +58,8 @@ function assets(): UltAssets {
     "tornado_leaf",
     "sundering_crescent",
     "rock_slab",
-    "maw_jaw",
+    "maw_jaw_upper",
+    "maw_jaw_lower",
     "maw_thorn",
   ]) {
     models[stem] = model();
@@ -177,7 +178,10 @@ describe("staged ultimates — R-25.14", () => {
     // Every record stays within its own declared draw calls and the stage budget, and ends clean.
     for (const def of ULT_DEFS) {
       expect(stage.cast(def.skillId, 0, 0, 0, 0.7, 0, 10)).toBe(true);
-      expect(runToEnd(stage)).toBeLessThanOrEqual(def.drawCalls);
+      const peak = runToEnd(stage);
+      expect(peak).toBeLessThanOrEqual(def.drawCalls);
+      // R-25.14: the maw draws its two jaw halves as one merged mesh, so the staged summon peaks at 7 calls.
+      if (def.skillId === "verdant_maw") expect(peak).toBe(7);
       expect(stage.active).toBe(false);
       expect(lights[0]!.intensity).toBe(0);
     }

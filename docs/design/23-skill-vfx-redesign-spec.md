@@ -109,8 +109,10 @@ cracks, glow then dim seam, 1.2 s linger), thrown rock slabs (instanced). Baked:
 Distortion: forward shockwave pulse. Particles: sparks and chips.
 
 ### 5.4 Verdant Maw (Earth summon)
-Seed crack decal (ground SDF), vine tendril ribbons creeping outward, **maw plant model** (Blender, vertex-animated bite
-loop baked to a texture), pollen ring (baked mist flipbook through the Poison ramp), idle sway, leaf puff on death.
+Seed crack decal (ground SDF), vine tendril ribbons creeping outward, **maw plant model** (Blender: two separate jaw halves,
+each a thick shell with its own teeth and a dark hollow inside, hinged at the back; one merged mesh, one draw call, its
+open-wide-then-bite poses driven by the timeline in the vertex shader, the whole maw tilted up and turned toward the
+camera so the gameplay view looks into the mouth), pollen ring (baked mist flipbook through the Poison ramp), idle sway, leaf puff on death.
 
 ## 6. Normal skills (each is layered: core + flow shell + environment + particles)
 

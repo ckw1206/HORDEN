@@ -34,7 +34,8 @@ const MODEL_STEMS = [
   "tornado_leaf",
   "sundering_crescent",
   "rock_slab",
-  "maw_jaw",
+  "maw_jaw_upper",
+  "maw_jaw_lower",
   "maw_thorn",
 ] as const;
 const FLIPBOOK_URL = new URL("./assets/flipbook/flipbook.png", import.meta.url).href;

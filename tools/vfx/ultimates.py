@@ -1,5 +1,5 @@
 """Ultimate-skill hero meshes (spec 23 section 5): meteor rock + chunks, tornado funnel + leaf, sundering
-crescent + rock slab, Verdant Maw jaw + thorn. Low-poly, UV'd along the effect's flow axis, one vertex
+crescent + rock slab, Verdant Maw two jaw halves + thorn. Low-poly, UV'd along the effect's flow axis, one vertex
 colour layer (occlusion in R, seam mask in G) that the shared ramp shaders read. No materials, no textures.
 
     Blender --background --factory-startup --python tools/vfx/ultimates.py -- [out_dir]
@@ -25,6 +25,10 @@ def rot_y(v, a):
 OUT = (sys.argv[sys.argv.index("--") + 1:] or ["src/render/effects/assets/ultimates"])[0] if "--" in sys.argv else "src/render/effects/assets/ultimates"
 
 
+# ULT_ONLY=maw rebuilds just the files whose name starts with it.
+ONLY = os.environ.get("ULT_ONLY", "")
+
+
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -47,13 +51,14 @@ def colors(bm, fn):
             l[layer] = (r, g, b, 1.0)
 
 
-def export(ob, name):
+def export(ob, name, meshopt=False):
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", use_selection=True,
-                              export_apply=True, export_vertex_color="ACTIVE", export_materials="NONE", export_yup=True)
+                              export_apply=True, export_vertex_color="ACTIVE", export_materials="NONE", export_yup=True,
+                              export_meshopt_compression_enable=meshopt)
     print("wrote", name, len(ob.data.polygons) * 1, "faces")
 
 
@@ -142,26 +147,123 @@ def slab(name):
     return to_object(name, bm)
 
 
-def maw_jaw(name, radius=3.0, teeth=9):
-    """Half-shell jaw (hemisphere, open to +Z) with jagged teeth; the effect rotates two copies to bite."""
-    random.seed(11)
+# Verdant Maw jaw halves, authored in glTF space (+Y up, +Z forward = the mouth's direction, hinge at the
+# back) in the closed pose: the lower jaw sits on y = 0, the lip plane of both halves is y = MAW_LIP_Y.
+MAW_A, MAW_C, MAW_D, MAW_T = 1.45, 1.75, 1.15, 0.22  # semi-axes x, z, depth; shell thickness
+MAW_LIP_Y = MAW_D
+
+
+def smooth01(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def tooth(bm, col, base, lean, height, radius, sides=5):
+    """A curved cone of `sides` faces: its root buried in the lip at `base`, its tip along `lean`."""
+    rings = 3
+    rows = []
+    axis = lean.normalized()
+    side_a = axis.cross(Vector((1, 0, 0)))
+    if side_a.length < .2:
+        side_a = axis.cross(Vector((0, 0, 1)))
+    side_a.normalize()
+    side_b = axis.cross(side_a).normalized()
+    bend = Vector((-base.x, 0, -base.z)).normalized() * height * .22
+    for j in range(rings + 1):
+        t = j / rings
+        c = base + axis * (height * t) + bend * t * t
+        r = radius * (1 - t) ** .9
+        if j == rings:
+            v = bm.verts.new(c)
+            col[v] = (1, 1, 0)
+            rows.append([v])
+            continue
+        row = []
+        for i in range(sides):
+            ang = i / sides * math.tau + (.3 if j % 2 else 0)
+            v = bm.verts.new(c + side_a * math.cos(ang) * r + side_b * math.sin(ang) * r)
+            col[v] = (.55 + .45 * t, 1, 0)
+            row.append(v)
+        rows.append(row)
+    for j in range(rings - 1):
+        for i in range(sides):
+            i2 = (i + 1) % sides
+            bm.faces.new((rows[j][i], rows[j][i2], rows[j + 1][i2], rows[j + 1][i]))
+    for i in range(sides):
+        bm.faces.new((rows[rings - 1][i], rows[rings - 1][(i + 1) % sides], rows[rings][0]))
+
+
+def maw_jaw(name, upper):
+    """One jaw half: a thick half-ellipsoid shell (bark outside, hollow inside) with a ring of curved teeth.
+    Vertex colour: R = occlusion (the hollow darkens with depth), G = tooth mask, B = 1 on the inner skin."""
+    random.seed(41 if upper else 17)
+    sph = bmesh.new()
+    bmesh.ops.create_uvsphere(sph, u_segments=18, v_segments=11, radius=1.0)
+    bmesh.ops.delete(sph, geom=[v for v in sph.verts if v.co.y > 1e-4], context="VERTS")
+    sph.verts.ensure_lookup_table()
+    sph.edges.ensure_lookup_table()
+    unit = [v.co.copy() for v in sph.verts]
+    faces = [[v.index for v in f.verts] for f in sph.faces]
+    rim_edges = [(e.verts[0].index, e.verts[1].index) for e in sph.edges if len(e.link_faces) == 1]
+    sph.free()
+
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=radius)
-    for v in list(bm.verts):
-        if v.co.y < -.05:
-            v.co.y = -.05 * radius * .1
-        v.co = Vector((v.co.x, max(v.co.y, 0) * .8, v.co.z * 1.0)) + Vector((0, noise.noise(v.co * 1.5) * .25, 0))
-    for i in range(teeth):
-        a = (i + .5) / teeth * math.pi
-        base = Vector((math.cos(a) * radius * .95, .15, math.sin(a) * radius * .95))
-        tip = base + Vector((-math.cos(a), .0, -math.sin(a))) * (.9 + random.random() * .5) + Vector((0, .8 + random.random() * .8, 0))
-        b1 = base + rot_y(Vector((0, 0, .26)), a)
-        b2 = base - rot_y(Vector((0, 0, .26)), a)
-        vb1, vb2, vt = bm.verts.new(b1), bm.verts.new(b2), bm.verts.new(tip)
-        vb3 = bm.verts.new(base + Vector((0, .35, 0)))
-        bm.faces.new((vb1, vb2, vt)); bm.faces.new((vb2, vb3, vt)); bm.faces.new((vb3, vb1, vt))
+    col = {}
+    outer, inner = [], []
+    for u in unit:
+        d = u.normalized()
+        ribs = max(0.0, math.cos(math.atan2(u.y, u.x) * 6)) ** 2 * .1 * smooth01(.0, .3, -u.y)
+        bump = noise.fractal(d * 2.2 + Vector((3, 1, 5)), 1.0, 2.0, 3) * .1
+        pos = Vector((u.x * MAW_A, u.y * MAW_D, u.z * MAW_C))
+        pos += Vector((u.x, u.y * .6, u.z)).normalized() * (ribs + bump)
+        v = bm.verts.new(pos)
+        col[v] = (.55 + .45 * (1 + u.y), 0, 0)  # darker toward the ground
+        outer.append(v)
+    for u in unit:
+        pos = Vector((u.x * (MAW_A - MAW_T), u.y * (MAW_D - MAW_T), u.z * (MAW_C - MAW_T * 1.1)))
+        pos += Vector((0, noise.noise(u * 2.5) * .05, 0))
+        v = bm.verts.new(pos)
+        depth = -u.y  # 0 at the lip, 1 at the bottom of the hollow
+        col[v] = (.9 - .8 * smooth01(.0, .8, depth) ** .8, 0, 1)
+        inner.append(v)
+    for f in faces:
+        bm.faces.new([outer[i] for i in f])
+        bm.faces.new([inner[i] for i in reversed(f)])
+    for i, j in rim_edges:
+        quad = [outer[i], outer[j], inner[j], inner[i]]
+        n = (quad[1].co - quad[0].co).cross(quad[3].co - quad[0].co)
+        bm.faces.new(quad if n.y > 0 else list(reversed(quad)))
+
+    # teeth along the inner edge of the lip, the upper half offset half a step so the two interlock
+    step_phase = .5 if upper else 0.0
+    count = 9
+    for side in (-1, 1):
+        for k in range(count):
+            phi = .22 + (k + step_phase) / count * 2.05
+            sp, cp = math.sin(phi), math.cos(phi)
+            size = 1 - .55 * phi / 2.4
+            h = (.55 + .45 * random.random()) * size * 1.3
+            base = Vector((side * sp * (MAW_A - MAW_T * .85), -.08, cp * (MAW_C - MAW_T * 1.0)))
+            lean = Vector((-side * sp * .28, 1.0, -cp * .12))
+            tooth(bm, col, base, lean, h, .11 + .09 * size)
+    for dx in (-.14, .14):  # the front pair
+        base = Vector((dx, -.08, MAW_C - MAW_T * 1.0))
+        tooth(bm, col, base, Vector((-dx * .5, 1.0, -.1)), 1.1 + random.random() * .2, .17)
+
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    colors(bm, lambda p: (.55 + .45 * min(1, p.y / 1.2), abs(noise.noise(p * 1.6)) * 2, min(1, p.y / 2.4)))
+    for v in bm.verts:  # the lip plane of the lower jaw sits at MAW_LIP_Y, its bottom on 0
+        v.co.y += MAW_LIP_Y
+    if upper:  # the upper jaw is the lower one mirrored about the lip plane
+        for v in bm.verts:
+            v.co.y = 2 * MAW_LIP_Y - v.co.y
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    layer = bm.loops.layers.color.new("Col")
+    for f in bm.faces:
+        for l in f.loops:
+            r, g, b = col[l.vert]
+            l[layer] = (r, g, b, 1.0)
+    for v in bm.verts:  # glTF space (x, y, z) to Blender (x, -z, y); the exporter maps it back
+        v.co = Vector((v.co.x, -v.co.z, v.co.y))
     return to_object(name, bm)
 
 
@@ -193,12 +295,15 @@ def main():
         ("tornado_leaf", leaf),
         ("sundering_crescent", crescent),
         ("rock_slab", slab),
-        ("maw_jaw", maw_jaw),
+        ("maw_jaw_upper", lambda n: maw_jaw(n, True)),
+        ("maw_jaw_lower", lambda n: maw_jaw(n, False)),
         ("maw_thorn", thorn),
     ]:
+        if ONLY and not name.startswith(ONLY):
+            continue
         reset()
         ob = builder(name)
-        export(ob, name)
+        export(ob, name, meshopt=name.startswith("maw_jaw"))
 
 
 main()

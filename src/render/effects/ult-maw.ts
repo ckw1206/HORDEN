@@ -2,14 +2,21 @@
  * `render/effects/ult-maw` — Verdant Maw, the summon ultimate (`23` §5.4, R-25.14): a plant
  * maw bursting out of cracked ground. L4, three.js.
  *
- * Layers, each one draw call: the seed crack and the creeping vines (ground SDF), the maw (the
- * built jaw mesh, bite in the vertex shader), the thorns (the built mesh, instanced), the pollen
+ * Layers, each one draw call: the seed crack and the creeping vines (one ground quad), the maw (the
+ * two built jaw halves merged, bite in the vertex shader), the thorns (the built mesh, instanced), the pollen
  * ring (ground SDF), the mist puff (baked flipbook) and the spores (instanced billboards). The
  * jaw and thorns read the Earth ramp, everything else the Poison ramp. The group sits where the
  * guardian appears; one short green light flashes as the maw bursts out.
  */
 
-import { DoubleSide, PlaneGeometry, Vector3 } from "three";
+import {
+  DoubleSide,
+  Float32BufferAttribute,
+  PlaneGeometry,
+  Vector3,
+  type BufferGeometry,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { VFX_LOW_PARTICLE_FRAC } from "./constants";
 import { FLIP } from "./layer";
 import { createUltLayers, ground, instanced } from "./ult-build";
@@ -17,13 +24,19 @@ import { ultEndS, ultImpactAtS } from "./ult-data";
 import type { UltBuilder, UltCast, UltFx, UltFxEnv, UltPost } from "./ult-fx";
 import { rampOf, ultMaterial } from "./ult-material";
 import { EMBERS } from "./ult-meteor-glsl";
-import { JAW, MIST, POLLEN, SEED, SOIL, THORNS, VINES } from "./ult-maw-glsl";
+import { GROUND, JAW, MIST, POLLEN, SOIL, THORNS } from "./ult-maw-glsl";
 
 const THORN_COUNT = 14;
 const SPORE_COUNT = 90;
 const SOIL_COUNT = 30;
-/** The jaw dome is authored 6 m across; this scales it to the guardian's footprint. */
-const JAW_SCALE = 0.62;
+/** The jaw halves are authored about 3 m across; this scales them to the guardian's footprint. */
+const JAW_SCALE = 1;
+/** The whole maw rears up toward the sky by this much so the gameplay camera sees into the open mouth. */
+const JAW_TILT_RAD = 0.5;
+/** The most the maw turns from facing the camera toward the cast heading, radians. */
+const JAW_AIM_BIAS_RAD = 0.3;
+/** Metres the rested maw sits below its authored height, so the tilted lower jaw stays planted. */
+const JAW_RISE_M = -0.5;
 
 /** The spores are the ember billboards, slower and tighter: pollen drifting up, not sparks flung out. */
 const SPORES_VERTEX = EMBERS.vertex
@@ -47,49 +60,45 @@ export const mawBuilder: UltBuilder = {
       uRadius: { value: def.radiusM },
     };
 
-    const seedMat = ultMaterial(
+    const groundMat = ultMaterial(
       shared,
       ramp,
-      "ult.maw_seed",
-      { uT: T.uT, uAge: T.uAge, ...phase },
-      SEED.vertex,
-      SEED.fragment,
-      { additive: false, side: DoubleSide },
-    );
-    const seed = layers.add(ground(14, 0.04), seedMat, 1, true);
-    const vineMat = ultMaterial(
-      shared,
-      ramp,
-      "ult.maw_vines",
+      "ult.maw_ground",
       { uT: T.uT, uAge: T.uAge, uImpactAt: { value: impactAt }, ...phase },
-      VINES.vertex,
-      VINES.fragment,
+      GROUND.vertex,
+      GROUND.fragment,
       { additive: false, side: DoubleSide },
     );
-    const vines = layers.add(ground(14, 0.05), vineMat, 1, true);
+    const groundLayer = layers.add(ground(14, 0.04), groundMat, 1, true);
 
-    // The jaw file is a dome bulging toward -z with its rim ring (and teeth) at z = 0: stood as a bowl
-    // (bulge down, rim up) it is the lower jaw; the shader mirrors it for the upper one. Both are
-    // hinged at the back and open toward the aim (+z).
-    const jawGeo = assets.models.maw_jaw!.clone().rotateX(-Math.PI / 2);
-    const jawMaterial = (name: string, upper: number) =>
-      ultMaterial(
-        shared,
-        rampOf("earth"),
-        name,
-        { uAge: T.uAge, ...phase, uUpper: { value: upper }, uScale: { value: JAW_SCALE } },
-        JAW.vertex,
-        JAW.fragment,
-        {
-          additive: false,
-          depthWrite: true,
-          transparent: false,
-          vertexColors: true,
-          side: DoubleSide,
-        },
-      );
-    const jawLower = layers.add(jawGeo, jawMaterial("ult.maw_jaw_lower", 0), 3, true);
-    const jawUpper = layers.add(jawGeo, jawMaterial("ult.maw_jaw_upper", 1), 3, false);
+    // The two jaw files (closed pose, hinged at the back, +z the mouth's direction) merge into one mesh,
+    // one draw call; `aHalf` tells the shader which half it moves.
+    const half = (src: BufferGeometry, which: number): BufferGeometry => {
+      const g = src.clone();
+      const count = g.getAttribute("position").count;
+      g.setAttribute("aHalf", new Float32BufferAttribute(new Float32Array(count).fill(which), 1));
+      return g;
+    };
+    const halves = [half(assets.models.maw_jaw_lower!, 0), half(assets.models.maw_jaw_upper!, 1)];
+    const jawGeo = mergeGeometries(halves, false);
+    for (const g of halves) g.dispose();
+    if (jawGeo === null) throw new Error("render/effects/ult-maw: the jaw halves do not merge");
+    const jawMat = ultMaterial(
+      shared,
+      rampOf("earth"),
+      "ult.maw_jaw",
+      {
+        uAge: T.uAge,
+        ...phase,
+        uScale: { value: JAW_SCALE },
+        uTilt: { value: JAW_TILT_RAD },
+        uRise: { value: JAW_RISE_M },
+      },
+      JAW.vertex,
+      JAW.fragment,
+      { additive: false, depthWrite: true, transparent: false, vertexColors: true, side: DoubleSide },
+    );
+    const jaws = layers.add(jawGeo, jawMat, 3, true);
 
     const thornGeo = assets.models.maw_thorn!.clone().rotateX(Math.PI / 2);
     const thornMat = ultMaterial(
@@ -177,8 +186,13 @@ export const mawBuilder: UltBuilder = {
       },
       start(cast: UltCast): void {
         layers.group.position.set(cast.x, cast.y, cast.z);
-        // The mouth opens toward the viewer: against the cast-to-camera direction.
-        layers.group.rotation.y = Math.atan2(-cast.fromX, -cast.fromZ);
+        // The mouth looks toward the camera (the high gameplay view must see into it; from the back it is
+        // two bark domes), turned up to JAW_AIM_BIAS_RAD toward the cast heading.
+        const toCamera = Math.atan2(-cast.fromX, -cast.fromZ);
+        const toAim = Math.atan2(cast.aimX, cast.aimZ) - toCamera;
+        const wrapped = Math.atan2(Math.sin(toAim), Math.cos(toAim));
+        layers.group.rotation.y =
+          toCamera + Math.max(-JAW_AIM_BIAS_RAD, Math.min(JAW_AIM_BIAS_RAD, wrapped));
         post.centre.set(cast.x, cast.y + 0.5, cast.z);
         light.color.setHex(0x8aff4a);
         light.position.set(cast.x, cast.y + 2.5, cast.z);
@@ -195,11 +209,9 @@ export const mawBuilder: UltBuilder = {
         T.uAge.value = age;
         const after = age >= 0;
         const alive = age < lingerS;
-        seed.visible = true;
-        vines.visible = true;
+        groundLayer.visible = true;
         const standing = age > -0.12 && alive;
-        jawLower.visible = standing;
-        jawUpper.visible = standing;
+        jaws.visible = standing;
         soil.visible = after && age < 1.5;
         thorns.visible = after && alive;
         pollen.visible = after && age < activeS;
