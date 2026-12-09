@@ -10,7 +10,10 @@
  * bottom row wraps onto two lines when the HUD is too narrow for it, and below `HUD_NARROW_PX`
  * of viewport width the vitals take their own line (`R-28.13`). While a boss is up the boss
  * window keeps the top-centre spot only on a HUD wide enough for it (`BOSS_ROW_MIN_PX`); below
- * that it takes its own row under the two top corners. A label wraps only between words, never
+ * that it takes its own row under the two top corners, as the round banner does without a boss only
+ * below `BANNER_BESIDE_MIN_PX`. A slot with cooldown left is veiled and swept (`data-cooling`);
+ * nothing in the HUD has a hover or focus state, because nothing in it takes input (`08` §10.7).
+ * A label wraps only between words, never
  * between two CJK characters, and a numeric readout keeps one line (`08` §6.5).
  *
  * Every dimension is at 1× UI scale; `.hz-hud` is zoomed by `--hz-ui-scale`, which the run UI
@@ -39,7 +42,8 @@ import {
 const OUTLINE =
   "color:var(--hz-cream);text-shadow:-2px 0 0 var(--hz-ink),2px 0 0 var(--hz-ink),0 -2px 0 var(--hz-ink),0 2px 0 var(--hz-ink),-1px -1px 0 var(--hz-ink),1px 1px 0 var(--hz-ink),-1px 1px 0 var(--hz-ink),1px -1px 0 var(--hz-ink)";
 const DIM = (alpha: number) => `color-mix(in srgb,var(--hz-plum-900) ${alpha}%,transparent)`;
-const SWEEP = `conic-gradient(${DIM(78)} calc(var(--hz-cooldown,0) * 1%),transparent 0)`;
+/** The cooling veil: the share still to run is dark and the rest of the slot lightly dimmed. */
+const SWEEP = `conic-gradient(${DIM(78)} calc(var(--hz-cooldown,0) * 1%),${DIM(20)} 0)`;
 const GLASS =
   "background:var(--hz-hud-glass);border:var(--hz-line-2) solid var(--hz-ink);box-shadow:var(--hz-shadow-panel),var(--hz-bevel-dark);color:var(--hz-cream)";
 const CREAM_PANEL =
@@ -71,6 +75,14 @@ const NO_MOTION = [
  * as 56% of the HUD (at least 620px, at most the row).
  */
 const BOSS_ROW_MIN_PX = 1243;
+
+/**
+ * The HUD width from which the round banner, with no boss up, stays on the top row between the
+ * two corners below `BOSS_ROW_MIN_PX` instead of taking the boss's row: each side of the centre
+ * keeps the safe margin (24px), the 320px wave panel and a gap (`--hz-space-2`, 8px), which leaves
+ * the banner W - 704px, at least 256px from W = 960.
+ */
+const BANNER_BESIDE_MIN_PX = 960;
 
 export const HUD_CSS = `
 .hz-hud{position:absolute;inset:0;container:hz-hud/inline-size;pointer-events:none;user-select:none;zoom:var(--hz-ui-scale,1);font-family:var(--hz-font-ui);font-size:var(--hz-fs-14);color:var(--hz-ink);-webkit-font-smoothing:antialiased}
@@ -193,7 +205,8 @@ export const HUD_CSS = `
 .hz-slot[data-el="lightning"] .hz-slot-art{color:var(--hz-ink)}
 .hz-slot[data-el="lightning"] .hz-slot-art svg{filter:none}
 .hz-slot[data-state="empty"]{background:transparent;border-style:dashed;border-color:var(--hz-plum-500);box-shadow:none}
-.hz-slot-sweep{position:absolute;inset:3px;border-radius:2px;background:${SWEEP}}
+.hz-slot-sweep{position:absolute;inset:3px;border-radius:2px}
+.hz-slot[data-cooling="true"] .hz-slot-sweep{background:${SWEEP}}
 .hz-root[data-high-contrast="true"] .hz-slot-sweep{background:repeating-linear-gradient(45deg,var(--hz-ink) 0 2px,transparent 2px 6px),${SWEEP};-webkit-mask:conic-gradient(var(--hz-ink) calc(var(--hz-cooldown,0) * 1%),transparent 0);mask:conic-gradient(var(--hz-ink) calc(var(--hz-cooldown,0) * 1%),transparent 0)}
 .hz-slot-badge{position:absolute;right:-5px;bottom:-5px;z-index:2;min-width:18px;height:16px;padding:0 3px;text-align:center;font:900 11px/14px var(--hz-font-ui);font-variant-numeric:tabular-nums;color:var(--hz-gold);background:var(--hz-ink);border:1px solid var(--hz-plum-500);border-radius:var(--hz-radius-xs)}
 .hz-slot-seconds{position:absolute;inset:3px;display:grid;place-items:center;font:900 var(--hz-fs-16)/1 var(--hz-font-ui);font-variant-numeric:tabular-nums;${OUTLINE}}
@@ -245,6 +258,9 @@ export const HUD_CSS = `
 .hz-hud-top-left{justify-self:start}
 .hz-hud-top-right{justify-self:end}
 .hz-hud-top-centre{position:static;transform:none;grid-column:1/-1;justify-self:center;width:min(100%,max(620px,calc((100% + 2 * var(--hz-safe)) * .56)))}
+}
+@container hz-hud (${BANNER_BESIDE_MIN_PX}px <= width < ${BOSS_ROW_MIN_PX}px){
+.hz-hud-top:not(:has(.hz-boss)) .hz-hud-top-centre{position:absolute;top:0;left:50%;transform:translateX(-50%);width:calc(100% - 2 * (320px + var(--hz-space-2)))}
 }
 @media (prefers-reduced-motion:reduce){${NO_MOTION.join(",")}{animation:none;transition:none}}
 ${NO_MOTION.map((s) => `.hz-root[data-reduce-motion="true"] ${s}`).join(",")}{animation:none;transition:none}

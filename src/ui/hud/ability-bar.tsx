@@ -4,6 +4,7 @@
  * ability's element tile (the monogram when the def has none, UI v3 §4.2), its level badge and a
  * cooldown sweep; dashed empty sockets up to `SLOTS_ACTIVE_MAX` (`R-5.1`); the arrow attribute
  * socket (`R-21.14`); the ultimate with its key prompt and, while it cools, its whole seconds left;
+ * a cooling slot (`data-cooling`) is veiled, with the share still to run swept dark over it;
  * and Flash, the class's dash (`R-21.2`), as a normal slot with its key prompt, a pip per charge
  * and the recharge sweep. Abilities fire on their own, so only the ultimate and Flash carry a key
  * prompt (`InputPrompt`: the key or the pad button, `R-33.11`). A name is the slot's accessible
@@ -65,6 +66,7 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
             data-el={slot.element ?? undefined}
             data-ability-id={slot.abilityId}
             data-level={slot.level}
+            data-cooling={slot.cooldownPct > 0 ? "true" : "false"}
             style={{ "--hz-cooldown": slot.cooldownPct } as CSSProperties}
           >
             <span className="hz-slot-art" aria-hidden="true">
@@ -101,6 +103,7 @@ export function UltimateSlotView({ view }: { readonly view: UltimateView }) {
       <div
         className="hz-slot hz-slot-ult"
         data-el={view.element ?? undefined}
+        data-cooling={view.cooldownPct > 0 ? "true" : "false"}
         style={{ "--hz-cooldown": view.cooldownPct } as CSSProperties}
       >
         <span className="hz-slot-art" aria-hidden="true">
@@ -217,6 +220,7 @@ export function FlashSlotView({
         data-el="shadow"
         data-flash="true"
         data-spent={spent ? "true" : "false"}
+        data-cooling={spent ? "true" : "false"}
         style={{ "--hz-cooldown": spent ? view.rechargeLeftPct : 0 } as CSSProperties}
       >
         <span className="hz-slot-art" aria-hidden="true">

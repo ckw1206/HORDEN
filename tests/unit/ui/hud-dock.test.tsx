@@ -16,6 +16,7 @@ import {
   HUD_CSS,
   StatusChipsView,
 } from "@/ui/hud";
+import { WINDOW_CSS } from "@/ui/root";
 import { missingKeys, monogram } from "@/ui/root/kit";
 import { CONTROL_BINDINGS } from "@/ui/overlays";
 import { RunUiRoot } from "@/ui/root";
@@ -318,5 +319,59 @@ describe("settings applied to the HUD (08 §11.1, UI v2 §8, F9)", () => {
 
   it("has a zh-Hant-TW draft for every HUD key", () => {
     expect(missingKeys(HUD_CATALOG, "zh-Hant-TW")).toEqual([]);
+  });
+});
+
+describe("HUD states (08 §6.11)", () => {
+  const slot = (html: string, id: string): string =>
+    new RegExp(`data-testid="${id}"[\\s\\S]*?data-cooling="(true|false)"`).exec(html)?.[1] ??
+    "none";
+
+  it("marks only a slot with time left to run as cooling (R-5.15, R-5.17)", () => {
+    const row = (left: number) => [
+      { slotIndex: 0, abilityId: "cinder_bolt", level: 1, cooldownLeft: left, cooldownMax: 1 },
+    ];
+    const cooling = render({
+      activeAbilities: row(0.5),
+      ultimate: ult({ ready: false, cooldownLeft: 30 }),
+    });
+    expect(cooling).toMatch(/data-cooling="true"[^>]*--hz-cooldown:50/);
+    expect(slot(cooling, "hud-ultimate")).toBe("true");
+    const ready = render({ activeAbilities: row(0), ultimate: ult() });
+    expect(ready).not.toContain('data-cooling="true"');
+    expect(slot(ready, "hud-ultimate")).toBe("false");
+  });
+
+  it("marks Flash cooling only with no charge left (R-3.16)", () => {
+    const dash = (charges: number) => ({
+      charges,
+      chargesMax: 2,
+      rechargeLeft: 1,
+      rechargeMax: 2,
+    });
+    expect(slot(render({ dash: dash(0) }), "hud-dash")).toBe("true");
+    expect(slot(render({ dash: dash(1) }), "hud-dash")).toBe("false");
+  });
+
+  it("veils and sweeps a cooling slot alone", () => {
+    expect(HUD_CSS).toMatch(
+      /\.hz-slot\[data-cooling="true"\] \.hz-slot-sweep\{background:conic-gradient\([^}]*78%[^}]*20%/,
+    );
+    expect(HUD_CSS).not.toMatch(/^\.hz-slot-sweep\{[^}]*background/m);
+  });
+
+  it("keeps the round banner between the corners only on a narrow HUD with no boss (R-1.22)", () => {
+    expect(HUD_CSS).toMatch(
+      /@container hz-hud \(960px <= width < 1243px\)\{\n\.hz-hud-top:not\(:has\(\.hz-boss\)\) \.hz-hud-top-centre\{position:absolute/,
+    );
+  });
+
+  it("gives kit controls a hover face and a focus ring, and the HUD no pointer (08 §10.7)", () => {
+    expect(WINDOW_CSS).toContain(".hz-v2 .hz-icon-btn:hover:not(:disabled)");
+    expect(WINDOW_CSS).toMatch(
+      /:where\(\.hz-v2\) :where\([^)]*\[tabindex\]\):focus-visible\{outline:3px solid var\(--hz-focus\)/,
+    );
+    expect(HUD_CSS).toMatch(/\.hz-hud\{[^}]*pointer-events:none/);
+    expect(HUD_CSS).not.toContain(":hover");
   });
 });

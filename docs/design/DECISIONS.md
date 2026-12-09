@@ -3095,3 +3095,21 @@
 - **Decision:** `public/fonts/` serves `NotoSansTC-subset.woff2` (variable weight 500–900, instanced from the upstream variable font) and `Cinzel-Bold.woff2` (weight 700), both built by `tools/fonts/subset-fonts.py` from the upstream google/fonts files at a pinned commit, plus Pixelify Sans, Cubic 11 and Silkscreen Bold (kept only for the damage-number atlas, `R-29.8`). Lora and Silkscreen Regular are removed. The Noto subset holds every non-ASCII character in `src/**` plus fixed Latin, punctuation and CJK-symbol ranges (`tools/fonts/collect-chars.mjs`); `tests/unit/ui/font-subset.test.ts` fails when a source character is missing, and when a served file's SHA-256 is not in `public/fonts/README.md`. The build is byte-reproducible (timestamps are not recalculated).
 - **Research:** licences and sources are the upstream directories: https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosanstc and https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/cinzel (OFL.txt in each, committed beside the files). The subsetting and instancing API is fontTools' own: https://fonttools.readthedocs.io/en/latest/subset/ and https://fonttools.readthedocs.io/en/latest/varLib/instancer.html. fontTools runs only as an offline build tool; nothing is added to `package.json`.
 - **Reversal:** restore the D-443 files from git and the old `--hz-font-*` stacks in `ui/root/ui-tokens.ts`.
+
+## D-621 — A cooling skill slot is veiled as well as swept
+
+- **Source:** the design system's SkillSlot (cooldown overlay), under the HUD polish phase; `08` §6.11.
+- **Decision:** a slot with cooldown left is marked `data-cooling` and drawn with a conic fill: dark over the share still to run, a light veil over the rest. Ready slots draw nothing. The design preview prints seconds on an ordinary slot; ability slots keep sweep only (UI v3 §5.4), because their intervals are short and the readout would change several times a second. Seconds stay on the ultimate and the spent Flash.
+- **Reversal:** restore the transparent second stop in `SWEEP` (`ui/hud/hud-css.ts`) and drop the `data-cooling` attribute.
+
+## D-622 — Hover and focus live on kit controls; the run HUD has none
+
+- **Source:** `08` §10.7 (the run HUD carries no focusable element) against the design system's "glow-gold on the HUD" focus rule.
+- **Decision:** no HUD element is made focusable or given pointer events, so the gold glow focus has nothing to apply to on the HUD and no rule is written for it; the owner confirms. The kit gains hover faces for icon buttons, toggles, segmented controls, sliders and language options, and a lowest-specificity 3px focus ring for any other control under `.hz-v2`.
+- **Reversal:** delete the added rules in `ui/root/kit/window-css.ts`.
+
+## D-623 — With no boss, the round banner stays on the top row of a narrow HUD
+
+- **Source:** a live capture at the `R-1.22` floor: below `BOSS_ROW_MIN_PX` the banner took the boss's row under the minimap and covered the player. The design system asks for nothing opaque over the centre.
+- **Decision:** from `BANNER_BESIDE_MIN_PX` of HUD width and with no boss up, the banner sits between the two corners and wraps its text. A narrower HUD (a large UI scale) and every boss fight keep D-572's placement.
+- **Reversal:** delete the `BANNER_BESIDE_MIN_PX` container query in `ui/hud/hud-css.ts`.
