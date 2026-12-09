@@ -52,6 +52,11 @@ import {
   STATUS_FX_RANGE_M,
   createStatusFx,
   playStatusBurst,
+  createStatusLayers,
+  playStatusMoment,
+  STATUS_KINDS,
+  STATUS_MOMENT,
+  type StatusLayerBuffers,
   stunTintAt,
   playCast,
   playCritBurst,
@@ -218,7 +223,17 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
   renderer.toneMappingExposure = LIGHT_CONFIG.exposureDefault;
 
   try {
-    return assemble(host, view, canvas, renderer, wantsPost, params.get("gputime") === "1");
+    // R-30.10: the looping status layers are dropped on a CPU rasteriser; `?fx=` forces either way.
+    const fx = params.get("fx");
+    return assemble(
+      host,
+      view,
+      canvas,
+      renderer,
+      wantsPost,
+      params.get("gputime") === "1",
+      fx === "low" || (software && fx !== "high"),
+    );
   } catch (error) {
     // Anything that fails after the context exists must not leak it.
     renderer.dispose();
@@ -285,6 +300,7 @@ function assemble(
   renderer: WebGLRenderer,
   wantsPost: boolean,
   wantsGpuTime: boolean,
+  lowEffects: boolean,
 ): RunRenderer {
   const horizon = tokenColor("sky_horizon");
 
@@ -642,11 +658,24 @@ function assemble(
     (meshKind) => VISUALS[visualIndexForMeshKind(meshKind)]!.heightM,
   );
   effectsRoot.add(statusFx.root);
+  // R-30.10: the status layers draw into the skill effects' meshes.
+  const statusLayers = lowEffects
+    ? null
+    : createStatusLayers(
+        statusFx,
+        (meshKind) => VISUALS[visualIndexForMeshKind(meshKind)]!.heightM,
+      );
+  const poisonBit = 1 << STATUS_KINDS.indexOf("Poison");
+  const freezeBit = 1 << STATUS_KINDS.indexOf("Freeze");
   const playerGlow = { r: 0, g: 0, b: 0, amount: 0 };
   const stunTint = [1, 1, 1];
   const statusTick = new Float64Array(1);
   // R-28.14: the factor each body is cleared at, for what is drawn for it.
   const crowdClear = createCrowdClear();
+  const layStatusLayers = (buffers: StatusLayerBuffers): void => {
+    if (statusLayers === null || frameSnapshot === null) return;
+    statusLayers.layout(frameSnapshot, clock[0]!, buffers, reducedMotion, crowdClear.scaleOf);
+  };
   // The attacker's tell (`R-30.6`): one callback for the renderer's life.
   animator.setTellTint(TELL_TINT_MULT[0], TELL_TINT_MULT[1], TELL_TINT_MULT[2]);
   const tellVisit = (handle: number, fraction: number): void => {
@@ -699,6 +728,13 @@ function assemble(
     rig.setMotion(!reducedMotion);
   };
   const deathRow = { x: 0, y: 0, z: 0, lane: 0 };
+  /** Play a one-shot status moment (R-30.11) on the body of `handle`, if the last frame drew it. */
+  const statusMoment = (moment: number, handle: number): void => {
+    const snap = lastDrawn;
+    if (snap === null || !rowIn(snap, handle)) return;
+    const p = snap.player;
+    playStatusMoment(effects, moment, handle, deathRow.x, deathRow.y, deathRow.z, p.x, p.z);
+  };
   /** The row of `handle` in the snapshot drawn last: its lane and ground position (R-28.2). */
   const rowIn = (snap: Readonly<RenderSnapshot>, handle: number): boolean => {
     const handles = snap.entityHandles;
@@ -938,6 +974,12 @@ function assemble(
       } else {
         numbers.enqueue(handle, info.amount, kind, tint, source);
       }
+      // R-30.11: damage with no ability, of Poison's element, on a poisoned body is its tick.
+      if (info.abilityId === null && info.element === "Earth") {
+        if ((statusFx.maskOf(handle) & poisonBit) !== 0) {
+          statusMoment(STATUS_MOMENT.POISON_TICK, handle);
+        }
+      }
       if (placed && !info.self) {
         const ground = snap.player.y;
         if (info.wasCrit)
@@ -983,7 +1025,12 @@ function assemble(
     statusChanged(info: StatusChangeInfo): void {
       if (disposed) return;
       if (!info.applied) {
+        const frozen = (statusFx.maskOf(info.handle) & freezeBit) !== 0;
         statusFx.expired(info.handle, info.statusKind);
+        // R-30.11: a Freeze that ends on a body still standing shatters.
+        if (frozen && info.statusKind === "Freeze") {
+          statusMoment(STATUS_MOMENT.SHATTER, info.handle);
+        }
         return;
       }
       // R-30.9: a status the target did not carry lands with a burst, in range of the player.
@@ -1111,8 +1158,19 @@ function assemble(
       effects.update(animDt);
       marks.update(animDt);
       wisps.update(animDt);
-      effectMesh.update(effects, reducedMotion, wisps, snapshot.player, bridge.attached, clock[0]!);
       statusFx.update(snapshot, clock[0]!, crowdClear.scaleOf, reducedMotion);
+      frameSnapshot = snapshot;
+      effectMesh.update(
+        effects,
+        reducedMotion,
+        wisps,
+        snapshot.player,
+        bridge.attached,
+        clock[0]!,
+        undefined,
+        layStatusLayers,
+      );
+      frameSnapshot = null;
       const frame: WorldFrame = snapshot;
       // The stone boxes of the authored tree and rock obstacles give way once their models draw.
       world.setObstacleModelsDrawn(natureProps.obstaclesDrawn);

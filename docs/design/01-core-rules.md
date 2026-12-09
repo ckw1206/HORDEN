@@ -2600,6 +2600,10 @@ An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a
 
 **R-30.9 — Status moments.** A `StatusApplied` for a status the target did not already carry plays a burst of `STATUS_BURST_S` at its feet: a fire puff (Burn), a green splash (Poison), an ice crack (Freeze), a spark (Shock) and a frost ring (Slow). Vulnerability has none. A refresh or a further stack plays nothing. Only a target within `STATUS_FX_RANGE_M` of the player plays one. The bursts are effects of the `R-25.4` pool and share one set slot, so `VFX_INSTANCES_PER_SET_MAX` bounds how many are live. Presentation only.
 
+**R-30.10 — Status layers.** Over its tint and sprite, a status among an entity's `STATUS_FX_PER_ENTITY_MAX` highest-priority ones draws looping parts: Burn rising embers over a faint ground ring; Poison bubbles and a falling drip; Freeze ice crystals standing round the body; Shock a short arc to the nearest other shocked body within `SHOCK_ARC_RANGE_M` (R-8.3). The parts are drawn by the meshes of R-25.9 (no new mesh or texture). Sprites and parts together never exceed `STATUS_FX_LIVE_MAX`: the sprites are laid first, the parts fill what is left, one status's parts all or none (an arc is one part). Only bodies within `STATUS_FX_RANGE_M` of the player draw them, the player first. Under reduced motion (R-25.6) no part moves or flickers, and the status sprites and the tint's flicker of R-30.7 stand still too. On a CPU rasteriser the parts are not drawn; the `fx` query value (`low`, `high`) forces either way. Presentation only.
+
+**R-30.11 — Status layer moments.** A `StatusExpired` of Freeze on a body that was frozen plays an ice shatter of `STATUS_SHATTER_S`. A `DamageDealt` with no ability, of Poison's element (R-8.5), on a poisoned body plays a puff of `STATUS_TICK_PUFF_S`. Only a body within `STATUS_FX_RANGE_M` of the player plays one. Both are effects of the `R-25.4` pool in one set slot of their own, so `VFX_INSTANCES_PER_SET_MAX` bounds how many are live.
+
 ### Constants (section 30)
 
 | Constant | Value | Unit | Rule |
@@ -2627,6 +2631,8 @@ An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a
 | `STATUS_FX_RANGE_M` | 24 | m | R-30.7 |
 | `STATUS_FX_PER_ENTITY_MAX` | 2 | sprites | R-30.7 |
 | `STATUS_BURST_S` | 0.30 | s | R-30.9 |
+| `STATUS_SHATTER_S` | 0.35 | s | R-30.11 |
+| `STATUS_TICK_PUFF_S` | 0.25 | s | R-30.11 |
 | `STUN_TINT_MULT` | (0.60, 0.60, 1.00) | × colour while stunned | R-30.8 |
 | `STUN_ICON_SIZE_M` | 0.70 | m, sprite above the head | R-30.8 |
 | `STUN_PULSE_PERIOD_TICKS` | 20 | ticks; 0 (steady) under `reduceMotion` | R-30.8 |

@@ -3101,3 +3101,16 @@
 - **Source:** the owner, in chat (2026-12-08), asking for better status effects, and the effects polish plan's phase E1.
 - **Decision:** status sprite colours move from hex numbers into palette tokens. A newly landed status plays a short burst (`R-30.9`). Freeze holds the enemy's walk and idle phases (`R-30.7`). Slow draws a pale ring flat at the feet. The sim, its hash and the replay fixtures are unchanged. `STATUS_BURST_S` is the smallest reversible choice (`AGENTS.md` §8), the owner's to confirm by play.
 - **Reversal:** delete `playStatusBurst`, the five `status_*` shapes, `setPoseHold` and `R-30.9`.
+
+## D-617 — Per-status layers and moments (rules R-30.10, R-30.11)
+
+- **Source:** the owner, in chat (2026-12-08), asking for better status effects, and the effects polish plan's phase E3.
+- **Decision:** the layers draw into the skill effects' fourteen meshes and share `STATUS_FX_LIVE_MAX` with the status sprites, sprites first; no cap is raised, so a crowd with many afflicted bodies shows few or no layers (the owner's to confirm). The ice around a frozen body is four of the existing crystal primitive, a stand-in until a shell mesh exists. There is no graphics-quality setting, so the layers are dropped on a CPU rasteriser or by `?fx=low`, as R-29.7 does for the post chain. `render` reads the arc reach from the `sim` barrel. The two moment lengths are the smallest reversible choice (`AGENTS.md` §8), the owner's to confirm by play.
+- **Technique references:** the MIT-licensed sample https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS was read for ideas (a ring of crystal blades standing round a spot, jagged arcs that re-strike); no code or asset was copied.
+- **Reversal:** delete `status-layers`, `status-moments`, `status-moment-shapes`, their calls in `create-run-renderer`, `R-30.10` and `R-30.11`.
+
+## D-618 — Skill hits match the statuses they apply (rules R-25.2, R-25.8)
+
+- **Source:** the effects polish plan's phase E4, fire, ice and poison first.
+- **Decision:** presentation numbers of existing look records only: no new primitive, texture or cap. Fire hits lift embers, water, poison and lightning hits echo their status, and the two widest centre glows shrink. The look is the owner's to confirm by play.
+- **Reversal:** restore the `looks` and `shapes` rows from git.

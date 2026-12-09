@@ -22,6 +22,8 @@ import { FX_FLOATS, layoutAttached, layoutEffects, layoutWisps, RGB_FLOATS } fro
 import { materialFor, PRIM_RENDER_ORDER } from "./material";
 import type { EffectPool } from "./pool";
 import { VFX_PRIMS } from "./shapes";
+import type { StatusLayerBuffers } from "./status-layers";
+import { STATUS_FX_LIVE_MAX } from "./status-looks";
 
 /** The mounted effect meshes. */
 export interface EffectMesh {
@@ -35,6 +37,8 @@ export interface EffectMesh {
     attached?: AttachedBodies,
     clock?: number,
     marks?: EffectPool,
+    /** Appends parts of its own to the buffers before the upload (the status layers, R-30.10). */
+    extra?: (buffers: StatusLayerBuffers) => void,
   ): void;
   /** Draw calls the effects cost this frame: primitives with at least one instance. */
   readonly drawCalls: number;
@@ -54,7 +58,9 @@ const FLIPBOOK_URL = new URL("./assets/flipbook/flipbook.png", import.meta.url).
 
 export function createEffectMesh(capacity: number): EffectMesh {
   const per =
-    capacity * VFX_PRIM_INSTANCES_PER_EFFECT_MAX + ESSENCE_WISP_LIVE_MAX * (1 + WISP_TRAIL_ORBS);
+    capacity * VFX_PRIM_INSTANCES_PER_EFFECT_MAX +
+    ESSENCE_WISP_LIVE_MAX * (1 + WISP_TRAIL_ORBS) +
+    STATUS_FX_LIVE_MAX;
   const root = new Group();
   const atlas = loadSpriteAtlas(ATLAS_URL);
   const flipbook = loadSpriteAtlas(FLIPBOOK_URL, FLIPBOOK_LAYOUT);
@@ -91,10 +97,11 @@ export function createEffectMesh(capacity: number): EffectMesh {
     fxs.push(fx);
   }
   const counts = new Int32Array(VFX_PRIMS.length);
+  const buffers: StatusLayerBuffers = { mats, cols, fxs, counts };
   const result: EffectMesh = {
     root,
     drawCalls: 0,
-    update(pool, reducedMotion, wisps, player, attached, clock = 0, marks): void {
+    update(pool, reducedMotion, wisps, player, attached, clock = 0, marks, extra): void {
       layoutEffects(pool, mats, cols, fxs, counts, reducedMotion);
       if (marks !== undefined) layoutEffects(marks, mats, cols, fxs, counts, reducedMotion, true);
       // R-32.4: glows and sprites fade in over the ground, taken as the player's height.
@@ -105,6 +112,7 @@ export function createEffectMesh(capacity: number): EffectMesh {
         layoutAttached(attached, mats, cols, fxs, counts, reducedMotion, clock);
       }
       layoutWisps(wisps, player.x, player.y, player.z, mats, cols, fxs, counts, reducedMotion);
+      extra?.(buffers);
       let calls = 0;
       for (let p = 0; p < meshes.length; p += 1) {
         const mesh = meshes[p]!;

@@ -225,6 +225,8 @@ export function createStatusFx(
   const stunCell = VFX_SPRITES.indexOf(stunLook.sprite);
   const clockNow = new Float64Array(1);
   const liveCount = new Int32Array(1);
+  // R-25.6: under reduced motion the sprite loops and the tint's flicker stand still.
+  let still = false;
 
   const slotOf = (handle: number): number => (handle % TWO_POW_32) & (SLOTS - 1);
 
@@ -261,7 +263,7 @@ export function createStatusFx(
       pulse += lookPulse[k]!;
       n += 1;
     }
-    tint.setStatusTint(handle, r / n, g / n, b / n, pulse / n);
+    tint.setStatusTint(handle, r / n, g / n, b / n, still ? 0 : pulse / n);
   }
 
   return {
@@ -319,6 +321,12 @@ export function createStatusFx(
     },
     update(frame, clockS, scaleOf = null, reducedMotion = false): void {
       clockNow[0] = clockS;
+      if (reducedMotion !== still) {
+        still = reducedMotion;
+        for (let slot = 0; slot < SLOTS; slot += 1) {
+          if (mask[slot] !== 0) refresh(slot, slotHandle[slot]!);
+        }
+      }
       let n = 0;
       // R-30.8: a stunned player's icon comes first, above the head. A body shrunk away by the
       // run-end clearing draws none; under reduceMotion it stays put and steady.
@@ -384,7 +392,7 @@ export function createStatusFx(
           ) {
             const k = byPriority[p]!;
             if ((bits & (1 << k)) === 0) continue;
-            const phase = (clockS / lookLoop[k]! + slot * 0.37 + k * 0.21) % 1;
+            const phase = still ? 0.5 : (clockS / lookLoop[k]! + slot * 0.37 + k * 0.21) % 1;
             const size = lookSize[k]! * follow;
             const o = n * 16;
             matrices[o] = size;

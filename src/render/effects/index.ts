@@ -119,6 +119,15 @@ export {
 } from "./status-looks";
 export type { StatusLook } from "./status-looks";
 export { createStatusFx } from "./status-fx";
+export { STATUS_LAYER_PARTS, createStatusLayers } from "./status-layers";
+export type { StatusLayerBuffers, StatusLayerSource, StatusLayers } from "./status-layers";
+export {
+  STATUS_MOMENT,
+  STATUS_MOMENT_SET,
+  STATUS_SHATTER_S,
+  STATUS_TICK_PUFF_S,
+  playStatusMoment,
+} from "./status-moments";
 export {
   STUN_ICON_SIZE_M,
   STUN_PULSE_PERIOD_TICKS,

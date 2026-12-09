@@ -13,6 +13,7 @@
 import type { VfxColourToken } from "./constants";
 import { FLIP, FLIP_FRAMES, L, VFX_FLIPS, VFX_PRIMS } from "./layer";
 import { withLooks } from "./looks";
+import { STATUS_MOMENT_SHAPES } from "./status-moment-shapes";
 import type { Layer, VfxFlip, VfxPrim } from "./layer";
 
 export { FLIP, FLIP_FRAMES, L, VFX_FLIPS, VFX_PRIMS };
@@ -849,6 +850,8 @@ const DASH_LAYERS: readonly Layer[] = [
 ];
 
 const BASE_SHAPES = {
+  // The one-shot status moments (R-30.11).
+  ...STATUS_MOMENT_SHAPES,
   // --- Archer ---
   needle: s({
     body: [
@@ -1287,7 +1290,7 @@ const BASE_SHAPES = {
         grow: 0.7,
         tint: "accent",
       }),
-      L({ prim: "glow", size0: 3, size1: 3, alpha: 0.35, y0: 0.2, grow: 0.4 }),
+      L({ prim: "glow", size0: 2.2, size1: 2.2, alpha: 0.4, y0: 0.2, grow: 0.4 }),
     ],
     hit: [
       L({
@@ -2037,7 +2040,7 @@ const BASE_SHAPES = {
         alpha: 0.6,
         tint: "accent",
       }),
-      L({ prim: "glow", size0: 3.2, size1: 3.2, y0: 0.7, alpha: 0.4, tint: "accent", flicker: 1 }),
+      L({ prim: "glow", size0: 2.2, size1: 2.2, y0: 0.7, alpha: 0.45, tint: "accent", flicker: 1 }),
     ],
   }),
   water_current: s({
@@ -2138,6 +2141,21 @@ const BASE_SHAPES = {
         gravity: 8,
         size0: 0.1,
         size1: 0.07,
+      }),
+      L({ prim: "sprite", sprite: SPR.smoke, size0: 0.5, size1: 1, rise: 0.5, alpha: 0.55 }),
+      L({
+        prim: "orb",
+        parts: 4,
+        spread: FULL,
+        angle0: 0.6,
+        r0: 0.15,
+        r1: 0.4,
+        y0: 0.5,
+        rise: 1,
+        size0: 0.06,
+        size1: 0.12,
+        stagger: 0.3,
+        alpha: 0.85,
       }),
     ],
   }),
