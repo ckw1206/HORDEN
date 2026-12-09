@@ -61,7 +61,11 @@ describe("R-28.14 the crowd-clear table", () => {
 });
 
 describe("R-28.14 a status sprite follows its body", () => {
-  const target = { setStatusTint: () => undefined, clearStatusTint: () => undefined };
+  const target = {
+    setStatusTint: () => undefined,
+    clearStatusTint: () => undefined,
+    setPoseHold: () => undefined,
+  };
 
   function sprites(follow: boolean) {
     const s = scene();

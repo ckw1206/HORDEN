@@ -169,7 +169,7 @@ instances into per-primitive matrices, colours and effect parameters; a part fad
 (`?vfx=1` in a dev build). Sets exist for all 28 skills of §3: the abilities and evolutions in the catalogue and the three
 dash styles.
 
-**Since the skill-effect upgrade (`01` §32, `DECISIONS.md` D-538).** A `sprite` layer can play a flipbook (R-32.1, `assets/flipbook/flipbook.png`, drawn by `tools/vfx/pack-flipbook.mjs`); projectile skills ride their projectile (R-32.2); every skill has its own cast and impact from `render/effects/looks` (R-32.3); glows and sprites fade in over the ground (R-32.4); fire, water and earth hits leave ground marks (R-32.5). Not built: depth-texture soft particles and point lights for ultimates (D-538 says why).
+**Since the skill-effect upgrade (`01` §32, `DECISIONS.md` D-538).** A `sprite` layer can play a flipbook (R-32.1, `assets/flipbook/flipbook.png`, rendered by `tools/vfx/flipbook.py`); projectile skills ride their projectile (R-32.2); every skill has its own cast and impact from `render/effects/looks` (R-32.3); glows and sprites fade in over the ground (R-32.4); fire, water and earth hits leave ground marks (R-32.5). Not built: depth-texture soft particles and point lights for ultimates (D-538 says why).
 
 **Differences from §3, all presentation.** The shapes are procedural from fourteen primitives (§4), so a
 row's prose is approximated by layers, not drawn literally: a "decal" is a flat ring, a "fork" a jagged
@@ -186,6 +186,8 @@ source. Essence wisps (R-24.6) spawn from a positioned `EssenceBanked` and are d
 event carries no position until branch B4, so none spawns today. The dash pips show the run class's
 dash-style icon (`08` §16.4).
 
+**Status-matched hits (`DECISIONS.md` D-618).** The hits of the skills that apply a status echo its look (`01` R-30.10): fire hits lift embers over a ring, `deep_current` spreads a ring at the feet, the poison hits puff and lift bubbles, `voltaic_arc`'s hit forks. The two widest centre glows are smaller to cut overdraw. The physical, shadow, wind, arcane and earth looks are unchanged.
+
 **Not built, and why.**
 - *Dash-style effects* (`dash`, `blink`, `leap`): the snapshot exposes no dash state (the player row
   carries only position, heading and `grounded`) and no event marks a dash, so nothing cues the set in
@@ -195,4 +197,4 @@ dash-style icon (`08` §16.4).
   draws, from the frame being drawn; its impact and crit burst do not.
 - *In-run browser screenshots* drive the run renderer with synthetic snapshots through `skillCast` and
   `flashHit`; the dev surface cannot yet grant a class's skills in a live run.
-- *Frame budget (§5)* is not yet measured against R-25.5 with the P3 counters.
+- *Frame budget (§5) at the `13` §10 stress load.* The skill-effect share is measured alone: the §5 worst case played into one pool and one `createEffectMesh` on a GPU host (`tests/browser/status-gallery.spec.ts`, `STATUS_SHOTS=1`) cost a median of 0.11 to 0.17 ms of CPU per frame (95th percentile at most 0.21 ms) and 6 draw calls, within `VFX_SKILL_CPU_MS` and `VFX_SKILL_DRAW_CALLS_MAX` (`01` R-25.5). It is not a run of the P3 render counters.

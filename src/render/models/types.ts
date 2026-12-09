@@ -95,7 +95,14 @@ export type PaletteToken =
   | "ink_soft"
   | "ink_faint"
   | "on_dark_soft"
-  | "focus_green";
+  | "focus_green"
+  | "status_burn"
+  | "status_slow"
+  | "status_shock"
+  | "status_poison"
+  | "status_freeze"
+  | "status_vulnerability"
+  | "status_stun";
 
 /** The primitive a part is built from (`09` §11.11). */
 export type ModelShape =

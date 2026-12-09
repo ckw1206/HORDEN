@@ -3102,6 +3102,31 @@
 - **Decision:** where the design and the data differ, the data wins. The map stays a segmented radio group rather than a drop-down list, so the gamepad and the arrow keys drive it as they drive mode and difficulty. The challenge chips stay a single choice with `None` (R-1.17 allows one challenge), not stackable toggles, and carry no per-chip effect line: the chosen challenge's description shows under them. The Classic route stays, as a line under the setup row. The button keeps the ratified label "Begin run". The stat bars are removed; the stats are labelled numbers. In a window no taller than 660 px and wider than 900 px the screen does not scroll: the roster sits in one row and the details window scrolls inside itself, so every field stays reachable and Begin run stays visible at the R-1.22 floor.
 - **Reversal:** restore `ui/hub/camp.tsx`, `creature-details.tsx` and the Camp rules of `hub-css.ts` from git.
 
+## D-609 — Statuses land with a burst, a frozen enemy holds its pose, Slow is a ground ring (rules R-30.7, R-30.9)
+
+- **Source:** the owner, in chat (2026-12-08), asking for better status effects, and the effects polish plan's phase E1.
+- **Decision:** status sprite colours move from hex numbers into palette tokens. A newly landed status plays a short burst (`R-30.9`). Freeze holds the enemy's walk and idle phases (`R-30.7`). Slow draws a pale ring flat at the feet. The sim, its hash and the replay fixtures are unchanged. `STATUS_BURST_S` is the smallest reversible choice (`AGENTS.md` §8), the owner's to confirm by play.
+- **Reversal:** delete `playStatusBurst`, the five `status_*` shapes, `setPoseHold` and `R-30.9`.
+
+## D-613 — The flipbook atlas is rendered in Blender, and the test pins its digest (rule R-32.1)
+
+- **Source:** the owner approved the effects polish plan, whose phase E2 replaces the noise-blob frames with frames rendered by a committed Blender script.
+- **Decision:** `tools/vfx/flipbook.py` replaces `tools/vfx/pack-flipbook.mjs`. Smoke, flame and explosion are Cycles volume renders; spark, magic, slash, pulse and glint are drawn per pixel in the same script. The atlas keeps its size, grid, row order and gutter, so no effect record, shader or draw call changes. The test no longer re-runs the generator (CI has no Blender); it pins the SHA-256 of the header and inflated scanlines (D-559 explains why not the file bytes). No new sequences: the 8 × 8 atlas is full.
+- **Reversal:** restore `pack-flipbook.mjs`, its atlas and its test from git.
+
+## D-617 — Per-status layers and moments (rules R-30.10, R-30.11)
+
+- **Source:** the owner, in chat (2026-12-08), asking for better status effects, and the effects polish plan's phase E3.
+- **Decision:** the layers draw into the skill effects' fourteen meshes (the ice shell is one instanced mesh of its own beside the status sprites, not a fifteenth skill primitive) and share `STATUS_FX_LIVE_MAX` with the status sprites, sprites first; no cap is raised, so a crowd with many afflicted bodies shows few or no layers (the owner's to confirm). Sizes were set from screenshots at the run camera's own distance. There is no graphics-quality setting, so the layers and the ice shell are dropped on a CPU rasteriser or by `?fx=low` (`?fx=high` forces them), as R-29.7 does for the post chain; tint and sprites stay. A status sprite is also drawn `STATUS_EYE_PULL_M` nearer the eye, because inside the real enemy models it was hidden. `render` reads the arc reach from the `sim` barrel. The two moment lengths are the smallest reversible choice (`AGENTS.md` §8), the owner's to confirm by play.
+- **Technique references:** the MIT-licensed sample https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS was read for ideas (a ring of crystal blades standing round a spot, forked arcs that re-strike, fire shown as baked frames and not a noise shader); no code or asset was copied.
+- **Reversal:** delete `status-layers`, `status-moments`, `status-moment-shapes`, their calls in `create-run-renderer`, `R-30.10` and `R-30.11`.
+
+## D-618 — Skill hits match the statuses they apply (rules R-25.2, R-25.8)
+
+- **Source:** the effects polish plan's phase E4, fire, ice and poison first.
+- **Decision:** presentation numbers of existing look records only: no new primitive, texture or cap. Fire hits lift embers, water, poison and lightning hits echo their status, and the two widest centre glows shrink. The look is the owner's to confirm by play.
+- **Reversal:** restore the `looks` and `shapes` rows from git.
+
 ## D-621 — A cooling skill slot is veiled as well as swept
 
 - **Source:** the design system's SkillSlot (cooldown overlay), under the HUD polish phase; `08` §6.11.

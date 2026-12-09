@@ -5,6 +5,7 @@ export {
   LEVEL_UP_BURST_S,
   LOOT_COLLECT_S,
   PICKUP_SPARKLE_S,
+  STATUS_BURST_S,
   PHASE_CAST,
   PHASE_IMPACT,
   PHASE_LINGER,
@@ -79,6 +80,7 @@ export {
   DASH_SET,
   LEVEL_UP_SET,
   PICKUP_SET,
+  STATUS_SET,
   SYSTEM_SET,
   SET_ATTACHED,
   playMark,
@@ -90,6 +92,7 @@ export {
   playLevelUpBurst,
   playLootCollect,
   playPickupSparkle,
+  playStatusBurst,
   playLinger,
   playLingerAtCast,
 } from "./play";
@@ -116,6 +119,17 @@ export {
 } from "./status-looks";
 export type { StatusLook } from "./status-looks";
 export { createStatusFx } from "./status-fx";
+export { STATUS_LAYER_PARTS, createStatusLayers } from "./status-layers";
+export { createStatusShells } from "./status-shell";
+export type { ShellSink, StatusShells } from "./status-shell";
+export type { StatusLayerBuffers, StatusLayerSource, StatusLayers } from "./status-layers";
+export {
+  STATUS_MOMENT,
+  STATUS_MOMENT_SET,
+  STATUS_SHATTER_S,
+  STATUS_TICK_PUFF_S,
+  playStatusMoment,
+} from "./status-moments";
 export {
   STUN_ICON_SIZE_M,
   STUN_PULSE_PERIOD_TICKS,

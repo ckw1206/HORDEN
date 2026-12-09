@@ -95,6 +95,14 @@ export const PALETTE_HEX: Readonly<Record<PaletteToken, string>> = {
   ink_faint: "#8a7f99",
   on_dark_soft: "#cfc6e0",
   focus_green: "#2e8a42",
+  // The status sprites (`R-30.7`, `R-30.8`). Effects only: a model never uses them.
+  status_burn: "#ff7a2a",
+  status_slow: "#dbe8ff",
+  status_shock: "#f5f06a",
+  status_poison: "#7bd34a",
+  status_freeze: "#b8ecff",
+  status_vulnerability: "#d35bff",
+  status_stun: "#cfd4ff",
 };
 
 /** One sRGB channel to linear light (IEC 61966-2-1). */

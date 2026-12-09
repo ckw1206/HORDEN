@@ -568,6 +568,40 @@ describe("attacker tell and status tint — R-30.6, R-30.7", () => {
     expect(hi).toBeLessThan(2 * 1.23);
   });
 
+  it("R-30.7: a held pose stops the walk and idle phases and resumes on release", () => {
+    const a = createAnimator([WALKER]);
+    const r = rig();
+    const pose = new Float32Array(4);
+    let x = 0;
+    const step = (frames: number, speed: number): number[] => {
+      for (let i = 0; i < frames; i += 1) {
+        a.begin(FRAME);
+        x += speed * FRAME;
+        a.apply(r.m, 0, r.c, 0, 0, 101, x, 0, 0, 0, pose, 0);
+      }
+      return [pose[0]!, pose[1]!, pose[3]!, r.m[5]!];
+    };
+    step(40, 3);
+    a.setPoseHold(101, true);
+    const held = step(1, 0);
+    expect(step(30, 0)).toEqual(held);
+    a.setPoseHold(101, false);
+    expect(step(30, 3)).not.toEqual(held);
+  });
+
+  it("R-30.7: a new entity in a held slot is not held", () => {
+    const a = createAnimator([WALKER]);
+    const r = rig();
+    const pose = new Float32Array(4);
+    a.setPoseHold(101, true);
+    const phases = [0, 1].map(() => {
+      for (let i = 0; i < 10; i += 1) a.begin(FRAME);
+      a.apply(r.m, 0, r.c, 0, 0, 101 + ANIM_SLOTS, 0, 0, 0, 0, pose, 0);
+      return pose[3];
+    });
+    expect(phases[0]).not.toBe(phases[1]);
+  });
+
   it("a tell call allocates nothing (revert: add an array literal to tell)", () => {
     const a = createAnimator([STILL]);
     const r = rig();

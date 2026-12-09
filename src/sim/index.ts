@@ -14,6 +14,8 @@
 // no logic.
 export { bootstrapSim, createSim } from "./bootstrap";
 export { stepSimulation } from "./step";
+// R-8.3's arc reach, for the arcs drawn between shocked bodies (R-30.10).
+export { SHOCK_ARC_RANGE_M } from "./combat";
 // The level-up outcome handler, for the dev admin overlay's skill grant (`DECISIONS.md` D-541).
 export { applyLevelUpSelection } from "./systems/level-up-system";
 export { setRunTimeS } from "./systems/run-timer";

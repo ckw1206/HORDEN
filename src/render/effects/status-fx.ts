@@ -3,7 +3,8 @@
  *
  * `StatusApplied` and `StatusExpired` keep a small per-slot record: which of the `R-8.3` statuses
  * an entity carries. The record sets a colour multiplier on the entity's drawn instance through
- * the animator (the mean of its statuses' multipliers, Freeze overriding the rest) and, within
+ * the animator (the mean of its statuses' multipliers, Freeze overriding the rest), holds the
+ * pose of a frozen one and, within
  * range of the player, draws up to `STATUS_FX_PER_ENTITY_MAX` looping sprites on it, at most
  * `STATUS_FX_LIVE_MAX` in all, the player's first. Sprites loop on the render clock. A missed
  * expiry (the entity died, the event dropped) is caught by a timeout of twice the status's base
@@ -38,6 +39,7 @@ import {
 import { VFX_SPRITES } from "./shapes";
 import { stunPulsePeriod } from "./stun-look";
 import { PLAYER_CAPSULE_HEIGHT_M } from "@/content/player";
+import { PALETTE_HEX, type PaletteToken } from "@/render/models";
 
 const SLOTS = 4096;
 /** Presentation choice (no rule ID): a body shrunk below this share of whole (`R-28.14`) draws no status sprite. */
@@ -48,6 +50,9 @@ const KINDS = STATUS_KINDS.length;
 const FREEZE_BIT = STATUS_KINDS.indexOf("Freeze");
 const ATLAS_URL = new URL("./assets/kenney/atlas.png", import.meta.url).href;
 
+/** Presentation choice: how far toward the eye a status drawing is brought, to clear its body. */
+export const STATUS_EYE_PULL_M = 0.9;
+
 /** What the sprite pass reads of a snapshot. */
 export type StatusFrame = Pick<RenderSnapshot, "entities" | "entityHandles" | "player">;
 
@@ -55,6 +60,7 @@ export type StatusFrame = Pick<RenderSnapshot, "entities" | "entityHandles" | "p
 export interface StatusTintTarget {
   setStatusTint(handle: number, r: number, g: number, b: number, pulse: number): void;
   clearStatusTint(handle: number): void;
+  setPoseHold(handle: number, held: boolean): void;
 }
 
 /** A glow for a model that has no instance colour (the class model of the player). */
@@ -68,8 +74,8 @@ export interface StatusGlow {
 /** The mounted status effects. */
 export interface StatusFx {
   readonly root: Group;
-  /** A `StatusApplied`: `kind` is now on `handle`. */
-  applied(handle: number, kind: StatusKind): void;
+  /** A `StatusApplied`: `kind` is now on `handle`. `true` when it did not carry it before. */
+  applied(handle: number, kind: StatusKind): boolean;
   /** A `StatusExpired`: `kind` is gone from `handle`. */
   expired(handle: number, kind: StatusKind): void;
   /** Forget every status (a new run). */
@@ -95,6 +101,7 @@ export interface StatusFx {
 }
 
 const VERTEX = /* glsl */ `
+#define STATUS_EYE_PULL_M ${STATUS_EYE_PULL_M.toFixed(2)}
 attribute vec4 aFx;
 varying vec3 vCol;
 vec3 srgbToLinear(vec3 c) {
@@ -113,7 +120,13 @@ void main() {
   float rs = sin(aFx.z);
   vec2 q = vec2(position.x * rc - position.y * rs, position.x * rs + position.y * rc);
   q *= length(instanceMatrix[0].xyz);
-  gl_Position = projectionMatrix * viewMatrix * vec4(c + right * q.x + up * q.y, 1.0);
+  // aFx.y marks a sprite laid on the ground (R-30.7: the Slow ring).
+  vec3 at = aFx.y > 0.5 ? c + vec3(q.x, 0.0, q.y) : c + right * q.x + up * q.y;
+  vec4 mv = viewMatrix * vec4(at, 1.0);
+  // A sprite sits on its body's axis, so it is drawn at the depth of a point nearer the eye: the
+  // body does not hide it, and scaling about the eye keeps its place and size on screen.
+  if (aFx.y <= 0.5) mv.xyz *= max(1.0 - STATUS_EYE_PULL_M / max(-mv.z, 0.001), 0.5);
+  gl_Position = projectionMatrix * mv;
 }
 `;
 
@@ -130,8 +143,9 @@ void main() {
 }
 `;
 
-/** An sRGB hex as three floats; the shader converts them to linear like the skill effects' (R-29.4), and stays under the bloom threshold. */
-function rgbOf(hex: number): [number, number, number] {
+/** A palette token's sRGB hex as three floats; the shader converts them to linear like the skill effects' (R-29.4), and stays under the bloom threshold. */
+function rgbOf(token: PaletteToken): [number, number, number] {
+  const hex = Number.parseInt(PALETTE_HEX[token].slice(1), 16);
   return [((hex >> 16) & 0xff) / 255, ((hex >> 8) & 0xff) / 255, (hex & 0xff) / 255];
 }
 
@@ -180,6 +194,7 @@ export function createStatusFx(
   const lookRise = new Float32Array(KINDS);
   const lookLoop = new Float32Array(KINDS);
   const lookLife = new Float32Array(KINDS);
+  const lookFlat = new Float32Array(KINDS);
   /** Kind indices by descending priority. */
   const byPriority = new Int8Array(KINDS);
   for (let k = 0; k < KINDS; k += 1) {
@@ -193,6 +208,7 @@ export function createStatusFx(
     lookRise[k] = look.riseM;
     lookLoop[k] = look.loopS;
     lookLife[k] = look.baseDurationS * 2;
+    lookFlat[k] = look.flat === true ? 1 : 0;
     byPriority[k] = k;
   }
   for (let i = 1; i < KINDS; i += 1) {
@@ -217,6 +233,8 @@ export function createStatusFx(
   const stunCell = VFX_SPRITES.indexOf(stunLook.sprite);
   const clockNow = new Float64Array(1);
   const liveCount = new Int32Array(1);
+  // R-25.6: under reduced motion the sprite loops and the tint's flicker stand still.
+  let still = false;
 
   const slotOf = (handle: number): number => (handle % TWO_POW_32) & (SLOTS - 1);
 
@@ -233,6 +251,7 @@ export function createStatusFx(
   /** Push the slot's standing multiplier to the animator. */
   function refresh(slot: number, handle: number): void {
     const bits = mask[slot]!;
+    tint.setPoseHold(handle, (bits & (1 << FREEZE_BIT)) !== 0);
     if (bits === 0) {
       tint.clearStatusTint(handle);
       return;
@@ -252,7 +271,7 @@ export function createStatusFx(
       pulse += lookPulse[k]!;
       n += 1;
     }
-    tint.setStatusTint(handle, r / n, g / n, b / n, pulse / n);
+    tint.setStatusTint(handle, r / n, g / n, b / n, still ? 0 : pulse / n);
   }
 
   return {
@@ -260,13 +279,15 @@ export function createStatusFx(
     get live(): number {
       return liveCount[0]!;
     },
-    applied(handle, kind): void {
+    applied(handle, kind): boolean {
       const k = STATUS_KINDS.indexOf(kind);
-      if (k < 0) return;
+      if (k < 0) return false;
       const slot = claim(handle);
+      const fresh = (mask[slot]! & (1 << k)) === 0;
       mask[slot] = mask[slot]! | (1 << k);
       until[slot * KINDS + k] = clockNow[0]! + lookLife[k]!;
       refresh(slot, handle);
+      return fresh;
     },
     expired(handle, kind): void {
       const k = STATUS_KINDS.indexOf(kind);
@@ -308,6 +329,12 @@ export function createStatusFx(
     },
     update(frame, clockS, scaleOf = null, reducedMotion = false): void {
       clockNow[0] = clockS;
+      if (reducedMotion !== still) {
+        still = reducedMotion;
+        for (let slot = 0; slot < SLOTS; slot += 1) {
+          if (mask[slot] !== 0) refresh(slot, slotHandle[slot]!);
+        }
+      }
       let n = 0;
       // R-30.8: a stunned player's icon comes first, above the head. A body shrunk away by the
       // run-end clearing draws none; under reduceMotion it stays put and steady.
@@ -373,7 +400,7 @@ export function createStatusFx(
           ) {
             const k = byPriority[p]!;
             if ((bits & (1 << k)) === 0) continue;
-            const phase = (clockS / lookLoop[k]! + slot * 0.37 + k * 0.21) % 1;
+            const phase = still ? 0.5 : (clockS / lookLoop[k]! + slot * 0.37 + k * 0.21) % 1;
             const size = lookSize[k]! * follow;
             const o = n * 16;
             matrices[o] = size;
@@ -399,7 +426,7 @@ export function createStatusFx(
             // Alpha rises and falls over the loop; a flickering status jumps instead.
             const wave = Math.sin(Math.PI * phase);
             fx[n * 4] = lookPulse[k]! >= 1 ? (phase < 0.5 ? 1 : 0.55) : 0.45 + 0.55 * wave;
-            fx[n * 4 + 1] = phase;
+            fx[n * 4 + 1] = lookFlat[k]!;
             fx[n * 4 + 2] = lookRise[k]! === 0 ? phase * 6.2832 * (k === 1 ? 1 : 0.12) : 0;
             fx[n * 4 + 3] = lookCell[k]!;
             n += 1;
