@@ -3180,3 +3180,12 @@
 - **Docs:** `09` §11.1 and §11.3 now follow `R-27.5`, `R-27.8` and `R-27.17` where they disagreed (materials, textures, folder names, triangle rows); the rulebook wins.
 - **Owner to confirm:** the halo is held to the nape by three spokes; the robe petals follow the pelvis only.
 - **Reversal:** restore the script and file from the commit before this one.
+
+## D-628 — Skill VFX redesign: the layered-shader standard and its horde-scale pipeline (23, R-25.x ceiling for ultimates)
+
+- **Source:** the owner rejected the first redesign spec as below the bar, supplied the layered-shader guidelines, then approved spec v2 and its prototype frames (2026-12-09).
+- **Decision:** the six locked decisions in `CLAUDE.md` (shared half-resolution distortion pass, no lights on normal skills, batching to 2-3 draw calls; four ultimates including the Verdant Maw; ultimate ceiling of 12 draw calls, one shockwave, one pooled light; stylised moody art direction; HIGH/LOW tiers; production order ultimates first). The hybrid rule keeps baked Blender flipbooks for organic shapes, always through the 3-stop ramp.
+- **Rulebook:** the ultimate ceiling (12 draw calls, 1 pooled `PointLight` at intensity 0 at boot) is new and is owner-approved here; its rule ID is added with the implementation (`01-core-rules.md` §25), not before.
+- **Evidence:** `tools/vfx-proto/` and the frames in `docs/design/23-mockups/prototype/`. Frame times at horde scale are not yet measured.
+- **Reference repo:** `achrefelouafi/LinearAbiltyCastingThreeJS`, MIT licence; the licence notice is kept for any ported file.
+- **Reversal:** revert the implementation commits; the spec and prototype are documentation only.
