@@ -175,6 +175,9 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
         if (stats.ready) warmFrames += 1;
         if (warmFrames !== PREPASS_WARM_FRAME) return;
       }
+      // The same frame runs the distortion pass once with a null state, so its render targets and
+      // programs are first used now, not on the first cast.
+      if (!stage.active && distortion !== null) distortion.enabled = true;
       depth.render(renderer, scene, camera, effectsRoot);
       stats.depthPasses += 1;
     },

@@ -29,6 +29,11 @@ export interface UltDef {
   readonly timeline: UltTimeline;
   /** Draw calls the staged ultimate costs at most (R-25.14). */
   readonly drawCalls: number;
+  /**
+   * The ground radius the damage area covers in metres (R-5.13); the rune warning ring is drawn
+   * at this radius.
+   */
+  readonly radiusM: number;
   /** Where the impact lands, metres ahead of the caster along the cast's heading (0: the damage centre). */
   readonly landAheadM: number;
 }
@@ -40,6 +45,7 @@ export const ULT_DEFS: readonly UltDef[] = [
     colour: "fire",
     timeline: { castS: 0.5, travelS: 0.9, activeS: 1, lingerS: 4.5 },
     drawCalls: 11,
+    radiusM: 10,
     landAheadM: 0,
   },
 ];

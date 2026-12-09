@@ -1,7 +1,8 @@
-// R-25.14: the staged ultimates keep their draw-call, light and shockwave budget, are pooled
+// R-25.14, R-5.13: the staged ultimates keep their draw-call, light and shockwave budget, are pooled
 // (a cast allocates nothing and dispose frees everything), their registry matches the sets,
 // and their shaders write finite values (R-29.13).
 import { describe, expect, it } from "vitest";
+import { pyreCataclysm } from "@/content/abilities";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -90,6 +91,10 @@ describe("staged ultimates — R-25.14", () => {
     expect(ultIndex("swiftshot")).toBe(-1);
     expect(withinBounds({ ...ULT_DEFS[0]!.timeline, castS: VFX_ULT_CAST_MAX_S + 0.1 })).toBe(false);
     expect(withinBounds({ ...ULT_DEFS[0]!.timeline, activeS: 9 })).toBe(false);
+  });
+
+  it("R-5.13: the staged ultimate's damage radius matches its content record", () => {
+    expect(ULT_DEFS[0]!.radiusM).toBe(pyreCataclysm.radiusM);
   });
 
   it("R-25.14: a cast plays within the draw-call budget with one parked light, and ends clean", () => {

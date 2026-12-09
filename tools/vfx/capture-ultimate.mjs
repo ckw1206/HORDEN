@@ -108,6 +108,22 @@ await page.evaluate((id) => {
   if (id !== "none") u.renderer.skillCast({ skillId: id, x: 0, y: 0, z: 0, targetHandle: -1 });
   window.__frames = [];
 }, skillId);
+if (process.env.PROFILE === "1") {
+  // Per-frame CPU of the first 150 frames after the cast: the spike frames and what changed with them.
+  const rows = await page.evaluate(() => {
+    const u = window.__ult;
+    const out = [];
+    for (let i = 0; i < 150; i += 1) {
+      const a = performance.now();
+      u.renderer.draw(u.snapshot(u.tick++), 1 / 60, null);
+      out.push({ f: i, ms: +(performance.now() - a).toFixed(1), programs: u.renderer.ultimate.programs, calls: u.renderer.ultimate.drawCalls, depth: u.renderer.ultimate.depthPasses });
+    }
+    return out;
+  });
+  console.log("PROFILE", JSON.stringify(rows.filter((r) => r.ms > 12 || r.f % 15 === 0)));
+  await browser.close();
+  process.exit(0);
+}
 const samples = [];
 let now = 0;
 for (const t of times) {

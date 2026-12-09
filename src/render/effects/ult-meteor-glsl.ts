@@ -44,7 +44,7 @@ export const FIREBALL = {
   vertex: /* glsl */ `
 varying vec2 vUv;varying float vZ;uniform float uAge;
 void main(){vUv=uv;vec4 mv=viewMatrix*modelMatrix*vec4(0.,2.4,0.,1.);
- float s=mix(3.,9.,1.-pow(max(1.-clamp(uAge/1.,0.,1.),0.),3.))*step(0.,uAge);
+ float s=mix(2.2,6.5,1.-pow(max(1.-clamp(uAge/1.,0.,1.),0.),3.))*step(0.,uAge);
  mv.xy+=position.xy*s;vZ=mv.z;gl_Position=projectionMatrix*mv;}`,
   fragment: /* glsl */ `
 varying vec2 vUv;varying float vZ;uniform float uAge;uniform float uRow;
@@ -69,7 +69,7 @@ void main(){float h=clamp(vH/11.,0.,1.);
  float n=fbm(vec3(vL.x*3.,vP.y*.45-uAge*6.,vL.z*3.));float life=1.-smoothstep(.3,1.,uAge);
  float v=clamp((n*1.5-h*.75)*life+.05,0.,1.);
  float fres=pow(max(dot(normalize(vN),normalize(cameraPosition-vP)),0.),.7);
- float a=smoothstep(.12,.5,v)*fres*softDepth(vZ,1.8)*smoothstep(0.,.25,uAge)*(1.-h*.5);
+ float a=smoothstep(.12,.5,v)*fres*softDepth(vZ,1.8)*smoothstep(0.,.25,uAge)*(1.-h*.5)*.55;
  gl_FragColor=vec4(ramp3(v)*a,a);}`,
 };
 
@@ -107,8 +107,8 @@ export const SHOCK = {
   vertex: GROUND_VERTEX,
   fragment: /* glsl */ `
 varying vec2 vUv;uniform float uAge;
-void main(){vec2 p=(vUv-.5)*60.;float r=length(p);float R=uAge*30.*(1.-.25*uAge);
- float w=2.2*(1.-clamp(uAge/1.,0.,1.))+.3;float ring=smoothstep(w,0.,abs(r-R));
+void main(){vec2 p=(vUv-.5)*60.;float r=length(p);float R=uAge*18.*(1.-.5*uAge);
+ float w=1.3*(1.-clamp(uAge/1.,0.,1.))+.25;float ring=smoothstep(w,0.,abs(r-R));
  float v=ring*(.55+.8*fbm(vec3(p*.35,uAge*2.)));float a=v*step(0.,uAge)*(1.-smoothstep(.5,1.,uAge));
  gl_FragColor=vec4(ramp3(clamp(v,0.,1.))*a*1.2,a);}`,
 };
@@ -119,11 +119,11 @@ export const SCORCH = {
   fragment: /* glsl */ `
 varying vec2 vUv;uniform float uAge;
 void main(){vec2 p=(vUv-.5)*22.;float r=length(p);float edge=voronoiEdge(p*.9+vec2(3.)).y;
- float crack=1.-smoothstep(0.,.14,edge);float reach=smoothstep(8.,2.,r)*smoothstep(0.,.5,uAge);
- float soot=smoothstep(9.5,3.,r+3.*fbm(vec3(p*.3,1.)))*smoothstep(0.,.6,uAge);
+ float crack=1.-smoothstep(0.,.14,edge);float reach=(1.-smoothstep(2.,8.,r))*smoothstep(0.,.5,uAge);
+ float soot=(1.-smoothstep(3.,9.5,r+3.*fbm(vec3(p*.3,1.))))*smoothstep(0.,.3,uAge);
  float heat=1.-smoothstep(.5,4.2,uAge);float seam=crack*reach;
- vec3 c=ramp3(heat)*seam*(.4+heat*1.4);float fade=1.-smoothstep(4.1,4.5,uAge);
- float a=clamp(soot*.8+seam,0.,1.)*step(0.,uAge)*fade;
+ vec3 c=ramp3(heat*.85)*seam*(.3+heat*.9);float fade=1.-smoothstep(4.1,4.5,uAge);
+ float a=clamp(soot*.92+seam,0.,1.)*step(0.,uAge)*fade;
  gl_FragColor=vec4(mix(vec3(.02,.015,.015),c,seam),a);}`,
 };
 
@@ -146,8 +146,8 @@ void main(){vec3 r=hash13(aSeed.x*91.7);float ang=r.x*6.2831;float el=.35+.9*r.y
   fragment: /* glsl */ `
 varying vec3 vN;varying float vLife;varying vec3 vW;
 void main(){vec3 N=normalize(vN);float l=.25+.75*max(dot(N,${LIGHT_DIR}),0.);
- float hot=1.-smoothstep(.0,.8,vLife*1.6);
- vec3 c=vec3(.12,.09,.08)*(.5+l)+ramp3(hot)*hot*.9*(.3+.7*vnoise(vW*3.));gl_FragColor=vec4(c,1.);}`,
+ float hot=1.-smoothstep(.0,.8,vLife*1.6);float vein=smoothstep(.55,.9,vnoise(vW*2.5));
+ vec3 c=vec3(.1,.075,.065)*(.4+l)+ramp3(.35+.3*hot)*hot*vein*.9;gl_FragColor=vec4(c,1.);}`,
 };
 
 /** Particles: instanced ember billboards with an SDF glow, drift and drag in the vertex shader. */
@@ -170,11 +170,11 @@ void main(){float d=length(vUv-.5)*2.;float core=smoothstep(1.,0.,d);
 export const SMOKE = {
   vertex: /* glsl */ `
 varying vec2 vUv;varying float vZ;uniform float uAge;
-void main(){vUv=uv;float t=max(uAge,0.);vec4 mv=viewMatrix*modelMatrix*vec4(0.,2.+t*2.2,0.,1.);
- mv.xy+=position.xy*mix(3.,9.,1.-pow(max(1.-clamp(t/1.,0.,1.),0.),2.))*step(0.,uAge);vZ=mv.z;gl_Position=projectionMatrix*mv;}`,
+void main(){vUv=uv;float t=max(uAge,0.);vec4 mv=viewMatrix*modelMatrix*vec4(0.,3.+t*3.5,0.,1.);
+ mv.xy+=position.xy*mix(5.,13.,1.-pow(max(1.-clamp(t/1.,0.,1.),0.),2.))*step(0.,uAge);vZ=mv.z;gl_Position=projectionMatrix*mv;}`,
   fragment: /* glsl */ `
 varying vec2 vUv;varying float vZ;uniform float uAge;uniform float uRow;uniform float uActive;
 void main(){float cov=flipCover(vUv,uRow,uAge/uActive);
- float a=clamp(cov*1.5,0.,1.)*softDepth(vZ,2.)*(1.-smoothstep(.45,1.,uAge/uActive))*step(0.,uAge)*.8;
- gl_FragColor=vec4(vec3(.05,.045,.045),a);}`,
+ float a=clamp(cov*2.,0.,1.)*softDepth(vZ,2.)*(1.-smoothstep(.55,1.,uAge/uActive))*step(0.,uAge)*.95;
+ gl_FragColor=vec4(vec3(.035,.03,.03),a);}`,
 };

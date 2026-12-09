@@ -47,6 +47,8 @@ import {
 import { ultMaterial } from "./ult-material";
 
 const DEBRIS_COUNT = 44;
+/** The radius of the rune ring drawn by the rune shader, metres. */
+const RUNE_RING_M = 5.5;
 const EMBER_COUNT = 420;
 /** The rock's radius, metres (the modelled mesh's). */
 const ROCK_RADIUS_M = 2.1;
@@ -217,6 +219,8 @@ export const meteorBuilder: UltBuilder = {
       { side: DoubleSide, premultiplied: true },
     );
     const rune = addOwn(ground(16, 0.05), runeMat, 1);
+    // The rune ring is authored at 5.5 m; scale it so the ring marks the damage radius.
+    rune.scale.setScalar(def.radiusM / RUNE_RING_M);
     const shockMat = ultMaterial(
       shared,
       ramp,
@@ -250,7 +254,7 @@ export const meteorBuilder: UltBuilder = {
       shared,
       ramp,
       "ult.debris",
-      { uAge: T.uAge, uSpeed: { value: 11 }, uSize: { value: 1 } },
+      { uAge: T.uAge, uSpeed: { value: 12 }, uSize: { value: 1.5 } },
       DEBRIS.vertex,
       DEBRIS.fragment,
       { additive: false, depthWrite: true, transparent: false },
@@ -350,7 +354,7 @@ export const meteorBuilder: UltBuilder = {
           (inFlight ? 20 * kk : 0) +
           (active ? 120 * Math.exp(-age * 1.1) * (1 - clamp01((age - 0.7) / 0.3)) : 0);
         // The shared post pass: one shockwave, a haze column and the sky dim (none under reduced motion).
-        post.shockRadiusM = active && !reduced ? age * 30 * (1 - 0.25 * age) : -1;
+        post.shockRadiusM = active && !reduced ? age * 18 * (1 - 0.5 * age) : -1;
         post.shockAmt = active && !reduced ? 0.06 * Math.exp(-age * 1.6) : 0;
         post.hazeAmt =
           active && !reduced ? 0.012 * Math.exp(-age * 0.55) * (1 - clamp01((age - 0.6) / 0.4)) : 0;
