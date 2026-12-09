@@ -19,6 +19,7 @@ import {
   PlaneGeometry,
   PointLight,
   Quaternion,
+  Scene,
   SphereGeometry,
   Vector3,
   DoubleSide,
@@ -49,8 +50,8 @@ const EMBER_COUNT = 420;
 /** The rock's radius, metres (the modelled mesh's). */
 const ROCK_RADIUS_M = 2.1;
 /** Where the fall begins: height over the impact and distance back along the view. */
-const FALL_HEIGHT_M = 22;
-const FALL_BACK_M = 13;
+const FALL_HEIGHT_M = 15;
+const FALL_BACK_M = 20;
 /** The seconds the fall holds before the impact's hit-stop beat, and the fireball plume's flipbook row. */
 const FLIPBOOK_ROW = FLIP.explosion / 8;
 
@@ -120,7 +121,7 @@ export const meteorBuilder: UltBuilder = {
     const T = { uT: { value: 0 }, uAge: { value: -1 } };
 
     // Core: the cratered rock.
-    const rockMat = ultMaterial(shared, ramp, { uHeat: { value: 0 } }, ROCK.vertex, ROCK.fragment, {
+    const rockMat = ultMaterial(shared, ramp, "ult.rock", { uHeat: { value: 0 } }, ROCK.vertex, ROCK.fragment, {
       additive: false,
       depthWrite: true,
       transparent: false,
@@ -132,10 +133,10 @@ export const meteorBuilder: UltBuilder = {
     const wakeMat = ultMaterial(
       shared,
       ramp,
-      { uT: T.uT, uFade: { value: 1 } },
+      "ult.wake", { uT: T.uT, uFade: { value: 1 } },
       WAKE.vertex,
       WAKE.fragment,
-      { side: DoubleSide },
+      { side: DoubleSide, premultiplied: true },
     );
     const wake = addOwn(
       new ConeGeometry(1, 1, 40, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2),
@@ -147,9 +148,10 @@ export const meteorBuilder: UltBuilder = {
     const fireMat = ultMaterial(
       shared,
       ramp,
-      { uAge: T.uAge, uRow: { value: FLIPBOOK_ROW } },
+      "ult.fire", { uAge: T.uAge, uRow: { value: FLIPBOOK_ROW } },
       FIREBALL.vertex,
       FIREBALL.fragment,
+      { premultiplied: true },
     );
     const fire = addOwn(new PlaneGeometry(1, 1), fireMat, 4);
 
@@ -157,10 +159,10 @@ export const meteorBuilder: UltBuilder = {
     const pillarMat = ultMaterial(
       shared,
       ramp,
-      { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 } },
+      "ult.pillar", { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 } },
       PILLAR.vertex,
       PILLAR.fragment,
-      { side: DoubleSide },
+      { side: DoubleSide, premultiplied: true },
     );
     const pillar = addOwn(
       new CylinderGeometry(0.7, 1, 1, 36, 1, true).translate(0, 0.5, 0),
@@ -170,9 +172,10 @@ export const meteorBuilder: UltBuilder = {
     const flashMat = ultMaterial(
       shared,
       ramp,
-      { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 }, uGain: { value: 1 } },
+      "ult.flash", { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 }, uGain: { value: 1 } },
       FLASH.vertex,
       FLASH.fragment,
+      { premultiplied: true },
     );
     const flash = addOwn(new SphereGeometry(1, 32, 20), flashMat, 4);
 
@@ -182,17 +185,18 @@ export const meteorBuilder: UltBuilder = {
     const runeMat = ultMaterial(
       shared,
       ramp,
-      { uT: T.uT, uImpactAt: { value: impactAt } },
+      "ult.rune", { uT: T.uT, uImpactAt: { value: impactAt } },
       RUNE.vertex,
       RUNE.fragment,
-      { side: DoubleSide },
+      { side: DoubleSide, premultiplied: true },
     );
     const rune = addOwn(ground(16, 0.05), runeMat, 1);
-    const shockMat = ultMaterial(shared, ramp, { uAge: T.uAge }, SHOCK.vertex, SHOCK.fragment, {
+    const shockMat = ultMaterial(shared, ramp, "ult.shock", { uAge: T.uAge }, SHOCK.vertex, SHOCK.fragment, {
       side: DoubleSide,
+      premultiplied: true,
     });
     const shock = addOwn(ground(60, 0.06), shockMat, 1);
-    const scorchMat = ultMaterial(shared, ramp, { uAge: T.uAge }, SCORCH.vertex, SCORCH.fragment, {
+    const scorchMat = ultMaterial(shared, ramp, "ult.scorch", { uAge: T.uAge }, SCORCH.vertex, SCORCH.fragment, {
       additive: false,
       side: DoubleSide,
     });
@@ -203,14 +207,14 @@ export const meteorBuilder: UltBuilder = {
     const debrisMat = ultMaterial(
       shared,
       ramp,
-      { uAge: T.uAge, uSpeed: { value: 11 }, uSize: { value: 1 } },
+      "ult.debris", { uAge: T.uAge, uSpeed: { value: 11 }, uSize: { value: 1 } },
       DEBRIS.vertex,
       DEBRIS.fragment,
       { additive: false, depthWrite: true, transparent: false },
     );
     const debris = addOwn(instanced(assets.chunk, debrisCount, 0x51ed), debrisMat, 2);
     const emberCount = Math.max(1, Math.round(EMBER_COUNT * keep));
-    const emberMat = ultMaterial(shared, ramp, { uAge: T.uAge }, EMBERS.vertex, EMBERS.fragment);
+    const emberMat = ultMaterial(shared, ramp, "ult.ember", { uAge: T.uAge }, EMBERS.vertex, EMBERS.fragment);
     const embers = addOwn(instanced(new PlaneGeometry(1, 1), emberCount, 0xe3be2), emberMat, 5);
 
     // The one pre-pooled light: parked at intensity 0. The stage keeps it in the scene, outside the
@@ -281,14 +285,14 @@ export const meteorBuilder: UltBuilder = {
         debris.visible = after;
         embers.visible = after;
         rune.visible = t < impactAt;
-        pillarMat.uniforms.uR!.value = 3.2 * outExpo(clamp01(age / 0.5)) + 0.6;
-        pillarMat.uniforms.uH!.value = 14 * outCubic(clamp01(age / 0.35));
-        flashMat.uniforms.uR!.value = 1 + 6 * outExpo(clamp01(age / 0.4));
+        pillarMat.uniforms.uR!.value = 2.2 * outExpo(clamp01(age / 0.5)) + 0.5;
+        pillarMat.uniforms.uH!.value = 11 * outCubic(clamp01(age / 0.35));
+        flashMat.uniforms.uR!.value = 1 + 3.5 * outExpo(clamp01(age / 0.4));
         flashMat.uniforms.uGain!.value = reduced ? VFX_REDUCED_FLASH_MULT : 1;
         flash.position.set(0, 1.5, 0);
         // Light: warm on the approach, a bright decaying flash at the impact.
         light.position.copy(inFlight ? rockPos : lightPos).add(group.position);
-        light.intensity = (inFlight ? 60 * kk : 0) + (after ? 500 * Math.exp(-age * 1.1) : 0);
+        light.intensity = (inFlight ? 20 * kk : 0) + (after ? 120 * Math.exp(-age * 1.1) : 0);
         // The shared post pass: one shockwave, a haze column and the sky dim (none under reduced motion).
         post.shockRadiusM = after && !reduced ? age * 30 * (1 - 0.25 * age) : -1;
         post.shockAmt = after && !reduced ? 0.06 * Math.exp(-age * 1.6) : 0;
@@ -310,10 +314,10 @@ export const meteorBuilder: UltBuilder = {
         post.dim = 0;
         drawCalls = 0;
       },
-      precompile(renderer: WebGLRenderer, camera: Camera): void {
+      precompile(renderer: WebGLRenderer, camera: Camera, scene: Scene): void {
         group.visible = true;
         for (let i = 0; i < meshes.length; i += 1) meshes[i]!.visible = true;
-        renderer.compile(group, camera);
+        renderer.compile(group, camera, scene);
         fx.hide();
       },
       dispose(): void {

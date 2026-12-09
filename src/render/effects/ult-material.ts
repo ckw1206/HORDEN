@@ -7,8 +7,11 @@
 import {
   AdditiveBlending,
   Color,
+  CustomBlending,
   LinearSRGBColorSpace,
   NormalBlending,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   ShaderMaterial,
   Texture,
   Vector2,
@@ -63,7 +66,13 @@ export function createUltShared(near: number, far: number): UltShared {
 
 /** What a material needs beyond its shaders. */
 export interface UltMaterialOptions {
+  /** Add the colour (default), or with `false` blend it by alpha. */
   additive?: boolean;
+  /**
+   * Premultiplied over: the colour is added and the alpha also occludes what is behind, so HDR fire
+   * reads on a bright ground where a plain additive blend washes out. Overrides `additive`.
+   */
+  premultiplied?: boolean;
   depthWrite?: boolean;
   side?: Side;
   transparent?: boolean;
@@ -77,16 +86,25 @@ export interface UltMaterialOptions {
 export function ultMaterial(
   shared: UltShared,
   ramp: UltRamp,
+  name: string,
   uniforms: Record<string, IUniform>,
   vertex: string,
   fragment: string,
   options: UltMaterialOptions = {},
 ): ShaderMaterial {
-  const { additive = true, depthWrite = false, side, transparent = true, vertexColors } = options;
+  const {
+    additive = true,
+    premultiplied = false,
+    depthWrite = false,
+    side,
+    transparent = true,
+    vertexColors,
+  } = options;
   // The ramp hexes are the displayed colours, written to the HDR target as they are (no sRGB decode).
   const raw = (hex: number): Color => new Color().setHex(hex, LinearSRGBColorSpace);
   const hdr = (hex: number, gain: number): Color => raw(hex).multiplyScalar(gain);
-  return new ShaderMaterial({
+  const material = new ShaderMaterial({
+    name,
     uniforms: {
       ...shared,
       uRim: { value: raw(ramp.rim) },
@@ -100,6 +118,9 @@ export function ultMaterial(
     depthWrite,
     ...(side === undefined ? {} : { side }),
     ...(vertexColors === undefined ? {} : { vertexColors }),
-    blending: additive ? AdditiveBlending : NormalBlending,
+    ...(premultiplied
+      ? { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }
+      : { blending: additive ? AdditiveBlending : NormalBlending }),
   });
+  return material;
 }

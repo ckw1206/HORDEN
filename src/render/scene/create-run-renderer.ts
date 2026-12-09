@@ -129,6 +129,7 @@ import { lodPlan } from "./lod";
 import { probeGpu } from "./gpu-probe";
 import { createGpuTimer, type GpuTimer } from "./gpu-timer";
 import { createPostChain, selectPostPlan, type PostChain } from "./post";
+import { createUltimateRig } from "./ultimate-rig";
 import { patchNoise } from "./ground";
 import { ACT_FLOATS, COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
 import { createLootActors } from "./loot-actors";
@@ -717,6 +718,17 @@ function assemble(
   camera.layers.mask = LAYERS_SCENE | LAYERS_NUMBERS;
   const post: PostChain | null = wantsPost ? createPostChain(renderer, scene, camera) : null;
   if (post !== null) renderer.info.autoReset = false;
+  // The staged ultimates (`23`, R-25.14): the stage, and on the HIGH tier the depth pre-pass and the
+  // shared distortion pass in the post chain.
+  const ultimates = createUltimateRig({
+    renderer,
+    scene,
+    camera,
+    effectsRoot,
+    post,
+    sceneLayerMask: LAYERS_SCENE,
+    lowEffects,
+  });
   const postStats: PostStats = {
     active: post !== null,
     msaaSamples: post === null ? 0 : POST_MSAA_SAMPLES,
@@ -789,6 +801,7 @@ function assemble(
     appliedHeight = size.height;
     renderer.setSize(size.width, size.height, false);
     post?.setSize(size.width, size.height);
+    ultimates.setSize(size.width, size.height);
     camera.aspect = size.aspect;
     camera.updateProjectionMatrix();
   };
@@ -843,6 +856,8 @@ function assemble(
     stats,
 
     post: postStats,
+
+    ultimate: ultimates.stats,
 
     impact(info: ImpactInfo): void {
       if (disposed) return;
@@ -1077,6 +1092,7 @@ function assemble(
       const faces = hasTarget || (snap !== null && skillFiresAlongAim(info.skillId));
       characters.cueSkill(info.skillId, faces ? yaw : undefined);
       playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
+      ultimates.cast(info.skillId, info.x, info.y, info.z, yaw);
       playLingerAtCast(
         effects,
         info.skillId,
@@ -1341,6 +1357,7 @@ function assemble(
         }
       }
 
+      ultimates.update(animDt, reducedMotion);
       gpuTimer?.begin();
       if (post === null) {
         renderer.render(scene, camera);
@@ -1348,6 +1365,7 @@ function assemble(
         // The info counters sum the chain's calls and the number pass: reset once a frame.
         renderer.info.reset();
         camera.layers.mask = LAYERS_SCENE;
+        ultimates.beforeRender();
         post.render();
         // The numbers go straight onto the canvas, past tone mapping, bloom and the vignette.
         camera.layers.mask = LAYERS_NUMBERS;
@@ -1377,6 +1395,7 @@ function assemble(
         outlines[i]?.dispose();
         farMeshes[i]?.dispose();
       }
+      ultimates.dispose();
       post?.dispose();
       gpuTimer?.dispose();
       characters.dispose();

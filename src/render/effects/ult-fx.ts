@@ -3,7 +3,7 @@
  * (`23` §3, R-25.14). L4, three.js types only.
  */
 
-import type { BufferGeometry, Camera, Group, PointLight, Texture, Vector3, WebGLRenderer } from "three";
+import type { BufferGeometry, Camera, Group, PointLight, Scene, Texture, Vector3, WebGLRenderer } from "three";
 import type { UltDef } from "./ult-data";
 import type { UltRamp, UltShared } from "./ult-material";
 
@@ -64,8 +64,8 @@ export interface UltFx {
   update(tS: number, reducedMotion: boolean): void;
   /** Draw nothing. */
   hide(): void;
-  /** Compile every program now, so the first cast does not hitch. */
-  precompile(renderer: WebGLRenderer, camera: Camera): void;
+  /** Compile every program now, against the scene it draws in (its lights and shadows are part of the program key), so the first cast does not hitch. */
+  precompile(renderer: WebGLRenderer, camera: Camera, scene: Scene): void;
   dispose(): void;
 }
 

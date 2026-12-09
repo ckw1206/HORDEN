@@ -44,7 +44,7 @@ export const FIREBALL = {
   vertex: /* glsl */ `
 varying vec2 vUv;varying float vZ;uniform float uAge;
 void main(){vUv=uv;vec4 mv=viewMatrix*modelMatrix*vec4(0.,2.4,0.,1.);
- float s=mix(4.,15.,1.-pow(max(1.-clamp(uAge/1.,0.,1.),0.),3.))*step(0.,uAge);
+ float s=mix(3.,9.,1.-pow(max(1.-clamp(uAge/1.,0.,1.),0.),3.))*step(0.,uAge);
  mv.xy+=position.xy*s;vZ=mv.z;gl_Position=projectionMatrix*mv;}`,
   fragment: /* glsl */ `
 varying vec2 vUv;varying float vZ;uniform float uAge;uniform float uRow;
@@ -65,7 +65,7 @@ export const PILLAR = {
   vertex: SHELL_VERTEX,
   fragment: /* glsl */ `
 varying vec3 vP;varying vec3 vN;varying float vZ;varying vec3 vL;varying float vH;uniform float uAge;
-void main(){float h=clamp(vH/14.,0.,1.);
+void main(){float h=clamp(vH/11.,0.,1.);
  float n=fbm(vec3(vL.x*3.,vP.y*.45-uAge*6.,vL.z*3.));float life=1.-smoothstep(.5,2.6,uAge);
  float v=clamp((n*1.5-h*.75)*life+.05,0.,1.);
  float fres=pow(max(dot(normalize(vN),normalize(cameraPosition-vP)),0.),.7);

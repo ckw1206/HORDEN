@@ -7,7 +7,7 @@
  * ({@link ULT_DEFS} and {@link ULT_BUILDERS}); a cast looks the skill up and never branches on it.
  */
 
-import { Group, type Camera, type WebGLRenderer } from "three";
+import { Group, type Camera, type Scene, type WebGLRenderer } from "three";
 import { ULT_DEFS, ultEndS, ultIndex } from "./ult-data";
 import type { UltAssets, UltCast, UltFx, UltPost } from "./ult-fx";
 import { meteorBuilder } from "./ult-meteor";
@@ -36,7 +36,7 @@ export interface UltStage {
   /** Build the meshes from the loaded files. */
   build(assets: UltAssets): void;
   /** Compile every ultimate's programs. */
-  precompile(renderer: WebGLRenderer, camera: Camera): void;
+  precompile(renderer: WebGLRenderer, camera: Camera, scene: Scene): void;
   /**
    * Start `skillId`'s ultimate, landing `landAheadM` ahead of `(x, z)` along `yaw`, falling from the
    * side away from the camera at `(camX, camZ)`. Returns `false` for a skill with none.
@@ -103,8 +103,8 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
       });
       built = true;
     },
-    precompile(renderer: WebGLRenderer, camera: Camera): void {
-      for (const fx of fxs) fx?.precompile(renderer, camera);
+    precompile(renderer: WebGLRenderer, camera: Camera, scene: Scene): void {
+      for (const fx of fxs) fx?.precompile(renderer, camera, scene);
     },
     cast(skillId, x, y, z, yaw, camX, camZ): boolean {
       const i = ultIndex(skillId);

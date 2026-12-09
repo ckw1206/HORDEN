@@ -1,0 +1,134 @@
+// Captures a staged ultimate firing in the real run renderer (not the prototype page).
+//   node tools/vfx/capture-ultimate.mjs [port] [outDir] [skillId] [seconds,...]
+// Needs a Vite dev server on `port` (default 5195). Edge on the PC GPU (d3d11); prints the draw
+// call and CPU numbers it measured. Frames: <outDir>/<skillId>-<seconds>.png.
+import { chromium } from "file:///D:/projects/HORDEN/node_modules/playwright/index.mjs";
+import { mkdirSync } from "node:fs";
+
+const port = process.argv[2] ?? "5195";
+const outDir = process.argv[3] ?? "docs/design/23-mockups/ingame";
+const skillId = process.argv[4] ?? "pyre_cataclysm";
+const times = (process.argv[5] ?? "0.35,1.1,1.6,3.0").split(",").map(Number);
+mkdirSync(outDir, { recursive: true });
+
+const browser = await chromium.launch({
+  channel: "msedge",
+  args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"],
+});
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on("console", (m) => {
+  if (["error", "warning"].includes(m.type())) errors.push(m.text().slice(0, 500));
+});
+page.on("pageerror", (e) => errors.push(`PAGEERR ${e.message.slice(0, 500)}`));
+await page.route(
+  (url) => url.pathname === "/",
+  (route) =>
+    void route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><title>ult</title><body style='margin:0;background:#0d0f17'>",
+    }),
+);
+await page.goto(`http://localhost:${port}/?post=on&gputime=1${process.env.QUERY ?? ""}`);
+await page.evaluate(async () => {
+  const url = "/src/render/scene/index.ts";
+  const mod = await import(/* @vite-ignore */ url);
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;";
+  document.body.appendChild(host);
+  const renderer = mod.createRunRenderer(host);
+  const handleOf = (id) => 2 ** 32 + id + 1;
+  const kinds = [1, 7, 8];
+  const rows = [{ slot: 1, x: 0, z: 0, kind: 4 }];
+  for (let i = 0; i < 30; i += 1) {
+    rows.push({
+      slot: i + 2,
+      x: ((i % 10) - 4.5) * 1.6,
+      z: 4 + Math.floor(i / 10) * 2.4,
+      kind: kinds[i % 3],
+    });
+  }
+  const snapshot = (tick) => {
+    const entities = new Float32Array(rows.length * 7);
+    const handles = new Float64Array(rows.length);
+    rows.forEach((r, i) => {
+      entities.set([r.slot, r.x, 0, r.z, Math.PI, r.kind, 0], i * 7);
+      handles[i] = handleOf(r.slot - 1);
+    });
+    return {
+      tick,
+      alpha: 1,
+      entities,
+      entityHandles: handles,
+      orbValues: new Float32Array(rows.length),
+      player: { handle: handleOf(0), x: 0, y: 0, z: 0, rotY: 0, grounded: true },
+      lockOnHandle: null,
+      bosses: [],
+    };
+  };
+  window.__ult = { renderer, snapshot, tick: 1 };
+  renderer.draw(snapshot(1), 0, null);
+  renderer.draw(snapshot(1), 1, null);
+  renderer.draw(snapshot(1), 0.05, null);
+});
+// Wait for the meshes and the models to load.
+await page.waitForFunction(() => window.__ult.renderer.ultimate?.ready === true, null, {
+  timeout: 240000,
+});
+await page.evaluate(async () => {
+  const u = window.__ult;
+  for (let i = 0; i < 90; i += 1) {
+    u.renderer.draw(u.snapshot(u.tick++), 1 / 60, null);
+    await new Promise((r) => setTimeout(r, 16));
+  }
+});
+const base = await page.evaluate(() => {
+  const u = window.__ult;
+  const t = [];
+  for (let i = 0; i < 30; i += 1) {
+    const a = performance.now();
+    u.renderer.draw(u.snapshot(u.tick++), 1 / 60, null);
+    t.push(performance.now() - a);
+  }
+  t.sort((x, y) => x - y);
+  return { cpuMedianMs: t[15], gpuMs: u.renderer.post?.gpuMs, programs: u.renderer.ultimate.programs };
+});
+await page.evaluate((id) => {
+  const u = window.__ult;
+  if (id !== "none") u.renderer.skillCast({ skillId: id, x: 0, y: 0, z: 0, targetHandle: -1 });
+  window.__frames = [];
+}, skillId);
+const samples = [];
+let now = 0;
+for (const t of times) {
+  const info = await page.evaluate(
+    async ({ t, now }) => {
+      const u = window.__ult;
+      const steps = Math.max(1, Math.round((t - now) * 60));
+      const cpu = [];
+      for (let i = 0; i < steps; i += 1) {
+        const a = performance.now();
+        u.renderer.draw(u.snapshot(u.tick++), 1 / 60, null);
+        cpu.push(performance.now() - a);
+      }
+      return {
+        cpuMaxMs: Math.max(...cpu),
+        cpuMeanMs: cpu.reduce((s, x) => s + x, 0) / cpu.length,
+        drawCalls: u.renderer.ultimate.drawCalls,
+        depthPasses: u.renderer.ultimate.depthPasses,
+        distorting: u.renderer.ultimate.distorting,
+        dim: u.renderer.ultimate.dim,
+        programs: u.renderer.ultimate.programs,
+        gpuMs: u.renderer.post?.gpuMs,
+      };
+    },
+    { t, now },
+  );
+  now = t;
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${outDir}/${skillId}-${String(t).replace(".", "_")}.png` });
+  samples.push({ t, ...info });
+}
+console.log(JSON.stringify({ baseline: base, samples }, null, 1));
+console.log(errors.slice(0, 8).join("\n---\n"));
+await browser.close();
