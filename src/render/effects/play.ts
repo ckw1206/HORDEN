@@ -134,6 +134,8 @@ export function playCast(
   const i = vfxSetIndex(skillId);
   if (i < 0) return false;
   const def = VFX_SETS[i]!;
+  // A staged ultimate draws its own cast and travel (R-25.14).
+  if (def.staged === true) return true;
   if (def.castS !== undefined) {
     pool.spawn(
       i,
@@ -186,7 +188,8 @@ export function playImpact(
   const i = vfxSetIndex(skillId);
   if (i < 0) return false;
   const def = VFX_SETS[i]!;
-  if (def.impactS === undefined) return false;
+  // A staged ultimate has one central impact of its own, not one per target (R-25.14).
+  if (def.impactS === undefined || def.staged === true) return false;
   return pool.spawn(
     i,
     SET_SHAPE[i]!,
@@ -222,7 +225,7 @@ export function playLinger(
   const i = vfxSetIndex(skillId);
   if (i < 0) return false;
   const linger = VFX_SETS[i]!.linger;
-  if (linger === undefined) return false;
+  if (linger === undefined || VFX_SETS[i]!.staged === true) return false;
   const life = linger.lifetimeFrom === "sim" ? simLifetimeS : linger.lifetimeS;
   if (!(life > 0)) return false;
   return pool.spawn(

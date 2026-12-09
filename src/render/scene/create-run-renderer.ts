@@ -129,6 +129,7 @@ import { lodPlan } from "./lod";
 import { probeGpu } from "./gpu-probe";
 import { createGpuTimer, type GpuTimer } from "./gpu-timer";
 import { createPostChain, selectPostPlan, type PostChain } from "./post";
+import { createUltimateRig } from "./ultimate-rig";
 import { patchNoise } from "./ground";
 import { ACT_FLOATS, COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
 import { createLootActors } from "./loot-actors";
@@ -717,6 +718,17 @@ function assemble(
   camera.layers.mask = LAYERS_SCENE | LAYERS_NUMBERS;
   const post: PostChain | null = wantsPost ? createPostChain(renderer, scene, camera) : null;
   if (post !== null) renderer.info.autoReset = false;
+  // The staged ultimates (`23`, R-25.14): the stage, and on the HIGH tier the depth pre-pass and the
+  // shared distortion pass in the post chain.
+  const ultimates = createUltimateRig({
+    renderer,
+    scene,
+    camera,
+    effectsRoot,
+    post,
+    sceneLayerMask: LAYERS_SCENE,
+    lowEffects,
+  });
   const postStats: PostStats = {
     active: post !== null,
     msaaSamples: post === null ? 0 : POST_MSAA_SAMPLES,
@@ -789,6 +801,7 @@ function assemble(
     appliedHeight = size.height;
     renderer.setSize(size.width, size.height, false);
     post?.setSize(size.width, size.height);
+    ultimates.setSize(size.width, size.height);
     camera.aspect = size.aspect;
     camera.updateProjectionMatrix();
   };
@@ -844,6 +857,8 @@ function assemble(
 
     post: postStats,
 
+    ultimate: ultimates.stats,
+
     impact(info: ImpactInfo): void {
       if (disposed) return;
       const snap = lastDrawn;
@@ -879,6 +894,8 @@ function assemble(
           hitPause.request(HIT_PAUSE_BOSS_DEFEAT_S);
           return;
         case IMPACT_KIND.ULTIMATE:
+          // A staged ultimate fires its camera cues on its impact (R-25.14), not on the cast.
+          if (ultimates.stats.ready) return;
           cues.ultimate();
           // R-4.9, R-28.11: the field of view opens and the picture holds for a beat.
           rig.kickFov(CAM_FOV_KICK_ULT_DEG);
@@ -1077,6 +1094,7 @@ function assemble(
       const faces = hasTarget || (snap !== null && skillFiresAlongAim(info.skillId));
       characters.cueSkill(info.skillId, faces ? yaw : undefined);
       playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
+      ultimates.cast(info.skillId, info.x, info.y, info.z, yaw);
       playLingerAtCast(
         effects,
         info.skillId,
@@ -1341,6 +1359,14 @@ function assemble(
         }
       }
 
+      // R-25.14: the shake, hit pause and field-of-view kick of a staged ultimate fire on its impact.
+      if (ultimates.update(animDt, reducedMotion)) {
+        // The weight (R-25.14) scales the pause and the field-of-view kick; a light one has no shake.
+        const weight = ultimates.stats.impactWeight;
+        if (weight >= 0.5) cues.ultimate();
+        rig.kickFov(CAM_FOV_KICK_ULT_DEG * weight);
+        hitPause.request(HIT_PAUSE_ULTIMATE_S * weight);
+      }
       gpuTimer?.begin();
       if (post === null) {
         renderer.render(scene, camera);
@@ -1348,6 +1374,7 @@ function assemble(
         // The info counters sum the chain's calls and the number pass: reset once a frame.
         renderer.info.reset();
         camera.layers.mask = LAYERS_SCENE;
+        ultimates.beforeRender();
         post.render();
         // The numbers go straight onto the canvas, past tone mapping, bloom and the vignette.
         camera.layers.mask = LAYERS_NUMBERS;
@@ -1377,6 +1404,7 @@ function assemble(
         outlines[i]?.dispose();
         farMeshes[i]?.dispose();
       }
+      ultimates.dispose();
       post?.dispose();
       gpuTimer?.dispose();
       characters.dispose();

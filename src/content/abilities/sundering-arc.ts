@@ -51,6 +51,8 @@ export const sunderingArc: AbilityDef = {
   statusApplications: [],
   multiHitTicks: 1,
   multiHitIntervalS: 0,
+  // The crescents land 0.7 s after the cast (R-5.19; the presentation's cast + sweep).
+  impactDelayS: 0.7,
   piercing: 0,
   projectileCount: 1,
   spreadJitterDeg: 2,

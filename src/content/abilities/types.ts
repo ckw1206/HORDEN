@@ -215,6 +215,8 @@ export interface AbilityDef {
   readonly multiHitTicks: number;
   /** Spacing between multi-hit instances, in seconds (`R-5.12`). */
   readonly multiHitIntervalS: number;
+  /** An `aoe_burst`'s first wave lands this many seconds after the cast (`R-5.19`); absent: on the cast tick. */
+  readonly impactDelayS?: number;
   /** `pierceRemaining` init; one hit per unit (`R-5.11`, `R-18.1`). */
   readonly piercing: number;
   /** Fan count (`R-5.10`). */

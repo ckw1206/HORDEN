@@ -38,6 +38,12 @@ export {
   VFX_ULT_LINGER_MAX_S,
   VFX_ULT_PARTS_MAX,
   VFX_ULT_TRAVEL_MAX_S,
+  VFX_ULT_DRAW_CALLS_MAX,
+  VFX_ULT_LIGHTS_MAX,
+  VFX_ULT_SHOCKWAVES_MAX,
+  VFX_ULT_STAGE_LINGER_MAX_S,
+  VFX_LOW_PARTICLE_FRAC,
+  VFX_DISTORT_SCALE,
   RING_INNER,
   VFX_PHASES,
   VFX_REDUCED_FLASH_MULT,
@@ -139,3 +145,11 @@ export {
   stunTintAt,
 } from "./stun-look";
 export type { StatusFx, StatusFrame, StatusGlow, StatusTintTarget } from "./status-fx";
+export { ULT_DEFS, ultEndS, ultImpactAtS, ultIndex } from "./ult-data";
+export type { UltDef, UltTimeline } from "./ult-data";
+export { loadUltAssets } from "./ult-assets";
+export { createUltShared, rampOf, ULT_RAMPS } from "./ult-material";
+export type { UltRamp, UltShared } from "./ult-material";
+export { ULT_BUILDERS, createUltStage } from "./ult-stage";
+export type { UltStage } from "./ult-stage";
+export type { UltAssets, UltBuilder, UltCast, UltFx, UltFxEnv, UltPost } from "./ult-fx";

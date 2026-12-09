@@ -338,7 +338,7 @@ describe("sim/stage -- portal charge accrues and resets (R-1.9, 07 §9.3)", () =
     expect(tickPortal(fsm, portal, portal.position, out).activated).toBe(true);
   });
 
-  it("activates for a player who keeps walking inside the radius, never standing still (R-1.9, D-628)", () => {
+  it("activates for a player who keeps walking inside the radius, never standing still (R-1.9, D-650)", () => {
     const fsm = classicRun();
     const portal = spawnPortal(REGION_1);
     const out = createPortalTickResult();

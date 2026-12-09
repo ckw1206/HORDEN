@@ -22,6 +22,18 @@ export const VFX_ULT_LINGER_MAX_S = 1.4;
 export const VFX_ULT_PARTS_MAX = 16;
 /** `R-25.11` `VFX_ULT_TRAVEL_MAX_S`: the longest authored travel phase of an ultimate's set, seconds. */
 export const VFX_ULT_TRAVEL_MAX_S = 1.2;
+/** `R-25.14` `VFX_ULT_DRAW_CALLS_MAX`: the draw calls one staged ultimate costs. */
+export const VFX_ULT_DRAW_CALLS_MAX = 12;
+/** `R-25.14` `VFX_ULT_LIGHTS_MAX`: pre-pooled point lights per staged ultimate, parked at intensity 0. */
+export const VFX_ULT_LIGHTS_MAX = 1;
+/** `R-25.14` `VFX_ULT_SHOCKWAVES_MAX`: shockwaves the shared distortion pass draws at once. */
+export const VFX_ULT_SHOCKWAVES_MAX = 1;
+/** `R-25.14` `VFX_ULT_STAGE_LINGER_MAX_S`: the longest aftermath of a staged ultimate, seconds. */
+export const VFX_ULT_STAGE_LINGER_MAX_S = 4.5;
+/** `R-25.14` `VFX_LOW_PARTICLE_FRAC`: the share of instanced particles the LOW tier keeps. */
+export const VFX_LOW_PARTICLE_FRAC = 0.35;
+/** `R-25.14` `VFX_DISTORT_SCALE`: the distortion pass's resolution, as a fraction of the canvas. */
+export const VFX_DISTORT_SCALE = 0.5;
 /**
  * Inner radius of the ring mesh, as a fraction of the outer: the band a ring layer with no `band`
  * draws (`22` §4). Presentation choice.

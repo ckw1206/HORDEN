@@ -43,7 +43,7 @@ _Why: single authoritative conversion point keeps balance numbers readable and r
 - Region 2 gate: the **regional Guardian** `guardian_rootbeast` (R-12, R-13).
 - Region 3 gate: the **final boss** `finalboss_rootheart` (R-12, R-13). Defeating it completes the run.
 
-**R-1.9 — Portal.** On a region's gate clear (or wave-region completion for region 1), a portal spawns at the region's `portalAnchor` (R-13.4). A portal is activated by the player walking into it: being within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S = 0.8` s continuously (charge resets to zero if the player leaves the radius). The player need not stop; the HUD prompt reads "走進傳送門" and the portal's ring fills over the charge (D-628). On activation the run transitions to `REGION_TRANSITION` and the next region loads.
+**R-1.9 — Portal.** On a region's gate clear (or wave-region completion for region 1), a portal spawns at the region's `portalAnchor` (R-13.4). A portal is activated by the player walking into it: being within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S = 0.8` s continuously (charge resets to zero if the player leaves the radius). The player need not stop; the HUD prompt reads "走進傳送門" and the portal's ring fills over the charge (D-650). On activation the run transitions to `REGION_TRANSITION` and the next region loads.
 
 **R-1.10 — Between-region reward.** On each portal entry the player is granted a **region clear reward**: a level-up choice (R-9.8) is forced, and `ESSENCE_REGION_CLEAR = 20` Essence is banked (R-15.3). Regions 2 and 3 additionally apply their difficulty step (R-13.6). The region clear reward is granted once per portal entry, so a Classic run grants it exactly twice (region 1 to region 2, and region 2 to region 3); the third region is the final-boss region and is rewarded by the run-completion reward (R-15.3), not by a third region-clear award.
 
@@ -339,6 +339,10 @@ _Why: deterministic, non-recursive trigger ordering prevents infinite chains and
 
 **R-5.17 — Ability cooldown persistence.** Cooldowns are per-ability-instance state that survives level-up, pause, and region transitions; they are reset to ready only at run start and on ability evolution (R-10.12).
 **Amendment (`DECISIONS.md` D-568):** "…and on replacement, for the new instance" (R-10.9's amendment): the ability that takes a replaced slot starts ready; the replaced instance's cooldown is dropped with it.
+
+**R-5.19 — Delayed first wave.** An `aoe_burst` or `summon` ability may set `impactDelayS`: the first wave of its area (damage, status, knockback, hit flash; for a cone burst the one sector strike; for a summon its damage zone, the summon entity itself still spawning at the cast) lands that many seconds after the cast tick, as `secondsToTicks(impactDelayS)` ticks, and later waves follow at `multiHitIntervalS`. It is a tick offset on the zone record (no clock, same ascending-id order); absent means the cast tick. `pyre_cataclysm`, `sundering_arc` and `verdant_maw` set it to their presentation's cast plus fall time.
+
+**R-5.20 — Pending summon spawn.** A `summon` ability with `impactDelayS` spawns its guardians that many ticks after the cast, not on the cast tick. The spawn is a one-shot record in the ability-zone pool (`spawnAbilityZone` with `summon: true`, a tick offset, no clock), delivered in ascending slot order; it is folded into the R-16.5 hash (`summon`, `y`). When it is due it places `summon.count` guardians whose lifetime counts from that tick (R-5.16). If the caster no longer exists on the due tick the spawn is cancelled and nothing is placed; the run ending drops the pool with the world. The summon damage zone starts on the same tick and ends with the guardian. `verdant_maw` sets `impactDelayS` 0.9.
 
 **R-5.18 — Line-of-sight query.** `hasLineOfSight(from, to)` of R-5.7 is true when the horizontal segment at the ray height crosses no static volume whose `blocksLineOfSight` is true and whose vertical extent holds that height. The ray height is the caster's `y` plus `PLAYER_CAPSULE_HEIGHT_M ÷ 2` (0.85 m; R-2.7, derived, no constant of its own). A segment that only touches a face grazes and stays clear. Obstacles and generated solid props carry the flag as authored (`07` §5.1); a step obstacle carries it false. Platforms and ramps never block (`07` §5.4). The query is a grid broad phase over the segment's box (`queryStatic`, ascending record index, R-2.11) and a slab test per candidate; arithmetic is `+ − × ÷` and comparisons (R-16.6) and it allocates nothing. It is evaluated at fire time only (R-5.7) and no cache is kept. `LOS_QUERY_BUDGET_MS` applies to the queries a tick really asks at the R-11.14 stress load (`13` §10): none as authored (no record requires line of sight), and at most 52 a tick (mean 14) when every ability does; `tests/headless/los-query-count.test.ts` counts them and fails when that load costs more than five times the row. The 1,000-queries-a-tick ceiling (`tests/headless/los-cost-probe.test.ts`) is reported, not gated (`13` §12). No ability record sets `requireLineOfSight` and the enemy path (R-11.7) ignores line of sight, so no run's hash depends on the answer.
 
@@ -2194,6 +2198,19 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `VFX_ULT_LINGER_MAX_S` | 1.4 | s | R-25.11 |
 | `VFX_ULT_PARTS_MAX` | 16 | parts per layer | R-25.11 |
 | `VFX_ULT_TRAVEL_MAX_S` | 1.2 | s | R-25.11 |
+
+**R-25.14 — Staged ultimates.** A skill whose set names staged (`render/effects/sets`) is drawn by one pre-built, pooled staged ultimate instead of the primitive layers (it has one central impact of its own: no per-target pool impact plays, the horde flashes per instance; its hit pause, shake and field-of-view kick fire on that impact tick): one instance per ultimate, restarted by a cast, never allocated per cast. A staged ultimate costs at most `VFX_ULT_DRAW_CALLS_MAX` draw calls (separate from R-25.5's primitive draw calls), keeps `VFX_ULT_LIGHTS_MAX` pre-pooled `PointLight` parked at intensity 0 and kept in the scene so the scene's light count never changes, and feeds one shockwave (`VFX_ULT_SHOCKWAVES_MAX`) to the shared half-resolution distortion pass (`VFX_DISTORT_SCALE` of the canvas); one staged ultimate plays at a time. Its authored cast and travel obey `VFX_ULT_CAST_MAX_S` and `VFX_ULT_TRAVEL_MAX_S` (R-25.11); its aftermath is split into an active phase (light, shockwave, distortion and burst emitters, released at `activeS`) and a cooling phase (ground cracks cooling white, orange, dark char, and light embers only) and lasts in total at most `VFX_ULT_STAGE_LINGER_MAX_S`, which replaces R-25.11's `VFX_ULT_LINGER_MAX_S` for a staged ultimate. HIGH tier: opaque depth pre-pass (only while an ultimate plays) feeding the soft-depth fade (never narrower than `SOFT_FADE_M`), the distortion pass and a sky dim; LOW tier (no post chain, or low effects): constant fade, no pre-pass, no distortion, no dim, and `VFX_LOW_PARTICLE_FRAC` of the instanced particles. Reduced motion: no distortion, no dim, the flash scaled by `VFX_REDUCED_FLASH_MULT`. Source: owner decision recorded in `CLAUDE.md` (locked decisions 3 and 5) and `docs/design/23-skill-vfx-redesign-spec.md` sections 2 and 5.
+
+**R-25.15 — Constants of R-25.14.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `VFX_ULT_DRAW_CALLS_MAX` | 12 | draw calls | R-25.14 |
+| `VFX_ULT_LIGHTS_MAX` | 1 | lights | R-25.14 |
+| `VFX_ULT_SHOCKWAVES_MAX` | 1 | shockwaves | R-25.14 |
+| `VFX_ULT_STAGE_LINGER_MAX_S` | 4.5 | s | R-25.14 |
+| `VFX_LOW_PARTICLE_FRAC` | 0.35 | fraction | R-25.14 |
+| `VFX_DISTORT_SCALE` | 0.5 | fraction of canvas size | R-25.14 |
 
 ## 26. Second map: Ashen Highlands
 

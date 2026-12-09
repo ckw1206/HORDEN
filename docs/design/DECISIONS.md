@@ -3181,10 +3181,51 @@
 - **Owner to confirm:** the halo is held to the nape by three spokes; the robe petals follow the pelvis only.
 - **Reversal:** restore the script and file from the commit before this one.
 
-## D-628 — The portal starts by walking into it: a 0.8 s charge and a "走進傳送門" prompt (R-1.9, R-23.30)
+## D-650 — The portal starts by walking into it: a 0.8 s charge and a "走進傳送門" prompt (R-1.9, R-23.30)
 
 - **Source:** the owner's instruction (December 2026): replace "stop in place to start" with walking into the portal.
 - **Decision:** `PORTAL_CHARGE_TIME_S` goes from 1.5 s to 0.8 s (48 ticks); the radius and the rule that leaving the radius resets the charge stay. The charge never read the player's speed, so a player who walks through the ring charges it; the HUD prompt now reads "走進傳送門" ("Walk into the portal") and its ring fills over the 0.8 s. The vacuum of the ground's loot still begins on the first charged tick (R-23.30).
 - **Docs:** `R-1.9` and its constants-table row, `07` §9 rows 5 and 10.
 - **Owner to confirm:** the 3.0 m radius is unchanged, so the charge starts at the ring's edge, not at the portal's centre.
 - **Reversal:** restore 1.5 s in `sim/stage/stage-fsm` and the two strings in `ui/hud/hud-strings`.
+
+## D-628 — Skill VFX redesign: the layered-shader standard and its horde-scale pipeline (23, R-25.x ceiling for ultimates)
+
+- **Source:** the owner rejected the first redesign spec as below the bar, supplied the layered-shader guidelines, then approved spec v2 and its prototype frames (2026-12-09).
+- **Decision:** the six locked decisions in `CLAUDE.md` (shared half-resolution distortion pass, no lights on normal skills, batching to 2-3 draw calls; four ultimates including the Verdant Maw; ultimate ceiling of 12 draw calls, one shockwave, one pooled light; stylised moody art direction; HIGH/LOW tiers; production order ultimates first). The hybrid rule keeps baked Blender flipbooks for organic shapes, always through the 3-stop ramp.
+- **Rulebook:** the ultimate ceiling (12 draw calls, 1 pooled `PointLight` at intensity 0 at boot) is new and is owner-approved here; its rule ID is added with the implementation (`01-core-rules.md` §25), not before.
+- **Evidence:** `tools/vfx-proto/` and the frames in `docs/design/23-mockups/prototype/`. Frame times at horde scale are not yet measured.
+- **Reference repo:** `achrefelouafi/LinearAbiltyCastingThreeJS`, MIT licence; the licence notice is kept for any ported file.
+- **Reversal:** revert the implementation commits; the spec and prototype are documentation only.
+
+## D-629 � Staged ultimates: the shared pipeline and the meteor (R-25.14, 23 �5.1)
+
+- **Source:** owner-approved staged-ultimate direction recorded in `CLAUDE.md` (locked decisions 3 and 5) and `docs/design/23-skill-vfx-redesign-spec.md` sections 2 and 5 (2026-12-09).
+- **Decision:** shared depth pre-pass, half-res distortion pass, 3-stop ramp materials, instanced vertex-shader debris/embers, one pooled light, staged flag on the set, registry in `ult-data` and `ult-stage`.
+- **Rulebook:** R-25.14 and R-25.15 added; ultimate stage linger 4.5 s replaces R-25.11's 1.4 s for staged ultimates because the approved prototype cools the cracks over about 4 s (owner to confirm).
+- **Evidence:** `tools/vfx/capture-ultimate.mjs`, frames in `docs/design/23-mockups/ingame/`.
+- **Reversal:** revert the commits; the primitive pyre set still exists.
+
+## D-630 — Pyre Cataclysm tuning: tick-delayed damage, split aftermath, impact-time cues
+- **Source:** owner answers to the D-629 questions (2026-12-09).
+- **Decision:** `impactDelayS` on an `aoe_burst` becomes the zone record's `startDelayTicks` (R-5.19); `pyre_cataclysm` uses 1.4 s so damage, knockback and hit flash land on meteor impact. Staged sets play no per-target pool impact; hit pause, shake and FOV kick fire from the stage's impact frame. Aftermath splits into active 1.0 s and cooling 3.5 s (R-25.14). Dark smoke under the additive fire, spawn height/back lowered, landing at the damage centre.
+- **Rulebook:** R-5.19 added; R-25.14 amended.
+- **Evidence:** `tests/unit/abilities/ultimates.test.ts`, `tests/render/vfx/ult-stage.test.ts`, `tools/vfx/capture-ultimate.mjs` (contrast check).
+- **Reversal:** remove `impactDelayS`; revert the render commit.
+
+## D-631 — Staged ultimate warm-up and impact layering
+- **Decision:** the flipbook image is awaited before the stage precompiles, the warm-up frame also runs the distortion pass once, the debris is one instanced draw of a merged clump of meteor_chunk_a/b/c, the rune ring is scaled to UltDef.radiusM (R-5.13).
+- **Evidence:** `PROFILE=1 node tools/vfx/capture-ultimate.mjs` shows no frame above 12 ms after the cast (before: 300 ms at the impact frame and 29-37 ms at frame 9).
+- **Reversal:** revert the commit.
+
+## D-632 — Gale, Arc and Maw staged
+- **Decision:** `quickening_gale` (self buff, tornado, no damage, so no delay), `sundering_arc` (cone, `impactDelayS` 0.7 delays the cone strike as one sector zone wave, R-5.19) and `verdant_maw` (summon; `impactDelayS` 0.9 delays only its damage zone, the summon entity itself still spawns at the cast: owner to confirm whether the entity spawn should also be delayed) are staged; models come from `assets/ultimates/*.glb` through `UltAssets.models`; one light shared by all staged ultimates.
+- **Evidence:** `tests/render/vfx/ult-stage.test.ts`, `tests/unit/abilities/ultimates.test.ts`, frames `docs/design/23-mockups/ingame/`.
+- **Reversal:** revert the commits.
+
+## D-633 — Verdant Maw guardian spawns on the bite
+- **Source:** owner approval 2026-12-09.
+- **Decision:** pending spawn is a zone-pool record with a summon flag (no new store, hashed); `spawnSummons` moved to `sim/abilities/summon-spawn.ts` to avoid an import cycle.
+- **Rulebook:** R-5.20 added.
+- **Evidence:** `tests/unit/abilities/ultimates.test.ts` (R-5.20 tests), determinism hash tests.
+- **Reversal:** remove `impactDelayS` from `verdant_maw`.
