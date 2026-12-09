@@ -2,6 +2,7 @@
 // Layers: core / flow shell / environment; 3-stop ramps; soft depth; distortion + bloom post;
 // instanced GPU debris/embers; baked flipbook grayscale fed through the ramp (hybrid rule).
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLSL_COMMON, GLSL_DEPTH, makeShared, mat, clamp01, ease, disposeTree } from "./common.js";
 
 const params = new URLSearchParams(location.search);
@@ -102,11 +103,12 @@ function buildMeteor() {
   const rockMat = mat(shared, { uHeat: u.uHeat }, `varying vec3 vP;varying vec3 vObj;uniform float uHeat;${GLSL_COMMON}
 void main(){vec3 p=position;float n=fbm(p*1.6+3.)*.75+fbm(p*5.)*.25;vec3 q=p*(1.+.28*(n-.5)-.12*smoothstep(.55,.7,vnoise(p*2.1)));vObj=p;vec4 w=modelMatrix*vec4(q,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
 `varying vec3 vP;varying vec3 vObj;uniform float uHeat;${GLSL_COMMON}${FIRE}
-void main(){vec3 N=normalize(cross(dFdx(vP),dFdy(vP)));float seam=1.-abs(fbm(vObj*2.3)*2.-1.);seam=smoothstep(.93-.12*uHeat,.985,seam);
+void main(){vec3 N=normalize(cross(dFdx(vP),dFdy(vP)));float seam=1.-abs(fbm(vObj*2.3)*2.-1.);seam=smoothstep(.965-.07*uHeat,.995,seam);
  float l=.25+.75*max(0.,dot(N,normalize(vec3(.3,.9,.4))));vec3 basalt=vec3(.10,.08,.08)*(.6+l);
  float rim=pow(1.-max(0.,dot(N,normalize(cameraPosition-vP))),2.);vec3 c=basalt+ramp(clamp(seam*(.35+.65*uHeat)+rim*.5*uHeat,0.,1.))*(seam+rim*.35*uHeat);gl_FragColor=vec4(c,1.);}`,
 { additive: false, depthWrite: true, transparent: false });
   const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 5), rockMat); opaque.add(rock);
+  new GLTFLoader().load("/src/render/effects/assets/ultimates/meteor_rock.glb", (g) => { g.scene.traverse((o) => { if (o.isMesh) { const geo = o.geometry.clone(); geo.computeVertexNormals(); rock.geometry = geo; rockMat.vertexShader = rockMat.vertexShader.replace("vec3 q=p*(1.+.28*(n-.5)-.12*smoothstep(.55,.7,vnoise(p*2.1)));","vec3 q=p;"); rockMat.needsUpdate = true; } }); });
 
   // Flow shell: wake = flame cone with scrolling fbm through the ramp (soft depth)
   const wakeGeo = new THREE.ConeGeometry(1.0, 1, 40, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2); // tip at +z? handled by orientation below
