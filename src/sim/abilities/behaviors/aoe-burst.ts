@@ -34,8 +34,24 @@ export const aoeBurstBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): 
       if (area === null || area === undefined || area.sim === null) return 0;
       const stats = pctx.stats ?? fillAbilityStats(def, 1, LEVEL_ONE);
       if (cone) {
-        // A cone burst resolves at once, about the caster's aim, with knockback and stun.
-        strikeSector(area.sim, def, area, stats, stats.radiusM);
+        // A cone burst resolves about the caster's aim, with knockback and stun: at once, or (R-5.19)
+        // as one sector wave after the impact delay.
+        if (delay === 0) {
+          strikeSector(area.sim, def, area, stats, stats.radiusM);
+          return instance.cadenceTicks;
+        }
+        spawnAbilityZone(area.sim, def, stats, area.ownerHandle, {
+          x: area.originX,
+          z: area.originZ,
+          follow: false,
+          durationTicks: -1,
+          hits: 1,
+          intervalTicks: 1,
+          refresh: false,
+          startDelayTicks: delay,
+          aimX: area.aimX,
+          aimZ: area.aimZ,
+        });
         return instance.cadenceTicks;
       }
       spawnAbilityZone(area.sim, def, stats, area.ownerHandle, {
