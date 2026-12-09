@@ -130,6 +130,7 @@ import { probeGpu } from "./gpu-probe";
 import { createGpuTimer, type GpuTimer } from "./gpu-timer";
 import { createPostChain, selectPostPlan, type PostChain } from "./post";
 import { createUltimateRig } from "./ultimate-rig";
+import { createSkillRig } from "./skill-rig";
 import { patchNoise } from "./ground";
 import { ACT_FLOATS, COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
 import { createLootActors } from "./loot-actors";
@@ -729,6 +730,17 @@ function assemble(
     sceneLayerMask: LAYERS_SCENE,
     lowEffects,
   });
+  // The layered normal-skill effects (`23` §6, R-25.7): they share the ultimates' depth pre-pass and flipbook.
+  const skills = createSkillRig({
+    renderer,
+    scene,
+    camera,
+    effectsRoot,
+    post,
+    ultimates,
+    lowEffects,
+  });
+  let skillClockS = 0;
   const postStats: PostStats = {
     active: post !== null,
     msaaSamples: post === null ? 0 : POST_MSAA_SAMPLES,
@@ -858,6 +870,8 @@ function assemble(
     post: postStats,
 
     ultimate: ultimates.stats,
+
+    skills: skills.stats,
 
     impact(info: ImpactInfo): void {
       if (disposed) return;
@@ -1020,8 +1034,10 @@ function assemble(
           );
         if (info.abilityId !== undefined && info.abilityId !== null) {
           const yaw = Math.atan2(hitHead.x - snap.player.x, hitHead.z - snap.player.z);
-          playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
-          playMark(marks, info.abilityId, hitHead.x, ground, hitHead.z, yaw);
+          if (!skills.impact(info.abilityId, hitHead.x, ground, hitHead.z, yaw)) {
+            playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
+            playMark(marks, info.abilityId, hitHead.x, ground, hitHead.z, yaw);
+          }
         }
       }
       // R-28.4, R-28.8: the player hurt shakes by the hit; a critical hit the player lands shakes
@@ -1093,6 +1109,11 @@ function assemble(
       // along it; a radial cast with no target keeps its facing.
       const faces = hasTarget || (snap !== null && skillFiresAlongAim(info.skillId));
       characters.cueSkill(info.skillId, faces ? yaw : undefined);
+      if (
+        skills.cast(info.skillId, info.x, info.y, info.z, yaw, info.x + dx, info.z + dz, hasTarget)
+      ) {
+        return;
+      }
       playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
       ultimates.cast(info.skillId, info.x, info.y, info.z, yaw);
       playLingerAtCast(
@@ -1188,6 +1209,15 @@ function assemble(
       marks.update(animDt);
       wisps.update(animDt);
       statusFx.update(snapshot, clock[0]!, crowdClear.scaleOf, reducedMotion);
+      skillClockS += animDt;
+      skills.update(
+        skillClockS,
+        bridge.attached,
+        snapshot.player.x,
+        snapshot.player.y,
+        snapshot.player.z,
+        reducedMotion,
+      );
       frameSnapshot = snapshot;
       statusShells.begin();
       effectMesh.update(
@@ -1367,6 +1397,7 @@ function assemble(
         rig.kickFov(CAM_FOV_KICK_ULT_DEG * weight);
         hitPause.request(HIT_PAUSE_ULTIMATE_S * weight);
       }
+      skills.applyDistortion();
       gpuTimer?.begin();
       if (post === null) {
         renderer.render(scene, camera);
@@ -1404,6 +1435,7 @@ function assemble(
         outlines[i]?.dispose();
         farMeshes[i]?.dispose();
       }
+      skills.dispose();
       ultimates.dispose();
       post?.dispose();
       gpuTimer?.dispose();

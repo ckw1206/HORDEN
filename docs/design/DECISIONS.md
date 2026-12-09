@@ -3229,3 +3229,11 @@
 - **Rulebook:** R-5.20 added.
 - **Evidence:** `tests/unit/abilities/ultimates.test.ts` (R-5.20 tests), determinism hash tests.
 - **Reversal:** remove `impactDelayS` from `verdant_maw`.
+
+## D-640: layered normal-skill effects (Mage)
+
+- **Source:** owner standard for skill VFX (`23`), owner directive that normal skills stay compact and restrained.
+- **Decision:** the Mage's eight normal skills draw through the skill stage (`render/effects/skill-*`): instanced layers with per-instance birth time, shared ramp, soft depth and flipbook, no lights, no distortion. The set in `sets` stays for the event bindings; the renderer plays one or the other. `skill-kit` carries its own small instancing helpers because `ult-build` is not on this branch's base.
+- **Rulebook:** none changed; the stage stays inside `VFX_SKILL_DRAW_CALLS_MAX`.
+- **Evidence:** `tests/render/vfx/skill-stage.test.ts`, `tools/vfx/capture-skill.mjs`.
+- **Reversal:** remove the stage's builder lines; the primitive sets draw again.

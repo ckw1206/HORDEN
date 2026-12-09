@@ -1,0 +1,342 @@
+/**
+ * `render/effects/skill-mage-misc` — the Mage's other normal skills (`23` §6.1): Voltaic Arc, Flame
+ * Nova, Creeping Blight and the Inferno Maelstrom evolution. L4, three.js.
+ *
+ * All are compact: a few layers, few particles, no screen-wide distortion (the ultimates are the
+ * spectacle). Footprints that are gameplay (the nova's ring, the maelstrom's radius) are read from the
+ * ability record, never authored here.
+ */
+
+import { ABILITY_DEFS } from "@/content/abilities";
+import {
+  BufferGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Vector2,
+} from "three";
+import { BODY_FRAME, SMOKE_ROW, boltFx } from "./skill-mage-fire";
+import {
+  MOTE_FRAGMENT,
+  SKILL_VERTEX_HEAD,
+  moteUniforms,
+  type SkillBuilder,
+  type SkillCast,
+  type SkillEnv,
+  type SkillFx,
+  type SkillHit,
+} from "./skill-kit";
+
+const recordOf = (id: string) => ABILITY_DEFS.find((d) => d.id === id)!;
+
+// ---------------------------------------------------------------- Voltaic Arc
+
+const STRANDS = 3;
+const SEGS = 20;
+
+/** A ribbon bundle: three strands of `SEGS` segments; `position = (along, side, strand)`. */
+function ribbonBundle(): BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let k = 0; k < STRANDS; k += 1) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= SEGS; i += 1) {
+      pos.push(i / SEGS, -1, k, i / SEGS, 1, k);
+      if (i < SEGS) {
+        const a = base + i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex(idx);
+  return g;
+}
+
+const ARC_LIFE_S = 0.26;
+
+/** The jagged strand: `aO` is the start, `aA.xyz` the end; the jag re-rolls ~28 times a second. */
+const ARC_VERTEX = /* glsl */ `${SKILL_VERTEX_HEAD}varying float vSide;varying float vStrand;varying float vAlong;
+void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=vAge/${ARC_LIFE_S.toFixed(2)};vSide=position.y;vStrand=position.z;vAlong=position.x;
+ if(vAge<0.||vT>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+ vec3 A=aO.xyz;vec3 d=aA.xyz-A;float len=length(d);vec3 f=len>1e-3?d/len:vec3(0.,0.,1.);
+ vec3 n1=cross(f,vec3(0.,1.,0.));float l1=length(n1);n1=l1>1e-4?n1/l1:vec3(1.,0.,0.);vec3 n2=cross(f,n1);
+ float s=position.x;float k=position.z;float roll=floor(uTime*28.);
+ float j1=(vnoise(vec3(s*12.,k*7.+aSeed.x*10.,roll))-.5)*2.;float j2=(vnoise(vec3(s*12.+9.,k*7.+aSeed.y*10.,roll))-.5)*2.;
+ float amp=min(len*.07,.45)*sin(3.14159*s)*(k<.5?1.:1.4);
+ vec3 off=n1*j1*amp+n2*j2*amp;
+ if(k>.5){float sf=clamp((s-.35)/.65,0.,1.);off+=(n1*(k<1.5?1.:-1.)+n2*.6)*sf*sf*len*.1;}
+ vec3 p=A+d*s+off;vec3 toCam=cameraPosition-p;vec3 side=cross(f,toCam);float sl=length(side);side=sl>1e-4?side/sl:vec3(0.,1.,0.);
+ float w=(k<.5?.07:.035);p+=side*position.y*w;
+ vec4 mv=viewMatrix*vec4(p,1.);vZ=mv.z;gl_Position=projectionMatrix*mv;}`;
+
+const ARC_FRAGMENT = /* glsl */ `varying float vSide;varying float vStrand;varying float vAlong;
+void main(){float core=1.-abs(vSide);
+ float t=vT;float env=t<.2?1.:(t<.35?.25:(t<.5?1.:1.-smoothstep(.5,1.,t)));
+ env*=.85+.15*sin(uTime*90.+vS.x*20.);
+ float fork=vStrand>.5?smoothstep(.3,.45,vAlong)*(1.-.5*vAlong):1.;
+ float glow=pow(max(core,0.),1.6);float hot=pow(max(core,0.),5.);
+ vec3 rgb=ramp3(.45+.4*core)*glow*env*fork+ramp3(1.)*hot*env*fork*1.6*uFlash;
+ gl_FragColor=vec4(rgb,0.);}`;
+
+/** The electric burn: branching voltage scars with a dark scorch disc. */
+const BURN_FRAGMENT = /* glsl */ `
+void main(){vec2 p=(vUv-.5)*2.;float r=length(p);vec2 vv=voronoiEdge(p*3.2+vS.x*9.);
+ float crack=1.-smoothstep(0.,.12,vv.y);float mask=smoothstep(1.,.15,r+.4*fbm(vec3(p*2.,vS.y)));
+ float life=1.-smoothstep(.5,1.,vT);float glow=crack*mask*(1.-smoothstep(0.,.45,vT));
+ float disc=smoothstep(.9,.2,r+.2*fbm(vec3(p*3.,1.)))*life;
+ gl_FragColor=vec4(uRim*disc*.5+ramp3(.6+.4*crack)*(glow*1.4+crack*mask*.25*life),disc*.5);}`;
+
+function voltaicArc(env: SkillEnv): SkillFx {
+  const bolt = env.layer({
+    kind: "custom",
+    vertex: ARC_VERTEX,
+    geometry: ribbonBundle(),
+    capacity: 12,
+    fragment: ARC_FRAGMENT,
+    order: 8,
+  });
+  const sparks = env.layer({
+    kind: "motes",
+    capacity: 60,
+    uniforms: moteUniforms([4.5, 8, 1.4, 0.35], [0.1, 0.02, 0, 0], [0.7, 2.4, 0, 1]),
+    fragment: MOTE_FRAGMENT,
+    order: 8,
+  });
+  const burn = env.layer({
+    kind: "ground",
+    capacity: 10,
+    uniforms: { uExt: { value: new Vector2(1, 1.2) } },
+    fragment: BURN_FRAGMENT,
+    order: 1,
+  });
+  let lastX = 0;
+  let lastY = 0;
+  let lastZ = 0;
+  let lastT = -10;
+  let n = 0;
+  return {
+    layers: [bolt, sparks, burn],
+    impact(h: SkillHit, nowS: number): void {
+      n += 1;
+      // The chain's first arc leaves the caster's hand; each next one leaves the target before it.
+      const chained = nowS - lastT < 0.3;
+      const ax = chained ? lastX : h.fromX;
+      const ay = chained ? lastY : h.fromY + 1.3;
+      const az = chained ? lastZ : h.fromZ;
+      bolt.burst(1, ax, ay, az, nowS, h.x, h.y + 1, h.z, 0, ARC_LIFE_S);
+      sparks.burst(env.lowTier ? 3 : 5, h.x, h.y + 1, h.z, nowS, 0, 0, 1, 0, 0.5);
+      burn.burst(1, h.x, h.y, h.z, nowS, 0, 0, 0.7, n * 2.4, 1.2);
+      lastX = h.x;
+      lastY = h.y + 1;
+      lastZ = h.z;
+      lastT = nowS;
+    },
+  };
+}
+
+// ----------------------------------------------------------------- Flame Nova
+
+/** The ring front reaches the radius on the tick the sim applies the burst (R-5.19). */
+const NOVA_TRAVEL_S = Math.max(recordOf("flame_nova").impactDelayS ?? 0, 0.05);
+
+/** The flame wall: an open cylinder racing out to the record's radius, noise scrolled upward. */
+const WALL_VERTEX = /* glsl */ `${SKILL_VERTEX_HEAD}varying vec3 vP;varying vec3 vN;varying float vH;
+void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=vAge/.5;
+ if(vAge<0.||vT>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+ float e=1.-pow(max(1.-clamp(vAge/${NOVA_TRAVEL_S.toFixed(2)},0.,1.),0.),3.);float R=aA.z*e;
+ float h=.85*(1.-.5*e);vec3 p=vec3(position.x*R,position.y*h,position.z*R);p+=aO.xyz;
+ vH=position.y;vN=normalize(vec3(position.x,.001,position.z)+vec3(1e-4,0.,0.));vP=p;
+ vec4 mv=viewMatrix*vec4(p,1.);vZ=mv.z;gl_Position=projectionMatrix*mv;}`;
+
+const WALL_FRAGMENT = /* glsl */ `varying vec3 vP;varying vec3 vN;varying float vH;
+void main(){float n=fbm(vec3(vUv.x*22.,vH*3.-uTime*7.,vS.x));
+ float v=clamp((n*1.5-vH*.85)*(1.-smoothstep(.35,1.,vT))+.06,0.,1.);
+ vec3 toCam=cameraPosition-vP;float cl=length(toCam);float fres=pow(max(dot(vN,cl>1e-4?toCam/cl:vN),0.)*.5+.5,1.2);
+ float a=smoothstep(.1,.5,v)*fres*softDepth(vZ,.6)*(1.-vH*.4);
+ gl_FragColor=vec4(ramp3(v)*a+uRim*a*.2,a*(.7-.4*smoothstep(.4,.9,v)));}`;
+
+/** The nova's ground ring: a hot front racing to the radius, then a short scorch. */
+const NOVA_RING_FRAGMENT = /* glsl */ `
+void main(){vec2 p=(vUv-.5)*2.*1.15;float r=length(p);float n=fbm(vec3(p*3.,vS.x*5.));
+ float e=1.-pow(max(1.-clamp(vAge/${NOVA_TRAVEL_S.toFixed(2)},0.,1.),0.),3.);
+ float front=smoothstep(.12,0.,abs(r-e))*(1.-smoothstep(.2,.7,vT));
+ float disc=smoothstep(e+.02,e-.1,r)*smoothstep(.3,.9,.5+n)*(1.-smoothstep(.3,1.,vT));
+ gl_FragColor=vec4(uRim*disc*.4+ramp3(.55+.45*front)*front*1.5,disc*.4);}`;
+
+function flameNova(env: SkillEnv): SkillFx {
+  const radius = recordOf("flame_nova").radiusM;
+  const wall = env.layer({
+    kind: "custom",
+    vertex: WALL_VERTEX,
+    geometry: new CylinderGeometry(1, 1, 1, 56, 4, true).translate(0, 0.5, 0),
+    capacity: 3,
+    fragment: WALL_FRAGMENT,
+    options: { side: DoubleSide },
+    order: 6,
+  });
+  const ring = env.layer({
+    kind: "ground",
+    capacity: 3,
+    uniforms: { uExt: { value: new Vector2(1.15, 1.2) } },
+    fragment: NOVA_RING_FRAGMENT,
+    order: 1,
+  });
+  const keep = env.lowTier ? 0.5 : 1;
+  const emberN = Math.round(16 * keep);
+  const embers = env.layer({
+    kind: "motes",
+    capacity: 3 * emberN + 40,
+    uniforms: moteUniforms([2.2, 0, 1.2, 0.8], [0.14, 0.02, 0, 0.9], [0.5, 2, 0, 1.1]),
+    fragment: MOTE_FRAGMENT,
+    order: 7,
+  });
+  return {
+    layers: [wall, ring, embers],
+    cast(c: SkillCast, nowS: number): void {
+      wall.burst(1, c.x, c.y, c.z, nowS, 0, 0, radius, 0, 0.5);
+      ring.burst(1, c.x, c.y, c.z, nowS, 0, 0, radius, 0, 1.2);
+      embers.burst(emberN, c.x, c.y, c.z, nowS, 0, 0, radius * 0.5, 2, 0.8);
+    },
+    impact(h: SkillHit, nowS: number): void {
+      embers.burst(3, h.x, h.y + 0.6, h.z, nowS, 0, 0, 0.5, 0, 0.6);
+    },
+  };
+}
+
+// ------------------------------------------------------------ Inferno Maelstrom
+
+const VORTEX_VERTEX = /* glsl */ `${SKILL_VERTEX_HEAD}varying vec3 vP;varying vec3 vN;varying float vH;
+void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=0.;
+ if(aA.z<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+ vec3 p=vec3(position.x,position.y*2.1,position.z)*aA.z;p+=aO.xyz;vH=position.y;
+ vN=normalize(vec3(position.x,.001,position.z)+vec3(1e-4,0.,0.));vP=p;
+ vec4 mv=viewMatrix*vec4(p,1.);vZ=mv.z;gl_Position=projectionMatrix*mv;}`;
+
+/** The flame vortex: two counter-rotating helical flow shells (`aA.x` is the fade, `aA.y` the spin sign). */
+const VORTEX_FRAGMENT = /* glsl */ `varying vec3 vP;varying vec3 vN;varying float vH;
+void main(){float n=fbm(vec3(vUv.x*5.+vH*3.*vA.y+uTime*3.*vA.y,vH*2.5-uTime*2.5,vS.x));
+ float v=clamp(n*1.5-vH*.8,0.,1.);vec3 toCam=cameraPosition-vP;float cl=length(toCam);
+ float fres=pow(max(dot(vN,cl>1e-4?toCam/cl:vN),0.)*.5+.5,1.1);
+ float a=smoothstep(.12,.5,v)*fres*softDepth(vZ,.6)*(1.-vH*.5)*vA.x;
+ gl_FragColor=vec4(ramp3(v)*a+uRim*a*.2,a*(.7-.4*smoothstep(.4,.9,v)));}`;
+
+/** The reach ring at the record's radius, with embers circling it. */
+const AURA_RING_FRAGMENT = /* glsl */ `
+void main(){vec2 p=(vUv-.5)*2.*1.1;float r=length(p);float an=r>1e-4?atan(p.y,p.x):0.;
+ float band=smoothstep(.06,0.,abs(r-.97));
+ float fleck=smoothstep(.55,.9,fbm(vec3(cos(an)*4.,sin(an)*4.,uTime*1.5)))*band;
+ float fade=vA.x*smoothstep(0.,.3,vAge);
+ gl_FragColor=vec4((ramp3(.35+.5*fleck)*(band*.35+fleck*1.4)+uRim*band*.2)*fade,band*.25*fade);}`;
+
+function infernoMaelstrom(env: SkillEnv): SkillFx {
+  const def = recordOf("inferno_maelstrom");
+  const radius = def.radiusM;
+  const dur = def.areaDurationS;
+  const vortex = env.layer({
+    kind: "custom",
+    vertex: VORTEX_VERTEX,
+    geometry: new CylinderGeometry(1, 0.45, 1, 36, 5, true).translate(0, 0.5, 0),
+    capacity: 2,
+    bodyCap: 2,
+    fragment: VORTEX_FRAGMENT,
+    options: { side: DoubleSide },
+    order: 6,
+  });
+  const ring = env.layer({
+    kind: "ground",
+    capacity: 1,
+    bodyCap: 1,
+    uniforms: { uExt: { value: new Vector2(1.1, 1e5) } },
+    fragment: AURA_RING_FRAGMENT,
+    order: 1,
+  });
+  const embers = env.layer({
+    kind: "motes",
+    capacity: 40,
+    uniforms: moteUniforms([2.4, 0, 1.2, 0.5], [0.13, 0.02, 0, 0.8], [0.5, 2, 0, 1.1]),
+    fragment: MOTE_FRAGMENT,
+    order: 7,
+  });
+  let until = -1;
+  let since = 0;
+  return {
+    layers: [vortex, ring, embers],
+    cast(_c: SkillCast, nowS: number): void {
+      if (nowS >= until) since = nowS;
+      until = nowS + dur;
+    },
+    impact(h: SkillHit, nowS: number): void {
+      embers.burst(4, h.x, h.y + 0.6, h.z, nowS, 0, 0, 0.6, 0, 0.5);
+    },
+    frame(nowS, px, py, pz): void {
+      if (nowS >= until) return;
+      const fade = Math.min(1, (until - nowS) / 0.4, (nowS - since) / 0.3 + 0.001);
+      vortex.pushBody(px, py, pz, since, fade, 1, 1.15, 0);
+      vortex.pushBody(px, py, pz, since, fade, -1, 0.8, 0);
+      ring.pushBody(px, py, pz, since, fade, 0, radius, 0);
+    },
+  };
+}
+
+// ------------------------------------------------------------- Creeping Blight
+
+const SPORE_FRAGMENT = /* glsl */ `${BODY_FRAME}
+void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float x=p.x;
+ float along=clamp(-x/tail,0.,1.);
+ float rc=length(p);float orb=smoothstep(1.,.5,rc);
+ float swirl=fbm(vec3(p*1.6+vec2(uTime*1.5,0.),vS.x));
+ float tend=0.;for(int k=0;k<3;k++){float fk=float(k);
+  float yy=sin(x*2.4-uTime*9.+fk*2.1)*(.25+.5*along)*(1.+fk*.3);
+  tend=max(tend,smoothstep(.2,0.,abs(p.y-yy))*(x<0.?1.:0.)*(1.-along)*step(-tail,x));}
+ float v=clamp(orb*(.35+.5*swirl)+tend*.7,0.,1.);float sd=softDepth(vZ,.5);
+ vec3 rgb=ramp3(v)*(orb+tend*.8)+ramp3(1.)*pow(max(1.-rc/.55,0.),2.)*.9+uRim*tend*.3;
+ gl_FragColor=vec4(rgb*sd,clamp(orb*.9+tend*.6,0.,1.)*(.85-.4*smoothstep(.5,1.,v))*sd);}`;
+
+const CLOUD_FRAGMENT = /* glsl */ `
+uniform float uRow;
+void main(){float cov=flipCover(vUv,uRow,vT);float a=clamp(cov*1.3,0.,1.)*(1.-smoothstep(.4,1.,vT))*softDepth(vZ,1.);
+ gl_FragColor=vec4(ramp3(.25+.45*cov)*a*.9+uRim*a*.2,a*.55);}`;
+
+const PUDDLE_FRAGMENT = /* glsl */ `
+void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float n=fbm(vec3(p*2.4,vS.x*5.));
+ float e=1.-exp(-8.*vAge);float disc=smoothstep(e,e-.25,r+.35*n);float life=1.-smoothstep(.55,1.,vT);
+ float rimBand=smoothstep(.12,0.,abs(r+.35*n-e*.9))*life;
+ float bub=smoothstep(.07,.02,length(fract(p*3.+vS.xy*7.)-.5)-.18+.12*sin(uTime*5.+p.x*9.))*disc*.6;
+ gl_FragColor=vec4(uRim*disc*.45*life+ramp3(.4+.4*rimBand)*(rimBand*.9+bub*.5*life),disc*.55*life);}`;
+
+function creepingBlight(env: SkillEnv): SkillFx {
+  return boltFx(env, {
+    length: 2.1,
+    width: 0.9,
+    head: 0.74,
+    r0: 0.2,
+    fragment: SPORE_FRAGMENT,
+    moteLook: [0.4, 1.6, 2, 0.9],
+    motion: [1.2, -0.4, 1, 0.8],
+    size: [0.2, 0.06, 4, 0.3],
+    trailKeep: 4,
+    burstCount: 8,
+    burstMotion: [2.2, -1.5, 1.4, 0.7],
+    burstSize: [0.2, 0.06, 0, 0.4],
+    plume: CLOUD_FRAGMENT,
+    plumeSize: [0.6, 0.6, 1.3, 0.3],
+    plumeUniforms: { uRow: { value: SMOKE_ROW } },
+    groundFragment: PUDDLE_FRAGMENT,
+    groundRadius: 0.9,
+    groundLife: 2,
+  });
+}
+
+export const voltaicArcBuilder: SkillBuilder = { skillId: "voltaic_arc", build: voltaicArc };
+export const flameNovaBuilder: SkillBuilder = { skillId: "flame_nova", build: flameNova };
+export const infernoMaelstromBuilder: SkillBuilder = {
+  skillId: "inferno_maelstrom",
+  build: infernoMaelstrom,
+};
+export const creepingBlightBuilder: SkillBuilder = {
+  skillId: "creeping_blight",
+  build: creepingBlight,
+};

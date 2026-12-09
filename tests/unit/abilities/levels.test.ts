@@ -10,6 +10,7 @@ import {
   umbralDarts,
   voltaicArc,
 } from "@/content/abilities";
+import { secondsToTicks } from "@/core/time";
 import { DELIVERY_KINDS } from "@/content/keys";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import {
@@ -125,7 +126,7 @@ describe("a level changes what the sim does (R-10.7)", () => {
       const h = newHarness();
       const unit = spawnDummy(h.sim, 3, 0);
       equip(h.sim, [flameNova], null, [level]);
-      drive(h, 3, tape());
+      drive(h, secondsToTicks(flameNova.impactDelayS!) + 3, tape());
       return damageEvents(h.drainEvents(), unit)[0]!.amount;
     };
     expect(run(1)).toBe(26);
