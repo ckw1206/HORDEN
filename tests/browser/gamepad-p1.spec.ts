@@ -179,7 +179,8 @@ test("@Gamepad-P1 a stub pad plays a run and the HUD follows the input method", 
   expect(glyphBox!.width, "the glyph has a drawn box").toBeGreaterThan(12);
   expect(glyphBox!.height, "the glyph has a drawn box").toBeGreaterThan(12);
   const padDock = await dockBox(page);
-  expect(Math.abs(padDock.width - keyboardDock.width), "dock width is stable").toBeLessThanOrEqual(
+  // A long key name widens its slot's column (D-621), so the glyph may only narrow the dock.
+  expect(padDock.width - keyboardDock.width, "the glyph never widens the dock").toBeLessThanOrEqual(
     1,
   );
   expect(

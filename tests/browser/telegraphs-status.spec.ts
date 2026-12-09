@@ -274,7 +274,9 @@ test.describe("[P29] telegraphs and status looks", () => {
         status[kind] = { changed: c.changed, rb: c.changedRB };
         renderer.statusChanged({ handle: handleOf(2), statusKind: kind, applied: false });
       }
-      renderer.draw(snapshot(TICK, target, []), 1 / 60, null);
+      // A cleared Freeze shatters and a cleared Poison puffs for their moment (R-30.11); run past both
+      // lengths before comparing, so what is left is a layer that failed to leave.
+      for (let i = 0; i < 40; i++) renderer.draw(snapshot(TICK, target, []), 1 / 60, null);
       const cleared = capture(snapshot(TICK, target, []), 4).changed;
 
       // The status gallery: six enemies, one status each, and the player burning.
