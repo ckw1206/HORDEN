@@ -1,3 +1,4 @@
+/* global window, document, performance */
 // Captures a staged ultimate firing in the real run renderer (not the prototype page).
 //   node tools/vfx/capture-ultimate.mjs [port] [outDir] [skillId] [seconds,...]
 // Needs a Vite dev server on `port` (default 5195). Edge on the PC GPU (d3d11); prints the draw

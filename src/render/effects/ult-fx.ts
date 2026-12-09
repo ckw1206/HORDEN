@@ -3,7 +3,16 @@
  * (`23` §3, R-25.14). L4, three.js types only.
  */
 
-import type { BufferGeometry, Camera, Group, PointLight, Scene, Texture, Vector3, WebGLRenderer } from "three";
+import type {
+  BufferGeometry,
+  Camera,
+  Group,
+  PointLight,
+  Scene,
+  Texture,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import type { UltDef } from "./ult-data";
 import type { UltRamp, UltShared } from "./ult-material";
 

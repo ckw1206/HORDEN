@@ -188,6 +188,8 @@ dash-style icon (`08` §16.4).
 
 **Status-matched hits (`DECISIONS.md` D-618).** The hits of the skills that apply a status echo its look (`01` R-30.10): fire hits lift embers over a ring, `deep_current` spreads a ring at the feet, the poison hits puff and lift bubbles, `voltaic_arc`'s hit forks. The two widest centre glows are smaller to cut overdraw. The physical, shadow, wind, arcane and earth looks are unchanged.
 
+**Staged ultimates (R-25.14).** The Mage ultimate `pyre_cataclysm` is the first staged ultimate (`render/effects/ult-*.ts`: `ult-data` headless timeline and budget, `ult-stage` pooled runner, `ult-meteor` layers and `ult-meteor-glsl` shaders, `ult-material` 3-stop ramp factory, `ult-assets` loader for `assets/ultimates/*.glb` and the flipbook); `render/scene/ultimate-rig` mounts it, `depth-prepass` and `distortion-pass` are the shared HIGH-tier passes; ten draw calls, one pooled light; the other three ultimates (Quickening Gale, Sundering Arc, Verdant Maw) and all normal skills are not yet staged and keep the primitive looks. In-game frames: `docs/design/23-mockups/ingame/`.
+
 **Not built, and why.**
 - *Dash-style effects* (`dash`, `blink`, `leap`): the snapshot exposes no dash state (the player row
   carries only position, heading and `grounded`) and no event marks a dash, so nothing cues the set in

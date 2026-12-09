@@ -121,19 +121,28 @@ export const meteorBuilder: UltBuilder = {
     const T = { uT: { value: 0 }, uAge: { value: -1 } };
 
     // Core: the cratered rock.
-    const rockMat = ultMaterial(shared, ramp, "ult.rock", { uHeat: { value: 0 } }, ROCK.vertex, ROCK.fragment, {
-      additive: false,
-      depthWrite: true,
-      transparent: false,
-      vertexColors: true,
-    });
+    const rockMat = ultMaterial(
+      shared,
+      ramp,
+      "ult.rock",
+      { uHeat: { value: 0 } },
+      ROCK.vertex,
+      ROCK.fragment,
+      {
+        additive: false,
+        depthWrite: true,
+        transparent: false,
+        vertexColors: true,
+      },
+    );
     const rock = add(assets.rock, rockMat, 0);
 
     // Flow shell: the wake, a cone whose axis points along +z.
     const wakeMat = ultMaterial(
       shared,
       ramp,
-      "ult.wake", { uT: T.uT, uFade: { value: 1 } },
+      "ult.wake",
+      { uT: T.uT, uFade: { value: 1 } },
       WAKE.vertex,
       WAKE.fragment,
       { side: DoubleSide, premultiplied: true },
@@ -148,7 +157,8 @@ export const meteorBuilder: UltBuilder = {
     const fireMat = ultMaterial(
       shared,
       ramp,
-      "ult.fire", { uAge: T.uAge, uRow: { value: FLIPBOOK_ROW } },
+      "ult.fire",
+      { uAge: T.uAge, uRow: { value: FLIPBOOK_ROW } },
       FIREBALL.vertex,
       FIREBALL.fragment,
       { premultiplied: true },
@@ -159,7 +169,8 @@ export const meteorBuilder: UltBuilder = {
     const pillarMat = ultMaterial(
       shared,
       ramp,
-      "ult.pillar", { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 } },
+      "ult.pillar",
+      { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 } },
       PILLAR.vertex,
       PILLAR.fragment,
       { side: DoubleSide, premultiplied: true },
@@ -172,7 +183,8 @@ export const meteorBuilder: UltBuilder = {
     const flashMat = ultMaterial(
       shared,
       ramp,
-      "ult.flash", { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 }, uGain: { value: 1 } },
+      "ult.flash",
+      { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 }, uGain: { value: 1 } },
       FLASH.vertex,
       FLASH.fragment,
       { premultiplied: true },
@@ -185,21 +197,38 @@ export const meteorBuilder: UltBuilder = {
     const runeMat = ultMaterial(
       shared,
       ramp,
-      "ult.rune", { uT: T.uT, uImpactAt: { value: impactAt } },
+      "ult.rune",
+      { uT: T.uT, uImpactAt: { value: impactAt } },
       RUNE.vertex,
       RUNE.fragment,
       { side: DoubleSide, premultiplied: true },
     );
     const rune = addOwn(ground(16, 0.05), runeMat, 1);
-    const shockMat = ultMaterial(shared, ramp, "ult.shock", { uAge: T.uAge }, SHOCK.vertex, SHOCK.fragment, {
-      side: DoubleSide,
-      premultiplied: true,
-    });
+    const shockMat = ultMaterial(
+      shared,
+      ramp,
+      "ult.shock",
+      { uAge: T.uAge },
+      SHOCK.vertex,
+      SHOCK.fragment,
+      {
+        side: DoubleSide,
+        premultiplied: true,
+      },
+    );
     const shock = addOwn(ground(60, 0.06), shockMat, 1);
-    const scorchMat = ultMaterial(shared, ramp, "ult.scorch", { uAge: T.uAge }, SCORCH.vertex, SCORCH.fragment, {
-      additive: false,
-      side: DoubleSide,
-    });
+    const scorchMat = ultMaterial(
+      shared,
+      ramp,
+      "ult.scorch",
+      { uAge: T.uAge },
+      SCORCH.vertex,
+      SCORCH.fragment,
+      {
+        additive: false,
+        side: DoubleSide,
+      },
+    );
     const scorch = addOwn(ground(22, 0.035), scorchMat, 1);
 
     // Particles: instanced debris and embers.
@@ -207,14 +236,22 @@ export const meteorBuilder: UltBuilder = {
     const debrisMat = ultMaterial(
       shared,
       ramp,
-      "ult.debris", { uAge: T.uAge, uSpeed: { value: 11 }, uSize: { value: 1 } },
+      "ult.debris",
+      { uAge: T.uAge, uSpeed: { value: 11 }, uSize: { value: 1 } },
       DEBRIS.vertex,
       DEBRIS.fragment,
       { additive: false, depthWrite: true, transparent: false },
     );
     const debris = addOwn(instanced(assets.chunk, debrisCount, 0x51ed), debrisMat, 2);
     const emberCount = Math.max(1, Math.round(EMBER_COUNT * keep));
-    const emberMat = ultMaterial(shared, ramp, "ult.ember", { uAge: T.uAge }, EMBERS.vertex, EMBERS.fragment);
+    const emberMat = ultMaterial(
+      shared,
+      ramp,
+      "ult.ember",
+      { uAge: T.uAge },
+      EMBERS.vertex,
+      EMBERS.fragment,
+    );
     const embers = addOwn(instanced(new PlaneGeometry(1, 1), emberCount, 0xe3be2), emberMat, 5);
 
     // The one pre-pooled light: parked at intensity 0. The stage keeps it in the scene, outside the

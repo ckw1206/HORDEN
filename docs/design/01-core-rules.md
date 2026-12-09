@@ -2195,6 +2195,19 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `VFX_ULT_PARTS_MAX` | 16 | parts per layer | R-25.11 |
 | `VFX_ULT_TRAVEL_MAX_S` | 1.2 | s | R-25.11 |
 
+**R-25.14 — Staged ultimates.** A skill whose set names staged (`render/effects/sets`) is drawn by one pre-built, pooled staged ultimate instead of the primitive layers (its per-target impact still plays from the pool): one instance per ultimate, restarted by a cast, never allocated per cast. A staged ultimate costs at most `VFX_ULT_DRAW_CALLS_MAX` draw calls (separate from R-25.5's primitive draw calls), keeps `VFX_ULT_LIGHTS_MAX` pre-pooled `PointLight` parked at intensity 0 and kept in the scene so the scene's light count never changes, and feeds one shockwave (`VFX_ULT_SHOCKWAVES_MAX`) to the shared half-resolution distortion pass (`VFX_DISTORT_SCALE` of the canvas); one staged ultimate plays at a time. Its authored cast and travel obey `VFX_ULT_CAST_MAX_S` and `VFX_ULT_TRAVEL_MAX_S` (R-25.11); its aftermath (shockwave, debris, scorch, embers) lasts at most `VFX_ULT_STAGE_LINGER_MAX_S`, which replaces R-25.11's `VFX_ULT_LINGER_MAX_S` for a staged ultimate. HIGH tier: opaque depth pre-pass (only while an ultimate plays) feeding the soft-depth fade (never narrower than `SOFT_FADE_M`), the distortion pass and a sky dim; LOW tier (no post chain, or low effects): constant fade, no pre-pass, no distortion, no dim, and `VFX_LOW_PARTICLE_FRAC` of the instanced particles. Reduced motion: no distortion, no dim, the flash scaled by `VFX_REDUCED_FLASH_MULT`. Source: owner decision recorded in `CLAUDE.md` (locked decisions 3 and 5) and `docs/design/23-skill-vfx-redesign-spec.md` sections 2 and 5.
+
+**R-25.15 — Constants of R-25.14.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `VFX_ULT_DRAW_CALLS_MAX` | 12 | draw calls | R-25.14 |
+| `VFX_ULT_LIGHTS_MAX` | 1 | lights | R-25.14 |
+| `VFX_ULT_SHOCKWAVES_MAX` | 1 | shockwaves | R-25.14 |
+| `VFX_ULT_STAGE_LINGER_MAX_S` | 4.5 | s | R-25.14 |
+| `VFX_LOW_PARTICLE_FRAC` | 0.35 | fraction | R-25.14 |
+| `VFX_DISTORT_SCALE` | 0.5 | fraction of canvas size | R-25.14 |
+
 ## 26. Second map: Ashen Highlands
 
 **Status: built (`07b-ashen-highlands.md`, D-500).** Section 26 adds a second playable map as data. It moves no value of §1–§25: `R-1.4`, `R-2.3`, `R-11.16` and `R-13.1` hold as written and Verdant Wilds is unchanged. Its numbers are counts of authored records.

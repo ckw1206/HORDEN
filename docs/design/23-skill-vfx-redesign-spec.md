@@ -170,6 +170,8 @@ Frames in `docs/design/23-mockups/prototype/`: meteor `meteor-0_3` (rune), `mete
 and shatter). Captured on the PC GPU (Edge, d3d11) at 1280 x 720; command: `node tools/vfx-proto/capture.mjs meteor
 0.3,1.0,1.3,1.5,1.7,2.8` with the dev server on port 5193.
 
+In-game frames of the staged meteor: `docs/design/23-mockups/ingame/` (capture: `node tools/vfx/capture-ultimate.mjs 5195`, dev server on port 5195).
+
 ## 9. Honest risks (what the prototype does not prove)
 
 1. The meteor rock is a displaced sphere; it reads as a glowing ball. The Blender-modelled cratered rock is the biggest

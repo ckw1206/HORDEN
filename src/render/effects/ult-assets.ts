@@ -51,4 +51,3 @@ export async function loadUltAssets(): Promise<UltAssets> {
     flipbook: loadFlipbook(),
   };
 }
-

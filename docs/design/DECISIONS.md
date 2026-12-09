@@ -3189,3 +3189,11 @@
 - **Evidence:** `tools/vfx-proto/` and the frames in `docs/design/23-mockups/prototype/`. Frame times at horde scale are not yet measured.
 - **Reference repo:** `achrefelouafi/LinearAbiltyCastingThreeJS`, MIT licence; the licence notice is kept for any ported file.
 - **Reversal:** revert the implementation commits; the spec and prototype are documentation only.
+
+## D-629 � Staged ultimates: the shared pipeline and the meteor (R-25.14, 23 �5.1)
+
+- **Source:** owner-approved staged-ultimate direction recorded in `CLAUDE.md` (locked decisions 3 and 5) and `docs/design/23-skill-vfx-redesign-spec.md` sections 2 and 5 (2026-12-09).
+- **Decision:** shared depth pre-pass, half-res distortion pass, 3-stop ramp materials, instanced vertex-shader debris/embers, one pooled light, staged flag on the set, registry in `ult-data` and `ult-stage`.
+- **Rulebook:** R-25.14 and R-25.15 added; ultimate stage linger 4.5 s replaces R-25.11's 1.4 s for staged ultimates because the approved prototype cools the cracks over about 4 s (owner to confirm).
+- **Evidence:** `tools/vfx/capture-ultimate.mjs`, frames in `docs/design/23-mockups/ingame/`.
+- **Reversal:** revert the commits; the primitive pyre set still exists.

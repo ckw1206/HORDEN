@@ -9,7 +9,7 @@
  * and there is no depth pre-pass, no distortion and no dim.
  */
 
-import { Vector2, Vector3, type Camera, type Group, type Scene, type WebGLRenderer } from "three";
+import { Vector3, type Camera, type Group, type Scene, type WebGLRenderer } from "three";
 import { createUltStage, loadUltAssets, type UltStage } from "@/render/effects";
 import { DepthPrepass } from "./depth-prepass";
 import { DistortionPass } from "./distortion-pass";
@@ -86,10 +86,9 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
     programs: 0,
     tier: high ? "high" : "low",
   };
-  const canvasSize = renderer.getSize(new Vector2());
-  const depth = high ? new DepthPrepass(canvasSize.x, canvasSize.y) : null;
-  const distortion = high ? new DistortionPass(canvasSize.x, canvasSize.y) : null;
-  stage.shared.uRes.value.set(canvasSize.x, canvasSize.y);
+  // Sized by the renderer's first resize, which follows construction.
+  const depth = high ? new DepthPrepass(1, 1) : null;
+  const distortion = high ? new DistortionPass(1, 1) : null;
   if (post !== null && distortion !== null) post.composer.insertPass(distortion, 1);
   if (depth !== null) {
     stage.shared.uDepth.value = depth.texture;
@@ -117,7 +116,8 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
       distortion?.precompile(renderer);
       depth?.precompile(renderer, camera, scene);
       stats.ready = true;
-      stats.programs = renderer.info.programs?.length ?? 0;
+      stats.programs =
+        (renderer as { info?: { programs?: unknown[] } }).info?.programs?.length ?? 0;
     })
     .catch((error: unknown) => {
       console.warn("render/scene: the ultimate effects did not load", error);
@@ -134,7 +134,8 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
     update(dtS: number, reducedMotion: boolean): void {
       stage.update(dtS, reducedMotion);
       stats.drawCalls = stage.drawCalls;
-      stats.programs = renderer.info.programs?.length ?? 0;
+      stats.programs =
+        (renderer as { info?: { programs?: unknown[] } }).info?.programs?.length ?? 0;
       if (distortion === null) return;
       const p = stage.post;
       const s = distortion.state;
@@ -178,6 +179,7 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
     },
     setSize(w: number, h: number): void {
       depth?.setSize(w, h);
+      distortion?.setSize(w, h);
       stage.shared.uRes.value.set(w, h);
     },
     dispose(): void {
