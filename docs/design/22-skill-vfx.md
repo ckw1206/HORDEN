@@ -186,6 +186,8 @@ source. Essence wisps (R-24.6) spawn from a positioned `EssenceBanked` and are d
 event carries no position until branch B4, so none spawns today. The dash pips show the run class's
 dash-style icon (`08` §16.4).
 
+**Status-matched hits (`DECISIONS.md` D-618).** The hits of the skills that apply a status echo its look (`01` R-30.10): fire hits lift embers over a ring, `deep_current` spreads a ring at the feet, the poison hits puff and lift bubbles, `voltaic_arc`'s hit forks. The two widest centre glows are smaller to cut overdraw. The physical, shadow, wind, arcane and earth looks are unchanged.
+
 **Not built, and why.**
 - *Dash-style effects* (`dash`, `blink`, `leap`): the snapshot exposes no dash state (the player row
   carries only position, heading and `grounded`) and no event marks a dash, so nothing cues the set in
