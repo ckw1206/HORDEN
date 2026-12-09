@@ -178,7 +178,7 @@ function frostShard(env: SkillEnv): SkillFx {
       seed += 1;
       const roll = (seed * 2.399963) % 6.2831853;
       crystal.burst(shardN, h.x, h.y + 0.9, h.z, nowS, 0, 0, 0.9, 0, 1.1);
-      motes.burst(8, h.x, h.y + 0.9, h.z, nowS, 0, 0, 1, 0, 1.4);
+      motes.burst(8, h.x, h.y + 0.9, h.z, nowS, Math.sin(h.yaw), Math.cos(h.yaw), 1, 0, 1.4);
       for (let k = 0; k < 3; k += 1) {
         mist.burst(
           1,
