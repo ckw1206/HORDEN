@@ -6,7 +6,7 @@
  *
  * - **`R-1.9`** — *"A portal is activated by the player standing within
  *   `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S =
- *   1.5` s continuously (charge resets to zero if the player leaves the radius)."*
+ *   0.8` s continuously (charge resets to zero if the player leaves the radius)."*
  *   The charge is therefore a **contiguous in-radius tick count**, and the reset is
  *   to **zero**, immediately — not a decay, not a partial retention.
  * - **`R-13.4`** — *"A portal is an entity on `LAYER_TRIGGER` with an activation
@@ -42,7 +42,7 @@ import { PORTAL_CHARGE_TICKS, type StageFsm } from "./stage-fsm";
  *
  * Re-exported **by reference** from {@link PORTAL_CHARGE_TICKS} rather than
  * recomputed, so `R-1.9`'s duration has one conversion site (`AGENTS.md` §1).
- * `secondsToTicks(1.5) === 90` at `TICKS_PER_SECOND = 60`.
+ * `secondsToTicks(0.8) === 48` at `TICKS_PER_SECOND = 60`.
  */
 export const PORTAL_CHARGE_TICKS_REQUIRED = PORTAL_CHARGE_TICKS;
 

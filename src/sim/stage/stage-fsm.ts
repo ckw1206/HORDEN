@@ -195,7 +195,7 @@ export interface StageFsm {
  * from the `07` §9.3/R-1.9 duration via `secondsToTicks` rather than by writing
  * `90` anywhere. This is the single site `grep` finds.
  */
-export const PORTAL_CHARGE_TICKS = secondsToTicks(1.5);
+export const PORTAL_CHARGE_TICKS = secondsToTicks(0.8);
 
 /** `R-1.6`'s wave duration in ticks. Derived once, from the rule's seconds. */
 export const WAVE_DURATION_TICKS = secondsToTicks(WAVE_DURATION_S);

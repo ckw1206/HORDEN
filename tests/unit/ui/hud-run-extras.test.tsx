@@ -85,7 +85,7 @@ describe("H12 portal prompt (R-1.9)", () => {
   it("shows the prompt and the charge, and hides without portal", () => {
     const html = render({ portal: { chargeTicks: 30, chargeTicksMax: 120 } });
     expect(html).toContain('data-testid="hud-portal"');
-    expect(html).toContain("Hold position to activate");
+    expect(html).toContain("Walk into the portal");
     expect(html).toContain("--hz-charge:25");
     expect(html).toContain("25%");
     expect(render({})).not.toContain("hud-portal");

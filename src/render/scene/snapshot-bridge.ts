@@ -9,6 +9,8 @@
  * one (`last`). When a snapshot arrives with a new `tick`, `last` becomes `prev` and the
  * snapshot is copied into `last`. A frame that ran no tick (a display faster than the sim)
  * therefore still blends the same two ticks, so motion stays smooth as `alpha` advances.
+ * A frame that stepped several ticks leaves `prev` that many ticks back; the blend factor then
+ * spans the gap so the drawn moment stays `tick - 1 + alpha` and motion does not stall and jump.
  * The snapshot's own arrays are reused by the sim's double buffer, so they are copied, never
  * held by reference.
  *
@@ -339,6 +341,9 @@ export function createSnapshotBridge(
   let hasPrev = false;
   let hasLast = false;
   let lastTick = 0;
+  // The tick `prev` holds. It is `lastTick - 1` only when no frame skipped a tick; a frame that
+  // stepped two or more ticks leaves a wider gap, and the blend below spans it.
+  let prevTick = 0;
 
   // Derived movement heading per row slot: the heading held at the last publish and the
   // one before it, so a turn blends across `alpha` the way position does. Sized once from
@@ -564,7 +569,7 @@ export function createSnapshotBridge(
       const rows = Math.min(Math.floor(lanes.length / ENTITY_LANES), handles.length);
       const count = Math.min(rows, rowCapacity);
       const alphaRaw = snapshot.alpha;
-      const alpha = alphaRaw > 0 ? (alphaRaw < 1 ? alphaRaw : 1) : 0;
+      const alphaTick = alphaRaw > 0 ? (alphaRaw < 1 ? alphaRaw : 1) : 0;
 
       // Roll the tick blocks when a new tick arrives; a smaller tick is a new run.
       if (!hasLast || snapshot.tick < lastTick) {
@@ -584,12 +589,20 @@ export function createSnapshotBridge(
         prev = last;
         last = recycled;
         hasPrev = hasLast;
+        prevTick = lastTick;
         for (let i = 0, n = count * ENTITY_LANES; i < n; i += 1) last.lanes[i] = lanes[i]!;
         for (let i = 0; i < count; i += 1) last.handles[i] = handles[i]!;
         last.count = count;
         lastTick = snapshot.tick;
         hasLast = true;
       }
+
+      // The drawn moment is `tick - 1 + alpha` (R-2.12). `prev` holds the last tick a frame drew,
+      // which is `tick - 1` only when no tick was skipped; a frame that stepped two ticks has
+      // `prev` two ticks back, and `alpha` alone would hold the picture near `prev` and then jump,
+      // so the factor spans the gap: (gap - 1 + alpha) / gap, equal to `alpha` for a gap of one.
+      const gap = lastTick - prevTick;
+      const alpha = hasPrev && gap > 1 ? (gap - 1 + alphaTick) / gap : alphaTick;
 
       for (let v = 0; v < pools.length; v += 1) {
         pools[v]!.releaseAll();

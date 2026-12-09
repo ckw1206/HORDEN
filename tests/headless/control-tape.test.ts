@@ -251,13 +251,13 @@ describe("headless/control tape — a zero tape cannot charge a portal, a seekin
     expect(distance).toBeLessThanOrEqual(PORTAL_ACTIVATION_RADIUS_M);
     // And the counter advanced off zero, which the zero tape cannot do.
     expect(maxCharge).toBeGreaterThan(0);
-    // Measured: `maxCharge = 89`, one tick short of `R-1.9`'s 90. The pair is
+    // Measured: `maxCharge = 47`, one tick short of `R-1.9`'s 48. The pair is
     // asserted together so the relationship is stated rather than implied: the
     // charge reached exactly one less than the rule's requirement, and the rule
-    // really is 90 (`PORTAL_CHARGE_TICKS_REQUIRED`), so this is not a constant
+    // really is 48 (`PORTAL_CHARGE_TICKS_REQUIRED`), so this is not a constant
     // this fixture invented to match what it saw.
-    expect(maxCharge).toBeGreaterThanOrEqual(89);
-    expect(PORTAL_CHARGE_TICKS_REQUIRED).toBe(90);
+    expect(maxCharge).toBeGreaterThanOrEqual(47);
+    expect(PORTAL_CHARGE_TICKS_REQUIRED).toBe(48);
     // The charge actually *released*: `R-1.9`'s activation loads the next
     // region, which cannot happen on a tape that never arrived. The awards a
     // portal entry pays are `R-1.10`'s, asserted next.

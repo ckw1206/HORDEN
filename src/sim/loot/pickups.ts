@@ -84,7 +84,7 @@ function creditToLedger(loot: LootState, pickup: LootPickup, tick: number, event
  * orb as vacuumed. The collection calls it before it returns, so nothing spawned later is
  * marked.
  */
-function markVacuumed(loot: LootState, orbs: Orbs): void {
+export function markVacuumed(loot: LootState, orbs: Orbs): void {
   for (let i = 0; i < loot.pickups.length; i += 1) loot.pickups[i]!.magnetState = "vacuumed";
   for (let i = 0; i < orbs.length; i += 1) orbs[i]!.magnetState = "vacuumed";
 }

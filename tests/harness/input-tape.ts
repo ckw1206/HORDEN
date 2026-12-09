@@ -11,7 +11,7 @@
  * `portalChargeTicks` at `0`, whichever vector it picks.
  *
  * `R-1.9` requires the player to stand **within `PORTAL_ACTIVATION_RADIUS_M =
- * 3.0` m of the portal's centre for `PORTAL_CHARGE_TICKS_REQUIRED = 90`
+ * 3.0` m of the portal's centre for `PORTAL_CHARGE_TICKS_REQUIRED = 48`
  * contiguous ticks**, and `tickPortal` zeroes `portalChargeTicks` on *every*
  * out-of-radius tick (`sim/stage/portal.ts`). A constant-vector tape
  * cannot satisfy that: it never stops, and it has no notion of *where* it is.

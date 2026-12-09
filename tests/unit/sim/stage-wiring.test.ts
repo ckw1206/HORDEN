@@ -14,6 +14,9 @@
  */
 
 import { dropBossLoot } from "@/sim/loot";
+import { createOrb } from "@/sim/progression/xp-orb";
+import { placePortal } from "@/sim/stage/portal";
+import { requireRegion } from "@/content/maps";
 import { describe, expect, it } from "vitest";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
@@ -745,5 +748,40 @@ describe("fix 5 (S1-F1) — the R-1.11(a) victory is offered, not forced", () =>
     expect(world.loot.pickups.length).toBe(0);
     expect(world.loot.ledger.gold).toBeGreaterThanOrEqual(150);
     expect(world.loot.ledger.aetherCores).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("the portal's charge vacuums the ground (R-23.30)", () => {
+  it("every orb and pickup left on the ground is marked vacuumed when the charge begins, and not before", () => {
+    const h = classic();
+    keepStageWindowAlive(h);
+    const world = h.sim.world;
+    const stage = world.stage;
+    let guard = 0;
+    while (!stage.portalLive) {
+      h.step(1);
+      guard += 1;
+      if (guard > 40_000) throw new Error("the region-1 portal never spawned");
+    }
+    // Loot and an orb far from the player and from the portal.
+    dropBossLoot(world, h.sim.events, true, 0, 0);
+    const orbs = world.progression.orbs;
+    const orb = createOrb();
+    orb.value = 5;
+    orb.x = 60;
+    orb.z = 60;
+    orbs.push(orb);
+    h.step(2);
+    expect(stage.state).toBe("PORTAL_SPAWNED");
+    expect(orb.magnetState, "not vacuumed before the charge").not.toBe("vacuumed");
+
+    // Step onto the portal.
+    const portal = placePortal(requireRegion(stage.regionId));
+    world.progression.playerX = portal.x;
+    world.progression.playerZ = portal.z;
+    h.step(2);
+    expect(stage.state).toBe("PORTAL_CHARGING");
+    expect(orb.magnetState).toBe("vacuumed");
+    for (const p of world.loot.pickups) expect(p.magnetState).toBe("vacuumed");
   });
 });
