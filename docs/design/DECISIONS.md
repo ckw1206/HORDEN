@@ -3096,17 +3096,17 @@
 - **Research:** licences and sources are the upstream directories: https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosanstc and https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/cinzel (OFL.txt in each, committed beside the files). The subsetting and instancing API is fontTools' own: https://fonttools.readthedocs.io/en/latest/subset/ and https://fonttools.readthedocs.io/en/latest/varLib/instancer.html. fontTools runs only as an offline build tool; nothing is added to `package.json`.
 - **Reversal:** restore the D-443 files from git and the old `--hz-font-*` stacks in `ui/root/ui-tokens.ts`.
 
-## D-613 — The flipbook atlas is rendered in Blender, and the test pins its digest (rule R-32.1)
-
-- **Source:** the owner approved the effects polish plan, whose phase E2 replaces the noise-blob frames with frames rendered by a committed Blender script.
-- **Decision:** `tools/vfx/flipbook.py` replaces `tools/vfx/pack-flipbook.mjs`. Smoke, flame and explosion are Cycles volume renders; spark, magic, slash, pulse and glint are drawn per pixel in the same script. The atlas keeps its size, grid, row order and gutter, so no effect record, shader or draw call changes. The test no longer re-runs the generator (CI has no Blender); it pins the SHA-256 of the header and inflated scanlines (D-559 explains why not the file bytes). No new sequences: the 8 × 8 atlas is full.
-- **Reversal:** restore `pack-flipbook.mjs`, its atlas and its test from git.
-
 ## D-609 — Statuses land with a burst, a frozen enemy holds its pose, Slow is a ground ring (rules R-30.7, R-30.9)
 
 - **Source:** the owner, in chat (2026-12-08), asking for better status effects, and the effects polish plan's phase E1.
 - **Decision:** status sprite colours move from hex numbers into palette tokens. A newly landed status plays a short burst (`R-30.9`). Freeze holds the enemy's walk and idle phases (`R-30.7`). Slow draws a pale ring flat at the feet. The sim, its hash and the replay fixtures are unchanged. `STATUS_BURST_S` is the smallest reversible choice (`AGENTS.md` §8), the owner's to confirm by play.
 - **Reversal:** delete `playStatusBurst`, the five `status_*` shapes, `setPoseHold` and `R-30.9`.
+
+## D-613 — The flipbook atlas is rendered in Blender, and the test pins its digest (rule R-32.1)
+
+- **Source:** the owner approved the effects polish plan, whose phase E2 replaces the noise-blob frames with frames rendered by a committed Blender script.
+- **Decision:** `tools/vfx/flipbook.py` replaces `tools/vfx/pack-flipbook.mjs`. Smoke, flame and explosion are Cycles volume renders; spark, magic, slash, pulse and glint are drawn per pixel in the same script. The atlas keeps its size, grid, row order and gutter, so no effect record, shader or draw call changes. The test no longer re-runs the generator (CI has no Blender); it pins the SHA-256 of the header and inflated scanlines (D-559 explains why not the file bytes). No new sequences: the 8 × 8 atlas is full.
+- **Reversal:** restore `pack-flipbook.mjs`, its atlas and its test from git.
 
 ## D-617 — Per-status layers and moments (rules R-30.10, R-30.11)
 
