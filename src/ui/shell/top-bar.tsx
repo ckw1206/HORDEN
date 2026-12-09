@@ -51,7 +51,10 @@ export function TopBar({
   };
   return (
     <header className="hz-topbar" data-testid="hub-top-bar">
-      <span className="hz-topbar-mark">{strings.title}</span>
+      <span className="hz-topbar-mark">
+        {strings.title}
+        <i aria-hidden="true" />
+      </span>
       <InputPrompt action="tabPrev" testId="tab-key-prev" hidden />
       <nav className="hz-tabs" aria-label={strings.tabs} ref={keepActiveInView}>
         {HUB_TABS.map((tab) => (

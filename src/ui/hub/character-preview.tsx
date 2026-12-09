@@ -10,6 +10,9 @@ import { useEffect, useRef, useState } from "react";
 import { CHARACTER_FILE_OF_MODEL_ID, createCharacterPreview } from "@/render/scene";
 import { CreatureChip } from "./collection/creature-chip";
 
+/** The preview canvas in CSS px; the stage disc in `hub-css` sits under the model's feet. */
+const PREVIEW_SIZE = { width: 300, height: 360 };
+
 export function CharacterPortrait(props: { readonly modelId: string; readonly locked: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const file = CHARACTER_FILE_OF_MODEL_ID[props.modelId];
@@ -18,8 +21,12 @@ export function CharacterPortrait(props: { readonly modelId: string; readonly lo
     const element = host.current;
     setReady(false);
     if (element === null || file === undefined) return;
-    const preview = createCharacterPreview(element, file, import.meta.env.BASE_URL, undefined, () =>
-      setReady(true),
+    const preview = createCharacterPreview(
+      element,
+      file,
+      import.meta.env.BASE_URL,
+      PREVIEW_SIZE,
+      () => setReady(true),
     );
     return () => preview?.dispose();
   }, [file]);

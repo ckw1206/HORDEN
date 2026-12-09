@@ -86,7 +86,7 @@ export const UI_SAFE_MARGIN_PX = 24;
  * stylesheet). The app's notices strip starts below it, so a standing notice never covers the
  * tabs (`08` §13, D-602). A presentation tunable, not a rulebook value.
  */
-export const HUB_TOPBAR_HEIGHT_PX = 50;
+export const HUB_TOPBAR_HEIGHT_PX = 52;
 
 /** `R-1.22` `VIEWPORT_FLOOR_W_PX`, CSS px: a window narrower than this refuses a guarded run start (`08` §13). */
 export const VIEWPORT_FLOOR_W_PX = 960;

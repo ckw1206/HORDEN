@@ -1,8 +1,8 @@
 /**
  * `ui/hub/creature-details` — the creature details window of Camp and the Collection
  * (`08` §4.2, §5.1, §5.2; UI v3 §5.2): a sand title strip with the name, the class tag and the
- * unlock state, the two stat bars, the class's attack range (`R-20.13`), and a 2x2 grid of icon tiles (basic attack, ultimate, dash,
- * weapon). Read-only: a locked creature is fully inspectable, with its requirement text in
+ * unlock state, then two columns: the two stats and the class's attack range (`R-20.13`), and the icon
+ * rows of the basic attack, ultimate, dash and weapon. Read-only: a locked creature is fully inspectable, with its requirement text in
  * place of "Unlocked". The passive row of a creature with no passive is the `08` §2.4 label. Also the roster strip of creature chips, a native radio group, so the
  * arrow keys move the selection and Tab enters and leaves it. Chips are 2D; no canvas exists
  * outside the run (`08` §3.2).
@@ -14,25 +14,21 @@ import { CreatureChip } from "./collection/creature-chip";
 import type { HubStrings } from "./hub-strings";
 import type { AbilityRowView, CreatureCardView } from "./hub-view";
 
-/** One stat row: the label, a bar whose length is the creature's share of the roster's best, and the value. */
+/** One stat row: the label and the value. */
 function StatRow(props: {
   readonly label: string;
   readonly value: string;
-  readonly ratio: number;
   readonly testId: string;
 }) {
   return (
     <div className="hz-detail-stat" data-testid={props.testId}>
       <span className="hz-detail-label">{props.label}</span>
-      <div className="hz-bar" aria-hidden="true">
-        <i style={{ width: `${Math.round(props.ratio * 100)}%` }} />
-      </div>
       <span className="hz-detail-stat-value">{props.value}</span>
     </div>
   );
 }
 
-/** One tile of the 2x2 grid: an icon in a slot, the label and the name (and element or cooldown when known). */
+/** One ability row: an icon in a slot, the label and the name (and element or cooldown when known). */
 function AbilityTile(props: {
   readonly label: string;
   readonly name: string;
@@ -113,65 +109,57 @@ export function CreatureDetails({
         <p className="hz-detail-description" data-testid="detail-description">
           {card.description}
         </p>
-        <div className="hz-stats" data-testid="detail-stats">
-          <StatRow
-            label={strings.maxHealth}
-            value={card.maxHealth}
-            ratio={card.maxHealthRatio}
-            testId="detail-max-health"
-          />
-          <StatRow
-            label={strings.moveSpeed}
-            value={card.moveSpeed}
-            ratio={card.moveSpeedRatio}
-            testId="detail-move-speed"
-          />
-        </div>
-        {card.attackRangeM === null ? null : (
-          <p className="hz-detail-class" data-testid="detail-attack-range">
-            {fill(strings.attackRange, { m: card.attackRangeM })}
-          </p>
-        )}
-        <div className="hz-ability-grid">
-          <AbilityTile
-            label={strings.basicAttack}
-            name={card.startingAbility.name}
-            testId="detail-starting-ability"
-            sub={abilitySub(card.startingAbility, strings.cooldown)}
-            title={card.startingAbility.description}
-            icon={
-              <GameIcon
-                iconId={card.startingAbility.iconId}
-                name={card.startingAbility.name}
-                size={33}
+        <div className="hz-detail-columns">
+          <div className="hz-stats" data-testid="detail-stats">
+            <StatRow label={strings.maxHealth} value={card.maxHealth} testId="detail-max-health" />
+            <StatRow label={strings.moveSpeed} value={card.moveSpeed} testId="detail-move-speed" />
+            {card.attackRangeM === null ? null : (
+              <p className="hz-detail-range" data-testid="detail-attack-range">
+                {fill(strings.attackRange, { m: card.attackRangeM })}
+              </p>
+            )}
+          </div>
+          <div className="hz-ability-grid">
+            <AbilityTile
+              label={strings.basicAttack}
+              name={card.startingAbility.name}
+              testId="detail-starting-ability"
+              sub={abilitySub(card.startingAbility, strings.cooldown)}
+              title={card.startingAbility.description}
+              icon={
+                <GameIcon
+                  iconId={card.startingAbility.iconId}
+                  name={card.startingAbility.name}
+                  size={33}
+                />
+              }
+            />
+            <AbilityTile
+              label={strings.ultimate}
+              name={card.ultimate.name}
+              testId="detail-ultimate"
+              sub={abilitySub(card.ultimate, strings.cooldown, card.ultimate.cooldown)}
+              title={card.ultimate.description}
+              featured
+              icon={<GameIcon iconId={card.ultimate.iconId} name={card.ultimate.name} size={33} />}
+            />
+            {card.dashStyle === null ? null : (
+              <AbilityTile
+                label={strings.movement}
+                name={strings[`dash_${card.dashStyle}`]}
+                testId="detail-dash"
+                icon={<span className="hz-dash-mark" aria-hidden="true" />}
               />
-            }
-          />
-          <AbilityTile
-            label={strings.ultimate}
-            name={card.ultimate.name}
-            testId="detail-ultimate"
-            sub={abilitySub(card.ultimate, strings.cooldown, card.ultimate.cooldown)}
-            title={card.ultimate.description}
-            featured
-            icon={<GameIcon iconId={card.ultimate.iconId} name={card.ultimate.name} size={33} />}
-          />
-          {card.dashStyle === null ? null : (
-            <AbilityTile
-              label={strings.movement}
-              name={strings[`dash_${card.dashStyle}`]}
-              testId="detail-dash"
-              icon={<span className="hz-dash-mark" aria-hidden="true" />}
-            />
-          )}
-          {card.weaponType === null ? null : (
-            <AbilityTile
-              label={strings.weapon}
-              name={strings[`weapon_${card.weaponType}`]}
-              testId="detail-weapon"
-              icon={<GameIcon iconId="gear_weapon" name={strings.weapon} size={33} />}
-            />
-          )}
+            )}
+            {card.weaponType === null ? null : (
+              <AbilityTile
+                label={strings.weapon}
+                name={strings[`weapon_${card.weaponType}`]}
+                testId="detail-weapon"
+                icon={<GameIcon iconId="gear_weapon" name={strings.weapon} size={33} />}
+              />
+            )}
+          </div>
         </div>
         <div className="hz-detail-passive" data-testid="detail-passive">
           {card.passive === null ? (

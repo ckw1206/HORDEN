@@ -170,6 +170,8 @@ three creature silhouettes in the flat-ground placeholder for F8. No behaviour c
 
 ### 5.2 Camp (N1–N3) — Proposed, amended by the gap pass
 
+**Superseded by the HORDEN UI design system's CampScreen (`DECISIONS.md` D-608); `08` §5 is current.**
+
 The shipped content drawn: the tabs including Armory (and the Tree tab, shipped in B5 after the
 canvas was drawn), the Essence and gold chips with icons, each creature chip with its class tag
 (`MAGE`, `ARCHER`, `WARRIOR`; the chips already show class pictures, D-517), and the details window

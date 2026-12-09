@@ -387,7 +387,7 @@ The meta screens read durable state through the one `HubPort` (`core/contracts/h
 
 ## 5. Camp: creature, mode and launch
 
-`Camp` (N1) shows one creature at a time with a horizontal roster strip to switch (`←`/`→`) and a details window beside it, above a launch bar (UI v2 §5.2); every field of init brief §12.2 is present. It reads the durable unlock set (R-15.7) and `CHARACTER_DEFS` (`04`, `R-15.8`); it mutates nothing but the hub store's `selectedCreatureId`, `selectedMode` and `selectedDifficulty`.
+`Camp` (N1) follows the design system's CampScreen (`DECISIONS.md` D-608): one band of roster cards, the large preview of the selected creature (with previous and next buttons) and its details window, above one run-setup panel (the launch bar). `←`/`→` switch the creature; every field of init brief §12.2 is present. It reads the durable unlock set (R-15.7) and `CHARACTER_DEFS` (`04`, `R-15.8`); it mutates nothing but the hub store's `selectedCreatureId`, `selectedMode` and `selectedDifficulty`.
 
 ### 5.1 Layout and every displayed field
 
@@ -397,8 +397,8 @@ The meta screens read durable state through the one `HubPort` (`core/contracts/h
 | Left | visual identity | model, silhouette, materials, animation (`R-15.8`) | distinct silhouettes are a design pillar (init brief §1.3) |
 | Header | **name** | the played class's hero name, `ClassDef.heroName` / `heroNameZhHant` (`DECISIONS.md` D-562); the creature's own name only when its class has no record | original IP; the class name is the role tag beside it, on the roster chip and on the Results unlock card; the Skill Tree class tabs show the hero name over the class, and the Armory says "Equipped by {hero}" and "{hero} only" (D-562, coordinator ruling for the owner to confirm) |
 | Header | **description** | `CHARACTER_DEFS[id].description` | original IP (init brief §1.2) |
-| Right (stats) | **stats** | base max health, base move-speed modifier, per-stat modifiers (`R-15.8`) | relative bars + numbers; values come from data, not from this doc |
-| Right | **attack range** | the played class's `attackRangeMax` (R-20.13), as one line under the stat bars | "Attack range {m} m" / 「射程 {m} 公尺」; no line when the class has no record; no in-run range ring |
+| Right (stats) | **stats** | base max health, base move-speed modifier, per-stat modifiers (`R-15.8`) | labelled numbers beside the ability rows; values come from data, not from this doc |
+| Right | **attack range** | the played class's `attackRangeMax` (R-20.13), as one line under the stats | "Attack range {m} m" / 「射程 {m} 公尺」; no line when the class has no record; no in-run range ring |
 | Right | **starting ability** | `startingAbilityId` → name, element, description (occupies active slot 1, `R-5.1`) | labelled "Starting ability" |
 | Right | **passive** | `passiveTraitId` → name + description; when it is null (`R-15.8`'s amendment, `11` §5.1) the row shows the §2.4 label and no description | labelled "Passive"; a null passive reads **`Passive — not in this phase`** |
 | Right | **ultimate** | `ultimateId` → name + description + its cooldown (`R-5.15`) | labelled "Ultimate" |
@@ -418,7 +418,7 @@ A locked creature is fully **inspectable** — name, description, stats, and all
 
 ### 5.3 The launch bar → run transition
 
-Camp's launch bar (UI v2 §5.2) shows, for the highlighted creature:
+Camp's launch bar (the run-setup panel) shows, for the highlighted creature:
 
 | Element | Options | Rule |
 |---|---|---|
@@ -427,7 +427,7 @@ Camp's launch bar (UI v2 §5.2) shows, for the highlighted creature:
 | **Challenge** | `None`, then each registered challenge (`ChallengeDef.displayName`, localized) in registry order; the chosen challenge's description shows under the control | R-1.17; laid over either mode; `None` sends no `challengeId`; session memory like the mode (UI v2 F1) |
 | **Region** (Classic only) | the three region display names of the selected map, in order (`RegionDef.displayName`, `07` §2), **read-only text**: no control, nothing selectable, nothing disabled | `R-13.1`, `R-1.4`; the run always starts at region 1 — the row is a *preview of the route*, not a free pick (`DECISIONS.md` D-94, G10) |
 | **Difficulty** | `Easy` / `Normal` / `Hard` | R-11.5 (`DIFFICULTY_SETTING_MULT_EASY` / `_NORMAL` / `_HARD`); a run-start setting (§11.4) |
-| Summary | the chosen creature, mode, difficulty, challenge | read-back: the details window and the three segmented controls show them |
+| Summary | the chosen map, mode, difficulty and, when one is chosen, challenge | read-back beside Begin run; the creature is named by the details window |
 | **Begin run** | primary action | builds `SimDeps` and calls `createSim` (`02` §2.1) |
 
 "Begin run" is the only edge from `Camp` (N1) to `Run` (N8), and `Enter` activates it. Survival shows no region row (R-1.12: no regions) — the row is absent, not a disabled control. The last creature, mode, difficulty and challenge are remembered (UI v2 F1, §3.1), so a returning player goes from Play to `Enter` to the run.

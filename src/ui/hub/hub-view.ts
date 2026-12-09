@@ -38,10 +38,6 @@ export interface CreatureCardView {
   readonly requirement: string;
   readonly maxHealth: string;
   readonly moveSpeed: string;
-  /** Max health as a fraction of the roster's largest (the bar length; `R-15.8`). */
-  readonly maxHealthRatio: number;
-  /** Move speed as a fraction of the roster's largest (the bar length; `R-15.8`). */
-  readonly moveSpeedRatio: number;
   /** `R-20.13` — the played class's `attackRangeMax` in metres; `null` when the class has no record. */
   readonly attackRangeM: number | null;
   /** `R-21.2` — the played class's dash style; `null` when the class has no record. */
@@ -105,8 +101,6 @@ export function buildCreatureCards(
   abilities: readonly AbilityDef[] = ABILITY_DEFS,
   locale: Locale = "en-US",
 ): readonly CreatureCardView[] {
-  const healthMax = Math.max(...defs.map((def) => def.baseMaxHealth));
-  const speedMax = Math.max(...defs.map((def) => def.baseMoveSpeedMult));
   return defs.map((def) => {
     const ultimate = abilityRow(abilities, def.ultimateId, locale);
     const played = classById(def.classId);
@@ -129,8 +123,6 @@ export function buildCreatureCards(
       requirement: unlockRequirementText(def.unlockRequirementId, UNLOCK_DEFS, locale),
       maxHealth: String(def.baseMaxHealth),
       moveSpeed: `×${def.baseMoveSpeedMult.toFixed(2)}`,
-      maxHealthRatio: def.baseMaxHealth / healthMax,
-      moveSpeedRatio: def.baseMoveSpeedMult / speedMax,
       attackRangeM: played?.attackRangeMax ?? null,
       dashStyle: played?.dashStyle ?? null,
       weaponType: played?.weaponTypes[0] ?? null,

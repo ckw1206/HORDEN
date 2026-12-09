@@ -160,10 +160,12 @@ test.describe("@UIv2-camp Characters page naming (D-590)", () => {
         /aria-label="[^"]*(collection|(?<!怪物)圖鑑)/i,
       );
       for (const id of ["tab-collection", "collection-heading", "collection-progress"]) {
+        // Counts the text's own lines: a tab is taller than its single line.
         const oneLine = await page.getByTestId(id).evaluate((el) => {
-          const lh =
-            parseFloat(getComputedStyle(el).lineHeight) || el.getBoundingClientRect().height;
-          return el.getBoundingClientRect().height <= lh * 1.5;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const tops = [...range.getClientRects()].map((r) => Math.round(r.top));
+          return Math.max(...tops) - Math.min(...tops) < 8;
         });
         expect(oneLine, id).toBe(true);
       }

@@ -56,9 +56,9 @@ describe("top bar (UI v3 §5.2, 08 §16.1)", () => {
   it("scrolls the strip sideways and never wraps or shrinks a label", () => {
     expect(HUB_CSS).toMatch(/\.hz-tabs\{[^}]*flex-wrap:nowrap[^}]*overflow-x:auto/);
     expect(HUB_CSS).toMatch(/\.hz-tab-btn\{[^}]*flex:none;white-space:nowrap/);
-    expect(HUB_CSS).toMatch(/\.hz-tab-btn\{[^}]*padding:8px 9px;[^}]*font-size:var\(--hz-fs-11\)/);
+    expect(HUB_CSS).toMatch(/\.hz-tab-btn\{[^}]*height:44px;[^}]*var\(--hz-fs-16\)/);
     expect(HUB_CSS).toMatch(
-      /aria-current="page"\]\{background:var\(--hz-gold\);border-color:var\(--hz-ink\)/,
+      /aria-current="page"\]\{background:linear-gradient\(var\(--hz-gold-light\),var\(--hz-gold\)\);border-color:var\(--hz-ink\)/,
     );
   });
 });
@@ -89,12 +89,28 @@ describe("Camp (UI v3 §5.2, R-1.17, 08 §16.4)", () => {
     expect(html).toContain(`<strong>${card?.className}</strong> — ${card?.roleLine}`);
   });
 
-  it("lays the launch bar out in two rows, Begin run in the first and Challenge in the second", () => {
+  it("lays one setup panel out as the choices, then the summary and Begin run", () => {
     const html = camp(null);
-    const row2 = html.indexOf('data-testid="challenge-row"');
-    expect(row2).toBeGreaterThan(html.indexOf('data-testid="begin-run"'));
-    expect(html.indexOf('data-testid="mode-group"')).toBeLessThan(row2);
-    expect(html.indexOf('data-testid="challenge-group"')).toBeGreaterThan(row2);
+    const at = (id: string) => html.indexOf(`data-testid="${id}"`);
+    const order = ["mode-group", "difficulty-group", "challenge-group", "run-summary", "begin-run"];
+    const found = order.map(at);
+    expect(Math.min(...found)).toBeGreaterThan(at("launch-bar"));
+    expect(found).toEqual([...found].sort((x, y) => x - y));
+  });
+
+  it("reads the chosen mode, difficulty and challenge back in the summary", () => {
+    const summary = (html: string) =>
+      html.slice(html.indexOf('data-testid="run-summary"'), html.indexOf("</dl>"));
+    const carnival = CHALLENGE_DEFS.find((def) => def.id === "carnival")!;
+    expect(summary(camp("carnival"))).toContain("<span>Classic</span><span>Normal</span>");
+    expect(summary(camp("carnival"))).toContain(`<span>${carnival.displayName}</span>`);
+    expect(summary(camp(null))).not.toContain(carnival.displayName);
+  });
+
+  it("draws previous and next buttons around the preview", () => {
+    const html = camp(null);
+    expect(html).toContain('aria-label="Previous creature" data-testid="camp-prev"');
+    expect(html).toContain('aria-label="Next creature" data-testid="camp-next"');
   });
 
   it("draws None plus every challenge in registry order as one radio group, one checked", () => {
@@ -187,15 +203,11 @@ describe("dialog and overlay styling (UI v3 §5.8)", () => {
 describe("creature details window (UI v3 §5.2, R-15.8, R-20.1, R-21.2, R-23.3)", () => {
   const cards = buildCreatureCards(CHARACTER_DEFS, ["emberling"]);
 
-  it("scales each stat bar by the roster's best and prints the real value", () => {
-    const healthMax = Math.max(...CHARACTER_DEFS.map((def) => def.baseMaxHealth));
+  it("prints each creature's real max health", () => {
     for (const card of cards) {
       const def = CHARACTER_DEFS.find((d) => d.id === card.id)!;
-      expect(card.maxHealthRatio).toBeCloseTo(def.baseMaxHealth / healthMax, 10);
       expect(card.maxHealth).toBe(String(def.baseMaxHealth));
-      expect(card.moveSpeedRatio).toBeLessThanOrEqual(1);
     }
-    expect(Math.max(...cards.map((c) => c.maxHealthRatio))).toBe(1);
   });
 
   it("draws the four icon tiles from the class record, and the dash and weapon words", () => {
@@ -219,6 +231,5 @@ describe("creature details window (UI v3 §5.2, R-15.8, R-20.1, R-21.2, R-23.3)"
     expect(emberling.dashStyle).not.toBeNull();
     expect(emberling.weaponType).not.toBeNull();
     expect(html).toMatch(/Weapon<\/span><strong[^>]*>(Bow|Staff|Axe|Greatsword)</);
-    expect(html).toMatch(/style="width:\d+%"/);
   });
 });
