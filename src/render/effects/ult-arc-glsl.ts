@@ -31,8 +31,8 @@ void main(){vec2 p=(vUv-.5)*20.;float r=length(p);${ANGLE}
 export const CRESCENT = {
   vertex: /* glsl */ `
 attribute vec4 aSeed;uniform float uT;uniform float uCast;uniform float uSweep;
-varying vec3 vN;varying vec3 vP;varying vec3 vL;varying float vLife;
-void main(){float d=aSeed.x*.16;float k=clamp((uT-uCast-d)/uSweep,0.,1.);k=1.-pow(max(1.-k,0.),2.);
+varying vec3 vN;varying vec3 vP;varying vec3 vL;varying float vLife;varying vec2 vUv;
+void main(){vUv=uv;float d=aSeed.x*.16;float k=clamp((uT-uCast-d)/uSweep,0.,1.);k=1.-pow(max(1.-k,0.),2.);
  float s=(.5+.6*aSeed.w)*(.55+.45*k);float z=mix(1.2,6.5+2.5*aSeed.y,k);
  float x=(aSeed.z-.5)*z*1.3;float roll=(aSeed.y-.5)*.9;
  vec3 q=position*s;q=vec3(q.x*cos(roll)-q.y*sin(roll),q.x*sin(roll)+q.y*cos(roll),q.z);
@@ -41,11 +41,11 @@ void main(){float d=aSeed.x*.16;float k=clamp((uT-uCast-d)/uSweep,0.,1.);k=1.-po
  vLife=smoothstep(0.,.08,k)*step(uCast+d,uT);
  gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragment: /* glsl */ `
-varying vec3 vN;varying vec3 vP;varying vec3 vL;varying float vLife;uniform float uT;uniform float uAge;
-void main(){float ndv=abs(dot(normalize(vN),normalize(cameraPosition-vP)));
- float n=fbm(vL*vec3(1.2,1.2,3.)+vec3(0.,0.,uT*2.));
- float centre=smoothstep(.15,.65,ndv);
- vec3 c=mix(uRim*.7,ramp3(.7+.3*n)*1.3,centre);
+varying vec3 vN;varying vec3 vP;varying vec3 vL;varying float vLife;varying vec2 vUv;uniform float uT;uniform float uAge;
+void main(){float n=fbm(vL*vec3(1.2,1.2,3.)+vec3(0.,0.,uT*2.));
+ float e=clamp((vUv.y-.25)/.75,0.,1.);float mid=min(e,1.-e)*2.;
+ vec3 c=mix(uRim*.55,ramp3(.5+.15*n)*.9,smoothstep(.08,.4,mid));
+ c=mix(c,ramp3(1.)*1.5,smoothstep(.72,.95,mid));
  float fade=1.-smoothstep(0.,.35,max(uAge,0.));
  gl_FragColor=vec4(c,vLife*fade);}`,
 };
@@ -85,7 +85,7 @@ void main(){float cov=flipCover(vUv,uRow,vK);
 /** Twelve rock slabs thrown from the fissure: ballistic in the vertex shader, lit basalt. */
 export const SLABS = {
   vertex: /* glsl */ `
-attribute vec4 aSeed;uniform float uAge;varying vec3 vN;
+attribute vec4 aSeed;uniform float uAge;varying vec3 vN;varying vec3 vP;
 mat3 rotAxis(vec3 ax,float a){ax=normalize(ax);float s=sin(a),c=cos(a),t=1.-c;
  return mat3(t*ax.x*ax.x+c,t*ax.x*ax.y+s*ax.z,t*ax.x*ax.z-s*ax.y,t*ax.x*ax.y-s*ax.z,t*ax.y*ax.y+c,t*ax.y*ax.z+s*ax.x,t*ax.x*ax.z+s*ax.y,t*ax.y*ax.z-s*ax.x,t*ax.z*ax.z+c);}
 void main(){float t=max(uAge-aSeed.w*.12,0.);
@@ -95,9 +95,10 @@ void main(){float t=max(uAge-aSeed.w*.12,0.);
  if(p.y<.1){p.y=.1+(.1-p.y)*.25;}
  float sc=(.5+aSeed.z*.7)*smoothstep(0.,.05,uAge)*(1.-smoothstep(.8,1.3,t));
  mat3 R=rotAxis(vec3(aSeed.x+.1,aSeed.y+.1,aSeed.z+.1),t*(3.+6.*aSeed.w));vN=R*normal;
- gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(p+R*position*sc,1.);}`,
+ vec4 w=modelMatrix*vec4(p+R*position*sc,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragment: /* glsl */ `
-varying vec3 vN;
+varying vec3 vN;varying vec3 vP;
 void main(){float l=.3+.7*max(dot(normalize(vN),normalize(vec3(.3,.9,.4))),0.);
- gl_FragColor=vec4(vec3(.2,.21,.23)*l+uRim*.1,1.);}`,
+ float fr=pow(max(1.-abs(dot(normalize(vN),normalize(cameraPosition-vP))),0.),2.);
+ gl_FragColor=vec4(vec3(.17,.18,.2)*l+ramp3(.55)*fr*.45+uRim*.12,1.);}`,
 };
