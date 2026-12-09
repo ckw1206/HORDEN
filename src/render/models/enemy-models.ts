@@ -80,14 +80,14 @@ export interface EnemyModelEntry {
 
 /** One entry per horde lane that has a rigged model. */
 export const ENEMY_MODEL_FILES: Readonly<Partial<Record<MeshKindId, EnemyModelEntry>>> = {
-  [MESH_KIND.ENEMY_BASIC]: { file: "basic_crawler", triangles: { lod0: 1499, lod1: 500 } },
-  [MESH_KIND.ENEMY_FAST]: { file: "fast_skitter", triangles: { lod0: 1498, lod1: 500 } },
-  [MESH_KIND.ENEMY_TANK]: { file: "tank_bulwark", triangles: { lod0: 1499, lod1: 499 } },
-  [MESH_KIND.ENEMY_RANGED]: { file: "ranged_spitter", triangles: { lod0: 1499, lod1: 500 } },
-  [MESH_KIND.ENEMY_EXPLOSIVE]: { file: "explosive_bloom", triangles: { lod0: 1500, lod1: 500 } },
-  [MESH_KIND.ENEMY_TREASURE]: { file: "treasure_imp", triangles: { lod0: 1500, lod1: 500 } },
-  [MESH_KIND.ENEMY_ELITE]: { file: "elite_alpha", triangles: { lod0: 1497, lod1: 499 } },
-  [MESH_KIND.ELITE_STORMSHELL]: { file: "elite_stormshell", triangles: { lod0: 1493, lod1: 499 } },
+  [MESH_KIND.ENEMY_BASIC]: { file: "basic_crawler", triangles: { lod0: 1500, lod1: 482 } },
+  [MESH_KIND.ENEMY_FAST]: { file: "fast_skitter", triangles: { lod0: 1500, lod1: 486 } },
+  [MESH_KIND.ENEMY_TANK]: { file: "tank_bulwark", triangles: { lod0: 1499, lod1: 489 } },
+  [MESH_KIND.ENEMY_RANGED]: { file: "ranged_spitter", triangles: { lod0: 1499, lod1: 466 } },
+  [MESH_KIND.ENEMY_EXPLOSIVE]: { file: "explosive_bloom", triangles: { lod0: 1500, lod1: 489 } },
+  [MESH_KIND.ENEMY_TREASURE]: { file: "treasure_imp", triangles: { lod0: 1500, lod1: 489 } },
+  [MESH_KIND.ENEMY_ELITE]: { file: "elite_alpha", triangles: { lod0: 1500, lod1: 466 } },
+  [MESH_KIND.ELITE_STORMSHELL]: { file: "elite_stormshell", triangles: { lod0: 1500, lod1: 483 } },
 };
 
 /** Where a baked clip sits in the bone texture and how it plays. */

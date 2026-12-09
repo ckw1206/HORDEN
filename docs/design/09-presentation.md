@@ -651,8 +651,12 @@ Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `pal
 | `thorn_body` / `thorn_shell` / `thorn_belly` | `#8fd36e` / `#c99a5b` / `#f3e6b8` | Thornback |
 | `demon_imp` / `demon_fast` / `demon_tank` / `demon_ranged` / `demon_blast` | `#b878e0` / `#f08ac0` / `#7d74d6` / `#6fd1c0` / `#9a7ae8` | the five demon archetypes |
 | `demon_horn` / `demon_glow` | `#f7efe0` / `#fff3a0` | horns, eyes, mouths |
+| `demon_dark` / `demon_pale` | `#5b4390` / `#e6d2f2` | demon shadow skin, bellies |
+| `demon_fast_dark` / `demon_ranged_dark` / `demon_gold_dark` | `#a94a82` / `#3b8a82` / `#b8892c` | the second skin tone of the fast, ranged and treasure kinds |
+| `demon_storm` | `#5b82d6` | the Thunderhorn |
 | `elite_gold` | `#ffd45e` | elite crown and trim |
 | `boss_main` / `boss_dark` / `boss_glow` | `#6a52c2` / `#3a2d78` / `#ffe27a` | bosses |
+| `boss_bark` / `boss_moss` / `boss_heart` | `#8a5f3a` / `#6aa84a` / `#ff6fb4` | boss wood, growth and the root-heart |
 | `tint_imp_gold` | `#ffcf4d` | Gilded Imp |
 | `orb_xp` / `orb_heal` | `#59e0ff` / `#7dffb0` | pickups |
 | `fire` / `water` / `lightning` | `#ff9040` / `#4fb9ff` / `#ffe84d` | friendly projectile elements, hit flashes |

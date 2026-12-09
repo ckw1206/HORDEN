@@ -287,7 +287,7 @@ roster `objectId`, and are drawn with **instanced skinning** over a **baked bone
 
 | Step | Where | What |
 |---|---|---|
-| Build | `tools/models/enemies.py` (Blender, `tools/models/enemies.sh`) | a monster of the CC0 Quaternius Ultimate Monsters, `Big` folder (`public/assets/models/enemies/SOURCES.md`); its atlas colours become flat `slot_<name>` materials; fingers folded into the hands, joints renamed to the standard's names, the clips `idle`, `move`, `attack`, `cast`, `hit`, `death` sampled at 30 fps, `lod0` and `lod1` decimated, the model scaled to its collider, `strideM` measured and written to the armature |
+| Build | `tools/models/enemies.py`, then `tools/models/horde.py` (Blender; `enemies.sh`, `horde.sh`) | the base file of each enemy (a monster of the CC0 Quaternius Ultimate Monsters, `Big` folder: rig, the clips `idle`, `move`, `attack`, `cast`, `hit`, `death` at 30 fps, `strideM`; committed in `tools/models/base/enemies/`), then the finishing pass described below |
 | Load | `render/models/gltf` (`loadCharacterGltf`, role `enemy`) then `render/models/enemy-models` (`bakeEnemy`) | the glTF standard as an enemy, then `R-27.17`; every clip is sampled once into a float texture (3 texels per bone, one row per frame) and each level's primitives are merged into one geometry with a vertex colour per slot and four bone indices and weights |
 | Draw | `render/scene/baked-skin`, `render/scene/enemy-actors`, the lane's `InstancedMesh` in `create-run-renderer` | the vertex shader reads the rows it needs from the texture and skins the vertex; one body mesh, one outline hull (built from the coarse level) and one coarse mesh per lane, whatever the crowd |
 
@@ -310,6 +310,25 @@ its file has loaded or failed, so no recipe enemy shows before the model (the sa
 bosses, §8). A failed load leaves the lane's recipe, which `render/scene/lod` accounts at the larger of recipe
 and file (`ENEMY_MODEL_FILES` states each file's triangles). The `cast` clip is authored and not
 played.
+
+**The finishing pass (D-624).** `horde.py` removes the pack's hand weapons and costume pieces,
+reshapes each kind's proportions, adds original detail weighted to the surface it sits on, and paints
+every face with a palette token (at most six `slot_<token>` materials a model, the colours read from
+`palette.ts`). The Gloomlord (`elite_alpha`) keeps the pack's skeleton and clips only: its body is
+original, so it is not a larger crawler. `lod0` and `lod1` stay inside `R-27.17`; a rebuild writes
+the same bytes (`kit.canonical` fixes the element order the collapse depends on).
+
+**Size ladder.** A model's standing height (the idle pose) is chosen by its role. This is presentation
+scale only: colliders (`recipes/demons/dims`) and the sim are unchanged, and a model is never
+narrower than its collider (`R-27.17`). Heights in metres; heroes stand 1.8 to 1.95.
+
+| Role | Band | Built |
+|---|---|---|
+| fast, small, treasure | 0.8 to 1.1 | Flitfiend 0.98, Gilded Imp 1.04 |
+| basic horde | 1.0 to 1.3 | Gloomimp 1.18, burster 1.18 |
+| tank, ranged | 1.4 to 1.7 | Obsidian Brute 1.62, Bogcaster 1.42 |
+| elite | 1.6 to 2.0 | Gloomlord 1.98, Thunderhorn 1.90 |
+| boss | 3.5 to 4.5 | §8 |
 
 Tests: `tests/unit/render/models/enemies-glb.test.ts` (every file, the bake, the budgets, both
 directions), `tests/unit/render/scene/baked-skin.test.ts` (the shader stage and its driving),
