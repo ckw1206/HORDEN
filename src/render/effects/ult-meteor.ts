@@ -1,0 +1,328 @@
+/**
+ * `render/effects/ult-meteor` — Pyre Cataclysm, the Mage's ultimate (`23` §5.1, R-25.14): a meteor
+ * from the sky. L4, three.js.
+ *
+ * Layers, each one draw call: the rock (core), its wake and the pillar (flow shells), the impact
+ * flash, the baked-flipbook fireball, the rune, the shock ring and the scorch (ground SDF
+ * decals), the debris and the embers (instanced, ballistic in the vertex shader). Ten draw calls,
+ * one pooled point light. The group sits on the impact point; every layer is posed in its frame.
+ */
+
+import {
+  BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  Group,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  PlaneGeometry,
+  PointLight,
+  Quaternion,
+  SphereGeometry,
+  Vector3,
+  DoubleSide,
+  type Camera,
+  type ShaderMaterial,
+  type WebGLRenderer,
+} from "three";
+import { VFX_LOW_PARTICLE_FRAC, VFX_REDUCED_FLASH_MULT } from "./constants";
+import { FLIP } from "./layer";
+import { ultEndS, ultImpactAtS } from "./ult-data";
+import type { UltBuilder, UltCast, UltFx, UltFxEnv, UltPost } from "./ult-fx";
+import {
+  DEBRIS,
+  EMBERS,
+  FIREBALL,
+  FLASH,
+  PILLAR,
+  ROCK,
+  RUNE,
+  SCORCH,
+  SHOCK,
+  WAKE,
+} from "./ult-meteor-glsl";
+import { ultMaterial } from "./ult-material";
+
+const DEBRIS_COUNT = 44;
+const EMBER_COUNT = 420;
+/** The rock's radius, metres (the modelled mesh's). */
+const ROCK_RADIUS_M = 2.1;
+/** Where the fall begins: height over the impact and distance back along the view. */
+const FALL_HEIGHT_M = 22;
+const FALL_BACK_M = 13;
+/** The seconds the fall holds before the impact's hit-stop beat, and the fireball plume's flipbook row. */
+const FLIPBOOK_ROW = FLIP.explosion / 8;
+
+const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
+const outExpo = (t: number): number => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+const outCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
+
+/** A deterministic stream, so two casts of the one build draw the same particles. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function instanced(base: BufferGeometry, count: number, seed: number): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry();
+  g.index = base.index;
+  g.setAttribute("position", base.getAttribute("position"));
+  const normal = base.getAttribute("normal");
+  if (normal !== undefined) g.setAttribute("normal", normal);
+  const uv = base.getAttribute("uv");
+  if (uv !== undefined) g.setAttribute("uv", uv);
+  const rand = seeded(seed);
+  const seeds = new Float32Array(count * 4);
+  for (let i = 0; i < seeds.length; i += 1) seeds[i] = rand();
+  g.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 4));
+  g.instanceCount = count;
+  return g;
+}
+
+export const meteorBuilder: UltBuilder = {
+  skillId: "pyre_cataclysm",
+  build(env: UltFxEnv): UltFx {
+    const { def, shared, ramp, assets } = env;
+    const impactAt = ultImpactAtS(def);
+    const fallStart = def.timeline.castS;
+    const fallS = def.timeline.travelS;
+    const endS = ultEndS(def);
+    const keep = env.lowTier ? VFX_LOW_PARTICLE_FRAC : 1;
+
+    const group = new Group();
+    group.visible = false;
+    const materials: ShaderMaterial[] = [];
+    const meshes: Mesh[] = [];
+    const add = (geo: BufferGeometry, material: ShaderMaterial, order: number): Mesh => {
+      const mesh = new Mesh(geo, material);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      mesh.visible = false;
+      group.add(mesh);
+      materials.push(material);
+      meshes.push(mesh);
+      return mesh;
+    };
+    // The caller owns `assets`: the rock and chunk geometry are shared, not disposed here.
+    const own = new Set<BufferGeometry>();
+    const addOwn = (geo: BufferGeometry, material: ShaderMaterial, order: number): Mesh => {
+      own.add(geo);
+      return add(geo, material, order);
+    };
+
+    const T = { uT: { value: 0 }, uAge: { value: -1 } };
+
+    // Core: the cratered rock.
+    const rockMat = ultMaterial(shared, ramp, { uHeat: { value: 0 } }, ROCK.vertex, ROCK.fragment, {
+      additive: false,
+      depthWrite: true,
+      transparent: false,
+      vertexColors: true,
+    });
+    const rock = add(assets.rock, rockMat, 0);
+
+    // Flow shell: the wake, a cone whose axis points along +z.
+    const wakeMat = ultMaterial(
+      shared,
+      ramp,
+      { uT: T.uT, uFade: { value: 1 } },
+      WAKE.vertex,
+      WAKE.fragment,
+      { side: DoubleSide },
+    );
+    const wake = addOwn(
+      new ConeGeometry(1, 1, 40, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2),
+      wakeMat,
+      3,
+    );
+
+    // The baked explosion plume.
+    const fireMat = ultMaterial(
+      shared,
+      ramp,
+      { uAge: T.uAge, uRow: { value: FLIPBOOK_ROW } },
+      FIREBALL.vertex,
+      FIREBALL.fragment,
+    );
+    const fire = addOwn(new PlaneGeometry(1, 1), fireMat, 4);
+
+    // Flow shell: the pillar; core: the impact flash.
+    const pillarMat = ultMaterial(
+      shared,
+      ramp,
+      { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 } },
+      PILLAR.vertex,
+      PILLAR.fragment,
+      { side: DoubleSide },
+    );
+    const pillar = addOwn(
+      new CylinderGeometry(0.7, 1, 1, 36, 1, true).translate(0, 0.5, 0),
+      pillarMat,
+      3,
+    );
+    const flashMat = ultMaterial(
+      shared,
+      ramp,
+      { uAge: T.uAge, uR: { value: 1 }, uH: { value: 1 }, uGain: { value: 1 } },
+      FLASH.vertex,
+      FLASH.fragment,
+    );
+    const flash = addOwn(new SphereGeometry(1, 32, 20), flashMat, 4);
+
+    // Environment: ground SDF decals.
+    const ground = (size: number, y: number): BufferGeometry =>
+      new PlaneGeometry(size, size).rotateX(-Math.PI / 2).translate(0, y, 0);
+    const runeMat = ultMaterial(
+      shared,
+      ramp,
+      { uT: T.uT, uImpactAt: { value: impactAt } },
+      RUNE.vertex,
+      RUNE.fragment,
+      { side: DoubleSide },
+    );
+    const rune = addOwn(ground(16, 0.05), runeMat, 1);
+    const shockMat = ultMaterial(shared, ramp, { uAge: T.uAge }, SHOCK.vertex, SHOCK.fragment, {
+      side: DoubleSide,
+    });
+    const shock = addOwn(ground(60, 0.06), shockMat, 1);
+    const scorchMat = ultMaterial(shared, ramp, { uAge: T.uAge }, SCORCH.vertex, SCORCH.fragment, {
+      additive: false,
+      side: DoubleSide,
+    });
+    const scorch = addOwn(ground(22, 0.035), scorchMat, 1);
+
+    // Particles: instanced debris and embers.
+    const debrisCount = Math.max(1, Math.round(DEBRIS_COUNT * keep));
+    const debrisMat = ultMaterial(
+      shared,
+      ramp,
+      { uAge: T.uAge, uSpeed: { value: 11 }, uSize: { value: 1 } },
+      DEBRIS.vertex,
+      DEBRIS.fragment,
+      { additive: false, depthWrite: true, transparent: false },
+    );
+    const debris = addOwn(instanced(assets.chunk, debrisCount, 0x51ed), debrisMat, 2);
+    const emberCount = Math.max(1, Math.round(EMBER_COUNT * keep));
+    const emberMat = ultMaterial(shared, ramp, { uAge: T.uAge }, EMBERS.vertex, EMBERS.fragment);
+    const embers = addOwn(instanced(new PlaneGeometry(1, 1), emberCount, 0xe3be2), emberMat, 5);
+
+    // The one pre-pooled light: parked at intensity 0. The stage keeps it in the scene, outside the
+    // group, so hiding the group never changes the scene's light count (a recompile of every lit program).
+    const light = new PointLight(0xff6a1f, 0, 30, 2);
+
+    const post: UltPost = {
+      centre: new Vector3(),
+      shockRadiusM: -1,
+      shockWidthM: 3,
+      shockAmt: 0,
+      hazeRadiusM: 7,
+      hazeAmt: 0,
+      dim: 0,
+    };
+
+    const start = new Vector3();
+    const dir = new Vector3();
+    const rockPos = new Vector3();
+    const landPos = new Vector3(0, ROCK_RADIUS_M, 0);
+    const lightPos = new Vector3(0, 3, 0);
+    const tail = new Vector3();
+    const FORWARD = new Vector3(0, 0, 1);
+    const back = new Quaternion();
+    let drawCalls = 0;
+
+    const fx: UltFx = {
+      group,
+      light,
+      post,
+      get drawCalls(): number {
+        return drawCalls;
+      },
+      start(cast: UltCast): void {
+        group.position.set(cast.x, cast.y, cast.z);
+        start.set(cast.fromX * FALL_BACK_M, FALL_HEIGHT_M, cast.fromZ * FALL_BACK_M);
+        dir.copy(start).negate().normalize();
+        back.setFromUnitVectors(FORWARD, tail.copy(dir).negate());
+        post.centre.set(cast.x, cast.y + 1.2, cast.z);
+        group.visible = true;
+      },
+      update(t: number, reduced: boolean): void {
+        if (t >= endS || t < 0) {
+          fx.hide();
+          return;
+        }
+        group.visible = true;
+        const age = t - impactAt;
+        T.uT.value = t;
+        T.uAge.value = age;
+        const inFlight = t >= fallStart && t < impactAt;
+        const k = clamp01((t - fallStart) / fallS);
+        const kk = Math.pow(k, 1.5);
+        rockMat.uniforms.uHeat!.value = clamp01(kk * 1.1);
+        rock.visible = inFlight;
+        wake.visible = inFlight;
+        rockPos.lerpVectors(start, landPos, kk);
+        rock.position.copy(rockPos);
+        rock.rotation.set(t * 1.7, t * 1.1, 0);
+        wake.position.copy(rockPos);
+        wake.quaternion.copy(back);
+        const after = age >= 0;
+        pillar.visible = after;
+        flash.visible = after && age < 0.5;
+        fire.visible = after;
+        shock.visible = after;
+        scorch.visible = after;
+        debris.visible = after;
+        embers.visible = after;
+        rune.visible = t < impactAt;
+        pillarMat.uniforms.uR!.value = 3.2 * outExpo(clamp01(age / 0.5)) + 0.6;
+        pillarMat.uniforms.uH!.value = 14 * outCubic(clamp01(age / 0.35));
+        flashMat.uniforms.uR!.value = 1 + 6 * outExpo(clamp01(age / 0.4));
+        flashMat.uniforms.uGain!.value = reduced ? VFX_REDUCED_FLASH_MULT : 1;
+        flash.position.set(0, 1.5, 0);
+        // Light: warm on the approach, a bright decaying flash at the impact.
+        light.position.copy(inFlight ? rockPos : lightPos).add(group.position);
+        light.intensity = (inFlight ? 60 * kk : 0) + (after ? 500 * Math.exp(-age * 1.1) : 0);
+        // The shared post pass: one shockwave, a haze column and the sky dim (none under reduced motion).
+        post.shockRadiusM = after && !reduced ? age * 30 * (1 - 0.25 * age) : -1;
+        post.shockAmt = after && !reduced ? 0.06 * Math.exp(-age * 1.6) : 0;
+        post.hazeAmt = after && !reduced ? 0.012 * Math.exp(-age * 0.55) : 0;
+        post.dim = reduced
+          ? 0
+          : 0.35 * clamp01((t - 0.15) / 0.4) * (1 - clamp01((t - impactAt - 0.25) / 1));
+        let calls = 0;
+        for (let i = 0; i < meshes.length; i += 1) if (meshes[i]!.visible) calls += 1;
+        drawCalls = calls;
+      },
+      hide(): void {
+        group.visible = false;
+        for (let i = 0; i < meshes.length; i += 1) meshes[i]!.visible = false;
+        light.intensity = 0;
+        post.shockRadiusM = -1;
+        post.shockAmt = 0;
+        post.hazeAmt = 0;
+        post.dim = 0;
+        drawCalls = 0;
+      },
+      precompile(renderer: WebGLRenderer, camera: Camera): void {
+        group.visible = true;
+        for (let i = 0; i < meshes.length; i += 1) meshes[i]!.visible = true;
+        renderer.compile(group, camera);
+        fx.hide();
+      },
+      dispose(): void {
+        for (const g of own) g.dispose();
+        for (let i = 0; i < materials.length; i += 1) materials[i]!.dispose();
+        group.removeFromParent();
+        group.clear();
+      },
+    };
+    return fx;
+  },
+};
