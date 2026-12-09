@@ -1,178 +1,189 @@
-# 23 — Skill visual redesign: spec for approval
+# 23 — Skill visual redesign (v2): spec for approval
 
-**Status:** PROPOSAL. No game code changes until the owner approves. Supersedes the look of `22-skill-vfx.md`
-(its data shape, caps and event bindings stay; every shape key and look is redrawn from scratch).
-**Scope:** the effects a skill plays when cast, in flight, on impact and lingering (all 25 skills, 3 ultimates and the
-Verdant Maw summon). Monster status looks (burn, poison, freeze ...) are out of scope and untouched.
-**Reference repo:** `github.com/achrefelouafi/LinearAbiltyCastingThreeJS` ("Elemental Sandbox"), **MIT licence**
-(checked via GitHub API): code and techniques may be reused, with the licence notice kept in
-`THIRD_PARTY_NOTICES` for any file ported. Its README says it uses no textures or sprites: everything is procedural
-geometry, signed-distance and noise shaders, and GPU particles. The current game does the opposite (flat sprites from a
-shared flipbook), which is why nothing looked like the reference.
+**Status:** PROPOSAL, revised to the owner's quality standard. No game code changes until approved.
+A working prototype exists (section 8) and proves the pipeline at gameplay scale.
+**Scope:** every effect a skill plays when cast: cast, projectile, impact, linger. All 25 skills, the 3 ultimates and
+the Verdant Maw summon. Monster status looks are out of scope. Current models and sprites are not reused as a base.
+**Supersedes the look (not the data shape) of** `22-skill-vfx.md`. Event bindings, caps and the registry shape stay.
+**Reference repo:** `github.com/achrefelouafi/LinearAbiltyCastingThreeJS`, **MIT licence** (GitHub API).
 
-## 1. Approach: bake what is expensive, shade what is cheap
+## 1. The standard (owner, mandatory)
 
-| Layer | How | Why it is cheap |
+Every effect is built from layers, not one primitive:
+
+1. **Core layer:** a high-energy, HDR hot centre.
+2. **Flow / shell layer:** a procedural shell with UV-scrolled noise eroded through a colour ramp.
+3. **Environment / physical layer:** ground marks, debris and particles that interact with the world.
+4. **Custom shaders** with physical colour ramps, **depth-based soft intersections** (nothing clips geometry), and a
+   dedicated **screen-space distortion** pass.
+5. **Hybrid pipeline (owner ruling, replaces the old "no textures" rule):**
+   a. Baked Blender flipbooks and textures for organic, non-repeating shapes: smoke plumes, fluid splashes, shatter
+      masks, magic-circle decals.
+   b. Procedural shaders and geometry for ribbons, trails, distortion, core glows, Fresnel shells and physics-driven
+      debris and particles.
+   c. Both go through the same **3-stop ramp (Rim / Body / Hot Core)**, the same **soft-depth** fade and the same **HDR
+      bloom**. A baked texture's greyscale feeds the ramp; it is never drawn as a raw unlit PNG.
+6. **Stability:** strict object pooling, a fixed light budget, shader pre-compile before the first visible frame,
+   explicit disposal of every geometry, material and render target.
+
+## 2. How the standard fits a horde game (refinements and divergences)
+
+| Standard says | Horde-scale refinement | Why |
 |---|---|---|
-| Hero models (meteor, tornado body, sword-wave, ice blades, rock spikes, vine, tendrils) | Built in Blender (`blender-image-to-3d` skill), exported as small GLB meshes (<= 600 tris each), vertex-colour + a 128 px baked noise ramp | One draw call per model type, instanced |
-| Volumetric look (fire, smoke, lightning glow, water sheen) | **Baked flipbooks** from Blender Cycles volumes/Eevee, 8x8 atlas, 256 px cells; played on camera-facing or ground-aligned quads | Zero per-frame shading cost beyond a texture lookup; Kyle approved baking |
-| Motion on the models (tornado spin, lava seams heating, ice growing) | Reference-repo shader trick: UV-scroll + colour-ramp erosion in a tiny shader on the baked mesh, driven by effect age | One uniform per effect, no allocations |
-| Beams, bolts, ribbons, trails | Reference `RibbonGeometry` + vertex-shader placement (a strip, positioned entirely in the vertex shader) | One preallocated strip per pool slot |
-| Ground marks (scorch, cracks, frost, fissures) | Reference `GroundDecals` / `GroundFissures` SDF shader on a shared quad | One shared geometry, tint uniform |
-| Screen feel (ultimates only) | Reference `DistortionShader` heat-haze shockwave, `CameraShake`, short hit-stop; each skippable by reduced-motion | Dormant fast path when idle |
-| Lights | No dynamic point lights. A cheap additive "floor glow" card under every hot effect | Avoids per-light cost |
+| Dedicated distortion pass | One shared full-screen post pass for the whole game, dormant (zero cost) unless a skill sets a distortion uniform. Normal skills get a small ring; ultimates get a shockwave plus heat haze. | A pass per effect would cost a full-screen read each; one shared pass is constant cost |
+| Soft depth intersection | One shared depth pre-pass of the opaque scene (ground, props, characters), sampled by every translucent effect. Mobile/low tier falls back to a constant fade. | 1 extra opaque render, then free per effect |
+| GPU-instanced particles | One instanced draw per particle kind **per effect type**, all instances of that type across the screen batched; ballistic motion computed in the vertex shader from `age + seed` (no CPU per-particle update). | 30 Fireballs = 1 draw call, not 30 |
+| Fixed light budget | **Zero dynamic point lights for normal skills.** Ground "fake light" uniforms (up to 4 glow centres) feed the ground shader. Ultimates may use 1 pooled point light. | Point lights multiply shading cost across a horde scene |
+| Shader pre-compile | All effect programs are compiled in the loading screen with `renderer.compile`, so no first-cast hitch. | Prototype: 21-27 programs, compiled before frame 0 |
+| Baked vs procedural | Baked flipbooks are kept for the **fireball/explosion plume, smoke, mist and (later) shatter masks and magic circles**; every ribbon, trail, shell, ring, ember, shard and debris piece is procedural. | A volumetric plume costs ~0 per frame baked, and Blender Cycles looks better than a few noise taps |
+| Real 3D models | Hero models (meteor rock, tornado funnel, crescent, maw) are built in Blender (<= 600 tris) and shaded by the same ramps. Prototype uses a displaced icosphere in place of the Blender rock; see section 9, risk 1. | Silhouette quality; models are one instanced draw each |
+| Per-skill uniqueness | Each skill keeps a unique **silhouette** (rail, cone, ring, spiral, spikes, helix) and the element's ramp; layers are shared code, not copy-paste. | Anti "recoloured spinning torus" |
 
-Rules kept from `22` / `01` §25: effect caps, pooling, no allocation on the hot path, deterministic core untouched
-(render reads snapshots only), reduced-motion path. Budget stays inside `VFX_SKILL_CPU_MS` and
-`VFX_SKILL_DRAW_CALLS_MAX`; ultimates get an extra ceiling (below) because they fire rarely.
+Budget (peak combat): normal skills <= 6 draw calls each at most, **all instances of one type batched**; total added
+VFX draw calls <= 45 desktop, <= 20 mobile; ultimate <= 12 draw calls, one shockwave pass, one optional pooled light.
+These are the `VFX_SKILL_*` rulebook values plus an ultimate ceiling that needs approval (question 3).
 
-Pipeline: `tools/vfx/` gains Blender scripts per model and per flipbook row (re-using the existing headless Blender
-5 flow in `tools/vfx/flipbook.py`), outputs committed as assets; a `vfx-lab` page (existing dev gallery) previews every
-effect at gameplay size before it ships.
+## 3. Shared building blocks (written once, used by every skill)
 
-## 2. Beat grammar (every skill)
+| Block | What it is | Used for |
+|---|---|---|
+| `ramp3` shader chunk | 3-stop colour ramp (Rim / Body / Hot Core) per element + HDR hot gain | every effect |
+| `softDepth` chunk | opaque depth pre-pass sample, fade within N metres of a surface | shells, fire, mist, rings |
+| Flow shell | cone/cylinder/sphere mesh + fbm noise scrolled along a path, eroded by age, through the ramp, Fresnel edge | trails, wakes, pillars, shields |
+| Ribbon strip | one preallocated strip positioned in the vertex shader | beams, bolts, whips, chain arcs |
+| Instanced debris | `InstancedBufferGeometry`, ballistic + bounce + spin from `age, seed` in the vertex shader | shards, rocks, arrows, thorns |
+| Instanced motes | billboard quads with SDF glow, drag and drift in the vertex shader | embers, sparks, frost, spores |
+| Ground SDF quads | decals drawn as signed-distance shapes plus voronoi cracks | runes, rings, scorch, frost, roots |
+| Flipbook player | baked 8 x 8 atlas row, frame blend, greyscale through the ramp, soft depth | plumes, smoke, mist, splashes |
+| Post pass | bloom (HDR, threshold) + shockwave ring + heat haze, idle fast path | ultimates, big impacts |
+| Pool + disposal | pooled effect instances, `dispose()` on every geometry/material/RT | all |
 
-Anticipation (0.05-0.15 s, a hand/weapon glint or inward suction, readable at gameplay camera distance) →
-Cast/launch → Travel (silhouette is unique per skill) → **Impact punch** (1-3 frames of white-hot core + shock ring)
-→ Aftermath (embers, scorch, frost, settling dust). Normal skills: all beats <= the existing cast/impact caps.
-Ultimates: a longer five-beat sequence (section 4).
+## 4. Element ramps (Rim / Body / Hot Core) and silhouette families
 
-## 3. Element design language
+| Element | Rim | Body | Hot core | Silhouette family | Motion verb |
+|---|---|---|---|---|---|
+| Fire | `#1a0603` | `#ff4a0a` | `#fff0a0` (HDR) | flame tongues, seamed rock, wake | lick up, heat, flicker |
+| Water | `#06285a` | `#2fa0e8` | `#e6faff` | crescents, spears, crowns, rings | flow, curl, splash |
+| Lightning | `#1e1250` | `#7b5cff` | `#ffffff` | forked filaments, spark star | strike, gutter, re-strike |
+| Earth | `#2e2214` | `#8a6a3c` | `#d9c28a` | spikes, slabs, root web, fissures | heave, shatter, settle |
+| Shadow | `#0b0614` | `#4b2a7a` | `#c78bff` | wisps, hooks, lensing voids | drag, implode, bleed |
+| Physical | `#2a2f3a` | `#cfd6e2` | `#ffffff` | hard crescents, impact star, dust | cut, whip, thud |
+| Poison | `#16300e` | `#6fcf3a` | `#e4ff8a` | tendrils, spore bubbles | ooze, creep, pop |
+| Wind | `#2d5a52` | `#8fe3d0` | `#f2fffb` | helical bands, funnel, streaks | spiral, shear |
+| Arcane | `#2a1060` | `#b05cff` | `#fde7ff` | runic rings, orbiting shards | pulse, orbit, snap |
 
-Each element has one dominant silhouette family, one motion verb, a 3-tone palette (dark rim / body / hot core), and
-a ground mark. Palettes are the new targets; hex values are proposals for approval.
+(Ice, used by Frost Shard and Glacial Bloom, is Water's cold variant: rim `#05204d`, body `#1a8cff`, core `#e6ffff`.)
 
-| Element | Silhouette | Motion verb | Palette (rim / body / core) | Ground mark | Reference-repo technique borrowed | Cost note |
+## 5. Ultimates (R key), layer by layer
+
+Beat grammar: anticipation -> cast/travel -> **hold (50-100 ms) and impact punch** -> payload -> cooling aftermath.
+Reduced-motion: no shake, no distortion, shorter fades.
+
+### 5.1 Mage: Pyre Cataclysm (Fire) — meteor from the sky (prototype built)
+| Layer | Build | Technique |
+|---|---|---|
+| Anticipation (env) | Ground rune: SDF rings, 12 ticks, rotating triangle, inner flower; fades in 0.5 s; sky dims 35% by the grade | ground SDF quad, rune later baked in Blender (flipbook rule 5a) |
+| Core | Cratered rock (Blender model in production; prototype: displaced icosphere), **ridged-noise lava seams that widen as it falls**, hard facets, Fresnel ember rim | seam ramp driven by `uHeat` (reference `MeteorMaterial`) |
+| Flow shell | Wake: tapered cone, fbm scrolled along the path, eroded toward the tail, Fresnel + soft depth | procedural flow shell |
+| Impact core | HDR flash sphere (0.3 s) | procedural |
+| Impact plume | Fireball billboard from the **baked Blender explosion flipbook**, greyscale -> fire ramp, soft depth | hybrid 5a + 5c |
+| Pillar | Open cylinder, fbm scrolling upward, eroded by age | procedural flow shell |
+| Environment | Expanding ground shock ring (SDF + noise), **molten crack network** (voronoi edges, cools orange -> dark over ~4 s), soot disc | ground SDF quads |
+| Particles | 44-72 ballistic rock chunks (bounce, spin, cool from glowing to basalt), 420 embers drifting up | instanced vertex-shader motion |
+| Distortion | Shockwave ring + heat-haze column, hit-stop 60-100 ms, camera shake | shared post pass |
+| Light | Floor glow uniform (0.8 on approach, 5 at impact decaying) | no dynamic light |
+| Draw calls (prototype) | rock, wake, fireball, pillar, flash, rune, shock ring, scorch, debris, embers = 10 | within the proposed 12 |
+
+### 5.2 Archer: Quickening Gale (Wind) — tornado to the sky
+Anticipation: leaves and arrows spiral inward, wind rune ring (ground SDF). Core: bright inner funnel column (HDR,
+narrow). Flow shell: **two counter-rotating tapered funnel shells (8-12 m), fbm scrolled helically through the Wind ramp,
+Fresnel, soft depth, thinner near the camera line so the archer stays visible**. Baked: dust skirt flipbook at the base
+and the cloud noise tile. Particles: 24-40 instanced leaves and arrows orbiting at different heights (vertex shader).
+Environment: swirling ground dust ring SDF. Distortion: gentle heat-haze style shear around the funnel. Aftermath:
+thins top-down, final gust ring. Gameplay unchanged (visual only).
+
+### 5.3 Warrior: Sundering Arc (Physical, cone)
+Anticipation: blade glow, trailing ribbon gathers. Core: white-hot edge of a giant crescent. Flow shell: crescent
+ribbon with scrolled noise and Fresnel, two layered rims. Environment: **fissure network along the cone** (voronoi
+cracks, glow then dim seam, 1.2 s linger), thrown rock slabs (instanced). Baked: dust plume flipbook along the cone.
+Distortion: forward shockwave pulse. Particles: sparks and chips.
+
+### 5.4 Verdant Maw (Earth summon)
+Seed crack decal (ground SDF), vine tendril ribbons creeping outward, **maw plant model** (Blender, vertex-animated bite
+loop baked to a texture), pollen ring (baked mist flipbook through the Poison ramp), idle sway, leaf puff on death.
+
+## 6. Normal skills (each is layered: core + flow shell + environment + particles)
+
+Common rule: one unique silhouette, 2-3 layers on the projectile, a punchy hit (HDR flash + one shell + particle burst +
+ground mark), and the element's ramp.
+
+### 6.1 Mage
+| Skill | Core | Flow / shell | Environment | Particles | Baked piece | Distortion |
 |---|---|---|---|---|---|---|
-| **Fire** | Teardrop flame tongues, jagged flame crown, rising embers | Lick upward, flicker, lift | `#5a1408` / `#ff6a1a` / `#fff1b0` | Charred scorch + glowing cracks that cool | `VolumetricFireMaterial` + `MeteorMaterial` seams that prise wider as it heats; scorch SDF | Flame = baked flipbook row; seams = 1 uniform |
-| **Water** | Crescents, cresting waves, spears of water, droplet rings | Flow, curl, splash-and-fall | `#0a3b66` / `#2fa0e8` / `#d8f6ff` | Wet ring that fades, ripple | Ribbon strip with flow-scroll (like `LightningMaterial` ribbon but slow, smooth); ring SDF | Ribbon strip, shared |
-| **Lightning** | Forked filaments, jagged beams, spark star | Strike, gutter, re-strike | `#2b1a66` / `#7b5cff` / `#ffffff` | Branching electric burn + dark scorch | `LightningMaterial` fractal filament bundle with strike-gutter-restrike envelope | One ribbon strip, 3 filaments in the shader |
-| **Earth** | Angular rock spikes, boulders, root and thorn lines | Heave up, shatter, settle | `#2e2214` / `#8a6a3c` / `#d9c28a` | Rubble skirt, fault-line crack | `GroundFissures` crack network; instanced rock models | Instanced mesh, one draw call |
-| **Shadow** | Tapering wisps, hooked claws, imploding voids | Drag backwards, implode, bleed | `#0b0614` / `#4b2a7a` / `#c78bff` (violet rim so it reads on dark ground) | Inverted dark pool with violet edge | Ribbon trail + `DistortionShader` implode lensing | Ribbon + shared lens pass |
-| **Physical** | Crisp white-steel arcs, impact star, dust ring | Cut, whip, thud | `#2a2f3a` / `#cfd6e2` / `#ffffff` | Dust ring + chip marks | Hard-edged slash ribbon (single bright rim, no glow) + spark glints | Sprite + ribbon |
-| **Poison** (colour token) | Bubbling spores, curling tendrils | Ooze, creep, pop | `#16300e` / `#6fcf3a` / `#e4ff8a` | Green puddle with bubble pops | `ParticleSystem` bubbles; tendril ribbon | Particles from shared pool |
-| **Wind** (colour token) | Spiral bands, streak lines, vortex | Spiral up, shear | `#2d5a52` / `#8fe3d0` / `#f2fffb` | Swirling dust ring | Ribbon strip threaded along helix paths (the reference threads one strip along four parametric paths) | Strip, shared |
-| **Arcane** (colour token) | Runic rings, floating shards | Pulse, orbit, snap | `#2a1060` / `#b05cff` / `#fde7ff` | Fading rune circle | SDF sigil shader (`ZoneIndicator` style) | Shared SDF quad |
+| Ember Mote | hot flame-bud | teardrop flame shell, flicker | scorch speck | embers | flame flipbook on hit | none |
+| Cinder Bolt | dark core with lava crack | smoke-and-ember ribbon trail | scorch ring | sparks | smoke plume on hit | tiny |
+| Frost Shard (**prototype built**) | faceted crystal, Fresnel + sparkle | vapour cone trail | **frost ring**: SDF with 7 crystal spikes, voronoi ice, expands and freezes | spiralling frost motes, 36 shatter shards | mist puffs from the smoke flipbook through the Ice ramp | small ring |
+| Voltaic Arc | white filament core | forked ribbon bundle, strike-gutter-restrike | branching electric burn | sparks | none | none |
+| Flame Nova | ring of white-hot edge | expanding flame wall (shell) | scorch ring | embers | flame flipbook along the ring | ring |
+| Glacial Bloom | ice crystal blades growing | blade shells with Fresnel | frozen disc + breathing mist for the zone | ice glints | mist flipbook | none |
+| Creeping Blight | spore core | wriggling tendril ribbon | green puddle, bubble pops | spore bubbles | smoke flipbook (green) | none |
 
-## 4. Ultimates (R key): full redesign with animated models
-
-Ultimates fire rarely, so each gets a higher ceiling: up to 12 draw calls, one pooled model set, one distortion pass,
-one camera-shake burst and a 60-100 ms hit-stop at the climax. Everything respects reduced-motion (no shake,
-no distortion, shorter fades).
-
-### 4.1 Mage: Pyre Cataclysm (Fire)
-
-- **Target look:** a **meteor falls from the sky and crashes into the target area**.
-- Anticipation (0.3 s): the mage raises a hand, red-orange motes are sucked inward, a **targeting rune circle** burns
-  into the ground at the ultimate's radius (the reference `ZoneIndicator`), sky above the zone darkens slightly.
-- Travel (0.7 s): a **cratered, lava-seamed rock model** (about 2.5 m, modelled in Blender) enters from the top of
-  the screen on a steep diagonal, trailing a long baked fire-and-smoke wake (flipbook strip along the path), its
-  seams brightening as it falls (reference `MeteorMaterial`). A small shadow disc grows on the ground as warning.
-- Impact (0.4 s): white-hot flash frame, shockwave ring on the ground, **heat-haze distortion shockwave**, camera shake
-  and hit-stop; the rock **shatters into 6-8 flaming chunks** (instanced) that bounce outward; a **fire pillar** rises
-  (flipbook column).
-- Linger (matches the sim's burn time): molten cracks in the ground that dim from orange to dark, embers drifting
-  up, scorch decal.
-- Models to build: `meteor_rock.glb`, `meteor_chunk.glb` (x3 variants). Flipbooks: wake, explosion, pillar.
-
-### 4.2 Archer: Quickening Gale (Wind, currently a self-buff)
-
-- **Target look:** a **huge tornado that reaches the sky**, centred on the archer for the buff's duration (visual only;
-  gameplay of the buff is unchanged unless you ask otherwise).
-- Anticipation (0.25 s): arrows and leaves are pulled into a spiral around the archer, a rune ring blows open on the
-  ground.
-- Cast (0.6 s): the funnel **grows from the ground to beyond the top of the screen**: a tall tapered mesh (8-12 m,
-  about 500 tris) with two counter-rotating shader-scrolled cloud layers, debris ribbons threaded along helical paths
-  (reference ribbon-along-parametric-paths trick), 24 instanced leaves/arrows orbiting at different heights.
-- Sustain: spin steady, base dust ring pulsing, small streaks following the archer's movement; the funnel is
-  semi-transparent near the camera ray so the archer stays visible (gameplay clarity rule).
-- Aftermath (0.5 s): the funnel thins from the top down, a final gust ring.
-- Models: `tornado_funnel.glb`, `leaf.glb`. Flipbook: base dust, cloud noise tile.
-
-### 4.3 Warrior: Sundering Arc (Physical, giant cone)
-
-- **Target look:** the warrior carves a **colossal crescent of force** that tears the ground in a cone and leaves a
-  split in the earth.
-- Anticipation (0.3 s): weapon trails gather and the blade glows white; dust pulls back.
-- Cast (0.45 s): a **giant crescent slash model** (hard steel-white edge, two layered rims) sweeps the full cone angle
-  and then flies forward; ground **fissure network** opens along the cone (reference `GroundFissures`).
-- Impact: shock ring, a wedge of **rock slabs** thrown up at the cone's edge (instanced), distortion pulse.
-- Linger (1.2 s): the cracks stay with a dim white-orange seam; dust settles.
-- Models: `sundering_crescent.glb`, `rock_slab.glb`.
-
-### 4.4 Verdant Maw (Earth summon, currently has no effect at all)
-
-- Anticipation: a seed glows and cracks the ground; vines creep outward.
-- Summon: a **giant maw plant model** erupts (jaw-hinged mesh with a looping bite animation baked as a vertex
-  animation), spits a ring of pollen. Linger for the summon's lifetime with idle sway; leaves at death with a
-  bubble-pop puff.
-- Models: `verdant_maw.glb` (skeletal clip baked to vertex-animation texture).
-
-## 5. Normal skills (25), per hero
-
-Shape keys are all replaced. "Borrow" names the reference technique.
-
-### 5.1 Mage (Maren)
-
-| Skill | Element | Cast | Projectile | Impact | Linger | Borrow |
+### 6.2 Archer
+| Skill | Core | Flow / shell | Environment | Particles | Baked | Distortion |
 |---|---|---|---|---|---|---|
-| Ember Mote (basic) | Fire | Palm spark + tiny flame flash | A flame-bud: 3 layered teardrops tumbling, ember tail | Small fire burst, 4 embers, scorch speck | none | Flame flipbook; ember particles |
-| Cinder Bolt | Fire | Hand glow, smoke puff | Dark smoke-core bolt with a lava crack trail (ribbon) | Burst with black smoke ring | Small scorch | Meteor-seam shader at small scale |
-| Frost Shard | Water | Frost sparkle at the hand | A spinning ice crystal (faceted model, 3 sizes) with a cold vapour trail | Crystal shatters into 8 shards, frost ring | Thin frost patch | Reference procedural crystal geometry + `IceMaterial` |
-| Voltaic Arc | Lightning | Spark crown | Forked chain beam between targets, re-striking | Spark star + small floor burn | none | `LightningMaterial` filament bundle |
-| Flame Nova | Fire | Ring of fire erupts from the mage | Expanding flame wall ring (model: torus of tongues) | Outer flare | 0.4 s ember ring | Ring SDF + flame flipbook |
-| Glacial Bloom | Water | Frost spreading from feet | Ice flower of crystal blades growing from the ground (reference Glacial Crown ring of blades) | Shatter on end | Frozen disc with breathing cold mist for the zone's lifetime | `GlacierMaterial`, frost field |
-| Creeping Blight | Earth (poison) | Green swirl | Spore-trailing tendril that wriggles toward the target | Bubble pop burst | Green puddle 0.3 s | Tendril ribbon + bubbles |
+| Swiftshot | bright arrow tip | thin air-ripple streak | chip marks | sparks | none | small ripple |
+| Umbral Darts | dark core, violet rim | ribbon fan trails | void pool | wisps | smoke flipbook (dark) | implode lens |
+| Tide Lance | water spear core | flowing crest ribbon | splash crown, wet ring | droplets | splash flipbook | none |
+| Skyfall Volley | arrow glints | trails per arrow | decals + dust per arrow | instanced arrows | dust flipbook | none |
 
-### 5.2 Archer (Wren)
-
-| Skill | Element | Cast | Projectile | Impact | Linger | Borrow |
+### 6.3 Warrior
+| Skill | Core | Flow / shell | Environment | Particles | Baked | Distortion |
 |---|---|---|---|---|---|---|
-| Swiftshot | Physical | Bowstring snap flash | Straight arrow with a thin white-steel streak and air ripple | Sharp spark star + chip marks | none | Hard-edged ribbon |
-| Umbral Darts | Shadow | Dark wisps at the bow | Fan of 3-5 dark darts with violet-edged trails | Implode puff with lensing | none | Ribbon trail + distortion |
-| Tide Lance | Water | Water gathers into a spear | A spear of flowing water (cresting ribbon around a core) | Splash crown + ring | Wet ring | Slow-flow ribbon |
-| Skyfall Volley | Physical | Arrow glints raise to the sky | Dozens of arrows streak down in a cone, each with a trail and a ground thunk | Dust puff per arrow | Arrow field that fades after the zone | Instanced arrows + decals |
-| Quickening Gale | Wind (ULT) | See 4.2 | | | | |
+| Cleave | white edge | hard crescent ribbon | chip marks | sparks | none | none |
+| Bramble Sweep | thorn core | thorned vine ribbon | thorn burst | leaves | none | none |
+| Stone Eruption | rock spikes | dust shell | cracks + rubble | chunks | dust flipbook | none |
+| Thornstorm Flurry | triple white edge | three crescents | none | sparks | none | none |
+| Cleaving Wave | edge | ground-hugging crescent | groove decal | dust | dust flipbook | none |
+| Wheeling Blade | disc core | ring trail | none | sparks | none | none |
+| Thornline Eruption | spike cores | line of dust shells | fault-line crack | splinters | dust flipbook | none |
 
-### 5.3 Warrior (Bram)
+### 6.4 Evolutions
+Deep Current (water ring orbit, droplets, soft-depth ground ring), Inferno Maelstrom (flame vortex shell + helix
+ribbons + embers), Root Network (voronoi root web decal that pulses, tendril ribbons), Umbral Tempest (homing shard
+swarm with violet rim trails and lensing).
 
-| Skill | Element | Cast | Projectile / travel | Impact | Linger | Borrow |
-|---|---|---|---|---|---|---|
-| Cleave (basic) | Physical | Weapon trail begins | Crisp white crescent slash sweep (ribbon) | Chip spark + dust | none | Hard ribbon |
-| Bramble Sweep | Physical (earth tint) | Vines lash from the ground | Thorned vine whip (ribbon with spikes) | Thorn burst | none | Spline-growth tendril |
-| Stone Eruption | Earth | Ground cracks at the cast point | Rock spikes burst up in a ring (instanced model) | Dust + chunk spray | Rubble skirt for the zone | `GroundFissures` + instanced rocks |
-| Thornstorm Flurry | Physical | Fast triple trail | Three crescents in quick succession, shrinking | Triple spark | none | Hard ribbon |
-| Cleaving Wave | Physical | Slash snap | Ground-hugging crescent wave that carves a groove | Rolling dust | Groove decal | Ribbon + decal |
-| Wheeling Blade | Physical | Throw whoosh | Spinning bladed disc with a ring trail, returns | Spark per hit | none | Disc model + ribbon |
-| Thornline Eruption | Earth | Ground tremor | Line of thorn spikes erupting in sequence | Splinters | Cracked line 0.4 s | Fault-line ruptures |
-| Sundering Arc | Physical | ULT | | | | |
+## 7. Pipeline and plan after approval (not started)
 
-### 5.4 Evolutions and others
+1. Blender (`blender-image-to-3d`, Blender 5.3 on this PC): build the 4 ultimate models and element models; bake the
+   flipbook rows (plume, smoke, mist, splash, shatter, rune) and a vertex-animation for the maw.
+2. Land shared blocks (section 3) in `render/effects`, port ribbons/flow shell from the reference (MIT notice).
+3. One element at a time, replace shape keys, with pooling, `renderer.compile` at load, `dispose()`.
+4. Gallery lab capture per skill; render-budget check once.
+5. Update `22-skill-vfx.md` and `01-core-rules.md` §25 for the ultimate ceiling (needs approval).
 
-| Skill | Element | Target look | Borrow |
-|---|---|---|---|
-| Deep Current | Water | Ground-hugging flowing ring orbiting the hero, droplets thrown off | Slow-flow ribbon ring |
-| Inferno Maelstrom | Fire | A vertical flame vortex around the hero, ember spiral | Helical ribbon + flame flipbook |
-| Root Network | Earth (poison) | A web of roots growing across the ground, nodes pulse green | `GroundFissures` network as roots |
-| Umbral Tempest | Shadow | A swarm of dark shards homing with violet trails, implode on hit | Ribbon swarm + lensing |
+## 8. Prototype evidence (this change)
 
-## 6. Mock-ups
+`tools/vfx-proto/` (three.js, Vite page, no game code touched): a real renderer with a depth pre-pass, soft-depth
+shells, HDR bloom, distortion post, instanced debris/embers and the baked flipbook through the ramp.
+Frames in `docs/design/23-mockups/prototype/`: meteor `meteor-0_3` (rune), `meteor-1_3` (falling), `meteor-1_5` (impact),
+`meteor-1_7`, `meteor-2_8` (cracks and embers); frost shard `frost-0_45` (flight), `frost-0_95`, `frost-1_2` (frost ring
+and shatter). Captured on the PC GPU (Edge, d3d11) at 1280 x 720; command: `node tools/vfx-proto/capture.mjs meteor
+0.3,1.0,1.3,1.5,1.7,2.8` with the dev server on port 5193.
 
-`docs/design/23-mockups/` (generated for this spec): an element palette board and concept frames for each ultimate.
-They are directional concepts for approval; final frames come from the Blender bakes after approval.
-Mock-ups ship with this document.
+## 9. Honest risks (what the prototype does not prove)
 
-## 7. Plan after approval (not started)
+1. The meteor rock is a displaced sphere; it reads as a glowing ball. The Blender-modelled cratered rock is the biggest
+   remaining quality step, along with a dark smoke layer behind the fire.
+2. Prototype frame times were not measured (single effect, one GPU). The 12-draw ultimate and 45-draw combat ceilings
+   need a horde-scale measurement before they become rules.
+3. The baked flipbook is the existing 8-frame, 256 px atlas; a higher-quality bake (more frames, larger cells) is part of
+   step 1 of the plan.
 
-1. Blender: author the models in 4 (meteor, tornado, crescent, maw) and element models in 5; bake flipbook rows.
-2. Port the shader/ribbon techniques into `render/effects` (MIT notice kept); replace shape keys one element at a time.
-3. Update `22-skill-vfx.md`, `01-core-rules.md` §25 for the new ultimate ceiling (a rulebook change: needs approval, stated in
-   section 4 as 12 draw calls and a 60-100 ms hit-stop), and the gallery tests.
-4. Verify each effect in the gallery with a motion capture, and run the render budget check once.
+## 10. Questions for the owner
 
-## 8. Decisions needed from the owner
-
-1. Approve the element palettes and silhouettes (section 3).
-2. Approve the ultimates (section 4), including that the archer's tornado keeps the buff's gameplay and only changes the look.
-3. Approve raising the ultimate render ceiling (4) as a rulebook change.
-4. Mage ultimate: Pyre Cataclysm is not assigned to any class record in the data; confirm it is the Mage's ultimate.
+1. Approve the layer architecture and the divergences in section 2 (shared distortion pass, zero point lights for normal skills, batching)?
+2. Approve the three ultimate designs and the Verdant Maw summon look (section 5)? Mage = Pyre Cataclysm: confirm (it is not assigned to a class in the data).
+3. Approve raising the ultimate render ceiling to 12 draw calls, one shockwave pass and one pooled light (a rulebook change)?
+4. Is the prototype direction right (colours, darkened sky during the ultimate, distortion strength), or should the meteor read less realistic / more stylised?
+5. Mobile / low tier: keep a reduced fallback (no depth pass, no distortion), or not support it?
+6. Blender models: OK to start with the four ultimate models first, then normal skills by hero?
