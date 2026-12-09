@@ -4,6 +4,14 @@
 // mounted through `mountRunUi`; `ui/debug` keeps its own barrel.
 export {
   EMPTY_REACTIONS,
+  MINIMAP_ENEMY_PINS_MAX,
+  MINIMAP_MARK_PINS_MAX,
+  MINIMAP_PUBLISH_S,
+  MINIMAP_RIM_PCT,
+  minimapPoint,
+  quantizeAngleDeg,
+  quantizePct,
+  sameMinimap,
   THREAT_ARROW_MAX,
   THREAT_ARROW_PUBLISH_S,
   createRunTally,
@@ -15,6 +23,10 @@ export {
 } from "./store";
 export type {
   HudReactions,
+  MinimapBounds,
+  MinimapPin,
+  MinimapPinKind,
+  MinimapView,
   PresentationHold,
   RunUiSeed,
   RunUiState,

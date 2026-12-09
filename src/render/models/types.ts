@@ -86,7 +86,16 @@ export type PaletteToken =
   | "earth"
   | "shadow"
   | "physical"
-  | "warning";
+  | "warning"
+  | "hp_red"
+  | "hp_light"
+  | "plum_900"
+  | "plum_700"
+  | "plum_500"
+  | "ink_soft"
+  | "ink_faint"
+  | "on_dark_soft"
+  | "focus_green";
 
 /** The primitive a part is built from (`09` §11.11). */
 export type ModelShape =

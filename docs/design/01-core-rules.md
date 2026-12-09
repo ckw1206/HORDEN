@@ -2496,6 +2496,23 @@ Under `reduceMotion` the vignette fades without flashing, the low-health edge is
 | `SHAKE_INTENSITY_DEFAULT` | 1 | × impulse | R-28.15 |
 | `SHAKE_INTENSITY_CHOICES` | 0, 0.5, 1 | × impulse | R-28.15 |
 
+**R-28.16 — Minimap.** Presentation only (`08` §6.10). The HUD's minimap is a round face centred on the player and turned with the camera: the way the camera looks is up and its right is right, so it agrees with camera-relative movement. Positions on the face are in percent of its width from its top-left corner, so the centre is 50 and the rim 50 away from it; the rim stands for `MINIMAP_RANGE_M` of ground. It shows:
+- a pin per enemy (every non-elite, non-boss enemy mesh kind), elite and boss, at its ground position relative to the player; and the live portal (R-1.9) as the objective pin;
+- the walls of the region the HUD names (`RegionDef.bounds` of the projection's `regionNameKey`) as a polygon, and none while it names no known region;
+- the player's arrow at the centre, turned to the player's facing, and a north mark (world `+z`) riding the rim.
+
+An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a boss or the portal farther than that is held at that distance on its bearing. At most `MINIMAP_ENEMY_PINS_MAX` enemy pins are drawn, the nearest, and at most `MINIMAP_MARK_PINS_MAX` marks (bosses first, then the portal, then elites by distance). Pins draw enemies first and the boss last, so the boss is on top. Positions are published in steps of `MINIMAP_QUANTUM_PCT` of the face and angles in steps of `MINIMAP_ANGLE_QUANTUM_DEG`, at most once per `MINIMAP_PUBLISH_S` of real time, and a publish whose snapped picture equals the last one makes no new view-model (`08` §6.1: the UI re-renders only on change). The minimap reads the render snapshot and the camera; it writes nothing back and the sim is untouched.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `MINIMAP_RANGE_M` | 36 | m | R-28.16 |
+| `MINIMAP_RIM_PCT` | 46 | % of face width, from the centre | R-28.16 |
+| `MINIMAP_ENEMY_PINS_MAX` | 40 | pins | R-28.16 |
+| `MINIMAP_MARK_PINS_MAX` | 8 | pins | R-28.16 |
+| `MINIMAP_QUANTUM_PCT` | 2 | % of face width | R-28.16 |
+| `MINIMAP_ANGLE_QUANTUM_DEG` | 3 | deg | R-28.16 |
+| `MINIMAP_PUBLISH_S` | 0.1 | s | R-28.16 |
+
 ## 29. Output pipeline and lighting grade
 
 **Status: built.** Presentation only (`09` §10.9, §10.9b): nothing here reads sim state, draws from a sim stream or changes the hash. The picture is tone mapped in every run; the post chain adds glow and a vignette on the High plan (`13` §9.2). `D-533` records the choices and sources.

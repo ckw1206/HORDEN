@@ -1,14 +1,14 @@
 /**
- * `ui/hud/event-banner` — the round-event banner and the round indicator (`R-19.7`; the
+ * `ui/hud/event-banner` — the round-event banner (`R-19.7`; the
  * banner's duration is `PRES_EVENT_BANNER_S`). The name and the one-line description are
- * the event record's `displayName` and `description` (`11` §5.21). Neither element takes
- * focus or the pointer.
+ * the event record's `displayName` and `description` (`11` §5.21). It takes neither
+ * focus nor the pointer.
  */
 
 import { ROUND_EVENT_DEFS } from "@/content/events";
 import { pickLocalized, type Locale } from "../root/kit";
-import { useHudLocale, useHudStrings } from "./hud-context";
-import { selectEventBannerId, selectRoundIndex, useRunUiSelector } from "../store";
+import { useHudLocale } from "./hud-context";
+import { selectEventBannerId, useRunUiSelector } from "../store";
 
 /** The authored copy for an event id in `locale` (`11` §4 (11.4.9)); `undefined` with no record. */
 export function eventCopy(
@@ -53,20 +53,4 @@ export function EventBannerView({ eventId }: { readonly eventId: string }) {
 export function ConnectedEventBanner() {
   const id = useRunUiSelector(selectEventBannerId);
   return id === null ? null : <EventBannerView eventId={id} />;
-}
-
-/** The "Round N" indicator for a round index. */
-export function RoundIndicatorView({ index }: { readonly index: number }) {
-  const strings = useHudStrings();
-  return (
-    <div className="hz-round" data-testid="hud-round">
-      <span className="hz-label">{strings.round}</span> {index}
-    </div>
-  );
-}
-
-/** The indicator wired to the store; renders nothing before the first round starts. */
-export function ConnectedRoundIndicator() {
-  const index = useRunUiSelector(selectRoundIndex);
-  return index === null ? null : <RoundIndicatorView index={index} />;
 }

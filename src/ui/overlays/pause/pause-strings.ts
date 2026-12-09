@@ -35,6 +35,8 @@ export const PAUSE_CATALOG = defineCatalog(
     dealt: "Dealt",
     taken: "Taken",
     wave: "Wave",
+    essence: "Essence",
+    gold: "Gold",
   },
   {
     heading: "暫停",
@@ -63,6 +65,8 @@ export const PAUSE_CATALOG = defineCatalog(
     dealt: "造成",
     taken: "承受",
     wave: "波次",
+    essence: "精華",
+    gold: "金幣",
   },
 );
 

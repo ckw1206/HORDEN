@@ -10,9 +10,9 @@ import { buildUiCustomProperties, WINDOW_CSS } from "@/ui/root";
 const TOKENS = `.hz-admin-root{${buildUiCustomProperties()}}`;
 
 const PANEL_CSS = `
-.hz-admin-root{position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:13px/1.3 var(--hz-font-body,system-ui,sans-serif);color:var(--hz-ink)}
+.hz-admin-root{position:fixed;inset:0;z-index:2147483000;pointer-events:none;font:13px/1.3 var(--hz-font-ui,system-ui,sans-serif);color:var(--hz-ink)}
 .hz-admin-root *{box-sizing:border-box}
-.hz-admin-badge{position:fixed;top:8px;left:50%;transform:translateX(-50%);padding:4px 12px;background:var(--hz-danger);color:var(--hz-cream);border:3px solid var(--hz-ink);font-family:var(--hz-font-label);letter-spacing:.08em;text-transform:uppercase;font-size:12px;box-shadow:var(--hz-shadow);pointer-events:none}
+.hz-admin-badge{position:fixed;top:8px;left:50%;transform:translateX(-50%);padding:4px 12px;background:var(--hz-danger);color:var(--hz-cream);border:3px solid var(--hz-ink);font-family:var(--hz-font-ui);letter-spacing:.08em;text-transform:uppercase;font-size:12px;box-shadow:var(--hz-shadow);pointer-events:none}
 .hz-admin{position:fixed;top:0;bottom:0;width:min(440px,100vw);display:flex;flex-direction:column;pointer-events:auto;animation:none}
 .hz-admin[data-dock="right"]{right:0}
 .hz-admin[data-dock="left"]{left:0}
@@ -28,10 +28,10 @@ const PANEL_CSS = `
 .hz-admin-search{flex:1 1 140px;min-width:0;min-height:28px;padding:3px 8px;font:inherit;color:var(--hz-ink);background:var(--hz-cream);border:2px solid var(--hz-ink)}
 .hz-admin-section{border:2px solid var(--hz-ink);background:var(--hz-cream)}
 .hz-admin-section>h2{margin:0;font:inherit}
-.hz-admin-section>h2>button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;font-family:var(--hz-font-label);text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:var(--hz-ink);background:var(--hz-bar);border:0;cursor:pointer;text-align:left}
+.hz-admin-section>h2>button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;font-family:var(--hz-font-ui);text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:var(--hz-ink);background:var(--hz-bar);border:0;cursor:pointer;text-align:left}
 .hz-admin-section>h2>button:focus-visible{outline:3px solid var(--hz-go);outline-offset:-3px}
 .hz-admin-body{padding:6px 8px;display:flex;flex-direction:column;gap:4px}
-.hz-admin-sub{margin:6px 0 2px;font-family:var(--hz-font-label);font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--hz-ink-soft)}
+.hz-admin-sub{margin:6px 0 2px;font-family:var(--hz-font-ui);font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--hz-ink-soft)}
 .hz-admin-row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:3px 0;border-bottom:1px dotted var(--hz-track)}
 .hz-admin-row[data-changed="true"]{background:var(--hz-gold-pale)}
 .hz-admin-row .name{min-width:0}

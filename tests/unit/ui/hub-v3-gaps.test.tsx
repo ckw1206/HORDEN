@@ -166,8 +166,10 @@ describe("Boot states (UI v3 §5.8, 08 §2.3)", () => {
 });
 
 describe("dialog and overlay styling (UI v3 §5.8)", () => {
-  it("the confirm dialog's title strip is ember, the toast's bar green or danger", () => {
-    expect(WINDOW_CSS).toContain(".hz-confirm .hz-window-bar{background:var(--hz-ember)}");
+  it("the confirm dialog's title strip is ember to danger, the toast's mark green or danger", () => {
+    expect(WINDOW_CSS).toContain(
+      ".hz-confirm .hz-window-bar{background:linear-gradient(var(--hz-ember),var(--hz-danger))}",
+    );
     expect(WINDOW_CSS).toMatch(/\.hz-toast::before\{[^}]*width:10px[^}]*background:var\(--hz-go\)/);
     expect(WINDOW_CSS).toContain(
       '.hz-toast[data-tone="danger"]::before{background:var(--hz-danger)}',

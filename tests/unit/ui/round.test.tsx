@@ -77,11 +77,20 @@ describe("round event banner (PRES_EVENT_BANNER_S, R-19.7)", () => {
   });
 });
 
-describe("round indicator", () => {
-  it("shows the round index", () => {
+describe("round indicator (R-19.1)", () => {
+  it("shows the Survival round in the wave panel", () => {
     const html = rootHtml(projection({ round: { index: 7 } }));
-    expect(html).toContain('data-testid="hud-round"');
-    expect(html).toMatch(/Round<\/span> 7/);
+    expect(html).toMatch(
+      /data-testid="hud-region-layer".*data-testid="hud-round">Survival · Round 7</,
+    );
+  });
+
+  it("Classic shows its waves, not a round: none in a wave region nor in the waveless region 3", () => {
+    const wave = rootHtml(projection({ regionIndex: 1, waveIndex: 2, round: { index: 2 } }));
+    expect(wave).toContain('data-testid="hud-wave-strip"');
+    expect(wave).not.toContain('data-testid="hud-round"');
+    const sanctum = rootHtml(projection({ regionIndex: 3, round: { index: 11 } }));
+    expect(sanctum).not.toContain('data-testid="hud-round"');
   });
 
   it("is absent before the first round", () => {

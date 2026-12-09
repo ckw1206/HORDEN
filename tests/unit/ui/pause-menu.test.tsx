@@ -224,8 +224,21 @@ describe("pause menu: F2 build inspector and run so far (08 §8.1, UI v2 §5.6)"
       dealt: "18.2K",
       taken: "0",
       wave: "3",
+      essence: "0",
+      gold: "0",
     });
     expect(buildPauseView(projection()).stats.find((s) => s.id === "wave")?.value).toBe("—");
+  });
+
+  it("H8, H8g: run so far carries the settled whole Essence and the run gold (R-15.4, R-23.14)", () => {
+    const stat = (p: Parameters<typeof projection>[0], id: string) =>
+      buildPauseView(projection(p)).stats.find((s) => s.id === id)?.value;
+    expect(stat({ essenceRunTotal: 31 }, "essence")).toBe("31");
+    expect(stat({ essenceRunTotal: 742.5 }, "essence")).toBe("742");
+    expect(stat({ essenceRunTotal: 0.9999999999999999 }, "essence")).toBe("1");
+    expect(stat({ goldRunTotal: 340 }, "gold")).toBe("340");
+    const zh = buildPauseView(projection({ goldRunTotal: 5 }), undefined, undefined, "zh-Hant-TW");
+    expect(zh.stats.find((s) => s.id === "gold")?.label).toBe("金幣");
   });
 
   it("the header carries the seed short-id once the run owner supplied it", () => {

@@ -228,9 +228,9 @@ describe("kit stylesheet — focus, hit targets, motion", () => {
   const rule = (selector: string) =>
     WINDOW_CSS.split("\n").find((line) => line.startsWith(selector)) ?? "";
 
-  it("focus is a 3px --hz-go outline at a 2px offset", () => {
+  it("focus is a 3px --hz-focus outline at a 2px offset", () => {
     expect(rule(".hz-v2 .hz-btn:focus-visible")).toContain(
-      "outline:3px solid var(--hz-go);outline-offset:2px",
+      "outline:3px solid var(--hz-focus);outline-offset:2px",
     );
   });
 
@@ -255,7 +255,7 @@ describe("kit stylesheet — focus, hit targets, motion", () => {
   });
 
   it("a window rises and fades, and only fades under reduced motion", () => {
-    expect(rule(".hz-v2 .hz-window{")).toContain("animation:hz-rise 160ms steps(4)");
+    expect(rule(".hz-v2 .hz-window{")).toContain("animation:hz-rise 160ms ease-out");
     expect(WINDOW_CSS).toContain(
       "@media (prefers-reduced-motion:reduce){.hz-v2 .hz-window{animation-name:hz-fade}}",
     );
@@ -265,11 +265,12 @@ describe("kit stylesheet — focus, hit targets, motion", () => {
     expect(WINDOW_CSS).toMatch(/@keyframes hz-fade\{from\{opacity:0\}to\{opacity:1\}\}/);
   });
 
-  it("zh-Hant drops uppercase and tracking and keeps CJK text at 14px or more", () => {
+  it("zh-Hant keeps CJK text at 14px or more, in the same Noto Sans TC as every locale", () => {
     const zh = rule(".hz-v2:lang(zh-Hant)");
-    expect(zh).toContain("--hz-label-case:none");
-    expect(zh).toContain("--hz-label-tracking:0");
     expect(zh).toContain("--hz-fs-11:14px");
+    expect(zh).toContain("--hz-fs-13:14px");
+    expect(rule(".hz-v2{")).toContain("var(--hz-font-ui)");
+    expect(WINDOW_CSS).not.toContain("text-transform:uppercase");
   });
 
   it("the old button rules skip v2 subtrees", () => {
@@ -283,7 +284,7 @@ describe("self-hosted fonts", () => {
     const urls = [...WINDOW_CSS.matchAll(/url\("\/(fonts\/[^"]+)"\)/g)].map((m) => m[1] as string);
     expect(urls.length).toBe(5);
     for (const url of urls) expect(existsSync(join("public", url)), url).toBe(true);
-    for (const licence of ["Silkscreen", "PixelifySans", "Lora", "Cubic11"]) {
+    for (const licence of ["NotoSansTC", "Cinzel", "PixelifySans", "Silkscreen", "Cubic11"]) {
       const text = readFileSync(join("public", "fonts", `${licence}-OFL.txt`), "utf8");
       expect(text).toContain("SIL Open Font License");
     }

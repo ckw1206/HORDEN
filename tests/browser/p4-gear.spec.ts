@@ -134,7 +134,10 @@ async function chipGold(page: Page): Promise<number> {
 }
 
 /** Pause the run as a hidden page does, leave it from the pause menu and return to Camp. */
-async function leaveRunToCamp(page: Page): Promise<void> {
+async function leaveRunToCamp(
+  page: Page,
+  whilePaused: () => Promise<void> = async () => {},
+): Promise<void> {
   await expect
     .poll(
       async () => {
@@ -158,6 +161,7 @@ async function leaveRunToCamp(page: Page): Promise<void> {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
     document.dispatchEvent(new Event("visibilitychange"));
   });
+  await whilePaused();
   await page.getByTestId("pause-exit").click();
   await page.getByTestId("confirm-danger").click();
   await expect(page.getByTestId("results-screen")).toHaveAttribute("data-stage", "4", {
@@ -182,11 +186,15 @@ test.describe("@P4-gear Armory and gear", () => {
     await openCamp(page);
     await expect(page.getByTestId("hub-gold")).toContainText("1,000");
 
-    // Run 1: the robe is not equipped. The HUD carries the run-gold counter (R-23.14).
+    // Run 1: the robe is not equipped. The pause menu's Run so far carries the run gold
+    // (R-23.14, `08` §6.2 H8g); the HUD does not.
     await beginRunFromCamp(page);
     const baseline = await hudMaxHealth(page);
-    await expect(page.getByTestId("hud-gold")).toContainText("0");
-    await leaveRunToCamp(page);
+    await expect(page.getByTestId("hud-gold")).toHaveCount(0);
+    await leaveRunToCamp(page, async () => {
+      await page.getByTestId("pause-tab-run").click();
+      await expect(page.getByTestId("pause-stat-gold").locator("dd")).toHaveText("0");
+    });
     // The results screen's Loot panel is there, with nothing collected yet on this short run.
     await expect(page.getByTestId("results-loot")).toBeVisible();
     await expect(page.getByTestId("results-loot-no-items")).toBeVisible();

@@ -9,7 +9,7 @@ maps, gear, gold, the Armory).
 | Status | Draft for owner review. §4 and §5.4 are built; rows marked _Proposed_ are not. `DECISIONS.md` D-523. |
 | Amends | `ui-v2/spec-v2.md` §3.3's iconography row and §5.4. Every other v2 section stands. |
 | Defers to | `08-ui-ux.md` for every rule source, data channel, honesty constraint and key binding; `01-core-rules.md` for every number. This spec states no game value. |
-| Design system | **None.** v3 uses no external or third-party design system. Colours are `src/render/models/palette.ts` tokens named through `src/ui/root/ui-tokens.ts`; type, space and edges are v2 §3's; fonts are the self-hosted OFL faces (D-443). |
+| Design system | The owner's HORDEN UI design system (D-606, D-607) now governs the HUD and the type: its tokens are `src/render/models/palette.ts` colours named through `src/ui/root/ui-tokens.ts`, and its fonts are self-hosted Noto Sans TC and Cinzel subsets (D-607). Before it, v3 used no design system. |
 | Owner layer | L5 `ui` (`src/ui/**`); `tools/icons/` for the icon generator |
 | Visual reference | The "HORDEN UI v3" design canvas: in-run HUD, HUD feedback states, icons, Level-up, Pause, Results, Start, Camp. Numbers and effect text on it are placeholders. |
 
@@ -100,7 +100,9 @@ Each row is a proposal the owner may swap (D-523).
 Status tags: **Built** is built with tests. **Proposed** is drawn on the canvas only.
 **Needs owner** waits on a value or rule this spec may not invent.
 
-### 5.4 In-run HUD (N8) — Built
+### 5.4 In-run HUD (N8) — Superseded
+
+**Superseded by the HORDEN UI design system's HudScreen (`DECISIONS.md` D-606).** The current layout and elements are `08` §6.2, §6.5, §6.8 and §6.10: the wave panel, the HP bar with the Lv/EXP row, the skill bar with the Flash slot, the minimap with the timer pill, and the objective card; run Essence and gold are in the pause menu. The tables below record the v3 build.
 
 The data channels are 08 §6's, unchanged: everything reads the 10 Hz projection or a named event,
 and nothing is per-frame (08 §6.3).

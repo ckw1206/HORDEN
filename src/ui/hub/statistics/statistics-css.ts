@@ -12,7 +12,7 @@ export const STATISTICS_CSS = `
 .hz-v2 .hz-stats-window .hz-window-body{padding:var(--hz-space-4)}
 .hz-v2 .hz-stat-cell{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-areas:"tile label" "tile value";align-items:center;column-gap:14px;row-gap:2px;padding:14px 16px;background:var(--hz-sand);border:3px solid var(--hz-ink);box-shadow:var(--hz-well-inset)}
 .hz-v2 .hz-stat-tile{grid-area:tile;display:grid;place-items:center;width:40px;height:40px;box-sizing:border-box;background:var(--hz-cream);border:3px solid var(--hz-ink)}
-.hz-v2 .hz-stat-label{grid-area:label;font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking);color:var(--hz-ink-soft)}
-.hz-v2 .hz-stat-value{grid-area:value;margin:0;font-family:var(--hz-font-label);font-size:26px;font-variant-numeric:tabular-nums}
+.hz-v2 .hz-stat-label{grid-area:label;font-family:var(--hz-font-ui);font-size:var(--hz-fs-11);color:var(--hz-ink-soft)}
+.hz-v2 .hz-stat-value{grid-area:value;margin:0;font-family:var(--hz-font-ui);font-size:26px;font-variant-numeric:tabular-nums}
 @media (max-width:720px){.hz-v2 .hz-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;

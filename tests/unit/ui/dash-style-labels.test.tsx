@@ -8,7 +8,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { buildCreatureCards, CreatureDetails, hubStrings } from "@/ui/hub";
-import { DashPipsView, HudEnvContext, hudStrings } from "@/ui/hud";
+import { FlashSlotView, HudEnvContext, hudStrings } from "@/ui/hud";
 import { plain } from "./fixtures";
 
 const DASH = { charges: 1, chargesMax: 1, rechargeLeft: 0, rechargeMax: 2 };
@@ -26,16 +26,16 @@ function pipsLabel(locale: keyof typeof WORDS, style?: string): string {
   const html = renderToString(
     <HudEnvContext.Provider value={{ locale, strings: hudStrings(locale) }}>
       {style === undefined ? (
-        <DashPipsView dash={DASH} />
+        <FlashSlotView dash={DASH} />
       ) : (
-        <DashPipsView dash={DASH} dashStyle={style} />
+        <FlashSlotView dash={DASH} dashStyle={style} />
       )}
     </HudEnvContext.Provider>,
   );
-  return /<span class="hz-label">([^<]*)<\/span>/.exec(html)?.[1] ?? "";
+  return /aria-label="([^"]+) \d+ \/ \d+" data-testid="hud-dash"/.exec(html)?.[1] ?? "";
 }
 
-describe("H14: the dash pips label is the class's dash style", () => {
+describe("H14: the Flash slot is named for the class's dash style", () => {
   it.each(Object.keys(WORDS) as (keyof typeof WORDS)[])(
     "%s: Dash, Blink and Leap; no style or an unknown one reads Dash",
     (locale) => {
@@ -49,7 +49,7 @@ describe("H14: the dash pips label is the class's dash style", () => {
   );
 
   it("the Mage's pips read Blink in the aria label too", () => {
-    const html = renderToString(<DashPipsView dash={DASH} dashStyle="blink" />);
+    const html = renderToString(<FlashSlotView dash={DASH} dashStyle="blink" />);
     expect(html).toContain('aria-label="Blink 1 / 1"');
   });
 });

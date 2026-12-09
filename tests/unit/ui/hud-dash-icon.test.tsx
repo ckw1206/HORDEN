@@ -4,7 +4,7 @@
  */
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DashPipsView } from "@/ui/hud";
+import { FlashSlotView } from "@/ui/hud";
 import { RunUiRoot } from "@/ui/root";
 import { createRunUiStore } from "@/ui/store";
 import { fakeBridge, projection } from "./fixtures";
@@ -13,9 +13,9 @@ const DASH = { charges: 2, chargesMax: 3, rechargeLeft: 1, rechargeMax: 2 };
 const iconPath = (style?: string): string | null => {
   const html = renderToString(
     style === undefined ? (
-      <DashPipsView dash={DASH} />
+      <FlashSlotView dash={DASH} />
     ) : (
-      <DashPipsView dash={DASH} dashStyle={style} />
+      <FlashSlotView dash={DASH} dashStyle={style} />
     ),
   );
   return /data-testid="hud-dash-icon"[^>]*>.*?<path d="([^"]+)"/.exec(html)?.[1] ?? null;
@@ -31,7 +31,7 @@ describe("H14 dash-style icon", () => {
   it("no style, or an unknown one, draws no icon; the pips still render", () => {
     expect(iconPath()).toBeNull();
     expect(iconPath("not_a_style")).toBeNull();
-    const html = renderToString(<DashPipsView dash={DASH} />);
+    const html = renderToString(<FlashSlotView dash={DASH} />);
     expect(html).toContain('data-testid="hud-dash-pip-3"');
   });
 });

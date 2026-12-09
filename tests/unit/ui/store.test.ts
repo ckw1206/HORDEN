@@ -101,8 +101,6 @@ describe("selectors", () => {
       xp: 5,
       xpToNext: 50,
       runTimeS: 61,
-      essenceRunTotal: 27,
-      goldRunTotal: 0,
     });
   });
 

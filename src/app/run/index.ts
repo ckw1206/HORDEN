@@ -30,3 +30,5 @@ export {
   setRunModified,
   subscribeRunModified,
 } from "./run-modified";
+export { createMinimapProjector, regionBounds } from "./minimap";
+export type { MinimapProjector } from "./minimap";

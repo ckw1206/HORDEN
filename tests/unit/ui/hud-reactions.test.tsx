@@ -123,14 +123,15 @@ describe("R-28.13 narrow viewport", () => {
     return HUD_CSS.slice(start, HUD_CSS.indexOf("\n}", start));
   };
 
-  it("drops the dock's 620 px floor below HUD_NARROW_PX and stacks its columns", () => {
-    expect(HUD_CSS).toContain("min-width:620px"); // the wide rule stays: both directions
-    const block = narrow();
-    expect(block).toContain(
-      ".hz-dock{width:calc(100% - 2 * var(--hz-safe));min-width:0;flex-wrap:wrap",
+  it("the bottom row always wraps inside the safe margin; below HUD_NARROW_PX the vitals take their own line", () => {
+    expect(HUD_CSS).toMatch(
+      /\.hz-dock\{[^}]*max-width:calc\(100% - 2 \* var\(--hz-safe\)\);display:flex;flex-wrap:wrap/,
     );
-    expect(block).toContain(".hz-dock-vitals{flex:1 1 100%}");
-    expect(block).toContain(".hz-dock-rule{display:none}");
+    const block = narrow();
+    expect(block).toContain(".hz-dock-vitals{flex:1 1 100%;align-items:center}");
+    expect(block).toContain(".hz-skillbar{flex-wrap:wrap;justify-content:center}");
+    // The wide rule does not take the vitals' own line: both directions.
+    expect(HUD_CSS.replace(block, "")).not.toContain("flex:1 1 100%");
   });
 
   it("the breakpoint sits where the old dock started to overflow (about 670 px)", () => {

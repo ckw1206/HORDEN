@@ -11,14 +11,14 @@ export const TREE_CSS = `
 .hz-v2 .hz-tree-head .hz-tree-grow{flex:1}
 .hz-v2 .hz-tree-refund{font-size:var(--hz-fs-11);letter-spacing:0}
 .hz-v2 .hz-tree-classes button[aria-pressed="true"]{color:var(--hz-cream);background:var(--hz-ink)}
-.hz-v2 .hz-tree-class-role{display:block;font:400 var(--hz-fs-11) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:var(--hz-label-case);opacity:.8}
+.hz-v2 .hz-tree-class-role{display:block;font:700 var(--hz-fs-11) var(--hz-font-ui);opacity:.8}
 .hz-v2 .hz-tree-chip{display:inline-flex;align-items:center;gap:8px;padding:5px 10px;background:var(--hz-cream);border:3px solid var(--hz-ink)}
 .hz-v2 .hz-tree-left{padding-left:8px;border-left:2px solid var(--hz-ink-soft)}
-.hz-v2 .hz-tree-saved{font:400 var(--hz-fs-11) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase;opacity:.8}
+.hz-v2 .hz-tree-saved{font:700 var(--hz-fs-11) var(--hz-font-ui);opacity:.8}
 .hz-v2 .hz-tree-lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--hz-space-2);margin:0;padding:0;list-style:none}
-.hz-v2 .hz-tree-lane{--lane:var(--hz-gold);display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;width:100%;padding:5px 10px;text-align:left;color:var(--hz-ink);background:var(--hz-cream);border:3px solid var(--hz-ink);border-left:10px solid var(--lane);cursor:pointer;font:500 var(--hz-fs-13) var(--hz-font-body)}
+.hz-v2 .hz-tree-lane{--lane:var(--hz-gold);display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;width:100%;padding:5px 10px;text-align:left;color:var(--hz-ink);background:var(--hz-cream);border:3px solid var(--hz-ink);border-left:10px solid var(--lane);cursor:pointer;font:500 var(--hz-fs-13) var(--hz-font-ui)}
 .hz-v2 .hz-tree-lane:hover,.hz-v2 .hz-tree-lane:focus-visible{background:var(--hz-gold-pale)}
-.hz-v2 .hz-tree-lane strong{font:400 var(--hz-fs-13) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase}
+.hz-v2 .hz-tree-lane strong{font:700 var(--hz-fs-13) var(--hz-font-ui)}
 .hz-v2 .hz-tree-lane-theme{flex:1;min-width:0;font-size:var(--hz-fs-11);opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hz-v2 [data-lane="0"]{--lane:var(--hz-ember)}
 .hz-v2 [data-lane="1"]{--lane:var(--hz-accent)}
@@ -34,8 +34,8 @@ export const TREE_CSS = `
 .hz-v2 .tl[data-link="owned"]{stroke:var(--lane);stroke-width:7;stroke-dasharray:none;opacity:1}
 .hz-v2 .tl[data-link="owned"][data-kind="bridge"]{stroke-width:4}
 .hz-v2 .tc-lane rect{fill:var(--hz-ink);stroke:var(--lane);stroke-width:3}
-.hz-v2 .tc-lane-name{font:400 16px var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase;fill:var(--hz-cream)}
-.hz-v2 .tc-lane-count{font:400 13px var(--hz-font-label);fill:var(--lane)}
+.hz-v2 .tc-lane-name{font:400 16px var(--hz-font-ui);fill:var(--hz-cream)}
+.hz-v2 .tc-lane-count{font:400 13px var(--hz-font-ui);fill:var(--lane)}
 .hz-v2 .tn{cursor:pointer;outline:none}
 .hz-v2 .tn-halo{display:none;fill:var(--hz-gold);opacity:.35}
 .hz-v2 .tn[data-selected="true"] .tn-halo,.hz-v2 .tn:focus-visible .tn-halo{display:inline}
@@ -59,10 +59,10 @@ export const TREE_CSS = `
 .hz-v2 .tn-mark[data-maxed="true"]{fill:var(--hz-go)}
 .hz-v2 .tn-mark-icon{fill:var(--hz-cream)}
 .hz-v2 .tn-rank rect{fill:var(--hz-ink);stroke:var(--hz-cream);stroke-width:1.5}
-.hz-v2 .tn-rank text{font:400 13px var(--hz-font-label);fill:var(--hz-cream)}
+.hz-v2 .tn-rank text{font:400 13px var(--hz-font-ui);fill:var(--hz-cream)}
 .hz-v2 .tn[data-state="allocated"] .tn-rank text{fill:var(--hz-gold)}
 .hz-v2 .tc-view[data-zoom="far"] .tn-rank{display:none}
-.hz-v2 .tc-name{font:400 13px var(--hz-font-label);letter-spacing:var(--hz-label-tracking);fill:var(--hz-cream);stroke:var(--hz-ink);stroke-width:4;paint-order:stroke;text-transform:uppercase}
+.hz-v2 .tc-name{font:400 13px var(--hz-font-ui);fill:var(--hz-cream);stroke:var(--hz-ink);stroke-width:4;paint-order:stroke}
 .hz-v2 .tc-name[data-state="locked"]{opacity:.55}
 .hz-v2 .tc-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--hz-space-3);padding-top:8px}
 .hz-v2 .tc-zoom{display:flex;align-items:center;gap:6px;flex:none}
@@ -75,27 +75,27 @@ export const TREE_CSS = `
 .hz-v2 .hz-tree-card-body{display:flex;flex-direction:column;gap:var(--hz-space-2);padding:var(--hz-space-3)}
 .hz-v2 .hz-tree-card-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--hz-space-2)}
 .hz-v2 .hz-tree-state[data-state="allocatable"]{border-style:dashed}
-.hz-v2 .hz-tree-card-name{font:400 var(--hz-fs-13) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase}
+.hz-v2 .hz-tree-card-name{font:700 var(--hz-fs-13) var(--hz-font-ui)}
 .hz-v2 .hz-tree-card-lane{font-size:var(--hz-fs-13)}
-.hz-v2 .hz-tree-card-desc{margin:0;font:500 var(--hz-fs-14)/1.4 var(--hz-font-body)}
-.hz-v2 .hz-tree-card-signature{margin:0;font:500 var(--hz-fs-13)/1.4 var(--hz-font-body)}
-.hz-v2 .hz-tree-card-gate{margin:0;font:500 var(--hz-fs-13)/1.4 var(--hz-font-body)}
+.hz-v2 .hz-tree-card-desc{margin:0;font:500 var(--hz-fs-14)/1.4 var(--hz-font-ui)}
+.hz-v2 .hz-tree-card-signature{margin:0;font:500 var(--hz-fs-13)/1.4 var(--hz-font-ui)}
+.hz-v2 .hz-tree-card-gate{margin:0;font:500 var(--hz-fs-13)/1.4 var(--hz-font-ui)}
 .hz-v2 .hz-tree-card-gate[data-met="false"]{color:var(--hz-danger)}
-.hz-v2 .hz-tree-card-lines{margin:0;padding:0;list-style:none;font:500 var(--hz-fs-16)/1.4 var(--hz-font-body)}
+.hz-v2 .hz-tree-card-lines{margin:0;padding:0;list-style:none;font:500 var(--hz-fs-16)/1.4 var(--hz-font-ui)}
 .hz-v2 .hz-tree-card-lines li{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:var(--hz-space-2)}
-.hz-v2 .hz-tree-card-label{font:400 var(--hz-fs-11) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase}
-.hz-v2 .hz-tree-card-drawback{margin:0;color:var(--hz-danger);font:500 var(--hz-fs-16)/1.4 var(--hz-font-body)}
+.hz-v2 .hz-tree-card-label{font:700 var(--hz-fs-11) var(--hz-font-ui)}
+.hz-v2 .hz-tree-card-drawback{margin:0;color:var(--hz-danger);font:500 var(--hz-fs-16)/1.4 var(--hz-font-ui)}
 .hz-v2 .hz-tree-prereq{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
-.hz-v2 .hz-tree-prereq button{padding:2px 8px;color:var(--hz-ink);background:var(--hz-cream);border:2px solid var(--hz-ink);cursor:pointer;font:500 var(--hz-fs-13) var(--hz-font-body)}
+.hz-v2 .hz-tree-prereq button{padding:2px 8px;color:var(--hz-ink);background:var(--hz-cream);border:2px solid var(--hz-ink);cursor:pointer;font:500 var(--hz-fs-13) var(--hz-font-ui)}
 .hz-v2 .hz-tree-prereq li[data-met="false"] button{border-style:dashed;opacity:.75}
 .hz-v2 .hz-tree-tile{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;color:var(--hz-ink);background:var(--hz-gold-pale);border:2px solid var(--hz-ink)}
-.hz-v2 .hz-tree-price{display:flex;align-items:center;justify-content:space-between;gap:var(--hz-space-2);padding-top:var(--hz-space-2);border-top:2px solid var(--hz-ink);font:400 var(--hz-fs-11) var(--hz-font-label);letter-spacing:var(--hz-label-tracking);text-transform:uppercase}
+.hz-v2 .hz-tree-price{display:flex;align-items:center;justify-content:space-between;gap:var(--hz-space-2);padding-top:var(--hz-space-2);border-top:2px solid var(--hz-ink);font:700 var(--hz-fs-11) var(--hz-font-ui)}
 .hz-v2 .hz-tree-amount{display:inline-flex;align-items:center;gap:6px;font-size:18px;letter-spacing:0}
 .hz-v2 .hz-tree-allocate{display:flex;align-items:center;gap:var(--hz-space-2)}
 .hz-v2 .hz-tree-allocate .hz-btn{flex:1}
 .hz-v2 .hz-tree-refund-row{display:flex;flex-direction:column;gap:var(--hz-space-1)}
 .hz-v2 .hz-tree-caption{font-size:var(--hz-fs-11);opacity:.8}
-.hz-v2 .hz-tree-num{font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
+.hz-v2 .hz-tree-num{font-family:var(--hz-font-ui);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
 .hz-v2 .hz-tree-notice{position:absolute;right:var(--hz-space-5);bottom:var(--hz-space-5);max-width:372px;pointer-events:none;z-index:2}
 @media (max-width:900px){
 .hz-v2 .hz-tree-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}

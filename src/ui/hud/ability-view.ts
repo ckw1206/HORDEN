@@ -6,6 +6,7 @@
  * (UI v3 §4.2); the monogram stays as the fallback for an id with no drawn icon.
  */
 
+import type { Element } from "@/core/content-enums";
 import type { UiProjection } from "@/core/contracts";
 import { ABILITY_DEFS } from "@/content/abilities";
 import { arrowAttributeById } from "@/content/arrow-attributes";
@@ -28,13 +29,34 @@ export interface AbilitySlotView {
   readonly monogram: string;
   /** The ability's content `iconId`, or `null` for an empty socket or an unknown ability. */
   readonly iconId: string | null;
+  /** The slot's element tile (`el-*`), or `null` for a physical, empty or unknown ability. */
+  readonly element: SlotElement | null;
   /** The ability's level, or `0` for an empty socket. */
   readonly level: number;
   /** Percentage of the cooldown still to run, `0..100`; `0` when ready. */
   readonly cooldownPct: number;
 }
 
+/** The element tiles of the skill bar (design system, SkillSlot); physical has none. */
+export type SlotElement = "fire" | "water" | "lightning" | "shadow" | "earth";
+
+const SLOT_ELEMENTS: Readonly<Record<Element, SlotElement | null>> = {
+  Physical: null,
+  Fire: "fire",
+  Water: "water",
+  Lightning: "lightning",
+  Shadow: "shadow",
+  Earth: "earth",
+};
+
+/** The ability's element tile, or `null` when it has none or no record exists. */
+export function abilityElement(id: string): SlotElement | null {
+  const record = abilityRecord(id);
+  return record === undefined ? null : SLOT_ELEMENTS[record.element];
+}
+
 interface AbilityNameRecord {
+  readonly element: Element;
   readonly name: string;
   readonly nameZhHant?: string;
   readonly iconId: string;
@@ -63,8 +85,13 @@ function abilityRecord(id: string): AbilityNameRecord | undefined {
       built.set(
         def.id,
         def.nameZhHant === undefined
-          ? { name: def.name, iconId: def.iconId }
-          : { name: def.name, nameZhHant: def.nameZhHant, iconId: def.iconId },
+          ? { name: def.name, iconId: def.iconId, element: def.element }
+          : {
+              name: def.name,
+              nameZhHant: def.nameZhHant,
+              iconId: def.iconId,
+              element: def.element,
+            },
       );
     }
     namesById = built;
@@ -107,6 +134,7 @@ export function buildAbilityBarView(
             name: "",
             monogram: "",
             iconId: null,
+            element: null,
             level: 0,
             cooldownPct: 0,
           }
@@ -117,6 +145,7 @@ export function buildAbilityBarView(
             name: abilityName(row.abilityId, locale),
             monogram: monogram(abilityName(row.abilityId, locale)),
             iconId: abilityIconId(row.abilityId),
+            element: abilityElement(row.abilityId),
             level: row.level,
             cooldownPct: cooldownPercent(row.cooldownLeft, row.cooldownMax),
           },
@@ -132,6 +161,8 @@ export interface UltimateView {
   readonly monogram: string;
   /** The ultimate's content `iconId`, or `null` when the ability has no record. */
   readonly iconId: string | null;
+  /** The ultimate's element tile, or `null`. */
+  readonly element: SlotElement | null;
   /** Percentage of the cooldown still to run, `0..100`; `0` when ready. */
   readonly cooldownPct: number;
   /**
@@ -153,6 +184,7 @@ export function buildUltimateView(
     name,
     monogram: monogram(name),
     iconId: abilityIconId(ultimate.abilityId),
+    element: abilityElement(ultimate.abilityId),
     cooldownPct: ultimate.ready ? 0 : cooldownPercent(ultimate.cooldownLeft, ultimate.cooldownMax),
     secondsText:
       ultimate.ready || !(ultimate.cooldownLeft > 0)

@@ -44,7 +44,7 @@ describe("H4 region name (R-13.1)", () => {
 });
 
 describe("H11 wave strip (R-1.6)", () => {
-  it("draws WAVES_PER_WAVE_REGION segments with done/current/pending states and an Elite tag", () => {
+  it("draws WAVES_PER_WAVE_REGION segments with done/current/pending states, and the elite mark only on the elite wave (R-1.7)", () => {
     const html = render({ waveIndex: 3 });
     expect(html).toContain('data-testid="hud-wave-strip"');
     expect(html.match(/data-testid="hud-wave-seg-\d+"/g)).toHaveLength(WAVES_PER_WAVE_REGION);
@@ -52,7 +52,9 @@ describe("H11 wave strip (R-1.6)", () => {
     expect(html).toContain('data-testid="hud-wave-seg-2" data-state="done"');
     expect(html).toContain('data-testid="hud-wave-seg-3" data-state="current"');
     expect(html).toContain('data-testid="hud-wave-seg-4" data-state="pending"');
-    expect(html).toContain("Elite");
+    expect(html).toMatch(/class="hz-wave-count" data-testid="hud-wave-count">Wave <b>3 \/ 5<\/b>/);
+    expect(html).not.toContain("hud-wave-elite");
+    expect(render({ waveIndex: 5 })).toMatch(/aria-label="Elite"[^>]*data-testid="hud-wave-elite"/);
     expect(buildWaveSegments(5).filter((s) => s.elite)).toHaveLength(1);
   });
   it("hides when waveIndex is absent", () => {

@@ -1,11 +1,11 @@
 /** R-30.8: the dash row shows a drain bar while the player is stunned, and none otherwise. */
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DashPipsView } from "@/ui/hud";
+import { FlashSlotView } from "@/ui/hud";
 
 const DASH = { charges: 2, chargesMax: 3, rechargeLeft: 1, rechargeMax: 2 };
 const html = (stun: { left: number; max: number } | null = null): string =>
-  renderToString(<DashPipsView dash={DASH} stun={stun} />);
+  renderToString(<FlashSlotView dash={DASH} stun={stun} />);
 
 describe("H14 stun drain bar", () => {
   it("R-30.8: is absent with no stun and at left 0", () => {

@@ -169,7 +169,7 @@ async function hud(page: Page): Promise<Hud> {
   return {
     hp: await text("hud-hp-text"),
     xp: await text("hud-xp-text"),
-    // The element reads "Level 3": keep the number.
+    // The element reads "Lv. 3": keep the number.
     level: (await text("hud-level")).replace(/\D+/g, ""),
     timer: await text("hud-timer"),
   };

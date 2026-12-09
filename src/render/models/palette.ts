@@ -84,6 +84,17 @@ export const PALETTE_HEX: Readonly<Record<PaletteToken, string>> = {
   shadow: "#a070ff",
   physical: "#f6f2ea",
   warning: "#ff4a2e",
+  // The interface chrome (`09` §10.8): the health red, the dark plum of the HUD glass, the soft
+  // inks and the keyboard-focus green. UI only: a model never uses them.
+  hp_red: "#e23a4a",
+  hp_light: "#ff7a80",
+  plum_900: "#1f1730",
+  plum_700: "#3d3058",
+  plum_500: "#6a5a8c",
+  ink_soft: "#5c5270",
+  ink_faint: "#8a7f99",
+  on_dark_soft: "#cfc6e0",
+  focus_green: "#2e8a42",
 };
 
 /** One sRGB channel to linear light (IEC 61966-2-1). */

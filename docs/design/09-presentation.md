@@ -658,6 +658,11 @@ Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `pal
 | `fire` / `water` / `lightning` | `#ff9040` / `#4fb9ff` / `#ffe84d` | friendly projectile elements, hit flashes |
 | `earth` / `shadow` / `physical` | `#d1ac60` / `#a070ff` / `#f6f2ea` | friendly projectile elements, hit flashes |
 | `warning` | `#ff4a2e` | **reserved:** hostile telegraphs, hazard decals, hostile projectiles (§10.3) |
+| `hp_red` / `hp_light` | `#e23a4a` / `#ff7a80` | **UI only:** the HUD health bar and heart, enemy pins on the minimap (`08` §6.5, §6.10); never on a model |
+| `plum_900` / `plum_700` / `plum_500` | `#1f1730` / `#3d3058` / `#6a5a8c` | **UI only:** HUD glass, slot wells, dark rules |
+| `ink_soft` / `ink_faint` | `#5c5270` / `#8a7f99` | **UI only:** secondary and disabled text on cream |
+| `on_dark_soft` | `#cfc6e0` | **UI only:** secondary text on HUD glass |
+| `focus_green` | `#2e8a42` | **UI only:** the keyboard focus ring |
 
 The demon hues avoid the `warning` band, so "red-orange means danger" stays true (§10.3). A model never uses `warning`. This table is the machine-readable vocabulary `11` Deferred item 31 asked for.
 

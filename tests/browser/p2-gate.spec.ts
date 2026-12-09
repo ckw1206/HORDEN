@@ -392,12 +392,29 @@ function widestRechargeGap(samples: readonly RechargeSample[]): number {
 const litPips = (page: Page): Promise<number> =>
   page.locator('[data-testid^="hud-dash-pip-"][data-state="lit"]').count();
 
-/** The H8 run-currency figure on the HUD ("Essence 11"). */
-async function hudEssence(page: Page): Promise<number> {
-  const text = ((await page.getByTestId("hud-essence").textContent()) ?? "").trim();
-  const match = /(\d+)\s*$/.exec(text);
-  if (match === null) throw new Error(`no run Essence figure in "${text}"`);
-  return Number(match[1]);
+/**
+ * The H8 run-currency figure, read from the pause menu's Run so far (`08` §6.2: it is not on
+ * the HUD). Pauses the run the way a hidden page does (`R-14.5`), reads it and resumes.
+ */
+async function runEssence(page: Page): Promise<number> {
+  await setHidden(page, true);
+  try {
+    await expect(page.getByTestId("pause-menu")).toBeVisible({ timeout: 2_000 });
+    await page.getByTestId("pause-tab-run").click();
+    const text = (
+      (await page.getByTestId("pause-stat-essence").locator("dd").textContent()) ?? ""
+    ).trim();
+    const match = /^(\d+)$/.exec(text);
+    if (match === null) throw new Error(`no run Essence figure in "${text}"`);
+    return Number(match[1]);
+  } finally {
+    await setHidden(page, false);
+    if ((await page.getByTestId("pause-menu").count()) > 0) {
+      await page.getByTestId("pause-resume").click();
+      await expect(page.getByTestId("pause-menu")).toHaveCount(0);
+    }
+    await page.locator("[data-game-host]").focus();
+  }
 }
 
 const planar = (s: Sample): number => Math.hypot(s.endX - s.startX, s.endZ - s.startZ);
@@ -722,8 +739,10 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect(page.getByTestId("hud-dash")).toBeVisible();
     await expect(page.getByTestId("hud-abilities")).toBeVisible();
     await expect.poll(() => litPips(page), { message: "a dash pip starts lit" }).toBeGreaterThan(0);
-    // H8 is never hidden (`08` §6.2).
-    await expect(page.getByTestId("hud-essence")).toBeVisible();
+    // The run's Essence is read in the pause menu, not on the HUD (`08` §6.2 H8); the minimap
+    // is up (`08` §6.10).
+    await expect(page.getByTestId("hud-essence")).toHaveCount(0);
+    await expect(page.getByTestId("hud-minimap")).toBeVisible();
 
     // Jump: the drawn height rises above its standing value and comes back.
     const ground = (await playerMatrix(page))![13]!;
@@ -878,9 +897,13 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     // The run's kills bank Essence directly (`R-9.3`, `R-15.4`), so the H8 figure is above
     // zero while the run is live; a run that earned nothing can never satisfy this (`08` §6.2).
     await expect
-      .poll(() => hudEssence(page), { timeout: 60_000, message: "the run has earned Essence" })
+      .poll(() => runEssence(page), {
+        timeout: 60_000,
+        intervals: [2_000],
+        message: "the run has earned Essence",
+      })
       .toBeGreaterThan(0);
-    const essenceOnHud = await hudEssence(page);
+    const essenceOnHud = await runEssence(page);
     await shot(page, "P2-run-hud.png");
     const probe = await readProbe(page);
     expect(probe.maxCalls, "no frame exceeds the draw-call budget").toBeLessThanOrEqual(

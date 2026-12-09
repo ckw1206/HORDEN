@@ -15,13 +15,22 @@ const EN = {
   emptySlot: "Empty ability slot",
   /** `R-21.14`: the arrow attribute badge's accessible name prefix. */
   arrowAttribute: "Arrow attribute",
-  levelShort: "Lv",
+  levelShort: "Lv.",
   xp: "XP",
+  /** H2: the EXP row's readout; `{pct}` is the share to the next level with one decimal. */
+  expPct: "EXP {pct}%",
   /** H2 at the level cap: "full + MAX" (`08` §6.2). */
   xpMax: "MAX",
   time: "Time",
-  /** H8: the run-currency label, the Essence banked this run (`08` §6.2). */
-  essence: "Essence",
+  /** The minimap's accessible name and its north mark (`R-28.16`). */
+  minimap: "Minimap",
+  north: "N",
+  /** H5: the objective card's heading. */
+  objective: "Objective",
+  /** H4/H11: the wave panel's accessible name. */
+  waveInfo: "Wave progress",
+  /** H11 in Survival: the round, with no wave track (`R-1.12`). */
+  survivalRound: "Survival · Round {n}",
   /** Loot toast words (`08` §9.3, §16.4). */
   lootGear: "{rarity} gear",
   lootMaterial: "+{amount} {name}",
@@ -68,11 +77,16 @@ export const HUD_CATALOG = defineCatalog(EN, {
   abilities: "技能",
   emptySlot: "空的技能欄",
   arrowAttribute: "箭矢屬性",
-  levelShort: "等級",
+  levelShort: "Lv.",
   xp: "經驗",
+  expPct: "EXP {pct}%",
   xpMax: "MAX",
   time: "時間",
-  essence: "精華",
+  minimap: "小地圖",
+  north: "N",
+  objective: "目標",
+  waveInfo: "波次資訊",
+  survivalRound: "生存 · 第 {n} 波",
   lootGear: "{rarity}裝備",
   lootMaterial: "+{amount} {name}",
   lootLabel: "戰利品",

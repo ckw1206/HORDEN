@@ -1103,6 +1103,7 @@
 - **Why:** no new dependency (`AGENTS.md` §7, §8) and no third-party request at runtime. The OFL permits redistribution with the licence text alongside the files.
 - **Research:** not done in this change. The licence and source of each font file are to be confirmed against the font's primary source (its repository or foundry page) when the files are added, and the licence text committed with them (`AGENTS.md` §10).
 - **Reversal:** a font package or a CDN link, which is a dependency decision for the owner.
+- **Superseded:** the font list by D-607 (Noto Sans TC and Cinzel; Lora and Silkscreen Regular retired). Self-hosting under the OFL stands.
 
 ## D-444 — The no-Hans guarantee is a permanent product rule; the Q10–Q13 answers and the translation table are ratified
 
@@ -3080,3 +3081,17 @@
 - **Billing:** D-558 records that GitHub-hosted jobs once could not start under the account's billing block. Hosted minutes for a private repository count against the account's included minutes.
 - **Reversal:** set the D-564 variables again for a self-hosted runner; fold `gates` back into `unit` and restore `cancel-in-progress: true` if it is a single host again.
 - **Date:** 2026-12-08. Owner to confirm.
+
+## D-606 — The in-run HUD follows the design system's HudScreen; run Essence and gold move to the pause menu; the minimap is built (rule R-28.16; design 08 §6.2, §6.5, §6.8, §6.10)
+
+- **Source:** the owner, in chat (2026-12-08), with the HORDEN UI design system: the in-run HUD shows only the wave panel (top-left), the HP bar with the Lv/EXP row under it and the skill bar with Flash as a normal slot (bottom-centre), the minimap with the timer and the objective card (top-right, hidden with no objective); no MP, no chat, party, guild or friends UI and no camp, equipment or skill-tree buttons during a run. On the open questions the owner took the recommendations: a real minimap, the HUD extras (boss bar, portal prompt, status chips, loot toasts, reactions) kept and restyled, run Essence and gold moved off the HUD.
+- **Decision:** H8 and H8g are shown in the pause menu's "Run so far" (`08` §8.1) with their sources and formatting unchanged. H14 is the skill bar's Flash slot. In Classic a round is a wave (`R-19.1`), so the round indicator is drawn only in Survival, inside the wave panel. The minimap is presentation only and reads the render snapshot, the camera and the projection's region (`R-28.16`).
+- **R-28.16's numbers are the smallest reversible choice** (`AGENTS.md` §8): the design gives a face size and no range or cadence. `MINIMAP_RANGE_M` 36 m shows about one screen of crowd around the player at the default camera; the pin caps keep the face readable at the 250-enemy cap; the publish period and snap steps keep the view-model to a few updates a second (`08` §6.1). `MINIMAP_ANGLE_QUANTUM_DEG` is 3 so the quarter turns land exactly. All seven are owner's to confirm by play; each is one constant in `ui/store/minimap.ts` and one table row.
+- **Reversal:** put H8/H8g back in the HUD's top-right column, delete `app/run/minimap.ts`, the store's `minimap` field, `ui/hud/minimap.tsx`, R-28.16 and `08` §6.10.
+
+## D-607 — Interface type is Noto Sans TC and Cinzel, self-hosted as subsets; Lora and Silkscreen Regular are retired (supersedes the font list of D-443)
+
+- **Source:** the owner, in chat (2026-12-08): Noto Sans TC (500/700/900) and Cinzel 700 self-hosted with their OFL licences and SHA-256 in the README, no Google Fonts at runtime; Pixelify Sans kept for keycaps and Cubic 11 as the CJK fallback; subset Noto with fontTools.
+- **Decision:** `public/fonts/` serves `NotoSansTC-subset.woff2` (variable weight 500–900, instanced from the upstream variable font) and `Cinzel-Bold.woff2` (weight 700), both built by `tools/fonts/subset-fonts.py` from the upstream google/fonts files at a pinned commit, plus Pixelify Sans, Cubic 11 and Silkscreen Bold (kept only for the damage-number atlas, `R-29.8`). Lora and Silkscreen Regular are removed. The Noto subset holds every non-ASCII character in `src/**` plus fixed Latin, punctuation and CJK-symbol ranges (`tools/fonts/collect-chars.mjs`); `tests/unit/ui/font-subset.test.ts` fails when a source character is missing, and when a served file's SHA-256 is not in `public/fonts/README.md`. The build is byte-reproducible (timestamps are not recalculated).
+- **Research:** licences and sources are the upstream directories: https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosanstc and https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/cinzel (OFL.txt in each, committed beside the files). The subsetting and instancing API is fontTools' own: https://fonttools.readthedocs.io/en/latest/subset/ and https://fonttools.readthedocs.io/en/latest/varLib/instancer.html. fontTools runs only as an offline build tool; nothing is added to `package.json`.
+- **Reversal:** restore the D-443 files from git and the old `--hz-font-*` stacks in `ui/root/ui-tokens.ts`.

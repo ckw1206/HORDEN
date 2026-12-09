@@ -19,7 +19,7 @@ In order:
 1. **Confirm** D-601, D-602 and D-604 (Owner to confirm, below).
 2. **Repo merge settings:** the API now reads `allow_merge_commit: false`, `allow_rebase_merge: true`, `allow_squash_merge: true`. Squash merging is still enabled, and whether `dev` requires linear history is unknown (the session's token cannot read branch protection). Once squash is off and linear history is required, record land-by-push in `README.md` and D-603.
 
-Decision IDs: D-603 is reserved for the merge-settings write-up. The next free decision ID is **D-605**.
+Decision IDs: D-603 is reserved for the merge-settings write-up. The next free decision ID is **D-608**.
 
 ## Run-start viewport floor (#52)
 
