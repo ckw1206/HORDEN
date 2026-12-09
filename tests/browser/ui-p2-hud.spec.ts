@@ -15,8 +15,11 @@ import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { VIEWPORT_FLOOR_H_PX, VIEWPORT_FLOOR_W_PX } from "../../src/ui/root/ui-tokens";
 import { beginRunFromCamp, openCamp } from "./p2-flow";
+import { installPadStub, pad, tap } from "./support/pad-stub";
 
 const OUT = resolve("artifacts/ui-p2");
+/** The standard mapping's d-pad left, which drives nothing during a held run. */
+const PAD_BUTTON = { LEFT: 14 } as const;
 
 type Actions = Record<string, (...args: unknown[]) => void>;
 
@@ -227,3 +230,90 @@ test("@UIP2-hud kit hover and focus, and the HUD in zh-Hant", async ({ page }) =
   await page.screenshot({ path: resolve(OUT, "hud-zh-Hant-1280x720.png") });
   expect(errors).toEqual([]);
 });
+
+/** Every keycap against every slot icon and every other keycap, as the pairs that touch. */
+function keycapClashes(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const bar = document.querySelector('[data-testid="hud-skillbar"]')!;
+    const keys = [...bar.querySelectorAll<HTMLElement>(".hz-key,.hz-glyph")];
+    const arts = [...bar.querySelectorAll(".hz-slot-art")];
+    const hit = (a: DOMRect, b: DOMRect): boolean =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    const out: string[] = [];
+    keys.forEach((key, i) => {
+      const r = key.getBoundingClientRect();
+      const name = key.textContent ?? "";
+      if (arts.some((art) => hit(r, art.getBoundingClientRect())))
+        out.push(`"${name}" covers a slot icon`);
+      if (keys.slice(i + 1).some((other) => hit(r, other.getBoundingClientRect())))
+        out.push(`"${name}" meets another keycap`);
+      if (key.scrollWidth > key.clientWidth + 1) out.push(`"${name}" is cut`);
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)
+        out.push(`"${name}" leaves the viewport`);
+    });
+    return out;
+  });
+}
+
+for (const locale of ["en-US", "zh-Hant-TW"] as const) {
+  test(`@UIP2-hud no keycap covers a slot icon or another keycap in ${locale}`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    mkdirSync(OUT, { recursive: true });
+    const errors = collectPageErrors(page);
+    await page.addInitScript(installPadStub);
+    await startRun(page, locale);
+    await admin(page, "setFlag", "godMode", true);
+    await admin(page, "setFlag", "freezeEnemies", true);
+    await page.waitForTimeout(800);
+    await admin(page, "setTimeScale", 0);
+    const bar = page.getByTestId("hud-skillbar");
+    const box = (await bar.boundingBox())!;
+    await page.screenshot({
+      path: resolve(OUT, `keycap-${process.env.KEYCAP_TAG ?? "after"}-${locale}.png`),
+      clip: { x: box.x - 24, y: box.y - 40, width: box.width + 48, height: box.height + 56 },
+    });
+
+    // No rebinding screen ships, so a long rebound name is written into the keycaps in the page.
+    const failures: string[] = [];
+    for (const longName of [null, "Numpad Decimal"]) {
+      if (longName !== null) {
+        await bar.locator(".hz-key").evaluateAll((keys, text) => {
+          for (const key of keys) key.textContent = text;
+        }, longName);
+      }
+      for (const scale of [0.8, 1, 1.25, 1.5]) {
+        await page.getByTestId("run-ui").evaluate((root, value) => {
+          (root as HTMLElement).style.setProperty("--hz-ui-scale", String(value));
+          root.setAttribute("data-ui-wrap", value >= 1.3 ? "true" : "false");
+        }, scale);
+        for (const viewport of [
+          { width: 1280, height: 720 },
+          { width: VIEWPORT_FLOOR_W_PX, height: VIEWPORT_FLOOR_H_PX },
+        ]) {
+          await page.setViewportSize(viewport);
+          await page.waitForTimeout(100);
+          for (const line of await keycapClashes(page))
+            failures.push(`${viewport.width} x${scale} ${longName ?? "bound"}: ${line}`);
+          if (longName === null && scale === 1.25 && viewport.width === VIEWPORT_FLOOR_W_PX) {
+            const health = (await page.getByTestId("hud-health").boundingBox())!;
+            expect((await bar.boundingBox())!.x, "the bottom row is one line").toBeGreaterThan(
+              health.x + health.width,
+            );
+          }
+        }
+      }
+    }
+
+    // The pad's glyphs take the keycaps' place and are taller.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await pad(page, 'connect("Xbox Wireless Controller (STANDARD GAMEPAD)")');
+    await tap(page, PAD_BUTTON.LEFT);
+    await expect(bar.locator(".hz-glyph")).toHaveCount(2);
+    for (const line of await keycapClashes(page)) failures.push(`pad: ${line}`);
+    expect(failures).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}

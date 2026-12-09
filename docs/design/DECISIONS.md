@@ -3101,6 +3101,7 @@
 - **Source:** the design system's SkillSlot (cooldown overlay), under the HUD polish phase; `08` §6.11.
 - **Decision:** a slot with cooldown left is marked `data-cooling` and drawn with a conic fill: dark over the share still to run, a light veil over the rest. Ready slots draw nothing. The design preview prints seconds on an ordinary slot; ability slots keep sweep only (UI v3 §5.4), because their intervals are short and the readout would change several times a second. Seconds stay on the ultimate and the spent Flash.
 - **Reversal:** restore the transparent second stop in `SWEEP` (`ui/hud/hud-css.ts`) and drop the `data-cooling` attribute.
+- **Key prompts, same overlay concern:** the corner keycap covered the icon, and a long name such as the left Shift key's covered the cooldown readout too. The prompt moves to its own line over the slot (the design preview has it on the corner), and the slot's column takes the name's width. Reversal: restore the absolute `.hz-slot-key` rules and move `InputPrompt` back inside the slot.
 
 ## D-622 — Hover and focus live on kit controls; the run HUD has none
 

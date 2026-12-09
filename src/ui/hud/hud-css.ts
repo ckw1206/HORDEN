@@ -84,6 +84,20 @@ const BOSS_ROW_MIN_PX = 1243;
  */
 const BANNER_BESIDE_MIN_PX = 960;
 
+/**
+ * A keyed slot's prompt sits on its own line over the slot, in the slot's column, so a long key
+ * name widens the column instead of covering the icon or the next keycap. The prompt's foot rests
+ * `PROMPT_OVERLAP_PX` into the slot's 5px frame (2px border, 3px padding), short of the icon tile;
+ * the line is `PROMPT_RISE_PX` tall and the column is pulled up by as much, so the slot stays where
+ * it is in the tray and the tray keeps its height. A taller prompt (a pad glyph) grows upward.
+ * A name wider than the slot may reach `PROMPT_SPILL_PX` past its column on each side, under half
+ * the 8px gap between slots, so two long names stay apart and the bottom row keeps one line at the
+ * `R-1.22` floor with the 125% UI scale.
+ */
+const PROMPT_OVERLAP_PX = 4;
+const PROMPT_RISE_PX = 14;
+const PROMPT_SPILL_PX = 3;
+
 export const HUD_CSS = `
 .hz-hud{position:absolute;inset:0;container:hz-hud/inline-size;pointer-events:none;user-select:none;zoom:var(--hz-ui-scale,1);font-family:var(--hz-font-ui);font-size:var(--hz-fs-14);color:var(--hz-ink);-webkit-font-smoothing:antialiased}
 .hz-hud:lang(zh-Hant){--hz-fs-11:14px;--hz-fs-13:14px}
@@ -210,16 +224,16 @@ export const HUD_CSS = `
 .hz-root[data-high-contrast="true"] .hz-slot-sweep{background:repeating-linear-gradient(45deg,var(--hz-ink) 0 2px,transparent 2px 6px),${SWEEP};-webkit-mask:conic-gradient(var(--hz-ink) calc(var(--hz-cooldown,0) * 1%),transparent 0);mask:conic-gradient(var(--hz-ink) calc(var(--hz-cooldown,0) * 1%),transparent 0)}
 .hz-slot-badge{position:absolute;right:-5px;bottom:-5px;z-index:2;min-width:18px;height:16px;padding:0 3px;text-align:center;font:900 11px/14px var(--hz-font-ui);font-variant-numeric:tabular-nums;color:var(--hz-gold);background:var(--hz-ink);border:1px solid var(--hz-plum-500);border-radius:var(--hz-radius-xs)}
 .hz-slot-seconds{position:absolute;inset:3px;display:grid;place-items:center;font:900 var(--hz-fs-16)/1 var(--hz-font-ui);font-variant-numeric:tabular-nums;${OUTLINE}}
-.hz-hud .hz-slot-key{position:absolute;left:-6px;top:-6px;z-index:2}
-.hz-hud .hz-slot-flash .hz-slot-key{left:auto;right:-6px}
+.hz-slot-prompt{display:flex;justify-content:center;align-items:flex-end;height:${PROMPT_RISE_PX}px;margin:0 -${PROMPT_SPILL_PX}px}
+.hz-hud .hz-slot-key{position:relative;z-index:2;flex:none;margin-bottom:-${PROMPT_OVERLAP_PX}px}
 .hz-slot-attr{width:40px;height:40px;padding:2px;border-radius:var(--hz-radius-round)}
 .hz-slot-attr .hz-slot-art{border-radius:var(--hz-radius-round)}
-.hz-ult{display:flex}
+.hz-ult,.hz-flash{display:flex;flex-direction:column;align-items:center;margin-top:-${PROMPT_RISE_PX}px}
 .hz-slot-ult{overflow:visible}
 .hz-ult[data-ready="true"] .hz-slot-ult{background:var(--hz-gold);border-color:var(--hz-gold-deep);box-shadow:var(--hz-glow-gold)}
 .hz-ult[data-ready="true"] .hz-slot-ult::after{content:"";position:absolute;inset:3px;border-radius:2px;background:linear-gradient(115deg,transparent 35%,var(--hz-sheen) 50%,transparent 65%);transform:translateX(-120%);animation:hz-ult-shine .4s steps(8) 1 forwards}
 @keyframes hz-ult-shine{to{transform:translateX(120%);opacity:0}}
-.hz-flash{position:relative;display:flex}
+.hz-flash{position:relative}
 .hz-slot-flash{border-color:var(--hz-gold-deep)}
 .hz-slot-flash[data-spent="true"] .hz-slot-art{filter:grayscale(.7) brightness(.7)}
 .hz-dash-icon{color:var(--hz-cream)}
@@ -227,7 +241,7 @@ export const HUD_CSS = `
 .hz-dash-pip{width:9px;height:9px;transform:rotate(45deg);background:var(--hz-plum-700);border:1px solid var(--hz-ink)}
 .hz-dash-pip[data-state="lit"]{background:var(--hz-gold)}
 .hz-dash-pip[data-state="recharging"]{background:conic-gradient(var(--hz-plum-700) calc(var(--hz-recharge,0) * 1%),var(--hz-gold) 0)}
-.hz-stun-bar{position:absolute;left:0;right:0;top:-12px;box-sizing:border-box;height:8px;background:var(--hz-plum-900);border:1px solid var(--hz-ink);border-radius:var(--hz-radius-round);overflow:hidden}
+.hz-stun-bar{position:absolute;left:0;right:0;top:-14px;box-sizing:border-box;height:8px;background:var(--hz-plum-900);border:1px solid var(--hz-ink);border-radius:var(--hz-radius-round);overflow:hidden}
 .hz-stun-fill{height:100%;width:calc(var(--hz-stun,0) * 1%);background:var(--hz-el-water);transition:width .1s linear}
 
 .hz-hud-portal{position:absolute;bottom:calc(100% + var(--hz-space-5));left:50%;transform:translateX(-50%)}
@@ -247,6 +261,7 @@ export const HUD_CSS = `
 .hz-dock-vitals{flex:1 1 100%;align-items:center}
 .hz-dock-status{left:50%;transform:translateX(-50%)}
 .hz-skillbar{flex-wrap:wrap;justify-content:center}
+.hz-skillbar{row-gap:var(--hz-space-5)}
 .hz-objective{width:160px}
 }
 @container hz-hud (width >= ${BOSS_ROW_MIN_PX}px){

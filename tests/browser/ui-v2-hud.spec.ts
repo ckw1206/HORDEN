@@ -46,7 +46,8 @@ test("@UIv2-hud the HudScreen layout in a live run, at 1280×720 and 1024×600",
   expect(Math.abs(health.width - 300), "the HP bar is 300px").toBeLessThanOrEqual(1);
   expect(bar.x, "the skill bar is right of the vitals").toBeGreaterThan(health.x + health.width);
   await expect(page.locator("[data-testid^='hud-ability-slot-']")).toHaveCount(4);
-  const flash = await box(page.getByTestId("hud-dash"));
+  // The slot itself: its column is as wide as its key name.
+  const flash = await box(page.locator("[data-testid='hud-dash'] .hz-slot"));
   const ult = await box(page.getByTestId("hud-ultimate"));
   expect(flash.x, "Flash is the skill bar's last slot").toBeGreaterThan(ult.x);
   expect(Math.abs(flash.width - 56), "Flash is a normal 56px slot").toBeLessThanOrEqual(1);

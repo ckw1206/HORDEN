@@ -366,6 +366,20 @@ describe("HUD states (08 §6.11)", () => {
     );
   });
 
+  it("draws each key prompt on its own line over its slot, never inside it (R-33.11)", () => {
+    const html = render({ dash: { charges: 1, chargesMax: 1, rechargeLeft: 0, rechargeMax: 2 } });
+    for (const key of ["hud-ultimate-key", "hud-dash-key"]) {
+      expect(html).toMatch(
+        new RegExp(
+          `<span class="hz-slot-prompt"><kbd[^>]*data-testid="${key}"[^>]*>[^<]*</kbd></span><div class="hz-slot `,
+        ),
+      );
+    }
+    expect(HUD_CSS).toMatch(/\.hz-ult,\.hz-flash\{[^}]*flex-direction:column[^}]*margin-top:-14px/);
+    expect(HUD_CSS).toMatch(/\.hz-slot-prompt\{[^}]*height:14px;margin:0 -3px/);
+    expect(HUD_CSS).not.toMatch(/\.hz-slot-key\{[^}]*position:absolute/);
+  });
+
   it("gives kit controls a hover face and a focus ring, and the HUD no pointer (08 §10.7)", () => {
     expect(WINDOW_CSS).toContain(".hz-v2 .hz-icon-btn:hover:not(:disabled)");
     expect(WINDOW_CSS).toMatch(
