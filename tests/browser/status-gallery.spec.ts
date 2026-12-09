@@ -236,3 +236,53 @@ test("@status-shots frame time with a crowd afflicted and effects playing", asyn
   console.log(JSON.stringify(results, null, 2));
   expect(Object.keys(results)).toEqual(["low", "high"]);
 });
+
+test("@status-shots R-25.5 skill effect CPU time and draw calls", async ({ page }) => {
+  test.setTimeout(300_000);
+  await open(page, "fx=high");
+  const result = await page.evaluate(async () => {
+    const url = "/src/render/effects/index.ts";
+    const fx = await import(/* @vite-ignore */ url);
+    const pool = fx.createEffectPool();
+    const mesh = fx.createEffectMesh(pool.capacity);
+    const wispUrl = "/src/render/feedback/wisps.ts";
+    const wisps = (await import(/* @vite-ignore */ wispUrl)).createWispPool();
+    const player = { x: 0, y: 0, z: 0 };
+    // `22` §5's worst case: both eruptions and the leap landing, hits on many targets.
+    const skills = ["thornline_eruption", "stone_eruption", "leap"];
+    const times: number[] = [];
+    let drawCalls = 0;
+    let live = 0;
+    let frame = 0;
+    const step = (): void => {
+      if (frame % 20 === 0) {
+        for (const id of skills) {
+          fx.playCast(pool, id, 0, 0, 0, 0, 6, 0);
+          fx.playLingerAtCast(pool, id, 0, 0, 0, 0, 6, true, 0);
+        }
+      }
+      for (let h = 0; h < 3; h += 1) {
+        fx.playImpact(pool, skills[h]!, frame * 3 + h, (frame % 9) - 4, 0, 4 + h, 0);
+      }
+      pool.update(1 / 60);
+      mesh.update(pool, false, wisps, player);
+      drawCalls = Math.max(drawCalls, mesh.drawCalls);
+      live = Math.max(live, pool.live);
+      frame += 1;
+    };
+    for (let f = 0; f < 300; f += 1) step();
+    // Timed in batches: one frame is below the clock's resolution.
+    for (let batch = 0; batch < 40; batch += 1) {
+      const t0 = performance.now();
+      for (let f = 0; f < 60; f += 1) step();
+      times.push((performance.now() - t0) / 60);
+    }
+    times.sort((a, b) => a - b);
+    return { medianCpuMs: times[20]!, p95CpuMs: times[38]!, drawCalls, maxLiveEffects: live };
+  });
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(resolve(OUT, "r25-5.json"), JSON.stringify(result, null, 2));
+  console.log(JSON.stringify(result));
+  expect(result.maxLiveEffects).toBeGreaterThan(0);
+  expect(result.drawCalls).toBeGreaterThan(0);
+});
