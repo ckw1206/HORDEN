@@ -681,6 +681,23 @@ describe("pointer lock (`08` §10.3)", () => {
     expect(r.pause).not.toHaveBeenCalled();
   });
 
+  it("returning to a live phase after the service dropped the lock takes the lock back", async () => {
+    const r = await lockedRig();
+    r.svc.setSessionPhase("LEVEL_UP");
+    expect(r.doc.pointerLockElement).toBeNull();
+    r.svc.setSessionPhase("RUN_ACTIVE");
+    await Promise.resolve();
+    expect(r.doc.pointerLockElement, "the card click must not strand the mouse look").toBe(r.el);
+    expect(r.pause, "re-acquiring is not a pause").not.toHaveBeenCalled();
+  });
+
+  it("returning live does not request the lock when the player never held it", () => {
+    const r = makeRig();
+    r.svc.setSessionPhase("LEVEL_UP");
+    r.svc.setSessionPhase("RUN_ACTIVE");
+    expect(r.el.lockRequests).toBe(0);
+  });
+
   it("live `P` releases the held lock exactly once and the pause arrives on the edge", async () => {
     const r = await lockedRig();
     const press = r.key("keydown", "KeyP");
