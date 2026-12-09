@@ -169,7 +169,7 @@ instances into per-primitive matrices, colours and effect parameters; a part fad
 (`?vfx=1` in a dev build). Sets exist for all 28 skills of §3: the abilities and evolutions in the catalogue and the three
 dash styles.
 
-**Since the skill-effect upgrade (`01` §32, `DECISIONS.md` D-538).** A `sprite` layer can play a flipbook (R-32.1, `assets/flipbook/flipbook.png`, drawn by `tools/vfx/pack-flipbook.mjs`); projectile skills ride their projectile (R-32.2); every skill has its own cast and impact from `render/effects/looks` (R-32.3); glows and sprites fade in over the ground (R-32.4); fire, water and earth hits leave ground marks (R-32.5). Not built: depth-texture soft particles and point lights for ultimates (D-538 says why).
+**Since the skill-effect upgrade (`01` §32, `DECISIONS.md` D-538).** A `sprite` layer can play a flipbook (R-32.1, `assets/flipbook/flipbook.png`, rendered by `tools/vfx/flipbook.py`); projectile skills ride their projectile (R-32.2); every skill has its own cast and impact from `render/effects/looks` (R-32.3); glows and sprites fade in over the ground (R-32.4); fire, water and earth hits leave ground marks (R-32.5). Not built: depth-texture soft particles and point lights for ultimates (D-538 says why).
 
 **Differences from §3, all presentation.** The shapes are procedural from fourteen primitives (§4), so a
 row's prose is approximated by layers, not drawn literally: a "decal" is a flat ring, a "fork" a jagged

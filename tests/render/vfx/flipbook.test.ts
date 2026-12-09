@@ -1,8 +1,7 @@
 // R-32.1 flipbooks, R-32.4 soft ground fade, R-32.5 ground marks.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { ShaderMaterial } from "three";
@@ -30,8 +29,11 @@ import { materialFor } from "@/render/effects/material";
 
 const ATLAS = resolve("src/render/effects/assets/flipbook/flipbook.png");
 
+/** SHA-256 of the IHDR and inflated scanlines of the atlas `tools/vfx/flipbook.py` rendered. */
+const ATLAS_DIGEST = "ef7c979b15e7c3a4c844c3fd9e6f059b0cb326f111b0a6d9f9aebe357199fd0e";
+
 /**
- * The greyscale pixels of a PNG written by `tools/vfx/pack-flipbook.mjs`, with its IHDR bytes and
+ * The greyscale pixels of a PNG written by `tools/vfx/flipbook.py`, with its IHDR bytes and
  * its inflated (filtered) scanlines.
  */
 function decode(file: string): { size: number; px: Uint8Array; ihdr: Buffer; raw: Buffer } {
@@ -84,7 +86,7 @@ describe("R-32.1 flipbook atlas", () => {
     expect(lit).toBeGreaterThan(100_000);
   });
 
-  it("R-32.1: every sequence row has eight distinct frames, and the pack script reproduces the file", () => {
+  it("R-32.1: every sequence row has eight distinct frames", () => {
     const { size, px } = decode(ATLAS);
     expect(VFX_FLIPS).toHaveLength(8);
     for (const name of VFX_FLIPS) {
@@ -101,14 +103,12 @@ describe("R-32.1 flipbook atlas", () => {
       }
       expect(sums.size, name).toBeGreaterThanOrEqual(FLIP_FRAMES - 1);
     }
-    const out = join(mkdtempSync(join(tmpdir(), "flip-")), "again.png");
-    execFileSync(process.execPath, ["tools/vfx/pack-flipbook.mjs", out]);
-    // Compare the header and the inflated scanlines, not the compressed stream: zlib builds on
-    // different platforms may emit different deflate bytes for the same input (R-32.1).
-    const again = decode(out);
-    const atlas = decode(ATLAS);
-    expect(again.ihdr.equals(atlas.ihdr)).toBe(true);
-    expect(again.raw.equals(atlas.raw)).toBe(true);
+  });
+
+  it("R-32.1: the committed atlas is the one the render script produced", () => {
+    // Pixels, not file bytes: zlib builds may emit different deflate streams for the same input.
+    const { ihdr, raw } = decode(ATLAS);
+    expect(createHash("sha256").update(ihdr).update(raw).digest("hex")).toBe(ATLAS_DIGEST);
   });
 
   it("R-32.1: a flipbook layer fits the word the layout packs (frames and fps under their maxima)", () => {
