@@ -2,7 +2,7 @@
 // (a cast allocates nothing and dispose frees everything), their registry matches the sets,
 // and their shaders write finite values (R-29.13).
 import { describe, expect, it } from "vitest";
-import { pyreCataclysm, sunderingArc } from "@/content/abilities";
+import { pyreCataclysm, quickeningGale, sunderingArc, verdantMaw } from "@/content/abilities";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -15,6 +15,7 @@ import {
 import {
   ULT_BUILDERS,
   ULT_DEFS,
+  ultImpactAtS,
   VFX_DISTORT_SCALE,
   VFX_LOW_PARTICLE_FRAC,
   VFX_SETS,
@@ -34,6 +35,7 @@ import {
   type UltTimeline,
 } from "@/render/effects";
 import * as GLSL from "@/render/effects/ult-meteor-glsl";
+import { ARC_HALF_RAD, ARC_REACH_M } from "@/render/effects/ult-arc-glsl";
 import { GLSL_NOISE, GLSL_RAMP3, GLSL_SOFT_DEPTH } from "@/render/effects/ult-glsl";
 
 function assets(): UltAssets {
@@ -112,6 +114,42 @@ describe("staged ultimates — R-25.14", () => {
     expect(ultIndex("swiftshot")).toBe(-1);
     expect(withinBounds({ ...ULT_DEFS[0]!.timeline, castS: VFX_ULT_CAST_MAX_S + 0.1 })).toBe(false);
     expect(withinBounds({ ...ULT_DEFS[0]!.timeline, activeS: 9 })).toBe(false);
+  });
+
+  it("R-5.19: each staged ultimate's impact frame is its ability's damage tick, and its drawn reach is the hitbox", () => {
+    const content = {
+      pyre_cataclysm: pyreCataclysm,
+      sundering_arc: sunderingArc,
+      verdant_maw: verdantMaw,
+    };
+    for (const [id, ability] of Object.entries(content)) {
+      const def = ULT_DEFS.find((d) => d.skillId === id)!;
+      // The first wave lands impactDelayS after the cast; the effect reaches its impact then.
+      expect(ultImpactAtS(def), id).toBeCloseTo(ability.impactDelayS!, 6);
+      expect(def.radiusM, id).toBe(ability.radiusM);
+    }
+    // The cone the crescents and fissures are drawn in is the ability's cone.
+    expect(ARC_REACH_M).toBe(sunderingArc.radiusM);
+    expect(ARC_HALF_RAD).toBeCloseTo((sunderingArc.angleDeg / 2) * (Math.PI / 180), 3);
+    // A buff has no damage, so no hit feel and no impact beat.
+    expect(quickeningGale.baseDamage).toBe(0);
+    expect(ULT_DEFS.find((d) => d.skillId === "quickening_gale")!.impactWeight).toBe(0);
+    for (const def of ULT_DEFS) {
+      expect(def.impactWeight).toBeGreaterThanOrEqual(0);
+      expect(def.impactWeight).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("R-25.14: the stage reports one impact per cast, and none for an ultimate with no hit feel", () => {
+    const stage = createUltStage(0.1, 400, false);
+    stage.build(assets());
+    for (const def of ULT_DEFS) {
+      stage.cast(def.skillId, 0, 0, 0, 0, 0, 10);
+      let landed = 0;
+      for (let i = 0; i < 2000 && stage.active; i += 1)
+        if (stage.update(1 / 60, false)) landed += 1;
+      expect(landed, def.skillId).toBe(def.impactWeight > 0 ? 1 : 0);
+    }
   });
 
   it("R-5.13: the staged ultimate's damage radius matches its content record", () => {

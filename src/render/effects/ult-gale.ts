@@ -49,7 +49,7 @@ export const galeBuilder: UltBuilder = {
         },
         FUNNEL.vertex,
         FUNNEL.fragment,
-        { premultiplied: true, side: DoubleSide },
+        { additive: false, side: DoubleSide },
       );
     const outerMat = shell("ult.funnel_a", 1, 3, 0.95);
     const innerMat = shell("ult.funnel_b", -1, 4, 0.8);
@@ -66,7 +66,7 @@ export const galeBuilder: UltBuilder = {
       { premultiplied: true, side: DoubleSide },
     );
     const core = layers.add(
-      new CylinderGeometry(0.5, 0.9, 1, 24, 1, true).translate(0, 0.5, 0),
+      new CylinderGeometry(0.3, 0.6, 1, 24, 1, true).translate(0, 0.5, 0),
       coreMat,
       4,
       true,
@@ -171,7 +171,7 @@ export const galeBuilder: UltBuilder = {
         coreMat.uniforms.uKeep!.value = keep;
         outerMat.uniforms.uGain!.value = 0.95 * fade;
         innerMat.uniforms.uGain!.value = 0.8 * fade;
-        coreMat.uniforms.uGain!.value = fade;
+        coreMat.uniforms.uGain!.value = fade * 0.4;
         skirtMat.uniforms.uGain!.value = clamp01(rise * 2) * clamp01(keep * 3);
         skirtMat.uniforms.uSize!.value = 5 + 3 * rise;
         leafMat.uniforms.uRise!.value = rise;

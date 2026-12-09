@@ -1361,9 +1361,11 @@ function assemble(
 
       // R-25.14: the shake, hit pause and field-of-view kick of a staged ultimate fire on its impact.
       if (ultimates.update(animDt, reducedMotion)) {
-        cues.ultimate();
-        rig.kickFov(CAM_FOV_KICK_ULT_DEG);
-        hitPause.request(HIT_PAUSE_ULTIMATE_S);
+        // The weight (R-25.14) scales the pause and the field-of-view kick; a light one has no shake.
+        const weight = ultimates.stats.impactWeight;
+        if (weight >= 0.5) cues.ultimate();
+        rig.kickFov(CAM_FOV_KICK_ULT_DEG * weight);
+        hitPause.request(HIT_PAUSE_ULTIMATE_S * weight);
       }
       gpuTimer?.begin();
       if (post === null) {

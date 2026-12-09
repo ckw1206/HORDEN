@@ -23,6 +23,8 @@ export interface UltimateRigStats {
   drawCalls: number;
   /** Casts that started an ultimate. */
   casts: number;
+  /** The hit-feel weight (0 to 1) of the ultimate that last reached its impact. */
+  impactWeight: number;
   /** Frames the depth pre-pass ran. */
   depthPasses: number;
   /** Whether the distortion pass ran this frame. */
@@ -80,6 +82,7 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
     ready: false,
     drawCalls: 0,
     casts: 0,
+    impactWeight: 0,
     depthPasses: 0,
     distorting: false,
     dim: 0,
@@ -133,6 +136,7 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
     },
     update(dtS: number, reducedMotion: boolean): boolean {
       const landed = stage.update(dtS, reducedMotion);
+      if (landed) stats.impactWeight = stage.impactWeight;
       stats.drawCalls = stage.drawCalls;
       stats.programs =
         (renderer as { info?: { programs?: unknown[] } }).info?.programs?.length ?? 0;

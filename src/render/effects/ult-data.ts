@@ -36,6 +36,8 @@ export interface UltDef {
   readonly radiusM: number;
   /** Where the impact lands, metres ahead of the caster along the cast's heading (0: the damage centre). */
   readonly landAheadM: number;
+  /** The weight of the camera hit feel on the impact tick, 0 to 1 (R-25.14): scales the hit pause and field-of-view kick, and below 0.5 there is no shake; 0 for an ultimate that deals no damage. */
+  readonly impactWeight: number;
 }
 
 /** Every staged ultimate's data, one record each. */
@@ -47,6 +49,7 @@ export const ULT_DEFS: readonly UltDef[] = [
     drawCalls: 11,
     radiusM: 10,
     landAheadM: 0,
+    impactWeight: 1,
   },
   {
     skillId: "quickening_gale",
@@ -55,6 +58,7 @@ export const ULT_DEFS: readonly UltDef[] = [
     drawCalls: 8,
     radiusM: 4,
     landAheadM: 0,
+    impactWeight: 0,
   },
   {
     skillId: "sundering_arc",
@@ -63,14 +67,16 @@ export const ULT_DEFS: readonly UltDef[] = [
     drawCalls: 7,
     radiusM: 8,
     landAheadM: 0,
+    impactWeight: 0.8,
   },
   {
     skillId: "verdant_maw",
     colour: "poison",
     timeline: { castS: 0.4, travelS: 0.5, activeS: 1.2, lingerS: 2.2 },
-    drawCalls: 8,
+    drawCalls: 9,
     radiusM: 2.6,
     landAheadM: 0,
+    impactWeight: 0.5,
   },
 ];
 

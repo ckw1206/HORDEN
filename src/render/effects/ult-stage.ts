@@ -41,6 +41,8 @@ export interface UltStage {
   readonly post: UltPost | null;
   /** Point lights the stage keeps in the scene, parked or lit. */
   readonly lightCount: number;
+  /** The playing ultimate's hit-feel weight (`UltDef.impactWeight`), 0 when none plays. */
+  readonly impactWeight: number;
   /** Build the meshes from the loaded files. */
   build(assets: UltAssets): void;
   /** Compile every ultimate's programs. */
@@ -96,6 +98,9 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
     },
     get post(): UltPost | null {
       return playing >= 0 ? fxs[playing]!.post : null;
+    },
+    get impactWeight(): number {
+      return playing >= 0 ? ULT_DEFS[playing]!.impactWeight : 0;
     },
     get lightCount(): number {
       return 1;
@@ -158,7 +163,8 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
       }
       fxs[playing]!.update(ageS, reducedMotion);
       const at = ultImpactAtS(def);
-      return before < at && ageS >= at;
+      // An ultimate with no hit feel (a buff) never reports an impact.
+      return before < at && ageS >= at && def.impactWeight > 0;
     },
     stop(): void {
       if (playing >= 0) fxs[playing]!.hide();

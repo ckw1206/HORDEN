@@ -25,8 +25,9 @@ void main(){float h=clamp(vH,0.,1.);
  float ndv=abs(dot(normalize(vN),normalize(cameraPosition-vP)));
  float rim=pow(max(1.-ndv,0.),1.4);
  float th=uKeep*1.25;float keep=1.-smoothstep(th-.25,th,h);
- float a=smoothstep(.12,.65,v)*(.22+.78*rim)*softDepth(vZ,2.)*keep*uGain;
- gl_FragColor=vec4(ramp3(.15+v*.7)*a*1.1,a);}`,
+ float a=smoothstep(.12,.65,v)*(.3+.7*rim)*softDepth(vZ,2.)*keep*uGain;
+ vec3 col=mix(uRim*.85,ramp3(.3+v*.6),smoothstep(.25,.85,v));
+ gl_FragColor=vec4(col*.8,min(a*1.5,.95));}`,
 };
 
 /** The inner funnel's bright core: a narrow HDR column with upward-scrolling streaks. */
@@ -73,8 +74,8 @@ void main(){vec2 p=(vUv-.5)*24.;float r=length(p);float a=length(p)>1e-4?atan(p.
  float R2=4.+max(uAge-uActive,0.)*9.;
  float gust=smoothstep(.55,0.,abs(r-R2))*step(uActive,uAge)*(1.-smoothstep(uActive,uLinger,uAge));
  float v=clamp((ring+ticks)*gather+gust,0.,1.);
- float al=clamp(v+dust*.55,0.,1.);
- gl_FragColor=vec4(mix(vec3(.55,.62,.6)*dust,ramp3(.4+.6*v)*v,step(.001,v)),al);}`,
+ float al=clamp(v+dust*.9,0.,1.);
+ gl_FragColor=vec4(mix(vec3(.3,.38,.34)*dust,ramp3(.4+.6*v)*v,step(.001,v)),al);}`,
 };
 
 /** Instanced leaves orbiting the funnel at different heights, tumbling, in the vertex shader. */
@@ -87,7 +88,7 @@ void main(){float h=aSeed.x;float spd=.7+aSeed.z;
  float rad=(.9+h*4.8)*(.7+.5*aSeed.w)*uRise;
  vec3 c=vec3(cos(ang)*rad,h*uHeight*uRise+sin(uT*3.+aSeed.y*9.)*.4,sin(ang)*rad);
  float sa=uT*(4.+5.*aSeed.z)+aSeed.w*6.2831;float ca=cos(sa),sn=sin(sa);
- vec3 q=position*1.6;q=vec3(q.x*ca-q.z*sn,q.y,q.x*sn+q.z*ca);
+ vec3 q=position*1.9;q=vec3(q.x*ca-q.z*sn,q.y,q.x*sn+q.z*ca);
  float sb=uT*3.+aSeed.x*6.;q=vec3(q.x,q.y*cos(sb)-q.z*sin(sb),q.y*sin(sb)+q.z*cos(sb));
  float th=uKeep*1.25;float keep=1.-smoothstep(th-.25,th,h);
  vShade=.45+.55*max(dot(normalize(normal),normalize(vec3(.3,.9,.4))),0.);vLife=keep*smoothstep(0.,.2,uRise);
