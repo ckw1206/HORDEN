@@ -13,11 +13,8 @@ import {
   ConeGeometry,
   CylinderGeometry,
   Group,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
   Mesh,
   PlaneGeometry,
-  PointLight,
   Quaternion,
   Scene,
   SphereGeometry,
@@ -29,6 +26,7 @@ import {
 } from "three";
 import { VFX_LOW_PARTICLE_FRAC, VFX_REDUCED_FLASH_MULT } from "./constants";
 import { FLIP } from "./layer";
+import { clamp01, ground, instanced, outCubic, outExpo } from "./ult-build";
 import { ultEndS, ultImpactAtS } from "./ult-data";
 import type { UltBuilder, UltCast, UltFx, UltFxEnv, UltPost } from "./ult-fx";
 import {
@@ -58,38 +56,6 @@ const FALL_BACK_M = 9;
 /** The seconds the fall holds before the impact's hit-stop beat, and the fireball plume's flipbook row. */
 const FLIPBOOK_ROW = FLIP.explosion / 8;
 const SMOKE_ROW = FLIP.smoke / 8;
-
-const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
-const outExpo = (t: number): number => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
-const outCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
-
-/** A deterministic stream, so two casts of the one build draw the same particles. */
-function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function instanced(base: BufferGeometry, count: number, seed: number): InstancedBufferGeometry {
-  const g = new InstancedBufferGeometry();
-  g.index = base.index;
-  g.setAttribute("position", base.getAttribute("position"));
-  const normal = base.getAttribute("normal");
-  if (normal !== undefined) g.setAttribute("normal", normal);
-  const uv = base.getAttribute("uv");
-  if (uv !== undefined) g.setAttribute("uv", uv);
-  const rand = seeded(seed);
-  const seeds = new Float32Array(count * 4);
-  for (let i = 0; i < seeds.length; i += 1) seeds[i] = rand();
-  g.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 4));
-  g.instanceCount = count;
-  return g;
-}
 
 export const meteorBuilder: UltBuilder = {
   skillId: "pyre_cataclysm",
@@ -207,8 +173,6 @@ export const meteorBuilder: UltBuilder = {
     const flash = addOwn(new SphereGeometry(1, 32, 20), flashMat, 4);
 
     // Environment: ground SDF decals.
-    const ground = (size: number, y: number): BufferGeometry =>
-      new PlaneGeometry(size, size).rotateX(-Math.PI / 2).translate(0, y, 0);
     const runeMat = ultMaterial(
       shared,
       ramp,
@@ -274,7 +238,7 @@ export const meteorBuilder: UltBuilder = {
 
     // The one pre-pooled light: parked at intensity 0. The stage keeps it in the scene, outside the
     // group, so hiding the group never changes the scene's light count (a recompile of every lit program).
-    const light = new PointLight(0xff6a1f, 0, 30, 2);
+    const light = env.light;
 
     const post: UltPost = {
       centre: new Vector3(),
@@ -310,6 +274,7 @@ export const meteorBuilder: UltBuilder = {
         back.setFromUnitVectors(FORWARD, tail.copy(dir).negate());
         post.centre.set(cast.x, cast.y + 1.2, cast.z);
         group.visible = true;
+        light.color.setHex(0xff6a1f);
       },
       update(t: number, reduced: boolean): void {
         if (t >= endS || t < 0) {

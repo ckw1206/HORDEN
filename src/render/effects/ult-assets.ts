@@ -28,6 +28,15 @@ const CLUMP_OFFSETS: readonly (readonly [number, number, number])[] = [
   [0.5, 0.15, 0.1],
   [-0.3, 0.3, 0.45],
 ];
+/** The other built meshes, by file stem. */
+const MODEL_STEMS = [
+  "tornado_funnel",
+  "tornado_leaf",
+  "sundering_crescent",
+  "rock_slab",
+  "maw_jaw",
+  "maw_thorn",
+] as const;
 const FLIPBOOK_URL = new URL("./assets/flipbook/flipbook.png", import.meta.url).href;
 
 /** The geometry of the first mesh under `root`; throws, naming `url`, when there is none. */
@@ -58,6 +67,13 @@ export async function loadUltAssets(): Promise<UltAssets> {
     loadGltfAsset(ROCK_URL),
     ...CHUNK_URLS.map((url) => loadGltfAsset(url)),
   ]);
+  const models: Record<string, BufferGeometry> = {};
+  await Promise.all(
+    MODEL_STEMS.map(async (stem) => {
+      const url = new URL(`./assets/ultimates/${stem}.glb`, import.meta.url).href;
+      models[stem] = firstGeometry((await loadGltfAsset(url)).scene, url);
+    }),
+  );
   // The three chunk variants merge into one clump, so one instanced draw flies all of them.
   const parts = chunks.map((c, i) => {
     const src = firstGeometry(c.scene, CHUNK_URLS[i]!);
@@ -75,5 +91,6 @@ export async function loadUltAssets(): Promise<UltAssets> {
     rock: firstGeometry(rock!.scene, ROCK_URL),
     chunk: clump,
     flipbook: await loadFlipbook(),
+    models,
   };
 }

@@ -2,7 +2,7 @@
 // (a cast allocates nothing and dispose frees everything), their registry matches the sets,
 // and their shaders write finite values (R-29.13).
 import { describe, expect, it } from "vitest";
-import { pyreCataclysm } from "@/content/abilities";
+import { pyreCataclysm, sunderingArc } from "@/content/abilities";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -42,7 +42,26 @@ function assets(): UltAssets {
     "color",
     new Float32BufferAttribute(new Float32Array(rock.getAttribute("position").count * 4), 4),
   );
-  return { rock, chunk: new IcosahedronGeometry(0.3, 0), flipbook: new Texture() };
+  const model = (): BufferGeometry => {
+    const g = new IcosahedronGeometry(0.4, 0);
+    g.setAttribute(
+      "color",
+      new Float32BufferAttribute(new Float32Array(g.getAttribute("position").count * 4), 4),
+    );
+    return g;
+  };
+  const models: Record<string, BufferGeometry> = {};
+  for (const stem of [
+    "tornado_funnel",
+    "tornado_leaf",
+    "sundering_crescent",
+    "rock_slab",
+    "maw_jaw",
+    "maw_thorn",
+  ]) {
+    models[stem] = model();
+  }
+  return { rock, chunk: new IcosahedronGeometry(0.3, 0), flipbook: new Texture(), models };
 }
 
 const withinBounds = (t: UltTimeline): boolean =>
@@ -82,7 +101,9 @@ describe("staged ultimates — R-25.14", () => {
   it("R-25.14: staged sets and ultimate records match one to one, within R-25.11's bounds", () => {
     const staged = VFX_SETS.filter((s) => s.staged === true).map((s) => s.skillId);
     expect(staged.length).toBeGreaterThan(0);
-    expect([...staged].sort()).toEqual(ULT_DEFS.map((d) => d.skillId).sort());
+    // A skill with no primitive set (the summon) has a record and no staged set.
+    const withSets = ULT_DEFS.filter((d) => VFX_SETS.some((s) => s.skillId === d.skillId));
+    expect([...staged].sort()).toEqual(withSets.map((d) => d.skillId).sort());
     for (const def of ULT_DEFS) {
       expect(ULT_BUILDERS.filter((b) => b.skillId === def.skillId)).toHaveLength(1);
       expect(withinBounds(def.timeline)).toBe(true);
@@ -95,6 +116,8 @@ describe("staged ultimates — R-25.14", () => {
 
   it("R-5.13: the staged ultimate's damage radius matches its content record", () => {
     expect(ULT_DEFS[0]!.radiusM).toBe(pyreCataclysm.radiusM);
+    const arc = ULT_DEFS.find((d) => d.skillId === "sundering_arc")!;
+    expect(arc.radiusM).toBe(sunderingArc.radiusM);
   });
 
   it("R-25.14: a cast plays within the draw-call budget with one parked light, and ends clean", () => {
@@ -113,6 +136,13 @@ describe("staged ultimates — R-25.14", () => {
     expect(stage.drawCalls).toBe(0);
     expect(stage.post).toBeNull();
     expect(lights[0]!.intensity).toBe(0);
+    // Every record stays within its own declared draw calls and the stage budget, and ends clean.
+    for (const def of ULT_DEFS) {
+      expect(stage.cast(def.skillId, 0, 0, 0, 0.7, 0, 10)).toBe(true);
+      expect(runToEnd(stage)).toBeLessThanOrEqual(def.drawCalls);
+      expect(stage.active).toBe(false);
+      expect(lights[0]!.intensity).toBe(0);
+    }
   });
 
   it("R-25.14: after the active phase only the ground cracks and embers draw, and the light is released", () => {

@@ -3204,3 +3204,13 @@
 - **Rulebook:** R-5.19 added; R-25.14 amended.
 - **Evidence:** `tests/unit/abilities/ultimates.test.ts`, `tests/render/vfx/ult-stage.test.ts`, `tools/vfx/capture-ultimate.mjs` (contrast check).
 - **Reversal:** remove `impactDelayS`; revert the render commit.
+
+## D-631 — Staged ultimate warm-up and impact layering
+- **Decision:** the flipbook image is awaited before the stage precompiles, the warm-up frame also runs the distortion pass once, the debris is one instanced draw of a merged clump of meteor_chunk_a/b/c, the rune ring is scaled to UltDef.radiusM (R-5.13).
+- **Evidence:** `PROFILE=1 node tools/vfx/capture-ultimate.mjs` shows no frame above 12 ms after the cast (before: 300 ms at the impact frame and 29-37 ms at frame 9).
+- **Reversal:** revert the commit.
+
+## D-632 — Gale, Arc and Maw staged
+- **Decision:** `quickening_gale` (self buff, tornado, no damage, so no delay), `sundering_arc` (cone, `impactDelayS` 0.7 delays the cone strike as one sector zone wave, R-5.19) and `verdant_maw` (summon; `impactDelayS` 0.9 delays only its damage zone, the summon entity itself still spawns at the cast: owner to confirm whether the entity spawn should also be delayed) are staged; models come from `assets/ultimates/*.glb` through `UltAssets.models`; one light shared by all staged ultimates.
+- **Evidence:** `tests/render/vfx/ult-stage.test.ts`, `tests/unit/abilities/ultimates.test.ts`, frames `docs/design/23-mockups/ingame/`.
+- **Reversal:** revert the commits.

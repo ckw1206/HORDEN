@@ -49,7 +49,7 @@ export const VFX_SETS: readonly VfxSetDef[] = [
   set("swiftshot", "needle", "physical", { castS: 0.06, travelS: 0.2, impactS: 0.12 }),
   set("tide_lance", "spear", "water", { castS: 0.12, travelS: 0.3, impactS: 0.25 }),
   set("umbral_darts", "dart_fan", "shadow", { castS: 0.1, travelS: 0.3, impactS: 0.2 }),
-  set("quickening_gale", "orbit_ribbons", "wind", { castS: 0.5, linger: SIM }),
+  set("quickening_gale", "orbit_ribbons", "wind", { castS: 0.5, linger: SIM, staged: true }),
   set("dash", "afterimage", "wind", { castS: 0.1, travelS: 0.15 }),
   set("ember_mote", "ember_orb", "fire", { castS: 0.08, travelS: 0.5, impactS: 0.15 }),
   set("cinder_bolt", "smoke_bolt", "fire", { castS: 0.1, travelS: 0.25, impactS: 0.3 }),
@@ -77,6 +77,7 @@ export const VFX_SETS: readonly VfxSetDef[] = [
     travelS: 0.25,
     impactS: 0.6,
     linger: authored(1.2),
+    staged: true,
   }),
   set("leap", "shockwave", "physical", {
     castS: 0.12,

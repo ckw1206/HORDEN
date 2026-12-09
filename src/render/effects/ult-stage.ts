@@ -7,15 +7,23 @@
  * ({@link ULT_DEFS} and {@link ULT_BUILDERS}); a cast looks the skill up and never branches on it.
  */
 
-import { Group, type Camera, type Scene, type WebGLRenderer } from "three";
+import { Group, PointLight, type Camera, type Scene, type WebGLRenderer } from "three";
 import { ULT_DEFS, ultEndS, ultImpactAtS, ultIndex } from "./ult-data";
 import type { UltAssets, UltCast, UltFx, UltPost } from "./ult-fx";
+import { arcBuilder } from "./ult-arc";
+import { galeBuilder } from "./ult-gale";
+import { mawBuilder } from "./ult-maw";
 import { meteorBuilder } from "./ult-meteor";
 import { createUltShared, rampOf, type UltShared } from "./ult-material";
 import type { UltBuilder } from "./ult-fx";
 
 /** The builders, one per entry of {@link ULT_DEFS}: adding an ultimate is one record and one line here. */
-export const ULT_BUILDERS: readonly UltBuilder[] = [meteorBuilder];
+export const ULT_BUILDERS: readonly UltBuilder[] = [
+  meteorBuilder,
+  galeBuilder,
+  arcBuilder,
+  mawBuilder,
+];
 
 /** What a run reads of the stage. */
 export interface UltStage {
@@ -67,6 +75,9 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
   const root = new Group();
   const shared = createUltShared(near, far);
   const fxs: (UltFx | null)[] = ULT_DEFS.map(() => null);
+  // R-25.14: one light for every staged ultimate, parked at intensity 0 and kept in the scene.
+  const light = new PointLight(0xff6a1f, 0, 30, 2);
+  root.add(light);
   let playing = -1;
   let ageS = 0;
   let built = false;
@@ -87,9 +98,7 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
       return playing >= 0 ? fxs[playing]!.post : null;
     },
     get lightCount(): number {
-      let n = 0;
-      for (const fx of fxs) if (fx !== null) n += 1;
-      return n;
+      return 1;
     },
     build(assets: UltAssets): void {
       if (built) return;
@@ -97,9 +106,9 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
       shared.uFlip.value = assets.flipbook;
       ULT_DEFS.forEach((def, i) => {
         const builder = ULT_BUILDERS.find((b) => b.skillId === def.skillId)!;
-        const fx = builder.build({ def, shared, ramp: rampOf(def.colour), assets, lowTier });
+        const fx = builder.build({ def, shared, ramp: rampOf(def.colour), assets, lowTier, light });
         fxs[i] = fx;
-        root.add(fx.group, fx.light);
+        root.add(fx.group);
       });
       built = true;
     },
@@ -123,7 +132,15 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
         fromX = Math.sin(yaw);
         fromZ = Math.cos(yaw);
       }
-      const cast: UltCast = { x: lx, y, z: lz, fromX, fromZ };
+      const cast: UltCast = {
+        x: lx,
+        y,
+        z: lz,
+        fromX,
+        fromZ,
+        aimX: Math.sin(yaw),
+        aimZ: Math.cos(yaw),
+      };
       fxs[i]!.start(cast);
       playing = i;
       ageS = 0;
@@ -155,6 +172,7 @@ export function createUltStage(near: number, far: number, lowTier: boolean): Ult
         assetsHeld.rock.dispose();
         assetsHeld.chunk.dispose();
         assetsHeld.flipbook.dispose();
+        for (const key of Object.keys(assetsHeld.models)) assetsHeld.models[key]!.dispose();
         assetsHeld = null;
       }
       playing = -1;

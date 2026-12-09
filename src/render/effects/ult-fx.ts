@@ -22,6 +22,8 @@ export interface UltAssets {
   readonly chunk: BufferGeometry;
   /** The baked flipbook atlas, greyscale in R (`assets/flipbook`). */
   readonly flipbook: Texture;
+  /** The other built meshes by file stem (`tornado_funnel`, `maw_jaw`, ...), loaded for every ultimate. */
+  readonly models: Readonly<Record<string, BufferGeometry>>;
 }
 
 /** What a builder reads. */
@@ -32,6 +34,8 @@ export interface UltFxEnv {
   readonly assets: UltAssets;
   /** The LOW tier keeps `VFX_LOW_PARTICLE_FRAC` of its particles. */
   readonly lowTier: boolean;
+  /** The one pre-pooled light every staged ultimate shares (R-25.14), parked at intensity 0. */
+  readonly light: PointLight;
 }
 
 /** Where and from which side a cast lands. */
@@ -43,6 +47,9 @@ export interface UltCast {
   /** Unit horizontal direction from the impact point toward where the fall begins. */
   readonly fromX: number;
   readonly fromZ: number;
+  /** Unit horizontal direction of the cast's aim (the cone's axis). */
+  readonly aimX: number;
+  readonly aimZ: number;
 }
 
 /** What the shared post pass reads each frame: world-space, the rig converts it to the screen. */
@@ -62,7 +69,7 @@ export interface UltPost {
 /** One built staged ultimate. */
 export interface UltFx {
   readonly group: Group;
-  /** The one pre-pooled light, parked at intensity 0. */
+  /** The shared light (`UltFxEnv.light`), parked at intensity 0. */
   readonly light: PointLight;
   readonly post: UltPost;
   /** Draw calls this frame (visible meshes). */

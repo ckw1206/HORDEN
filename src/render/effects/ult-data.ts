@@ -48,6 +48,30 @@ export const ULT_DEFS: readonly UltDef[] = [
     radiusM: 10,
     landAheadM: 0,
   },
+  {
+    skillId: "quickening_gale",
+    colour: "wind",
+    timeline: { castS: 0.5, travelS: 0.7, activeS: 2.3, lingerS: 3.9 },
+    drawCalls: 8,
+    radiusM: 4,
+    landAheadM: 0,
+  },
+  {
+    skillId: "sundering_arc",
+    colour: "physical",
+    timeline: { castS: 0.45, travelS: 0.25, activeS: 0.5, lingerS: 1.4 },
+    drawCalls: 7,
+    radiusM: 8,
+    landAheadM: 0,
+  },
+  {
+    skillId: "verdant_maw",
+    colour: "poison",
+    timeline: { castS: 0.4, travelS: 0.5, activeS: 1.2, lingerS: 2.2 },
+    drawCalls: 8,
+    radiusM: 2.6,
+    landAheadM: 0,
+  },
 ];
 
 const BY_SKILL = new Map<string, number>();

@@ -1004,20 +1004,20 @@ describe("createRunRenderer — kill shots, element tint and skill effects (R-24
     expect(meshesFor("cinder_bolt")).not.toEqual(meshesFor("flame_nova"));
   });
 
-  it("R-25.12: a cast's heading reaches its linger: a cone's fissure turns with the caster", () => {
+  it("R-25.12: a cast's heading reaches its linger: a line's spikes turns with the caster", () => {
     /** Every effect part's ground position once the cast and flight are over and only the linger draws. */
     const lingerAt = (rotY: number): number[][] => {
       const renderer = mount();
       const snap = makeSnapshot([], { tick: 1, alpha: 0, player: { index: 9999, rotY } });
       renderer.draw(snap, 0, null);
       renderer.skillCast?.({
-        skillId: "sundering_arc",
+        skillId: "thornline_eruption",
         x: 0,
         y: 0,
         z: 0,
         targetHandle: NULL_HANDLE,
       });
-      for (let i = 0; i < 45; i += 1) renderer.draw(snap, 1 / 60, null);
+      for (let i = 0; i < 15; i += 1) renderer.draw(snap, 1 / 60, null);
       const out: number[][] = [];
       for (const m of effectMeshes()) {
         const a = m.instanceMatrix.array;

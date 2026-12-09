@@ -56,13 +56,13 @@ describe("R-25.4 effect pool", () => {
 
   it("R-25.4: a crowd of impacts recycles only impacts, never the cast, flight or linger of the set", () => {
     const pool = createEffectPool();
-    expect(playCast(pool, "sundering_arc", 0, 0, 0, 0, 4, 0)).toBe(true);
-    expect(playLinger(pool, "sundering_arc", 0, 0, 0, 0, 0.3)).toBe(true);
+    expect(playCast(pool, "leap", 0, 0, 0, 0, 4, 0)).toBe(true);
+    expect(playLinger(pool, "leap", 0, 0, 0, 0, 0.3)).toBe(true);
     const phasesOf = () =>
       Array.from(pool.phase.slice(0, pool.live)).filter((p) => p !== PHASE_IMPACT).length;
     expect(phasesOf()).toBe(3);
     for (let k = 0; k < VFX_INSTANCES_PER_SET_MAX * 2; k += 1) {
-      playImpact(pool, "sundering_arc", 10 + k, k, 0, 2, 0);
+      playImpact(pool, "leap", 10 + k, k, 0, 2, 0);
     }
     expect(pool.live).toBe(VFX_INSTANCES_PER_SET_MAX);
     expect(phasesOf()).toBe(3);
@@ -105,7 +105,7 @@ describe("R-25.1 / R-25.3 playing a set", () => {
     const pool = createEffectPool();
     // A melee or burst skill with a travel phase flies it; a projectile skill draws its body on the
     // projectile instead (R-32.2), so only its cast plays here.
-    expect(playCast(pool, "sundering_arc", 0, 0, 0, 3, 0, 0)).toBe(true);
+    expect(playCast(pool, "leap", 0, 0, 0, 3, 0, 0)).toBe(true);
     expect(pool.live).toBe(2);
     expect(playCast(pool, "swiftshot", 0, 0, 0, 3, 0, 0)).toBe(true);
     expect(pool.live).toBe(3);
@@ -138,7 +138,6 @@ describe("R-25.3 linger lifetimes come from the content record", () => {
       expect(playLingerAtCast(pool, skill, 0, 0, 0, tx, tz, has)).toBe(true);
       return pool.life[0]!;
     };
-    expect(life("quickening_gale")).toBeCloseTo(6);
     expect(life("deep_current")).toBeCloseTo(4);
     expect(life("stone_eruption")).toBeCloseTo(3);
     expect(life("flame_nova")).toBeCloseTo(0.4); // authored
