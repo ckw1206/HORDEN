@@ -55,7 +55,7 @@ describe("toon body material — 09 §10.9", () => {
     expect(material.gradientMap).toBe(map);
   });
 
-  it("adds a rim term in rim at PRES_RIM_STRENGTH to the toon fragment stage", () => {
+  it("adds a rim term in the rim token at PRES_RIM_STRENGTH to the toon fragment stage", () => {
     const material = createToonMaterial(createGradientMap());
     const shader = {
       uniforms: {} as Record<string, { value: unknown }>,
