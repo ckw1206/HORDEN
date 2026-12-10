@@ -320,27 +320,32 @@ function infernoMaelstrom(env: SkillEnv): SkillFx {
 
 const SPORE_FRAGMENT = /* glsl */ `${BODY_FRAME}
 void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float x=p.x;
- float along=clamp(-x/tail,0.,1.);
- float rc=length(p);float orb=smoothstep(1.,.5,rc);
- float swirl=fbm(vec3(p*1.6+vec2(uTime*1.5,0.),vS.x));
+ float along=clamp(-x/tail,0.,1.);float rc=length(p);
+ float swirl=fbm(vec3(p*1.4+vec2(uTime*1.5,0.),vS.x));
+ float orb=smoothstep(1.,.55,rc);
+ float cloud=smoothstep(2.2,.5,length(vec2(p.x*.6,p.y))+.7*(swirl-.5))*(1.-.5*along);
  float tend=0.;for(int k=0;k<3;k++){float fk=float(k);
   float yy=sin(x*2.4-uTime*9.+fk*2.1)*(.25+.5*along)*(1.+fk*.3);
   tend=max(tend,smoothstep(.2,0.,abs(p.y-yy))*(x<0.?1.:0.)*(1.-along)*step(-tail,x));}
- float v=clamp(orb*(.35+.5*swirl)+tend*.7,0.,1.);float sd=softDepth(vZ,.5);
- vec3 rgb=ramp3(v)*(orb+tend*.8)+ramp3(1.)*pow(max(1.-rc/.55,0.),2.)*.9+uRim*tend*.3;
- gl_FragColor=vec4(rgb*sd,clamp(orb*.9+tend*.6,0.,1.)*(.85-.4*smoothstep(.5,1.,v))*sd);}`;
+ float rimGlow=smoothstep(.25,0.,abs(rc-1.05))*.8;float sd=softDepth(vZ,.5);
+ vec3 rgb=uRim*cloud*.5+ramp3(.85)*orb*1.2+ramp3(1.)*pow(max(1.-rc/.6,0.),2.)*1.1+ramp3(.55)*(tend*.6+rimGlow);
+ gl_FragColor=vec4(rgb*sd,clamp(cloud*.85+orb+tend*.5,0.,1.)*sd);}`;
 
 const CLOUD_FRAGMENT = /* glsl */ `
 uniform float uRow;
-void main(){float cov=flipCover(vUv,uRow,vT);float a=clamp(cov*1.3,0.,1.)*(1.-smoothstep(.4,1.,vT))*softDepth(vZ,1.);
- gl_FragColor=vec4(ramp3(.25+.45*cov)*a*.9+uRim*a*.2,a*.55);}`;
+void main(){float w=clamp(vA.z,0.,1.);
+ float nz=fbm(vec3((vUv-.5)*3.+vS.x*7.,uTime*.4));
+ float puff=smoothstep(1.,.15,length((vUv-.5)*2.)+.5*(nz-.5));
+ float cov=mix(flipCover(vUv,uRow,vT),puff,step(.5,w));
+ float a=clamp(cov*1.3,0.,1.)*(1.-smoothstep(.4,1.,vT))*mix(softDepth(vZ,1.),1.,w);
+ gl_FragColor=vec4(uRim*a*.55+ramp3(.55)*a*.1,clamp(a*1.2,0.,1.)*.85);}`;
 
 const PUDDLE_FRAGMENT = /* glsl */ `
 void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float n=fbm(vec3(p*2.4,vS.x*5.));
  float e=1.-exp(-8.*vAge);float disc=smoothstep(e,e-.25,r+.35*n);float life=1.-smoothstep(.55,1.,vT);
  float rimBand=smoothstep(.12,0.,abs(r+.35*n-e*.9))*life;
  float bub=smoothstep(.07,.02,length(fract(p*3.+vS.xy*7.)-.5)-.18+.12*sin(uTime*5.+p.x*9.))*disc*.6;
- gl_FragColor=vec4(uRim*disc*.45*life+ramp3(.4+.4*rimBand)*(rimBand*.9+bub*.5*life),disc*.55*life);}`;
+ gl_FragColor=vec4(uRim*disc*.6*life+ramp3(.8)*(rimBand*1.3+bub*1.2*life),clamp(disc*.8*life+rimBand*.5,0.,1.));}`;
 
 function creepingBlight(env: SkillEnv): SkillFx {
   return boltFx(env, {
@@ -350,14 +355,15 @@ function creepingBlight(env: SkillEnv): SkillFx {
     r0: 0.2,
     fragment: SPORE_FRAGMENT,
     moteLook: [0.4, 1.6, 2, 0.9],
+    pathTrailS: 0.06,
     motion: [1.2, -0.4, 1, 0.8],
     size: [0.2, 0.06, 4, 0.3],
-    trailKeep: 4,
+    trailKeep: 6,
     burstCount: 8,
     burstMotion: [2.2, -1.5, 1.4, 0.7],
     burstSize: [0.2, 0.06, 0, 0.4],
     plume: CLOUD_FRAGMENT,
-    plumeSize: [0.6, 0.6, 1.3, 0.3],
+    plumeSize: [0.7, 1.2, 2.2, 0.3],
     plumeUniforms: { uRow: { value: SMOKE_ROW } },
     groundFragment: PUDDLE_FRAGMENT,
     groundRadius: 0.9,
