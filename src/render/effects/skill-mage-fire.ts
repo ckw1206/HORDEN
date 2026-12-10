@@ -65,22 +65,13 @@ void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float x=p.x;float rc=len
  float n=fbm(vec3(x*.45+uTime*3.,p.y*.9,uTime*.7+vS.x));
  float sm=clamp(1.-abs(p.y)/(wid*(.5+.8*n)),0.,1.)*(1.-along)*step(x,0.);
  float em=smoothstep(.68,.92,fbm(vec3(x*1.4+uTime*9.,p.y*2.5,3.+vS.x)))*sm;
- float halo=pow(max(1.-rc/2.6,0.),2.);float sd=softDepth(vZ,.5);
+ float halo=pow(max(1.-rc/1.5,0.),2.);float sd=softDepth(vZ,.5);
  vec3 core=mix(ramp3(.3)*.9,uRim*.6,rimBand)+ramp3(.75)*lava*1.8;
  vec3 rgb=uRim*sm*.55+ramp3(.5+.45*em)*em*1.8+core*disc+ramp3(.75)*halo*.5;
  gl_FragColor=vec4(rgb*sd,clamp(sm*.7+disc,0.,1.)*sd);}`;
 
-/** The impact plume: baked smoke (dark) under the baked flame (additive). */
-const PLUME_FRAGMENT = /* glsl */ `
-uniform float uRowSmoke;uniform float uRowFlame;
-void main(){float cs=flipCover(vUv,uRowSmoke,vT);float cf=flipCover(vUv,uRowFlame,min(vT*1.7,1.));
- float fire=cf*(1.-smoothstep(0.,.5,vT));float sd=softDepth(vZ,1.);
- float smk=clamp(cs*1.3,0.,1.)*(1.-smoothstep(.35,1.,vT));
- vec3 rgb=uRim*smk*.45+ramp3(.4+.5*cf)*fire*1.7*uFlash;
- gl_FragColor=vec4(rgb*sd,(smk*.62+fire*.35)*sd);}`;
-
 /**
- * Ember Mote's puff: saturated orange flame under dark curling smoke. `vA.z` flags a smoke-only
+ * The Mage fire bolts' puff: saturated orange flame under dark curling smoke. `vA.z` flags a smoke-only
  * wisp (dropped along the flight path or rising off the hit).
  */
 const EMBER_PLUME_FRAGMENT = /* glsl */ `
@@ -274,11 +265,13 @@ export const cinderBoltBuilder: SkillBuilder = {
       motion: [2.6, 1.5, 0.8, 0.7],
       size: [0.2, 0.03, 5, 0.34],
       trailKeep: 5,
+      pathTrailS: 0.04,
+      moteLook: [0.1, 1.8, 0, 1],
       burstCount: 10,
       burstMotion: [7, 9, 1.2, 0.55],
-      burstSize: [0.18, 0.03, 0, 0],
-      plume: PLUME_FRAGMENT,
-      plumeSize: [0.55, 1.1, 2.2, 0.5],
+      burstSize: [0.28, 0.05, 0, 0.5],
+      plume: EMBER_PLUME_FRAGMENT,
+      plumeSize: [0.9, 1.5, 3.0, 0.6],
       plumeUniforms: { uRowSmoke: { value: SMOKE_ROW }, uRowFlame: { value: FLAME_ROW } },
       groundFragment: SCORCH_RING_FRAGMENT,
       groundRadius: 0.95,
