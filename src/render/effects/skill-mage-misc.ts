@@ -255,16 +255,21 @@ const VORTEX_FRAGMENT = /* glsl */ `varying vec3 vP;varying vec3 vN;varying floa
 void main(){float n=fbm(vec3(vUv.x*5.+vH*3.*vA.y+uTime*3.*vA.y,vH*2.5-uTime*2.5,vS.x));
  float v=clamp(n*1.5-vH*.8,0.,1.);vec3 toCam=cameraPosition-vP;float cl=length(toCam);
  float fres=pow(max(dot(vN,cl>1e-4?toCam/cl:vN),0.)*.5+.5,1.1);
- float a=smoothstep(.12,.5,v)*fres*softDepth(vZ,.6)*(1.-vH*.5)*vA.x;
- gl_FragColor=vec4(ramp3(v)*a+uRim*a*.2,a*(.7-.4*smoothstep(.4,.9,v)));}`;
+ float a=smoothstep(.08,.4,v)*fres*softDepth(vZ,.6)*(1.-vH*.4)*vA.x;
+ float hx=abs(fract(vUv.x*3.+vH*2.*vA.y-uTime*.8*vA.y)-.5);float helix=smoothstep(.2,.1,hx)*(1.-vH*.5);
+ gl_FragColor=vec4(ramp3(.2+.7*smoothstep(.4,.95,v))*a*smoothstep(.35,.9,v)*1.2+uRim*a*.9+ramp3(1.)*helix*a*.9,clamp(a*1.1,0.,1.));}`;
 
 /** The reach ring at the record's radius, with embers circling it. */
 const AURA_RING_FRAGMENT = /* glsl */ `
 void main(){vec2 p=(vUv-.5)*2.*1.1;float r=length(p);float an=r>1e-4?atan(p.y,p.x):0.;
- float band=smoothstep(.06,0.,abs(r-.97));
+ float band=smoothstep(.1,0.,abs(r-.96));
  float fleck=smoothstep(.55,.9,fbm(vec3(cos(an)*4.,sin(an)*4.,uTime*1.5)))*band;
  float fade=vA.x*smoothstep(0.,.3,vAge);
- gl_FragColor=vec4((ramp3(.35+.5*fleck)*(band*.35+fleck*1.4)+uRim*band*.2)*fade,band*.25*fade);}`;
+ float scorch=smoothstep(1.,.35,r)*.22;
+ gl_FragColor=vec4((ramp3(.35+.5*fleck)*(band*.9+fleck*2.)+uRim*(band*.5+scorch))*fade,clamp(band*.8+scorch,0.,1.)*fade);}`;
+
+/** Embers circling the Mage while the aura lasts (a body-region mote swarm, mode 3). */
+const ORBIT_EMBERS = 12;
 
 function infernoMaelstrom(env: SkillEnv): SkillFx {
   const def = recordOf("inferno_maelstrom");
@@ -290,11 +295,13 @@ function infernoMaelstrom(env: SkillEnv): SkillFx {
   });
   const embers = env.layer({
     kind: "motes",
-    capacity: 40,
-    uniforms: moteUniforms([2.4, 0, 1.2, 0.5], [0.13, 0.02, 0, 0.8], [0.5, 2, 0, 1.1]),
+    capacity: 40 + ORBIT_EMBERS,
+    bodyCap: ORBIT_EMBERS,
+    uniforms: moteUniforms([2.4, 0, 1.2, 0.5], [0.24, 0.05, 0, 0.8], [0.5, 2, 0, 1.1]),
     fragment: MOTE_FRAGMENT,
     order: 7,
   });
+  const orbitN = env.lowTier ? ORBIT_EMBERS / 2 : ORBIT_EMBERS;
   let until = -1;
   let since = 0;
   return {
@@ -312,6 +319,7 @@ function infernoMaelstrom(env: SkillEnv): SkillFx {
       vortex.pushBody(px, py, pz, since, fade, 1, 1.15, 0);
       vortex.pushBody(px, py, pz, since, fade, -1, 0.8, 0);
       ring.pushBody(px, py, pz, since, fade, 0, radius, 0);
+      for (let k = 0; k < orbitN; k += 1) embers.pushBody(px, py, pz, 0, 0, 0, radius * 0.9, 3);
     },
   };
 }
