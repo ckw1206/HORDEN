@@ -58,7 +58,7 @@ root (feet-centre pivot)
 The only joint names are `head`, `arm_l`, `arm_r`, `leg_l`, `leg_r` and `tail` (`JOINT_NAMES`
 in `render/models/joints`). A joint is a pivot (a point in the model frame) and the parts that
 turn about it; each joint has one axis: `X` for `head`, the arms and the legs (a swing
-fore-aft), `Y` for `tail` (a sway). A held prop (a bow, a staff, an axe) is a part of its
+fore-aft), `Y` for `tail` (a sway). A held prop (a bow, a staff, a sword and shield) is a part of its
 hand's arm joint, so it moves with the hand.
 
 A joint's angle at any instant is the sum of three channels (`R-27.3`):

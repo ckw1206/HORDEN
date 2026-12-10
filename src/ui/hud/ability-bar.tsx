@@ -15,7 +15,7 @@
 import type { CSSProperties } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
-import { GameIcon, InputPrompt } from "../root/kit";
+import { dashIconSrc, GameIcon, InputPrompt, SkillIconImg, skillIconSrc } from "../root/kit";
 import {
   selectActiveAbilities,
   selectArrowAttribute,
@@ -35,6 +35,24 @@ import {
   type UltimateView,
 } from "./ability-view";
 import { buildDashView } from "./run-extras-view";
+
+/**
+ * A slot's picture: the v2 full-colour icon card when the ability has one (it fills the navy well),
+ * otherwise its game-icon in ink on the element tile.
+ */
+function SlotArt(props: {
+  readonly iconId: string | null;
+  readonly name: string;
+  readonly size: number;
+}) {
+  const src = skillIconSrc(props.iconId);
+  if (src !== null) return <SkillIconImg src={src} />;
+  return (
+    <span className="hz-slot-art" aria-hidden="true">
+      <GameIcon iconId={props.iconId} name={props.name} size={props.size} />
+    </span>
+  );
+}
 
 /** The slots of a view. Pure: the same slots always render the same markup. */
 export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlotView[] }) {
@@ -64,15 +82,14 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
             aria-label={`${slot.name}, ${strings.levelShort} ${slot.level}`}
             data-testid={`hud-ability-slot-${slot.index}`}
             data-state="filled"
+            data-icon={skillIconSrc(slot.iconId) === null ? undefined : "card"}
             data-el={slot.element ?? undefined}
             data-ability-id={slot.abilityId}
             data-level={slot.level}
             data-cooling={slot.cooldownPct > 0 ? "true" : "false"}
             style={{ "--hz-cooldown": slot.cooldownPct } as CSSProperties}
           >
-            <span className="hz-slot-art" aria-hidden="true">
-              <GameIcon iconId={slot.iconId} name={slot.name} size={34} />
-            </span>
+            <SlotArt iconId={slot.iconId} name={slot.name} size={34} />
             <span className="hz-slot-sweep" aria-hidden="true" />
             <span className="hz-slot-badge" aria-hidden="true">
               {slot.level}
@@ -106,13 +123,12 @@ export function UltimateSlotView({ view }: { readonly view: UltimateView }) {
       </span>
       <div
         className="hz-slot hz-slot-ult"
+        data-icon={skillIconSrc(view.iconId) === null ? undefined : "card"}
         data-el={view.element ?? undefined}
         data-cooling={view.cooldownPct > 0 ? "true" : "false"}
         style={{ "--hz-cooldown": view.cooldownPct } as CSSProperties}
       >
-        <span className="hz-slot-art" aria-hidden="true">
-          <GameIcon iconId={view.iconId} name={view.name} size={34} />
-        </span>
+        <SlotArt iconId={view.iconId} name={view.name} size={34} />
         <span className="hz-slot-sweep" aria-hidden="true" />
         {view.secondsText !== null ? (
           <span className="hz-slot-seconds" aria-hidden="true" data-testid="hud-ultimate-seconds">
@@ -223,36 +239,45 @@ export function FlashSlotView({
       </span>
       <div
         className="hz-slot hz-slot-flash"
+        data-icon={dashIconSrc(dashStyle) === null ? undefined : "card"}
         data-el="shadow"
         data-flash="true"
         data-spent={spent ? "true" : "false"}
         data-cooling={spent ? "true" : "false"}
         style={{ "--hz-cooldown": spent ? view.rechargeLeftPct : 0 } as CSSProperties}
       >
-        <span className="hz-slot-art" aria-hidden="true">
-          {dashStyle !== undefined && DASH_ICON_PATHS[dashStyle] !== undefined ? (
-            <svg
-              className="hz-dash-icon"
-              viewBox="0 0 18 16"
-              width="30"
-              height="27"
-              aria-hidden="true"
-              data-testid="hud-dash-icon"
-              data-dash-style={dashStyle}
-            >
-              <path
-                d={DASH_ICON_PATHS[dashStyle]}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          ) : (
-            <span className="hz-icon-mono">{label.slice(0, 2)}</span>
-          )}
-        </span>
+        {dashIconSrc(dashStyle) !== null ? (
+          <SkillIconImg
+            src={dashIconSrc(dashStyle)!}
+            testId="hud-dash-icon"
+            {...(dashStyle === undefined ? {} : { dashStyle })}
+          />
+        ) : (
+          <span className="hz-slot-art" aria-hidden="true">
+            {dashStyle !== undefined && DASH_ICON_PATHS[dashStyle] !== undefined ? (
+              <svg
+                className="hz-dash-icon"
+                viewBox="0 0 18 16"
+                width="30"
+                height="27"
+                aria-hidden="true"
+                data-testid="hud-dash-icon"
+                data-dash-style={dashStyle}
+              >
+                <path
+                  d={DASH_ICON_PATHS[dashStyle]}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            ) : (
+              <span className="hz-icon-mono">{label.slice(0, 2)}</span>
+            )}
+          </span>
+        )}
         <span className="hz-slot-sweep" aria-hidden="true" />
         {spent ? (
           <span className="hz-slot-seconds" aria-hidden="true" data-testid="hud-dash-seconds">

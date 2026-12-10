@@ -58,12 +58,12 @@ export const BASE_ITEMS: readonly BaseItemDef[] = [
     classId: "mage",
   },
   {
-    id: "ironroot_axe",
-    displayName: "Ironroot Axe",
-    nameZhHant: "鐵根戰斧",
+    id: "ironroot_sword_shield",
+    displayName: "Ironroot Sword & Shield",
+    nameZhHant: "鐵根刃盾",
     slot: "weapon",
     classId: "warrior",
-    weaponType: "axe",
+    weaponType: "sword_shield",
   },
   {
     id: "dawnsplitter_greatsword",

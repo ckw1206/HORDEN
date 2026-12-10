@@ -41,7 +41,7 @@ test.describe("@UIv2-camp Start and Camp", () => {
     await expect(page.getByTestId("roster-emberling")).toHaveAttribute("data-selected", "true");
     // R-20.1: the details window names the class and its role line.
     await expect(page.getByTestId("detail-class")).toContainText("Mage");
-    await expect(page.getByTestId("detail-class")).toContainText("Fragile, slow to cast");
+    await expect(page.getByTestId("detail-description")).toContainText("Fragile, slow to cast");
     // R-20.13: the class's attack range, read from the Mage record.
     await expect(page.getByTestId("detail-attack-range")).toHaveText("Attack range 16 m");
     await shot(page, "camp.png");

@@ -144,7 +144,7 @@ describe("R-16.5 the gear layer reaches the replay hash", () => {
     return stateHash(sim.world);
   };
   const axe: GearLevelled = {
-    baseId: "ironroot_axe",
+    baseId: "ironroot_sword_shield",
     rarity: "common",
     upgradeLevel: 0,
     affixes: [],

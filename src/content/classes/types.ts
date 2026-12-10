@@ -14,7 +14,7 @@ export interface ClassStatModifier {
 }
 
 /** `R-23.3` — the weapon types a class can hold. */
-export type WeaponType = "bow" | "staff" | "axe" | "greatsword";
+export type WeaponType = "bow" | "staff" | "sword_shield" | "greatsword";
 
 /** The class record (`R-20.1`): the stat block, the basic attack and the dash style. */
 export interface ClassDef {

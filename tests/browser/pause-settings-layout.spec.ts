@@ -64,14 +64,16 @@ function measure(page: Page): Promise<Fit> {
         sideScroll.push(`${name(el)} ${el.scrollWidth}>${el.clientWidth}`);
       }
     }
+    // The hub is zoomed (`--hz-hub-scale`): rects are in screen px, computed font sizes in design px.
+    const zoom = Number(getComputedStyle(panel).getPropertyValue("--hz-hub-scale")) || 1;
     const tallLabels: string[] = [];
     const narrowLabels: string[] = [];
     for (const el of panel.querySelectorAll(".hz-setting-label")) {
       const lh = parseFloat(getComputedStyle(el).lineHeight);
-      const lines = el.getBoundingClientRect().height / lh;
+      const lines = el.getBoundingClientRect().height / zoom / lh;
       if (lines > 2.5) tallLabels.push(`${el.textContent ?? ""}: ${lines.toFixed(1)} lines`);
       const fs = parseFloat(getComputedStyle(el).fontSize);
-      const w = el.getBoundingClientRect().width;
+      const w = el.getBoundingClientRect().width / zoom;
       if ((el.textContent ?? "").length > 1 && w < 1.8 * fs) {
         narrowLabels.push(`${el.textContent ?? ""}: ${w.toFixed(0)}px`);
       }
@@ -79,7 +81,7 @@ function measure(page: Page): Promise<Fit> {
     const narrowHelp: string[] = [];
     for (const el of panel.querySelectorAll(".hz-setting .hz-help")) {
       const fs = parseFloat(getComputedStyle(el).fontSize);
-      const w = el.getBoundingClientRect().width;
+      const w = el.getBoundingClientRect().width / zoom;
       if (w > 0 && w < 8 * fs) narrowHelp.push(`${el.textContent ?? ""}: ${w.toFixed(0)}px`);
     }
     const layout = panel.querySelector(".hz-settings-layout");

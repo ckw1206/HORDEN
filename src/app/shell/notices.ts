@@ -34,7 +34,8 @@ export interface Notices {
 const STRIP_GAP_PX = 8;
 
 const STRIP_STYLE =
-  `position:fixed;top:${HUB_TOPBAR_HEIGHT_PX + STRIP_GAP_PX}px;left:50%;` +
+  // The hub zooms by `--hz-hub-scale` (set on the page root by the hub shell), so its top bar is that much taller.
+  `position:fixed;top:calc(${HUB_TOPBAR_HEIGHT_PX}px * var(--hz-hub-scale, 1) + ${STRIP_GAP_PX}px);left:50%;` +
   "transform:translateX(-50%);z-index:40;display:flex;" +
   "flex-direction:column;gap:6px;max-width:min(92vw,640px);pointer-events:none;" +
   'font:14px/1.35 system-ui,"Segoe UI",Roboto,sans-serif';

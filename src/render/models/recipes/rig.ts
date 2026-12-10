@@ -26,6 +26,8 @@ export interface JointGroup {
   readonly amp?: number;
   /** Parts only the left (`+x`) side of a pair carries, e.g. a held prop; never mirrored. */
   readonly leftOnly?: readonly ModelPart[];
+  /** Parts only the right (`-x`) side of a pair carries, e.g. a shield; never mirrored. */
+  readonly rightOnly?: readonly ModelPart[];
 }
 
 /** The leg both sides share, in fractions of `W` and `H`. */
@@ -145,7 +147,7 @@ export function rig(input: RigInput): Rig {
   const putPair = (left: JointName, right: JointName, group: JointGroup): void => {
     put(left, group);
     const mirror: JointGroup = {
-      parts: group.parts.map(mirroredPart),
+      parts: [...group.parts.map(mirroredPart), ...(group.rightOnly ?? [])],
       pivot: [-group.pivot[0], group.pivot[1], group.pivot[2]],
       ...(group.amp === undefined ? {} : { amp: group.amp }),
     };

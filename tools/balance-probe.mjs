@@ -38,6 +38,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 function parseArgs(argv) {
   const out = {
     seeds: 10,
+    seedFrom: 1,
     ticks: null,
     stopRound: 5,
     difficulty: "Normal",
@@ -52,6 +53,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--json") out.json = true;
     else if (a === "--seeds") out.seeds = Number(argv[++i]);
+    else if (a === "--seed-from") out.seedFrom = Number(argv[++i]);
     else if (a === "--ticks") out.ticks = Number(argv[++i]);
     else if (a === "--stop-round") out.stopRound = Number(argv[++i]);
     else if (a === "--mode") out.modes = [String(argv[++i])];
@@ -482,8 +484,8 @@ async function runBotMode(server, args) {
   };
 
   const rows = [];
-  for (let s = 1; s <= args.seeds; s += 1) rows.push(runOne(s));
-  const label = `${args.difficulty}, build ${args.build}, ${args.creature}, challenge ${args.challenge ?? "none"}, seeds 1-${args.seeds}`;
+  for (let s = args.seedFrom; s < args.seedFrom + args.seeds; s += 1) rows.push(runOne(s));
+  const label = `${args.difficulty}, build ${args.build}, ${args.creature}, challenge ${args.challenge ?? "none"}, seeds ${args.seedFrom}-${args.seedFrom + args.seeds - 1}`;
   if (args.json) {
     console.log(JSON.stringify({ label, rows }, null, 2));
     return;

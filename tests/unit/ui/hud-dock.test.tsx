@@ -121,7 +121,7 @@ describe("HUD layout (08 §6.5, design system HudScreen)", () => {
     expect(at("hud-ultimate")).toBeGreaterThan(at("hud-abilities"));
     expect(at("hud-dash")).toBeGreaterThan(at("hud-ultimate"));
     expect(HUD_CSS).toMatch(/\.hz-dock\{position:absolute;left:50%;bottom:var\(--hz-safe\)/);
-    expect(HUD_CSS).toMatch(/\.hz-skillbar\{[^}]*background:var\(--hz-hud-glass\)/);
+    expect(HUD_CSS).toMatch(/\.hz-skillbar\{[^}]*background:var\(--hz-hud-card\)/);
   });
 
   it("shows only the in-run pieces: no social, camp, equipment or skill-tree controls, no MP", () => {
@@ -146,7 +146,32 @@ describe("HUD layout (08 §6.5, design system HudScreen)", () => {
     });
     const slot = html.slice(html.indexOf('data-testid="hud-ability-slot-0"'));
     expect(html).toMatch(/aria-label="[^"]+, Lv\. 2" data-testid="hud-ability-slot-0"/);
-    expect(slot.slice(0, slot.indexOf("</div>"))).toContain('data-icon="ico_cinder_bolt"');
+    // The Mage's skills have a v2 full-colour icon file (design system, Skill Icons) in the navy well.
+    expect(slot.slice(0, slot.indexOf("</div>"))).toMatch(
+      /<img[^>]*assets\/ui\/skills\/mage-cinder-bolt\.svg/,
+    );
+  });
+
+  it("draws the Warrior and Archer v2 icon cards", () => {
+    for (const [abilityId, file] of [
+      ["swiftshot", "archer-swiftshot"],
+      ["cleave", "warrior-cleave"],
+    ] as const) {
+      const html = render({
+        activeAbilities: [{ slotIndex: 0, abilityId, level: 1, cooldownLeft: 0, cooldownMax: 1 }],
+      });
+      expect(html).toContain(`assets/ui/skills/${file}.svg`);
+    }
+  });
+
+  it("keeps the game-icon (in ink, on its element tile) for an ability with no v2 icon yet", () => {
+    const html = render({
+      activeAbilities: [
+        { slotIndex: 0, abilityId: "pyre_cataclysm", level: 1, cooldownLeft: 0, cooldownMax: 1 },
+      ],
+    });
+    const slot = html.slice(html.indexOf('data-testid="hud-ability-slot-0"'));
+    expect(slot.slice(0, slot.indexOf("</div>"))).toContain('data-icon="ico_pyre_cataclysm"');
     expect(html).not.toContain("hz-slot-name");
   });
 
@@ -297,7 +322,7 @@ describe("settings applied to the HUD (08 §11.1, UI v2 §8, F9)", () => {
     expect(render({}, { highContrastHud: false })).toContain('data-high-contrast="false"');
     expect(render({})).toContain('data-high-contrast="false"');
     expect(HUD_CSS).toMatch(
-      /\.hz-root\[data-high-contrast="true"\] \.hz-hud-glass,[^{]*\{background:var\(--hz-plum-900\);border-width:3px\}/,
+      /\.hz-root\[data-high-contrast="true"\] \.hz-hud-glass,[^{]*\{background:var\(--hz-hud-card\);border-width:3px\}/,
     );
     expect(HUD_CSS).toMatch(
       /\.hz-root\[data-high-contrast="true"\] \.hz-wave-panel,[^{]*\{background:var\(--hz-cream\);border-width:3px\}/,

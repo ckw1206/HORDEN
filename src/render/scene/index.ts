@@ -87,7 +87,12 @@ export { CHARACTER_FILES, CHARACTER_FILE_OF_MODEL_ID } from "./character-actors"
 export { createPostChain, patchBrightPass, patchOutputShader, selectPostPlan } from "./post";
 export type { PostChain } from "./post";
 export { BOSS_FILES } from "./boss-actors";
-export { createCharacterPreview } from "./character-preview";
+export {
+  createCharacterPreview,
+  PREVIEW_FEET_FRAC,
+  PREVIEW_FIGURE_FRAC,
+  previewFraming,
+} from "./character-preview";
 export type { CharacterPreview } from "./character-preview";
 export {
   ARENA_HALF_EXTENT_M,

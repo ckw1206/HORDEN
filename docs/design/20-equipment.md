@@ -33,7 +33,7 @@ One base item per (slot, class, weapon type) (R-23.11). Names are original (`AGE
 | `emberwood_staff` | Emberwood Staff | 燼木法杖 | `weapon` | `mage` | `staff` |
 | `starlit_circlet` | Starlit Circlet | 星輝頭環 | `hat` | `mage` | — |
 | `ashweave_robe` | Ashweave Robe | 灰織法袍 | `robe` | `mage` | — |
-| `ironroot_axe` | Ironroot Axe | 鐵根戰斧 | `weapon` | `warrior` | `axe` |
+| `ironroot_sword_shield` | Ironroot Sword & Shield | 鐵根刃盾 | `weapon` | `warrior` | `sword_shield` |
 | `dawnsplitter_greatsword` | Dawnsplitter Greatsword | 破曉巨劍 | `weapon` | `warrior` | `greatsword` |
 | `bramblehelm` | Bramblehelm | 荊棘盔 | `hat` | `warrior` | — |
 | `thornplate_cuirass` | Thornplate Cuirass | 棘板胸甲 | `top` | `warrior` | — |

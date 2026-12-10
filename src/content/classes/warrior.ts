@@ -24,7 +24,7 @@ export const warrior: ClassDef = {
   ],
   basicAttackId: cleave.id,
   dashStyle: "leap",
-  weaponTypes: ["axe", "greatsword"],
+  weaponTypes: ["sword_shield", "greatsword"],
   slots: ["weapon", "hat", "top", "pants", "gloves", "earring", "necklace"],
   treeId: "warrior_tree",
 };

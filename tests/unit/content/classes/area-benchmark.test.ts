@@ -48,17 +48,17 @@ describe("R-20.9 area benchmark", () => {
     expect(crowd("mage", "staff", "glacial_bloom")).toBeCloseTo(200.8, 1);
     expect(crowd("mage", "staff", "flame_nova")).toBeCloseTo(139.2, 1);
     expect(crowd("mage", "staff", "voltaic_arc")).toBeCloseTo(28.9, 1);
-    expect(crowd("warrior", "axe", "cleave")).toBeCloseTo(95.2, 1);
-    expect(crowd("warrior", "axe", "landing_strike")).toBeCloseTo(43.2, 1);
-    expect(crowd("warrior", "axe", "stone_eruption")).toBeCloseTo(66.8, 1);
-    expect(crowd("warrior", "axe", "thornline_eruption")).toBeCloseTo(46.6, 1);
-    expect(crowd("warrior", "axe", "thornstorm_flurry")).toBeCloseTo(29.8, 1);
-    expect(crowd("warrior", "axe", "bramble_sweep")).toBeCloseTo(13.3, 1);
+    expect(crowd("warrior", "sword_shield", "cleave")).toBeCloseTo(95.2, 1);
+    expect(crowd("warrior", "sword_shield", "landing_strike")).toBeCloseTo(43.2, 1);
+    expect(crowd("warrior", "sword_shield", "stone_eruption")).toBeCloseTo(66.8, 1);
+    expect(crowd("warrior", "sword_shield", "thornline_eruption")).toBeCloseTo(46.6, 1);
+    expect(crowd("warrior", "sword_shield", "thornstorm_flurry")).toBeCloseTo(29.8, 1);
+    expect(crowd("warrior", "sword_shield", "bramble_sweep")).toBeCloseTo(13.3, 1);
     expect(crowd("warrior", "greatsword", "cleave")).toBeCloseTo(122.9, 1);
     expect(crowd("archer", "bow", "skyfall_volley")).toBeCloseTo(72.2, 1);
     const [mage, axe, sword, archer] = [
       scores("mage"),
-      scores("warrior", POOLS, "axe"),
+      scores("warrior", POOLS, "sword_shield"),
       scores("warrior", POOLS, "greatsword"),
       scores("archer"),
     ];
@@ -76,7 +76,7 @@ describe("R-20.9 area benchmark", () => {
 
   it("R-20.9: scores the Warrior once per weapon type, and the greatsword's wider arc counts", () => {
     expect(scores("warrior", POOLS, "greatsword").peak).toBeGreaterThan(
-      scores("warrior", POOLS, "axe").peak,
+      scores("warrior", POOLS, "sword_shield").peak,
     );
   });
 
@@ -115,7 +115,7 @@ describe("R-20.9 area benchmark", () => {
               ? {
                   ...a,
                   baseDamage:
-                    (a.baseDamage * scores("warrior", POOLS, "axe").peak) /
+                    (a.baseDamage * scores("warrior", POOLS, "sword_shield").peak) /
                     (scores("archer").peak * ((1 + AOE_BENCH_MARGIN) / 2)),
                 }
               : a,

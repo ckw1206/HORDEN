@@ -237,7 +237,7 @@ describe("item card (R-23.4)", () => {
   it("08 §16.2: names the class and weapon type, and the other class's item reads 'Bram only' (the Warrior's hero, D-562)", () => {
     const card = buildArmoryView(state({ selectedUid: 2 })).card!;
     expect(card.classText).toBe("Bram only");
-    expect(card.weaponWord).toBe("Axe");
+    expect(card.weaponWord).toBe("Sword & shield");
     expect(card.equip.enabled).toBe(false);
     expect(card.equip.reason).toBe("Bram only");
     const asWarrior = buildArmoryView(state({ selectedUid: 2, classId: "warrior" })).card!;

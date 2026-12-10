@@ -6,10 +6,12 @@
 
 import type { ClassStatModifier, WeaponType } from "./types";
 
-/** `R-23.3` — `AXE_SPEED_PCT`. */
-export const AXE_SPEED_PCT = 0.08;
-/** `R-23.3` — `AXE_DAMAGE_PCT`. */
-export const AXE_DAMAGE_PCT = -0.1;
+/** `R-23.3` — `SWORD_SHIELD_SPEED_PCT`. */
+export const SWORD_SHIELD_SPEED_PCT = 0.08;
+/** `R-23.3` — `SWORD_SHIELD_DAMAGE_PCT`. */
+export const SWORD_SHIELD_DAMAGE_PCT = -0.1;
+/** `R-23.3` — `SWORD_SHIELD_DAMAGE_REDUCTION`: the shield's flat damage reduction. */
+export const SWORD_SHIELD_DAMAGE_REDUCTION = 0.05;
 /** `R-23.3` — `GREATSWORD_SPEED_PCT`. */
 export const GREATSWORD_SPEED_PCT = -0.12;
 /** `R-23.3` — `GREATSWORD_DAMAGE_PCT`. */
@@ -22,7 +24,7 @@ export const GREATSWORD_ARC_ADD_DEG = 30;
 export const WEAPON_TYPE_ARC_ADD_DEG: Readonly<Record<WeaponType, number>> = {
   bow: 0,
   staff: 0,
-  axe: 0,
+  sword_shield: 0,
   greatsword: GREATSWORD_ARC_ADD_DEG,
 };
 
@@ -30,9 +32,10 @@ export const WEAPON_TYPE_ARC_ADD_DEG: Readonly<Record<WeaponType, number>> = {
 export const WEAPON_TYPE_MODIFIERS: Readonly<Record<WeaponType, readonly ClassStatModifier[]>> = {
   bow: [],
   staff: [],
-  axe: [
-    { stat: "basicAttackSpeedPct", mode: "pct", value: AXE_SPEED_PCT },
-    { stat: "basicAttackDamagePct", mode: "pct", value: AXE_DAMAGE_PCT },
+  sword_shield: [
+    { stat: "basicAttackSpeedPct", mode: "pct", value: SWORD_SHIELD_SPEED_PCT },
+    { stat: "basicAttackDamagePct", mode: "pct", value: SWORD_SHIELD_DAMAGE_PCT },
+    { stat: "damageReduction", mode: "flat", value: SWORD_SHIELD_DAMAGE_REDUCTION },
   ],
   greatsword: [
     { stat: "basicAttackSpeedPct", mode: "pct", value: GREATSWORD_SPEED_PCT },

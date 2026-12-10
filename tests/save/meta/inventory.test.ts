@@ -34,6 +34,7 @@ import {
   upgradeItem,
 } from "@/services/save/inventory";
 import { applySettle } from "@/services/save/settle";
+import { validateInventoryDoc } from "@/services/save/validate";
 import type { ItemRecord, ProfileDoc } from "@/services/save/types";
 import { clone, deepFreeze, makeResult } from "../service/env";
 
@@ -397,7 +398,7 @@ describe("R-23.14 applySettle credits the run's loot in the same fold as Essence
 describe("R-23.1 equip and unequip", () => {
   const start = profileWith([
     item(1, { baseId: "windthread_longbow" }), // archer weapon
-    item(2, { baseId: "ironroot_axe" }), // warrior weapon
+    item(2, { baseId: "ironroot_sword_shield" }), // warrior weapon
     item(3, { baseId: "wildgrip_gloves" }), // universal
     item(4, { baseId: "ashweave_robe" }), // mage robe
     item(5, { baseId: "feathermail_jerkin" }), // archer top
@@ -839,12 +840,28 @@ describe("camp operations are pure (12 §16.4)", () => {
   it("every base used by these tests exists in content (the fixtures are real items)", () => {
     for (const id of [
       "windthread_longbow",
-      "ironroot_axe",
+      "ironroot_sword_shield",
       "wildgrip_gloves",
       "ashweave_robe",
       "feathermail_jerkin",
     ]) {
       expect(baseItemById(id), id).toBeDefined();
     }
+  });
+});
+
+describe("R-23.3 a saved axe loads as the sword and shield", () => {
+  it("an item stored as ironroot_axe becomes ironroot_sword_shield in place, and an equipped one stays equipped", () => {
+    const inv = defaultProfile().inventory;
+    const legacy = {
+      ...inv,
+      items: [item(7, { baseId: "ironroot_axe" })],
+      equipped: { ...inv.equipped, warrior: { weapon: 7 } },
+    };
+    const out = validateInventoryDoc(JSON.parse(JSON.stringify(legacy)));
+    if (out.status === "reject") throw new Error(out.reason);
+    expect(out.value.items.map((i) => i.baseId)).toEqual(["ironroot_sword_shield"]);
+    expect(out.value.quarantined).toEqual([]);
+    expect(out.value.equipped.warrior).toEqual({ weapon: 7 });
   });
 });

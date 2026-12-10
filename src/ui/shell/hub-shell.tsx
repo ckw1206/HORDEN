@@ -7,7 +7,7 @@
  * that uses the arrows itself.
  */
 
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import { useStore } from "zustand";
 import { CLASS_DEFS } from "@/content/classes";
 import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
@@ -21,6 +21,7 @@ import {
   COLLECTION_CSS,
   CreatureCollection,
   HUB_CSS,
+  hubScale,
   regionNames,
   SettingsScreen,
   SkillTree,
@@ -31,7 +32,16 @@ import {
 import { RUN_UI_CSS } from "../root";
 import { setMissingKeyFlag, WINDOW_CSS, type Locale } from "../root/kit";
 import { BootGate, START_CSS, StartScreen } from "../start";
-import { isHubTab, subscribeTabStep, useInput, type HubState, type HubStore } from "../store";
+import {
+  isHubTab,
+  subscribeTabStep,
+  useInput,
+  useViewportHeight,
+  useViewportWidth,
+  type HubState,
+  type HubStore,
+} from "../store";
+import { appliedUiScale } from "../settings";
 import type { SettingsStore } from "../store/settings-store";
 import { TopBar } from "./top-bar";
 
@@ -255,6 +265,20 @@ export function HubShell(props: HubShellProps) {
   const locale = useStore(props.settingsStore, (s) => s.settings.locale);
   const regions = regionNames(locale, state.selectedMapId);
   const inputMethod = useInput((s) => s.method);
+  const uiScale = useStore(props.settingsStore, (s) => s.settings.uiScale);
+  const viewportWidth = useViewportWidth();
+  const viewportHeight = useViewportHeight();
+  const zoom = hubScale(viewportWidth, viewportHeight, appliedUiScale(uiScale, viewportHeight));
+
+  // The notices strip lives outside the shell and sits under the (zoomed) top bar, so it reads the
+  // zoom from the page root.
+  useEffect(() => {
+    const rootStyle = root.current?.ownerDocument.documentElement.style;
+    rootStyle?.setProperty("--hz-hub-scale", String(zoom));
+    return () => {
+      rootStyle?.removeProperty("--hz-hub-scale");
+    };
+  }, [zoom]);
 
   useEffect(() => {
     if (root.current !== null) focusScreen(root.current);
@@ -282,7 +306,7 @@ export function HubShell(props: HubShellProps) {
       data-screen={state.screen}
       data-input-method={inputMethod}
       tabIndex={-1}
-      style={{ outline: "none" }}
+      style={{ outline: "none", "--hz-hub-scale": zoom } as CSSProperties}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
         const context: ShellKeyContext = {
           creatureIds: characters.map((def) => def.id),

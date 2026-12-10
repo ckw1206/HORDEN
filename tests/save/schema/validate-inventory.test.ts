@@ -113,7 +113,7 @@ describe("D9 — equipped repair (12 §16.3, R-23.1)", () => {
     [
       "a Warrior item in the Archer's weapon slot",
       {
-        items: [item(1, { baseId: "ironroot_axe" })],
+        items: [item(1, { baseId: "ironroot_sword_shield" })],
         equipped: { archer: { weapon: 1 }, mage: {}, warrior: {} },
       },
     ],

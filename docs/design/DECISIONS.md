@@ -3238,6 +3238,16 @@
 - **Evidence:** `tests/render/vfx/skill-stage.test.ts`, `tools/vfx/capture-skill.mjs`.
 - **Reversal:** remove the stage's builder lines; the primitive sets draw again.
 
+## D-641: the Warrior's default weapon is a sword and shield (owner, 2026-12-10)
+
+- **Decision:** `WeaponType` `axe` becomes `sword_shield` (zh 刃盾). `SWORD_SHIELD_SPEED_PCT` 0.08 and `SWORD_SHIELD_DAMAGE_PCT` −0.10 keep the axe's values, and the shield adds a flat `damageReduction` of `SWORD_SHIELD_DAMAGE_REDUCTION` 0.05 (R-23.3). The Warrior's types are `sword_shield` and `greatsword`. The base `ironroot_axe` becomes `ironroot_sword_shield` ("Ironroot Sword & Shield", 鐵根刃盾); `weapon_axe` strings are removed.
+- **Save:** no version bump. The inventory validator maps a stored `ironroot_axe` to `ironroot_sword_shield` in place (same uid), so an equipped axe stays equipped. Tested in `tests/save/meta/inventory.test.ts`.
+- **Render:** the familiar prop is a kite shield (the character's left, `+x`) and a sword (right, `-x`; sheet v2) in the `hero-warrior-tabard` blue, `hero-warrior-trim` gold rim and star boss; `rig` gains `rightOnly` parts for the off hand.
+- **Fold:** `sim/hash/loot-fold.ts` lists the weapon types, so the loot-fold hashes move; see the PR for the pins.
+- **Reversal:** the owner choosing another Warrior weapon.
+- **Balance check (2026-12-10):** `tools/balance-probe.mjs --mode bot --build mid --difficulty Normal --creature thornback`, same bot, now with the default sword and shield (`--seed-from` is new, so seeds 81 to 160 can be run). Seeds 1 to 80: 22 victories of 80 (0.275; D-604 measured 20/80). Seeds 81 to 160: 26 of 80 (0.325; D-604 22/80). Over 160 seeds: 48/160 = 0.30 against 42/160 = 0.26. Both ranges are inside R-11.25's mid-build band `[0.25, 0.50]` and the win rate moved up by about four points, as a 5% damage reduction should.
+- **DR cap:** `DR_CAP` is 0.8 and `stats.ts` clamps the sum. A Warrior's permanent and run sources: class 0.12, shield 0.05, `Barkhide` at most 4 ranks × 4 BP × 0.003 = 0.048, the Retaliation crossing 0.018, Stone Skin at level 8 0.32, gear at most about 0.1 (three `warded` slots with one affix each; an affix takes a share of a slot's budget). The sum is about 0.66, under the cap with all of them at their maximum; this is arithmetic from the constants, not a measured run.
+
 ## D-642: slimmer CI (one check job, one browser smoke job, full browser suite on dispatch)
 
 - **Source:** owner request (2026-12-10) for fewer, cheaper CI checks. Job times are from runs 48631559443, 48601081878, 48601081795, 48579322715 on GitHub-hosted runners.

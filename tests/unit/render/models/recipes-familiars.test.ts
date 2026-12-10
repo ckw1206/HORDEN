@@ -113,8 +113,8 @@ function headOf(recipe: ModelRecipe): ModelPart {
 
 const W = 2 * FAMILIAR_CAPSULE_RADIUS_M;
 
-/** Parts of each class's prop: bow (grip, two limbs, string), staff (shaft, head, flame), axe (haft, blade). */
-const PROP_PARTS: Readonly<Record<string, number>> = { aquafin: 4, emberling: 3, thornback: 2 };
+/** Parts of each class's prop: bow (grip, two limbs, string), staff (shaft, head, flame), sword and shield (grip, guard, blade; rim, face, boss). */
+const PROP_PARTS: Readonly<Record<string, number>> = { aquafin: 4, emberling: 3, thornback: 6 };
 
 describe("familiar recipes (16 §12.2)", () => {
   it("R-2.7: the scale constants equal the rulebook's player capsule", () => {
@@ -186,7 +186,11 @@ describe("familiar recipes (16 §12.2)", () => {
       const anchor = HAND_ANCHORS[id as keyof typeof HAND_ANCHORS];
       // The prop is a small object about its grip: every part within 1.25 m of the anchor.
       for (const p of prop) {
-        const dx = p.offset[0] - anchor[0] * W;
+        // A two-handed kit (the Warrior's sword and shield) holds one part in each hand.
+        const dx = Math.min(
+          Math.abs(p.offset[0] - anchor[0] * W),
+          Math.abs(p.offset[0] + anchor[0] * W),
+        );
         const dy = p.offset[1] - anchor[1] * FAMILIAR_CAPSULE_HEIGHT_M;
         const dz = p.offset[2] - anchor[2] * W;
         expect(Math.hypot(dx, dy, dz), `${id} prop part`).toBeLessThan(1.25);

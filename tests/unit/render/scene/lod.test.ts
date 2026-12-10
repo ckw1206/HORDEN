@@ -55,7 +55,7 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
       [3000, 483],
       [2424, 368],
       [4224, 592],
-      [4000, 528],
+      [4144, 576],
       [96, 96],
       [68, 68],
       [116, 116],

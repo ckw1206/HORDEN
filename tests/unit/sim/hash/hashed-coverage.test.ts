@@ -299,7 +299,7 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
       moveSpeedMult: 1,
       basicAttackId: "axe_swing",
       dashStyle: "leap",
-      weaponType: "axe",
+      weaponType: "sword_shield",
     };
   },
   "run.phase": (world) => {

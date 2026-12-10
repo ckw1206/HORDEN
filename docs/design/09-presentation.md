@@ -1272,7 +1272,7 @@ The three player classes are human rigged glTF models (`23` §8, `DECISIONS.md` 
 creatures keep their procedural models as familiars. The text below describes the creature models and
 still holds for them. Class identity is shown by the
 creature's held prop, attached at a hand anchor that branch B2 adds to each creature's spec in `16-object-specs.md`: a bow for the Archer, a staff
-for the Mage, and the equipped weapon type's axe or greatsword for the Warrior (R-23.3). The props
+for the Mage, and the equipped weapon type's sword and shield or greatsword for the Warrior (R-23.3). The props
 are original procedural meshes (§11.11) until authored assets exist.
 
 The class models carry their weapons baked into the `.glb`, each weighted to one hand bone

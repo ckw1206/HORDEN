@@ -59,7 +59,9 @@ describe("hero names (R-20.1)", () => {
         const detail = plain(renderToString(<CreatureDetails card={card} strings={strings} />));
         expect(detail).toContain(`data-testid="detail-name">${row[nameKey]}</h2>`);
         expect(detail).toContain(`data-testid="detail-class-tag">${row[classKey]}</span>`);
-        expect(roster).toContain(`<span class="hz-roster-name">${row[nameKey]}</span>`);
+        expect(roster).toContain(
+          `<span class="hz-charcard-name hz-roster-name">${row[nameKey]}<small>${row[classKey]}</small></span>`,
+        );
         expect(roster).toContain(row[classKey]);
       }
     },

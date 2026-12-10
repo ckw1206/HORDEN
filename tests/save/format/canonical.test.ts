@@ -657,7 +657,10 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         (d) => d.inventory.items.push({ ...structuredClone(d.inventory.items[0]!), uid: 9 }),
       ],
       ["inventory.items[0].uid", (d) => (d.inventory.items[0]!.uid += 1)],
-      ["inventory.items[0].baseId", (d) => (d.inventory.items[0]!.baseId = "ironroot_axe")],
+      [
+        "inventory.items[0].baseId",
+        (d) => (d.inventory.items[0]!.baseId = "ironroot_sword_shield"),
+      ],
       ["inventory.items[0].rarity", (d) => (d.inventory.items[0]!.rarity = "epic")],
       ["inventory.items[0].upgradeLevel", (d) => (d.inventory.items[0]!.upgradeLevel += 1)],
       [

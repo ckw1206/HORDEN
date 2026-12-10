@@ -35,7 +35,7 @@ const ELEMENT_ORDER: readonly Element[] = [
 ];
 
 /** `R-23.3` — the weapon types in a fixed order; `0` is "no class weapon" (a run with no class). */
-const WEAPON_TYPES: readonly WeaponType[] = ["bow", "staff", "axe", "greatsword"];
+const WEAPON_TYPES: readonly WeaponType[] = ["bow", "staff", "sword_shield", "greatsword"];
 
 /** The weapon type as the one byte the hash folds after the difficulty setting (`R-16.5`). */
 export function weaponTypeByte(weaponType: WeaponType | undefined): number {

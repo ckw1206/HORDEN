@@ -112,7 +112,7 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
         refund: { ember_shard: 2, aether_core: 0, gold: 0 },
       },
       {
-        item: { baseId: "ironroot_axe", rarity: "rare" },
+        item: { baseId: "ironroot_sword_shield", rarity: "rare" },
         refund: { ember_shard: 5, aether_core: 1, gold: 12 },
       },
     ],
@@ -128,7 +128,7 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
     expect(rows).toContain("30 Ember Shards discarded at the cap");
     expect(rows).toContain("Inventory full — salvaged Wildgrip Gloves into 2 Ember Shards");
     expect(rows).toContain(
-      "Inventory full — salvaged Ironroot Axe into 5 Ember Shards, 1 Aether Cores, 12 Gold",
+      "Inventory full — salvaged Ironroot Sword & Shield into 5 Ember Shards, 1 Aether Cores, 12 Gold",
     );
     expect(rows).toHaveLength(4);
   });

@@ -18,3 +18,10 @@ const noHeight = (): number => Number.POSITIVE_INFINITY;
 export function useViewportHeight(): number {
   return useSyncExternalStore(onResize, readHeight, noHeight);
 }
+
+const readWidth = (): number => window.innerWidth;
+
+/** The viewport's width in CSS px, re-read on every window resize (the hub's zoom reads it). */
+export function useViewportWidth(): number {
+  return useSyncExternalStore(onResize, readWidth, noHeight);
+}

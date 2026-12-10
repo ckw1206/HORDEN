@@ -712,23 +712,27 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect(page.getByTestId("roster-emberling")).toHaveAttribute("data-locked", "false");
     for (const locked of ["aquafin", "thornback"]) {
       await expect(page.getByTestId(`roster-${locked}`)).toHaveAttribute("data-locked", "true");
-      await page.getByTestId(`roster-${locked}-radio`).check({ force: true });
+      await page
+        .getByTestId(`roster-${locked}-radio`)
+        .evaluate((el) => (el as HTMLInputElement).click());
       await expect(page.getByTestId(`roster-${locked}`)).toHaveAttribute("data-selected", "true");
       await expect(page.getByTestId("begin-run")).toBeDisabled();
     }
-    await page.getByTestId("roster-emberling-radio").check({ force: true });
+    await page
+      .getByTestId("roster-emberling-radio")
+      .evaluate((el) => (el as HTMLInputElement).click());
     await expect(page.getByTestId("detail-name")).toHaveText("Maren"); // the Mage's hero name (D-562)
     await expect(page.getByTestId("detail-passive")).toContainText(NOT_IN_PHASE);
     await expect(page.getByTestId("begin-run")).toBeEnabled();
     await shot(page, "P2-character-select.png");
 
     // Mode: three region names in Classic, none in Survival.
-    await page.getByTestId("mode-classic").check({ force: true });
-    await page.getByTestId("difficulty-Normal").check({ force: true });
+    await page.getByTestId("mode-classic").evaluate((el) => (el as HTMLInputElement).click());
+    await page.getByTestId("difficulty-Normal").evaluate((el) => (el as HTMLInputElement).click());
     await expect(page.getByTestId("region-name")).toHaveCount(3);
-    await page.getByTestId("mode-survival").check({ force: true });
+    await page.getByTestId("mode-survival").evaluate((el) => (el as HTMLInputElement).click());
     await expect(page.getByTestId("region-name")).toHaveCount(0);
-    await page.getByTestId("mode-classic").check({ force: true });
+    await page.getByTestId("mode-classic").evaluate((el) => (el as HTMLInputElement).click());
     await shot(page, "P2-mode-select.png");
     await page.getByTestId("begin-run").click();
 

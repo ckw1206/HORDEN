@@ -8,9 +8,10 @@
  * outside the run (`08` §3.2).
  */
 
-import type { ReactNode } from "react";
-import { fill, GameIcon, Glyph } from "../root/kit";
+import type { CSSProperties, ReactNode } from "react";
+import { fill, GameIcon, Glyph, SkillIconImg, skillIconSrc } from "../root/kit";
 import { CreatureChip } from "./collection/creature-chip";
+import { heroEmblemSrc, heroFrameColor, heroPortraitSrc } from "./hero-art";
 import type { HubStrings } from "./hub-strings";
 import type { AbilityRowView, CreatureCardView } from "./hub-view";
 
@@ -37,10 +38,16 @@ function AbilityTile(props: {
   readonly sub?: string;
   readonly title?: string;
   readonly featured?: boolean;
+  /** The icon is a v2 full-colour card: the slot is a navy well it fills. */
+  readonly card?: boolean;
 }) {
   return (
     <div className="hz-ability-tile" data-testid={props.testId} title={props.title}>
-      <div className="hz-slot" data-featured={props.featured === true ? "true" : undefined}>
+      <div
+        className="hz-slot"
+        data-featured={props.featured === true ? "true" : undefined}
+        data-icon={props.card === true ? "card" : undefined}
+      >
         {props.icon}
       </div>
       <span className="hz-ability-text">
@@ -52,6 +59,28 @@ function AbilityTile(props: {
       </span>
     </div>
   );
+}
+
+/** An ability's icon: the v2 card when it has one, else its game-icon in ink. */
+function abilityIcon(ability: AbilityRowView): ReactNode {
+  const src = skillIconSrc(ability.iconId);
+  return src === null ? (
+    <GameIcon iconId={ability.iconId} name={ability.name} size={33} />
+  ) : (
+    <SkillIconImg src={src} />
+  );
+}
+
+/** The hub string of a stat modifier's key; the key itself for a stat the catalog has no label for. */
+function traitLabel(strings: HubStrings, stat: string): string {
+  const key = `stat_${stat}` as keyof HubStrings;
+  return key in strings ? strings[key] : stat;
+}
+
+/** `+25%` or `−35%` (a true minus sign); zero reads `0%`. */
+function signedPercent(percent: number): string {
+  if (percent === 0) return "0%";
+  return `${percent > 0 ? "+" : "\u2212"}${Math.abs(percent)}%`;
 }
 
 function abilitySub(ability: AbilityRowView, cooldownLabel: string, cooldown?: string): string {
@@ -104,10 +133,9 @@ export function CreatureDetails({
       <div className="hz-window-body">
         <p className="hz-detail-class" data-testid="detail-class">
           <strong>{card.className}</strong>
-          {card.roleLine === "" ? "" : ` — ${card.roleLine}`}
         </p>
         <p className="hz-detail-description" data-testid="detail-description">
-          {card.description}
+          {card.roleLine === "" ? card.description : card.roleLine}
         </p>
         <div className="hz-detail-columns">
           <div className="hz-stats" data-testid="detail-stats">
@@ -126,13 +154,8 @@ export function CreatureDetails({
               testId="detail-starting-ability"
               sub={abilitySub(card.startingAbility, strings.cooldown)}
               title={card.startingAbility.description}
-              icon={
-                <GameIcon
-                  iconId={card.startingAbility.iconId}
-                  name={card.startingAbility.name}
-                  size={33}
-                />
-              }
+              card={skillIconSrc(card.startingAbility.iconId) !== null}
+              icon={abilityIcon(card.startingAbility)}
             />
             <AbilityTile
               label={strings.ultimate}
@@ -141,7 +164,8 @@ export function CreatureDetails({
               sub={abilitySub(card.ultimate, strings.cooldown, card.ultimate.cooldown)}
               title={card.ultimate.description}
               featured
-              icon={<GameIcon iconId={card.ultimate.iconId} name={card.ultimate.name} size={33} />}
+              card={skillIconSrc(card.ultimate.iconId) !== null}
+              icon={abilityIcon(card.ultimate)}
             />
             {card.dashStyle === null ? null : (
               <AbilityTile
@@ -161,6 +185,21 @@ export function CreatureDetails({
             )}
           </div>
         </div>
+        {card.traits.length === 0 ? null : (
+          <div className="hz-traits" data-testid="detail-traits">
+            <span className="hz-detail-label">{strings.traits}</span>
+            <ul className="hz-traits-list">
+              {card.traits.map((trait) => (
+                <li key={trait.stat} data-testid={`detail-trait-${trait.stat}`}>
+                  <span>{traitLabel(strings, trait.stat)}</span>
+                  <b data-sign={trait.percent < 0 ? "minus" : "plus"}>
+                    {signedPercent(trait.percent)}
+                  </b>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="hz-detail-passive" data-testid="detail-passive">
           {card.passive === null ? (
             <span className="hz-detail-label">{strings.passiveNotInPhase}</span>
@@ -204,7 +243,8 @@ export function RosterStrip({
       {cards.map((entry) => (
         <label
           key={entry.id}
-          className="hz-roster-card"
+          className="hz-roster-card hz-charcard"
+          data-hero={entry.classId}
           title={entry.locked ? `${strings.locked}: ${entry.requirement}` : undefined}
           data-testid={`${prefix}-${entry.id}`}
           data-locked={entry.locked ? "true" : "false"}
@@ -219,18 +259,64 @@ export function RosterStrip({
             data-testid={`${prefix}-${entry.id}-radio`}
             onChange={() => onSelect(entry.id)}
           />
-          {entry.locked ? (
-            <span className="hz-roster-lock">
-              <Glyph name="lock" size={16} label={strings.locked} />
-            </span>
-          ) : null}
-          <CreatureChip modelId={entry.modelId} locked={entry.locked} />
-          <span className="hz-roster-name">{entry.name}</span>
-          <span className="hz-tag" data-kind="category">
-            {entry.className}
-          </span>
+          <CharacterCardFace entry={entry} strings={strings} selected={entry.id === selectedId} />
         </label>
       ))}
     </div>
+  );
+}
+
+/**
+ * The inside of a roster card (design system, CharacterCard): the hero's portrait in a frame of
+ * the hero's colour, the class emblem top-left, the hero name with the class beside it, and a state
+ * tag. A hero with no drawn portrait or emblem yet keeps the flat chip in the same frame. The card
+ * is the same size in every state.
+ */
+function CharacterCardFace({
+  entry,
+  strings,
+  selected,
+}: {
+  readonly entry: CreatureCardView;
+  readonly strings: HubStrings;
+  readonly selected: boolean;
+}) {
+  const emblem = heroEmblemSrc(entry.classId);
+  const portrait = heroPortraitSrc(entry.classId);
+  const frame = heroFrameColor(entry.classId);
+  return (
+    <>
+      <span
+        className="hz-charcard-art"
+        style={
+          frame === undefined || entry.locked ? undefined : ({ "--hero": frame } as CSSProperties)
+        }
+      >
+        {portrait === null ? (
+          <CreatureChip modelId={entry.modelId} locked={entry.locked} />
+        ) : (
+          <img className="hz-charcard-portrait" src={portrait} alt="" draggable={false} />
+        )}
+      </span>
+      {emblem === null ? null : (
+        <img className="hz-charcard-emblem" src={emblem} alt="" draggable={false} />
+      )}
+      {entry.locked ? (
+        <span className="hz-roster-lock">
+          <Glyph name="lock" size={16} label={strings.locked} />
+        </span>
+      ) : null}
+      <span className="hz-charcard-name hz-roster-name">
+        {entry.name}
+        <small>{entry.className}</small>
+      </span>
+      <span
+        className="hz-charcard-tag hz-tag"
+        data-kind="category"
+        data-state={entry.locked ? "locked" : selected ? "selected" : "unlocked"}
+      >
+        {entry.locked ? strings.locked : selected ? strings.selectedTag : strings.unlocked}
+      </span>
+    </>
   );
 }

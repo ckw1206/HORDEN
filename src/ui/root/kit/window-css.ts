@@ -69,8 +69,8 @@ export const WINDOW_CSS = `${FONT_FACE_CSS}
 .hz-v2 .hz-locale-option:hover:not(:disabled){background:var(--hz-sand)}
 :where(.hz-v2) :where(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible{${FOCUS}}
 .hz-v2 .hz-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 8px;color:var(--hz-ink);background:linear-gradient(var(--hz-cream),var(--hz-warm));${RAISED};cursor:pointer;font-size:var(--hz-fs-14);${LABEL}}
-.hz-v2 .hz-key{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;font:700 var(--hz-fs-12)/12px var(--hz-font-key);color:var(--hz-cream);background:var(--hz-ink);border:1px solid var(--hz-plum-500);border-bottom-width:2px;border-radius:var(--hz-radius-xs)}
-.hz-glyph{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:calc(var(--hz-fs-11) * 2.9);height:calc(var(--hz-fs-11) * 2.1);padding:2px 0;vertical-align:middle;color:var(--hz-cream);background:var(--hz-ink);border:1px solid var(--hz-plum-500);border-bottom-width:2px;border-radius:var(--hz-radius-xs)}
+.hz-v2 .hz-key{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;font:700 var(--hz-fs-12)/12px var(--hz-font-key);color:var(--hz-cream);background:var(--hz-ink);border:1px solid var(--hz-navy-500);border-bottom-width:2px;border-radius:var(--hz-radius-xs)}
+.hz-glyph{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:calc(var(--hz-fs-11) * 2.9);height:calc(var(--hz-fs-11) * 2.1);padding:2px 0;vertical-align:middle;color:var(--hz-cream);background:var(--hz-ink);border:1px solid var(--hz-navy-500);border-bottom-width:2px;border-radius:var(--hz-radius-xs)}
 .hz-glyph svg{width:auto;height:100%;aspect-ratio:1}
 .hz-glyph>.hz-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 [data-high-contrast="true"] .hz-glyph{color:white;background:black;border-color:white}

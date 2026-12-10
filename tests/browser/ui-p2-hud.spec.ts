@@ -217,9 +217,13 @@ test("@UIP2-hud kit hover and focus, and the HUD in zh-Hant", async ({ page }) =
   await page.waitForTimeout(400);
   const focused = await page.evaluate(() => {
     const style = getComputedStyle(document.activeElement!);
-    return `${style.outlineWidth} ${style.outlineStyle}`;
+    // The hub is zoomed (`--hz-hub-scale`); the computed outline width scales with it and snaps to
+    // device pixels, so it is read back in design px.
+    const zoom = Number(style.getPropertyValue("--hz-hub-scale")) || 1;
+    return { width: parseFloat(style.outlineWidth) / zoom, style: style.outlineStyle };
   });
-  expect(focused).toBe("3px solid");
+  expect(focused.style).toBe("solid");
+  expect(Math.abs(focused.width - 3)).toBeLessThan(0.3);
   await page.screenshot({ path: resolve(OUT, "kit-focus.png") });
   await page.getByTestId("hub-locale-zh-Hant-TW").click();
 
