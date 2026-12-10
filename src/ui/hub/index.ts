@@ -31,3 +31,10 @@ export {
   tabLabel,
 } from "./hub-strings";
 export type { HubStrings } from "./hub-strings";
+export {
+  hubScale,
+  HUB_DESIGN_HEIGHT_PX,
+  HUB_DESIGN_WIDTH_PX,
+  HUB_SCALE_MAX,
+  HUB_SCALE_MIN,
+} from "./hub-scale";

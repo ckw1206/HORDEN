@@ -71,6 +71,16 @@ export const HUB_CATALOG = defineCatalog(
     /** The progress line over the grid (`08` §4.2); `{owned}` and `{total}` are filled in. */
     collectionProgress: "{owned} / {total} characters",
     bestiaryNotInPhase: "Bestiary — not in this phase",
+    selectedTag: "Selected",
+    traits: "Class traits",
+    stat_areaDamagePct: "Area damage",
+    stat_skillCooldownPct: "Skill cooldown",
+    stat_basicAttackSpeedPct: "Basic attack speed",
+    stat_basicAttackDamagePct: "Basic attack damage",
+    stat_damageReduction: "Damage reduction",
+    stat_dashRechargePct: "Dash recharge",
+    stat_evadeChance: "Evade chance",
+    heroes: "Heroes",
   },
   {
     title: "HORDEN",
@@ -131,6 +141,16 @@ export const HUB_CATALOG = defineCatalog(
     readOnlyCaption: "唯讀",
     collectionProgress: "{owned} / {total} 個角色",
     bestiaryNotInPhase: "怪物圖鑑 — 本階段尚未開放",
+    selectedTag: "選擇中",
+    traits: "職業特性",
+    stat_areaDamagePct: "範圍傷害",
+    stat_skillCooldownPct: "技能冷卻",
+    stat_basicAttackSpeedPct: "普攻速度",
+    stat_basicAttackDamagePct: "普攻傷害",
+    stat_damageReduction: "傷害減免",
+    stat_dashRechargePct: "閃現回充",
+    stat_evadeChance: "閃避率",
+    heroes: "角色",
   },
 );
 

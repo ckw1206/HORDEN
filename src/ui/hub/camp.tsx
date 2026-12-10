@@ -15,6 +15,7 @@ import type { RunMode } from "@/core/content-enums";
 import type { RunDifficulty } from "@/core/contracts";
 import { CharacterPortrait } from "./character-preview";
 import { CreatureDetails, RosterStrip } from "./creature-details";
+import { heroEmblemSrc } from "./hero-art";
 import { DEFAULT_LOCALE, Hint, InputPrompt, pickLocalized, type Locale } from "../root/kit";
 import { DEFAULT_MAP_ID, MAP_DEFS } from "@/content/maps";
 import { DIFFICULTY_CHOICES, hubStrings, MODE_CHOICES } from "./hub-strings";
@@ -143,7 +144,13 @@ export function CampView({
   };
   return (
     <main lang={locale} className="hz-tab hz-camp" data-testid="camp" aria-label={strings.tab_camp}>
-      <section className="hz-camp-roster">
+      <section className="hz-camp-roster hz-camp-panel" data-testid="camp-roster">
+        <header className="hz-camp-panel-head">
+          <h2>{strings.heroes}</h2>
+          <span className="hz-camp-panel-count" data-testid="roster-count">
+            {cards.filter((entry) => !entry.locked).length} / {cards.length}
+          </span>
+        </header>
         <RosterStrip
           cards={cards}
           selectedId={selectedId}
@@ -156,12 +163,25 @@ export function CampView({
           <Hint text={strings.rosterHint} />
         </p>
       </section>
-      <section className="hz-stage" aria-label={strings.portrait}>
+      <section className="hz-stage" aria-label={strings.portrait} data-testid="camp-stage">
+        <span className="hz-stage-ridge" data-far="true" aria-hidden="true" />
+        <span className="hz-stage-ridge" aria-hidden="true" />
+        <span className="hz-stage-ground" aria-hidden="true" />
+        <span className="hz-stage-disc" data-testid="camp-stage-disc" aria-hidden="true" />
         <div className="hz-portrait" data-testid="camp-portrait">
           {card === undefined ? null : (
             <CharacterPortrait modelId={card.modelId} locked={card.locked} />
           )}
         </div>
+        {card === undefined ? null : (
+          <div className="hz-stage-plate" data-testid="camp-stage-plate">
+            {heroEmblemSrc(card.classId) === null ? null : (
+              <img src={heroEmblemSrc(card.classId) ?? undefined} alt="" draggable={false} />
+            )}
+            <b>{card.name}</b>
+            <small>{card.className}</small>
+          </div>
+        )}
         <div className="hz-stage-ctrl">
           <button
             type="button"
@@ -267,7 +287,8 @@ export function CampView({
               data-testid="begin-run"
               onClick={onBegin}
             >
-              {strings.beginRun} <InputPrompt action="confirm" />
+              <span className="hz-start-label">{strings.beginRun}</span>
+              <InputPrompt action="confirm" />
             </button>
           )}
         </div>

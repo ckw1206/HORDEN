@@ -21,6 +21,14 @@ export interface AbilityRowView {
   readonly iconId: string | null;
 }
 
+/** One class trait: a stat modifier, as a signed whole percentage. */
+export interface TraitView {
+  /** The modifier's stat key (`UpgradeStatKey`). */
+  readonly stat: string;
+  /** Signed percentage points, rounded: `0.25` is `25`, `-0.3475` is `-35`. */
+  readonly percent: number;
+}
+
 /** One creature, as the roster and the detail panel draw it. */
 export interface CreatureCardView {
   readonly id: string;
@@ -46,6 +54,10 @@ export interface CreatureCardView {
   readonly weaponType: WeaponType | null;
   /** One line per `statModifiers` entry. */
   readonly modifiers: readonly string[];
+  /** `ClassDef.id` of the played class (keys the hero art and frame colour); the creature's `classId` when the class has no record. */
+  readonly classId: string;
+  /** The class's `statModifiers` as data, for the 職業特性 block; the labels come from the hub strings. */
+  readonly traits: readonly TraitView[];
   readonly startingAbility: AbilityRowView;
   /** The passive trait id, or `null` when the record has none (`08` §2.4 label). */
   readonly passive: string | null;
@@ -127,6 +139,11 @@ export function buildCreatureCards(
       dashStyle: played?.dashStyle ?? null,
       weaponType: played?.weaponTypes[0] ?? null,
       modifiers: def.statModifiers.map(modifierLine),
+      classId: def.classId,
+      traits: def.statModifiers.map((modifier) => ({
+        stat: modifier.stat,
+        percent: Math.round(modifier.value * 100),
+      })),
       startingAbility: abilityRow(abilities, def.startingAbilityId, locale),
       passive: def.passiveTraitId,
       ultimate,

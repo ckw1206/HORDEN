@@ -91,4 +91,4 @@ export {
   usePadInfo,
 } from "./pad-info";
 export type { PadInfo } from "./pad-info";
-export { useViewportHeight } from "./viewport-height";
+export { useViewportHeight, useViewportWidth } from "./viewport-height";

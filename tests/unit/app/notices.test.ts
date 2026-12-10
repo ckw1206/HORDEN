@@ -68,8 +68,11 @@ function mount() {
 describe("the notices strip (R-1.22, `08` §13)", () => {
   it("starts 8px below the hub's top bar, so a standing line never covers the tabs", () => {
     const { strip } = mount();
-    const top = /(?:^|;)top:(\d+)px/.exec(strip.style.cssText);
-    expect(top?.[1]).toBe(String(HUB_TOPBAR_HEIGHT_PX + 8));
+    const top = /(?:^|;)top:calc\((\d+)px \* var\(--hz-hub-scale, 1\) \+ (\d+)px\)/.exec(
+      strip.style.cssText,
+    );
+    expect(top?.[1]).toBe(String(HUB_TOPBAR_HEIGHT_PX));
+    expect(top?.[2]).toBe("8");
     expect(strip.style.cssText).toContain("position:fixed");
   });
 

@@ -82,11 +82,49 @@ describe("Camp (UI v3 §5.2, R-1.17, 08 §16.4)", () => {
       />,
     );
 
-  it("shows the class role line under the name", () => {
+  it("shows the class role line under the name, not the creature's own description", () => {
     const html = camp(null);
     const card = cards.find((c) => c.id === "emberling");
     expect(card?.roleLine).not.toBe("");
-    expect(html).toContain(`<strong>${card?.className}</strong> — ${card?.roleLine}`);
+    expect(card?.description).not.toBe(card?.roleLine);
+    expect(html).toContain(`<strong>${card?.className}</strong>`);
+    expect(html).toContain(`data-testid="detail-description">${card?.roleLine}</p>`);
+    expect(html).not.toContain(card?.description ?? "never");
+  });
+
+  it("lists the class's stat modifiers as a Class traits block (職業特性) with signed percentages", () => {
+    const html = camp(null);
+    expect(html).toContain('data-testid="detail-traits"');
+    expect(html).toContain('data-testid="detail-trait-areaDamagePct"');
+    expect(html).toContain("Area damage");
+    expect(html).toContain("+25%");
+    expect(html).toContain("\u221235%");
+    const zh = renderToStaticMarkup(
+      <CampView
+        cards={buildCreatureCards(CHARACTER_DEFS, ["emberling"], undefined, "zh-Hant-TW")}
+        selectedId="emberling"
+        mode="classic"
+        difficulty="Normal"
+        regions={[]}
+        onSelect={vi.fn()}
+        onMode={vi.fn()}
+        onDifficulty={vi.fn()}
+        onBegin={vi.fn()}
+        locale="zh-Hant-TW"
+      />,
+    );
+    expect(zh).toContain("職業特性");
+    expect(zh).toContain("範圍傷害");
+    expect(zh).toContain("普攻速度");
+  });
+
+  it("draws each roster card as a framed hero card with a state tag, the same size in every state", () => {
+    const html = camp(null);
+    expect(html).toContain('data-hero="mage"');
+    expect(html).toContain("hz-charcard-art");
+    expect(html).toContain('class="hz-charcard-emblem"');
+    expect(html).toContain("hz-charcard-tag");
+    expect(HUB_CSS).toMatch(/\.hz-v2 \.hz-charcard\{width:100%/);
   });
 
   it("lays one setup panel out as the choices, then the summary and Begin run", () => {

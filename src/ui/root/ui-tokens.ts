@@ -18,6 +18,11 @@ export const UI_COLOR_TOKENS: Readonly<Record<string, PaletteToken>> = {
   "ink-soft": "ink_soft",
   "ink-faint": "ink_faint",
   cream: "flower_white",
+  // The dusk sky and ridges of the camp stage diorama (design system, world).
+  "sky-top": "sky_top",
+  "sky-mid": "sky_mid",
+  "sky-horizon": "sky_horizon",
+  ridge: "ridge",
   "on-dark-soft": "on_dark_soft",
   // The navy wells (design system `navy-900/700/500`): slots, the HP frame, keycaps and unlit pips.
   "navy-900": "ink",
