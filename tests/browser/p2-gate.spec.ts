@@ -727,12 +727,12 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await shot(page, "P2-character-select.png");
 
     // Mode: three region names in Classic, none in Survival.
-    await page.getByTestId("mode-classic").check({ force: true });
-    await page.getByTestId("difficulty-Normal").check({ force: true });
+    await page.getByTestId("mode-classic").evaluate((el) => (el as HTMLInputElement).click());
+    await page.getByTestId("difficulty-Normal").evaluate((el) => (el as HTMLInputElement).click());
     await expect(page.getByTestId("region-name")).toHaveCount(3);
-    await page.getByTestId("mode-survival").check({ force: true });
+    await page.getByTestId("mode-survival").evaluate((el) => (el as HTMLInputElement).click());
     await expect(page.getByTestId("region-name")).toHaveCount(0);
-    await page.getByTestId("mode-classic").check({ force: true });
+    await page.getByTestId("mode-classic").evaluate((el) => (el as HTMLInputElement).click());
     await shot(page, "P2-mode-select.png");
     await page.getByTestId("begin-run").click();
 
