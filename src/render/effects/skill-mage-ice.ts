@@ -256,7 +256,7 @@ void main(){float fade=1.-smoothstep(.85,1.,vT);
  float tw=pow(max(sin(uTime*8.+vS.x*40.+vP.y*6.),0.),6.);
  float tip=clamp(vL.y,0.,1.);
  vec3 rgb=uRim*.9+ramp3(.18+.22*lit)*(.55+.5*(1.-tip))+ramp3(.8)*f*(.9+.6*tip)+ramp3(1.)*(spec*.7+spec*tw*1.2);
- gl_FragColor=vec4(rgb*fade,fade*(.9-.15*tip));}`;
+ gl_FragColor=vec4(rgb*vec3(1.,1.,.78)*fade,fade*(.9-.15*tip));}`;
 
 /** The frozen disc: a glyph that fades into frost, voronoi ice and a breathing glow, until the zone ends. */
 const DISC_FRAGMENT = /* glsl */ `
