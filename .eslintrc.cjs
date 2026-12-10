@@ -146,7 +146,14 @@ module.exports = {
   parserOptions: { ecmaVersion: 2022, sourceType: "module" },
   plugins: ["@typescript-eslint", "boundaries", "horden"],
   extends: ["eslint:recommended", "plugin:@typescript-eslint/recommended", "prettier"],
-  ignorePatterns: ["node_modules/", "dist/", "coverage/", "playwright-report/", "test-results/", "tools/vfx-proto/"],
+  ignorePatterns: [
+    "node_modules/",
+    "dist/",
+    "coverage/",
+    "playwright-report/",
+    "test-results/",
+    "tools/vfx-proto/",
+  ],
   settings: {
     "boundaries/elements": [
       // Most-specific first: `ui/sim-bridge` is its own element type so the
