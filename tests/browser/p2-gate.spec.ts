@@ -66,6 +66,8 @@ const COUNTERS = resolve(ARTIFACTS, "P2-counters.json");
  * on the production build once big props block and the director places on the region (D-526):
  * the survival drive died before the first boss on 0xc1a551c0.
  */
+/** First draw on a 2-vCPU software-GL runner: shader compiles can outrun Playwright's 5 s poll default. */
+const FIRST_DRAW_MS = 60_000;
 const PINNED_SEED = 0xc1a5_51c1;
 
 /** Float lengths of the instance-matrix buffers, one per lane class (`09` §3.1). */
@@ -733,7 +735,9 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     // (b) The run: HUD surfaces.
     await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
     await page.locator("[data-game-host]").focus();
-    await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
+    await expect
+      .poll(async () => (await playerMatrix(page)) !== null, { timeout: FIRST_DRAW_MS })
+      .toBe(true);
     await expect(page.getByTestId("hud-region-name")).not.toHaveText("");
     await expect(page.getByTestId("hud-wave-strip")).toBeVisible();
     await expect(page.getByTestId("hud-dash")).toBeVisible();
@@ -940,7 +944,9 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.goto("/");
     await beginRun(page);
     await page.locator("[data-game-host]").focus();
-    await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
+    await expect
+      .poll(async () => (await playerMatrix(page)) !== null, { timeout: FIRST_DRAW_MS })
+      .toBe(true);
     const axes = await calibrateAxes(page, read(page));
     // Every choice overlay answered in this run is counted, whichever surface clicks it: a
     // pick applies an upgrade (`R-9.8`), a skip banks skip Essence (`R-9.10`, `R-19.10`),
@@ -1096,7 +1102,9 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await beginRunFromCamp(page);
     await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
     await page.locator("[data-game-host]").focus();
-    await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
+    await expect
+      .poll(async () => (await playerMatrix(page)) !== null, { timeout: FIRST_DRAW_MS })
+      .toBe(true);
     const axesB = await calibrateAxes(page, read(page));
     const driveGoalB = (await hudLevel(page)) + 1;
     await playUntilLevel(
@@ -1178,7 +1186,9 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.reload();
     await beginRun(page, { mode: "survival", difficulty: "Normal" });
     await page.locator("[data-game-host]").focus();
-    await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
+    await expect
+      .poll(async () => (await playerMatrix(page)) !== null, { timeout: FIRST_DRAW_MS })
+      .toBe(true);
     const axes = await calibrateAxes(page, read(page));
     let reached = false;
     let failure = "";
