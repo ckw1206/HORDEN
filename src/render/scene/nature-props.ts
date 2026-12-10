@@ -31,7 +31,7 @@ import {
   type Object3D,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { obstacleModelsOf } from "@/render/models";
+import { hash01, obstacleModelsOf } from "@/render/models";
 import {
   NATURE_DECOR_CULL_MARGIN_M,
   NATURE_PROPS,
@@ -194,7 +194,7 @@ export function createNatureProps(
               s.scale,
             );
           });
-          const geometry = mergedGeometry(gltfs[i]!.scene);
+          const geometry = facetIfRock(prop.id, mergedGeometry(gltfs[i]!.scene));
           set.geometries.push(geometry);
           geometry.computeBoundingBox();
           const bb = geometry.boundingBox!;
@@ -415,6 +415,41 @@ function staticMesh(
   mesh.computeBoundingSphere();
   mesh.visible = false;
   return mesh;
+}
+
+/** The most a rock facet's value moves from its slot colour, either way. */
+const FACET_VALUE_JITTER = 0.12;
+
+/**
+ * A rock or stone prop's facets each get their own value: the colour of every triangle is the
+ * slot colour scaled by a hash of the facet's position, so the stone reads as cut planes. Other
+ * props are returned unchanged. Pure function of the geometry: no random draw.
+ */
+export function facetIfRock(id: string, geometry: BufferGeometry): BufferGeometry {
+  if (!id.includes("rock") && !id.includes("stone") && !id.includes("obsidian")) return geometry;
+  const position = geometry.getAttribute("position");
+  const color = geometry.getAttribute("color");
+  for (let t = 0; t + 2 < position.count; t += 3) {
+    const seed =
+      Math.imul(
+        Math.round((position.getX(t) + position.getX(t + 1) + position.getX(t + 2)) * 997),
+        73856093,
+      ) ^
+      Math.imul(
+        Math.round((position.getY(t) + position.getY(t + 1) + position.getY(t + 2)) * 991),
+        19349663,
+      ) ^
+      Math.imul(
+        Math.round((position.getZ(t) + position.getZ(t + 1) + position.getZ(t + 2)) * 983),
+        83492791,
+      );
+    const k = 1 + (hash01(seed) * 2 - 1) * FACET_VALUE_JITTER;
+    for (let v = t; v < t + 3; v += 1) {
+      color.setXYZ(v, color.getX(v) * k, color.getY(v) * k, color.getZ(v) * k);
+    }
+  }
+  color.needsUpdate = true;
+  return geometry;
 }
 
 /**

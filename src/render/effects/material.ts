@@ -22,9 +22,14 @@ import {
   FX_CORE_WHITE,
   RING_INNER,
   SOFT_FADE_M,
+  VFX_COVERAGE_CAP,
 } from "./constants";
+import { PALETTE_LINEAR } from "@/render/models";
 import { CRESCENT_HALF_SWEEP, CRESCENT_INNER } from "./geometry";
 import type { VfxPrim } from "./shapes";
+
+/** The shared ink colour as a GLSL vec3 body (linear light): the dark edge of a solid part. */
+const INK_EDGE_GLSL = PALETTE_LINEAR.ink.map((c) => c.toFixed(4)).join(", ");
 
 /** Shader family of each primitive. */
 const MODE = {
@@ -82,6 +87,7 @@ varying float vTone;
 varying vec3 vViewPos;
 varying vec3 vN;
 varying float vWy;
+varying float vCover;
 
 // The instance colour is an sRGB token; the frame is linear HDR (R-29.1, R-29.4).
 vec3 srgbToLinear(vec3 c) {
@@ -141,6 +147,8 @@ void main() {
   mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
 #endif
   vViewPos = -mv.xyz;
+  // The share of the screen height this part's scale spans: the input of the coverage cap.
+  vCover = projectionMatrix[1][1] * length(instanceMatrix[0].xyz) / max(-mv.z, 0.25);
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -157,12 +165,15 @@ varying float vTone;
 varying vec3 vViewPos;
 varying vec3 vN;
 varying float vWy;
+varying float vCover;
 uniform float uGroundY;
 uniform sampler2DArray uAtlas;
 uniform sampler2DArray uFlip;
 uniform float uCore;
 
 const float PI = 3.14159265;
+const vec3 INK_EDGE = vec3(${INK_EDGE_GLSL});
+const float COVER_CAP = ${VFX_COVERAGE_CAP.toFixed(2)};
 
 void main() {
   float a = vFx.x;
@@ -218,7 +229,8 @@ void main() {
   #endif
   float ndv = clamp(abs(vN.z), 0.0, 1.0);
   float core = pow(ndv, 1.5) * (1.0 - 0.6 * tip);
-  vec3 hot = mix(vCol, vec3(1.0), ${FX_CORE_WHITE.toFixed(2)});
+  // The hot end of the ramp is the same hue at full strength, never a cream white.
+  vec3 hot = mix(vCol, vCol / max(max(vCol.r, max(vCol.g, vCol.b)), 1.0e-4), ${FX_CORE_WHITE.toFixed(2)});
   vec3 col = mix(vCol * 0.92, hot, core);
   // R-29.4: only the very centre of the flame passes 1.
   col *= 1.0 + (uCore - 1.0) * pow(max(core, 0.0), 6.0);
@@ -258,7 +270,7 @@ void main() {
   vec3 col = vCol * diff * 1.15;
   col = mix(col, col + vec3(0.3), vTone);
   // A dark rim, like the characters' outline, keeps a pale part readable on bright ground.
-  col = mix(col * 0.22, col, smoothstep(0.08, 0.45, abs(ns.z)));
+  col = mix(INK_EDGE, col, smoothstep(0.08, 0.45, abs(ns.z)));
   #ifdef SAW
     col *= 0.7 + 0.5 * smoothstep(0.2, 1.0, length(vUv));
   #endif
@@ -271,6 +283,9 @@ void main() {
   // R-32.4: a billboard fades in over the ground instead of cutting into it.
   outc *= smoothstep(0.0, SOFT_FADE, vWy - uGroundY);
 #endif
+  // A part that spans more than the cap's share of the screen fades out, so a close or huge
+  // effect never washes the whole view.
+  outc *= 1.0 - 0.85 * smoothstep(COVER_CAP, COVER_CAP * 1.6, vCover);
   gl_FragColor = outc;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

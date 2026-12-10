@@ -136,3 +136,10 @@ export const MARK_S = 2.5;
 export const FX_CORE_GAIN = 2.0;
 /** `R-29.4` `FX_CORE_WHITE`: how far a flame's hot core is mixed toward white (a small hot core, not a pale body). */
 export const FX_CORE_WHITE = 0.2;
+
+/**
+ * The share of the screen height one effect part may span before it fades (a presentation choice,
+ * no rule ID): a part spanning more than this, in units of half the screen height, loses opacity
+ * up to `1.6×` this value, so no effect covers the view.
+ */
+export const VFX_COVERAGE_CAP = 0.9;

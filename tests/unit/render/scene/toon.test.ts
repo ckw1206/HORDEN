@@ -55,7 +55,7 @@ describe("toon body material — 09 §10.9", () => {
     expect(material.gradientMap).toBe(map);
   });
 
-  it("adds a rim term in sun_warm at PRES_RIM_STRENGTH to the toon fragment stage", () => {
+  it("adds a rim term in rim at PRES_RIM_STRENGTH to the toon fragment stage", () => {
     const material = createToonMaterial(createGradientMap());
     const shader = {
       uniforms: {} as Record<string, { value: unknown }>,
@@ -78,8 +78,8 @@ describe("toon body material — 09 §10.9", () => {
     );
     expect(shader.uniforms.uRimStrength!.value).toBe(PRES_RIM_STRENGTH);
     const rim = shader.uniforms.uRimColor!.value as Color;
-    expect(rim.r).toBeCloseTo(PALETTE_LINEAR.sun_warm[0], 6);
-    expect(rim.g).toBeCloseTo(PALETTE_LINEAR.sun_warm[1], 6);
+    expect(rim.r).toBeCloseTo(PALETTE_LINEAR.rim[0], 6);
+    expect(rim.g).toBeCloseTo(PALETTE_LINEAR.rim[1], 6);
   });
 
   it("takes the strength it is given and leaves three's own shader library untouched", () => {

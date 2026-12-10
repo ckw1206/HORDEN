@@ -8,7 +8,7 @@
  *   content gap stays visible instead of turning blank (`AGENTS.md` §5).
  * - {@link Glyph} draws one of the fixed interface glyphs from the Pixelarticons set.
  *
- * Both are inline SVG filled with `currentColor`: the colour is the surrounding text colour, so
+ * Both are inline SVG filled with `currentColor` (a content icon also carries the ink outline): the colour is the surrounding text colour, so
  * the stylesheet still names only `--hz-*` tokens. Decorative by default (`aria-hidden`); pass
  * `label` when the icon is the only thing that carries the meaning.
  */
@@ -28,6 +28,12 @@ export function firstDrawnIcon(...ids: readonly (string | null | undefined)[]): 
   }
   return null;
 }
+
+/**
+ * The ink outline of a content icon, in viewBox units: painted behind the fill (`paint-order`),
+ * so half of it shows outside the shape, in the one shared ink of the world's outlines.
+ */
+const ICON_OUTLINE_UNITS = 28;
 
 export interface GameIconProps {
   /** The content `iconId`; `null` when the record names none. */
@@ -57,6 +63,11 @@ export function GameIcon({ iconId, name, size = 32, label }: GameIconProps) {
       width={size}
       height={size}
       fill="currentColor"
+      stroke="var(--hz-ink)"
+      strokeWidth={ICON_OUTLINE_UNITS}
+      strokeLinejoin="round"
+      paintOrder="stroke"
+      overflow="visible"
       data-icon={iconId ?? undefined}
       {...(label === undefined
         ? { "aria-hidden": "true" as const }
