@@ -32,8 +32,8 @@ export interface UltRamp {
 
 /** The ramps of the staged ultimates, by `VFX_COLOURS` token (`23` §4). */
 export const ULT_RAMPS: Readonly<Partial<Record<VfxColourToken, UltRamp>>> = {
-  fire: { rim: 0x1a0603, body: 0xff4a0a, hot: 0xfff0a0, bodyGain: 1.5, hotGain: 2.6 },
-  wind: { rim: 0x2d5a52, body: 0x8fe3d0, hot: 0xf2fffb, bodyGain: 1.2, hotGain: 2.2 },
+  fire: { rim: 0x1a0603, body: 0xff4a0a, hot: 0xffb81f, bodyGain: 1.4, hotGain: 1.7 },
+  wind: { rim: 0x2d5a52, body: 0x8fe3d0, hot: 0xa6f2dc, bodyGain: 1.1, hotGain: 1.5 },
   physical: { rim: 0x2a2f3a, body: 0xcfd6e2, hot: 0xffffff, bodyGain: 1.1, hotGain: 2.4 },
   poison: { rim: 0x1f592c, body: 0x6fcf3a, hot: 0xeaffd6, bodyGain: 1.3, hotGain: 2 },
   earth: { rim: 0x543d22, body: 0x8a6a3c, hot: 0xe6c88a, bodyGain: 1.2, hotGain: 1.8 },
