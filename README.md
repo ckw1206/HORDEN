@@ -65,32 +65,31 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Import-graph check only | `pnpm run depcruise` |
 | Resolve `DECISIONS.md` merge conflicts | `python3 tools/sortdec.py docs/design/DECISIONS.md` (keeps both sides of each conflict and sorts the sections by D-number) |
 
-CI runs on push to and pull requests against `dev`, in two workflows. `.github/workflows/ci.yml`:
-job `static` runs typecheck, lint and the build; job `unit` runs the headless tests as one job,
-`pnpm run test`, which includes the determinism gate (`tests/determinism`); job `verdict` is the
-workflow's result. What runs follows the changed files (`docs/design/DECISIONS.md` D-596,
-`tools/ci/scope.sh`): a change confined to `docs/**` and `*.md` files runs lint and the `unit`
-vitest project only; any other change adds typecheck and build; a change in the balance scope (the
-sim, core, content, app and services code, the test harness, the gate files, the config and
-dependency files, `ci.yml` and `tools/ci/`) also runs the `gates` project. A pull request diffs
-against its base and a dispatch of a branch against its merge-base with `dev`; a push to `dev`,
-a dispatch of `dev`, an unknown diff or `-f full=true` runs everything.
-`verdict` passes only when every job passed or was skipped because the SHA already has a verdict
-run, and lists what each scope skipped.
-`.github/workflows/browser.yml`: job `browser` runs the Playwright suite as 6 shards with no
-`needs` on `ci.yml` (the P2 gate; the P1.5 gate; the P3 render counters; the other
-production-build specs, where a new production spec lands; the five longest dev-server spec
-files; the other dev-server specs, where a new dev-server spec lands, plus the feel-harness
-test), each with one worker. `browser.yml` skips a change confined to `docs/**` and `*.md`
-files, except `docs/design/13-performance.md`, which the P3 render-counter spec reads. Every job
-and shard is its own verdict. A push skips a workflow's jobs when an earlier run of that workflow
-on the same SHA is a verdict (`docs/design/DECISIONS.md` D-564, "Verdict reuse"). Node version: `.nvmrc`.
+CI runs on push to and pull requests against `dev`, in two workflows (`docs/design/DECISIONS.md` D-642).
+`.github/workflows/ci.yml`: job `check` runs lint, typecheck, the build and the `unit` vitest
+project (the determinism gate, `tests/determinism`, is in it) as one job; job `gates` runs the slow
+bot-balance project; job `verdict` is the workflow's result. What runs follows the changed files
+(D-596, `tools/ci/scope.sh`): a change confined to `docs/**` and `*.md` files runs lint and `unit`
+only; any other change adds typecheck and build; a change in the balance scope (the sim, core,
+content, app and services code, the test harness, the gate files, the config and dependency
+files, `ci.yml` and `tools/ci/`) also runs `gates`. A pull request diffs against its base and a
+dispatch of a branch against its merge-base with `dev`; a push to `dev`, a dispatch of `dev`, an
+unknown diff or `-f full=true` runs everything. `verdict` passes only when every job passed or was
+skipped because the SHA already has a verdict run, and lists what each scope skipped.
+`.github/workflows/browser.yml`: a pull request or a push to `dev` runs one job, `browser (smoke)`,
+the production-build specs. A manual dispatch (`gh workflow run browser.yml --ref <branch>`) runs
+all six shards: `smoke`, the P2 gate, the P1.5 gate, the P3 render counters, and the two
+dev-server shards `dev-long` and `dev` (the latter also runs the feel-harness test). Run the full
+dispatch before a release or after a change to the bot gates or the dev-server UI specs. The
+workflow skips a change confined to `docs/**` and `*.md` files, except
+`docs/design/13-performance.md`, which the P3 render-counter spec reads. A push skips a workflow's
+jobs when an earlier run on the same SHA is a verdict (D-564, "Verdict reuse"). Node version: `.nvmrc`.
 
 ### Switching CI back to GitHub-hosted runners
 
 CI runs on GitHub-hosted `ubuntu-latest` (`docs/design/DECISIONS.md` D-605): the self-hosted
-host is retired, so none of the four variables below should be set. `ci.yml` runs `static`,
-`unit` and `gates` as three parallel jobs, the browser shards all run at once in software WebGL,
+host is retired, so none of the four variables below should be set. `ci.yml` runs `check` and
+`gates` as parallel jobs, the browser shards of a dispatch all run at once in software WebGL,
 and a push to `dev` no longer cancels the dev run before it. The variables still work for a
 future self-hosted runner.
 
