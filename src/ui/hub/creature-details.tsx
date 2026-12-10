@@ -288,7 +288,9 @@ function CharacterCardFace({
     <>
       <span
         className="hz-charcard-art"
-        style={frame === undefined ? undefined : ({ "--hero": frame } as CSSProperties)}
+        style={
+          frame === undefined || entry.locked ? undefined : ({ "--hero": frame } as CSSProperties)
+        }
       >
         {portrait === null ? (
           <CreatureChip modelId={entry.modelId} locked={entry.locked} />

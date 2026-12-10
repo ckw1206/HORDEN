@@ -70,23 +70,53 @@ for (const size of SIZES) {
       expect(Math.abs(canvasBox.width - stage.width)).toBeLessThanOrEqual(4 * scale + 2);
       expect(Math.abs(canvasBox.height - stage.height)).toBeLessThanOrEqual(4 * scale + 2);
 
-      // The feet sit on the disc: the model's feet line (18% from the bottom of the stage) is the
-      // disc's centre, and the rendered figure is 66% of the box tall.
-      const feet = Number(await canvas.getAttribute("data-feet-frac"));
-      const top = Number(await canvas.getAttribute("data-top-frac"));
-      expect(feet).toBeGreaterThan(0.17);
-      expect(feet).toBeLessThan(0.19);
-      expect(top - feet).toBeGreaterThan(0.5);
-      expect(top - feet).toBeLessThan(0.7);
-      const disc = await box(page, "camp-stage-disc");
-      const feetY = canvasBox.y + canvasBox.height * (1 - feet);
-      expect(Math.abs(disc.y + disc.height / 2 - feetY)).toBeLessThanOrEqual(3);
-      expect(Math.abs(disc.x + disc.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(
-        2,
-      );
-
       mkdirSync(ARTIFACTS, { recursive: true });
-      await page.screenshot({ path: resolve(ARTIFACTS, `camp-${size.width}x${size.height}.png`) });
+      const heroes = ["mage", "archer", "warrior"];
+      for (const [index, hero] of heroes.entries()) {
+        if (index > 0) {
+          const before = await page.getByTestId("camp-stage-plate").innerText();
+          await page.getByTestId("camp-next").click();
+          await expect(page.getByTestId("camp-stage-plate")).not.toHaveText(before);
+          await expect(canvas).toBeVisible({ timeout: 60_000 });
+        }
+        // The feet sit on the disc: the model's feet line (18% from the bottom of the stage) is the
+        // disc's centre, and the rendered figure is 66% of the box tall.
+        const feet = Number(await canvas.getAttribute("data-feet-frac"));
+        const top = Number(await canvas.getAttribute("data-top-frac"));
+        expect(feet).toBeGreaterThan(0.17);
+        expect(feet).toBeLessThan(0.19);
+        expect(top - feet).toBeGreaterThan(0.6);
+        expect(top - feet).toBeLessThan(0.7);
+        // The weapon may rise above the body line but its tip stays inside the stage.
+        const weapon = Number(await canvas.getAttribute("data-weapon-frac"));
+        expect(weapon).toBeLessThan(0.99);
+        // The backing store follows the on-screen size, not the design size, at any hub zoom.
+        const backingWidth = await canvas.evaluate((el) => (el as HTMLCanvasElement).width);
+        const dpr = await page.evaluate(() => window.devicePixelRatio);
+        expect(Math.abs(backingWidth - canvasBox.width * dpr)).toBeLessThanOrEqual(
+          canvasBox.width * dpr * 0.02 + 2,
+        );
+
+        const disc = await box(page, "camp-stage-disc");
+        // The name plate sits under the disc at the bottom of the stage.
+        const plate = await box(page, "camp-stage-plate");
+        expect(plate.y).toBeGreaterThan(disc.y + disc.height - 2);
+        expect(plate.y + plate.height).toBeLessThanOrEqual(stage.y + stage.height);
+        const feetY = canvasBox.y + canvasBox.height * (1 - feet);
+        expect(Math.abs(disc.y + disc.height / 2 - feetY)).toBeLessThanOrEqual(3);
+        expect(Math.abs(disc.x + disc.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(
+          2,
+        );
+
+        await page.screenshot({
+          path: resolve(ARTIFACTS, `camp-${size.width}x${size.height}-${hero}.png`),
+        });
+        if (index === 0) {
+          await page.screenshot({
+            path: resolve(ARTIFACTS, `camp-${size.width}x${size.height}.png`),
+          });
+        }
+      }
       assertNoErrors(errors);
     });
   });
