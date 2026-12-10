@@ -20,7 +20,7 @@ import {
 import { secondsToTicks } from "@/core/time";
 import { DASH_DISTANCE_M, DASH_DISTANCE_MAX_M, PLAYER_MAX_SPEED_MPS } from "@/content/player";
 import { swiftStride } from "@/content/upgrades";
-import { AXE_SPEED_PCT, warrior } from "@/content/classes";
+import { SWORD_SHIELD_SPEED_PCT, warrior } from "@/content/classes";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../../harness/make-sim";
 import {
@@ -90,7 +90,7 @@ const ROWS: readonly ClassRow[] = [
     dashPeriodS: 3.0,
     basicId: "cleave",
     // The class entry (R-20.2) plus the default axe's (R-23.3).
-    speedPct: warriorPct("basicAttackSpeedPct") + AXE_SPEED_PCT,
+    speedPct: warriorPct("basicAttackSpeedPct") + SWORD_SHIELD_SPEED_PCT,
     damagePct: 0.2, // class +0.30 and the default axe (R-23.3) −0.10
     basicDamage: 28,
     basicInterval: 1.0,

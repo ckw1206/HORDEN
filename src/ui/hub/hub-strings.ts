@@ -47,7 +47,7 @@ export const HUB_CATALOG = defineCatalog(
     dash_leap: "Leap",
     weapon_bow: "Bow",
     weapon_staff: "Staff",
-    weapon_axe: "Axe",
+    weapon_sword_shield: "Sword & shield",
     weapon_greatsword: "Greatsword",
 
     map: "Map",
@@ -118,7 +118,7 @@ export const HUB_CATALOG = defineCatalog(
     dash_leap: "躍擊",
     weapon_bow: "弓",
     weapon_staff: "法杖",
-    weapon_axe: "斧",
+    weapon_sword_shield: "刃盾",
     weapon_greatsword: "巨劍",
 
     map: "地圖",

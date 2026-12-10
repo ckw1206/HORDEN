@@ -113,8 +113,8 @@ function headOf(recipe: ModelRecipe): ModelPart {
 
 const W = 2 * FAMILIAR_CAPSULE_RADIUS_M;
 
-/** Parts of each class's prop: bow (grip, two limbs, string), staff (shaft, head, flame), axe (haft, blade). */
-const PROP_PARTS: Readonly<Record<string, number>> = { aquafin: 4, emberling: 3, thornback: 2 };
+/** Parts of each class's prop: bow (grip, two limbs, string), staff (shaft, head, flame), sword and shield (grip, guard, blade; rim, face, boss). */
+const PROP_PARTS: Readonly<Record<string, number>> = { aquafin: 4, emberling: 3, thornback: 6 };
 
 describe("familiar recipes (16 §12.2)", () => {
   it("R-2.7: the scale constants equal the rulebook's player capsule", () => {

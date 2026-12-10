@@ -156,9 +156,10 @@ describe("R-23.3 weapon types", () => {
   it("R-23.3: the four rows and each class's default type", () => {
     expect(WEAPON_TYPE_MODIFIERS.bow).toEqual([]);
     expect(WEAPON_TYPE_MODIFIERS.staff).toEqual([]);
-    expect(WEAPON_TYPE_MODIFIERS.axe).toEqual([
+    expect(WEAPON_TYPE_MODIFIERS.sword_shield).toEqual([
       { stat: "basicAttackSpeedPct", mode: "pct", value: 0.08 },
       { stat: "basicAttackDamagePct", mode: "pct", value: -0.1 },
+      { stat: "damageReduction", mode: "flat", value: 0.05 },
     ]);
     expect(WEAPON_TYPE_MODIFIERS.greatsword).toEqual([
       { stat: "basicAttackSpeedPct", mode: "pct", value: -0.12 },
@@ -166,6 +167,6 @@ describe("R-23.3 weapon types", () => {
     ]);
     expect(archer.weaponTypes).toEqual(["bow"]);
     expect(mage.weaponTypes).toEqual(["staff"]);
-    expect(warrior.weaponTypes).toEqual(["axe", "greatsword"]);
+    expect(warrior.weaponTypes).toEqual(["sword_shield", "greatsword"]);
   });
 });

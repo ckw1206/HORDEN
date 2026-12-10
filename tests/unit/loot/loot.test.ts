@@ -143,7 +143,7 @@ describe("R-23.11 slot and base draw, R-23.5 affix roll", () => {
       const base = BASE_ITEMS[slot.baseIndex]!;
       if (base.slot === "weapon") weapons.add(base.id);
     }
-    expect([...weapons].sort()).toEqual(["dawnsplitter_greatsword", "ironroot_axe"]);
+    expect([...weapons].sort()).toEqual(["dawnsplitter_greatsword", "ironroot_sword_shield"]);
   });
   it("affixes are distinct, exclude the implicit stat and roll q in [GEAR_AFFIX_ROLL_MIN, 1)", () => {
     const streams = createRngStreams(11);

@@ -1531,7 +1531,7 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 | `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
 | `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
 
-**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the axe): damage per hit Warrior axe `28 × 1.20 = 33.6` and greatsword `28 × 1.45 = 40.6` above Archer `32`; the Mage `36 × 1.1333 = 40.8` per hit is highest, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior axe `1.38 / 1.00 = 1.38/s`, greatsword `1.18/s` > Mage `0.6525 / 1.00 = 0.6525/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior axe `46.4`, greatsword `47.9`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the sword and shield): damage per hit Warrior sword and shield `28 × 1.20 = 33.6` and greatsword `28 × 1.45 = 40.6` above Archer `32`; the Mage `36 × 1.1333 = 40.8` per hit is highest, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior sword and shield `1.38 / 1.00 = 1.38/s`, greatsword `1.18/s` > Mage `0.6525 / 1.00 = 0.6525/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior sword and shield `46.4`, greatsword `47.9`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
 
 **R-20.9 — Area benchmark.** The AoE ordering of R-20.5 is also checked on real area damage. For each class (the Warrior once per weapon type) the validator takes every *area tool* of the base kit: the basic attack when its delivery is `melee_arc`, the leap's landing strike (R-21.4), and each class-pool ability at level 1 whose delivery is area-flagged (R-20.4), `melee_arc` or `chain`. The ultimate, evolutions, statuses, crits and knockback are left out. Each tool's *crowd DPS* is `D × m × E / P`:
 - `D`, damage per activation per enemy: `baseDamage` times the instances one enemy in the footprint takes (a zone's `floor(areaDurationS / areaTickIntervalS)` ticks, a flurry's hits; a `ground_line` counts each circle separately in `E`);
@@ -1544,8 +1544,8 @@ A class's *peak* score is its largest crowd DPS and its *kit* score the sum over
 | Class | Area tools: crowd DPS | Peak | Kit |
 |---|---|---|---|
 | Mage | `glacial_bloom` 200.8, `flame_nova` 139.2, `voltaic_arc` 28.9 | 200.8 | 368.9 |
-| Warrior, axe | `cleave` 95.2, `stone_eruption` 66.8, `thornline_eruption` 46.6, landing strike 43.2, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 95.2 | 294.8 |
-| Warrior, greatsword | as the axe, `cleave` 122.9 | 122.9 | 322.6 |
+| Warrior, sword and shield | `cleave` 95.2, `stone_eruption` 66.8, `thornline_eruption` 46.6, landing strike 43.2, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 95.2 | 294.8 |
+| Warrior, greatsword | as the sword and shield, `cleave` 122.9 | 122.9 | 322.6 |
 | Archer | `skyfall_volley` 72.2 | 72.2 | 72.2 |
 
 Mage/Warrior: peak `200.8 / 122.9 = 1.63`, kit `368.9 / 322.6 = 1.14`; Warrior/Archer: peak `95.2 / 72.2 = 1.32`, kit `294.8 / 72.2 = 4.1`. The validator test (`tests/unit/content/classes/area-benchmark.test.ts`) asserts both scores and a mutated record that breaks each score for each neighbouring pair of classes; a failure names the class, the score and this rule.
@@ -1828,15 +1828,17 @@ Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passive
 
 **R-23.2 — Gear rarity.** Four tiers, for every slot: `common`, `rare`, `epic`, `ultimate` (displayed Common, Rare, Epic, Ultimate). They are not R-10.2's upgrade rarities.
 
-**R-23.3 — Weapon types.** Archer: `bow`. Mage: `staff`. Warrior: `axe` or `greatsword`. A weapon type adds fixed basic-attack modifiers, as run-start entries outside the R-22.8 clamp:
+**R-23.3 — Weapon types.** Archer: `bow`. Mage: `staff`. Warrior: `sword_shield` or `greatsword`. A weapon type adds fixed basic-attack modifiers, as run-start entries outside the R-22.8 clamp:
 
 | Type | `basicAttackSpeedPct` | `basicAttackDamagePct` | basic-attack `angleDeg` |
 |---|---|---|---|
 | `bow`, `staff` | 0 | 0 | — |
-| `axe` | `AXE_SPEED_PCT` | `AXE_DAMAGE_PCT` | unchanged |
+| `sword_shield` | `SWORD_SHIELD_SPEED_PCT` | `SWORD_SHIELD_DAMAGE_PCT` | unchanged |
 | `greatsword` | `GREATSWORD_SPEED_PCT` | `GREATSWORD_DAMAGE_PCT` | `+ GREATSWORD_ARC_ADD_DEG` |
 
-With no weapon equipped the class's default type applies (`bow`, `staff`, `axe`). The `WeaponType` union and these four rows are declared in `content/classes`, and from branch B2 a run applies its class's default type. Gear and `RunConfig.weaponType` (R-23.15) arrive with branch B4, which lets an equipped weapon replace the default; `content/gear` reads the rows and never redeclares them.
+`sword_shield` also adds `SWORD_SHIELD_DAMAGE_REDUCTION` (0.05, flat `damageReduction`): the shield (D-641).
+
+With no weapon equipped the class's default type applies (`bow`, `staff`, `sword_shield`). The `WeaponType` union and these four rows are declared in `content/classes`, and from branch B2 a run applies its class's default type. Gear and `RunConfig.weaponType` (R-23.15) arrive with branch B4, which lets an equipped weapon replace the default; `content/gear` reads the rows and never redeclares them.
 
 **R-23.4 — Item stats.** An item has one implicit stat fixed by its slot, or by its base where `20-equipment.md` §3 lists an override, and `GEAR_AFFIX_COUNT[rarity]` affixes. Its budget is `GEAR_RARITY_BP[rarity] × GEAR_SLOT_MULT[slot] × (1 + GEAR_UPGRADE_BP_PCT × upgradeLevel)` BP (R-22.5). The implicit takes `GEAR_IMPLICIT_SHARE` of it; the affixes split the rest equally, each scaled by its own roll quality `q`. A stat value is `BP share × q × weight` (R-22.5), recomputed whenever the level changes, so an upgrade scales every line.
 **Amendment (`DECISIONS.md` D-577).** Above `GEAR_UPGRADE_RISK_FROM` the factor `(1 + GEAR_UPGRADE_BP_PCT × upgradeLevel)` is replaced by the level's `GEAR_UPGRADE_RISK_MULT` entry (R-23.24, R-23.28); at and below `GEAR_UPGRADE_RISK_FROM` it is unchanged, so no item at those levels changes. A broken item has no stat lines (R-23.26).
@@ -1863,7 +1865,7 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 
 **R-23.10 — Rarity draw.** Base weights `GEAR_RARITY_WEIGHT` common / rare / epic / ultimate. Every non-common weight is multiplied by `min(1 + GEAR_RARITY_ROUND_STEP × (roundIndex − 1), GEAR_RARITY_ROUND_MULT_MAX)` and by `GEAR_RARITY_DIFFICULTY_MULT[setting]`. One `u` from `STREAM_GEAR` walks the tiers in ascending id, common, epic, rare, ultimate, as R-16.4 requires of a weighted draw; the weights alone set each tier's chance. A rarity floor raises a lower result to the floor.
 
-**R-23.11 — Slot and base draw.** One uniform draw picks the slot from the run class's slots in R-23.1's order (class slots, then universal). A Warrior weapon draws its type, `axe` or `greatsword`, uniformly. Each (slot, class, type) has exactly one base item (`20-equipment.md` §2), so the base follows. Every drop is for the run's class or a universal slot.
+**R-23.11 — Slot and base draw.** One uniform draw picks the slot from the run class's slots in R-23.1's order (class slots, then universal). A Warrior weapon draws its type, `sword_shield` or `greatsword`, uniformly. Each (slot, class, type) has exactly one base item (`20-equipment.md` §2), so the base follows. Every drop is for the run's class or a universal slot.
 
 **R-23.12 — Loot pickups.** A drop spawns a loot pickup on `LAYER_PICKUP`: at the dead unit's position, or for round-clear loot at the player's position offset by `LOOT_SCATTER_RADIUS_M` at an angle `2π × u` (R-16.6). One pickup holds one item, one material kind with its quantity, or a gold amount (R-23.19). Pickups are collected by R-9.2's radius and pulled by R-9.4's magnet like orbs. At most `LOOT_PICKUP_LIVE_MAX` are live; spawning past the cap collects the oldest at once. Every live loot pickup is collected at each round clear (before that round's own drops spawn) and when the player enters a portal (R-13). A pickup still on the ground when the player dies is lost.
 
@@ -1877,7 +1879,8 @@ Difficulty (R-11.5's setting) multiplies each gear chance by `LOOT_GEAR_CHANCE_M
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
-| `AXE_SPEED_PCT` / `AXE_DAMAGE_PCT` | 0.08 / −0.10 | fraction | R-23.3 |
+| `SWORD_SHIELD_SPEED_PCT` / `SWORD_SHIELD_DAMAGE_PCT` | 0.08 / −0.10 | fraction | R-23.3 |
+| `SWORD_SHIELD_DAMAGE_REDUCTION` | 0.05 | fraction (flat) | R-23.3 |
 | `GREATSWORD_SPEED_PCT` / `GREATSWORD_DAMAGE_PCT` | −0.12 / 0.15 | fraction | R-23.3 |
 | `GREATSWORD_ARC_ADD_DEG` | 30 | degrees | R-23.3 |
 | `GEAR_AFFIX_COUNT` common / rare / epic / ultimate | 1 / 2 / 3 / 4 | count | R-23.4 |

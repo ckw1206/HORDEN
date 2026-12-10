@@ -66,7 +66,7 @@ export function sampleItems(): ItemRecord[] {
       ],
     }),
     itemRecord(2, {
-      baseId: "ironroot_axe",
+      baseId: "ironroot_sword_shield",
       rarity: "epic",
       affixes: [
         { affixId: "cruel", q: 0.85 },

@@ -3237,3 +3237,11 @@
 - **Rulebook:** none changed; the stage stays inside `VFX_SKILL_DRAW_CALLS_MAX`.
 - **Evidence:** `tests/render/vfx/skill-stage.test.ts`, `tools/vfx/capture-skill.mjs`.
 - **Reversal:** remove the stage's builder lines; the primitive sets draw again.
+
+## D-641: the Warrior's default weapon is a sword and shield (owner, 2026-12-10)
+
+- **Decision:** `WeaponType` `axe` becomes `sword_shield` (zh 刃盾). `SWORD_SHIELD_SPEED_PCT` 0.08 and `SWORD_SHIELD_DAMAGE_PCT` −0.10 keep the axe's values, and the shield adds a flat `damageReduction` of `SWORD_SHIELD_DAMAGE_REDUCTION` 0.05 (R-23.3). The Warrior's types are `sword_shield` and `greatsword`. The base `ironroot_axe` becomes `ironroot_sword_shield` ("Ironroot Sword & Shield", 鐵根刃盾); `weapon_axe` strings are removed.
+- **Save:** no version bump. The inventory validator maps a stored `ironroot_axe` to `ironroot_sword_shield` in place (same uid), so an equipped axe stays equipped. Tested in `tests/save/meta/inventory.test.ts`.
+- **Render:** the familiar prop is a sword (left hand) and a kite shield (right hand) in the `hero-warrior-tabard` blue, `hero-warrior-trim` gold rim and star boss; `rig` gains `rightOnly` parts for the off hand.
+- **Fold:** `sim/hash/loot-fold.ts` lists the weapon types, so the loot-fold hashes move; see the PR for the pins.
+- **Reversal:** the owner choosing another Warrior weapon.

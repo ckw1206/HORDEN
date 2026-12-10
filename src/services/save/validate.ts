@@ -496,6 +496,15 @@ function dropEntry(path: string, from: unknown, why: string, repairs: SaveRepair
 }
 
 /**
+ * Base ids a content change renamed: a stored item with an old id loads as its replacement, in
+ * place (same uid, so an equipped slot keeps pointing at it). The Warrior's axe became the
+ * sword and shield (R-23.3).
+ */
+const RENAMED_BASE_IDS: Readonly<Record<string, string>> = {
+  ironroot_axe: "ironroot_sword_shield",
+};
+
+/**
  * One `ItemRecord` out of raw data: structure first (so a dropped item logs one repair and no
  * stray field repairs), then the numeric clamps of R-23.5, R-23.6 and R-23.20. Content ids are
  * NOT checked here.
@@ -506,7 +515,8 @@ function buildItemRecord(raw: unknown, path: string, repairs: SaveRepair[]): Ite
   if (typeof uid !== "number" || !Number.isSafeInteger(uid) || uid < 1) {
     return dropEntry(path, raw, "uid is an int ≥ 1", repairs);
   }
-  if (typeof raw["baseId"] !== "string") return dropEntry(path, raw, "baseId is a string", repairs);
+  const storedBaseId = raw["baseId"];
+  if (typeof storedBaseId !== "string") return dropEntry(path, raw, "baseId is a string", repairs);
   const rarity = raw["rarity"];
   if (typeof rarity !== "string" || !GEAR_RARITIES.includes(rarity as GearRarity)) {
     return dropEntry(path, raw, "rarity is one of R-23.2's four", repairs);
@@ -585,7 +595,7 @@ function buildItemRecord(raw: unknown, path: string, repairs: SaveRepair[]): Ite
 
   const entries: [string, unknown][] = [
     ["uid", uid],
-    ["baseId", raw["baseId"]],
+    ["baseId", RENAMED_BASE_IDS[storedBaseId] ?? storedBaseId],
     ["rarity", rarity],
     ["upgradeLevel", upgradeLevel],
     ["affixes", affixes],

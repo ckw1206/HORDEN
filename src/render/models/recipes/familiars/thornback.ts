@@ -1,16 +1,17 @@
 /**
  * `render/models/recipes/familiars/thornback` — the spined armour-shell cub (`16` §12.2).
- * Jointed per the model standard (`23` §5): the axe rides the left arm.
+ * Jointed per the model standard (`23` §5): the sword rides the left arm and the shield the right.
  */
 
 import { MESH_KIND } from "@/core/contracts";
 import type { ModelRecipe } from "../../types";
 import { limbPart, rig } from "../rig";
-import { HAND_ANCHORS, axeParts } from "./props";
+import { HAND_ANCHORS, swordShieldParts } from "./props";
 import { FAMILIAR_DIMS, FAMILIAR_LIFT, mirrored, part } from "./scale";
 
 const d = FAMILIAR_DIMS;
 const GRIP = HAND_ANCHORS.thornback;
+const PROP = swordShieldParts([GRIP[0], GRIP[1] - FAMILIAR_LIFT, GRIP[2]]);
 const SHOULDER = [0.5, 0.5, GRIP[2]] as const;
 
 const RIG = rig({
@@ -47,7 +48,8 @@ const RIG = rig({
     ],
     pivot: SHOULDER,
     amp: 0.5,
-    leftOnly: axeParts([GRIP[0], GRIP[1] - FAMILIAR_LIFT, GRIP[2]]),
+    leftOnly: PROP.sword,
+    rightOnly: PROP.shield,
   },
   leg: { x: 0.3, hipY: 0.24, z: 0.1, thick: 0.24, color: "thorn_body", footColor: "thorn_belly" },
 });
