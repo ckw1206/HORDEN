@@ -338,7 +338,8 @@ void main(){float w=clamp(vA.z,0.,1.);
  float puff=smoothstep(1.,.15,length((vUv-.5)*2.)+.5*(nz-.5));
  float cov=mix(flipCover(vUv,uRow,vT),puff,step(.5,w));
  float a=clamp(cov*1.3,0.,1.)*(1.-smoothstep(.4,1.,vT))*mix(softDepth(vZ,1.),1.,w);
- gl_FragColor=vec4(uRim*a*.55+ramp3(.55)*a*.1,clamp(a*1.2,0.,1.)*.85);}`;
+  float edge=smoothstep(.05,.4,cov)*(1.-smoothstep(.4,.85,cov))*(1.-smoothstep(.4,1.,vT));
+ gl_FragColor=vec4(ramp3(.62)*a*.55+uRim*edge*.9,clamp(a*.6+edge*.45,0.,1.));}`;
 
 const PUDDLE_FRAGMENT = /* glsl */ `
 void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float n=fbm(vec3(p*2.4,vS.x*5.));
