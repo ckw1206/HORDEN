@@ -135,7 +135,7 @@ export function CreatureDetails({
           <strong>{card.className}</strong>
         </p>
         <p className="hz-detail-description" data-testid="detail-description">
-          {card.roleLine}
+          {card.roleLine === "" ? card.description : card.roleLine}
         </p>
         <div className="hz-detail-columns">
           <div className="hz-stats" data-testid="detail-stats">
