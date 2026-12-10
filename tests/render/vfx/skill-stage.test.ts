@@ -41,7 +41,7 @@ describe("layered normal skills — R-25.7", () => {
     for (const def of SKILL_FX_DEFS) {
       expect(SKILL_BUILDERS.filter((b) => b.skillId === def.skillId)).toHaveLength(1);
       expect(def.drawCalls).toBeLessThanOrEqual(SKILL_FX_LAYERS_MAX);
-      expect(VFX_SETS.some((s) => s.skillId === def.skillId)).toBe(true);
+      expect(def.cue === true || VFX_SETS.some((s) => s.skillId === def.skillId)).toBe(true);
     }
     expect(skillFxIndex("swiftshot")).toBe(-1);
     expect(skillFxIndex("ember_mote")).toBeGreaterThanOrEqual(0);

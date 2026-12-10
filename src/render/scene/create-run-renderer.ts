@@ -100,6 +100,7 @@ import {
   type WorldFrame,
 } from "@/render/world";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
+import { DASH_DISTANCE_MAX_M } from "@/content/player";
 import { createCameraRig } from "./camera-rig";
 import {
   CAM_FOV_KICK_DASH_DEG,
@@ -1286,12 +1287,33 @@ function assemble(
         const stepX = player.x - dashLast[0]!;
         const stepZ = player.z - dashLast[1]!;
         const flat = Math.sqrt(stepX * stepX + stepZ * stepZ);
+        const dashLast0 = dashLast[2] === 1;
         const dashNow =
           dashLast[2] === 1 && flat <= ANIM_TELEPORT_STEP_M && isDashStep(flat, stepSpan);
         dashLast[0] = player.x;
         dashLast[1] = player.z;
         dashLast[2] = 1;
-        if (dashNow && !dashing && dashLimiter.take(clock[0]!)) {
+        // R-21.3: the Mage's blink moves the player in one tick, past the teleport cut-off of the dash
+        // cue, so its own cue plays on that step: the Blink effect, from where the Mage left.
+        const blinkNow =
+          dashLast0 &&
+          characters.drawnFile === "mage" &&
+          flat > ANIM_TELEPORT_STEP_M &&
+          flat <= DASH_DISTANCE_MAX_M + 0.5;
+        if (blinkNow && dashLimiter.take(clock[0]!)) {
+          skills.cast(
+            "mage_blink",
+            player.x - stepX,
+            player.y,
+            player.z - stepZ,
+            Math.atan2(stepX, stepZ),
+            player.x,
+            player.z,
+            true,
+          );
+          rig.kickFov(CAM_FOV_KICK_DASH_DEG);
+          stats.dashCues += 1;
+        } else if (dashNow && !dashing && dashLimiter.take(clock[0]!)) {
           playDashCue(effects, player.x, player.y, player.z, Math.atan2(stepX, stepZ));
           rig.kickFov(CAM_FOV_KICK_DASH_DEG);
           stats.dashCues += 1;
