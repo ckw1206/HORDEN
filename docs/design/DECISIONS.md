@@ -3237,3 +3237,14 @@
 - **Rulebook:** none changed; the stage stays inside `VFX_SKILL_DRAW_CALLS_MAX`.
 - **Evidence:** `tests/render/vfx/skill-stage.test.ts`, `tools/vfx/capture-skill.mjs`.
 - **Reversal:** remove the stage's builder lines; the primitive sets draw again.
+
+## D-642: slimmer CI (one check job, one browser smoke job, full browser suite on dispatch)
+
+- **Source:** owner request (2026-12-10) for fewer, cheaper CI checks. Job times are from runs 48631559443, 48601081878, 48601081795, 48579322715 on GitHub-hosted runners.
+- **Measured:** a typical pull request ran about 230 billed minutes: browser `dev` hit its 100-minute timeout and was cancelled, `dev-long` failed after 47-52, `p2` 19-26, `production` 9-10, `p15` 7-9, `p3-perf` 1-2; `unit` 9-16, `gates` 31-56, `static` 1-2.
+- **Decision:** `static` and `unit` become one job, `check` (one runner boot and install). Browser: a pull request or push to dev runs one shard, `smoke` (the former `production` catch-all, the production-build specs). A manual dispatch runs every shard (`smoke`, `p2`, `p15`, `p3-perf`, `dev-long`, `dev`); the matrix is built per event in the `plan` step of `browser.yml`'s `verified` job. Gate scoping (D-596), verdict reuse (D-564, D-600) and docs-only skips are unchanged; a browser run is a verdict only when `smoke` and every other shard that ran succeeded.
+- **Not done:** asset-only changes still run the browser smoke job, because the model, atlas and decal specs read `public/`. Runner host variables (D-564) stay unset.
+- **Follow-up:** the `dev` and `dev-long` shards need triage before they return to pull requests. Moving P2, P1.5 and P3 back onto pushes to dev is one line in the `plan` step.
+- **Required checks:** branch protection must now list `check`, `verdict` and `browser (smoke)` (the old `static`, `unit` and `browser (production|dev|dev-long|p2|p15|p3-perf)` names no longer report on a pull request); the owner updates it in GitHub settings.
+- **Reversal:** revert the commit.
+- **Runner (2026-12-10, owner):** hosted runners are billing-blocked, so CI runs on the owner's self-hosted runner, an arm64 Ubuntu Docker container on a Mac M4, through the D-564 variables: `CI_RUNNER_LABELS` = `["self-hosted","Linux","ARM64"]` and `CI_BROWSER_MAX_PARALLEL` = `1`. This supersedes D-605's "variables stay unset" while the block lasts; deleting the variables returns CI to `ubuntu-latest`. The jobs keep `container: node:26.13.0-slim`, so the runner needs a Docker daemon whose work folder has the same path on the host and in the runner container. The golden fixtures were recorded on x64; the first arm64 run of `check` shows whether any hash differs.
