@@ -91,13 +91,16 @@ export function shieldParts(anchor: ModelVec3): readonly ModelPart[] {
   ];
 }
 
-/** The Warrior's sword and shield: the sword at `anchor`, the shield at the mirrored off hand. */
+/**
+ * The Warrior's sword and shield. `anchor` is the `+x` hand (the character's left, facing `+Z`):
+ * the kite shield rides it; the sword is in the mirrored `-x` right hand (sheet v2).
+ */
 export function swordShieldParts(anchor: ModelVec3): {
   readonly sword: readonly ModelPart[];
   readonly shield: readonly ModelPart[];
 } {
   return {
-    sword: swordParts(anchor),
-    shield: shieldParts([-anchor[0], anchor[1], anchor[2]]),
+    sword: swordParts([-anchor[0], anchor[1], anchor[2]]),
+    shield: shieldParts(anchor),
   };
 }

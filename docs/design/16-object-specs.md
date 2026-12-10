@@ -870,7 +870,7 @@ The sim maps an enemy by its `EnemyDef` id, a boss by its `BossDef` id and the p
 
 `W`, `H` from `R-2.7`. The head is at least `PRES_CHIBI_HEAD_FRAC` of the model's height.
 
-**Held props and hand anchors (`09` §15.5, `R-20.1`).** Each creature holds its class's prop, merged into its geometry (`render/models/recipes/familiars/props`). A *hand anchor* is the prop's grip point, in the same `(×W, ×H, ×W)` fractions as a part offset; the prop's parts are offsets from it. Props use the tokens `bark` (wood), `stone` (metal and string) and `fire` (the staff's flame) and the shield's `hero_warrior_tabard` face and `hero_warrior_trim` rim, so a prop never takes a creature-family token. The creature's body is unchanged and stays symmetric; the prop is the only asymmetry. The Warrior holds a sword (left, `+x`) and a kite shield (right, off hand), the default weapon type (`R-23.3`); the greatsword prop arrives with the equipped weapon type in branch B4.
+**Held props and hand anchors (`09` §15.5, `R-20.1`).** Each creature holds its class's prop, merged into its geometry (`render/models/recipes/familiars/props`). A *hand anchor* is the prop's grip point, in the same `(×W, ×H, ×W)` fractions as a part offset; the prop's parts are offsets from it. Props use the tokens `bark` (wood), `stone` (metal and string) and `fire` (the staff's flame) and the shield's `hero_warrior_tabard` face and `hero_warrior_trim` rim, so a prop never takes a creature-family token. The creature's body is unchanged and stays symmetric; the prop is the only asymmetry. The Warrior holds a kite shield (the character's left, `+x`, off hand) and a sword (right, `-x`), the default weapon type (`R-23.3`); the greatsword prop arrives with the equipped weapon type in branch B4.
 
 | Creature | Class | Prop | Hand anchor |
 |---|---|---|---|
@@ -889,9 +889,9 @@ The sim maps an enemy by its `EnemyDef` id, a boss by its `BossDef` id and the p
 | sword grip | cylinder | 0.05, 0.16, 0.05 | 0, 0, 0 | `bark` |
 | sword guard | box | 0.30, 0.05, 0.07 | 0, 0.09, 0 | `hero_warrior_trim` |
 | sword blade | box | 0.07, 0.62, 0.03 | 0, 0.42, 0 | `stone` |
-| shield rim | cone | 0.46, 0.50, 0.06 | mirrored anchor, 0, 0, 0.08 | `hero_warrior_trim` |
-| shield face | cone | 0.38, 0.42, 0.07 | mirrored anchor, 0, 0.01, 0.10 | `hero_warrior_tabard` |
-| shield boss | octahedron | 0.14, 0.14, 0.08 | mirrored anchor, 0, 0.07, 0.15 | `hero_warrior_trim` |
+| shield rim | cone | 0.46, 0.50, 0.06 | anchor, 0, 0, 0.08 | `hero_warrior_trim` |
+| shield face | cone | 0.38, 0.42, 0.07 | anchor, 0, 0.01, 0.10 | `hero_warrior_tabard` |
+| shield boss | octahedron | 0.14, 0.14, 0.08 | anchor, 0, 0.07, 0.15 | `hero_warrior_trim` |
 
 **`emberling`** — a fire-fox cub. `anim`: bobHz 1.4, squash 1.0, cyclesPerM 0.5, lean 1.0, waddle 0.6.
 

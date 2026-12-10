@@ -186,7 +186,11 @@ describe("familiar recipes (16 §12.2)", () => {
       const anchor = HAND_ANCHORS[id as keyof typeof HAND_ANCHORS];
       // The prop is a small object about its grip: every part within 1.25 m of the anchor.
       for (const p of prop) {
-        const dx = p.offset[0] - anchor[0] * W;
+        // A two-handed kit (the Warrior's sword and shield) holds one part in each hand.
+        const dx = Math.min(
+          Math.abs(p.offset[0] - anchor[0] * W),
+          Math.abs(p.offset[0] + anchor[0] * W),
+        );
         const dy = p.offset[1] - anchor[1] * FAMILIAR_CAPSULE_HEIGHT_M;
         const dz = p.offset[2] - anchor[2] * W;
         expect(Math.hypot(dx, dy, dz), `${id} prop part`).toBeLessThan(1.25);

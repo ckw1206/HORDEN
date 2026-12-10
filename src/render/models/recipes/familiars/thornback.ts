@@ -1,6 +1,6 @@
 /**
  * `render/models/recipes/familiars/thornback` — the spined armour-shell cub (`16` §12.2).
- * Jointed per the model standard (`23` §5): the sword rides the left arm and the shield the right.
+ * Jointed per the model standard (`23` §5): the shield rides the left arm (+x) and the sword the right (-x).
  */
 
 import { MESH_KIND } from "@/core/contracts";
@@ -48,8 +48,8 @@ const RIG = rig({
     ],
     pivot: SHOULDER,
     amp: 0.5,
-    leftOnly: PROP.sword,
-    rightOnly: PROP.shield,
+    leftOnly: PROP.shield,
+    rightOnly: PROP.sword,
   },
   leg: { x: 0.3, hipY: 0.24, z: 0.1, thick: 0.24, color: "thorn_body", footColor: "thorn_belly" },
 });
