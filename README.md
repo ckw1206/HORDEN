@@ -87,8 +87,7 @@ jobs when an earlier run on the same SHA is a verdict (D-564, "Verdict reuse"). 
 
 ### Switching CI back to GitHub-hosted runners
 
-CI runs on GitHub-hosted `ubuntu-latest` (`docs/design/DECISIONS.md` D-605): the self-hosted
-host is retired, so none of the four variables below should be set. `ci.yml` runs `check` and
+CI runs on the self-hosted arm64 runner while hosted runners are billing-blocked (`docs/design/DECISIONS.md` D-642: `CI_RUNNER_LABELS` and `CI_BROWSER_MAX_PARALLEL` are set); with the variables unset it runs on GitHub-hosted `ubuntu-latest` (D-605). `ci.yml` runs `check` and
 `gates` as parallel jobs, the browser shards of a dispatch all run at once in software WebGL,
 and a push to `dev` no longer cancels the dev run before it. The variables still work for a
 future self-hosted runner.
