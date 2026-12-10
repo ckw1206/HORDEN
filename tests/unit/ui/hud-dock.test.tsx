@@ -121,7 +121,7 @@ describe("HUD layout (08 §6.5, design system HudScreen)", () => {
     expect(at("hud-ultimate")).toBeGreaterThan(at("hud-abilities"));
     expect(at("hud-dash")).toBeGreaterThan(at("hud-ultimate"));
     expect(HUD_CSS).toMatch(/\.hz-dock\{position:absolute;left:50%;bottom:var\(--hz-safe\)/);
-    expect(HUD_CSS).toMatch(/\.hz-skillbar\{[^}]*background:var\(--hz-hud-glass\)/);
+    expect(HUD_CSS).toMatch(/\.hz-skillbar\{[^}]*background:var\(--hz-hud-card\)/);
   });
 
   it("shows only the in-run pieces: no social, camp, equipment or skill-tree controls, no MP", () => {
@@ -297,7 +297,7 @@ describe("settings applied to the HUD (08 §11.1, UI v2 §8, F9)", () => {
     expect(render({}, { highContrastHud: false })).toContain('data-high-contrast="false"');
     expect(render({})).toContain('data-high-contrast="false"');
     expect(HUD_CSS).toMatch(
-      /\.hz-root\[data-high-contrast="true"\] \.hz-hud-glass,[^{]*\{background:var\(--hz-plum-900\);border-width:3px\}/,
+      /\.hz-root\[data-high-contrast="true"\] \.hz-hud-glass,[^{]*\{background:var\(--hz-hud-card\);border-width:3px\}/,
     );
     expect(HUD_CSS).toMatch(
       /\.hz-root\[data-high-contrast="true"\] \.hz-wave-panel,[^{]*\{background:var\(--hz-cream\);border-width:3px\}/,
