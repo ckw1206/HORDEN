@@ -18,6 +18,7 @@ const SCENES = {
   creeping_blight: "projectile",
   voltaic_arc: "chain",
   flame_nova: "radial",
+  mage_blink: "dash",
   inferno_maelstrom: "radial",
   glacial_bloom: "zone",
 };
@@ -74,6 +75,7 @@ await page.evaluate(
     }
     targets.forEach(([x, z], i) => rows.push({ slot: i + 2, x, z, kind: kinds[i % 3] }));
     const proj = { on: false, x: 0, z: 0 };
+    const pl = { x: 0, z: scene === "dash" ? -2.5 : 0 };
     const snapshot = (tick) => {
       const all = proj.on ? [...rows, { slot: 99, x: proj.x, z: proj.z, kind: 0, tint: row + 1 }] : rows;
       const entities = new Float32Array(all.length * 7);
@@ -88,12 +90,12 @@ await page.evaluate(
         entities,
         entityHandles: handles,
         orbValues: new Float32Array(all.length),
-        player: { handle: handleOf(0), x: 0, y: 0, z: 0, rotY: 0, grounded: true },
+        player: { handle: handleOf(0), x: pl.x, y: 0, z: pl.z, rotY: 0, grounded: true },
         lockOnHandle: null,
         bosses: [],
       };
     };
-    window.__skill = { renderer, snapshot, tick: 1, proj, targets, handleOf, skillId, scene, abilities };
+    window.__skill = { pl, renderer, snapshot, tick: 1, proj, targets, handleOf, skillId, scene, abilities };
     renderer.draw(snapshot(1), 0, null);
     renderer.draw(snapshot(1), 1, null);
     renderer.draw(snapshot(1), 0.05, null);
@@ -165,6 +167,16 @@ for (const t of times) {
           if (hitState.done === 0 && z >= 7.5) {
             hitState.done = 1;
             u.hit(0);
+          }
+        } else if (u.scene === "side") {
+          // Crosses the view left to right at z = 4, so the body shows side-on.
+          u.proj.on = st >= 0.04 && st < 0.9;
+          u.proj.x = -5 + 11 * st;
+          u.proj.z = 4;
+        } else if (u.scene === "dash") {
+          if (st >= 0.1 && hitState.done === 0) {
+            hitState.done = 1;
+            u.pl.z += 5.5;
           }
         } else if (u.scene === "chain") {
           const k = Math.floor((st - 0.05) / 0.06);

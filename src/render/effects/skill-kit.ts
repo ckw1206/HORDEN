@@ -39,7 +39,7 @@ export const SKILL_RAMPS: Readonly<Partial<Record<SkillRampKey, UltRamp>>> = {
   fire: ULT_RAMPS.fire!,
   ice: { rim: 0x05204d, body: 0x1a8cff, hot: 0xe6ffff, bodyGain: 1.3, hotGain: 2.3 },
   lightning: { rim: 0x1e1250, body: 0x7b5cff, hot: 0xffffff, bodyGain: 1.6, hotGain: 3 },
-  poison: { rim: 0x16300e, body: 0x6fcf3a, hot: 0xe4ff8a, bodyGain: 1.3, hotGain: 2 },
+  poison: { rim: 0x2b1a3d, body: 0xa6e82a, hot: 0xdfff6a, bodyGain: 1.5, hotGain: 2.2 },
 };
 
 /** The ramp of `key`; throws for a key with no ramp. */

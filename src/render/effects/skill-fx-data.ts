@@ -24,6 +24,8 @@ export interface SkillFxDef {
   readonly drawCalls: number;
   /** The most projectile bodies it draws at once; further bodies fall back to the generic bolt. */
   readonly bodiesMax: number;
+  /** A cue, not a skill: it has no ability set in sets. */
+  readonly cue?: boolean;
 }
 
 /** The most draw calls one skill's layers cost (`23` §2). */
@@ -39,6 +41,14 @@ export const SKILL_FX_DEFS: readonly SkillFxDef[] = [
   { skillId: "creeping_blight", colour: "poison", ramp: "poison", drawCalls: 5, bodiesMax: 8 },
   { skillId: "inferno_maelstrom", colour: "fire", ramp: "fire", drawCalls: 3, bodiesMax: 0 },
   { skillId: "glacial_bloom", colour: "water", ramp: "ice", drawCalls: 4, bodiesMax: 0 },
+  {
+    skillId: "mage_blink",
+    colour: "lightning",
+    ramp: "lightning",
+    drawCalls: 4,
+    bodiesMax: 0,
+    cue: true,
+  },
 ];
 
 const BY_SKILL = new Map<string, number>();

@@ -3,7 +3,7 @@
 // layers, draw footprints read from the ability record, and write finite shader values (R-29.13).
 import { describe, expect, it } from "vitest";
 import type { Mesh, InstancedBufferGeometry, ShaderMaterial } from "three";
-import { flameNova, glacialBloom, infernoMaelstrom } from "@/content/abilities";
+import { flameNova, glacialBloom, infernoMaelstrom, voltaicArc } from "@/content/abilities";
 import {
   SKILL_BUILDERS,
   SKILL_FX_DEFS,
@@ -41,7 +41,7 @@ describe("layered normal skills — R-25.7", () => {
     for (const def of SKILL_FX_DEFS) {
       expect(SKILL_BUILDERS.filter((b) => b.skillId === def.skillId)).toHaveLength(1);
       expect(def.drawCalls).toBeLessThanOrEqual(SKILL_FX_LAYERS_MAX);
-      expect(VFX_SETS.some((s) => s.skillId === def.skillId)).toBe(true);
+      expect(def.cue === true || VFX_SETS.some((s) => s.skillId === def.skillId)).toBe(true);
     }
     expect(skillFxIndex("swiftshot")).toBe(-1);
     expect(skillFxIndex("ember_mote")).toBeGreaterThanOrEqual(0);
@@ -77,7 +77,8 @@ describe("layered normal skills — R-25.7", () => {
     for (let i = 0; i < 20; i += 1) many.add(mine, i, 1, 0, 0);
     stage.update(0.2, many, 0, 0, 0, false);
     expect(many.count).toBe(20 - SKILL_FX_DEFS[skillFxIndex("ember_mote")]!.bodiesMax);
-    stage.update(0.3, createAttachedBodies(4), 0, 0, 0, false);
+    // Path wisps and sparks outlive the body; after their lifetime nothing draws.
+    stage.update(5, createAttachedBodies(4), 0, 0, 0, false);
     expect(stage.drawCalls).toBe(0);
     stage.dispose();
   });
@@ -129,7 +130,9 @@ describe("layered normal skills — R-25.7", () => {
     const stage = built();
     const travel = `/${flameNova.impactDelayS!.toFixed(2)}`;
     const mats = ofSkill(stage, "flame_nova").map((m) => m.material as ShaderMaterial);
-    const timed = mats.filter((m) => m.vertexShader.includes(travel) || m.fragmentShader.includes(travel));
+    const timed = mats.filter(
+      (m) => m.vertexShader.includes(travel) || m.fragmentShader.includes(travel),
+    );
     expect(timed.length).toBeGreaterThanOrEqual(2);
     stage.dispose();
   });
@@ -143,6 +146,26 @@ describe("layered normal skills — R-25.7", () => {
       for (let i = 0; i < a.count; i += 1) radii.push(a.getZ(i));
     }
     expect(radii).toContain(glacialBloom.radiusM);
+    stage.dispose();
+  });
+
+  it("R-5.7: voltaic arc draws no arc longer than the record range, and a chain hop is drawn between the two struck bodies", () => {
+    const stage = built();
+    stage.impact("voltaic_arc", 0, 0, 0, 0);
+    stage.impact("voltaic_arc", voltaicArc.chainRangeM - 0.2, 0, 0, 0);
+    stage.update(0.01, createAttachedBodies(4), 0, 0, 0, false);
+    const bolt = ofSkill(stage, "voltaic_arc")[0]!;
+    const geo = bolt.geometry as InstancedBufferGeometry;
+    const o = geo.getAttribute("aO");
+    const a = geo.getAttribute("aA");
+    const lengths: number[] = [];
+    for (let i = 0; i < o.count; i += 1) {
+      if (o.getW(i) < 0) continue;
+      lengths.push(Math.hypot(a.getX(i) - o.getX(i), a.getY(i) - o.getY(i), a.getZ(i) - o.getZ(i)));
+    }
+    expect(lengths.length).toBeGreaterThanOrEqual(2);
+    for (const l of lengths) expect(l).toBeLessThanOrEqual(voltaicArc.range);
+    expect(lengths.some((l) => Math.abs(l - (voltaicArc.chainRangeM - 0.2)) < 1e-3)).toBe(true);
     stage.dispose();
   });
 
