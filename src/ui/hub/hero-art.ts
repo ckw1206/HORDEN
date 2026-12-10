@@ -13,10 +13,10 @@ const HERO_FRAME_TOKEN: Readonly<Record<string, string>> = {
 };
 
 /** Classes with a drawn emblem (`hero-<class>-emblem.svg`). */
-const HERO_EMBLEMS: ReadonlySet<string> = new Set(["mage"]);
+const HERO_EMBLEMS: ReadonlySet<string> = new Set(["mage", "warrior", "archer"]);
 
 /** Classes with a drawn portrait (`hero-<class>-portrait.png`, 256 × 256). */
-const HERO_PORTRAITS: ReadonlySet<string> = new Set([]);
+const HERO_PORTRAITS: ReadonlySet<string> = new Set(["mage", "warrior", "archer"]);
 
 function heroAsset(file: string): string {
   return `${import.meta.env.BASE_URL}assets/ui/heroes/${file}`;

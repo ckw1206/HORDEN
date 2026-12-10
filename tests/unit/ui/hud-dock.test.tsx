@@ -152,14 +152,26 @@ describe("HUD layout (08 §6.5, design system HudScreen)", () => {
     );
   });
 
+  it("draws the Warrior and Archer v2 icon cards", () => {
+    for (const [abilityId, file] of [
+      ["swiftshot", "archer-swiftshot"],
+      ["cleave", "warrior-cleave"],
+    ] as const) {
+      const html = render({
+        activeAbilities: [{ slotIndex: 0, abilityId, level: 1, cooldownLeft: 0, cooldownMax: 1 }],
+      });
+      expect(html).toContain(`assets/ui/skills/${file}.svg`);
+    }
+  });
+
   it("keeps the game-icon (in ink, on its element tile) for an ability with no v2 icon yet", () => {
     const html = render({
       activeAbilities: [
-        { slotIndex: 0, abilityId: "swiftshot", level: 1, cooldownLeft: 0, cooldownMax: 1 },
+        { slotIndex: 0, abilityId: "pyre_cataclysm", level: 1, cooldownLeft: 0, cooldownMax: 1 },
       ],
     });
     const slot = html.slice(html.indexOf('data-testid="hud-ability-slot-0"'));
-    expect(slot.slice(0, slot.indexOf("</div>"))).toContain('data-icon="ico_swiftshot"');
+    expect(slot.slice(0, slot.indexOf("</div>"))).toContain('data-icon="ico_pyre_cataclysm"');
     expect(html).not.toContain("hz-slot-name");
   });
 

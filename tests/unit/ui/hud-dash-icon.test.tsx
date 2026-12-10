@@ -22,10 +22,18 @@ const iconPath = (style?: string): string | null => {
 };
 
 describe("H14 dash-style icon", () => {
-  it("each dash style draws a different icon", () => {
-    const paths = ["dash", "leap"].map(iconPath);
-    expect(paths.every((p) => p !== null)).toBe(true);
-    expect(new Set(paths).size).toBe(2);
+  it("each dash style draws a different design-system icon card", () => {
+    const srcs = ["blink", "dash", "leap"].map(
+      (style) =>
+        /<img[^>]*data-testid="hud-dash-icon"[^>]*src="([^"]+)"|<img[^>]*src="([^"]+)"[^>]*data-testid="hud-dash-icon"/
+          .exec(renderToString(<FlashSlotView dash={DASH} dashStyle={style} />))
+          ?.slice(1)
+          .find((v) => v !== undefined) ?? null,
+    );
+    expect(srcs.every((p) => p !== null)).toBe(true);
+    expect(new Set(srcs).size).toBe(3);
+    expect(srcs[1]).toContain("archer-dash.svg");
+    expect(srcs[2]).toContain("warrior-leap.svg");
   });
 
   it("the blink is the design system's full-colour Mage icon card, shown in the slot well", () => {
