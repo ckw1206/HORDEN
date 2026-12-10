@@ -55,7 +55,7 @@ permissions:
 
 jobs:
   # Skips every job below on a push whose exact SHA, or a merged pull request's head with the same tree (D-600), already has a run of this workflow that is a verdict (for example a branch verified by a full manual dispatch, then fast-forwarded into dev).
-  # A verdict is a successful push, dispatch or pull-request run in which every `browser` shard job ran and succeeded and none carries the host-options mark (a GPU or container-options run).
+  # A verdict is a successful push, dispatch or pull-request run in which every `browser` shard that was not skipped by its tier ran and succeeded, `smoke` among them and none carries the host-options mark (a GPU or container-options run).
   # A targeted run skips the shards, so it is never a verdict. Both runs are of the same SHA, so they read the same workflow file and the same shard matrix.
   # Any failed call or doubt runs everything.
   verified:
@@ -63,9 +63,24 @@ jobs:
     timeout-minutes: 2
     outputs:
       skip: ${{ steps.check.outputs.skip }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - if: vars.CI_RUNNER_LABELS != '' && inputs.runner != 'ubuntu-latest'
         run: echo "This run used the runner labels in the repository variable CI_RUNNER_LABELS. Deleting that variable switches CI back to GitHub-hosted runners." >> "$GITHUB_STEP_SUMMARY"
+      # The shard matrix, by event (D-642). Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and perf specs must not share a CPU. The argument sets partition the whole suite: together they are every test `playwright test --list` reports. `smoke` is the catch-all production row, where a new production spec lands, and `dev` is the catch-all dev-server row, where a new dev-server spec lands; `dev-long` names the longest dev-server files (Playwright matches `--grep` against the title path, which holds the file path relative to the test directory, so the name is anchored on a space or a `/`). Tiers: a pull request or push to dev runs `smoke` only; a manual dispatch runs every shard. To run the P2, P1.5 and P3 gates on pushes to dev again, add them to the push case below.
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          smoke='{"name":"smoke","args":"--project=production --grep-invert \"@(P2|P15|P3-perf)\\b\""}'
+          full='{"name":"p2","args":"--project=production --grep \"@P2\\b\""},{"name":"p15","args":"--project=production --grep \"@P15\\b\""},{"name":"p3-perf","args":"--project=production --grep \"@P3-perf\\b\""}'
+          longs='enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body'
+          dev="{\"name\":\"dev-long\",\"args\":\"--project=chromium --grep \\\"(^|[ /])($longs)\\\\.spec\\\\.ts\\\"\"},{\"name\":\"dev\",\"args\":\"--project=chromium --grep-invert \\\"(^|[ /])($longs)\\\\.spec\\\\.ts\\\"\",\"feel\":true}"
+          case "$EVENT" in
+            workflow_dispatch) include="$smoke,$full,$dev" ;;
+            *) include="$smoke" ;;
+          esac
+          echo "matrix={\"include\":[$include]}" >> "$GITHUB_OUTPUT"
       - id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -96,7 +111,7 @@ jobs:
             ids=$(printf '%s' "$runs" | jq -r --argjson id "$RUN_ID" '.workflow_runs[] | select(.id != $id and .status == "completed" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch" or .event == "pull_request")) | .id') || continue
             for prior in $ids; do
               jobs=$(get "$ACTIONS_API/runs/$prior/jobs?per_page=100") || continue
-              verdict=$(printf '%s' "$jobs" | jq -r '.total_count == (.jobs | length) and ([.jobs[] | select(.name == "browser" or (.name | startswith("browser (")))] | length > 0 and all(.conclusion == "success" and (.name | contains(", host options") | not)))') || continue
+              verdict=$(printf '%s' "$jobs" | jq -r '.total_count == (.jobs | length) and ([.jobs[] | select((.name == "browser" or (.name | startswith("browser ("))) and .conclusion != "skipped")] | length > 0 and all(.conclusion == "success" and (.name | contains(", host options") | not))) and ([.jobs[] | select(.name | startswith("browser (smoke"))] | length > 0)') || continue
               if [ "$verdict" = true ]; then
                 skip=true
                 echo "Skipped: commit $candidate already passed every browser shard in run $prior (that run is the verdict; same tree as this push)." >> "$GITHUB_STEP_SUMMARY"
@@ -126,31 +141,7 @@ jobs:
       fail-fast: false
       # Runners that share one host set the repository variable CI_BROWSER_MAX_PARALLEL to 1, so shards run one at a time and each test's timing stays close to a quiet machine. Unset, the limit is the matrix size, which is no limit.
       max-parallel: ${{ fromJSON(inputs.runner != 'ubuntu-latest' && vars.CI_BROWSER_MAX_PARALLEL || '256') }}
-      matrix:
-        # Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and
-        # perf specs must not share a CPU. Playwright's own `--shard` cuts the file list into
-        # contiguous chunks balanced by test count, which cannot isolate a long file, so the
-        # split is by project and tag instead. The argument sets partition the whole suite:
-        # together they are every test `playwright test --list` reports. The catch-all
-        # `production` row is where a new production spec lands, and the catch-all `dev` row
-        # is where a new dev-server spec lands: `dev-long` names the longest dev-server files
-        # (Playwright matches `--grep` against the title path joined by spaces, which holds the
-        # file path relative to the test directory, so the name is anchored on a space or a `/`
-        # and `big-enemy-models.spec.ts` would not match) and `dev` inverts the same pattern.
-        include:
-          - name: p2
-            args: --project=production --grep "@P2\b"
-          - name: p15
-            args: --project=production --grep "@P15\b"
-          - name: p3-perf
-            args: --project=production --grep "@P3-perf\b"
-          - name: production
-            args: --project=production --grep-invert "@(P2|P15|P3-perf)\b"
-          - name: dev-long
-            args: --project=chromium --grep "(^|[ /])(enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body)\.spec\.ts"
-          - name: dev
-            args: --project=chromium --grep-invert "(^|[ /])(enemy-models|glow-grading|rewards-camera|player-animation|white-attack-body)\.spec\.ts"
-            feel: true
+      matrix: ${{ fromJSON(needs.verified.outputs.matrix) }}
     steps:
       - run: echo "Host $RUNNER_NAME" >> "$GITHUB_STEP_SUMMARY"
       # The slim image has no git or CA bundle, which `actions/checkout` needs.
@@ -171,7 +162,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --with-deps chromium
       # Mesa's EGL, GL and Vulkan drivers, which the GPU switches load through ANGLE.
       - if: env.BROWSER_GPU_ARGS != ''
@@ -219,7 +210,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - run: pnpm exec playwright install --with-deps chromium
       # Mesa's EGL, GL and Vulkan drivers, which the GPU switches load through ANGLE.
       - if: env.BROWSER_GPU_ARGS != ''

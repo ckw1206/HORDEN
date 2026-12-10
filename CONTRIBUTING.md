@@ -82,11 +82,12 @@ The `dev` and `preview` services use host networking and listen on `127.0.0.1` u
 **CI** runs on every push to `dev` and every pull request against it, in two workflows (the
 `README.md` commands table section describes the split and the docs-only skips):
 
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml): job `static` (typecheck, lint, the
-  build) and job `unit` (the headless tests as 3 Vitest shards, determinism gate included);
-- [`.github/workflows/browser.yml`](.github/workflows/browser.yml): job `browser`, 5 runners in
-  parallel with `ci.yml`, each installing Chromium and running its share of the Playwright suite;
-  the dev-server runner also runs the feel-harness test.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml): job `check` (lint, typecheck, build and
+  the `unit` Vitest project, determinism gate included) and job `gates` (the slow bot gates, only
+  when the balance scope changes);
+- [`.github/workflows/browser.yml`](.github/workflows/browser.yml): job `browser (smoke)` (the
+  production-build specs) on every pull request and push; the P2, P1.5, P3 and dev-server shards
+  run on a manual dispatch.
 
 ## Project rules, in short
 
