@@ -43,8 +43,9 @@ void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float t=uTime+vS.x*10.;f
  float cov=smoothstep(.04,.32,v);
  float sd=softDepth(vZ,.5);
  float core=pow(max(1.-length(p)/.62,0.),2.)*1.1;
- vec3 rgb=ramp3(vv)*cov+ramp3(1.)*core;
- gl_FragColor=vec4(rgb*sd,cov*(.92-.55*smoothstep(.4,.9,vv))*sd);}`;
+ float rimBand=cov*(1.-smoothstep(.3,.6,inside));
+ vec3 rgb=ramp3(vv)*cov*(1.-.65*rimBand)+uRim*rimBand*.4+ramp3(1.)*core;
+ gl_FragColor=vec4(rgb*sd,clamp(cov*(.92-.55*smoothstep(.4,.9,vv))+rimBand*.45,0.,1.)*sd);}`;
 
 /** The baked flame flipbook through the ramp, with a hot pop in its first frames. */
 const FLAME_PUFF_FRAGMENT = /* glsl */ `
@@ -193,7 +194,18 @@ export function boltFx(
       seed += 1;
       const roll = (seed * 2.399963) % 6.2831853;
       plume.burst(1, h.x, h.y + 0.9, h.z, nowS, 1, roll, 0, 0, look.plumeSize[0]);
-      burstMotes.burst(burstN, h.x, h.y + 0.9, h.z, nowS, Math.sin(h.yaw), Math.cos(h.yaw), 1, 0, look.burstMotion[3] * 1.5);
+      burstMotes.burst(
+        burstN,
+        h.x,
+        h.y + 0.9,
+        h.z,
+        nowS,
+        Math.sin(h.yaw),
+        Math.cos(h.yaw),
+        1,
+        0,
+        look.burstMotion[3] * 1.5,
+      );
       ground.burst(1, h.x, h.y, h.z, nowS, 0, 0, look.groundRadius, roll, look.groundLife);
     },
   };
