@@ -591,7 +591,12 @@ export function createSnapshotBridge(
         hasPrev = hasLast;
         prevTick = lastTick;
         for (let i = 0, n = count * ENTITY_LANES; i < n; i += 1) last.lanes[i] = lanes[i]!;
-        for (let i = 0; i < count; i += 1) last.handles[i] = handles[i]!;
+        // Orbs and projectiles publish handle 0 and carry their pool slot in the slot lane; key
+        // them by it, so a row matches its own previous row and never another handle-0 row.
+        for (let i = 0; i < count; i += 1) {
+          const h = handles[i]!;
+          last.handles[i] = h !== 0 ? h : lanes[i * ENTITY_LANES]!;
+        }
         last.count = count;
         lastTick = snapshot.tick;
         hasLast = true;
@@ -636,7 +641,8 @@ export function createSnapshotBridge(
 
       for (let i = 0; i < count; i += 1) {
         const base = i * ENTITY_LANES;
-        const handle = handles[i]!;
+        const rawHandle = handles[i]!;
+        const handle = rawHandle !== 0 ? rawHandle : lanes[base]!;
         const slot = slotOfHandle(handle);
 
         // Merge walk: skip previous rows with a lower slot, then test for this handle.
