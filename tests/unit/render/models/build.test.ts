@@ -39,7 +39,7 @@ const partVertices = (p: ModelPart): number =>
 describe("palette — 09 §10.8", () => {
   it("resolves every token to the hex of the table, in linear light", () => {
     expect(PALETTE_TOKENS.length).toBe(Object.keys(PALETTE_HEX).length);
-    expect(PALETTE_HEX.ink).toBe("#2b2140");
+    expect(PALETTE_HEX.ink).toBe("#14122b");
     expect(PALETTE_HEX.warning).toBe("#ff4a2e");
     for (const token of PALETTE_TOKENS) {
       const hex = PALETTE_HEX[token];

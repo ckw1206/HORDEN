@@ -637,7 +637,7 @@ Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `pal
 
 | Token | Hex | Use |
 |---|---|---|
-| `ink` | `#2b2140` | outlines, eyes, noses |
+| `ink` | `#14122b` | the one shared outline colour on every world object; eyes, noses |
 | `sky_top` / `sky_horizon` | `#6db6ff` / `#dff4ff` | gradient dome and fog |
 | `sun_warm` | `#fff1cf` | key light colour |
 | `grass_light` / `grass_mid` / `grass_dark` | `#a5e86b` / `#70cf5c` / `#3fa14f` | field patches |

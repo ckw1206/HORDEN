@@ -14,7 +14,7 @@ import type { PaletteToken } from "./types";
 
 /** Each token's sRGB hex (`09` §10.8). */
 export const PALETTE_HEX: Readonly<Record<PaletteToken, string>> = {
-  ink: "#2b2140",
+  ink: "#14122b",
   sky_top: "#6db6ff",
   sky_horizon: "#dff4ff",
   sun_warm: "#fff1cf",
