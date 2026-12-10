@@ -47,16 +47,6 @@ void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float t=uTime+vS.x*10.;f
  vec3 rgb=ramp3(vv)*cov*(1.-.65*rimBand)+uRim*rimBand*.4+ramp3(1.)*core;
  gl_FragColor=vec4(rgb*sd,clamp(cov*(.92-.55*smoothstep(.4,.9,vv))+rimBand*.45,0.,1.)*sd);}`;
 
-/** The baked flame flipbook through the ramp, with a hot pop in its first frames. */
-const FLAME_PUFF_FRAGMENT = /* glsl */ `
-uniform float uRow;
-void main(){float cov=flipCover(vUv,uRow,vT);float v=cov*(1.-vT*.5);
- float a=smoothstep(.2,.55,cov)*(1.-smoothstep(.55,1.,vT));
- float rim=smoothstep(.12,.4,cov)*(1.-smoothstep(.2,.5,cov))*(1.-smoothstep(.5,1.,vT));
- float pop=pow(max(1.-length((vUv-.5)*2.),0.),3.)*(1.-smoothstep(0.,.25,vT))*uFlash;
- float sd=softDepth(vZ,.8);
- gl_FragColor=vec4((ramp3(.35+v*.65)*a*1.8+uRim*rim*.5+ramp3(.95)*pop*1.6)*sd,(a*.6+rim*.5)*sd);}`;
-
 /** A scorch speck: dark soot with a glowing crackle that cools. */
 const SPECK_FRAGMENT = /* glsl */ `
 void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float n=fbm(vec3(p*3.,vS.x*9.));
@@ -223,13 +213,13 @@ export const emberMoteBuilder: SkillBuilder = {
       fragment: BUD_FRAGMENT,
       motion: [1.6, 0, 1, 0.6],
       size: [0.24, 0.04, 6, 0.3],
-      trailKeep: 4,
-      burstCount: 8,
+      trailKeep: 6,
+      burstCount: 14,
       burstMotion: [3.4, 4, 1.4, 0.7],
       burstSize: [0.2, 0.03, 0, 0.5],
-      plume: FLAME_PUFF_FRAGMENT,
+      plume: PLUME_FRAGMENT,
       plumeSize: [0.3, 0.9, 1.7, 0.4],
-      plumeUniforms: { uRow: { value: FLAME_ROW } },
+      plumeUniforms: { uRowSmoke: { value: SMOKE_ROW }, uRowFlame: { value: FLAME_ROW } },
       groundFragment: SPECK_FRAGMENT,
       groundRadius: 0.5,
       groundLife: 1.6,
