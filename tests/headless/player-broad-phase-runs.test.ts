@@ -41,7 +41,7 @@ function marks(seed: number): string[] {
 }
 
 describe("the player's engine broad phase equals the stock full scan over bot runs (D-550)", () => {
-  it("seeds 1 to 6: equal state hashes at every thousandth tick", () => {
+  it("seeds 1 and 3 to 7: equal state hashes at every thousandth tick", () => {
     const inner = installed as EngineEnemyMoveBackend;
     const fullScan: EnemyMoveBackend = {
       move: (...a) => inner.move(...a),
@@ -71,7 +71,8 @@ describe("the player's engine broad phase equals the stock full scan over bot ru
         return hit;
       },
     };
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
+    // Seed 2 no longer meets a solid since the walk-in portal and delayed impacts changed the bot's runs; 7 replaces it.
+    for (const seed of [1, 3, 4, 5, 6, 7]) {
       setEnemyMoveBackend(broadPhase);
       const before = blocked;
       const broad = marks(seed);
