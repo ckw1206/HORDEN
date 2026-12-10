@@ -115,7 +115,7 @@ export function createBakedToonMaterial(
   baked: Pick<BakedEnemy, "boneTexture" | "clips">,
 ): MeshToonMaterial {
   const material = new MeshToonMaterial({ vertexColors: true, gradientMap });
-  const rim: Color = tokenColor("sun_warm");
+  const rim: Color = tokenColor("rim");
   const clips = clipTable(baked);
   material.onBeforeCompile = (shader): void => {
     patchRimShader(shader, rim, PRES_RIM_STRENGTH);

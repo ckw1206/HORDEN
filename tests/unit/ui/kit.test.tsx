@@ -112,8 +112,8 @@ describe("v2 colour tokens — UI v2 §3.1 from the palette", () => {
   it("mixes the title bar from bark and sand, and keeps the ink scrim", () => {
     const declarations = buildUiCustomProperties();
     expect(declarations).toContain("--hz-bar:color-mix(in srgb,var(--hz-bark) 55%,var(--hz-sand))");
-    expect(declarations).toContain("--hz-scrim:rgba(43,33,64,0.55)");
-    expect(PALETTE_HEX.ink).toBe("#2b2140");
+    expect(declarations).toContain("--hz-scrim:rgba(20,18,43,0.55)");
+    expect(PALETTE_HEX.ink).toBe("#14122b");
   });
 
   it("emits the 4px spacing steps, the HUD safe margin and the type sizes", () => {

@@ -20,6 +20,9 @@ import type { MeshKindId } from "@/core/contracts";
 export type PaletteToken =
   | "ink"
   | "sky_top"
+  | "sky_mid"
+  | "ridge"
+  | "rim"
   | "sky_horizon"
   | "sun_warm"
   | "grass_light"

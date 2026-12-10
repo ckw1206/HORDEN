@@ -39,7 +39,7 @@ export const REGION_LOOKS: Readonly<Record<RegionKey, RegionLook>> = {
     platformSide: "grass_dark",
     rampTop: "path_sand",
     obstacle: "stone",
-    wall: "grass_dark",
+    wall: "ridge",
   },
   region_verdant_deep: {
     ground: { dark: "grove_dark", mid: "grove_mid", light: "grove_light" },
@@ -47,7 +47,7 @@ export const REGION_LOOKS: Readonly<Record<RegionKey, RegionLook>> = {
     platformSide: "grove_dark",
     rampTop: "path_sand",
     obstacle: "stone",
-    wall: "grove_dark",
+    wall: "ridge",
   },
   region_rootheart_sanctum: {
     ground: { dark: "sanctum_dark", mid: "sanctum_mid", light: "sanctum_light" },
@@ -55,7 +55,7 @@ export const REGION_LOOKS: Readonly<Record<RegionKey, RegionLook>> = {
     platformSide: "sanctum_dark",
     rampTop: "path_sand",
     obstacle: "stone",
-    wall: "sanctum_dark",
+    wall: "ridge",
   }, // Ashen Highlands (`07b` §6): ash, basalt, cinder.
   region_ashen_foothills: {
     ground: { dark: "ash_dark", mid: "ash_mid", light: "ash_light" },
@@ -63,7 +63,7 @@ export const REGION_LOOKS: Readonly<Record<RegionKey, RegionLook>> = {
     platformSide: "ash_dark",
     rampTop: "path_sand",
     obstacle: "stone",
-    wall: "ash_dark",
+    wall: "ridge",
   },
   region_ashen_caldera: {
     ground: { dark: "basalt_dark", mid: "basalt_mid", light: "basalt_light" },
@@ -71,7 +71,7 @@ export const REGION_LOOKS: Readonly<Record<RegionKey, RegionLook>> = {
     platformSide: "basalt_dark",
     rampTop: "path_sand",
     obstacle: "stone",
-    wall: "basalt_dark",
+    wall: "ridge",
   },
   region_cinder_throne: {
     ground: { dark: "cinder_dark", mid: "cinder_mid", light: "cinder_light" },
@@ -79,7 +79,7 @@ export const REGION_LOOKS: Readonly<Record<RegionKey, RegionLook>> = {
     platformSide: "cinder_dark",
     rampTop: "path_sand",
     obstacle: "stone",
-    wall: "cinder_dark",
+    wall: "ridge",
   },
 };
 
