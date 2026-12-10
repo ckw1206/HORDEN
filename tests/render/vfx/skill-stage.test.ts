@@ -77,7 +77,8 @@ describe("layered normal skills — R-25.7", () => {
     for (let i = 0; i < 20; i += 1) many.add(mine, i, 1, 0, 0);
     stage.update(0.2, many, 0, 0, 0, false);
     expect(many.count).toBe(20 - SKILL_FX_DEFS[skillFxIndex("ember_mote")]!.bodiesMax);
-    stage.update(0.3, createAttachedBodies(4), 0, 0, 0, false);
+    // Path wisps and sparks outlive the body; after their lifetime nothing draws.
+    stage.update(5, createAttachedBodies(4), 0, 0, 0, false);
     expect(stage.drawCalls).toBe(0);
     stage.dispose();
   });
@@ -129,7 +130,9 @@ describe("layered normal skills — R-25.7", () => {
     const stage = built();
     const travel = `/${flameNova.impactDelayS!.toFixed(2)}`;
     const mats = ofSkill(stage, "flame_nova").map((m) => m.material as ShaderMaterial);
-    const timed = mats.filter((m) => m.vertexShader.includes(travel) || m.fragmentShader.includes(travel));
+    const timed = mats.filter(
+      (m) => m.vertexShader.includes(travel) || m.fragmentShader.includes(travel),
+    );
     expect(timed.length).toBeGreaterThanOrEqual(2);
     stage.dispose();
   });

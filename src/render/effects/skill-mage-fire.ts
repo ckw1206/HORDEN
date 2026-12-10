@@ -79,6 +79,19 @@ void main(){float cs=flipCover(vUv,uRowSmoke,vT);float cf=flipCover(vUv,uRowFlam
  vec3 rgb=uRim*smk*.45+ramp3(.4+.5*cf)*fire*1.7*uFlash;
  gl_FragColor=vec4(rgb*sd,(smk*.62+fire*.35)*sd);}`;
 
+/**
+ * Ember Mote's puff: saturated orange flame under dark curling smoke. `vA.z` flags a smoke-only
+ * wisp (dropped along the flight path or rising off the hit).
+ */
+const EMBER_PLUME_FRAGMENT = /* glsl */ `
+uniform float uRowSmoke;uniform float uRowFlame;
+void main(){float w=clamp(vA.z,0.,1.);
+ float cs=flipCover(vUv,uRowSmoke,vT);float cf=flipCover(vUv,uRowFlame,min(vT*1.6,1.));
+ float fire=cf*(1.-smoothstep(0.,.55,vT))*(1.-w);float sd=softDepth(vZ,1.);
+ float smk=clamp(cs*2.2,0.,1.)*(1.-smoothstep(.35,1.,vT))*mix(1.,.8,w);
+ vec3 rgb=uRim*smk*.3+ramp3(.2+.4*cf)*fire*1.9;
+ gl_FragColor=vec4(rgb*sd,clamp(smk*.88+fire*.6,0.,1.)*sd);}`;
+
 /** The scorch ring: soot disc, an expanding hot ring that cools. */
 const SCORCH_RING_FRAGMENT = /* glsl */ `
 void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float n=fbm(vec3(p*2.5,vS.x*7.));
@@ -101,6 +114,8 @@ export function boltFx(
     motion: readonly [number, number, number, number];
     size: readonly [number, number, number, number];
     trailKeep: number;
+    /** Seconds between smoke wisps and falling sparks dropped along the flight path; 0 drops none. */
+    pathTrailS?: number;
     burstCount: number;
     burstMotion: readonly [number, number, number, number];
     burstSize: readonly [number, number, number, number];
@@ -138,14 +153,14 @@ export function boltFx(
   });
   const burstMotes = env.layer({
     kind: "motes",
-    capacity: 12 * burstN,
+    capacity: 14 * burstN + 40,
     uniforms: moteUniforms(look.burstMotion, look.burstSize, look.moteLook ?? [0.55, 2.2, 0, 1]),
     fragment: MOTE_FRAGMENT,
     order: 7,
   });
   const plume = env.layer({
     kind: "billboard",
-    capacity: 10,
+    capacity: 40,
     uniforms: { uP: { value: new Vector4(...look.plumeSize) }, ...look.plumeUniforms },
     fragment: look.plume,
     order: 6,
@@ -158,6 +173,9 @@ export function boltFx(
     order: 1,
   });
   let seed = 0;
+  const pathS = look.pathTrailS ?? 0;
+  const lastDrop = new Float32Array(env.def.bodiesMax).fill(-1e4);
+  let slot = 0;
   return {
     layers: [bolt, motes, burstMotes, plume, ground],
     body(x, y, z, yaw, nowS): void {
@@ -165,6 +183,19 @@ export function boltFx(
       const sz = Math.cos(yaw);
       bolt.pushBody(x, y, z, nowS, sx, sz, 1, 0);
       for (let k = 0; k < trailPer; k += 1) motes.pushBody(x, y, z, 0, sx, sz, 1, 1);
+      if (pathS > 0 && slot < lastDrop.length) {
+        const last = lastDrop[slot]!;
+        if (nowS - last >= pathS || nowS < last) {
+          lastDrop[slot] = nowS;
+          seed += 1;
+          plume.burst(1, x, y, z, nowS, 0.5, seed * 2.399963, 1, 0, look.plumeSize[0]);
+          burstMotes.burst(1, x, y, z, nowS, 0, 0, 0.5, 0, look.burstMotion[3]);
+        }
+        slot += 1;
+      }
+    },
+    frame(): void {
+      slot = 0;
     },
     cast(c: SkillCast, nowS: number): void {
       burstMotes.burst(
@@ -183,7 +214,9 @@ export function boltFx(
     impact(h: SkillHit, nowS: number): void {
       seed += 1;
       const roll = (seed * 2.399963) % 6.2831853;
-      plume.burst(1, h.x, h.y + 0.9, h.z, nowS, 1, roll, 0, 0, look.plumeSize[0]);
+      plume.burst(1, h.x, h.y + 1.2, h.z, nowS, 1, roll, 0, 0, look.plumeSize[0]);
+      if (pathS > 0)
+        plume.burst(1, h.x, h.y + 1.1, h.z, nowS, 1.3, roll + 1, 1, 0, look.plumeSize[0]);
       burstMotes.burst(
         burstN,
         h.x,
@@ -206,19 +239,21 @@ export const emberMoteBuilder: SkillBuilder = {
   skillId: "ember_mote",
   build: (env) =>
     boltFx(env, {
-      length: 1.9,
-      width: 0.95,
+      length: 2.2,
+      width: 1.1,
       head: 0.78,
-      r0: 0.26,
+      r0: 0.32,
       fragment: BUD_FRAGMENT,
       motion: [1.6, 0, 1, 0.6],
       size: [0.24, 0.04, 6, 0.3],
       trailKeep: 6,
+      pathTrailS: 0.05,
+      moteLook: [0.1, 1.8, 0, 1],
       burstCount: 14,
       burstMotion: [3.4, 4, 1.4, 0.7],
-      burstSize: [0.2, 0.03, 0, 0.5],
-      plume: PLUME_FRAGMENT,
-      plumeSize: [0.3, 0.9, 1.7, 0.4],
+      burstSize: [0.3, 0.05, 0, 0.5],
+      plume: EMBER_PLUME_FRAGMENT,
+      plumeSize: [0.8, 1.5, 2.8, 0.6],
       plumeUniforms: { uRowSmoke: { value: SMOKE_ROW }, uRowFlame: { value: FLAME_ROW } },
       groundFragment: SPECK_FRAGMENT,
       groundRadius: 0.5,
