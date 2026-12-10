@@ -96,7 +96,13 @@ export const mawBuilder: UltBuilder = {
       },
       JAW.vertex,
       JAW.fragment,
-      { additive: false, depthWrite: true, transparent: false, vertexColors: true, side: DoubleSide },
+      {
+        additive: false,
+        depthWrite: true,
+        transparent: false,
+        vertexColors: true,
+        side: DoubleSide,
+      },
     );
     const jaws = layers.add(jawGeo, jawMat, 3, true);
 

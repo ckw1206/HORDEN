@@ -200,7 +200,6 @@ export function PauseMenuView(props: {
               </button>
             </div>
           ) : null}
-
         </div>
       </section>
 
