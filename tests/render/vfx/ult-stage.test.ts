@@ -91,7 +91,7 @@ function runToEnd(stage: ReturnType<typeof createUltStage>): number {
 }
 
 describe("staged ultimates — R-25.14", () => {
-  it("R-25.14: the budget constants match the rulebook", () => {
+  it("R-25.14, R-25.15: the budget constants match the rulebook", () => {
     expect([
       VFX_ULT_DRAW_CALLS_MAX,
       VFX_ULT_LIGHTS_MAX,
