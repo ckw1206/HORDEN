@@ -9,7 +9,7 @@
  */
 
 import type { ReactNode } from "react";
-import { fill, GameIcon, Glyph } from "../root/kit";
+import { fill, GameIcon, Glyph, SkillIconImg, skillIconSrc } from "../root/kit";
 import { CreatureChip } from "./collection/creature-chip";
 import type { HubStrings } from "./hub-strings";
 import type { AbilityRowView, CreatureCardView } from "./hub-view";
@@ -37,10 +37,16 @@ function AbilityTile(props: {
   readonly sub?: string;
   readonly title?: string;
   readonly featured?: boolean;
+  /** The icon is a v2 full-colour card: the slot is a navy well it fills. */
+  readonly card?: boolean;
 }) {
   return (
     <div className="hz-ability-tile" data-testid={props.testId} title={props.title}>
-      <div className="hz-slot" data-featured={props.featured === true ? "true" : undefined}>
+      <div
+        className="hz-slot"
+        data-featured={props.featured === true ? "true" : undefined}
+        data-icon={props.card === true ? "card" : undefined}
+      >
         {props.icon}
       </div>
       <span className="hz-ability-text">
@@ -51,6 +57,16 @@ function AbilityTile(props: {
         )}
       </span>
     </div>
+  );
+}
+
+/** An ability's icon: the v2 card when it has one, else its game-icon in ink. */
+function abilityIcon(ability: AbilityRowView): ReactNode {
+  const src = skillIconSrc(ability.iconId);
+  return src === null ? (
+    <GameIcon iconId={ability.iconId} name={ability.name} size={33} />
+  ) : (
+    <SkillIconImg src={src} />
   );
 }
 
@@ -126,13 +142,8 @@ export function CreatureDetails({
               testId="detail-starting-ability"
               sub={abilitySub(card.startingAbility, strings.cooldown)}
               title={card.startingAbility.description}
-              icon={
-                <GameIcon
-                  iconId={card.startingAbility.iconId}
-                  name={card.startingAbility.name}
-                  size={33}
-                />
-              }
+              card={skillIconSrc(card.startingAbility.iconId) !== null}
+              icon={abilityIcon(card.startingAbility)}
             />
             <AbilityTile
               label={strings.ultimate}
@@ -141,7 +152,8 @@ export function CreatureDetails({
               sub={abilitySub(card.ultimate, strings.cooldown, card.ultimate.cooldown)}
               title={card.ultimate.description}
               featured
-              icon={<GameIcon iconId={card.ultimate.iconId} name={card.ultimate.name} size={33} />}
+              card={skillIconSrc(card.ultimate.iconId) !== null}
+              icon={abilityIcon(card.ultimate)}
             />
             {card.dashStyle === null ? null : (
               <AbilityTile

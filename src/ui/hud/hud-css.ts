@@ -209,14 +209,17 @@ export const HUD_CSS = `
 .hz-dock-slots{display:flex;gap:var(--hz-space-2)}
 .hz-root[data-ui-wrap="true"] .hz-dock-slots{flex-wrap:wrap;width:calc(var(--hz-slot) * 2 + var(--hz-space-2))}
 .hz-slot{position:relative;flex:none;box-sizing:border-box;width:var(--hz-slot);height:var(--hz-slot);padding:3px;background:var(--hz-navy-900);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-sm);box-shadow:var(--hz-bevel-dark)}
-.hz-slot-art{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:2px;color:var(--hz-cream);background:radial-gradient(circle at 35% 30%,var(--hz-sheen),transparent 60%),var(--hz-tile,var(--hz-navy-700));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hz-ink) 60%,transparent);overflow:hidden}
-.hz-slot-art svg{filter:drop-shadow(0 1px 0 var(--hz-ink)) drop-shadow(0 -1px 0 var(--hz-ink)) drop-shadow(1px 0 0 var(--hz-ink)) drop-shadow(-1px 0 0 var(--hz-ink))}
+.hz-slot-art{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:2px;color:var(--hz-ink);background:radial-gradient(circle at 35% 30%,var(--hz-sheen),transparent 60%),var(--hz-tile,var(--hz-sand));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hz-ink) 60%,transparent);overflow:hidden}
+.hz-slot-art svg{filter:none}
+.hz-slot[data-icon="card"]{padding:2px}
+.hz-slot-icon{display:block;width:100%;height:100%;object-fit:contain;border-radius:3px;pointer-events:none}
+.hz-slot[data-icon="card"] .hz-slot-sweep{inset:2px}
 .hz-slot[data-el="fire"]{--hz-tile:var(--hz-el-fire)}
 .hz-slot[data-el="water"]{--hz-tile:var(--hz-el-water)}
 .hz-slot[data-el="lightning"]{--hz-tile:var(--hz-el-lightning)}
 .hz-slot[data-el="shadow"]{--hz-tile:var(--hz-el-shadow)}
 .hz-slot[data-el="earth"]{--hz-tile:var(--hz-el-earth)}
-.hz-slot[data-el="lightning"] .hz-slot-art{color:var(--hz-ink)}
+
 .hz-slot[data-el="lightning"] .hz-slot-art svg{filter:none}
 .hz-slot[data-state="empty"]{background:transparent;border-style:dashed;border-color:var(--hz-navy-500);box-shadow:none}
 .hz-slot-sweep{position:absolute;inset:3px;border-radius:2px}

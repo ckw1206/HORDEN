@@ -146,7 +146,20 @@ describe("HUD layout (08 §6.5, design system HudScreen)", () => {
     });
     const slot = html.slice(html.indexOf('data-testid="hud-ability-slot-0"'));
     expect(html).toMatch(/aria-label="[^"]+, Lv\. 2" data-testid="hud-ability-slot-0"/);
-    expect(slot.slice(0, slot.indexOf("</div>"))).toContain('data-icon="ico_cinder_bolt"');
+    // The Mage's skills have a v2 full-colour icon file (design system, Skill Icons) in the navy well.
+    expect(slot.slice(0, slot.indexOf("</div>"))).toMatch(
+      /<img[^>]*assets\/ui\/skills\/mage-cinder-bolt\.svg/,
+    );
+  });
+
+  it("keeps the game-icon (in ink, on its element tile) for an ability with no v2 icon yet", () => {
+    const html = render({
+      activeAbilities: [
+        { slotIndex: 0, abilityId: "swiftshot", level: 1, cooldownLeft: 0, cooldownMax: 1 },
+      ],
+    });
+    const slot = html.slice(html.indexOf('data-testid="hud-ability-slot-0"'));
+    expect(slot.slice(0, slot.indexOf("</div>"))).toContain('data-icon="ico_swiftshot"');
     expect(html).not.toContain("hz-slot-name");
   });
 

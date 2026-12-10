@@ -23,9 +23,15 @@ const iconPath = (style?: string): string | null => {
 
 describe("H14 dash-style icon", () => {
   it("each dash style draws a different icon", () => {
-    const paths = ["dash", "blink", "leap"].map(iconPath);
+    const paths = ["dash", "leap"].map(iconPath);
     expect(paths.every((p) => p !== null)).toBe(true);
-    expect(new Set(paths).size).toBe(3);
+    expect(new Set(paths).size).toBe(2);
+  });
+
+  it("the blink is the design system's full-colour Mage icon card, shown in the slot well", () => {
+    const html = renderToString(<FlashSlotView dash={DASH} dashStyle="blink" />);
+    expect(html).toMatch(/<img[^>]*src="[^"]*assets\/ui\/skills\/mage-blink\.svg"/);
+    expect(html).toContain('data-icon="card"');
   });
 
   it("no style, or an unknown one, draws no icon; the pips still render", () => {

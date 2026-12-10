@@ -106,6 +106,8 @@ export const HUB_CSS = `
 .hz-v2 .hz-ability-tile{display:flex;align-items:center;gap:var(--hz-space-2);min-width:0}
 .hz-v2 .hz-slot{flex:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:40px;height:40px;color:var(--hz-ink);background:var(--hz-sand);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-xs)}
 .hz-v2 .hz-slot img,.hz-v2 .hz-slot svg{max-width:100%;max-height:100%}
+.hz-v2 .hz-slot[data-icon="card"]{padding:2px;background:var(--hz-navy-900)}
+.hz-v2 .hz-slot .hz-slot-icon{display:block;width:100%;height:100%;object-fit:contain;border-radius:3px}
 .hz-v2 .hz-slot[data-featured="true"]{background:var(--hz-gold);box-shadow:var(--hz-glow-gold)}
 .hz-v2 .hz-dash-mark{width:14px;height:14px;box-sizing:border-box;background:var(--hz-go);border:2px solid var(--hz-ink);transform:rotate(45deg)}
 .hz-v2 .hz-ability-text{display:flex;flex-direction:column;min-width:0}
