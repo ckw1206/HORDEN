@@ -16,7 +16,7 @@ ramp, soft depth and bloom, never a raw unlit PNG.
    2-3 draw calls at most per normal skill.
 2. **Ultimates:** four. Mage = Pyre Cataclysm (meteor), Archer = Quickening Gale (tornado to the sky), Warrior =
    Sundering Arc (giant crescent), Verdant Maw (4th ultimate) with a Poison + Earth palette (`#1f592c / #6fcf3a /
-   #eaffd6` and `#543d22 / #8a6a3c / #e6c88a`), erupting fissure decals, instanced jagged maw/thorns and a baked
+#eaffd6` and `#543d22 / #8a6a3c / #e6c88a`), erupting fissure decals, instanced jagged maw/thorns and a baked
    spore/mist flipbook base.
 3. **Ultimate budget:** up to 12 draw calls, 1 shared distortion shockwave, 1 pre-pooled `PointLight` per ultimate,
    parked at intensity 0 at boot and never added or removed at runtime.
