@@ -180,24 +180,26 @@ const WALL_VERTEX = /* glsl */ `${SKILL_VERTEX_HEAD}varying vec3 vP;varying vec3
 void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=vAge/.5;
  if(vAge<0.||vT>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  float e=1.-pow(max(1.-clamp(vAge/${NOVA_TRAVEL_S.toFixed(2)},0.,1.),0.),3.);float R=aA.z*e;
- float h=.85*(1.-.5*e);vec3 p=vec3(position.x*R,position.y*h,position.z*R);p+=aO.xyz;
+ float h=2.1*(1.-.35*e);vec3 p=vec3(position.x*R,position.y*h,position.z*R);p+=aO.xyz;
  vH=position.y;vN=normalize(vec3(position.x,.001,position.z)+vec3(1e-4,0.,0.));vP=p;
  vec4 mv=viewMatrix*vec4(p,1.);vZ=mv.z;gl_Position=projectionMatrix*mv;}`;
 
 const WALL_FRAGMENT = /* glsl */ `varying vec3 vP;varying vec3 vN;varying float vH;
 void main(){float n=fbm(vec3(vUv.x*22.,vH*3.-uTime*7.,vS.x));
- float v=clamp((n*1.5-vH*.85)*(1.-smoothstep(.35,1.,vT))+.06,0.,1.);
- vec3 toCam=cameraPosition-vP;float cl=length(toCam);float fres=pow(max(dot(vN,cl>1e-4?toCam/cl:vN),0.)*.5+.5,1.2);
- float a=smoothstep(.1,.5,v)*fres*softDepth(vZ,.6)*(1.-vH*.4);
- gl_FragColor=vec4(ramp3(v)*a+uRim*a*.2,a*(.7-.4*smoothstep(.4,.9,v)));}`;
+ float v=clamp((n*1.6-vH*.55)*(1.-smoothstep(.4,1.,vT))+.12,0.,1.);
+ vec3 toCam=cameraPosition-vP;float cl=length(toCam);float fres=.6+.4*pow(max(dot(vN,cl>1e-4?toCam/cl:vN),0.)*.5+.5,1.2);
+ float a=smoothstep(.05,.4,v)*fres*softDepth(vZ,.6)*(1.-vH*.3);
+ float hotEdge=pow(max(1.-vH,0.),6.)*smoothstep(.2,.7,n);
+ gl_FragColor=vec4(ramp3(min(v,.8))*a*1.4+uRim*a*.55+ramp3(1.)*hotEdge*a,clamp(a*(.95-.4*smoothstep(.45,.9,v)),0.,1.));}`;
 
 /** The nova's ground ring: a hot front racing to the radius, then a short scorch. */
 const NOVA_RING_FRAGMENT = /* glsl */ `
 void main(){vec2 p=(vUv-.5)*2.*1.15;float r=length(p);float n=fbm(vec3(p*3.,vS.x*5.));
  float e=1.-pow(max(1.-clamp(vAge/${NOVA_TRAVEL_S.toFixed(2)},0.,1.),0.),3.);
- float front=smoothstep(.12,0.,abs(r-e))*(1.-smoothstep(.2,.7,vT));
- float disc=smoothstep(e+.02,e-.1,r)*smoothstep(.3,.9,.5+n)*(1.-smoothstep(.3,1.,vT));
- gl_FragColor=vec4(uRim*disc*.4+ramp3(.55+.45*front)*front*1.5,disc*.4);}`;
+ float front=smoothstep(.2,0.,abs(r-e))*(1.-smoothstep(.2,.7,vT));
+ float disc=smoothstep(e+.02,e-.1,r)*smoothstep(.3,.9,.5+n)*(1.-smoothstep(.45,1.,vT));
+ float cr=1.-smoothstep(0.,.12,voronoiEdge(p*5.+vS.x*7.).y);
+ gl_FragColor=vec4(uRim*disc*.5+ramp3(.55+.45*front)*front*1.6+ramp3(1.)*pow(max(front,0.),3.)*1.6+ramp3(.7)*cr*disc*(1.-smoothstep(0.,.5,vT))*.9,clamp(disc*.6+front*.4,0.,1.));}`;
 
 function flameNova(env: SkillEnv): SkillFx {
   const radius = recordOf("flame_nova").radiusM;
