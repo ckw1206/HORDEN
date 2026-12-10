@@ -48,6 +48,14 @@ for (const size of SIZES) {
       const canvas = page.locator('[data-testid="camp-portrait-model"] canvas[data-feet-frac]');
       await expect(canvas).toBeVisible({ timeout: 60_000 });
 
+      // Every hero card carries its drawn portrait and emblem, not the flat chip.
+      for (const id of ["mage", "warrior", "archer"]) {
+        const card = page.locator(`.hz-charcard[data-hero="${id}"]`);
+        await expect(card.locator("img.hz-charcard-portrait")).toHaveCount(1);
+        await expect(card.locator("img.hz-charcard-emblem")).toHaveCount(1);
+        await expect(card.locator('[data-testid="creature-chip"]')).toHaveCount(0);
+      }
+
       const scale = Math.min(2, Math.max(0.8, Math.min(size.width / 1440, size.height / 900)));
       const roster = await box(page, "camp-roster");
       const stage = await box(page, "camp-stage");
