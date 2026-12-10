@@ -1,16 +1,15 @@
 /**
  * `ui/overlays/pause/pause-css` — the pause menu's two windows (UI v2 §5.6), read from the
- * `--hz-*` properties of `ui/root/ui-tokens`; no colour literal. While Settings is open the
- * inspector is not drawn, and the left window spans both windows' area (`08` §4.5).
+ * `--hz-*` properties of `ui/root/ui-tokens`; no colour literal. While Settings is open it takes
+ * the inspector's place as its own window beside the Pause window (`08` §4.5).
  */
 
 export const PAUSE_CSS = `
 .hz-pause.hz-v2{position:fixed;inset:0;background:var(--hz-scrim);container-type:inline-size;color:var(--hz-ink)}
 .hz-pause .hz-pause-main{position:absolute;left:6cqw;top:6cqw;width:max(260px,28cqw);max-height:calc(100% - 12cqw);overflow:hidden}
-.hz-pause .hz-pause-main>.hz-window-bar,.hz-pause .hz-pause-inspector>.hz-window-bar{flex:none}
-.hz-pause .hz-pause-main>.hz-window-body,.hz-pause .hz-pause-inspector>.hz-window-body{flex:1 1 auto;min-height:0;overflow:auto}
-.hz-pause[data-step="settings"] .hz-pause-main{right:6cqw;width:auto}
-.hz-pause .hz-pause-inspector{position:absolute;left:38cqw;right:6cqw;top:6cqw;bottom:6cqw;overflow:hidden}
+.hz-pause .hz-pause-main>.hz-window-bar,.hz-pause .hz-pause-inspector>.hz-window-bar,.hz-pause .hz-pause-settings>.hz-window-bar{flex:none}
+.hz-pause .hz-pause-main>.hz-window-body,.hz-pause .hz-pause-inspector>.hz-window-body,.hz-pause .hz-pause-settings>.hz-window-body{flex:1 1 auto;min-height:0;overflow:auto}
+.hz-pause .hz-pause-inspector,.hz-pause .hz-pause-settings{position:absolute;left:38cqw;right:6cqw;top:6cqw;bottom:6cqw;overflow:hidden}
 .hz-pause-header{display:flex;gap:var(--hz-space-4);margin:0}
 .hz-pause .hz-pause-inspector>.hz-window-bar{padding:0;gap:0}
 .hz-pause-header .hz-stat{border:0;padding:0;display:flex;flex-direction:column;gap:var(--hz-space-1)}
