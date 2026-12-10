@@ -12,6 +12,11 @@ describe("hubScale", () => {
     expect(hubScale(2560, 1266)).toBeCloseTo(1.4067, 3);
   });
 
+  it("leaves the stacked phone layout (under 900 px wide) at the UI-scale step alone", () => {
+    expect(hubScale(390, 844)).toBe(1);
+    expect(hubScale(800, 600, 1.25)).toBe(1.25);
+  });
+
   it("never goes under 0.8 or over 2, then multiplies the UI-scale step", () => {
     expect(hubScale(960, 540)).toBe(0.8);
     expect(hubScale(7680, 4320)).toBe(2);

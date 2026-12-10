@@ -136,7 +136,9 @@ test.describe("reset progress (R-15.14)", () => {
 
     await openCamp(page);
     await expect(page.getByTestId("hub-essence")).toContainText(/^\D*0\D*$/);
-    await page.getByTestId("roster-aquafin-radio").check({ force: true });
+    await page
+      .getByTestId("roster-aquafin-radio")
+      .evaluate((el) => (el as HTMLInputElement).click());
     await expect(page.getByTestId("detail-status")).toHaveText(/🔒|鎖|未解鎖/);
     await expect(page.getByTestId("begin-run")).toBeDisabled();
 
@@ -166,11 +168,15 @@ test.describe("hero names (D-562)", () => {
       }
       const ids = ["emberling", "aquafin", "thornback"] as const;
       for (let i = 0; i < ids.length; i++) {
-        await page.getByTestId(`roster-${ids[i]}-radio`).check({ force: true });
+        await page
+          .getByTestId(`roster-${ids[i]}-radio`)
+          .evaluate((el) => (el as HTMLInputElement).click());
         await expect(page.getByTestId("detail-name")).toHaveText(names[i] as string);
         await expect(page.getByTestId("detail-class-tag")).toHaveText(classes[i] as string);
       }
-      await page.getByTestId("roster-emberling-radio").check({ force: true });
+      await page
+        .getByTestId("roster-emberling-radio")
+        .evaluate((el) => (el as HTMLInputElement).click());
       await page.screenshot({
         path: resolve(OUT, `hero-select-${locale}.png`),
         animations: "disabled",

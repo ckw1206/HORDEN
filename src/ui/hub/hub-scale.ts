@@ -14,8 +14,12 @@ export const HUB_SCALE_MIN = 0.8;
 /** The largest zoom, before the UI-scale step. */
 export const HUB_SCALE_MAX = 2;
 
+/** Below this width the hub stacks into one column (a phone) and is not zoomed, so its text stays full size. */
+export const HUB_STACKED_MAX_PX = 900;
+
 /** The hub's zoom for a viewport of `width` × `height` CSS px and an applied UI-scale `step`. */
 export function hubScale(width: number, height: number, step = 1): number {
+  if (width < HUB_STACKED_MAX_PX) return step;
   const fit = Math.min(width / HUB_DESIGN_WIDTH_PX, height / HUB_DESIGN_HEIGHT_PX);
   const clamped = Math.min(HUB_SCALE_MAX, Math.max(HUB_SCALE_MIN, Number.isFinite(fit) ? fit : 1));
   return clamped * step;

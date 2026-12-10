@@ -22,7 +22,9 @@ export async function openCamp(page: Page): Promise<void> {
 /** On Camp: pick a creature, a mode and a difficulty, then Begin run. */
 export async function beginRunFromCamp(page: Page, choice: RunChoice = {}): Promise<void> {
   const { creature = "emberling", mode = "classic", difficulty = "Normal" } = choice;
-  await page.getByTestId(`roster-${creature}-radio`).check({ force: true });
+  await page
+    .getByTestId(`roster-${creature}-radio`)
+    .evaluate((el) => (el as HTMLInputElement).click());
   await page.getByTestId(`mode-${mode}`).check({ force: true });
   await page.getByTestId(`difficulty-${difficulty}`).check({ force: true });
   await page.getByTestId("begin-run").click();

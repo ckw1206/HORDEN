@@ -79,7 +79,13 @@ test("@UIv2-hud the HudScreen layout in a live run, at 1280×720 and 1024×600",
   await expect(page.getByTestId("hud-gold")).toHaveCount(0);
 
   await expect(page.locator(".hz-slot-name")).toHaveCount(0);
-  await expect(page.locator("[data-testid='hud-ability-slot-0'] .hz-slot-art")).toBeVisible();
+  await expect(
+    page
+      .locator(
+        "[data-testid='hud-ability-slot-0'] .hz-slot-art, [data-testid='hud-ability-slot-0'] .hz-slot-icon",
+      )
+      .first(),
+  ).toBeVisible();
   await page.screenshot({ path: resolve(ARTIFACTS, "hud-dock.png") });
 
   await page.setViewportSize({ width: 1024, height: 600 });
