@@ -357,6 +357,21 @@ describe("settings overlay inside the pause (08 §11.1, §11.4)", () => {
     expect(html).toContain("settings-back");
   });
 
+  it("opens Settings as its own window beside the Pause window, not inside it (UI v2 §5.6)", () => {
+    const html = renderToString(menu("settings").tree);
+    const main = html.indexOf("hz-pause-main");
+    const settingsWindow = html.indexOf('data-testid="pause-settings-window"');
+    const panel = html.indexOf('data-testid="settings-panel"');
+    expect(main).toBeGreaterThanOrEqual(0);
+    expect(settingsWindow).toBeGreaterThan(main);
+    expect(panel).toBeGreaterThan(settingsWindow);
+    // The Pause window's markup closes before the Settings window opens.
+    const mainSection = html.slice(main, settingsWindow);
+    expect(mainSection).toContain('data-testid="pause-settings"');
+    expect(mainSection).not.toContain('data-testid="settings-panel"');
+    expect(html).not.toContain('data-testid="pause-inspector"');
+  });
+
   it("the Controls list holds the 08 §10.2 gameplay keys and the browser-owned Esc fact", () => {
     const html = plain(renderToString(menu("settings").tree));
     for (const binding of CONTROL_BINDINGS) {

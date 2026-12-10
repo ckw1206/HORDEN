@@ -165,14 +165,14 @@ export function PauseMenuView(props: {
           </dl>
 
           {step === "menu" ? <PadLostNotice text={t.padLost} /> : null}
-          {step === "menu" ? (
+          {step === "menu" || step === "settings" ? (
             <div className="hz-pause-buttons">
               <button
                 type="button"
                 className="hz-btn"
                 data-variant="primary"
                 data-testid="pause-resume"
-                ref={register}
+                ref={step === "menu" ? register : undefined}
                 onClick={() => actions.resume()}
               >
                 {t.resume} <InputPrompt action="pause" />
@@ -183,6 +183,7 @@ export function PauseMenuView(props: {
                   className="hz-btn"
                   data-variant="secondary"
                   data-testid="pause-settings"
+                  aria-expanded={step === "settings"}
                   onClick={() => actions.openSettings()}
                 >
                   {t.settings}
@@ -200,16 +201,24 @@ export function PauseMenuView(props: {
             </div>
           ) : null}
 
-          {step === "settings" && props.settings !== undefined ? (
+        </div>
+      </section>
+
+      {step === "settings" && props.settings !== undefined ? (
+        <section className="hz-window hz-pause-settings" data-testid="pause-settings-window">
+          <div className="hz-window-bar">
+            <h2 className="hz-window-title">{t.settings}</h2>
+          </div>
+          <div className="hz-window-body">
             <SettingsOverlay
               store={props.settings.store}
               port={props.settings.port}
               onBack={() => actions.closeSettings()}
               {...(props.registerFocus === undefined ? {} : { registerBack: props.registerFocus })}
             />
-          ) : null}
-        </div>
-      </section>
+          </div>
+        </section>
+      ) : null}
 
       {step !== "settings" ? (
         <section className="hz-window hz-pause-inspector" data-testid="pause-inspector">
@@ -267,7 +276,7 @@ function padScope(step: PauseStep): Element | null {
   if (root === null) return null;
   return step === "confirm"
     ? root.querySelector('[data-testid="pause-confirm"]')
-    : root.querySelector(".hz-pause-main");
+    : root.querySelector(step === "settings" ? ".hz-pause-settings" : ".hz-pause-main");
 }
 
 /** The step the pad handler is acting on; `PAD_FOCUS` reads it, so one object serves every press. */
