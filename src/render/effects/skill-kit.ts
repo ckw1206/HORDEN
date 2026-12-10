@@ -486,7 +486,8 @@ export function createSkillEnv(
         0x5eed + collected.length * 977 + def.skillId.length * 31,
       );
       if (spec.geometry === undefined) base.dispose();
-      const vertex = spec.kind === "custom" ? spec.vertex! : SKILL_VERTEX[spec.kind];
+      // A `custom` layer carries its own vertex shader; every other kind names one of SKILL_VERTEX's.
+      const vertex = spec.vertex ?? SKILL_VERTEX[spec.kind as keyof typeof SKILL_VERTEX];
       const material: ShaderMaterial = ultMaterial(
         shared,
         ramp,

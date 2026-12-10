@@ -63,12 +63,14 @@ describe("verdant_maw — the guardian's cleave (D-273)", () => {
   it("stops cleaving when the summon expires, after summon.lifetimeS", () => {
     const { h, inside } = cast();
     const lifetime = secondsToTicks(verdantMaw.summon!.lifetimeS);
-    drive(h, lifetime + 120, pressAt(-1));
+    drive(h, lifetime + secondsToTicks(verdantMaw.impactDelayS ?? 0) + 120, pressAt(-1));
     expect(summonStoreFor(h.sim.world).liveCount()).toBe(0);
     const all = damageEvents(h.drainEvents(), inside).filter((e) => e.abilityId === "verdant_maw");
     const last = all[all.length - 1]!;
-    // The last cleave lands at most one interval before the summon's 12 s are up.
-    expect(last.tick).toBeLessThanOrEqual(3 + lifetime + 1);
+    // The guardians arrive after the impact delay (R-5.20); the last cleave lands at most one interval
+    // before their 12 s are up.
+    const arrival = secondsToTicks(verdantMaw.impactDelayS ?? 0);
+    expect(last.tick).toBeLessThanOrEqual(3 + arrival + lifetime + 1);
     expect(all.length).toBeGreaterThan(secondsToTicks(verdantMaw.summon!.lifetimeS) / 60 / 2);
     const healthAtEnd = healthOf(h.sim, inside);
     drive(h, 300, pressAt(-1));

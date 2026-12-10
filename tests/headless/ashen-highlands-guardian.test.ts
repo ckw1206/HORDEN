@@ -12,11 +12,13 @@ import { stepSimulation } from "@/sim";
 import { PlayBot, driveRun } from "../harness/play-bot";
 
 /**
- * Measured on Normal on linux/arm64: seed 5, the lowest seed that passes under D-583's procedure
- * (seeds scanned ascending from 1; 1 to 4 stop before region 3), reaches both gate encounters with
- * the spawn director running in every region (R-13.5, D-569).
+ * Measured on Normal on linux/amd64: seed 2, the lowest seed that passes under D-583's procedure
+ * (seeds scanned ascending from 1; seed 1 stops before region 3), reaches both gate encounters with
+ * the spawn director running in every region (R-13.5, D-569). Re-scanned after the 0.8 s walk-in
+ * portal (R-1.9) and the tick-delayed ultimate impacts (R-5.19) changed the bot's runs; seeds 2, 6,
+ * 9 and 11 of 1 to 12 now reach region 3.
  */
-const SEED = 5;
+const SEED = 2;
 const MAX_TICKS = 100_000;
 
 function playToFinalBoss(seed: number) {
