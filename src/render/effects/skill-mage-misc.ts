@@ -78,8 +78,9 @@ void main(){float core=1.-abs(vSide);
  env*=.85+.15*sin(uTime*90.+vS.x*20.);
  float fork=vStrand>.5?smoothstep(.3,.45,vAlong)*(1.-.5*vAlong):1.;
  float glow=pow(max(core,0.),1.6);float hot=pow(max(core,0.),5.);
- vec3 rgb=ramp3(.45+.4*core)*glow*env*fork+ramp3(1.)*hot*env*fork*1.6*uFlash;
- gl_FragColor=vec4(rgb,0.);}`;
+ float fil=pow(max(core,0.),12.);
+ vec3 rgb=ramp3(.45+.4*core)*glow*env*fork+ramp3(1.)*(hot*1.6+fil*1.4)*env*fork*uFlash;
+ gl_FragColor=vec4(rgb+uRim*glow*.3*env*fork,clamp(glow*.4*env*fork,0.,1.));}`;
 
 /** The electric burn: branching voltage scars with a dark scorch disc. */
 const BURN_FRAGMENT = /* glsl */ `
@@ -90,17 +91,20 @@ void main(){vec2 p=(vUv-.5)*2.;float r=length(p);vec2 vv=voronoiEdge(p*3.2+vS.x*
  gl_FragColor=vec4(uRim*disc*.5+ramp3(.6+.4*crack)*(glow*1.4+crack*mask*.25*life),disc*.5);}`;
 
 function voltaicArc(env: SkillEnv): SkillFx {
+  const chain = recordOf("voltaic_arc");
+  const forkLen = Math.min(chain.chainRangeM * 0.3, 1.5);
+  const trailSparks = env.lowTier ? 2 : 4;
   const bolt = env.layer({
     kind: "custom",
     vertex: ARC_VERTEX,
     geometry: ribbonBundle(),
-    capacity: 12,
+    capacity: 20,
     fragment: ARC_FRAGMENT,
     order: 8,
   });
   const sparks = env.layer({
     kind: "motes",
-    capacity: 60,
+    capacity: 110,
     uniforms: moteUniforms([4.5, 8, 1.4, 0.35], [0.1, 0.02, 0, 0], [0.7, 2.4, 0, 1]),
     fragment: MOTE_FRAGMENT,
     order: 8,
@@ -127,7 +131,36 @@ function voltaicArc(env: SkillEnv): SkillFx {
       const ay = chained ? lastY : h.fromY + 1.3;
       const az = chained ? lastZ : h.fromZ;
       bolt.burst(1, ax, ay, az, nowS, h.x, h.y + 1, h.z, 0, ARC_LIFE_S);
-      sparks.burst(env.lowTier ? 3 : 5, h.x, h.y + 1, h.z, nowS, 0, 0, 1, 0, 0.5);
+      // Electric sparks along the arc's path, a short fork off the struck body, and the hit's own sparks.
+      for (let k = 1; k <= trailSparks; k += 1) {
+        const f = k / (trailSparks + 1);
+        sparks.burst(
+          1,
+          ax + (h.x - ax) * f,
+          ay + (h.y + 1 - ay) * f,
+          az + (h.z - az) * f,
+          nowS,
+          0,
+          0,
+          0.6,
+          0,
+          0.35,
+        );
+      }
+      const roll = n * 2.399963;
+      bolt.burst(
+        1,
+        h.x,
+        h.y + 1,
+        h.z,
+        nowS,
+        h.x + Math.cos(roll) * forkLen,
+        h.y + 0.4,
+        h.z + Math.sin(roll) * forkLen,
+        0,
+        ARC_LIFE_S,
+      );
+      sparks.burst(env.lowTier ? 4 : 8, h.x, h.y + 1, h.z, nowS, 0, 0, 1, 0, 0.5);
       burn.burst(1, h.x, h.y, h.z, nowS, 0, 0, 0.7, n * 2.4, 1.2);
       lastX = h.x;
       lastY = h.y + 1;
