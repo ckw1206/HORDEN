@@ -50,6 +50,7 @@ export const flameNova: AbilityDef = {
   statusApplications: [{ kind: "Burn", chance: 0.6 }],
   multiHitTicks: 1,
   multiHitIntervalS: 0,
+  impactDelayS: 0.15,
   piercing: 0,
   projectileCount: 1,
   spreadJitterDeg: 2,

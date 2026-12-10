@@ -402,7 +402,11 @@ test("@AtlasBleed a status sprite draws through the array texture", async ({ pag
     renderer.setSize(200, 200, false);
     renderer.setClearColor(0x000000, 1);
     const fx = fxMod.createStatusFx(
-      { setStatusTint: () => undefined, clearStatusTint: () => undefined },
+      {
+        setStatusTint: () => undefined,
+        clearStatusTint: () => undefined,
+        setPoseHold: () => undefined,
+      },
       () => 1.2,
     );
     const scene = new three.Scene();

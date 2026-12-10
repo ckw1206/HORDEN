@@ -149,6 +149,8 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     );
   }
 
+  let relockOnLive = false;
+
   function onPointerLockChange(): void {
     const wasLocked = locked;
     locked = doc.pointerLockElement === target;
@@ -287,7 +289,16 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       swallowed = live && !wasLive ? padHeldLast : 0;
       pending = 0; // R-18.2: no press survives a session-state change
       unreadPressed = 0; // ...not one a zero-tick frame would hand back either
-      if (wasLive && !live && locked) doc.exitPointerLock();
+      if (wasLive && !live && locked) {
+        relockOnLive = true;
+        doc.exitPointerLock();
+      } else if (!wasLive && live && relockOnLive) {
+        // The lock was dropped only because a menu (the level-up cards) took over, and the
+        // click that closed it is a fresh gesture, so ask for the lock back. A refusal
+        // leaves the player to click the canvas.
+        relockOnLive = false;
+        if (!locked) void service.requestPointerLock().catch(() => undefined);
+      }
     },
 
     setCamSensitivity(camSensitivity: number): void {

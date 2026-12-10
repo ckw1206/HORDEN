@@ -52,6 +52,8 @@ export const pyreCataclysm: AbilityDef = {
   statusApplications: [{ kind: "Burn", chance: 1.0 }],
   multiHitTicks: 3,
   multiHitIntervalS: 0.4,
+  // The meteor lands 1.4 s after the cast (R-5.19; the presentation's cast + fall, `render/effects/ult-data`).
+  impactDelayS: 1.4,
   piercing: 0,
   projectileCount: 1,
   spreadJitterDeg: 2,

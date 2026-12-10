@@ -1,9 +1,10 @@
 /**
- * `ui/hud/run-extras` — the HUD elements around the dock (`08` §6.2, §6.5): H4 region, H5
- * objective and H11 wave strip (top-left window), H9 boss bar with H10 phase pips and the
- * Enraged tag (top-centre), H12 portal prompt (above the dock), H13 status chips and H14 dash
- * pips (inside the dock). Each hides when its source is absent. Read-only: nothing takes focus.
- * UI v3 §5.4 adds a map-pin glyph to H4, a skull plate to H9 and a status icon to each H13 chip.
+ * `ui/hud/run-extras` — the HUD panels around the skill bar (`08` §6.2, §6.5; design system,
+ * WavePanel and ObjectiveCard): the wave panel top-left (H4 region with its map pin, H11 wave
+ * count and track with the elite mark on the elite wave, or the Survival round), the objective
+ * card top-right (H5, only while the projection has an objective), the boss bar with its phase
+ * pips and Enraged tag top-centre (H9, H10), the portal prompt above the skill bar (H12) and the
+ * status chips (H13). Each hides when its source is absent. Read-only: nothing takes focus.
  */
 
 import type { CSSProperties } from "react";
@@ -11,8 +12,6 @@ import { useShallow } from "zustand/react/shallow";
 import type { StatusKind } from "@/core/content-enums";
 import {
   selectBoss,
-  selectDash,
-  selectStun,
   selectPortal,
   selectRegionNameKey,
   selectWaveIndex,
@@ -21,10 +20,8 @@ import {
 } from "../store";
 import { GameIcon, Glyph } from "../root/kit";
 import { useHudLocale, useHudStrings } from "./hud-context";
-import { fillPercent } from "./hud-view";
 import {
   buildBossBarView,
-  buildDashView,
   buildWaveSegments,
   portalFillPercent,
   regionDisplayName,
@@ -42,48 +39,76 @@ export function RegionNameView({ regionNameKey }: { readonly regionNameKey: stri
   );
 }
 
-/** H5: the objective line, verbatim. A blank string renders nothing (`08` §6.2). */
+/** H5: the objective card, the line verbatim. A blank string renders nothing (`08` §6.2). */
 export function ObjectiveView({ objective }: { readonly objective: string }) {
+  const strings = useHudStrings();
   if (objective.trim() === "") return null;
   return (
-    <div className="hz-objective" data-testid="hud-objective">
-      {objective}
+    <aside className="hz-objective" aria-label={strings.objective} data-testid="hud-objective">
+      <div className="hz-objective-head">{strings.objective}</div>
+      <ul>
+        <li>{objective}</li>
+      </ul>
+    </aside>
+  );
+}
+
+/**
+ * H11: the wave count and one segment per wave of the region. The elite mark shows only while
+ * the current wave is the elite one (`R-1.7`), never on an ordinary wave.
+ */
+export function WaveStripView({ waveIndex }: { readonly waveIndex: number }) {
+  const strings = useHudStrings();
+  const segments = buildWaveSegments(waveIndex);
+  const eliteNow = segments.some((seg) => seg.elite && seg.state === "current");
+  return (
+    <div className="hz-wave">
+      <div className="hz-wave-count" data-testid="hud-wave-count">
+        {strings.wave}{" "}
+        <b>
+          {waveIndex} / {segments.length}
+        </b>
+      </div>
+      <div className="hz-wave-row">
+        <div
+          className="hz-wave-strip"
+          data-testid="hud-wave-strip"
+          role="list"
+          aria-label={`${strings.wave} ${waveIndex} / ${segments.length}`}
+        >
+          {segments.map((seg) => (
+            <div
+              key={seg.index}
+              className="hz-wave-seg"
+              role="listitem"
+              data-testid={`hud-wave-seg-${seg.index}`}
+              data-state={seg.state}
+              data-elite={seg.elite ? "true" : "false"}
+            />
+          ))}
+        </div>
+        {eliteNow ? (
+          <span
+            className="hz-wave-mark"
+            role="img"
+            aria-label={strings.elite}
+            title={strings.elite}
+            data-testid="hud-wave-elite"
+          >
+            <Glyph name="skull" size={16} />
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }
 
-/** H11: one segment per wave of the region. */
-export function WaveStripView({ waveIndex }: { readonly waveIndex: number }) {
+/** H11 in Survival, which has no waves (`R-1.12`, `R-19.1`): the round index alone, no track. */
+export function SurvivalRoundView({ index }: { readonly index: number }) {
   const strings = useHudStrings();
-  const segments = buildWaveSegments(waveIndex);
   return (
-    <div className="hz-wave">
-      <span className="hz-label">
-        {strings.wave} {waveIndex} / {segments.length}
-      </span>
-      <div
-        className="hz-wave-strip"
-        data-testid="hud-wave-strip"
-        role="list"
-        aria-label={`${strings.wave} ${waveIndex} / ${segments.length}`}
-      >
-        {segments.map((seg) => (
-          <div
-            key={seg.index}
-            className="hz-wave-seg"
-            role="listitem"
-            data-testid={`hud-wave-seg-${seg.index}`}
-            data-state={seg.state}
-            data-elite={seg.elite ? "true" : "false"}
-          >
-            {seg.elite ? (
-              <span className="hz-tag hz-wave-elite" data-kind="category">
-                {strings.elite}
-              </span>
-            ) : null}
-          </div>
-        ))}
-      </div>
+    <div className="hz-wave-count" data-testid="hud-round">
+      {strings.survivalRound.replace("{n}", String(index))}
     </div>
   );
 }
@@ -94,7 +119,7 @@ export function BossBarView({ boss }: { readonly boss: Parameters<typeof buildBo
   const view = buildBossBarView(boss, useHudLocale());
   return (
     <div
-      className="hz-boss hz-hud-window"
+      className="hz-boss hz-hud-glass"
       data-testid="hud-boss"
       data-enraged={view.enraged ? "true" : "false"}
     >
@@ -102,7 +127,7 @@ export function BossBarView({ boss }: { readonly boss: Parameters<typeof buildBo
         <span className="hz-boss-plate" aria-hidden="true">
           <Glyph name="skull" size={16} />
         </span>
-        <span className="hz-label" data-testid="hud-boss-name">
+        <span className="hz-boss-name" data-testid="hud-boss-name">
           {view.name ?? strings.boss}
         </span>
         {view.enraged ? (
@@ -134,10 +159,10 @@ export function BossBarView({ boss }: { readonly boss: Parameters<typeof buildBo
       >
         <div className="hz-bar-ghost" style={{ width: `${view.hpFillPct}%` }} />
         <div className="hz-bar-fill" style={{ width: `${view.hpFillPct}%` }} />
+        <span className="hz-bar-text hz-boss-text" data-testid="hud-boss-text">
+          {view.hpText}
+        </span>
       </div>
-      <span className="hz-bar-text" data-testid="hud-boss-text">
-        {view.hpText}
-      </span>
     </div>
   );
 }
@@ -151,7 +176,7 @@ export function PortalPromptView({
   const strings = useHudStrings();
   const pct = portalFillPercent(portal);
   return (
-    <div className="hz-portal hz-hud-window" role="status" data-testid="hud-portal">
+    <div className="hz-portal hz-hud-glass" role="status" data-testid="hud-portal">
       <span
         className="hz-portal-ring"
         aria-hidden="true"
@@ -183,6 +208,7 @@ export function StatusChipsView({ chips }: { readonly chips: readonly StatusChip
           key={chip.kind}
           className="hz-tag hz-status-chip"
           data-kind="status"
+          data-status={chip.kind}
           role="listitem"
           data-testid={`hud-status-${chip.kind}`}
           data-stacks={chip.stacks}
@@ -203,123 +229,48 @@ export function StatusChipsView({ chips }: { readonly chips: readonly StatusChip
 }
 
 /**
- * The dash style's icon (`08` §16.4): three chevrons for the dash, a diamond for the blink, an
- * arc for the leap. Each is a distinct shape, so the read does not rest on colour.
+ * The Survival round (`R-19.1`): the round index in a mode with no region machine
+ * (`regionIndex` 0, `R-1.12`), else `null`. Classic shows its waves instead, and its waveless
+ * region 3 shows none.
  */
-const DASH_ICON_PATHS: Readonly<Record<string, string>> = {
-  dash: "M2 4l4 4-4 4M7 4l4 4-4 4M12 4l4 4-4 4",
-  blink: "M9 2l6 6-6 6-6-6z M9 6l2 2-2 2-2-2z",
-  leap: "M2 13q7-12 14 0 M13 8l3 5-5-1",
-};
-
-/** H14: the pips label of each dash style (`R-21.2`); an absent or unknown style reads `dash`. */
-const DASH_LABEL_KEYS: Readonly<Record<string, "dash" | "dash_blink" | "dash_leap">> = {
-  dash: "dash",
-  blink: "dash_blink",
-  leap: "dash_leap",
-};
-
-/** H14: one pip per dash charge; the next pip carries the recharge sweep. */
-export function DashPipsView({
-  dash,
-  dashStyle,
-  stun,
-}: {
-  /** The class's dash style key (`R-21.2`); no icon is drawn when it is absent or unknown. */
-  readonly dashStyle?: string;
-  /** The stun's `left` of `max` seconds (`R-30.8`); a drain bar shows over the row while `left` is above 0. */
-  readonly stun?: { readonly left: number; readonly max: number } | null;
-  readonly dash: {
-    readonly charges: number;
-    readonly chargesMax: number;
-    readonly rechargeLeft: number;
-    readonly rechargeMax: number;
-  };
-}) {
-  const strings = useHudStrings();
-  const view = buildDashView(dash);
-  const label =
-    strings[(dashStyle === undefined ? undefined : DASH_LABEL_KEYS[dashStyle]) ?? "dash"];
-  return (
-    <div
-      className="hz-dash"
-      role="list"
-      aria-label={`${label} ${view.charges} / ${view.chargesMax}`}
-      data-testid="hud-dash"
-    >
-      {stun !== undefined && stun !== null && stun.left > 0 ? (
-        <div
-          className="hz-stun-bar"
-          role="progressbar"
-          aria-label={strings.stunned}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={fillPercent(stun.left, stun.max)}
-          data-testid="hud-stun-bar"
-        >
-          <div
-            className="hz-stun-fill"
-            data-testid="hud-stun-fill"
-            style={{ "--hz-stun": fillPercent(stun.left, stun.max) } as CSSProperties}
-          />
-        </div>
-      ) : null}
-      <span className="hz-label">{label}</span>
-      {dashStyle !== undefined && DASH_ICON_PATHS[dashStyle] !== undefined ? (
-        <svg
-          className="hz-dash-icon"
-          viewBox="0 0 18 16"
-          width="18"
-          height="16"
-          aria-hidden="true"
-          data-testid="hud-dash-icon"
-          data-dash-style={dashStyle}
-        >
-          <path
-            d={DASH_ICON_PATHS[dashStyle]}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-          />
-        </svg>
-      ) : null}
-      {view.pips.map((state, i) => (
-        <span
-          key={i}
-          className="hz-dash-pip"
-          role="listitem"
-          data-testid={`hud-dash-pip-${i + 1}`}
-          data-state={state}
-          style={
-            state === "recharging"
-              ? ({ "--hz-recharge": view.rechargeLeftPct } as CSSProperties)
-              : undefined
-          }
-        />
-      ))}
-    </div>
-  );
+function selectSurvivalRound(state: RunUiState): number | null {
+  const p = state.projection;
+  return p === null || p.regionIndex !== 0 ? null : (p.round?.index ?? null);
 }
 
 function selectObjective(state: RunUiState): string {
   return state.projection?.objective ?? "";
 }
 
-/** H4, H5 and H11 wired to the store, in the top-left window; empty when none has data. */
+/**
+ * The wave panel (H4 and H11) wired to the store, top-left; nothing when it has neither a
+ * region name, a wave nor a Survival round.
+ */
 export function ConnectedRegionInfo() {
   const key = useRunUiSelector(selectRegionNameKey);
-  const objective = useRunUiSelector(selectObjective);
   const waveIndex = useRunUiSelector(selectWaveIndex);
+  const survivalRound = useRunUiSelector(selectSurvivalRound);
   const locale = useHudLocale();
+  const strings = useHudStrings();
   const name = key === null ? null : regionDisplayName(key, locale);
-  if (name === null && objective.trim() === "" && waveIndex === null) return null;
+  if (name === null && waveIndex === null && survivalRound === null) return null;
   return (
-    <div className="hz-hud-top-left hz-hud-window" data-testid="hud-region-layer">
+    <section
+      className="hz-hud-top-left hz-wave-panel"
+      aria-label={strings.waveInfo}
+      data-testid="hud-region-layer"
+    >
       {key !== null ? <RegionNameView regionNameKey={key} /> : null}
-      <ObjectiveView objective={objective} />
       {waveIndex !== null ? <WaveStripView waveIndex={waveIndex} /> : null}
-    </div>
+      {survivalRound !== null ? <SurvivalRoundView index={survivalRound} /> : null}
+    </section>
   );
+}
+
+/** H5 wired to the store: the card exists only while the projection has an objective. */
+export function ConnectedObjective() {
+  const objective = useRunUiSelector(selectObjective);
+  return <ObjectiveView objective={objective} />;
 }
 
 /** H9/H10: present only while the projection carries a `boss`. */
@@ -337,13 +288,4 @@ export function ConnectedPortalPrompt() {
       <PortalPromptView portal={portal} />
     </div>
   );
-}
-
-/** H14. */
-export function ConnectedDashPips() {
-  const dash = useRunUiSelector(useShallow(selectDash));
-  const dashStyle = useRunUiSelector((state) => state.dashStyle);
-  const stun = useRunUiSelector(useShallow(selectStun));
-  if (dash === null || !(dash.chargesMax > 0)) return null;
-  return <DashPipsView dash={dash} stun={stun} {...(dashStyle === null ? {} : { dashStyle })} />;
 }

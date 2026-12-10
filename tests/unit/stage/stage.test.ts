@@ -283,8 +283,8 @@ describe("sim/stage -- portal charge accrues and resets (R-1.9, 07 §9.3)", () =
 
     expect(activatedAt).toBe(PORTAL_CHARGE_TICKS_REQUIRED);
     // R-1.9's 1.5 s at TICKS_PER_SECOND = 60.
-    expect(PORTAL_CHARGE_TICKS_REQUIRED).toBe(90);
-    expect(fsm.portalChargeTicks).toBe(90);
+    expect(PORTAL_CHARGE_TICKS_REQUIRED).toBe(48);
+    expect(fsm.portalChargeTicks).toBe(48);
   });
 
   it("RESETS TO ZERO the instant the player leaves the radius (R-1.9)", () => {
@@ -320,22 +320,39 @@ describe("sim/stage -- portal charge accrues and resets (R-1.9, 07 §9.3)", () =
       z: portal.position.z,
     };
 
-    // 89 ticks in, one tick out, then 89 ticks back in: still not activated,
+    // 47 ticks in, one tick out, then 47 ticks back in: still not activated,
     // because the charge had to be contiguous.
-    for (let i = 0; i < 89; i += 1) tickPortal(fsm, portal, portal.position, out);
+    for (let i = 0; i < 47; i += 1) tickPortal(fsm, portal, portal.position, out);
     tickPortal(fsm, portal, outside, out);
     expect(fsm.portalChargeTicks).toBe(0);
 
     let activated = false;
-    for (let i = 0; i < 89; i += 1) {
+    for (let i = 0; i < 47; i += 1) {
       const res = tickPortal(fsm, portal, portal.position, out);
       if (res.activated) activated = true;
     }
     expect(activated).toBe(false);
-    expect(fsm.portalChargeTicks).toBe(89);
+    expect(fsm.portalChargeTicks).toBe(47);
 
-    // One more tick reaches 90 and activates.
+    // One more tick reaches 48 and activates.
     expect(tickPortal(fsm, portal, portal.position, out).activated).toBe(true);
+  });
+
+  it("activates for a player who keeps walking inside the radius, never standing still (R-1.9, D-650)", () => {
+    const fsm = classicRun();
+    const portal = spawnPortal(REGION_1);
+    const out = createPortalTickResult();
+    let activatedAt = -1;
+    for (let i = 1; i <= PORTAL_CHARGE_TICKS_REQUIRED; i += 1) {
+      // A different position every tick: 0.01 m a tick toward the centre from the radius's edge.
+      const pos = {
+        x: portal.position.x + PORTAL_ACTIVATION_RADIUS_M - 0.01 * i,
+        y: 0,
+        z: portal.position.z,
+      };
+      if (tickPortal(fsm, portal, pos, out).activated) activatedAt = i;
+    }
+    expect(activatedAt).toBe(PORTAL_CHARGE_TICKS_REQUIRED);
   });
 
   it("reports no reset when the player was never charged (07 §9.4)", () => {

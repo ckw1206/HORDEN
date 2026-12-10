@@ -117,7 +117,7 @@ import {
   type SurvivalBossAdvance,
   type SurvivalCadenceState,
 } from "../spawn";
-import { collectAllLoot } from "../loot";
+import { collectAllLoot, markVacuumed } from "../loot";
 import { bankEssence, forceLevelUp, progressionFor } from "../progression";
 import { idx as idxOf, type EntityHandle } from "@/core/ecs";
 import type { PlayerRow, PlayerStore } from "../combat";
@@ -601,7 +601,12 @@ function stepPortal(sim: Sim, scratch: StageScratch, region: RegionDef): void {
 
   if (fsm.state === "PORTAL_SPAWNED") {
     // `07` §8.1's `PORTAL_SPAWNED → PORTAL_CHARGING` on the first charged tick.
-    if (result.chargeFraction > 0) fsm.state = "PORTAL_CHARGING";
+    if (result.chargeFraction > 0) {
+      fsm.state = "PORTAL_CHARGING";
+      // R-23.30: the portal's charge begins by vacuuming everything left on the ground, so it
+      // flies to the player during the charge instead of being lost to the region teardown.
+      markVacuumed(sim.world.loot, sim.world.progression.orbs);
+    }
   }
 
   if (result.activated && fsm.portalChargeTicks >= PORTAL_CHARGE_TICKS_REQUIRED) {

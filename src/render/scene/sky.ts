@@ -1,6 +1,6 @@
 /**
  * `render/scene/sky` — the gradient sky dome (`09` §10.9). L4. One inside-out hemisphere whose
- * vertex colours run from `sky_horizon` at the horizon to `sky_top` overhead: no
+ * vertex colours run from `sky_horizon` at the horizon through `sky_mid` to `sky_top` overhead: no
  * texture, one draw call. The dome is the upper hemisphere, standing on the ground plane. It is drawn first with depth writes off and fog off, and the
  * renderer keeps it centred on the camera.
  */
@@ -33,15 +33,21 @@ export function createSky(): SkyDome {
   geometry.deleteAttribute("normal");
   const position = geometry.getAttribute("position");
   const top = PALETTE_LINEAR.sky_top;
+  const mid = PALETTE_LINEAR.sky_mid;
   const horizon = PALETTE_LINEAR.sky_horizon;
   const colors = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i += 1) {
     const height = Math.min(1, Math.max(0, position.getY(i) / SKY_CONFIG.radiusM));
-    // A square-root ease keeps the horizon colour wide and the blue overhead.
+    // Three stops: the warm horizon haze, a dusk mid-sky and the deep overhead indigo. The
+    // square-root ease keeps the haze wide at the horizon.
     const t = Math.sqrt(height);
-    colors[i * 3] = horizon[0] + (top[0] - horizon[0]) * t;
-    colors[i * 3 + 1] = horizon[1] + (top[1] - horizon[1]) * t;
-    colors[i * 3 + 2] = horizon[2] + (top[2] - horizon[2]) * t;
+    const lo = t < 0.5;
+    const a = lo ? horizon : mid;
+    const b = lo ? mid : top;
+    const u = lo ? t * 2 : (t - 0.5) * 2;
+    colors[i * 3] = a[0] + (b[0] - a[0]) * u;
+    colors[i * 3 + 1] = a[1] + (b[1] - a[1]) * u;
+    colors[i * 3 + 2] = a[2] + (b[2] - a[2]) * u;
   }
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
   const material = new MeshBasicMaterial({

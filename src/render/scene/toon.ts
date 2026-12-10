@@ -65,7 +65,7 @@ export function createGradientMap(): DataTexture {
 }
 
 /**
- * The rim term: `rimStrength × sun_warm × smoothstep` of the view-grazing fresnel, added to
+ * The rim term: `rimStrength × rim × smoothstep` of the view-grazing fresnel, added to
  * the outgoing light before the output stage. `normal` and `vViewPosition` are the toon
  * fragment shader's own.
  */
@@ -138,7 +138,7 @@ export function patchJointShader(
 /** The body material shared by every lit model: vertex colours, the ramp and the rim. */
 export function createToonMaterial(gradientMap: DataTexture): MeshToonMaterial {
   const material = new MeshToonMaterial({ vertexColors: true, gradientMap });
-  const rimColor = tokenColor("sun_warm");
+  const rimColor = tokenColor("rim");
   material.onBeforeCompile = (shader): void => {
     patchRimShader(shader, rimColor, PRES_RIM_STRENGTH);
     patchJointShader(shader);
@@ -172,7 +172,7 @@ export function createCharacterToonMaterial(
     emissive: emissive.clone().multiplyScalar(EMISSIVE_GAIN),
     gradientMap,
   });
-  const rimColor = tokenColor("sun_warm");
+  const rimColor = tokenColor("rim");
   material.onBeforeCompile = (shader): void => {
     patchRimShader(shader, rimColor, PRES_RIM_STRENGTH);
   };

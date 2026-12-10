@@ -36,6 +36,7 @@ import type { DamageInstance } from "../combat";
 import { applyAbilityStatuses } from "../abilities/status-application";
 import { createAreaFire } from "../abilities/behaviors/area";
 import { strikeSector } from "../abilities/behaviors/sector-strike";
+import { spawnSummons } from "../abilities/summon-spawn";
 import { enqueuePlayerHit } from "./ability-damage";
 import { createHostileList, gatherHostiles, type HostileList } from "./ability-targets";
 import { statusApplicationContext } from "./damage-system";
@@ -60,6 +61,10 @@ export interface ZoneSpawn {
   /** A sector zone: the unit aim its waves sweep about (`R-21.11` `thornstorm_flurry`). */
   aimX?: number;
   aimZ?: number;
+  /** A pending summon spawn (`R-5.20`): the one wave places the guardians instead of damaging. */
+  summon?: boolean;
+  /** The ground height a pending summon is placed at. */
+  y?: number;
 }
 
 export interface ZoneRecord {
@@ -78,6 +83,9 @@ export interface ZoneRecord {
   sector: boolean;
   aimX: number;
   aimZ: number;
+  /** True for a pending summon spawn: its due wave places the guardians (`R-5.20`). */
+  summon: boolean;
+  y: number;
 }
 
 /** The per-world zone pool. */
@@ -104,6 +112,8 @@ export class AbilityZoneStore {
         sector: false,
         aimX: 0,
         aimZ: 0,
+        summon: false,
+        y: 0,
       });
     }
   }
@@ -203,7 +213,9 @@ export function spawnAbilityZone(
   record.nextTickAt = now + (spec.startDelayTicks ?? 0);
   record.expiresAtTick = spec.durationTicks < 0 ? -1 : now + spec.durationTicks;
   record.hitsRemaining = spec.hits;
-  record.sector = spec.aimX !== undefined;
+  record.summon = spec.summon === true;
+  record.y = spec.y ?? 0;
+  record.sector = spec.aimX !== undefined && !record.summon;
   record.aimX = spec.aimX ?? 0;
   record.aimZ = spec.aimZ ?? 0;
   return true;
@@ -254,6 +266,13 @@ const sectorFire = createAreaFire();
 /** Deliver one wave to every hostile whose capsule meets the zone circle. */
 function deliverWave(sim: Sim, store: AbilityZoneStore, zone: ZoneRecord): void {
   const def = zone.def!;
+  if (zone.summon) {
+    // R-5.20: a caster gone before the due tick cancels the spawn.
+    if (zone.owner !== null && sim.world.handles.isAlive(zone.owner)) {
+      spawnSummons(sim, def, zone.owner, zone.x, zone.y, zone.z, zone.aimX, zone.aimZ);
+    }
+    return;
+  }
   if (zone.sector) {
     // A `melee_arc` sweep about the recorded aim, with its knockback and stun roll.
     sectorFire.ownerHandle = zone.owner;

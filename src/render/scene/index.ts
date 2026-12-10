@@ -216,3 +216,4 @@ export {
 export type { CameraPose, CameraRig, CameraRigOptions } from "./camera-rig";
 export { computeDrawingBuffer } from "./viewport";
 export type { DrawingBufferSize } from "./viewport";
+export type { UltimateRigStats } from "./ultimate-rig";

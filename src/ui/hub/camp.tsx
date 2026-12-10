@@ -1,13 +1,14 @@
 /**
- * `ui/hub/camp` — `Camp` (N1, `08` §4.1, §5; UI v2 §5.2): the roster strip and the details
- * window of the selected creature above the launch bar. Mode and difficulty are native radio
- * groups (C8 segmented), so `←`/`→` move inside them. The route is read-only text shown for
- * Classic only; Survival has no regions (`R-1.12`), so the row is absent. Begin run is the one
- * primary control and takes initial focus, so `Enter` begins the run; on a locked creature it is
- * disabled, carries the requirement text as its label and has no click handler (`08` §5.4).
- * The meadow band behind the launch bar and the window looks are the stylesheet's. The launch bar is two rows (UI v3 §5.2): the map, mode, difficulty, route and Begin run, then
- * the Challenge chip group, which lays an optional modifier set over either mode (`R-1.17`); the
- * chosen challenge's description is shown under it.
+ * `ui/hub/camp` — `Camp` (N1, `08` §4.1, §5), laid out as the design system's CampScreen: one
+ * band of roster cards, the large preview of the selected creature and its details, above one
+ * run-setup panel with map, mode, difficulty, challenge, a read-back summary and Begin run. The
+ * preview's two round buttons step through the roster, as `←`/`→` do. Map, mode and difficulty
+ * are native radio groups (C8 segmented), so the arrows move inside them. The route is read-only
+ * text shown for Classic only; Survival has no regions (`R-1.12`), so it is absent. Begin run is
+ * the one primary control and takes initial focus, so `Enter` begins the run; on a locked
+ * creature it is disabled, carries the requirement text as its label and has no click handler
+ * (`08` §5.4). The Challenge chip group lays an optional modifier set over either mode
+ * (`R-1.17`); the chosen challenge's description is shown under it.
  */
 
 import type { RunMode } from "@/core/content-enums";
@@ -124,14 +125,25 @@ export function CampView({
   const strings = hubStrings(locale);
   const card = cards.find((candidate) => candidate.id === selectedId) ?? cards[0];
   const challenge = CHALLENGE_DEFS.find((def) => def.id === challengeId);
+  const challengeName =
+    challenge === undefined
+      ? null
+      : pickLocalized(locale, challenge.displayName, challenge.nameZhHant);
+  const map = MAP_DEFS.find((def) => def.id === mapId);
+  const summary = [
+    map === undefined ? null : pickLocalized(locale, map.displayName, map.nameZhHant),
+    strings[`mode_${mode}`],
+    strings[`difficulty_${difficulty}`],
+    challengeName,
+  ].filter((part): part is string => part !== null);
+  const step = (by: -1 | 1): void => {
+    const index = cards.findIndex((candidate) => candidate.id === card?.id);
+    const next = cards[(index + by + cards.length) % cards.length];
+    if (next !== undefined) onSelect(next.id);
+  };
   return (
     <main lang={locale} className="hz-tab hz-camp" data-testid="camp" aria-label={strings.tab_camp}>
       <section className="hz-camp-roster">
-        <div className="hz-portrait" data-testid="camp-portrait">
-          {card === undefined ? null : (
-            <CharacterPortrait modelId={card.modelId} locked={card.locked} />
-          )}
-        </div>
         <RosterStrip
           cards={cards}
           selectedId={selectedId}
@@ -144,9 +156,36 @@ export function CampView({
           <Hint text={strings.rosterHint} />
         </p>
       </section>
+      <section className="hz-stage" aria-label={strings.portrait}>
+        <div className="hz-portrait" data-testid="camp-portrait">
+          {card === undefined ? null : (
+            <CharacterPortrait modelId={card.modelId} locked={card.locked} />
+          )}
+        </div>
+        <div className="hz-stage-ctrl">
+          <button
+            type="button"
+            className="hz-round-btn"
+            aria-label={strings.prevCreature}
+            data-testid="camp-prev"
+            onClick={() => step(-1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="hz-round-btn"
+            aria-label={strings.nextCreature}
+            data-testid="camp-next"
+            onClick={() => step(1)}
+          >
+            ›
+          </button>
+        </div>
+      </section>
       {card === undefined ? null : <CreatureDetails card={card} strings={strings} />}
-      <section className="hz-launch" data-testid="launch-bar">
-        <div className="hz-launch-row">
+      <section className="hz-launch" data-testid="launch-bar" aria-label={strings.runSetup}>
+        <div className="hz-launch-fields">
           {onMap === undefined ? null : (
             <Segmented
               legend={strings.map}
@@ -176,18 +215,39 @@ export function CampView({
             value={difficulty}
             onChange={onDifficulty}
           />
-          {mode === "classic" ? (
-            <section className="hz-route" data-testid="region-row" aria-label={strings.route}>
-              <p className="hz-route-caption">{strings.route}</p>
-              <ol className="hz-regions">
-                {regions.map((name) => (
-                  <li key={name} data-testid="region-name">
-                    {name}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ) : null}
+          {onChallenge === undefined ? null : (
+            <div className="hz-launch-challenge" data-testid="challenge-row">
+              <ChipGroup
+                legend={`${strings.challenge} · ${strings.challengeHint}`}
+                name="challenge"
+                testId="challenge-group"
+                options={[
+                  { id: NO_CHALLENGE_OPTION, label: strings.challenge_none },
+                  ...CHALLENGE_DEFS.map((def) => ({
+                    id: def.id,
+                    label: pickLocalized(locale, def.displayName, def.nameZhHant),
+                  })),
+                ]}
+                value={challenge?.id ?? NO_CHALLENGE_OPTION}
+                onChange={(id) => onChallenge(id === NO_CHALLENGE_OPTION ? null : id)}
+              />
+              {challenge === undefined ? null : (
+                <p className="hz-challenge-description" data-testid="challenge-description">
+                  {pickLocalized(locale, challenge.description, challenge.descriptionZhHant)}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="hz-launch-go">
+          <dl className="hz-summary" data-testid="run-summary">
+            <dt>{strings.summary}</dt>
+            <dd>
+              {summary.map((part) => (
+                <span key={part}>{part}</span>
+              ))}
+            </dd>
+          </dl>
           {card === undefined || card.locked ? (
             <button
               type="button"
@@ -211,29 +271,18 @@ export function CampView({
             </button>
           )}
         </div>
-        {onChallenge === undefined ? null : (
-          <div className="hz-launch-row hz-launch-challenge" data-testid="challenge-row">
-            <ChipGroup
-              legend={`${strings.challenge} · ${strings.challengeHint}`}
-              name="challenge"
-              testId="challenge-group"
-              options={[
-                { id: NO_CHALLENGE_OPTION, label: strings.challenge_none },
-                ...CHALLENGE_DEFS.map((def) => ({
-                  id: def.id,
-                  label: pickLocalized(locale, def.displayName, def.nameZhHant),
-                })),
-              ]}
-              value={challenge?.id ?? NO_CHALLENGE_OPTION}
-              onChange={(id) => onChallenge(id === NO_CHALLENGE_OPTION ? null : id)}
-            />
-            {challenge === undefined ? null : (
-              <p className="hz-challenge-description" data-testid="challenge-description">
-                {pickLocalized(locale, challenge.description, challenge.descriptionZhHant)}
-              </p>
-            )}
-          </div>
-        )}
+        {mode === "classic" ? (
+          <section className="hz-route" data-testid="region-row" aria-label={strings.route}>
+            <p className="hz-route-caption">{strings.route}</p>
+            <ol className="hz-regions">
+              {regions.map((name) => (
+                <li key={name} data-testid="region-name">
+                  {name}
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
       </section>
     </main>
   );

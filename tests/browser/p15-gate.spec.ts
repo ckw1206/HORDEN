@@ -48,7 +48,7 @@ import {
  *    cards (R-19.9); it is captured;
  * 4. picking an observable power (candidate 1, R-19.9, when it qualifies) is visible on the HUD's
  *    ability bar (`08` §6.2 H6): a new ability fills a slot, or an ability upgrade raises a
- *    level; the round index is 2 afterwards. A New ability whose delivery kind the sim cannot
+ *    level; the round index is 2 afterwards (the wave panel reads 2 / 5). A New ability whose delivery kind the sim cannot
  *    fire yet is not picked (firing it stops the frame loop); with no qualifying power the
  *    Attribute card is picked and `P15-counters.json` records that the bar was not the evidence.
  *
@@ -313,7 +313,7 @@ test.describe("[P15] look and the round loop, production build", () => {
         if (bannerRect.width === 0 || bannerRect.height === 0) return null;
         return {
           name: byId("event-banner-name")?.textContent ?? null,
-          round: byId("hud-round")?.textContent ?? null,
+          round: byId("hud-wave-count")?.querySelector("b")?.textContent ?? null,
           bannerBottom: bannerRect.bottom,
           dockTop: dockRect.top,
           dockHeight: dockRect.height,
@@ -325,7 +325,8 @@ test.describe("[P15] look and the round loop, production build", () => {
     const banner = await seen.jsonValue();
     if (banner === null) throw new Error("the event banner was never on screen");
     expect(banner.name, "the round-1 banner names its event").toBe("Dawn Blessing");
-    expect(banner.round, "the banner shows in round 1").toContain("1");
+    // In Classic a round is a wave (R-19.1): the wave panel reads "1 / 5".
+    expect(banner.round, "the banner shows in round 1").toMatch(/^1 \//);
     // The banner sits at top-centre and never over the dock (08 §6.5, UI v2 §5.4).
     expect(banner.dockHeight, "the dock is laid out").toBeGreaterThan(0);
     expect(banner.bannerBottom, "the banner ends above the dock's top edge").toBeLessThanOrEqual(
@@ -456,7 +457,9 @@ test.describe("[P15] look and the round loop, production build", () => {
       await expect(overlay).toHaveCount(0);
       effect = "not observable on the ability bar (no candidate was a fireable power)";
     }
-    await expect(page.getByTestId("hud-round")).toContainText("2", { timeout: 30_000 });
+    await expect(page.getByTestId("hud-wave-count").locator("b")).toHaveText(/^2 \//, {
+      timeout: 30_000,
+    });
     await expect.poll(() => hudTimer(page), { timeout: 30_000 }).not.toBe(frozenAt);
 
     // 5. A busy scene: keep playing until CROWD_MIN demons are framed in front of the camera
@@ -507,10 +510,9 @@ test.describe("[P15] look and the round loop, production build", () => {
     expect(crowd.maxCalls, "no frame exceeds the draw-call budget (13 §7.1)").toBeLessThanOrEqual(
       DRAW_CALL_BUDGET,
     );
-    const roundText = ((await page.getByTestId("hud-round").textContent()) ?? "").replace(
-      /\D+/g,
-      "",
-    );
+    const roundText = (
+      (await page.getByTestId("hud-wave-count").locator("b").textContent()) ?? ""
+    ).replace(/ \/.*$/, "");
     writeFileSync(
       resolve(ARTIFACTS, "P15-counters.json"),
       `${JSON.stringify(

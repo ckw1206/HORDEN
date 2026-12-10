@@ -3,8 +3,7 @@
  * values and never computes game state (`08` §6.1). A bar's fill is a display ratio.
  */
 
-import { settledEssence } from "@/services/save";
-import type { HudFields } from "../store";
+import { isLowHealth, type HudFields } from "../store";
 
 /** The HUD's drawn values. */
 export interface HudView {
@@ -15,13 +14,13 @@ export interface HudView {
   readonly levelText: string;
   readonly xpText: string;
   readonly xpFillPct: number;
+  /** H2's percentage to the next level with one decimal, as the EXP row shows it (`"68.4"`). */
+  readonly xpPctText: string;
   /** H2 at the level cap: the bar is full and reads "MAX" (`R-9.6`). */
   readonly xpMaxed: boolean;
   readonly timerText: string;
-  /** H8: the whole Essence the settle would bank for the run so far (`08` §6.2, `R-15.4`). */
-  readonly essenceText: string;
-  /** The gold collected so far this run, as text (`08` §16.4, `R-23.14`). */
-  readonly goldText: string;
+  /** H1's low-health state (`R-28.13`): the HP frame pulses while it is set. */
+  readonly hpLow: boolean;
 }
 
 /** `value / max` as a percentage clamped to `[0, 100]`; `0` when `max` is not positive. */
@@ -58,9 +57,11 @@ export function buildHudView(fields: HudFields, maxLabel: string): HudView {
     levelText: String(fields.level),
     xpText: xpMaxed ? maxLabel : `${formatWhole(fields.xp)} / ${formatWhole(fields.xpToNext)}`,
     xpFillPct: xpMaxed ? 100 : fillPercent(fields.xp, fields.xpToNext),
+    xpPctText: (
+      Math.floor((xpMaxed ? 100 : fillPercent(fields.xp, fields.xpToNext)) * 10) / 10
+    ).toFixed(1),
     xpMaxed,
     timerText: formatRunTimer(fields.runTimeS),
-    essenceText: formatWhole(settledEssence(fields.essenceRunTotal)),
-    goldText: formatWhole(fields.goldRunTotal),
+    hpLow: isLowHealth(fields.hp, fields.hpMax),
   };
 }

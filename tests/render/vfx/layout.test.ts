@@ -451,7 +451,7 @@ describe("R-25.11, R-25.12 an ultimate's ground body", () => {
     const theta = 0.9;
     const c = Math.cos(theta);
     const s = Math.sin(theta);
-    for (const skillId of ["sundering_arc", "thornline_eruption"]) {
+    for (const skillId of ["thornline_eruption"]) {
       const at = (yaw: number) => {
         const pool = createEffectPool();
         expect(playLinger(pool, skillId, 0, 0, 0, 0, yaw), skillId).toBe(true);

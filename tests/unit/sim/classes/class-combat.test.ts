@@ -315,7 +315,8 @@ describe("R-21.11 sundering_arc is a cone, not a circle", () => {
     immortal(h.sim);
     const foes = positions.map(([x, z]) => spawnDummy(h.sim, x, z));
     equip(h.sim, [], sunderingArc);
-    drive(h, 6, pressUltimateAt(2));
+    // R-5.19: the crescents land after the impact delay.
+    drive(h, 6 + secondsToTicks(sunderingArc.impactDelayS ?? 0), pressUltimateAt(2));
     const events = h.drainEvents();
     return foes.map(
       (f) => damageEvents(events, f).filter((e) => e.abilityId === "sundering_arc").length,
@@ -530,7 +531,8 @@ describe("R-20.4 the class keys reach real fires", () => {
       const foe = spawnDummy(h.sim, 0, 3);
       equip(h.sim, [], pyreCataclysm);
       if (pct !== 0) pushStat(h, "areaDamagePct", pct);
-      drive(h, 6, pressUltimateAt(1));
+      // R-5.19: the meteor lands after the impact delay.
+      drive(h, 6 + secondsToTicks(pyreCataclysm.impactDelayS ?? 0), pressUltimateAt(1));
       const first = damageEvents(h.drainEvents(), foe).find(
         (e) => e.abilityId === "pyre_cataclysm",
       );

@@ -15,6 +15,7 @@ export {
   selectHurtStrength,
   selectLevelSeq,
   selectLowHealth,
+  selectMinimap,
   selectThreats,
   selectLevelUpOpen,
   selectPhase,
@@ -58,6 +59,20 @@ export {
   threatIsOffScreen,
 } from "./reactions";
 export type { HudReactions, PresentationHold, ThreatArrow } from "./reactions";
+export {
+  MINIMAP_ANGLE_QUANTUM_DEG,
+  MINIMAP_ENEMY_PINS_MAX,
+  MINIMAP_MARK_PINS_MAX,
+  MINIMAP_PUBLISH_S,
+  MINIMAP_QUANTUM_PCT,
+  MINIMAP_RANGE_M,
+  MINIMAP_RIM_PCT,
+  minimapPoint,
+  quantizeAngleDeg,
+  quantizePct,
+  sameMinimap,
+} from "./minimap";
+export type { MinimapBounds, MinimapPin, MinimapPinKind, MinimapView } from "./minimap";
 export { eventBannerVisible, PRES_EVENT_BANNER_S } from "./event-banner";
 export type { HudFields } from "./selectors";
 export { RunUiProvider, useRunUiBridge, useRunUiSelector } from "./run-ui-context";

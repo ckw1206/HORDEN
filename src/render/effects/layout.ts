@@ -129,7 +129,7 @@ function clamp01(v: number): number {
  * Write one part into primitive `prim`'s buffers. The part's length axis points along `ang`
  * tilted nose-down by `pitch`; `sx`, `sy`, `sw` scale its side, up and length axes.
  */
-function put(
+export function putPart(
   mats: readonly Float32Array[],
   cols: readonly Float32Array[],
   fxs: readonly Float32Array[],
@@ -403,7 +403,7 @@ function layoutOne(
         lay.accentEvery > 0 && k % lay.accentEvery === lay.accentEvery - 1
           ? (glowRgb ?? RGB_ACCENT[colourIdx]!)
           : baseRgb;
-      put(
+      putPart(
         mats,
         cols,
         fxs,

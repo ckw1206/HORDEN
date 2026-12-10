@@ -43,6 +43,8 @@ export const ZONE_RECORD_FOLD = {
   sector: "folded",
   aimX: "folded",
   aimZ: "folded",
+  summon: "folded",
+  y: "folded",
 } as const satisfies Record<keyof ZoneRecord, "marker" | "folded" | "stats">;
 
 /**
@@ -81,6 +83,8 @@ export const ZONE_RECORD_FOLD_ORDER = [
   "sector",
   "aimX",
   "aimZ",
+  "summon",
+  "y",
 ] as const satisfies readonly (keyof ZoneRecord)[];
 
 /** The `"folded"` `AbilityStats` fields, in fold order. */

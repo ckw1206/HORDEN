@@ -99,6 +99,13 @@ const FACES: readonly {
   },
 ];
 
+/** How far a boundary wall's crest vertices blend from the wall colour toward `sky_mid`. */
+const WALL_CREST_HAZE = 0.6;
+
+/** Value scale of a block's top face and of its side faces (walls keep their own gradient). */
+const BLOCK_TOP_VALUE = 1.08;
+const BLOCK_SIDE_VALUE = 0.78;
+
 /** The two tokens (top face, other faces) an entry is drawn with. */
 function entryTokens(
   region: RegionDef,
@@ -154,9 +161,15 @@ export function buildBoxSet(
         normal[v * 3] = face.n[0];
         normal[v * 3 + 1] = face.n[1];
         normal[v * 3 + 2] = face.n[2];
-        color[v * 3] = rgb[0];
-        color[v * 3 + 1] = rgb[1];
-        color[v * 3 + 2] = rgb[2];
+        // A boundary wall fades from its base colour to the dusk haze at its crest, so the
+        // arena's edge reads as a distant ridge against the sky, not a flat band.
+        const haze = entry.source === "wall" && corner[1] === 1 ? WALL_CREST_HAZE : 0;
+        const crest = PALETTE_LINEAR.sky_mid;
+        // A stone or platform block reads as cut planes: its top lit, its sides in shade.
+        const plane = entry.source === "wall" ? 1 : f === 0 ? BLOCK_TOP_VALUE : BLOCK_SIDE_VALUE;
+        color[v * 3] = (rgb[0] + (crest[0] - rgb[0]) * haze) * plane;
+        color[v * 3 + 1] = (rgb[1] + (crest[1] - rgb[1]) * haze) * plane;
+        color[v * 3 + 2] = (rgb[2] + (crest[2] - rgb[2]) * haze) * plane;
       }
       if (hidden) continue;
       const out = replaced ? replaceableIndex : index;

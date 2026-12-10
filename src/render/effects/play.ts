@@ -11,6 +11,7 @@ import {
   LEVEL_UP_BURST_S,
   LOOT_COLLECT_S,
   PICKUP_SPARKLE_S,
+  STATUS_BURST_S,
   PHASE_CAST,
   PHASE_IMPACT,
   PHASE_LINGER,
@@ -19,6 +20,7 @@ import {
   type VfxColourToken,
 } from "./constants";
 import { ABILITY_DEFS } from "@/content/abilities";
+import type { StatusKind } from "@/core/content-enums";
 import { CRIT_BURST_S } from "@/render/feedback";
 import { shapeIndex } from "./layout";
 import type { EffectPool } from "./pool";
@@ -100,6 +102,7 @@ export const SYSTEM_SET = VFX_SETS.length;
 export const LEVEL_UP_SET = SYSTEM_SET + 1;
 export const PICKUP_SET = SYSTEM_SET + 2;
 export const DASH_SET = SYSTEM_SET + 3;
+export const STATUS_SET = SYSTEM_SET + 4;
 const LEVEL_UP_SHAPE = shapeIndex("level_up_burst");
 const SPARKLE_SHAPE = shapeIndex("pickup_sparkle");
 const LOOT_COLLECT_SHAPE = shapeIndex("loot_collect");
@@ -131,6 +134,8 @@ export function playCast(
   const i = vfxSetIndex(skillId);
   if (i < 0) return false;
   const def = VFX_SETS[i]!;
+  // A staged ultimate draws its own cast and travel (R-25.14).
+  if (def.staged === true) return true;
   if (def.castS !== undefined) {
     pool.spawn(
       i,
@@ -183,7 +188,8 @@ export function playImpact(
   const i = vfxSetIndex(skillId);
   if (i < 0) return false;
   const def = VFX_SETS[i]!;
-  if (def.impactS === undefined) return false;
+  // A staged ultimate has one central impact of its own, not one per target (R-25.14).
+  if (def.impactS === undefined || def.staged === true) return false;
   return pool.spawn(
     i,
     SET_SHAPE[i]!,
@@ -219,7 +225,7 @@ export function playLinger(
   const i = vfxSetIndex(skillId);
   if (i < 0) return false;
   const linger = VFX_SETS[i]!.linger;
-  if (linger === undefined) return false;
+  if (linger === undefined || VFX_SETS[i]!.staged === true) return false;
   const life = linger.lifetimeFrom === "sim" ? simLifetimeS : linger.lifetimeS;
   if (!(life > 0)) return false;
   return pool.spawn(
@@ -375,6 +381,64 @@ export function playDashCue(
     1,
     -1,
     false,
+  );
+}
+
+/** `R-30.9`: the burst of each status that has one, as a registry: its shape and colour token. */
+const STATUS_BURSTS: Readonly<
+  Partial<
+    Record<StatusKind, { readonly shape: number; readonly colour: number; readonly key: number }>
+  >
+> = {
+  Burn: { shape: shapeIndex("status_burn"), colour: FIRE, key: 0 },
+  Poison: {
+    shape: shapeIndex("status_poison"),
+    colour: VFX_COLOUR_TOKENS.indexOf("poison"),
+    key: 1,
+  },
+  Freeze: {
+    shape: shapeIndex("status_freeze"),
+    colour: VFX_COLOUR_TOKENS.indexOf("water"),
+    key: 2,
+  },
+  Shock: {
+    shape: shapeIndex("status_shock"),
+    colour: VFX_COLOUR_TOKENS.indexOf("lightning"),
+    key: 3,
+  },
+  Slow: { shape: shapeIndex("status_slow"), colour: VFX_COLOUR_TOKENS.indexOf("water"), key: 4 },
+};
+
+/**
+ * `R-30.9`: the burst of `kind` landing on the entity `handle` at its feet `(x, y, z)`. All status
+ * bursts share one set slot, so `R-25.7`'s per-set cap bounds them. `false` for a status with no
+ * burst, or one dropped or coalesced by the pool.
+ */
+export function playStatusBurst(
+  pool: EffectPool,
+  kind: StatusKind,
+  handle: number,
+  x: number,
+  y: number,
+  z: number,
+): boolean {
+  const burst = STATUS_BURSTS[kind];
+  if (burst === undefined) return false;
+  return pool.spawn(
+    STATUS_SET,
+    burst.shape,
+    burst.colour,
+    PHASE_IMPACT,
+    STATUS_BURST_S,
+    x,
+    y,
+    z,
+    0,
+    0,
+    0,
+    1,
+    handle * 8 + burst.key,
+    true,
   );
 }
 

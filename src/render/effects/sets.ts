@@ -25,6 +25,11 @@ export interface VfxSetDef {
   travelS?: number;
   impactS?: number;
   linger?: VfxLinger;
+  /**
+   * The set's cast, travel and linger are drawn by its staged ultimate (`ult-data`, R-25.14),
+   * not by the primitive layers; only its per-target impact plays from the pool.
+   */
+  staged?: true;
 }
 
 const SIM: VfxLinger = { lifetimeFrom: "sim" };
@@ -34,7 +39,7 @@ function set(
   skillId: string,
   shape: VfxShapeKey,
   colour: VfxColourToken,
-  phases: Pick<VfxSetDef, "castS" | "travelS" | "impactS" | "linger">,
+  phases: Pick<VfxSetDef, "castS" | "travelS" | "impactS" | "linger" | "staged">,
 ): VfxSetDef {
   return { id: `vfx_${skillId}`, skillId, shape, colour, ...phases };
 }
@@ -44,7 +49,7 @@ export const VFX_SETS: readonly VfxSetDef[] = [
   set("swiftshot", "needle", "physical", { castS: 0.06, travelS: 0.2, impactS: 0.12 }),
   set("tide_lance", "spear", "water", { castS: 0.12, travelS: 0.3, impactS: 0.25 }),
   set("umbral_darts", "dart_fan", "shadow", { castS: 0.1, travelS: 0.3, impactS: 0.2 }),
-  set("quickening_gale", "orbit_ribbons", "wind", { castS: 0.5, linger: SIM }),
+  set("quickening_gale", "orbit_ribbons", "wind", { castS: 0.5, linger: SIM, staged: true }),
   set("dash", "afterimage", "wind", { castS: 0.1, travelS: 0.15 }),
   set("ember_mote", "ember_orb", "fire", { castS: 0.08, travelS: 0.5, impactS: 0.15 }),
   set("cinder_bolt", "smoke_bolt", "fire", { castS: 0.1, travelS: 0.25, impactS: 0.3 }),
@@ -61,6 +66,7 @@ export const VFX_SETS: readonly VfxSetDef[] = [
     travelS: 1.2,
     impactS: 0.4,
     linger: authored(1.4),
+    staged: true,
   }),
   set("blink", "implode_burst", "arcane", { castS: 0.1, travelS: 0.05, impactS: 0.15 }),
   set("cleave", "crescent", "physical", { travelS: 0.12, impactS: 0.1 }),
@@ -71,6 +77,7 @@ export const VFX_SETS: readonly VfxSetDef[] = [
     travelS: 0.25,
     impactS: 0.6,
     linger: authored(1.2),
+    staged: true,
   }),
   set("leap", "shockwave", "physical", {
     castS: 0.12,

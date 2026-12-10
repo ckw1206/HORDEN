@@ -1103,6 +1103,7 @@
 - **Why:** no new dependency (`AGENTS.md` §7, §8) and no third-party request at runtime. The OFL permits redistribution with the licence text alongside the files.
 - **Research:** not done in this change. The licence and source of each font file are to be confirmed against the font's primary source (its repository or foundry page) when the files are added, and the licence text committed with them (`AGENTS.md` §10).
 - **Reversal:** a font package or a CDN link, which is a dependency decision for the owner.
+- **Superseded:** the font list by D-607 (Noto Sans TC and Cinzel; Lora and Silkscreen Regular retired). Self-hosting under the OFL stands.
 
 ## D-444 — The no-Hans guarantee is a permanent product rule; the Q10–Q13 answers and the translation table are ratified
 
@@ -3080,3 +3081,159 @@
 - **Billing:** D-558 records that GitHub-hosted jobs once could not start under the account's billing block. Hosted minutes for a private repository count against the account's included minutes.
 - **Reversal:** set the D-564 variables again for a self-hosted runner; fold `gates` back into `unit` and restore `cancel-in-progress: true` if it is a single host again.
 - **Date:** 2026-12-08. Owner to confirm.
+
+## D-606 — The in-run HUD follows the design system's HudScreen; run Essence and gold move to the pause menu; the minimap is built (rule R-28.16; design 08 §6.2, §6.5, §6.8, §6.10)
+
+- **Source:** the owner, in chat (2026-12-08), with the HORDEN UI design system: the in-run HUD shows only the wave panel (top-left), the HP bar with the Lv/EXP row under it and the skill bar with Flash as a normal slot (bottom-centre), the minimap with the timer and the objective card (top-right, hidden with no objective); no MP, no chat, party, guild or friends UI and no camp, equipment or skill-tree buttons during a run. On the open questions the owner took the recommendations: a real minimap, the HUD extras (boss bar, portal prompt, status chips, loot toasts, reactions) kept and restyled, run Essence and gold moved off the HUD.
+- **Decision:** H8 and H8g are shown in the pause menu's "Run so far" (`08` §8.1) with their sources and formatting unchanged. H14 is the skill bar's Flash slot. In Classic a round is a wave (`R-19.1`), so the round indicator is drawn only in Survival, inside the wave panel. The minimap is presentation only and reads the render snapshot, the camera and the projection's region (`R-28.16`).
+- **R-28.16's numbers are the smallest reversible choice** (`AGENTS.md` §8): the design gives a face size and no range or cadence. `MINIMAP_RANGE_M` 36 m shows about one screen of crowd around the player at the default camera; the pin caps keep the face readable at the 250-enemy cap; the publish period and snap steps keep the view-model to a few updates a second (`08` §6.1). `MINIMAP_ANGLE_QUANTUM_DEG` is 3 so the quarter turns land exactly. All seven are owner's to confirm by play; each is one constant in `ui/store/minimap.ts` and one table row.
+- **Reversal:** put H8/H8g back in the HUD's top-right column, delete `app/run/minimap.ts`, the store's `minimap` field, `ui/hud/minimap.tsx`, R-28.16 and `08` §6.10.
+
+## D-607 — Interface type is Noto Sans TC and Cinzel, self-hosted as subsets; Lora and Silkscreen Regular are retired (supersedes the font list of D-443)
+
+- **Source:** the owner, in chat (2026-12-08): Noto Sans TC (500/700/900) and Cinzel 700 self-hosted with their OFL licences and SHA-256 in the README, no Google Fonts at runtime; Pixelify Sans kept for keycaps and Cubic 11 as the CJK fallback; subset Noto with fontTools.
+- **Decision:** `public/fonts/` serves `NotoSansTC-subset.woff2` (variable weight 500–900, instanced from the upstream variable font) and `Cinzel-Bold.woff2` (weight 700), both built by `tools/fonts/subset-fonts.py` from the upstream google/fonts files at a pinned commit, plus Pixelify Sans, Cubic 11 and Silkscreen Bold (kept only for the damage-number atlas, `R-29.8`). Lora and Silkscreen Regular are removed. The Noto subset holds every non-ASCII character in `src/**` plus fixed Latin, punctuation and CJK-symbol ranges (`tools/fonts/collect-chars.mjs`); `tests/unit/ui/font-subset.test.ts` fails when a source character is missing, and when a served file's SHA-256 is not in `public/fonts/README.md`. The build is byte-reproducible (timestamps are not recalculated).
+- **Research:** licences and sources are the upstream directories: https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosanstc and https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/cinzel (OFL.txt in each, committed beside the files). The subsetting and instancing API is fontTools' own: https://fonttools.readthedocs.io/en/latest/subset/ and https://fonttools.readthedocs.io/en/latest/varLib/instancer.html. fontTools runs only as an offline build tool; nothing is added to `package.json`.
+- **Reversal:** restore the D-443 files from git and the old `--hz-font-*` stacks in `ui/root/ui-tokens.ts`.
+
+## D-608 — Camp and the hub top bar follow the design system's CampScreen (design 08 §5)
+
+- **Source:** the owner, in chat (2026-12-08), with the HORDEN UI design system: top nav with currencies and language; one band of roster cards, large preview and character info; one run-setup row of map, mode, difficulty, modifiers, summary and start. Every piece is bound to real data.
+- **Decision:** where the design and the data differ, the data wins. The map stays a segmented radio group rather than a drop-down list, so the gamepad and the arrow keys drive it as they drive mode and difficulty. The challenge chips stay a single choice with `None` (R-1.17 allows one challenge), not stackable toggles, and carry no per-chip effect line: the chosen challenge's description shows under them. The Classic route stays, as a line under the setup row. The button keeps the ratified label "Begin run". The stat bars are removed; the stats are labelled numbers. In a window no taller than 660 px and wider than 900 px the screen does not scroll: the roster sits in one row and the details window scrolls inside itself, so every field stays reachable and Begin run stays visible at the R-1.22 floor.
+- **Reversal:** restore `ui/hub/camp.tsx`, `creature-details.tsx` and the Camp rules of `hub-css.ts` from git.
+
+## D-609 — Statuses land with a burst, a frozen enemy holds its pose, Slow is a ground ring (rules R-30.7, R-30.9)
+
+- **Source:** the owner, in chat (2026-12-08), asking for better status effects, and the effects polish plan's phase E1.
+- **Decision:** status sprite colours move from hex numbers into palette tokens. A newly landed status plays a short burst (`R-30.9`). Freeze holds the enemy's walk and idle phases (`R-30.7`). Slow draws a pale ring flat at the feet. The sim, its hash and the replay fixtures are unchanged. `STATUS_BURST_S` is the smallest reversible choice (`AGENTS.md` §8), the owner's to confirm by play.
+- **Reversal:** delete `playStatusBurst`, the five `status_*` shapes, `setPoseHold` and `R-30.9`.
+
+## D-613 — The flipbook atlas is rendered in Blender, and the test pins its digest (rule R-32.1)
+
+- **Source:** the owner approved the effects polish plan, whose phase E2 replaces the noise-blob frames with frames rendered by a committed Blender script.
+- **Decision:** `tools/vfx/flipbook.py` replaces `tools/vfx/pack-flipbook.mjs`. Smoke, flame and explosion are Cycles volume renders; spark, magic, slash, pulse and glint are drawn per pixel in the same script. The atlas keeps its size, grid, row order and gutter, so no effect record, shader or draw call changes. The test no longer re-runs the generator (CI has no Blender); it pins the SHA-256 of the header and inflated scanlines (D-559 explains why not the file bytes). No new sequences: the 8 × 8 atlas is full.
+- **Reversal:** restore `pack-flipbook.mjs`, its atlas and its test from git.
+
+## D-617 — Per-status layers and moments (rules R-30.10, R-30.11)
+
+- **Source:** the owner, in chat (2026-12-08), asking for better status effects, and the effects polish plan's phase E3.
+- **Decision:** the layers draw into the skill effects' fourteen meshes (the ice shell is one instanced mesh of its own beside the status sprites, not a fifteenth skill primitive) and share `STATUS_FX_LIVE_MAX` with the status sprites, sprites first; no cap is raised, so a crowd with many afflicted bodies shows few or no layers (the owner's to confirm). Sizes were set from screenshots at the run camera's own distance. There is no graphics-quality setting, so the layers and the ice shell are dropped on a CPU rasteriser or by `?fx=low` (`?fx=high` forces them), as R-29.7 does for the post chain; tint and sprites stay. A status sprite is also drawn `STATUS_EYE_PULL_M` nearer the eye, because inside the real enemy models it was hidden. `render` reads the arc reach from the `sim` barrel. The two moment lengths are the smallest reversible choice (`AGENTS.md` §8), the owner's to confirm by play.
+- **Technique references:** the MIT-licensed sample https://github.com/achrefelouafi/LinearAbiltyCastingThreeJS was read for ideas (a ring of crystal blades standing round a spot, forked arcs that re-strike, fire shown as baked frames and not a noise shader); no code or asset was copied.
+- **Reversal:** delete `status-layers`, `status-moments`, `status-moment-shapes`, their calls in `create-run-renderer`, `R-30.10` and `R-30.11`.
+
+## D-618 — Skill hits match the statuses they apply (rules R-25.2, R-25.8)
+
+- **Source:** the effects polish plan's phase E4, fire, ice and poison first.
+- **Decision:** presentation numbers of existing look records only: no new primitive, texture or cap. Fire hits lift embers, water, poison and lightning hits echo their status, and the two widest centre glows shrink. The look is the owner's to confirm by play.
+- **Reversal:** restore the `looks` and `shapes` rows from git.
+
+## D-621 — A cooling skill slot is veiled as well as swept
+
+- **Source:** the design system's SkillSlot (cooldown overlay), under the HUD polish phase; `08` §6.11.
+- **Decision:** a slot with cooldown left is marked `data-cooling` and drawn with a conic fill: dark over the share still to run, a light veil over the rest. Ready slots draw nothing. The design preview prints seconds on an ordinary slot; ability slots keep sweep only (UI v3 §5.4), because their intervals are short and the readout would change several times a second. Seconds stay on the ultimate and the spent Flash.
+- **Reversal:** restore the transparent second stop in `SWEEP` (`ui/hud/hud-css.ts`) and drop the `data-cooling` attribute.
+- **Key prompts, same overlay concern:** the corner keycap covered the icon, and a long name such as the left Shift key's covered the cooldown readout too. The prompt moves to its own line over the slot (the design preview has it on the corner), and the slot's column takes the name's width. Reversal: restore the absolute `.hz-slot-key` rules and move `InputPrompt` back inside the slot.
+
+## D-622 — Hover and focus live on kit controls; the run HUD has none
+
+- **Source:** `08` §10.7 (the run HUD carries no focusable element) against the design system's "glow-gold on the HUD" focus rule.
+- **Decision:** no HUD element is made focusable or given pointer events, so the gold glow focus has nothing to apply to on the HUD and no rule is written for it; the owner confirms. The kit gains hover faces for icon buttons, toggles, segmented controls, sliders and language options, and a lowest-specificity 3px focus ring for any other control under `.hz-v2`.
+- **Reversal:** delete the added rules in `ui/root/kit/window-css.ts`.
+
+## D-623 — With no boss, the round banner stays on the top row of a narrow HUD
+
+- **Source:** a live capture at the `R-1.22` floor: below `BOSS_ROW_MIN_PX` the banner took the boss's row under the minimap and covered the player. The design system asks for nothing opaque over the centre.
+- **Decision:** from `BANNER_BESIDE_MIN_PX` of HUD width and with no boss up, the banner sits between the two corners and wraps its text. A narrower HUD (a large UI scale) and every boss fight keep D-572's placement.
+- **Reversal:** delete the `BANNER_BESIDE_MIN_PX` container query in `ui/hud/hud-css.ts`.
+
+## D-624 — The horde is finished by a second build step: palette-token colours, a size ladder, new detail and an original Gloomlord (R-27.17, 09 §10.2, §10.8; amends D-553)
+
+- **Source:** the owner's model-polish instruction (December 2026): keep the cute cartoon style, polish toward more real forms with more variety, put enemy colours on palette tokens, apply the size ladder of the model spec, remove the source pack's leftover props, and make the elite distinct instead of a scaled crawler.
+- **Decision:** `tools/models/horde.py` finishes the eight shipped files from the base files `enemies.py` builds, which are now committed in `tools/models/base/enemies/`. Hand weapons, the floating ring, the wide hat, the earring and the crest are removed. Every material is a palette token, at most six a model; nine tokens are added (`09` §10.8). Standing heights follow the ladder in `23` §8.1; colliders, speeds and the sim are unchanged, so a model's drawn height now differs from its collider height. `elite_alpha` keeps only the pack's skeleton and clips; its body is original.
+- **Measured:** `lod0` 1,499 to 1,500 triangles and `lod1` 466 to 489; files 197 to 208 KB of the 220 KB cap (`R-27.17`). `render/scene/lod` worst case: High 1,204,000 at 320 (unchanged), Medium 798,935 at 161 (was 798,176 at 160), Low 398,689 at 7 (was 399,624 at 6).
+- **Owner to confirm:** the nine new colours and the heights.
+- **Reversal:** restore the eight `.glb` files and `ENEMY_MODEL_FILES` from the commit before this one.
+
+## D-625 — The map props are original geometry with more variety; the Kenney set is removed (R-27.8, 23 §11; supersedes the source of D-522)
+
+- **Source:** the owner's model-polish instruction (December 2026): keep the props' style, polish toward more real forms with more variety, apply the model spec's size ladder; no new third-party assets. The Kenney source pack is not available to rebuild from.
+- **Decision:** `tools/models/props/nature.py` builds every prop from numbers. Verdant gains a fairy ring and small stones (15 kinds, `MODEL_PROP_SET_MAX`); Ashen gains dry grass, a thorn bush and obsidian shards (13 kinds). The new kinds are decoration, appended after the existing ones, so no collider, placement of an existing kind or sim outcome changes. The files carry no normals; the loader computes flat ones.
+- **Colliders unchanged:** `content/maps/props` `solid` entries are as before, so the birch and pine are drawn lower than their colliders and the low rocks stay under the ladder's large-rock height.
+- **Measured:** at most 220 triangles and 6 KB a file; 24 draw calls a map. Whole-map triangles 67,760 (Verdant) and 68,062 (Ashen), under the 80,000 of the test. `render/scene/lod` caps: High 320, Medium 160, Low 7.
+- **Owner to confirm:** the two collider and ladder mismatches above; `R-30.5`'s examples of low ground cover now also include the fairy ring and the Verdant stones.
+- **Reversal:** restore the prop files, `content/maps/props`, `render/models/nature-props` and the provenance record from the commit before this one.
+
+## D-626 — The Rootbeast is remodelled: a fused root body, carved detail and a size on the ladder (R-27.4, R-27.5, 23 §8; supersedes the mesh of D-516 for this boss)
+
+- **Source:** the owner's model-polish instruction (December 2026): both bosses are too crude and get a total redesign in Blender; original work only.
+- **Decision:** the same 21-bone rig and ten authored clips carry a new mesh: voxel-fused bark masses with weights blended across the joints, bark cords and back roots, a horned skull mask with a fanged maw, branching antlers, a moss mantle with hanging beards, a sapling on the hump, thorns, claws, shelf fungus and burning sap in the chest. Four palette tokens: `boss_bark`, `boss_moss`, `demon_horn`, `boss_glow`.
+- **Measured:** 18,814 triangles, about 466 KB, 4.07 m tall and 3.83 m wide at rest (before: 3.95 and 3.41). The collider is unchanged.
+- **Also:** `common.export` no longer fails on a clip that `bake_clip` did not record, so the boss builds export again.
+- **Owner to confirm:** antlers and shoulder thorns overhang the collider's width by more than before.
+- **Reversal:** restore the script, `boss_common.py` and the file from the commit before this one.
+
+## D-627 — The Rootheart is remodelled as a robed archfiend with an open ribcage and a halo (R-27.4, R-27.5, 23 §8)
+
+- **Source:** the owner's model-polish instruction (December 2026): both bosses are too crude; original work only.
+- **Decision:** the same 18-bone rig and ten clips carry a new mesh built with the shape kit: a narrow dark body, an open ribcage of pale roots round a faceted heart, a masked face with a crown of spires and swept horns, layered pauldrons, forearm crystals, long talons, a robe of root petals and a broken thorned halo. Four tokens: `boss_dark`, `boss_main`, `demon_horn`, `boss_heart`. Drawn at 0.88 of the layout size so the halo fits the ladder.
+- **Measured:** 14,092 triangles, about 353 KB; rebuild is byte-identical.
+- **Docs:** `09` §11.1 and §11.3 now follow `R-27.5`, `R-27.8` and `R-27.17` where they disagreed (materials, textures, folder names, triangle rows); the rulebook wins.
+- **Owner to confirm:** the halo is held to the nape by three spokes; the robe petals follow the pelvis only.
+- **Reversal:** restore the script and file from the commit before this one.
+
+## D-650 — The portal starts by walking into it: a 0.8 s charge and a "走進傳送門" prompt (R-1.9, R-23.30)
+
+- **Source:** the owner's instruction (December 2026): replace "stop in place to start" with walking into the portal.
+- **Decision:** `PORTAL_CHARGE_TIME_S` goes from 1.5 s to 0.8 s (48 ticks); the radius and the rule that leaving the radius resets the charge stay. The charge never read the player's speed, so a player who walks through the ring charges it; the HUD prompt now reads "走進傳送門" ("Walk into the portal") and its ring fills over the 0.8 s. The vacuum of the ground's loot still begins on the first charged tick (R-23.30).
+- **Docs:** `R-1.9` and its constants-table row, `07` §9 rows 5 and 10.
+- **Owner to confirm:** the 3.0 m radius is unchanged, so the charge starts at the ring's edge, not at the portal's centre.
+- **Reversal:** restore 1.5 s in `sim/stage/stage-fsm` and the two strings in `ui/hud/hud-strings`.
+
+## D-628 — Skill VFX redesign: the layered-shader standard and its horde-scale pipeline (23, R-25.x ceiling for ultimates)
+
+- **Source:** the owner rejected the first redesign spec as below the bar, supplied the layered-shader guidelines, then approved spec v2 and its prototype frames (2026-12-09).
+- **Decision:** the six locked decisions in `CLAUDE.md` (shared half-resolution distortion pass, no lights on normal skills, batching to 2-3 draw calls; four ultimates including the Verdant Maw; ultimate ceiling of 12 draw calls, one shockwave, one pooled light; stylised moody art direction; HIGH/LOW tiers; production order ultimates first). The hybrid rule keeps baked Blender flipbooks for organic shapes, always through the 3-stop ramp.
+- **Rulebook:** the ultimate ceiling (12 draw calls, 1 pooled `PointLight` at intensity 0 at boot) is new and is owner-approved here; its rule ID is added with the implementation (`01-core-rules.md` §25), not before.
+- **Evidence:** `tools/vfx-proto/` and the frames in `docs/design/23-mockups/prototype/`. Frame times at horde scale are not yet measured.
+- **Reference repo:** `achrefelouafi/LinearAbiltyCastingThreeJS`, MIT licence; the licence notice is kept for any ported file.
+- **Reversal:** revert the implementation commits; the spec and prototype are documentation only.
+
+## D-629 � Staged ultimates: the shared pipeline and the meteor (R-25.14, 23 �5.1)
+
+- **Source:** owner-approved staged-ultimate direction recorded in `CLAUDE.md` (locked decisions 3 and 5) and `docs/design/23-skill-vfx-redesign-spec.md` sections 2 and 5 (2026-12-09).
+- **Decision:** shared depth pre-pass, half-res distortion pass, 3-stop ramp materials, instanced vertex-shader debris/embers, one pooled light, staged flag on the set, registry in `ult-data` and `ult-stage`.
+- **Rulebook:** R-25.14 and R-25.15 added; ultimate stage linger 4.5 s replaces R-25.11's 1.4 s for staged ultimates because the approved prototype cools the cracks over about 4 s (owner to confirm).
+- **Evidence:** `tools/vfx/capture-ultimate.mjs`, frames in `docs/design/23-mockups/ingame/`.
+- **Reversal:** revert the commits; the primitive pyre set still exists.
+
+## D-630 — Pyre Cataclysm tuning: tick-delayed damage, split aftermath, impact-time cues
+- **Source:** owner answers to the D-629 questions (2026-12-09).
+- **Decision:** `impactDelayS` on an `aoe_burst` becomes the zone record's `startDelayTicks` (R-5.19); `pyre_cataclysm` uses 1.4 s so damage, knockback and hit flash land on meteor impact. Staged sets play no per-target pool impact; hit pause, shake and FOV kick fire from the stage's impact frame. Aftermath splits into active 1.0 s and cooling 3.5 s (R-25.14). Dark smoke under the additive fire, spawn height/back lowered, landing at the damage centre.
+- **Rulebook:** R-5.19 added; R-25.14 amended.
+- **Evidence:** `tests/unit/abilities/ultimates.test.ts`, `tests/render/vfx/ult-stage.test.ts`, `tools/vfx/capture-ultimate.mjs` (contrast check).
+- **Reversal:** remove `impactDelayS`; revert the render commit.
+
+## D-631 — Staged ultimate warm-up and impact layering
+- **Decision:** the flipbook image is awaited before the stage precompiles, the warm-up frame also runs the distortion pass once, the debris is one instanced draw of a merged clump of meteor_chunk_a/b/c, the rune ring is scaled to UltDef.radiusM (R-5.13).
+- **Evidence:** `PROFILE=1 node tools/vfx/capture-ultimate.mjs` shows no frame above 12 ms after the cast (before: 300 ms at the impact frame and 29-37 ms at frame 9).
+- **Reversal:** revert the commit.
+
+## D-632 — Gale, Arc and Maw staged
+- **Decision:** `quickening_gale` (self buff, tornado, no damage, so no delay), `sundering_arc` (cone, `impactDelayS` 0.7 delays the cone strike as one sector zone wave, R-5.19) and `verdant_maw` (summon; `impactDelayS` 0.9 delays only its damage zone, the summon entity itself still spawns at the cast: owner to confirm whether the entity spawn should also be delayed) are staged; models come from `assets/ultimates/*.glb` through `UltAssets.models`; one light shared by all staged ultimates.
+- **Evidence:** `tests/render/vfx/ult-stage.test.ts`, `tests/unit/abilities/ultimates.test.ts`, frames `docs/design/23-mockups/ingame/`.
+- **Reversal:** revert the commits.
+
+## D-633 — Verdant Maw guardian spawns on the bite
+- **Source:** owner approval 2026-12-09.
+- **Decision:** pending spawn is a zone-pool record with a summon flag (no new store, hashed); `spawnSummons` moved to `sim/abilities/summon-spawn.ts` to avoid an import cycle.
+- **Rulebook:** R-5.20 added.
+- **Evidence:** `tests/unit/abilities/ultimates.test.ts` (R-5.20 tests), determinism hash tests.
+- **Reversal:** remove `impactDelayS` from `verdant_maw`.
+
+## D-640: layered normal-skill effects (Mage)
+
+- **Source:** owner standard for skill VFX (`23`), owner directive that normal skills stay compact and restrained.
+- **Decision:** the Mage's eight normal skills draw through the skill stage (`render/effects/skill-*`): instanced layers with per-instance birth time, shared ramp, soft depth and flipbook, no lights, no distortion. The set in `sets` stays for the event bindings; the renderer plays one or the other. `skill-kit` carries its own small instancing helpers because `ult-build` is not on this branch's base.
+- **Rulebook:** none changed; the stage stays inside `VFX_SKILL_DRAW_CALLS_MAX`.
+- **Evidence:** `tests/render/vfx/skill-stage.test.ts`, `tools/vfx/capture-skill.mjs`.
+- **Reversal:** remove the stage's builder lines; the primitive sets draw again.

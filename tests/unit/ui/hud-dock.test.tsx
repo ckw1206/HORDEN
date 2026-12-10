@@ -16,6 +16,7 @@ import {
   HUD_CSS,
   StatusChipsView,
 } from "@/ui/hud";
+import { WINDOW_CSS } from "@/ui/root";
 import { missingKeys, monogram } from "@/ui/root/kit";
 import { CONTROL_BINDINGS } from "@/ui/overlays";
 import { RunUiRoot } from "@/ui/root";
@@ -89,13 +90,13 @@ describe("H7 ultimate (R-5.15)", () => {
   it("is gold and labelled ready only while ready", () => {
     const ready = render({ ultimate: ult() });
     expect(ready).toContain('data-testid="hud-ultimate" data-ready="true"');
-    expect(ready).toContain(">Ready<");
+    expect(ready).toMatch(/aria-label="Ultimate: [^"]*, Ready" data-testid="hud-ultimate"/);
     const cooling = render({ ultimate: ult({ ready: false, cooldownLeft: 30 }) });
     expect(cooling).toContain('data-ready="false"');
     expect(cooling).toContain("--hz-cooldown:50");
-    expect(cooling).not.toContain(">Ready<");
+    expect(cooling).not.toContain(", Ready");
     expect(HUD_CSS).toMatch(
-      /\.hz-ult\[data-ready="true"\] \.hz-slot-ult\{background:var\(--hz-gold\)/,
+      /\.hz-ult\[data-ready="true"\] \.hz-slot-ult\{background:var\(--hz-gold\);[^}]*box-shadow:var\(--hz-glow-gold\)/,
     );
   });
 });
@@ -108,20 +109,33 @@ describe("the ultimate's ready shine (UI v3)", () => {
   });
 });
 
-describe("Dock layout (08 §6.5, UI v3 §5.4)", () => {
-  it("puts the vitals (health with dash, then XP) before the slots and the ultimate in one window", () => {
+describe("HUD layout (08 §6.5, design system HudScreen)", () => {
+  it("bottom-centre: HP over Lv/EXP, then the skill bar of abilities, ultimate and Flash", () => {
     const html = render({ activeAbilities: [] });
     const at = (id: string) => html.indexOf(`data-testid="${id}"`);
     expect(at("hud-dock")).toBeGreaterThan(-1);
     expect(at("hud-health")).toBeGreaterThan(at("hud-dock"));
-    expect(at("hud-dash")).toBeGreaterThan(at("hud-health"));
-    expect(at("hud-xp")).toBeGreaterThan(at("hud-dash"));
-    expect(at("hud-abilities")).toBeGreaterThan(at("hud-xp"));
+    expect(at("hud-xp")).toBeGreaterThan(at("hud-health"));
+    expect(at("hud-skillbar")).toBeGreaterThan(at("hud-xp"));
+    expect(at("hud-abilities")).toBeGreaterThan(at("hud-skillbar"));
     expect(at("hud-ultimate")).toBeGreaterThan(at("hud-abilities"));
-    expect(html.indexOf("hz-dock-vitals")).toBeLessThan(html.indexOf("hz-dock-abilities"));
-    expect(HUD_CSS).toMatch(
-      /\.hz-dock\{[^}]*bottom:var\(--hz-safe\)[^}]*width:56%;min-width:620px[^}]*display:flex/,
-    );
+    expect(at("hud-dash")).toBeGreaterThan(at("hud-ultimate"));
+    expect(HUD_CSS).toMatch(/\.hz-dock\{position:absolute;left:50%;bottom:var\(--hz-safe\)/);
+    expect(HUD_CSS).toMatch(/\.hz-skillbar\{[^}]*background:var\(--hz-hud-glass\)/);
+  });
+
+  it("shows only the in-run pieces: no social, camp, equipment or skill-tree controls, no MP", () => {
+    const html = render({ objective: "Survive", waveIndex: 2, regionIndex: 1 });
+    for (const banned of [
+      /\bMP\b/,
+      /chat|party|guild|friend/i,
+      /armory|equipment|skill-tree|skill tree|camp/i,
+      /<button/,
+    ]) {
+      expect(html).not.toMatch(banned);
+    }
+    expect(html).not.toContain("hud-essence");
+    expect(html).not.toContain("hud-gold");
   });
 
   it("draws each slot's icon from the def's iconId and names the ability only for assistive tech", () => {
@@ -131,7 +145,7 @@ describe("Dock layout (08 §6.5, UI v3 §5.4)", () => {
       ],
     });
     const slot = html.slice(html.indexOf('data-testid="hud-ability-slot-0"'));
-    expect(html).toMatch(/aria-label="[^"]+, Lv 2" data-testid="hud-ability-slot-0"/);
+    expect(html).toMatch(/aria-label="[^"]+, Lv\. 2" data-testid="hud-ability-slot-0"/);
     expect(slot.slice(0, slot.indexOf("</div>"))).toContain('data-icon="ico_cinder_bolt"');
     expect(html).not.toContain("hz-slot-name");
   });
@@ -146,12 +160,20 @@ describe("Dock layout (08 §6.5, UI v3 §5.4)", () => {
     expect(cooling).toMatch(/class="hz-key hz-slot-key"[^>]*data-testid="hud-ultimate-key"/);
   });
 
-  it("places timer, Essence and the round in the top-right window", () => {
-    const html = render({ round: { index: 4 } });
+  it("top-right: the timer pill under the minimap, then the objective card", () => {
+    const store = createRunUiStore({
+      projection: projection({ objective: "Hold the gate" }),
+      minimap: { headingDeg: 0, northDeg: 0, walls: null, pins: [] },
+    });
+    const html = plain(renderToString(<RunUiRoot store={store} bridge={fakeBridge()} />)).replace(
+      /<style>[\s\S]*?<\/style>/,
+      "",
+    );
     const win = html.slice(html.indexOf("hz-hud-top-right"), html.indexOf("hz-hud-top-centre"));
-    expect(win).toContain('data-testid="hud-timer"');
-    expect(win).toContain('data-testid="hud-essence"');
-    expect(win).toMatch(/data-testid="hud-round"[^>]*>.*Round<\/span> 4/);
+    const at = (id: string) => win.indexOf(`data-testid="${id}"`);
+    expect(at("hud-minimap")).toBeGreaterThan(-1);
+    expect(at("hud-timer")).toBeGreaterThan(at("hud-minimap"));
+    expect(at("hud-objective")).toBeGreaterThan(at("hud-timer"));
   });
 
   it("floats the portal prompt above the dock (H12)", () => {
@@ -180,10 +202,12 @@ describe("Dock layout (08 §6.5, UI v3 §5.4)", () => {
 });
 
 describe("H5 objective (08 §6.2)", () => {
-  it("renders the string verbatim in the top-left window and nothing for a blank one", () => {
+  it("renders the string verbatim in the top-right card and nothing for a blank one", () => {
     const html = render({ objective: "Defeat the elite wave" });
-    expect(html).toMatch(/data-testid="hud-objective">Defeat the elite wave</);
-    expect(html.indexOf("hud-objective")).toBeGreaterThan(html.indexOf("hz-hud-top-left"));
+    expect(html).toMatch(
+      /data-testid="hud-objective"><div class="hz-objective-head">Objective<\/div><ul><li>Defeat the elite wave<\/li>/,
+    );
+    expect(html.indexOf("hud-objective")).toBeGreaterThan(html.indexOf("hz-hud-top-right"));
     expect(render({ objective: "   " })).not.toContain("hud-objective");
   });
 });
@@ -273,7 +297,10 @@ describe("settings applied to the HUD (08 §11.1, UI v2 §8, F9)", () => {
     expect(render({}, { highContrastHud: false })).toContain('data-high-contrast="false"');
     expect(render({})).toContain('data-high-contrast="false"');
     expect(HUD_CSS).toMatch(
-      /\.hz-root\[data-high-contrast="true"\] \.hz-hud-window\{background:var\(--hz-cream\);border-width:4px\}/,
+      /\.hz-root\[data-high-contrast="true"\] \.hz-hud-glass,[^{]*\{background:var\(--hz-plum-900\);border-width:3px\}/,
+    );
+    expect(HUD_CSS).toMatch(
+      /\.hz-root\[data-high-contrast="true"\] \.hz-wave-panel,[^{]*\{background:var\(--hz-cream\);border-width:3px\}/,
     );
     expect(HUD_CSS).toMatch(
       /\.hz-root\[data-high-contrast="true"\] \.hz-slot-sweep\{background:repeating-linear-gradient/,
@@ -283,14 +310,82 @@ describe("settings applied to the HUD (08 §11.1, UI v2 §8, F9)", () => {
   it("draws the HUD in the active locale, with its lang for the CJK font rule", () => {
     const zh = render({ objective: "x" }, { locale: "zh-Hant-TW" });
     expect(zh).toMatch(/class="hz-hud" lang="zh-Hant-TW"/);
-    expect(zh).toContain(">生命<");
-    expect(zh).not.toContain(">Health<");
+    expect(zh).toContain('aria-label="生命"');
+    expect(zh).not.toContain('aria-label="Health"');
     const en = render({});
     expect(en).toMatch(/lang="en-US"/);
-    expect(en).toContain(">Health<");
+    expect(en).toContain('aria-label="Health"');
   });
 
   it("has a zh-Hant-TW draft for every HUD key", () => {
     expect(missingKeys(HUD_CATALOG, "zh-Hant-TW")).toEqual([]);
+  });
+});
+
+describe("HUD states (08 §6.11)", () => {
+  const slot = (html: string, id: string): string =>
+    new RegExp(`data-testid="${id}"[\\s\\S]*?data-cooling="(true|false)"`).exec(html)?.[1] ??
+    "none";
+
+  it("marks only a slot with time left to run as cooling (R-5.15, R-5.17)", () => {
+    const row = (left: number) => [
+      { slotIndex: 0, abilityId: "cinder_bolt", level: 1, cooldownLeft: left, cooldownMax: 1 },
+    ];
+    const cooling = render({
+      activeAbilities: row(0.5),
+      ultimate: ult({ ready: false, cooldownLeft: 30 }),
+    });
+    expect(cooling).toMatch(/data-cooling="true"[^>]*--hz-cooldown:50/);
+    expect(slot(cooling, "hud-ultimate")).toBe("true");
+    const ready = render({ activeAbilities: row(0), ultimate: ult() });
+    expect(ready).not.toContain('data-cooling="true"');
+    expect(slot(ready, "hud-ultimate")).toBe("false");
+  });
+
+  it("marks Flash cooling only with no charge left (R-3.16)", () => {
+    const dash = (charges: number) => ({
+      charges,
+      chargesMax: 2,
+      rechargeLeft: 1,
+      rechargeMax: 2,
+    });
+    expect(slot(render({ dash: dash(0) }), "hud-dash")).toBe("true");
+    expect(slot(render({ dash: dash(1) }), "hud-dash")).toBe("false");
+  });
+
+  it("veils and sweeps a cooling slot alone", () => {
+    expect(HUD_CSS).toMatch(
+      /\.hz-slot\[data-cooling="true"\] \.hz-slot-sweep\{background:conic-gradient\([^}]*78%[^}]*20%/,
+    );
+    expect(HUD_CSS).not.toMatch(/^\.hz-slot-sweep\{[^}]*background/m);
+  });
+
+  it("keeps the round banner between the corners only on a narrow HUD with no boss (R-1.22)", () => {
+    expect(HUD_CSS).toMatch(
+      /@container hz-hud \(960px <= width < 1243px\)\{\n\.hz-hud-top:not\(:has\(\.hz-boss\)\) \.hz-hud-top-centre\{position:absolute/,
+    );
+  });
+
+  it("draws each key prompt on its own line over its slot, never inside it (R-33.11)", () => {
+    const html = render({ dash: { charges: 1, chargesMax: 1, rechargeLeft: 0, rechargeMax: 2 } });
+    for (const key of ["hud-ultimate-key", "hud-dash-key"]) {
+      expect(html).toMatch(
+        new RegExp(
+          `<span class="hz-slot-prompt"><kbd[^>]*data-testid="${key}"[^>]*>[^<]*</kbd></span><div class="hz-slot `,
+        ),
+      );
+    }
+    expect(HUD_CSS).toMatch(/\.hz-ult,\.hz-flash\{[^}]*flex-direction:column[^}]*margin-top:-14px/);
+    expect(HUD_CSS).toMatch(/\.hz-slot-prompt\{[^}]*height:14px;margin:0 -3px/);
+    expect(HUD_CSS).not.toMatch(/\.hz-slot-key\{[^}]*position:absolute/);
+  });
+
+  it("gives kit controls a hover face and a focus ring, and the HUD no pointer (08 §10.7)", () => {
+    expect(WINDOW_CSS).toContain(".hz-v2 .hz-icon-btn:hover:not(:disabled)");
+    expect(WINDOW_CSS).toMatch(
+      /:where\(\.hz-v2\) :where\([^)]*\[tabindex\]\):focus-visible\{outline:3px solid var\(--hz-focus\)/,
+    );
+    expect(HUD_CSS).toMatch(/\.hz-hud\{[^}]*pointer-events:none/);
+    expect(HUD_CSS).not.toContain(":hover");
   });
 });

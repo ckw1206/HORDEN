@@ -1,45 +1,16 @@
 /**
- * The HUD's run-gold counter and loot toast (`08` §6.2, §9.3, §16.4). Rules: R-23.14 (the run
- * loot ledger the projection mirrors), R-23.12 (loot pickups and their events), R-23.17 (gold
+ * The HUD's loot toast (`08` §9.3, §16.4); the run gold sits in the pause menu's "Run so far".
+ * Rules: R-23.12 (loot pickups and their events), R-23.17 (gold
  * is a counter, not a toast), R-23.19 (a merged gold pickup grows in place), R-24.7 (rarity
  * colour) and `08` §12 (the rarity is also a word).
  */
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { GameEvent } from "@/core/events";
-import {
-  buildHudView,
-  HudBars,
-  HudEnvContext,
-  hudStrings,
-  hudViewFromFields,
-  HUD_STRINGS,
-  LootToastsView,
-  lootToastText,
-  LOOT_TOASTS_SHOWN,
-} from "@/ui/hud";
+import { HUD_STRINGS, LootToastsView, lootToastText, LOOT_TOASTS_SHOWN } from "@/ui/hud";
 import { RunUiRoot } from "@/ui/root";
-import {
-  createRunTally,
-  createRunUiStore,
-  LOOT_FEED_MAX,
-  selectHudView,
-  type LootFeedEntry,
-} from "@/ui/store";
+import { createRunTally, createRunUiStore, LOOT_FEED_MAX, type LootFeedEntry } from "@/ui/store";
 import { fakeBridge, plain, projection } from "./fixtures";
-
-const fields = (over: Partial<Parameters<typeof hudViewFromFields>[0]> = {}) => ({
-  hp: 80,
-  hpMax: 100,
-  shield: 0,
-  level: 3,
-  xp: 40,
-  xpToNext: 100,
-  runTimeS: 75,
-  essenceRunTotal: 0,
-  goldRunTotal: 0,
-  ...over,
-});
 
 function render(store: ReturnType<typeof createRunUiStore>): string {
   return plain(renderToString(<RunUiRoot store={store} bridge={fakeBridge()} />));
@@ -62,40 +33,6 @@ const round = (roundIndex: number): GameEvent<"RoundStarted"> => ({
   kind: "RoundStarted",
   tick: 1,
   roundIndex,
-});
-
-describe("run-gold counter (R-23.14, 08 §16.4)", () => {
-  it("R-23.14: selectHudView carries the projection's gold and the counter is its own element beside Essence", () => {
-    const store = createRunUiStore({ projection: projection({ goldRunTotal: 340 }) });
-    expect(selectHudView(store.getState())?.goldRunTotal).toBe(340);
-    const html = render(store);
-    expect(html).toMatch(
-      /data-testid="hud-essence".*data-testid="hud-gold"[^>]*>.*Gold<\/span> 340</,
-    );
-    // Not folded into the dash pips (H14) or the Essence figure.
-    expect(html).not.toMatch(/data-testid="hud-essence"[^>]*>[^<]*<span[^>]*>Essence<\/span> 340/);
-  });
-
-  it("R-23.14: reads 0 at run start and ticks up with the projection", () => {
-    expect(render(createRunUiStore({ projection: projection() }))).toMatch(
-      /data-testid="hud-gold"[^>]*>.*Gold<\/span> 0</,
-    );
-    const view = buildHudView(fields({ goldRunTotal: 125 }), HUD_STRINGS.xpMax);
-    expect(view.goldText).toBe("125");
-    const html = plain(renderToString(<HudBars view={view} />));
-    expect(html).toMatch(/data-testid="hud-gold"[^>]*>.*Gold<\/span> 125</);
-  });
-
-  it("R-23.17: the label follows the locale", () => {
-    const html = plain(
-      renderToString(
-        <HudEnvContext.Provider value={{ locale: "zh-Hant-TW", strings: hudStrings("zh-Hant-TW") }}>
-          <HudBars view={buildHudView(fields({ goldRunTotal: 5 }), HUD_STRINGS.xpMax)} />
-        </HudEnvContext.Provider>,
-      ),
-    );
-    expect(html).toMatch(/data-testid="hud-gold"[^>]*>.*金幣<\/span> 5</);
-  });
 });
 
 describe("loot feed (R-23.12, 08 §16.4)", () => {

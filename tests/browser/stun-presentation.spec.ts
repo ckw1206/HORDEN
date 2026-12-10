@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { DashPipsView } from "@/ui/hud";
+import { FlashSlotView } from "@/ui/hud";
 import { RUN_UI_CSS } from "@/ui/root/run-ui-css";
 import { collectErrors, assertNoErrors } from "./m0-canvas.assert";
 
@@ -196,13 +196,13 @@ test.describe("@StunPresentation", () => {
     assertNoErrors(diagnostics);
   });
 
-  test("R-30.8: the HUD's dash row drains a bar over the stun and shows none when clear", async ({
+  test("R-30.8: the HUD's Flash slot drains a bar over the stun and shows none when clear", async ({
     page,
   }) => {
     const dash = { charges: 2, chargesMax: 3, rechargeLeft: 1, rechargeMax: 2 };
     const row = (stun: { left: number; max: number } | null): string =>
       `<div class="hz-root"><div style="position:absolute;left:40px;top:${stun === null ? 150 : 40}px;padding:16px">${renderToString(
-        createElement(DashPipsView, { dash, stun }),
+        createElement(FlashSlotView, { dash, stun }),
       )}</div></div>`;
     await page.setContent(
       `<!doctype html><style>body{margin:0;background:#8aa}${RUN_UI_CSS}</style>${row({ left: 0.6, max: 0.6 })}${row(null)}`,

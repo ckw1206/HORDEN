@@ -58,6 +58,8 @@ const PINNED_SEED = 0xc1a5_51c0;
 const ENEMY_BUFFER_FLOATS = ENEMY_INSTANCE_CAPACITY * 16;
 
 /** Wall time one held direction lasts in the movement pattern, ms. */
+/** First draw on a 2-vCPU software-GL runner: shader compiles can outrun Playwright's 5 s poll default. */
+const FIRST_DRAW_MS = 60_000;
 const LEG_MS = 900;
 
 /** A frame's worth of real time the sampler waits between two enemy reads, ms. */
@@ -169,7 +171,7 @@ async function hud(page: Page): Promise<Hud> {
   return {
     hp: await text("hud-hp-text"),
     xp: await text("hud-xp-text"),
-    // The element reads "Level 3": keep the number.
+    // The element reads "Lv. 3": keep the number.
     level: (await text("hud-level")).replace(/\D+/g, ""),
     timer: await text("hud-timer"),
   };
@@ -215,7 +217,9 @@ async function open(page: Page): Promise<void> {
   // document whatever is focused (`08` §10.7).
   await page.locator("[data-game-host]").focus();
   // The renderer has drawn: it uploaded the player's matrix at least once.
-  await expect.poll(async () => (await readings(page)).player).not.toBeNull();
+  await expect
+    .poll(async () => (await readings(page)).player, { timeout: FIRST_DRAW_MS })
+    .not.toBeNull();
 }
 
 /**

@@ -2,7 +2,9 @@
 export {
   AbilityBarView,
   ConnectedAbilityBar,
+  ConnectedFlashSlot,
   ConnectedUltimate,
+  FlashSlotView,
   UltimateSlotView,
 } from "./ability-bar";
 export {
@@ -16,13 +18,7 @@ export { ConnectedHud, HudBars, hudViewFromFields } from "./hud";
 export type { HudSlots } from "./hud";
 export { HudEnvContext, useHudLocale, useHudStrings } from "./hud-context";
 export type { HudEnv } from "./hud-context";
-export {
-  ConnectedEventBanner,
-  ConnectedRoundIndicator,
-  EventBannerView,
-  eventCopy,
-  RoundIndicatorView,
-} from "./event-banner";
+export { ConnectedEventBanner, EventBannerView, eventCopy } from "./event-banner";
 export {
   ConnectedLootToasts,
   LootToastsView,
@@ -36,14 +32,14 @@ export type { HudView } from "./hud-view";
 export {
   BossBarView,
   ConnectedBossBar,
-  ConnectedDashPips,
+  ConnectedObjective,
   ConnectedPortalPrompt,
   ConnectedRegionInfo,
-  DashPipsView,
   ObjectiveView,
   PortalPromptView,
   RegionNameView,
   StatusChipsView,
+  SurvivalRoundView,
   WaveStripView,
 } from "./run-extras";
 export type { StatusChip } from "./run-extras";
@@ -56,6 +52,7 @@ export {
 } from "./run-extras-view";
 export type { BossBarModel, DashModel, WaveSegmentView } from "./run-extras-view";
 export { HUD_CSS } from "./hud-css";
+export { ConnectedMinimap, MinimapViewer } from "./minimap";
 export {
   ConnectedLevelFlash,
   ConnectedScreenEdge,

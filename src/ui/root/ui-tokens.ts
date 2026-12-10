@@ -7,11 +7,28 @@
 
 import { PALETTE_HEX, type PaletteToken } from "@/render/models";
 
-/** The UI's local name for each palette token it draws with. */
+/**
+ * The UI's local name for each palette token it draws with. The HORDEN design system's colour
+ * names map onto these (`09` §10.8): its `on-dark` is `cream`, `parchment` is `warm`,
+ * `green-light`/`green`/`green-dark` are `meadow`/`go`/`meadow-edge` and `essence` is
+ * `accent`; every other design name is the same name here.
+ */
 export const UI_COLOR_TOKENS: Readonly<Record<string, PaletteToken>> = {
   ink: "ink",
+  "ink-soft": "ink_soft",
+  "ink-faint": "ink_faint",
   cream: "flower_white",
-  hp: "flower_pink",
+  "on-dark-soft": "on_dark_soft",
+  "plum-900": "plum_900",
+  "plum-700": "plum_700",
+  "plum-500": "plum_500",
+  hp: "hp_red",
+  "hp-light": "hp_light",
+  "hp-deep": "cinder_mid",
+  focus: "focus_green",
+  "gold-light": "gold.large",
+  "gold-deep": "gold.small",
+  earth: "earth",
   shield: "aqua_body",
   xp: "orb_xp",
   gold: "flower_gold",
@@ -37,7 +54,23 @@ export const UI_COLOR_TOKENS: Readonly<Record<string, PaletteToken>> = {
   "el-water": "water",
   "el-lightning": "lightning",
   "el-shadow": "shadow",
+  "el-earth": "earth",
 };
+
+/** The corner radii, as `--hz-radius-<name>` (design system, radius). */
+export const UI_RADII: Readonly<Record<string, number>> = {
+  xs: 2,
+  sm: 4,
+  md: 6,
+  lg: 10,
+  round: 999,
+};
+
+/** The skill slot's outer size in CSS px, as `--hz-slot`; never below the 44px hit target. */
+export const UI_SLOT_PX = 56;
+
+/** The minimap's diameter in CSS px, its gold rim included, as `--hz-minimap`. */
+export const UI_MINIMAP_PX = 136;
 
 /**
  * The spacing steps of the v2 interface, on a 4px base, as `--hz-space-1` … `--hz-space-7`
@@ -53,7 +86,7 @@ export const UI_SAFE_MARGIN_PX = 24;
  * stylesheet). The app's notices strip starts below it, so a standing notice never covers the
  * tabs (`08` §13, D-602). A presentation tunable, not a rulebook value.
  */
-export const HUB_TOPBAR_HEIGHT_PX = 50;
+export const HUB_TOPBAR_HEIGHT_PX = 52;
 
 /** `R-1.22` `VIEWPORT_FLOOR_W_PX`, CSS px: a window narrower than this refuses a guarded run start (`08` §13). */
 export const VIEWPORT_FLOOR_W_PX = 960;
@@ -75,21 +108,23 @@ export function refusesRunStart(viewport: ViewportSize): boolean {
 }
 
 /**
- * The type sizes, each as `--hz-fs-<px>`: Silkscreen labels at 11, 13, 16, 22, 32 and 56;
- * Pixelify Sans body at 14, 16 and 20. Effect text is never below 16.
+ * The type sizes, each as `--hz-fs-<px>`. The design system's scale is 12 (caption, HUD
+ * small, keycap), 14 (label, body, HUD label), 16 (tab, HUD title), 18 (heading), 20 (HUD
+ * value, fantasy title), 24 (call to action) and 26 (wordmark); 11, 13, 22, 32 and 56 serve
+ * the screens drawn before it. Effect text is never below 16.
  */
-export const UI_TYPE_SIZES: readonly number[] = [11, 13, 14, 16, 20, 22, 32, 56];
+export const UI_TYPE_SIZES: readonly number[] = [11, 12, 13, 14, 16, 18, 20, 22, 24, 26, 32, 56];
 
 /**
  * The font stacks. The faces are self-hosted under `public/fonts/` and declared by the kit's
- * `FONT_FACE_CSS`. Cubic 11 follows each Latin face so CJK glyphs resolve to it; the
- * `:lang(zh-Hant)` rule of the kit stylesheet puts it first for body text.
+ * `FONT_FACE_CSS`. Noto Sans TC sets every interface word in both locales; Cubic 11 catches a
+ * character the subset lacks. Cinzel is Latin only (the wordmark and fantasy titles), and
+ * Pixelify Sans draws the keycaps.
  */
 export const UI_FONT_STACKS = {
-  label: '"Silkscreen","Cubic 11",ui-monospace,monospace',
-  body: '"Pixelify Sans","Cubic 11",system-ui,sans-serif',
-  flavour: '"Lora","Cubic 11",Georgia,serif',
-  cjk: '"Cubic 11","Pixelify Sans",system-ui,sans-serif',
+  ui: '"Noto Sans TC","Cubic 11",system-ui,sans-serif',
+  display: '"Cinzel","Noto Sans TC",Georgia,serif',
+  key: '"Pixelify Sans","Cubic 11",ui-monospace,monospace',
 } as const;
 
 /** `#rrggbb` as `r,g,b`, for an `rgba()` with an alpha. */
@@ -103,6 +138,16 @@ function rgba(token: PaletteToken, alpha: number): string {
   return `rgba(${rgbTriplet(PALETTE_HEX[token])},${alpha})`;
 }
 
+/** White at `alpha`: the top-edge highlight of a bevel (no palette token is pure white). */
+function sheen(alpha: number): string {
+  return `color-mix(in srgb,white ${alpha * 100}%,transparent)`;
+}
+
+/** Black at `alpha`: the bottom lip of a bevel on the dark HUD glass. */
+function shade(alpha: number): string {
+  return `color-mix(in srgb,black ${alpha * 100}%,transparent)`;
+}
+
 /**
  * The custom properties of the `.hz-root` rule, as `--name:value;` declarations. Direct
  * tokens come from {@link UI_COLOR_TOKENS}; the rest are mixes or alpha variants of them.
@@ -113,7 +158,6 @@ export function buildUiCustomProperties(): string {
     declarations.push(`--hz-${name}:${PALETTE_HEX[token]}`);
   }
   declarations.push(
-    "--hz-ink-soft:color-mix(in srgb,var(--hz-ink) 72%,var(--hz-cream))",
     "--hz-gold-pale:color-mix(in srgb,var(--hz-gold) 60%,var(--hz-cream))",
     "--hz-hover:color-mix(in srgb,var(--hz-accent) 14%,var(--hz-cream))",
     "--hz-white:color-mix(in srgb,var(--hz-cream) 40%,white)",
@@ -122,6 +166,21 @@ export function buildUiCustomProperties(): string {
     `--hz-track:${rgba("ink", 0.18)}`,
     "--hz-edge:var(--hz-ink)",
     "--hz-essence:var(--hz-accent)",
+    `--hz-hud-glass:${rgba("plum_900", 0.82)}`,
+    `--hz-shadow-panel:0 2px 0 ${rgba("ink", 0.35)},0 6px 14px ${rgba("ink", 0.22)}`,
+    `--hz-bevel-raised:inset 0 1px 0 ${sheen(0.7)},inset 0 -2px 0 ${rgba("ink", 0.18)}`,
+    "--hz-bevel-gold:inset 0 2px 0 var(--hz-gold-light),inset 0 -3px 0 var(--hz-bark)",
+    `--hz-bevel-sunken:inset 0 2px 3px ${rgba("ink", 0.28)}`,
+    `--hz-bevel-dark:inset 0 1px 0 ${sheen(0.14)},inset 0 -2px 0 ${shade(0.35)}`,
+    `--hz-glow-gold:0 0 0 2px var(--hz-gold),0 0 12px ${rgba("flower_gold", 0.75)}`,
+    `--hz-glow-green:0 0 0 3px var(--hz-meadow),0 0 10px ${rgba("grass_mid", 0.6)}`,
+    `--hz-glow-hp:0 0 0 2px var(--hz-hp),0 0 12px ${rgba("hp_red", 0.6)}`,
+    `--hz-sheen:${sheen(0.45)}`,
+    ...Object.entries(UI_RADII).map(([name, px]) => `--hz-radius-${name}:${px}px`),
+    "--hz-line-1:1px",
+    "--hz-line-2:2px",
+    `--hz-slot:${UI_SLOT_PX}px`,
+    `--hz-minimap:${UI_MINIMAP_PX}px`,
     "--hz-ink-outline:-2px -2px 0 var(--hz-ink),2px -2px 0 var(--hz-ink),-2px 2px 0 var(--hz-ink),2px 2px 0 var(--hz-ink)",
     "--hz-outline:-1px -1px 0 var(--hz-cream),1px -1px 0 var(--hz-cream),-1px 1px 0 var(--hz-cream),1px 1px 0 var(--hz-cream)",
     "--hz-bar:color-mix(in srgb,var(--hz-bark) 55%,var(--hz-sand))",
@@ -133,12 +192,9 @@ export function buildUiCustomProperties(): string {
     ...UI_SPACE.map((px, i) => `--hz-space-${i + 1}:${px}px`),
     `--hz-safe:${UI_SAFE_MARGIN_PX}px`,
     ...UI_TYPE_SIZES.map((px) => `--hz-fs-${px}:${px}px`),
-    `--hz-font-label:${UI_FONT_STACKS.label}`,
-    `--hz-font-body:${UI_FONT_STACKS.body}`,
-    `--hz-font-flavour:${UI_FONT_STACKS.flavour}`,
-    `--hz-font-cjk-body:${UI_FONT_STACKS.cjk}`,
-    "--hz-label-case:uppercase",
-    "--hz-label-tracking:.12em",
+    `--hz-font-ui:${UI_FONT_STACKS.ui}`,
+    `--hz-font-display:${UI_FONT_STACKS.display}`,
+    `--hz-font-key:${UI_FONT_STACKS.key}`,
   );
   return `${declarations.join(";")}`;
 }

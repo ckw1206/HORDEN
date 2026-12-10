@@ -84,7 +84,7 @@ The hex column is the palette value at the time of writing, given for recognitio
 
 | UI token → palette                    | Hex (reference)              | Role                                            | Rule                                          |
 | ------------------------------------- | ---------------------------- | ----------------------------------------------- | --------------------------------------------- |
-| `--hz-ink` → ink                      | #2b2140                      | Outlines, text, keycaps, scrim base             | All outlines 3px at 1× UI scale               |
+| `--hz-ink` → ink                      | #14122b                      | Outlines, text, keycaps, scrim base             | All outlines 3px at 1× UI scale               |
 | `--hz-cream` → flower_white           | #fff6ee                      | Window body, secondary buttons                  | Default surface                               |
 | `--hz-sand` → path_sand **new**       | #ecd9ab                      | Wells, slots, inputs, the Later shelf           | Recessed areas only                           |
 | `--hz-bar` = bark 55% + sand **new**  | `color-mix` of #a9783f, sand | Window title bars                               | Never used for buttons                        |

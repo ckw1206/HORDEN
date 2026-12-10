@@ -56,6 +56,8 @@ export const verdantMaw: AbilityDef = {
   statusApplications: [],
   multiHitTicks: 1,
   multiHitIntervalS: 0,
+  // The maw bursts out 0.9 s after the cast (R-5.19): its damage zone starts then.
+  impactDelayS: 0.9,
   piercing: 0,
   projectileCount: 1,
   spreadJitterDeg: 2,

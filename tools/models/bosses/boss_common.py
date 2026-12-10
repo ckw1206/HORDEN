@@ -5,8 +5,9 @@ Run by a boss script under Blender in background mode, never imported by the gam
     /Applications/Blender.app/Contents/MacOS/Blender --background \
         --python tools/models/bosses/guardian_rootbeast.py -- --out <glb> [--preview <dir>]
 
-Everything is original: the meshes are built here from tapered cones, spheres and boxes, the
-skeleton is generated from a table of points, and the clips are authored from poses. No pack is
+Everything is original: the meshes are built from numbers with the shared shape kit (kit.py), organic
+masses fused by voxel remesh and hard details laid on them, in at most four palette tokens; the
+skeleton is generated from a table of points and the clips are authored from poses. No pack is
 imported. Frame (R-27.1): metres, Y up, front toward +Z, the character's left on +X, feet centre
 at the origin. Blender's front is -Y and its left is +X; the glTF exporter converts. Points in
 this file are written (left, forward, up).
@@ -21,6 +22,7 @@ import bpy  # noqa: E402
 import bmesh  # noqa: E402
 from mathutils import Euler, Matrix, Quaternion, Vector  # noqa: E402
 import common as c  # noqa: E402
+import kit as k  # noqa: E402
 
 CLIPS = ("idle", "move", "attack", "cast", "hit", "death", "windup", "active", "recovery", "phase_break")
 
@@ -85,59 +87,98 @@ def build_armature(D):
 
 
 class Builder:
-    """Collects parts, each fully weighted to one bone, and joins them into one skinned mesh."""
+    """The boss's meshes: organic masses fused by voxel remesh with weights blended between the bones
+    (kit.Sculpt), and hard details (horns, plates, thorns, ridges) laid on their surface. One slot
+    per palette token; `glow` names the tokens that emit."""
 
-    def __init__(self, arm, palette, emissive=()):
+    def __init__(self, arm, tokens, glow=()):
         self.arm = arm
-        self.P = {k: c.slot(k, v, 1.0 if k in emissive else 0.0) for k, v in palette.items()}
+        self.P = {t: k.slot(t, 1.0 if t in glow else 0.0) for t in tokens}
         self.objs = []
+        self.surface = None
 
-    def _add(self, bm, name, slot, bone):
-        me = bpy.data.meshes.new(name)
-        bm.to_mesh(me)
-        bm.free()
-        obj = bpy.data.objects.new(name, me)
-        bpy.context.collection.objects.link(obj)
-        me.materials.append(self.P[slot])
-        vg = obj.vertex_groups.new(name=bone)
-        vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
-        mod = obj.modifiers.new("Armature", "ARMATURE")
-        mod.object = self.arm
-        obj.parent = self.arm
-        obj.matrix_parent_inverse = Matrix.Identity(4)
+    def fuse(self, sculpt, token, voxel, triangles, smooth=2, blend=0.12, rough=0.0, seed=1, surface=False):
+        """Build a sculpt in `token`; `rough` breaks it into bark or stone facets. With `surface` the
+        later details are placed and weighted from it."""
+        obj = sculpt.build("fused%d" % len(self.objs), self.arm, self.P[token], voxel, triangles, smooth, blend)
+        if rough > 0:
+            bm = bmesh.new()
+            bm.from_mesh(obj.data)
+            k.roughen(bm, rough, seed)
+            bm.to_mesh(obj.data)
+            bm.free()
         self.objs.append(obj)
+        if surface:
+            self.surface = k.Surface(obj)
+        return obj
 
-    def limb(self, name, a, b, r1, r2, slot, bone, seg=8, flat=1.0):
-        """A closed tapered cylinder from `a` (radius r1) to `b` (radius r2; 0 is a spike)."""
+    def add(self, bm, token, bone=None, at=None):
+        """A detail in `token`, following one bone, a weight table, or the surface at `at`."""
+        obj = k.obj_from_bm(bm, "part%d" % len(self.objs), self.P[token])
+        if isinstance(bone, dict):
+            weights = bone
+        elif bone:
+            weights = {bone: 1.0}
+        else:
+            weights = self.surface.weights_at(at)
+        k.weight(obj, self.arm, weights)
+        self.objs.append(obj)
+        return obj
+
+    def radial(self, centre, direction):
+        """(point, normal) where a ray from inside a mass at `centre` leaves it toward `direction`, or
+        None when it meets nothing within the mass."""
+        return self.surface.cast(centre, direction)
+
+    def ridges(self, a, b, count, radius, token, bone, phase=0.0, steps=7, jag=0.025, twist=0.7, seed=3, lift=0.3):
+        """Raised cords of bark along the limb from `a` to `b`, laid on its surface all round."""
         a, b = Vector(a), Vector(b)
-        d = b - a
-        length = d.length
-        bm = bmesh.new()
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=0.5, radius2=0.5 * (r2 / r1),
-                              depth=1.0)
-        bmesh.ops.scale(bm, vec=Vector((2 * r1, 2 * r1 * flat, length)), verts=bm.verts)
-        rot = Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4()
-        bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ rot, verts=bm.verts)
-        self._add(bm, name, slot, bone)
+        axis = (b - a).normalized()
+        u = axis.orthogonal().normalized()
+        v = axis.cross(u)
+        rng = k.Rand(seed)
+        for i in range(count):
+            angle = phase + 2 * math.pi * i / count
+            points, radii = [], []
+            for j in range(steps):
+                t = j / (steps - 1)
+                turn = angle + twist * (t - 0.5) + rng(-jag, jag) * 3
+                out = u * math.cos(turn) + v * math.sin(turn)
+                hit = self.radial(a.lerp(b, 0.04 + 0.92 * t), out)
+                if hit is None or (hit[0] - a.lerp(b, t)).length > (b - a).length:
+                    continue
+                points.append(hit[0] + out * radius * lift)
+                radii.append(radius * (0.25 + 0.75 * math.sin(math.pi * (0.1 + 0.8 * t))))
+            if len(points) >= 2:
+                radii[0] = radii[-1] = 0.0
+                self.add(k.bm_tube(points, radii, 5), token, bone)
 
-    def blob(self, name, center, radii, slot, bone, seg=10):
-        bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=max(4, seg // 2), radius=1.0)
-        bmesh.ops.scale(bm, vec=Vector(radii), verts=bm.verts)
-        bmesh.ops.transform(bm, matrix=Matrix.Translation(center), verts=bm.verts)
-        self._add(bm, name, slot, bone)
-
-    def box(self, name, center, size, slot, bone, rot=(0, 0, 0)):
-        bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=1.0)
-        bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
-        bmesh.ops.transform(bm, matrix=Matrix.Translation(center) @ Euler(rot).to_matrix().to_4x4(),
-                            verts=bm.verts)
-        self._add(bm, name, slot, bone)
+    def vein(self, points, toward, radius, token, bone=None, lift=0.5):
+        """A glowing crack: a thin jagged cord pressed onto the surface seen from `toward`."""
+        on = []
+        for p in points:
+            co, normal = self.surface.toward(p, toward)
+            on.append(co + normal * radius * lift)
+        radii = [radius] * len(on)
+        radii[0] = radii[-1] = 0.0
+        self.add(k.bm_tube(on, radii, 4), token, bone, at=on[len(on) // 2])
 
     def finish(self, name):
-        mesh = c.join(self.objs, name)
+        mesh = k.join(self.objs, name)
+        for mod in list(mesh.modifiers):
+            mesh.modifiers.remove(mod)
+        k.bind(mesh, self.arm)
+        bm = bmesh.new()
+        bm.from_mesh(mesh.data)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.to_mesh(mesh.data)
+        bm.free()
+        c.limit_weights(mesh)
+        k.canonical(mesh, sharp=False)
         c.strip_uvs_and_attrs(mesh)
+        for me in [x for x in bpy.data.meshes if x.users == 0]:
+            bpy.data.meshes.remove(me)
+        mesh.data.name = name
         return mesh
 
 
@@ -326,9 +367,14 @@ def build_boss(a, spec):
     c.reset()
     D = spec["dims"]
     arm = build_armature(D)
-    b = Builder(arm, spec["palette"], spec["emissive"])
+    b = Builder(arm, spec["tokens"], spec["glow"])
     spec["meshes"](b, D)
     mesh = b.finish(spec["mesh_name"])
+    assert len(k.used_slots(mesh)) <= 4, "a boss has at most four materials (09 section 11.3)"
+    scale = spec.get("scale", 1.0)  # the drawn size on the size ladder; parts are laid out at 1
+    if scale != 1.0:
+        mesh.data.transform(Matrix.Scale(scale, 4))
+        arm.data.transform(Matrix.Scale(scale, 4))
     S = dict(spec["style"], tail=bool(D.get("tail")))
     actions = make_clips(arm, mesh, S)
     print("TRIS", c.tri_count(mesh), "BONES", len(arm.data.bones), "CLIPS", sorted(actions))

@@ -7,13 +7,15 @@
  *   and what its next step is, then the attributes and passives in pick order from the F2
  *   build tally.
  * - **Run so far** (F2): kills and damage from the F2 run-stat tally, the wave from the
- *   projection's `waveIndex`.
+ *   projection's `waveIndex`, and the run's Essence and gold (H8, H8g: the whole Essence the
+ *   settle would bank, `R-15.4`, and `goldRunTotal`, `R-23.14`), which the HUD does not show.
  */
 
 import type { UpgradeCategory } from "@/core/content-enums";
 import type { UiProjection } from "@/core/contracts";
 import { ABILITY_DEFS, SLOTS_ACTIVE_MAX } from "@/content/abilities";
-import { formatRunTimer, regionDisplayName } from "../../hud";
+import { settledEssence } from "@/services/save";
+import { formatRunTimer, formatWhole, regionDisplayName } from "../../hud";
 import { EMPTY_RUN_TALLY, type RunTallySnapshot } from "../../store";
 import { localizeUpgradeCopy, type UpgradeCopyResolver } from "../level-up/upgrade-copy";
 import { pickLocalized, type Locale } from "../../root/kit";
@@ -44,7 +46,7 @@ export interface PausePickChip {
 
 /** One "Run so far" figure. */
 export interface PauseStat {
-  readonly id: "kills" | "dealt" | "taken" | "wave";
+  readonly id: "kills" | "dealt" | "taken" | "wave" | "essence" | "gold";
   readonly label: string;
   readonly value: string;
 }
@@ -197,6 +199,12 @@ export function buildPauseView(
         label: t.wave,
         value: projection?.waveIndex === undefined ? "—" : String(projection.waveIndex),
       },
+      {
+        id: "essence",
+        label: t.essence,
+        value: formatWhole(settledEssence(projection?.essenceRunTotal ?? 0)),
+      },
+      { id: "gold", label: t.gold, value: formatWhole(projection?.goldRunTotal ?? 0) },
     ],
     locale,
     strings: t,

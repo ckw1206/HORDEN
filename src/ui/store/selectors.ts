@@ -10,13 +10,14 @@ import type { RunResultSummary, UiProjection } from "@/core/contracts";
 import { eventBannerVisible } from "./event-banner";
 import { isLowHealth, type ThreatArrow } from "./reactions";
 import type { RunUiState } from "./run-ui-store";
+import type { MinimapView } from "./minimap";
 import type { LootFeedEntry, RunTallySnapshot, StatusCount } from "./run-tally";
 
 type Choice = NonNullable<UiProjection["choice"]>;
 
 const NO_ABILITIES: UiProjection["activeAbilities"] = [];
 
-/** The fields the HUD draws (`08` §6.2 H1–H3, H8). */
+/** The fields the HUD draws (`08` §6.2 H1–H3). */
 export interface HudFields {
   readonly hp: number;
   readonly hpMax: number;
@@ -26,10 +27,6 @@ export interface HudFields {
   readonly xpToNext: number;
   /** Whole seconds, so the timer's subscriber re-renders once a second, not per heartbeat. */
   readonly runTimeS: number;
-  /** The run ledger's Essence, as the projection mirrors it (`08` §6.2 H8, `R-15.4`). */
-  readonly essenceRunTotal: number;
-  /** The run loot ledger's gold, as the projection mirrors it (`08` §16.4, `R-23.14`). */
-  readonly goldRunTotal: number;
 }
 
 /** The session phase, or `null` before the first projection. */
@@ -49,8 +46,6 @@ export function selectHudView(state: RunUiState): HudFields | null {
     xp: p.xp,
     xpToNext: p.xpToNext,
     runTimeS: Math.floor(p.runTimeS),
-    essenceRunTotal: p.essenceRunTotal,
-    goldRunTotal: p.goldRunTotal,
   };
 }
 
@@ -182,4 +177,9 @@ export function selectLootFeed(state: RunUiState): readonly LootFeedEntry[] {
 /** H13: the player's live status counts (`08` §6.2 note); the tally's own array. */
 export function selectStatuses(state: RunUiState): readonly StatusCount[] {
   return state.tally.statuses;
+}
+
+/** The minimap (`R-28.16`), or `null` before the run owner's first publish. */
+export function selectMinimap(state: RunUiState): MinimapView | null {
+  return state.minimap;
 }

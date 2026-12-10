@@ -16,6 +16,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { RunResultSummary, UiProjection } from "@/core/contracts";
 import { EMPTY_REACTIONS, type HudReactions, type PresentationHold } from "./reactions";
+import type { MinimapView } from "./minimap";
 import { EMPTY_RUN_TALLY, type RunTallySnapshot } from "./run-tally";
 
 /** What the store holds and the setters that change it. */
@@ -36,6 +37,9 @@ export interface RunUiState {
   readonly hold: PresentationHold;
   /** The HUD reactions (`R-28.13`), published by the run owner when one changes. */
   readonly reactions: HudReactions;
+  /** The minimap (`R-28.16`), published by the run owner when it changes; `null` before the first. */
+  readonly minimap: MinimapView | null;
+  setMinimap(minimap: MinimapView | null): void;
   setHold(hold: PresentationHold): void;
   setReactions(reactions: HudReactions): void;
   setDashStyle(dashStyle: string | null): void;
@@ -65,6 +69,7 @@ export interface RunUiSeed {
   readonly dashStyle?: string;
   readonly hold?: PresentationHold;
   readonly reactions?: HudReactions;
+  readonly minimap?: MinimapView;
 }
 
 /** Create an empty store, or one seeded with a projection and/or a result. */
@@ -76,6 +81,8 @@ export function createRunUiStore(seed: RunUiSeed = {}): RunUiStore {
     dashStyle: seed.dashStyle ?? null,
     hold: seed.hold ?? "none",
     reactions: seed.reactions ?? EMPTY_REACTIONS,
+    minimap: seed.minimap ?? null,
+    setMinimap: (minimap) => set({ minimap }),
     setHold: (hold) => set((state) => (state.hold === hold ? state : { hold })),
     setReactions: (reactions) => set({ reactions }),
     setDashStyle: (dashStyle) => set({ dashStyle }),
@@ -91,6 +98,7 @@ export function createRunUiStore(seed: RunUiSeed = {}): RunUiStore {
         dashStyle: null,
         hold: "none",
         reactions: EMPTY_REACTIONS,
+        minimap: null,
       }),
   }));
 }

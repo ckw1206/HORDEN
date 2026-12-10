@@ -69,7 +69,10 @@ const GUARDIAN = ABILITY_DEFS.find((d) => d.id === "verdant_maw");
 const ZONE_RESIDUE_MAX =
   GUARDIAN?.summon == null || GUARDIAN.ultimateCooldownS === undefined
     ? 0
-    : Math.ceil(GUARDIAN.summon.lifetimeS / GUARDIAN.ultimateCooldownS);
+    : // A cast's zones now span the impact delay (R-5.20: the pending summon zone) and the guardian's life; one more covers a pending zone of an overlapping cast.
+      Math.ceil(
+        (GUARDIAN.summon.lifetimeS + (GUARDIAN.impactDelayS ?? 0)) / GUARDIAN.ultimateCooldownS,
+      ) + 1;
 /**
  * Allowance on the L3 comparison, in bytes. Run cold, the third cycle sat 0.44 MiB above the first (the
  * second cycle fills the XP-orb pool), so the strict reading ("not above") is order-dependent

@@ -49,7 +49,15 @@ import {
   createEffectMesh,
   ARROW_GLOW_HEX,
   createEffectPool,
+  STATUS_FX_RANGE_M,
   createStatusFx,
+  playStatusBurst,
+  createStatusLayers,
+  createStatusShells,
+  playStatusMoment,
+  STATUS_KINDS,
+  STATUS_MOMENT,
+  type StatusLayerBuffers,
   stunTintAt,
   playCast,
   playCritBurst,
@@ -92,6 +100,7 @@ import {
   type WorldFrame,
 } from "@/render/world";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
+import { DASH_DISTANCE_MAX_M } from "@/content/player";
 import { createCameraRig } from "./camera-rig";
 import {
   CAM_FOV_KICK_DASH_DEG,
@@ -121,6 +130,8 @@ import { lodPlan } from "./lod";
 import { probeGpu } from "./gpu-probe";
 import { createGpuTimer, type GpuTimer } from "./gpu-timer";
 import { createPostChain, selectPostPlan, type PostChain } from "./post";
+import { createUltimateRig } from "./ultimate-rig";
+import { createSkillRig } from "./skill-rig";
 import { patchNoise } from "./ground";
 import { ACT_FLOATS, COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
 import { createLootActors } from "./loot-actors";
@@ -216,7 +227,17 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
   renderer.toneMappingExposure = LIGHT_CONFIG.exposureDefault;
 
   try {
-    return assemble(host, view, canvas, renderer, wantsPost, params.get("gputime") === "1");
+    // R-30.10: the looping status layers are dropped on a CPU rasteriser; `?fx=` forces either way.
+    const fx = params.get("fx");
+    return assemble(
+      host,
+      view,
+      canvas,
+      renderer,
+      wantsPost,
+      params.get("gputime") === "1",
+      fx === "low" || (software && fx !== "high"),
+    );
   } catch (error) {
     // Anything that fails after the context exists must not leak it.
     renderer.dispose();
@@ -283,6 +304,7 @@ function assemble(
   renderer: WebGLRenderer,
   wantsPost: boolean,
   wantsGpuTime: boolean,
+  lowEffects: boolean,
 ): RunRenderer {
   const horizon = tokenColor("sky_horizon");
 
@@ -640,11 +662,34 @@ function assemble(
     (meshKind) => VISUALS[visualIndexForMeshKind(meshKind)]!.heightM,
   );
   effectsRoot.add(statusFx.root);
+  // R-30.10: the status layers draw into the skill effects' meshes.
+  const statusLayers = lowEffects
+    ? null
+    : createStatusLayers(
+        statusFx,
+        (meshKind) => VISUALS[visualIndexForMeshKind(meshKind)]!.heightM,
+      );
+  const statusShells = createStatusShells();
+  effectsRoot.add(statusShells.mesh);
+  const poisonBit = 1 << STATUS_KINDS.indexOf("Poison");
+  const freezeBit = 1 << STATUS_KINDS.indexOf("Freeze");
   const playerGlow = { r: 0, g: 0, b: 0, amount: 0 };
   const stunTint = [1, 1, 1];
   const statusTick = new Float64Array(1);
   // R-28.14: the factor each body is cleared at, for what is drawn for it.
   const crowdClear = createCrowdClear();
+  const layStatusLayers = (buffers: StatusLayerBuffers): void => {
+    if (statusLayers === null || frameSnapshot === null) return;
+    statusLayers.layout(
+      frameSnapshot,
+      clock[0]!,
+      buffers,
+      reducedMotion,
+      crowdClear.scaleOf,
+      statusShells,
+      camera.position,
+    );
+  };
   // The attacker's tell (`R-30.6`): one callback for the renderer's life.
   animator.setTellTint(TELL_TINT_MULT[0], TELL_TINT_MULT[1], TELL_TINT_MULT[2]);
   const tellVisit = (handle: number, fraction: number): void => {
@@ -675,6 +720,28 @@ function assemble(
   camera.layers.mask = LAYERS_SCENE | LAYERS_NUMBERS;
   const post: PostChain | null = wantsPost ? createPostChain(renderer, scene, camera) : null;
   if (post !== null) renderer.info.autoReset = false;
+  // The staged ultimates (`23`, R-25.14): the stage, and on the HIGH tier the depth pre-pass and the
+  // shared distortion pass in the post chain.
+  const ultimates = createUltimateRig({
+    renderer,
+    scene,
+    camera,
+    effectsRoot,
+    post,
+    sceneLayerMask: LAYERS_SCENE,
+    lowEffects,
+  });
+  // The layered normal-skill effects (`23` §6, R-25.7): they share the ultimates' depth pre-pass and flipbook.
+  const skills = createSkillRig({
+    renderer,
+    scene,
+    camera,
+    effectsRoot,
+    post,
+    ultimates,
+    lowEffects,
+  });
+  let skillClockS = 0;
   const postStats: PostStats = {
     active: post !== null,
     msaaSamples: post === null ? 0 : POST_MSAA_SAMPLES,
@@ -697,6 +764,13 @@ function assemble(
     rig.setMotion(!reducedMotion);
   };
   const deathRow = { x: 0, y: 0, z: 0, lane: 0 };
+  /** Play a one-shot status moment (R-30.11) on the body of `handle`, if the last frame drew it. */
+  const statusMoment = (moment: number, handle: number): void => {
+    const snap = lastDrawn;
+    if (snap === null || !rowIn(snap, handle)) return;
+    const p = snap.player;
+    playStatusMoment(effects, moment, handle, deathRow.x, deathRow.y, deathRow.z, p.x, p.z);
+  };
   /** The row of `handle` in the snapshot drawn last: its lane and ground position (R-28.2). */
   const rowIn = (snap: Readonly<RenderSnapshot>, handle: number): boolean => {
     const handles = snap.entityHandles;
@@ -740,6 +814,7 @@ function assemble(
     appliedHeight = size.height;
     renderer.setSize(size.width, size.height, false);
     post?.setSize(size.width, size.height);
+    ultimates.setSize(size.width, size.height);
     camera.aspect = size.aspect;
     camera.updateProjectionMatrix();
   };
@@ -795,6 +870,10 @@ function assemble(
 
     post: postStats,
 
+    ultimate: ultimates.stats,
+
+    skills: skills.stats,
+
     impact(info: ImpactInfo): void {
       if (disposed) return;
       const snap = lastDrawn;
@@ -830,6 +909,8 @@ function assemble(
           hitPause.request(HIT_PAUSE_BOSS_DEFEAT_S);
           return;
         case IMPACT_KIND.ULTIMATE:
+          // A staged ultimate fires its camera cues on its impact (R-25.14), not on the cast.
+          if (ultimates.stats.ready) return;
           cues.ultimate();
           // R-4.9, R-28.11: the field of view opens and the picture holds for a beat.
           rig.kickFov(CAM_FOV_KICK_ULT_DEG);
@@ -936,6 +1017,12 @@ function assemble(
       } else {
         numbers.enqueue(handle, info.amount, kind, tint, source);
       }
+      // R-30.11: damage with no ability, of Poison's element, on a poisoned body is its tick.
+      if (info.abilityId === null && info.element === "Earth") {
+        if ((statusFx.maskOf(handle) & poisonBit) !== 0) {
+          statusMoment(STATUS_MOMENT.POISON_TICK, handle);
+        }
+      }
       if (placed && !info.self) {
         const ground = snap.player.y;
         if (info.wasCrit)
@@ -948,8 +1035,10 @@ function assemble(
           );
         if (info.abilityId !== undefined && info.abilityId !== null) {
           const yaw = Math.atan2(hitHead.x - snap.player.x, hitHead.z - snap.player.z);
-          playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
-          playMark(marks, info.abilityId, hitHead.x, ground, hitHead.z, yaw);
+          if (!skills.impact(info.abilityId, hitHead.x, ground, hitHead.z, yaw)) {
+            playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
+            playMark(marks, info.abilityId, hitHead.x, ground, hitHead.z, yaw);
+          }
         }
       }
       // R-28.4, R-28.8: the player hurt shakes by the hit; a critical hit the player lands shakes
@@ -980,8 +1069,28 @@ function assemble(
 
     statusChanged(info: StatusChangeInfo): void {
       if (disposed) return;
-      if (info.applied) statusFx.applied(info.handle, info.statusKind);
-      else statusFx.expired(info.handle, info.statusKind);
+      if (!info.applied) {
+        const frozen = (statusFx.maskOf(info.handle) & freezeBit) !== 0;
+        statusFx.expired(info.handle, info.statusKind);
+        // R-30.11: a Freeze that ends on a body still standing shatters.
+        if (frozen && info.statusKind === "Freeze") {
+          statusMoment(STATUS_MOMENT.SHATTER, info.handle);
+        }
+        return;
+      }
+      // R-30.9: a status the target did not carry lands with a burst, in range of the player.
+      const snap = lastDrawn;
+      if (!statusFx.applied(info.handle, info.statusKind) || snap === null) return;
+      const p = snap.player;
+      if (info.handle === p.handle) {
+        playStatusBurst(effects, info.statusKind, info.handle, p.x, p.y, p.z);
+        return;
+      }
+      if (!rowIn(snap, info.handle)) return;
+      const dx = deathRow.x - p.x;
+      const dz = deathRow.z - p.z;
+      if (dx * dx + dz * dz > STATUS_FX_RANGE_M * STATUS_FX_RANGE_M) return;
+      playStatusBurst(effects, info.statusKind, info.handle, deathRow.x, deathRow.y, deathRow.z);
     },
 
     skillCast(info: SkillCastInfo): void {
@@ -1001,7 +1110,13 @@ function assemble(
       // along it; a radial cast with no target keeps its facing.
       const faces = hasTarget || (snap !== null && skillFiresAlongAim(info.skillId));
       characters.cueSkill(info.skillId, faces ? yaw : undefined);
+      if (
+        skills.cast(info.skillId, info.x, info.y, info.z, yaw, info.x + dx, info.z + dz, hasTarget)
+      ) {
+        return;
+      }
       playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
+      ultimates.cast(info.skillId, info.x, info.y, info.z, yaw);
       playLingerAtCast(
         effects,
         info.skillId,
@@ -1094,8 +1209,30 @@ function assemble(
       effects.update(animDt);
       marks.update(animDt);
       wisps.update(animDt);
-      effectMesh.update(effects, reducedMotion, wisps, snapshot.player, bridge.attached, clock[0]!);
       statusFx.update(snapshot, clock[0]!, crowdClear.scaleOf, reducedMotion);
+      skillClockS += animDt;
+      skills.update(
+        skillClockS,
+        bridge.attached,
+        snapshot.player.x,
+        snapshot.player.y,
+        snapshot.player.z,
+        reducedMotion,
+      );
+      frameSnapshot = snapshot;
+      statusShells.begin();
+      effectMesh.update(
+        effects,
+        reducedMotion,
+        wisps,
+        snapshot.player,
+        bridge.attached,
+        clock[0]!,
+        undefined,
+        layStatusLayers,
+      );
+      statusShells.commit();
+      frameSnapshot = null;
       const frame: WorldFrame = snapshot;
       // The stone boxes of the authored tree and rock obstacles give way once their models draw.
       world.setObstacleModelsDrawn(natureProps.obstaclesDrawn);
@@ -1150,12 +1287,33 @@ function assemble(
         const stepX = player.x - dashLast[0]!;
         const stepZ = player.z - dashLast[1]!;
         const flat = Math.sqrt(stepX * stepX + stepZ * stepZ);
+        const dashLast0 = dashLast[2] === 1;
         const dashNow =
           dashLast[2] === 1 && flat <= ANIM_TELEPORT_STEP_M && isDashStep(flat, stepSpan);
         dashLast[0] = player.x;
         dashLast[1] = player.z;
         dashLast[2] = 1;
-        if (dashNow && !dashing && dashLimiter.take(clock[0]!)) {
+        // R-21.3: the Mage's blink moves the player in one tick, past the teleport cut-off of the dash
+        // cue, so its own cue plays on that step: the Blink effect, from where the Mage left.
+        const blinkNow =
+          dashLast0 &&
+          characters.drawnFile === "mage" &&
+          flat > ANIM_TELEPORT_STEP_M &&
+          flat <= DASH_DISTANCE_MAX_M + 0.5;
+        if (blinkNow && dashLimiter.take(clock[0]!)) {
+          skills.cast(
+            "mage_blink",
+            player.x - stepX,
+            player.y,
+            player.z - stepZ,
+            Math.atan2(stepX, stepZ),
+            player.x,
+            player.z,
+            true,
+          );
+          rig.kickFov(CAM_FOV_KICK_DASH_DEG);
+          stats.dashCues += 1;
+        } else if (dashNow && !dashing && dashLimiter.take(clock[0]!)) {
           playDashCue(effects, player.x, player.y, player.z, Math.atan2(stepX, stepZ));
           rig.kickFov(CAM_FOV_KICK_DASH_DEG);
           stats.dashCues += 1;
@@ -1253,6 +1411,15 @@ function assemble(
         }
       }
 
+      // R-25.14: the shake, hit pause and field-of-view kick of a staged ultimate fire on its impact.
+      if (ultimates.update(animDt, reducedMotion)) {
+        // The weight (R-25.14) scales the pause and the field-of-view kick; a light one has no shake.
+        const weight = ultimates.stats.impactWeight;
+        if (weight >= 0.5) cues.ultimate();
+        rig.kickFov(CAM_FOV_KICK_ULT_DEG * weight);
+        hitPause.request(HIT_PAUSE_ULTIMATE_S * weight);
+      }
+      skills.applyDistortion();
       gpuTimer?.begin();
       if (post === null) {
         renderer.render(scene, camera);
@@ -1260,6 +1427,7 @@ function assemble(
         // The info counters sum the chain's calls and the number pass: reset once a frame.
         renderer.info.reset();
         camera.layers.mask = LAYERS_SCENE;
+        ultimates.beforeRender();
         post.render();
         // The numbers go straight onto the canvas, past tone mapping, bloom and the vignette.
         camera.layers.mask = LAYERS_NUMBERS;
@@ -1289,6 +1457,8 @@ function assemble(
         outlines[i]?.dispose();
         farMeshes[i]?.dispose();
       }
+      skills.dispose();
+      ultimates.dispose();
       post?.dispose();
       gpuTimer?.dispose();
       characters.dispose();
@@ -1303,6 +1473,7 @@ function assemble(
       numberMesh.dispose();
       effectMesh.dispose();
       statusFx.dispose();
+      statusShells.dispose();
       shadowMesh.dispose();
       lootMeshes.dispose();
       library.dispose();

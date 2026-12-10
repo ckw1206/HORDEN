@@ -60,6 +60,7 @@ import {
   type WispRecord,
 } from "./hit-flash-sink";
 import { createPresentationGate, type PresentationGate } from "./presentation-hold";
+import { createMinimapProjector, type MinimapProjector } from "./minimap";
 import { createReactionProjector, type ReactionProjector } from "./reactions";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
@@ -170,6 +171,8 @@ interface ActiveRun {
   readonly gate: PresentationGate;
   /** The HUD reaction view-model's builder (`R-28.13`). */
   readonly reactions: ReactionProjector;
+  /** The HUD minimap view-model's builder (`R-28.16`). */
+  readonly minimap: MinimapProjector;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -323,6 +326,9 @@ export function createRunDriver(
     if (run.reactions.state !== store.getState().reactions) {
       store.getState().setReactions(run.reactions.state);
     }
+    if (run.minimap.update(snapshot, input.aimYaw, run.projection.regionNameKey || null, drawDt)) {
+      store.getState().setMinimap(run.minimap.state);
+    }
 
     publishToStore(run);
     tap?.afterFrame(sim, rawDeltaSeconds * 1000);
@@ -418,6 +424,7 @@ export function createRunDriver(
 
     const projection = createUiProjection();
     const reactions = createReactionProjector();
+    const minimap = createMinimapProjector();
     const gate = createPresentationGate();
     const run: ActiveRun = {
       sim,
@@ -461,6 +468,7 @@ export function createRunDriver(
       },
       gate,
       reactions,
+      minimap,
       frameToken: null,
       lastFrameMs: null,
       disposed: false,

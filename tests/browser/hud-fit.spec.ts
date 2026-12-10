@@ -6,27 +6,23 @@ import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { openCamp, beginRunFromCamp } from "./p2-flow";
 
 /**
- * `@HudCurrencyFit` — the run HUD's essence and gold counters stay whole on screen at every UI
- * scale (`08` §6.2, §13; R-28.13's narrow layout): at a short window, at the `08` §13 floor and at
- * 1280×720, in English and in zh-Hant, with both counters at seven digits, each chip lies inside
- * the viewport, no top-right box scrolls sideways, each number sits on one line, whole, and no
- * icon tile or the dock draws over a chip's text. The rest of the HUD's text holds too: no label
- * of two or more CJK characters stacks one character per line, and the health, level, XP, timer
- * and wave readouts each sit on one line. The layout holds as a whole: the top-left and top-right
- * windows never overlap, no HUD element leaves the viewport, and with a phased boss on the field
- * (and an Enraged tag in its head row) every part of the boss window, its phase pips included,
- * lies inside it (`08` §6.5, §6.6). The boss window meets neither top window nor the dock, and no
- * top window meets the dock. A window too short for the chosen UI scale applies the largest step
- * that fits; each case checks the applied scale against a literal table and measures at it
- * (`08` §11.1). With no boss up, at 1280x720 ×1, the top-right window is not capped to a side of
- * the boss window, so its two seven-digit chips stay on one row (`08` §6.5).
+ * `@HudFit` — the run HUD holds together at every UI scale (`08` §6.5, §13; R-28.13's narrow
+ * layout): at a short window, at the `08` §13 floor and at 1280×720, in English and in zh-Hant.
+ * No label of two or more CJK characters stacks one character per line, and the health, level,
+ * XP, timer and wave readouts each sit on one line. The top-left and top-right corners never
+ * overlap each other or the bottom row, no HUD element leaves the viewport, and with a phased boss
+ * on the field (and an Enraged tag in its head row) every part of the boss window, its phase pips
+ * included, lies inside it and meets neither corner nor the bottom row (`08` §6.5, §6.6). A
+ * window too short for the chosen UI scale applies the largest step that fits; each case checks
+ * the applied scale against a literal table and measures at it (`08` §11.1). The run's Essence
+ * and gold are not on the HUD: at seven digits they read whole in the pause menu's Run so far
+ * (`08` §6.2 H8, H8g).
  *
- * Essence reaches seven digits through the dev admin's `giveEssence`; gold has no admin command,
- * so the gold chip's number text is set in the page to the same width just before it is measured.
- * The boss comes from the admin's `spawnBoss`; enrage has no admin command, so an Enraged tag is
- * put in the boss head row in the page, with the locale's word, while the boss is measured.
+ * In the pause test, Essence reaches seven digits through the dev admin's `giveEssence`. The
+ * boss comes from the admin's `spawnBoss`; enrage has no admin command, so an Enraged tag is put in the boss head row
+ * in the page, with the locale's word, while the boss is measured.
  *
- *     pnpm exec playwright test tests/browser/hud-currency-fit.spec.ts --project=chromium
+ *     pnpm exec playwright test tests/browser/hud-fit.spec.ts --project=chromium
  *
  * Screenshots go to `artifacts/hud-fit/` (gitignored).
  */
@@ -49,103 +45,11 @@ const APPLIED: Record<string, Record<(typeof SCALES)[number], string>> = {
   "1280x720": { "0.8": "0.8", "1": "1", "1.25": "1.25", "1.5": "1.5" },
 };
 const BIG = 9_999_999;
-const BIG_TEXT = String(BIG);
 const BOSS = "finalboss_rootheart";
 const ENRAGED: Record<(typeof LOCALES)[number], string> = {
   "en-US": "Enraged",
   "zh-Hant-TW": "狂暴",
 };
-
-interface Fit {
-  /** Chips whose box leaves the viewport, with the overshoot in px. */
-  offscreen: string[];
-  /** Top-right boxes that scroll sideways. */
-  sideScroll: string[];
-  /** Chips whose number is missing, cut, split over lines, or drawn over by an icon or the dock. */
-  cut: string[];
-}
-
-/** Set the gold number to seven digits and measure both chips against the viewport. */
-function measure(page: Page, big: string): Promise<Fit> {
-  return page.evaluate((bigText) => {
-    const gold = document.querySelector('[data-testid="hud-gold"]');
-    const goldText = gold?.lastChild;
-    if (goldText?.nodeType === Node.TEXT_NODE) goldText.textContent = bigText;
-    const vw = document.documentElement.clientWidth;
-    const vh = document.documentElement.clientHeight;
-    const offscreen: string[] = [];
-    const cut: string[] = [];
-    for (const id of ["hud-essence", "hud-gold"]) {
-      const chip = document.querySelector(`[data-testid="${id}"]`);
-      if (chip === null) {
-        offscreen.push(`${id}: missing`);
-        continue;
-      }
-      const r = chip.getBoundingClientRect();
-      const over = Math.max(-r.left, r.right - vw, -r.top, r.bottom - vh);
-      if (over > 0.5) offscreen.push(`${id} +${over.toFixed(1)}px`);
-      const num = chip.lastChild;
-      const digits = (num?.textContent ?? "").replace(/\D/g, "");
-      if (digits.length < bigText.length) cut.push(`${id}: reads "${num?.textContent ?? ""}"`);
-      if (num !== null) {
-        const range = document.createRange();
-        range.selectNodeContents(num);
-        const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
-        if (lines > 1) cut.push(`${id}: number on ${lines} lines`);
-        const nr = range.getBoundingClientRect();
-        if (nr.right > r.right + 0.5) cut.push(`${id}: number spills past the chip`);
-      }
-      if (chip.scrollWidth > chip.clientWidth + 1) {
-        cut.push(`${id}: ${chip.scrollWidth}>${chip.clientWidth}`);
-      }
-    }
-    // A chip's text is covered when an icon of the top-right window draws over it.
-    const icons = [...document.querySelectorAll(".hz-hud-top-right svg")].map((svg) => ({
-      name: svg.getAttribute("data-glyph") ?? "svg",
-      r: svg.getBoundingClientRect(),
-    }));
-    for (const id of ["hud-essence", "hud-gold"]) {
-      const chip = document.querySelector(`[data-testid="${id}"]`);
-      if (chip === null) continue;
-      for (const node of chip.childNodes) {
-        const text = (node.textContent ?? "").trim();
-        if (
-          text === "" ||
-          node.nodeName === "svg" ||
-          (node as Element).matches?.(".hz-chip-glyph")
-        ) {
-          continue;
-        }
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const t = range.getBoundingClientRect();
-        for (const icon of icons) {
-          const w = Math.min(t.right, icon.r.right) - Math.max(t.left, icon.r.left);
-          const h = Math.min(t.bottom, icon.r.bottom) - Math.max(t.top, icon.r.top);
-          if (w > 0.5 && h > 0.5)
-            cut.push(`${id}: "${text}" covered ${w.toFixed(1)}px by ${icon.name}`);
-        }
-      }
-    }
-    // The dock is drawn after the top-right window, so where they meet it hides a chip.
-    const dock = document.querySelector('[data-testid="hud-dock"]')?.getBoundingClientRect();
-    for (const id of ["hud-essence", "hud-gold"]) {
-      const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-      if (dock === undefined || r === undefined) continue;
-      const w = Math.min(r.right, dock.right) - Math.max(r.left, dock.left);
-      const h = Math.min(r.bottom, dock.bottom) - Math.max(r.top, dock.top);
-      if (w > 0.5 && h > 0.5) cut.push(`${id}: covered ${h.toFixed(1)}px by the dock`);
-    }
-    const sideScroll: string[] = [];
-    for (const sel of [".hz-hud-top-right", ".hz-hud-chips"]) {
-      const el = document.querySelector(sel);
-      if (el !== null && el.scrollWidth > el.clientWidth + 1) {
-        sideScroll.push(`${sel} ${el.scrollWidth}>${el.clientWidth}`);
-      }
-    }
-    return { offscreen, sideScroll, cut };
-  }, big);
-}
 
 /**
  * The HUD's own text: a label of two or more CJK characters is at least 1.8 of its characters
@@ -190,7 +94,7 @@ function measureText(page: Page): Promise<string[]> {
       ["level", '[data-testid="hud-level"]'],
       ["xp", '[data-testid="hud-xp-text"]'],
       ["timer", '[data-testid="hud-timer"]'],
-      ["wave", ".hz-wave > .hz-label"],
+      ["wave", ".hz-wave-count"],
     ];
     for (const [name, sel] of readouts) {
       const el = hud.querySelector(sel);
@@ -246,9 +150,25 @@ function measureLayout(page: Page, enraged: string): Promise<string[]> {
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;
     for (const el of document.querySelectorAll('[data-testid="hud"] *')) {
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) continue;
-      const over = Math.max(-r.left, r.right - vw, -r.top, r.bottom - vh);
+      const box = el.getBoundingClientRect();
+      if (box.width === 0 && box.height === 0) continue;
+      // What shows is the box cut by every clipping ancestor: the minimap's walls are larger
+      // than its round face, which clips them.
+      let left = box.left;
+      let right = box.right;
+      let top = box.top;
+      let bottom = box.bottom;
+      for (let a = el.parentElement; a !== null; a = a.parentElement) {
+        const o = getComputedStyle(a);
+        if (o.overflowX === "visible" && o.overflowY === "visible") continue;
+        const c = a.getBoundingClientRect();
+        left = Math.max(left, c.left);
+        right = Math.min(right, c.right);
+        top = Math.max(top, c.top);
+        bottom = Math.min(bottom, c.bottom);
+      }
+      if (right <= left || bottom <= top) continue;
+      const over = Math.max(-left, right - vw, -top, bottom - vh);
       if (over > 0.5)
         out.push(
           `${el.getAttribute("class") ?? el.tagName} leaves the viewport by ${over.toFixed(1)}px`,
@@ -336,9 +256,7 @@ async function setUiScale(page: Page, scale: string): Promise<void> {
 }
 
 for (const locale of LOCALES) {
-  test(`@HudCurrencyFit seven-digit essence and gold fit the HUD at every UI scale in ${locale}`, async ({
-    page,
-  }) => {
+  test(`@HudFit the HUD holds together at every UI scale in ${locale}`, async ({ page }) => {
     test.setTimeout(240_000);
     mkdirSync(OUT, { recursive: true });
     const diagnostics = collectErrors(page);
@@ -355,7 +273,7 @@ for (const locale of LOCALES) {
     await page.waitForFunction(
       () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
     );
-    await page.evaluate((amount) => {
+    await page.evaluate(() => {
       const act = (
         window as unknown as {
           __hordenAdmin: { actions: Record<string, (...a: unknown[]) => void> };
@@ -363,8 +281,7 @@ for (const locale of LOCALES) {
       ).__hordenAdmin.actions;
       act["setFlag"]!("godMode", true);
       act["setFlag"]!("freezeEnemies", true);
-      act["giveEssence"]!(amount);
-    }, BIG);
+    });
     await page.evaluate((boss) => {
       const act = (
         window as unknown as {
@@ -374,9 +291,6 @@ for (const locale of LOCALES) {
       act["spawnBoss"]!(boss, 12);
     }, BOSS);
     await expect(page.getByTestId("hud-boss-pips")).toBeVisible({ timeout: 20_000 });
-    await expect
-      .poll(async () => (await page.getByTestId("hud-essence").textContent())?.replace(/\D/g, ""))
-      .toMatch(/^\d{7,}$/);
 
     const failures: string[] = [];
     for (const scale of SCALES) {
@@ -392,11 +306,10 @@ for (const locale of LOCALES) {
           "style",
           new RegExp(`--hz-ui-scale:\\s*${applied.replace(".", "\\.")}(;|$)`),
         );
-        const fit = await measure(page, BIG_TEXT);
         const where = `${locale} ${viewport.width}x${viewport.height} scale ${scale} (applied ${applied})`;
         const text = await measureText(page);
         const layout = await measureLayout(page, ENRAGED[locale]);
-        for (const line of [...fit.offscreen, ...fit.sideScroll, ...fit.cut, ...text, ...layout]) {
+        for (const line of [...text, ...layout]) {
           failures.push(`${where}: ${line}`);
         }
         // A level-up overlay would hide the HUD in the screenshot: keep taking the first card
@@ -416,22 +329,22 @@ for (const locale of LOCALES) {
         });
       }
     }
-    expect(failures, "every chip and HUD readout is whole and on screen").toEqual([]);
+    expect(failures, "every HUD readout is whole and every piece on screen").toEqual([]);
     assertNoErrors(diagnostics);
   });
 }
 
-test("@HudCurrencyFit with no boss the top-right window keeps both seven-digit chips on one row at 1280x720", async ({
+test("@HudFit seven-digit Essence and gold read whole in the pause menu's Run so far, not on the HUD", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   mkdirSync(OUT, { recursive: true });
   const diagnostics = collectErrors(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 960, height: 540 });
   await page.goto("/");
   await openCamp(page);
   await page.getByTestId("hub-locale-button").click();
-  await page.getByTestId("hub-locale-en-US").click();
+  await page.getByTestId("hub-locale-zh-Hant-TW").click();
   await beginRunFromCamp(page);
   await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
   await page.waitForFunction(
@@ -447,21 +360,34 @@ test("@HudCurrencyFit with no boss the top-right window keeps both seven-digit c
     act["setFlag"]!("freezeEnemies", true);
     act["giveEssence"]!(amount);
   }, BIG);
-  await setUiScale(page, "1");
+  await expect(page.getByTestId("hud-essence")).toHaveCount(0);
+  await expect(page.getByTestId("hud-gold")).toHaveCount(0);
+  await pause(page);
+  await page.getByTestId("pause-tab-run").click();
+  const essence = page.getByTestId("pause-stat-essence");
   await expect
-    .poll(async () => (await page.getByTestId("hud-essence").textContent())?.replace(/\D/g, ""))
+    .poll(async () => ((await essence.locator("dd").textContent()) ?? "").replace(/\D/g, ""))
     .toMatch(/^\d{7,}$/);
-  await expect(page.getByTestId("hud-boss")).toHaveCount(0);
-  await expect(page.getByTestId("run-ui")).toHaveAttribute("style", /--hz-ui-scale:\s*1(;|$)/);
-  const fit = await measure(page, BIG_TEXT);
-  expect([...fit.offscreen, ...fit.sideScroll, ...fit.cut]).toEqual([]);
-  // One line box for the chip row: both chips share a top edge.
-  const tops = await page.evaluate(() =>
-    ["hud-essence", "hud-gold"].map((id) =>
-      Math.round(document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top),
-    ),
-  );
-  expect(new Set(tops).size, `chip tops ${tops.join(", ")}`).toBe(1);
-  await page.screenshot({ path: resolve(OUT, "hud-en-US-1280x720-x1-noboss.png") });
+  await expect(page.getByTestId("pause-stat-gold").locator("dd")).toHaveText(/^\d+$/);
+  const cut = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const id of ["pause-stat-essence", "pause-stat-gold"]) {
+      const row = document.querySelector(`[data-testid="${id}"]`);
+      const dd = row?.querySelector("dd");
+      if (row === null || row === undefined || dd === null || dd === undefined) {
+        out.push(`${id}: missing`);
+        continue;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(dd);
+      const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
+      if (lines > 1) out.push(`${id}: number on ${lines} lines`);
+      const r = row.getBoundingClientRect();
+      if (range.getBoundingClientRect().right > r.right + 0.5) out.push(`${id}: spills`);
+    }
+    return out;
+  });
+  expect(cut).toEqual([]);
+  await page.screenshot({ path: resolve(OUT, "pause-run-so-far-zh-Hant-960x540.png") });
   assertNoErrors(diagnostics);
 });

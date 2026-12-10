@@ -11,35 +11,15 @@
  * carries no `baseDamage` and `radiusM` raises no zone.
  */
 
-import { idx } from "@/core/ecs";
-import type { AbilityDefId } from "@/core/ids";
 import { secondsToTicks } from "@/core/time";
 import { spawnAbilityZone } from "../../systems/ability-zones";
 import { createAbilityStats, fillAbilityStats } from "../stats";
-import { summonStoreFor } from "../summon";
+import { spawnSummons } from "../summon-spawn";
 import type { AbilityInstance } from "../instance";
 import type { Behavior, BehaviorContext, BehaviorFactory } from "./behavior";
 import type { ProjectileBehaviorContext } from "./projectile";
 
 const LEVEL_ONE = createAbilityStats();
-
-/** The `Transform` write used to place a new summon. */
-interface TransformWriter {
-  set(
-    index: number,
-    row: {
-      x: number;
-      y: number;
-      z: number;
-      rotY: number;
-      facingX: number;
-      facingZ: number;
-      prevX: number;
-      prevZ: number;
-      prevRotY: number;
-    },
-  ): void;
-}
 
 export const summonBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): Behavior => {
   const pctx = ctx as ProjectileBehaviorContext;
@@ -54,29 +34,40 @@ export const summonBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): Be
       const spec = def.summon;
       if (spec === null || area.ownerHandle === null) return 0;
       const sim = area.sim;
-      const store = summonStoreFor(sim.world);
-      const transform = sim.world.stores.byName.get("Transform") as TransformWriter | undefined;
-      const lifetimeTicks = secondsToTicks(spec.lifetimeS);
-      for (let i = 0; i < spec.count; i += 1) {
-        const handle = sim.world.handles.alloc();
-        transform?.set(idx(handle), {
-          x: area.originX,
-          y: area.originY,
-          z: area.originZ,
-          rotY: 0,
-          facingX: area.aimX,
-          facingZ: area.aimZ,
-          prevX: area.originX,
-          prevZ: area.originZ,
-          prevRotY: 0,
-        });
-        const evicted = store.spawn({
-          ownerHandle: area.ownerHandle,
-          summonHandle: handle,
-          purpose: def.id as AbilityDefId,
-          lifetimeTicks,
-        });
-        if (evicted !== null) sim.world.queues.destroy.destroy(evicted);
+      const delay = secondsToTicks(def.impactDelayS ?? 0);
+      if (delay === 0) {
+        spawnSummons(
+          sim,
+          def,
+          area.ownerHandle,
+          area.originX,
+          area.originY,
+          area.originZ,
+          area.aimX,
+          area.aimZ,
+        );
+      } else {
+        // R-5.20: the guardian appears when the effect lands, as a one-shot pending spawn in the zone pool.
+        spawnAbilityZone(
+          sim,
+          def,
+          pctx.stats ?? fillAbilityStats(def, 1, LEVEL_ONE),
+          area.ownerHandle,
+          {
+            x: area.originX,
+            z: area.originZ,
+            follow: false,
+            durationTicks: -1,
+            hits: 1,
+            intervalTicks: 1,
+            refresh: false,
+            startDelayTicks: delay,
+            summon: true,
+            y: area.originY,
+            aimX: area.aimX,
+            aimZ: area.aimZ,
+          },
+        );
       }
       if (def.baseDamage > 0 && def.radiusM > 0) {
         const stats = pctx.stats ?? fillAbilityStats(def, 1, LEVEL_ONE);
@@ -84,10 +75,13 @@ export const summonBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): Be
           x: area.originX,
           z: area.originZ,
           follow: false,
-          durationTicks: lifetimeTicks,
+          // The zone ends with the guardian: its lifetime counts from the delayed spawn.
+          durationTicks: secondsToTicks(spec.lifetimeS) + delay,
           hits: -1,
           intervalTicks: secondsToTicks(def.areaTickIntervalS),
           refresh: false,
+          // R-5.19: the summon's damage zone starts when the maw has burst out.
+          startDelayTicks: secondsToTicks(def.impactDelayS ?? 0),
         });
       }
       return instance.cadenceTicks;

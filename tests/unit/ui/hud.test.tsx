@@ -28,8 +28,6 @@ const fields = (over: Partial<Parameters<typeof hudViewFromFields>[0]> = {}) => 
   xp: 40,
   xpToNext: 100,
   runTimeS: 75,
-  essenceRunTotal: 0,
-  goldRunTotal: 0,
   ...over,
 });
 
@@ -73,16 +71,6 @@ describe("HUD formatting", () => {
     expect(shielded.shieldText).toBe("+15");
     expect(shielded.shieldFillPct).toBe(15);
   });
-
-  it("formats the run currency as a whole number, reading 0 when the run has banked nothing (08 §6.2 H8, R-15.4)", () => {
-    expect(buildHudView(fields({ essenceRunTotal: 0 }), "MAX").essenceText).toBe("0");
-    expect(buildHudView(fields({ essenceRunTotal: 31 }), "MAX").essenceText).toBe("31");
-    // R-15.4: H8 shows the settled whole Essence, the amount the settle banks, not a ceiling.
-    expect(buildHudView(fields({ essenceRunTotal: 742.5 }), "MAX").essenceText).toBe("742");
-    expect(buildHudView(fields({ essenceRunTotal: 0.9999999999999999 }), "MAX").essenceText).toBe(
-      "1",
-    );
-  });
 });
 
 describe("HudBars markup", () => {
@@ -90,10 +78,11 @@ describe("HudBars markup", () => {
 
   it("shows health, XP, level and timer as numerals as well as bars (08 §12.1)", () => {
     expect(html).toContain('data-testid="hud-hp-text">80 / 100');
-    expect(html).toContain('data-testid="hud-xp-text">40 / 100');
+    expect(html).toContain('aria-valuetext="40 / 100"');
+    expect(html).toContain('data-testid="hud-xp-text">EXP 40.0%');
     expect(html).toContain("01:15");
-    expect(html).toMatch(/data-testid="hud-level"[^>]*>.*Lv.*3/);
-    expect(html).toContain("Shield +10");
+    expect(html).toContain('data-testid="hud-level">Lv. 3');
+    expect(html).toContain("Shield</span>+10");
   });
 
   it("carries bar widths from the fill ratio", () => {
@@ -101,17 +90,9 @@ describe("HudBars markup", () => {
     expect(html).toContain("width:40%");
   });
 
-  it("draws the run-currency row under the timer, reading 0 at run start (08 §6.2 H8, R-15.4)", () => {
-    expect(html).toMatch(
-      /data-testid="hud-timer".*data-testid="hud-essence"[^>]*>.*Essence<\/span> 0</,
-    );
-  });
-
-  it("draws the run-currency row's mirrored figure once the run has banked Essence (08 §6.2 H8, R-15.4)", () => {
-    const earned = plain(
-      renderToString(<HudBars view={hudViewFromFields(fields({ essenceRunTotal: 27 }))} />),
-    );
-    expect(earned).toMatch(/data-testid="hud-essence"[^>]*>.*Essence<\/span> 27</);
+  it("H8: the run's Essence and gold are not on the HUD; the pause menu shows them", () => {
+    expect(html).not.toContain("hud-essence");
+    expect(html).not.toContain("hud-gold");
   });
 
   it("contains nothing focusable (08 §10.7)", () => {
@@ -165,11 +146,12 @@ describe("connected HUD", () => {
     expect(html).toContain("10:00");
   });
 
-  it("mirrors the projection's run Essence on the row (08 §6.2 H8, R-15.4)", () => {
-    const start = render(createRunUiStore({ projection: projection() }));
-    expect(start).toMatch(/data-testid="hud-essence"[^>]*>.*Essence<\/span> 0</);
-    const earned = render(createRunUiStore({ projection: projection({ essenceRunTotal: 31 }) }));
-    expect(earned).toMatch(/data-testid="hud-essence"[^>]*>.*Essence<\/span> 31</);
+  it("H8: shows no run Essence or gold, however much the run has banked", () => {
+    const earned = render(
+      createRunUiStore({ projection: projection({ essenceRunTotal: 31, goldRunTotal: 9 }) }),
+    );
+    expect(earned).not.toContain("hud-essence");
+    expect(earned).not.toContain("hud-gold");
   });
 
   it("draws nothing before the first projection, in BOOTSTRAP, and on RUN_RESULTS", () => {

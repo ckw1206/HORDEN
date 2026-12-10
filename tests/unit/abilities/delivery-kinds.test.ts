@@ -33,7 +33,7 @@ describe("aoe_burst — flame_nova (R-5.13, R-5.6 self_centered)", () => {
     const near = spawnDummy(h.sim, 3, 0);
     const far = spawnDummy(h.sim, 20, 0);
     const { active } = equip(h.sim, [flameNova]);
-    drive(h, 3, tape());
+    drive(h, secondsToTicks(flameNova.impactDelayS!) + 3, tape());
     const events = damageEvents(h.drainEvents());
     const onNear = events.filter((e) => e.targetHandle === near && e.abilityId === "flame_nova");
     expect(onNear).toHaveLength(1);
@@ -58,7 +58,7 @@ describe("aoe_burst — flame_nova (R-5.13, R-5.6 self_centered)", () => {
       { stat: "damagePct", op: "pctAdd", value: 0.25 } as never,
     );
     equip(h.sim, [flameNova]);
-    drive(h, 3, tape(), 0.5);
+    drive(h, secondsToTicks(flameNova.impactDelayS!) + 3, tape(), 0.5);
     const hit = damageEvents(h.drainEvents(), near)[0]!;
     // (26 + 4) * (1 + 0.25 + 0.5)
     expect(hit.amount).toBeCloseTo(52.5, 6);

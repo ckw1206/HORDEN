@@ -14,6 +14,8 @@ import {
   MODEL_ENEMY_COARSE_TRIANGLES_MAX,
   MODEL_ENEMY_TRIANGLES_MAX,
   MODEL_FOOT_TOL_M,
+  PALETTE_HEX,
+  PALETTE_LINEAR,
   ALL_LANE_RECIPES,
   GLTF_CLIPS,
   bakeEnemy,
@@ -30,7 +32,7 @@ import { DEMON_DIMS } from "@/render/models/recipes/demons";
  * R-27.17, R-27.18, R-27.1, R-27.2, R-27.4, R-27.5, R-27.6 for the committed enemy models
  * (`23` §8.1): each `.glb` is decoded (meshopt), validated as an enemy and baked, then held to
  * the enemy budgets, its collider (09 §3.4) and the feet-on-the-ground frame in every pose the
- * lane plays. Built by `tools/models/enemies.py`.
+ * lane plays. Built by `tools/models/horde.py`.
  */
 
 const DIR = "public/assets/models/enemies";
@@ -482,5 +484,50 @@ describe("bakeEnemy refuses a file that breaks R-27.17 at load", () => {
     });
     expect(text).toContain(": frame:");
     expect(text).toContain("R-27.17");
+  });
+});
+
+/** The size ladder of `23` §8.1: the band each kind's standing height lies in, metres. */
+const HEIGHT_BAND: Readonly<Record<string, readonly [number, number]>> = {
+  basic_crawler: [1.0, 1.3],
+  explosive_bloom: [1.0, 1.3],
+  fast_skitter: [0.8, 1.1],
+  treasure_imp: [0.8, 1.1],
+  tank_bulwark: [1.4, 1.7],
+  ranged_spitter: [1.4, 1.7],
+  elite_alpha: [1.6, 2.0],
+  elite_stormshell: [1.6, 2.0],
+};
+
+describe("the enemy models take their colours and sizes from the design (09 §10.8, 23 §8.1)", () => {
+  it.each(LANES)("lane %i: every slot is a palette token in that token's colour", async (lane) => {
+    const loaded = await load(lane);
+    let slots = 0;
+    loaded.gltf.scene.traverse((node) => {
+      const material = (
+        node as { material?: { name: string; color: { r: number; g: number; b: number } } }
+      ).material;
+      if (material === undefined) return;
+      const token = material.name.replace(/^slot_/, "").replace(/[.][0-9]+$/, "");
+      expect(token in PALETTE_HEX, material.name).toBe(true);
+      expect(token).not.toBe("warning");
+      const want = PALETTE_LINEAR[token as keyof typeof PALETTE_LINEAR];
+      expect(Math.abs(material.color.r - want[0]), token).toBeLessThan(0.004);
+      expect(Math.abs(material.color.g - want[1]), token).toBeLessThan(0.004);
+      expect(Math.abs(material.color.b - want[2]), token).toBeLessThan(0.004);
+      slots += 1;
+    });
+    expect(slots).toBeGreaterThan(0);
+    expect(loaded.materials.length).toBeLessThanOrEqual(6);
+  });
+
+  it.each(LANES)("lane %i: stands inside its band of the size ladder", async (lane) => {
+    const id = ENEMY_MODEL_FILES[lane]!.file;
+    const loaded = await load(lane);
+    const baked = bakeEnemy(loaded, loaded.file, undefined, enemyColliderWidthM(id)!);
+    const idle = bounds(skinned(baked, baked.clips.idle.start));
+    const [low, high] = HEIGHT_BAND[id]!;
+    expect(idle.max.y - idle.min.y).toBeGreaterThanOrEqual(low - 0.005);
+    expect(idle.max.y - idle.min.y).toBeLessThanOrEqual(high + 0.005);
   });
 });
