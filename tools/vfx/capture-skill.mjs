@@ -168,6 +168,11 @@ for (const t of times) {
             hitState.done = 1;
             u.hit(0);
           }
+        } else if (u.scene === "side") {
+          // Crosses the view left to right at z = 4, so the body shows side-on.
+          u.proj.on = st >= 0.04 && st < 0.9;
+          u.proj.x = -5 + 11 * st;
+          u.proj.z = 4;
         } else if (u.scene === "dash") {
           if (st >= 0.1 && hitState.done === 0) {
             hitState.done = 1;

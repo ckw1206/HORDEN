@@ -57,16 +57,18 @@ void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float n=fbm(vec3(p*3.,vS.x*9.))
 
 /** Cinder Bolt's body: a dark lava-cracked core in a smoke trail with embers racing through it. */
 const BOLT_FRAGMENT = /* glsl */ `${BODY_FRAME}
-void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float x=p.x;float rc=length(p);
+void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float x=p.x;float rc=length(vec2(p.x*.55,p.y));
  float disc=1.-smoothstep(.78,1.,rc);float rimBand=smoothstep(.55,.8,rc)*disc;
- vec2 vv=voronoiEdge(p*2.4+vS.x*5.);float crack=1.-smoothstep(0.,.2,vv.y);
+ float sa=uTime*5.+vS.x*6.;vec2 cp=vec2(p.x*cos(sa)-p.y*sin(sa)*.6,p.x*sin(sa)*.6+p.y*cos(sa));
+ vec2 vv=voronoiEdge(cp*2.4+vS.x*5.);float crack=1.-smoothstep(0.,.2,vv.y);
  float lava=crack*(1.-smoothstep(.7,1.,rc));
  float along=clamp(-x/tail,0.,1.);float wid=mix(.9,2.0,along);
  float n=fbm(vec3(x*.45+uTime*3.,p.y*.9,uTime*.7+vS.x));
  float sm=clamp(1.-abs(p.y)/(wid*(.5+.8*n)),0.,1.)*(1.-along)*step(x,0.);
  float em=smoothstep(.68,.92,fbm(vec3(x*1.4+uTime*9.,p.y*2.5,3.+vS.x)))*sm;
  float halo=pow(max(1.-rc/1.5,0.),2.);float sd=softDepth(vZ,.5);
- vec3 core=mix(ramp3(.3)*.9,uRim*.6,rimBand)+ramp3(.75)*lava*1.8;
+ float tip=pow(max(1.-length(vec2(p.x-1.1,p.y*1.4)),0.),1.5);
+ vec3 core=mix(ramp3(.12)*.45,uRim*.5,rimBand)+ramp3(.75)*lava*2.2+ramp3(1.)*tip*1.6;
  vec3 rgb=uRim*sm*.55+ramp3(.5+.45*em)*em*1.8+core*disc+ramp3(.75)*halo*.5;
  gl_FragColor=vec4(rgb*sd,clamp(sm*.7+disc,0.,1.)*sd);}`;
 
@@ -77,10 +79,13 @@ void main(){vec2 p=bodyP();float tail=uHead*uSize.x/uR0;float x=p.x;float rc=len
 const EMBER_PLUME_FRAGMENT = /* glsl */ `
 uniform float uRowSmoke;uniform float uRowFlame;
 void main(){float w=clamp(vA.z,0.,1.);
- float cs=flipCover(vUv,uRowSmoke,vT);float cf=flipCover(vUv,uRowFlame,min(vT*1.6,1.));
- float fire=cf*(1.-smoothstep(0.,.55,vT))*(1.-w);float sd=softDepth(vZ,1.);
+ float nz=fbm(vec3((vUv-.5)*3.+vS.x*7.,uTime*.4));
+ float puff=smoothstep(1.,.15,length((vUv-.5)*2.)+.5*(nz-.5));
+ float cs=mix(flipCover(vUv,uRowSmoke,vT),puff,step(.5,w));float cf=flipCover(vUv,uRowFlame,min(vT*1.6,1.));
+ float fire=cf*(1.-smoothstep(0.,.55,vT))*(1.-w);float sd=mix(softDepth(vZ,1.),1.,w);
  float smk=clamp(cs*2.2,0.,1.)*(1.-smoothstep(.35,1.,vT))*mix(1.,.8,w);
- vec3 rgb=uRim*smk*.3+ramp3(.2+.4*cf)*fire*1.9;
+ float flash=pow(max(1.-length((vUv-.5)*2.2),0.),2.)*(1.-smoothstep(0.,.18,vT))*(1.-w);
+ vec3 rgb=uRim*smk*.3+ramp3(.2+.4*cf)*fire*1.9+ramp3(1.)*flash*2.;
  gl_FragColor=vec4(rgb*sd,clamp(smk*.88+fire*.6,0.,1.)*sd);}`;
 
 /** The scorch ring: soot disc, an expanding hot ring that cools. */
@@ -179,7 +184,18 @@ export function boltFx(
         if (nowS - last >= pathS || nowS < last) {
           lastDrop[slot] = nowS;
           seed += 1;
-          plume.burst(1, x, y, z, nowS, 0.5, seed * 2.399963, 1, 0, look.plumeSize[0]);
+          plume.burst(
+            1,
+            x - sx * 0.7,
+            y,
+            z - sz * 0.7,
+            nowS,
+            0.5,
+            seed * 2.399963,
+            1,
+            0,
+            look.plumeSize[0],
+          );
           burstMotes.burst(1, x, y, z, nowS, 0, 0, 0.5, 0, look.burstMotion[3]);
         }
         slot += 1;
@@ -257,7 +273,7 @@ export const cinderBoltBuilder: SkillBuilder = {
   skillId: "cinder_bolt",
   build: (env) =>
     boltFx(env, {
-      length: 3.2,
+      length: 4.6,
       width: 1.2,
       head: 0.86,
       r0: 0.34,
@@ -271,10 +287,10 @@ export const cinderBoltBuilder: SkillBuilder = {
       burstMotion: [7, 9, 1.2, 0.55],
       burstSize: [0.28, 0.05, 0, 0.5],
       plume: EMBER_PLUME_FRAGMENT,
-      plumeSize: [0.9, 1.5, 3.0, 0.6],
+      plumeSize: [0.8, 1.2, 2.2, 0.5],
       plumeUniforms: { uRowSmoke: { value: SMOKE_ROW }, uRowFlame: { value: FLAME_ROW } },
       groundFragment: SCORCH_RING_FRAGMENT,
-      groundRadius: 0.95,
+      groundRadius: 0.9,
       groundLife: 2,
     }),
 };
