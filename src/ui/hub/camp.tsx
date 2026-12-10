@@ -164,8 +164,29 @@ export function CampView({
         </p>
       </section>
       <section className="hz-stage" aria-label={strings.portrait} data-testid="camp-stage">
-        <span className="hz-stage-ridge" data-far="true" aria-hidden="true" />
-        <span className="hz-stage-ridge" aria-hidden="true" />
+        <svg
+          className="hz-stage-ridge"
+          data-far="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            vectorEffect="non-scaling-stroke"
+            d="M0 60 L14 30 L27 58 L41 18 L55 52 L69 26 L82 56 L100 34 L100 100 L0 100 Z"
+          />
+        </svg>
+        <svg
+          className="hz-stage-ridge"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            vectorEffect="non-scaling-stroke"
+            d="M0 72 L9 44 L19 64 L31 22 L46 60 L58 34 L71 62 L84 28 L100 58 L100 100 L0 100 Z"
+          />
+        </svg>
         <span className="hz-stage-ground" aria-hidden="true" />
         <span className="hz-stage-disc" data-testid="camp-stage-disc" aria-hidden="true" />
         <div className="hz-portrait" data-testid="camp-portrait">

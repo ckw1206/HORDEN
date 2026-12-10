@@ -74,15 +74,15 @@ export const HUB_CSS = `
 .hz-v2 .hz-camp-roster .hz-roster{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:var(--hz-space-3);padding:var(--hz-space-3)}
 .hz-v2 .hz-roster-hint{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;text-align:center}
 .hz-v2 .hz-stage{--feet:18%;--fig:66%;grid-area:stage;position:relative;container-type:size;min-height:0;overflow:hidden;border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-lg);background:linear-gradient(var(--hz-sky-top),var(--hz-sky-mid) 46%,var(--hz-sky-horizon) 74%);box-shadow:var(--hz-shadow-panel)}
-.hz-v2 .hz-stage-ridge{position:absolute;left:0;right:0;bottom:24%;height:36%;background:var(--hz-ridge);clip-path:polygon(0 72%,9% 44%,19% 64%,31% 22%,46% 60%,58% 34%,71% 62%,84% 28%,100% 58%,100% 100%,0 100%);opacity:.9}
-.hz-v2 .hz-stage-ridge[data-far="true"]{bottom:30%;height:30%;background:color-mix(in srgb,var(--hz-ridge) 55%,var(--hz-sky-mid));clip-path:polygon(0 60%,14% 30%,27% 58%,41% 18%,55% 52%,69% 26%,82% 56%,100% 34%,100% 100%,0 100%);opacity:1}
+.hz-v2 .hz-stage-ridge{position:absolute;left:0;right:0;bottom:24%;width:100%;height:36%;display:block;overflow:visible;fill:var(--hz-ridge);stroke:var(--hz-ink);stroke-width:var(--hz-line-2);stroke-linejoin:round;opacity:.95}
+.hz-v2 .hz-stage-ridge[data-far="true"]{bottom:30%;height:30%;fill:color-mix(in srgb,var(--hz-ridge) 55%,var(--hz-sky-mid));opacity:1}
 .hz-v2 .hz-stage-ground{position:absolute;left:0;right:0;bottom:0;height:26%;background:linear-gradient(var(--hz-meadow),var(--hz-go));border-top:var(--hz-line-2) solid var(--hz-ink)}
 .hz-v2 .hz-stage-disc{position:absolute;left:50%;bottom:calc(var(--feet) - 4.6cqh);width:46cqh;height:9.2cqh;transform:translateX(-50%);box-sizing:border-box;border-radius:50%;border:3px solid var(--hz-ink);background:radial-gradient(var(--hz-warm),var(--hz-sand));box-shadow:0 .8cqh 0 var(--hz-earth)}
 .hz-v2 .hz-portrait{position:absolute;inset:0;z-index:1;overflow:hidden}
 .hz-v2 .hz-portrait-model canvas{display:block;width:100%;height:100%}
 .hz-v2 .hz-stage-ctrl{position:absolute;z-index:2;left:50%;bottom:var(--feet);width:84cqh;transform:translate(-50%,50%);display:flex;justify-content:space-between;pointer-events:none}
 .hz-v2 .hz-round-btn{pointer-events:auto;flex:none;display:grid;place-items:center;width:max(44px,9cqh);height:max(44px,9cqh);padding:0;font:900 var(--hz-fs-20)/1 var(--hz-font-ui);color:var(--hz-ink);background:linear-gradient(var(--hz-cream),var(--hz-warm));border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-round);box-shadow:var(--hz-bevel-raised);cursor:pointer}
-.hz-v2 .hz-stage-plate{position:absolute;z-index:2;left:50%;bottom:max(8px,3cqh);transform:translateX(-50%);display:flex;align-items:center;gap:var(--hz-space-2);max-width:calc(100% - 24px);padding:4px 14px 4px 6px;white-space:nowrap;background:var(--hz-cream);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-md);box-shadow:var(--hz-shadow-panel)}
+.hz-v2 .hz-stage-plate{position:absolute;z-index:2;left:50%;bottom:max(8px,3cqh);transform:translateX(-50%);display:flex;align-items:center;gap:var(--hz-space-2);max-width:calc(100% - 24px);padding:4px 14px 4px 6px;white-space:nowrap;background:var(--hz-cream);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-round);box-shadow:var(--hz-shadow-panel)}
 .hz-v2 .hz-stage-plate img{flex:none;width:32px;height:32px}
 .hz-v2 .hz-stage-plate b{font:900 var(--hz-fs-18)/24px var(--hz-font-ui)}
 .hz-v2 .hz-stage-plate small{font:700 var(--hz-fs-14)/20px var(--hz-font-ui);color:var(--hz-ink-soft)}
@@ -101,7 +101,8 @@ export const HUB_CSS = `
 .hz-v2 .hz-roster-card .hz-tag{font-size:var(--hz-fs-12)}
 .hz-v2 .hz-roster-lock{position:absolute;right:6px;top:6px;display:flex}
 .hz-v2 .hz-charcard{width:100%;height:auto;padding:6px 6px 8px;gap:6px;text-align:center}
-.hz-v2 .hz-charcard-art{--hero:var(--hz-ink-faint);position:relative;box-sizing:border-box;display:grid;place-items:center;width:100%;aspect-ratio:1;overflow:hidden;border:4px solid var(--hero);border-radius:var(--hz-radius-sm);background:color-mix(in srgb,var(--hero) 20%,var(--hz-cream))}
+.hz-v2 .hz-charcard-art{--hero:var(--hz-ink-faint);position:relative;box-sizing:border-box;display:grid;place-items:center;width:100%;aspect-ratio:1;overflow:hidden;border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-sm);background:color-mix(in srgb,var(--hero) 20%,var(--hz-cream))}
+.hz-v2 .hz-charcard-art::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px var(--hero);pointer-events:none}
 .hz-v2 .hz-charcard-portrait{display:block;width:100%;height:100%;object-fit:cover}
 .hz-v2 .hz-charcard-emblem{position:absolute;left:10px;top:10px;z-index:1;width:30px;height:30px}
 .hz-v2 .hz-charcard .hz-roster-lock{z-index:1;left:auto;right:10px;top:10px;padding:2px;background:var(--hz-cream);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-xs)}
@@ -128,7 +129,7 @@ export const HUB_CSS = `
 .hz-v2 .hz-detail-range{margin:0;font:700 var(--hz-fs-14)/20px var(--hz-font-ui)}
 .hz-v2 .hz-ability-grid{display:flex;flex-direction:column;gap:6px;min-width:0}
 .hz-v2 .hz-ability-tile{display:flex;align-items:center;gap:var(--hz-space-2);min-width:0}
-.hz-v2 .hz-slot{flex:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:40px;height:40px;color:var(--hz-ink);background:var(--hz-sand);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-xs)}
+.hz-v2 .hz-slot{flex:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:44px;height:44px;color:var(--hz-ink);background:var(--hz-sand);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-xs)}
 .hz-v2 .hz-slot img,.hz-v2 .hz-slot svg{max-width:100%;max-height:100%}
 .hz-v2 .hz-slot[data-icon="card"]{padding:2px;background:var(--hz-navy-900)}
 .hz-v2 .hz-slot .hz-slot-icon{display:block;width:100%;height:100%;object-fit:contain;border-radius:3px}
