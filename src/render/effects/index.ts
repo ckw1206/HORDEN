@@ -159,3 +159,19 @@ export { SKILL_BUILDERS, createSkillStage } from "./skill-stage";
 export type { SkillPost, SkillStage } from "./skill-stage";
 export { SKILL_RAMPS, skillRamp } from "./skill-kit";
 export type { InstLayer, SkillBuilder, SkillEnv, SkillFx } from "./skill-kit";
+export {
+  HIT_LAG_MAX_S,
+  createHitLagQueue,
+  hitLagOf,
+  type HeldHit,
+  type HitLagQueue,
+} from "./hit-lag";
+export {
+  IMPACT_BUDGET_MAX,
+  IMPACT_BUDGET_MIN,
+  IMPACT_CROWD_FULL,
+  IMPACT_CROWD_THIN,
+  createImpactBudget,
+  impactBudgetFor,
+  type ImpactBudget,
+} from "./impact-budget";
