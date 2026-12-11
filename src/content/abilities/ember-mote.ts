@@ -42,7 +42,7 @@ export const emberMote: AbilityDef = {
   projectileSpeed: 17,
   lifetimeS: 3.0,
 
-  baseDamage: 42,
+  baseDamage: 44,
   critEligible: true,
   critChanceBonus: 0,
   critMultOverride: null,

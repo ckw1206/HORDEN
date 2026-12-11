@@ -208,7 +208,7 @@ void main(){vec2 p=(vUv-.5)*2.*1.15;float r=length(p);
   float n=fbm(vec3(p*4.2,uTime*1.7+vS.x*5.));
   float fade=smoothstep(0.,.07,vT)*(1.-smoothstep(.72,1.,vT));
   float disc=smoothstep(1.,.8,r);
-  float tongue=smoothstep(.42,.82,n+.3*disc-.3*r)*disc;
+  float tongue=smoothstep(.44,.78,n+.24*disc-.3*r)*disc;
   float edge=smoothstep(.16,0.,abs(r-.9))*(.55+.45*n);
   float glow=tongue*(.55+.45*sin(uTime*9.+n*6.));
   gl_FragColor=vec4((ramp3(.3+.55*tongue)*(tongue*1.15+glow*.4)+uRim*(edge*.8+disc*.14))*fade,clamp(max(tongue*.85,edge*.7)*fade,0.,1.));

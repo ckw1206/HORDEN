@@ -122,8 +122,10 @@ export function enqueuePlayerHit(
   target: EntityHandle,
   baseDamage: number,
   critChanceBonus: number,
+  skipStatuses = false,
 ): void {
   const instance = createDamageInstance();
+  instance.skipStatuses = skipStatuses;
   instance.sourceHandle = owner;
   instance.targetHandle = target;
   instance.abilityId = def.id as AbilityDefId;

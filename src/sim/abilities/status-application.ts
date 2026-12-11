@@ -91,7 +91,7 @@ export function applyAbilityStatuses(
   instance: DamageInstance,
   ctx: StatusApplicationContext,
 ): number {
-  if (instance.abilityId === null) return 0;
+  if (instance.abilityId === null || instance.skipStatuses) return 0;
   const def = ctx.lookup(instance.abilityId);
   if (def === undefined) return 0;
   return applyStatusRecords(
