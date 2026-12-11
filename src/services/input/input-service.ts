@@ -160,12 +160,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       Math.abs(event.movementX) > MAX_LOOK_EVENT_PX ||
       Math.abs(event.movementY) > MAX_LOOK_EVENT_PX
     ) {
-      trace?.dropped(
-        event.movementX,
-        event.movementY,
-        locked,
-        performance.now() - lastLockChangeMs,
-      );
+      trace?.dropped(event.movementX, event.movementY, locked, event.timeStamp - lastLockChangeMs);
       return;
     }
     const scale = LOOK_RAD_PER_PIXEL * sensitivity;
@@ -186,10 +181,10 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let escDown = false;
   let lockAfterEscUp = false;
 
-  function onPointerLockChange(): void {
+  function onPointerLockChange(lockEvent?: Event): void {
     const wasLocked = locked;
     locked = doc.pointerLockElement === target;
-    lastLockChangeMs = performance.now();
+    lastLockChangeMs = lockEvent?.timeStamp ?? 0;
     // `08` §10.3: lock -> unlock while live is the pause request. The service's own exit
     // (`setSessionPhase`) happens after the phase left the live set, so it is outside
     // this gate by construction.
@@ -293,7 +288,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       frame.move.x = x;
       frame.move.y = y;
       frame.aimYaw = yaw;
-      trace?.flush(performance.now(), yaw, pitch, locked, live);
+      trace?.flush(frameDeltaS, yaw, pitch, locked, live);
       frame.aimPitch = pitch;
       frame.buttons = live ? (held | padOut.held) & BUTTON_MASK : 0;
       frame.pressed = live ? pending : 0;
