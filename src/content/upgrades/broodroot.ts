@@ -11,9 +11,10 @@ import type { UpgradeDef } from "./types";
 export const broodroot: UpgradeDef = {
   id: "broodroot" as UpgradeDef["id"],
   name: "Broodroot",
-  description: "Rooted growth answers harm with a brief barrier.",
+  description:
+    "Raises max health by 5%. Each time you take a hit, you gain a 4-point shield that fades over 3 seconds.",
   nameZhHant: "巢根",
-  descriptionZhHant: "扎根的生長以短暫護盾回應傷害。",
+  descriptionZhHant: "最大生命值 +5%。每次受到攻擊時，獲得 4 點護盾，並在 3 秒內逐漸消失。",
   iconId: "ico_broodroot",
   category: "Passive",
   rarity: "Epic",

@@ -12,9 +12,10 @@ import type { UpgradeDef } from "./types";
 export const newFlameNova: UpgradeDef = {
   id: "up_new_flame_nova" as UpgradeDef["id"],
   name: "Flame Nova",
-  description: "A ring of fire erupts around you.",
+  description:
+      "A ring of fire erupts around you, then keeps burning on the ground and hurts foes who stand in it.",
   nameZhHant: "烈焰新星",
-  descriptionZhHant: "以你為中心爆發一圈火焰。",
+  descriptionZhHant: "以你為中心爆發一圈火焰，火焰會在地面持續燃燒，灼傷站在其中的敵人。",
   iconId: "ico_flame_nova",
   category: "NewAbility",
   rarity: "Rare",
