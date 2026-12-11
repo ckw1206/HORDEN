@@ -69,9 +69,9 @@ export const flameNova: AbilityDef = {
   upgradeTrack: [
     {
       level: 2,
-      baseDamageMult: 1.2,
-      effectText: "Flame Nova damage +20%.",
-      effectTextZhHant: "烈焰新星傷害 +20%。",
+      baseDamageMult: 1.1,
+      effectText: "Flame Nova damage +10%.",
+      effectTextZhHant: "烈焰新星傷害 +10%。",
     },
     { level: 3, radiusAdd: 1.0, effectText: "Radius +1 m.", effectTextZhHant: "半徑 +1 公尺。" },
     {
@@ -82,9 +82,10 @@ export const flameNova: AbilityDef = {
     },
     {
       level: 5,
-      baseDamageMult: 1.35,
-      effectText: "Flame Nova damage +35%.",
-      effectTextZhHant: "烈焰新星傷害 +35%。",
+      baseDamageMult: 1.15,
+      radiusAdd: 1.0,
+      effectText: "Flame Nova damage +15% and radius +1 m.",
+      effectTextZhHant: "烈焰新星傷害 +15%，半徑 +1 公尺。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

@@ -3277,5 +3277,5 @@
 - **Bolt:** after leaving the cast socket a Mage projectile row flies at 0.9 m above its sim row (`FLIGHT_HEIGHT_M`), not back at the feet-level row; the ember no longer looks like it runs along the ground. Render only.
 - **MAX+N:** a pick that lands past the ability's MAX reads `MAX+1`, `MAX+2` ... on the level-up card (`滿級+N` in zh).
 - **Flame Nova ring:** the cast cue now carries the level-scaled radius (`CastRecord.radiusM`, read from the player's ability instance), so the ring and flames draw at the real radius.
-- **Not done:** a bigger Flame Nova radius at level 5. +2 m gave 88/160 = 0.55 and +1 m 87/160 = 0.544 on the Mage probe (cap 0.50, dev 0.475) and fails the Normal/mid gate (24 of 40, max 20), so it waits on a balance decision.
+- **Flame Nova max range (owner chose +1 m, trim elsewhere):** level 5 adds `radiusAdd` 1.0 (8 m in all). Level 5 alone at +2 m gave 88/160 = 0.55 and +1 m 87/160 = 0.544 (cap 0.50, dev 0.475), so the Flame Nova damage steps are trimmed: level 2 +20% to +10%, level 5 +35% to +15%. Mage probe 72/160 = 0.45, calibration gates green (a +15% level 5 with level 2 kept at +20% passed the probe at 0.4875 but failed the Normal/none gate, 4 of 40).
 - **Reversal:** drop `FLIGHT_HEIGHT_M`'s lift, the badge suffix and the cast radius.
