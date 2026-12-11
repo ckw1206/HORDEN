@@ -248,27 +248,27 @@ export function createRunDriver(
   const bridge: RunUiBridge = {
     ...innerBridge,
     pause() {
-      current?.recorder?.command({ kind: "pause" });
+      current?.recorder?.command({ op: "pause" });
       innerBridge.pause();
     },
     resume() {
-      current?.recorder?.command({ kind: "resume" });
+      current?.recorder?.command({ op: "resume" });
       innerBridge.resume();
     },
     abandonRun() {
-      current?.recorder?.command({ kind: "abandon" });
+      current?.recorder?.command({ op: "abandon" });
       innerBridge.abandonRun();
     },
     selectUpgrade(upgradeDefId, replaceSlot) {
       current?.recorder?.command(
         replaceSlot === undefined
-          ? { kind: "select", upgradeDefId }
-          : { kind: "select", upgradeDefId, replaceSlot },
+          ? { op: "select", upgradeDefId }
+          : { op: "select", upgradeDefId, replaceSlot },
       );
       innerBridge.selectUpgrade(upgradeDefId, replaceSlot);
     },
     skipLevelUp() {
-      current?.recorder?.command({ kind: "skip" });
+      current?.recorder?.command({ op: "skip" });
       innerBridge.skipLevelUp();
     },
   };

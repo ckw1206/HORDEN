@@ -1,7 +1,15 @@
 /** `services/cloud` public barrel (`17-backend-and-services.md` §8). */
 
 export type {
+  BoardQuery,
+  BoardRow,
   CloudClient,
+  LeaderboardClient,
+  LeaderboardProfile,
+  MySubmission,
+  ProfileResult,
+  SubmissionStatus,
+  SubmitResult,
   CloudSession,
   CloudStore,
   PutResult,

@@ -62,15 +62,15 @@ export interface RunTapeHeader {
 }
 
 export type TapeCommand =
-  | { readonly kind: "select"; readonly upgradeDefId: string; readonly replaceSlot?: number }
-  | { readonly kind: "skip" }
-  | { readonly kind: "pause" }
-  | { readonly kind: "resume" }
-  | { readonly kind: "abandon" };
+  | { readonly op: "select"; readonly upgradeDefId: string; readonly replaceSlot?: number }
+  | { readonly op: "skip" }
+  | { readonly op: "pause" }
+  | { readonly op: "resume" }
+  | { readonly op: "abandon" };
 
 export type TapeEvent =
-  | { readonly kind: "step"; readonly dt: number; readonly frame: InputFrame }
-  | { readonly kind: "cmd"; readonly cmd: TapeCommand };
+  | { readonly op: "step"; readonly dt: number; readonly frame: InputFrame }
+  | { readonly op: "cmd"; readonly cmd: TapeCommand };
 
 export interface RunTape {
   readonly header: RunTapeHeader;
@@ -198,9 +198,9 @@ export class TapeWriter {
 
   /** A UI command that reached the sim between two steps. */
   command(cmd: TapeCommand): void {
-    this.ensure(8 + (cmd.kind === "select" ? cmd.upgradeDefId.length * 3 : 0));
-    this.buf[this.len++] = KIND_CMD | (CMD_CODES.indexOf(cmd.kind) << 3);
-    if (cmd.kind === "select") {
+    this.ensure(8 + (cmd.op === "select" ? cmd.upgradeDefId.length * 3 : 0));
+    this.buf[this.len++] = KIND_CMD | (CMD_CODES.indexOf(cmd.op) << 3);
+    if (cmd.op === "select") {
       const bytes = new TextEncoder().encode(cmd.upgradeDefId);
       this.buf[this.len++] = bytes.length;
       this.buf.set(bytes, this.len);
@@ -366,7 +366,7 @@ export function unpackTape(data: Uint8Array): RunTape {
       ticks += dt;
       if (ticks > TAPE_LIMITS.maxTicks) throw new TapeFormatError("run is too long");
       events.push({
-        kind: "step",
+        op: "step",
         dt,
         frame: { move: { x: mx, y: my }, aimYaw: yaw, aimPitch: pitch, buttons, pressed, seq },
       });
@@ -382,14 +382,14 @@ export function unpackTape(data: Uint8Array): RunTape {
         pos += n;
         const slot = data[pos++]!;
         events.push({
-          kind: "cmd",
+          op: "cmd",
           cmd:
             slot === NO_SLOT
-              ? { kind: name, upgradeDefId: id }
-              : { kind: name, upgradeDefId: id, replaceSlot: slot },
+              ? { op: name, upgradeDefId: id }
+              : { op: name, upgradeDefId: id, replaceSlot: slot },
         });
       } else {
-        events.push({ kind: "cmd", cmd: { kind: name } });
+        events.push({ op: "cmd", cmd: { op: name } });
       }
     } else {
       throw new TapeFormatError("unknown event");

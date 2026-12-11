@@ -4,6 +4,8 @@
  * imports a service.
  */
 
+import type { LeaderboardPort } from "./leaderboard-view";
+
 export type CloudSyncStatus = "idle" | "syncing" | "offline" | "error";
 
 /** A figure the conflict dialog shows for one side of a diverged record. */
@@ -42,6 +44,8 @@ export interface CloudUiState {
 }
 
 export interface CloudPort {
+  /** The leaderboard controls (`17` §15.6); absent when the backend has none. */
+  readonly leaderboard?: LeaderboardPort;
   getState(): CloudUiState;
   subscribe(listener: () => void): () => void;
   signIn(): void;

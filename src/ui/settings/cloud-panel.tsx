@@ -7,6 +7,7 @@
 import { useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { Confirm, formatNumber, Notice, type Locale } from "../root/kit";
 import { cloudStrings, type CloudStrings } from "./cloud-strings";
+import { LeaderboardRows } from "./leaderboard-panel";
 import type {
   CloudConflictSide,
   CloudFactKey,
@@ -248,6 +249,9 @@ export function CloudRows({
           {t.privacy}
         </a>
       </p>
+      {port.leaderboard === undefined ? null : (
+        <LeaderboardRows port={port.leaderboard} locale={locale} />
+      )}
     </section>
   );
 }

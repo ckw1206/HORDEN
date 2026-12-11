@@ -84,12 +84,12 @@ export function replayTape(
   let n = 0;
   for (const event of tape.events) {
     if ((n++ & 1023) === 0 && isCancelled()) break;
-    if (event.kind === "step") {
+    if (event.op === "step") {
       stepSimulation(sim, event.dt, event.frame);
       continue;
     }
     const cmd = event.cmd;
-    switch (cmd.kind) {
+    switch (cmd.op) {
       case "select":
         bridge.selectUpgrade(cmd.upgradeDefId as UpgradeDefId, cmd.replaceSlot);
         break;

@@ -48,5 +48,14 @@ export const SETTINGS_CSS = `
 .hz-v2 .hz-settings .hz-confirm{margin-top:var(--hz-space-3)}
 .hz-v2 .hz-settings-credits{margin:var(--hz-space-2) 0 0;font-size:var(--hz-fs-13);color:var(--hz-ink-soft)}
 .hz-v2 .hz-settings .hz-seg{max-width:100%;flex-wrap:wrap}
+.hz-v2 .hz-lb-input{box-sizing:border-box;width:100%;max-width:260px;min-height:44px;padding:6px 10px;font:500 var(--hz-fs-16)/1.3 var(--hz-font-ui);color:var(--hz-ink);background:var(--hz-cream);border:var(--hz-line-1) solid var(--hz-earth);border-radius:var(--hz-radius-sm)}
+.hz-v2 .hz-lb-input:focus-visible{outline:3px solid var(--hz-ink);outline-offset:2px}
+.hz-v2 .hz-lb-table{width:100%;margin:var(--hz-space-2) 0;border-collapse:collapse;font:500 var(--hz-fs-14)/1.3 var(--hz-font-ui);font-variant-numeric:tabular-nums}
+.hz-v2 .hz-lb-table th{text-align:left;color:var(--hz-ink-soft);font-weight:600;padding:4px 8px;border-bottom:2px solid color-mix(in srgb,var(--hz-ink) 30%,transparent)}
+.hz-v2 .hz-lb-table td{padding:4px 8px;border-bottom:1px solid color-mix(in srgb,var(--hz-ink) 14%,transparent)}
+.hz-v2 .hz-lb-table tr[data-me] td{background:color-mix(in srgb,var(--hz-go) 22%,transparent);font-weight:700}
+.hz-v2 .hz-lb-list{margin:var(--hz-space-1) 0;padding-left:var(--hz-space-3);font:400 var(--hz-fs-14)/1.5 var(--hz-font-ui)}
+.hz-v2 .hz-lb-list li[data-status="verified"]{color:var(--hz-ink)}
+.hz-v2 .hz-lb-list li[data-status="rejected"],.hz-v2 .hz-lb-list li[data-status="error"]{color:var(--hz-ink-soft)}
 @container hz-settings (max-width:720px){.hz-v2 .hz-settings-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"nav" "rows" "later"}.hz-v2 .hz-setting{grid-template-columns:minmax(0,1fr)}.hz-v2 .hz-settings-nav{flex-direction:row;flex-wrap:wrap}.hz-v2 .hz-setting-slider{justify-self:stretch}.hz-v2 .hz-settings .hz-slider{flex:1;width:auto;min-width:0}}
 `;

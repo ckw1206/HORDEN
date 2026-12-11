@@ -25,6 +25,8 @@ import {
 } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
 import { startCloudSave } from "@/app/cloud";
+import type { RecordedRun } from "@/app/run";
+import { readCloudConfig } from "@/services/cloud";
 import { createAudioHost } from "./audio-host";
 import { mountNotices } from "./notices";
 import { mountPadPump } from "./pad-pump";
@@ -89,6 +91,8 @@ export function paintAfterSettings(
   });
 }
 
+const viteEnv = import.meta.env as Record<string, string | undefined>;
+
 /** Mount the app into `root`. */
 export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDeps()): AppHandle {
   const notices = mountNotices(root);
@@ -120,6 +124,13 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     createInput: (inputDeps) =>
       deps.createInput({ ...inputDeps, devices, onMenuPress: publishMenuPress }),
     audio,
+    // Leaderboards (`17` §15): every finished, unmodified run is offered to the cloud controller,
+    // which submits it only for a signed-in player who has joined.
+    // Runs are recorded only where there is a backend to submit them to.
+    build: viteEnv["VITE_BUILD_ID"] ?? "dev",
+    ...(readCloudConfig(viteEnv) === undefined
+      ? {}
+      : { onRunRecorded: (run: RecordedRun) => cloud?.offerRun(run) }),
     onForgeResult: (result) => audio.playForge(result),
     createRunSurface: () => createRunSurface(root),
     readViewport: () => {
@@ -144,6 +155,8 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
   // Cloud save (`17` §8): absent unless the Supabase variables are set and the save seam can sync.
   const cloud = startCloudSave({
     save: deps.save,
+    locale: () => controller.settingsStore.getState().settings.locale,
+    notify: notices.notify,
     isRunLive: () => controller.activeRun() !== null,
     refreshProfile: async () => {
       controller.hubStore.getState().profileRefreshed(await controller.port.readProfile());

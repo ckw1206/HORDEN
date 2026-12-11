@@ -16,6 +16,8 @@ import {
   type KeyValueStorage,
   type ReconcileReport,
 } from "@/services/cloud";
+import type { LeaderboardController } from "./leaderboard-controller";
+import type { RecordedRun } from "../run/run-lifecycle";
 import {
   CLOUD_IDLE_STATE,
   type CloudChoice,
@@ -42,11 +44,15 @@ export interface CloudControllerDeps {
   /** Subscribe to local profile changes; returns the unsubscribe. */
   readonly onLocalChange?: (listener: () => void) => () => void;
   readonly log?: (entry: Record<string, unknown>) => void;
+  /** The leaderboard controller; its port is exposed on the cloud port. */
+  readonly leaderboard?: LeaderboardController;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }
 
 export interface CloudController extends CloudPort {
+  /** Hand a finished, recorded run to the leaderboard (`17` §15.5); a no-op without one. */
+  offerRun(run: RecordedRun): void;
   /** Restore any session and reconcile once. Never rejects. */
   start(): Promise<void>;
   dispose(): void;
@@ -207,6 +213,8 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
   if (offLocal) unsubs.push(offLocal);
 
   return {
+    ...(deps.leaderboard === undefined ? {} : { leaderboard: deps.leaderboard }),
+    offerRun: (run) => deps.leaderboard?.offerRun(run),
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -261,6 +269,7 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
     },
     dispose() {
       disposed = true;
+      deps.leaderboard?.dispose();
       detach();
       for (const u of unsubs) u();
       listeners.clear();

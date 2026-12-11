@@ -68,11 +68,11 @@ export async function recordBotTape(
           rec.command(
             s.kind === "apply"
               ? {
-                  kind: "select",
+                  op: "select",
                   upgradeDefId: s.upgradeDefId,
                   ...(s.replaceSlot === undefined ? {} : { replaceSlot: s.replaceSlot }),
                 }
-              : { kind: "skip" },
+              : { op: "skip" },
           );
         }
         return false;
@@ -80,7 +80,7 @@ export async function recordBotTape(
     },
   );
   if (abandon && w.run.phase !== "RUN_RESULTS") {
-    rec.command({ kind: "abandon" });
+    rec.command({ op: "abandon" });
     createRunUiBridge({ sim: () => sim, onResumed: () => {}, restart: () => {} }).abandonRun();
   }
   const neutral = { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0 };

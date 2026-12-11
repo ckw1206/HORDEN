@@ -25,7 +25,7 @@
 import { CHARACTER_DEFS } from "@/content/creatures";
 import type { HubPort, RunSetup, SettingsModel } from "@/core/contracts";
 import type { CreateInputService } from "@/services/input";
-import { equippedGearFor, type RunDriverDeps } from "@/app/run";
+import { equippedGearFor, type RunDriverDeps, type RunLifecycleDeps } from "@/app/run";
 import {
   createRunLifecycle,
   loadRunContent,
@@ -68,6 +68,10 @@ export interface AppControllerDeps extends Pick<
   readonly createInput: CreateInputService;
   /** Make the DOM half of a run route. Called when a run begins, never before. */
   readonly createRunSurface: () => RunSurface;
+  /** Told once when a finished, unmodified run's tape is ready (`17` §15.5); absent, runs are not recorded. */
+  readonly onRunRecorded?: RunLifecycleDeps["onRunRecorded"];
+  /** The client build id stamped into each tape; `"dev"` when absent. */
+  readonly build?: string;
   /** Read the window size in CSS px; read at a guarded run start only (`R-1.22`, `08` §13). */
   readonly readViewport: () => ViewportSize;
   /** A non-blocking player-facing line; `options` set its language and replacement key. */
@@ -305,6 +309,8 @@ export function createAppController(deps: AppControllerDeps): AppController {
         saveRefusalNotice: () => refusalNotice,
         settings: () => settings.read(),
         onNotice: deps.onNotice,
+        ...(deps.onRunRecorded === undefined ? {} : { onRunRecorded: deps.onRunRecorded }),
+        ...(deps.build === undefined ? {} : { build: deps.build }),
         onQuitToMenu: () => {
           if (deps.scenario !== undefined && deps.leaveScene?.() === true) {
             teardownRoute();

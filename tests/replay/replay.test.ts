@@ -80,18 +80,18 @@ async function recordBotRun(ticks: number) {
           rec.command(
             s.kind === "apply"
               ? {
-                  kind: "select",
+                  op: "select",
                   upgradeDefId: s.upgradeDefId,
                   ...(s.replaceSlot === undefined ? {} : { replaceSlot: s.replaceSlot }),
                 }
-              : { kind: "skip" },
+              : { op: "skip" },
           );
         }
         return false;
       },
     },
   );
-  rec.command({ kind: "abandon" });
+  rec.command({ op: "abandon" });
   createRunUiBridge({ sim: () => sim, onResumed: () => {}, restart: () => {} }).abandonRun();
   for (let i = 0; i < 4; i += 1) {
     const frame = { ...NEUTRAL, seq: seq++ };
@@ -135,9 +135,7 @@ describe("run tape", () => {
     const { blob, hash } = await recordBotRun(1_500);
     const tape = await decodeTapeBlob(blob!);
     const events = tape.events.map((e, i) =>
-      e.kind === "step" && i === 40
-        ? { ...e, frame: { ...e.frame, aimYaw: e.frame.aimYaw + 1 } }
-        : e,
+      e.op === "step" && i === 40 ? { ...e, frame: { ...e.frame, aimYaw: e.frame.aimYaw + 1 } } : e,
     );
     // A tape that skips the opening moves is a different run.
     const cut = replayTape({ ...tape, events: events.slice(60) });
@@ -176,8 +174,8 @@ describe("tape format", () => {
     w.step(1, f(0, 0, 0));
     w.step(1, f(0, 0, 0)); // same frame again: merges
     w.step(2, f(1, 1, 0.123456789012345, 2));
-    w.command({ kind: "select", upgradeDefId: "up-x", replaceSlot: 2 });
-    w.command({ kind: "skip" });
+    w.command({ op: "select", upgradeDefId: "up-x", replaceSlot: 2 });
+    w.command({ op: "skip" });
     w.step(1, f(4_294_967_295, 0.5, -3));
     w.step(1, f(0, 0.5, -3)); // seq wraps
     const tape = unpackTape(
@@ -185,15 +183,15 @@ describe("tape format", () => {
     );
     expect(tape.ticks).toBe(6);
     expect(tape.events).toHaveLength(6);
-    expect(tape.events[0]).toMatchObject({ kind: "step", dt: 2 });
+    expect(tape.events[0]).toMatchObject({ op: "step", dt: 2 });
     expect(tape.events[1]).toMatchObject({
-      kind: "step",
+      op: "step",
       dt: 2,
       frame: f(1, 1, 0.123456789012345, 2),
     });
     expect(tape.events[2]).toEqual({
-      kind: "cmd",
-      cmd: { kind: "select", upgradeDefId: "up-x", replaceSlot: 2 },
+      op: "cmd",
+      cmd: { op: "select", upgradeDefId: "up-x", replaceSlot: 2 },
     });
     expect(tape.events[5]).toMatchObject({ frame: { seq: 0, aimYaw: -3 } });
   });
