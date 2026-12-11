@@ -85,8 +85,10 @@ export const frostShard: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      effectText: "Frost Shard damage +35%.",
-      effectTextZhHant: "冰霜碎片傷害 +35%。",
+      bounceCountAdd: 1,
+      statusChanceAdd: [0.15],
+      effectText: "Max level: damage +35%, shards ricochet to one more foe and freeze more often.",
+      effectTextZhHant: "滿級：傷害 +35%，碎片再彈射至一名敵人，凍結機率提升。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

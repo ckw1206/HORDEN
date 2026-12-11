@@ -52,6 +52,7 @@ const ATTACK_CUES: Readonly<Record<string, AttackCues>> = {
   "aoe_burst/*": { cast: "cast_area", hit: "hit_area" },
   "ground_zone/*": { cast: "cast_area", hit: "hit_area" },
   "ground_line/*": { cast: "cast_area", hit: "hit_area" },
+  "sky_strike/*": { cast: "cast_projectile", hit: "hit_area" },
   "aura/*": { cast: "cast_support", hit: "hit_area" },
   "self_buff/*": { cast: "cast_support", hit: "hit_light" },
   "summon/*": { cast: "cast_support", hit: "hit_light" },

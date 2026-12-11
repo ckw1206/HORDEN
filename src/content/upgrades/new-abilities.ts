@@ -72,6 +72,27 @@ export const newVoltaicArc: UpgradeDef = {
   fallback: false,
 };
 
+/** `up_new_thunderfall` — grants `thunderfall`. */
+export const newThunderfall: UpgradeDef = {
+  id: "up_new_thunderfall" as UpgradeDef["id"],
+  name: "Thunderfall",
+  description: "Lightning falls from the sky on the nearest foes.",
+  nameZhHant: "雷電術",
+  descriptionZhHant: "閃電從天而降，轟擊最近的敵人。",
+  iconId: "ico_thunderfall",
+  category: "NewAbility",
+  rarity: "Epic",
+  maxLevel: 1,
+  compatibleTags: ["any"],
+  synergyTags: ["element:lightning", "area"],
+  prerequisites: [],
+  excludes: [],
+  uniquePerRun: false,
+  effects: [{ kind: "grantAbility", abilityId: "thunderfall" as AbilityDefId }],
+  classIds: ["mage"],
+  fallback: false,
+};
+
 /** `up_new_stone_eruption` — grants `stone_eruption`. */
 export const newStoneEruption: UpgradeDef = {
   id: "up_new_stone_eruption" as UpgradeDef["id"],
@@ -329,6 +350,7 @@ export const NEW_ABILITY_UPGRADES: readonly UpgradeDef[] = [
   newFlameNova,
   newFrostShard,
   newVoltaicArc,
+  newThunderfall,
   newStoneEruption,
   newUmbralDarts,
   newTideLance,
