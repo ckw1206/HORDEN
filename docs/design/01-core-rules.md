@@ -481,7 +481,7 @@ _Why: R-7.8 specifies what happens at zero health and R-7.2 declares the player'
 |---|---|---|---|---|---|---|
 | Burn | Fire | independent instances | 5 | 4.0 s | 0.5 s | `0.05 × sourcePostMitDamage` per instance, Fire |
 | Slow | — | strongest-wins, refresh | 1 | 3.0 s | — | movement speed × (1 − slowMagnitude); default slowMagnitude = `SLOW_DEFAULT_MAGNITUDE = 0.30` |
-| Shock | Lightning | independent instances | 3 | 3.0 s | — | `+SHOCK_DAMAGE_TAKEN_PCT = 0.15` damage taken while active; on apply, arc to nearest enemy within `SHOCK_ARC_RANGE_M = 4.0` for `SHOCK_ARC_DAMAGE_FRACTION = 0.5` × sourcePostMitDamage, Lightning |
+| Shock (麻痺, Paralysis) | Lightning | independent instances | 3 | 3.0 s | — | `+SHOCK_DAMAGE_TAKEN_PCT = 0.15` damage taken while active; the bearer acts at `SHOCK_PARALYSIS_ACTION_RATE = 0.7` (D-662): movement speed × 0.7 and its attack wind-up, recovery and cooldown timers advance on 7 of every 10 ticks (bosses excepted, R-12.1); on apply, arc to nearest enemy within `SHOCK_ARC_RANGE_M = 4.0` for `SHOCK_ARC_DAMAGE_FRACTION = 0.5` × sourcePostMitDamage, Lightning |
 | Poison | Earth | independent instances | 8 | 6.0 s | 1.0 s | `0.03 × sourcePostMitDamage` per instance, bypasses shields (R-7.3) |
 | Freeze | Water | refresh + post-immunity | 1 | 1.5 s | — | target cannot move or act; subject to R-8.6 |
 | Vulnerability | — | independent, additive | 3 | 6.0 s | — | each stack: `+VULN_DAMAGE_TAKEN_PCT = 0.25` damage taken; effect = `1 + VULN_DAMAGE_TAKEN_PCT × stacks` |
@@ -504,9 +504,9 @@ _Why: R-7.8 specifies what happens at zero health and R-7.2 declares the player'
 **R-8.7 — Shock interactions.** Shock's damage-taken bonus and Vulnerability's bonus are additive within the defender's incoming-damage multiplier set: total incoming multiplier `M = (1 + SHOCK_DAMAGE_TAKEN_PCT × shockStacks + VULN_DAMAGE_TAKEN_PCT × vulnStacks)` with `SHOCK_DAMAGE_TAKEN_PCT = 0.15` (R-8.3) and `VULN_DAMAGE_TAKEN_PCT = 0.25` (R-8.3), applied between pipeline steps 5 and 6 as a distinct stage. It is not a `defenderDR` replacement.
 _Why: keeps Shock and Vulnerability orthogonal to armour so their combined effect is legible and testable._
 
-**R-8.8 — Slow interactions.** Multiple Slow sources never stack magnitude; the strongest live magnitude wins. Slow affects enemies, summons, and bosses (unless a boss phase is flagged `slowImmune`). Slow never affects attack intervals or cooldowns.
+**R-8.8 — Slow interactions.** Multiple Slow sources never stack magnitude; the strongest live magnitude wins. Slow affects enemies, summons, and bosses (unless a boss phase is flagged `slowImmune`). Slow never affects attack intervals or cooldowns; Shock's paralysis (R-8.3) does, and the stronger of it and Slow sets movement speed.
 
-**R-8.9 — Stun.** `Stun` is applied by knockback abilities and heavy boss attacks (R-8.12). A stunned entity cannot move, dash, or fire abilities; its cooldowns continue to tick. `STUN_BASE_DURATION_S = 0.6`, scaled by `(1 - statusResist)` for the player only. Stun is not a stacking status: a new application takes the max remaining duration.
+**R-8.9 — Stun.** `Stun` is applied by knockback abilities and heavy boss attacks (R-8.12). A stunned entity cannot move, dash, or fire abilities; its cooldowns continue to tick. `STUN_BASE_DURATION_S = 0.7`, scaled by `(1 - statusResist)` for the player only. Stun is not a stacking status: a new application takes the max remaining duration.
 
 **R-8.10 — Cleanse rules.** `Cleanse` removes: Burn, Poison, Slow, Shock, Vulnerability instances older than `CLEANSE_AGE_GATE_S = 0` (all instances). Cleanse never removes Freeze (Freeze is a hard lock with its own immunity window) and never removes Stun. An entity at `MAX_CLEANSES_PER_SECOND` — there is no cap on cleanse frequency in the MVP; cleanse is applied only by explicit ability effects.
 
@@ -1543,7 +1543,7 @@ A class's *peak* score is its largest crowd DPS and its *kit* score the sum over
 
 | Class | Area tools: crowd DPS | Peak | Kit |
 |---|---|---|---|
-| Mage | `glacial_bloom` 200.8, `flame_nova` 139.2, `voltaic_arc` 28.9 | 200.8 | 368.9 |
+| Mage | `glacial_bloom` 200.8, `flame_nova` 139.2, `voltaic_arc` 28.9, `thunderfall` 17.4 | 200.8 | 386.3 |
 | Warrior, sword and shield | `cleave` 95.2, `stone_eruption` 66.8, `thornline_eruption` 46.6, landing strike 43.2, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 95.2 | 294.8 |
 | Warrior, greatsword | as the sword and shield, `cleave` 122.9 | 122.9 | 322.6 |
 | Archer | `skyfall_volley` 72.2 | 72.2 | 72.2 |
@@ -1575,7 +1575,7 @@ Mage/Warrior: peak `200.8 / 122.9 = 1.63`, kit `368.9 / 322.6 = 1.14`; Warrior/A
 | Class | Ultimate | Pool (existing records) | Pool (new records, R-21.11) |
 |---|---|---|---|
 | Archer | `quickening_gale` | `tide_lance`, `umbral_darts` | `skyfall_volley` |
-| Mage | `pyre_cataclysm` | `cinder_bolt`, `frost_shard`, `voltaic_arc`, `flame_nova` | `glacial_bloom`, `creeping_blight` |
+| Mage | `pyre_cataclysm` | `cinder_bolt`, `frost_shard`, `voltaic_arc`, `flame_nova` | `glacial_bloom`, `creeping_blight`, `thunderfall` |
 | Warrior | `sundering_arc` | `bramble_sweep`, `stone_eruption` | `thornstorm_flurry`, `cleaving_wave`, `wheeling_blade`, `thornline_eruption` |
 
 Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. An evolution (R-10.12) belongs to the class of its ability ingredient. `verdant_maw` belongs to no class and is retired from the creature records (D-469); `bulwark_tide` was removed from the catalogue (D-556). R-10.15's `MVP_STANDARD_ABILITY_COUNT` counts the existing catalogue and is not raised by the new records.
@@ -1647,7 +1647,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 | `CONTAGION_RADIUS_M` | 5.0 | m | R-21.10 |
 | `CONTAGION_MAX_TARGETS` | 3 | count | R-21.10 |
 | `CLASS_POOL_MIN_ABILITIES` | 6 | count | R-21.1 |
-| `ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT` | 0.05 | × | R-21.16 |
+| `ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT` | 0.5 | × | R-21.16 |
 | `ARROW_ATTRIBUTE_POISON_TICK_MULT` | 2.0 | × | R-21.17 |
 
 **R-21.14 — Arrow attributes.** *(owner ruling, `DECISIONS.md` D-591.)* The Archer has an *arrow attribute* slot, separate from the skill slots (R-5.1), that holds at most one attribute. The attributes are records of the attribute registry (`content/arrow-attributes`), each naming its one class: `fire`, `ice`, `lightning` and `poison`, all Archer. Each attribute is offered by one level-up card: a `Special` upgrade (R-10.1) with `maxLevel` 1, `uniquePerRun` true, `classIds` equal to its class (R-21.12) and rarity Rare, so its offer weight is R-10.3's Rare weight with R-10.4 and R-10.13 applied as to any card. Picking a card makes its attribute the active one and replaces the attribute held before; attributes have no levels, and a replaced attribute's card is not offered again in the run (`uniquePerRun`, as a replaced skill does not return under R-10.9's amendment). The active attribute is the attribute of the last attribute card applied (R-10.11's applied counts, which are hashed), so no other state is added. While an attribute is active, every damage instance of the class's basic attack (R-20.6) rolls the attribute's status applications after the ability's own (R-5.14 step 3), at R-21.15's chances, and the basic attack's projectiles gain the attribute's `bounceCount` (R-21.6), whose hops deal R-21.16's reduced damage. The poison attribute's Poison ticks harder (R-21.17). The basic attack's damage, element (Physical) and other numbers are unchanged. The status and bounce values are the attribute records', listed in R-21.15. Presentation: while an attribute is active the basic attack's projectile body glows in the attribute's colour (red fire, blue ice, yellow lightning, green poison), read by render from the snapshot (`22` §4), and the HUD shows the attribute as its own badge beside the skill slots (`08` §6.2). A card's level line reads "Arrow attribute" and, while another attribute is active, its compare row names the attribute it replaces (`08` §7.1).
@@ -2171,7 +2171,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `POOL_SKILL_VFX_CAPACITY` | 160 | instances | R-25.4 |
 | `VFX_IMPACT_COALESCE_S` | 0.05 | s | R-25.4 |
 | `VFX_SKILL_CPU_MS` | 0.30 | ms | R-25.5 |
-| `VFX_SKILL_DRAW_CALLS_MAX` | 32 | draw calls | R-25.5 |
+| `VFX_SKILL_DRAW_CALLS_MAX` | 36 | draw calls | R-25.5 |
 | `VFX_ATLAS_PX` | 512 | px | R-25.5 |
 | `VFX_REDUCED_FLASH_MULT` | 0.3 | × | R-25.6 |
 

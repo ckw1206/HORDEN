@@ -224,9 +224,20 @@ export interface SnapshotBridge {
    * the yaw snaps to the heading.
    */
   update(snapshot: Readonly<RenderSnapshot>, cullDistanceM?: number, dtSeconds?: number): void;
+  /**
+   * Stop drawing the row of `handle` for the next {@link HIDDEN_ROW_S} seconds of frame time. A
+   * killed enemy stays in the snapshot through its `DYING` window (`R-7.6`) while its death ghost
+   * plays, so the live row would draw beside the ghost as a second, standing body.
+   */
+  hide(handle: number): void;
   /** Forget the previous ticks (a new run). */
   reset(): void;
 }
+
+/** How long a hidden row stays hidden, seconds: past the `DYING` window (`R-7.6`, 0.4 s). */
+export const HIDDEN_ROW_S = 1;
+/** Hidden rows at once; a hide past the cap replaces the oldest. */
+const HIDDEN_ROW_MAX = 128;
 
 /** One tick's retained rows. */
 interface TickBlock {
@@ -533,6 +544,12 @@ export function createSnapshotBridge(
     return true;
   }
 
+  // Handles whose live row is not drawn (`SnapshotBridge.hide`), each with its seconds left.
+  const hiddenHandles = new Float64Array(HIDDEN_ROW_MAX);
+  const hiddenLeft = new Float32Array(HIDDEN_ROW_MAX);
+  let hiddenCount = 0;
+  let hiddenNext = 0;
+
   return {
     animator,
     pools,
@@ -542,7 +559,17 @@ export function createSnapshotBridge(
     player,
     stats,
 
+    hide(handle: number): void {
+      if (hiddenCount < HIDDEN_ROW_MAX) hiddenCount += 1;
+      hiddenHandles[hiddenNext] = handle;
+      hiddenLeft[hiddenNext] = HIDDEN_ROW_S;
+      hiddenNext = hiddenNext + 1 === HIDDEN_ROW_MAX ? 0 : hiddenNext + 1;
+    },
+
     reset(): void {
+      hiddenCount = 0;
+      hiddenNext = 0;
+      hiddenLeft.fill(0);
       animator?.reset();
       hasPrev = false;
       hasLast = false;
@@ -609,6 +636,9 @@ export function createSnapshotBridge(
       const gap = lastTick - prevTick;
       const alpha = hasPrev && gap > 1 ? (gap - 1 + alphaTick) / gap : alphaTick;
 
+      if (hiddenCount > 0 && dtSeconds !== undefined && dtSeconds > 0) {
+        for (let k = 0; k < hiddenCount; k += 1) hiddenLeft[k] = hiddenLeft[k]! - dtSeconds;
+      }
       for (let v = 0; v < pools.length; v += 1) {
         pools[v]!.releaseAll();
         farPools[v]?.releaseAll();
@@ -676,6 +706,17 @@ export function createSnapshotBridge(
         if (!Number.isFinite(x + y + z + rotY)) {
           stats.skipped += 1;
           continue;
+        }
+
+        if (hiddenCount > 0) {
+          let hidden = false;
+          for (let k = 0; k < hiddenCount; k += 1) {
+            if (hiddenHandles[k] === handle && hiddenLeft[k]! > 0) {
+              hidden = true;
+              break;
+            }
+          }
+          if (hidden) continue;
         }
 
         const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);

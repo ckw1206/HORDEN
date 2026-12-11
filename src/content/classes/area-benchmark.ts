@@ -100,6 +100,8 @@ const FOOTPRINT: Readonly<Record<DeliveryKind, ((def: AbilityDef) => Footprint) 
   }),
   // A line counts each circle separately in `E`.
   ground_line: (def) => ({ enemies: (def.lineCount ?? 0) * circle(def.radiusM), instances: 1 }),
+  // Each strike is its own circle, hitting once.
+  sky_strike: (def) => ({ enemies: def.projectileCount * circle(def.radiusM), instances: 1 }),
   chain: (def) => ({ enemies: def.chainCount + 1, instances: 1 }),
 };
 

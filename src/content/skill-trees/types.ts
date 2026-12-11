@@ -108,8 +108,8 @@ export function isKind<N extends { readonly kind: TreeNodeKind }, K extends Tree
 /** The deliveries each tuning field is honoured by (`R-22.16`); `cooldownMult` suits every one. */
 export const TUNING_FIELD_DELIVERIES: Readonly<Record<TuningField, readonly DeliveryKind[]>> = {
   rangeAdd: ["projectile"],
-  radiusAdd: ["aoe_burst", "ground_zone", "ground_line", "aura"],
-  projectileCountAdd: ["projectile"],
+  radiusAdd: ["aoe_burst", "ground_zone", "ground_line", "aura", "sky_strike"],
+  projectileCountAdd: ["projectile", "sky_strike"],
   piercingAdd: ["projectile"],
   multiHitTicksAdd: ["melee_arc"],
   critChanceAdd: ["projectile", "melee_arc"],
@@ -119,7 +119,15 @@ export const TUNING_FIELD_DELIVERIES: Readonly<Record<TuningField, readonly Deli
   bounceCountAdd: ["projectile"],
   lineCountAdd: ["ground_line"],
   areaDurationAddS: ["ground_zone"],
-  statusChanceAdd: ["projectile", "aoe_burst", "ground_zone", "ground_line", "chain", "melee_arc"],
+  statusChanceAdd: [
+    "projectile",
+    "aoe_burst",
+    "ground_zone",
+    "ground_line",
+    "sky_strike",
+    "chain",
+    "melee_arc",
+  ],
   cooldownMult: [
     "projectile",
     "melee_arc",
@@ -130,5 +138,6 @@ export const TUNING_FIELD_DELIVERIES: Readonly<Record<TuningField, readonly Deli
     "summon",
     "self_buff",
     "ground_line",
+    "sky_strike",
   ],
 };
