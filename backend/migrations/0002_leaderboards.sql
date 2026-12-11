@@ -348,7 +348,7 @@ begin
     return jsonb_build_object('status', p_verdict);
   end if;
 
-  has_build := coalesce((job.claim ->> 'has_build')::boolean, false);
+  has_build := coalesce((r ->> 'has_build')::boolean, false);
   v := case when r ->> 'mode' = 'classic' then (r ->> 'run_time_s')::double precision
             else (r ->> 'score')::double precision end;
   select * into cur from public.leaderboard_entries

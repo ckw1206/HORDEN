@@ -30,7 +30,7 @@ export interface ReplayReport {
 
 export class ReplayRefusedError extends Error {
   constructor(
-    readonly reason: "content.contentVersion" | "setup" | "too-long",
+    readonly reason: "content-version" | "setup" | "too-long",
     message: string,
   ) {
     super(message);
@@ -49,7 +49,7 @@ export function replayTape(
   const h = tape.header;
   if (h.contentVersion !== content.contentVersion) {
     throw new ReplayRefusedError(
-      "content.contentVersion",
+      "content-version",
       `tape content ${h.contentVersion} is not ${content.contentVersion}`,
     );
   }
