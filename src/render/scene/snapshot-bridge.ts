@@ -78,6 +78,7 @@ import {
   arrowGlowFor,
   arrowGlowIndex,
   createAttachedBodies,
+  liveSetIndex,
   type AttachedBodies,
 } from "@/render/effects";
 import {
@@ -776,7 +777,7 @@ export function createSnapshotBridge(
         if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!, y)) {
           if (visualIndex === projectileVisual) {
             writeProjectileTint(pool.colors, (pool.live - 1) * COLOR_FLOATS, lanes[base + 6]!);
-            const body = PROJECTILE_SET_OF_TINT[lanes[base + 6]!] ?? -1;
+            const body = liveSetIndex(PROJECTILE_SET_OF_TINT[lanes[base + 6]!] ?? -1);
             if (body >= 0) {
               // Face the way the row moved between ticks; a row first seen (or seen after a gap)
               // faces away from the player, where every shot starts.

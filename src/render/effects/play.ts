@@ -39,10 +39,16 @@ const DEATH_PUFF_COLOUR = VFX_COLOUR_TOKENS.indexOf("earth");
 export const SET_ATTACHED: Uint8Array = (() => {
   const out = new Uint8Array(VFX_SETS.length);
   for (const def of ABILITY_DEFS) {
-    const i = vfxSetIndex(def.id);
-    if (i >= 0 && def.deliveryKind === "projectile" && VFX_SETS[i]!.travelS !== undefined) {
-      out[i] = 1;
-    }
+    // The base set and its max-level set (D-652) both ride the projectile.
+    VFX_SETS.forEach((set, i) => {
+      if (
+        (set.skillId === def.id || set.variantOf === def.id) &&
+        def.deliveryKind === "projectile" &&
+        set.travelS !== undefined
+      ) {
+        out[i] = 1;
+      }
+    });
   }
   return out;
 })();

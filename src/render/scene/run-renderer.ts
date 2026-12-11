@@ -261,6 +261,13 @@ export interface RunRenderer {
    */
   setPresentationFrozen?(frozen: boolean): void;
   /**
+   * D-652: the skill `skillId` is at its maximum level (or not): its casts, bodies and impacts draw the
+   * max-level look from now on. A skill with no max-level look is ignored. Render only.
+   */
+  setSkillMaxed?(skillId: string, maxed: boolean): void;
+  /** Forget every max-level mark: no skill draws its max-level look until marked again. */
+  clearSkillsMaxed?(): void;
+  /**
    * Re-measure the host and resize the canvas, the drawing buffer and the camera
    * aspect to match. The renderer also does this by itself whenever the host's size
    * or the device pixel ratio changes, so the canvas always fills the host; calling

@@ -9,7 +9,7 @@
 import { ABILITY_DEFS } from "@/content/abilities";
 import { ARROW_ATTRIBUTE_DEFS } from "@/content/arrow-attributes";
 import { classById } from "@/content/classes";
-import { vfxSetIndex } from "./sets";
+import { baseSetIndex, vfxSetIndex } from "./sets";
 
 /** `R-21.14`: each attribute's glow, sRGB hex: red fire, blue ice, yellow lightning, green poison. */
 export const ARROW_ATTRIBUTE_GLOW: Readonly<Record<string, number>> = {
@@ -46,5 +46,5 @@ export function arrowGlowIndex(id: string | undefined): number {
 
 /** The glow index a body of effect set `set` takes while attribute `glow` is active, or `-1`. */
 export function arrowGlowFor(glow: number, set: number): number {
-  return glow >= 0 && GLOW_SET[glow] === set ? glow : -1;
+  return glow >= 0 && GLOW_SET[glow] === baseSetIndex(set) ? glow : -1;
 }

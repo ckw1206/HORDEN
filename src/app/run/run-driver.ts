@@ -45,6 +45,7 @@ import {
   type LookSettings,
   type RunRenderer,
 } from "@/render/scene";
+import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import { playerHandleOf } from "@/sim/player";
 import { ABILITY_DEFS } from "@/content/abilities";
 import { createAbilityStats, fillAbilityStats } from "@/sim/abilities";
@@ -204,6 +205,27 @@ interface ActiveRun {
   disposed: boolean;
 }
 
+const ABILITY_BY_ID = abilityDefsById(ABILITY_DEFS);
+
+/**
+ * D-652: tell the renderer which owned skills are at their maximum level, so their casts, bodies
+ * and impacts draw the max-level look. Four active slots a frame, no allocation.
+ */
+function markMaxedSkills(sim: Sim, renderer: RunRenderer): void {
+  if (renderer.setSkillMaxed === undefined) return;
+  renderer.clearSkillsMaxed?.();
+  const slots = sim.world.slots;
+  if (slots === null) return;
+  for (let i = 0; i < slots.active.length; i += 1) {
+    const instance = slots.active[i];
+    if (instance === null || instance === undefined) continue;
+    const def = ABILITY_BY_ID.get(instance.defId as string);
+    if (def !== undefined && instance.level >= def.levelMax) {
+      renderer.setSkillMaxed(instance.defId as string, true);
+    }
+  }
+}
+
 /** Build the driver. `host` is the focusable element that holds the canvas and takes input. */
 export function createRunDriver(
   host: HTMLElement,
@@ -347,6 +369,7 @@ export function createRunDriver(
       phaseNow === "PAUSED" || (phaseNow === "LEVEL_UP" && run.gate.hold === "none"),
     );
     store.getState().setHold(run.gate.hold);
+    markMaxedSkills(sim, run.renderer);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
     if (deps.look !== undefined) run.renderer.setLook?.(deps.look());
     // A clamped delta means the gap the springs would have eased across is gone; snap the
