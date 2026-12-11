@@ -9,6 +9,7 @@
  */
 
 import type { VfxColourToken } from "./constants";
+import { MAX_SKILLS, MAX_SKILL_SUFFIX } from "./max-variants";
 import type { VfxShapeKey } from "./shapes";
 
 export type VfxLinger = { lifetimeFrom: "sim" } | { lifetimeFrom: "authored"; lifetimeS: number };
@@ -30,6 +31,8 @@ export interface VfxSetDef {
    * not by the primitive layers; only its per-target impact plays from the pool.
    */
   staged?: true;
+  /** D-652: the skill whose max-level look this set is; absent for an ordinary set. */
+  variantOf?: string;
 }
 
 const SIM: VfxLinger = { lifetimeFrom: "sim" };
@@ -45,7 +48,7 @@ function set(
 }
 
 /** Every authored set, in `22` §3's order. */
-export const VFX_SETS: readonly VfxSetDef[] = [
+const AUTHORED_SETS: readonly VfxSetDef[] = [
   set("swiftshot", "needle", "physical", { castS: 0.06, travelS: 0.2, impactS: 0.12 }),
   set("tide_lance", "spear", "water", { castS: 0.12, travelS: 0.3, impactS: 0.25 }),
   set("umbral_darts", "dart_fan", "shadow", { castS: 0.1, travelS: 0.3, impactS: 0.2 }),
@@ -108,12 +111,54 @@ export const VFX_SETS: readonly VfxSetDef[] = [
   }),
 ];
 
+const BASE_SETS = AUTHORED_SETS;
+/** D-652: each skill with a max-level look gets a second set, `<skillId>_max`, of the same phases. */
+const MAX_SETS: readonly VfxSetDef[] = Object.entries(MAX_SKILLS).map(([skillId, shape]) => {
+  const base = BASE_SETS.find((d) => d.skillId === skillId);
+  if (base === undefined) throw new Error(`render/effects/sets: no set for max skill "${skillId}"`);
+  return {
+    ...base,
+    id: `vfx_${skillId}${MAX_SKILL_SUFFIX}`,
+    skillId: `${skillId}${MAX_SKILL_SUFFIX}`,
+    shape,
+    variantOf: skillId,
+  };
+});
+/** Every set: the authored ones, then each max-level one. */
+export const VFX_SETS: readonly VfxSetDef[] = [...BASE_SETS, ...MAX_SETS];
+
 const BY_SKILL = new Map<string, number>();
 VFX_SETS.forEach((def, i) => BY_SKILL.set(def.skillId, i));
 
-/** The index in {@link VFX_SETS} of the set for `skillId`, or `-1` (enemy attacks, hazards). */
+/** Per set: the index of its max-level set, or `-1`; and whether the run's skill is at max level. */
+const MAX_OF_SET = new Int16Array(VFX_SETS.length).fill(-1);
+for (const def of MAX_SETS) {
+  MAX_OF_SET[BY_SKILL.get(def.variantOf!)!] = BY_SKILL.get(def.skillId)!;
+}
+const MAXED = new Uint8Array(VFX_SETS.length);
+
+/**
+ * D-652: mark the skill `skillId` as at (or below) its max level. From then on `vfxSetIndex` returns
+ * its max-level set. A skill with no max-level look is ignored. Allocates nothing.
+ */
+export function setSkillMaxed(skillId: string, maxed: boolean): void {
+  const i = BY_SKILL.get(skillId);
+  if (i === undefined || MAX_OF_SET[i]! < 0) return;
+  MAXED[i] = maxed ? 1 : 0;
+}
+
+/** Forget every max-level mark (a new run starts at level 1). */
+export function clearSkillsMaxed(): void {
+  MAXED.fill(0);
+}
+
+/**
+ * The index in {@link VFX_SETS} of the set for `skillId`, or `-1` (enemy attacks, hazards): the
+ * skill's max-level set while it is marked maxed (D-652).
+ */
 export function vfxSetIndex(skillId: string): number {
-  return BY_SKILL.get(skillId) ?? -1;
+  const i = BY_SKILL.get(skillId) ?? -1;
+  return i >= 0 && MAXED[i] === 1 ? MAX_OF_SET[i]! : i;
 }
 
 const ELEMENT_TOKEN: Readonly<Record<string, VfxColourToken>> = {
@@ -128,4 +173,16 @@ const ELEMENT_TOKEN: Readonly<Record<string, VfxColourToken>> = {
 /** R-25.2's token for a `DamageDealt.element`; unknown elements read as physical. */
 export function colourTokenOfElement(element: string): VfxColourToken {
   return ELEMENT_TOKEN[element] ?? "physical";
+}
+
+/** D-652: the set to draw for set slot `set`: its max-level set while the skill is marked maxed. */
+export function liveSetIndex(set: number): number {
+  return set >= 0 && MAXED[set] === 1 ? MAX_OF_SET[set]! : set;
+}
+
+/** D-652: the ordinary set of slot `set` (a max-level set's own skill); other slots are unchanged. */
+export function baseSetIndex(set: number): number {
+  if (set < 0) return set;
+  const of = VFX_SETS[set]!.variantOf;
+  return of === undefined ? set : (BY_SKILL.get(of) ?? set);
 }

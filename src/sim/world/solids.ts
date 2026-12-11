@@ -10,6 +10,7 @@
  * keeps the direction `buildSolidSet` infers.
  */
 
+import type { GroundSurface } from "./ground";
 import { StaticSet, type StaticBounds, type StaticVolume } from "./static";
 import { buildSolidSet, type SolidBox, type SolidSet } from "./sweep";
 
@@ -95,5 +96,23 @@ export function staticSetFor(region: StaticRegionGeometry): StaticSet {
   }));
   const built = new StaticSet(region.bounds, region.wallHeightM, volumes);
   staticCache.set(region, built);
+  return built;
+}
+
+const groundCache = new WeakMap<object, GroundSurface>();
+
+/** The walkable surface (platforms and ramps over `floorY`) of `region`, built on first use. */
+export function groundFor(region: RegionGeometry): GroundSurface {
+  const hit = groundCache.get(region);
+  if (hit !== undefined) return hit;
+  const built: GroundSurface = {
+    floorY: region.floorY,
+    elevation: region.elevation.map((p) => ({
+      ...p.aabb,
+      isRamp: p.isRamp,
+      riseAxis: p.riseAxis,
+    })),
+  };
+  groundCache.set(region, built);
   return built;
 }

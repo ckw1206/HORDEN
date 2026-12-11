@@ -285,6 +285,9 @@ function deliverWave(sim: Sim, store: AbilityZoneStore, zone: ZoneRecord): void 
   }
   const list = store.hostiles;
   const radius = zone.stats.radiusM;
+  // D-651: a burst's lingering flames (an `aoe_burst` zone with no wave count) burn for damage only;
+  // the burst already rolled the statuses, so the ticks do not re-roll them.
+  const lingering = (def.lingerDamageMult ?? 0) > 0 && zone.hitsRemaining < 0;
   gatherHostiles(sim, zone.x, zone.z, radius, list);
   for (let i = 0; i < list.count; i += 1) {
     const hit = list.items[i]!;
@@ -300,6 +303,7 @@ function deliverWave(sim: Sim, store: AbilityZoneStore, zone: ZoneRecord): void 
         hit.handle,
         zone.stats.baseDamage,
         zone.stats.critChanceBonus,
+        lingering,
       );
     } else {
       applyStatusesOnly(sim, def, zone.owner, hit.handle);

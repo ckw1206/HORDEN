@@ -43,7 +43,7 @@ _Why: single authoritative conversion point keeps balance numbers readable and r
 - Region 2 gate: the **regional Guardian** `guardian_rootbeast` (R-12, R-13).
 - Region 3 gate: the **final boss** `finalboss_rootheart` (R-12, R-13). Defeating it completes the run.
 
-**R-1.9 — Portal.** On a region's gate clear (or wave-region completion for region 1), a portal spawns at the region's `portalAnchor` (R-13.4). A portal is activated by the player walking into it: being within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S = 0.8` s continuously (charge resets to zero if the player leaves the radius). The player need not stop; the HUD prompt reads "走進傳送門" and the portal's ring fills over the charge (D-650). On activation the run transitions to `REGION_TRANSITION` and the next region loads.
+**R-1.9 — Portal.** On a region's gate clear (or wave-region completion for region 1), a portal spawns at the region's `portalAnchor` (R-13.4). A portal is activated by the player walking into it: being within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S = 0.8` s continuously (charge resets to zero if the player leaves the radius). The player need not stop; the HUD prompt reads "走進傳送門" and the portal's ring fills over the charge (D-650). The charge latches: once it completes the portal holds for `PORTAL_HOLD_TIME_S = 4.0` s, wherever the player stands, and the ring keeps filling; the vacuumed loot (R-23.30) flies to the player during the hold (D-651). On activation, at the end of the hold, the run transitions to `REGION_TRANSITION` and the next region loads.
 
 **R-1.10 — Between-region reward.** On each portal entry the player is granted a **region clear reward**: a level-up choice (R-9.8) is forced, and `ESSENCE_REGION_CLEAR = 20` Essence is banked (R-15.3). Regions 2 and 3 additionally apply their difficulty step (R-13.6). The region clear reward is granted once per portal entry, so a Classic run grants it exactly twice (region 1 to region 2, and region 2 to region 3); the third region is the final-boss region and is rewarded by the run-completion reward (R-15.3), not by a third region-clear award.
 
@@ -1061,6 +1061,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `ELITE_WAVE_GUARANTEED_ELITES` | 1 | count | R-1.7 |
 | `PORTAL_ACTIVATION_RADIUS_M` | 3.0 | m | R-1.9 |
 | `PORTAL_CHARGE_TIME_S` | 0.8 | s | R-1.9 |
+| `PORTAL_HOLD_TIME_S` | 4.0 | s | R-1.9 |
 | `ESSENCE_REGION_CLEAR` | 20 | Essence | R-1.10 |
 | `SURVIVAL_ELITE_PERIOD_S` | 60 | s | R-1.12 |
 | `SURVIVAL_ELITE_BUDGET_MULT` | 2.0 | × | R-1.12 |
@@ -1531,7 +1532,7 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 | `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
 | `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
 
-**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the sword and shield): damage per hit Warrior sword and shield `28 × 1.20 = 33.6` and greatsword `28 × 1.45 = 40.6` above Archer `32`; the Mage `36 × 1.1333 = 40.8` per hit is highest, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior sword and shield `1.38 / 1.00 = 1.38/s`, greatsword `1.18/s` > Mage `0.6525 / 1.00 = 0.6525/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior sword and shield `46.4`, greatsword `47.9`, Mage `26.6`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the sword and shield): damage per hit Warrior sword and shield `28 × 1.20 = 33.6` and greatsword `28 × 1.45 = 40.6` above Archer `32`; the Mage `44 × 1.1333 = 49.9` per hit is highest, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior sword and shield `1.38 / 1.00 = 1.38/s`, greatsword `1.18/s` > Mage `0.6525 / 1.15 = 0.5674/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior sword and shield `46.4`, greatsword `47.9`, Mage `28.3`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
 
 **R-20.9 — Area benchmark.** The AoE ordering of R-20.5 is also checked on real area damage. For each class (the Warrior once per weapon type) the validator takes every *area tool* of the base kit: the basic attack when its delivery is `melee_arc`, the leap's landing strike (R-21.4), and each class-pool ability at level 1 whose delivery is area-flagged (R-20.4), `melee_arc` or `chain`. The ultimate, evolutions, statuses, crits and knockback are left out. Each tool's *crowd DPS* is `D × m × E / P`:
 - `D`, damage per activation per enemy: `baseDamage` times the instances one enemy in the footprint takes (a zone's `floor(areaDurationS / areaTickIntervalS)` ticks, a flurry's hits; a `ground_line` counts each circle separately in `E`);
@@ -1615,7 +1616,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 | Id | Display name | Class | Delivery / motion | Element | Trigger | Damage | Range / radius | Other |
 |---|---|---|---|---|---|---|---|---|
 | `swiftshot` | Swiftshot | Archer | `projectile` / `straight` | Physical | interval 0.80 | 32 | 18 / — | speed 30 m/s, `nearest` |
-| `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.00 | 36 | 15 / — | speed 14 m/s, Burn 0.20 |
+| `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.15 | 44 | 15 / — | speed 14 m/s, Burn 0.20 |
 | `cleave` | Cleave | Warrior | `melee_arc` | Physical | interval 1.00 | 28 | 2.8 / — | `angleDeg` 120, knockback 3 |
 | `skyfall_volley` | Skyfall Volley | Archer | `ground_zone`, `ground_targeted` | Physical | cooldown 7.0 | 5 per tick | 16 / 4.5 | area 1.5 s, tick 0.25 s |
 | `quickening_gale` | Quickening Gale | Archer | `self_buff` | — | manual (R-5.15) | — | — | 6 s: `basicAttackSpeedPct` +0.60, `moveSpeedPct` +0.15, `evadeChance` +0.15 |

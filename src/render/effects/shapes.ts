@@ -13,6 +13,7 @@
 import type { VfxColourToken } from "./constants";
 import { FLIP, FLIP_FRAMES, L, VFX_FLIPS, VFX_PRIMS } from "./layer";
 import { withLooks } from "./looks";
+import { maxShapes } from "./shapes-max";
 import { STATUS_MOMENT_SHAPES } from "./status-moment-shapes";
 import type { Layer, VfxFlip, VfxPrim } from "./layer";
 
@@ -2372,7 +2373,10 @@ const BASE_SHAPES = {
   status_slow: s({ body: STATUS_SLOW_LAYERS, hit: STATUS_SLOW_LAYERS }),
 } as const satisfies Record<string, ShapeDef>;
 
-export type VfxShapeKey = keyof typeof BASE_SHAPES;
+/** The max-level looks (D-652): each base shape grown, with a golden accent layer. */
+const ALL_SHAPES = { ...BASE_SHAPES, ...maxShapes(BASE_SHAPES) };
+
+export type VfxShapeKey = keyof typeof ALL_SHAPES;
 
 /** Every shape: the authored records with each skill's own cast and impact laid over (`looks`, R-32.3). */
-export const VFX_SHAPES: Readonly<Record<VfxShapeKey, ShapeDef>> = withLooks(BASE_SHAPES);
+export const VFX_SHAPES: Readonly<Record<VfxShapeKey, ShapeDef>> = withLooks(ALL_SHAPES);

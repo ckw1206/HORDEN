@@ -3267,10 +3267,21 @@
 - **Max-level AoE (2.2):** burst, zone, aura and sector AoE already hit everything in their radius (only the technical `HIT_CAPACITY` 320 applies). The one counted AoE is Voltaic Arc's chain; at level 5 it gets `unlimitedTargets` and hits every hostile within its range once.
 - **Mage socket (2.3):** render only. `character-actors` resolves `socket_cast`, `socket_staff_tip`, then `hand_r`, and the bridge lifts the projectile row and its cast effect from that node; the sim muzzle stays at the feet so 3D hit tests keep reaching short enemies. The modular Mage model only has to provide `socket_cast`.
 - **Flame Nova (2.4):** after the burst the ground burns for `areaDurationS` 3.0 s, ticking every 2.0 s at `lingerDamageMult` 0.04 of the burst (`aoe_burst.ts` spawns a second, persistent zone). Lingering ticks skip statuses (`DamageInstance.skipStatuses`), because re-rolling Burn on each tick alone lifted the Mage's win rate from 0.48 to 0.79. The ground layer also drew nothing before: its quad faced down and was back-face culled, so it is now `DoubleSide`.
-- **Ember Mote:** 36 dmg / 1.0 s / 14 m/s becomes 44 dmg / 1.15 s / 17 m/s (R-21.11, R-20.8: 49.9 per hit, 28.3 DPS from 27.0). Bolts are heavier and faster, and DPS rises about 5%.
+- **Ember Mote:** 36 dmg / 1.0 s / 14 m/s becomes 44 dmg / 1.15 s (speed unchanged at 14 m/s: 17 m/s tipped the calibration gates) (R-21.11, R-20.8: 49.9 per hit, 28.3 DPS from 27.0). Bolts are heavier and faster, and DPS rises about 5%.
 - **Balance:** the Mage's win rate band is 0.25 to 0.50 (`tools/balance-probe.mjs --mode bot --build mid --difficulty Normal --creature emberling`, seeds 1-160). dev measures 76/160 = 0.475, so there is almost no headroom. Ember Mote alone: 76/160 = 0.475. Flame Nova flames at 0.3 per 0.5 s: 0.84; at 0.1: 0.67; at 0.04 per 2.0 s: 78/160 = 0.4875 (shipped). The calibration gates (`difficulty-calibration-*`, 40 seeds) pass at this setting; they failed at 0.02 to 0.06 per 0.5-1.5 s. Cutting the burst fails R-20.9's kit score, and cutting health or Burn did not pay for the flames, so the flames are deliberately light and the Ember Mote gain modest.
 - **Moved:** `rich.bin` (run seed `0x0f0f2103` to `0x0f0f2104`, the old seed no longer survives to the boss's last phase), the xplat survival pins (seeds 4, 7, 8, 10), `RANGED_FRAMES_SHA256["emberling"]`, the mid-build winning seeds in `challenge-reward` (2, loss seed 3) and `victory-tick-essence` (6), the portal tests (`PORTAL_TOTAL_TICKS`). The allocation tests under `tests/unit/render` and `engine-mover-allocation` fail on node 22 on clean dev as well.
 - **Reversal:** set `PORTAL_HOLD_TICKS` to 0, drop `lingerDamageMult`, restore Ember Mote 36 / 1.0 / 14.
+
+## D-652: Mage bolt flight height, MAX+N badges, level-scaled Flame Nova ring (owner feedback, 2026-12-11)
+
+- **Bolt:** after leaving the cast socket a Mage projectile row flies at 0.9 m above its sim row (`FLIGHT_HEIGHT_M`), not back at the feet-level row; the ember no longer looks like it runs along the ground. Render only.
+- **MAX+N:** a pick that lands past the ability's MAX reads `MAX+1`, `MAX+2` ... on the level-up card (`滿級+N` in zh).
+- **Flame Nova ring:** the cast cue now carries the level-scaled radius (`CastRecord.radiusM`, read from the player's ability instance), so the ring and flames draw at the real radius.
+- **Flame Nova max range (owner chose +1 m, trim elsewhere):** level 5 adds `radiusAdd` 1.0 (8 m in all). Level 5 alone at +2 m gave 88/160 = 0.55 and +1 m 87/160 = 0.544 (cap 0.50, dev 0.475), so the Flame Nova damage steps are trimmed: level 2 +20% to +10%, level 5 +35% to +15%. Mage probe 72/160 = 0.45, calibration gates green (a +15% level 5 with level 2 kept at +20% passed the probe at 0.4875 but failed the Normal/none gate, 4 of 40).
+- **Reversal:** drop `FLIGHT_HEIGHT_M`'s lift, the badge suffix and the cast radius.
+
+- **Pins moved after the Mage buff and dev merge (CI follow-up):** `control-tape` run seed 1 -> 2 and save-lab seed `a` `0x5ab10002` -> `0x5ab10009` (four kills and score 113 again, `b` unchanged at three and 103; chosen on linux/amd64 over seeds 1 to 14), with `SEED_A` in `m8-save-reload.spec.ts` following.
+
 ## D-660 — The lightning arrow's bounce hops deal 50% (R-21.16)
 
 - **Source:** the owner's answer (2026-12-11) to the question whether the 5% bounce hops of D-597 were a bug: yes, raise them to about 50%.

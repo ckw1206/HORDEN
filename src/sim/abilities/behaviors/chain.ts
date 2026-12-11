@@ -61,6 +61,28 @@ export const chainBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): Beh
         stats.critChanceBonus,
       );
 
+      if (stats.unlimitedTargets) {
+        // D-651: max level lifts the target cap: every hostile within range is struck once.
+        gatherHostiles(sim, area.originX, area.originZ, stats.range, list);
+        for (let i = 0; i < list.count; i += 1) {
+          const hit = list.items[i]!;
+          if (hit.handle === area.targetHandle) continue;
+          const dx = hit.x - area.originX;
+          const dz = hit.z - area.originZ;
+          const reach = stats.range + hit.radius;
+          if (dx * dx + dz * dz > reach * reach) continue;
+          enqueuePlayerHit(
+            sim,
+            def,
+            area.ownerHandle,
+            hit.handle,
+            stats.baseDamage,
+            stats.critChanceBonus,
+          );
+        }
+        return instance.cadenceTicks;
+      }
+
       const jumps =
         stats.chainCount < CHAIN_HIT_CAPACITY - 1 ? stats.chainCount : CHAIN_HIT_CAPACITY - 1;
       const rangeSq = stats.chainRangeM * stats.chainRangeM;

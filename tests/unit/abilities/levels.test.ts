@@ -43,10 +43,11 @@ describe("level-scaled stats equal the track's exact values (04 §6.1)", () => {
     expect(stats(cinderBolt, 5).baseDamage).toBeCloseTo(28 * 1.2 * 1.35, 10);
   });
 
-  it("flame_nova: L3 radius +1, L5 damage x1.2 x1.35, cooldown x0.85 from L4", () => {
+  it("flame_nova: L3 radius +1, L5 damage x1.1 x1.15 and radius +1, cooldown x0.85 from L4", () => {
     expect(stats(flameNova, 2).radiusM).toBe(6);
     expect(stats(flameNova, 3).radiusM).toBe(7);
-    expect(stats(flameNova, 5).baseDamage).toBeCloseTo(26 * 1.2 * 1.35, 10);
+    expect(stats(flameNova, 5).baseDamage).toBeCloseTo(26 * 1.1 * 1.15, 10);
+    expect(stats(flameNova, 5).radiusM).toBe(8);
     expect(createAbilityInstance(flameNova, 0, 3).cadenceTicks).toBe(360);
     expect(createAbilityInstance(flameNova, 0, 4).cadenceTicks).toBe(306);
     const grown = createAbilityInstance(flameNova, 0, 1);
@@ -130,7 +131,7 @@ describe("a level changes what the sim does (R-10.7)", () => {
       return damageEvents(h.drainEvents(), unit)[0]!.amount;
     };
     expect(run(1)).toBe(26);
-    expect(run(5)).toBeCloseTo(26 * 1.2 * 1.35, 6);
+    expect(run(5)).toBeCloseTo(26 * 1.1 * 1.15, 6);
   });
 });
 

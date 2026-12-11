@@ -51,6 +51,8 @@ export interface SkillCastInfo {
   readonly targetHandle: number;
   /** The skill is at its maximum level (its maximum-level look draws). */
   readonly maxed?: boolean;
+  /** The cast's level-scaled radius in metres, or absent/0 to use the record's base (D-652). */
+  readonly radiusM?: number;
 }
 
 /** One `StatusApplied` or `StatusExpired`, for the status looks (`R-30.7`). */
@@ -260,6 +262,13 @@ export interface RunRenderer {
    * has stopped the sim, so nothing visual ages out behind the overlay. Presentation only.
    */
   setPresentationFrozen?(frozen: boolean): void;
+  /**
+   * D-652: the skill `skillId` is at its maximum level (or not): its casts, bodies and impacts draw the
+   * max-level look from now on. A skill with no max-level look is ignored. Render only.
+   */
+  setSkillMaxed?(skillId: string, maxed: boolean): void;
+  /** Forget every max-level mark: no skill draws its max-level look until marked again. */
+  clearSkillsMaxed?(): void;
   /**
    * Re-measure the host and resize the canvas, the drawing buffer and the camera
    * aspect to match. The renderer also does this by itself whenever the host's size

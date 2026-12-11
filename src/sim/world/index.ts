@@ -37,7 +37,7 @@ export {
 } from "./sweep";
 export type { SolidBox, SolidSet, SweepAxis } from "./sweep";
 
-export { enemySolidsFor, solidsFor, staticSetFor } from "./solids";
+export { enemySolidsFor, groundFor, solidsFor, staticSetFor } from "./solids";
 export type { RegionGeometry, StaticRegionGeometry } from "./solids";
 export { enemyMoveBackend, setEnemyMoveBackend } from "./move-backend";
 export type { EnemyMoveBackend } from "./move-backend";

@@ -78,8 +78,8 @@ const ROWS: readonly ClassRow[] = [
     basicId: "ember_mote",
     speedPct: -0.3475,
     damagePct: 0.1333,
-    basicDamage: 36,
-    basicInterval: 1.0,
+    basicDamage: 44,
+    basicInterval: 1.15,
   },
   {
     creature: "thornback",
