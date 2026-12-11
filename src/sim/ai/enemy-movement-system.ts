@@ -56,7 +56,15 @@ import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { loadRegion } from "@/content/maps";
 import type { Sim } from "../bootstrap";
-import { isActive, slowMagnitude, type HealthRecord, type StatusStore } from "../combat";
+import {
+  SHOCK_PARALYSIS_ACTION_RATE,
+  SHOCK_PARALYSIS_TICKS_ON,
+  SHOCK_PARALYSIS_TICKS_PERIOD,
+  isActive,
+  slowMagnitude,
+  type HealthRecord,
+  type StatusStore,
+} from "../combat";
 import {
   enemyMoveBackend,
   enemySolidsFor,
@@ -236,7 +244,12 @@ function runEnemyAi(sim: Sim): void {
     // R-7.6: a dying or invulnerable entity does not move or act.
     if (health !== undefined && !isEntityActive(health, record.handle, tick)) continue;
 
-    tickAttackTimers(record);
+    // R-8.3: a paralysed (Shock) enemy's attack timers advance on 3 of every 5 ticks.
+    const container0 = statuses?.peek(record.handle);
+    const paralysed = container0 !== undefined && container0.isParalysed();
+    if (!paralysed || tick % SHOCK_PARALYSIS_TICKS_PERIOD < SHOCK_PARALYSIS_TICKS_ON) {
+      tickAttackTimers(record);
+    }
 
     // R-8.9/R-8.3: a stunned or frozen enemy loses its wind-up and neither
     // thinks nor moves; its cooldown keeps ticking (above).
@@ -273,7 +286,10 @@ function runEnemyAi(sim: Sim): void {
     // --- application: `R-11.8`'s pipeline, every tick ---
     // R-8.3: the strongest live Slow scales the enemy's movement speed.
     const container = statuses?.peek(record.handle);
-    const speedMult = container === undefined ? 1 : 1 - slowMagnitude(container);
+    let speedMult = container === undefined ? 1 : 1 - slowMagnitude(container);
+    // R-8.3: paralysis (Shock) cuts movement to its action rate; the stronger of it and Slow wins.
+    if (paralysed && speedMult > SHOCK_PARALYSIS_ACTION_RATE)
+      speedMult = SHOCK_PARALYSIS_ACTION_RATE;
     applyMovement(scratch, record, env, selfX, selfZ, transform, velocity, index, speedMult);
     record.lastTick = tick;
   }

@@ -64,7 +64,7 @@ const EN = {
   /** H13 chip words, one per `StatusKind` (`03` §9). */
   statusBurn: "Burn",
   statusSlow: "Slow",
-  statusShock: "Shock",
+  statusShock: "Paralysis",
   statusPoison: "Poison",
   statusFreeze: "Freeze",
   statusVulnerability: "Vulnerable",
@@ -108,7 +108,7 @@ export const HUD_CATALOG = defineCatalog(EN, {
   statuses: "狀態效果",
   statusBurn: "點燃",
   statusSlow: "減速",
-  statusShock: "感電",
+  statusShock: "麻痺",
   statusPoison: "中毒",
   statusFreeze: "冰凍",
   statusVulnerability: "易傷",

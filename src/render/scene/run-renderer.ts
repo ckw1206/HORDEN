@@ -49,6 +49,8 @@ export interface SkillCastInfo {
   readonly z: number;
   /** The packed handle of the cast's target; a handle that is not drawn aims along the player. */
   readonly targetHandle: number;
+  /** The skill is at its maximum level (its maximum-level look draws). */
+  readonly maxed?: boolean;
 }
 
 /** One `StatusApplied` or `StatusExpired`, for the status looks (`R-30.7`). */
