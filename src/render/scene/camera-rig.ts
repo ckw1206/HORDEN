@@ -565,3 +565,12 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
     },
   };
 }
+
+/**
+ * The entity the pivot may lean toward (`R-4.11`): the first living boss, else none. The
+ * ability auto-target (`lockOnHandle`) is deliberately not a camera input; it flips between
+ * monsters constantly and would drag the view with it.
+ */
+export function cameraThreatHandle<T>(bosses: readonly { readonly handle: T }[]): T | null {
+  return bosses.length > 0 ? bosses[0]!.handle : null;
+}

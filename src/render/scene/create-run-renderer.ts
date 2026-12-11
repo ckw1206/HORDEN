@@ -101,7 +101,7 @@ import {
 } from "@/render/world";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import { DASH_DISTANCE_MAX_M } from "@/content/player";
-import { createCameraRig } from "./camera-rig";
+import { cameraThreatHandle, createCameraRig } from "./camera-rig";
 import {
   CAM_FOV_KICK_DASH_DEG,
   CAM_FOV_KICK_LEVEL_DEG,
@@ -1328,15 +1328,12 @@ function assemble(
         }
         dashing = dashNow;
 
-        // R-4.10, R-4.11: the crowd pulls the camera back; a living boss (or the lock-on target)
-        // leans the pivot toward it.
         rig.setDensity(crowdDensity(snapshot.entities, snapshot.entityHandles, player.x, player.z));
-        const threat =
-          snapshot.lockOnHandle !== null
-            ? snapshot.lockOnHandle
-            : snapshot.bosses.length > 0
-              ? snapshot.bosses[0]!.handle
-              : null;
+        // R-4.10, R-4.11: the crowd pulls the camera back; a living boss leans the pivot toward it.
+        // The auto-target the abilities lock onto never moves the camera: it changes every few
+        // frames in a fight, and the view drifting toward whichever monster was picked read as the
+        // camera pointing at monsters by itself.
+        const threat = cameraThreatHandle(snapshot.bosses);
         const threatOn = threat !== null && findEntityPosition(snapshot, threat, threatPoint);
         rig.setThreat(threatOn, threatPoint.x, threatPoint.z);
         if (
