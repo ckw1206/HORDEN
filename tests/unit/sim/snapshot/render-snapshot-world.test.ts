@@ -138,7 +138,7 @@ describe("every published entity kind carries its mesh-kind lane (09 §3.1)", ()
     const projectile = world.stores.byName.get("Projectile") as { liveCount: number };
 
     let checked = false;
-    for (let tick = 0; tick < 900 && !checked; tick += 1) {
+    for (let tick = 0; tick < 1800 && !checked; tick += 1) {
       h.step(1, tape);
       const enemies = countEnemies();
       const orbs = world.progression.orbs.length;

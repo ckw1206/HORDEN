@@ -1616,7 +1616,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 | Id | Display name | Class | Delivery / motion | Element | Trigger | Damage | Range / radius | Other |
 |---|---|---|---|---|---|---|---|---|
 | `swiftshot` | Swiftshot | Archer | `projectile` / `straight` | Physical | interval 0.80 | 32 | 18 / — | speed 30 m/s, `nearest` |
-| `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.15 | 44 | 15 / — | speed 17 m/s, Burn 0.20 |
+| `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.15 | 44 | 15 / — | speed 14 m/s, Burn 0.20 |
 | `cleave` | Cleave | Warrior | `melee_arc` | Physical | interval 1.00 | 28 | 2.8 / — | `angleDeg` 120, knockback 3 |
 | `skyfall_volley` | Skyfall Volley | Archer | `ground_zone`, `ground_targeted` | Physical | cooldown 7.0 | 5 per tick | 16 / 4.5 | area 1.5 s, tick 0.25 s |
 | `quickening_gale` | Quickening Gale | Archer | `self_buff` | — | manual (R-5.15) | — | — | 6 s: `basicAttackSpeedPct` +0.60, `moveSpeedPct` +0.15, `evadeChance` +0.15 |

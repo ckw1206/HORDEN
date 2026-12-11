@@ -39,7 +39,7 @@ export const emberMote: AbilityDef = {
   motion: "homing",
   homingTurnRateRadPerS: 3.5,
   ballistic: false,
-  projectileSpeed: 17,
+  projectileSpeed: 14,
   lifetimeS: 3.0,
 
   baseDamage: 44,
