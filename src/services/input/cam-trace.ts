@@ -6,6 +6,7 @@
  */
 export interface CamTrace {
   mouse(dxPx: number, dyPx: number, yawDelta: number): void;
+  dropped(dxPx: number, dyPx: number): void;
   pad(yawRate: number, pitchRate: number, yawDelta: number): void;
   flush(nowMs: number, aimYaw: number, aimPitch: number, locked: boolean, live: boolean): void;
 }
@@ -27,6 +28,9 @@ export function createCamTrace(win: Window | null | undefined): CamTrace | null 
       mouseEvents += 1;
       mouseDx += dxPx;
       mouseYaw += yawDelta;
+    },
+    dropped(dxPx, dyPx) {
+      console.info(`[camdebug] dropped a glitch mouse event dx=${dxPx} dy=${dyPx}`);
     },
     pad(yawRate, _pitchRate, yawDelta) {
       padYaw += yawDelta;

@@ -80,9 +80,9 @@ describe("Invert Y (`08` §11.1)", () => {
   it("keeps the R-4.2 clamp in both directions while inverted", async () => {
     const { svc, mouse } = await rig();
     svc.setInvertY(true);
-    mouse(0, 1e6);
+    for (let i = 0; i < 40; i += 1) mouse(0, 300);
     expect(svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MIN_RAD);
-    mouse(0, -1e6);
+    for (let i = 0; i < 80; i += 1) mouse(0, -300);
     expect(svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MAX_RAD);
   });
 });

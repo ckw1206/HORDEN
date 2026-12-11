@@ -34,6 +34,9 @@ import type { CreateInputService, InputService, InputServiceDeps } from "./types
 const MAX_LOOK_DT_S = MAX_SUB_STEPS * TICK_DURATION;
 
 /** u32 range for `InputFrame.seq` (R-14.6): the counter wraps rather than leaving it. */
+/** The largest mouse delta, pixels, one event may carry; larger is a glitch (no rulebook ID). */
+const MAX_LOOK_EVENT_PX = 400;
+
 const SEQ_MODULUS = 0x1_0000_0000;
 
 /** The phases in which gameplay input is live (`08` §10.1, R-18.2). */
@@ -151,6 +154,15 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     // Mouse right turns right: with forward `(sin yaw, 0, cos yaw)` (R-14.7), yaw falls to
     // face −X — screen-right at yaw 0 (`09` §5.3).
     // Mouse down raises the eye, a larger pitch (`09` §5.2); Invert Y flips this axis only (`08` §11.1).
+    // A single event this large is a driver or browser glitch (a trace caught one of -1790 px that
+    // turned the view 270 degrees in one frame), never a hand movement: drop it whole.
+    if (
+      Math.abs(event.movementX) > MAX_LOOK_EVENT_PX ||
+      Math.abs(event.movementY) > MAX_LOOK_EVENT_PX
+    ) {
+      trace?.dropped(event.movementX, event.movementY);
+      return;
+    }
     const scale = LOOK_RAD_PER_PIXEL * sensitivity;
     yaw -= event.movementX * scale;
     trace?.mouse(event.movementX, event.movementY, -event.movementX * scale);
@@ -340,7 +352,16 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       target.focus();
       // Platform-default (accelerated) deltas: the delta mode R-4.2's sensitivity is
       // specified against is an open question (`08` § Deferred item 10).
-      await target.requestPointerLock();
+      // Raw (unaccelerated) movement also avoids the OS pointer-acceleration spikes; a browser or
+      // platform without it answers `NotSupportedError`, and the plain lock is asked for instead.
+      try {
+        await (
+          target.requestPointerLock as (options?: { unadjustedMovement?: boolean }) => Promise<void>
+        ).call(target, { unadjustedMovement: true });
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== "NotSupportedError") throw error;
+        await target.requestPointerLock();
+      }
     },
 
     releasePointerLock(): void {
