@@ -8,6 +8,7 @@ import { defineCatalog, resolveStrings, type Locale, type Strings } from "../roo
 export const CLOUD_CATALOG = defineCatalog(
   {
     heading: "Cloud save",
+    caption: "Saved on this device and in the cloud",
     help: "Sign in with Google to keep your progress across devices. The game works without it.",
     signIn: "Sign in with Google",
     signedIn: "Signed in. Your progress syncs automatically.",
@@ -49,6 +50,7 @@ export const CLOUD_CATALOG = defineCatalog(
   },
   {
     heading: "雲端存檔",
+    caption: "儲存於此裝置與雲端",
     help: "使用 Google 登入，即可在不同裝置間保留進度。不登入也能正常遊玩。",
     signIn: "使用 Google 登入",
     signedIn: "已登入。進度會自動同步。",

@@ -82,3 +82,22 @@ describe("cloud catalog", () => {
     for (const key of Object.keys(CLOUD_CATALOG["en-US"])) expect(zh[key], key).toBeTruthy();
   });
 });
+
+describe("SettingsCaption", () => {
+  it("says cloud only while signed in", async () => {
+    const { SettingsCaption } = await import("@/ui/settings/cloud-panel");
+    const render = (state: CloudUiState | undefined) =>
+      renderToStaticMarkup(
+        <SettingsCaption
+          port={state === undefined ? undefined : port(state)}
+          locale="en-US"
+          fallback="Saved on this device"
+        />,
+      );
+    expect(render(undefined)).toBe("Saved on this device");
+    expect(render(CLOUD_IDLE_STATE)).toBe("Saved on this device");
+    expect(render({ ...CLOUD_IDLE_STATE, signedIn: true })).toBe(
+      "Saved on this device and in the cloud",
+    );
+  });
+});

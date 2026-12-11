@@ -13,7 +13,7 @@ import type { ResetProgressOutcome, RunDifficulty, SettingsModel, UiScale } from
 import { Confirm, formatNumber, LaterShelf, LocaleMenu, Notice } from "../root/kit";
 import { subscribeTabStep, useViewportHeight } from "../store";
 import type { SettingsStore } from "../store/settings-store";
-import { CloudRows, privacyHref } from "./cloud-panel";
+import { CloudRows, privacyHref, SettingsCaption } from "./cloud-panel";
 import type { CloudPort } from "./cloud-view";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
@@ -522,7 +522,11 @@ export function SettingsPanelView({
           {strings.heading}
         </h2>
         <span className="hz-settings-caption" data-testid="settings-caption">
-          {strings.caption}
+          {cloud === undefined ? (
+            strings.caption
+          ) : (
+            <SettingsCaption port={cloud} locale={settings.locale} fallback={strings.caption} />
+          )}
         </span>
       </header>
       <div className="hz-window-body">

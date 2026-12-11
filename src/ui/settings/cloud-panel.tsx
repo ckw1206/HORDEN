@@ -52,6 +52,33 @@ export interface CloudRowsProps {
   readonly privacyUrl?: string;
 }
 
+/** The settings header's caption: the device-only line, or the cloud line while signed in. */
+export function SettingsCaption({
+  port,
+  locale,
+  fallback,
+}: {
+  readonly port: CloudPort | undefined;
+  readonly locale: Locale;
+  readonly fallback: string;
+}) {
+  if (port === undefined) return <>{fallback}</>;
+  return <CloudCaptionText port={port} locale={locale} fallback={fallback} />;
+}
+
+function CloudCaptionText({
+  port,
+  locale,
+  fallback,
+}: {
+  readonly port: CloudPort;
+  readonly locale: Locale;
+  readonly fallback: string;
+}) {
+  const state = useCloudState(port);
+  return <>{state.signedIn ? cloudStrings(locale).caption : fallback}</>;
+}
+
 /** Sign-in or status, sync, delete, privacy: the whole Cloud save block of the Progress section. */
 export function CloudRows({ port, locale, privacyUrl = "privacy.html" }: CloudRowsProps) {
   const state = useCloudState(port);
