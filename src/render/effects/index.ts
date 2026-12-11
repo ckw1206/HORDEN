@@ -65,7 +65,15 @@ export type { AttachedBodies } from "./attached";
 export type { VfxColourToken, VfxPhase } from "./constants";
 export { PRIM_AXIS, VFX_BURSTS, VFX_MUZZLES, VFX_PRIMS, VFX_SHAPES, VFX_SPRITES } from "./shapes";
 export type { Layer, ShapeDef, VfxPrim, VfxShapeKey } from "./shapes";
-export { VFX_SETS, colourTokenOfElement, vfxSetIndex } from "./sets";
+export {
+  VFX_SETS,
+  clearSkillsMaxed,
+  baseSetIndex,
+  colourTokenOfElement,
+  liveSetIndex,
+  setSkillMaxed,
+  vfxSetIndex,
+} from "./sets";
 export type { VfxLinger, VfxSetDef } from "./sets";
 export { createEffectPool } from "./pool";
 export type { EffectPool } from "./pool";

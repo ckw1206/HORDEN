@@ -78,6 +78,7 @@ import {
   arrowGlowFor,
   arrowGlowIndex,
   createAttachedBodies,
+  liveSetIndex,
   type AttachedBodies,
 } from "@/render/effects";
 import {
@@ -216,6 +217,12 @@ export interface SnapshotBridge {
   readonly attached: AttachedBodies;
   /** The player's pose from the last update. */
   readonly player: Readonly<PlayerPose>;
+  /**
+   * D-651: a player projectile leaves the cast socket (the Mage's staff hand), not the feet. The
+   * sim's muzzle stays at the caster's feet, so a projectile row is drawn `liftM` higher, easing
+   * back to its flight height over `fadeM` metres from the player. `liftM` 0 draws as published.
+   */
+  readonly launch: { liftM: number; fadeM: number };
   readonly stats: Readonly<BridgeStats>;
   /**
    * Rebuild every pool from `snapshot`, interpolating with `snapshot.alpha`. Rows farther
@@ -224,9 +231,20 @@ export interface SnapshotBridge {
    * the yaw snaps to the heading.
    */
   update(snapshot: Readonly<RenderSnapshot>, cullDistanceM?: number, dtSeconds?: number): void;
+  /**
+   * Stop drawing the row of `handle` for the next {@link HIDDEN_ROW_S} seconds of frame time. A
+   * killed enemy stays in the snapshot through its `DYING` window (`R-7.6`) while its death ghost
+   * plays, so the live row would draw beside the ghost as a second, standing body.
+   */
+  hide(handle: number): void;
   /** Forget the previous ticks (a new run). */
   reset(): void;
 }
+
+/** How long a hidden row stays hidden, seconds: past the `DYING` window (`R-7.6`, 0.4 s). */
+export const HIDDEN_ROW_S = 1;
+/** Hidden rows at once; a hide past the cap replaces the oldest. */
+const HIDDEN_ROW_MAX = 128;
 
 /** One tick's retained rows. */
 interface TickBlock {
@@ -335,6 +353,9 @@ export function createSnapshotBridge(
   let classLane: number = playerVisual;
   const xpOrbVisual: number = MESH_KIND.XP_ORB;
   const projectileVisual: number = MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
+  /** Height a launched Mage bolt keeps above its sim row after leaving the hand, metres. */
+  const FLIGHT_HEIGHT_M = 0.9;
+  const launch = { liftM: 0, fadeM: 5 };
 
   let prev = createTickBlock(rowCapacity);
   let last = createTickBlock(rowCapacity);
@@ -533,6 +554,12 @@ export function createSnapshotBridge(
     return true;
   }
 
+  // Handles whose live row is not drawn (`SnapshotBridge.hide`), each with its seconds left.
+  const hiddenHandles = new Float64Array(HIDDEN_ROW_MAX);
+  const hiddenLeft = new Float32Array(HIDDEN_ROW_MAX);
+  let hiddenCount = 0;
+  let hiddenNext = 0;
+
   return {
     animator,
     pools,
@@ -540,9 +567,20 @@ export function createSnapshotBridge(
     shadows,
     attached,
     player,
+    launch,
     stats,
 
+    hide(handle: number): void {
+      if (hiddenCount < HIDDEN_ROW_MAX) hiddenCount += 1;
+      hiddenHandles[hiddenNext] = handle;
+      hiddenLeft[hiddenNext] = HIDDEN_ROW_S;
+      hiddenNext = hiddenNext + 1 === HIDDEN_ROW_MAX ? 0 : hiddenNext + 1;
+    },
+
     reset(): void {
+      hiddenCount = 0;
+      hiddenNext = 0;
+      hiddenLeft.fill(0);
       animator?.reset();
       hasPrev = false;
       hasLast = false;
@@ -609,6 +647,9 @@ export function createSnapshotBridge(
       const gap = lastTick - prevTick;
       const alpha = hasPrev && gap > 1 ? (gap - 1 + alphaTick) / gap : alphaTick;
 
+      if (hiddenCount > 0 && dtSeconds !== undefined && dtSeconds > 0) {
+        for (let k = 0; k < hiddenCount; k += 1) hiddenLeft[k] = hiddenLeft[k]! - dtSeconds;
+      }
       for (let v = 0; v < pools.length; v += 1) {
         pools[v]!.releaseAll();
         farPools[v]?.releaseAll();
@@ -678,7 +719,30 @@ export function createSnapshotBridge(
           continue;
         }
 
+        if (hiddenCount > 0) {
+          let hidden = false;
+          for (let k = 0; k < hiddenCount; k += 1) {
+            if (hiddenHandles[k] === handle && hiddenLeft[k]! > 0) {
+              hidden = true;
+              break;
+            }
+          }
+          if (hidden) continue;
+        }
+
         const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);
+        if (visualIndex === projectileVisual && launch.liftM > 0) {
+          const lx = x - player.x;
+          const lz = z - player.z;
+          const from = Math.sqrt(lx * lx + lz * lz);
+          // D-652: the bolt leaves the staff hand and then flies at body height, so it never sinks to the
+          // feet-level sim row on its way to the target.
+          const flight = launch.liftM < FLIGHT_HEIGHT_M ? launch.liftM : FLIGHT_HEIGHT_M;
+          y +=
+            from < launch.fadeM
+              ? flight + (launch.liftM - flight) * (1 - from / launch.fadeM)
+              : flight;
+        }
         if (
           slot < MAX_SNAPSHOT_ROWS &&
           VISUALS[visualIndex]!.cls === "enemy" &&
@@ -754,7 +818,7 @@ export function createSnapshotBridge(
         if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!, y)) {
           if (visualIndex === projectileVisual) {
             writeProjectileTint(pool.colors, (pool.live - 1) * COLOR_FLOATS, lanes[base + 6]!);
-            const body = PROJECTILE_SET_OF_TINT[lanes[base + 6]!] ?? -1;
+            const body = liveSetIndex(PROJECTILE_SET_OF_TINT[lanes[base + 6]!] ?? -1);
             if (body >= 0) {
               // Face the way the row moved between ticks; a row first seen (or seen after a gap)
               // faces away from the player, where every shot starts.

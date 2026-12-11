@@ -25,6 +25,7 @@ import {
   KIND_HAS_GATE,
   PORTAL_ACTIVATION_RADIUS_M,
   PORTAL_CHARGE_TICKS_REQUIRED,
+  PORTAL_TOTAL_TICKS,
   PRESERVED_ACROSS_BOUNDARY,
   REGION_CLEAR_AWARD_COUNT,
   RESET_AT_BOUNDARY,
@@ -263,28 +264,29 @@ describe("sim/stage -- portal charge accrues and resets (R-1.9, 07 §9.3)", () =
     expect(fsm.portalChargeTicks).toBe(1);
     expect(out.inRadius).toBe(true);
     expect(out.activated).toBe(false);
-    expect(out.chargeFraction).toBeCloseTo(1 / PORTAL_CHARGE_TICKS_REQUIRED, 10);
+    expect(out.chargeFraction).toBeCloseTo(1 / PORTAL_TOTAL_TICKS, 10);
 
     tickPortal(fsm, portal, player, out);
     expect(fsm.portalChargeTicks).toBe(2);
-    expect(out.chargeFraction).toBeCloseTo(2 / PORTAL_CHARGE_TICKS_REQUIRED, 10);
+    expect(out.chargeFraction).toBeCloseTo(2 / PORTAL_TOTAL_TICKS, 10);
   });
 
-  it("activates on exactly the PORTAL_CHARGE_TICKS_REQUIRED-th contiguous tick", () => {
+  it("activates on exactly the PORTAL_TOTAL_TICKS-th tick: the walk-in charge, then the hold (D-651)", () => {
     const fsm = classicRun();
     const portal = spawnPortal(REGION_1);
     const out = createPortalTickResult();
 
     let activatedAt = -1;
-    for (let i = 1; i <= PORTAL_CHARGE_TICKS_REQUIRED; i += 1) {
+    for (let i = 1; i <= PORTAL_TOTAL_TICKS; i += 1) {
       const res = tickPortal(fsm, portal, portal.position, out);
       if (res.activated) activatedAt = i;
     }
 
-    expect(activatedAt).toBe(PORTAL_CHARGE_TICKS_REQUIRED);
-    // R-1.9's 1.5 s at TICKS_PER_SECOND = 60.
+    expect(activatedAt).toBe(PORTAL_TOTAL_TICKS);
+    // R-1.9: 0.8 s of walk-in charge plus a 4 s hold at TICKS_PER_SECOND = 60.
     expect(PORTAL_CHARGE_TICKS_REQUIRED).toBe(48);
-    expect(fsm.portalChargeTicks).toBe(48);
+    expect(PORTAL_TOTAL_TICKS).toBe(48 + 240);
+    expect(fsm.portalChargeTicks).toBe(PORTAL_TOTAL_TICKS);
   });
 
   it("RESETS TO ZERO the instant the player leaves the radius (R-1.9)", () => {
@@ -334,8 +336,9 @@ describe("sim/stage -- portal charge accrues and resets (R-1.9, 07 §9.3)", () =
     expect(activated).toBe(false);
     expect(fsm.portalChargeTicks).toBe(47);
 
-    // One more tick reaches 48 and activates.
-    expect(tickPortal(fsm, portal, portal.position, out).activated).toBe(true);
+    // One more tick completes the walk-in charge; the portal latches and the hold runs on.
+    expect(tickPortal(fsm, portal, portal.position, out).activated).toBe(false);
+    expect(fsm.portalChargeTicks).toBe(PORTAL_CHARGE_TICKS_REQUIRED);
   });
 
   it("activates for a player who keeps walking inside the radius, never standing still (R-1.9, D-650)", () => {
@@ -343,7 +346,7 @@ describe("sim/stage -- portal charge accrues and resets (R-1.9, 07 §9.3)", () =
     const portal = spawnPortal(REGION_1);
     const out = createPortalTickResult();
     let activatedAt = -1;
-    for (let i = 1; i <= PORTAL_CHARGE_TICKS_REQUIRED; i += 1) {
+    for (let i = 1; i <= PORTAL_TOTAL_TICKS; i += 1) {
       // A different position every tick: 0.01 m a tick toward the centre from the radius's edge.
       const pos = {
         x: portal.position.x + PORTAL_ACTIVATION_RADIUS_M - 0.01 * i,
@@ -352,7 +355,7 @@ describe("sim/stage -- portal charge accrues and resets (R-1.9, 07 §9.3)", () =
       };
       if (tickPortal(fsm, portal, pos, out).activated) activatedAt = i;
     }
-    expect(activatedAt).toBe(PORTAL_CHARGE_TICKS_REQUIRED);
+    expect(activatedAt).toBe(PORTAL_TOTAL_TICKS);
   });
 
   it("reports no reset when the player was never charged (07 §9.4)", () => {
@@ -738,7 +741,7 @@ describe("sim/stage -- the Classic run graph end to end (07 §11)", () => {
     const portal1 = spawnPortal(REGION_1);
     const tickOut = createPortalTickResult();
     let activated = false;
-    for (let i = 0; i < PORTAL_CHARGE_TICKS_REQUIRED; i += 1) {
+    for (let i = 0; i < PORTAL_TOTAL_TICKS; i += 1) {
       if (tickPortal(fsm, portal1, portal1.position, tickOut).activated) activated = true;
     }
     expect(activated).toBe(true);
@@ -769,7 +772,7 @@ describe("sim/stage -- the Classic run graph end to end (07 §11)", () => {
     // --- Region 2's portal charges. ---
     const portal2 = spawnPortal(REGION_2);
     let activated2 = false;
-    for (let i = 0; i < PORTAL_CHARGE_TICKS_REQUIRED; i += 1) {
+    for (let i = 0; i < PORTAL_TOTAL_TICKS; i += 1) {
       if (tickPortal(fsm, portal2, portal2.position, tickOut).activated) activated2 = true;
     }
     expect(activated2).toBe(true);

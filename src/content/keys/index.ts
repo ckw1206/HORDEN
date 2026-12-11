@@ -96,7 +96,8 @@ export type DeliveryKind =
   | "chain"
   | "summon"
   | "self_buff"
-  | "ground_line";
+  | "ground_line"
+  | "sky_strike";
 
 /**
  * The delivery keys as a runtime list, in `04` §4.1's table order. The
@@ -114,6 +115,7 @@ export const DELIVERY_KINDS: readonly DeliveryKind[] = [
   "summon",
   "self_buff",
   "ground_line",
+  "sky_strike",
 ];
 
 /**
@@ -132,6 +134,7 @@ export const DELIVERY_IS_AREA: Readonly<Record<DeliveryKind, boolean>> = {
   summon: false,
   self_buff: false,
   ground_line: true,
+  sky_strike: true,
 };
 
 /**

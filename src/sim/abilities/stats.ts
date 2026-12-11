@@ -32,6 +32,8 @@ export interface AbilityStats {
   bounceCount: number;
   /** `R-21.8`: circles a `ground_line` places. */
   lineCount: number;
+  /** D-651: a counted area skill hits every hostile in range (its max-level evolution). */
+  unlimitedTargets: boolean;
 }
 
 /** A zeroed {@link AbilityStats}, built once per world or module. */
@@ -51,6 +53,7 @@ export function createAbilityStats(): AbilityStats {
     chainRangeM: 0,
     bounceCount: 0,
     lineCount: 0,
+    unlimitedTargets: false,
   };
 }
 
@@ -74,6 +77,7 @@ export function fillAbilityStats(def: AbilityDef, level: number, out: AbilitySta
   out.chainRangeM = def.chainRangeM;
   out.bounceCount = def.bounceCount;
   out.lineCount = def.lineCount ?? 0;
+  out.unlimitedTargets = false;
   const track = def.upgradeTrack;
   for (let i = 0; i < track.length; i += 1) {
     const entry = track[i]!;
@@ -92,6 +96,7 @@ export function fillAbilityStats(def: AbilityDef, level: number, out: AbilitySta
     if (entry.chainRangeAddM !== undefined) out.chainRangeM += entry.chainRangeAddM;
     if (entry.bounceCountAdd !== undefined) out.bounceCount += entry.bounceCountAdd;
     if (entry.lineCountAdd !== undefined) out.lineCount += entry.lineCountAdd;
+    if (entry.unlimitedTargets === true) out.unlimitedTargets = true;
   }
   out.baseDamage = def.baseDamage * damageMult;
   return out;

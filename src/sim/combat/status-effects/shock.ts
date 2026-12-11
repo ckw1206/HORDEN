@@ -21,6 +21,15 @@ import type { StatusEffectDef, StatusStackArgs, StatusApplyArgs } from "./def";
 export const SHOCK_MAX_STACKS = 3;
 /** `R-8.3` — Shock's base duration, 3.0 s at 60 ticks/s. */
 export const SHOCK_DURATION_TICKS = 180;
+/**
+ * `R-8.3` — a shocked (paralysed, 麻痺) enemy acts at this fraction of its normal rate: it moves at
+ * this fraction of its speed and its attack wind-up, recovery and cooldown timers advance on this
+ * fraction of ticks. Bosses keep their own rules (`R-12.1`).
+ */
+export const SHOCK_PARALYSIS_ACTION_RATE = 0.7;
+/** The timers advance on `SHOCK_PARALYSIS_TICKS_ON` of every `SHOCK_PARALYSIS_TICKS_PERIOD` ticks (7 of 10 = 0.7). */
+export const SHOCK_PARALYSIS_TICKS_ON = 7;
+export const SHOCK_PARALYSIS_TICKS_PERIOD = 10;
 /** `R-8.3` — `SHOCK_ARC_RANGE_M = 4.0` metres. */
 export const SHOCK_ARC_RANGE_M = 4.0;
 /** `R-8.3` — `SHOCK_ARC_DAMAGE_FRACTION = 0.5`. */

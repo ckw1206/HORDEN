@@ -59,6 +59,7 @@ import {
   STATUS_MOMENT,
   type StatusLayerBuffers,
   stunTintAt,
+  clearSkillsMaxed,
   playCast,
   playCritBurst,
   playDashCue,
@@ -66,6 +67,7 @@ import {
   playImpact,
   playLevelUpBurst,
   playLingerAtCast,
+  setSkillMaxed,
   playMark,
   createHitLagQueue,
   createImpactBudget,
@@ -175,7 +177,7 @@ import { createBakedOutlineMaterial, createBakedToonMaterial } from "./baked-ski
 import { createBossActors } from "./boss-actors";
 import { createEnemyActors } from "./enemy-actors";
 import { createCharacterActors } from "./character-actors";
-import { skillFiresAlongAim } from "./skill-action";
+import { skillFiresAlongAim, skillLaunchesProjectile } from "./skill-action";
 import {
   createGradientMap,
   createOutlineMaterial,
@@ -710,6 +712,7 @@ function assemble(
   let lastDrawn: Readonly<RenderSnapshot> | null = null;
   const hitHead: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
   const castTarget: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
+  const castSocket = { x: 0, y: 0, z: 0 };
   // A hit's anchor: the target's head in `snap`, following the run-end clearing (R-24.1, R-28.14).
   const headIn = createHeadLookup(crowdClear);
   const headOf = (handle: number, out: HeadPoint): boolean =>
@@ -1014,6 +1017,8 @@ function assemble(
           const visual = VISUALS[deathRow.lane]!;
           if (visual.cls !== "enemy" || visual.boss) return;
           if (!ghosts.spawn(info.handle, deathRow.lane, bridge.pools, bridge.farPools)) return;
+          // The sim keeps the body through its DYING window: only the ghost draws it from here.
+          bridge.hide(info.handle);
           stats.ghostsSpawned = ghosts.spawned;
           playDeathPuff(effects, deathRow.x, deathRow.y, deathRow.z);
           stats.puffs += 1;
@@ -1047,6 +1052,12 @@ function assemble(
       applyEnemyScale(animator, scale);
     },
 
+    setSkillMaxed(skillId: string, maxed: boolean): void {
+      setSkillMaxed(skillId, maxed);
+    },
+    clearSkillsMaxed(): void {
+      clearSkillsMaxed();
+    },
     setPresentationFrozen(frozen: boolean): void {
       presentationFrozen = frozen;
     },
@@ -1169,12 +1180,36 @@ function assemble(
       // along it; a radial cast with no target keeps its facing.
       const faces = hasTarget || (snap !== null && skillFiresAlongAim(info.skillId));
       characters.cueSkill(info.skillId, faces ? yaw : undefined);
+      // D-651: a Mage's projectile leaves the staff hand, so its cast effect starts there too.
+      let cx = info.x;
+      let cy = info.y;
+      let cz = info.z;
       if (
-        skills.cast(info.skillId, info.x, info.y, info.z, yaw, info.x + dx, info.z + dz, hasTarget)
+        characters.drawnFile === "mage" &&
+        skillLaunchesProjectile(info.skillId) &&
+        characters.castSocket(castSocket)
+      ) {
+        cx = castSocket.x;
+        cy = castSocket.y;
+        cz = castSocket.z;
+      }
+      if (
+        skills.cast(
+          info.skillId,
+          cx,
+          cy,
+          cz,
+          yaw,
+          info.x + dx,
+          info.z + dz,
+          hasTarget,
+          info.maxed === true,
+          info.radiusM ?? 0,
+        )
       ) {
         return;
       }
-      playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
+      playCast(effects, info.skillId, cx, cy, cz, dx, dz, yaw);
       ultimates.cast(info.skillId, info.x, info.y, info.z, yaw);
       playLingerAtCast(
         effects,
@@ -1229,6 +1264,11 @@ function assemble(
       statusTick[0] = snapshot.tick;
       forEachAttackTell(snapshot, tellVisit);
       if (!held) {
+        // D-651: the Mage's shots are drawn from the staff hand's height above the feet.
+        bridge.launch.liftM =
+          characters.drawnFile === "mage" && characters.castSocket(castSocket)
+            ? Math.max(0, castSocket.y - bridge.player.y)
+            : 0;
         bridge.update(snapshot, RENDER_DISTANCE_M, dtSeconds);
         ghosts.step(dtSeconds);
         ghosts.emit(bridge.pools, bridge.farPools, enemies.baked);

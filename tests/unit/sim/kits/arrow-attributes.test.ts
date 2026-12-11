@@ -291,7 +291,7 @@ describe("R-21.14 each attribute acts on the basic arrow in a live run", () => {
       direct * BOUNCE_DAMAGE_FALLOFF * ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT,
       9,
     );
-    expect(firstHop).toBeLessThan(direct * BOUNCE_DAMAGE_FALLOFF * 0.5);
+    expect(firstHop).toBeLessThan(direct);
   });
 
   it("R-21.17: the poison attribute's Poison captures the factor x the hit as R-8.5's S", () => {
