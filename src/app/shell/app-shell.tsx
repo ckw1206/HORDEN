@@ -24,6 +24,7 @@ import {
   stressSceneRequested,
 } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
+import { startCloudSave } from "@/app/cloud";
 import { createAudioHost } from "./audio-host";
 import { mountNotices } from "./notices";
 import { mountPadPump } from "./pad-pump";
@@ -140,6 +141,18 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     secureContext: root.ownerDocument.defaultView?.isSecureContext !== false,
   });
 
+  // Cloud save (`17` §8): absent unless the Supabase variables are set and the save seam can sync.
+  const cloud = startCloudSave({
+    save: deps.save,
+    isRunLive: () => controller.activeRun() !== null,
+    refreshProfile: async () => {
+      controller.hubStore.getState().profileRefreshed(await controller.port.readProfile());
+    },
+    refreshSettings: async () => {
+      controller.settingsStore.getState().replace(await controller.settings.load());
+    },
+  });
+
   const container = root.ownerDocument.createElement("div");
   container.setAttribute("data-hub-host", "");
   root.appendChild(container);
@@ -164,6 +177,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
             loadContent={controller.loadContent}
             onBeginRun={controller.beginRun}
             heartwoods={HEARTWOOD_INFO}
+            cloud={cloud}
           />,
         ),
       () => !disposed,
@@ -180,6 +194,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     dispose() {
       disposed = true;
       window.removeEventListener("pagehide", onPageHide);
+      cloud?.dispose();
       controller.dispose();
       pump.dispose();
       devices.dispose();

@@ -50,6 +50,8 @@ export interface ReconcileReport {
   conflictsResolved: number;
   conflictsDeferred: number;
   refused: number;
+  /** The stores a download changed, so the app can refresh what it shows. */
+  downloadedStores: CloudStore[];
 }
 
 export interface CloudSyncOptions {
@@ -161,6 +163,7 @@ export class CloudSync {
       conflictsResolved: 0,
       conflictsDeferred: 0,
       refused: 0,
+      downloadedStores: [],
     };
     if (!this.allowed()) return report;
     this.setStatus("syncing");
@@ -278,6 +281,7 @@ export class CloudSync {
     const parsed = stored === undefined ? null : parseEnvelopeText(stored);
     this.o.state.set(ref, { rev: remote.rev, hash: parsed?.hash ?? "" });
     report.downloaded++;
+    if (!report.downloadedStores.includes(ref.store)) report.downloadedStores.push(ref.store);
     return true;
   }
 }

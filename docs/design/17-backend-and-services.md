@@ -131,7 +131,7 @@ For each record, compare the local state with `baseRev`'s snapshot and the cloud
 - `profile`: not auto-merged. Currencies, purchases and `lastSettledRunId` are not mergeable without double counting or loss, and R-15.4's idempotency key (`lastSettledRunId`) is per local history. The player sees one prompt with both summaries (Essence, unlocks count, runs settled, last played) and picks **Keep this device** or **Keep cloud**. The loser is written to the local backup store first, so the choice can be undone from a recovery screen.
 - `characters/<id>`: same prompt rule per character, but the default highlight is the record with the higher rank tier, since the rank is monotonic (`12-save.md` §5.5).
 - `settings`: **last writer wins, silently.** Settings are low value and there is no safe merge to prompt about. (Open: whether settings sync at all, §13.)
-- Never auto-delete: no resolution path removes the loser before the local backup write succeeds.
+- Never auto-delete: keeping the cloud copy writes the replaced local copy into the local backup slot first. Keeping this device overwrites the cloud copy (the server holds one row per record), and the dialog says so.
 
 An option the owner may prefer later is a field-wise profile merge (union of unlocks, max of stats and rank, take the higher `lastSettledRunId` side's currency). It is **not recommended for phase 1**: it can mint Essence, and the exact merge needs its own tests and a `12-save.md` rule.
 
@@ -197,3 +197,6 @@ Open items that stay with the owner: sign-in prompt placement (camp screen only 
 - `src/services/cloud/` holds the sync engine (`sync.ts`), the backend interface (`backend.ts`), the Supabase adapter (`supabase-backend.ts`) and the per-record sync state. The engine depends on `CloudBackend` and `CloudSaveStore` interfaces only, so tests use fakes.
 - `SaveService` gained `exportRecord`, `listCharacterIds` and `applyRemote`. `applyRemote` validates the downloaded envelope with the same attempt pipeline a local load uses, writes it through `writeRecordWithRotation` (so the replaced local copy becomes the backup), then reinstalls the cache.
 - Configuration is `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. When either is unset, cloud save is disabled and the game behaves as before.
+- UI: `src/ui/settings/cloud-panel.tsx` adds the Cloud save block to the Settings tab's Progress section (sign-in, status, sync now, sign out, delete my cloud data, privacy link) and `CloudConflictDialog`, mounted in the hub shell so it shows wherever the player is. The UI sees only the `CloudPort` of `cloud-view.ts`; `src/app/cloud/` implements it. Reconcile runs at boot, on sign-in and on "Sync now"; uploads run 15 seconds after a local profile change and every 60 seconds; nothing runs while a run is live. Settings and records re-read after a download.
+- `public/privacy.html` is draft text for the owner to review; its contact line is a placeholder.
+- The Noto Sans TC subset was rebuilt for the new zh-Hant strings (same upstream file, hash recorded in `public/fonts/README.md`).

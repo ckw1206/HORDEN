@@ -1,0 +1,265 @@
+/**
+ * `app/cloud/cloud-controller` — wires the sync engine to the UI's {@link CloudPort}
+ * (`17-backend-and-services.md` §8, §9). L6.
+ *
+ * It owns when things happen: reconcile at boot, on sign-in and on "Sync now"; upload shortly after
+ * a local save changes and on a slow timer; nothing while a run is live (§9.2). It owns the
+ * conflict prompt's lifecycle: the engine asks, the dialog answers.
+ */
+
+import {
+  CloudSync,
+  StoredSyncState,
+  type CloudClient,
+  type CloudSaveStore,
+  type ConflictInfo,
+  type KeyValueStorage,
+  type ReconcileReport,
+} from "@/services/cloud";
+import {
+  CLOUD_IDLE_STATE,
+  type CloudChoice,
+  type CloudConflictSide,
+  type CloudFact,
+  type CloudPort,
+  type CloudUiState,
+} from "@/ui/settings";
+
+export const UPLOAD_DEBOUNCE_MS = 15_000;
+export const UPLOAD_INTERVAL_MS = 60_000;
+
+export interface CloudControllerDeps {
+  readonly client: CloudClient;
+  readonly save: CloudSaveStore;
+  readonly storage: KeyValueStorage;
+  readonly deviceId: string;
+  /** `true` while a run route exists: nothing syncs then (`17` §9.2). */
+  readonly isRunLive: () => boolean;
+  /** Called after a download changed profile or character records, so the hub re-reads them. */
+  readonly refreshProfile: () => Promise<void>;
+  /** Called after a download changed settings. */
+  readonly refreshSettings: () => Promise<void>;
+  /** Subscribe to local profile changes; returns the unsubscribe. */
+  readonly onLocalChange?: (listener: () => void) => () => void;
+  readonly log?: (entry: Record<string, unknown>) => void;
+  readonly setTimer?: (fn: () => void, ms: number) => unknown;
+  readonly clearTimer?: (handle: unknown) => void;
+}
+
+export interface CloudController extends CloudPort {
+  /** Restore any session and reconcile once. Never rejects. */
+  start(): Promise<void>;
+  dispose(): void;
+}
+
+function num(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function rec(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+/** The few figures a player recognises their save by. Absent fields are skipped, never invented. */
+export function conflictFacts(kind: "profile" | "character", payload: unknown): CloudFact[] {
+  const p = rec(payload);
+  const facts: CloudFact[] = [];
+  const add = (key: CloudFact["key"], value: number | null) => {
+    if (value !== null) facts.push({ key, value });
+  };
+  if (kind === "profile") {
+    add("essence", num(rec(p.currency).essenceBalance));
+    add("gold", num(rec(p.currency).goldBalance));
+    const owned = rec(p.unlocks).ownedCreatureIds;
+    add("heroes", Array.isArray(owned) ? owned.length : null);
+    add("runs", num(p.lastSettledRunId));
+  } else {
+    add("bestScore", num(p.bestRunScore));
+    add("runs", num(p.runsCompleted));
+    add("tier", num(p.tier));
+  }
+  return facts;
+}
+
+function side(
+  kind: "profile" | "character",
+  e: { updatedAt: number; payload: unknown },
+): CloudConflictSide {
+  return { updatedAt: e.updatedAt, facts: conflictFacts(kind, e.payload) };
+}
+
+export function createCloudController(deps: CloudControllerDeps): CloudController {
+  const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+  const clearTimer = deps.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  let state: CloudUiState = CLOUD_IDLE_STATE;
+  const listeners = new Set<() => void>();
+  let sync: CloudSync | null = null;
+  let syncState: StoredSyncState | null = null;
+  let offStatus: (() => void) | null = null;
+  let pendingConflict: ((choice: CloudChoice) => void) | null = null;
+  let debounce: unknown = null;
+  let interval: unknown = null;
+  let disposed = false;
+  const unsubs: Array<() => void> = [];
+
+  function set(patch: Partial<CloudUiState>): void {
+    state = { ...state, ...patch };
+    for (const l of listeners) l();
+  }
+
+  async function afterReport(report: ReconcileReport): Promise<void> {
+    try {
+      if (report.downloadedStores.includes("settings")) await deps.refreshSettings();
+      if (
+        report.downloadedStores.includes("profile") ||
+        report.downloadedStores.includes("characters")
+      ) {
+        await deps.refreshProfile();
+      }
+    } catch (error) {
+      deps.log?.({ where: "cloud-controller", refreshFailed: String(error) });
+    }
+  }
+
+  function resolveConflict(info: ConflictInfo): Promise<CloudChoice> {
+    return new Promise<CloudChoice>((resolve) => {
+      pendingConflict = (choice) => {
+        pendingConflict = null;
+        set({ conflict: null });
+        resolve(choice);
+      };
+      const kind = info.ref.store === "characters" ? "character" : "profile";
+      set({
+        conflict: { kind, local: side(kind, info.local), remote: side(kind, info.remote) },
+      });
+    });
+  }
+
+  async function reconcile(): Promise<void> {
+    if (sync === null) return;
+    set({ busy: true });
+    try {
+      await afterReport(await sync.reconcile());
+    } finally {
+      set({ busy: false });
+    }
+  }
+
+  function scheduleUpload(): void {
+    if (sync === null || debounce !== null) return;
+    debounce = setTimer(() => {
+      debounce = null;
+      void sync?.uploadDirty();
+    }, UPLOAD_DEBOUNCE_MS);
+  }
+
+  function attach(userId: string): void {
+    detach();
+    syncState = new StoredSyncState(deps.storage, userId);
+    sync = new CloudSync({
+      client: deps.client,
+      store: deps.save,
+      state: syncState,
+      deviceId: deps.deviceId,
+      resolveConflict,
+      canSync: () => !deps.isRunLive(),
+      ...(deps.log === undefined ? {} : { log: deps.log }),
+    });
+    offStatus = sync.onStatus((status) => set({ status }));
+    set({ signedIn: true, status: "idle", message: null });
+    interval = setTimer(function tick() {
+      void sync?.uploadDirty();
+      interval = setTimer(tick, UPLOAD_INTERVAL_MS);
+    }, UPLOAD_INTERVAL_MS);
+  }
+
+  function detach(): void {
+    offStatus?.();
+    offStatus = null;
+    if (debounce !== null) clearTimer(debounce);
+    if (interval !== null) clearTimer(interval);
+    debounce = null;
+    interval = null;
+    pendingConflict?.("later");
+    sync = null;
+    syncState = null;
+    set({ signedIn: false, status: "idle", conflict: null });
+  }
+
+  unsubs.push(
+    deps.client.onSessionChange((session) => {
+      if (disposed) return;
+      if (session) {
+        if (sync === null) {
+          attach(session.userId);
+          void reconcile();
+        }
+      } else if (sync !== null) {
+        detach();
+      }
+    }),
+  );
+  const offLocal = deps.onLocalChange?.(scheduleUpload);
+  if (offLocal) unsubs.push(offLocal);
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    async start() {
+      try {
+        const session = await deps.client.getSession();
+        if (session && !disposed && sync === null) {
+          attach(session.userId);
+          await reconcile();
+        }
+      } catch (error) {
+        deps.log?.({ where: "cloud-controller", startFailed: String(error) });
+      }
+    },
+    signIn() {
+      set({ busy: true, message: null });
+      deps.client.signInWithGoogle().catch((error: unknown) => {
+        deps.log?.({ where: "cloud-controller", signInFailed: String(error) });
+        set({ busy: false, message: "signInFailed" });
+      });
+    },
+    signOut() {
+      set({ busy: true });
+      deps.client.signOut().then(
+        () => set({ busy: false }),
+        () => set({ busy: false }),
+      );
+      // the session-change listener detaches; do it here too in case the provider is quiet
+      if (sync !== null) detach();
+    },
+    syncNow() {
+      void reconcile();
+    },
+    deleteData() {
+      set({ busy: true, message: null });
+      deps.client.deleteAllData().then(
+        () => {
+          syncState?.clear();
+          detach();
+          set({ busy: false, message: "deleted" });
+        },
+        (error: unknown) => {
+          deps.log?.({ where: "cloud-controller", deleteFailed: String(error) });
+          set({ busy: false, message: "deleteFailed" });
+        },
+      );
+    },
+    resolveConflict(choice) {
+      pendingConflict?.(choice);
+    },
+    dispose() {
+      disposed = true;
+      detach();
+      for (const u of unsubs) u();
+      listeners.clear();
+    },
+  };
+}
