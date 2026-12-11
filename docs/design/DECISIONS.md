@@ -3259,6 +3259,14 @@
 - **Reversal:** revert the commit.
 - **Runner (2026-12-10, owner):** hosted runners are billing-blocked, so CI runs on the owner's self-hosted runner, an arm64 Ubuntu Docker container on a Mac M4, through the D-564 variables: `CI_RUNNER_LABELS` = `["self-hosted","Linux","ARM64"]` and `CI_BROWSER_MAX_PARALLEL` = `1`. This supersedes D-605's "variables stay unset" while the block lasts; deleting the variables returns CI to `ubuntu-latest`. The jobs keep `container: node:26.13.0-slim`, so the runner needs a Docker daemon whose work folder has the same path on the host and in the runner container. The golden fixtures were recorded on x64; the first arm64 run of `check` shows whether any hash differs.
 
+## D-654 — Skill hits land with their effect; impact effects thin with the crowd (R-25.3, R-25.4)
+
+- **Context:** a melee arc, a ground line and a ground zone deal their damage on the firing tick, while their set draws a cast and flight for `castS + travelS` first, so the damage number, the flash and the impact appeared up to 0.2 s before the drawn attack connected. A wide hit on a dense crowd also started one impact per body in one frame.
+- **Decision:** `render/effects/hit-lag` holds the number, flash and impact of such a hit for `castS + travelS` of its set (capped at `HIT_LAG_MAX_S`), in a 256-entry ring; a full ring plays the oldest early. A projectile, a layered skill and a staged ultimate play at once. `render/effects/impact-budget` limits the per-target impacts one frame starts from 16 (40 enemies drawn or fewer) down to 4 (240 or more); a critical or boss hit is exempt, and numbers and flashes are never budgeted.
+- **Why render-side:** the sim, its events and every golden hash are untouched, and the abilities' gameplay values stay as authored.
+- **Owner to confirm:** the budget values (16, 4, 40, 240) are a smallest-reversible choice with no rulebook row yet; they are `impact-budget`'s constants.
+- **Reversal:** revert the commit.
+
 ## D-651: P1 gameplay and loot — portal hold, loot settle, max-level Voltaic Arc, Mage cast socket, Flame Nova flames, Ember Mote (owner feedback, 2026-12-11)
 
 - **Source:** the owner's feedback doc (items 1.3, 2.2, 2.3, 2.4, 4.3) and the follow-up "make the Mage's default attack more powerful".
