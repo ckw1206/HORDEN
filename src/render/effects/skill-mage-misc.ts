@@ -35,7 +35,7 @@ const STRANDS = 3;
 const SEGS = 20;
 
 /** A ribbon bundle: three strands of `SEGS` segments; `position = (along, side, strand)`. */
-function ribbonBundle(): BufferGeometry {
+export function ribbonBundle(): BufferGeometry {
   const pos: number[] = [];
   const idx: number[] = [];
   for (let k = 0; k < STRANDS; k += 1) {
@@ -55,24 +55,34 @@ function ribbonBundle(): BufferGeometry {
   return g;
 }
 
-const ARC_LIFE_S = 0.26;
+export const ARC_LIFE_S = 0.26;
 
-/** The jagged strand: `aO` is the start, `aA.xyz` the end; the jag re-rolls ~28 times a second. */
-const ARC_VERTEX = /* glsl */ `${SKILL_VERTEX_HEAD}varying float vSide;varying float vStrand;varying float vAlong;
-void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=vAge/${ARC_LIFE_S.toFixed(2)};vSide=position.y;vStrand=position.z;vAlong=position.x;
+/**
+ * The jagged strand: `aO` is the start, `aA.xyz` the end; the jag re-rolls ~28 times a second.
+ * `life` seconds, `width` and `fork` the half-widths of the main and side strands, `jag` the cap on the jag in metres.
+ */
+export const arcVertex = (
+  life: number,
+  width: number,
+  fork: number,
+  jag: number,
+): string => /* glsl */ `${SKILL_VERTEX_HEAD}varying float vSide;varying float vStrand;varying float vAlong;
+void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=vAge/${life.toFixed(2)};vSide=position.y;vStrand=position.z;vAlong=position.x;
  if(vAge<0.||vT>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec3 A=aO.xyz;vec3 d=aA.xyz-A;float len=length(d);vec3 f=len>1e-3?d/len:vec3(0.,0.,1.);
  vec3 n1=cross(f,vec3(0.,1.,0.));float l1=length(n1);n1=l1>1e-4?n1/l1:vec3(1.,0.,0.);vec3 n2=cross(f,n1);
  float s=position.x;float k=position.z;float roll=floor(uTime*28.);
  float j1=(vnoise(vec3(s*12.,k*7.+aSeed.x*10.,roll))-.5)*2.;float j2=(vnoise(vec3(s*12.+9.,k*7.+aSeed.y*10.,roll))-.5)*2.;
- float amp=min(len*.07,.45)*sin(3.14159*s)*(k<.5?1.:1.4);
+ float amp=min(len*.07,${jag.toFixed(2)})*sin(3.14159*s)*(k<.5?1.:1.4);
  vec3 off=n1*j1*amp+n2*j2*amp;
  if(k>.5){float sf=clamp((s-.35)/.65,0.,1.);off+=(n1*(k<1.5?1.:-1.)+n2*.6)*sf*sf*len*.1;}
  vec3 p=A+d*s+off;vec3 toCam=cameraPosition-p;vec3 side=cross(f,toCam);float sl=length(side);side=sl>1e-4?side/sl:vec3(0.,1.,0.);
- float w=(k<.5?.07:.035);p+=side*position.y*w;
+ float w=(k<.5?${width.toFixed(3)}:${fork.toFixed(3)});p+=side*position.y*w;
  vec4 mv=viewMatrix*vec4(p,1.);vZ=mv.z;gl_Position=projectionMatrix*mv;}`;
 
-const ARC_FRAGMENT = /* glsl */ `varying float vSide;varying float vStrand;varying float vAlong;
+const ARC_VERTEX = arcVertex(ARC_LIFE_S, 0.07, 0.035, 0.45);
+
+export const ARC_FRAGMENT = /* glsl */ `varying float vSide;varying float vStrand;varying float vAlong;
 void main(){float core=1.-abs(vSide);
  float t=vT;float env=t<.2?1.:(t<.35?.25:(t<.5?1.:1.-smoothstep(.5,1.,t)));
  env*=.85+.15*sin(uTime*90.+vS.x*20.);

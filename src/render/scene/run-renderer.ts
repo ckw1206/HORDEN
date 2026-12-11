@@ -49,6 +49,8 @@ export interface SkillCastInfo {
   readonly z: number;
   /** The packed handle of the cast's target; a handle that is not drawn aims along the player. */
   readonly targetHandle: number;
+  /** The skill is at its maximum level (its maximum-level look draws). */
+  readonly maxed?: boolean;
   /** The cast's level-scaled radius in metres, or absent/0 to use the record's base (D-652). */
   readonly radiusM?: number;
 }

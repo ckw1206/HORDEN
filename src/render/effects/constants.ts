@@ -50,7 +50,7 @@ export const VFX_IMPACT_COALESCE_S = 0.05;
 /** `R-25.7` `VFX_SKILL_CPU_MS`: the skill effects' share of the VFX CPU budget, ms. */
 export const VFX_SKILL_CPU_MS = 0.3;
 /** `R-25.7` `VFX_SKILL_DRAW_CALLS_MAX`: the skill effects' draw calls. */
-export const VFX_SKILL_DRAW_CALLS_MAX = 32;
+export const VFX_SKILL_DRAW_CALLS_MAX = 36;
 /** `R-25.7` `VFX_REDUCED_FLASH_MULT`: the flash multiplier under reduced motion. */
 export const VFX_REDUCED_FLASH_MULT = 0.3;
 

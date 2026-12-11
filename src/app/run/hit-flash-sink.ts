@@ -54,6 +54,8 @@ export interface CastRecord {
   y: number;
   z: number;
   targetHandle: number;
+  /** The skill is at its maximum level. */
+  maxed: boolean;
   /** The cast's level-scaled radius, metres; `0` until the run driver fills it (D-652). */
   radiusM: number;
 }
@@ -176,7 +178,8 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const castSkill: string[] = new Array<string>(capacity).fill("");
   const castPos = new Float64Array(capacity * 3);
   const castTarget = new Float64Array(capacity);
-  const castRecord: CastRecord = { skillId: "", x: 0, y: 0, z: 0, targetHandle: 0, radiusM: 0 };
+  const castMaxed = new Uint8Array(capacity);
+  const castRecord: CastRecord = { skillId: "", x: 0, y: 0, z: 0, targetHandle: 0, maxed: false, radiusM: 0 };
   const impactKinds = new Uint8Array(capacity);
   const impactHandles = new Float64Array(capacity);
   const impactRecord: ImpactRecord = { cause: 0, handle: 0 };
@@ -216,6 +219,7 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         castPos[casts * 3 + 1] = event.origin.y;
         castPos[casts * 3 + 2] = event.origin.z;
         castTarget[casts] = event.targetHandle;
+        castMaxed[casts] = event.maxed === true ? 1 : 0;
         casts += 1;
         return;
       }
@@ -325,6 +329,7 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         castRecord.y = castPos[i * 3 + 1]!;
         castRecord.z = castPos[i * 3 + 2]!;
         castRecord.targetHandle = castTarget[i]!;
+        castRecord.maxed = castMaxed[i] === 1;
         castRecord.radiusM = 0;
         cast(castRecord);
       }

@@ -3279,3 +3279,23 @@
 - **Flame Nova ring:** the cast cue now carries the level-scaled radius (`CastRecord.radiusM`, read from the player's ability instance), so the ring and flames draw at the real radius.
 - **Flame Nova max range (owner chose +1 m, trim elsewhere):** level 5 adds `radiusAdd` 1.0 (8 m in all). Level 5 alone at +2 m gave 88/160 = 0.55 and +1 m 87/160 = 0.544 (cap 0.50, dev 0.475), so the Flame Nova damage steps are trimmed: level 2 +20% to +10%, level 5 +35% to +15%. Mage probe 72/160 = 0.45, calibration gates green (a +15% level 5 with level 2 kept at +20% passed the probe at 0.4875 but failed the Normal/none gate, 4 of 40).
 - **Reversal:** drop `FLIGHT_HEIGHT_M`'s lift, the badge suffix and the cast radius.
+
+## D-660 — The lightning arrow's bounce hops deal 50% (R-21.16)
+
+- **Source:** the owner's answer (2026-12-11) to the question whether the 5% bounce hops of D-597 were a bug: yes, raise them to about 50%.
+- **Decision:** `ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT` goes from 0.05 to 0.5. D-597's pack-gain band (+33% to +38%) is retired: the owner reads the lightning arrow as a bouncing attack, not a shock carrier, so hop `k` now deals `0.5 × 0.85^k` of the arrow. The test of R-21.16 still pins the factor × R-21.6's falloff.
+- **Rulebook:** R-21.16's constants row.
+- **Reversal:** restore 0.05.
+
+## D-661 — Thunderfall (雷電術), the Mage's sky strike, and the maximum-level pass (`sky_strike`)
+
+- **Source:** the owner's feedback 3.2 and 3.3 (2026-12-11), Mage first; the name Thunderfall was approved in the thread.
+- **Decision:** a new `sky_strike` delivery (`sim/abilities/behaviors/sky-strike`): the `projectileCount` nearest foes in range each take one bolt, a one-wave circle of `radiusM` that lands `impactDelayS` (0.3 s) after the cast and `lineStepS` (0.12 s) after the bolt before; a circle has no target cap. `thunderfall` (Lightning, cooldown 5 s, Epic, Mage pool): 1 bolt of radius 1.8 m; L3 a second bolt; L5 a third bolt with `radiusAdd` 4.2 (a 6 m storm circle) and ×1.35 damage. R-20.9: its crowd DPS is 17.4, so the Mage kit score is 386.3 (×1.20 the greatsword's 322.6). The maximum level of `glacial_bloom` gains +2 m, +1.5 s and Freeze and Slow +15%; `voltaic_arc` keeps the uncapped level 5 of D-651's thread. Extra mechanical steps for `cinder_bolt`, `frost_shard` and `creeping_blight` (pierce, ricochet, status chance, one more spore) were tried and pushed Normal/mid to 21 to 23 wins of 40 (R-11.25 limit 20; the Mage bot lives on `cinder_bolt`), so those three keep ×1.35 and their maximum-level look is presentation only until the bands are re-tuned.
+- **Presentation:** `AbilityFired.maxed` carries the level to the render, so a maximum-level cast draws its own look; Thunderfall's layered stage (`skill-mage-thunder`: bolt, sparks, ground flash and scar, black smoke) draws a thick triple bolt, a wide ring and the shared shockwave at the maximum level. `VFX_SKILL_DRAW_CALLS_MAX` goes from 32 to 36 (R-25.5) for the new skill's four layers.
+- **Reversal:** delete the `sky_strike` kind, the record, its card and the stage entry; restore the level-5 entries.
+
+## D-662 — Shock is paralysis (麻痺): it slows every enemy action (R-8.3, R-8.8)
+
+- **Source:** the owner's feedback (2026-12-11): the lightning effect on monsters should be paralysis, slowing all monster actions including attack and movement.
+- **Decision:** a living Shock instance makes a non-boss enemy act at `SHOCK_PARALYSIS_ACTION_RATE` = 0.7: movement speed × 0.7 (the stronger of that and Slow wins) and the attack timers (wind-up, active, recovery, stagger, cooldown) advance on 7 of every 10 ticks (`tick % 10 < 7`, no RNG). The +15% damage taken and the arc stay. The chip reads 麻痺 / Paralysis.
+- **Reversal:** remove the two uses in `enemy-movement-system`, the constants and `StatusContainer.isParalysed`.

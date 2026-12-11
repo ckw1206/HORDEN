@@ -49,11 +49,11 @@ const WIN_SEED = 31;
 /**
  * A seed the Classic Normal bot wins as the Emberling with the mid build (`tests/harness/mid-build.ts`),
  * one of its 25 victories of seeds 1 to 80 (`DECISIONS.md` D-569, D-598); the seed
- * the headless victory-tick test also plays a mid-build win (D-651 moved the winning seeds).
+ * `tests/headless/victory-tick-essence.test.ts` plays.
  */
-const MID_WIN_SEED = 1;
+const MID_WIN_SEED = 5;
 /** A seed the Classic Normal bot loses (`DECISIONS.md` D-582). */
-const LOSS_SEED = 3;
+const LOSS_SEED = 1;
 const MAX_TICKS = 100_000;
 
 interface Played {

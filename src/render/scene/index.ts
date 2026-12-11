@@ -201,6 +201,7 @@ export { createProps, placeProps } from "./props";
 export type { PropField } from "./props";
 export {
   ENTITY_LANES,
+  HIDDEN_ROW_S,
   MAX_SNAPSHOT_ROWS,
   angleLerp,
   applyXpOrbTier,

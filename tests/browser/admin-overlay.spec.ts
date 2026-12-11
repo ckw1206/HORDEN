@@ -68,6 +68,7 @@ test("@admin opens, changes an enemy's health, spawns it, exports a preset and s
 
   // Spawn three at 15 m; the sim's own enemy table must carry the new health.
   await page.getByTestId("admin-search").fill("");
+  await page.getByTestId("admin-tab-enemies").click();
   await page.getByTestId("admin-spawn-enemy").selectOption("basic_crawler");
   await page.getByTestId("admin-spawn-count").fill("3");
   await page.getByTestId("admin-spawn").click();
@@ -137,4 +138,38 @@ test("@admin opens, changes an enemy's health, spawns it, exports a preset and s
   await expect(page.getByTestId("admin-modified-badge")).toBeVisible();
   await page.screenshot({ path: resolve(SHOTS, "badge-panel-closed.png") });
   assertNoErrors(errors);
+});
+
+test("@admin sets a skill to a level, maxes owned skills, sets the player level", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto("/");
+  await beginRun(page);
+  await page.waitForFunction(
+    () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
+  );
+  await page.keyboard.press("Backquote");
+  await expect(page.getByTestId("admin-panel")).toBeVisible();
+  await page.getByTestId("admin-set-level").click();
+  await page.getByTestId("admin-heal").click();
+  await page.getByTestId("admin-tab-skills").click();
+  await page.getByTestId("admin-skill").selectOption({ index: 5 });
+  await page.getByTestId("admin-learn-skill").click();
+  await page.getByTestId("admin-max-all-skills").click();
+  await page.getByTestId("admin-set-skill-level").click();
+  await expect(page.getByTestId("admin-panel")).toContainText("Set skill level");
+  // The panel pauses the sim while open; one step lets the queued commands run.
+  await page.getByTestId("admin-tab-world").click();
+  await page.getByTestId("admin-step").click();
+  await page.getByTestId("admin-tab-skills").click();
+  await page.screenshot({ path: resolve(SHOTS, "dev-tools-skills.png") });
+  await page.getByTestId("admin-tab-player").click();
+  await page.getByTestId("admin-level-down").click();
+  await page.getByTestId("admin-tab-world").click();
+  await page.getByTestId("admin-step").click();
+  await page.getByTestId("admin-tab-player").click();
+  await page.screenshot({ path: resolve(SHOTS, "dev-tools.png") });
 });

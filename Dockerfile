@@ -28,7 +28,8 @@ FROM deps AS dev
 COPY --chown=node:node . .
 ENV HORDEN_HOST=127.0.0.1 \
     HORDEN_DEV_PORT=5173
-CMD ["sh", "-c", "exec pnpm exec vite --host \"$HORDEN_HOST\" --port \"$HORDEN_DEV_PORT\" --strictPort"]
+# Install on every start so a stale node_modules volume cannot break the dev server.
+CMD ["sh", "-c", "pnpm install --frozen-lockfile --store-dir /pnpm-store || echo pnpm install failed, starting with the existing node_modules; exec pnpm exec vite --host \"$HORDEN_HOST\" --port \"$HORDEN_DEV_PORT\" --strictPort"]
 
 # --- preview: production bundle built into the image, served by Vite preview.
 FROM dev AS preview

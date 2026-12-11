@@ -1164,6 +1164,24 @@ const BASE_SHAPES = {
       }),
     ],
   }),
+  // Thunderfall's fallback while the layered stage is not built: a bright bolt and a flash.
+  sky_bolt: s({
+    body: [
+      L({
+        prim: "bolt",
+        parts: 2,
+        spread: 0.2,
+        r0: 0.1,
+        r1: 1.2,
+        size0: 0.5,
+        size1: 0.25,
+        aspect: 12,
+        flicker: 1,
+        fadePow: 0.5,
+      }),
+      L({ prim: "glow", size0: 1.4, size1: 0.8, tint: "accent", alpha: 0.85, flicker: 1 }),
+    ],
+  }),
   chain_beam: s({
     body: [
       L({

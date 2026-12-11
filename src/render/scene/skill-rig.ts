@@ -41,6 +41,7 @@ export interface SkillRig {
     tx: number,
     tz: number,
     hasTarget: boolean,
+    maxed?: boolean,
     radiusM?: number,
   ): boolean;
   impact(skillId: string, x: number, y: number, z: number, yaw: number): boolean;
@@ -93,8 +94,8 @@ export function createSkillRig(options: SkillRigOptions): SkillRig {
     stage,
     stats,
     handles: (skillId) => stage.handles(skillId),
-    cast(skillId, x, y, z, yaw, tx, tz, hasTarget, radiusM = 0): boolean {
-      const ok = stage.cast(skillId, x, y, z, yaw, tx, tz, hasTarget, radiusM);
+    cast(skillId, x, y, z, yaw, tx, tz, hasTarget, maxed, radiusM): boolean {
+      const ok = stage.cast(skillId, x, y, z, yaw, tx, tz, hasTarget, maxed, radiusM);
       if (ok) stats.casts += 1;
       return ok;
     },

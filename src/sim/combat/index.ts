@@ -35,6 +35,9 @@ export type { StatusEffectDef } from "./status-effects/def";
 export {
   SHOCK_ARC_DAMAGE_FRACTION,
   SHOCK_ARC_RANGE_M,
+  SHOCK_PARALYSIS_ACTION_RATE,
+  SHOCK_PARALYSIS_TICKS_ON,
+  SHOCK_PARALYSIS_TICKS_PERIOD,
   selectShockArcTarget,
 } from "./status-effects/shock";
 export type { ShockArcGrid } from "./status-effects/shock";
