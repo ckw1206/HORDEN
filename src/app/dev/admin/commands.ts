@@ -197,6 +197,7 @@ function grantLevels(sim: Sim, count: number): CommandResult {
 
 const GRANT_EFFECT = "grantAbility";
 const RAISE_EFFECT = "abilityUpgrade";
+const GRANT_PASSIVE_EFFECT = "grantPassive";
 
 /** The upgrade that grants `abilityId`, or the next unapplied one that raises it. */
 function upgradeFor(sim: Sim, abilityId: string, mode: "grant" | "raise") {
@@ -287,7 +288,8 @@ function learnSkill(sim: Sim, abilityId: string): CommandResult {
   if (upgradeFor(sim, abilityId, "grant") === undefined) {
     const passive = UPGRADE_DEFS.find((u) =>
       u.effects.some(
-        (e) => e.kind === "grantPassive" && (e as { passiveId?: string }).passiveId === abilityId,
+        (e) =>
+          e.kind === GRANT_PASSIVE_EFFECT && (e as { passiveId?: string }).passiveId === abilityId,
       ),
     );
     if (passive !== undefined) {
