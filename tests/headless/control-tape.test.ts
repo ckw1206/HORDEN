@@ -69,9 +69,9 @@ import { makeSim, type SimHarness } from "../harness/make-sim";
 import { PlayBot } from "../harness/play-bot";
 
 /** The run seed both halves drive — same seed and fixture; once the region is quiet, the seeking tape is the only axis for the parking and the charge. */
-// Seed 1: the first of seeds 1 to 12 that qualifies on linux/amd64. Only a qualifying seed leaves
+// Seed 2: the first of seeds 1 to 12 that qualifies on linux/amd64. Only a qualifying seed leaves
 // the seeking tape able to park and charge: the bot must clear the region alive.
-const RUN_SEED = 1;
+const RUN_SEED = 2;
 
 /**
  * Ticks both halves drive.

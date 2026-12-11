@@ -3280,6 +3280,8 @@
 - **Flame Nova max range (owner chose +1 m, trim elsewhere):** level 5 adds `radiusAdd` 1.0 (8 m in all). Level 5 alone at +2 m gave 88/160 = 0.55 and +1 m 87/160 = 0.544 (cap 0.50, dev 0.475), so the Flame Nova damage steps are trimmed: level 2 +20% to +10%, level 5 +35% to +15%. Mage probe 72/160 = 0.45, calibration gates green (a +15% level 5 with level 2 kept at +20% passed the probe at 0.4875 but failed the Normal/none gate, 4 of 40).
 - **Reversal:** drop `FLIGHT_HEIGHT_M`'s lift, the badge suffix and the cast radius.
 
+- **Pins moved after the Mage buff and dev merge (CI follow-up):** `control-tape` run seed 1 -> 2 and save-lab seed `a` `0x5ab10002` -> `0x5ab10009` (four kills and score 113 again, `b` unchanged at three and 103; chosen on linux/amd64 over seeds 1 to 14), with `SEED_A` in `m8-save-reload.spec.ts` following.
+
 ## D-660 — The lightning arrow's bounce hops deal 50% (R-21.16)
 
 - **Source:** the owner's answer (2026-12-11) to the question whether the 5% bounce hops of D-597 were a bug: yes, raise them to about 50%.
