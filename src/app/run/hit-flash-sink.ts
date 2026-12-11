@@ -179,7 +179,15 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const castPos = new Float64Array(capacity * 3);
   const castTarget = new Float64Array(capacity);
   const castMaxed = new Uint8Array(capacity);
-  const castRecord: CastRecord = { skillId: "", x: 0, y: 0, z: 0, targetHandle: 0, maxed: false, radiusM: 0 };
+  const castRecord: CastRecord = {
+    skillId: "",
+    x: 0,
+    y: 0,
+    z: 0,
+    targetHandle: 0,
+    maxed: false,
+    radiusM: 0,
+  };
   const impactKinds = new Uint8Array(capacity);
   const impactHandles = new Float64Array(capacity);
   const impactRecord: ImpactRecord = { cause: 0, handle: 0 };
