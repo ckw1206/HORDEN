@@ -236,6 +236,8 @@ function flameNova(env: SkillEnv): SkillFx {
     capacity: 6,
     uniforms: { uExt: { value: new Vector2(1.15, NOVA_LINGER_S) } },
     fragment: NOVA_RING_FRAGMENT,
+    // The ground quad's uv winding faces down, so a front-face-only quad never drew (D-651).
+    options: { side: DoubleSide },
     order: 1,
   });
   const keep = env.lowTier ? 0.5 : 1;

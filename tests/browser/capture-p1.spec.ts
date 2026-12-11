@@ -19,12 +19,16 @@ test("@p1-capture flames and Mage projectile origin in a real run", async ({ pag
   test.skip(OUT === undefined, "capture only");
   test.setTimeout(240_000);
   mkdirSync(OUT!, { recursive: true });
-  page.on("console", (m) => { if (["error", "warning"].includes(m.type())) console.log("CONSOLE", m.text().slice(0, 600)); });
+  page.on("console", (m) => {
+    if (["error", "warning"].includes(m.type())) console.log("CONSOLE", m.text().slice(0, 600));
+  });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => localStorage.clear());
   await page.goto("/");
   await beginRun(page, { creature: "emberling" });
-  await page.waitForFunction(() => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin);
+  await page.waitForFunction(
+    () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin,
+  );
   void admin;
   const act = (name: string, ...args: unknown[]) =>
     page.evaluate(
@@ -36,7 +40,8 @@ test("@p1-capture flames and Mage projectile origin in a real run", async ({ pag
     );
   const skipLevelUp = async (): Promise<void> => {
     const skip = page.getByText("Skip", { exact: false }).first();
-    if (await page.getByText("Choose an upgrade").count()) await page.keyboard.press("Escape");
+    if ((await page.getByText(/Choose an upgrade|choose a reward/).count()) > 0)
+      await page.keyboard.press("Escape");
     void skip;
   };
   await act("grantSkill", "flame_nova");
@@ -56,17 +61,95 @@ test("@p1-capture flames and Mage projectile origin in a real run", async ({ pag
       g.drawImage(img, 0, 0, 160, 90);
       const d = g.getImageData(0, 0, 160, 90).data;
       let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i]! > 200 && d[i + 1]! > 90 && d[i + 1]! < 200 && d[i + 2]! < 80) n += 1;
+      for (let i = 0; i < d.length; i += 4)
+        if (d[i]! > 200 && d[i + 1]! > 90 && d[i + 1]! < 200 && d[i + 2]! < 80) n += 1;
       return n;
     }, png.toString("base64"));
   };
-  for (let i = 0; i < 120; i += 1) {
-    if ((await orange()) > 250) break;
+  for (let i = 0; i < 70; i += 1) {
     await skipLevelUp();
-    await page.waitForTimeout(150);
+    if (i % 10 === 2) await act("spawn", "basic_crawler", 5, 4);
+    await page.screenshot({ path: `${OUT}/seq-${String(i).padStart(2, "0")}.png` });
   }
-  for (let i = 0; i < 14; i += 1) {
-    await page.screenshot({ path: `${OUT}/nova-${String(i).padStart(2, "0")}.png` });
-    await page.waitForTimeout(220);
+});
+
+test("@p1-capture flame nova ground flames over time (run renderer, frozen frames)", async ({
+  page,
+}) => {
+  test.skip(OUT === undefined, "capture only");
+  test.setTimeout(120_000);
+  page.on("console", (m) => console.log("PAGE", m.type(), m.text().slice(0, 600)));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route("**/", (route) => {
+    void route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><title>nova</title><body style='margin:0;background:#0d0f17'>",
+    });
+  });
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const url = "/src/render/scene/index.ts";
+    const mod = (await import(/* @vite-ignore */ url)) as {
+      createRunRenderer(host: HTMLElement): {
+        draw(s: unknown, dt: number, i: unknown): void;
+        skillCast(i: Record<string, unknown>): void;
+      };
+    };
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;";
+    document.body.appendChild(host);
+    const renderer = mod.createRunRenderer(host);
+    const handleOf = (id: number): number => 2 ** 32 + id + 1;
+    const entities = new Float32Array(7);
+    entities.set([1, 0, 0, 0, Math.PI, 4, 0]);
+    const snap = (tick: number) => ({
+      tick,
+      alpha: 1,
+      entities,
+      entityHandles: new Float64Array([handleOf(0)]),
+      orbValues: new Float32Array(1),
+      player: { handle: handleOf(0), x: 0, y: 0, z: 0, rotY: 0, grounded: true },
+      lockOnHandle: null,
+      bosses: [],
+    });
+    (window as unknown as Record<string, unknown>)["__nova"] = {
+      start: async () => {
+        const stats = (renderer as unknown as { skills: { ready: boolean } }).skills;
+        for (let i = 0; i < 400 && !stats.ready; i += 1) {
+          renderer.draw(snap(1), 0.016, null);
+          await new Promise((done) => setTimeout(done, 50));
+        }
+        console.log("skills ready", stats.ready);
+        renderer.draw(snap(1), 0.016, null);
+        renderer.skillCast({ skillId: "flame_nova", x: 0, y: 0, z: 0, targetHandle: 0 });
+      },
+      advance: (s: number, tick: number) => {
+        let left = s;
+        while (left > 0.0001) {
+          const d = Math.min(left, 0.05);
+          renderer.draw(snap(tick), d, null);
+          left -= d;
+        }
+      },
+    };
+  });
+  await page.evaluate(() =>
+    (window as unknown as { __nova: { start(): Promise<void> } }).__nova.start(),
+  );
+  let tick = 2;
+  for (const t of [0.15, 0.5, 1.0, 2.0, 2.8, 3.4]) {
+    await page.evaluate(
+      ([s, k]) =>
+        (window as unknown as { __nova: { advance(a: number, b: number): void } }).__nova.advance(
+          s as number,
+          k as number,
+        ),
+      [
+        t === 0.15 ? 0.15 : t - [0.15, 0.5, 1.0, 2.0, 2.8][[0.5, 1.0, 2.0, 2.8, 3.4].indexOf(t)]!,
+        tick,
+      ] as const,
+    );
+    tick += 1;
+    await page.screenshot({ path: `${OUT}/nova-t${String(t).replace(".", "_")}.png` });
   }
 });
