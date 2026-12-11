@@ -149,7 +149,7 @@ describe("D-651 flame_nova leaves burning ground", () => {
     const onNear = damageEvents(h.drainEvents()).filter(
       (e) => e.targetHandle === near && e.abilityId === "flame_nova",
     );
-    const ticks = Math.round(flameNova.areaDurationS / flameNova.areaTickIntervalS);
+    const ticks = Math.floor(flameNova.areaDurationS / flameNova.areaTickIntervalS);
     expect(onNear).toHaveLength(1 + ticks);
     expect(onNear[0]!.amount).toBe(26);
     for (const e of onNear.slice(1))

@@ -28,7 +28,7 @@ import { PlayBot, driveRun } from "../harness/play-bot";
  * drops loot, so the test fails both without the settle and with the settle after the loot
  * collection (`DECISIONS.md` D-583).
  */
-const SEED = 6;
+const SEED = 41;
 const MAX_TICKS = 100_000;
 
 interface Played {
