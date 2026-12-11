@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { makeSim, type SimHarness } from "../../../harness/make-sim";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { createUiProjection, publishRenderSnapshot, publishUiProjection } from "@/sim/snapshot";
-import { PORTAL_CHARGE_TICKS } from "@/sim/stage";
+import { PORTAL_TOTAL_TICKS } from "@/sim/stage";
 import { DASH_CHARGES_BASE, DASH_CHARGE_RECHARGE_S } from "@/content/player";
 import { introTicksFor, raiseSlamZone, startBossEncounter } from "@/sim/boss";
 import type { BossEncounter, BossStore } from "@/sim/boss";
@@ -149,7 +149,7 @@ describe("UiProjection stage fields (R-1.6, R-1.9, 07 §2)", () => {
     stage.portalChargeTicks = 37;
     publishUiProjection(h.sim, out);
     expect(out.waveIndex).toBeUndefined();
-    expect(out.portal).toEqual({ chargeTicks: 37, chargeTicksMax: PORTAL_CHARGE_TICKS });
+    expect(out.portal).toEqual({ chargeTicks: 37, chargeTicksMax: PORTAL_TOTAL_TICKS });
 
     stage.portalLive = false;
     publishUiProjection(h.sim, out);
@@ -199,7 +199,7 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
       y: anchor.y,
       z: anchor.z,
       chargeTicks: 12,
-      chargeTicksMax: PORTAL_CHARGE_TICKS,
+      chargeTicksMax: PORTAL_TOTAL_TICKS,
     });
 
     stage.portalLive = false;

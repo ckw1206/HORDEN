@@ -78,7 +78,7 @@ const ROWS: readonly ClassRow[] = [
     basicId: "ember_mote",
     speedPct: -0.3475,
     damagePct: 0.1333,
-    basicDamage: 36,
+    basicDamage: 46,
     basicInterval: 1.0,
   },
   {

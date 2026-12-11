@@ -11,7 +11,7 @@ export const flameNova: AbilityDef = {
   description:
     "Bursts a ring of fire around the caster. Flames keep burning on the ground afterwards and hurt foes standing in them.",
   nameZhHant: "烈焰新星",
-  descriptionZhHant: "在施法者周圍爆發一圈火焰，火焰會在地面持續燃燒，灼傷站在其中的敵人。",
+  descriptionZhHant: "在施法者周圍爆發一圈火焰，火焰會在地面持續燃燒，灼傷位於其中的敵人。",
   iconId: "ico_flame_nova",
   element: "Fire",
   category: "aoe",

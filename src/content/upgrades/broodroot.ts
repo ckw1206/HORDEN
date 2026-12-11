@@ -14,7 +14,7 @@ export const broodroot: UpgradeDef = {
   description:
     "Raises max health by 5%. Each time you take a hit, you gain a 4-point shield that fades over 3 seconds.",
   nameZhHant: "巢根",
-  descriptionZhHant: "最大生命值 +5%。每次受到攻擊時，獲得 4 點護盾，並在 3 秒內逐漸消失。",
+  descriptionZhHant: "最大生命值 +5%。每次受到攻擊時，獲得 4 點護盾，並在 3 秒後消失。",
   iconId: "ico_broodroot",
   category: "Passive",
   rarity: "Epic",

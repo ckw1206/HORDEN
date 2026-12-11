@@ -11,7 +11,7 @@ export const emberMote: AbilityDef = {
   name: "Ember Mote",
   description: "A fast ember seeks the nearest foe, hits hard and may set it alight.",
   nameZhHant: "燼火微光",
-  descriptionZhHant: "快速的餘燼追向最近的敵人，傷害可觀，並可能將其點燃。",
+  descriptionZhHant: "快速的餘燼追向最近的敵人，傷害提升，並可能將其點燃。",
   iconId: "ico_ember_mote",
   element: "Fire",
   category: "projectile",

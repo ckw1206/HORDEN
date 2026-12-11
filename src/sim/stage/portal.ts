@@ -44,7 +44,7 @@ import { PORTAL_CHARGE_TICKS, PORTAL_TOTAL_TICKS, type StageFsm } from "./stage-
  * recomputed, so `R-1.9`'s duration has one conversion site (`AGENTS.md` §1).
  * `secondsToTicks(0.8) === 48` at `TICKS_PER_SECOND = 60`.
  */
-export const PORTAL_CHARGE_TICKS_REQUIRED = PORTAL_TOTAL_TICKS;
+export const PORTAL_CHARGE_TICKS_REQUIRED = PORTAL_CHARGE_TICKS;
 
 /** `R-1.9` — the walk-in part of the charge; once reached, the portal is latched (D-651). */
 export const PORTAL_LATCH_TICKS = PORTAL_CHARGE_TICKS;
@@ -244,12 +244,12 @@ export function tickPortal(
   // the state the previous in-radius tick left — never resume from a stale value.
   fsm.portalChargeTicks += 1;
 
-  if (fsm.portalChargeTicks >= PORTAL_CHARGE_TICKS_REQUIRED) {
-    fsm.portalChargeTicks = PORTAL_CHARGE_TICKS_REQUIRED;
+  if (fsm.portalChargeTicks >= PORTAL_TOTAL_TICKS) {
+    fsm.portalChargeTicks = PORTAL_TOTAL_TICKS;
     return fill(out, true, 1, false, inRadius);
   }
 
-  return fill(out, false, fsm.portalChargeTicks / PORTAL_CHARGE_TICKS_REQUIRED, false, inRadius);
+  return fill(out, false, fsm.portalChargeTicks / PORTAL_TOTAL_TICKS, false, inRadius);
 }
 
 /**

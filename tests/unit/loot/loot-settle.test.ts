@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { createRngStreams } from "@/core/rng";
 import { createLootState, dropRoundClearLoot, type LootWorld } from "@/sim/loot";
 import { requireRegion } from "@/content/maps";
-import type { GameEvent } from "@/core/events";
 
 type MutableWorld = { -readonly [K in keyof LootWorld]: LootWorld[K] };
 
@@ -30,7 +29,7 @@ function world(seed: number, x: number, z: number, withRegion: boolean): Mutable
   };
 }
 
-const sink = { emit: (_e: GameEvent): void => undefined };
+const sink = { emit: (): void => undefined } as never;
 const region = requireRegion("region_verdant_outer");
 const rock = region.obstacles.find((o) => o.id === "rock_outer_01")!.aabb;
 const inside = (x: number, z: number): boolean =>
