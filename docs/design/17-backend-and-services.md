@@ -1,6 +1,6 @@
 # 17 — Backend and services (post-MVP, not built)
 
-**Status:** No backend exists and none is in the MVP. This document is a stub: it records the seams the client keeps open and what is deferred. It authorises nothing.
+**Status:** No backend exists yet. §1 to §3 are the original stub (seams the client keeps open). §4 to §13 are a **design amendment, proposed 2026-12-11, pending owner decisions (§13)**: Google sign-in and cloud save first. The amendment authorises no implementation until the owner answers §13 and `DECISIONS.md` D-651 is accepted.
 **Owner:** the repo owner. Owns no layer, module, type or rule.
 **Depends on:** `01-core-rules.md` (rule IDs cited, never restated), `10-modules.md` §11 (`SaveBoundary`), `12-save.md`, `19-client-security.md`, `docs/horden_spec_and_development_plan_init.md` §20 (MVP ceiling).
 
@@ -32,4 +32,160 @@ The save envelope's integrity field is a corruption check, not authentication; s
 - Multiplayer or co-op (§2 records the seams that keep this possible; nothing here designs it).
 - Telemetry and analytics.
 
-If any of these is started, it begins with a design amendment and an owner decision; this stub is not a starting point for implementation.
+If any of these is started, it begins with a design amendment and an owner decision. The owner has approved a backend (2026-12-11), in this order: (1) Google sign-in plus cloud save, (2) server-verified leaderboards by seed replay, (3) telemetry, (4) co-op. §4 onward designs phase 1 in full and sketches phase 2; phases 3 and 4 get a paragraph each and need their own amendment.
+
+---
+
+## 4. Goals and non-goals (phase 1)
+
+**Goals.** A player can sign in with Google, and their profile, settings and character records follow them between devices. Signing in is optional; the game stays fully playable offline and as a guest. A lost browser profile no longer loses progress.
+
+**Non-goals.** No leaderboards, telemetry or multiplayer in phase 1. No other sign-in providers. No server-side game logic. No change to the sim, to `RunResult`, or to the local save format. Cloud save is **not anti-cheat**: a signed-in player can still edit their local save, and the server stores what the client sends (`19-client-security.md` §6). Phase 2 is where trust begins.
+
+## 5. Hosting options
+
+Owner assets: Docker, a self-hosted Mac M4 (arm64 CI runner), the domain `kylelabs.site`. The game is a static bundle; the backend needs auth, a small relational store, and later one verifier job.
+
+| Option | What it is | Cost (approximate; **from memory, verify before committing**) | Ops burden | Fit |
+| --- | --- | --- | --- | --- |
+| **A. Hosted Supabase** | Managed Postgres, Google OAuth built in, row-level security (RLS), Edge Functions | Free tier covers a hobby game (about 50k monthly active users, 500 MB DB; projects pause after a week of inactivity). Pro about $25 a month removes the pause and adds backups | Lowest. Nothing to patch or keep online | Best: auth and RLS are the whole phase 1 |
+| B. Firebase (Auth + Firestore) | Managed auth and document store | Free Spark tier, then pay-as-you-go | Low | Good auth, but a document store and per-read billing suit a versioned JSON blob less well; verifier work needs Cloud Functions (paid plan) |
+| C. Own server on the Mac M4 | Docker Compose: Postgres plus a small API (or self-hosted Supabase), Cloudflare Tunnel to `api.kylelabs.site` | $0 plus the Mac's power. Domain exists | Highest. Uptime depends on one home machine, one home connection and manual backups; OAuth and TLS are yours to maintain | Good for phase 2's replay verifier (a Node job running the headless sim), poor as the only auth and save host |
+| D. Cloudflare Workers + D1 + own OAuth | Edge functions and SQLite | Free tier generous | Medium: you write the OAuth flow and session handling | Cheap, but hand-rolled auth is the risk to avoid |
+
+**Recommendation: A for phase 1, with C reserved for the phase 2 verifier.** Hosted Supabase gives Google OAuth, RLS and backups with no server to babysit. Supabase is open source and Postgres-based, so leaving it for a self-hosted copy on the Mac later (option C) is a migration of data and config, not a rewrite. Expected cost for phase 1: **$0, rising to about $25 a month** if the project must not pause or needs backups. Put the game at `horden.kylelabs.site` and, if the owner wants branded OAuth screens, use a Supabase custom domain (a paid add-on) or accept the `*.supabase.co` host.
+
+The client talks to the backend through one narrow interface (§8), so the provider choice stays swappable.
+
+## 6. Authentication flow (Google OAuth)
+
+1. Sign-in is a button in the camp/settings screen. The game never blocks on it.
+2. The client starts Google OAuth through the provider's JS client with the **PKCE authorization-code flow**. A full-page redirect to Google and back to `horden.kylelabs.site` is simplest and avoids popup blockers; the redirect returns to the same route with a code that the client exchanges for a session.
+3. The session (short-lived access token plus refresh token) is kept by the provider client in `localStorage`. This is the one place the game holds a credential. It is never logged, never sent anywhere except the backend host, and never put in the save envelope.
+4. The user's identity is the provider's user id (a UUID mapped to the Google `sub`). Email and display name are stored by the auth provider only; the game stores neither.
+5. Sign-out clears the session and **leaves local progress untouched**. Switching accounts on a device that holds another account's local data triggers the first-link flow in §9.5.
+
+Google Cloud Console needs an OAuth client (consent screen, authorised redirect URI of the auth provider, scopes `openid email profile` only). Publishing the consent screen out of "testing" mode is required before anyone but listed test users can sign in. This is an owner action.
+
+## 7. Data model
+
+The server stores **opaque envelopes**, exactly the shape `12-save.md` §4 defines, one row per local record. It never interprets the payload in phase 1, which keeps the server unaware of save format changes (the client migrates, §9.6).
+
+```sql
+-- one row per (user, store, key). key is '' for profile and settings, the character id for characters.
+create table saves (
+  user_id     uuid not null references auth.users on delete cascade,
+  store       text not null check (store in ('profile','settings','characters')),
+  key         text not null default '',
+  envelope    jsonb not null,            -- the SaveEnvelope, verbatim
+  rev         bigint not null default 1, -- server revision, +1 per accepted write
+  device_id   text not null,             -- random id per browser profile, for diagnostics
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, store, key),
+  check (octet_length(envelope::text) <= 262144)   -- 256 KB cap per record
+);
+alter table saves enable row level security;
+create policy own_rows on saves for all
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+```
+
+- **Writes go through one RPC**, `save_put(store, key, envelope, base_rev, device_id)`, which does the compare-and-set in §9.3 server-side and returns the new `rev` or a conflict result containing the current row. Direct table writes are denied by RLS policy so the CAS cannot be bypassed.
+- Backups: the local store already rotates a backup (`12-save.md` §9). The server keeps only the latest row; the provider's database backups (Pro tier) are the disaster net. A `saves_history` table is **not** added in phase 1.
+- `characters` records are separate rows so a conflict on one character never touches another.
+- Phase 2 adds `runs` and `leaderboard_entries` tables; nothing in `saves` changes (§11).
+
+## 8. Where it plugs into the client
+
+- A new module `src/services/cloud/` (auth session, the HTTP client, the sync queue). It may import `services/save` types and nothing from `sim`, `render` or `ui`. The `depcruise` rules get one new row for it. UI reaches it through a thin store the way it reaches `SaveService` today.
+- **`SaveService` stays the single local writer (R-18.8).** The cloud module never writes IndexedDB. It reads envelopes through `SaveService` and applies a downloaded envelope through one new method, `SaveService.applyRemote(store, key, envelope)`, which runs the **same load pipeline as a local read**: structural parse, integrity check, migration chain, domain validation and repair (`12-save.md` §7), and refuses what fails. A cloud envelope is untrusted input like any save file (`19-client-security.md` §5, prototype pollution rules apply).
+- **Upload triggers** are the existing write events, not new ones: after T1 (settle), T5 (rank), T6 (convert) and camp purchases commit locally, the cloud module is told "record X changed" and enqueues an upload. Settings uploads are debounced like the local ones. Nothing is uploaded per tick.
+- **The sim, `RunResult` and tape code are untouched.**
+- `19-client-security.md` §3 ("no secrets in the client") still holds: the Supabase URL and anon key are public by design and protected by RLS; no service-role key ever ships. §9's CSP rows gain `connect-src 'self' https://<project>.supabase.co`, `form-action` stays `'none'` (OAuth is a navigation, not a form post), and the redirect target is allow-listed in the provider.
+
+## 9. Sync and conflict handling
+
+### 9.1 Principle
+
+**Local is authoritative while playing; the cloud is a replica that reconciles at safe points.** The game never waits for the network and never changes state mid-run because a download arrived.
+
+### 9.2 Safe points
+
+Pull and reconcile only at boot (after the local load, non-blocking, 3 second timeout) and when the camp screen is shown. Never during a run, never during results settlement. A download that arrives mid-run is held and applied at the next camp screen.
+
+### 9.3 Compare-and-set
+
+The client remembers, per record, the `baseRev` it last synced and a hash of that synced envelope payload. On upload it sends `baseRev`. The server accepts only if its `rev` equals `baseRev` (or the row is absent and `baseRev` is 0). Otherwise it returns the current row and the client resolves.
+
+### 9.4 Resolution by record
+
+For each record, compare the local state with `baseRev`'s snapshot and the cloud's current row:
+
+| Local changed since base | Cloud changed since base | Outcome |
+| --- | --- | --- |
+| no | no | nothing |
+| yes | no | upload (CAS succeeds) |
+| no | yes | `applyRemote` the cloud envelope |
+| yes | yes | **diverged**: resolve below |
+
+**Diverged resolution (recommended policy).**
+- `profile`: not auto-merged. Currencies, purchases and `lastSettledRunId` are not mergeable without double counting or loss, and R-15.4's idempotency key (`lastSettledRunId`) is per local history. The player sees one prompt with both summaries (Essence, unlocks count, runs settled, last played) and picks **Keep this device** or **Keep cloud**. The loser is written to the local backup store first, so the choice can be undone from a recovery screen.
+- `characters/<id>`: same prompt rule per character, but the default highlight is the record with the higher rank tier, since the rank is monotonic (`12-save.md` §5.5).
+- `settings`: **last writer wins, silently.** Settings are low value and there is no safe merge to prompt about. (Open: whether settings sync at all, §13.)
+- Never auto-delete: no resolution path removes the loser before the local backup write succeeds.
+
+An option the owner may prefer later is a field-wise profile merge (union of unlocks, max of stats and rank, take the higher `lastSettledRunId` side's currency). It is **not recommended for phase 1**: it can mint Essence, and the exact merge needs its own tests and a `12-save.md` rule.
+
+### 9.5 First link
+
+On first sign-in on a device:
+- Local has progress, cloud empty: upload everything. No prompt.
+- Local is a fresh install, cloud has progress: `applyRemote` everything. No prompt.
+- Both have progress: the diverged prompt above, once per record.
+- A guest session's unconverted data follows `12-save.md`'s guest rule (T6) unchanged: cloud save only ever uploads what the local profile holds.
+
+### 9.6 Versions
+
+The server does not migrate. An envelope carries `saveVersion`. A client that downloads a **newer** `saveVersion` than it understands treats it as F4 (`12-save.md` §7.3) and refuses it with the existing "newer version" notice; it does not upload over it. A client uploading an **older** `saveVersion` than the row holds is rejected by the RPC. A newer client migrates a downloaded older record locally, as it does for any old local save, then uploads the migrated record normally.
+
+### 9.7 Offline
+
+Everything works offline. Failed uploads stay queued in memory and are rebuilt from the local state next boot (a persistent queue is unnecessary because the local store is the source of truth: the sync state is just "which records differ from `baseRev`"). Retry with backoff, capped, paused while a run is active. Signed-in-but-offline shows a small "not synced" indicator and nothing more.
+
+## 10. Privacy and security
+
+- **Data held on the server:** the provider's account row (Google id, email, name, avatar URL) and the `saves` rows. No gameplay telemetry, no IP logging by the game's own code.
+- **Minimal scopes:** `openid email profile`. No Drive, contacts or anything else.
+- **Account deletion:** an in-game "delete my cloud data" action calls an RPC that deletes the user's `saves` rows and then the auth user (`on delete cascade` covers the rows). Local progress is not touched. A privacy page at `horden.kylelabs.site/privacy` stating the above is required before public sign-in (owner writes or approves the text; this document is not legal advice).
+- **Abuse limits:** 256 KB per record, three stores, at most one character row per defined character id, an upload rate limit per user (about 1 write per record per 10 seconds, enforced in the RPC), and RLS isolation per user.
+- **Trust:** cloud save adds no trust. A malicious player can upload any valid envelope. The envelope integrity field is a corruption check, not authentication (`19` §6). Phase 1 therefore must never feed anything from `saves` into a ranking.
+- **Threats considered:** token theft by XSS (mitigated by the existing no-HTML-sink rule `19` §4 and the CSP in §9 of that document); malformed downloaded envelopes (the load pipeline plus size cap); CSRF (not applicable to bearer tokens; the OAuth redirect uses PKCE and a state parameter); account takeover through Google (out of scope).
+
+## 11. How phase 2 (leaderboards) builds on this
+
+The seams in §2 exist for this. Sketch, not a design:
+
+1. The game already freezes a `RunResult` and can record an input tape. A leaderboard submission is `{seed, contentVersion, characterId, difficulty, tape, claimedResult}` from a signed-in user (phase 1's identity is the only new prerequisite).
+2. The server **replays the tape headlessly** with the same sim build (`sim` runs outside a browser, `AGENTS.md` §3) and compares the replay state hash and `RunResult` to the claim (R-16.5, R-14.8). A mismatch, or a `contentVersion` the server does not have, rejects the entry. Only server-computed results enter the board.
+3. Replay is CPU work. It runs as a queue worker, most naturally on the Mac M4 (option C) fed by a database queue table, while Supabase stays the auth and storage host. Tape size and replay time bound the submissions; a run length cap and a per-user daily limit apply.
+4. Cloud `saves` stays separate from verified results: the board reads `runs`, never `saves`.
+5. Prerequisite from `12-save.md` §5.5.3 (E-12.3) is thereby met: a trustworthy ladder needs accounts and server authority, which phases 1 and 2 supply. That doc's rank remains personal until phase 2 ships.
+
+Phase 3 (telemetry) would be opt-in, event-batch, no personal data beyond the user id, and needs its own privacy section. Phase 4 (co-op) conflicts with the fixed-timestep, single-tab sim assumptions (`02-simulation.md`) and needs a netcode design; nothing here prepares it beyond keeping the sim headless.
+
+## 12. Implementation plan (for after approval)
+
+1. `docs`: accept D-651, edit `12-save.md` §12.3, `19` §3 and §9 and `10-modules.md` to match this amendment.
+2. Supabase project, `saves` table, RLS and `save_put` RPC as a checked-in SQL migration under `backend/` (new top-level folder, not part of the Vite bundle).
+3. `services/cloud` plus `SaveService.applyRemote`, with unit tests using a fake backend: CAS success, each row of §9.4, newer-version refusal, malformed envelope, offline queue.
+4. UI: sign-in button, sync indicator, the diverged-record prompt, delete-cloud-data. Browser smoke test with a mocked backend, because CI runs on the Mac runner and must not need real Google credentials.
+5. Manual end-to-end with two browser profiles before release.
+
+## 13. Decisions the owner must make
+
+1. **Hosting for phase 1:** hosted Supabase (recommended), Firebase, own server on the Mac M4, or Cloudflare. Includes whether to pay for Pro ($25 a month) now.
+2. **Conflict policy:** prompt the player on a diverged profile (recommended), or auto-pick the record with the higher `lastSettledRunId` with no prompt, or build the field-wise merge.
+3. **Do settings sync?** Recommended: yes, last writer wins. Alternative: keep settings per device.
+4. **Domain:** play at `horden.kylelabs.site` and whether to pay for a branded auth domain.
+5. **Google OAuth ownership:** the owner creates the Google Cloud project and OAuth client and publishes the consent screen. Needs a privacy page and support email address.
+6. **Sign-in prompt placement:** camp screen only (recommended), or nag after results.
+7. **Account deletion and privacy text:** accept the in-game delete action as the minimum, and who writes the privacy page.
