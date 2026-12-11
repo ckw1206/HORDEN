@@ -9,9 +9,11 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const tideLance: AbilityDef = {
   id: "tide_lance" as AbilityDef["id"],
   name: "Tide Lance",
-  description: "Skewers the weakest foe with a piercing water lance.",
+  description:
+    "Every 1.25 s, throws a water lance at the weakest foe within 15 m. It pierces 2 foes and can slow (40%).",
   nameZhHant: "潮汐之矛",
-  descriptionZhHant: "以穿透的水之長矛刺穿最弱的敵人。",
+  descriptionZhHant:
+    "每 1.25 秒向 15 公尺內最虛弱的敵人投出水之長矛，可穿透 2 名敵人，有 40% 機率減速。",
   iconId: "ico_tide_lance",
   element: "Water",
   category: "projectile",

@@ -113,3 +113,12 @@ export const PORTAL_RING_RADIUS_M = PORTAL_ACTIVATION_RADIUS_M;
 
 /** Presentation choice (no rule ID): the portal model's spin, radians per tick. */
 export const PORTAL_SPIN_RAD_PER_TICK = 0.02;
+
+/** The portal's sky beam: a soft additive shaft, readable from afar without hiding the horde. */
+export const PORTAL_BEAM_CONFIG = {
+  heightM: 60,
+  baseRadiusM: 0.9,
+  topRadiusM: 0.45,
+  segments: 12,
+  opacity: 0.3,
+} as const;

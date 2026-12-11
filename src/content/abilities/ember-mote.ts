@@ -9,9 +9,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const emberMote: AbilityDef = {
   id: "ember_mote" as AbilityDef["id"],
   name: "Ember Mote",
-  description: "A drifting ember seeks the nearest foe and may set it alight.",
+  description: "A homing ember chases the nearest foe and can set it alight.",
   nameZhHant: "燼火微光",
-  descriptionZhHant: "飄浮的餘燼追向最近的敵人，並可能將其點燃。",
+  descriptionZhHant: "追蹤的餘燼飄向最近的敵人，並可能將其點燃。",
   iconId: "ico_ember_mote",
   element: "Fire",
   category: "projectile",

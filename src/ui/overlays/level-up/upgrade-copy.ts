@@ -21,6 +21,8 @@ export interface AbilityTrackCopy {
   readonly abilityId: string;
   /** The ability's content `iconId` (`AbilityDef.iconId`). */
   readonly iconId: string;
+  /** The ability's last level (`AbilityDef.levelMax`). */
+  readonly levelMax: number;
   readonly name: string;
   /** The zh-Hant-TW name, when the record carries one (`11` §4 (11.4.9)). */
   readonly nameZhHant?: string;
@@ -38,6 +40,8 @@ export interface UpgradeCopy {
   readonly nameZhHant?: string;
   readonly descriptionZhHant?: string;
   readonly category: UpgradeCategory;
+  /** The last level the card's skill or stackable reaches; `null` for a one-off (new ability, evolution). */
+  readonly levelMax?: number | null;
   /**
    * The icon the card draws (UI v3 §4.2): the upgrade's own `iconId` when it has a drawn icon,
    * else the icon of the ability it grants or levels, else `null` (the card shows the monogram).
@@ -74,6 +78,7 @@ function buildAbilities(): ReadonlyMap<string, AbilityTrackCopy> {
     abilities.set(def.id, {
       abilityId: def.id,
       iconId: def.iconId,
+      levelMax: def.levelMax,
       name: def.name,
       ...(def.nameZhHant === undefined ? {} : { nameZhHant: def.nameZhHant }),
       effectByLevel,
@@ -137,6 +142,12 @@ function buildCopy(): ReadonlyMap<string, UpgradeCopy> {
       ...(def.nameZhHant === undefined ? {} : { nameZhHant: def.nameZhHant }),
       ...(def.descriptionZhHant === undefined ? {} : { descriptionZhHant: def.descriptionZhHant }),
       category: def.category,
+      levelMax:
+        def.category === "AbilityUpgrade"
+          ? (ability?.levelMax ?? null)
+          : def.category === "Passive" || def.category === "Attribute"
+            ? def.maxLevel
+            : null,
       iconId: firstDrawnIcon(def.iconId, ability?.iconId),
       ability,
       replaces,

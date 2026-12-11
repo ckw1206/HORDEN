@@ -8,9 +8,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const flameNova: AbilityDef = {
   id: "flame_nova" as AbilityDef["id"],
   name: "Flame Nova",
-  description: "Bursts a ring of fire around the caster.",
+  description: "Every 6 s, a ring of fire bursts around you (6 m radius) and may burn foes.",
   nameZhHant: "烈焰新星",
-  descriptionZhHant: "在施法者周圍爆發一圈火焰。",
+  descriptionZhHant: "每 6 秒以你為中心爆發半徑 6 公尺的火環，並可能點燃敵人。",
   iconId: "ico_flame_nova",
   element: "Fire",
   category: "aoe",

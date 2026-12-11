@@ -18,9 +18,9 @@ import type { UpgradeDef } from "./types";
 export const fallbackHeal: UpgradeDef = {
   id: "fallback_heal" as UpgradeDef["id"],
   name: "Field Ration",
-  description: "Restore health.",
+  description: "Restore 20 health every time you level up. Stacks.",
   nameZhHant: "行軍口糧",
-  descriptionZhHant: "恢復生命值。",
+  descriptionZhHant: "每次升級恢復 20 點生命。可疊加。",
   iconId: "ico_heal",
   category: "Attribute",
   rarity: "Common",

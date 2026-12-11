@@ -5,9 +5,9 @@ import type { ArrowAttributeDef } from "./types";
 export const fireArrow: ArrowAttributeDef = {
   id: "fire",
   name: "Cinderfletch Arrow",
-  description: "Your arrows trail embers and can set their mark alight.",
+  description: "Your arrows can set the target alight (45% chance).",
   nameZhHant: "燼羽箭",
-  descriptionZhHant: "箭矢拖著餘燼，可點燃目標。",
+  descriptionZhHant: "你的箭矢有 45% 機率點燃目標。",
   iconId: "ico_ember_arrow",
   classId: "archer",
   synergyTags: ["element:fire", "dot"],

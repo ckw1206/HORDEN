@@ -8,9 +8,10 @@ export const ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT = 0.05;
 export const lightningArrow: ArrowAttributeDef = {
   id: "lightning",
   name: "Stormfletch Arrow",
-  description: "Your arrows crackle, shock their mark and leap to the nearest unhit foe.",
+  description:
+    "Your arrows can shock the target (35%) and arc to up to 3 more foes for 5% damage each.",
   nameZhHant: "雷羽箭",
-  descriptionZhHant: "箭矢帶電，電擊目標並彈向最近的未命中敵人。",
+  descriptionZhHant: "你的箭矢有 35% 機率電擊目標，並彈向最多 3 名其他敵人（各造成 5% 傷害）。",
   iconId: "ico_storm_arrow",
   classId: "archer",
   synergyTags: ["element:lightning"],

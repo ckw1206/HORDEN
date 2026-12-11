@@ -9,9 +9,10 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const wheelingBlade: AbilityDef = {
   id: "wheeling_blade" as AbilityDef["id"],
   name: "Wheeling Blade",
-  description: "A blade flies out, then turns and returns, cutting on both legs.",
+  description:
+    "Every 3 s, throws a blade up to 10 m ahead. It turns back and cuts foes again on the way home.",
   nameZhHant: "迴旋刃",
-  descriptionZhHant: "飛出的刃片折返回到施法者身邊，去程與回程皆可傷敵。",
+  descriptionZhHant: "每 3 秒向前擲出刃片（最遠 10 公尺），折返時會再次切割敵人。",
   iconId: "ico_wheeling_blade",
   element: "Physical",
   category: "projectile",

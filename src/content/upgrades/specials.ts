@@ -11,9 +11,11 @@ import type { UpgradeDef } from "./types";
 export const evoInfernoMaelstromUpgrade: UpgradeDef = {
   id: "up_evo_inferno_maelstrom" as UpgradeDef["id"],
   name: "Inferno Maelstrom",
-  description: "Cinder Bolt becomes a raging storm.",
+  description:
+    "Needs Cinder Bolt Lv 5 and Flame Core. Turns Cinder Bolt into Inferno Maelstrom: a 5 m firestorm that follows you and burns every foe inside.",
   nameZhHant: "業火漩渦",
-  descriptionZhHant: "餘燼飛彈化為狂暴風暴。",
+  descriptionZhHant:
+    "需要餘燼飛彈 Lv 5 與火焰核心。將餘燼飛彈化為業火漩渦：半徑 5 公尺、跟著你移動的火焰風暴，燒傷範圍內所有敵人。",
   iconId: "ico_inferno",
   category: "Special",
   rarity: "Legendary",
@@ -31,9 +33,11 @@ export const evoInfernoMaelstromUpgrade: UpgradeDef = {
 export const evoDeepCurrentUpgrade: UpgradeDef = {
   id: "up_evo_deep_current" as UpgradeDef["id"],
   name: "Deep Current",
-  description: "Tide Lance becomes a circling undertow.",
+  description:
+    "Needs Tide Lance Lv 5 and Stone Skin. Turns Tide Lance into Deep Current: a 5 m undertow around you that slows every foe inside.",
   nameZhHant: "深流",
-  descriptionZhHant: "潮汐長矛化為環繞的暗流。",
+  descriptionZhHant:
+    "需要潮汐之矛 Lv 5 與岩石之膚。將潮汐之矛化為深流：環繞你的 5 公尺暗流，使範圍內所有敵人減速。",
   iconId: "ico_deep_current",
   category: "Special",
   rarity: "Legendary",
@@ -51,9 +55,11 @@ export const evoDeepCurrentUpgrade: UpgradeDef = {
 export const evoRootNetworkUpgrade: UpgradeDef = {
   id: "up_evo_root_network" as UpgradeDef["id"],
   name: "Root Network",
-  description: "Bramble Sweep takes root as a poisoned zone.",
+  description:
+    "Needs Bramble Sweep Lv 5 and Broodroot. Turns Bramble Sweep into Root Network: poisonous roots that erupt under foes and linger for 3 s.",
   nameZhHant: "根脈網",
-  descriptionZhHant: "荊棘橫掃扎根成一片劇毒區域。",
+  descriptionZhHant:
+    "需要荊棘橫掃 Lv 5 與巢根。將荊棘橫掃化為根脈網：在敵人腳下竄出並持續 3 秒的劇毒根鬚。",
   iconId: "ico_root_network",
   category: "Special",
   rarity: "Legendary",
@@ -71,9 +77,11 @@ export const evoRootNetworkUpgrade: UpgradeDef = {
 export const evoUmbralTempestUpgrade: UpgradeDef = {
   id: "up_evo_umbral_tempest" as UpgradeDef["id"],
   name: "Umbral Tempest",
-  description: "Umbral Darts become a seeking swarm.",
+  description:
+    "Needs Umbral Darts Lv 5 and Keen Edge. Turns Umbral Darts into Umbral Tempest: homing darts that make every foe they hit Vulnerable.",
   nameZhHant: "暗影風暴",
-  descriptionZhHant: "暗影飛鏢化為追蹤的鏢群。",
+  descriptionZhHant:
+    "需要暗影飛鏢 Lv 5 與銳利之刃。將暗影飛鏢化為暗影風暴：使被擊中的敵人陷入易傷的追蹤飛鏢。",
   iconId: "ico_umbral_tempest",
   category: "Special",
   rarity: "Legendary",

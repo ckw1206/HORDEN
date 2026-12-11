@@ -69,6 +69,8 @@ export interface ArmoryViewProps {
   /** The C13 notice for a refused action, or `null`. */
   readonly refusal: string | null;
   readonly pending: boolean;
+  /** Items with a uid above this are new since the last visit and wear a red pip; `undefined` marks none. */
+  readonly newAbove?: number | undefined;
 }
 
 function RarityTag({ rarity, word }: { readonly rarity: GearRarity; readonly word: string }) {
@@ -84,12 +86,16 @@ function Tile(props: {
   readonly chip: ArmoryChip;
   readonly testId: string;
   readonly onClick: () => void;
+  /** An item first seen on this visit: a small red pip and the word for a screen reader. */
+  readonly isNew?: boolean;
+  readonly newWord?: string;
 }) {
   const { chip } = props;
   return (
     <button
       type="button"
       className="hz-armory-tile"
+      data-new={props.isNew === true ? "true" : undefined}
       data-rarity={chip.rarity}
       data-selected={chip.selected ? "true" : "false"}
       data-other-class={chip.otherClassLetter === null ? undefined : "true"}
@@ -106,7 +112,9 @@ function Tile(props: {
           {chip.otherClassLetter}
         </span>
       )}
+      {props.isNew === true ? <span className="hz-armory-newpip" aria-hidden="true" /> : null}
       <span className="hz-visually-hidden">
+        {props.isNew === true ? `${props.newWord ?? ""} ` : ""}
         {chip.name} +{chip.level} <RarityTag rarity={chip.rarity} word={chip.rarityWord} />
       </span>
     </button>
@@ -209,6 +217,7 @@ export function ArmoryTabView({
   toastFailed,
   refusal,
   pending,
+  newAbove,
 }: ArmoryViewProps) {
   const t = armoryStrings(locale);
   const gear = gearStrings(locale);
@@ -408,6 +417,8 @@ export function ArmoryTabView({
                     <Tile
                       chip={chip}
                       testId={`armory-item-${chip.uid}`}
+                      isNew={newAbove !== undefined && chip.uid > newAbove}
+                      newWord={t.newItem}
                       onClick={() => actions.onSelectItem(chip.uid)}
                     />
                   </li>
@@ -591,6 +602,8 @@ export interface ArmoryProps {
   readonly locale?: Locale;
   /** The re-read durable profile after each committed action, for the host's chips. */
   readonly onProfileChange?: (profile: ProfileReadModel) => void;
+  /** The highest item uid already seen before this visit (`SettingsModel.armorySeenUid`); items above it are new. */
+  readonly seenUid?: number | undefined;
 }
 
 /** The Armory bound to a port; every figure is re-read after each committed action. */
@@ -600,7 +613,10 @@ export function Armory({
   classId,
   locale = DEFAULT_LOCALE,
   onProfileChange,
+  seenUid,
 }: ArmoryProps) {
+  // Fixed for the visit: the host marks the items seen when the tab is left, so the pips stay put while the player looks.
+  const [newAbove] = useState(seenUid);
   const [store] = useState(() => createArmoryStore(port, profile, classId));
   const state = useStore(store);
   const { done, dismiss } = state;
@@ -622,6 +638,7 @@ export function Armory({
       toastFailed={done !== null && armoryDoneFailed(done)}
       refusal={state.refusal === null ? null : t[CAMP_REFUSAL_KEY[state.refusal]]}
       pending={state.pending}
+      newAbove={newAbove}
       actions={{
         onClass: state.selectClass,
         onSelectItem: state.selectItem,

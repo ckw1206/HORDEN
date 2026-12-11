@@ -69,6 +69,10 @@ export interface LevelUpCardView {
   readonly levelLine: string | null;
   /** Which of the three the line is, so the card can colour a first pick apart from a level. */
   readonly levelKind: LevelKind | null;
+  /** The card's pick takes its skill or stackable to the last level: the card wears the MAX look. */
+  readonly reachesMax: boolean;
+  /** The "MAX" badge's word when `reachesMax`, else `null`. */
+  readonly maxBadge: string | null;
   /** The new level's track text for an ability upgrade (`04` §6), else `null`. */
   readonly effectText: string | null;
   readonly compare: CompareRow | null;
@@ -138,6 +142,7 @@ const NO_BUILD: LevelUpBuild = { activeAbilities: [], picks: [] };
 interface CardFacts {
   readonly levelLine: string;
   readonly levelKind: LevelKind;
+  readonly reachesMax?: boolean;
   readonly effectText: string | null;
   readonly compare: CompareRow | null;
 }
@@ -161,11 +166,18 @@ function pickedLevel(build: LevelUpBuild, id: UpgradeDefId): number {
 }
 
 /** An attribute or passive: its level from the picks; no compare row. */
-const stackable: FactsFor = (_copy, id, build, t) => {
+const stackable: FactsFor = (copy, id, build, t) => {
   const current = pickedLevel(build, id);
+  const max = copy.levelMax ?? null;
   return {
-    levelLine: current === 0 ? t.levelNew : fill(t.levels, { current, next: current + 1 }),
+    levelLine:
+      current === 0
+        ? t.levelNew
+        : max === null
+          ? fill(t.levels, { current, next: current + 1 })
+          : fill(t.levelsOfMax, { current, next: current + 1, max }),
     levelKind: current === 0 ? "new" : "level",
+    reachesMax: max !== null && current + 1 >= max,
     effectText: null,
     compare: null,
   };
@@ -177,9 +189,14 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
     const current = ownedLevel(build, track?.abilityId);
     const next = current + 1;
     const nextText = track?.effectByLevel[next] ?? null;
+    const max = track?.levelMax ?? null;
     return {
-      levelLine: fill(t.levels, { current, next }),
+      levelLine:
+        max === null
+          ? fill(t.levels, { current, next })
+          : fill(t.levelsOfMax, { current, next, max }),
       levelKind: "level",
+      reachesMax: max !== null && next >= max,
       effectText: nextText,
       compare: {
         now: track?.effectByLevel[current] ?? fill(t.levelOnly, { level: current }),
@@ -301,6 +318,8 @@ export function buildLevelUpView(
       hotkey: index < 9 ? String(index + 1) : null,
       levelLine: facts?.levelLine ?? null,
       levelKind: facts?.levelKind ?? null,
+      reachesMax: facts?.reachesMax === true,
+      maxBadge: facts?.reachesMax === true ? t.maxBadge : null,
       effectText: facts?.effectText ?? null,
       compare: facts?.compare ?? null,
       rangeLine: rangeLine(choice.rangesM?.[index], t),

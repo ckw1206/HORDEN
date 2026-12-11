@@ -46,6 +46,8 @@ export const HUB_CSS = `
 .hz-v2 .hz-tabs{display:flex;flex-wrap:nowrap;gap:2px;flex:0 1 auto;align-items:flex-end;min-width:0;overflow-x:auto;scrollbar-width:none}
 .hz-v2 .hz-tabs::-webkit-scrollbar{display:none}
 .hz-v2 .hz-tab-btn{flex:none;white-space:nowrap;min-width:72px;height:44px;box-sizing:border-box;padding:0 14px;font:700 var(--hz-fs-16)/20px var(--hz-font-ui);color:var(--hz-ink);background:transparent;border:var(--hz-line-2) solid transparent;border-bottom:0;border-radius:var(--hz-radius-sm) var(--hz-radius-sm) 0 0;cursor:pointer}
+.hz-v2 .hz-tab-btn{position:relative}
+.hz-v2 .hz-tab-dot{position:absolute;top:5px;right:5px;width:12px;height:12px;box-sizing:border-box;background:var(--hz-hp);border:2px solid var(--hz-ink);border-radius:50%}
 .hz-v2 .hz-tab-btn:hover{background:var(--hz-warm)}
 .hz-v2 .hz-tab-btn[aria-current="page"]{background:linear-gradient(var(--hz-gold-light),var(--hz-gold));border-color:var(--hz-ink);box-shadow:inset 0 2px 0 var(--hz-gold-light)}
 .hz-v2 .hz-tab-btn:focus-visible,.hz-v2 .hz-roster-card:focus-within,.hz-v2 .hz-seg-option:focus-within,.hz-v2 .hz-round-btn:focus-visible{outline:3px solid var(--hz-focus);outline-offset:2px}

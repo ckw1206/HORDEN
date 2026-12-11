@@ -9,9 +9,11 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const stoneEruption: AbilityDef = {
   id: "stone_eruption" as AbilityDef["id"],
   name: "Stone Eruption",
-  description: "Ruptures the ground into a lingering field of stone.",
+  description:
+    "Every 7 s, the ground within 14 m splits into a 3.5 m field of stone that hurts foes inside for 3 s and can slow them (30%).",
   nameZhHant: "岩石爆發",
-  descriptionZhHant: "使地面破裂，形成一片岩石殘留領域。",
+  descriptionZhHant:
+    "每 7 秒使 14 公尺內的地面裂開，形成半徑 3.5 公尺的岩石領域，持續 3 秒傷害其中的敵人，並有 30% 機率減速。",
   iconId: "ico_stone_eruption",
   element: "Earth",
   category: "aoe",

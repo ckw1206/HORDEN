@@ -8,9 +8,9 @@ import type { UpgradeDef } from "./types";
 export const stoneSkin: UpgradeDef = {
   id: "stone_skin" as UpgradeDef["id"],
   name: "Stone Skin",
-  description: "Harden your hide: take less damage and slowly recover.",
+  description: "Per level: take 4% less damage and regain 0.5 health per second.",
   nameZhHant: "岩石之膚",
-  descriptionZhHant: "硬化你的皮膚：減少受到的傷害並緩慢恢復。",
+  descriptionZhHant: "每級：受到的傷害 -4%，每秒恢復 0.5 點生命。",
   iconId: "ico_stone_skin",
   category: "Passive",
   rarity: "Rare",

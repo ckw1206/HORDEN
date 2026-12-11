@@ -8,9 +8,9 @@ import type { UpgradeDef } from "./types";
 export const windstep: UpgradeDef = {
   id: "windstep" as UpgradeDef["id"],
   name: "Windstep",
-  description: "You slip past more of the blows aimed at you.",
+  description: "Per level: +3% chance to dodge an attack completely.",
   nameZhHant: "踏風",
-  descriptionZhHant: "你能閃過更多朝你而來的攻擊。",
+  descriptionZhHant: "每級：有 +3% 機率完全閃避一次攻擊。",
   iconId: "ico_windstep",
   category: "Passive",
   rarity: "Common",

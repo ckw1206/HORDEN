@@ -75,6 +75,7 @@ const DEFAULT_MODEL: SettingsModel = {
   musicVolume: AUDIO_DEFAULT_MUSIC,
   sfxVolume: AUDIO_DEFAULT_SFX,
   audioMuted: false,
+  armorySeenUid: -1,
 };
 
 /** Load classes that mean the stored record was refused or unreadable (C6), not merely absent. */
@@ -106,6 +107,8 @@ function toDoc(model: SettingsModel): SettingsDoc {
     bloom: model.bloom,
     damageNumbers: model.damageNumbers,
     cameraDistance: model.cameraDistance,
+    // Omitted until the Armory has been baselined, so a fresh record stays the §5.3 literal.
+    ...(model.armorySeenUid >= 0 ? { armorySeenUid: model.armorySeenUid } : {}),
   };
 }
 
@@ -123,7 +126,8 @@ function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
     a.shakeIntensity === b.shakeIntensity &&
     a.bloom === b.bloom &&
     a.damageNumbers === b.damageNumbers &&
-    a.cameraDistance === b.cameraDistance
+    a.cameraDistance === b.cameraDistance &&
+    a.armorySeenUid === b.armorySeenUid
   );
 }
 
@@ -179,6 +183,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         musicVolume: doc.musicVolume,
         sfxVolume: doc.sfxVolume,
         audioMuted: doc.audioMuted,
+        armorySeenUid: doc.armorySeenUid ?? -1,
       };
       persisted = toDoc(model);
       apply(model);

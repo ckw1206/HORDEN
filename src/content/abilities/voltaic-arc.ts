@@ -9,9 +9,11 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const voltaicArc: AbilityDef = {
   id: "voltaic_arc" as AbilityDef["id"],
   name: "Voltaic Arc",
-  description: "Leaps between nearby foes in a crackling chain.",
+  description:
+    "Every 1.8 s, lightning hits the nearest foe, then jumps to up to 3 more foes within 5 m. It can shock (50%).",
   nameZhHant: "伏特電弧",
-  descriptionZhHant: "以劈啪作響的連鎖在近距離敵人之間跳躍。",
+  descriptionZhHant:
+    "每 1.8 秒以閃電擊中最近的敵人，再跳向 5 公尺內最多 3 名敵人，有 50% 機率電擊。",
   iconId: "ico_voltaic_arc",
   element: "Lightning",
   category: "aoe",

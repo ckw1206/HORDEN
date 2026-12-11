@@ -9,9 +9,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const umbralDarts: AbilityDef = {
   id: "umbral_darts" as AbilityDef["id"],
   name: "Umbral Darts",
-  description: "Fans a clutch of shadow darts at a random foe.",
+  description: "Every 1.5 s, fires 3 shadow darts in a fan at a random foe in range.",
   nameZhHant: "暗影飛鏢",
-  descriptionZhHant: "朝隨機敵人呈扇形發射一束暗影飛鏢。",
+  descriptionZhHant: "每 1.5 秒朝範圍內的隨機敵人呈扇形射出 3 枚暗影飛鏢。",
   iconId: "ico_umbral_darts",
   element: "Shadow",
   category: "projectile",

@@ -31,6 +31,12 @@ export const OVERLAY_CATALOG = defineCatalog(
     levelAttribute: "Arrow attribute",
     levels: "Lv {current} → {next}",
     levelOnly: "Lv {level}",
+    /** An upgrade card's level line against the last level: "Lv 3 → 4 / 5". */
+    levelsOfMax: "Lv {current} → {next} / {max}",
+    /** The badge on a card whose pick reaches the last level. */
+    maxBadge: "MAX",
+    /** The compare row's note on such a card. */
+    maxReached: "Reaches max level",
     /** `R-10.9`: an equipped skill's level against its track's last level in the replace step. */
     levelOfMax: "Lv {level} / {max}",
     freeSlots: "{free} of {max} slots free",
@@ -73,6 +79,10 @@ export const OVERLAY_CATALOG = defineCatalog(
     levelAttribute: "箭矢屬性",
     levels: "Lv {current} → {next}",
     levelOnly: "Lv {level}",
+    levelsOfMax: "Lv {current} → {next} / {max}",
+    maxBadge: "滿級",
+    maxReached: "升至最高等級",
+
     levelOfMax: "Lv {level} / {max}",
     freeSlots: "{max} 格中空 {free} 格",
     replaces: "取代 {names}",
