@@ -254,6 +254,11 @@ export interface RunRenderer {
    */
   resetView?(): void;
   /**
+   * Hold every presentation clock (effects, projectiles' visuals, animation, loot) while a menu
+   * has stopped the sim, so nothing visual ages out behind the overlay. Presentation only.
+   */
+  setPresentationFrozen?(frozen: boolean): void;
+  /**
    * Re-measure the host and resize the canvas, the drawing buffer and the camera
    * aspect to match. The renderer also does this by itself whenever the host's size
    * or the device pixel ratio changes, so the canvas always fills the host; calling
