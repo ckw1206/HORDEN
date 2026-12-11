@@ -15,6 +15,7 @@ const DEG = 180 / Math.PI;
 export function createCamTrace(win: Window | null | undefined): CamTrace | null {
   const search = win?.location?.search ?? "";
   if (!/[?&]camdebug(?:=|&|$)/.test(search)) return null;
+  console.info("[camdebug] armed (mouse and pad writes to the camera aim are traced)");
   let mouseEvents = 0;
   let mouseDx = 0;
   let mouseYaw = 0;
