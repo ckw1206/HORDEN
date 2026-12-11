@@ -8,6 +8,7 @@
  * already authors. A look is data: nothing branches on a skill id.
  */
 
+import { MAX_SHAPE_OF } from "./max-variants";
 import { FLIP, FLIP_FRAMES, FULL_CIRCLE, L, type Layer, type VfxFlip, type VfxPrim } from "./layer";
 
 /** The things a cast or impact throws off. */
@@ -126,7 +127,7 @@ const k = (
  * Every shape's own phases, by shape key. A shape that authors a phase itself keeps it; the
  * registry test (`tests/render/vfx`) holds that no two skills draw the same cast or impact.
  */
-export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
+const BASE_LOOKS: Readonly<Record<string, SkillLook>> = {
   // --- Archer ---
   needle: { cast: k("glint", 0.9, 130, "streak", 3), hit: k("spark", 1.2, 66, "streak", 5) },
   spear: {
@@ -199,6 +200,34 @@ export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
     hit: k("smoke", 1.3, 32, "orb", 6, { implode: true }),
   },
 };
+
+/** A max-level phase (D-652): the base flipbook 1.5× larger, in the accent, with more bits and a wider ring. */
+function grandLook(look: Look | undefined): Look | undefined {
+  if (look === undefined) return undefined;
+  return {
+    ...look,
+    size: look.size * 1.5,
+    tint: "accent",
+    n: look.bits === "none" ? 0 : Math.min(look.n + 3, 8),
+    ring: (look.ring ?? 0.6) * 1.6,
+  };
+}
+
+/** Every shape's own phases, plus each max-level shape's grown copy of its base's. */
+export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = (() => {
+  const out: Record<string, SkillLook> = { ...BASE_LOOKS };
+  for (const [maxKey, baseKey] of Object.entries(MAX_SHAPE_OF)) {
+    const base = BASE_LOOKS[baseKey];
+    if (base === undefined) continue;
+    const cast = grandLook(base.cast);
+    const hit = grandLook(base.hit);
+    out[maxKey] = {
+      ...(cast === undefined ? {} : { cast }),
+      ...(hit === undefined ? {} : { hit }),
+    };
+  }
+  return out;
+})();
 
 /**
  * Lay {@link VFX_LOOKS} over a shape table: a shape's own `cast` or `hit` is kept, a missing one
