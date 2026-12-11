@@ -72,7 +72,7 @@ export const attrMoveSpeed: UpgradeDef = {
 export const attrCrit: UpgradeDef = {
   id: "up_attr_crit" as UpgradeDef["id"],
   name: "Hunter's Eye",
-  description: "Critical hit chance +3% per level.",
+  description: "Crit chance +3% per level.",
   nameZhHant: "獵手之眼",
   descriptionZhHant: "每級爆擊率 +3%。",
   iconId: "ico_attr_crit",
