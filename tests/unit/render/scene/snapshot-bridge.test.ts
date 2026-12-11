@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ENEMY_INSTANCE_CAPACITY,
+  HIDDEN_ROW_S,
   MESH_KIND,
   RENDER_DISTANCE_M,
   TINT_PALETTE_LINEAR,
@@ -163,6 +164,20 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
     bridge.update(makeSnapshot([basicRow(1, 0)], { tick: 2, alpha: 0.5 }));
     expect(translationOf(bridge.pools[BASIC]!, 0)[0]).toBeCloseTo(0, 5);
     expect(bridge.stats.blended).toBe(0);
+  });
+
+  it("hide stops drawing one handle's row, for a while, and leaves the other rows", () => {
+    const bridge = nearBridge();
+    const rows = [basicRow(1, 0), basicRow(2, 5)];
+    bridge.update(makeSnapshot(rows, { tick: 1, alpha: 1 }), undefined, 0.016);
+    expect(bridge.pools[BASIC]!.live).toBe(2);
+    // A dying enemy stays in the snapshot for its DYING window; the death ghost draws it instead.
+    bridge.hide(allocHandle(1, 0));
+    bridge.update(makeSnapshot(rows, { tick: 2, alpha: 1 }), undefined, 0.016);
+    expect(bridge.pools[BASIC]!.live).toBe(1);
+    expect(translationOf(bridge.pools[BASIC]!, 0)[0]).toBeCloseTo(5, 5);
+    bridge.update(makeSnapshot(rows, { tick: 3, alpha: 1 }), undefined, HIDDEN_ROW_S + 0.1);
+    expect(bridge.pools[BASIC]!.live).toBe(2);
   });
 
   it("reset forgets the previous tick", () => {

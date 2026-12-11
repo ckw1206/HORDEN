@@ -891,6 +891,8 @@ function assemble(
           const visual = VISUALS[deathRow.lane]!;
           if (visual.cls !== "enemy" || visual.boss) return;
           if (!ghosts.spawn(info.handle, deathRow.lane, bridge.pools, bridge.farPools)) return;
+          // The sim keeps the body through its DYING window: only the ghost draws it from here.
+          bridge.hide(info.handle);
           stats.ghostsSpawned = ghosts.spawned;
           playDeathPuff(effects, deathRow.x, deathRow.y, deathRow.z);
           stats.puffs += 1;
