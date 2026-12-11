@@ -31,6 +31,7 @@ import type { ResultsLootSettle, ResultsPersistence } from "@/ui/overlays";
 import { createRunUiStore, type RunUiStore } from "@/ui";
 import { createRunSim, loadRunContent } from "./create-run-sim";
 import { createRunDriver, type RunDriverDeps } from "./run-driver";
+import type { RecordedTape } from "../replay";
 import { currentRunDevTap } from "./run-dev-tap";
 import { isRunModified, NOTICE_MODIFIED_RUN, subscribeRunModified } from "./run-modified";
 import {
@@ -39,6 +40,20 @@ import {
   NOTICE_RANK_NOT_SAVED,
   type RunSaveSeam,
 } from "./run-settlement";
+
+/**
+ * A finished, recorded run (`17` §15.2): the tape, the sim's own result and the setup it was
+ * launched with. Handed to the shell, which decides whether to submit it.
+ */
+export interface RecordedRun {
+  readonly tape: RecordedTape;
+  readonly result: RunResult;
+  readonly setup: RunSetup;
+  readonly seed: number;
+  readonly contentVersion: string;
+  /** True when the run carried equipped gear or tree ranks. */
+  readonly hasBuild: boolean;
+}
 
 /** What a lifecycle is built from. */
 export interface RunLifecycleDeps extends Pick<
@@ -69,6 +84,13 @@ export interface RunLifecycleDeps extends Pick<
   readonly onQuitToMenu: () => void;
   /** The validated content; the shared page registry by default. */
   readonly content?: ContentRegistry;
+  /** The client build id stamped into each tape (advisory); `"dev"` when absent. */
+  readonly build?: string;
+  /**
+   * Called once when an unmodified run ends and its tape is ready. Absent, runs are not
+   * recorded at all (no allocation for a recorder that nobody reads).
+   */
+  readonly onRunRecorded?: (run: RecordedRun) => void;
 }
 
 /** One run route's controller. */
@@ -240,6 +262,28 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     return sim;
   }
 
+  /** Hand the finished run's tape to the shell, unless the run was modified. */
+  async function offerRecording(state: RunState, result: RunResult): Promise<void> {
+    if (deps.onRunRecorded === undefined || started === null) return;
+    const setup = started.setup;
+    const hasBuild =
+      started.equippedGear.length > 0 || Object.keys(started.allocatedNodes).length > 0;
+    try {
+      const tape = await driver.finishRecording();
+      if (tape === null || isRunModified() || run !== state) return;
+      deps.onRunRecorded({
+        tape,
+        result,
+        setup,
+        seed: state.seed,
+        contentVersion: (deps.content ?? loadRunContent()).contentVersion,
+        hasBuild,
+      });
+    } catch {
+      // A tape that cannot be built is a run that is not ranked; the run itself is unaffected.
+    }
+  }
+
   function keepProgress(): void {
     const state = run;
     if (disposed || state === null || state.result === null || state.keep !== "idle") return;
@@ -278,6 +322,27 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     ...(deps.audio === undefined ? {} : { audio: deps.audio }),
     ...(deps.scenario === undefined ? {} : { scenario: deps.scenario }),
     buildSim,
+    ...(deps.onRunRecorded === undefined
+      ? {}
+      : {
+          recordRun: (runSeed: number) => {
+            if (started === null || currentRunDevTap() !== null) return null;
+            const { setup } = started;
+            return {
+              contentVersion: (deps.content ?? loadRunContent()).contentVersion,
+              build: deps.build ?? "dev",
+              runSeed,
+              mode: setup.mode,
+              difficulty: setup.difficulty,
+              creatureId: setup.creatureId,
+              ...(setup.mapId === undefined ? {} : { mapId: setup.mapId }),
+              ...(setup.challengeId === undefined ? {} : { challengeId: setup.challengeId }),
+              reduceMotion: started.reduceMotion,
+              gear: started.equippedGear,
+              nodes: started.allocatedNodes,
+            };
+          },
+        }),
     hostCommands: {
       quitToMenu: () => {
         if (!disposed) deps.onQuitToMenu();
@@ -297,6 +362,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     if (frozen === null) return;
     live.result = frozen;
     live.rankStarted = true;
+    void offerRecording(live, frozen);
     queueMicrotask(() => {
       void settleRank(live);
     });

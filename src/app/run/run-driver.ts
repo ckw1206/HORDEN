@@ -66,6 +66,13 @@ import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
 import { currentRunDevTap } from "./run-dev-tap";
 import { createRunUiBridge, type BridgeHost } from "./run-ui-bridge";
+import { stateHash } from "@/sim/hash";
+import {
+  createRunRecorder,
+  type RecordedTape,
+  type RunRecorder,
+  type RunRecorderInit,
+} from "../replay";
 
 /**
  * A scripted run (the `13` §10 stress scene, D-557): it builds the run's sim, supplies each
@@ -126,6 +133,11 @@ export interface RunDriverDeps {
   readonly hostCommands?: Pick<BridgeHost, "quitToMenu" | "keepProgress">;
   /** Where the run finds the audio engine (`09` §9); absent, the run is silent. */
   readonly audio?: AudioPort;
+  /**
+   * The leaderboard tape's header for a run with this seed (`17` §15.2), or `null` for a run
+   * that must not be recorded. Absent, no run is recorded.
+   */
+  readonly recordRun?: (runSeed: number) => RunRecorderInit | null;
 }
 
 /** The driver over one page's runs. */
@@ -139,6 +151,11 @@ export interface RunDriver {
    * (`05` §6.4). The save flow settles from this, never from the summary.
    */
   currentResult(): RunResult | null;
+  /**
+   * The finished run's tape (`17` §15.2): gzip blob and the hash of the tick the run ended on.
+   * `null` while the run is live, when recording is off, or when the run was modified.
+   */
+  finishRecording(): Promise<RecordedTape | null>;
   /** Request the pointer lock on the live run's input service (a user gesture's job). */
   requestPointerLock(): void;
   /** Forward `document.hidden` (R-14.5). */
@@ -178,6 +195,8 @@ interface ActiveRun {
   readonly reactions: ReactionProjector;
   /** The HUD minimap view-model's builder (`R-28.16`). */
   readonly minimap: MinimapProjector;
+  /** The run's tape recorder; `null` when the host asks for none. */
+  readonly recorder: RunRecorder | null;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -204,7 +223,7 @@ export function createRunDriver(
 
   /** When the last resume happened, for the lock-loss pause guard below. */
   let lastResumeMs = Number.NEGATIVE_INFINITY;
-  const bridge = createRunUiBridge({
+  const innerBridge = createRunUiBridge({
     sim: () => current?.sim ?? null,
     onResumed: () => {
       lastResumeMs = deps.now?.() ?? Date.now();
@@ -223,6 +242,36 @@ export function createRunDriver(
       ? {}
       : { keepProgress: deps.hostCommands.keepProgress }),
   });
+
+  // Each command that reaches the sim is also written to the run's tape, in order with the
+  // steps, so a replay applies it at the same point (`17` §15.2).
+  const bridge: RunUiBridge = {
+    ...innerBridge,
+    pause() {
+      current?.recorder?.command({ kind: "pause" });
+      innerBridge.pause();
+    },
+    resume() {
+      current?.recorder?.command({ kind: "resume" });
+      innerBridge.resume();
+    },
+    abandonRun() {
+      current?.recorder?.command({ kind: "abandon" });
+      innerBridge.abandonRun();
+    },
+    selectUpgrade(upgradeDefId, replaceSlot) {
+      current?.recorder?.command(
+        replaceSlot === undefined
+          ? { kind: "select", upgradeDefId }
+          : { kind: "select", upgradeDefId, replaceSlot },
+      );
+      innerBridge.selectUpgrade(upgradeDefId, replaceSlot);
+    },
+    skipLevelUp() {
+      current?.recorder?.command({ kind: "skip" });
+      innerBridge.skipLevelUp();
+    },
+  };
 
   function disposeRun(run: ActiveRun): void {
     if (run.disposed) return;
@@ -285,6 +334,7 @@ export function createRunDriver(
     // its queued work at this tick boundary (`DECISIONS.md` D-541).
     const tap = currentRunDevTap();
     const plan = tap === null ? null : tap.beforeFrame(run.sim);
+    if (tap !== null) run.recorder?.taint();
     const deltaSeconds = plan === null ? rawDeltaSeconds : rawDeltaSeconds * plan.timeScale;
     // The presentation sees at most the `09` §5.2 ceiling: a long stall must not move the
     // follow springs or the framing blend a whole step. The loop keeps the raw delta —
@@ -408,6 +458,16 @@ export function createRunDriver(
       sourceHandle: -1,
     };
     const impactInfo = { cause: 0 as ImpactKind, handle: 0, self: false };
+    // A scripted scene is not the player's run, and the dev overlay changes the sim between
+    // ticks: neither may ever reach a leaderboard (`17` §15.2).
+    const recordInit = scenario === undefined ? (deps.recordRun?.(runSeed) ?? null) : null;
+    const recorder = recordInit === null ? null : createRunRecorder(recordInit);
+    /** The tick the session enters `RUN_RESULTS` is the tape's last: keep its hash and stop. */
+    const sealWhenOver = (): void => {
+      if (recorder !== null && !recorder.sealed && sim.world.run.phase === "RUN_RESULTS") {
+        recorder.seal(stateHash(sim.world).toString(16).padStart(16, "0"));
+      }
+    };
     const loop = createSimLoop({
       step: (dtTicks, latched) => {
         if (scenario !== undefined) {
@@ -420,9 +480,12 @@ export function createRunDriver(
         }
         const tap = currentRunDevTap();
         if (tap === null) {
+          recorder?.step(dtTicks, latched);
           stepSimulation(sim, dtTicks, latched);
+          sealWhenOver();
           return;
         }
+        recorder?.taint();
         // One tick at a time, so the tap's per-tick modifiers run at every tick boundary.
         for (let i = 0; i < dtTicks; i += 1) {
           tap.beforeTick(sim);
@@ -485,6 +548,7 @@ export function createRunDriver(
       gate,
       reactions,
       minimap,
+      recorder,
       frameToken: null,
       lastFrameMs: null,
       disposed: false,
@@ -518,6 +582,12 @@ export function createRunDriver(
     currentResult(): RunResult | null {
       if (current === null || current.sim.world.run.phase !== "RUN_RESULTS") return null;
       return current.sim.terminationScratch.result as RunResult | null;
+    },
+    async finishRecording(): Promise<RecordedTape | null> {
+      const run = current;
+      if (run === null || run.recorder === null) return null;
+      if (currentRunDevTap() !== null) run.recorder.taint();
+      return run.recorder.finish();
     },
     requestPointerLock(): void {
       // A refusal leaves the player to click the canvas.
