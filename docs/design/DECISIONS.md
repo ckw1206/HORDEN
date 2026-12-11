@@ -3269,3 +3269,12 @@
 - **Amends on acceptance:** `12-save.md` §12.3 ("no accounts, no cloud sync"), `19-client-security.md` §3 and §9 (CSP `connect-src`, public anon key), `10-modules.md` (new `services/cloud` layer row).
 - **Reversal:** do not build; or delete the backend project. Local saves are unaffected because the client never depends on the cloud.
 
+## D-652: the Start screen carries an optional Sign in with Google when cloud save is configured
+
+- **Date:** 2026-12-11. **Owner request** (Kyle): add a sign-in option to the welcome page.
+- **Decision:** `08` §2.4, §2.5.1 and §2.5.4 made the Start screen's Sign in and Create account entries disabled, labelled "not in this phase", and forbade a `signIn()` on the hub store or a `ShellScreen` member for it. When cloud save is configured (`VITE_SUPABASE_URL` and the anon key are set), the Start screen replaces those two entries with one secondary **Sign in with Google** button and a line of help ("Optional: keep your progress across devices."); once signed in it shows "Signed in. Cloud save is on." When cloud save is not configured the screen is unchanged, including the two disabled entries. Google sign-in creates the account on first use, so "Create account" has no separate entry.
+- **What stays:** Play is still the one primary, focused control and needs no account. The button calls the `CloudPort` (`17` §8), not the hub store: there is still no `signIn` member on `HubStore` or `ShellScreen`, and sign-in is not a screen or route (it is a redirect and back). The enforcement of §2.5.4 is therefore kept in substance: the absence of a store member.
+- **Also fixed with it:** a record that did not exist locally at the last reconcile (for example a profile first written after signing in) is now offered to the cloud with base revision 0 by `uploadDirty`, so it no longer waits for the next boot.
+- **Supersedes:** `08` §2.4's Start rows, §2.5.1's "Sign in — not in this phase" strings and §10.2's skipped-in-tab-order row, only when cloud save is configured.
+- **Reversal:** unset the two variables, or revert the commit.
+

@@ -125,7 +125,7 @@ describe("cloud controller", () => {
     const started = h.controller.start();
     await vi.waitFor(() => expect(h.controller.getState().conflict).not.toBeNull());
     const c = h.controller.getState().conflict!;
-    expect(c.kind).toBe("profile");
+    expect(c.heroRecord).toBe(false);
     expect(c.local.facts).toContainEqual({ key: "essence", value: 10 });
     expect(c.remote.facts).toContainEqual({ key: "essence", value: 99 });
     h.controller.resolveConflict("remote");

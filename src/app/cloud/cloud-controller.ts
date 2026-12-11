@@ -130,7 +130,11 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
       };
       const kind = info.ref.store === "characters" ? "character" : "profile";
       set({
-        conflict: { kind, local: side(kind, info.local), remote: side(kind, info.remote) },
+        conflict: {
+          heroRecord: kind === "character",
+          local: side(kind, info.local),
+          remote: side(kind, info.remote),
+        },
       });
     });
   }

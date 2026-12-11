@@ -21,7 +21,8 @@ export interface CloudConflictSide {
 }
 
 export interface CloudConflictView {
-  readonly kind: "profile" | "character";
+  /** True when the record is one hero's, not the profile. */
+  readonly heroRecord: boolean;
   readonly local: CloudConflictSide;
   readonly remote: CloudConflictSide;
 }

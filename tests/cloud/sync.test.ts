@@ -115,6 +115,23 @@ describe("CloudSync.reconcile", () => {
     expect(state.get(P)).toEqual({ rev: 1, hash: "a" });
   });
 
+  it("first sign-in after playing offline uploads every local store at once", async () => {
+    const { store, server, sync, state } = setup();
+    store.records.set("profile:", env("p"));
+    store.records.set("settings:", env("s"));
+    store.records.set("characters:mage", env("m"));
+    store.records.set("characters:archer", env("a"));
+    const r = await sync.reconcile();
+    expect(r.uploaded).toBe(4);
+    expect([...server.rows.keys()].sort()).toEqual([
+      "characters:archer",
+      "characters:mage",
+      "profile:",
+      "settings:",
+    ]);
+    expect(state.get({ store: "characters", key: "mage" })).toEqual({ rev: 1, hash: "m" });
+  });
+
   it("downloads cloud progress onto a fresh install without a prompt", async () => {
     const { store, server, sync, state, asked } = setup("local");
     server.seed("profile", "", "r");
@@ -239,15 +256,24 @@ describe("CloudSync.reconcile", () => {
 });
 
 describe("CloudSync.uploadDirty", () => {
-  it("uploads only records changed since their base, and skips never-synced ones", async () => {
+  it("uploads records changed since their base, and new ones with base 0", async () => {
     const { store, server, sync, state } = setup();
     server.seed("profile", "", "old", 1);
     state.set(P, { rev: 1, hash: "old" });
     store.records.set("profile:", env("new"));
-    store.records.set("settings:", env("s")); // no base: waits for reconcile
-    expect(await sync.uploadDirty()).toBe(1);
+    store.records.set("settings:", env("s")); // created after the last reconcile: no base
+    expect(await sync.uploadDirty()).toBe(2);
     expect(server.rows.get("profile:")?.rev).toBe(2);
-    expect(server.rows.has("settings:")).toBe(false);
+    expect(server.rows.get("settings:")?.rev).toBe(1);
+  });
+
+  it("a new local record never overwrites a cloud row it has not seen", async () => {
+    const { store, server, sync, state } = setup();
+    server.seed("profile", "", "theirs", 3);
+    store.records.set("profile:", env("mine"));
+    expect(await sync.uploadDirty()).toBe(0);
+    expect(server.rows.get("profile:")?.rev).toBe(3);
+    expect(state.get(P)).toBeUndefined();
   });
 
   it("a lost compare-and-set race uploads nothing and keeps the base for the next reconcile", async () => {

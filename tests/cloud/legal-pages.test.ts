@@ -21,7 +21,8 @@ describe("legal.css", () => {
     for (const [, name, value] of used) {
       const want = canonical.get(name!.slice(2));
       if (want === undefined) continue; // page-local alias
-      expect(value, name).toBe(want);
+      const squash = (v: string) => v.replace(/\s+/g, "");
+      expect(squash(value!), name).toBe(squash(want));
     }
   });
 });

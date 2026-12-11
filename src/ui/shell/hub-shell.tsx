@@ -167,7 +167,7 @@ export function HubScreens({
   };
   if (state.screen === "start" || state.screen === "boot") {
     return (
-      <StartScreen onPlay={state.play} locale={locale} onLocale={onLocale}>
+      <StartScreen onPlay={state.play} locale={locale} onLocale={onLocale} cloud={cloud}>
         {state.screen === "boot" ? (
           <BootGate
             load={async () => {

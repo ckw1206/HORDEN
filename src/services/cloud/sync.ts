@@ -102,7 +102,7 @@ export class CloudSync {
     return this.enqueue(() => this.doReconcile());
   }
 
-  /** Uploads records changed locally since their last sync. Records never synced wait for `reconcile`. */
+  /** Uploads records changed locally since their last sync, and new ones the cloud may not hold yet. */
   uploadDirty(): Promise<number> {
     return this.enqueue(async () => {
       if (!this.allowed()) return 0;
@@ -111,12 +111,14 @@ export class CloudSync {
       try {
         for (const ref of await this.localRefs()) {
           const base = this.o.state.get(ref);
-          if (!base) continue;
           const local = await this.o.store.exportRecord(ref.store, ref.key);
           if (local === undefined) continue;
           const parsed = parseEnvelopeText(local);
-          if (!parsed || parsed.hash === base.hash) continue;
-          if (await this.upload(ref, local, parsed.hash, base.rev)) uploaded++;
+          if (!parsed || (base && parsed.hash === base.hash)) continue;
+          // A record never synced (it did not exist locally at the last reconcile) is offered with
+          // base 0: the server accepts it only if it holds no row, otherwise the compare-and-set
+          // refuses and the next reconcile resolves it.
+          if (await this.upload(ref, local, parsed.hash, base?.rev ?? 0)) uploaded++;
         }
         this.setStatus("idle");
       } catch (error) {

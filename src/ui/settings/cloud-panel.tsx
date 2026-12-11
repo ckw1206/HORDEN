@@ -63,6 +63,47 @@ export interface CloudRowsProps {
   readonly termsUrl?: string;
 }
 
+/**
+ * The Start screen's optional sign-in (D-652): a secondary button and one line of help while
+ * signed out, one status line once signed in. It is shown only when cloud save is configured.
+ */
+export function StartCloudEntry({
+  port,
+  locale,
+}: {
+  readonly port: CloudPort;
+  readonly locale: Locale;
+}) {
+  const state = useCloudState(port);
+  const t = cloudStrings(locale);
+  if (state.signedIn) {
+    return (
+      <p className="hz-start-helper" role="status" data-testid="start-cloud-status">
+        {t.startSignedIn}
+      </p>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="hz-btn"
+        data-testid="start-sign-in"
+        disabled={state.busy}
+        onClick={port.signIn}
+      >
+        {t.signIn}
+      </button>
+      <p className="hz-start-helper" data-testid="start-cloud-help">
+        {t.startHelp}
+      </p>
+      {state.message === "signInFailed" ? (
+        <Notice text={t.signInFailed} tone="warning" testId="start-cloud-message" />
+      ) : null}
+    </>
+  );
+}
+
 /** The settings header's caption: the device-only line, or the cloud line while signed in. */
 export function SettingsCaption({
   port,
@@ -284,7 +325,7 @@ export function CloudConflictDialog({
       <div className="hz-window-body">
         <p className="hz-confirm-message">
           {t.conflictBody}
-          {conflict.kind === "character" ? ` ${t.conflictCharacter}` : ""}
+          {conflict.heroRecord ? ` ${t.conflictCharacter}` : ""}
         </p>
         <Side
           label={t.sideDevice}

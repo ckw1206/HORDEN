@@ -61,7 +61,7 @@ describe("CloudConflictDialog", () => {
           ...CLOUD_IDLE_STATE,
           signedIn: true,
           conflict: {
-            kind: "profile",
+            heroRecord: false,
             local: { updatedAt: 0, facts: [{ key: "essence", value: 1200 }] },
             remote: { updatedAt: 0, facts: [{ key: "essence", value: 3400 }] },
           },
