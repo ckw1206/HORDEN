@@ -33,8 +33,8 @@ export const flameNova: AbilityDef = {
   radiusM: 6.0,
   angleDeg: 45,
   areaDurationS: 3.0,
-  areaTickIntervalS: 1.0,
-  lingerDamageMult: 0.06,
+  areaTickIntervalS: 1.5,
+  lingerDamageMult: 0.04,
 
   deliveryKind: "aoe_burst",
   motion: "straight",

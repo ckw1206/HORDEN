@@ -164,7 +164,7 @@ describe("D-651 flame_nova leaves burning ground", () => {
     drive(h, secondsToTicks(flameNova.impactDelayS!) + 3, tape());
     h.drainEvents();
     const late = spawnDummy(h.sim, 2, 2);
-    drive(h, secondsToTicks(1.2), tape());
+    drive(h, secondsToTicks(flameNova.areaTickIntervalS! + 0.3), tape());
     const hit = new Set(damageEvents(h.drainEvents()).map((e) => e.targetHandle));
     expect(hit.has(late)).toBe(true);
     expect(hit.has(early)).toBe(true);
