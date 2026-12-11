@@ -86,9 +86,8 @@ export const creepingBlight: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      piercingAdd: 1,
-      effectText: "Max level: damage +35% and spores pierce one foe, spreading the blight.",
-      effectTextZhHant: "滿級：傷害 +35%，孢子可穿透一名敵人，加速枯萎蔓延。",
+      effectText: "Creeping Blight damage +35%.",
+      effectTextZhHant: "蔓延枯萎傷害 +35%。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

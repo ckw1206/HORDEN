@@ -87,9 +87,8 @@ export const cinderBolt: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      statusChanceAdd: [0.15],
-      effectText: "Max level: damage +35% and Burn chance +15%.",
-      effectTextZhHant: "滿級：傷害 +35%，燃燒機率 +15%。",
+      effectText: "Cinder Bolt damage +35%.",
+      effectTextZhHant: "餘燼飛彈傷害 +35%。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
