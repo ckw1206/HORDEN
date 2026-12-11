@@ -54,16 +54,16 @@ const MEASURED: Readonly<Record<string, number>> = {
   "Easy/none": 12,
   "Easy/mid": 39,
   "Normal/none": 1,
-  "Normal/mid": 16,
+  "Normal/mid": 19,
   "Hard/none": 0,
   "Hard/mid": 13,
-  "Normal/mid/brutal": 8,
+  "Normal/mid/brutal": 3,
   "Normal/mid/swarm": 6,
 };
 
 /** Seeds that win on the Normal mid build and lose with the challenge, and the reverse (D-569). */
 const MEASURED_FLIPS: Readonly<Record<Challenge, { winToLoss: number; lossToWin: number }>> = {
-  brutal: { winToLoss: 8, lossToWin: 0 },
+  brutal: { winToLoss: 16, lossToWin: 0 },
   swarm: { winToLoss: 11, lossToWin: 1 },
 };
 

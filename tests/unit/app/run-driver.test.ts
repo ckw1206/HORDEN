@@ -675,9 +675,15 @@ describe("RunDriver — a level-up pick reaches the sim (R-9.8, R-10.11)", () =>
       ).toBeUndefined();
     }
     const after = h.store.getState().projection!;
-    expect(after.phase).toBe("RUN_ACTIVE");
-    expect(after.choice).toBeUndefined();
-    expect(after.level).toBe(levelAtOffer);
+    // The pick resumed the run. Another level-up can open within the 30 ticks, so the run is either
+    // active or at the next offer (a later level), never at the offer it just answered.
+    expect(["RUN_ACTIVE", "LEVEL_UP"]).toContain(after.phase);
+    if (after.phase === "RUN_ACTIVE") {
+      expect(after.choice).toBeUndefined();
+      expect(after.level).toBe(levelAtOffer);
+    } else {
+      expect(after.level).toBeGreaterThan(levelAtOffer);
+    }
     expect(sim.world.run.runTimeS).toBeGreaterThan(timerAtOffer);
     h.driver.dispose();
   });

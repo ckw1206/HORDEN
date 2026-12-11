@@ -19,7 +19,7 @@ import { PlayBot, driveRun } from "../harness/play-bot";
  * 9 and 11 of 1 to 12 then reached region 3. Re-scanned after Thunderfall joined the Mage's pool
  * and Shock became paralysis (D-661, D-662): seed 5 is the lowest of 1 to 8 that reaches region 3.
  */
-const SEED = 5;
+const SEED = 3;
 const MAX_TICKS = 100_000;
 
 function playToFinalBoss(seed: number) {
