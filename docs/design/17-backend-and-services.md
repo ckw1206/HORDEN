@@ -1,6 +1,6 @@
 # 17 — Backend and services (post-MVP, not built)
 
-**Status:** No backend exists yet. §1 to §3 are the original stub (seams the client keeps open). §4 to §13 are a **design amendment, proposed 2026-12-11, pending owner decisions (§13)**: Google sign-in and cloud save first. The amendment authorises no implementation until the owner answers §13 and `DECISIONS.md` D-651 is accepted.
+**Status:** No backend exists yet. §1 to §3 are the original stub (seams the client keeps open). §4 to §13 are a **design amendment, accepted by the owner 2026-12-11 (`DECISIONS.md` D-651)**: Google sign-in and cloud save first. Phase 1 may be implemented as designed; phases 2 to 4 still need their own amendment.
 **Owner:** the repo owner. Owns no layer, module, type or rule.
 **Depends on:** `01-core-rules.md` (rule IDs cited, never restated), `10-modules.md` §11 (`SaveBoundary`), `12-save.md`, `19-client-security.md`, `docs/horden_spec_and_development_plan_init.md` §20 (MVP ceiling).
 
@@ -180,12 +180,20 @@ Phase 3 (telemetry) would be opt-in, event-batch, no personal data beyond the us
 4. UI: sign-in button, sync indicator, the diverged-record prompt, delete-cloud-data. Browser smoke test with a mocked backend, because CI runs on the Mac runner and must not need real Google credentials.
 5. Manual end-to-end with two browser profiles before release.
 
-## 13. Decisions the owner must make
+## 13. Owner decisions (answered 2026-12-11)
 
-1. **Hosting for phase 1:** hosted Supabase (recommended), Firebase, own server on the Mac M4, or Cloudflare. Includes whether to pay for Pro ($25 a month) now.
-2. **Conflict policy:** prompt the player on a diverged profile (recommended), or auto-pick the record with the higher `lastSettledRunId` with no prompt, or build the field-wise merge.
-3. **Do settings sync?** Recommended: yes, last writer wins. Alternative: keep settings per device.
-4. **Domain:** play at `horden.kylelabs.site` and whether to pay for a branded auth domain.
-5. **Google OAuth ownership:** the owner creates the Google Cloud project and OAuth client and publishes the consent screen. Needs a privacy page and support email address.
-6. **Sign-in prompt placement:** camp screen only (recommended), or nag after results.
-7. **Account deletion and privacy text:** accept the in-game delete action as the minimum, and who writes the privacy page.
+1. **Hosting:** hosted Supabase, free tier to start. Project ref `yzhclhblrmpwzeadjuwl`, region `ap-northeast-2` (Seoul). Move to Pro only if the free tier's inactivity pause or lack of backups hurts.
+2. **Diverged profile or character:** the player is prompted; the copy that loses is kept in the local backup slot.
+3. **Settings:** synced, last writer wins.
+4. **Domain:** `horden.kylelabs.site`, no paid auth domain (the OAuth redirect and the `*.supabase.co` host stay as they are).
+5. **Google OAuth:** the owner creates the Google Cloud project and OAuth client and publishes the consent screen (steps in `backend/README.md`).
+6. **Privacy and deletion:** a privacy page and an in-game "delete my cloud data" action (RPC `save_delete_account`) are both required before public sign-in.
+
+Open items that stay with the owner: sign-in prompt placement (camp screen only unless told otherwise) and the privacy page text.
+
+## 14. Implementation notes (as built)
+
+- `backend/migrations/0001_cloud_saves.sql` creates `saves`, RLS, `save_put`, `save_get_all` and `save_delete_account`. `backend/README.md` lists setup steps. Migrations are applied by the owner in the Supabase SQL editor (or with the CLI), never from CI.
+- `src/services/cloud/` holds the sync engine (`sync.ts`), the backend interface (`backend.ts`), the Supabase adapter (`supabase-backend.ts`) and the per-record sync state. The engine depends on `CloudBackend` and `CloudSaveStore` interfaces only, so tests use fakes.
+- `SaveService` gained `exportRecord`, `listCharacterIds` and `applyRemote`. `applyRemote` validates the downloaded envelope with the same attempt pipeline a local load uses, writes it through `writeRecordWithRotation` (so the replaced local copy becomes the backup), then reinstalls the cache.
+- Configuration is `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. When either is unset, cloud save is disabled and the game behaves as before.

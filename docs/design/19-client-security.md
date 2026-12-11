@@ -48,6 +48,8 @@ This is a property of shipping code to a machine the player controls, not a pref
 
 The repo was checked for committed secrets and none were found; `.gitignore` excludes `.env` files.
 
+**Cloud save exception (D-651).** The Supabase project URL and anon key (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) ship in the bundle by design: they identify the project and are useless without a user session, and row-level security protects the data. A service-role key, the database password or a Google client secret must never appear in the repo, the bundle or `.env.example`. The user's session token lives in `localStorage` under the provider client's control; the no-HTML-sink rule (§4) is what protects it.
+
 ## 4. No HTML-injection sinks
 
 Every displayed string is rendered as text, never as markup.

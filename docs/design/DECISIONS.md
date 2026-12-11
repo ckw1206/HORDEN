@@ -3259,13 +3259,13 @@
 - **Reversal:** revert the commit.
 - **Runner (2026-12-10, owner):** hosted runners are billing-blocked, so CI runs on the owner's self-hosted runner, an arm64 Ubuntu Docker container on a Mac M4, through the D-564 variables: `CI_RUNNER_LABELS` = `["self-hosted","Linux","ARM64"]` and `CI_BROWSER_MAX_PARALLEL` = `1`. This supersedes D-605's "variables stay unset" while the block lasts; deleting the variables returns CI to `ubuntu-latest`. The jobs keep `container: node:26.13.0-slim`, so the runner needs a Docker daemon whose work folder has the same path on the host and in the runner container. The golden fixtures were recorded on x64; the first arm64 run of `check` shows whether any hash differs.
 
-## D-651 (DRAFT, pending owner acceptance): backend phase 1 is Google sign-in plus cloud save on hosted Supabase
+## D-651: backend phase 1 is Google sign-in plus cloud save on hosted Supabase
 
-- **Date:** 2026-12-11 (draft). **Design:** `17-backend-and-services.md` §4 to §13.
+- **Date:** 2026-12-11. **Accepted by the owner 2026-12-11** with the answers in `17` §13. **Design:** `17-backend-and-services.md` §4 to §13.
 - **Source:** owner approval (2026-12-11) to build a backend in the order Google sign-in with cloud save, server-verified leaderboards by seed replay, telemetry, co-op. Hosting prices in §5 are from memory and must be checked before the owner commits money; this decision was made from memory where research would be required.
-- **Decision (proposed):** Phase 1 uses hosted Supabase (Google OAuth with PKCE, Postgres, row-level security). The game stays a static bundle at `horden.kylelabs.site`. The server stores opaque `SaveEnvelope` rows per (user, store, key) with a server revision and compare-and-set writes through one RPC. `SaveService` remains the only local writer (R-18.8); downloaded envelopes enter through `SaveService.applyRemote`, which runs the normal load pipeline. Local is authoritative during play; reconcile only at boot and the camp screen. A diverged profile is resolved by a player prompt with the loser backed up locally; settings are last-writer-wins. Sign-in is optional and the game works offline.
+- **Decision:** Phase 1 uses hosted Supabase (Google OAuth with PKCE, Postgres, row-level security). The game stays a static bundle at `horden.kylelabs.site`. The server stores opaque `SaveEnvelope` rows per (user, store, key) with a server revision and compare-and-set writes through one RPC. `SaveService` remains the only local writer (R-18.8); downloaded envelopes enter through `SaveService.applyRemote`, which runs the normal load pipeline. Local is authoritative during play; reconcile only at boot and the camp screen. A diverged profile is resolved by a player prompt with the loser backed up locally; settings are last-writer-wins. Sign-in is optional and the game works offline.
 - **Why:** it is the smallest design that delivers cross-device progress without running a server, keeps the sim and save format untouched, and leaves phase 2 (a replay verifier on the Mac M4 reading a `runs` table) additive.
-- **Not decided here:** the owner questions in `17` §13; telemetry and co-op.
+- **Not decided here:** telemetry and co-op; the privacy page text.
 - **Amends on acceptance:** `12-save.md` §12.3 ("no accounts, no cloud sync"), `19-client-security.md` §3 and §9 (CSP `connect-src`, public anon key), `10-modules.md` (new `services/cloud` layer row).
 - **Reversal:** do not build; or delete the backend project. Local saves are unaffected because the client never depends on the cloud.
 
