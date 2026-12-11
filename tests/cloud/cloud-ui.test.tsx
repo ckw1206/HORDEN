@@ -20,7 +20,8 @@ describe("CloudRows", () => {
     const html = renderToStaticMarkup(<CloudRows port={port(CLOUD_IDLE_STATE)} locale="en-US" />);
     expect(html).toContain('data-testid="cloud-sign-in"');
     expect(html).not.toContain("cloud-delete-control");
-    expect(html).toContain("privacy.html");
+    expect(html).toContain("privacy.html?lang=en");
+    expect(html).toContain("terms.html?lang=en");
   });
 
   it("shows status, sync, sign-out and delete when signed in", () => {

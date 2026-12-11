@@ -42,6 +42,16 @@ export function privacyHref(base: string): string {
   return `${base}privacy.html`;
 }
 
+/** Where the terms of service live (a static file in `public/`). */
+export function termsHref(base: string): string {
+  return `${base}terms.html`;
+}
+
+/** The legal pages open in the game's language (`?lang=` is read by `public/legal.js`). */
+function withLang(url: string, locale: Locale): string {
+  return `${url}?lang=${locale === "zh-Hant-TW" ? "zh" : "en"}`;
+}
+
 export function useCloudState(port: CloudPort) {
   return useSyncExternalStore(port.subscribe, port.getState, port.getState);
 }
@@ -50,6 +60,7 @@ export interface CloudRowsProps {
   readonly port: CloudPort;
   readonly locale: Locale;
   readonly privacyUrl?: string;
+  readonly termsUrl?: string;
 }
 
 /** The settings header's caption: the device-only line, or the cloud line while signed in. */
@@ -80,7 +91,12 @@ function CloudCaptionText({
 }
 
 /** Sign-in or status, sync, delete, privacy: the whole Cloud save block of the Progress section. */
-export function CloudRows({ port, locale, privacyUrl = "privacy.html" }: CloudRowsProps) {
+export function CloudRows({
+  port,
+  locale,
+  privacyUrl = "privacy.html",
+  termsUrl = "terms.html",
+}: CloudRowsProps) {
   const state = useCloudState(port);
   const t = cloudStrings(locale);
   const [confirming, setConfirming] = useState(false);
@@ -173,7 +189,21 @@ export function CloudRows({ port, locale, privacyUrl = "privacy.html" }: CloudRo
         />
       )}
       <p className="hz-help">
-        <a href={privacyUrl} target="_blank" rel="noopener noreferrer" data-testid="cloud-privacy">
+        <a
+          href={withLang(termsUrl, locale)}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="cloud-terms"
+        >
+          {t.terms}
+        </a>
+        {" · "}
+        <a
+          href={withLang(privacyUrl, locale)}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="cloud-privacy"
+        >
           {t.privacy}
         </a>
       </p>

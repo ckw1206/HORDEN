@@ -13,7 +13,7 @@ import type { ResetProgressOutcome, RunDifficulty, SettingsModel, UiScale } from
 import { Confirm, formatNumber, LaterShelf, LocaleMenu, Notice } from "../root/kit";
 import { subscribeTabStep, useViewportHeight } from "../store";
 import type { SettingsStore } from "../store/settings-store";
-import { CloudRows, privacyHref, SettingsCaption } from "./cloud-panel";
+import { CloudRows, privacyHref, SettingsCaption, termsHref } from "./cloud-panel";
 import type { CloudPort } from "./cloud-view";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
@@ -482,6 +482,7 @@ function ProgressRows({ strings, progress, cloud, settings }: RowsProps) {
           port={cloud}
           locale={settings.locale}
           privacyUrl={privacyHref(import.meta.env.BASE_URL)}
+          termsUrl={termsHref(import.meta.env.BASE_URL)}
         />
       )}
     </>

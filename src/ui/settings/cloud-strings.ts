@@ -19,6 +19,7 @@ export const CLOUD_CATALOG = defineCatalog(
     statusOffline: "Offline. Changes will sync when you are back online.",
     statusError: "Sync problem. Try again in a moment.",
     privacy: "Privacy",
+    terms: "Terms of Service",
     deleteData: "Delete my cloud data",
     deleteHelp:
       "Removes your cloud saves and your sign-in account. Progress on this device is kept.",
@@ -60,7 +61,8 @@ export const CLOUD_CATALOG = defineCatalog(
     statusSyncing: "同步中…",
     statusOffline: "目前離線。恢復連線後會自動同步。",
     statusError: "同步發生問題，請稍後再試。",
-    privacy: "隱私權",
+    privacy: "隱私權政策",
+    terms: "服務條款",
     deleteData: "刪除我的雲端資料",
     deleteHelp: "移除你的雲端存檔與登入帳號。此裝置上的進度會保留。",
     deleteTitle: "要刪除雲端資料嗎？",
