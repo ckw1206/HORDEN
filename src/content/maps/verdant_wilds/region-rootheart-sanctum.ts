@@ -227,8 +227,8 @@ export const regionRootheartSanctum: RegionDef = {
   // `R-11.15`'s anchor set: the four cardinal rim points, clear of the spikes'
   // ring (24 m) and of the flat centre the boss occupies.
   spawnAnchors: [
-    { x: 0, y: 0, z: -38 },
-    { x: 0, y: 0, z: 38 },
+    { x: -18, y: 0, z: -38 },
+    { x: 18, y: 0, z: 38 },
     { x: -38, y: 0, z: 0 },
     { x: 38, y: 0, z: 0 },
   ],

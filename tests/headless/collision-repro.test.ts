@@ -447,7 +447,7 @@ for (const backend of BACKENDS) {
       }
     });
 
-    describe("PLATFORM: an enemy does not walk through a raised platform at floor height (fails today)", () => {
+    describe("PLATFORM: an enemy does not walk through a raised platform at floor height (passes)", () => {
       for (const { region } of regions) {
         const scenarios: WalkScenario[] = region.elevation
           .filter((p) => !p.isRamp && p.aabb.maxY > MAX_STEP_HEIGHT_M)
@@ -467,9 +467,9 @@ for (const backend of BACKENDS) {
           })
           .filter((s) => inBounds(region, s.from) && inBounds(region, s.to));
         // below the platform top inside its footprint is "through"; standing on top (y at the top) is allowed
-        // Enemies ignore a platform's side on both backends until the sim writes an enemy height
-        // (D-529), so this scenario still fails on both.
-        it.fails(`${region.id}`, () => expectNeverPast(scenarios, driveEnemy, elevationBox));
+        // An enemy sees a platform's side on both backends, so it walks round a tall platform; a hero
+        // standing on one stays hittable through the attack-range rule (enemy-vs-tall-solids test).
+        it(`${region.id}`, () => expectNeverPast(scenarios, driveEnemy, elevationBox));
       }
     });
 

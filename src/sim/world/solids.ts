@@ -52,20 +52,14 @@ export function solidsFor(region: RegionGeometry): SolidSet {
   return built;
 }
 
-const enemyCache = new WeakMap<object, SolidSet>();
-const NO_PLATFORMS: Platforms = [];
-
 /**
- * The solids an enemy walks against: the region's obstacles only. Platforms and ramps are
- * walkable surfaces an enemy crosses (`07` §4.4: every walkable surface is enemy-reachable),
- * so they never block one; built once per region record.
+ * The solids an enemy walks against: the region's obstacles and the sides of its platforms. An
+ * enemy steers on the floor only, so a platform taller than a step is a rock it walks round, not
+ * over; a ramp is never a blocker (`clipByBox` skips it). A player standing on a platform stays
+ * hittable through the attack-range rule in `sim/ai/enemy-attack-system`. Built once per record.
  */
 export function enemySolidsFor(region: RegionGeometry): SolidSet {
-  const hit = enemyCache.get(region);
-  if (hit !== undefined) return hit;
-  const built = buildSolidSet(region.floorY, NO_PLATFORMS, region.obstacles);
-  enemyCache.set(region, built);
-  return built;
+  return solidsFor(region);
 }
 
 /** What `staticSetFor` reads of a region: the obstacle volumes with their blocking flags. */

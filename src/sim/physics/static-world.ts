@@ -7,9 +7,9 @@
  *
  * **One world, three collision groups.** Obstacles and the generated solid-prop obstacles are
  * `STATIC`; raised platforms are `PLATFORM`; the four arena walls are `WALL`. A query names the
- * groups it sees. An enemy sees `STATIC` only, so a platform's side does not stop it and a player
- * standing on one stays reachable (D-529); a boss sees `STATIC` and `PLATFORM` (the stock boss
- * path is blocked by platform sides); a projectile sees all three; a slide or feeler never sees the
+ * groups it sees. An enemy sees `STATIC` and `PLATFORM`, so it walks round a tall platform or rock
+ * rather than through it; a player standing on one stays hittable because an attack's range is
+ * measured to the support's edge (`enemy-attack-system`); a boss sees the same groups; a projectile sees all three; a slide or feeler never sees the
  * walls, because the arena clamp (R-2.4) is the boundary for a walker and "the arena edge alone
  * never blocks a ray" (R-12.15). No floor collider exists, so none can enter a mover's group.
  *
@@ -41,9 +41,9 @@ export const GROUP_PLATFORM = 0x0002;
 export const GROUP_WALL = 0x0004;
 const GROUP_MOVER = 0x0008;
 
-/** What a mover sees: an enemy sees obstacles and props; a boss also sees platform sides. */
-export const SEES_ENEMY = GROUP_STATIC;
+/** What a mover sees: obstacles, props and platform sides (an enemy walks round a tall rock). */
 export const SEES_BOSS = GROUP_STATIC | GROUP_PLATFORM;
+export const SEES_ENEMY = SEES_BOSS;
 /** The player sees what a boss sees: obstacles, solid props and platform sides. */
 export const SEES_PLAYER = SEES_BOSS;
 /** What a projectile sees: everything solid, the arena walls included. */
