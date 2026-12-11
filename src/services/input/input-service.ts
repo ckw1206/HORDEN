@@ -160,7 +160,12 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       Math.abs(event.movementX) > MAX_LOOK_EVENT_PX ||
       Math.abs(event.movementY) > MAX_LOOK_EVENT_PX
     ) {
-      trace?.dropped(event.movementX, event.movementY);
+      trace?.dropped(
+        event.movementX,
+        event.movementY,
+        locked,
+        performance.now() - lastLockChangeMs,
+      );
       return;
     }
     const scale = LOOK_RAD_PER_PIXEL * sensitivity;
@@ -174,6 +179,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   }
 
   let relockOnLive = false;
+  let lastLockChangeMs = 0; // debug trace only
   // `Escape` is both the browser's lock exit and the menu's close key. While it is physically
   // down, a lock request is held back until its `keyup`: asking for the lock inside the very
   // keystroke that closed the menu let the same press exit the fresh lock and pause again.
@@ -183,6 +189,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   function onPointerLockChange(): void {
     const wasLocked = locked;
     locked = doc.pointerLockElement === target;
+    lastLockChangeMs = performance.now();
     // `08` §10.3: lock -> unlock while live is the pause request. The service's own exit
     // (`setSessionPhase`) happens after the phase left the live set, so it is outside
     // this gate by construction.
