@@ -186,6 +186,11 @@ export interface AbilityDef {
   readonly areaDurationS: number;
   /** Zone damage cadence, in seconds (`R-5.13`). */
   readonly areaTickIntervalS: number;
+  /**
+   * D-651: an `aoe_burst` with `areaDurationS > 0` leaves a ground zone after the burst that ticks
+   * every `areaTickIntervalS`, each tick dealing this fraction of the burst's damage. Absent: none.
+   */
+  readonly lingerDamageMult?: number;
 
   // --- 2.5 delivery and motion ---
   /** The behaviour-registry dispatch key (`R-10.14`, `R-18.16`). */

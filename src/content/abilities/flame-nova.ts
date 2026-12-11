@@ -8,9 +8,10 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const flameNova: AbilityDef = {
   id: "flame_nova" as AbilityDef["id"],
   name: "Flame Nova",
-  description: "Bursts a ring of fire around the caster.",
+  description:
+    "Bursts a ring of fire around the caster. Flames keep burning on the ground afterwards and hurt foes standing in them.",
   nameZhHant: "烈焰新星",
-  descriptionZhHant: "在施法者周圍爆發一圈火焰。",
+  descriptionZhHant: "在施法者周圍爆發一圈火焰，火焰會在地面持續燃燒，灼傷站在其中的敵人。",
   iconId: "ico_flame_nova",
   element: "Fire",
   category: "aoe",
@@ -31,8 +32,9 @@ export const flameNova: AbilityDef = {
   shape: "circle",
   radiusM: 6.0,
   angleDeg: 45,
-  areaDurationS: 0,
+  areaDurationS: 3.0,
   areaTickIntervalS: 0.5,
+  lingerDamageMult: 0.3,
 
   deliveryKind: "aoe_burst",
   motion: "straight",
