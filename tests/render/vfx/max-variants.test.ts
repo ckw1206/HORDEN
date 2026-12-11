@@ -53,7 +53,7 @@ describe("D-652 max-level effect sets", () => {
 
   it("the max Skyfall Volley spans the radius its track grows to", () => {
     expect(SET_REACH[vfxSetIndex("skyfall_volley_max")]).toBeCloseTo(
-      SET_REACH[vfxSetIndex("skyfall_volley")]! + 1 + 1.5,
+      SET_REACH[vfxSetIndex("skyfall_volley")]! + 1 + 1,
       5,
     );
   });

@@ -75,13 +75,12 @@ export const cleave: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      angleDegAdd: 60,
-      rangeAdd: 0.8,
-      knockbackAdd: 2,
+      angleDegAdd: 30,
+      rangeAdd: 0.3,
       effectText:
-        "Earthrend: damage +35%, a near-full 200° arc, 0.8 m more reach and a crushing knockback. The blade trails a golden shockwave.",
+        "Earthrend: damage +35%, a 30° wider arc (170° in all) and 0.3 m more reach. The blade trails a golden shockwave.",
       effectTextZhHant:
-        "裂地斬：傷害 +35%，弧形增至 200°，攻擊距離 +0.8 公尺，擊退大增；劍刃拖出金色震波。",
+        "裂地斬：傷害 +35%，弧形再增加 30°（共 170°），攻擊距離 +0.3 公尺；劍刃拖出金色震波。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

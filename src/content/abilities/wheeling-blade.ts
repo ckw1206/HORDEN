@@ -86,11 +86,9 @@ export const wheelingBlade: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      projectileCountAdd: 2,
-      piercingAdd: 3,
-      effectText:
-        "Razor Orbit: damage +35%, two more blades and each cuts through 3 more foes. The blades blaze with a golden halo.",
-      effectTextZhHant: "利刃環繞：傷害 +35%，多兩把刃片，每把多穿透 3 名敵人；刃片帶著金色光環。",
+      projectileCountAdd: 1,
+      effectText: "Razor Orbit: damage +35%, one more blade. The blades blaze with a golden halo.",
+      effectTextZhHant: "利刃環繞：傷害 +35%，多一把刃片；刃片帶著金色光環。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

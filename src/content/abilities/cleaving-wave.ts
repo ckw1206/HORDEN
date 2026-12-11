@@ -85,12 +85,12 @@ export const cleavingWave: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      piercingAdd: 6,
-      rangeAdd: 4,
+      piercingAdd: 2,
+      rangeAdd: 1,
       effectText:
-        "Seismic Crescent: damage +35%, pierces 6 more foes and flies 4 m farther. The waves grow into giant golden crescents.",
+        "Seismic Crescent: damage +35%, pierces 2 more foes and flies 1 m farther. The waves grow into giant golden crescents.",
       effectTextZhHant:
-        "震地月刃：傷害 +35%，多穿透 6 名敵人，飛行距離 +4 公尺；劍氣化為巨大的金色月刃。",
+        "震地月刃：傷害 +35%，多穿透 2 名敵人，飛行距離 +1 公尺；劍氣化為巨大的金色月刃。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
