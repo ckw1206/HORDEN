@@ -58,7 +58,7 @@ function thunderfall(env: SkillEnv): SkillFx {
   const low = env.lowTier;
   const bolt = env.layer({
     kind: "custom",
-    vertex: arcVertex(BOLT_LIFE_S, 0.16, 0.08, 1.2),
+    vertex: arcVertex(BOLT_LIFE_S, 0.075, 0.04, 0.8),
     geometry: ribbonBundle(),
     capacity: 24,
     fragment: ARC_FRAGMENT,

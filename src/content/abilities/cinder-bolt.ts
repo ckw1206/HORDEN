@@ -87,10 +87,9 @@ export const cinderBolt: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      piercingAdd: 1,
       statusChanceAdd: [0.15],
-      effectText: "Max level: damage +35%, bolts pierce a foe and burn more often.",
-      effectTextZhHant: "滿級：傷害 +35%，飛彈穿透一名敵人，燃燒機率提升。",
+      effectText: "Max level: damage +35% and Burn chance +15%.",
+      effectTextZhHant: "滿級：傷害 +35%，燃燒機率 +15%。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
