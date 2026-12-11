@@ -85,8 +85,9 @@ export const voltaicArc: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      effectText: "Voltaic Arc damage +35%.",
-      effectTextZhHant: "伏特電弧傷害 +35%。",
+      unlimitedTargets: true,
+      effectText: "Damage +35%. The arc strikes every foe in range, with no limit on targets.",
+      effectTextZhHant: "傷害 +35%。電弧擊中範圍內所有敵人，目標數量不再受限。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
