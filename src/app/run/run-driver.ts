@@ -47,7 +47,6 @@ import {
 } from "@/render/scene";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import { playerHandleOf } from "@/sim/player";
-import { ABILITY_DEFS } from "@/content/abilities";
 import { createAbilityStats, fillAbilityStats } from "@/sim/abilities";
 import type { EntityHandle } from "@/core/ids";
 import { createRunTally, type RunUiStore } from "@/ui";
