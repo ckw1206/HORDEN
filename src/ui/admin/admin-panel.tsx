@@ -493,6 +493,16 @@ function Num({
   );
 }
 
+type DebugTab = "player" | "skills" | "enemies" | "world" | "loot" | "run";
+const DEBUG_TABS: readonly { readonly id: DebugTab; readonly label: string }[] = [
+  { id: "player", label: "Player" },
+  { id: "skills", label: "Skills" },
+  { id: "enemies", label: "Enemies" },
+  { id: "world", label: "World" },
+  { id: "loot", label: "Loot" },
+  { id: "run", label: "Next run" },
+];
+
 function Debug({ vm, actions }: { readonly vm: AdminViewModel; readonly actions: AdminActions }) {
   const [enemy, setEnemy] = useState(vm.options.enemies[0]?.id ?? "");
   const [count, setCount] = useState(10);
@@ -507,6 +517,7 @@ function Debug({ vm, actions }: { readonly vm: AdminViewModel; readonly actions:
   const [wave, setWave] = useState(3);
   const [time, setTime] = useState(300);
   const [seed, setSeed] = useState(1);
+  const [tab, setTab] = useState<DebugTab>("player");
   const f = vm.flags;
   const flag = (name: "godMode" | "infiniteDash" | "freezeEnemies", label: string) => (
     <button
@@ -521,256 +532,326 @@ function Debug({ vm, actions }: { readonly vm: AdminViewModel; readonly actions:
   );
   return (
     <>
-      <div className="hz-admin-grid">
-        {flag("godMode", "God mode")}
-        {flag("infiniteDash", "Infinite dash")}
-        {flag("freezeEnemies", "Freeze enemies")}
+      <div
+        className="hz-seg"
+        role="tablist"
+        aria-label="Debug tools"
+        data-testid="admin-debug-tabs"
+      >
+        {DEBUG_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            aria-pressed={tab === t.id}
+            onClick={() => setTab(t.id)}
+            data-testid={`admin-tab-${t.id}`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
-      <div className="hz-admin-grid">
-        <label>
-          Time scale{" "}
-          <input
-            type="range"
-            className="hz-slider"
-            min={0.1}
-            max={4}
-            step={0.1}
-            value={f.timeScale}
-            onChange={(e) => actions.setTimeScale(Number(e.target.value))}
-            aria-label="Time scale"
-            data-testid="admin-timescale"
-          />{" "}
-          <span className="hz-slider-value">{f.timeScale.toFixed(1)}x</span>
-        </label>
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={() => actions.step(1)}
-          data-testid="admin-step"
-        >
-          Step 1 tick
-        </button>
-        <button type="button" className="hz-btn" onClick={() => actions.step(10)}>
-          Step 10
-        </button>
-      </div>
-      <h3 className="hz-admin-sub">Spawn</h3>
-      <div className="hz-admin-grid">
-        <Picker
-          label="Enemy"
-          options={vm.options.enemies}
-          value={enemy}
-          onChange={setEnemy}
-          testId="admin-spawn-enemy"
-        />
-        <Num label="N" value={count} set={setCount} min={1} max={250} testId="admin-spawn-count" />
-        <Num label="m" value={dist} set={setDist} min={2} max={70} testId="admin-spawn-dist" />
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={() => actions.spawn(enemy, count, dist)}
-          data-testid="admin-spawn"
-        >
-          Spawn
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={actions.killAll}
-          data-testid="admin-kill-all"
-        >
-          Kill all
-        </button>
-      </div>
-      <div className="hz-admin-grid">
-        <Picker
-          label="Boss"
-          options={vm.options.bosses}
-          value={boss}
-          onChange={setBoss}
-          testId="admin-boss"
-        />
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={() => actions.spawnBoss(boss, dist)}
-          data-testid="admin-spawn-boss"
-        >
-          Spawn boss
-        </button>
-      </div>
-      <h3 className="hz-admin-sub">Grants</h3>
-      <div className="hz-admin-grid">
-        <Num label="XP" value={xp} set={setXp} min={0} max={100000} testId="admin-xp" />
-        <button type="button" className="hz-btn" onClick={() => actions.grantXp(xp)}>
-          Grant XP
-        </button>
-        <Num label="Levels" value={levels} set={setLevels} min={1} max={50} testId="admin-levels" />
-        <button type="button" className="hz-btn" onClick={() => actions.grantLevels(levels)}>
-          Grant levels
-        </button>
-      </div>
-      <div className="hz-admin-grid">
-        <Picker
-          label="Skill"
-          options={vm.options.skills}
-          value={skill}
-          onChange={setSkill}
-          testId="admin-skill"
-        />
-        <button type="button" className="hz-btn" onClick={() => actions.grantSkill(skill)}>
-          Grant
-        </button>
-        <button type="button" className="hz-btn" onClick={() => actions.upgradeSkill(skill)}>
-          Upgrade (+1)
-        </button>
-        <Num
-          label="To level"
-          value={skillLevel}
-          set={setSkillLevelValue}
-          min={1}
-          max={5}
-          testId="admin-skill-level"
-        />
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={() => actions.setSkillLevel(skill, skillLevel)}
-          data-testid="admin-set-skill-level"
-        >
-          Set skill level
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={actions.maxAllSkills}
-          data-testid="admin-max-all-skills"
-        >
-          Max all owned skills
-        </button>
-      </div>
-      <div className="hz-admin-grid">
-        <Num
-          label="Player level"
-          value={targetLevel}
-          set={setTargetLevel}
-          min={1}
-          max={50}
-          testId="admin-target-level"
-        />
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={() => actions.setLevel(targetLevel)}
-          data-testid="admin-set-level"
-        >
-          Set level
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={actions.healFull}
-          data-testid="admin-heal"
-        >
-          Heal to full
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={actions.nextWave}
-          data-testid="admin-next-wave"
-        >
-          Next wave
-        </button>
-      </div>
-      <div className="hz-admin-grid">
-        <Num
-          label="Essence"
-          value={essence}
-          set={setEssence}
-          min={0}
-          max={100000}
-          testId="admin-essence"
-        />
-        <button type="button" className="hz-btn" onClick={() => actions.giveEssence(essence)}>
-          Give essence
-        </button>
-        <button type="button" className="hz-btn" onClick={actions.giveLoot}>
-          Give loot and gold
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={actions.giveLodestone}
-          data-testid="admin-give-lodestone"
-        >
-          Give Lodestone
-        </button>
-        <button
-          type="button"
-          className="hz-btn"
-          onClick={actions.giveSigil}
-          data-testid="admin-give-sigil"
-        >
-          Give Mending Sigil
-        </button>
-      </div>
-      <h3 className="hz-admin-sub">Jump</h3>
-      <div className="hz-admin-grid">
-        <Num label="Wave" value={wave} set={setWave} min={1} max={5} testId="admin-wave" />
-        <button type="button" className="hz-btn" onClick={() => actions.jumpToWave(wave)}>
-          Jump to wave
-        </button>
-        <Num label="Time (s)" value={time} set={setTime} min={0} max={7200} testId="admin-time" />
-        <button type="button" className="hz-btn" onClick={() => actions.jumpToTime(time)}>
-          Jump to time
-        </button>
-      </div>
-      <h3 className="hz-admin-sub">Next run</h3>
-      <div className="hz-admin-grid">
-        <Picker
-          label="Class"
-          options={[{ id: "", label: "(hub's choice)" }, ...vm.options.creatures]}
-          value={vm.nextRun.creatureId ?? ""}
-          onChange={(v) => actions.setNextRun({ creatureId: v === "" ? null : v })}
-          testId="admin-next-class"
-        />
-        <Picker
-          label="Map"
-          options={[{ id: "", label: "(hub's choice)" }, ...vm.options.maps]}
-          value={vm.nextRun.mapId ?? ""}
-          onChange={(v) => actions.setNextRun({ mapId: v === "" ? null : v })}
-          testId="admin-next-map"
-        />
-        <Picker
-          label="Mode"
-          options={[
-            { id: "", label: "(hub's choice)" },
-            { id: "classic", label: "Classic" },
-            { id: "survival", label: "Survival" },
-          ]}
-          value={vm.nextRun.mode ?? ""}
-          onChange={(v) =>
-            actions.setNextRun({ mode: v === "" ? null : (v as "classic" | "survival") })
-          }
-          testId="admin-next-mode"
-        />
-      </div>
-      <div className="hz-admin-grid">
-        <Num label="Seed" value={seed} set={setSeed} min={0} max={4294967295} testId="admin-seed" />
-        <button
-          type="button"
-          className="hz-btn"
-          data-variant="primary"
-          onClick={() => {
-            actions.setNextRun({ seed });
-            actions.restart();
-          }}
-          data-testid="admin-restart-seed"
-        >
-          Set seed and restart
-        </button>
-      </div>
+      {tab === "player" && (
+        <>
+          <div className="hz-admin-grid">
+            {flag("godMode", "God mode")}
+            {flag("infiniteDash", "Infinite dash")}
+            {flag("freezeEnemies", "Freeze enemies")}
+          </div>
+          <div className="hz-admin-grid">
+            <Num
+              label="Player level"
+              value={targetLevel}
+              set={setTargetLevel}
+              min={1}
+              max={50}
+              testId="admin-target-level"
+            />
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={() => actions.setLevel(targetLevel)}
+              data-testid="admin-set-level"
+            >
+              Set level
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={actions.healFull}
+              data-testid="admin-heal"
+            >
+              Heal to full
+            </button>
+          </div>
+          <div className="hz-admin-grid">
+            <Num label="XP" value={xp} set={setXp} min={0} max={100000} testId="admin-xp" />
+            <button type="button" className="hz-btn" onClick={() => actions.grantXp(xp)}>
+              Grant XP
+            </button>
+            <Num
+              label="Levels"
+              value={levels}
+              set={setLevels}
+              min={1}
+              max={50}
+              testId="admin-levels"
+            />
+            <button type="button" className="hz-btn" onClick={() => actions.grantLevels(levels)}>
+              Grant levels
+            </button>
+          </div>
+        </>
+      )}
+      {tab === "skills" && (
+        <>
+          <div className="hz-admin-grid">
+            <Picker
+              label="Skill"
+              options={vm.options.skills}
+              value={skill}
+              onChange={setSkill}
+              testId="admin-skill"
+            />
+            <button type="button" className="hz-btn" onClick={() => actions.grantSkill(skill)}>
+              Grant
+            </button>
+            <button type="button" className="hz-btn" onClick={() => actions.upgradeSkill(skill)}>
+              Upgrade (+1)
+            </button>
+            <Num
+              label="To level"
+              value={skillLevel}
+              set={setSkillLevelValue}
+              min={1}
+              max={5}
+              testId="admin-skill-level"
+            />
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={() => actions.setSkillLevel(skill, skillLevel)}
+              data-testid="admin-set-skill-level"
+            >
+              Set skill level
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={actions.maxAllSkills}
+              data-testid="admin-max-all-skills"
+            >
+              Max all owned skills
+            </button>
+          </div>
+        </>
+      )}
+      {tab === "enemies" && (
+        <>
+          <h3 className="hz-admin-sub">Spawn</h3>
+          <div className="hz-admin-grid">
+            <Picker
+              label="Enemy"
+              options={vm.options.enemies}
+              value={enemy}
+              onChange={setEnemy}
+              testId="admin-spawn-enemy"
+            />
+            <Num
+              label="N"
+              value={count}
+              set={setCount}
+              min={1}
+              max={250}
+              testId="admin-spawn-count"
+            />
+            <Num label="m" value={dist} set={setDist} min={2} max={70} testId="admin-spawn-dist" />
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={() => actions.spawn(enemy, count, dist)}
+              data-testid="admin-spawn"
+            >
+              Spawn
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={actions.killAll}
+              data-testid="admin-kill-all"
+            >
+              Kill all
+            </button>
+          </div>
+          <div className="hz-admin-grid">
+            <Picker
+              label="Boss"
+              options={vm.options.bosses}
+              value={boss}
+              onChange={setBoss}
+              testId="admin-boss"
+            />
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={() => actions.spawnBoss(boss, dist)}
+              data-testid="admin-spawn-boss"
+            >
+              Spawn boss
+            </button>
+          </div>
+        </>
+      )}
+      {tab === "world" && (
+        <>
+          <div className="hz-admin-grid">
+            <label>
+              Time scale{" "}
+              <input
+                type="range"
+                className="hz-slider"
+                min={0.1}
+                max={4}
+                step={0.1}
+                value={f.timeScale}
+                onChange={(e) => actions.setTimeScale(Number(e.target.value))}
+                aria-label="Time scale"
+                data-testid="admin-timescale"
+              />{" "}
+              <span className="hz-slider-value">{f.timeScale.toFixed(1)}x</span>
+            </label>
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={() => actions.step(1)}
+              data-testid="admin-step"
+            >
+              Step 1 tick
+            </button>
+            <button type="button" className="hz-btn" onClick={() => actions.step(10)}>
+              Step 10
+            </button>
+          </div>
+          <div className="hz-admin-grid">
+            <Num label="Wave" value={wave} set={setWave} min={1} max={5} testId="admin-wave" />
+            <button type="button" className="hz-btn" onClick={() => actions.jumpToWave(wave)}>
+              Jump to wave
+            </button>
+            <Num
+              label="Time (s)"
+              value={time}
+              set={setTime}
+              min={0}
+              max={7200}
+              testId="admin-time"
+            />
+            <button type="button" className="hz-btn" onClick={() => actions.jumpToTime(time)}>
+              Jump to time
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={actions.nextWave}
+              data-testid="admin-next-wave"
+            >
+              Next wave
+            </button>
+          </div>
+        </>
+      )}
+      {tab === "loot" && (
+        <>
+          <div className="hz-admin-grid">
+            <Num
+              label="Essence"
+              value={essence}
+              set={setEssence}
+              min={0}
+              max={100000}
+              testId="admin-essence"
+            />
+            <button type="button" className="hz-btn" onClick={() => actions.giveEssence(essence)}>
+              Give essence
+            </button>
+            <button type="button" className="hz-btn" onClick={actions.giveLoot}>
+              Give loot and gold
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={actions.giveLodestone}
+              data-testid="admin-give-lodestone"
+            >
+              Give Lodestone
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={actions.giveSigil}
+              data-testid="admin-give-sigil"
+            >
+              Give Mending Sigil
+            </button>
+          </div>
+        </>
+      )}
+      {tab === "run" && (
+        <>
+          <h3 className="hz-admin-sub">Next run</h3>
+          <div className="hz-admin-grid">
+            <Picker
+              label="Class"
+              options={[{ id: "", label: "(hub's choice)" }, ...vm.options.creatures]}
+              value={vm.nextRun.creatureId ?? ""}
+              onChange={(v) => actions.setNextRun({ creatureId: v === "" ? null : v })}
+              testId="admin-next-class"
+            />
+            <Picker
+              label="Map"
+              options={[{ id: "", label: "(hub's choice)" }, ...vm.options.maps]}
+              value={vm.nextRun.mapId ?? ""}
+              onChange={(v) => actions.setNextRun({ mapId: v === "" ? null : v })}
+              testId="admin-next-map"
+            />
+            <Picker
+              label="Mode"
+              options={[
+                { id: "", label: "(hub's choice)" },
+                { id: "classic", label: "Classic" },
+                { id: "survival", label: "Survival" },
+              ]}
+              value={vm.nextRun.mode ?? ""}
+              onChange={(v) =>
+                actions.setNextRun({ mode: v === "" ? null : (v as "classic" | "survival") })
+              }
+              testId="admin-next-mode"
+            />
+          </div>
+          <div className="hz-admin-grid">
+            <Num
+              label="Seed"
+              value={seed}
+              set={setSeed}
+              min={0}
+              max={4294967295}
+              testId="admin-seed"
+            />
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="primary"
+              onClick={() => {
+                actions.setNextRun({ seed });
+                actions.restart();
+              }}
+              data-testid="admin-restart-seed"
+            >
+              Set seed and restart
+            </button>
+          </div>
+        </>
+      )}
     </>
   );
 }

@@ -68,6 +68,7 @@ test("@admin opens, changes an enemy's health, spawns it, exports a preset and s
 
   // Spawn three at 15 m; the sim's own enemy table must carry the new health.
   await page.getByTestId("admin-search").fill("");
+  await page.getByTestId("admin-tab-enemies").click();
   await page.getByTestId("admin-spawn-enemy").selectOption("basic_crawler");
   await page.getByTestId("admin-spawn-count").fill("3");
   await page.getByTestId("admin-spawn").click();
@@ -152,11 +153,11 @@ test("@admin sets a skill to a level, maxes owned skills, sets the player level"
   );
   await page.keyboard.press("Backquote");
   await expect(page.getByTestId("admin-panel")).toBeVisible();
-  await page.getByTestId("admin-set-level").scrollIntoViewIfNeeded();
   await page.getByTestId("admin-set-level").click();
+  await page.getByTestId("admin-heal").click();
+  await page.getByTestId("admin-tab-skills").click();
   await page.getByTestId("admin-max-all-skills").click();
   await page.getByTestId("admin-set-skill-level").click();
-  await page.getByTestId("admin-heal").click();
   await expect(page.getByTestId("admin-panel")).toContainText("Set skill level");
   await page.screenshot({ path: resolve(SHOTS, "dev-tools.png") });
 });
