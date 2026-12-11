@@ -156,8 +156,20 @@ test("@admin sets a skill to a level, maxes owned skills, sets the player level"
   await page.getByTestId("admin-set-level").click();
   await page.getByTestId("admin-heal").click();
   await page.getByTestId("admin-tab-skills").click();
+  await page.getByTestId("admin-skill").selectOption({ index: 5 });
+  await page.getByTestId("admin-learn-skill").click();
   await page.getByTestId("admin-max-all-skills").click();
   await page.getByTestId("admin-set-skill-level").click();
   await expect(page.getByTestId("admin-panel")).toContainText("Set skill level");
+  // The panel pauses the sim while open; one step lets the queued commands run.
+  await page.getByTestId("admin-tab-world").click();
+  await page.getByTestId("admin-step").click();
+  await page.getByTestId("admin-tab-skills").click();
+  await page.screenshot({ path: resolve(SHOTS, "dev-tools-skills.png") });
+  await page.getByTestId("admin-tab-player").click();
+  await page.getByTestId("admin-level-down").click();
+  await page.getByTestId("admin-tab-world").click();
+  await page.getByTestId("admin-step").click();
+  await page.getByTestId("admin-tab-player").click();
   await page.screenshot({ path: resolve(SHOTS, "dev-tools.png") });
 });

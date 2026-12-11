@@ -619,6 +619,7 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
     grantSkill: (abilityId) => queueCommand({ kind: "grantSkill", abilityId }),
     upgradeSkill: (abilityId) => queueCommand({ kind: "upgradeSkill", abilityId }),
     setSkillLevel: (abilityId, level) => queueCommand({ kind: "setSkillLevel", abilityId, level }),
+    learnSkill: (abilityId) => queueCommand({ kind: "learnSkill", abilityId }),
     maxAllSkills: () => queueCommand({ kind: "maxAllSkills" }),
     setLevel: (level) => queueCommand({ kind: "setLevel", level }),
     healFull: () => queueCommand({ kind: "healFull" }),

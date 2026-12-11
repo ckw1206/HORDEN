@@ -164,6 +164,7 @@ export interface AdminActions {
   grantSkill(abilityId: string): void;
   upgradeSkill(abilityId: string): void;
   setSkillLevel(abilityId: string, level: number): void;
+  learnSkill(abilityId: string): void;
   maxAllSkills(): void;
   setLevel(level: number): void;
   healFull(): void;

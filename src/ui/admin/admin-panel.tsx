@@ -579,6 +579,22 @@ function Debug({ vm, actions }: { readonly vm: AdminViewModel; readonly actions:
             <button
               type="button"
               className="hz-btn"
+              onClick={() => actions.setLevel(Math.max(1, vm.readout.level - 1))}
+              data-testid="admin-level-down"
+            >
+              Level -1
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              onClick={() => actions.setLevel(vm.readout.level + 1)}
+              data-testid="admin-level-up"
+            >
+              Level +1
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
               onClick={actions.healFull}
               data-testid="admin-heal"
             >
@@ -616,6 +632,15 @@ function Debug({ vm, actions }: { readonly vm: AdminViewModel; readonly actions:
             />
             <button type="button" className="hz-btn" onClick={() => actions.grantSkill(skill)}>
               Grant
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="primary"
+              onClick={() => actions.learnSkill(skill)}
+              data-testid="admin-learn-skill"
+            >
+              Learn (replaces if full)
             </button>
             <button type="button" className="hz-btn" onClick={() => actions.upgradeSkill(skill)}>
               Upgrade (+1)
