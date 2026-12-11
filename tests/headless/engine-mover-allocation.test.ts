@@ -20,6 +20,7 @@
 
 import { getHeapStatistics } from "node:v8";
 import { describe, expect, it } from "vitest";
+import { minAllocatedBytesPerCall } from "../unit/render/alloc-guard";
 import { requireRegion } from "@/content/maps";
 import { enemyMoveBackend, setEnemyMoveBackend, solidsFor } from "@/sim/world";
 import {
@@ -44,20 +45,12 @@ const allocated = (): number =>
   (getHeapStatistics() as unknown as { total_allocated_bytes: number }).total_allocated_bytes;
 
 /**
- * Bytes allocated per call of `fn`: the smallest of five timed windows after a warm-up, so one
- * window the optimiser spent deoptimising (a compile allocates) cannot fail a path that does not
- * allocate in steady state.
+ * Bytes allocated per call of `fn`: the least over timed batches, run until the least stops
+ * improving (`minAllocatedBytesPerCall`), so a batch the optimiser spent compiling or
+ * deoptimising, or a runner that compiles late, cannot fail a path that does not allocate in
+ * steady state.
  */
-function bytesPerCall(fn: () => void, calls: number): number {
-  for (let i = 0; i < 5000; i += 1) fn();
-  let best = Infinity;
-  for (let window = 0; window < 5; window += 1) {
-    const before = allocated();
-    for (let i = 0; i < calls; i += 1) fn();
-    best = Math.min(best, (allocated() - before) / calls);
-  }
-  return best;
-}
+const bytesPerCall = (fn: () => void, calls: number): number => minAllocatedBytesPerCall(fn, calls);
 
 /** Ceilings, bytes per call: the binding's wrapper allocation, measured and rounded up. */
 const OPEN_CEILING = 16;
