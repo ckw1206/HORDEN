@@ -32,6 +32,7 @@ import {
 } from "./skill-mage-misc";
 import { frostShardBuilder, glacialBloomBuilder } from "./skill-mage-ice";
 import { mageBlinkBuilder } from "./skill-mage-blink";
+import { thunderfallBuilder } from "./skill-mage-thunder";
 import { VFX_REDUCED_FLASH_MULT } from "./constants";
 import { VFX_SETS } from "./sets";
 import type { UltShared } from "./ult-material";
@@ -47,6 +48,7 @@ export const SKILL_BUILDERS: readonly SkillBuilder[] = [
   creepingBlightBuilder,
   infernoMaelstromBuilder,
   mageBlinkBuilder,
+  thunderfallBuilder,
 ];
 
 /** The distortion the stage asks of the shared pass this frame (world space; the rig converts it). */
@@ -78,6 +80,7 @@ export interface SkillStage {
     tx: number,
     tz: number,
     hasTarget: boolean,
+    maxed?: boolean,
   ): boolean;
   impact(skillId: string, x: number, y: number, z: number, yaw: number): boolean;
   /**
@@ -131,6 +134,8 @@ export function createSkillStage(ultShared: UltShared, lowTier: boolean): SkillS
     fxOfSet[i] = skillFxIndex(set.skillId);
   });
   const bodyCount = new Int16Array(SKILL_FX_DEFS.length);
+  // Whether the last cast of each skill was at its maximum level.
+  const maxedFx = new Uint8Array(SKILL_FX_DEFS.length);
   let built = false;
   let drawCalls = 0;
   let nowS = 0;
@@ -174,18 +179,32 @@ export function createSkillStage(ultShared: UltShared, lowTier: boolean): SkillS
       layers.precompile(renderer, camera, scene, shared.uTime);
       root.visible = true;
     },
-    cast(skillId, x, y, z, yaw, tx, tz, hasTarget): boolean {
+    cast(skillId, x, y, z, yaw, tx, tz, hasTarget, maxed): boolean {
       const i = skillFxIndex(skillId);
       const fx = i < 0 || !built ? null : fxs[i]!;
       if (fx === null) return false;
-      fx.cast?.({ x, y, z, yaw, tx, tz, hasTarget }, nowS);
+      // The skill's level is read from its cast; its hits (which arrive later) draw the same look.
+      maxedFx[i] = maxed === true ? 1 : 0;
+      fx.cast?.({ x, y, z, yaw, tx, tz, hasTarget, maxed: maxed === true }, nowS);
       return true;
     },
     impact(skillId, x, y, z, yaw): boolean {
       const i = skillFxIndex(skillId);
       const fx = i < 0 || !built ? null : fxs[i]!;
       if (fx === null) return false;
-      fx.impact?.({ x, y, z, yaw, fromX: playerX, fromY: playerY, fromZ: playerZ }, nowS);
+      fx.impact?.(
+        {
+          x,
+          y,
+          z,
+          yaw,
+          fromX: playerX,
+          fromY: playerY,
+          fromZ: playerZ,
+          maxed: maxedFx[i] === 1,
+        },
+        nowS,
+      );
       return true;
     },
     update(timeS, bodies, px, py, pz, reduced): void {

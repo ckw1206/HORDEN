@@ -80,6 +80,7 @@ export {
   newTideLance,
   newUmbralDarts,
   newVoltaicArc,
+  newThunderfall,
   newSkyfallVolley,
   newGlacialBloom,
   newCreepingBlight,

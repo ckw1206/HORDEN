@@ -55,6 +55,7 @@ export const VFX_SETS: readonly VfxSetDef[] = [
   set("cinder_bolt", "smoke_bolt", "fire", { castS: 0.1, travelS: 0.25, impactS: 0.3 }),
   set("frost_shard", "spin_shard", "water", { castS: 0.15, travelS: 0.3, impactS: 0.3 }),
   set("voltaic_arc", "chain_beam", "lightning", { castS: 0.08, travelS: 0.12, impactS: 0.1 }),
+  set("thunderfall", "sky_bolt", "lightning", { castS: 0.1, impactS: 0.2 }),
   set("flame_nova", "fire_ring", "fire", {
     castS: 0.2,
     travelS: 0.3,

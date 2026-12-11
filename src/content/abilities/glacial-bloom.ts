@@ -90,8 +90,12 @@ export const glacialBloom: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      effectText: "Glacial Bloom damage +35%.",
-      effectTextZhHant: "冰川綻放傷害 +35%。",
+      radiusAdd: 2.0,
+      areaDurationAddS: 1.5,
+      statusChanceAdd: [0.15, 0.15],
+      effectText:
+        "Max level: damage +35%, a wider bloom that lingers 1.5 s longer and freezes more often.",
+      effectTextZhHant: "滿級：傷害 +35%，冰花範圍更廣、多持續 1.5 秒，凍結機率提升。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

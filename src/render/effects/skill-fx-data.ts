@@ -37,6 +37,7 @@ export const SKILL_FX_DEFS: readonly SkillFxDef[] = [
   { skillId: "cinder_bolt", colour: "fire", ramp: "fire", drawCalls: 5, bodiesMax: 8 },
   { skillId: "frost_shard", colour: "water", ramp: "ice", drawCalls: 5, bodiesMax: 8 },
   { skillId: "voltaic_arc", colour: "lightning", ramp: "lightning", drawCalls: 3, bodiesMax: 0 },
+  { skillId: "thunderfall", colour: "lightning", ramp: "lightning", drawCalls: 4, bodiesMax: 0 },
   { skillId: "flame_nova", colour: "fire", ramp: "fire", drawCalls: 3, bodiesMax: 0 },
   { skillId: "creeping_blight", colour: "poison", ramp: "poison", drawCalls: 5, bodiesMax: 8 },
   { skillId: "inferno_maelstrom", colour: "fire", ramp: "fire", drawCalls: 3, bodiesMax: 0 },

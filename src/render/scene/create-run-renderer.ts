@@ -1118,7 +1118,17 @@ function assemble(
       const faces = hasTarget || (snap !== null && skillFiresAlongAim(info.skillId));
       characters.cueSkill(info.skillId, faces ? yaw : undefined);
       if (
-        skills.cast(info.skillId, info.x, info.y, info.z, yaw, info.x + dx, info.z + dz, hasTarget)
+        skills.cast(
+          info.skillId,
+          info.x,
+          info.y,
+          info.z,
+          yaw,
+          info.x + dx,
+          info.z + dz,
+          hasTarget,
+          info.maxed === true,
+        )
       ) {
         return;
       }

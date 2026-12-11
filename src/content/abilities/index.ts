@@ -41,6 +41,7 @@ import { thornstormFlurry } from "./thornstorm-flurry";
 import { cleavingWave } from "./cleaving-wave";
 import { wheelingBlade } from "./wheeling-blade";
 import { thornlineEruption } from "./thornline-eruption";
+import { thunderfall } from "./thunderfall";
 
 export type {
   AbilityDef,
@@ -78,6 +79,7 @@ export { umbralDarts } from "./umbral-darts";
 export { umbralTempest } from "./umbral-tempest";
 export { verdantMaw } from "./verdant-maw";
 export { voltaicArc } from "./voltaic-arc";
+export { thunderfall } from "./thunderfall";
 export { swiftshot } from "./swiftshot";
 export { emberMote } from "./ember-mote";
 export { cleave } from "./cleave";
@@ -124,6 +126,7 @@ export const ABILITY_DEFS: readonly AbilityDef[] = [
   cleavingWave,
   wheelingBlade,
   thornlineEruption,
+  thunderfall,
 ];
 
 const ABILITY_ROW_OF: ReadonlyMap<string, number> = new Map(

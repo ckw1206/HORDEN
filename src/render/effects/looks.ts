@@ -156,6 +156,10 @@ export const VFX_LOOKS: Readonly<Record<string, SkillLook>> = {
     cast: k("spark", 1.0, 100, "streak", 3),
     hit: k("glint", 1.5, 80, "bolt", 6, { ring: 1.0 }),
   },
+  sky_bolt: {
+    cast: k("spark", 0.8, 100, "streak", 2),
+    hit: k("glint", 1.6, 80, "bolt", 8, { ring: 1.4 }),
+  },
   fire_ring: {
     cast: k("flame", 1.4, 40, "spike", 6, { ring: 1.8 }),
     hit: k("flame", 1.2, 53, "orb", 5, { rise: 1.4, ring: 0.7 }),
