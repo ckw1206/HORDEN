@@ -86,8 +86,12 @@ export const skyfallVolley: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      effectText: "Skyfall Volley damage +35%.",
-      effectTextZhHant: "天墜箭雨傷害 +35%。",
+      radiusAdd: 1.5,
+      areaDurationAddS: 1.0,
+      effectText:
+        "Arrowstorm: damage +35%, radius +1.5 m and 1 s longer. A dense golden barrage darkens the sky over the zone.",
+      effectTextZhHant:
+        "箭雨風暴：傷害 +35%，半徑 +1.5 公尺，持續時間 +1 秒；密集的金色箭幕落在範圍內。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

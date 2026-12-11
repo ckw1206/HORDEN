@@ -59,6 +59,7 @@ import {
   STATUS_MOMENT,
   type StatusLayerBuffers,
   stunTintAt,
+  clearSkillsMaxed,
   playCast,
   playCritBurst,
   playDashCue,
@@ -66,6 +67,7 @@ import {
   playImpact,
   playLevelUpBurst,
   playLingerAtCast,
+  setSkillMaxed,
   playMark,
   MARK_LIVE_MAX,
   playLootCollect,
@@ -925,6 +927,12 @@ function assemble(
       applyEnemyScale(animator, scale);
     },
 
+    setSkillMaxed(skillId: string, maxed: boolean): void {
+      setSkillMaxed(skillId, maxed);
+    },
+    clearSkillsMaxed(): void {
+      clearSkillsMaxed();
+    },
     setPresentationFrozen(frozen: boolean): void {
       presentationFrozen = frozen;
     },

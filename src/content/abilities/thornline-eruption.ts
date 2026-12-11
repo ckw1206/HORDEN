@@ -90,8 +90,12 @@ export const thornlineEruption: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      effectText: "Thornline Eruption damage +35%.",
-      effectTextZhHant: "荊線地刺傷害 +35%。",
+      radiusAdd: 1.0,
+      cooldownMult: 0.8,
+      effectText:
+        "Thornfield: damage +35%, each eruption 1 m wider and the cooldown 20% shorter. Golden thorns burst from the cracked ground.",
+      effectTextZhHant:
+        "荊棘原野：傷害 +35%，每次地刺半徑 +1 公尺，冷卻縮短 20%；金色荊棘從裂開的地面湧出。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

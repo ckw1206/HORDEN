@@ -85,8 +85,13 @@ export const thornstormFlurry: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      effectText: "Thornstorm Flurry damage +35%.",
-      effectTextZhHant: "棘嵐連斬傷害 +35%。",
+      multiHitTicksAdd: 2,
+      angleDegAdd: 100,
+      rangeAdd: 0.8,
+      effectText:
+        "Thorn Cyclone: damage +35%, two more cuts, a 140° wider sweep and 0.8 m more reach. A spinning ring of thorns follows each cut.",
+      effectTextZhHant:
+        "棘刺旋風：傷害 +35%，多兩次斬擊，掃擊範圍再增加 100°，攻擊距離 +0.8 公尺；每次斬擊帶出旋轉的棘環。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
