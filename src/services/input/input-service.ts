@@ -16,6 +16,7 @@ import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "
 import type { InputFrame } from "@/core/input";
 import { clamp } from "@/core/math";
 import { MAX_SUB_STEPS, TICK_DURATION } from "@/services/clock";
+import { createCamTrace } from "./cam-trace";
 import { buildKeyBitMap, keyBinds } from "./action-bindings";
 import {
   BUTTON_MASK,
@@ -47,6 +48,7 @@ function isLivePhase(phase: SessionPhase): boolean {
 export const createInputService: CreateInputService = (deps: InputServiceDeps): InputService => {
   const { target, onPauseRequest, onMenuPress, devices } = deps;
   const doc = target.ownerDocument;
+  const trace = createCamTrace(doc.defaultView);
 
   // The single frame handed out by `sampleFrame` (valid until the next call).
   const frame: InputFrame = {
@@ -151,6 +153,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     // Mouse down raises the eye, a larger pitch (`09` §5.2); Invert Y flips this axis only (`08` §11.1).
     const scale = LOOK_RAD_PER_PIXEL * sensitivity;
     yaw -= event.movementX * scale;
+    trace?.mouse(event.movementX, event.movementY, -event.movementX * scale);
     pitch = clamp(
       pitch + event.movementY * scale * pitchSign,
       CAM_PITCH_MIN_RAD,
@@ -234,6 +237,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
         const dt = frameDeltaS > MAX_LOOK_DT_S ? MAX_LOOK_DT_S : frameDeltaS > 0 ? frameDeltaS : 0;
         // Stick right turns right: yaw falls, as for the mouse (`09` §5.3, R-33.4).
         yaw -= padOut.yawRate * dt;
+        trace?.pad(padOut.yawRate, padOut.pitchRate, -padOut.yawRate * dt);
         pitch = clamp(
           pitch + padOut.pitchRate * dt * pitchSign,
           CAM_PITCH_MIN_RAD,
@@ -270,6 +274,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       frame.move.x = x;
       frame.move.y = y;
       frame.aimYaw = yaw;
+      trace?.flush(performance.now(), yaw, pitch, locked, live);
       frame.aimPitch = pitch;
       frame.buttons = live ? (held | padOut.held) & BUTTON_MASK : 0;
       frame.pressed = live ? pending : 0;
