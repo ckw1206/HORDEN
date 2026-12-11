@@ -9,9 +9,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const cleavingWave: AbilityDef = {
   id: "cleaving_wave" as AbilityDef["id"],
   name: "Cleaving Wave",
-  description: "Three piercing waves of force fan out ahead.",
+  description: "Every 3.5 s, three waves of force fan out ahead. Each pierces up to 4 foes.",
   nameZhHant: "劈浪劍氣",
-  descriptionZhHant: "向前扇形劈出三道穿透的劍氣。",
+  descriptionZhHant: "每 3.5 秒向前扇形劈出 3 道劍氣，每道最多穿透 4 名敵人。",
   iconId: "ico_cleaving_wave",
   element: "Physical",
   category: "projectile",

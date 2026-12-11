@@ -314,6 +314,8 @@ export interface SettingsDoc {
   damageNumbers: boolean;
   /** float in `[0.8, 1.25]`; the camera distance multiplier, `R-4.14`. */
   cameraDistance: number;
+  /** int `>= -1`; the highest item uid the Armory has shown (additive, no `saveVersion` bump); `-1` = not yet baselined. */
+  armorySeenUid?: number;
 }
 
 /* ------------------------------------------------------------------ *

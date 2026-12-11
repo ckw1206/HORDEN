@@ -61,6 +61,17 @@ export interface ShellKeyContext {
   readonly modified?: boolean;
 }
 
+/** How many held items the Armory has not shown yet (`-1` is "not baselined": none). */
+export function newArmoryItems(profile: HubState["profile"], seenUid: number): number {
+  if (profile === null || seenUid < 0) return 0;
+  return profile.inventory.items.filter((item) => item.uid > seenUid).length;
+}
+
+/** The highest item uid held, or `0`. */
+export function highestItemUid(profile: HubState["profile"]): number {
+  return profile?.inventory.items.reduce((top, item) => Math.max(top, item.uid), 0) ?? 0;
+}
+
 /** The Armory's class when no creature is highlighted (`R-20.1`'s first class). */
 const DEFAULT_ARMORY_CLASS = CLASS_DEFS[0]?.id ?? "archer";
 
@@ -139,10 +150,13 @@ export function HubScreens({
   heartwoods = NO_HEARTWOODS,
   regions,
   locale,
+  armorySeenUid = -1,
 }: HubShellProps & {
   readonly state: HubState;
   readonly regions: readonly string[];
   readonly locale: Locale;
+  /** `SettingsModel.armorySeenUid`: items with a higher uid are new in the Armory. */
+  readonly armorySeenUid?: number;
 }) {
   const onLocale = (next: Locale): void => {
     settingsStore.getState().update({ locale: next });
@@ -175,6 +189,7 @@ export function HubScreens({
         essenceBalance={state.essenceBalance}
         goldBalance={state.goldBalance}
         onTab={state.setScreen}
+        alerts={{ armory: newArmoryItems(state.profile, armorySeenUid) }}
         locale={locale}
         onLocale={onLocale}
       />
@@ -213,6 +228,7 @@ export function HubScreens({
             DEFAULT_ARMORY_CLASS
           }
           locale={locale}
+          seenUid={armorySeenUid}
           onProfileChange={state.profileRefreshed}
         />
       ) : null}
@@ -266,6 +282,7 @@ export function HubShell(props: HubShellProps) {
   const regions = regionNames(locale, state.selectedMapId);
   const inputMethod = useInput((s) => s.method);
   const uiScale = useStore(props.settingsStore, (s) => s.settings.uiScale);
+  const armorySeenUid = useStore(props.settingsStore, (s) => s.settings.armorySeenUid);
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
   const zoom = hubScale(viewportWidth, viewportHeight, appliedUiScale(uiScale, viewportHeight));
@@ -283,6 +300,26 @@ export function HubShell(props: HubShellProps) {
   useEffect(() => {
     if (root.current !== null) focusScreen(root.current);
   }, [state.screen]);
+
+  // The Armory's red dot: an old save is baselined silently the first time its profile is read;
+  // after that, items above the seen mark are new until the player has opened the Armory and left.
+  const profile = state.profile;
+  useEffect(() => {
+    if (profile === null || armorySeenUid >= 0) return;
+    const seen = highestItemUid(profile);
+    props.settingsStore.getState().update({ armorySeenUid: seen });
+    props.port.writeSettings({ armorySeenUid: seen });
+  }, [profile, armorySeenUid, props.settingsStore, props.port]);
+  const onArmory = state.screen === "armory";
+  useEffect(() => {
+    if (!onArmory) return undefined;
+    return () => {
+      const top = highestItemUid(props.store.getState().profile);
+      if (top <= props.settingsStore.getState().settings.armorySeenUid) return;
+      props.settingsStore.getState().update({ armorySeenUid: top });
+      props.port.writeSettings({ armorySeenUid: top });
+    };
+  }, [onArmory, props.store, props.settingsStore, props.port]);
 
   // R-33.17: the bumpers cycle the hub tabs as Q and E do; `cycleTab` acts only on a hub tab.
   useEffect(() => subscribeTabStep((step) => props.store.getState().cycleTab(step)), [props.store]);
@@ -327,7 +364,13 @@ export function HubShell(props: HubShellProps) {
           TREE_CSS +
           STATISTICS_CSS}
       </style>
-      <HubScreens {...props} state={state} regions={regions} locale={locale} />
+      <HubScreens
+        {...props}
+        state={state}
+        regions={regions}
+        locale={locale}
+        armorySeenUid={armorySeenUid}
+      />
     </div>
   );
 }

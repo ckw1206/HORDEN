@@ -10,9 +10,10 @@ export const quickeningGale: AbilityDef = {
   id: "quickening_gale" as AbilityDef["id"],
   name: "Quickening Gale",
   description:
-    "A rushing wind quickens your shots, your stride and your reflexes for a short time.",
+    "Ultimate (30 s cooldown). For 6 s: +60% basic attack speed, +15% move speed and +15% dodge chance.",
   nameZhHant: "迅流疾風",
-  descriptionZhHant: "疾風在短時間內加快你的射擊、步伐與反應。",
+  descriptionZhHant:
+    "終極技（冷卻 30 秒）。6 秒內：普通攻擊速度 +60%、移動速度 +15%、閃避率 +15%。",
   iconId: "ico_quickening_gale",
   element: "Physical",
   category: "defensive",

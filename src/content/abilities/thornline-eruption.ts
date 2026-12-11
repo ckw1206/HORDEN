@@ -9,9 +9,10 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const thornlineEruption: AbilityDef = {
   id: "thornline_eruption" as AbilityDef["id"],
   name: "Thornline Eruption",
-  description: "Thorns erupt in a line along the aim and slow what they catch.",
+  description:
+    "Every 6 s, 6 thorn bursts erupt in a line along your aim. Foes hit are slowed (30%).",
   nameZhHant: "荊線地刺",
-  descriptionZhHant: "沿瞄準方向連續竄出地刺，並使被擊中者減速。",
+  descriptionZhHant: "每 6 秒沿瞄準方向連續竄出 6 次地刺，被擊中的敵人有 30% 機率減速。",
   iconId: "ico_thornline_eruption",
   element: "Earth",
   category: "aoe",

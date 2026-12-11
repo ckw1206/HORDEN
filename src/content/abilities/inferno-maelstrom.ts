@@ -22,9 +22,9 @@ import { ABILITY_LEVEL_MAX_EVOLVED } from "./constants";
 export const infernoMaelstrom: AbilityDef = {
   id: "inferno_maelstrom" as AbilityDef["id"],
   name: "Inferno Maelstrom",
-  description: "A whirling storm of fire that follows you and scorches everything near it.",
+  description: "A firestorm (5 m radius) follows you and burns every foe inside it.",
   nameZhHant: "業火漩渦",
-  descriptionZhHant: "追蹤你的旋轉火焰風暴，燒盡附近的一切。",
+  descriptionZhHant: "一團半徑 5 公尺的火焰風暴跟著你，燒傷範圍內的所有敵人。",
   iconId: "ico_inferno_maelstrom",
   element: "Fire",
   category: "aoe",

@@ -12,9 +12,10 @@ import { ABILITY_LEVEL_MAX_EVOLVED } from "./constants";
 export const umbralTempest: AbilityDef = {
   id: "umbral_tempest" as AbilityDef["id"],
   name: "Umbral Tempest",
-  description: "Seeking shadow darts that leave every foe they strike Vulnerable.",
+  description:
+    "Every 1.5 s, fires 3 homing shadow darts. Each foe they hit becomes Vulnerable and takes more damage.",
   nameZhHant: "暗影風暴",
-  descriptionZhHant: "追蹤的暗影飛鏢，使每個被擊中的敵人陷入易傷。",
+  descriptionZhHant: "每 1.5 秒射出 3 枚追蹤暗影飛鏢，被擊中的敵人會陷入易傷，受到更多傷害。",
   iconId: "ico_umbral_tempest",
   element: "Shadow",
   category: "projectile",

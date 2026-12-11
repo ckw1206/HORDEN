@@ -175,9 +175,20 @@ describe("F3 compare row and level line (08 §7.1, UI v2 C10)", () => {
       activeAbilities: [slot("cinder_bolt", 3)],
       picks: [],
     });
-    expect(c?.levelLine).toBe("Lv 3 → 4");
+    expect(c?.levelLine).toBe("Lv 3 → 4 / 5");
+    expect(c?.reachesMax).toBe(false);
     expect(c?.compare).toEqual({ now: "Burn chance +15%.", next: "Fires one extra bolt." });
     expect(c?.effectText).toBe("Fires one extra bolt.");
+  });
+
+  it("the pick that reaches the last level wears the MAX badge", () => {
+    const c = card("up_ability_cinder_bolt", {
+      activeAbilities: [slot("cinder_bolt", 4)],
+      picks: [],
+    });
+    expect(c?.levelLine).toBe("Lv 4 → 5 / 5");
+    expect(c?.reachesMax).toBe(true);
+    expect(c?.maxBadge).toBe("MAX");
   });
 
   it("a new ability shows New and the free active slots (R-5.1)", () => {
@@ -206,7 +217,7 @@ describe("F3 compare row and level line (08 §7.1, UI v2 C10)", () => {
       activeAbilities: [],
       picks: [{ upgradeDefId: id, category: "Attribute", newLevel: 2 }],
     });
-    expect(picked?.levelLine).toBe("Lv 2 → 3");
+    expect(picked?.levelLine).toMatch(/^Lv 2 → 3 \/ \d+$/);
     expect(picked?.compare).toBeNull();
   });
 });

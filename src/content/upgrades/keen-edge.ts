@@ -9,9 +9,9 @@ import type { UpgradeDef } from "./types";
 export const keenEdge: UpgradeDef = {
   id: "keen_edge" as UpgradeDef["id"],
   name: "Keen Edge",
-  description: "Critical strikes land more often and bite deeper.",
+  description: "Per level: +5% crit chance and +10% crit damage.",
   nameZhHant: "銳利之刃",
-  descriptionZhHant: "爆擊更頻繁，爆擊傷害更高。",
+  descriptionZhHant: "每級：爆擊率 +5%，爆擊傷害 +10%。",
   iconId: "ico_keen_edge",
   category: "Passive",
   rarity: "Rare",

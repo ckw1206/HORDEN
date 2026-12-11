@@ -205,6 +205,12 @@ export interface SettingsModel {
   readonly sfxVolume: number;
   /** `R-31.2` — all sound off, whatever the sliders say. */
   readonly audioMuted: boolean;
+  /**
+   * The highest item uid the player has already seen in the Armory; `-1` until the hub first
+   * reads the inventory (then it is set to the highest uid held, so an old save shows no dot).
+   * Items with a higher uid are "new" (the Armory's red dot).
+   */
+  readonly armorySeenUid: number;
 }
 
 /**
