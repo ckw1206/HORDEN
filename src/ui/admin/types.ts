@@ -163,6 +163,11 @@ export interface AdminActions {
   grantLevels(count: number): void;
   grantSkill(abilityId: string): void;
   upgradeSkill(abilityId: string): void;
+  setSkillLevel(abilityId: string, level: number): void;
+  maxAllSkills(): void;
+  setLevel(level: number): void;
+  healFull(): void;
+  nextWave(): void;
   giveEssence(amount: number): void;
   giveLoot(): void;
   giveLodestone(): void;

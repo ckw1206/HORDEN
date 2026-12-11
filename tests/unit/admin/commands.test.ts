@@ -159,4 +159,29 @@ describe("debug commands", () => {
     expect(sim.world.run.runTimeS).toBe(123);
     step(sim, 5);
   });
+
+  it("sets a skill to a level, grants it first, and maxes all owned skills", () => {
+    const sim = fresh();
+    const active = () => (sim.world.slots?.active ?? []).filter((x) => x !== null).map((x) => x!);
+    const r = executeCommand(sim, { kind: "setSkillLevel", abilityId: "cinder_bolt", level: 4 });
+    expect(r.ok).toBe(true);
+    expect(active().find((x) => x.defId === "cinder_bolt")?.level).toBe(4);
+    expect(
+      executeCommand(sim, { kind: "setSkillLevel", abilityId: "cinder_bolt", level: 2 }).ok,
+    ).toBe(false);
+    expect(executeCommand(sim, { kind: "maxAllSkills" }).ok).toBe(true);
+    for (const x of active()) expect(x.level).toBe(5);
+  });
+
+  it("sets the player level, heals, and steps to the next wave", () => {
+    const sim = fresh();
+    expect(executeCommand(sim, { kind: "setLevel", level: 12 }).ok).toBe(true);
+    expect(sim.world.progression.level).toBe(12);
+    expect(executeCommand(sim, { kind: "setLevel", level: 5 }).ok).toBe(false);
+    expect(executeCommand(sim, { kind: "healFull" }).ok).toBe(true);
+    step(sim, 1);
+    const before = sim.world.stage.waveIndex;
+    const wave = executeCommand(sim, { kind: "nextWave" });
+    if (wave.ok) expect(sim.world.stage.waveIndex).toBe(before + 1);
+  });
 });

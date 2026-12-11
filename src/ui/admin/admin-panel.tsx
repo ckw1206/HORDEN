@@ -501,6 +501,8 @@ function Debug({ vm, actions }: { readonly vm: AdminViewModel; readonly actions:
   const [skill, setSkill] = useState(vm.options.skills[0]?.id ?? "");
   const [xp, setXp] = useState(100);
   const [levels, setLevels] = useState(1);
+  const [skillLevel, setSkillLevelValue] = useState(5);
+  const [targetLevel, setTargetLevel] = useState(20);
   const [essence, setEssence] = useState(100);
   const [wave, setWave] = useState(3);
   const [time, setTime] = useState(300);
@@ -620,7 +622,65 @@ function Debug({ vm, actions }: { readonly vm: AdminViewModel; readonly actions:
           Grant
         </button>
         <button type="button" className="hz-btn" onClick={() => actions.upgradeSkill(skill)}>
-          Upgrade
+          Upgrade (+1)
+        </button>
+        <Num
+          label="To level"
+          value={skillLevel}
+          set={setSkillLevelValue}
+          min={1}
+          max={5}
+          testId="admin-skill-level"
+        />
+        <button
+          type="button"
+          className="hz-btn"
+          onClick={() => actions.setSkillLevel(skill, skillLevel)}
+          data-testid="admin-set-skill-level"
+        >
+          Set skill level
+        </button>
+        <button
+          type="button"
+          className="hz-btn"
+          onClick={actions.maxAllSkills}
+          data-testid="admin-max-all-skills"
+        >
+          Max all owned skills
+        </button>
+      </div>
+      <div className="hz-admin-grid">
+        <Num
+          label="Player level"
+          value={targetLevel}
+          set={setTargetLevel}
+          min={1}
+          max={50}
+          testId="admin-target-level"
+        />
+        <button
+          type="button"
+          className="hz-btn"
+          onClick={() => actions.setLevel(targetLevel)}
+          data-testid="admin-set-level"
+        >
+          Set level
+        </button>
+        <button
+          type="button"
+          className="hz-btn"
+          onClick={actions.healFull}
+          data-testid="admin-heal"
+        >
+          Heal to full
+        </button>
+        <button
+          type="button"
+          className="hz-btn"
+          onClick={actions.nextWave}
+          data-testid="admin-next-wave"
+        >
+          Next wave
         </button>
       </div>
       <div className="hz-admin-grid">

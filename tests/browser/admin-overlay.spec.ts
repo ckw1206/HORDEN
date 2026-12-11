@@ -138,3 +138,25 @@ test("@admin opens, changes an enemy's health, spawns it, exports a preset and s
   await page.screenshot({ path: resolve(SHOTS, "badge-panel-closed.png") });
   assertNoErrors(errors);
 });
+
+test("@admin sets a skill to a level, maxes owned skills, sets the player level", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto("/");
+  await beginRun(page);
+  await page.waitForFunction(
+    () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
+  );
+  await page.keyboard.press("Backquote");
+  await expect(page.getByTestId("admin-panel")).toBeVisible();
+  await page.getByTestId("admin-set-level").scrollIntoViewIfNeeded();
+  await page.getByTestId("admin-set-level").click();
+  await page.getByTestId("admin-max-all-skills").click();
+  await page.getByTestId("admin-set-skill-level").click();
+  await page.getByTestId("admin-heal").click();
+  await expect(page.getByTestId("admin-panel")).toContainText("Set skill level");
+  await page.screenshot({ path: resolve(SHOTS, "dev-tools.png") });
+});

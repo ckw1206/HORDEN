@@ -11,6 +11,7 @@
  * A command that would pass a cap is clamped and says which rule did it (`./caps`).
  */
 
+import { ABILITY_LEVEL_MAX } from "@/content/abilities";
 import { WAVES_PER_WAVE_REGION } from "@/content/balance";
 import { BOSS_DEFS } from "@/content/bosses";
 import { ENEMY_DEFS } from "@/content/enemies";
@@ -20,7 +21,13 @@ import { LIVE_TUNING } from "@/content/tuning";
 import type { EntityHandle } from "@/core/ids";
 import { applyLevelUpSelection, setRunTimeS, type Sim } from "@/sim";
 import { dropBossLoot, dropOneFind } from "@/sim/loot";
-import { bankEssence, awardXp, selectionTargetValid, xpToNext } from "@/sim/progression";
+import {
+  bankEssence,
+  awardXp,
+  PLAYER_LEVEL_CAP,
+  selectionTargetValid,
+  xpToNext,
+} from "@/sim/progression";
 import { baseArchetypeCode } from "@/sim/combat";
 import {
   createSpawnDrainScratch,
@@ -50,6 +57,11 @@ export type DebugCommand =
   | { readonly kind: "grantLevels"; readonly count: number }
   | { readonly kind: "grantSkill"; readonly abilityId: string }
   | { readonly kind: "upgradeSkill"; readonly abilityId: string }
+  | { readonly kind: "setSkillLevel"; readonly abilityId: string; readonly level: number }
+  | { readonly kind: "maxAllSkills" }
+  | { readonly kind: "setLevel"; readonly level: number }
+  | { readonly kind: "healFull" }
+  | { readonly kind: "nextWave" }
   | { readonly kind: "giveEssence"; readonly amount: number }
   | { readonly kind: "giveLoot" }
   | { readonly kind: "giveLodestone" }
@@ -212,6 +224,80 @@ function grantSkill(sim: Sim, abilityId: string, mode: "grant" | "raise"): Comma
   return ok(`Applied ${def.id}.`);
 }
 
+interface OwnedInstance {
+  readonly defId: string;
+  readonly level: number;
+}
+
+/** Every ability in a slot (active, passive, ultimate) with its level. */
+function ownedInstances(sim: Sim): OwnedInstance[] {
+  const slots = sim.world.slots;
+  if (slots === null) return [];
+  const out: OwnedInstance[] = [];
+  for (const i of [...slots.active, ...slots.passive, slots.ultimate]) {
+    if (i !== null && i !== undefined) out.push({ defId: i.defId, level: i.level });
+  }
+  return out;
+}
+
+function levelOfOwned(sim: Sim, abilityId: string): number | undefined {
+  return ownedInstances(sim).find((i) => i.defId === abilityId)?.level;
+}
+
+/** Raise one owned ability to `target` through the real upgrade path; grants it first if absent. */
+function setSkillLevel(sim: Sim, abilityId: string, target: number): CommandResult {
+  const want = Math.min(ABILITY_LEVEL_MAX, Math.max(1, Math.floor(target)));
+  let level: number = levelOfOwned(sim, abilityId) ?? 0;
+  if (level === 0) {
+    const granted = grantSkill(sim, abilityId, "grant");
+    if (!granted.ok) return granted;
+    level = levelOfOwned(sim, abilityId) ?? 1;
+  }
+  if (level > want) return refused(`"${abilityId}" is already level ${level}; levels only go up.`);
+  while (level < want) {
+    const raised = grantSkill(sim, abilityId, "raise");
+    if (!raised.ok) break;
+    const next: number = levelOfOwned(sim, abilityId) ?? level;
+    if (next <= level) break;
+    level = next;
+  }
+  return ok(
+    `${abilityId} is level ${level}${level < want ? ` (no upgrade left past ${level})` : ""}.`,
+  );
+}
+
+function maxAllSkills(sim: Sim): CommandResult {
+  const ids = ownedInstances(sim).map((i) => i.defId);
+  if (ids.length === 0) return refused("No skills owned yet.");
+  for (const id of ids) setSkillLevel(sim, id, ABILITY_LEVEL_MAX);
+  return ok(`Maxed ${ids.length} owned skills.`);
+}
+
+function setLevel(sim: Sim, target: number): CommandResult {
+  const current = sim.world.progression.level;
+  const want = Math.min(PLAYER_LEVEL_CAP, Math.max(1, Math.floor(target)));
+  if (want <= current) return refused(`Already level ${current}; levels only go up.`);
+  return grantLevels(sim, want - current);
+}
+
+function healFull(sim: Sim): CommandResult {
+  const player = playerHandleOf(sim.world);
+  const store = sim.world.stores.byName.get("Health") as
+    { recordFor(h: number): { health: number; maxHealth: number } } | undefined;
+  if (player === undefined || store === undefined) return refused("No player to heal.");
+  const record = store.recordFor(player);
+  record.health = record.maxHealth;
+  return ok("Healed to full.");
+}
+
+function nextWave(sim: Sim): CommandResult {
+  const world = sim.world;
+  if (world.stage.mode !== "classic") return refused("Next wave is Classic only.");
+  if (world.stage.waveIndex >= WAVES_PER_WAVE_REGION)
+    return refused(`Already on the last wave (${WAVES_PER_WAVE_REGION}).`);
+  return jumpToWave(sim, world.stage.waveIndex + 1);
+}
+
 function jumpToWave(sim: Sim, wave: number): CommandResult {
   const world = sim.world;
   if (world.stage.mode !== "classic")
@@ -265,6 +351,11 @@ const HANDLERS: Handlers = {
   grantLevels: (sim, c) => grantLevels(sim, c.count),
   grantSkill: (sim, c) => grantSkill(sim, c.abilityId, "grant"),
   upgradeSkill: (sim, c) => grantSkill(sim, c.abilityId, "raise"),
+  setSkillLevel: (sim, c) => setSkillLevel(sim, c.abilityId, c.level),
+  maxAllSkills: (sim) => maxAllSkills(sim),
+  setLevel: (sim, c) => setLevel(sim, c.level),
+  healFull: (sim) => healFull(sim),
+  nextWave: (sim) => nextWave(sim),
   giveEssence: (sim, c) => {
     const run = sim.world.progression;
     bankEssence(run, "kill", Math.max(0, c.amount), {
