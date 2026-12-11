@@ -9,9 +9,11 @@ import { ABILITY_LEVEL_MAX, ULTIMATE_COOLDOWN_S } from "./constants";
 export const sunderingArc: AbilityDef = {
   id: "sundering_arc" as AbilityDef["id"],
   name: "Sundering Arc",
-  description: "A crushing sweep that staggers and hurls back every foe before the caster.",
+  description:
+    "Ultimate (30 s cooldown). A huge crescent sweeps 8 m ahead (140°), hurls foes back and may stun them (50%).",
   nameZhHant: "裂地弧斬",
-  descriptionZhHant: "毀滅性的橫掃，震懾並擊退施法者前方的所有敵人。",
+  descriptionZhHant:
+    "終極技（冷卻 30 秒）。巨大的弧斬橫掃前方 8 公尺（140°），擊退敵人，有 50% 機率暈眩。",
   iconId: "ico_sundering_arc",
   element: "Physical",
   category: "aoe",

@@ -9,9 +9,10 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const brambleSweep: AbilityDef = {
   id: "bramble_sweep" as AbilityDef["id"],
   name: "Bramble Sweep",
-  description: "Sweeps a thorny arc before the caster.",
+  description:
+    "Every 1.4 s, sweeps a thorny arc in front of you. It knocks foes back and can stun (25%).",
   nameZhHant: "荊棘橫掃",
-  descriptionZhHant: "在施法者前方掃出一道尖刺扇形。",
+  descriptionZhHant: "每 1.4 秒在你前方掃出一道尖刺扇形，擊退敵人，有 25% 機率暈眩。",
   iconId: "ico_bramble_sweep",
   element: "Physical",
   category: "melee",

@@ -31,6 +31,7 @@ import {
 } from "@/render/models";
 import { buildBoxSet } from "./boxes";
 import { DECAL_CONFIG, PORTAL_SPIN_RAD_PER_TICK } from "./config";
+import { createPortalBeam } from "./portal-beam";
 import { createHazardDecals, createPortalDecals, type HazardDecals } from "./decals";
 import { buildFloorGeometry, paintFloor, type FloorStyle } from "./floor";
 import { createTelegraphDecals } from "./telegraph-decals";
@@ -94,6 +95,7 @@ export function createWorld(options: WorldOptions): World {
   floor.frustumCulled = false;
   const telegraphs = createTelegraphDecals();
   const portalDecals = createPortalDecals();
+  const portalBeam = createPortalBeam();
   const portalBody = buildModelGeometry(PORTAL_MODEL);
   const portalHull = buildOutlineGeometry(portalBody, outlineWidthM(PORTAL_MODEL.outline));
   const portalMesh = new Mesh(portalBody, options.body);
@@ -101,7 +103,7 @@ export function createWorld(options: WorldOptions): World {
   const portalGroup = new Group();
   portalGroup.add(portalMesh, portalHullMesh);
   portalGroup.visible = false;
-  root.add(floor, regionRoot, telegraphs.root, portalDecals.root, portalGroup);
+  root.add(floor, regionRoot, telegraphs.root, portalBeam.root, portalDecals.root, portalGroup);
 
   let regionIndex = 0;
   let mapId = DEFAULT_MAP_ID;
@@ -217,12 +219,14 @@ export function createWorld(options: WorldOptions): World {
       if (frame.portalLive !== true || portal === undefined) {
         portalGroup.visible = false;
         portalDecals.update(0, 0, 0, null);
+        portalBeam.update(false, 0, 0, 0, frame.tick);
       } else {
         portalGroup.visible = true;
         portalGroup.position.set(portal.x, portal.y, portal.z);
         portalGroup.rotation.y = frame.tick * PORTAL_SPIN_RAD_PER_TICK;
         const charge = portal.chargeTicksMax > 0 ? portal.chargeTicks / portal.chargeTicksMax : 0;
         portalDecals.update(portal.x, portal.y + DECAL_CONFIG.liftM, portal.z, charge);
+        portalBeam.update(true, portal.x, portal.y, portal.z, frame.tick);
       }
       return changed;
     },
@@ -233,10 +237,18 @@ export function createWorld(options: WorldOptions): World {
       unloadRegion();
       telegraphs.dispose();
       portalDecals.dispose();
+      portalBeam.dispose();
       portalBody.dispose();
       portalHull.dispose();
       floorGeometry.dispose();
-      root.remove(floor, regionRoot, telegraphs.root, portalDecals.root, portalGroup);
+      root.remove(
+        floor,
+        regionRoot,
+        telegraphs.root,
+        portalDecals.root,
+        portalGroup,
+        portalBeam.root,
+      );
     },
   };
   return world;

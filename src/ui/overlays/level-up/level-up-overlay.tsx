@@ -200,6 +200,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
               data-upgrade-id={card.upgradeDefId}
               data-rarity={card.rarity}
               data-kind={card.category ?? undefined}
+              data-max={card.reachesMax ? "true" : undefined}
               data-focused={focused === card ? "true" : "false"}
               aria-keyshortcuts={card.hotkey ?? undefined}
               ref={(element) => {
@@ -224,6 +225,11 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
                 >
                   <span aria-hidden="true">{card.rarityGlyph}</span> {card.rarityLabel}
                 </span>
+                {card.maxBadge !== null ? (
+                  <span className="hz-card-max" data-testid={`level-up-max-${index}`}>
+                    ★ {card.maxBadge}
+                  </span>
+                ) : null}
               </span>
               <span className="hz-card-id">
                 <span className="hz-card-icon" aria-hidden="true">

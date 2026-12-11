@@ -84,6 +84,11 @@ export interface CameraRig {
   /** Forget the smoothed state so the next update snaps (a new run, a long stall). */
   reset(): void;
   /**
+   * Like {@link CameraRig.reset} for the position and framing only: the smoothed yaw and pitch
+   * are kept, so a stall never turns the view by the aim's lag in one frame.
+   */
+  resetPivot(): void;
+  /**
    * Set the static boxes the eye must not enter (`R-4.3`): `count` boxes of six numbers
    * `[minX, minY, minZ, maxX, maxY, maxZ]` in `boxes`, and the floor plane's height. The rig
    * keeps a reference, not a copy. `null` clears them.
@@ -254,6 +259,8 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
     fovDeg: CAMERA_CONFIG.fovDeg,
   };
   let settled = false;
+  let hasPlaced = false;
+  let keepRotation = false;
   let boxes: Float64Array | null = null;
   let boxCount = 0;
   let floorY = Number.NEGATIVE_INFINITY;
@@ -287,6 +294,15 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
     pose,
 
     reset(): void {
+      settled = false;
+      blend = 0;
+    },
+
+    resetPivot(): void {
+      // Only the pivot and the framing blend snap. The yaw and pitch springs keep their pose:
+      // snapping them after a long frame turned the view by the whole spring lag at once, which
+      // read as the camera angle changing by itself mid-combat. They converge on the aim as usual.
+      keepRotation = hasPlaced;
       settled = false;
       blend = 0;
     },
@@ -469,8 +485,12 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
         pose.pivotX = targetX;
         pose.pivotY = targetY;
         pose.pivotZ = targetZ;
-        pose.yaw = targetYaw;
-        pose.pitch = targetPitch;
+        if (!keepRotation) {
+          pose.yaw = targetYaw;
+          pose.pitch = targetPitch;
+        }
+        keepRotation = false;
+        hasPlaced = true;
       } else {
         const follow = springFactor(dtSeconds, CAMERA_CONFIG.posSmoothS);
         pose.pivotX += (targetX - pose.pivotX) * follow;
@@ -544,4 +564,13 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
       return pose;
     },
   };
+}
+
+/**
+ * The entity the pivot may lean toward (`R-4.11`): the first living boss, else none. The
+ * ability auto-target (`lockOnHandle`) is deliberately not a camera input; it flips between
+ * monsters constantly and would drag the view with it.
+ */
+export function cameraThreatHandle<T>(bosses: readonly { readonly handle: T }[]): T | null {
+  return bosses.length > 0 ? bosses[0]!.handle : null;
 }

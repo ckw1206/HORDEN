@@ -470,6 +470,16 @@ describe("D6 settings (§5.2)", () => {
     expect(value.difficulty).toBe("normal");
   });
 
+  it("armorySeenUid is optional: kept when a legal integer, dropped with a repair when not", () => {
+    const base = { camSensitivity: 1.0, difficulty: "normal", reduceMotion: false };
+    const kept = validateSettingsDoc({ ...base, armorySeenUid: 7 });
+    expect(kept.status).toBe("repaired");
+    expect(path(expectRepaired(kept).value, "armorySeenUid")).toBe(7);
+    const bad = expectRepaired(validateSettingsDoc({ ...base, armorySeenUid: "x" }));
+    expect(bad.repairs).toContainEqual(["settings.armorySeenUid", "out-of-grammar-defaulted"]);
+    expect(bad.value).not.toHaveProperty("armorySeenUid");
+  });
+
   it("reduceMotion 1 (not boolean) → default false (§7.4 per-field default; R-14.11)", () => {
     const doc = { camSensitivity: 1.0, difficulty: "hard", reduceMotion: 1 };
     const { value, repairs } = expectRepaired(validateSettingsDoc(doc));

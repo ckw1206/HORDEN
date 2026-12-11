@@ -85,6 +85,7 @@ function createHarness(
       enemyScaleCalls: number[];
       drawDts: number[];
       resetViewCalls: number;
+      frozenCalls: boolean[];
       runEndedCalls: string[];
       rewards: Array<[number, number]>;
     }
@@ -127,6 +128,10 @@ function createHarness(
         enemyScaleCalls,
         drawDts,
         resetViewCalls: 0,
+        frozenCalls: [] as boolean[],
+        setPresentationFrozen(frozen: boolean) {
+          renderer.frozenCalls.push(frozen);
+        },
         runEndedCalls: [] as string[],
         rewards: [] as Array<[number, number]>,
         runEnded(outcome: string) {
@@ -479,6 +484,34 @@ describe("RunDriver — pause (R-14.5, R-14.9)", () => {
     h.run(2);
     expect(h.store.getState().projection?.phase).toBe("PAUSED");
     h.driver.bridge.resume();
+    expect(h.sims[0]!.session.phase).toBe("RUN_ACTIVE");
+    h.driver.dispose();
+  });
+
+  it("holds the presentation clocks while paused and releases them on resume (feedback 2.1)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(3);
+    const calls = h.renderers[0]!.frozenCalls;
+    expect(calls.at(-1)).toBe(false);
+    h.inputs[0]!.deps.onPauseRequest();
+    h.run(2);
+    expect(calls.at(-1)).toBe(true);
+    h.driver.bridge.resume();
+    h.run(2);
+    expect(calls.at(-1)).toBe(false);
+    h.driver.dispose();
+  });
+
+  it("one Esc press cannot close the menu and reopen it (feedback 3.1)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(5);
+    h.inputs[0]!.deps.onPauseRequest();
+    expect(h.sims[0]!.session.phase).toBe("PAUSED");
+    h.driver.bridge.resume();
+    // The lock drops in the same breath as the resume: that is the closing press, not a pause.
+    h.inputs[0]!.deps.onPauseRequest();
     expect(h.sims[0]!.session.phase).toBe("RUN_ACTIVE");
     h.driver.dispose();
   });

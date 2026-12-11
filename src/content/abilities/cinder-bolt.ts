@@ -11,9 +11,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const cinderBolt: AbilityDef = {
   id: "cinder_bolt" as AbilityDef["id"],
   name: "Cinder Bolt",
-  description: "Hurls a burning spark at the nearest foe.",
+  description: "Every 1.1 s, hurls a fire bolt at the nearest foe within 16 m. It can burn (35%).",
   nameZhHant: "餘燼飛彈",
-  descriptionZhHant: "朝最近的敵人投擲燃燒的火花。",
+  descriptionZhHant: "每 1.1 秒向 16 公尺內最近的敵人投出火焰飛彈，有 35% 機率點燃。",
   iconId: "ico_cinder_bolt",
   element: "Fire",
   category: "projectile",

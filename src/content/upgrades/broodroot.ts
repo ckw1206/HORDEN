@@ -12,9 +12,9 @@ export const broodroot: UpgradeDef = {
   id: "broodroot" as UpgradeDef["id"],
   name: "Broodroot",
   description:
-    "Raises max health by 5%. Each time you take a hit, you gain a 4-point shield that fades over 3 seconds.",
+    "Per level: +5% max health. Whenever you take damage, you also gain a 4-point shield that fades over 3 s.",
   nameZhHant: "巢根",
-  descriptionZhHant: "最大生命值 +5%。每次受到攻擊時，獲得 4 點護盾，並在 3 秒後消失。",
+  descriptionZhHant: "每級：生命值上限 +5%。每當你受到傷害，就獲得 4 點護盾，3 秒內逐漸消失。",
   iconId: "ico_broodroot",
   category: "Passive",
   rarity: "Epic",

@@ -5,9 +5,9 @@ import type { ArrowAttributeDef } from "./types";
 export const iceArrow: ArrowAttributeDef = {
   id: "ice",
   name: "Rime Arrow",
-  description: "Your arrows are frost-tipped and can freeze and slow their mark.",
+  description: "Your arrows can freeze (20%) and slow (50%) the target.",
   nameZhHant: "霜凝箭",
-  descriptionZhHant: "箭矢帶著霜寒，可凍結並減速目標。",
+  descriptionZhHant: "你的箭矢有 20% 機率凍結、50% 機率減速目標。",
   iconId: "ico_rime_arrow",
   classId: "archer",
   synergyTags: ["element:water"],

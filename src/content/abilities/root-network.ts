@@ -11,9 +11,11 @@ import { ABILITY_LEVEL_MAX_EVOLVED } from "./constants";
 export const rootNetwork: AbilityDef = {
   id: "root_network" as AbilityDef["id"],
   name: "Root Network",
-  description: "Thorned roots erupt beneath a pack and poison everything they grip.",
+  description:
+    "Thorned roots erupt under foes within 14 m (3.5 m radius) for 3 s and poison everything they grip.",
   nameZhHant: "根脈網",
-  descriptionZhHant: "帶刺的根鬚在敵群腳下竄出，使被纏住的一切中毒。",
+  descriptionZhHant:
+    "帶刺的根鬚在 14 公尺內的敵人腳下竄出（半徑 3.5 公尺），持續 3 秒，使被纏住的敵人中毒。",
   iconId: "ico_root_network",
   element: "Earth",
   category: "aoe",

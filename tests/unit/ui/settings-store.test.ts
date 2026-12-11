@@ -11,6 +11,7 @@ const BASE: SettingsModel = {
   bloom: true,
   damageNumbers: true,
   cameraDistance: 1,
+  armorySeenUid: -1,
   reducedMotion: false,
   difficulty: "Normal",
   locale: "en-US",

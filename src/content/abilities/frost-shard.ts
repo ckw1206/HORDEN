@@ -9,9 +9,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const frostShard: AbilityDef = {
   id: "frost_shard" as AbilityDef["id"],
   name: "Frost Shard",
-  description: "Tracks a foe with a chilling homing shard.",
+  description: "Every 1.6 s, fires a homing ice shard at the nearest foe. It can freeze (20%).",
   nameZhHant: "冰霜碎片",
-  descriptionZhHant: "發射一枚帶著寒意的追跡碎片攻擊敵人。",
+  descriptionZhHant: "每 1.6 秒向最近的敵人射出一枚追蹤冰片，有 20% 機率凍結。",
   iconId: "ico_frost_shard",
   element: "Water",
   category: "projectile",

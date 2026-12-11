@@ -9,9 +9,10 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const skyfallVolley: AbilityDef = {
   id: "skyfall_volley" as AbilityDef["id"],
   name: "Skyfall Volley",
-  description: "Arrows rain on the thickest knot of foes for a moment.",
+  description:
+    "Every 7 s, arrows rain for 1.5 s on the thickest cluster of foes within 16 m (4.5 m radius).",
   nameZhHant: "天墜箭雨",
-  descriptionZhHant: "箭矢如雨落在敵人最密集處，持續片刻。",
+  descriptionZhHant: "每 7 秒在 16 公尺內敵人最密集處降下箭雨，持續 1.5 秒（半徑 4.5 公尺）。",
   iconId: "ico_skyfall_volley",
   element: "Physical",
   category: "aoe",

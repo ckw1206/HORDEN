@@ -9,9 +9,10 @@ import type { UpgradeDef } from "./types";
 export const flameCore: UpgradeDef = {
   id: "flame_core" as UpgradeDef["id"],
   name: "Flame Core",
-  description: "Your hits set foes alight; +8% Fire damage.",
+  description:
+    "Per level: +8% Fire damage, and each of your hits has a 20% chance to set the foe alight.",
   nameZhHant: "火焰核心",
-  descriptionZhHant: "你的攻擊會點燃敵人；火焰傷害 +8%。",
+  descriptionZhHant: "每級：火焰傷害 +8%，你的每次攻擊有 20% 機率點燃敵人。",
   iconId: "ico_flame_core",
   category: "Passive",
   rarity: "Epic",

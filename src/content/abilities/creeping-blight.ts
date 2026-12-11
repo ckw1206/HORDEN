@@ -10,9 +10,10 @@ export const creepingBlight: AbilityDef = {
   id: "creeping_blight" as AbilityDef["id"],
   name: "Creeping Blight",
   description:
-    "A homing spore that poisons its mark; the poison leaps to nearby foes when the mark dies.",
+    "Every 1.8 s, a homing spore poisons the nearest foe. When it dies, the poison spreads to nearby foes.",
   nameZhHant: "蔓延枯萎",
-  descriptionZhHant: "追蹤的孢子使目標中毒；目標死亡時毒素會蔓延到附近的敵人。",
+  descriptionZhHant:
+    "每 1.8 秒射出追蹤孢子使最近的敵人中毒；該敵人死亡時，毒素會蔓延到附近的敵人。",
   iconId: "ico_creeping_blight",
   element: "Earth",
   category: "projectile",

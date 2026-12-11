@@ -11,9 +11,9 @@ import { ABILITY_LEVEL_MAX_EVOLVED } from "./constants";
 export const deepCurrent: AbilityDef = {
   id: "deep_current" as AbilityDef["id"],
   name: "Deep Current",
-  description: "A cold undertow circles the caster and slows everything it drags.",
+  description: "A cold undertow (5 m radius) circles you and slows every foe inside it by 30%.",
   nameZhHant: "深流",
-  descriptionZhHant: "冰冷的暗流環繞施法者，使被捲入的一切減速。",
+  descriptionZhHant: "半徑 5 公尺的冰冷暗流環繞你，使範圍內的敵人減速 30%。",
   iconId: "ico_deep_current",
   element: "Water",
   category: "aoe",

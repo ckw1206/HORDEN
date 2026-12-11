@@ -14,9 +14,10 @@ import { ABILITY_LEVEL_MAX, ULTIMATE_COOLDOWN_S } from "./constants";
 export const verdantMaw: AbilityDef = {
   id: "verdant_maw" as AbilityDef["id"],
   name: "Verdant Maw",
-  description: "Devours the ground and spits out a thorned guardian.",
+  description:
+    "Ultimate (30 s cooldown). A maw devours the ground and spits out a thorned guardian that fights for 12 s.",
   nameZhHant: "青翠巨口",
-  descriptionZhHant: "吞噬地面，吐出一名尖刺守護者。",
+  descriptionZhHant: "終極技（冷卻 30 秒）。巨口吞噬地面，吐出一名尖刺守護者，為你戰鬥 12 秒。",
   iconId: "ico_verdant_maw",
   element: "Earth",
   category: "summon",

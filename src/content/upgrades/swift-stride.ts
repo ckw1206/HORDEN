@@ -13,9 +13,9 @@ import type { UpgradeDef } from "./types";
 export const swiftStride: UpgradeDef = {
   id: "swift_stride" as UpgradeDef["id"],
   name: "Swift Stride",
-  description: "You move faster, and your dashes recharge sooner and reach farther.",
+  description: "Per level: +6% move speed, dash recharges 6% faster and dashes go 6% farther.",
   nameZhHant: "迅捷步伐",
-  descriptionZhHant: "移動更快，衝刺充能更快、距離更遠。",
+  descriptionZhHant: "每級：移動速度 +6%，衝刺充能加快 6%，衝刺距離增加 6%。",
   iconId: "ico_swift_stride",
   category: "Passive",
   rarity: "Common",

@@ -212,6 +212,7 @@ export {
 } from "./snapshot-bridge";
 export type { BridgeStats, PlayerPose, SnapshotBridge } from "./snapshot-bridge";
 export {
+  cameraThreatHandle,
   clampPitch,
   createCameraRig,
   segmentBlocked,

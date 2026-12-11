@@ -9,9 +9,11 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const glacialBloom: AbilityDef = {
   id: "glacial_bloom" as AbilityDef["id"],
   name: "Glacial Bloom",
-  description: "A flower of ice blooms on the foes, freezing and slowing all within.",
+  description:
+    "Every 8 s, ice blooms for 2 s on foes within 15 m (5 m radius). It slows them and can freeze (25%).",
   nameZhHant: "冰川綻放",
-  descriptionZhHant: "冰之花在敵群中綻放，凍結並減速範圍內的敵人。",
+  descriptionZhHant:
+    "每 8 秒在 15 公尺內的敵群上綻放冰花，持續 2 秒（半徑 5 公尺），使敵人減速，有 25% 機率凍結。",
   iconId: "ico_glacial_bloom",
   element: "Water",
   category: "aoe",

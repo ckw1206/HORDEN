@@ -555,7 +555,7 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     const r = await lockedRig();
     r.mouse(100, 0);
     expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(-100 * LOOK_RAD_PER_PIXEL, 12);
-    r.mouse(100_000, 0);
+    for (let i = 0; i < 400; i += 1) r.mouse(250, 0);
     expect(r.svc.sampleFrame().aimYaw).toBeLessThan(-Math.PI * 2);
     r.mouse(0, 100);
     expect(r.svc.sampleFrame().aimPitch).toBeCloseTo(
@@ -583,9 +583,9 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
 
   it("pitch clamps to the R-4.2 range in both directions", async () => {
     const r = await lockedRig();
-    r.mouse(0, 1e6);
+    for (let i = 0; i < 40; i += 1) r.mouse(0, 300);
     expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MAX_RAD);
-    r.mouse(0, -2e6);
+    for (let i = 0; i < 80; i += 1) r.mouse(0, -300);
     expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MIN_RAD);
   });
 
@@ -594,7 +594,7 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     r.svc.setCamSensitivity(2);
     r.mouse(50, 0);
     expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(-50 * LOOK_RAD_PER_PIXEL * 2, 12);
-    r.mouse(0, 1e6);
+    for (let i = 0; i < 40; i += 1) r.mouse(0, 300);
     expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MAX_RAD);
   });
 
@@ -638,6 +638,41 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     r.mouse(100, 0);
     r.svc.setSessionPhase("PAUSED");
     expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(-100 * LOOK_RAD_PER_PIXEL, 12);
+  });
+});
+
+describe("a glitch mouse event never turns the view (feedback 1.2)", () => {
+  it("drops a single event of -1790 px whole, and still takes the normal ones around it", async () => {
+    const r = await lockedRig();
+    r.mouse(-10, 0);
+    const before = r.svc.sampleFrame().aimYaw;
+    r.mouse(-1790, 0);
+    r.mouse(0, 5000);
+    const after = r.svc.sampleFrame();
+    expect(after.aimYaw).toBe(before);
+    expect(after.aimPitch).toBe(DEFAULT_CAMERA_PITCH_RAD);
+    r.mouse(-10, 0);
+    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(before + 10 * LOOK_RAD_PER_PIXEL, 12);
+  });
+});
+
+describe("Esc held while closing the menu (feedback 3.1)", () => {
+  it("holds a lock request made while Esc is down until Esc is released", async () => {
+    const r = makeRig();
+    r.live();
+    r.docDown("Escape");
+    await r.svc.requestPointerLock();
+    expect(r.el.lockRequests).toBe(0);
+    r.docUp("Escape");
+    expect(r.el.lockRequests).toBe(1);
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("asks for the lock at once when Esc is not down", async () => {
+    const r = makeRig();
+    r.live();
+    await r.svc.requestPointerLock();
+    expect(r.el.lockRequests).toBe(1);
   });
 });
 

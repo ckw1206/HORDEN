@@ -41,6 +41,7 @@ export const ARMORY_CSS = `
 .hz-v2 .hz-armory-tile[data-other-class="true"]{opacity:.7}
 .hz-v2 .hz-armory-tile:focus-visible,.hz-v2 .hz-armory-empty:focus-visible,.hz-v2 .hz-armory-class:focus-within,.hz-v2 .hz-armory-affix:focus-within{outline:3px solid var(--hz-go);outline-offset:2px}
 .hz-v2 .hz-armory-badge{position:absolute;right:0;bottom:0;padding:0 3px;font:600 var(--hz-fs-11)/1.3 var(--hz-font-ui);color:var(--hz-cream);background:var(--hz-ink)}
+.hz-v2 .hz-armory-newpip{position:absolute;right:-4px;top:-4px;width:12px;height:12px;box-sizing:border-box;background:var(--hz-hp);border:2px solid var(--hz-ink);border-radius:50%}
 .hz-v2 .hz-armory-corner{position:absolute;left:0;top:0;padding:0 4px;font:600 var(--hz-fs-11)/1.3 var(--hz-font-ui);color:var(--hz-ink);background:var(--hz-cream);border:2px solid var(--hz-ink)}
 .hz-v2 .hz-armory-slotword{font:600 var(--hz-fs-11)/1 var(--hz-font-ui);opacity:.75}
 .hz-v2 .hz-armory-itemname{font:600 var(--hz-fs-14)/1.2 var(--hz-font-ui);overflow-wrap:anywhere}

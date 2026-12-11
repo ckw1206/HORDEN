@@ -24,6 +24,8 @@ export interface TopBarProps {
   /** `R-23.17` — the durable gold balance. */
   readonly goldBalance: number;
   readonly onTab: (tab: HubTab) => void;
+  /** Tabs that carry a red "new" dot, with how many new things each holds. Never the active tab. */
+  readonly alerts?: Readonly<Partial<Record<HubTab, number>>>;
   /** The settings store's locale; English when absent. */
   readonly locale?: Locale;
   /** The language menu's pick; the menu is not drawn without it. */
@@ -35,6 +37,7 @@ export function TopBar({
   essenceBalance,
   goldBalance,
   onTab,
+  alerts,
   locale = DEFAULT_LOCALE,
   onLocale,
 }: TopBarProps) {
@@ -67,6 +70,12 @@ export function TopBar({
             onClick={() => onTab(tab)}
           >
             {tabLabel(strings, tab)}
+            {tab !== active && (alerts?.[tab] ?? 0) > 0 ? (
+              <>
+                <i className="hz-tab-dot" aria-hidden="true" data-testid={`tab-dot-${tab}`} />
+                <span className="hz-visually-hidden"> {strings.newItems}</span>
+              </>
+            ) : null}
           </button>
         ))}
       </nav>

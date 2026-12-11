@@ -9,9 +9,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const thornstormFlurry: AbilityDef = {
   id: "thornstorm_flurry" as AbilityDef["id"],
   name: "Thornstorm Flurry",
-  description: "A rapid flurry of cuts before the caster.",
+  description: "Every 4 s, four quick cuts hit the foes in front of you and knock them back.",
   nameZhHant: "棘嵐連斬",
-  descriptionZhHant: "在施法者前方快速連斬。",
+  descriptionZhHant: "每 4 秒向你前方連斬 4 次，擊退敵人。",
   iconId: "ico_thornstorm_flurry",
   element: "Physical",
   category: "melee",

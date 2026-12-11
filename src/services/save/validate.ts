@@ -1445,6 +1445,21 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       ),
       clampCameraDistance,
     );
+    // Optional and additive: a record without it is legal (not a repair); a wrong-typed one is dropped.
+    const rawSeen = raw["armorySeenUid"];
+    const armorySeenUid =
+      typeof rawSeen === "number" && Number.isSafeInteger(rawSeen) && rawSeen >= -1
+        ? rawSeen
+        : undefined;
+    if (hasOwn(raw, "armorySeenUid") && armorySeenUid === undefined) {
+      repairs.push({
+        path: "settings.armorySeenUid",
+        action: "out-of-grammar-defaulted",
+        rule: UI_SETTINGS_RULE,
+        from: rawSeen,
+        to: undefined,
+      });
+    }
     const flag = (key: "bloom" | "damageNumbers"): boolean => {
       if (!hasOwn(raw, key)) {
         repairs.push({
@@ -1484,7 +1499,9 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       ["damageNumbers", damageNumbers],
       ["cameraDistance", cameraDistance],
     ];
-    collectUnknownKeys(raw, SETTINGS_DECLARED, entries);
+    if (armorySeenUid !== undefined) entries.push(["armorySeenUid", armorySeenUid]);
+    // `armorySeenUid` is optional and so not in the declared set; it is written above when valid.
+    collectUnknownKeys(raw, [...SETTINGS_DECLARED, "armorySeenUid"], entries);
     return Object.fromEntries(entries) as unknown as SettingsDoc;
   });
 }

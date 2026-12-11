@@ -16,6 +16,7 @@ import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "
 import type { InputFrame } from "@/core/input";
 import { clamp } from "@/core/math";
 import { MAX_SUB_STEPS, TICK_DURATION } from "@/services/clock";
+import { createCamTrace } from "./cam-trace";
 import { buildKeyBitMap, keyBinds } from "./action-bindings";
 import {
   BUTTON_MASK,
@@ -33,6 +34,9 @@ import type { CreateInputService, InputService, InputServiceDeps } from "./types
 const MAX_LOOK_DT_S = MAX_SUB_STEPS * TICK_DURATION;
 
 /** u32 range for `InputFrame.seq` (R-14.6): the counter wraps rather than leaving it. */
+/** The largest mouse delta, pixels, one event may carry; larger is a glitch (no rulebook ID). */
+const MAX_LOOK_EVENT_PX = 400;
+
 const SEQ_MODULUS = 0x1_0000_0000;
 
 /** The phases in which gameplay input is live (`08` §10.1, R-18.2). */
@@ -47,6 +51,7 @@ function isLivePhase(phase: SessionPhase): boolean {
 export const createInputService: CreateInputService = (deps: InputServiceDeps): InputService => {
   const { target, onPauseRequest, onMenuPress, devices } = deps;
   const doc = target.ownerDocument;
+  const trace = createCamTrace(doc.defaultView);
 
   // The single frame handed out by `sampleFrame` (valid until the next call).
   const frame: InputFrame = {
@@ -83,6 +88,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let disposed = false;
 
   function onKeyDown(event: KeyboardEvent): void {
+    if (event.code === "Escape") escDown = true;
     // A browser chord (Ctrl+W, Ctrl+R, ...) is not a gameplay key (`08` §10.5).
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Live `P` is the pause alias (`08` §10.2, §10.3): while a live phase holds the
@@ -115,6 +121,13 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   }
 
   function onKeyUp(event: KeyboardEvent): void {
+    if (event.code === "Escape") {
+      escDown = false;
+      if (lockAfterEscUp) {
+        lockAfterEscUp = false;
+        if (live && !locked) void service.requestPointerLock().catch(() => undefined);
+      }
+    }
     const bit = keyBits.get(event.code);
     if (bit === undefined) return;
     held &= ~bit;
@@ -122,6 +135,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
 
   /** Focus loss drops every key: the matching `keyup` would go to another element. */
   function onBlur(): void {
+    escDown = false;
     held = 0;
     pending = 0;
     padProducer.reseed();
@@ -140,8 +154,18 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     // Mouse right turns right: with forward `(sin yaw, 0, cos yaw)` (R-14.7), yaw falls to
     // face −X — screen-right at yaw 0 (`09` §5.3).
     // Mouse down raises the eye, a larger pitch (`09` §5.2); Invert Y flips this axis only (`08` §11.1).
+    // A single event this large is a driver or browser glitch (a trace caught one of -1790 px that
+    // turned the view 270 degrees in one frame), never a hand movement: drop it whole.
+    if (
+      Math.abs(event.movementX) > MAX_LOOK_EVENT_PX ||
+      Math.abs(event.movementY) > MAX_LOOK_EVENT_PX
+    ) {
+      trace?.dropped(event.movementX, event.movementY, locked, event.timeStamp - lastLockChangeMs);
+      return;
+    }
     const scale = LOOK_RAD_PER_PIXEL * sensitivity;
     yaw -= event.movementX * scale;
+    trace?.mouse(event.movementX, event.movementY, -event.movementX * scale);
     pitch = clamp(
       pitch + event.movementY * scale * pitchSign,
       CAM_PITCH_MIN_RAD,
@@ -150,10 +174,17 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   }
 
   let relockOnLive = false;
+  let lastLockChangeMs = 0; // debug trace only
+  // `Escape` is both the browser's lock exit and the menu's close key. While it is physically
+  // down, a lock request is held back until its `keyup`: asking for the lock inside the very
+  // keystroke that closed the menu let the same press exit the fresh lock and pause again.
+  let escDown = false;
+  let lockAfterEscUp = false;
 
-  function onPointerLockChange(): void {
+  function onPointerLockChange(lockEvent?: Event): void {
     const wasLocked = locked;
     locked = doc.pointerLockElement === target;
+    lastLockChangeMs = lockEvent?.timeStamp ?? 0;
     // `08` §10.3: lock -> unlock while live is the pause request. The service's own exit
     // (`setSessionPhase`) happens after the phase left the live set, so it is outside
     // this gate by construction.
@@ -220,6 +251,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
         const dt = frameDeltaS > MAX_LOOK_DT_S ? MAX_LOOK_DT_S : frameDeltaS > 0 ? frameDeltaS : 0;
         // Stick right turns right: yaw falls, as for the mouse (`09` §5.3, R-33.4).
         yaw -= padOut.yawRate * dt;
+        trace?.pad(padOut.yawRate, padOut.pitchRate, -padOut.yawRate * dt);
         pitch = clamp(
           pitch + padOut.pitchRate * dt * pitchSign,
           CAM_PITCH_MIN_RAD,
@@ -256,6 +288,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       frame.move.x = x;
       frame.move.y = y;
       frame.aimYaw = yaw;
+      trace?.flush(frameDeltaS, yaw, pitch, locked, live);
       frame.aimPitch = pitch;
       frame.buttons = live ? (held | padOut.held) & BUTTON_MASK : 0;
       frame.pressed = live ? pending : 0;
@@ -312,12 +345,25 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
 
     async requestPointerLock(): Promise<void> {
       if (disposed) throw new Error("input service is disposed");
+      if (escDown) {
+        lockAfterEscUp = true;
+        return;
+      }
       // Focus belongs to the pointer-lock gesture (`08` §10.3); the gameplay keys
       // are listened at the document, not on this element (`08` §10.7).
       target.focus();
       // Platform-default (accelerated) deltas: the delta mode R-4.2's sensitivity is
       // specified against is an open question (`08` § Deferred item 10).
-      await target.requestPointerLock();
+      // Raw (unaccelerated) movement also avoids the OS pointer-acceleration spikes; a browser or
+      // platform without it answers `NotSupportedError`, and the plain lock is asked for instead.
+      try {
+        await (
+          target.requestPointerLock as (options?: { unadjustedMovement?: boolean }) => Promise<void>
+        ).call(target, { unadjustedMovement: true });
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== "NotSupportedError") throw error;
+        await target.requestPointerLock();
+      }
     },
 
     releasePointerLock(): void {

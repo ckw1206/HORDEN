@@ -9,9 +9,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const cleave: AbilityDef = {
   id: "cleave" as AbilityDef["id"],
   name: "Cleave",
-  description: "Swings a heavy arc before the caster.",
+  description: "Every second, swings a wide arc (120°) in front of you and knocks foes back.",
   nameZhHant: "劈斬",
-  descriptionZhHant: "在施法者前方揮出沉重的弧形斬擊。",
+  descriptionZhHant: "每秒在你前方揮出寬廣的弧形斬擊（120°），擊退敵人。",
   iconId: "ico_cleave",
   element: "Physical",
   category: "melee",

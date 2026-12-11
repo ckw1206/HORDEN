@@ -8,9 +8,9 @@ export const ARROW_ATTRIBUTE_POISON_TICK_MULT = 2.0;
 export const poisonArrow: ArrowAttributeDef = {
   id: "poison",
   name: "Blightfletch Arrow",
-  description: "Your arrows drip venom and can poison their mark.",
+  description: "Your arrows can poison the target (60%). Poison hits twice as hard.",
   nameZhHant: "枯羽箭",
-  descriptionZhHant: "箭矢滴著毒液，可使目標中毒。",
+  descriptionZhHant: "你的箭矢有 60% 機率使目標中毒，毒傷為一般的兩倍。",
   iconId: "ico_venom_arrow",
   classId: "archer",
   synergyTags: ["element:earth", "dot"],

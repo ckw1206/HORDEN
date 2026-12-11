@@ -9,9 +9,9 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const swiftshot: AbilityDef = {
   id: "swiftshot" as AbilityDef["id"],
   name: "Swiftshot",
-  description: "Looses a fast arrow at the nearest foe.",
+  description: "Every 0.8 s, shoots a fast arrow at the nearest foe within 18 m.",
   nameZhHant: "迅矢",
-  descriptionZhHant: "向最近的敵人射出一支快箭。",
+  descriptionZhHant: "每 0.8 秒向 18 公尺內最近的敵人射出一支快箭。",
   iconId: "ico_swiftshot",
   element: "Physical",
   category: "projectile",
