@@ -517,7 +517,11 @@ test.describe("[P1] first playable, production build", () => {
     await expect(page.getByTestId("results-screen")).toHaveCount(0);
     await expect(page.locator("canvas")).toHaveCount(1);
     // Full health is current = max; the max is the class's (`R-20.2`), so it is not a constant.
-    await expect.poll(async () => (await hud(page)).hp).toMatch(/^(\d+) \/ \1$/);
+    // Building the new run takes several seconds on a slow software-rendering runner (the GB10), so
+    // the health wait is longer than the 5 s default; the timer check below still bounds the age.
+    await expect
+      .poll(async () => (await hud(page)).hp, { timeout: 30_000 })
+      .toMatch(/^(\d+) \/ \1$/);
     await expect.poll(async () => (await hud(page)).timer, { timeout: 10_000 }).toMatch(/00:0\d$/);
     assertNoErrors(diagnostics);
   });
