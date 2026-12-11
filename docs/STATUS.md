@@ -19,14 +19,14 @@ In order:
 1. **Confirm** D-601, D-602 and D-604 (Owner to confirm, below).
 2. **Repo merge settings:** the API now reads `allow_merge_commit: false`, `allow_rebase_merge: true`, `allow_squash_merge: true`. Squash merging is still enabled, and whether `dev` requires linear history is unknown (the session's token cannot read branch protection). Once squash is off and linear history is required, record land-by-push in `README.md` and D-603.
 
-Decision IDs: D-603 is reserved for the merge-settings write-up. The next free decision ID is **D-609**.
+Decision IDs: D-603 is reserved for the merge-settings write-up. The next free decision ID is **D-652**.
 
-## Skill hit sync and crowd impact budget (D-609)
+## Skill hit sync and crowd impact budget (D-651)
 
 - Melee arcs, ground lines and ground zones deal damage on the firing tick; their number, flash and impact now wait `castS + travelS` of their set (`render/effects/hit-lag`), so they land with the drawn effect. Projectiles, layered skills and ultimates are unchanged. Per-target impact effects start at most 16 a frame with a thin crowd, down to 4 at 240 enemies drawn (`impact-budget`); crits and bosses are exempt.
 - Render-side only: no sim change, so no golden hash or balance value moves.
 - Measured (P3 stress scene, software GL, 263 enemies): steady 73–76 draw calls with or without the change. The first two frames at the cap peak at 104 and 112 calls with an 11 s frame on the baseline too; the cause is not identified (one program, 2070-char vertex shader, links after the precompiled set). Frame times on software GL are not evidence.
-- Not done: particle counts for max-level AoE and lights were not changed; no crowded-fight before/after screenshots; the budget values await owner confirmation (D-609).
+- Not done: particle counts for max-level AoE and lights were not changed; no crowded-fight before/after screenshots; the budget values await owner confirmation (D-651).
 
 ## Run-start viewport floor (#52)
 
