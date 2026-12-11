@@ -35,7 +35,7 @@
 import { PORTAL_ACTIVATION_RADIUS_M } from "@/content/hazards";
 import type { RegionDef, Vec3 } from "@/content/maps/verdant_wilds";
 
-import { PORTAL_CHARGE_TICKS, type StageFsm } from "./stage-fsm";
+import { PORTAL_CHARGE_TICKS, PORTAL_TOTAL_TICKS, type StageFsm } from "./stage-fsm";
 
 /**
  * `R-1.9` — `PORTAL_CHARGE_TIME_S` in ticks, via `R-1.1`'s conversion.
@@ -44,7 +44,10 @@ import { PORTAL_CHARGE_TICKS, type StageFsm } from "./stage-fsm";
  * recomputed, so `R-1.9`'s duration has one conversion site (`AGENTS.md` §1).
  * `secondsToTicks(0.8) === 48` at `TICKS_PER_SECOND = 60`.
  */
-export const PORTAL_CHARGE_TICKS_REQUIRED = PORTAL_CHARGE_TICKS;
+export const PORTAL_CHARGE_TICKS_REQUIRED = PORTAL_TOTAL_TICKS;
+
+/** `R-1.9` — the walk-in part of the charge; once reached, the portal is latched (D-651). */
+export const PORTAL_LATCH_TICKS = PORTAL_CHARGE_TICKS;
 
 /**
  * `R-1.9` — `PORTAL_ACTIVATION_RADIUS_M`, re-exported from its L1 declaration
@@ -223,8 +226,11 @@ export function tickPortal(
   out: PortalTickResult,
 ): PortalTickResult {
   const inRadius = isWithinPortalRadius(portal, player);
+  const latched = fsm.portalChargeTicks >= PORTAL_LATCH_TICKS;
 
-  if (!inRadius) {
+  // D-651 / R-1.9: after the walk-in charge the portal is latched. The hold runs on, in or out of
+  // the radius, so the player can pick up the loot the charge vacuumed before the transition.
+  if (!inRadius && !latched) {
     // `R-1.9`: the reset is to zero, immediately, and whether or not anything had
     // accrued. `reset` reports whether this tick *removed* charge, which is what
     // `07` §9.5's "once at reset to 0" event is about.
@@ -240,10 +246,10 @@ export function tickPortal(
 
   if (fsm.portalChargeTicks >= PORTAL_CHARGE_TICKS_REQUIRED) {
     fsm.portalChargeTicks = PORTAL_CHARGE_TICKS_REQUIRED;
-    return fill(out, true, 1, false, true);
+    return fill(out, true, 1, false, inRadius);
   }
 
-  return fill(out, false, fsm.portalChargeTicks / PORTAL_CHARGE_TICKS_REQUIRED, false, true);
+  return fill(out, false, fsm.portalChargeTicks / PORTAL_CHARGE_TICKS_REQUIRED, false, inRadius);
 }
 
 /**
