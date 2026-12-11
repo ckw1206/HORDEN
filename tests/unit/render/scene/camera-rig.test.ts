@@ -287,3 +287,29 @@ describe("createCameraRig — look-ahead lead", () => {
     expect(pose.pivotX - plain.pose.pivotX).toBeCloseTo(leadBefore * (1 - follow), 6);
   });
 });
+
+describe("reset — the view never snaps its angle (feedback 1.2)", () => {
+  it("keeps the lagging yaw and pitch and snaps only the pivot", () => {
+    const rig = createCameraRig();
+    rig.update(1 / 60, 0, 0, 0, 0, DEFAULT_CAMERA_PITCH_RAD);
+    // A fast turn: one short frame leaves the spring well behind the aim.
+    rig.update(1 / 60, 0, 0, 0, 1.2, DEFAULT_CAMERA_PITCH_RAD);
+    const lagging = rig.pose.yaw;
+    expect(lagging).toBeLessThan(1.2);
+    rig.resetPivot();
+    rig.update(1 / 60, 5, 0, 5, 1.2, DEFAULT_CAMERA_PITCH_RAD);
+    // The pivot jumped to the player…
+    expect(rig.pose.pivotX).toBeCloseTo(5, 3);
+    // …the angle did not jump to the aim; it only took one ordinary spring step.
+    expect(rig.pose.yaw).toBeCloseTo(lagging, 10);
+    rig.update(1 / 60, 5, 0, 5, 1.2, DEFAULT_CAMERA_PITCH_RAD);
+    expect(rig.pose.yaw).toBeGreaterThan(lagging);
+  });
+
+  it("still places a fresh rig at its first aim", () => {
+    const rig = createCameraRig();
+    rig.resetPivot();
+    rig.update(1 / 60, 0, 0, 0, 0.8, DEFAULT_CAMERA_PITCH_RAD);
+    expect(rig.pose.yaw).toBeCloseTo(0.8, 10);
+  });
+});

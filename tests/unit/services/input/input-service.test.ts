@@ -641,6 +641,26 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
   });
 });
 
+describe("Esc held while closing the menu (feedback 3.1)", () => {
+  it("holds a lock request made while Esc is down until Esc is released", async () => {
+    const r = makeRig();
+    r.live();
+    r.docDown("Escape");
+    await r.svc.requestPointerLock();
+    expect(r.el.lockRequests).toBe(0);
+    r.docUp("Escape");
+    expect(r.el.lockRequests).toBe(1);
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("asks for the lock at once when Esc is not down", async () => {
+    const r = makeRig();
+    r.live();
+    await r.svc.requestPointerLock();
+    expect(r.el.lockRequests).toBe(1);
+  });
+});
+
 describe("pointer lock (`08` §10.3)", () => {
   it("losing the lock while live is the pause request, once", async () => {
     const r = await lockedRig();

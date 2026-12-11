@@ -83,6 +83,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let disposed = false;
 
   function onKeyDown(event: KeyboardEvent): void {
+    if (event.code === "Escape") escDown = true;
     // A browser chord (Ctrl+W, Ctrl+R, ...) is not a gameplay key (`08` §10.5).
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Live `P` is the pause alias (`08` §10.2, §10.3): while a live phase holds the
@@ -115,6 +116,13 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   }
 
   function onKeyUp(event: KeyboardEvent): void {
+    if (event.code === "Escape") {
+      escDown = false;
+      if (lockAfterEscUp) {
+        lockAfterEscUp = false;
+        if (live && !locked) void service.requestPointerLock().catch(() => undefined);
+      }
+    }
     const bit = keyBits.get(event.code);
     if (bit === undefined) return;
     held &= ~bit;
@@ -122,6 +130,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
 
   /** Focus loss drops every key: the matching `keyup` would go to another element. */
   function onBlur(): void {
+    escDown = false;
     held = 0;
     pending = 0;
     padProducer.reseed();
@@ -150,6 +159,11 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   }
 
   let relockOnLive = false;
+  // `Escape` is both the browser's lock exit and the menu's close key. While it is physically
+  // down, a lock request is held back until its `keyup`: asking for the lock inside the very
+  // keystroke that closed the menu let the same press exit the fresh lock and pause again.
+  let escDown = false;
+  let lockAfterEscUp = false;
 
   function onPointerLockChange(): void {
     const wasLocked = locked;
@@ -312,6 +326,10 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
 
     async requestPointerLock(): Promise<void> {
       if (disposed) throw new Error("input service is disposed");
+      if (escDown) {
+        lockAfterEscUp = true;
+        return;
+      }
       // Focus belongs to the pointer-lock gesture (`08` §10.3); the gameplay keys
       // are listened at the document, not on this element (`08` §10.7).
       target.focus();

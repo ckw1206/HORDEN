@@ -791,6 +791,7 @@ function assemble(
     return false;
   };
   let aimYaw = 0;
+  let presentationFrozen = false;
   let aimPitch: number = CAMERA_CONFIG.defaultPitchRad;
 
   // --- Sizing: the buffer follows the host and the device pixel ratio, capped at
@@ -923,11 +924,15 @@ function assemble(
       applyEnemyScale(animator, scale);
     },
 
+    setPresentationFrozen(frozen: boolean): void {
+      presentationFrozen = frozen;
+    },
+
     resetView(): void {
       // The rig drops its smoothed pivot and blend, so the next `rig.update` snaps the
       // pose to its goal (`09` §5.2). The draw path smooths nothing else per frame.
       if (!disposed) {
-        rig.reset();
+        rig.resetPivot();
         dashLast[2] = 0;
         dashing = false;
         heldSpan = 0;
@@ -1143,9 +1148,12 @@ function assemble(
 
       // R-28.8: a held frame draws the last frame's instances again, with every clock held; the
       // sim is not involved and the camera shake still runs on real time.
-      clock[0] = clock[0]! + (dtSeconds > 0 ? dtSeconds : 0);
+      // A menu that stops the sim (pause, the level-up offer) stops the picture's clocks too, so
+      // a cast, a projectile's flight or a ground zone resumes where it stopped and never ages
+      // out behind the overlay. Only the camera springs and the shake keep real time.
+      if (!presentationFrozen) clock[0] = clock[0]! + (dtSeconds > 0 ? dtSeconds : 0);
       hitPause.advance(dtSeconds);
-      const held = hitPause.held;
+      const held = hitPause.held || presentationFrozen;
       if (held) stats.heldFrames += 1;
       const stepSpan = dtSeconds + heldSpan;
       heldSpan = held ? stepSpan : 0;

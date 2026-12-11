@@ -84,6 +84,9 @@ export interface RunScenario {
 }
 
 /** The seams a {@link RunDriver} is built from. */
+/** A lock loss this soon after a resume is the closing key press, not a pause request (ms). */
+const RESUME_PAUSE_GUARD_MS = 300;
+
 export interface RunDriverDeps {
   /** Mount a renderer into a host; throws when WebGL is unavailable. */
   readonly createRenderer: CreateRunRenderer;
@@ -95,6 +98,8 @@ export interface RunDriverDeps {
    * copy is frozen at run start (`R-4.6`, `R-14.11`).
    */
   readonly reduceMotion: () => boolean;
+  /** A millisecond clock for the resume guard; `Date.now` when absent. Never read by the sim. */
+  readonly now?: () => number;
   /** The look-and-feel settings, read live like `reduceMotion` (`R-28.15`, `R-29.14`, `R-24.16`, `R-4.14`); the defaults when absent. */
   readonly look?: () => LookSettings;
   /** A new u32 run seed, from the session RNG (R-1.2). */
@@ -197,9 +202,12 @@ export function createRunDriver(
   // One tally for the driver's life; each run resets it (`08` §8.1).
   const tally = createRunTally();
 
+  /** When the last resume happened, for the lock-loss pause guard below. */
+  let lastResumeMs = Number.NEGATIVE_INFINITY;
   const bridge = createRunUiBridge({
     sim: () => current?.sim ?? null,
     onResumed: () => {
+      lastResumeMs = deps.now?.() ?? Date.now();
       // R-14.9, R-18.9: resuming restarts the accumulator at 0. The loop clears it on the
       // visibility edge; resuming is that same "do not bank the time away" rule.
       current?.loop.onVisibilityChange(false);
@@ -312,6 +320,11 @@ export function createRunDriver(
       run.renderer.runEnded?.(outcomeOf(run));
     }
     run.gate.step(drawDt);
+    // Pause, and the level-up offer once its overlay is up, stop the picture along with the sim.
+    const phaseNow = sim.world.run.phase;
+    run.renderer.setPresentationFrozen?.(
+      phaseNow === "PAUSED" || (phaseNow === "LEVEL_UP" && run.gate.hold === "none"),
+    );
     store.getState().setHold(run.gate.hold);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
     if (deps.look !== undefined) run.renderer.setLook?.(deps.look());
@@ -375,6 +388,9 @@ export function createRunDriver(
         onPauseRequest: () => {
           // The admin panel releases the pointer lock to be clickable; that is not a pause.
           if (currentRunDevTap()?.suppressLockPause() === true) return;
+          // One Esc press must not close the menu and open it again: a lock that drops in the
+          // same breath as a resume is that press, not a new pause request.
+          if ((deps.now?.() ?? Date.now()) - lastResumeMs < RESUME_PAUSE_GUARD_MS) return;
           bridge.pause();
         },
       });
