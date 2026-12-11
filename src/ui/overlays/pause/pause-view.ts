@@ -36,6 +36,11 @@ export interface PauseActiveRow {
   /** The track's effect text at this level and the next (`04` §6), for the C15 tooltip. */
   readonly currentText: string | null;
   readonly nextText: string | null;
+  /**
+   * What the skill does now: its base description, then each upgrade it has taken (levels 2 to
+   * the current one) in order, so a max-level mechanic is listed too. Shown inline in the row.
+   */
+  readonly effectLines: readonly string[];
 }
 
 /** One attribute or passive, in first-pick order, with its current level. */
@@ -82,6 +87,8 @@ interface AbilityFacts {
   readonly evolves: boolean;
   readonly effectByLevel: ReadonlyMap<number, string>;
   readonly effectByLevelZhHant: ReadonlyMap<number, string>;
+  readonly description: string;
+  readonly descriptionZhHant?: string;
 }
 
 let abilityFacts: ReadonlyMap<string, AbilityFacts> | null = null;
@@ -97,6 +104,10 @@ function factsFor(id: string): AbilityFacts | undefined {
       built.set(def.id, {
         name: def.name,
         ...(def.nameZhHant === undefined ? {} : { nameZhHant: def.nameZhHant }),
+        description: def.description,
+        ...(def.descriptionZhHant === undefined
+          ? {}
+          : { descriptionZhHant: def.descriptionZhHant }),
         iconId: def.iconId,
         levelMax: def.levelMax,
         evolves: def.evolutionIngredientOf.length > 0,
@@ -116,6 +127,17 @@ function effectText(facts: AbilityFacts | undefined, level: number, locale: Loca
     if (zh !== undefined) return zh;
   }
   return facts?.effectByLevel.get(level) ?? null;
+}
+
+/** The skill's description, then every upgrade text up to `level`, in `locale`. */
+function effectLines(facts: AbilityFacts | undefined, level: number, locale: Locale): string[] {
+  if (facts === undefined) return [];
+  const lines = [pickLocalized(locale, facts.description, facts.descriptionZhHant)];
+  for (let lv = 2; lv <= level; lv += 1) {
+    const text = effectText(facts, lv, locale);
+    if (text !== null) lines.push(text);
+  }
+  return lines.filter((line) => line !== "");
 }
 
 /** The last four hex digits of the seed after a number sign (`08` §8.1 "seed short-id"). */
@@ -152,6 +174,7 @@ function activeRow(
     levelLine: `${fill(t.level, { level: active.level })} · ${next}`,
     currentText: effectText(facts, active.level, locale),
     nextText: effectText(facts, active.level + 1, locale),
+    effectLines: effectLines(facts, active.level, locale),
   };
 }
 

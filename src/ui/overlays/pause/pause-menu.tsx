@@ -65,7 +65,16 @@ function BuildTab(props: { readonly view: PauseView }) {
                 <span className="hz-slot hz-pause-icon" aria-hidden="true">
                   <GameIcon iconId={row.iconId} name={row.name} size={30} />
                 </span>
-                <span className="hz-pause-name">{row.name}</span>
+                <span className="hz-pause-name">
+                  {row.name}
+                  {row.effectLines.length > 0 ? (
+                    <ul className="hz-pause-effect" data-testid={`pause-effect-${row.abilityId}`}>
+                      {row.effectLines.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </span>
                 <span className="hz-pause-level">{row.levelLine}</span>
               </span>
             </Tooltip>
