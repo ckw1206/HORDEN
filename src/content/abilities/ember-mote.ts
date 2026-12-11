@@ -19,7 +19,7 @@ export const emberMote: AbilityDef = {
   rarity: "Common",
 
   trigger: "interval",
-  attackIntervalS: 1.0,
+  attackIntervalS: 1.15,
   castTimeS: 0,
   charges: 1,
 
@@ -42,7 +42,7 @@ export const emberMote: AbilityDef = {
   projectileSpeed: 17,
   lifetimeS: 3.0,
 
-  baseDamage: 46,
+  baseDamage: 42,
   critEligible: true,
   critChanceBonus: 0,
   critMultOverride: null,
