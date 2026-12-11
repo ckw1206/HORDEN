@@ -79,7 +79,7 @@ describe("upgrade catalogue — R-10.15 MVP counts measured from the catalogue",
         [...(row.split("|")[4] ?? "").matchAll(/`(\w+)`/g)].map((m) => m[1]!),
       ),
     );
-    expect(kitIds.size).toBe(7);
+    expect(kitIds.size).toBe(8);
     const standard = ABILITY_DEFS.filter(
       (a) =>
         !a.isUltimate &&
