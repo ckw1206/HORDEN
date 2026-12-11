@@ -54,7 +54,7 @@ import type { BossStore } from "../boss";
 import { playerStunTicks, type HealthStore, type PlayerRow } from "../combat";
 import { DASH_RECHARGE_MIN_TICKS, DASH_RECHARGE_TICKS } from "../player";
 import { runDashRechargePct, sumRunModifiers, xpToNext } from "../progression";
-import { PORTAL_CHARGE_TICKS, type StageState } from "../stage";
+import { PORTAL_TOTAL_TICKS, type StageState } from "../stage";
 
 /** The player is entity slot 1 in every `createSim` world (slot 0 is `NULL_HANDLE`). */
 const PLAYER_SLOT_INDEX = 1;
@@ -151,7 +151,7 @@ function scratchFor(out: UiProjection): Scratch {
       choice: { source: "level", level: 1, candidates: [], rangesM: [], rerolls: 0, banishes: 0 },
       round: { index: 0 },
       roundEvent: { id: "", remainingS: 0, durationS: 0 },
-      portal: { chargeTicks: 0, chargeTicksMax: PORTAL_CHARGE_TICKS },
+      portal: { chargeTicks: 0, chargeTicksMax: PORTAL_TOTAL_TICKS },
       dashCharges: 0,
       dashRechargeTicks: 0,
       stunTicksLeft: 0,
@@ -275,7 +275,7 @@ function fillStage(stage: Sim["world"]["stage"], out: UiProjection, scratch: Scr
   else delete out.waveIndex;
   if (stage.portalLive) {
     scratch.portal.chargeTicks = stage.portalChargeTicks;
-    scratch.portal.chargeTicksMax = PORTAL_CHARGE_TICKS;
+    scratch.portal.chargeTicksMax = PORTAL_TOTAL_TICKS;
     out.portal = scratch.portal;
   } else {
     delete out.portal;

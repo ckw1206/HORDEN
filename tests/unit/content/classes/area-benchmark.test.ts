@@ -48,6 +48,7 @@ describe("R-20.9 area benchmark", () => {
     expect(crowd("mage", "staff", "glacial_bloom")).toBeCloseTo(200.8, 1);
     expect(crowd("mage", "staff", "flame_nova")).toBeCloseTo(139.2, 1);
     expect(crowd("mage", "staff", "voltaic_arc")).toBeCloseTo(28.9, 1);
+    expect(crowd("mage", "staff", "thunderfall")).toBeCloseTo(17.4, 1);
     expect(crowd("warrior", "sword_shield", "cleave")).toBeCloseTo(95.2, 1);
     expect(crowd("warrior", "sword_shield", "landing_strike")).toBeCloseTo(43.2, 1);
     expect(crowd("warrior", "sword_shield", "stone_eruption")).toBeCloseTo(66.8, 1);
@@ -62,13 +63,13 @@ describe("R-20.9 area benchmark", () => {
       scores("warrior", POOLS, "greatsword"),
       scores("archer"),
     ];
-    expect([mage.peak, mage.kit]).toEqual([expect.closeTo(200.8, 1), expect.closeTo(368.9, 1)]);
+    expect([mage.peak, mage.kit]).toEqual([expect.closeTo(200.8, 1), expect.closeTo(386.3, 1)]);
     expect([axe.peak, axe.kit]).toEqual([expect.closeTo(95.2, 1), expect.closeTo(294.8, 0)]);
     expect([sword.peak, sword.kit]).toEqual([expect.closeTo(122.9, 1), expect.closeTo(322.6, 0)]);
     expect([archer.peak, archer.kit]).toEqual([expect.closeTo(72.2, 1), expect.closeTo(72.2, 1)]);
     // The ratios the rulebook states.
     expect(mage.peak / sword.peak).toBeCloseTo(1.63, 2);
-    expect(mage.kit / sword.kit).toBeCloseTo(1.14, 2);
+    expect(mage.kit / sword.kit).toBeCloseTo(1.2, 2);
     expect(axe.peak / archer.peak).toBeCloseTo(1.32, 2);
     expect(axe.kit / archer.kit).toBeCloseTo(4.1, 1);
     expect(AOE_BENCH_MARGIN).toBe(1.1);

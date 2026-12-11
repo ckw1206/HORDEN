@@ -229,6 +229,14 @@ export class StatusContainer {
     return this.isStunned(nowTick) || this.countOf("Freeze") > 0;
   }
 
+  /**
+   * `R-8.3` (Shock, 麻痺): whether a live Shock instance paralyses the owner, so its movement and
+   * attack timers run at `SHOCK_PARALYSIS_ACTION_RATE`.
+   */
+  isParalysed(): boolean {
+    return this.countOf("Shock") > 0;
+  }
+
   /** The number of live instances of `kind` (a deterministic linear count). */
   countOf(kind: EffectKind): number {
     let count = 0;

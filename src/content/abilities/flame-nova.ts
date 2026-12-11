@@ -8,9 +8,11 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 export const flameNova: AbilityDef = {
   id: "flame_nova" as AbilityDef["id"],
   name: "Flame Nova",
-  description: "Every 6 s, a ring of fire bursts around you (6 m radius) and may burn foes.",
+  description:
+    "Every 6 s, a ring of fire bursts around you (6 m radius) and may burn foes. The ground keeps burning for 3 s.",
   nameZhHant: "烈焰新星",
-  descriptionZhHant: "每 6 秒以你為中心爆發半徑 6 公尺的火環，並可能點燃敵人。",
+  descriptionZhHant:
+    "每 6 秒以你為中心爆發半徑 6 公尺的火環，並可能點燃敵人；地面會持續燃燒 3 秒。",
   iconId: "ico_flame_nova",
   element: "Fire",
   category: "aoe",
@@ -31,8 +33,9 @@ export const flameNova: AbilityDef = {
   shape: "circle",
   radiusM: 6.0,
   angleDeg: 45,
-  areaDurationS: 0,
-  areaTickIntervalS: 0.5,
+  areaDurationS: 3.0,
+  areaTickIntervalS: 2.0,
+  lingerDamageMult: 0.04,
 
   deliveryKind: "aoe_burst",
   motion: "straight",
@@ -66,9 +69,9 @@ export const flameNova: AbilityDef = {
   upgradeTrack: [
     {
       level: 2,
-      baseDamageMult: 1.2,
-      effectText: "Flame Nova damage +20%.",
-      effectTextZhHant: "烈焰新星傷害 +20%。",
+      baseDamageMult: 1.1,
+      effectText: "Flame Nova damage +10%.",
+      effectTextZhHant: "烈焰新星傷害 +10%。",
     },
     { level: 3, radiusAdd: 1.0, effectText: "Radius +1 m.", effectTextZhHant: "半徑 +1 公尺。" },
     {
@@ -79,9 +82,10 @@ export const flameNova: AbilityDef = {
     },
     {
       level: 5,
-      baseDamageMult: 1.35,
-      effectText: "Flame Nova damage +35%.",
-      effectTextZhHant: "烈焰新星傷害 +35%。",
+      baseDamageMult: 1.15,
+      radiusAdd: 1.0,
+      effectText: "Flame Nova damage +15% and radius +1 m.",
+      effectTextZhHant: "烈焰新星傷害 +15%，半徑 +1 公尺。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

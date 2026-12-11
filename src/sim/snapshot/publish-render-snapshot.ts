@@ -74,7 +74,7 @@ import { aiRecordsFor, type EnemyAiHost } from "../ai/enemy-ai-registry";
 import type { EnemyAiRecord } from "../ai/enemy-ai-core";
 import { baseArchetypeCode } from "../combat";
 import { POOL_CAPACITIES } from "../ecs/pools";
-import { PORTAL_CHARGE_TICKS } from "../stage";
+import { PORTAL_TOTAL_TICKS } from "../stage";
 import type { Projectile } from "../combat";
 import type { OrbState } from "../progression";
 import type { LootPickup } from "../loot";
@@ -780,7 +780,7 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
       telegraphKeys: new Array<string>(TELEGRAPH_CAP).fill(""),
       attackRows: new Float32Array(ATTACK_CAP * ATTACK_ROW_FLOATS),
       attackKeys: new Array<string>(ATTACK_CAP).fill(""),
-      portal: { x: 0, y: 0, z: 0, chargeTicks: 0, chargeTicksMax: PORTAL_CHARGE_TICKS },
+      portal: { x: 0, y: 0, z: 0, chargeTicks: 0, chargeTicksMax: PORTAL_TOTAL_TICKS },
       bossIntro: { handle: NULL_HANDLE, ticksLeft: 0, ticksTotal: 0 },
       bossRows: [],
     };
@@ -1033,7 +1033,7 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
     portal.y = anchor?.y ?? 0;
     portal.z = anchor?.z ?? 0;
     portal.chargeTicks = stage.portalChargeTicks;
-    portal.chargeTicksMax = PORTAL_CHARGE_TICKS;
+    portal.chargeTicksMax = PORTAL_TOTAL_TICKS;
     out.portalLive = true;
   } else {
     out.portalLive = false;

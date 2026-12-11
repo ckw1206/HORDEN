@@ -12,7 +12,7 @@
  * `player-animation` (`R-27.9` to `R-27.14`); this file feeds it and applies its result.
  */
 
-import { Group, type DataTexture } from "three";
+import { Group, Vector3, type DataTexture, type Object3D } from "three";
 import { loadCharacterGltf } from "@/render/models";
 import { MESH_KIND } from "@/core/contracts";
 import { createCharacterModel, type CharacterModel } from "./character-model";
@@ -32,6 +32,10 @@ export const CHARACTER_FILE_OF_MODEL_ID: Readonly<Record<string, string>> = {
   creature_aquafin: "archer",
   creature_thornback: "warrior",
 };
+
+/** D-651: node names a model may carry for where its casts leave, best first. */
+export const CAST_SOCKETS: readonly string[] = ["socket_cast", "socket_staff_tip", "hand_r"];
+const socketPos = new Vector3();
 
 export interface CharacterActors {
   /** Added to the scene once; holds the active model. */
@@ -68,6 +72,12 @@ export interface CharacterActors {
    * (`R-27.14`) and face `yaw`, the cast's direction, while it plays (`R-27.20`).
    */
   cueSkill(skillId: string, yaw?: number): void;
+  /**
+   * D-651: the world position of the drawn model's cast socket, the node a projectile skill leaves
+   * from, written to `out`; `false` when no model is drawn or it has none. The socket is the first
+   * of {@link CAST_SOCKETS} the file carries, so a rebuilt model keeps working by keeping a name.
+   */
+  castSocket(out: { x: number; y: number; z: number }): boolean;
   /** The player died: play the death clip and hold its last pose (`R-27.13`). */
   cueDeath(): void;
   /** Glow the drawn class model toward the linear colour `(r, g, b)` by `amount`; `0` clears it (`R-30.7`). */
@@ -184,6 +194,20 @@ export function createCharacterActors(
     },
     cueDeath(): void {
       animator?.cueDeath();
+    },
+    castSocket(out): boolean {
+      if (active === null) return false;
+      let node: Object3D | undefined;
+      for (let i = 0; i < CAST_SOCKETS.length && node === undefined; i += 1) {
+        node = active.root.getObjectByName(CAST_SOCKETS[i]!);
+      }
+      if (node === undefined) return false;
+      node.updateWorldMatrix(true, false);
+      node.getWorldPosition(socketPos);
+      out.x = socketPos.x;
+      out.y = socketPos.y;
+      out.z = socketPos.z;
+      return true;
     },
     glow(r, g, b, amount): void {
       active?.setGlow?.(r, g, b, amount);

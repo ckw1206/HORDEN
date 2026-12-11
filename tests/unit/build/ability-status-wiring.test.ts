@@ -45,6 +45,21 @@ function abilityDamage(targetHandle: number, abilityId: string, baseDamage: numb
   return instance;
 }
 
+describe("D-651 a lingering tick rolls no statuses", () => {
+  it("skipStatuses deals the damage but applies none, where the same hit would (chance 1.0)", () => {
+    const harness = simForFix();
+    const target = harness.sim.world.handles.alloc();
+    healthStoreFor(harness.sim.world).recordFor(target).health = 500;
+    const skipped = abilityDamage(target, "pyre_cataclysm", 30);
+    skipped.skipStatuses = true;
+    harness.sim.world.queues.damage.enqueue(skipped);
+    harness.step(1);
+    const events = harness.drainEvents();
+    expect(events.filter((e) => e.kind === "DamageDealt")).toHaveLength(1);
+    expect(events.filter((e) => e.kind === "StatusApplied")).toHaveLength(0);
+  });
+});
+
 describe("R-5.14 step 3 — ability status application in production", () => {
   it("R-5.14: an ability's status application reaches the pipeline through the registered DamageSystem", () => {
     const harness = simForFix();

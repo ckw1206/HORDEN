@@ -10,10 +10,10 @@ export const voltaicArc: AbilityDef = {
   id: "voltaic_arc" as AbilityDef["id"],
   name: "Voltaic Arc",
   description:
-    "Every 1.8 s, lightning hits the nearest foe, then jumps to up to 3 more foes within 5 m. It can shock (50%).",
+    "Every 1.8 s, lightning hits the nearest foe, then jumps to up to 3 more foes within 5 m. It can shock (50%). At max level it hits every foe in range.",
   nameZhHant: "伏特電弧",
   descriptionZhHant:
-    "每 1.8 秒以閃電擊中最近的敵人，再跳向 5 公尺內最多 3 名敵人，有 50% 機率電擊。",
+    "每 1.8 秒以閃電擊中最近的敵人，再跳向 5 公尺內最多 3 名敵人，有 50% 機率電擊。滿級時擊中範圍內所有敵人。",
   iconId: "ico_voltaic_arc",
   element: "Lightning",
   category: "aoe",
@@ -87,8 +87,9 @@ export const voltaicArc: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      effectText: "Voltaic Arc damage +35%.",
-      effectTextZhHant: "伏特電弧傷害 +35%。",
+      unlimitedTargets: true,
+      effectText: "Damage +35%. The arc strikes every foe in range, with no limit on targets.",
+      effectTextZhHant: "傷害 +35%。電弧擊中範圍內所有敵人，目標數量不再受限。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

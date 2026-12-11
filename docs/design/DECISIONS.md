@@ -3258,3 +3258,54 @@
 - **Required checks:** branch protection must now list `check`, `verdict` and `browser (smoke)` (the old `static`, `unit` and `browser (production|dev|dev-long|p2|p15|p3-perf)` names no longer report on a pull request); the owner updates it in GitHub settings.
 - **Reversal:** revert the commit.
 - **Runner (2026-12-10, owner):** hosted runners are billing-blocked, so CI runs on the owner's self-hosted runner, an arm64 Ubuntu Docker container on a Mac M4, through the D-564 variables: `CI_RUNNER_LABELS` = `["self-hosted","Linux","ARM64"]` and `CI_BROWSER_MAX_PARALLEL` = `1`. This supersedes D-605's "variables stay unset" while the block lasts; deleting the variables returns CI to `ubuntu-latest`. The jobs keep `container: node:26.13.0-slim`, so the runner needs a Docker daemon whose work folder has the same path on the host and in the runner container. The golden fixtures were recorded on x64; the first arm64 run of `check` shows whether any hash differs.
+
+## D-654 — Skill hits land with their effect; impact effects thin with the crowd (R-25.3, R-25.4)
+
+- **Context:** a melee arc, a ground line and a ground zone deal their damage on the firing tick, while their set draws a cast and flight for `castS + travelS` first, so the damage number, the flash and the impact appeared up to 0.2 s before the drawn attack connected. A wide hit on a dense crowd also started one impact per body in one frame.
+- **Decision:** `render/effects/hit-lag` holds the number, flash and impact of such a hit for `castS + travelS` of its set (capped at `HIT_LAG_MAX_S`), in a 256-entry ring; a full ring plays the oldest early. A projectile, a layered skill and a staged ultimate play at once. `render/effects/impact-budget` limits the per-target impacts one frame starts from 16 (40 enemies drawn or fewer) down to 4 (240 or more); a critical or boss hit is exempt, and numbers and flashes are never budgeted.
+- **Why render-side:** the sim, its events and every golden hash are untouched, and the abilities' gameplay values stay as authored.
+- **Owner to confirm:** the budget values (16, 4, 40, 240) are a smallest-reversible choice with no rulebook row yet; they are `impact-budget`'s constants.
+- **Reversal:** revert the commit.
+
+## D-651: P1 gameplay and loot — portal hold, loot settle, max-level Voltaic Arc, Mage cast socket, Flame Nova flames, Ember Mote (owner feedback, 2026-12-11)
+
+- **Source:** the owner's feedback doc (items 1.3, 2.2, 2.3, 2.4, 4.3) and the follow-up "make the Mage's default attack more powerful".
+- **Portal (R-1.9, 1.3):** after the 48-tick charge latches, the player holds `PORTAL_HOLD_TIME_S` = 4.0 s more (`PORTAL_TOTAL_TICKS` = 288) before the transition. The charge no longer resets once latched, and the HUD ring fills over the whole hold. The R-23.30 vacuum already pulls loot from the first charged tick, so the hold is when it lands; `collectAllLoot` still credits everything on the transition.
+- **Loot (4.3):** `sources.ts` settles every drop with the region's solids and ground (`slideXZ`, `sampleGroundHeight`), so a pickup is never inside terrain or an obstacle. Pickup `y` is hashed, so only platform maps move.
+- **Max-level AoE (2.2):** burst, zone, aura and sector AoE already hit everything in their radius (only the technical `HIT_CAPACITY` 320 applies). The one counted AoE is Voltaic Arc's chain; at level 5 it gets `unlimitedTargets` and hits every hostile within its range once.
+- **Mage socket (2.3):** render only. `character-actors` resolves `socket_cast`, `socket_staff_tip`, then `hand_r`, and the bridge lifts the projectile row and its cast effect from that node; the sim muzzle stays at the feet so 3D hit tests keep reaching short enemies. The modular Mage model only has to provide `socket_cast`.
+- **Flame Nova (2.4):** after the burst the ground burns for `areaDurationS` 3.0 s, ticking every 2.0 s at `lingerDamageMult` 0.04 of the burst (`aoe_burst.ts` spawns a second, persistent zone). Lingering ticks skip statuses (`DamageInstance.skipStatuses`), because re-rolling Burn on each tick alone lifted the Mage's win rate from 0.48 to 0.79. The ground layer also drew nothing before: its quad faced down and was back-face culled, so it is now `DoubleSide`.
+- **Ember Mote:** 36 dmg / 1.0 s / 14 m/s becomes 44 dmg / 1.15 s (speed unchanged at 14 m/s: 17 m/s tipped the calibration gates) (R-21.11, R-20.8: 49.9 per hit, 28.3 DPS from 27.0). Bolts are heavier and faster, and DPS rises about 5%.
+- **Balance:** the Mage's win rate band is 0.25 to 0.50 (`tools/balance-probe.mjs --mode bot --build mid --difficulty Normal --creature emberling`, seeds 1-160). dev measures 76/160 = 0.475, so there is almost no headroom. Ember Mote alone: 76/160 = 0.475. Flame Nova flames at 0.3 per 0.5 s: 0.84; at 0.1: 0.67; at 0.04 per 2.0 s: 78/160 = 0.4875 (shipped). The calibration gates (`difficulty-calibration-*`, 40 seeds) pass at this setting; they failed at 0.02 to 0.06 per 0.5-1.5 s. Cutting the burst fails R-20.9's kit score, and cutting health or Burn did not pay for the flames, so the flames are deliberately light and the Ember Mote gain modest.
+- **Moved:** `rich.bin` (run seed `0x0f0f2103` to `0x0f0f2104`, the old seed no longer survives to the boss's last phase), the xplat survival pins (seeds 4, 7, 8, 10), `RANGED_FRAMES_SHA256["emberling"]`, the mid-build winning seeds in `challenge-reward` (2, loss seed 3) and `victory-tick-essence` (6), the portal tests (`PORTAL_TOTAL_TICKS`). The allocation tests under `tests/unit/render` and `engine-mover-allocation` fail on node 22 on clean dev as well.
+- **Reversal:** set `PORTAL_HOLD_TICKS` to 0, drop `lingerDamageMult`, restore Ember Mote 36 / 1.0 / 14.
+
+## D-652: Mage bolt flight height, MAX+N badges, level-scaled Flame Nova ring (owner feedback, 2026-12-11)
+
+- **Bolt:** after leaving the cast socket a Mage projectile row flies at 0.9 m above its sim row (`FLIGHT_HEIGHT_M`), not back at the feet-level row; the ember no longer looks like it runs along the ground. Render only.
+- **MAX+N:** a pick that lands past the ability's MAX reads `MAX+1`, `MAX+2` ... on the level-up card (`滿級+N` in zh).
+- **Flame Nova ring:** the cast cue now carries the level-scaled radius (`CastRecord.radiusM`, read from the player's ability instance), so the ring and flames draw at the real radius.
+- **Flame Nova max range (owner chose +1 m, trim elsewhere):** level 5 adds `radiusAdd` 1.0 (8 m in all). Level 5 alone at +2 m gave 88/160 = 0.55 and +1 m 87/160 = 0.544 (cap 0.50, dev 0.475), so the Flame Nova damage steps are trimmed: level 2 +20% to +10%, level 5 +35% to +15%. Mage probe 72/160 = 0.45, calibration gates green (a +15% level 5 with level 2 kept at +20% passed the probe at 0.4875 but failed the Normal/none gate, 4 of 40).
+- **Reversal:** drop `FLIGHT_HEIGHT_M`'s lift, the badge suffix and the cast radius.
+
+- **Pins moved after the Mage buff and dev merge (CI follow-up):** `control-tape` run seed 1 -> 2 and save-lab seed `a` `0x5ab10002` -> `0x5ab10009` (four kills and score 113 again, `b` unchanged at three and 103; chosen on linux/amd64 over seeds 1 to 14), with `SEED_A` in `m8-save-reload.spec.ts` following.
+
+## D-660 — The lightning arrow's bounce hops deal 50% (R-21.16)
+
+- **Source:** the owner's answer (2026-12-11) to the question whether the 5% bounce hops of D-597 were a bug: yes, raise them to about 50%.
+- **Decision:** `ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT` goes from 0.05 to 0.5. D-597's pack-gain band (+33% to +38%) is retired: the owner reads the lightning arrow as a bouncing attack, not a shock carrier, so hop `k` now deals `0.5 × 0.85^k` of the arrow. The test of R-21.16 still pins the factor × R-21.6's falloff.
+- **Rulebook:** R-21.16's constants row.
+- **Reversal:** restore 0.05.
+
+## D-661 — Thunderfall (雷電術), the Mage's sky strike, and the maximum-level pass (`sky_strike`)
+
+- **Source:** the owner's feedback 3.2 and 3.3 (2026-12-11), Mage first; the name Thunderfall was approved in the thread.
+- **Decision:** a new `sky_strike` delivery (`sim/abilities/behaviors/sky-strike`): the `projectileCount` nearest foes in range each take one bolt, a one-wave circle of `radiusM` that lands `impactDelayS` (0.3 s) after the cast and `lineStepS` (0.12 s) after the bolt before; a circle has no target cap. `thunderfall` (Lightning, cooldown 5 s, Epic, Mage pool): 1 bolt of radius 1.8 m; L3 a second bolt; L5 a third bolt with `radiusAdd` 4.2 (a 6 m storm circle) and ×1.35 damage. R-20.9: its crowd DPS is 17.4, so the Mage kit score is 386.3 (×1.20 the greatsword's 322.6). The maximum level of `glacial_bloom` gains +2 m, +1.5 s and Freeze and Slow +15%; `voltaic_arc` keeps the uncapped level 5 of D-651's thread. Extra mechanical steps for `cinder_bolt`, `frost_shard` and `creeping_blight` (pierce, ricochet, status chance, one more spore) were tried and pushed Normal/mid to 21 to 23 wins of 40 (R-11.25 limit 20; the Mage bot lives on `cinder_bolt`), so those three keep ×1.35 and their maximum-level look is presentation only until the bands are re-tuned.
+- **Presentation:** `AbilityFired.maxed` carries the level to the render, so a maximum-level cast draws its own look; Thunderfall's layered stage (`skill-mage-thunder`: bolt, sparks, ground flash and scar, black smoke) draws a thick triple bolt, a wide ring and the shared shockwave at the maximum level. `VFX_SKILL_DRAW_CALLS_MAX` goes from 32 to 36 (R-25.5) for the new skill's four layers.
+- **Reversal:** delete the `sky_strike` kind, the record, its card and the stage entry; restore the level-5 entries.
+
+## D-662 — Shock is paralysis (麻痺): it slows every enemy action (R-8.3, R-8.8)
+
+- **Source:** the owner's feedback (2026-12-11): the lightning effect on monsters should be paralysis, slowing all monster actions including attack and movement.
+- **Decision:** a living Shock instance makes a non-boss enemy act at `SHOCK_PARALYSIS_ACTION_RATE` = 0.7: movement speed × 0.7 (the stronger of that and Slow wins) and the attack timers (wind-up, active, recovery, stagger, cooldown) advance on 7 of every 10 ticks (`tick % 10 < 7`, no RNG). The +15% damage taken and the arc stay. The chip reads 麻痺 / Paralysis.
+- **Reversal:** remove the two uses in `enemy-movement-system`, the constants and `StatusContainer.isParalysed`.

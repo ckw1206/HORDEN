@@ -99,6 +99,7 @@ import {
   tickPortal,
   transitionRegion,
   PORTAL_CHARGE_TICKS_REQUIRED,
+  PORTAL_TOTAL_TICKS,
   TRANSITION_SESSION_PHASE,
   type FinalGateResult,
   type PortalState,
@@ -609,7 +610,7 @@ function stepPortal(sim: Sim, scratch: StageScratch, region: RegionDef): void {
     }
   }
 
-  if (result.activated && fsm.portalChargeTicks >= PORTAL_CHARGE_TICKS_REQUIRED) {
+  if (result.activated && fsm.portalChargeTicks >= PORTAL_TOTAL_TICKS) {
     completeRegionTransition(sim, scratch);
   }
 }
@@ -845,4 +846,4 @@ export const StageSystem: SystemDef = {
 export { bossStoreFor };
 
 /** `R-1.9` — re-exported so a caller needs one import for the portal's charge. */
-export { PORTAL_CHARGE_TICKS_REQUIRED };
+export { PORTAL_CHARGE_TICKS_REQUIRED, PORTAL_TOTAL_TICKS };

@@ -100,6 +100,11 @@ export interface UpgradeTrackEntry {
   readonly knockbackAdd?: number;
   /** Adds to `chainCount` (`04` §3.1 #6). */
   readonly chainCountAdd?: number;
+  /**
+   * D-651 / `R-5.13`: lifts the target-count limit of a counted area skill (a chain's jumps) at this
+   * level. The skill then hits every hostile inside its effective range; the radius or range stays.
+   */
+  readonly unlimitedTargets?: boolean;
   /** Adds to `bounceCount` (`R-21.6`, `04` §15.3). */
   readonly bounceCountAdd?: number;
   /** Adds to `lineCount` (`R-21.8`, `04` §15.3). */
@@ -181,6 +186,11 @@ export interface AbilityDef {
   readonly areaDurationS: number;
   /** Zone damage cadence, in seconds (`R-5.13`). */
   readonly areaTickIntervalS: number;
+  /**
+   * D-651: an `aoe_burst` with `areaDurationS > 0` leaves a ground zone after the burst that ticks
+   * every `areaTickIntervalS`, each tick dealing this fraction of the burst's damage. Absent: none.
+   */
+  readonly lingerDamageMult?: number;
 
   // --- 2.5 delivery and motion ---
   /** The behaviour-registry dispatch key (`R-10.14`, `R-18.16`). */
