@@ -221,7 +221,7 @@ void main(){vec2 p=(vUv-.5)*2.*1.15;float r=length(p);
  gl_FragColor=vec4(uRim*disc*.5+ramp3(.55+.45*front)*front*1.6+ramp3(1.)*pow(max(front,0.),3.)*1.6+ramp3(.7)*cr*disc*(1.-smoothstep(0.,.5,tr))*.9,clamp(disc*.6+front*.4,0.,1.));}`;
 
 function flameNova(env: SkillEnv): SkillFx {
-  const radius = recordOf("flame_nova").radiusM;
+  const baseRadius = recordOf("flame_nova").radiusM;
   const wall = env.layer({
     kind: "custom",
     vertex: WALL_VERTEX,
@@ -252,6 +252,7 @@ function flameNova(env: SkillEnv): SkillFx {
   return {
     layers: [wall, ring, embers],
     cast(c: SkillCast, nowS: number): void {
+      const radius = c.radiusM > 0 ? c.radiusM : baseRadius;
       wall.burst(1, c.x, c.y, c.z, nowS, 0, 0, radius, 0, 0.5);
       ring.burst(1, c.x, c.y, c.z, nowS, 0, 0, radius, 0, NOVA_RING_S);
       // D-651: the flames that stay, from the impact for the zone's life, with embers rising off them.

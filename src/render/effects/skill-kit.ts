@@ -337,6 +337,8 @@ export interface SkillCast {
   tx: number;
   tz: number;
   hasTarget: boolean;
+  /** The cast's level-scaled radius, metres; `0` when the caller has none (D-652). */
+  radiusM: number;
 }
 
 /** One hit of the skill on one target. */

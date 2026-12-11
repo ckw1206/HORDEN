@@ -41,6 +41,7 @@ export interface SkillRig {
     tx: number,
     tz: number,
     hasTarget: boolean,
+    radiusM?: number,
   ): boolean;
   impact(skillId: string, x: number, y: number, z: number, yaw: number): boolean;
   /** Per frame, before the effect mesh lays out: route the bodies and upload. */
@@ -92,8 +93,8 @@ export function createSkillRig(options: SkillRigOptions): SkillRig {
     stage,
     stats,
     handles: (skillId) => stage.handles(skillId),
-    cast(skillId, x, y, z, yaw, tx, tz, hasTarget): boolean {
-      const ok = stage.cast(skillId, x, y, z, yaw, tx, tz, hasTarget);
+    cast(skillId, x, y, z, yaw, tx, tz, hasTarget, radiusM = 0): boolean {
+      const ok = stage.cast(skillId, x, y, z, yaw, tx, tz, hasTarget, radiusM);
       if (ok) stats.casts += 1;
       return ok;
     },

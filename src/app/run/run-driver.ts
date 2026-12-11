@@ -46,6 +46,8 @@ import {
   type RunRenderer,
 } from "@/render/scene";
 import { playerHandleOf } from "@/sim/player";
+import { ABILITY_DEFS } from "@/content/abilities";
+import { createAbilityStats, fillAbilityStats } from "@/sim/abilities";
 import type { EntityHandle } from "@/core/ids";
 import { createRunTally, type RunUiStore } from "@/ui";
 import { createRunAudio, type AudioPort, type RunAudio } from "./audio-sink";
@@ -148,6 +150,25 @@ export interface RunDriver {
 }
 
 /** Everything one run owns. */
+const CAST_DEFS: ReadonlyMap<string, (typeof ABILITY_DEFS)[number]> = new Map(
+  ABILITY_DEFS.map((def) => [def.id as string, def]),
+);
+const castStats = createAbilityStats();
+
+/** The level-scaled radius of the player's own ability `skillId` (D-652), or 0 when it has none. */
+function castRadiusM(sim: Sim, skillId: string): number {
+  const slots = sim.world.slots;
+  const def = CAST_DEFS.get(skillId);
+  if (slots === null || def === undefined) return 0;
+  for (let i = 0; i < slots.active.length; i += 1) {
+    const instance = slots.active[i];
+    if (instance !== null && instance !== undefined && instance.defId === skillId) {
+      return fillAbilityStats(def, instance.level, castStats).radiusM;
+    }
+  }
+  return 0;
+}
+
 interface ActiveRun {
   readonly sim: Sim;
   /** The sim's events: each frame drains its hit targets into the renderer's flash. */
@@ -466,7 +487,10 @@ export function createRunDriver(
         }
         renderer.flashHit?.(handle, flashInfo);
       },
-      castSkill: (info) => renderer.skillCast?.(info),
+      castSkill: (info) => {
+        info.radiusM = castRadiusM(sim, info.skillId);
+        renderer.skillCast?.(info);
+      },
       status: (info) => renderer.statusChanged?.(info),
       bankEssence: (info) => renderer.essenceBanked?.(info),
       // One record per run, like `flashInfo`: the drain runs on the render path.

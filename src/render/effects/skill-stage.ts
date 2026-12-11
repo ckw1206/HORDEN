@@ -78,6 +78,7 @@ export interface SkillStage {
     tx: number,
     tz: number,
     hasTarget: boolean,
+    radiusM?: number,
   ): boolean;
   impact(skillId: string, x: number, y: number, z: number, yaw: number): boolean;
   /**
@@ -174,11 +175,11 @@ export function createSkillStage(ultShared: UltShared, lowTier: boolean): SkillS
       layers.precompile(renderer, camera, scene, shared.uTime);
       root.visible = true;
     },
-    cast(skillId, x, y, z, yaw, tx, tz, hasTarget): boolean {
+    cast(skillId, x, y, z, yaw, tx, tz, hasTarget, radiusM = 0): boolean {
       const i = skillFxIndex(skillId);
       const fx = i < 0 || !built ? null : fxs[i]!;
       if (fx === null) return false;
-      fx.cast?.({ x, y, z, yaw, tx, tz, hasTarget }, nowS);
+      fx.cast?.({ x, y, z, yaw, tx, tz, hasTarget, radiusM }, nowS);
       return true;
     },
     impact(skillId, x, y, z, yaw): boolean {

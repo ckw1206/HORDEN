@@ -341,6 +341,8 @@ export function createSnapshotBridge(
   let classLane: number = playerVisual;
   const xpOrbVisual: number = MESH_KIND.XP_ORB;
   const projectileVisual: number = MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
+  /** Height a launched Mage bolt keeps above its sim row after leaving the hand, metres. */
+  const FLIGHT_HEIGHT_M = 0.9;
   const launch = { liftM: 0, fadeM: 5 };
 
   let prev = createTickBlock(rowCapacity);
@@ -691,7 +693,13 @@ export function createSnapshotBridge(
           const lx = x - player.x;
           const lz = z - player.z;
           const from = Math.sqrt(lx * lx + lz * lz);
-          if (from < launch.fadeM) y += launch.liftM * (1 - from / launch.fadeM);
+          // D-652: the bolt leaves the staff hand and then flies at body height, so it never sinks to the
+          // feet-level sim row on its way to the target.
+          const flight = launch.liftM < FLIGHT_HEIGHT_M ? launch.liftM : FLIGHT_HEIGHT_M;
+          y +=
+            from < launch.fadeM
+              ? flight + (launch.liftM - flight) * (1 - from / launch.fadeM)
+              : flight;
         }
         if (
           slot < MAX_SNAPSHOT_ROWS &&

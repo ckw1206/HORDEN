@@ -3271,3 +3271,11 @@
 - **Balance:** the Mage's win rate band is 0.25 to 0.50 (`tools/balance-probe.mjs --mode bot --build mid --difficulty Normal --creature emberling`, seeds 1-160). dev measures 76/160 = 0.475, so there is almost no headroom. Ember Mote alone: 76/160 = 0.475. Flame Nova flames at 0.3 per 0.5 s: 0.84; at 0.1: 0.67; at 0.04 per 2.0 s: 78/160 = 0.4875 (shipped). The calibration gates (`difficulty-calibration-*`, 40 seeds) pass at this setting; they failed at 0.02 to 0.06 per 0.5-1.5 s. Cutting the burst fails R-20.9's kit score, and cutting health or Burn did not pay for the flames, so the flames are deliberately light and the Ember Mote gain modest.
 - **Moved:** `rich.bin` (run seed `0x0f0f2103` to `0x0f0f2104`, the old seed no longer survives to the boss's last phase), the xplat survival pins (seeds 4, 7, 8, 10), `RANGED_FRAMES_SHA256["emberling"]`, the mid-build winning seeds in `challenge-reward` (2, loss seed 3) and `victory-tick-essence` (6), the portal tests (`PORTAL_TOTAL_TICKS`). The allocation tests under `tests/unit/render` and `engine-mover-allocation` fail on node 22 on clean dev as well.
 - **Reversal:** set `PORTAL_HOLD_TICKS` to 0, drop `lingerDamageMult`, restore Ember Mote 36 / 1.0 / 14.
+
+## D-652: Mage bolt flight height, MAX+N badges, level-scaled Flame Nova ring (owner feedback, 2026-12-11)
+
+- **Bolt:** after leaving the cast socket a Mage projectile row flies at 0.9 m above its sim row (`FLIGHT_HEIGHT_M`), not back at the feet-level row; the ember no longer looks like it runs along the ground. Render only.
+- **MAX+N:** a pick that lands past the ability's MAX reads `MAX+1`, `MAX+2` ... on the level-up card (`滿級+N` in zh).
+- **Flame Nova ring:** the cast cue now carries the level-scaled radius (`CastRecord.radiusM`, read from the player's ability instance), so the ring and flames draw at the real radius.
+- **Not done:** a bigger Flame Nova radius at level 5. +2 m gave 88/160 = 0.55 and +1 m 87/160 = 0.544 on the Mage probe (cap 0.50, dev 0.475) and fails the Normal/mid gate (24 of 40, max 20), so it waits on a balance decision.
+- **Reversal:** drop `FLIGHT_HEIGHT_M`'s lift, the badge suffix and the cast radius.

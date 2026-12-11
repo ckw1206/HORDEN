@@ -1129,7 +1129,19 @@ function assemble(
         cy = castSocket.y;
         cz = castSocket.z;
       }
-      if (skills.cast(info.skillId, cx, cy, cz, yaw, info.x + dx, info.z + dz, hasTarget)) {
+      if (
+        skills.cast(
+          info.skillId,
+          cx,
+          cy,
+          cz,
+          yaw,
+          info.x + dx,
+          info.z + dz,
+          hasTarget,
+          info.radiusM ?? 0,
+        )
+      ) {
         return;
       }
       playCast(effects, info.skillId, cx, cy, cz, dx, dz, yaw);
