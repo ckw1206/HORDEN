@@ -29,7 +29,6 @@ export const ACTION_IDS = [
   "reroll",
   "banish",
   "skip",
-  "keep",
   "retry",
   "camp",
   "tabPrev",
@@ -96,7 +95,6 @@ export const ACTION_BINDINGS: Readonly<Record<ActionId, ActionBinding>> = {
   reroll: { keyboard: ["KeyR"], pad: [PAD_BUTTON.LEFT], padDriven: "all" },
   banish: { keyboard: ["KeyB"], pad: [PAD_BUTTON.TOP], padDriven: "all" },
   skip: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "all" },
-  keep: { keyboard: ["KeyK"], pad: [PAD_BUTTON.TOP], padDriven: "all" },
   retry: { keyboard: ["KeyR"], pad: [PAD_BUTTON.LEFT], padDriven: "all" },
   camp: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "all" },
   // The bumpers switch every tab strip, in a run and out of one (R-33.17).
