@@ -35,3 +35,13 @@ export function skillActionKind(skillId: string): ActionKind {
   const row = abilityRowOf(skillId);
   return row < 0 ? "attack" : KIND_OF_ROW[row]!;
 }
+
+const PROJECTILE_OF_ROW: readonly boolean[] = ABILITY_DEFS.map(
+  (def) => def.deliveryKind === "projectile",
+);
+
+/** Whether the skill `skillId` launches a projectile (D-651: it leaves the cast socket). */
+export function skillLaunchesProjectile(skillId: string): boolean {
+  const row = abilityRowOf(skillId);
+  return row >= 0 && PROJECTILE_OF_ROW[row]!;
+}

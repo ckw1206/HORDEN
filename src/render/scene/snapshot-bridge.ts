@@ -216,6 +216,12 @@ export interface SnapshotBridge {
   readonly attached: AttachedBodies;
   /** The player's pose from the last update. */
   readonly player: Readonly<PlayerPose>;
+  /**
+   * D-651: a player projectile leaves the cast socket (the Mage's staff hand), not the feet. The
+   * sim's muzzle stays at the caster's feet, so a projectile row is drawn `liftM` higher, easing
+   * back to its flight height over `fadeM` metres from the player. `liftM` 0 draws as published.
+   */
+  readonly launch: { liftM: number; fadeM: number };
   readonly stats: Readonly<BridgeStats>;
   /**
    * Rebuild every pool from `snapshot`, interpolating with `snapshot.alpha`. Rows farther
@@ -335,6 +341,7 @@ export function createSnapshotBridge(
   let classLane: number = playerVisual;
   const xpOrbVisual: number = MESH_KIND.XP_ORB;
   const projectileVisual: number = MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
+  const launch = { liftM: 0, fadeM: 5 };
 
   let prev = createTickBlock(rowCapacity);
   let last = createTickBlock(rowCapacity);
@@ -540,6 +547,7 @@ export function createSnapshotBridge(
     shadows,
     attached,
     player,
+    launch,
     stats,
 
     reset(): void {
@@ -679,6 +687,12 @@ export function createSnapshotBridge(
         }
 
         const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);
+        if (visualIndex === projectileVisual && launch.liftM > 0) {
+          const lx = x - player.x;
+          const lz = z - player.z;
+          const from = Math.sqrt(lx * lx + lz * lz);
+          if (from < launch.fadeM) y += launch.liftM * (1 - from / launch.fadeM);
+        }
         if (
           slot < MAX_SNAPSHOT_ROWS &&
           VISUALS[visualIndex]!.cls === "enemy" &&
