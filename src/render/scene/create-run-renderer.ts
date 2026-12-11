@@ -40,6 +40,7 @@ import {
 } from "three";
 import {
   DAMAGE_NUMBERS_DEFAULT,
+  MESH_KIND,
   SHAKE_INTENSITY_DEFAULT,
   type RenderSnapshot,
 } from "@/core/contracts";
@@ -173,7 +174,7 @@ import type {
 import { createSky } from "./sky";
 import { ENTITY_LANES, MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
 import { IMPACT_KIND, REWARD_KIND, type LookSettings } from "./run-renderer";
-import { createBakedOutlineMaterial, createBakedToonMaterial } from "./baked-skin";
+import { TREASURE_GLOW, createBakedOutlineMaterial, createBakedToonMaterial } from "./baked-skin";
 import { createBossActors } from "./boss-actors";
 import { createEnemyActors } from "./enemy-actors";
 import { createCharacterActors } from "./character-actors";
@@ -590,7 +591,11 @@ function assemble(
       // The bind is atomic (R-27.17): everything that can throw is built first, and the lane's
       // meshes, the disposal lists and the animator change only after it has all succeeded, so a
       // failed bind leaves the lane on its recipe.
-      const body = createBakedToonMaterial(gradientMap, baked);
+      const body = createBakedToonMaterial(
+        gradientMap,
+        baked,
+        visual.meshKind === MESH_KIND.ENEMY_TREASURE ? TREASURE_GLOW : undefined,
+      );
       let hullMaterial: ReturnType<typeof createBakedOutlineMaterial> | undefined;
       let hull: BufferGeometry | null = null;
       try {
