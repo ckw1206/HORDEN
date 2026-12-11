@@ -329,7 +329,7 @@ describe("reveal sequence (08 §8.4, §12)", () => {
     expect(html).toContain("results-main-menu");
   });
 
-  it("steps through headline, stats, ticking Essence, unlocks, actions and then stops", () => {
+  it("shows the headline, then every card together and stops", () => {
     const n = 3;
     let state: RevealState = { stage: 0, tick: 0 };
     const seen: string[] = [];
@@ -337,7 +337,7 @@ describe("reveal sequence (08 §8.4, §12)", () => {
       seen.push(`${state.stage}:${state.tick}`);
       state = nextReveal(state, n);
     }
-    expect(seen).toEqual(["0:0", "1:0", "2:0", "2:1", "2:2", "2:3"].concat(["3:3"]));
+    expect(seen).toEqual(["0:0"]);
     expect(state).toEqual(finishedReveal(n));
     expect(nextReveal(state, n)).toEqual(state);
   });
