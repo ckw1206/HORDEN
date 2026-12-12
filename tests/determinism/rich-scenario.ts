@@ -68,7 +68,7 @@ import {
  * pushes a live swarm onto the anchor, so every scripted state — XP, level-ups, the
  * boss's phase thresholds, the late arc — lands inside the hashed window.
  */
-export const RICH_RUN_SEED = 0x0f0f_2104;
+export const RICH_RUN_SEED = 0x0f0f_2105;
 
 /** Ticks the rich replay steps. */
 export const RICH_TICKS = 3600;

@@ -64,7 +64,7 @@ describe("R-11.13 accumulator accrual", () => {
     const scratch = createSpawnDirectorScratch();
     stepSpawnDirector(state, emptyWorld(), 1, spawnStream(), scratch);
     expect(state.budget).toBeCloseTo(SPAWN_BASE_RATE / 60, 12);
-    expect(state.budget).toBeCloseTo(0.72 / 60, 12);
+    expect(state.budget).toBeCloseTo(0.8 / 60, 12);
   });
 
   it("R-11.13: a full second of ticks adds SPAWN_BASE_RATE points at D=1", () => {
@@ -72,19 +72,19 @@ describe("R-11.13 accumulator accrual", () => {
     const scratch = createSpawnDirectorScratch();
     stepSpawnDirector(state, emptyWorld(), 60, spawnStream(), scratch);
     expect(state.budget).toBeCloseTo(SPAWN_BASE_RATE, 12);
-    expect(state.budget).toBeCloseTo(0.72, 12);
+    expect(state.budget).toBeCloseTo(0.8, 12);
   });
 
   it("R-11.13: accrual scales with D", () => {
     // `R-11.13`: `spawnBudgetRate(t) = SPAWN_BASE_RATE × D`. At t=120s on region
     // 1, level 1, Normal, the ramp term is 2.0, so D = 2.0 and a second of ticks
-    // must add 0.72 * 2.0 = 1.44 points — 2x the D=1 run, which is why this cannot
+    // must add 0.8 * 2.0 = 1.6 points — 2x the D=1 run, which is why this cannot
     // pass by coincidence with a fixed rate.
     const state = createSpawnDirectorState("classic", 1);
     const scratch = createSpawnDirectorScratch();
     stepSpawnDirector(state, emptyWorld({ runTimeS: 120 }), 60, spawnStream(), scratch);
     expect(state.budget).toBeCloseTo(SPAWN_BASE_RATE * 2.0, 12);
-    expect(state.budget).toBeCloseTo(1.44, 12);
+    expect(state.budget).toBeCloseTo(1.6, 12);
   });
 
   it("R-11.13: the clamp discards excess rather than banking it", () => {
