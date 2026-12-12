@@ -16,6 +16,9 @@ export const MAX_SHAPE_OF = {
   ground_crescent_max: "ground_crescent",
   spin_disc_max: "spin_disc",
   line_spikes_max: "line_spikes",
+  smoke_bolt_max: "smoke_bolt",
+  spin_shard_max: "spin_shard",
+  spore_tendril_max: "spore_tendril",
 } as const;
 
 export type MaxShapeKey = keyof typeof MAX_SHAPE_OF;
@@ -32,4 +35,7 @@ export const MAX_SKILLS: Readonly<Record<string, MaxShapeKey>> = {
   cleaving_wave: "ground_crescent_max",
   wheeling_blade: "spin_disc_max",
   thornline_eruption: "line_spikes_max",
+  cinder_bolt: "smoke_bolt_max",
+  frost_shard: "spin_shard_max",
+  creeping_blight: "spore_tendril_max",
 };

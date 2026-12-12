@@ -191,8 +191,10 @@ describe("04 §15.3 upgrade tracks", () => {
         const def = BY_ID.get(id)!;
         const track = def.upgradeTrack;
         expect(track.map((e) => e.level)).toEqual([2, 3, 4, 5]);
-        expect(track[0]!.baseDamageMult).toBe(1.2);
-        expect(track[3]!.baseDamageMult).toBe(1.35);
+        // D-678: Creeping Blight's L2 and L5 damage steps were traded for its max-level step.
+        const [two, five] = id === "creeping_blight" ? [1.05, 1.0] : [1.2, 1.35];
+        expect(track[0]!.baseDamageMult).toBe(two);
+        expect(track[3]!.baseDamageMult).toBe(five);
         for (const [entry, cell] of [
           [track[1]!, row[1]!],
           [track[2]!, row[2]!],

@@ -68,9 +68,9 @@ export const creepingBlight: AbilityDef = {
   upgradeTrack: [
     {
       level: 2,
-      baseDamageMult: 1.2,
-      effectText: "Creeping Blight damage +20%.",
-      effectTextZhHant: "蔓延枯萎傷害 +20%。",
+      baseDamageMult: 1.05,
+      effectText: "Creeping Blight damage +5%.",
+      effectTextZhHant: "蔓延枯萎傷害 +5%。",
     },
     {
       level: 3,
@@ -86,9 +86,11 @@ export const creepingBlight: AbilityDef = {
     },
     {
       level: 5,
-      baseDamageMult: 1.35,
-      effectText: "Creeping Blight damage +35%.",
-      effectTextZhHant: "蔓延枯萎傷害 +35%。",
+      baseDamageMult: 1.0,
+      piercingAdd: 1,
+      effectText:
+        "Plague Bloom: each spore passes through 1 more foe, poisoning both. A halo of golden pollen blooms around it.",
+      effectTextZhHant: "瘟疫綻放：每顆孢子額外穿透 1 名敵人，使兩者都中毒，周身綻放金色花粉光環。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

@@ -68,9 +68,9 @@ export const cinderBolt: AbilityDef = {
   upgradeTrack: [
     {
       level: 2,
-      baseDamageMult: 1.2,
-      effectText: "Cinder Bolt damage +20%.",
-      effectTextZhHant: "餘燼飛彈傷害 +20%。",
+      baseDamageMult: 1.05,
+      effectText: "Cinder Bolt damage +5%.",
+      effectTextZhHant: "餘燼飛彈傷害 +5%。",
     },
     {
       level: 3,
@@ -86,9 +86,10 @@ export const cinderBolt: AbilityDef = {
     },
     {
       level: 5,
-      baseDamageMult: 1.35,
-      effectText: "Cinder Bolt damage +35%.",
-      effectTextZhHant: "餘燼飛彈傷害 +35%。",
+      baseDamageMult: 1.0,
+      piercingAdd: 1,
+      effectText: "Pyre Lance: the bolt drives through 1 more foe. It trails a golden flame lance.",
+      effectTextZhHant: "烈焰長槍：飛彈額外貫穿 1 名敵人，並拖著金色火焰長尾。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

@@ -3365,7 +3365,7 @@
 - **Not built:** kill counts and first-seen times (a count per kind needs the sim to tally by archetype, which changes the hash), and a map of where each kind appears.
 - **Reversal:** revert the commit; stored `bestiarySeen` keys are then dropped as unknown on load.
 
-## D-672: The main arenas are 240 m with terrain, water and a coarse flow field
+## D-678: The main arenas are 240 m with terrain, water and a coarse flow field
 
 - **Date:** 2026-12-12. **Source:** owner request (Kyle): bigger terrain maps replacing the flat Verdant arena (no Classic arena kept). **Design:** `24-terrain-maps.md`.
 - **Decision:** `ARENA_EXTENT_MAIN` 140 → 240 m (R-2.3). Each map carries one checked-in heightfield; ground height is the max of terrain and platforms. Verdant gets ponds (blocking, see-through), both maps get an outer band of boulders and ridges. R-11.4 is amended: a shared static flow field routes blocked enemies and far bosses around big solids.
@@ -3436,6 +3436,15 @@
 - **Date:** 2026-12-12. **Source:** owner request (Kyle) via the coordinator,  **Supersedes:** the Archer's values in R-20.7 and R-20.8, `swiftshot`'s damage in R-21.11 and the L2 and L5 damage steps of its track (`04` §15.3).
 - **Problem:** the Archer bot won 38 of 40 seeds at Normal with the mid build (R-11.25's band is 0.25 to 0.50; Mage 19 of 40, Warrior 21 of 40 on the same build). The bot kites at range 18 and almost never takes damage, so the win rate was set by survival and the speed of clearing the early waves, not by raw damage.
 - **Decision:** `swiftshot` base damage 32 to 16 (the lowest that keeps R-20.10's `CLASS_START_DPS_MIN`: 16 × 1.6 per second is 25.6 against a floor of 25.5). Its L2 and L5 damage steps stay ×1.20 and ×1.35. Archer class block: health ×0.82 (was 1.00), damage reduction 0.02 (0.05), move ×1.02 (1.15), dash recharge +0.05 (+0.22), skill cooldown +0.08 (+0.15), evade 0 (0.08). Every R-20.5 ordering still holds. Basic attack speed stays +0.28, so the Archer still shoots fastest.
-- **Measured** (bot, mid build, Normal, `aquafin`, seeds 1 to 80, on dev after the terrain and spawn changes D-672 and D-673): 31 of 80 (0.39); dev unchanged was 65 of 80. Warrior and Mage are untouched. Class stats alone (health, move, dash, evade, cooldown) moved nothing; base damage alone reached 28 of 40; only the class block together with halved base damage reached the band.
+- **Measured** (bot, mid build, Normal, `aquafin`, seeds 1 to 80, on dev after the terrain and spawn changes D-678 and D-673): 31 of 80 (0.39); dev unchanged was 65 of 80. Warrior and Mage are untouched. Class stats alone (health, move, dash, evade, cooldown) moved nothing; base damage alone reached 28 of 40; only the class block together with halved base damage reached the band.
 - **Also:** the Stormfletch card said bounces deal 5%; the game deals `ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT` = 50% (owner-approved, 2026-12-11). The card text (en and zh-Hant) now says 50%. Twin Nock keeps its name: `projectileCountAdd` +1 still looses a second arrow.
 - **Reversal:** revert the commit; the values return to the R-20.7 and R-21.11 numbers above.
+
+## D-678: Cinder Bolt, Frost Shard and Creeping Blight get a maximum-level step
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): the Mage skills D-652 and D-661 left without a max-level mechanic. **Supersedes:** the plain +35% level-5 entries of the three skills.
+- **Decision:** level 5 is its own upgrade, not a damage bump, with a golden max look (`shapes-max`: `smoke_bolt_max`, `spin_shard_max`, `spore_tendril_max`, drawn when `AbilityFired.maxed`, D-652). Cinder Bolt, Pyre Lance: the bolt pierces 1 more foe. Frost Shard, Glacial Ricochet: freeze chance +10% and each shard ricochets to 1 more foe. Creeping Blight, Plague Bloom: each spore passes through 1 more foe and poisons it. All data, no new sim code.
+- **Balance:** the Mage's Normal band is unchanged (0.25 to 0.50; `tools/balance-probe.mjs --mode bot --build mid --difficulty Normal --creature emberling`, seeds 1-160). dev measured 76/160 = 0.475. The pierce and the bounce are worth more than the +35% they replace: first drafts (pierce 2, burn 85%, bounce 2, +20% damage) gave 96/160 = 0.60; one pierce, one bounce and no damage bump gave 90/160 = 0.56. To keep the band, the level-2 bumps of the three skills also drop from +20% to +5%: 80/160 = 0.50.
+- **Moved:** the xplat survival pins (seeds 4, 7, 8, 10, re-recorded on linux/amd64), the Gauntlet mid-build win seed of `challenge-reward` (6 to 1) and the Ashen Highlands gate seed (5 to 6, the only one of 1 to 20 that reaches region 3).
+- **Not built:** a new sim effect per skill (an explosion on impact, a spreading poison cloud): the Normal band has no headroom for one.
+- **Reversal:** revert the commit; level 2 returns to +20% and level 5 to +35%.
