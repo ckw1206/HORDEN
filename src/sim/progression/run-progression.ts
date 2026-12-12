@@ -126,11 +126,20 @@ export function createOrbPool(capacity: number = POOL_CAPACITIES.orb): OrbPool {
 /** The optional event sink {@link awardXp} publishes through (`02` §8.2). */
 export type EmitEvent = (event: GameEvent) => void;
 
-/** A co-op player's position; players beyond the first (`RunProgression.coPlayers`). */
+/**
+ * A co-op player's body (D-672): the fields of the solo player's mirror (`playerX/Y/Z`,
+ * `playerVel*`, `playerGrounded`), so the one kinematic controller steps it unchanged, plus the
+ * entity handle of its `Player`/`Health` rows (0 until bootstrap allocates it).
+ */
 export interface CoPlayerPosition {
-  x: number;
-  y: number;
-  z: number;
+  playerX: number;
+  playerY: number;
+  playerZ: number;
+  playerVelX: number;
+  playerVelY: number;
+  playerVelZ: number;
+  playerGrounded: boolean;
+  handle: number;
 }
 
 /**

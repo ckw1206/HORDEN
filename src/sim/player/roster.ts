@@ -10,11 +10,16 @@
  * lowest index, so no float or iteration-order accident decides a target.
  */
 
-/** A player position. Structurally `RunProgression`'s `CoPlayerPosition`, declared here to keep `sim/player` free of a `sim/progression` edge. */
+/** A co-op player's body. Structurally `RunProgression`'s `CoPlayerPosition`, declared here to keep `sim/player` free of a `sim/progression` edge. */
 export interface CoPlayerPosition {
-  x: number;
-  y: number;
-  z: number;
+  playerX: number;
+  playerY: number;
+  playerZ: number;
+  playerVelX: number;
+  playerVelY: number;
+  playerVelZ: number;
+  playerGrounded: boolean;
+  handle: number;
 }
 
 /** Players per run (`03`: 2 to 4 in co-op). */
@@ -36,7 +41,17 @@ export function createCoPlayers(playerCount: number): CoPlayerPosition[] {
     throw new RangeError(`sim: playerCount must be an integer in 1..${PLAYER_LIMIT}`);
   }
   const out: CoPlayerPosition[] = [];
-  for (let i = 1; i < playerCount; i += 1) out.push({ x: 0, y: 0, z: 0 });
+  for (let i = 1; i < playerCount; i += 1)
+    out.push({
+      playerX: 0,
+      playerY: 0,
+      playerZ: 0,
+      playerVelX: 0,
+      playerVelY: 0,
+      playerVelZ: 0,
+      playerGrounded: true,
+      handle: 0,
+    });
   return out;
 }
 
@@ -47,9 +62,13 @@ export function placeCoPlayers(
 ): void {
   for (let i = 0; i < run.coPlayers.length; i += 1) {
     const p = run.coPlayers[i]!;
-    p.x = start.x + (i + 1) * CO_PLAYER_START_SPACING_M;
-    p.y = start.y;
-    p.z = start.z;
+    p.playerX = start.x + (i + 1) * CO_PLAYER_START_SPACING_M;
+    p.playerY = start.y;
+    p.playerZ = start.z;
+    p.playerVelX = 0;
+    p.playerVelY = 0;
+    p.playerVelZ = 0;
+    p.playerGrounded = true;
   }
 }
 
@@ -71,9 +90,9 @@ export function readPlayerPosition(
   }
   const p = run.coPlayers[index - 1];
   if (p === undefined) return false;
-  out.x = p.x;
-  out.y = p.y;
-  out.z = p.z;
+  out.x = p.playerX;
+  out.y = p.playerY;
+  out.z = p.playerZ;
   return true;
 }
 
@@ -83,7 +102,7 @@ export function nearestPlayer(run: RosterRun, x: number, z: number): number {
   let bestD = sq(run.playerX - x) + sq(run.playerZ - z);
   for (let i = 0; i < run.coPlayers.length; i += 1) {
     const p = run.coPlayers[i]!;
-    const d = sq(p.x - x) + sq(p.z - z);
+    const d = sq(p.playerX - x) + sq(p.playerZ - z);
     if (d < bestD) {
       best = i + 1;
       bestD = d;

@@ -5,7 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { createSim, stepSimulation, type Sim, type SimDeps } from "@/sim";
 import { stateHash } from "@/sim/hash";
-import { PLAYER_LIMIT, nearestPlayer, playerCount, readPlayerPosition } from "@/sim/player";
+import {
+  PLAYER_LIMIT,
+  nearestPlayer,
+  playerCount,
+  readPlayerPosition,
+  type CoPlayerPosition,
+} from "@/sim/player";
 import { createFixtureSpec } from "../harness/content-fixture";
 import { createFixedClock } from "../harness/clock-fixture";
 import { createRngStreams, type RngStreams } from "@/core/rng";
@@ -44,6 +50,17 @@ function make(playerCount?: number): Sim {
   return sim;
 }
 
+const at = (x: number): CoPlayerPosition => ({
+  playerX: x,
+  playerY: 0,
+  playerZ: 0,
+  playerVelX: 0,
+  playerVelY: 0,
+  playerVelZ: 0,
+  playerGrounded: true,
+  handle: 0,
+});
+
 describe("player roster", () => {
   it("a solo run hashes the same with or without an explicit playerCount of 1", () => {
     const a = make();
@@ -59,7 +76,7 @@ describe("player roster", () => {
     expect(playerCount(duo.world.progression)).toBe(2);
     expect(stateHash(duo.world)).not.toBe(stateHash(solo.world));
     expect(stateHash(make(2).world)).toBe(stateHash(duo.world));
-    duo.world.progression.coPlayers[0]!.x += 1;
+    duo.world.progression.coPlayers[0]!.playerX += 1;
     expect(stateHash(duo.world)).not.toBe(stateHash(make(2).world));
   });
 
@@ -84,14 +101,39 @@ describe("player roster", () => {
       playerX: 0,
       playerY: 0,
       playerZ: 0,
-      coPlayers: [
-        { x: 10, y: 0, z: 0 },
-        { x: -10, y: 0, z: 0 },
-      ],
+      coPlayers: [at(10), at(-10)],
     };
     expect(nearestPlayer(run, 9, 0)).toBe(1);
     expect(nearestPlayer(run, 1, 0)).toBe(0);
     expect(nearestPlayer(run, 0, 7)).toBe(0);
-    expect(nearestPlayer({ ...run, coPlayers: [{ x: 0, y: 0, z: 0 }] }, 3, 3)).toBe(0);
+    expect(nearestPlayer({ ...run, coPlayers: [at(0)] }, 3, 3)).toBe(0);
+  });
+
+  it("steps each co-op player on its own input, deterministically", () => {
+    const walk: InputFrame = { ...NEUTRAL, move: { x: 0, y: 1 } };
+    const run = (): Sim => {
+      const sim = make(2);
+      for (let i = 0; i < 30; i += 1) stepSimulation(sim, 1, NEUTRAL, [walk]);
+      return sim;
+    };
+    const a = run();
+    const b = run();
+    const idle = make(2);
+    for (let i = 0; i < 30; i += 1) stepSimulation(idle, 1, NEUTRAL);
+    const co = a.world.progression.coPlayers[0]!;
+    const rest = idle.world.progression.coPlayers[0]!;
+    expect(Math.hypot(co.playerX - rest.playerX, co.playerZ - rest.playerZ)).toBeGreaterThan(1);
+    // Player 0 had no input in either run, so it did not move in either.
+    expect(a.world.progression.playerX).toBe(idle.world.progression.playerX);
+    expect(a.world.progression.playerZ).toBe(idle.world.progression.playerZ);
+    expect(stateHash(a.world)).toBe(stateHash(b.world));
+    expect(stateHash(a.world)).not.toBe(stateHash(idle.world));
+  });
+
+  it("gives every player its own Player and Health entity", () => {
+    const sim = make(3);
+    const handles = sim.world.progression.coPlayers.map((p) => p.handle);
+    expect(handles.every((h) => h > 0)).toBe(true);
+    expect(new Set(handles).size).toBe(2);
   });
 });

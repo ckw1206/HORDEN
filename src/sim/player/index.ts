@@ -20,6 +20,7 @@ export {
   playerCount,
   readPlayerPosition,
 } from "./roster";
+export type { CoPlayerPosition } from "./roster";
 export { healPlayer, playerIsDowned, syncPlayerMaxHealth } from "./player-stats";
 export { DASH_STYLES, validateDashStyle } from "./dash-styles";
 export type { DashStyle } from "./dash-styles";

@@ -500,6 +500,12 @@ export interface Sim {
    * state twice. Same reasoning as `spawnScratch` and `targetRequests`.
    */
   readonly session: WorldSessionFsm;
+  /**
+   * The latched frames of co-op players `1..N-1` (D-672), in player order; empty for a solo run.
+   * Latched like `world.input` and, like it, not state: a replay supplies them each step. On
+   * `Sim`, not `World`, so the hashed World member list is unchanged.
+   */
+  coInputs: readonly InputFrame[];
   /** The injected tick source; advanceable by hand in tests (R-14.12). */
   readonly clock: SimClock;
   /** The typed, append-only per-tick event sink (R-14.3, `02` §9). */
@@ -740,6 +746,17 @@ export function bootstrapSim(deps: SimDeps): World {
     runMaxHealthLastTerm(world.progression),
   );
 
+  // D-672: co-op players' entities follow player 0's, in player order, so the k-th `Player` row
+  // is player k and a solo run allocates exactly what it did before.
+  for (const co of world.progression.coPlayers) {
+    co.handle = allocatePlayerEntity(
+      world,
+      runMaxHealthPct(world.progression),
+      runMaxHealthFlat(world.progression),
+      runMaxHealthLastTerm(world.progression),
+    );
+  }
+
   // --- Publish the run's starting ability loadout (`R-5.2`). ---
   //
   // `publishStartingLoadout` (`sim/progression/start-loadout-caller`) is called
@@ -809,6 +826,7 @@ export function createSim(deps: SimDeps): Sim {
   const world = bootstrapSim(deps);
   return {
     world,
+    coInputs: [],
     // The FSM is seeded **from** the world's current phase, so constructing it
     // never changes the world; it only takes over the writes. `getTick` reads the
     // live tick at call time (never cached), which is what makes the `R-1.16`
