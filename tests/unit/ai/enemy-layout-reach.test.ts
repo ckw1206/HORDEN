@@ -196,7 +196,18 @@ describe("enemies reach the player across the authored layouts (07 §4.4, D-451)
       );
       const { end, inside } = drive(c);
       expect(inside, `the chaser entered a blocker:\n${inside.join("\n")}`).toEqual([]);
-      const d = Math.sqrt((end.x - c.player.x) ** 2 + (end.z - c.player.z) ** 2);
+      let d = Math.sqrt((end.x - c.player.x) ** 2 + (end.z - c.player.z) ** 2);
+      // A player on a tall platform is reached at its edge (an enemy walks round it, and the attack
+      // range is measured to the footprint's edge; see enemy-vs-tall-solids.test.ts).
+      for (const p of requireRegion(c.regionId).elevation) {
+        const a = p.aabb as Box;
+        if (p.isRamp || a.maxY <= MAX_STEP_HEIGHT_M) continue;
+        if (c.player.x < a.minX || c.player.x > a.maxX) continue;
+        if (c.player.z < a.minZ || c.player.z > a.maxZ) continue;
+        const ex = Math.max(a.minX - end.x, 0, end.x - a.maxX);
+        const ez = Math.max(a.minZ - end.z, 0, end.z - a.maxZ);
+        d = Math.min(d, Math.sqrt(ex * ex + ez * ez));
+      }
       expect(d, `the chaser ended at (${end.x.toFixed(2)}, ${end.z.toFixed(2)})`).toBeLessThan(
         REACH_M,
       );

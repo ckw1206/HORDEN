@@ -168,7 +168,6 @@ describe("results by pad (R-33.10, 08 §10.2)", () => {
     const skip = vi.fn();
     const ctx: ResultsKeyContext = {
       finished: true,
-      canKeep: true,
       actions: createResultsActions(bridge),
       skip,
       ...over,
@@ -183,23 +182,18 @@ describe("results by pad (R-33.10, 08 §10.2)", () => {
     }
     expect(skip).toHaveBeenCalledTimes(4);
     expect(bridge.restartRun).not.toHaveBeenCalled();
-    expect(bridge.keepProgress).not.toHaveBeenCalled();
     expect(bridge.quitToMenu).not.toHaveBeenCalled();
   });
 
-  it("once finished, left retries, top keeps progress on the guest path and right goes to Camp", () => {
+  it("once finished, left retries, top does nothing and right goes to Camp", () => {
     const a = setup();
     expect(handleResultsPad(PAD_BUTTON.LEFT, a.ctx)).toBe(true);
     expect(a.bridge.restartRun).toHaveBeenCalledTimes(1);
     const b = setup();
-    expect(handleResultsPad(PAD_BUTTON.TOP, b.ctx)).toBe(true);
-    expect(b.bridge.keepProgress).toHaveBeenCalledTimes(1);
+    expect(handleResultsPad(PAD_BUTTON.TOP, b.ctx)).toBe(false);
     const c = setup();
     expect(handleResultsPad(PAD_BUTTON.RIGHT, c.ctx)).toBe(true);
     expect(c.bridge.quitToMenu).toHaveBeenCalledTimes(1);
-    const noKeep = setup({ canKeep: false });
-    expect(handleResultsPad(PAD_BUTTON.TOP, noKeep.ctx)).toBe(false);
-    expect(noKeep.bridge.keepProgress).not.toHaveBeenCalled();
   });
 });
 
@@ -263,10 +257,9 @@ describe("R-33.6 every menu handler reads the bindings table, not a literal key"
     });
   });
 
-  it("results: rebinding retry, keep and camp moves R, K and Esc", () => {
+  it("results: rebinding retry and camp moves R and Esc", () => {
     const ctxFor = (bridge: ReturnType<typeof fakeBridge>): ResultsKeyContext => ({
       finished: true,
-      canKeep: true,
       actions: createResultsActions(bridge),
       skip: () => undefined,
     });
@@ -285,12 +278,6 @@ describe("R-33.6 every menu handler reads the bindings table, not a literal key"
       expect(handleResultsKey(event("KeyR"), ctxFor(bridge))).toBe(false);
       expect(handleResultsKey(event("KeyY"), ctxFor(bridge))).toBe(true);
       expect(bridge.restartRun).toHaveBeenCalledTimes(1);
-    });
-    rebound("keep", { keyboard: ["KeyU"] }, () => {
-      const bridge = fakeBridge();
-      expect(handleResultsKey(event("KeyK"), ctxFor(bridge))).toBe(false);
-      expect(handleResultsKey(event("KeyU"), ctxFor(bridge))).toBe(true);
-      expect(bridge.keepProgress).toHaveBeenCalledTimes(1);
     });
     rebound("camp", { keyboard: ["KeyC"] }, () => {
       const bridge = fakeBridge();

@@ -143,6 +143,8 @@ interface CardFacts {
   readonly levelLine: string;
   readonly levelKind: LevelKind;
   readonly reachesMax?: boolean;
+  /** Levels this pick lands past the ability's MAX (0 at or below it): the badge reads MAX+N. */
+  readonly overMax?: number;
   readonly effectText: string | null;
   readonly compare: CompareRow | null;
 }
@@ -178,6 +180,7 @@ const stackable: FactsFor = (copy, id, build, t) => {
           : fill(t.levelsOfMax, { current, next: current + 1, max }),
     levelKind: current === 0 ? "new" : "level",
     reachesMax: max !== null && current + 1 >= max,
+    overMax: max !== null && current + 1 > max ? current + 1 - max : 0,
     effectText: null,
     compare: null,
   };
@@ -197,6 +200,7 @@ const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
           : fill(t.levelsOfMax, { current, next, max }),
       levelKind: "level",
       reachesMax: max !== null && next >= max,
+      overMax: max !== null && next > max ? next - max : 0,
       effectText: nextText,
       compare: {
         now: track?.effectByLevel[current] ?? fill(t.levelOnly, { level: current }),
@@ -319,7 +323,12 @@ export function buildLevelUpView(
       levelLine: facts?.levelLine ?? null,
       levelKind: facts?.levelKind ?? null,
       reachesMax: facts?.reachesMax === true,
-      maxBadge: facts?.reachesMax === true ? t.maxBadge : null,
+      maxBadge:
+        facts?.reachesMax !== true
+          ? null
+          : facts.overMax !== undefined && facts.overMax > 0
+            ? `${t.maxBadge}+${facts.overMax}`
+            : t.maxBadge,
       effectText: facts?.effectText ?? null,
       compare: facts?.compare ?? null,
       rangeLine: rangeLine(choice.rangesM?.[index], t),

@@ -97,27 +97,14 @@ function Ledger(props: { readonly rows: readonly ResultsRow[]; readonly testId: 
   );
 }
 
-/** Whether Keep progress is offered: a guest's unsaved, unmodified run outside the stress scene. */
-export function canKeepProgress(persistence: ResultsPersistence): boolean {
-  return (
-    persistence.guest &&
-    !persistence.kept &&
-    persistence.modifiedNotice === undefined &&
-    persistence.stressScene !== true
-  );
-}
-
-/** The key and pad context: the view's `canKeepProgress`, withheld once a Keep is in flight. */
+/** The key and pad context. */
 export function buildResultsKeyContext(
-  persistence: ResultsPersistence | undefined,
-  keepRequested: boolean,
   finished: boolean,
   actions: ResultsActions,
   skip: () => void,
 ): ResultsKeyContext {
   return {
     finished,
-    canKeep: persistence !== undefined && canKeepProgress(persistence) && !keepRequested,
     actions,
     skip,
   };
@@ -130,8 +117,6 @@ export function ResultsScreenView(props: {
   /** Defaults to the finished reveal. */
   readonly reveal?: RevealState;
   readonly persistence?: ResultsPersistence;
-  /** The player pressed Keep progress? (the one-shot request is in flight). */
-  readonly keepRequested?: boolean;
   readonly onSkip?: () => void;
   /** Receives the primary action, which takes initial focus (UI v2 §6). */
   readonly registerPrimary?: (element: HTMLButtonElement | null) => void;
@@ -140,17 +125,14 @@ export function ResultsScreenView(props: {
   const t = view.strings;
   const persistence = props.persistence ?? PROFILE_PATH;
   const guest = persistence.guest;
-  const keepRequested = props.keepRequested === true;
   const reveal = props.reveal ?? finishedReveal(view.essenceRows.length);
   const stage = reveal.stage;
   const ticking = stage === 2 && reveal.tick < view.essenceRows.length;
   const essenceRows = stage === 2 ? view.essenceRows.slice(0, reveal.tick) : view.essenceRows;
   const essenceTotal = ticking ? revealEssenceTotal(view, reveal.tick) : view.essenceTotal;
-  // `08` §2.5.5: on the guest path the chip renders only while an accepted conversion is in
-  // flight, never against a lane that has nothing to save.
-  const showChip = (!guest && persistence.saving) || (guest && keepRequested && !persistence.kept);
+  // The chip renders only while the run's automatic save is in flight.
+  const showChip = persistence.saving && !persistence.kept;
   const unsaved = persistence.modifiedNotice !== undefined || persistence.stressScene === true;
-  const canKeep = canKeepProgress(persistence);
   const settleLines =
     persistence.loot === undefined ? [] : buildLootSettleLines(persistence.loot, view.locale);
   const register = (element: HTMLButtonElement | null): void => {
@@ -305,9 +287,6 @@ export function ResultsScreenView(props: {
                   ))}
                 </ul>
               )}
-              {guest && view.loot.any && !persistence.kept ? (
-                <Notice text={t.unbanked} testId="results-loot-unbanked" />
-              ) : null}
             </div>
           </section>
         ) : null}
@@ -386,7 +365,6 @@ export function ResultsScreenView(props: {
         {guest && stage >= 3 && !unsaved ? (
           <div className="hz-results-notes" data-testid="results-guest-notes">
             <Notice text={t.rankKept} tone="kept" testId="results-rank-kept" />
-            {persistence.kept ? null : <Notice text={t.unbanked} testId="results-unbanked" />}
           </div>
         ) : null}
         {showChip ? (
@@ -405,31 +383,12 @@ export function ResultsScreenView(props: {
           </p>
         ) : null}
         <div className="hz-results-buttons">
-          {canKeep ? (
-            <button
-              type="button"
-              className="hz-btn"
-              data-variant="primary"
-              data-testid="results-keep"
-              disabled={keepRequested}
-              ref={register}
-              onClick={keepRequested ? undefined : () => actions.keepProgress()}
-            >
-              {keepRequested ? (
-                t.keepRequested
-              ) : (
-                <>
-                  {t.keepProgress} <InputPrompt action="keep" />
-                </>
-              )}
-            </button>
-          ) : null}
           <button
             type="button"
             className="hz-btn"
-            data-variant={canKeep ? "secondary" : "primary"}
+            data-variant="primary"
             data-testid="results-restart"
-            ref={canKeep ? undefined : register}
+            ref={register}
             onClick={() => actions.restart()}
           >
             {t.restart} <InputPrompt action="retry" />
@@ -479,7 +438,6 @@ export function ResultsScreen(props: {
   const [reveal, setReveal] = useState<RevealState>(() =>
     initialReveal(props.reduceMotion === true || osPrefersReducedMotion(), rowCount),
   );
-  const [keepRequested, setKeepRequested] = useState(false);
   const primaryButton = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -501,22 +459,12 @@ export function ResultsScreen(props: {
     () => ({
       restart: () => actions.restart(),
       mainMenu: () => actions.mainMenu(),
-      keepProgress: () => {
-        setKeepRequested(true);
-        actions.keepProgress();
-      },
     }),
     [actions],
   );
 
   const keyContext = useRef<ResultsKeyContext | null>(null);
-  keyContext.current = buildResultsKeyContext(
-    props.persistence,
-    keepRequested,
-    reveal.stage >= REVEAL_FINAL_STAGE,
-    wired,
-    skip,
-  );
+  keyContext.current = buildResultsKeyContext(reveal.stage >= REVEAL_FINAL_STAGE, wired, skip);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (keyContext.current === null) return;
@@ -550,7 +498,6 @@ export function ResultsScreen(props: {
       view={view}
       actions={wired}
       reveal={reveal}
-      keepRequested={keepRequested}
       onSkip={skip}
       {...(props.persistence === undefined ? {} : { persistence: props.persistence })}
       registerPrimary={(element) => {

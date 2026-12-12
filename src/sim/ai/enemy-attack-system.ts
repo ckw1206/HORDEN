@@ -68,6 +68,10 @@
  */
 
 import { idx } from "@/core/ecs";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { requireRegion } from "@/content/maps";
+import type { RegionDef } from "@/content/maps";
+import { enemySolidsFor, type SolidBox } from "../world";
 import type { EntityHandle } from "@/core/ecs";
 import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
 import { onTuningApplied } from "@/content/tuning";
@@ -215,6 +219,36 @@ function positionOf(sim: Sim, handle: EntityHandle): { x: number; z: number } {
   };
 }
 
+/** Tolerance when deciding the player's feet rest on a box top, metres. */
+const SUPPORT_EPS_M = 0.05;
+
+/**
+ * The tall box (a rock or platform an enemy walks round) the player stands on, or `null`.
+ * An enemy cannot climb it, so an attack's reach is measured to the box's edge, not to the
+ * player's centre: a hero on a rock stays hittable by the enemies pressed against its side.
+ */
+function playerSupportBox(sim: Sim, x: number, z: number): SolidBox | null {
+  const y = sim.world.progression.playerY;
+  if (!(y > MAX_STEP_HEIGHT_M)) return null;
+  const stage = sim.world.stage as { readonly regionId?: string };
+  if (stage.regionId === undefined) return null;
+  const solids = enemySolidsFor(requireRegion(stage.regionId as RegionDef["id"]));
+  for (let i = 0; i < solids.boxes.length; i += 1) {
+    const box = solids.boxes[i]!;
+    if (box.isRamp) continue;
+    if (Math.abs(box.maxY - y) > SUPPORT_EPS_M) continue;
+    if (x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ) return box;
+  }
+  return null;
+}
+
+/** Distance from `(x, z)` to the box's XZ footprint (zero inside it). */
+function distanceToFootprint(box: SolidBox, x: number, z: number): number {
+  const dx = x < box.minX ? box.minX - x : x > box.maxX ? x - box.maxX : 0;
+  const dz = z < box.minZ ? box.minZ - z : z > box.maxZ ? z - box.maxZ : 0;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+
 /**
  * `06` §5.1's four steps, walked once per tick over every enemy that has an AI
  * record, in ascending slot index (`R-2.11`).
@@ -260,6 +294,7 @@ function runEnemyAttacks(sim: Sim): void {
   if (targetRecord === undefined || !isActive(targetRecord, world.tick)) return;
   const targetPos = positionOf(sim, target);
   const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
+  const support = playerSupportBox(sim, targetPos.x, targetPos.z);
 
   for (let slot = 0; slot < records.length; slot += 1) {
     const record = records[slot];
@@ -293,7 +328,11 @@ function runEnemyAttacks(sim: Sim): void {
     const dx = targetPos.x - self.x;
     const dz = targetPos.z - self.z;
     const distanceSq = dx * dx + dz * dz;
-    const distance = Math.sqrt(distanceSq);
+    let distance = Math.sqrt(distanceSq);
+    if (support !== null) {
+      const toEdge = distanceToFootprint(support, self.x, self.z);
+      if (toEdge < distance) distance = toEdge;
+    }
 
     // --- `06` §5.1 step 3: the active frame. --------------------------------
     if (record.windupTicksLeft === 1) {

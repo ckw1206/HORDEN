@@ -23,7 +23,7 @@ const FINAL_BOSS = BOSS_DEFS.find((def) => def.isFinal)!;
 const R = FINAL_BOSS.capsule.radius;
 
 /** The position the stale carried-over portal position put the player at when region 3 loaded. */
-const STALE = { x: -44.6, z: -44.6 };
+const STALE = { x: 44.6, z: -44.6 };
 
 function transformWorld() {
   const placed = new Map<number, { x: number; z: number }>();

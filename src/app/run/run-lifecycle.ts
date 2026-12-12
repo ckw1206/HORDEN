@@ -215,9 +215,10 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     return true;
   }
 
-  async function settleRank(state: RunState): Promise<void> {
+  /** Returns whether the run may write at all (false: refused, the notice is already shown). */
+  async function settleRank(state: RunState): Promise<boolean> {
     const result = state.result;
-    if (result === null || refusedWrite()) return;
+    if (result === null || refusedWrite()) return false;
     try {
       const base = await deps.save.getCharacter(state.creatureId);
       if (base.load.notice !== null) deps.onNotice(base.load.notice);
@@ -229,6 +230,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     } catch {
       deps.onNotice(NOTICE_RANK_NOT_SAVED);
     }
+    return true;
   }
 
   function buildSim(runSeed: number, events: EventSink): Sim {
@@ -284,10 +286,9 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     }
   }
 
-  function keepProgress(): void {
-    const state = run;
-    if (disposed || state === null || state.result === null || state.keep !== "idle") return;
-    if (refusedWrite()) return;
+  /** Convert the finished run (Essence, unlocks, statistics) once; a failed write is retried once. */
+  function keepRun(state: RunState, retriesLeft: number): void {
+    if (disposed || state.result === null || state.keep !== "idle") return;
     state.keep = "saving";
     publish(state);
     deps.save.settleRun(state.result).then(
@@ -301,13 +302,24 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
         publish(state);
       },
       () => {
-        // The conversion did not commit: the player may ask again (`12` §8.1.2's guard
-        // makes a re-delivery safe).
+        // The conversion did not commit (`12` §8.1.2's guard makes a re-delivery safe).
         state.keep = "idle";
+        if (retriesLeft > 0) {
+          keepRun(state, retriesLeft - 1);
+          return;
+        }
         deps.onNotice(NOTICE_KEEP_FAILED);
         publish(state);
       },
     );
+  }
+
+  /** The bridge command; the results screen no longer offers it, the run end does it itself. */
+  function keepProgress(): void {
+    const state = run;
+    if (state === null || state.result === null || state.keep !== "idle") return;
+    if (refusedWrite()) return;
+    keepRun(state, 0);
   }
 
   const driver = createRunDriver(host, store, {
@@ -363,8 +375,11 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     live.result = frozen;
     live.rankStarted = true;
     void offerRecording(live, frozen);
+    // Every end path saves the run on its own: rank first, then the account half (no prompt).
     queueMicrotask(() => {
-      void settleRank(live);
+      void settleRank(live).then((writable) => {
+        if (writable && run === live) keepRun(live, 1);
+      });
     });
   });
 

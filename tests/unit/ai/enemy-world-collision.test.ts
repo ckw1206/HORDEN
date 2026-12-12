@@ -277,7 +277,7 @@ describe("enemy movement respects authored solids and bounds (R-11.8, R-3.10, R-
     expect(breach, `enemy crossed the keep-in bounds:\n${breach ?? ""}`).toBeUndefined();
   });
 
-  it("a chaser reaches a player standing on a raised platform (07 §4.4: no enemy-unreachable surface)", () => {
+  it("a chaser walks round a tall platform and presses against its edge, where the player on it is in reach", () => {
     const platform = region.elevation.find((p) => p.id === "plat_deep_north");
     expect(platform, "the authored region carries plat_deep_north").toBeDefined();
     const box = platform!.aabb as Box;
@@ -295,9 +295,12 @@ describe("enemy movement respects authored solids and bounds (R-11.8, R-3.10, R-
     expectClearPoint(scenario.enemyX, scenario.enemyZ, "the enemy spawn");
 
     const end = driveChase(scenario, CHASE_TICKS, () => {});
-    const dx = end.x - scenario.playerX;
-    const dz = end.z - scenario.playerZ;
-    expect(Math.sqrt(dx * dx + dz * dz), "the chaser climbs onto the platform").toBeLessThan(0.75);
+    // the chaser does not climb or pass through it: its centre stays outside the footprint, at the edge
+    const inside = end.x > box.minX && end.x < box.maxX && end.z > box.minZ && end.z < box.maxZ;
+    expect(inside, "the chaser does not walk through the platform").toBe(false);
+    const gapX = Math.max(box.minX - end.x, 0, end.x - box.maxX);
+    const gapZ = Math.max(box.minZ - end.z, 0, end.z - box.maxZ);
+    expect(Math.sqrt(gapX * gapX + gapZ * gapZ), "the chaser reaches the edge").toBeLessThan(1);
   });
 
   it("control: with no region set the same lane is unobstructed and the chaser reaches the player", () => {

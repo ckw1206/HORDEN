@@ -45,7 +45,9 @@ import {
   type LookSettings,
   type RunRenderer,
 } from "@/render/scene";
+import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import { playerHandleOf } from "@/sim/player";
+import { createAbilityStats, fillAbilityStats } from "@/sim/abilities";
 import type { EntityHandle } from "@/core/ids";
 import { createRunTally, type RunUiStore } from "@/ui";
 import { createRunAudio, type AudioPort, type RunAudio } from "./audio-sink";
@@ -165,6 +167,25 @@ export interface RunDriver {
 }
 
 /** Everything one run owns. */
+const CAST_DEFS: ReadonlyMap<string, (typeof ABILITY_DEFS)[number]> = new Map(
+  ABILITY_DEFS.map((def) => [def.id as string, def]),
+);
+const castStats = createAbilityStats();
+
+/** The level-scaled radius of the player's own ability `skillId` (D-652), or 0 when it has none. */
+function castRadiusM(sim: Sim, skillId: string): number {
+  const slots = sim.world.slots;
+  const def = CAST_DEFS.get(skillId);
+  if (slots === null || def === undefined) return 0;
+  for (let i = 0; i < slots.active.length; i += 1) {
+    const instance = slots.active[i];
+    if (instance !== null && instance !== undefined && instance.defId === skillId) {
+      return fillAbilityStats(def, instance.level, castStats).radiusM;
+    }
+  }
+  return 0;
+}
+
 interface ActiveRun {
   readonly sim: Sim;
   /** The sim's events: each frame drains its hit targets into the renderer's flash. */
@@ -200,6 +221,27 @@ interface ActiveRun {
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
+}
+
+const ABILITY_BY_ID = abilityDefsById(ABILITY_DEFS);
+
+/**
+ * D-652: tell the renderer which owned skills are at their maximum level, so their casts, bodies
+ * and impacts draw the max-level look. Four active slots a frame, no allocation.
+ */
+function markMaxedSkills(sim: Sim, renderer: RunRenderer): void {
+  if (renderer.setSkillMaxed === undefined) return;
+  renderer.clearSkillsMaxed?.();
+  const slots = sim.world.slots;
+  if (slots === null) return;
+  for (let i = 0; i < slots.active.length; i += 1) {
+    const instance = slots.active[i];
+    if (instance === null || instance === undefined) continue;
+    const def = ABILITY_BY_ID.get(instance.defId as string);
+    if (def !== undefined && instance.level >= def.levelMax) {
+      renderer.setSkillMaxed(instance.defId as string, true);
+    }
+  }
 }
 
 /** Build the driver. `host` is the focusable element that holds the canvas and takes input. */
@@ -376,6 +418,7 @@ export function createRunDriver(
       phaseNow === "PAUSED" || (phaseNow === "LEVEL_UP" && run.gate.hold === "none"),
     );
     store.getState().setHold(run.gate.hold);
+    markMaxedSkills(sim, run.renderer);
     run.renderer.setReducedMotion?.(deps.reduceMotion());
     if (deps.look !== undefined) run.renderer.setLook?.(deps.look());
     // A clamped delta means the gap the springs would have eased across is gone; snap the
@@ -529,7 +572,10 @@ export function createRunDriver(
         }
         renderer.flashHit?.(handle, flashInfo);
       },
-      castSkill: (info) => renderer.skillCast?.(info),
+      castSkill: (info) => {
+        info.radiusM = castRadiusM(sim, info.skillId);
+        renderer.skillCast?.(info);
+      },
       status: (info) => renderer.statusChanged?.(info),
       bankEssence: (info) => renderer.essenceBanked?.(info),
       // One record per run, like `flashInfo`: the drain runs on the render path.

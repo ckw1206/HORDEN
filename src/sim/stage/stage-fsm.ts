@@ -197,6 +197,16 @@ export interface StageFsm {
  */
 export const PORTAL_CHARGE_TICKS = secondsToTicks(0.8);
 
+/**
+ * `R-1.9` — `PORTAL_HOLD_TIME_S` in ticks (D-651): once the walk-in charge completes the portal
+ * latches and the transition fires after this many more ticks, wherever the player stands, so
+ * the vacuumed loot (`R-23.30`) has time to land. Derived once, here, from the rule's seconds.
+ */
+export const PORTAL_HOLD_TICKS = secondsToTicks(4.0);
+
+/** `R-1.9` — the walk-in charge plus the hold: `portalChargeTicks` runs `0..` this. */
+export const PORTAL_TOTAL_TICKS = PORTAL_CHARGE_TICKS + PORTAL_HOLD_TICKS;
+
 /** `R-1.6`'s wave duration in ticks. Derived once, from the rule's seconds. */
 export const WAVE_DURATION_TICKS = secondsToTicks(WAVE_DURATION_S);
 

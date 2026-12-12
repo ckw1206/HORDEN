@@ -90,6 +90,8 @@ export interface DamageInstance {
   bypassShield: boolean;
   /** `R-2.6`: true for hazard ticks (no attacker). */
   ignoresAttackerPools: boolean;
+  /** D-651: true for a lingering zone tick, which deals damage but rolls none of its ability's statuses. */
+  skipStatuses: boolean;
   /**
    * `R-6.11`: true when source and target are friendly (player↔player/summons,
    * summon↔summon, enemy↔enemy). A friendly instance is rejected at stage 0 —
@@ -138,6 +140,7 @@ export function resetDamageInstance(instance: DamageInstance): void {
   instance.critEligible = false;
   instance.bypassShield = false;
   instance.ignoresAttackerPools = false;
+  instance.skipStatuses = false;
   instance.friendlyFire = false;
   instance.working = 0;
   instance.wasCrit = false;

@@ -159,6 +159,8 @@ export interface EventPayload {
     slotIndex: number;
     targetHandle: EntityHandle;
     origin: Vec3;
+    /** The ability is at its maximum level: presentation draws its maximum-level look. */
+    maxed?: boolean;
   };
   AbilityEvolved: { abilityDefId: AbilityDefId; ingredientIds: string[]; outputId: AbilityDefId };
   UltimateUsed: { ownerHandle: EntityHandle; abilityId: AbilityDefId };

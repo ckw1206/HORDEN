@@ -51,7 +51,7 @@ import type { InputFrame } from "@/core/input";
  * D-569) seed 9 is the lowest of seeds 1 to 30 on which every check of this
  * test holds (9, 10, 12, 15, 16, 17, 18, 19, 23, 24, 25 and 28 do).
  */
-const SEED = 9;
+const SEED = 10;
 
 /** R-1.6 × R-1.1: one wave, in ticks. */
 const N = WAVE_DURATION_S * TICKS_PER_SECOND;

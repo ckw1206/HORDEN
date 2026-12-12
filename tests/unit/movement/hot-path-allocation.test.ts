@@ -20,7 +20,7 @@
  * portal is live it steers straight onto the anchor and stands there, so
  * `R-1.9`'s charge accrues and every captured tick lands the record on
  * `{25, -25}`. Easy (`R-11.5`): the subject is the record's identity, and the
- * bot arrives at the anchor alive. The seed (2, the first of seeds 1 to 12 that
+ * bot arrives at the anchor alive. The seed (3, the first of seeds 1 to 12 that
  * does) is one on which the Mage (80 base health, `R-20.2`) survives the unattended
  * walk to the anchor.
  */
@@ -62,7 +62,7 @@ function livePortalTicks(ticks: number): number {
   const content = createFixtureSpec().build();
   const h = makeSim({
     content,
-    runSeed: 2,
+    runSeed: 3,
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Easy",

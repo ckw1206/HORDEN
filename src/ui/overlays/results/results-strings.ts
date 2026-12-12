@@ -1,8 +1,7 @@
 /**
  * `ui/overlays/results/results-strings` — the results screen's copy as a keyed catalog per
- * locale (UI v2 F9). The guest-path strings `rankKept` (C3), `unbanked` (C4) and
- * `keepProgress` (C5) are the owner-ratified English of `08` §2.5.5 and §8.4, verbatim. A
- * `{name}` is a placeholder for `fill`. The zh-Hant-TW strings, C3–C5 included, are drafts
+ * locale (UI v2 F9). The guest-path string `rankKept` (C3) is the
+ * owner-ratified English of `08` §2.5.5. A `{name}` is a placeholder for `fill`. The zh-Hant-TW strings, C3–C5 included, are drafts
  * awaiting the owner's ratification (`DECISIONS.md` D-442).
  */
 
@@ -46,8 +45,6 @@ export const RESULTS_CATALOG = defineCatalog(
     zeroSourcesMany: "{count} sources at zero",
     balanceKept: "Progress kept · balance ◆ {balance}",
     /** C5, `08` §8.4 step 5. */
-    keepProgress: "Keep progress?",
-    keepRequested: "Keep progress? requested",
     saving: "Saving…",
     kept: "Progress kept",
     unlockEarned: "Earned this run",
@@ -56,7 +53,6 @@ export const RESULTS_CATALOG = defineCatalog(
     /** C3, `08` §2.5.5. */
     rankKept: "Your character's rank was kept on this device.",
     /** C4, `08` §2.5.5. */
-    unbanked: "Unlocks and Essence from this run are kept only if you choose Keep progress.",
     /** The `13` §10 stress scene saves nothing (D-557). */
     stressSceneNotice: "Stress scene: no progress from this run was saved.",
     railOutcome: "Outcome",
@@ -123,15 +119,12 @@ export const RESULTS_CATALOG = defineCatalog(
     zeroSourceOne: "1 個來源為零",
     zeroSourcesMany: "{count} 個來源為零",
     balanceKept: "進度已保留 · 餘額 ◆ {balance}",
-    keepProgress: "保留進度？",
-    keepRequested: "已要求保留進度",
     saving: "儲存中…",
     kept: "進度已保留",
     unlockEarned: "本次獲得",
     unlockNotKept: "已獲得，尚未保留",
     unlockKept: "已保留 ✓",
     rankKept: "你的角色等級已保留在這台裝置上。",
-    unbanked: "只有選擇「保留進度？」，這次冒險的解鎖與精華才會保留。",
     stressSceneNotice: "壓力測試場景：這次冒險的進度沒有儲存。",
     railOutcome: "結果",
     railStats: "數據",

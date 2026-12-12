@@ -2,7 +2,7 @@
   "tapeId": "M2-status-lab",
   "seed": 1592590338,
   "contentVersion": "feel-harness-m2",
-  "revisionNote": "Revised by branch B4 (R-16.5, R-23.13, R-23.14, R-23.15, R-22.8): the hash folds STREAM_GEAR, the run loot, the weapon type and the permanent build, so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun on linux/amd64. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-529: enemy movement resolves in the physics engine's static world and the spawn ring reads a table instead of sin/cos, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-529: enemy movement resolves in the physics engine's static world and the spawn ring reads a table instead of sin/cos, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-556: the Player row gains the stunImmunityTicksLeft column, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-578: the run loot fold gains the Mending Sigil count and the vacuum flags, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-578's atomic vacuum: the run loot fold no longer carries the two vacuum flags, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-578 moved the Lodestone and Mending Sigil rolls to their own stream, STREAM_FIND (R-23.33), which the hash folds after STREAM_GEAR, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-569: the spawn director's wave clock restarts at each region transition, SPAWN_BASE_RATE is 0.5 and the Easy multiplier 0.5, so the same tape hashes new checkpoint values.",
+  "revisionNote": "Revised by branch B4 (R-16.5, R-23.13, R-23.14, R-23.15, R-22.8): the hash folds STREAM_GEAR, the run loot, the weapon type and the permanent build, so the same recorded tape hashes new checkpoint values. Re-made with recordLabRun on linux/amd64. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-529: enemy movement resolves in the physics engine's static world and the spawn ring reads a table instead of sin/cos, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-529: enemy movement resolves in the physics engine's static world and the spawn ring reads a table instead of sin/cos, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-556: the Player row gains the stunImmunityTicksLeft column, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-578: the run loot fold gains the Mending Sigil count and the vacuum flags, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-578's atomic vacuum: the run loot fold no longer carries the two vacuum flags, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-578 moved the Lodestone and Mending Sigil rolls to their own stream, STREAM_FIND (R-23.33), which the hash folds after STREAM_GEAR, so the same tape hashes new checkpoint values. Re-made again with recordLabRun on linux/amd64 (node 26.13.0) after D-569: the spawn director's wave clock restarts at each region transition, SPAWN_BASE_RATE is 0.5 and the Easy multiplier 0.5, so the same tape hashes new checkpoint values. spawn base rate 0.5 to 0.55 and enemies now stop at tall platforms (fix/hero-on-rock-hit) spawn base rate 0.55 to 0.6 (D-663)",
   "progression": {
     "level": 1,
     "xp": 0
@@ -15,11 +15,11 @@
     },
     {
       "tick": 60,
-      "hash": "0x812c54e1a4f835f5"
+      "hash": "0xbe73bd44552e437f"
     },
     {
       "tick": 120,
-      "hash": "0x9312f725507ff64c"
+      "hash": "0x066cad805146a4bd"
     }
   ]
 }

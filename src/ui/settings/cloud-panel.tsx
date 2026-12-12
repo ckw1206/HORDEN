@@ -65,7 +65,7 @@ export interface CloudRowsProps {
 }
 
 /**
- * The Start screen's optional sign-in (D-652): a secondary button and one line of help while
+ * The Start screen's optional sign-in (D-665): a secondary button and one line of help while
  * signed out, one status line once signed in. It is shown only when cloud save is configured.
  */
 export function StartCloudEntry({
