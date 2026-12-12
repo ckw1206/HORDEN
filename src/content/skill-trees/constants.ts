@@ -46,7 +46,7 @@ export const TREE_RANK_COST_MULT: Readonly<Record<number, number>> = { 3: 1.5, 4
 /** `R-22.22` — the full clears whose Essence fills one class's tree to `TREE_POINTS_MAX`. */
 export const TREE_RUNS_TO_CAP_TARGET = 28;
 /** `R-22.22` — the least runs-to-cap in band. */
-export const TREE_RUNS_TO_CAP_MIN = 20;
+export const TREE_RUNS_TO_CAP_MIN = 18;
 /** `R-22.22` — the most runs-to-cap in band. */
 export const TREE_RUNS_TO_CAP_MAX = 34;
 /** `R-22.17` — the most guaranteed signature upgrades in the first level-up offer. */

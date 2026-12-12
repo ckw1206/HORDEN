@@ -1802,7 +1802,7 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_RANK_GATE` rank 3 / rank 4 | 8 / 14 | points in the node's direction | R-22.21 |
 | `TREE_RANK_COST_MULT` rank 3 / rank 4 | 1.5 / 2 | × | R-22.21 |
 | `TREE_RUNS_TO_CAP_TARGET` | 28 | Normal Classic full clears per class | R-22.22 |
-| `TREE_RUNS_TO_CAP_MIN` | 20 | Normal Classic full clears per class | R-22.22 |
+| `TREE_RUNS_TO_CAP_MIN` | 18 | Normal Classic full clears per class | R-22.22 |
 | `TREE_RUNS_TO_CAP_MAX` | 34 | Normal Classic full clears per class | R-22.22 |
 
 Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passives at `TREE_PASSIVE_MAX_RANK`, skills at their maximum, three keystones and three crossings; `TREE_POINTS_MAX` holds a class to a little over half of it.
@@ -1965,7 +1965,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `GOLD_REROLL_DOUBLINGS_MAX` | 4 | doublings | R-23.20 |
 | `REROLL_SHARDS` | 5 | shards | R-23.20 |
 | `GOLD_RUNS_TO_MAX_TARGET` | 30 | runs | R-23.21 |
-| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 24 / 39 | runs | R-23.21 |
+| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 22 / 39 | runs | R-23.21 |
 
 **R-23.23 — Economy model.** One modelled Normal Classic victory is a sanity figure for gold income, not R-23.21's check (that is the measured median in R-23.21's amendment): `GOLD_MODEL_KILLS` normal deaths, a mean kill amount of `GOLD_MODEL_KILL_AMOUNT_MEAN` (R-23.18's amounts weighted toward the Basic and Fast tiers), elites at R-11.18's `ELITE_RANDOM_CHANCE` of those deaths, and Gilded Imps at R-19.7's treasure weight over the rounds R-19.5 can draw it in (`EVENT_TREASURE_WEIGHT` of the catalogue's 100 total weight, rounds 2–10, so `0.25 × 9`). The model's run yields `320` round gold, `210` boss gold, `20 × 8 = 160` elite gold, `2.25 × 30 = 67` imp gold and `1,000 × 0.20 × 1.3 = 260` kill gold, about `1,017` in all; the cost of one Ultimate at `+10` against it is in the amendment below. The check is the measured median gold of the full-clear bot runs in `tests/headless/economy-pacing.test.ts`, which asserts R-23.21's band; `tools/economy-report.mjs` prints that median and the runs it implies. `GOLD_UPGRADE_BASE` was retuned against it alone (D-577).
 
