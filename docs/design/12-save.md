@@ -1219,6 +1219,8 @@ SaveBoundary (shape, already defined in 10-modules §11):
 
 ### 12.3 What must NOT be built now
 
+> **Amended 2026-12-11 (D-664):** accounts and cloud sync for the profile, settings and character records are now designed in `17-backend-and-services.md` §4 to §14 and may be built as written there. The bullets below still bind everything that doc does not cover: no analytics or telemetry, no leaderboard, no other server endpoint, and `SaveService` remains the only local writer.
+
 - **No accounts, no authentication, no session, no profile ids, no user table.**
 - **No cloud sync, no upload/download, no conflict resolution, no merge, no last-writer-wins policy across devices.** Conflict resolution is explicitly **not designed here** — it is the hard part of a future change, and designing it now would create a placeholder the MVP does not need (AGENTS.md §5).
 - **No analytics, no telemetry, no crash-reporting service, no server endpoint.** None is in the init brief (brief §20 ceiling).

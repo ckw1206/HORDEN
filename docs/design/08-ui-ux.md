@@ -109,7 +109,7 @@ Per `AGENTS.md` §5, the only legal partial state is visible-and-disabled. In th
 
 | Surface | Where | State | Label |
 |---|---|---|---|
-| **Sign in** | `Start` (N-1) | rendered, **disabled**, no handler bound | **`Sign in — not in this phase`** (exact string, §2.5) |
+| **Sign in** | `Start` (N-1) | rendered, **disabled**, no handler bound (**amended by `DECISIONS.md` D-665:** when cloud save is configured, Start shows a live Sign in with Google button instead) | **`Sign in — not in this phase`** (exact string, §2.5) |
 | **Create account** | `Start` (N-1) | rendered, **disabled**, no handler bound | **`Create account — not in this phase`** (exact string, §2.5) |
 | Locked creatures in the collection and on Camp | `CreatureCollection`, `Camp` (Begin run) | rendered, Begin run disabled on Camp | the unlock requirement text (R-15.7) |
 | Mode "Challenge" | `Camp` | shipped as its own **Challenge** segmented control, not a third mode (R-1.3's amendment, R-1.17) | `None` plus each `ChallengeDef.displayName` |

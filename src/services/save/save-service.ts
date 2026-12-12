@@ -353,6 +353,11 @@ export interface LoadResult<T> {
   readonly load: LoadOutcome;
 }
 
+/** Outcome of {@link SaveService.applyRemote}. */
+export type ApplyRemoteResult =
+  | { readonly applied: true }
+  | { readonly applied: false; readonly reason: "invalid" | "newer" | "write-failed" };
+
 /**
  * `10` §11's three members. It lives HERE, not in `core/contracts`,
  * because its signatures name `ProfileDoc` (L3) and `RunResult` (L2) and
@@ -1530,6 +1535,66 @@ export class SaveService implements SaveBoundary {
     );
     this.log({ where: "settleCharacterRank", id: charId, t5: true });
     return { written: true, charId, doc: next };
+  }
+
+  /* ================= cloud save seam (17-backend-and-services.md §8) ================= */
+
+  /** The stored envelope text of one record, for the cloud sync layer to upload; `undefined` when absent. */
+  async exportRecord(store: PrimaryStore, key: string): Promise<string | undefined> {
+    return readRecord(store, store === "characters" ? key : SAVE_LOCAL_KEY);
+  }
+
+  /** Every stored character id, for the cloud sync layer. Empty when the store is unreadable. */
+  async listCharacterIds(): Promise<string[]> {
+    try {
+      const keys = await runTx(["characters"], "readonly", (tx) =>
+        tx.objectStore("characters").getAllKeys(),
+      );
+      return keys.filter((k): k is string => typeof k === "string");
+    } catch (error) {
+      this.log({ where: "listCharacterIds", failed: String(error) });
+      return [];
+    }
+  }
+
+  /**
+   * Install a downloaded envelope as the local record. The remote text is untrusted input: it runs
+   * the same parse, integrity, version, migration and validation steps as a local load
+   * (`attemptRecord`) and is refused when any fails, so a bad or newer cloud record never touches
+   * the local one. An accepted record is written through the normal rotation writer on the store's
+   * serial queue, which promotes the record it replaces into the backup slot (so the losing copy of
+   * a conflict stays recoverable), then the cache is reinstalled. Callers apply only at safe points
+   * (boot, camp), never during a run.
+   */
+  async applyRemote(
+    store: PrimaryStore,
+    key: string,
+    rawEnvelope: string,
+  ): Promise<ApplyRemoteResult> {
+    const options =
+      store === "profile"
+        ? this.profileAttemptOptions()
+        : store === "settings"
+          ? this.settingsAttemptOptions()
+          : this.characterAttemptOptions();
+    const attempt = attemptRecord<object>(rawEnvelope, options);
+    if (!attempt.ok) {
+      this.log({ where: "applyRemote", store, refused: attempt.fail, detail: attempt.detail });
+      return { applied: false, reason: attempt.fail === "newer" ? "newer" : "invalid" };
+    }
+    const recordKey = store === "characters" ? key : SAVE_LOCAL_KEY;
+    if (store === "settings") await this.flushSettings();
+    try {
+      await this.serializeOnTail(store, () =>
+        this.writeRecordWithRotation(store, recordKey, attempt.doc),
+      );
+    } catch (error) {
+      this.log({ where: "applyRemote", store, writeFailed: String(error) });
+      return { applied: false, reason: "write-failed" };
+    }
+    if (store === "profile") await this.load();
+    else if (store === "settings") await this.loadSettings();
+    return { applied: true };
   }
 
   /**

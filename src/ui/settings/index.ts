@@ -36,3 +36,24 @@ export {
 } from "./controls-data";
 export type { ControlBinding, ControlsStrings } from "./controls-data";
 export { ControlsList } from "./controls-list";
+export {
+  CloudConflictDialog,
+  CloudRows,
+  StartCloudEntry,
+  privacyHref,
+  termsHref,
+} from "./cloud-panel";
+export { CLOUD_CATALOG, cloudStrings } from "./cloud-strings";
+export type { CloudStrings } from "./cloud-strings";
+export { CLOUD_IDLE_STATE } from "./cloud-view";
+export type {
+  CloudChoice,
+  CloudConflictSide,
+  CloudConflictView,
+  CloudFact,
+  CloudFactKey,
+  CloudMessage,
+  CloudPort,
+  CloudSyncStatus,
+  CloudUiState,
+} from "./cloud-view";

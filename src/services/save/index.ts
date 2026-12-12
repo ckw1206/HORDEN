@@ -23,6 +23,7 @@ export {
   SettingsWriteRefusedError,
   SETTINGS_DEBOUNCE_MS,
   rewriteCharacterKeys,
+  type ApplyRemoteResult,
   type CharacterRankWrite,
   type ContentIdMigration,
   type LaneDEventKind,

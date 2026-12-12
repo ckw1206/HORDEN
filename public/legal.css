@@ -1,0 +1,264 @@
+/* The legal pages (terms.html, privacy.html), styled with the HORDEN design system.
+   The tokens below are copied from src/ui/root/ui-tokens.ts; tests/cloud/legal-pages.test.ts
+   fails if one drifts. Fonts come from the same self-hosted files as the game. */
+@font-face {
+  font-family: "Noto Sans TC";
+  src: url("fonts/NotoSansTC-subset.woff2") format("woff2");
+  font-weight: 500 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cinzel";
+  src: url("fonts/Cinzel-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --hz-ink: #14122b;
+  --hz-ink-soft: #5c5270;
+  --hz-cream: #fff6ee;
+  --hz-sky-top: #2f3d7a;
+  --hz-sky-mid: #6f78b8;
+  --hz-sky-horizon: #f1d8b6;
+  --hz-gold-light: #ffe680;
+  --hz-gold: #ffd45e;
+  --hz-gold-deep: #e0a040;
+  --hz-earth: #d1ac60;
+  --hz-warm: #fff0d6;
+  --hz-sand: #e3d5b4;
+  --hz-bark: #a9783f;
+  --hz-danger: #ff4a2e;
+  --hz-focus: #2e8a42;
+  --hz-radius-sm: 4px;
+  --hz-radius-md: 6px;
+  --hz-space-2: 8px;
+  --hz-space-3: 12px;
+  --hz-space-4: 16px;
+  --hz-space-5: 24px;
+  --hz-space-6: 32px;
+  --hz-shadow-panel: 0 2px 0 rgba(20, 18, 43, 0.35), 0 6px 14px rgba(20, 18, 43, 0.22);
+  --hz-bevel-raised:
+    inset 0 1px 0 color-mix(in srgb, white 70%, transparent), inset 0 -2px 0 rgba(20, 18, 43, 0.18);
+  --hz-bevel-gold: inset 0 2px 0 var(--hz-gold-light), inset 0 -3px 0 var(--hz-bark);
+  --hz-bevel-sunken: inset 0 2px 3px rgba(20, 18, 43, 0.28);
+  --hz-font-ui:
+    "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", system-ui, sans-serif;
+  --hz-font-display: "Cinzel", "Noto Sans TC", Georgia, serif;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--hz-sky-top);
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--hz-ink);
+  font: 500 16px/1.6 var(--hz-font-ui);
+  -webkit-font-smoothing: antialiased;
+  background: linear-gradient(var(--hz-sky-top), var(--hz-sky-mid) 45%, var(--hz-sky-horizon)) fixed;
+}
+.page {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: var(--hz-space-6) var(--hz-space-4) 48px;
+}
+.mark {
+  margin: 0 0 var(--hz-space-4);
+  text-align: center;
+  font: 700 40px/1 var(--hz-font-display);
+  letter-spacing: 0.14em;
+  color: var(--hz-gold);
+  text-shadow:
+    -2px -2px 0 var(--hz-ink),
+    2px -2px 0 var(--hz-ink),
+    -2px 2px 0 var(--hz-ink),
+    2px 2px 0 var(--hz-ink),
+    0 4px 0 var(--hz-ink);
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hz-space-2);
+  align-items: center;
+  margin-bottom: var(--hz-space-4);
+}
+.tabs .spacer {
+  flex: 1;
+}
+.tabs a,
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 18px;
+  font: 700 14px/20px var(--hz-font-ui);
+  color: var(--hz-ink);
+  text-decoration: none;
+  cursor: pointer;
+  background: linear-gradient(var(--hz-cream), var(--hz-warm));
+  border: 2px solid var(--hz-ink);
+  border-radius: var(--hz-radius-sm);
+  box-shadow: var(--hz-bevel-raised);
+}
+.tabs a:hover,
+.tabs button:hover {
+  background: linear-gradient(var(--hz-cream), var(--hz-sand));
+}
+.tabs a[aria-current="page"],
+.tabs button[aria-pressed="true"] {
+  background: linear-gradient(var(--hz-gold-light), var(--hz-gold) 55%, var(--hz-gold-deep));
+  box-shadow: var(--hz-bevel-gold);
+}
+.tabs a:focus-visible,
+.tabs button:focus-visible,
+.foot a:focus-visible,
+.doc a:focus-visible {
+  outline: 3px solid var(--hz-focus);
+  outline-offset: 2px;
+}
+.doc {
+  background: var(--hz-cream);
+  border: 2px solid var(--hz-ink);
+  border-radius: var(--hz-radius-md);
+  box-shadow:
+    var(--hz-shadow-panel),
+    inset 0 0 0 3px var(--hz-cream),
+    inset 0 0 0 4px var(--hz-earth);
+  margin-bottom: var(--hz-space-5);
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hz-space-2);
+  padding: 6px var(--hz-space-4);
+  background: linear-gradient(var(--hz-gold-light), var(--hz-gold));
+  border-bottom: 2px solid var(--hz-ink);
+  border-radius: 4px 4px 0 0;
+}
+.bar h1 {
+  margin: 0;
+  flex: 1;
+  font: 900 18px/24px var(--hz-font-ui);
+}
+.stamp {
+  font: 700 13px/20px var(--hz-font-ui);
+}
+.body {
+  padding: var(--hz-space-5) var(--hz-space-5) var(--hz-space-4);
+}
+.draft {
+  margin: 0 0 var(--hz-space-5);
+  padding: var(--hz-space-3);
+  background: var(--hz-warm);
+  border: 2px solid var(--hz-ink);
+  border-left: 6px solid var(--hz-danger);
+  border-radius: var(--hz-radius-sm);
+  box-shadow: var(--hz-bevel-sunken);
+  font-size: 14px;
+}
+section {
+  margin: 0 0 var(--hz-space-5);
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--hz-space-3);
+  margin: 0 0 var(--hz-space-2);
+  font: 900 18px/1.3 var(--hz-font-ui);
+}
+h2 .n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font: 900 14px/1 var(--hz-font-ui);
+  background: linear-gradient(var(--hz-gold-light), var(--hz-gold));
+  border: 2px solid var(--hz-ink);
+  border-radius: var(--hz-radius-sm);
+  box-shadow: var(--hz-bevel-raised);
+}
+p {
+  margin: 0 0 var(--hz-space-3);
+}
+ul {
+  margin: 0 0 var(--hz-space-3);
+  padding-left: 1.4em;
+}
+li {
+  margin-bottom: 6px;
+}
+a {
+  color: #8a3b12;
+  text-underline-offset: 2px;
+}
+mark.ph {
+  padding: 0 4px;
+  color: var(--hz-ink);
+  background: var(--hz-gold-light);
+  border-bottom: 2px solid var(--hz-danger);
+  border-radius: 2px;
+  font-weight: 700;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 var(--hz-space-3);
+  font-size: 15px;
+  border: 2px solid var(--hz-ink);
+}
+th,
+td {
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--hz-sand);
+}
+th {
+  background: var(--hz-sand);
+  font-weight: 900;
+}
+.foot {
+  text-align: center;
+  font-weight: 700;
+}
+.foot a {
+  color: var(--hz-ink);
+}
+/* The game's Noto subset holds only the characters the game uses, so Chinese legal text uses one system face throughout instead of mixing. */
+:lang(zh-Hant) {
+  --hz-font-ui:
+    "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", system-ui, sans-serif;
+}
+/* Language: with no script both show; legal.js sets data-lang on <html>. */
+html[data-lang="en"] [lang="zh-Hant"],
+html[data-lang="zh"] [lang="en"] {
+  display: none;
+}
+@media (max-width: 560px) {
+  .body {
+    padding: var(--hz-space-4);
+  }
+  .mark {
+    font-size: 30px;
+  }
+}
+@media print {
+  body {
+    background: #fff;
+  }
+  .tabs,
+  .foot {
+    display: none;
+  }
+  .doc {
+    box-shadow: none;
+  }
+}

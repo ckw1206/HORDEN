@@ -13,6 +13,8 @@ import type { ResetProgressOutcome, RunDifficulty, SettingsModel, UiScale } from
 import { Confirm, formatNumber, LaterShelf, LocaleMenu, Notice } from "../root/kit";
 import { subscribeTabStep, useViewportHeight } from "../store";
 import type { SettingsStore } from "../store/settings-store";
+import { CloudRows, privacyHref, SettingsCaption, termsHref } from "./cloud-panel";
+import type { CloudPort } from "./cloud-view";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
 import {
@@ -58,6 +60,8 @@ export interface SettingsPanelViewProps {
   readonly progress?: ProgressControls;
   /** The viewport's height, for the UI scale the run applies (`08` §11.1); unclamped when omitted. */
   readonly viewportHeight?: number;
+  /** The cloud-save port; its rows show in Progress when given (hub only). */
+  readonly cloud?: CloudPort | undefined;
 }
 
 interface ToggleProps {
@@ -415,6 +419,7 @@ interface RowsProps {
   readonly strings: SettingsStrings;
   readonly progress?: ProgressControls | undefined;
   readonly viewportHeight?: number | undefined;
+  readonly cloud?: CloudPort | undefined;
 }
 
 /** `R-15.14` — the line a failed or refused reset shows; each says that nothing was erased. */
@@ -425,7 +430,7 @@ const FAILURE_KEY: Readonly<Record<ResetProgressFailure, keyof SettingsStrings>>
 };
 
 /** `R-15.14` — the reset button and its confirm; the safe choice holds focus when it opens. */
-function ProgressRows({ strings, progress }: RowsProps) {
+function ProgressRows({ strings, progress, cloud, settings }: RowsProps) {
   const helpId = "hz-set-reset-progress-help";
   const help =
     progress === undefined
@@ -472,6 +477,14 @@ function ProgressRows({ strings, progress }: RowsProps) {
           onConfirm={progress.confirm}
         />
       ) : null}
+      {cloud === undefined ? null : (
+        <CloudRows
+          port={cloud}
+          locale={settings.locale}
+          privacyUrl={privacyHref(import.meta.env.BASE_URL)}
+          termsUrl={termsHref(import.meta.env.BASE_URL)}
+        />
+      )}
     </>
   );
 }
@@ -494,6 +507,7 @@ export function SettingsPanelView({
   onSection,
   progress,
   viewportHeight,
+  cloud,
 }: SettingsPanelViewProps) {
   const strings = settingsStrings(settings.locale);
   const Rows = ROWS[section];
@@ -509,7 +523,11 @@ export function SettingsPanelView({
           {strings.heading}
         </h2>
         <span className="hz-settings-caption" data-testid="settings-caption">
-          {strings.caption}
+          {cloud === undefined ? (
+            strings.caption
+          ) : (
+            <SettingsCaption port={cloud} locale={settings.locale} fallback={strings.caption} />
+          )}
         </span>
       </header>
       <div className="hz-window-body">
@@ -536,6 +554,7 @@ export function SettingsPanelView({
               inRun={inRun}
               strings={strings}
               progress={progress}
+              cloud={cloud}
               viewportHeight={viewportHeight}
             />
           </div>
@@ -585,6 +604,8 @@ export interface SettingsPanelProps {
   readonly onResetProgress?: () => Promise<ResetProgressOutcome>;
   /** `R-15.14` — the profile is unwritable this session, so the reset is disabled with a reason. */
   readonly resetUnwritable?: boolean;
+  /** The cloud-save port, when cloud save is configured. */
+  readonly cloud?: CloudPort | undefined;
 }
 
 /** The panel bound to a settings store and a port; the section and the reset dialog are local view state. */
@@ -594,6 +615,7 @@ export function SettingsPanel({
   inRun,
   onResetProgress,
   resetUnwritable = false,
+  cloud,
 }: SettingsPanelProps) {
   const settings = useStore(store, (state) => state.settings);
   const actions = useMemo(() => createSettingsActions(store, port), [store, port]);
@@ -614,6 +636,7 @@ export function SettingsPanel({
       viewportHeight={viewportHeight}
       section={section}
       onSection={setSection}
+      cloud={cloud}
       {...(progress === undefined ? {} : { progress })}
     />
   );

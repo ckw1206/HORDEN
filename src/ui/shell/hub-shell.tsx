@@ -41,7 +41,7 @@ import {
   type HubState,
   type HubStore,
 } from "../store";
-import { appliedUiScale } from "../settings";
+import { appliedUiScale, CloudConflictDialog, type CloudPort } from "../settings";
 import type { SettingsStore } from "../store/settings-store";
 import { TopBar } from "./top-bar";
 
@@ -136,6 +136,8 @@ export interface HubShellProps {
   readonly characters?: readonly CharacterDef[];
   /** The heartwood effects by id, for the Tree tab's node card (`R-22.7`); the app reads them from the sim registry. */
   readonly heartwoods?: Readonly<Record<string, HeartwoodInfo>>;
+  /** Cloud save (`17` §8); absent when it is not configured, and the hub is then unchanged. */
+  readonly cloud?: CloudPort | undefined;
 }
 
 /** The screen `state.screen` names, wired to the store and the port. Hook-free: the markup depends only on its props. */
@@ -148,6 +150,7 @@ export function HubScreens({
   onBeginRun,
   characters = CHARACTER_DEFS,
   heartwoods = NO_HEARTWOODS,
+  cloud,
   regions,
   locale,
   armorySeenUid = -1,
@@ -164,7 +167,7 @@ export function HubScreens({
   };
   if (state.screen === "start" || state.screen === "boot") {
     return (
-      <StartScreen onPlay={state.play} locale={locale} onLocale={onLocale}>
+      <StartScreen onPlay={state.play} locale={locale} onLocale={onLocale} cloud={cloud}>
         {state.screen === "boot" ? (
           <BootGate
             load={async () => {
@@ -248,6 +251,7 @@ export function HubScreens({
       {tab === "statistics" && state.profile !== null ? (
         <StatisticsScreen statistics={state.profile.statistics} locale={locale} />
       ) : null}
+      {cloud === undefined ? null : <CloudConflictDialog port={cloud} locale={locale} />}
       {tab === "settings" ? (
         <SettingsScreen
           settings={{
@@ -256,6 +260,7 @@ export function HubScreens({
             onResetProgress: () => port.resetProgress(),
             resetUnwritable: !port.isSaveWritable(),
           }}
+          cloud={cloud}
         />
       ) : null}
     </div>

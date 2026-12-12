@@ -20,6 +20,7 @@ import {
   LocaleMenu,
   type Locale,
 } from "../root/kit";
+import { StartCloudEntry, type CloudPort } from "../settings";
 import { startStrings } from "./start-strings";
 
 export interface StartScreenProps {
@@ -29,6 +30,8 @@ export interface StartScreenProps {
   readonly locale?: Locale;
   /** The language menu's pick; the menu is not drawn without it. */
   readonly onLocale?: (locale: Locale) => void;
+  /** Cloud save (D-665): when given, an optional Sign in with Google replaces the two disabled account entries. */
+  readonly cloud?: CloudPort | undefined;
   /** The Boot body, shown in place of the window body while Boot runs. */
   readonly children?: ReactNode;
 }
@@ -37,6 +40,7 @@ export function StartScreen({
   onPlay,
   locale = DEFAULT_LOCALE,
   onLocale,
+  cloud,
   children,
 }: StartScreenProps) {
   const strings = startStrings(locale);
@@ -87,14 +91,18 @@ export function StartScreen({
               <p className="hz-start-helper" data-testid="start-helper">
                 {strings.helper}
               </p>
-              <LaterShelf
-                locale={locale}
-                testId="start-later"
-                items={[
-                  { label: strings.signIn, testId: "start-sign-in" },
-                  { label: strings.createAccount, testId: "start-create-account" },
-                ]}
-              />
+              {cloud === undefined ? (
+                <LaterShelf
+                  locale={locale}
+                  testId="start-later"
+                  items={[
+                    { label: strings.signIn, testId: "start-sign-in" },
+                    { label: strings.createAccount, testId: "start-create-account" },
+                  ]}
+                />
+              ) : (
+                <StartCloudEntry port={cloud} locale={locale} />
+              )}
             </>
           )}
         </div>

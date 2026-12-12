@@ -3319,3 +3319,23 @@
 - **Moved:** `golden.bin`, `rich.bin` (a few more `restorePlayerHealth` steps so the denser run survives to the end), the two lab recordings, the xplat survival pins, the stress-scene pin, `RANGED_FRAMES_SHA256`, the loss seed (2) and mid-build winning seed (1) of `challenge-reward`, `STALE` of `boss-spawn-fallback`.
 - **Known limit:** local avoidance cannot leave a concave notch where a rock touches a platform (for example `rock_outer_05` against `plat_outer_south`); a chaser can pin there. No player can be trapped there.
 - **Reversal:** `SEES_ENEMY` back to `GROUP_STATIC`, `enemySolidsFor` back to the obstacles only, drop the support-box reach, `SPAWN_BASE_RATE` 0.5, re-record the pins.
+
+## D-664: backend phase 1 is Google sign-in plus cloud save on hosted Supabase
+
+- **Date:** 2026-12-11. **Accepted by the owner 2026-12-11** with the answers in `17` §13. **Design:** `17-backend-and-services.md` §4 to §13.
+- **Source:** owner approval (2026-12-11) to build a backend in the order Google sign-in with cloud save, server-verified leaderboards by seed replay, telemetry, co-op. Hosting prices in §5 are from memory and must be checked before the owner commits money; this decision was made from memory where research would be required.
+- **Decision:** Phase 1 uses hosted Supabase (Google OAuth with PKCE, Postgres, row-level security). The game stays a static bundle at `horden.kylelabs.site`. The server stores opaque `SaveEnvelope` rows per (user, store, key) with a server revision and compare-and-set writes through one RPC. `SaveService` remains the only local writer (R-18.8); downloaded envelopes enter through `SaveService.applyRemote`, which runs the normal load pipeline. Local is authoritative during play; reconcile only at boot and the camp screen. A diverged profile is resolved by a player prompt with the loser backed up locally; settings are last-writer-wins. Sign-in is optional and the game works offline.
+- **Why:** it is the smallest design that delivers cross-device progress without running a server, keeps the sim and save format untouched, and leaves phase 2 (a replay verifier on the Mac M4 reading a `runs` table) additive.
+- **Not decided here:** telemetry and co-op; the privacy page text.
+- **Amends on acceptance:** `12-save.md` §12.3 ("no accounts, no cloud sync"), `19-client-security.md` §3 and §9 (CSP `connect-src`, public anon key), `10-modules.md` (new `services/cloud` layer row).
+- **Reversal:** do not build; or delete the backend project. Local saves are unaffected because the client never depends on the cloud.
+
+## D-665: the Start screen carries an optional Sign in with Google when cloud save is configured
+
+- **Date:** 2026-12-11. **Owner request** (Kyle): add a sign-in option to the welcome page.
+- **Decision:** `08` §2.4, §2.5.1 and §2.5.4 made the Start screen's Sign in and Create account entries disabled, labelled "not in this phase", and forbade a `signIn()` on the hub store or a `ShellScreen` member for it. When cloud save is configured (`VITE_SUPABASE_URL` and the anon key are set), the Start screen replaces those two entries with one secondary **Sign in with Google** button and a line of help ("Optional: keep your progress across devices."); once signed in it shows "Signed in. Cloud save is on." When cloud save is not configured the screen is unchanged, including the two disabled entries. Google sign-in creates the account on first use, so "Create account" has no separate entry.
+- **What stays:** Play is still the one primary, focused control and needs no account. The button calls the `CloudPort` (`17` §8), not the hub store: there is still no `signIn` member on `HubStore` or `ShellScreen`, and sign-in is not a screen or route (it is a redirect and back). The enforcement of §2.5.4 is therefore kept in substance: the absence of a store member.
+- **Also fixed with it:** a record that did not exist locally at the last reconcile (for example a profile first written after signing in) is now offered to the cloud with base revision 0 by `uploadDirty`, so it no longer waits for the next boot.
+- **Supersedes:** `08` §2.4's Start rows, §2.5.1's "Sign in — not in this phase" strings and §10.2's skipped-in-tab-order row, only when cloud save is configured.
+- **Reversal:** unset the two variables, or revert the commit.
+
