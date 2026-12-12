@@ -156,22 +156,11 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
   });
 });
 
-describe("the unbanked notice (08 §2.5)", () => {
-  it("08 §2.5: an unconverted guest run's panel carries the unbanked notice; a kept run's does not", () => {
-    expect(html({ loot: LEDGER, persistence: GUEST })).toContain(
-      'data-testid="results-loot-unbanked"',
-    );
+describe("no unbanked notice (the run saves itself)", () => {
+  it("the loot panel never carries an unbanked notice, kept or not", () => {
+    expect(html({ loot: LEDGER, persistence: GUEST })).not.toContain("results-loot-unbanked");
     expect(html({ loot: LEDGER, persistence: { ...GUEST, kept: true } })).not.toContain(
       "results-loot-unbanked",
     );
-  });
-
-  it("08 §2.5: a run that collected nothing has nothing to bank, so the panel carries no notice", () => {
-    const out = html({
-      loot: { items: [], emberShards: 0, aetherCores: 0, gold: 0, mendingSigils: 0 },
-      persistence: GUEST,
-    });
-    expect(out).toContain('data-testid="results-loot"');
-    expect(out).not.toContain("results-loot-unbanked");
   });
 });

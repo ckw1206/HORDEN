@@ -107,7 +107,6 @@ describe("section 33 constants pinned to the rulebook", () => {
         "reroll",
         "banish",
         "skip",
-        "keep",
         "retry",
         "camp",
         "tabPrev",
