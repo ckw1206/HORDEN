@@ -4,6 +4,7 @@
  * locked and its abilities when it is owned; the tab has no select or launch control; the text
  * has one definition in `UNLOCK_DEFS`; the screen has no canvas and imports no `sim`.
  */
+import { Bestiary } from "@/ui/hub/bestiary/bestiary";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement, ReactNode } from "react";
@@ -22,7 +23,7 @@ function expand(node: ReactNode, out: El[] = []): El[] {
   }
   if (typeof node !== "object" || node === null || !("props" in node)) return out;
   const el = node as El;
-  if (typeof el.type === "function") {
+  if (typeof el.type === "function" && el.type !== Bestiary) {
     return expand((el.type as (props: unknown) => ReactNode)(el.props), out);
   }
   if (typeof el.type !== "symbol") out.push(el);
@@ -122,13 +123,12 @@ describe("CreatureCollection (08 §4.2, R-15.7)", () => {
     expect(bar?.props["aria-valuemax"]).toBe(3);
   });
 
-  it("UI v3 §5.3: the details window is captioned Read-only and the Bestiary shelf entry is not in this phase", () => {
+  it("UI v3 §5.3: the details window is captioned Read-only and the Bestiary replaces the Later shelf", () => {
     const els = expand(screenOf(["emberling"], "emberling"));
     const cap = els.find((e) => e.props["data-testid"] === "collection-readonly");
     expect(textOf(cap)).toBe("Read-only");
-    expect(textOf(els.find((e) => e.props["data-testid"] === "later-bestiary"))).toContain(
-      "Bestiary — not in this phase",
-    );
+    expect(els.some((e) => e.type === Bestiary)).toBe(true);
+    expect(els.some((e) => e.props["data-testid"] === "later-bestiary")).toBe(false);
   });
 
   it("the chip is a plain element: no canvas on the screen", () => {

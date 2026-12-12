@@ -3,26 +3,24 @@
  * A grid of creature chips over the "owned / total" progress line; selecting a chip shows the
  * same details window as Camp, read-only. The tab never launches a run and never changes
  * Camp's selection: it has no Select or Begin run control at all, and which chip it shows is
- * this component's own state. The Bestiary (UI v2 F4) is a Later-shelf entry (`08` §2.4).
+ * this component's own state. The Bestiary (UI v2 F4, D-667) sits under the chips.
  */
 
 import { useState } from "react";
 import { CreatureDetails } from "../creature-details";
 import { CollectionChips } from "./collection-chips";
-import { DEFAULT_LOCALE, Glyph, LaterShelf, type Locale } from "../../root/kit";
-import { collectionProgress, hubStrings, type HubStrings } from "../hub-strings";
+import { DEFAULT_LOCALE, Glyph, type Locale } from "../../root/kit";
+import { Bestiary } from "../bestiary/bestiary";
+import { collectionProgress, hubStrings } from "../hub-strings";
 import type { CreatureCardView } from "../hub-view";
-
-/** The Later-shelf entries of this tab (`08` §2.4). */
-export function collectionLater(strings: HubStrings) {
-  return [{ label: strings.bestiaryNotInPhase, testId: "later-bestiary" }];
-}
 
 export interface CreatureCollectionViewProps {
   readonly cards: readonly CreatureCardView[];
   /** The chip whose details are shown. */
   readonly viewedId: string;
   readonly onView: (creatureId: string) => void;
+  /** The Bestiary ids this device has seen. */
+  readonly seen?: readonly string[];
   /** The settings store's locale; English when absent. */
   readonly locale?: Locale;
 }
@@ -31,6 +29,7 @@ export function CreatureCollectionView({
   cards,
   viewedId,
   onView,
+  seen = [],
   locale = DEFAULT_LOCALE,
 }: CreatureCollectionViewProps) {
   const strings = hubStrings(locale);
@@ -77,7 +76,7 @@ export function CreatureCollectionView({
             strings={strings}
             autofocus
           />
-          <LaterShelf locale={locale} testId="collection-later" items={collectionLater(strings)} />
+          <Bestiary seen={seen} locale={locale} />
         </div>
       </section>
       {card === undefined ? null : <CreatureDetails card={card} strings={strings} readOnly />}
@@ -88,9 +87,11 @@ export function CreatureCollectionView({
 /** The tab with its own "which chip is shown" state, starting on the first creature. */
 export function CreatureCollection({
   cards,
+  seen,
   locale,
 }: {
   readonly cards: readonly CreatureCardView[];
+  readonly seen?: readonly string[];
   readonly locale?: Locale;
 }) {
   const [viewedId, setViewedId] = useState(cards[0]?.id ?? "");
@@ -99,6 +100,7 @@ export function CreatureCollection({
       cards={cards}
       viewedId={viewedId}
       onView={setViewedId}
+      {...(seen === undefined ? {} : { seen })}
       {...(locale === undefined ? {} : { locale })}
     />
   );

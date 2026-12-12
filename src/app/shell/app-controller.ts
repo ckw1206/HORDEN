@@ -308,6 +308,13 @@ export function createAppController(deps: AppControllerDeps): AppController {
         saveWritable: () => writable && deps.scenario === undefined,
         saveRefusalNotice: () => refusalNotice,
         settings: () => settings.read(),
+        onEnemySeen: (id) => {
+          // A scripted run is not a real run, and an unwritable save keeps nothing (D-667).
+          if (deps.scenario !== undefined || !writable) return;
+          const next = [...new Set([...settings.read().bestiarySeen, id])].sort();
+          settingsStore.getState().update({ bestiarySeen: next });
+          port.writeSettings({ bestiarySeen: next });
+        },
         onNotice: deps.onNotice,
         ...(deps.onRunRecorded === undefined ? {} : { onRunRecorded: deps.onRunRecorded }),
         ...(deps.build === undefined ? {} : { build: deps.build }),

@@ -1493,6 +1493,32 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
         to: undefined,
       });
     }
+    // D-667: optional and additive; keep the well-formed ids, sorted and unique, capped.
+    let bestiarySeen: string[] | undefined;
+    if (hasOwn(raw, "bestiarySeen")) {
+      const rawSeen = raw["bestiarySeen"];
+      const ids = Array.isArray(rawSeen)
+        ? [
+            ...new Set(
+              rawSeen.filter(
+                (id): id is string => typeof id === "string" && /^[a-z][a-z0-9_]{0,47}$/.test(id),
+              ),
+            ),
+          ]
+            .sort()
+            .slice(0, 64)
+        : [];
+      if (!Array.isArray(rawSeen) || ids.length !== rawSeen.length) {
+        repairs.push({
+          path: "settings.bestiarySeen",
+          action: "out-of-grammar-defaulted",
+          rule: LOOK_SETTINGS_RULE,
+          from: rawSeen,
+          to: ids,
+        });
+      }
+      if (ids.length > 0) bestiarySeen = ids;
+    }
     const flag = (key: "bloom" | "damageNumbers"): boolean => {
       if (!hasOwn(raw, key)) {
         repairs.push({
@@ -1532,6 +1558,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       ["damageNumbers", damageNumbers],
       ["cameraDistance", cameraDistance],
     ];
+    if (bestiarySeen !== undefined) entries.push(["bestiarySeen", bestiarySeen]);
     if (graphicsQuality !== undefined && graphicsQuality !== null) {
       entries.push(["graphicsQuality", graphicsQuality]);
     }
@@ -1544,6 +1571,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       [
         ...SETTINGS_DECLARED,
         "armorySeenUid",
+        "bestiarySeen",
         "graphicsQuality",
         "threatMarkers",
         "lowHealthWarning",

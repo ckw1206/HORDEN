@@ -154,12 +154,15 @@ export function HubScreens({
   regions,
   locale,
   armorySeenUid = -1,
+  bestiarySeen,
 }: HubShellProps & {
   readonly state: HubState;
   readonly regions: readonly string[];
   readonly locale: Locale;
   /** `SettingsModel.armorySeenUid`: items with a higher uid are new in the Armory. */
   readonly armorySeenUid?: number;
+  /** `SettingsModel.bestiarySeen`: the Bestiary entries this device has met. */
+  readonly bestiarySeen?: readonly string[];
 }) {
   const onLocale = (next: Locale): void => {
     settingsStore.getState().update({ locale: next });
@@ -221,7 +224,13 @@ export function HubScreens({
           }}
         />
       ) : null}
-      {tab === "collection" ? <CreatureCollection cards={cards} locale={locale} /> : null}
+      {tab === "collection" ? (
+        <CreatureCollection
+          cards={cards}
+          locale={locale}
+          {...(bestiarySeen === undefined ? {} : { seen: bestiarySeen })}
+        />
+      ) : null}
       {tab === "armory" && state.profile !== null ? (
         <Armory
           port={port}
@@ -288,6 +297,7 @@ export function HubShell(props: HubShellProps) {
   const inputMethod = useInput((s) => s.method);
   const uiScale = useStore(props.settingsStore, (s) => s.settings.uiScale);
   const armorySeenUid = useStore(props.settingsStore, (s) => s.settings.armorySeenUid);
+  const bestiarySeen = useStore(props.settingsStore, (s) => s.settings.bestiarySeen);
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
   const zoom = hubScale(viewportWidth, viewportHeight, appliedUiScale(uiScale, viewportHeight));
@@ -375,6 +385,7 @@ export function HubShell(props: HubShellProps) {
         regions={regions}
         locale={locale}
         armorySeenUid={armorySeenUid}
+        bestiarySeen={bestiarySeen}
       />
     </div>
   );

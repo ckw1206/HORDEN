@@ -24,6 +24,7 @@
  *   and the run seed, and its snapshot is pushed into the store with the frame's other figures.
  */
 
+import type { BestiaryTracker } from "./bestiary-tracker";
 import type { InputFrame } from "@/core/input";
 import type { EventSink, RunResultSummary, RunUiBridge, UiProjection } from "@/core/contracts";
 import {
@@ -111,6 +112,8 @@ export interface RunDriverDeps {
   readonly now?: () => number;
   /** The look-and-feel settings, read live like `reduceMotion` (`R-28.15`, `R-29.14`, `R-24.16`, `R-4.14`); the defaults when absent. */
   readonly look?: () => LookSettings;
+  /** D-667: notes the Bestiary entries each published frame shows; none when absent. */
+  readonly bestiary?: BestiaryTracker;
   /** A new u32 run seed, from the session RNG (R-1.2). */
   readonly newSeed: () => number;
   /**
@@ -425,6 +428,7 @@ export function createRunDriver(
     // rig instead (`09` §5.2).
     if (drawDt < rawDeltaSeconds) run.renderer.resetView?.();
     const snapshot = publishRenderSnapshot(sim, run.loop.alpha);
+    deps.bestiary?.observe(snapshot);
     run.renderer.draw(snapshot, drawDt, input);
     run.audio?.frame(snapshot, drawDt, input.aimYaw, sim.world.run.phase === "PAUSED");
     run.reactions.update(snapshot, input.aimYaw, drawDt);

@@ -196,6 +196,8 @@ export interface SettingsModel {
   readonly threatMarkers: boolean;
   /** D-666 — a red vignette (pulse unless reduced motion) under 30% health. */
   readonly lowHealthWarning: boolean;
+  /** D-667 — the Bestiary ids (enemy, elite and boss ids) this device has seen in a run, sorted. */
+  readonly bestiarySeen: readonly string[];
   /** `R-14.11` — reduced motion on or off. */
   readonly reducedMotion: boolean;
   /** `R-11.5` — the difficulty the next run starts at. */

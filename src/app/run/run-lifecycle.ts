@@ -21,6 +21,7 @@
  *   that could not be read): the save is left as it is and the load's notice is shown again.
  */
 
+import { createBestiaryTracker } from "./bestiary-tracker";
 import type { EventSink, RunDifficulty, RunSetup, RunUiBridge } from "@/core/contracts";
 import type { GearLevelled } from "@/content/gear";
 import type { TreeAllocation } from "@/content/skill-trees";
@@ -78,6 +79,8 @@ export interface RunLifecycleDeps extends Pick<
    * the render reduced-motion flag is re-read every frame (`R-4.6`).
    */
   readonly settings: () => SettingsModel;
+  /** D-667: a Bestiary entry seen for the first time on this device; the owner saves it. */
+  readonly onEnemySeen?: (id: string) => void;
   /** A non-blocking player-facing line. */
   readonly onNotice: (text: string) => void;
   /** Leave the run for the main menu. Supplied by the shell, which owns the menu. */
@@ -327,6 +330,11 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     createInput: deps.createInput,
     reduceMotion: () => deps.settings().reducedMotion,
     look: deps.settings,
+    ...(deps.onEnemySeen === undefined
+      ? {}
+      : {
+          bestiary: createBestiaryTracker(() => deps.settings().bestiarySeen, deps.onEnemySeen),
+        }),
     newSeed: deps.newSeed,
     requestFrame: deps.requestFrame,
     cancelFrame: deps.cancelFrame,

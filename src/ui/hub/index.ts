@@ -5,12 +5,7 @@ export { CreatureDetails, RosterStrip } from "./creature-details";
 export type { RosterStripProps } from "./creature-details";
 export { SettingsScreen } from "./settings-screen";
 export type { SettingsScreenProps } from "./settings-screen";
-export {
-  COLLECTION_CSS,
-  collectionLater,
-  CreatureCollection,
-  CreatureCollectionView,
-} from "./collection";
+export { COLLECTION_CSS, CreatureCollection, CreatureCollectionView } from "./collection";
 export type { CreatureCollectionViewProps } from "./collection";
 export { ARMORY_CSS, Armory } from "./armory";
 export type { ArmoryProps } from "./armory";
