@@ -56,6 +56,8 @@ export interface CastRecord {
   targetHandle: number;
   /** The skill is at its maximum level. */
   maxed: boolean;
+  /** The cast's level-scaled radius, metres; `0` until the run driver fills it (D-652). */
+  radiusM: number;
 }
 
 /** What one queued impact event carries to the renderer (`R-28`): its cause and the handle it is about. One reused record. */
@@ -177,7 +179,15 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   const castPos = new Float64Array(capacity * 3);
   const castTarget = new Float64Array(capacity);
   const castMaxed = new Uint8Array(capacity);
-  const castRecord: CastRecord = { skillId: "", x: 0, y: 0, z: 0, targetHandle: 0, maxed: false };
+  const castRecord: CastRecord = {
+    skillId: "",
+    x: 0,
+    y: 0,
+    z: 0,
+    targetHandle: 0,
+    maxed: false,
+    radiusM: 0,
+  };
   const impactKinds = new Uint8Array(capacity);
   const impactHandles = new Float64Array(capacity);
   const impactRecord: ImpactRecord = { cause: 0, handle: 0 };
@@ -328,6 +338,7 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
         castRecord.z = castPos[i * 3 + 2]!;
         castRecord.targetHandle = castTarget[i]!;
         castRecord.maxed = castMaxed[i] === 1;
+        castRecord.radiusM = 0;
         cast(castRecord);
       }
       casts = 0;

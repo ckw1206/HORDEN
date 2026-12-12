@@ -349,22 +349,10 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     await flush();
     const lifecycle = h.controller.activeRun()!;
     expect(lifecycle.store.getState().result?.outcome).toBe("abandoned");
-    // The guest settle: the rank only, once, keyed to the creature that played (`12` §8.1.2).
+    // The run end saves on its own: the rank once, keyed to the creature that played, then the
+    // account half once (`12` §8.1.2), with no prompt.
     expect(h.save.rankWrites).toHaveLength(1);
     expect(h.save.rankWrites[0]!.id).toBe("emberling");
-    expect(h.save.settles).toHaveLength(0);
-    expect(h.save.profile.currency.essenceBalance).toBe(50);
-    expect(lifecycle.persistence()).toEqual({ guest: true, saving: false, kept: false });
-
-    // Frames after the results never settle again.
-    h.run(300);
-    await flush();
-    expect(h.save.rankWrites).toHaveLength(1);
-
-    // Keep progress? settles the run once and reports it kept, with the balance it committed
-    // (`08` §8.4 step 3, §2.5.5).
-    lifecycle.bridge.keepProgress();
-    await flush();
     expect(h.save.settles).toHaveLength(1);
     expect(h.save.settles[0]!.runSeed).toBe(SEEDS[0]);
     expect(lifecycle.persistence()).toEqual({
@@ -373,6 +361,12 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
       kept: true,
       balance: 50 + FAKE_BANKED,
     });
+
+    // Frames after the results never settle again.
+    h.run(300);
+    await flush();
+    expect(h.save.rankWrites).toHaveLength(1);
+    expect(h.save.settles).toHaveLength(1);
 
     // Camp: the run is disposed and the hub shows the profile as the run left it.
     lifecycle.bridge.quitToMenu();
@@ -385,7 +379,7 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     expect(h.controller.hubStore.getState().essenceBalance).toBe(50 + FAKE_BANKED);
   });
 
-  it("R-23.8, R-23.17: Keep progress hands the settle's cap report to the results persistence", async () => {
+  it("R-23.8, R-23.17: the automatic save hands the settle's cap report to the results persistence", async () => {
     const loot = {
       added: [],
       salvaged: [
@@ -404,13 +398,10 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     h.endRun();
     await flush();
     const lifecycle = h.controller.activeRun()!;
-    expect(lifecycle.persistence().loot).toBeUndefined();
-    lifecycle.bridge.keepProgress();
-    await flush();
     expect(lifecycle.persistence().loot).toBe(loot);
   });
 
-  it("quit without keeping returns the profile unchanged, and the run's rank is still written", async () => {
+  it("quitting to Camp after the run ends returns the saved profile, rank and Essence both written", async () => {
     const h = createHarness();
     await h.walkToModeSelect("emberling", "classic");
     h.begin();
@@ -419,8 +410,8 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     h.controller.activeRun()!.bridge.quitToMenu();
     await flush();
     expect(h.save.rankWrites).toHaveLength(1);
-    expect(h.save.settles).toHaveLength(0);
-    expect(h.controller.hubStore.getState().essenceBalance).toBe(50);
+    expect(h.save.settles).toHaveLength(1);
+    expect(h.controller.hubStore.getState().essenceBalance).toBe(50 + FAKE_BANKED);
     expect(h.controller.hubStore.getState().screen).toBe("camp");
   });
 
@@ -441,24 +432,22 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
   });
 });
 
-describe("Keep progress? settles the most recent run once (`12` §8.1.2, R-15.4)", () => {
-  it("a second click on the same run is a no-op, in flight and after it committed", async () => {
+describe("the run end settles the most recent run once (`12` §8.1.2, R-15.4)", () => {
+  it("a repeated bridge keep request is a no-op, in flight and after the automatic save committed", async () => {
     const h = createHarness();
     await h.walkToModeSelect("emberling", "classic");
     h.begin();
     h.endRun();
     await flush();
     const bridge = h.controller.activeRun()!.bridge;
-    bridge.keepProgress();
-    bridge.keepProgress(); // while the first is in flight
-    await flush();
+    expect(h.save.settles).toHaveLength(1);
     bridge.keepProgress(); // after it committed
     await flush();
     expect(h.save.settles).toHaveLength(1);
     expect(h.save.profile.currency.essenceBalance).toBe(50 + FAKE_BANKED);
   });
 
-  it("before the run has ended, Keep progress does nothing", async () => {
+  it("before the run has ended, nothing is saved", async () => {
     const h = createHarness();
     await h.walkToModeSelect("emberling", "classic");
     h.begin();
@@ -468,20 +457,21 @@ describe("Keep progress? settles the most recent run once (`12` §8.1.2, R-15.4)
     expect(h.save.settles).toHaveLength(0);
   });
 
-  it("after a Retry, Keep progress reaches the new run, which has no result yet", async () => {
+  it("after a Retry, the new run has saved nothing until it ends", async () => {
     const h = createHarness();
     await h.walkToModeSelect("emberling", "classic");
     h.begin();
     h.endRun();
     await flush();
     const bridge = h.controller.activeRun()!.bridge;
+    expect(h.save.settles).toHaveLength(1);
     bridge.restartRun();
     bridge.keepProgress();
     await flush();
-    expect(h.save.settles).toHaveLength(0);
+    expect(h.save.settles).toHaveLength(1);
   });
 
-  it("a commit that fails shows a notice, leaves the action available, and a retry succeeds", async () => {
+  it("a commit that fails once is retried automatically, with no notice", async () => {
     const h = createHarness();
     h.save.failSettlesRemaining = 1;
     await h.walkToModeSelect("emberling", "classic");
@@ -489,15 +479,23 @@ describe("Keep progress? settles the most recent run once (`12` §8.1.2, R-15.4)
     h.endRun();
     await flush();
     const lifecycle = h.controller.activeRun()!;
-    lifecycle.bridge.keepProgress();
+    expect(h.notices).not.toContain(NOTICE_KEEP_FAILED);
+    expect(h.save.settles).toHaveLength(2);
+    expect(lifecycle.persistence().kept).toBe(true);
+    expect(h.save.profile.currency.essenceBalance).toBe(50 + FAKE_BANKED);
+  });
+
+  it("a commit that fails twice shows a notice and leaves the run unsaved", async () => {
+    const h = createHarness();
+    h.save.failSettlesRemaining = 2;
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
     await flush();
+    const lifecycle = h.controller.activeRun()!;
     expect(h.notices).toContain(NOTICE_KEEP_FAILED);
     expect(lifecycle.persistence().kept).toBe(false);
     expect(h.save.profile.currency.essenceBalance).toBe(50);
-    lifecycle.bridge.keepProgress();
-    await flush();
-    expect(h.save.settles).toHaveLength(2);
-    expect(lifecycle.persistence().kept).toBe(true);
   });
 });
 
@@ -516,14 +514,12 @@ describe("a refused save stays unwritten (`12` §7.3, §8.4)", () => {
   ];
 
   for (const [name, outcome, line] of REFUSED) {
-    it(`${name}: the notice shows at boot, and neither the rank nor Keep progress writes`, async () => {
+    it(`${name}: the notice shows at boot, and neither the rank nor the run settle writes`, async () => {
       const h = createHarness({ save: createFakeSave({ outcome }) });
       await h.walkToModeSelect("emberling", "classic");
       expect(h.notices).toContain(line);
       h.begin();
       h.endRun();
-      await flush();
-      h.controller.activeRun()!.bridge.keepProgress();
       await flush();
       expect(h.save.rankWrites).toHaveLength(0);
       expect(h.save.settles).toHaveLength(0);
@@ -537,8 +533,6 @@ describe("a refused save stays unwritten (`12` §7.3, §8.4)", () => {
     await h.walkToModeSelect("emberling", "classic");
     h.begin();
     h.endRun();
-    await flush();
-    h.controller.activeRun()!.bridge.keepProgress();
     await flush();
     expect(h.save.rankWrites).toHaveLength(1);
     expect(h.save.settles).toHaveLength(1);

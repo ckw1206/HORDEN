@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createRunSim, P1_RUN_SETUP } from "@/app/run";
 import { executeCommand } from "@/app/dev/admin/commands";
 import { restoreDefaults } from "@/app/dev/admin/overrides";
+import { ABILITY_DEFS } from "@/content/abilities";
 import { MAX_ENEMIES_ALIVE } from "@/content/balance";
 import type { InputFrame } from "@/core/input";
 import { stepSimulation, type Sim } from "@/sim";
@@ -158,5 +159,53 @@ describe("debug commands", () => {
     executeCommand(sim, { kind: "jumpToTime", seconds: 123 });
     expect(sim.world.run.runTimeS).toBe(123);
     step(sim, 5);
+  });
+
+  it("sets a skill to a level, grants it first, and maxes all owned skills", () => {
+    const sim = fresh();
+    const active = () => (sim.world.slots?.active ?? []).filter((x) => x !== null).map((x) => x!);
+    const r = executeCommand(sim, { kind: "setSkillLevel", abilityId: "cinder_bolt", level: 4 });
+    expect(r.ok).toBe(true);
+    expect(active().find((x) => x.defId === "cinder_bolt")?.level).toBe(4);
+    expect(
+      executeCommand(sim, { kind: "setSkillLevel", abilityId: "cinder_bolt", level: 2 }).ok,
+    ).toBe(false);
+    expect(executeCommand(sim, { kind: "maxAllSkills" }).ok).toBe(true);
+    for (const x of active()) expect(x.level).toBe(5);
+  });
+
+  it("sets the player level, heals, and steps to the next wave", () => {
+    const sim = fresh();
+    expect(executeCommand(sim, { kind: "setLevel", level: 12 }).ok).toBe(true);
+    expect(sim.world.progression.level).toBe(12);
+    expect(executeCommand(sim, { kind: "setLevel", level: 5 }).ok).toBe(true);
+    expect(sim.world.progression.level).toBe(5);
+    expect(executeCommand(sim, { kind: "healFull" }).ok).toBe(true);
+    step(sim, 1);
+    const before = sim.world.stage.waveIndex;
+    const wave = executeCommand(sim, { kind: "nextWave" });
+    if (wave.ok) expect(sim.world.stage.waveIndex).toBe(before + 1);
+  });
+
+  it("learns any skill directly and replaces the last slot when slots are full", () => {
+    const sim = fresh();
+    const active = () =>
+      (sim.world.slots?.active ?? []).filter((x) => x !== null).map((x) => x!.defId as string);
+    for (const id of [
+      "cinder_bolt",
+      "frost_shard",
+      "creeping_blight",
+      "storm_lash",
+      "stone_spike",
+    ]) {
+      executeCommand(sim, { kind: "learnSkill", abilityId: id });
+    }
+    const full = active();
+    expect(executeCommand(sim, { kind: "learnSkill", abilityId: full[0]! }).ok).toBe(false);
+    const other = ABILITY_DEFS.find((d) => !d.isUltimate && !full.includes(d.id as string))!;
+    const r = executeCommand(sim, { kind: "learnSkill", abilityId: other.id as string });
+    expect(r.ok).toBe(true);
+    expect(active()).toContain(other.id);
+    expect(active()[0]).toBe(full[0]);
   });
 });

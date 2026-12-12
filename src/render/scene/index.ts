@@ -155,6 +155,8 @@ export {
   createBakedOutlineMaterial,
   createBakedToonMaterial,
   patchBakedSkinShader,
+  TREASURE_GLOW,
+  type BakedGlow,
 } from "./baked-skin";
 export { createEnemyActors } from "./enemy-actors";
 export type { EnemyActors, LoadEnemyModel } from "./enemy-actors";

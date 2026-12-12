@@ -12,9 +12,11 @@ import type { UpgradeDef } from "./types";
 export const newFlameNova: UpgradeDef = {
   id: "up_new_flame_nova" as UpgradeDef["id"],
   name: "Flame Nova",
-  description: "Every 6 s, a ring of fire bursts around you (6 m radius) and may burn foes.",
+  description:
+    "Every 6 s, a ring of fire bursts around you (6 m radius) and may burn foes. The ground keeps burning for 3 s.",
   nameZhHant: "烈焰新星",
-  descriptionZhHant: "每 6 秒以你為中心爆發半徑 6 公尺的火環，並可能點燃敵人。",
+  descriptionZhHant:
+    "每 6 秒以你為中心爆發半徑 6 公尺的火環，並可能點燃敵人；地面會持續燃燒 3 秒。",
   iconId: "ico_flame_nova",
   category: "NewAbility",
   rarity: "Rare",

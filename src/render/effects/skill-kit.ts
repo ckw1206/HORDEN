@@ -339,6 +339,8 @@ export interface SkillCast {
   hasTarget: boolean;
   /** The skill is at its maximum level: draw its maximum-level look. */
   maxed: boolean;
+  /** The cast's level-scaled radius, metres; `0` when the caller has none (D-652). */
+  radiusM: number;
 }
 
 /** One hit of the skill on one target. */

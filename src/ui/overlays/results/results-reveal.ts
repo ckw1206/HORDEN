@@ -1,6 +1,6 @@
 /**
  * `ui/overlays/results/results-reveal` — the reveal sequence of `08` §8.4 as a pure state
- * machine: headline, stat roll-up, Essence ticking into its total, unlock cards, actions.
+ * machine: headline, then every card (stats, Essence, loot, recap) together with the actions.
  * Any key or click skips to the end; under reduced motion the sequence starts finished, so
  * the totals show instantly (`08` §12). Nothing here is a gate: the screen's exit buttons
  * are live in every state.
@@ -33,10 +33,8 @@ export function initialReveal(reduceMotion: boolean, essenceRowCount: number): R
 /** The next state; the Essence step first ticks its rows in one by one. */
 export function nextReveal(state: RevealState, essenceRowCount: number): RevealState {
   if (state.stage >= REVEAL_FINAL_STAGE) return state;
-  if (state.stage === 2 && state.tick < essenceRowCount) {
-    return { stage: 2, tick: state.tick + 1 };
-  }
-  return { stage: state.stage + 1, tick: state.stage + 1 === 2 ? 0 : state.tick };
+  // The headline shows first; then every card appears together, fully filled in.
+  return finishedReveal(essenceRowCount);
 }
 
 /** How long to wait before {@link nextReveal}, or `null` once finished. */

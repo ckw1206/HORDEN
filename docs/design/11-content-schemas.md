@@ -330,6 +330,7 @@ interface AbilityDef {
   angleDeg: number;                  // deg; default DIRECTIONAL_CONE_DEG; cone/arc half-angle (R-5.6)
   areaDurationS: number;             // s; default 0; >0 makes the shape a persistent zone
   areaTickIntervalS: number;         // s; default 0.5; zone tick cadence (R-5.13)
+  lingerDamageMult?: number;         // optional; an aoe_burst with areaDurationS > 0 leaves a zone ticking this fraction of the burst's damage (D-651)
 
   // --- 2.5 delivery and motion ---
   deliveryKind: DeliveryKind;        // registry key (§4.1 of 04); no switch outside the registry (R-10.14)

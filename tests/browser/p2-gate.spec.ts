@@ -1059,30 +1059,21 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       bankedSkip,
       "the skip Essence on the results ledger is exactly the round-end skips of the run",
     ).toBe((drive.roundSkipped + surface.roundSkipped) * SKIP_ESSENCE);
-    await expect(page.getByTestId("results-unbanked")).toBeVisible();
-    await shot(page, "P2-results.png");
-    const savedBefore = await profileRecord(page);
-    writeFileSync(
-      resolve(ARTIFACTS, "P2-saved-before.json"),
-      `${JSON.stringify(savedBefore ?? { absent: true }, null, 2)}\n`,
-      "utf8",
-    );
-    expect(
-      savedBefore,
-      "a first launch has no committed profile record at all (`12` §7.1 F1 writes nothing for an absent record), so no stored balance exists before Keep",
-    ).toBeNull();
-    await page.getByTestId("results-keep").click();
+    await expect(page.getByTestId("results-keep")).toHaveCount(0);
+    // The run end saves on its own: no Keep progress? prompt exists, the kept chip just appears.
     await expect(page.getByTestId("results-kept")).toBeVisible({ timeout: 30_000 });
+    await shot(page, "P2-results.png");
     const savedAfter = await profileRecord(page);
     writeFileSync(
       resolve(ARTIFACTS, "P2-saved-after.json"),
       `${JSON.stringify(savedAfter, null, 2)}\n`,
       "utf8",
     );
-    if (savedAfter === null) throw new Error("Keep committed no profile record at all");
-    expect(storedEssence(savedAfter), "Keep writes the earned Essence into IndexedDB, once").toBe(
-      earned,
-    );
+    if (savedAfter === null) throw new Error("The run end committed no profile record at all");
+    expect(
+      storedEssence(savedAfter),
+      "the run end writes the earned Essence into IndexedDB, once",
+    ).toBe(earned);
     await page.getByTestId("results-main-menu").click();
     await expect(page.getByTestId("camp")).toBeVisible();
     const kept = await hubEssence(page);
@@ -1102,7 +1093,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     );
     await page.getByTestId("tab-camp").click();
 
-    // (f) Vacuity: a run that is not kept credits nothing it was not asked to keep.
+    // (f) A second run is saved the same way and adds its own Essence on top.
     await beginRunFromCamp(page);
     await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
     await page.locator("[data-game-host]").focus();
@@ -1128,17 +1119,20 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     const earnedB = await resultsEssence(page);
     expect(
       earnedB,
-      "the unkept run earned Essence, so an unchanged balance is not vacuous",
+      "the second run earned Essence, so a changed balance is not vacuous",
     ).toBeGreaterThan(0);
+    await expect(page.getByTestId("results-kept")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("results-main-menu").click();
     await expect(page.getByTestId("camp")).toBeVisible();
-    expect(await hubEssence(page), "no Keep click means the balance is unchanged").toBe(kept);
+    expect(await hubEssence(page), "the second run's Essence is added on its own").toBe(
+      kept + earnedB,
+    );
     await page.reload();
     await openCamp(page);
-    expect(await hubEssence(page), "the balance is unchanged after reload").toBe(kept);
+    expect(await hubEssence(page), "the balance persists after reload").toBe(kept + earnedB);
 
     mergeCounters({
-      save: { earnedKept: earned, balanceAfterKeep: kept, earnedNotKept: earnedB },
+      save: { earnedKept: earned, balanceAfterKeep: kept, earnedSecondRun: earnedB },
     });
     assertNoErrors(diagnostics);
   });

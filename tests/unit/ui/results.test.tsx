@@ -21,13 +21,7 @@ import {
   type RevealState,
 } from "@/ui/overlays";
 import { resultsStrings } from "@/ui/overlays/results/results-strings";
-import {
-  handleResultsKey,
-  handleResultsPad,
-  type ResultsKeyEvent,
-} from "@/ui/overlays/results/results-actions";
-import { buildResultsKeyContext } from "@/ui/overlays/results/results-screen";
-import { PAD_BUTTON } from "@/services/input";
+import { handleResultsKey, type ResultsKeyEvent } from "@/ui/overlays/results/results-actions";
 import type { BuildPick } from "@/ui/store";
 import { createRunUiStore, RunUiProvider } from "@/ui/store";
 import { byTestId, fakeBridge, plain, projection, summary } from "./fixtures";
@@ -48,7 +42,6 @@ function screen(
   opts: {
     reveal?: RevealState;
     persistence?: ResultsPersistence;
-    keepRequested?: boolean;
     bridge?: ReturnType<typeof fakeBridge>;
   } = {},
 ) {
@@ -59,7 +52,6 @@ function screen(
     actions: createResultsActions(bridge),
     ...(opts.reveal ? { reveal: opts.reveal } : {}),
     ...(opts.persistence ? { persistence: opts.persistence } : {}),
-    ...(opts.keepRequested ? { keepRequested: true } : {}),
   };
   return { props, bridge, html: plain(renderToString(<ResultsScreenView {...props} />)), view };
 }
@@ -337,7 +329,7 @@ describe("reveal sequence (08 §8.4, §12)", () => {
     expect(html).toContain("results-main-menu");
   });
 
-  it("steps through headline, stats, ticking Essence, unlocks, actions and then stops", () => {
+  it("shows the headline, then every card together and stops", () => {
     const n = 3;
     let state: RevealState = { stage: 0, tick: 0 };
     const seen: string[] = [];
@@ -345,7 +337,7 @@ describe("reveal sequence (08 §8.4, §12)", () => {
       seen.push(`${state.stage}:${state.tick}`);
       state = nextReveal(state, n);
     }
-    expect(seen).toEqual(["0:0", "1:0", "2:0", "2:1", "2:2", "2:3"].concat(["3:3"]));
+    expect(seen).toEqual(["0:0"]);
     expect(state).toEqual(finishedReveal(n));
     expect(nextReveal(state, n)).toEqual(state);
   });
@@ -400,120 +392,50 @@ describe("actions (08 §8.4 step 5, §8.5)", () => {
   });
 });
 
-describe("guest path (08 §2.5.5, §8.4)", () => {
-  it("offers Keep progress? and calls the bridge exactly once", () => {
-    const { props, bridge, html } = screen({}, { persistence: GUEST });
-    expect(html).toContain("Keep progress?");
-    const [button] = byTestId(ResultsScreenView(props), "results-keep");
-    (button?.props["onClick"] as () => void)();
-    props.actions.keepProgress();
-    props.actions.keepProgress();
-    expect(bridge.keepProgress).toHaveBeenCalledTimes(1);
+describe("guest path (08 §2.5.5): the run saves itself, with no Keep progress? prompt", () => {
+  it("never offers a Keep progress? button, on either path", () => {
+    for (const html of [screen({}, { persistence: GUEST }).html, screen().html]) {
+      expect(html).not.toContain("results-keep");
+      expect(html).not.toContain("Keep progress?");
+      expect(html).not.toContain("results-unbanked");
+    }
   });
 
-  it("never offers Keep progress? on the profile path", () => {
-    const { html } = screen();
-    expect(html).not.toContain("results-keep");
-    expect(html).not.toContain("Keep progress?");
-  });
-
-  it("shows the C3 and C4 notices beside the actions, and no Saving chip", () => {
+  it("shows the rank notice, and the Saving chip only while the automatic save is in flight", () => {
     const { html } = screen({ unlocksEarned: ["aquafin"] }, { persistence: GUEST });
     expect(html).toContain("Your character&#x27;s rank was kept on this device.");
-    expect(html).toContain(
-      "Unlocks and Essence from this run are kept only if you choose Keep progress.",
-    );
-    expect(html).not.toContain("Saving…");
     expect(html).not.toContain("results-saving");
-    expect(html).toContain("Earned, not kept yet");
-    // UI v3 §5.8: the unkept unlock card is dashed; once kept it is not.
-    expect(html).toContain('data-state="unkept">');
+    const saving = screen({}, { persistence: { ...GUEST, saving: true } });
+    expect(saving.html).toContain("Saving…");
     const kept = screen(
       { unlocksEarned: ["aquafin"] },
       { persistence: { guest: true, saving: false, kept: true } },
-    ).html;
-    expect(kept).not.toContain('data-state="unkept">');
-  });
-
-  it("the profile path shows neither notice", () => {
-    const { html } = screen();
-    expect(html).not.toContain("results-rank-kept");
-    expect(html).not.toContain("results-unbanked");
-  });
-
-  it("once requested the button is disabled and a Saving chip shows only while in flight", () => {
-    const requested = screen({}, { persistence: GUEST, keepRequested: true });
-    expect(requested.html).toContain("Saving…");
-    const [button] = byTestId(ResultsScreenView(requested.props), "results-keep");
-    expect(button?.props["disabled"]).toBe(true);
-    expect(button?.props["onClick"]).toBeUndefined();
-
-    const kept = screen(
-      { unlocksEarned: ["aquafin"] },
-      { persistence: { ...GUEST, kept: true }, keepRequested: true },
     );
     expect(kept.html).not.toContain("Saving…");
+    expect(kept.html).not.toContain('data-state="unkept">');
     expect(kept.html).toContain(RESULTS_EXTRA_STRINGS.kept);
-    expect(kept.html).not.toContain("results-unbanked");
-    expect(kept.html).not.toContain('results-keep"');
   });
 
-  it("the stress scene says nothing was saved, offers no Keep progress? and never claims the rank was kept (D-557)", () => {
+  it("the stress scene says nothing was saved and never claims the rank was kept (D-557)", () => {
     const { html } = screen({}, { persistence: { ...GUEST, stressScene: true } });
     expect(html).toContain("results-modified");
     expect(html).toContain("Stress scene: no progress from this run was saved.");
-    expect(html).not.toContain("results-keep");
     expect(html).not.toContain("results-rank-kept");
-    expect(html).not.toContain("results-unbanked");
     expect(html).not.toContain("kept on this device");
     expect(resultsStrings("zh-Hant-TW").stressSceneNotice).not.toBe(
       resultsStrings("en-US").stressSceneNotice,
     );
   });
 
-  it("the key and pad context offers Keep progress only outside the stress scene (D-557)", () => {
-    const keep = (persistence: ResultsPersistence, how: "key" | "pad") => {
-      const bridge = fakeBridge();
-      const ctx = buildResultsKeyContext(
-        persistence,
-        false,
-        true,
-        createResultsActions(bridge),
-        () => {},
-      );
-      if (how === "pad") handleResultsPad(PAD_BUTTON.TOP, ctx);
-      else
-        handleResultsKey(
-          {
-            key: "k",
-            code: "KeyK",
-            repeat: false,
-            ctrlKey: false,
-            altKey: false,
-            metaKey: false,
-            onButton: false,
-            preventDefault() {},
-          },
-          ctx,
-        );
-      return bridge.keepProgress;
-    };
-    for (const how of ["key", "pad"] as const) {
-      expect(keep({ ...GUEST, stressScene: true }, how)).not.toHaveBeenCalled();
-      expect(keep({ ...GUEST, stressScene: false }, how)).toHaveBeenCalledTimes(1);
-    }
-  });
-
-  it("Keep progress? is the one primary on the guest path; Retry is on the profile path", () => {
+  it("Retry is the one primary action", () => {
     const variant = (html: string, id: string) =>
       new RegExp(`data-variant="(\\w+)"[^>]*data-testid="${id}"`).exec(html)?.[1];
     const guest = screen({}, { persistence: GUEST }).html;
-    expect(variant(guest, "results-keep")).toBe("primary");
-    expect(variant(guest, "results-restart")).toBe("secondary");
+    expect(variant(guest, "results-restart")).toBe("primary");
     expect(variant(screen().html, "results-restart")).toBe("primary");
   });
 
-  it("the exits stay live whether or not Keep progress? is pressed", () => {
+  it("the exits stay live and never ask the bridge to keep anything", () => {
     const { props, bridge } = screen({}, { persistence: GUEST });
     props.actions.restart();
     props.actions.mainMenu();
@@ -642,7 +564,7 @@ describe("keys (UI v2 §6, 08 §10.2)", () => {
     };
     return { e, prevented: () => prevented };
   };
-  function ctx(finished: boolean, canKeep = false) {
+  function ctx(finished: boolean) {
     const bridge = fakeBridge();
     let skipped = 0;
     return {
@@ -650,7 +572,6 @@ describe("keys (UI v2 §6, 08 §10.2)", () => {
       skipped: () => skipped,
       ctx: {
         finished,
-        canKeep,
         actions: createResultsActions(bridge),
         skip: () => {
           skipped += 1;
@@ -660,7 +581,7 @@ describe("keys (UI v2 §6, 08 §10.2)", () => {
   }
 
   it("while revealing, any key only advances; R never retries (advancing never activates)", () => {
-    const c = ctx(false, true);
+    const c = ctx(false);
     for (const key of ["r", "k", "Escape", "x"]) handleResultsKey(ev(key).e, c.ctx);
     expect(c.skipped()).toBe(4);
     expect(c.bridge.restartRun).not.toHaveBeenCalled();
@@ -674,23 +595,20 @@ describe("keys (UI v2 §6, 08 §10.2)", () => {
     expect(c.skipped()).toBe(0);
   });
 
-  it("once finished, R retries, K keeps (guest only) and Esc goes to Camp", () => {
-    const c = ctx(true, true);
+  it("once finished, R retries and Esc goes to Camp; K does nothing", () => {
+    const c = ctx(true);
     handleResultsKey(ev("R").e, c.ctx);
-    handleResultsKey(ev("k").e, c.ctx);
+    const k = ev("k");
+    expect(handleResultsKey(k.e, c.ctx)).toBe(false);
+    expect(k.prevented()).toBe(false);
     handleResultsKey(ev("Escape").e, c.ctx);
     expect(c.bridge.restartRun).toHaveBeenCalledTimes(1);
-    expect(c.bridge.keepProgress).toHaveBeenCalledTimes(1);
+    expect(c.bridge.keepProgress).not.toHaveBeenCalled();
     expect(c.bridge.quitToMenu).toHaveBeenCalledTimes(1);
-    const profile = ctx(true, false);
-    const k = ev("k");
-    expect(handleResultsKey(k.e, profile.ctx)).toBe(false);
-    expect(k.prevented()).toBe(false);
-    expect(profile.bridge.keepProgress).not.toHaveBeenCalled();
   });
 
   it("drops repeats, chords and Tab", () => {
-    const c = ctx(true, true);
+    const c = ctx(true);
     for (const e of [
       ev("r", { repeat: true }).e,
       ev("r", { ctrlKey: true }).e,
@@ -703,7 +621,7 @@ describe("keys (UI v2 §6, 08 §10.2)", () => {
   });
 
   it("matches the physical position, not the produced character (`08` §10.2)", () => {
-    const c = ctx(true, true);
+    const c = ctx(true);
     expect(handleResultsKey(ev("c", { code: "KeyR" }).e, c.ctx)).toBe(true);
     expect(c.bridge.restartRun).toHaveBeenCalledTimes(1);
     const stray = ev("r", { code: "KeyC" });
@@ -713,7 +631,7 @@ describe("keys (UI v2 §6, 08 §10.2)", () => {
   });
 
   it("no Numpad key fires a result action", () => {
-    const c = ctx(true, true);
+    const c = ctx(true);
     for (const { e } of [
       ev("3", { code: "Numpad3" }),
       ev("5", { code: "Numpad5" }),
@@ -724,7 +642,7 @@ describe("keys (UI v2 §6, 08 §10.2)", () => {
     expect(c.bridge.restartRun).not.toHaveBeenCalled();
     expect(c.bridge.keepProgress).not.toHaveBeenCalled();
     expect(c.bridge.quitToMenu).not.toHaveBeenCalled();
-    const revealing = ctx(false, true);
+    const revealing = ctx(false);
     const guard = ev("Enter", { code: "NumpadEnter", onButton: true });
     expect(handleResultsKey(guard.e, revealing.ctx)).toBe(false);
     expect(revealing.skipped()).toBe(0);

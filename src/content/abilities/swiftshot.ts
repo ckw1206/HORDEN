@@ -85,8 +85,12 @@ export const swiftshot: AbilityDef = {
     {
       level: 5,
       baseDamageMult: 1.35,
-      effectText: "Swiftshot damage +35%.",
-      effectTextZhHant: "迅矢傷害 +35%。",
+      piercingAdd: 1,
+      critChanceAdd: 0.05,
+      effectText:
+        "Piercing Volley: damage +35%, arrows pierce 1 foe and crit chance +5%. Every arrow burns with a golden comet tail.",
+      effectTextZhHant:
+        "穿透箭雨：傷害 +35%，箭矢穿透 1 名敵人，暴擊機率 +5%；每支箭拖著金色流光。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

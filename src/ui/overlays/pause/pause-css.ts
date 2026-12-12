@@ -29,6 +29,8 @@ export const PAUSE_CSS = `
 .hz-pause-name{flex:1}
 .hz-pause-active{display:flex;min-height:44px;align-items:center;justify-content:space-between;gap:var(--hz-space-3);padding:var(--hz-space-2) 0;background:transparent;border:0;border-bottom:2px dashed var(--hz-track)}
 .hz-pause-name{font-weight:800}
+.hz-pause-stats-row{display:flex;flex-wrap:wrap;gap:var(--hz-space-1);margin:4px 0 0;padding:0;list-style:none;font-family:var(--hz-font-ui);font-size:var(--hz-fs-11);font-weight:700}
+.hz-pause-effect{display:block;margin:2px 0 0;padding:0;list-style:none;font-weight:600;font-family:var(--hz-font-ui);font-size:var(--hz-fs-11);line-height:1.35;color:var(--hz-ink)}
 .hz-pause-level{font-family:var(--hz-font-ui);font-size:var(--hz-fs-11);}
 .hz-pause-none{margin:0;font-family:var(--hz-font-ui)}
 .hz-pause-build{display:flex;flex-direction:column;gap:var(--hz-space-3)}

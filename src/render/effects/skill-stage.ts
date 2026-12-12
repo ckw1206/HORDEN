@@ -81,6 +81,7 @@ export interface SkillStage {
     tz: number,
     hasTarget: boolean,
     maxed?: boolean,
+    radiusM?: number,
   ): boolean;
   impact(skillId: string, x: number, y: number, z: number, yaw: number): boolean;
   /**
@@ -179,13 +180,13 @@ export function createSkillStage(ultShared: UltShared, lowTier: boolean): SkillS
       layers.precompile(renderer, camera, scene, shared.uTime);
       root.visible = true;
     },
-    cast(skillId, x, y, z, yaw, tx, tz, hasTarget, maxed): boolean {
+    cast(skillId, x, y, z, yaw, tx, tz, hasTarget, maxed, radiusM = 0): boolean {
       const i = skillFxIndex(skillId);
       const fx = i < 0 || !built ? null : fxs[i]!;
       if (fx === null) return false;
       // The skill's level is read from its cast; its hits (which arrive later) draw the same look.
       maxedFx[i] = maxed === true ? 1 : 0;
-      fx.cast?.({ x, y, z, yaw, tx, tz, hasTarget, maxed: maxed === true }, nowS);
+      fx.cast?.({ x, y, z, yaw, tx, tz, hasTarget, maxed: maxed === true, radiusM }, nowS);
       return true;
     },
     impact(skillId, x, y, z, yaw): boolean {
