@@ -37,8 +37,8 @@ const MAPS = [
 const SPOTS: readonly { name: string; x: number; z: number; y?: number }[] = [
   { name: "start", x: 0, z: 0 },
   { name: "corner", x: -60, z: 60 },
-  // On the terrain of the 240 m arenas (D-668): beside a Verdant pond, on the rise.
-  { name: "hills", x: -100, z: 0, y: 1.75 },
+  // On the terrain of the 240 m arenas (D-668): on the rise before a Verdant hill.
+  { name: "hills", x: 72, z: 90, y: 1 },
 ];
 
 async function blankPage(page: Page): Promise<void> {

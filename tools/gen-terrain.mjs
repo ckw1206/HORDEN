@@ -84,7 +84,7 @@ for (const r of REGIONS) {
       const d = Math.max(Math.abs(x), Math.abs(z));
       const ring = smooth(clamp01((d - r.flat) / r.ramp));
       const n = vnoise(x / 46, z / 46, r.seed) * 0.75 + vnoise(x / 24, z / 24, r.seed + 1) * 0.25;
-      let h = clamp01((n - 0.3) / 0.55) * r.amp * ring;
+      let h = clamp01((n - 0.12) / 0.5) * r.amp * ring;
       for (const p of r.ponds) {
         const dx = Math.max(p.minX - x, 0, x - p.maxX);
         const dz = Math.max(p.minZ - z, 0, z - p.maxZ);
