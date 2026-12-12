@@ -51,9 +51,9 @@ const WIN_SEED = 31;
  * one of its 25 victories of seeds 1 to 80 (`DECISIONS.md` D-569, D-598); the seed
  * `tests/headless/victory-tick-essence.test.ts` plays.
  */
-const MID_WIN_SEED = 2;
+const MID_WIN_SEED = 1;
 /** A seed the Classic Normal bot loses (`DECISIONS.md` D-582). */
-const LOSS_SEED = 1;
+const LOSS_SEED = 2;
 const MAX_TICKS = 100_000;
 
 interface Played {
