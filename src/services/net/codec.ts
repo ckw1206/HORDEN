@@ -17,13 +17,13 @@ export const MSG_HASH = 2;
 
 export type NetMessage =
   | {
-      readonly kind: "input";
+      readonly op: "input";
       readonly tick: number;
       readonly player: number;
       readonly frame: InputFrame;
     }
   | {
-      readonly kind: "hash";
+      readonly op: "hash";
       readonly tick: number;
       readonly player: number;
       readonly hash: number;
@@ -46,7 +46,7 @@ export function encodeMessage(msg: NetMessage): Uint8Array {
   if (!Number.isInteger(msg.player) || msg.player < 0 || msg.player >= MAX_COOP_PLAYERS) {
     throw new RangeError("net: player index out of range");
   }
-  if (msg.kind === "hash") {
+  if (msg.op === "hash") {
     const out = new Uint8Array(HASH_BYTES);
     const v = new DataView(out.buffer);
     out[0] = MSG_HASH;
@@ -78,7 +78,7 @@ export function decodeMessage(data: Uint8Array): NetMessage | null {
   if (data[0] === MSG_HASH && data.length === HASH_BYTES) {
     const player = data[5]!;
     if (player >= MAX_COOP_PLAYERS) return null;
-    return { kind: "hash", tick: v.getUint32(1, true), player, hash: v.getUint32(6, true) };
+    return { op: "hash", tick: v.getUint32(1, true), player, hash: v.getUint32(6, true) };
   }
   if (data[0] === MSG_INPUT && data.length === INPUT_BYTES) {
     const player = data[5]!;
@@ -87,7 +87,7 @@ export function decodeMessage(data: Uint8Array): NetMessage | null {
     const pitch = v.getFloat32(12, true);
     if (!Number.isFinite(yaw) || !Number.isFinite(pitch)) return null;
     return {
-      kind: "input",
+      op: "input",
       tick: v.getUint32(1, true),
       player,
       frame: {
@@ -105,7 +105,7 @@ export function decodeMessage(data: Uint8Array): NetMessage | null {
 
 /** The frame every peer (the sender included) feeds the sim: quantised to wire precision. */
 export function canonicalInput(frame: InputFrame): InputFrame {
-  const msg = decodeMessage(encodeMessage({ kind: "input", tick: 0, player: 0, frame }));
-  if (msg === null || msg.kind !== "input") throw new Error("net: input did not round-trip");
+  const msg = decodeMessage(encodeMessage({ op: "input", tick: 0, player: 0, frame }));
+  if (msg === null || msg.op !== "input") throw new Error("net: input did not round-trip");
   return msg.frame;
 }

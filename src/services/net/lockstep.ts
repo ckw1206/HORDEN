@@ -133,7 +133,7 @@ export class LockstepSession {
       this.put(this.submitted, this.local, canonical);
       this.transport.send(
         encodeMessage({
-          kind: "input",
+          op: "input",
           tick: this.submitted,
           player: this.local,
           frame: canonical,
@@ -158,9 +158,7 @@ export class LockstepSession {
   /** Record this client's state hash for `tick` and broadcast it. */
   reportHash(tick: number, hash: number): void {
     this.noteHash(tick, this.local, hash >>> 0);
-    this.transport.send(
-      encodeMessage({ kind: "hash", tick, player: this.local, hash: hash >>> 0 }),
-    );
+    this.transport.send(encodeMessage({ op: "hash", tick, player: this.local, hash: hash >>> 0 }));
   }
 
   close(): void {
@@ -185,7 +183,7 @@ export class LockstepSession {
   private receive(data: Uint8Array): void {
     const msg = decodeMessage(data);
     if (msg === null || msg.player >= this.count || msg.player === this.local) return;
-    if (msg.kind === "input") {
+    if (msg.op === "input") {
       // Stale (already run) and far-future inputs are dropped, so a hostile peer cannot grow memory.
       if (msg.tick < this.current || msg.tick > this.current + this.delay + 240) return;
       const row = this.inputs.get(msg.tick);

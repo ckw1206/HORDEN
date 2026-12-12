@@ -48,25 +48,25 @@ function drive(n: number, latencyMs: number, frames: number, extra = {}) {
 describe("net codec", () => {
   it("round-trips an input frame and canonicalises it", () => {
     const f = frameFor(2, 40);
-    const msg = decodeMessage(encodeMessage({ kind: "input", tick: 9, player: 2, frame: f }));
-    expect(msg).toEqual({ kind: "input", tick: 9, player: 2, frame: canonicalInput(f) });
+    const msg = decodeMessage(encodeMessage({ op: "input", tick: 9, player: 2, frame: f }));
+    expect(msg).toEqual({ op: "input", tick: 9, player: 2, frame: canonicalInput(f) });
     expect(canonicalInput(canonicalInput(f))).toEqual(canonicalInput(f));
   });
   it("round-trips a hash and rejects hostile bytes", () => {
     expect(
-      decodeMessage(encodeMessage({ kind: "hash", tick: 60, player: 1, hash: 0xdeadbeef })),
+      decodeMessage(encodeMessage({ op: "hash", tick: 60, player: 1, hash: 0xdeadbeef })),
     ).toEqual({
-      kind: "hash",
+      op: "hash",
       tick: 60,
       player: 1,
       hash: 0xdeadbeef,
     });
     expect(decodeMessage(new Uint8Array([]))).toBeNull();
     expect(decodeMessage(new Uint8Array([1, 2, 3]))).toBeNull();
-    const bad = encodeMessage({ kind: "hash", tick: 0, player: 0, hash: 1 });
+    const bad = encodeMessage({ op: "hash", tick: 0, player: 0, hash: 1 });
     bad[5] = 9;
     expect(decodeMessage(bad)).toBeNull();
-    expect(() => encodeMessage({ kind: "hash", tick: 0, player: 4, hash: 1 })).toThrow();
+    expect(() => encodeMessage({ op: "hash", tick: 0, player: 4, hash: 1 })).toThrow();
   });
 });
 
@@ -138,8 +138,8 @@ describe("lockstep", () => {
   it("ignores inputs for a stale tick and forged local-player messages", () => {
     const { net, sessions } = setup(2, 10);
     const t = net.transports[1]!;
-    t.send(encodeMessage({ kind: "input", tick: 0, player: 1, frame: frameFor(1, 0) }));
-    t.send(encodeMessage({ kind: "input", tick: 7, player: 0, frame: frameFor(0, 7) }));
+    t.send(encodeMessage({ op: "input", tick: 0, player: 1, frame: frameFor(1, 0) }));
+    t.send(encodeMessage({ op: "input", tick: 7, player: 0, frame: frameFor(0, 7) }));
     net.advance(100);
     expect(sessions[0]!.status).toBe("running");
   });
