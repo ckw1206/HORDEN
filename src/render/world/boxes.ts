@@ -147,7 +147,10 @@ export function buildBoxSet(
     const [topToken, sideToken] = entryTokens(region, entry, b);
     // A prop collider is drawn by its model alone; an authored obstacle with a model is drawn as
     // a box only until that model's set has loaded.
-    const hidden = entry.source === "obstacle" && entry.id.startsWith(PROP_OBSTACLE_ID_PREFIX);
+    // A pond is drawn by its water quad, not as a block.
+    const hidden =
+      entry.source === "obstacle" &&
+      (entry.id.startsWith(PROP_OBSTACLE_ID_PREFIX) || entry.id.startsWith("pond_"));
     const replaced = entry.source === "obstacle" && !hidden && hasModel(entry.id);
     for (let f = 0; f < FACES.length; f += 1) {
       const face = FACES[f]!;

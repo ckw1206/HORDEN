@@ -50,7 +50,7 @@ const REGIONS = [
     seed: 11,
     flat: 66,
     ramp: 26,
-    amp: 3.6,
+    amp: 7,
     // The deep ponds of both main regions (see ring.ts).
     ponds: [
       { minX: -96, maxX: -80, minZ: 56, maxZ: 68 },
@@ -69,7 +69,7 @@ const REGIONS = [
     seed: 47,
     flat: 64,
     ramp: 22,
-    amp: 4.6,
+    amp: 7.5,
     ponds: [],
   },
 ];
@@ -83,17 +83,17 @@ for (const r of REGIONS) {
       const z = ORIGIN + row * CELL;
       const d = Math.max(Math.abs(x), Math.abs(z));
       const ring = smooth(clamp01((d - r.flat) / r.ramp));
-      const n = vnoise(x / 34, z / 34, r.seed) * 0.8 + vnoise(x / 18, z / 18, r.seed + 1) * 0.2;
-      let h = clamp01((n - 0.35) / 0.65) * r.amp * ring;
+      const n = vnoise(x / 46, z / 46, r.seed) * 0.75 + vnoise(x / 24, z / 24, r.seed + 1) * 0.25;
+      let h = clamp01((n - 0.3) / 0.55) * r.amp * ring;
       for (const p of r.ponds) {
         const dx = Math.max(p.minX - x, 0, x - p.maxX);
         const dz = Math.max(p.minZ - z, 0, z - p.maxZ);
-        h *= smooth(clamp01((Math.hypot(dx, dz) - 3) / 12));
+        h *= smooth(clamp01((Math.hypot(dx, dz) - 3) / 22));
       }
       for (const p of solids) {
         const dx = Math.max(p.minX - x, 0, x - p.maxX);
         const dz = Math.max(p.minZ - z, 0, z - p.maxZ);
-        h *= smooth(clamp01((Math.hypot(dx, dz) - 1) / 7));
+        h *= smooth(clamp01((Math.hypot(dx, dz) - 1) / 18));
       }
       out += Math.min(35, Math.max(0, Math.round(h / 0.25))).toString(36);
     }

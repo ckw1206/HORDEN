@@ -34,10 +34,12 @@ const MAPS = [
  * Where the player stands for each shot: the start, and a corner of the arena, where decoration
  * beyond the render distance is culled (`13` §7.5), so the two views draw different counts.
  */
-const SPOTS = [
+const SPOTS: readonly { name: string; x: number; z: number; y?: number }[] = [
   { name: "start", x: 0, z: 0 },
   { name: "corner", x: -60, z: 60 },
-] as const;
+  // On the terrain of the 240 m arenas (D-668): beside a Verdant pond, on the rise.
+  { name: "hills", x: -100, z: 0, y: 1.75 },
+];
 
 async function blankPage(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -100,10 +102,32 @@ for (const map of MAPS) {
               alpha: 1,
               mapId,
               regionIndex: region,
-              entities: Float32Array.from([1, spot.x, 0, spot.z, 0, 4, 0, 2, 0, 0, 9, 0, 0, 0]),
+              entities: Float32Array.from([
+                1,
+                spot.x,
+                spot.y ?? 0,
+                spot.z,
+                0,
+                4,
+                0,
+                2,
+                0,
+                0,
+                9,
+                0,
+                0,
+                0,
+              ]),
               entityHandles: Float64Array.from([handle(0), handle(1)]),
               orbValues: new Float32Array(2),
-              player: { handle: handle(0), x: spot.x, y: 0, z: spot.z, rotY: 0, grounded: true },
+              player: {
+                handle: handle(0),
+                x: spot.x,
+                y: spot.y ?? 0,
+                z: spot.z,
+                rotY: 0,
+                grounded: true,
+              },
               lockOnHandle: null,
               bosses: [],
               telegraphs: Float32Array.from([0, 0, 0, 0, 0]),

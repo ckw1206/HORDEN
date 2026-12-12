@@ -23,14 +23,14 @@ const PINNED: Readonly<Record<number, readonly string[]>> = {
   4: [
     "4000:789c4a574e73e5eb",
     "8000:8e940454e186e83a",
-    "12000:5af3936961cc98ad",
+    "12000:26819c1eae3bb4f5",
     "end 15896:3fe446d690c88c77",
   ],
   7: [
     "4000:7792c14dec0c1487",
     "8000:267a4e76becf3c22",
-    "12000:83dfb9267d77b245",
-    "16000:7af908ee22c0827b",
+    "12000:abfb1cfd51caa53b",
+    "16000:5797483eb7613687",
     "end 18526:e23a0604e0bb75fc",
   ],
   8: ["4000:628001df2e4fa477", "end 7479:8d76127a2df3e1f5"],
