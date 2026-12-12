@@ -1,14 +1,11 @@
 /**
  * `ui/settings/settings-strings` — the panel's copy (`08` §2.4, §11), as a keyed catalog per
- * locale (UI v2 F9). The Later-shelf labels are the exact strings `08` §2.4 fixes. The
+ * locale (UI v2 F9). The
  * zh-Hant-TW strings are drafts awaiting the owner's ratification (`DECISIONS.md` D-442);
  * until then the English strings are the ratified copy.
  */
 
 import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
-
-/** The suffix every `08` §2.4 label carries, in English. */
-export const NOT_IN_PHASE = "not in this phase";
 
 export const SETTINGS_CATALOG = defineCatalog(
   {

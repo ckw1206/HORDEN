@@ -2,8 +2,7 @@
  * `ui/settings/settings-panel` — the settings panel (`08` §4.5, §11; UI v2 §5.3), one
  * component for `SettingsHub` and `SettingsOverlay`. A section list (Controls, Display,
  * Accessibility) picks which rows show; the rows are C9 toggles that always read ON/OFF, a C9
- * slider that shows its value, and C8 segmented choices that ←/→ move through. The `08` §2.4
- * Later-shelf entries have all shipped (D-666). Inside a run the
+ * slider that shows its value, and C8 segmented choices that ←/→ move through. Inside a run the
  * difficulty control is disabled and reads "set at run start" (`08` §11.4).
  */
 

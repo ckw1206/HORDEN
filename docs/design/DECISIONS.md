@@ -3387,3 +3387,10 @@
 - **Why only these:** the menu keys are the same on every screen and a rebound menu key could strand a player in a dialog; the card picks, reroll, banish and skip are menu keys of the level-up screen. The pad is not rebound: its layout is fixed (`08` §10.4), and a glyph on a prompt must match the button.
 - **Not built:** second keys per action, mouse buttons, and rebinding the pad.
 - **Reversal:** revert the commit; a saved `keyBindings` is then dropped as an unknown key on load.
+
+## D-671: The Later shelf is retired; no screen says "not in this phase"
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): finish every UI entry marked "not in this phase". **Supersedes:** the Later shelf of `08` §2.4 and UI v2 C16.
+- **Decision:** Every surface that sat on a Later shelf now ships (sign-in on the Start screen, D-665; the Settings entries, D-666; the Bestiary, D-667; the creature passive, D-668; the pad in every menu, D-669). The `LaterShelf` component, its styles and strings, and the Start screen's disabled "Sign in" and "Create account" rows are removed; with no cloud port configured the Start screen shows Play and the helper line only. The notices strip's Dismiss button now reads in the line's language (關閉 for Traditional Chinese). `tests/architecture/no-not-in-phase` fails if a source file carries "not in this phase", "本階段尚未" or "尚未開放" in code, so the note cannot return unseen.
+- **Not built:** a "Create account" entry: the account is the Google sign-in (D-665), so there is nothing to create.
+- **Reversal:** revert the commit.

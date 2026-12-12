@@ -8,11 +8,9 @@ import { defineCatalog, type Locale } from "./i18n";
 
 export const KIT_CATALOG = defineCatalog(
   {
-    laterTitle: "Later · not in this phase",
     languageButton: "Language",
   },
   {
-    laterTitle: "稍後 · 本階段尚未開放",
     languageButton: "語言",
   },
 );
