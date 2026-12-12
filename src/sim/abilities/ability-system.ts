@@ -166,16 +166,19 @@ export const AbilitySystem: SystemDef = {
     const ultimatePressed =
       slots.ultimate !== null &&
       (takeEdgesForTick(sim.systemScratch.inputEdges, input) & INPUT_BUTTON.ULTIMATE) !== 0;
+    // D-672: a co-op player's own ultimate press casts it from that player.
+    const coUltimate = slots.ultimate !== null ? coUltimateCaster(sim) : -1;
 
     // R-8.9: a stunned caster fires nothing; cooldowns have already ticked above, and the
     // ultimate edge is consumed either way.
-    if ((firing.length > 0 || ultimatePressed) && !casterIsStunned(sim)) {
+    if ((firing.length > 0 || ultimatePressed || coUltimate >= 0) && anyCasterUsable(sim)) {
       bindScratch(sim, scratch);
       // R-5.4/R-5.5: every ready instance fires this tick, in `planFires` order.
       for (let i = 0; i < firing.length; i += 1) {
         castInstance(sim, scratch, firing[i]!, input);
       }
-      if (ultimatePressed) castUltimate(sim, scratch, slots.ultimate!, input);
+      if (ultimatePressed) castUltimate(sim, scratch, slots.ultimate!, input, 0);
+      else if (coUltimate >= 0) castUltimate(sim, scratch, slots.ultimate!, input, coUltimate);
     }
 
     // R-5.13: persistent zones deliver their due waves.
@@ -239,40 +242,52 @@ function castInstance(
   }
   scratch.context.stats = scratch.stats;
 
-  if (strategyUsesTargetRow(def.targetStrategy)) {
-    // `R-5.6`: the muzzle and the already-selected target for this slot.
-    if (!resolveFireAim(sim, instance.slotIndex, aim) || aim.ownerHandle === null) return;
-    emission.ownerHandle = aim.ownerHandle;
-    emission.originX = aim.originX;
-    emission.originY = aim.originY;
-    emission.originZ = aim.originZ;
-    emission.aimRad = aim.aimRad;
-    // `R-5.8`: only a homing projectile carries a target to steer toward.
-    emission.homingTarget = homingTargetForMotion(def.motion, aim.homingTarget);
-    area.originX = aim.originX;
-    area.originY = aim.originY;
-    area.originZ = aim.originZ;
-    area.targetHandle = targetHandleFor(sim, instance.slotIndex);
-    if (def.aimInherit) {
-      sinCosOf(input.aimYaw, trig);
-      area.aimX = trig.sin;
-      area.aimZ = trig.cos;
-    } else {
-      sinCosOf(aim.aimRad, trig);
-      area.aimX = trig.cos;
-      area.aimZ = trig.sin;
+  let fired = false;
+  const casters = 1 + sim.world.progression.coPlayers.length;
+  for (let k = 0; k < casters; k += 1) {
+    if (!casterUsable(sim, k)) continue;
+    if (k > 0) {
+      fireFromCoPlayer(sim, scratch, instance, def, k, input);
+      fired = true;
+      continue;
     }
-  } else {
-    // `R-5.6` `self_centered`: origin = the caster, no target id.
-    if (area.ownerHandle === null) return;
-    aimSelfCentered(scratch, input);
-  }
+    if (strategyUsesTargetRow(def.targetStrategy)) {
+      // `R-5.6`: the muzzle and the already-selected target for this slot.
+      if (!resolveFireAim(sim, instance.slotIndex, aim) || aim.ownerHandle === null) continue;
+      emission.ownerHandle = aim.ownerHandle;
+      emission.originX = aim.originX;
+      emission.originY = aim.originY;
+      emission.originZ = aim.originZ;
+      emission.aimRad = aim.aimRad;
+      // `R-5.8`: only a homing projectile carries a target to steer toward.
+      emission.homingTarget = homingTargetForMotion(def.motion, aim.homingTarget);
+      area.originX = aim.originX;
+      area.originY = aim.originY;
+      area.originZ = aim.originZ;
+      area.targetHandle = targetHandleFor(sim, instance.slotIndex);
+      if (def.aimInherit) {
+        sinCosOf(input.aimYaw, trig);
+        area.aimX = trig.sin;
+        area.aimZ = trig.cos;
+      } else {
+        sinCosOf(aim.aimRad, trig);
+        area.aimX = trig.cos;
+        area.aimZ = trig.sin;
+      }
+    } else {
+      // `R-5.6` `self_centered`: origin = the caster, no target id.
+      if (area.ownerHandle === null) continue;
+      aimSelfCentered(scratch, input);
+    }
 
-  fireInstance(instance, def, scratch);
-  emitAbilityFired(sim, scratch, instance, def);
+    fireInstance(instance, def, scratch);
+    emitAbilityFired(sim, scratch, instance, def);
+    fired = true;
+  }
   // `R-5.3`: "since its last fire", anchored after the fire from the instance's
-  // own (level-scaled) cadence, scaled by the run's `R-20.4` keys.
-  startScaledCooldown(sim, instance, def);
+  // own (level-scaled) cadence, scaled by the run's `R-20.4` keys. One cooldown for the team's
+  // shared build (D-672), anchored once however many players fired.
+  if (fired) startScaledCooldown(sim, instance, def);
 }
 
 /** Scratch for `sinCosOf`, written and read inside one call (`R-16.6`'s platform-safe set). */
@@ -356,9 +371,11 @@ function castUltimate(
   scratch: FireScratch,
   ultimate: AbilityInstance,
   input: InputFrame,
+  casterIndex: number,
 ): void {
   if (ultimate.cooldownRemainingTicks !== 0) return;
-  if (!isUltimateUsable(ultimate, sim.world.run.phase, casterIsFrozen(sim))) return;
+  if (!isUltimateUsable(ultimate, sim.world.run.phase, casterIsFrozen(sim, casterIndex))) return;
+  if (!casterUsable(sim, casterIndex)) return;
   const def = ABILITY_BY_ID.get(ultimate.defId);
   if (def === undefined) return;
   const area = scratch.area;
@@ -373,10 +390,13 @@ function castUltimate(
   );
   scratch.context.stats = scratch.stats;
   const progression = sim.world.progression;
-  area.originX = progression.playerX;
-  area.originY = progression.playerY;
-  area.originZ = progression.playerZ;
-  aimSelfCentered(scratch, input);
+  // D-672: a co-op player casts its own ultimate from its own position and aim.
+  const co = casterIndex > 0 ? progression.coPlayers[casterIndex - 1] : undefined;
+  if (co !== undefined) area.ownerHandle = co.handle as EntityHandle;
+  area.originX = co?.playerX ?? progression.playerX;
+  area.originY = co?.playerY ?? progression.playerY;
+  area.originZ = co?.playerZ ?? progression.playerZ;
+  aimSelfCentered(scratch, co === undefined ? input : (sim.coInputs[casterIndex - 1] ?? input));
 
   fireInstance(ultimate, def, scratch);
   emitAbilityFired(sim, scratch, ultimate, def);
@@ -387,6 +407,7 @@ function castUltimate(
     ownerHandle: area.ownerHandle,
     abilityId: def.id as AbilityDefId,
   });
+  if (co !== undefined) bindScratch(sim, scratch);
 }
 
 /**
@@ -402,21 +423,9 @@ const BLOCKS_CASTING: Readonly<Record<EffectKind, boolean>> = {
   Vulnerability: false,
 };
 
-/**
- * `R-8.9`: whether the movement system marked the caster stunned this tick (the
- * `CONTROLLER_STUNNED` bit of its `Player` row's `controllerState`).
- */
-function casterIsStunned(sim: Sim): boolean {
-  const caster = casterHandleFor(sim);
-  if (caster === null) return false;
-  const players = sim.world.stores.byName.get("Player") as PlayerStore | undefined;
-  const state = players?.getField(idx(caster), "controllerState") ?? 0;
-  return (state & CONTROLLER_STUNNED) !== 0;
-}
-
 /** `R-5.15`/`R-8.6`: a frozen caster cannot cast. */
-function casterIsFrozen(sim: Sim): boolean {
-  const caster = casterHandleFor(sim);
+function casterIsFrozen(sim: Sim, casterIndex = 0): boolean {
+  const caster = casterHandleAt(sim, casterIndex);
   if (caster === null) return false;
   const container = statusStoreFor(sim.world).peek(caster);
   if (container === undefined) return false;
@@ -424,6 +433,121 @@ function casterIsFrozen(sim: Sim): boolean {
     if (BLOCKS_CASTING[container.instances[i]!.kind]) return true;
   }
   return false;
+}
+
+/** The handle of player `index`: the first `Player` row for 0, a co-op player's own after. */
+function casterHandleAt(sim: Sim, index: number): EntityHandle | null {
+  if (index === 0) return casterHandleFor(sim);
+  const co = sim.world.progression.coPlayers[index - 1];
+  return co === undefined || co.handle === 0 ? null : (co.handle as EntityHandle);
+}
+
+/** Whether `handle` has health left (co-op only: a solo run ends when the player is down). */
+function handleIsAlive(sim: Sim, handle: EntityHandle): boolean {
+  const health = sim.world.stores.byName.get("Health") as
+    { peek(h: EntityHandle): { readonly health: number } | undefined } | undefined;
+  const record = health?.peek(handle);
+  return record !== undefined && record.health > 0;
+}
+
+/**
+ * Whether player `index` may cast this tick: not stunned (`R-8.9`) and, in co-op, still up. A solo
+ * run keeps its original rule (the stun gate only).
+ */
+function casterUsable(sim: Sim, index: number): boolean {
+  const handle = casterHandleAt(sim, index);
+  if (handle === null) return false;
+  const players = sim.world.stores.byName.get("Player") as PlayerStore | undefined;
+  const state = players?.getField(idx(handle), "controllerState") ?? 0;
+  if ((state & CONTROLLER_STUNNED) !== 0) return false;
+  return sim.world.progression.coPlayers.length === 0 || handleIsAlive(sim, handle);
+}
+
+function anyCasterUsable(sim: Sim): boolean {
+  const n = 1 + sim.world.progression.coPlayers.length;
+  for (let k = 0; k < n; k += 1) if (casterUsable(sim, k)) return true;
+  return false;
+}
+
+/** The first co-op player whose frame carries the ULTIMATE rising edge, or -1. */
+function coUltimateCaster(sim: Sim): number {
+  const n = sim.coInputs.length;
+  for (let k = 0; k < n; k += 1) {
+    if ((sim.coInputs[k]!.pressed & INPUT_BUTTON.ULTIMATE) !== 0) return k + 1;
+  }
+  return -1;
+}
+
+/**
+ * D-672: fire `instance` from co-op player `k`, the team build cast from its own position. It aims
+ * at the nearest hostile in the ability's reach (no `Target` row exists for it), or along its own
+ * aim for a self-centred ability. Restores the lead binding before returning.
+ */
+function fireFromCoPlayer(
+  sim: Sim,
+  scratch: FireScratch,
+  instance: AbilityInstance,
+  def: AbilityDef,
+  k: number,
+  fallback: InputFrame,
+): void {
+  const co = sim.world.progression.coPlayers[k - 1];
+  if (co === undefined) return;
+  const frame = sim.coInputs[k - 1] ?? fallback;
+  const area = scratch.area;
+  const emission = scratch.emission;
+  area.ownerHandle = co.handle as EntityHandle;
+  area.originX = co.playerX;
+  area.originY = co.playerY;
+  area.originZ = co.playerZ;
+  let fire = true;
+  if (strategyUsesTargetRow(def.targetStrategy)) {
+    const reach = scratch.stats.range + RANGE_EPSILON_M;
+    gatherHostiles(sim, co.playerX, co.playerZ, reach, area.hostiles);
+    let best = -1;
+    let bestD = Infinity;
+    const list = area.hostiles;
+    for (let i = 0; i < list.count; i += 1) {
+      const hit = list.items[i]!;
+      const dx = hit.x - co.playerX;
+      const dz = hit.z - co.playerZ;
+      const d = dx * dx + dz * dz;
+      const limit = reach + hit.radius;
+      if (d <= limit * limit && d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best < 0) {
+      fire = false;
+    } else {
+      const hit = list.items[best]!;
+      const aimRad = atan2Of(hit.z - co.playerZ, hit.x - co.playerX);
+      emission.ownerHandle = area.ownerHandle;
+      emission.originX = co.playerX;
+      emission.originY = co.playerY;
+      emission.originZ = co.playerZ;
+      emission.aimRad = aimRad;
+      emission.homingTarget = homingTargetForMotion(def.motion, hit.handle);
+      area.targetHandle = hit.handle;
+      if (def.aimInherit) {
+        sinCosOf(frame.aimYaw, trig);
+        area.aimX = trig.sin;
+        area.aimZ = trig.cos;
+      } else {
+        sinCosOf(aimRad, trig);
+        area.aimX = trig.cos;
+        area.aimZ = trig.sin;
+      }
+    }
+  } else {
+    aimSelfCentered(scratch, frame);
+  }
+  if (fire) {
+    fireInstance(instance, def, scratch);
+    emitAbilityFired(sim, scratch, instance, def);
+  }
+  bindScratch(sim, scratch);
 }
 
 /**
@@ -435,26 +559,30 @@ function casterIsFrozen(sim: Sim): boolean {
 function hasReadyTarget(sim: Sim, instance: AbilityInstance, scratch: FireScratch): boolean {
   const def = ABILITY_BY_ID.get(instance.defId);
   if (def === undefined) return false;
-  if (strategyUsesTargetRow(def.targetStrategy)) return slotHasTarget(sim, instance.slotIndex);
   const progression = sim.world.progression;
-  resolveAbilityStats(
-    def,
-    instance.level,
-    sim.world.progression.tunings,
-    reachOf(sim),
-    requestStats,
-  );
+  const targetRow = strategyUsesTargetRow(def.targetStrategy);
+  if (targetRow && slotHasTarget(sim, instance.slotIndex)) return true;
+  if (targetRow && progression.coPlayers.length === 0) return false;
+  resolveAbilityStats(def, instance.level, progression.tunings, reachOf(sim), requestStats);
   const reach =
     (requestStats.radiusM > requestStats.range ? requestStats.radiusM : requestStats.range) +
     RANGE_EPSILON_M;
   const list = scratch.area.hostiles;
-  gatherHostiles(sim, progression.playerX, progression.playerZ, reach, list);
-  for (let i = 0; i < list.count; i += 1) {
-    const hit = list.items[i]!;
-    const dx = hit.x - progression.playerX;
-    const dz = hit.z - progression.playerZ;
-    const limit = reach + hit.radius;
-    if (dx * dx + dz * dz <= limit * limit) return true;
+  // A solo `self_centered` ability looks around player 0; with co-op players the team's build is
+  // ready when any living player has a hostile in reach (D-672).
+  const n = 1 + progression.coPlayers.length;
+  for (let k = targetRow ? 1 : 0; k < n; k += 1) {
+    if (n > 1 && !casterUsable(sim, k)) continue;
+    const px = k === 0 ? progression.playerX : progression.coPlayers[k - 1]!.playerX;
+    const pz = k === 0 ? progression.playerZ : progression.coPlayers[k - 1]!.playerZ;
+    gatherHostiles(sim, px, pz, reach, list);
+    for (let i = 0; i < list.count; i += 1) {
+      const hit = list.items[i]!;
+      const dx = hit.x - px;
+      const dz = hit.z - pz;
+      const limit = reach + hit.radius;
+      if (dx * dx + dz * dz <= limit * limit) return true;
+    }
   }
   return false;
 }

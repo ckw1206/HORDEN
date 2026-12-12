@@ -16,6 +16,8 @@ import { createFixtureSpec } from "../harness/content-fixture";
 import { createFixedClock } from "../harness/clock-fixture";
 import { createRngStreams, type RngStreams } from "@/core/rng";
 import type { EventKind, GameEvent } from "@/core/events";
+import type { EnemyDefId } from "@/core/ids";
+import { createSpawnRequestBuffer, drainSpawnRequests } from "@/sim/spawn";
 import type { InputFrame } from "@/core/input";
 
 const NEUTRAL: InputFrame = {
@@ -155,5 +157,41 @@ describe("player roster", () => {
     stepSimulation(sim, 1, NEUTRAL);
     expect(run.orbs.length).toBe(0);
     expect(run.xpTotal + (run.level - 1) * 1e6).toBeGreaterThan(before);
+  });
+
+  it("every living player casts the team build from its own position", () => {
+    const fired: { owner: number; x: number }[] = [];
+    const sim = createSim({
+      rng: { create: (seed: number): RngStreams => createRngStreams(seed) },
+      clock: createFixedClock(),
+      content: createFixtureSpec().build(),
+      events: {
+        emit<K extends EventKind>(e: GameEvent<K>): void {
+          const ev = e as unknown as { kind: string; ownerHandle: number; origin: { x: number } };
+          if (ev.kind === "AbilityFired") fired.push({ owner: ev.ownerHandle, x: ev.origin.x });
+        },
+      },
+      config: {
+        mode: "classic",
+        difficulty: "Normal",
+        creatureId: "emberling",
+        runSeed: 0x5eed0048,
+        playerCount: 2,
+      },
+    });
+    const co = sim.world.progression.coPlayers[0]!;
+    co.playerX = 60;
+    co.playerZ = 60;
+    const requests = createSpawnRequestBuffer();
+    requests.archetypeIds[0] = "basic_crawler" as EnemyDefId;
+    requests.xs[0] = 62;
+    requests.zs[0] = 60;
+    requests.ds[0] = 1;
+    requests.count = 1;
+    drainSpawnRequests(sim.world, requests, sim.spawnDrainScratch);
+    for (let i = 0; i < 90; i += 1) stepSimulation(sim, 1, NEUTRAL);
+    const byCo = fired.filter((f) => f.owner === co.handle);
+    expect(byCo.length).toBeGreaterThan(0);
+    expect(byCo.every((f) => f.x === 60)).toBe(true);
   });
 });
