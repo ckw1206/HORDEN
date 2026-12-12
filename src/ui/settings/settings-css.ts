@@ -10,10 +10,9 @@ export const SETTINGS_CSS = `
 .hz-settings-overlay.hz-v2{max-height:calc(100vh - 2 * var(--hz-safe));overflow:auto;pointer-events:auto}
 .hz-v2.hz-settings{width:100%;max-width:960px;margin:0 auto;pointer-events:auto;text-align:left;container:hz-settings/inline-size}
 .hz-v2.hz-tab .hz-settings,.hz-v2 .hz-tab .hz-settings{max-width:1184px}
-.hz-v2 .hz-settings-layout{display:grid;grid-template-columns:minmax(12em,230px) 1fr;grid-template-areas:"nav rows" "later rows";grid-template-rows:auto 1fr;gap:var(--hz-space-3) var(--hz-space-5);align-items:start}
+.hz-v2 .hz-settings-layout{display:grid;grid-template-columns:minmax(12em,230px) 1fr;grid-template-areas:"nav rows";grid-template-rows:auto 1fr;gap:var(--hz-space-3) var(--hz-space-5);align-items:start}
 .hz-v2 .hz-settings-nav{grid-area:nav}
 .hz-v2 .hz-settings-rows{grid-area:rows}
-.hz-v2 .hz-settings-later{grid-area:later}
 .hz-v2 .hz-settings-caption{margin-left:auto;font:700 var(--hz-fs-11) var(--hz-font-ui)}
 .hz-v2 .hz-settings-nav{display:flex;flex-direction:column;gap:var(--hz-space-2)}
 .hz-v2 .hz-settings-tab{min-height:44px;padding:8px 12px;text-align:left;font-family:var(--hz-font-ui);font-size:var(--hz-fs-13);color:var(--hz-ink);background:var(--hz-cream);border:3px solid var(--hz-ink);border-radius:0;cursor:pointer}

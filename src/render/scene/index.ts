@@ -18,6 +18,7 @@ export type {
   RewardKind,
   RunEndOutcome,
   RunRenderer,
+  RunRendererOptions,
   SkillCastInfo,
 } from "./run-renderer";
 export {

@@ -269,6 +269,9 @@ describe("hub port: the profile read model, the settings model and the run setup
       bloom: true,
       damageNumbers: true,
       cameraDistance: true,
+      graphicsQuality: true,
+      threatMarkers: true,
+      lowHealthWarning: true,
       armorySeenUid: true,
       reducedMotion: true,
       difficulty: true,
@@ -301,7 +304,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       isSaveWritable: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      7, 16, 5, 12,
+      7, 19, 5, 12,
     ]);
   });
 

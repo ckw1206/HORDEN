@@ -18,6 +18,22 @@ export const CAM_DISTANCE_SCALE_DEFAULT = 1;
 /** `R-29.14` `BLOOM_SETTING_DEFAULT`. */
 export const BLOOM_SETTING_DEFAULT = true;
 
+/** D-666: the graphics tier a player picks; `auto` follows the GPU probe, the others force the tier (`R-25.14`). */
+export type GraphicsQuality = "auto" | "high" | "low";
+
+/** D-666: the graphics tier choices, in display order. */
+export const GRAPHICS_QUALITY_CHOICES: readonly GraphicsQuality[] = ["auto", "high", "low"];
+
+/** D-666 defaults: `auto` quality, both alerts on. */
+export const GRAPHICS_QUALITY_DEFAULT: GraphicsQuality = "auto";
+export const THREAT_MARKERS_DEFAULT = true;
+export const LOW_HEALTH_WARNING_DEFAULT = true;
+
+/** The `GraphicsQuality` a stored value names, or `null` when it is not one. */
+export function parseGraphicsQuality(value: unknown): GraphicsQuality | null {
+  return value === "auto" || value === "high" || value === "low" ? value : null;
+}
+
 /** `R-24.16` `DAMAGE_NUMBERS_DEFAULT`. */
 export const DAMAGE_NUMBERS_DEFAULT = true;
 

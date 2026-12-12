@@ -15,7 +15,6 @@ import {
   ControlsList,
   controlBindings,
   createSettingsActions,
-  LATER_ROWS,
   PROGRESS_IDLE,
   progressControls,
   SETTINGS_CATALOG,
@@ -38,6 +37,9 @@ const BASE: SettingsModel = {
   damageNumbers: true,
   cameraDistance: 1,
   armorySeenUid: -1,
+  graphicsQuality: "auto",
+  threatMarkers: true,
+  lowHealthWarning: true,
   reducedMotion: false,
   difficulty: "Normal",
   locale: "en-US",
@@ -100,40 +102,32 @@ function setup(
 
 const click = (el: El) => (el.props["onClick"] as () => void)();
 
-describe("Later shelf (08 §2.4, UI v2 C16)", () => {
-  const { els, view } = setup();
-  const html = plain(renderToString(view));
-
-  it("holds the three settings entries 08 §2.4 still shelves, with their exact labels", () => {
-    expect(LATER_ROWS.map((r) => SETTINGS_CATALOG["en-US"][r.key])).toEqual([
-      "Graphics quality — not in this phase",
-      "Threat markers — not in this phase",
-      "Low-health warning — not in this phase",
-    ]);
+describe("graphics quality, threat markers and low-health warning (D-666)", () => {
+  it("shows graphics quality in Look and feel with Auto, High and Low, and writes the store then the port", () => {
+    const { store, port, els } = setup({}, false, "look");
+    expect(byId(els, "setting-graphics-auto").props["aria-checked"]).toBe(true);
+    click(byId(els, "setting-graphics-low"));
+    expect(store.getState().settings.graphicsQuality).toBe("low");
+    expect(port.writeSettings).toHaveBeenCalledWith({ graphicsQuality: "low" });
   });
 
-  it.each(LATER_ROWS.map((row) => [row.id, SETTINGS_CATALOG["en-US"][row.key]] as const))(
-    "%s is a disabled button with its label as text and no handler",
-    (id, label) => {
-      const control = byId(els, `setting-${id}-control`);
-      expect(control.type).toBe("button");
-      expect(control.props["disabled"]).toBe(true);
-      for (const handler of ["onClick", "onChange", "onInput", "onKeyDown"]) {
-        expect(control.props[handler]).toBeUndefined();
-      }
-      expect(html).toContain(`>${label}</button>`);
-    },
-  );
+  it.each([
+    ["accessibility", "setting-threat-markers-control", "threatMarkers"],
+    ["accessibility", "setting-low-health-warning-control", "lowHealthWarning"],
+  ] as const)("%s %s is a live toggle for %s", (section, testId, field) => {
+    const { store, els } = setup({}, false, section);
+    const control = byId(els, testId);
+    expect(control.props["aria-pressed"]).toBe(true);
+    click(control);
+    expect(store.getState().settings[field]).toBe(false);
+  });
 
-  it("shows on every section and comes last, after every live control", () => {
-    for (const section of ["controls", "display", "accessibility", "audio"] as const) {
-      const { els: all } = setup({}, false, section);
-      const shelf = all.findIndex((el) => el.props["data-testid"] === "settings-later");
-      let lastLive = -1;
-      all.forEach((el, i) => {
-        if (el.type === "button" && el.props["disabled"] !== true) lastLive = i;
-      });
-      expect(shelf, section).toBeGreaterThan(lastLive);
+  it("no longer carries a Later shelf or a not-in-this-phase string", () => {
+    for (const section of ["display", "look", "accessibility", "audio"] as const) {
+      const { view } = setup({}, false, section);
+      const html = plain(renderToString(view));
+      expect(html, section).not.toContain("settings-later");
+      expect(html, section).not.toContain("not in this phase");
     }
   });
 });
@@ -150,8 +144,11 @@ describe("sections (UI v2 §5.3)", () => {
   it.each([
     ["controls", ["cam-sensitivity", "invert-y", "difficulty"]],
     ["display", ["language", "ui-scale"]],
-    ["look", ["shake-intensity", "bloom", "camera-distance", "damage-numbers"]],
-    ["accessibility", ["reduced-motion", "high-contrast-hud"]],
+    ["look", ["shake-intensity", "graphics", "bloom", "camera-distance", "damage-numbers"]],
+    [
+      "accessibility",
+      ["reduced-motion", "high-contrast-hud", "threat-markers", "low-health-warning"],
+    ],
   ] as const)("%s shows exactly its rows", (section, rows) => {
     const { els } = setup({}, false, section);
     const shown = els
@@ -257,12 +254,12 @@ describe("two-column panel, caption and SESSION ONLY tags (08 Deferred 12, 12 §
     expect(tag("accessibility", "setting-high-contrast-hud-session")).toBeUndefined();
   });
 
-  it("names the saved-on-this-device caption and puts the shelf in the left column", () => {
+  it("names the saved-on-this-device caption", () => {
     const { els } = setup();
     expect(byId(els, "settings-caption").props["children"]).toBe("Saved on this device");
     const layout = els.find((el) => el.props["className"] === "hz-settings-layout")!;
     const inLayout = hostElements(layout.props["children"] as ReactNode);
-    expect(inLayout.some((el) => el.props["data-testid"] === "settings-later")).toBe(true);
+    expect(inLayout.some((el) => el.props["data-testid"] === "settings-later")).toBe(false);
     expect(inLayout.some((el) => el.props["data-testid"] === "settings-credits")).toBe(false);
   });
 
@@ -423,7 +420,6 @@ describe("Language (UI v2 F9, C17)", () => {
     const html = plain(renderToString(setup({ locale: "zh-Hant-TW" }).view));
     expect(html).toContain('lang="zh-Hant-TW"');
     expect(html).toContain(SETTINGS_CATALOG["zh-Hant-TW"].heading);
-    expect(html).toContain(SETTINGS_CATALOG["zh-Hant-TW"].graphics);
     expect(html).not.toContain(">Settings<");
     expect(html).toContain(`>${SETTINGS_CATALOG["zh-Hant-TW"].difficultyHard}</button>`);
   });

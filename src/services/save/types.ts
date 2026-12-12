@@ -16,7 +16,7 @@
  * lines. Rule IDs (R-*) are cited, never restated (AGENTS §1).
  */
 
-import type { UiLocale } from "@/core/contracts";
+import type { GraphicsQuality, UiLocale } from "@/core/contracts";
 import type { ClassId, GearRarity, GearSlot } from "@/content/keys";
 
 /* ------------------------------------------------------------------ *
@@ -314,6 +314,12 @@ export interface SettingsDoc {
   damageNumbers: boolean;
   /** float in `[0.8, 1.25]`; the camera distance multiplier, `R-4.14`. */
   cameraDistance: number;
+  /** closed set; the graphics tier, D-666 (additive, omitted while `auto`). */
+  graphicsQuality?: GraphicsQuality;
+  /** off-screen threat markers, D-666 (additive, omitted while on). */
+  threatMarkers?: boolean;
+  /** the low-health warning, D-666 (additive, omitted while on). */
+  lowHealthWarning?: boolean;
   /** int `>= -1`; the highest item uid the Armory has shown (additive, no `saveVersion` bump); `-1` = not yet baselined. */
   armorySeenUid?: number;
 }

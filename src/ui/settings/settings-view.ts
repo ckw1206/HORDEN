@@ -9,6 +9,8 @@ import {
   CAM_SENSITIVITY_RANGE,
   clampCameraDistance,
   clampShakeIntensity,
+  GRAPHICS_QUALITY_CHOICES,
+  type GraphicsQuality,
   SHAKE_INTENSITY_CHOICES,
   type HubPort,
   type ResetProgressOutcome,
@@ -18,7 +20,6 @@ import {
 } from "@/core/contracts";
 import type { Locale } from "../root/kit";
 import type { SettingsStore } from "../store/settings-store";
-import type { SettingsStrings } from "./settings-strings";
 
 /** The port surface the panel touches: the settings read and write, nothing else. */
 export type SettingsPort = Pick<HubPort, "readSettings" | "writeSettings">;
@@ -55,7 +56,7 @@ export function appliedUiScale(setting: UiScale, viewportHeight: number): UiScal
 }
 
 /** `R-28.15`, `R-4.14` — the shake and camera-distance choices, in display order. */
-export { CAM_DISTANCE_SCALE_CHOICES, SHAKE_INTENSITY_CHOICES };
+export { CAM_DISTANCE_SCALE_CHOICES, GRAPHICS_QUALITY_CHOICES, SHAKE_INTENSITY_CHOICES };
 
 /** `R-11.5` — the difficulty choices, in display order. */
 export const DIFFICULTY_CHOICES: readonly RunDifficulty[] = ["Easy", "Normal", "Hard"];
@@ -131,19 +132,6 @@ export function progressControls(
   };
 }
 
-/** One Later-shelf entry of `08` §2.4: a stable id and its label's catalog key. No action. */
-export interface LaterRow {
-  readonly id: string;
-  readonly key: keyof SettingsStrings;
-}
-
-/** The `08` §2.4 entries this panel shelves, in `08` §11.1 order then the UI v2 rows. */
-export const LATER_ROWS: readonly LaterRow[] = [
-  { id: "graphics", key: "graphics" },
-  { id: "threat-markers", key: "threatMarkers" },
-  { id: "low-health-warning", key: "lowHealthWarning" },
-];
-
 /**
  * C8: the choice an arrow key moves to from `current`, clamped at the ends; any other key, or
  * a `current` not in `choices`, gives `null`.
@@ -167,6 +155,10 @@ export interface SettingsActions {
   setShakeIntensity(value: number): void;
   /** `R-29.14`. */
   setBloom(value: boolean): void;
+  /** D-666. */
+  setGraphicsQuality(value: GraphicsQuality): void;
+  setThreatMarkers(value: boolean): void;
+  setLowHealthWarning(value: boolean): void;
   /** `R-24.16`. */
   setDamageNumbers(value: boolean): void;
   /** `R-4.14`: one of `CAM_DISTANCE_SCALE_CHOICES`. */
@@ -205,6 +197,9 @@ export function createSettingsActions(store: SettingsStore, port: SettingsPort):
     setUiScale: (value) => apply({ uiScale: value }),
     setShakeIntensity: (value) => apply({ shakeIntensity: clampShakeIntensity(value) }),
     setBloom: (value) => apply({ bloom: value }),
+    setGraphicsQuality: (value) => apply({ graphicsQuality: value }),
+    setThreatMarkers: (value) => apply({ threatMarkers: value }),
+    setLowHealthWarning: (value) => apply({ lowHealthWarning: value }),
     setDamageNumbers: (value) => apply({ damageNumbers: value }),
     setCameraDistance: (value) => apply({ cameraDistance: clampCameraDistance(value) }),
     setReducedMotion: (value) => apply({ reducedMotion: value }),

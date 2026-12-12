@@ -9,6 +9,7 @@
  */
 
 import type { RunMode } from "@/core/content-enums";
+import type { GraphicsQuality } from "./look-and-feel";
 
 /** `R-11.5` — the starting difficulty, as the run setup and the settings control name it. */
 export type RunDifficulty = "Easy" | "Normal" | "Hard";
@@ -189,6 +190,12 @@ export interface SettingsModel {
   readonly damageNumbers: boolean;
   /** `R-4.14` — the multiplier of the camera's base distance: 0.8, 1 or 1.25. */
   readonly cameraDistance: number;
+  /** D-666 — the graphics tier: `auto` picks from the GPU probe, `high` and `low` force it (`R-25.14`). */
+  readonly graphicsQuality: GraphicsQuality;
+  /** D-666 — off-screen edge arrows for the boss and elites. */
+  readonly threatMarkers: boolean;
+  /** D-666 — a red vignette (pulse unless reduced motion) under 30% health. */
+  readonly lowHealthWarning: boolean;
   /** `R-14.11` — reduced motion on or off. */
   readonly reducedMotion: boolean;
   /** `R-11.5` — the difficulty the next run starts at. */

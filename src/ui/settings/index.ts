@@ -10,7 +10,6 @@ export {
   clampSensitivity,
   createSettingsActions,
   DIFFICULTY_CHOICES,
-  LATER_ROWS,
   PROGRESS_IDLE,
   progressControls,
   SETTINGS_SECTIONS,
@@ -19,7 +18,6 @@ export {
   UI_SCALE_MIN_HEIGHT,
 } from "./settings-view";
 export type {
-  LaterRow,
   ProgressControls,
   ProgressState,
   ResetProgressFailure,

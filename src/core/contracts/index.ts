@@ -287,9 +287,15 @@ export {
   clampCameraDistance,
   clampShakeIntensity,
   DAMAGE_NUMBERS_DEFAULT,
+  GRAPHICS_QUALITY_CHOICES,
+  GRAPHICS_QUALITY_DEFAULT,
+  LOW_HEALTH_WARNING_DEFAULT,
+  parseGraphicsQuality,
+  THREAT_MARKERS_DEFAULT,
   SHAKE_INTENSITY_CHOICES,
   SHAKE_INTENSITY_DEFAULT,
 } from "./look-and-feel";
+export type { GraphicsQuality } from "./look-and-feel";
 export { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "./camera";
 
 export type { LootItemDrop, RunLootLedger } from "./loot";

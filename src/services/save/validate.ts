@@ -62,7 +62,12 @@
  * recorded at `CharacterDoc` in `types.ts` is not settled here.
  */
 
-import { clampCameraDistance, clampShakeIntensity, type UiLocale } from "@/core/contracts";
+import {
+  clampCameraDistance,
+  clampShakeIntensity,
+  parseGraphicsQuality,
+  type UiLocale,
+} from "@/core/contracts";
 import {
   affixById,
   baseItemById,
@@ -1460,6 +1465,34 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
         to: undefined,
       });
     }
+    // D-666: optional and additive, like `armorySeenUid`; a wrong-typed value is dropped (default).
+    const optionalFlag = (key: "threatMarkers" | "lowHealthWarning"): boolean | undefined => {
+      if (!hasOwn(raw, key)) return undefined;
+      const value = raw[key];
+      if (typeof value === "boolean") return value;
+      repairs.push({
+        path: `settings.${key}`,
+        action: "out-of-grammar-defaulted",
+        rule: LOOK_SETTINGS_RULE,
+        from: value,
+        to: undefined,
+      });
+      return undefined;
+    };
+    const threatMarkers = optionalFlag("threatMarkers");
+    const lowHealthWarning = optionalFlag("lowHealthWarning");
+    const graphicsQuality = hasOwn(raw, "graphicsQuality")
+      ? parseGraphicsQuality(raw["graphicsQuality"])
+      : undefined;
+    if (hasOwn(raw, "graphicsQuality") && graphicsQuality === null) {
+      repairs.push({
+        path: "settings.graphicsQuality",
+        action: "out-of-grammar-defaulted",
+        rule: LOOK_SETTINGS_RULE,
+        from: raw["graphicsQuality"],
+        to: undefined,
+      });
+    }
     const flag = (key: "bloom" | "damageNumbers"): boolean => {
       if (!hasOwn(raw, key)) {
         repairs.push({
@@ -1499,9 +1532,24 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       ["damageNumbers", damageNumbers],
       ["cameraDistance", cameraDistance],
     ];
+    if (graphicsQuality !== undefined && graphicsQuality !== null) {
+      entries.push(["graphicsQuality", graphicsQuality]);
+    }
+    if (threatMarkers !== undefined) entries.push(["threatMarkers", threatMarkers]);
+    if (lowHealthWarning !== undefined) entries.push(["lowHealthWarning", lowHealthWarning]);
     if (armorySeenUid !== undefined) entries.push(["armorySeenUid", armorySeenUid]);
     // `armorySeenUid` is optional and so not in the declared set; it is written above when valid.
-    collectUnknownKeys(raw, [...SETTINGS_DECLARED, "armorySeenUid"], entries);
+    collectUnknownKeys(
+      raw,
+      [
+        ...SETTINGS_DECLARED,
+        "armorySeenUid",
+        "graphicsQuality",
+        "threatMarkers",
+        "lowHealthWarning",
+      ],
+      entries,
+    );
     return Object.fromEntries(entries) as unknown as SettingsDoc;
   });
 }

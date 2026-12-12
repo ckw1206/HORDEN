@@ -158,6 +158,7 @@ import {
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
 } from "./scene-config";
+import type { GraphicsQuality } from "@/core/contracts";
 import type {
   CreateRunRenderer,
   HitFlashInfo,
@@ -167,6 +168,7 @@ import type {
   RewardInfo,
   RunEndOutcome,
   RunRenderer,
+  RunRendererOptions,
   SkillCastInfo,
   StatusChangeInfo,
   EssenceWispInfo,
@@ -193,7 +195,10 @@ import { ANIM_PROFILES, VISUALS, applyEnemyScale, visualIndexForMeshKind } from 
  * Create the run renderer in `host`. Throws when the host has no window or WebGL is
  * unavailable; on failure `host` is left as it was.
  */
-export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRenderer => {
+export const createRunRenderer: CreateRunRenderer = (
+  host: HTMLElement,
+  options: RunRendererOptions = {},
+): RunRenderer => {
   const doc = host.ownerDocument;
   const view = doc.defaultView;
   if (view === null) {
@@ -243,7 +248,8 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
       renderer,
       wantsPost,
       params.get("gputime") === "1",
-      fx === "low" || (software && fx !== "high"),
+      // D-666: `?fx=` wins, then the player's tier, then the probe.
+      lowEffectsFor(fx, options.quality ?? "auto", software),
     );
   } catch (error) {
     // Anything that fails after the context exists must not leak it.
@@ -252,6 +258,19 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
     throw error;
   }
 };
+
+/** D-666: whether the run draws the LOW effect tier (`R-25.14`); `?fx=` beats the setting, which beats the probe. */
+export function lowEffectsFor(
+  fx: string | null,
+  quality: GraphicsQuality,
+  software: boolean,
+): boolean {
+  if (fx === "low") return true;
+  if (fx === "high") return false;
+  if (quality === "low") return true;
+  if (quality === "high") return false;
+  return software;
+}
 
 /** The camera layer the damage numbers are on (`R-29.1`). */
 /** Most hits waiting on their effect at once; past it the oldest plays early. */
@@ -992,7 +1011,8 @@ function assemble(
         applyMotionSettings();
       }
       if (post !== null) {
-        post.bloom.enabled = look.bloom;
+        // D-666: the Low tier has no bloom, whatever the toggle says.
+        post.bloom.enabled = look.bloom && !lowEffects;
       }
       damageNumbersOn = look.damageNumbers;
       rig.setDistanceScale(look.cameraDistance);

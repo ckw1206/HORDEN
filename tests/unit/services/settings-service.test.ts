@@ -116,6 +116,25 @@ describe("settings service over the real save service", () => {
     ]);
   });
 
+  it("graphics quality, threat markers and low-health warning persist only off their defaults (D-666)", async () => {
+    const { svc, save } = await loaded();
+    svc.write({ graphicsQuality: "low", threatMarkers: false, lowHealthWarning: false });
+    await svc.flush();
+    await drainWriteQueue();
+    expect(save.peekSettings()).toMatchObject({
+      graphicsQuality: "low",
+      threatMarkers: false,
+      lowHealthWarning: false,
+    });
+    svc.write({ graphicsQuality: "auto", threatMarkers: true, lowHealthWarning: true });
+    await svc.flush();
+    await drainWriteQueue();
+    const doc = save.peekSettings() ?? {};
+    expect(doc).not.toHaveProperty("graphicsQuality");
+    expect(doc).not.toHaveProperty("threatMarkers");
+    expect(doc).not.toHaveProperty("lowHealthWarning");
+  });
+
   it("the four audio fields persist, clamp to [0, 1] and come back on a reload (R-31.2)", async () => {
     const { svc } = await loaded();
     svc.write({ masterVolume: 0.25, musicVolume: 9, sfxVolume: -3, audioMuted: true });

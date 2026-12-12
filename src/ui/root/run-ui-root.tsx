@@ -71,6 +71,8 @@ export function RunUiRoot(props: {
         data-ui-wrap={uiScale >= DOCK_WRAP_SCALE ? "true" : "false"}
         data-input-method={inputMethod}
         data-high-contrast={settings?.highContrastHud === true ? "true" : "false"}
+        data-threat-markers={settings?.threatMarkers === false ? "false" : "true"}
+        data-low-health-warning={settings?.lowHealthWarning === false ? "false" : "true"}
         style={{ "--hz-ui-scale": uiScale } as CSSProperties}
       >
         <HudEnvContext.Provider value={hudEnv(locale)}>
