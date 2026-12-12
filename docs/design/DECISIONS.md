@@ -3471,3 +3471,12 @@
   - **Tape.** The header takes `playerCount` (1 to 4); a `co` event latches player k's frame for the following steps and is written only when it changes. A tape with `playerCount` over 1 replays through `replayTape` and is refused by the leaderboard verifier (`not-ranked`).
 - **Not built (owed):** per-player XP and level-up queue (kept shared by decision); co-op UI, rendering of extra players and the camera; the WebRTC transport, lobby tables and the two-engine determinism test (D2, D3); a co-op balance pass (win rates were not measured); the co-op ultimate cooldown is shared by the team.
 - **Reversal:** revert the commits; no solo hash or save changes.
+
+## D-681: Co-op lobbies and the peer transport
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): co-op groundwork, phase D2. **Amends:** `17` §1 (co-op was out of scope).
+- **Decision:** Co-op rendezvous lives in three new Supabase tables (`lobbies`, `lobby_members`, `coop_sessions`, migration `0003_lobbies.sql`, row-level security on, writes only through RPCs). A player joins a lobby by a six-character code (no 0, O, 1, I), and the host starts it once two or more players are ready. Gameplay never touches the server: players talk over a full mesh of reliable, ordered WebRTC data channels (`services/net`), signalled through a Supabase Realtime broadcast room named for the lobby. Google sign-in is required, as for cloud save. The Camp gets a "Play together" button that opens the lobby window (English and Traditional Chinese).
+- **Rules the server enforces:** at most 5 lobbies an hour per host; at most 30 join attempts a minute per player; a content-version match on join; one live lobby per player; a host who leaves closes the lobby (no host migration); no late join (a started lobby refuses new players); members silent for 2 minutes are swept from open lobbies.
+- **Not built:** the lockstep layer, the sim changes and the shared run (the lobby's Start ends at "everyone is connected"); chat (preset pings later); reconnect; a TURN relay (players behind strict networks may fail to connect; a message says so); a `defense` mode in the UI (the column accepts it).
+- **Privacy:** WebRTC shows each player's IP address to the others; the lobby window says so. The privacy page needs a matching sentence before this ships.
+- **Reversal:** revert the commit; the three tables can stay unused, or drop them with `drop table coop_sessions, lobby_members, lobbies, lobby_join_attempts cascade`.

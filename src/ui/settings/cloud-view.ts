@@ -4,6 +4,7 @@
  * imports a service.
  */
 
+import type { CoopPort } from "./coop-view";
 import type { LeaderboardPort } from "./leaderboard-view";
 
 export type CloudSyncStatus = "idle" | "syncing" | "offline" | "error";
@@ -46,6 +47,8 @@ export interface CloudUiState {
 export interface CloudPort {
   /** The leaderboard controls (`17` §15.6); absent when the backend has none. */
   readonly leaderboard?: LeaderboardPort;
+  /** The "Play together" lobby (co-op amendment to `17`); absent when the backend has none. */
+  readonly coop?: CoopPort;
   getState(): CloudUiState;
   subscribe(listener: () => void): () => void;
   signIn(): void;

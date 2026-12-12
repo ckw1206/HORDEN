@@ -297,3 +297,13 @@ Each is reversible in one place.
 - `backend/verifier/` (`verify.ts`, `worker.mjs`, `self-test.ts`, `docker-compose.yml`) and the `verifier` target in the root `Dockerfile`.
 - `services/cloud` gained `LeaderboardClient`; `app/cloud/leaderboard-controller.ts` implements the UI's `LeaderboardPort`; `ui/settings/leaderboard-panel.tsx` draws it.
 - The tape's discriminator field is `op`, not `kind`, because NS-1 reserves `kind` branches for content registries.
+
+## 16. Co-op lobbies and transport (as built, D-681)
+
+Phase 4 starts with the rendezvous and the pipe; the lockstep sim layer is a later amendment (`next-phase/03-coop-backend.md`).
+
+- **Tables and RPCs:** `backend/migrations/0003_lobbies.sql`: `lobbies`, `lobby_members`, `coop_sessions`, `lobby_join_attempts`; RPCs `lobby_create`, `lobby_join`, `lobby_leave`, `lobby_set_ready`, `lobby_start`, `lobby_get`, `lobby_touch`; `lobby_cleanup()` is scheduled by `pg_cron` (the file shows the call). Clients may only `select` rows they belong to. SQL tests: `backend/test/lobbies.test.sql`, run by `backend/test/run.sh`.
+- **`src/services/net`:** `PeerTransport` (bytes between peers, reliable and ordered), `WebRtcTransport` (full mesh; the smaller id offers, so there is no glare; ICE queued until the remote description; a 15 s connect timeout), `SignalingChannel` (Realtime broadcast room `lobby:<id>`; payloads validated), `LobbyClient` (RPC adapter), and test doubles: `LoopbackNetwork` (virtual clock, latency, jitter, loss as a retransmission delay, deterministic seed), `MemorySignalingHub`, `MemoryLobbyServer`. `net` imports no sim or content module.
+- **`src/app/coop`:** `createCoopController` implements the UI's `CoopPort`; when every other member's channel is open it calls `onSessionReady({lobby, members, localSlot, transport})`, the seam the lockstep layer will use.
+- **UI:** `ui/settings/coop-*`; the port rides on `CloudPort.coop`, so it exists only when the backend is configured. The Camp shows "Play together" beside Begin run.
+- **Supabase setup:** apply `0003_lobbies.sql` after 0002; Realtime must be enabled for `lobbies` and `lobby_members` (the migration adds them to the `supabase_realtime` publication); schedule `lobby_cleanup()` every 5 minutes.

@@ -8,6 +8,7 @@ import { CHARACTER_DEFS } from "@/content/creatures";
 import { CONTENT_VERSION } from "@/content/registry";
 import type { Locale } from "@/ui/root/kit";
 import { createCloudController, type CloudController } from "./cloud-controller";
+import { createCoopController } from "../coop";
 import { createLeaderboardController } from "./leaderboard-controller";
 
 const DEVICE_KEY = "horden-device-id";
@@ -29,6 +30,8 @@ export interface StartCloudSaveDeps {
   readonly isRunLive: () => boolean;
   readonly refreshProfile: () => Promise<void>;
   readonly refreshSettings: () => Promise<void>;
+  /** The hero selected in the Camp, for the co-op lobby; empty when unknown. */
+  readonly selectedCreatureId?: () => string;
   /** The player's language, for the leaderboard's notices. */
   readonly locale: () => Locale;
   /** A one-line, non-blocking message for the player. */
@@ -67,9 +70,21 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
     storage: localStorage,
     log: (entry) => console.warn("[leaderboard]", entry),
   });
+  const coop =
+    client.coop === undefined
+      ? undefined
+      : createCoopController({
+          backend: client.coop,
+          userId: async () => (await client.getSession())?.userId ?? null,
+          contentVersion: CONTENT_VERSION,
+          displayName: () => leaderboard.getState().displayName ?? "Player",
+          creatureId: () => deps.selectedCreatureId?.() ?? "",
+          log: (entry) => console.warn("[coop]", entry),
+        });
   const controller = createCloudController({
     client,
     leaderboard,
+    ...(coop === undefined ? {} : { coop }),
     save,
     storage: localStorage,
     deviceId: deviceId(localStorage),

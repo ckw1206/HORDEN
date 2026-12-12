@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 DB=horden_lb_test
 psql -v ON_ERROR_STOP=1 -q -d postgres -c "drop database if exists $DB" -c "create database $DB"
-for f in supabase-stub.sql ../migrations/0001_cloud_saves.sql ../migrations/0002_leaderboards.sql leaderboards.test.sql; do
+for f in supabase-stub.sql ../migrations/0001_cloud_saves.sql ../migrations/0002_leaderboards.sql ../migrations/0003_lobbies.sql leaderboards.test.sql lobbies.test.sql; do
   psql -v ON_ERROR_STOP=1 -q -At -o /dev/null -d "$DB" -f "$f"
 done
 psql -q -d postgres -c "drop database $DB"
