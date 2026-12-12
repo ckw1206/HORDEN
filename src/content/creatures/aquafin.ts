@@ -16,7 +16,7 @@ export const aquafin: CharacterDef = {
   baseMoveSpeedMult: archer.moveSpeedMult,
   statModifiers: archer.statModifiers,
   startingAbilityId: archer.basicAttackId,
-  passiveTraitId: null,
+  passiveTraitId: "tide_attunement",
   ultimateId: quickeningGale.id,
   tags: ["multiElement", "sustain", "mobility"],
   unlockRequirementId: "unlock_aquafin",

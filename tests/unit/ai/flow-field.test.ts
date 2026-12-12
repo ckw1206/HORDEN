@@ -20,7 +20,7 @@ function walk(field: FlowField, x: number, z: number, steps: number) {
   return { x: px, z: pz };
 }
 
-describe("sim/ai flow field (D-668)", () => {
+describe("sim/ai flow field (D-672)", () => {
   // A 60 m wall across the middle with the only gap on the east end.
   const solids = buildSolidSet(0, [], [aabb(-40, 22, -1, 1)]);
 

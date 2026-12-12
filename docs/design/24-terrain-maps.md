@@ -1,6 +1,6 @@
 # 24 — Terrain maps: 240 m arenas, hills and water
 
-Status: built (D-668). Plan: the next-phase maps plan (B1–B5). Rules touched: R-2.3 (arena extent), R-11.4 (flow field).
+Status: built (D-672). Plan: the next-phase maps plan (B1–B5). Rules touched: R-2.3 (arena extent), R-11.4 (flow field).
 
 ## What changed
 

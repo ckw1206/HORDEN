@@ -17,7 +17,7 @@ export const thornback: CharacterDef = {
   baseMoveSpeedMult: warrior.moveSpeedMult,
   statModifiers: warrior.statModifiers,
   startingAbilityId: warrior.basicAttackId,
-  passiveTraitId: null,
+  passiveTraitId: "root_attunement",
   ultimateId: sunderingArc.id,
   tags: ["summon", "area", "dot"],
   unlockRequirementId: "unlock_thornback",

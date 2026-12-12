@@ -3365,7 +3365,7 @@
 - **Not built:** kill counts and first-seen times (a count per kind needs the sim to tally by archetype, which changes the hash), and a map of where each kind appears.
 - **Reversal:** revert the commit; stored `bestiarySeen` keys are then dropped as unknown on load.
 
-## D-668: The main arenas are 240 m with terrain, water and a coarse flow field
+## D-672: The main arenas are 240 m with terrain, water and a coarse flow field
 
 - **Date:** 2026-12-12. **Source:** owner request (Kyle): bigger terrain maps replacing the flat Verdant arena (no Classic arena kept). **Design:** `24-terrain-maps.md`.
 - **Decision:** `ARENA_EXTENT_MAIN` 140 → 240 m (R-2.3). Each map carries one checked-in heightfield; ground height is the max of terrain and platforms. Verdant gets ponds (blocking, see-through), both maps get an outer band of boulders and ridges. R-11.4 is amended: a shared static flow field routes blocked enemies and far bosses around big solids.
@@ -3375,3 +3375,33 @@
 - **Moved with it:** every hash pin (golden, rich, labs, Survival bots, stress scene) and the LOD figures.
 - **Reversal:** revert the commit; no save field changes.
 
+
+## D-668: Each creature has an always-on passive, applied at run start
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): finish every UI entry marked "not in this phase". **Supersedes:** the creature-passive "not in this phase" line of `08` §2.4.
+- **Decision:** Each creature's `passiveTraitId` now names a real upgrade: Ember Attunement (Emberling: hits burn 5% of the time), Tide Attunement (Aquafin: hits slow 10% of the time, plus 0.3 health/s), Root Attunement (Thornback: 3% damage reduction, plus 0.5 health/s). They are `Passive` upgrades with `classIds: []`, so the level-up offer never draws them. `sim/progression/creature-trait` (a leaf module, so it adds no import cycle) folds their stat modifiers and registers their triggers when a run starts with a valid creature choice. The details window shows the trait's name and text.
+- **Balance:** the Burn chance is 5%, not 10%: at 10% burn scaled with swarm size and cut the Swarm challenge's paired drop to 1 of 40 (the gate wants 4 or more). At 5%, bot, mid build, Emberling, Normal, seeds 1-40: 19 wins (as before), no build 2; paired drops 7 for Brutal and 7 for Swarm, so `MEASURED_FLIPS` is re-measured (Brutal 9 to 2, Swarm 14 to 7). Aquafin was already far above the band (its own pass is still open).
+- **Reversal:** revert the commit; the three `passiveTraitId` fields go back to the unnamed placeholders.
+
+## D-669: The pad drives every menu outside a run
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): finish every UI entry marked "not in this phase". **Supersedes:** the "other menus: not in this phase" pad note of `08` §10 and R-33.6's in-run-only confirm and back.
+- **Decision:** The hub shell (Start, Boot and every hub tab, with their dialogs) subscribes to the menu presses the pad pump already publishes between runs. The d-pad and the left stick move DOM focus to the nearest control in that direction (distance along the move plus twice the offset across it); an open modal dialog traps the move; A presses the focused control (a button, radio, checkbox or tab; a slider steps with left and right); B sends Esc, which the shell already maps to its back target. The bumpers already switch tabs (R-33.17). Under the gamepad method focus is always drawn. `confirm` and `back` become `padDriven: "all"`, so their prompts draw glyphs on Start, Boot and Camp, and the Controls list drops its "in a run" qualifier.
+- **Why DOM focus, not a per-screen handler:** every menu is plain buttons, radios and sliders, so one geometric rule covers them and any later screen; a per-screen handler would repeat the pause and level-up menus' bespoke handlers eight times. The cost: a control the layout hides behind another is reached by position, not by a hand-written order.
+- **Not built:** `rosterPrev` and `rosterNext` keep the keyboard's arrows and stay unbound on the pad (the d-pad moves focus, and the roster cards are focusable); the settings dropdown (a native select) is not stepped by the pad.
+- **Reversal:** revert the commit; the two bindings go back to `"in-run"`.
+
+## D-670: The gameplay keyboard keys rebind
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): add key rebinding to the UI phase. **Supersedes:** the read-only Controls list of `08` §10.4.
+- **Decision:** Settings > Controls has a "Change keys" block for the seven gameplay actions with one key each: move forward, left, back and right, jump, dash and the ultimate. Choose Change, press a key; Esc cancels. A key another action holds is swapped (that action takes the key this one had), so no key is shared or left unbound; a key a menu owns (Esc, Enter, Tab, the arrows, P, the digits) is refused with a line saying so. Reset keys restores the defaults. The keys are saved as `settings.keyBindings`, an action id to `KeyboardEvent.code` for the actions moved off their default, additive and omitted while empty (no `saveVersion` bump); the validator keeps only bindable, unique, non-default keys of rebindable actions. `applyKeyOverrides` edits the one bindings table in place and bumps a counter; the input service rebuilds its key map on the counter, so a key changed from the pause menu works at once, and every prompt (HUD, hints, Controls list) redraws from the table.
+- **Why only these:** the menu keys are the same on every screen and a rebound menu key could strand a player in a dialog; the card picks, reroll, banish and skip are menu keys of the level-up screen. The pad is not rebound: its layout is fixed (`08` §10.4), and a glyph on a prompt must match the button.
+- **Not built:** second keys per action, mouse buttons, and rebinding the pad.
+- **Reversal:** revert the commit; a saved `keyBindings` is then dropped as an unknown key on load.
+
+## D-671: The Later shelf is retired; no screen says "not in this phase"
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): finish every UI entry marked "not in this phase". **Supersedes:** the Later shelf of `08` §2.4 and UI v2 C16.
+- **Decision:** Every surface that sat on a Later shelf now ships (sign-in on the Start screen, D-665; the Settings entries, D-666; the Bestiary, D-667; the creature passive, D-668; the pad in every menu, D-669). The `LaterShelf` component, its styles and strings, and the Start screen's disabled "Sign in" and "Create account" rows are removed; with no cloud port configured the Start screen shows Play and the helper line only. The notices strip's Dismiss button now reads in the line's language (關閉 for Traditional Chinese). `tests/architecture/no-not-in-phase` fails if a source file carries "not in this phase", "本階段尚未" or "尚未開放" in code, so the note cannot return unseen.
+- **Not built:** a "Create account" entry: the account is the Google sign-in (D-665), so there is nothing to create.
+- **Reversal:** revert the commit.

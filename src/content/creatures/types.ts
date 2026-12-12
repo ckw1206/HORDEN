@@ -47,8 +47,8 @@ export interface CharacterDef {
   readonly startingAbilityId: AbilityDefId;
   /**
    * The always-on passive instance (`04` §5.3), or `null` for a creature with no passive
-   * (`R-15.8`'s amendment). The hub shows a null passive as `Passive — not in this phase`
-   * (`08` §2.4).
+   * (`R-15.8`'s amendment); every shipped creature names one (D-668), and the hub shows
+   * the passive's name and text.
    */
   readonly passiveTraitId: string | null;
   /** The creature's single ultimate (`R-5.1`, `R-5.15`). */

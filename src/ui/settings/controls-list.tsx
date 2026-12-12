@@ -1,8 +1,8 @@
 /**
- * `ui/settings/controls-list` — the read-only Controls panel (`08` §11.1, §10.4). Two columns,
+ * `ui/settings/controls-list` — the Controls panel (`08` §11.1, §10.4). Two columns,
  * keyboard and mouse beside controller, both always shown whatever method is active: a player
  * can read the controller's layout before touching a pad. It states the browser-owned `Esc`
- * fact and has no control. Below the status line, a read-only readout of each visible pad
+ * fact; the "Change keys" block (D-670) is its only control. Below the status line, a read-only readout of each visible pad
  * (R-33.18) lets a player report what the browser exposes.
  */
 
@@ -11,6 +11,7 @@ import type { ActionId } from "@/services/input";
 import { DEFAULT_LOCALE, fill, InputPrompt, type Locale } from "../root/kit";
 import { useInput, usePadInfo, type PadInfo } from "../store";
 import { controlBindings, controlsStrings } from "./controls-data";
+import { KeyRebinder } from "./key-rebinder";
 
 /**
  * The controller status line: the active pad's name, the secure-page line (browsers expose no pad
@@ -109,27 +110,29 @@ const PadInfoBlock = memo(function PadInfoBlock({ locale }: { readonly locale: L
 });
 
 /**
- * The Controller cell of a row: a glyph per action drawn from the bindings table, and, when an
- * action is pad-driven in a run only, the qualifier that says where (R-33.6). The qualifier is
- * plain text, so a screen reader hears the same words a sighted player reads.
+ * The Controller cell of a row: a glyph per action drawn from the bindings table. The pad drives
+ * every menu, in a run and out of one (D-669), so no row carries a "where" qualifier any more.
  */
-const PadCell = memo(function PadCell(props: {
-  readonly actions: readonly ActionId[];
-  readonly qualifier: string;
-}) {
-  const bindings = useInput((s) => s.bindings);
-  const inRunOnly = props.actions.some((a) => bindings[a].padDriven === "in-run");
+const PadCell = memo(function PadCell(props: { readonly actions: readonly ActionId[] }) {
   return (
     <>
       {props.actions.map((action) => (
         <InputPrompt key={action} action={action} method="gamepad" />
       ))}
-      {inRunOnly ? <span className="hz-control-word">{props.qualifier}</span> : null}
     </>
   );
 });
 
-export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Locale }) {
+export function ControlsList({
+  locale = DEFAULT_LOCALE,
+  keys,
+  onKeys,
+}: {
+  readonly locale?: Locale;
+  /** The saved key overrides; with `onKeys` they switch the "Change keys" block on (D-670). */
+  readonly keys?: Readonly<Record<string, string>>;
+  readonly onKeys?: (overrides: Record<string, string>) => void;
+}) {
   const strings = controlsStrings(locale);
   return (
     <section
@@ -171,7 +174,7 @@ export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Lo
             </dd>
             <dd data-testid={`control-${binding.id}-pad`}>
               {"actions" in binding.pad ? (
-                <PadCell actions={binding.pad.actions} qualifier={strings.padInRun} />
+                <PadCell actions={binding.pad.actions} />
               ) : (
                 binding.pad.text
               )}
@@ -179,6 +182,9 @@ export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Lo
           </div>
         ))}
       </dl>
+      {keys !== undefined && onKeys !== undefined ? (
+        <KeyRebinder locale={locale} keys={keys} onChange={onKeys} />
+      ) : null}
       <p className="hz-help" data-testid="controls-esc-fact">
         {strings.escFact}
       </p>

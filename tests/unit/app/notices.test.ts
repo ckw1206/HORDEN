@@ -115,6 +115,18 @@ describe("the notices strip (R-1.22, `08` §13)", () => {
     expect(untagged!.children[0]!.lang).toBe("");
   });
 
+  it("the Dismiss button reads in the line's language (D-671)", () => {
+    const { notices, lines } = mount();
+    notices.notify("zh line", { lang: "zh-Hant-TW" });
+    notices.notify("en line", { lang: "en-US" });
+    notices.notify("no lang");
+    expect(lines().map((line) => line.children[1]!.textContent)).toEqual([
+      "關閉",
+      "Dismiss",
+      "Dismiss",
+    ]);
+  });
+
   it("Dismiss removes its line and leaves the others", () => {
     const { notices, lines, texts } = mount();
     notices.notify("first");

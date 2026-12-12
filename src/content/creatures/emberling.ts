@@ -16,7 +16,7 @@ export const emberling: CharacterDef = {
   baseMoveSpeedMult: mage.moveSpeedMult,
   statModifiers: mage.statModifiers,
   startingAbilityId: mage.basicAttackId,
-  passiveTraitId: null,
+  passiveTraitId: "ember_attunement",
   ultimateId: pyreCataclysm.id,
   tags: ["element:fire", "dot", "area"],
   unlockRequirementId: "unlock_emberling",

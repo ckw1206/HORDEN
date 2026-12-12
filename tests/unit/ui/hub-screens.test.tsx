@@ -93,6 +93,7 @@ const SETTINGS: SettingsModel = {
   cameraDistance: 1,
   armorySeenUid: -1,
   bestiarySeen: [],
+  keyBindings: {},
   graphicsQuality: "auto",
   threatMarkers: true,
   lowHealthWarning: true,
@@ -207,27 +208,19 @@ function liveForServer(store: HubStore): HubStore {
 }
 
 describe("Start (08 §2.4, §2.5; UI v2 §5.1)", () => {
-  it("shows C1 and C2, the two exact account labels on the Later shelf, and the content version", () => {
+  it("shows C1 and C2 and the content version; without a cloud port there is no account row", () => {
     const r = rig();
     expect(textOf(r.byId("start-helper"))).toBe(START_STRINGS.helper);
     expect(START_STRINGS.helper).toContain('"Keep progress?"');
     expect(textOf(r.byId("start-tagline"))).toBe(
       "No account needed — runs are kept only if you keep them. Rank is always kept.",
     );
-    const shelf = expand(r.byId("start-later").props["children"] as ReactNode);
-    const labels = shelf.filter((el) => el.type === "button").map((el) => textOf(el));
-    expect(labels).toEqual(["Sign in — not in this phase", "Create account — not in this phase"]);
+    expect(r.screen().map((el) => el.props["data-testid"])).not.toContain("start-sign-in");
     expect(textOf(r.byId("start-version"))).toContain(CONTENT_VERSION);
   });
 
-  it("renders the account rows disabled with no handler of any kind, and Play is the one primary control", () => {
+  it("Play is the one primary control", () => {
     const r = rig();
-    for (const id of ["start-sign-in", "start-create-account"]) {
-      const el = r.byId(id);
-      expect(el.props["disabled"]).toBe(true);
-      expect(Object.keys(el.props).filter((key) => /^on[A-Z]/.test(key))).toEqual([]);
-    }
-    expect(() => activate(r.byId("start-sign-in"))).toThrow();
     const primaries = r.screen().filter((el) => el.props["data-variant"] === "primary");
     expect(primaries.map((el) => el.props["data-testid"])).toEqual(["start-play"]);
     expect(r.byId("start-play").props["data-autofocus"]).toBe("true");
@@ -445,12 +438,13 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
 });
 
 describe("Camp (08 §5, R-15.7, UI v2 §5.2)", () => {
-  it("draws the roster strip, the details window and the passive label for a null passive", async () => {
+  it("draws the roster strip, the details window and the creature's passive trait", async () => {
     const r = rig();
     await toCamp(r);
     for (const id of IDS) expect(r.has(`roster-${id}`)).toBe(true);
     expect(r.byId("roster-emberling").props["data-selected"]).toBe("true");
-    expect(textOf(r.byId("detail-passive"))).toBe("Passive — not in this phase");
+    expect(textOf(r.byId("detail-passive-name"))).toBe("Ember Attunement");
+    expect(textOf(r.byId("detail-passive-description"))).toContain("5% chance");
     expect(textOf(r.byId("detail-ultimate"))).toContain("Pyre Cataclysm");
   });
 

@@ -16,6 +16,7 @@
  * (`08` §10.2, `01` Deferred item 16).
  */
 
+import { REBINDABLE_ACTIONS, effectiveKeys, type KeyOverrides } from "@/core/contracts";
 import { INPUT_BUTTON } from "@/core/input";
 import { MOVE_BIT } from "./constants";
 import { PAD_BUTTON } from "./pad/pad-state";
@@ -100,11 +101,12 @@ export const ACTION_BINDINGS: Readonly<Record<ActionId, ActionBinding>> = {
   // The bumpers switch every tab strip, in a run and out of one (R-33.17).
   tabPrev: { keyboard: ["KeyQ"], pad: [PAD_BUTTON.LEFT_BUMPER], padDriven: "all" },
   tabNext: { keyboard: ["KeyE"], pad: [PAD_BUTTON.RIGHT_BUMPER], padDriven: "all" },
-  // Outside a run the other menus are not pad-driven until P2, so these draw keycaps under the pad.
+  // The camp's creature strip keeps the keyboard's arrows; the pad's d-pad moves focus instead.
   rosterPrev: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: "none" },
   rosterNext: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: "none" },
-  confirm: { keyboard: ["Enter"], pad: [PAD_BUTTON.BOTTOM], padDriven: "in-run" },
-  back: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "in-run" },
+  // Every menu outside a run is pad-driven too (`ui/shell/pad-menu-nav`, D-669).
+  confirm: { keyboard: ["Enter"], pad: [PAD_BUTTON.BOTTOM], padDriven: "all" },
+  back: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "all" },
   allocate: { keyboard: ["Enter"], pad: [PAD_BUTTON.LEFT], padDriven: "none" },
   // Movement is the left stick on the pad, not a button.
   moveForward: { keyboard: ["KeyW"], pad: [], padDriven: "all" },
@@ -117,6 +119,32 @@ export const ACTION_BINDINGS: Readonly<Record<ActionId, ActionBinding>> = {
   navLeft: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: "all" },
   navRight: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: "all" },
 };
+
+let keyTableVersion = 0;
+
+/** A counter that moves each time the keyboard half of the table changes (a service rebuilds its key map on it). */
+export function keyBindingsVersion(): number {
+  return keyTableVersion;
+}
+
+/**
+ * Point the rebindable actions at the player's keys (`overrides`: an action id to a key code;
+ * absent actions take their defaults, D-670). Edits the one table in place, so every reader,
+ * the prompts and the Controls list included, follows; replaces each touched entry, so an
+ * object a caller kept stays as it was.
+ */
+export function applyKeyOverrides(overrides: KeyOverrides): void {
+  const table = ACTION_BINDINGS as Record<ActionId, ActionBinding>;
+  const keys = effectiveKeys(overrides);
+  let changed = false;
+  for (const action of REBINDABLE_ACTIONS) {
+    const entry = table[action];
+    if (entry.keyboard.length === 1 && entry.keyboard[0] === keys[action]) continue;
+    table[action] = { ...entry, keyboard: [keys[action]] };
+    changed = true;
+  }
+  if (changed) keyTableVersion += 1;
+}
 
 /** The gameplay actions that set an `InputFrame` bit (R-33.6). */
 export const GAMEPLAY_ACTION_BIT = {
@@ -138,6 +166,15 @@ export function keyBinds(action: ActionId, code: string): boolean {
 /** Whether the standard-mapping `button` is bound to `action`. */
 export function padBinds(action: ActionId, button: number): boolean {
   return ACTION_BINDINGS[action].pad.includes(button);
+}
+
+/** The focus move a menu press asks for outside a run, or `null` when it is no direction. */
+export function padMenuMove(button: number): "up" | "down" | "left" | "right" | null {
+  if (padBinds("navUp", button)) return "up";
+  if (padBinds("navDown", button)) return "down";
+  if (padBinds("navLeft", button)) return "left";
+  if (padBinds("navRight", button)) return "right";
+  return null;
 }
 
 /** R-33.17: the tab step a menu press asks for: -1 the previous tab, 1 the next, 0 neither. */

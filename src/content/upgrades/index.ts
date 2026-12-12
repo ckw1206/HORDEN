@@ -28,6 +28,7 @@ import { keenEdge } from "./keen-edge";
 import { stoneSkin } from "./stone-skin";
 import { swiftStride } from "./swift-stride";
 import { windstep } from "./windstep";
+import { emberAttunement, rootAttunement, tideAttunement } from "./creature-traits";
 
 export type {
   Prerequisite,
@@ -71,6 +72,7 @@ export { keenEdge } from "./keen-edge";
 export { stoneSkin } from "./stone-skin";
 export { swiftStride } from "./swift-stride";
 export { windstep } from "./windstep";
+export { emberAttunement, rootAttunement, tideAttunement } from "./creature-traits";
 export {
   newBrambleSweep,
   newCinderBolt,
@@ -109,6 +111,13 @@ export const PASSIVE_UPGRADES: readonly UpgradeDef[] = [
 /** The class-gated passives (`R-21.11`, `R-21.12`); `R-10.15`'s count does not include them. */
 export const CLASS_PASSIVE_UPGRADES: readonly UpgradeDef[] = [windstep];
 
+/** The three always-on creature passives (D-668); applied at run start, never offered. */
+export const CREATURE_TRAIT_UPGRADES: readonly UpgradeDef[] = [
+  emberAttunement,
+  tideAttunement,
+  rootAttunement,
+];
+
 /** Every authored upgrade record, in declaration order. */
 export const UPGRADE_DEFS: readonly UpgradeDef[] = [
   ...ABILITY_UPGRADES,
@@ -116,6 +125,7 @@ export const UPGRADE_DEFS: readonly UpgradeDef[] = [
   ...ATTRIBUTE_UPGRADES,
   ...PASSIVE_UPGRADES,
   ...CLASS_PASSIVE_UPGRADES,
+  ...CREATURE_TRAIT_UPGRADES,
   ...SPECIAL_UPGRADES,
   ...ARROW_ATTRIBUTE_UPGRADES,
   ...FALLBACK_UPGRADES,
@@ -151,5 +161,6 @@ function sourceSlug(def: UpgradeDef): string {
   if (SPECIAL_UPGRADES.includes(def)) return "specials";
   if (ARROW_ATTRIBUTE_UPGRADES.includes(def)) return "arrow-attributes";
   if (FALLBACK_UPGRADES.includes(def)) return "fallbacks";
+  if (CREATURE_TRAIT_UPGRADES.includes(def)) return "creature-traits";
   return def.id as string;
 }

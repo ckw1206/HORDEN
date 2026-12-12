@@ -1,7 +1,7 @@
 /**
  * `sim/ai/flow-field` — the coarse static-nav flow field that unsticks enemies blocked by big
  * terrain features (ponds, ridges, rock walls) on the bigger maps (`docs/design/24-terrain-maps.md`,
- * the R-11.4 amendment in D-668).
+ * the R-11.4 amendment in D-672).
  *
  * **Scope.** Enemies keep their local avoidance (`R-11.8`). Only an enemy whose forward probe is
  * blocked reads this field: instead of the perpendicular tangent it steers toward the neighbouring

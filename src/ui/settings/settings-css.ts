@@ -1,7 +1,7 @@
 /**
  * `ui/settings/settings-css` — the panel's layout and its C9 rows (UI v2 §4 C8/C9, §5.3),
  * read from the `--hz-*` properties of `ui/root/ui-tokens`; no colour literal. The window,
- * toggle, slider, segmented, keycap and Later-shelf styles come from the kit (`WINDOW_CSS`).
+ * toggle, slider, segmented, keycap styles come from the kit (`WINDOW_CSS`).
  * The panel is its own size container, so it stacks by the width it is given in any host (the
  * hub tab or the window over Pause), not by the viewport (`08` §4.5).
  */
@@ -36,6 +36,10 @@ export const SETTINGS_CSS = `
 .hz-v2 .hz-control-row dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .hz-v2 .hz-control-head{color:var(--hz-ink-soft)}
 .hz-v2 .hz-pad-info .hz-control-row{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.hz-v2 .hz-rebind{display:flex;flex-direction:column;gap:var(--hz-space-1)}
+.hz-v2 .hz-rebind-list{display:flex;flex-direction:column;gap:var(--hz-space-1);margin:0;padding:0;list-style:none}
+.hz-v2 .hz-rebind-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.4fr);align-items:center;gap:var(--hz-space-2);font:500 var(--hz-fs-14)/1.3 var(--hz-font-ui)}
+.hz-v2 .hz-rebind-foot{display:flex;align-items:center;gap:var(--hz-space-2);flex-wrap:wrap}
 .hz-v2 .hz-pad-info dd{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .hz-v2 .hz-settings .hz-toggle{display:inline-flex;align-items:center;gap:var(--hz-space-2);min-width:0;padding:0 4px;background:transparent;border:0;font-size:var(--hz-fs-11)}
 .hz-v2 .hz-settings .hz-toggle::before{content:"";flex:none;box-sizing:content-box;width:44px;height:24px;border:3px solid var(--hz-ink);background:linear-gradient(var(--hz-cream),var(--hz-cream)) 4px 4px/16px 16px no-repeat,linear-gradient(var(--hz-ink),var(--hz-ink)) 2px 2px/20px 20px no-repeat var(--hz-sand)}

@@ -150,6 +150,22 @@ describe("settings service over the real save service", () => {
     expect(none.model.bestiarySeen).toEqual([]);
   });
 
+  it("the key bindings persist as overrides only and come back on a reload, dropping bad and clashing keys (D-670)", async () => {
+    const { svc, save } = await loaded();
+    expect(save.peekSettings() ?? {}).not.toHaveProperty("keyBindings");
+    svc.write({ keyBindings: { jump: "KeyX" } });
+    await svc.flush();
+    await drainWriteQueue();
+    expect(save.peekSettings()?.keyBindings).toEqual({ jump: "KeyX" });
+    const again = await loaded({
+      ...STORED,
+      keyBindings: { jump: "KeyX", dash: "Escape", ultimate: "KeyW", bogus: "KeyZ" },
+    });
+    expect(again.model.keyBindings).toEqual({ jump: "KeyX" });
+    const none = await loaded(STORED);
+    expect(none.model.keyBindings).toEqual({});
+  });
+
   it("the four audio fields persist, clamp to [0, 1] and come back on a reload (R-31.2)", async () => {
     const { svc } = await loaded();
     svc.write({ masterVolume: 0.25, musicVolume: 9, sfxVolume: -3, audioMuted: true });

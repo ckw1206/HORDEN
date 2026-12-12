@@ -198,6 +198,8 @@ export interface SettingsModel {
   readonly lowHealthWarning: boolean;
   /** D-667 — the Bestiary ids (enemy, elite and boss ids) this device has seen in a run, sorted. */
   readonly bestiarySeen: readonly string[];
+  /** D-670 — the player's keyboard keys by action (`KeyboardEvent.code`); only actions moved off their default appear. */
+  readonly keyBindings: Readonly<Record<string, string>>;
   /** `R-14.11` — reduced motion on or off. */
   readonly reducedMotion: boolean;
   /** `R-11.5` — the difficulty the next run starts at. */

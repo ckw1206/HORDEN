@@ -17,7 +17,7 @@ import type { InputFrame } from "@/core/input";
 import { clamp } from "@/core/math";
 import { MAX_SUB_STEPS, TICK_DURATION } from "@/services/clock";
 import { createCamTrace } from "./cam-trace";
-import { buildKeyBitMap, keyBinds } from "./action-bindings";
+import { buildKeyBitMap, keyBinds, keyBindingsVersion } from "./action-bindings";
 import {
   BUTTON_MASK,
   CAM_SENSITIVITY_DEFAULT,
@@ -75,7 +75,17 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let seq = 0;
   // The key map is read from the bindings table once per service, so a rebinding is followed
   // by the next run's service (R-33.6).
-  const keyBits = buildKeyBitMap();
+  let keyBits = buildKeyBitMap();
+  let keyBitsVersion = keyBindingsVersion();
+  /** The key map follows a rebinding made while the service lives (the pause menu's Settings, D-670). */
+  const currentKeyBits = (): Map<string, number> => {
+    const version = keyBindingsVersion();
+    if (version !== keyBitsVersion) {
+      keyBits = buildKeyBitMap();
+      keyBitsVersion = version;
+    }
+    return keyBits;
+  };
   const padProducer = createPadProducer();
   const nav = createNavIntents();
   const navOut: NavOutput = { pressed: 0 };
@@ -110,7 +120,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       service.releasePointerLock();
       return;
     }
-    const bit = keyBits.get(event.code);
+    const bit = currentKeyBits().get(event.code);
     if (bit === undefined) return;
     // Rising edge: a repeat, or a key already down, is not a new press (R-18.2).
     const isEdge = (held & bit) === 0 && !event.repeat;
@@ -128,7 +138,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
         if (live && !locked) void service.requestPointerLock().catch(() => undefined);
       }
     }
-    const bit = keyBits.get(event.code);
+    const bit = currentKeyBits().get(event.code);
     if (bit === undefined) return;
     held &= ~bit;
   }

@@ -7,12 +7,15 @@ export type { CreateInputService, InputService, InputServiceDeps } from "./types
 export {
   ACTION_BINDINGS,
   ACTION_IDS,
+  applyKeyOverrides,
+  keyBindingsVersion,
   GAMEPLAY_ACTION_BIT,
   buildKeyBitMap,
   cardKeyboardCode,
   isActionId,
   keyBinds,
   padBinds,
+  padMenuMove,
   padTabStep,
 } from "./action-bindings";
 export type { ActionBinding, ActionId, PadDriven } from "./action-bindings";

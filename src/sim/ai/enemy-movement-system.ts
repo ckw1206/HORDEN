@@ -407,7 +407,7 @@ function thinkEnemy(
     }
   }
 
-  // D-668: an enemy that wants to close on a target a big solid hides takes the flow field's way
+  // D-672: an enemy that wants to close on a target a big solid hides takes the flow field's way
   // round it. `lineBlocked` is a grid walk over the static nav cells, so the choice is made once
   // per think and the intent stays consistent until the next one.
   if (env !== undefined && !record.returningHome && distance > FLOW_MIN_DISTANCE_M) {

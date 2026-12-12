@@ -99,7 +99,7 @@ export function stepBossMovement(
   const nx = dx / distance;
   const nz = dz / distance;
   transform.setFacing(slot, nx, nz);
-  // D-668: a boss whose target hides behind a big solid walks the flow field's way round it,
+  // D-672: a boss whose target hides behind a big solid walks the flow field's way round it,
   // still facing the target.
   let mx = nx;
   let mz = nz;

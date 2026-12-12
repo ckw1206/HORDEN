@@ -58,7 +58,7 @@ export interface EnemyAiScratch {
   readonly slideOut: SlideOut;
   /** The avoidance tangent output of the think-tick probe, rewritten per think. */
   readonly probeTangent: Vec3;
-  /** The coarse flow field blocked enemies follow around big solids (D-668). */
+  /** The coarse flow field blocked enemies follow around big solids (D-672). */
   readonly flow: FlowField;
   /** The flow direction at one enemy, rewritten per think. */
   readonly flowDir: { x: number; z: number };

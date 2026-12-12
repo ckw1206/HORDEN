@@ -13,6 +13,7 @@ const BASE: SettingsModel = {
   cameraDistance: 1,
   armorySeenUid: -1,
   bestiarySeen: [],
+  keyBindings: {},
   graphicsQuality: "auto",
   threatMarkers: true,
   lowHealthWarning: true,

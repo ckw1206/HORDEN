@@ -19,7 +19,6 @@ import {
   formatNumber,
   handleConfirmKey,
   isLocale,
-  LaterShelf,
   LocaleMenuView,
   MISSING_KEY_MARK,
   missingKeys,
@@ -79,10 +78,6 @@ function byTestId(els: readonly El[], id: string): El {
   const found = els.find((el) => el.props["data-testid"] === id);
   if (found === undefined) throw new Error(`no element ${id}`);
   return found;
-}
-
-function handlers(el: El): string[] {
-  return Object.keys(el.props).filter((key) => /^on[A-Z]/.test(key) && el.props[key] !== undefined);
 }
 
 function filesUnder(dir: string): string[] {
@@ -234,13 +229,12 @@ describe("kit stylesheet — focus, hit targets, motion", () => {
     );
   });
 
-  it("buttons, icon buttons, segments, toggles and shelf entries are at least 44px", () => {
+  it("buttons, icon buttons, segments and toggles are at least 44px", () => {
     for (const selector of [
       ".hz-v2 .hz-btn{",
       ".hz-v2 .hz-icon-btn{",
       ".hz-v2 .hz-seg button{",
       ".hz-v2 .hz-toggle{",
-      ".hz-v2 .hz-later-item{",
       ".hz-v2 .hz-locale-option{",
     ]) {
       expect(rule(selector), selector).toMatch(/min-height:44px/);
@@ -357,7 +351,6 @@ describe("Start in a locale — the worked example", () => {
     const zh = expand(<StartScreen onPlay={() => undefined} locale="zh-Hant-TW" />);
     expect(zh[0]?.props["lang"]).toBe("zh-Hant-TW");
     expect(textOf(byTestId(zh, "start-play"))).toContain(START_CATALOG["zh-Hant-TW"].play);
-    expect(textOf(byTestId(zh, "start-sign-in"))).toBe("登入 — 本階段尚未開放");
 
     const en = expand(<StartScreen onPlay={() => undefined} />);
     expect(en[0]?.props["lang"]).toBe("en-US");
@@ -479,31 +472,6 @@ describe("C15 tooltip", () => {
     );
     expect(open).not.toContain("hidden");
     expect(open).toContain('data-side="bottom" data-align="end"');
-  });
-});
-
-describe("C16 Later shelf — 08 §2.4", () => {
-  const items = [
-    { label: "Sign in — not in this phase", testId: "later-sign-in" },
-    { label: "Create account — not in this phase" },
-  ];
-
-  it("renders each entry as a disabled button with its exact label and no handler", () => {
-    const els = expand(<LaterShelf items={items} />);
-    const buttons = els.filter((el) => el.type === "button");
-    expect(buttons.map((b) => textOf(b))).toEqual(items.map((i) => i.label));
-    for (const button of buttons) {
-      expect(button.props["disabled"]).toBe(true);
-      expect(handlers(button)).toEqual([]);
-    }
-    expect(byTestId(els, "later-sign-in").type).toBe("button");
-  });
-
-  it("titles the shelf in the active locale", () => {
-    expect(renderToString(<LaterShelf items={items} />)).toContain("Later · not in this phase");
-    expect(renderToString(<LaterShelf items={items} locale="zh-Hant-TW" />)).toContain(
-      "稍後 · 本階段尚未開放",
-    );
   });
 });
 

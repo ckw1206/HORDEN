@@ -34,6 +34,7 @@ import { setMissingKeyFlag, WINDOW_CSS, type Locale } from "../root/kit";
 import { BootGate, START_CSS, StartScreen } from "../start";
 import {
   isHubTab,
+  subscribeMenuPress,
   subscribeTabStep,
   useInput,
   useViewportHeight,
@@ -41,6 +42,7 @@ import {
   type HubState,
   type HubStore,
 } from "../store";
+import { padMenuPress } from "./pad-menu-nav";
 import { appliedUiScale, CloudConflictDialog, type CloudPort } from "../settings";
 import type { SettingsStore } from "../store/settings-store";
 import { TopBar } from "./top-bar";
@@ -338,6 +340,15 @@ export function HubShell(props: HubShellProps) {
 
   // R-33.17: the bumpers cycle the hub tabs as Q and E do; `cycleTab` acts only on a hub tab.
   useEffect(() => subscribeTabStep((step) => props.store.getState().cycleTab(step)), [props.store]);
+
+  // D-669: the pad moves focus, presses and backs out of every menu outside a run (R-33.10).
+  const onRun = state.screen === "run";
+  useEffect(() => {
+    if (onRun) return undefined;
+    return subscribeMenuPress((buttons) => {
+      if (root.current !== null) padMenuPress(root.current, buttons);
+    });
+  }, [onRun]);
 
   // A selection change can disable the focused Begin run (a locked creature). A disabled
   // control receives no key events, so the shell takes focus back and the hub keys keep working;

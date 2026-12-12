@@ -192,7 +192,7 @@ export function settingTests(build: Build): void {
   }
 }
 
-/** D-668: wins Hard may exceed Normal by on the 240 m arenas (a Hard balance pass is owed). */
+/** D-672: wins Hard may exceed Normal by on the 240 m arenas (a Hard balance pass is owed). */
 const HARD_ORDER_SLACK = 4;
 
 /** R-11.25's order for `build`, over the runs {@link settingTests} played in the same file. */
@@ -203,7 +203,7 @@ export function orderTest(build: Build): void {
     const hard = runs.get(`Hard/${build}`);
     expect(easy && normal && hard, `the ${build} runs were played`).toBeTruthy();
     expect.soft(wins(easy!), `Easy ≥ Normal, ${build}`).toBeGreaterThanOrEqual(wins(normal!));
-    // D-668: on the 240 m arenas the bot kites Hard's capped crowd almost as well as Normal's, so
+    // D-672: on the 240 m arenas the bot kites Hard's capped crowd almost as well as Normal's, so
     // Hard may sit up to HARD_ORDER_SLACK wins above Normal until a Hard balance pass is done.
     expect
       .soft(wins(normal!) + HARD_ORDER_SLACK, `Normal ≥ Hard, ${build}`)

@@ -171,6 +171,12 @@ export class StaticWorld {
    * getters, because a computed double stored into an object field is boxed in a new heap number
    * on every store (16 B each; five stores measured 80 B a call) and a typed-array store is not.
    */
+  /**
+   * The slide's running position along its axis. Held in a typed array, not a local: a local that
+   * a non-inlined call's result also feeds becomes a tagged phi, and the double that enters it is
+   * then boxed (16 B) on every call, even a call whose loop runs no iteration.
+   */
+  private readonly axisResult = new Float64Array(1);
   private readonly aabb = new Float64Array(6);
   private readonly aabbCentre = readVector(this.aabb, 0);
   private readonly aabbHalf = readVector(this.aabb, 3);
@@ -357,17 +363,19 @@ export class StaticWorld {
     const delta = alongX ? dx : dz;
     const start = alongX ? fromX : fromZ;
     const other = alongX ? fromZ : fromX;
-    let result = start + delta;
+    const axisResult = this.axisResult;
+    const target = start + delta;
+    axisResult[0] = target;
     if (delta !== 0) {
       const reach = radius + AABB_SLACK_M;
       let lo: number;
       let hi: number;
       if (delta < 0) {
-        lo = result - reach;
+        lo = target - reach;
         hi = start + reach;
       } else {
         lo = start - reach;
-        hi = result + reach;
+        hi = target + reach;
       }
       const halfY = height / 2 + AABB_SLACK_M;
       const box = this.aabb;
@@ -409,7 +417,7 @@ export class StaticWorld {
       const axis = alongX ? "x" : "z";
       const boxes = this.solids.boxes;
       for (let i = 0; i < n; i += 1) {
-        result = clipByBox(
+        axisResult[0] = clipByBox(
           boxes[c[i]!]!,
           axis,
           start,
@@ -419,10 +427,11 @@ export class StaticWorld {
           radius,
           height,
           MAX_STEP_HEIGHT_M,
-          result,
+          axisResult[0]!,
         );
       }
     }
+    const result = axisResult[0]!;
     if (alongX) {
       out.x = result;
       out.z = fromZ + dz;
@@ -430,7 +439,7 @@ export class StaticWorld {
       out.x = fromX + dx;
       out.z = result;
     }
-    return result !== start + delta;
+    return result !== target;
   }
 
   /**

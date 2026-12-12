@@ -200,16 +200,13 @@ export function CreatureDetails({
             </ul>
           </div>
         )}
-        <div className="hz-detail-passive" data-testid="detail-passive">
-          {card.passive === null ? (
-            <span className="hz-detail-label">{strings.passiveNotInPhase}</span>
-          ) : (
-            <>
-              <span className="hz-detail-label">{strings.passive}</span>
-              <span>{card.passive}</span>
-            </>
-          )}
-        </div>
+        {card.passive === null ? null : (
+          <div className="hz-detail-passive" data-testid="detail-passive">
+            <span className="hz-detail-label">{strings.passive}</span>
+            <b data-testid="detail-passive-name">{card.passive.name}</b>
+            <span data-testid="detail-passive-description">{card.passive.description}</span>
+          </div>
+        )}
       </div>
     </section>
   );

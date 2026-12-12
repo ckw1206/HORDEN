@@ -71,6 +71,7 @@ const DEFAULT_MODEL: SettingsModel = {
   damageNumbers: DAMAGE_NUMBERS_DEFAULT,
   cameraDistance: CAM_DISTANCE_SCALE_DEFAULT,
   bestiarySeen: [],
+  keyBindings: {},
   graphicsQuality: GRAPHICS_QUALITY_DEFAULT,
   threatMarkers: THREAT_MARKERS_DEFAULT,
   lowHealthWarning: LOW_HEALTH_WARNING_DEFAULT,
@@ -116,6 +117,8 @@ function toDoc(model: SettingsModel): SettingsDoc {
     cameraDistance: model.cameraDistance,
     // D-667: omitted while empty.
     ...(model.bestiarySeen.length > 0 ? { bestiarySeen: [...model.bestiarySeen] } : {}),
+    // D-670: omitted while empty.
+    ...(Object.keys(model.keyBindings).length > 0 ? { keyBindings: { ...model.keyBindings } } : {}),
     // D-666: omitted while at the default, so a fresh record stays the §5.3 literal.
     ...(model.graphicsQuality !== GRAPHICS_QUALITY_DEFAULT
       ? { graphicsQuality: model.graphicsQuality }
@@ -153,11 +156,21 @@ function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
     a.damageNumbers === b.damageNumbers &&
     a.cameraDistance === b.cameraDistance &&
     sameIds(a.bestiarySeen, b.bestiarySeen) &&
+    sameKeys(a.keyBindings, b.keyBindings) &&
     a.graphicsQuality === b.graphicsQuality &&
     a.threatMarkers === b.threatMarkers &&
     a.lowHealthWarning === b.lowHealthWarning &&
     a.armorySeenUid === b.armorySeenUid
   );
+}
+
+function sameKeys(
+  a: Readonly<Record<string, string>> | undefined,
+  b: Readonly<Record<string, string>> | undefined,
+): boolean {
+  const ka = Object.keys(a ?? {}).sort();
+  const kb = Object.keys(b ?? {}).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a?.[k] === b?.[k]);
 }
 
 function clampSlider(value: number, fallback: number): number {
@@ -213,6 +226,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         sfxVolume: doc.sfxVolume,
         audioMuted: doc.audioMuted,
         bestiarySeen: doc.bestiarySeen ?? [],
+        keyBindings: doc.keyBindings ?? {},
         graphicsQuality: doc.graphicsQuality ?? GRAPHICS_QUALITY_DEFAULT,
         threatMarkers: doc.threatMarkers ?? THREAT_MARKERS_DEFAULT,
         lowHealthWarning: doc.lowHealthWarning ?? LOW_HEALTH_WARNING_DEFAULT,

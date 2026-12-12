@@ -6,7 +6,7 @@
  * A tab strip subscribes to the tab steps the bumpers ask for instead (R-33.17).
  */
 
-import { forEachPress, padTabStep } from "@/services/input";
+import { forEachPress, padBinds, padMenuMove, padTabStep } from "@/services/input";
 
 type Listener = (buttons: number) => void;
 
@@ -26,6 +26,19 @@ export function subscribeTabStep(listener: (step: -1 | 1) => void): () => void {
     if (step !== 0) listener(step);
   };
   return subscribeMenuPress((buttons) => forEachPress(buttons, onButton));
+}
+
+/** What a menu press asks of a menu outside a run: a focus move, a confirm or a back. */
+export type MenuAction = "up" | "down" | "left" | "right" | "confirm" | "back";
+
+/** Call `visit` with the menu action of each button set in `buttons` (buttons bound to none are skipped). */
+export function forEachMenuAction(buttons: number, visit: (action: MenuAction) => void): void {
+  forEachPress(buttons, (button) => {
+    const move = padMenuMove(button);
+    if (move !== null) visit(move);
+    else if (padBinds("confirm", button)) visit("confirm");
+    else if (padBinds("back", button)) visit("back");
+  });
 }
 
 /** Subscribe an overlay's handler; returns the unsubscribe. */
