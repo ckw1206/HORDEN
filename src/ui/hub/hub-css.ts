@@ -52,6 +52,8 @@ export const HUB_CSS = `
 .hz-v2 .hz-tab-btn[aria-current="page"]{background:linear-gradient(var(--hz-gold-light),var(--hz-gold));border-color:var(--hz-ink);box-shadow:inset 0 2px 0 var(--hz-gold-light)}
 .hz-v2 .hz-tab-btn:focus-visible,.hz-v2 .hz-roster-card:focus-within,.hz-v2 .hz-seg-option:focus-within,.hz-v2 .hz-round-btn:focus-visible{outline:3px solid var(--hz-focus);outline-offset:2px}
 .hz-v2 .hz-tab-btn:focus-visible{outline-offset:-3px}
+/* D-669: under the pad, focus is always drawn (a programmatic focus is not always :focus-visible). */
+.hz-shell[data-input-method="gamepad"] :is(button,input,select,textarea,a[href],[role="radio"],[role="tab"],[tabindex]):focus:not([data-testid="hub-shell"]){outline:3px solid var(--hz-focus);outline-offset:2px}
 .hz-v2 .hz-topbar .hz-chip{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;height:32px;margin:0;padding:0 12px 0 4px;white-space:nowrap;font:900 var(--hz-fs-18)/20px var(--hz-font-ui);font-variant-numeric:tabular-nums;letter-spacing:.04em;background:var(--hz-warm);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-sm);box-shadow:var(--hz-bevel-raised)}
 .hz-v2 .hz-chip-tile{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-xs)}
 .hz-v2 .hz-chip-tile[data-kind="essence"]{background:var(--hz-essence)}

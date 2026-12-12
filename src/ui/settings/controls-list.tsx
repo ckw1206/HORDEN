@@ -109,22 +109,15 @@ const PadInfoBlock = memo(function PadInfoBlock({ locale }: { readonly locale: L
 });
 
 /**
- * The Controller cell of a row: a glyph per action drawn from the bindings table, and, when an
- * action is pad-driven in a run only, the qualifier that says where (R-33.6). The qualifier is
- * plain text, so a screen reader hears the same words a sighted player reads.
+ * The Controller cell of a row: a glyph per action drawn from the bindings table. The pad drives
+ * every menu, in a run and out of one (D-669), so no row carries a "where" qualifier any more.
  */
-const PadCell = memo(function PadCell(props: {
-  readonly actions: readonly ActionId[];
-  readonly qualifier: string;
-}) {
-  const bindings = useInput((s) => s.bindings);
-  const inRunOnly = props.actions.some((a) => bindings[a].padDriven === "in-run");
+const PadCell = memo(function PadCell(props: { readonly actions: readonly ActionId[] }) {
   return (
     <>
       {props.actions.map((action) => (
         <InputPrompt key={action} action={action} method="gamepad" />
       ))}
-      {inRunOnly ? <span className="hz-control-word">{props.qualifier}</span> : null}
     </>
   );
 });
@@ -171,7 +164,7 @@ export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Lo
             </dd>
             <dd data-testid={`control-${binding.id}-pad`}>
               {"actions" in binding.pad ? (
-                <PadCell actions={binding.pad.actions} qualifier={strings.padInRun} />
+                <PadCell actions={binding.pad.actions} />
               ) : (
                 binding.pad.text
               )}

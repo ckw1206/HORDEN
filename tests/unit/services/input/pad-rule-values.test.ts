@@ -109,6 +109,8 @@ describe("section 33 constants pinned to the rulebook", () => {
         "skip",
         "retry",
         "camp",
+        "confirm",
+        "back",
         "tabPrev",
         "tabNext",
         "moveForward",
@@ -123,13 +125,13 @@ describe("section 33 constants pinned to the rulebook", () => {
     );
   });
 
-  it("R-33.6, R-33.17: confirm and back are driven in a run only, the tab strips everywhere, the other menu actions not at all", () => {
+  it("R-33.6, R-33.17: confirm and back are driven everywhere since D-669, the tab strips too, the roster and allocate not at all", () => {
     const where = (v: string): string[] =>
       Object.entries(ACTION_BINDINGS)
         .filter(([, b]) => b.padDriven === v)
         .map(([id]) => id)
         .sort();
-    expect(where("in-run")).toEqual(["back", "confirm"]);
+    expect(where("in-run")).toEqual([]);
     expect(where("none")).toEqual(["allocate", "rosterNext", "rosterPrev"]);
     expect(ACTION_BINDINGS.tabPrev.padDriven).toBe("all");
     expect(ACTION_BINDINGS.tabNext.padDriven).toBe("all");

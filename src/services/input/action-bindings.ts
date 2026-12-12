@@ -100,11 +100,12 @@ export const ACTION_BINDINGS: Readonly<Record<ActionId, ActionBinding>> = {
   // The bumpers switch every tab strip, in a run and out of one (R-33.17).
   tabPrev: { keyboard: ["KeyQ"], pad: [PAD_BUTTON.LEFT_BUMPER], padDriven: "all" },
   tabNext: { keyboard: ["KeyE"], pad: [PAD_BUTTON.RIGHT_BUMPER], padDriven: "all" },
-  // Outside a run the other menus are not pad-driven until P2, so these draw keycaps under the pad.
+  // The camp's creature strip keeps the keyboard's arrows; the pad's d-pad moves focus instead.
   rosterPrev: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: "none" },
   rosterNext: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: "none" },
-  confirm: { keyboard: ["Enter"], pad: [PAD_BUTTON.BOTTOM], padDriven: "in-run" },
-  back: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "in-run" },
+  // Every menu outside a run is pad-driven too (`ui/shell/pad-menu-nav`, D-669).
+  confirm: { keyboard: ["Enter"], pad: [PAD_BUTTON.BOTTOM], padDriven: "all" },
+  back: { keyboard: ["Escape"], pad: [PAD_BUTTON.RIGHT], padDriven: "all" },
   allocate: { keyboard: ["Enter"], pad: [PAD_BUTTON.LEFT], padDriven: "none" },
   // Movement is the left stick on the pad, not a button.
   moveForward: { keyboard: ["KeyW"], pad: [], padDriven: "all" },
@@ -138,6 +139,15 @@ export function keyBinds(action: ActionId, code: string): boolean {
 /** Whether the standard-mapping `button` is bound to `action`. */
 export function padBinds(action: ActionId, button: number): boolean {
   return ACTION_BINDINGS[action].pad.includes(button);
+}
+
+/** The focus move a menu press asks for outside a run, or `null` when it is no direction. */
+export function padMenuMove(button: number): "up" | "down" | "left" | "right" | null {
+  if (padBinds("navUp", button)) return "up";
+  if (padBinds("navDown", button)) return "down";
+  if (padBinds("navLeft", button)) return "left";
+  if (padBinds("navRight", button)) return "right";
+  return null;
 }
 
 /** R-33.17: the tab step a menu press asks for: -1 the previous tab, 1 the next, 0 neither. */
