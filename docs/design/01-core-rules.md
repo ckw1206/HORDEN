@@ -101,7 +101,7 @@ Transitions are the only way state changes; each state's tick behavior is exactl
 
 **R-2.2 — Arena model.** An arena is an axis-aligned rectangular floor plus explicit obstacle volumes. Fields (`ArenaDef`): `bounds: {minX,maxX,minZ,maxZ}` in metres, `floorY = 0`, `obstacles: ObstacleDef[]`, `hazards: HazardDef[]`, `spawnAnchors: Vec3[]`, `portalAnchor: Vec3`, `playerStart: Vec3`.
 
-**R-2.3 — MVP arena bounds.** All three Classic regions share one arena footprint rebuilt per region with different obstacle sets. `ARENA_EXTENT_MAIN = 140 × 140 m` centred on origin (`minX=-70, maxX=70, minZ=-70, maxZ=70`). The final-boss region uses `ARENA_EXTENT_BOSS = 90 × 90 m`. Survival uses `ARENA_EXTENT_MAIN`.
+**R-2.3 — MVP arena bounds.** All three Classic regions share one arena footprint rebuilt per region with different obstacle sets. `ARENA_EXTENT_MAIN = 240 × 240 m` centred on origin (`minX=-120, maxX=120, minZ=-120, maxZ=120`; 140 × 140 before D-668). The final-boss region uses `ARENA_EXTENT_BOSS = 90 × 90 m`. Survival uses `ARENA_EXTENT_MAIN`.
 
 **R-2.4 — World boundary.** The arena edge is a hard wall `ARENA_WALL_HEIGHT_M = 6.0` m. A unit whose capsule intersects a wall plane has its penetration resolved by pushing it back along the plane normal (R-3.10). No unit may leave `bounds`; positions are clamped to `[minX+r, maxX-r] × [minZ+r, maxZ-r]` where `r` is the unit's collision radius.
 
@@ -666,7 +666,7 @@ All non-boss archetypes are subject to region/pass scaling (R-11.6).
 **R-11.3 — Behavior modules.** Modules are registry-keyed factories (`kind → factory(ctx)`), per charter §2.4. MVP modules: `pursue_melee`, `kite_ranged`, `rush_detonate`, `flee_low_hp` (the Gilded Imp, R-19.7), `pattern_scripted` (used only by mini-bosses, post-MVP), plus the boss FSM. Behaviors may be composed: `elite_alpha` = base archetype behavior + exactly one `EliteModifier` (from region 2 on, two — R-11.26).
 _The modifier an elite carries is drawn from `STREAM_SIM` when the spawn drain realises the elite, one draw per elite whose pool holds a shipped modifier, in request order (R-16.4); `R-11.26`'s second modifier is the next entry in this list after the drawn one (wrapping, as R-11.26 says) — derived, never drawn, so the one draw stays._
 
-**R-11.4 — AI capability list.** Each behavior may use: player detection, target tracking, steering, local avoidance, attack-range check, attack cooldown, special-ability activation, stagger/hit reaction, death/reward drop. Full pathfinding is **not** used for basic enemies (init brief §6.2); the MVP uses steering + direct pursuit + local avoidance only.
+**R-11.4 — AI capability list.** Each behavior may use: player detection, target tracking, steering, local avoidance, attack-range check, attack cooldown, special-ability activation, stagger/hit reaction, death/reward drop. Full pathfinding is **not** used for basic enemies (init brief §6.2); the MVP uses steering + direct pursuit + local avoidance only. **Amended by D-668:** an enemy or boss whose straight route to its target crosses a blocked cell of the static 4 m nav grid follows a coarse flow field (`sim/ai/flow-field`) instead; no per-entity pathfinding, one shared field per tick-15 refresh.
 
 **R-11.5 — Difficulty scalar.** `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × roundMult × levelMult × difficultySetting` where:
 | Factor | Formula | Constant |
@@ -1071,7 +1071,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `MIN_RUN_TICKS` | 60 | ticks | R-1.16 |
 | `VIEWPORT_FLOOR_W_PX` | 960 | CSS px | R-1.22 |
 | `VIEWPORT_FLOOR_H_PX` | 540 | CSS px | R-1.22 |
-| `ARENA_EXTENT_MAIN` | 140 × 140 | m | R-2.3 |
+| `ARENA_EXTENT_MAIN` | 240 × 240 | m | R-2.3 |
 | `ARENA_EXTENT_BOSS` | 90 × 90 | m | R-2.3 |
 | `ARENA_WALL_HEIGHT_M` | 6.0 | m | R-2.4 |
 | `MAX_ELEVATION_M` | 8.0 | m | R-2.5 |

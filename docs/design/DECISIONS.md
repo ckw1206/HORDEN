@@ -3364,3 +3364,12 @@
 - **Why kept with settings, not as a profile domain:** a new profile domain would need a migration and cloud-sync work for a list of ten ids; the settings record already has a debounced write path and is synced with the cloud save. The cost: Reset progress keeps it, like the other settings. It is a record of what this device has seen, not progress, so that is deliberate.
 - **Not built:** kill counts and first-seen times (a count per kind needs the sim to tally by archetype, which changes the hash), and a map of where each kind appears.
 - **Reversal:** revert the commit; stored `bestiarySeen` keys are then dropped as unknown on load.
+
+## D-668: The main arenas are 240 m with terrain, water and a coarse flow field
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): bigger terrain maps replacing the flat Verdant arena (no Classic arena kept). **Design:** `24-terrain-maps.md`.
+- **Decision:** `ARENA_EXTENT_MAIN` 140 → 240 m (R-2.3). Each map carries one checked-in heightfield; ground height is the max of terrain and platforms. Verdant gets ponds (blocking, see-through), both maps get an outer band of boulders and ridges. R-11.4 is amended: a shared static flow field routes blocked enemies and far bosses around big solids.
+- **Why:** the owner wanted bigger maps with hills and water; keeping the old content in the middle leaves the calibrated play space intact.
+- **Moved with it:** every hash pin (golden, rich, labs, Survival bots, stress scene) and the LOD figures.
+- **Reversal:** revert the commit; no save field changes.
+

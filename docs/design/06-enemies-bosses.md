@@ -28,7 +28,7 @@ Define, concretely and testably:
 
 ## 1. Performance stance (binding)
 
-**06.1.1 — Steering, never arena pathfinding, for basic enemies.** Simple enemies use steering + direct pursuit + local avoidance (R-11.4, R-11.8); full pathfinding across the arena is **not** used for basic enemies. *Reason (one line):* a survivor-style arena fields up to `MAX_ENEMIES_ALIVE` (R-11.14) simultaneously and an open arena gives a straight-line line-of-sight to the player, so a per-entity navigation mesh or flow field would spend the entire AI budget computing routes it does not need. This is binding: no basic or elite enemy may invoke a pathfinding service in the MVP.
+**06.1.1 — Steering, never arena pathfinding, for basic enemies.** Simple enemies use steering + direct pursuit + local avoidance (R-11.4, R-11.8); full pathfinding across the arena is **not** used for basic enemies. *Reason (one line):* a survivor-style arena fields up to `MAX_ENEMIES_ALIVE` (R-11.14) simultaneously and an open arena gives a straight-line line-of-sight to the player, so a per-entity navigation mesh or flow field would spend the entire AI budget computing routes it does not need. This is binding: no basic or elite enemy may invoke a pathfinding service in the MVP. **Amended by D-668:** the shared static flow field (`06` §4.6, `24`) is not a per-entity service; it is one breadth-first distance map from the player, rebuilt every 15 ticks, read only when the straight route is blocked.
 
 **06.1.2 — Budget echo.** Every cap in this document that constrains cost is the rulebook's, cited not restated: concurrency `MAX_ENEMIES_ALIVE` (R-11.14), pool size `POOL_ENEMY_CAPACITY` (R-11.14), projectile cap `MAX_PROJECTILES_ALIVE` (R-11.14), think cadence `AI_THINK_INTERVAL_TICKS` (R-11.7), spatial-hash cell `SPATIAL_HASH_CELL_M` (R-2.10), spawn-cap saturation behaviour (R-18.4), pool-exhaustion behaviour (R-18.17). If a system here needs a new cap, it is added to `01-core-rules.md` first and cited back.
 
@@ -339,7 +339,7 @@ Unstick state is per-entity and hashed, so a replay reproduces it.
 
 ### 4.6 Pathfinding policy (binding)
 
-**06.4.1 — No pathfinding in the MVP.** Basic, fast, tank, ranged, explosive, and elite enemies **never** use pathfinding. If a future behaviour needs to route around a closed obstacle, the permitted alternatives are, in order: (a) ring/anchor spawn placement so enemies never start behind walls (R-11.15), (b) wall-slide + avoidance (R-11.8), (c) the unstick teleport (§4.5). A pathfinding service is **not** designed in and any addition requires a rulebook change first. This directly implements init brief §6.2 and R-11.4.
+**06.4.1 — No per-entity pathfinding in the MVP (amended by D-668: a shared coarse flow field is allowed).** Basic, fast, tank, ranged, explosive, and elite enemies **never** use pathfinding. If a future behaviour needs to route around a closed obstacle, the permitted alternatives are, in order: (a) ring/anchor spawn placement so enemies never start behind walls (R-11.15), (b) wall-slide + avoidance (R-11.8), (c) the unstick teleport (§4.5). A pathfinding service is **not** designed in and any addition requires a rulebook change first. This directly implements init brief §6.2 and R-11.4.
 
 ---
 
