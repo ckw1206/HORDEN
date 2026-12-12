@@ -77,6 +77,7 @@ import {
   loadoutAbilitiesAreLoaded,
   publishStartingLoadout,
 } from "./progression/start-loadout-caller";
+import { applyCreatureTrait } from "./progression/creature-trait";
 import type { AbilitySlots } from "./abilities/slots";
 // A **value** import, and `IR-8`-safe: `sim/spawn` imports only `core`/`content`
 // leaves and never `bootstrap`, so there is no cycle. It is what makes the world
@@ -780,6 +781,10 @@ export function bootstrapSim(deps: SimDeps): World {
   // which is a UI/run-config concern above this layer) — not a throw in the
   // composition root that makes a headless world unbuildable.
   publishStartingLoadout(world, config.creatureId, config.ownedCreatureIds);
+  // The creature's always-on passive trait (`R-15.8`, D-668): applied once, after the loadout.
+  if (checkCreatureChoice(config.creatureId, config.ownedCreatureIds) === "ok") {
+    applyCreatureTrait(world.progression, config.creatureId);
+  }
 
   return world;
 }

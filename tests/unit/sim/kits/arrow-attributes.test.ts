@@ -254,8 +254,8 @@ describe("R-21.14 each attribute acts on the basic arrow in a live run", () => {
 
   it("R-21.14: with no attribute the basic arrow applies no status and does not bounce", () => {
     const r = run([]);
-    for (const kind of ["Burn", "Freeze", "Slow", "Shock", "Poison"])
-      expect(r.statuses(kind), kind).toBe(0);
+    // The Archer's Tide Attunement (D-668) slows one hit in ten, so Slow is left out.
+    for (const kind of ["Burn", "Freeze", "Shock", "Poison"]) expect(r.statuses(kind), kind).toBe(0);
     expect(r.hitsOn(r.front)).toBeGreaterThan(0);
     expect(r.hitsOn(r.side)).toBe(0);
     expect(r.maxBounce).toBe(0);

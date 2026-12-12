@@ -11,6 +11,7 @@ import type { CharacterDef } from "@/content/creatures";
 import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
 import { UNLOCK_DEFS, type UnlockDef } from "@/content/meta";
 import { pickLocalized, type Locale } from "../root/kit";
+import { UPGRADE_DEFS } from "@/content/upgrades";
 
 /** An ability row: name, element and copy, or the bare id when no record exists. */
 export interface AbilityRowView {
@@ -59,8 +60,8 @@ export interface CreatureCardView {
   /** The class's `statModifiers` as data, for the 職業特性 block; the labels come from the hub strings. */
   readonly traits: readonly TraitView[];
   readonly startingAbility: AbilityRowView;
-  /** The passive trait id, or `null` when the record has none (`08` §2.4 label). */
-  readonly passive: string | null;
+  /** The always-on passive trait (D-668): its name and what it does, or `null` for a record with none. */
+  readonly passive: { readonly name: string; readonly description: string } | null;
   readonly ultimate: AbilityRowView & { readonly cooldown: string };
 }
 
@@ -145,10 +146,21 @@ export function buildCreatureCards(
         percent: Math.round(modifier.value * 100),
       })),
       startingAbility: abilityRow(abilities, def.startingAbilityId, locale),
-      passive: def.passiveTraitId,
+      passive: passiveView(def.passiveTraitId, locale),
       ultimate,
     };
   });
+}
+
+/** The trait record `traitId` names, localized; `null` for no trait or an id with no record. */
+function passiveView(traitId: string | null, locale: Locale): CreatureCardView["passive"] {
+  if (traitId === null) return null;
+  const def = UPGRADE_DEFS.find((candidate) => candidate.id === traitId);
+  if (def === undefined) return null;
+  return {
+    name: pickLocalized(locale, def.name, def.nameZhHant),
+    description: pickLocalized(locale, def.description, def.descriptionZhHant),
+  };
 }
 
 /** The display names of a map's regions, in route order (`R-13.1`, `R-26.1`, `08` §5.3). */
