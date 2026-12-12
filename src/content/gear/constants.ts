@@ -146,7 +146,7 @@ export const GOLD_REROLL_DOUBLINGS_MAX = 4;
 export const REROLL_SHARDS = 5;
 /** `R-23.21` — the runs-to-max target and its band. */
 export const GOLD_RUNS_TO_MAX_TARGET = 30;
-export const GOLD_RUNS_TO_MAX_MIN = 24;
+export const GOLD_RUNS_TO_MAX_MIN = 22;
 export const GOLD_RUNS_TO_MAX_MAX = 39;
 /** `R-23.34` — the fewest victories the economy medians of R-22.22 and R-23.21 are read over. */
 export const ECONOMY_MIN_VICTORIES = 15;

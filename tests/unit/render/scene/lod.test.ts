@@ -69,8 +69,8 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
       [68, 68],
       [64, 64],
     ]);
-    expect(worstCaseTriangles(lodPlan("high").nearCap, "high")).toBe(1206118);
-    expect(worstCaseTriangles(lodPlan("medium").nearCap, "medium")).toBe(799326);
+    expect(worstCaseTriangles(lodPlan("high").nearCap, "high")).toBe(1200874);
+    expect(worstCaseTriangles(lodPlan("medium").nearCap, "medium")).toBe(799210);
     expect(worstCaseTriangles(lodPlan("low").nearCap, "low")).toBe(398689);
     // The prop sets add nothing to Low's fixed load: the decoration inside its render
     // distance fits under the code-built floor, so the cap is the one the enemy lanes alone give.

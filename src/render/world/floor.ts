@@ -7,6 +7,7 @@
 
 import { Float32BufferAttribute, PlaneGeometry } from "three";
 import type { RegionDef } from "@/content/maps/verdant_wilds";
+import { decodeTerrain, sampleTerrain } from "@/core/math";
 import { PALETTE_LINEAR } from "@/render/models";
 import { FLOOR_PATCH_THRESHOLDS, REGION_LOOKS } from "./config";
 
@@ -45,9 +46,12 @@ export function paintFloor(geometry: PlaneGeometry, region: RegionDef, style: Fl
   ] as const;
   const sand = PALETTE_LINEAR.path_sand;
   const b = region.bounds;
+  const terrain = region.terrain === undefined ? null : decodeTerrain(region.terrain);
   for (let i = 0; i < position.count; i += 1) {
     const x = position.getX(i);
     const z = position.getZ(i);
+    const height = terrain === null ? 0 : sampleTerrain(terrain, x, z);
+    position.setY(i, height);
     const outside = Math.max(b.minX - x, x - b.maxX, b.minZ - z, z - b.maxZ);
     let rgb = sand;
     if (!(outside > 0 && outside < style.edgeBandM)) {
@@ -57,5 +61,7 @@ export function paintFloor(geometry: PlaneGeometry, region: RegionDef, style: Fl
     }
     color.setXYZ(i, rgb[0], rgb[1], rgb[2]);
   }
+  position.needsUpdate = true;
   color.needsUpdate = true;
+  geometry.computeVertexNormals();
 }

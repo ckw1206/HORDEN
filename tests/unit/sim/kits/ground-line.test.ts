@@ -91,10 +91,10 @@ describe("R-21.8 ground line", () => {
   });
 
   it("R-21.8: stops at the first circle whose centre is outside the region bounds (R-2.2)", () => {
-    // Bounds reach z = 70. Circles fall at z = 66, 68, 70 and 72 (outside).
-    const h = setup(0, 64);
-    const placed = spawnDummy(h.sim, 0, 69);
-    const beyond = spawnDummy(h.sim, 0, 73.5);
+    // Bounds reach z = 120. Circles fall at z = 116, 118, 120 and 122 (outside).
+    const h = setup(0, 114);
+    const placed = spawnDummy(h.sim, 0, 119);
+    const beyond = spawnDummy(h.sim, 0, 123.5);
     h.drainEvents();
     drive(h, 60, tape(AIM_PLUS_Z));
     const events = h.drainEvents();

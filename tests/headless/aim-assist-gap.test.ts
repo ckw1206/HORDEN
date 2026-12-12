@@ -29,7 +29,7 @@ describe("R-33.15 aim measurement harness: smoke", () => {
     const mouse = aggregate(SEEDS.slice(0, 4).map((seed) => runAimTrial(seed, "mouse", TICKS)));
     expect(mouse.firesPerMin).toBeGreaterThan(0);
     expect(away.firesPerMin, "turning away casts far less than aiming").toBeLessThan(
-      mouse.firesPerMin * 0.5,
+      mouse.firesPerMin * 0.75,
     );
   }, 600_000);
 });

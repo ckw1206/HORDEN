@@ -12,6 +12,7 @@
  * imports the world), so the floor's size and noise come in through {@link FloorStyle}.
  */
 
+import { decodeTerrain, type TerrainGrid } from "@/core/math";
 import {
   Group,
   Mesh,
@@ -34,6 +35,7 @@ import { DECAL_CONFIG, PORTAL_SPIN_RAD_PER_TICK } from "./config";
 import { createPortalBeam } from "./portal-beam";
 import { createHazardDecals, createPortalDecals, type HazardDecals } from "./decals";
 import { buildFloorGeometry, paintFloor, type FloorStyle } from "./floor";
+import { buildWaterGeometry } from "./water";
 import { createTelegraphDecals } from "./telegraph-decals";
 import type { WorldFrame } from "./types";
 
@@ -84,6 +86,8 @@ interface RegionMeshes {
   /** The boxes a model stands in for, and their hull; drawn until the models are. */
   readonly replaceableMeshes: readonly Mesh[];
   readonly geometries: readonly BufferGeometry[];
+  /** The merged pond and shallows quads, when the region has water. */
+  readonly waterMesh: Mesh | null;
 }
 
 /** Build the world, drawing region 1. */
@@ -114,10 +118,12 @@ export function createWorld(options: WorldOptions): World {
   let hazards: HazardDecals = createHazardDecals([]);
   let disposed = false;
   let modelsDrawn = false;
+  let terrainGrid: TerrainGrid | null = null;
 
   const unloadRegion = (): void => {
     if (meshes !== null) {
       regionRoot.remove(meshes.boxMesh, meshes.hullMesh, ...meshes.replaceableMeshes);
+      if (meshes.waterMesh !== null) regionRoot.remove(meshes.waterMesh);
       for (let i = 0; i < meshes.geometries.length; i += 1) meshes.geometries[i]!.dispose();
       meshes = null;
     }
@@ -158,9 +164,18 @@ export function createWorld(options: WorldOptions): World {
         mesh.visible = !modelsDrawn;
       }
     }
-    meshes = { boxMesh, hullMesh, replaceableMeshes, geometries };
+    const waterGeometry = buildWaterGeometry(region.water);
+    let waterMesh: Mesh | null = null;
+    if (waterGeometry !== null) {
+      geometries.push(waterGeometry);
+      waterMesh = new Mesh(waterGeometry, options.body);
+      waterMesh.frustumCulled = false;
+      regionRoot.add(waterMesh);
+    }
+    meshes = { boxMesh, hullMesh, replaceableMeshes, geometries, waterMesh };
     hazards = createHazardDecals(region.hazards);
     regionRoot.add(boxMesh, hullMesh, ...replaceableMeshes, hazards.root);
+    terrainGrid = region.terrain === undefined ? null : decodeTerrain(region.terrain);
     paintFloor(floorGeometry, region, options.floor);
     floor.position.y = region.floorY;
   };
@@ -213,7 +228,7 @@ export function createWorld(options: WorldOptions): World {
 
       hazards.update(frame.tick);
       const surfaceY = region.floorY + DECAL_CONFIG.liftM;
-      telegraphs.update(frame, surfaceY, scaleOf);
+      telegraphs.update(frame, surfaceY, scaleOf, terrainGrid);
 
       const portal = frame.portal;
       if (frame.portalLive !== true || portal === undefined) {

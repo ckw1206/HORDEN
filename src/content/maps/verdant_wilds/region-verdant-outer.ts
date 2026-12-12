@@ -45,6 +45,8 @@
 
 import { ARENA_EXTENT_MAIN_M, ARENA_WALL_HEIGHT_M } from "@/content/hazards";
 import type { RegionDef } from "./types";
+import { OUTER_RING_ANCHORS, OUTER_RING_OBSTACLES, OUTER_RING_WATER } from "./ring";
+import { TERRAIN_VERDANT_WILDS } from "./terrain";
 
 /**
  * `R-2.3` — half of `ARENA_EXTENT_MAIN`. Derived, never a second literal: the
@@ -65,6 +67,8 @@ export const regionVerdantOuter: RegionDef = {
   bounds: { minX: -HALF_MAIN, maxX: HALF_MAIN, minZ: -HALF_MAIN, maxZ: HALF_MAIN },
   // `R-2.5`: the MVP ground plane is always 0.
   floorY: 0,
+  terrain: TERRAIN_VERDANT_WILDS,
+  water: OUTER_RING_WATER,
   // `R-2.4`: the boundary is a hard wall this tall.
   wallHeightM: ARENA_WALL_HEIGHT_M,
 
@@ -273,6 +277,7 @@ export const regionVerdantOuter: RegionDef = {
       blocksProjectiles: false,
       blocksMovement: false,
     },
+    ...OUTER_RING_OBSTACLES,
   ],
 
   // `R-13.8` / `07` §6.6: region 1 places **no** hazard.
@@ -308,6 +313,7 @@ export const regionVerdantOuter: RegionDef = {
     { x: 0, y: 0, z: 50 },
     { x: -50, y: 0, z: 0 },
     { x: 50, y: 0, z: 0 },
+    ...OUTER_RING_ANCHORS,
   ],
 
   // `R-13.4`: exactly one portal anchor for a wave region, 29.698 m from the

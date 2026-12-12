@@ -69,10 +69,10 @@ export const PROP_PROP_CLEAR_M = 4.5;
  * (`R-2.3`), so nearly every candidate can stand inside an arena instead of out of reach behind
  * the wall (`R-27.8`).
  */
-export const PROP_SOLID_SPREAD_M = 76;
+export const PROP_SOLID_SPREAD_M = 124;
 
 /** Half-width of the square the decoration scatters over, metres: the arena and a rim past the wall (`R-27.8`). */
-export const PROP_DECOR_SPREAD_M = 74;
+export const PROP_DECOR_SPREAD_M = 122;
 
 /** The gap kept between a decoration's footprint and an authored solid, platform or hazard, metres (`R-27.8`). */
 export const PROP_DECOR_CLEAR_M = 0.4;
@@ -137,40 +137,40 @@ const PROP_SCALE = { minScale: 0.8, maxScale: 1.3 } as const;
 const VERDANT: PropSet = {
   kindBase: 16,
   kinds: [
-    { id: "verdant_tree_round", count: 40, ...PROP_SCALE, solid: { halfM: 0.4, heightM: 5.0 } },
-    { id: "verdant_tree_oak", count: 40, ...PROP_SCALE, solid: { halfM: 0.7, heightM: 4.4 } },
-    { id: "verdant_tree_tall", count: 40, ...PROP_SCALE, solid: { halfM: 0.3, heightM: 6.2 } },
-    { id: "verdant_tree_pine", count: 40, ...PROP_SCALE, solid: { halfM: 0.3, heightM: 6.6 } },
-    { id: "verdant_bush", count: 150, ...PROP_SCALE, clump: { size: 4, radiusM: 3 }, footM: 1 },
-    { id: "verdant_grass", count: 1100, ...GROUND_SCALE, clump: { size: 6, radiusM: 3.5 } },
-    { id: "verdant_flower_pink", count: 110, ...GROUND_SCALE, clump: { size: 6, radiusM: 2.5 } },
-    { id: "verdant_flower_gold", count: 110, ...GROUND_SCALE, clump: { size: 6, radiusM: 2.5 } },
-    { id: "verdant_flower_white", count: 110, ...GROUND_SCALE, clump: { size: 6, radiusM: 2.5 } },
-    { id: "verdant_rock_large", count: 36, ...PROP_SCALE, solid: { halfM: 0.8, heightM: 0.61 } },
-    { id: "verdant_rock_tall", count: 30, ...PROP_SCALE, solid: { halfM: 0.8, heightM: 2.2 } },
-    { id: "verdant_log", count: 30, ...PROP_SCALE, footM: 1.2 },
-    { id: "verdant_stump", count: 40, ...PROP_SCALE, footM: 0.8 },
-    { id: "verdant_mushrooms", count: 24, ...PROP_SCALE, footM: 0.8 },
-    { id: "verdant_stone", count: 90, ...GROUND_SCALE, clump: { size: 3, radiusM: 2 } },
+    { id: "verdant_tree_round", count: 29, ...PROP_SCALE, solid: { halfM: 0.4, heightM: 5.0 } },
+    { id: "verdant_tree_oak", count: 29, ...PROP_SCALE, solid: { halfM: 0.7, heightM: 4.4 } },
+    { id: "verdant_tree_tall", count: 29, ...PROP_SCALE, solid: { halfM: 0.3, heightM: 6.2 } },
+    { id: "verdant_tree_pine", count: 29, ...PROP_SCALE, solid: { halfM: 0.3, heightM: 6.6 } },
+    { id: "verdant_bush", count: 108, ...PROP_SCALE, clump: { size: 4, radiusM: 3 }, footM: 1 },
+    { id: "verdant_grass", count: 792, ...GROUND_SCALE, clump: { size: 6, radiusM: 3.5 } },
+    { id: "verdant_flower_pink", count: 79, ...GROUND_SCALE, clump: { size: 6, radiusM: 2.5 } },
+    { id: "verdant_flower_gold", count: 79, ...GROUND_SCALE, clump: { size: 6, radiusM: 2.5 } },
+    { id: "verdant_flower_white", count: 79, ...GROUND_SCALE, clump: { size: 6, radiusM: 2.5 } },
+    { id: "verdant_rock_large", count: 26, ...PROP_SCALE, solid: { halfM: 0.8, heightM: 0.61 } },
+    { id: "verdant_rock_tall", count: 22, ...PROP_SCALE, solid: { halfM: 0.8, heightM: 2.2 } },
+    { id: "verdant_log", count: 22, ...PROP_SCALE, footM: 1.2 },
+    { id: "verdant_stump", count: 29, ...PROP_SCALE, footM: 0.8 },
+    { id: "verdant_mushrooms", count: 17, ...PROP_SCALE, footM: 0.8 },
+    { id: "verdant_stone", count: 65, ...GROUND_SCALE, clump: { size: 3, radiusM: 2 } },
   ],
 };
 
 const ASHEN: PropSet = {
   kindBase: 48,
   kinds: [
-    { id: "ashen_tree_dead_oak", count: 36, ...PROP_SCALE, solid: { halfM: 0.5, heightM: 4.4 } },
-    { id: "ashen_tree_dead_thin", count: 36, ...PROP_SCALE, solid: { halfM: 0.4, heightM: 5.4 } },
-    { id: "ashen_tree_dead_round", count: 36, ...PROP_SCALE, solid: { halfM: 0.4, heightM: 5.0 } },
-    { id: "ashen_stump", count: 70, ...PROP_SCALE, footM: 0.8 },
-    { id: "ashen_stump_round", count: 70, ...PROP_SCALE, footM: 0.8 },
-    { id: "ashen_log", count: 40, ...PROP_SCALE, footM: 1.2 },
-    { id: "ashen_rock_tall", count: 36, ...PROP_SCALE, solid: { halfM: 0.85, heightM: 2.4 } },
-    { id: "ashen_rock_large", count: 30, ...PROP_SCALE, solid: { halfM: 0.9, heightM: 0.72 } },
-    { id: "ashen_rock_spire", count: 16, ...PROP_SCALE, solid: { halfM: 1.2, heightM: 2.86 } },
-    { id: "ashen_stone", count: 1100, ...GROUND_SCALE, clump: { size: 8, radiusM: 4 } },
-    { id: "ashen_dry_grass", count: 340, ...GROUND_SCALE, clump: { size: 5, radiusM: 3 } },
-    { id: "ashen_thorn", count: 56, ...PROP_SCALE, clump: { size: 2, radiusM: 2 }, footM: 0.7 },
-    { id: "ashen_obsidian", count: 32, ...PROP_SCALE, footM: 0.8 },
+    { id: "ashen_tree_dead_oak", count: 26, ...PROP_SCALE, solid: { halfM: 0.5, heightM: 4.4 } },
+    { id: "ashen_tree_dead_thin", count: 26, ...PROP_SCALE, solid: { halfM: 0.4, heightM: 5.4 } },
+    { id: "ashen_tree_dead_round", count: 26, ...PROP_SCALE, solid: { halfM: 0.4, heightM: 5.0 } },
+    { id: "ashen_stump", count: 50, ...PROP_SCALE, footM: 0.8 },
+    { id: "ashen_stump_round", count: 50, ...PROP_SCALE, footM: 0.8 },
+    { id: "ashen_log", count: 29, ...PROP_SCALE, footM: 1.2 },
+    { id: "ashen_rock_tall", count: 26, ...PROP_SCALE, solid: { halfM: 0.85, heightM: 2.4 } },
+    { id: "ashen_rock_large", count: 22, ...PROP_SCALE, solid: { halfM: 0.9, heightM: 0.72 } },
+    { id: "ashen_rock_spire", count: 12, ...PROP_SCALE, solid: { halfM: 1.2, heightM: 2.86 } },
+    { id: "ashen_stone", count: 792, ...GROUND_SCALE, clump: { size: 8, radiusM: 4 } },
+    { id: "ashen_dry_grass", count: 245, ...GROUND_SCALE, clump: { size: 5, radiusM: 3 } },
+    { id: "ashen_thorn", count: 40, ...PROP_SCALE, clump: { size: 2, radiusM: 2 }, footM: 0.7 },
+    { id: "ashen_obsidian", count: 23, ...PROP_SCALE, footM: 0.8 },
   ],
 };
 

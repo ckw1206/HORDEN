@@ -186,13 +186,13 @@ describe("the player position has a writer, and it MOVES only on input", () => {
     h.step(3600, tape(0, 1));
     const p = pos(h);
 
-    // The fixture region's bounds are the `R-2.3` main arena, 140 × 140 centred
+    // The fixture region's bounds are the `R-2.3` main arena, 240 × 240 centred
     // on origin, minus the capsule radius.
-    expect(p.z).toBeLessThanOrEqual(70);
-    expect(p.z).toBeGreaterThan(60);
-    expect(Math.abs(p.x)).toBeLessThanOrEqual(70);
+    expect(p.z).toBeLessThanOrEqual(120);
+    expect(p.z).toBeGreaterThan(110);
+    expect(Math.abs(p.x)).toBeLessThanOrEqual(120);
     // The wall stop is a stop, not a slow grind: the position is at the wall.
-    expect(p.z).toBeGreaterThan(69);
+    expect(p.z).toBeGreaterThan(119);
   });
 
   it("snaps to the ground plane (R-2.5)", () => {

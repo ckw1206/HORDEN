@@ -12,6 +12,7 @@
  * (`R-28.1`), below the actors. Nothing here allocates after construction.
  */
 
+import { sampleTerrainInto, type TerrainGrid } from "@/core/math";
 import {
   BufferGeometry,
   CircleGeometry,
@@ -98,6 +99,7 @@ export interface TelegraphDecals {
     frame: Readonly<TelegraphFrame>,
     y: number,
     scaleOf?: ((handle: number) => number) | null,
+    terrain?: TerrainGrid | null,
   ): void;
   dispose(): void;
 }
@@ -471,7 +473,7 @@ export function createTelegraphDecals(): TelegraphDecals {
     get evicted(): number {
       return tally[EVICTED]!;
     },
-    update(frame, y, scaleOf = null): void {
+    update(frame, y, scaleOf = null, terrain = null): void {
       inp[IN_NOW] = frame.tick + frame.alpha;
       seen.fill(0);
 
@@ -487,7 +489,12 @@ export function createTelegraphDecals(): TelegraphDecals {
         inp[IN_START] = ground![at + 3]!;
         inp[IN_END] = ground![at + 4]!;
         inp[IN_X] = ground![at]!;
-        inp[IN_Y] = y;
+        if (terrain === null) {
+          inp[IN_Y] = y;
+        } else {
+          sampleTerrainInto(terrain, ground![at]!, ground![at + 1]!, inp, IN_Y);
+          inp[IN_Y] = inp[IN_Y]! + y;
+        }
         inp[IN_Z] = ground![at + 1]!;
         inp[IN_YAW] = 0;
         inp[IN_REACH] = ground![at + 2]!;

@@ -100,8 +100,8 @@ describe("M5 region content — 07 §7.1–7.3 authored composition", () => {
 
   it("07 §4.5/§5.6: platform, ramp, blocking and step counts are the authored ones", () => {
     const expected = [
-      { id: "region_verdant_outer", platforms: 3, ramps: 3, blocking: 14, step: 8 },
-      { id: "region_verdant_deep", platforms: 4, ramps: 4, blocking: 26, step: 10 },
+      { id: "region_verdant_outer", platforms: 3, ramps: 3, blocking: 36, step: 8 },
+      { id: "region_verdant_deep", platforms: 4, ramps: 4, blocking: 44, step: 10 },
       { id: "region_rootheart_sanctum", platforms: 2, ramps: 2, blocking: 8, step: 4 },
     ] as const;
 
@@ -122,12 +122,12 @@ describe("M5 region content — 07 §7.1–7.3 authored composition", () => {
   });
 
   it("R-2.3: each region's footprint is the arena extent its index selects", () => {
-    // R-2.3: ARENA_EXTENT_MAIN = 140x140 for regions 1-2, ARENA_EXTENT_BOSS = 90x90 for region 3.
+    // R-2.3: ARENA_EXTENT_MAIN = 240x240 for regions 1-2, ARENA_EXTENT_BOSS = 90x90 for region 3.
     // Derived from the rulebook's extents rather than re-typed halves, so the
     // test cannot drift from R-2.3's numbers.
     const expectHalf = new Map<string, number>([
-      ["region_verdant_outer", 140 / 2],
-      ["region_verdant_deep", 140 / 2],
+      ["region_verdant_outer", 240 / 2],
+      ["region_verdant_deep", 240 / 2],
       ["region_rootheart_sanctum", 90 / 2],
     ]);
     for (const r of VERDANT_REGIONS) {

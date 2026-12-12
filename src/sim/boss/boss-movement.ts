@@ -14,6 +14,7 @@
  * Nothing here reads a clock or draws randomness.
  */
 
+import type { FlowField } from "../ai/flow-field";
 import { clamp } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
@@ -82,6 +83,7 @@ export function stepBossMovement(
   targetZ: number,
   dtTicks: number,
   env?: BossMoveEnv,
+  flow?: FlowField,
 ): number {
   if (!canBossWalk(fsm)) return 0;
   if (!transform.xzOf(slot, positionScratch)) return 0;
@@ -97,6 +99,20 @@ export function stepBossMovement(
   const nx = dx / distance;
   const nz = dz / distance;
   transform.setFacing(slot, nx, nz);
+  // D-672: a boss whose target hides behind a big solid walks the flow field's way round it,
+  // still facing the target.
+  let mx = nx;
+  let mz = nz;
+  if (
+    env !== undefined &&
+    flow !== undefined &&
+    distance > BOSS_FLOW_MIN_DISTANCE_M &&
+    flow.lineBlocked(positionScratch.x, positionScratch.z, targetX, targetZ) &&
+    flow.direction(positionScratch.x, positionScratch.z, flowScratch)
+  ) {
+    mx = flowScratch.x;
+    mz = flowScratch.z;
+  }
   if (env === undefined) {
     transform.moveTo(slot, positionScratch.x + nx * step, positionScratch.z + nz * step);
     return step;
@@ -108,12 +124,16 @@ export function stepBossMovement(
     slot,
     def.capsule.radius,
     def.capsule.height,
-    nx,
-    nz,
+    mx,
+    mz,
     step,
     env,
   );
 }
+
+/** Inside this distance to its target a boss never follows the flow field, metres. */
+const BOSS_FLOW_MIN_DISTANCE_M = 30;
+const flowScratch = { x: 0, z: 0 };
 
 /**
  * Turn the boss toward `(targetX, targetZ)` while it winds a move up. It tracks the player

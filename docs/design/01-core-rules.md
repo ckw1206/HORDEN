@@ -101,7 +101,7 @@ Transitions are the only way state changes; each state's tick behavior is exactl
 
 **R-2.2 — Arena model.** An arena is an axis-aligned rectangular floor plus explicit obstacle volumes. Fields (`ArenaDef`): `bounds: {minX,maxX,minZ,maxZ}` in metres, `floorY = 0`, `obstacles: ObstacleDef[]`, `hazards: HazardDef[]`, `spawnAnchors: Vec3[]`, `portalAnchor: Vec3`, `playerStart: Vec3`.
 
-**R-2.3 — MVP arena bounds.** All three Classic regions share one arena footprint rebuilt per region with different obstacle sets. `ARENA_EXTENT_MAIN = 140 × 140 m` centred on origin (`minX=-70, maxX=70, minZ=-70, maxZ=70`). The final-boss region uses `ARENA_EXTENT_BOSS = 90 × 90 m`. Survival uses `ARENA_EXTENT_MAIN`.
+**R-2.3 — MVP arena bounds.** All three Classic regions share one arena footprint rebuilt per region with different obstacle sets. `ARENA_EXTENT_MAIN = 240 × 240 m` centred on origin (`minX=-120, maxX=120, minZ=-120, maxZ=120`; 140 × 140 before D-672). The final-boss region uses `ARENA_EXTENT_BOSS = 90 × 90 m`. Survival uses `ARENA_EXTENT_MAIN`.
 
 **R-2.4 — World boundary.** The arena edge is a hard wall `ARENA_WALL_HEIGHT_M = 6.0` m. A unit whose capsule intersects a wall plane has its penetration resolved by pushing it back along the plane normal (R-3.10). No unit may leave `bounds`; positions are clamped to `[minX+r, maxX-r] × [minZ+r, maxZ-r]` where `r` is the unit's collision radius.
 
@@ -666,7 +666,7 @@ All non-boss archetypes are subject to region/pass scaling (R-11.6).
 **R-11.3 — Behavior modules.** Modules are registry-keyed factories (`kind → factory(ctx)`), per charter §2.4. MVP modules: `pursue_melee`, `kite_ranged`, `rush_detonate`, `flee_low_hp` (the Gilded Imp, R-19.7), `pattern_scripted` (used only by mini-bosses, post-MVP), plus the boss FSM. Behaviors may be composed: `elite_alpha` = base archetype behavior + exactly one `EliteModifier` (from region 2 on, two — R-11.26).
 _The modifier an elite carries is drawn from `STREAM_SIM` when the spawn drain realises the elite, one draw per elite whose pool holds a shipped modifier, in request order (R-16.4); `R-11.26`'s second modifier is the next entry in this list after the drawn one (wrapping, as R-11.26 says) — derived, never drawn, so the one draw stays._
 
-**R-11.4 — AI capability list.** Each behavior may use: player detection, target tracking, steering, local avoidance, attack-range check, attack cooldown, special-ability activation, stagger/hit reaction, death/reward drop. Full pathfinding is **not** used for basic enemies (init brief §6.2); the MVP uses steering + direct pursuit + local avoidance only.
+**R-11.4 — AI capability list.** Each behavior may use: player detection, target tracking, steering, local avoidance, attack-range check, attack cooldown, special-ability activation, stagger/hit reaction, death/reward drop. Full pathfinding is **not** used for basic enemies (init brief §6.2); the MVP uses steering + direct pursuit + local avoidance only. **Amended by D-672:** an enemy or boss whose straight route to its target crosses a blocked cell of the static 4 m nav grid follows a coarse flow field (`sim/ai/flow-field`) instead; no per-entity pathfinding, one shared field per tick-15 refresh.
 
 **R-11.5 — Difficulty scalar.** `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × roundMult × levelMult × difficultySetting` where:
 | Factor | Formula | Constant |
@@ -702,8 +702,8 @@ _Why: staggering avoids a single-tick think spike with 250 enemies alive._
 
 **R-11.12 — Spawn budget concept.** The spawn system maintains a **budget accumulator** in points. Each tick it adds `spawnBudgetRate(t)` points (R-11.13) and spends them to spawn enemies while `aliveEnemies < MAX_ENEMIES_ALIVE` and the accumulator can afford the cheapest gated archetype.
 
-**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 0.6` points/s (so at `D = 1`, 0.6 points/s ≈ one basic enemy per 1.7 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
-_Why: `SPAWN_BASE_RATE = 0.6` (0.5 until D-663, which raised it when enemies began walking round tall platforms) is the rate at which, with the director's wave clock restarted in every region (R-13.5), the play bot's whole Classic runs meet R-11.25's Normal targets on seeds 1 to 80 (`tools/balance-probe.mjs --mode bot`, `DECISIONS.md` D-569); it is the one easing lever measured there that also thins region 1, where the earlier 0.7 was sized against regions 2 and 3 that the director left empty. `ROUND_DIFFICULTY_STEP`, the archetype unlocks (R-11.23) and `D`'s time ramp (R-11.5) still raise the pace each round._
+**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 0.8` points/s (so at `D = 1`, 0.8 points/s ≈ one basic enemy per 1.25 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
+_Why: `SPAWN_BASE_RATE = 0.8` (0.6 until D-672, which raised it when the main arenas grew to 240 m and the bot could kite twice as far; 0.5 until D-663, which raised it when enemies began walking round tall platforms) is the rate at which, with the director's wave clock restarted in every region (R-13.5), the play bot's whole Classic runs meet R-11.25's Normal targets on seeds 1 to 80 (`tools/balance-probe.mjs --mode bot`, `DECISIONS.md` D-569); it is the one easing lever measured there that also thins region 1, where the earlier 0.7 was sized against regions 2 and 3 that the director left empty. `ROUND_DIFFICULTY_STEP`, the archetype unlocks (R-11.23) and `D`'s time ramp (R-11.5) still raise the pace each round._
 _Why: backlog cap bounds a post-pause burst; it is the spawn analogue of the accumulator clamp in R-14.2._
 
 **R-11.14 — Hard caps.** `MAX_ENEMIES_ALIVE = 250`, counted over the rows of the `Enemy` store: summons stay outside it (`R-5.16` excludes them and they take no `Enemy` row), while a materialised boss is inside it — the moment `R-1.8`'s gate encounter is materialised the boss takes an `Enemy` row of its own, so `R-12.1`'s single-entity encounter occupies one of the 250. When at cap, no spawns occur and the accumulator holds (clamped). Pool capacity `POOL_ENEMY_CAPACITY = 320`. `MAX_PROJECTILES_ALIVE = 900`; at cap, new projectile spawns are dropped (oldest player-faction projectile is not recycled — new spawn is simply dropped) and the event is counted for profiling.
@@ -1071,7 +1071,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `MIN_RUN_TICKS` | 60 | ticks | R-1.16 |
 | `VIEWPORT_FLOOR_W_PX` | 960 | CSS px | R-1.22 |
 | `VIEWPORT_FLOOR_H_PX` | 540 | CSS px | R-1.22 |
-| `ARENA_EXTENT_MAIN` | 140 × 140 | m | R-2.3 |
+| `ARENA_EXTENT_MAIN` | 240 × 240 | m | R-2.3 |
 | `ARENA_EXTENT_BOSS` | 90 × 90 | m | R-2.3 |
 | `ARENA_WALL_HEIGHT_M` | 6.0 | m | R-2.4 |
 | `MAX_ELEVATION_M` | 8.0 | m | R-2.5 |
@@ -1231,7 +1231,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `EXPLOSIVE_RADIUS_M` | 3.5 | m | R-11.10 |
 | `HIT_STAGGER_S` | 0.12 | s | R-11.11 |
 | `STAGGER_MIN_HIT_FRAC` | 0.25 | × max health | R-11.11 |
-| `SPAWN_BASE_RATE` | 0.6 | pts/s | R-11.13 |
+| `SPAWN_BASE_RATE` | 0.8 | pts/s | R-11.13 |
 | `SPAWN_BUDGET_BACKLOG_MAX` | 20 | pts | R-11.13 |
 | `MAX_ENEMIES_ALIVE` | 250 | count | R-11.14 |
 | `POOL_ENEMY_CAPACITY` | 320 | count | R-11.14 |
@@ -1802,7 +1802,7 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_RANK_GATE` rank 3 / rank 4 | 8 / 14 | points in the node's direction | R-22.21 |
 | `TREE_RANK_COST_MULT` rank 3 / rank 4 | 1.5 / 2 | × | R-22.21 |
 | `TREE_RUNS_TO_CAP_TARGET` | 28 | Normal Classic full clears per class | R-22.22 |
-| `TREE_RUNS_TO_CAP_MIN` | 22 | Normal Classic full clears per class | R-22.22 |
+| `TREE_RUNS_TO_CAP_MIN` | 18 | Normal Classic full clears per class | R-22.22 |
 | `TREE_RUNS_TO_CAP_MAX` | 34 | Normal Classic full clears per class | R-22.22 |
 
 Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passives at `TREE_PASSIVE_MAX_RANK`, skills at their maximum, three keystones and three crossings; `TREE_POINTS_MAX` holds a class to a little over half of it.
@@ -1965,7 +1965,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `GOLD_REROLL_DOUBLINGS_MAX` | 4 | doublings | R-23.20 |
 | `REROLL_SHARDS` | 5 | shards | R-23.20 |
 | `GOLD_RUNS_TO_MAX_TARGET` | 30 | runs | R-23.21 |
-| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 24 / 39 | runs | R-23.21 |
+| `GOLD_RUNS_TO_MAX_MIN` / `_MAX` | 22 / 39 | runs | R-23.21 |
 
 **R-23.23 — Economy model.** One modelled Normal Classic victory is a sanity figure for gold income, not R-23.21's check (that is the measured median in R-23.21's amendment): `GOLD_MODEL_KILLS` normal deaths, a mean kill amount of `GOLD_MODEL_KILL_AMOUNT_MEAN` (R-23.18's amounts weighted toward the Basic and Fast tiers), elites at R-11.18's `ELITE_RANDOM_CHANCE` of those deaths, and Gilded Imps at R-19.7's treasure weight over the rounds R-19.5 can draw it in (`EVENT_TREASURE_WEIGHT` of the catalogue's 100 total weight, rounds 2–10, so `0.25 × 9`). The model's run yields `320` round gold, `210` boss gold, `20 × 8 = 160` elite gold, `2.25 × 30 = 67` imp gold and `1,000 × 0.20 × 1.3 = 260` kill gold, about `1,017` in all; the cost of one Ultimate at `+10` against it is in the amendment below. The check is the measured median gold of the full-clear bot runs in `tests/headless/economy-pacing.test.ts`, which asserts R-23.21's band; `tools/economy-report.mjs` prints that median and the runs it implies. `GOLD_UPGRADE_BASE` was retuned against it alone (D-577).
 

@@ -343,7 +343,11 @@ export function validateRegion(source: RegionSource, issues: RegionContentIssue[
       });
     }
     // `07` §5.1's defaults: LoS and projectile blocking follow the same split.
-    if (isBlocking && !(obstacle.blocksLineOfSight && obstacle.blocksProjectiles)) {
+    if (
+      isBlocking &&
+      !obstacle.id.startsWith("pond_") &&
+      !(obstacle.blocksLineOfSight && obstacle.blocksProjectiles)
+    ) {
       issues.push({
         file,
         field: at(`obstacles[${i}].blocksLineOfSight`),

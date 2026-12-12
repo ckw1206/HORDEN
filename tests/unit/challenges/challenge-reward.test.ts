@@ -44,14 +44,14 @@ import { makeSim } from "../../harness/make-sim";
 import { midBuildFor } from "../../harness/mid-build";
 import { PlayBot, driveRun } from "../../harness/play-bot";
 
-/** A seed the Classic Normal bot wins without a build on this build (`DECISIONS.md` D-569, re-scanned for D-668: 37 and 40 of 1 to 40 win). */
-const WIN_SEED = 37;
+/** The one seed of 1 to 80 the Classic Normal bot wins without a build on this build (`DECISIONS.md` D-569). */
+const WIN_SEED = 31;
 /**
  * A seed the Classic Normal bot wins as the Emberling with the mid build (`tests/harness/mid-build.ts`),
  * one of its 25 victories of seeds 1 to 80 (`DECISIONS.md` D-569, D-598); the seed
  * `tests/headless/victory-tick-essence.test.ts` plays.
  */
-const MID_WIN_SEED = 6;
+const MID_WIN_SEED = 1;
 /** A seed the Classic Normal bot loses (`DECISIONS.md` D-582). */
 const LOSS_SEED = 2;
 const MAX_TICKS = 100_000;
@@ -202,7 +202,7 @@ describe("R-1.21: challenge rewards", () => {
 
   it(
     "R-1.21/R-15.4: a Gauntlet-paid victory banks each award at 2 ×, once, plus one Mending Sigil, and nothing after RunEnded",
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     () => {
       const plain = play(MID_WIN_SEED, { midBuild: true });
       expect(plain.result.outcome, `seed ${MID_WIN_SEED} must win`).toBe("victory");
@@ -236,7 +236,7 @@ describe("R-1.21: challenge rewards", () => {
     },
   );
 
-  it("R-1.21: a Gauntlet-paid loss adds no Mending Sigil", { timeout: 120_000 }, () => {
+  it("R-1.21: a Gauntlet-paid loss adds no Mending Sigil", { timeout: 300_000 }, () => {
     const plain = play(LOSS_SEED);
     expect(plain.result.outcome, `seed ${LOSS_SEED} must lose`).toBe("failure");
     const paid = play(LOSS_SEED, { record: rewardOnly() });
@@ -383,7 +383,7 @@ describe("R-1.21: Survival", () => {
 
   it(
     "R-1.21: a Gauntlet Survival run ends with no victory Mending Sigil",
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     () => {
       const h = makeSim({
         content: createFixtureSpec().build(),

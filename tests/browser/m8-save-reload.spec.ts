@@ -702,12 +702,12 @@ const SEED_B = 1521549318; // 0x5ab10006
 const RUN_TIME_S = 441 / 60;
 /** Measured `RunResult.score` of run `a`: R-1.13's Survival time term plus the score its four
  * kills earn (`src/app/dev/save-lab-run.test.ts` pins both runs' kills and scores). Run `a`
- * (4 kills, 113) is strictly ahead of run `b` (3 kills, 103); the
+ * (4 kills, 113) is strictly ahead of run `b` (2 kills, 93); the
  * drive is 440 ticks because run `a` levels up at about tick 460, which freezes its run time
  * and would make the two runs last different times. */
 const RUN_SCORE = 113;
 /** Measured `RunResult.score` of run `b` (3 kills; `src/app/dev/save-lab-run.test.ts`). */
-const RUN_SCORE_B = 103;
+const RUN_SCORE_B = 93;
 /** `R-15.6`: a Survival run's scoreboard Essence is `floor(score / 100)`; the lab runs are Survival. */
 const SURVIVAL_ESSENCE_DIVISOR = 100;
 /** What `tests/harness/lab-kill-essence` returns, named structurally. */

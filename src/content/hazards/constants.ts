@@ -96,7 +96,7 @@ export const HAZARD_SPIKE_TICK_INTERVAL_S = 0.5;
  * derives `minX = -EXTENT / 2` itself and there is exactly one place the 140 is
  * written.
  */
-export const ARENA_EXTENT_MAIN_M = 140;
+export const ARENA_EXTENT_MAIN_M = 240;
 
 /**
  * `R-2.3` — `ARENA_EXTENT_BOSS` is 90 × 90 m centred on origin. The final-boss

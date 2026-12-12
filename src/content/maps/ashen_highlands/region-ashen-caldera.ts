@@ -16,6 +16,8 @@ import { ARENA_EXTENT_MAIN_M, ARENA_WALL_HEIGHT_M } from "@/content/hazards";
 import type { RegionDef } from "../verdant_wilds";
 import { ASHEN_MAP_ID, LAVA_FISSURES } from "./hazards";
 import { blocking, platform, ramp, step } from "./shapes";
+import { CALDERA_RING_ANCHORS, CALDERA_RING_OBSTACLES } from "./ring";
+import { TERRAIN_ASHEN_HIGHLANDS } from "./terrain";
 
 const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
 
@@ -31,6 +33,7 @@ export const regionAshenCaldera: RegionDef = {
 
   bounds: { minX: -HALF_MAIN, maxX: HALF_MAIN, minZ: -HALF_MAIN, maxZ: HALF_MAIN },
   floorY: 0,
+  terrain: TERRAIN_ASHEN_HIGHLANDS,
   wallHeightM: ARENA_WALL_HEIGHT_M,
 
   elevation: [
@@ -55,6 +58,7 @@ export const regionAshenCaldera: RegionDef = {
     step("slag_caldera_02", 12, 16, -8, -4, 0.3),
     step("slag_caldera_03", -50, -46, -14, -10, 0.4),
     step("slag_caldera_04", 22, 26, 44, 48, 0.4),
+    ...CALDERA_RING_OBSTACLES,
   ],
 
   hazards: LAVA_FISSURES,
@@ -81,6 +85,7 @@ export const regionAshenCaldera: RegionDef = {
     { x: 62, y: 0, z: 30 },
     { x: 0, y: 0, z: -66 },
     { x: 0, y: 0, z: 66 },
+    ...CALDERA_RING_ANCHORS,
   ],
 
   portalAnchors: [{ x: -34, y: 0, z: -50 }],
