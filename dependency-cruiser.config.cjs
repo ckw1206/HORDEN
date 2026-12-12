@@ -101,6 +101,21 @@ module.exports = {
       to: { path: "^src/services/audio/" },
     },
     {
+      name: "net-no-sim",
+      severity: "error",
+      comment:
+        "Co-op lockstep (03-coop-backend): services/net moves bytes and inputs only; it never imports the sim, and only `app` reaches it.",
+      from: { path: "^src/services/net/" },
+      to: { path: "^src/(sim|render|ui|app)/" },
+    },
+    {
+      name: "net-app-only",
+      severity: "error",
+      comment: "Co-op lockstep: services/net is consumed by app only.",
+      from: { path: "^src/", pathNot: "^src/(app|services/net)/" },
+      to: { path: "^src/services/net/" },
+    },
+    {
       // IR-10, the services half: the ban is stated for every module outside
       // `core`/`content`. `sim` is covered by `sim-no-browser-libs` above;
       // this rule covers `services`. IR-10's exceptions for `services/save`
