@@ -109,10 +109,35 @@ export function patchBakedSkinShader(
     );
 }
 
+/**
+ * A soft golden shine for a treasure model: a faint all-over emissive plus a stronger fresnel
+ * emissive at the silhouette, so the edge glows (and blooms on HIGH) without a light or a
+ * second draw. `base` and `edge` are linear gains on `color`.
+ */
+export interface BakedGlow {
+  readonly color: Color;
+  readonly base: number;
+  readonly edge: number;
+}
+
+/** The Gilded Imp's shine: warm gold, slight. */
+export const TREASURE_GLOW: BakedGlow = {
+  color: new Color(1.0, 0.62, 0.12),
+  base: 0.14,
+  edge: 0.85,
+};
+
+const GLOW_FRAGMENT = `#include <emissivemap_fragment>
+	{
+		float glowFacing = 1.0 - saturate( dot( normalize( normal ), normalize( vViewPosition ) ) );
+		totalEmissiveRadiance += uGlowColor * ( uGlowBase + uGlowEdge * smoothstep( 0.35, 1.0, glowFacing ) );
+	}`;
+
 /** The body material of a baked lane: vertex colours, the ramp, the rim and the baked skin. */
 export function createBakedToonMaterial(
   gradientMap: DataTexture,
   baked: Pick<BakedEnemy, "boneTexture" | "clips">,
+  glow?: BakedGlow,
 ): MeshToonMaterial {
   const material = new MeshToonMaterial({ vertexColors: true, gradientMap });
   const rim: Color = tokenColor("rim");
@@ -120,8 +145,20 @@ export function createBakedToonMaterial(
   material.onBeforeCompile = (shader): void => {
     patchRimShader(shader, rim, PRES_RIM_STRENGTH);
     patchBakedSkinShader(shader, baked.boneTexture, clips);
+    if (glow !== undefined) {
+      shader.uniforms.uGlowColor = { value: glow.color };
+      shader.uniforms.uGlowBase = { value: glow.base };
+      shader.uniforms.uGlowEdge = { value: glow.edge };
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "void main() {",
+          "uniform vec3 uGlowColor;\nuniform float uGlowBase;\nuniform float uGlowEdge;\nvoid main() {",
+        )
+        .replace("#include <emissivemap_fragment>", GLOW_FRAGMENT);
+    }
   };
-  material.customProgramCacheKey = (): string => "horden-toon-baked-skin";
+  material.customProgramCacheKey = (): string =>
+    glow === undefined ? "horden-toon-baked-skin" : "horden-toon-baked-skin-glow";
   return material;
 }
 
