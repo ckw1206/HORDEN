@@ -104,6 +104,73 @@ describe("chain — voltaic_arc (R-5.12)", () => {
   });
 });
 
+describe("D-651 max-level target cap", () => {
+  it("a level-5 voltaic_arc strikes every unit in range, however many and however spread", () => {
+    const h = newHarness();
+    const units = [];
+    // 10 units, 4 m apart on a line (beyond chainRangeM), the farthest 13 m out; one beyond range.
+    for (let i = 0; i < 10; i += 1) units.push(spawnDummy(h.sim, 4 + (i % 4) * 3, i - 5));
+    const out = spawnDummy(h.sim, 25, 0);
+    equip(h.sim, [voltaicArc], null, [5]);
+    drive(h, 4, tape());
+    const hit = new Set(damageEvents(h.drainEvents()).map((e) => e.targetHandle));
+    for (const u of units) expect(hit.has(u)).toBe(true);
+    expect(hit.has(out)).toBe(false);
+  });
+
+  it("a level-4 voltaic_arc keeps its chain cap", () => {
+    const h = newHarness();
+    const units = [];
+    for (let i = 0; i < 8; i += 1) units.push(spawnDummy(h.sim, 4 + i * 1.2, 0));
+    equip(h.sim, [voltaicArc], null, [4]);
+    drive(h, 4, tape());
+    const hit = new Set(damageEvents(h.drainEvents()).map((e) => e.targetHandle));
+    expect(hit.size).toBe(1 + 4);
+  });
+
+  it("a flame_nova burst hits every unit in its radius with no target cap", () => {
+    const h = newHarness();
+    const units = [];
+    for (let i = 0; i < 60; i += 1) units.push(spawnDummy(h.sim, 1 + (i % 5), (i % 8) - 4));
+    equip(h.sim, [flameNova], null, [5]);
+    drive(h, secondsToTicks(flameNova.impactDelayS!) + 3, tape());
+    const hit = new Set(damageEvents(h.drainEvents()).map((e) => e.targetHandle));
+    expect(hit.size).toBe(60);
+  });
+});
+
+describe("D-651 flame_nova leaves burning ground", () => {
+  it("ticks the lingering flames on a unit that stays inside, at a fraction of the burst", () => {
+    const h = newHarness();
+    const near = spawnDummy(h.sim, 3, 0);
+    const far = spawnDummy(h.sim, 20, 0);
+    equip(h.sim, [flameNova]);
+    drive(h, secondsToTicks(flameNova.impactDelayS! + flameNova.areaDurationS) + 6, tape());
+    const onNear = damageEvents(h.drainEvents()).filter(
+      (e) => e.targetHandle === near && e.abilityId === "flame_nova",
+    );
+    const ticks = Math.floor(flameNova.areaDurationS / flameNova.areaTickIntervalS);
+    expect(onNear).toHaveLength(1 + ticks);
+    expect(onNear[0]!.amount).toBe(26);
+    for (const e of onNear.slice(1))
+      expect(e.amount).toBeCloseTo(26 * flameNova.lingerDamageMult!, 5);
+    expect(healthOf(h.sim, far)).toBe(1_000_000);
+  });
+
+  it("the flames hurt a unit that walks in after the burst", () => {
+    const h = newHarness();
+    const early = spawnDummy(h.sim, 3, 0);
+    equip(h.sim, [flameNova]);
+    drive(h, secondsToTicks(flameNova.impactDelayS!) + 3, tape());
+    h.drainEvents();
+    const late = spawnDummy(h.sim, 2, 2);
+    drive(h, secondsToTicks(flameNova.areaTickIntervalS! + 0.3), tape());
+    const hit = new Set(damageEvents(h.drainEvents()).map((e) => e.targetHandle));
+    expect(hit.has(late)).toBe(true);
+    expect(hit.has(early)).toBe(true);
+  });
+});
+
 describe("ground_zone — stone_eruption (R-5.13)", () => {
   it("places a zone on the unit and ticks every areaTickIntervalS for areaDurationS", () => {
     const h = newHarness();

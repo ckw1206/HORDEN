@@ -42,6 +42,8 @@ import {
   SIGIL_FINAL_BOSS_CHANCE,
   SIGIL_GUARDIAN_CHANCE,
 } from "@/content/gear";
+import { loadRegion } from "@/content/maps";
+import { enemySolidsFor, groundFor, sampleGroundHeight, slideXZ, type SlideOut } from "../world";
 import { acquireGear, announceGear, discardGear, spawnGold, spawnMaterial } from "./pickups";
 import { rollGearInto, type GearRng } from "./rolls";
 import type { LootState, OrbMagnet } from "./types";
@@ -51,6 +53,40 @@ const trig: SinCos = { sin: 0, cos: 0 };
 
 type Setting = "easy" | "normal" | "hard";
 
+/** Where a drop lands: set by {@link settle}, read right after. */
+const spot: SlideOut & { y: number } = { x: 0, z: 0, y: 0 };
+
+/** The capsule a pickup stands for when it slides off an obstacle: a small, short one. */
+const DROP_RADIUS_M = 0.3;
+const DROP_HEIGHT_M = 0.6;
+
+/**
+ * D-651 / `R-23.12` — place a drop meant for (`toX`,`toZ`), sliding from (`fromX`,`fromZ`) so it
+ * never ends inside an obstacle or outside the arena, and lift it onto the walkable surface
+ * (platform or ramp) under it. Writes {@link spot}. Without a loaded region (a bare fixture)
+ * the drop lands as asked, on the floor.
+ */
+function settle(world: LootWorld, fromX: number, fromZ: number, toX: number, toZ: number): void {
+  spot.x = toX;
+  spot.z = toZ;
+  spot.y = 0;
+  const id = world.stage?.regionId;
+  const region = id === undefined ? undefined : loadRegion(id as Parameters<typeof loadRegion>[0]);
+  if (region === undefined) return;
+  slideXZ(
+    enemySolidsFor(region),
+    region.bounds,
+    fromX,
+    fromZ,
+    toX,
+    toZ,
+    DROP_RADIUS_M,
+    DROP_HEIGHT_M,
+    spot,
+  );
+  spot.y = sampleGroundHeight(groundFor(region), spot.x, spot.z);
+}
+
 /** What the sources read of the `World`; `World` satisfies it structurally. */
 export interface LootWorld {
   readonly tick: number;
@@ -58,6 +94,8 @@ export interface LootWorld {
   readonly rng: { readonly STREAM_GEAR: GearRng; readonly STREAM_FIND: GearRng };
   readonly playerClass: { readonly classId: ClassId } | null;
   readonly difficultySetting: Setting;
+  /** The loaded region, for placing a drop on walkable ground (D-651); absent in a bare fixture. */
+  readonly stage?: { readonly regionId: string };
   readonly round: { readonly roundIndex: number };
   readonly progression: {
     readonly playerX: number;
@@ -127,7 +165,8 @@ function dropGear(
     px += LOOT_SCATTER_RADIUS_M * trig.cos;
     pz += LOOT_SCATTER_RADIUS_M * trig.sin;
   }
-  announceGear(loot, slot, px, pz, world.tick, events);
+  settle(world, x, z, px, pz);
+  announceGear(loot, slot, spot.x, spot.z, world.tick, events, spot.y);
 }
 
 function dropMaterial(
@@ -148,7 +187,18 @@ function dropMaterial(
     px += LOOT_SCATTER_RADIUS_M * trig.cos;
     pz += LOOT_SCATTER_RADIUS_M * trig.sin;
   }
-  spawnMaterial(world.loot, world.progression.orbs, kind, qty, px, pz, world.tick, events);
+  settle(world, x, z, px, pz);
+  spawnMaterial(
+    world.loot,
+    world.progression.orbs,
+    kind,
+    qty,
+    spot.x,
+    spot.z,
+    world.tick,
+    events,
+    spot.y,
+  );
 }
 
 function dropGold(
@@ -178,7 +228,8 @@ function dropGold(
     paid = Math.floor(owed);
     progression.goldRewardRemainder = owed - paid;
   }
-  spawnGold(world.loot, world.progression.orbs, paid, px, pz, world.tick, events);
+  settle(world, x, z, px, pz);
+  spawnGold(world.loot, world.progression.orbs, paid, spot.x, spot.z, world.tick, events, spot.y);
 }
 
 /**

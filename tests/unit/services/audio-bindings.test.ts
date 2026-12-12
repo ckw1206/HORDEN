@@ -101,6 +101,7 @@ describe("R-31.12 which cue a hit and a cast play", () => {
     glacial_bloom: ["cast_frost", "hit_frost"],
     deep_current: ["cast_frost", "hit_frost"],
     voltaic_arc: ["cast_shock", "hit_shock"],
+    thunderfall: ["cast_shock", "hit_shock"],
     root_network: ["cast_earth", "hit_earth"],
     creeping_blight: ["cast_poison", "hit_poison"],
     umbral_darts: ["cast_shadow", "hit_shadow"],

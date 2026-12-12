@@ -78,6 +78,7 @@ import {
   arrowGlowFor,
   arrowGlowIndex,
   createAttachedBodies,
+  liveSetIndex,
   type AttachedBodies,
 } from "@/render/effects";
 import {
@@ -216,6 +217,12 @@ export interface SnapshotBridge {
   readonly attached: AttachedBodies;
   /** The player's pose from the last update. */
   readonly player: Readonly<PlayerPose>;
+  /**
+   * D-651: a player projectile leaves the cast socket (the Mage's staff hand), not the feet. The
+   * sim's muzzle stays at the caster's feet, so a projectile row is drawn `liftM` higher, easing
+   * back to its flight height over `fadeM` metres from the player. `liftM` 0 draws as published.
+   */
+  readonly launch: { liftM: number; fadeM: number };
   readonly stats: Readonly<BridgeStats>;
   /**
    * Rebuild every pool from `snapshot`, interpolating with `snapshot.alpha`. Rows farther
@@ -346,6 +353,9 @@ export function createSnapshotBridge(
   let classLane: number = playerVisual;
   const xpOrbVisual: number = MESH_KIND.XP_ORB;
   const projectileVisual: number = MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
+  /** Height a launched Mage bolt keeps above its sim row after leaving the hand, metres. */
+  const FLIGHT_HEIGHT_M = 0.9;
+  const launch = { liftM: 0, fadeM: 5 };
 
   let prev = createTickBlock(rowCapacity);
   let last = createTickBlock(rowCapacity);
@@ -557,6 +567,7 @@ export function createSnapshotBridge(
     shadows,
     attached,
     player,
+    launch,
     stats,
 
     hide(handle: number): void {
@@ -720,6 +731,18 @@ export function createSnapshotBridge(
         }
 
         const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);
+        if (visualIndex === projectileVisual && launch.liftM > 0) {
+          const lx = x - player.x;
+          const lz = z - player.z;
+          const from = Math.sqrt(lx * lx + lz * lz);
+          // D-652: the bolt leaves the staff hand and then flies at body height, so it never sinks to the
+          // feet-level sim row on its way to the target.
+          const flight = launch.liftM < FLIGHT_HEIGHT_M ? launch.liftM : FLIGHT_HEIGHT_M;
+          y +=
+            from < launch.fadeM
+              ? flight + (launch.liftM - flight) * (1 - from / launch.fadeM)
+              : flight;
+        }
         if (
           slot < MAX_SNAPSHOT_ROWS &&
           VISUALS[visualIndex]!.cls === "enemy" &&
@@ -795,7 +818,7 @@ export function createSnapshotBridge(
         if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!, y)) {
           if (visualIndex === projectileVisual) {
             writeProjectileTint(pool.colors, (pool.live - 1) * COLOR_FLOATS, lanes[base + 6]!);
-            const body = PROJECTILE_SET_OF_TINT[lanes[base + 6]!] ?? -1;
+            const body = liveSetIndex(PROJECTILE_SET_OF_TINT[lanes[base + 6]!] ?? -1);
             if (body >= 0) {
               // Face the way the row moved between ticks; a row first seen (or seen after a gap)
               // faces away from the player, where every shot starts.

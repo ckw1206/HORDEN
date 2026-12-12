@@ -123,6 +123,7 @@ describe("R-21.1 kit composition", () => {
       "flame_nova",
       "frost_shard",
       "glacial_bloom",
+      "thunderfall",
       "voltaic_arc",
     ]);
     expect(poolOf("warrior")).toEqual([

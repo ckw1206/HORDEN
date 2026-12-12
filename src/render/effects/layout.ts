@@ -72,10 +72,15 @@ const SET_COLOUR_IDX = VFX_SETS.map((d) => VFX_COLOUR_TOKENS.indexOf(d.colour));
 export const SET_REACH: Float32Array = (() => {
   const out = new Float32Array(VFX_SETS.length);
   for (const def of ABILITY_DEFS) {
-    const i = VFX_SETS.findIndex((d) => d.skillId === def.id);
-    if (i < 0) continue;
     const line = def.shape === "cone" || def.deliveryKind === "ground_line";
-    out[i] = line ? def.range : def.radiusM;
+    VFX_SETS.forEach((set, i) => {
+      if (set.skillId === def.id) out[i] = line ? def.range : def.radiusM;
+      // D-652: a max-level look spans the radius its level track grows to.
+      if (set.variantOf === def.id) {
+        const grown = def.upgradeTrack.reduce((sum, e) => sum + (e.radiusAdd ?? 0), 0);
+        out[i] = line ? def.range : def.radiusM + grown;
+      }
+    });
   }
   return out;
 })();

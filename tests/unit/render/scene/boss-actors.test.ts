@@ -42,6 +42,7 @@ interface Spec {
   telegraph?: [number, number, number, number, number];
   gone?: boolean;
   lane?: number;
+  player?: [number, number];
 }
 
 /** One boss (handle 7) frame. */
@@ -62,6 +63,15 @@ function frame(s: Spec): Parameters<BossActors["update"]>[0] {
             phase: s.phase ?? 1,
           },
         ],
+    player: {
+      handle: 0 as unknown as EntityHandle,
+      x: s.player?.[0] ?? 0,
+      y: 0,
+      z: s.player?.[1] ?? 0,
+      rotY: 0,
+      grounded: true,
+      stunned: false,
+    },
     telegraphs: Float32Array.from(s.telegraph ?? [0, 0, 0, 0, 0]),
     telegraphCount: s.telegraph === undefined ? 0 : 1,
     tick: s.tick ?? 0,
@@ -125,6 +135,16 @@ describe("createBossActors — 23 §8, 23 §10", () => {
     expect(actors.awaiting(MESH_KIND.BOSS)).toBe(false);
   });
 
+  it("faces its heading while walking and the player while standing, never the unwritten row yaw", async () => {
+    const { actors, models } = await make();
+    const beast = models.get("guardian_rootbeast")!;
+    actors.update(frame({ x: 0, z: 0, player: [10, 0] }), FRAME);
+    expect(beast.root.rotation.y).toBeCloseTo(Math.PI / 2, 5);
+    for (let i = 1; i <= 60; i += 1)
+      actors.update(frame({ x: 0, z: -i * 0.1, player: [10, 0] }), FRAME);
+    expect(Math.abs(beast.root.rotation.y)).toBeCloseTo(Math.PI, 1);
+  });
+
   it("places the model on its row, hides only that lane's instances, and plays idle then move", async () => {
     const { actors, models } = await make();
     const beast = models.get("guardian_rootbeast")!;
@@ -132,7 +152,7 @@ describe("createBossActors — 23 §8, 23 §10", () => {
     expect(actors.drawn(MESH_KIND.BOSS)).toBe(true);
     expect(actors.drawn(MESH_KIND.BOSS_FINAL)).toBe(false);
     expect(beast.root.position.toArray()).toEqual([4, 0, 5]);
-    expect(beast.root.rotation.y).toBe(0.5);
+    expect(beast.root.rotation.y).not.toBe(0.5);
     expect(beast.current).toBe("idle");
     for (let i = 1; i <= 30; i += 1) actors.update(frame({ x: 4 + i * 0.1, z: 5 }), FRAME);
     expect(beast.current).toBe("move");
@@ -202,6 +222,15 @@ describe("createBossActors — lane ownership, overlaps and edge frames", () => 
     return {
       entities: Float32Array.from(rows),
       entityHandles: Float64Array.from(hps.map((_, i) => 7 + i)),
+      player: {
+        handle: 0 as unknown as EntityHandle,
+        x: 0,
+        y: 0,
+        z: 0,
+        rotY: 0,
+        grounded: true,
+        stunned: false,
+      },
       bosses: hps.map((hp, i) => ({
         handle: (7 + i) as unknown as EntityHandle,
         hp,

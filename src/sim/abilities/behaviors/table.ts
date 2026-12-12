@@ -19,6 +19,7 @@ import { groundZoneBehaviorFactory } from "./ground-zone";
 import { meleeArcBehaviorFactory } from "./melee-arc";
 import { projectileBehaviorFactory } from "./projectile";
 import { selfBuffBehaviorFactory } from "./self-buff";
+import { skyStrikeBehaviorFactory } from "./sky-strike";
 import type { BehaviorFactoryTable } from "./registry";
 import { summonBehaviorFactory } from "./summon";
 
@@ -33,6 +34,7 @@ export const PRODUCTION_BEHAVIOR_TABLE: BehaviorFactoryTable = {
   summon: summonBehaviorFactory,
   self_buff: selfBuffBehaviorFactory,
   ground_line: groundLineBehaviorFactory,
+  sky_strike: skyStrikeBehaviorFactory,
 };
 
 /** `R-20.4` — each delivery's area flag, declared beside the table (`04` §15.2). */
@@ -49,6 +51,7 @@ export const IMPLEMENTED_DELIVERY_KINDS: readonly DeliveryKind[] = [
   "summon",
   "self_buff",
   "ground_line",
+  "sky_strike",
 ];
 
 /**

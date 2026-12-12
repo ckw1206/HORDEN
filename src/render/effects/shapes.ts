@@ -13,6 +13,7 @@
 import type { VfxColourToken } from "./constants";
 import { FLIP, FLIP_FRAMES, L, VFX_FLIPS, VFX_PRIMS } from "./layer";
 import { withLooks } from "./looks";
+import { maxShapes } from "./shapes-max";
 import { STATUS_MOMENT_SHAPES } from "./status-moment-shapes";
 import type { Layer, VfxFlip, VfxPrim } from "./layer";
 
@@ -1161,6 +1162,24 @@ const BASE_SHAPES = {
         tint: "accent",
         alpha: 0.95,
       }),
+    ],
+  }),
+  // Thunderfall's fallback while the layered stage is not built: a bright bolt and a flash.
+  sky_bolt: s({
+    body: [
+      L({
+        prim: "bolt",
+        parts: 2,
+        spread: 0.2,
+        r0: 0.1,
+        r1: 1.2,
+        size0: 0.5,
+        size1: 0.25,
+        aspect: 12,
+        flicker: 1,
+        fadePow: 0.5,
+      }),
+      L({ prim: "glow", size0: 1.4, size1: 0.8, tint: "accent", alpha: 0.85, flicker: 1 }),
     ],
   }),
   chain_beam: s({
@@ -2354,7 +2373,10 @@ const BASE_SHAPES = {
   status_slow: s({ body: STATUS_SLOW_LAYERS, hit: STATUS_SLOW_LAYERS }),
 } as const satisfies Record<string, ShapeDef>;
 
-export type VfxShapeKey = keyof typeof BASE_SHAPES;
+/** The max-level looks (D-652): each base shape grown, with a golden accent layer. */
+const ALL_SHAPES = { ...BASE_SHAPES, ...maxShapes(BASE_SHAPES) };
+
+export type VfxShapeKey = keyof typeof ALL_SHAPES;
 
 /** Every shape: the authored records with each skill's own cast and impact laid over (`looks`, R-32.3). */
-export const VFX_SHAPES: Readonly<Record<VfxShapeKey, ShapeDef>> = withLooks(BASE_SHAPES);
+export const VFX_SHAPES: Readonly<Record<VfxShapeKey, ShapeDef>> = withLooks(ALL_SHAPES);

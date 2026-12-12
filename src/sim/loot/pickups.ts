@@ -135,9 +135,10 @@ function announce(
   tick: number,
   events: Emit,
   rarity: GearRarity | null,
+  y: number,
 ): void {
   slot.x = x;
-  slot.y = 0;
+  slot.y = y;
   slot.z = z;
   slot.magnetState = "idle";
   loot.pickups.push(slot);
@@ -166,12 +167,13 @@ export function spawnMaterial(
   z: number,
   tick: number,
   events: Emit,
+  y = 0,
 ): void {
   if (quantity <= 0) return;
   const slot = acquire(loot, orbs, kind, tick, events);
   if (slot === null) return;
   slot.amount = quantity;
-  announce(loot, slot, x, z, tick, events, null);
+  announce(loot, slot, x, z, tick, events, null, y);
 }
 
 /**
@@ -186,6 +188,7 @@ export function spawnGold(
   z: number,
   tick: number,
   events: Emit,
+  y = 0,
 ): void {
   if (amount <= 0) return;
   const radiusSq = GOLD_MERGE_RADIUS_M * GOLD_MERGE_RADIUS_M;
@@ -203,7 +206,7 @@ export function spawnGold(
   const slot = acquire(loot, orbs, "gold", tick, events);
   if (slot === null) return;
   slot.amount = amount;
-  announce(loot, slot, x, z, tick, events, null);
+  announce(loot, slot, x, z, tick, events, null, y);
 }
 
 /**
@@ -234,8 +237,9 @@ export function announceGear(
   z: number,
   tick: number,
   events: Emit,
+  y = 0,
 ): void {
-  announce(loot, slot, x, z, tick, events, slot.rarity);
+  announce(loot, slot, x, z, tick, events, slot.rarity, y);
 }
 
 /**

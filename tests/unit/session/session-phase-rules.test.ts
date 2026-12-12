@@ -20,7 +20,7 @@ import { introTicksFor, startBossEncounter } from "@/sim/boss";
 import { NULL_HANDLE } from "@/core/ecs";
 import { playerHandleOf } from "@/sim/player";
 import { LEVEL_UP_GRACE_TICKS } from "@/sim/progression";
-import { PORTAL_CHARGE_TICKS_REQUIRED, spawnPortal } from "@/sim/stage";
+import { PORTAL_TOTAL_TICKS, spawnPortal } from "@/sim/stage";
 import { StageSystem } from "@/sim/systems/stage-system";
 import { SpawnSystem } from "@/sim/systems/spawn-system";
 import { maskIncludes } from "@/sim/systems/system-def";
@@ -150,7 +150,7 @@ describe("R-1.10 / R-13.5: the region clear forces a level-up", () => {
     run.playerY = portal.position.y;
     run.playerZ = portal.position.z;
     const region = fsm.regionIndex;
-    for (let i = 0; i < PORTAL_CHARGE_TICKS_REQUIRED + 5 && fsm.regionIndex === region; i += 1) {
+    for (let i = 0; i < PORTAL_TOTAL_TICKS + 5 && fsm.regionIndex === region; i += 1) {
       StageSystem.run(sim, sim.world.input);
     }
     expect(fsm.regionIndex).toBe(region + 1);
@@ -184,7 +184,7 @@ describe("R-19.11 / R-1.10 interactions with the level-up window", () => {
     expect(run.levelUpState).toBe("LU_GRACE");
     const portal = spawnPortal(requireRegion(fsm.regionId));
     fsm.portalLive = true;
-    fsm.portalChargeTicks = PORTAL_CHARGE_TICKS_REQUIRED - 1;
+    fsm.portalChargeTicks = PORTAL_TOTAL_TICKS - 1;
     fsm.state = "PORTAL_SPAWNED";
     run.playerX = portal.position.x;
     run.playerY = portal.position.y;

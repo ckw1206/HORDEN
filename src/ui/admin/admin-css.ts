@@ -22,6 +22,9 @@ const PANEL_CSS = `
 .hz-admin .hz-window-title{font-size:13px}
 .hz-admin .hz-btn,.hz-admin .hz-toggle{min-height:28px;min-width:0;padding:3px 10px;font-size:12px}
 .hz-admin .hz-seg button{min-height:28px;min-width:0;padding:3px 10px;font-size:12px}
+.hz-admin .hz-seg{display:flex;flex-wrap:nowrap;gap:3px}
+.hz-admin .hz-seg button{flex:1 1 0;padding:3px 4px}
+.hz-admin .hz-seg button[aria-selected="true"]{background:var(--hz-ink);color:var(--hz-cream)}
 .hz-admin .hz-key{min-width:0}
 .hz-admin-scroll{flex:1;overflow:auto;padding:8px 10px;display:flex;flex-direction:column;gap:8px;background:var(--hz-cream)}
 .hz-admin-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;background:var(--hz-sand);border-bottom:2px solid var(--hz-ink)}

@@ -94,7 +94,7 @@ export type SaveLabRunKey = (typeof SAVE_LAB_RUN_KEYS)[number];
  * The seeds are non-zero (§11.1: `lastSettledRunId` of 0 means "nothing
  * settled yet", so a zero seed could false-positive the guard) and distinct.
  *
- * Seed `a` is `0x5ab10002` and `b` is `0x5ab10006`. Measured at {@link SAVE_LAB_TICKS}: `a`
+ * Seed `a` is `0x5ab10009` and `b` is `0x5ab10006`. Measured at {@link SAVE_LAB_TICKS}: `a`
  * kills four enemies and scores 113, `b` kills three and scores 103, and both last the same
  * 7.35 s, so `R-1.13`'s time term is equal and it is the kills' tier score that puts `a`
  * strictly ahead of `b` in both kills and score — the separation the rank-fold control needs
@@ -105,7 +105,7 @@ export type SaveLabRunKey = (typeof SAVE_LAB_RUN_KEYS)[number];
 export const SAVE_LAB_FIXTURES: Readonly<Record<SaveLabRunKey, DevFixture>> = Object.freeze({
   a: Object.freeze({
     name: "save-lab-a",
-    runSeed: 0x5ab1_0002 as number,
+    runSeed: 0x5ab1_0009 as number,
     mode: "survival",
     difficulty: "Normal",
     creatureId: SAVE_LAB_CREATURE_ID,

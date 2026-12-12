@@ -302,6 +302,7 @@ function emitAbilityFired(
     slotIndex: instance.slotIndex < 0 ? NOT_AN_ACTIVE_SLOT : instance.slotIndex,
     targetHandle: area.targetHandle ?? (0 as EntityHandle),
     origin: { x: area.originX, y: area.originY, z: area.originZ },
+    maxed: instance.level >= instance.levelMax,
   });
 }
 

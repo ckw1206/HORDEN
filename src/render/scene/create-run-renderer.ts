@@ -59,6 +59,7 @@ import {
   STATUS_MOMENT,
   type StatusLayerBuffers,
   stunTintAt,
+  clearSkillsMaxed,
   playCast,
   playCritBurst,
   playDashCue,
@@ -66,7 +67,12 @@ import {
   playImpact,
   playLevelUpBurst,
   playLingerAtCast,
+  setSkillMaxed,
   playMark,
+  createHitLagQueue,
+  createImpactBudget,
+  hitLagOf,
+  type HeldHit,
   MARK_LIVE_MAX,
   playLootCollect,
   playPickupSparkle,
@@ -171,7 +177,7 @@ import { createBakedOutlineMaterial, createBakedToonMaterial } from "./baked-ski
 import { createBossActors } from "./boss-actors";
 import { createEnemyActors } from "./enemy-actors";
 import { createCharacterActors } from "./character-actors";
-import { skillFiresAlongAim } from "./skill-action";
+import { skillFiresAlongAim, skillLaunchesProjectile } from "./skill-action";
 import {
   createGradientMap,
   createOutlineMaterial,
@@ -247,6 +253,8 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
 };
 
 /** The camera layer the damage numbers are on (`R-29.1`). */
+/** Most hits waiting on their effect at once; past it the oldest plays early. */
+const HELD_HITS_CAPACITY = 256;
 const NUMBER_LAYER = 1;
 /** Camera layer masks: the scene without the numbers, the numbers alone, both. */
 const LAYERS_SCENE = 1 << 0;
@@ -704,6 +712,7 @@ function assemble(
   let lastDrawn: Readonly<RenderSnapshot> | null = null;
   const hitHead: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
   const castTarget: HeadPoint = { x: 0, y: 0, z: 0, index: 0 };
+  const castSocket = { x: 0, y: 0, z: 0 };
   // A hit's anchor: the target's head in `snap`, following the run-end clearing (R-24.1, R-28.14).
   const headIn = createHeadLookup(crowdClear);
   const headOf = (handle: number, out: HeadPoint): boolean =>
@@ -844,6 +853,123 @@ function assemble(
   // Last in the scene, so the roots and the models above keep their positions among its children.
   scene.add(shadowMesh.mesh);
 
+  /** Hits whose feedback waits for the drawn effect to connect (`hit-lag`). */
+  const heldHits = createHitLagQueue(HELD_HITS_CAPACITY);
+  /** The impact effects one frame starts, thinned by the crowd on screen (`impact-budget`). */
+  const impactBudget = createImpactBudget();
+  const heldInfo = {
+    amount: 0,
+    wasCrit: false,
+    self: false,
+    evaded: false,
+    element: "",
+    abilityId: "",
+    sourceHandle: -1,
+  };
+  function playHeldHit(hit: HeldHit): void {
+    heldInfo.amount = hit.amount;
+    heldInfo.wasCrit = hit.wasCrit;
+    heldInfo.element = hit.element;
+    heldInfo.abilityId = hit.abilityId;
+    heldInfo.sourceHandle = hit.sourceHandle;
+    applyHit(hit.handle, heldInfo);
+  }
+
+  function applyHit(handle: number, info: HitFlashInfo): void {
+    const snap = lastDrawn;
+    if (snap !== null && handle === snap.player.handle) characters.cueHit();
+    const placed = snap !== null && headIn(snap, handle, hitHead);
+    if (info.evaded) {
+      if (placed) {
+        numbers.spawn(
+          hitHead.x,
+          hitHead.y,
+          hitHead.z,
+          0,
+          NUMBER_KIND.evade,
+          jitterM(hitHead.index, snap.tick),
+        );
+      } else {
+        numbers.enqueue(handle, 0, NUMBER_KIND.evade);
+      }
+      return;
+    }
+    // R-24.2, R-24.3: the hurt style on the player, the crit style on a crit, else plain.
+    const kind = info.self
+      ? NUMBER_KIND.hurt
+      : info.wasCrit
+        ? NUMBER_KIND.crit
+        : NUMBER_KIND.normal;
+    const tint = elementTint(info.element ?? "");
+    const source = info.sourceHandle ?? -1;
+    // R-24.11: a normal hit joins the live number of the same source and target.
+    if (kind === NUMBER_KIND.normal && numbers.merge(handle, source, info.amount, tint)) {
+      // merged into the number already showing
+    } else if (placed) {
+      numbers.spawn(
+        hitHead.x,
+        hitHead.y,
+        hitHead.z,
+        info.amount,
+        kind,
+        jitterM(hitHead.index, snap.tick),
+        tint,
+        handle,
+        source,
+      );
+    } else {
+      numbers.enqueue(handle, info.amount, kind, tint, source);
+    }
+    // R-30.11: damage with no ability, of Poison's element, on a poisoned body is its tick.
+    if (info.abilityId === null && info.element === "Earth") {
+      if ((statusFx.maskOf(handle) & poisonBit) !== 0) {
+        statusMoment(STATUS_MOMENT.POISON_TICK, handle);
+      }
+    }
+    if (placed && !info.self) {
+      const ground = snap.player.y;
+      if (info.wasCrit)
+        playCritBurst(
+          effects,
+          colourTokenOfElement(info.element ?? ""),
+          hitHead.x,
+          ground,
+          hitHead.z,
+        );
+      if (
+        info.abilityId !== undefined &&
+        info.abilityId !== null &&
+        impactBudget.take(info.wasCrit || isBoss(snap, handle))
+      ) {
+        const yaw = Math.atan2(hitHead.x - snap.player.x, hitHead.z - snap.player.z);
+        if (!skills.impact(info.abilityId, hitHead.x, ground, hitHead.z, yaw)) {
+          playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
+          playMark(marks, info.abilityId, hitHead.x, ground, hitHead.z, yaw);
+        }
+      }
+    }
+    // R-28.4, R-28.8: the player hurt shakes by the hit; a critical hit the player lands shakes
+    // a little, is remembered so a kill can pause the picture, and pauses it on a boss.
+    if (info.self) {
+      cues.playerHurt(info.amount, clock[0]!);
+    } else if (info.wasCrit) {
+      cues.crit(clock[0]!);
+      critTargets[critNext] = handle;
+      critNext = critNext + 1 >= critTargets.length ? 0 : critNext + 1;
+      if (snap !== null && isBoss(snap, handle)) hitPause.request(HIT_PAUSE_BOSS_HIT_S);
+    }
+    // The tier of the cue: the player taking a hit ranks above a critical the player
+    // dealt, which ranks above a plain hit (`09` §7.1, §7.3). The brightness of each tier
+    // is render/models' own table.
+    if (info.self) {
+      animator.flash(handle, "self");
+    } else if (info.wasCrit) {
+      animator.flash(handle, "crit");
+    } else {
+      animator.flash(handle);
+    }
+  }
+
   return {
     canvas,
 
@@ -926,6 +1052,12 @@ function assemble(
       applyEnemyScale(animator, scale);
     },
 
+    setSkillMaxed(skillId: string, maxed: boolean): void {
+      setSkillMaxed(skillId, maxed);
+    },
+    clearSkillsMaxed(): void {
+      clearSkillsMaxed();
+    },
     setPresentationFrozen(frozen: boolean): void {
       presentationFrozen = frozen;
     },
@@ -980,94 +1112,25 @@ function assemble(
 
     flashHit(handle: number, info: HitFlashInfo): void {
       if (disposed) return;
-      const snap = lastDrawn;
-      if (snap !== null && handle === snap.player.handle) characters.cueHit();
-      const placed = snap !== null && headIn(snap, handle, hitHead);
-      if (info.evaded) {
-        if (placed) {
-          numbers.spawn(
-            hitHead.x,
-            hitHead.y,
-            hitHead.z,
-            0,
-            NUMBER_KIND.evade,
-            jitterM(hitHead.index, snap.tick),
+      // A melee arc, ground line or ground zone deals its damage on the firing tick; its number,
+      // flash and impact wait until the drawn effect reaches its impact (R-25.3).
+      if (!info.evaded && !info.self && info.abilityId !== undefined && info.abilityId !== null) {
+        const lag = hitLagOf(info.abilityId);
+        if (lag > 0) {
+          const early = heldHits.push(
+            clock[0]! + lag,
+            handle,
+            info.amount,
+            info.wasCrit,
+            info.element ?? "",
+            info.abilityId,
+            info.sourceHandle ?? -1,
           );
-        } else {
-          numbers.enqueue(handle, 0, NUMBER_KIND.evade);
-        }
-        return;
-      }
-      // R-24.2, R-24.3: the hurt style on the player, the crit style on a crit, else plain.
-      const kind = info.self
-        ? NUMBER_KIND.hurt
-        : info.wasCrit
-          ? NUMBER_KIND.crit
-          : NUMBER_KIND.normal;
-      const tint = elementTint(info.element ?? "");
-      const source = info.sourceHandle ?? -1;
-      // R-24.11: a normal hit joins the live number of the same source and target.
-      if (kind === NUMBER_KIND.normal && numbers.merge(handle, source, info.amount, tint)) {
-        // merged into the number already showing
-      } else if (placed) {
-        numbers.spawn(
-          hitHead.x,
-          hitHead.y,
-          hitHead.z,
-          info.amount,
-          kind,
-          jitterM(hitHead.index, snap.tick),
-          tint,
-          handle,
-          source,
-        );
-      } else {
-        numbers.enqueue(handle, info.amount, kind, tint, source);
-      }
-      // R-30.11: damage with no ability, of Poison's element, on a poisoned body is its tick.
-      if (info.abilityId === null && info.element === "Earth") {
-        if ((statusFx.maskOf(handle) & poisonBit) !== 0) {
-          statusMoment(STATUS_MOMENT.POISON_TICK, handle);
+          if (early !== null) playHeldHit(early);
+          return;
         }
       }
-      if (placed && !info.self) {
-        const ground = snap.player.y;
-        if (info.wasCrit)
-          playCritBurst(
-            effects,
-            colourTokenOfElement(info.element ?? ""),
-            hitHead.x,
-            ground,
-            hitHead.z,
-          );
-        if (info.abilityId !== undefined && info.abilityId !== null) {
-          const yaw = Math.atan2(hitHead.x - snap.player.x, hitHead.z - snap.player.z);
-          if (!skills.impact(info.abilityId, hitHead.x, ground, hitHead.z, yaw)) {
-            playImpact(effects, info.abilityId, handle, hitHead.x, ground, hitHead.z, yaw);
-            playMark(marks, info.abilityId, hitHead.x, ground, hitHead.z, yaw);
-          }
-        }
-      }
-      // R-28.4, R-28.8: the player hurt shakes by the hit; a critical hit the player lands shakes
-      // a little, is remembered so a kill can pause the picture, and pauses it on a boss.
-      if (info.self) {
-        cues.playerHurt(info.amount, clock[0]!);
-      } else if (info.wasCrit) {
-        cues.crit(clock[0]!);
-        critTargets[critNext] = handle;
-        critNext = critNext + 1 >= critTargets.length ? 0 : critNext + 1;
-        if (snap !== null && isBoss(snap, handle)) hitPause.request(HIT_PAUSE_BOSS_HIT_S);
-      }
-      // The tier of the cue: the player taking a hit ranks above a critical the player
-      // dealt, which ranks above a plain hit (`09` §7.1, §7.3). The brightness of each tier
-      // is render/models' own table.
-      if (info.self) {
-        animator.flash(handle, "self");
-      } else if (info.wasCrit) {
-        animator.flash(handle, "crit");
-      } else {
-        animator.flash(handle);
-      }
+      applyHit(handle, info);
     },
 
     essenceBanked(info: EssenceWispInfo): void {
@@ -1117,12 +1180,36 @@ function assemble(
       // along it; a radial cast with no target keeps its facing.
       const faces = hasTarget || (snap !== null && skillFiresAlongAim(info.skillId));
       characters.cueSkill(info.skillId, faces ? yaw : undefined);
+      // D-651: a Mage's projectile leaves the staff hand, so its cast effect starts there too.
+      let cx = info.x;
+      let cy = info.y;
+      let cz = info.z;
       if (
-        skills.cast(info.skillId, info.x, info.y, info.z, yaw, info.x + dx, info.z + dz, hasTarget)
+        characters.drawnFile === "mage" &&
+        skillLaunchesProjectile(info.skillId) &&
+        characters.castSocket(castSocket)
+      ) {
+        cx = castSocket.x;
+        cy = castSocket.y;
+        cz = castSocket.z;
+      }
+      if (
+        skills.cast(
+          info.skillId,
+          cx,
+          cy,
+          cz,
+          yaw,
+          info.x + dx,
+          info.z + dz,
+          hasTarget,
+          info.maxed === true,
+          info.radiusM ?? 0,
+        )
       ) {
         return;
       }
-      playCast(effects, info.skillId, info.x, info.y, info.z, dx, dz, yaw);
+      playCast(effects, info.skillId, cx, cy, cz, dx, dz, yaw);
       ultimates.cast(info.skillId, info.x, info.y, info.z, yaw);
       playLingerAtCast(
         effects,
@@ -1170,10 +1257,18 @@ function assemble(
 
       animator.begin(animDt);
       // A tick that goes backwards is a new run: no status carries over (`R-30.7`).
-      if (snapshot.tick < statusTick[0]!) statusFx.reset();
+      if (snapshot.tick < statusTick[0]!) {
+        statusFx.reset();
+        heldHits.clear();
+      }
       statusTick[0] = snapshot.tick;
       forEachAttackTell(snapshot, tellVisit);
       if (!held) {
+        // D-651: the Mage's shots are drawn from the staff hand's height above the feet.
+        bridge.launch.liftM =
+          characters.drawnFile === "mage" && characters.castSocket(castSocket)
+            ? Math.max(0, castSocket.y - bridge.player.y)
+            : 0;
         bridge.update(snapshot, RENDER_DISTANCE_M, dtSeconds);
         ghosts.step(dtSeconds);
         ghosts.emit(bridge.pools, bridge.farPools, enemies.baked);
@@ -1208,6 +1303,7 @@ function assemble(
       // beams placed from them, so it must not apply them again (R-28.8).
       if (!held) loot.update(bridge.pools, animDt, reducedMotion);
       lootMeshes.sync();
+      heldHits.drain(clock[0]!, playHeldHit);
       numbers.update(animDt);
       frameSnapshot = snapshot;
       numbers.flush(headOf, snapshot.tick);
@@ -1418,6 +1514,8 @@ function assemble(
         }
       }
 
+      // The next frame's hits are drained before its draw, so its budget is set now.
+      impactBudget.begin(stats.enemiesDrawn);
       // R-25.14: the shake, hit pause and field-of-view kick of a staged ultimate fire on its impact.
       if (ultimates.update(animDt, reducedMotion)) {
         // The weight (R-25.14) scales the pause and the field-of-view kick; a light one has no shake.

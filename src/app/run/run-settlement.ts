@@ -5,7 +5,7 @@
  * Every shipped session is a guest session (`08` §2.5.2), so a run that ends writes one thing
  * unprompted: the creature's personal rank (`settleCharacterRank`, the T5-alone case). The
  * account half (Essence, unlocks, statistics) is written only when the player answers
- * "Keep progress?" at that run's results step, through `settleRun` (T6). Neither call is
+ * the results step finishes, through `settleRun` (T6), with no prompt. Neither call is
  * reachable from the tick or the render loop (R-18.8): the lifecycle makes each from the
  * results step, once per run.
  */
@@ -24,9 +24,8 @@ export interface RunSaveSeam {
 /** Shown when the rank write fails or is rejected (`12` §9.4: a loss is never silent). */
 export const NOTICE_RANK_NOT_SAVED = "This run's rank could not be saved on this device.";
 
-/** Shown when "Keep progress?" could not commit; the run can be kept again. */
-export const NOTICE_KEEP_FAILED =
-  "Your progress could not be saved. You can choose Keep progress again.";
+/** Shown when the run's automatic save could not commit. */
+export const NOTICE_KEEP_FAILED = "Your progress from this run could not be saved.";
 
 /**
  * The personal-rank fold of one finished run into the creature's record (`12` §2.9.3): the
