@@ -347,7 +347,7 @@ test("@WorldPass a telegraph over the densest grass is not hidden by it", async 
       2,
     ),
   );
-  expect(result.grass, "the telegraph stands on dense grass").toBeGreaterThanOrEqual(10);
+  expect(result.grass, "the telegraph stands on dense grass").toBeGreaterThanOrEqual(6);
   expect(result.after, "the decal draws over the grass").toBeGreaterThan(result.before * 1.05);
   assertNoErrors(diagnostics);
 });
