@@ -4,7 +4,7 @@ import { requireRegion } from "@/content/maps";
 import { buildFloorGeometry, paintFloor } from "@/render/world/floor";
 import { buildWaterGeometry } from "@/render/world/water";
 
-const STYLE = { patchNoise: () => 0.5, cellM: 2, cells: 160, edgeBandM: 4 } as const;
+const STYLE = { patchNoise: () => 0.5, cellM: 4, cells: 80, edgeBandM: 4 } as const;
 
 describe("render/world terrain", () => {
   it("paintFloor lifts the floor vertices to the heightfield and resets them on a flat region", () => {
