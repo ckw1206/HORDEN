@@ -10,6 +10,7 @@
  * keeps the direction `buildSolidSet` infers.
  */
 
+import { decodeTerrain, type TerrainDef } from "@/core/math";
 import type { GroundSurface } from "./ground";
 import { StaticSet, type StaticBounds, type StaticVolume } from "./static";
 import { buildSolidSet, type SolidBox, type SolidSet } from "./sweep";
@@ -23,6 +24,7 @@ type RiseAxis = "+x" | "-x" | "+z" | "-z";
 type Platforms = readonly (SolidPlatforms[number] & { readonly riseAxis?: RiseAxis | undefined })[];
 
 export interface RegionGeometry {
+  readonly terrain?: TerrainDef | undefined;
   readonly floorY: number;
   readonly elevation: Platforms;
   readonly obstacles: Obstacles;
@@ -101,6 +103,7 @@ export function groundFor(region: RegionGeometry): GroundSurface {
   if (hit !== undefined) return hit;
   const built: GroundSurface = {
     floorY: region.floorY,
+    terrain: region.terrain === undefined ? undefined : decodeTerrain(region.terrain),
     elevation: region.elevation.map((p) => ({
       ...p.aabb,
       isRamp: p.isRamp,

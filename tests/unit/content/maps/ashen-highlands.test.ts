@@ -149,7 +149,9 @@ describe("R-26.3/R-26.4: hazards and the enemy columns", () => {
 describe("layout integrity (R-2.3–R-2.5, R-13.4)", () => {
   it.each(ASHEN_REGIONS.map((r) => [r.id, r] as const))("R-26.2: %s", (_id, r) => {
     const blocking = blockers(r);
-    expect(blocking.length).toBe(8);
+    expect(blocking.length).toBe(
+      r.id === "region_ashen_foothills" ? 24 : r.id === "region_ashen_caldera" ? 23 : 8,
+    );
     expect(r.obstacles.length - blocking.length).toBe(4);
 
     // Nothing the player or an enemy must stand on sits inside a blocker.

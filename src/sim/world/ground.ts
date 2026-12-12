@@ -29,6 +29,8 @@
  * number, reads only its arguments, allocates nothing, and holds no module state.
  */
 
+import { sampleTerrain, type TerrainGrid } from "@/core/math";
+
 /**
  * One walkable elevation volume (`07` §2.4's `PlatformDef`, reduced to the fields
  * `R-2.5`'s ground query reads).
@@ -75,6 +77,8 @@ export interface ElevationVolume {
  * region's own value; the MVP regions supply `0`.
  */
 export interface GroundSurface {
+  /** Optional heightfield (`core/math/terrain`); absent on a flat region, so old behaviour is unchanged. */
+  readonly terrain?: TerrainGrid | undefined;
   /** Walkable height where no platform covers `(x,z)`, metres (`R-2.2`). */
   readonly floorY: number;
   /** The region's walkable volumes (`07` §2.2's `elevation[]`). */
@@ -133,6 +137,11 @@ function rampHeightAt(volume: ElevationVolume, x: number, z: number): number {
  */
 export function sampleGroundHeight(surface: GroundSurface, x: number, z: number): number {
   let height = surface.floorY;
+  const terrain = surface.terrain;
+  if (terrain !== undefined) {
+    const t = sampleTerrain(terrain, x, z) + surface.floorY;
+    if (t > height) height = t;
+  }
   const volumes = surface.elevation;
   for (let i = 0; i < volumes.length; i += 1) {
     const volume = volumes[i]!;

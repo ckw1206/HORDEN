@@ -181,7 +181,7 @@ describe("R-27.8: the props leave every route open", () => {
     const authored = MAP_DEFS[0]!.regions.get(MAP_DEFS[0]!.regionOrder[0]!)!;
     const wall: ObstacleDef = {
       id: "prop_probe_wall",
-      aabb: { minX: -70, maxX: 70, minY: 0, maxY: 3, minZ: 20, maxZ: 21 },
+      aabb: { minX: -120, maxX: 120, minY: 0, maxY: 3, minZ: 20, maxZ: 21 },
       blocksLineOfSight: true,
       blocksProjectiles: true,
       blocksMovement: true,

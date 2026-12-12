@@ -44,6 +44,8 @@
 import { LAVA_PATCHES } from "@/content/hazards";
 import { ARENA_EXTENT_MAIN_M, ARENA_WALL_HEIGHT_M } from "@/content/hazards";
 import type { RegionDef } from "./types";
+import { DEEP_RING_ANCHORS, DEEP_RING_OBSTACLES, DEEP_RING_WATER } from "./ring";
+import { TERRAIN_VERDANT_DEEP } from "./terrain-deep";
 
 /** `R-2.3` — half of `ARENA_EXTENT_MAIN`; the arena is origin-centred. */
 const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
@@ -59,6 +61,8 @@ export const regionVerdantDeep: RegionDef = {
 
   bounds: { minX: -HALF_MAIN, maxX: HALF_MAIN, minZ: -HALF_MAIN, maxZ: HALF_MAIN },
   floorY: 0,
+  terrain: TERRAIN_VERDANT_DEEP,
+  water: DEEP_RING_WATER,
   wallHeightM: ARENA_WALL_HEIGHT_M,
 
   // --- `07` §4.5: 4 platforms, max top 4.5 m, 4 ramps. ---
@@ -376,6 +380,7 @@ export const regionVerdantDeep: RegionDef = {
       blocksProjectiles: true,
       blocksMovement: true,
     },
+    ...DEEP_RING_OBSTACLES,
   ],
 
   // `R-13.8` / `07` §6.6 — the five lava patches, **imported from their
@@ -411,6 +416,7 @@ export const regionVerdantDeep: RegionDef = {
     { x: 58, y: 0, z: 0 },
     { x: -30, y: 0, z: 10 },
     { x: 30, y: 0, z: -10 },
+    ...DEEP_RING_ANCHORS,
   ],
 
   // `R-13.4` / `R-1.9`: one anchor, 24.166 m from the nearest spawn anchor. The

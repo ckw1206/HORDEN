@@ -36,10 +36,27 @@
  */
 
 import type { RegionId } from "@/core/ids";
+import type { TerrainDef } from "@/core/math";
 import type { HazardDef } from "@/content/hazards";
 import type { RegionWeightKey } from "@/content/keys";
 
 /** A point in world metres (`07` §2.4's `Vec3`; `R-2.1`'s axes). */
+/**
+ * A rectangular water body at a fixed level. `deep` water is a pond: its footprint is also
+ * authored as a blocking `pond_*` obstacle that lets sight and shots pass. Shallow water is
+ * walkable; presentation only until a speed rule reads it.
+ */
+export interface WaterDef {
+  readonly id: string;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  /** Surface height, metres. */
+  readonly levelM: number;
+  readonly deep: boolean;
+}
+
 export interface Vec3 {
   /** X, in metres. */
   readonly x: number;
@@ -319,6 +336,13 @@ export interface RegionDef {
   readonly floorY: number;
   /** The boundary wall's height in metres (`R-2.4`); cites `ARENA_WALL_HEIGHT_M`. */
   readonly wallHeightM: number;
+  /**
+   * The optional heightfield the ground follows (`core/math/terrain`). Absent = the flat plane at
+   * `floorY`. Ground height is `max(floorY + terrain, platforms)`, so it stays order-independent.
+   */
+  readonly terrain?: TerrainDef;
+  /** Water bodies (presentation + speed rule, `docs/design/24-terrain-maps.md`). */
+  readonly water?: readonly WaterDef[];
   /** The walkable platforms and ramps (`R-2.5`, `07` §4). */
   readonly elevation: readonly PlatformDef[];
   /** The blocking and step obstacles (`R-2.5`, `R-2.7`, `07` §5.6). */

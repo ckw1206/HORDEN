@@ -68,3 +68,5 @@ export {
   unitCircleZ,
 } from "./unit-circle";
 export type { SinCos } from "./unit-circle";
+export { TERRAIN_STEP_M, decodeTerrain, sampleTerrain } from "./terrain";
+export type { TerrainDef, TerrainGrid } from "./terrain";

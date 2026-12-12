@@ -16,6 +16,8 @@ import { ARENA_EXTENT_MAIN_M, ARENA_WALL_HEIGHT_M } from "@/content/hazards";
 import type { RegionDef } from "../verdant_wilds";
 import { ASHEN_MAP_ID, EMBER_PITS } from "./hazards";
 import { blocking, platform, ramp, step } from "./shapes";
+import { FOOTHILLS_RING_ANCHORS, FOOTHILLS_RING_OBSTACLES } from "./ring";
+import { TERRAIN_ASHEN_FOOTHILLS } from "./terrain-foothills";
 
 const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
 
@@ -31,6 +33,7 @@ export const regionAshenFoothills: RegionDef = {
 
   bounds: { minX: -HALF_MAIN, maxX: HALF_MAIN, minZ: -HALF_MAIN, maxZ: HALF_MAIN },
   floorY: 0,
+  terrain: TERRAIN_ASHEN_FOOTHILLS,
   wallHeightM: ARENA_WALL_HEIGHT_M,
 
   elevation: [
@@ -53,6 +56,7 @@ export const regionAshenFoothills: RegionDef = {
     step("slag_foothills_02", 8, 12, 10, 14, 0.3),
     step("slag_foothills_03", -40, -36, 40, 44, 0.4),
     step("slag_foothills_04", 38, 42, -44, -40, 0.4),
+    ...FOOTHILLS_RING_OBSTACLES,
   ],
 
   hazards: EMBER_PITS,
@@ -80,6 +84,7 @@ export const regionAshenFoothills: RegionDef = {
     { x: 46, y: 0, z: 46 },
     { x: 0, y: 0, z: -62 },
     { x: 0, y: 0, z: 62 },
+    ...FOOTHILLS_RING_ANCHORS,
   ],
 
   portalAnchors: [{ x: -20, y: 0, z: 34 }],
