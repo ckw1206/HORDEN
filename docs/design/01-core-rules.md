@@ -1517,22 +1517,22 @@ The orderings bind the base class and are hard constraints there (D-460). At equ
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
-| `CLASS_HEALTH_MULT_ARCHER` / `_MAGE` / `_WARRIOR` | 1.00 / 0.80 / 1.30 | × | R-20.2 |
-| `CLASS_DR_ARCHER` / `_MAGE` / `_WARRIOR` | 0.05 / 0.00 / 0.12 | fraction | R-20.2 |
-| `CLASS_MOVE_MULT_ARCHER` / `_MAGE` / `_WARRIOR` | 1.15 / 1.00 / 0.90 | × | R-20.2 |
-| `CLASS_DASH_RECHARGE_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.22 / 0.00 / −0.20 | fraction | R-20.2 |
+| `CLASS_HEALTH_MULT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.82 / 0.80 / 1.30 | × | R-20.2 |
+| `CLASS_DR_ARCHER` / `_MAGE` / `_WARRIOR` | 0.02 / 0.00 / 0.12 | fraction | R-20.2 |
+| `CLASS_MOVE_MULT_ARCHER` / `_MAGE` / `_WARRIOR` | 1.02 / 1.00 / 0.90 | × | R-20.2 |
+| `CLASS_DASH_RECHARGE_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.05 / 0.00 / −0.20 | fraction | R-20.2 |
 | `CLASS_AREA_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | −0.10 / 0.25 / 0.10 | fraction | R-20.2 |
-| `CLASS_SKILL_CDR_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.15 / −0.10 / 0.05 | fraction | R-20.2 |
+| `CLASS_SKILL_CDR_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.08 / −0.10 / 0.05 | fraction | R-20.2 |
 | `CLASS_BASIC_SPEED_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.28 / −0.3475 / 0.30 | fraction | R-20.2 |
 | `CLASS_BASIC_DMG_PCT_ARCHER` / `_MAGE` / `_WARRIOR` | 0.00 / +0.1333 / 0.30 | fraction | R-20.2 |
-| `CLASS_EVADE_ARCHER` / `_MAGE` / `_WARRIOR` | 0.08 / 0.00 / 0.00 | chance | R-20.2 |
+| `CLASS_EVADE_ARCHER` / `_MAGE` / `_WARRIOR` | 0.00 / 0.00 / 0.00 | chance | R-20.2 |
 | `CLASS_CRIT_CHANCE_MAX_ARCHER` / `_MAGE` / `_WARRIOR` | 1.0 / 0 / 1.0 | chance | R-20.12 |
 | `CLASS_ATTACK_RANGE_MAX_ARCHER` / `_MAGE` / `_WARRIOR` | 18 / 16 / 14 | m | R-20.13 |
 | `BASIC_ATTACK_INTERVAL_FLOOR_S` | 0.20 | s | R-20.4 |
 | `SKILL_CDR_CAP` | 0.60 | fraction | R-20.4 |
 | `SKILL_CDR_FLOOR` | 0.50 | fraction | R-20.4 |
 
-**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the sword and shield): damage per hit Warrior sword and shield `28 × 1.20 = 33.6` and greatsword `28 × 1.45 = 40.6` above Archer `32`; the Mage `44 × 1.1333 = 49.9` per hit is highest, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior sword and shield `1.38 / 1.00 = 1.38/s`, greatsword `1.18/s` > Mage `0.6525 / 1.15 = 0.5674/s`; dash period Archer `2.5 × 0.78 = 1.95 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `51.2`, Warrior sword and shield `46.4`, greatsword `47.9`, Mage `28.3`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
+**R-20.8 — Worked check of R-20.5.** With R-21.11's basic attacks and R-23.3's weapon types (an unarmed Warrior uses the sword and shield): damage per hit Warrior sword and shield `28 × 1.20 = 33.6` and greatsword `28 × 1.45 = 40.6` above Archer `16`; the Mage `44 × 1.1333 = 49.9` per hit is highest, exempt from the per-hit ordering (D-594); rate Archer `1.28 / 0.80 = 1.60/s` > Warrior sword and shield `1.38 / 1.00 = 1.38/s`, greatsword `1.18/s` > Mage `0.6525 / 1.15 = 0.5674/s`; dash period Archer `2.5 × 0.95 = 2.375 s` < Mage `2.5 s` < Warrior `3.0 s`; starting single-target DPS (R-20.10) Archer `25.6`, Warrior sword and shield `46.4`, greatsword `47.9`, Mage `28.3`, each at least `CLASS_START_DPS_MIN`. The validator test (`15` §13, branch B2) asserts these and a mutated record that breaks each ordering in turn.
 
 **R-20.9 — Area benchmark.** The AoE ordering of R-20.5 is also checked on real area damage. For each class (the Warrior once per weapon type) the validator takes every *area tool* of the base kit: the basic attack when its delivery is `melee_arc`, the leap's landing strike (R-21.4), and each class-pool ability at level 1 whose delivery is area-flagged (R-20.4), `melee_arc` or `chain`. The ultimate, evolutions, statuses, crits and knockback are left out. Each tool's *crowd DPS* is `D × m × E / P`:
 - `D`, damage per activation per enemy: `baseDamage` times the instances one enemy in the footprint takes (a zone's `floor(areaDurationS / areaTickIntervalS)` ticks, a flurry's hits; a `ground_line` counts each circle separately in `E`);
@@ -1547,9 +1547,9 @@ A class's *peak* score is its largest crowd DPS and its *kit* score the sum over
 | Mage | `glacial_bloom` 200.8, `flame_nova` 139.2, `voltaic_arc` 28.9, `thunderfall` 17.4 | 200.8 | 386.3 |
 | Warrior, sword and shield | `cleave` 95.2, `stone_eruption` 66.8, `thornline_eruption` 46.6, landing strike 43.2, `thornstorm_flurry` 29.8, `bramble_sweep` 13.3 | 95.2 | 294.8 |
 | Warrior, greatsword | as the sword and shield, `cleave` 122.9 | 122.9 | 322.6 |
-| Archer | `skyfall_volley` 72.2 | 72.2 | 72.2 |
+| Archer | `skyfall_volley` 66.7 | 66.7 | 66.7 |
 
-Mage/Warrior: peak `200.8 / 122.9 = 1.63`, kit `368.9 / 322.6 = 1.14`; Warrior/Archer: peak `95.2 / 72.2 = 1.32`, kit `294.8 / 72.2 = 4.1`. The validator test (`tests/unit/content/classes/area-benchmark.test.ts`) asserts both scores and a mutated record that breaks each score for each neighbouring pair of classes; a failure names the class, the score and this rule.
+Mage/Warrior: peak `200.8 / 122.9 = 1.63`, kit `368.9 / 322.6 = 1.14`; Warrior/Archer: peak `95.2 / 66.7 = 1.43`, kit `294.8 / 66.7 = 4.4`. The validator test (`tests/unit/content/classes/area-benchmark.test.ts`) asserts both scores and a mutated record that breaks each score for each neighbouring pair of classes; a failure names the class, the score and this rule.
 
 **R-20.10 — Starting damage floor.** Each class's basic attack alone, with its class block and each weapon type it can hold, deals at least `CLASS_START_DPS_MIN` single-target damage per second, `baseDamage × (1 + basicAttackDamagePct) × (1 + basicAttackSpeedPct) / attackIntervalS`. The floor is the starting weapon `DECISIONS.md` D-52 measured as enough for an idle player to survive round 1, `cinder_bolt` at 28 per 1.1 s. The validator checks it; a failure names the class file and this rule.
 
@@ -1615,7 +1615,7 @@ Each pool holds at least `CLASS_POOL_MIN_ABILITIES` records, validated at load. 
 
 | Id | Display name | Class | Delivery / motion | Element | Trigger | Damage | Range / radius | Other |
 |---|---|---|---|---|---|---|---|---|
-| `swiftshot` | Swiftshot | Archer | `projectile` / `straight` | Physical | interval 0.80 | 32 | 18 / — | speed 30 m/s, `nearest` |
+| `swiftshot` | Swiftshot | Archer | `projectile` / `straight` | Physical | interval 0.80 | 16 | 18 / — | speed 30 m/s, `nearest` |
 | `ember_mote` | Ember Mote | Mage | `projectile` / `homing` | Fire | interval 1.15 | 44 | 15 / — | speed 14 m/s, Burn 0.20 |
 | `cleave` | Cleave | Warrior | `melee_arc` | Physical | interval 1.00 | 28 | 2.8 / — | `angleDeg` 120, knockback 3 |
 | `skyfall_volley` | Skyfall Volley | Archer | `ground_zone`, `ground_targeted` | Physical | cooldown 7.0 | 5 per tick | 16 / 4.5 | area 1.5 s, tick 0.25 s |

@@ -58,14 +58,14 @@ const ROWS: readonly ClassRow[] = [
   {
     creature: "aquafin",
     classId: "archer",
-    health: 1.0,
-    move: 1.15,
-    dashRecharge: 0.22,
-    dashPeriodS: 1.95,
+    health: 0.82,
+    move: 1.02,
+    dashRecharge: 0.05,
+    dashPeriodS: 2.375,
     basicId: "swiftshot",
     speedPct: 0.28,
     damagePct: 0,
-    basicDamage: 32,
+    basicDamage: 16,
     basicInterval: 0.8,
   },
   {
@@ -234,7 +234,7 @@ describe("R-20.4, R-20.6 basic attack damage and interval per class", () => {
       expect(runClassDamagePct(run, true, false)).toBeCloseTo(row.damagePct, 10);
       expect(runClassDamagePct(run, false, false)).toBe(0);
       expect(1 / runBasicAttackIntervalFactor(run)).toBeCloseTo(1 + row.speedPct, 10);
-      expect(runEvadeChance(run)).toBe(row.classId === "archer" ? 0.08 : 0);
+      expect(runEvadeChance(run)).toBe(0);
     });
 
     it(`R-20.6: ${row.classId}'s first ${row.basicId} hit and cadence match the table`, () => {

@@ -191,8 +191,9 @@ describe("04 §15.3 upgrade tracks", () => {
         const def = BY_ID.get(id)!;
         const track = def.upgradeTrack;
         expect(track.map((e) => e.level)).toEqual([2, 3, 4, 5]);
-        expect(track[0]!.baseDamageMult).toBe(1.2);
-        expect(track[3]!.baseDamageMult).toBe(1.35);
+        // D-677: swiftshot's L2 and L5 are +5% each, the one record off the 1.2 / 1.35 shape.
+        expect(track[0]!.baseDamageMult).toBe(id === "swiftshot" ? 1.05 : 1.2);
+        expect(track[3]!.baseDamageMult).toBe(id === "swiftshot" ? 1.05 : 1.35);
         for (const [entry, cell] of [
           [track[1]!, row[1]!],
           [track[2]!, row[2]!],

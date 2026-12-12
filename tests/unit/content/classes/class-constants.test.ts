@@ -36,15 +36,15 @@ const sum = (def: ClassDef, stat: UpgradeStatKey): number =>
 
 /** `R-20.7`, transcribed: health, move, then each stat's Archer / Mage / Warrior value. */
 const R20_7: Record<string, readonly [number, number, number]> = {
-  health: [1.0, 0.8, 1.3],
-  move: [1.15, 1.0, 0.9],
-  damageReduction: [0.05, 0.0, 0.12],
-  dashRechargePct: [0.22, 0.0, -0.2],
+  health: [0.82, 0.8, 1.3],
+  move: [1.02, 1.0, 0.9],
+  damageReduction: [0.02, 0.0, 0.12],
+  dashRechargePct: [0.05, 0.0, -0.2],
   areaDamagePct: [-0.1, 0.25, 0.1],
-  skillCooldownPct: [0.15, -0.1, 0.05],
+  skillCooldownPct: [0.08, -0.1, 0.05],
   basicAttackSpeedPct: [0.28, -0.3475, 0.3],
   basicAttackDamagePct: [0.0, 0.1333, 0.3],
-  evadeChance: [0.08, 0.0, 0.0],
+  evadeChance: [0, 0.0, 0.0],
 };
 
 describe("R-20.7 constants of the class stat block", () => {

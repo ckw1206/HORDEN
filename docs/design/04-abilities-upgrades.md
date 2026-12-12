@@ -1628,7 +1628,7 @@ contagion (R-21.10) are fields on existing shapes (`bounceCount`, which §2.7 al
 ### 15.3 Upgrade tracks of the new records
 
 Every new ability follows §6's five-level shape (R-21.11): L2 damage ×1.2, L5 damage ×1.35, and
-two signature steps:
+two signature steps (`swiftshot` is the exception: L2 and L5 each add damage ×1.05, `DECISIONS.md` D-677):
 
 | Record | L3 | L4 |
 |---|---|---|
