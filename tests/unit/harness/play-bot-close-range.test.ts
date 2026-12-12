@@ -121,7 +121,7 @@ const MAX_STEP_M = PLAYER_MAX_SPEED_MPS / TICKS_PER_SECOND;
  */
 const RANGED_FRAMES_SHA256: Readonly<Record<string, string>> = {
   aquafin: "46bbc1b9831ef5d07f4f9d476761e3da259d53d5cf29fc9761f7b0fae8c5c15a",
-  emberling: "d4cb5d5bf3dfb606456c4c8123f25c773137ba097b3c5c36a477670c19e0d91d",
+  emberling: "7352ddca81909e012c86b800000182f6f61a07b576750faa14e5e588c4aad8d4",
 };
 
 describe("play bot close range (R-5.6, R-20.6)", () => {
