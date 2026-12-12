@@ -19,6 +19,7 @@
 import type { Vec3 } from "@/core/math";
 import { createCandidateBuffer, type CandidateBuffer } from "../spatial";
 import type { SlideOut } from "../world";
+import { FlowField } from "./flow-field";
 import type { BehaviourInput, Neighbour } from "./behaviours/behaviour";
 import type { EnemyAiRecord } from "./enemy-ai-core";
 import { DEFAULT_STEER_WEIGHTS, type MutableSteerInput, type MutableSteerResult } from "./steering";
@@ -57,6 +58,10 @@ export interface EnemyAiScratch {
   readonly slideOut: SlideOut;
   /** The avoidance tangent output of the think-tick probe, rewritten per think. */
   readonly probeTangent: Vec3;
+  /** The coarse flow field blocked enemies follow around big solids (D-668). */
+  readonly flow: FlowField;
+  /** The flow direction at one enemy, rewritten per think. */
+  readonly flowDir: { x: number; z: number };
 }
 
 /** An empty neighbour list for the input before its first think. */
@@ -69,6 +74,8 @@ export function createEnemyAiScratch(): EnemyAiScratch {
   const playerPos: Vec3 = { x: 0, y: 0, z: 0 };
   return {
     candidates: createCandidateBuffer(),
+    flow: new FlowField(),
+    flowDir: { x: 0, z: 0 },
     input: {
       tick: 0,
       selfPos,

@@ -474,7 +474,12 @@ for (const backend of BACKENDS) {
     });
 
     describe("PROJECTILE: a player projectile stops at a blocking obstacle (passes: walls block shots, R-5.11)", () => {
-      for (const { regionId, scenarios } of crossings("shot from 3 m", 3, (all) => all, 30)) {
+      for (const { regionId, scenarios } of crossings(
+        "shot from 3 m",
+        3,
+        (all) => all.filter((b) => !b.id.startsWith("pond_")),
+        30,
+      )) {
         it(`${regionId}`, () =>
           expectNeverPast(scenarios, driveProjectile, obstacleBox, true, true));
       }

@@ -12,12 +12,24 @@ import { describe, expect, it } from "vitest";
 import { BOSS_DEFS, type BossDef } from "@/content/bosses";
 import { requireRegion } from "@/content/maps/verdant_wilds";
 import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
+import { FlowField } from "@/sim/ai/flow-field";
 import { createBossFsmState, stepBossMovement, stopDistanceFor } from "@/sim/boss";
 import type { BossMoveEnv, BossTransformView } from "@/sim/boss";
 import { solidsFor } from "@/sim/player";
 
 const DEEP = requireRegion("region_verdant_deep" as never);
 const SANCTUM = requireRegion("region_rootheart_sanctum" as never);
+
+/** The sim's flow field toward `target`, as the enemy AI system leaves it each tick (D-668). */
+function flowFor(
+  env: BossMoveEnv | undefined,
+  target: { x: number; z: number },
+): FlowField | undefined {
+  if (env === undefined) return undefined;
+  const flow = new FlowField();
+  flow.refresh(env.solids, env.bounds, 0, target.x, target.z);
+  return flow;
+}
 
 function envOf(region: typeof DEEP): BossMoveEnv {
   return { solids: solidsFor(region), bounds: region.bounds };
@@ -63,7 +75,7 @@ function walk(
   for (; used < ticks; used += 1) {
     const dist = Math.hypot(target.x - w.pos.x, target.z - w.pos.z);
     if (dist <= reach + 1e-6) break;
-    stepBossMovement(w.view, 1, def, fsm, target.x, target.z, 1, env);
+    stepBossMovement(w.view, 1, def, fsm, target.x, target.z, 1, env, flowFor(env, target));
     onTick?.(w.pos);
   }
   return {

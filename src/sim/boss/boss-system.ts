@@ -451,7 +451,17 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
     // turns to face them through the first half of a wind-up.
     if (transform !== undefined) {
       const slot = idx(bossHandle);
-      stepBossMovement(transform, slot, def, fsm, playerX, playerZ, dtTicks, moveEnv);
+      stepBossMovement(
+        transform,
+        slot,
+        def,
+        fsm,
+        playerX,
+        playerZ,
+        dtTicks,
+        moveEnv,
+        sim.enemyAiScratch.flow,
+      );
       aimBossDuringWindup(transform, slot, fsm, playerX, playerZ);
     }
 

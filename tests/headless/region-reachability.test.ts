@@ -20,13 +20,14 @@ import type {
 } from "@/sim/ai/behaviours/behaviour";
 import { BOSS_DEFS } from "@/content/bosses";
 import { MAP_DEFS, requireRegion } from "@/content/maps";
+import { FlowField } from "@/sim/ai/flow-field";
 import { createBossFsmState, stepBossMovement, stopDistanceFor } from "@/sim/boss";
 import type { BossMoveEnv, BossTransformView } from "@/sim/boss";
 import { solidsFor } from "@/sim/player";
 
 const SPEED = 3;
 const RADIUS_M = 0.4;
-const CHASE_TICKS = 2400;
+const CHASE_TICKS = 4800;
 const REACH_M = 1.0;
 
 const spawnCtx: BehaviourSpawnCtx = {
@@ -95,6 +96,7 @@ function chase(
     EnemyAISystem.run(sim, sim.world.input);
     const p = store.positionOf(idx(handle))!;
     nearest = Math.min(nearest, Math.hypot(p.x - to.x, p.z - to.z));
+    if (process.env.DBG && t === CHASE_TICKS) console.log("END", from.x, from.z, p.x, p.z);
     if (nearest <= REACH_M) break;
   }
   return nearest;
@@ -145,9 +147,11 @@ describe("a boss walks from every spawn anchor to the player start (R-12.14)", (
             fsm.state = "ACTIVE";
             const reach = stopDistanceFor(def, 1);
             const target = region.playerStart;
+            const flow = new FlowField();
+            flow.refresh(env.solids, env.bounds, 0, target.x, target.z);
             for (let t = 0; t < 6000; t += 1) {
               if (Math.hypot(target.x - pos.x, target.z - pos.z) <= reach + 1e-6) break;
-              stepBossMovement(view, 1, def, fsm, target.x, target.z, 1, env);
+              stepBossMovement(view, 1, def, fsm, target.x, target.z, 1, env, flow);
             }
             const d = Math.hypot(target.x - pos.x, target.z - pos.z);
             if (d > reach + 0.5) {

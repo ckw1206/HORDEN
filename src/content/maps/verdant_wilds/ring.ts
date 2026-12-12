@@ -142,7 +142,7 @@ export const DEEP_RING_WATER: readonly WaterDef[] = DEEP_PONDS.flatMap((r, i) =>
 );
 
 export const DEEP_RING_ANCHORS: readonly Vec3[] = [
-  { x: -90, y: 0, z: -80 },
+  { x: -80, y: 0, z: -90 },
   { x: 88, y: 0, z: -78 },
   { x: -88, y: 0, z: 80 },
   { x: 90, y: 0, z: 84 },

@@ -231,6 +231,7 @@ function runEnemyAi(sim: Sim): void {
   const taunters = collectTaunters(world);
   const playerX = scratch.playerPos.x;
   const playerZ = scratch.playerPos.z;
+  if (env !== undefined) scratch.flow.refresh(env.solids, env.bounds, tick, playerX, playerZ);
 
   // Ascending entity index (`R-2.11`). `records` is a sparse array; the walk is
   // by index so a hole is skipped without changing the order of the rest.
@@ -305,6 +306,9 @@ function runEnemyAi(sim: Sim): void {
  * `queryRadius` against the shared grid, and it happens here — once per enemy per
  * think tick — rather than per frame.
  */
+/** Inside this distance to its target an enemy never follows the flow field, metres. */
+const FLOW_MIN_DISTANCE_M = 6;
+
 function thinkEnemy(
   world: Sim["world"],
   scratch: EnemyAiScratch,
@@ -399,6 +403,25 @@ function thinkEnemy(
         desiredVelocity: { x: 0, y: 0, z: 0 },
         facing: record.intent.facing,
         attack: null,
+      };
+    }
+  }
+
+  // D-668: an enemy that wants to close on a target a big solid hides takes the flow field's way
+  // round it. `lineBlocked` is a grid walk over the static nav cells, so the choice is made once
+  // per think and the intent stays consistent until the next one.
+  if (env !== undefined && !record.returningHome && distance > FLOW_MIN_DISTANCE_M) {
+    const dv = record.intent.desiredVelocity;
+    const mag = Math.sqrt(dv.x * dv.x + dv.z * dv.z);
+    if (
+      mag > EPS_NORM &&
+      dv.x * dx + dv.z * dz > 0 &&
+      scratch.flow.lineBlocked(selfX, selfZ, playerPos.x, playerPos.z) &&
+      scratch.flow.direction(selfX, selfZ, scratch.flowDir)
+    ) {
+      record.intent = {
+        ...record.intent,
+        desiredVelocity: { x: scratch.flowDir.x * mag, y: 0, z: scratch.flowDir.z * mag },
       };
     }
   }
