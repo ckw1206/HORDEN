@@ -9,6 +9,7 @@ import { EVOLUTION_DEFS } from "@/content/evolutions";
 import type { UpgradeDef } from "@/content/upgrades";
 import {
   CLASS_PASSIVE_UPGRADES,
+  CREATURE_TRAIT_UPGRADES,
   MVP_PASSIVE_UPGRADE_COUNT,
   PASSIVE_UPGRADES,
   UPGRADE_DEFS,
@@ -49,7 +50,10 @@ describe("upgrade catalogue — R-10.1's five categories and R-10.2's four rarit
 describe("upgrade catalogue — R-10.15 MVP counts measured from the catalogue", () => {
   it("ships exactly MVP_PASSIVE_UPGRADE_COUNT passive upgrades", () => {
     // R-10.15: the class-gated passives (R-21.12) are outside the MVP count.
-    const classPassives = new Set(CLASS_PASSIVE_UPGRADES.map((d) => d.id as string));
+    // The creature traits (D-668) are applied at run start and never offered, so they are outside it too.
+    const classPassives = new Set(
+      [...CLASS_PASSIVE_UPGRADES, ...CREATURE_TRAIT_UPGRADES].map((d) => d.id as string),
+    );
     const measured = UPGRADE_DEFS.filter(
       (d) => d.category === "Passive" && !classPassives.has(d.id as string),
     ).length;

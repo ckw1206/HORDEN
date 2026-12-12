@@ -86,7 +86,7 @@ describe("CreatureCollection (08 §4.2, R-15.7)", () => {
     expect(text).toContain("Mage");
     expect(text).toContain("Fragile, slow to cast, unmatched over an area.");
     expect(text).toContain("Pyre Cataclysm");
-    expect(text).toContain("Passive — not in this phase");
+    expect(text).toContain("Ember Attunement");
   });
 
   it("UI v3 §5.3: each chip shows the class tag and an Unlocked or Locked tag; only a locked chip shows the lock glyph and its requirementText (R-15.7)", () => {

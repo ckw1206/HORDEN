@@ -445,12 +445,13 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
 });
 
 describe("Camp (08 §5, R-15.7, UI v2 §5.2)", () => {
-  it("draws the roster strip, the details window and the passive label for a null passive", async () => {
+  it("draws the roster strip, the details window and the creature's passive trait", async () => {
     const r = rig();
     await toCamp(r);
     for (const id of IDS) expect(r.has(`roster-${id}`)).toBe(true);
     expect(r.byId("roster-emberling").props["data-selected"]).toBe("true");
-    expect(textOf(r.byId("detail-passive"))).toBe("Passive — not in this phase");
+    expect(textOf(r.byId("detail-passive-name"))).toBe("Ember Attunement");
+    expect(textOf(r.byId("detail-passive-description"))).toContain("5% chance");
     expect(textOf(r.byId("detail-ultimate"))).toContain("Pyre Cataclysm");
   });
 

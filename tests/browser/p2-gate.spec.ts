@@ -722,7 +722,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       .getByTestId("roster-emberling-radio")
       .evaluate((el) => (el as HTMLInputElement).click());
     await expect(page.getByTestId("detail-name")).toHaveText("Maren"); // the Mage's hero name (D-562)
-    await expect(page.getByTestId("detail-passive")).toContainText(NOT_IN_PHASE);
+    await expect(page.getByTestId("detail-passive-name")).toHaveText("Ember Attunement");
     await expect(page.getByTestId("begin-run")).toBeEnabled();
     await shot(page, "P2-character-select.png");
 

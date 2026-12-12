@@ -52,7 +52,8 @@ describe("creature records (R-15.7, R-15.8, D-91)", () => {
       expect(def.baseMoveSpeedMult).toBe(cls.moveSpeedMult);
       expect(def.statModifiers).toEqual(cls.statModifiers);
       expect(def.startingAbilityId).toBe(cls.basicAttackId);
-      expect(def.passiveTraitId).toBeNull();
+      // Each creature names its always-on passive (D-668).
+      expect(def.passiveTraitId).toMatch(/_attunement$/);
     }
     expect(CHARACTER_DEFS.map((d) => d.classId)).toEqual(["mage", "archer", "warrior"]);
     const starts = new Set(CHARACTER_DEFS.map((d) => d.startingAbilityId));
