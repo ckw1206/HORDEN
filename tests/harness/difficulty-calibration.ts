@@ -53,7 +53,7 @@ interface Range {
 const MEASURED: Readonly<Record<string, number>> = {
   "Easy/none": 12,
   "Easy/mid": 39,
-  "Normal/none": 1,
+  "Normal/none": 4,
   "Normal/mid": 19,
   "Hard/none": 0,
   "Hard/mid": 13,

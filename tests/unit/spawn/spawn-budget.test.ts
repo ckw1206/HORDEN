@@ -58,13 +58,13 @@ function spawnStream(seed = 1) {
 describe("R-11.13 accumulator accrual", () => {
   it("R-11.13: one tick at D=1 adds SPAWN_BASE_RATE / TICKS_PER_SECOND", () => {
     // The rule's rate is points per SECOND, and a tick is 1/60 s (`R-1.1`), so a
-    // single tick at D = 1 accrues 0.55/60 points. `waveSpawnMult` is 1.0
+    // single tick at D = 1 accrues 0.6/60 points. `waveSpawnMult` is 1.0
     // on wave 1 (`R-11.17`) and the Classic region-1 factors are all 1.0.
     const state = createSpawnDirectorState("classic", 1);
     const scratch = createSpawnDirectorScratch();
     stepSpawnDirector(state, emptyWorld(), 1, spawnStream(), scratch);
     expect(state.budget).toBeCloseTo(SPAWN_BASE_RATE / 60, 12);
-    expect(state.budget).toBeCloseTo(0.55 / 60, 12);
+    expect(state.budget).toBeCloseTo(0.6 / 60, 12);
   });
 
   it("R-11.13: a full second of ticks adds SPAWN_BASE_RATE points at D=1", () => {
@@ -72,19 +72,19 @@ describe("R-11.13 accumulator accrual", () => {
     const scratch = createSpawnDirectorScratch();
     stepSpawnDirector(state, emptyWorld(), 60, spawnStream(), scratch);
     expect(state.budget).toBeCloseTo(SPAWN_BASE_RATE, 12);
-    expect(state.budget).toBeCloseTo(0.55, 12);
+    expect(state.budget).toBeCloseTo(0.6, 12);
   });
 
   it("R-11.13: accrual scales with D", () => {
     // `R-11.13`: `spawnBudgetRate(t) = SPAWN_BASE_RATE × D`. At t=120s on region
     // 1, level 1, Normal, the ramp term is 2.0, so D = 2.0 and a second of ticks
-    // must add 0.55 * 2.0 = 1.1 points — 2x the D=1 run, which is why this cannot
+    // must add 0.6 * 2.0 = 1.2 points — 2x the D=1 run, which is why this cannot
     // pass by coincidence with a fixed rate.
     const state = createSpawnDirectorState("classic", 1);
     const scratch = createSpawnDirectorScratch();
     stepSpawnDirector(state, emptyWorld({ runTimeS: 120 }), 60, spawnStream(), scratch);
     expect(state.budget).toBeCloseTo(SPAWN_BASE_RATE * 2.0, 12);
-    expect(state.budget).toBeCloseTo(1.1, 12);
+    expect(state.budget).toBeCloseTo(1.2, 12);
   });
 
   it("R-11.13: the clamp discards excess rather than banking it", () => {

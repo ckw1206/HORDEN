@@ -120,8 +120,8 @@ const MAX_STEP_M = PLAYER_MAX_SPEED_MPS / TICKS_PER_SECOND;
  * and move on many changes to them, though not on every one.
  */
 const RANGED_FRAMES_SHA256: Readonly<Record<string, string>> = {
-  aquafin: "31708f1db89e1d4c6ad72b62c024f2bcf772d6334e07ec7e915de87568d9ba45",
-  emberling: "e06ee713106789d07928958e1fc7f282c151c26ead9741621c4d893645eb01f4",
+  aquafin: "1ce7d171ef4865dc28cdc36bb930574edc496c8b64e90d5a52cfd097c46a10cb",
+  emberling: "d4cb5d5bf3dfb606456c4c8123f25c773137ba097b3c5c36a477670c19e0d91d",
 };
 
 describe("play bot close range (R-5.6, R-20.6)", () => {
