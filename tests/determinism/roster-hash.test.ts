@@ -136,4 +136,24 @@ describe("player roster", () => {
     expect(handles.every((h) => h > 0)).toBe(true);
     expect(new Set(handles).size).toBe(2);
   });
+
+  it("a co-op player collects the orb nearest to it, and XP is shared", () => {
+    const sim = make(2);
+    const run = sim.world.progression;
+    const co = run.coPlayers[0]!;
+    co.playerX = 60;
+    co.playerZ = 60;
+    const orb = run.orbPool.pool.acquire()!;
+    orb.value = 5;
+    orb.healAmount = 0;
+    orb.magnetState = "idle";
+    orb.x = co.playerX + 0.1;
+    orb.y = 0;
+    orb.z = co.playerZ;
+    run.orbs.push(orb);
+    const before = run.xpTotal;
+    stepSimulation(sim, 1, NEUTRAL);
+    expect(run.orbs.length).toBe(0);
+    expect(run.xpTotal + (run.level - 1) * 1e6).toBeGreaterThan(before);
+  });
 });

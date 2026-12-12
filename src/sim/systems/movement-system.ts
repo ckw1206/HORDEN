@@ -54,6 +54,7 @@ import {
   DASH_STYLES,
   solidsFor,
   stepPlayerKinematics,
+  PLAYER_LIMIT,
   type KinematicBody,
   type KinematicEnv,
 } from "@/sim/player";
@@ -81,8 +82,19 @@ const rowScratch: PlayerRow = {
 /** The `Player` row slots in ascending order: slot `k` is player `k` (D-672). */
 const playerSlots: number[] = [];
 
-function collectSlot(index: number): void {
+/** The rows as the walk saw them, parallel to {@link playerSlots} (at most `PLAYER_LIMIT`). */
+const rowSnapshots: PlayerRow[] = [];
+
+function collectSlot(index: number, row: PlayerRow): void {
+  const n = playerSlots.length;
+  if (n >= PLAYER_LIMIT) return;
   playerSlots.push(index);
+  let snap = rowSnapshots[n];
+  if (snap === undefined) {
+    snap = { ...rowScratch };
+    rowSnapshots[n] = snap;
+  }
+  Object.assign(snap, row);
 }
 
 /** Copy a `Player` row into `rowScratch`. */
@@ -178,7 +190,7 @@ export const PlayerMovementSystem: SystemDef = {
       if (body === undefined) break;
       const frame =
         k === 0 ? input : held ? NEUTRAL_CO_INPUT : (sim.coInputs[k - 1] ?? NEUTRAL_CO_INPUT);
-      stepOnePlayer(sim, players, slot, body, frame, styleKey, style);
+      stepOnePlayer(sim, players, slot, rowSnapshots[k]!, body, frame, styleKey, style);
     }
   },
 };
@@ -188,14 +200,13 @@ function stepOnePlayer(
   sim: Sim,
   players: PlayerStore,
   rowSlot: number,
+  row: PlayerRow,
   body: KinematicBody,
   input: InputFrame,
   styleKey: keyof typeof DASH_STYLES,
   style: (typeof DASH_STYLES)[keyof typeof DASH_STYLES],
 ): void {
   const { world } = sim;
-  const row = players.get(rowSlot);
-  if (row === undefined) return;
   loadRow(row);
   {
     const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;

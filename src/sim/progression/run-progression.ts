@@ -639,14 +639,30 @@ export function stepOrbCollection(
   const orbs = run.orbs;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i]!;
+    // D-672: an orb is drawn to, and collected by, the nearest player (XP is shared by the team).
+    let px = run.playerX;
+    let pz = run.playerZ;
+    if (run.coPlayers.length > 0) {
+      let best = (px - orb.x) * (px - orb.x) + (pz - orb.z) * (pz - orb.z);
+      for (let k = 0; k < run.coPlayers.length; k += 1) {
+        const co = run.coPlayers[k]!;
+        const d =
+          (co.playerX - orb.x) * (co.playerX - orb.x) + (co.playerZ - orb.z) * (co.playerZ - orb.z);
+        if (d < best) {
+          best = d;
+          px = co.playerX;
+          pz = co.playerZ;
+        }
+      }
+    }
     // R-1.19: under Shy Gems an orb flees inside the arena instead of being pulled; a vacuumed
     // orb (R-23.30) ignores the flee and flies to the player.
     const collected =
       fleeArena !== undefined && run.challenge.orbFleeSpeedMps > 0 && orb.magnetState !== "vacuumed"
         ? stepOrbFlee(
             orb,
-            run.playerX,
-            run.playerZ,
+            px,
+            pz,
             pickupRadiusPct,
             dt,
             run.challenge.orbFleeSpeedMps,
@@ -654,7 +670,7 @@ export function stepOrbCollection(
             fleeArena,
             fleeSolids ?? null,
           )
-        : stepOrbMagnetAndPickup(orb, run.playerX, run.playerZ, pickupRadiusPct, dt);
+        : stepOrbMagnetAndPickup(orb, px, pz, pickupRadiusPct, dt);
     if (collected) {
       collectedXp += orb.value;
       collectedHeal += orb.healAmount ?? 0;

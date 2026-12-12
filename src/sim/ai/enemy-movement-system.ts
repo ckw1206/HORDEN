@@ -49,6 +49,7 @@
  * can write (`02` §2.3).
  */
 
+import { nearestPlayer } from "../player";
 import type { EntityHandle } from "@/core/ecs";
 import { idx, NULL_HANDLE } from "@/core/ecs";
 import type { Vec3 } from "@/core/math";
@@ -232,6 +233,7 @@ function runEnemyAi(sim: Sim): void {
   const playerX = scratch.playerPos.x;
   const playerZ = scratch.playerPos.z;
   if (env !== undefined) scratch.flow.refresh(env.solids, env.bounds, tick, playerX, playerZ);
+  const coPlayers = world.progression.coPlayers;
 
   // Ascending entity index (`R-2.11`). `records` is a sparse array; the walk is
   // by index so a hole is skipped without changing the order of the rest.
@@ -270,6 +272,15 @@ function runEnemyAi(sim: Sim): void {
     if (shouldThinkThisTick(index, tick)) {
       scratch.playerPos.x = playerX;
       scratch.playerPos.z = playerZ;
+      // D-672: with co-op players, think toward the nearest one (ties to the lowest index).
+      if (coPlayers.length > 0) {
+        const nearest = nearestPlayer(world.progression, selfX, selfZ);
+        if (nearest > 0) {
+          const co = coPlayers[nearest - 1]!;
+          scratch.playerPos.x = co.playerX;
+          scratch.playerPos.z = co.playerZ;
+        }
+      }
       tauntTargetInto(taunters, selfX, selfZ, scratch.playerPos);
       thinkEnemy(
         world,
