@@ -6,7 +6,20 @@
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { CloudClient, CloudSession, PutResult, RecordRef, RemoteRow } from "./backend";
+import type {
+  BoardQuery,
+  BoardRow,
+  CloudClient,
+  CloudSession,
+  LeaderboardClient,
+  MySubmission,
+  ProfileResult,
+  PutResult,
+  RecordRef,
+  RemoteRow,
+  SubmissionStatus,
+  SubmitResult,
+} from "./backend";
 
 export interface CloudConfig {
   readonly url: string;
@@ -44,6 +57,127 @@ function toRow(r: RowJson): RemoteRow {
   };
 }
 
+interface BoardRowJson {
+  rank: number | string;
+  display_name: string;
+  value: number;
+  run_time_s: number;
+  score: number;
+  total_kills: number;
+  player_level: number;
+  has_build: boolean;
+  verified_at: string;
+  is_me: boolean;
+}
+
+interface SubmissionJson {
+  id: string;
+  created_at: string;
+  status: SubmissionStatus;
+  reason: string | null;
+  claim: {
+    mode?: string;
+    creature_id?: string;
+    difficulty?: string;
+    score?: number;
+    run_time_s?: number;
+  };
+}
+
+const PROFILE_REASONS = ["bad-name", "name-taken", "rate-limited", "unauthenticated"] as const;
+
+function boardArgs(q: BoardQuery) {
+  return {
+    p_mode: q.mode,
+    p_creature: q.creatureId,
+    p_difficulty: q.difficulty,
+    p_content_version: q.contentVersion,
+    p_map: "",
+  };
+}
+
+function createLeaderboardClient(sb: SupabaseClient): LeaderboardClient {
+  return {
+    async getProfile() {
+      const { data, error } = await sb.rpc("leaderboard_my_profile");
+      if (error) throw new Error(error.message);
+      const p = data as { display_name?: string; hidden?: boolean } | null;
+      return p?.display_name === undefined
+        ? null
+        : { displayName: p.display_name, hidden: p.hidden === true };
+    },
+    async setProfile(displayName, hidden): Promise<ProfileResult> {
+      const { data, error } = await sb.rpc("leaderboard_set_profile", {
+        p_name: displayName,
+        p_hidden: hidden,
+      });
+      if (error) throw new Error(error.message);
+      const r = data as { status: string; reason?: string };
+      if (r.status === "ok") return { ok: true };
+      const reason = PROFILE_REASONS.find((x) => x === r.reason);
+      return { ok: false, reason: reason ?? "unknown" };
+    },
+    async leave() {
+      const { error } = await sb.rpc("leaderboard_leave");
+      if (error) throw new Error(error.message);
+    },
+    async submit(tapeBase64, claim): Promise<SubmitResult> {
+      const { data, error } = await sb.rpc("run_submit", { p_tape: tapeBase64, p_claim: claim });
+      if (error) throw new Error(error.message);
+      const r = data as { status: string; id?: string; reason?: string };
+      if ((r.status === "queued" || r.status === "duplicate") && r.id !== undefined) {
+        return { status: r.status, id: r.id };
+      }
+      return { status: "rejected", reason: r.reason ?? "unknown" };
+    },
+    async mySubmissions(limit): Promise<MySubmission[]> {
+      const { data, error } = await sb
+        .from("run_submissions")
+        .select("id, created_at, status, reason, claim")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as SubmissionJson[]).map((r) => ({
+        id: r.id,
+        createdAt: Date.parse(r.created_at) || 0,
+        status: r.status,
+        reason: r.reason,
+        mode: r.claim.mode ?? "",
+        creatureId: r.claim.creature_id ?? "",
+        difficulty: r.claim.difficulty ?? "",
+        score: r.claim.score ?? 0,
+        runTimeS: r.claim.run_time_s ?? 0,
+      }));
+    },
+    async top(query, limit, offset): Promise<BoardRow[]> {
+      const { data, error } = await sb.rpc("leaderboard_top", {
+        ...boardArgs(query),
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as BoardRowJson[]).map((r) => ({
+        rank: Number(r.rank),
+        displayName: r.display_name,
+        value: r.value,
+        runTimeS: r.run_time_s,
+        score: r.score,
+        totalKills: r.total_kills,
+        playerLevel: r.player_level,
+        hasBuild: r.has_build,
+        verifiedAt: Date.parse(r.verified_at) || 0,
+        isMe: r.is_me,
+      }));
+    },
+    async myRank(query) {
+      const { data, error } = await sb.rpc("leaderboard_my_rank", boardArgs(query));
+      if (error) throw new Error(error.message);
+      const row = ((data ?? []) as Array<{ rank: number | string; value: number }>)[0];
+      return row === undefined ? null : { rank: Number(row.rank), value: row.value };
+    },
+  };
+}
+
 export function createSupabaseClient(config: CloudConfig): CloudClient {
   const sb: SupabaseClient = createClient(config.url, config.anonKey, {
     auth: {
@@ -57,6 +191,7 @@ export function createSupabaseClient(config: CloudConfig): CloudClient {
     s ? { userId: s.user.id } : null;
 
   return {
+    leaderboard: createLeaderboardClient(sb),
     async getSession() {
       try {
         const { data } = await sb.auth.getSession();

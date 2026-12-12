@@ -27,6 +27,73 @@ export type PutResult =
   | { readonly status: "conflict"; readonly row: RemoteRow | null }
   | { readonly status: "rejected"; readonly reason: string };
 
+/** The public face of a player on the boards (`17` §15.6). Never an email or a Google name. */
+export interface LeaderboardProfile {
+  readonly displayName: string;
+  readonly hidden: boolean;
+}
+
+export type ProfileResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: "bad-name" | "name-taken" | "rate-limited" | "unauthenticated" | "unknown";
+    };
+
+/** One board: a mode, a hero, a difficulty and the content version the run was played against. */
+export interface BoardQuery {
+  readonly mode: "classic" | "survival";
+  readonly creatureId: string;
+  readonly difficulty: "Easy" | "Normal" | "Hard";
+  readonly contentVersion: string;
+}
+
+export interface BoardRow {
+  readonly rank: number;
+  readonly displayName: string;
+  /** Classic: seconds (lower wins). Survival: score (higher wins). */
+  readonly value: number;
+  readonly runTimeS: number;
+  readonly score: number;
+  readonly totalKills: number;
+  readonly playerLevel: number;
+  readonly hasBuild: boolean;
+  readonly verifiedAt: number;
+  readonly isMe: boolean;
+}
+
+export type SubmissionStatus = "pending" | "running" | "verified" | "rejected" | "stale" | "error";
+
+export interface MySubmission {
+  readonly id: string;
+  readonly createdAt: number;
+  readonly status: SubmissionStatus;
+  readonly reason: string | null;
+  readonly mode: string;
+  readonly creatureId: string;
+  readonly difficulty: string;
+  readonly score: number;
+  readonly runTimeS: number;
+}
+
+export type SubmitResult =
+  | { readonly status: "queued" | "duplicate"; readonly id: string }
+  | { readonly status: "rejected"; readonly reason: string };
+
+/** The leaderboard calls (`17` §15). Reads work signed out; the rest need a session. */
+export interface LeaderboardClient {
+  getProfile(): Promise<LeaderboardProfile | null>;
+  setProfile(displayName: string, hidden: boolean): Promise<ProfileResult>;
+  /** Leave the boards: removes the profile, entries and submissions. The account stays. */
+  leave(): Promise<void>;
+  /** `tapeBase64` is the gzip tape blob; `claim` is the snake_case JSON `run_submit` validates. */
+  submit(tapeBase64: string, claim: Record<string, unknown>): Promise<SubmitResult>;
+  mySubmissions(limit: number): Promise<MySubmission[]>;
+  top(query: BoardQuery, limit: number, offset: number): Promise<BoardRow[]>;
+  /** The caller's own row on a board, even outside the page shown; `null` when they have none. */
+  myRank(query: BoardQuery): Promise<{ rank: number; value: number } | null>;
+}
+
 export interface CloudSession {
   readonly userId: string;
 }
@@ -44,6 +111,8 @@ export interface CloudClient {
   put(ref: RecordRef, envelope: string, baseRev: number, deviceId: string): Promise<PutResult>;
   /** "Delete my cloud data": removes the caller's rows and auth user, then signs out. */
   deleteAllData(): Promise<void>;
+  /** The leaderboard calls; absent in a client that has none (a test double). */
+  readonly leaderboard?: LeaderboardClient;
 }
 
 export function refId(ref: RecordRef): string {

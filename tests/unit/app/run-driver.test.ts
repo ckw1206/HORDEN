@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createRunDriver,
   createRunSim,
+  loadRunContent,
   P1_RUN_SETUP,
   type AudioPort,
   type RunDriverDeps,
@@ -73,7 +74,12 @@ interface FakeInput extends InputService {
 }
 
 function createHarness(
-  options: { reportRestartFailure?: boolean; challengeId?: string; audio?: AudioPort } = {},
+  options: {
+    reportRestartFailure?: boolean;
+    challengeId?: string;
+    audio?: AudioPort;
+    record?: boolean;
+  } = {},
 ) {
   const scheduler = createScheduler();
   const renderers: Array<
@@ -231,6 +237,21 @@ function createHarness(
       ? { onRestartFailure: (error: unknown) => void restartFailures.push(error) }
       : {}),
     ...(options.audio === undefined ? {} : { audio: options.audio }),
+    ...(options.record === true
+      ? {
+          recordRun: (runSeed: number) => ({
+            contentVersion: loadRunContent().contentVersion,
+            build: "test",
+            runSeed,
+            mode: P1_RUN_SETUP.mode,
+            difficulty: P1_RUN_SETUP.difficulty,
+            creatureId: P1_RUN_SETUP.creatureId,
+            reduceMotion: false,
+            gear: [],
+            nodes: {},
+          }),
+        }
+      : {}),
   });
   let clock = 0;
   /** Advance `frames` rendered frames of real time. */
@@ -1109,6 +1130,44 @@ describe("RunDriver — reward and HUD reaction events (R-28.9, R-28.13)", () =>
     h.sinks[0]!.emit(dealt(player, 10));
     h.run(1);
     expect(selectHurtSeq(h.store.getState())).toBe(1);
+    h.driver.dispose();
+  });
+});
+
+describe("RunDriver — leaderboard recording (`17` §15.2)", () => {
+  it("records a driven run, with a pause and an abandon, that replays to the same hash", async () => {
+    const { decodeTapeBlob, replayTape } = await import("@/app/replay");
+    const h = createHarness({ record: true });
+    h.driver.start();
+    h.inputs[0]!.move = { x: 1, y: 0 };
+    h.run(90);
+    h.jump(0.05); // a long frame: several ticks under one latched frame
+    h.driver.bridge.pause();
+    h.run(5);
+    h.driver.bridge.resume();
+    h.inputs[0]!.move = { x: 0, y: -1 };
+    h.run(60);
+    expect(await h.driver.finishRecording()).toBeNull(); // not over yet
+    h.driver.bridge.abandonRun();
+    h.run(10);
+    expect(h.sims[0]!.world.run.phase).toBe("RUN_RESULTS");
+
+    const recorded = await h.driver.finishRecording();
+    expect(recorded).not.toBeNull();
+    const tape = await decodeTapeBlob(recorded!.blob);
+    expect(tape.header.runSeed).toBe(0xc1a5_51c0);
+    const report = replayTape(tape);
+    expect(report.status).toBe("finished");
+    expect(report.finalHash).toBe(recorded!.finalHash);
+    expect(report.result?.outcome).toBe("abandoned");
+    h.driver.dispose();
+  });
+
+  it("records nothing unless the host asks for it", async () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(5);
+    expect(await h.driver.finishRecording()).toBeNull();
     h.driver.dispose();
   });
 });

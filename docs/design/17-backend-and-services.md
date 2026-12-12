@@ -1,6 +1,6 @@
 # 17 — Backend and services (post-MVP, not built)
 
-**Status:** No backend exists yet. §1 to §3 are the original stub (seams the client keeps open). §4 to §13 are a **design amendment, accepted by the owner 2026-12-11 (`DECISIONS.md` D-664)**: Google sign-in and cloud save first. Phase 1 may be implemented as designed; phases 2 to 4 still need their own amendment.
+**Status:** No backend exists yet. §1 to §3 are the original stub (seams the client keeps open). §4 to §13 are a **design amendment, accepted by the owner 2026-12-11 (`DECISIONS.md` D-664)**: Google sign-in and cloud save first. Phase 1 may be implemented as designed. **§15 to §22 amend it for phase 2, server-verified leaderboards (`DECISIONS.md` D-653)**; phases 3 and 4 still need their own amendment.
 **Owner:** the repo owner. Owns no layer, module, type or rule.
 **Depends on:** `01-core-rules.md` (rule IDs cited, never restated), `10-modules.md` §11 (`SaveBoundary`), `12-save.md`, `19-client-security.md`, `docs/horden_spec_and_development_plan_init.md` §20 (MVP ceiling).
 
@@ -200,3 +200,100 @@ Open items that stay with the owner: sign-in prompt placement (camp screen only 
 - UI: `src/ui/settings/cloud-panel.tsx` adds the Cloud save block to the Settings tab's Progress section (sign-in, status, sync now, sign out, delete my cloud data, privacy link) and `CloudConflictDialog`, mounted in the hub shell so it shows wherever the player is. The UI sees only the `CloudPort` of `cloud-view.ts`; `src/app/cloud/` implements it. Reconcile runs at boot, on sign-in and on "Sync now"; uploads run 15 seconds after a local profile change and every 60 seconds; nothing runs while a run is live. Settings and records re-read after a download.
 - `public/privacy.html` is draft text for the owner to review; its contact line is a placeholder.
 - The Noto Sans TC subset was rebuilt for the new zh-Hant strings (same upstream file, hash recorded in `public/fonts/README.md`).
+
+---
+
+## 15. Phase 2: server-verified leaderboards (D-653)
+
+### 15.1 Goals and non-goals
+
+**Goals.** A signed-in player who has joined the boards sees their finished runs ranked per mode, hero and difficulty. Every ranked figure comes from a replay of the run on a machine the owner controls; nothing the browser says is ranked. Joining is optional, leaving is one button, and the game never waits on any of it.
+
+**Non-goals.** No daily boards in this build (§15.8 designs them). No Challenge or custom-map boards. No anti-bot detection: a replay proves the sim produced the result from those inputs, not that a human supplied them (§15.7). No change to the sim, to `RunResult`, to the save format or to cloud save; the board never reads `saves`.
+
+### 15.2 The run tape
+
+A tape is everything the deterministic sim needs to reproduce one run (`02` §7.3, R-16.3). The run driver records it live; nothing else enters the sim, so nothing else is recorded.
+
+| Part | Content | Why it is enough |
+| --- | --- | --- |
+| Header (JSON) | format version, `contentVersion` (R-16.8), client `build` id, `runSeed`, mode, difficulty, creature, optional map and challenge, `reduceMotion`, the equipped gear and tree ranks the run launched with | exactly the arguments `createRunSim` takes (`create-run-sim.ts`) |
+| Steps | one per `stepSimulation(sim, dt, frame)` call: tick count `dt` and the latched `InputFrame` (R-14.6), delta-coded against the previous frame, doubles stored at full width | the replay makes the same calls with the same bits |
+| Commands | level-up selection or skip, pause, resume, abandon, in order with the steps | these are the only UI calls that change sim state (`run-ui-bridge.ts`); the replay applies them through the same bridge, so a stale or illegal command does exactly what it did live |
+
+The recorder seals the tape on the step after which the session phase is `RUN_RESULTS` and keeps the `R-16.5` state hash of that tick. Wire form: little-endian binary, then gzip. A run that the dev admin overlay or a scripted scene touched is tainted and yields no tape (D-541, D-557). Limits, enforced by the decoder and the submission RPC alike: 3 MiB compressed, 48 MiB inflated, 40 minutes of ticks, 600,000 events, 32 KiB header. The decoder treats the blob as hostile (bounded lengths, finite doubles, no prototype keys, no unknown events).
+
+Measured on the cloud VM with the play bot, which moves its aim every tick and so is the worst case: 18,661 ticks recorded to 229 KB gzip (about 12 bytes a tick), so a 40-minute run is about 1.7 MB, inside the cap. Replay ran at about 2,600 ticks a second including the bot, roughly 40 times real time, so a 40-minute tape takes about a minute. Re-measure on the worker's machine.
+
+### 15.3 Submission
+
+`run_submit(p_tape, p_claim)` (base64 gzip tape, JSON claim) checks, in order: a signed-in user with a leaderboard profile who is not banned; size and gzip magic; claim shape (mode, difficulty, outcome, creature, content version, seed, score, run seconds, final hash); rankable (no Challenge; Classic needs `victory`; Survival `victory` or `failure`, never `abandoned`); duplicate tape for that user (returns the earlier id); rate limits (§15.7); then inserts a `pending` row. The claim only routes the job and is compared with the replay; it is never ranked.
+
+### 15.4 Verifier worker and queue
+
+`run_submissions` is the queue. The worker (`backend/verifier/worker.mjs`, Docker target `verifier`) polls `run_claim_next`, which leases the oldest job with `for update skip locked` for the replay budget plus two minutes. A lease that runs out is claimed again; after three attempts the job becomes `error`. The worker loads the sim through Vite's SSR loader (as `tools/balance-probe.mjs` does), so it runs the game's own source. For each job `verify.ts`:
+
+1. inflates and parses the tape; any failure is `rejected: bad-tape`;
+2. refuses another `contentVersion` as `stale` (the game moved on; not the player's fault);
+3. refuses a Challenge, an unknown hero, an illegal build (gear not in the tables, affix rolls out of range, upgrade level over the cap, a tree allocation no purchase order can reach, or over `TREE_POINTS_MAX`) and any header that disagrees with the claim (`claim-mismatch`);
+4. replays under a wall-clock deadline (`MAX_REPLAY_SECONDS`, default 300); a sim that throws is `bad-tape`; a missed deadline is `error` (retried);
+5. requires the tape to end in `RUN_RESULTS` (`incomplete`) and the final hash to equal the claim: a mismatch from a tape built by another client build is `stale: build-mismatch`, from the same build it is `rejected: hash-mismatch`;
+6. requires the replay's outcome, score and run seconds to equal the claim, and the outcome to be rankable.
+
+Only then does `run_complete` run, with the replay's own figures (mode, hero, difficulty, map, content version, outcome, run seconds, score, kills, level, whether gear or tree were used). It deletes the tape (the free tier holds 500 MB), records the verdict, and upserts `leaderboard_entries` only when the run beats that player's best on the board. The worker holds the service-role key; the key can call `run_claim_next` and `run_complete` and is never in the repository, the image or the client. A worker that is down only delays verdicts: submissions queue, up to 300 in flight.
+
+The client build id (`VITE_BUILD_ID`) and the worker's `BUILD_ID` should both be the git commit the game was built from. Deploy order for a release: build and start the new worker, then publish the new game. Old tapes then come back `stale` instead of being counted against anyone.
+
+### 15.5 Client flow
+
+After a run reaches `RUN_RESULTS` the lifecycle finishes the tape (sealed hash, gzip) and hands the shell a `RecordedRun` unless the run was modified. A recorder exists only when cloud save is configured. The cloud controller submits when the player is signed in, has joined, has not switched auto-submit off, and the run is rankable. The player sees one-line notices (queued, then verified, not accepted or out of date), the Settings panel lists the last five submissions with their verdicts, and a failed or refused submission leaves the local save untouched. Submitting is never part of "Keep progress".
+
+### 15.6 Boards, names and privacy
+
+- **Boards:** one per (mode, hero, difficulty, map, content version). Classic ranks the fastest verified victory; Survival ranks the highest verified score. A player has one best entry per board; ties break by earlier verification. Gear and tree are allowed and marked with a star, because the server cannot prove the player earned them (§15.7). A content-version change starts new boards.
+- **Reads:** `leaderboard_top` (a page, up to 100) and `leaderboard_my_rank`. Both are security-definer functions that return display names, never user ids, emails or Google names. `leaderboard_top` is open to signed-out readers.
+- **Names:** chosen by the player at joining, 2 to 16 characters, unique case-insensitively, no control characters and none of the characters < > & " ' ` or backslash, changeable once every ten minutes. There is no default name and no profanity list; the owner can ban a user in SQL (`leaderboard_ban`), which removes them from every board.
+- **Hide:** a hidden player's runs are still verified, but their name is not listed.
+- **Leave:** removes profile, entries and submissions; the account stays. **Delete my cloud data** (phase 1) deletes the auth user and, through `on delete cascade`, every leaderboard row.
+- **Where:** a Leaderboards block under Cloud save in Settings > Progress (design-system toggles and segmented controls, en and zh-Hant). It was the smallest place that needed no new hub tab, store or route; a dedicated tab is a follow-up.
+- The privacy page must name the leaderboard data (display name, verified results, submitted tapes kept until a verdict) before public sign-in.
+
+### 15.7 Anti-abuse, and what verification does not prove
+
+Enforced: the tape limits in §15.2; at most 3 submissions in flight, 20 an hour and 100 a day per user; five cheating-shaped rejections (`hash-mismatch`, `claim-mismatch`, `bad-tape`, `illegal-build`) in 24 hours block submission for the day; a global queue cap of 300; one tape cannot be submitted twice; all RLS is owner-only and the worker functions are executable by the service role alone.
+
+**Not proved.** The replay shows the sim produced this result from these inputs. It does not show a human supplied them: a bot or a tool-assisted run verifies. It does not show the player earned the claimed gear and tree: they come from the untrusted local save, so the server checks only that the build is legal under the content tables and the permanent-build clamps (R-22.8), and marks it on the board. It does not show the claimed hero was unlocked. A player who wants an unmistakably clean board can read the starred rows apart from the rest; a separate "no gear" board is a later option. Phase 2 therefore raises the cost of cheating from editing a save to writing a legal input script; it does not remove it.
+
+### 15.8 Daily seed (designed, not built)
+
+A daily board needs a shared seed. The server would expose `daily_seed()` (a hash of the UTC date and a server secret, as a u32) and the client a "Daily run" entry that starts a run with that seed; the claim would carry the date, `run_submit` would accept a seed only if it equals that date's seed within one day of now, and entries would gain a nullable `daily_date` in the primary key. The migration leaves room (nothing else changes) but ships none of it, because without the start flow it would be a board nobody can play (`AGENTS.md` §5).
+
+### 15.9 Operations
+
+1. Apply `backend/migrations/0002_leaderboards.sql` in the SQL editor, after 0001.
+2. Put `VITE_BUILD_ID=<git sha>` in the game's build environment.
+3. On the worker's machine copy `backend/verifier/verifier.env.example` to `verifier.env`, add the service-role key, then `BUILD_ID=<same sha> docker compose up -d --build` in `backend/verifier`. Run `docker compose run --rm verifier node backend/verifier/worker.mjs --self-test` first; it replays a recorded bot run with no network.
+4. Update the privacy page, then test with two accounts: join, play a short Survival run to death, watch the status line go from checking to verified.
+5. Watch `select status, count(*) from run_submissions group by 1` and the worker log. Ban with `select leaderboard_ban('<uuid>', true)`.
+
+### 15.10 Choices made on the owner's behalf
+
+Each is reversible in one place.
+
+1. Free-tier Supabase plus a worker on the owner's own machine, polling over HTTPS with the service-role key (no inbound port, no database password on the worker).
+2. Boards per content version, so balance changes reset boards rather than mix scores.
+3. Gear and tree are allowed and marked, not forbidden (§15.7).
+4. Auto-submit is on by default for a joined player, behind a toggle; joining is the consent step and needs a name.
+5. Survival counts deaths as well as wins; Classic counts victories only; abandoned runs are never ranked.
+6. Tapes are deleted at verdict; only the verdict and the replay's figures stay.
+7. Display names are unique and self-chosen, with no word filter; moderation is a ban switch.
+8. No daily board, Challenge board or per-map board in this build.
+9. The panel lives in Settings, not a new hub tab.
+
+### 15.11 Implementation notes (as built)
+
+- `src/app/replay/` holds the tape format, recorder and `replayTape`; the run driver records through the loop's step seam and a wrapper over the UI bridge; `RunLifecycle` hands the finished tape to the shell.
+- `backend/migrations/0002_leaderboards.sql` and its tests (`backend/test/run.sh` runs them on a plain Postgres with a Supabase stub; they are not in CI, which has no Postgres).
+- `backend/verifier/` (`verify.ts`, `worker.mjs`, `self-test.ts`, `docker-compose.yml`) and the `verifier` target in the root `Dockerfile`.
+- `services/cloud` gained `LeaderboardClient`; `app/cloud/leaderboard-controller.ts` implements the UI's `LeaderboardPort`; `ui/settings/leaderboard-panel.tsx` draws it.
+- The tape's discriminator field is `op`, not `kind`, because NS-1 reserves `kind` branches for content registries.

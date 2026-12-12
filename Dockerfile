@@ -48,3 +48,12 @@ RUN pnpm exec playwright install --with-deps chromium \
 USER node
 ENV CI=true
 CMD ["sh", "-c", "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run test:determinism && pnpm run build"]
+
+# --- verifier: the leaderboard verifier worker (`docs/design/17-backend-and-services.md` §15).
+# It replays submitted run tapes with this exact source, so build it from the same commit as the
+# live game and pass that commit as BUILD_ID (the client's VITE_BUILD_ID). Secrets come from the
+# environment at run time, never from the image.
+FROM dev AS verifier
+ARG BUILD_ID=dev
+ENV BUILD_ID=${BUILD_ID}
+CMD ["node", "backend/verifier/worker.mjs"]

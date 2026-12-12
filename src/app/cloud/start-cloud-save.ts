@@ -4,7 +4,11 @@
  */
 
 import { createSupabaseClient, readCloudConfig, type CloudSaveStore } from "@/services/cloud";
+import { CHARACTER_DEFS } from "@/content/creatures";
+import { CONTENT_VERSION } from "@/content/registry";
+import type { Locale } from "@/ui/root/kit";
 import { createCloudController, type CloudController } from "./cloud-controller";
+import { createLeaderboardController } from "./leaderboard-controller";
 
 const DEVICE_KEY = "horden-device-id";
 
@@ -25,6 +29,10 @@ export interface StartCloudSaveDeps {
   readonly isRunLive: () => boolean;
   readonly refreshProfile: () => Promise<void>;
   readonly refreshSettings: () => Promise<void>;
+  /** The player's language, for the leaderboard's notices. */
+  readonly locale: () => Locale;
+  /** A one-line, non-blocking message for the player. */
+  readonly notify: (text: string) => void;
   readonly env?: { VITE_SUPABASE_URL?: string; VITE_SUPABASE_ANON_KEY?: string };
 }
 
@@ -45,8 +53,23 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
   );
   if (config === undefined || !isSyncable(deps.save)) return undefined;
   const save = deps.save;
+  const client = createSupabaseClient(config);
+  const leaderboard = createLeaderboardController({
+    client,
+    contentVersion: CONTENT_VERSION,
+    heroes: CHARACTER_DEFS.map((def) => ({
+      id: def.id,
+      name: def.displayName,
+      nameZhHant: def.nameZhHant ?? def.displayName,
+    })),
+    locale: deps.locale,
+    notify: deps.notify,
+    storage: localStorage,
+    log: (entry) => console.warn("[leaderboard]", entry),
+  });
   const controller = createCloudController({
-    client: createSupabaseClient(config),
+    client,
+    leaderboard,
     save,
     storage: localStorage,
     deviceId: deviceId(localStorage),

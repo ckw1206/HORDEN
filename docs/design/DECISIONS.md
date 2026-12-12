@@ -3339,3 +3339,12 @@
 - **Supersedes:** `08` §2.4's Start rows, §2.5.1's "Sign in — not in this phase" strings and §10.2's skipped-in-tab-order row, only when cloud save is configured.
 - **Reversal:** unset the two variables, or revert the commit.
 
+
+## D-653: leaderboards are server-verified by replaying a recorded run tape
+
+- **Date:** 2026-12-11. **Source:** owner approval (2026-12-11) of the backend order; the owner, away, delegated the numbering and rate choices to the implementer's recommendation. **Design:** `17-backend-and-services.md` §15 to §15.11.
+- **Decision:** The client records each unmodified run as a tape (header, `stepSimulation` calls with their input frames, UI commands) and, for a signed-in player who has joined, submits it with a claim. A worker on the owner's machine replays it headlessly with the game's own source and writes only the replay's figures to the board. Boards are per mode, hero, difficulty and content version; Classic ranks the fastest verified victory, Survival the highest verified score. Names are self-chosen and unique; a player can hide or leave. Cloud saves are never ranked.
+- **Why:** a replay is the only check that does not trust the browser, and the sim is already deterministic and headless (R-16.1 to R-16.8). A tape is small (about 12 bytes a tick, gzip) and replays about 40 times faster than real time.
+- **Limits stated, not hidden:** a verified run was produced by the sim from those inputs, not necessarily by a human, and its gear and tree come from the untrusted save, so builds are checked for legality and starred (`17` §15.7).
+- **Not decided here:** daily seed boards (designed in §15.8, not built), Challenge and map boards, a hub tab for the boards, telemetry and co-op.
+- **Reversal:** do not apply `0002_leaderboards.sql`, or stop the worker (submissions queue and nothing ranks); the client records only when cloud save is configured and submits only for a joined player. Local saves are unaffected.

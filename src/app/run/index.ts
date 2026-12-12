@@ -9,7 +9,7 @@ export { createHitFlashSink } from "./hit-flash-sink";
 export type { HitFlashSink } from "./hit-flash-sink";
 export type { RunDriver, RunDriverDeps } from "./run-driver";
 export { createRunLifecycle } from "./run-lifecycle";
-export type { RunLifecycle, RunLifecycleDeps } from "./run-lifecycle";
+export type { RecordedRun, RunLifecycle, RunLifecycleDeps } from "./run-lifecycle";
 export { createRunSurface } from "./run-surface";
 export type { RunSurface, RunSurfaceUi } from "./run-surface";
 export { foldCharacterRank, NOTICE_KEEP_FAILED, NOTICE_RANK_NOT_SAVED } from "./run-settlement";

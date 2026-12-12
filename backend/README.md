@@ -1,4 +1,4 @@
-# HORDEN backend (phase 1: cloud save)
+# HORDEN backend (phase 1: cloud save, phase 2: leaderboards)
 
 Design: `docs/design/17-backend-and-services.md`. Decision: `D-651`.
 
@@ -18,3 +18,24 @@ Design: `docs/design/17-backend-and-services.md`. Decision: `D-651`.
 ## Secrets
 
 Only the project URL and anon key go in the client. The database password and any service-role key never enter the repo, the bundle or chat.
+
+## Leaderboards (phase 2, D-653)
+
+Design: `docs/design/17-backend-and-services.md` §15.
+
+1. Apply `migrations/0002_leaderboards.sql` in the SQL editor, after 0001.
+2. Set `VITE_BUILD_ID` to the git commit in the game's build environment (tapes carry it so a game update does not look like cheating).
+3. Start the verifier on your own machine (Mac M4 or the GB10); it only makes outbound HTTPS calls:
+
+   ```text
+   cd backend/verifier
+   cp verifier.env.example verifier.env      # add SUPABASE_SERVICE_ROLE_KEY; never commit this file
+   export BUILD_ID=$(git rev-parse HEAD)      # the commit the live game was built from
+   docker compose run --rm verifier node backend/verifier/worker.mjs --self-test   # no network, prints a verdict
+   docker compose up -d --build
+   docker compose logs -f
+   ```
+
+4. Order for a release: start the new worker first, then publish the game. Tapes recorded by an older game come back `stale`, not rejected.
+5. Moderation (SQL editor): `select public.leaderboard_ban('<user uuid>', true);`. Queue health: `select status, count(*) from public.run_submissions group by 1;`.
+6. SQL tests, on any Postgres you run: `PGHOST=... PGPORT=... PGUSER=postgres backend/test/run.sh` (applies a Supabase stub, 0001, 0002, then `leaderboards.test.sql`).

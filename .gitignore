@@ -54,3 +54,6 @@ Thumbs.db
 .claude/
 __pycache__/
 *.pyc
+
+# leaderboard verifier secrets
+backend/verifier/verifier.env
