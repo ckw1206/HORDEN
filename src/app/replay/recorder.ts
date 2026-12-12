@@ -19,6 +19,8 @@ import {
 
 export interface RunRecorder {
   step(dt: number, frame: InputFrame): void;
+  /** Latch co-op player `player`'s (1 to 3) frame for the steps that follow (D-672). */
+  coFrame(player: number, frame: InputFrame): void;
   command(cmd: TapeCommand): void;
   /** Mark the run unrankable (a dev override, a scripted scene, an over-long run). */
   taint(): void;
@@ -51,6 +53,10 @@ export function createRunRecorder(init: RunRecorderInit): RunRecorder {
       if (tainted || sealedHash !== null) return;
       writer.step(dt, frame);
       if (writer.ticks > TAPE_LIMITS.maxTicks) tainted = true;
+    },
+    coFrame(player, frame) {
+      if (tainted || sealedHash !== null) return;
+      writer.coFrame(player, frame);
     },
     command(cmd) {
       if (!tainted && sealedHash === null) writer.command(cmd);

@@ -8,6 +8,7 @@
 import type { ContentRegistry } from "@/content/registry";
 import type { EventSink } from "@/core/contracts";
 import type { UpgradeDefId } from "@/core/ids";
+import type { InputFrame } from "@/core/input";
 import { stepSimulation, type RunResult } from "@/sim";
 import { stateHash } from "@/sim/hash";
 import { createRunSim, loadRunContent } from "../run/create-run-sim";
@@ -64,6 +65,7 @@ export function replayTape(
         ...(h.challengeId === undefined ? {} : { challengeId: h.challengeId }),
         ...(h.mapId === undefined ? {} : { mapId: h.mapId }),
         runSeed: h.runSeed,
+        ...(h.playerCount === undefined ? {} : { playerCount: h.playerCount }),
       },
       content,
       DROP,
@@ -81,11 +83,16 @@ export function replayTape(
     onResumed: () => {},
     restart: () => {},
   });
+  const coFrames: InputFrame[] = [];
   let n = 0;
   for (const event of tape.events) {
     if ((n++ & 1023) === 0 && isCancelled()) break;
+    if (event.op === "co") {
+      coFrames[event.player - 1] = event.frame;
+      continue;
+    }
     if (event.op === "step") {
-      stepSimulation(sim, event.dt, event.frame);
+      stepSimulation(sim, event.dt, event.frame, coFrames);
       continue;
     }
     const cmd = event.cmd;
