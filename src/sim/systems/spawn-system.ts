@@ -50,6 +50,8 @@
  * live path to the cap in both directions.
  */
 
+import { LIVING_PLAYER_SCRATCH, collectLivingPlayers, playerHandleOf } from "../player";
+import { COOP_SPAWN_RATE_PER_EXTRA_PLAYER, coopMultiplier } from "@/content/balance";
 import { ENEMY_DEFS } from "@/content/enemies";
 import { onTuningApplied } from "@/content/tuning";
 import type { RegionWeightKey } from "@/content/keys";
@@ -320,6 +322,11 @@ function drainStuckReleases(sim: Sim): void {
   }
 }
 
+/** D-672: which living player (of `living`) anchors wave `waveIndex`; Knuth's multiplicative mix. */
+export function waveAnchorIndex(waveIndex: number, living: number): number {
+  return (Math.imul(waveIndex + 1, 2654435761) >>> 0) % living;
+}
+
 /**
  * `R-26.4` — the `R-11.16` column the stage's region names for its waves, or `undefined` for the
  * column of the region index. Survival never names one.
@@ -352,6 +359,17 @@ export const SpawnSystem: SystemDef = {
     // `R-11.15`: the ring is centred on the player, so the director reads the live position.
     worldView.playerX = world.progression.playerX;
     worldView.playerZ = world.progression.playerZ;
+    // D-680: with co-op players the ring anchors on one living player, picked per wave by a
+    // fixed integer mix of the wave index (deterministic, no random draw, so no stream shifts).
+    if (world.progression.coPlayers.length > 0) {
+      const lead = playerHandleOf(world);
+      const living = lead === undefined ? 0 : collectLivingPlayers(world, lead);
+      if (living > 0) {
+        const pick = LIVING_PLAYER_SCRATCH[waveAnchorIndex(world.stage.waveIndex, living)]!;
+        worldView.playerX = pick.x;
+        worldView.playerZ = pick.z;
+      }
+    }
     // `R-11.5`'s level term is read here, at order 300, and `run.level` is
     // incremented by `ExperienceSystem` at order 1125 — so this assignment sees
     // **last** tick's level, one tick stale. That is the same ordering class as
@@ -371,7 +389,9 @@ export const SpawnSystem: SystemDef = {
     worldView.roundIndex = world.round.roundIndex;
     worldView.eventSpawnMult = world.round.eventSpawnMult;
     // `R-1.20`: the challenge's spawn-rate factor, a frozen run constant.
-    worldView.spawnRateMult = world.progression.challenge.spawnRateMult;
+    worldView.spawnRateMult =
+      world.progression.challenge.spawnRateMult *
+      coopMultiplier(1 + world.progression.coPlayers.length, COOP_SPAWN_RATE_PER_EXTRA_PLAYER);
     // `R-26.4`: a Classic region may name the `R-11.16` column its waves draw from.
     worldView.weightColumn = regionWeightColumn(world.stage);
     // `R-11.15`, `R-18.3`: the ring is tested against the loaded region, never an empty arena.

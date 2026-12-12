@@ -25,6 +25,8 @@
  * Nothing here reads a clock.
  */
 
+import { COOP_BOSS_HEALTH_PER_EXTRA_PLAYER, coopMultiplier } from "@/content/balance";
+import { LIVING_PLAYER_SCRATCH, collectLivingPlayers, coPlayerCount } from "../player";
 import { STREAM_SIM } from "@/core/rng";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
@@ -321,9 +323,15 @@ export function startBossEncounter(
   bossHandle: EntityHandle,
 ): BossEncounter {
   const scaled = scaleBossStats(def.baseMaxHealth, def.baseDamage, d);
+  // D-672: a boss in a co-op run carries more health per extra player; solo multiplies by 1.
+  const players =
+    1 +
+    ((world as { progression?: { coPlayers?: readonly unknown[] } }).progression?.coPlayers
+      ?.length ?? 0);
+  const maxHealth = scaled.maxHealth * coopMultiplier(players, COOP_BOSS_HEALTH_PER_EXTRA_PLAYER);
   const encounter: BossEncounter = {
     def,
-    fsm: createBossFsmState(def, scaled.maxHealth),
+    fsm: createBossFsmState(def, maxHealth),
     arena: createArenaState(),
     rewards: createBossRewardState(),
     playerHandle,
@@ -398,8 +406,8 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
   // the iteration under us, and the store must not be mutated while we walk it.
   const claimed = claimsOf(store);
   const transform = transformViewOf(sim);
-  const playerX = sim.world.progression.playerX;
-  const playerZ = sim.world.progression.playerZ;
+  const leadX = sim.world.progression.playerX;
+  const leadZ = sim.world.progression.playerZ;
   // Enemy rows include the bosses themselves; the adds' ceiling is everything else.
   const nonBossAlive = Math.max(0, enemiesAlive(sim.world) - store.size);
   // A world with no `Enemy` store has no count to reconcile against (a bare test
@@ -412,6 +420,26 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
     const encounter = claimed[i]!;
     const bossHandle = claimedHandles[i]!;
     const { def, fsm } = encounter;
+    // D-672: the boss fights the nearest living player (the lead, alone in a solo run).
+    let playerX = leadX;
+    let playerZ = leadZ;
+    if (coPlayerCount(sim.world.progression) > 0) {
+      const bossAt = transform?.xzOf(idx(bossHandle), distanceScratch) === true;
+      const living = collectLivingPlayers(sim.world, encounter.playerHandle);
+      let best = Infinity;
+      for (let p = 0; p < living; p += 1) {
+        const v = LIVING_PLAYER_SCRATCH[p]!;
+        const d = bossAt
+          ? (v.x - distanceScratch.x) * (v.x - distanceScratch.x) +
+            (v.z - distanceScratch.z) * (v.z - distanceScratch.z)
+          : p;
+        if (d < best) {
+          best = d;
+          playerX = v.x;
+          playerZ = v.z;
+        }
+      }
+    }
 
     // R-12.12: adds are ordinary enemies once drained, so the boss cannot have more
     // of them alive than the world has non-boss enemies. This is what lets the

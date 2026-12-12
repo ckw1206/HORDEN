@@ -52,7 +52,7 @@ import {
   runBasicAttackIntervalFactor,
   runSkillCooldownFactor,
 } from "../progression/derived-stats";
-import { CONTROLLER_STUNNED } from "../player";
+import { CONTROLLER_STUNNED, isPlayerDown } from "../player";
 import type { PlayerStore } from "../combat";
 import { idx } from "@/core/ecs";
 import { gatherHostiles } from "../systems/ability-targets";
@@ -460,7 +460,8 @@ function casterUsable(sim: Sim, index: number): boolean {
   const players = sim.world.stores.byName.get("Player") as PlayerStore | undefined;
   const state = players?.getField(idx(handle), "controllerState") ?? 0;
   if ((state & CONTROLLER_STUNNED) !== 0) return false;
-  return sim.world.progression.coPlayers.length === 0 || handleIsAlive(sim, handle);
+  const run = sim.world.progression;
+  return run.coPlayers.length === 0 || (!isPlayerDown(run, index) && handleIsAlive(sim, handle));
 }
 
 function anyCasterUsable(sim: Sim): boolean {

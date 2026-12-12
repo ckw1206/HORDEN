@@ -55,6 +55,7 @@ import {
   solidsFor,
   stepPlayerKinematics,
   PLAYER_LIMIT,
+  isPlayerDown,
   type KinematicBody,
   type KinematicEnv,
 } from "@/sim/player";
@@ -188,8 +189,15 @@ export const PlayerMovementSystem: SystemDef = {
       const slot = playerSlots[k]!;
       const body = k === 0 ? run : run.coPlayers[k - 1];
       if (body === undefined) break;
-      const frame =
-        k === 0 ? input : held ? NEUTRAL_CO_INPUT : (sim.coInputs[k - 1] ?? NEUTRAL_CO_INPUT);
+      // A downed player (D-672) stands still; so does any co-op player during level-up grace.
+      const down = isPlayerDown(run, k);
+      const frame = down
+        ? NEUTRAL_CO_INPUT
+        : k === 0
+          ? input
+          : held
+            ? NEUTRAL_CO_INPUT
+            : (sim.coInputs[k - 1] ?? NEUTRAL_CO_INPUT);
       stepOnePlayer(sim, players, slot, rowSnapshots[k]!, body, frame, styleKey, style);
     }
   },

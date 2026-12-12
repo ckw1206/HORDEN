@@ -256,6 +256,11 @@ export interface RunProgression {
    */
   coPlayers: CoPlayerPosition[];
   /**
+   * Co-op (D-672): per player, `-1` while up and the revive progress in ticks while downed; empty
+   * for a solo run (hashed only when non-empty). Index 0 is the lead player.
+   */
+  coDown: number[];
+  /**
    * The player's horizontal velocity carried across ticks, m/s (`R-3.2`'s
    * `v' = moveTowards(v, vTarget, rate × dt)` needs the previous `v`). Written
    * only by `PlayerMovementSystem`. Per-run state lives on the world, never at
@@ -349,6 +354,7 @@ export function createRunProgression(challenge: ResolvedChallenge = NO_CHALLENGE
     playerY: 0,
     playerZ: 0,
     coPlayers: [],
+    coDown: [],
     playerVelX: 0,
     playerVelZ: 0,
     playerVelY: 0,

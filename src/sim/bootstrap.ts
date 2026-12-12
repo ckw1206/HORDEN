@@ -724,6 +724,10 @@ export function bootstrapSim(deps: SimDeps): World {
     world.progression.buildEntries = config.buildEntries;
   }
   world.progression.coPlayers = createCoPlayers(config.playerCount ?? 1);
+  world.progression.coDown =
+    world.progression.coPlayers.length === 0
+      ? []
+      : new Array<number>(1 + world.progression.coPlayers.length).fill(-1);
   placeCoPlayers(world.progression, {
     x: world.progression.playerX,
     y: world.progression.playerY,

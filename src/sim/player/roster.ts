@@ -29,6 +29,7 @@ export const PLAYER_LIMIT = 4;
 export const CO_PLAYER_START_SPACING_M = 1.5;
 
 interface RosterRun {
+  coDown?: number[];
   playerX: number;
   playerY: number;
   playerZ: number;
@@ -113,4 +114,74 @@ export function nearestPlayer(run: RosterRun, x: number, z: number): number {
 
 function sq(v: number): number {
   return v * v;
+}
+
+/** One player as the boss and ability code see it: its index, entity handle and position. */
+export interface PlayerView {
+  index: number;
+  handle: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Reusable views for {@link collectLivingPlayers}; never read across calls. */
+export const LIVING_PLAYER_SCRATCH: PlayerView[] = [];
+for (let i = 0; i < PLAYER_LIMIT; i += 1) {
+  LIVING_PLAYER_SCRATCH.push({ index: i, handle: 0, x: 0, y: 0, z: 0 });
+}
+
+interface LivingWorld {
+  readonly progression: RosterRun;
+  readonly stores: { readonly byName: { get(name: string): unknown } };
+}
+
+/**
+ * The players still up, in index order, written into {@link LIVING_PLAYER_SCRATCH}; returns the
+ * count. A solo run always reports its one player (its death ends the run, so nothing reads this
+ * after), which keeps every solo path exactly as before.
+ */
+export function collectLivingPlayers(world: LivingWorld, firstHandle: number): number {
+  const run = world.progression;
+  const health = world.stores.byName.get("Health") as
+    { peek(h: number): { readonly health: number } | undefined } | undefined;
+  let n = 0;
+  const total = 1 + run.coPlayers.length;
+  for (let k = 0; k < total; k += 1) {
+    const handle = k === 0 ? firstHandle : run.coPlayers[k - 1]!.handle;
+    if (total > 1) {
+      const record = health?.peek(handle);
+      if (record === undefined || record.health <= 0) continue;
+      if (isPlayerDown(run, k)) continue;
+    }
+    const view = LIVING_PLAYER_SCRATCH[n]!;
+    view.index = k;
+    view.handle = handle;
+    if (k === 0) {
+      view.x = run.playerX;
+      view.y = run.playerY;
+      view.z = run.playerZ;
+    } else {
+      const p = run.coPlayers[k - 1]!;
+      view.x = p.playerX;
+      view.y = p.playerY;
+      view.z = p.playerZ;
+    }
+    n += 1;
+  }
+  return n;
+}
+
+/** Whether player `index` is downed and waiting for a revive (co-op only). */
+export function isPlayerDown(run: { readonly coDown?: readonly number[] }, index: number): boolean {
+  const state = run.coDown?.[index];
+  return state !== undefined && state >= 0;
+}
+
+/**
+ * The number of co-op players beyond the first. Tolerates a hand-built progression stub that
+ * predates the field (a bare test world), which reads as a solo run.
+ */
+export function coPlayerCount(run: object): number {
+  return (run as { coPlayers?: readonly unknown[] }).coPlayers?.length ?? 0;
 }

@@ -13,6 +13,10 @@ export { PLAYER_INITIAL_ROW, allocatePlayerEntity, playerHandleOf } from "./play
 export type { PlayerWorldSlice } from "./player-entity";
 export {
   CO_PLAYER_START_SPACING_M,
+  LIVING_PLAYER_SCRATCH,
+  coPlayerCount,
+  collectLivingPlayers,
+  isPlayerDown,
   PLAYER_LIMIT,
   createCoPlayers,
   nearestPlayer,
@@ -20,7 +24,7 @@ export {
   playerCount,
   readPlayerPosition,
 } from "./roster";
-export type { CoPlayerPosition } from "./roster";
+export type { CoPlayerPosition, PlayerView } from "./roster";
 export { healPlayer, playerIsDowned, syncPlayerMaxHealth } from "./player-stats";
 export { DASH_STYLES, validateDashStyle } from "./dash-styles";
 export type { DashStyle } from "./dash-styles";

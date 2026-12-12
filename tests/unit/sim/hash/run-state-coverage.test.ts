@@ -197,6 +197,9 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
   playerZ: (run) => {
     run.playerZ += 1;
   },
+  coDown: (run) => {
+    run.coDown = [-1, 5];
+  },
   coPlayers: (run) => {
     run.coPlayers = [
       {
