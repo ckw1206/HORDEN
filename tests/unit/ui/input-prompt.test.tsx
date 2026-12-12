@@ -91,7 +91,7 @@ interface Site {
   readonly glyph: string;
   /** The test id that carries the prompt, when the site gives it one. */
   readonly testId?: string;
-  /** `false`: a menu outside a run, not pad-driven until P2, so it keeps the keycap under the pad (R-33.6). */
+  /** `false`: a menu the pad does not drive yet, so it keeps the keycap under the pad (R-33.6). */
   readonly driven?: false;
 }
 
@@ -203,7 +203,6 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Camp Begin run",
-    driven: false,
     render: () =>
       renderToStaticMarkup(
         <CampView
@@ -224,14 +223,12 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Start Play",
-    driven: false,
     render: () => renderToStaticMarkup(<StartScreen onPlay={noop} />),
     keycap: /data-testid="start-play"[\s\S]*?>Enter<\/kbd>/,
     glyph: "letters-bottom",
   },
   {
     name: "Boot Retry",
-    driven: false,
     render: () =>
       renderToStaticMarkup(
         <BootScreenView status="failed" message="x" onRetry={noop} onBack={noop} />,
@@ -241,7 +238,6 @@ const SITES: readonly Site[] = [
   },
   {
     name: "Boot Back",
-    driven: false,
     render: () =>
       renderToStaticMarkup(
         <BootScreenView status="loading" message="" onRetry={noop} onBack={noop} />,
@@ -354,10 +350,6 @@ describe("R-33.11 every key site switches live with the active method", () => {
     for (const locale of ["en-US", "zh-Hant-TW"] as const) {
       patchInput({ ...KB, locale });
       const html = renderToStaticMarkup(<ControlsList locale={locale} />);
-      const qualifier =
-        locale === "en-US"
-          ? "in a run · other menus: not in this phase"
-          : "冒險中 · 其他選單：本階段未提供";
       for (const [id, glyph] of [
         ["confirm", "letters-bottom"],
         ["back", "letters-right"],
@@ -366,14 +358,11 @@ describe("R-33.11 every key site switches live with the active method", () => {
           html,
         )![1]!;
         expect(cell, `${locale} ${id}`).toContain(`data-glyph="${glyph}"`);
-        expect(cell, `${locale} ${id}`).toContain(qualifier);
+        // D-669: the pad drives every menu, so the cell carries no "where" qualifier.
+        expect(cell, `${locale} ${id}`).not.toContain("hz-control-word");
         expect(cell, `${locale} ${id}`).not.toContain("hz-glyph-unbound");
         expect(cell, `${locale} ${id}`).not.toMatch(/not bound|未設定/);
       }
-      // A row the pad drives everywhere carries no qualifier.
-      expect(/data-testid="control-jump-pad">([\s\S]*?)<\/dd>/.exec(html)![1]).not.toContain(
-        qualifier,
-      );
     }
   });
 
@@ -478,24 +467,34 @@ describe("R-33.11 InputPrompt behaviour", () => {
 
   it("R-33.6: flipping padDriven in the one table flips the prompt, and nothing else", () => {
     const table = ACTION_BINDINGS as Record<ActionId, ActionBinding>;
-    const before = table.confirm;
+    const before = table.allocate;
     patchInput(PAD);
     try {
-      expect(prompt({ action: "confirm" })).toMatch(/<kbd/);
-      table.confirm = { ...before, padDriven: "all" };
-      expect(prompt({ action: "confirm" })).toContain("data-glyph=");
+      expect(prompt({ action: "allocate" })).toMatch(/<kbd/);
+      table.allocate = { ...before, padDriven: "all" };
+      expect(prompt({ action: "allocate" })).toContain("data-glyph=");
     } finally {
-      table.confirm = before;
+      table.allocate = before;
     }
   });
 
   it("R-33.6: an in-run action draws a glyph inside a run and its keycap outside one", () => {
     patchInput(PAD);
-    for (const action of ["confirm", "back"] as const) {
-      expect(prompt({ action }), action).toContain('data-prompt="keyboard-mouse"');
-      const inRun = prompt({ action, inRun: true });
-      expect(inRun, action).toContain("data-glyph=");
-      expect(inRun, action).not.toContain("not bound");
+    const table = ACTION_BINDINGS as Record<ActionId, ActionBinding>;
+    const before = { confirm: table.confirm, back: table.back };
+    // No action is "in-run" only today, so mark two so for this check.
+    table.confirm = { ...before.confirm, padDriven: "in-run" };
+    table.back = { ...before.back, padDriven: "in-run" };
+    try {
+      for (const action of ["confirm", "back"] as const) {
+        expect(prompt({ action }), action).toContain('data-prompt="keyboard-mouse"');
+        const inRun = prompt({ action, inRun: true });
+        expect(inRun, action).toContain("data-glyph=");
+        expect(inRun, action).not.toContain("not bound");
+      }
+    } finally {
+      table.confirm = before.confirm;
+      table.back = before.back;
     }
     // An action the pad does not drive anywhere stays a keycap in a run too.
     expect(prompt({ action: "rosterNext", inRun: true })).toContain('data-prompt="keyboard-mouse"');

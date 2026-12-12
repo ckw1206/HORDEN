@@ -13,6 +13,7 @@ export {
   isActionId,
   keyBinds,
   padBinds,
+  padMenuMove,
   padTabStep,
 } from "./action-bindings";
 export type { ActionBinding, ActionId, PadDriven } from "./action-bindings";
