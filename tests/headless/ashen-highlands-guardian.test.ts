@@ -19,7 +19,7 @@ import { PlayBot, driveRun } from "../harness/play-bot";
  * 9 and 11 of 1 to 12 then reached region 3. Re-scanned after Thunderfall joined the Mage's pool
  * and Shock became paralysis (D-661, D-662): seed 5 was the lowest of 1 to 8 that reached region 3. D-651's Ember Mote and Flame Nova changes moved it: seed 1 now reaches both gates.
  */
-const SEED = 7;
+const SEED = 1;
 const MAX_TICKS = 100_000;
 
 function playToFinalBoss(seed: number) {

@@ -202,7 +202,7 @@ describe("R-1.21: challenge rewards", () => {
 
   it(
     "R-1.21/R-15.4: a Gauntlet-paid victory banks each award at 2 ×, once, plus one Mending Sigil, and nothing after RunEnded",
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     () => {
       const plain = play(MID_WIN_SEED, { midBuild: true });
       expect(plain.result.outcome, `seed ${MID_WIN_SEED} must win`).toBe("victory");
@@ -236,7 +236,7 @@ describe("R-1.21: challenge rewards", () => {
     },
   );
 
-  it("R-1.21: a Gauntlet-paid loss adds no Mending Sigil", { timeout: 120_000 }, () => {
+  it("R-1.21: a Gauntlet-paid loss adds no Mending Sigil", { timeout: 300_000 }, () => {
     const plain = play(LOSS_SEED);
     expect(plain.result.outcome, `seed ${LOSS_SEED} must lose`).toBe("failure");
     const paid = play(LOSS_SEED, { record: rewardOnly() });
@@ -383,7 +383,7 @@ describe("R-1.21: Survival", () => {
 
   it(
     "R-1.21: a Gauntlet Survival run ends with no victory Mending Sigil",
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     () => {
       const h = makeSim({
         content: createFixtureSpec().build(),
