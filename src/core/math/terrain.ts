@@ -93,3 +93,17 @@ export function sampleTerrain(grid: TerrainGrid, x: number, z: number): number {
   const bottom = c + (d - c) * fx;
   return top + (bottom - top) * fz;
 }
+
+/**
+ * `sampleTerrain` that writes the height to `out[at]` instead of returning it, for per-frame render
+ * code that must not box a heap number per call.
+ */
+export function sampleTerrainInto(
+  grid: TerrainGrid,
+  x: number,
+  z: number,
+  out: Float64Array,
+  at: number,
+): void {
+  out[at] = sampleTerrain(grid, x, z);
+}

@@ -32,7 +32,7 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import type { InputFrame } from "@/core/input";
 import type { UiProjection } from "@/core/contracts";
 
-const SEED = 2;
+const SEED = 1;
 const DEATH_SEED = 0xc1a5_51c0;
 const PLAYER_SLOT = 1;
 
