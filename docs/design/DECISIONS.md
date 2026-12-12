@@ -3379,3 +3379,11 @@
 - **Why DOM focus, not a per-screen handler:** every menu is plain buttons, radios and sliders, so one geometric rule covers them and any later screen; a per-screen handler would repeat the pause and level-up menus' bespoke handlers eight times. The cost: a control the layout hides behind another is reached by position, not by a hand-written order.
 - **Not built:** `rosterPrev` and `rosterNext` keep the keyboard's arrows and stay unbound on the pad (the d-pad moves focus, and the roster cards are focusable); the settings dropdown (a native select) is not stepped by the pad.
 - **Reversal:** revert the commit; the two bindings go back to `"in-run"`.
+
+## D-670: The gameplay keyboard keys rebind
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): add key rebinding to the UI phase. **Supersedes:** the read-only Controls list of `08` §10.4.
+- **Decision:** Settings > Controls has a "Change keys" block for the seven gameplay actions with one key each: move forward, left, back and right, jump, dash and the ultimate. Choose Change, press a key; Esc cancels. A key another action holds is swapped (that action takes the key this one had), so no key is shared or left unbound; a key a menu owns (Esc, Enter, Tab, the arrows, P, the digits) is refused with a line saying so. Reset keys restores the defaults. The keys are saved as `settings.keyBindings`, an action id to `KeyboardEvent.code` for the actions moved off their default, additive and omitted while empty (no `saveVersion` bump); the validator keeps only bindable, unique, non-default keys of rebindable actions. `applyKeyOverrides` edits the one bindings table in place and bumps a counter; the input service rebuilds its key map on the counter, so a key changed from the pause menu works at once, and every prompt (HUD, hints, Controls list) redraws from the table.
+- **Why only these:** the menu keys are the same on every screen and a rebound menu key could strand a player in a dialog; the card picks, reroll, banish and skip are menu keys of the level-up screen. The pad is not rebound: its layout is fixed (`08` §10.4), and a glyph on a prompt must match the button.
+- **Not built:** second keys per action, mouse buttons, and rebinding the pad.
+- **Reversal:** revert the commit; a saved `keyBindings` is then dropped as an unknown key on load.

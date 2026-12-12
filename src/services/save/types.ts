@@ -316,6 +316,8 @@ export interface SettingsDoc {
   cameraDistance: number;
   /** sorted unique content ids the Bestiary has seen, D-667 (additive, omitted while empty). */
   bestiarySeen?: string[];
+  /** action id to `KeyboardEvent.code`, rebindable actions only, D-670 (additive, omitted while empty). */
+  keyBindings?: Record<string, string>;
   /** closed set; the graphics tier, D-666 (additive, omitted while `auto`). */
   graphicsQuality?: GraphicsQuality;
   /** off-screen threat markers, D-666 (additive, omitted while on). */

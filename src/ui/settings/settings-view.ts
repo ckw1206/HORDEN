@@ -167,6 +167,8 @@ export interface SettingsActions {
   setDifficulty(value: RunDifficulty): void;
   setLocale(value: Locale): void;
   setHighContrastHud(value: boolean): void;
+  /** D-670: the keyboard keys by action; an empty record is the defaults. */
+  setKeyBindings(value: Readonly<Record<string, string>>): void;
   /** `R-31.2`: a slider position in `[0, 1]`; applied live and saved. */
   setMasterVolume(value: number): void;
   setMusicVolume(value: number): void;
@@ -206,6 +208,7 @@ export function createSettingsActions(store: SettingsStore, port: SettingsPort):
     setDifficulty: (value) => apply({ difficulty: value }),
     setLocale: (value) => apply({ locale: value }),
     setHighContrastHud: (value) => apply({ highContrastHud: value }),
+    setKeyBindings: (value) => apply({ keyBindings: { ...value } }),
     setMasterVolume: (value) => apply({ masterVolume: clampVolume(value) }),
     setMusicVolume: (value) => apply({ musicVolume: clampVolume(value) }),
     setSfxVolume: (value) => apply({ sfxVolume: clampVolume(value) }),

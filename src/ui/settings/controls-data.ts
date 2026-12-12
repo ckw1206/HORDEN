@@ -1,7 +1,7 @@
 /**
- * `ui/settings/controls-data` — the read-only Controls list (`08` §11.1, §10.2), the last
- * part of the Controls section. The key map and the controller layout are fixed at these
- * defaults and are not rebindable in this phase (`08` §10.4). `INTERACT` is not listed: no MVP action consumes it (`08` §10.2, §2.4), and
+ * `ui/settings/controls-data` — the Controls list (`08` §11.1, §10.2), the last part of the
+ * Controls section. The controller layout and the menu keys are fixed; the gameplay keys
+ * rebind (D-670), and the list draws whatever the bindings table holds now. `INTERACT` is not listed: no MVP action consumes it (`08` §10.2, §2.4), and
  * lock-on deferred (`01` Deferred item 16) is not listed either. The
  * start-screen rows of §10.2 belong to the start screen and are not repeated here. The
  * zh-Hant-TW strings are drafts awaiting the owner's ratification.
@@ -32,7 +32,23 @@ export interface ControlBinding {
 export const CONTROLS_CATALOG = defineCatalog(
   {
     heading: "Controls",
-    note: "Read-only: keys and buttons cannot be rebound in this version.",
+    note: "Keys for moving, jumping, dashing and the ultimate can be changed below. Menu keys and the controller layout are fixed.",
+    rebindHeading: "Change keys",
+    rebindChange: "Change",
+    rebindListening: "Press a key… (Esc cancels)",
+    rebindReset: "Reset keys to default",
+    rebindReserved: "{key} belongs to the menus. Pick another key.",
+    rebindSwapped: "{action} is now {key}. {other} took the key it had.",
+    rebindDone: "{action} is now {key}.",
+    rebindCancelled: "Left as it was.",
+    rebindWasReset: "Keys are back to default.",
+    actionMoveForward: "Move forward",
+    actionMoveLeft: "Move left",
+    actionMoveBack: "Move back",
+    actionMoveRight: "Move right",
+    actionJump: "Jump",
+    actionDash: "Dash",
+    actionUltimate: "Ultimate",
     colKeyboard: "Keyboard and mouse",
     colController: "Controller",
     padMove: "Left stick",
@@ -76,7 +92,23 @@ export const CONTROLS_CATALOG = defineCatalog(
   },
   {
     heading: "操作",
-    note: "唯讀：此版本無法重新設定按鍵或按鈕。",
+    note: "移動、跳躍、衝刺與終極技的按鍵可在下方更改。選單按鍵與控制器配置固定不變。",
+    rebindHeading: "更改按鍵",
+    rebindChange: "更改",
+    rebindListening: "請按下按鍵…（Esc 取消）",
+    rebindReset: "按鍵恢復預設",
+    rebindReserved: "{key} 為選單專用，請改選其他按鍵。",
+    rebindSwapped: "{action} 現為 {key}，{other} 改用原本的按鍵。",
+    rebindDone: "{action} 現為 {key}。",
+    rebindCancelled: "維持原狀。",
+    rebindWasReset: "按鍵已恢復預設。",
+    actionMoveForward: "向前移動",
+    actionMoveLeft: "向左移動",
+    actionMoveBack: "向後移動",
+    actionMoveRight: "向右移動",
+    actionJump: "跳躍",
+    actionDash: "衝刺",
+    actionUltimate: "終極技",
     colKeyboard: "鍵盤與滑鼠",
     colController: "控制器",
     padMove: "左搖桿",

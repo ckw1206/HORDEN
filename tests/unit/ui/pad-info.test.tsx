@@ -31,7 +31,7 @@ function rig() {
   const frames: ((now: number) => void)[] = [];
   const pump = mountPadPump({
     devices,
-    settingsStore: createSettingsStore({ locale: "en-US" } as SettingsModel),
+    settingsStore: createSettingsStore({ locale: "en-US", keyBindings: {} } as SettingsModel),
     runMounted: () => false,
     requestFrame: (cb) => frames.push(cb),
     cancelFrame: () => undefined,

@@ -9,6 +9,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingsModel } from "@/core/contracts";
 import { LocaleMenu, missingKeys } from "@/ui/root/kit";
+import { KeyRebinder } from "@/ui/settings/key-rebinder";
 import {
   CAM_SENSITIVITY_RANGE,
   CONTROLS_CATALOG,
@@ -38,6 +39,7 @@ const BASE: SettingsModel = {
   cameraDistance: 1,
   armorySeenUid: -1,
   bestiarySeen: [],
+  keyBindings: {},
   graphicsQuality: "auto",
   threatMarkers: true,
   lowHealthWarning: true,
@@ -53,7 +55,7 @@ const BASE: SettingsModel = {
 
 type El = ReactElement<Record<string, unknown>>;
 
-/** Expand function components (the language menu stays a leaf) and collect elements in order. */
+/** Expand function components (the language menu and the key rebinder, which hold state, stay leaves) and collect elements in order. */
 function hostElements(node: ReactNode): El[] {
   const out: El[] = [];
   const walk = (n: ReactNode): void => {
@@ -63,7 +65,7 @@ function hostElements(node: ReactNode): El[] {
     }
     if (typeof n !== "object" || n === null || !("props" in n)) return;
     const el = n as El;
-    if (typeof el.type === "function" && el.type !== LocaleMenu) {
+    if (typeof el.type === "function" && el.type !== LocaleMenu && el.type !== KeyRebinder) {
       walk((el.type as (props: unknown) => ReactNode)(el.props));
       return;
     }

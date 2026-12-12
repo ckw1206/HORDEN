@@ -8,12 +8,15 @@
  */
 
 import {
+  ACTION_BINDINGS,
   PAD_RAW_AXES,
+  applyKeyOverrides,
   createNavIntents,
   type InputDevices,
   type NavOutput,
   type PadState,
 } from "@/services/input";
+import type { SettingsModel } from "@/core/contracts";
 import {
   getPadInfo,
   padInfoWatched,
@@ -120,9 +123,19 @@ export function mountPadPump(deps: PadPumpDeps): PadPump {
     }
     syncPad();
   });
+  // D-670: the saved keys edit the one bindings table; the store gets a new object so the prompts redraw.
+  let appliedKeys: SettingsModel["keyBindings"] | null = null;
+  function syncKeys(keys: SettingsModel["keyBindings"]): void {
+    if (keys === appliedKeys) return;
+    appliedKeys = keys;
+    applyKeyOverrides(keys);
+    patchInput({ bindings: { ...ACTION_BINDINGS } });
+  }
   const stopLocale = settingsStore.subscribe((state) => {
     patchInput({ locale: state.settings.locale });
+    syncKeys(state.settings.keyBindings);
   });
+  syncKeys(settingsStore.getState().settings.keyBindings);
   patchInput({
     locale: settingsStore.getState().settings.locale,
     padInsecure: deps.secureContext === false,

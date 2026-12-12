@@ -7,6 +7,8 @@ export type { CreateInputService, InputService, InputServiceDeps } from "./types
 export {
   ACTION_BINDINGS,
   ACTION_IDS,
+  applyKeyOverrides,
+  keyBindingsVersion,
   GAMEPLAY_ACTION_BIT,
   buildKeyBitMap,
   cardKeyboardCode,

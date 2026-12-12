@@ -94,7 +94,7 @@ describe("R-33.17 bumpers switch tabs", () => {
         });
         const pump = mountPadPump({
           devices,
-          settingsStore: createSettingsStore({ locale: "en-US" } as SettingsModel),
+          settingsStore: createSettingsStore({ locale: "en-US", keyBindings: {} } as SettingsModel),
           runMounted: () => false,
           requestFrame: () => 0,
           cancelFrame: () => undefined,
@@ -113,7 +113,7 @@ describe("R-33.17 bumpers switch tabs", () => {
       const frames: ((now: number) => void)[] = [];
       const pump = mountPadPump({
         devices,
-        settingsStore: createSettingsStore({ locale: "en-US" } as SettingsModel), // the pump reads only the locale
+        settingsStore: createSettingsStore({ locale: "en-US", keyBindings: {} } as SettingsModel), // the pump reads only the locale and the keys
         runMounted: () => mounted,
         requestFrame: (cb) => frames.push(cb),
         cancelFrame: () => undefined,

@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { SessionPhase } from "@/core/content-enums";
 import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import { INPUT_BUTTON } from "@/core/input";
-import { buildKeyBitMap, createInputService, type InputService } from "@/services/input";
+import {
+  applyKeyOverrides,
+  buildKeyBitMap,
+  createInputService,
+  type InputService,
+} from "@/services/input";
 import {
   CAM_SENSITIVITY_MAX,
   CAM_SENSITIVITY_MIN,
@@ -166,6 +171,20 @@ describe("movement (R-3.3, R-14.6)", () => {
       expect(r.svc.sampleFrame().move).toEqual({ x, y });
       r.up(code);
       expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+    }
+  });
+
+  it("a rebinding made while the service lives moves the keys at once (D-670)", () => {
+    const r = makeRig();
+    r.live();
+    try {
+      applyKeyOverrides({ moveForward: "KeyI" });
+      r.down("KeyW");
+      expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+      r.down("KeyI");
+      expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 1 });
+    } finally {
+      applyKeyOverrides({});
     }
   });
 
