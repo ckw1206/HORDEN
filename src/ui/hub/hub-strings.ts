@@ -1,7 +1,7 @@
 /**
  * `ui/hub/hub-strings` — the copy of the hub top bar, Camp and Collection (`08` §2.4, §4.1,
- * §4.2, §5; UI v2 §5.2, §5.3), as a keyed catalog per locale (UI v2 F9). The passive and
- * Bestiary labels are the exact strings of `08` §2.4. The zh-Hant-TW strings are drafts awaiting
+ * §4.2, §5; UI v2 §5.2, §5.3), as a keyed catalog per locale (UI v2 F9). The passive label is the exact string of `08` §2.4 until D-668.
+ * The zh-Hant-TW strings are drafts awaiting
  * the owner's review; until then the English strings are the ratified copy.
  */
 
@@ -71,7 +71,6 @@ export const HUB_CATALOG = defineCatalog(
     readOnlyCaption: "Read-only",
     /** The progress line over the grid (`08` §4.2); `{owned}` and `{total}` are filled in. */
     collectionProgress: "{owned} / {total} characters",
-    bestiaryNotInPhase: "Bestiary — not in this phase",
     selectedTag: "Selected",
     traits: "Class traits",
     stat_areaDamagePct: "Area damage",
@@ -142,7 +141,6 @@ export const HUB_CATALOG = defineCatalog(
     collectionHeading: "角色",
     readOnlyCaption: "唯讀",
     collectionProgress: "{owned} / {total} 個角色",
-    bestiaryNotInPhase: "怪物圖鑑 — 本階段尚未開放",
     selectedTag: "選擇中",
     traits: "職業特性",
     stat_areaDamagePct: "範圍傷害",

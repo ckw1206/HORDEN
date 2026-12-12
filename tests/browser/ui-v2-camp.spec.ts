@@ -66,7 +66,8 @@ test.describe("@UIv2-camp Start and Camp", () => {
     // Q/E cycle the tabs; Esc returns to Camp.
     await page.keyboard.press("e");
     await expect(page.getByTestId("creature-collection")).toBeVisible();
-    await expect(page.getByTestId("later-bestiary")).toBeDisabled();
+    await expect(page.getByTestId("bestiary")).toBeVisible();
+    await expect(page.getByTestId("bestiary-progress")).toHaveText("0 / 10 discovered");
     await shot(page, "collection.png");
     await page.keyboard.press("e");
     await expect(page.getByTestId("tab-armory")).toHaveAttribute("aria-current", "page");

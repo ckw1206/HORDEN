@@ -135,6 +135,21 @@ describe("settings service over the real save service", () => {
     expect(doc).not.toHaveProperty("lowHealthWarning");
   });
 
+  it("the Bestiary sightings persist sorted and come back on a reload, dropping malformed ids (D-667)", async () => {
+    const { svc, save } = await loaded();
+    svc.write({ bestiarySeen: ["fast_skitter", "basic_crawler"] });
+    await svc.flush();
+    await drainWriteQueue();
+    expect(save.peekSettings()?.bestiarySeen).toEqual(["basic_crawler", "fast_skitter"]);
+    const again = await loaded({
+      ...STORED,
+      bestiarySeen: ["tank_bulwark", "BAD ID", "basic_crawler", "tank_bulwark"],
+    });
+    expect(again.model.bestiarySeen).toEqual(["basic_crawler", "tank_bulwark"]);
+    const none = await loaded(STORED);
+    expect(none.model.bestiarySeen).toEqual([]);
+  });
+
   it("the four audio fields persist, clamp to [0, 1] and come back on a reload (R-31.2)", async () => {
     const { svc } = await loaded();
     svc.write({ masterVolume: 0.25, musicVolume: 9, sfxVolume: -3, audioMuted: true });
