@@ -19,6 +19,13 @@ import type { RunProgression } from "./run-progression";
 
 const UPGRADE_BY_ID: ReadonlyMap<string, UpgradeDef> = upgradesById(UPGRADE_DEFS);
 
+type StatModifierEffect = Extract<UpgradeDef["effects"][number], { kind: "statModifier" }>;
+
+/** The run-start entry each effect kind folds; only stat modifiers do (a registry, not a kind branch). */
+const ENTRY_OF_EFFECT: Readonly<Record<string, (effect: StatModifierEffect) => RunEntry>> = {
+  statModifier: (effect) => ({ stat: effect.stat, mode: effect.mode, value: effect.value }),
+};
+
 /**
  * Apply `creatureId`'s passive trait to `run`, once. Does nothing for a creature with no trait or
  * an unknown id, and nothing when the trait is already applied.
@@ -30,9 +37,8 @@ export function applyCreatureTrait(run: RunProgression, creatureId: string): voi
   if (def === undefined || run.appliedCounts.some((entry) => entry.id === def.id)) return;
   const entries: RunEntry[] = [];
   for (const effect of def.effects) {
-    if (effect.kind === "statModifier") {
-      entries.push({ stat: effect.stat, mode: effect.mode, value: effect.value });
-    }
+    const entry = ENTRY_OF_EFFECT[effect.kind]?.(effect as StatModifierEffect);
+    if (entry !== undefined) entries.push(entry);
   }
   foldRunStartEntries(run, entries, def.id);
   run.appliedCounts.push({ id: def.id, count: 1 });
