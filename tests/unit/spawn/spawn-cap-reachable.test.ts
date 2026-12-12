@@ -27,6 +27,7 @@
  * the claim is about (`AGENTS.md` §6: verify the control actually varies).
  */
 
+import { LIVE_TUNING } from "@/content/tuning";
 import { describe, expect, it } from "vitest";
 import { createRngStreams } from "@/core/rng";
 import type { InputFrame } from "@/core/input";
@@ -97,6 +98,12 @@ function frame(seq: number): InputFrame {
   return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq };
 }
 
+/**
+ * The rate this fixture measures the cap at. Hard reaches `MAX_ENEMIES_ALIVE` only above the shipped
+ * `SPAWN_BASE_RATE` now that the ring spawns on the player, and the cap, not the rate, is the subject.
+ */
+const CAP_TEST_SPAWN_RATE = 0.8;
+
 describe("R-11.14 — the concurrency guard is exercised end-to-end", () => {
   it("AT the cap: no spawn request is produced and the accumulator holds", () => {
     const atCap = tickAt(MAX_ENEMIES_ALIVE);
@@ -159,7 +166,13 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end", () => {
     // reached by the director's own spawns, measured at tick 9,262.
     const player = playerHandleOf(h.sim.world);
     if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
-    while (h.sim.world.tick < 9900) h.step(1, { at: frame });
+    const rate = LIVE_TUNING.spawnBaseRate;
+    LIVE_TUNING.spawnBaseRate = CAP_TEST_SPAWN_RATE;
+    try {
+      while (h.sim.world.tick < 9900) h.step(1, { at: frame });
+    } finally {
+      LIVE_TUNING.spawnBaseRate = rate;
+    }
 
     expect(enemiesAlive(h.sim.world), "a live Classic run must reach R-11.14's cap").toBe(
       MAX_ENEMIES_ALIVE,

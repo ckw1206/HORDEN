@@ -3405,3 +3405,10 @@
 - **Decision:** Every surface that sat on a Later shelf now ships (sign-in on the Start screen, D-665; the Settings entries, D-666; the Bestiary, D-667; the creature passive, D-668; the pad in every menu, D-669). The `LaterShelf` component, its styles and strings, and the Start screen's disabled "Sign in" and "Create account" rows are removed; with no cloud port configured the Start screen shows Play and the helper line only. The notices strip's Dismiss button now reads in the line's language (關閉 for Traditional Chinese). `tests/architecture/no-not-in-phase` fails if a source file carries "not in this phase", "本階段尚未" or "尚未開放" in code, so the note cannot return unseen.
 - **Not built:** a "Create account" entry: the account is the Google sign-in (D-665), so there is nothing to create.
 - **Reversal:** revert the commit.
+
+## D-673: The spawn ring follows the player; SPAWN_BASE_RATE 0.8 → 0.45
+
+- **Date:** 2026-12-12. **Source:** co-op groundwork review (the spawn system's `worldView.playerX/Z` was never assigned).
+- **Decision:** The spawn system copies the player position into its world view each tick, so the ring (R-11.15) centres on the player, not the origin. With the ring on the player the director pressures far more than before, so `SPAWN_BASE_RATE` (R-11.13) goes from 0.8 to 0.45 (probe, seeds 1-40: Easy/none 16, Normal/mid 12, Easy/mid 38; 0.6 gave Normal/mid 8, 0.3 gave Easy/none 30). No gate band widened, no gate pin moved.
+- **Re-recorded:** golden and rich replays, the M2 lab evidence, the xplat Survival bot pins, the stress scene pin, the aquafin close-range frames hash, and the seeds of the Ashen guardian, P1 liveness, level-up offer, victory-tick and challenge-reward tests.
+- **Reversal:** revert the commit and re-record the same pins.
