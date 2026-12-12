@@ -3364,3 +3364,10 @@
 - **Why kept with settings, not as a profile domain:** a new profile domain would need a migration and cloud-sync work for a list of ten ids; the settings record already has a debounced write path and is synced with the cloud save. The cost: Reset progress keeps it, like the other settings. It is a record of what this device has seen, not progress, so that is deliberate.
 - **Not built:** kill counts and first-seen times (a count per kind needs the sim to tally by archetype, which changes the hash), and a map of where each kind appears.
 - **Reversal:** revert the commit; stored `bestiarySeen` keys are then dropped as unknown on load.
+
+## D-668: Each creature has an always-on passive, applied at run start
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): finish every UI entry marked "not in this phase". **Supersedes:** the creature-passive "not in this phase" line of `08` §2.4.
+- **Decision:** Each creature's `passiveTraitId` now names a real upgrade: Ember Attunement (Emberling: hits burn 10% of the time), Tide Attunement (Aquafin: hits slow 10% of the time, plus 0.3 health/s), Root Attunement (Thornback: 3% damage reduction, plus 0.5 health/s). They are `Passive` upgrades with `classIds: []`, so the level-up offer never draws them. `sim/progression/creature-trait` (a leaf module, so it adds no import cycle) folds their stat modifiers and registers their triggers when a run starts with a valid creature choice. The details window shows the trait's name and text.
+- **Balance:** bot, mid build, Normal, seeds 1-20: Emberling 0.45 -> 0.30, Thornback 0.35 -> 0.40, Aquafin 1.0 -> 0.95 (Aquafin was already far above the band; its own pass is still open). The R-11.25 gate tests stay green.
+- **Reversal:** revert the commit; the three `passiveTraitId` fields go back to the unnamed placeholders.
