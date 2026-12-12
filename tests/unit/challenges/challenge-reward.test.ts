@@ -44,8 +44,8 @@ import { makeSim } from "../../harness/make-sim";
 import { midBuildFor } from "../../harness/mid-build";
 import { PlayBot, driveRun } from "../../harness/play-bot";
 
-/** The one seed of 1 to 80 the Classic Normal bot wins without a build on this build (`DECISIONS.md` D-569). */
-const WIN_SEED = 31;
+/** A seed the Classic Normal bot wins without a build on this build (`DECISIONS.md` D-569, re-scanned for D-668: 37 and 40 of 1 to 40 win). */
+const WIN_SEED = 37;
 /**
  * A seed the Classic Normal bot wins as the Emberling with the mid build (`tests/harness/mid-build.ts`),
  * one of its 25 victories of seeds 1 to 80 (`DECISIONS.md` D-569, D-598); the seed

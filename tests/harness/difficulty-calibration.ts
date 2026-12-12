@@ -63,8 +63,8 @@ const MEASURED: Readonly<Record<string, number>> = {
 
 /** Seeds that win on the Normal mid build and lose with the challenge, and the reverse (D-569). */
 const MEASURED_FLIPS: Readonly<Record<Challenge, { winToLoss: number; lossToWin: number }>> = {
-  brutal: { winToLoss: 16, lossToWin: 0 },
-  swarm: { winToLoss: 11, lossToWin: 1 },
+  brutal: { winToLoss: 9, lossToWin: 2 },
+  swarm: { winToLoss: 14, lossToWin: 7 },
 };
 
 /** A target rate range as whole counts of `N`: the counts whose rate lies in it. */

@@ -29,15 +29,15 @@ export const emberAttunement: UpgradeDef = {
   ...common,
   id: "ember_attunement" as UpgradeDef["id"],
   name: "Ember Attunement",
-  description: "Always on: each hit has a 10% chance to set the target burning.",
+  description: "Always on: each hit has a 5% chance to set the target burning.",
   nameZhHant: "餘燼親和",
-  descriptionZhHant: "常駐：每次命中有 10% 機率使目標燃燒。",
+  descriptionZhHant: "常駐：每次命中有 5% 機率使目標燃燒。",
   iconId: "ico_flame_core",
   effects: [
     {
       kind: "grantTrigger",
       on: "onHit",
-      effect: { kind: "applyStatus", statusKind: "Burn", chance: 0.1 },
+      effect: { kind: "applyStatus", statusKind: "Burn", chance: 0.05 },
     },
   ],
 };
