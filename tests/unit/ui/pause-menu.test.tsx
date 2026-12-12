@@ -220,6 +220,10 @@ describe("pause menu: F2 build inspector and run so far (08 §8.1, UI v2 §5.6)"
     const html = renderToString(<PauseMenuView view={view} step="menu" actions={actions} />);
     expect(html).toContain("pause-effect-cinder_bolt");
     expect(view.actives[0]?.effectLines.length).toBeGreaterThan(1);
+    const labels = view.actives[0]?.stats.map((x) => x.label) ?? [];
+    expect(labels).toContain("Attack");
+    expect(labels).toContain("CD");
+    expect(html).toContain("pause-stats-cinder_bolt");
     for (const line of view.actives[0]?.effectLines ?? []) expect(html).toContain(line);
   });
 

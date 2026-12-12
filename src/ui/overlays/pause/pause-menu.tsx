@@ -67,6 +67,15 @@ function BuildTab(props: { readonly view: PauseView }) {
                 </span>
                 <span className="hz-pause-name">
                   {row.name}
+                  {row.stats.length > 0 ? (
+                    <ul className="hz-pause-stats-row" data-testid={`pause-stats-${row.abilityId}`}>
+                      {row.stats.map((stat) => (
+                        <li key={stat.label} className="hz-tag">
+                          {stat.label} {stat.value}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   {row.effectLines.length > 0 ? (
                     <ul className="hz-pause-effect" data-testid={`pause-effect-${row.abilityId}`}>
                       {row.effectLines.map((line) => (
