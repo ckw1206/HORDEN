@@ -120,7 +120,7 @@ const MAX_STEP_M = PLAYER_MAX_SPEED_MPS / TICKS_PER_SECOND;
  * and move on many changes to them, though not on every one.
  */
 const RANGED_FRAMES_SHA256: Readonly<Record<string, string>> = {
-  aquafin: "908c9eb83c3bc0ba80534a1dc96694809bdba2e7339f583a2ebc3be0f78438bd",
+  aquafin: "d6a38bf58e1a838b7a8d4967ca610fe851c9cd58a2f1fa504d5455025459254e",
   emberling: "3515675758c2a078aa16d0f71cf912564b55a9f5556c55118445b7b0e83b1f0d",
 };
 
