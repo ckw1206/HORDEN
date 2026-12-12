@@ -16,6 +16,7 @@
  * (`08` §10.2, `01` Deferred item 16).
  */
 
+import { REBINDABLE_ACTIONS, effectiveKeys, type KeyOverrides } from "@/core/contracts";
 import { INPUT_BUTTON } from "@/core/input";
 import { MOVE_BIT } from "./constants";
 import { PAD_BUTTON } from "./pad/pad-state";
@@ -118,6 +119,32 @@ export const ACTION_BINDINGS: Readonly<Record<ActionId, ActionBinding>> = {
   navLeft: { keyboard: ["ArrowLeft"], pad: [PAD_BUTTON.DPAD_LEFT], padDriven: "all" },
   navRight: { keyboard: ["ArrowRight"], pad: [PAD_BUTTON.DPAD_RIGHT], padDriven: "all" },
 };
+
+let keyTableVersion = 0;
+
+/** A counter that moves each time the keyboard half of the table changes (a service rebuilds its key map on it). */
+export function keyBindingsVersion(): number {
+  return keyTableVersion;
+}
+
+/**
+ * Point the rebindable actions at the player's keys (`overrides`: an action id to a key code;
+ * absent actions take their defaults, D-670). Edits the one table in place, so every reader,
+ * the prompts and the Controls list included, follows; replaces each touched entry, so an
+ * object a caller kept stays as it was.
+ */
+export function applyKeyOverrides(overrides: KeyOverrides): void {
+  const table = ACTION_BINDINGS as Record<ActionId, ActionBinding>;
+  const keys = effectiveKeys(overrides);
+  let changed = false;
+  for (const action of REBINDABLE_ACTIONS) {
+    const entry = table[action];
+    if (entry.keyboard.length === 1 && entry.keyboard[0] === keys[action]) continue;
+    table[action] = { ...entry, keyboard: [keys[action]] };
+    changed = true;
+  }
+  if (changed) keyTableVersion += 1;
+}
 
 /** The gameplay actions that set an `InputFrame` bit (R-33.6). */
 export const GAMEPLAY_ACTION_BIT = {

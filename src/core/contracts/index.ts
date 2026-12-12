@@ -296,6 +296,17 @@ export {
   SHAKE_INTENSITY_DEFAULT,
 } from "./look-and-feel";
 export type { GraphicsQuality } from "./look-and-feel";
+export {
+  DEFAULT_KEY_BINDINGS,
+  REBINDABLE_ACTIONS,
+  RESERVED_KEY_CODES,
+  effectiveKeys,
+  isBindableKeyCode,
+  isRebindableAction,
+  rebindKey,
+  sanitizeKeyOverrides,
+} from "./key-bindings";
+export type { KeyOverrides, RebindResult, RebindableAction } from "./key-bindings";
 export { BESTIARY_ENTRIES } from "./bestiary";
 export type { BestiaryEntryRef } from "./bestiary";
 export { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "./camera";

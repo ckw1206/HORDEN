@@ -249,7 +249,11 @@ function ControlsRows({ settings, actions, inRun, strings }: RowsProps) {
           Hard: strings.difficultyHard,
         }}
       />
-      <ControlsList locale={settings.locale} />
+      <ControlsList
+        locale={settings.locale}
+        keys={settings.keyBindings}
+        onKeys={actions.setKeyBindings}
+      />
     </>
   );
 }

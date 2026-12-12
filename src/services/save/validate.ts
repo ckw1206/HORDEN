@@ -66,6 +66,7 @@ import {
   clampCameraDistance,
   clampShakeIntensity,
   parseGraphicsQuality,
+  sanitizeKeyOverrides,
   type UiLocale,
 } from "@/core/contracts";
 import {
@@ -1519,6 +1520,28 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       }
       if (ids.length > 0) bestiarySeen = ids;
     }
+    // D-670: optional and additive; keep the bindable, unique, non-default keys of rebindable actions.
+    let keyBindings: Record<string, string> | undefined;
+    if (hasOwn(raw, "keyBindings")) {
+      const rawKeys = raw["keyBindings"];
+      const kept = sanitizeKeyOverrides(rawKeys);
+      const same =
+        typeof rawKeys === "object" &&
+        rawKeys !== null &&
+        !Array.isArray(rawKeys) &&
+        Object.keys(rawKeys).length === Object.keys(kept).length &&
+        Object.entries(kept).every(([k, v]) => (rawKeys as Record<string, unknown>)[k] === v);
+      if (!same) {
+        repairs.push({
+          path: "settings.keyBindings",
+          action: "out-of-grammar-defaulted",
+          rule: LOOK_SETTINGS_RULE,
+          from: rawKeys,
+          to: kept,
+        });
+      }
+      if (Object.keys(kept).length > 0) keyBindings = kept;
+    }
     const flag = (key: "bloom" | "damageNumbers"): boolean => {
       if (!hasOwn(raw, key)) {
         repairs.push({
@@ -1559,6 +1582,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       ["cameraDistance", cameraDistance],
     ];
     if (bestiarySeen !== undefined) entries.push(["bestiarySeen", bestiarySeen]);
+    if (keyBindings !== undefined) entries.push(["keyBindings", keyBindings]);
     if (graphicsQuality !== undefined && graphicsQuality !== null) {
       entries.push(["graphicsQuality", graphicsQuality]);
     }
@@ -1572,6 +1596,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
         ...SETTINGS_DECLARED,
         "armorySeenUid",
         "bestiarySeen",
+        "keyBindings",
         "graphicsQuality",
         "threatMarkers",
         "lowHealthWarning",

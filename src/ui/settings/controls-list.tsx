@@ -1,8 +1,8 @@
 /**
- * `ui/settings/controls-list` — the read-only Controls panel (`08` §11.1, §10.4). Two columns,
+ * `ui/settings/controls-list` — the Controls panel (`08` §11.1, §10.4). Two columns,
  * keyboard and mouse beside controller, both always shown whatever method is active: a player
  * can read the controller's layout before touching a pad. It states the browser-owned `Esc`
- * fact and has no control. Below the status line, a read-only readout of each visible pad
+ * fact; the "Change keys" block (D-670) is its only control. Below the status line, a read-only readout of each visible pad
  * (R-33.18) lets a player report what the browser exposes.
  */
 
@@ -11,6 +11,7 @@ import type { ActionId } from "@/services/input";
 import { DEFAULT_LOCALE, fill, InputPrompt, type Locale } from "../root/kit";
 import { useInput, usePadInfo, type PadInfo } from "../store";
 import { controlBindings, controlsStrings } from "./controls-data";
+import { KeyRebinder } from "./key-rebinder";
 
 /**
  * The controller status line: the active pad's name, the secure-page line (browsers expose no pad
@@ -122,7 +123,16 @@ const PadCell = memo(function PadCell(props: { readonly actions: readonly Action
   );
 });
 
-export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Locale }) {
+export function ControlsList({
+  locale = DEFAULT_LOCALE,
+  keys,
+  onKeys,
+}: {
+  readonly locale?: Locale;
+  /** The saved key overrides; with `onKeys` they switch the "Change keys" block on (D-670). */
+  readonly keys?: Readonly<Record<string, string>>;
+  readonly onKeys?: (overrides: Record<string, string>) => void;
+}) {
   const strings = controlsStrings(locale);
   return (
     <section
@@ -172,6 +182,9 @@ export function ControlsList({ locale = DEFAULT_LOCALE }: { readonly locale?: Lo
           </div>
         ))}
       </dl>
+      {keys !== undefined && onKeys !== undefined ? (
+        <KeyRebinder locale={locale} keys={keys} onChange={onKeys} />
+      ) : null}
       <p className="hz-help" data-testid="controls-esc-fact">
         {strings.escFact}
       </p>
