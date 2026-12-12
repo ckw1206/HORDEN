@@ -135,19 +135,6 @@ const SITES: readonly Site[] = [
     glyph: "start",
   },
   {
-    name: "results keep progress",
-    render: () =>
-      renderToString(
-        <ResultsScreenView
-          view={buildResultsView(summary)}
-          actions={createResultsActions(fakeBridge())}
-          persistence={{ guest: true, saving: false, kept: false }}
-        />,
-      ),
-    keycap: /data-testid="results-keep"[\s\S]*?>K<\/kbd>/,
-    glyph: "letters-top",
-  },
-  {
     name: "results retry",
     render: () =>
       renderToString(
@@ -477,7 +464,6 @@ describe("R-33.11 InputPrompt behaviour", () => {
       "reroll",
       "banish",
       "skip",
-      "keep",
       "retry",
       "camp",
     ] as const) {

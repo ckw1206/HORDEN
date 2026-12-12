@@ -3,7 +3,7 @@
 import type { ArrowAttributeDef } from "./types";
 
 /** `R-21.16` — the damage factor on a lightning attribute bounce hop. */
-export const ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT = 0.05;
+export const ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT = 0.5;
 
 export const lightningArrow: ArrowAttributeDef = {
   id: "lightning",

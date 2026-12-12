@@ -68,7 +68,7 @@ import {
  * pushes a live swarm onto the anchor, so every scripted state — XP, level-ups, the
  * boss's phase thresholds, the late arc — lands inside the hashed window.
  */
-export const RICH_RUN_SEED = 0x0f0f_2103;
+export const RICH_RUN_SEED = 0x0f0f_2104;
 
 /** Ticks the rich replay steps. */
 export const RICH_TICKS = 3600;
@@ -335,7 +335,11 @@ const SCENARIO_STEPS: readonly ScriptStep[] = [
   { tick: 3010, apply: answerLevelUp({ kind: "skip" }) },
   { tick: 3020, apply: answerLevelUp({ kind: "skip" }) },
   { tick: 3040, apply: restorePlayerHealth },
+  { tick: 3200, apply: restorePlayerHealth },
+  { tick: 3300, apply: restorePlayerHealth },
   { tick: 3400, apply: restorePlayerHealth },
+  { tick: 3480, apply: restorePlayerHealth },
+  { tick: 3560, apply: restorePlayerHealth },
   // A late Shock with an arc victim in range: by now other enemies are alive near the boss.
   { tick: 3500, apply: hitFirstEnemy(30, 1, true) },
 ];

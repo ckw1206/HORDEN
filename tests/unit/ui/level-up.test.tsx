@@ -191,6 +191,15 @@ describe("F3 compare row and level line (08 §7.1, UI v2 C10)", () => {
     expect(c?.maxBadge).toBe("MAX");
   });
 
+  it("a pick past the last level reads MAX+N (D-652)", () => {
+    const c = card("up_ability_cinder_bolt", {
+      activeAbilities: [slot("cinder_bolt", 5)],
+      picks: [],
+    });
+    expect(c?.reachesMax).toBe(true);
+    expect(c?.maxBadge).toBe("MAX+1");
+  });
+
   it("a new ability shows New and the free active slots (R-5.1)", () => {
     const c = card("up_new_flame_nova", {
       activeAbilities: [slot("cinder_bolt", 1)],

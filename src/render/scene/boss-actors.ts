@@ -61,6 +61,11 @@ const DEATH_HP_FRAC = 0.15;
 /** A telegraph whose centre is within this many metres of its radius from the boss is the boss's. */
 const TELEGRAPH_REACH_M = 14;
 
+/** A boss that moved at least this far in a frame faces its heading, metres. */
+const MOVE_FACING_EPS_M = 0.002;
+/** How fast a boss's drawn yaw closes on its target, per second. */
+const YAW_TURN_PER_S = 10;
+
 /** The values read from the packed `entities` row of a boss. */
 interface Placed {
   x: number;
@@ -87,6 +92,8 @@ interface LaneState {
   attackLeft: number;
   deathLeft: number;
   winding: boolean;
+  /** The drawn yaw, radians: the sim never writes a boss row's yaw, so the view derives it. */
+  yaw: number;
 }
 
 export interface BossActors {
@@ -101,6 +108,7 @@ export interface BossActors {
       | "entities"
       | "entityHandles"
       | "bosses"
+      | "player"
       | "telegraphs"
       | "telegraphCount"
       | "tick"
@@ -181,6 +189,7 @@ export function createBossActors(
         attackLeft: 0,
         deathLeft: 0,
         winding: false,
+        yaw: 0,
       };
       states.set(lane, s);
     }
@@ -270,7 +279,21 @@ export function createBossActors(
         p.x = frame.entities[o + 1]!;
         p.y = frame.entities[o + 2]!;
         p.z = frame.entities[o + 3]!;
-        p.rotY = frame.entities[o + 4]!;
+        // The sim leaves a boss row's yaw at 0, so face the way it walks, else toward the player
+        // (the boss aims at them in a wind-up); hold the last facing when neither applies.
+        let target = s.yaw;
+        if (step > MOVE_FACING_EPS_M) target = Math.atan2(sx, sz);
+        else {
+          const tx = frame.player.x - p.x;
+          const tz = frame.player.z - p.z;
+          if (tx * tx + tz * tz > 1e-6) target = Math.atan2(tx, tz);
+        }
+        if (!s.seen || dt <= 0) s.yaw = target;
+        else {
+          const d = Math.atan2(Math.sin(target - s.yaw), Math.cos(target - s.yaw));
+          s.yaw += d * Math.min(1, dt * YAW_TURN_PER_S);
+        }
+        p.rotY = s.yaw;
         if (dt > 0) {
           s.speed += (step / dt - s.speed) * Math.min(1, dt * SPEED_SMOOTH_PER_S);
           s.hitLeft -= dt;

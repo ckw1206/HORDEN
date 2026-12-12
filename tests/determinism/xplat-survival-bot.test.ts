@@ -20,24 +20,30 @@ const MAX_TICKS = 24_000;
 
 /** Seed → `stateHash` at every 4,000th tick and at the end, as hex, recorded on linux/amd64. */
 const PINNED: Readonly<Record<number, readonly string[]>> = {
-  4: ["4000:de7f8b4365ce4f0b", "8000:a8109a4a138073dc", "end 11999:2f0a39eddde26f15"],
+  4: [
+    "4000:fe2608e49488a750",
+    "8000:bb90d16f0cfbafcf",
+    "12000:edc34797775bf945",
+    "16000:7769a034d232796b",
+    "end 18855:7a966d322a810e7f",
+  ],
   7: [
-    "4000:49f059720fcc7f6f",
-    "8000:611cd74ad04e3bc9",
-    "12000:21259c6731530f3a",
-    "16000:4c43b8776ddc0a3d",
-    "end 18657:a3cfdce75aeb856",
+    "4000:90d7958232584318",
+    "8000:6e48f3fafaeb6a78",
+    "12000:8dada371b15d1014",
+    "16000:7c65a76953fa8ff8",
+    "end 16660:d7d63633fc878a34",
   ],
   8: [
-    "4000:1adee7aa950b6b45",
-    "8000:f3bf4a9eec6ba195",
-    "12000:84f875e0bba14b8d",
-    "16000:5d218f87fd45f7c3",
-    "20000:8c098db5866a9fa1",
-    "24000:e7df76f3b11b4140",
-    "end 24000:e7df76f3b11b4140",
+    "4000:6958c47df7d38ac3",
+    "8000:c9bb98d747d95204",
+    "12000:4f942004ba2bc26",
+    "16000:39b92eb1e3107b77",
+    "20000:af81579402ae2e2",
+    "24000:746758e53d66df95",
+    "end 24000:746758e53d66df95",
   ],
-  10: ["4000:e01354d36b009adf", "end 5793:296bbc537eb962cf"],
+  10: ["4000:179c10e5fe2b078d", "end 5793:1463b3c2949e18de"],
 };
 
 function run(seed: number): string[] {

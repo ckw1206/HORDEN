@@ -35,7 +35,7 @@ const STRANDS = 3;
 const SEGS = 20;
 
 /** A ribbon bundle: three strands of `SEGS` segments; `position = (along, side, strand)`. */
-function ribbonBundle(): BufferGeometry {
+export function ribbonBundle(): BufferGeometry {
   const pos: number[] = [];
   const idx: number[] = [];
   for (let k = 0; k < STRANDS; k += 1) {
@@ -55,24 +55,34 @@ function ribbonBundle(): BufferGeometry {
   return g;
 }
 
-const ARC_LIFE_S = 0.26;
+export const ARC_LIFE_S = 0.26;
 
-/** The jagged strand: `aO` is the start, `aA.xyz` the end; the jag re-rolls ~28 times a second. */
-const ARC_VERTEX = /* glsl */ `${SKILL_VERTEX_HEAD}varying float vSide;varying float vStrand;varying float vAlong;
-void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=vAge/${ARC_LIFE_S.toFixed(2)};vSide=position.y;vStrand=position.z;vAlong=position.x;
+/**
+ * The jagged strand: `aO` is the start, `aA.xyz` the end; the jag re-rolls ~28 times a second.
+ * `life` seconds, `width` and `fork` the half-widths of the main and side strands, `jag` the cap on the jag in metres.
+ */
+export const arcVertex = (
+  life: number,
+  width: number,
+  fork: number,
+  jag: number,
+): string => /* glsl */ `${SKILL_VERTEX_HEAD}varying float vSide;varying float vStrand;varying float vAlong;
+void main(){vUv=uv;vS=aSeed;vA=aA;vAge=uTime-aO.w;vT=vAge/${life.toFixed(2)};vSide=position.y;vStrand=position.z;vAlong=position.x;
  if(vAge<0.||vT>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec3 A=aO.xyz;vec3 d=aA.xyz-A;float len=length(d);vec3 f=len>1e-3?d/len:vec3(0.,0.,1.);
  vec3 n1=cross(f,vec3(0.,1.,0.));float l1=length(n1);n1=l1>1e-4?n1/l1:vec3(1.,0.,0.);vec3 n2=cross(f,n1);
  float s=position.x;float k=position.z;float roll=floor(uTime*28.);
  float j1=(vnoise(vec3(s*12.,k*7.+aSeed.x*10.,roll))-.5)*2.;float j2=(vnoise(vec3(s*12.+9.,k*7.+aSeed.y*10.,roll))-.5)*2.;
- float amp=min(len*.07,.45)*sin(3.14159*s)*(k<.5?1.:1.4);
+ float amp=min(len*.07,${jag.toFixed(2)})*sin(3.14159*s)*(k<.5?1.:1.4);
  vec3 off=n1*j1*amp+n2*j2*amp;
  if(k>.5){float sf=clamp((s-.35)/.65,0.,1.);off+=(n1*(k<1.5?1.:-1.)+n2*.6)*sf*sf*len*.1;}
  vec3 p=A+d*s+off;vec3 toCam=cameraPosition-p;vec3 side=cross(f,toCam);float sl=length(side);side=sl>1e-4?side/sl:vec3(0.,1.,0.);
- float w=(k<.5?.07:.035);p+=side*position.y*w;
+ float w=(k<.5?${width.toFixed(3)}:${fork.toFixed(3)});p+=side*position.y*w;
  vec4 mv=viewMatrix*vec4(p,1.);vZ=mv.z;gl_Position=projectionMatrix*mv;}`;
 
-const ARC_FRAGMENT = /* glsl */ `varying float vSide;varying float vStrand;varying float vAlong;
+const ARC_VERTEX = arcVertex(ARC_LIFE_S, 0.07, 0.035, 0.45);
+
+export const ARC_FRAGMENT = /* glsl */ `varying float vSide;varying float vStrand;varying float vAlong;
 void main(){float core=1.-abs(vSide);
  float t=vT;float env=t<.2?1.:(t<.35?.25:(t<.5?1.:1.-smoothstep(.5,1.,t)));
  env*=.85+.15*sin(uTime*90.+vS.x*20.);
@@ -192,17 +202,36 @@ void main(){float n=fbm(vec3(vUv.x*22.,vH*3.-uTime*7.,vS.x));
  float hotEdge=pow(max(1.-vH,0.),6.)*smoothstep(.2,.7,n);
  gl_FragColor=vec4(ramp3(min(v,.8))*a*1.4+uRim*a*.55+ramp3(1.)*hotEdge*a,clamp(a*(.95-.4*smoothstep(.45,.9,v)),0.,1.));}`;
 
-/** The nova's ground ring: a hot front racing to the radius, then a short scorch. */
+/** How long the nova's ground flames burn, seconds: the sim's linger zone (D-651). */
+const NOVA_LINGER_S = recordOf("flame_nova").areaDurationS;
+/** The ring and scorch phase of the front, seconds. */
+const NOVA_RING_S = 1.2;
+
+/**
+ * The nova's ground layer, one mesh for two instance kinds (`vA.x` 0 or 1) so the skill stays at three
+ * draw calls: the hot ring front racing to the radius then a short scorch, and the lingering ground
+ * flames (D-651) whose tongues flicker across the disc for the zone's whole life and die back at the end.
+ */
 const NOVA_RING_FRAGMENT = /* glsl */ `
-void main(){vec2 p=(vUv-.5)*2.*1.15;float r=length(p);float n=fbm(vec3(p*3.,vS.x*5.));
+void main(){vec2 p=(vUv-.5)*2.*1.15;float r=length(p);
+ if(vA.x>.5){
+  float n=fbm(vec3(p*4.2,uTime*1.7+vS.x*5.));
+  float fade=smoothstep(0.,.07,vT)*(1.-smoothstep(.72,1.,vT));
+  float disc=smoothstep(1.,.8,r);
+  float tongue=smoothstep(.44,.78,n+.24*disc-.3*r)*disc;
+  float edge=smoothstep(.16,0.,abs(r-.9))*(.55+.45*n);
+  float glow=tongue*(.55+.45*sin(uTime*9.+n*6.));
+  gl_FragColor=vec4((ramp3(.3+.55*tongue)*(tongue*1.15+glow*.4)+uRim*(edge*.8+disc*.14))*fade,clamp(max(tongue*.85,edge*.7)*fade,0.,1.));
+  return;}
+ float tr=vAge/${NOVA_RING_S.toFixed(2)};float n=fbm(vec3(p*3.,vS.x*5.));
  float e=1.-pow(max(1.-clamp(vAge/${NOVA_TRAVEL_S.toFixed(2)},0.,1.),0.),3.);
- float front=smoothstep(.2,0.,abs(r-e))*(1.-smoothstep(.2,.7,vT));
- float disc=smoothstep(e+.02,e-.1,r)*smoothstep(.3,.9,.5+n)*(1.-smoothstep(.45,1.,vT));
+ float front=smoothstep(.2,0.,abs(r-e))*(1.-smoothstep(.2,.7,tr));
+ float disc=smoothstep(e+.02,e-.1,r)*smoothstep(.3,.9,.5+n)*(1.-smoothstep(.45,1.,tr));
  float cr=1.-smoothstep(0.,.12,voronoiEdge(p*5.+vS.x*7.).y);
- gl_FragColor=vec4(uRim*disc*.5+ramp3(.55+.45*front)*front*1.6+ramp3(1.)*pow(max(front,0.),3.)*1.6+ramp3(.7)*cr*disc*(1.-smoothstep(0.,.5,vT))*.9,clamp(disc*.6+front*.4,0.,1.));}`;
+ gl_FragColor=vec4(uRim*disc*.5+ramp3(.55+.45*front)*front*1.6+ramp3(1.)*pow(max(front,0.),3.)*1.6+ramp3(.7)*cr*disc*(1.-smoothstep(0.,.5,tr))*.9,clamp(disc*.6+front*.4,0.,1.));}`;
 
 function flameNova(env: SkillEnv): SkillFx {
-  const radius = recordOf("flame_nova").radiusM;
+  const baseRadius = recordOf("flame_nova").radiusM;
   const wall = env.layer({
     kind: "custom",
     vertex: WALL_VERTEX,
@@ -214,9 +243,11 @@ function flameNova(env: SkillEnv): SkillFx {
   });
   const ring = env.layer({
     kind: "ground",
-    capacity: 3,
-    uniforms: { uExt: { value: new Vector2(1.15, 1.2) } },
+    capacity: 6,
+    uniforms: { uExt: { value: new Vector2(1.15, NOVA_LINGER_S) } },
     fragment: NOVA_RING_FRAGMENT,
+    // The ground quad's uv winding faces down, so a front-face-only quad never drew (D-651).
+    options: { side: DoubleSide },
     order: 1,
   });
   const keep = env.lowTier ? 0.5 : 1;
@@ -231,8 +262,11 @@ function flameNova(env: SkillEnv): SkillFx {
   return {
     layers: [wall, ring, embers],
     cast(c: SkillCast, nowS: number): void {
+      const radius = c.radiusM > 0 ? c.radiusM : baseRadius;
       wall.burst(1, c.x, c.y, c.z, nowS, 0, 0, radius, 0, 0.5);
-      ring.burst(1, c.x, c.y, c.z, nowS, 0, 0, radius, 0, 1.2);
+      ring.burst(1, c.x, c.y, c.z, nowS, 0, 0, radius, 0, NOVA_RING_S);
+      // D-651: the flames that stay, from the impact for the zone's life, with embers rising off them.
+      ring.burst(1, c.x, c.y, c.z, nowS + NOVA_TRAVEL_S, 1, 0, radius, 0, NOVA_LINGER_S);
       embers.burst(emberN, c.x, c.y, c.z, nowS, 0, 0, radius * 0.5, 2, 0.8);
     },
     impact(h: SkillHit, nowS: number): void {

@@ -19,7 +19,7 @@
  * `R-11.13` — the spawn budget rate before `D` and the wave multiplier, in
  * points per second. `spawnBudgetRate(t) = SPAWN_BASE_RATE × D`.
  */
-export const SPAWN_BASE_RATE = 0.5;
+export const SPAWN_BASE_RATE = 0.6;
 
 /**
  * `R-11.13` — the accumulator's ceiling, in points.

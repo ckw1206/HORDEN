@@ -49,8 +49,13 @@ function skillIds(): string[] {
     ...DASH_STYLE_KEYS,
   ];
 }
+/** D-652: a max-level set belongs to its base skill's record. */
+function baseSkillOf(skillId: string): string {
+  return VFX_SETS.find((s) => s.skillId === skillId)?.variantOf ?? skillId;
+}
 function elementOf(skillId: string): string {
-  return DASH_ELEMENT[skillId] ?? ABILITY_DEFS.find((d) => d.id === skillId)!.element;
+  const id = baseSkillOf(skillId);
+  return DASH_ELEMENT[id] ?? ABILITY_DEFS.find((d) => d.id === id)!.element;
 }
 function phases(d: VfxSetDef): number {
   return [d.castS, d.travelS, d.impactS, d.linger].filter((p) => p !== undefined).length;
@@ -168,7 +173,7 @@ function refMismatch(
   for (const s of sets) {
     const d = shapes[s.shape]!;
     if (d.refM === undefined) continue;
-    const a = ABILITY_DEFS.find((x) => x.id === s.skillId);
+    const a = ABILITY_DEFS.find((x) => x.id === (s.variantOf ?? s.skillId));
     const reach =
       a === undefined
         ? 0
@@ -344,7 +349,7 @@ describe("R-25.3 phase timing", () => {
 
   it("R-25.12: each reach shape's refM is its skill's reach in the content record, and its outer radius", () => {
     expect(refMismatch(VFX_SETS, VFX_SHAPES)).toEqual([]);
-    expect(VFX_SETS.filter((s) => VFX_SHAPES[s.shape].refM !== undefined)).toHaveLength(7);
+    expect(VFX_SETS.filter((s) => VFX_SHAPES[s.shape].refM !== undefined)).toHaveLength(9); // D-652: 7 sets and the 2 max-level ones
     // Both directions: a refM off the record, and a reach layer past refM, are caught.
     const pyre = VFX_SHAPES.fire_pillar;
     expect(refMismatch(VFX_SETS, { ...VFX_SHAPES, fire_pillar: { ...pyre, refM: 9 } })).toEqual([

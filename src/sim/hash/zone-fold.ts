@@ -67,6 +67,7 @@ export const ZONE_STATS_FOLD = {
   chainRangeM: "unread",
   bounceCount: "unread",
   lineCount: "unread",
+  unlimitedTargets: "unread",
 } as const satisfies Record<keyof AbilityStats, "folded" | "unread">;
 
 /** The `"folded"` `ZoneRecord` fields, in fold order. */

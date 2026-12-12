@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { MAP_DEFS, requireRegion, solidPropInstances } from "@/content/maps";
 import { slideXZ, solidsFor, type SolidBox } from "@/sim/world";
-import { SEES_BOSS, SEES_ENEMY, StaticWorld, initPhysics } from "@/sim/physics";
+import { GROUP_STATIC, SEES_BOSS, SEES_ENEMY, StaticWorld, initPhysics } from "@/sim/physics";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 
 type RegionId = Parameters<typeof requireRegion>[0];
@@ -105,8 +105,20 @@ describe("sim/physics static world (D-528)", () => {
     ];
     for (const { region } of regions) {
       const solids = solidsFor(region);
-      // authored obstacles and solid props are `STATIC` (an enemy sees them); platforms are
-      // `PLATFORM` (a boss sees them); a step-height box is walked over and is no blocker
+      // authored obstacles and solid props are `STATIC`, platforms `PLATFORM`; an enemy and a boss
+      // see both; a step-height box is walked over and is no blocker. An obstacle standing on a
+      // platform is walled in twice over (no mover is ever legally there), so it is not a case.
+      const onPlatform = (b: SolidBox): boolean =>
+        solids.boxes.some(
+          (p, i) =>
+            i < region.elevation.length &&
+            !p.isRamp &&
+            p.maxY > MAX_STEP_HEIGHT_M &&
+            b.minX < p.maxX &&
+            b.maxX > p.minX &&
+            b.minZ < p.maxZ &&
+            b.maxZ > p.minZ,
+        );
       const kinds: { kind: string; sees: number; boxes: SolidBox[] }[] = [
         { kind: "obstacle", sees: SEES_ENEMY, boxes: [] },
         { kind: "solid prop", sees: SEES_ENEMY, boxes: [] },
@@ -115,6 +127,7 @@ describe("sim/physics static world (D-528)", () => {
       solids.boxes.forEach((b, i) => {
         if (b.isRamp || b.maxY <= MAX_STEP_HEIGHT_M) return;
         if (i < region.elevation.length) kinds[2]!.boxes.push(b);
+        else if (onPlatform(b)) return;
         else if (region.obstacles[i - region.elevation.length]!.id.startsWith("prop_"))
           kinds[1]!.boxes.push(b);
         else kinds[0]!.boxes.push(b);
@@ -147,7 +160,7 @@ describe("sim/physics static world (D-528)", () => {
       }
     }
 
-    it("control: an enemy does not see a platform, so a capsule inside one stays (the group filter works)", () => {
+    it("control: a mover that sees only obstacles ignores a platform, so a capsule inside one stays (the group filter works)", () => {
       const region = requireRegion("region_verdant_outer" as RegionId);
       const solids = solidsFor(region);
       const platform = solids.boxes.find(
@@ -156,8 +169,10 @@ describe("sim/physics static world (D-528)", () => {
       const world = new StaticWorld(solids, region.bounds, region.elevation.length);
       const x = (platform.minX + platform.maxX) / 2;
       const z = (platform.minZ + platform.maxZ) / 2;
-      world.slide(region.bounds, SEES_ENEMY, x, z, x, z, 0.4, 1.7, out);
+      world.slide(region.bounds, GROUP_STATIC, x, z, x, z, 0.4, 1.7, out);
       expect(depthIn(platform, out.x, out.z)).toBeGreaterThan(1);
+      world.slide(region.bounds, SEES_ENEMY, x, z, x, z, 0.4, 1.7, out);
+      expect(depthIn(platform, out.x, out.z)).toBe(0);
       world.slide(region.bounds, SEES_BOSS, x, z, x, z, 0.4, 1.7, out);
       expect(depthIn(platform, out.x, out.z)).toBe(0);
       world.dispose();
@@ -177,7 +192,7 @@ describe("sim/physics static world (D-528)", () => {
   });
 
   describe("the groups and the broad phase", () => {
-    it("a platform's side stops a boss's feeler cast and not an enemy's slide", () => {
+    it("a platform's side stops a boss's and an enemy's feeler cast, and not an obstacles-only one", () => {
       const region = requireRegion("region_verdant_outer" as RegionId);
       const solids = solidsFor(region);
       const platform = solids.boxes.find(
@@ -187,7 +202,8 @@ describe("sim/physics static world (D-528)", () => {
       const z = (platform.minZ + platform.maxZ) / 2;
       const x = platform.minX - 3;
       expect(world.castCapsuleBlocked(SEES_BOSS, x, z, 6, 0, 0.4, 1.7, 0.999)).toBe(true);
-      expect(world.castCapsuleBlocked(SEES_ENEMY, x, z, 6, 0, 0.4, 1.7, 0.999)).toBe(false);
+      expect(world.castCapsuleBlocked(SEES_ENEMY, x, z, 6, 0, 0.4, 1.7, 0.999)).toBe(true);
+      expect(world.castCapsuleBlocked(GROUP_STATIC, x, z, 6, 0, 0.4, 1.7, 0.999)).toBe(false);
       world.dispose();
     });
 

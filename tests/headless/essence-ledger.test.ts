@@ -24,7 +24,7 @@ import {
   essenceLedgerTotal,
   type RunResult,
 } from "@/sim/progression";
-import { PORTAL_CHARGE_TICKS_REQUIRED, spawnPortal } from "@/sim/stage";
+import { PORTAL_TOTAL_TICKS, spawnPortal } from "@/sim/stage";
 import { REGISTRY } from "@/sim/systems/registry";
 import { StageSystem } from "@/sim/systems/stage-system";
 import { endRunAsVictory, endRunManually } from "@/sim/systems/run-termination-system";
@@ -63,7 +63,7 @@ function usePortal(h: SimHarness): void {
   run.playerX = portal.position.x;
   run.playerY = portal.position.y;
   run.playerZ = portal.position.z;
-  for (let i = 0; i < PORTAL_CHARGE_TICKS_REQUIRED + 5 && fsm.regionIndex === before; i += 1) {
+  for (let i = 0; i < PORTAL_TOTAL_TICKS + 5 && fsm.regionIndex === before; i += 1) {
     StageSystem.run(sim, sim.world.input);
   }
   expect(fsm.regionIndex, "the portal never completed").toBe(before + 1);

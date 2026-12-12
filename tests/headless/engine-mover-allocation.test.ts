@@ -20,6 +20,7 @@
 
 import { getHeapStatistics } from "node:v8";
 import { describe, expect, it } from "vitest";
+import { minAllocatedBytesPerCall } from "../unit/render/alloc-guard";
 import { requireRegion } from "@/content/maps";
 import { enemyMoveBackend, setEnemyMoveBackend, solidsFor } from "@/sim/world";
 import {
@@ -44,20 +45,28 @@ const allocated = (): number =>
   (getHeapStatistics() as unknown as { total_allocated_bytes: number }).total_allocated_bytes;
 
 /**
- * Bytes allocated per call of `fn`: the smallest of five timed windows after a warm-up, so one
- * window the optimiser spent deoptimising (a compile allocates) cannot fail a path that does not
- * allocate in steady state.
+ * Bytes allocated per call of `fn`: the least over timed batches, run until the least stops
+ * improving (`minAllocatedBytesPerCall`), so a batch the optimiser spent compiling or
+ * deoptimising, or a runner that compiles late, cannot fail a path that does not allocate in
+ * steady state.
  */
-function bytesPerCall(fn: () => void, calls: number): number {
-  for (let i = 0; i < 5000; i += 1) fn();
-  let best = Infinity;
-  for (let window = 0; window < 5; window += 1) {
-    const before = allocated();
-    for (let i = 0; i < calls; i += 1) fn();
-    best = Math.min(best, (allocated() - before) / calls);
+const bytesPerCall = (fn: () => void, calls: number): number => minAllocatedBytesPerCall(fn, calls);
+
+/**
+ * The least of up to `MEASURE_ROUNDS` fresh measurements, stopping once one is under `ceiling`. A
+ * measurement that ends before the optimiser settles on a path's code can still carry a boxed
+ * double per call (16.02 against the 16 B ceiling on a loaded arm64 runner), and the next one
+ * reuses the compiled code. A path that allocates in every call measures at or over its bytes in
+ * every round (a planted heap number measures 16.0 each time), so it still fails.
+ */
+const MEASURE_ROUNDS = 3;
+const leastUnder = (measure: () => number, ceiling: number): number => {
+  let least = Number.POSITIVE_INFINITY;
+  for (let round = 0; round < MEASURE_ROUNDS && !(least < ceiling); round += 1) {
+    least = Math.min(least, measure());
   }
-  return best;
-}
+  return least;
+};
 
 /** Ceilings, bytes per call: the binding's wrapper allocation, measured and rounded up. */
 const OPEN_CEILING = 16;
@@ -134,13 +143,21 @@ describe("engine mover hot path (AGENTS §4, D-529)", () => {
     // The arguments are computed once: a double computed at the call site and passed to a function
     // too big to inline is a new heap number (16 B), the caller's allocation and not the step's.
     const fromX = rock.minX - 0.6;
-    const bytes = bytesPerCall(
-      () => own.slidePlayerAxis(SEES_PLAYER, fromX, 0, zc, 0.2, 0, 0.4, 1.8, out),
-      100_000,
+    const bytes = leastUnder(
+      () =>
+        bytesPerCall(
+          () => own.slidePlayerAxis(SEES_PLAYER, fromX, 0, zc, 0.2, 0, 0.4, 1.8, out),
+          100_000,
+        ),
+      OWN_STEP_CEILING,
     );
-    const zAxis = bytesPerCall(
-      () => own.slidePlayerAxis(SEES_PLAYER, fromX, 0, zc, 0, 0.17, 0.4, 1.8, out),
-      100_000,
+    const zAxis = leastUnder(
+      () =>
+        bytesPerCall(
+          () => own.slidePlayerAxis(SEES_PLAYER, fromX, 0, zc, 0, 0.17, 0.4, 1.8, out),
+          100_000,
+        ),
+      OWN_STEP_CEILING,
     );
     expect(calls, "the stub stood in for the engine's query").toBeGreaterThan(100_000);
     expect(bytes, "x axis").toBeLessThan(OWN_STEP_CEILING);

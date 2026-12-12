@@ -14,6 +14,7 @@ import {
   createGradientMap,
   createInstancePool,
   patchBakedSkinShader,
+  TREASURE_GLOW,
 } from "@/render/scene";
 
 /**
@@ -78,6 +79,24 @@ describe("the baked-skin vertex stage (R-27.18)", () => {
     body.onBeforeCompile!(shader as never, undefined as never);
     expect(shader.vertexShader).toContain("hzSkin");
     expect(shader.fragmentShader).toContain("uRimStrength");
+    expect(shader.fragmentShader).not.toContain("uGlowColor");
+  });
+
+  it("adds a golden emissive shine under its own program key when given a glow", () => {
+    const body = createBakedToonMaterial(
+      createGradientMap(),
+      { boneTexture: texture, clips },
+      TREASURE_GLOW,
+    );
+    expect(body.customProgramCacheKey!()).toBe("horden-toon-baked-skin-glow");
+    const shader = {
+      vertexShader: TOON_VERTEX,
+      fragmentShader: ShaderLib.toon!.fragmentShader,
+      uniforms: {} as Record<string, { value: unknown }>,
+    };
+    body.onBeforeCompile!(shader as never, undefined as never);
+    expect(shader.fragmentShader).toContain("uGlowColor");
+    expect(shader.uniforms.uGlowEdge!.value).toBe(TREASURE_GLOW.edge);
   });
 });
 

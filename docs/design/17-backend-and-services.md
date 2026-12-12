@@ -1,6 +1,6 @@
 # 17 — Backend and services (post-MVP, not built)
 
-**Status:** No backend exists yet. §1 to §3 are the original stub (seams the client keeps open). §4 to §13 are a **design amendment, accepted by the owner 2026-12-11 (`DECISIONS.md` D-651)**: Google sign-in and cloud save first. Phase 1 may be implemented as designed; phases 2 to 4 still need their own amendment.
+**Status:** No backend exists yet. §1 to §3 are the original stub (seams the client keeps open). §4 to §13 are a **design amendment, accepted by the owner 2026-12-11 (`DECISIONS.md` D-664)**: Google sign-in and cloud save first. Phase 1 may be implemented as designed; phases 2 to 4 still need their own amendment.
 **Owner:** the repo owner. Owns no layer, module, type or rule.
 **Depends on:** `01-core-rules.md` (rule IDs cited, never restated), `10-modules.md` §11 (`SaveBoundary`), `12-save.md`, `19-client-security.md`, `docs/horden_spec_and_development_plan_init.md` §20 (MVP ceiling).
 
@@ -174,7 +174,7 @@ Phase 3 (telemetry) would be opt-in, event-batch, no personal data beyond the us
 
 ## 12. Implementation plan (for after approval)
 
-1. `docs`: accept D-651, edit `12-save.md` §12.3, `19` §3 and §9 and `10-modules.md` to match this amendment.
+1. `docs`: accept D-664, edit `12-save.md` §12.3, `19` §3 and §9 and `10-modules.md` to match this amendment.
 2. Supabase project, `saves` table, RLS and `save_put` RPC as a checked-in SQL migration under `backend/` (new top-level folder, not part of the Vite bundle).
 3. `services/cloud` plus `SaveService.applyRemote`, with unit tests using a fake backend: CAS success, each row of §9.4, newer-version refusal, malformed envelope, offline queue.
 4. UI: sign-in button, sync indicator, the diverged-record prompt, delete-cloud-data. Browser smoke test with a mocked backend, because CI runs on the Mac runner and must not need real Google credentials.

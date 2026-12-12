@@ -30,7 +30,7 @@ export interface StartScreenProps {
   readonly locale?: Locale;
   /** The language menu's pick; the menu is not drawn without it. */
   readonly onLocale?: (locale: Locale) => void;
-  /** Cloud save (D-652): when given, an optional Sign in with Google replaces the two disabled account entries. */
+  /** Cloud save (D-665): when given, an optional Sign in with Google replaces the two disabled account entries. */
   readonly cloud?: CloudPort | undefined;
   /** The Boot body, shown in place of the window body while Boot runs. */
   readonly children?: ReactNode;
