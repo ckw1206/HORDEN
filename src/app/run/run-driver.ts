@@ -471,7 +471,9 @@ export function createRunDriver(
     }
     tally.reset(playerHandle ?? (-1 as EntityHandle), runSeed);
     if (deps.audio !== undefined) audio = createRunAudio(deps.audio, playerHandle ?? -1);
-    const renderer = deps.createRenderer(host);
+    const renderer = deps.createRenderer(host, {
+      quality: deps.look?.().graphicsQuality ?? "auto",
+    });
     // R-1.18: a Challenge may draw enemies at another size; the run's frozen effects say which.
     renderer.setEnemyScale?.(sim.world.progression.challenge.enemyRenderScale);
     let input: InputService;

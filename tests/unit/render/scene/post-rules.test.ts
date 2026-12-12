@@ -87,3 +87,15 @@ describe("R-29.12 constants", () => {
     }
   });
 });
+
+describe("lowEffectsFor (D-666)", () => {
+  it("lets ?fx= beat the setting, and the setting beat the GPU probe", async () => {
+    const { lowEffectsFor } = await import("@/render/scene/create-run-renderer");
+    expect(lowEffectsFor("low", "high", false)).toBe(true);
+    expect(lowEffectsFor("high", "low", true)).toBe(false);
+    expect(lowEffectsFor(null, "low", false)).toBe(true);
+    expect(lowEffectsFor(null, "high", true)).toBe(false);
+    expect(lowEffectsFor(null, "auto", true)).toBe(true);
+    expect(lowEffectsFor(null, "auto", false)).toBe(false);
+  });
+});

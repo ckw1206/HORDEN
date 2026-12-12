@@ -15,6 +15,9 @@ import {
   AUDIO_DEFAULT_MUSIC,
   AUDIO_DEFAULT_SFX,
   BLOOM_SETTING_DEFAULT,
+  GRAPHICS_QUALITY_DEFAULT,
+  LOW_HEALTH_WARNING_DEFAULT,
+  THREAT_MARKERS_DEFAULT,
   CAM_DISTANCE_SCALE_DEFAULT,
   clampCameraDistance,
   clampShakeIntensity,
@@ -67,6 +70,9 @@ const DEFAULT_MODEL: SettingsModel = {
   bloom: BLOOM_SETTING_DEFAULT,
   damageNumbers: DAMAGE_NUMBERS_DEFAULT,
   cameraDistance: CAM_DISTANCE_SCALE_DEFAULT,
+  graphicsQuality: GRAPHICS_QUALITY_DEFAULT,
+  threatMarkers: THREAT_MARKERS_DEFAULT,
+  lowHealthWarning: LOW_HEALTH_WARNING_DEFAULT,
   reducedMotion: false,
   difficulty: "Normal",
   locale: "en-US",
@@ -107,6 +113,16 @@ function toDoc(model: SettingsModel): SettingsDoc {
     bloom: model.bloom,
     damageNumbers: model.damageNumbers,
     cameraDistance: model.cameraDistance,
+    // D-666: omitted while at the default, so a fresh record stays the §5.3 literal.
+    ...(model.graphicsQuality !== GRAPHICS_QUALITY_DEFAULT
+      ? { graphicsQuality: model.graphicsQuality }
+      : {}),
+    ...(model.threatMarkers !== THREAT_MARKERS_DEFAULT
+      ? { threatMarkers: model.threatMarkers }
+      : {}),
+    ...(model.lowHealthWarning !== LOW_HEALTH_WARNING_DEFAULT
+      ? { lowHealthWarning: model.lowHealthWarning }
+      : {}),
     // Omitted until the Armory has been baselined, so a fresh record stays the §5.3 literal.
     ...(model.armorySeenUid >= 0 ? { armorySeenUid: model.armorySeenUid } : {}),
   };
@@ -127,6 +143,9 @@ function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
     a.bloom === b.bloom &&
     a.damageNumbers === b.damageNumbers &&
     a.cameraDistance === b.cameraDistance &&
+    a.graphicsQuality === b.graphicsQuality &&
+    a.threatMarkers === b.threatMarkers &&
+    a.lowHealthWarning === b.lowHealthWarning &&
     a.armorySeenUid === b.armorySeenUid
   );
 }
@@ -183,6 +202,9 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         musicVolume: doc.musicVolume,
         sfxVolume: doc.sfxVolume,
         audioMuted: doc.audioMuted,
+        graphicsQuality: doc.graphicsQuality ?? GRAPHICS_QUALITY_DEFAULT,
+        threatMarkers: doc.threatMarkers ?? THREAT_MARKERS_DEFAULT,
+        lowHealthWarning: doc.lowHealthWarning ?? LOW_HEALTH_WARNING_DEFAULT,
         armorySeenUid: doc.armorySeenUid ?? -1,
       };
       persisted = toDoc(model);

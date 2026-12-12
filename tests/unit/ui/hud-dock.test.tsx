@@ -32,6 +32,9 @@ const SETTINGS: SettingsModel = {
   damageNumbers: true,
   cameraDistance: 1,
   armorySeenUid: -1,
+  graphicsQuality: "auto",
+  threatMarkers: true,
+  lowHealthWarning: true,
   reducedMotion: false,
   difficulty: "Normal",
   locale: "en-US",
@@ -318,6 +321,17 @@ describe("HUD stylesheet", () => {
 });
 
 describe("settings applied to the HUD (08 §11.1, UI v2 §8, F9)", () => {
+  it("hides the threat arrows and the low-health tint only when their settings are off (D-666)", () => {
+    expect(render({}, { threatMarkers: false })).toContain('data-threat-markers="false"');
+    expect(render({}, { lowHealthWarning: false })).toContain('data-low-health-warning="false"');
+    expect(render({})).toContain('data-threat-markers="true"');
+    expect(render({})).toContain('data-low-health-warning="true"');
+    expect(HUD_CSS).toContain('.hz-root[data-threat-markers="false"] .hz-threats{display:none}');
+    expect(HUD_CSS).toContain(
+      '.hz-root[data-low-health-warning="false"] .hz-vignette-low{display:none}',
+    );
+  });
+
   it("marks the root high-contrast only while highContrastHud is on", () => {
     expect(render({}, { highContrastHud: true })).toContain('data-high-contrast="true"');
     expect(render({}, { highContrastHud: false })).toContain('data-high-contrast="false"');

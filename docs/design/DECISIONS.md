@@ -3348,3 +3348,11 @@
 - **Limits stated, not hidden:** a verified run was produced by the sim from those inputs, not necessarily by a human, and its gear and tree come from the untrusted save, so builds are checked for legality and starred (`17` §15.7).
 - **Not decided here:** daily seed boards (designed in §15.8, not built), Challenge and map boards, a hub tab for the boards, telemetry and co-op.
 - **Reversal:** do not apply `0002_leaderboards.sql`, or stop the worker (submissions queue and nothing ranks); the client records only when cloud save is configured and submits only for a joined player. Local saves are unaffected.
+
+
+## D-666: Graphics quality, threat markers and the low-health warning are live settings
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): finish every UI entry marked "not in this phase".**Spec:** `08` §2.4's three Settings shelf rows (`graphics`, `threat-markers`, `low-health-warning`) are superseded.
+- **Decision:** Settings gains `graphicsQuality` (`auto` | `high` | `low`, default `auto`), `threatMarkers` and `lowHealthWarning` (both default on). Graphics quality sits in Look and feel; the two alerts sit in Accessibility. `auto` follows the GPU probe (software rasteriser means LOW), `high` and `low` force the LOW effect tier of `R-25.14` (no depth pre-pass, no distortion pass, 35% particles, 3-stop shaders kept) and LOW also turns bloom off. `?fx=low|high` in the URL still wins over the setting. The tier is read when a run's renderer is built, so a change applies at the next run start. The threat arrows and the low-health tint were already drawn by the HUD (`R-28.13`); the settings now switch them off with a root data attribute. Reduced motion already holds the low-health tint still.
+- **Save:** the three fields are additive and optional in `SettingsDoc` (omitted while at their default), so there is no `saveVersion` bump and an old record loads unchanged.
+- **Reversal:** revert the commit; the extra keys in a stored record are then dropped as unknown keys on load.

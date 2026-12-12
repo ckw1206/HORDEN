@@ -970,11 +970,13 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect(page.getByTestId("pause-inspector")).not.toContainText(NOT_IN_PHASE);
     await page.getByTestId("pause-settings").click();
     await expect(page.getByTestId("settings-overlay")).toBeVisible();
-    // The shelved rows (`LATER_ROWS`) stay disabled and labelled. The three volume sliders are
-    // live (`R-31.2`) and sit in the Audio section, enabled.
-    for (const id of ["graphics", "threat-markers", "low-health-warning"]) {
-      await expect(page.getByTestId(`setting-${id}-control`), id).toBeDisabled();
-      await expect(page.getByTestId(`setting-${id}-control`), id).toContainText(NOT_IN_PHASE);
+    // The three rows that were shelved are live (D-666): graphics quality in Look and feel, the
+    // threat markers and the low-health warning in Accessibility.
+    await page.getByTestId("settings-section-look").click();
+    await expect(page.getByTestId("setting-graphics-auto")).toBeEnabled();
+    await page.getByTestId("settings-section-accessibility").click();
+    for (const id of ["threat-markers", "low-health-warning"]) {
+      await expect(page.getByTestId(`setting-${id}-control`), id).toBeEnabled();
     }
     // Damage numbers is a live toggle in Look and feel (`R-24.16`).
     await page.getByTestId("settings-section-look").click();

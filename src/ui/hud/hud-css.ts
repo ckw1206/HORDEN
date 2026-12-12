@@ -287,4 +287,6 @@ ${CALM.map((s) => `.hz-root[data-reduce-motion="true"] ${s}`).join(",")}{animati
 .hz-root[data-reduce-motion="true"] .hz-vignette-hurt{animation:hz-hurt-calm ${HUD_HURT_FLASH_S}s linear both}
 .hz-root[data-reduce-motion="true"] .hz-xp-flash{display:none}
 @keyframes hz-hurt-calm{0%{opacity:.35}100%{opacity:0}}
+.hz-root[data-threat-markers="false"] .hz-threats{display:none}
+.hz-root[data-low-health-warning="false"] .hz-vignette-low{display:none}
 `;

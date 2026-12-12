@@ -3,14 +3,20 @@
  * component for `SettingsHub` and `SettingsOverlay`. A section list (Controls, Display,
  * Accessibility) picks which rows show; the rows are C9 toggles that always read ON/OFF, a C9
  * slider that shows its value, and C8 segmented choices that ←/→ move through. The `08` §2.4
- * entries sit in one C16 Later shelf, last in focus order, with no handler. Inside a run the
+ * Later-shelf entries have all shipped (D-666). Inside a run the
  * difficulty control is disabled and reads "set at run start" (`08` §11.4).
  */
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useStore } from "zustand";
-import type { ResetProgressOutcome, RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
-import { Confirm, formatNumber, LaterShelf, LocaleMenu, Notice } from "../root/kit";
+import type {
+  GraphicsQuality,
+  ResetProgressOutcome,
+  RunDifficulty,
+  SettingsModel,
+  UiScale,
+} from "@/core/contracts";
+import { Confirm, formatNumber, LocaleMenu, Notice } from "../root/kit";
 import { subscribeTabStep, useViewportHeight } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import { CloudRows, privacyHref, SettingsCaption, termsHref } from "./cloud-panel";
@@ -23,7 +29,7 @@ import {
   CAM_SENSITIVITY_RANGE,
   createSettingsActions,
   DIFFICULTY_CHOICES,
-  LATER_ROWS,
+  GRAPHICS_QUALITY_CHOICES,
   SETTINGS_SECTIONS,
   SHAKE_INTENSITY_CHOICES,
   stepChoice,
@@ -289,6 +295,19 @@ function LookRows({ settings, actions, strings }: RowsProps) {
         note={strings.shakeIntensityHelp}
         labels={{ "0": strings.shakeOff, "0.5": strings.shakeLow, "1": strings.shakeNormal }}
       />
+      <Segmented<GraphicsQuality>
+        id="graphics"
+        label={strings.graphics}
+        choices={GRAPHICS_QUALITY_CHOICES}
+        value={settings.graphicsQuality}
+        onChange={actions.setGraphicsQuality}
+        note={strings.graphicsHelp}
+        labels={{
+          auto: strings.graphicsAuto,
+          high: strings.graphicsHigh,
+          low: strings.graphicsLow,
+        }}
+      />
       <Toggle
         id="bloom"
         label={strings.bloom}
@@ -337,6 +356,22 @@ function AccessibilityRows({ settings, actions, strings }: RowsProps) {
         value={settings.highContrastHud}
         strings={strings}
         onChange={actions.setHighContrastHud}
+      />
+      <Toggle
+        id="threat-markers"
+        label={strings.threatMarkers}
+        value={settings.threatMarkers}
+        strings={strings}
+        onChange={actions.setThreatMarkers}
+        help={strings.threatMarkersHelp}
+      />
+      <Toggle
+        id="low-health-warning"
+        label={strings.lowHealthWarning}
+        value={settings.lowHealthWarning}
+        strings={strings}
+        onChange={actions.setLowHealthWarning}
+        help={strings.lowHealthWarningHelp}
       />
     </>
   );
@@ -556,16 +591,6 @@ export function SettingsPanelView({
               progress={progress}
               cloud={cloud}
               viewportHeight={viewportHeight}
-            />
-          </div>
-          <div className="hz-settings-later">
-            <LaterShelf
-              items={LATER_ROWS.map((row) => ({
-                label: strings[row.key],
-                testId: `setting-${row.id}-control`,
-              }))}
-              locale={settings.locale}
-              testId="settings-later"
             />
           </div>
         </div>

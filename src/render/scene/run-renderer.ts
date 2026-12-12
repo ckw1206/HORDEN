@@ -9,7 +9,7 @@
  * The camera is the renderer's own; the sim never publishes one (`02` §9.1, R-4.7).
  */
 
-import type { RenderSnapshot, SettingsModel } from "@/core/contracts";
+import type { GraphicsQuality, RenderSnapshot, SettingsModel } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import type { StatusKind } from "@/core/content-enums";
 import type { UltimateRigStats } from "./ultimate-rig";
@@ -284,10 +284,18 @@ export interface RunRenderer {
  * The factory the implementation exports. Throws when WebGL is unavailable: a
  * renderer that cannot render is a boot failure, not a state to paper over.
  */
-export type CreateRunRenderer = (host: HTMLElement) => RunRenderer;
+export type CreateRunRenderer = (host: HTMLElement, options?: RunRendererOptions) => RunRenderer;
+
+/** What a run's renderer is built with (D-666). */
+export interface RunRendererOptions {
+  /** The player's graphics tier: `low` and `high` force the effect tier, `auto` follows the GPU probe. */
+  readonly quality?: GraphicsQuality;
+}
 
 /** The look-and-feel part of the settings the renderer reads. */
 export type LookSettings = Pick<
   SettingsModel,
   "shakeIntensity" | "bloom" | "damageNumbers" | "cameraDistance"
->;
+> &
+  /** D-666: read when a run's renderer is built, not live. */
+  Partial<Pick<SettingsModel, "graphicsQuality">>;
