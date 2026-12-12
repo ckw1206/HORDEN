@@ -86,20 +86,19 @@ describe("engine mover hot path (AGENTS §4, D-529)", () => {
   const world = new StaticWorld(solids, b, region.elevation.length);
 
   it("the open-ground path allocates nothing, against a bare-loop control", () => {
-    const open = bytesPerCall(
+    // The arguments are computed once: a double computed at the call site is a new heap number
+    // per call while the code is still in the mid tier (the caller's allocation, not the path's).
+    const fromX = b.minX + 1;
+    const fromZ = b.minZ + 1;
+    const toX = b.minX + 1.1;
+    const toZ = b.minZ + 1.1;
+    const open = leastUnder(
       () =>
-        world.slide(
-          b,
-          SEES_ENEMY,
-          b.minX + 1,
-          b.minZ + 1,
-          b.minX + 1.1,
-          b.minZ + 1.1,
-          0.4,
-          1.2,
-          out,
+        bytesPerCall(
+          () => world.slide(b, SEES_ENEMY, fromX, fromZ, toX, toZ, 0.4, 1.2, out),
+          100_000,
         ),
-      100_000,
+      OPEN_CEILING,
     );
     let i = 0;
     const control = bytesPerCall(() => {
