@@ -70,6 +70,7 @@ const DEFAULT_MODEL: SettingsModel = {
   bloom: BLOOM_SETTING_DEFAULT,
   damageNumbers: DAMAGE_NUMBERS_DEFAULT,
   cameraDistance: CAM_DISTANCE_SCALE_DEFAULT,
+  bestiarySeen: [],
   graphicsQuality: GRAPHICS_QUALITY_DEFAULT,
   threatMarkers: THREAT_MARKERS_DEFAULT,
   lowHealthWarning: LOW_HEALTH_WARNING_DEFAULT,
@@ -113,6 +114,8 @@ function toDoc(model: SettingsModel): SettingsDoc {
     bloom: model.bloom,
     damageNumbers: model.damageNumbers,
     cameraDistance: model.cameraDistance,
+    // D-667: omitted while empty.
+    ...(model.bestiarySeen.length > 0 ? { bestiarySeen: [...model.bestiarySeen] } : {}),
     // D-666: omitted while at the default, so a fresh record stays the §5.3 literal.
     ...(model.graphicsQuality !== GRAPHICS_QUALITY_DEFAULT
       ? { graphicsQuality: model.graphicsQuality }
@@ -126,6 +129,12 @@ function toDoc(model: SettingsModel): SettingsDoc {
     // Omitted until the Armory has been baselined, so a fresh record stays the §5.3 literal.
     ...(model.armorySeenUid >= 0 ? { armorySeenUid: model.armorySeenUid } : {}),
   };
+}
+
+function sameIds(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  const x = a ?? [];
+  const y = b ?? [];
+  return x.length === y.length && x.every((id, i) => id === y[i]);
 }
 
 function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
@@ -143,6 +152,7 @@ function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
     a.bloom === b.bloom &&
     a.damageNumbers === b.damageNumbers &&
     a.cameraDistance === b.cameraDistance &&
+    sameIds(a.bestiarySeen, b.bestiarySeen) &&
     a.graphicsQuality === b.graphicsQuality &&
     a.threatMarkers === b.threatMarkers &&
     a.lowHealthWarning === b.lowHealthWarning &&
@@ -202,6 +212,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         musicVolume: doc.musicVolume,
         sfxVolume: doc.sfxVolume,
         audioMuted: doc.audioMuted,
+        bestiarySeen: doc.bestiarySeen ?? [],
         graphicsQuality: doc.graphicsQuality ?? GRAPHICS_QUALITY_DEFAULT,
         threatMarkers: doc.threatMarkers ?? THREAT_MARKERS_DEFAULT,
         lowHealthWarning: doc.lowHealthWarning ?? LOW_HEALTH_WARNING_DEFAULT,

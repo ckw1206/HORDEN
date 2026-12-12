@@ -314,6 +314,8 @@ export interface SettingsDoc {
   damageNumbers: boolean;
   /** float in `[0.8, 1.25]`; the camera distance multiplier, `R-4.14`. */
   cameraDistance: number;
+  /** sorted unique content ids the Bestiary has seen, D-667 (additive, omitted while empty). */
+  bestiarySeen?: string[];
   /** closed set; the graphics tier, D-666 (additive, omitted while `auto`). */
   graphicsQuality?: GraphicsQuality;
   /** off-screen threat markers, D-666 (additive, omitted while on). */

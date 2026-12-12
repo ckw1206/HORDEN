@@ -5,6 +5,7 @@
  * real handler props. A disabled control is unreachable by keyboard, so the driver refuses
  * to activate one.
  */
+import { Bestiary } from "@/ui/hub/bestiary/bestiary";
 import { GEAR_PROFILE_FIELDS } from "./fixtures";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -49,6 +50,7 @@ const OPAQUE: readonly unknown[] = [
   BootGate,
   CharacterPortrait,
   CreatureCollection,
+  Bestiary,
   LocaleMenu,
   SettingsScreen,
   Armory,
@@ -90,6 +92,7 @@ const SETTINGS: SettingsModel = {
   damageNumbers: true,
   cameraDistance: 1,
   armorySeenUid: -1,
+  bestiarySeen: [],
   graphicsQuality: "auto",
   threatMarkers: true,
   lowHealthWarning: true,
@@ -503,7 +506,7 @@ describe("Camp (08 §5, R-15.7, UI v2 §5.2)", () => {
 });
 
 describe("Collection (08 §4.2, UI v2 §5.3)", () => {
-  it("is read-only: no primary or launch control, a progress line, and the Bestiary on the Later shelf", async () => {
+  it("is read-only: no primary or launch control, a progress line, and the Bestiary under the chips", async () => {
     const r = rig();
     await toCamp(r);
     r.store.getState().setScreen("collection");
@@ -520,10 +523,8 @@ describe("Collection (08 §4.2, UI v2 §5.3)", () => {
     expect(textOf(byId("collection-heading"))).toBe("Characters");
     expect(els.some((el) => el.props["data-testid"] === "begin-run")).toBe(false);
     expect(els.some((el) => el.props["data-variant"] === "primary")).toBe(false);
-    const bestiary = byId("later-bestiary");
-    expect(textOf(bestiary)).toBe("Bestiary — not in this phase");
-    expect(bestiary.props["disabled"]).toBe(true);
-    expect(Object.keys(bestiary.props).filter((key) => /^on[A-Z]/.test(key))).toEqual([]);
+    expect(els.some((el) => el.type === Bestiary)).toBe(true);
+    expect(els.some((el) => el.props["data-testid"] === "later-bestiary")).toBe(false);
     expect(byId("creature-detail").props["data-creature"]).toBe("thornback");
   });
 });
