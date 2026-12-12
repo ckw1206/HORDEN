@@ -702,8 +702,8 @@ _Why: staggering avoids a single-tick think spike with 250 enemies alive._
 
 **R-11.12 — Spawn budget concept.** The spawn system maintains a **budget accumulator** in points. Each tick it adds `spawnBudgetRate(t)` points (R-11.13) and spends them to spawn enemies while `aliveEnemies < MAX_ENEMIES_ALIVE` and the accumulator can afford the cheapest gated archetype.
 
-**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 0.6` points/s (so at `D = 1`, 0.6 points/s ≈ one basic enemy per 1.7 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
-_Why: `SPAWN_BASE_RATE = 0.6` (0.5 until D-663, which raised it when enemies began walking round tall platforms) is the rate at which, with the director's wave clock restarted in every region (R-13.5), the play bot's whole Classic runs meet R-11.25's Normal targets on seeds 1 to 80 (`tools/balance-probe.mjs --mode bot`, `DECISIONS.md` D-569); it is the one easing lever measured there that also thins region 1, where the earlier 0.7 was sized against regions 2 and 3 that the director left empty. `ROUND_DIFFICULTY_STEP`, the archetype unlocks (R-11.23) and `D`'s time ramp (R-11.5) still raise the pace each round._
+**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 0.72` points/s (so at `D = 1`, 0.72 points/s ≈ one basic enemy per 1.4 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
+_Why: `SPAWN_BASE_RATE = 0.72` (0.6 until D-668, which raised it when the main arenas grew to 240 m and the bot could kite twice as far; 0.5 until D-663, which raised it when enemies began walking round tall platforms) is the rate at which, with the director's wave clock restarted in every region (R-13.5), the play bot's whole Classic runs meet R-11.25's Normal targets on seeds 1 to 80 (`tools/balance-probe.mjs --mode bot`, `DECISIONS.md` D-569); it is the one easing lever measured there that also thins region 1, where the earlier 0.7 was sized against regions 2 and 3 that the director left empty. `ROUND_DIFFICULTY_STEP`, the archetype unlocks (R-11.23) and `D`'s time ramp (R-11.5) still raise the pace each round._
 _Why: backlog cap bounds a post-pause burst; it is the spawn analogue of the accumulator clamp in R-14.2._
 
 **R-11.14 — Hard caps.** `MAX_ENEMIES_ALIVE = 250`, counted over the rows of the `Enemy` store: summons stay outside it (`R-5.16` excludes them and they take no `Enemy` row), while a materialised boss is inside it — the moment `R-1.8`'s gate encounter is materialised the boss takes an `Enemy` row of its own, so `R-12.1`'s single-entity encounter occupies one of the 250. When at cap, no spawns occur and the accumulator holds (clamped). Pool capacity `POOL_ENEMY_CAPACITY = 320`. `MAX_PROJECTILES_ALIVE = 900`; at cap, new projectile spawns are dropped (oldest player-faction projectile is not recycled — new spawn is simply dropped) and the event is counted for profiling.
@@ -1231,7 +1231,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `EXPLOSIVE_RADIUS_M` | 3.5 | m | R-11.10 |
 | `HIT_STAGGER_S` | 0.12 | s | R-11.11 |
 | `STAGGER_MIN_HIT_FRAC` | 0.25 | × max health | R-11.11 |
-| `SPAWN_BASE_RATE` | 0.6 | pts/s | R-11.13 |
+| `SPAWN_BASE_RATE` | 0.72 | pts/s | R-11.13 |
 | `SPAWN_BUDGET_BACKLOG_MAX` | 20 | pts | R-11.13 |
 | `MAX_ENEMIES_ALIVE` | 250 | count | R-11.14 |
 | `POOL_ENEMY_CAPACITY` | 320 | count | R-11.14 |
@@ -1802,7 +1802,7 @@ A stat key not in this table cannot appear on a node or an item.
 | `TREE_RANK_GATE` rank 3 / rank 4 | 8 / 14 | points in the node's direction | R-22.21 |
 | `TREE_RANK_COST_MULT` rank 3 / rank 4 | 1.5 / 2 | × | R-22.21 |
 | `TREE_RUNS_TO_CAP_TARGET` | 28 | Normal Classic full clears per class | R-22.22 |
-| `TREE_RUNS_TO_CAP_MIN` | 22 | Normal Classic full clears per class | R-22.22 |
+| `TREE_RUNS_TO_CAP_MIN` | 20 | Normal Classic full clears per class | R-22.22 |
 | `TREE_RUNS_TO_CAP_MAX` | 34 | Normal Classic full clears per class | R-22.22 |
 
 Buying every node of a tree is 90 points (Archer, Mage) or 91 (Warrior): passives at `TREE_PASSIVE_MAX_RANK`, skills at their maximum, three keystones and three crossings; `TREE_POINTS_MAX` holds a class to a little over half of it.

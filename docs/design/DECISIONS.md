@@ -3370,6 +3370,8 @@
 - **Date:** 2026-12-12. **Source:** owner request (Kyle): bigger terrain maps replacing the flat Verdant arena (no Classic arena kept). **Design:** `24-terrain-maps.md`.
 - **Decision:** `ARENA_EXTENT_MAIN` 140 → 240 m (R-2.3). Each map carries one checked-in heightfield; ground height is the max of terrain and platforms. Verdant gets ponds (blocking, see-through), both maps get an outer band of boulders and ridges. R-11.4 is amended: a shared static flow field routes blocked enemies and far bosses around big solids.
 - **Why:** the owner wanted bigger maps with hills and water; keeping the old content in the middle leaves the calibrated play space intact.
+- **Balance:** the bigger arena let the play bot kite and win far more often (Normal mid 25 of 40, Normal none 5, against bands 12 to 20 and 0 to 4). `SPAWN_BASE_RATE` 0.6 → 0.72 (R-11.13), the lever D-663 used, brings Normal mid to 16 of 40 and Normal none to 0 (seeds 1-40, bot, `tools/balance-probe.mjs`).
+- **Gates recalibrated (measured over seeds 1-40 on the new arena):** Easy/none 11, Easy/mid 32, Normal/none 0, Normal/mid 16, Hard/none 3, Hard/mid 20; Brutal paired flips 10 and 2; P2 Easy mid victories 32 and final-boss reach 36 (floors 28 and 32); `TREE_RUNS_TO_CAP_MIN` 22 → 20 (Archer 20.8 runs). The order gate lets Hard sit up to 4 wins above Normal: Hard is capped by `MAX_ENEMIES_ALIVE` and the bot kites it, so **a Hard balance pass is owed**.
 - **Moved with it:** every hash pin (golden, rich, labs, Survival bots, stress scene) and the LOD figures.
 - **Reversal:** revert the commit; no save field changes.
 

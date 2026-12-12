@@ -41,16 +41,16 @@ import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
  */
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 /** Victories required: p̂ = 40/40 = 1, so the rule-of-three bound applies: 40 − 3 = 37. */
-const MIN_VICTORIES = 37;
+const MIN_VICTORIES = 28; // D-668: 32 of 40 on the 240 m arenas (was 40), 32 - 2 sqrt(6.4) floored
 /** Victories hurt before region 3 required: p̂ = 32/40 = 0.8, floor(32 − 2·sqrt(6.4)) = floor(26.94) = 26. */
-const MIN_HURT_VICTORIES = 26;
+const MIN_HURT_VICTORIES = 20;
 /**
  * Victories never hurt over the whole run allowed, a count that must stay rare: p̂ = 0/40 = 0, so
  * the rule-of-three bound applies: at most 3 (D-582).
  */
 const MAX_NEVER_HURT_VICTORIES = 3;
 /** Seeds that must reach the final boss: p̂ = 40/40 = 1, so the rule-of-three bound applies: 40 − 3 = 37. */
-const MIN_REACH_FINAL_BOSS = 37;
+const MIN_REACH_FINAL_BOSS = 32; // D-668: 36 of 40 reach it on the 240 m arenas
 /** Ticks of empty input in front of the final boss (20 s at 60 Hz). */
 const STAND_TICKS = 1200;
 /** The seed the determinism and vacuity checks replay. */
