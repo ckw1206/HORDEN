@@ -17,7 +17,7 @@ import type { RegionDef } from "../verdant_wilds";
 import { ASHEN_MAP_ID, LAVA_FISSURES } from "./hazards";
 import { blocking, platform, ramp, step } from "./shapes";
 import { CALDERA_RING_ANCHORS, CALDERA_RING_OBSTACLES } from "./ring";
-import { TERRAIN_ASHEN_CALDERA } from "./terrain-caldera";
+import { TERRAIN_ASHEN_HIGHLANDS } from "./terrain";
 
 const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
 
@@ -33,7 +33,7 @@ export const regionAshenCaldera: RegionDef = {
 
   bounds: { minX: -HALF_MAIN, maxX: HALF_MAIN, minZ: -HALF_MAIN, maxZ: HALF_MAIN },
   floorY: 0,
-  terrain: TERRAIN_ASHEN_CALDERA,
+  terrain: TERRAIN_ASHEN_HIGHLANDS,
   wallHeightM: ARENA_WALL_HEIGHT_M,
 
   elevation: [

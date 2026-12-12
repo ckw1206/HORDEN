@@ -41,6 +41,7 @@ import {
   type LoadedGltf,
 } from "@/render/models";
 import { decorPropInstances, requireMap, solidPropInstances, type RegionDef } from "@/content/maps";
+import { decodeTerrain, sampleTerrain, type TerrainGrid } from "@/core/math";
 import { MATRIX_FLOATS } from "./instance-pool";
 import { composeInstanceMatrix } from "./snapshot-bridge";
 
@@ -52,6 +53,14 @@ import { composeInstanceMatrix } from "./snapshot-bridge";
  * decal behind it like a rock or a tree. Ground cover layers by draw order, not by depth.
  */
 const GROUND_ORDER = 1;
+
+/** One heightfield per map, shared by its regions, so a prop stands on the same ground in each. */
+function mapGround(mapId: string): TerrainGrid | null {
+  for (const region of requireMap(mapId).regions.values()) {
+    if (region.terrain !== undefined) return decodeTerrain(region.terrain);
+  }
+  return null;
+}
 
 /** A copy of `source` that tests depth but writes none, with the shader patches of the original. */
 function withoutDepthWrite<T extends Material>(source: T): T {
@@ -170,6 +179,8 @@ export function createNatureProps(
         const solids = solidPropInstances(requireMap(mapId));
         const decor = decorPropInstances(requireMap(mapId));
         const spare = obstacleSlots(mapId);
+        // One heightfield per map, shared by its regions, so a prop stands on the same ground in each.
+        const terrainGrid = mapGround(mapId);
         props.forEach((prop, i) => {
           // A big kind draws the instances the sim also has as colliders; the rest draw the
           // decoration `content/maps` keeps.
@@ -186,7 +197,7 @@ export function createNatureProps(
               matrices,
               j * MATRIX_FLOATS,
               s.x,
-              0,
+              terrainGrid === null ? 0 : sampleTerrain(terrainGrid, s.x, s.z),
               s.z,
               s.yaw,
               s.scale,

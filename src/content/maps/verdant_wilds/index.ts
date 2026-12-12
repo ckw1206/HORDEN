@@ -37,6 +37,7 @@ export type {
   PlatformDef,
   RiseAxis,
   ObstacleDef,
+  WaterDef,
   Volume,
   BossArenaDef,
   HazardSpawnerDef,

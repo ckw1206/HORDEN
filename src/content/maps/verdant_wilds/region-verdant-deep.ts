@@ -45,7 +45,7 @@ import { LAVA_PATCHES } from "@/content/hazards";
 import { ARENA_EXTENT_MAIN_M, ARENA_WALL_HEIGHT_M } from "@/content/hazards";
 import type { RegionDef } from "./types";
 import { DEEP_RING_ANCHORS, DEEP_RING_OBSTACLES, DEEP_RING_WATER } from "./ring";
-import { TERRAIN_VERDANT_DEEP } from "./terrain-deep";
+import { TERRAIN_VERDANT_WILDS } from "./terrain";
 
 /** `R-2.3` — half of `ARENA_EXTENT_MAIN`; the arena is origin-centred. */
 const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
@@ -61,7 +61,7 @@ export const regionVerdantDeep: RegionDef = {
 
   bounds: { minX: -HALF_MAIN, maxX: HALF_MAIN, minZ: -HALF_MAIN, maxZ: HALF_MAIN },
   floorY: 0,
-  terrain: TERRAIN_VERDANT_DEEP,
+  terrain: TERRAIN_VERDANT_WILDS,
   water: DEEP_RING_WATER,
   wallHeightM: ARENA_WALL_HEIGHT_M,
 

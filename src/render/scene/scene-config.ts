@@ -173,9 +173,9 @@ export const ARENA_HALF_EXTENT_M = ARENA_EXTENT_MAIN_M / 2;
  */
 export const GROUND_CONFIG = {
   /** Grid cell edge, metres. */
-  cellM: 4,
+  cellM: 2,
   /** Cells per side. Edge length is `cells × cellM`. */
-  cells: 80,
+  cells: 160,
   /** Patch lattice spacing, metres: one colour patch is about this wide. */
   patchM: 12,
   /** Width of the `path_sand` band round the arena edge, metres. */

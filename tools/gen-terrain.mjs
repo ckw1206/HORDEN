@@ -4,7 +4,22 @@
  * Run `node tools/gen-terrain.mjs` and commit the result: the game never generates terrain at
  * runtime. Output: one `terrain-*.ts` per region, a base-36 digit per grid point (0.25 m each).
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+
+/** The footprints of a ring file's solids (rock / boulder / ridge / blocking calls), as rects. */
+function footprints(file) {
+  const text = readFileSync(file, "utf8");
+  const out = [];
+  const num = "(-?\\d+(?:\\.\\d+)?)";
+  for (const m of text.matchAll(new RegExp(`(?:rock|boulder)\\("[^"]+",\\s*${num},\\s*${num}`, "g"))) {
+    const x = Number(m[1]), z = Number(m[2]);
+    out.push({ minX: x - 3, maxX: x + 3, minZ: z - 3, maxZ: z + 3 });
+  }
+  for (const m of text.matchAll(new RegExp(`(?:ridge|blocking)\\("[^"]+",\\s*${num},\\s*${num},\\s*${num},\\s*${num}`, "g"))) {
+    out.push({ minX: Number(m[1]), maxX: Number(m[2]), minZ: Number(m[3]), maxZ: Number(m[4]) });
+  }
+  return out;
+}
 
 const COLS = 121;
 const CELL = 2;
@@ -26,56 +41,41 @@ function vnoise(x, z, seed) {
 }
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** [name, seed, flatHalfM, rampM, ampM, [pond rect {minX,maxX,minZ,maxZ}]] */
+/** One heightfield per map: the props are shared by a map's regions, so the ground must be too. */
 const REGIONS = [
   {
-    file: "src/content/maps/verdant_wilds/terrain-outer.ts",
-    name: "TERRAIN_VERDANT_OUTER",
+    file: "src/content/maps/verdant_wilds/terrain.ts",
+    ring: "src/content/maps/verdant_wilds/ring.ts",
+    name: "TERRAIN_VERDANT_WILDS",
     seed: 11,
     flat: 66,
     ramp: 26,
-    amp: 5,
+    amp: 3.6,
+    // The deep ponds of both main regions (see ring.ts).
     ponds: [
       { minX: -96, maxX: -80, minZ: 56, maxZ: 68 },
       { minX: 76, maxX: 94, minZ: -74, maxZ: -62 },
       { minX: -74, maxX: -64, minZ: -96, maxZ: -86 },
       { minX: 70, maxX: 84, minZ: 70, maxZ: 80 },
-    ],
-  },
-  {
-    file: "src/content/maps/verdant_wilds/terrain-deep.ts",
-    name: "TERRAIN_VERDANT_DEEP",
-    seed: 29,
-    flat: 70,
-    ramp: 24,
-    amp: 6,
-    ponds: [
       { minX: -100, maxX: -86, minZ: -50, maxZ: -38 },
       { minX: 84, maxX: 98, minZ: 50, maxZ: 62 },
       { minX: -20, maxX: -8, minZ: 90, maxZ: 100 },
     ],
   },
   {
-    file: "src/content/maps/ashen_highlands/terrain-foothills.ts",
-    name: "TERRAIN_ASHEN_FOOTHILLS",
+    file: "src/content/maps/ashen_highlands/terrain.ts",
+    ring: "src/content/maps/ashen_highlands/ring.ts",
+    name: "TERRAIN_ASHEN_HIGHLANDS",
     seed: 47,
     flat: 64,
     ramp: 22,
-    amp: 7,
-    ponds: [],
-  },
-  {
-    file: "src/content/maps/ashen_highlands/terrain-caldera.ts",
-    name: "TERRAIN_ASHEN_CALDERA",
-    seed: 61,
-    flat: 62,
-    ramp: 22,
-    amp: 8,
+    amp: 4.6,
     ponds: [],
   },
 ];
 
 for (const r of REGIONS) {
+  const solids = footprints(r.ring);
   let out = "";
   for (let row = 0; row < COLS; row += 1) {
     for (let col = 0; col < COLS; col += 1) {
@@ -83,12 +83,17 @@ for (const r of REGIONS) {
       const z = ORIGIN + row * CELL;
       const d = Math.max(Math.abs(x), Math.abs(z));
       const ring = smooth(clamp01((d - r.flat) / r.ramp));
-      const n = vnoise(x / 34, z / 34, r.seed) * 0.7 + vnoise(x / 15, z / 15, r.seed + 1) * 0.3;
+      const n = vnoise(x / 34, z / 34, r.seed) * 0.8 + vnoise(x / 18, z / 18, r.seed + 1) * 0.2;
       let h = clamp01((n - 0.35) / 0.65) * r.amp * ring;
       for (const p of r.ponds) {
         const dx = Math.max(p.minX - x, 0, x - p.maxX);
         const dz = Math.max(p.minZ - z, 0, z - p.maxZ);
         h *= smooth(clamp01((Math.hypot(dx, dz) - 3) / 12));
+      }
+      for (const p of solids) {
+        const dx = Math.max(p.minX - x, 0, x - p.maxX);
+        const dz = Math.max(p.minZ - z, 0, z - p.maxZ);
+        h *= smooth(clamp01((Math.hypot(dx, dz) - 1) / 7));
       }
       out += Math.min(35, Math.max(0, Math.round(h / 0.25))).toString(36);
     }
