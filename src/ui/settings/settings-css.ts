@@ -1,7 +1,7 @@
 /**
  * `ui/settings/settings-css` — the panel's layout and its C9 rows (UI v2 §4 C8/C9, §5.3),
  * read from the `--hz-*` properties of `ui/root/ui-tokens`; no colour literal. The window,
- * toggle, slider, segmented, keycap and Later-shelf styles come from the kit (`WINDOW_CSS`).
+ * toggle, slider, segmented, keycap styles come from the kit (`WINDOW_CSS`).
  * The panel is its own size container, so it stacks by the width it is given in any host (the
  * hub tab or the window over Pause), not by the viewport (`08` §4.5).
  */

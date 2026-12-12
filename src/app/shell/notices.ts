@@ -49,6 +49,11 @@ const DISMISS_STYLE =
   `cursor:pointer;padding:2px 8px;border:1px solid ${FALLBACK_COLORS.buttonBorder};border-radius:4px;` +
   `background:${FALLBACK_COLORS.control};color:${FALLBACK_COLORS.text};font:inherit`;
 
+/** The Dismiss button's label by the line's language; a line with no language, or any other, reads English. */
+function dismissLabel(lang: string | undefined): string {
+  return lang !== undefined && lang.startsWith("zh") ? "關閉" : "Dismiss";
+}
+
 /** Mount the strip into `root`. */
 export function mountNotices(root: HTMLElement): Notices {
   const doc = root.ownerDocument;
@@ -76,7 +81,7 @@ export function mountNotices(root: HTMLElement): Notices {
       message.textContent = text;
       const dismiss = doc.createElement("button");
       dismiss.type = "button";
-      dismiss.textContent = "Dismiss";
+      dismiss.textContent = dismissLabel(options?.lang);
       dismiss.style.cssText = DISMISS_STYLE;
       dismiss.addEventListener("click", () => line.remove());
       line.append(message, dismiss);

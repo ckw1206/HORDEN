@@ -2,7 +2,7 @@
 export { SettingsPanel, SettingsPanelView, subscribeSectionStep } from "./settings-panel";
 export type { SettingsPanelProps, SettingsPanelViewProps } from "./settings-panel";
 export { SETTINGS_CSS } from "./settings-css";
-export { NOT_IN_PHASE, SETTINGS_CATALOG, settingsStrings } from "./settings-strings";
+export { SETTINGS_CATALOG, settingsStrings } from "./settings-strings";
 export type { SettingsStrings } from "./settings-strings";
 export {
   appliedUiScale,

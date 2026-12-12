@@ -732,7 +732,7 @@ describe("settings before Start (UI v2 F9, 08 §11.1)", () => {
     const html = renderToStaticMarkup(createElement(StartScreen, { onPlay: () => {}, locale }));
     expect(html).toContain('lang="en-US"');
     expect(html).toContain(START_STRINGS.play);
-    expect(html).toContain(START_STRINGS.signIn);
+    expect(html).toContain("start-helper");
   });
 
   it("the first-paint wait never outlasts its bound when the read hangs", async () => {

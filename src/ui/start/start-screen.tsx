@@ -1,9 +1,8 @@
 /**
  * `ui/start/start-screen` — `Start` (N-1, `08` §2.5; UI v2 §5.1). The wordmark with the C2
  * tagline, the language menu (C17) at the top right, and the `Begin` window: Play (the one
- * primary control, focused first), the C1 helper text, and a Later shelf holding Sign in and
- * Create account. Those two are `<button disabled>` with no handler prop at all and their full
- * label as visible text (`08` §2.4); neither is a screen, a route or a write. `Boot` (N0)
+ * primary control, focused first), the C1 helper text, and, when a cloud port is configured,
+ * the optional Sign in with Google entry (D-665). `Boot` (N0)
  * renders inside the same window: when `children` is given it replaces the window body
  * (`08` §2.5). The screen reads no content record and no profile (`08` §2.5.3); the content
  * version is the build constant `R-16.8` names. The language menu reads only the settings
@@ -12,14 +11,7 @@
 
 import type { ReactNode } from "react";
 import { CONTENT_VERSION } from "@/content/registry";
-import {
-  DEFAULT_LOCALE,
-  Glyph,
-  InputPrompt,
-  LaterShelf,
-  LocaleMenu,
-  type Locale,
-} from "../root/kit";
+import { DEFAULT_LOCALE, Glyph, InputPrompt, LocaleMenu, type Locale } from "../root/kit";
 import { StartCloudEntry, type CloudPort } from "../settings";
 import { startStrings } from "./start-strings";
 
@@ -91,18 +83,7 @@ export function StartScreen({
               <p className="hz-start-helper" data-testid="start-helper">
                 {strings.helper}
               </p>
-              {cloud === undefined ? (
-                <LaterShelf
-                  locale={locale}
-                  testId="start-later"
-                  items={[
-                    { label: strings.signIn, testId: "start-sign-in" },
-                    { label: strings.createAccount, testId: "start-create-account" },
-                  ]}
-                />
-              ) : (
-                <StartCloudEntry port={cloud} locale={locale} />
-              )}
+              {cloud === undefined ? null : <StartCloudEntry port={cloud} locale={locale} />}
             </>
           )}
         </div>

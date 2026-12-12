@@ -1,8 +1,6 @@
 /**
  * `ui/start/start-strings` — the copy of `Start` and `Boot` (`08` §2.4, §2.5.1, §2.5.5), as
- * keyed catalogs per locale (UI v2 F9). The two account labels are the exact strings of
- * `08` §2.4; the helper lines are C1 and C2 of `08` §2.5.5. None says progress is saved by
- * default. The zh-Hant-TW strings are drafts awaiting the owner's ratification; until then
+ * keyed catalogs per locale (UI v2 F9). The helper lines are C1 and C2 of `08` §2.5.5; none says progress is saved by default. The zh-Hant-TW strings are drafts awaiting the owner's ratification; until then
  * the English strings are the ratified copy.
  */
 
@@ -13,10 +11,7 @@ export const START_CATALOG = defineCatalog(
     title: "HORDEN",
     window: "Begin",
     play: "Play",
-    later: "Later",
     version: "Content version",
-    signIn: "Sign in — not in this phase",
-    createAccount: "Create account — not in this phase",
     /** C2, the short variant, under the wordmark. */
     tagline: "No account needed — runs are kept only if you keep them. Rank is always kept.",
     /** C1, the helper text, under Play. */
@@ -27,10 +22,7 @@ export const START_CATALOG = defineCatalog(
     title: "HORDEN",
     window: "開始",
     play: "開始遊戲",
-    later: "稍後",
     version: "內容版本",
-    signIn: "登入 — 本階段尚未開放",
-    createAccount: "建立帳號 — 本階段尚未開放",
     tagline: "無需帳號 — 只有你選擇保留，冒險紀錄才會保留。等級一律保留。",
     helper:
       "無需帳號 — 只有在冒險結束時選擇「保留進度？」，該次冒險才會保留；你的角色等級一律保留在這台裝置上",

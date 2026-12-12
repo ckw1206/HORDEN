@@ -1,8 +1,8 @@
 /**
  * `ui/root/kit/window-css` — the stylesheet of the component kit in the HORDEN design system:
  * window (C1), button (C2), icon button (C3), keycap (C4), tag (C7), segmented control (C8),
- * toggle and slider (C9), notice and toast (C13), confirm (C14), tooltip (C15), Later shelf
- * (C16) and language menu (C17), plus the self-hosted `@font-face` rules.
+ * toggle and slider (C9), notice and toast (C13), confirm (C14), tooltip (C15) and language
+ * menu (C17), plus the self-hosted `@font-face` rules.
  *
  * Every rule is scoped under `.hz-v2`. A screen adopts the kit by marking its container
  * `.hz-v2`, setting `lang` to the active locale, and adding {@link WINDOW_CSS} to its
@@ -62,7 +62,7 @@ export const WINDOW_CSS = `${FONT_FACE_CSS}
 .hz-v2 .hz-btn[data-variant="primary"]:hover:not(:disabled){background:linear-gradient(var(--hz-gold-light),var(--hz-gold-light) 30%,var(--hz-gold))}
 .hz-v2 .hz-btn:active:not(:disabled),.hz-v2 .hz-icon-btn:active:not(:disabled){box-shadow:var(--hz-bevel-sunken);transform:translateY(1px)}
 .hz-v2 .hz-btn:disabled{color:var(--hz-ink-faint);background:var(--hz-sand);box-shadow:none;cursor:not-allowed}
-.hz-v2 .hz-btn:focus-visible,.hz-v2 .hz-icon-btn:focus-visible,.hz-v2 .hz-seg button:focus-visible,.hz-v2 .hz-toggle:focus-visible,.hz-v2 .hz-slider:focus-visible,.hz-v2 .hz-locale-option:focus-visible,.hz-v2 .hz-later-item:focus-visible{${FOCUS}}
+.hz-v2 .hz-btn:focus-visible,.hz-v2 .hz-icon-btn:focus-visible,.hz-v2 .hz-seg button:focus-visible,.hz-v2 .hz-toggle:focus-visible,.hz-v2 .hz-slider:focus-visible,.hz-v2 .hz-locale-option:focus-visible{${FOCUS}}
 .hz-v2 .hz-icon-btn:hover:not(:disabled),.hz-v2 .hz-toggle:hover:not(:disabled):not([aria-pressed="true"]),.hz-v2 .hz-seg button:hover:not(:disabled):not([aria-checked="true"]){background:linear-gradient(var(--hz-cream),var(--hz-sand))}
 .hz-v2 .hz-toggle[aria-pressed="true"]:hover:not(:disabled),.hz-v2 .hz-seg button[aria-checked="true"]:hover:not(:disabled){filter:brightness(1.06)}
 .hz-v2 .hz-slider:hover:not(:disabled){cursor:pointer;filter:brightness(1.1)}
@@ -107,10 +107,6 @@ export const WINDOW_CSS = `${FONT_FACE_CSS}
 .hz-v2 .hz-tooltip[data-side="bottom"]{top:calc(100% + 8px)}
 .hz-v2 .hz-tooltip[data-align="start"]{left:0}
 .hz-v2 .hz-tooltip[data-align="end"]{right:0}
-.hz-v2 .hz-later{margin:0;padding:var(--hz-space-3);background:var(--hz-warm);border:var(--hz-line-2) dashed var(--hz-earth);border-radius:var(--hz-radius-sm)}
-.hz-v2 .hz-later-title{margin:0 0 var(--hz-space-2);font-size:var(--hz-fs-12);color:var(--hz-ink-soft);${LABEL}}
-.hz-v2 .hz-later-list{display:flex;flex-direction:column;gap:var(--hz-space-1);margin:0;padding:0;list-style:none}
-.hz-v2 .hz-later-item{min-height:44px;padding:4px 8px;font:500 var(--hz-fs-14)/1.3 var(--hz-font-ui);text-align:left;color:var(--hz-ink-faint);background:transparent;border:0;cursor:not-allowed}
 .hz-v2 .hz-locale{position:relative;display:inline-block}
 .hz-v2 .hz-locale-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:30;min-width:220px}
 .hz-v2 .hz-locale-list{display:flex;flex-direction:column;margin:0;padding:var(--hz-space-1);list-style:none}

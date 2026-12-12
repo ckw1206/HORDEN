@@ -11,7 +11,6 @@ export {
   formatClock,
   formatNumber,
   isLocale,
-  LaterShelf,
   LocaleMenu,
   LOCALES,
   Notice,
@@ -21,7 +20,7 @@ export {
   Tooltip,
   WINDOW_CSS,
 } from "./kit";
-export type { Catalog, LaterItem, Locale, Strings } from "./kit";
+export type { Catalog, Locale, Strings } from "./kit";
 export {
   buildUiCustomProperties,
   HUB_TOPBAR_HEIGHT_PX,
