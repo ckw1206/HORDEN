@@ -451,7 +451,7 @@ describe("Camp (08 §5, R-15.7, UI v2 §5.2)", () => {
     for (const id of IDS) expect(r.has(`roster-${id}`)).toBe(true);
     expect(r.byId("roster-emberling").props["data-selected"]).toBe("true");
     expect(textOf(r.byId("detail-passive-name"))).toBe("Ember Attunement");
-    expect(textOf(r.byId("detail-passive-description"))).toContain("10% chance");
+    expect(textOf(r.byId("detail-passive-description"))).toContain("5% chance");
     expect(textOf(r.byId("detail-ultimate"))).toContain("Pyre Cataclysm");
   });
 
