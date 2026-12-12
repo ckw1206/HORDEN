@@ -33,21 +33,28 @@ function num(value: number): string {
   return String(Math.round(value * 10) / 10);
 }
 
+interface RawStats {
+  readonly health: number | undefined;
+  readonly damage: number | undefined;
+  readonly speed: number | undefined;
+}
+
+const NO_STATS: RawStats = { health: undefined, damage: undefined, speed: undefined };
+
+/** Stat readers by entry kind. */
+const STAT_READERS: Readonly<Record<string, (id: string) => RawStats>> = {
+  enemy: (id) => {
+    const def = ENEMY_DEFS.find((candidate) => candidate.id === id);
+    return { health: def?.stats.maxHealth, damage: def?.stats.damage, speed: def?.stats.moveSpeed };
+  },
+  boss: (id) => {
+    const def = BOSS_DEFS.find((candidate) => candidate.id === id);
+    return { health: def?.baseMaxHealth, damage: def?.baseDamage, speed: def?.moveSpeedMps };
+  },
+};
+
 function statsOf(entry: BestiaryEntryRef, strings: BestiaryStrings): readonly BestiaryStatView[] {
-  let health: number | undefined;
-  let damage: number | undefined;
-  let speed: number | undefined;
-  if (entry.kind === "enemy") {
-    const def = ENEMY_DEFS.find((candidate) => candidate.id === entry.id);
-    health = def?.stats.maxHealth;
-    damage = def?.stats.damage;
-    speed = def?.stats.moveSpeed;
-  } else if (entry.kind === "boss") {
-    const def = BOSS_DEFS.find((candidate) => candidate.id === entry.id);
-    health = def?.baseMaxHealth;
-    damage = def?.baseDamage;
-    speed = def?.moveSpeedMps;
-  }
+  const { health, damage, speed } = STAT_READERS[entry.kind]?.(entry.id) ?? NO_STATS;
   const stats: BestiaryStatView[] = [];
   if (health !== undefined) {
     stats.push({ id: "health", label: strings.stat_health, value: num(health) });
