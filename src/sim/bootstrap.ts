@@ -46,7 +46,7 @@ import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./co
 // The player entity's allocation writer. `sim/player` imports
 // `sim/combat` and `content` only, never `bootstrap`, so this edge closes no
 // `IR-8` cycle — the same one-directional shape `sim/spawn` and `sim/stage` use.
-import { allocatePlayerEntity } from "./player";
+import { allocatePlayerEntity, createCoPlayers, placeCoPlayers } from "./player";
 import { startRunClass, type RunClass } from "./player/run-class";
 import { createSystemScratch, type SystemScratch } from "./system-scratch";
 import { SpatialHashGrid } from "./spatial";
@@ -177,6 +177,11 @@ export interface RunConfig {
    * the hash it had before the tree existed. Hashed when non-empty (`R-22.8`).
    */
   readonly heartwoods?: readonly string[];
+  /**
+   * D-672 — players in the run, `1..PLAYER_LIMIT` (default 1). A solo run is hash-identical to
+   * before co-op; more players add per-player positions (`RunProgression.coPlayers`).
+   */
+  readonly playerCount?: number;
   /**
    * `R-22.16`, `R-22.19` — the tunings the class's held skills make to its abilities, ascending
    * by ability id then field. Absent or empty means none, and such a run keeps its hash. Hashed
@@ -712,6 +717,12 @@ export function bootstrapSim(deps: SimDeps): World {
     foldRunStartEntries(world.progression, config.buildEntries, "build");
     world.progression.buildEntries = config.buildEntries;
   }
+  world.progression.coPlayers = createCoPlayers(config.playerCount ?? 1);
+  placeCoPlayers(world.progression, {
+    x: world.progression.playerX,
+    y: world.progression.playerY,
+    z: world.progression.playerZ,
+  });
   if (config.heartwoods !== undefined && world.playerClass !== null) {
     world.progression.heartwoods = config.heartwoods;
   }

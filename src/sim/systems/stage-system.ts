@@ -125,7 +125,7 @@ import type { PlayerRow, PlayerStore } from "../combat";
 import { releaseEntity } from "./cleanup-system";
 import { healthStoreFor } from "./health-system";
 import { statusStoreFor } from "./status-effect-system";
-import { playerHandleOf } from "../player";
+import { placeCoPlayers, playerHandleOf } from "../player";
 import { projectileStoreFor } from "./projectile-system";
 import { settleDeaths } from "./reward-system";
 import { endRunAsVictory } from "./run-termination-system";
@@ -441,6 +441,7 @@ function applyRegionEntry(
   run.playerX = start.x;
   run.playerY = start.y;
   run.playerZ = start.z;
+  placeCoPlayers(run, start);
   run.playerVelX = 0;
   run.playerVelY = 0;
   run.playerVelZ = 0;

@@ -126,6 +126,13 @@ export function createOrbPool(capacity: number = POOL_CAPACITIES.orb): OrbPool {
 /** The optional event sink {@link awardXp} publishes through (`02` §8.2). */
 export type EmitEvent = (event: GameEvent) => void;
 
+/** A co-op player's position; players beyond the first (`RunProgression.coPlayers`). */
+export interface CoPlayerPosition {
+  x: number;
+  y: number;
+  z: number;
+}
+
 /**
  * The run's progression state (`05` §1.1's run-scoped rows). A plain mutable
  * aggregate; no method hides a rule.
@@ -234,6 +241,12 @@ export interface RunProgression {
   playerY: number;
   playerZ: number;
   /**
+   * Co-op (D-672): the capsule centres of players `1..N-1`, in player-index order. Player 0 is
+   * the `playerX/Y/Z` mirror above, so a solo run has none and keeps its hash (hashed only when
+   * non-empty). Filled at run start from `RunConfig.playerCount`; see `sim/player/roster`.
+   */
+  coPlayers: CoPlayerPosition[];
+  /**
    * The player's horizontal velocity carried across ticks, m/s (`R-3.2`'s
    * `v' = moveTowards(v, vTarget, rate × dt)` needs the previous `v`). Written
    * only by `PlayerMovementSystem`. Per-run state lives on the world, never at
@@ -326,6 +339,7 @@ export function createRunProgression(challenge: ResolvedChallenge = NO_CHALLENGE
     playerX: 0,
     playerY: 0,
     playerZ: 0,
+    coPlayers: [],
     playerVelX: 0,
     playerVelZ: 0,
     playerVelY: 0,

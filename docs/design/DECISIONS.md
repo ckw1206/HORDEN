@@ -3457,3 +3457,10 @@
 - **Not built (owed):** the sim's N-player state (`players[]`, per-player XP and level-up queue, enemy targeting, loot pickup), a real transport (WebRTC data channel with Realtime signalling), the lobby tables and RPCs (D2), the per-player tape body, the two-engine determinism proof, and all UI.
 - **Why not server-authoritative:** 250 enemies at 20 Hz is tens of KB/s per room and one sim per room on the runners, plus a prediction layer that does not exist.
 - **Reversal:** delete `src/services/net`, the two depcruise rules and the header field; nothing else reads them.
+
+## D-672: Co-op sim, stage 1: a player roster beside the solo player
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): co-op groundwork; plan `next-phase/03-coop-backend`. **Builds on:** D-671.
+- **Decision:** the sim becomes N-player in stages, each gated on the solo golden tapes keeping their hash. Stage 1 adds `RunConfig.playerCount` (1 to 4, default 1), `RunProgression.coPlayers` (positions of players 1 to N-1; player 0 stays the `playerX/Y/Z` mirror) and `sim/player/roster` (`createCoPlayers`, `placeCoPlayers`, `readPlayerPosition`, `nearestPlayer` with ties to the lowest index). `coPlayers` is hashed only when non-empty. Co-op players stand 1.5 m apart along +x from the start, at run start and at each region entry.
+- **Not built (owed, in order):** per-player input, movement and the `Player`/`Health` entities; enemy targeting by `nearestPlayer`; per-player XP, level-up queue and loot pickup; boss and spawn placement per player; difficulty scaling by player count; per-player tape body and the render of extra players.
+- **Reversal:** revert the commit; no solo hash or save changes.
