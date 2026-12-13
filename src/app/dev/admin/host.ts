@@ -9,6 +9,7 @@
  * published snapshot, never the sim.
  */
 
+import { classById } from "@/content/classes";
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { ENEMY_DEFS } from "@/content/enemies";
 import { BOSS_DEFS } from "@/content/bosses";
@@ -404,7 +405,7 @@ export function createAdminHost(deps: AdminHostDeps): AdminHost {
         skills: ABILITY_DEFS.map((d) => ({ id: d.id as string, label: d.name })),
         creatures: CHARACTER_DEFS.map((d) => ({
           id: d.id as string,
-          label: d.displayName ?? (d.id as string),
+          label: classById(d.classId)?.heroName ?? (d.id as string),
         })),
         maps: MAP_DEFS.map((d) => ({ id: d.id, label: d.displayName })),
       },

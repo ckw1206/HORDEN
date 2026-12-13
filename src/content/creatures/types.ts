@@ -21,16 +21,11 @@ export interface StatModifier {
 
 /** The player creature record (`11` §5.1). */
 export interface CharacterDef {
-  /** The slug (`R-15.7`). */
+  /**
+   * The slug (`R-15.7`): an internal key that saves, replay tapes and leaderboard rows hold. It is
+   * never shown; the player sees the hero who plays this record, `ClassDef.heroName` (D-562).
+   */
   readonly id: string;
-  /** Original IP (init brief §1.2). */
-  readonly displayName: string;
-  /** Character-select copy (init brief §12.2). */
-  readonly description: string;
-  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
-  readonly nameZhHant?: string;
-  /** `zh-Hant-TW` character-select copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
-  readonly descriptionZhHant?: string;
   /** The presentation key (`09`). */
   readonly modelId: string;
   /** `R-20.1` — the class this creature plays; its stat block is the class's (`R-20.2`). */

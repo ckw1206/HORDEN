@@ -231,13 +231,12 @@ describe("hud seams (08 §6.2, §6.5)", () => {
 
 describe("camp seams (08 §4.2)", () => {
   it("localizes the creature card, its ability row and the unlock banner", () => {
-    expect(emberling?.nameZhHant).toBe("焰靈");
     const zh = buildCreatureCards(CHARACTER_DEFS, [], undefined, ZH).find(
       (card) => card.id === "emberling",
     );
     const en = buildCreatureCards(CHARACTER_DEFS, []).find((card) => card.id === "emberling");
     expect(zh?.name).toBe("瑪倫"); // the Mage's hero name, the creature's played class (R-20.1)
-    expect(zh?.description).toBe(emberling?.descriptionZhHant);
+    expect(zh?.roleLine).not.toBe(en?.roleLine);
     expect(en?.name).toBe("Maren");
     const start = ABILITY_DEFS.find((def) => def.id === emberling?.startingAbilityId);
     expect(zh?.startingAbility.name).toBe(start?.nameZhHant);

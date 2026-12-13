@@ -24,7 +24,7 @@ import { PlayBot, driveRun } from "../harness/play-bot";
 /** Measured: the first periodic boss starts before tick 12,000 on every seed. */
 const MAX_TICKS = 30_000;
 /**
- * The fixed seeds, 1 to 40, played as the Emberling on Easy: a contiguous range chosen before
+ * The fixed seeds, 1 to 40, played as Maren on Easy: a contiguous range chosen before
  * measuring, the size of the Classic gate's set. Measured (D-582, D-569), identical on emulated
  * linux/amd64 and darwin arm64, run for run: 40 of 40 reach the first periodic boss, between
  * ticks 10,823 and 10,825, and 25 of 40 lose no health on the way.

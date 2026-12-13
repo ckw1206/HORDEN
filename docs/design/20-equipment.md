@@ -165,7 +165,7 @@ clears, the Guardian and the final boss:
 So one Ultimate at `+10` takes about eight runs of shards and, against this model, about 27.3 runs
 of expected gold (9.1 on the price path alone). The model is not R-23.21's check: the headless
 economy test (`tests/headless/economy-pacing.test.ts`) plays the full Classic bot run (Normal, the
-Emberling with the mid build of `tests/harness/mid-build.ts`, with the Lodestone and sigil drops of
+Maren with the mid build of `tests/harness/mid-build.ts`, with the Lodestone and sigil drops of
 `DECISIONS.md` D-578) on seeds 1 to 80 and takes the median gold of the runs that end in victory
 only (R-23.21's amendment, D-582, D-569): 33 of the 80 win, with a median of 939 gold, so the
 expected 27,733 gold is about 29.5 runs, near R-23.21's target

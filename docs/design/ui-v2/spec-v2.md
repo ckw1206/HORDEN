@@ -516,7 +516,7 @@ Notes:
   details".
 - **Window 2 (36cqw; 28cqw wide)** `ESSENCE`: ledger `Kills 42`, `Elites 12`, `Bosses 30`, `Regions
   cleared 20`, a collapsed row `5 sources at zero 0`, and `Total ◆ 104`.
-- **Window 3 (right; 28cqw wide)** `UNLOCKED · RECAP`: an unlock card "Aquafin" with the tag
+- **Window 3 (right; 28cqw wide)** `UNLOCKED · RECAP`: an unlock card "Wren" with the tag
   `EARNED, NOT KEPT YET` (guest) or `KEPT ✓` (profile); then `F5 · PICKS IN ORDER` showing
   `CB › FN › TF › LS › FC › +9`.
 - **Action bar (4cqw margins, 2.6cqw from the bottom).** Guest variant: notices **C3** "Your

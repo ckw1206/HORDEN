@@ -8,7 +8,7 @@ import { describe } from "vitest";
 
 import { orderTest, settingTests } from "../harness/difficulty-calibration";
 
-describe("R-11.25 difficulty calibration, mid build (bot, the Emberling, seeds 1-40)", () => {
+describe("R-11.25 difficulty calibration, mid build (bot, Maren, seeds 1-40)", () => {
   settingTests("mid");
   orderTest("mid");
 });

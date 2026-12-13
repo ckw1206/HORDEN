@@ -9,7 +9,7 @@ import { LODESTONE_PULL_SPEED_MPS } from "@/content/gear";
 /**
  * `@lodestone` — a Lodestone pulls everything on the ground (`R-23.29`, `R-23.30`,
  * `DECISIONS.md` D-578), in a DEV build (the `chromium` project, which carries the admin
- * overlay). The run is restarted on a pinned seed as the Archer (Aquafin) and held from its first
+ * overlay). The run is restarted on a pinned seed as the Archer (Wren) and held from its first
  * tick with the panel open ("Pause while open"); with god mode on, the player's own attacks kill
  * elites and crawlers spawned 11 m away as they close in, so their XP orbs, gold and shards lie
  * on the ground beyond the magnet. The held sim advances in fixed tick batches, so the setup ends

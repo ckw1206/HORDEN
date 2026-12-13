@@ -21,6 +21,7 @@
 
 import { ABILITY_DEFS } from "@/content/abilities";
 import { BOSS_DEFS } from "@/content/bosses";
+import { classById } from "@/content/classes";
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
 import { ENEMY_SPEED_CAP_MPS, SPAWN_WEIGHTS, SPAWN_WEIGHT_ARCHETYPE_IDS } from "@/content/balance";
@@ -328,7 +329,7 @@ function playerEntries(): Tunable[] {
         id: `player.${def.id}.baseMaxHealth`,
         label: "Base max health",
         group: "Player",
-        sub: def.displayName ?? def.id,
+        sub: classById(def.classId)?.heroName ?? def.id,
         min: 1,
         max: 2000,
         rule: "R-20.2",

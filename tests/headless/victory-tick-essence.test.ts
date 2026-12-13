@@ -23,7 +23,7 @@ import { midBuildFor } from "../harness/mid-build";
 import { PlayBot, driveRun } from "../harness/play-bot";
 
 /**
- * A seed the Classic Normal bot wins as the Emberling with the mid build
+ * A seed the Classic Normal bot wins as Maren with the mid build
  * (`tests/harness/mid-build.ts`) and a live non-boss enemy on the victory tick whose added kill
  * drops loot, so the test fails both without the settle and with the settle after the loot
  * collection (`DECISIONS.md` D-583).

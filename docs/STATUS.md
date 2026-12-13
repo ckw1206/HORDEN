@@ -39,7 +39,7 @@ Decision IDs: D-603 is reserved for the merge-settings write-up. The next free d
 
 ## Measured this session (linux arm64, `tools/balance-probe.mjs --mode bot`)
 
-- R-11.25, Emberling, seeds 1–80, before → with dual elites: Normal none 3 → 0, Normal mid 25 → 29, Easy none 28 → 33, Easy/Hard mid 77/20 → 74/17, Brutal paired drop 12 → 19, Swarm 19 → 20. Every target holds.
+- R-11.25, Maren, seeds 1–80, before → with dual elites: Normal none 3 → 0, Normal mid 25 → 29, Easy none 28 → 33, Easy/Hard mid 77/20 → 74/17, Brutal paired drop 12 → 19, Swarm 19 → 20. Every target holds.
 - Warrior Normal mid: 6/80 before → 15/80 with the melee bot → 20/80 with speed 0.30 (42/160) → with dual elites 37/160 = 0.231 → with cleave knockback 3 **43/160 = 0.269** (21/80 without dual elites). No build (Normal, Easy, Hard): 0/80.
 - Cleave candidates with dual elites, seeds 1–80: knockback 0/1/2/3 → 14/16/18/21; range 2.9 → 13; baseDamage above 28.13 breaks R-20.5's per-hit row (D-594).
 - Fragility: three `Math.hypot` → `Math.sqrt` swaps in the bot moved 13 seeds (19/80), so they were not kept. No gate checks the Warrior's band.

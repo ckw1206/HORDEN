@@ -136,7 +136,7 @@ test("@SkillReplace a full-slot new ability replaces the chosen skill, which sta
   const diagnostics = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
-  await beginRun(page); // the Emberling, a Mage
+  await beginRun(page); // Maren, a Mage
   await page.waitForFunction(
     () => (window as unknown as { __hordenAdmin?: unknown }).__hordenAdmin !== undefined,
   );
