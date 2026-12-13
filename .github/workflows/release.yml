@@ -3,7 +3,7 @@ name: Release
 # Releases from `main`, the production branch. On every push to main, release-please opens or
 # updates a release pull request that bumps the version in `package.json` and
 # `.release-please-manifest.json` and writes `CHANGELOG.md` from the conventional commits since the
-# last release (config: `release-please-config.json`). Merging that pull request tags `vX.Y.Z` and
+# last release (config: `release-please-config.json`). Merging that pull request tags `horden-vX.Y.Z` and
 # publishes the GitHub release; `image` then pushes the production image (`Dockerfile` target
 # `preview`) to the GitHub Container Registry as `ghcr.io/<owner>/horden:X.Y.Z`, `:X.Y` and
 # `:latest`, for linux/amd64 and linux/arm64. `compose.yml` runs `:latest`.
@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to rebuild the image for, e.g. v0.1.0"
+        description: "Existing release tag to rebuild the image for, e.g. horden-v0.1.0"
         type: string
         required: true
       latest:
@@ -83,12 +83,12 @@ jobs:
       - id: meta
         run: |
           case "$TAG" in
-            v[0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "::error::'$TAG' is not a release tag (vX.Y.Z)."; exit 1 ;;
+            horden-v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::'$TAG' is not a release tag (horden-vX.Y.Z)."; exit 1 ;;
           esac
           {
             echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/horden"
-            echo "version=${TAG#v}"
+            echo "version=${TAG#horden-v}"
             echo "build_id=$(git rev-parse --short HEAD)"
           } >> "$GITHUB_OUTPUT"
       - id: tags
