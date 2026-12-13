@@ -17,6 +17,7 @@ import type {
   InventoryReadModel,
   ProfileReadModel,
   ResetProgressOutcome,
+  RunHistoryEntry,
   TreeOutcome,
   UpgradeAttemptOutcome,
 } from "@/core/contracts";
@@ -49,6 +50,8 @@ export interface HubPortSave {
   resetSkillTree(classId: string): Promise<TreeResult>;
   /** `R-15.14` — one transaction erases every progress store; rejects, erasing nothing, when it fails. */
   resetProgress(): Promise<void>;
+  /** `12` §17 — the stored runs, newest first; empty when none can be read, never rejects. */
+  readRunHistory(): Promise<readonly RunHistoryEntry[]>;
 }
 
 /** What the port is built from. */
@@ -197,6 +200,7 @@ export function createHubPort(deps: HubPortDeps): HubPort {
       const cached = deps.save.peekProfile();
       return toProfileReadModel(cached ?? (await deps.save.load()).doc);
     },
+    readRunHistory: () => deps.save.readRunHistory(),
     readSettings: () => deps.settings.read(),
     writeSettings: (patch) => deps.settings.write(patch),
     equipItem: (classId, slot, uid) =>

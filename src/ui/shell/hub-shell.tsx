@@ -20,9 +20,11 @@ import {
   CampView,
   COLLECTION_CSS,
   CreatureCollection,
+  HISTORY_CSS,
   HUB_CSS,
   hubScale,
   regionNames,
+  RunHistory,
   SettingsScreen,
   SkillTree,
   STATISTICS_CSS,
@@ -280,6 +282,7 @@ export function HubScreens({
       {tab === "statistics" && state.profile !== null ? (
         <StatisticsScreen statistics={state.profile.statistics} locale={locale} cloud={cloud} />
       ) : null}
+      {tab === "history" ? <RunHistory port={port} locale={locale} /> : null}
       {cloud === undefined ? null : <CloudConflictDialog port={cloud} locale={locale} />}
       {cloud?.leaderboard === undefined ? null : (
         <LeaderboardNamePrompt port={cloud.leaderboard} locale={locale} />
@@ -430,6 +433,7 @@ export function HubShell(props: HubShellProps) {
           ARMORY_CSS +
           TREE_CSS +
           STATISTICS_CSS +
+          HISTORY_CSS +
           BUILD_LABEL_CSS}
       </style>
       <HubScreens

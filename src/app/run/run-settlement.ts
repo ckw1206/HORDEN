@@ -10,7 +10,7 @@
  * results step, once per run.
  */
 
-import type { RunResultSummary } from "@/core/contracts";
+import type { RunHistoryEntry, RunResultSummary } from "@/core/contracts";
 import type { CharacterDoc, CharacterRankWrite, LoadResult, SettleResult } from "@/services/save";
 import type { RunResult } from "@/sim";
 
@@ -19,6 +19,8 @@ export interface RunSaveSeam {
   getCharacter(id: string): Promise<LoadResult<CharacterDoc>>;
   settleCharacterRank(id: string, doc: CharacterDoc): Promise<CharacterRankWrite>;
   settleRun(result: RunResult): Promise<SettleResult>;
+  /** `12` §17 — record one finished run in the play history; resolves `false` when it was not stored. */
+  appendRunHistory(entry: RunHistoryEntry): Promise<boolean>;
 }
 
 /** Shown when the rank write fails or is rejected (`12` §9.4: a loss is never silent). */

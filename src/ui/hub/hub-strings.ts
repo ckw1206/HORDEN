@@ -23,6 +23,7 @@ export const HUB_CATALOG = defineCatalog(
     newItems: "New items",
     tab_tree: "Skill Tree",
     tab_statistics: "Statistics",
+    tab_history: "History",
     tab_settings: "Settings",
 
     roster: "Creatures",
@@ -94,6 +95,7 @@ export const HUB_CATALOG = defineCatalog(
     newItems: "有新物品",
     tab_tree: "技能樹",
     tab_statistics: "統計",
+    tab_history: "戰績",
     tab_settings: "設定",
 
     roster: "生物",

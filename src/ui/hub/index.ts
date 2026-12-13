@@ -13,6 +13,8 @@ export { buildTreeView, SkillTree, SkillTreeView, TREE_CSS, treeStrings } from "
 export type { HeartwoodInfo, SkillTreeProps, TreeInput, TreeView } from "./tree";
 export { STATISTICS_CSS, StatisticsScreen } from "./statistics";
 export type { StatisticsScreenProps } from "./statistics";
+export { HISTORY_CSS, RunHistory, RunHistoryView } from "./history";
+export type { RunHistoryProps, RunHistoryViewProps } from "./history";
 export { buildCreatureCards, regionNames, unlockRequirementText } from "./hub-view";
 export type { AbilityRowView, CreatureCardView } from "./hub-view";
 export { HUB_CSS } from "./hub-css";

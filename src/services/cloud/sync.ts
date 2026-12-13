@@ -154,6 +154,7 @@ export class CloudSync {
     return [
       { store: "profile", key: "" },
       { store: "settings", key: "" },
+      { store: "history", key: "" },
       ...chars.map((key): RecordRef => ({ store: "characters", key })),
     ];
   }
@@ -229,6 +230,18 @@ export class CloudSync {
     }
 
     // diverged (or a first link where both sides hold progress)
+    if (ref.store === "history") {
+      // `12-save.md` §17: a history is merged, never chosen between, so it never prompts. The
+      // download writes the union locally; the union then replaces the cloud copy.
+      if (!(await this.download(ref, remote, report))) return;
+      const merged = await this.o.store.exportRecord(ref.store, ref.key);
+      const parsed = merged === undefined ? null : parseEnvelopeText(merged);
+      if (merged !== undefined && parsed && parsed.hash !== remoteParsed.hash) {
+        if (await this.upload(ref, merged, parsed.hash, remote.rev)) report.uploaded++;
+      }
+      report.conflictsResolved++;
+      return;
+    }
     let choice: ConflictChoice;
     if (ref.store === "settings") {
       choice = remoteParsed.updatedAt > local.updatedAt ? "remote" : "local";

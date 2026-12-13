@@ -72,10 +72,10 @@ Google Cloud Console needs an OAuth client (consent screen, authorised redirect 
 The server stores **opaque envelopes**, exactly the shape `12-save.md` §4 defines, one row per local record. It never interprets the payload in phase 1, which keeps the server unaware of save format changes (the client migrates, §9.6).
 
 ```sql
--- one row per (user, store, key). key is '' for profile and settings, the character id for characters.
+-- one row per (user, store, key). key is '' for profile, settings and history, the character id for characters.
 create table saves (
   user_id     uuid not null references auth.users on delete cascade,
-  store       text not null check (store in ('profile','settings','characters')),
+  store       text not null check (store in ('profile','settings','characters','history')),
   key         text not null default '',
   envelope    jsonb not null,            -- the SaveEnvelope, verbatim
   rev         bigint not null default 1, -- server revision, +1 per accepted write
@@ -130,6 +130,7 @@ For each record, compare the local state with `baseRev`'s snapshot and the cloud
 **Diverged resolution (recommended policy).**
 - `profile`: not auto-merged. Currencies, purchases and `lastSettledRunId` are not mergeable without double counting or loss, and R-15.4's idempotency key (`lastSettledRunId`) is per local history. The player sees one prompt with both summaries (Essence, unlocks count, runs settled, last played) and picks **Keep this device** or **Keep cloud**. The loser is written to the local backup store first, so the choice can be undone from a recovery screen.
 - `characters/<id>`: same prompt rule per character, but the default highlight is the record with the higher rank tier, since the rank is monotonic (`12-save.md` §5.5).
+- `history` (`12-save.md` §17, D-693): **merged, silently.** The play history is a list of finished runs and holds nothing earned, so the client merges the two lists (union by id, local copy wins a shared id, capped), stores the merge and uploads it on the cloud's revision. `backend/migrations/0008_run_history.sql` adds the store to the table check and to `save_put`.
 - `settings`: **last writer wins, silently.** Settings are low value and there is no safe merge to prompt about. (Open: whether settings sync at all, §13.)
 - Never auto-delete: keeping the cloud copy writes the replaced local copy into the local backup slot first. Keeping this device overwrites the cloud copy (the server holds one row per record), and the dialog says so.
 

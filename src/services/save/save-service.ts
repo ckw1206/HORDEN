@@ -83,6 +83,7 @@
  * that never had one (fresh) — carried verbatim otherwise (§6.5).
  */
 
+import type { RunHistoryEntry } from "@/core/contracts";
 import type { GameEvent, Unsubscribe } from "@/core/events";
 import type { CreatureId } from "@/core/ids";
 import { INVENTORY_CAPACITY } from "@/content/gear";
@@ -97,6 +98,7 @@ import { fnv1a64Hex } from "./integrity";
 import {
   CHARACTER_CHAIN,
   PROFILE_CHAIN,
+  HISTORY_CHAIN,
   SAVE_VERSION,
   SETTINGS_CHAIN,
   planSteps,
@@ -115,6 +117,14 @@ import {
   type LootCreditReport,
 } from "./inventory";
 import { allocateTreeNode, resetSkillTree } from "./skill-tree";
+import {
+  appendHistory,
+  defaultHistory,
+  mergeHistory,
+  parseHistoryEntry,
+  validateHistoryDoc,
+  type HistoryDoc,
+} from "./history";
 import { applySettle, LANE_D_NO_TICK, type SettleInput } from "./settle";
 import {
   BACKUP_OF,
@@ -654,7 +664,7 @@ type WriteStore = Extract<PrimaryStore, "profile" | "settings">;
  * merge). §8.4's "at most one transaction is open" per store then holds for
  * every opener path inside this class, not just the trigger queue.
  */
-type QueueableStore = WriteStore | "characters";
+type QueueableStore = WriteStore | "characters" | "history";
 
 /**
  * The single save writer (R-18.8). ONE instance per session (MVP assumes one
@@ -704,6 +714,7 @@ export class SaveService implements SaveBoundary {
     profile: Promise.resolve(),
     settings: Promise.resolve(),
     characters: Promise.resolve(),
+    history: Promise.resolve(),
   };
   private readonly storeQueued: Record<WriteStore, Promise<void> | null> = {
     profile: null,
@@ -1576,7 +1587,9 @@ export class SaveService implements SaveBoundary {
         ? this.profileAttemptOptions()
         : store === "settings"
           ? this.settingsAttemptOptions()
-          : this.characterAttemptOptions();
+          : store === "history"
+            ? HISTORY_ATTEMPT_OPTIONS
+            : this.characterAttemptOptions();
     const attempt = attemptRecord<object>(rawEnvelope, options);
     if (!attempt.ok) {
       this.log({ where: "applyRemote", store, refused: attempt.fail, detail: attempt.detail });
@@ -1585,9 +1598,17 @@ export class SaveService implements SaveBoundary {
     const recordKey = store === "characters" ? key : SAVE_LOCAL_KEY;
     if (store === "settings") await this.flushSettings();
     try {
-      await this.serializeOnTail(store, () =>
-        this.writeRecordWithRotation(store, recordKey, attempt.doc),
-      );
+      await this.serializeOnTail(store, async () => {
+        if (store !== "history") {
+          await this.writeRecordWithRotation(store, recordKey, attempt.doc);
+          return;
+        }
+        // §17: a history is never replaced, it is merged, so no device loses a run.
+        const local = await this.readHistoryRecord();
+        if (local.state === "newer") throw new Error("local history is newer than this build");
+        const merged = mergeHistory(local.doc, attempt.doc as HistoryDoc);
+        await this.writeRecordWithRotation("history", SAVE_LOCAL_KEY, merged);
+      });
     } catch (error) {
       this.log({ where: "applyRemote", store, writeFailed: String(error) });
       return { applied: false, reason: "write-failed" };
@@ -1597,28 +1618,96 @@ export class SaveService implements SaveBoundary {
     return { applied: true };
   }
 
+  /* ================= play history (12-save.md §17) ================= */
+
+  /**
+   * `12-save.md` §17 — the stored runs, newest first. Reads the primary record, else its backup;
+   * empty when neither holds a readable history. Never throws.
+   */
+  async readRunHistory(): Promise<readonly RunHistoryEntry[]> {
+    return (await this.readHistoryRecord()).doc.runs;
+  }
+
+  /**
+   * `12-save.md` §17 — record one finished run. Ordered on the history tail and written through the
+   * rotating writer, so the record it replaces stays in `history_backup`. A history this build
+   * cannot read because it is newer (F4) is left untouched and the run is not recorded. Never
+   * throws: a failed write is logged and the run is simply absent from the list.
+   */
+  async appendRunHistory(entry: RunHistoryEntry): Promise<boolean> {
+    // The entry is rebuilt from its declared fields, so the stored record carries exactly the §17
+    // grammar and an entry the validator would drop is never written.
+    const clean = parseHistoryEntry(entry);
+    if (clean === null) {
+      this.log({ where: "appendRunHistory", refused: "out-of-grammar", id: entry.id });
+      return false;
+    }
+    try {
+      return await this.serializeOnTail("history", async () => {
+        const current = await this.readHistoryRecord();
+        if (current.state === "newer") {
+          this.log({ where: "appendRunHistory", refused: "newer" });
+          return false;
+        }
+        const next = appendHistory(current.doc, clean);
+        if (next === current.doc) return false;
+        await this.writeRecordWithRotation("history", SAVE_LOCAL_KEY, next);
+        return true;
+      });
+    } catch (error) {
+      this.log({ where: "appendRunHistory", failed: String(error) });
+      return false;
+    }
+  }
+
+  /** The primary history, else the backup, else empty; `newer` when the primary is F4 material. */
+  private async readHistoryRecord(): Promise<{
+    doc: HistoryDoc;
+    state: "read" | "newer" | "empty";
+  }> {
+    const read = async (store: "history" | "history_backup") => {
+      try {
+        const raw = await readRecord(store, SAVE_LOCAL_KEY);
+        return raw === undefined ? null : attemptRecord<HistoryDoc>(raw, HISTORY_ATTEMPT_OPTIONS);
+      } catch (error) {
+        this.log({ where: "readRunHistory", store, failed: String(error) });
+        return null;
+      }
+    };
+    const primary = await read("history");
+    if (primary?.ok) return { doc: primary.doc, state: "read" };
+    if (primary && !primary.ok && primary.fail === "newer") {
+      return { doc: defaultHistory(), state: "newer" };
+    }
+    const backup = await read("history_backup");
+    if (backup?.ok) return { doc: backup.doc, state: "read" };
+    return { doc: defaultHistory(), state: "empty" };
+  }
+
   /**
    * The player's progress reset (`R-15.14`). One transaction clears every progress store: the
-   * profile, the character records, their backup slots and the quarantine. The settings stores
+   * profile, the character records, the play history (§17), their backup slots and the quarantine. The settings stores
    * are not in it, so the player's settings survive, and an aborted transaction leaves every
    * store as it was. On commit the cache becomes the first-launch profile (F1, record absent,
    * writable). Refused like any profile write while the profile is unwritable (§7.3, §8.4), so
-   * a record this build could not read is never erased unseen. Ordered on the profile and
-   * character tails, so a write queued before it lands first and is erased with the rest.
+   * a record this build could not read is never erased unseen. Ordered on the profile, character
+   * and history tails, so a write queued before it lands first and is erased with the rest.
    */
   async resetProgress(): Promise<void> {
     await this.serializeOnTail("profile", () =>
-      this.serializeOnTail("characters", async () => {
-        if (this.profileWriteRefusal !== null) {
-          throw new ProfileWriteRefusedError(this.profileWriteRefusal);
-        }
-        await runTx([...PROGRESS_STORES], "readwrite", async (tx) => {
-          for (const name of PROGRESS_STORES) await tx.objectStore(name).clear();
-        });
-        this.progressEpoch += 1;
-        this.installProfile(defaultProfile(), undefined, null);
-        this.log({ where: "resetProgress", cleared: PROGRESS_STORES.join(",") });
-      }),
+      this.serializeOnTail("characters", () =>
+        this.serializeOnTail("history", async () => {
+          if (this.profileWriteRefusal !== null) {
+            throw new ProfileWriteRefusedError(this.profileWriteRefusal);
+          }
+          await runTx([...PROGRESS_STORES], "readwrite", async (tx) => {
+            for (const name of PROGRESS_STORES) await tx.objectStore(name).clear();
+          });
+          this.progressEpoch += 1;
+          this.installProfile(defaultProfile(), undefined, null);
+          this.log({ where: "resetProgress", cleared: PROGRESS_STORES.join(",") });
+        }),
+      ),
     );
     this.notifyProfileChange();
   }
@@ -2059,8 +2148,14 @@ export class SaveService implements SaveBoundary {
     payload: object,
   ): Promise<void> {
     const backupStore = BACKUP_OF[store];
-    const kind: "profile" | "settings" | "character" =
-      store === "profile" ? "profile" : store === "settings" ? "settings" : "character";
+    const kind: "profile" | "settings" | "character" | "history" =
+      store === "profile"
+        ? "profile"
+        : store === "settings"
+          ? "settings"
+          : store === "history"
+            ? "history"
+            : "character";
     await runTx([store, backupStore], "readwrite", async (tx) => {
       const previous = await tx.objectStore(store).get(key); // opaque stored value
       const text = this.composeWriteText(previous, payload, kind); // integrity computed inside the tx (§8.3)
@@ -2083,7 +2178,7 @@ export class SaveService implements SaveBoundary {
   private composeWriteText(
     previousRaw: unknown,
     payload: object,
-    kind: "profile" | "settings" | "character",
+    kind: "profile" | "settings" | "character" | "history",
   ): string {
     const now = Date.now(); // wall-clock at L3 is legal (§4.1; storage.ts precedent; the sim never reads these, R-16.3)
     const parsed =
@@ -2324,8 +2419,16 @@ const PROGRESS_STORES = [
   "profile_backup",
   "characters",
   "characters_backup",
+  "history",
+  "history_backup",
   "quarantine",
 ] as const;
+
+/** `12-save.md` §17 — the history record's load steps: its own chain, its own validator. */
+const HISTORY_ATTEMPT_OPTIONS: AttemptOptions = {
+  chain: HISTORY_CHAIN,
+  validate: (raw) => validateHistoryDoc(raw),
+};
 
 /* ------------------------------------------------------------------ *
  * module-private helpers                                               *

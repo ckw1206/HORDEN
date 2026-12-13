@@ -1,5 +1,5 @@
 /**
- * `services/save/storage.ts` — the storage-level API over the seven stores of
+ * `services/save/storage.ts` — the storage-level API over the nine stores of
  * `12-save.md` §3.2 (`12-save.md`). L3; it imports only `./idb` (the
  * sanctioned `idb` edge, `12-save.md`) and its own declarations. No
  * validators, no envelope logic, no F-classes — those are `validate.ts` /
@@ -66,12 +66,14 @@ export {
 };
 export type { IDBPTransaction, SaveStoreName };
 
-/** The four stores whose single record key is `"local"` (`12-save.md`). */
+/** The six stores whose single record key is `"local"` (`12-save.md` §3.2, §17). */
 export const FIXED_KEY_STORES = [
   "profile",
   "profile_backup",
   "settings",
   "settings_backup",
+  "history",
+  "history_backup",
 ] as const;
 export type FixedKeyStore = (typeof FIXED_KEY_STORES)[number];
 
@@ -84,7 +86,7 @@ export type FixedKeyStore = (typeof FIXED_KEY_STORES)[number];
 export const CHARACTER_STORES = ["characters", "characters_backup"] as const;
 export type CharacterStore = (typeof CHARACTER_STORES)[number];
 
-/** The six record stores — everything except `quarantine`. */
+/** The eight record stores — everything except `quarantine`. */
 export const RECORD_STORES: readonly SaveStoreName[] = [...FIXED_KEY_STORES, ...CHARACTER_STORES];
 export type RecordStore = FixedKeyStore | CharacterStore;
 
@@ -92,7 +94,7 @@ export type RecordStore = FixedKeyStore | CharacterStore;
 export const QUARANTINE_STORE = "quarantine" as const;
 
 /** The stores a caller writes *through* a backup rotation (§9.2). */
-export const PRIMARY_STORES = ["profile", "settings", "characters"] as const;
+export const PRIMARY_STORES = ["profile", "settings", "characters", "history"] as const;
 export type PrimaryStore = (typeof PRIMARY_STORES)[number];
 
 /** The one-deep backup slot paired with each primary store (§9.2, §9.6). */
@@ -100,6 +102,7 @@ export const BACKUP_OF = {
   profile: "profile_backup",
   settings: "settings_backup",
   characters: "characters_backup",
+  history: "history_backup",
 } as const satisfies Record<PrimaryStore, FixedKeyStore | CharacterStore>;
 
 /* ------------------------------------------------------------------ *
@@ -130,7 +133,7 @@ function assertStoreName(name: SaveStoreName): SaveStoreName {
   if (!(SAVE_STORE_NAMES as readonly string[]).includes(name)) {
     throw new SaveStorageError(
       "unknown-store",
-      `"${String(name)}" is not one of the seven stores of 12-save.md §3.2 ` +
+      `"${String(name)}" is not one of the nine stores of 12-save.md §3.2 ` +
         `(${SAVE_STORE_NAMES.join(", ")})`,
     );
   }
@@ -141,7 +144,7 @@ function assertRecordStore(store: RecordStore): RecordStore {
   if (!(RECORD_STORES as readonly string[]).includes(store)) {
     throw new SaveStorageError(
       "unknown-store",
-      `"${String(store)}" is not one of the six record stores ` +
+      `"${String(store)}" is not one of the eight record stores ` +
         `(quarantine is not a record store; 12-save.md §3.2)`,
     );
   }
@@ -152,7 +155,7 @@ function assertPrimaryStore(store: PrimaryStore): PrimaryStore {
   if (!(PRIMARY_STORES as readonly string[]).includes(store)) {
     throw new SaveStorageError(
       "unknown-store",
-      `"${String(store)}" is not a primary store (profile | settings | characters; ` +
+      `"${String(store)}" is not a primary store (profile | settings | characters | history; ` +
         `a backup store is written only by rotation, 12-save.md §8.5)`,
     );
   }
@@ -162,7 +165,7 @@ function assertPrimaryStore(store: PrimaryStore): PrimaryStore {
 /**
  * Per-store key validation, both directions: wrong TYPE (`12-save.md`
  * keys are strings; `12-save.md` keys are auto-increment integers) and
- * wrong VALUE (the four fixed stores take only `"local"`, `12-save.md`).
+ * wrong VALUE (the six fixed stores take only `"local"`, `12-save.md`).
  * Character stores accept any string content id — including `"__proto__"`,
  * `""` and unicode ids — because the key is passed through to IndexedDB,
  * never used as an object property (§3.3.3's keying decision).
@@ -346,7 +349,7 @@ export type SaveTx<Mode extends SaveTxMode> = IDBPTransaction<unknown, string[],
  * (`12-save.md`, §11.1) plus a quarantine copy in the same commit, and
  * the §8.3 rotation order needs primary+backup in one transaction
  * (`12-save.md`). The store list is a list — any subset of the
- * seven, so `["profile", "quarantine"]` is expressible.
+ * nine, so `["profile", "quarantine"]` is expressible.
  *
  * Contract:
  * - `fn` MUST await every request it starts (the usual IndexedDB rule: the
@@ -459,7 +462,7 @@ export async function deleteRecord(store: RecordStore, key: IDBValidKey): Promis
 
 /**
  * Read a stored value with **zero** interpretation — no type check, no
- * parse, for all seven stores (including `quarantine`, integer-keyed). The
+ * parse, for all nine stores (including `quarantine`, integer-keyed). The
  * gate's "original record left byte-for-byte untouched" assertions
  * (`12-save.md`, F4/F5 non-overwrite) re-read through this function.
  * Validation is confined to the store/key (illegal addressing still fails

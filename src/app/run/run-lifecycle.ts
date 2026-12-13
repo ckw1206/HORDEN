@@ -22,7 +22,13 @@
  */
 
 import { createBestiaryTracker } from "./bestiary-tracker";
-import type { EventSink, RunDifficulty, RunSetup, RunUiBridge } from "@/core/contracts";
+import type {
+  EventSink,
+  RunDifficulty,
+  RunHistoryEntry,
+  RunSetup,
+  RunUiBridge,
+} from "@/core/contracts";
 import type { GearLevelled } from "@/content/gear";
 import type { TreeAllocation } from "@/content/skill-trees";
 import type { ContentRegistry } from "@/content/registry";
@@ -149,6 +155,8 @@ interface RunState {
   cloud: boolean;
   /** The run's leaderboard submission; unknown until it is submitted. */
   rank: ResultsRank | undefined;
+  /** `12` §17 — the play history entry, built at the results edge; `null` before it. */
+  history: RunHistoryEntry | null;
 }
 
 /** What `start` fixed for this route: the setup the driver rebuilds from on every Retry. */
@@ -277,9 +285,40 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       loot: undefined,
       cloud: false,
       rank: undefined,
+      history: null,
     };
     setPersistence(GUEST_IDLE);
     return sim;
+  }
+
+  /**
+   * `12` §17 — the play history entry for the finished run: the frozen result, the build picks in
+   * order and the defense figures, as the results screen shows them. The id pairs the wall-clock
+   * end time with the seed, so two devices never mint the same id for different runs.
+   */
+  function historyEntry(
+    state: RunState,
+    result: RunResult,
+    ui: ReturnType<RunUiStore["getState"]>,
+  ): RunHistoryEntry | null {
+    if (started === null) return null;
+    const endedAt = Date.now(); // wall clock at L6 is legal; the sim never reads it (R-16.3)
+    return {
+      id: `${endedAt}-${state.seed}`,
+      endedAt,
+      creatureId: state.creatureId,
+      difficulty: started.setup.difficulty,
+      summary: result,
+      picks: ui.tally.picks.map((pick) => ({
+        upgradeDefId: pick.upgradeDefId,
+        category: pick.category,
+        newLevel: pick.newLevel,
+      })),
+      defense:
+        ui.defense === null
+          ? null
+          : { roundsCleared: ui.defense.roundsCleared, devotionEarned: ui.defense.devotionEarned },
+    };
   }
 
   /** Hand the finished run's tape to the shell, unless the run was modified. */
@@ -407,11 +446,15 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       live.cloud = true;
       publish(live);
     }
+    live.history = historyEntry(live, frozen, state);
     void offerRecording(live, frozen);
-    // Every end path saves the run on its own: rank first, then the account half (no prompt).
+    // Every end path saves the run on its own: rank first, then the play history and the account
+    // half (no prompt). The history shares the rank's write gate, so a modified run is not listed.
     queueMicrotask(() => {
       void settleRank(live).then((writable) => {
-        if (writable && run === live) keepRun(live, 1);
+        if (!writable || run !== live) return;
+        if (live.history !== null) void deps.save.appendRunHistory(live.history);
+        keepRun(live, 1);
       });
     });
   });

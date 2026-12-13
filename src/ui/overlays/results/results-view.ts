@@ -257,7 +257,7 @@ export function buildResultsView(
   picks: readonly BuildPick[] = [],
   resolveCopy: UpgradeCopyResolver = () => undefined,
   locale: Locale = "en-US",
-  defense: DefenseUiView | null = null,
+  defense: Pick<DefenseUiView, "roundsCleared" | "devotionEarned"> | null = null,
 ): ResultsView {
   const t = resultsStrings(locale);
   const o = overlayStrings(locale);

@@ -8,7 +8,9 @@
  * plain data up (IR-12).
  */
 
-import type { RunMode } from "@/core/content-enums";
+import type { RunMode, UpgradeCategory } from "@/core/content-enums";
+import type { UpgradeDefId } from "@/core/ids";
+import type { RunResultSummary } from "./run-result-summary";
 import type { GraphicsQuality } from "./look-and-feel";
 
 /** `R-11.5` — the starting difficulty, as the run setup and the settings control name it. */
@@ -226,6 +228,34 @@ export interface SettingsModel {
   readonly armorySeenUid: number;
 }
 
+/** One level-up pick of a stored run, in pick order: the fields of the results recap's `BuildPick`. */
+export interface RunHistoryPick {
+  readonly upgradeDefId: UpgradeDefId;
+  readonly category: UpgradeCategory;
+  readonly newLevel: number;
+}
+
+/**
+ * One finished run as the play history keeps it (`12` §17). `app/run` builds it at the results
+ * step, `services/save` stores and syncs it, and the History tab lists it.
+ */
+export interface RunHistoryEntry {
+  /** `"<endedAt>-<runSeed>"`: unique across devices, so two devices' histories merge by id. */
+  readonly id: string;
+  /** Wall-clock epoch ms when the run ended, shown as its date; the sim never reads it. */
+  readonly endedAt: number;
+  /** The creature played (`R-15.7`). */
+  readonly creatureId: string;
+  /** `R-11.5` — the difficulty the run started at. */
+  readonly difficulty: RunDifficulty;
+  /** The results screen's figures, frozen at `RunEnded` (`08` §8.3). */
+  readonly summary: RunResultSummary;
+  /** The results recap's picks, in pick order (F5). */
+  readonly picks: readonly RunHistoryPick[];
+  /** A defense run's two result rows (D-682); `null` for any other mode. */
+  readonly defense: { readonly roundsCleared: number; readonly devotionEarned: number } | null;
+}
+
 /**
  * `R-15.14` — the outcome of a progress reset; a refusal or a failed write erased nothing.
  * `SAVE_UNWRITABLE`: the profile on this device could not be read by this build (`12` §7.3).
@@ -238,6 +268,8 @@ export type ResetProgressOutcome =
 export interface HubPort {
   /** Read the current profile; resolves with the figures the hub shows. */
   readProfile(): Promise<ProfileReadModel>;
+  /** The play history, newest first (`12` §17); empty when none is stored or it cannot be read. */
+  readRunHistory(): Promise<readonly RunHistoryEntry[]>;
   /** The current settings. */
   readSettings(): SettingsModel;
   /** Change settings; fields absent from `patch` keep their value. */

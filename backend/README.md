@@ -102,3 +102,8 @@ Tuning: the quotas and bitrate caps in `turnserver.conf` are generous for lockst
 ## Automatic leaderboard join (D-692)
 
 1. Apply `migrations/0007_leaderboard_autojoin.sql` in the SQL editor, after 0006. It adds `leaderboard_join()` (every signed-in player gets a profile under a default name) and drops `leaderboard_my_profile()` and `leaderboard_leave()`. A game built from this change needs it: without it, sign-in leaves the Leaderboards block without a name.
+
+## Play history (12-save.md §17)
+
+1. Apply `migrations/0008_run_history.sql` in the SQL editor, after 0007. It lets `saves` hold the `history` record and re-creates `save_put` with `history` allowed; nothing else changes. Until it is applied, a signed-in player's history stays on the device and its uploads are refused.
+2. `backend/test/run.sh` also runs `saves.test.sql`.

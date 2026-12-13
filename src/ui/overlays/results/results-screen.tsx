@@ -82,6 +82,12 @@ export interface ResultsRank {
   readonly place?: number;
 }
 
+/** A past run re-opened from the play history: the Back action that closes it. */
+export interface ResultsReview {
+  readonly backLabel: string;
+  readonly onBack: () => void;
+}
+
 /** The rank row: the place once known, otherwise the board's own word for the verdict. */
 function rankRow(rank: ResultsRank, locale: Locale): ResultsRow {
   const lb = leaderboardStrings(locale);
@@ -153,6 +159,11 @@ export function ResultsScreenView(props: {
   readonly onSkip?: () => void;
   /** Receives the primary action, which takes initial focus (UI v2 §6). */
   readonly registerPrimary?: (element: HTMLButtonElement | null) => void;
+  /**
+   * Set when the screen re-opens a past run from the play history (`12` §17, `08` §4.4a): no
+   * reveal rail and one Back action in place of Retry and Camp, since the run is over.
+   */
+  readonly review?: ResultsReview;
 }) {
   const { view, actions } = props;
   const t = view.strings;
@@ -200,17 +211,19 @@ export function ResultsScreenView(props: {
           </p>
         ) : null}
       </header>
-      <ol className="hz-results-rail" data-testid="results-rail" aria-label="Reveal">
-        {STEP_RAIL.map((key, index) => (
-          <li
-            key={key}
-            data-state={index < stage ? "done" : index === stage ? "current" : "todo"}
-            aria-current={index === stage ? "step" : undefined}
-          >
-            <span className="hz-results-rail-n">{index + 1}</span> {t[key]}
-          </li>
-        ))}
-      </ol>
+      {props.review === undefined ? (
+        <ol className="hz-results-rail" data-testid="results-rail" aria-label="Reveal">
+          {STEP_RAIL.map((key, index) => (
+            <li
+              key={key}
+              data-state={index < stage ? "done" : index === stage ? "current" : "todo"}
+              aria-current={index === stage ? "step" : undefined}
+            >
+              <span className="hz-results-rail-n">{index + 1}</span> {t[key]}
+            </li>
+          ))}
+        </ol>
+      ) : null}
 
       <div className="hz-results-windows">
         {stage >= 1 && view.cells.length > 0 ? (
@@ -448,27 +461,42 @@ export function ResultsScreenView(props: {
             {fill(t.balanceKept, { balance: formatNumber(persistence.balance, view.locale) })}
           </p>
         ) : null}
-        <div className="hz-results-buttons">
-          <button
-            type="button"
-            className="hz-btn"
-            data-variant="primary"
-            data-testid="results-restart"
-            ref={register}
-            onClick={() => actions.restart()}
-          >
-            {t.restart} <InputPrompt action="retry" />
-          </button>
-          <button
-            type="button"
-            className="hz-btn"
-            data-variant="secondary"
-            data-testid="results-main-menu"
-            onClick={() => actions.mainMenu()}
-          >
-            {t.camp} <InputPrompt action="camp" />
-          </button>
-        </div>
+        {props.review !== undefined ? (
+          <div className="hz-results-buttons">
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="primary"
+              data-testid="results-back"
+              ref={register}
+              onClick={props.review.onBack}
+            >
+              {props.review.backLabel}
+            </button>
+          </div>
+        ) : (
+          <div className="hz-results-buttons">
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="primary"
+              data-testid="results-restart"
+              ref={register}
+              onClick={() => actions.restart()}
+            >
+              {t.restart} <InputPrompt action="retry" />
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="secondary"
+              data-testid="results-main-menu"
+              onClick={() => actions.mainMenu()}
+            >
+              {t.camp} <InputPrompt action="camp" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

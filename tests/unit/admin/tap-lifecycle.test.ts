@@ -76,6 +76,7 @@ function createEnv() {
     settleRun: vi.fn(() =>
       Promise.resolve({ alreadySettled: false, newBalance: 1, loot: undefined } as never),
     ),
+    appendRunHistory: vi.fn(() => Promise.resolve(true)),
   };
   const notices: string[] = [];
   const lifecycle = createRunLifecycle({ focus() {} } as unknown as HTMLElement, {

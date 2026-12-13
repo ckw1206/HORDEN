@@ -73,6 +73,7 @@ function createEnv(withScenario = true) {
     settleRun: vi.fn(() =>
       Promise.resolve({ alreadySettled: false, newBalance: 1, loot: undefined } as never),
     ),
+    appendRunHistory: vi.fn(() => Promise.resolve(true)),
   };
   const scenario = createStressScenario();
   const seen: { sim: Sim | null; ticks: number[] } = { sim: null, ticks: [] };

@@ -25,6 +25,7 @@ function rig(options: { live?: boolean; fail?: Error; writable?: boolean } = {})
     allocateTreeNode: unused,
     resetSkillTree: unused,
     resetProgress,
+    readRunHistory: () => Promise.resolve([]),
   };
   const onProgressReset = vi.fn();
   const port = createHubPort({

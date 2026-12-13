@@ -3575,3 +3575,12 @@
 - **Why:** an opt-in board left most players off it, and the old creature names were still shown in the hero filter and kept in content where a later change could pick them up again.
 - **Not built:** a leaderboard page or hub tab; the boards stay under Settings > Progress.
 - **Reversal:** revert the commit and drop `leaderboard_join()`; restore the two dropped functions from their definitions in `0002_leaderboards.sql`.
+
+## D-693: A History tab keeps the player's finished runs and re-opens their results
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): "how about we add a play history page so user can review?", then "Build it after 結算" (after D-691). **Amends:** `08` §2 and §16.1 (seven hub tabs), `12-save.md` §2.8 and §3.2 (two new stores, database version 2), `17-backend-and-services.md` §7 and §9.4 (a fourth synced store).
+- **Decision:** the hub gains a History tab (戰績) between Statistics and Settings (`08` §4.4a). It lists the last 50 finished runs, newest first, with date, hero, mode, difficulty, outcome, time survived, kills and level. A row opens that run's results screen, rebuilt from the stored summary and picks, with Back in place of Retry and Camp.
+- **Storage:** a new `history` record (`12-save.md` §17) kept on the device for everyone and synced to the account when signed in. It is written once per run after the rank write, behind the same gate, and never read by a settle. A diverged history merges by id without a prompt.
+- **Server:** `backend/migrations/0008_run_history.sql` adds `history` to the `saves.store` check and to `save_put`'s whitelist. Until it is applied, a signed-in player's history stays on the device and its upload is refused and retried.
+- **Not built:** the board place on a past run (not stored); deleting a single run; a live refresh of an open History tab when a cloud merge lands.
+- **Reversal:** revert the commit; the two stores stay in an upgraded database, empty and unread.

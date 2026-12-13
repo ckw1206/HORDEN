@@ -4,10 +4,10 @@
  * Google; `supabase-backend.ts` is the one adapter and tests use a fake.
  */
 
-/** The three stores that sync, as in `saves.store`. */
-export type CloudStore = "profile" | "settings" | "characters";
+/** The four stores that sync, as in `saves.store` (`17` §8; `history` is `12-save.md` §17). */
+export type CloudStore = "profile" | "settings" | "characters" | "history";
 
-/** One record: `key` is `""` for profile and settings, the character id for characters. */
+/** One record: `key` is `""` for profile, settings and history, the character id for characters. */
 export interface RecordRef {
   readonly store: CloudStore;
   readonly key: string;
