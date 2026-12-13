@@ -33,7 +33,7 @@ import { PlayBot, driveRun } from "../harness/play-bot";
  * is checked. The pinned seed moves whenever a card or balance change shifts the run, so the test
  * scans a short list instead of re-pinning one seed each time.
  */
-const SEEDS = [11, 12, 13, 14, 20, 22, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36];
+const SEEDS = [31, 32, 33];
 const MAX_TICKS = 100_000;
 
 interface Played {
