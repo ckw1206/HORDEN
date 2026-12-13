@@ -1,5 +1,5 @@
 /**
- * `app/replay/altar-codec` — the altar's commands of a goddess defense run as tape commands (D-683).
+ * `app/replay/altar-codec` — the altar's commands of a goddess defense run as tape commands (D-685).
  *
  * The UI command and its tape form are two spellings of one thing: a command code and one byte of
  * operand. A vow's operand is its index plus one, so declining (index -1) is 0.

@@ -33,16 +33,17 @@ export const BESTIARY_CATALOG = defineCatalog(
     name_treasure_imp: "Gilded Imp",
     blurb_treasure_imp: "Runs away carrying gold. Catch it before it is gone.",
     name_elite_alpha: "Gloomlord",
-    blurb_elite_alpha: "A gloom made elite: bigger, tougher and harder hitting than its kin.",
+    blurb_elite_alpha:
+      "A gloom made elite: bigger, tougher and harder hitting than its kin, with a move of its own by kind. A Gloomimp lunges, a Flitfiend pounces, a Brute charges, a Bogcaster hops back. Each one shows a red mark first: step out of it.",
     name_elite_stormshell: "Thunderhorn",
     blurb_elite_stormshell:
-      "An elite wrapped in storm. It hits hard and hunts in the thick of the horde.",
+      "An elite wrapped in storm. It hits hard, and it vaults onto you in a Thunder Stomp: leave the marked circle before it lands.",
     name_guardian_rootbeast: "Rootbeast",
     blurb_guardian_rootbeast:
-      "The Guardian of the second region. It swipes, slams the ground and plants seed packs.",
+      "The Guardian of the second region. It swipes, slams the ground and plants seed packs, charges down a marked line in a Bull Rush and, hurt, leaps onto where you stood.",
     name_finalboss_rootheart: "Rootheart",
     blurb_finalboss_rootheart:
-      "The heart of the forest and the last boss. Beat it to win a Classic run.",
+      "The heart of the forest and the last boss. Beat it to win a Classic run. It lashes, rushes along a marked line and leaps in a Heartfall that bursts around its landing.",
   },
   {
     heading: "怪物圖鑑",
@@ -70,13 +71,17 @@ export const BESTIARY_CATALOG = defineCatalog(
     name_treasure_imp: "鍍金小鬼",
     blurb_treasure_imp: "帶著金幣逃跑。趕在牠消失之前抓住牠。",
     name_elite_alpha: "幽暗領主",
-    blurb_elite_alpha: "晉升為精英的幽暗魔物：比同類更大、更硬、更痛。",
+    blurb_elite_alpha:
+      "晉升為精英的幽暗魔物：比同類更大、更硬、更痛，而且依出身各有一招。幽暗小鬼會猛咬突襲，疾影魔會飛躍猛擊，黑曜蠻兵會肩鋒猛衝，沼澤術士會後躍拉開。每一招出手前都會先標出紅色範圍，及時走出去。",
     name_elite_stormshell: "雷霆之角",
-    blurb_elite_stormshell: "裹著雷暴的精英，出手很重，專在魔群中獵殺。",
+    blurb_elite_stormshell:
+      "裹著雷暴的精英，出手很重，還會以雷霆踏擊躍到你身上：在落地前離開標示的圓形範圍。",
     name_guardian_rootbeast: "根獸",
-    blurb_guardian_rootbeast: "第二個區域的守護者，會揮擊、重砸地面並種下種子包。",
+    blurb_guardian_rootbeast:
+      "第二個區域的守護者，會揮擊、重砸地面並種下種子包，還會沿標示的直線猛衝，受傷後更會躍到你剛才站的位置。",
     name_finalboss_rootheart: "根心",
-    blurb_finalboss_rootheart: "森林之心，也是最後的頭目。擊敗牠即可通關經典模式。",
+    blurb_finalboss_rootheart:
+      "森林之心，也是最後的頭目。擊敗牠即可通關經典模式。牠會抽打、沿標示的直線暗影衝刺，並以心墜躍起，在落點震裂大地。",
   },
 );
 

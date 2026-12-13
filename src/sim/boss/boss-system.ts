@@ -49,6 +49,7 @@ import {
   type BossTransformView,
 } from "./boss-movement";
 import { resolveBossMove } from "./boss-move-behaviours";
+import { beginBossMotion, stepBossMotion, trackBossLanding } from "./boss-move-motion";
 import { loadRegion } from "@/content/maps";
 import { solidsFor } from "../player";
 import { enemiesAlive } from "../spawn";
@@ -491,6 +492,8 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
         sim.enemyAiScratch.flow,
       );
       aimBossDuringWindup(transform, slot, fsm, playerX, playerZ);
+      // D-685: a leap marks where it will land while the aim tracks.
+      trackBossLanding(encounter, transform, slot, moveEnv, playerX, playerZ);
     }
 
     // 06 §10.2: the scheduler runs inside ACTIVE. The draw comes from
@@ -501,7 +504,11 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
       // R-12.8 / R-12.12: a move's hazard and summon pack are raised on its active
       // frame, i.e. the tick its wind-up gives way to the active window.
       if (movePhaseBefore !== "active" && fsm.movePhase === "active") {
-        runMoveEffects(sim, encounter, bossHandle, nonBossAlive, playerX, playerZ);
+        runMoveEffects(sim, encounter, bossHandle, nonBossAlive, playerX, playerZ, moveEnv);
+      }
+      // D-685: a dash or a leap carries the boss's body through its active window.
+      if (transform !== undefined) {
+        stepBossMotion(sim, encounter, bossHandle, transform, idx(bossHandle), moveEnv);
       }
     }
 
@@ -635,6 +642,7 @@ function runMoveEffects(
   worldAlive: number,
   playerX: number,
   playerZ: number,
+  moveEnv: BossMoveEnv | undefined,
 ): void {
   const { def, fsm } = encounter;
   const phase = phaseAt(def, fsm.phaseIndex);
@@ -649,6 +657,10 @@ function runMoveEffects(
     raisePhaseHazards(encounter.arena, [move.spawnsHazard], playerX, playerZ, mechanicFor(def));
   }
   resolveBossMove(sim, encounter, bossHandle, move.abilityRef, move.heavy);
+  const transform = transformViewOf(sim);
+  if (transform !== undefined) {
+    beginBossMotion(sim, encounter, bossHandle, transform, idx(bossHandle), moveEnv, move);
+  }
   if (move.summons !== undefined) {
     const granted = raiseSummonBurst(encounter, move.summons.count, worldAlive);
     if (granted !== null) {

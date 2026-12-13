@@ -160,7 +160,7 @@ describe("boss wind-ups publish attack rows (R-30.1)", () => {
           if (effect !== undefined && effect.kind !== "none") {
             expect(row[ATTACK_ROW.REACH_M]).toBeCloseTo(effect.reachM, 5);
             expect(row[ATTACK_ROW.SHAPE]).toBeCloseTo(
-              effect.kind === "line" ? effect.widthM : effect.arcCosHalf,
+              effect.kind === "line" || effect.kind === "dash" ? effect.widthM : effect.arcCosHalf,
               5,
             );
           } else {

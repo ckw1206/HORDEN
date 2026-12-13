@@ -294,7 +294,7 @@ function runEnemyAi(sim: Sim): void {
           scratch.playerPos.z = co.playerZ;
         }
       }
-      // D-683: in a defense run a monster that has the hero within reach turns on him, so he is
+      // D-685: in a defense run a monster that has the hero within reach turns on him, so he is
       // hit like anywhere else; only the ones farther off keep marching on the goddess.
       const heroDx = scratch.playerPos.x - selfX;
       const heroDz = scratch.playerPos.z - selfZ;

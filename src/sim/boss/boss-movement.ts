@@ -459,3 +459,56 @@ function sweepCandidate(
 
 /** A boss walks the arena floor: its capsule's feet are at height `0`. */
 const BOSS_FEET_Y = 0;
+
+/**
+ * D-685: slide the boss `(mx, mz)` metres from where it stands, swept against the arena's solids
+ * and the bounds (a dash). Returns the metres moved; `0` when it has no row.
+ */
+export function slideBossBy(
+  transform: BossTransformView,
+  slot: number,
+  def: BossDef,
+  mx: number,
+  mz: number,
+  env: BossMoveEnv | undefined,
+): number {
+  if (!transform.xzOf(slot, positionScratch)) return 0;
+  const sx = positionScratch.x;
+  const sz = positionScratch.z;
+  if (env === undefined) {
+    transform.moveTo(slot, sx + mx, sz + mz);
+    return Math.sqrt(mx * mx + mz * mz);
+  }
+  sweepCandidate(sx, sz, mx, mz, def.capsule.radius, def.capsule.height, env);
+  const moved = distanceBetween(candidateScratch.x, candidateScratch.z, sx, sz);
+  if (moved > 0) transform.moveTo(slot, candidateScratch.x, candidateScratch.z);
+  return moved;
+}
+
+/**
+ * D-685: where the boss would land if it moved `(mx, mz)` from where it stands, written to `out`:
+ * the swept point, so a leap never marks a spot inside a solid or outside the arena. The boss is
+ * not moved. `false` when it has no row.
+ */
+export function reachableLanding(
+  transform: BossTransformView,
+  slot: number,
+  def: BossDef,
+  mx: number,
+  mz: number,
+  env: BossMoveEnv | undefined,
+  out: { x: number; z: number },
+): boolean {
+  if (!transform.xzOf(slot, positionScratch)) return false;
+  const sx = positionScratch.x;
+  const sz = positionScratch.z;
+  if (env === undefined) {
+    out.x = sx + mx;
+    out.z = sz + mz;
+    return true;
+  }
+  sweepCandidate(sx, sz, mx, mz, def.capsule.radius, def.capsule.height, env);
+  out.x = candidateScratch.x;
+  out.z = candidateScratch.z;
+  return true;
+}

@@ -80,6 +80,8 @@ import type { BossStore } from "../boss";
 import { BOSS_TRANSITION_TICKS, introTicksFor, phaseAt } from "../boss";
 import { aiRecordsFor, type EnemyAiHost } from "../ai/enemy-ai-registry";
 import type { EnemyAiRecord } from "../ai/enemy-ai-core";
+import { createSkillTelegraph, eliteLeapLift, eliteSkillTelegraph } from "../ai/elite-skills";
+import { bossLeapLift } from "../boss/boss-move-motion";
 import { baseArchetypeCode } from "../combat";
 import { POOL_CAPACITIES } from "../ecs/pools";
 import { PORTAL_TOTAL_TICKS } from "../stage";
@@ -354,6 +356,7 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   scout.starFound = false;
   const count = collectRows(world, transform, scout);
   if (count > state.capacity) grow(state, count);
+  liftLeapers(sim, scout, count);
 
   // Write into the BACK buffer; the FRONT buffer is what a reader holds.
   const back = state.buffers[state.front ^ 1]!;
@@ -894,6 +897,37 @@ function pushAttack(
  * An enemy faces the player for the whole of its committed wind-up (`R-11.10`), so its row's yaw is
  * NaN: the renderer reads that as the bearing to the player. Nothing here writes sim state or enters the hash.
  */
+const skillScratch = createSkillTelegraph();
+
+/**
+ * D-685: a boss or an elite in the air of a leap is drawn on its arc. Publish-only: the sim's
+ * height stays on the floor and the hash never sees this value.
+ */
+function liftLeapers(sim: Sim, scout: Scout, count: number): void {
+  const world = sim.world;
+  const bossStore = world.stores.byName.get("Boss") as BossStore | undefined;
+  const bossCount = bossStore?.size ?? 0;
+  const enemyStore = world.stores.byName.get("Enemy") as
+    { archetypeCodeAt?(index: number): number | undefined } | undefined;
+  const records =
+    (world as Partial<EnemyAiHost>).enemyAi === undefined ? NO_RECORDS : aiRecordsFor(world);
+  for (let i = 0; i < count; i += 1) {
+    const row = scout.rows[i]!;
+    let lift = 0;
+    for (let b = 0; b < bossCount && lift === 0; b += 1) {
+      const entry = bossStore!.entryAtRank(b)!;
+      if (idx(entry.handle) === row.slot) lift = bossLeapLift(entry.encounter);
+    }
+    if (lift === 0 && row.slot < records.length) {
+      const record = records[row.slot];
+      if (record !== undefined && record.behaviourMemory >= 20_000_000) {
+        lift = eliteLeapLift(record, enemyStore?.archetypeCodeAt?.(row.slot) ?? -1);
+      }
+    }
+    row.y += lift;
+  }
+}
+
 function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: RenderSnapshot): void {
   const world = sim.world;
   let count = 0;
@@ -956,6 +990,9 @@ function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rende
       const fx = faced?.facingX ?? 0;
       const fz = faced?.facingZ ?? 0;
       const yaw = fx * fx + fz * fz > 0 ? atan2Of(fx, fz) : Number.NaN;
+      // D-685: a leap's circle is drawn where it will land, the point it marked.
+      const motion = entry.encounter.motion;
+      const marked = effect?.landing === true && motion !== undefined && motion.hasLand;
       count = pushAttack(
         back,
         count,
@@ -963,8 +1000,8 @@ function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rende
         rowIndex,
         end - fsm.moveTicksTotal,
         end,
-        row.x,
-        row.z,
+        marked ? motion.landX : row.x,
+        marked ? motion.landZ : row.z,
         yaw,
         reach,
         shape,
@@ -985,8 +1022,32 @@ function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rende
     const row = scout.rows[r]!;
     if (row.slot >= records.length) continue;
     const record = records[row.slot];
-    if (record === undefined || record.windupTicksLeft <= 0 || idx(record.handle) !== row.slot)
-      continue;
+    if (record === undefined || idx(record.handle) !== row.slot) continue;
+    // D-685: an elite winding a skill up draws that skill's telegraph.
+    if (record.fuseTicksLeft > 0) {
+      const skillCode = enemyStore?.archetypeCodeAt?.(row.slot) ?? -1;
+      if (eliteSkillTelegraph(sim, record, skillCode, row.x, row.z, skillScratch)) {
+        const sdx = px - skillScratch.x;
+        const sdz = pz - skillScratch.z;
+        if (sdx * sdx + sdz * sdz <= rangeSq) {
+          count = pushAttack(
+            back,
+            count,
+            skillScratch.key,
+            r,
+            skillScratch.startTick,
+            skillScratch.endTick,
+            skillScratch.x,
+            skillScratch.z,
+            atan2Of(skillScratch.dirX, skillScratch.dirZ),
+            skillScratch.reachM,
+            skillScratch.shape,
+          );
+        }
+        continue;
+      }
+    }
+    if (record.windupTicksLeft <= 0) continue;
     const dx = px - row.x;
     const dz = pz - row.z;
     if (dx * dx + dz * dz > rangeSq) continue;

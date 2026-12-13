@@ -55,11 +55,23 @@ export const TELEGRAPH_STYLES: Readonly<Record<string, TelegraphStyle>> = {
     defaultShape: TELEGRAPH_AIM_WIDTH_M,
   }),
   tlg_detonate_bloom: entry("circle", "unavoidable"),
+  // D-685: elite skills (`content/enemies/elites/skills`). A dash draws its line from the elite, a
+  // leap its circle at the landing, a hop a thin line behind it.
+  elk_lunge: entry("line", "ordinary", { defaultReachM: 6.5, defaultShape: 1.6 }),
+  elk_pounce: entry("circle", "ordinary", { defaultReachM: 2.2 }),
+  elk_charge: entry("line", "heavy", { defaultReachM: 9, defaultShape: 2.4 }),
+  elk_backstep: entry("line", "ordinary", { defaultReachM: 6.5, defaultShape: 1 }),
+  elk_stomp: entry("circle", "heavy", { defaultReachM: 4 }),
   // Boss moves (`06` §10.5, §11): the shape and size come from the move's effect record.
   rb_swipe: entry("cone", "heavy"),
   rb_slam: entry("circle", "unavoidable", { decal: false }),
   rb_rootquake: entry("circle", "heavy"),
   rb_seedpack: entry("ring", "heavy"),
+  // D-685: the moving moves. A dash draws its line from the boss; a leap its circle at the landing.
+  rb_charge: entry("line", "heavy", { defaultReachM: 11, defaultShape: 2.8 }),
+  rb_leap: entry("circle", "heavy", { defaultReachM: 4.6 }),
+  rh_rush: entry("line", "heavy", { defaultReachM: 13, defaultShape: 2.4 }),
+  rh_heartfall: entry("circle", "heavy", { defaultReachM: 5.5 }),
   rh_cleave: entry("cone", "heavy"),
   rh_lash: entry("line", "heavy"),
   rh_heartburst: entry("circle", "heavy"),

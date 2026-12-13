@@ -71,7 +71,7 @@ export interface DefenseRenderView {
   /** Bit `n` set: lane `n` is open in the current wave. */
   readonly lanesMask: number;
   /**
-   * Ground marks, `[kind, x, z, progress]` each (D-683): kind 1 brazier, 2 lit brazier, 3 Eclipse
+   * Ground marks, `[kind, x, z, progress]` each (D-685): kind 1 brazier, 2 lit brazier, 3 Eclipse
    * anchor, 4 Ember Offering. Rows `[0, markCount)` are live.
    */
   readonly marks: Float32Array;

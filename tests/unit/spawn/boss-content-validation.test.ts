@@ -247,8 +247,13 @@ describe("R-12.1 — the shipped records carry the rulebook's own flags", () => 
     expect(guardianRootbeast.tier).toBe("guardian");
     expect(phase1.index).toBe(1);
     expect(phase1.enterAtHpFrac).toBe(1.0);
-    // 06 §10.5's worked example: rb_swipe / rb_slam / rb_seedpack.
-    expect(phase1.moves.map((m) => m.id)).toEqual(["rb_swipe", "rb_slam", "rb_seedpack"]);
+    // 06 §10.5's worked example: rb_swipe / rb_slam / rb_seedpack, then D-685's Bull Rush.
+    expect(phase1.moves.map((m) => m.id)).toEqual([
+      "rb_swipe",
+      "rb_slam",
+      "rb_seedpack",
+      "rb_charge",
+    ]);
     // rb_slam is the heavy AoE with the slamZone hook.
     const slam = phase1.moves.find((m) => m.id === "rb_slam")!;
     expect(slam.heavy).toBe(true);

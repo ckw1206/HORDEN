@@ -19,7 +19,7 @@ const NEUTRAL: InputFrame = {
   seq: 0,
 };
 
-describe("altar commands on the tape (D-683)", () => {
+describe("altar commands on the tape (D-685)", () => {
   it("every command survives the tape encoding", () => {
     const all: DefenseUiCommand[] = [
       { kind: "buy", branch: 2 },

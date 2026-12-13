@@ -103,6 +103,10 @@ export const BOSS_MOVE_BEHAVIOURS: ReadonlyMap<BossMoveKind, BossMoveShapeTest> 
   ],
   // A `none` move deals no damage of its own: its hazard or summon pack is its effect.
   ["none", (): boolean => false],
+  // D-685: a dash and a leap deal their damage while they move and when they land
+  // (`boss-move-motion`), never on the first active tick.
+  ["dash", (): boolean => false],
+  ["leap", (): boolean => false],
 ]);
 
 /** The `Transform` row columns a move reads, through the store's own `get`. */
@@ -164,23 +168,38 @@ export function resolveBossMove(
     context.playerZ = view === null ? run.playerZ : view.z;
     if (!covers(effect, context)) continue;
     const targetHandle = (view === null ? encounter.playerHandle : view.handle) as EntityHandle;
-
-    const instance = createDamageInstance();
-    instance.sourceHandle = bossHandle;
-    instance.targetHandle = targetHandle;
-    instance.abilityId = effect.id;
-    instance.element = effect.element;
-    instance.tick = sim.world.tick;
-    instance.baseDamage = bossMoveDamage(effect, encounter.def.baseDamage, encounter.difficulty);
-    instance.pctPool = 1;
-    instance.critEligible = false;
-    instance.bypassShield = false;
-    instance.ignoresAttackerPools = false;
-    sim.world.queues.damage.enqueue(instance);
-    if (heavy) stunPlayer(sim, targetHandle);
+    damagePlayerWithMove(sim, encounter, bossHandle, effect, targetHandle, heavy);
     hit = true;
   }
   return hit;
+}
+
+/**
+ * One boss move's hit on one player: a damage instance of the record's share of `baseDamage`
+ * through the ordinary pipeline, plus the stun of a `heavy` move (`R-8.12`). Shared by the
+ * shape moves and by the moving ones (`boss-move-motion`, D-685).
+ */
+export function damagePlayerWithMove(
+  sim: Sim,
+  encounter: BossEncounter,
+  bossHandle: EntityHandle,
+  effect: BossMoveEffectDef,
+  targetHandle: EntityHandle,
+  heavy: boolean,
+): void {
+  const instance = createDamageInstance();
+  instance.sourceHandle = bossHandle;
+  instance.targetHandle = targetHandle;
+  instance.abilityId = effect.id;
+  instance.element = effect.element;
+  instance.tick = sim.world.tick;
+  instance.baseDamage = bossMoveDamage(effect, encounter.def.baseDamage, encounter.difficulty);
+  instance.pctPool = 1;
+  instance.critEligible = false;
+  instance.bypassShield = false;
+  instance.ignoresAttackerPools = false;
+  sim.world.queues.damage.enqueue(instance);
+  if (heavy) stunPlayer(sim, targetHandle);
 }
 
 /**

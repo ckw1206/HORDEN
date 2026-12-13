@@ -88,6 +88,60 @@ export interface BossEncounter {
    * is not a separate hashed field.
    */
   activeSinceS: number | null;
+  /**
+   * D-685: the moving move in flight (a dash or a leap). Not hashed: every field is a pure
+   * function of hashed state (the boss's position and facing, the player's position, the move's
+   * windows), written the same on every replay, and it only ever lives for one move.
+   */
+  motion?: BossMotionState;
+}
+
+/** A moving boss move's working state (`sim/boss/boss-move-motion`). */
+export interface BossMotionState {
+  /** Whether a dash or a leap is running this move. */
+  active: boolean;
+  /** The leap's landing point, tracked through the first half of the wind-up and then held. */
+  landX: number;
+  landZ: number;
+  /** Whether {@link landX} and {@link landZ} hold a point yet. */
+  hasLand: boolean;
+  /** A dash's unit direction. */
+  dirX: number;
+  dirZ: number;
+  /** Metres moved per tick (a dash), or the leap's start point and step counter. */
+  stepM: number;
+  startX: number;
+  startZ: number;
+  step: number;
+  stepsTotal: number;
+  /** Bit `i` is set once living player `i` has been hit by this move. */
+  hitMask: number;
+  /** The record id of the move that began the motion, and whether it stuns. */
+  abilityRef: string;
+  heavy: boolean;
+  /** Whether the move is a jump, drawn with an arc (`lifts` is publish-only). */
+  lifts: boolean;
+}
+
+/** A fresh, idle motion state. */
+export function createMotionState(): BossMotionState {
+  return {
+    active: false,
+    landX: 0,
+    landZ: 0,
+    hasLand: false,
+    dirX: 0,
+    dirZ: 0,
+    stepM: 0,
+    startX: 0,
+    startZ: 0,
+    step: 0,
+    stepsTotal: 0,
+    hitMask: 0,
+    abilityRef: "",
+    heavy: false,
+    lifts: false,
+  };
 }
 
 /**

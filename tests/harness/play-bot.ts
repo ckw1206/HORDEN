@@ -61,6 +61,7 @@ import { deliverLevelUpSelection } from "@/sim/progression";
 import { CATEGORY_TAKES_ACTIVE_SLOT } from "@/core/content-enums";
 import { lowestFreeActiveSlot, type AbilitySlots } from "@/sim/abilities";
 import { bossEncountersFor } from "@/sim/boss";
+import { bossMoveEffectFor, type BossMoveEffectDef } from "@/content/bosses";
 import { probeBlocked, rampBlocks, sampleSupportHeight, solidsFor } from "@/sim/world";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import { PLAYER_CAPSULE_HEIGHT_M, PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
@@ -243,6 +244,8 @@ export class PlayBot {
   readonly #holdPortal: boolean;
   readonly #near: Xz[] = [];
   readonly #escape: Xz = { x: 0, z: 0 };
+  /** The heading out of a boss dash's line or a boss leap's landing circle (D-685). */
+  readonly #moveEscape: Xz = { x: 0, z: 0 };
   /** The {@link ESCAPE_HEADINGS} index the bot is sliding along a face on, or -1. */
   #slide = -1;
   #lastDash = -1e9;
@@ -298,6 +301,74 @@ export class PlayBot {
       if (h !== undefined) return h;
     }
     return null;
+  }
+
+  /**
+   * D-685: whether the bot stands in the marked line of a boss dash or the marked landing circle
+   * of a boss leap that is winding up; when it does, `out` is the heading that leaves it (across
+   * the line, away from the landing).
+   */
+  #movingMoveEscape(here: Xz, out: Xz): boolean {
+    const encounters = bossEncountersFor(this.#sim.world);
+    let slotAt = 0;
+    const slots = Array.from(this.#bosses?.slots() ?? []);
+    for (let e = 0; e < encounters.length; e += 1) {
+      const enc = encounters[e]!;
+      const slot = slots[slotAt];
+      slotAt += 1;
+      if (slot === undefined || enc.fsm.movePhase !== "windup" || enc.fsm.currentMoveId === null) {
+        continue;
+      }
+      let effect: BossMoveEffectDef | undefined;
+      for (const phase of enc.def.phases) {
+        if (phase.index !== enc.fsm.phaseIndex) continue;
+        for (const move of phase.moves) {
+          if (move.id === enc.fsm.currentMoveId) effect = bossMoveEffectFor(move.abilityRef);
+        }
+      }
+      if (effect === undefined || !((effect.travelM ?? 0) > 0)) continue;
+      const margin = PLAYER_CAPSULE_RADIUS_M + 0.8;
+      if (effect.landing === true) {
+        const land = enc.motion;
+        if (land === undefined || !land.hasLand) continue;
+        const dx = here.x - land.landX;
+        const dz = here.z - land.landZ;
+        const d = Math.hypot(dx, dz);
+        if (d > effect.reachM + margin) continue;
+        if (d > 1e-3) {
+          out.x = dx / d;
+          out.z = dz / d;
+        } else {
+          // Standing on the mark: leave away from the boss.
+          const bx = here.x - (this.bossPosition()?.x ?? here.x - 1);
+          const bz = here.z - (this.bossPosition()?.z ?? here.z);
+          const bl = Math.max(Math.hypot(bx, bz), 1e-3);
+          out.x = bx / bl;
+          out.z = bz / bl;
+        }
+        return true;
+      }
+      const pos = this.#transforms.positionOf(slot);
+      const row = (
+        this.#transforms as unknown as {
+          get(i: number): { facingX: number; facingZ: number } | undefined;
+        }
+      ).get(slot);
+      if (pos === undefined || row === undefined) continue;
+      const fl = Math.hypot(row.facingX, row.facingZ);
+      if (!(fl > 0)) continue;
+      const fx = row.facingX / fl;
+      const fz = row.facingZ / fl;
+      const along = (here.x - pos.x) * fx + (here.z - pos.z) * fz;
+      const across = (here.x - pos.x) * -fz + (here.z - pos.z) * fx;
+      if (along < -margin || along > (effect.travelM ?? 0) + margin) continue;
+      if (Math.abs(across) > effect.widthM / 2 + margin) continue;
+      const side = across >= 0 ? 1 : -1;
+      out.x = -fz * side;
+      out.z = fx * side;
+      return true;
+    }
+    return false;
   }
 
   /** The first live boss's position, or undefined. */
@@ -538,6 +609,11 @@ export class PlayBot {
       const heading = this.#hazardEscape(here, region, boss);
       mx = heading.x;
       mz = heading.z;
+    } else if (windup && boss !== undefined && this.#movingMoveEscape(here, this.#moveEscape)) {
+      // D-685: a dash or a leap winding up: leave its marked line or landing circle, the way a
+      // player reading the telegraph would.
+      mx = this.#moveEscape.x - wallX;
+      mz = this.#moveEscape.z - wallZ;
     } else if (
       windup &&
       boss !== undefined &&

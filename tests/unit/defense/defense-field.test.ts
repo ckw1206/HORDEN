@@ -25,7 +25,7 @@ function fresh() {
   return s;
 }
 
-describe("the vigil's field (D-683)", () => {
+describe("the vigil's field (D-685)", () => {
   it("an Ember Offering is picked up on touch, carried, and paid at the dais", () => {
     const s = fresh();
     dropOffering(s, 0.25, 0.5);

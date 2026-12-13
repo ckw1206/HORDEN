@@ -1,5 +1,5 @@
 /**
- * `render/world/field-actor` — the vigil's ground marks (D-683): lane braziers, Eclipse anchors and
+ * `render/world/field-actor` — the vigil's ground marks (D-685): lane braziers, Eclipse anchors and
  * Ember Offerings, drawn from the `marks` of the snapshot's defense block.
  *
  * A pool of sixteen small meshes, each given a shape and a colour by its mark's kind each frame
