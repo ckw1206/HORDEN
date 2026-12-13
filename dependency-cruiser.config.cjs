@@ -117,6 +117,14 @@ module.exports = {
       to: { path: "^src/services/net/" },
     },
     {
+      name: "social-app-only",
+      severity: "error",
+      comment:
+        "Friends (26): services/social is consumed by app, and by services/cloud for its SocialClient type and adapter.",
+      from: { path: "^src/", pathNot: "^src/(app|services/social|services/cloud)/" },
+      to: { path: "^src/services/social/" },
+    },
+    {
       // IR-10, the services half: the ban is stated for every module outside
       // `core`/`content`. `sim` is covered by `sim-no-browser-libs` above;
       // this rule covers `services`. IR-10's exceptions for `services/save`

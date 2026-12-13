@@ -222,6 +222,7 @@ export function HubScreens({
             port.writeSettings({ difficulty: next });
           }}
           coop={cloud?.coop}
+          social={cloud?.social}
           onBegin={() => {
             const setup = store.getState().beginRun();
             if (setup !== null) onBeginRun(setup);

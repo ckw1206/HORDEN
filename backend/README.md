@@ -45,3 +45,12 @@ Design: `docs/design/17-backend-and-services.md` §15.
 1. Apply `migrations/0003_lobbies.sql` in the SQL editor, after 0002. It adds `lobbies` and `lobby_members` to the `supabase_realtime` publication.
 2. Schedule the cleanup (Database > Extensions > enable `pg_cron`, then): `select cron.schedule('lobby-cleanup', '*/5 * * * *', 'select public.lobby_cleanup()');`
 3. `backend/test/run.sh` also runs `lobbies.test.sql`.
+
+## Friends (social layer, D-687)
+
+Design: `docs/design/26-social-friends-party-chat.md`.
+
+1. Apply `migrations/0004_friends.sql` in the SQL editor, after 0001 to 0003. It needs the leaderboard players table from 0002.
+2. Realtime: the migration adds `friendships` to the `supabase_realtime` publication. Check Database > Replication shows it.
+3. Optional: schedule `select public.social_cleanup()` with `pg_cron` every hour (it only trims the request log).
+4. Players need a leaderboard name (Settings > Leaderboards) before Friends works.

@@ -5,6 +5,7 @@
  */
 
 import type { CoopPort } from "./coop-view";
+import type { SocialPort } from "./social-view";
 import type { LeaderboardPort } from "./leaderboard-view";
 
 export type CloudSyncStatus = "idle" | "syncing" | "offline" | "error";
@@ -49,6 +50,8 @@ export interface CloudPort {
   readonly leaderboard?: LeaderboardPort;
   /** The "Play together" lobby (co-op amendment to `17`); absent when the backend has none. */
   readonly coop?: CoopPort;
+  /** Friends and presence (`26`); absent when the backend has none. */
+  readonly social?: SocialPort;
   getState(): CloudUiState;
   subscribe(listener: () => void): () => void;
   signIn(): void;

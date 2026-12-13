@@ -87,3 +87,22 @@ export type {
   CoopPort,
   CoopUiState,
 } from "./coop-view";
+export {
+  SocialBody,
+  SocialButton,
+  friendCodeText,
+  socialBadge,
+  useSocialState,
+} from "./social-panel";
+export { SOCIAL_CATALOG, socialStrings } from "./social-strings";
+export type { SocialStrings } from "./social-strings";
+export { SOCIAL_IDLE_STATE } from "./social-view";
+export type {
+  BlockedView,
+  FriendView,
+  RequestView,
+  SocialMessage,
+  SocialPort,
+  SocialPresence,
+  SocialUiState,
+} from "./social-view";

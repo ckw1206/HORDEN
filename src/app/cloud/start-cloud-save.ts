@@ -9,6 +9,7 @@ import { CONTENT_VERSION } from "@/content/registry";
 import type { Locale } from "@/ui/root/kit";
 import { createCloudController, type CloudController } from "./cloud-controller";
 import { createCoopController } from "../coop";
+import { createSocialController } from "../social";
 import { createLeaderboardController } from "./leaderboard-controller";
 
 const DEVICE_KEY = "horden-device-id";
@@ -90,9 +91,27 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
           creatureId: () => deps.selectedCreatureId?.() ?? "",
           log: (entry) => console.warn("[coop]", entry),
         });
+  const social =
+    client.social === undefined
+      ? undefined
+      : createSocialController({
+          client: client.social,
+          userId: async () => (await client.getSession())?.userId ?? null,
+          status: () =>
+            deps.isRunLive()
+              ? "in-run"
+              : coop !== undefined && coop.getState().phase !== "idle"
+                ? "in-lobby"
+                : "online",
+          onPageHide: (fn) => {
+            window.addEventListener("pagehide", fn);
+            return () => window.removeEventListener("pagehide", fn);
+          },
+        });
   const controller = createCloudController({
     client,
     leaderboard,
+    ...(social === undefined ? {} : { social }),
     ...(coop === undefined ? {} : { coop }),
     save,
     storage: localStorage,
