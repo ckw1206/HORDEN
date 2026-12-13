@@ -1,5 +1,5 @@
 /**
- * `evo_deep_current` — Aquafin's evolution path (`04` §9.7, §11B.5,
+ * `evo_deep_current` — the Water line-shot evolution path (`04` §9.7, §11B.5,
  * `R-10.12`): `tide_lance` at level 5 plus `stone_skin` evolves into the
  * `deep_current` aura. The line shot becomes a self-centred aura with a
  * guaranteed Slow, so delivery, targeting and status all change.

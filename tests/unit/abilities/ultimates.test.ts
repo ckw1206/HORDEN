@@ -67,7 +67,7 @@ describe("sundering_arc — delayed cone (R-5.19)", () => {
   });
 });
 
-describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
+describe("pyre_cataclysm — the Mage (R-5.15, R-5.12)", () => {
   it("casts on its button: three Fire waves spaced multiHitIntervalS, each burning the unit", () => {
     const h = newHarness();
     const unit = spawnDummy(h.sim, 8, 0);
@@ -190,7 +190,7 @@ describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
   });
 });
 
-describe("verdant_maw — Thornback (R-5.16)", () => {
+describe("verdant_maw — summon ultimate (R-5.16)", () => {
   /** Steps a tick at a time; the tick offset from the cast at which the first guardian is live, or -1. */
   function spawnOffset(cancelAt: number | null): number {
     const h = newHarness(undefined, true);

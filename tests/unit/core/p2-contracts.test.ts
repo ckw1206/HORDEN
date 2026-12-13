@@ -321,8 +321,6 @@ describe("hub port: the profile read model, the settings model and the run setup
 describe("11 §5.1 / R-15.8: the creature record", () => {
   const record: CharacterDef = {
     id: "fix_creature",
-    displayName: "Fixture",
-    description: "A fixture record.",
     modelId: "mdl_fixture",
     classId: "mage",
     baseMaxHealth: 100,

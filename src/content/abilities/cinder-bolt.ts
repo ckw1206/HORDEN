@@ -1,5 +1,5 @@
 /**
- * `cinder_bolt` — the Emberling starting ability (`04` §3.1 #1, `R-5.2`).
+ * `cinder_bolt` — the Fire projectile of the ability pool (`04` §3.1 #1, `R-5.2`).
  * Fire · projectile · interval. A pure `AbilityDef` record: it drives behaviour
  * only through its `deliveryKind` (`"projectile"`), so it needs no code of its
  * own (`R-10.14`).

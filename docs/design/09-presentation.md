@@ -649,9 +649,9 @@ Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `pal
 | `path_sand` | `#e3d5b4` | arena edge, trodden ground |
 | `flower_pink` / `flower_gold` / `flower_white` | `#ff8fc2` / `#ffd45e` / `#fff6ee` | meadow detail |
 | `bark` / `leaf_light` / `leaf_dark` / `stone` | `#a9783f` / `#7fe07a` / `#43b05b` / `#b8b2c7` | props |
-| `ember_body` / `ember_flame` / `ember_cream` | `#ff9d63` / `#ffd36e` / `#fff0d6` | Emberling |
-| `aqua_body` / `aqua_fin` / `aqua_pale` | `#63c9ff` / `#a58bff` / `#d2f4ff` | Aquafin |
-| `thorn_body` / `thorn_shell` / `thorn_belly` | `#8fd36e` / `#c99a5b` / `#f3e6b8` | Thornback |
+| `ember_body` / `ember_flame` / `ember_cream` | `#ff9d63` / `#ffd36e` / `#fff0d6` | Maren |
+| `aqua_body` / `aqua_fin` / `aqua_pale` | `#63c9ff` / `#a58bff` / `#d2f4ff` | Wren |
+| `thorn_body` / `thorn_shell` / `thorn_belly` | `#8fd36e` / `#c99a5b` / `#f3e6b8` | Bram |
 | `demon_imp` / `demon_fast` / `demon_tank` / `demon_ranged` / `demon_blast` | `#b878e0` / `#f08ac0` / `#7d74d6` / `#6fd1c0` / `#9a7ae8` | the five demon archetypes |
 | `demon_horn` / `demon_glow` | `#f7efe0` / `#fff3a0` | horns, eyes, mouths |
 | `demon_dark` / `demon_pale` | `#5b4390` / `#e6d2f2` | demon shadow skin, bellies |

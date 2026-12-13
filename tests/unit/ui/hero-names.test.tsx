@@ -105,13 +105,13 @@ describe("hero names (R-20.1)", () => {
     },
   );
 
-  it("a creature whose class has no record keeps its own name, in both locales", () => {
+  it("a creature whose class has no record shows its id, in both locales", () => {
     const base = CHARACTER_DEFS[0]!;
     const orphan = { ...base, classId: "unrecorded" as ClassId };
     const [en] = buildCreatureCards([orphan], []);
     const [zh] = buildCreatureCards([orphan], [], undefined, "zh-Hant-TW");
-    expect(en?.name).toBe(base.displayName);
-    expect(zh?.name).toBe(base.nameZhHant);
+    expect(en?.name).toBe(base.id);
+    expect(zh?.name).toBe(base.id);
     expect(en?.className).toBe("unrecorded");
   });
 });

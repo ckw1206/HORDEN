@@ -33,9 +33,8 @@ export interface TraitView {
 /** One creature, as the roster and the detail panel draw it. */
 export interface CreatureCardView {
   readonly id: string;
-  /** The played class's hero name (`ClassDef.heroName`); the creature's name when the class has no record. */
+  /** The played class's hero name (`ClassDef.heroName`); the record id when the class has no record. */
   readonly name: string;
-  readonly description: string;
   /** The played class's display name (`R-20.1`). */
   readonly className: string;
   /** The played class's one-line role (`04` §15.4). */
@@ -122,9 +121,8 @@ export function buildCreatureCards(
       // The hero's personal name is the character's name; the class is its role label.
       name:
         played === undefined
-          ? pickLocalized(locale, def.displayName, def.nameZhHant)
+          ? def.id
           : pickLocalized(locale, played.heroName, played.heroNameZhHant),
-      description: pickLocalized(locale, def.description, def.descriptionZhHant),
       className:
         played === undefined
           ? def.classId

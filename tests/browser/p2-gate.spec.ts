@@ -41,7 +41,7 @@ import { wallBackstopMs, wallMsForRunSeconds, withinRunSeconds } from "./support
  * headless bot gate (`tests/headless/p2-classic-victory.test.ts`); this gate proves the flow and
  * the surfaces (`DECISIONS.md` D-285; the HUD objective is not asserted, D-407):
  *
- * - `flow`: Start, Boot, Main menu, Character select (a locked creature cannot advance, Emberling
+ * - `flow`: Start, Boot, Main menu, Character select (a locked creature cannot advance, Maren
  *   is selected), Mode select (Classic, Normal), Begin run; the HUD shows the region name, wave
  *   strip, dash pips, ability bar and the run-currency row, whose figure rises above zero as the
  *   run banks Essence; a jump changes the player's drawn height and a dash moves it further than

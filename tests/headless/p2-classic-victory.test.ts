@@ -30,7 +30,7 @@ import { midBuildFor } from "../harness/mid-build";
 import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
 
 /**
- * The fixed seeds, 1 to 40, played as the Emberling (a Mage, `R-20.1`, `R-20.2`) on Easy with the
+ * The fixed seeds, 1 to 40, played as Maren (a Mage, `R-20.1`, `R-20.2`) on Easy with the
  * mid build: a contiguous range chosen before measuring, large enough that two standard deviations
  * of the counts below leave a margin of several seeds, and short enough that each seed-set test
  * stays within a few minutes on one core. Measured (D-582, D-569), identical on emulated

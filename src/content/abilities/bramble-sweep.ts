@@ -1,5 +1,5 @@
 /**
- * `bramble_sweep` — the Thornback starting ability (`04` §3.1 #3, `R-5.2`).
+ * `bramble_sweep` — the melee sweep of the ability pool (`04` §3.1 #3, `R-5.2`).
  * Physical · melee · interval.
  */
 
