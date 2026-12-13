@@ -4,7 +4,8 @@ name: CI
 # `tools/ci/scope.sh`): a docs-only change runs lint and the `unit` vitest project (the unit tests
 # read the docs: the rulebook-parsing tests, the section-citation test); any other change adds
 # typecheck and build; a change in the balance scope also runs the `gates` project, the slow bot
-# gates. A push to main, an unknown diff or a dispatch with `full` runs everything. Every job still reports a
+# gates. A push to main, an unknown diff or a dispatch with `full` runs everything; a release skips
+# everything (D-684). Every job still reports a
 # result, so a required check on it is satisfied (a workflow-level `paths` filter would leave it
 # pending), and `verdict` is the workflow's single result. The browser jobs live in
 # `browser.yml`, which skips docs-only changes.
@@ -72,9 +73,22 @@ jobs:
           REPO_API: https://api.github.com/repos/${{ github.repository }}
           SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           skip=false
           trap 'echo "skip=$skip" >> "$GITHUB_OUTPUT"' EXIT
+          # A release (release-please's pull request, or that pull request landing on main) changes only the version and the changelog, so it skips every job below (D-684).
+          release=false
+          if [ "$EVENT" = pull_request ]; then
+            case "$HEAD_REF" in release-please--*) release=true ;; esac
+          elif [ "$EVENT" = push ] && jq -e '(.head_commit.message | startswith("chore(main): release ")) and ([.commits[] | .added[], .modified[], .removed[]] | length > 0 and all(. == "CHANGELOG.md" or . == ".release-please-manifest.json" or . == "package.json"))' "$GITHUB_EVENT_PATH" >/dev/null 2>&1; then
+            release=true
+          fi
+          if [ "$release" = true ]; then
+            skip=true
+            echo "Skipped: a release, which changes only the version and the changelog (D-684)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           [ "$EVENT" = push ] || exit 0
           if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
             echo "::warning::curl or jq is missing; running every job."
@@ -263,7 +277,7 @@ jobs:
       - if: steps.scope.outputs.balance != 'true'
         run: echo "Vitest project \`gates\` skipped by scope, no file in the balance scope changed (D-596)." >> "$GITHUB_STEP_SUMMARY"
 
-  # The workflow's single result (D-596). It passes only when `verified` succeeded and `check` and `gates` each succeeded, or were all skipped because `verified` found this SHA already verified. Any other skip, a failure or a cancellation fails it. It prints what each scope skipped and why.
+  # The workflow's single result (D-596). It passes only when `verified` succeeded and `check` and `gates` each succeeded, or were all skipped because `verified` found this SHA already verified or a release. Any other skip, a failure or a cancellation fails it. It prints what each scope skipped and why.
   verdict:
     name: verdict${{ (needs.check.outputs.code == 'false' || needs.check.outputs.balance == 'false') && ' (scoped)' || '' }}
     needs: [verified, check, gates]
@@ -290,7 +304,7 @@ jobs:
             if [ "$result" = success ]; then
               why=""
             elif [ "$result" = skipped ] && [ "$VERIFIED" = success ] && [ "$SKIP" = true ]; then
-              why="skipped: this SHA already has a verdict run"
+              why="skipped: this SHA already has a verdict run, or it is a release"
             else
               why="**not a pass**"
               status=1
