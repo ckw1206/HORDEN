@@ -3505,6 +3505,8 @@
 - **Why:** with release-please the release pull request is already the "when do we ship" gate, so `dev` added a second one, ran CI twice on the same code and drifted from `main`. `dev` was merged into `main` with a merge commit, so release-please reads every commit title.
 - **Not built:** required status checks on `main`. Branch protection and rulesets need GitHub Pro for a private repository.
 - **Reversal:** point the workflow triggers back at `dev` and make it the default branch again.
+- **Amended 2026-12-13 (owner request, Kyle):** a release skips `ci.yml` and `browser.yml`: their `verified` job sets `skip` on a pull request from a `release-please--*` branch, and on a push to `main` whose head commit is titled `chore(main): release …` and whose commits touch only `CHANGELOG.md`, `.release-please-manifest.json` and `package.json`. Every other job then reports skipped and the CI `verdict` passes. `release.yml` is unchanged, so the release image is still built. Any other change to those three files, or a push that also touches another file, runs everything as before.
+
 ## D-685: bosses and elites fight with skills: dashes, leaps and hops
 
 - **Date:** 2026-12-13. **Source:** owner request (Kyle): bosses and 強化 (elite) monsters in every mode should not only be faster or stronger; they need attack skills and movement (leap and slam, a dash at the player, repositioning), with readable telegraphs. **Supersedes:** nothing. It adds moves; every earlier move and number stands.
