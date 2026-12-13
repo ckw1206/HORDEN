@@ -26,6 +26,7 @@
  */
 
 import { clampCameraDistance } from "@/core/contracts";
+import { sampleTerrainInto, type TerrainGrid } from "@/core/math";
 import {
   CAM_DENSITY_PULLBACK_M,
   CAM_DENSITY_SMOOTH_S,
@@ -94,6 +95,11 @@ export interface CameraRig {
    * keeps a reference, not a copy. `null` clears them.
    */
   setColliders(boxes: Float64Array | null, count: number, floorY: number): void;
+  /**
+   * The map's heightfield (or `null` on flat ground): the eye is pulled in along its ray so it
+   * never dips under a hill between the pivot and the wanted eye. `floorY` is the region's.
+   */
+  setTerrain(grid: TerrainGrid | null): void;
   /**
    * Frame the boss at `(bossX, bossZ)` while `active` (`R-4.6`): the framing eases in over
    * `BOSS_INTRO_FRAME_S` and back out when `active` is false.
@@ -264,6 +270,8 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
   let boxes: Float64Array | null = null;
   let boxCount = 0;
   let floorY = Number.NEGATIVE_INFINITY;
+  let terrain: TerrainGrid | null = null;
+  const terrainProbe = new Float64Array(1);
   let distance: number = CAMERA_CONFIG.distanceM;
   let bossActive = false;
   let bossX = 0;
@@ -311,6 +319,10 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
       boxes = next;
       boxCount = next === null ? 0 : count;
       floorY = floor;
+    },
+
+    setTerrain(grid: TerrainGrid | null): void {
+      terrain = grid;
     },
 
     setBossFocus(active: boolean, x: number, z: number): void {
@@ -525,6 +537,38 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
         );
         if (hit < wanted) {
           allowed = Math.max(CAMERA_CONFIG.minDistanceM, hit - CAMERA_CONFIG.collisionPadM);
+        }
+        if (terrain !== null && floorY > Number.NEGATIVE_INFINITY) {
+          // Four probes along the ray (the ground is smooth, 2 m cells); only a covered eye pays for
+          // the 1 m march that finds the first covered point.
+          const clearance = CAMERA_CONFIG.probeRadiusM + CAMERA_CONFIG.collisionPadM;
+          let covered = false;
+          for (let k = 1; k <= 4 && !covered; k += 1) {
+            const t = (allowed * k) / 4;
+            sampleTerrainInto(
+              terrain,
+              pose.pivotX + dirX * t,
+              pose.pivotZ + dirZ * t,
+              terrainProbe,
+              0,
+            );
+            covered = pose.pivotY + dirY * t < floorY + terrainProbe[0]! + clearance;
+          }
+          if (covered) {
+            for (let t = 1; t <= allowed; t += 1) {
+              sampleTerrainInto(
+                terrain,
+                pose.pivotX + dirX * t,
+                pose.pivotZ + dirZ * t,
+                terrainProbe,
+                0,
+              );
+              if (pose.pivotY + dirY * t < floorY + terrainProbe[0]! + clearance) {
+                allowed = Math.max(CAMERA_CONFIG.minDistanceM, t - 1);
+                break;
+              }
+            }
+          }
         }
         // R-28.12: the eye must see the player's feet over any low solid between them (the player
         // lies on the ground after a defeat): walk the eye in along its ray, in steps, until the

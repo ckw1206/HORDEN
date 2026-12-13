@@ -18,6 +18,7 @@ import {
   RingGeometry,
 } from "three";
 import { TICKS_PER_SECOND } from "@/core";
+import { sampleTerrainInto, type TerrainGrid } from "@/core/math";
 import type { HazardDef } from "@/content/hazards";
 import { PALETTE_LINEAR } from "@/render/models";
 import type { PaletteToken } from "@/render/models";
@@ -117,7 +118,11 @@ export interface HazardDecals extends DecalGroup {
 }
 
 /** Build a decal over each hazard's footprint, in the `warning` token (`09` §8.2). */
-export function createHazardDecals(hazards: readonly HazardDef[]): HazardDecals {
+export function createHazardDecals(
+  hazards: readonly HazardDef[],
+  terrain: TerrainGrid | null = null,
+  floorY = 0,
+): HazardDecals {
   const geometry = new PlaneGeometry(1, 1);
   geometry.rotateX(-Math.PI / 2);
   const materials: MeshBasicMaterial[] = [];
@@ -129,7 +134,22 @@ export function createHazardDecals(hazards: readonly HazardDef[]): HazardDecals 
     const a = def.aabb;
     const material = decalMaterial("warning", DECAL_CONFIG.hazardOpacityMax);
     const mesh = new Mesh(geometry, material);
-    mesh.position.set((a.minX + a.maxX) / 2, a.minY + DECAL_CONFIG.liftM, (a.minZ + a.maxZ) / 2);
+    // On a hill the flat decal rides the highest ground under its footprint (construction only).
+    let baseY = a.minY;
+    if (terrain !== null) {
+      const probe = new Float64Array(1);
+      const cx = (a.minX + a.maxX) / 2;
+      const cz = (a.minZ + a.maxZ) / 2;
+      const xs = [a.minX, a.maxX, cx];
+      const zs = [a.minZ, a.maxZ, cz];
+      for (const x of xs) {
+        for (const z of zs) {
+          sampleTerrainInto(terrain, x, z, probe, 0);
+          if (floorY + probe[0]! > baseY) baseY = floorY + probe[0]!;
+        }
+      }
+    }
+    mesh.position.set((a.minX + a.maxX) / 2, baseY + DECAL_CONFIG.liftM, (a.minZ + a.maxZ) / 2);
     mesh.scale.set(a.maxX - a.minX, 1, a.maxZ - a.minZ);
     mesh.frustumCulled = false;
     mesh.renderOrder = DECAL_RENDER_ORDER;

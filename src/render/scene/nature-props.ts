@@ -55,7 +55,7 @@ import { composeInstanceMatrix } from "./snapshot-bridge";
 const GROUND_ORDER = 1;
 
 /** One heightfield per map, shared by its regions, so a prop stands on the same ground in each. */
-function mapGround(mapId: string): TerrainGrid | null {
+export function mapGround(mapId: string): TerrainGrid | null {
   for (const region of requireMap(mapId).regions.values()) {
     if (region.terrain !== undefined) return decodeTerrain(region.terrain);
   }
