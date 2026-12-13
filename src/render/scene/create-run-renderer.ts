@@ -1375,6 +1375,7 @@ function assemble(
         natureProps.setRegion(world.region);
         rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
         rig.setTerrain(regionGround(world.region));
+        bridge.terrain.grid = regionGround(world.region);
       }
       natureProps.update(snapshot.player.x, snapshot.player.z);
       const intro = frame.bossIntro;
