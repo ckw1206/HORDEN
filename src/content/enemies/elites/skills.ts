@@ -154,7 +154,66 @@ export const ELITE_SKILLS: readonly EliteSkillDef[] = [
     radiusM: 4,
     damageMult: 0.6,
   },
+  {
+    // D-686: a Breaker (the siege bulwark of a goddess defense run) runs the line at her.
+    id: "breaker_charge",
+    nameEn: "Siege Charge",
+    nameZhHant: "攻勢猛衝",
+    kind: "dash",
+    telegraphKey: "elk_breaker",
+    minRangeM: 6,
+    maxRangeM: 15,
+    windupS: 1.0,
+    activeS: 0.5,
+    recoveryS: 1.0,
+    cooldownS: 14,
+    initialDelayS: 4,
+    travelM: 10,
+    widthM: 2.6,
+    radiusM: 0,
+    damageMult: 0.8,
+  },
+  {
+    // D-686: a Wisp (the skitter that drifts in off the lanes) darts onto the spot it marks.
+    id: "wisp_dart",
+    nameEn: "Wisp Dart",
+    nameZhHant: "幽光飛擊",
+    kind: "leap",
+    telegraphKey: "elk_wisp",
+    minRangeM: 6,
+    maxRangeM: 14,
+    windupS: 0.7,
+    activeS: 0.3,
+    recoveryS: 0.6,
+    cooldownS: 10,
+    initialDelayS: 2.5,
+    travelM: 9,
+    widthM: 0,
+    radiusM: 2,
+    damageMult: 0.5,
+  },
 ];
+
+/**
+ * D-686: the skill a plain enemy of a base archetype uses in a goddess defense run when it is a
+ * variant (the Breaker on the bulwark, the Wisp on the skitter). Outside a defense run it has none.
+ */
+export const VARIANT_SKILL_ASSIGNMENTS: readonly {
+  baseArchetypeId: EnemyDefId;
+  skillId: string;
+}[] = [
+  { baseArchetypeId: "tank_bulwark" as EnemyDefId, skillId: "breaker_charge" },
+  { baseArchetypeId: "fast_skitter" as EnemyDefId, skillId: "wisp_dart" },
+];
+
+/** The skill a variant of a base archetype uses, or `undefined`. */
+export function variantSkillFor(baseArchetypeId: string): EliteSkillDef | undefined {
+  for (let i = 0; i < VARIANT_SKILL_ASSIGNMENTS.length; i += 1) {
+    const row = VARIANT_SKILL_ASSIGNMENTS[i]!;
+    if (row.baseArchetypeId === baseArchetypeId) return eliteSkillById(row.skillId);
+  }
+  return undefined;
+}
 
 /** Which skill an elite uses when it stands on a base archetype. */
 export interface EliteSkillAssignment {

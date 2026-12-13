@@ -46,7 +46,7 @@ import {
   LANES,
   stepField,
 } from "../defense/field";
-import { setGoddessPull } from "../defense/pull";
+import { setGoddessPull, setGoddessSkillHit } from "../defense/pull";
 import { deriveStats, roundMultipliers } from "../defense/effects";
 import { NO_TICK, type DefenseState } from "../defense/state";
 import { playerHandleOf, healPlayer } from "../player";
@@ -96,6 +96,14 @@ function placeGoddess(sim: Sim, s: DefenseState): void {
   s.gateR = Math.min(DEFENSE.gateMaxM, Math.max(20, half - DEFENSE.gateInsetM));
   s.placed = true;
   setGoddessPull(sim.world, s.gx, s.gz, GODDESS.pullRadiusM);
+  // D-686: a boss's or an elite's skill that covers her hurts her, scaled like a monster's hit.
+  setGoddessSkillHit(sim.world, GODDESS.radiusM, (amount) =>
+    hurtGoddess(
+      sim,
+      s,
+      amount * GODDESS.skillDamageMult * roundMultipliers(s, false).goddessDamage,
+    ),
+  );
   const d = deriveStats(s);
   s.goddessMaxHp = d.maxHp;
   s.goddessHp = d.maxHp;

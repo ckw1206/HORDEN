@@ -33,7 +33,12 @@
 
 import { idx, type EntityHandle } from "@/core/ecs";
 import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
-import { eliteSkillFor, type EliteSkillDef, type EliteSkillKind } from "@/content/enemies/elites";
+import {
+  eliteSkillFor,
+  variantSkillFor,
+  type EliteSkillDef,
+  type EliteSkillKind,
+} from "@/content/enemies/elites";
 import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
 import { loadRegion } from "@/content/maps";
 import type { Sim } from "../bootstrap";
@@ -55,6 +60,7 @@ import {
   type SolidSet,
 } from "../world";
 import { LIVING_PLAYER_SCRATCH, collectLivingPlayers } from "../player";
+import { goddessAimPoint, hurtGoddessBySkill } from "../defense/pull";
 import { isCommitted, secondsToTicks, type EnemyAiRecord } from "./enemy-ai-core";
 import { aiRecordsFor } from "./enemy-ai-registry";
 import { resolveMeleeAttack } from "./enemy-attack-executor";
@@ -78,10 +84,28 @@ const PLAIN_CODES = ENEMY_DEFS.length;
 // The skill of an archetype code.
 // ---------------------------------------------------------------------------
 
+/**
+ * D-686: a plain Breaker or Wisp of a defense run is told from the plain bulwark and skitter by its
+ * spawn-anchor flag, not its code; the skill code adds this to the plain code to name it.
+ */
+export const VARIANT_CODE_BASE = 1_000_000;
+
+/** The code a skill lookup uses for the enemy at `slot`: its own, or the variant's. */
+export function skillCodeAt(sim: Sim, slot: number, code: number): number {
+  if (sim.defense === undefined || !(code >= 0 && code < PLAIN_CODES)) return code;
+  const store = sim.world.stores.byName.get("Enemy") as
+    { get?(index: number): Record<string, number> | undefined } | undefined;
+  return store?.get?.(slot)?.["spawnAnchorIdx"] === 1 ? VARIANT_CODE_BASE + code : code;
+}
+
 const SKILL_BY_CODE = new Map<number, EliteSkillDef | null>();
 
 /** The skill the elite encoded in `code` uses on its base archetype, or `undefined`. */
 export function eliteSkillOfCode(code: number): EliteSkillDef | undefined {
+  if (code >= VARIANT_CODE_BASE) {
+    const base = ENEMY_DEFS[code - VARIANT_CODE_BASE];
+    return base === undefined ? undefined : variantSkillFor(base.id);
+  }
   if (!(code >= PLAIN_CODES)) return undefined;
   const cached = SKILL_BY_CODE.get(code);
   if (cached !== undefined) return cached === null ? undefined : cached;
@@ -269,6 +293,10 @@ function aimToward(ctx: SkillCtx, away: boolean): void {
   }
 }
 
+const goddessPoint = { x: 0, z: 0 };
+/** The bit of the hit mask that stands for the goddess. */
+const GODDESS_BIT = 1 << 30;
+
 /** Hit every living player whose position satisfies `inside`; returns nothing, enqueues damage. */
 function hitPlayers(
   ctx: SkillCtx,
@@ -277,6 +305,16 @@ function hitPlayers(
 ): void {
   if (!(ctx.damage > 0)) return;
   const world = ctx.sim.world;
+  // D-686: in a defense run the goddess's body is one more thing the shape can cover, once.
+  if (
+    ctx.sim.defense !== undefined &&
+    goddessAimPoint(world, ctx.x, ctx.z, goddessPoint) &&
+    (!onceBit || ((ctx.locks.hit[ctx.slot] ?? 0) & GODDESS_BIT) === 0) &&
+    inside(goddessPoint.x, goddessPoint.z)
+  ) {
+    if (onceBit) ctx.locks.hit[ctx.slot] = (ctx.locks.hit[ctx.slot] ?? 0) | GODDESS_BIT;
+    hurtGoddessBySkill(world, ctx.damage);
+  }
   const lead = leadHandle(ctx.sim);
   if (lead === undefined) return;
   const total = collectLivingPlayers(world, lead as number);
@@ -521,8 +559,9 @@ export function runEliteSkills(sim: Sim): void {
   for (let slot = 0; slot < records.length; slot += 1) {
     const record = records[slot];
     if (record === undefined || idx(record.handle) !== slot) continue;
-    const code = enemyStore.archetypeCodeAt(slot);
-    if (code === undefined || !(code >= PLAIN_CODES)) continue;
+    const plainCode = enemyStore.archetypeCodeAt(slot);
+    if (plainCode === undefined) continue;
+    const code = skillCodeAt(sim, slot, plainCode);
     const skill = eliteSkillOfCode(code);
     if (skill === undefined) continue;
     const self = health?.peek(record.handle);
@@ -561,6 +600,18 @@ export function runEliteSkills(sim: Sim): void {
         best = d;
         tx = v.x;
         tz = v.z;
+      }
+    }
+
+    // D-686: in a defense run the goddess is a target too, and the nearer one is fought.
+    if (goddessAimPoint(world, ex, ez, goddessPoint)) {
+      const gd =
+        (goddessPoint.x - ex) * (goddessPoint.x - ex) +
+        (goddessPoint.z - ez) * (goddessPoint.z - ez);
+      if (gd < best) {
+        best = gd;
+        tx = goddessPoint.x;
+        tz = goddessPoint.z;
       }
     }
 
@@ -663,12 +714,15 @@ function faceAlong(ctx: SkillCtx): void {
 
 /** The damage of one hit of the skill: `damageMult` of the elite's own per-hit damage. */
 function stampDamage(ctx: SkillCtx, code: number): void {
-  const base = ENEMY_DEFS[baseArchetypeCode(code)];
-  const elite = eliteDefForArchetypeCode(code);
+  const variant = code >= VARIANT_CODE_BASE;
+  const base = ENEMY_DEFS[variant ? code - VARIANT_CODE_BASE : baseArchetypeCode(code)];
+  const elite = variant ? undefined : eliteDefForArchetypeCode(code);
   const stat = base === undefined ? undefined : ARCHETYPE_STATS.get(base.id);
   const own =
     ctx.record.damage ??
-    (elite === undefined || stat === undefined ? 0 : eliteDamage(elite, stat.damage));
+    (elite === undefined || stat === undefined
+      ? (stat?.damage ?? 0)
+      : eliteDamage(elite, stat.damage));
   ctx.damage = own * ctx.skill.damageMult;
   ctx.element = stat?.element ?? "Physical";
 }

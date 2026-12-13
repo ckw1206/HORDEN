@@ -62,6 +62,8 @@ export const TELEGRAPH_STYLES: Readonly<Record<string, TelegraphStyle>> = {
   elk_charge: entry("line", "heavy", { defaultReachM: 9, defaultShape: 2.4 }),
   elk_backstep: entry("line", "ordinary", { defaultReachM: 6.5, defaultShape: 1 }),
   elk_stomp: entry("circle", "heavy", { defaultReachM: 4 }),
+  elk_breaker: entry("line", "heavy", { defaultReachM: 10, defaultShape: 2.6 }),
+  elk_wisp: entry("circle", "ordinary", { defaultReachM: 2 }),
   // Boss moves (`06` §10.5, §11): the shape and size come from the move's effect record.
   rb_swipe: entry("cone", "heavy"),
   rb_slam: entry("circle", "unavoidable", { decal: false }),

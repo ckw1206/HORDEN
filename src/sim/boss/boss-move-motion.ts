@@ -30,7 +30,8 @@ import type { BossMoveDef } from "@/content/bosses";
 import type { EntityHandle } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 import { LIVING_PLAYER_SCRATCH, collectLivingPlayers, coPlayerCount } from "../player";
-import { damagePlayerWithMove } from "./boss-move-behaviours";
+import { bossMoveDamage, damagePlayerWithMove } from "./boss-move-behaviours";
+import { goddessAimPoint, hurtGoddessBySkill } from "../defense/pull";
 import { createMotionState, type BossEncounter, type BossMotionState } from "./boss-encounter";
 import { phaseAt } from "./boss-fsm";
 import {
@@ -64,6 +65,9 @@ interface MotionBehaviour {
 
 const positionScratch = { x: 0, z: 0 };
 const landScratch = { x: 0, z: 0 };
+const goddessPoint = { x: 0, z: 0 };
+/** The handle value of the goddess in a motion's target list (no entity has it). */
+const GODDESS_TARGET = -1;
 
 /** The living players a motion tests, filled once per call; `x`, `z` and the handle. */
 const targets: { x: number; z: number; handle: number }[] = [];
@@ -86,11 +90,31 @@ function collectTargets(ctx: MotionCtx): number {
       t.handle = ctx.encounter.playerHandle;
     }
   }
+  // D-686: in a defense run the goddess's body is one more target, after the players.
+  if (
+    ctx.sim.defense !== undefined &&
+    ctx.transform.xzOf(ctx.slot, positionScratch) &&
+    goddessAimPoint(ctx.sim.world, positionScratch.x, positionScratch.z, goddessPoint)
+  ) {
+    while (targets.length < total + 1) targets.push({ x: 0, z: 0, handle: 0 });
+    const g = targets[total]!;
+    g.x = goddessPoint.x;
+    g.z = goddessPoint.z;
+    g.handle = GODDESS_TARGET;
+    return total + 1;
+  }
   return total;
 }
 
 function hit(ctx: MotionCtx, target: (typeof targets)[number], bit: number): void {
   ctx.state.hitMask |= 1 << bit;
+  if (target.handle === GODDESS_TARGET) {
+    hurtGoddessBySkill(
+      ctx.sim.world,
+      bossMoveDamage(ctx.effect, ctx.encounter.def.baseDamage, ctx.encounter.difficulty),
+    );
+    return;
+  }
   damagePlayerWithMove(
     ctx.sim,
     ctx.encounter,
