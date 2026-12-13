@@ -3365,7 +3365,7 @@
 - **Not built:** kill counts and first-seen times (a count per kind needs the sim to tally by archetype, which changes the hash), and a map of where each kind appears.
 - **Reversal:** revert the commit; stored `bestiarySeen` keys are then dropped as unknown on load.
 
-## D-678: The main arenas are 240 m with terrain, water and a coarse flow field
+## D-672: The main arenas are 240 m with terrain, water and a coarse flow field
 
 - **Date:** 2026-12-12. **Source:** owner request (Kyle): bigger terrain maps replacing the flat Verdant arena (no Classic arena kept). **Design:** `24-terrain-maps.md`.
 - **Decision:** `ARENA_EXTENT_MAIN` 140 → 240 m (R-2.3). Each map carries one checked-in heightfield; ground height is the max of terrain and platforms. Verdant gets ponds (blocking, see-through), both maps get an outer band of boulders and ridges. R-11.4 is amended: a shared static flow field routes blocked enemies and far bosses around big solids.
@@ -3436,7 +3436,7 @@
 - **Date:** 2026-12-12. **Source:** owner request (Kyle) via the coordinator,  **Supersedes:** the Archer's values in R-20.7 and R-20.8, `swiftshot`'s damage in R-21.11 and the L2 and L5 damage steps of its track (`04` §15.3).
 - **Problem:** the Archer bot won 38 of 40 seeds at Normal with the mid build (R-11.25's band is 0.25 to 0.50; Mage 19 of 40, Warrior 21 of 40 on the same build). The bot kites at range 18 and almost never takes damage, so the win rate was set by survival and the speed of clearing the early waves, not by raw damage.
 - **Decision:** `swiftshot` base damage 32 to 16 (the lowest that keeps R-20.10's `CLASS_START_DPS_MIN`: 16 × 1.6 per second is 25.6 against a floor of 25.5). Its L2 and L5 damage steps stay ×1.20 and ×1.35. Archer class block: health ×0.82 (was 1.00), damage reduction 0.02 (0.05), move ×1.02 (1.15), dash recharge +0.05 (+0.22), skill cooldown +0.08 (+0.15), evade 0 (0.08). Every R-20.5 ordering still holds. Basic attack speed stays +0.28, so the Archer still shoots fastest.
-- **Measured** (bot, mid build, Normal, `aquafin`, seeds 1 to 80, on dev after the terrain and spawn changes D-678 and D-673): 31 of 80 (0.39); dev unchanged was 65 of 80. Warrior and Mage are untouched. Class stats alone (health, move, dash, evade, cooldown) moved nothing; base damage alone reached 28 of 40; only the class block together with halved base damage reached the band.
+- **Measured** (bot, mid build, Normal, `aquafin`, seeds 1 to 80, on dev after the terrain and spawn changes D-672 and D-673): 31 of 80 (0.39); dev unchanged was 65 of 80. Warrior and Mage are untouched. Class stats alone (health, move, dash, evade, cooldown) moved nothing; base damage alone reached 28 of 40; only the class block together with halved base damage reached the band.
 - **Also:** the Stormfletch card said bounces deal 5%; the game deals `ARROW_ATTRIBUTE_BOUNCE_DAMAGE_MULT` = 50% (owner-approved, 2026-12-11). The card text (en and zh-Hant) now says 50%. Twin Nock keeps its name: `projectileCountAdd` +1 still looses a second arrow.
 - **Reversal:** revert the commit; the values return to the R-20.7 and R-21.11 numbers above.
 
