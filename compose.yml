@@ -25,3 +25,6 @@ services:
       HORDEN_HOST: ${HORDEN_HOST:-127.0.0.1}
       HORDEN_PREVIEW_PORT: ${HORDEN_PREVIEW_PORT:-4173}
       HORDEN_ALLOWED_HOSTS: ${HORDEN_ALLOWED_HOSTS:-}
+      # Public cloud-save keys, read from `.env` and applied when the container starts (no rebuild).
+      VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+      VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}

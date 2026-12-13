@@ -152,6 +152,10 @@ Two Compose files, both on `Dockerfile` (Node from `.nvmrc` on Debian 12, pnpm 1
   `ghcr.io/ckw1206/horden:latest` (`pull_policy: always`) and serves the production bundle with
   `vite preview`. `HORDEN_IMAGE=ghcr.io/ckw1206/horden:0.1.0` pins a release. The image is private
   while the repository is: run `docker login ghcr.io` once with a token that has `read:packages`.
+  The public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from `.env` are applied when the
+  container starts (`dist/runtime-config.js`), so the Google sign-in button appears after
+  `docker compose up -d --force-recreate`, with no rebuild. Plain `--build` does nothing for this
+  file: only `compose-dev.yml` builds an image.
 - `compose-dev.yml`, layered on top, builds `horden` from the checkout instead (image
   `horden-preview`, with the `VITE_*` build settings from `.env`) and adds the hot-reload `dev`
   server and the CI services `check` and `browser`.
