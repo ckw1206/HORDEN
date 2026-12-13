@@ -45,6 +45,7 @@ import {
 import { padMenuPress } from "./pad-menu-nav";
 import { appliedUiScale, CloudConflictDialog, type CloudPort } from "../settings";
 import type { SettingsStore } from "../store/settings-store";
+import { BuildLabel, BUILD_LABEL_CSS } from "./build-label";
 import { TopBar } from "./top-bar";
 
 // A string a locale has not translated yet falls back to English; a dev build marks it with ⚠
@@ -388,7 +389,8 @@ export function HubShell(props: HubShellProps) {
           COLLECTION_CSS +
           ARMORY_CSS +
           TREE_CSS +
-          STATISTICS_CSS}
+          STATISTICS_CSS +
+          BUILD_LABEL_CSS}
       </style>
       <HubScreens
         {...props}
@@ -398,6 +400,7 @@ export function HubShell(props: HubShellProps) {
         armorySeenUid={armorySeenUid}
         bestiarySeen={bestiarySeen}
       />
+      <BuildLabel />
     </div>
   );
 }

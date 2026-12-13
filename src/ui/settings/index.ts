@@ -37,6 +37,7 @@ export { ControlsList } from "./controls-list";
 export {
   CloudConflictDialog,
   CloudRows,
+  CloudUnavailableRows,
   StartCloudEntry,
   privacyHref,
   termsHref,

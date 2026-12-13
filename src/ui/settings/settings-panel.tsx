@@ -18,7 +18,13 @@ import type {
 import { Confirm, formatNumber, LocaleMenu, Notice } from "../root/kit";
 import { subscribeTabStep, useViewportHeight } from "../store";
 import type { SettingsStore } from "../store/settings-store";
-import { CloudRows, privacyHref, SettingsCaption, termsHref } from "./cloud-panel";
+import {
+  CloudRows,
+  CloudUnavailableRows,
+  privacyHref,
+  SettingsCaption,
+  termsHref,
+} from "./cloud-panel";
 import type { CloudPort } from "./cloud-view";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
@@ -515,7 +521,12 @@ function ProgressRows({ strings, progress, cloud, settings }: RowsProps) {
           onConfirm={progress.confirm}
         />
       ) : null}
-      {cloud === undefined ? null : (
+      {cloud === undefined ? (
+        // Hub only: in a run `progress` is absent and the section stays as it was.
+        progress === undefined ? null : (
+          <CloudUnavailableRows locale={settings.locale} />
+        )
+      ) : (
         <CloudRows
           port={cloud}
           locale={settings.locale}
