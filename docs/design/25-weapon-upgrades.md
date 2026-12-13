@@ -1,0 +1,46 @@
+# 25 — Weapon upgrades: awakening, seals, glyphs and mastery
+
+Status: slice 1 (awakening) built (D-695); slices 2–4 designed, not built. Rules touched: R-23.6, R-23.7, R-23.24 (amended), R-23.35, R-23.36 (new). Save: `1.7 → 1.8` (`12-save.md` §16.2).
+
+## Why
+
+An item reaches +10 in about 30 Normal Classic victories (R-23.21) and then nothing is left to chase. This plan adds a long track after +10 and a reason to replay harder content for materials. The mechanics follow a familiar action-RPG shape (raise a cap with materials, slot trait modules, farm a harder tier for exclusive drops); every name, picture and line of text is HORDEN's own, in the inked storybook style.
+
+Three things hold for every slice:
+
+- **Camp-side only.** Nothing reads a gameplay stream or the run; an item's stats stay R-23.4's at its level, so the sim, the run hash and the golden tapes do not move.
+- **Balance bands stay.** R-22.22's mid build uses Rare items at +5, and +0 → +10 keeps its price and odds, so R-23.21's runs-to-max band and the class win-rate bands are unchanged.
+- **One save step per slice** that adds a field, with a migration and its tests.
+
+## Slice 1 — Awakening (突破), built
+
+An item holds ★0 to ★3. Each star raises its level cap: +10, +14, +18, +22 (`GEAR_AWAKEN_CAPS`). At its cap an unbroken item can awaken for shards, cores and gold (`GEAR_AWAKEN_COST`, gold × the rarity multiplier). Awakening always succeeds and keeps the level, the attempts and the rolls.
+
+Above +10 the R-23.6 price formula continues and R-23.24's outcomes use twelve more odds rows (success falling from 34% to 24%, reset and break 10% each). A reset returns the item to its *reset floor*, the cap of its previous star (+10 at ★1), so a bad roll never undoes an awakening. The stat multiplier keeps climbing by 0.05 a level to 2.70 at +22.
+
+Pacing (expected gold, one Ultimate, `tests/harness/upgrade-gold.ts`): +0 → +10 about 27.7k (unchanged); ★1 ladder 65.7k; ★2 133k; ★3 255k; awakening gold 61.5k. Maxing ★3 costs about 19.6 times +0 → +10, so ★1 is a medium goal (about 3.6×) and ★3 the long one. These are the first knobs to turn if playtests feel too slow.
+
+Armory: the card shows the stars (★☆☆) beside the level, an Awaken button with its cost and the next cap when the item is at its cap, and the reset line names the floor ("Back to +10").
+
+## Slice 2 — Seals and the Proving Grounds (試煉場), designed
+
+- Two new materials. A *Warden Seal* drops from Normal and Hard victories, one more per Guardian killed; a *Hardened Seal* drops from Hard victories and the Gauntlet challenge.
+- ★2 and ★3 awakenings also cost seals (★2: Warden Seals; ★3: Hardened Seals), so the top of the ladder asks for harder clears, not only more gold.
+- The Proving Grounds: a Hard-only challenge preset on the existing challenge list (no new mode code), with a higher seal rate. Its modifiers come from the existing challenge set.
+- Save: the inventory's materials gain two counts (a `1.8 → 1.9` step adds them at 0).
+
+## Slice 3 — Glyphs (印文), designed
+
+- Weapons only. A weapon has 1 + awakening glyph sockets.
+- A glyph is a small trait module: one main trait at level 1..5 and one random sub-trait. Glyphs drop from bosses and are fused (two of one trait make the next level) or rerolled (the sub-trait) with ink, a material from salvage.
+- Each trait has a per-build cap, and the total sits under R-22.8's permanent-build clamp, so glyphs cannot break the class balance bands.
+- Rolls use the same pure uid-and-count seed as R-23.25, so a reload never changes a roll.
+
+## Slice 4 — Weapon mastery, designed
+
+- Each weapon base has a mastery track that fills from victories with it equipped.
+- Milestones unlock that weapon's signature trait (one per base, authored), usable as a glyph trait on that base only.
+
+## Order and size
+
+Awakening, then seals, then glyphs, then mastery: each slice is one PR on its own `feat/` branch from `dev`, with English and Traditional Chinese strings. Names in Traditional Chinese use characters already in the Noto Sans TC subset where possible (`tools/fonts/noto-sans-tc-chars.txt`); any new character needs `tools/fonts/subset-fonts.py` rerun.
