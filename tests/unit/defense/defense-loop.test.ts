@@ -65,11 +65,11 @@ describe("defense run", () => {
   it("is deterministic: one seed and one input give one state hash", () => {
     const a = boot(21);
     const b = boot(21);
-    run(a, 3000);
-    run(b, 3000);
+    run(a, 6000);
+    run(b, 6000);
     expect(defenseHash(a.defense!)).toBe(defenseHash(b.defense!));
     const c = boot(22);
-    run(c, 3000);
+    run(c, 6000);
     expect(defenseHash(c.defense!)).not.toBe(defenseHash(a.defense!));
   });
 

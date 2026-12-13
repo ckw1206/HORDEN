@@ -74,7 +74,7 @@ function placeGoddess(sim: Sim, s: DefenseState): void {
   s.gx = (b.minX + b.maxX) / 2;
   s.gz = (b.minZ + b.maxZ) / 2;
   const half = Math.min(b.maxX - b.minX, b.maxZ - b.minZ) / 2;
-  s.gateR = Math.max(20, half - DEFENSE.gateInsetM);
+  s.gateR = Math.min(DEFENSE.gateMaxM, Math.max(20, half - DEFENSE.gateInsetM));
   s.placed = true;
   setGoddessPull(sim.world, s.gx, s.gz, GODDESS.pullRadiusM);
   const d = deriveStats(s);

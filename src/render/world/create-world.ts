@@ -113,11 +113,11 @@ export function createWorld(options: WorldOptions): World {
   root.add(
     floor,
     regionRoot,
+    goddess.root,
     telegraphs.root,
     portalBeam.root,
     portalDecals.root,
     portalGroup,
-    goddess.root,
   );
 
   let regionIndex = 0;

@@ -116,8 +116,9 @@ function mount(): RunRenderer {
 /** Every visible mesh with a material, depth first. */
 function drawn(root: Object3D): Mesh[] {
   const out: Mesh[] = [];
-  root.traverse((object) => {
-    if (!object.visible) return;
+  // A hidden group hides its whole subtree, as the renderer does (the goddess group is hidden
+  // outside a defense run).
+  root.traverseVisible((object) => {
     const mesh = object as Mesh;
     if (mesh.isMesh === true) out.push(mesh);
   });

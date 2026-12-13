@@ -40,6 +40,8 @@ export const DEFENSE = {
   maxAlive: 250,
   /** Lane gate distance from the goddess is the arena half-extent minus this, metres. */
   gateInsetM: 14,
+  /** Lanes open at most this far from her, so a 240 m arena does not stretch a round into a hike. */
+  gateMaxM: 70,
   /** Scatter of a spawn around its gate, metres. */
   gateScatterM: 4,
 } as const;
@@ -237,9 +239,9 @@ function lanesFor(round: number): readonly number[] {
   return [0, 1, 2, 3];
 }
 
-/** `D(round)`: 0.8 at round 1, +0.24 per round, clamped; endless rounds keep climbing to 6. */
+/** `D(round)`: 0.8 at round 1, +0.26 per round, clamped; endless rounds keep climbing to 6. */
 export function roundDifficulty(round: number): number {
-  const d = 0.8 + 0.24 * (round - 1);
+  const d = 0.8 + 0.26 * (round - 1);
   return d < 0.8 ? 0.8 : d > 6 ? 6 : d;
 }
 
