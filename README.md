@@ -220,9 +220,10 @@ an existing release, e.g. after changing those variables: `gh workflow run relea
 ## Build and deploy
 
 `pnpm run build` writes a static site to `dist/`; any static host can serve it, and there is no
-server component. Content-Security-Policy and other response headers are deferred until hosting
-is decided (`19-client-security.md` holds the intended policy). Deploying to any host the owner
-does not own needs the owner's approval first (`AGENTS.md` §7).
+server component. On the production host, the nginx `proxy` service in `compose.yml` adds HTTPS,
+the response headers of `19-client-security.md` §9 and a rate limit; `deploy/README.md` is the
+hardening checklist for that host (Cloudflare, firewall, SSH, updates, alarms). Deploying to any
+host the owner does not own needs the owner's approval first (`AGENTS.md` §7).
 
 ## Repository layout
 
