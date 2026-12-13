@@ -158,7 +158,7 @@ export const ELITE_SKILLS: readonly EliteSkillDef[] = [
     // D-686: a Breaker (the siege bulwark of a goddess defense run) runs the line at her.
     id: "breaker_charge",
     nameEn: "Siege Charge",
-    nameZhHant: "攻城猛衝",
+    nameZhHant: "攻勢猛衝",
     kind: "dash",
     telegraphKey: "elk_breaker",
     minRangeM: 6,
@@ -177,7 +177,7 @@ export const ELITE_SKILLS: readonly EliteSkillDef[] = [
     // D-686: a Wisp (the skitter that drifts in off the lanes) darts onto the spot it marks.
     id: "wisp_dart",
     nameEn: "Wisp Dart",
-    nameZhHant: "幽光飛撲",
+    nameZhHant: "幽光飛擊",
     kind: "leap",
     telegraphKey: "elk_wisp",
     minRangeM: 6,

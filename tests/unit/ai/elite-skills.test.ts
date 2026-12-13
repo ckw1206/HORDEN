@@ -15,6 +15,8 @@ import {
   ELITE_SKILL_MIN_WINDUP_S,
   eliteSkillById,
   eliteSkillFor,
+  variantSkillFor,
+  VARIANT_SKILL_ASSIGNMENTS,
 } from "@/content/enemies/elites";
 import { drainSpawnRequests, Promotion } from "@/sim/spawn";
 import { aiRecordFor } from "@/sim/ai/enemy-movement-system";
@@ -137,6 +139,11 @@ describe("D-685 — elite skills are authored to the rules", () => {
       expect(ENEMY_DEFS.some((d) => (d.id as string) === row.baseArchetypeId)).toBe(true);
       expect(eliteSkillById(row.skillId)).toBeDefined();
       expect(eliteSkillFor(row.eliteId, row.baseArchetypeId)?.id).toBe(row.skillId);
+      used.add(row.skillId);
+    }
+    for (const row of VARIANT_SKILL_ASSIGNMENTS) {
+      expect(ENEMY_DEFS.some((d) => (d.id as string) === row.baseArchetypeId)).toBe(true);
+      expect(variantSkillFor(row.baseArchetypeId)?.id).toBe(row.skillId);
       used.add(row.skillId);
     }
     expect(used.size).toBe(ELITE_SKILLS.length);
