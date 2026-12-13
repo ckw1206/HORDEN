@@ -12,7 +12,7 @@ In scope: the integrity of what is built and shipped (dependencies), strings ren
 
 Out of scope until a feature creates it: server and network security, accounts and authentication, anti-cheat, and player-to-player content. A client cannot keep a secret or enforce honest play, so those belong with a server design (`17-backend-and-services.md`), not with client hardening.
 
-Nothing here has been deployed. There is no CSP meta tag in `index.html` and no header configuration in the repo (see §9). CI runs from `.github/workflows/ci.yml` and `browser.yml`.
+There is no CSP meta tag in `index.html`; on the production host the response headers come from `deploy/nginx/horden.conf` (see §9). CI runs from `.github/workflows/ci.yml` and `browser.yml`.
 
 ## 2. Dependency policy: exact pins, a lockfile, an audit
 
@@ -90,7 +90,7 @@ Query parameters are read only through `URLSearchParams(location.search)`, and o
 
 ## 9. Deferred until hosting is decided
 
-No host or header configuration exists. The headers below are intentions, not current controls. Nothing here is validated against a real bundle or host.
+The production host (an OCI VM behind Cloudflare, `deploy/README.md`) sets these headers in `deploy/nginx/horden.conf`, which differs from the table below only where the bundle needs it: `'wasm-unsafe-eval'` (the physics engine and the meshopt decoder compile WebAssembly), `style-src 'unsafe-inline'` (the `<style>` blocks in `index.html` and the overlays), `data:` and `blob:` in `img-src`, `connect-src` and `worker-src` (three.js builds textures and the decoder worker from model files), and the Supabase project's `https` and `wss` origins in `connect-src` (cloud save, leaderboards, co-op signalling). The policy was derived from a production build, not yet checked in a browser against the live host.
 
 | Header or control                                             | Intended value                                                                                                                                                                                                                                                                                                           | Trigger                                                           |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
