@@ -64,6 +64,8 @@ export interface ResultsPick {
   readonly name: string;
   /** The pick's icon, or `null`. */
   readonly iconId: string | null;
+  /** The level the pick reached (`BuildPick.newLevel`), shown as "Lv N". */
+  readonly level: number;
 }
 
 /** One collected item of the Loot panel: the name, the rarity colour key and the rarity word. */
@@ -181,9 +183,6 @@ export function buildLootSettleLines(
   return rows;
 }
 
-/** How many recap marks show before the rest fold into "+N" (UI v2 §5.7). */
-export const RECAP_SHOWN = 5;
-
 /** The whole screen. */
 export interface ResultsView {
   readonly headline: string;
@@ -205,10 +204,8 @@ export interface ResultsView {
   /** {@link essenceTotal} as a number: the reveal's running total never passes it. */
   readonly essenceSettled: number;
   readonly unlocks: readonly ResultsUnlock[];
-  /** The first {@link RECAP_SHOWN} picks, in pick order (F5). */
+  /** Every pick, in pick order (F5); the screen scrolls the list. */
   readonly recap: readonly ResultsPick[];
-  /** The picks past {@link RECAP_SHOWN}. */
-  readonly recapMore: number;
   /** Seed, mode and content version, for reproducibility (`R-16.8`). */
   readonly identity: readonly ResultsRow[];
   /** The Loot panel's collected figures; `null` when the summary carries no loot ledger. */
@@ -272,7 +269,6 @@ export function buildResultsView(
       essenceSettled: 0,
       unlocks: [],
       recap: [],
-      recapMore: 0,
       identity: [],
       loot: null,
       essenceZeroLabel: null,
@@ -324,7 +320,7 @@ export function buildResultsView(
     const record = resolveCopy(pick.upgradeDefId);
     const name =
       record === undefined ? pick.upgradeDefId : localizeUpgradeCopy(record, locale).name;
-    return { mark: monogram(name), name, iconId: record?.iconId ?? null };
+    return { mark: monogram(name), name, iconId: record?.iconId ?? null, level: pick.newLevel };
   });
 
   const essenceRows: ResultsRow[] = [];
@@ -360,8 +356,7 @@ export function buildResultsView(
     essenceTotal: formatNumber(settledEssence(summary.essenceEarned), locale),
     essenceSettled: settledEssence(summary.essenceEarned),
     unlocks: summary.unlocksEarned.map((id) => unlockCard(id, locale)),
-    recap: recap.slice(0, RECAP_SHOWN),
-    recapMore: Math.max(0, recap.length - RECAP_SHOWN),
+    recap,
     identity: [
       { id: "seed", label: t.seed, value: String(summary.runSeed) },
       {

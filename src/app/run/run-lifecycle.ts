@@ -172,15 +172,17 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
   function setPersistence(base: ResultsPersistence): void {
     basePersistence = base;
     // A modified run says so on its results screen and offers no Keep progress (`D-541`).
+    const owned = started === null ? base : { ...base, ownedAtStart: started.ownedCreatureIds };
     const flagged: ResultsPersistence = isRunModified()
-      ? { ...base, modifiedNotice: NOTICE_MODIFIED_RUN }
-      : base;
+      ? { ...owned, modifiedNotice: NOTICE_MODIFIED_RUN }
+      : owned;
     // The stress scene says so in the HUD and on the results, and offers no Keep progress (D-557).
     const next: ResultsPersistence =
       deps.scenario === undefined ? flagged : { ...flagged, stressScene: true };
     if (
       next.stressScene === persistence.stressScene &&
       next.modifiedNotice === persistence.modifiedNotice &&
+      next.ownedAtStart === persistence.ownedAtStart &&
       next.guest === persistence.guest &&
       next.saving === persistence.saving &&
       next.kept === persistence.kept &&
