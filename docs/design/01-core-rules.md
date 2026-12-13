@@ -2020,6 +2020,23 @@ _Why: new content must not reshuffle existing random outcomes; on `STREAM_GEAR` 
 |---|---|---|---|
 | `ECONOMY_MIN_VICTORIES` | 15 | victories | R-23.34 |
 
+**R-23.35 — Awakening.** *(`DECISIONS.md` D-695, `25-weapon-upgrades.md`)* An item holds an awakening count, ★0 to `GEAR_AWAKEN_MAX`, which sets its level cap: `GEAR_AWAKEN_CAPS[awakening]`. ★0's cap is `GEAR_UPGRADE_MAX[rarity]`, so a fresh item is the item of R-23.6. At camp an unbroken item at its cap and below ★`GEAR_AWAKEN_MAX` may be awakened: the step costs row `awakening` of `GEAR_AWAKEN_COST`, its gold multiplied by `GEAR_RARITY_COST_MULT[rarity]` and charged rounded up as an upgrade's is (`12` §16.4), adds one to the count and changes nothing else (level, attempts, broken and rolls stay). It is refused with no change for a broken item, an item below its cap, an item at ★`GEAR_AWAKEN_MAX` or a shortfall. Awakening always succeeds. Above +10 the upgrade price keeps R-23.6's formula and R-23.24's outcomes apply with the rows of R-23.36; a reset returns the item to its *reset floor*, the cap of its previous awakening (+0 at ★0, +10 at ★1, +14 at ★2, +18 at ★3), never below it. The awakening spend is added to the item's `spent`, so salvage refunds part of it (R-23.7). Nothing here reads a gameplay stream or the run, and an item's stats are R-23.4's at its level, so the run hash and R-22.22's mid build (Rare items at +5) are unchanged.
+_Why: +10 was reachable in about 30 victories and then nothing was left to chase; awakening turns maxing an item into a long goal while +0 → +10 keeps R-23.21's band._
+
+**Amendments (`DECISIONS.md` D-695).** R-23.6's range is `0..levelCap` (R-23.35), not `0..GEAR_UPGRADE_MAX[rarity]`. R-23.24's reset sets the level to the item's reset floor (R-23.35), which is 0 at ★0. R-23.28's rows continue in R-23.36.
+
+**R-23.36 — Constants of the awakening rules.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `GEAR_AWAKEN_MAX` | 3 | awakenings | R-23.35 |
+| `GEAR_AWAKEN_CAPS` ★0 / ★1 / ★2 / ★3 | 10 / 14 / 18 / 22 | level | R-23.35 |
+| `GEAR_AWAKEN_COST` ★0→★1 / ★1→★2 / ★2→★3 (shards, cores, gold) | 60, 12, 2,500 / 120, 24, 6,000 / 200, 40, 12,000 | units; gold × `GEAR_RARITY_COST_MULT` | R-23.35 |
+| `GEAR_UPGRADE_ODDS` from +10 … +21 | success 34, 33, 32, 31, 30, 30, 28, 28, 26, 26, 24, 24; reset 10 and break 10 at every level; fail the rest of 100 | percent | R-23.24, R-23.35 |
+| `GEAR_UPGRADE_RISK_MULT` at +11 … +22 | 2.15 rising by 0.05 per level to 2.70 | × | R-23.24, R-23.4 |
+
+Under these values one Ultimate's expected gold, every attempt paid in full and a reset back to the floor, is about `27,733` for ★0 (+0 → +10, unchanged), `65,696` for the ★1 ladder (+10 → +14), `133,122` for ★2 and `254,915` for ★3, plus `61,500` of awakening gold: about `542,966` in all, `19.6` times +0 → +10 (`tests/harness/upgrade-gold.ts`).
+
 ---
 
 ## 24. Combat feedback and drop presentation

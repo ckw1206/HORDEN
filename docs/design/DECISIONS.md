@@ -3602,3 +3602,12 @@
 - **Re-pinned:** monsters now reach scripted and bot players more often, so runs move: `golden.bin`, `rich.bin` (seed 0x0f0f2106, the old seed died before the boss), the M2 lab JSON, the cross-platform Survival bot, the stress scene and the close-range bot frames are re-pinned, and the seed-picked outcome tests take new seeds (P1 liveness 12, Guardian 7, P1.5 round loop 0x15a10002, round projection 1, broad phase 1, 2, 4, 5, 6, 8, mid-build win 6; save lab `b` now kills 3 and scores 103). The balance gate files pass unchanged. The Classic Normal mid-build bot wins 15 of seeds 1 to 60 (D-569 had 25 of 80); on seeds 3 and 48 the run does not end within 100 000 ticks; on seed 3 the bot is held at a wall on the way to Verdant Deep's portal with no monster left, a gap in the bot's own walking.
 - **Not built:** one field per co-op player (a co-op enemy after a player other than the first keeps local avoidance round big solids); co-op enemies still target a downed teammate when it is the nearest (`nearestPlayer` does not skip downed players, against D-680's "nearest active player").
 - **Reversal:** revert the commit.
+
+
+## D-695: Weapon upgrades, slice 1: awakening
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): deepen weapon upgrades for replay value and make maxing an item a long-term goal; may add stages for a materials loop. **Amends:** R-23.6, R-23.24 (`01` §23). **Adds:** R-23.35, R-23.36, `25-weapon-upgrades.md`. The id is provisional: it takes the next free number when the branch ships.
+- **Decision:** an item holds ★0 to ★3 awakenings; each raises its level cap (+10, +14, +18, +22). Awakening costs shards, cores and gold, always succeeds, and needs an unbroken item at its cap. Above +10 the price formula continues, twelve new odds rows apply and a reset returns the item to the previous star's cap. Save `1.8` adds `awakening: 0` to every item.
+- **Balance:** +0 → +10 is unchanged, so R-23.21's band holds; the mid build uses Rare +5, so no win-rate band moves; the sim is untouched. Maxing ★3 costs about 19.6 times +0 → +10 in expected gold (R-23.36).
+- **Not built:** seals and the Proving Grounds, glyphs and mastery (`25-weapon-upgrades.md` slices 2–4); a cost in seals for ★2 and ★3 arrives with slice 2.
+- **Reversal:** revert the commits. A `1.8` save cannot be read by a `1.7` build (F4), so a reversal ships a `1.8` build that ignores `awakening` and clamps levels to +10.
