@@ -29,6 +29,8 @@ export interface GearDocOptions {
   readonly shards?: number;
   readonly cores?: number;
   readonly sigils?: number;
+  readonly wardenSeals?: number;
+  readonly hardenedSeals?: number;
   readonly equipped?: ProfileDoc["inventory"]["equipped"];
 }
 
@@ -46,6 +48,8 @@ export function gearDoc(items: ItemRecord[], over: GearDocOptions = {}): Profile
       equipped: over.equipped ?? base.inventory.equipped,
       materials: { ember_shard: over.shards ?? 0, aether_core: over.cores ?? 0 },
       mendingSigils: over.sigils ?? 0,
+      wardenSeals: over.wardenSeals ?? 0,
+      hardenedSeals: over.hardenedSeals ?? 0,
     },
   };
 }

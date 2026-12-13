@@ -392,3 +392,41 @@ describe("freeze enemies", () => {
     expect(Math.max(...enemyMoves(false, 60))).toBeGreaterThan(0.5);
   });
 });
+
+describe("R-23.37, R-23.38: the run's setup reaches the settle", () => {
+  it("R-23.38: the Proving Grounds starts on Hard over a Normal setting, and the settle gets that setup for its seals", async () => {
+    const env = createEnv();
+    env.lifecycle.start(
+      {
+        mode: "classic",
+        creatureId: "emberling",
+        difficulty: "Normal",
+        challengeId: "proving_grounds",
+      },
+      ["emberling"],
+    );
+    expect(env.lifecycle.setup()?.difficulty).toBe("Hard");
+    env.lifecycle.bridge.abandonRun();
+    env.frames(120);
+    await settle();
+    env.lifecycle.bridge.keepProgress?.();
+    expect(env.save.settleRun).toHaveBeenCalledWith(
+      expect.objectContaining({ setup: { difficulty: "Hard", challengeId: "proving_grounds" } }),
+    );
+    env.lifecycle.dispose();
+  });
+
+  it("R-23.37: a run with no forced difficulty keeps the setting's and settles with it", async () => {
+    const env = createEnv();
+    env.begin();
+    expect(env.lifecycle.setup()?.difficulty).toBe("Normal");
+    env.lifecycle.bridge.abandonRun();
+    env.frames(120);
+    await settle();
+    env.lifecycle.bridge.keepProgress?.();
+    expect(env.save.settleRun).toHaveBeenCalledWith(
+      expect.objectContaining({ setup: { difficulty: "Normal" } }),
+    );
+    env.lifecycle.dispose();
+  });
+});

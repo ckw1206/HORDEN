@@ -17,7 +17,7 @@ import type { SaveEnvelope } from "@/services/save/types";
 import {
   V15_ENVELOPE,
   V16_PAYLOAD,
-  V18_PAYLOAD,
+  V19_PAYLOAD,
   clone,
   deepFreeze,
   drainWriteQueue,
@@ -106,7 +106,7 @@ describe("a 1.5 save holding upgrade levels, through the real service (R-15.15)"
       expect(load.class).toBe("migrated");
       expect(doc).not.toHaveProperty("metaUpgrades");
       expect(doc.currency.essenceBalance).toBe(essence);
-      expect(doc).toEqual(V18_PAYLOAD);
+      expect(doc).toEqual(V19_PAYLOAD);
       await drainWriteQueue();
       expect(spy.putsTo("profile")).toBe(1);
     } finally {
@@ -117,12 +117,12 @@ describe("a 1.5 save holding upgrade levels, through the real service (R-15.15)"
       (await readRaw("profile", SAVE_LOCAL_KEY)) as string,
     );
     if (!stored.ok) throw new Error("the written record must parse");
-    expect(stored.envelope.saveVersion).toBe("1.8");
+    expect(stored.envelope.saveVersion).toBe("1.9");
     expect(stored.envelope.payload).not.toHaveProperty("metaUpgrades");
     expect(stored.envelope.domainSchemas).not.toHaveProperty("metaUpgrades");
 
     const again = await quietService().load();
     expect(again.load.class).toBe("loaded");
-    expect(again.doc).toEqual(V18_PAYLOAD);
+    expect(again.doc).toEqual(V19_PAYLOAD);
   });
 });

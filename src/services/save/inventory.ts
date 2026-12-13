@@ -19,6 +19,7 @@ import { classById } from "@/content/classes";
 import {
   affixById,
   awakenCost,
+  awakenSealCost,
   baseItemById,
   GEAR_AFFIX_ROLL_MIN,
   GEAR_SALVAGE_CORES,
@@ -105,6 +106,7 @@ export type CampRefusal =
   | "item-broken" // R-23.26: a broken item cannot be upgraded
   | "not-broken" // R-23.27: only a broken item is repaired
   | "no-sigil" // R-23.27: a repair needs a Mending Sigil
+  | "no-seal" // R-23.37: an awakening needs its seals
   | "insufficient" // `shortfall` names what is missing
   | "bad-affix-index"
   | "no-affix-candidate"
@@ -467,10 +469,20 @@ export function awakenItem(
   };
   const shortfall = shortfallOf(profile, cost);
   if (shortfall !== null) return { ok: false, reason: "insufficient", shortfall };
+  // R-23.37: the seals are not tracked in `spent`, so a salvage never refunds them.
+  const seals = awakenSealCost(found.awakening) ?? { warden: 0, hardened: 0 };
+  if (
+    profile.inventory.wardenSeals < seals.warden ||
+    profile.inventory.hardenedSeals < seals.hardened
+  ) {
+    return { ok: false, reason: "no-seal" };
+  }
 
   const inv = cloneInventory(profile.inventory);
   const item = inv.items.find((candidate) => candidate.uid === uid) as ItemRecord;
   item.awakening += 1;
+  inv.wardenSeals -= seals.warden;
+  inv.hardenedSeals -= seals.hardened;
   item.spent.ember_shard += cost.ember_shard;
   item.spent.aether_core += cost.aether_core;
   item.spent.gold += cost.gold;

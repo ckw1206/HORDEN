@@ -150,7 +150,8 @@ export function CampView({
   const summary = [
     map === undefined ? null : pickLocalized(locale, map.displayName, map.nameZhHant),
     strings[`mode_${mode}`],
-    strings[`difficulty_${difficulty}`],
+    // R-23.38: a challenge that forces a difficulty plays at it, whatever the setting holds.
+    strings[`difficulty_${challenge?.forcedDifficulty ?? difficulty}`],
     challengeName,
   ].filter((part): part is string => part !== null);
   const step = (by: -1 | 1): void => {

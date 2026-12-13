@@ -45,6 +45,16 @@ export interface ChallengeDef {
   readonly rewardMult?: number;
   /** R-1.21 — Mending Sigils added to the loot ledger on a Classic victory; omitted means 0. */
   readonly victorySigils?: number;
+  /**
+   * R-23.37 — Hardened Seals the settle adds on a victory under this challenge; omitted means 0.
+   * Camp-side only: not in the frozen record, so it never reaches the run's hash.
+   */
+  readonly hardenedSeals?: number;
+  /**
+   * R-23.38 — the difficulty every run under this challenge plays at, whatever the setting
+   * says; omitted means the setting's. Read at run start, before the sim is built.
+   */
+  readonly forcedDifficulty?: "Easy" | "Normal" | "Hard";
 }
 
 /**

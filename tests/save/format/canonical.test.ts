@@ -547,6 +547,8 @@ const BASE_PROFILE: ProfileDoc = {
     equipped: { archer: { weapon: 3 }, mage: {}, warrior: {} },
     materials: { ember_shard: 20, aether_core: 2 },
     mendingSigils: 1,
+    wardenSeals: 0,
+    hardenedSeals: 0,
     quarantined: [],
   },
   skillTrees: {
@@ -683,6 +685,8 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
       ["inventory.equipped (new slot)", (d) => (d.inventory.equipped.mage.hat = 3)],
       ["inventory.materials.ember_shard", (d) => (d.inventory.materials.ember_shard += 1)],
       ["inventory.materials.aether_core", (d) => (d.inventory.materials.aether_core += 1)],
+      ["inventory.wardenSeals", (d) => (d.inventory.wardenSeals += 1)],
+      ["inventory.hardenedSeals", (d) => (d.inventory.hardenedSeals += 1)],
       [
         "inventory.quarantined (new item)",
         (d) => d.inventory.quarantined.push(structuredClone(d.inventory.items[0]!)),
@@ -713,7 +717,7 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
     // 40: the progress/stages row covers 3 paths (new map key + the two D5
     // leaves of `12-save.md`) the inventory rows 17 (§16.1) and the skillTrees rows 6 (§16.1). SettingsDoc (3) and
     // CharacterDoc (4) are flat records whose every declared field has its own mutator.
-    expect(mutators).toHaveLength(40);
+    expect(mutators).toHaveLength(42);
     enumeration(BASE_PROFILE, "ProfileDoc", mutators);
   });
 
@@ -746,7 +750,7 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
         '"statistics":{"totalEssenceEarned":199340,"bestRunScore":41220,"bestSurvivalTimeS":2183,' +
         '"totalPlaytimeS":183420,"creaturesUnlocked":2,"stagesCompleted":47,"bossesDefeated":12,' +
         '"totalKills":841203,"totalRuns":391},"unlocks":{"ownedCreatureIds":["aquafin","emberling"]},' +
-        '"inventory":{"quarantined":[],"mendingSigils":1,"materials":{"aether_core":2,"ember_shard":20},' +
+        '"inventory":{"quarantined":[],"hardenedSeals":0,"wardenSeals":0,"mendingSigils":1,"materials":{"aether_core":2,"ember_shard":20},' +
         '"equipped":{"warrior":{},"mage":{},"archer":{"weapon":3}},' +
         '"items":[{"awakening":0,"broken":false,"attempts":2,"rerolls":1,"spent":{"gold":69,"aether_core":1,"ember_shard":8},' +
         '"affixes":[{"q":0.9,"affixId":"honed"}],"upgradeLevel":2,"rarity":"rare",' +

@@ -96,6 +96,8 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
     emberShards: inv.materials.ember_shard,
     aetherCores: inv.materials.aether_core,
     mendingSigils: inv.mendingSigils,
+    wardenSeals: inv.wardenSeals,
+    hardenedSeals: inv.hardenedSeals,
   };
 }
 
@@ -136,6 +138,7 @@ const CAMP_REASON: Readonly<Record<CampRefusal, Extract<CampOutcome, { ok: false
   "item-broken": "ITEM_BROKEN",
   "not-broken": "NOT_ALLOWED",
   "no-sigil": "NO_SIGIL",
+  "no-seal": "INSUFFICIENT_MATERIALS",
   insufficient: "INSUFFICIENT_MATERIALS",
   "bad-affix-index": "NOT_ALLOWED",
   "no-affix-candidate": "NOT_ALLOWED",

@@ -89,7 +89,6 @@ import type { CreatureId } from "@/core/ids";
 import { INVENTORY_CAPACITY } from "@/content/gear";
 import type { GearSlot } from "@/content/keys";
 import { CONTENT_VERSION } from "@/content/registry";
-import type { RunResult } from "@/sim";
 
 import { canonicalPayload } from "./canonical";
 import { defaultCharacter, defaultProfile, defaultSettings } from "./defaults";
@@ -384,7 +383,7 @@ export type ApplyRemoteResult =
 export interface SaveBoundary {
   loadProfile(): Promise<ProfileDoc | null>;
   saveProfile(p: ProfileDoc): Promise<void>; // called ONLY by services/save (10 §11)
-  settleRun(result: RunResult): Promise<SettleResult>;
+  settleRun(result: SettleInput): Promise<SettleResult>;
 }
 
 /* ------------------------------------------------------------------ *
@@ -2477,6 +2476,6 @@ const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
   statistics: "1.0",
   progress: "1.0",
   achievements: "1.0",
-  inventory: "1.2",
+  inventory: "1.3",
   skillTrees: "1.1",
 };

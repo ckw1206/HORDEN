@@ -301,6 +301,14 @@ export function ArmoryTabView({
             <i aria-hidden="true" />
             {t.sigils} {view.sigils}
           </span>
+          <span className="hz-armory-chip" data-shape="round" data-testid="armory-warden-seals">
+            <i aria-hidden="true" />
+            {t.wardenSeals} {view.wardenSeals}
+          </span>
+          <span className="hz-armory-chip" data-shape="round" data-testid="armory-hardened-seals">
+            <i aria-hidden="true" />
+            {t.hardenedSeals} {view.hardenedSeals}
+          </span>
         </p>
       </div>
       <div className="hz-armory-body">

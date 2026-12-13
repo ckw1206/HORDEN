@@ -40,7 +40,7 @@ import type { CharacterDoc, InventoryDoc, ProfileDoc, SettingsDoc, SkillTreesDoc
 //, not a coincidence of two literals pinned by test.
 import { STARTER_CREATURE_ID } from "./unlocks";
 
-/** D9's default (`12-save.md` §16.1): no items, every class's equipped set empty, materials and sigils 0. */
+/** D9's default (`12-save.md` §16.1): no items, every class's equipped set empty, materials, sigils and seals 0. */
 export function defaultInventory(): InventoryDoc {
   return {
     nextItemUid: 1,
@@ -48,6 +48,8 @@ export function defaultInventory(): InventoryDoc {
     equipped: { archer: {}, mage: {}, warrior: {} },
     materials: { ember_shard: 0, aether_core: 0 },
     mendingSigils: 0,
+    wardenSeals: 0,
+    hardenedSeals: 0,
     quarantined: [],
   };
 }

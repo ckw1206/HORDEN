@@ -52,6 +52,8 @@ const EXPECTED_PROFILE: ProfileDoc = deepFreeze({
     equipped: { archer: {}, mage: {}, warrior: {} },
     materials: { ember_shard: 0, aether_core: 0 },
     mendingSigils: 0,
+    wardenSeals: 0,
+    hardenedSeals: 0,
     quarantined: [],
   },
   skillTrees: {

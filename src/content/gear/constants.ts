@@ -203,6 +203,23 @@ export const GEAR_AWAKEN_COST: readonly {
   { ember_shard: 120, aether_core: 24, gold: 6000 },
   { ember_shard: 200, aether_core: 40, gold: 12000 },
 ];
+/**
+ * `R-23.37` — the seals awakening from ★`i` to ★`i + 1` also costs (index `i`): ★1 → ★2 takes
+ * Warden Seals and ★2 → ★3 takes Hardened Seals, so the top of the ladder asks for harder
+ * victories and not only more gold. Not multiplied by rarity.
+ */
+export const GEAR_AWAKEN_SEALS: readonly {
+  readonly warden: number;
+  readonly hardened: number;
+}[] = [
+  { warden: 0, hardened: 0 },
+  { warden: 8, hardened: 0 },
+  { warden: 0, hardened: 5 },
+];
+/** `R-23.37` — the Warden Seals a Normal or Hard victory pays before its Guardians. */
+export const WARDEN_SEALS_PER_VICTORY = 1;
+/** `R-23.37` — the Hardened Seals a Hard victory pays before its challenge's own. */
+export const HARDENED_SEALS_PER_HARD_VICTORY = 1;
 /** `R-23.27` — the Mending Sigils one repair consumes. */
 export const REPAIR_SIGILS = 1;
 
