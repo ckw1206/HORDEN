@@ -145,39 +145,70 @@ it (`tests/harness/admin-overlay-build.test.ts` builds both and greps).
 
 ## Docker
 
-`docker-compose.yml` runs the project in containers built from `Dockerfile` (Node from `.nvmrc`
-on Debian 12, pnpm 10.33.0, `pnpm install --frozen-lockfile`; amd64 and arm64). The `dev` and
-`preview` services use host networking (`network_mode: host`): they listen directly on the host's
-ports, with no port mapping. Host networking needs Docker Engine on Linux: on Docker Desktop (macOS,
-Windows) or rootless Docker the ports may not be reachable on `localhost`.
+Two Compose files, both on `Dockerfile` (Node from `.nvmrc` on Debian 12, pnpm 10.33.0,
+`pnpm install --frozen-lockfile`; amd64 and arm64):
+
+- `compose.yml` runs the newest release: the `horden` service pulls
+  `ghcr.io/ckw1206/horden:latest` (`pull_policy: always`) and serves the production bundle with
+  `vite preview`. `HORDEN_IMAGE=ghcr.io/ckw1206/horden:0.1.0` pins a release. The image is private
+  while the repository is: run `docker login ghcr.io` once with a token that has `read:packages`.
+- `compose-dev.yml`, layered on top, builds `horden` from the checkout instead (image
+  `horden-preview`, with the `VITE_*` build settings from `.env`) and adds the hot-reload `dev`
+  server and the CI services `check` and `browser`.
+
+The `horden` and `dev` services use host networking (`network_mode: host`): they listen directly on
+the host's ports, with no port mapping. Host networking needs Docker Engine on Linux: on Docker
+Desktop (macOS, Windows) or rootless Docker the ports may not be reachable on `localhost`.
 
 | Task | Command |
 |---|---|
-| Build the images | `docker compose build` |
-| Dev server, hot reload | `docker compose up dev` (`http://localhost:5173/`; the source is bind-mounted) |
-| Production bundle | `docker compose up preview` (`http://localhost:4173/`; built into the image, served by `vite preview`) |
-| CI `static` and `unit` jobs | `docker compose run --rm --build check` (typecheck, lint, headless tests, determinism gate, build) |
-| CI `browser` jobs, all shards | `docker compose run --rm --build browser` (Playwright suite and `test:feel` in headless Chromium) |
-| Stop | `docker compose down` |
+| Run the newest release | `docker compose up -d` (`http://localhost:4173/`) |
+| Local build: production bundle and dev server | `docker compose -f compose.yml -f compose-dev.yml up -d --build` (`http://localhost:4173/` and, with hot reload, `http://localhost:5173/`; the source is bind-mounted into `dev`) |
+| Dev server only | `docker compose -f compose.yml -f compose-dev.yml up -d --build dev` |
+| CI `static` and `unit` jobs | `docker compose -f compose.yml -f compose-dev.yml run --rm --build check` (typecheck, lint, headless tests, determinism gate, build) |
+| CI `browser` jobs, all shards | `docker compose -f compose.yml -f compose-dev.yml run --rm --build browser` (Playwright suite and `test:feel` in headless Chromium) |
+| Stop | `docker compose down` (with `-f compose.yml -f compose-dev.yml` for a local build) |
 
-- The servers listen on `127.0.0.1` by default. `HORDEN_HOST=0.0.0.0 docker compose up dev` listens
+`export COMPOSE_FILE=compose.yml:compose-dev.yml` (or the same line in `.env`) makes the local build
+the default for every `docker compose` command in this directory.
+
+- The servers listen on `127.0.0.1` by default. `HORDEN_HOST=0.0.0.0 docker compose up -d` listens
   on every host interface; the dev server is not meant to face a public network.
   `HORDEN_DEV_PORT` and `HORDEN_PREVIEW_PORT` change the ports. Both servers use `--strictPort`,
   so a busy port fails at start-up instead of moving.
 - Behind a reverse proxy (for example Nginx Proxy Manager on the same host, forwarding to
   `127.0.0.1`), set `HORDEN_ALLOWED_HOSTS` to the comma-separated hostnames the proxy forwards as
-  the `Host` header, e.g. `HORDEN_ALLOWED_HOSTS=horden.example.com docker compose up dev preview`.
+  the `Host` header, e.g. `HORDEN_ALLOWED_HOSTS=horden.example.com docker compose up -d`.
   A leading `.` (`.example.com`) also allows every subdomain. Unset, Vite answers only
   `localhost`, `*.localhost` and IP addresses and returns 403 for any other host. The variable is
-  read when the server starts: recreate the container after changing it, and rebuild `preview`
-  (`docker compose up --build preview`) after a change to `vite.config.ts`.
+  read when the server starts: recreate the container after changing it. A local `horden` image
+  needs a rebuild (`--build`) after a change to `vite.config.ts` or to the `VITE_*` values in `.env`.
 - `dev` keeps the image's `node_modules` in the `dev_node_modules` volume, apart from the host's.
-  After a dependency change, run `docker compose down -v && docker compose build`.
+  After a dependency change, run `docker compose -f compose.yml -f compose-dev.yml down -v` and
+  start it again with `--build`.
 - `check` and `browser` run on a copy of the working tree taken at build time, untracked and
   uncommitted files included (`--build` picks up edits), so a pass there does not prove CI passes
   on the committed code. They stay on Compose's default network, so their own dev servers cannot collide
-  with `dev` or `preview`. They belong to the `check` profile, so `docker compose up` and
-  `docker compose build` skip them.
+  with `dev` or `horden`. They belong to the `check` profile, so `up` and `build` skip them.
+
+## Releases
+
+`main` is the production branch; work lands on `dev` and reaches `main` through a pull request.
+`.github/workflows/release.yml` runs release-please on every push to `main` (config:
+`release-please-config.json`, current version: `.release-please-manifest.json`). It keeps a release
+pull request open that bumps the version and writes `CHANGELOG.md` from the conventional commits
+(`feat:` a minor bump while the version is below 1.0, `fix:` a patch). Merging that pull request
+tags `vX.Y.Z`, publishes the GitHub release and pushes the image `ghcr.io/ckw1206/horden` as
+`X.Y.Z`, `X.Y` and `latest`, for linux/amd64 and linux/arm64.
+
+| Setting | Where | Needed for |
+|---|---|---|
+| Allow GitHub Actions to create and approve pull requests | Settings > Actions > General > Workflow permissions | release-please to open its release pull request |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (variables, optional) | Settings > Secrets and variables > Actions > Variables | cloud save in the released image; unset, it ships with cloud save off |
+
+The image's build id (`VITE_BUILD_ID`) is the release commit's short sha. To rebuild the image of
+an existing release, e.g. after changing those variables: `gh workflow run release.yml --ref main
+-f tag=v0.1.0 -f latest=true`.
 
 ## Build and deploy
 

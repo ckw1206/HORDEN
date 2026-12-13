@@ -52,20 +52,22 @@ you push. To run one test file, use `pnpm exec vitest run <path>`.
 
 ### Docker Compose
 
-If you would rather not install Node and Chromium on the host, [`docker-compose.yml`](docker-compose.yml)
-builds everything from [`Dockerfile`](Dockerfile). The **Docker** section of
-[`README.md`](README.md#docker) is the reference; the short version:
+If you would rather not install Node and Chromium on the host, [`compose-dev.yml`](compose-dev.yml)
+on top of [`compose.yml`](compose.yml) builds everything from [`Dockerfile`](Dockerfile).
+`compose.yml` alone runs the newest release image. The **Docker** section of
+[`README.md`](README.md#docker) is the reference; the short version (with
+`export COMPOSE_FILE=compose.yml:compose-dev.yml`, a plain `docker compose` does the same):
 
-| Task                          | Command                                   |
-| ----------------------------- | ----------------------------------------- |
-| Build the images              | `docker compose build`                    |
-| Dev server, hot reload        | `docker compose up dev`                   |
-| Serve the production build    | `docker compose up preview`               |
-| The CI `static` + `unit` jobs | `docker compose run --rm --build check`   |
-| The CI `browser` job          | `docker compose run --rm --build browser` |
-| Stop                          | `docker compose down`                     |
+| Task                               | Command                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| Build and start bundle, dev server | `docker compose -f compose.yml -f compose-dev.yml up -d --build`            |
+| Dev server only, hot reload        | `docker compose -f compose.yml -f compose-dev.yml up -d --build dev`        |
+| The CI `static` + `unit` jobs      | `docker compose -f compose.yml -f compose-dev.yml run --rm --build check`   |
+| The CI `browser` job               | `docker compose -f compose.yml -f compose-dev.yml run --rm --build browser` |
+| Run the newest release             | `docker compose up -d`                                                      |
+| Stop                               | `docker compose -f compose.yml -f compose-dev.yml down`                     |
 
-The `dev` and `preview` services use host networking and listen on `127.0.0.1` unless you set
+The `horden` and `dev` services use host networking and listen on `127.0.0.1` unless you set
 `HORDEN_HOST=0.0.0.0`. Read the README section before exposing them.
 
 ## Branches and git
