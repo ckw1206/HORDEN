@@ -9,9 +9,9 @@ export const lightningArrow: ArrowAttributeDef = {
   id: "lightning",
   name: "Stormfletch Arrow",
   description:
-    "Your arrows can shock the target (35%) and arc to up to 3 more foes for 5% damage each.",
+    "Your arrows can shock the target (35%) and arc to up to 3 more foes for 50% damage each.",
   nameZhHant: "雷羽箭",
-  descriptionZhHant: "你的箭矢有 35% 機率電擊目標，並彈向最多 3 名其他敵人（各造成 5% 傷害）。",
+  descriptionZhHant: "你的箭矢有 35% 機率電擊目標，並彈向最多 3 名其他敵人（各造成 50% 傷害）。",
   iconId: "ico_storm_arrow",
   classId: "archer",
   synergyTags: ["element:lightning"],

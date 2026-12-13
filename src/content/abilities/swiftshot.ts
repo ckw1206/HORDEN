@@ -42,7 +42,7 @@ export const swiftshot: AbilityDef = {
   projectileSpeed: 30,
   lifetimeS: 3.0,
 
-  baseDamage: 32,
+  baseDamage: 16,
   critEligible: true,
   critChanceBonus: 0,
   critMultOverride: null,

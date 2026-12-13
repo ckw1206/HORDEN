@@ -56,7 +56,7 @@ describe("R-20.9 area benchmark", () => {
     expect(crowd("warrior", "sword_shield", "thornstorm_flurry")).toBeCloseTo(29.8, 1);
     expect(crowd("warrior", "sword_shield", "bramble_sweep")).toBeCloseTo(13.3, 1);
     expect(crowd("warrior", "greatsword", "cleave")).toBeCloseTo(122.9, 1);
-    expect(crowd("archer", "bow", "skyfall_volley")).toBeCloseTo(72.2, 1);
+    expect(crowd("archer", "bow", "skyfall_volley")).toBeCloseTo(66.7, 1);
     const [mage, axe, sword, archer] = [
       scores("mage"),
       scores("warrior", POOLS, "sword_shield"),
@@ -66,12 +66,12 @@ describe("R-20.9 area benchmark", () => {
     expect([mage.peak, mage.kit]).toEqual([expect.closeTo(200.8, 1), expect.closeTo(386.3, 1)]);
     expect([axe.peak, axe.kit]).toEqual([expect.closeTo(95.2, 1), expect.closeTo(294.8, 0)]);
     expect([sword.peak, sword.kit]).toEqual([expect.closeTo(122.9, 1), expect.closeTo(322.6, 0)]);
-    expect([archer.peak, archer.kit]).toEqual([expect.closeTo(72.2, 1), expect.closeTo(72.2, 1)]);
+    expect([archer.peak, archer.kit]).toEqual([expect.closeTo(66.7, 1), expect.closeTo(66.7, 1)]);
     // The ratios the rulebook states.
     expect(mage.peak / sword.peak).toBeCloseTo(1.63, 2);
     expect(mage.kit / sword.kit).toBeCloseTo(1.2, 2);
-    expect(axe.peak / archer.peak).toBeCloseTo(1.32, 2);
-    expect(axe.kit / archer.kit).toBeCloseTo(4.1, 1);
+    expect(axe.peak / archer.peak).toBeCloseTo(1.43, 2);
+    expect(axe.kit / archer.kit).toBeCloseTo(4.4, 1);
     expect(AOE_BENCH_MARGIN).toBe(1.1);
   });
 

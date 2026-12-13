@@ -100,18 +100,18 @@ describe("the class table (R-20.1, R-20.2, R-20.5)", () => {
   it("R-20.8: the worked figures", () => {
     expect(basicAttackDamage(warrior, basic(warrior), "sword_shield")).toBeCloseTo(33.6, 6);
     expect(basicAttackDamage(warrior, basic(warrior), "greatsword")).toBeCloseTo(40.6, 6);
-    expect(basicAttackDamage(archer, basic(archer), "bow")).toBeCloseTo(32, 6);
+    expect(basicAttackDamage(archer, basic(archer), "bow")).toBeCloseTo(16, 6);
     expect(basicAttackDamage(mage, basic(mage), "staff")).toBeCloseTo(49.87, 1);
     expect(basicAttackRate(archer, basic(archer), "bow")).toBeCloseTo(1.6, 6);
     expect(basicAttackRate(warrior, basic(warrior), "sword_shield")).toBeCloseTo(1.38, 6);
     expect(basicAttackRate(warrior, basic(warrior), "greatsword")).toBeCloseTo(1.18, 6);
     expect(basicAttackRate(mage, basic(mage), "staff")).toBeCloseTo(0.5674, 4);
-    expect(dashPeriodS(classStat(archer, "dashRechargePct"))).toBeCloseTo(1.95, 6);
+    expect(dashPeriodS(classStat(archer, "dashRechargePct"))).toBeCloseTo(2.375, 6);
     expect(dashPeriodS(classStat(mage, "dashRechargePct"))).toBeCloseTo(2.5, 6);
     expect(dashPeriodS(classStat(warrior, "dashRechargePct"))).toBeCloseTo(3.0, 6);
     const dps = (c: ClassDef, w: ClassDef["weaponTypes"][number]) =>
       basicAttackDamage(c, basic(c), w) * basicAttackRate(c, basic(c), w);
-    expect(dps(archer, "bow")).toBeCloseTo(51.2, 1);
+    expect(dps(archer, "bow")).toBeCloseTo(25.6, 1);
     expect(dps(warrior, "sword_shield")).toBeCloseTo(46.4, 1);
     expect(dps(warrior, "greatsword")).toBeCloseTo(47.9, 1);
     expect(dps(mage, "staff")).toBeCloseTo(28.29, 1);
@@ -177,7 +177,7 @@ describe("the class validator (R-20.5, R-20.10)", () => {
 
   it("R-20.5: the per-hit row accepts the Mage above both and rejects Archer at or above Warrior", () => {
     expect(validateClasses(CLASS_DEFS, ABILITIES)).toEqual([]);
-    const archerAbove = tableWith("archer", (d) => withStat(d, "basicAttackDamagePct", 0.4));
+    const archerAbove = tableWith("archer", (d) => withStat(d, "basicAttackDamagePct", 1.6));
     expect(validateClasses(archerAbove, ABILITIES).map((i) => i.field)).toContain(
       "archer.statModifiers.basicAttackDamagePct",
     );

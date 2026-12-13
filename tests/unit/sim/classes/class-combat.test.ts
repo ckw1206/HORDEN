@@ -155,7 +155,7 @@ describe("R-21.5 evasion", () => {
 
   it("R-21.5: the run's evade chance is clamped to EVADE_CHANCE_CAP", () => {
     const h = classSim("aquafin");
-    expect(runEvadeChance(h.sim.world.progression)).toBeCloseTo(0.08, 10);
+    expect(runEvadeChance(h.sim.world.progression)).toBeCloseTo(0, 10);
     pushEvade(h, 5);
     expect(runEvadeChance(h.sim.world.progression)).toBe(EVADE_CHANCE_CAP);
   });

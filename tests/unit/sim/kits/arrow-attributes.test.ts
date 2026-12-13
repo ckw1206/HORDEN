@@ -219,9 +219,13 @@ describe("R-21.14 each attribute acts on the basic arrow in a live run", () => {
     h.drainEvents();
     let maxBounce = 0;
     const events: GameEvent[] = [];
+    // Sampled every tick: a Poison on the front dummy may have run out by the end of the run.
+    const poisonSourcesOnFront: number[] = [];
     for (let t = 0; t < 900; t += 1) {
       h.step(1, tape());
       events.push(...h.drainEvents());
+      for (const st of statusStoreFor(h.sim.world).containerFor(front).instances)
+        if (st.kind === "Poison") poisonSourcesOnFront.push(st.sourceDamage);
       projectileStoreFor(h.sim.world).forEachLive((p) => {
         if (p.abilityId === "swiftshot" && p.bounceRemaining > maxBounce)
           maxBounce = p.bounceRemaining;
@@ -245,10 +249,6 @@ describe("R-21.14 each attribute acts on the basic arrow in a live run", () => {
             e.abilityId === "swiftshot" && e.element === "Physical" && e.targetHandle === target,
         )
         .map((e) => e.amount);
-    const poisonSourcesOnFront = statusStoreFor(h.sim.world)
-      .containerFor(front)
-      .instances.filter((s) => s.kind === "Poison")
-      .map((s) => s.sourceDamage);
     return { statuses, hitsOn, front, side, maxBounce, arrowDamageOn, poisonSourcesOnFront };
   }
 
