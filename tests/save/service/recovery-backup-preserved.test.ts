@@ -18,7 +18,7 @@ import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
   V14_ENVELOPE,
-  V17_PAYLOAD,
+  V18_PAYLOAD,
   envelopeText,
   freshIndexedDb,
   goldenText,
@@ -89,7 +89,7 @@ describe("F2 recovery then a write (§9.2, §9.3)", () => {
   });
 
   it("control: a clean primary still rotates into the backup on write (§8.3 step 2)", async () => {
-    const primary = envelopeText(V17_PAYLOAD, { updatedAt: 1793000000009 });
+    const primary = envelopeText(V18_PAYLOAD, { updatedAt: 1793000000009 });
     await plant("profile", SAVE_LOCAL_KEY, primary);
     await plant("profile_backup", SAVE_LOCAL_KEY, GOOD_BACKUP);
     const service = quietService();

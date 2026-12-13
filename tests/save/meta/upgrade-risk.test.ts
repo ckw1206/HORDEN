@@ -23,6 +23,7 @@ function item(over: Partial<ItemRecord> = {}): ItemRecord {
     spent: { ember_shard: 0, aether_core: 0, gold: 0 },
     rerolls: 0,
     attempts: 0,
+    awakening: 0,
     broken: false,
     ...over,
   };

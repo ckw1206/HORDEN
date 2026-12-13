@@ -13,6 +13,7 @@ function gloves(broken: boolean): GearItemView {
     baseId: "wildgrip_gloves",
     rarity: "epic",
     upgradeLevel: 6,
+    awakening: 0,
     affixes: [{ affixId: "fierce", q: 1.0 }],
     rerolls: 0,
     broken,

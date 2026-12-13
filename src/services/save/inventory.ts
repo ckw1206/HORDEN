@@ -18,6 +18,7 @@ import type { RunLootLedger, UpgradeAttemptOutcome } from "@/core/contracts";
 import { classById } from "@/content/classes";
 import {
   affixById,
+  awakenCost,
   baseItemById,
   GEAR_AFFIX_ROLL_MIN,
   GEAR_SALVAGE_CORES,
@@ -25,8 +26,10 @@ import {
   GOLD_BALANCE_MAX,
   implicitKey,
   INVENTORY_CAPACITY,
+  levelCapOf,
   MATERIAL_STACK_MAX,
   REPAIR_SIGILS,
+  resetFloorOf,
   REROLL_SHARDS,
   rerollGold,
   rollableAffixes,
@@ -97,6 +100,8 @@ export type CampRefusal =
   | "empty-slot"
   | "inventory-full" // unequipping would exceed R-23.8's capacity
   | "max-level" // R-23.6
+  | "not-at-cap" // R-23.35: an item awakens only at its level cap
+  | "max-awakening" // R-23.35
   | "item-broken" // R-23.26: a broken item cannot be upgraded
   | "not-broken" // R-23.27: only a broken item is repaired
   | "no-sigil" // R-23.27: a repair needs a Mending Sigil
@@ -242,6 +247,7 @@ export function creditLoot(profile: ProfileDoc, ledger: RunLootLedger): LootCred
       spent: { ember_shard: 0, aether_core: 0, gold: 0 },
       rerolls: 0,
       attempts: 0,
+      awakening: 0,
       broken: false,
     };
     inv.nextItemUid += 1;
@@ -398,8 +404,8 @@ export function upgradeOutcomeOf(level: number, roll: number): UpgradeAttemptOut
  * R-23.6, R-23.24–R-23.26 — one upgrade attempt on item `uid`. The step's materials and gold are
  * paid in full whatever the outcome and recorded in `spent` for R-23.7's refund, and the
  * attempt count rises by one. Success raises the level, a fail changes nothing, a reset sets the
- * level to 0 and a break marks the item broken at its level. Refused with no change for a broken
- * item, at the rarity's maximum, or when any balance is short.
+ * level to the item's reset floor (0 at ★0, R-23.35) and a break marks the item broken at its
+ * level. Refused with no change for a broken item, at its level cap, or when any balance is short.
  */
 export function upgradeItem(
   profile: ProfileDoc,
@@ -408,7 +414,7 @@ export function upgradeItem(
   const found = profile.inventory.items.find((candidate) => candidate.uid === uid);
   if (found === undefined) return { ok: false, reason: "no-such-item" };
   if (found.broken) return { ok: false, reason: "item-broken" };
-  const step = upgradeCost(found.rarity, found.upgradeLevel);
+  const step = upgradeCost(found.rarity, found.upgradeLevel, found.awakening);
   if (step === null) return { ok: false, reason: "max-level" };
   const cost: GearAmounts = {
     ember_shard: step.ember_shard,
@@ -422,7 +428,7 @@ export function upgradeItem(
   const item = inv.items.find((candidate) => candidate.uid === uid) as ItemRecord;
   const outcome = upgradeOutcomeOf(item.upgradeLevel, upgradeRoll(item.uid, item.attempts));
   if (outcome === "success") item.upgradeLevel += 1;
-  else if (outcome === "reset") item.upgradeLevel = 0;
+  else if (outcome === "reset") item.upgradeLevel = resetFloorOf(item.awakening);
   else if (outcome === "break") item.broken = true;
   item.attempts += 1;
   item.spent.ember_shard += cost.ember_shard;
@@ -435,6 +441,46 @@ export function upgradeItem(
     doc: withInventory(profile, inv, profile.currency.goldBalance - cost.gold),
     cost,
     outcome,
+  };
+}
+
+/**
+ * R-23.35 — awaken item `uid` by one star. The item must be at its level cap, not broken and below
+ * `GEAR_AWAKEN_MAX`. The cost is paid in full and added to `spent` (R-23.7); the level and the
+ * attempt count do not change, and an awakening never fails. Refused with no change otherwise or
+ * when any balance is short.
+ */
+export function awakenItem(
+  profile: ProfileDoc,
+  uid: number,
+): CampResult<{ readonly cost: GearAmounts; readonly awakening: number }> {
+  const found = profile.inventory.items.find((candidate) => candidate.uid === uid);
+  if (found === undefined) return { ok: false, reason: "no-such-item" };
+  if (found.broken) return { ok: false, reason: "item-broken" };
+  const step = awakenCost(found.rarity, found.awakening);
+  if (step === null) return { ok: false, reason: "max-awakening" };
+  if (found.upgradeLevel < levelCapOf(found.awakening)) return { ok: false, reason: "not-at-cap" };
+  const cost: GearAmounts = {
+    ember_shard: step.ember_shard,
+    aether_core: step.aether_core,
+    gold: chargedGold(step.gold),
+  };
+  const shortfall = shortfallOf(profile, cost);
+  if (shortfall !== null) return { ok: false, reason: "insufficient", shortfall };
+
+  const inv = cloneInventory(profile.inventory);
+  const item = inv.items.find((candidate) => candidate.uid === uid) as ItemRecord;
+  item.awakening += 1;
+  item.spent.ember_shard += cost.ember_shard;
+  item.spent.aether_core += cost.aether_core;
+  item.spent.gold += cost.gold;
+  inv.materials.ember_shard -= cost.ember_shard;
+  inv.materials.aether_core -= cost.aether_core;
+  return {
+    ok: true,
+    doc: withInventory(profile, inv, profile.currency.goldBalance - cost.gold),
+    cost,
+    awakening: item.awakening,
   };
 }
 

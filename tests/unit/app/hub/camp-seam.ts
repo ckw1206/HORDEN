@@ -14,6 +14,7 @@ import {
   salvageItem,
   unequipSlot,
   upgradeItem,
+  awakenItem,
 } from "@/services/save/inventory";
 import { allocateTreeNode, resetSkillTree } from "@/services/save/skill-tree";
 
@@ -22,6 +23,7 @@ type CampMethods = Pick<
   | "equipItem"
   | "unequipSlot"
   | "upgradeItem"
+  | "awakenItem"
   | "repairItem"
   | "rerollAffix"
   | "salvageItem"
@@ -47,6 +49,7 @@ export function createCampSeam(
     equipItem: (classId, uid) => run(() => equipItem(profile(), classId, uid)),
     unequipSlot: (classId, slot) => run(() => unequipSlot(profile(), classId, slot)),
     upgradeItem: (uid) => run(() => upgradeItem(profile(), uid)),
+    awakenItem: (uid) => run(() => awakenItem(profile(), uid)),
     repairItem: (uid) => run(() => repairItem(profile(), uid)),
     rerollAffix: (uid, index) => run(() => rerollAffix(profile(), uid, index)),
     salvageItem: (uid) => run(() => salvageItem(profile(), uid)),

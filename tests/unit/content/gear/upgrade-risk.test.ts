@@ -29,7 +29,7 @@ const GLOVES: GearLevelled = {
 };
 
 describe("R-23.28 constants of the upgrade-risk rules", () => {
-  it("R-23.28: match the rulebook's table", () => {
+  it("R-23.28, R-23.36: match the rulebook's tables", () => {
     expect(GEAR_UPGRADE_RISK_FROM).toBe(5);
     expect(GEAR_UPGRADE_ODDS).toEqual([
       [75, 22, 2, 1],
@@ -37,8 +37,22 @@ describe("R-23.28 constants of the upgrade-risk rules", () => {
       [55, 33, 8, 4],
       [45, 37, 12, 6],
       [35, 40, 16, 9],
+      [34, 46, 10, 10],
+      [33, 47, 10, 10],
+      [32, 48, 10, 10],
+      [31, 49, 10, 10],
+      [30, 50, 10, 10],
+      [30, 50, 10, 10],
+      [28, 52, 10, 10],
+      [28, 52, 10, 10],
+      [26, 54, 10, 10],
+      [26, 54, 10, 10],
+      [24, 56, 10, 10],
+      [24, 56, 10, 10],
     ]);
-    expect(GEAR_UPGRADE_RISK_MULT).toEqual([1.52, 1.64, 1.76, 1.92, 2.1]);
+    expect(GEAR_UPGRADE_RISK_MULT).toEqual([
+      1.52, 1.64, 1.76, 1.92, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35, 2.4, 2.45, 2.5, 2.55, 2.6, 2.65, 2.7,
+    ]);
     expect(REPAIR_SIGILS).toBe(1);
   });
 });
