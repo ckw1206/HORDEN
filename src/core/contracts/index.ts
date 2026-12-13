@@ -42,6 +42,34 @@ export interface EventSource {
  * Declared at L0 because `render` (L4) reads it while `sim` (L2) produces it
  * (AGENTS.md §3).
  */
+/**
+ * D-682: what the world renderer draws for Vigil of Solenne, the goddess defense run. Counters step
+ * on each event (a bolt, a pulse, a starfall, a hit on her), so render plays the effect when the
+ * counter moves. Absent outside a defense run. Not hashed.
+ */
+export interface DefenseRenderView {
+  readonly x: number;
+  readonly z: number;
+  readonly hpFrac: number;
+  readonly wardFrac: number;
+  /** 0 prep, 1 assault, 2 the post-vigil choice, 3 over. */
+  readonly phase: number;
+  readonly round: number;
+  readonly boltSeq: number;
+  readonly boltX: number;
+  readonly boltZ: number;
+  readonly pulseSeq: number;
+  readonly starfallSeq: number;
+  readonly hurtSeq: number;
+  readonly domeOn: boolean;
+  /** The branch tiers, so the model's halo and cloak grow with her upgrades. */
+  readonly tiers: readonly number[];
+  readonly sanctuaryR: number;
+  readonly gateR: number;
+  /** Bit `n` set: lane `n` is open in the current wave. */
+  readonly lanesMask: number;
+}
+
 export interface RenderSnapshot {
   /** The last completed tick. */
   tick: number;
@@ -112,6 +140,8 @@ export interface RenderSnapshot {
   portal: { x: number; y: number; z: number; chargeTicks: number; chargeTicksMax: number };
   /** Whether a portal is live this frame (`R-1.9`, `R-13.4`). */
   portalLive: boolean;
+  /** D-682: the goddess defense layer; absent in every other mode. */
+  defense?: DefenseRenderView | undefined;
   /**
    * Packed ground telegraphs, five floats per row `[x, z, radius, startTick, endTick]`, rows
    * `[0, telegraphCount)`, at most `POOL_CAPACITIES.zone` rows (`13` §5.5). Progress is read
@@ -260,6 +290,8 @@ export type {
   RunSummaryOutcome,
 } from "./run-result-summary";
 export type { RunUiBridge } from "./run-ui-bridge";
+export { DEFENSE_BRANCH_IDS } from "./defense-ui";
+export type { DefenseUiCommand, DefenseUiView } from "./defense-ui";
 export { CAM_SENSITIVITY_RANGE } from "./hub-port";
 export type {
   HubPort,

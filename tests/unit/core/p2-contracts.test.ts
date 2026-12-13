@@ -244,9 +244,10 @@ describe("RunUiBridge: the P2 commands", () => {
       reroll: true,
       banish: true,
       quitToMenu: true,
+      defense: true,
       keepProgress: true,
     };
-    expect(Object.keys(commands)).toHaveLength(10);
+    expect(Object.keys(commands)).toHaveLength(11);
   });
 });
 

@@ -237,7 +237,7 @@ export const BossStartSystem: SystemDef = {
     // Survival has no regions and no gates (`R-1.12`); its periodic bosses are the
     // `R-1.12` cadence's, started below.
     if (sim.world.stage.mode === "survival") {
-      startDueSurvivalBoss(sim);
+      if (sim.defense === undefined) startDueSurvivalBoss(sim);
       return;
     }
 

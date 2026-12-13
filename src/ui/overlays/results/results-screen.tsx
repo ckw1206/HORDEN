@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { RunResultSummary } from "@/core/contracts";
+import type { DefenseUiView, RunResultSummary } from "@/core/contracts";
 import { forEachPress } from "@/services/input";
 import {
   selectResult,
@@ -440,13 +440,15 @@ export function ResultsScreen(props: {
   readonly persistence?: ResultsPersistence;
   readonly reduceMotion?: boolean;
   readonly locale?: Locale;
+  /** The goddess defense view when the run was a defense run. */
+  readonly defense?: DefenseUiView | null;
 }) {
   const bridge = useRunUiBridge();
   const locale = props.locale ?? "en-US";
   const picks = props.picks ?? NO_PICKS;
   const view = useMemo(
-    () => buildResultsView(props.summary, picks, contentUpgradeCopy, locale),
-    [props.summary, picks, locale],
+    () => buildResultsView(props.summary, picks, contentUpgradeCopy, locale, props.defense ?? null),
+    [props.summary, picks, locale, props.defense],
   );
   const actions = useMemo(() => createResultsActions(bridge), [bridge]);
   const rowCount = view.essenceRows.length;
@@ -536,11 +538,13 @@ export function ConnectedResults(props: {
   const open = useRunUiSelector(selectResultsOpen);
   const summary = useRunUiSelector(selectResult);
   const tally = useRunUiSelector(selectTally);
+  const defense = useRunUiSelector((state) => state.defense);
   if (!open) return null;
   return (
     <ResultsScreen
       summary={summary}
       picks={tally.picks}
+      defense={defense}
       {...(props.locale === undefined ? {} : { locale: props.locale })}
       {...(props.persistence === undefined ? {} : { persistence: props.persistence })}
       {...(props.reduceMotion === undefined ? {} : { reduceMotion: props.reduceMotion })}

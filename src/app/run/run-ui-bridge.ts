@@ -25,6 +25,9 @@ import type { RunUiBridge } from "@/core/contracts";
 import type { Sim } from "@/sim";
 import { deliverLevelUpSelection } from "@/sim/progression";
 import { endRunManually } from "@/sim/session";
+import { applyDefenseCommand, type DefenseCommand } from "@/sim/defense";
+import { BRANCHES } from "@/content/defense";
+import type { DefenseUiCommand } from "@/core/contracts";
 
 /** What the bridge needs from the run's owner. */
 export interface BridgeHost {
@@ -101,8 +104,20 @@ export function createRunUiBridge(host: BridgeHost): RunUiBridge {
       host.keepProgress?.();
     },
 
+    defense(command): void {
+      const sim = host.sim();
+      if (sim?.defense === undefined || sim.session.phase !== "RUN_ACTIVE") return;
+      applyDefenseCommand(sim.defense, toSimCommand(command));
+    },
+
     reroll(): void {},
 
     banish(): void {},
   };
+}
+
+/** The UI's plain command as the sim's typed one (the branch index names its id). */
+function toSimCommand(command: DefenseUiCommand): DefenseCommand {
+  if ("branch" in command) return { kind: "buy", branch: BRANCHES[command.branch] ?? "radiance" };
+  return command;
 }

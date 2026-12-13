@@ -69,8 +69,12 @@ export const NEUTRAL_INPUT: InputFrame = {
 };
 
 /** Prologue field tags, so a mode/difficulty rename is a one-line change. */
-const MODE_CODES: Readonly<Record<RunMode, number>> = { classic: 0, survival: 1 };
-const MODE_BY_CODE: Readonly<Record<number, RunMode>> = { 0: "classic", 1: "survival" };
+const MODE_CODES: Readonly<Record<RunMode, number>> = { classic: 0, survival: 1, defense: 2 };
+const MODE_BY_CODE: Readonly<Record<number, RunMode>> = {
+  0: "classic",
+  1: "survival",
+  2: "defense",
+};
 const DIFFICULTY_CODES: Readonly<Record<RunStartConfig["difficulty"], number>> = {
   Easy: 0,
   Normal: 1,

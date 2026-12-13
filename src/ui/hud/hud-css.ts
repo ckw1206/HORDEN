@@ -104,7 +104,7 @@ export const HUD_CSS = `
 .hz-hud *{box-sizing:border-box}
 .hz-hud svg{flex:none;display:block}
 .hz-hud .hz-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.hz-hud .hz-key{display:inline-flex;white-space:nowrap;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;font:700 12px/12px var(--hz-font-key);color:var(--hz-cream);background:var(--hz-ink);border:1px solid var(--hz-navy-500);border-bottom-width:2px;border-radius:var(--hz-radius-xs)}
+.hz-hud .hz-key,.hz-hud .hz-altar-key{display:inline-flex;white-space:nowrap;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;font:700 12px/12px var(--hz-font-key);color:var(--hz-cream);background:var(--hz-ink);border:1px solid var(--hz-navy-500);border-bottom-width:2px;border-radius:var(--hz-radius-xs)}
 .hz-hud .hz-tag{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;font:700 var(--hz-fs-12)/16px var(--hz-font-ui);color:var(--hz-ink);background:var(--hz-cream);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-xs)}
 .hz-hud .hz-tag[data-kind="status"]{padding-left:0;overflow:hidden}
 .hz-hud-glass{${GLASS};border-radius:var(--hz-radius-md)}
@@ -280,6 +280,37 @@ export const HUD_CSS = `
 @container hz-hud (${BANNER_BESIDE_MIN_PX}px <= width < ${BOSS_ROW_MIN_PX}px){
 .hz-hud-top:not(:has(.hz-boss)) .hz-hud-top-centre{position:absolute;top:0;left:50%;transform:translateX(-50%);width:calc(100% - 2 * (320px + var(--hz-space-2)))}
 }
+
+/* D-682: Solenne's bar (top-centre) and the Altar of Devotion (right). The altar takes the pointer; the HUD takes none. */
+.hz-def-top{position:absolute;top:var(--hz-safe);left:50%;transform:translateX(-50%);width:min(440px,46%);display:flex;flex-direction:column;gap:4px;padding:6px 10px 8px;${GLASS};border-radius:var(--hz-radius-md)}
+.hz-def-name{display:flex;gap:8px;align-items:baseline;font:900 var(--hz-fs-16)/20px var(--hz-font-ui)}
+.hz-def-name span{font:700 var(--hz-fs-12)/16px var(--hz-font-ui);color:var(--hz-ink-soft)}
+.hz-def-hp{position:relative;display:flex;flex-direction:column;gap:2px}
+.hz-def-bar{display:block;height:12px;background:var(--hz-sand);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-xs);overflow:hidden}
+.hz-def-bar[data-tone="ward"]{height:6px}
+.hz-def-fill{display:block;height:100%;background:linear-gradient(var(--hz-gold-light),var(--hz-gold));transition:width .2s linear}
+.hz-def-bar[data-tone="ward"] .hz-def-fill{background:var(--hz-navy-500)}
+.hz-def-hptext{position:absolute;top:-1px;right:6px;font:700 11px/14px var(--hz-font-ui);color:var(--hz-ink);font-variant-numeric:tabular-nums}
+.hz-def-meta{display:flex;justify-content:space-between;gap:8px;font:700 var(--hz-fs-13)/18px var(--hz-font-ui)}
+.hz-def-devotion b{color:var(--hz-gold-deep);font-variant-numeric:tabular-nums}
+.hz-def-tags{display:flex;flex-wrap:wrap;gap:4px}
+.hz-def-down{font:900 var(--hz-fs-14)/18px var(--hz-font-ui);color:var(--hz-boss)}
+.hz-altar{position:absolute;top:calc(var(--hz-safe) + 160px);right:var(--hz-safe);width:min(340px,34%);max-height:calc(100% - 2 * var(--hz-safe) - 200px);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px;pointer-events:auto;${GLASS};border-radius:var(--hz-radius-md)}
+.hz-altar h3{margin:0;font:900 var(--hz-fs-16)/20px var(--hz-font-ui)}
+.hz-altar h4{margin:0;font:900 var(--hz-fs-14)/18px var(--hz-font-ui)}
+.hz-altar p{margin:0;font:600 var(--hz-fs-12)/16px var(--hz-font-ui);color:var(--hz-ink-soft)}
+.hz-branch,.hz-vow,.hz-altar-go{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;align-items:center;text-align:left;padding:6px 8px;font:inherit;color:var(--hz-ink);background:var(--hz-cream);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-sm);cursor:pointer}
+.hz-branch .hz-branch-desc,.hz-vow span:last-child{grid-column:2/4;font:600 var(--hz-fs-12)/15px var(--hz-font-ui);color:var(--hz-ink-soft)}
+.hz-branch .hz-pips{display:inline-flex;gap:3px}
+.hz-branch .hz-pips i{display:block;width:9px;height:9px;transform:rotate(45deg);background:var(--hz-sand);border:1px solid var(--hz-ink)}
+.hz-branch .hz-pips i[data-on="true"]{background:var(--hz-gold)}
+.hz-branch .hz-branch-cost{grid-column:3;grid-row:1;justify-self:end;font:800 var(--hz-fs-12)/16px var(--hz-font-ui);font-variant-numeric:tabular-nums}
+.hz-branch[data-buyable="true"]{box-shadow:0 0 0 2px var(--hz-gold)}
+.hz-branch:disabled{opacity:.62;cursor:default}
+.hz-altar-go{grid-template-columns:auto 1fr;font-weight:900;background:linear-gradient(var(--hz-gold-light),var(--hz-gold))}
+.hz-vows{display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--hz-sand);border:var(--hz-line-2) dashed var(--hz-ink);border-radius:var(--hz-radius-sm)}
+.hz-vow{grid-template-columns:auto 1fr}
+.hz-vow span:last-child{grid-column:2}
 @media (prefers-reduced-motion:reduce){${NO_MOTION.join(",")}{animation:none;transition:none}}
 ${NO_MOTION.map((s) => `.hz-root[data-reduce-motion="true"] ${s}`).join(",")}{animation:none;transition:none}
 @media (prefers-reduced-motion:reduce){.hz-vignette-hurt{animation:hz-hurt-calm ${HUD_HURT_FLASH_S}s linear both}.hz-vignette-low{animation:none}.hz-xp-flash{display:none}}

@@ -69,6 +69,8 @@ import { BossStartSystem } from "./boss-start-system";
 import { RunTerminationSystem } from "./run-termination-system";
 // `02` §5.3: the round lifecycle (key 1375, `01` §19).
 import { RoundSystem } from "./round-system";
+// D-682: the goddess defense round loop (key 1040).
+import { DefenseSystem } from "./defense-system";
 import { maskIncludes, schedulingPhase, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -228,6 +230,7 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // `02` §5.3 (key 1375): after `StageSystem` (1350) so it reads the wave the stage machine
   // just entered or completed, and before `RewardSystem` (1400).
   RoundSystem,
+  DefenseSystem,
   // --- Spawn drain and gate-encounter start.
   // Key 250: the drainage of `SpawnSystem`'s request buffer into `Enemy` entities,
   // plus the `R-1.8`/`R-13.6` gate-encounter start. It sits strictly above

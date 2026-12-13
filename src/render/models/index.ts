@@ -111,3 +111,5 @@ export type { ModelCheckContext, ModelViolation } from "./validate";
 export { ANIM_SLOTS, HIT_FLASH_GAIN_TIERS, createAnimator, hash01 } from "./animate";
 export type { AnimProfile, Animator } from "./animate";
 export type { UnlanedRecipe } from "./recipes/objects";
+
+export { SOLENNE_MODEL } from "./recipes/goddess";

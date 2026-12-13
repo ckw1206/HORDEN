@@ -14,7 +14,7 @@
  */
 
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { RunResultSummary, UiProjection } from "@/core/contracts";
+import type { DefenseUiView, RunResultSummary, UiProjection } from "@/core/contracts";
 import { EMPTY_REACTIONS, type HudReactions, type PresentationHold } from "./reactions";
 import type { MinimapView } from "./minimap";
 import { EMPTY_RUN_TALLY, type RunTallySnapshot } from "./run-tally";
@@ -40,6 +40,9 @@ export interface RunUiState {
   /** The minimap (`R-28.16`), published by the run owner when it changes; `null` before the first. */
   readonly minimap: MinimapView | null;
   setMinimap(minimap: MinimapView | null): void;
+  /** D-682: the goddess defense view; `null` outside a defense run. */
+  readonly defense: DefenseUiView | null;
+  setDefense(defense: DefenseUiView | null): void;
   setHold(hold: PresentationHold): void;
   setReactions(reactions: HudReactions): void;
   setDashStyle(dashStyle: string | null): void;
@@ -83,6 +86,8 @@ export function createRunUiStore(seed: RunUiSeed = {}): RunUiStore {
     reactions: seed.reactions ?? EMPTY_REACTIONS,
     minimap: seed.minimap ?? null,
     setMinimap: (minimap) => set({ minimap }),
+    defense: null,
+    setDefense: (defense) => set({ defense }),
     setHold: (hold) => set((state) => (state.hold === hold ? state : { hold })),
     setReactions: (reactions) => set({ reactions }),
     setDashStyle: (dashStyle) => set({ dashStyle }),
@@ -99,6 +104,7 @@ export function createRunUiStore(seed: RunUiSeed = {}): RunUiStore {
         hold: "none",
         reactions: EMPTY_REACTIONS,
         minimap: null,
+        defense: null,
       }),
   }));
 }

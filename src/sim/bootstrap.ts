@@ -32,6 +32,7 @@
  */
 
 import type { DifficultySetting } from "@/content/balance";
+import { createDefenseState, type DefenseState } from "./defense/state";
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode, SessionPhase } from "@/core/content-enums";
 import type { EventSink } from "@/core/contracts";
@@ -596,6 +597,11 @@ export interface Sim {
    * `.snapshot`, `Object.values`) can yield a counter.
    */
   readonly perf: PerfCounterSink;
+  /**
+   * D-682: the goddess defense run state; present only in a `defense` run. On `Sim`, like
+   * `coInputs`-style run-mode layers, so no other mode's `World` hash changes.
+   */
+  readonly defense?: DefenseState;
 }
 
 /**
@@ -617,6 +623,14 @@ export interface SimDeps {
   readonly events: EventSink;
   /** Mode, difficulty, creature, seed, meta stats, reduceMotion (R-14.11, R-18.15). */
   readonly config: RunConfig;
+}
+
+/**
+ * D-682: a defense run drives the Survival engine (one arena, no regions, no portals); the goddess
+ * layer in `sim/defense` replaces its spawn cadence and bosses. Every `R-1.12` rule reads this.
+ */
+export function engineModeOf(mode: RunMode): "classic" | "survival" {
+  return mode === "defense" ? "survival" : mode;
 }
 
 /** The session phase a fresh run starts in (R-1.14). */
@@ -659,7 +673,10 @@ export function bootstrapSim(deps: SimDeps): World {
     // `R-1.4`/`R-1.12`: Classic starts in region 1 and its wave graph; Survival
     // starts in the endless arena's `WAVE_ACTIVE` and never leaves it. The start
     // region is the map's `regionOrder[0]`, its declaration site's own head.
-    stage: createStageFsm(config.mode, requireMap(config.mapId ?? DEFAULT_MAP_ID).regionOrder[0]!),
+    stage: createStageFsm(
+      engineModeOf(config.mode),
+      requireMap(config.mapId ?? DEFAULT_MAP_ID).regionOrder[0]!,
+    ),
     round: createRoundState(),
     loot: createLootState(),
     stores: { byName: createM2ComponentStores() },
@@ -675,7 +692,7 @@ export function bootstrapSim(deps: SimDeps): World {
     // Survival's wave/elite cadence rather than Classic's.
     // `R-11.5`/`R-11.16`: the director reads the region index the stage machine owns;
     // Classic starts in region 1, Survival has none (`R-1.12`).
-    budget: createSpawnDirectorState(config.mode, config.mode === "classic" ? 1 : 0),
+    budget: createSpawnDirectorState(engineModeOf(config.mode), config.mode === "classic" ? 1 : 0),
     spawnRequests: createSpawnRequestBuffer(),
     enemyAi: createEnemyAiTable(),
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
@@ -854,5 +871,6 @@ export function createSim(deps: SimDeps): Sim {
     terminationScratch: createTerminationScratch(),
     systemScratch: createSystemScratch(),
     perf: createPerfCounterChannel().sink,
+    ...(deps.config.mode === "defense" ? { defense: createDefenseState() } : {}),
   };
 }

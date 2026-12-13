@@ -64,6 +64,7 @@ export const OVERLAY_CATALOG = defineCatalog(
     outcomeAbandoned: "Run Abandoned",
     modeClassic: "Classic",
     modeSurvival: "Survival",
+    modeDefense: "Vigil of Solenne",
   },
   {
     levelUpHeading: "升級 {level}",
@@ -107,6 +108,7 @@ export const OVERLAY_CATALOG = defineCatalog(
     outcomeAbandoned: "放棄冒險",
     modeClassic: "經典",
     modeSurvival: "生存",
+    modeDefense: "索蘭的守夜",
   },
 );
 
@@ -157,4 +159,5 @@ export const OUTCOME_KEYS: Readonly<Record<RunSummaryOutcome, Key>> = {
 export const MODE_KEYS: Readonly<Record<RunMode, Key>> = {
   classic: "modeClassic",
   survival: "modeSurvival",
+  defense: "modeDefense",
 };

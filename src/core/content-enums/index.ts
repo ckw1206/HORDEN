@@ -49,7 +49,7 @@ export const CATEGORY_TAKES_ACTIVE_SLOT: Readonly<Record<UpgradeCategory, boolea
 export type StatusKind = "Burn" | "Slow" | "Shock" | "Poison" | "Freeze" | "Vulnerability";
 
 /** Run modes (R-1.3): `RUN_MODE_CLASSIC` ("classic") and `RUN_MODE_SURVIVAL` ("survival"). */
-export type RunMode = "classic" | "survival";
+export type RunMode = "classic" | "survival" | "defense";
 
 /** Run-session FSM states (R-1.14). */
 export type SessionPhase =

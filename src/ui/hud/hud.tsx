@@ -26,6 +26,7 @@ import { ConnectedLootToasts } from "./loot-toasts";
 import { ConnectedEventBanner } from "./event-banner";
 import { buildHudView, type HudView } from "./hud-view";
 import { ConnectedMinimap } from "./minimap";
+import { ConnectedDefenseHud } from "./defense-hud";
 import { ConnectedLevelFlash, ConnectedScreenEdge, ConnectedThreatArrows } from "./reactions";
 import {
   ConnectedBossBar,
@@ -59,6 +60,8 @@ export interface HudSlots {
   readonly threats?: ReactNode;
   /** The level flash, drawn over the level and EXP row (`R-28.13`). */
   readonly levelFlash?: ReactNode;
+  /** D-682: Solenne's bar and the altar, in a goddess defense run. */
+  readonly defense?: ReactNode;
 }
 
 /** The heart beside the health bar (design system, HealthBar): an outlined shape in `--hz-hp`. */
@@ -84,6 +87,7 @@ export function HudBars({
     <div className="hz-hud" lang={locale} data-testid="hud">
       {slots.screenEdge}
       {slots.threats}
+      {slots.defense}
       <div className="hz-hud-top">
         {slots.topLeft}
         <div className="hz-hud-top-right">
@@ -209,6 +213,7 @@ export function ConnectedHud() {
         screenEdge: <ConnectedScreenEdge />,
         threats: <ConnectedThreatArrows />,
         levelFlash: <ConnectedLevelFlash />,
+        defense: <ConnectedDefenseHud />,
       }}
     />
   );

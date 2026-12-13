@@ -64,6 +64,7 @@ import {
 } from "./hit-flash-sink";
 import { createPresentationGate, type PresentationGate } from "./presentation-hold";
 import { createMinimapProjector, type MinimapProjector } from "./minimap";
+import { buildDefenseView, defenseViewKey } from "./defense-view";
 import { createReactionProjector, type ReactionProjector } from "./reactions";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
@@ -219,6 +220,8 @@ interface ActiveRun {
   readonly reactions: ReactionProjector;
   /** The HUD minimap view-model's builder (`R-28.16`). */
   readonly minimap: MinimapProjector;
+  /** D-682: the last goddess defense view published, as its change key. */
+  defenseKey: string;
   /** The run's tape recorder; `null` when the host asks for none. */
   readonly recorder: RunRecorder | null;
   frameToken: number | null;
@@ -440,6 +443,15 @@ export function createRunDriver(
       store.getState().setMinimap(run.minimap.state);
     }
 
+    if (sim.defense !== undefined) {
+      const view = buildDefenseView(sim);
+      const key = defenseViewKey(view);
+      if (key !== run.defenseKey) {
+        run.defenseKey = key;
+        store.getState().setDefense(view);
+      }
+    }
+
     publishToStore(run);
     tap?.afterFrame(sim, rawDeltaSeconds * 1000);
 
@@ -600,6 +612,7 @@ export function createRunDriver(
       gate,
       reactions,
       minimap,
+      defenseKey: "",
       recorder,
       frameToken: null,
       lastFrameMs: null,

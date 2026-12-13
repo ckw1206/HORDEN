@@ -57,7 +57,13 @@
  */
 
 import { atan2Of } from "@/core/math";
-import { ATTACK_ROW, ATTACK_ROW_FLOATS, type RenderSnapshot } from "@/core/contracts";
+import {
+  ATTACK_ROW,
+  ATTACK_ROW_FLOATS,
+  type DefenseRenderView,
+  type RenderSnapshot,
+} from "@/core/contracts";
+import { GODDESS, roundPlan } from "@/content/defense";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE, idx } from "@/core/ecs";
 import { secondsToTicks } from "@/core/time";
@@ -1025,6 +1031,64 @@ function eventParam(params: Readonly<Record<string, number | string>>, name: str
  *    placement, and the next placement is one `intervalS` after it, so the impact tick is
  *    `eventNextStarTick - intervalS + telegraphS`.
  */
+/** D-682: the goddess defense view for render, written into one reused object per snapshot. */
+/** Bit mask of the lanes open in `round`. */
+function defenseLanesMask(round: number, players: number): number {
+  let mask = 0;
+  for (const lane of roundPlan(round, players).lanes) mask |= 1 << lane;
+  return mask;
+}
+const GODDESS_SANCTUARY_R = GODDESS.sanctuaryRadiusM;
+
+function fillDefenseView(sim: Sim, out: RenderSnapshot): void {
+  const d = sim.defense;
+  if (d === undefined) {
+    out.defense = undefined;
+    return;
+  }
+  const prev = out.defense as
+    { -readonly [K in keyof DefenseRenderView]: DefenseRenderView[K] } | undefined;
+  const view =
+    prev ??
+    ({
+      x: 0,
+      z: 0,
+      hpFrac: 1,
+      wardFrac: 0,
+      phase: 0,
+      round: 1,
+      boltSeq: 0,
+      boltX: 0,
+      boltZ: 0,
+      pulseSeq: 0,
+      starfallSeq: 0,
+      hurtSeq: 0,
+      domeOn: false,
+      tiers: [0, 0, 0, 0],
+      sanctuaryR: 6,
+      gateR: 50,
+      lanesMask: 1,
+    } as { -readonly [K in keyof DefenseRenderView]: DefenseRenderView[K] });
+  view.x = d.gx;
+  view.z = d.gz;
+  view.hpFrac = d.goddessMaxHp > 0 ? d.goddessHp / d.goddessMaxHp : 0;
+  view.wardFrac = d.wardMax > 0 ? d.ward / d.wardMax : 0;
+  view.phase = d.phase === "PREP" ? 0 : d.phase === "ASSAULT" ? 1 : d.phase === "KINDLE" ? 2 : 3;
+  view.round = d.round;
+  view.boltSeq = d.boltSeq;
+  view.boltX = d.boltX;
+  view.boltZ = d.boltZ;
+  view.pulseSeq = d.pulseSeq;
+  view.starfallSeq = d.starfallSeq;
+  view.hurtSeq = d.hurtSeq;
+  view.domeOn = sim.world.tick < d.domeUntil;
+  view.tiers = d.tiers;
+  view.sanctuaryR = GODDESS_SANCTUARY_R;
+  view.gateR = d.gateR;
+  view.lanesMask = defenseLanesMask(d.round, d.players);
+  out.defense = view;
+}
+
 function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: RenderSnapshot): void {
   const world = sim.world;
   const stage = world.stage as Sim["world"]["stage"] | undefined;
@@ -1048,6 +1112,8 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
   } else {
     out.portalLive = false;
   }
+
+  fillDefenseView(sim, out);
 
   const rows = back.telegraphs;
   let count = 0;

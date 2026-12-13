@@ -75,6 +75,8 @@ export function buildClaim(run: RecordedRun): Record<string, unknown> {
 /** Whether a finished run can ever reach a board (the server applies the same rules). */
 export function isRankable(run: RecordedRun): boolean {
   if (run.setup.challengeId !== undefined) return false;
+  // D-682: a goddess defense run is not replay-verified by the server yet; it has no board.
+  if (run.setup.mode === "defense") return false;
   const outcome = run.result.outcome;
   if (run.setup.mode === "classic") return outcome === "victory";
   return outcome === "victory" || outcome === "failure";

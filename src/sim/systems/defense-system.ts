@@ -1,0 +1,494 @@
+/**
+ * `sim/systems/defense-system` — the registered `DefenseSystem` (D-682), the round loop of Vigil of
+ * Solenne. It runs only in a `defense` run (`sim.defense` is set), at key 1040: after the damage
+ * row has applied this tick's hits and before the health row can put the hero into `DYING`, so the
+ * hero is held and revived rather than lost, and the goddess's hits and bolts queue for the next
+ * damage pass.
+ *
+ * The state is `sim/defense/state`; the numbers are `content/defense`; the commands are
+ * `sim/defense/commands`. This file is the per-tick driver: phase machine, releases, her attacks and
+ * the monsters' hits on her, Devotion and the hero's downed state.
+ *
+ * Determinism (`AGENTS.md` §4): integer tick arithmetic, the spawn stream for scatter and archetype
+ * draws, the event stream for omen and vow draws, ascending-index walks. No clock, no `Math.random`.
+ */
+
+import { ENEMY_DEFS, ARCHETYPE_STATS } from "@/content/enemies";
+import {
+  DEFENSE,
+  DEFENSE_ARCHETYPES,
+  DEVOTION,
+  GODDESS,
+  OMENS,
+  VOWS,
+  roundPlan,
+  type RoundPlan,
+} from "@/content/defense";
+import { loadRegion } from "@/content/maps";
+import { idx } from "@/core/ecs";
+import type { EnemyDefId } from "@/core/ids";
+import { TICKS_PER_SECOND } from "@/core/time";
+import type { Sim } from "../bootstrap";
+import { baseArchetypeCode } from "../combat";
+import { setInvulnerable } from "../combat";
+import { aiRecordsFor } from "../ai/enemy-ai-registry";
+import { setGoddessPull } from "../defense/pull";
+import { deriveStats, roundMultipliers } from "../defense/effects";
+import { NO_TICK, type DefenseState } from "../defense/state";
+import { playerHandleOf, healPlayer } from "../player";
+import { Promotion } from "../spawn/elite-promotion";
+import { SPAWN_MAX_SPAWNS_PER_TICK } from "../spawn/spawn-director";
+import { enemiesAlive } from "../spawn/spawn-drain";
+import { healthStoreFor } from "./health-system";
+import { queueStatusDamage } from "./status-effect-system";
+import { phaseMask, type SystemDef } from "./system-def";
+
+/** Order key: between `DamageSystem` (1000) and `HealthSystem` (1050). */
+export const DEFENSE_SYSTEM_ORDER = 1040;
+
+/** Unit vectors of the four gates, north first, clockwise. */
+const GATE_DX = [0, 1, 0, -1] as const;
+const GATE_DZ = [1, 0, -1, 0] as const;
+/** Ticks between two release batches. */
+const RELEASE_EVERY_TICKS = 30;
+const RELEASE_BATCHES = Math.round((DEFENSE.spawnWindowS * TICKS_PER_SECOND) / RELEASE_EVERY_TICKS);
+
+const point = { x: 0, z: 0 };
+
+/** The def id and reach of each enemy-store archetype code, computed once. */
+const DEF_ID_BY_CODE: readonly string[] = ENEMY_DEFS.map((d) => d.id as string);
+const REACH_BY_CODE: readonly number[] = ENEMY_DEFS.map((d) => {
+  const range = ARCHETYPE_STATS.get(d.id)?.attackRangeM ?? 1.5;
+  return GODDESS.radiusM + (range < 1.6 ? 1.6 : range > 14 ? 14 : range);
+});
+const BASE_DAMAGE_BY_CODE: readonly number[] = ENEMY_DEFS.map((d) => d.stats.damage);
+
+interface TransformXZ {
+  xzOf(index: number, out: { x: number; z: number }): boolean;
+}
+
+/** The goddess's world position, set from the loaded region on the first tick. */
+function placeGoddess(sim: Sim, s: DefenseState): void {
+  const region = loadRegion(sim.world.stage.regionId as Parameters<typeof loadRegion>[0]);
+  const b = region?.bounds ?? { minX: -70, maxX: 70, minZ: -70, maxZ: 70 };
+  s.gx = (b.minX + b.maxX) / 2;
+  s.gz = (b.minZ + b.maxZ) / 2;
+  const half = Math.min(b.maxX - b.minX, b.maxZ - b.minZ) / 2;
+  s.gateR = Math.max(20, half - DEFENSE.gateInsetM);
+  s.placed = true;
+  setGoddessPull(sim.world, s.gx, s.gz, GODDESS.pullRadiusM);
+  const d = deriveStats(s);
+  s.goddessMaxHp = d.maxHp;
+  s.goddessHp = d.maxHp;
+  const run = sim.world.progression;
+  run.playerX = s.gx;
+  run.playerZ = s.gz + 4;
+}
+
+function totalKills(sim: Sim): number {
+  const k = sim.world.progression.killsByTier;
+  return (
+    k.basic +
+    k.fast +
+    k.tank +
+    k.ranged +
+    k.explosive +
+    k.elite +
+    k.miniboss +
+    k.guardian +
+    k.finalboss
+  );
+}
+
+function bigKills(sim: Sim): number {
+  const k = sim.world.progression.killsByTier;
+  return k.elite + k.miniboss + k.guardian + k.finalboss;
+}
+
+/** Devotion from the kills since the last tick. */
+function collectKillDevotion(sim: Sim, s: DefenseState, elite: boolean): void {
+  const kills = totalKills(sim);
+  const delta = kills - s.killsSeen;
+  if (delta <= 0) {
+    s.killsSeen = kills;
+    return;
+  }
+  s.killsSeen = kills;
+  const d = deriveStats(s);
+  const m = roundMultipliers(s, elite);
+  const mult = d.killDevotionMult * m.devotion;
+  let gain = (delta / DEVOTION.perKills) * mult;
+  const big = bigKills(sim);
+  const prevBig = s.bigKillsSeen;
+  if (big > prevBig) {
+    gain += (big - prevBig) * DEVOTION.eliteBonus * mult * (d.bossDouble ? 2 : 1);
+    s.bigKillsSeen = big;
+  }
+  s.devotion += gain;
+  s.devotionEarned += gain;
+}
+
+/** Pick an archetype index by weights from the spawn stream. */
+function pickArchetype(plan: RoundPlan, u: number): number {
+  let total = 0;
+  for (const w of plan.weights) total += w;
+  let t = u * total;
+  for (let i = 0; i < plan.weights.length; i += 1) {
+    t -= plan.weights[i] ?? 0;
+    if (t < 0) return i;
+  }
+  return 0;
+}
+
+/** `D` raised so the enemy's health scale carries `hpMult` on top of the plan's. */
+function adjustedD(d: number, hpMult: number): number {
+  if (hpMult === 1) return d;
+  const scale = 1 + 0.6 * (d - 1);
+  const out = d + ((hpMult - 1) * scale) / 0.6;
+  return out > 6 ? 6 : out;
+}
+
+function startAssault(s: DefenseState): void {
+  const plan = roundPlan(s.round, s.players);
+  const m = roundMultipliers(s, plan.elite);
+  s.phase = "ASSAULT";
+  s.phaseTicks = 0;
+  s.released = 0;
+  s.planned = Math.max(1, Math.round(plan.count * m.count));
+  s.releaseTicks = 0;
+  s.vowOffer = [];
+}
+
+/** Write up to one batch of spawn requests at the lane gates. */
+function releaseBatch(sim: Sim, s: DefenseState, plan: RoundPlan): void {
+  const requests = sim.spawnScratch.requests;
+  const m = roundMultipliers(s, plan.elite);
+  const alive = enemiesAlive(sim.world) + requests.count;
+  const room = DEFENSE.maxAlive - alive;
+  if (room <= 0) return;
+  const want = Math.ceil(s.planned / RELEASE_BATCHES);
+  let n = Math.min(want, s.planned - s.released, SPAWN_MAX_SPAWNS_PER_TICK - requests.count, room);
+  const rng = sim.world.rng.STREAM_SIM;
+  const d = adjustedD(plan.d, m.hp);
+  while (n > 0) {
+    const i = requests.count;
+    const lane = plan.lanes[s.released % plan.lanes.length] ?? 0;
+    const sx = rng.nextFloat() * 2 - 1;
+    const sz = rng.nextFloat() * 2 - 1;
+    let archetype = DEFENSE_ARCHETYPES[pickArchetype(plan, rng.nextFloat())] as string;
+    let promotion: number = Promotion.None;
+    if (plan.boss && s.released < 1 + Math.floor(s.round / 10)) {
+      archetype = "tank_bulwark";
+      promotion = Promotion.Stormshell;
+    } else if (plan.elite && s.released < 3 + Math.floor(s.round / 5)) {
+      promotion = Promotion.Alpha;
+    }
+    requests.archetypeIds[i] = archetype as EnemyDefId;
+    requests.xs[i] = s.gx + GATE_DX[lane]! * s.gateR + sx * DEFENSE.gateScatterM;
+    requests.ys[i] = 0;
+    requests.zs[i] = s.gz + GATE_DZ[lane]! * s.gateR + sz * DEFENSE.gateScatterM;
+    requests.costs[i] = 1;
+    requests.promotions[i] = promotion;
+    requests.usedAnchor[i] = false;
+    requests.ds[i] = d;
+    requests.count = i + 1;
+    s.released += 1;
+    n -= 1;
+  }
+}
+
+/** Damage to the goddess: ward first, the dome and Second Dawn guard the rest. */
+function hurtGoddess(sim: Sim, s: DefenseState, amount: number): void {
+  if (amount <= 0 || s.phase === "OVER") return;
+  const tick = sim.world.tick;
+  if (tick < s.domeUntil) return;
+  const d = deriveStats(s);
+  let rest = amount;
+  if (s.ward > 0) {
+    const soak = Math.min(s.ward, rest);
+    s.ward -= soak;
+    rest -= soak;
+  }
+  s.damageTaken += amount;
+  s.hurtSeq += 1;
+  s.goddessHp -= rest;
+  if (d.hasDome && s.goddessHp > 0 && s.goddessHp / s.goddessMaxHp < 0.25) {
+    if (s.round - s.domeRound >= 3 || s.domeRound === 0) {
+      s.domeRound = s.round;
+      s.domeUntil = tick + 2 * TICKS_PER_SECOND;
+    }
+  }
+  if (s.goddessHp <= 0) {
+    if (d.hasSecondDawn && !s.secondDawnUsed) {
+      s.secondDawnUsed = true;
+      s.goddessHp = s.goddessMaxHp * 0.5;
+    } else {
+      s.goddessHp = 0;
+      s.phase = "OVER";
+      s.pendingEnd = "lost";
+    }
+  }
+}
+
+/** The goddess's attacks and the monsters' hits on her, in one ascending walk. */
+function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
+  const { world } = sim;
+  const tick = world.tick;
+  const d = deriveStats(s);
+  const m = roundMultipliers(s, elite);
+  const transforms = world.stores.byName.get("Transform") as TransformXZ | undefined;
+  if (transforms === undefined) return;
+  const health = healthStoreFor(world);
+  const records = aiRecordsFor(world as Parameters<typeof aiRecordsFor>[0]);
+  const enemyStore = world.stores.byName.get("Enemy") as
+    { get(index: number): Record<string, number> | undefined } | undefined;
+
+  const boltDue = tick >= s.boltTicks;
+  const pulseDue = tick >= s.pulseTicks;
+  const starfallDue = d.hasStarfall && tick >= s.starfallTicks;
+  const range2 = d.boltRangeM * d.boltRangeM;
+  const pulse2 = GODDESS.pulseRadiusM * GODDESS.pulseRadiusM;
+  let nearest = -1;
+  let nearestD2 = range2;
+  let nearestIdx = -1;
+  const r = records;
+  for (let i = 0; i < r.length; i += 1) {
+    const rec = r[i];
+    if (rec === undefined || idx(rec.handle) !== i) continue;
+    const hp = health.peek(rec.handle);
+    if (hp === undefined || hp.health <= 0 || hp.dyingUntilTick !== NO_TICK) continue;
+    if (!transforms.xzOf(i, point)) continue;
+    const dx = point.x - s.gx;
+    const dz = point.z - s.gz;
+    const d2 = dx * dx + dz * dz;
+    if (boltDue && d2 <= nearestD2) {
+      nearestD2 = d2;
+      nearest = i;
+      nearestIdx = i;
+    }
+    if (pulseDue && d2 <= pulse2) {
+      queueStatusDamage(world, rec.handle, GODDESS.pulseDamage, "Fire", false);
+    }
+    if (starfallDue && d2 <= (s.gateR + 12) * (s.gateR + 12)) {
+      queueStatusDamage(world, rec.handle, 120, "Fire", false);
+    }
+    // A monster at her side hits her on its own timer.
+    const code = baseArchetypeCode(enemyStore?.get(i)?.["archetypeId"] ?? 0);
+    const reach = REACH_BY_CODE[code] ?? 3;
+    if (d2 <= reach * reach) {
+      const next = s.nextHitTick.get(i) ?? 0;
+      if (tick >= next) {
+        s.nextHitTick.set(i, tick + Math.round(GODDESS.hitIntervalS * TICKS_PER_SECOND) + (i % 7));
+        const archetype = DEF_ID_BY_CODE[code] as keyof typeof GODDESS.damageMultByArchetype;
+        const base = rec.damage ?? BASE_DAMAGE_BY_CODE[code] ?? 5;
+        const hit =
+          base *
+          GODDESS.hitDamageMult *
+          (GODDESS.damageMultByArchetype[archetype] ?? 1) *
+          m.goddessDamage;
+        hurtGoddess(sim, s, hit);
+        if (d.thornsPct > 0)
+          queueStatusDamage(world, rec.handle, hit * d.thornsPct, "Physical", false);
+        // A detonator spends itself on her.
+        if (archetype === "explosive_bloom") {
+          queueStatusDamage(world, rec.handle, 1e6, "Physical", true);
+        }
+      }
+    }
+  }
+  if (boltDue) {
+    s.boltTicks = tick + d.boltIntervalTicks;
+    if (nearest >= 0) {
+      const rec = r[nearestIdx];
+      if (rec !== undefined) {
+        queueStatusDamage(world, rec.handle, d.boltDamage, "Fire", false);
+        s.boltSeq += 1;
+        if (transforms.xzOf(nearestIdx, point)) {
+          s.boltX = point.x;
+          s.boltZ = point.z;
+        }
+        if (d.boltPierce > 0) pierce(sim, nearestIdx, d.boltPierce, d.boltDamage, transforms);
+      }
+    }
+  }
+  if (pulseDue) s.pulseSeq += 1;
+  if (starfallDue) s.starfallSeq += 1;
+  if (pulseDue) s.pulseTicks = tick + Math.round(GODDESS.pulseIntervalS * TICKS_PER_SECOND);
+  if (starfallDue) s.starfallTicks = tick + Math.round(60 * TICKS_PER_SECOND);
+}
+
+/** Bolt pierce: the next `n` nearest living monsters within 4 m of the first. */
+function pierce(sim: Sim, first: number, n: number, damage: number, transforms: TransformXZ): void {
+  const { world } = sim;
+  const records = aiRecordsFor(world as Parameters<typeof aiRecordsFor>[0]);
+  const health = healthStoreFor(world);
+  if (!transforms.xzOf(first, point)) return;
+  const fx = point.x;
+  const fz = point.z;
+  let hit = 0;
+  for (let i = 0; i < records.length && hit < n; i += 1) {
+    const rec = records[i];
+    if (rec === undefined || i === first || idx(rec.handle) !== i) continue;
+    const hp = health.peek(rec.handle);
+    if (hp === undefined || hp.health <= 0 || hp.dyingUntilTick !== NO_TICK) continue;
+    if (!transforms.xzOf(i, point)) continue;
+    const dx = point.x - fx;
+    const dz = point.z - fz;
+    if (dx * dx + dz * dz > 16) continue;
+    queueStatusDamage(world, rec.handle, damage * 0.7, "Fire", false);
+    hit += 1;
+  }
+}
+
+/** The hero: held at the shrine when downed, revived on time, healed in the sanctuary. */
+function heroStep(sim: Sim, s: DefenseState): void {
+  const { world } = sim;
+  const handle = playerHandleOf(world);
+  if (handle === undefined) return;
+  const record = healthStoreFor(world).peek(handle);
+  if (record === undefined) return;
+  const run = world.progression;
+  const d = deriveStats(s);
+  const tick = world.tick;
+  if (s.heroDownUntil !== NO_TICK) {
+    run.playerX = s.gx + 1.5;
+    run.playerZ = s.gz + 1.5;
+    run.playerVelX = 0;
+    run.playerVelZ = 0;
+    if (tick >= s.heroDownUntil) {
+      s.heroDownUntil = NO_TICK;
+      record.health = record.maxHealth;
+      setInvulnerable(record, tick + TICKS_PER_SECOND * 2);
+    } else {
+      record.health = Math.max(1, record.health);
+      setInvulnerable(record, s.heroDownUntil + 1);
+    }
+    return;
+  }
+  if (record.health <= 0 && record.dyingUntilTick === NO_TICK) {
+    // Downed, not dead: the goddess pays a price and the hero returns to the shrine.
+    s.heroDeaths += 1;
+    const secs = Math.min(
+      GODDESS.reviveCapS,
+      (GODDESS.reviveBaseS + GODDESS.revivePerDeathS * (s.heroDeaths - 1)) * d.reviveMult,
+    );
+    s.heroDownUntil = tick + Math.round(secs * TICKS_PER_SECOND);
+    record.health = 1;
+    setInvulnerable(record, s.heroDownUntil + 1);
+    run.playerX = s.gx + 1.5;
+    run.playerZ = s.gz + 1.5;
+    hurtGoddess(sim, s, s.goddessMaxHp * 0.05);
+    return;
+  }
+  const dx = run.playerX - s.gx;
+  const dz = run.playerZ - s.gz;
+  const d2 = dx * dx + dz * dz;
+  let regen = 0;
+  if (d2 <= GODDESS.sanctuaryRadiusM * GODDESS.sanctuaryRadiusM) regen += d.sanctuaryRegenPerS;
+  if (d2 <= 144) regen += d.auraRegenPerS;
+  if (regen > 0) healPlayer(world, (record.maxHealth * regen) / TICKS_PER_SECOND, 1);
+}
+
+/** The Dawn Bonus, round-clear Devotion and interest, then the next phase. */
+function clearRound(s: DefenseState, plan: RoundPlan): void {
+  const d = deriveStats(s);
+  const m = roundMultipliers(s, plan.elite);
+  let gain =
+    (DEVOTION.roundBase + DEVOTION.roundPerRound * s.round) * d.clearDevotionMult * m.devotion;
+  if (plan.boss) {
+    gain +=
+      (DEVOTION.bossBase + DEVOTION.bossPerTier * Math.floor(s.round / 5)) * (d.bossDouble ? 2 : 1);
+  }
+  if (s.phaseTicks / TICKS_PER_SECOND <= plan.parS) {
+    const bonus = gain * DEFENSE.dawnBonusDevotion;
+    s.dawnBonusPaid += bonus;
+    gain += bonus;
+  }
+  if (d.interestPct > 0) gain += Math.min(DEVOTION.eliteBonus + 10, s.devotion * d.interestPct);
+  s.devotion += gain;
+  s.devotionEarned += gain;
+  s.roundsCleared = s.round;
+  if (d.clearHeal > 0) {
+    s.goddessHp = Math.min(s.goddessMaxHp, s.goddessHp + s.goddessMaxHp * d.clearHeal);
+  }
+  s.lastClearHpFraction = s.goddessHp / s.goddessMaxHp;
+  if (s.round === DEFENSE.rounds) {
+    s.phase = "KINDLE";
+    s.phaseTicks = 0;
+    return;
+  }
+  s.round += 1;
+  s.phase = "PREP";
+  s.phaseTicks = 0;
+}
+
+/** The first tick of a prep: heal her, offer a vow, draw an omen. */
+function beginPrep(sim: Sim, s: DefenseState): void {
+  const vow = s.vowActive >= 0 ? VOWS[s.vowActive] : undefined;
+  if (vow?.noPrepHeal !== true) {
+    s.goddessHp = Math.min(s.goddessMaxHp, s.goddessHp + s.goddessMaxHp * GODDESS.prepHealFraction);
+  }
+  s.ward = s.wardMax;
+  const events = sim.world.rng.STREAM_EVENT;
+  const after = s.round - 1;
+  if (DEFENSE.vowRounds.includes(after)) {
+    s.vowActive = -1;
+    const pool = VOWS.map((_, i) => i);
+    const offer: number[] = [];
+    for (let k = 0; k < 3; k += 1) {
+      const at = Math.min(pool.length - 1, Math.floor(events.nextFloat() * pool.length));
+      offer.push(pool.splice(at, 1)[0]!);
+    }
+    s.vowOffer = offer;
+    const d = deriveStats(s);
+    s.goddessMaxHp = d.maxHp;
+    s.goddessHp = Math.min(s.goddessHp, s.goddessMaxHp);
+  }
+  const plan = roundPlan(s.round, s.players);
+  s.omen = plan.elite
+    ? Math.min(OMENS.length - 1, Math.floor(events.nextFloat() * OMENS.length))
+    : -1;
+}
+
+export function stepDefense(sim: Sim, s: DefenseState): void {
+  if (!s.placed) placeGoddess(sim, s);
+  if (s.phase === "OVER") return;
+  const plan = roundPlan(s.round, s.players);
+  const tick = sim.world.tick;
+  heroStep(sim, s);
+  collectKillDevotion(sim, s, plan.elite);
+  if (s.phase === "PREP") {
+    if (s.phaseTicks === 0) beginPrep(sim, s);
+    s.phaseTicks += 1;
+    fightStep(sim, s, plan.elite);
+    if (s.phaseTicks >= DEFENSE.prepS * TICKS_PER_SECOND) startAssault(s);
+  } else if (s.phase === "ASSAULT") {
+    s.phaseTicks += 1;
+    if (s.released < s.planned && tick >= s.releaseTicks) {
+      s.releaseTicks = tick + RELEASE_EVERY_TICKS;
+      releaseBatch(sim, s, plan);
+    }
+    if (deriveStats(s).selfRegenPerS > 0 && s.goddessHp < s.goddessMaxHp) {
+      s.goddessHp = Math.min(
+        s.goddessMaxHp,
+        s.goddessHp + (s.goddessMaxHp * deriveStats(s).selfRegenPerS) / TICKS_PER_SECOND,
+      );
+    }
+    fightStep(sim, s, plan.elite);
+    const done = s.released >= s.planned && enemiesAlive(sim.world) === 0;
+    const late = s.phaseTicks >= DEFENSE.assaultCapS * TICKS_PER_SECOND;
+    if (s.phase === "ASSAULT" && (done || late)) clearRound(s, plan);
+  } else if (s.phase === "KINDLE") {
+    s.phaseTicks += 1;
+  }
+}
+
+export const DefenseSystem: SystemDef = {
+  id: "DefenseSystem",
+  order: DEFENSE_SYSTEM_ORDER,
+  phaseMask: phaseMask("RUN_ACTIVE"),
+  needsRender: false,
+  run(sim: Sim): void {
+    if (sim.defense !== undefined) stepDefense(sim, sim.defense);
+  },
+};
