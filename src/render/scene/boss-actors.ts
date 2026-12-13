@@ -27,6 +27,7 @@ import { Color, Group, type DataTexture } from "three";
 import { loadCharacterGltf } from "@/render/models";
 import { MESH_KIND, type RenderSnapshot } from "@/core/contracts";
 import { TELL_EMISSIVE, attackTellOf } from "@/render/world";
+import { ATTACK_ROW, ATTACK_ROW_FLOATS } from "@/core/contracts";
 import { createCharacterModel, type CharacterModel } from "./character-model";
 
 /** `R-30.6`: the linear colour a boss glows toward the end of a wind-up. */
@@ -283,6 +284,7 @@ export function createBossActors(
         // (the boss aims at them in a wind-up); hold the last facing when neither applies.
         let target = s.yaw;
         if (step > MOVE_FACING_EPS_M) target = Math.atan2(sx, sz);
+        else if (windupYaw(frame, row) !== null) target = windupYaw(frame, row)!;
         else {
           const tx = frame.player.x - p.x;
           const tz = frame.player.z - p.z;
@@ -374,4 +376,24 @@ export function createBossActors(
     model.root.rotation.y = p.rotY;
     model.update(dt);
   }
+}
+
+/**
+ * The yaw of a boss's committed wind-up (the sim's aim, which locks in the wind-up's second half),
+ * or `null` when it has none. The model turns with the strike, not with the live player.
+ */
+function windupYaw(
+  frame: Partial<Pick<RenderSnapshot, "attackRows" | "attackCount">>,
+  entityRow: number,
+): number | null {
+  const rows = frame.attackRows;
+  if (rows === undefined) return null;
+  const n = Math.min(frame.attackCount ?? 0, Math.floor(rows.length / ATTACK_ROW_FLOATS));
+  for (let r = 0; r < n; r += 1) {
+    const at = r * ATTACK_ROW_FLOATS;
+    if (rows[at + ATTACK_ROW.ENTITY_ROW] !== entityRow) continue;
+    const yaw = rows[at + ATTACK_ROW.YAW]!;
+    return Number.isNaN(yaw) ? null : yaw;
+  }
+  return null;
 }
