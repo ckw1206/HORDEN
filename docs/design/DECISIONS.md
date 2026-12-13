@@ -3612,3 +3612,12 @@
 - **Not built:** seals and the Proving Grounds, glyphs and mastery (`25-weapon-upgrades.md` slices 2–4); a cost in seals for ★2 and ★3 arrives with slice 2.
 - **Font:** `public/fonts/NotoSansTC-subset.woff2` is rebuilt from the pinned upstream for ☆, which also brings in the characters D-682 listed but did not build.
 - **Reversal:** revert the commits. A `1.8` save cannot be read by a `1.7` build (F4), so a reversal ships a `1.8` build that ignores `awakening` and clamps levels to +10.
+
+## D-696: Weapon upgrades, slice 2: seals and the Proving Grounds
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle), slice 2 of `25-weapon-upgrades.md`. **Amends:** R-1.21, R-23.35 (`01`). **Adds:** R-23.37, R-23.38, R-23.39. The id is provisional: it takes the next free number when the branch ships.
+- **Decision:** Warden and Hardened Seals are inventory counts paid at the settle from the run's result and setup; ★2 and ★3 awakenings also cost them. The Proving Grounds is a challenge preset forced to Hard. Save `1.9` adds both counts at 0.
+- **Why camp-side:** paying seals from the setup keeps the sim untouched, and keeping `hardenedSeals` and `forcedDifficulty` out of the challenge vector keeps every existing challenge's run hash; only the new preset's runs carry a new vector.
+- **Balance:** no drop, stream or stat changes, so no band moves. Gauntlet's description gains its seal line.
+- **Not built:** a seals line on the results screen (the Armory shows the counts). The Camp summary reads the forced difficulty while the Proving Grounds is chosen.
+- **Reversal:** revert the commits. A `1.9` save cannot be read by a `1.8` build (F4), so a reversal ships a `1.9` build that ignores the seal counts.
