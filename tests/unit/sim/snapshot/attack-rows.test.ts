@@ -172,6 +172,29 @@ describe("boss wind-ups publish attack rows (R-30.1)", () => {
     }
   });
 
+  it("a boss's wind-up row is aimed along its facing, not the never-written rotY", () => {
+    const def = BOSS_DEFS[0]!;
+    const phase = def.phases[0]!;
+    const move = phase.moves[0]!;
+    const h = run();
+    h.step(1);
+    const { handle, encounter } = boss(h, def, 5, 5);
+    const transform = h.sim.world.stores.byName.get("Transform") as TransformStore;
+    // Facing +X: yaw = atan2(1, 0) = pi/2; rotY stays 0 (the sim never writes it for a boss).
+    transform.setFacing(idx(handle), 1, 0);
+    encounter.fsm.phaseIndex = phase.index;
+    encounter.fsm.currentMoveId = move.id;
+    encounter.fsm.movePhase = "windup";
+    encounter.fsm.moveTicksLeft = 30;
+    encounter.fsm.moveTicksTotal = 48;
+    const snap = publishRenderSnapshot(h.sim, 0);
+    const rows = attacks(snap).filter(
+      (a) => snap.entityHandles[a.row[ATTACK_ROW.ENTITY_ROW]!] === handle,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.row[ATTACK_ROW.YAW]).toBeCloseTo(Math.PI / 2, 5);
+  });
+
   it("a phase transition publishes its key over the transition's length; a move outside a wind-up publishes nothing", () => {
     const h = run();
     h.step(1);

@@ -56,6 +56,7 @@
  * is copied through unchanged and never written back into sim state (R-2.12).
  */
 
+import { atan2Of } from "@/core/math";
 import { ATTACK_ROW, ATTACK_ROW_FLOATS, type RenderSnapshot } from "@/core/contracts";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE, idx } from "@/core/ecs";
@@ -890,6 +891,7 @@ function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rende
   let count = 0;
   const bossStore = world.stores.byName.get("Boss") as BossStore | undefined;
   const bossCount = bossStore?.size ?? 0;
+  const transformStore = world.stores.byName.get("Transform") as TransformReadStore | undefined;
   for (let b = 0; b < bossCount; b += 1) {
     const entry = bossStore!.entryAtRank(b)!;
     const fsm = entry.encounter.fsm;
@@ -938,6 +940,14 @@ function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rende
         reach = move.summons.spread;
       }
       const end = world.tick + fsm.moveTicksLeft;
+      // The sim never writes a boss row's `rotY`; the strike is aimed along the row's
+      // `facingX/Z` (the wind-up aim), so the tell must be drawn along that too, else it
+      // always points the same way while the damage lands elsewhere. NaN: toward the player.
+      const faced = (transformStore?.get?.(slot) ?? undefined) as
+        { readonly facingX?: number; readonly facingZ?: number } | undefined;
+      const fx = faced?.facingX ?? 0;
+      const fz = faced?.facingZ ?? 0;
+      const yaw = fx * fx + fz * fz > 0 ? atan2Of(fx, fz) : Number.NaN;
       count = pushAttack(
         back,
         count,
@@ -947,7 +957,7 @@ function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rende
         end,
         row.x,
         row.z,
-        row.rotY,
+        yaw,
         reach,
         shape,
       );
