@@ -144,7 +144,7 @@ import { ACT_FLOATS, COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance
 import { createLootActors } from "./loot-actors";
 import { createLootMeshes } from "./loot-meshes";
 import { LANE_MATERIAL, PROP_MATERIAL, REGION_TERRAIN, WORLD_MATERIAL } from "./material-binding";
-import { createNatureProps, mapGround } from "./nature-props";
+import { createNatureProps, regionGround } from "./nature-props";
 import { createProps } from "./props";
 import {
   CAMERA_CONFIG,
@@ -417,7 +417,6 @@ function assemble(
   let lookMapId = DEFAULT_MAP_ID;
   const applyMapLook = (mapId: string): void => {
     natureProps.setMap(mapId);
-    bridge.terrain.grid = mapGround(mapId);
     if (mapId === lookMapId) return;
     lookMapId = mapId;
     const lighting = mapId === DEFAULT_MAP_ID ? null : requireMap(mapId).worldLighting;
@@ -455,7 +454,7 @@ function assemble(
   // hull InstancedMesh sharing the body's instance matrices; both read the bridge's pools. ---
   const animator = createAnimator(ANIM_PROFILES);
   const bridge = createSnapshotBridge(MAX_SNAPSHOT_ROWS, animator, lodPlan("high"));
-  bridge.terrain.grid = mapGround(DEFAULT_MAP_ID);
+  bridge.terrain.grid = regionGround(world.region);
   // Grounding and impact (R-28): the blob shadow lane, the death ghosts, the shake and the hit pause.
   const shadowMesh = createShadowMesh(bridge.shadows, wantsPost);
   const ghosts = createDeathGhosts();
@@ -790,7 +789,7 @@ function assemble(
   const gpuTimer: GpuTimer | null = wantsGpuTime ? createGpuTimer(renderer.getContext()) : null;
   const rig = createCameraRig();
   rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
-  rig.setTerrain(mapGround(world.region.mapId));
+  rig.setTerrain(regionGround(world.region));
   const bossPoint: PlanarPoint = { x: 0, z: 0 };
   let reducedMotion = false;
   const applyMotionSettings = (): void => {
@@ -1375,7 +1374,8 @@ function assemble(
         applyMapLook(world.region.mapId);
         natureProps.setRegion(world.region);
         rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
-        rig.setTerrain(mapGround(world.region.mapId));
+        rig.setTerrain(regionGround(world.region));
+        bridge.terrain.grid = regionGround(world.region);
       }
       natureProps.update(snapshot.player.x, snapshot.player.z);
       const intro = frame.bossIntro;

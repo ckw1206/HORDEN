@@ -54,12 +54,9 @@ import { composeInstanceMatrix } from "./snapshot-bridge";
  */
 const GROUND_ORDER = 1;
 
-/** One heightfield per map, shared by its regions, so a prop stands on the same ground in each. */
-export function mapGround(mapId: string): TerrainGrid | null {
-  for (const region of requireMap(mapId).regions.values()) {
-    if (region.terrain !== undefined) return decodeTerrain(region.terrain);
-  }
-  return null;
+/** The heightfield a region stands on (its own, or `null` on flat ground). */
+export function regionGround(region: RegionDef): TerrainGrid | null {
+  return region.terrain === undefined ? null : decodeTerrain(region.terrain);
 }
 
 /** A copy of `source` that tests depth but writes none, with the shader patches of the original. */
@@ -179,8 +176,7 @@ export function createNatureProps(
         const solids = solidPropInstances(requireMap(mapId));
         const decor = decorPropInstances(requireMap(mapId));
         const spare = obstacleSlots(mapId);
-        // One heightfield per map, shared by its regions, so a prop stands on the same ground in each.
-        const terrainGrid = mapGround(mapId);
+        // Props are placed once per map; `applyRegion` stands them on the active region's ground.
         props.forEach((prop, i) => {
           // A big kind draws the instances the sim also has as colliders; the rest draw the
           // decoration `content/maps` keeps.
@@ -197,7 +193,7 @@ export function createNatureProps(
               matrices,
               j * MATRIX_FLOATS,
               s.x,
-              terrainGrid === null ? 0 : sampleTerrain(terrainGrid, s.x, s.z),
+              0,
               s.z,
               s.yaw,
               s.scale,
@@ -272,6 +268,17 @@ export function createNatureProps(
       return;
     }
     const authored = requireMap(active).regions.get(region.id) ?? region;
+    // The scatter is shared by a map's regions; each region stands it on its own ground.
+    const ground = regionGround(authored);
+    for (const kind of set.kinds.values()) {
+      for (let i = 0; i < kind.kept; i += 1) {
+        const at = i * MATRIX_FLOATS;
+        kind.matrices[at + 13] =
+          ground === null
+            ? 0
+            : sampleTerrain(ground, kind.matrices[at + 12]!, kind.matrices[at + 14]!);
+      }
+    }
     const slots = new Map<string, number>();
     const boxes = new Map(authored.obstacles.map((o) => [o.id, o.aabb]));
     for (const m of obstacleModelsOf(

@@ -3418,3 +3418,10 @@
 - **Date:** 2026-12-13. **Source:** owner report (the 根心 boss struck a direction the player was not in).
 - **Decision:** The sim never writes a boss row's `rotY`; a boss move lands along the row's `facingX/Z` (it tracks the player through the first half of the wind-up, then locks). The published attack row used `rotY` (always 0), so the ground tell always pointed +Z while the damage went along the locked aim. The row's yaw is now `atan2(facingX, facingZ)`, and the boss model turns with the strike during its wind-up. Sim aim and damage are unchanged, so no hash or balance pin moves.
 - **Reversal:** revert the commit.
+
+## D-675: The Rootheart Sanctum is a bowl with its own heightfield
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): remodel the 根心聖所 map with terrain like the new maps. **Amends:** `07` §7.3 ("boss arena kept flat-centred") only in what is outside the fight.
+- **Decision:** `region_rootheart_sanctum` (90 m) carries its own 47 × 47 heightfield (`terrain-sanctum.ts`, baked by `tools/gen-terrain.mjs` from the region's own boxes): level to 30 m from the centre, rising to about 4 m toward the corners. It is flat under every pillar, root wall, rim platform and ramp, around the player start and the four rim spawn anchors, so the boss fight, the six spike clusters and the authored geometry are unchanged. The sim is XZ based, so the boss and the fight rules do not change.
+- **Render:** the shared prop scatter is stood on the active region's own ground on every region change (it used the map's heightfield for all regions). The camera rig keeps the eye above the heightfield, region hazard decals ride the highest ground under their footprint, and blob shadows tilt to the slope.
+- **Reversal:** remove `terrain` from the region and delete `terrain-sanctum.ts`.
