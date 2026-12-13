@@ -1,61 +1,27 @@
-# HORDEN in Docker. The serving services use host networking: they listen
-# directly on the host's ports, with no port mapping. Set HORDEN_HOST=0.0.0.0
-# to listen on every host interface instead of loopback only, and
-# HORDEN_ALLOWED_HOSTS to the hostnames a reverse proxy forwards.
+# HORDEN in Docker: the released production image from the GitHub Container Registry.
+#
+#   docker compose up -d                                             newest release (pulls :latest)
+#   docker compose -f compose.yml -f compose-dev.yml up -d --build   local build of this checkout
+#
+# `compose-dev.yml` builds the image from this checkout instead and adds the hot-reload dev
+# server and the CI check services (README "Docker"). The image is private while the repository
+# is: run `docker login ghcr.io` once with a token that has `read:packages`.
+#
+# The serving services use host networking: they listen directly on the host's ports, with no
+# port mapping. Set HORDEN_HOST=0.0.0.0 to listen on every host interface instead of loopback
+# only, and HORDEN_ALLOWED_HOSTS to the hostnames a reverse proxy forwards.
 name: horden
 
-x-image: &image
-  build:
-    context: .
-    target: dev
-  image: horden-dev
-
 services:
-  # Vite dev server with hot reload; the source is bind-mounted. It runs `pnpm install --frozen-lockfile` on every start.
-  dev:
-    <<: *image
-    network_mode: host
-    environment:
-      HORDEN_HOST: ${HORDEN_HOST:-127.0.0.1}
-      HORDEN_DEV_PORT: ${HORDEN_DEV_PORT:-5173}
-      HORDEN_ALLOWED_HOSTS: ${HORDEN_ALLOWED_HOSTS:-}
-    volumes:
-      - .:/app
-      # The image's own Linux node_modules, kept apart from the host's copy.
-      - dev_node_modules:/app/node_modules
-
-  # Production bundle built into the image and served by Vite preview.
-  preview:
-    build:
-      context: .
-      target: preview
-    image: horden-preview
+  # The production bundle served by Vite preview (`Dockerfile` target `preview`), as released by
+  # `.github/workflows/release.yml`. HORDEN_IMAGE pins another image, e.g.
+  # ghcr.io/ckw1206/horden:0.1.0; `pull_policy: always` fetches the tag again on every `up`.
+  horden:
+    image: ${HORDEN_IMAGE:-ghcr.io/ckw1206/horden:latest}
+    pull_policy: always
+    restart: unless-stopped
     network_mode: host
     environment:
       HORDEN_HOST: ${HORDEN_HOST:-127.0.0.1}
       HORDEN_PREVIEW_PORT: ${HORDEN_PREVIEW_PORT:-4173}
       HORDEN_ALLOWED_HOSTS: ${HORDEN_ALLOWED_HOSTS:-}
-
-  # CI job `check`: typecheck, lint, headless tests, determinism gate, build.
-  # Runs on the image's copy of the source, like a clean checkout. It serves
-  # nothing to the host, so it stays on the default network and its own servers
-  # cannot collide with the dev or preview ports.
-  check:
-    build:
-      context: .
-      target: check
-    image: horden-check
-    profiles: [check]
-
-  # CI job `browser`: Playwright suite and feel-harness test in headless Chromium.
-  browser:
-    build:
-      context: .
-      target: check
-    image: horden-check
-    profiles: [check]
-    command: ["sh", "-c", "pnpm run test:browser && pnpm run test:feel"]
-    shm_size: 1gb
-
-volumes:
-  dev_node_modules:
