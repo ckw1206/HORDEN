@@ -54,6 +54,12 @@ export interface RunTapeHeader {
   readonly creatureId: string;
   readonly mapId?: string;
   readonly challengeId?: string;
+  /**
+   * Players in the run; absent means 1 (every tape recorded before co-op). Only 1 is accepted
+   * until the per-player event body lands with the lockstep prototype (D3), so a co-op tape
+   * cannot be mistaken for a solo run and enter the leaderboards.
+   */
+  readonly playerCount?: number;
   readonly reduceMotion: boolean;
   /** The class's equipped gear at launch (`R-23.15`); folded by the replay like the client. */
   readonly gear: readonly GearLevelled[];
@@ -278,6 +284,9 @@ function parseHeader(json: string): RunTapeHeader {
       throw new TapeFormatError("header.nodes entry");
     }
     nodes[id] = rank;
+  }
+  if (raw.playerCount !== undefined && raw.playerCount !== 1) {
+    throw new TapeFormatError("header.playerCount: co-op tapes are not supported yet");
   }
   const mapId = optStr("mapId");
   const challengeId = optStr("challengeId");

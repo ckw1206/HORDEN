@@ -3449,3 +3449,11 @@
 - **Moved:** the xplat survival pins (seeds 4, 7, 8, 10, re-recorded on linux/amd64), the Gauntlet mid-build win seed of `challenge-reward` (6 to 1) and the Ashen Highlands gate seed (5 to 6, the only one of 1 to 20 that reaches region 3).
 - **Not built:** a new sim effect per skill (an explosion on impact, a spreading poison cloud): the Normal band has no headroom for one.
 - **Reversal:** revert the commit; level 2 returns to +20% and level 5 to +35%.
+
+## D-679: Co-op is deterministic lockstep; the net core and tape header land first
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): co-op backend groundwork, plan `next-phase/03-coop-backend`. **Supersedes:** nothing; refines R-1.3's "co-op out of MVP" only as groundwork, no player-facing feature.
+- **Decision:** co-op (2 to 4 players) is lockstep with input delay, not a server-authoritative sim: every client runs the deterministic sim and only inputs travel. `services/net` holds the pure core: a byte codec (inputs quantised to wire precision so a player's own input equals what peers see), a `Transport` interface with a seeded in-memory loopback (latency, jitter, loss), and `LockstepSession` (input delay 6 ticks, adaptive 4 to 12 by `suggestInputDelay`; stall, never rollback; disconnect after 30 failed attempts; a state-hash exchange every 60 ticks that freezes the session on mismatch). It imports only `core`, and only `app` may import it (depcruise `net-no-sim`, `net-app-only`). The run tape header gains an optional `playerCount` (absent means 1); the decoder accepts only 1 until the per-player event body lands, so no co-op tape can enter the leaderboards.
+- **Not built (owed):** the sim's N-player state (`players[]`, per-player XP and level-up queue, enemy targeting, loot pickup), a real transport (WebRTC data channel with Realtime signalling), the lobby tables and RPCs (D2), the per-player tape body, the two-engine determinism proof, and all UI.
+- **Why not server-authoritative:** 250 enemies at 20 Hz is tens of KB/s per room and one sim per room on the runners, plus a prediction layer that does not exist.
+- **Reversal:** delete `src/services/net`, the two depcruise rules and the header field; nothing else reads them.
