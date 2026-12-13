@@ -198,7 +198,7 @@ Open items that stay with the owner: sign-in prompt placement (camp screen only 
 - `SaveService` gained `exportRecord`, `listCharacterIds` and `applyRemote`. `applyRemote` validates the downloaded envelope with the same attempt pipeline a local load uses, writes it through `writeRecordWithRotation` (so the replaced local copy becomes the backup), then reinstalls the cache.
 - Configuration is `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. When either is unset, cloud save is disabled and the game behaves as before.
 - UI: `src/ui/settings/cloud-panel.tsx` adds the Cloud save block to the Settings tab's Progress section (sign-in, status, sync now, sign out, delete my cloud data, privacy link) and `CloudConflictDialog`, mounted in the hub shell so it shows wherever the player is. The UI sees only the `CloudPort` of `cloud-view.ts`; `src/app/cloud/` implements it. Reconcile runs at boot, on sign-in and on "Sync now"; uploads run 15 seconds after a local profile change and every 60 seconds; nothing runs while a run is live. Settings and records re-read after a download.
-- `public/privacy.html` is draft text for the owner to review; its contact line is a placeholder.
+- `public/privacy.html` is draft text for the owner to review. Owner and contact (owner, 2026-12-13): KyleLabs Co., service@kylelabs.site; the pages' other placeholders are still open.
 - The Noto Sans TC subset was rebuilt for the new zh-Hant strings (same upstream file, hash recorded in `public/fonts/README.md`).
 
 ---
