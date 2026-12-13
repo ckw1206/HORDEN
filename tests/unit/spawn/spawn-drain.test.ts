@@ -17,6 +17,7 @@
  * cannot distinguish a working drain from an inert director.
  */
 
+import { LIVE_TUNING } from "@/content/tuning";
 import { describe, expect, it } from "vitest";
 import type { InputFrame } from "@/core/input";
 import { MAX_ENEMIES_ALIVE, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
@@ -57,6 +58,12 @@ function enemyCount(harness: SimHarness): number {
   while (!iterator.next().done) count += 1;
   return count;
 }
+
+/**
+ * The rate this fixture measures the cap at. Hard reaches `MAX_ENEMIES_ALIVE` only above the shipped
+ * `SPAWN_BASE_RATE` now that the ring spawns on the player, and the cap, not the rate, is the subject.
+ */
+const CAP_TEST_SPAWN_RATE = 0.8;
 
 describe("the spawn drain realises requests as entities", () => {
   it("the Enemy store exists in a live world and exposes the fold surface", () => {
@@ -203,7 +210,13 @@ describe("the spawn drain realises requests as entities", () => {
     // spawns — and the banked budget sits clamped at `SPAWN_BUDGET_BACKLOG_MAX`.
     const player = playerHandleOf(h.sim.world);
     if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
-    while (h.sim.world.tick < 9900) h.step(1, TAPE);
+    const rate = LIVE_TUNING.spawnBaseRate;
+    LIVE_TUNING.spawnBaseRate = CAP_TEST_SPAWN_RATE;
+    try {
+      while (h.sim.world.tick < 9900) h.step(1, TAPE);
+    } finally {
+      LIVE_TUNING.spawnBaseRate = rate;
+    }
 
     expect(enemyCount(h), "the population must reach R-11.14's cap in a live run").toBe(
       MAX_ENEMIES_ALIVE,

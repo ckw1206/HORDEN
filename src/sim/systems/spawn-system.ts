@@ -349,6 +349,9 @@ export const SpawnSystem: SystemDef = {
     // no config member, and inventing one to re-read a value the state already
     // owns would create a second source of truth for the mode.
     worldView.runTimeS = world.run.runTimeS;
+    // `R-11.15`: the ring is centred on the player, so the director reads the live position.
+    worldView.playerX = world.progression.playerX;
+    worldView.playerZ = world.progression.playerZ;
     // `R-11.5`'s level term is read here, at order 300, and `run.level` is
     // incremented by `ExperienceSystem` at order 1125 — so this assignment sees
     // **last** tick's level, one tick stale. That is the same ordering class as

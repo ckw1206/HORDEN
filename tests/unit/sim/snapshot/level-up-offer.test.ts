@@ -4,7 +4,7 @@
  * generator returned — the one the `LevelUpOffered` event carried — and a
  * candidate chosen from it is accepted by `deliverLevelUpSelection`.
  *
- * Basis: seed 2 under `campaignTape` opens its first level-up screen near tick
+ * Basis: seed 1 under `campaignTape` opens its first level-up screen near tick
  * 1334 (measured in `ui-projection.test.ts`); this test locates it by watching
  * state, so a different tick would still pass.
  */
@@ -19,7 +19,7 @@ import type { ChoiceCandidate, GameEvent } from "@/core/events";
 import type { InputFrame } from "@/core/input";
 import type { UpgradeDefId } from "@/core/ids";
 
-const SEED = 2;
+const SEED = 1;
 
 function run(): SimHarness {
   return makeSim({

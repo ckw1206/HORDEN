@@ -49,9 +49,10 @@ import type { InputFrame } from "@/core/input";
  * nothing dies inside the wave window at all, so neither HP nor XP changes by
  * N and the HP-or-XP check sees nobody. At the spawn base rate (R-11.13,
  * D-569) seed 9 is the lowest of seeds 1 to 30 on which every check of this
- * test holds (9, 10, 12, 15, 16, 17, 18, 19, 23, 24, 25 and 28 do).
+ * test holds (9, 10, 12, 15, 16, 17, 18, 19, 23, 24, 25 and 28 do). Re-scanned after the spawn ring
+ * began following the player (SPAWN_BASE_RATE 0.45): seeds 1 and 2 fail, seed 3 holds.
  */
-const SEED = 10;
+const SEED = 3;
 
 /** R-1.6 × R-1.1: one wave, in ticks. */
 const N = WAVE_DURATION_S * TICKS_PER_SECOND;
