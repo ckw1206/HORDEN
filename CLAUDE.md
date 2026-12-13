@@ -48,3 +48,8 @@ once before the combined PR.
 4. **Backlog:** a central `AssetLoader` that configures `MeshoptDecoder`, applies the toon + rim shader automatically and
    enforces explicit disposal (`disposeHierarchy`). Today loading is spread across `render/models/gltf.ts`, nature props and
    effects; this is a separate small refactor, not part of the VFX work.
+
+## Skills
+
+`.claude/skills/ponytail/` (vendored, see its `SOURCE.md`) is the lazy-senior-dev skill: smallest complete change,
+reuse before writing. It never overrides the rules in this file or `AGENTS.md` (tests, decision ids, VFX/art decisions).
