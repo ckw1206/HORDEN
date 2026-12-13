@@ -222,19 +222,14 @@ export function PauseMenuView(props: {
       </section>
 
       {step === "settings" && props.settings !== undefined ? (
-        <section className="hz-window hz-pause-settings" data-testid="pause-settings-window">
-          <div className="hz-window-bar">
-            <h2 className="hz-window-title">{t.settings}</h2>
-          </div>
-          <div className="hz-window-body">
-            <SettingsOverlay
-              store={props.settings.store}
-              port={props.settings.port}
-              onBack={() => actions.closeSettings()}
-              {...(props.registerFocus === undefined ? {} : { registerBack: props.registerFocus })}
-            />
-          </div>
-        </section>
+        <div className="hz-pause-settings" data-testid="pause-settings-window">
+          <SettingsOverlay
+            store={props.settings.store}
+            port={props.settings.port}
+            onBack={() => actions.closeSettings()}
+            {...(props.registerFocus === undefined ? {} : { registerBack: props.registerFocus })}
+          />
+        </div>
       ) : null}
 
       {step !== "settings" ? (
