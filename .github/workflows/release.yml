@@ -59,6 +59,8 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
+          # Without it release-please reads the default branch, `dev`.
+          target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
