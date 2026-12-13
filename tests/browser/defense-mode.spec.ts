@@ -42,6 +42,7 @@ test.describe("@Defense Vigil of Solenne", () => {
     await expect(page.getByTestId("goddess-bar")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("altar")).toBeVisible();
     await page.waitForTimeout(2_000);
+    await page.keyboard.down("s"); await page.waitForTimeout(1800); await page.keyboard.up("s");
     await shot(page, "defense-prep.png");
     await page.keyboard.press("Enter");
     await page.waitForTimeout(25_000);
