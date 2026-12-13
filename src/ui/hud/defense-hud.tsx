@@ -114,6 +114,21 @@ export function GoddessBar({ view, t }: { view: DefenseUiView; t: DefenseStrings
           </span>
         </div>
       ) : null}
+      {view.carried > 0 ? (
+        <div className="hz-def-obj" role="status" data-testid="defense-carry">
+          {fill(t.carrying, { n: view.carried })}
+        </div>
+      ) : null}
+      {view.anchorsLeft > 0 ? (
+        <div className="hz-def-obj hz-def-obj-warn" role="status" data-testid="defense-eclipse">
+          {fill(t.eclipse, { n: view.anchorsLeft })}
+        </div>
+      ) : null}
+      {view.braziersLit > 0 ? (
+        <div className="hz-def-obj" data-testid="defense-braziers">
+          {fill(t.braziers, { n: view.braziersLit })}
+        </div>
+      ) : null}
       {view.heroDownSeconds > 0 ? (
         <div className="hz-def-down" role="status" data-testid="hero-down">
           {fill(t.heroDown, { s: view.heroDownSeconds })}

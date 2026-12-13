@@ -50,10 +50,19 @@ function isSyncable(save: unknown): save is CloudSaveStore & {
   );
 }
 
+/** Container settings from `runtime-config.js` win over the values baked in at build time. */
+function readEnv(): Record<string, string | undefined> {
+  const runtime = (globalThis as { __HORDEN_ENV__?: Record<string, string | undefined> })
+    .__HORDEN_ENV__;
+  const built = import.meta.env as Record<string, string | undefined>;
+  return {
+    VITE_SUPABASE_URL: runtime?.VITE_SUPABASE_URL || built.VITE_SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: runtime?.VITE_SUPABASE_ANON_KEY || built.VITE_SUPABASE_ANON_KEY,
+  };
+}
+
 export function startCloudSave(deps: StartCloudSaveDeps): CloudController | undefined {
-  const config = readCloudConfig(
-    deps.env ?? (import.meta.env as Record<string, string | undefined>),
-  );
+  const config = readCloudConfig(deps.env ?? readEnv());
   if (config === undefined || !isSyncable(deps.save)) return undefined;
   const save = deps.save;
   const client = createSupabaseClient(config);

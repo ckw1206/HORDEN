@@ -7,7 +7,13 @@ import { BRANCHES, DEFENSE, TIER_COSTS } from "@/content/defense";
 import { roundPlan } from "@/content/defense";
 import type { DefenseUiView } from "@/core/contracts";
 import type { Sim } from "@/sim";
-import { buyRefusal, kindlingCost, kindlingRefusal, prepSecondsLeft } from "@/sim/defense";
+import {
+  buyRefusal,
+  kindlingCost,
+  kindlingRefusal,
+  prepSecondsLeft,
+  brazierLit,
+} from "@/sim/defense";
 import { enemiesAlive } from "@/sim/spawn";
 
 export function buildDefenseView(sim: Sim): DefenseUiView | null {
@@ -17,8 +23,15 @@ export function buildDefenseView(sim: Sim): DefenseUiView | null {
   const tick = sim.world.tick;
   let lanes = 0;
   for (const l of plan.lanes) lanes |= 1 << l;
+  // A batch the round loop releases is written as spawn requests at the end of a tick and becomes
+  // enemies at the start of the next, so between ticks it is in neither `planned - released` nor
+  // `enemiesAlive`. Counting the queued requests keeps the number from dipping and coming back on
+  // every batch: it starts at the round's total and falls only as monsters die.
+  const queued = sim.spawnScratch.requests.count;
   const remaining =
-    s.phase === "ASSAULT" ? Math.max(0, s.planned - s.released) + enemiesAlive(sim.world) : 0;
+    s.phase === "ASSAULT"
+      ? Math.max(0, s.planned - s.released) + queued + enemiesAlive(sim.world)
+      : 0;
   return {
     phase: s.phase,
     round: s.round,
@@ -45,6 +58,9 @@ export function buildDefenseView(sim: Sim): DefenseUiView | null {
     kindle: s.phase === "KINDLE",
     roundsCleared: s.roundsCleared,
     devotionEarned: Math.floor(s.devotionEarned),
+    carried: Math.floor(s.carried),
+    anchorsLeft: s.anchorsLeft,
+    braziersLit: [0, 1, 2, 3].filter((lane) => brazierLit(s, lane, tick)).length,
     live: sim.world.run.phase === "RUN_ACTIVE",
   };
 }
@@ -69,6 +85,9 @@ export function defenseViewKey(v: DefenseUiView | null): string {
     v.vow,
     v.omen,
     v.heroDownSeconds,
+    v.carried,
+    v.anchorsLeft,
+    v.braziersLit,
     v.live ? 1 : 0,
   ].join("|");
 }

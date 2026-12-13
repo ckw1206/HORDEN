@@ -64,6 +64,7 @@ import {
   type RenderSnapshot,
 } from "@/core/contracts";
 import { GODDESS, roundPlan } from "@/content/defense";
+import { MAX_MARKS, fillMarks } from "../defense";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE, idx } from "@/core/ecs";
 import { secondsToTicks } from "@/core/time";
@@ -82,6 +83,7 @@ import type { EnemyAiRecord } from "../ai/enemy-ai-core";
 import { baseArchetypeCode } from "../combat";
 import { POOL_CAPACITIES } from "../ecs/pools";
 import { PORTAL_TOTAL_TICKS } from "../stage";
+import { boltRangeM } from "../defense";
 import type { Projectile } from "../combat";
 import type { OrbState } from "../progression";
 import type { LootPickup } from "../loot";
@@ -1066,8 +1068,11 @@ function fillDefenseView(sim: Sim, out: RenderSnapshot): void {
       domeOn: false,
       tiers: [0, 0, 0, 0],
       sanctuaryR: 6,
+      boltRangeM: 0,
       gateR: 50,
       lanesMask: 1,
+      marks: new Float32Array(MAX_MARKS * 4),
+      markCount: 0,
     } as { -readonly [K in keyof DefenseRenderView]: DefenseRenderView[K] });
   view.x = d.gx;
   view.z = d.gz;
@@ -1084,8 +1089,10 @@ function fillDefenseView(sim: Sim, out: RenderSnapshot): void {
   view.domeOn = sim.world.tick < d.domeUntil;
   view.tiers = d.tiers;
   view.sanctuaryR = GODDESS_SANCTUARY_R;
+  view.boltRangeM = boltRangeM(d);
   view.gateR = d.gateR;
   view.lanesMask = defenseLanesMask(d.round, d.players);
+  view.markCount = fillMarks(d, sim.world.tick, view.marks);
   out.defense = view;
 }
 

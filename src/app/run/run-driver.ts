@@ -64,6 +64,7 @@ import {
 } from "./hit-flash-sink";
 import { createPresentationGate, type PresentationGate } from "./presentation-hold";
 import { createMinimapProjector, type MinimapProjector } from "./minimap";
+import { altarToTape } from "../replay/altar-codec";
 import { buildDefenseView, defenseViewKey } from "./defense-view";
 import { createReactionProjector, type ReactionProjector } from "./reactions";
 import { copyProjection } from "./projection-copy";
@@ -318,6 +319,10 @@ export function createRunDriver(
     skipLevelUp() {
       current?.recorder?.command({ op: "skip" });
       innerBridge.skipLevelUp();
+    },
+    defense(command) {
+      current?.recorder?.command({ op: "altar", ...altarToTape(command) });
+      innerBridge.defense?.(command);
     },
   };
 

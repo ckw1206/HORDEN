@@ -6,7 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { loadRunContent, createRunSim } from "@/app/run/create-run-sim";
 import { stepSimulation } from "@/sim";
-import { DEFENSE } from "@/content/defense";
+import { DEFENSE, defenseBosses } from "@/content/defense";
+import { bossEncountersFor } from "@/sim/boss";
 import { defenseHash } from "@/sim/defense/state";
 import { enemiesAlive } from "@/sim/spawn/spawn-drain";
 import type { InputFrame } from "@/core/input";
@@ -109,6 +110,43 @@ describe("defense run", () => {
     expect(sim.defense!.heroDownUntil).toBe(-1);
     expect(health.peek(handle)!.health).toBeGreaterThan(1);
     expect(sim.world.run.phase).toBe("RUN_ACTIVE");
+  });
+
+  it("monsters that reach the hero hurt him (D-683)", () => {
+    const sim = boot(61);
+    const health = sim.world.stores.byName.get("Health") as {
+      peek(h: number): { health: number; maxHealth: number } | undefined;
+    };
+    const player = sim.world.stores.byName.get("Player") as {
+      forEachRow(fn: (i: number) => void): void;
+    };
+    let handle = -1;
+    player.forEachRow((i) => {
+      handle = i;
+    });
+    let lowest = 1;
+    for (let t = 0; t < 7000 && sim.defense!.heroDeaths === 0; t += 1) {
+      stepSimulation(sim, 1, IDLE);
+      const h = health.peek(handle)!;
+      lowest = Math.min(lowest, h.health / h.maxHealth);
+    }
+    expect(lowest < 1 || sim.defense!.heroDeaths > 0).toBe(true);
+  });
+
+  it("a tenth round brings a real boss, later ones more (D-683)", () => {
+    expect(defenseBosses(5)).toEqual([]);
+    expect(defenseBosses(10)).toEqual(["guardian_rootbeast"]);
+    expect(defenseBosses(20)).toEqual(["guardian_rootbeast", "finalboss_rootheart"]);
+    expect(defenseBosses(30).length).toBe(3);
+    const sim = boot(71);
+    run(sim, 30);
+    const d = sim.defense!;
+    d.round = 10;
+    d.phase = "PREP";
+    d.phaseTicks = DEFENSE.prepS * 60 - 2;
+    run(sim, 10);
+    expect(d.phase).toBe("ASSAULT");
+    expect(bossEncountersFor(sim.world).length).toBe(1);
   });
 
   it("wins when the final round is cleared and the victory is banked", () => {

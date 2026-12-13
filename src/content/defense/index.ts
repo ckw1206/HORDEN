@@ -49,7 +49,10 @@ export const DEFENSE = {
 export const GODDESS = {
   baseMaxHp: 1500,
   /** Her body radius for reach tests, metres. */
-  radiusM: 1.4,
+  /** Her body, metres: the dais and robe (the model is drawn about 3.4 m across to its edge). */
+  radiusM: 3.4,
+  /** Monsters stop this far outside her body, so they never overlap the robe. */
+  standoffM: 0.4,
   /** Pull radius: every monster inside it walks to her instead of the hero. */
   pullRadiusM: 400,
   /** The sanctuary ring: heroes inside it regenerate. */
@@ -59,13 +62,13 @@ export const GODDESS = {
   /** Prep: she restores this fraction of her max health and her ward refills. */
   prepHealFraction: 0.35,
   /** Dawnbolt: nearest monster in range. */
-  boltRangeM: 14,
-  boltDamage: 24,
-  boltIntervalS: 0.8,
+  boltRangeM: 11,
+  boltDamage: 18,
+  boltIntervalS: 1,
   /** Radiant Pulse: area damage around her, cooldown and radius. */
-  pulseIntervalS: 12,
+  pulseIntervalS: 14,
   pulseRadiusM: 6,
-  pulseDamage: 45,
+  pulseDamage: 30,
   /** A monster hits her no faster than this, seconds. */
   hitIntervalS: 1.2,
   /** Scales a monster's per-hit damage into goddess damage (hero scale is far lower). */
@@ -82,6 +85,47 @@ export const GODDESS = {
   reviveBaseS: 8,
   revivePerDeathS: 2,
   reviveCapS: 20,
+} as const;
+
+/** The objectives and enemy variants that give the vigil its variety (D-683). */
+export const FIELD = {
+  /** Breaker: a bulwark that hits her hard and is slow to fall; replaces some bulwarks from round 6. */
+  breakerFromRound: 6,
+  breakerChance: 0.5,
+  breakerHpMult: 1.6,
+  breakerGoddessMult: 3,
+  /** Wisp: a skitter that arrives off the lanes and dodges her bolt unless close. */
+  wispFromRound: 8,
+  wispChance: 0.4,
+  wispHpMult: 0.6,
+  wispRingM: 40,
+  wispBoltBlindM: 5,
+  /** Ember Offerings: dropped by elites and bosses, carried to the dais before they gutter. */
+  offeringBase: 25,
+  offeringPerRound: 5,
+  offeringDecayPerS: 0.05,
+  offeringMax: 6,
+  offeringNearM: 9,
+  offeringFarM: 18,
+  pickupM: 2.2,
+  carryDecayPerS: 0.02,
+  /** Lane Braziers: hold one to light it; a lit brazier burns monsters walking past. */
+  brazierInwardFrac: 0.55,
+  brazierHoldTicks: 120,
+  brazierHoldRadiusM: 3,
+  brazierLitS: 25,
+  brazierBurnRadiusM: 4.5,
+  brazierBurnDamage: 12,
+  brazierBurnEveryTicks: 30,
+  /** Eclipse: on these rounds anchors darken three lanes; she is exposed until all are sealed. */
+  eclipseRounds: [10, 20] as readonly number[],
+  eclipseAnchors: 3,
+  eclipseHoldTicks: 180,
+  eclipseBoltScale: 0.5,
+  eclipseAnchorFrac: 0.45,
+  eclipseHoldRadiusM: 3.2,
+  eclipseGoddessDamageMult: 1.3,
+  eclipseDevotion: 60,
 } as const;
 
 export type BranchId = "radiance" | "aegis" | "bounty" | "grace";
@@ -239,9 +283,9 @@ function lanesFor(round: number): readonly number[] {
   return [0, 1, 2, 3];
 }
 
-/** `D(round)`: 0.8 at round 1, +0.26 per round, clamped; endless rounds keep climbing to 6. */
+/** `D(round)`: 0.8 at round 1, +0.2 per round, clamped; endless rounds keep climbing to 6. */
 export function roundDifficulty(round: number): number {
-  const d = 0.8 + 0.26 * (round - 1);
+  const d = 0.8 + 0.2 * (round - 1);
   return d < 0.8 ? 0.8 : d > 6 ? 6 : d;
 }
 
@@ -263,4 +307,18 @@ export function roundPlan(round: number, players = 1): RoundPlan {
     boss,
     parS: Math.round(40 + 1.5 * count),
   };
+}
+
+/**
+ * The real bosses of a round (D-683): none except every tenth round, which brings one boss per ten
+ * rounds reached, alternating the Rootbeast and the Rootheart, so later boss rounds hold more of
+ * them. The mini-boss of every fifth round is the promoted Stormshell the round plan already names.
+ */
+export function defenseBosses(round: number): readonly string[] {
+  if (round < 10 || round % 10 !== 0) return [];
+  const out: string[] = [];
+  for (let k = 1; k <= round / 10; k += 1) {
+    out.push(k % 2 === 0 ? "finalboss_rootheart" : "guardian_rootbeast");
+  }
+  return out;
 }

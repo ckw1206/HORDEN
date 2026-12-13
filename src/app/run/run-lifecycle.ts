@@ -350,8 +350,6 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
           recordRun: (runSeed: number) => {
             if (started === null || currentRunDevTap() !== null) return null;
             const { setup } = started;
-            // D-682: the altar's commands are not on the tape yet, so a defense run is not recorded.
-            if (setup.mode === "defense") return null;
             return {
               contentVersion: (deps.content ?? loadRunContent()).contentVersion,
               build: deps.build ?? "dev",

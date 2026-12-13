@@ -21,17 +21,31 @@ import {
   GODDESS,
   OMENS,
   VOWS,
+  defenseBosses,
   roundPlan,
   type RoundPlan,
+  FIELD,
 } from "@/content/defense";
 import { loadRegion } from "@/content/maps";
 import { idx } from "@/core/ecs";
+import { sinCosOf, type SinCos } from "@/core/math";
 import type { EnemyDefId } from "@/core/ids";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim } from "../bootstrap";
 import { baseArchetypeCode } from "../combat";
 import { setInvulnerable } from "../combat";
 import { aiRecordsFor } from "../ai/enemy-ai-registry";
+import {
+  beginEclipse,
+  brazierLit,
+  brazierX,
+  brazierZ,
+  dropOffering,
+  eclipseOn,
+  endRoundField,
+  LANES,
+  stepField,
+} from "../defense/field";
 import { setGoddessPull } from "../defense/pull";
 import { deriveStats, roundMultipliers } from "../defense/effects";
 import { NO_TICK, type DefenseState } from "../defense/state";
@@ -39,6 +53,7 @@ import { playerHandleOf, healPlayer } from "../player";
 import { Promotion } from "../spawn/elite-promotion";
 import { SPAWN_MAX_SPAWNS_PER_TICK } from "../spawn/spawn-director";
 import { enemiesAlive } from "../spawn/spawn-drain";
+import { launchDefenseBoss } from "./boss-start-system";
 import { healthStoreFor } from "./health-system";
 import { queueStatusDamage } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -53,6 +68,9 @@ const GATE_DZ = [1, 0, -1, 0] as const;
 const RELEASE_EVERY_TICKS = 30;
 const RELEASE_BATCHES = Math.round((DEFENSE.spawnWindowS * TICKS_PER_SECOND) / RELEASE_EVERY_TICKS);
 
+/** Closest a monster may stand to her centre, metres. */
+const STOP_M = GODDESS.radiusM + GODDESS.standoffM;
+const SC: SinCos = { sin: 0, cos: 1 };
 const point = { x: 0, z: 0 };
 
 /** The def id and reach of each enemy-store archetype code, computed once. */
@@ -65,6 +83,7 @@ const BASE_DAMAGE_BY_CODE: readonly number[] = ENEMY_DEFS.map((d) => d.stats.dam
 
 interface TransformXZ {
   xzOf(index: number, out: { x: number; z: number }): boolean;
+  moveTo?(index: number, x: number, z: number): void;
 }
 
 /** The goddess's world position, set from the loaded region on the first tick. */
@@ -82,7 +101,7 @@ function placeGoddess(sim: Sim, s: DefenseState): void {
   s.goddessHp = d.maxHp;
   const run = sim.world.progression;
   run.playerX = s.gx;
-  run.playerZ = s.gz + 4;
+  run.playerZ = s.gz + 5.5;
 }
 
 function totalKills(sim: Sim): number {
@@ -123,6 +142,8 @@ function collectKillDevotion(sim: Sim, s: DefenseState, elite: boolean): void {
   if (big > prevBig) {
     gain += (big - prevBig) * DEVOTION.eliteBonus * mult * (d.bossDouble ? 2 : 1);
     s.bigKillsSeen = big;
+    const events = sim.world.rng.STREAM_EVENT;
+    for (let k = prevBig; k < big; k += 1) dropOffering(s, events.nextFloat(), events.nextFloat());
   }
   s.devotion += gain;
   s.devotionEarned += gain;
@@ -148,7 +169,7 @@ function adjustedD(d: number, hpMult: number): number {
   return out > 6 ? 6 : out;
 }
 
-function startAssault(s: DefenseState): void {
+function startAssault(sim: Sim, s: DefenseState): void {
   const plan = roundPlan(s.round, s.players);
   const m = roundMultipliers(s, plan.elite);
   s.phase = "ASSAULT";
@@ -157,6 +178,8 @@ function startAssault(s: DefenseState): void {
   s.planned = Math.max(1, Math.round(plan.count * m.count));
   s.releaseTicks = 0;
   s.vowOffer = [];
+  beginEclipse(s);
+  for (const id of defenseBosses(s.round)) launchDefenseBoss(sim, id, plan.d);
 }
 
 /** Write up to one batch of spawn requests at the lane gates. */
@@ -177,20 +200,51 @@ function releaseBatch(sim: Sim, s: DefenseState, plan: RoundPlan): void {
     const sz = rng.nextFloat() * 2 - 1;
     let archetype = DEFENSE_ARCHETYPES[pickArchetype(plan, rng.nextFloat())] as string;
     let promotion: number = Promotion.None;
+    // D-683: Breakers and Wisps are variants of the bulwark and the skitter, told apart by the
+    // spawn-anchor flag the enemy row carries.
+    let variant = false;
+    let variantHp = 1;
+    let wisp = false;
+    if (
+      archetype === "tank_bulwark" &&
+      s.round >= FIELD.breakerFromRound &&
+      rng.nextFloat() < FIELD.breakerChance
+    ) {
+      variant = true;
+      variantHp = FIELD.breakerHpMult;
+    } else if (
+      archetype === "fast_skitter" &&
+      s.round >= FIELD.wispFromRound &&
+      rng.nextFloat() < FIELD.wispChance
+    ) {
+      variant = true;
+      variantHp = FIELD.wispHpMult;
+      wisp = true;
+    }
     if (plan.boss && s.released < 1 + Math.floor(s.round / 10)) {
       archetype = "tank_bulwark";
       promotion = Promotion.Stormshell;
+      variant = false;
+      variantHp = 1;
+      wisp = false;
     } else if (plan.elite && s.released < 3 + Math.floor(s.round / 5)) {
       promotion = Promotion.Alpha;
     }
     requests.archetypeIds[i] = archetype as EnemyDefId;
-    requests.xs[i] = s.gx + GATE_DX[lane]! * s.gateR + sx * DEFENSE.gateScatterM;
+    if (wisp) {
+      // Off the lanes: a Wisp drifts in from any side, 40 m out.
+      const sc = sinCosOf((sx + 1) * Math.PI, SC);
+      requests.xs[i] = s.gx + sc.cos * FIELD.wispRingM + sz;
+      requests.zs[i] = s.gz + sc.sin * FIELD.wispRingM + sx;
+    } else {
+      requests.xs[i] = s.gx + GATE_DX[lane]! * s.gateR + sx * DEFENSE.gateScatterM;
+      requests.zs[i] = s.gz + GATE_DZ[lane]! * s.gateR + sz * DEFENSE.gateScatterM;
+    }
     requests.ys[i] = 0;
-    requests.zs[i] = s.gz + GATE_DZ[lane]! * s.gateR + sz * DEFENSE.gateScatterM;
     requests.costs[i] = 1;
     requests.promotions[i] = promotion;
-    requests.usedAnchor[i] = false;
-    requests.ds[i] = d;
+    requests.usedAnchor[i] = variant;
+    requests.ds[i] = variantHp === 1 ? d : adjustedD(plan.d, m.hp * variantHp);
     requests.count = i + 1;
     s.released += 1;
     n -= 1;
@@ -203,6 +257,7 @@ function hurtGoddess(sim: Sim, s: DefenseState, amount: number): void {
   const tick = sim.world.tick;
   if (tick < s.domeUntil) return;
   const d = deriveStats(s);
+  if (eclipseOn(s)) amount *= FIELD.eclipseGoddessDamageMult;
   let rest = amount;
   if (s.ward > 0) {
     const soak = Math.min(s.ward, rest);
@@ -244,6 +299,7 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
     { get(index: number): Record<string, number> | undefined } | undefined;
 
   const boltDue = tick >= s.boltTicks;
+  const boltScale = eclipseOn(s) ? FIELD.eclipseBoltScale : 1;
   const pulseDue = tick >= s.pulseTicks;
   const starfallDue = d.hasStarfall && tick >= s.starfallTicks;
   const range2 = d.boltRangeM * d.boltRangeM;
@@ -260,8 +316,22 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
     if (!transforms.xzOf(i, point)) continue;
     const dx = point.x - s.gx;
     const dz = point.z - s.gz;
-    const d2 = dx * dx + dz * dz;
-    if (boltDue && d2 <= nearestD2) {
+    let d2 = dx * dx + dz * dz;
+    // Monsters stop at the edge of her body: one pressed inside it is set back onto the ring.
+    if (d2 > 1e-6 && d2 < STOP_M * STOP_M && transforms.moveTo !== undefined) {
+      const k = STOP_M / Math.sqrt(d2);
+      point.x = s.gx + dx * k;
+      point.z = s.gz + dz * k;
+      transforms.moveTo(i, point.x, point.z);
+      d2 = STOP_M * STOP_M;
+    }
+    const row = enemyStore?.get(i);
+    const code = baseArchetypeCode(row?.["archetypeId"] ?? 0);
+    const variant = row?.["spawnAnchorIdx"] === 1;
+    const wispy = variant && DEF_ID_BY_CODE[code] === "fast_skitter";
+    // A Wisp slips her bolt unless it is nearly on her.
+    const blind = wispy && d2 > FIELD.wispBoltBlindM * FIELD.wispBoltBlindM;
+    if (boltDue && !blind && d2 <= nearestD2) {
       nearestD2 = d2;
       nearest = i;
       nearestIdx = i;
@@ -272,8 +342,18 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
     if (starfallDue && d2 <= (s.gateR + 12) * (s.gateR + 12)) {
       queueStatusDamage(world, rec.handle, 120, "Fire", false);
     }
+    // A lit brazier burns the monsters that walk past it.
+    if (tick % FIELD.brazierBurnEveryTicks === 0) {
+      for (let lane = 0; lane < LANES; lane += 1) {
+        if (!brazierLit(s, lane, tick)) continue;
+        const bx = point.x - brazierX(s, lane);
+        const bz = point.z - brazierZ(s, lane);
+        if (bx * bx + bz * bz <= FIELD.brazierBurnRadiusM * FIELD.brazierBurnRadiusM) {
+          queueStatusDamage(world, rec.handle, FIELD.brazierBurnDamage, "Fire", false);
+        }
+      }
+    }
     // A monster at her side hits her on its own timer.
-    const code = baseArchetypeCode(enemyStore?.get(i)?.["archetypeId"] ?? 0);
     const reach = REACH_BY_CODE[code] ?? 3;
     if (d2 <= reach * reach) {
       const next = s.nextHitTick.get(i) ?? 0;
@@ -284,7 +364,9 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
         const hit =
           base *
           GODDESS.hitDamageMult *
-          (GODDESS.damageMultByArchetype[archetype] ?? 1) *
+          (variant && archetype === "tank_bulwark"
+            ? FIELD.breakerGoddessMult
+            : (GODDESS.damageMultByArchetype[archetype] ?? 1)) *
           m.goddessDamage;
         hurtGoddess(sim, s, hit);
         if (d.thornsPct > 0)
@@ -301,7 +383,7 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
     if (nearest >= 0) {
       const rec = r[nearestIdx];
       if (rec !== undefined) {
-        queueStatusDamage(world, rec.handle, d.boltDamage, "Fire", false);
+        queueStatusDamage(world, rec.handle, d.boltDamage * boltScale, "Fire", false);
         s.boltSeq += 1;
         if (transforms.xzOf(nearestIdx, point)) {
           s.boltX = point.x;
@@ -351,8 +433,8 @@ function heroStep(sim: Sim, s: DefenseState): void {
   const d = deriveStats(s);
   const tick = world.tick;
   if (s.heroDownUntil !== NO_TICK) {
-    run.playerX = s.gx + 1.5;
-    run.playerZ = s.gz + 1.5;
+    run.playerX = s.gx + 3.5;
+    run.playerZ = s.gz + 3.5;
     run.playerVelX = 0;
     run.playerVelZ = 0;
     if (tick >= s.heroDownUntil) {
@@ -375,8 +457,8 @@ function heroStep(sim: Sim, s: DefenseState): void {
     s.heroDownUntil = tick + Math.round(secs * TICKS_PER_SECOND);
     record.health = 1;
     setInvulnerable(record, s.heroDownUntil + 1);
-    run.playerX = s.gx + 1.5;
-    run.playerZ = s.gz + 1.5;
+    run.playerX = s.gx + 3.5;
+    run.playerZ = s.gz + 3.5;
     hurtGoddess(sim, s, s.goddessMaxHp * 0.05);
     return;
   }
@@ -408,6 +490,7 @@ function clearRound(s: DefenseState, plan: RoundPlan): void {
   s.devotion += gain;
   s.devotionEarned += gain;
   s.roundsCleared = s.round;
+  endRoundField(s);
   if (d.clearHeal > 0) {
     s.goddessHp = Math.min(s.goddessMaxHp, s.goddessHp + s.goddessMaxHp * d.clearHeal);
   }
@@ -456,12 +539,19 @@ export function stepDefense(sim: Sim, s: DefenseState): void {
   const plan = roundPlan(s.round, s.players);
   const tick = sim.world.tick;
   heroStep(sim, s);
+  stepField(
+    s,
+    tick,
+    sim.world.progression.playerX,
+    sim.world.progression.playerZ,
+    s.heroDownUntil === NO_TICK,
+  );
   collectKillDevotion(sim, s, plan.elite);
   if (s.phase === "PREP") {
     if (s.phaseTicks === 0) beginPrep(sim, s);
     s.phaseTicks += 1;
     fightStep(sim, s, plan.elite);
-    if (s.phaseTicks >= DEFENSE.prepS * TICKS_PER_SECOND) startAssault(s);
+    if (s.phaseTicks >= DEFENSE.prepS * TICKS_PER_SECOND) startAssault(sim, s);
   } else if (s.phase === "ASSAULT") {
     s.phaseTicks += 1;
     if (s.released < s.planned && tick >= s.releaseTicks) {
