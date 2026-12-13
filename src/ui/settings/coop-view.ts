@@ -33,7 +33,9 @@ export type CoopMessage =
   | "failed"
   | "lobbyClosed"
   | "connectFailed"
-  | "inviteFailed";
+  | "inviteFailed"
+  | "relayUnavailable"
+  | "relayNotConfigured";
 
 export interface CoopMemberView {
   readonly slot: number;

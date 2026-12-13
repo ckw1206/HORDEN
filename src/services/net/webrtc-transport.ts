@@ -14,6 +14,7 @@ import {
   type SignalPayload,
   type SignalingChannel,
 } from "./signaling";
+import { isRelayCandidate, stripNonRelayCandidates } from "./ice";
 import { Emitter, type PeerId, type PeerState, type PeerTransport } from "./peer-transport";
 
 /** The slice of `RTCDataChannel` this module uses. */
@@ -49,13 +50,14 @@ export interface WebRtcTransportOptions {
   readonly connectTimeoutMs?: number;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
+  /**
+   * Drop every non-relay ICE candidate, outgoing and incoming, and strip them from incoming SDP.
+   * Default `true`: a player's IP address must never reach another player (D-690). Only a test of
+   * the transport itself should turn it off.
+   */
+  readonly relayOnly?: boolean;
   readonly log?: (entry: Record<string, unknown>) => void;
 }
-
-/** A free public STUN server. Players behind strict NATs may need a TURN relay (not provided in v1). */
-export const DEFAULT_ICE_SERVERS: readonly { urls: string }[] = [
-  { urls: "stun:stun.l.google.com:19302" },
-];
 
 const CHANNEL_LABEL = "lockstep";
 
@@ -78,9 +80,11 @@ export class WebRtcTransport implements PeerTransport {
   private readonly states = new Emitter<[PeerId, PeerState]>();
   private readonly stopListening: () => void;
   private closed = false;
+  private readonly relayOnly: boolean;
 
   constructor(private readonly opts: WebRtcTransportOptions) {
     this.localId = opts.signaling.localId;
+    this.relayOnly = opts.relayOnly ?? true;
     this.stopListening = opts.signaling.onMessage((m) => this.onSignal(m));
     opts.signaling.send(null, { kind: "hello" });
   }
@@ -123,8 +127,8 @@ export class WebRtcTransport implements PeerTransport {
     const handlers: Record<SignalPayload["kind"], () => void> = {
       hello: () => this.onHello(from),
       bye: () => this.drop(from),
-      offer: () => void this.onOffer(from, (payload as { sdp: string }).sdp),
-      answer: () => void this.onAnswer(from, (payload as { sdp: string }).sdp),
+      offer: () => void this.onOffer(from, this.cleanSdp((payload as { sdp: string }).sdp)),
+      answer: () => void this.onAnswer(from, this.cleanSdp((payload as { sdp: string }).sdp)),
       ice: () => void this.onIce(from, (payload as { candidate: unknown }).candidate),
     };
     handlers[payload.kind]();
@@ -153,7 +157,7 @@ export class WebRtcTransport implements PeerTransport {
     };
     this.links.set(peer, link);
     pc.onicecandidate = (e) => {
-      if (e.candidate !== null)
+      if (e.candidate !== null && (!this.relayOnly || isRelayCandidate(e.candidate)))
         this.opts.signaling.send(peer, { kind: "ice", candidate: e.candidate });
     };
     pc.onconnectionstatechange = () => {
@@ -228,9 +232,17 @@ export class WebRtcTransport implements PeerTransport {
     }
   }
 
+  private cleanSdp(sdp: string): string {
+    return this.relayOnly ? stripNonRelayCandidates(sdp) : sdp;
+  }
+
   private async onIce(from: PeerId, candidate: unknown): Promise<void> {
     const link = this.links.get(from);
     if (link === undefined) return;
+    if (this.relayOnly && !isRelayCandidate(candidate)) {
+      this.opts.log?.({ event: "ice-dropped", peer: from });
+      return;
+    }
     if (!link.haveRemote) {
       if (link.queued.length < 64) link.queued.push(candidate);
       return;

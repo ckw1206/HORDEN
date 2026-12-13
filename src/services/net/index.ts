@@ -42,12 +42,21 @@ export {
   type SignalingChannel,
 } from "./signaling";
 export {
-  DEFAULT_ICE_SERVERS,
   WebRtcTransport,
   type RtcChannelLike,
   type RtcConnectionLike,
   type WebRtcTransportOptions,
 } from "./webrtc-transport";
+export {
+  isRelayCandidate,
+  parseIceConfig,
+  relayRtcConfiguration,
+  stripNonRelayCandidates,
+  type IceConfig,
+  type IceResult,
+  type IceServer,
+  type RelayFailure,
+} from "./ice";
 export {
   CODE_ALPHABET,
   MemoryLobbyServer,

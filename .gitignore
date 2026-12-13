@@ -57,3 +57,5 @@ __pycache__/
 
 # leaderboard verifier secrets
 backend/verifier/verifier.env
+backend/relay/relay.env
+backend/relay/certs/

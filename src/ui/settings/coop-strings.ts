@@ -10,7 +10,7 @@ export const COOP_CATALOG = defineCatalog(
     open: "Play together",
     heading: "Play together",
     close: "Close",
-    help: "Up to four players run the same seed side by side. Players connect directly to each other, so they can see each other's IP address.",
+    help: "Up to four players run the same seed side by side. Players connect through our relay server, so no one sees another player's IP address.",
     unavailable: "Online play is not set up in this build.",
     unsupported: "This browser cannot connect players directly. Try a recent Chrome or Firefox.",
     signInFirst: "Sign in with Google (Settings, Cloud save) to play together.",
@@ -57,7 +57,11 @@ export const COOP_CATALOG = defineCatalog(
     failed: "That did not work. Try again.",
     lobbyClosed: "The host closed the lobby.",
     connectFailed:
-      "A player could not connect. Players behind strict networks may not be able to play together.",
+      "A player could not connect through the relay. Check your connection, or try again in a moment.",
+    relayUnavailable:
+      "Could not reach the relay server. Your IP address is never shared, so the game will not connect directly. Leave the lobby and try again.",
+    relayNotConfigured:
+      "The relay server is not set up for this build, so online play is unavailable.",
     dismiss: "Dismiss",
     inviteHeading: "Invite friends",
     inviteNone: "No friends are online right now.",
@@ -69,7 +73,7 @@ export const COOP_CATALOG = defineCatalog(
     open: "一起玩",
     heading: "一起玩",
     close: "關閉",
-    help: "最多四位玩家在同一個種子裡並肩作戰。玩家之間直接連線，因此彼此看得到 IP 位址。",
+    help: "最多四位玩家在同一個種子裡並肩作戰。玩家之間透過我們的中繼伺服器連線，因此不會看到彼此的 IP 位址。",
     unavailable: "這個版本尚未設定線上遊玩。",
     unsupported: "這個瀏覽器無法直接連線玩家。請改用較新的 Chrome 或 Firefox。",
     signInFirst: "請先用 Google 登入（設定的雲端存檔）才能一起玩。",
@@ -115,7 +119,10 @@ export const COOP_CATALOG = defineCatalog(
     network: "無法連上伺服器，請檢查網路。",
     failed: "沒有成功，請再試一次。",
     lobbyClosed: "房主關閉了房間。",
-    connectFailed: "有玩家無法連線。使用嚴格網路的玩家可能無法一起玩。",
+    connectFailed: "有玩家無法透過中繼伺服器連線。請檢查網路連線，稍後再試。",
+    relayUnavailable:
+      "無法連上中繼伺服器。我們不會洩漏你的 IP 位址，因此不會改用直接連線。請離開大廳後再試一次。",
+    relayNotConfigured: "這個版本尚未設定中繼伺服器，因此無法線上遊玩。",
     dismiss: "關閉訊息",
     inviteHeading: "邀請好友",
     inviteNone: "目前沒有好友在線上。",

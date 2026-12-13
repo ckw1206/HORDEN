@@ -3549,3 +3549,12 @@
 - **Not built:** private messages, a global channel, an in-run pause-free pointer-lock release for typing (needs the lockstep session, D3), a moderation console.
 - **Privacy:** chat text is stored for the life of the lobby plus a day; reports until the owner deletes them. The privacy page needs a paragraph before this ships.
 - **Reversal:** revert the commit; `drop table social_reports, lobby_chat cascade`.
+
+## D-690: Co-op is relay-only: players never see each other's IP address
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle). **Amends:** D-681 (its "WebRTC shows each player's IP address" privacy note and "TURN relay" not-built item).
+- **Decision:** every co-op link goes through a TURN relay we run (coturn), never directly between players. The browser is built with `iceTransportPolicy: "relay"` and TURN servers only (no STUN). As a second guard `services/net` drops every host, server-reflexive and peer-reflexive ICE candidate in both directions and strips them from incoming SDP (`ice.ts`, `WebRtcTransport.relayOnly`, default on). Credentials are short-lived (6 hours) and minted by the Supabase Edge Function `turn-credentials` with coturn's TURN REST API scheme (`username = "<expiry>:<user id>"`, `credential = base64(HMAC-SHA1(secret, username))`) only for a signed-in member of a started lobby (membership is checked with the caller's own token through `lobby_get`, so row-level security applies). The shared secret lives only in the function's secrets and coturn's environment; the client holds none. `CoopBackend.relay(lobbyId)` fetches them when the lobby starts. If the relay or credentials cannot be reached the lobby shows "relay unavailable" (or "not configured") and does not retry on every tick; it never falls back to a direct or STUN link. The lobby help text and the privacy page say IP addresses are hidden behind our relay (English and Traditional Chinese).
+- **Cost:** a little latency (negligible for lockstep) and the relay's bandwidth (inputs only, a few kB/s per player). The relay sees connecting IPs, keeps no log of them (`no-stdout-log`, `log-file=/dev/null`), and cannot read the DTLS-encrypted data. Its own IP is public by necessity, and it runs on the same VPS as the game (`compose.yml`, profile `relay`).
+- **Owner setup:** firewall ports, certificate directory, `TURN_SECRET` and `TURN_URLS`, and deploying the function: `backend/README.md` "Co-op relay".
+- **Reversal:** revert the commit; co-op would again expose IPs, so also restore the old privacy sentence.
+
