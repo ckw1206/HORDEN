@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/ckw1206/HORDEN/compare/horden-v0.1.0...horden-v0.2.0) (2026-12-13)
+
+
+### Features
+
+* defense variety, hero damage fix, bosses and tape commands (D-683) ([#107](https://github.com/ckw1206/HORDEN/issues/107)) ([ab5b3b3](https://github.com/ckw1206/HORDEN/commit/ab5b3b35b2217165461dab67035f43bd8c2fb272))
+
+
+### Bug Fixes
+
+* **defense:** steady remaining count, a 2.5x Solenne and her range ring ([#102](https://github.com/ckw1206/HORDEN/issues/102)) ([6ba058f](https://github.com/ckw1206/HORDEN/commit/6ba058fee855a8b9c49edf8e8468b3c61a00f69c))
+
 ## 0.1.0 (2026-12-13)
 
 
