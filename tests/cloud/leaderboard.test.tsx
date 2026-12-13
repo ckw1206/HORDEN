@@ -3,6 +3,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
+  boardHeroes,
   buildClaim,
   createLeaderboardController,
   isRankable,
@@ -16,10 +17,16 @@ import type {
   MySubmission,
   ProfileResult,
 } from "@/services/cloud";
-import { formatClearTime, LeaderboardRows, LEADERBOARD_IDLE_STATE } from "@/ui/settings";
+import { CHARACTER_DEFS } from "@/content/creatures";
+import {
+  formatClearTime,
+  LeaderboardNamePrompt,
+  LeaderboardRows,
+  LEADERBOARD_IDLE_STATE,
+} from "@/ui/settings";
 import type { LeaderboardPort, LeaderboardUiState } from "@/ui/settings";
 
-const HEROES = [{ id: "emberling", name: "Emberling", nameZhHant: "燼靈" }];
+const HEROES = [{ id: "emberling", name: "Maren (Mage)", nameZhHant: "瑪倫（法師）" }];
 
 function run(over: Partial<RecordedRun> = {}): RecordedRun {
   return {
@@ -43,22 +50,24 @@ function run(over: Partial<RecordedRun> = {}): RecordedRun {
   };
 }
 
-function harness(opts: { signedIn?: boolean; profile?: boolean } = {}) {
+function harness(opts: { signedIn?: boolean; profile?: boolean; hidden?: boolean } = {}) {
   const timers: Array<() => void> = [];
   const notices: string[] = [];
   const submissions: MySubmission[] = [];
   const rows: BoardRow[] = [];
-  let profile = opts.profile === false ? null : { displayName: "Ada", hidden: false };
+  let profile =
+    opts.profile === false ? null : { displayName: "Ada", hidden: opts.hidden === true };
   const sessionListeners = new Set<(s: { userId: string } | null) => void>();
   const lb = {
-    getProfile: vi.fn(async () => profile),
+    join: vi.fn(async () => {
+      if (profile !== null) return { ...profile, created: false };
+      profile = { displayName: "Player 1A2B3C", hidden: false };
+      return { ...profile, created: true };
+    }),
     setProfile: vi.fn(async (name: string, hidden: boolean): Promise<ProfileResult> => {
       if (name === "taken") return { ok: false, reason: "name-taken" };
       profile = { displayName: name, hidden };
       return { ok: true };
-    }),
-    leave: vi.fn(async () => {
-      profile = null;
     }),
     submit: vi.fn(async () => ({ status: "queued" as const, id: "s1" })),
     mySubmissions: vi.fn(async () => submissions),
@@ -73,14 +82,12 @@ function harness(opts: { signedIn?: boolean; profile?: boolean } = {}) {
       return () => sessionListeners.delete(l);
     },
   } as unknown as CloudClient;
-  const store = new Map<string, string>();
   const c = createLeaderboardController({
     client,
     contentVersion: "m3-1",
     heroes: HEROES,
     locale: () => "en-US",
     notify: (t) => notices.push(t),
-    storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) },
     setTimer: (fn) => timers.push(fn),
     clearTimer: () => undefined,
   });
@@ -126,7 +133,7 @@ describe("claim and eligibility", () => {
 });
 
 describe("leaderboard controller", () => {
-  it("submits a finished run for a joined, signed-in player and reports the verdict", async () => {
+  it("submits a finished run for a signed-in player and reports the verdict", async () => {
     const h = harness();
     await h.settle();
     h.c.offerRun(run());
@@ -199,31 +206,36 @@ describe("leaderboard controller", () => {
     await refused.settle();
     expect(refusedRanks.at(-1)).toEqual({ status: "rejected" });
 
-    const unjoined = harness({ profile: false });
-    await unjoined.settle();
+    const signedOut = harness({ signedIn: false });
+    await signedOut.settle();
     const none: unknown[] = [];
-    unjoined.c.offerRun(run(), (rank) => none.push(rank));
-    await unjoined.settle();
+    signedOut.c.offerRun(run(), (rank) => none.push(rank));
+    await signedOut.settle();
     expect(none).toEqual([]);
   });
 
-  it("submits nothing when signed out, not joined, switched off or not rankable", async () => {
+  it("submits nothing when signed out, before the profile loads, or when not rankable", async () => {
     const out = harness({ signedIn: false });
     await out.settle();
     out.c.offerRun(run());
-    const unjoined = harness({ profile: false });
-    await unjoined.settle();
-    unjoined.c.offerRun(run());
-    const off = harness();
-    await off.settle();
-    off.c.setAutoSubmit(false);
-    off.c.offerRun(run());
+    const early = harness();
+    early.c.offerRun(run());
     const abandoned = harness();
     await abandoned.settle();
     abandoned.c.offerRun(run({ result: { outcome: "abandoned" } as never }));
     await out.settle();
-    for (const h of [out, unjoined, off, abandoned]) expect(h.lb.submit).not.toHaveBeenCalled();
-    expect(off.c.getState().autoSubmit).toBe(false);
+    for (const h of [out, early, abandoned]) expect(h.lb.submit).not.toHaveBeenCalled();
+    expect(out.lb.join).not.toHaveBeenCalled();
+  });
+
+  it("puts a new player on the boards at sign-in and submits their runs with no opt-in", async () => {
+    const h = harness({ profile: false });
+    await h.settle();
+    expect(h.lb.join).toHaveBeenCalledTimes(1);
+    expect(h.c.getState()).toMatchObject({ displayName: "Player 1A2B3C", namePrompt: true });
+    h.c.offerRun(run());
+    await h.settle();
+    expect(h.lb.submit).toHaveBeenCalledTimes(1);
   });
 
   it("tells the player when the server refuses or the network fails, and never throws", async () => {
@@ -239,19 +251,52 @@ describe("leaderboard controller", () => {
     expect(h.notices.at(-1)).toMatch(/saved on this device/);
   });
 
-  it("joins with a name, maps refusals to messages, and leaves", async () => {
+  it("asks a new player once for a name, keeps asking after a refusal, and closes on a save", async () => {
     const h = harness({ profile: false });
     await h.settle();
-    expect(h.c.getState().displayName).toBeNull();
-    h.c.saveProfile("taken", false);
+    h.c.saveProfile("taken");
     await h.settle();
-    expect(h.c.getState().message).toBe("nameTaken");
-    h.c.saveProfile("Grace", false);
+    expect(h.c.getState()).toMatchObject({ message: "nameTaken", namePrompt: true });
+    h.c.saveProfile("Grace");
     await h.settle();
-    expect(h.c.getState()).toMatchObject({ displayName: "Grace", message: "saved" });
-    h.c.leave();
+    expect(h.c.getState()).toMatchObject({
+      displayName: "Grace",
+      message: "saved",
+      namePrompt: false,
+    });
+    h.c.refresh();
     await h.settle();
-    expect(h.c.getState()).toMatchObject({ displayName: null, message: "left" });
+    expect(h.c.getState().namePrompt).toBe(false);
+  });
+
+  it("never asks a returning player, and Later keeps the default name", async () => {
+    const back = harness();
+    await back.settle();
+    expect(back.c.getState()).toMatchObject({ displayName: "Ada", namePrompt: false });
+    const fresh = harness({ profile: false });
+    await fresh.settle();
+    fresh.c.closeNamePrompt();
+    expect(fresh.c.getState()).toMatchObject({ displayName: "Player 1A2B3C", namePrompt: false });
+    expect(fresh.lb.setProfile).not.toHaveBeenCalled();
+  });
+
+  it("a rename keeps the visibility the server holds", async () => {
+    const h = harness({ hidden: true });
+    await h.settle();
+    h.c.saveProfile("Grace");
+    await h.settle();
+    expect(h.lb.setProfile).toHaveBeenLastCalledWith("Grace", true);
+  });
+
+  it("labels each board with the hero's name and class, keyed by the creature id", () => {
+    const heroes = boardHeroes(CHARACTER_DEFS);
+    expect(heroes.map((h) => h.id)).toEqual(CHARACTER_DEFS.map((d) => d.id));
+    expect(heroes.map((h) => h.name)).toEqual(["Maren (Mage)", "Wren (Archer)", "Bram (Warrior)"]);
+    expect(heroes.map((h) => h.nameZhHant)).toEqual([
+      "瑪倫（法師）",
+      "芮恩（弓箭手）",
+      "布蘭（戰士）",
+    ]);
   });
 
   it("loads the selected board and the player's place outside the page", async () => {
@@ -291,8 +336,7 @@ const port = (state: LeaderboardUiState): LeaderboardPort => ({
   refresh: () => undefined,
   select: () => undefined,
   saveProfile: () => undefined,
-  leave: () => undefined,
-  setAutoSubmit: () => undefined,
+  closeNamePrompt: () => undefined,
 });
 
 describe("LeaderboardRows", () => {
@@ -305,17 +349,20 @@ describe("LeaderboardRows", () => {
     expect(html).not.toContain('data-testid="lb-name"');
   });
 
-  it("offers Join before a name exists and the privacy controls after", () => {
-    const signed = { ...base, signedIn: true };
-    const before = renderToStaticMarkup(<LeaderboardRows port={port(signed)} locale="en-US" />);
-    expect(before).toContain("Join leaderboards");
-    expect(before).not.toContain('data-testid="lb-leave-control"');
-    const after = renderToStaticMarkup(
-      <LeaderboardRows port={port({ ...signed, displayName: "Ada" })} locale="en-US" />,
+  it("offers only the display name to a signed-in player: no join, hide, auto-submit or leave", () => {
+    const html = renderToStaticMarkup(
+      <LeaderboardRows
+        port={port({ ...base, signedIn: true, displayName: "Ada" })}
+        locale="en-US"
+      />,
     );
-    for (const id of ["lb-hidden-control", "lb-auto-control", "lb-leave-control", "lb-recent"]) {
-      expect(after).toContain(`data-testid="${id}"`);
+    expect(html).toContain('data-testid="lb-name"');
+    expect(html).toContain('value="Ada"');
+    expect(html).toContain('data-testid="lb-recent"');
+    for (const id of ["lb-hidden-control", "lb-auto-control", "lb-leave-control"]) {
+      expect(html).not.toContain(`data-testid="${id}"`);
     }
+    expect(html).not.toContain("Join leaderboards");
   });
 
   it("renders rows, marks the player and formats classic times", () => {
@@ -350,7 +397,35 @@ describe("LeaderboardRows", () => {
       <LeaderboardRows port={port({ ...base, signedIn: true })} locale="zh-Hant-TW" />,
     );
     expect(html).toContain("排行榜");
-    expect(html).toContain("燼靈");
+    expect(html).toContain("瑪倫（法師）");
     expect(html).not.toContain("Leaderboards");
+  });
+});
+
+describe("LeaderboardNamePrompt", () => {
+  const base: LeaderboardUiState = {
+    ...LEADERBOARD_IDLE_STATE,
+    signedIn: true,
+    displayName: "Player 1A2B3C",
+  };
+
+  it("renders nothing unless the first sign-in asked for it", () => {
+    expect(renderToStaticMarkup(<LeaderboardNamePrompt port={port(base)} locale="en-US" />)).toBe(
+      "",
+    );
+  });
+
+  it("offers the default name to keep or change, in both languages", () => {
+    const asking = port({ ...base, namePrompt: true });
+    const en = renderToStaticMarkup(<LeaderboardNamePrompt port={asking} locale="en-US" />);
+    expect(en).toContain('role="dialog"');
+    expect(en).toContain('value="Player 1A2B3C"');
+    for (const id of ["lb-prompt-save", "lb-prompt-later"])
+      expect(en).toContain(`data-testid="${id}"`);
+    expect(en).toContain("Your leaderboard name");
+    const zh = renderToStaticMarkup(<LeaderboardNamePrompt port={asking} locale="zh-Hant-TW" />);
+    expect(zh).toContain("你的排行榜名稱");
+    expect(zh).toContain("顯示名稱");
+    expect(zh).not.toContain("Your leaderboard name");
   });
 });
