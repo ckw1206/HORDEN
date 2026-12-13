@@ -13,3 +13,4 @@ tools/
 .claude/
 # Written by release-please on main.
 CHANGELOG.md
+.release-please-manifest.json
