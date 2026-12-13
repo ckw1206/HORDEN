@@ -47,7 +47,15 @@ it("measures the defense gates", () => {
         bot,
         (f) => {
           spender.act();
-          stepSimulation(sim, 1, spender.steer(f));
+          const input = spender.steer(f);
+          // DEFENSE_IDLE=1: nobody plays, so only the goddess fights (a spend policy still buys).
+          stepSimulation(
+            sim,
+            1,
+            process.env["DEFENSE_IDLE"] === "1"
+              ? { ...input, move: { x: 0, y: 0 }, buttons: 0, pressed: 0 }
+              : input,
+          );
         },
         {
           maxTicks: MAX_TICKS,

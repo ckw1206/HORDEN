@@ -8,6 +8,9 @@
 
 import { BRANCHES, DEFENSE, GODDESS, TREE, type BranchId } from "@/content/defense";
 
+/** Ground marks the field can show at once: four braziers, four anchors, the offerings. */
+export const MAX_MARKS = 16;
+
 export type DefensePhase = "PREP" | "ASSAULT" | "KINDLE" | "OVER";
 
 /** What the altar panel and the HUD read; never written outside `sim/defense`. */
@@ -77,6 +80,19 @@ export interface DefenseState {
   gateR: number;
   /** Ticks between two hits on her, per monster handle index, is tracked in this table. */
   nextHitTick: Map<number, number>;
+  /** Ember Offerings on the ground (parallel arrays) and the Devotion the hero carries. */
+  offerX: number[];
+  offerZ: number[];
+  offerValue: number[];
+  carried: number;
+  /** Per lane: the tick a brazier burns out (0 unlit) and the ticks the hero has held it. */
+  brazierLitUntil: [number, number, number, number];
+  brazierHold: [number, number, number, number];
+  /** Per lane: ticks of holding an Eclipse anchor needs, or -1 when the lane has none. */
+  anchorHold: [number, number, number, number];
+  anchorsLeft: number;
+  /** Offerings taken to the dais, for the results. */
+  offeringsDelivered: number;
 }
 
 export const NO_TICK = -1;
@@ -130,6 +146,15 @@ export function createDefenseState(players = 1): DefenseState {
     gz: 0,
     gateR: 50,
     nextHitTick: new Map(),
+    offerX: [],
+    offerZ: [],
+    offerValue: [],
+    carried: 0,
+    brazierLitUntil: [0, 0, 0, 0],
+    brazierHold: [0, 0, 0, 0],
+    anchorHold: [-1, -1, -1, -1],
+    anchorsLeft: 0,
+    offeringsDelivered: 0,
   };
 }
 
@@ -173,5 +198,11 @@ export function defenseHash(s: DefenseState): number {
   mix(s.omen);
   mix(s.roundsCleared);
   mix(s.damageTaken);
+  mix(s.carried);
+  mix(s.anchorsLeft);
+  mix(s.offeringsDelivered);
+  for (const v of s.offerValue) mix(v);
+  for (const v of s.brazierLitUntil) mix(v);
+  for (const v of s.anchorHold) mix(v);
   return h >>> 0;
 }

@@ -295,6 +295,8 @@ export const HUD_CSS = `
 .hz-def-devotion b{color:var(--hz-gold-deep);font-variant-numeric:tabular-nums}
 .hz-def-tags{display:flex;flex-wrap:wrap;gap:4px}
 .hz-def-down{font:900 var(--hz-fs-14)/18px var(--hz-font-ui);color:var(--hz-boss)}
+.hz-def-obj{font:700 var(--hz-fs-12)/16px var(--hz-font-ui);color:var(--hz-ink-soft)}
+.hz-def-obj-warn{color:var(--hz-navy-900);font-weight:900}
 .hz-altar{position:absolute;top:calc(var(--hz-safe) + 160px);right:var(--hz-safe);width:min(340px,34%);max-height:calc(100% - 2 * var(--hz-safe) - 200px);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px;pointer-events:auto;${GLASS};border-radius:var(--hz-radius-md)}
 .hz-altar h3{margin:0;font:900 var(--hz-fs-16)/20px var(--hz-font-ui)}
 .hz-altar h4{margin:0;font:900 var(--hz-fs-14)/18px var(--hz-font-ui)}

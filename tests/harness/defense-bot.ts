@@ -12,6 +12,7 @@ import type { Sim } from "@/sim";
 /** How far from the goddess the bot strays before it walks back, metres. */
 const LEASH_M = 12;
 import { applyDefenseCommand, buyRefusal, kindlingRefusal } from "@/sim/defense/commands";
+import { LANES, anchorX, anchorZ, brazierLit, brazierX, brazierZ } from "@/sim/defense/field";
 
 /** `none`, `spread`, one branch, or branches joined by `+` (`bounty+radiance`). */
 export type SpendPolicy = string;
@@ -33,10 +34,45 @@ export class DefenseBot {
     const s = this.sim.defense;
     if (s === undefined) return frame;
     const run = this.sim.world.progression;
-    const dx = s.gx - run.playerX;
-    const dz = s.gz - run.playerZ;
+    let tx = s.gx;
+    let tz = s.gz;
+    let hold = LEASH_M;
+    // Objectives: seal Eclipse anchors first, then fetch offerings and light braziers while she is healthy.
+    if (process.env["DEFENSE_OBJECTIVES"] !== "0") {
+      const healthy = s.goddessHp / s.goddessMaxHp > 0.55;
+      let best = Infinity;
+      const consider = (x: number, z: number, radius: number): void => {
+        const d2 = (x - run.playerX) ** 2 + (z - run.playerZ) ** 2;
+        if (d2 < best) {
+          best = d2;
+          tx = x;
+          tz = z;
+          hold = radius;
+        }
+      };
+      if (s.anchorsLeft > 0) {
+        for (let lane = 0; lane < LANES; lane += 1) {
+          if (s.anchorHold[lane]! > 0) consider(anchorX(s, lane), anchorZ(s, lane), 1);
+        }
+      } else if (s.carried <= 0 && healthyEnough(s, healthy)) {
+        for (let i = 0; i < s.offerValue.length; i += 1) consider(s.offerX[i]!, s.offerZ[i]!, 0.5);
+        if (best === Infinity && s.phase === "ASSAULT" && healthy) {
+          for (let lane = 0; lane < LANES; lane += 1) {
+            if (!brazierLit(s, lane, this.sim.world.tick))
+              consider(brazierX(s, lane), brazierZ(s, lane), 1);
+          }
+        }
+        if (best === Infinity) {
+          tx = s.gx;
+          tz = s.gz;
+          hold = LEASH_M;
+        }
+      }
+    }
+    const dx = tx - run.playerX;
+    const dz = tz - run.playerZ;
     const dist = Math.hypot(dx, dz);
-    if (dist <= LEASH_M) return frame;
+    if (dist <= hold) return frame;
     const mx = dx / dist;
     const mz = dz / dist;
     const sin = Math.sin(frame.aimYaw);
@@ -74,4 +110,9 @@ export class DefenseBot {
     // Everything affordable is bought: do not idle through the rest of the prep.
     if (s.phaseTicks > 30) applyDefenseCommand(s, { kind: "skipPrep" });
   }
+}
+
+/** The bot leaves her only when she is healthy or the round is not yet fought. */
+function healthyEnough(s: { phase: string }, healthy: boolean): boolean {
+  return s.phase === "PREP" || healthy;
 }

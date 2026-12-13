@@ -43,6 +43,10 @@ export interface DefenseUiView {
   /** Rounds cleared and the Devotion earned so far, for the end screen. */
   readonly roundsCleared: number;
   readonly devotionEarned: number;
+  /** Devotion the hero carries from an Ember Offering, Eclipse anchors still standing, braziers burning. */
+  readonly carried: number;
+  readonly anchorsLeft: number;
+  readonly braziersLit: number;
   /** Whether the session is in live play: the altar's keys act only then. */
   readonly live: boolean;
 }

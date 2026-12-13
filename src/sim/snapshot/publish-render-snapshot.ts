@@ -64,6 +64,7 @@ import {
   type RenderSnapshot,
 } from "@/core/contracts";
 import { GODDESS, roundPlan } from "@/content/defense";
+import { MAX_MARKS, fillMarks } from "../defense";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE, idx } from "@/core/ecs";
 import { secondsToTicks } from "@/core/time";
@@ -1070,6 +1071,8 @@ function fillDefenseView(sim: Sim, out: RenderSnapshot): void {
       boltRangeM: 0,
       gateR: 50,
       lanesMask: 1,
+      marks: new Float32Array(MAX_MARKS * 4),
+      markCount: 0,
     } as { -readonly [K in keyof DefenseRenderView]: DefenseRenderView[K] });
   view.x = d.gx;
   view.z = d.gz;
@@ -1089,6 +1092,7 @@ function fillDefenseView(sim: Sim, out: RenderSnapshot): void {
   view.boltRangeM = boltRangeM(d);
   view.gateR = d.gateR;
   view.lanesMask = defenseLanesMask(d.round, d.players);
+  view.markCount = fillMarks(d, sim.world.tick, view.marks);
   out.defense = view;
 }
 

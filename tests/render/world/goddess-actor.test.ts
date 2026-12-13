@@ -38,6 +38,8 @@ function view(patch: Partial<DefenseRenderView> = {}): DefenseRenderView {
     boltRangeM: 14,
     gateR: 56,
     lanesMask: 0b0111,
+    marks: new Float32Array(64),
+    markCount: 0,
     ...patch,
   };
 }
