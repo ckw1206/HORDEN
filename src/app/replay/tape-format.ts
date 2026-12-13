@@ -74,7 +74,9 @@ export type TapeCommand =
   | { readonly op: "skip" }
   | { readonly op: "pause" }
   | { readonly op: "resume" }
-  | { readonly op: "abandon" };
+  | { readonly op: "abandon" }
+  /** An altar command of a goddess defense run (D-683): `code` is the command, `arg` its operand. */
+  | { readonly op: "altar"; readonly code: number; readonly arg: number };
 
 export type TapeEvent =
   | { readonly op: "step"; readonly dt: number; readonly frame: InputFrame }
@@ -98,7 +100,7 @@ const F_MOVE_Y = 1 << 4;
 const F_YAW = 1 << 5;
 const F_PITCH = 1 << 6;
 const F_BUTTONS = 1 << 7;
-const CMD_CODES = ["select", "skip", "pause", "resume", "abandon"] as const;
+const CMD_CODES = ["select", "skip", "pause", "resume", "abandon", "altar"] as const;
 const NO_SLOT = 255;
 
 /** Appends the event stream. The recorder drives it live; tests drive it from arrays. */
@@ -250,6 +252,9 @@ export class TapeWriter {
       this.buf.set(bytes, this.len);
       this.len += bytes.length;
       this.buf[this.len++] = cmd.replaceSlot ?? NO_SLOT;
+    } else if (cmd.op === "altar") {
+      this.buf[this.len++] = cmd.code & 0xff;
+      this.buf[this.len++] = cmd.arg & 0xff;
     }
     this.eventCount += 1;
   }
@@ -460,6 +465,11 @@ export function unpackTape(data: Uint8Array): RunTape {
               ? { op: name, upgradeDefId: id }
               : { op: name, upgradeDefId: id, replaceSlot: slot },
         });
+      } else if (name === "altar") {
+        need(2);
+        const altarCode = data[pos++]!;
+        const arg = data[pos++]!;
+        events.push({ op: "cmd", cmd: { op: name, code: altarCode, arg } });
       } else {
         events.push({ op: "cmd", cmd: { op: name } });
       }

@@ -5,6 +5,7 @@
  * claims, the result comes from here.
  */
 
+import { tapeToAltar } from "./altar-codec";
 import type { ContentRegistry } from "@/content/registry";
 import type { EventSink } from "@/core/contracts";
 import type { UpgradeDefId } from "@/core/ids";
@@ -112,6 +113,11 @@ export function replayTape(
       case "abandon":
         bridge.abandonRun();
         break;
+      case "altar": {
+        const altar = tapeToAltar(cmd.code, cmd.arg);
+        if (altar !== null) bridge.defense?.(altar);
+        break;
+      }
     }
   }
   const finished = sim.world.run.phase === "RUN_RESULTS";
