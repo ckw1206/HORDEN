@@ -86,10 +86,11 @@ export const cinderBolt: AbilityDef = {
     },
     {
       level: 5,
-      baseDamageMult: 1.0,
-      piercingAdd: 1,
-      effectText: "Pyre Lance: the bolt drives through 1 more foe. It trails a golden flame lance.",
-      effectTextZhHant: "烈焰長槍：飛彈額外貫穿 1 名敵人，並拖著金色火焰長尾。",
+      baseDamageMult: 1.1,
+      knockbackAdd: 1,
+      effectText:
+        "Pyre Lance: damage +10% and the bolt knocks foes back. It trails a golden flame lance.",
+      effectTextZhHant: "烈焰長矛：傷害 +10%，飛彈會擊退敵人，並拖著金色火焰。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

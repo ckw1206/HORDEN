@@ -15,11 +15,11 @@ function statsAt(id: string, level: number) {
 }
 
 describe("D-678 Mage max-level skills", () => {
-  it("cinder_bolt: Pyre Lance pierces one more foe", () => {
-    expect(statsAt("cinder_bolt", 5).piercing).toBe(statsAt("cinder_bolt", 4).piercing + 1);
+  it("cinder_bolt: Pyre Lance knocks foes back", () => {
+    expect(statsAt("cinder_bolt", 5).knockback).toBe(statsAt("cinder_bolt", 4).knockback + 1);
   });
 
-  it("frost_shard: Glacial Ricochet bounces once and freezes more", () => {
+  it("frost_shard: Glacial Ricochet bounces once", () => {
     const four = statsAt("frost_shard", 4);
     const five = statsAt("frost_shard", 5);
     expect(five.bounceCount).toBe(four.bounceCount + 1);

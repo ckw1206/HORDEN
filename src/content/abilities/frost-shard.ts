@@ -86,10 +86,8 @@ export const frostShard: AbilityDef = {
       level: 5,
       baseDamageMult: 1.0,
       bounceCountAdd: 1,
-      statusChanceAdd: [0.1],
-      effectText:
-        "Glacial Ricochet: freeze chance +10%, and each shard ricochets to 1 more foe. Golden ice circles it.",
-      effectTextZhHant: "冰川折射：凍結機率 +10%，每枚冰片可再彈射到 1 名敵人，周身環繞金色冰晶。",
+      effectText: "Glacial Ricochet: each shard ricochets to 1 more foe. Golden ice circles it.",
+      effectTextZhHant: "冰川折射：每枚冰片可再彈射到 1 名敵人，周圍環繞金色冰晶。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

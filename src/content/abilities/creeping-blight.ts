@@ -90,7 +90,7 @@ export const creepingBlight: AbilityDef = {
       piercingAdd: 1,
       effectText:
         "Plague Bloom: each spore passes through 1 more foe, poisoning both. A halo of golden pollen blooms around it.",
-      effectTextZhHant: "瘟疫綻放：每顆孢子額外穿透 1 名敵人，使兩者都中毒，周身綻放金色花粉光環。",
+      effectTextZhHant: "毒花綻放：每顆孢子額外穿透 1 名敵人，使兩者都中毒，周圍綻放金色光環。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

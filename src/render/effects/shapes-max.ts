@@ -206,7 +206,7 @@ export function maxShapes(base: {
           alpha: 0.8,
         }),
       ],
-      [0],
+      [0, 2],
     ),
     // Frost Shard (Glacial Ricochet): a ring of golden ice crystals circles the shard.
     spin_shard_max: grown(
