@@ -65,6 +65,8 @@ export interface DefenseRenderView {
   /** The branch tiers, so the model's halo and cloak grow with her upgrades. */
   readonly tiers: readonly number[];
   readonly sanctuaryR: number;
+  /** Dawnbolt's reach from her centre, metres, with her Radiance tiers: render draws it as her range ring. */
+  readonly boltRangeM: number;
   readonly gateR: number;
   /** Bit `n` set: lane `n` is open in the current wave. */
   readonly lanesMask: number;

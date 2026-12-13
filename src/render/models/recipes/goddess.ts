@@ -8,16 +8,20 @@
  * failure of the modular-heroes attempt is not repeated). Texture-free: vertex colours from the
  * palette, toon shading and the ink outline of the "Inked Storybook Low-Poly" style.
  *
- * Original design: a robed figure ~2.2 m tall (dais 0.45 m, figure 1.75 m), lantern-crown halo, long
- * sectioned cloak, palm raised, +Z forward, pivot bottom-centre, one unit = one metre.
+ * Original design: a robed figure on a low dais (0.45 m), lantern-crown halo, long sectioned cloak,
+ * palm raised, +Z forward, pivot bottom-centre, one unit = one metre. The parts are authored at a
+ * 1.75 m figure and drawn at {@link SOLENNE_MODEL}'s `figureScale` about the dais top, so she stands
+ * about 2.5 times a hero's height and reads as the arena's landmark; the dais keeps its authored size,
+ * because monsters close in on her at the sim's reach (`GODDESS.radiusM` plus their own range), just
+ * past its edge.
  */
 
 import type { ModelPart } from "../types";
 
 const DAIS_H = 0.45;
 
-/** Dais, robe, torso, head, hood, arms, sash. Rigid. */
-export const SOLENNE_BODY_PARTS: readonly ModelPart[] = [
+/** The two-step stone dais under her. Drawn unscaled. */
+export const SOLENNE_DAIS_PARTS: readonly ModelPart[] = [
   { shape: "cylinder", size: [4.6, 0.28, 4.6], offset: [0, 0.14, 0], color: "stone", segments: 16 },
   {
     shape: "cylinder",
@@ -26,6 +30,10 @@ export const SOLENNE_BODY_PARTS: readonly ModelPart[] = [
     color: "path_sand",
     segments: 16,
   },
+];
+
+/** Robe, torso, head, hood, arms, sash. Rigid. Drawn at `figureScale` about the dais top. */
+export const SOLENNE_BODY_PARTS: readonly ModelPart[] = [
   // The robe, a tall cone that flares at the hem.
   {
     shape: "cone",
@@ -208,9 +216,17 @@ export const SOLENNE_ORB_PARTS: readonly ModelPart[] = [
 
 export const SOLENNE_MODEL = {
   id: "solenne",
-  /** Where the halo and the orb sit above the dais, metres: the actor positions them. */
+  /** Height of the dais top, metres: the figure stands, and is scaled about, here. */
+  daisH: DAIS_H,
+  /**
+   * The figure's draw scale over its authored size (D-682, amended: the owner asked for two to
+   * three times). Presentation only: the sim's reach and hit tests read `GODDESS.radiusM`, not this.
+   */
+  figureScale: 2.5,
+  /** Where the halo and the orb sit above the dais in the authored figure, metres: the actor positions them. */
   haloY: DAIS_H + 2.7,
   orbPos: [0.58, DAIS_H + 2.28, 0.6] as const,
+  dais: { id: "solenne_dais", parts: SOLENNE_DAIS_PARTS },
   body: { id: "solenne_body", parts: SOLENNE_BODY_PARTS },
   cloak: SOLENNE_CLOAK_PARTS.map((parts, i) => ({ id: `solenne_cloak_${i}`, parts })),
   halo: { id: "solenne_halo", parts: SOLENNE_HALO_PARTS },
