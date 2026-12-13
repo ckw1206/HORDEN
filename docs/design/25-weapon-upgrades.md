@@ -28,7 +28,7 @@ Armory: the card shows the stars (★☆☆) beside the level, an Awaken button 
 - ★1→★2 also costs 8 Warden Seals and ★2→★3 costs 5 Hardened Seals, so the top of the ladder asks for harder clears, not only more gold. Salvage refunds no seals.
 - Seals are paid camp-side at the settle from the run's setup, so the sim and every existing run hash are unchanged.
 - The Proving Grounds: a challenge preset appended to the list (Brutal and Shy Gems, Essence and gold ×1.5), always played on Hard. Its seal fields and forced difficulty sit outside the challenge's hashed vector, so only its own runs carry a new vector.
-- Save: a `1.8 → 1.9` step adds both counts at 0. The Armory shows both counts beside the gold and names a seal shortfall on the Awaken button.
+- Save: a `1.8 → 1.9` step adds both counts at 0. The Armory shows both counts beside the gold and names a seal shortfall on the Awaken button; the results screen lists the seals a run paid once it is banked.
 
 ## Slice 3 — Glyphs (印文), designed
 

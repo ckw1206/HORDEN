@@ -20,7 +20,7 @@ import {
   levelCapOf,
 } from "@/content/gear";
 import { defaultProfile } from "@/services/save/defaults";
-import { awakenItem, salvageItem } from "@/services/save/inventory";
+import { awakenItem, lootReportHasNews, salvageItem } from "@/services/save/inventory";
 import { sealsForRun } from "@/services/save/seals";
 import { applySettle } from "@/services/save/settle";
 import type { ItemRecord, ProfileDoc } from "@/services/save/types";
@@ -145,6 +145,25 @@ describe("R-23.37 the settle banks seals", () => {
     const again = applySettle(once, { ...result, setup: { difficulty: "Hard" } });
     expect(again.event).toBeNull();
     expect(again.doc).toBe(once);
+  });
+
+  it("R-23.37: the settle's loot report names the seals it paid, so the results screen can list them", () => {
+    const result = makeResult({
+      runSeed: 79,
+      mode: "classic",
+      outcome: "victory",
+      bossesDefeated: 1,
+    });
+    const paid = applySettle(defaultProfile(), { ...result, setup: { difficulty: "Hard" } }).loot!;
+    expect(paid.seals).toEqual({
+      warden: WARDEN_SEALS_PER_VICTORY + 1,
+      hardened: HARDENED_SEALS_PER_HARD_VICTORY,
+    });
+    expect(lootReportHasNews(paid)).toBe(true);
+    const easy = applySettle(defaultProfile(), { ...result, setup: { difficulty: "Easy" } }).loot!;
+    expect(easy.seals).toEqual({ warden: 0, hardened: 0 });
+    expect(lootReportHasNews(easy)).toBe(false);
+    expect(applySettle(defaultProfile(), result).loot!.seals).toBeUndefined();
   });
 });
 
