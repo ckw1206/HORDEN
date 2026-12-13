@@ -198,7 +198,7 @@ the default for every `docker compose` command in this directory.
 `release-please-config.json`, current version: `.release-please-manifest.json`). It keeps a release
 pull request open that bumps the version and writes `CHANGELOG.md` from the conventional commits
 (`feat:` a minor bump while the version is below 1.0, `fix:` a patch). Merging that pull request
-tags `vX.Y.Z`, publishes the GitHub release and pushes the image `ghcr.io/ckw1206/horden` as
+tags `horden-vX.Y.Z`, publishes the GitHub release and pushes the image `ghcr.io/ckw1206/horden` as
 `X.Y.Z`, `X.Y` and `latest`, for linux/amd64 and linux/arm64.
 
 | Setting | Where | Needed for |
@@ -208,7 +208,7 @@ tags `vX.Y.Z`, publishes the GitHub release and pushes the image `ghcr.io/ckw120
 
 The image's build id (`VITE_BUILD_ID`) is the release commit's short sha. To rebuild the image of
 an existing release, e.g. after changing those variables: `gh workflow run release.yml --ref main
--f tag=v0.1.0 -f latest=true`.
+-f tag=horden-v0.1.0 -f latest=true`.
 
 ## Build and deploy
 
