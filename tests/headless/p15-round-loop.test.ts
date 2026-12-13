@@ -9,9 +9,10 @@
  *
  * The drive is the scripted `tests/harness/play-bot`: it kites the pack, breaks
  * contact when its health dips and re-engages when the regen has rebuilt it
- * (`R-7.2`), which keeps the run alive across the wave fight. Measured on this
- * seed: round 2 ends at 1983 and round 3 opens at 3993; a held straight frame
- * reaches only round 2 — the daemons catch a player who does not kite (`R-11.7`).
+ * (`R-7.2`), which keeps the run alive across the wave fight. Measured on seed
+ * 0x15_a1_0001: round 2 ends at 1983 and round 3 opens at 3993; a held straight frame
+ * reaches only round 2 — the daemons catch a player who does not kite (`R-11.7`). After
+ * D-694's flow field that seed's bot run stops in round 2; 0x15_a1_0002 reaches round 3.
  */
 
 import { describe, expect, it } from "vitest";
@@ -23,7 +24,7 @@ import { createUiProjection, publishUiProjection } from "@/sim";
 import { enemyDefForArchetypeCode } from "@/sim/spawn";
 import type { InputFrame } from "@/core/input";
 
-const SEED = 0x15_a1_0001;
+const SEED = 0x15_a1_0002;
 const TARGET_ROUND = 3;
 const TICK_LIMIT = 12_000;
 

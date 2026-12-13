@@ -489,7 +489,7 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
         playerZ,
         dtTicks,
         moveEnv,
-        sim.enemyAiScratch.flow,
+        sim.enemyAiScratch.bossFlow,
       );
       aimBossDuringWindup(transform, slot, fsm, playerX, playerZ);
       // D-685: a leap marks where it will land while the aim tracks.

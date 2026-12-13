@@ -4,14 +4,15 @@
  * the R-11.4 amendment in D-672).
  *
  * **Scope.** Enemies keep their local avoidance (`R-11.8`). Only an enemy whose forward probe is
- * blocked reads this field: instead of the perpendicular tangent it steers toward the neighbouring
+ * blocked, and whose target is the field's goal, reads this field: instead of the perpendicular tangent it steers toward the neighbouring
  * cell that is closer to the player. Nothing else about the movement pipeline changes.
  *
  * **The field.** The region's bounds are cut into {@link NAV_CELL_M} cells. A cell is blocked when
- * a solid taller than a step overlaps it grown by {@link NAV_CLEARANCE_M} (so a body fits through a
- * gap the field routes through). {@link FlowField.refresh} floods a 4-connected breadth-first
+ * its centre lies in a solid taller than a step grown by {@link NAV_CLEARANCE_M} (so a body fits
+ * through a gap the field routes through). The grown solid is wider than a cell, so a wall never
+ * leaks; blocking every cell it merely overlapped sealed gaps a body walks through (D-694). {@link FlowField.refresh} floods a 4-connected breadth-first
  * distance from the player's cell, every {@link FLOW_REFRESH_TICKS} ticks, on the absolute tick —
- * about 3 600 cell visits for a 240 m arena, no allocation. {@link FlowField.direction} picks the
+ * about 14 400 cell visits for a 240 m arena, no allocation. {@link FlowField.direction} picks the
  * lowest-distance of 8 neighbours in a fixed order (strict `<`, so ties go to the first), which
  * makes both calls pure functions of the player's cell and the region.
  *
@@ -23,10 +24,12 @@
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import type { SolidSet } from "../world";
 
-/** Nav cell edge, metres. */
-export const NAV_CELL_M = 4;
+/** Nav cell edge, metres (D-694: 4 m cells sealed gaps of up to about 10 m that a body walks through). */
+export const NAV_CELL_M = 2;
 /** How far a solid is grown before it blocks a cell, metres: a body's radius with a margin. */
 export const NAV_CLEARANCE_M = 1.2;
+/** A boss's field is grown this far instead: the widest boss body (Rootheart, 2.0 m) plus {@link NAV_CLEARANCE_M}. */
+export const BOSS_NAV_CLEARANCE_M = 3.2;
 /** The field is rebuilt on every tick that is a multiple of this. */
 export const FLOW_REFRESH_TICKS = 15;
 
@@ -38,7 +41,7 @@ interface NavGrid {
   readonly blocked: Uint8Array;
 }
 
-const gridCache = new WeakMap<SolidSet, NavGrid>();
+const gridCache = new WeakMap<SolidSet, Map<number, NavGrid>>();
 
 /** The bounds a nav grid covers. */
 export interface NavBounds {
@@ -48,28 +51,35 @@ export interface NavBounds {
   readonly maxZ: number;
 }
 
-function gridFor(solids: SolidSet, bounds: NavBounds): NavGrid {
-  const hit = gridCache.get(solids);
+function gridFor(solids: SolidSet, bounds: NavBounds, clearance: number): NavGrid {
+  let byClearance = gridCache.get(solids);
+  if (byClearance === undefined) {
+    byClearance = new Map();
+    gridCache.set(solids, byClearance);
+  }
+  const hit = byClearance.get(clearance);
   if (hit !== undefined) return hit;
   const cols = Math.ceil((bounds.maxX - bounds.minX) / NAV_CELL_M);
   const rows = Math.ceil((bounds.maxZ - bounds.minZ) / NAV_CELL_M);
   const blocked = new Uint8Array(cols * rows);
   for (const box of solids.boxes) {
     if (box.isRamp || box.maxY - solids.floorY <= MAX_STEP_HEIGHT_M) continue;
-    const c0 = Math.max(0, Math.floor((box.minX - NAV_CLEARANCE_M - bounds.minX) / NAV_CELL_M));
+    // A cell is blocked when its centre lies in the grown solid: a body standing there would touch
+    // it. Grown walls are wider than a cell, so no wall leaks between two centres.
+    const c0 = Math.max(0, Math.ceil((box.minX - clearance - bounds.minX) / NAV_CELL_M - 0.5));
     const c1 = Math.min(
       cols - 1,
-      Math.floor((box.maxX + NAV_CLEARANCE_M - bounds.minX) / NAV_CELL_M),
+      Math.floor((box.maxX + clearance - bounds.minX) / NAV_CELL_M - 0.5),
     );
-    const r0 = Math.max(0, Math.floor((box.minZ - NAV_CLEARANCE_M - bounds.minZ) / NAV_CELL_M));
+    const r0 = Math.max(0, Math.ceil((box.minZ - clearance - bounds.minZ) / NAV_CELL_M - 0.5));
     const r1 = Math.min(
       rows - 1,
-      Math.floor((box.maxZ + NAV_CLEARANCE_M - bounds.minZ) / NAV_CELL_M),
+      Math.floor((box.maxZ + clearance - bounds.minZ) / NAV_CELL_M - 0.5),
     );
     for (let r = r0; r <= r1; r += 1) for (let c = c0; c <= c1; c += 1) blocked[r * cols + c] = 1;
   }
   const built: NavGrid = { minX: bounds.minX, minZ: bounds.minZ, cols, rows, blocked };
-  gridCache.set(solids, built);
+  byClearance.set(clearance, built);
   return built;
 }
 
@@ -84,10 +94,21 @@ export class FlowField {
   private queue = new Int32Array(0);
   private builtTick = -1;
   private ready = false;
+  private goalX = Number.NaN;
+  private goalZ = Number.NaN;
+
+  private readonly clearance: number;
+
+  /** `clearance`: how far solids are grown, metres; {@link BOSS_NAV_CLEARANCE_M} for bosses. */
+  constructor(clearance: number = NAV_CLEARANCE_M) {
+    this.clearance = clearance;
+  }
 
   /** Rebuild the field toward `(px, pz)` when the tick is a refresh tick or the region changed. */
   refresh(solids: SolidSet, bounds: NavBounds, tick: number, px: number, pz: number): void {
-    const grid = gridFor(solids, bounds);
+    this.goalX = px;
+    this.goalZ = pz;
+    const grid = gridFor(solids, bounds, this.clearance);
     if (grid !== this.grid) {
       this.grid = grid;
       this.dist = new Int16Array(grid.cols * grid.rows);
@@ -126,6 +147,14 @@ export class FlowField {
       }
     }
     this.ready = true;
+  }
+
+  /**
+   * Whether the field leads to `(x, z)`: this tick's goal is that very point. A walker headed for
+   * anyone else (a co-op player, a taunting summon, the hero in a defense run) must not follow it.
+   */
+  leadsTo(x: number, z: number): boolean {
+    return this.ready && x === this.goalX && z === this.goalZ;
   }
 
   /**
