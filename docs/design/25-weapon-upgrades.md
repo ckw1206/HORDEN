@@ -22,12 +22,13 @@ Pacing (expected gold, one Ultimate, `tests/harness/upgrade-gold.ts`): +0 → +1
 
 Armory: the card shows the stars (★☆☆) beside the level, an Awaken button with its cost and the next cap when the item is at its cap, and the reset line names the floor ("Back to +10").
 
-## Slice 2 — Seals and the Proving Grounds (試煉場), designed
+## Slice 2 — Seals and the Proving Grounds (試煉場), built (R-23.37–R-23.39, D-696)
 
-- Two new materials. A *Warden Seal* drops from Normal and Hard victories, one more per Guardian killed; a *Hardened Seal* drops from Hard victories and the Gauntlet challenge.
-- ★2 and ★3 awakenings also cost seals (★2: Warden Seals; ★3: Hardened Seals), so the top of the ladder asks for harder clears, not only more gold.
-- The Proving Grounds: a Hard-only challenge preset on the existing challenge list (no new mode code), with a higher seal rate. Its modifiers come from the existing challenge set.
-- Save: the inventory's materials gain two counts (a `1.8 → 1.9` step adds them at 0).
+- Two seal counts on the inventory, beside the Mending Sigils, not in the shard-and-core materials. A *Warden Seal* (守衛印) comes from Normal and Hard victories: one, plus one per boss killed. A *Hardened Seal* (墨鐵印) comes from Hard victories (one), the Gauntlet (one more) and the Proving Grounds (three more).
+- ★1→★2 also costs 8 Warden Seals and ★2→★3 costs 5 Hardened Seals, so the top of the ladder asks for harder clears, not only more gold. Salvage refunds no seals.
+- Seals are paid camp-side at the settle from the run's setup, so the sim and every existing run hash are unchanged.
+- The Proving Grounds: a challenge preset appended to the list (Brutal and Shy Gems, Essence and gold ×1.5), always played on Hard. Its seal fields and forced difficulty sit outside the challenge's hashed vector, so only its own runs carry a new vector.
+- Save: a `1.8 → 1.9` step adds both counts at 0. The Armory shows both counts beside the gold and names a seal shortfall on the Awaken button.
 
 ## Slice 3 — Glyphs (印文), designed
 
