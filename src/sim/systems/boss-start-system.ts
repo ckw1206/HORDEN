@@ -218,6 +218,16 @@ function startDueSurvivalBoss(sim: Sim): void {
 }
 
 /**
+ * D-683: start the real boss `bossId` in a goddess defense run at difficulty `d`, through the same
+ * path as Survival's periodic boss. A boss id with no definition starts nothing.
+ */
+export function launchDefenseBoss(sim: Sim, bossId: string, d: number): void {
+  const def = bossDefById(bossId);
+  if (def === undefined) return;
+  launchEncounter(sim, def, requireRegion(sim.world.stage.regionId), d);
+}
+
+/**
  * The registered `BossStartSystem`. Thin by design: the *decision* is
  * `sim/spawn/boss-invocation`'s (pure, unit-testable with no world) and the
  * *realisation* is `sim/spawn/spawn-drain`'s and `sim/boss`'s.

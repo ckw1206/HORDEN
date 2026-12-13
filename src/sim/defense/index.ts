@@ -16,6 +16,8 @@ export {
   LANES,
   beginEclipse,
   brazierLit,
+  anchorX,
+  anchorZ,
   brazierX,
   brazierZ,
   dropOffering,

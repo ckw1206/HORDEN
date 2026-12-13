@@ -49,7 +49,10 @@ export const DEFENSE = {
 export const GODDESS = {
   baseMaxHp: 1500,
   /** Her body radius for reach tests, metres. */
-  radiusM: 1.4,
+  /** Her body, metres: the dais and robe (the model is drawn about 3.4 m across to its edge). */
+  radiusM: 3.4,
+  /** Monsters stop this far outside her body, so they never overlap the robe. */
+  standoffM: 0.4,
   /** Pull radius: every monster inside it walks to her instead of the hero. */
   pullRadiusM: 400,
   /** The sanctuary ring: heroes inside it regenerate. */
@@ -117,9 +120,11 @@ export const FIELD = {
   /** Eclipse: on these rounds anchors darken three lanes; she is exposed until all are sealed. */
   eclipseRounds: [10, 20] as readonly number[],
   eclipseAnchors: 3,
-  eclipseHoldTicks: 360,
+  eclipseHoldTicks: 180,
+  eclipseBoltScale: 0.5,
+  eclipseAnchorFrac: 0.45,
   eclipseHoldRadiusM: 3.2,
-  eclipseGoddessDamageMult: 1.5,
+  eclipseGoddessDamageMult: 1.3,
   eclipseDevotion: 60,
 } as const;
 
@@ -302,4 +307,18 @@ export function roundPlan(round: number, players = 1): RoundPlan {
     boss,
     parS: Math.round(40 + 1.5 * count),
   };
+}
+
+/**
+ * The real bosses of a round (D-683): none except every tenth round, which brings one boss per ten
+ * rounds reached, alternating the Rootbeast and the Rootheart, so later boss rounds hold more of
+ * them. The mini-boss of every fifth round is the promoted Stormshell the round plan already names.
+ */
+export function defenseBosses(round: number): readonly string[] {
+  if (round < 10 || round % 10 !== 0) return [];
+  const out: string[] = [];
+  for (let k = 1; k <= round / 10; k += 1) {
+    out.push(k % 2 === 0 ? "finalboss_rootheart" : "guardian_rootbeast");
+  }
+  return out;
 }

@@ -21,6 +21,7 @@ import {
   GODDESS,
   OMENS,
   VOWS,
+  defenseBosses,
   roundPlan,
   type RoundPlan,
   FIELD,
@@ -52,6 +53,7 @@ import { playerHandleOf, healPlayer } from "../player";
 import { Promotion } from "../spawn/elite-promotion";
 import { SPAWN_MAX_SPAWNS_PER_TICK } from "../spawn/spawn-director";
 import { enemiesAlive } from "../spawn/spawn-drain";
+import { launchDefenseBoss } from "./boss-start-system";
 import { healthStoreFor } from "./health-system";
 import { queueStatusDamage } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -66,6 +68,8 @@ const GATE_DZ = [1, 0, -1, 0] as const;
 const RELEASE_EVERY_TICKS = 30;
 const RELEASE_BATCHES = Math.round((DEFENSE.spawnWindowS * TICKS_PER_SECOND) / RELEASE_EVERY_TICKS);
 
+/** Closest a monster may stand to her centre, metres. */
+const STOP_M = GODDESS.radiusM + GODDESS.standoffM;
 const SC: SinCos = { sin: 0, cos: 1 };
 const point = { x: 0, z: 0 };
 
@@ -79,6 +83,7 @@ const BASE_DAMAGE_BY_CODE: readonly number[] = ENEMY_DEFS.map((d) => d.stats.dam
 
 interface TransformXZ {
   xzOf(index: number, out: { x: number; z: number }): boolean;
+  moveTo?(index: number, x: number, z: number): void;
 }
 
 /** The goddess's world position, set from the loaded region on the first tick. */
@@ -96,7 +101,7 @@ function placeGoddess(sim: Sim, s: DefenseState): void {
   s.goddessHp = d.maxHp;
   const run = sim.world.progression;
   run.playerX = s.gx;
-  run.playerZ = s.gz + 4;
+  run.playerZ = s.gz + 5.5;
 }
 
 function totalKills(sim: Sim): number {
@@ -164,7 +169,7 @@ function adjustedD(d: number, hpMult: number): number {
   return out > 6 ? 6 : out;
 }
 
-function startAssault(s: DefenseState): void {
+function startAssault(sim: Sim, s: DefenseState): void {
   const plan = roundPlan(s.round, s.players);
   const m = roundMultipliers(s, plan.elite);
   s.phase = "ASSAULT";
@@ -174,6 +179,7 @@ function startAssault(s: DefenseState): void {
   s.releaseTicks = 0;
   s.vowOffer = [];
   beginEclipse(s);
+  for (const id of defenseBosses(s.round)) launchDefenseBoss(sim, id, plan.d);
 }
 
 /** Write up to one batch of spawn requests at the lane gates. */
@@ -292,7 +298,8 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
   const enemyStore = world.stores.byName.get("Enemy") as
     { get(index: number): Record<string, number> | undefined } | undefined;
 
-  const boltDue = tick >= s.boltTicks && !eclipseOn(s);
+  const boltDue = tick >= s.boltTicks;
+  const boltScale = eclipseOn(s) ? FIELD.eclipseBoltScale : 1;
   const pulseDue = tick >= s.pulseTicks;
   const starfallDue = d.hasStarfall && tick >= s.starfallTicks;
   const range2 = d.boltRangeM * d.boltRangeM;
@@ -309,7 +316,15 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
     if (!transforms.xzOf(i, point)) continue;
     const dx = point.x - s.gx;
     const dz = point.z - s.gz;
-    const d2 = dx * dx + dz * dz;
+    let d2 = dx * dx + dz * dz;
+    // Monsters stop at the edge of her body: one pressed inside it is set back onto the ring.
+    if (d2 > 1e-6 && d2 < STOP_M * STOP_M && transforms.moveTo !== undefined) {
+      const k = STOP_M / Math.sqrt(d2);
+      point.x = s.gx + dx * k;
+      point.z = s.gz + dz * k;
+      transforms.moveTo(i, point.x, point.z);
+      d2 = STOP_M * STOP_M;
+    }
     const row = enemyStore?.get(i);
     const code = baseArchetypeCode(row?.["archetypeId"] ?? 0);
     const variant = row?.["spawnAnchorIdx"] === 1;
@@ -368,7 +383,7 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
     if (nearest >= 0) {
       const rec = r[nearestIdx];
       if (rec !== undefined) {
-        queueStatusDamage(world, rec.handle, d.boltDamage, "Fire", false);
+        queueStatusDamage(world, rec.handle, d.boltDamage * boltScale, "Fire", false);
         s.boltSeq += 1;
         if (transforms.xzOf(nearestIdx, point)) {
           s.boltX = point.x;
@@ -418,8 +433,8 @@ function heroStep(sim: Sim, s: DefenseState): void {
   const d = deriveStats(s);
   const tick = world.tick;
   if (s.heroDownUntil !== NO_TICK) {
-    run.playerX = s.gx + 1.5;
-    run.playerZ = s.gz + 1.5;
+    run.playerX = s.gx + 3.5;
+    run.playerZ = s.gz + 3.5;
     run.playerVelX = 0;
     run.playerVelZ = 0;
     if (tick >= s.heroDownUntil) {
@@ -442,8 +457,8 @@ function heroStep(sim: Sim, s: DefenseState): void {
     s.heroDownUntil = tick + Math.round(secs * TICKS_PER_SECOND);
     record.health = 1;
     setInvulnerable(record, s.heroDownUntil + 1);
-    run.playerX = s.gx + 1.5;
-    run.playerZ = s.gz + 1.5;
+    run.playerX = s.gx + 3.5;
+    run.playerZ = s.gz + 3.5;
     hurtGoddess(sim, s, s.goddessMaxHp * 0.05);
     return;
   }
@@ -536,7 +551,7 @@ export function stepDefense(sim: Sim, s: DefenseState): void {
     if (s.phaseTicks === 0) beginPrep(sim, s);
     s.phaseTicks += 1;
     fightStep(sim, s, plan.elite);
-    if (s.phaseTicks >= DEFENSE.prepS * TICKS_PER_SECOND) startAssault(s);
+    if (s.phaseTicks >= DEFENSE.prepS * TICKS_PER_SECOND) startAssault(sim, s);
   } else if (s.phase === "ASSAULT") {
     s.phaseTicks += 1;
     if (s.released < s.planned && tick >= s.releaseTicks) {

@@ -25,13 +25,13 @@ export function brazierZ(s: DefenseState, lane: number): number {
   return s.gz + DZ[lane]! * s.gateR * FIELD.brazierInwardFrac;
 }
 export function anchorX(s: DefenseState, lane: number): number {
-  return s.gx + DX[lane]! * s.gateR * 0.8;
+  return s.gx + DX[lane]! * s.gateR * FIELD.eclipseAnchorFrac;
 }
 export function anchorZ(s: DefenseState, lane: number): number {
-  return s.gz + DZ[lane]! * s.gateR * 0.8;
+  return s.gz + DZ[lane]! * s.gateR * FIELD.eclipseAnchorFrac;
 }
 
-/** True while an Eclipse anchor stands: she takes more and her bolt is dark. */
+/** True while an Eclipse anchor stands: she takes more and her bolt is weak. */
 export function eclipseOn(s: DefenseState): boolean {
   return s.anchorsLeft > 0;
 }
