@@ -90,6 +90,12 @@ import {
 } from "./enemy-ai-core";
 import { collectNeighbours, type EnemyAiScratch } from "./enemy-ai-scratch";
 import { goddessPullOf } from "../defense/pull";
+
+/** Inside this distance of the hero a monster of a defense run turns on him, metres. */
+const HERO_AGGRO_M = 7;
+
+/** Inside this distance of her a monster keeps to the goddess, metres. */
+const GODDESS_ENGAGE_M = 4.5;
 import { collectTaunters, tauntTargetInto } from "./taunt";
 import { applyStatusInterrupt } from "./enemy-damage-reaction";
 import {
@@ -288,7 +294,18 @@ function runEnemyAi(sim: Sim): void {
           scratch.playerPos.z = co.playerZ;
         }
       }
-      tauntTargetInto(taunters, selfX, selfZ, scratch.playerPos);
+      // D-683: in a defense run a monster that has the hero within reach turns on him, so he is
+      // hit like anywhere else; only the ones farther off keep marching on the goddess.
+      const heroDx = scratch.playerPos.x - selfX;
+      const heroDz = scratch.playerPos.z - selfZ;
+      // A monster already at her side keeps to her: she comes before the hero when both are in reach.
+      const goddessDx = pull === undefined ? 1e9 : pull.x - selfX;
+      const goddessDz = pull === undefined ? 1e9 : pull.z - selfZ;
+      const onHero =
+        pull !== undefined &&
+        heroDx * heroDx + heroDz * heroDz <= HERO_AGGRO_M * HERO_AGGRO_M &&
+        goddessDx * goddessDx + goddessDz * goddessDz > GODDESS_ENGAGE_M * GODDESS_ENGAGE_M;
+      if (!onHero) tauntTargetInto(taunters, selfX, selfZ, scratch.playerPos);
       thinkEnemy(
         world,
         scratch,

@@ -34,6 +34,7 @@ import { buildBoxSet } from "./boxes";
 import { DECAL_CONFIG, PORTAL_SPIN_RAD_PER_TICK } from "./config";
 import { createPortalBeam } from "./portal-beam";
 import { createGoddessActor } from "./goddess-actor";
+import { createFieldActor } from "./field-actor";
 import { createShrineFloor } from "./shrine-floor";
 import { createHazardDecals, createPortalDecals, type HazardDecals } from "./decals";
 import { buildFloorGeometry, paintFloor, type FloorStyle } from "./floor";
@@ -105,6 +106,7 @@ export function createWorld(options: WorldOptions): World {
   // D-682: Solenne and her effects; hidden unless the frame carries a defense view.
   const goddess = createGoddessActor(options.body, options.outline);
   const shrineFloor = createShrineFloor(options.body, options.outline);
+  const field = createFieldActor();
   const portalBody = buildModelGeometry(PORTAL_MODEL);
   const portalHull = buildOutlineGeometry(portalBody, outlineWidthM(PORTAL_MODEL.outline));
   const portalMesh = new Mesh(portalBody, options.body);
@@ -116,6 +118,7 @@ export function createWorld(options: WorldOptions): World {
     floor,
     regionRoot,
     shrineFloor.root,
+    field.root,
     goddess.root,
     telegraphs.root,
     portalBeam.root,
@@ -242,6 +245,7 @@ export function createWorld(options: WorldOptions): World {
 
       hazards.update(frame.tick);
       goddess.update(frame.defense, frame.tick, region.floorY);
+      field.update(frame.defense, frame.tick, region.floorY);
       shrineFloor.place(frame.defense?.x, frame.defense?.z, region.floorY);
       const surfaceY = region.floorY + DECAL_CONFIG.liftM;
       telegraphs.update(frame, surfaceY, scaleOf, terrainGrid);
@@ -271,6 +275,7 @@ export function createWorld(options: WorldOptions): World {
       portalBeam.dispose();
       goddess.dispose();
       shrineFloor.dispose();
+      field.dispose();
       portalBody.dispose();
       portalHull.dispose();
       floorGeometry.dispose();

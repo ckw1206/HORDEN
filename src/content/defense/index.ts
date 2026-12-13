@@ -84,6 +84,45 @@ export const GODDESS = {
   reviveCapS: 20,
 } as const;
 
+/** The objectives and enemy variants that give the vigil its variety (D-683). */
+export const FIELD = {
+  /** Breaker: a bulwark that hits her hard and is slow to fall; replaces some bulwarks from round 6. */
+  breakerFromRound: 6,
+  breakerChance: 0.5,
+  breakerHpMult: 1.6,
+  breakerGoddessMult: 3,
+  /** Wisp: a skitter that arrives off the lanes and dodges her bolt unless close. */
+  wispFromRound: 8,
+  wispChance: 0.4,
+  wispHpMult: 0.6,
+  wispRingM: 40,
+  wispBoltBlindM: 5,
+  /** Ember Offerings: dropped by elites and bosses, carried to the dais before they gutter. */
+  offeringBase: 25,
+  offeringPerRound: 5,
+  offeringDecayPerS: 0.05,
+  offeringMax: 6,
+  offeringNearM: 9,
+  offeringFarM: 18,
+  pickupM: 2.2,
+  carryDecayPerS: 0.02,
+  /** Lane Braziers: hold one to light it; a lit brazier burns monsters walking past. */
+  brazierInwardFrac: 0.55,
+  brazierHoldTicks: 120,
+  brazierHoldRadiusM: 3,
+  brazierLitS: 25,
+  brazierBurnRadiusM: 4.5,
+  brazierBurnDamage: 12,
+  brazierBurnEveryTicks: 30,
+  /** Eclipse: on these rounds anchors darken three lanes; she is exposed until all are sealed. */
+  eclipseRounds: [10, 20] as readonly number[],
+  eclipseAnchors: 3,
+  eclipseHoldTicks: 360,
+  eclipseHoldRadiusM: 3.2,
+  eclipseGoddessDamageMult: 1.5,
+  eclipseDevotion: 60,
+} as const;
+
 export type BranchId = "radiance" | "aegis" | "bounty" | "grace";
 export const BRANCHES: readonly BranchId[] = ["radiance", "aegis", "bounty", "grace"];
 /** Devotion cost of tier 1..5 of any branch. */

@@ -111,6 +111,27 @@ describe("defense run", () => {
     expect(sim.world.run.phase).toBe("RUN_ACTIVE");
   });
 
+  it("monsters that reach the hero hurt him (D-683)", () => {
+    const sim = boot(61);
+    const health = sim.world.stores.byName.get("Health") as {
+      peek(h: number): { health: number; maxHealth: number } | undefined;
+    };
+    const player = sim.world.stores.byName.get("Player") as {
+      forEachRow(fn: (i: number) => void): void;
+    };
+    let handle = -1;
+    player.forEachRow((i) => {
+      handle = i;
+    });
+    let lowest = 1;
+    for (let t = 0; t < 7000 && sim.defense!.heroDeaths === 0; t += 1) {
+      stepSimulation(sim, 1, IDLE);
+      const h = health.peek(handle)!;
+      lowest = Math.min(lowest, h.health / h.maxHealth);
+    }
+    expect(lowest < 1 || sim.defense!.heroDeaths > 0).toBe(true);
+  });
+
   it("wins when the final round is cleared and the victory is banked", () => {
     const sim = boot(51);
     run(sim, 100);

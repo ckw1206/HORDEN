@@ -7,7 +7,13 @@ import { BRANCHES, DEFENSE, TIER_COSTS } from "@/content/defense";
 import { roundPlan } from "@/content/defense";
 import type { DefenseUiView } from "@/core/contracts";
 import type { Sim } from "@/sim";
-import { buyRefusal, kindlingCost, kindlingRefusal, prepSecondsLeft } from "@/sim/defense";
+import {
+  buyRefusal,
+  kindlingCost,
+  kindlingRefusal,
+  prepSecondsLeft,
+  brazierLit,
+} from "@/sim/defense";
 import { enemiesAlive } from "@/sim/spawn";
 
 export function buildDefenseView(sim: Sim): DefenseUiView | null {
@@ -52,6 +58,9 @@ export function buildDefenseView(sim: Sim): DefenseUiView | null {
     kindle: s.phase === "KINDLE",
     roundsCleared: s.roundsCleared,
     devotionEarned: Math.floor(s.devotionEarned),
+    carried: Math.floor(s.carried),
+    anchorsLeft: s.anchorsLeft,
+    braziersLit: [0, 1, 2, 3].filter((lane) => brazierLit(s, lane, tick)).length,
     live: sim.world.run.phase === "RUN_ACTIVE",
   };
 }
@@ -76,6 +85,9 @@ export function defenseViewKey(v: DefenseUiView | null): string {
     v.vow,
     v.omen,
     v.heroDownSeconds,
+    v.carried,
+    v.anchorsLeft,
+    v.braziersLit,
     v.live ? 1 : 0,
   ].join("|");
 }
