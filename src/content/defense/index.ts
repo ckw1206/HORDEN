@@ -59,13 +59,13 @@ export const GODDESS = {
   /** Prep: she restores this fraction of her max health and her ward refills. */
   prepHealFraction: 0.35,
   /** Dawnbolt: nearest monster in range. */
-  boltRangeM: 14,
-  boltDamage: 24,
-  boltIntervalS: 0.8,
+  boltRangeM: 11,
+  boltDamage: 18,
+  boltIntervalS: 1,
   /** Radiant Pulse: area damage around her, cooldown and radius. */
-  pulseIntervalS: 12,
+  pulseIntervalS: 14,
   pulseRadiusM: 6,
-  pulseDamage: 45,
+  pulseDamage: 30,
   /** A monster hits her no faster than this, seconds. */
   hitIntervalS: 1.2,
   /** Scales a monster's per-hit damage into goddess damage (hero scale is far lower). */
@@ -239,9 +239,9 @@ function lanesFor(round: number): readonly number[] {
   return [0, 1, 2, 3];
 }
 
-/** `D(round)`: 0.8 at round 1, +0.26 per round, clamped; endless rounds keep climbing to 6. */
+/** `D(round)`: 0.8 at round 1, +0.2 per round, clamped; endless rounds keep climbing to 6. */
 export function roundDifficulty(round: number): number {
-  const d = 0.8 + 0.26 * (round - 1);
+  const d = 0.8 + 0.2 * (round - 1);
   return d < 0.8 ? 0.8 : d > 6 ? 6 : d;
 }
 
