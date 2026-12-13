@@ -22,6 +22,8 @@ class FakeStore implements CloudSaveStore {
   records = new Map<string, string>();
   applied: string[] = [];
   refuse = false;
+  /** Stands in for the save service's history merge (`12-save.md` §17): an applied history becomes `merged`. */
+  mergeHistory = false;
   async exportRecord(store: string, key: string) {
     return this.records.get(`${store}:${key}`);
   }
@@ -33,7 +35,8 @@ class FakeStore implements CloudSaveStore {
   async applyRemote(store: string, key: string, envelope: string) {
     if (this.refuse) return { applied: false as const, reason: "invalid" };
     this.applied.push(`${store}:${key}`);
-    this.records.set(`${store}:${key}`, envelope);
+    const merged = store === "history" && this.mergeHistory;
+    this.records.set(`${store}:${key}`, merged ? env("merged") : envelope);
     return { applied: true as const };
   }
 }
@@ -214,6 +217,20 @@ describe("CloudSync.reconcile", () => {
     b.server.seed("settings", "", "r", 2, 20);
     await b.sync.reconcile();
     expect(b.server.rows.get("settings:")?.rev).toBe(3);
+  });
+
+  it("12-save.md §17: a diverged history merges without a prompt and the union replaces the cloud copy", async () => {
+    const { store, server, sync, state, asked } = setup("remote");
+    store.mergeHistory = true;
+    store.records.set("history:", env("mine"));
+    server.seed("history", "", "theirs", 2);
+    const r = await sync.reconcile();
+    expect(asked).toHaveLength(0);
+    expect(store.applied).toEqual(["history:"]);
+    expect(server.rows.get("history:")?.rev).toBe(3);
+    expect(server.rows.get("history:")?.envelope).toBe(env("merged"));
+    expect(state.get({ store: "history", key: "" })).toEqual({ rev: 3, hash: "merged" });
+    expect(r.conflictsResolved).toBe(1);
   });
 
   it("syncs characters per record", async () => {

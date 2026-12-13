@@ -8,11 +8,11 @@
  * (§6.4's "the build's `SAVE_VERSION`", `12-save.md`). It is the save's own number line — never
  * a content `schemaVersion`, never interchangeable (S6.1.2–S6.1.3, `12-save.md`).
  *
- * Three chains, one per record kind (`12-save.md` §16.2, D-475): `PROFILE_CHAIN`,
- * `SETTINGS_CHAIN` and `CHARACTER_CHAIN`. Every version bump ships one step per kind, so a bump
- * that changes only the profile still carries the other two kinds across it. The settings and
- * character chains start at `"1.1"`, the oldest version a shipped build wrote for them; an
- * older record of those kinds is a chain gap (F5).
+ * Four chains, one per record kind (`12-save.md` §16.2, D-475, §17): `PROFILE_CHAIN`,
+ * `SETTINGS_CHAIN`, `CHARACTER_CHAIN` and `HISTORY_CHAIN`. Every version bump ships one step per
+ * kind, so a bump that changes only the profile still carries the other kinds across it. The
+ * settings and character chains start at `"1.1"` and the history chain at `"1.7"`, the oldest
+ * version a shipped build wrote for each; an older record of those kinds is a chain gap (F5).
  *
  * Forward-only, per §6.4 + §7.1 step 3 (`12-save.md`): a record NEWER
  * than the build is refused, not migrated (§7.3 F4) — **the refusal
@@ -73,7 +73,7 @@ export interface MigrationChainEntry {
 /**
  * The profile chain (`12-save.md` §6.3, §16.2). One version per step (§6.3.4), listed exactly
  * once. Extending it: a new step file plus one entry here, and one entry in each of the other
- * two chains.
+ * chains.
  */
 export const PROFILE_CHAIN: readonly MigrationChainEntry[] = [
   { from: "1.0", to: "1.1", step: migrate_1_0_to_1_1 },
@@ -104,6 +104,9 @@ export const CHARACTER_CHAIN: readonly MigrationChainEntry[] = [
   { from: "1.5", to: "1.6", step: migrate_character_1_5_to_1_6 },
   { from: "1.6", to: "1.7", step: migrate_character_1_6_to_1_7 },
 ];
+
+/** The history chain (§17): starts at `"1.7"`, the version the history record first shipped at. */
+export const HISTORY_CHAIN: readonly MigrationChainEntry[] = [];
 
 /* ------------------------------------------------------------------ *
  * §6.1 comparison rule                                                *

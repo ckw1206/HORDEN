@@ -311,6 +311,8 @@ export type {
   InventoryReadModel,
   ProfileReadModel,
   RunDifficulty,
+  RunHistoryEntry,
+  RunHistoryPick,
   RunSetup,
   SettingsModel,
   StatisticsReadModel,

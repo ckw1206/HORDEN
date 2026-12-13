@@ -25,6 +25,8 @@ import {
   SettingsScreen,
   Armory,
   SkillTree,
+  RunHistory,
+  HISTORY_CSS,
 } from "@/ui/hub";
 import { CONTENT_VERSION } from "@/content/registry";
 import { LocaleMenu, missingKeys, WINDOW_CSS } from "@/ui/root/kit";
@@ -56,6 +58,7 @@ const OPAQUE: readonly unknown[] = [
   SettingsScreen,
   Armory,
   SkillTree,
+  RunHistory,
 ];
 
 function expand(node: ReactNode, out: El[] = []): El[] {
@@ -152,6 +155,7 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     resetSkillTree: vi.fn(() => Promise.resolve({ ok: true as const })),
     resetProgress: vi.fn(() => Promise.resolve({ ok: true as const })),
     isSaveWritable: vi.fn(() => true),
+    readRunHistory: vi.fn(() => Promise.resolve([])),
   };
   const onBeginRun = vi.fn<(setup: RunSetup) => void>();
   const load = vi.fn<() => Promise<void>>(loadContent ?? (() => Promise.resolve()));
@@ -381,6 +385,15 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
     expect(r.screen().some((el) => el.type === SettingsScreen)).toBe(true);
   });
 
+  it("12-save.md §17: the History tab mounts the play history on the hub's port and locale", async () => {
+    const r = rig();
+    await toCamp(r);
+    r.store.getState().setScreen("history");
+    const history = r.screen().find((el) => el.type === RunHistory);
+    expect(history?.props["port"]).toBe(r.port);
+    expect(history?.props["locale"]).toBe("en-US");
+  });
+
   it("the Settings tab wires the reset to the port and disables it while the save is unwritable (R-15.14)", async () => {
     const r = rig();
     await toCamp(r);
@@ -406,6 +419,7 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
       START_CSS,
       COLLECTION_CSS,
       STATISTICS_CSS,
+      HISTORY_CSS,
       SETTINGS_CSS,
     };
     for (const tab of HUB_TABS) {

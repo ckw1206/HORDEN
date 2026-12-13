@@ -22,6 +22,7 @@ import {
   readRaw,
   readRecord,
   SaveStorageError,
+  SAVE_DB_VERSION,
   SAVE_LOCAL_KEY,
   writeRecord,
   writeWithBackup,
@@ -218,9 +219,9 @@ describe("typed errors — illegal addressing and values are rejected loudly", (
     // layer), then assert the typed read refuses to launder it, while
     // readRaw — zero interpretation by contract — still returns it verbatim.
     const factory = freshIndexedDb();
-    const seed = await openSaveDb(); // create the legit v1 schema first
+    const seed = await openSaveDb(); // create the legit schema first
     seed.close();
-    const raw = await rawOpen(factory, 1);
+    const raw = await rawOpen(factory, SAVE_DB_VERSION);
     const value = { foreign: true };
     await new Promise<void>((resolve, reject) => {
       const tx = raw.transaction("profile", "readwrite");

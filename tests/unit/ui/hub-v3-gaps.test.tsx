@@ -23,12 +23,13 @@ const bar = (active: (typeof HUB_TABS)[number]) =>
   );
 
 describe("top bar (UI v3 §5.2, 08 §16.1)", () => {
-  it("draws six tabs in the 08 §16.1 order, Skill Tree among them (R-15.15)", () => {
-    expect(HUB_TABS).toHaveLength(6);
+  it("draws seven tabs in the 08 §16.1 order, Skill Tree and History among them (R-15.15)", () => {
+    expect(HUB_TABS).toHaveLength(7);
     const html = bar("camp");
     const labels = [...html.matchAll(/data-testid="tab-([a-z]+)"[^>]*>([^<]+)</g)].map((m) => m[2]);
     expect(labels).toEqual(HUB_TABS.map((tab) => tabLabel(HUB_STRINGS, tab)));
     expect(labels).toContain("Skill Tree");
+    expect(labels).toContain("History");
   });
 
   it("marks exactly the active tab aria-current=page, whichever it is", () => {

@@ -295,6 +295,7 @@ describe("hub port: the profile read model, the settings model and the run setup
     };
     const port: Record<keyof HubPort, true> = {
       readProfile: true,
+      readRunHistory: true,
       readSettings: true,
       writeSettings: true,
       equipItem: true,
@@ -308,7 +309,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       isSaveWritable: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      7, 21, 6, 12,
+      7, 21, 6, 13,
     ]);
   });
 

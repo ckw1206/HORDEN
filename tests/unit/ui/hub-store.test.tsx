@@ -145,6 +145,7 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       armory: "camp",
       tree: "camp",
       statistics: "camp",
+      history: "camp",
       settings: "camp",
       run: null,
     });
@@ -163,8 +164,16 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
     }
   });
 
-  it("R-15.15: the hub has six tabs and no Laboratory (08 §2)", () => {
-    expect(HUB_TABS).toEqual(["camp", "collection", "armory", "tree", "statistics", "settings"]);
+  it("R-15.15: the hub has seven tabs and no Laboratory (08 §2)", () => {
+    expect(HUB_TABS).toEqual([
+      "camp",
+      "collection",
+      "armory",
+      "tree",
+      "statistics",
+      "history",
+      "settings",
+    ]);
   });
 
   it("Q/E cycle the tabs in top-bar order, wrapping both ways", () => {
@@ -174,7 +183,15 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       store.getState().cycleTab(1);
       seen.push(store.getState().screen);
     }
-    expect(seen).toEqual(["collection", "armory", "tree", "statistics", "settings", "camp"]);
+    expect(seen).toEqual([
+      "collection",
+      "armory",
+      "tree",
+      "statistics",
+      "history",
+      "settings",
+      "camp",
+    ]);
     store.getState().cycleTab(-1);
     expect(store.getState().screen).toBe("settings");
   });

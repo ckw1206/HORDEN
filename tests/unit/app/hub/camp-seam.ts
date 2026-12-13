@@ -28,6 +28,7 @@ type CampMethods = Pick<
   | "allocateTreeNode"
   | "resetSkillTree"
   | "resetProgress"
+  | "readRunHistory"
 >;
 
 export interface CampSeam extends CampMethods {
@@ -52,6 +53,7 @@ export function createCampSeam(
     allocateTreeNode: (classId, nodeId) => run(() => allocateTreeNode(profile(), classId, nodeId)),
     resetSkillTree: (classId) => run(() => resetSkillTree(profile(), classId)),
     resetProgress: () => run(() => ({ ok: true, doc: defaultProfile() })).then(() => undefined),
+    readRunHistory: () => Promise.resolve([]),
   };
   function run<T extends { ok: boolean; doc?: ProfileDoc }>(op: () => T): Promise<T> {
     seam.calls += 1;
