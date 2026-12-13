@@ -42,7 +42,7 @@ ARG VITE_SUPABASE_ANON_KEY=
 ARG VITE_BUILD_ID=
 RUN pnpm run build
 ENV HORDEN_PREVIEW_PORT=4173
-CMD ["sh", "-c", "exec pnpm exec vite preview --host \"$HORDEN_HOST\" --port \"$HORDEN_PREVIEW_PORT\" --strictPort"]
+CMD ["sh", "-c", "node scripts/write-runtime-config.mjs && exec pnpm exec vite preview --host \"$HORDEN_HOST\" --port \"$HORDEN_PREVIEW_PORT\" --strictPort"]
 
 # --- check: the CI steps, plus headless Chromium and its system libraries for
 # the Playwright and feel-harness tests.
