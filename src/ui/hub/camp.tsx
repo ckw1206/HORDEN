@@ -19,7 +19,7 @@ import { heroEmblemSrc } from "./hero-art";
 import { DEFAULT_LOCALE, Hint, InputPrompt, pickLocalized, type Locale } from "../root/kit";
 import { DEFAULT_MAP_ID, MAP_DEFS } from "@/content/maps";
 import { DIFFICULTY_CHOICES, hubStrings, MODE_CHOICES } from "./hub-strings";
-import { CoopButton, type CoopPort } from "../settings";
+import { CoopButton, SocialButton, type CoopPort, type SocialPort } from "../settings";
 import type { CreatureCardView } from "./hub-view";
 import { CHALLENGE_DEFS } from "@/content/challenges";
 
@@ -45,6 +45,8 @@ export interface CampViewProps {
   readonly onBegin: () => void;
   /** The "Play together" lobby; the button shows only when the backend offers one. */
   readonly coop?: CoopPort | undefined;
+  /** The Friends window; the button shows only when the backend offers it. */
+  readonly social?: SocialPort | undefined;
   /** The settings store's locale; English when absent. */
   readonly locale?: Locale;
 }
@@ -125,6 +127,7 @@ export function CampView({
   onMap,
   onBegin,
   coop,
+  social,
   locale = DEFAULT_LOCALE,
 }: CampViewProps) {
   const strings = hubStrings(locale);
@@ -317,6 +320,7 @@ export function CampView({
             </button>
           )}
           {coop === undefined ? null : <CoopButton port={coop} locale={locale} />}
+          {social === undefined ? null : <SocialButton port={social} locale={locale} />}
         </div>
         {mode === "classic" ? (
           <section className="hz-route" data-testid="region-row" aria-label={strings.route}>

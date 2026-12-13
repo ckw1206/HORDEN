@@ -3522,3 +3522,12 @@
 - **Balance:** bot, Emberling, Normal, mid build, 40 seeds: spreading Devotion clears 0.53 (main 0.46 over 24 seeds, 0.45 at D-682; band 0.45 to 0.55); no spending clears 0 and dies at about round 7; an idle goddess with a spend policy of none dies at about round 7 (main 7.6 before). No numbers were retuned.
 - **Not built:** a boss that goes for the goddess, skills for the Blastling, a telegraph colour for hits on her.
 - **Reversal:** revert the commit; `pull.ts` loses the hit door and the variant skill rows go with it.
+
+## D-687: Friends and presence (slice 1 of the social layer)
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): "start from friend, team-up lobby, in game chat first". **Design:** `docs/design/26-social-friends-party-chat.md`. **Amends:** `next-phase/03-coop-backend.md` ("no chat in v1"): text chat is now planned (slice 3) with the moderation in `26` §6.
+- **Decision:** A player's public identity for friends is the leaderboard name (2 to 16 characters, unique, no email ever). Friends are found by exact name or by an eight-character friend code (`ABCD-EFGH`, the lobby alphabet); there is no search. Migration `0004_friends.sql` adds `social_profiles`, `friendships` (one row per pair, so crossed requests accept each other), `social_blocks` and a request log, all behind RPCs with row-level security; presence is a 30 s heartbeat plus a status (`online`, `in-lobby`, `in-run`) and counts as online for 90 s. The Camp gets a Friends window (friends, requests, blocked, add by name or code, new code) in English and Traditional Chinese.
+- **Rules the server enforces:** 20 requests an hour; 100 friends and 30 pending requests at most; a blocked player, a player who closed requests and an unknown name all answer `not-found` (existence is never revealed); a block removes the friendship and hides both sides from each other's lists; a new friend code at most once a day; presence of an offline friend is hidden.
+- **Not built (slices 2 and 3):** lobby invites and the party flow (0005), lobby and in-run chat with mute, block and report (0006); "requests open" has an RPC but no UI toggle yet.
+- **Privacy:** friends see your name and online status; the privacy page needs a sentence before this ships.
+- **Reversal:** revert the commit; drop with `drop table friend_request_log, social_blocks, friendships, social_profiles cascade`.

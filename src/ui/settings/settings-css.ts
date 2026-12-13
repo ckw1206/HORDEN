@@ -66,6 +66,16 @@ export const SETTINGS_CSS = `
 .hz-v2 .hz-coop-name{flex:1;display:flex;gap:var(--hz-space-2);align-items:center}
 .hz-v2 .hz-coop-tag{font-size:var(--hz-fs-12,.75rem);padding:0 6px;border:var(--hz-line-1) solid var(--hz-ink);border-radius:var(--hz-radius-sm);background:var(--hz-gold-light)}
 .hz-v2 .hz-coop-message{display:flex;gap:var(--hz-space-2);align-items:center;justify-content:space-between;padding:var(--hz-space-2);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-sm);background:var(--hz-gold-light)}
+.hz-v2 .hz-social-codebar{display:flex;flex-wrap:wrap;gap:var(--hz-space-2);align-items:center;margin:var(--hz-space-2) 0}
+.hz-v2 .hz-social-list{list-style:none;margin:var(--hz-space-2) 0;padding:0;display:flex;flex-direction:column;gap:var(--hz-space-1,4px)}
+.hz-v2 .hz-social-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--hz-space-2);padding:6px 10px;border:var(--hz-line-1) solid var(--hz-earth);border-radius:var(--hz-radius-sm);background:var(--hz-cream);font:500 var(--hz-fs-14) var(--hz-font-ui)}
+.hz-v2 .hz-social-dot{width:12px;height:12px;border-radius:50%;border:var(--hz-line-1) solid var(--hz-ink);background:var(--hz-cream);flex:none}
+.hz-v2 .hz-social-dot[data-presence="online"]{background:var(--hz-gold-light)}
+.hz-v2 .hz-social-dot[data-presence="in-lobby"],.hz-v2 .hz-social-dot[data-presence="in-run"]{background:var(--hz-ink)}
+.hz-v2 .hz-social-name{flex:1;min-width:8em;display:flex;flex-direction:column;font-weight:700}
+.hz-v2 .hz-social-note{font-weight:500;font-size:var(--hz-fs-12,.75rem);opacity:.75}
+.hz-v2 .hz-social-actions{display:flex;flex-wrap:wrap;gap:var(--hz-space-2)}
+.hz-v2 .hz-social-badge{margin-left:var(--hz-space-2);min-width:1.4em;padding:0 6px;border:var(--hz-line-1) solid var(--hz-ink);border-radius:999px;background:var(--hz-gold-light);font-weight:900}
 .hz-v2 .hz-lb-input{box-sizing:border-box;width:100%;max-width:260px;min-height:44px;padding:6px 10px;font:500 var(--hz-fs-16)/1.3 var(--hz-font-ui);color:var(--hz-ink);background:var(--hz-cream);border:var(--hz-line-1) solid var(--hz-earth);border-radius:var(--hz-radius-sm)}
 .hz-v2 .hz-lb-input:focus-visible{outline:3px solid var(--hz-ink);outline-offset:2px}
 .hz-v2 .hz-lb-table{width:100%;margin:var(--hz-space-2) 0;border-collapse:collapse;font:500 var(--hz-fs-14)/1.3 var(--hz-font-ui);font-variant-numeric:tabular-nums}

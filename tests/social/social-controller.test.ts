@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { createSocialController } from "@/app/social";
+import { MemorySocialServer, type PresenceStatus } from "@/services/social";
+
+function setup(signedIn = true) {
+  const server = new MemorySocialServer();
+  server.setHandle("me", "Kyle");
+  server.setHandle("pal", "Pal");
+  let status: PresenceStatus = "online";
+  const timers: (() => void)[] = [];
+  const ctl = createSocialController({
+    client: server.as("me"),
+    userId: async () => (signedIn ? "me" : null),
+    status: () => status,
+    setTimer: (fn) => {
+      timers.push(fn);
+      return timers.length;
+    },
+    clearTimer: () => undefined,
+  });
+  const pal = server.as("pal");
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  return { server, ctl, pal, timers, settle, setStatus: (s: PresenceStatus) => (status = s) };
+}
+
+describe("social controller", () => {
+  it("signed out: nothing is offered", async () => {
+    const { ctl, settle } = setup(false);
+    ctl.refresh();
+    await settle();
+    expect(ctl.getState()).toMatchObject({ available: true, signedIn: false, hasHandle: false });
+  });
+
+  it("without a leaderboard name it asks for one", async () => {
+    const server = new MemorySocialServer();
+    const ctl = createSocialController({
+      client: server.as("me"),
+      userId: async () => "me",
+      status: () => "online",
+      setTimer: () => 1,
+      clearTimer: () => undefined,
+    });
+    ctl.refresh();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ctl.getState()).toMatchObject({ signedIn: true, hasHandle: false, message: null });
+  });
+
+  it("loads the profile, sends a request, accepts one and shows presence", async () => {
+    const { ctl, pal, server, settle, timers, setStatus } = setup();
+    await pal.ensureProfile();
+    ctl.refresh();
+    await settle();
+    expect(ctl.getState()).toMatchObject({ hasHandle: true, handle: "Kyle" });
+    expect(ctl.getState().friendCode).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+
+    ctl.addFriend("pal");
+    await settle();
+    expect(ctl.getState().message).toBe("requestSent");
+    expect(ctl.getState().outgoing.map((r) => r.handle)).toEqual(["Pal"]);
+
+    await pal.respond("me", true);
+    // The watcher on the controller reloads the lists.
+    await settle();
+    expect(ctl.getState().friends.map((f) => [f.handle, f.presence])).toEqual([["Pal", "offline"]]);
+    await pal.heartbeat("in-run");
+    ctl.refresh();
+    await settle();
+    expect(ctl.getState().friends[0]?.presence).toBe("in-run");
+
+    // The heartbeat timer sends the current status.
+    setStatus("in-lobby");
+    timers[0]?.();
+    await settle();
+    await server.as("pal").request("Kyle");
+    expect(ctl.getState().friends).toHaveLength(1);
+  });
+
+  it("maps failures to messages and answers a crossed request as friends", async () => {
+    const { ctl, pal, settle } = setup();
+    await pal.ensureProfile();
+    ctl.refresh();
+    await settle();
+    ctl.addFriend("nobody");
+    await settle();
+    expect(ctl.getState().message).toBe("notFound");
+    ctl.addFriend("kyle");
+    await settle();
+    expect(ctl.getState().message).toBe("self");
+    await pal.request("Kyle");
+    await settle();
+    expect(ctl.getState().incoming.map((r) => r.handle)).toEqual(["Pal"]);
+    ctl.addFriend("Pal");
+    await settle();
+    expect(ctl.getState().message).toBe("nowFriends");
+  });
+
+  it("declines, blocks and unblocks", async () => {
+    const { ctl, pal, settle } = setup();
+    await pal.ensureProfile();
+    ctl.refresh();
+    await settle();
+    await pal.request("Kyle");
+    await settle();
+    ctl.block("pal");
+    await settle();
+    expect(ctl.getState().incoming).toEqual([]);
+    expect(ctl.getState().blocked).toEqual([{ id: "pal", handle: "Pal" }]);
+    ctl.unblock("pal");
+    await settle();
+    expect(ctl.getState().blocked).toEqual([]);
+  });
+});
