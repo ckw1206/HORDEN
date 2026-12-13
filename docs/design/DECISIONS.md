@@ -3181,14 +3181,6 @@
 - **Owner to confirm:** the halo is held to the nape by three spokes; the robe petals follow the pelvis only.
 - **Reversal:** restore the script and file from the commit before this one.
 
-## D-650 — The portal starts by walking into it: a 0.8 s charge and a "走進傳送門" prompt (R-1.9, R-23.30)
-
-- **Source:** the owner's instruction (December 2026): replace "stop in place to start" with walking into the portal.
-- **Decision:** `PORTAL_CHARGE_TIME_S` goes from 1.5 s to 0.8 s (48 ticks); the radius and the rule that leaving the radius resets the charge stay. The charge never read the player's speed, so a player who walks through the ring charges it; the HUD prompt now reads "走進傳送門" ("Walk into the portal") and its ring fills over the 0.8 s. The vacuum of the ground's loot still begins on the first charged tick (R-23.30).
-- **Docs:** `R-1.9` and its constants-table row, `07` §9 rows 5 and 10.
-- **Owner to confirm:** the 3.0 m radius is unchanged, so the charge starts at the ring's edge, not at the portal's centre.
-- **Reversal:** restore 1.5 s in `sim/stage/stage-fsm` and the two strings in `ui/hud/hud-strings`.
-
 ## D-628 — Skill VFX redesign: the layered-shader standard and its horde-scale pipeline (23, R-25.x ceiling for ultimates)
 
 - **Source:** the owner rejected the first redesign spec as below the bar, supplied the layered-shader guidelines, then approved spec v2 and its prototype frames (2026-12-09).
@@ -3259,13 +3251,13 @@
 - **Reversal:** revert the commit.
 - **Runner (2026-12-10, owner):** hosted runners are billing-blocked, so CI runs on the owner's self-hosted runner, an arm64 Ubuntu Docker container on a Mac M4, through the D-564 variables: `CI_RUNNER_LABELS` = `["self-hosted","Linux","ARM64"]` and `CI_BROWSER_MAX_PARALLEL` = `1`. This supersedes D-605's "variables stay unset" while the block lasts; deleting the variables returns CI to `ubuntu-latest`. The jobs keep `container: node:26.13.0-slim`, so the runner needs a Docker daemon whose work folder has the same path on the host and in the runner container. The golden fixtures were recorded on x64; the first arm64 run of `check` shows whether any hash differs.
 
-## D-654 — Skill hits land with their effect; impact effects thin with the crowd (R-25.3, R-25.4)
+## D-650 — The portal starts by walking into it: a 0.8 s charge and a "走進傳送門" prompt (R-1.9, R-23.30)
 
-- **Context:** a melee arc, a ground line and a ground zone deal their damage on the firing tick, while their set draws a cast and flight for `castS + travelS` first, so the damage number, the flash and the impact appeared up to 0.2 s before the drawn attack connected. A wide hit on a dense crowd also started one impact per body in one frame.
-- **Decision:** `render/effects/hit-lag` holds the number, flash and impact of such a hit for `castS + travelS` of its set (capped at `HIT_LAG_MAX_S`), in a 256-entry ring; a full ring plays the oldest early. A projectile, a layered skill and a staged ultimate play at once. `render/effects/impact-budget` limits the per-target impacts one frame starts from 16 (40 enemies drawn or fewer) down to 4 (240 or more); a critical or boss hit is exempt, and numbers and flashes are never budgeted.
-- **Why render-side:** the sim, its events and every golden hash are untouched, and the abilities' gameplay values stay as authored.
-- **Owner to confirm:** the budget values (16, 4, 40, 240) are a smallest-reversible choice with no rulebook row yet; they are `impact-budget`'s constants.
-- **Reversal:** revert the commit.
+- **Source:** the owner's instruction (December 2026): replace "stop in place to start" with walking into the portal.
+- **Decision:** `PORTAL_CHARGE_TIME_S` goes from 1.5 s to 0.8 s (48 ticks); the radius and the rule that leaving the radius resets the charge stay. The charge never read the player's speed, so a player who walks through the ring charges it; the HUD prompt now reads "走進傳送門" ("Walk into the portal") and its ring fills over the 0.8 s. The vacuum of the ground's loot still begins on the first charged tick (R-23.30).
+- **Docs:** `R-1.9` and its constants-table row, `07` §9 rows 5 and 10.
+- **Owner to confirm:** the 3.0 m radius is unchanged, so the charge starts at the ring's edge, not at the portal's centre.
+- **Reversal:** restore 1.5 s in `sim/stage/stage-fsm` and the two strings in `ui/hud/hud-strings`.
 
 ## D-651: P1 gameplay and loot — portal hold, loot settle, max-level Voltaic Arc, Mage cast socket, Flame Nova flames, Ember Mote (owner feedback, 2026-12-11)
 
@@ -3290,6 +3282,23 @@
 - **Reversal:** drop `FLIGHT_HEIGHT_M`'s lift, the badge suffix and the cast radius.
 
 - **Pins moved after the Mage buff and dev merge (CI follow-up):** `control-tape` run seed 1 -> 2 and save-lab seed `a` `0x5ab10002` -> `0x5ab10009` (four kills and score 113 again, `b` unchanged at three and 103; chosen on linux/amd64 over seeds 1 to 14), with `SEED_A` in `m8-save-reload.spec.ts` following.
+
+## D-653: leaderboards are server-verified by replaying a recorded run tape
+
+- **Date:** 2026-12-11. **Source:** owner approval (2026-12-11) of the backend order; the owner, away, delegated the numbering and rate choices to the implementer's recommendation. **Design:** `17-backend-and-services.md` §15 to §15.11.
+- **Decision:** The client records each unmodified run as a tape (header, `stepSimulation` calls with their input frames, UI commands) and, for a signed-in player who has joined, submits it with a claim. A worker on the owner's machine replays it headlessly with the game's own source and writes only the replay's figures to the board. Boards are per mode, hero, difficulty and content version; Classic ranks the fastest verified victory, Survival the highest verified score. Names are self-chosen and unique; a player can hide or leave. Cloud saves are never ranked.
+- **Why:** a replay is the only check that does not trust the browser, and the sim is already deterministic and headless (R-16.1 to R-16.8). A tape is small (about 12 bytes a tick, gzip) and replays about 40 times faster than real time.
+- **Limits stated, not hidden:** a verified run was produced by the sim from those inputs, not necessarily by a human, and its gear and tree come from the untrusted save, so builds are checked for legality and starred (`17` §15.7).
+- **Not decided here:** daily seed boards (designed in §15.8, not built), Challenge and map boards, a hub tab for the boards, telemetry and co-op.
+- **Reversal:** do not apply `0002_leaderboards.sql`, or stop the worker (submissions queue and nothing ranks); the client records only when cloud save is configured and submits only for a joined player. Local saves are unaffected.
+
+## D-654 — Skill hits land with their effect; impact effects thin with the crowd (R-25.3, R-25.4)
+
+- **Context:** a melee arc, a ground line and a ground zone deal their damage on the firing tick, while their set draws a cast and flight for `castS + travelS` first, so the damage number, the flash and the impact appeared up to 0.2 s before the drawn attack connected. A wide hit on a dense crowd also started one impact per body in one frame.
+- **Decision:** `render/effects/hit-lag` holds the number, flash and impact of such a hit for `castS + travelS` of its set (capped at `HIT_LAG_MAX_S`), in a 256-entry ring; a full ring plays the oldest early. A projectile, a layered skill and a staged ultimate play at once. `render/effects/impact-budget` limits the per-target impacts one frame starts from 16 (40 enemies drawn or fewer) down to 4 (240 or more); a critical or boss hit is exempt, and numbers and flashes are never budgeted.
+- **Why render-side:** the sim, its events and every golden hash are untouched, and the abilities' gameplay values stay as authored.
+- **Owner to confirm:** the budget values (16, 4, 40, 240) are a smallest-reversible choice with no rulebook row yet; they are `impact-budget`'s constants.
+- **Reversal:** revert the commit.
 
 ## D-660 — The lightning arrow's bounce hops deal 50% (R-21.16)
 
@@ -3340,17 +3349,6 @@
 - **Supersedes:** `08` §2.4's Start rows, §2.5.1's "Sign in — not in this phase" strings and §10.2's skipped-in-tab-order row, only when cloud save is configured.
 - **Reversal:** unset the two variables, or revert the commit.
 
-
-## D-653: leaderboards are server-verified by replaying a recorded run tape
-
-- **Date:** 2026-12-11. **Source:** owner approval (2026-12-11) of the backend order; the owner, away, delegated the numbering and rate choices to the implementer's recommendation. **Design:** `17-backend-and-services.md` §15 to §15.11.
-- **Decision:** The client records each unmodified run as a tape (header, `stepSimulation` calls with their input frames, UI commands) and, for a signed-in player who has joined, submits it with a claim. A worker on the owner's machine replays it headlessly with the game's own source and writes only the replay's figures to the board. Boards are per mode, hero, difficulty and content version; Classic ranks the fastest verified victory, Survival the highest verified score. Names are self-chosen and unique; a player can hide or leave. Cloud saves are never ranked.
-- **Why:** a replay is the only check that does not trust the browser, and the sim is already deterministic and headless (R-16.1 to R-16.8). A tape is small (about 12 bytes a tick, gzip) and replays about 40 times faster than real time.
-- **Limits stated, not hidden:** a verified run was produced by the sim from those inputs, not necessarily by a human, and its gear and tree come from the untrusted save, so builds are checked for legality and starred (`17` §15.7).
-- **Not decided here:** daily seed boards (designed in §15.8, not built), Challenge and map boards, a hub tab for the boards, telemetry and co-op.
-- **Reversal:** do not apply `0002_leaderboards.sql`, or stop the worker (submissions queue and nothing ranks); the client records only when cloud save is configured and submits only for a joined player. Local saves are unaffected.
-
-
 ## D-666: Graphics quality, threat markers and the low-health warning are live settings
 
 - **Date:** 2026-12-12. **Source:** owner request (Kyle): finish every UI entry marked "not in this phase". **Spec:** `08` §2.4's three Settings shelf rows (`graphics`, `threat-markers`, `low-health-warning`) are superseded.
@@ -3365,17 +3363,6 @@
 - **Why kept with settings, not as a profile domain:** a new profile domain would need a migration and cloud-sync work for a list of ten ids; the settings record already has a debounced write path and is synced with the cloud save. The cost: Reset progress keeps it, like the other settings. It is a record of what this device has seen, not progress, so that is deliberate.
 - **Not built:** kill counts and first-seen times (a count per kind needs the sim to tally by archetype, which changes the hash), and a map of where each kind appears.
 - **Reversal:** revert the commit; stored `bestiarySeen` keys are then dropped as unknown on load.
-
-## D-672: The main arenas are 240 m with terrain, water and a coarse flow field
-
-- **Date:** 2026-12-12. **Source:** owner request (Kyle): bigger terrain maps replacing the flat Verdant arena (no Classic arena kept). **Design:** `24-terrain-maps.md`.
-- **Decision:** `ARENA_EXTENT_MAIN` 140 → 240 m (R-2.3). Each map carries one checked-in heightfield; ground height is the max of terrain and platforms. Verdant gets ponds (blocking, see-through), both maps get an outer band of boulders and ridges. R-11.4 is amended: a shared static flow field routes blocked enemies and far bosses around big solids.
-- **Why:** the owner wanted bigger maps with hills and water; keeping the old content in the middle leaves the calibrated play space intact.
-- **Balance:** the bigger arena let the play bot kite and win far more often (Normal mid 25 of 40, Normal none 5, against bands 12 to 20 and 0 to 4). `SPAWN_BASE_RATE` 0.6 → 0.8 (R-11.13; 0.72 before creature passives, D-668, made the no-build bot too strong), the lever D-663 used, brings Normal mid to 15 of 40 and Normal none to 2 (seeds 1-40, bot, `tools/balance-probe.mjs`).
-- **Gates recalibrated (measured over seeds 1-40 on the new arena):** Easy/none 11, Easy/mid 32, Normal/none 0, Normal/mid 16, Hard/none 3, Hard/mid 20; Brutal paired flips 10 and 2; P2 Easy mid victories 32 and final-boss reach 36 (floors 28 and 32); `TREE_RUNS_TO_CAP_MIN` 22 → 18 (Archer 19.7 runs); `GOLD_RUNS_TO_MAX_MIN` 24 → 22 (23.9 runs). The order gate lets Hard sit up to 4 wins above Normal: Hard is capped by `MAX_ENEMIES_ALIVE` and the bot kites it, so **a Hard balance pass is owed**.
-- **Moved with it:** every hash pin (golden, rich, labs, Survival bots, stress scene) and the LOD figures.
-- **Reversal:** revert the commit; no save field changes.
-
 
 ## D-668: Each creature has an always-on passive, applied at run start
 
@@ -3407,6 +3394,16 @@
 - **Not built:** a "Create account" entry: the account is the Google sign-in (D-665), so there is nothing to create.
 - **Reversal:** revert the commit.
 
+## D-672: The main arenas are 240 m with terrain, water and a coarse flow field
+
+- **Date:** 2026-12-12. **Source:** owner request (Kyle): bigger terrain maps replacing the flat Verdant arena (no Classic arena kept). **Design:** `24-terrain-maps.md`.
+- **Decision:** `ARENA_EXTENT_MAIN` 140 → 240 m (R-2.3). Each map carries one checked-in heightfield; ground height is the max of terrain and platforms. Verdant gets ponds (blocking, see-through), both maps get an outer band of boulders and ridges. R-11.4 is amended: a shared static flow field routes blocked enemies and far bosses around big solids.
+- **Why:** the owner wanted bigger maps with hills and water; keeping the old content in the middle leaves the calibrated play space intact.
+- **Balance:** the bigger arena let the play bot kite and win far more often (Normal mid 25 of 40, Normal none 5, against bands 12 to 20 and 0 to 4). `SPAWN_BASE_RATE` 0.6 → 0.8 (R-11.13; 0.72 before creature passives, D-668, made the no-build bot too strong), the lever D-663 used, brings Normal mid to 15 of 40 and Normal none to 2 (seeds 1-40, bot, `tools/balance-probe.mjs`).
+- **Gates recalibrated (measured over seeds 1-40 on the new arena):** Easy/none 11, Easy/mid 32, Normal/none 0, Normal/mid 16, Hard/none 3, Hard/mid 20; Brutal paired flips 10 and 2; P2 Easy mid victories 32 and final-boss reach 36 (floors 28 and 32); `TREE_RUNS_TO_CAP_MIN` 22 → 18 (Archer 19.7 runs); `GOLD_RUNS_TO_MAX_MIN` 24 → 22 (23.9 runs). The order gate lets Hard sit up to 4 wins above Normal: Hard is capped by `MAX_ENEMIES_ALIVE` and the bot kites it, so **a Hard balance pass is owed**.
+- **Moved with it:** every hash pin (golden, rich, labs, Survival bots, stress scene) and the LOD figures.
+- **Reversal:** revert the commit; no save field changes.
+
 ## D-673: The spawn ring follows the player; SPAWN_BASE_RATE 0.8 → 0.45
 
 - **Date:** 2026-12-12. **Source:** co-op groundwork review (the spawn system's `worldView.playerX/Z` was never assigned).
@@ -3432,6 +3429,7 @@
 - **Date:** 2026-12-13. **Source:** owner report (Kyle): the results screen showed 芮恩 / 布蘭 every run, and 選取順序 was unreadable. **Amends:** UI v2 §5.7 (F5 recap).
 - **Decision:** The sim's `unlocksEarned` lists every unlock whose condition the run met, owned or not. The screen filters it against `ResultsPersistence.ownedAtStart` (the creatures owned when the run started); with no new unlock the cards vanish and the panel is titled "Recap" / 「回顧」. The pick order is a scrollable list of numbered rows (icon, name, "Lv N"), with the total in the heading; `RECAP_SHOWN` and `recapMore` are removed. No sim or save change.
 - **Reversal:** revert the commit.
+
 ## D-677: The Archer is retuned so its mid-build Normal win rate sits in the calibration band
 
 - **Date:** 2026-12-12. **Source:** owner request (Kyle) via the coordinator,  **Supersedes:** the Archer's values in R-20.7 and R-20.8, `swiftshot`'s damage in R-21.11 and the L2 and L5 damage steps of its track (`04` §15.3).
@@ -3480,6 +3478,7 @@
 - **Not built:** the lockstep layer, the sim changes and the shared run (the lobby's Start ends at "everyone is connected"); chat (preset pings later); reconnect; a TURN relay (players behind strict networks may fail to connect; a message says so); a `defense` mode in the UI (the column accepts it).
 - **Privacy:** WebRTC shows each player's IP address to the others; the lobby window says so. The privacy page needs a matching sentence before this ships.
 - **Reversal:** revert the commit; the three tables can stay unused, or drop them with `drop table coop_sessions, lobby_members, lobbies, lobby_join_attempts cascade`.
+
 ## D-682: Vigil of Solenne, the goddess defense wave mode
 
 - **Date:** 2026-12-12. **Source:** owner request (Kyle): the goddess defense mode of phase C (`docs/design` next-phase plan). **Supersedes:** nothing; it adds a fourth run mode beside Classic, Survival and the Camp.
@@ -3498,3 +3497,11 @@
 - **Decision:** (1) **Hero damage:** in a defense run a monster within 7 m of the hero turns on him, unless it is already within 4.5 m of the goddess, where she comes first (Kyle's rule). Before this every monster was drawn to the goddess and none hit the hero. (2) **Goddess nerf:** Dawnbolt 18 damage every 1.0 s at 11 m, Radiant Pulse 30 every 14 s; no spending and no player loses at about round 8. (3) **Variants** (no new registry entries: a flag on the bulwark and skitter rows, `Enemy.spawnAnchorIdx = 1`): Breaker (from round 6, half the bulwarks, 1.6x health, x3 damage on her) and Wisp (from round 8, 40% of skitters, arrives from any side 40 m out, her bolt misses it beyond 5 m). (4) **Ember Offerings** drop from elites and bosses, gutter 5%/s on the ground, and are carried to the dais for their Devotion. (5) **Lane Braziers:** hold one for 2 s to light it for 25 s; it burns monsters within 4.5 m. (6) **Eclipse** on rounds 10 and 20: three anchors darken lanes; sealing one takes 3 s standing in it; while any stands she takes x1.3 and her bolt does half; sealing all pays 60 Devotion. (7) **Bosses:** rounds 5, 15 keep the promoted-Stormshell mini-boss; every tenth round launches a real boss (Rootbeast, then Rootheart, alternating, one more per ten rounds). Their moves are the boss threads' work. (8) **Tape:** the altar's commands are a tape command (`altar`), defense runs are recorded; they stay unranked. (9) **Floor:** a flagstone floor of about 40 irregular stones with an ink outline under her. (10) **Body:** she is 3.4 m to her edge; monsters stop 0.4 m outside it.
 - **Balance:** bot with objectives (anchors, offerings, braziers), Emberling, Normal, mid build: spreading Devotion clears 0.45 over 40 seeds (0.50 over the first 24), difficulty slope 0.2 per round. Not built: Oaths, the gear shop, a leaderboard board.
 - **Reversal:** revert the commit; the added fields on `DefenseState` and the render `marks` go with it, and tapes with `altar` commands stop replaying.
+
+## D-684: Main is the only long-lived branch
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): drop `dev` and work on `main` alone. **Amends:** charter §6 and §6.6, D-642 (CI ran on `dev`).
+- **Decision:** feature branches start from `main` and merge into it through a pull request. `ci.yml` and `browser.yml` run on pushes to and pull requests against `main`. Merging into `main` ships nothing: release-please keeps the release pull request up to date, and merging that pull request is the release (tag `horden-vX.Y.Z`, the GitHub release, the `X.Y.Z`, `X.Y` and `latest` images). Only the owner merges it. Every push to `main` also pushes `ghcr.io/ckw1206/horden:edge`, the image of that commit, to try before releasing.
+- **Why:** with release-please the release pull request is already the "when do we ship" gate, so `dev` added a second one, ran CI twice on the same code and drifted from `main`. `dev` was merged into `main` with a merge commit, so release-please reads every commit title.
+- **Not built:** required status checks on `main`. Branch protection and rulesets need GitHub Pro for a private repository.
+- **Reversal:** point the workflow triggers back at `dev` and make it the default branch again.

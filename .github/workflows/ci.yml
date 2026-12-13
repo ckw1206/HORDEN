@@ -4,7 +4,7 @@ name: CI
 # `tools/ci/scope.sh`): a docs-only change runs lint and the `unit` vitest project (the unit tests
 # read the docs: the rulebook-parsing tests, the section-citation test); any other change adds
 # typecheck and build; a change in the balance scope also runs the `gates` project, the slow bot
-# gates. A push to dev, an unknown diff or a dispatch with `full` runs everything. Every job still reports a
+# gates. A push to main, an unknown diff or a dispatch with `full` runs everything. Every job still reports a
 # result, so a required check on it is satisfied (a workflow-level `paths` filter would leave it
 # pending), and `verdict` is the workflow's single result. The browser jobs live in
 # `browser.yml`, which skips docs-only changes.
@@ -21,14 +21,14 @@ on:
         type: boolean
         default: false
   push:
-    branches: [dev]
+    branches: [main]
   pull_request:
-    branches: [dev]
+    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A branch cancels a superseded run; a push to dev does not, so every dev commit gets a finished verdict. GitHub-hosted runners run side by side, so a dev run no longer queues the next one behind a single host (D-605).
-  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' }}
+  # A branch cancels a superseded run; a push to main does not, so every main commit gets a finished verdict. GitHub-hosted runners run side by side, so a main run no longer queues the next one behind a single host (D-605).
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   actions: read
@@ -52,7 +52,7 @@ permissions:
 # names (D-564). The browser suite is `browser.yml`. Every job is its own verdict: the workflow is green only when every job is
 # green.
 jobs:
-  # Skips every job below on a push whose exact SHA, or a merged pull request's head with the same tree (D-600), already has a run of this workflow that is a verdict (for example a branch verified by a manual dispatch, then fast-forwarded into dev).
+  # Skips every job below on a push whose exact SHA, or a merged pull request's head with the same tree (D-600), already has a run of this workflow that is a verdict (for example a branch verified by a manual dispatch, then fast-forwarded into main).
   # A verdict is a successful push, dispatch or pull-request run in which `check` and `gates` both ran and succeeded and `verdict`, where the run has one, succeeded with every gate run: a scoped run names its verdict job `verdict (scoped)`, so it never stands in for a push, which runs everything.
   # Any failed call or doubt runs everything.
   verified:
@@ -102,7 +102,7 @@ jobs:
               fi
             done
           done
-      # The changed files as a JSON list, for `tools/ci/scope.sh`, which `check` runs (D-596): a pull request against its base, a dispatch of a branch against its merge-base with dev (`dev...SHA`). A rename lists both paths. Empty runs everything: a push to dev (scoping it against the commit before would let a docs-only follow-up hide an earlier red push), a dispatch of dev or with `full`, a failed call, or 300 files or more (the compare API's limit).
+      # The changed files as a JSON list, for `tools/ci/scope.sh`, which `check` runs (D-596): a pull request against its base, a dispatch of a branch against its merge-base with main (`main...SHA`). A rename lists both paths. Empty runs everything: a push to main (scoping it against the commit before would let a docs-only follow-up hide an earlier red push), a dispatch of main or with `full`, a failed call, or 300 files or more (the compare API's limit).
       - id: changes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -119,7 +119,7 @@ jobs:
           range=""
           case "$EVENT" in
             pull_request) [ -z "$PR_BASE" ] || range="$PR_BASE...$PR_HEAD" ;;
-            workflow_dispatch) [ "$REF" = refs/heads/dev ] || range="dev...$SHA" ;;
+            workflow_dispatch) [ "$REF" = refs/heads/main ] || range="main...$SHA" ;;
           esac
           [ "$FULL" != true ] || range=""
           [ -n "$range" ] || exit 0

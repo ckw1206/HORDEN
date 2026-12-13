@@ -29,14 +29,14 @@ on:
         type: string
         default: ""
   push:
-    branches: [dev]
+    branches: [main]
     paths:
       - "**"
       - "!docs/**"
       - "!**/*.md"
       - "docs/design/13-performance.md"
   pull_request:
-    branches: [dev]
+    branches: [main]
     paths:
       - "**"
       - "!docs/**"
@@ -45,8 +45,8 @@ on:
 
 concurrency:
   group: browser-${{ github.ref }}
-  # A branch cancels a superseded run; a push to dev does not, so every dev commit gets a finished verdict. GitHub-hosted runners run side by side, so a dev run no longer queues the next one behind a single host (D-605).
-  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' }}
+  # A branch cancels a superseded run; a push to main does not, so every main commit gets a finished verdict. GitHub-hosted runners run side by side, so a main run no longer queues the next one behind a single host (D-605).
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   actions: read
@@ -54,7 +54,7 @@ permissions:
   pull-requests: read
 
 jobs:
-  # Skips every job below on a push whose exact SHA, or a merged pull request's head with the same tree (D-600), already has a run of this workflow that is a verdict (for example a branch verified by a full manual dispatch, then fast-forwarded into dev).
+  # Skips every job below on a push whose exact SHA, or a merged pull request's head with the same tree (D-600), already has a run of this workflow that is a verdict (for example a branch verified by a full manual dispatch, then fast-forwarded into main).
   # A verdict is a successful push, dispatch or pull-request run in which every `browser` shard that was not skipped by its tier ran and succeeded, `smoke` among them and none carries the host-options mark (a GPU or container-options run).
   # A targeted run skips the shards, so it is never a verdict. Both runs are of the same SHA, so they read the same workflow file and the same shard matrix.
   # Any failed call or doubt runs everything.
@@ -67,7 +67,7 @@ jobs:
     steps:
       - if: vars.CI_RUNNER_LABELS != '' && inputs.runner != 'ubuntu-latest'
         run: echo "This run used the runner labels in the repository variable CI_RUNNER_LABELS. Deleting that variable switches CI back to GitHub-hosted runners." >> "$GITHUB_STEP_SUMMARY"
-      # The shard matrix, by event (D-642). Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and perf specs must not share a CPU. The argument sets partition the whole suite: together they are every test `playwright test --list` reports. `smoke` is the catch-all production row, where a new production spec lands, and `dev` is the catch-all dev-server row, where a new dev-server spec lands; `dev-long` names the longest dev-server files (Playwright matches `--grep` against the title path, which holds the file path relative to the test directory, so the name is anchored on a space or a `/`). Tiers: a pull request or push to dev runs `smoke` only; a manual dispatch runs every shard. To run the P2, P1.5 and P3 gates on pushes to dev again, add them to the push case below.
+      # The shard matrix, by event (D-642). Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and perf specs must not share a CPU. The argument sets partition the whole suite: together they are every test `playwright test --list` reports. `smoke` is the catch-all production row, where a new production spec lands, and `dev` is the catch-all dev-server row, where a new dev-server spec lands; `dev-long` names the longest dev-server files (Playwright matches `--grep` against the title path, which holds the file path relative to the test directory, so the name is anchored on a space or a `/`). Tiers: a pull request or push to main runs `smoke` only; a manual dispatch runs every shard. To run the P2, P1.5 and P3 gates on pushes to main again, add them to the push case below.
       - id: plan
         env:
           EVENT: ${{ github.event_name }}

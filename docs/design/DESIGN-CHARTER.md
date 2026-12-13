@@ -302,7 +302,7 @@ that bind them to this project. On a project matter, this section overrides `AGE
   - **BLOCKED**: cannot proceed; the command and the error are given, the cause is not yet
     documented.
   - **BLOCKED-AND-DOCUMENTED**: cannot proceed; the blocker and its evidence are recorded.
-- The integration branch is `dev`.
+- The integration branch is `main`, the only long-lived branch (D-684).
 - The CI platform is the self-hosted x64 Linux runner (labels `self-hosted`, `Linux`, `X64`,
   `docker`, `horden`; `runs-on` in the workflow files), with every job in the container image
   `node:26.13.0-slim`, the image the goldens are recorded in (D-558). CI is self-hosted only: jobs
@@ -314,7 +314,7 @@ that bind them to this project. On a project matter, this section overrides `AGE
 
 ### 6.6 Milestone push authorisation
 
-The owner authorised the coordinator to commit and push to `dev` at milestone completion. Outside this
+The owner authorised the coordinator to commit and push to `main` at milestone completion (D-684). Outside this
 trigger the default stands: ask first. A milestone may be pushed only when all of these hold:
 
 1. The milestone's gate has passed per its row in `15-roadmap.md` §3, and the evidence is a named
@@ -330,4 +330,5 @@ trigger the default stands: ask first. A milestone may be pushed only when all o
 
 Not push-eligible: a green branch whose review has not closed; evidence that is only a summary; a
 "mostly done" milestone; a design-phase commit described as a milestone (completing the design
-set is not completing a milestone). Never force-push `dev`. The owner may revoke this at any time.
+set is not completing a milestone). Never force-push `main`, and never merge the release pull request: only the owner does. The owner
+may revoke this at any time.

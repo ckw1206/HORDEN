@@ -6,7 +6,8 @@ name: Release
 # last release (config: `release-please-config.json`). Merging that pull request tags `horden-vX.Y.Z` and
 # publishes the GitHub release; `image` then pushes the production image (`Dockerfile` target
 # `preview`) to the GitHub Container Registry as `ghcr.io/<owner>/horden:X.Y.Z`, `:X.Y` and
-# `:latest`, for linux/amd64 and linux/arm64. `compose.yml` runs `:latest`.
+# `:latest`, for linux/amd64 and linux/arm64. `compose.yml` runs `:latest`. Every push to main also
+# pushes `:edge`, the image of main's newest commit, to try before releasing.
 #
 # A manual dispatch with `tag` rebuilds and pushes the image of an existing release, for example
 # after the build variables below change or an image push failed. It moves `:latest` only when
@@ -59,7 +60,7 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
-          # Without it release-please reads the default branch, `dev`.
+          # Explicit, so the release branch never follows a change of the default branch.
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
@@ -67,22 +68,24 @@ jobs:
   image:
     needs: release-please
     # `!cancelled()` lets a dispatch run this job although `release-please` was skipped.
-    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
+    if: ${{ !cancelled() && (needs.release-please.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')) }}
     runs-on: ${{ fromJSON(inputs.runner == 'ubuntu-latest' && '["ubuntu-latest"]' || vars.CI_RUNNER_LABELS || '["ubuntu-latest"]') }}
     timeout-minutes: 90
     permissions:
       contents: read
       packages: write
     env:
+      # Empty on a push to main that made no release: only `edge` is pushed.
       TAG: ${{ needs.release-please.outputs.tag_name || inputs.tag }}
-      LATEST: ${{ github.event_name == 'push' || inputs.latest }}
+      LATEST: ${{ needs.release-please.outputs.release_created == 'true' || inputs.latest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ env.TAG && format('refs/tags/{0}', env.TAG) || github.sha }}
       - id: meta
         run: |
           case "$TAG" in
+            "") ;;
             horden-v[0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "::error::'$TAG' is not a release tag (horden-vX.Y.Z)."; exit 1 ;;
           esac
@@ -97,8 +100,9 @@ jobs:
           images: ${{ steps.meta.outputs.image }}
           flavor: latest=false
           tags: |
-            type=semver,pattern={{version}},value=${{ steps.meta.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ steps.meta.outputs.version }}
+            type=semver,pattern={{version}},value=${{ steps.meta.outputs.version }},enable=${{ env.TAG != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.meta.outputs.version }},enable=${{ env.TAG != '' }}
+            type=raw,value=edge,enable=${{ github.event_name == 'push' }}
             type=raw,value=latest,enable=${{ env.LATEST == 'true' }}
           labels: |
             org.opencontainers.image.title=HORDEN

@@ -72,16 +72,16 @@ The `horden` and `dev` services use host networking and listen on `127.0.0.1` un
 
 ## Branches and git
 
-- `dev` is the integration branch. Never work on it directly: branch from `dev` and open a pull
-  request against it.
-- Never force-push `dev`. To bring a feature branch up to date, rebase it onto `dev` and push with
+- `main` is the only long-lived branch. Never work on it directly: branch from `main` and open a
+  pull request against it. The release pull request is merged only by the owner.
+- Never force-push `main`. To bring a feature branch up to date, rebase it onto `main` and push with
   `git push --force-with-lease` (`AGENTS.md` §7).
 - Keep commit messages and PR text about the change. Do not add `Co-Authored-By` lines or
   mention AI tools or agents (`AGENTS.md` §7).
-- Pushing to `dev` and anything that touches a live system (a deploy, a shared environment) needs
+- Pushing to `main` and anything that touches a live system (a deploy, a shared environment) needs
   the owner's approval (`AGENTS.md` §7; [charter §6.6](docs/design/DESIGN-CHARTER.md)).
 
-**CI** runs on every push to `dev` and every pull request against it, in two workflows (the
+**CI** runs on every push to `main` and every pull request against it, in two workflows (the
 `README.md` commands table section describes the split and the docs-only skips):
 
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): job `check` (lint, typecheck, build and

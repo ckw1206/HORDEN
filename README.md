@@ -37,7 +37,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Headless tests | `pnpm run test` (Vitest; excludes `tests/browser/**`) |
 | Headless tests without the slow gates | `pnpm run test --project unit` (the `unit` vitest project: everything but `GATE_FILES` in `vitest.config.ts`) |
 | Slow balance gates only | `pnpm run test --project gates` (the whole-run bot gates: difficulty calibration, economy pacing, the P2 bot gates, campaign driving, the aim-assist gap) |
-| CI scope of a change | `git diff --name-only origin/dev... \| bash tools/ci/scope.sh` (prints `code=` and `balance=`; `docs/design/DECISIONS.md` D-596) |
+| CI scope of a change | `git diff --name-only origin/main... \| bash tools/ci/scope.sh` (prints `code=` and `balance=`; `docs/design/DECISIONS.md` D-596) |
 | Fast headless subset | `pnpm run test:fast` (skips `tests/headless/**` and the tick-heavy stage, spawn and movement files; use `pnpm run test` before reporting) |
 | One test file | `pnpm exec vitest run <path>` (not `pnpm run test -- <path>`, which runs the whole suite) |
 | Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` and the long `rich.bin` run twice each, compares the `R-16.5` hash, plus mutated-tick controls) |
@@ -65,7 +65,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Import-graph check only | `pnpm run depcruise` |
 | Resolve `DECISIONS.md` merge conflicts | `python3 tools/sortdec.py docs/design/DECISIONS.md` (keeps both sides of each conflict and sorts the sections by D-number) |
 
-CI runs on push to and pull requests against `dev`, in two workflows (`docs/design/DECISIONS.md` D-642).
+CI runs on push to and pull requests against `main`, in two workflows (`docs/design/DECISIONS.md` D-642).
 `.github/workflows/ci.yml`: job `check` runs lint, typecheck, the build and the `unit` vitest
 project (the determinism gate, `tests/determinism`, is in it) as one job; job `gates` runs the slow
 bot-balance project; job `verdict` is the workflow's result. What runs follows the changed files
@@ -73,10 +73,10 @@ bot-balance project; job `verdict` is the workflow's result. What runs follows t
 only; any other change adds typecheck and build; a change in the balance scope (the sim, core,
 content, app and services code, the test harness, the gate files, the config and dependency
 files, `ci.yml` and `tools/ci/`) also runs `gates`. A pull request diffs against its base and a
-dispatch of a branch against its merge-base with `dev`; a push to `dev`, a dispatch of `dev`, an
+dispatch of a branch against its merge-base with `main`; a push to `main`, a dispatch of `main`, an
 unknown diff or `-f full=true` runs everything. `verdict` passes only when every job passed or was
 skipped because the SHA already has a verdict run, and lists what each scope skipped.
-`.github/workflows/browser.yml`: a pull request or a push to `dev` runs one job, `browser (smoke)`,
+`.github/workflows/browser.yml`: a pull request or a push to `main` runs one job, `browser (smoke)`,
 the production-build specs. A manual dispatch (`gh workflow run browser.yml --ref <branch>`) runs
 all six shards: `smoke`, the P2 gate, the P1.5 gate, the P3 render counters, and the two
 dev-server shards `dev-long` and `dev` (the latter also runs the feel-harness test). Run the full
@@ -89,7 +89,7 @@ jobs when an earlier run on the same SHA is a verdict (D-564, "Verdict reuse"). 
 
 CI runs on the self-hosted arm64 runner while hosted runners are billing-blocked (`docs/design/DECISIONS.md` D-642: `CI_RUNNER_LABELS` and `CI_BROWSER_MAX_PARALLEL` are set); with the variables unset it runs on GitHub-hosted `ubuntu-latest` (D-605). `ci.yml` runs `check` and
 `gates` as parallel jobs, the browser shards of a dispatch all run at once in software WebGL,
-and a push to `dev` no longer cancels the dev run before it. The variables still work for a
+and a push to `main` no longer cancels the main run before it. The variables still work for a
 future self-hosted runner.
 
 Both workflows read their host from repository variables (`docs/design/DECISIONS.md` D-564):
@@ -104,7 +104,7 @@ queue; they do not fail.
 | Step | Command |
 |---|---|
 | List what is set | `gh variable list -R ckw1206/HORDEN` |
-| Dry run on GitHub-hosted runners in software WebGL (the software-rendering check), variables untouched; while a variable is set its browser shards are marked `, host options`, so it is never the verdict for the configured host | `gh workflow run ci.yml --ref dev -f runner=ubuntu-latest` and `gh workflow run browser.yml --ref dev -f runner=ubuntu-latest` |
+| Dry run on GitHub-hosted runners in software WebGL (the software-rendering check), variables untouched; while a variable is set its browser shards are marked `, host options`, so it is never the verdict for the configured host | `gh workflow run ci.yml --ref main -f runner=ubuntu-latest` and `gh workflow run browser.yml --ref main -f runner=ubuntu-latest` |
 | Switch every run back | `gh variable delete <name> -R ckw1206/HORDEN` for each of `CI_RUNNER_LABELS`, `CI_BROWSER_MAX_PARALLEL`, `CI_CONTAINER_OPTIONS` and `CI_BROWSER_GPU_ARGS` that the list shows |
 
 Before reporting, a session runs typecheck, lint, headless tests and the determinism gate
@@ -197,13 +197,16 @@ the default for every `docker compose` command in this directory.
 
 ## Releases
 
-`main` is the production branch; work lands on `dev` and reaches `main` through a pull request.
+`main` is the only long-lived branch: work branches from `main` and lands through a pull request
+(D-684). The release pull request is the ship gate, and only the owner merges it.
 `.github/workflows/release.yml` runs release-please on every push to `main` (config:
 `release-please-config.json`, current version: `.release-please-manifest.json`). It keeps a release
 pull request open that bumps the version and writes `CHANGELOG.md` from the conventional commits
 (`feat:` a minor bump while the version is below 1.0, `fix:` a patch). Merging that pull request
 tags `horden-vX.Y.Z`, publishes the GitHub release and pushes the image `ghcr.io/ckw1206/horden` as
-`X.Y.Z`, `X.Y` and `latest`, for linux/amd64 and linux/arm64.
+`X.Y.Z`, `X.Y` and `latest`, for linux/amd64 and linux/arm64. Every other push to `main` pushes
+`edge`, the image of main's newest commit, to try before a release
+(`HORDEN_IMAGE=ghcr.io/ckw1206/horden:edge docker compose up -d`).
 
 | Setting | Where | Needed for |
 |---|---|---|
