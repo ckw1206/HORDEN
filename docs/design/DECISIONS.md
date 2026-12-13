@@ -3413,7 +3413,7 @@
 - **Re-recorded:** golden and rich replays, the M2 lab evidence, the xplat Survival bot pins, the stress scene pin, the aquafin close-range frames hash, and the seeds of the Ashen guardian, P1 liveness, level-up offer, victory-tick and challenge-reward tests.
 - **Reversal:** revert the commit and re-record the same pins.
 
-## D-674: Boss attack tells are drawn along the boss's aim (provisional id)
+## D-674: Boss attack tells are drawn along the boss's aim
 
 - **Date:** 2026-12-13. **Source:** owner report (the 根心 boss struck a direction the player was not in).
 - **Decision:** The sim never writes a boss row's `rotY`; a boss move lands along the row's `facingX/Z` (it tracks the player through the first half of the wind-up, then locks). The published attack row used `rotY` (always 0), so the ground tell always pointed +Z while the damage went along the locked aim. The row's yaw is now `atan2(facingX, facingZ)`, and the boss model turns with the strike during its wind-up. Sim aim and damage are unchanged, so no hash or balance pin moves.
