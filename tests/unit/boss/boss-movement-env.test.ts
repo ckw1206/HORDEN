@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { BOSS_DEFS, type BossDef } from "@/content/bosses";
 import { requireRegion } from "@/content/maps/verdant_wilds";
 import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
-import { FlowField } from "@/sim/ai/flow-field";
+import { BOSS_NAV_CLEARANCE_M, FlowField } from "@/sim/ai/flow-field";
 import { createBossFsmState, stepBossMovement, stopDistanceFor } from "@/sim/boss";
 import type { BossMoveEnv, BossTransformView } from "@/sim/boss";
 import { solidsFor } from "@/sim/player";
@@ -26,7 +26,7 @@ function flowFor(
   target: { x: number; z: number },
 ): FlowField | undefined {
   if (env === undefined) return undefined;
-  const flow = new FlowField();
+  const flow = new FlowField(BOSS_NAV_CLEARANCE_M);
   flow.refresh(env.solids, env.bounds, 0, target.x, target.z);
   return flow;
 }

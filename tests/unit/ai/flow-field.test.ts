@@ -60,4 +60,25 @@ describe("sim/ai flow field (D-672)", () => {
     const end = walk(field, 0, -20, 25);
     expect(Math.hypot(end.x, end.z - 20)).toBeLessThan(6);
   });
+
+  it("routes through a 6 m gap a body fits instead of round the wall's far end (D-694)", () => {
+    // The gap's edges grow to ±1.8 m: 4 m cells that merely overlapped them sealed it, so the
+    // field sent the walker some 75 m round an end of the wall instead of 40 m straight through.
+    const gapped = buildSolidSet(0, [], [aabb(-30, -3, -1, 1), aabb(3, 30, -1, 1)]);
+    const field = new FlowField();
+    field.refresh(gapped, BOUNDS, 0, 0, 20);
+    const end = walk(field, 0, -20, 22);
+    expect(Math.hypot(end.x, end.z - 20)).toBeLessThan(4);
+  });
+
+  it("leads only to this tick's goal, so a walker headed elsewhere keeps its own way (D-694)", () => {
+    const field = new FlowField();
+    expect(field.leadsTo(0, 20)).toBe(false);
+    field.refresh(solids, BOUNDS, 0, 0, 20);
+    expect(field.leadsTo(0, 20)).toBe(true);
+    expect(field.leadsTo(4, 20)).toBe(false);
+    field.refresh(solids, BOUNDS, 1, 4, 20); // not a refresh tick: the goal still moves
+    expect(field.leadsTo(4, 20)).toBe(true);
+    expect(field.leadsTo(0, 20)).toBe(false);
+  });
 });

@@ -107,6 +107,7 @@ export function stepBossMovement(
     env !== undefined &&
     flow !== undefined &&
     distance > BOSS_FLOW_MIN_DISTANCE_M &&
+    flow.leadsTo(targetX, targetZ) &&
     flow.lineBlocked(positionScratch.x, positionScratch.z, targetX, targetZ) &&
     flow.direction(positionScratch.x, positionScratch.z, flowScratch)
   ) {
