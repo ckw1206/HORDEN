@@ -26,6 +26,8 @@ export interface SocialControllerDeps {
   readonly status: () => PresenceStatus;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
+  /** Join the lobby with this code (the co-op controller's `join`). */
+  readonly joinLobby?: (code: string) => void;
   /** Register a callback for the tab closing; returns an unregister function. */
   readonly onPageHide?: (fn: () => void) => () => void;
 }
@@ -40,6 +42,9 @@ const FAILURE_MESSAGE: Readonly<Partial<Record<SocialFailure, SocialMessage>>> =
   "already-friends": "alreadyFriends",
   "rate-limited": "rateLimited",
   "too-many": "tooMany",
+  expired: "inviteExpired",
+  full: "inviteExpired",
+  "not-open": "inviteExpired",
   network: "network",
 };
 
@@ -64,7 +69,11 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
 
   async function reload(): Promise<void> {
     const mine = epoch;
-    const [lists, blocks] = await Promise.all([deps.client.list(), deps.client.blocks()]);
+    const [lists, blocks, invites] = await Promise.all([
+      deps.client.list(),
+      deps.client.blocks(),
+      deps.client.invites(),
+    ]);
     if (disposed || mine !== epoch) return;
     const l = lists.ok ? lists.value : EMPTY;
     publish({
@@ -75,6 +84,15 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
       })),
       incoming: l.incoming.map((r) => ({ id: r.userId, handle: r.handle })),
       outgoing: l.outgoing.map((r) => ({ id: r.userId, handle: r.handle })),
+      invites: invites.ok
+        ? invites.value.map((i) => ({
+            id: i.id,
+            fromHandle: i.fromHandle,
+            players: i.players,
+            maxPlayers: i.maxPlayers,
+            difficulty: i.difficulty,
+          }))
+        : [],
       blocked: blocks.ok ? blocks.value.map((b) => ({ id: b.userId, handle: b.handle })) : [],
       ...(lists.ok ? {} : { message: FAILURE_MESSAGE[lists.reason] ?? "failed" }),
     });
@@ -178,6 +196,14 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
     remove: (id) => void act(() => deps.client.remove(id), null),
     block: (id) => void act(() => deps.client.block(id), null),
     unblock: (id) => void act(() => deps.client.unblock(id), null),
+    acceptInvite(id) {
+      void act(async () => {
+        const r = await deps.client.resolveInvite(id, true);
+        if (r.ok && r.value !== null) deps.joinLobby?.(r.value.code);
+        return r;
+      }, null);
+    },
+    declineInvite: (id) => void act(() => deps.client.resolveInvite(id, false), null),
     regenerateCode() {
       void act(async () => {
         const r = await deps.client.regenerateCode();

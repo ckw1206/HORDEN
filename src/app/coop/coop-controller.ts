@@ -19,6 +19,7 @@ import {
   type RtcConnectionLike,
   LOBBY_HEARTBEAT_MS,
 } from "@/services/net";
+import type { SocialClient } from "@/services/social";
 import {
   COOP_IDLE_STATE,
   type CoopCreateOptions,
@@ -44,6 +45,8 @@ export interface CoopControllerDeps {
   readonly displayName: () => string;
   /** The hero selected in the Camp. */
   readonly creatureId: () => string;
+  /** Friends, so the lobby can invite online ones; absent without a social backend. */
+  readonly social?: SocialClient;
   readonly createConnection?: () => RtcConnectionLike;
   /** Called once per started lobby when every link is open. */
   readonly onSessionReady?: (session: CoopSession) => void;
@@ -94,6 +97,9 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
   let connected = new Set<string>();
   let reported = false;
   let disposed = false;
+  let friends: readonly { id: string; handle: string }[] = [];
+  const invited = new Set<string>();
+  let friendsAt = 0;
   /** Bumps on every lobby change of identity so a late reply for an old lobby is ignored. */
   let epoch = 0;
 
@@ -104,7 +110,14 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
 
   function view(): Partial<CoopUiState> {
     if (snapshot === null) {
-      return { code: null, isHost: false, members: [], canStart: false, phase: "idle" };
+      return {
+        code: null,
+        isHost: false,
+        members: [],
+        canStart: false,
+        phase: "idle",
+        invitable: [],
+      };
     }
     const { lobby: info, members } = snapshot;
     const starting = info.status === "started";
@@ -126,12 +139,32 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
         isHost: m.userId === info.hostId,
         connected: m.userId === me || connected.has(m.userId),
       })),
+      invitable: friends
+        .filter((f) => !members.some((m) => m.userId === f.id))
+        .map((f) => ({ id: f.id, handle: f.handle, invited: invited.has(f.id) })),
       canStart:
         info.hostId === me &&
         info.status === "open" &&
         members.length >= 2 &&
         members.every((m) => m.ready),
     };
+  }
+
+  /** Online friends who are not in a run, for the invite list. At most every 10 s. */
+  function loadFriends(force = false): void {
+    const social = deps.social;
+    if (social === undefined || snapshot === null) return;
+    const now = Date.now();
+    if (!force && now - friendsAt < 10_000) return;
+    friendsAt = now;
+    const mine = epoch;
+    void social.list().then((r) => {
+      if (disposed || mine !== epoch || !r.ok) return;
+      friends = r.value.friends
+        .filter((f) => f.online && f.status !== "in-run")
+        .map((f) => ({ id: f.userId, handle: f.handle }));
+      publish({ invitable: view().invitable ?? [] });
+    });
   }
 
   function stopSession(): void {
@@ -149,6 +182,9 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
     epoch++;
     stopSession();
     snapshot = null;
+    friends = [];
+    invited.clear();
+    friendsAt = 0;
     publish({ ...view(), message });
   }
 
@@ -193,6 +229,7 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
 
   function adopt(next: LobbySnapshot): void {
     snapshot = next;
+    if (next.lobby.status === "open") loadFriends();
     if (next.lobby.status === "started") openTransport();
     publish({ ...view(), message: state.message });
     check();
@@ -293,6 +330,18 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
         if (disposed) return;
         if (r.ok) adopt(r.snapshot);
         else publish({ message: FAILURE_MESSAGE[r.reason] ?? "failed" });
+      });
+    },
+    invite(friendId) {
+      const social = deps.social;
+      if (social === undefined || snapshot === null || snapshot.lobby.status !== "open") return;
+      invited.add(friendId);
+      publish({ invitable: view().invitable ?? [] });
+      void social.invite(snapshot.lobby.id, friendId).then((r) => {
+        if (disposed || r.ok) return;
+        invited.delete(friendId);
+        publish({ invitable: view().invitable ?? [], message: "inviteFailed" });
+        loadFriends(true);
       });
     },
     leave() {

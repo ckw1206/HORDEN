@@ -54,3 +54,7 @@ Design: `docs/design/26-social-friends-party-chat.md`.
 2. Realtime: the migration adds `friendships` to the `supabase_realtime` publication. Check Database > Replication shows it.
 3. Optional: schedule `select public.social_cleanup()` with `pg_cron` every hour (it only trims the request log).
 4. Players need a leaderboard name (Settings > Leaderboards) before Friends works.
+
+## Party invites (D-688)
+
+Apply `migrations/0005_lobby_invites.sql` after 0004. It adds `lobby_invites` to the Realtime publication (Database > Replication should list it). No new schedule: old invites are deleted by the next invite call.

@@ -117,3 +117,76 @@ describe("MemorySocialServer (the double repeats the SQL rules)", () => {
     expect(fired).toBe(1);
   });
 });
+
+describe("MemorySocialServer invites (the double repeats 0005)", () => {
+  async function party() {
+    const w = world();
+    await Promise.all([w.a.ensureProfile(), w.b.ensureProfile(), w.c.ensureProfile()]);
+    await w.a.request("bob");
+    await w.b.respond("a", true);
+    w.server.setLobby("L1", {
+      code: "ABCDEF",
+      modeId: "survival",
+      difficulty: "Normal",
+      maxPlayers: 2,
+      members: new Set(["a"]),
+      open: true,
+    });
+    return w;
+  }
+
+  it("needs an online friend and a member inviter", async () => {
+    const w = await party();
+    expect(await w.a.invite("L1", "b")).toEqual({ ok: false, reason: "offline" });
+    await w.b.heartbeat("online");
+    expect(await w.b.invite("L1", "a")).toEqual({ ok: false, reason: "not-member" });
+    expect(await w.a.invite("L1", "c")).toEqual({ ok: false, reason: "not-friends" });
+    expect(await w.a.invite("L1", "b")).toEqual({ ok: true, value: null });
+  });
+
+  it("lists, accepts with the code, and cannot resolve twice", async () => {
+    const w = await party();
+    await w.b.heartbeat("online");
+    await w.a.invite("L1", "b");
+    await w.a.invite("L1", "b"); // refreshes, never duplicates
+    const list = await w.b.invites();
+    expect(list.ok && list.value).toMatchObject([
+      { fromHandle: "Alice", players: 1, maxPlayers: 2, difficulty: "Normal" },
+    ]);
+    const id = list.ok ? (list.value[0]?.id ?? "") : "";
+    expect(await w.b.resolveInvite(id, true)).toEqual({ ok: true, value: { code: "ABCDEF" } });
+    expect(await w.b.resolveInvite(id, true)).toEqual({ ok: false, reason: "expired" });
+    expect(await w.b.invites()).toEqual({ ok: true, value: [] });
+  });
+
+  it("expires after five minutes, and when the lobby fills or closes", async () => {
+    const w = await party();
+    await w.b.heartbeat("online");
+    await w.a.invite("L1", "b");
+    w.advance(299_000);
+    await w.b.heartbeat("online");
+    expect((await w.b.invites()).ok).toBe(true);
+    w.advance(2_000);
+    await w.b.heartbeat("online");
+    expect(await w.b.invites()).toEqual({ ok: true, value: [] });
+    await w.a.invite("L1", "b");
+    const lob = { ...{ code: "ABCDEF", modeId: "survival", difficulty: "Normal", maxPlayers: 2 } };
+    w.server.setLobby("L1", { ...lob, members: new Set(["a", "x"]), open: true });
+    expect(await w.b.invites()).toEqual({ ok: true, value: [] });
+    w.server.setLobby("L1", { ...lob, members: new Set(["a"]), open: false });
+    expect(await w.a.invite("L1", "b")).toEqual({ ok: false, reason: "not-open" });
+  });
+
+  it("a decline is final and a block hides the inviter", async () => {
+    const w = await party();
+    await w.b.heartbeat("online");
+    await w.a.invite("L1", "b");
+    const first = await w.b.invites();
+    const id = first.ok ? (first.value[0]?.id ?? "") : "";
+    expect(await w.b.resolveInvite(id, false)).toEqual({ ok: true, value: null });
+    expect(await w.b.invites()).toEqual({ ok: true, value: [] });
+    await w.a.invite("L1", "b");
+    await w.b.block("a");
+    expect(await w.b.invites()).toEqual({ ok: true, value: [] });
+  });
+});

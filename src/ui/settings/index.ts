@@ -80,6 +80,7 @@ export { COOP_IDLE_STATE } from "./coop-view";
 export type {
   CoopCreateOptions,
   CoopDifficulty,
+  CoopInvitableView,
   CoopMemberView,
   CoopMessage,
   CoopMode,
@@ -100,6 +101,7 @@ export { SOCIAL_IDLE_STATE } from "./social-view";
 export type {
   BlockedView,
   FriendView,
+  InviteView,
   RequestView,
   SocialMessage,
   SocialPort,

@@ -22,6 +22,7 @@ const MESSAGE_KEY: Readonly<Record<SocialMessage, keyof SocialStrings>> = {
   network: "network",
   failed: "failed",
   codeChanged: "codeChanged",
+  inviteExpired: "inviteExpired",
 };
 
 const PRESENCE_KEY: Readonly<Record<SocialPresence, keyof SocialStrings>> = {
@@ -42,7 +43,55 @@ export function friendCodeText(code: string): string {
 
 /** The number on the Camp button: requests waiting for an answer. */
 export function socialBadge(state: SocialUiState): number {
-  return state.incoming.length;
+  return state.incoming.length + state.invites.length;
+}
+
+function Invites({
+  port,
+  state,
+  t,
+}: {
+  readonly port: SocialPort;
+  readonly state: SocialUiState;
+  readonly t: SocialStrings;
+}) {
+  if (state.invites.length === 0) return null;
+  return (
+    <section aria-labelledby="hz-social-invites" data-testid="social-invites">
+      <h3 id="hz-social-invites" className="hz-setting-label">
+        {t.invitesHeading}
+      </h3>
+      <ul className="hz-social-list">
+        {state.invites.map((i) => (
+          <Row
+            key={i.id}
+            testId={`social-invite-${i.fromHandle}`}
+            name={i.fromHandle}
+            note={`${t.invitedYou} (${i.players}/${i.maxPlayers} ${t.inviteInfo}, ${i.difficulty})`}
+            t={t}
+          >
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="primary"
+              disabled={state.busy}
+              onClick={() => port.acceptInvite(i.id)}
+            >
+              {t.joinLobby}
+            </button>
+            <button
+              type="button"
+              className="hz-btn"
+              disabled={state.busy}
+              onClick={() => port.declineInvite(i.id)}
+            >
+              {t.decline}
+            </button>
+          </Row>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function Row({
@@ -359,6 +408,7 @@ export function SocialBody({
             </button>
           </div>
         </section>
+        <Invites port={port} state={state} t={t} />
         <Tabs tab={tab} setTab={setTab} state={state} t={t} />
         <Lists port={port} state={state} t={t} tab={tab} />
       </>
@@ -412,6 +462,29 @@ export function SocialButton({
           </span>
         ) : null}
       </button>
+      {!open && state.invites[0] !== undefined ? (
+        <div className="hz-social-toast" role="status" data-testid="social-toast">
+          <span>
+            {state.invites[0].fromHandle} {t.invitedYou}
+          </span>
+          <button
+            type="button"
+            className="hz-btn"
+            data-variant="primary"
+            data-testid="social-toast-join"
+            onClick={() => port.acceptInvite(state.invites[0]?.id ?? "")}
+          >
+            {t.joinLobby}
+          </button>
+          <button
+            type="button"
+            className="hz-btn"
+            onClick={() => port.declineInvite(state.invites[0]?.id ?? "")}
+          >
+            {t.decline}
+          </button>
+        </div>
+      ) : null}
       {open ? (
         <div className="hz-coop-scrim">
           <div

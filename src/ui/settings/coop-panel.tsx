@@ -28,6 +28,7 @@ const MESSAGE_KEY: Readonly<Record<CoopMessage, keyof CoopStrings>> = {
   failed: "failed",
   lobbyClosed: "lobbyClosed",
   connectFailed: "connectFailed",
+  inviteFailed: "inviteFailed",
 };
 
 const DIFFICULTIES: readonly [CoopDifficulty, keyof CoopStrings][] = [
@@ -192,6 +193,48 @@ function Forms({
   );
 }
 
+function InviteFriends({
+  port,
+  state,
+  t,
+}: {
+  readonly port: CoopPort;
+  readonly state: CoopUiState;
+  readonly t: CoopStrings;
+}) {
+  // Only worth showing when the lobby has room.
+  if (state.members.length >= state.maxPlayers) return null;
+  return (
+    <section aria-labelledby="hz-coop-invite" data-testid="coop-invite">
+      <h3 id="hz-coop-invite" className="hz-setting-label">
+        {t.inviteHeading}
+      </h3>
+      {state.invitable.length === 0 ? (
+        <p className="hz-help" data-testid="coop-invite-none">
+          {t.inviteNone}
+        </p>
+      ) : (
+        <ul className="hz-coop-members">
+          {state.invitable.map((f) => (
+            <li key={f.id} className="hz-coop-member" data-testid={`coop-invitable-${f.handle}`}>
+              <span className="hz-coop-name">{f.handle}</span>
+              <button
+                type="button"
+                className="hz-btn"
+                disabled={f.invited}
+                data-testid={`coop-invite-${f.handle}`}
+                onClick={() => port.invite(f.id)}
+              >
+                {f.invited ? t.invited : t.invite}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Lobby({
   port,
   state,
@@ -227,6 +270,7 @@ function Lobby({
               </li>
             ))}
       </ul>
+      {state.phase === "lobby" ? <InviteFriends port={port} state={state} t={t} /> : null}
       {state.phase === "connecting" ? <p className="hz-help">{t.connecting}</p> : null}
       {state.phase === "ready" ? (
         <p className="hz-help" data-testid="coop-all-connected">
@@ -321,9 +365,14 @@ export function CoopBody({ port, locale }: { readonly port: CoopPort; readonly l
 export function CoopButton({ port, locale }: { readonly port: CoopPort; readonly locale: Locale }) {
   const [open, setOpen] = useState(false);
   const t = coopStrings(locale);
+  const phase = useCoopState(port).phase;
   useEffect(() => {
     if (open) port.refresh();
   }, [open, port]);
+  // Joining from a friend's invite opens the lobby window by itself.
+  useEffect(() => {
+    if (phase === "lobby") setOpen(true);
+  }, [phase]);
   return (
     <>
       <button

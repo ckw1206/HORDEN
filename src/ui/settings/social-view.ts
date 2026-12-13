@@ -16,7 +16,8 @@ export type SocialMessage =
   | "tooMany"
   | "network"
   | "failed"
-  | "codeChanged";
+  | "codeChanged"
+  | "inviteExpired";
 
 export interface FriendView {
   readonly id: string;
@@ -31,6 +32,14 @@ export interface BlockedView {
   readonly id: string;
   /** `null` when the player has left the boards. */
   readonly handle: string | null;
+}
+
+export interface InviteView {
+  readonly id: string;
+  readonly fromHandle: string;
+  readonly players: number;
+  readonly maxPlayers: number;
+  readonly difficulty: string;
 }
 
 export interface SocialUiState {
@@ -48,6 +57,8 @@ export interface SocialUiState {
   readonly incoming: readonly RequestView[];
   readonly outgoing: readonly RequestView[];
   readonly blocked: readonly BlockedView[];
+  /** Lobby invites waiting for an answer. */
+  readonly invites: readonly InviteView[];
 }
 
 export interface SocialPort {
@@ -63,6 +74,9 @@ export interface SocialPort {
   remove(id: string): void;
   block(id: string): void;
   unblock(id: string): void;
+  /** Accept: join the inviter's lobby (the Play together window opens). */
+  acceptInvite(id: string): void;
+  declineInvite(id: string): void;
   regenerateCode(): void;
   dismissMessage(): void;
 }
@@ -79,4 +93,5 @@ export const SOCIAL_IDLE_STATE: SocialUiState = {
   incoming: [],
   outgoing: [],
   blocked: [],
+  invites: [],
 };

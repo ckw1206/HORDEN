@@ -11,6 +11,7 @@ const port = (state: CoopUiState): CoopPort => ({
   join: () => undefined,
   setReady: () => undefined,
   start: () => undefined,
+  invite: () => undefined,
   leave: () => undefined,
   dismissMessage: () => undefined,
 });
@@ -91,5 +92,41 @@ describe("CoopBody", () => {
   it("has a zh-Hant string for every key", () => {
     expect(missingKeysOf(COOP_CATALOG)).toEqual([]);
     expect(codeText("ABCDEF")).toBe("ABC-DEF");
+  });
+});
+
+describe("invite friends", () => {
+  const open: CoopUiState = {
+    ...on,
+    phase: "lobby",
+    code: "ABCDEF",
+    isHost: true,
+    maxPlayers: 3,
+    members: [
+      {
+        slot: 0,
+        name: "Kyle",
+        heroId: "",
+        ready: false,
+        isMe: true,
+        isHost: true,
+        connected: true,
+      },
+    ],
+    invitable: [
+      { id: "1", handle: "Ana", invited: false },
+      { id: "2", handle: "Bo", invited: true },
+    ],
+  };
+  it("lists online friends with an Invite button, disabled once invited", () => {
+    const h = html(open);
+    expect(h).toContain("coop-invite-Ana");
+    expect(h).toMatch(
+      /data-testid="coop-invite-Bo"[^>]*disabled|disabled=""[^>]*data-testid="coop-invite-Bo"/,
+    );
+    expect(html({ ...open, invitable: [] })).toContain("coop-invite-none");
+  });
+  it("hides the list when the lobby is full", () => {
+    expect(html({ ...open, maxPlayers: 1 })).not.toContain("coop-invite-Ana");
   });
 });
