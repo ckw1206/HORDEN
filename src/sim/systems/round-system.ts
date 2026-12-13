@@ -42,6 +42,8 @@ export function createRoundSystem(defs: readonly RoundEventDef[]): SystemDef {
     phaseMask: phaseMask("RUN_ACTIVE"),
     needsRender: false,
     run(sim: Sim): void {
+      // D-682: Vigil of Solenne runs its own rounds; the timed round events stay off.
+      if (sim.defense !== undefined) return;
       stepRound(sim, defs, roundScratchFor(sim));
     },
   };

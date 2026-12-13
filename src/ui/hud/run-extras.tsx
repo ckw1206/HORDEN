@@ -250,9 +250,11 @@ export function ConnectedRegionInfo() {
   const key = useRunUiSelector(selectRegionNameKey);
   const waveIndex = useRunUiSelector(selectWaveIndex);
   const survivalRound = useRunUiSelector(selectSurvivalRound);
+  const inDefense = useRunUiSelector((state) => state.defense !== null);
   const locale = useHudLocale();
   const strings = useHudStrings();
   const name = key === null ? null : regionDisplayName(key, locale);
+  if (inDefense) return null;
   if (name === null && waveIndex === null && survivalRound === null) return null;
   return (
     <section

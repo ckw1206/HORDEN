@@ -42,7 +42,7 @@ export const TAPE_LIMITS = {
 /** Players a tape may carry (D-680). */
 export const MAX_TAPE_PLAYERS = 4;
 
-export type RunTapeMode = "classic" | "survival";
+export type RunTapeMode = "classic" | "survival" | "defense";
 
 /** What the replay needs before the first tick. */
 export interface RunTapeHeader {
@@ -279,7 +279,7 @@ export class TapeFormatError extends Error {
   }
 }
 
-const MODES: readonly string[] = ["classic", "survival"];
+const MODES: readonly string[] = ["classic", "survival", "defense"];
 const DIFFICULTIES: readonly string[] = ["Easy", "Normal", "Hard"];
 
 function isRecord(v: unknown): v is Record<string, unknown> {

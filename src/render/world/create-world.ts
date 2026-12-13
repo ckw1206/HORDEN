@@ -33,6 +33,7 @@ import {
 import { buildBoxSet } from "./boxes";
 import { DECAL_CONFIG, PORTAL_SPIN_RAD_PER_TICK } from "./config";
 import { createPortalBeam } from "./portal-beam";
+import { createGoddessActor } from "./goddess-actor";
 import { createHazardDecals, createPortalDecals, type HazardDecals } from "./decals";
 import { buildFloorGeometry, paintFloor, type FloorStyle } from "./floor";
 import { buildWaterGeometry } from "./water";
@@ -100,6 +101,8 @@ export function createWorld(options: WorldOptions): World {
   const telegraphs = createTelegraphDecals();
   const portalDecals = createPortalDecals();
   const portalBeam = createPortalBeam();
+  // D-682: Solenne and her effects; hidden unless the frame carries a defense view.
+  const goddess = createGoddessActor(options.body, options.outline);
   const portalBody = buildModelGeometry(PORTAL_MODEL);
   const portalHull = buildOutlineGeometry(portalBody, outlineWidthM(PORTAL_MODEL.outline));
   const portalMesh = new Mesh(portalBody, options.body);
@@ -107,7 +110,15 @@ export function createWorld(options: WorldOptions): World {
   const portalGroup = new Group();
   portalGroup.add(portalMesh, portalHullMesh);
   portalGroup.visible = false;
-  root.add(floor, regionRoot, telegraphs.root, portalBeam.root, portalDecals.root, portalGroup);
+  root.add(
+    floor,
+    regionRoot,
+    goddess.root,
+    telegraphs.root,
+    portalBeam.root,
+    portalDecals.root,
+    portalGroup,
+  );
 
   let regionIndex = 0;
   let mapId = DEFAULT_MAP_ID;
@@ -227,6 +238,7 @@ export function createWorld(options: WorldOptions): World {
       }
 
       hazards.update(frame.tick);
+      goddess.update(frame.defense, frame.tick, region.floorY);
       const surfaceY = region.floorY + DECAL_CONFIG.liftM;
       telegraphs.update(frame, surfaceY, scaleOf, terrainGrid);
 
@@ -253,6 +265,7 @@ export function createWorld(options: WorldOptions): World {
       telegraphs.dispose();
       portalDecals.dispose();
       portalBeam.dispose();
+      goddess.dispose();
       portalBody.dispose();
       portalHull.dispose();
       floorGeometry.dispose();

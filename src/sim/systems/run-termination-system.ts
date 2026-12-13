@@ -87,6 +87,7 @@ import {
 import {
   createTerminationScratch,
   endRunManually,
+  finishDefenseRun,
   finishRunVictory,
   playerDeathTick,
   playerIsDead,
@@ -146,6 +147,15 @@ export const RunTerminationSystem: SystemDef = {
   phaseMask: phaseMask("RUN_ACTIVE", "BOSS_INTRO", "PAUSED"),
   needsRender: false,
   run(sim: Sim): void {
+    const defense = sim.defense;
+    if (defense !== undefined && !sim.terminationScratch.abandoned) {
+      // D-682: a hero's fall is a revive at the shrine, not the end. The run ends when the goddess
+      // falls or the vigil is banked.
+      if (defense.pendingEnd !== null) {
+        finishDefenseRun(sim, sim.terminationScratch, buildResult, defense.pendingEnd === "won");
+      }
+      return;
+    }
     stepRunTermination(sim, sim.terminationScratch, buildResult);
   },
 };

@@ -27,6 +27,7 @@ export {
 } from "./loot-toasts";
 export { HUD_CATALOG, HUD_STRINGS, hudStrings } from "./hud-strings";
 export type { HudStrings } from "./hud-strings";
+export { defenseStrings } from "./defense-strings";
 export { buildHudView, fillPercent, formatRunTimer, formatWhole } from "./hud-view";
 export type { HudView } from "./hud-view";
 export {

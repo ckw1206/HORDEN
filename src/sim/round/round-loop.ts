@@ -107,7 +107,7 @@ function startRound(
   const def = drawRoundEvent(
     defs,
     roundIndex,
-    world.stage.mode,
+    world.stage.mode === "defense" ? "survival" : world.stage.mode,
     round.previousEventId,
     world.rng.STREAM_EVENT,
     (candidate) => eventCanStart(sim, candidate, scratch),

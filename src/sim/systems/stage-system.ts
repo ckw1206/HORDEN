@@ -714,6 +714,8 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
 function stepSurvivalCadence(sim: Sim, scratch: StageScratch): void {
   const { world } = sim;
   if (world.stage.mode !== "survival") return;
+  // D-682: a defense run has its own boss rounds; the Survival cadence stays silent.
+  if (sim.defense !== undefined) return;
 
   stepSurvivalBossCadence(
     scratch.survival,

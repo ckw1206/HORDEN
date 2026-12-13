@@ -9,8 +9,8 @@
  * - **Recap** (F5): the picks in order, from the F2 build tally frozen at `RunEnded`.
  */
 
-import type { RunResultSummary, RunSummaryOutcome } from "@/core/contracts";
-import { formatRunTimer } from "../../hud";
+import type { DefenseUiView, RunResultSummary, RunSummaryOutcome } from "@/core/contracts";
+import { defenseStrings, formatRunTimer } from "../../hud";
 import type { BuildPick } from "../../store";
 import { localizeUpgradeCopy, type UpgradeCopyResolver } from "../level-up/upgrade-copy";
 import { classById } from "@/content/classes";
@@ -250,6 +250,7 @@ export function buildResultsView(
   picks: readonly BuildPick[] = [],
   resolveCopy: UpgradeCopyResolver = () => undefined,
   locale: Locale = "en-US",
+  defense: DefenseUiView | null = null,
 ): ResultsView {
   const t = resultsStrings(locale);
   const o = overlayStrings(locale);
@@ -308,6 +309,13 @@ export function buildResultsView(
         value: formatRunTimer(summary.survivalSeconds),
       },
       dealt,
+    );
+  }
+  if (defense !== null) {
+    const d = defenseStrings(locale);
+    details.push(
+      { id: "defense-rounds", label: d.resultRounds, value: count(defense.roundsCleared) },
+      { id: "defense-devotion", label: d.resultDevotion, value: count(defense.devotionEarned) },
     );
   }
   details.push({

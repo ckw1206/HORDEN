@@ -404,13 +404,17 @@ export const SpawnSystem: SystemDef = {
     worldView.concurrentEnemiesAlive = concurrentEnemiesAlive(sim);
     worldView.livePooledEnemies = livePooledEnemiesFor(sim);
 
-    stepSpawnDirector(
-      state,
-      worldView,
-      1, // one fixed timestep (`02` §3.1, R-1.1)
-      sim.world.rng.STREAM_SIM,
-      sim.spawnScratch,
-    );
+    // D-682: in a defense run the round loop (`DefenseSystem`) writes the requests; the director
+    // stays idle so nothing spawns off-plan.
+    if (sim.defense === undefined) {
+      stepSpawnDirector(
+        state,
+        worldView,
+        1, // one fixed timestep (`02` §3.1, R-1.1)
+        sim.world.rng.STREAM_SIM,
+        sim.spawnScratch,
+      );
+    }
 
     // The director already gated each request on the accumulator and the caps.
     // Nothing is allocated here: the buffer is `sim.spawnScratch.requests`, and

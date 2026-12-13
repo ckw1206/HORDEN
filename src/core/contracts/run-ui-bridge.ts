@@ -14,6 +14,7 @@
  */
 
 import type { UpgradeDefId } from "@/core/ids";
+import type { DefenseUiCommand } from "./defense-ui";
 
 /** The UI → run command surface (`08` §3.4). */
 export interface RunUiBridge {
@@ -47,4 +48,6 @@ export interface RunUiBridge {
    * settlement of the current run only, refused for an older run or a second call.
    */
   keepProgress(): void;
+  /** D-682: an altar command of the goddess defense run (buy, kindling, skip prep, vow, kindle). */
+  defense?(command: DefenseUiCommand): void;
 }

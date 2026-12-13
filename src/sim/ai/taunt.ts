@@ -21,6 +21,7 @@
  */
 
 import { SUMMON_MAX_ACTIVE, abilityDefsById, type AbilityDef } from "@/content/abilities";
+import { goddessPullOf } from "../defense/pull";
 
 const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById();
 
@@ -60,18 +61,26 @@ export function collectTaunters(world: {
   if (set === undefined) {
     set = {
       count: 0,
-      x: new Float64Array(SUMMON_MAX_ACTIVE),
-      z: new Float64Array(SUMMON_MAX_ACTIVE),
-      radius: new Float64Array(SUMMON_MAX_ACTIVE),
+      x: new Float64Array(SUMMON_MAX_ACTIVE + 1),
+      z: new Float64Array(SUMMON_MAX_ACTIVE + 1),
+      radius: new Float64Array(SUMMON_MAX_ACTIVE + 1),
     };
     SETS.set(world, set);
   }
   set.count = 0;
   const summons = world.stores.byName.get("Summon") as SummonSlots | undefined;
   const transforms = world.stores.byName.get("Transform") as TransformXZ | undefined;
+  // D-682: the goddess, when this is a defense world, draws every monster in her reach.
+  const pull = goddessPullOf(world);
+  if (pull !== undefined) {
+    set.x[0] = pull.x;
+    set.z[0] = pull.z;
+    set.radius[0] = pull.radius;
+    set.count = 1;
+  }
   if (summons === undefined || transforms === undefined) return set;
   const live = summons.liveCount();
-  for (let rank = 0; rank < live && set.count < SUMMON_MAX_ACTIVE; rank += 1) {
+  for (let rank = 0; rank < live && set.count < SUMMON_MAX_ACTIVE + 1; rank += 1) {
     const index = summons.slotAt(rank);
     const row = summons.get(index);
     if (row === undefined) continue;

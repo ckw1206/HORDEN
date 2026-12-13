@@ -435,6 +435,36 @@ export function finishRunVictory<TResult>(
 }
 
 /**
+ * D-682 — end a goddess defense run: the goddess fell (`failure`) or the vigil was banked
+ * (`victory`). The same order as {@link stepRunTermination}: the FSM's transition first (a refusal
+ * inside `R-1.16`'s window retries next tick), then the stored outcome, `RunEnded`, the payload.
+ */
+export function finishDefenseRun<TResult>(
+  host: TerminationHost,
+  scratch: TerminationScratch<TResult>,
+  buildResult: RunResultBuilder<TResult>,
+  won: boolean,
+): TerminationOutcome<TResult> {
+  if (scratch.ended) {
+    scratch.alreadyEnded = true;
+    return scratch;
+  }
+  const world = host.world;
+  if (host.session.tryTransition("RUN_RESULTS") !== null) return scratch;
+  world.run.outcome = won ? "won" : "lost";
+  host.events.emit({
+    kind: "RunEnded",
+    outcome: won ? "victory" : "failure",
+    runTimeS: world.run.runTimeS,
+    tick: world.tick,
+  });
+  scratch.result = buildResult(world, false);
+  scratch.ended = true;
+  scratch.outcome = won ? "victory" : "failure";
+  return scratch;
+}
+
+/**
  * `R-1.12` — whether **Survival** has any terminal state other than death or
  * manual exit.
  *

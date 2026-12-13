@@ -54,6 +54,7 @@ export const HUB_CATALOG = defineCatalog(
     mode: "Mode",
     mode_classic: "Classic",
     mode_survival: "Survival",
+    mode_defense: "Vigil of Solenne",
     challenge: "Challenge",
     challenge_none: "None",
     challengeHint: "Optional, laid over either mode",
@@ -124,6 +125,7 @@ export const HUB_CATALOG = defineCatalog(
     mode: "模式",
     mode_classic: "經典",
     mode_survival: "生存",
+    mode_defense: "索蘭的守夜",
     challenge: "挑戰",
     challenge_none: "無",
     challengeHint: "選用，可疊加於任一模式",
@@ -175,7 +177,7 @@ export function collectionProgress(strings: HubStrings, owned: number, total: nu
 }
 
 /** `R-1.3` — the two modes, in display order. */
-export const MODE_CHOICES: readonly RunMode[] = ["classic", "survival"];
+export const MODE_CHOICES: readonly RunMode[] = ["classic", "survival", "defense"];
 
 /** `R-11.5` — the difficulties, in display order. */
 export const DIFFICULTY_CHOICES: readonly RunDifficulty[] = ["Easy", "Normal", "Hard"];

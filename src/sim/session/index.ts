@@ -42,6 +42,7 @@ export {
   PLAYER_DEATH_LOCKOUT_TICKS,
   createTerminationScratch,
   endRunManually,
+  finishDefenseRun,
   finishRunVictory,
   playerDeathTick,
   playerIsDead,

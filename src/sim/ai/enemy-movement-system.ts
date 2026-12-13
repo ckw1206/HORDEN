@@ -89,6 +89,7 @@ import {
   type EnemyAiRecord,
 } from "./enemy-ai-core";
 import { collectNeighbours, type EnemyAiScratch } from "./enemy-ai-scratch";
+import { goddessPullOf } from "../defense/pull";
 import { collectTaunters, tauntTargetInto } from "./taunt";
 import { applyStatusInterrupt } from "./enemy-damage-reaction";
 import {
@@ -230,9 +231,15 @@ function runEnemyAi(sim: Sim): void {
   // D-453: an enemy in a guardian's reach thinks toward the guardian instead of the player.
   // `scratch.playerPos` is the think target, reset to the player before each enemy's think.
   const taunters = collectTaunters(world);
+  // D-682: in a defense run every monster closes on the goddess, so the flow field's goal is her.
+  const pull = goddessPullOf(world);
   const playerX = scratch.playerPos.x;
   const playerZ = scratch.playerPos.z;
-  if (env !== undefined) scratch.flow.refresh(env.solids, env.bounds, tick, playerX, playerZ);
+  if (env !== undefined) {
+    const goalX = pull === undefined ? playerX : pull.x;
+    const goalZ = pull === undefined ? playerZ : pull.z;
+    scratch.flow.refresh(env.solids, env.bounds, tick, goalX, goalZ);
+  }
   const coPlayers = world.progression.coPlayers;
 
   // Ascending entity index (`R-2.11`). `records` is a sparse array; the walk is
