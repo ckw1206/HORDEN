@@ -152,7 +152,7 @@ export function resolveBossMove(
   context.bossZ = row.z;
   context.facingX = row.facingX;
   context.facingZ = row.facingZ;
-  // D-672: the move's shape is tested against every living player; each one it covers is hit
+  // D-680: the move's shape is tested against every living player; each one it covers is hit
   // (and stunned by a heavy move). A solo run tests its one player, as before.
   const run = sim.world.progression;
   const coop = coPlayerCount(run) > 0;

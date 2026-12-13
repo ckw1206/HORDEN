@@ -213,7 +213,7 @@ function positionOf(sim: Sim, handle: EntityHandle): { x: number; z: number } {
   const store = sim.world.stores.byName.get("Transform") as
     { get(index: number): Record<string, number> | undefined } | undefined;
   const row = store?.get(idx(handle));
-  // D-672: a co-op player has no `Transform` row either; its body is in `coPlayers`.
+  // D-680: a co-op player has no `Transform` row either; its body is in `coPlayers`.
   const co = sim.world.progression.coPlayers.find((p) => p.handle === handle);
   return {
     x: row?.["x"] ?? co?.playerX ?? sim.world.progression.playerX,
@@ -250,7 +250,7 @@ function distanceToFootprint(box: SolidBox, x: number, z: number): number {
   return Math.sqrt(dx * dx + dz * dz);
 }
 
-/** The players an enemy may attack this tick (D-672); reused, so the tick allocates nothing for it. */
+/** The players an enemy may attack this tick (D-680); reused, so the tick allocates nothing for it. */
 const candidates: { handle: EntityHandle; x: number; z: number; support: SolidBox | null }[] = [
   { handle: 0 as EntityHandle, x: 0, z: 0, support: null },
   { handle: 0 as EntityHandle, x: 0, z: 0, support: null },
@@ -295,7 +295,7 @@ function runEnemyAttacks(sim: Sim): void {
   const instances = behaviourInstancesFor(world);
 
   // The targets must exist and be damageable, or nothing below can land. Resolved once per tick,
-  // not per enemy (`R-7.6`: a dying or invulnerable target is not an active one). D-672: every
+  // not per enemy (`R-7.6`: a dying or invulnerable target is not an active one). D-680: every
   // player is a candidate; each enemy takes the nearest active one, ties to the lowest index.
   // A solo run has the one candidate and behaves as before.
   const first = playerHandleOf(sim);

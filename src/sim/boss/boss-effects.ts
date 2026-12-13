@@ -79,7 +79,7 @@ export function resolveEruption(
   playerZ: number,
 ): boolean {
   if (!(hazard.damage > 0)) return false;
-  // D-672: every living player standing in the radius is hit; a solo run tests its one player at
+  // D-680: every living player standing in the radius is hit; a solo run tests its one player at
   // the position the caller passed, exactly as before.
   const run = sim.world.progression;
   let hit = false;

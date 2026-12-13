@@ -80,7 +80,7 @@ const rowScratch: PlayerRow = {
   stunTicksLeft: 0,
   stunImmunityTicksLeft: 0,
 };
-/** The `Player` row slots in ascending order: slot `k` is player `k` (D-672). */
+/** The `Player` row slots in ascending order: slot `k` is player `k` (D-680). */
 const playerSlots: number[] = [];
 
 /** The rows as the walk saw them, parallel to {@link playerSlots} (at most `PLAYER_LIMIT`). */
@@ -183,13 +183,13 @@ export const PlayerMovementSystem: SystemDef = {
     env.dashDistanceMult = runDashDistanceMult(run);
 
     // Player 0 steps the run's own mirror; players 1..N-1 step their `coPlayers` bodies through
-    // the same controller, in player order (D-672).
+    // the same controller, in player order (D-680).
     const held = inLevelUpGrace(sim);
     for (let k = 0; k < playerSlots.length; k += 1) {
       const slot = playerSlots[k]!;
       const body = k === 0 ? run : run.coPlayers[k - 1];
       if (body === undefined) break;
-      // A downed player (D-672) stands still; so does any co-op player during level-up grace.
+      // A downed player (D-680) stands still; so does any co-op player during level-up grace.
       const down = isPlayerDown(run, k);
       const frame = down
         ? NEUTRAL_CO_INPUT

@@ -322,7 +322,7 @@ function drainStuckReleases(sim: Sim): void {
   }
 }
 
-/** D-672: which living player (of `living`) anchors wave `waveIndex`; Knuth's multiplicative mix. */
+/** D-680: which living player (of `living`) anchors wave `waveIndex`; Knuth's multiplicative mix. */
 export function waveAnchorIndex(waveIndex: number, living: number): number {
   return (Math.imul(waveIndex + 1, 2654435761) >>> 0) % living;
 }

@@ -1,5 +1,5 @@
 /**
- * `sim/player/roster` — the player roster for co-op (D-672, `03-coop-backend.md`).
+ * `sim/player/roster` — the player roster for co-op (D-680, `03-coop-backend.md`).
  *
  * Player 0 keeps living in the `world.progression.playerX/Y/Z` mirror, so a solo run is
  * bit-identical to before co-op. Players `1..N-1` live in `progression.coPlayers`, which is

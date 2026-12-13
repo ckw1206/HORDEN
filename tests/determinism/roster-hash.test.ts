@@ -1,5 +1,5 @@
 /**
- * Co-op roster (D-672, stage 1): a solo run keeps its hash; extra players are hashed, placed
+ * Co-op roster (D-680, stage 1): a solo run keeps its hash; extra players are hashed, placed
  * deterministically and found by the nearest-player rule.
  */
 import { describe, expect, it } from "vitest";

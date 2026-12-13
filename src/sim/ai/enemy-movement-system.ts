@@ -272,7 +272,7 @@ function runEnemyAi(sim: Sim): void {
     if (shouldThinkThisTick(index, tick)) {
       scratch.playerPos.x = playerX;
       scratch.playerPos.z = playerZ;
-      // D-672: with co-op players, think toward the nearest one (ties to the lowest index).
+      // D-680: with co-op players, think toward the nearest one (ties to the lowest index).
       if (coPlayers.length > 0) {
         const nearest = nearestPlayer(world.progression, selfX, selfZ);
         if (nearest > 0) {

@@ -19,7 +19,7 @@ import {
 
 export interface RunRecorder {
   step(dt: number, frame: InputFrame): void;
-  /** Latch co-op player `player`'s (1 to 3) frame for the steps that follow (D-672). */
+  /** Latch co-op player `player`'s (1 to 3) frame for the steps that follow (D-680). */
   coFrame(player: number, frame: InputFrame): void;
   command(cmd: TapeCommand): void;
   /** Mark the run unrankable (a dev override, a scripted scene, an over-long run). */

@@ -1,5 +1,5 @@
 /**
- * `sim/systems/coop-down` — the co-op down and revive rule (D-672).
+ * `sim/systems/coop-down` — the co-op down and revive rule (D-680).
  *
  * A co-op player whose health reaches 0 while a teammate is still up is **downed**, not dead: it
  * keeps a sliver of health, is invulnerable (so enemies and bosses skip it, `R-7.5`), casts and

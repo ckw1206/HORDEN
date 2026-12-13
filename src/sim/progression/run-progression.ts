@@ -127,7 +127,7 @@ export function createOrbPool(capacity: number = POOL_CAPACITIES.orb): OrbPool {
 export type EmitEvent = (event: GameEvent) => void;
 
 /**
- * A co-op player's body (D-672): the fields of the solo player's mirror (`playerX/Y/Z`,
+ * A co-op player's body (D-680): the fields of the solo player's mirror (`playerX/Y/Z`,
  * `playerVel*`, `playerGrounded`), so the one kinematic controller steps it unchanged, plus the
  * entity handle of its `Player`/`Health` rows (0 until bootstrap allocates it).
  */
@@ -250,13 +250,13 @@ export interface RunProgression {
   playerY: number;
   playerZ: number;
   /**
-   * Co-op (D-672): the capsule centres of players `1..N-1`, in player-index order. Player 0 is
+   * Co-op (D-680): the capsule centres of players `1..N-1`, in player-index order. Player 0 is
    * the `playerX/Y/Z` mirror above, so a solo run has none and keeps its hash (hashed only when
    * non-empty). Filled at run start from `RunConfig.playerCount`; see `sim/player/roster`.
    */
   coPlayers: CoPlayerPosition[];
   /**
-   * Co-op (D-672): per player, `-1` while up and the revive progress in ticks while downed; empty
+   * Co-op (D-680): per player, `-1` while up and the revive progress in ticks while downed; empty
    * for a solo run (hashed only when non-empty). Index 0 is the lead player.
    */
   coDown: number[];
@@ -645,7 +645,7 @@ export function stepOrbCollection(
   const orbs = run.orbs;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i]!;
-    // D-672: an orb is drawn to, and collected by, the nearest player (XP is shared by the team).
+    // D-680: an orb is drawn to, and collected by, the nearest player (XP is shared by the team).
     let px = run.playerX;
     let pz = run.playerZ;
     if (run.coPlayers.length > 0) {

@@ -39,7 +39,7 @@ export const TAPE_LIMITS = {
   maxEvents: 600_000,
 } as const;
 
-/** Players a tape may carry (D-672). */
+/** Players a tape may carry (D-680). */
 export const MAX_TAPE_PLAYERS = 4;
 
 export type RunTapeMode = "classic" | "survival";

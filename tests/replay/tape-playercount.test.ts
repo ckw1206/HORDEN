@@ -36,7 +36,7 @@ const NEUTRAL: InputFrame = {
   seq: 0,
 };
 
-describe("tape header playerCount and co events (D-672)", () => {
+describe("tape header playerCount and co events (D-680)", () => {
   it("treats an absent or 1 playerCount as a solo run", () => {
     expect(unpackTape(packTape(base, new Uint8Array())).header.playerCount).toBeUndefined();
     expect(

@@ -45,7 +45,7 @@ export interface RunSetup {
   readonly challengeId?: string;
   /** `R-26.1` — the `MapDef.id` the run plays; absent means Verdant Wilds. */
   readonly mapId?: string;
-  /** D-672 — players in the run, 1 to 4; absent means 1. */
+  /** D-680 — players in the run, 1 to 4; absent means 1. */
   readonly playerCount?: number;
 }
 

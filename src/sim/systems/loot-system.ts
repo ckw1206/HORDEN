@@ -25,7 +25,7 @@ const DT_SECONDS = 1 / TICKS_PER_SECOND;
  * object per module: written before each use and never read across ticks.
  */
 const tickInput = { playerX: 0, playerZ: 0, pickupRadiusPct: 0 };
-/** D-672: the run whose co-op players may collect; set per tick, cleared after. */
+/** D-680: the run whose co-op players may collect; set per tick, cleared after. */
 let tickRun: RunProgression | null = null;
 const nearPos = { x: 0, y: 0, z: 0 };
 
@@ -33,7 +33,7 @@ const nearPos = { x: 0, y: 0, z: 0 };
 function pullAndTest(pickup: LootPickup): boolean {
   let px = tickInput.playerX;
   let pz = tickInput.playerZ;
-  // D-672: the nearest player collects (ties to the lowest index).
+  // D-680: the nearest player collects (ties to the lowest index).
   if (tickRun !== null && tickRun.coPlayers.length > 0) {
     readPlayerPosition(tickRun, nearestPlayer(tickRun, pickup.x, pickup.z), nearPos);
     px = nearPos.x;

@@ -323,7 +323,7 @@ export function startBossEncounter(
   bossHandle: EntityHandle,
 ): BossEncounter {
   const scaled = scaleBossStats(def.baseMaxHealth, def.baseDamage, d);
-  // D-672: a boss in a co-op run carries more health per extra player; solo multiplies by 1.
+  // D-680: a boss in a co-op run carries more health per extra player; solo multiplies by 1.
   const players =
     1 +
     ((world as { progression?: { coPlayers?: readonly unknown[] } }).progression?.coPlayers
@@ -420,7 +420,7 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
     const encounter = claimed[i]!;
     const bossHandle = claimedHandles[i]!;
     const { def, fsm } = encounter;
-    // D-672: the boss fights the nearest living player (the lead, alone in a solo run).
+    // D-680: the boss fights the nearest living player (the lead, alone in a solo run).
     let playerX = leadX;
     let playerZ = leadZ;
     if (coPlayerCount(sim.world.progression) > 0) {

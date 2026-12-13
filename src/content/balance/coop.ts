@@ -1,5 +1,5 @@
 /**
- * `content/balance/coop` — the co-op scaling constants (D-672). Each is the extra multiplier per
+ * `content/balance/coop` — the co-op scaling constants (D-680). Each is the extra multiplier per
  * player beyond the first, so a solo run multiplies by exactly 1 and keeps its hash.
  */
 

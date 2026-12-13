@@ -1,5 +1,5 @@
 /**
- * D-672 co-op rules: down and revive, the run ending when the last player up falls, the
+ * D-680 co-op rules: down and revive, the run ending when the last player up falls, the
  * per-player scaling of enemy health, and the ability-less solo path staying out of it all.
  */
 import { describe, expect, it } from "vitest";

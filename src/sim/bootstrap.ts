@@ -178,7 +178,7 @@ export interface RunConfig {
    */
   readonly heartwoods?: readonly string[];
   /**
-   * D-672 — players in the run, `1..PLAYER_LIMIT` (default 1). A solo run is hash-identical to
+   * D-680 — players in the run, `1..PLAYER_LIMIT` (default 1). A solo run is hash-identical to
    * before co-op; more players add per-player positions (`RunProgression.coPlayers`).
    */
   readonly playerCount?: number;
@@ -501,7 +501,7 @@ export interface Sim {
    */
   readonly session: WorldSessionFsm;
   /**
-   * The latched frames of co-op players `1..N-1` (D-672), in player order; empty for a solo run.
+   * The latched frames of co-op players `1..N-1` (D-680), in player order; empty for a solo run.
    * Latched like `world.input` and, like it, not state: a replay supplies them each step. On
    * `Sim`, not `World`, so the hashed World member list is unchanged.
    */
@@ -750,7 +750,7 @@ export function bootstrapSim(deps: SimDeps): World {
     runMaxHealthLastTerm(world.progression),
   );
 
-  // D-672: co-op players' entities follow player 0's, in player order, so the k-th `Player` row
+  // D-680: co-op players' entities follow player 0's, in player order, so the k-th `Player` row
   // is player k and a solo run allocates exactly what it did before.
   for (const co of world.progression.coPlayers) {
     co.handle = allocatePlayerEntity(

@@ -831,9 +831,9 @@ export const RUN_PROGRESSION_PLACEMENT = {
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
   playerZ: { hashed: true, reader: (run: RunProgression) => run.playerZ },
-  // Co-op players 1..N-1 (D-672): position, velocity and grounded flag each, in player order. Folded only when non-empty, so a
+  // Co-op players 1..N-1 (D-680): position, velocity and grounded flag each, in player order. Folded only when non-empty, so a
   // solo run keeps the hash it had before co-op existed.
-  // Co-op down/revive state (D-672): per player -1 (up) or the revive ticks. Folded only when non-empty.
+  // Co-op down/revive state (D-680): per player -1 (up) or the revive ticks. Folded only when non-empty.
   coDown: {
     hashed: true,
     reader: (run: RunProgression) => run.coDown,

@@ -3458,7 +3458,7 @@
 - **Why not server-authoritative:** 250 enemies at 20 Hz is tens of KB/s per room and one sim per room on the runners, plus a prediction layer that does not exist.
 - **Reversal:** delete `src/services/net`, the two depcruise rules and the header field; nothing else reads them.
 
-## D-672: Co-op sim: roster, per-player input and abilities, boss and spawn rules, down and revive, tape body
+## D-680: Co-op sim: roster, per-player input and abilities, boss and spawn rules, down and revive, tape body
 
 - **Date:** 2026-12-12. **Source:** owner request (Kyle) and the coordinator's numbers (balance and numbering were delegated to the coordinator): co-op groundwork, plan `next-phase/03-coop-backend`. **Builds on:** D-671.
 - **Decision:** the sim is N-player (1 to 4) behind `RunConfig.playerCount`, default 1; a solo run is hash-identical to before (golden tapes unchanged).

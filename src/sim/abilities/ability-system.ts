@@ -166,7 +166,7 @@ export const AbilitySystem: SystemDef = {
     const ultimatePressed =
       slots.ultimate !== null &&
       (takeEdgesForTick(sim.systemScratch.inputEdges, input) & INPUT_BUTTON.ULTIMATE) !== 0;
-    // D-672: a co-op player's own ultimate press casts it from that player.
+    // D-680: a co-op player's own ultimate press casts it from that player.
     const coUltimate = slots.ultimate !== null ? coUltimateCaster(sim) : -1;
 
     // R-8.9: a stunned caster fires nothing; cooldowns have already ticked above, and the
@@ -286,7 +286,7 @@ function castInstance(
   }
   // `R-5.3`: "since its last fire", anchored after the fire from the instance's
   // own (level-scaled) cadence, scaled by the run's `R-20.4` keys. One cooldown for the team's
-  // shared build (D-672), anchored once however many players fired.
+  // shared build (D-680), anchored once however many players fired.
   if (fired) startScaledCooldown(sim, instance, def);
 }
 
@@ -390,7 +390,7 @@ function castUltimate(
   );
   scratch.context.stats = scratch.stats;
   const progression = sim.world.progression;
-  // D-672: a co-op player casts its own ultimate from its own position and aim.
+  // D-680: a co-op player casts its own ultimate from its own position and aim.
   const co = casterIndex > 0 ? progression.coPlayers[casterIndex - 1] : undefined;
   if (co !== undefined) area.ownerHandle = co.handle as EntityHandle;
   area.originX = co?.playerX ?? progression.playerX;
@@ -480,7 +480,7 @@ function coUltimateCaster(sim: Sim): number {
 }
 
 /**
- * D-672: fire `instance` from co-op player `k`, the team build cast from its own position. It aims
+ * D-680: fire `instance` from co-op player `k`, the team build cast from its own position. It aims
  * at the nearest hostile in the ability's reach (no `Target` row exists for it), or along its own
  * aim for a self-centred ability. Restores the lead binding before returning.
  */
@@ -570,7 +570,7 @@ function hasReadyTarget(sim: Sim, instance: AbilityInstance, scratch: FireScratc
     RANGE_EPSILON_M;
   const list = scratch.area.hostiles;
   // A solo `self_centered` ability looks around player 0; with co-op players the team's build is
-  // ready when any living player has a hostile in reach (D-672).
+  // ready when any living player has a hostile in reach (D-680).
   const n = 1 + progression.coPlayers.length;
   for (let k = targetRow ? 1 : 0; k < n; k += 1) {
     if (n > 1 && !casterUsable(sim, k)) continue;

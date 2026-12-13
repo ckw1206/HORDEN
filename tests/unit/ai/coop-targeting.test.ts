@@ -1,5 +1,5 @@
 /**
- * D-672 stage 3: an enemy thinks toward the nearest player. A crawler far beyond the first
+ * D-680 stage 3: an enemy thinks toward the nearest player. A crawler far beyond the first
  * player's detection range but beside a co-op player engages and walks toward it; without the
  * co-op player it stays idle.
  */
@@ -64,7 +64,7 @@ function trial(coop: boolean): { aggro: string; x: number } {
   };
 }
 
-describe("enemy targeting with co-op players (D-672)", () => {
+describe("enemy targeting with co-op players (D-680)", () => {
   it("engages and walks toward a co-op player the first player is too far to be seen by", () => {
     expect(40).toBeGreaterThan(ENEMY_DETECT_RADIUS_M);
     const solo = trial(false);

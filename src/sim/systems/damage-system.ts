@@ -525,7 +525,7 @@ export const DamageSystem: SystemDef = {
           applyArrowAttributeStatuses(sim, inst, statusApplicationContext(sim));
         },
         emitEntityDied: (inst) => {
-          // D-672: a co-op player with a teammate up is downed, not dead.
+          // D-680: a co-op player with a teammate up is downed, not dead.
           if (record !== undefined && downCoopPlayer(sim, inst.targetHandle, record)) return;
           if (record !== undefined) enterDying(record, nowTick);
           emitEntityDied(sim, inst);
