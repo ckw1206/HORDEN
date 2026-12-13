@@ -282,6 +282,9 @@ export function createWorld(options: WorldOptions): World {
       root.remove(
         floor,
         regionRoot,
+        shrineFloor.root,
+        field.root,
+        goddess.root,
         telegraphs.root,
         portalDecals.root,
         portalGroup,
