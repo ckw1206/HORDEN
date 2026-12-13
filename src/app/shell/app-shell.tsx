@@ -155,6 +155,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
   // Cloud save (`17` §8): absent unless the Supabase variables are set and the save seam can sync.
   const cloud = startCloudSave({
     save: deps.save,
+    selectedCreatureId: () => controller.hubStore.getState().selectedCreatureId,
     locale: () => controller.settingsStore.getState().settings.locale,
     notify: notices.notify,
     isRunLive: () => controller.activeRun() !== null,

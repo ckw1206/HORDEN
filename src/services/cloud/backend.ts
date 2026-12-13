@@ -98,6 +98,8 @@ export interface CloudSession {
   readonly userId: string;
 }
 
+import type { CoopBackend } from "../net";
+
 export interface CloudClient {
   /** The signed-in session, or `null`. Never throws. */
   getSession(): Promise<CloudSession | null>;
@@ -113,6 +115,8 @@ export interface CloudClient {
   deleteAllData(): Promise<void>;
   /** The leaderboard calls; absent in a client that has none (a test double). */
   readonly leaderboard?: LeaderboardClient;
+  /** The co-op lobby calls and signalling room; absent in a client that has none (a test double). */
+  readonly coop?: CoopBackend;
 }
 
 export function refId(ref: RecordRef): string {

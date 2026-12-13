@@ -39,3 +39,9 @@ Design: `docs/design/17-backend-and-services.md` §15.
 4. Order for a release: start the new worker first, then publish the game. Tapes recorded by an older game come back `stale`, not rejected.
 5. Moderation (SQL editor): `select public.leaderboard_ban('<user uuid>', true);`. Queue health: `select status, count(*) from public.run_submissions group by 1;`.
 6. SQL tests, on any Postgres you run: `PGHOST=... PGPORT=... PGUSER=postgres backend/test/run.sh` (applies a Supabase stub, 0001, 0002, then `leaderboards.test.sql`).
+
+## Co-op lobbies (D-681)
+
+1. Apply `migrations/0003_lobbies.sql` in the SQL editor, after 0002. It adds `lobbies` and `lobby_members` to the `supabase_realtime` publication.
+2. Schedule the cleanup (Database > Extensions > enable `pg_cron`, then): `select cron.schedule('lobby-cleanup', '*/5 * * * *', 'select public.lobby_cleanup()');`
+3. `backend/test/run.sh` also runs `lobbies.test.sql`.

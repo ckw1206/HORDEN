@@ -111,8 +111,9 @@ module.exports = {
     {
       name: "net-app-only",
       severity: "error",
-      comment: "Co-op lockstep: services/net is consumed by app only.",
-      from: { path: "^src/", pathNot: "^src/(app|services/net)/" },
+      comment:
+        "Co-op lockstep: services/net is consumed by app, and by services/cloud for its CoopBackend type and adapter (D-681).",
+      from: { path: "^src/", pathNot: "^src/(app|services/net|services/cloud)/" },
       to: { path: "^src/services/net/" },
     },
     {
