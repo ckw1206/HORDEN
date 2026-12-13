@@ -3602,4 +3602,5 @@
 - **Decision:** an item holds ★0 to ★3 awakenings; each raises its level cap (+10, +14, +18, +22). Awakening costs shards, cores and gold, always succeeds, and needs an unbroken item at its cap. Above +10 the price formula continues, twelve new odds rows apply and a reset returns the item to the previous star's cap. Save `1.8` adds `awakening: 0` to every item.
 - **Balance:** +0 → +10 is unchanged, so R-23.21's band holds; the mid build uses Rare +5, so no win-rate band moves; the sim is untouched. Maxing ★3 costs about 19.6 times +0 → +10 in expected gold (R-23.36).
 - **Not built:** seals and the Proving Grounds, glyphs and mastery (`25-weapon-upgrades.md` slices 2–4); a cost in seals for ★2 and ★3 arrives with slice 2.
+- **Font:** `public/fonts/NotoSansTC-subset.woff2` is rebuilt from the pinned upstream for ☆, which also brings in the characters D-682 listed but did not build.
 - **Reversal:** revert the commits. A `1.8` save cannot be read by a `1.7` build (F4), so a reversal ships a `1.8` build that ignores `awakening` and clamps levels to +10.
