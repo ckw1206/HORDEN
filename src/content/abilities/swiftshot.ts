@@ -66,9 +66,9 @@ export const swiftshot: AbilityDef = {
   upgradeTrack: [
     {
       level: 2,
-      baseDamageMult: 1.05,
-      effectText: "Swiftshot damage +5%.",
-      effectTextZhHant: "迅矢傷害 +5%。",
+      baseDamageMult: 1.2,
+      effectText: "Swiftshot damage +20%.",
+      effectTextZhHant: "迅矢傷害 +20%。",
     },
     {
       level: 3,
@@ -84,12 +84,13 @@ export const swiftshot: AbilityDef = {
     },
     {
       level: 5,
-      baseDamageMult: 1.05,
+      baseDamageMult: 1.35,
       piercingAdd: 1,
       critChanceAdd: 0.05,
       effectText:
-        "Piercing Volley: damage +5%, arrows pierce 1 foe and crit chance +5%. Every arrow burns with a golden comet tail.",
-      effectTextZhHant: "穿透箭雨：傷害 +5%，箭矢穿透 1 名敵人，暴擊機率 +5%；每支箭拖著金色流光。",
+        "Piercing Volley: damage +35%, arrows pierce 1 foe and crit chance +5%. Every arrow burns with a golden comet tail.",
+      effectTextZhHant:
+        "穿透箭雨：傷害 +35%，箭矢穿透 1 名敵人，暴擊機率 +5%；每支箭拖著金色流光。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
