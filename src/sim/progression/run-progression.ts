@@ -127,6 +127,22 @@ export function createOrbPool(capacity: number = POOL_CAPACITIES.orb): OrbPool {
 export type EmitEvent = (event: GameEvent) => void;
 
 /**
+ * A co-op player's body (D-680): the fields of the solo player's mirror (`playerX/Y/Z`,
+ * `playerVel*`, `playerGrounded`), so the one kinematic controller steps it unchanged, plus the
+ * entity handle of its `Player`/`Health` rows (0 until bootstrap allocates it).
+ */
+export interface CoPlayerPosition {
+  playerX: number;
+  playerY: number;
+  playerZ: number;
+  playerVelX: number;
+  playerVelY: number;
+  playerVelZ: number;
+  playerGrounded: boolean;
+  handle: number;
+}
+
+/**
  * The run's progression state (`05` §1.1's run-scoped rows). A plain mutable
  * aggregate; no method hides a rule.
  */
@@ -234,6 +250,17 @@ export interface RunProgression {
   playerY: number;
   playerZ: number;
   /**
+   * Co-op (D-680): the capsule centres of players `1..N-1`, in player-index order. Player 0 is
+   * the `playerX/Y/Z` mirror above, so a solo run has none and keeps its hash (hashed only when
+   * non-empty). Filled at run start from `RunConfig.playerCount`; see `sim/player/roster`.
+   */
+  coPlayers: CoPlayerPosition[];
+  /**
+   * Co-op (D-680): per player, `-1` while up and the revive progress in ticks while downed; empty
+   * for a solo run (hashed only when non-empty). Index 0 is the lead player.
+   */
+  coDown: number[];
+  /**
    * The player's horizontal velocity carried across ticks, m/s (`R-3.2`'s
    * `v' = moveTowards(v, vTarget, rate × dt)` needs the previous `v`). Written
    * only by `PlayerMovementSystem`. Per-run state lives on the world, never at
@@ -326,6 +353,8 @@ export function createRunProgression(challenge: ResolvedChallenge = NO_CHALLENGE
     playerX: 0,
     playerY: 0,
     playerZ: 0,
+    coPlayers: [],
+    coDown: [],
     playerVelX: 0,
     playerVelZ: 0,
     playerVelY: 0,
@@ -616,14 +645,30 @@ export function stepOrbCollection(
   const orbs = run.orbs;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i]!;
+    // D-680: an orb is drawn to, and collected by, the nearest player (XP is shared by the team).
+    let px = run.playerX;
+    let pz = run.playerZ;
+    if (run.coPlayers.length > 0) {
+      let best = (px - orb.x) * (px - orb.x) + (pz - orb.z) * (pz - orb.z);
+      for (let k = 0; k < run.coPlayers.length; k += 1) {
+        const co = run.coPlayers[k]!;
+        const d =
+          (co.playerX - orb.x) * (co.playerX - orb.x) + (co.playerZ - orb.z) * (co.playerZ - orb.z);
+        if (d < best) {
+          best = d;
+          px = co.playerX;
+          pz = co.playerZ;
+        }
+      }
+    }
     // R-1.19: under Shy Gems an orb flees inside the arena instead of being pulled; a vacuumed
     // orb (R-23.30) ignores the flee and flies to the player.
     const collected =
       fleeArena !== undefined && run.challenge.orbFleeSpeedMps > 0 && orb.magnetState !== "vacuumed"
         ? stepOrbFlee(
             orb,
-            run.playerX,
-            run.playerZ,
+            px,
+            pz,
             pickupRadiusPct,
             dt,
             run.challenge.orbFleeSpeedMps,
@@ -631,7 +676,7 @@ export function stepOrbCollection(
             fleeArena,
             fleeSolids ?? null,
           )
-        : stepOrbMagnetAndPickup(orb, run.playerX, run.playerZ, pickupRadiusPct, dt);
+        : stepOrbMagnetAndPickup(orb, px, pz, pickupRadiusPct, dt);
     if (collected) {
       collectedXp += orb.value;
       collectedHeal += orb.healAmount ?? 0;

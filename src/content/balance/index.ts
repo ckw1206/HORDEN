@@ -32,6 +32,16 @@
 
 // `R-11.13` — the spawn budget rate and the accumulator's clamp.
 export { SPAWN_BASE_RATE, SPAWN_BUDGET_BACKLOG_MAX } from "./budget-constants";
+export {
+  COOP_BOSS_HEALTH_PER_EXTRA_PLAYER,
+  COOP_REVIVE_HEALTH_FRACTION,
+  COOP_REVIVE_INVULNERABLE_TICKS,
+  COOP_REVIVE_RADIUS_M,
+  COOP_REVIVE_TICKS,
+  COOP_ENEMY_HEALTH_PER_EXTRA_PLAYER,
+  COOP_SPAWN_RATE_PER_EXTRA_PLAYER,
+  coopMultiplier,
+} from "./coop";
 
 // `R-11.14` — the hard caps. Read from their owner, never re-declared in `sim/`.
 export { MAX_ENEMIES_ALIVE, POOL_ENEMY_CAPACITY, MAX_PROJECTILES_ALIVE } from "./caps";

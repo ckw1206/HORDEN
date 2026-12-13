@@ -21,6 +21,7 @@
  * order.
  */
 
+import { downCoopPlayer } from "./coop-down";
 import type { Sim } from "../bootstrap";
 import type { EntityHandle } from "@/core/ids";
 import { idx } from "@/core/ecs";
@@ -524,6 +525,8 @@ export const DamageSystem: SystemDef = {
           applyArrowAttributeStatuses(sim, inst, statusApplicationContext(sim));
         },
         emitEntityDied: (inst) => {
+          // D-680: a co-op player with a teammate up is downed, not dead.
+          if (record !== undefined && downCoopPlayer(sim, inst.targetHandle, record)) return;
           if (record !== undefined) enterDying(record, nowTick);
           emitEntityDied(sim, inst);
           // `R-11.3`: an elite modifier's on-death burst.

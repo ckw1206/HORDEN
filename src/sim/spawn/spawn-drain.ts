@@ -66,7 +66,11 @@ import type { EnemyDefId } from "@/core/ids";
 import type { EnemyTier } from "@/core/content-enums";
 import { ARCHETYPE_STATS, ENEMY_DEFS, type EnemyDef } from "@/content/enemies";
 import { onTuningApplied } from "@/content/tuning";
-import { DUAL_MODIFIER_REGION_MIN } from "@/content/balance";
+import {
+  COOP_ENEMY_HEALTH_PER_EXTRA_PLAYER,
+  DUAL_MODIFIER_REGION_MIN,
+  coopMultiplier,
+} from "@/content/balance";
 import { ELITE_DEFS, type EliteDef } from "@/content/enemies/elites";
 import { ENEMY_FACTION_HOSTILE, type EnemyRow } from "@/sim/combat/enemy-store";
 import {
@@ -637,7 +641,13 @@ export function drainSpawnRequests(
     // any non-boss enemy.
     const maxHealth =
       (elite === undefined ? archetype.maxHealth : eliteMaxHealth(elite.def, archetype.maxHealth)) *
-      healthScaleOf(d);
+      healthScaleOf(d) *
+      coopMultiplier(
+        1 +
+          ((sim as { progression?: { coPlayers?: readonly unknown[] } }).progression?.coPlayers
+            ?.length ?? 0),
+        COOP_ENEMY_HEALTH_PER_EXTRA_PLAYER,
+      );
     const damage =
       (elite === undefined ? archetype.damage : eliteDamage(elite.def, archetype.damage)) *
       damageScaleOf(d);

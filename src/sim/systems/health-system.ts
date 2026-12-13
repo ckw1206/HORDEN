@@ -27,6 +27,7 @@
  * (`R-16.6`), no key-order iteration, no allocation on the hot path.
  */
 
+import { stepCoopRevive } from "./coop-down";
 import type { GameEvent } from "@/core/events";
 import type { EntityHandle } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
@@ -61,6 +62,7 @@ export function stepHealth(sim: Sim, dt: number): void {
   const store = healthStoreFor(world);
   const nowTick = world.tick;
   stepPlayerUpgradeEffects(sim, dt);
+  stepCoopRevive(sim);
   store.forEachAscending((handle, record) => {
     // R-7.6: a DYING (or invulnerable) entity stops acting — it is excluded
     // from the acting pass, so its regen does not run.

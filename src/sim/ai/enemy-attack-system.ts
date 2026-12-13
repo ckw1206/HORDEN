@@ -213,9 +213,11 @@ function positionOf(sim: Sim, handle: EntityHandle): { x: number; z: number } {
   const store = sim.world.stores.byName.get("Transform") as
     { get(index: number): Record<string, number> | undefined } | undefined;
   const row = store?.get(idx(handle));
+  // D-680: a co-op player has no `Transform` row either; its body is in `coPlayers`.
+  const co = sim.world.progression.coPlayers.find((p) => p.handle === handle);
   return {
-    x: row?.["x"] ?? sim.world.progression.playerX,
-    z: row?.["z"] ?? sim.world.progression.playerZ,
+    x: row?.["x"] ?? co?.playerX ?? sim.world.progression.playerX,
+    z: row?.["z"] ?? co?.playerZ ?? sim.world.progression.playerZ,
   };
 }
 
@@ -227,8 +229,7 @@ const SUPPORT_EPS_M = 0.05;
  * An enemy cannot climb it, so an attack's reach is measured to the box's edge, not to the
  * player's centre: a hero on a rock stays hittable by the enemies pressed against its side.
  */
-function playerSupportBox(sim: Sim, x: number, z: number): SolidBox | null {
-  const y = sim.world.progression.playerY;
+function playerSupportBox(sim: Sim, x: number, z: number, y: number): SolidBox | null {
   if (!(y > MAX_STEP_HEIGHT_M)) return null;
   const stage = sim.world.stage as { readonly regionId?: string };
   if (stage.regionId === undefined) return null;
@@ -248,6 +249,14 @@ function distanceToFootprint(box: SolidBox, x: number, z: number): number {
   const dz = z < box.minZ ? box.minZ - z : z > box.maxZ ? z - box.maxZ : 0;
   return Math.sqrt(dx * dx + dz * dz);
 }
+
+/** The players an enemy may attack this tick (D-680); reused, so the tick allocates nothing for it. */
+const candidates: { handle: EntityHandle; x: number; z: number; support: SolidBox | null }[] = [
+  { handle: 0 as EntityHandle, x: 0, z: 0, support: null },
+  { handle: 0 as EntityHandle, x: 0, z: 0, support: null },
+  { handle: 0 as EntityHandle, x: 0, z: 0, support: null },
+  { handle: 0 as EntityHandle, x: 0, z: 0, support: null },
+];
 
 /**
  * `06` §5.1's four steps, walked once per tick over every enemy that has an AI
@@ -285,16 +294,30 @@ function runEnemyAttacks(sim: Sim): void {
   const records = aiRecordsFor(world);
   const instances = behaviourInstancesFor(world);
 
-  // The target must exist and be damageable, or nothing below can land. Resolved
-  // once per tick, not per enemy (`R-7.6`: a dying or invulnerable target is not
-  // an active one).
-  const target = playerHandleOf(sim);
-  if (target === undefined) return;
-  const targetRecord = healthRecordOf(sim, target);
-  if (targetRecord === undefined || !isActive(targetRecord, world.tick)) return;
-  const targetPos = positionOf(sim, target);
+  // The targets must exist and be damageable, or nothing below can land. Resolved once per tick,
+  // not per enemy (`R-7.6`: a dying or invulnerable target is not an active one). D-680: every
+  // player is a candidate; each enemy takes the nearest active one, ties to the lowest index.
+  // A solo run has the one candidate and behaves as before.
+  const first = playerHandleOf(sim);
+  if (first === undefined) return;
+  const run = world.progression;
+  let candidateCount = 0;
+  for (let k = 0; k <= run.coPlayers.length; k += 1) {
+    const handle = k === 0 ? first : (run.coPlayers[k - 1]!.handle as EntityHandle);
+    if (k > 0 && (handle as number) === 0) continue;
+    const record = healthRecordOf(sim, handle);
+    if (record === undefined || !isActive(record, world.tick)) continue;
+    const pos = positionOf(sim, handle);
+    const y = k === 0 ? run.playerY : run.coPlayers[k - 1]!.playerY;
+    const c = candidates[candidateCount]!;
+    c.handle = handle;
+    c.x = pos.x;
+    c.z = pos.z;
+    c.support = playerSupportBox(sim, pos.x, pos.z, y);
+    candidateCount += 1;
+  }
+  if (candidateCount === 0) return;
   const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
-  const support = playerSupportBox(sim, targetPos.x, targetPos.z);
 
   for (let slot = 0; slot < records.length; slot += 1) {
     const record = records[slot];
@@ -325,6 +348,23 @@ function runEnemyAttacks(sim: Sim): void {
     if (instances[slot] === undefined) continue;
 
     const self = positionOf(sim, record.handle);
+    let chosen = candidates[0]!;
+    if (candidateCount > 1) {
+      let bestD = Infinity;
+      for (let c = 0; c < candidateCount; c += 1) {
+        const cand = candidates[c]!;
+        const ex = cand.x - self.x;
+        const ez = cand.z - self.z;
+        const d = ex * ex + ez * ez;
+        if (d < bestD) {
+          bestD = d;
+          chosen = cand;
+        }
+      }
+    }
+    const target = chosen.handle;
+    const targetPos = chosen;
+    const support = chosen.support;
     const dx = targetPos.x - self.x;
     const dz = targetPos.z - self.z;
     const distanceSq = dx * dx + dz * dz;

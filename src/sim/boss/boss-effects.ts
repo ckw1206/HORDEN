@@ -21,6 +21,7 @@ import { idx } from "@/core/ecs";
 import { BOSS_ADD_RING_M, BOSS_SLAM_ZONE_ABILITY_ID } from "@/content/bosses";
 import type { Sim } from "../bootstrap";
 import { createDamageInstance } from "../combat";
+import { LIVING_PLAYER_SCRATCH, collectLivingPlayers, coPlayerCount } from "../player";
 import { Promotion } from "../spawn";
 import type { ActiveHazard } from "./arena-mechanics";
 import { appendAddRequests } from "./boss-adds";
@@ -78,21 +79,34 @@ export function resolveEruption(
   playerZ: number,
 ): boolean {
   if (!(hazard.damage > 0)) return false;
-  const dx = playerX - hazard.x;
-  const dz = playerZ - hazard.z;
-  if (dx * dx + dz * dz > hazard.radiusM * hazard.radiusM) return false;
+  // D-680: every living player standing in the radius is hit; a solo run tests its one player at
+  // the position the caller passed, exactly as before.
+  const run = sim.world.progression;
+  let hit = false;
+  const living =
+    coPlayerCount(run) === 0 ? 0 : collectLivingPlayers(sim.world, encounter.playerHandle);
+  const total = coPlayerCount(run) === 0 ? 1 : living;
+  for (let i = 0; i < total; i += 1) {
+    const view = coPlayerCount(run) === 0 ? null : LIVING_PLAYER_SCRATCH[i]!;
+    const x = view === null ? playerX : view.x;
+    const z = view === null ? playerZ : view.z;
+    const dx = x - hazard.x;
+    const dz = z - hazard.z;
+    if (dx * dx + dz * dz > hazard.radiusM * hazard.radiusM) continue;
 
-  const instance = createDamageInstance();
-  instance.sourceHandle = bossHandle;
-  instance.targetHandle = encounter.playerHandle as EntityHandle;
-  instance.abilityId = BOSS_SLAM_ZONE_ABILITY_ID;
-  instance.element = hazard.element;
-  instance.tick = sim.world.tick;
-  instance.baseDamage = hazard.damage * bossDamageMult(encounter.difficulty);
-  instance.pctPool = 1;
-  instance.critEligible = false;
-  instance.bypassShield = false;
-  instance.ignoresAttackerPools = false;
-  sim.world.queues.damage.enqueue(instance);
-  return true;
+    const instance = createDamageInstance();
+    instance.sourceHandle = bossHandle;
+    instance.targetHandle = (view === null ? encounter.playerHandle : view.handle) as EntityHandle;
+    instance.abilityId = BOSS_SLAM_ZONE_ABILITY_ID;
+    instance.element = hazard.element;
+    instance.tick = sim.world.tick;
+    instance.baseDamage = hazard.damage * bossDamageMult(encounter.difficulty);
+    instance.pctPool = 1;
+    instance.critEligible = false;
+    instance.bypassShield = false;
+    instance.ignoresAttackerPools = false;
+    sim.world.queues.damage.enqueue(instance);
+    hit = true;
+  }
+  return hit;
 }

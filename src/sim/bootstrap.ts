@@ -46,7 +46,7 @@ import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./co
 // The player entity's allocation writer. `sim/player` imports
 // `sim/combat` and `content` only, never `bootstrap`, so this edge closes no
 // `IR-8` cycle — the same one-directional shape `sim/spawn` and `sim/stage` use.
-import { allocatePlayerEntity } from "./player";
+import { allocatePlayerEntity, createCoPlayers, placeCoPlayers } from "./player";
 import { startRunClass, type RunClass } from "./player/run-class";
 import { createSystemScratch, type SystemScratch } from "./system-scratch";
 import { SpatialHashGrid } from "./spatial";
@@ -177,6 +177,11 @@ export interface RunConfig {
    * the hash it had before the tree existed. Hashed when non-empty (`R-22.8`).
    */
   readonly heartwoods?: readonly string[];
+  /**
+   * D-680 — players in the run, `1..PLAYER_LIMIT` (default 1). A solo run is hash-identical to
+   * before co-op; more players add per-player positions (`RunProgression.coPlayers`).
+   */
+  readonly playerCount?: number;
   /**
    * `R-22.16`, `R-22.19` — the tunings the class's held skills make to its abilities, ascending
    * by ability id then field. Absent or empty means none, and such a run keeps its hash. Hashed
@@ -495,6 +500,12 @@ export interface Sim {
    * state twice. Same reasoning as `spawnScratch` and `targetRequests`.
    */
   readonly session: WorldSessionFsm;
+  /**
+   * The latched frames of co-op players `1..N-1` (D-680), in player order; empty for a solo run.
+   * Latched like `world.input` and, like it, not state: a replay supplies them each step. On
+   * `Sim`, not `World`, so the hashed World member list is unchanged.
+   */
+  coInputs: readonly InputFrame[];
   /** The injected tick source; advanceable by hand in tests (R-14.12). */
   readonly clock: SimClock;
   /** The typed, append-only per-tick event sink (R-14.3, `02` §9). */
@@ -712,6 +723,16 @@ export function bootstrapSim(deps: SimDeps): World {
     foldRunStartEntries(world.progression, config.buildEntries, "build");
     world.progression.buildEntries = config.buildEntries;
   }
+  world.progression.coPlayers = createCoPlayers(config.playerCount ?? 1);
+  world.progression.coDown =
+    world.progression.coPlayers.length === 0
+      ? []
+      : new Array<number>(1 + world.progression.coPlayers.length).fill(-1);
+  placeCoPlayers(world.progression, {
+    x: world.progression.playerX,
+    y: world.progression.playerY,
+    z: world.progression.playerZ,
+  });
   if (config.heartwoods !== undefined && world.playerClass !== null) {
     world.progression.heartwoods = config.heartwoods;
   }
@@ -728,6 +749,17 @@ export function bootstrapSim(deps: SimDeps): World {
     runMaxHealthFlat(world.progression),
     runMaxHealthLastTerm(world.progression),
   );
+
+  // D-680: co-op players' entities follow player 0's, in player order, so the k-th `Player` row
+  // is player k and a solo run allocates exactly what it did before.
+  for (const co of world.progression.coPlayers) {
+    co.handle = allocatePlayerEntity(
+      world,
+      runMaxHealthPct(world.progression),
+      runMaxHealthFlat(world.progression),
+      runMaxHealthLastTerm(world.progression),
+    );
+  }
 
   // --- Publish the run's starting ability loadout (`R-5.2`). ---
   //
@@ -798,6 +830,7 @@ export function createSim(deps: SimDeps): Sim {
   const world = bootstrapSim(deps);
   return {
     world,
+    coInputs: [],
     // The FSM is seeded **from** the world's current phase, so constructing it
     // never changes the world; it only takes over the writes. `getTick` reads the
     // live tick at call time (never cached), which is what makes the `R-1.16`

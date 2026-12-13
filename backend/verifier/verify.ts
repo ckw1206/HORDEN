@@ -139,6 +139,8 @@ export async function verifySubmission(
     return { verdict: "stale", reason: "content-version", result: null };
   }
   if (h.challengeId !== undefined) return reject("not-ranked");
+  // Co-op runs are not ranked: a team's score is not one player's (D-680).
+  if (h.playerCount !== undefined && h.playerCount !== 1) return reject("not-ranked");
   const creature = CHARACTER_DEFS.find((c) => c.id === h.creatureId);
   if (creature === undefined) return reject("bad-setup");
   if (!gearLegal(h, creature.classId) || !treeAllocationLegal(creature.classId, h.nodes)) {

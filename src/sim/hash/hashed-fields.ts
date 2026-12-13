@@ -831,6 +831,28 @@ export const RUN_PROGRESSION_PLACEMENT = {
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
   playerZ: { hashed: true, reader: (run: RunProgression) => run.playerZ },
+  // Co-op players 1..N-1 (D-680): position, velocity and grounded flag each, in player order. Folded only when non-empty, so a
+  // solo run keeps the hash it had before co-op existed.
+  // Co-op down/revive state (D-680): per player -1 (up) or the revive ticks. Folded only when non-empty.
+  coDown: {
+    hashed: true,
+    reader: (run: RunProgression) => run.coDown,
+    foldWhen: (run: RunProgression) => run.coDown.length > 0,
+  },
+  coPlayers: {
+    hashed: true,
+    reader: (run: RunProgression) =>
+      run.coPlayers.flatMap((p) => [
+        p.playerX,
+        p.playerY,
+        p.playerZ,
+        p.playerVelX,
+        p.playerVelY,
+        p.playerVelZ,
+        p.playerGrounded ? 1 : 0,
+      ]),
+    foldWhen: (run: RunProgression) => run.coPlayers.length > 0,
+  },
   // The player's carried velocity is held on the run (`vx`/`vz`); enemies carry
   // theirs in the `Velocity` store. `02` §7.4.1 marks `Velocity` `=hashed` because
   // the next tick integrates it into the position: two worlds with equal positions
@@ -976,6 +998,8 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "playerX",
   "playerY",
   "playerZ",
+  "coPlayers",
+  "coDown",
   "challenge",
   "buildEntries",
   "heartwoods",

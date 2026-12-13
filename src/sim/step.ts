@@ -40,7 +40,12 @@ export { runTimerAdvances };
  * the batch and the world's live phase (R-14.3) — never a hard-coded phase — so
  * each system's `phaseMask` governs.
  */
-export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): void {
+export function stepSimulation(
+  sim: Sim,
+  dtTicks: number,
+  input: InputFrame,
+  coInputs: readonly InputFrame[] = NO_CO_INPUTS,
+): void {
   if (!Number.isInteger(dtTicks) || dtTicks < 0) {
     throw new RangeError(
       `stepSimulation: dtTicks must be a whole non-negative tick count, got ${dtTicks}`,
@@ -50,6 +55,7 @@ export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): vo
 
   const { world } = sim;
   world.input = input;
+  sim.coInputs = coInputs;
 
   for (let i = 0; i < dtTicks; i += 1) {
     world.tick += 1;
@@ -66,6 +72,9 @@ export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): vo
     REGISTRY.run(sim, inLevelUpGrace(sim) ? graceInput(input) : input, schedulingPhase(sim));
   }
 }
+
+/** A solo run's co-op inputs: none. */
+const NO_CO_INPUTS: readonly InputFrame[] = [];
 
 /** Reused by {@link graceInput}; written in full on every grace tick. */
 const graceFrame: InputFrame = {

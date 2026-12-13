@@ -54,12 +54,16 @@ import {
   DASH_STYLES,
   solidsFor,
   stepPlayerKinematics,
+  PLAYER_LIMIT,
+  isPlayerDown,
+  type KinematicBody,
   type KinematicEnv,
 } from "@/sim/player";
 import { resolveLandingStrike } from "@/sim/player/dash-styles/landing-strike";
+import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
 import { runDashDistanceMult, runDashRechargePct, runMoveSpeedFactor } from "../progression";
-import { phaseMask, type SystemDef } from "./system-def";
+import { inLevelUpGrace, phaseMask, type SystemDef } from "./system-def";
 
 export { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS };
 
@@ -76,12 +80,26 @@ const rowScratch: PlayerRow = {
   stunTicksLeft: 0,
   stunImmunityTicksLeft: 0,
 };
-let rowSlot = -1;
+/** The `Player` row slots in ascending order: slot `k` is player `k` (D-680). */
+const playerSlots: number[] = [];
 
-/** Copy the first `Player` row into `rowScratch` and remember its slot. */
-function visitPlayerRow(index: number, row: PlayerRow): void {
-  if (rowSlot >= 0) return;
-  rowSlot = index;
+/** The rows as the walk saw them, parallel to {@link playerSlots} (at most `PLAYER_LIMIT`). */
+const rowSnapshots: PlayerRow[] = [];
+
+function collectSlot(index: number, row: PlayerRow): void {
+  const n = playerSlots.length;
+  if (n >= PLAYER_LIMIT) return;
+  playerSlots.push(index);
+  let snap = rowSnapshots[n];
+  if (snap === undefined) {
+    snap = { ...rowScratch };
+    rowSnapshots[n] = snap;
+  }
+  Object.assign(snap, row);
+}
+
+/** Copy a `Player` row into `rowScratch`. */
+function loadRow(row: PlayerRow): void {
   rowScratch.controllerState = row.controllerState;
   rowScratch.dashTicksLeft = row.dashTicksLeft;
   rowScratch.dashDirX = row.dashDirX;
@@ -93,6 +111,16 @@ function visitPlayerRow(index: number, row: PlayerRow): void {
   rowScratch.stunTicksLeft = row.stunTicksLeft;
   rowScratch.stunImmunityTicksLeft = row.stunImmunityTicksLeft;
 }
+
+/** What a co-op player receives when the sim holds its input back (level-up grace, missing frame). */
+const NEUTRAL_CO_INPUT: InputFrame = {
+  move: { x: 0, y: 0 },
+  aimYaw: 0,
+  aimPitch: 0,
+  buttons: 0,
+  pressed: 0,
+  seq: 0,
+};
 
 /** The controller's world inputs; its fields are rewritten each tick. */
 const env: KinematicEnv = {
@@ -129,9 +157,9 @@ export const PlayerMovementSystem: SystemDef = {
     const run = world.progression;
     const players = world.stores.byName.get("Player") as PlayerStore | undefined;
     if (players === undefined) return;
-    rowSlot = -1;
-    players.forEachRow(visitPlayerRow);
-    if (rowSlot < 0) return;
+    playerSlots.length = 0;
+    players.forEachRow(collectSlot);
+    if (playerSlots.length === 0) return;
 
     const region = currentRegion(world.stage.regionId);
     // The direction and clamp scratch are this sim's own (`02` §2.3), never shared at module scope.
@@ -153,6 +181,42 @@ export const PlayerMovementSystem: SystemDef = {
     env.dashStyle = style;
     env.dashRechargePct = runDashRechargePct(run);
     env.dashDistanceMult = runDashDistanceMult(run);
+
+    // Player 0 steps the run's own mirror; players 1..N-1 step their `coPlayers` bodies through
+    // the same controller, in player order (D-680).
+    const held = inLevelUpGrace(sim);
+    for (let k = 0; k < playerSlots.length; k += 1) {
+      const slot = playerSlots[k]!;
+      const body = k === 0 ? run : run.coPlayers[k - 1];
+      if (body === undefined) break;
+      // A downed player (D-680) stands still; so does any co-op player during level-up grace.
+      const down = isPlayerDown(run, k);
+      const frame = down
+        ? NEUTRAL_CO_INPUT
+        : k === 0
+          ? input
+          : held
+            ? NEUTRAL_CO_INPUT
+            : (sim.coInputs[k - 1] ?? NEUTRAL_CO_INPUT);
+      stepOnePlayer(sim, players, slot, rowSnapshots[k]!, body, frame, styleKey, style);
+    }
+  },
+};
+
+/** One player's controller step and the writes the world owns (the former body of `run`). */
+function stepOnePlayer(
+  sim: Sim,
+  players: PlayerStore,
+  rowSlot: number,
+  row: PlayerRow,
+  body: KinematicBody,
+  input: InputFrame,
+  styleKey: keyof typeof DASH_STYLES,
+  style: (typeof DASH_STYLES)[keyof typeof DASH_STYLES],
+): void {
+  const { world } = sim;
+  loadRow(row);
+  {
     const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
     const container = statuses?.peek(rowSlot as Parameters<StatusStore["peek"]>[0]);
     env.frozen = container !== undefined && container.countOf("Freeze") > 0;
@@ -169,7 +233,7 @@ export const PlayerMovementSystem: SystemDef = {
       rowScratch.stunImmunityTicksLeft -= 1;
     }
 
-    const dash = stepPlayerKinematics(run, rowScratch, input, env);
+    const dash = stepPlayerKinematics(body, rowScratch, input, env);
     players.set(rowSlot, rowScratch);
 
     if ((dash & DASH_STARTED) !== 0) {
@@ -188,9 +252,9 @@ export const PlayerMovementSystem: SystemDef = {
         sim,
         rowSlot as Parameters<HealthStore["recordFor"]>[0],
         styleKey,
-        run.playerX,
-        run.playerZ,
+        body.playerX,
+        body.playerZ,
       );
     }
-  },
-};
+  }
+}

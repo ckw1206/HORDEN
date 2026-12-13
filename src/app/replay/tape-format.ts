@@ -39,6 +39,9 @@ export const TAPE_LIMITS = {
   maxEvents: 600_000,
 } as const;
 
+/** Players a tape may carry (D-680). */
+export const MAX_TAPE_PLAYERS = 4;
+
 export type RunTapeMode = "classic" | "survival";
 
 /** What the replay needs before the first tick. */
@@ -55,9 +58,8 @@ export interface RunTapeHeader {
   readonly mapId?: string;
   readonly challengeId?: string;
   /**
-   * Players in the run; absent means 1 (every tape recorded before co-op). Only 1 is accepted
-   * until the per-player event body lands with the lockstep prototype (D3), so a co-op tape
-   * cannot be mistaken for a solo run and enter the leaderboards.
+   * Players in the run, 1 to 4; absent means 1 (every tape recorded before co-op). A co-op tape
+   * carries `co` events for players 1 and up, and the leaderboard verifier refuses it.
    */
   readonly playerCount?: number;
   readonly reduceMotion: boolean;
@@ -76,6 +78,8 @@ export type TapeCommand =
 
 export type TapeEvent =
   | { readonly op: "step"; readonly dt: number; readonly frame: InputFrame }
+  /** Latch co-op player `player`'s frame (1 to 3) for every later step, until the next `co`. */
+  | { readonly op: "co"; readonly player: number; readonly frame: InputFrame }
   | { readonly op: "cmd"; readonly cmd: TapeCommand };
 
 export interface RunTape {
@@ -88,6 +92,7 @@ export interface RunTape {
 // Event tag byte: bits 0..2 kind, bits 3..7 field flags (step) or command code (cmd).
 const KIND_STEP = 0;
 const KIND_CMD = 1;
+const KIND_CO = 2;
 const F_MOVE_X = 1 << 3;
 const F_MOVE_Y = 1 << 4;
 const F_YAW = 1 << 5;
@@ -111,6 +116,7 @@ export class TapeWriter {
   private lastStepAt = -1;
   private lastStepEnd = -1;
   private lastStepDt = 0;
+  private readonly lastCo: (InputFrame | undefined)[] = [];
   eventCount = 0;
   ticks = 0;
 
@@ -202,6 +208,38 @@ export class TapeWriter {
     this.len += 8;
   }
 
+  /**
+   * Latch co-op player `player`'s frame for the steps that follow. Written only when it differs
+   * from that player's last latched frame, so an idle teammate costs nothing.
+   */
+  coFrame(player: number, frame: InputFrame): void {
+    const last = this.lastCo[player];
+    if (
+      last !== undefined &&
+      last.move.x === frame.move.x &&
+      last.move.y === frame.move.y &&
+      last.aimYaw === frame.aimYaw &&
+      last.aimPitch === frame.aimPitch &&
+      last.buttons === frame.buttons &&
+      last.pressed === frame.pressed &&
+      last.seq === frame.seq
+    ) {
+      return;
+    }
+    this.lastCo[player] = { ...frame, move: { x: frame.move.x, y: frame.move.y } };
+    this.ensure(48);
+    this.buf[this.len++] = KIND_CO | (player << 3);
+    this.f64(frame.move.x);
+    this.f64(frame.move.y);
+    this.f64(frame.aimYaw);
+    this.f64(frame.aimPitch);
+    this.view.setUint16(this.len, frame.buttons, true);
+    this.view.setUint16(this.len + 2, frame.pressed, true);
+    this.len += 4;
+    this.varint(frame.seq);
+    this.eventCount += 1;
+  }
+
   /** A UI command that reached the sim between two steps. */
   command(cmd: TapeCommand): void {
     this.ensure(8 + (cmd.op === "select" ? cmd.upgradeDefId.length * 3 : 0));
@@ -285,8 +323,15 @@ function parseHeader(json: string): RunTapeHeader {
     }
     nodes[id] = rank;
   }
-  if (raw.playerCount !== undefined && raw.playerCount !== 1) {
-    throw new TapeFormatError("header.playerCount: co-op tapes are not supported yet");
+  const playerCount = raw.playerCount;
+  if (
+    playerCount !== undefined &&
+    (typeof playerCount !== "number" ||
+      !Number.isInteger(playerCount) ||
+      playerCount < 1 ||
+      playerCount > MAX_TAPE_PLAYERS)
+  ) {
+    throw new TapeFormatError("header.playerCount is not 1 to 4");
   }
   const mapId = optStr("mapId");
   const challengeId = optStr("challengeId");
@@ -300,6 +345,7 @@ function parseHeader(json: string): RunTapeHeader {
     creatureId: str("creatureId"),
     ...(mapId === undefined ? {} : { mapId }),
     ...(challengeId === undefined ? {} : { challengeId }),
+    ...(playerCount === undefined || playerCount === 1 ? {} : { playerCount }),
     reduceMotion: raw.reduceMotion,
     gear: raw.gear as GearLevelled[],
     nodes,
@@ -378,6 +424,23 @@ export function unpackTape(data: Uint8Array): RunTape {
         op: "step",
         dt,
         frame: { move: { x: mx, y: my }, aimYaw: yaw, aimPitch: pitch, buttons, pressed, seq },
+      });
+    } else if (kind === KIND_CO) {
+      const player = tag >>> 3;
+      if (player < 1 || player >= (header.playerCount ?? 1)) {
+        throw new TapeFormatError("co event for a player the tape does not have");
+      }
+      const move = { x: readF64(), y: readF64() };
+      const aimYaw = readF64();
+      const aimPitch = readF64();
+      need(4);
+      const btn = view.getUint16(pos, true);
+      const prs = view.getUint16(pos + 2, true);
+      pos += 4;
+      events.push({
+        op: "co",
+        player,
+        frame: { move, aimYaw, aimPitch, buttons: btn, pressed: prs, seq: readVarint() },
       });
     } else if (kind === KIND_CMD) {
       const code = tag >>> 3;
