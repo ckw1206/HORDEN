@@ -11,6 +11,10 @@ Status: built (D-672). Plan: the next-phase maps plan (B1–B5). Rules touched: 
 - **Flow field (R-11.4 amended).** `sim/ai/flow-field`: 4 m nav cells from the region's solids taller than a step, grown by 1.2 m. A breadth-first distance map from the player is rebuilt on every tick that is a multiple of 15 (about 3 600 cell visits). An enemy that wants to close on a target at least 6 m away, and whose grid line to it is blocked, steers along the field toward the lowest-distance neighbour; so does a boss at least 30 m away. Everyone else keeps local avoidance and the boss feeler fan.
 - **Render.** The floor plane's vertices follow the heightfield (same 4 m mesh and triangle budget as before, normals recomputed), water is one merged quad set (one draw call, vertex colours, shared toon material), nature props and ground telegraphs stand on the terrain.
 
+## Rootheart Sanctum (D-675)
+
+The 90 m boss arena has its own heightfield: a bowl, level to 30 m from the centre and rising to about 4 m toward the corners, flat under all authored geometry, the start and the rim anchors. Props are stood on the active region's ground on each region change.
+
 ## Pins moved
 
 Golden, rich and lab tapes, the cross-platform Survival bot hashes, the stress-scene pin and the LOD worst-case figures were re-recorded on linux/amd64.

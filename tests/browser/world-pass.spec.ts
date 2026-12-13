@@ -34,13 +34,15 @@ const MAPS = [
  * Where the player stands for each shot: the start, and a corner of the arena, where decoration
  * beyond the render distance is culled (`13` §7.5), so the two views draw different counts.
  */
-const SPOTS: readonly { name: string; x: number; z: number; y?: number }[] = [
+const SPOTS: readonly { name: string; x: number; z: number; y?: number; region?: number }[] = [
   { name: "start", x: 0, z: 0 },
   { name: "corner", x: -60, z: 60 },
   // On the terrain of the 240 m arenas (D-672): on the rise before a Verdant hill.
   { name: "hills", x: 72, z: 90, y: 1.75 },
   // Beside a Verdant pond (water and shallows).
   { name: "pond", x: -84, z: 46 },
+  // The Rootheart Sanctum (Verdant region 3) is a bowl: a hill on its west rim (D-675).
+  { name: "bowl", x: -36, z: 20, y: 2, region: 3 },
 ];
 
 async function blankPage(page: Page): Promise<void> {
@@ -89,6 +91,7 @@ for (const map of MAPS) {
     const regionCount = 3;
     for (let region = 1; region <= regionCount; region += 1) {
       for (const spot of SPOTS) {
+        if (spot.region !== undefined && spot.region !== region) continue;
         const result = await page.evaluate(
           async ({ mapId, region, spot }) => {
             const url = "/src/render/scene/index.ts";
@@ -186,7 +189,10 @@ for (const map of MAPS) {
       resolve(ARTIFACTS, `${TAG}-${map.name}-metrics.json`),
       JSON.stringify(metrics, null, 2),
     );
-    expect(Object.keys(metrics).length).toBe(regionCount * SPOTS.length);
+    expect(Object.keys(metrics).length).toBe(
+      regionCount * SPOTS.filter((s) => s.region === undefined).length +
+        SPOTS.filter((s) => s.region !== undefined).length,
+    );
     // `13` §7.1 and §7.2, High tier: the scene stays inside the draw-call and triangle budgets.
     const high = PERF_TIERS.high;
     for (const [view, m] of Object.entries(metrics)) {

@@ -44,6 +44,7 @@ import {
   BOSS_TRIGGER_RADIUS_M,
   SPIKE_CLUSTERS,
 } from "@/content/hazards";
+import { TERRAIN_ROOTHEART_SANCTUM } from "./terrain-sanctum";
 import type { RegionDef } from "./types";
 
 /** `R-2.3` — half of `ARENA_EXTENT_BOSS`; the arena is origin-centred. */
@@ -64,6 +65,8 @@ export const regionRootheartSanctum: RegionDef = {
   bounds: { minX: -HALF_BOSS, maxX: HALF_BOSS, minZ: -HALF_BOSS, maxZ: HALF_BOSS },
   floorY: 0,
   wallHeightM: ARENA_WALL_HEIGHT_M,
+  // A bowl: flat to 30 m from the centre, hills toward the corners (`24-terrain-maps.md`).
+  terrain: TERRAIN_ROOTHEART_SANCTUM,
 
   // --- `07` §4.5 / §7.3: 2 rim platforms, max top 3.0 m, 2 ramps. ---
   // Both platforms are at the north and south rim, leaving the arena centre flat

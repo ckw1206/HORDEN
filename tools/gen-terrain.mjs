@@ -102,3 +102,51 @@ for (const r of REGIONS) {
   writeFileSync(r.file, ts);
   console.log(r.file, out.length);
 }
+
+// --- Rootheart Sanctum (the 90 m boss arena): a bowl, flat in the middle, hills toward the corners. ---
+{
+  const file = "src/content/maps/verdant_wilds/region-rootheart-sanctum.ts";
+  const text = readFileSync(file, "utf8");
+  const num = "(-?\\d+(?:\\.\\d+)?)";
+  const rects = [];
+  for (const m of text.matchAll(
+    new RegExp(`aabb: \\{ minX: ${num}, maxX: ${num}, minY: [^,]+, maxY: [^,]+, minZ: ${num}, maxZ: ${num} \\}`, "g"),
+  )) {
+    rects.push({ minX: Number(m[1]), maxX: Number(m[2]), minZ: Number(m[3]), maxZ: Number(m[4]) });
+  }
+  // The keep-in and trigger volumes are not solids.
+  const solids = rects.filter((p) => p.maxX - p.minX < 80);
+  // The start and the rim spawn anchors stay level.
+  const points = [
+    [-36, 0],
+    [-15, -38],
+    [15, 38],
+    [-38, 0],
+    [38, 0],
+  ];
+  const cols = 47;
+  const origin = -46;
+  let out = "";
+  for (let row = 0; row < cols; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const x = origin + col * CELL;
+      const z = origin + row * CELL;
+      const r = Math.hypot(x, z);
+      const ring = smooth(clamp01((r - 30) / 30));
+      const n = vnoise(x / 22 + 40, z / 22 + 40, 71) * 0.7 + vnoise(x / 11, z / 11, 72) * 0.3;
+      let h = (0.4 + 0.6 * clamp01((n - 0.15) / 0.6)) * 6.5 * ring;
+      for (const p of solids) {
+        const dx = Math.max(p.minX - x, 0, x - p.maxX);
+        const dz = Math.max(p.minZ - z, 0, z - p.maxZ);
+        h *= smooth(clamp01((Math.hypot(dx, dz) - 1) / 8));
+      }
+      for (const [px, pz] of points) {
+        h *= smooth(clamp01((Math.hypot(x - px, z - pz) - 3) / 8));
+      }
+      out += Math.min(35, Math.max(0, Math.round(h / 0.25))).toString(36);
+    }
+  }
+  const ts = `/** Baked by \`node tools/gen-terrain.mjs\` — do not edit by hand. */\nimport type { TerrainDef } from "@/core/math";\n\nexport const TERRAIN_ROOTHEART_SANCTUM: TerrainDef = {\n  cellM: ${CELL},\n  cols: ${cols},\n  originX: ${origin},\n  originZ: ${origin},\n  levels:\n${Array.from({ length: cols }, (_, i) => `    "${out.slice(i * cols, (i + 1) * cols)}"`).join(" +\n")},\n};\n`;
+  writeFileSync("src/content/maps/verdant_wilds/terrain-sanctum.ts", ts);
+  console.log("sanctum", out.length, solids.length);
+}

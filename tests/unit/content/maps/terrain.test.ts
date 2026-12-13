@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decodeTerrain, sampleTerrain, type TerrainDef } from "@/core/math";
-import { MAP_DEFS, requireRegion } from "@/content/maps";
+import { MAP_DEFS, requireRegion, type RegionDef } from "@/content/maps";
 import { groundFor, sampleGroundHeight } from "@/sim/world";
 
 describe("core/math terrain: bilinear heightfield", () => {
@@ -24,8 +24,8 @@ describe("terrain content: the bigger main arenas", () => {
   const regions = MAP_DEFS.flatMap((m) => [...m.regions.keys()].map((id) => requireRegion(id)));
   const withTerrain = regions.filter((r) => r.terrain !== undefined);
 
-  it("every main arena (regions 1-2 of each map) carries a heightfield covering its bounds", () => {
-    expect(withTerrain.length).toBe(4);
+  it("every main arena (regions 1-2 of each map) and the Rootheart Sanctum carries a heightfield covering its bounds", () => {
+    expect(withTerrain.length).toBe(5);
     for (const r of withTerrain) {
       const t = r.terrain!;
       expect(t.originX).toBeLessThanOrEqual(r.bounds.minX);
@@ -37,8 +37,10 @@ describe("terrain content: the bigger main arenas", () => {
   it("the middle of the arena stays flat, so the original authored play space is unchanged", () => {
     for (const r of withTerrain) {
       const grid = decodeTerrain(r.terrain!);
-      for (let x = -50; x <= 50; x += 5)
-        for (let z = -50; z <= 50; z += 5) expect(sampleTerrain(grid, x, z)).toBe(0);
+      // The 90 m sanctum is a bowl: level to 28 m from its centre, where the boss fight is.
+      const half = r.id === "region_rootheart_sanctum" ? 20 : 50;
+      for (let x = -half; x <= half; x += 5)
+        for (let z = -half; z <= half; z += 5) expect(sampleTerrain(grid, x, z)).toBe(0);
     }
   });
 
@@ -74,7 +76,11 @@ describe("terrain content: the bigger main arenas", () => {
     const r = requireRegion("region_verdant_outer");
     const ground = groundFor(r);
     expect(sampleGroundHeight(ground, 0, 46)).toBe(1.5);
-    const flat = groundFor(requireRegion("region_rootheart_sanctum"));
+    const dry = { ...requireRegion("region_verdant_outer") } as {
+      -readonly [K in keyof RegionDef]?: RegionDef[K];
+    };
+    delete dry.terrain;
+    const flat = groundFor(dry as RegionDef);
     expect(flat.terrain).toBeUndefined();
     let hill = 0;
     for (let x = -118; x <= 118; x += 4) hill = Math.max(hill, sampleGroundHeight(ground, x, 100));
@@ -87,6 +93,33 @@ describe("terrain content: the bigger main arenas", () => {
       const ponds = r.obstacles.filter((o) => o.id.startsWith("pond_"));
       const deep = (r.water ?? []).filter((w) => w.deep);
       expect(deep.length).toBe(ponds.length);
+    }
+  });
+});
+
+describe("Rootheart Sanctum terrain", () => {
+  const r = requireRegion("region_rootheart_sanctum");
+  const grid = decodeTerrain(r.terrain!);
+
+  it("has hills toward the corners and stays level at the start and the rim spawn anchors", () => {
+    let top = 0;
+    for (let x = -44; x <= 44; x += 2)
+      for (let z = -44; z <= 44; z += 2) top = Math.max(top, sampleTerrain(grid, x, z));
+    expect(top).toBeGreaterThan(1.5);
+    expect(sampleTerrain(grid, r.playerStart.x, r.playerStart.z)).toBe(0);
+    for (const a of r.spawnAnchors) expect(sampleTerrain(grid, a.x, a.z)).toBe(0);
+  });
+
+  it("the six spike clusters and every rim platform stand on level ground", () => {
+    for (const h of r.hazards) {
+      const cx = (h.aabb.minX + h.aabb.maxX) / 2;
+      const cz = (h.aabb.minZ + h.aabb.maxZ) / 2;
+      expect(sampleTerrain(grid, cx, cz), h.id).toBe(0);
+    }
+    for (const p of r.elevation) {
+      const cx = (p.aabb.minX + p.aabb.maxX) / 2;
+      const cz = (p.aabb.minZ + p.aabb.maxZ) / 2;
+      expect(sampleTerrain(grid, cx, cz), p.id).toBeLessThanOrEqual(0.25);
     }
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decodeTerrain, sampleTerrain } from "@/core/math";
-import { requireRegion } from "@/content/maps";
+import { requireRegion, type RegionDef } from "@/content/maps";
 import { buildFloorGeometry, paintFloor } from "@/render/world/floor";
 import { buildWaterGeometry } from "@/render/world/water";
 
@@ -20,7 +20,11 @@ describe("render/world terrain", () => {
       top = Math.max(top, position.getY(i));
     }
     expect(top).toBeGreaterThan(1.5);
-    paintFloor(geometry, requireRegion("region_rootheart_sanctum"), STYLE);
+    const flat = { ...requireRegion("region_verdant_outer") } as {
+      -readonly [K in keyof RegionDef]?: RegionDef[K];
+    };
+    delete flat.terrain;
+    paintFloor(geometry, flat as RegionDef, STYLE);
     for (let i = 0; i < position.count; i += 1) expect(position.getY(i)).toBe(0);
     geometry.dispose();
   });
