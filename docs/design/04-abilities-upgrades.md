@@ -1628,7 +1628,8 @@ contagion (R-21.10) are fields on existing shapes (`bounceCount`, which §2.7 al
 ### 15.3 Upgrade tracks of the new records
 
 Every new ability follows §6's five-level shape (R-21.11): L2 damage ×1.2, L5 damage ×1.35, and
-two signature steps:
+two signature steps (D-678: `creeping_blight` is the exception, L2 ×1.05 and L5 ×1.0, its L5 being
+the Plague Bloom step):
 
 | Record | L3 | L4 |
 |---|---|---|

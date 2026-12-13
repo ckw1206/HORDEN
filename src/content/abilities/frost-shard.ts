@@ -66,9 +66,9 @@ export const frostShard: AbilityDef = {
   upgradeTrack: [
     {
       level: 2,
-      baseDamageMult: 1.2,
-      effectText: "Frost Shard damage +20%.",
-      effectTextZhHant: "冰霜碎片傷害 +20%。",
+      baseDamageMult: 1.05,
+      effectText: "Frost Shard damage +5%.",
+      effectTextZhHant: "冰霜碎片傷害 +5%。",
     },
     {
       level: 3,
@@ -84,9 +84,10 @@ export const frostShard: AbilityDef = {
     },
     {
       level: 5,
-      baseDamageMult: 1.35,
-      effectText: "Frost Shard damage +35%.",
-      effectTextZhHant: "冰霜碎片傷害 +35%。",
+      baseDamageMult: 1.0,
+      bounceCountAdd: 1,
+      effectText: "Glacial Ricochet: each shard ricochets to 1 more foe. Golden ice circles it.",
+      effectTextZhHant: "冰川折射：每枚冰片可再彈射到 1 名敵人，周圍環繞金色冰晶。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

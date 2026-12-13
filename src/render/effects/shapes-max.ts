@@ -58,6 +58,9 @@ export function maxShapes(base: {
   ground_crescent: ShapeDef;
   spin_disc: ShapeDef;
   line_spikes: ShapeDef;
+  smoke_bolt: ShapeDef;
+  spin_shard: ShapeDef;
+  spore_tendril: ShapeDef;
 }): {
   needle_max: ShapeDef;
   arrow_rain_max: ShapeDef;
@@ -66,6 +69,9 @@ export function maxShapes(base: {
   ground_crescent_max: ShapeDef;
   spin_disc_max: ShapeDef;
   line_spikes_max: ShapeDef;
+  smoke_bolt_max: ShapeDef;
+  spin_shard_max: ShapeDef;
+  spore_tendril_max: ShapeDef;
 } {
   return {
     // Swiftshot: a thicker arrow and a long golden comet tail.
@@ -169,6 +175,76 @@ export function maxShapes(base: {
         tint: "accent",
         alpha: 0.85,
         fadePow: 1.3,
+      }),
+    ]),
+    // Cinder Bolt (Pyre Lance): the smoke trail gives way to a long golden flame lance.
+    smoke_bolt_max: grown(
+      base.smoke_bolt,
+      1.4,
+      [
+        L({
+          prim: "streak",
+          size0: 0.2,
+          size1: 0.05,
+          aspect: 22,
+          along: 0.5,
+          alpha: 0.7,
+          tint: "accent",
+          flicker: 1,
+        }),
+        L({
+          prim: "flame",
+          parts: 4,
+          along: 2.2,
+          rise: 0.5,
+          size0: 0.22,
+          size1: 0.08,
+          aspect: 2.4,
+          stagger: 0.7,
+          tint: "accent",
+          flicker: 1,
+          alpha: 0.8,
+        }),
+      ],
+      [0, 2],
+    ),
+    // Frost Shard (Glacial Ricochet): a ring of golden ice crystals circles the shard.
+    spin_shard_max: grown(
+      base.spin_shard,
+      1.3,
+      [
+        L({
+          prim: "crystal",
+          parts: 5,
+          spread: FULL_CIRCLE,
+          r0: 0.5,
+          r1: 0.5,
+          spin: -9,
+          size0: 0.1,
+          size1: 0.08,
+          aspect: 3,
+          tint: "accent",
+          alpha: 0.9,
+        }),
+      ],
+      [3],
+    ),
+    // Creeping Blight (Plague Bloom): a halo of golden pollen blooms around the spore.
+    spore_tendril_max: grown(base.spore_tendril, 1.35, [
+      L({
+        prim: "orb",
+        parts: 7,
+        spread: FULL_CIRCLE,
+        r0: 0.35,
+        r1: 1.0,
+        y0: 0.1,
+        rise: 0.5,
+        spin: 5,
+        size0: 0.07,
+        size1: 0.03,
+        tint: "accent",
+        flicker: 1,
+        alpha: 0.85,
       }),
     ]),
   };

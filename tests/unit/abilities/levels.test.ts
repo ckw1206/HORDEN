@@ -35,12 +35,12 @@ const stats = (def: Parameters<typeof fillAbilityStats>[0], level: number) =>
   fillAbilityStats(def, level, createAbilityStats());
 
 describe("level-scaled stats equal the track's exact values (04 §6.1)", () => {
-  it("cinder_bolt: L5 = damage x1.2 x1.35 and one extra bolt from L4", () => {
+  it("cinder_bolt: L5 = damage x1.05 x1.1 and one extra bolt from L4", () => {
     expect(stats(cinderBolt, 1).baseDamage).toBe(28);
     expect(stats(cinderBolt, 1).projectileCount).toBe(1);
     expect(stats(cinderBolt, 3).projectileCount).toBe(1);
     expect(stats(cinderBolt, 5).projectileCount).toBe(2);
-    expect(stats(cinderBolt, 5).baseDamage).toBeCloseTo(28 * 1.2 * 1.35, 10);
+    expect(stats(cinderBolt, 5).baseDamage).toBeCloseTo(28 * 1.05 * 1.1, 10);
   });
 
   it("flame_nova: L3 radius +1, L5 damage x1.1 x1.15 and radius +1, cooldown x0.85 from L4", () => {
@@ -119,7 +119,7 @@ describe("a level changes what the sim does (R-10.7)", () => {
     expect(l1).toHaveLength(1);
     expect(l1[0]!.amount).toBe(28);
     expect(l5).toHaveLength(2);
-    for (const e of l5) expect(e.amount).toBeCloseTo(28 * 1.2 * 1.35, 6);
+    for (const e of l5) expect(e.amount).toBeCloseTo(28 * 1.05 * 1.1, 6);
   });
 
   it("a level-5 flame_nova hits harder and sooner again (damage and cadence)", () => {
