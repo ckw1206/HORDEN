@@ -73,6 +73,8 @@ export const GODDESS = {
   hitIntervalS: 1.2,
   /** Scales a monster's per-hit damage into goddess damage (hero scale is far lower). */
   hitDamageMult: 0.5,
+  /** Scales the damage of a boss's or an elite's skill that covers her (D-686). */
+  skillDamageMult: 0.6,
   /** Archetype multipliers on her damage taken: siege bulwarks hit hard, detonators burst. */
   damageMultByArchetype: {
     basic_crawler: 1,

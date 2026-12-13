@@ -51,6 +51,7 @@ export {
   ELITE_SKILL_MIN_WINDUP_S,
   eliteSkillById,
   eliteSkillFor,
+  variantSkillFor,
   validateEliteSkills,
 } from "./skills";
 export type { EliteSkillAssignment, EliteSkillDef, EliteSkillKind } from "./skills";

@@ -21,6 +21,7 @@
  * dash) takes neither the damage nor the stun.
  */
 
+import { goddessAimPoint, hurtGoddessBySkill } from "../defense/pull";
 import { LIVING_PLAYER_SCRATCH, collectLivingPlayers, coPlayerCount } from "../player";
 import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
 import { bossMoveEffectFor, type BossMoveEffectDef, type BossMoveKind } from "@/content/bosses";
@@ -118,6 +119,8 @@ interface TransformReader {
     | undefined;
 }
 
+const goddessPoint = { x: 0, z: 0 };
+
 const context: BossMoveContext = {
   bossX: 0,
   bossZ: 0,
@@ -170,6 +173,18 @@ export function resolveBossMove(
     const targetHandle = (view === null ? encounter.playerHandle : view.handle) as EntityHandle;
     damagePlayerWithMove(sim, encounter, bossHandle, effect, targetHandle, heavy);
     hit = true;
+  }
+  // D-686: in a defense run the same shape is tested against the goddess's body.
+  if (goddessAimPoint(sim.world, row.x, row.z, goddessPoint)) {
+    context.playerX = goddessPoint.x;
+    context.playerZ = goddessPoint.z;
+    if (covers(effect, context)) {
+      hurtGoddessBySkill(
+        sim.world,
+        bossMoveDamage(effect, encounter.def.baseDamage, encounter.difficulty),
+      );
+      hit = true;
+    }
   }
   return hit;
 }

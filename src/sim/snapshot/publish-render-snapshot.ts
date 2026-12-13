@@ -80,7 +80,12 @@ import type { BossStore } from "../boss";
 import { BOSS_TRANSITION_TICKS, introTicksFor, phaseAt } from "../boss";
 import { aiRecordsFor, type EnemyAiHost } from "../ai/enemy-ai-registry";
 import type { EnemyAiRecord } from "../ai/enemy-ai-core";
-import { createSkillTelegraph, eliteLeapLift, eliteSkillTelegraph } from "../ai/elite-skills";
+import {
+  createSkillTelegraph,
+  eliteLeapLift,
+  eliteSkillTelegraph,
+  skillCodeAt,
+} from "../ai/elite-skills";
 import { bossLeapLift } from "../boss/boss-move-motion";
 import { baseArchetypeCode } from "../combat";
 import { POOL_CAPACITIES } from "../ecs/pools";
@@ -921,7 +926,10 @@ function liftLeapers(sim: Sim, scout: Scout, count: number): void {
     if (lift === 0 && row.slot < records.length) {
       const record = records[row.slot];
       if (record !== undefined && record.behaviourMemory >= 20_000_000) {
-        lift = eliteLeapLift(record, enemyStore?.archetypeCodeAt?.(row.slot) ?? -1);
+        lift = eliteLeapLift(
+          record,
+          skillCodeAt(sim, row.slot, enemyStore?.archetypeCodeAt?.(row.slot) ?? -1),
+        );
       }
     }
     row.y += lift;
@@ -1025,7 +1033,7 @@ function fillAttackRows(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rende
     if (record === undefined || idx(record.handle) !== row.slot) continue;
     // D-685: an elite winding a skill up draws that skill's telegraph.
     if (record.fuseTicksLeft > 0) {
-      const skillCode = enemyStore?.archetypeCodeAt?.(row.slot) ?? -1;
+      const skillCode = skillCodeAt(sim, row.slot, enemyStore?.archetypeCodeAt?.(row.slot) ?? -1);
       if (eliteSkillTelegraph(sim, record, skillCode, row.x, row.z, skillScratch)) {
         const sdx = px - skillScratch.x;
         const sdz = pz - skillScratch.z;
