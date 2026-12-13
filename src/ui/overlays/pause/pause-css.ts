@@ -10,6 +10,7 @@ export const PAUSE_CSS = `
 .hz-pause .hz-pause-main>.hz-window-bar,.hz-pause .hz-pause-inspector>.hz-window-bar,.hz-pause .hz-pause-settings>.hz-window-bar{flex:none}
 .hz-pause .hz-pause-main>.hz-window-body,.hz-pause .hz-pause-inspector>.hz-window-body,.hz-pause .hz-pause-settings>.hz-window-body{flex:1 1 auto;min-height:0;overflow:auto}
 .hz-pause .hz-pause-inspector,.hz-pause .hz-pause-settings{position:absolute;left:38cqw;right:6cqw;top:6cqw;bottom:6cqw;overflow:hidden}
+.hz-pause .hz-pause-settings{overflow:auto}
 .hz-pause-header{display:flex;gap:var(--hz-space-4);margin:0}
 .hz-pause .hz-pause-inspector>.hz-window-bar{padding:0;gap:0}
 .hz-pause-header .hz-stat{border:0;padding:0;display:flex;flex-direction:column;gap:var(--hz-space-1)}
