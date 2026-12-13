@@ -96,7 +96,8 @@ export function sampleTerrain(grid: TerrainGrid, x: number, z: number): number {
 
 /**
  * `sampleTerrain` that writes the height to `out[at]` instead of returning it, for per-frame render
- * code that must not box a heap number per call.
+ * code that must not box a heap number per call. The body is repeated, not shared, so no call
+ * returns a double through the heap.
  */
 export function sampleTerrainInto(
   grid: TerrainGrid,
@@ -105,5 +106,26 @@ export function sampleTerrainInto(
   out: Float64Array,
   at: number,
 ): void {
-  out[at] = sampleTerrain(grid, x, z);
+  const last = grid.cols - 1;
+  let gx = (x - grid.originX) / grid.cellM;
+  let gz = (z - grid.originZ) / grid.cellM;
+  if (gx < 0) gx = 0;
+  else if (gx > last) gx = last;
+  if (gz < 0) gz = 0;
+  else if (gz > last) gz = last;
+  let ix = gx | 0;
+  let iz = gz | 0;
+  if (ix >= last) ix = last - 1;
+  if (iz >= last) iz = last - 1;
+  const fx = gx - ix;
+  const fz = gz - iz;
+  const h = grid.heights;
+  const i00 = iz * grid.cols + ix;
+  const a = h[i00]!;
+  const b = h[i00 + 1]!;
+  const c = h[i00 + grid.cols]!;
+  const d = h[i00 + grid.cols + 1]!;
+  const top = a + (b - a) * fx;
+  const bottom = c + (d - c) * fx;
+  out[at] = top + (bottom - top) * fz;
 }

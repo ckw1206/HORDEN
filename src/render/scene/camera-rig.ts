@@ -539,9 +539,12 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
           allowed = Math.max(CAMERA_CONFIG.minDistanceM, hit - CAMERA_CONFIG.collisionPadM);
         }
         if (terrain !== null && floorY > Number.NEGATIVE_INFINITY) {
-          // March the ray in 1 m steps: the eye (and its probe sphere) stays above the heightfield.
+          // Four probes along the ray (the ground is smooth, 2 m cells); only a covered eye pays for
+          // the 1 m march that finds the first covered point.
           const clearance = CAMERA_CONFIG.probeRadiusM + CAMERA_CONFIG.collisionPadM;
-          for (let t = 1; t <= allowed; t += 1) {
+          let covered = false;
+          for (let k = 1; k <= 4 && !covered; k += 1) {
+            const t = (allowed * k) / 4;
             sampleTerrainInto(
               terrain,
               pose.pivotX + dirX * t,
@@ -549,9 +552,21 @@ export function createCameraRig(options?: CameraRigOptions): CameraRig {
               terrainProbe,
               0,
             );
-            if (pose.pivotY + dirY * t < floorY + terrainProbe[0]! + clearance) {
-              allowed = Math.max(CAMERA_CONFIG.minDistanceM, t - 1);
-              break;
+            covered = pose.pivotY + dirY * t < floorY + terrainProbe[0]! + clearance;
+          }
+          if (covered) {
+            for (let t = 1; t <= allowed; t += 1) {
+              sampleTerrainInto(
+                terrain,
+                pose.pivotX + dirX * t,
+                pose.pivotZ + dirZ * t,
+                terrainProbe,
+                0,
+              );
+              if (pose.pivotY + dirY * t < floorY + terrainProbe[0]! + clearance) {
+                allowed = Math.max(CAMERA_CONFIG.minDistanceM, t - 1);
+                break;
+              }
             }
           }
         }

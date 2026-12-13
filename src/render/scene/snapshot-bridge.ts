@@ -505,7 +505,9 @@ export function createSnapshotBridge(
       r,
     );
     const grid = terrain.grid;
-    if (grid !== null && r > 0) {
+    // Only the player's disc is sheared onto the slope: an enemy's is small and the sample is not free
+    // per row (the frame budget allows no per-row allocation).
+    if (grid !== null && r > 0 && VISUALS[visualIndex]!.cls === "player") {
       // A flat disc sinks into a slope: shear it onto the ground plane (gradient from the rim).
       sampleTerrainInto(grid, x + r, z, rim, 0);
       sampleTerrainInto(grid, x - r, z, rim, 1);
