@@ -2,9 +2,21 @@
 // bolt, a pulse and a starfall when their counters move, and stays inside its draw-call and
 // triangle budget (0 dynamic lights, model <= 2k triangles).
 import { describe, expect, it } from "vitest";
-import { Mesh, MeshBasicMaterial, MeshToonMaterial, PointLight } from "three";
+import {
+  AdditiveBlending,
+  Box3,
+  Mesh,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  NormalBlending,
+  PerspectiveCamera,
+  PointLight,
+  ShaderMaterial,
+  Vector3,
+} from "three";
 import type { DefenseRenderView } from "@/core/contracts";
 import { createGoddessActor } from "@/render/world/goddess-actor";
+import { SOLENNE_MODEL } from "@/render/models";
 
 function view(patch: Partial<DefenseRenderView> = {}): DefenseRenderView {
   return {
@@ -23,6 +35,7 @@ function view(patch: Partial<DefenseRenderView> = {}): DefenseRenderView {
     domeOn: false,
     tiers: [0, 0, 0, 0],
     sanctuaryR: 6,
+    boltRangeM: 14,
     gateR: 56,
     lanesMask: 0b0111,
     ...patch,
@@ -84,8 +97,12 @@ describe("goddess actor", () => {
   it("plays the pulse ring and the starfall ring only for their lifetimes", () => {
     const actor = make();
     actor.update(view(), 200, 0);
+    // The sanctuary (6 m) and the range ring are always up; the pulse and the starfall come and go.
+    const always = (m: Mesh) => m.name === "goddess-range" || m.name === "goddess-sanctuary";
     const shown = () =>
-      meshes(actor.root).filter((m) => m.renderOrder === 2 && m.visible && m.scale.x > 7);
+      meshes(actor.root).filter(
+        (m) => m.renderOrder === 2 && m.visible && m.scale.x > 7 && !always(m),
+      );
     expect(shown()).toHaveLength(0);
     actor.update(view({ pulseSeq: 1, starfallSeq: 1 }), 201, 0);
     const during = meshes(actor.root).filter((m) => m.renderOrder === 2 && m.visible);
@@ -112,6 +129,96 @@ describe("goddess actor", () => {
     expect(dome()).toHaveLength(1);
     actor.update(view({ domeOn: false }), 6, 0);
     expect(dome()).toHaveLength(0);
+    actor.dispose();
+  });
+
+  it("draws her range ring at Dawnbolt's reach, apart from the sanctuary, and grows it with the view", () => {
+    const actor = make();
+    actor.update(view({ boltRangeM: 14 }), 1, 0);
+    const range = actor.root.getObjectByName("goddess-range") as Mesh;
+    const sanctuary = actor.root.getObjectByName("goddess-sanctuary") as Mesh;
+    expect(range.visible).toBe(true);
+    expect(range.scale.x).toBe(14);
+    expect(sanctuary.scale.x).toBe(6);
+    // The ring is an ink line, alpha-blended; the sanctuary is an additive glow.
+    expect((range.material as ShaderMaterial).blending).toBe(NormalBlending);
+    expect((sanctuary.material as ShaderMaterial).blending).toBe(AdditiveBlending);
+    actor.update(view({ boltRangeM: 16 }), 2, 0);
+    expect(range.scale.x).toBe(16);
+    actor.update(view({ boltRangeM: 0 }), 3, 0);
+    expect(range.visible).toBe(false);
+    actor.dispose();
+  });
+
+  it("draws the figure at the model's scale on an unscaled dais", () => {
+    expect(SOLENNE_MODEL.figureScale).toBeGreaterThanOrEqual(2);
+    expect(SOLENNE_MODEL.figureScale).toBeLessThanOrEqual(3);
+    const actor = make();
+    actor.update(view({ x: 0, z: 0 }), 1, 0);
+    actor.root.updateMatrixWorld(true);
+    const figure = new Box3().setFromObject(actor.root.getObjectByName("goddess-figure")!);
+    const dais = new Box3().setFromObject(actor.root.getObjectByName("goddess-dais")!);
+    // The authored figure is 1.75 m above the dais plus the halo; drawn, it stands far taller.
+    const height = figure.max.y - SOLENNE_MODEL.daisH;
+    expect(height).toBeGreaterThan(2.7 * SOLENNE_MODEL.figureScale);
+    // The dais keeps its authored 4.6 m across (plus its ink line): only the figure is scaled.
+    expect(dais.max.x - dais.min.x).toBeGreaterThan(4.6);
+    expect(dais.max.x - dais.min.x).toBeLessThan(4.8);
+    // The figure stays about as wide as the dais, so she does not spill over the ground around it.
+    expect(figure.max.x - figure.min.x).toBeLessThan((dais.max.x - dais.min.x) * 1.1);
+    actor.dispose();
+  });
+
+  it("fires Dawnbolt from the scaled figure's palm orb", () => {
+    const actor = make();
+    actor.update(view({ x: 0, z: 0, boltX: 10, boltZ: 0 }), 100, 0);
+    actor.update(view({ x: 0, z: 0, boltX: 10, boltZ: 0, boltSeq: 1 }), 101, 0);
+    const bolt = meshes(actor.root).find((m) => m.renderOrder === 4 && m.visible)!;
+    const orb = new Vector3(
+      SOLENNE_MODEL.orbPos[0] * SOLENNE_MODEL.figureScale,
+      SOLENNE_MODEL.daisH +
+        (SOLENNE_MODEL.orbPos[1] - SOLENNE_MODEL.daisH) * SOLENNE_MODEL.figureScale,
+      SOLENNE_MODEL.orbPos[2] * SOLENNE_MODEL.figureScale,
+    );
+    const target = new Vector3(10, 0.9, 0);
+    const mid = orb.clone().add(target).multiplyScalar(0.5);
+    expect(bolt.position.distanceTo(mid)).toBeLessThan(1e-6);
+    expect(bolt.scale.y).toBeCloseTo(orb.distanceTo(target), 6);
+    actor.dispose();
+  });
+
+  it("fades her figure while she stands between the camera and the hero, and only then", () => {
+    const actor = make();
+    const camera = new PerspectiveCamera();
+    const body = actor.root.getObjectByName("goddess-figure")!.children[0]!.children[0]!
+      .children[0] as Mesh;
+    const lookFrom = (x: number, z: number, toX: number, toZ: number): void => {
+      camera.position.set(x, 4, z);
+      camera.lookAt(toX, 1.6, toZ);
+      camera.updateMatrixWorld(true);
+      body.onBeforeRender(
+        undefined as never,
+        undefined as never,
+        camera,
+        body.geometry,
+        body.material as never,
+        undefined as never,
+      );
+    };
+    actor.update(view({ x: 0, z: 0 }), 0, 0);
+    // The hero 4 m in front of her, the camera 7 m behind the hero on her far side: she is in the way.
+    lookFrom(-11, 0, -4, 0);
+    lookFrom(3, 0, -4, 0);
+    for (let tick = 1; tick <= 20; tick += 1) actor.update(view({ x: 0, z: 0 }), tick, 0);
+    expect(actor.figureOpacity).toBeCloseTo(0.3, 6);
+    // The camera beside her, looking past her at a hero off to the side: she is drawn whole again.
+    lookFrom(0, 12, 7, 12);
+    for (let tick = 21; tick <= 40; tick += 1) actor.update(view({ x: 0, z: 0 }), tick, 0);
+    expect(actor.figureOpacity).toBe(1);
+    // Facing her from in front, the hero between: she stays whole, the hero is in front of her.
+    lookFrom(-12, 0, -5, 0);
+    actor.update(view({ x: 0, z: 0 }), 41, 0);
+    expect(actor.figureOpacity).toBe(1);
     actor.dispose();
   });
 });

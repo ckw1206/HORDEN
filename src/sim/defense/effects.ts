@@ -38,6 +38,14 @@ export interface Derived {
   hasSecondDawn: boolean;
 }
 
+/**
+ * Dawnbolt's reach from her centre, metres: the base plus the Radiance tiers' range steps. One source
+ * for the fight step and the render snapshot's range ring; reads without allocating.
+ */
+export function boltRangeM(s: DefenseState): number {
+  return GODDESS.boltRangeM + sumTo(TREE.radiance.rangeM, tier(s, "radiance"));
+}
+
 export function deriveStats(s: DefenseState): Derived {
   const rad = tier(s, "radiance");
   const aeg = tier(s, "aegis");
@@ -47,7 +55,7 @@ export function deriveStats(s: DefenseState): Derived {
   const rate = 1 + sumTo(TREE.radiance.ratePct, rad);
   return {
     boltDamage: GODDESS.boltDamage * (1 + sumTo(TREE.radiance.damagePct, rad)),
-    boltRangeM: GODDESS.boltRangeM + sumTo(TREE.radiance.rangeM, rad),
+    boltRangeM: boltRangeM(s),
     boltIntervalTicks: Math.max(6, Math.round((GODDESS.boltIntervalS * 60) / rate)),
     boltPierce: sumTo(TREE.radiance.pierce, rad),
     maxHp: Math.round(

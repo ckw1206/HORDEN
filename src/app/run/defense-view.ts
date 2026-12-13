@@ -17,8 +17,15 @@ export function buildDefenseView(sim: Sim): DefenseUiView | null {
   const tick = sim.world.tick;
   let lanes = 0;
   for (const l of plan.lanes) lanes |= 1 << l;
+  // A batch the round loop releases is written as spawn requests at the end of a tick and becomes
+  // enemies at the start of the next, so between ticks it is in neither `planned - released` nor
+  // `enemiesAlive`. Counting the queued requests keeps the number from dipping and coming back on
+  // every batch: it starts at the round's total and falls only as monsters die.
+  const queued = sim.spawnScratch.requests.count;
   const remaining =
-    s.phase === "ASSAULT" ? Math.max(0, s.planned - s.released) + enemiesAlive(sim.world) : 0;
+    s.phase === "ASSAULT"
+      ? Math.max(0, s.planned - s.released) + queued + enemiesAlive(sim.world)
+      : 0;
   return {
     phase: s.phase,
     round: s.round,
