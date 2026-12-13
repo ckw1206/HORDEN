@@ -132,6 +132,26 @@ function CloudCaptionText({
   return <>{state.signedIn ? cloudStrings(locale).caption : fallback}</>;
 }
 
+/** Shown in place of the Cloud save rows when this build has no backend configured. */
+export function CloudUnavailableRows({ locale }: { readonly locale: Locale }) {
+  const t = cloudStrings(locale);
+  return (
+    <section aria-labelledby="hz-cloud-heading" data-testid="cloud-unavailable">
+      <h3 id="hz-cloud-heading" className="hz-setting-label">
+        {t.heading}
+      </h3>
+      <div className="hz-setting">
+        <div className="hz-setting-text">
+          <p className="hz-help">{t.unavailable}</p>
+        </div>
+        <button type="button" className="hz-btn" disabled data-testid="cloud-sign-in-unavailable">
+          {t.signIn}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /** Sign-in or status, sync, delete, privacy: the whole Cloud save block of the Progress section. */
 export function CloudRows({
   port,

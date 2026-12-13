@@ -2,7 +2,14 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CloudConflictDialog, CloudRows, CLOUD_CATALOG, CLOUD_IDLE_STATE } from "@/ui/settings";
+import {
+  CloudConflictDialog,
+  CloudRows,
+  CloudUnavailableRows,
+  CLOUD_CATALOG,
+  CLOUD_IDLE_STATE,
+} from "@/ui/settings";
+import { BuildLabel, readBuildId } from "@/ui/shell/build-label";
 import type { CloudPort, CloudUiState } from "@/ui/settings";
 
 const port = (state: CloudUiState): CloudPort => ({
@@ -100,5 +107,25 @@ describe("SettingsCaption", () => {
     expect(render({ ...CLOUD_IDLE_STATE, signedIn: true })).toBe(
       "Saved on this device and in the cloud",
     );
+  });
+});
+
+describe("CloudUnavailableRows", () => {
+  it("shows a disabled sign-in and says why, in both languages", () => {
+    for (const locale of ["en-US", "zh-Hant-TW"] as const) {
+      const html = renderToStaticMarkup(<CloudUnavailableRows locale={locale} />);
+      expect(html).toContain('data-testid="cloud-sign-in-unavailable"');
+      expect(html).toContain("disabled");
+    }
+  });
+});
+
+describe("build label", () => {
+  it("prefers VITE_BUILD_ID, shortened, and renders it", () => {
+    expect(readBuildId({ VITE_BUILD_ID: " abcdef1234567890 " })).toBe("abcdef123456");
+    expect(renderToStaticMarkup(<BuildLabel id="abc1234" />)).toContain("abc1234");
+  });
+  it("falls back to a non-empty id", () => {
+    expect(readBuildId({}).length).toBeGreaterThan(0);
   });
 });
