@@ -28,6 +28,8 @@ function inventory(item: GearItemView): InventoryReadModel {
     emberShards: 0,
     aetherCores: 0,
     mendingSigils: 0,
+    wardenSeals: 0,
+    hardenedSeals: 0,
   };
 }
 

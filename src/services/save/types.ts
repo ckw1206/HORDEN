@@ -256,6 +256,10 @@ export interface InventoryDoc {
   materials: { ember_shard: number; aether_core: number };
   /** R-23.27 — Mending Sigils held; int `0..MATERIAL_STACK_MAX`. */
   mendingSigils: number;
+  /** R-23.37 — Warden Seals held; int `0..MATERIAL_STACK_MAX`. */
+  wardenSeals: number;
+  /** R-23.37 — Hardened Seals held; int `0..MATERIAL_STACK_MAX`. */
+  hardenedSeals: number;
   /** Items whose base or affix id the running content no longer knows; never shown, never counted, never written over (`12-save.md` §16.3). */
   quarantined: ItemRecord[];
 }

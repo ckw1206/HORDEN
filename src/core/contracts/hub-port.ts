@@ -103,6 +103,10 @@ export interface InventoryReadModel {
   readonly aetherCores: number;
   /** `R-23.27` — Mending Sigils held. */
   readonly mendingSigils: number;
+  /** `R-23.37` — Warden Seals held. */
+  readonly wardenSeals: number;
+  /** `R-23.37` — Hardened Seals held. */
+  readonly hardenedSeals: number;
 }
 
 /** `R-23.24` — what one upgrade attempt did. */

@@ -16,6 +16,7 @@ import {
   GEAR_AWAKEN_CAPS,
   GEAR_AWAKEN_COST,
   GEAR_AWAKEN_MAX,
+  GEAR_AWAKEN_SEALS,
   GEAR_UPGRADE_ODDS,
   GEAR_UPGRADE_RISK_FROM,
   GEAR_UPGRADE_RISK_MULT,
@@ -170,6 +171,14 @@ export function awakenCost(rarity: GearLevelled["rarity"], awakening: number): U
     aether_core: row.aether_core,
     gold: row.gold * GEAR_RARITY_COST_MULT[rarity],
   };
+}
+
+/** `R-23.37` — the seals awakening from ★`awakening` costs, or `null` past the last awakening. */
+export function awakenSealCost(
+  awakening: number,
+): { readonly warden: number; readonly hardened: number } | null {
+  const row = awakening < 0 ? undefined : GEAR_AWAKEN_SEALS[awakening];
+  return row === undefined ? null : { warden: row.warden, hardened: row.hardened };
 }
 
 /**

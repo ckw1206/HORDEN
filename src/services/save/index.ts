@@ -39,6 +39,7 @@ export { QUARANTINE_REASONS, type QuarantineReason } from "./quarantine";
 
 export { itemFitsSlot, salvageRefund, unequippedItems } from "./inventory";
 export { allocateTreeNode, resetSkillTree } from "./skill-tree";
+export { sealsForRun, type SealAward, type SealRunSetup } from "./seals";
 export { SETTLE_EPSILON, settledEssence } from "./stats";
 export type { TreeRefusal, TreeResult } from "./skill-tree";
 export type {

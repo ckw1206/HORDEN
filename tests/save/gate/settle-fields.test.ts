@@ -92,6 +92,8 @@ function sentinelProfile(): ProfileDoc {
       equipped: { archer: { gloves: 5 }, mage: {}, warrior: {} },
       materials: { ember_shard: 41, aether_core: 3 },
       mendingSigils: 0,
+      wardenSeals: 0,
+      hardenedSeals: 0,
       quarantined: [],
     },
     skillTrees: {

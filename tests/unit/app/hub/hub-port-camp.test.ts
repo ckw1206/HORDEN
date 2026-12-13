@@ -131,6 +131,18 @@ describe("awakening through the port (R-23.35)", () => {
     expect(live.seam.calls).toBe(0);
     for (const r of [below, top, live]) expect(r.changed).not.toHaveBeenCalled();
   });
+
+  it("R-23.37: a ★2 awakening short of Warden Seals is INSUFFICIENT_MATERIALS; held, it spends them", async () => {
+    const at14 = itemRecord(3, { upgradeLevel: 14, awakening: 1 });
+    const short = rig(gearDoc([at14], { ...rich, wardenSeals: 7 }));
+    expect(await short.port.awakenItem(3)).toEqual({ ok: false, reason: "INSUFFICIENT_MATERIALS" });
+    expect(short.changed).not.toHaveBeenCalled();
+    const held = rig(gearDoc([at14], { ...rich, wardenSeals: 8 }));
+    expect(await held.port.awakenItem(3)).toEqual({ ok: true });
+    const published = held.changed.mock.calls[0]![0];
+    expect(published.inventory).toMatchObject({ wardenSeals: 0, hardenedSeals: 0 });
+    expect(published.inventory.items[0]).toMatchObject({ uid: 3, awakening: 2 });
+  });
 });
 
 describe("refusals change nothing (R-23.1, R-23.6, R-23.7)", () => {

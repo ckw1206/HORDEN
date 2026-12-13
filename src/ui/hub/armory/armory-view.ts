@@ -11,6 +11,7 @@ import {
   affixById,
   baseItemById,
   GEAR_AWAKEN_MAX,
+  awakenSealCost,
   INVENTORY_CAPACITY,
   itemStatEntries,
   levelCapOf,
@@ -160,6 +161,10 @@ export interface ArmoryView {
   readonly cores: string;
   /** `R-23.27` — Mending Sigils held. */
   readonly sigils: string;
+  /** `R-23.37` — Warden Seals held. */
+  readonly wardenSeals: string;
+  /** `R-23.37` — Hardened Seals held. */
+  readonly hardenedSeals: string;
   readonly card: ArmoryCardView | null;
 }
 
@@ -357,11 +362,29 @@ function cardOf(
   const floor = resetFloorOf(item.awakening);
   const awCost = maxed ? awakenCostOf(item) : null;
   const awShort = awCost === null ? null : shortfallOf(awCost, held);
+  // R-23.37: the seals this awakening also takes; a shortfall in them is named after the materials.
+  const awSeals = awCost === null ? null : awakenSealCost(item.awakening);
+  const sealParts: string[] = [];
+  const sealShort: string[] = [];
+  if (awSeals !== null) {
+    const pairs = [
+      [awSeals.warden, profile.inventory.wardenSeals, t.wardenSeals],
+      [awSeals.hardened, profile.inventory.hardenedSeals, t.hardenedSeals],
+    ] as const;
+    for (const [need, have, what] of pairs) {
+      if (need <= 0) continue;
+      sealParts.push(`${formatNumber(need, locale)} ${what}`);
+      if (have < need)
+        sealShort.push(fill(t.moreOf, { amount: formatNumber(need - have, locale), what }));
+    }
+  }
   const awReason = item.broken
     ? t.awakenBroken
-    : awShort === null
-      ? null
-      : shortfallText(awShort, t, locale);
+    : awShort !== null
+      ? shortfallText(awShort, t, locale)
+      : sealShort.length > 0
+        ? fill(t.need, { list: sealShort.join(t.and) })
+        : null;
   const sigilsHeld = profile.inventory.mendingSigils;
   const rrCost = rerollCostOf(item);
   const rrShort = shortfallOf(rrCost, held);
@@ -402,9 +425,12 @@ function cardOf(
             enabled: awReason === null,
             label: t.awaken,
             reason: awReason,
-            amountText: `${gearAmountsText(awCost, locale)} · ${fill(t.awakenLine, {
-              cap: levelCapOf(item.awakening + 1),
-            })}`,
+            amountText: `${[gearAmountsText(awCost, locale), ...sealParts].join(" · ")} · ${fill(
+              t.awakenLine,
+              {
+                cap: levelCapOf(item.awakening + 1),
+              },
+            )}`,
           },
     equippedHere,
     lines,
@@ -548,6 +574,8 @@ export function buildArmoryView(
     shards: formatNumber(profile.inventory.emberShards, locale),
     cores: formatNumber(profile.inventory.aetherCores, locale),
     sigils: formatNumber(profile.inventory.mendingSigils, locale),
+    wardenSeals: formatNumber(profile.inventory.wardenSeals, locale),
+    hardenedSeals: formatNumber(profile.inventory.hardenedSeals, locale),
     card: selected === undefined ? null : cardOf(selected, profile, state, t, locale),
   };
 }

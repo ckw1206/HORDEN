@@ -160,6 +160,24 @@ export function validateChallengeCatalog(
         message: `must be a whole number ≥ 0, got ${sigils}`,
       });
     }
+    const seals = def.hardenedSeals;
+    if (seals !== undefined && !(Number.isInteger(seals) && seals >= 0)) {
+      out.push({
+        file,
+        field: "hardenedSeals",
+        ruleId: "R-23.37",
+        message: `must be a whole number ≥ 0, got ${seals}`,
+      });
+    }
+    const forced = def.forcedDifficulty;
+    if (forced !== undefined && !(["Easy", "Normal", "Hard"] as unknown[]).includes(forced)) {
+      out.push({
+        file,
+        field: "forcedDifficulty",
+        ruleId: "R-23.38",
+        message: `must be Easy, Normal or Hard, got ${String(forced)}`,
+      });
+    }
     if (def.modifiers.length === 0) {
       out.push({ file, field: "modifiers", ruleId: "R-1.17", message: "lists no modifier" });
     }

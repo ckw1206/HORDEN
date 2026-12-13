@@ -24,6 +24,9 @@ export {
   GEAR_AWAKEN_CAPS,
   GEAR_AWAKEN_COST,
   GEAR_AWAKEN_MAX,
+  GEAR_AWAKEN_SEALS,
+  HARDENED_SEALS_PER_HARD_VICTORY,
+  WARDEN_SEALS_PER_VICTORY,
   UPGRADE_SHARD_BASE,
   UPGRADE_SHARD_STEP,
   UPGRADE_CORE_FROM_LEVEL,
@@ -92,6 +95,7 @@ export { MATERIALS, MATERIAL_IDS } from "./materials";
 export {
   affixById,
   awakenCost,
+  awakenSealCost,
   baseItemById,
   entryModeOf,
   implicitKey,

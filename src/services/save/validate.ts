@@ -467,6 +467,8 @@ const INVENTORY_DECLARED = [
   "equipped",
   "materials",
   "mendingSigils",
+  "wardenSeals",
+  "hardenedSeals",
   "quarantined",
 ] as const;
 const ITEM_DECLARED = [
@@ -802,12 +804,19 @@ function buildInventoryDoc(raw: Record<string, unknown>, repairs: SaveRepair[]):
     repairs,
   );
 
+  // — wardenSeals, hardenedSeals: R-23.37 —
+  const sealRule = { int: true, min: 0, max: MATERIAL_STACK_MAX, default: 0, rule: "R-23.37" };
+  const wardenSeals = repairNumericField("inventory", raw, "wardenSeals", sealRule, repairs);
+  const hardenedSeals = repairNumericField("inventory", raw, "hardenedSeals", sealRule, repairs);
+
   const entries: [string, unknown][] = [
     ["nextItemUid", nextItemUid],
     ["items", items],
     ["equipped", Object.fromEntries(equippedEntries)],
     ["materials", materials],
     ["mendingSigils", mendingSigils],
+    ["wardenSeals", wardenSeals],
+    ["hardenedSeals", hardenedSeals],
     ["quarantined", quarantined],
   ];
   collectUnknownKeys(raw, INVENTORY_DECLARED, entries);

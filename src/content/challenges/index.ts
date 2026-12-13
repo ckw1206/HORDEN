@@ -14,6 +14,7 @@ import { gauntlet } from "./gauntlet";
 import { glassJaw } from "./glass-jaw";
 import { ironDiet } from "./iron-diet";
 import { noHealing } from "./no-healing";
+import { provingGrounds } from "./proving-grounds";
 import { puffedUp } from "./puffed-up";
 import { foldChallenge, NO_CHALLENGE } from "./resolve";
 import { shyGems } from "./shy-gems";
@@ -34,10 +35,13 @@ export { foldChallenge, NO_CHALLENGE } from "./resolve";
 export {
   BRUTAL_ENEMY_DAMAGE_MULT,
   BRUTAL_REWARD_MULT,
+  GAUNTLET_HARDENED_SEALS,
   GAUNTLET_REWARD_MULT,
   GAUNTLET_VICTORY_SIGILS,
   GLASS_JAW_MAX_HEALTH_MULT,
   NO_HEALING_MULT,
+  PROVING_GROUNDS_HARDENED_SEALS,
+  PROVING_GROUNDS_REWARD_MULT,
   PUFFED_UP_RENDER_SCALE,
   SHY_GEMS_FLEE_RADIUS_MULT,
   SHY_GEMS_FLEE_SPEED_MPS,
@@ -62,6 +66,7 @@ export const CHALLENGE_SOURCES: readonly ChallengeSource[] = [
   { file: "content/challenges/brutal-challenge.ts", def: brutalChallenge },
   { file: "content/challenges/swarm-challenge.ts", def: swarmChallenge },
   { file: "content/challenges/gauntlet.ts", def: gauntlet },
+  { file: "content/challenges/proving-grounds.ts", def: provingGrounds },
 ];
 
 assertValidChallengeCatalog(CHALLENGE_MODIFIER_SOURCES, CHALLENGE_SOURCES);
@@ -86,4 +91,10 @@ export function resolveChallenge(challengeId: string | undefined): ResolvedChall
     if (def.id === challengeId) return foldChallenge(def, CHALLENGE_MODIFIER_DEFS);
   }
   throw new Error(`unknown challenge "${challengeId}" (R-1.17)`);
+}
+
+/** The registered challenge `challengeId`, or `undefined` for none or an unknown id. */
+export function challengeById(challengeId: string | undefined): ChallengeDef | undefined {
+  if (challengeId === undefined) return undefined;
+  return CHALLENGE_DEFS.find((def) => def.id === challengeId);
 }

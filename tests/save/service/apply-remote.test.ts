@@ -6,7 +6,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SAVE_LOCAL_KEY, readRecord } from "@/services/save/storage";
-import { V18_PAYLOAD, envelopeText, freshIndexedDb, goldenText, plant, quietService } from "./env";
+import { V19_PAYLOAD, envelopeText, freshIndexedDb, goldenText, plant, quietService } from "./env";
 import type { CloudSaveStore } from "@/services/cloud";
 import type { ProfileDoc } from "@/services/save/types";
 
@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 function withEssence(n: number): string {
-  const p = structuredClone(V18_PAYLOAD) as ProfileDoc;
+  const p = structuredClone(V19_PAYLOAD) as ProfileDoc;
   p.currency.essenceBalance = n;
   return envelopeText(p, { saveVersion: "1.8" });
 }
@@ -45,7 +45,7 @@ describe("SaveService.applyRemote", () => {
       applied: false,
       reason: "invalid",
     });
-    const newer = envelopeText(V18_PAYLOAD, { saveVersion: "99.0" });
+    const newer = envelopeText(V19_PAYLOAD, { saveVersion: "99.0" });
     expect(await service.applyRemote("profile", "", newer)).toEqual({
       applied: false,
       reason: "newer",
