@@ -170,6 +170,8 @@ function createHarness(
     failRenderer?: boolean;
     /** The window the run-start floor reads (`R-1.22`); the minimum supported viewport by default. */
     viewport?: { width: number; height: number };
+    /** Signed in to cloud save when a run ends. */
+    signedIn?: boolean;
   } = {},
 ) {
   const save = options.save ?? createFakeSave();
@@ -188,6 +190,7 @@ function createHarness(
 
   const controller: AppController = createAppController({
     save,
+    ...(options.signedIn === undefined ? {} : { signedIn: () => options.signedIn === true }),
     createRenderer: () => {
       if (options.failRenderer === true) throw new Error("WebGL unavailable");
       const renderer = {
@@ -400,6 +403,18 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     await flush();
     const lifecycle = h.controller.activeRun()!;
     expect(lifecycle.persistence().loot).toBe(loot);
+  });
+
+  it("a run that ends signed in to cloud save tells the results screen, so no device-only line shows", async () => {
+    for (const signedIn of [true, false]) {
+      const h = createHarness({ signedIn });
+      await h.walkToModeSelect("emberling", "classic");
+      h.begin();
+      h.run(3);
+      h.endRun();
+      await flush();
+      expect(h.controller.activeRun()!.persistence().cloud).toBe(signedIn ? true : undefined);
+    }
   });
 
   it("quitting to Camp after the run ends returns the saved profile, rank and Essence both written", async () => {

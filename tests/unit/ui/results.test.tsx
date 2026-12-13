@@ -37,6 +37,13 @@ const rootHtml = (store: ReturnType<typeof createRunUiStore>, reduceMotion = tru
 
 const GUEST: ResultsPersistence = { guest: true, saving: false, kept: false };
 
+/** The markup of the list carrying `testId`, up to its closing tag; empty when absent. */
+const section = (html: string, testId: string): string => {
+  const start = html.indexOf(`data-testid="${testId}"`);
+  if (start < 0) return "";
+  return html.slice(start, start + html.slice(start).search(/<\/(dl|ul)>/));
+};
+
 function screen(
   over: Partial<RunResultSummary> = {},
   opts: {
@@ -416,6 +423,14 @@ describe("guest path (08 §2.5.5): the run saves itself, with no Keep progress? 
     expect(kept.html).toContain(RESULTS_EXTRA_STRINGS.kept);
   });
 
+  it("a signed-in player is not told the rank stayed on this device, only that progress was kept", () => {
+    const cloud: ResultsPersistence = { ...GUEST, cloud: true };
+    expect(screen({}, { persistence: cloud }).html).not.toContain("results-rank-kept");
+    const kept = screen({}, { persistence: { ...cloud, kept: true } }).html;
+    expect(kept).not.toContain("kept on this device");
+    expect(kept).toContain(RESULTS_EXTRA_STRINGS.kept);
+  });
+
   it("the stress scene says nothing was saved and never claims the rank was kept (D-557)", () => {
     const { html } = screen({}, { persistence: { ...GUEST, stressScene: true } });
     expect(html).toContain("results-modified");
@@ -531,6 +546,29 @@ describe("F5 recap (UI v2 §5.7)", () => {
     expect(view.recap[0]?.name).toBe("Cinder Bolt");
   });
 
+  it("groups the picks by upgrade with how often and the level reached, and folds the full order", () => {
+    const picks = ["a", "b", "c", "a", "b", "a", "a"].map((id, i) => ({
+      ...pick(id),
+      newLevel: i + 1,
+    }));
+    const view = buildResultsView(summary, picks, copy);
+    expect(view.recapGroups.map((g) => [g.name, g.count, g.level])).toEqual([
+      ["Cinder Bolt", 4, 7],
+      ["Flame Nova", 2, 5],
+      ["tempered force", 1, 3],
+    ]);
+    const html = plain(
+      renderToString(
+        <ResultsScreenView view={view} actions={createResultsActions(fakeBridge())} />,
+      ),
+    );
+    expect(section(html, "results-picks-groups")).toContain("×4");
+    // The full order sits in a closed fold: a <details> with no open attribute.
+    expect(html).toMatch(/<details class="hz-results-details" data-testid="results-picks-order">/);
+    expect(html).toContain("Picks in order");
+    expect(resultsStrings("zh-Hant-TW").buildHeading).toBe("選取");
+  });
+
   it("an empty build says so", () => {
     const html = plain(
       renderToString(
@@ -541,6 +579,25 @@ describe("F5 recap (UI v2 §5.7)", () => {
       ),
     );
     expect(html).toContain("No picks this run");
+  });
+});
+
+describe("leaderboard rank (17 §15.5)", () => {
+  it("shows nothing for a run that was not submitted", () => {
+    expect(section(screen().html, "results-rank")).toBe("");
+  });
+
+  it("says Checking while the server replays the run, then the place once verified", () => {
+    const checking = screen({}, { persistence: { ...GUEST, rank: { status: "queued" } } }).html;
+    expect(section(checking, "results-rank")).toContain("Checking…");
+    const ranked = screen(
+      {},
+      { persistence: { ...GUEST, rank: { status: "verified", place: 12 } } },
+    ).html;
+    expect(section(ranked, "results-rank")).toContain("Your place");
+    expect(section(ranked, "results-rank")).toContain("#12");
+    const refused = screen({}, { persistence: { ...GUEST, rank: { status: "rejected" } } }).html;
+    expect(section(refused, "results-rank")).toContain("Not accepted");
   });
 });
 

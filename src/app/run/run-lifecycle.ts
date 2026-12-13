@@ -28,7 +28,7 @@ import type { TreeAllocation } from "@/content/skill-trees";
 import type { ContentRegistry } from "@/content/registry";
 import type { SettingsModel } from "@/core/contracts";
 import type { RunResult, Sim } from "@/sim";
-import type { ResultsLootSettle, ResultsPersistence } from "@/ui/overlays";
+import type { ResultsLootSettle, ResultsPersistence, ResultsRank } from "@/ui/overlays";
 import { createRunUiStore, type RunUiStore } from "@/ui";
 import { createRunSim, loadRunContent } from "./create-run-sim";
 import { createRunDriver, type RunDriverDeps } from "./run-driver";
@@ -91,9 +91,12 @@ export interface RunLifecycleDeps extends Pick<
   readonly build?: string;
   /**
    * Called once when an unmodified run ends and its tape is ready. Absent, runs are not
-   * recorded at all (no allocation for a recorder that nobody reads).
+   * recorded at all (no allocation for a recorder that nobody reads). `onRank` reports where the
+   * run stands on its board, each time that changes, for the results screen.
    */
-  readonly onRunRecorded?: (run: RecordedRun) => void;
+  readonly onRunRecorded?: (run: RecordedRun, onRank: (rank: ResultsRank) => void) => void;
+  /** True while the player is signed in to cloud save; read as the run ends. */
+  readonly signedIn?: () => boolean;
 }
 
 /** One run route's controller. */
@@ -142,6 +145,10 @@ interface RunState {
   balance: number | undefined;
   /** What the loot credit did at the caps (`R-23.8`, `R-23.17`); unknown until the conversion commits. */
   loot: ResultsLootSettle | undefined;
+  /** Signed in to cloud save when the run ended. */
+  cloud: boolean;
+  /** The run's leaderboard submission; unknown until it is submitted. */
+  rank: ResultsRank | undefined;
 }
 
 /** What `start` fixed for this route: the setup the driver rebuilds from on every Retry. */
@@ -187,7 +194,9 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       next.saving === persistence.saving &&
       next.kept === persistence.kept &&
       next.balance === persistence.balance &&
-      next.loot === persistence.loot
+      next.loot === persistence.loot &&
+      next.cloud === persistence.cloud &&
+      next.rank === persistence.rank
     ) {
       return;
     }
@@ -204,6 +213,8 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       kept: state.keep === "kept",
       ...(state.balance === undefined ? {} : { balance: state.balance }),
       ...(state.loot === undefined ? {} : { loot: state.loot }),
+      ...(state.cloud ? { cloud: true } : {}),
+      ...(state.rank === undefined ? {} : { rank: state.rank }),
     });
   }
 
@@ -264,6 +275,8 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       keep: "idle",
       balance: undefined,
       loot: undefined,
+      cloud: false,
+      rank: undefined,
     };
     setPersistence(GUEST_IDLE);
     return sim;
@@ -278,14 +291,20 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     try {
       const tape = await driver.finishRecording();
       if (tape === null || isRunModified() || run !== state) return;
-      deps.onRunRecorded({
-        tape,
-        result,
-        setup,
-        seed: state.seed,
-        contentVersion: (deps.content ?? loadRunContent()).contentVersion,
-        hasBuild,
-      });
+      deps.onRunRecorded(
+        {
+          tape,
+          result,
+          setup,
+          seed: state.seed,
+          contentVersion: (deps.content ?? loadRunContent()).contentVersion,
+          hasBuild,
+        },
+        (rank) => {
+          state.rank = rank;
+          publish(state);
+        },
+      );
     } catch {
       // A tape that cannot be built is a run that is not ranked; the run itself is unaffected.
     }
@@ -384,6 +403,10 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     if (frozen === null) return;
     live.result = frozen;
     live.rankStarted = true;
+    if (deps.signedIn?.() === true) {
+      live.cloud = true;
+      publish(live);
+    }
     void offerRecording(live, frozen);
     // Every end path saves the run on its own: rank first, then the account half (no prompt).
     queueMicrotask(() => {

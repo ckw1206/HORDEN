@@ -264,7 +264,7 @@ export function HubScreens({
         />
       ) : null}
       {tab === "statistics" && state.profile !== null ? (
-        <StatisticsScreen statistics={state.profile.statistics} locale={locale} />
+        <StatisticsScreen statistics={state.profile.statistics} locale={locale} cloud={cloud} />
       ) : null}
       {cloud === undefined ? null : <CloudConflictDialog port={cloud} locale={locale} />}
       {tab === "settings" ? (

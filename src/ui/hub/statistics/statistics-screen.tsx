@@ -7,6 +7,7 @@
 
 import type { StatisticsReadModel } from "@/core/contracts";
 import { DEFAULT_LOCALE, Glyph, type Locale } from "../../root/kit";
+import { SettingsCaption, type CloudPort } from "../../settings";
 import { statisticsStrings } from "./statistics-strings";
 import { buildStatisticsRows } from "./statistics-view";
 
@@ -15,12 +16,15 @@ export interface StatisticsScreenProps {
   readonly locale?: Locale;
   /** The tab has no history (UI v2 §5.3); a Back control renders only when a host asks. */
   readonly onBack?: () => void;
+  /** Cloud save; while signed in the caption says the profile syncs, not "this device". */
+  readonly cloud?: CloudPort | undefined;
 }
 
 export function StatisticsScreen({
   statistics,
   locale = DEFAULT_LOCALE,
   onBack,
+  cloud,
 }: StatisticsScreenProps) {
   const strings = statisticsStrings(locale);
   const rows = buildStatisticsRows(statistics, locale);
@@ -38,7 +42,12 @@ export function StatisticsScreen({
             {strings.heading}
           </h1>
           <span className="hz-window-caption" data-testid="statistics-caption">
-            {strings.caption}
+            <SettingsCaption
+              port={cloud}
+              locale={locale}
+              fallback={strings.caption}
+              signedIn={strings.captionCloud}
+            />
           </span>
         </header>
         <dl className="hz-window-body hz-stat-grid" data-testid="statistics-rows">

@@ -26,6 +26,7 @@ import {
 import { createAppController, type AppControllerDeps } from "./app-controller";
 import { startCloudSave } from "@/app/cloud";
 import type { RecordedRun } from "@/app/run";
+import type { ResultsRank } from "@/ui/overlays";
 import { readCloudConfig } from "@/services/cloud";
 import { createAudioHost } from "./audio-host";
 import { mountNotices } from "./notices";
@@ -130,7 +131,11 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
     build: viteEnv["VITE_BUILD_ID"] ?? "dev",
     ...(readCloudConfig(viteEnv) === undefined
       ? {}
-      : { onRunRecorded: (run: RecordedRun) => cloud?.offerRun(run) }),
+      : {
+          onRunRecorded: (run: RecordedRun, onRank: (rank: ResultsRank) => void) =>
+            cloud?.offerRun(run, onRank),
+          signedIn: () => cloud?.getState().signedIn === true,
+        }),
     onForgeResult: (result) => audio.playForge(result),
     createRunSurface: () => createRunSurface(root, () => cloud?.chat),
     readViewport: () => {

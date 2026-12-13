@@ -105,31 +105,30 @@ export function StartCloudEntry({
   );
 }
 
-/** The settings header's caption: the device-only line, or the cloud line while signed in. */
-export function SettingsCaption({
-  port,
-  locale,
-  fallback,
-}: {
-  readonly port: CloudPort | undefined;
+interface CaptionProps {
   readonly locale: Locale;
   readonly fallback: string;
-}) {
-  if (port === undefined) return <>{fallback}</>;
-  return <CloudCaptionText port={port} locale={locale} fallback={fallback} />;
+  /** The line while signed in; the cloud caption when absent. */
+  readonly signedIn?: string;
+}
+
+/** A header caption: the device-only line, or the cloud line while signed in. */
+export function SettingsCaption({
+  port,
+  ...props
+}: CaptionProps & { readonly port: CloudPort | undefined }) {
+  if (port === undefined) return <>{props.fallback}</>;
+  return <CloudCaptionText port={port} {...props} />;
 }
 
 function CloudCaptionText({
   port,
   locale,
   fallback,
-}: {
-  readonly port: CloudPort;
-  readonly locale: Locale;
-  readonly fallback: string;
-}) {
+  signedIn,
+}: CaptionProps & { readonly port: CloudPort }) {
   const state = useCloudState(port);
-  return <>{state.signedIn ? cloudStrings(locale).caption : fallback}</>;
+  return <>{state.signedIn ? (signedIn ?? cloudStrings(locale).caption) : fallback}</>;
 }
 
 /** Shown in place of the Cloud save rows when this build has no backend configured. */

@@ -3560,3 +3560,9 @@
 - **Owner setup:** firewall ports, certificate directory, `TURN_SECRET` and `TURN_URLS`, and deploying the function: `backend/README.md` "Co-op relay".
 - **Reversal:** revert the commit; co-op would again expose IPs, so also restore the old privacy sentence.
 
+## D-691: The results screen speaks for a signed-in player, shows the board place and groups the picks
+
+- **Date:** 2026-12-13. **Source:** owner feedback (Kyle) on the results screen (結算) and Statistics (統計). **Amends:** `08` §2.5.5 (C3 shows only while signed out), UI v2 §5.7 (F5 recap) and D-676's pick list.
+- **Decision:** signed in to cloud save, the results screen drops C3 (the rank stays synced, not on this device alone) and keeps "Progress kept"; the Statistics caption reads "Profile · Cloud save" / 「個人檔案 · 雲端存檔」 instead of "Profile · This device". A run the leaderboard took shows one "Your place" row in This run: the board's own "Checking…" while the server replays it, `#N` (the player's place on that run's board, `myRank`) once verified, or the board's word for a refusal. A run that was not submitted (signed out, not rankable) shows no row. The picks are grouped by upgrade in first-pick order (×count, highest level), and D-676's numbered full order sits in a closed `<details>` under them.
+- **Wiring:** `RunLifecycleDeps` gains `signedIn` (read as the run ends, published as `ResultsPersistence.cloud`) and `onRunRecorded` gains an `onRank` callback; the leaderboard controller reports queued, the verdict and then the place. No sim, save or server change.
+- **Reversal:** revert the commit.

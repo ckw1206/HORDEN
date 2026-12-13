@@ -27,6 +27,7 @@ import {
   type SubmissionView,
 } from "@/ui/settings";
 import type { Locale } from "@/ui/root/kit";
+import type { ResultsRank } from "@/ui/overlays";
 import type { RecordedRun } from "../run/run-lifecycle";
 
 const AUTO_KEY = "horden-lb-auto";
@@ -50,8 +51,11 @@ export interface LeaderboardControllerDeps {
 }
 
 export interface LeaderboardController extends LeaderboardPort {
-  /** Submit a finished run if the player has joined, is signed in and has not turned it off. */
-  offerRun(run: RecordedRun): void;
+  /**
+   * Submit a finished run if the player has joined, is signed in and has not turned it off.
+   * `onRank` hears where a submitted run stands: checking, the verdict, then the player's place.
+   */
+  offerRun(run: RecordedRun, onRank?: (rank: ResultsRank) => void): void;
   dispose(): void;
 }
 
@@ -201,8 +205,38 @@ export function createLeaderboardController(
     () => undefined,
   );
 
+  /** The run's own board: its verdict lands there. */
+  const runBoard = (run: RecordedRun): BoardQuery => ({
+    mode: run.setup.mode === "classic" ? "classic" : "survival",
+    creatureId: run.setup.creatureId,
+    difficulty: run.setup.difficulty,
+    contentVersion: run.contentVersion,
+  });
+
+  /** Report a verdict; a verified run also reports the player's place on the run's board. */
+  function reportVerdict(
+    status: SubmissionView,
+    board: BoardQuery,
+    onRank: ((rank: ResultsRank) => void) | undefined,
+  ): void {
+    if (onRank === undefined) return;
+    onRank({ status });
+    if (status !== "verified" || lb === undefined) return;
+    void lb.myRank(board).then(
+      (mine) => {
+        if (mine !== null && !disposed) onRank({ status, place: mine.rank });
+      },
+      () => undefined,
+    );
+  }
+
   /** Poll a queued run until the server has a verdict, then tell the player. */
-  function watch(id: string, attempt = 0): void {
+  function watch(
+    id: string,
+    board: BoardQuery,
+    onRank?: (rank: ResultsRank) => void,
+    attempt = 0,
+  ): void {
     if (lb === undefined || disposed) return;
     const handle = setTimer(() => {
       timers.delete(handle);
@@ -212,6 +246,7 @@ export function createLeaderboardController(
           set({ recent: list.map(submissionView) });
           const mine = list.find((s) => s.id === id);
           if (mine !== undefined && TERMINAL.includes(mine.status)) {
+            reportVerdict(viewStatus(mine.status), board, onRank);
             const t = leaderboardStrings(deps.locale());
             deps.notify(
               mine.status === "verified"
@@ -222,23 +257,25 @@ export function createLeaderboardController(
             );
             if (mine.status === "verified") void loadBoard();
           } else if (attempt + 1 < VERDICT_POLL_LIMIT) {
-            watch(id, attempt + 1);
+            watch(id, board, onRank, attempt + 1);
           }
         },
         () => {
-          if (attempt + 1 < VERDICT_POLL_LIMIT) watch(id, attempt + 1);
+          if (attempt + 1 < VERDICT_POLL_LIMIT) watch(id, board, onRank, attempt + 1);
         },
       );
     }, VERDICT_POLL_MS);
     timers.add(handle);
   }
 
-  async function submit(run: RecordedRun): Promise<void> {
+  async function submit(run: RecordedRun, onRank?: (rank: ResultsRank) => void): Promise<void> {
     if (lb === undefined) return;
     const t = leaderboardStrings(deps.locale());
+    onRank?.({ status: "queued" });
     try {
       const result = await lb.submit(toBase64(run.tape.blob), buildClaim(run));
       if (result.status === "rejected") {
+        onRank?.({ status: result.reason === "not-ranked" ? "rejected" : "error" });
         deps.notify(
           result.reason === "rate-limited" ||
             result.reason === "too-many-pending" ||
@@ -253,9 +290,11 @@ export function createLeaderboardController(
       }
       deps.notify(t.noticeQueued);
       void loadProfileAndRecent();
-      if (result.status === "queued") watch(result.id);
+      // A duplicate is the same run sent again: its verdict is read the same way.
+      watch(result.id, runBoard(run), onRank);
     } catch (error) {
       deps.log?.({ where: "leaderboard", submitFailed: String(error) });
+      onRank?.({ status: "error" });
       deps.notify(t.noticeFailed);
     }
   }
@@ -326,11 +365,11 @@ export function createLeaderboardController(
       }
       set({ autoSubmit: on });
     },
-    offerRun(run) {
+    offerRun(run, onRank) {
       if (lb === undefined || disposed) return;
       if (!state.signedIn || state.displayName === null || !autoSubmit) return;
       if (!isRankable(run)) return;
-      void submit(run);
+      void submit(run, onRank);
     },
     dispose() {
       disposed = true;
