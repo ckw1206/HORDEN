@@ -73,8 +73,9 @@ import {
   affixById,
   baseItemById,
   GEAR_AFFIX_ROLL_MIN,
-  GEAR_UPGRADE_MAX,
+  GEAR_AWAKEN_MAX,
   GOLD_BALANCE_MAX,
+  levelCapOf,
   MATERIAL_STACK_MAX,
 } from "@/content/gear";
 import { CLASS_IDS, GEAR_RARITIES, GEAR_SLOTS, type GearRarity } from "@/content/keys";
@@ -477,6 +478,7 @@ const ITEM_DECLARED = [
   "spent",
   "rerolls",
   "attempts",
+  "awakening",
   "broken",
 ] as const;
 const AFFIX_DECLARED = ["affixId", "q"] as const;
@@ -557,11 +559,18 @@ function buildItemRecord(raw: unknown, path: string, repairs: SaveRepair[]): Ite
     return Object.fromEntries(entries) as { affixId: string; q: number };
   });
 
+  const awakening = repairNumericField(
+    path,
+    raw,
+    "awakening",
+    { int: true, min: 0, max: GEAR_AWAKEN_MAX, default: 0, rule: "R-23.35" },
+    repairs,
+  );
   const upgradeLevel = repairNumericField(
     path,
     raw,
     "upgradeLevel",
-    { int: true, min: 0, max: GEAR_UPGRADE_MAX[rarity as GearRarity], default: 0, rule: "R-23.6" },
+    { int: true, min: 0, max: levelCapOf(awakening as number), default: 0, rule: "R-23.6" },
     repairs,
   );
   const rerolls = repairNumericField(`${path}`, raw, "rerolls", openCount("R-23.20"), repairs);
@@ -608,6 +617,7 @@ function buildItemRecord(raw: unknown, path: string, repairs: SaveRepair[]): Ite
     ["spent", spent],
     ["rerolls", rerolls],
     ["attempts", attempts],
+    ["awakening", awakening],
     ["broken", broken],
   ];
   collectUnknownKeys(raw, ITEM_DECLARED, entries);

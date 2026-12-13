@@ -85,6 +85,7 @@ function sentinelProfile(): ProfileDoc {
           spent: { ember_shard: 8, aether_core: 0, gold: 45 },
           rerolls: 1,
           attempts: 0,
+          awakening: 0,
           broken: false,
         },
       ],

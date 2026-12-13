@@ -46,6 +46,7 @@ export interface ArmoryActions {
   readonly onEquip: (uid: number) => void;
   readonly onUnequip: (slot: GearSlot) => void;
   readonly onUpgrade: (uid: number) => void;
+  readonly onAwaken: (uid: number) => void;
   readonly onRepair: (uid: number) => void;
   readonly onSelectAffix: (index: number) => void;
   readonly onReroll: (uid: number) => void;
@@ -469,6 +470,15 @@ export function ArmoryTabView({
                     <span className="hz-tag">{card.weaponWord}</span>
                   )}
                   <span className="hz-tag">{card.levelText}</span>
+                  <span
+                    className="hz-tag hz-armory-stars"
+                    data-testid="armory-stars"
+                    data-stars={card.awakening}
+                    aria-label={card.starsText}
+                    title={card.starsText}
+                  >
+                    {card.starsMark}
+                  </span>
                   <span className="hz-tag" data-testid="armory-rerolls">
                     {card.rerollsText}
                   </span>
@@ -542,6 +552,15 @@ export function ArmoryTabView({
                     pending={pending}
                     onClick={() => actions.onUpgrade(card.uid)}
                   />
+                  {card.awaken === null ? null : (
+                    <Action
+                      id="awaken"
+                      action={card.awaken}
+                      pending={pending}
+                      variant="primary"
+                      onClick={() => actions.onAwaken(card.uid)}
+                    />
+                  )}
                   {card.repair === null ? null : (
                     <Action
                       id="repair"
@@ -594,7 +613,13 @@ export function ArmoryTabView({
 export interface ArmoryProps {
   readonly port: Pick<
     HubPort,
-    "equipItem" | "upgradeItem" | "repairItem" | "rerollAffix" | "salvageItem" | "readProfile"
+    | "equipItem"
+    | "upgradeItem"
+    | "awakenItem"
+    | "repairItem"
+    | "rerollAffix"
+    | "salvageItem"
+    | "readProfile"
   >;
   readonly profile: ProfileReadModel;
   /** The class the tab opens on: the highlighted creature's class (`08` §16.2). */
@@ -648,6 +673,7 @@ export function Armory({
         onEquip: (uid) => void commit(() => state.equip(uid)),
         onUnequip: (slot) => void commit(() => state.unequip(slot)),
         onUpgrade: (uid) => void commit(() => state.upgrade(uid)),
+        onAwaken: (uid) => void commit(() => state.awaken(uid)),
         onRepair: (uid) => void commit(() => state.repair(uid)),
         onSelectAffix: state.selectAffix,
         onReroll: (uid) => void commit(() => state.reroll(uid)),

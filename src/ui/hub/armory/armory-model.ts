@@ -7,6 +7,7 @@
  */
 
 import {
+  awakenCost,
   GEAR_SALVAGE_CORES,
   GEAR_SALVAGE_SHARDS,
   REROLL_SHARDS,
@@ -30,9 +31,20 @@ export function balancesOf(inventory: InventoryReadModel, goldBalance: number): 
   };
 }
 
-/** `R-23.6` — the cost of the next upgrade step, or `null` at the rarity's maximum. */
+/** `R-23.6` — the cost of the next upgrade step, or `null` at the item's level cap (`R-23.35`). */
 export function upgradeCostOf(item: GearItemView): Amounts | null {
-  const step = upgradeCost(item.rarity, item.upgradeLevel);
+  const step = upgradeCost(item.rarity, item.upgradeLevel, item.awakening);
+  if (step === null) return null;
+  return {
+    ember_shard: step.ember_shard,
+    aether_core: step.aether_core,
+    gold: Math.ceil(step.gold),
+  };
+}
+
+/** `R-23.35` — the cost of the item's next awakening, or `null` past the last star. */
+export function awakenCostOf(item: GearItemView): Amounts | null {
+  const step = awakenCost(item.rarity, item.awakening);
   if (step === null) return null;
   return {
     ember_shard: step.ember_shard,

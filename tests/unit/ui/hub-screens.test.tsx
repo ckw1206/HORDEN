@@ -148,6 +148,7 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     writeSettings: vi.fn(),
     equipItem: vi.fn(() => Promise.resolve({ ok: true as const })),
     upgradeItem: vi.fn(() => Promise.resolve({ ok: true as const })),
+    awakenItem: vi.fn(() => Promise.resolve({ ok: true as const })),
     repairItem: vi.fn(() => Promise.resolve({ ok: true as const })),
     rerollAffix: vi.fn(() => Promise.resolve({ ok: true as const })),
     salvageItem: vi.fn(() => Promise.resolve({ ok: true as const })),

@@ -58,6 +58,7 @@ const ACTIONS: ArmoryActions = {
   onEquip: NOOP,
   onUnequip: NOOP,
   onUpgrade: NOOP,
+  onAwaken: NOOP,
   onRepair: NOOP,
   onSelectAffix: NOOP,
   onReroll: NOOP,

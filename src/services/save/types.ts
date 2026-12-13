@@ -228,7 +228,7 @@ export interface ItemRecord {
   uid: number;
   baseId: string;
   rarity: GearRarity;
-  /** `0..GEAR_UPGRADE_MAX[rarity]` (R-23.6). */
+  /** `0..levelCapOf(awakening)` (R-23.6, R-23.35). */
   upgradeLevel: number;
   /** `q` in `[GEAR_AFFIX_ROLL_MIN, 1]` (R-23.5). */
   affixes: { affixId: string; q: number }[];
@@ -238,6 +238,8 @@ export interface ItemRecord {
   rerolls: number;
   /** R-23.25's attempt count: upgrade attempts paid for so far. */
   attempts: number;
+  /** R-23.35 — awakening stars, `0..GEAR_AWAKEN_MAX`; each raises the level cap. */
+  awakening: number;
   /** R-23.26 — broken: no stats and no upgrade until repaired (R-23.27). */
   broken: boolean;
 }

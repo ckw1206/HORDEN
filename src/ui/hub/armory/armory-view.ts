@@ -10,10 +10,12 @@ import { CLASS_DEFS, classById, critStatInert } from "@/content/classes";
 import {
   affixById,
   baseItemById,
-  GEAR_UPGRADE_MAX,
+  GEAR_AWAKEN_MAX,
   INVENTORY_CAPACITY,
   itemStatEntries,
+  levelCapOf,
   REPAIR_SIGILS,
+  resetFloorOf,
   upgradeOdds,
   type BuildEntry,
 } from "@/content/gear";
@@ -30,6 +32,7 @@ import {
   type Locale,
 } from "../../root/kit";
 import {
+  awakenCostOf,
   balancesOf,
   refundOf,
   rerollCostOf,
@@ -103,6 +106,12 @@ export interface ArmoryCardView {
   readonly levelText: string;
   readonly level: number;
   readonly maxed: boolean;
+  /** `R-23.35` — awakening stars; `starsMark` draws them (`★★☆`), `starsText` says them. */
+  readonly awakening: number;
+  readonly starsMark: string;
+  readonly starsText: string;
+  /** `R-23.35` — the Awaken control, shown only at the level cap below the last star. */
+  readonly awaken: ArmoryActionView | null;
   readonly equippedHere: boolean;
   readonly lines: readonly ArmoryLineView[];
   readonly rerollsText: string;
@@ -261,7 +270,7 @@ function linesOf(
       : null;
   // A broken item's lines are shown as a repair restores them; the card labels it broken (R-23.26).
   const now = itemStatEntries({ ...item, broken: false });
-  const max = GEAR_UPGRADE_MAX[item.rarity];
+  const max = levelCapOf(item.awakening);
   const next =
     item.upgradeLevel < max
       ? itemStatEntries({ ...item, broken: false, upgradeLevel: item.upgradeLevel + 1 })
@@ -321,7 +330,8 @@ function cardOf(
   const holder = holderOf(profile, item.uid);
   const equippedHere = holder === state.classId;
   const held = balancesOf(profile.inventory, profile.goldBalance);
-  const maxed = item.upgradeLevel >= GEAR_UPGRADE_MAX[item.rarity];
+  const cap = levelCapOf(item.awakening);
+  const maxed = item.upgradeLevel >= cap;
   const name = baseName(item.baseId, locale);
 
   let equipReason: string | null = null;
@@ -344,6 +354,14 @@ function cardOf(
           ? null
           : shortfallText(upShort, t, locale);
   const odds = upgradeOdds(item.upgradeLevel);
+  const floor = resetFloorOf(item.awakening);
+  const awCost = maxed ? awakenCostOf(item) : null;
+  const awShort = awCost === null ? null : shortfallOf(awCost, held);
+  const awReason = item.broken
+    ? t.awakenBroken
+    : awShort === null
+      ? null
+      : shortfallText(awShort, t, locale);
   const sigilsHeld = profile.inventory.mendingSigils;
   const rrCost = rerollCostOf(item);
   const rrShort = shortfallOf(rrCost, held);
@@ -372,8 +390,22 @@ function cardOf(
         : fill(t.classOnly, { class: heroName(base.classId, locale) }),
     weaponWord: base?.weaponType === undefined ? null : t[`weapon_${base.weaponType}`],
     level: item.upgradeLevel,
-    levelText: `${t.levelShort} +${item.upgradeLevel} / ${GEAR_UPGRADE_MAX[item.rarity]}`,
+    levelText: `${t.levelShort} +${item.upgradeLevel} / ${cap}`,
     maxed,
+    awakening: item.awakening,
+    starsMark: "★".repeat(item.awakening) + "☆".repeat(GEAR_AWAKEN_MAX - item.awakening),
+    starsText: fill(t.stars, { stars: item.awakening, max: GEAR_AWAKEN_MAX }),
+    awaken:
+      awCost === null
+        ? null
+        : {
+            enabled: awReason === null,
+            label: t.awaken,
+            reason: awReason,
+            amountText: `${gearAmountsText(awCost, locale)} · ${fill(t.awakenLine, {
+              cap: levelCapOf(item.awakening + 1),
+            })}`,
+          },
     equippedHere,
     lines,
     rerollsText: `${t.rerolls}: ${item.rerolls}`,
@@ -386,7 +418,13 @@ function cardOf(
             odds:
               odds === null
                 ? t.oddsSafe
-                : fill(t.odds, { success: odds[0], fail: odds[1], reset: odds[2], brk: odds[3] }),
+                : fill(floor === 0 ? t.odds : t.oddsAwakened, {
+                    success: odds[0],
+                    fail: odds[1],
+                    reset: odds[2],
+                    brk: odds[3],
+                    floor,
+                  }),
           }),
     equip: {
       mode: equippedHere ? "unequip" : "equip",
@@ -529,11 +567,17 @@ const DONE_TEXT: {
     const text = {
       success: t.toastUpgraded,
       fail: t.toastUpgradeFail,
-      reset: t.toastUpgradeReset,
+      reset: done.level === 0 ? t.toastUpgradeReset : t.toastUpgradeResetFloor,
       break: t.toastUpgradeBreak,
     }[done.outcome];
     return fill(text, { name, level: done.level });
   },
+  awakened: (done, name, locale) =>
+    fill(armoryStrings(locale).toastAwakened, {
+      name,
+      stars: done.stars,
+      cap: levelCapOf(done.stars),
+    }),
   repaired: (_done, name, locale) => fill(armoryStrings(locale).toastRepaired, { name }),
   rerolled: (done, _name, locale) => {
     const word = (id: string): string => {

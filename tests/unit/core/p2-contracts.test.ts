@@ -300,6 +300,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       writeSettings: true,
       equipItem: true,
       upgradeItem: true,
+      awakenItem: true,
       repairItem: true,
       rerollAffix: true,
       salvageItem: true,

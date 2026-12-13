@@ -13,7 +13,9 @@ import {
   GEAR_RARITY_COST_MULT,
   GEAR_SLOT_MULT,
   GEAR_UPGRADE_BP_PCT,
-  GEAR_UPGRADE_MAX,
+  GEAR_AWAKEN_CAPS,
+  GEAR_AWAKEN_COST,
+  GEAR_AWAKEN_MAX,
   GEAR_UPGRADE_ODDS,
   GEAR_UPGRADE_RISK_FROM,
   GEAR_UPGRADE_RISK_MULT,
@@ -146,9 +148,40 @@ export interface UpgradeCost {
   readonly gold: number;
 }
 
-/** `R-23.6` — the cost of the step `level → level + 1`, or `null` at the rarity's maximum. */
-export function upgradeCost(rarity: GearLevelled["rarity"], level: number): UpgradeCost | null {
-  if (level >= GEAR_UPGRADE_MAX[rarity]) return null;
+/** `R-23.35` — the level cap of an item at `awakening` stars (clamped to `0..GEAR_AWAKEN_MAX`). */
+export function levelCapOf(awakening = 0): number {
+  return GEAR_AWAKEN_CAPS[Math.min(Math.max(awakening, 0), GEAR_AWAKEN_MAX)] as number;
+}
+
+/** `R-23.35` — the level a reset returns an item to: the cap of its previous awakening, 0 at ★0. */
+export function resetFloorOf(awakening = 0): number {
+  return awakening <= 0 ? 0 : levelCapOf(awakening - 1);
+}
+
+/**
+ * `R-23.35` — the cost of awakening an item at ★`awakening` to the next star, or `null` past the
+ * last star. Gold carries the rarity's cost multiplier.
+ */
+export function awakenCost(rarity: GearLevelled["rarity"], awakening: number): UpgradeCost | null {
+  const row = awakening < 0 ? undefined : GEAR_AWAKEN_COST[awakening];
+  if (row === undefined) return null;
+  return {
+    ember_shard: row.ember_shard,
+    aether_core: row.aether_core,
+    gold: row.gold * GEAR_RARITY_COST_MULT[rarity],
+  };
+}
+
+/**
+ * `R-23.6`, `R-23.35` — the cost of the step `level → level + 1`, or `null` at the item's level
+ * cap (`levelCapOf(awakening)`).
+ */
+export function upgradeCost(
+  rarity: GearLevelled["rarity"],
+  level: number,
+  awakening = 0,
+): UpgradeCost | null {
+  if (level >= levelCapOf(awakening)) return null;
   return {
     ember_shard: UPGRADE_SHARD_BASE + UPGRADE_SHARD_STEP * level,
     aether_core: Math.max(0, level - UPGRADE_CORE_FROM_LEVEL + 1),

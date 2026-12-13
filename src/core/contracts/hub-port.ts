@@ -78,6 +78,8 @@ export interface GearItemView {
   readonly baseId: string;
   readonly rarity: "common" | "rare" | "epic" | "ultimate";
   readonly upgradeLevel: number;
+  /** `R-23.35` — awakening stars `0..GEAR_AWAKEN_MAX`; each raises the level cap. */
+  readonly awakening: number;
   readonly affixes: readonly { readonly affixId: string; readonly q: number }[];
   /** `R-23.20` — rerolls already made on this item. */
   readonly rerolls: number;
@@ -278,6 +280,8 @@ export interface HubPort {
   equipItem(classId: string, slot: string, uid: number | null): Promise<CampOutcome>;
   /** One upgrade attempt on item `uid` (`R-23.6`, `R-23.24`); a commit carries its outcome. */
   upgradeItem(uid: number): Promise<CampOutcome>;
+  /** Awaken item `uid` by one star at its level cap (`R-23.35`). */
+  awakenItem(uid: number): Promise<CampOutcome>;
   /** Repair broken item `uid` with a Mending Sigil (`R-23.27`). */
   repairItem(uid: number): Promise<CampOutcome>;
   /** Reroll the affix at `affixIndex` of item `uid` (`R-23.20`). */
