@@ -70,6 +70,8 @@ export interface AppControllerDeps extends Pick<
   readonly createRunSurface: () => RunSurface;
   /** Told once when a finished, unmodified run's tape is ready (`17` §15.5); absent, runs are not recorded. */
   readonly onRunRecorded?: RunLifecycleDeps["onRunRecorded"];
+  /** True while the player is signed in to cloud save (the results screen's wording). */
+  readonly signedIn?: RunLifecycleDeps["signedIn"];
   /** The client build id stamped into each tape; `"dev"` when absent. */
   readonly build?: string;
   /** Read the window size in CSS px; read at a guarded run start only (`R-1.22`, `08` §13). */
@@ -317,6 +319,7 @@ export function createAppController(deps: AppControllerDeps): AppController {
         },
         onNotice: deps.onNotice,
         ...(deps.onRunRecorded === undefined ? {} : { onRunRecorded: deps.onRunRecorded }),
+        ...(deps.signedIn === undefined ? {} : { signedIn: deps.signedIn }),
         ...(deps.build === undefined ? {} : { build: deps.build }),
         onQuitToMenu: () => {
           if (deps.scenario !== undefined && deps.leaveScene?.() === true) {

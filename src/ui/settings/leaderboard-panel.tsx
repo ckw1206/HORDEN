@@ -24,7 +24,7 @@ const MESSAGE_KEY: Readonly<Record<LeaderboardMessage, keyof LeaderboardStrings>
   left: "left",
 };
 
-const STATUS_KEY: Readonly<Record<SubmissionView, keyof LeaderboardStrings>> = {
+export const STATUS_KEY: Readonly<Record<SubmissionView, keyof LeaderboardStrings>> = {
   queued: "statusQueued",
   verified: "statusVerified",
   rejected: "statusRejected",

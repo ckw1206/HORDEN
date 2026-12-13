@@ -155,6 +155,58 @@ describe("leaderboard controller", () => {
     expect(VERDICT_POLL_MS).toBeGreaterThan(0);
   });
 
+  it("tells the results screen where the run stands: checking, the verdict, then the place", async () => {
+    const h = harness();
+    await h.settle();
+    const ranks: unknown[] = [];
+    h.c.offerRun(run(), (rank) => ranks.push(rank));
+    await h.settle();
+    expect(ranks).toEqual([{ status: "queued" }]);
+    h.timers.shift()?.();
+    await h.settle();
+    // Still pending on the server: nothing new until the next poll.
+    expect(ranks).toEqual([{ status: "queued" }]);
+    h.submissions.push({
+      id: "s1",
+      createdAt: 1,
+      status: "verified",
+      reason: null,
+      mode: "survival",
+      creatureId: "emberling",
+      difficulty: "Normal",
+      score: 321,
+      runTimeS: 77.5,
+    });
+    h.timers.shift()?.();
+    await h.settle();
+    expect(ranks).toEqual([
+      { status: "queued" },
+      { status: "verified" },
+      { status: "verified", place: 40 },
+    ]);
+    expect(h.lb.myRank).toHaveBeenLastCalledWith({
+      mode: "survival",
+      creatureId: "emberling",
+      difficulty: "Normal",
+      contentVersion: "m3-1",
+    });
+
+    const refused = harness();
+    await refused.settle();
+    const refusedRanks: unknown[] = [];
+    refused.lb.submit.mockResolvedValueOnce({ status: "rejected", reason: "not-ranked" } as never);
+    refused.c.offerRun(run(), (rank) => refusedRanks.push(rank));
+    await refused.settle();
+    expect(refusedRanks.at(-1)).toEqual({ status: "rejected" });
+
+    const unjoined = harness({ profile: false });
+    await unjoined.settle();
+    const none: unknown[] = [];
+    unjoined.c.offerRun(run(), (rank) => none.push(rank));
+    await unjoined.settle();
+    expect(none).toEqual([]);
+  });
+
   it("submits nothing when signed out, not joined, switched off or not rankable", async () => {
     const out = harness({ signedIn: false });
     await out.settle();

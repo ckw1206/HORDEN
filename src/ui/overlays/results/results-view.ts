@@ -68,6 +68,11 @@ export interface ResultsPick {
   readonly level: number;
 }
 
+/** The picks of one upgrade, in first-pick order: how often it was taken and the level it reached. */
+export interface ResultsPickGroup extends ResultsPick {
+  readonly count: number;
+}
+
 /** One collected item of the Loot panel: the name, the rarity colour key and the rarity word. */
 export interface ResultsLootItem {
   readonly id: string;
@@ -204,8 +209,10 @@ export interface ResultsView {
   /** {@link essenceTotal} as a number: the reveal's running total never passes it. */
   readonly essenceSettled: number;
   readonly unlocks: readonly ResultsUnlock[];
-  /** Every pick, in pick order (F5); the screen scrolls the list. */
+  /** Every pick, in pick order (F5); the screen folds the list. */
   readonly recap: readonly ResultsPick[];
+  /** The picks grouped by upgrade, in first-pick order: the screen's at-a-glance build. */
+  readonly recapGroups: readonly ResultsPickGroup[];
   /** Seed, mode and content version, for reproducibility (`R-16.8`). */
   readonly identity: readonly ResultsRow[];
   /** The Loot panel's collected figures; `null` when the summary carries no loot ledger. */
@@ -270,6 +277,7 @@ export function buildResultsView(
       essenceSettled: 0,
       unlocks: [],
       recap: [],
+      recapGroups: [],
       identity: [],
       loot: null,
       essenceZeroLabel: null,
@@ -330,6 +338,17 @@ export function buildResultsView(
       record === undefined ? pick.upgradeDefId : localizeUpgradeCopy(record, locale).name;
     return { mark: monogram(name), name, iconId: record?.iconId ?? null, level: pick.newLevel };
   });
+  const groups = new Map<string, ResultsPickGroup>();
+  picks.forEach((pick, index) => {
+    const entry = recap[index] as ResultsPick;
+    const seen = groups.get(pick.upgradeDefId);
+    groups.set(
+      pick.upgradeDefId,
+      seen === undefined
+        ? { ...entry, count: 1 }
+        : { ...seen, count: seen.count + 1, level: Math.max(seen.level, entry.level) },
+    );
+  });
 
   const essenceRows: ResultsRow[] = [];
   let essenceZeroCount = 0;
@@ -365,6 +384,7 @@ export function buildResultsView(
     essenceSettled: settledEssence(summary.essenceEarned),
     unlocks: summary.unlocksEarned.map((id) => unlockCard(id, locale)),
     recap,
+    recapGroups: [...groups.values()],
     identity: [
       { id: "seed", label: t.seed, value: String(summary.runSeed) },
       {

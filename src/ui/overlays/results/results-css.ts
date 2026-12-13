@@ -49,7 +49,7 @@ export const RESULTS_CSS = `
 .hz-results-card[data-state="unkept"]{border-style:dashed}
 .hz-results-notes .hz-notice[data-tone="neutral"]{border-left:8px solid var(--hz-ink)}
 .hz-results-recap{display:grid;gap:var(--hz-space-1);margin:var(--hz-space-1) 0 0;padding:0 var(--hz-space-1) 0 0;list-style:none;max-height:min(46vh,340px);overflow-y:auto}
-.hz-results-recap li{display:grid;grid-template-columns:2.2ch auto 1fr auto;align-items:center;gap:var(--hz-space-2);padding:2px var(--hz-space-1);background:var(--hz-sand);box-shadow:var(--hz-well-inset)}
+.hz-results-recap li{display:grid;grid-template-columns:3.2ch auto 1fr auto;align-items:center;gap:var(--hz-space-2);padding:2px var(--hz-space-1);background:var(--hz-sand);box-shadow:var(--hz-well-inset)}
 .hz-results-n{font-family:var(--hz-font-ui);font-size:var(--hz-fs-11);font-variant-numeric:tabular-nums;text-align:right;opacity:.7}
 .hz-results-pick-name{font-size:var(--hz-fs-14);overflow-wrap:anywhere}
 .hz-results-sub-count{font-weight:400;opacity:.7}
