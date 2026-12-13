@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "1b0c1e8321a06b0095d7c9266f892961663e03fa",
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "horden",
+      "initial-version": "0.1.0",
+      "bump-minor-pre-major": true,
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}

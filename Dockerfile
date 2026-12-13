@@ -32,7 +32,14 @@ ENV HORDEN_HOST=127.0.0.1 \
 CMD ["sh", "-c", "pnpm install --frozen-lockfile --store-dir /pnpm-store || echo pnpm install failed, starting with the existing node_modules; exec pnpm exec vite --host \"$HORDEN_HOST\" --port \"$HORDEN_DEV_PORT\" --strictPort"]
 
 # --- preview: production bundle built into the image, served by Vite preview.
+# This is the released image (`.github/workflows/release.yml`, ghcr.io/ckw1206/horden).
 FROM dev AS preview
+# Build-time settings baked into the bundle, all optional (`.env.example`). The release workflow
+# passes them from repository variables, `compose-dev.yml` from `.env`. Empty leaves cloud save off
+# and the build label on its fallback.
+ARG VITE_SUPABASE_URL=
+ARG VITE_SUPABASE_ANON_KEY=
+ARG VITE_BUILD_ID=
 RUN pnpm run build
 ENV HORDEN_PREVIEW_PORT=4173
 CMD ["sh", "-c", "exec pnpm exec vite preview --host \"$HORDEN_HOST\" --port \"$HORDEN_PREVIEW_PORT\" --strictPort"]

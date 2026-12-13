@@ -1,0 +1,27 @@
+# HORDEN in Docker: the released production image from the GitHub Container Registry.
+#
+#   docker compose up -d                                             newest release (pulls :latest)
+#   docker compose -f compose.yml -f compose-dev.yml up -d --build   local build of this checkout
+#
+# `compose-dev.yml` builds the image from this checkout instead and adds the hot-reload dev
+# server and the CI check services (README "Docker"). The image is private while the repository
+# is: run `docker login ghcr.io` once with a token that has `read:packages`.
+#
+# The serving services use host networking: they listen directly on the host's ports, with no
+# port mapping. Set HORDEN_HOST=0.0.0.0 to listen on every host interface instead of loopback
+# only, and HORDEN_ALLOWED_HOSTS to the hostnames a reverse proxy forwards.
+name: horden
+
+services:
+  # The production bundle served by Vite preview (`Dockerfile` target `preview`), as released by
+  # `.github/workflows/release.yml`. HORDEN_IMAGE pins another image, e.g.
+  # ghcr.io/ckw1206/horden:0.1.0; `pull_policy: always` fetches the tag again on every `up`.
+  horden:
+    image: ${HORDEN_IMAGE:-ghcr.io/ckw1206/horden:latest}
+    pull_policy: always
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      HORDEN_HOST: ${HORDEN_HOST:-127.0.0.1}
+      HORDEN_PREVIEW_PORT: ${HORDEN_PREVIEW_PORT:-4173}
+      HORDEN_ALLOWED_HOSTS: ${HORDEN_ALLOWED_HOSTS:-}
