@@ -200,7 +200,7 @@ function releaseBatch(sim: Sim, s: DefenseState, plan: RoundPlan): void {
     const sz = rng.nextFloat() * 2 - 1;
     let archetype = DEFENSE_ARCHETYPES[pickArchetype(plan, rng.nextFloat())] as string;
     let promotion: number = Promotion.None;
-    // D-683: Breakers and Wisps are variants of the bulwark and the skitter, told apart by the
+    // D-685: Breakers and Wisps are variants of the bulwark and the skitter, told apart by the
     // spawn-anchor flag the enemy row carries.
     let variant = false;
     let variantHp = 1;

@@ -17,7 +17,7 @@ import type { AbilityDefId } from "@/core/ids";
 import type { Element } from "@/core/content-enums";
 
 /** The shapes a boss move can cover. */
-export type BossMoveKind = "arc" | "circle" | "line" | "none";
+export type BossMoveKind = "arc" | "circle" | "line" | "dash" | "leap" | "none";
 
 /** One boss move's effect on its active frame. */
 export interface BossMoveEffectDef {
@@ -41,6 +41,19 @@ export interface BossMoveEffectDef {
   readonly arcCosHalf: number;
   /** A line's full width in metres; `0` for a shape that is not a line. */
   readonly widthM: number;
+  /**
+   * A moving move's travel in metres (D-685). A `dash` runs `travelM` along the boss's locked
+   * facing and hits whoever its swept body crosses (`reachM` is the same length, for the
+   * telegraph line, `widthM` its width). A `leap` jumps to where the player stood when its aim
+   * locked, at most `travelM` away, and slams a circle of `reachM` there. `0` for a move that
+   * stays where it is.
+   */
+  readonly travelM?: number;
+  /**
+   * Whether the move's shape is drawn and resolved at its landing point rather than on the boss
+   * (a `leap`'s slam). The telegraph reads the landing point from the encounter's motion state.
+   */
+  readonly landing?: boolean;
 }
 
 /** The id of the damage a `slamZone` eruption deals (`R-12.8`), so it reports as a boss move. */
@@ -103,6 +116,53 @@ export const BOSS_MOVE_EFFECTS: readonly BossMoveEffectDef[] = [
     reachM: 10.0,
     arcCosHalf: 0,
     widthM: 0,
+  },
+  {
+    // D-685 Bull Rush: the Rootbeast lowers its head and charges the line it locked; the swept
+    // body is the hit.
+    id: "rootbeast_charge" as AbilityDefId,
+    kind: "dash",
+    element: "Physical",
+    damageFrac: 0.22,
+    reachM: 11.0,
+    arcCosHalf: 0,
+    widthM: 2.8,
+    travelM: 11.0,
+  },
+  {
+    // D-685 Verdant Leap: the Rootbeast springs onto the spot it marked and shakes the ground.
+    id: "rootbeast_leap" as AbilityDefId,
+    kind: "leap",
+    element: "Earth",
+    damageFrac: 0.24,
+    reachM: 4.6,
+    arcCosHalf: 0,
+    widthM: 0,
+    travelM: 12.0,
+    landing: true,
+  },
+  {
+    // D-685 Shadow Rush: Rootheart streaks along its locked line.
+    id: "rootheart_rush" as AbilityDefId,
+    kind: "dash",
+    element: "Shadow",
+    damageFrac: 0.24,
+    reachM: 13.0,
+    arcCosHalf: 0,
+    widthM: 2.4,
+    travelM: 13.0,
+  },
+  {
+    // D-685 Heartfall: Rootheart vaults to the marked spot and the ground bursts around it.
+    id: "rootheart_heartfall" as AbilityDefId,
+    kind: "leap",
+    element: "Shadow",
+    damageFrac: 0.22,
+    reachM: 5.5,
+    arcCosHalf: 0,
+    widthM: 0,
+    travelM: 14.0,
+    landing: true,
   },
   // Shared: the move that raises adds; the adds are the effect.
   {

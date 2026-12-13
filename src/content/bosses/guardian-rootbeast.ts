@@ -102,6 +102,20 @@ const phase1 = {
       cooldownS: 12.0,
       summons: { count: 3, spread: 4.0 },
     },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rb_charge",
+      abilityRef: "rootbeast_charge" as AbilityDefId,
+      selectionWeight: 22,
+      minRangeM: 6.0,
+      maxRangeM: 16.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.5, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 11.0,
+    },
   ],
   summonBurstOnEnter: 3,
 } satisfies BossDef["phases"][number];
@@ -160,6 +174,34 @@ const phase2 = {
       cooldownS: 10.0,
       summons: { count: 4, spread: 5.0 },
     },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rb_charge",
+      abilityRef: "rootbeast_charge" as AbilityDefId,
+      selectionWeight: 25,
+      minRangeM: 6.0,
+      maxRangeM: 16.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.5, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 10.0,
+    },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rb_leap",
+      abilityRef: "rootbeast_leap" as AbilityDefId,
+      selectionWeight: 25,
+      minRangeM: 5.0,
+      maxRangeM: 13.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.55, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 11.0,
+    },
   ],
   summonBurstOnEnter: 4,
   // `R-12.5`: the phase's `onEnter` effects run — here, a ground hazard.
@@ -217,6 +259,34 @@ const phase3 = {
       maxRangeM: 12.0,
       windupS: BOSS_HEAVY_WINDUP_S,
       activeS: BOSS_ACTIVE_DEFAULT_S,
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 9.0,
+    },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rb_charge",
+      abilityRef: "rootbeast_charge" as AbilityDefId,
+      selectionWeight: 20,
+      minRangeM: 6.0,
+      maxRangeM: 16.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.5, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 8.0,
+    },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rb_leap",
+      abilityRef: "rootbeast_leap" as AbilityDefId,
+      selectionWeight: 25,
+      minRangeM: 5.0,
+      maxRangeM: 13.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.55, // the body travels through the whole window
       recoveryS: BOSS_RECOVERY_DEFAULT_S,
       heavy: true,
       requiresTelegraph: true,

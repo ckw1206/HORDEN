@@ -5,7 +5,7 @@ import {
   shrineStones,
 } from "@/render/world/shrine-floor";
 
-describe("shrine floor (D-683)", () => {
+describe("shrine floor (D-685)", () => {
   it("is the same on every call: no clock or random source", () => {
     expect(shrineStones()).toEqual(shrineStones());
   });

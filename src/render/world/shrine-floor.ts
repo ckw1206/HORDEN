@@ -1,5 +1,5 @@
 /**
- * `render/world/shrine-floor` — the flagstone floor under Solenne's dais (D-683).
+ * `render/world/shrine-floor` — the flagstone floor under Solenne's dais (D-685).
  *
  * Dozens of differently shaped stones (five to seven sides, each with its own size, height and
  * tone) are packed in rings round the dais. The outer ring is thinned and its stones are pushed

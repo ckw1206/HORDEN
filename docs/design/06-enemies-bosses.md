@@ -417,6 +417,20 @@ Records: `src/content/enemies/elites/modifiers/` (three shipped). Selection is d
 - Fixed elites (`elite_stormshell`): absolute stats in `baseStatOverride`, then scaled by `D` per R-11.6.
 - Elites are `poise ≥ 1` (stagger-immune, R-11.11/R-11.18) and use the elite freeze-immunity value (R-11.18).
 
+### 6.5 Elite skills (D-685)
+
+An elite is not only bigger. Each (elite, base) pair has one **skill** (`src/content/enemies/elites/skills.ts`), used on a cooldown while the player is inside its distance band:
+
+| Skill | Elite on | Kind | Band (m) | Wind-up (s) | Travel | Hits | Telegraph |
+|---|---|---|---|---|---|---|---|
+| Lunge 猛咬突襲 | Gloomimp | dash | 3.5-9 | 0.8 | 6.5 m line | 0.5 × damage, 1.6 m wide | line |
+| Pounce 飛躍猛擊 | Flitfiend | leap | 3.5-8 | 0.7 | 5.5 m, lands on the marked spot | 0.45 × damage, 2.2 m circle | circle at the landing |
+| Shoulder Charge 肩鋒猛衝 | Obsidian Brute | dash | 5-12 | 0.9 | 9 m line | 0.65 × damage, 2.4 m wide | line |
+| Backstep 後躍拉開 | Bogcaster | hop | 0-5 | 0.3 | 6.5 m away | none | thin line behind |
+| Thunder Stomp 雷霆踏擊 | Thunderhorn | leap | 4-10 | 0.8 | 7 m, lands on the marked spot | 0.6 × damage, 4 m circle | circle at the landing |
+
+A skill winds up for its whole telegraph (the aim tracks the player through the first half and holds through the second, as a boss move does), moves through its active window, then recovers; a stun or a freeze drops it. Between skills the elite fights as its base does. The state machine rides the elite's hashed AI record (`behaviourMemory` = `phase × 10⁷ + readyTick`; fuse, active and recovery timers) and is driven from `EnemyAttackSystem`.
+
 ### 6.4 Minimum guarantees and readability
 
 - **Minimum elite types in the MVP:** two (`elite_alpha`, `elite_stormshell`), satisfying R-11.1 (init brief §20.1) and named by R-11.20; both records ship.
@@ -676,7 +690,13 @@ Each move's `abilityRef` names one record in `content/bosses/moves.ts`; `sim/bos
 | `rootheart_cleave` | Rootheart | arc | 4.8 m, 140° | 0.10 | Shadow | no |
 | `rootheart_lash` | Rootheart | line | 9.5 m long, 1.8 m wide | 0.35 | Shadow | yes |
 | `rootheart_heartburst` | Rootheart | circle | 10.0 m about the boss | 0.50 | Shadow | yes |
+| `rootbeast_charge` (Bull Rush) | Rootbeast | dash | 11.0 m line, 2.8 m wide | 0.22 | Physical | yes |
+| `rootbeast_leap` (Verdant Leap) | Rootbeast | leap | lands up to 12 m away, 4.6 m circle there | 0.24 | Earth | yes |
+| `rootheart_rush` (Shadow Rush) | Rootheart | dash | 13.0 m line, 2.4 m wide | 0.24 | Shadow | yes |
+| `rootheart_heartfall` (Heartfall) | Rootheart | leap | lands up to 14 m away, 5.5 m circle there | 0.22 | Shadow | yes |
 | `boss_summon_pack` | both | none | its summon pack (R-12.12) | — | Physical | no |
+
+**Moving moves (`DECISIONS.md` D-685).** A `dash` and a `leap` carry the boss's body through the active window (0.5 s and 0.55 s) instead of testing a shape on its first tick (`sim/boss/boss-move-motion`, a `kind`-keyed table). A dash slides the boss `travelM` along the facing it locked (the aim tracks the player through the first half of the wind-up and holds through the second), swept against the solids, and hits a player its body passes through, once per player. A leap marks a landing through the first 40% of the wind-up (the player's position, at most `travelM` from the boss, swept to a reachable point), holds it through the last 60%, crosses to it in a straight line over the active window and slams a circle of `reachM` the tick it lands; its telegraph circle is drawn at the marked point. Rootbeast has Bull Rush from phase 1 and Verdant Leap from phase 2; Rootheart has Shadow Rush from phase 1 and Heartfall from phase 2; all four are in phase 3. Each is heavy: the telegraph shows for the whole wind-up, and a hit stuns.
 
 **Why these numbers.** The slam's `SLAM_ZONE_DAMAGE` Fire (R-12.8) at the gate boss damage factor already removes about half of a 100 HP player per hit, so it sets the floor on how fast an un-dodging player dies. The other moves are sized so the whole script is a real but dodgeable threat: a light move (swipe, cleave) costs a small share of base health, a heavy move (rootquake, lash, heartburst) a larger one and always telegraphs for the whole heavy windup (§10.4). With the move cooldowns in the records, a 100 HP player who stands still next to the Rootbeast at `D` = 4.5 dies in 15 to 20 s in phase 1, 13 to 16 s in phase 2 and 9 to 12 s in phase 3 (measured, `DECISIONS.md` D-270). Reach is a few tenths of a metre beyond the boss's stopping distance (its smallest move `maxRangeM`), so a player who steps back once the windup starts is clear before the active frame.
 

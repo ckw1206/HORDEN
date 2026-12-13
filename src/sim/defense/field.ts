@@ -1,5 +1,5 @@
 /**
- * `sim/defense/field` — the objectives of the vigil that are not the monsters (D-683).
+ * `sim/defense/field` — the objectives of the vigil that are not the monsters (D-685).
  *
  * Ember Offerings (loot a hero fetches and carries to the dais), Lane Braziers (lit by standing in
  * them, they burn what walks past) and the Eclipse anchors of rounds 10 and 20 (sealed by standing

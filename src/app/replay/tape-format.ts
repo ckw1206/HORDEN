@@ -75,7 +75,7 @@ export type TapeCommand =
   | { readonly op: "pause" }
   | { readonly op: "resume" }
   | { readonly op: "abandon" }
-  /** An altar command of a goddess defense run (D-683): `code` is the command, `arg` its operand. */
+  /** An altar command of a goddess defense run (D-685): `code` is the command, `arg` its operand. */
   | { readonly op: "altar"; readonly code: number; readonly arg: number };
 
 export type TapeEvent =

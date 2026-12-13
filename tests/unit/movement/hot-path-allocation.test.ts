@@ -62,7 +62,7 @@ function livePortalTicks(ticks: number): number {
   const content = createFixtureSpec().build();
   const h = makeSim({
     content,
-    runSeed: 3,
+    runSeed: 1,
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Easy",

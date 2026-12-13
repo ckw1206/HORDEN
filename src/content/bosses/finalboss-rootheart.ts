@@ -97,6 +97,20 @@ const phase1 = {
       cooldownS: 11.0,
       summons: { count: 3, spread: 5.0 },
     },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rh_rush",
+      abilityRef: "rootheart_rush" as AbilityDefId,
+      selectionWeight: 20,
+      minRangeM: 6.0,
+      maxRangeM: 16.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.5, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 10.0,
+    },
   ],
   summonBurstOnEnter: 3,
   onEnterHazards: [{ kind: "bossRift" as const }],
@@ -150,6 +164,34 @@ const phase2 = {
       cooldownS: 9.0,
       summons: { count: 4, spread: 6.0 },
     },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rh_rush",
+      abilityRef: "rootheart_rush" as AbilityDefId,
+      selectionWeight: 20,
+      minRangeM: 6.0,
+      maxRangeM: 16.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.5, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 8.5,
+    },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rh_heartfall",
+      abilityRef: "rootheart_heartfall" as AbilityDefId,
+      selectionWeight: 20,
+      minRangeM: 5.0,
+      maxRangeM: 14.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.55, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 11.0,
+    },
   ],
   summonBurstOnEnter: 4,
   onEnterHazards: [{ kind: "slamZone" as const, radiusM: SLAM_ZONE_RADIUS_M }],
@@ -202,6 +244,34 @@ const phase3 = {
       heavy: true,
       requiresTelegraph: true,
       cooldownS: 8.0,
+    },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rh_rush",
+      abilityRef: "rootheart_rush" as AbilityDefId,
+      selectionWeight: 20,
+      minRangeM: 6.0,
+      maxRangeM: 16.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.5, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 7.0,
+    },
+    {
+      // D-685: a moving attack (see `content/bosses/moves`). Heavy, so it telegraphs its whole wind-up.
+      id: "rh_heartfall",
+      abilityRef: "rootheart_heartfall" as AbilityDefId,
+      selectionWeight: 25,
+      minRangeM: 5.0,
+      maxRangeM: 14.0,
+      windupS: BOSS_HEAVY_WINDUP_S,
+      activeS: 0.55, // the body travels through the whole window
+      recoveryS: BOSS_RECOVERY_DEFAULT_S,
+      heavy: true,
+      requiresTelegraph: true,
+      cooldownS: 9.0,
     },
   ],
   summonBurstOnEnter: 6,

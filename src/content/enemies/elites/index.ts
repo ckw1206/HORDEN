@@ -45,6 +45,16 @@ export { eliteStormshell } from "./elite-stormshell";
  * Every authored elite record, in declaration order — `R-11.20`'s two MVP elite
  * types.
  */
+export {
+  ELITE_SKILLS,
+  ELITE_SKILL_ASSIGNMENTS,
+  ELITE_SKILL_MIN_WINDUP_S,
+  eliteSkillById,
+  eliteSkillFor,
+  validateEliteSkills,
+} from "./skills";
+export type { EliteSkillAssignment, EliteSkillDef, EliteSkillKind } from "./skills";
+
 export const ELITE_DEFS: readonly EliteDef[] = [eliteAlpha, eliteStormshell];
 
 /**

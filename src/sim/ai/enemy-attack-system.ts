@@ -90,6 +90,7 @@ import { secondsToTicks, type EnemyAiRecord } from "./enemy-ai-core";
 import { aiRecordsFor, behaviourInstancesFor } from "./enemy-movement-system";
 import { attackResolverFor, tryBeginAttack } from "./enemy-attack-executor";
 import { isActionBlocked } from "./enemy-damage-reaction";
+import { runEliteSkills } from "./elite-skills";
 import { phaseMask, type SystemDef } from "../systems/system-def";
 
 /** Order key for `EnemyAttackSystem` — strictly above `EnemyAISystem`'s 200. */
@@ -107,6 +108,9 @@ export const EnemyAttackSystem: SystemDef = {
   phaseMask: phaseMask("RUN_ACTIVE"),
   needsRender: false,
   run(sim: Sim): void {
+    // D-685: an elite's skill is driven first, so an elite that opens one this tick cannot also
+    // start a melee wind-up (`isCommitted`).
+    runEliteSkills(sim);
     runEnemyAttacks(sim);
   },
 };
