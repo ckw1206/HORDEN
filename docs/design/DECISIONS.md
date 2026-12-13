@@ -3425,3 +3425,9 @@
 - **Decision:** `region_rootheart_sanctum` (90 m) carries its own 47 × 47 heightfield (`terrain-sanctum.ts`, baked by `tools/gen-terrain.mjs` from the region's own boxes): level to 30 m from the centre, rising to about 4 m toward the corners. It is flat under every pillar, root wall, rim platform and ramp, around the player start and the four rim spawn anchors, so the boss fight, the six spike clusters and the authored geometry are unchanged. The sim is XZ based, so the boss and the fight rules do not change.
 - **Render:** the shared prop scatter is stood on the active region's own ground on every region change (it used the map's heightfield for all regions). The camera rig keeps the eye above the heightfield, region hazard decals ride the highest ground under their footprint, and blob shadows tilt to the slope.
 - **Reversal:** remove `terrain` from the region and delete `terrain-sanctum.ts`.
+
+## D-676: The run summary shows only newly earned unlocks and lists every pick
+
+- **Date:** 2026-12-13. **Source:** owner report (Kyle): the results screen showed 芮恩 / 布蘭 every run, and 選取順序 was unreadable. **Amends:** UI v2 §5.7 (F5 recap).
+- **Decision:** The sim's `unlocksEarned` lists every unlock whose condition the run met, owned or not. The screen filters it against `ResultsPersistence.ownedAtStart` (the creatures owned when the run started); with no new unlock the cards vanish and the panel is titled "Recap" / 「回顧」. The pick order is a scrollable list of numbered rows (icon, name, "Lv N"), with the total in the heading; `RECAP_SHOWN` and `recapMore` are removed. No sim or save change.
+- **Reversal:** revert the commit.

@@ -65,6 +65,8 @@ export interface ResultsPersistence {
   readonly modifiedNotice?: string;
   /** Set on the `13` §10 stress scene (D-557): the run saves nothing, says so, and offers no Keep progress. */
   readonly stressScene?: boolean;
+  /** The creature ids the profile owned when the run started; unlocks among them are not new. */
+  readonly ownedAtStart?: readonly string[];
 }
 
 const NO_PICKS: readonly BuildPick[] = [];
@@ -125,6 +127,10 @@ export function ResultsScreenView(props: {
   const t = view.strings;
   const persistence = props.persistence ?? PROFILE_PATH;
   const guest = persistence.guest;
+  const newUnlocks =
+    persistence.ownedAtStart === undefined
+      ? view.unlocks
+      : view.unlocks.filter((unlock) => !persistence.ownedAtStart?.includes(unlock.id));
   const reveal = props.reveal ?? finishedReveal(view.essenceRows.length);
   const stage = reveal.stage;
   const ticking = stage === 2 && reveal.tick < view.essenceRows.length;
@@ -295,13 +301,13 @@ export function ResultsScreenView(props: {
           <section className="hz-window" data-testid="results-recap" aria-labelledby="hz-r-recap">
             <div className="hz-window-bar">
               <h3 id="hz-r-recap" className="hz-window-title">
-                {t.recapHeading}
+                {newUnlocks.length > 0 ? t.recapHeading : t.recapOnlyHeading}
               </h3>
             </div>
             <div className="hz-window-body">
-              {view.unlocks.length > 0 ? (
+              {newUnlocks.length > 0 ? (
                 <ul className="hz-results-cards" data-testid="results-unlocks">
-                  {view.unlocks.map((unlock) => (
+                  {newUnlocks.map((unlock) => (
                     <li
                       className="hz-results-card"
                       key={unlock.id}
@@ -330,24 +336,33 @@ export function ResultsScreenView(props: {
                 </ul>
               ) : null}
               <div data-testid="results-picks">
-                <h4 className="hz-results-sub">{t.picksHeading}</h4>
+                <h4 className="hz-results-sub">
+                  {t.picksHeading}
+                  {view.recap.length > 0 ? (
+                    <span className="hz-results-sub-count">
+                      {" · "}
+                      {fill(t.picksCount, { count: view.recap.length })}
+                    </span>
+                  ) : null}
+                </h4>
                 {view.recap.length === 0 ? (
                   <p className="hz-results-none">{t.noPicks}</p>
                 ) : (
-                  <ol className="hz-results-recap">
+                  <ol className="hz-results-recap" data-testid="results-picks-list">
                     {view.recap.map((pick, index) => (
-                      <li key={`${pick.mark}-${index}`} title={pick.name}>
+                      <li key={`${pick.mark}-${index}`}>
+                        <span className="hz-results-n" aria-hidden="true">
+                          {index + 1}
+                        </span>
                         <span className="hz-results-mark" aria-hidden="true">
                           <GameIcon iconId={pick.iconId} name={pick.name} size={22} />
                         </span>
-                        <span className="hz-visually-hidden">{pick.name}</span>
+                        <span className="hz-results-pick-name">{pick.name}</span>
+                        <span className="hz-tag" data-kind="category">
+                          {fill(t.pickLevel, { level: pick.level })}
+                        </span>
                       </li>
                     ))}
-                    {view.recapMore > 0 ? (
-                      <li className="hz-results-more" data-testid="results-picks-more">
-                        +{view.recapMore}
-                      </li>
-                    ) : null}
                   </ol>
                 )}
               </div>

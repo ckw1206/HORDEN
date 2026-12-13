@@ -523,11 +523,11 @@ describe("F5 recap (UI v2 §5.7)", () => {
           replaces: [],
         };
 
-  it("marks the picks in order and folds those past five into +N", () => {
+  it("lists every pick in order with its level", () => {
     const picks = ["a", "b", "c", "a", "b", "c", "a"].map(pick);
     const view = buildResultsView(summary, picks, copy);
-    expect(view.recap.map((p) => p.mark)).toEqual(["CB", "FN", "TF", "CB", "FN"]);
-    expect(view.recapMore).toBe(2);
+    expect(view.recap.map((p) => p.mark)).toEqual(["CB", "FN", "TF", "CB", "FN", "TF", "CB"]);
+    expect(view.recap[0]?.level).toBe(1);
     expect(view.recap[0]?.name).toBe("Cinder Bolt");
   });
 
