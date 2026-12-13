@@ -38,7 +38,7 @@ const SPOTS: readonly { name: string; x: number; z: number; y?: number }[] = [
   { name: "start", x: 0, z: 0 },
   { name: "corner", x: -60, z: 60 },
   // On the terrain of the 240 m arenas (D-672): on the rise before a Verdant hill.
-  { name: "hills", x: 72, z: 90, y: 1 },
+  { name: "hills", x: 72, z: 90, y: 1.75 },
   // Beside a Verdant pond (water and shallows).
   { name: "pond", x: -84, z: 46 },
 ];

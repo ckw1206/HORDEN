@@ -173,9 +173,9 @@ export function createWorld(options: WorldOptions): World {
       regionRoot.add(waterMesh);
     }
     meshes = { boxMesh, hullMesh, replaceableMeshes, geometries, waterMesh };
-    hazards = createHazardDecals(region.hazards);
-    regionRoot.add(boxMesh, hullMesh, ...replaceableMeshes, hazards.root);
     terrainGrid = region.terrain === undefined ? null : decodeTerrain(region.terrain);
+    hazards = createHazardDecals(region.hazards, terrainGrid, region.floorY);
+    regionRoot.add(boxMesh, hullMesh, ...replaceableMeshes, hazards.root);
     paintFloor(floorGeometry, region, options.floor);
     floor.position.y = region.floorY;
   };

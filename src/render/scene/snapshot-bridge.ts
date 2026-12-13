@@ -54,6 +54,7 @@
  * writes into them and allocates nothing (`09` §4.4, `AGENTS.md` §4).
  */
 
+import { sampleTerrainInto, type TerrainGrid } from "@/core/math";
 import type { RenderSnapshot } from "@/core/contracts";
 import { XP_ORB_COLORS, XP_ORB_SCALE, xpOrbTier } from "@/render/feedback";
 import {
@@ -223,6 +224,11 @@ export interface SnapshotBridge {
    * back to its flight height over `fadeM` metres from the player. `liftM` 0 draws as published.
    */
   readonly launch: { liftM: number; fadeM: number };
+  /**
+   * The current map's heightfield, or `null` on flat ground. A blob shadow is a flat disc, so on a
+   * slope it is lifted by the rise under its rim, or the uphill half sinks into the hill.
+   */
+  readonly terrain: { grid: TerrainGrid | null };
   readonly stats: Readonly<BridgeStats>;
   /**
    * Rebuild every pool from `snapshot`, interpolating with `snapshot.alpha`. Rows farther
@@ -356,6 +362,8 @@ export function createSnapshotBridge(
   /** Height a launched Mage bolt keeps above its sim row after leaving the hand, metres. */
   const FLIGHT_HEIGHT_M = 0.9;
   const launch = { liftM: 0, fadeM: 5 };
+  const terrain: { grid: TerrainGrid | null } = { grid: null };
+  const rim = new Float64Array(5);
 
   let prev = createTickBlock(rowCapacity);
   let last = createTickBlock(rowCapacity);
@@ -496,6 +504,24 @@ export function createSnapshotBridge(
       1,
       r,
     );
+    const grid = terrain.grid;
+    if (grid !== null && r > 0) {
+      // A flat disc sinks into a slope: shear it onto the ground plane (gradient from the rim).
+      sampleTerrainInto(grid, x + r, z, rim, 0);
+      sampleTerrainInto(grid, x - r, z, rim, 1);
+      sampleTerrainInto(grid, x, z + r, rim, 2);
+      sampleTerrainInto(grid, x, z - r, rim, 3);
+      sampleTerrainInto(grid, x, z, rim, 4);
+      // The plane through the centre still sinks where the ground curves up (a hollow): lift it by
+      // the larger bow of the rim over its chord.
+      const bowX = (rim[0]! + rim[1]!) / 2 - rim[4]!;
+      const bowZ = (rim[2]! + rim[3]!) / 2 - rim[4]!;
+      const bow = bowX > bowZ ? bowX : bowZ;
+      const at = d * MATRIX_FLOATS;
+      if (bow > 0) shadows.matrices[at + 13] = groundY + SHADOW_LIFT_M + bow;
+      shadows.matrices[at + 1] = (rim[0]! - rim[1]!) / 2;
+      shadows.matrices[at + 9] = (rim[2]! - rim[3]!) / 2;
+    }
     const k = d * COLOR_FLOATS;
     shadows.colors[k] = SHADOW_OPACITY * (1 - fade);
     shadows.colors[k + 1] = 0;
@@ -568,6 +594,7 @@ export function createSnapshotBridge(
     attached,
     player,
     launch,
+    terrain,
     stats,
 
     hide(handle: number): void {
