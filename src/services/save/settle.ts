@@ -221,7 +221,8 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
   const credit = result.loot === undefined ? null : creditLoot(folded, result.loot);
   const doc = credit === null ? folded : credit.doc;
   // R-23.37: seals bank in the same transaction; `doc.inventory` is this settle's own copy.
-  if (result.setup !== undefined) bankSeals(doc.inventory, sealsForRun(result, result.setup));
+  const seals = result.setup === undefined ? null : sealsForRun(result, result.setup);
+  if (seals !== null) bankSeals(doc.inventory, seals);
 
   // Step 7's VALUE (05), emitted by the service only after the commit.
   // runId == runSeed (05). tick: the no-tick sentinel — header.
@@ -233,5 +234,7 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
     newBalance,
   };
 
-  return { doc, event, loot: credit === null ? null : credit.report };
+  const loot =
+    credit === null ? null : seals === null ? credit.report : { ...credit.report, seals };
+  return { doc, event, loot };
 }

@@ -1396,7 +1396,8 @@ Allocation states: **Allocate** (**Rank up** on a held node) is disabled with th
   any overflow salvage (R-23.8) listed as "Inventory full — salvaged into …". On an unconverted
   guest run the panel carries the existing unbanked notice (§2.5). The collected figures come from the run's
   `RunResultSummary.loot`; the discard and overflow-salvage lines come from the settle report and appear once
-  Keep progress has banked the loot.
+  Keep progress has banked the loot. A settle that paid seals (R-23.37, D-696) lists them first, as
+  "Seals earned: 3 Warden Seals, 1 Hardened Seals" (獲得印記：…), naming only the kinds it paid.
 - **Settings (§11).** No new setting: damage numbers keep their existing toggle (§12); crit and
   drop visuals follow it and reduced motion (R-24.2's pop is a fade under reduced motion).
 

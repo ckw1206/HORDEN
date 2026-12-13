@@ -72,6 +72,8 @@ export interface LootCreditReport extends DiscardReport {
   /** Every ledger item, in ledger order, with its fresh uid (including any the overflow then salvaged). */
   readonly added: readonly ItemRecord[];
   readonly salvaged: readonly SalvagedItem[];
+  /** Seals the settle paid (R-23.37); absent when the settle had no run setup. */
+  readonly seals?: { readonly warden: number; readonly hardened: number };
 }
 
 /** Whether a credit report has anything for the results screen: items added, items salvaged, or anything discarded at a cap. */
@@ -81,7 +83,8 @@ export function lootReportHasNews(report: LootCreditReport): boolean {
     report.salvaged.length > 0 ||
     report.goldDiscarded > 0 ||
     report.materialsDiscarded.ember_shard > 0 ||
-    report.materialsDiscarded.aether_core > 0
+    report.materialsDiscarded.aether_core > 0 ||
+    (report.seals !== undefined && report.seals.warden + report.seals.hardened > 0)
   );
 }
 

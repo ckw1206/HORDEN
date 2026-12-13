@@ -106,6 +106,8 @@ export interface ResultsLootSettle {
   readonly goldDiscarded: number;
   /** Materials past `MATERIAL_STACK_MAX` that were discarded (`R-23.8`). */
   readonly materialsDiscarded: { readonly ember_shard: number; readonly aether_core: number };
+  /** Seals the settle paid (`R-23.37`); absent when it paid none or knew no setup. */
+  readonly seals?: { readonly warden: number; readonly hardened: number };
 }
 
 /** The Loot panel's collected figures, or `null` for a summary that carries no ledger. */
@@ -143,7 +145,7 @@ export function buildLootView(
   };
 }
 
-/** The settle's own lines: gold and materials discarded at a cap, then each overflow salvage. */
+/** The settle's own lines: seals paid, gold and materials discarded at a cap, then each overflow salvage. */
 export function buildLootSettleLines(
   settle: ResultsLootSettle,
   locale: Locale = "en-US",
@@ -151,6 +153,21 @@ export function buildLootSettleLines(
   const t = resultsStrings(locale);
   const gear = gearStrings(locale);
   const rows: ResultsRow[] = [];
+  // R-23.37: the seals this settle paid come first, then the caps' discards.
+  const pairs: readonly (readonly [number, string])[] = [
+    [settle.seals?.warden ?? 0, gear.wardenSeals],
+    [settle.seals?.hardened ?? 0, gear.hardenedSeals],
+  ];
+  const seals = pairs
+    .filter(([amount]) => amount > 0)
+    .map(([amount, name]) => `${formatNumber(amount, locale)} ${name}`);
+  if (seals.length > 0) {
+    rows.push({
+      id: "loot-seals",
+      label: "",
+      value: fillTemplate(t.lootSeals, { seals: seals.join(", ") }),
+    });
+  }
   if (settle.goldDiscarded > 0) {
     rows.push({
       id: "loot-discarded-gold",

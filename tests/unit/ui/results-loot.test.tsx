@@ -133,6 +133,19 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
     expect(rows).toHaveLength(4);
   });
 
+  it("R-23.37: the seals a settle paid lead the lines, in both locales, and none are listed at zero", () => {
+    const paid = { ...SETTLE, seals: { warden: 3, hardened: 1 } };
+    expect(buildLootSettleLines(paid)[0]).toMatchObject({
+      id: "loot-seals",
+      value: "Seals earned: 3 Warden Seals, 1 Hardened Seals",
+    });
+    expect(buildLootSettleLines(paid, "zh-Hant-TW")[0]!.value).toBe("獲得印記：3 守衛印, 1 墨鐵印");
+    const wardenOnly = { ...SETTLE, seals: { warden: 2, hardened: 0 } };
+    expect(buildLootSettleLines(wardenOnly)[0]!.value).toBe("Seals earned: 2 Warden Seals");
+    const none = buildLootSettleLines({ ...SETTLE, seals: { warden: 0, hardened: 0 } });
+    expect(none.map((r) => r.id)).not.toContain("loot-seals");
+  });
+
   it("R-23.8: nothing to report gives no lines, and the screen lists the lines once the loot is banked", () => {
     expect(
       buildLootSettleLines({

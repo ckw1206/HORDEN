@@ -3619,5 +3619,5 @@
 - **Decision:** Warden and Hardened Seals are inventory counts paid at the settle from the run's result and setup; ★2 and ★3 awakenings also cost them. The Proving Grounds is a challenge preset forced to Hard. Save `1.9` adds both counts at 0.
 - **Why camp-side:** paying seals from the setup keeps the sim untouched, and keeping `hardenedSeals` and `forcedDifficulty` out of the challenge vector keeps every existing challenge's run hash; only the new preset's runs carry a new vector.
 - **Balance:** no drop, stream or stat changes, so no band moves. Gauntlet's description gains its seal line.
-- **Not built:** a seals line on the results screen (the Armory shows the counts). The Camp summary reads the forced difficulty while the Proving Grounds is chosen.
+- **Screens:** the results screen lists the seals a run paid once Keep progress banks it; the Camp summary reads the forced difficulty while the Proving Grounds is chosen.
 - **Reversal:** revert the commits. A `1.9` save cannot be read by a `1.8` build (F4), so a reversal ships a `1.9` build that ignores the seal counts.

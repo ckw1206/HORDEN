@@ -367,9 +367,10 @@ function cardOf(
   const sealParts: string[] = [];
   const sealShort: string[] = [];
   if (awSeals !== null) {
+    const g = gearStrings(locale);
     const pairs = [
-      [awSeals.warden, profile.inventory.wardenSeals, t.wardenSeals],
-      [awSeals.hardened, profile.inventory.hardenedSeals, t.hardenedSeals],
+      [awSeals.warden, profile.inventory.wardenSeals, g.wardenSeals],
+      [awSeals.hardened, profile.inventory.hardenedSeals, g.hardenedSeals],
     ] as const;
     for (const [need, have, what] of pairs) {
       if (need <= 0) continue;
