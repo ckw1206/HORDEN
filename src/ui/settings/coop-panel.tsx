@@ -6,6 +6,8 @@
 
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import type { Locale } from "../root/kit";
+import { LobbyChat } from "./chat-panel";
+import type { ChatPort } from "./chat-view";
 import { coopStrings, type CoopStrings } from "./coop-strings";
 import type {
   CoopDifficulty,
@@ -239,10 +241,14 @@ function Lobby({
   port,
   state,
   t,
+  chat,
+  locale,
 }: {
   readonly port: CoopPort;
   readonly state: CoopUiState;
   readonly t: CoopStrings;
+  readonly chat?: ChatPort | undefined;
+  readonly locale: Locale;
 }) {
   const me = state.members.find((m) => m.isMe);
   const linking = state.phase === "connecting" || state.phase === "ready";
@@ -305,6 +311,7 @@ function Lobby({
       {state.phase === "lobby" ? (
         <p className="hz-help">{state.isHost ? t.startHelpHost : t.startHelpGuest}</p>
       ) : null}
+      {chat === undefined ? null : <LobbyChat port={chat} locale={locale} />}
       <button
         type="button"
         className="hz-btn"
@@ -319,7 +326,15 @@ function Lobby({
 }
 
 /** The body of the window, without the frame: what a test renders. */
-export function CoopBody({ port, locale }: { readonly port: CoopPort; readonly locale: Locale }) {
+export function CoopBody({
+  port,
+  locale,
+  chat,
+}: {
+  readonly port: CoopPort;
+  readonly locale: Locale;
+  readonly chat?: ChatPort | undefined;
+}) {
   const state = useCoopState(port);
   const t = coopStrings(locale);
   const inLobby =
@@ -343,7 +358,7 @@ export function CoopBody({ port, locale }: { readonly port: CoopPort; readonly l
         {t.signInFirst}
       </p>
     );
-  else if (inLobby) content = <Lobby port={port} state={state} t={t} />;
+  else if (inLobby) content = <Lobby port={port} state={state} t={t} chat={chat} locale={locale} />;
   else content = <Forms port={port} state={state} t={t} />;
   return (
     <>
@@ -362,7 +377,15 @@ export function CoopBody({ port, locale }: { readonly port: CoopPort; readonly l
 }
 
 /** The Camp's "Play together" button and, when open, its lobby window. */
-export function CoopButton({ port, locale }: { readonly port: CoopPort; readonly locale: Locale }) {
+export function CoopButton({
+  port,
+  locale,
+  chat,
+}: {
+  readonly port: CoopPort;
+  readonly locale: Locale;
+  readonly chat?: ChatPort | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const t = coopStrings(locale);
   const phase = useCoopState(port).phase;
@@ -413,7 +436,7 @@ export function CoopButton({ port, locale }: { readonly port: CoopPort; readonly
               </button>
             </div>
             <div className="hz-window-body">
-              <CoopBody port={port} locale={locale} />
+              <CoopBody port={port} locale={locale} chat={chat} />
             </div>
           </div>
         </div>

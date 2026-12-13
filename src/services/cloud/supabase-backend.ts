@@ -7,7 +7,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseCoop } from "../net";
-import { createSupabaseSocial } from "../social";
+import { createSupabaseChat, createSupabaseSocial } from "../social";
 import type {
   BoardQuery,
   BoardRow,
@@ -196,6 +196,7 @@ export function createSupabaseClient(config: CloudConfig): CloudClient {
     leaderboard: createLeaderboardClient(sb),
     coop: createSupabaseCoop(sb),
     social: createSupabaseSocial(sb),
+    chat: createSupabaseChat(sb),
     async getSession() {
       try {
         const { data } = await sb.auth.getSession();

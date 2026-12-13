@@ -81,9 +81,8 @@ Realtime: `lobby_invites` in the publication (RLS: `to_user = auth.uid()` or `fr
 lobby_id, message_id, reason text, created_at)` write-only for clients (the owner reads it in the dashboard).
 RPCs: `chat_send(p_lobby, p_body)`, `chat_history(p_lobby, p_after bigint)` (last 50, filtered so the caller never
 gets messages from users they blocked), `chat_report(p_message, p_reason)`.
-`chat_send` rules: caller is a member of an open or started lobby; body is trimmed, control characters and
-zero-width characters removed, collapsed whitespace, 1 to 200 characters, no `<`/`>` markup (rendered as plain
-text anyway); rate limit 6 messages per 10 s and 40 per minute (`rate-limited`); identical message repeated three
+`chat_send` rules: caller is a member of an open or started lobby; body is trimmed, control, zero-width and bidi characters removed, whitespace collapsed, 1 to 200 characters (markup is
+never interpreted: lines render as plain text, so `<` and `>` are left alone); rate limit 6 messages per 10 s and 40 per minute (`rate-limited`); identical message repeated three
 times in 30 s is `duplicate`. Messages are deleted with the lobby (cleanup keeps closed lobbies a day, then they go).
 No history outside a lobby: this is lobby and in-run chat, not a global channel and not private messages (see §8).
 Realtime: `postgres_changes` INSERT on `lobby_chat` filtered by `lobby_id`, RLS: members only. Blocked senders'
@@ -125,7 +124,7 @@ Length 200, rate limits above, plain-text rendering (no HTML, no links made clic
 characters stripped, duplicate suppression, block (server, also stops requests, invites and the blocked player's messages
 reaching the blocker), mute (local), report (stored for the owner, rate-limited to 10 a day). A word filter is **not**
 built: a naive list is easy to evade and mangles names; the report table is the signal. The owner can ban through the
-existing `leaderboard_ban` flag, and slice 3 makes `chat_send` and `friend_request` reject banned users. The privacy
+existing `leaderboard_ban` flag: `chat_send` rejects banned users and a banned player cannot create a social profile. The privacy
 page needs a paragraph: friend list and presence visible to friends, chat stored for the life of the lobby plus a day,
 reports kept for review.
 
@@ -146,3 +145,14 @@ without changing tables above, except private messages, which would add a `conve
 
 Run the migration in the Supabase SQL editor in order (0004, then 0005, then 0006), confirm Realtime is on for the
 tables the migration names, and review the privacy paragraph. Nothing else is needed; no Edge Function and no new secret.
+
+## 10. Slice 3 as built, and what is owed
+
+- **Chat rides the lobby**, not the peer transport: a lobby window section and an in-run overlay read one `ChatPort`
+  (`app/chat`), which follows `CoopUiState.lobbyId`. Lines render as plain text. Mute is local to the session; block calls
+  the friends controller; report stores the message text for the owner (`social_reports`, ten a day).
+- **In-run overlay:** mounted in the run UI when a co-op lobby exists (Enter opens the input, Enter sends, Escape closes; keys
+  typed there never reach the input service). It cannot be exercised in a real run yet, because the shared run is not wired
+  (D3 lockstep session). Owed with it: releasing the pointer lock while typing must not trigger the solo pause (co-op has no
+  pause), and the input service should ignore game keys while the chat field has focus.
+- **Setting:** "Chat: on / off" is in the lobby window and remembered per device (`horden-chat-enabled`).

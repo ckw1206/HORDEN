@@ -3539,3 +3539,13 @@
 - **Rules the server enforces:** friends only, online only, ten invites a minute, five minutes to answer, nothing once the lobby is full, started or closed, no invites across a block.
 - **Not built:** inviting into a run, a persistent party that outlives a lobby, an invite sound.
 - **Reversal:** revert the commit; `drop table lobby_invites cascade` and drop the three functions.
+
+## D-689: Lobby and in-run chat (slice 3 of the social layer)
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): "in game chat". **Design:** `docs/design/26-social-friends-party-chat.md` §3.3, §6, §10. **Amends:** D-681 ("chat: preset pings later").
+- **Decision:** Text chat belongs to a lobby and goes away with it. It is stored in Supabase (`lobby_chat`, migration `0006_lobby_chat.sql`), not sent over the peer transport, so a chat bug can never desync a run and the lockstep sim is untouched. The Play together window gets a chat section; a compact overlay is mounted in the run UI for co-op. Messages are plain text.
+- **Rules the server enforces:** members only; 1 to 200 characters after stripping control, zero-width and bidi characters and collapsing whitespace; six messages per ten seconds and 40 a minute; the third identical message in 30 seconds is refused; the last 300 messages per lobby are kept; history never returns messages from a player either side has blocked; banned players cannot send; reports ten a day.
+- **Moderation:** mute (local), block (server, from the Friends list), report (stored for the owner to read in the dashboard), chat off (per device). No word filter: the report table is the signal.
+- **Not built:** private messages, a global channel, an in-run pause-free pointer-lock release for typing (needs the lockstep session, D3), a moderation console.
+- **Privacy:** chat text is stored for the life of the lobby plus a day; reports until the owner deletes them. The privacy page needs a paragraph before this ships.
+- **Reversal:** revert the commit; `drop table social_reports, lobby_chat cascade`.

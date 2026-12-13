@@ -5,6 +5,7 @@
  */
 
 import type { CoopPort } from "./coop-view";
+import type { ChatPort } from "./chat-view";
 import type { SocialPort } from "./social-view";
 import type { LeaderboardPort } from "./leaderboard-view";
 
@@ -52,6 +53,8 @@ export interface CloudPort {
   readonly coop?: CoopPort;
   /** Friends and presence (`26`); absent when the backend has none. */
   readonly social?: SocialPort;
+  /** Lobby and in-run chat (`26`); absent when the backend has none. */
+  readonly chat?: ChatPort;
   getState(): CloudUiState;
   subscribe(listener: () => void): () => void;
   signIn(): void;

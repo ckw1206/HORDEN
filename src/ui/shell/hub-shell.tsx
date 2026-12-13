@@ -223,6 +223,7 @@ export function HubScreens({
           }}
           coop={cloud?.coop}
           social={cloud?.social}
+          chat={cloud?.chat}
           onBegin={() => {
             const setup = store.getState().beginRun();
             if (setup !== null) onBeginRun(setup);

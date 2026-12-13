@@ -132,7 +132,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
       ? {}
       : { onRunRecorded: (run: RecordedRun) => cloud?.offerRun(run) }),
     onForgeResult: (result) => audio.playForge(result),
-    createRunSurface: () => createRunSurface(root),
+    createRunSurface: () => createRunSurface(root, () => cloud?.chat),
     readViewport: () => {
       const view = root.ownerDocument.defaultView;
       return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };

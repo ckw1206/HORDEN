@@ -108,3 +108,16 @@ export type {
   SocialPresence,
   SocialUiState,
 } from "./social-view";
+export {
+  CHAT_INPUT_MAX,
+  LobbyChat,
+  OVERLAY_LINES,
+  OVERLAY_LINE_MS,
+  RunChat,
+  overlayLines,
+  useChatState,
+} from "./chat-panel";
+export { CHAT_CATALOG, chatStrings } from "./chat-strings";
+export type { ChatStrings } from "./chat-strings";
+export { CHAT_IDLE_STATE } from "./chat-view";
+export type { ChatError, ChatLineView, ChatPort, ChatReportReason, ChatUiState } from "./chat-view";

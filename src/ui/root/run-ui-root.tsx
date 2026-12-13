@@ -15,7 +15,7 @@ import {
   type ResultsPersistence,
   type UpgradeCopyResolver,
 } from "../overlays";
-import { appliedUiScale, type SettingsPort } from "../settings";
+import { appliedUiScale, RunChat, type ChatPort, type SettingsPort } from "../settings";
 import { RunUiProvider, useInput, useViewportHeight, type RunUiStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
@@ -56,6 +56,8 @@ export function RunUiRoot(props: {
   readonly persistence?: ResultsPersistence;
   /** The settings store and port the pause menu's Settings step edits. */
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
+  /** The co-op chat overlay; absent outside co-op (`26` §5). */
+  readonly chat?: ChatPort;
 }) {
   const settings = useRunSettings(props.settings?.store);
   const uiScale = appliedUiScale(settings?.uiScale ?? 1, useViewportHeight());
@@ -83,6 +85,7 @@ export function RunUiRoot(props: {
             {hudStrings(locale).stressSceneMarker}
           </div>
         ) : null}
+        {props.chat === undefined ? null : <RunChat port={props.chat} locale={locale} />}
         <ConnectedLevelUp
           locale={locale}
           {...(props.resolveCopy === undefined ? {} : { resolveCopy: props.resolveCopy })}
@@ -111,6 +114,8 @@ export interface MountRunUiOptions {
   readonly persistence?: ResultsPersistence;
   /** The settings store and port for the pause menu. */
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
+  /** The co-op chat overlay. */
+  readonly chat?: ChatPort;
 }
 
 /** A mounted run UI. */
@@ -144,6 +149,7 @@ export function mountRunUi(
         {...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion })}
         {...(persistence === undefined ? {} : { persistence })}
         {...(options.settings === undefined ? {} : { settings: options.settings })}
+        {...(options.chat === undefined ? {} : { chat: options.chat })}
       />,
     );
   };

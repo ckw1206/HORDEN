@@ -9,6 +9,7 @@ import { CONTENT_VERSION } from "@/content/registry";
 import type { Locale } from "@/ui/root/kit";
 import { createCloudController, type CloudController } from "./cloud-controller";
 import { createCoopController } from "../coop";
+import { createChatController } from "../chat";
 import { createSocialController } from "../social";
 import { createLeaderboardController } from "./leaderboard-controller";
 
@@ -110,9 +111,22 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
             return () => window.removeEventListener("pagehide", fn);
           },
         });
+  const chat =
+    client.chat === undefined || coop === undefined || social === undefined
+      ? undefined
+      : createChatController({
+          client: client.chat,
+          lobbyId: () => coop.getState().lobbyId,
+          subscribeLobby: (fn) => coop.subscribe(fn),
+          userId: async () => (await client.getSession())?.userId ?? null,
+          blockedIds: () => new Set(social.getState().blocked.map((b) => b.id)),
+          blockUser: (id) => social.block(id),
+          storage: localStorage,
+        });
   const controller = createCloudController({
     client,
     leaderboard,
+    ...(chat === undefined ? {} : { chat }),
     ...(social === undefined ? {} : { social }),
     ...(coop === undefined ? {} : { coop }),
     save,

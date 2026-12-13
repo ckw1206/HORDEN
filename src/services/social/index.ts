@@ -24,3 +24,15 @@ export {
   createSupabaseSocial,
   parseLists,
 } from "./supabase-social";
+export {
+  CHAT_MAX_LENGTH,
+  MemoryChatServer,
+  cleanChatBody,
+  type ChatClient,
+  type ChatFailure,
+  type ChatMessage,
+  type ChatResult,
+  type MemoryChatOptions,
+  type ReportReason,
+} from "./chat-client";
+export { CHAT_POLL_MS, createSupabaseChat, parseMessages } from "./supabase-chat";
