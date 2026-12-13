@@ -357,6 +357,7 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     expect(h.save.settles[0]!.runSeed).toBe(SEEDS[0]);
     expect(lifecycle.persistence()).toEqual({
       guest: true,
+      ownedAtStart: ["emberling"],
       saving: false,
       kept: true,
       balance: 50 + FAKE_BANKED,
