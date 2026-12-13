@@ -125,8 +125,14 @@ class Footprints {
     this.count += 1;
   }
 
-  /** Whether any footprint grown by `reach` meets the rectangle `[loX, hiX] x [loZ, hiZ]`. */
-  near(loX: number, hiX: number, loZ: number, hiZ: number, reach: number): boolean {
+  /**
+   * Whether any footprint grown by `radius` plus the broad phase's margin meets the rectangle
+   * `[loX, hiX] x [loZ, hiZ]`. The caller passes the radius it was handed, not a sum it computed:
+   * a double computed at the call site and passed on is boxed in a new heap number per call in the
+   * mid compiler tier (16 B, measured), and the margin is added here instead.
+   */
+  near(loX: number, hiX: number, loZ: number, hiZ: number, radius: number): boolean {
+    const reach = radius + SKIN_M + BROAD_MARGIN_M;
     for (let i = 0; i < this.count; i += 1) {
       if (
         hiX > this.minX[i]! - reach &&
@@ -271,8 +277,14 @@ export class StaticWorld {
     out: SlideResult,
   ): SlideResult {
     if (!this.mayTouch(sees, fromX, fromZ, toX, toZ, radius)) {
-      out.x = clamp(toX, bounds.minX + radius, bounds.maxX - radius);
-      out.z = clamp(toZ, bounds.minZ + radius, bounds.maxZ - radius);
+      // Clamped in place, not through `clamp`: the mid compiler tier boxes each double it passes
+      // to a call (16 B a call, measured on a loaded arm64 runner), and this path runs per enemy.
+      const loX = bounds.minX + radius;
+      const hiX = bounds.maxX - radius;
+      out.x = toX < loX ? loX : toX > hiX ? hiX : toX;
+      const loZ = bounds.minZ + radius;
+      const hiZ = bounds.maxZ - radius;
+      out.z = toZ < loZ ? loZ : toZ > hiZ ? hiZ : toZ;
       return out;
     }
     this.engineSlides += 1;
@@ -539,10 +551,9 @@ export class StaticWorld {
     const hiX = fromX < toX ? toX : fromX;
     const loZ = fromZ < toZ ? fromZ : toZ;
     const hiZ = fromZ < toZ ? toZ : fromZ;
-    const reach = radius + SKIN_M + BROAD_MARGIN_M;
-    if ((sees & GROUP_STATIC) !== 0 && this.staticBoxes.near(loX, hiX, loZ, hiZ, reach))
+    if ((sees & GROUP_STATIC) !== 0 && this.staticBoxes.near(loX, hiX, loZ, hiZ, radius))
       return true;
-    return (sees & GROUP_PLATFORM) !== 0 && this.platformBoxes.near(loX, hiX, loZ, hiZ, reach);
+    return (sees & GROUP_PLATFORM) !== 0 && this.platformBoxes.near(loX, hiX, loZ, hiZ, radius);
   }
 
   private place(probe: Probe, x: number, y: number, z: number): void {
