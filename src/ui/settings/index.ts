@@ -58,6 +58,7 @@ export type {
   CloudUiState,
 } from "./cloud-view";
 export {
+  LeaderboardNamePrompt,
   LeaderboardRows,
   formatClearTime,
   STATUS_KEY as SUBMISSION_STATUS_KEY,

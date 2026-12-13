@@ -33,6 +33,7 @@ import {
   HubScreens,
   HubShell,
   handleShellKey,
+  isTextEntry,
   SCREEN_EDGES,
   screensWithExit,
 } from "@/ui/shell";
@@ -573,6 +574,49 @@ describe("hub keys (UI v2 §6, 08 §2.2)", () => {
     expect(r.store.getState().screen).toBe("collection");
     expect(handleShellKey("Escape", r.store, chord)).toBe(true);
     expect(r.store.getState().screen).toBe("camp");
+  });
+
+  it("while the player types in a text box, Q/E/←/→ stay in it; Esc still leaves a tab", async () => {
+    const r = rig();
+    await toCamp(r);
+    const typing = { ...ctx, typing: true };
+    for (const key of ["q", "Q", "e", "E", "ArrowLeft", "ArrowRight"]) {
+      expect(handleShellKey(key, r.store, typing), key).toBe(false);
+    }
+    expect(r.store.getState().screen).toBe("camp");
+    expect(r.store.getState().selectedCreatureId).toBe("emberling");
+    r.store.getState().setScreen("settings");
+    expect(handleShellKey("e", r.store, typing)).toBe(false);
+    expect(r.store.getState().screen).toBe("settings");
+    expect(handleShellKey("Escape", r.store, typing)).toBe(true);
+    expect(r.store.getState().screen).toBe("camp");
+  });
+
+  it("text boxes, textareas and editable elements count as typing; sliders and buttons do not", () => {
+    const input = (type?: string) => ({
+      tagName: "INPUT",
+      ...(type === undefined ? {} : { type }),
+    });
+    for (const target of [
+      input(),
+      input("text"),
+      input("search"),
+      input("email"),
+      { tagName: "TEXTAREA" },
+      { tagName: "DIV", isContentEditable: true },
+    ]) {
+      expect(isTextEntry(target as unknown as EventTarget), JSON.stringify(target)).toBe(true);
+    }
+    for (const target of [
+      input("range"),
+      input("checkbox"),
+      input("radio"),
+      { tagName: "BUTTON" },
+      { tagName: "DIV", isContentEditable: false },
+      null,
+    ]) {
+      expect(isTextEntry(target as unknown as EventTarget), JSON.stringify(target)).toBe(false);
+    }
   });
 
   it("←/→ switch Camp's creature, wrapping, except inside a field or on another tab", async () => {

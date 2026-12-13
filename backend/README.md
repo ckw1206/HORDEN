@@ -38,7 +38,7 @@ Design: `docs/design/17-backend-and-services.md` §15.
 
 4. Order for a release: start the new worker first, then publish the game. Tapes recorded by an older game come back `stale`, not rejected.
 5. Moderation (SQL editor): `select public.leaderboard_ban('<user uuid>', true);`. Queue health: `select status, count(*) from public.run_submissions group by 1;`.
-6. SQL tests, on any Postgres you run: `PGHOST=... PGPORT=... PGUSER=postgres backend/test/run.sh` (applies a Supabase stub, 0001, 0002, then `leaderboards.test.sql`).
+6. SQL tests, on any Postgres you run: `PGHOST=... PGPORT=... PGUSER=postgres backend/test/run.sh` (applies a Supabase stub and every migration, then `leaderboards.test.sql` and `lobbies.test.sql`).
 
 ## Co-op lobbies (D-681)
 
@@ -53,7 +53,7 @@ Design: `docs/design/26-social-friends-party-chat.md`.
 1. Apply `migrations/0004_friends.sql` in the SQL editor, after 0001 to 0003. It needs the leaderboard players table from 0002.
 2. Realtime: the migration adds `friendships` to the `supabase_realtime` publication. Check Database > Replication shows it.
 3. Optional: schedule `select public.social_cleanup()` with `pg_cron` every hour (it only trims the request log).
-4. Players need a leaderboard name (Settings > Leaderboards) before Friends works.
+4. Every signed-in player has a leaderboard name (D-692), so Friends works right after sign-in.
 
 ## Party invites (D-688)
 
@@ -98,3 +98,7 @@ Hardening (already in `compose.yml` and `backend/relay/turnserver.conf`; check i
 - **Firewall.** Open only the ports in step 2. Do not open 5766 (the coturn CLI is off) or any range wider than 49160-49400.
 
 Tuning: the quotas and bitrate caps in `turnserver.conf` are generous for lockstep input (a few kB/s per player). To rotate the secret, change it in both places; credentials already issued stop working at their expiry (at most 6 hours).
+
+## Automatic leaderboard join (D-692)
+
+1. Apply `migrations/0007_leaderboard_autojoin.sql` in the SQL editor, after 0006. It adds `leaderboard_join()` (every signed-in player gets a profile under a default name) and drops `leaderboard_my_profile()` and `leaderboard_leave()`. A game built from this change needs it: without it, sign-in leaves the Leaderboards block without a name.

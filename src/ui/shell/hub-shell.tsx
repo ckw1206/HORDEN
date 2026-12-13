@@ -43,7 +43,12 @@ import {
   type HubStore,
 } from "../store";
 import { padMenuPress } from "./pad-menu-nav";
-import { appliedUiScale, CloudConflictDialog, type CloudPort } from "../settings";
+import {
+  appliedUiScale,
+  CloudConflictDialog,
+  LeaderboardNamePrompt,
+  type CloudPort,
+} from "../settings";
 import type { SettingsStore } from "../store/settings-store";
 import { BuildLabel, BUILD_LABEL_CSS } from "./build-label";
 import { TopBar } from "./top-bar";
@@ -58,6 +63,8 @@ export interface ShellKeyContext {
   readonly creatureIds: readonly string[];
   /** True when focus is in an input that uses the arrow keys itself (a radio group, a slider). */
   readonly inField: boolean;
+  /** True when focus is where the player types text: every key but Esc is theirs. */
+  readonly typing?: boolean;
   /** True when focus is in the language menu, which owns every key but Esc while it has focus. */
   readonly inMenu?: boolean;
   /** True when Ctrl, Alt or Meta is held: such a chord is unbound here and never swallowed (`08` §10.8). */
@@ -94,7 +101,14 @@ export function handleShellKey(
     state.back();
     return store.getState().screen !== before;
   }
-  if (!isHubTab(state.screen) || context.inMenu === true || context.modified === true) return false;
+  if (
+    !isHubTab(state.screen) ||
+    context.inMenu === true ||
+    context.modified === true ||
+    context.typing === true
+  ) {
+    return false;
+  }
   if (key === "q" || key === "Q" || key === "e" || key === "E") {
     state.cycleTab(key === "q" || key === "Q" ? -1 : 1);
     return true;
@@ -267,6 +281,9 @@ export function HubScreens({
         <StatisticsScreen statistics={state.profile.statistics} locale={locale} cloud={cloud} />
       ) : null}
       {cloud === undefined ? null : <CloudConflictDialog port={cloud} locale={locale} />}
+      {cloud?.leaderboard === undefined ? null : (
+        <LeaderboardNamePrompt port={cloud.leaderboard} locale={locale} />
+      )}
       {tab === "settings" ? (
         <SettingsScreen
           settings={{
@@ -286,6 +303,25 @@ export function HubScreens({
 function isField(target: EventTarget): boolean {
   const tag = (target as { tagName?: string }).tagName;
   return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+}
+
+const NON_TEXT_INPUTS: readonly string[] = [
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+];
+
+/** True for a key target that takes typed text: a text-like input, a textarea, an editable element. */
+export function isTextEntry(target: EventTarget | null): boolean {
+  const el = target as { tagName?: string; type?: string; isContentEditable?: boolean } | null;
+  if (el?.isContentEditable === true || el?.tagName === "TEXTAREA") return true;
+  return el?.tagName === "INPUT" && !NON_TEXT_INPUTS.includes((el.type ?? "text").toLowerCase());
 }
 
 /** True for a key target inside the language menu (C17). */
@@ -378,6 +414,7 @@ export function HubShell(props: HubShellProps) {
         const context: ShellKeyContext = {
           creatureIds: characters.map((def) => def.id),
           inField: isField(event.target),
+          typing: isTextEntry(event.target),
           inMenu: inLocaleMenu(event.target),
           modified: event.ctrlKey || event.altKey || event.metaKey,
         };

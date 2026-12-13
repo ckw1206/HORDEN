@@ -11,7 +11,7 @@ import { createCloudController, type CloudController } from "./cloud-controller"
 import { createCoopController } from "../coop";
 import { createChatController } from "../chat";
 import { createSocialController } from "../social";
-import { createLeaderboardController } from "./leaderboard-controller";
+import { boardHeroes, createLeaderboardController } from "./leaderboard-controller";
 
 const DEVICE_KEY = "horden-device-id";
 
@@ -71,14 +71,9 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
   const leaderboard = createLeaderboardController({
     client,
     contentVersion: CONTENT_VERSION,
-    heroes: CHARACTER_DEFS.map((def) => ({
-      id: def.id,
-      name: def.displayName,
-      nameZhHant: def.nameZhHant ?? def.displayName,
-    })),
+    heroes: boardHeroes(CHARACTER_DEFS),
     locale: deps.locale,
     notify: deps.notify,
-    storage: localStorage,
     log: (entry) => console.warn("[leaderboard]", entry),
   });
   const coop =
