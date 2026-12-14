@@ -3,7 +3,7 @@
  * Vigil of Solenne (D-682).
  *
  * The figure is a rigged glTF model, `assets/models/goddess/solenne.glb` (D-698). This file holds
- * what is built in code around it: the low stone dais, and the flame orb her Dawnbolts leave
+ * what is built in code around it: the low stone dais, and the blue orb her Dawnbolts leave
  * from until her model has loaded. One unit is one metre, +Z forward, pivot bottom-centre.
  * The figure and orb are drawn at {@link SOLENNE_MODEL}'s `figureScale` about the dais top;
  * the dais keeps its authored size, because monsters close in on her at the sim's reach.
@@ -25,14 +25,14 @@ export const SOLENNE_DAIS_PARTS: readonly ModelPart[] = [
   },
 ];
 
-/** The flame orb above her palm. */
+/** The orb above her palm, in her effects' blue ramp (D-698). */
 export const SOLENNE_ORB_PARTS: readonly ModelPart[] = [
-  { shape: "icosahedron", size: [0.34, 0.34, 0.34], offset: [0, 0, 0], color: "ember_flame" },
+  { shape: "icosahedron", size: [0.34, 0.34, 0.34], offset: [0, 0, 0], color: "water" },
   {
     shape: "cone",
     size: [0.22, 0.4, 0.22],
     offset: [0, 0.3, 0],
-    color: "ember_cream",
+    color: "flower_white",
     segments: 8,
   },
 ];

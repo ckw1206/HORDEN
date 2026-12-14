@@ -166,6 +166,11 @@ describe("goddess actor", () => {
     actor.dispose();
   });
 
+  it("D-698: colours the stand-in palm orb from her blue effects ramp, not ember", () => {
+    const ramp = ["sky_top", "water", "flower_white"];
+    for (const p of SOLENNE_MODEL.orb.parts) expect(ramp).toContain(p.color);
+  });
+
   it("ships a figure with the hero clips under the goddess triangle cap", async () => {
     const file = readFileSync(`public/assets/models/${SOLENNE_MODEL.file}.glb`);
     const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
