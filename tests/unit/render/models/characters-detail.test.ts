@@ -237,6 +237,16 @@ describe("the outline hull pass keeps behind the surface (R-27.16)", () => {
     expect(shader.vertexShader).not.toContain("#include <beginnormal_vertex>");
   });
 
+  it("R-27.16: objectNormal is declared at the top of main, so a plain mesh (a held prop) compiles too", () => {
+    const shader = { uniforms: {}, vertexShader: ShaderLib.basic!.vertexShader };
+    patchOutlineShader(shader as never, 0.035, 0.07);
+    const v = shader.vertexShader;
+    const declared = v.indexOf("vec3 objectNormal = outlineDirection;");
+    expect(declared).toBeGreaterThan(v.indexOf("void main() {"));
+    expect(declared).toBeLessThan(v.indexOf("#include <skinning_vertex>"));
+    expect(v.slice(v.indexOf("void main() {"), declared)).not.toContain("#if");
+  });
+
   it("R-27.16: the patch throws, naming the chunk, when a chunk it replaces is missing", () => {
     for (const chunk of [
       "void main() {",

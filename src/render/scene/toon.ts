@@ -210,10 +210,12 @@ export function patchOutlineShader(
   v = replaceChunk(
     v,
     "void main() {",
-    "uniform float uOutlineWidth;\nuniform float uOutlineDepth;\nattribute vec3 outlineDirection;\nvoid main() {",
+    "uniform float uOutlineWidth;\nuniform float uOutlineDepth;\nattribute vec3 outlineDirection;\nvoid main() {\n\tvec3 objectNormal = outlineDirection;",
   );
-  // the push is the baked direction (already scaled, skinned like a normal), not the normal
-  v = replaceChunk(v, "#include <beginnormal_vertex>", "vec3 objectNormal = outlineDirection;");
+  // the push is the baked direction (already scaled, skinned like a normal), not the normal. It is
+  // declared at the top of `main`: a plain mesh (a held prop) has no `USE_SKINNING`, and the basic
+  // shader only includes `beginnormal_vertex` inside that block, so a declaration there is missing
+  v = replaceChunk(v, "#include <beginnormal_vertex>", "objectNormal = outlineDirection;");
   v = replaceChunk(
     v,
     "#include <skinning_vertex>",
