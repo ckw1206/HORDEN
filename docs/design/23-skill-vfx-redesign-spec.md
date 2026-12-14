@@ -123,7 +123,7 @@ ground mark), and the element's ramp.
 | Skill | Core | Flow / shell | Environment | Particles | Baked piece | Distortion |
 |---|---|---|---|---|---|---|
 | Ember Mote | hot flame-bud | teardrop flame shell, flicker | scorch speck | embers | flame flipbook on hit | none |
-| Cinder Bolt | dark core with lava crack | smoke-and-ember ribbon trail | scorch ring | sparks | smoke plume on hit | tiny |
+| Blaze Pillar (`cinder_bolt`, D-709) | white-hot axis of a flame column | noise-torn flame jet with racing embers | scorch ring | sparks, ember spray | rising flame flare on hit | tiny |
 | Frost Shard (**prototype built**) | faceted crystal, Fresnel + sparkle | vapour cone trail | **frost ring**: SDF with 7 crystal spikes, voronoi ice, expands and freezes | spiralling frost motes, 36 shatter shards | mist puffs from the smoke flipbook through the Ice ramp | small ring |
 | Voltaic Arc | white filament core | forked ribbon bundle, strike-gutter-restrike | branching electric burn | sparks | none | none |
 | Flame Nova | ring of white-hot edge | expanding flame wall (shell) | scorch ring | embers | flame flipbook along the ring | ring |

@@ -489,7 +489,7 @@ AudioContext
 | `BossPhaseChanged` | `boss_impact` | sfx | the boss |
 | `KnockbackApplied` on the player | `boss_impact` | sfx | centred |
 | `BossDefeated` | `stinger_boss_defeated` | music | centred |
-| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_ember`, `cast_thunder`, `cast_glacial`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
+| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_ember`, `cast_thunder`, `cast_glacial`, `cast_fire_pillar`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
 | `XpCollected` | `xp_pickup` (pitch rises with a streak, `R-31.9`) | sfx | centred |
 | `EssenceBanked` | `essence_pickup` (streak) | sfx | the award position |
 | `LootDropped` | `loot_drop` | sfx | the drop |
@@ -565,6 +565,7 @@ Pack files are Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`),
 | `cast_ember` | custom/ | ember-fireball-1, ember-fireball-2 (`ember_mote`; each starts as the shot leaves and peaks about 0.2 to 0.3 s in, mid-flight, fading out by 0.66 s, about when the 0.5 s flight ends, D-706) |
 | `cast_thunder` | custom/ | thunder-storm (`thunderfall`; its thunder crack is placed 0.30 s in, as the bolt lands after the skill's `impactDelayS`, with the storm's rumble rising under the fall) |
 | `cast_glacial` | custom/ | glacial-bloom (`glacial_bloom`; its swell peaks about 0.32 s in, as the ice blades finish growing) |
+| `cast_fire_pillar` | custom/ | fire-pillar (`cinder_bolt`; the whoosh starts on the cast and swells about 0.43 s in, while the pillar is in flight) |
 | `card_deal` | custom/ | skill-card (its swell peaks about 0.32 s in, as the three cards finish dealing in) |
 | `forge_success` | synth | forge_chime: a short high anvil ping, then a rising major arpeggio (C5, E5, G5, C6) with an octave shimmer on the top note |
 | `forge_fail` | synth | forge_fizzle: two soft square notes stepping down (G4, then E4 sagging to E♭4) over a low-passed noise puff; short and light |

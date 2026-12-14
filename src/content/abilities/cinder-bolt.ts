@@ -1,5 +1,6 @@
 /**
- * `cinder_bolt` — the Fire projectile of the ability pool (`04` §3.1 #1, `R-5.2`).
+ * `cinder_bolt` — Blaze Pillar, the Fire projectile of the ability pool (`04` §3.1 #1, `R-5.2`):
+ * a fast column of flame jetted at the target (D-709; the id stays, so saves and hashes keep it).
  * Fire · projectile · interval. A pure `AbilityDef` record: it drives behaviour
  * only through its `deliveryKind` (`"projectile"`), so it needs no code of its
  * own (`R-10.14`).
@@ -10,10 +11,11 @@ import { ABILITY_LEVEL_MAX } from "./constants";
 
 export const cinderBolt: AbilityDef = {
   id: "cinder_bolt" as AbilityDef["id"],
-  name: "Cinder Bolt",
-  description: "Every 1.1 s, hurls a fire bolt at the nearest foe within 16 m. It can burn (35%).",
-  nameZhHant: "餘燼飛彈",
-  descriptionZhHant: "每 1.1 秒向 16 公尺內最近的敵人投出火焰飛彈，有 35% 機率點燃。",
+  name: "Blaze Pillar",
+  description:
+    "Every 1.1 s, jets a fast column of flame at the nearest foe within 16 m. It can burn (35%).",
+  nameZhHant: "烈焰火柱",
+  descriptionZhHant: "每 1.1 秒向 16 公尺內最近的敵人射出一道疾速火柱，有 35% 機率點燃。",
   iconId: "ico_cinder_bolt",
   element: "Fire",
   category: "projectile",
@@ -69,8 +71,8 @@ export const cinderBolt: AbilityDef = {
     {
       level: 2,
       baseDamageMult: 1.05,
-      effectText: "Cinder Bolt damage +5%.",
-      effectTextZhHant: "餘燼飛彈傷害 +5%。",
+      effectText: "Blaze Pillar damage +5%.",
+      effectTextZhHant: "烈焰火柱傷害 +5%。",
     },
     {
       level: 3,
@@ -81,16 +83,16 @@ export const cinderBolt: AbilityDef = {
     {
       level: 4,
       projectileCountAdd: 1,
-      effectText: "Fires one extra bolt.",
-      effectTextZhHant: "多發射一枚飛彈。",
+      effectText: "Jets one extra pillar.",
+      effectTextZhHant: "多射出一道火柱。",
     },
     {
       level: 5,
       baseDamageMult: 1.1,
       knockbackAdd: 1,
       effectText:
-        "Pyre Lance: damage +10% and the bolt knocks foes back. It trails a golden flame lance.",
-      effectTextZhHant: "烈焰長矛：傷害 +10%，飛彈會擊退敵人，並拖著金色火焰。",
+        "Pyre Lance: damage +10% and the pillar knocks foes back. It trails a golden flame lance.",
+      effectTextZhHant: "烈焰長矛：傷害 +10%，火柱會擊退敵人，並拖著金色火焰。",
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,

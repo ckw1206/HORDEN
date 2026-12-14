@@ -208,8 +208,8 @@ describe("pause menu: F2 build inspector and run so far (08 §8.1, UI v2 §5.6)"
     });
     const view = buildPauseView(p, fedTally(), names);
     expect(view.activeCount).toBe("Active · 2 / 4");
-    expect(view.actives[0]).toMatchObject({ name: "Cinder Bolt", level: 3, next: "Next Lv 4" });
-    expect(view.actives[0]?.nextText).toBe("Fires one extra bolt.");
+    expect(view.actives[0]).toMatchObject({ name: "Blaze Pillar", level: 3, next: "Next Lv 4" });
+    expect(view.actives[0]?.nextText).toBe("Jets one extra pillar.");
     expect(view.actives[1]?.name).toBe("cinder_bolt_x");
     expect(view.picks.map((c) => c.label)).toEqual(["Tempered Force ×2", "Light Step"]);
   });

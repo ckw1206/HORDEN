@@ -47,10 +47,10 @@ export function abilityUpgrade(
 export const abilityUpgradeCinderBolt = abilityUpgrade(
   "cinder_bolt",
   "cinder_bolt",
-  "Cinder Bolt +",
-  "Level up Cinder Bolt (+1 level). Needs it equipped.",
-  "餘燼飛彈 +",
-  "提升餘燼飛彈的等級（+1 級）。需已裝備該技能。",
+  "Blaze Pillar +",
+  "Level up Blaze Pillar (+1 level). Needs it equipped.",
+  "烈焰火柱 +",
+  "提升烈焰火柱的等級（+1 級）。需已裝備該技能。",
 );
 /** `up_ability_tide_lance`. */
 export const abilityUpgradeTideLance = abilityUpgrade(

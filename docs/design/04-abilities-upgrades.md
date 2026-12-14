@@ -171,11 +171,11 @@ Eight standard abilities are authored (init brief §20.1). Three of them are the
 
 ### 3.1 The eight standard abilities
 
-**1. `cinder_bolt` — Maren's starting ability.** *Fire · projectile · interval.*
+**1. `cinder_bolt` (Blaze Pillar, 烈焰火柱; was Cinder Bolt, D-709) — Maren's starting ability.** *Fire · projectile · interval.*
 ```
 trigger: "interval", attackIntervalS: 1.10
 targetStrategy: "nearest", targetFilter: "enemy", range: 16
-deliveryKind: "projectile", motion: "straight", projectileSpeed: 14
+deliveryKind: "projectile", motion: "straight", projectileSpeed: 14, lifetimeS: 3.0
 baseDamage: 28, element: "Fire", critEligible: true
 statusApplications: [{ kind: "Burn", chance: 0.35 }]
 projectileCount: 1, piercing: 0, multiHitTicks: 1
@@ -183,6 +183,7 @@ synergyTags: ["element:fire", "dot"]
 upgradeTrack: L2 dmg×1.20 · L3 +Burn chance · L4 projectileCount+1 · L5 dmg×1.35
 ```
 _Note (2026-11-07, decided by coordinator under owner delegation, D-52): `baseDamage` 12 → 28. Measured with `tools/balance-probe.mjs`: at 12 an idle player killed about 0.3 enemies/s and died at about 14 s; at 28 a basic enemy (R-11.2, 20 HP, scaled by R-11.6) dies to one bolt early in the run. `attackIntervalS` is unchanged._
+_Note (2026-12-14, owner, D-709): the bolt becomes a flame column, Blaze Pillar, drawn as a long fast jet. Its flight stays 14 m/s: 20, 24 and 30 m/s each dropped the no-build Easy bot to 7 wins of 40, under R-11.25's 10 (the D-651 precedent). Damage, cadence, Burn, range and the track are unchanged._
 
 **2. `tide_lance` — Wren's starting ability.** *Water · projectile · interval.*
 ```
@@ -1676,7 +1677,7 @@ Lance, Bramble Sweep), and are original (`AGENTS.md` §5). Existing records keep
 | Archer pool | `skyfall_volley` | Skyfall Volley | 天墜箭雨 |
 | Archer passive | `windstep` | Windstep | 踏風 |
 | Archer ultimate | `quickening_gale` | Quickening Gale | 迅流疾風 |
-| Mage pool | `cinder_bolt` | Cinder Bolt | 餘燼飛彈 |
+| Mage pool | `cinder_bolt` | Blaze Pillar (D-709; was Cinder Bolt) | 烈焰火柱 (was 餘燼飛彈) |
 | Mage pool | `frost_shard` | Frost Shard | 冰霜碎片 |
 | Mage pool | `voltaic_arc` | Voltaic Arc | 伏特電弧 |
 | Mage pool | `flame_nova` | Flame Nova | 烈焰新星 |

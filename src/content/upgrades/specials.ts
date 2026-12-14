@@ -12,10 +12,10 @@ export const evoInfernoMaelstromUpgrade: UpgradeDef = {
   id: "up_evo_inferno_maelstrom" as UpgradeDef["id"],
   name: "Inferno Maelstrom",
   description:
-    "Needs Cinder Bolt Lv 5 and Flame Core. Turns Cinder Bolt into Inferno Maelstrom: a 5 m firestorm that follows you and burns every foe inside.",
+    "Needs Blaze Pillar Lv 5 and Flame Core. Turns Blaze Pillar into Inferno Maelstrom: a 5 m firestorm that follows you and burns every foe inside.",
   nameZhHant: "業火漩渦",
   descriptionZhHant:
-    "需要餘燼飛彈 Lv 5 與火焰核心。將餘燼飛彈化為業火漩渦：半徑 5 公尺、跟著你移動的火焰風暴，燒傷範圍內所有敵人。",
+    "需要烈焰火柱 Lv 5 與火焰核心。將烈焰火柱化為業火漩渦：半徑 5 公尺、跟著你移動的火焰風暴，燒傷範圍內所有敵人。",
   iconId: "ico_inferno",
   category: "Special",
   rarity: "Legendary",

@@ -17,9 +17,9 @@ import type { EvolutionDef } from "./types";
 export const evoInfernoMaelstrom: EvolutionDef = {
   id: "evo_inferno_maelstrom",
   name: "Inferno Maelstrom",
-  description: "Cinder Bolt detonates into a whirling firestorm.",
+  description: "Blaze Pillar detonates into a whirling firestorm.",
   nameZhHant: "業火漩渦",
-  descriptionZhHant: "餘燼飛彈爆炸成一場旋轉的火暴。",
+  descriptionZhHant: "烈焰火柱爆炸成一場旋轉的火暴。",
   iconId: "ico_inferno",
   rarity: "Legendary",
   recipe: {
@@ -42,6 +42,6 @@ export const evoInfernoMaelstrom: EvolutionDef = {
   compatibleTags: ["element:fire"],
   changedDimensions: ["deliveryKind", "shape", "status"],
   effectText:
-    "Cinder Bolt becomes Inferno Maelstrom: an orbiting firestorm that burns everything it touches.",
-  effectTextZhHant: "餘燼飛彈化為業火漩渦：一團環繞旋轉的火暴，燒盡它所觸及的一切。",
+    "Blaze Pillar becomes Inferno Maelstrom: an orbiting firestorm that burns everything it touches.",
+  effectTextZhHant: "烈焰火柱化為業火漩渦：一團環繞旋轉的火暴，燒盡它所觸及的一切。",
 };
