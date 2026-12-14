@@ -30,12 +30,13 @@ Armory: the card shows the stars (★☆☆) beside the level, an Awaken button 
 - The Proving Grounds: a challenge preset appended to the list (Brutal and Shy Gems, Essence and gold ×1.5), always played on Hard. Its seal fields and forced difficulty sit outside the challenge's hashed vector, so only its own runs carry a new vector.
 - Save: a `1.8 → 1.9` step adds both counts at 0. The Armory shows both counts beside the gold and names a seal shortfall on the Awaken button; the results screen lists the seals a run paid once it is banked.
 
-## Slice 3 — Glyphs (印文), designed
+## Slice 3 — Glyphs (印文), built (R-23.40–R-23.42, D-698)
 
 - Weapons only. A weapon has 1 + awakening glyph sockets.
-- A glyph is a small trait module: one main trait at level 1..5 and one random sub-trait. Glyphs drop from bosses and are fused (two of one trait make the next level) or rerolled (the sub-trait) with ink, a material from salvage.
-- Each trait has a per-build cap, and the total sits under R-22.8's permanent-build clamp, so glyphs cannot break the class balance bands.
-- Rolls use the same pure uid-and-count seed as R-23.25, so a reload never changes a roll.
+- A glyph is a small trait module: one main trait at level 1..5 and one random sub-trait. Each boss beaten on Normal or Hard drops one at the settle; glyphs are fused (two of one trait and level make the next level) or rerolled (the sub-trait) with ink (墨水), which salvage returns and which loose glyphs past 40 dissolve into.
+- Each trait is capped per weapon at 9 BP, and every line still passes R-22.8's permanent-build clamp, so glyphs cannot break the class balance bands.
+- Rolls use a pure uid-and-count seed like R-23.25's, so a reload never changes a roll.
+- Save: a `1.9 → 1.10` step adds the glyph list, its next uid and ink. The weapon card in the Armory lists its sockets, their lines and the loose glyphs; ink sits in the materials bar; the results screen lists the glyphs a run paid.
 
 ## Slice 4 — Weapon mastery, designed
 
@@ -44,4 +45,4 @@ Armory: the card shows the stars (★☆☆) beside the level, an Awaken button 
 
 ## Order and size
 
-Awakening, then seals, then glyphs, then mastery: each slice is one PR on its own `feat/` branch from `dev`, with English and Traditional Chinese strings. Names in Traditional Chinese use characters already in the Noto Sans TC subset where possible (`tools/fonts/noto-sans-tc-chars.txt`); any new character needs `tools/fonts/subset-fonts.py` rerun.
+Awakening, then seals, then glyphs, then mastery: each slice is one PR on its own `feat/` branch from `main`, with English and Traditional Chinese strings. Names in Traditional Chinese use characters already in the Noto Sans TC subset where possible (`tools/fonts/noto-sans-tc-chars.txt`); any new character needs `tools/fonts/subset-fonts.py` rerun.
