@@ -6,8 +6,9 @@
  * snapshot to place each sound by, and hands the event to its binding. A frame with more
  * events than `AUDIO_QUEUE_CAPACITY` drops the surplus, like the flash queue: sound is
  * presentation and never feeds back into the sim. The player's dash, jump, landing and steps
- * are read off the snapshot's player (`R-31.11`), since the sim emits no event for them, and so is
- * the stun cue (`R-30.8`: the tick `player.stunned` turns true).
+ * are read off the snapshot's player (`R-31.11`), since the sim emits no event for them, and so are
+ * the stun cue (`R-30.8`: the tick `player.stunned` turns true) and a Star Fall star's impact
+ * (`R-19.7`: its telegraph row is gone as it lands, placed where it lands).
  *
  * The mixer arrives late (its module is a separate chunk, loaded after the page): until
  * `port.engine()` returns it, events are dropped and nothing is held.
@@ -17,6 +18,7 @@ import type { EventKind, GameEvent } from "@/core/events";
 import type { RenderSnapshot } from "@/core/contracts";
 import type { EventSink } from "@/core/contracts";
 import type { BindContext, EventBinding, GroundPoint, Locomotion, Mixer } from "@/services/audio";
+import { createStarFallWatch } from "@/render/world";
 
 /** The audio services as the run uses them; built by the shell once the audio chunk has loaded. */
 export interface AudioEngine {
@@ -46,6 +48,7 @@ export function createRunAudio(port: AudioPort, playerHandle: number): RunAudio 
   let count = 0;
   let locomotion: Locomotion | null = null;
   let wasStunned = false;
+  const stars = createStarFallWatch();
   let context: BindContext | null = null;
   let current: RenderSnapshot | null = null;
   let boundTo: AudioEngine | null = null;
@@ -108,6 +111,11 @@ export function createRunAudio(port: AudioPort, playerHandle: number): RunAudio 
       const stunned = snapshot.player.stunned === true;
       if (!paused && stunned && !wasStunned) play("player_stun");
       wasStunned = stunned;
+      stars.step(snapshot);
+      for (let i = 0; i < stars.landedCount && !paused; i += 1) {
+        const star = stars.landed[i]!;
+        if (mixer.admits("star_impact")) mixer.play("star_impact", { x: star.x, z: star.z });
+      }
       if (!paused) {
         const p = snapshot.player;
         locomotion!.update(p.x, p.y, p.z, p.grounded, dtSeconds, play);

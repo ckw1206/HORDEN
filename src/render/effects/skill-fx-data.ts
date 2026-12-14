@@ -11,9 +11,9 @@
 
 import type { VfxColourToken } from "./constants";
 
-/** The ramps (`23` §4) a normal skill uses: the element's, plus the Ice variant of Water. */
+/** The ramps (`23` §4) a normal skill uses: the element's, the Ice variant of Water, and the Star Fall event's gold. */
 export type SkillRampKey =
-  "fire" | "ice" | "lightning" | "poison" | "wind" | "physical" | "earth" | "shadow";
+  "fire" | "ice" | "lightning" | "poison" | "wind" | "physical" | "earth" | "shadow" | "star";
 
 export interface SkillFxDef {
   /** The skill id of its set in `sets`. */
@@ -46,6 +46,14 @@ export const SKILL_FX_DEFS: readonly SkillFxDef[] = [
     skillId: "mage_blink",
     colour: "lightning",
     ramp: "lightning",
+    drawCalls: 4,
+    bodiesMax: 0,
+    cue: true,
+  },
+  {
+    skillId: "star_fall",
+    colour: "lightning",
+    ramp: "star",
     drawCalls: 4,
     bodiesMax: 0,
     cue: true,

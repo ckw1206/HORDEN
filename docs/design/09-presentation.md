@@ -340,7 +340,7 @@ Limits are **adopted from `13`** and never re-invented:
 | `RoundEventStarted` | `fx_event_<eventId>` (the banner is UI, `08`; this is the world effect: `blessing_aura` a pulsing ground ring that follows the player, `demon_surge` a violet screen-edge tint, `treasure_imp` a gold sparkle trail on the imp, `star_fall` none until a telegraph) | 2 | player-anchored or screen-anchored; ends on `RoundEventEnded` |
 | `RoundEventEnded` | `fx_event_<eventId>_end` | 0 | as the start effect |
 | `RoundCleared` | `fx_round_clear` (edge flourish) | 0 | screen-anchored |
-| `TelegraphStarted` (`telegraphKind: starfall`) | `fx_telegraph_starfall`: the ground circle fills over the windup while a star mesh descends to it, then an impact burst | 2 | attached to `handle` for the whole windup |
+| `TelegraphStarted` (`telegraphKind: starfall`) | `fx_telegraph_starfall`: the ground circle fills over the windup while a star descends to it, then an impact burst (`render/effects/skill-star-fall`, D-712) | 2 | attached to `handle` for the whole windup |
 
 Events not listed (e.g. `EntitySpawned`, `EssenceBanked`, `RerollUsed`) have **no VFX binding** in the MVP and are handled by UI or by nothing. The indicator's duration stays sim-owned (§8.1).
 
@@ -427,7 +427,7 @@ R-12.6 owns telegraph timing: every boss attack declares **windup / active / rec
 | Boss attack wind-up (`rb_swipe`, `rh_cleave`, `rh_lash`, `rb_rootquake`, `rh_heartburst`, `rb_seedpack`, `rh_riftpulse`, and the moving moves `rb_charge`, `rb_leap`, `rh_rush`, `rh_heartfall`, D-685) | The same decal from the move's effect record (`content/bosses/moves`: arc, line, circle, or a summon's spread as a ring; a leap's circle is drawn at its marked landing), heavy colour; the rigged boss model glows with the tell (R-30.6) | as above, `render/scene/boss-actors` |
 | Elite skill wind-up (`elk_lunge`, `elk_pounce`, `elk_charge`, `elk_backstep`, `elk_stomp`, D-685) | A line (dash, hop) or a circle at the marked landing (leap) from the telegraph registry, ordinary or heavy colour; a boss or elite in the air of a leap is drawn on an arc (publish-only) | as above, `sim/snapshot` attack rows |
 | `slamZone` (R-12.8, `SLAM_ZONE_WINDUP_S`) | Ground circle at the hazard origin from the snapshot's `telegraphs` row (key `slam_zone`), unavoidable colour, filling over the wind-up, then the eruption burst | `render/world/telegraph-decals` |
-| Star Fall (R-19.7) | Ground circle from the `telegraphs` row (key `starfall`), unavoidable colour, then the burst. The falling star mesh is not built | as above |
+| Star Fall (R-19.7) | Ground circle from the `telegraphs` row (key `starfall`), unavoidable colour, then the burst. The falling star, its trail, a gold ring closing on the centre and the impact (flash, ring, eight-point burst, ink-cracked scorch, star shards) are a cue on the skill stage (`render/effects/skill-star-fall`, D-712) | as above |
 | Phase transition (R-12.5) | A ring of `TELEGRAPH_TRANSITION_RADIUS_M` around the boss over the transition (key `boss_phase_transition`), unavoidable colour, ending in the burst. The `phase_break` clip still plays | as above |
 | Hazard regions (`lava`/`spikes`, R-2.6) | Persistent ground patch drawn from the region's `hazards` AABBs, always-on, not a windup telegraph | `render/world/decals.ts` |
 
@@ -485,7 +485,8 @@ AudioContext
 | `DamageDealt` with no element (`Physical`), at least `AUDIO_HEAVY_HIT_AMOUNT` | `hit_slam` | sfx | the target |
 | `DamageDealt`, otherwise, an elemental hit at any damage included (`R-31.12`, `R-31.18`) | the skill's hit cue: `hit_slash`, `hit_slam`, `hit_arrow`, `hit_fire`, `hit_explosion`, `hit_frost`, `hit_shock`, `hit_earth`, `hit_poison`, `hit_shadow`, `hit_projectile`, `hit_area`, `hit_ultimate`, or `hit_light` for no known skill | sfx | the target |
 | `EntityDied` (not the player) | `enemy_death` | sfx | the unit |
-| `TelegraphStarted` | `boss_telegraph` | sfx | the boss |
+| `TelegraphStarted`, `telegraphKind: starfall` | `star_fall` (its whistle falls over the 1.2 s windup) | sfx | the star |
+| `TelegraphStarted`, otherwise | `boss_telegraph` | sfx | the boss |
 | `BossPhaseChanged` | `boss_impact` | sfx | the boss |
 | `KnockbackApplied` on the player | `boss_impact` | sfx | centred |
 | `BossDefeated` | `stinger_boss_defeated` | music | centred |
@@ -499,6 +500,7 @@ AudioContext
 | `UpgradeApplied` | `upgrade_chosen` | ui | centred |
 | `RunEnded` victory / failure | `stinger_victory` / `stinger_defeat` | music | centred |
 | (drawn player: `stunned` turns true; `R-30.8`) | `player_stun` | sfx | centred |
+| (drawn snapshot: a `starfall` telegraph row is gone on or after the tick before its end; `R-19.7`) | `star_impact` | sfx | where the star lands |
 | (drawn player: dash, landing, stride; `R-31.11`; a jump is silent, D-705) | `dash`, `land`, `step` | sfx | centred |
 | (menu pointer and click; `R-31.16`) | `ui_hover`, `ui_click`, `ui_confirm`, `ui_back`, `ui_tab`, `ui_error` | ui | centred |
 | (Armory upgrade attempt committed: success / fail / reset / break; repair committed; `R-31.19`, reported by the hub port to `app/shell/audio-host`) | `forge_success` / `forge_fail` / `forge_reset` / `forge_break`; `forge_repair` | ui | centred |
@@ -520,6 +522,8 @@ Pack files are Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`),
 | `enemy_death` | impact/ | enemy-death-1, enemy-death-2, enemy-death-3 |
 | `boss_telegraph` | impact/ | boss-telegraph-1, boss-telegraph-2 |
 | `boss_impact` | impact/ | heavy-plate-1, heavy-plate-2, heavy-plate-3 |
+| `star_fall` | synth | star_whistle: a high sine falling from 2600 to 620 Hz and a falling band-passed rush, both swelling over 1.05 s to the impact, under two soft twinkling high notes at the start |
+| `star_impact` | synth | star_impact: a falling sub-bass boom, low-passed noise and debris crackle, with three ringing high partials (G6, D7, G7) for the star shattering |
 | `cast_projectile` | rpg/ | cast-projectile-1, cast-projectile-2, cast-projectile-3 |
 | `cast_area` | impact/ | wood-knock-1, wood-knock-2, wood-knock-3 |
 | `cast_support` | ui/ | chime-1, chime-2 |

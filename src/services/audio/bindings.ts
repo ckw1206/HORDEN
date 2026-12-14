@@ -172,9 +172,14 @@ export const EVENT_BINDINGS: Readonly<Partial<Record<EventKind, EventBinding>>> 
     const e = event as GameEvent<"EntityDied">;
     if (e.handle !== ctx.playerHandle) playAt(ctx, "enemy_death", e.handle);
   }),
-  TelegraphStarted: single("boss_telegraph", (event, ctx) => {
-    playAt(ctx, "boss_telegraph", (event as GameEvent<"TelegraphStarted">).handle);
-  }),
+  // A Star Fall star whistles down over its wind-up; its impact is the run sink's (`R-19.7`).
+  TelegraphStarted: {
+    cues: ["boss_telegraph", "star_fall"],
+    play(event, ctx): void {
+      const e = event as GameEvent<"TelegraphStarted">;
+      playAt(ctx, e.telegraphKind === "starfall" ? "star_fall" : "boss_telegraph", e.handle);
+    },
+  },
   BossPhaseChanged: single("boss_impact", (event, ctx) => {
     playAt(ctx, "boss_impact", (event as GameEvent<"BossPhaseChanged">).handle);
   }),
@@ -242,8 +247,11 @@ export const UI_CUES: readonly string[] = [
 /** The cues the locomotion tracker plays (`R-31.11`). */
 export const LOCOMOTION_CUES: readonly string[] = ["dash", "land", "step"];
 
-/** The cues the run's audio sink plays off the drawn player's state (`R-31.11`, `R-30.8`). */
-export const STATE_CUES: readonly string[] = ["player_stun"];
+/**
+ * The cues the run's audio sink plays off the drawn snapshot: the player's stun (`R-30.8`) and a
+ * Star Fall star landing (`R-19.7`), which the sim emits no event for.
+ */
+export const STATE_CUES: readonly string[] = ["player_stun", "star_impact"];
 
 /** A committed Armory forge action that sounds: an upgrade attempt's outcome, or a repair (`R-31.19`). */
 export type ForgeResult = UpgradeAttemptOutcome | "repair";

@@ -45,6 +45,7 @@ import {
   type RenderSnapshot,
 } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
+import { sampleTerrainInto } from "@/core/math";
 import {
   colourTokenOfElement,
   createEffectMesh,
@@ -99,6 +100,7 @@ import {
 } from "@/render/models";
 import {
   bossFramingActive,
+  createStarFallWatch,
   createWorld,
   findEntityPosition,
   forEachAttackTell,
@@ -785,6 +787,15 @@ function assemble(
     lowEffects,
   });
   let skillClockS = 0;
+  // R-19.7: Star Fall's star falls while its telegraph winds up and lands as the circle bursts.
+  const starFall = createStarFallWatch();
+  const starGround = new Float64Array(1);
+  const starGroundY = (x: number, z: number): number => {
+    const grid = bridge.terrain.grid;
+    if (grid === null) return world.region.floorY;
+    sampleTerrainInto(grid, x, z, starGround, 0);
+    return world.region.floorY + starGround[0]!;
+  };
   const postStats: PostStats = {
     active: post !== null,
     msaaSamples: post === null ? 0 : POST_MSAA_SAMPLES,
@@ -1363,6 +1374,27 @@ function assemble(
       marks.update(animDt);
       wisps.update(animDt);
       statusFx.update(snapshot, clock[0]!, crowdClear.scaleOf, reducedMotion);
+      starFall.step(snapshot);
+      for (let i = 0; i < starFall.fellCount; i += 1) {
+        const star = starFall.fell[i]!;
+        const y = starGroundY(star.x, star.z);
+        skills.cast(
+          "star_fall",
+          star.x,
+          y,
+          star.z,
+          aimYaw,
+          star.x,
+          star.z,
+          false,
+          false,
+          star.radiusM,
+        );
+      }
+      for (let i = 0; i < starFall.landedCount; i += 1) {
+        const star = starFall.landed[i]!;
+        skills.impact("star_fall", star.x, starGroundY(star.x, star.z), star.z, 0);
+      }
       skillClockS += animDt;
       skills.update(
         skillClockS,

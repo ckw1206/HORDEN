@@ -33,6 +33,7 @@ import {
 import { frostShardBuilder, glacialBloomBuilder } from "./skill-mage-ice";
 import { mageBlinkBuilder } from "./skill-mage-blink";
 import { thunderfallBuilder } from "./skill-mage-thunder";
+import { starFallBuilder } from "./skill-star-fall";
 import { VFX_REDUCED_FLASH_MULT } from "./constants";
 import { VFX_SETS } from "./sets";
 import type { UltShared } from "./ult-material";
@@ -49,6 +50,7 @@ export const SKILL_BUILDERS: readonly SkillBuilder[] = [
   infernoMaelstromBuilder,
   mageBlinkBuilder,
   thunderfallBuilder,
+  starFallBuilder,
 ];
 
 /** The distortion the stage asks of the shared pass this frame (world space; the rig converts it). */

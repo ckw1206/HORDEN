@@ -72,7 +72,7 @@ These are the `VFX_SKILL_*` rulebook values plus an ultimate ceiling that needs 
 | Wind | `#2d5a52` | `#8fe3d0` | `#f2fffb` | helical bands, funnel, streaks | spiral, shear |
 | Arcane | `#2a1060` | `#b05cff` | `#fde7ff` | runic rings, orbiting shards | pulse, orbit, snap |
 
-(Ice, used by Frost Shard and Glacial Bloom, is Water's cold variant: rim `#05204d`, body `#1a8cff`, core `#e6ffff`.)
+(Ice, used by Frost Shard and Glacial Bloom, is Water's cold variant: rim `#05204d`, body `#1a8cff`, core `#e6ffff`. Star, used by the Star Fall event's falling star (D-712), is the palette's gold: rim `#4a2f0c`, body `#ffd45e`, core `#fff6ee`.)
 
 ## 5. Ultimates (R key), layer by layer
 
