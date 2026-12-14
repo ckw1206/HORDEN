@@ -26,7 +26,7 @@ import { ConnectedLootToasts } from "./loot-toasts";
 import { ConnectedEventBanner } from "./event-banner";
 import { buildHudView, type HudView } from "./hud-view";
 import { ConnectedMinimap } from "./minimap";
-import { ConnectedDefenseHud } from "./defense-hud";
+import { ConnectedDefenseHud, ConnectedGoddessBar } from "./defense-hud";
 import { ConnectedLevelFlash, ConnectedScreenEdge, ConnectedThreatArrows } from "./reactions";
 import {
   ConnectedBossBar,
@@ -43,6 +43,8 @@ export interface HudSlots {
   readonly minimap?: ReactNode;
   /** The objective card, under the timer (H5). */
   readonly objective?: ReactNode;
+  /** D-682: Solenne's bar in a goddess defense run, above the boss bar in the same column. */
+  readonly goddess?: ReactNode;
   readonly boss?: ReactNode;
   /** Drawn under the boss bar, so the two never overlap (`08` §6.5). */
   readonly banner?: ReactNode;
@@ -60,7 +62,7 @@ export interface HudSlots {
   readonly threats?: ReactNode;
   /** The level flash, drawn over the level and EXP row (`R-28.13`). */
   readonly levelFlash?: ReactNode;
-  /** D-682: Solenne's bar and the altar, in a goddess defense run. */
+  /** D-682: the altar, in a goddess defense run. */
   readonly defense?: ReactNode;
 }
 
@@ -101,6 +103,7 @@ export function HudBars({
           {slots.objective}
         </div>
         <div className="hz-hud-top-centre">
+          {slots.goddess}
           {slots.boss}
           {slots.banner}
         </div>
@@ -202,6 +205,7 @@ export function ConnectedHud() {
         topLeft: <ConnectedRegionInfo />,
         minimap: <ConnectedMinimap />,
         objective: <ConnectedObjective />,
+        goddess: <ConnectedGoddessBar />,
         boss: <ConnectedBossBar />,
         banner: <ConnectedEventBanner />,
         loot: <ConnectedLootToasts />,

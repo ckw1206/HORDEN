@@ -177,8 +177,8 @@ describe("F3 compare row and level line (08 §7.1, UI v2 C10)", () => {
     });
     expect(c?.levelLine).toBe("Lv 3 → 4 / 5");
     expect(c?.reachesMax).toBe(false);
-    expect(c?.compare).toEqual({ now: "Burn chance +15%.", next: "Fires one extra bolt." });
-    expect(c?.effectText).toBe("Fires one extra bolt.");
+    expect(c?.compare).toEqual({ now: "Burn chance +15%.", next: "Jets one extra pillar." });
+    expect(c?.effectText).toBe("Jets one extra pillar.");
   });
 
   it("the pick that reaches the last level wears the MAX badge", () => {
@@ -214,7 +214,7 @@ describe("F3 compare row and level line (08 §7.1, UI v2 C10)", () => {
     expect(special).toBeDefined();
     const c = card(special?.id ?? "");
     expect(c?.levelLine).toBe("Evolve");
-    expect(c?.compare?.next).toBe("Replaces Cinder Bolt");
+    expect(c?.compare?.next).toBe("Replaces Blaze Pillar");
   });
 
   it("an attribute's level comes from the F2 picks; no compare row", () => {

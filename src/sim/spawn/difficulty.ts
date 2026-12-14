@@ -133,8 +133,9 @@ export const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
  * `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × roundMult × levelMult × difficultySetting`,
  * clamped to `[DIFFICULTY_MIN, DIFFICULTY_MAX]`.
  *
- * The clamp is `R-18.19`'s: it is what makes a very long Survival run plateau
- * rather than diverge numerically.
+ * Survival (region index `0`) has no upper clamp (`R-18.19`, D-711): its `D` keeps rising
+ * linearly with run time. Enemy counts stay bounded by `MAX_ENEMIES_ALIVE` and the
+ * per-tick spawn cap (`R-11.14`), so only stats keep growing.
  */
 export function difficulty(inputs: DifficultyInputs): number {
   const timeRamp = 1 + inputs.runTimeS / SPAWN_RAMP_TIME_S;
@@ -145,6 +146,8 @@ export function difficulty(inputs: DifficultyInputs): number {
     levelMult(inputs.playerLevel) *
     settingMult(inputs.setting);
   if (raw < DIFFICULTY_MIN) return DIFFICULTY_MIN;
+  // R-18.19 (D-711): region index 0 is Survival, which keeps ramping with no upper clamp.
+  if (inputs.regionIndex <= 0) return raw;
   if (raw > DIFFICULTY_MAX) return DIFFICULTY_MAX;
   return raw;
 }

@@ -187,12 +187,19 @@ export function createSupabaseCoop(sb: SupabaseClient): CoopBackend {
     try {
       const { data, error } = await sb.functions.invoke(TURN_FUNCTION, { body: { lobbyId } });
       if (error) {
-        // A non-2xx reply carries the function's JSON body on `error.context` (a Response).
-        const body = await (error as { context?: Response }).context?.json().catch(() => null);
+        // A non-2xx reply carries the function's JSON body on `error.context` (a Response). A 404
+        // or 401 without the function's own body comes from the platform in front of it: the
+        // function is not deployed, or its JWT check refused the token.
+        const context = (error as { context?: unknown }).context;
+        const response = context instanceof Response ? context : null;
+        const body = await response?.json().catch(() => null);
         const reason = RELAY_FAILURES.find(
           (f) => f === (body as { reason?: string } | null)?.reason,
         );
-        return { ok: false, reason: reason ?? "network" };
+        if (reason !== undefined) return { ok: false, reason };
+        if (response?.status === 404) return { ok: false, reason: "missing" };
+        if (response?.status === 401) return { ok: false, reason: "unauthenticated" };
+        return { ok: false, reason: "network" };
       }
       const config = parseIceConfig(data);
       return config === null ? { ok: false, reason: "not-configured" } : { ok: true, config };

@@ -4,6 +4,7 @@
  */
 
 import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
+import { SERVER_ERROR_CODES as E, offlineEn, offlineZh } from "./error-codes";
 
 export const CHAT_CATALOG = defineCatalog(
   {
@@ -30,7 +31,7 @@ export const CHAT_CATALOG = defineCatalog(
     tooLong: "That message is too long.",
     empty_: "Type something first.",
     banned: "You cannot chat right now.",
-    network: "Cannot reach the server. Check your connection.",
+    network: offlineEn(E.chatNetwork),
     failed: "The message was not sent. Try again.",
     reported: "Thanks. The report was sent for review.",
     dismiss: "Dismiss message",
@@ -60,7 +61,7 @@ export const CHAT_CATALOG = defineCatalog(
     tooLong: "訊息太長了。",
     empty_: "請先輸入內容。",
     banned: "你目前無法聊天。",
-    network: "無法連上伺服器，請檢查網路。",
+    network: offlineZh(E.chatNetwork),
     failed: "訊息沒有送出，請再試一次。",
     reported: "謝謝，檢舉已送出審核。",
     dismiss: "關閉訊息",

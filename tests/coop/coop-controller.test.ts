@@ -201,6 +201,27 @@ describe("coop controller", () => {
     await flush();
     expect(host.getState().message).toBe("relayNotConfigured");
   });
+
+  it.each([
+    ["unauthenticated", "relayAuth"],
+    ["not-member", "relayNotMember"],
+    ["missing", "relayMissing"],
+  ] as const)("names a %s relay refusal by its own message", async (reason, message) => {
+    const w = world(() => ({ ok: false, reason }));
+    const host = w.player("h", "Host");
+    const guest = w.player("g", "Guest");
+    await flush();
+    host.create({ difficulty: "Normal", maxPlayers: 2 });
+    await flush();
+    guest.join(host.getState().code!);
+    await flush();
+    guest.setReady(true);
+    host.setReady(true);
+    await flush();
+    host.start();
+    await flush();
+    expect(host.getState().message).toBe(message);
+  });
 });
 
 describe("coop controller: inviting friends", () => {

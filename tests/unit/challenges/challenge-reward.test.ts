@@ -48,10 +48,11 @@ import { PlayBot, driveRun } from "../../harness/play-bot";
 const WIN_SEED = 15;
 /**
  * A seed the Classic Normal bot wins as Maren with the mid build (`tests/harness/mid-build.ts`):
- * the lowest of its 15 victories of seeds 1 to 60 after D-694's flow field moved the runs
- * (`DECISIONS.md` D-569, D-598, D-694).
+ * the lowest of its 15 victories of seeds 1 to 60 after D-694's flow field moved the runs, and
+ * the lowest again (seed 2) after D-711's level-up cards for the pool skills
+ * (`DECISIONS.md` D-569, D-598, D-694, D-711).
  */
-const MID_WIN_SEED = 6;
+const MID_WIN_SEED = 2;
 /** A seed the Classic Normal bot loses (`DECISIONS.md` D-582). */
 const LOSS_SEED = 2;
 const MAX_TICKS = 100_000;

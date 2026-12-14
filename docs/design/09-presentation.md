@@ -340,7 +340,7 @@ Limits are **adopted from `13`** and never re-invented:
 | `RoundEventStarted` | `fx_event_<eventId>` (the banner is UI, `08`; this is the world effect: `blessing_aura` a pulsing ground ring that follows the player, `demon_surge` a violet screen-edge tint, `treasure_imp` a gold sparkle trail on the imp, `star_fall` none until a telegraph) | 2 | player-anchored or screen-anchored; ends on `RoundEventEnded` |
 | `RoundEventEnded` | `fx_event_<eventId>_end` | 0 | as the start effect |
 | `RoundCleared` | `fx_round_clear` (edge flourish) | 0 | screen-anchored |
-| `TelegraphStarted` (`telegraphKind: starfall`) | `fx_telegraph_starfall`: the ground circle fills over the windup while a star descends to it, then an impact burst (`render/effects/skill-star-fall`, D-711) | 2 | attached to `handle` for the whole windup |
+| `TelegraphStarted` (`telegraphKind: starfall`) | `fx_telegraph_starfall`: the ground circle fills over the windup while a star descends to it, then an impact burst (`render/effects/skill-star-fall`, D-712) | 2 | attached to `handle` for the whole windup |
 
 Events not listed (e.g. `EntitySpawned`, `EssenceBanked`, `RerollUsed`) have **no VFX binding** in the MVP and are handled by UI or by nothing. The indicator's duration stays sim-owned (§8.1).
 
@@ -427,7 +427,7 @@ R-12.6 owns telegraph timing: every boss attack declares **windup / active / rec
 | Boss attack wind-up (`rb_swipe`, `rh_cleave`, `rh_lash`, `rb_rootquake`, `rh_heartburst`, `rb_seedpack`, `rh_riftpulse`, and the moving moves `rb_charge`, `rb_leap`, `rh_rush`, `rh_heartfall`, D-685) | The same decal from the move's effect record (`content/bosses/moves`: arc, line, circle, or a summon's spread as a ring; a leap's circle is drawn at its marked landing), heavy colour; the rigged boss model glows with the tell (R-30.6) | as above, `render/scene/boss-actors` |
 | Elite skill wind-up (`elk_lunge`, `elk_pounce`, `elk_charge`, `elk_backstep`, `elk_stomp`, D-685) | A line (dash, hop) or a circle at the marked landing (leap) from the telegraph registry, ordinary or heavy colour; a boss or elite in the air of a leap is drawn on an arc (publish-only) | as above, `sim/snapshot` attack rows |
 | `slamZone` (R-12.8, `SLAM_ZONE_WINDUP_S`) | Ground circle at the hazard origin from the snapshot's `telegraphs` row (key `slam_zone`), unavoidable colour, filling over the wind-up, then the eruption burst | `render/world/telegraph-decals` |
-| Star Fall (R-19.7) | Ground circle from the `telegraphs` row (key `starfall`), unavoidable colour, then the burst. The falling star, its trail, a gold ring closing on the centre and the impact (flash, ring, eight-point burst, ink-cracked scorch, star shards) are a cue on the skill stage (`render/effects/skill-star-fall`, D-711) | as above |
+| Star Fall (R-19.7) | Ground circle from the `telegraphs` row (key `starfall`), unavoidable colour, then the burst. The falling star, its trail, a gold ring closing on the centre and the impact (flash, ring, eight-point burst, ink-cracked scorch, star shards) are a cue on the skill stage (`render/effects/skill-star-fall`, D-712) | as above |
 | Phase transition (R-12.5) | A ring of `TELEGRAPH_TRANSITION_RADIUS_M` around the boss over the transition (key `boss_phase_transition`), unavoidable colour, ending in the burst. The `phase_break` clip still plays | as above |
 | Hazard regions (`lava`/`spikes`, R-2.6) | Persistent ground patch drawn from the region's `hazards` AABBs, always-on, not a windup telegraph | `render/world/decals.ts` |
 
@@ -490,7 +490,7 @@ AudioContext
 | `BossPhaseChanged` | `boss_impact` | sfx | the boss |
 | `KnockbackApplied` on the player | `boss_impact` | sfx | centred |
 | `BossDefeated` | `stinger_boss_defeated` | music | centred |
-| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_ember`, `cast_thunder`, `cast_glacial`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
+| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_ember`, `cast_thunder`, `cast_glacial`, `cast_fire_pillar`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
 | `XpCollected` | `xp_pickup` (pitch rises with a streak, `R-31.9`) | sfx | centred |
 | `EssenceBanked` | `essence_pickup` (streak) | sfx | the award position |
 | `LootDropped` | `loot_drop` | sfx | the drop |
@@ -569,6 +569,7 @@ Pack files are Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`),
 | `cast_ember` | custom/ | ember-fireball-1, ember-fireball-2 (`ember_mote`; each starts as the shot leaves and peaks about 0.2 to 0.3 s in, mid-flight, fading out by 0.66 s, about when the 0.5 s flight ends, D-706) |
 | `cast_thunder` | custom/ | thunder-storm (`thunderfall`; its thunder crack is placed 0.30 s in, as the bolt lands after the skill's `impactDelayS`, with the storm's rumble rising under the fall) |
 | `cast_glacial` | custom/ | glacial-bloom (`glacial_bloom`; its swell peaks about 0.32 s in, as the ice blades finish growing) |
+| `cast_fire_pillar` | custom/ | fire-pillar (`cinder_bolt`; the whoosh starts on the cast and swells about 0.43 s in, while the pillar is in flight) |
 | `card_deal` | custom/ | skill-card (its swell peaks about 0.32 s in, as the three cards finish dealing in) |
 | `forge_success` | synth | forge_chime: a short high anvil ping, then a rising major arpeggio (C5, E5, G5, C6) with an octave shimmer on the top note |
 | `forge_fail` | synth | forge_fizzle: two soft square notes stepping down (G4, then E4 sagging to E♭4) over a low-passed noise puff; short and light |

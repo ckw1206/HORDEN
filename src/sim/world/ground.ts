@@ -128,20 +128,9 @@ function rampHeightAt(volume: ElevationVolume, x: number, z: number): number {
   return volume.minY + clamped * (volume.maxY - volume.minY);
 }
 
-/**
- * Sample the walkable surface height at `(x,z)` (`R-2.5`, `07` §4.1): the maximum
- * top among covering `elevation[]` volumes, or `floorY` where none covers.
- *
- * Order-independent by construction — a running maximum over the array — so this
- * is deterministic without a sort (`R-16.4`). Allocates nothing.
- */
-export function sampleGroundHeight(surface: GroundSurface, x: number, z: number): number {
+/** The highest platform or ramp top over `(x,z)`, or `floorY` where none covers: the ground without terrain. */
+function platformHeightAt(surface: GroundSurface, x: number, z: number): number {
   let height = surface.floorY;
-  const terrain = surface.terrain;
-  if (terrain !== undefined) {
-    const t = sampleTerrain(terrain, x, z) + surface.floorY;
-    if (t > height) height = t;
-  }
   const volumes = surface.elevation;
   for (let i = 0; i < volumes.length; i += 1) {
     const volume = volumes[i]!;
@@ -150,4 +139,32 @@ export function sampleGroundHeight(surface: GroundSurface, x: number, z: number)
     if (top > height) height = top;
   }
   return height;
+}
+
+/**
+ * Sample the walkable surface height at `(x,z)` (`R-2.5`, `07` §4.1): the maximum
+ * top among covering `elevation[]` volumes and the terrain, or `floorY` where none covers.
+ *
+ * Order-independent by construction — a running maximum over the array — so this
+ * is deterministic without a sort (`R-16.4`). Allocates nothing.
+ */
+export function sampleGroundHeight(surface: GroundSurface, x: number, z: number): number {
+  const height = platformHeightAt(surface, x, z);
+  const terrain = surface.terrain;
+  if (terrain === undefined) return height;
+  const t = sampleTerrain(terrain, x, z) + surface.floorY;
+  return t > height ? t : height;
+}
+
+/**
+ * D-672: how far the terrain rises above the platforms and floor at `(x,z)`, or `0`. The sim moves
+ * on the floor and platforms only, so a body it places is drawn this much higher to stand on a
+ * hill rather than inside it. Publish-only; allocates nothing.
+ */
+export function terrainLiftAt(surface: GroundSurface, x: number, z: number): number {
+  const terrain = surface.terrain;
+  if (terrain === undefined) return 0;
+  const t = sampleTerrain(terrain, x, z) + surface.floorY;
+  const base = platformHeightAt(surface, x, z);
+  return t > base ? t - base : 0;
 }

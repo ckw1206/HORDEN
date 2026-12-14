@@ -86,7 +86,12 @@ import {
   type HealthRecord,
   type StatusStore,
 } from "../combat";
-import { secondsToTicks, type EnemyAiRecord } from "./enemy-ai-core";
+import {
+  ENEMY_MELEE_REACH_GRACE_M,
+  RANGE_EPSILON_M,
+  secondsToTicks,
+  type EnemyAiRecord,
+} from "./enemy-ai-core";
 import { aiRecordsFor, behaviourInstancesFor } from "./enemy-movement-system";
 import { attackResolverFor, tryBeginAttack } from "./enemy-attack-executor";
 import { isActionBlocked } from "./enemy-damage-reaction";
@@ -380,7 +385,9 @@ function runEnemyAttacks(sim: Sim): void {
 
     // --- `06` §5.1 step 3: the active frame. --------------------------------
     if (record.windupTicksLeft === 1) {
-      resolveActiveFrame(sim, record, row, damage, target);
+      // R-11.10: a target that stepped out of reach during the wind-up is missed.
+      const inReach = distance <= row.attackRangeM + RANGE_EPSILON_M + ENEMY_MELEE_REACH_GRACE_M;
+      resolveActiveFrame(sim, record, row, inReach ? damage : 0, target);
       continue;
     }
 
@@ -440,7 +447,7 @@ function resolveActiveFrame(
   // branch here (`10` §7.2).
   const resolve = attackResolverFor(attack.kind);
 
-  if (resolve !== null) {
+  if (resolve !== null && damage > 0) {
     // `R-11.10`: one **instantaneous** damage instance to the player, no
     // projectile. Damage and element come from the archetype's own `R-11.2` row,
     // read at module load — never re-derived here, so the pipeline's `R-6`

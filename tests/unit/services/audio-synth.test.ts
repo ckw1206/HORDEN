@@ -37,7 +37,7 @@ describe("R-31.17 procedural attack sounds", () => {
     for (const path of SYNTH_PATHS) {
       const samples = renderSynth(path);
       expect(samples.length, path).toBeGreaterThan(0.05 * SYNTH_SAMPLE_RATE);
-      // Short sounds, except the Star Fall whistle, which spans the star's 1.2 s fall (D-711).
+      // Short sounds, except the Star Fall whistle, which spans the star's 1.2 s fall (D-712).
       const maxS = path.startsWith(`${SYNTH_PREFIX}star_whistle`) ? 1.3 : 0.6;
       expect(samples.length, path).toBeLessThanOrEqual(maxS * SYNTH_SAMPLE_RATE);
       let peak = 0;

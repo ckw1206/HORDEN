@@ -66,6 +66,12 @@ export const ENEMY_AGGRO_LEASH_M = 70.0;
 /** `R-11.9` — the epsilon added to `attackRange` for the in-range test. */
 export const RANGE_EPSILON_M = 0.05;
 
+/**
+ * `R-11.10` — how far past `attackRange` a committed melee swing still lands. A target that has
+ * stepped further away by the end of the wind-up is missed.
+ */
+export const ENEMY_MELEE_REACH_GRACE_M = 0.5;
+
 /** One fixed timestep, in seconds (`R-1.1`). */
 const DT_S = 1 / TICKS_PER_SECOND;
 

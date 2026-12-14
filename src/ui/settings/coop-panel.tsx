@@ -32,6 +32,9 @@ const MESSAGE_KEY: Readonly<Record<CoopMessage, keyof CoopStrings>> = {
   connectFailed: "connectFailed",
   inviteFailed: "inviteFailed",
   relayUnavailable: "relayUnavailable",
+  relayAuth: "relayAuth",
+  relayNotMember: "relayNotMember",
+  relayMissing: "relayMissing",
   relayNotConfigured: "relayNotConfigured",
 };
 

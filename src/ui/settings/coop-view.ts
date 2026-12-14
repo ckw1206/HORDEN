@@ -35,6 +35,9 @@ export type CoopMessage =
   | "connectFailed"
   | "inviteFailed"
   | "relayUnavailable"
+  | "relayAuth"
+  | "relayNotMember"
+  | "relayMissing"
   | "relayNotConfigured";
 
 export interface CoopMemberView {

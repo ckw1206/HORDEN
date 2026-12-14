@@ -281,8 +281,8 @@ export const HUD_CSS = `
 .hz-hud-top:not(:has(.hz-boss)) .hz-hud-top-centre{position:absolute;top:0;left:50%;transform:translateX(-50%);width:calc(100% - 2 * (320px + var(--hz-space-2)))}
 }
 
-/* D-682: Solenne's bar (top-centre) and the Altar of Devotion (right). The altar takes the pointer; the HUD takes none. */
-.hz-def-top{position:absolute;top:var(--hz-safe);left:50%;transform:translateX(-50%);width:min(440px,46%);display:flex;flex-direction:column;gap:4px;padding:6px 10px 8px;${GLASS};border-radius:var(--hz-radius-md)}
+/* D-682: Solenne's bar (first in the top-centre column, so a boss bar stacks under it) and the Altar of Devotion (right). The altar takes the pointer; the HUD takes none. */
+.hz-def-top{width:min(440px,100%);display:flex;flex-direction:column;gap:4px;padding:6px 10px 8px;${GLASS};border-radius:var(--hz-radius-md)}
 .hz-def-name{display:flex;gap:8px;align-items:baseline;font:900 var(--hz-fs-16)/20px var(--hz-font-ui)}
 .hz-def-name span{font:700 var(--hz-fs-12)/16px var(--hz-font-ui);color:var(--hz-ink-soft)}
 .hz-def-hp{position:relative;display:flex;flex-direction:column;gap:2px}

@@ -72,7 +72,7 @@ These are the `VFX_SKILL_*` rulebook values plus an ultimate ceiling that needs 
 | Wind | `#2d5a52` | `#8fe3d0` | `#f2fffb` | helical bands, funnel, streaks | spiral, shear |
 | Arcane | `#2a1060` | `#b05cff` | `#fde7ff` | runic rings, orbiting shards | pulse, orbit, snap |
 
-(Ice, used by Frost Shard and Glacial Bloom, is Water's cold variant: rim `#05204d`, body `#1a8cff`, core `#e6ffff`. Star, used by the Star Fall event's falling star (D-711), is the palette's gold: rim `#4a2f0c`, body `#ffd45e`, core `#fff6ee`.)
+(Ice, used by Frost Shard and Glacial Bloom, is Water's cold variant: rim `#05204d`, body `#1a8cff`, core `#e6ffff`. Star, used by the Star Fall event's falling star (D-712), is the palette's gold: rim `#4a2f0c`, body `#ffd45e`, core `#fff6ee`.)
 
 ## 5. Ultimates (R key), layer by layer
 
@@ -123,7 +123,7 @@ ground mark), and the element's ramp.
 | Skill | Core | Flow / shell | Environment | Particles | Baked piece | Distortion |
 |---|---|---|---|---|---|---|
 | Ember Mote | hot flame-bud | teardrop flame shell, flicker | scorch speck | embers | flame flipbook on hit | none |
-| Cinder Bolt | dark core with lava crack | smoke-and-ember ribbon trail | scorch ring | sparks | smoke plume on hit | tiny |
+| Blaze Pillar (`cinder_bolt`, D-709) | white-hot axis of a flame column | noise-torn flame jet with racing embers | scorch ring | sparks, ember spray | rising flame flare on hit | tiny |
 | Frost Shard (**prototype built**) | faceted crystal, Fresnel + sparkle | vapour cone trail | **frost ring**: SDF with 7 crystal spikes, voronoi ice, expands and freezes | spiralling frost motes, 36 shatter shards | mist puffs from the smoke flipbook through the Ice ramp | small ring |
 | Voltaic Arc | white filament core | forked ribbon bundle, strike-gutter-restrike | branching electric burn | sparks | none | none |
 | Flame Nova | ring of white-hot edge | expanding flame wall (shell) | scorch ring | embers | flame flipbook along the ring | ring |

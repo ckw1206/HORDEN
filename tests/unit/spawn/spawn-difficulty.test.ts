@@ -129,9 +129,9 @@ describe("R-11.5 D is a pure function of run state", () => {
   });
 
   it("R-11.5/R-18.19: D clamps to DIFFICULTY_MAX on a very long run", () => {
-    // A 100-hour Survival run would otherwise diverge: ramp = 1 + 360000/120 =
-    // 3001, x level 100 (2.98) x Hard (1.25) is far past the ceiling. The clamp
-    // is what makes a long run plateau.
+    // A 100-hour Classic run would otherwise be far past the ceiling: ramp = 1 +
+    // 360000/120 = 3001, x level 100 (2.98) x Hard (1.25). Survival has no upper
+    // clamp (R-18.19, D-711); see survival-difficulty-cap.test.ts.
     const d = difficulty({
       runTimeS: 360000,
       regionIndex: 1,

@@ -255,7 +255,7 @@ export function AltarPanel({
   );
 }
 
-/** The defense HUD wired to the store; renders nothing outside a defense run. */
+/** The altar wired to the store, with its keys; renders nothing outside a defense run. */
 export function ConnectedDefenseHud() {
   const view = useRunUiSelector((state) => state.defense);
   const bridge = useRunUiBridge();
@@ -274,10 +274,16 @@ export function ConnectedDefenseHud() {
     return () => window.removeEventListener("keydown", onKey);
   }, [view, bridge]);
   if (view === null || view.phase === "OVER") return null;
-  return (
-    <>
-      <GoddessBar view={view} t={t} />
-      <AltarPanel view={view} t={t} send={(c) => bridge.defense?.(c)} />
-    </>
-  );
+  return <AltarPanel view={view} t={t} send={(c) => bridge.defense?.(c)} />;
+}
+
+/**
+ * Solenne's bar wired to the store, for the HUD's top-centre column: a boss bar stacks under it
+ * there instead of drawing over it. Renders nothing outside a defense run.
+ */
+export function ConnectedGoddessBar() {
+  const view = useRunUiSelector((state) => state.defense);
+  const t = defenseStrings(useHudLocale());
+  if (view === null || view.phase === "OVER") return null;
+  return <GoddessBar view={view} t={t} />;
 }

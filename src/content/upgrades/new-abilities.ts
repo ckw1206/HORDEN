@@ -166,10 +166,11 @@ export const newTideLance: UpgradeDef = {
 /** `up_new_cinder_bolt` — grants `cinder_bolt` (`R-20.6`: a former starting ability, now a class-pool offer). */
 export const newCinderBolt: UpgradeDef = {
   id: "up_new_cinder_bolt" as UpgradeDef["id"],
-  name: "Cinder Bolt",
-  description: "Every 1.1 s, hurls a fire bolt at the nearest foe within 16 m. It can burn (35%).",
-  nameZhHant: "餘燼飛彈",
-  descriptionZhHant: "每 1.1 秒向 16 公尺內最近的敵人投出火焰飛彈，有 35% 機率點燃。",
+  name: "Blaze Pillar",
+  description:
+    "Every 1.1 s, jets a fast column of flame at the nearest foe within 16 m. It can burn (35%).",
+  nameZhHant: "烈焰火柱",
+  descriptionZhHant: "每 1.1 秒向 16 公尺內最近的敵人射出一道疾速火柱，有 35% 機率點燃。",
   iconId: "ico_cinder_bolt",
   category: "NewAbility",
   rarity: "Rare",

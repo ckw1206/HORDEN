@@ -125,6 +125,7 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
   async function act<T>(
     call: () => Promise<{ ok: true; value: T } | { ok: false; reason: SocialFailure }>,
     success: SocialMessage | null | ((value: T) => SocialMessage | null),
+    failures: Readonly<Partial<Record<SocialFailure, SocialMessage>>> = FAILURE_MESSAGE,
   ): Promise<void> {
     if (state.busy) return;
     publish({ busy: true, message: null });
@@ -136,7 +137,7 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
         ? typeof success === "function"
           ? success(r.value)
           : success
-        : (FAILURE_MESSAGE[r.reason] ?? "failed"),
+        : (failures[r.reason] ?? "failed"),
     });
     await reload();
   }
@@ -205,11 +206,16 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
     },
     declineInvite: (id) => void act(() => deps.client.resolveInvite(id, false), null),
     regenerateCode() {
-      void act(async () => {
-        const r = await deps.client.regenerateCode();
-        if (r.ok) publish({ friendCode: r.value });
-        return r;
-      }, "codeChanged");
+      void act(
+        async () => {
+          const r = await deps.client.regenerateCode();
+          if (r.ok) publish({ friendCode: r.value });
+          return r;
+        },
+        "codeChanged",
+        // The server allows one change a day (`0009_friend_code_first_change.sql`).
+        { ...FAILURE_MESSAGE, "rate-limited": "codeTooSoon" },
+      );
     },
     dismissMessage() {
       publish({ message: null });

@@ -13,7 +13,8 @@ import {
   BASE_ITEMS,
   GEAR_AFFIX_COUNT,
   GEAR_AFFIX_ROLL_MIN,
-  GEAR_UPGRADE_MAX,
+  GEAR_AWAKEN_MAX,
+  levelCapOf,
 } from "@/content/gear";
 import { SKILL_TREE_DEFS, TREE_POINTS_MAX, checkAllocate } from "@/content/skill-trees";
 import type { TreeAllocation } from "@/content/skill-trees";
@@ -91,9 +92,13 @@ export function treeAllocationLegal(classId: string, nodes: TreeAllocation): boo
   return bought === total;
 }
 
+/** Every gear slot in the content tables: weapon, armour pieces and accessories. */
+const GEAR_SLOT_COUNT = new Set(BASE_ITEMS.map((b) => b.slot)).size;
+
 /** Structural check of the claimed gear against the content tables. */
 export function gearLegal(header: RunTapeHeader, classId: string): boolean {
-  if (header.gear.length > 5) return false;
+  // One item per slot, checked below; a full set is every slot a class can fill (accessories too).
+  if (header.gear.length > GEAR_SLOT_COUNT) return false;
   const slots = new Set<string>();
   for (const item of header.gear as unknown as Array<Record<string, unknown>>) {
     const base = BASE_ITEMS.find((b) => b.id === item["baseId"]);
@@ -106,7 +111,10 @@ export function gearLegal(header: RunTapeHeader, classId: string): boolean {
     const rar = rarity as keyof typeof GEAR_AFFIX_COUNT;
     const level = item["upgradeLevel"];
     if (typeof level !== "number" || !Number.isInteger(level) || level < 0) return false;
-    if (level > GEAR_UPGRADE_MAX[rar]) return false;
+    // R-23.35: each awakening star raises the level cap (★0 is GEAR_UPGRADE_MAX).
+    const awakening = item["awakening"] ?? 0;
+    if (typeof awakening !== "number" || !Number.isInteger(awakening)) return false;
+    if (awakening < 0 || awakening > GEAR_AWAKEN_MAX || level > levelCapOf(awakening)) return false;
     const affixes = item["affixes"];
     if (!Array.isArray(affixes) || affixes.length > GEAR_AFFIX_COUNT[rar]) return false;
     for (const a of affixes as Array<Record<string, unknown>>) {

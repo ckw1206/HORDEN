@@ -1133,7 +1133,7 @@ Ground and sky are `09` §10.9, not recipes.
 
 ### 12.5 Event and telegraph visuals
 
-Built: the Star Fall ground circle, drawn by `render/world/decals.ts` from the snapshot's `telegraphs` rows, not a mesh-kind, and the falling star (a `flower_gold` octahedron, 1.4 times taller than wide, with a `flower_white` core and an ink edge), drawn with its trail and impact by the skill stage (`render/effects/skill-star-fall`, D-711). **Not built:** the blessing ring (a flat torus in `flower_gold` that follows the player).
+Built: the Star Fall ground circle, drawn by `render/world/decals.ts` from the snapshot's `telegraphs` rows, not a mesh-kind, and the falling star (a `flower_gold` octahedron, 1.4 times taller than wide, with a `flower_white` core and an ink edge), drawn with its trail and impact by the skill stage (`render/effects/skill-star-fall`, D-712). **Not built:** the blessing ring (a flat torus in `flower_gold` that follows the player).
 
 ### 12.6 What §12 deliberately does not do
 

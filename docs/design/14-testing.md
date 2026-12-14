@@ -316,7 +316,7 @@ Module under test: `sim/spawn/spawn-director.ts`, `difficulty.ts`, `placement.ts
 | Subject | Rule | Assertion | Module |
 |---|---|---|---|
 | `D computed from time, region, level, setting` | R-11.5 | `D` equals the four-factor product for a known `t`, region, level and setting; clamped to `[DIFFICULTY_MIN, DIFFICULTY_MAX]`. | `difficulty.ts` |
-| `D clamps under long Survival runs` | R-18.19 | A very long run's `D` plateaus at `DIFFICULTY_MAX`, never diverges. | `difficulty.ts` |
+| `D under long Survival runs` | R-18.19 | A very long Survival run's `D` keeps rising and stays finite; Classic clamps at `DIFFICULTY_MAX`. | `difficulty.ts` |
 | `budget rate = SPAWN_BASE_RATE × D` | R-11.13 | Accumulator increment per tick equals `rate × dt`; at `D=1` this is the base rate. | `spawn-director.ts` |
 | `accumulator clamps at SPAWN_BUDGET_BACKLOG_MAX, excess discarded` | R-11.13 | A long frozen stretch adds no more than the cap; excess is not banked. | `spawn-director.ts` |
 | `spends only while aliveEnemies < MAX_ENEMIES_ALIVE and affordable` | R-11.12, R-11.14 | At the cap no spawn occurs and the accumulator holds clamped. | `caps.ts`, `spawn-director.ts` |
@@ -499,7 +499,7 @@ The adversarial cases. Each is a named test in `tests/unit/`, listed against the
 | B29 | Pool exhaustion | `request dropped + counted; zero allocation` | R-18.17 |
 | B30 | Repeat placement never inside geometry or near the player | property test: 1000 forced placements ⇒ all satisfy the constraints | R-11.15, R-18.3 |
 | B31 | Zero-length move vector | `no NaN produced` | R-18.18 |
-| B32 | Difficulty under a very long Survival run | `D plateaus at DIFFICULTY_MAX` | R-18.19 |
+| B32 | Difficulty under a very long Survival run | `D keeps rising, stays finite` | R-18.19 |
 | B33 | Elite promotion when the elite type is absent | `promotion skipped, normal spawn proceeds` | R-18.14 |
 | B34 | Heal on the same tick as a killing blow | `heal applies first; death only if health still ≤ 0` | R-18.5 |
 | B35 | A pending heal is discarded on the death lockout tick | `heal after lockout is dropped` | R-7.10, R-18.5 |

@@ -1,8 +1,8 @@
 /**
  * `R-20.13` — the level a level-up candidate's range is resolved at: an owned ability's next
  * level, and an evolution output's `outputStartLevel`. `wheeling_blade` is the one shipped
- * ability with a range track step (level 3), so the catalogues are extended here with an
- * `AbilityUpgrade` for it and an evolution that outputs it at level 3.
+ * ability with a range track step (level 3); its `AbilityUpgrade` ships (D-711), and the
+ * evolution catalogue is extended here with one that outputs it at level 3.
  */
 import { describe, expect, it, vi } from "vitest";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
@@ -16,14 +16,7 @@ import { makeSim } from "../../../harness/make-sim";
 
 vi.mock("@/content/upgrades", async (importActual) => {
   const actual = await importActual<typeof import("@/content/upgrades")>();
-  const levelUp: UpgradeDef = actual.abilityUpgrade(
-    "wheeling_blade",
-    "wheeling_blade",
-    "Wheeling Blade +",
-    "Improves Wheeling Blade.",
-    "迴旋刃 +",
-    "強化迴旋刃。",
-  );
+  const levelUp = actual.UPGRADE_DEFS.find((d) => d.id === "up_ability_wheeling_blade")!;
   const evolve: UpgradeDef = {
     ...levelUp,
     id: "up_evo_wheel_fixture" as UpgradeDef["id"],
@@ -31,7 +24,7 @@ vi.mock("@/content/upgrades", async (importActual) => {
     prerequisites: [],
     effects: [{ kind: "evolution", evolutionId: "evo_wheel_fixture" }],
   };
-  return { ...actual, UPGRADE_DEFS: [...actual.UPGRADE_DEFS, levelUp, evolve] };
+  return { ...actual, UPGRADE_DEFS: [...actual.UPGRADE_DEFS, evolve] };
 });
 
 vi.mock("@/content/evolutions", async (importActual) => {

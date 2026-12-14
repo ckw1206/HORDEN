@@ -15,6 +15,9 @@ export const HUB_CATALOG = defineCatalog(
     title: "HORDEN",
     essence: "Essence",
     gold: "Gold",
+    essenceHint: "Essence: earned in runs from monsters and bosses, spent on the skill tree.",
+    goldHint:
+      "Gold: picked up in runs or got by salvaging gear, spent on gear upgrades and affix rerolls.",
     tabs: "Hub",
     back: "Back",
     tab_camp: "Camp",
@@ -87,6 +90,8 @@ export const HUB_CATALOG = defineCatalog(
     title: "HORDEN",
     essence: "精華",
     gold: "金幣",
+    essenceHint: "精華：冒險中擊敗怪物與頭目獲得，用於技能樹。",
+    goldHint: "金幣：冒險中拾取或分解裝備獲得，用於升級裝備與重鑄詞綴。",
     tabs: "營地分頁",
     back: "返回",
     tab_camp: "營地",

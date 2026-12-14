@@ -3706,7 +3706,47 @@
 - **Also:** the conflict prompt is a window centred over a scrim, with the two sides side by side, and its runs figure reads the profile's total runs (`statistics.totalRuns`) instead of the last run's id.
 - **Reversal:** revert the commit. Earlier builds read only the un-keyed `horden-save` database, so progress made in an account's own database after this build stays on that browser until this build returns.
 
-## D-711: Star Fall draws its falling star and sounds its fall and impact
+## D-708: Online errors show a short code; the relay function checks its own tokens
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): show only "無法連上伺服器" with an error code, design the codes, and find out why party play and a first friend code change failed.
+- **Decision:** when the lobby, relay, friends or chat cannot reach its server, the window shows "Could not reach the server" / "無法連上伺服器" and a code `AREA-NN` (`src/ui/settings/error-codes.ts`; table in `backend/README.md` "Error codes"). `01` is always "no answer"; the relay codes tell apart a missing function (404), a refused token (401), a caller outside a started lobby (403), missing secrets (503) and a failed connection through the relay. Codes are permanent and never reused. The longer explanation (relay-only, no direct fallback) stays in `26` and D-690, not on screen.
+- **Relay:** `turn-credentials` is deployed with `--no-verify-jwt` and verifies the caller itself against Supabase Auth, forwarding the caller's `apikey`. The platform's own check reads only legacy tokens, so with the newer signing keys it refused every player before the function ran.
+- **Friend codes:** `social_profiles.code_changed_at` starts at `'epoch'` (migration 0009), so the once-a-day limit counts from the last change and a player's first change is free. A refused change says "once a day" instead of the generic "too many tries".
+- **Reversal:** revert the commit; migration 0009 needs no undo (the limit still applies after the first change).
+
+## D-709: Cinder Bolt becomes Blaze Pillar, a flame column jetted at the target
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): redesign 餘燼飛彈 into a 火柱 that jets quickly at the target monster, with effects that match the other fire skills, a new name and the floraphonic fireball whoosh.
+- **Decision:** `cinder_bolt` keeps its id (saves, hashes and the evolution recipe refer to it) and is renamed Blaze Pillar, 烈焰火柱. Its layered effect (`skill-mage-fire`) is a long white-hot flame column with racing embers in place of the dark lava rock in smoke, with the same five layers and draw calls (R-25.7); its hit is a taller rising flame flare with sparks and a scorch ring. Its icon is redrawn as a flame jet. The Chinese font subset gains 柱.
+- **Sound:** its cast plays its own cue, `cast_fire_pillar` (`custom/fire-pillar.ogg`, the owner's `floraphonic-fireball-whoosh-5-179129.mp3`), through R-31.18's override table; its hit keeps `hit_fire`. The file is trimmed so the whoosh starts on the cast and its swell lands about 0.4 s in, while the column is in flight, then fades out by 1.42 s. Its gain is set as D-700 measured, at `cast_fire`'s level.
+- **Balance:** unchanged. A faster flight was tried and rejected: at 20, 24 and 30 m/s (30 with `lifetimeS` 1.0) the no-build Easy bot won 7 of 40, under R-11.25's floor of 10, as D-651 found for Ember Mote. So the column reads fast in its look (a 6.4 m streak) while the sim keeps 14 m/s, and no seed pins or hashes move.
+- **Reversal:** revert the commit.
+
+## D-710: 0.3.0 combat and display fixes
+
+- **Date:** 2026-12-14. **Source:** owner feedback (Kyle) on 0.3.0. **Amends:** R-11.10 (`01`), the Thunder Stomp row of `06` §6.5.
+- **Solenne:** her Radiant Pulse and Starfall advance their cast counters only when they catch a monster, so she plays her cast clip only when she has a target. Their timers run as before.
+- **Mini boss jump:** Thunder Stomp's wind-up falls from 0.8 to 0.6 s and its recovery from 0.9 to 0.4 s, so the promoted Stormshell stands still for less time before and after its leap. The wind-up stays above `ELITE_SKILL_MIN_WINDUP_S`.
+- **Melee reach (R-11.10):** a melee swing that was committed in range lands only if its target is still within `attackRange + RANGE_EPSILON_M + ENEMY_MELEE_REACH_GRACE_M` (0.5 m) when the wind-up ends. Before, a player who stepped away during the wind-up was hit anyway. The Ashen Highlands bot test is re-seeded (seed 11).
+- **Goddess bar:** Solenne's bar sits in the HUD's top-centre column above the boss bar, so a boss bar stacks under it instead of drawing over it.
+- **Mage:** the character page's Mage icon is rendered from the D-702 model with her staff, the old Mage build script (`tools/models/mage.py`) is removed, and the camp portrait shows the class chip only when the model cannot be drawn (no WebGL, or the file failed), so the old picture no longer flashes before the model.
+- **Currency chips:** the hub's Essence and gold chips take keyboard focus and show a tooltip on hover or focus saying what each currency is earned from and spent on.
+- **Reversal:** revert the commit; re-seed the Ashen Highlands test as D-583 describes.
+
+## D-711: Bodies stand on the hills, pool skills level up, thawed monsters animate, Survival fixes
+
+- **Date:** 2026-12-14. **Source:** owner feedback (Kyle) on 0.3.0. **Amends:** R-1.12, R-11.5's clamp note and R-18.19 (`01`), `04` §6.4's ability-upgrade list, D-672's render note.
+- **Hills:** the render snapshot's ground (`groundOf`) left the terrain out, so the player, a monster and a boss on a hill were drawn at floor height, inside it. It now uses the sim's `groundFor`, with the terrain: a monster stands on the ground under it, and the player and a boss keep their own height (a jump, a platform) plus the terrain's rise there (`terrainLiftAt`). Publish-only; the sim stays XZ based, so no hash moves.
+- **Guaranteed elite in Survival:** `R-1.7`'s elite was never funded: the director priced it from an elite row in the spawn candidates, and the shipped catalogue has none (`R-11.2` gives elites no cost). Survival's elite window (`R-1.12`) now brings one guaranteed elite when it opens, priced at the dearest elite base (the bulwark's 3), drawn by `R-11.20`'s 60/40, so the Stormshell and its Thunder Stomp, until now only the goddess mode's round mini boss, meet the player in Survival too. Classic stays as it was: funding its elite wave changes Classic's balance and its bot gates, so it is a separate change. Bosses already shared their D-685 moves in every mode.
+- **Pool skills level up:** eight skills that a card grants had a level 2 to 5 track and no `AbilityUpgrade` card, so they stayed at level 1: Cleaving Wave, Creeping Blight, Glacial Bloom, Skyfall Volley, Thornline Eruption, Thornstorm Flurry, Thunderfall and Wheeling Blade. Each now has its card, like the other skills.
+- **Passive text:** Tempered Force and Focused Craft both add to the one `R-6.2` pool that every player hit carries, the basic attack included; their cards now say "all damage you deal, basic attack included" in both languages. Focused Craft's text had said active skills only.
+- **Survival HUD:** Survival has no waves (`R-1.12`), but the projection published the stage's wave index (always 0), so the wave strip read 0/5. The projection now leaves it out in Survival, which shows its round label instead.
+- **Frozen monsters:** Freeze stops a monster in the sim for its 1.5 s, but the sim never sent `StatusExpired`, so the render held the frozen pose until its fallback of twice the duration, and a thawed monster slid along unanimated for another 1.5 s. The status system now sends `StatusExpired` when a kind's last instance on an entity ends, and the HUD's status chip for that kind clears on it.
+- **Survival's late difficulty:** the owner found Survival too easy. Survival never had waves: its monsters grow with run time (`R-11.5`), and `D` hit `DIFFICULTY_MAX = 6.0` about six minutes in (sooner at a high level), after which they stopped growing. The owner asked for no cap at all, so Survival's `D` now has no upper clamp (`R-18.19`): it keeps rising linearly with run time (about `D` 6 at ten minutes, 11 at twenty and 16 at thirty, times the level factor). Only stats grow without bound. Enemy counts stay capped by `MAX_ENEMIES_ALIVE` and the per-tick spawn cap (`R-11.14`), and speed by `ENEMY_SPEED_CAP_MPS`, so the performance budgets hold. Classic keeps `DIFFICULTY_MAX = 6.0`. The wave counter fix does not touch this.
+- **Balance and pins:** Survival runs now meet these elites, and every mode can level the eight skills, so the bot hashes that move are re-pinned.
+- **Reversal:** revert the commit and re-pin the hashes.
+
+## D-712: Star Fall draws its falling star and sounds its fall and impact
 
 - **Date:** 2026-12-14. **Source:** owner request (Kyle): refine 隕星墜落's model, animation and sound effects. **Amends:** R-25.5 (`VFX_SKILL_DRAW_CALLS_MAX` 36 to 40), R-31.14 (two new rows), R-31.15, `09` §6.4 and §9.3, `16` §12.5, `23` §4. The id is provisional: it takes the next free number when the branch ships.
 - **Decision:** the falling star `16` §12.5 specified is built as a cue on the skill stage (`render/effects/skill-star-fall`, four layers): a gold octahedron with a white core and an ink edge drops from beyond the landing point, as the camera looks, onto the telegraph's centre over the event's own `telegraphS`, slow high up and fast at the end, with a gold streak and a glint; under it a gold ring closes on the centre over a growing glow. When the star lands, the ground flashes, a ring front and an eight-point burst spread, gold shards fly, the shared shockwave ripples, and an ink-cracked scorch fades over 1.8 s. `render/world/star-fall-watch` reads both moments off the snapshot's `starfall` telegraph row, since the sim emits no impact event: a new row is a star falling, and a row gone on or after the tick before its end (when the ground circle bursts) is a star landing.
@@ -3714,4 +3754,3 @@
 - **Budget:** the stage's worst case (every layered skill and cue at once) rises by the star's four layers, so `VFX_SKILL_DRAW_CALLS_MAX` goes from 36 to 40, as D-661 did for Thunderfall.
 - **Unchanged:** when and where a star lands, its damage, radius and rewards. A star cancelled when its event ends still finishes its fall and vanishes without a burst or a sound.
 - **Reversal:** revert the commit.
-

@@ -41,7 +41,7 @@ All tables in `public`, RLS on, `revoke all ... from anon, authenticated`, then 
 
 RPCs (all return `jsonb {status:'ok'|'rejected', reason, ...}` like the lobby RPCs):
 
-- `social_ensure_profile()` returns `{friend_code, handle}`; `social_regenerate_code()` (limit 1 a day).
+- `social_ensure_profile()` returns `{friend_code, handle}`; `social_regenerate_code()` (limit 1 a day, counted from the last change: the first change is free, D-708).
 - `friend_request(p_target text)`: `p_target` is a handle or a friend code. Rejects: `no-profile`, `not-found`
   (also returned when the target blocked the caller or closed requests, so existence is not revealed),
   `self`, `already-friends`, `rate-limited` (20 an hour), `too-many` (100 friends or 30 pending).

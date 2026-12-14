@@ -113,6 +113,7 @@ const ROWS: readonly Row[] = [
   ["cast_ember", "sfx", custom("ember-fireball-1 ember-fireball-2"), 0.31, 0.95, 1.05, 0.1, 2, 1, "spatial"],
   ["cast_thunder", "sfx", custom("thunder-storm"), 0.4, 0.95, 1.05, 0.3, 2, 1, "spatial"],
   ["cast_glacial", "sfx", custom("glacial-bloom"), 0.43, 0.97, 1.03, 0.3, 2, 1, "spatial"],
+  ["cast_fire_pillar", "sfx", custom("fire-pillar"), 0.24, 0.97, 1.03, 0.3, 2, 1, "spatial"],
   ["card_deal", "ui", custom("skill-card"), 0.33, 0.97, 1.03, 0.3, 1, 1, ""],
   ["forge_success", "ui", synth("forge_chime"), 0.7, 0.99, 1.01, 0.05, 2, 2, ""],
   ["forge_fail", "ui", synth("forge_fizzle"), 0.55, 0.99, 1.01, 0.05, 2, 2, ""],
