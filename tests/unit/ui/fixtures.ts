@@ -22,6 +22,8 @@ export const GEAR_PROFILE_FIELDS = {
     mendingSigils: 0,
     wardenSeals: 0,
     hardenedSeals: 0,
+    glyphs: [],
+    ink: 0,
   },
   skillTrees: {},
 } as const satisfies Pick<ProfileReadModel, "goldBalance" | "inventory" | "skillTrees">;

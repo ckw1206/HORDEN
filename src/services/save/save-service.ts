@@ -117,6 +117,7 @@ import {
   type LootCreditReport,
 } from "./inventory";
 import { allocateTreeNode, resetSkillTree } from "./skill-tree";
+import { fuseGlyph, rerollGlyph, socketGlyph } from "./glyphs";
 import {
   appendHistory,
   defaultHistory,
@@ -1086,6 +1087,21 @@ export class SaveService implements SaveBoundary {
   /** R-23.7 — salvage unequipped item `uid`. */
   salvageItem(uid: number): Promise<ReturnType<typeof salvageItem>> {
     return this.applyCampOp((base) => salvageItem(base, uid));
+  }
+
+  /** R-23.40 — socket glyph `glyphUid` in weapon `itemUid`, or take it out with `null`. */
+  socketGlyph(glyphUid: number, itemUid: number | null): Promise<ReturnType<typeof socketGlyph>> {
+    return this.applyCampOp((base) => socketGlyph(base, glyphUid, itemUid));
+  }
+
+  /** R-23.41 — fuse glyph `glyphUid` with a loose glyph of its trait and level, paying ink. */
+  fuseGlyph(glyphUid: number): Promise<ReturnType<typeof fuseGlyph>> {
+    return this.applyCampOp((base) => fuseGlyph(base, glyphUid));
+  }
+
+  /** R-23.41 — reroll glyph `glyphUid`'s sub-trait, paying ink. */
+  rerollGlyph(glyphUid: number): Promise<ReturnType<typeof rerollGlyph>> {
+    return this.applyCampOp((base) => rerollGlyph(base, glyphUid));
   }
 
   /** R-22.13, R-22.14 — allocate node `nodeId` of `classId`'s tree, paying Essence. */
@@ -2469,13 +2485,13 @@ function withoutRetiredDomains(schemas: Readonly<Record<string, string>>): Recor
   );
 }
 
-/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` since the 1.1 → 1.2 step, skillTrees `"1.1"` since the 1.3 → 1.4 step, inventory `"1.2"` since the 1.7 → 1.8 step). */
+/** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step, currency `"1.1"` since the 1.1 → 1.2 step, skillTrees `"1.1"` since the 1.3 → 1.4 step, inventory `"1.4"` since the 1.9 → 1.10 step). */
 const PROFILE_DOMAIN_SCHEMAS: Record<string, string> = {
   currency: "1.1",
   unlocks: "1.1",
   statistics: "1.0",
   progress: "1.0",
   achievements: "1.0",
-  inventory: "1.3",
+  inventory: "1.4",
   skillTrees: "1.1",
 };

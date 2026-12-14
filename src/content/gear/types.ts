@@ -86,6 +86,16 @@ export interface GearLevelled extends GearRoll {
   readonly awakening?: number;
   /** `R-23.26` — a broken item gives no stat lines until it is repaired. */
   readonly broken?: boolean;
+  /** `R-23.40` — a weapon's socketed glyphs, in socket order; absent means none. */
+  readonly glyphs?: readonly GlyphRoll[];
+}
+
+/** `R-23.40` — one glyph as the stat formula reads it: a main trait at a level, and a sub-trait. */
+export interface GlyphRoll {
+  readonly trait: BuildStatKey;
+  /** `1..GLYPH_LEVEL_MAX`. */
+  readonly level: number;
+  readonly sub: BuildStatKey;
 }
 
 export interface MaterialDef {

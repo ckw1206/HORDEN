@@ -146,6 +146,18 @@ describe("the settle's cap report (R-23.8, R-23.17)", () => {
     expect(none.map((r) => r.id)).not.toContain("loot-seals");
   });
 
+  it("R-23.41: the glyphs a settle paid follow the seals, with the ink the full pouch returned", () => {
+    const paid = { ...SETTLE, glyphs: { found: 2, dissolvedInk: 4 } };
+    const rows = buildLootSettleLines(paid);
+    expect(rows.slice(0, 2).map((r) => [r.id, r.value])).toEqual([
+      ["loot-glyphs", "Glyphs found: 2"],
+      ["loot-glyph-ink", "Loose glyphs full: dissolved into 4 Ink"],
+    ]);
+    expect(buildLootSettleLines(paid, "zh-Hant-TW")[0]!.value).toBe("獲得印文：2");
+    const none = buildLootSettleLines({ ...SETTLE, glyphs: { found: 0, dissolvedInk: 0 } });
+    expect(none.map((r) => r.id)).not.toContain("loot-glyphs");
+  });
+
   it("R-23.8: nothing to report gives no lines, and the screen lists the lines once the loot is banked", () => {
     expect(
       buildLootSettleLines({

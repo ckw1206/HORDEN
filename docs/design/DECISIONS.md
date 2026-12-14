@@ -3633,6 +3633,16 @@
 - **Not built:** her own clips (she uses the heroes'); the altar's tiers no longer show on her (the halo that grew with them is gone).
 - **Reversal:** revert the commits.
 
+## D-699: Weapon upgrades, slice 3: glyphs
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): "pls complete the weapon upgrade", slice 3 of `25-weapon-upgrades.md`. **Amends:** R-23.4, R-23.7, R-23.8, R-23.14 (`01`). **Adds:** R-23.40, R-23.41, R-23.42. The id is provisional: it takes the next free number when the branch ships.
+- **Decision:** a weapon holds 1 + awakening glyph sockets. A glyph has a main trait at level 1 to 5 and a sub-trait; bosses beaten on Normal or Hard drop one each at the settle, and ink from salvage (and from loose glyphs dissolved past 40) pays for fusing two equal glyphs into the next level or rerolling the sub-trait. Save `1.10` adds `nextGlyphUid: 1`, `glyphs: []` and `ink: 0`.
+- **Values:** a level-5 glyph is worth 7.5 BP plus 1 for its sub-trait, about a Rare affix's share at +0, and one trait takes at most 9 BP from one weapon, so stacking one trait in four sockets gains little over two. A full ★3 weapon with four level-5 glyphs adds about 34 BP, under a third of an ultimate +22 weapon's own budget, and every line still passes R-22.8's clamp. The traits leave out `elementPct`, whose line needs an element a glyph does not roll.
+- **Why camp-side:** glyphs are paid from the setup like seals (D-696) and rolled from the glyph's uid, so the sim, its streams and every existing hash are unchanged; a run reads them only through the equipped gear at launch, which the replay header already carries.
+- **Screens:** a weapon's Armory card lists its sockets, their summed lines and every loose glyph with Socket or Remove, Fuse and Reroll; ink sits in the materials bar; the results screen lists the glyphs a run paid once it is banked. Every new zh word uses characters already in the font subset, so no rebuild is needed.
+- **Not built:** weapon mastery and its signature traits (slice 4); a manual dissolve.
+- **Reversal:** revert the commits. A `1.10` save cannot be read by a `1.9` build (F4), so a reversal ships a `1.10` build that ignores glyphs and ink.
+
 ## D-701: The player-class triangle cap is raised to the goddess size
 
 - **Source:** the owner.

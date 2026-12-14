@@ -23,6 +23,7 @@ import {
   baseItemById,
   GEAR_AFFIX_ROLL_MIN,
   GEAR_SALVAGE_CORES,
+  GEAR_SALVAGE_INK,
   GEAR_SALVAGE_SHARDS,
   GOLD_BALANCE_MAX,
   implicitKey,
@@ -67,6 +68,14 @@ export interface SalvagedItem {
   readonly refund: GearAmounts;
 }
 
+/** What a settle's glyph credit did, for the results screen (R-23.41). */
+export interface GlyphCreditReport {
+  /** Glyphs the run paid, before any overflow dissolved. */
+  readonly found: number;
+  /** Ink the overflow returned by dissolving loose glyphs past `GLYPH_CAPACITY`. */
+  readonly dissolvedInk: number;
+}
+
 /** What a settle credit did, for the results screen (`08` §16). */
 export interface LootCreditReport extends DiscardReport {
   /** Every ledger item, in ledger order, with its fresh uid (including any the overflow then salvaged). */
@@ -74,6 +83,8 @@ export interface LootCreditReport extends DiscardReport {
   readonly salvaged: readonly SalvagedItem[];
   /** Seals the settle paid (R-23.37); absent when the settle had no run setup. */
   readonly seals?: { readonly warden: number; readonly hardened: number };
+  /** Glyphs the settle paid and ink from any overflow (R-23.41); absent with no run setup. */
+  readonly glyphs?: GlyphCreditReport;
 }
 
 /** Whether a credit report has anything for the results screen: items added, items salvaged, or anything discarded at a cap. */
@@ -84,7 +95,8 @@ export function lootReportHasNews(report: LootCreditReport): boolean {
     report.goldDiscarded > 0 ||
     report.materialsDiscarded.ember_shard > 0 ||
     report.materialsDiscarded.aether_core > 0 ||
-    (report.seals !== undefined && report.seals.warden + report.seals.hardened > 0)
+    (report.seals !== undefined && report.seals.warden + report.seals.hardened > 0) ||
+    (report.glyphs !== undefined && report.glyphs.found + report.glyphs.dissolvedInk > 0)
   );
 }
 
@@ -113,7 +125,14 @@ export type CampRefusal =
   | "insufficient" // `shortfall` names what is missing
   | "bad-affix-index"
   | "no-affix-candidate"
-  | "item-equipped"; // R-23.7: only an unequipped item may be salvaged
+  | "item-equipped" // R-23.7: only an unequipped item may be salvaged
+  | "no-such-glyph"
+  | "not-a-weapon" // R-23.40: only a weapon has glyph sockets
+  | "no-free-socket" // R-23.40
+  | "glyphs-full" // R-23.41: taking a glyph out would pass GLYPH_CAPACITY
+  | "max-glyph-level" // R-23.41
+  | "no-fuse-partner" // R-23.41: fusing needs a loose glyph of the same trait and level
+  | "no-ink"; // R-23.41
 
 /* ------------------------------------------------------------------ *
  * Copies and queries                                                  *
@@ -136,6 +155,7 @@ export function cloneInventory(inv: InventoryDoc): InventoryDoc {
     items: inv.items.map(cloneItem),
     equipped,
     materials: { ...inv.materials },
+    glyphs: inv.glyphs.map((glyph) => ({ ...glyph })),
     quarantined: inv.quarantined.map(cloneItem),
   };
 }
@@ -207,6 +227,14 @@ export function salvageRefund(item: ItemRecord): GearAmounts {
       Math.floor(SALVAGE_UPGRADE_REFUND_PCT * item.spent.aether_core),
     gold: Math.floor(SALVAGE_GOLD_REFUND_PCT * item.spent.gold),
   };
+}
+
+/** R-23.41 — on salvage, `item`'s glyphs go loose and its rarity's `GEAR_SALVAGE_INK` banks; returns the ink. */
+function releaseGlyphsAndInk(inv: InventoryDoc, item: ItemRecord): number {
+  for (const glyph of inv.glyphs) if (glyph.socketedIn === item.uid) glyph.socketedIn = null;
+  const ink = GEAR_SALVAGE_INK[item.rarity];
+  inv.ink = Math.min(MATERIAL_STACK_MAX, inv.ink + ink);
+  return ink;
 }
 
 /** Bank `amounts` into the inventory's materials and `gold`, capped (R-23.8, R-23.17); returns the new gold and what was discarded. */
@@ -299,6 +327,7 @@ export function creditLoot(profile: ProfileDoc, ledger: RunLootLedger): LootCred
     const [removed] = inv.items.splice(pick, 1) as [ItemRecord];
     const refund = salvageRefund(removed);
     gold = bankAmounts(inv, gold, refund, discard);
+    releaseGlyphsAndInk(inv, removed);
     salvaged.push({ item: cloneItem(removed), refund });
     unequippedCount -= 1;
   }
@@ -614,12 +643,12 @@ export function rerollAffix(
 /**
  * R-23.7 — salvage unequipped item `uid`: remove it and bank its return (materials capped at
  * R-23.8's stack maximum, gold at R-23.17's balance maximum; the excess is reported as
- * discarded). An equipped item is refused.
+ * discarded), plus its ink, its glyphs going loose (R-23.41). An equipped item is refused.
  */
 export function salvageItem(
   profile: ProfileDoc,
   uid: number,
-): CampResult<{ readonly refund: GearAmounts } & DiscardReport> {
+): CampResult<{ readonly refund: GearAmounts; readonly ink: number } & DiscardReport> {
   const found = profile.inventory.items.find((candidate) => candidate.uid === uid);
   if (found === undefined) return { ok: false, reason: "no-such-item" };
   if (equippedUidSet(profile.inventory).has(uid)) return { ok: false, reason: "item-equipped" };
@@ -629,10 +658,12 @@ export function salvageItem(
   const refund = salvageRefund(found);
   const discard = { gold: 0, ember_shard: 0, aether_core: 0 };
   const gold = bankAmounts(inv, profile.currency.goldBalance, refund, discard);
+  const ink = releaseGlyphsAndInk(inv, found);
   return {
     ok: true,
     doc: withInventory(profile, inv, gold),
     refund,
+    ink,
     goldDiscarded: discard.gold,
     materialsDiscarded: { ember_shard: discard.ember_shard, aether_core: discard.aether_core },
   };

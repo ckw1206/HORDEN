@@ -2054,6 +2054,26 @@ Under these values one Ultimate's expected gold, every attempt paid in full and 
 | `PROVING_GROUNDS_REWARD_MULT` | 1.5 | × | R-23.38 |
 | `PROVING_GROUNDS_HARDENED_SEALS` | 3 | seals | R-23.38 |
 
+**R-23.40 — Glyphs.** *(`DECISIONS.md` D-699, `25-weapon-upgrades.md`)* A *glyph* (印文) is owned by the profile's inventory and carries a main *trait*, a level `1..GLYPH_LEVEL_MAX` and a *sub-trait*. The traits are the R-22.5 stat keys except `elementPct`, in ascending id (`GLYPH_TRAITS`); the sub-trait is never the main trait. A weapon has `GLYPH_SOCKETS_BASE + awakening` sockets (R-23.35); no other slot has any. A glyph is loose or sits in one socket of one weapon; socketing a glyph that sits elsewhere moves it, a full weapon refuses one more, and taking one out is refused while `GLYPH_CAPACITY` loose glyphs are held. A weapon's socketed glyphs add stat lines after its affixes (R-23.4): the main trait gives `GLYPH_BP_PER_LEVEL × level` budget points and the sub-trait `GLYPH_SUB_BP`, summed per trait over the weapon's glyphs, held to `GLYPH_TRAIT_CAP_BP` per trait, and weighted by `BP_WEIGHT` in the trait's own entry mode, one line per trait in `GLYPH_TRAITS` order. A broken weapon gives no glyph lines (R-23.26). The lines join the permanent build and pass R-22.8's clamp like any gear line; they reach a run with the equipped gear at launch (R-23.15), so a replay folds them as the client did. Salvaging a weapon (R-23.7, R-23.8) sets its glyphs loose.
+
+**R-23.41 — Glyph drops, ink, fusing and rerolls.** *(`DECISIONS.md` D-699)* A settle (R-23.14) with the run's setup credits `GLYPHS_PER_BOSS` level-1 glyphs per boss in the result's `bossesDefeated` on Normal or Hard, on any outcome; Easy pays none. Each new glyph takes the uid `nextGlyphUid` (monotone) and its trait and sub-trait from one SplitMix64 stream seeded with `(uid × 2^20 + 0) XOR 2^62`: the trait is a uniform pick over `GLYPH_TRAITS`, then the sub-trait a uniform pick over the others. When loose glyphs then exceed `GLYPH_CAPACITY`, the excess is *dissolved* — lowest level first, then highest uid — each returning `GLYPH_DISSOLVE_INK × level` ink. *Ink* (墨水) is an inventory count `0..MATERIAL_STACK_MAX` (excess discarded); salvaging an item also returns `GEAR_SALVAGE_INK` by its rarity, and is not added to `spent`. *Fusing* a glyph below `GLYPH_LEVEL_MAX` consumes the lowest-uid other loose glyph of the same trait and level and raises the glyph one level, keeping its sub-trait and socket, for `GLYPH_FUSE_INK` by level. *Rerolling* a glyph's sub-trait costs `GLYPH_REROLL_INK`; the new sub-trait is a uniform pick over the traits other than its main and its current sub, from the stream seeded with `(uid × 2^20 + rerolls + 1) XOR 2^62`, and `rerolls` then rises by one. A shortfall, a missing partner or a glyph at the top level is refused with no change. Nothing here reads a gameplay stream, so no run's hash or result changes.
+
+**R-23.42 — Constants of the glyph rules.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `GLYPH_LEVEL_MAX` | 5 | levels | R-23.40 |
+| `GLYPH_BP_PER_LEVEL` | 1.5 | BP per level | R-23.40 |
+| `GLYPH_SUB_BP` | 1 | BP | R-23.40 |
+| `GLYPH_TRAIT_CAP_BP` | 9 | BP per trait per weapon | R-23.40 |
+| `GLYPH_SOCKETS_BASE` | 1 | sockets | R-23.40 |
+| `GLYPHS_PER_BOSS` | 1 | glyphs | R-23.41 |
+| `GLYPH_CAPACITY` | 40 | loose glyphs | R-23.41 |
+| `GLYPH_FUSE_INK` Lv 1→2 / 2→3 / 3→4 / 4→5 | 4 / 8 / 16 / 32 | ink | R-23.41 |
+| `GLYPH_REROLL_INK` | 6 | ink | R-23.41 |
+| `GLYPH_DISSOLVE_INK` | 2 | ink per level | R-23.41 |
+| `GEAR_SALVAGE_INK` Common / Rare / Epic / Ultimate | 1 / 2 / 4 / 8 | ink | R-23.41 |
+
 ---
 
 ## 24. Combat feedback and drop presentation

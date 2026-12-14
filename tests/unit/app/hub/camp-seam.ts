@@ -17,6 +17,7 @@ import {
   awakenItem,
 } from "@/services/save/inventory";
 import { allocateTreeNode, resetSkillTree } from "@/services/save/skill-tree";
+import { fuseGlyph, rerollGlyph, socketGlyph } from "@/services/save/glyphs";
 
 type CampMethods = Pick<
   HubPortSave,
@@ -24,6 +25,9 @@ type CampMethods = Pick<
   | "unequipSlot"
   | "upgradeItem"
   | "awakenItem"
+  | "socketGlyph"
+  | "fuseGlyph"
+  | "rerollGlyph"
   | "repairItem"
   | "rerollAffix"
   | "salvageItem"
@@ -50,6 +54,9 @@ export function createCampSeam(
     unequipSlot: (classId, slot) => run(() => unequipSlot(profile(), classId, slot)),
     upgradeItem: (uid) => run(() => upgradeItem(profile(), uid)),
     awakenItem: (uid) => run(() => awakenItem(profile(), uid)),
+    socketGlyph: (glyphUid, itemUid) => run(() => socketGlyph(profile(), glyphUid, itemUid)),
+    fuseGlyph: (glyphUid) => run(() => fuseGlyph(profile(), glyphUid)),
+    rerollGlyph: (glyphUid) => run(() => rerollGlyph(profile(), glyphUid)),
     repairItem: (uid) => run(() => repairItem(profile(), uid)),
     rerollAffix: (uid, index) => run(() => rerollAffix(profile(), uid, index)),
     salvageItem: (uid) => run(() => salvageItem(profile(), uid)),

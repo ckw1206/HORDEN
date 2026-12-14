@@ -11,6 +11,13 @@ import {
   affixById,
   baseItemById,
   GEAR_AWAKEN_MAX,
+  GLYPH_CAPACITY,
+  GLYPH_FUSE_INK,
+  GLYPH_LEVEL_MAX,
+  GLYPH_REROLL_INK,
+  glyphSocketsOf,
+  glyphStatEntries,
+  isGlyphTrait,
   awakenSealCost,
   INVENTORY_CAPACITY,
   itemStatEntries,
@@ -21,7 +28,7 @@ import {
   type BuildEntry,
 } from "@/content/gear";
 import { GEAR_RARITIES, GEAR_SLOTS, type GearRarity, type GearSlot } from "@/content/keys";
-import type { GearItemView, ProfileReadModel } from "@/core/contracts";
+import type { GearItemView, GlyphView, ProfileReadModel } from "@/core/contracts";
 import {
   DEFAULT_LOCALE,
   fill,
@@ -94,6 +101,32 @@ export interface ArmoryActionView {
   readonly amountText: string | null;
 }
 
+/** One glyph row of a weapon card (`R-23.40`): its name, its sub-trait and its three controls. */
+export interface ArmoryGlyphView {
+  readonly uid: number;
+  readonly name: string;
+  readonly subText: string;
+  /** Socket (a loose glyph) or Remove (a socketed one). */
+  readonly place: ArmoryActionView & { readonly target: number | null };
+  readonly fuse: ArmoryActionView;
+  readonly reroll: ArmoryActionView;
+}
+
+/** `R-23.40` — a weapon card's glyph panel: the socketed glyphs, their lines, and the loose glyphs. */
+export interface ArmoryGlyphPanel {
+  readonly heading: string;
+  readonly socketed: readonly ArmoryGlyphView[];
+  /** The socketed glyphs' summed stat lines, each held to its trait cap. */
+  readonly lines: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly value: string;
+  }[];
+  readonly loose: readonly ArmoryGlyphView[];
+  /** Shown when the player holds no glyph at all. */
+  readonly emptyText: string | null;
+}
+
 export interface ArmoryCardView {
   readonly uid: number;
   readonly name: string;
@@ -133,6 +166,8 @@ export interface ArmoryCardView {
   readonly salvage: ArmoryActionView & { readonly confirm: boolean };
   /** The salvage confirm dialog's sentence, while it is open. */
   readonly confirmMessage: string | null;
+  /** `R-23.40` — the glyph panel, on a weapon only. */
+  readonly glyphs: ArmoryGlyphPanel | null;
 }
 
 export interface ArmoryView {
@@ -165,6 +200,8 @@ export interface ArmoryView {
   readonly wardenSeals: string;
   /** `R-23.37` — Hardened Seals held. */
   readonly hardenedSeals: string;
+  /** `R-23.41` — ink held. */
+  readonly ink: string;
   readonly card: ArmoryCardView | null;
 }
 
@@ -493,6 +530,96 @@ function cardOf(
       confirm: item.rarity === "epic" || item.rarity === "ultimate",
     },
     confirmMessage: state.confirming ? fill(t.confirmMessage, { name, refund: refundText }) : null,
+    glyphs: slot === "weapon" ? glyphPanelOf(item, profile, t, locale) : null,
+  };
+}
+
+/** A glyph trait's label (`stat_<key>`), or the key itself. */
+function traitLabel(trait: string, t: ArmoryStrings): string {
+  return (t as Readonly<Record<string, string>>)[`stat_${trait}`] ?? trait;
+}
+
+/** `R-23.40`, `R-23.41` — the glyph panel of weapon `item`. */
+function glyphPanelOf(
+  item: GearItemView,
+  profile: ProfileReadModel,
+  t: ArmoryStrings,
+  locale: Locale,
+): ArmoryGlyphPanel {
+  const inv = profile.inventory;
+  const g = gearStrings(locale);
+  const sockets = glyphSocketsOf(item.awakening);
+  const socketed = inv.glyphs.filter((glyph) => glyph.socketedIn === item.uid);
+  const loose = inv.glyphs.filter((glyph) => glyph.socketedIn === null);
+  const inkText = (amount: number): string => `${formatNumber(amount, locale)} ${g.ink}`;
+  const inkReason = (amount: number): string | null =>
+    inv.ink >= amount
+      ? null
+      : fill(t.need, {
+          list: fill(t.moreOf, { amount: formatNumber(amount - inv.ink, locale), what: g.ink }),
+        });
+
+  const rowOf = (glyph: GlyphView): ArmoryGlyphView => {
+    const isSocketed = glyph.socketedIn === item.uid;
+    const fuseInk =
+      glyph.level < GLYPH_LEVEL_MAX ? (GLYPH_FUSE_INK[glyph.level - 1] ?? null) : null;
+    const partner = loose.some(
+      (other) =>
+        other.uid !== glyph.uid && other.trait === glyph.trait && other.level === glyph.level,
+    );
+    const placeReason = isSocketed
+      ? loose.length >= GLYPH_CAPACITY
+        ? t.glyphLooseFull
+        : null
+      : socketed.length >= sockets
+        ? t.glyphNoSocket
+        : null;
+    const fuseReason =
+      fuseInk === null ? t.maxLevelLine : !partner ? t.glyphNoPartner : inkReason(fuseInk);
+    const rerollReason = inkReason(GLYPH_REROLL_INK);
+    return {
+      uid: glyph.uid,
+      name: fill(t.glyphName, { trait: traitLabel(glyph.trait, t), level: glyph.level }),
+      subText: fill(t.glyphSub, { sub: traitLabel(glyph.sub, t) }),
+      place: {
+        target: isSocketed ? null : item.uid,
+        enabled: placeReason === null,
+        label: isSocketed ? t.glyphRemove : t.glyphSocket,
+        reason: placeReason,
+        amountText: null,
+      },
+      fuse: {
+        enabled: fuseReason === null,
+        label: t.glyphFuse,
+        reason: fuseReason,
+        amountText: fuseInk === null ? null : inkText(fuseInk),
+      },
+      reroll: {
+        enabled: rerollReason === null,
+        label: t.glyphReroll,
+        reason: rerollReason,
+        amountText: inkText(GLYPH_REROLL_INK),
+      },
+    };
+  };
+
+  const entries = glyphStatEntries(
+    socketed.flatMap((glyph) =>
+      isGlyphTrait(glyph.trait) && isGlyphTrait(glyph.sub)
+        ? [{ trait: glyph.trait, level: glyph.level, sub: glyph.sub }]
+        : [],
+    ),
+  );
+  return {
+    heading: fill(t.glyphsHead, { used: socketed.length, sockets }),
+    socketed: socketed.map(rowOf),
+    lines: entries.map((entry) => ({
+      id: `glyph-${entry.stat}`,
+      label: statLabel(entry, t),
+      value: statValue(entry, locale),
+    })),
+    loose: loose.map(rowOf),
+    emptyText: inv.glyphs.length === 0 ? t.glyphsNone : null,
   };
 }
 
@@ -577,6 +704,7 @@ export function buildArmoryView(
     sigils: formatNumber(profile.inventory.mendingSigils, locale),
     wardenSeals: formatNumber(profile.inventory.wardenSeals, locale),
     hardenedSeals: formatNumber(profile.inventory.hardenedSeals, locale),
+    ink: formatNumber(profile.inventory.ink, locale),
     card: selected === undefined ? null : cardOf(selected, profile, state, t, locale),
   };
 }
@@ -614,6 +742,21 @@ const DONE_TEXT: {
       return affix === undefined ? id : pickLocalized(locale, affix.displayName, affix.nameZhHant);
     };
     return fill(armoryStrings(locale).toastRerolled, { from: word(done.from), to: word(done.to) });
+  },
+  glyph: (done, name, locale) => {
+    const t = armoryStrings(locale);
+    const text = {
+      socketed: t.toastGlyphSocketed,
+      unsocketed: t.toastGlyphUnsocketed,
+      fused: t.toastGlyphFused,
+      rerolled: t.toastGlyphRerolled,
+    }[done.action];
+    return fill(text, {
+      name,
+      trait: traitLabel(done.trait, t),
+      level: done.level,
+      sub: traitLabel(done.sub, t),
+    });
   },
   salvaged: (done, name, locale) =>
     fill(armoryStrings(locale).toastSalvaged, {

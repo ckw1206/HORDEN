@@ -46,6 +46,10 @@ export interface HubPortSave {
   repairItem(uid: number): Promise<CampResult>;
   rerollAffix(uid: number, affixIndex: number): Promise<CampResult>;
   salvageItem(uid: number): Promise<CampResult>;
+  /** `R-23.40`, `R-23.41` — the glyph operations, each one atomic profile write. */
+  socketGlyph(glyphUid: number, itemUid: number | null): Promise<CampResult>;
+  fuseGlyph(glyphUid: number): Promise<CampResult>;
+  rerollGlyph(glyphUid: number): Promise<CampResult>;
   /** `R-22.14`, `R-22.4` — a tree action is one atomic profile write, like a camp operation. */
   allocateTreeNode(classId: string, nodeId: string): Promise<TreeResult>;
   resetSkillTree(classId: string): Promise<TreeResult>;
@@ -98,6 +102,14 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
     mendingSigils: inv.mendingSigils,
     wardenSeals: inv.wardenSeals,
     hardenedSeals: inv.hardenedSeals,
+    glyphs: inv.glyphs.map((glyph) => ({
+      uid: glyph.uid,
+      trait: glyph.trait,
+      level: glyph.level,
+      sub: glyph.sub,
+      socketedIn: glyph.socketedIn,
+    })),
+    ink: inv.ink,
   };
 }
 
@@ -143,6 +155,13 @@ const CAMP_REASON: Readonly<Record<CampRefusal, Extract<CampOutcome, { ok: false
   "bad-affix-index": "NOT_ALLOWED",
   "no-affix-candidate": "NOT_ALLOWED",
   "item-equipped": "NOT_ALLOWED",
+  "no-such-glyph": "NOT_FOUND",
+  "not-a-weapon": "NOT_ALLOWED",
+  "no-free-socket": "NOT_ALLOWED",
+  "glyphs-full": "NOT_ALLOWED",
+  "max-glyph-level": "MAX_LEVEL",
+  "no-fuse-partner": "NOT_ALLOWED",
+  "no-ink": "INSUFFICIENT_MATERIALS",
 };
 
 /** `12` §16.4 — a tree refusal as the reason the Tree screen words. */
@@ -221,6 +240,9 @@ export function createHubPort(deps: HubPortDeps): HubPort {
     repairItem: (uid) => camp(() => deps.save.repairItem(uid), true),
     rerollAffix: (uid, affixIndex) => camp(() => deps.save.rerollAffix(uid, affixIndex)),
     salvageItem: (uid) => camp(() => deps.save.salvageItem(uid)),
+    socketGlyph: (glyphUid, itemUid) => camp(() => deps.save.socketGlyph(glyphUid, itemUid)),
+    fuseGlyph: (glyphUid) => camp(() => deps.save.fuseGlyph(glyphUid)),
+    rerollGlyph: (glyphUid) => camp(() => deps.save.rerollGlyph(glyphUid)),
     allocateTreeNode: (classId, nodeId) => tree(() => deps.save.allocateTreeNode(classId, nodeId)),
     resetSkillTree: (classId) => tree(() => deps.save.resetSkillTree(classId)),
     async resetProgress(): Promise<ResetProgressOutcome> {
