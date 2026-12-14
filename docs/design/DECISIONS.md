@@ -3652,6 +3652,18 @@
 - **Others:** variants that were 7 to 14 dB quieter than their siblings are dropped (`jump` cloth4; `land` the two small-leather handles; `loot_pickup` handleCoins2; `ui_hover` tick_004; `ui_tab` select_003), so a cue no longer goes near-silent at random; `land` 0.4 → 0.3 and `loot_pickup` 0.55 → 0.45, so the louder file that remains sits near the step and pickup levels. `player_hurt` 0.85 → 0.7: it was 4 dB over everything else in a fight.
 - **Reversal:** revert the commit (the dropped files come back with it).
 
+## D-701: The player-class triangle cap is raised to the goddess size
+
+- **Source:** the owner.
+- **Decision (rule `R-27.5`):** `MODEL_PLAYER_TRIANGLES_MAX` rises, superseding the cap of D-552, so a higher-detail hero model (the Mage) fits. Every other `R-27.5` limit is unchanged: no authored textures, palette-slot materials, the bone cap.
+- **Not measured:** the frame cost of a hero at the new cap. The shipped class files are unchanged.
+
+## D-702: The Mage keeps her texture and carries her staff as a separate file
+
+- **Source:** the owner.
+- **Decision (rules `R-27.5`, `R-27.16`):** the Mage is the textured mesh made from the owner's sheet, on the hero skeleton and clips (`tools/models/mage_sheet.py`). She keeps one 2048² base-colour image, lit by the toon ramp and rim; no metalness, roughness or normal map ships. Every other model stays texture-free. Her eyes and fingers are painted and modelled coarsely by the source mesh, so the eye-slot and finger-triangle checks do not apply to her. Her file's size ceiling is 1.5 MB. Her staff is its own file (`mage-staff.glb`, `tools/models/mage_staff.py`), hung from `hand_r` at load across the palm, gem forward. Her staff arm holds its idle pose through every movement clip, and her `attack` and `cast` clips are written by `mage_sheet.py` (`STAFF_KEYS`) so the staff delivers both.
+- **Not measured:** frame cost and texture memory in a run.
+
 ## D-703: Weapon upgrades, slice 4: weapon mastery
 
 - **Date:** 2026-12-14. **Source:** owner request (Kyle): "pls complete the weapon upgrade", slice 4 of `25-weapon-upgrades.md`. **Amends:** R-23.40, R-23.41 (`01`). **Adds:** R-23.43, R-23.44. The id is provisional: D-700 to D-702 are claimed by the audio and Mage model branches ahead of it, and it takes the next free number when the branch ships.

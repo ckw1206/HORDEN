@@ -1,3 +1,4 @@
+import "../../../setup/images";
 import { readFileSync } from "node:fs";
 import { SkinnedMesh } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";

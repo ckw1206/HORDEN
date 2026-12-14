@@ -1,6 +1,7 @@
 # Character models: sources and licences
 
-The three human player classes are built from three CC0 packs by Quaternius, combined and
+The Mage (`mage.glb`, `mage-staff.glb`) is described in the last section. The Archer and the
+Warrior are built from three CC0 packs by Quaternius, combined and
 changed by committed Blender scripts (`tools/models/`, run with `tools/models/build.sh`;
 `docs/design/23-model-standard.md` §8, §11). Each pack's licence file is in `licenses/`
 (CC0 1.0 Universal, public-domain dedication).
@@ -28,7 +29,7 @@ November 2026.
   are decimated apart from the sleeves so the fingers stay; the shield and sword are cleaned of
   coincident vertices and zero-area faces first.
 - Authored here, original: the Warrior's cuirass, helm (a dome, a brim and a crest), bracers, greaves and belt; the Archer's
-  quiver and its bow-draw `attack` clip (the library has none); the Mage's robe, sash, staff and glowing focus.
+  quiver and its bow-draw `attack` clip (the library has none); (the Mage's parts are below).
 - Exported as `.glb` with meshopt compression.
 
 ## Animation clips and the stride measurement (`R-27.9`, `R-27.10`)
@@ -45,3 +46,15 @@ cycle fraction at which that foot is furthest forward). The class files' own pla
 speed was measured in the game's loader (`tests/unit/render/scene/character-model.test.ts`
 re-measures it on every run). The scripts were throw-away Blender and Python files kept
 outside the repository; the archive was extracted into a fresh empty directory outside it.
+
+## The Mage (D-702)
+
+Made for this repository from the owner's character sheet: the mesh with Hunyuan3D 2.1 and its
+texture with UltraTex and FLUX.2 Klein, both run on the owner's own machine; rigged by
+`tools/models/mage_sheet.py`, which takes its skeleton and clips from the Universal Animation
+Library (CC0, above). The staff is modelled by `tools/models/mage_staff.py`. The textured source
+mesh is not in the repository, so `mage.glb` cannot be rebuilt from a clone.
+
+**Licences not yet checked:** the terms of Hunyuan3D 2.1 (its community licence limits the
+territories it covers) and of the FLUX.2 Klein model (some sizes are non-commercial) need reading
+before a public release.

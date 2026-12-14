@@ -1,3 +1,4 @@
+import "../../../setup/images";
 import { readFileSync } from "node:fs";
 import { BackSide, MeshToonMaterial, Quaternion, ShaderLib, SkinnedMesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
