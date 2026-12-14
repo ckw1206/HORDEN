@@ -242,7 +242,7 @@ Measured on the cloud VM with the play bot, which moves its aim every tick and s
 
 Only then does `run_complete` run, with the replay's own figures (mode, hero, difficulty, map, content version, outcome, run seconds, score, kills, level, whether gear or tree were used). It deletes the tape (the free tier holds 500 MB), records the verdict, and upserts `leaderboard_entries` only when the run beats that player's best on the board. The worker holds the service-role key; the key can call `run_claim_next` and `run_complete` and is never in the repository, the image or the client. A worker that is down only delays verdicts: submissions queue, up to 300 in flight.
 
-The client build id (`VITE_BUILD_ID`) and the worker's `BUILD_ID` must be equal. The verifier runs the released game image itself, which sets `BUILD_ID` from `VITE_BUILD_ID` at build time (D-695), so updating the game's and the verifier's containers to the same image keeps them equal with no setting to copy. Tapes from the build before an update come back `stale` instead of being counted against anyone.
+The client build id (`VITE_BUILD_ID`) and the worker's `BUILD_ID` must be equal. The verifier runs the released game image itself, which sets `BUILD_ID` from `VITE_BUILD_ID` at build time (D-697), so updating the game's and the verifier's containers to the same image keeps them equal with no setting to copy. Tapes from the build before an update come back `stale` instead of being counted against anyone.
 
 ### 15.5 Client flow
 

@@ -24,7 +24,7 @@ Only the project URL and anon key go in the client. The database password and an
 Design: `docs/design/17-backend-and-services.md` §15.
 
 1. Apply `migrations/0002_leaderboards.sql` in the SQL editor, after 0001.
-2. The released image carries its build id (the release commit's short sha) twice: as `VITE_BUILD_ID` in the bundle, which tapes carry so a game update does not look like cheating, and as the worker's `BUILD_ID`. The verifier runs that same image, so the two always match (D-695).
+2. The released image carries its build id (the release commit's short sha) twice: as `VITE_BUILD_ID` in the bundle, which tapes carry so a game update does not look like cheating, and as the worker's `BUILD_ID`. The verifier runs that same image, so the two always match (D-697).
 3. Start the verifier on your own machine (Mac M4 or the GB10); it only makes outbound HTTPS calls:
 
    ```text

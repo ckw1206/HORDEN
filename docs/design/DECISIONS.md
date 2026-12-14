@@ -3559,7 +3559,7 @@
 - **Reversal:** revert the commit; co-op would again expose IPs, so also restore the old privacy sentence.
 
 
-## D-695: The leaderboard verifier runs the released game image
+## D-697: The leaderboard verifier runs the released game image
 
 - **Date:** 2026-12-14. **Source:** owner request (Kyle): no manual verifier rebuild per release. **Amends:** D-653 (the separate `verifier` Docker target and the hand-set `BUILD_ID`).
 - **Decision:** the `preview` image sets `BUILD_ID` from its own `VITE_BUILD_ID`, and `backend/verifier/docker-compose.yml` runs that image (`HORDEN_IMAGE`, default `ghcr.io/ckw1206/horden:latest`) with `node backend/verifier/worker.mjs` instead of building the `verifier` target, which is removed. The game and the verifier are one image, so their build ids cannot differ and the release workflow needs no second build. GitHub Actions cannot restart a container on the owner's machines, so updating stays a host step: `docker compose up -d` on each machine, or the same cron line on both (`backend/README.md`).
