@@ -55,6 +55,9 @@ export const HUB_CSS = `
 /* D-669: under the pad, focus is always drawn (a programmatic focus is not always :focus-visible). */
 .hz-shell[data-input-method="gamepad"] :is(button,input,select,textarea,a[href],[role="radio"],[role="tab"],[tabindex]):focus:not([data-testid="hub-shell"]){outline:3px solid var(--hz-focus);outline-offset:2px}
 .hz-v2 .hz-topbar .hz-chip{flex:none;align-self:center;display:inline-flex;align-items:center;gap:6px;height:32px;margin:0;padding:0 12px 0 4px;white-space:nowrap;font:900 var(--hz-fs-18)/20px var(--hz-font-ui);font-variant-numeric:tabular-nums;letter-spacing:.04em;background:var(--hz-warm);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-sm);box-shadow:var(--hz-bevel-raised)}
+.hz-v2 .hz-chip-hint{position:relative;cursor:help}
+.hz-v2 .hz-chip-hint>.hz-tooltip{display:none;font:700 var(--hz-fs-14)/1.35 var(--hz-font-ui);letter-spacing:normal;white-space:normal;color:var(--hz-ink)}
+.hz-v2 .hz-chip-hint:hover>.hz-tooltip,.hz-v2 .hz-chip-hint:focus-visible>.hz-tooltip{display:block}
 .hz-v2 .hz-chip-tile{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-xs)}
 .hz-v2 .hz-chip-tile[data-kind="essence"]{background:var(--hz-essence)}
 .hz-v2 .hz-chip-tile[data-kind="gold"]{background:var(--hz-coin);border-radius:var(--hz-radius-round)}

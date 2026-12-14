@@ -32,6 +32,18 @@ describe("top bar (UI v3 §5.2, 08 §16.1)", () => {
     expect(labels).toContain("History");
   });
 
+  it("gives each currency chip a focusable tooltip saying what it is for", () => {
+    const html = bar("camp");
+    for (const kind of ["essence", "gold"] as const) {
+      expect(html).toMatch(
+        new RegExp(`data-testid="hub-${kind}" tabindex="0" aria-describedby="hub-${kind}-tip"`),
+      );
+      const hint = kind === "essence" ? HUB_STRINGS.essenceHint : HUB_STRINGS.goldHint;
+      expect(html).toContain(`id="hub-${kind}-tip" role="tooltip"`);
+      expect(html).toContain(hint);
+    }
+  });
+
   it("marks exactly the active tab aria-current=page, whichever it is", () => {
     for (const tab of HUB_TABS) {
       const html = bar(tab);

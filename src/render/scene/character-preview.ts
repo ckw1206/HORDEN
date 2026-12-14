@@ -82,7 +82,8 @@ function loadOnce(baseUrl: string, file: string): Promise<LoadedCharacter> {
 }
 
 /**
- * Mount a turntable of `file` in `host`; `null` when WebGL is unavailable. With a `size` the canvas
+ * Mount a turntable of `file` in `host`; `null` when WebGL is unavailable. `onReady` runs once the
+ * model is framed, `onFailed` when its file did not load. With a `size` the canvas
  * is that many CSS px; without one it fills `host` and follows its size (a ResizeObserver), and the
  * camera is framed on the figure so its feet and height sit where CharacterStage expects them.
  */
@@ -92,6 +93,7 @@ export function createCharacterPreview(
   baseUrl: string,
   fixedSize: { readonly width: number; readonly height: number } | undefined = undefined,
   onReady: () => void = () => undefined,
+  onFailed: () => void = () => undefined,
 ): CharacterPreview | null {
   const doc = host.ownerDocument;
   const canvas = doc.createElement("canvas");
@@ -163,6 +165,7 @@ export function createCharacterPreview(
     })
     .catch((error: unknown) => {
       console.warn(`render/scene: character preview "${file}" did not load`, error);
+      if (!disposed) onFailed();
     });
 
   /** Frame on the body (the head joint's height plus the head), so a weapon never counts as height. */

@@ -3721,3 +3721,14 @@
 - **Sound:** its cast plays its own cue, `cast_fire_pillar` (`custom/fire-pillar.ogg`, the owner's `floraphonic-fireball-whoosh-5-179129.mp3`), through R-31.18's override table; its hit keeps `hit_fire`. The file is trimmed so the whoosh starts on the cast and its swell lands about 0.4 s in, while the column is in flight, then fades out by 1.42 s. Its gain is set as D-700 measured, at `cast_fire`'s level.
 - **Balance:** unchanged. A faster flight was tried and rejected: at 20, 24 and 30 m/s (30 with `lifetimeS` 1.0) the no-build Easy bot won 7 of 40, under R-11.25's floor of 10, as D-651 found for Ember Mote. So the column reads fast in its look (a 6.4 m streak) while the sim keeps 14 m/s, and no seed pins or hashes move.
 - **Reversal:** revert the commit.
+
+## D-710: 0.3.0 combat and display fixes
+
+- **Date:** 2026-12-14. **Source:** owner feedback (Kyle) on 0.3.0. **Amends:** R-11.10 (`01`), the Thunder Stomp row of `06` §6.5.
+- **Solenne:** her Radiant Pulse and Starfall advance their cast counters only when they catch a monster, so she plays her cast clip only when she has a target. Their timers run as before.
+- **Mini boss jump:** Thunder Stomp's wind-up falls from 0.8 to 0.6 s and its recovery from 0.9 to 0.4 s, so the promoted Stormshell stands still for less time before and after its leap. The wind-up stays above `ELITE_SKILL_MIN_WINDUP_S`.
+- **Melee reach (R-11.10):** a melee swing that was committed in range lands only if its target is still within `attackRange + RANGE_EPSILON_M + ENEMY_MELEE_REACH_GRACE_M` (0.5 m) when the wind-up ends. Before, a player who stepped away during the wind-up was hit anyway. The Ashen Highlands bot test is re-seeded (seed 11).
+- **Goddess bar:** Solenne's bar sits in the HUD's top-centre column above the boss bar, so a boss bar stacks under it instead of drawing over it.
+- **Mage:** the character page's Mage icon is rendered from the D-702 model with her staff, the old Mage build script (`tools/models/mage.py`) is removed, and the camp portrait shows the class chip only when the model cannot be drawn (no WebGL, or the file failed), so the old picture no longer flashes before the model.
+- **Currency chips:** the hub's Essence and gold chips take keyboard focus and show a tooltip on hover or focus saying what each currency is earned from and spent on.
+- **Reversal:** revert the commit; re-seed the Ashen Highlands test as D-583 describes.

@@ -315,6 +315,9 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
   let nearest = -1;
   let nearestD2 = range2;
   let nearestIdx = -1;
+  // Whether her pulse or starfall caught a monster: she only casts (and the effect only shows) then.
+  let pulseHit = false;
+  let starfallHit = false;
   const r = records;
   for (let i = 0; i < r.length; i += 1) {
     const rec = r[i];
@@ -345,9 +348,11 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
       nearestIdx = i;
     }
     if (pulseDue && d2 <= pulse2) {
+      pulseHit = true;
       queueStatusDamage(world, rec.handle, GODDESS.pulseDamage, "Fire", false);
     }
     if (starfallDue && d2 <= (s.gateR + 12) * (s.gateR + 12)) {
+      starfallHit = true;
       queueStatusDamage(world, rec.handle, 120, "Fire", false);
     }
     // A lit brazier burns the monsters that walk past it.
@@ -401,8 +406,8 @@ function fightStep(sim: Sim, s: DefenseState, elite: boolean): void {
       }
     }
   }
-  if (pulseDue) s.pulseSeq += 1;
-  if (starfallDue) s.starfallSeq += 1;
+  if (pulseHit) s.pulseSeq += 1;
+  if (starfallHit) s.starfallSeq += 1;
   if (pulseDue) s.pulseTicks = tick + Math.round(GODDESS.pulseIntervalS * TICKS_PER_SECOND);
   if (starfallDue) s.starfallTicks = tick + Math.round(60 * TICKS_PER_SECOND);
 }
