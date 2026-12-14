@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.1](https://github.com/ckw1206/HORDEN/compare/horden-v0.3.0...horden-v0.3.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* 0.3.0 combat and display bugs (D-710) ([29cc46a](https://github.com/ckw1206/HORDEN/commit/29cc46a606706e73b7417bdc49f2f97ae5da2058))
+* 0.3.1 hills, pool skill levels, freeze and Survival fixes (D-711) ([1d18ed8](https://github.com/ckw1206/HORDEN/commit/1d18ed86ba759b439a704d89d85503f3fe0440f9))
+* **audio:** owner's sounds for level up, skill cards, Thunderfall, Glacial Bloom and landing; no jump sound; clear file names ([5e73fb6](https://github.com/ckw1206/HORDEN/commit/5e73fb6f84a6cb93763d2142420e2529453b32f6))
+* **audio:** the Mage's basic attack plays the owner's two fireball sounds ([47aa11b](https://github.com/ckw1206/HORDEN/commit/47aa11b1ae33b765d411c8dbfc5dd1534e117e18))
+* **backend:** turn-credentials imports its modules with .ts endings; deploy from a temporary supabase folder ([44fa5b4](https://github.com/ckw1206/HORDEN/commit/44fa5b45bc880c53b9477eff21fabd62e7b8c41e))
+* **cloud:** centre the save conflict dialog and keep one local save per account (D-707) ([8f42a76](https://github.com/ckw1206/HORDEN/commit/8f42a7605fc7e552e3c0391c1a054536e0ff2259))
+* draw Star Fall's falling star and sound its fall and impact ([#148](https://github.com/ckw1206/HORDEN/issues/148)) ([d4d7f0f](https://github.com/ckw1206/HORDEN/commit/d4d7f0fd0dea872f960d135fea75ee74ec6c1aea))
+* **online:** coded server errors, relay credential checks and a free first friend code change ([#139](https://github.com/ckw1206/HORDEN/issues/139)) ([c415df3](https://github.com/ckw1206/HORDEN/commit/c415df32d59284e42a565c541731917eda2652f1))
+* rework ember missile into fire pillar ([c0d767c](https://github.com/ckw1206/HORDEN/commit/c0d767c71498d27d283219666b017c65f794d308))
+* **verifier:** accept a full gear set with accessories ([ddb09e3](https://github.com/ckw1206/HORDEN/commit/ddb09e35a543798602b03a1bf9739c11a4625432))
+* **verifier:** accept awakened gear above level 10 ([44c87d5](https://github.com/ckw1206/HORDEN/commit/44c87d56c8ffeb6b8a563c02d6affb3c113a18fc))
+
 ## [0.3.0](https://github.com/ckw1206/HORDEN/compare/horden-v0.2.0...horden-v0.3.0) (2026-12-14)
 
 
