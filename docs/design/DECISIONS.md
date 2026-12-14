@@ -3699,3 +3699,12 @@
 - **Timing and level, not by ear:** both files were cut from 1.5 s to 0.66 s: the first 60 ms of near-silence go, so the whoosh starts as the shot leaves (the effect's 0.08 s cast phase), its loudest part falls 0.2 to 0.3 s in, mid-flight, and it fades out over the last 0.12 s, about when the 0.5 s flight ends; what followed was over 30 dB down. Gain 0.31 puts it at `cast_fire`'s measured level (the loudest 100 ms, K-weighted, as D-700).
 - **Reversal:** revert the commit.
 
+## D-707: A notification center, friend messages, and a Friends window that opens on the list
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): a 通知中心 with a 鈴鐺 in the top right corner for system notices, friend requests and invites; friends can leave a message or chat; the Friends window shows the list by default with a smaller 好友代碼. **Design:** `docs/design/26-social-friends-party-chat.md` §3.4, §5, §8. **Amends:** D-689 ("Not built: private messages"). The id is provisional and takes the next free number when the branch ships.
+- **Decision:** a bell in the hub's top bar, beside the language menu, counts lobby invites, friend requests, unread friend messages and unseen game news, and opens a list with one action per item (Join, Accept, Reply). The Friends window now opens on the friend list (online first, then offline), each friend with Message and a "…" menu (Remove, Block); Requests holds invites too; adding a friend and the player's name and code sit small at the foot. A friend's conversation opens in the same window and reuses the lobby chat panel.
+- **Messages** are stored in Supabase (`friend_messages`, migration `0011_friend_chat.sql`), so they wait for an offline friend. Only accepted friends who have not blocked each other can write; the rules are the lobby chat's (1 to 200 characters of plain text after stripping, six per ten seconds and 40 a minute, no third identical message in 30 seconds, banned players cannot send, reports ten a day). The last 200 messages per pair are kept, and a pair's messages are deleted when the friendship ends or either side blocks.
+- **Game news** is `system_notices`, written by the owner in the Table editor (English, optional Traditional Chinese, optional expiry). Which notices were seen is remembered per device.
+- **Before the migration:** the client asks and gets "function not found"; it hides Message and shows no unread count, and everything else works.
+- **Reversal:** revert the commit; the tables can stay.
+

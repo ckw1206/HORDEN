@@ -36,3 +36,5 @@ export {
   type ReportReason,
 } from "./chat-client";
 export { CHAT_POLL_MS, createSupabaseChat, parseMessages } from "./supabase-chat";
+export type { FriendChatClient, SystemNotice, UnreadEntry } from "./friend-chat";
+export { createSupabaseFriendChat, parseNotices, parseUnread } from "./supabase-friend-chat";

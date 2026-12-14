@@ -49,6 +49,7 @@ import {
   appliedUiScale,
   CloudConflictDialog,
   LeaderboardNamePrompt,
+  NotificationCenter,
   type CloudPort,
 } from "../settings";
 import type { SettingsStore } from "../store/settings-store";
@@ -217,6 +218,11 @@ export function HubScreens({
         alerts={{ armory: newArmoryItems(state.profile, armorySeenUid) }}
         locale={locale}
         onLocale={onLocale}
+        notifications={
+          cloud?.social === undefined ? undefined : (
+            <NotificationCenter port={cloud.social} chat={cloud.friendChat} locale={locale} />
+          )
+        }
       />
       {tab === "camp" ? (
         <CampView

@@ -7,6 +7,7 @@
 
 import {
   SOCIAL_HEARTBEAT_MS,
+  type FriendChatClient,
   type PresenceStatus,
   type SocialClient,
   type SocialFailure,
@@ -30,6 +31,13 @@ export interface SocialControllerDeps {
   readonly joinLobby?: (code: string) => void;
   /** Register a callback for the tab closing; returns an unregister function. */
   readonly onPageHide?: (fn: () => void) => () => void;
+  /** Friend messages and notices; without it the window has neither. */
+  readonly friendChat?: FriendChatClient;
+  /** Remembers the newest notice the player has seen, per device. */
+  readonly storage?: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+  };
 }
 
 export interface SocialController extends SocialPort {
@@ -49,6 +57,7 @@ const FAILURE_MESSAGE: Readonly<Partial<Record<SocialFailure, SocialMessage>>> =
 };
 
 const EMPTY: SocialLists = { friends: [], incoming: [], outgoing: [] };
+const SEEN_KEY = "horden-notices-seen";
 
 export function createSocialController(deps: SocialControllerDeps): SocialController {
   const setTimer = deps.setTimer ?? ((fn, ms) => setInterval(fn, ms));
@@ -59,12 +68,45 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
   let unwatch: (() => void) | null = null;
   let beat: unknown = null;
   let unHide: (() => void) | null = null;
+  let unwatchInbox: (() => void) | null = null;
   let disposed = false;
   let epoch = 0;
+  let seenNotice = Number(deps.storage?.getItem(SEEN_KEY) ?? 0) || 0;
 
   function publish(patch: Partial<SocialUiState>): void {
     state = { ...state, ...patch };
+    // The open conversation is being read, so it is never unread.
+    if (
+      state.windowOpen &&
+      state.chatWith !== null &&
+      state.unread.some((u) => u.id === state.chatWith)
+    ) {
+      state = { ...state, unread: state.unread.filter((u) => u.id !== state.chatWith) };
+    }
     for (const l of [...listeners]) l();
+  }
+
+  async function reloadInbox(): Promise<void> {
+    if (deps.friendChat === undefined) return;
+    const mine = epoch;
+    const [unread, notices] = await Promise.all([
+      deps.friendChat.unread(),
+      deps.friendChat.notices(),
+    ]);
+    if (disposed || mine !== epoch) return;
+    publish({
+      messagesReady: unread.ok || unread.reason !== "unavailable",
+      unread: unread.ok
+        ? unread.value.map((u) => ({
+            id: u.userId,
+            handle: u.handle,
+            count: u.count,
+            preview: u.preview,
+            at: u.at,
+          }))
+        : [],
+      notices: notices.ok ? notices.value.map((n) => ({ ...n, seen: n.id <= seenNotice })) : [],
+    });
   }
 
   async function reload(): Promise<void> {
@@ -96,6 +138,7 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
       blocked: blocks.ok ? blocks.value.map((b) => ({ id: b.userId, handle: b.handle })) : [],
       ...(lists.ok ? {} : { message: FAILURE_MESSAGE[lists.reason] ?? "failed" }),
     });
+    await reloadInbox();
   }
 
   function pulse(): void {
@@ -107,6 +150,8 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
     epoch++;
     unwatch?.();
     unwatch = null;
+    unwatchInbox?.();
+    unwatchInbox = null;
     if (beat !== null) clearTimer(beat);
     beat = null;
     unHide?.();
@@ -117,6 +162,7 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
     if (active) return;
     active = true;
     unwatch = deps.client.watch(() => void reload());
+    unwatchInbox = deps.friendChat?.watchInbox(() => void reloadInbox()) ?? null;
     pulse();
     beat = setTimer(pulse, SOCIAL_HEARTBEAT_MS);
     unHide = deps.onPageHide?.(() => void deps.client.goOffline()) ?? null;
@@ -154,7 +200,7 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
         if (id === null) {
           if (active) void deps.client.goOffline();
           stop();
-          publish({ ...SOCIAL_IDLE_STATE, available: true });
+          publish({ ...SOCIAL_IDLE_STATE, available: true, windowOpen: state.windowOpen });
           return;
         }
         const profile = await deps.client.ensureProfile();
@@ -164,6 +210,7 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
           publish({
             ...SOCIAL_IDLE_STATE,
             available: true,
+            windowOpen: state.windowOpen,
             signedIn: true,
             hasHandle: profile.reason !== "no-profile",
             message:
@@ -199,7 +246,10 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
     acceptInvite(id) {
       void act(async () => {
         const r = await deps.client.resolveInvite(id, true);
-        if (r.ok && r.value !== null) deps.joinLobby?.(r.value.code);
+        if (r.ok && r.value !== null) {
+          publish({ windowOpen: false });
+          deps.joinLobby?.(r.value.code);
+        }
         return r;
       }, null);
     },
@@ -213,6 +263,22 @@ export function createSocialController(deps: SocialControllerDeps): SocialContro
     },
     dismissMessage() {
       publish({ message: null });
+    },
+    openWindow(chatWith = null) {
+      publish({ windowOpen: true, chatWith });
+    },
+    closeWindow() {
+      publish({ windowOpen: false, chatWith: null });
+    },
+    openChat(friendId) {
+      publish({ chatWith: friendId });
+    },
+    markNoticesSeen() {
+      const newest = state.notices.reduce((m, n) => Math.max(m, n.id), seenNotice);
+      if (newest === seenNotice && state.notices.every((n) => n.seen)) return;
+      seenNotice = newest;
+      deps.storage?.setItem(SEEN_KEY, String(newest));
+      publish({ notices: state.notices.map((n) => ({ ...n, seen: true })) });
     },
     dispose() {
       disposed = true;

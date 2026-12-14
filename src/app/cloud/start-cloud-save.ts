@@ -110,6 +110,8 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
             window.addEventListener("pagehide", fn);
             return () => window.removeEventListener("pagehide", fn);
           },
+          ...(client.friendChat === undefined ? {} : { friendChat: client.friendChat }),
+          storage: localStorage,
         });
   const chat =
     client.chat === undefined || coop === undefined || social === undefined
@@ -123,10 +125,26 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
           blockUser: (id) => social.block(id),
           storage: localStorage,
         });
+  // A friend conversation is the lobby chat's controller with the friend's id as the room.
+  const friendChat =
+    client.friendChat === undefined || social === undefined
+      ? undefined
+      : createChatController({
+          client: client.friendChat,
+          lobbyId: () => {
+            const s = social.getState();
+            return s.windowOpen && s.messagesReady ? s.chatWith : null;
+          },
+          subscribeLobby: (fn) => social.subscribe(fn),
+          userId: async () => (await client.getSession())?.userId ?? null,
+          blockedIds: () => new Set(social.getState().blocked.map((b) => b.id)),
+          blockUser: (id) => social.block(id),
+        });
   const controller = createCloudController({
     client,
     leaderboard,
     ...(chat === undefined ? {} : { chat }),
+    ...(friendChat === undefined ? {} : { friendChat }),
     ...(social === undefined ? {} : { social }),
     ...(coop === undefined ? {} : { coop }),
     save,

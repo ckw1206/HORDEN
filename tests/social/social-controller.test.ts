@@ -156,3 +156,81 @@ describe("social controller invites", () => {
     expect(ctl.getState().message).toBe("inviteExpired");
   });
 });
+
+describe("social controller inbox", () => {
+  function inbox(unavailable = false) {
+    const server = new MemorySocialServer();
+    server.setHandle("me", "Kyle");
+    const stored = new Map<string, string>();
+    let onInbox: (() => void) | null = null;
+    const unread = [{ userId: "pal", handle: "Pal", count: 2, preview: "gg", at: 5 }];
+    const notices = [
+      { id: 3, title: "News", body: "", titleZh: null, bodyZh: null, at: 9 },
+      { id: 2, title: "Old", body: "", titleZh: null, bodyZh: null, at: 8 },
+    ];
+    const friendChat = {
+      send: async () => ({ ok: true as const, value: 1 }),
+      history: async () => ({ ok: true as const, value: [] }),
+      report: async () => ({ ok: true as const, value: null }),
+      watch: () => () => undefined,
+      unread: async () =>
+        unavailable
+          ? { ok: false as const, reason: "unavailable" as const }
+          : { ok: true as const, value: unread },
+      notices: async () => ({ ok: true as const, value: notices }),
+      watchInbox: (fn: () => void) => {
+        onInbox = fn;
+        return () => (onInbox = null);
+      },
+    };
+    const ctl = createSocialController({
+      client: server.as("me"),
+      userId: async () => "me",
+      status: () => "online",
+      setTimer: () => 1,
+      clearTimer: () => undefined,
+      friendChat,
+      storage: { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) },
+    });
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    return { ctl, stored, unread, settle, ping: () => onInbox?.() };
+  }
+
+  it("loads unread messages and notices, and remembers which notices were seen", async () => {
+    const { ctl, stored, settle } = inbox();
+    ctl.refresh();
+    await settle();
+    expect(ctl.getState().messagesReady).toBe(true);
+    expect(ctl.getState().unread).toEqual([
+      { id: "pal", handle: "Pal", count: 2, preview: "gg", at: 5 },
+    ]);
+    expect(ctl.getState().notices.map((n) => n.seen)).toEqual([false, false]);
+    ctl.markNoticesSeen();
+    expect(ctl.getState().notices.every((n) => n.seen)).toBe(true);
+    expect(stored.get("horden-notices-seen")).toBe("3");
+  });
+
+  it("reloads on an inbox change and hides the unread count of the open conversation", async () => {
+    const { ctl, unread, settle, ping } = inbox();
+    ctl.refresh();
+    await settle();
+    unread.push({ userId: "cy", handle: "Cy", count: 1, preview: "yo", at: 6 });
+    ping();
+    await settle();
+    expect(ctl.getState().unread.map((u) => u.id)).toEqual(["pal", "cy"]);
+    ctl.openWindow("pal");
+    expect(ctl.getState()).toMatchObject({ windowOpen: true, chatWith: "pal" });
+    expect(ctl.getState().unread.map((u) => u.id)).toEqual(["cy"]);
+    ctl.openChat(null);
+    ctl.closeWindow();
+    expect(ctl.getState()).toMatchObject({ windowOpen: false, chatWith: null });
+  });
+
+  it("before the migration is applied, offers no messages", async () => {
+    const { ctl, settle } = inbox(true);
+    ctl.refresh();
+    await settle();
+    expect(ctl.getState()).toMatchObject({ messagesReady: false, unread: [] });
+    expect(ctl.getState().notices).toHaveLength(2);
+  });
+});

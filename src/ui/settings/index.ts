@@ -98,9 +98,17 @@ export {
   SocialBody,
   SocialButton,
   friendCodeText,
+  FriendsWindow,
   socialBadge,
   useSocialState,
 } from "./social-panel";
+export {
+  countText,
+  NotificationCenter,
+  NotificationList,
+  noticeTime,
+  notifyCount,
+} from "./notify-panel";
 export { SOCIAL_CATALOG, socialStrings } from "./social-strings";
 export type { SocialStrings } from "./social-strings";
 export { SOCIAL_IDLE_STATE } from "./social-view";
@@ -108,11 +116,13 @@ export type {
   BlockedView,
   FriendView,
   InviteView,
+  NoticeView,
   RequestView,
   SocialMessage,
   SocialPort,
   SocialPresence,
   SocialUiState,
+  UnreadView,
 } from "./social-view";
 export {
   CHAT_INPUT_MAX,

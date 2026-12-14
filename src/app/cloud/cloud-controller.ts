@@ -56,6 +56,8 @@ export interface CloudControllerDeps {
   readonly social?: SocialController;
   /** The chat controller; its port is exposed on the cloud port. */
   readonly chat?: ChatController;
+  /** The friend conversation controller; its port is exposed on the cloud port. */
+  readonly friendChat?: ChatController;
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
 }
@@ -227,6 +229,7 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
     ...(deps.coop === undefined ? {} : { coop: deps.coop }),
     ...(deps.social === undefined ? {} : { social: deps.social }),
     ...(deps.chat === undefined ? {} : { chat: deps.chat }),
+    ...(deps.friendChat === undefined ? {} : { friendChat: deps.friendChat }),
     offerRun: (run, onRank) => deps.leaderboard?.offerRun(run, onRank),
     getState: () => state,
     subscribe(listener) {
@@ -286,6 +289,7 @@ export function createCloudController(deps: CloudControllerDeps): CloudControlle
       deps.coop?.dispose();
       deps.social?.dispose();
       deps.chat?.dispose();
+      deps.friendChat?.dispose();
       detach();
       for (const u of unsubs) u();
       listeners.clear();

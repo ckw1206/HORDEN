@@ -6,6 +6,7 @@
  * do not fit (a larger UI scale) and keeps the active tab in view; a label never wraps or clips.
  */
 
+import type { ReactNode } from "react";
 import { hubStrings, tabLabel } from "../hub";
 import {
   DEFAULT_LOCALE,
@@ -30,6 +31,8 @@ export interface TopBarProps {
   readonly locale?: Locale;
   /** The language menu's pick; the menu is not drawn without it. */
   readonly onLocale?: (locale: Locale) => void;
+  /** The notification center (bell), drawn before the language menu when given. */
+  readonly notifications?: ReactNode;
 }
 
 export function TopBar({
@@ -40,6 +43,7 @@ export function TopBar({
   alerts,
   locale = DEFAULT_LOCALE,
   onLocale,
+  notifications,
 }: TopBarProps) {
   const strings = hubStrings(locale);
   // A callback ref, not an effect: the screens are hook-free trees. It runs on every commit, so
@@ -95,6 +99,7 @@ export function TopBar({
         {formatNumber(goldBalance, locale)}
         <span className="hz-visually-hidden"> {strings.gold}</span>
       </p>
+      {notifications}
       {onLocale === undefined ? null : (
         <LocaleMenu locale={locale} onChange={onLocale} testId="hub-locale" />
       )}
