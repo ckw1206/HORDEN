@@ -84,10 +84,25 @@ What you must set up (once), on the VPS that already hosts HORDEN:
 1. **Give the relay its own name.** Cloudflare cannot proxy the relay, so it answers on `relay.kylelabs.site`, a grey-cloud (DNS only) A record to the VPS (`deploy/README.md` §7). TLS for `turns:` is terminated by Nginx Proxy Manager, not by coturn: add a **Stream** from incoming TCP port `5349` to `127.0.0.1:3478` (TCP) with an SSL certificate for `relay.kylelabs.site`. NPM renews it, so coturn holds no certificate or key. Be aware that NPM writes a stream access log (`stream-<id>_access.log`) with the connecting client IPs: turn it off for this stream or keep it short-lived, and keep the privacy page's wording true (step 6).
 2. **Firewall** (the provider's ingress rules and `firewalld`/`ufw`): allow `3478` UDP and TCP, `5349` TCP (NPM) and UDP `49160-49400`. Leave 80/443 to the web server. **Then add the host rule that confines coturn** (below) before the first `docker compose --profile relay up`.
 3. **Secrets and variables.** `openssl rand -hex 32` makes `TURN_SECRET`. Add to the `.env` next to `compose.yml` (see `backend/relay/relay.env.example`): `TURN_SECRET`, `TURN_EXTERNAL_IP` (the VPS public IPv4), `TURN_RELAY_IP` (its private address, e.g. `10.0.0.170` on OCI) and optionally `TURN_REALM`. Start it next to the game: `docker compose --profile relay up -d`. The `coturn` service in `compose.yml` uses host networking like the game; the `horden` service is unaffected.
-4. **Deploy the function** with the same secret and the URLs the browsers use:
+4. **Deploy the function** with the same secret and the URLs the browsers use. The Supabase CLI deploys only from `supabase/functions/<name>/` under the folder it runs in, and this repo keeps the function in `backend/functions/`, so copy it into a temporary `supabase` folder at the repo root, deploy, and delete the copy (it is not tracked). From the repo root:
 
    ```text
-   supabase functions deploy turn-credentials --project-ref yzhclhblrmpwzeadjuwl --no-verify-jwt
+   mkdir -p supabase/functions && cp -r backend/functions/turn-credentials supabase/functions/
+   supabase functions deploy turn-credentials --project-ref yzhclhblrmpwzeadjuwl --no-verify-jwt --use-api
+   rm -rf supabase
+   ```
+
+   In Windows PowerShell, the copy and the clean-up are:
+
+   ```text
+   New-Item -ItemType Directory -Force supabase\functions | Out-Null
+   Copy-Item -Recurse -Force backend\functions\turn-credentials supabase\functions\
+   Remove-Item -Recurse -Force supabase
+   ```
+
+   Then set the secrets:
+
+   ```text
    supabase secrets set --project-ref yzhclhblrmpwzeadjuwl TURN_SECRET=<the same value> \
      TURN_URLS='turn:relay.kylelabs.site:3478?transport=udp,turns:relay.kylelabs.site:5349?transport=tcp'
    ```
