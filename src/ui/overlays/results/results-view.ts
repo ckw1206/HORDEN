@@ -15,7 +15,7 @@ import type { BuildPick } from "../../store";
 import { localizeUpgradeCopy, type UpgradeCopyResolver } from "../level-up/upgrade-copy";
 import { classById } from "@/content/classes";
 import { CHARACTER_DEFS } from "@/content/creatures";
-import { baseItemById } from "@/content/gear";
+import { baseItemById, signatureTraitOf } from "@/content/gear";
 import type { GearRarity } from "@/content/keys";
 import { settledEssence } from "@/services/save";
 import {
@@ -110,6 +110,12 @@ export interface ResultsLootSettle {
   readonly seals?: { readonly warden: number; readonly hardened: number };
   /** Glyphs the settle paid and ink from any overflow (`R-23.41`); absent with no setup. */
   readonly glyphs?: { readonly found: number; readonly dissolvedInk: number };
+  /** The equipped weapon's mastery after the settle (`R-23.43`); absent when it counted none. */
+  readonly mastery?: {
+    readonly baseId: string;
+    readonly victories: number;
+    readonly rankReached: number | null;
+  };
 }
 
 /** The Loot panel's collected figures, or `null` for a summary that carries no ledger. */
@@ -185,6 +191,26 @@ export function buildLootSettleLines(
       value: fillTemplate(t.lootGlyphInk, {
         ink: `${formatNumber(settle.glyphs?.dissolvedInk ?? 0, locale)} ${gear.ink}`,
       }),
+    });
+  }
+  // R-23.43: then the weapon's mastery, and the signature glyph a new rank paid.
+  if (settle.mastery !== undefined) {
+    const { baseId, victories, rankReached } = settle.mastery;
+    const base = baseItemById(baseId);
+    const weapon =
+      base === undefined ? baseId : pickLocalized(locale, base.displayName, base.nameZhHant);
+    const signature = signatureTraitOf(baseId);
+    rows.push({
+      id: "loot-mastery",
+      label: "",
+      value:
+        rankReached === null || signature === undefined
+          ? fillTemplate(t.lootMastery, { weapon, victories: formatNumber(victories, locale) })
+          : fillTemplate(t.lootMasteryRank, {
+              weapon,
+              rank: rankReached,
+              trait: pickLocalized(locale, signature.displayName, signature.nameZhHant),
+            }),
     });
   }
   if (settle.goldDiscarded > 0) {

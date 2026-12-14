@@ -3,6 +3,9 @@
  * their overflow, and the three camp operations (socket, fuse, reroll the sub-trait). Pure, like
  * `inventory.ts`: each operation returns a fresh `ProfileDoc` or a refusal that changed nothing.
  *
+ * Weapon mastery (R-23.43) lives here too: a settle's victory counts toward the equipped weapon
+ * base, and each rank it reaches pays a signature glyph.
+ *
  * Glyphs are credited camp-side from the run's setup, like seals (R-23.37), so no run's hash or
  * result changes for them. Every roll is a pure function of the glyph's uid and a count.
  */
@@ -18,11 +21,20 @@ import {
   GLYPH_TRAITS,
   GLYPHS_PER_BOSS,
   glyphSocketsOf,
+  isSignatureTrait,
+  MASTERY_RANK_VICTORIES,
   MATERIAL_STACK_MAX,
+  signatureTraitById,
+  signatureTraitOf,
   type BuildStatKey,
 } from "@/content/gear";
 import type { RunResult } from "@/sim";
-import { cloneInventory, type CampResult, type GlyphCreditReport } from "./inventory";
+import {
+  cloneInventory,
+  type CampResult,
+  type GlyphCreditReport,
+  type MasteryCreditReport,
+} from "./inventory";
 import type { SealRunSetup } from "./seals";
 import type { GlyphRecord, InventoryDoc, ProfileDoc } from "./types";
 
@@ -82,7 +94,7 @@ function bankInk(inv: InventoryDoc, amount: number): void {
 /**
  * R-23.41 — credit `count` fresh level-1 glyphs to `inv` in place (uids from `nextGlyphUid`), then
  * dissolve loose glyphs past `GLYPH_CAPACITY` — lowest level first, then latest uid — for
- * `GLYPH_DISSOLVE_INK × level` ink each.
+ * `GLYPH_DISSOLVE_INK × level` ink each. A signature glyph is never dissolved (R-23.43).
  */
 export function creditGlyphs(inv: InventoryDoc, count: number): GlyphCreditReport {
   for (let i = 0; i < count; i += 1) {
@@ -92,10 +104,11 @@ export function creditGlyphs(inv: InventoryDoc, count: number): GlyphCreditRepor
   }
   let dissolvedInk = 0;
   let loose = inv.glyphs.filter((g) => g.socketedIn === null).length;
-  while (loose > GLYPH_CAPACITY) {
+  let dissolvable = inv.glyphs.filter((g) => g.socketedIn === null && !isSignatureTrait(g.trait));
+  while (loose > GLYPH_CAPACITY && dissolvable.length > 0) {
     let at = -1;
     inv.glyphs.forEach((g, i) => {
-      if (g.socketedIn !== null) return;
+      if (g.socketedIn !== null || isSignatureTrait(g.trait)) return;
       const best = inv.glyphs[at];
       if (
         best === undefined ||
@@ -107,9 +120,43 @@ export function creditGlyphs(inv: InventoryDoc, count: number): GlyphCreditRepor
     const [removed] = inv.glyphs.splice(at, 1) as [GlyphRecord];
     dissolvedInk += GLYPH_DISSOLVE_INK * removed.level;
     loose -= 1;
+    dissolvable = dissolvable.filter((g) => g.uid !== removed.uid);
   }
   bankInk(inv, dissolvedInk);
   return { found: count, dissolvedInk };
+}
+
+/**
+ * R-23.43 — a settle's mastery: a victory on Normal or Hard with a weapon equipped adds one to
+ * that base's count; reaching rank `k` (`MASTERY_RANK_VICTORIES`) pays one level-`k` glyph of the
+ * base's signature trait, its sub-trait rolled like a drop's. In place; `null` when nothing counts.
+ */
+export function creditMastery(
+  inv: InventoryDoc,
+  result: Pick<RunResult, "outcome">,
+  setup: SealRunSetup,
+): MasteryCreditReport | null {
+  const baseId = setup.weaponBaseId;
+  if (result.outcome !== "victory" || setup.difficulty === "Easy" || baseId === undefined) {
+    return null;
+  }
+  const signature = signatureTraitOf(baseId);
+  if (signature === undefined) return null;
+  const victories = (inv.mastery[baseId] ?? 0) + 1;
+  inv.mastery[baseId] = victories;
+  const rank = MASTERY_RANK_VICTORIES.indexOf(victories) + 1;
+  if (rank === 0) return { baseId, victories, rankReached: null };
+  const uid = inv.nextGlyphUid;
+  inv.nextGlyphUid += 1;
+  inv.glyphs.push({
+    uid,
+    trait: signature.id,
+    level: rank,
+    sub: rollGlyph(uid).sub,
+    rerolls: 0,
+    socketedIn: null,
+  });
+  return { baseId, victories, rankReached: rank };
 }
 
 /* ------------------------------------------------------------------ *
@@ -127,8 +174,8 @@ export function socketedGlyphs(inv: InventoryDoc, itemUid: number): GlyphRecord[
 
 /**
  * R-23.40 — socket glyph `glyphUid` in weapon `itemUid`, or take it out with `itemUid = null`.
- * A socketed glyph moves. Refused for a non-weapon, a weapon with no free socket, or (taking one
- * out) a full loose pouch.
+ * A socketed glyph moves. Refused for a non-weapon, a signature glyph on another base (R-23.43), a
+ * weapon with no free socket, or (taking one out) a full loose pouch.
  */
 export function socketGlyph(
   profile: ProfileDoc,
@@ -145,6 +192,10 @@ export function socketGlyph(
     const item = profile.inventory.items.find((candidate) => candidate.uid === itemUid);
     if (item === undefined) return { ok: false, reason: "no-such-item" };
     if (baseItemById(item.baseId)?.slot !== "weapon") return { ok: false, reason: "not-a-weapon" };
+    const signature = signatureTraitById(glyph.trait);
+    if (signature !== undefined && signature.baseId !== item.baseId) {
+      return { ok: false, reason: "wrong-base" };
+    }
     if (glyph.socketedIn === itemUid) return { ok: true, doc: profile };
     if (socketedGlyphs(profile.inventory, itemUid).length >= glyphSocketsOf(item.awakening)) {
       return { ok: false, reason: "no-free-socket" };

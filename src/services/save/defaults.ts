@@ -53,6 +53,7 @@ export function defaultInventory(): InventoryDoc {
     nextGlyphUid: 1,
     glyphs: [],
     ink: 0,
+    mastery: {},
     quarantined: [],
   };
 }

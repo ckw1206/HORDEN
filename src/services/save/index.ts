@@ -49,6 +49,7 @@ export type {
   DiscardReport,
   GearAmounts,
   GlyphCreditReport,
+  MasteryCreditReport,
   LootCreditReport,
   SalvagedItem,
 } from "./inventory";

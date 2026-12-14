@@ -32,7 +32,7 @@ import {
 } from "./constants";
 import { AFFIXES, IMPLICIT_OVERRIDES, IMPLICIT_STAT } from "./affixes";
 import { BASE_ITEMS } from "./bases";
-import { GLYPH_TRAITS, isGlyphTrait } from "./glyphs";
+import { GLYPH_TRAITS, isGlyphTrait, signatureTraitById } from "./glyphs";
 import type {
   AffixDef,
   BaseItemDef,
@@ -145,7 +145,7 @@ export function itemStatEntries(item: GearLevelled): BuildEntry[] {
     out.push(entry);
   }
   if (base.slot === "weapon" && item.glyphs !== undefined && item.glyphs.length > 0) {
-    out.push(...glyphStatEntries(item.glyphs));
+    out.push(...glyphStatEntries(item.glyphs, item.baseId));
   }
   return out;
 }
@@ -153,15 +153,21 @@ export function itemStatEntries(item: GearLevelled): BuildEntry[] {
 /**
  * `R-23.40` — the stat lines of a weapon's socketed glyphs: each glyph's main trait gives
  * `GLYPH_BP_PER_LEVEL × level` BP and its sub-trait `GLYPH_SUB_BP`, summed per trait and held to
- * `GLYPH_TRAIT_CAP_BP`, one line per trait in `GLYPH_TRAITS` order. Unknown traits give nothing.
+ * `GLYPH_TRAIT_CAP_BP`, one line per trait in `GLYPH_TRAITS` order. A signature trait (`R-23.43`)
+ * gives its main budget points to each of its two stats, on weapon base `baseId` only. Unknown
+ * traits give nothing.
  */
-export function glyphStatEntries(glyphs: readonly GlyphRoll[]): BuildEntry[] {
+export function glyphStatEntries(glyphs: readonly GlyphRoll[], baseId: string): BuildEntry[] {
   const bp = new Map<BuildStatKey, number>();
   const add = (trait: string, points: number): void => {
     if (isGlyphTrait(trait)) bp.set(trait, (bp.get(trait) ?? 0) + points);
   };
   for (const glyph of glyphs) {
-    add(glyph.trait, GLYPH_BP_PER_LEVEL * glyph.level);
+    const signature = signatureTraitById(glyph.trait);
+    if (signature === undefined) add(glyph.trait, GLYPH_BP_PER_LEVEL * glyph.level);
+    else if (signature.baseId === baseId) {
+      for (const stat of signature.stats) add(stat, GLYPH_BP_PER_LEVEL * glyph.level);
+    }
     add(glyph.sub, GLYPH_SUB_BP);
   }
   const out: BuildEntry[] = [];

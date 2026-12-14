@@ -230,6 +230,11 @@ function GlyphPanel(props: {
   const { panel, pending, actions } = props;
   return (
     <div className="hz-armory-lines" data-testid="armory-glyphs">
+      {panel.mastery.map((line) => (
+        <p key={line} className="hz-armory-meta" data-testid="armory-mastery">
+          {line}
+        </p>
+      ))}
       <span className="hz-armory-label">{panel.heading}</span>
       {panel.lines.map((line) => (
         <p key={line.id} className="hz-armory-line" data-testid={`armory-line-${line.id}`}>

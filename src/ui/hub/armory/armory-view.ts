@@ -17,7 +17,12 @@ import {
   GLYPH_REROLL_INK,
   glyphSocketsOf,
   glyphStatEntries,
+  isGlyphMainTrait,
   isGlyphTrait,
+  MASTERY_RANK_VICTORIES,
+  masteryRankOf,
+  signatureTraitById,
+  signatureTraitOf,
   awakenSealCost,
   INVENTORY_CAPACITY,
   itemStatEntries,
@@ -125,6 +130,8 @@ export interface ArmoryGlyphPanel {
   readonly loose: readonly ArmoryGlyphView[];
   /** Shown when the player holds no glyph at all. */
   readonly emptyText: string | null;
+  /** `R-23.43` — the weapon base's mastery: its rank, then the next rank's reward or that it is done. */
+  readonly mastery: readonly string[];
 }
 
 export interface ArmoryCardView {
@@ -534,9 +541,41 @@ function cardOf(
   };
 }
 
-/** A glyph trait's label (`stat_<key>`), or the key itself. */
-function traitLabel(trait: string, t: ArmoryStrings): string {
+/** A glyph trait's label: a signature trait's name (`R-23.43`), else `stat_<key>`, else the key. */
+function traitLabel(trait: string, t: ArmoryStrings, locale: Locale): string {
+  const signature = signatureTraitById(trait);
+  if (signature !== undefined) {
+    return pickLocalized(locale, signature.displayName, signature.nameZhHant);
+  }
   return (t as Readonly<Record<string, string>>)[`stat_${trait}`] ?? trait;
+}
+
+/** `R-23.43` — the mastery lines of weapon base `baseId`: its rank, then the next rank's reward. */
+function masteryLinesOf(
+  baseId: string,
+  profile: ProfileReadModel,
+  t: ArmoryStrings,
+  locale: Locale,
+): readonly string[] {
+  const signature = signatureTraitOf(baseId);
+  if (signature === undefined) return [];
+  const victories = profile.inventory.mastery[baseId] ?? 0;
+  const rank = masteryRankOf(victories);
+  const head = fill(t.masteryHead, {
+    rank,
+    ranks: MASTERY_RANK_VICTORIES.length,
+    victories: formatNumber(victories, locale),
+  });
+  const next = MASTERY_RANK_VICTORIES[rank];
+  if (next === undefined) return [head, t.masteryDone];
+  return [
+    head,
+    fill(t.masteryNext, {
+      victories: formatNumber(next, locale),
+      level: rank + 1,
+      trait: traitLabel(signature.id, t, locale),
+    }),
+  ];
 }
 
 /** `R-23.40`, `R-23.41` — the glyph panel of weapon `item`. */
@@ -567,20 +606,23 @@ function glyphPanelOf(
       (other) =>
         other.uid !== glyph.uid && other.trait === glyph.trait && other.level === glyph.level,
     );
+    const fitsBase = signatureTraitById(glyph.trait)?.baseId ?? item.baseId;
     const placeReason = isSocketed
       ? loose.length >= GLYPH_CAPACITY
         ? t.glyphLooseFull
         : null
-      : socketed.length >= sockets
-        ? t.glyphNoSocket
-        : null;
+      : fitsBase !== item.baseId
+        ? fill(t.glyphWrongBase, { name: baseName(fitsBase, locale) })
+        : socketed.length >= sockets
+          ? t.glyphNoSocket
+          : null;
     const fuseReason =
       fuseInk === null ? t.maxLevelLine : !partner ? t.glyphNoPartner : inkReason(fuseInk);
     const rerollReason = inkReason(GLYPH_REROLL_INK);
     return {
       uid: glyph.uid,
-      name: fill(t.glyphName, { trait: traitLabel(glyph.trait, t), level: glyph.level }),
-      subText: fill(t.glyphSub, { sub: traitLabel(glyph.sub, t) }),
+      name: fill(t.glyphName, { trait: traitLabel(glyph.trait, t, locale), level: glyph.level }),
+      subText: fill(t.glyphSub, { sub: traitLabel(glyph.sub, t, locale) }),
       place: {
         target: isSocketed ? null : item.uid,
         enabled: placeReason === null,
@@ -605,10 +647,11 @@ function glyphPanelOf(
 
   const entries = glyphStatEntries(
     socketed.flatMap((glyph) =>
-      isGlyphTrait(glyph.trait) && isGlyphTrait(glyph.sub)
+      isGlyphMainTrait(glyph.trait) && isGlyphTrait(glyph.sub)
         ? [{ trait: glyph.trait, level: glyph.level, sub: glyph.sub }]
         : [],
     ),
+    item.baseId,
   );
   return {
     heading: fill(t.glyphsHead, { used: socketed.length, sockets }),
@@ -620,6 +663,7 @@ function glyphPanelOf(
     })),
     loose: loose.map(rowOf),
     emptyText: inv.glyphs.length === 0 ? t.glyphsNone : null,
+    mastery: masteryLinesOf(item.baseId, profile, t, locale),
   };
 }
 
@@ -753,9 +797,9 @@ const DONE_TEXT: {
     }[done.action];
     return fill(text, {
       name,
-      trait: traitLabel(done.trait, t),
+      trait: traitLabel(done.trait, t, locale),
       level: done.level,
-      sub: traitLabel(done.sub, t),
+      sub: traitLabel(done.sub, t, locale),
     });
   },
   salvaged: (done, name, locale) =>

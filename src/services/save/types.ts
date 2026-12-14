@@ -18,7 +18,7 @@
 
 import type { GraphicsQuality, UiLocale } from "@/core/contracts";
 import type { ClassId, GearRarity, GearSlot } from "@/content/keys";
-import type { BuildStatKey } from "@/content/gear";
+import type { BuildStatKey, GlyphTraitId } from "@/content/gear";
 
 /* ------------------------------------------------------------------ *
  * §6.1 — version strings                                              *
@@ -249,8 +249,8 @@ export interface ItemRecord {
 export interface GlyphRecord {
   /** Assigned at settle from `InventoryDoc.nextGlyphUid`; monotone. */
   uid: number;
-  /** A `GLYPH_TRAITS` key. */
-  trait: BuildStatKey;
+  /** A `GLYPH_TRAITS` key, or a signature trait (R-23.43). */
+  trait: GlyphTraitId;
   /** `1..GLYPH_LEVEL_MAX`. */
   level: number;
   /** A `GLYPH_TRAITS` key other than `trait`. */
@@ -283,6 +283,8 @@ export interface InventoryDoc {
   glyphs: GlyphRecord[];
   /** R-23.41 — ink held; int `0..MATERIAL_STACK_MAX`. */
   ink: number;
+  /** R-23.43 — weapon base id → Normal or Hard victories with it equipped; int ≥ 0. */
+  mastery: Record<string, number>;
   /** Items whose base or affix id the running content no longer knows; never shown, never counted, never written over (`12-save.md` §16.3). */
   quarantined: ItemRecord[];
 }

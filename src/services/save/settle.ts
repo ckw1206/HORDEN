@@ -97,7 +97,7 @@ import { MAP_DEF } from "@/content/maps/verdant_wilds";
 import type { RunResult } from "@/sim";
 import { cloneInventory, creditLoot, type LootCreditReport } from "./inventory";
 import { bankSeals, sealsForRun, type SealRunSetup } from "./seals";
-import { creditGlyphs, glyphsForRun } from "./glyphs";
+import { creditGlyphs, creditMastery, glyphsForRun } from "./glyphs";
 import { cloneSkillTrees } from "./skill-tree";
 import { mergeUnlocks } from "./unlocks";
 import { foldStatistics, settledEssence } from "./stats";
@@ -229,6 +229,9 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
     result.setup === undefined
       ? null
       : creditGlyphs(doc.inventory, glyphsForRun(result, result.setup));
+  // R-23.43: the equipped weapon's mastery, from the same setup.
+  const mastery =
+    result.setup === undefined ? null : creditMastery(doc.inventory, result, result.setup);
 
   // Step 7's VALUE (05), emitted by the service only after the commit.
   // runId == runSeed (05). tick: the no-tick sentinel — header.
@@ -247,6 +250,7 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
           ...credit.report,
           ...(seals === null ? {} : { seals }),
           ...(glyphs === null ? {} : { glyphs }),
+          ...(mastery === null ? {} : { mastery }),
         };
   return { doc, event, loot };
 }

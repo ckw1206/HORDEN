@@ -61,6 +61,7 @@ const DEFAULT_PROFILE: ProfileDoc = {
     nextGlyphUid: 1,
     glyphs: [],
     ink: 0,
+    mastery: {},
     quarantined: [],
   },
   skillTrees: {

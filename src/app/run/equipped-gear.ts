@@ -4,7 +4,7 @@
  * constants; the sim never reads the inventory. A weapon carries its socketed glyphs (`R-23.40`).
  */
 
-import { isGlyphTrait, type GearLevelled, type GlyphRoll } from "@/content/gear";
+import { isGlyphMainTrait, isGlyphTrait, type GearLevelled, type GlyphRoll } from "@/content/gear";
 import type { InventoryReadModel } from "@/core/contracts";
 
 /** The equipped items of `classId`, slot order of the equipped record, ascending uid. */
@@ -25,7 +25,7 @@ export function equippedGearFor(
     // R-23.40: a weapon's socketed glyphs ride with it, in socket (uid) order; none adds no field.
     const glyphs: GlyphRoll[] = [];
     for (const glyph of inventory.glyphs) {
-      if (glyph.socketedIn !== uid || !isGlyphTrait(glyph.trait) || !isGlyphTrait(glyph.sub)) {
+      if (glyph.socketedIn !== uid || !isGlyphMainTrait(glyph.trait) || !isGlyphTrait(glyph.sub)) {
         continue;
       }
       glyphs.push({ trait: glyph.trait, level: glyph.level, sub: glyph.sub });

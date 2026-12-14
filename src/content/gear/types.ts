@@ -90,9 +90,25 @@ export interface GearLevelled extends GearRoll {
   readonly glyphs?: readonly GlyphRoll[];
 }
 
+/** `R-23.43` — a weapon base's signature trait id (`SIGNATURE_TRAITS`). */
+export type SignatureTraitId = "gale_volley" | "ember_bloom" | "rooted_guard" | "daybreak_cleave";
+
+/** `R-23.40`, `R-23.43` — a glyph's main trait: a `GLYPH_TRAITS` key or a signature trait. */
+export type GlyphTraitId = BuildStatKey | SignatureTraitId;
+
+/** `R-23.43` — one weapon base's signature trait: the two stats its budget points go to. */
+export interface SignatureTraitDef {
+  readonly id: SignatureTraitId;
+  readonly baseId: string;
+  readonly displayName: string;
+  readonly nameZhHant: string;
+  readonly stats: readonly [BuildStatKey, BuildStatKey];
+}
+
 /** `R-23.40` — one glyph as the stat formula reads it: a main trait at a level, and a sub-trait. */
 export interface GlyphRoll {
-  readonly trait: BuildStatKey;
+  /** A `GLYPH_TRAITS` key, or a signature trait (`R-23.43`) that counts only on its own base. */
+  readonly trait: GlyphTraitId;
   /** `1..GLYPH_LEVEL_MAX`. */
   readonly level: number;
   readonly sub: BuildStatKey;

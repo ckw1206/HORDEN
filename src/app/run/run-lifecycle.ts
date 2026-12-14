@@ -30,7 +30,7 @@ import type {
   RunUiBridge,
 } from "@/core/contracts";
 import { challengeById } from "@/content/challenges";
-import type { GearLevelled } from "@/content/gear";
+import { baseItemById, type GearLevelled } from "@/content/gear";
 import type { TreeAllocation } from "@/content/skill-trees";
 import type { ContentRegistry } from "@/content/registry";
 import type { SettingsModel } from "@/core/contracts";
@@ -278,6 +278,9 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       equippedGear: started.equippedGear,
       allocatedNodes: started.allocatedNodes,
     });
+    const weaponBaseId = started.equippedGear.find(
+      (item) => baseItemById(item.baseId)?.slot === "weapon",
+    )?.baseId;
     // Only a sim that was built is a run: a refused creature leaves the previous state alone.
     run = {
       seed: runSeed,
@@ -285,6 +288,8 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       sealSetup: {
         difficulty: setup.difficulty,
         ...(setup.challengeId === undefined ? {} : { challengeId: setup.challengeId }),
+        // R-23.43: the equipped weapon's base, for its mastery at the settle.
+        ...(weaponBaseId === undefined ? {} : { weaponBaseId }),
       },
       result: null,
       rankStarted: false,
