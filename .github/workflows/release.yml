@@ -122,8 +122,9 @@ jobs:
           push: true
           tags: ${{ steps.tags.outputs.tags }}
           labels: ${{ steps.tags.outputs.labels }}
-          # The build id is the release commit's short sha, as `.env.example` asks, so a leaderboard
-          # verifier built from the same commit (`BUILD_ID`) accepts this build's runs.
+          # The build id is the release commit's short sha, as `.env.example` asks. The image also
+          # carries it as the verifier's `BUILD_ID`, so the verifier run from this image accepts
+          # this build's runs.
           build-args: |
             VITE_BUILD_ID=${{ steps.meta.outputs.build_id }}
             VITE_SUPABASE_URL=${{ vars.VITE_SUPABASE_URL }}
