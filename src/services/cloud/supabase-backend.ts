@@ -88,18 +88,45 @@ interface SubmissionJson {
 
 const PROFILE_REASONS = ["bad-name", "name-taken", "rate-limited", "unauthenticated"] as const;
 
-function boardArgs(q: BoardQuery) {
+/** A server before 0010 has no team size argument; a solo board is read without it there. */
+function boardArgs(q: BoardQuery, modeBoards: boolean) {
   return {
     p_mode: q.mode,
     p_creature: q.creatureId,
     p_difficulty: q.difficulty,
     p_content_version: q.contentVersion,
-    p_map: "",
+    p_map: q.mapId,
+    ...(modeBoards ? { p_team_size: q.teamSize } : {}),
   };
 }
 
+/** PostgREST's "no function with these arguments". */
+const NO_FUNCTION = "PGRST202";
+
 function createLeaderboardClient(sb: SupabaseClient): LeaderboardClient {
+  let modeBoards: Promise<boolean> | null = null;
+  /** Asked once: does `leaderboard_top` take a team size (migration 0010)? A failed probe asks again. */
+  function hasModeBoards(): Promise<boolean> {
+    modeBoards ??= Promise.resolve(
+      sb.rpc("leaderboard_top", {
+        p_mode: "survival",
+        p_creature: "",
+        p_difficulty: "Normal",
+        p_content_version: "",
+        p_limit: 1,
+        p_team_size: 1,
+      }),
+    ).then(({ error }) => {
+      if (error && error.code !== NO_FUNCTION) {
+        modeBoards = null;
+        throw new Error(error.message);
+      }
+      return !error;
+    });
+    return modeBoards;
+  }
   return {
+    hasModeBoards,
     async join() {
       const { data, error } = await sb.rpc("leaderboard_join");
       if (error) throw new Error(error.message);
@@ -147,7 +174,7 @@ function createLeaderboardClient(sb: SupabaseClient): LeaderboardClient {
     },
     async top(query, limit, offset): Promise<BoardRow[]> {
       const { data, error } = await sb.rpc("leaderboard_top", {
-        ...boardArgs(query),
+        ...boardArgs(query, await hasModeBoards()),
         p_limit: limit,
         p_offset: offset,
       });
@@ -166,7 +193,10 @@ function createLeaderboardClient(sb: SupabaseClient): LeaderboardClient {
       }));
     },
     async myRank(query) {
-      const { data, error } = await sb.rpc("leaderboard_my_rank", boardArgs(query));
+      const { data, error } = await sb.rpc(
+        "leaderboard_my_rank",
+        boardArgs(query, await hasModeBoards()),
+      );
       if (error) throw new Error(error.message);
       const row = ((data ?? []) as Array<{ rank: number | string; value: number }>)[0];
       return row === undefined ? null : { rank: Number(row.rank), value: row.value };

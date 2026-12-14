@@ -27,6 +27,7 @@ export const HUB_TABS = [
   "tree",
   "statistics",
   "history",
+  "leaderboard",
   "settings",
 ] as const;
 
@@ -46,6 +47,7 @@ export const BACK_TARGET: Readonly<Record<ShellScreen, ShellScreen | null>> = {
   tree: "camp",
   statistics: "camp",
   history: "camp",
+  leaderboard: "camp",
   settings: "camp",
   run: null,
 };

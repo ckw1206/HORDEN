@@ -36,6 +36,20 @@ describe("verifySubmission", () => {
     });
   });
 
+  it("ranks a goddess defense run under its own mode, alone on the solo board", async () => {
+    // The hero idles; the run ends when the goddess falls (D-682). Its `RunResult.mode` is Survival.
+    const run = await recordBotTape({
+      build: BUILD,
+      idle: true,
+      abandon: false,
+      ticks: 120_000,
+      mode: "defense",
+    });
+    const out = await verifySubmission(run.tapeBase64, run.claim, { build: BUILD });
+    expect(out.verdict).toBe("verified");
+    expect(out.result).toMatchObject({ mode: "defense", team_size: 1, outcome: "failure" });
+  }, 300_000);
+
   it("ignores a score the client made up", async () => {
     const out = await verifySubmission(
       honest.tapeBase64,

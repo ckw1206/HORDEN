@@ -1,4 +1,4 @@
--- SQL tests for 0002_leaderboards.sql and 0007_leaderboard_autojoin.sql on plain Postgres with supabase-stub.sql.
+-- SQL tests for 0002_leaderboards.sql, 0007_leaderboard_autojoin.sql and 0010_mode_boards.sql on plain Postgres with supabase-stub.sql.
 -- Run with run.sh. Every check raises on failure; psql runs with ON_ERROR_STOP.
 \set ON_ERROR_STOP 1
 
@@ -180,6 +180,54 @@ set role service_role;
 select pg_temp.eq('expired lease is re-claimed', (select id from public.run_claim_next('w9')), '11111111-1111-1111-1111-111111111111'::uuid);
 select pg_temp.eq('attempts counted', (select attempts from public.run_submissions where id = '11111111-1111-1111-1111-111111111111'), 2::smallint);
 select pg_temp.eq('exhausted job is an error', (select status from public.run_submissions where id = '22222222-2222-2222-2222-222222222222'), 'error');
+
+-- ---- mode and team boards (0010) -------------------------------------------------------------
+reset role;
+delete from public.run_submissions;
+update public.leaderboard_players set banned = false;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select pg_temp.eq('defense is a ranked mode', (public.run_submit(pg_temp.tape(20), pg_temp.claim('defense', 'failure')))->>'status', 'queued');
+select pg_temp.eq('team size 1 to 4', (public.run_submit(pg_temp.tape(21), pg_temp.claim('survival', 'failure') || '{"team_size":5}'))->>'reason', 'bad-claim');
+select pg_temp.eq('team size 2 accepted', (public.run_submit(pg_temp.tape(22), pg_temp.claim('survival', 'failure') || '{"team_size":2}'))->>'status', 'queued');
+
+reset role;
+delete from public.run_submissions;
+insert into public.run_submissions (id, user_id, status, tape_sha256, tape_bytes, claim) values
+  ('33333333-3333-3333-3333-333333333331','00000000-0000-0000-0000-00000000000d','running','d1',10,'{}'),
+  ('33333333-3333-3333-3333-333333333332','00000000-0000-0000-0000-00000000000e','running','e1',10,'{}'),
+  ('33333333-3333-3333-3333-333333333333','00000000-0000-0000-0000-00000000000b','running','b1',10,'{}'),
+  ('33333333-3333-3333-3333-333333333334','00000000-0000-0000-0000-00000000000b','running','b2',10,'{}'),
+  ('33333333-3333-3333-3333-333333333335','00000000-0000-0000-0000-00000000000d','running','d2',10,'{}');
+set role service_role;
+create or replace function pg_temp.res(mode text, score int, team int, hash text) returns jsonb language sql as $$
+  select jsonb_build_object('mode', mode, 'creature_id', 'emberling', 'difficulty', 'Normal', 'map_id', '',
+    'content_version', 'm3-1', 'outcome', 'failure', 'run_time_s', 400, 'score', score, 'total_kills', 50,
+    'player_level', 9, 'team_size', team, 'final_hash', hash, 'seed', '7')
+$$;
+-- D and E played one two-player run; B played another two-player run and a defense run alone.
+select pg_temp.eq('team run, d', (public.run_complete('33333333-3333-3333-3333-333333333331', 'verified', null, pg_temp.res('survival', 2000, 2, 'aaaaaaaaaaaaaaaa')))->>'status', 'verified');
+select pg_temp.eq('team run, e', (public.run_complete('33333333-3333-3333-3333-333333333332', 'verified', null, pg_temp.res('survival', 2000, 2, 'aaaaaaaaaaaaaaaa')))->>'status', 'verified');
+select pg_temp.eq('team run, b', (public.run_complete('33333333-3333-3333-3333-333333333333', 'verified', null, pg_temp.res('survival', 2500, 2, 'bbbbbbbbbbbbbbbb')))->>'status', 'verified');
+select pg_temp.eq('defense run, b', (public.run_complete('33333333-3333-3333-3333-333333333334', 'verified', null, pg_temp.res('defense', 700, 1, 'cccccccccccccccc')))->>'status', 'verified');
+select pg_temp.eq('a team size of 5 is not ranked', (public.run_complete('33333333-3333-3333-3333-333333333335', 'verified', null, pg_temp.res('defense', 900, 5, 'dddddddddddddddd')))->>'status', 'rejected');
+
+reset role; set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.eq('a team board has one row per run', (select string_agg(display_name || ':' || rank, ',' order by rank) from public.leaderboard_top('survival','emberling','Normal','m3-1', '', 50, 0, 2)), '小明:1,Player 000000 · Player 0000000:2');
+select pg_temp.eq('the solo board is unchanged', (select string_agg(display_name, ',' order by rank) from public.leaderboard_top('survival','emberling','Normal','m3-1')), '小明,Alice,Carol');
+select pg_temp.eq('defense board', (select string_agg(display_name || ':' || value, ',' order by rank) from public.leaderboard_top('defense','emberling','Normal','m3-1')), '小明:700');
+select pg_temp.eq('team size is clamped', (select count(*) from public.leaderboard_top('survival','emberling','Normal','m3-1', '', 50, 0, 9)), 0::bigint);
+do $$ begin
+  begin perform * from public.leaderboard_board('survival','emberling','Normal','m3-1','',2); raise exception 'board callable';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role; set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
+select pg_temp.eq('my team rank', (select rank from public.leaderboard_my_rank('survival','emberling','Normal','m3-1', '', 2)), 2::bigint);
+select pg_temp.eq('is_me on a team row', (select rank from public.leaderboard_top('survival','emberling','Normal','m3-1', '', 50, 0, 2) where is_me), 2::bigint);
+select pg_temp.eq('no solo rank', (select count(*) from public.leaderboard_my_rank('survival','emberling','Normal','m3-1')), 0::bigint);
+reset role;
 
 -- ---- delete ---------------------------------------------------------------------------------
 reset role;

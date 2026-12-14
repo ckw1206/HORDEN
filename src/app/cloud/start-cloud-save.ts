@@ -5,13 +5,14 @@
 
 import { createSupabaseClient, readCloudConfig, type CloudSaveStore } from "@/services/cloud";
 import { CHARACTER_DEFS } from "@/content/creatures";
+import { MAP_DEFS } from "@/content/maps";
 import { CONTENT_VERSION } from "@/content/registry";
 import type { Locale } from "@/ui/root/kit";
 import { createCloudController, type CloudController } from "./cloud-controller";
 import { createCoopController } from "../coop";
 import { createChatController } from "../chat";
 import { createSocialController } from "../social";
-import { boardHeroes, createLeaderboardController } from "./leaderboard-controller";
+import { boardHeroes, boardMaps, createLeaderboardController } from "./leaderboard-controller";
 
 const DEVICE_KEY = "horden-device-id";
 
@@ -77,6 +78,7 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
     client,
     contentVersion: CONTENT_VERSION,
     heroes: boardHeroes(CHARACTER_DEFS),
+    maps: boardMaps(MAP_DEFS),
     locale: deps.locale,
     notify: deps.notify,
     log: (entry) => console.warn("[leaderboard]", entry),

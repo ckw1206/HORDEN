@@ -146,6 +146,7 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       tree: "camp",
       statistics: "camp",
       history: "camp",
+      leaderboard: "camp",
       settings: "camp",
       run: null,
     });
@@ -164,7 +165,7 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
     }
   });
 
-  it("R-15.15: the hub has seven tabs and no Laboratory (08 §2)", () => {
+  it("R-15.15: the hub has eight tabs, Leaderboard among them, and no Laboratory (08 §2, D-706)", () => {
     expect(HUB_TABS).toEqual([
       "camp",
       "collection",
@@ -172,6 +173,7 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       "tree",
       "statistics",
       "history",
+      "leaderboard",
       "settings",
     ]);
   });
@@ -189,6 +191,7 @@ describe("hub store: tabs (08 §2.2, UI v2 §6)", () => {
       "tree",
       "statistics",
       "history",
+      "leaderboard",
       "settings",
       "camp",
     ]);

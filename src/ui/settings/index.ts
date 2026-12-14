@@ -59,20 +59,23 @@ export type {
 } from "./cloud-view";
 export {
   LeaderboardNamePrompt,
-  LeaderboardRows,
+  LeaderboardPage,
+  teamLabel,
   formatClearTime,
   STATUS_KEY as SUBMISSION_STATUS_KEY,
 } from "./leaderboard-panel";
 export { LEADERBOARD_CATALOG, leaderboardStrings } from "./leaderboard-strings";
 export type { LeaderboardStrings } from "./leaderboard-strings";
-export { LEADERBOARD_IDLE_STATE } from "./leaderboard-view";
+export { BOARD_TEAM_SIZES, LEADERBOARD_IDLE_STATE } from "./leaderboard-view";
 export type {
   BoardDifficulty,
   BoardHero,
   BoardLoad,
+  BoardMap,
   BoardMode,
   BoardRowView,
   BoardSelection,
+  BoardTeamSize,
   LeaderboardMessage,
   LeaderboardPort,
   LeaderboardUiState,
