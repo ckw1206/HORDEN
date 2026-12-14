@@ -3632,3 +3632,15 @@
 - **Sources:** the owner's spec sheet; skeleton and clips from the CC0 Quaternius packs, as for the heroes (`public/assets/models/characters/SOURCES.md`).
 - **Not built:** her own clips (she uses the heroes'); the altar's tiers no longer show on her (the halo that grew with them is gone).
 - **Reversal:** revert the commits.
+
+## D-699: The player-class triangle cap is raised to the goddess size
+
+- **Source:** the owner.
+- **Decision (rule `R-27.5`):** `MODEL_PLAYER_TRIANGLES_MAX` rises, superseding the cap of D-552, so a higher-detail hero model (the Mage) fits. Every other `R-27.5` limit is unchanged: no authored textures, palette-slot materials, the bone cap.
+- **Not measured:** the frame cost of a hero at the new cap. The shipped class files are unchanged.
+
+## D-700: The Mage keeps her texture and carries her staff as a separate file
+
+- **Source:** the owner.
+- **Decision (rules `R-27.5`, `R-27.16`):** the Mage is the textured mesh made from the owner's sheet, on the hero skeleton and clips (`tools/models/mage_sheet.py`). She keeps one 2048² base-colour image, lit by the toon ramp and rim; no metalness, roughness or normal map ships. Every other model stays texture-free. Her eyes and fingers are painted and modelled coarsely by the source mesh, so the eye-slot and finger-triangle checks do not apply to her. Her file's size ceiling is 1.5 MB. Her staff is its own file (`mage-staff.glb`, `tools/models/mage_staff.py`), hung from `hand_r` at load across the palm, gem forward. Her staff arm holds its idle pose through every movement clip, and her `attack` and `cast` clips are written by `mage_sheet.py` (`STAFF_KEYS`) so the staff delivers both.
+- **Not measured:** frame cost and texture memory in a run.

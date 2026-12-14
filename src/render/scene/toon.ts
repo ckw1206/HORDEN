@@ -20,6 +20,7 @@ import {
   RedFormat,
   UnsignedByteType,
   type WebGLProgramParametersWithUniforms,
+  type Texture,
 } from "three";
 import { EMISSIVE_GAIN } from "@/render/materials";
 import { LIGHT_CONFIG } from "./scene-config";
@@ -166,9 +167,11 @@ export function createCharacterToonMaterial(
   gradientMap: DataTexture,
   color: Color,
   emissive: Color,
+  map: Texture | null = null,
 ): MeshToonMaterial {
   const material = new MeshToonMaterial({
     color,
+    map,
     emissive: emissive.clone().multiplyScalar(EMISSIVE_GAIN),
     gradientMap,
   });

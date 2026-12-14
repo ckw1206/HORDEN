@@ -1,3 +1,4 @@
+import "../../../setup/images";
 import { readFileSync } from "node:fs";
 import { BoxGeometry, ShaderLib, SkinnedMesh } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -42,6 +43,9 @@ function triangles(mesh: SkinnedMesh): [number, number, number][] {
     out.push([index.getX(t), index.getX(t + 1), index.getX(t + 2)]);
   return out;
 }
+
+/** Built from a textured mesh: its eyes and fingers are painted, not modelled (R-27.5's exception). */
+const TEXTURED = "mage";
 
 describe.each(CLASSES)("%s detail (D-552)", (id) => {
   it("R-27.5: the triangle count is under MODEL_PLAYER_TRIANGLES_MAX", async () => {
@@ -109,58 +113,67 @@ describe.each(CLASSES)("%s detail (D-552)", (id) => {
     expect(folded).toBe(0);
   });
 
-  it("R-27.16: every outline direction is at most one unit long, and the eyes and eyebrows take none", async () => {
-    const zeroed = new Set<string>();
-    for (const mesh of await meshesOf(id)) {
-      const o = mesh.geometry.getAttribute("_outline");
-      for (let i = 0; i < o.count; i += 1)
-        expect(Math.hypot(o.getX(i), o.getY(i), o.getZ(i))).toBeLessThanOrEqual(1.0001);
-      if (slotName(mesh) === "slot_eye" || slotName(mesh) === BROW_SLOT[id]) {
-        zeroed.add(slotName(mesh));
-        expect(o.count, `${id} ${slotName(mesh)}`).toBeGreaterThan(0);
+  it.skipIf(id === TEXTURED)(
+    "R-27.16: every outline direction is at most one unit long, and the eyes and eyebrows take none",
+    async () => {
+      const zeroed = new Set<string>();
+      for (const mesh of await meshesOf(id)) {
+        const o = mesh.geometry.getAttribute("_outline");
         for (let i = 0; i < o.count; i += 1)
-          expect(Math.hypot(o.getX(i), o.getY(i), o.getZ(i))).toBe(0);
+          expect(Math.hypot(o.getX(i), o.getY(i), o.getZ(i))).toBeLessThanOrEqual(1.0001);
+        if (slotName(mesh) === "slot_eye" || slotName(mesh) === BROW_SLOT[id]) {
+          zeroed.add(slotName(mesh));
+          expect(o.count, `${id} ${slotName(mesh)}`).toBeGreaterThan(0);
+          for (let i = 0; i < o.count; i += 1)
+            expect(Math.hypot(o.getX(i), o.getY(i), o.getZ(i))).toBe(0);
+        }
       }
-    }
-    expect([...zeroed].sort()).toEqual(["slot_eye", BROW_SLOT[id]].sort());
-  });
+      expect([...zeroed].sort()).toEqual(["slot_eye", BROW_SLOT[id]].sort());
+    },
+  );
 
-  it("R-27.16: the eyes are painted white, iris and pupil (palette slots, no texture)", async () => {
-    const names = new Set((await meshesOf(id)).map((m) => (m.material as { name: string }).name));
-    expect(names.has("slot_eye_white")).toBe(true);
-    expect(names.has("slot_eye")).toBe(true);
-    const white = (await meshesOf(id)).find(
-      (m) => (m.material as { name: string }).name === "slot_eye_white",
-    )!;
-    expect(triangles(white).length).toBeGreaterThan(30);
-  });
+  it.skipIf(id === TEXTURED)(
+    "R-27.16: the eyes are painted white, iris and pupil (palette slots, no texture)",
+    async () => {
+      const names = new Set((await meshesOf(id)).map((m) => (m.material as { name: string }).name));
+      expect(names.has("slot_eye_white")).toBe(true);
+      expect(names.has("slot_eye")).toBe(true);
+      const white = (await meshesOf(id)).find(
+        (m) => (m.material as { name: string }).name === "slot_eye_white",
+      )!;
+      expect(triangles(white).length).toBeGreaterThan(30);
+    },
+  );
 
-  it("R-27.16: each hand keeps at least BUILD_FINGER_TRIS_MIN triangles bound mainly to its finger bones", async () => {
-    const perSide = { l: 0, r: 0 };
-    for (const mesh of await meshesOf(id)) {
-      const bones = mesh.skeleton.bones.map((b) => b.name);
-      const si = mesh.geometry.getAttribute("skinIndex");
-      const sw = mesh.geometry.getAttribute("skinWeight");
-      /** "l" or "r" when the vertex's heaviest bone is a finger bone of that hand and holds over half of it. */
-      const finger = (i: number): string | null => {
-        let best = 0;
-        for (let k = 1; k < 4; k += 1)
-          if (sw.getComponent(i, k) > sw.getComponent(i, best)) best = k;
-        const name = bones[si.getComponent(i, best)]!;
-        return sw.getComponent(i, best) > 0.5 &&
-          /^(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(name)
-          ? name.slice(-1)
-          : null;
-      };
-      for (const [a, b, c] of triangles(mesh)) {
-        const hand = finger(a);
-        if (hand !== null && hand === finger(b) && hand === finger(c))
-          perSide[hand as "l" | "r"] += 1;
+  it.skipIf(id === TEXTURED)(
+    "R-27.16: each hand keeps at least BUILD_FINGER_TRIS_MIN triangles bound mainly to its finger bones",
+    async () => {
+      const perSide = { l: 0, r: 0 };
+      for (const mesh of await meshesOf(id)) {
+        const bones = mesh.skeleton.bones.map((b) => b.name);
+        const si = mesh.geometry.getAttribute("skinIndex");
+        const sw = mesh.geometry.getAttribute("skinWeight");
+        /** "l" or "r" when the vertex's heaviest bone is a finger bone of that hand and holds over half of it. */
+        const finger = (i: number): string | null => {
+          let best = 0;
+          for (let k = 1; k < 4; k += 1)
+            if (sw.getComponent(i, k) > sw.getComponent(i, best)) best = k;
+          const name = bones[si.getComponent(i, best)]!;
+          return sw.getComponent(i, best) > 0.5 &&
+            /^(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(name)
+            ? name.slice(-1)
+            : null;
+        };
+        for (const [a, b, c] of triangles(mesh)) {
+          const hand = finger(a);
+          if (hand !== null && hand === finger(b) && hand === finger(c))
+            perSide[hand as "l" | "r"] += 1;
+        }
       }
-    }
-    expect(perSide.l).toBeGreaterThanOrEqual(rule("BUILD_FINGER_TRIS_MIN"));
-    expect(perSide.r).toBeGreaterThanOrEqual(rule("BUILD_FINGER_TRIS_MIN"));
-  });
+      expect(perSide.l).toBeGreaterThanOrEqual(rule("BUILD_FINGER_TRIS_MIN"));
+      expect(perSide.r).toBeGreaterThanOrEqual(rule("BUILD_FINGER_TRIS_MIN"));
+    },
+  );
 });
 
 describe("the Warrior's shield arm (D-552)", () => {

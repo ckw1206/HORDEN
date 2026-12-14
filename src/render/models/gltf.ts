@@ -27,6 +27,7 @@ import {
   type Mesh,
   type Object3D,
   type SkinnedMesh,
+  Vector3,
 } from "three";
 import { applyPropFlip, propFlipOf } from "./gltf-fixups";
 import {
@@ -177,11 +178,16 @@ export function validateGltfCharacter(
       `${summary.materialCount} materials exceed ${MODEL_GLTF_MATERIALS_MAX}`,
     );
   }
-  for (const [field, count] of [
-    ["images", summary.imageCount],
-    ["textures", summary.textureCount],
-    ["samplers", summary.samplerCount],
-  ] as const) {
+  const textured = TEXTURED_MODELS.has(
+    context.file.slice(context.file.lastIndexOf("/") + 1).replace(/\.glb$/, ""),
+  );
+  for (const [field, count] of textured
+    ? []
+    : ([
+        ["images", summary.imageCount],
+        ["textures", summary.textureCount],
+        ["samplers", summary.samplerCount],
+      ] as const)) {
     if (count !== undefined && count > 0) {
       fail(field, "R-27.5", `${count} ${field}: a model has no authored textures`);
     }
@@ -221,12 +227,46 @@ export function validateGltfCharacter(
   return out;
 }
 
+/** The models that keep an authored base-colour image (`R-27.5`'s exception), by file name. */
+export const TEXTURED_MODELS: ReadonlySet<string> = new Set(["mage"]);
+
 /** A loaded, validated character. */
 export interface LoadedCharacter {
   readonly gltf: LoadedGltf;
   readonly summary: GltfSummary;
   /** The file's size as fetched, bytes; absent for a model that was not loaded from a file. */
   readonly bytes?: number;
+}
+
+/** A weapon that ships as its own file and is carried by one bone of a class model (`23` §8). */
+export interface HeldProp {
+  /** The prop's file, beside the class file. */
+  readonly file: string;
+  readonly bone: string;
+  /** The grip in the bone's own frame (`Y` along the bone), metres. */
+  readonly grip: readonly [number, number, number];
+  /** The direction the prop's own `+Y` (its head) takes in that frame. */
+  readonly up: readonly [number, number, number];
+}
+
+/** The held props by class file name. */
+export const HELD_PROPS: Readonly<Record<string, HeldProp>> = {
+  // across the palm, so the gem points forward from a hanging arm (`tools/models/mage_sheet.py`)
+  "mage.glb": { file: "mage-staff.glb", bone: "hand_r", grip: [0, 0.06, 0], up: [0.2, 0, 0.98] },
+};
+
+/**
+ * Put `prop` in `character`'s hand: its own `+Y` (the file's up) runs along `held.up` in the bone's
+ * frame. Throws when the model has no such bone.
+ */
+export function attachHeldProp(character: Object3D, prop: Object3D, held: HeldProp): void {
+  const bone = character.getObjectByName(held.bone);
+  if (bone === undefined) {
+    throw new Error(`render/models: no bone "${held.bone}" to carry "${held.file}" (23 §8)`);
+  }
+  prop.position.set(...held.grip);
+  prop.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...held.up).normalize());
+  bone.add(prop);
 }
 
 /**
@@ -238,7 +278,14 @@ export async function loadCharacterGltf(url: string, role: GltfRole): Promise<Lo
   const buffer = (await new FileLoader()
     .setResponseType("arraybuffer")
     .loadAsync(url)) as ArrayBuffer;
-  return parseCharacterGltf(buffer, url, role);
+  const character = await parseCharacterGltf(buffer, url, role);
+  const name = url.slice(url.lastIndexOf("/") + 1);
+  const held = role === "hero" ? HELD_PROPS[name] : undefined;
+  if (held !== undefined) {
+    const prop = await loadGltfAsset(url.slice(0, url.length - name.length) + held.file);
+    attachHeldProp(character.gltf.scene, prop.scene, held);
+  }
+  return character;
 }
 
 /**

@@ -51,7 +51,7 @@ export const MODEL_BONES_HERO_MAX = 80;
 export const MODEL_PIVOT_TOL_M = 0.05;
 export const MODEL_FOOT_TOL_M = 0.06;
 export const MODEL_GLTF_MATERIALS_MAX = 10;
-export const MODEL_PLAYER_TRIANGLES_MAX = 9500;
+export const MODEL_PLAYER_TRIANGLES_MAX = 25000;
 /** `R-27.5`: Solenne, the vigil's goddess, one figure per run (`09` §11.3's boss row). */
 export const MODEL_GODDESS_TRIANGLES_MAX = 25000;
 export const MODEL_LOOT_TRIANGLES_MAX = 300;

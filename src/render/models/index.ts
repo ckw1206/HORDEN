@@ -81,6 +81,8 @@ export {
   cloneCharacter,
   loadCharacterGltf,
   parseCharacterGltf,
+  attachHeldProp,
+  HELD_PROPS,
   loadGltfAsset,
   summarizeGltf,
   validateGltfCharacter,
