@@ -30,6 +30,8 @@ import {
   buildArmoryView,
   FILTER_ALL,
   type ArmoryActionView,
+  type ArmoryGlyphPanel,
+  type ArmoryGlyphView,
   type ArmoryChip,
   type ArmoryLineView,
   type ArmoryView,
@@ -54,6 +56,10 @@ export interface ArmoryActions {
   readonly onSalvage: (uid: number, confirm: boolean) => void;
   readonly onConfirmSalvage: (uid: number) => void;
   readonly onCancelSalvage: () => void;
+  /** `R-23.40` — socket a glyph in weapon `itemUid`, or take it out with `null`. */
+  readonly onSocketGlyph?: (glyphUid: number, itemUid: number | null) => void;
+  readonly onFuseGlyph?: (glyphUid: number) => void;
+  readonly onRerollGlyph?: (glyphUid: number) => void;
 }
 
 export interface ArmoryViewProps {
@@ -174,6 +180,78 @@ function Action(props: {
         <span className="hz-armory-reason" data-testid={`armory-${props.id}-reason`}>
           {props.action.reason}
         </span>
+      )}
+    </div>
+  );
+}
+
+/** One glyph with its Socket or Remove, Fuse and Reroll controls (`R-23.40`, `R-23.41`). */
+function GlyphRow(props: {
+  readonly glyph: ArmoryGlyphView;
+  readonly pending: boolean;
+  readonly actions: ArmoryActions;
+}) {
+  const { glyph, pending, actions } = props;
+  return (
+    <li className="hz-armory-glyph" data-testid={`armory-glyph-${glyph.uid}`}>
+      <span className="hz-armory-itemname">{glyph.name}</span>
+      <span className="hz-armory-word">{glyph.subText}</span>
+      <div className="hz-armory-glyph-actions">
+        <Action
+          id={`glyph-${glyph.uid}-place`}
+          action={glyph.place}
+          pending={pending}
+          onClick={() => actions.onSocketGlyph?.(glyph.uid, glyph.place.target)}
+        />
+        <Action
+          id={`glyph-${glyph.uid}-fuse`}
+          action={glyph.fuse}
+          pending={pending}
+          onClick={() => actions.onFuseGlyph?.(glyph.uid)}
+        />
+        <Action
+          id={`glyph-${glyph.uid}-reroll`}
+          action={glyph.reroll}
+          pending={pending}
+          onClick={() => actions.onRerollGlyph?.(glyph.uid)}
+        />
+      </div>
+    </li>
+  );
+}
+
+/** A weapon card's glyphs: the sockets and their lines, then the loose glyphs (`R-23.40`). */
+function GlyphPanel(props: {
+  readonly panel: ArmoryGlyphPanel;
+  readonly looseLabel: string;
+  readonly pending: boolean;
+  readonly actions: ArmoryActions;
+}) {
+  const { panel, pending, actions } = props;
+  return (
+    <div className="hz-armory-lines" data-testid="armory-glyphs">
+      <span className="hz-armory-label">{panel.heading}</span>
+      {panel.lines.map((line) => (
+        <p key={line.id} className="hz-armory-line" data-testid={`armory-line-${line.id}`}>
+          <span className="hz-armory-statname">{line.label}</span>
+          <span className="hz-armory-val">{line.value}</span>
+        </p>
+      ))}
+      <ul className="hz-armory-glyphs">
+        {panel.socketed.map((glyph) => (
+          <GlyphRow key={glyph.uid} glyph={glyph} pending={pending} actions={actions} />
+        ))}
+      </ul>
+      {panel.emptyText === null ? null : <p className="hz-armory-meta">{panel.emptyText}</p>}
+      {panel.loose.length === 0 ? null : (
+        <>
+          <span className="hz-armory-label">{props.looseLabel}</span>
+          <ul className="hz-armory-glyphs" data-scroll="true" data-testid="armory-glyphs-loose">
+            {panel.loose.map((glyph) => (
+              <GlyphRow key={glyph.uid} glyph={glyph} pending={pending} actions={actions} />
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
@@ -308,6 +386,10 @@ export function ArmoryTabView({
           <span className="hz-armory-chip" data-shape="round" data-testid="armory-hardened-seals">
             <i aria-hidden="true" />
             {gear.hardenedSeals} {view.hardenedSeals}
+          </span>
+          <span className="hz-armory-chip" data-shape="ink" data-testid="armory-ink">
+            <i aria-hidden="true" />
+            {gear.ink} {view.ink}
           </span>
         </p>
       </div>
@@ -531,6 +613,14 @@ export function ArmoryTabView({
                       ))}
                   </div>
                 </div>
+                {card.glyphs === null ? null : (
+                  <GlyphPanel
+                    panel={card.glyphs}
+                    looseLabel={t.glyphsLoose}
+                    pending={pending}
+                    actions={actions}
+                  />
+                )}
                 {card.maxed ? <p className="hz-armory-meta">{t.maxLevelLine}</p> : null}
                 {card.brokenText === null ? null : (
                   <p className="hz-armory-meta" data-testid="armory-broken-text">
@@ -627,6 +717,9 @@ export interface ArmoryProps {
     | "repairItem"
     | "rerollAffix"
     | "salvageItem"
+    | "socketGlyph"
+    | "fuseGlyph"
+    | "rerollGlyph"
     | "readProfile"
   >;
   readonly profile: ProfileReadModel;
@@ -689,6 +782,10 @@ export function Armory({
           confirm ? state.askSalvage() : void commit(() => state.salvage(uid)),
         onConfirmSalvage: (uid) => void commit(() => state.salvage(uid)),
         onCancelSalvage: state.cancelSalvage,
+        onSocketGlyph: (glyphUid, itemUid) =>
+          void commit(() => state.socketGlyph(glyphUid, itemUid)),
+        onFuseGlyph: (glyphUid) => void commit(() => state.fuseGlyph(glyphUid)),
+        onRerollGlyph: (glyphUid) => void commit(() => state.rerollGlyph(glyphUid)),
       }}
     />
   );

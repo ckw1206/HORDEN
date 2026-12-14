@@ -1,7 +1,7 @@
 /**
  * `ui/root/kit/gear-text` — the words every screen uses for gear rarities, the two materials
  * and gold (`20-equipment.md` §2: Common 普通, Rare 稀有, Epic 史詩, Ultimate 至臻; 金幣, 燼晶碎片,
- * 以太核心), and the two seals (R-23.37: 守衛印, 墨鐵印). One catalog, so the Armory, the HUD toast and the results Loot panel cannot name
+ * 以太核心), the two seals (R-23.37: 守衛印, 墨鐵印) and ink (R-23.41: 墨水). One catalog, so the Armory, the HUD toast and the results Loot panel cannot name
  * the same thing two ways. The zh-Hant-TW strings are drafts awaiting the owner's ratification.
  */
 
@@ -15,6 +15,7 @@ export const GEAR_TEXT_CATALOG = defineCatalog(
     mendingSigils: "Mending Sigils",
     wardenSeals: "Warden Seals",
     hardenedSeals: "Hardened Seals",
+    ink: "Ink",
     lodestone: "Lodestone",
     rarity_common: "Common",
     rarity_rare: "Rare",
@@ -28,6 +29,7 @@ export const GEAR_TEXT_CATALOG = defineCatalog(
     mendingSigils: "修復印記",
     wardenSeals: "守衛印",
     hardenedSeals: "墨鐵印",
+    ink: "墨水",
     lodestone: "磁石",
     rarity_common: "普通",
     rarity_rare: "稀有",

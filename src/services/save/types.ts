@@ -18,6 +18,7 @@
 
 import type { GraphicsQuality, UiLocale } from "@/core/contracts";
 import type { ClassId, GearRarity, GearSlot } from "@/content/keys";
+import type { BuildStatKey } from "@/content/gear";
 
 /* ------------------------------------------------------------------ *
  * §6.1 — version strings                                              *
@@ -244,6 +245,22 @@ export interface ItemRecord {
   broken: boolean;
 }
 
+/** One owned glyph (R-23.40, R-23.41; `12-save.md` §16.1). */
+export interface GlyphRecord {
+  /** Assigned at settle from `InventoryDoc.nextGlyphUid`; monotone. */
+  uid: number;
+  /** A `GLYPH_TRAITS` key. */
+  trait: BuildStatKey;
+  /** `1..GLYPH_LEVEL_MAX`. */
+  level: number;
+  /** A `GLYPH_TRAITS` key other than `trait`. */
+  sub: BuildStatKey;
+  /** R-23.41: sub-trait rerolls made so far; the next reroll's seed count. */
+  rerolls: number;
+  /** The weapon's item uid it is socketed in, or `null` when loose. */
+  socketedIn: number | null;
+}
+
 /** D9 (`12-save.md` §16.1). */
 export interface InventoryDoc {
   /** int ≥ 1; monotone. */
@@ -260,6 +277,12 @@ export interface InventoryDoc {
   wardenSeals: number;
   /** R-23.37 — Hardened Seals held; int `0..MATERIAL_STACK_MAX`. */
   hardenedSeals: number;
+  /** R-23.41 — int ≥ 1; monotone. */
+  nextGlyphUid: number;
+  /** R-23.40 — sorted by uid; loose count held to `GLYPH_CAPACITY` by the settle (R-23.41). */
+  glyphs: GlyphRecord[];
+  /** R-23.41 — ink held; int `0..MATERIAL_STACK_MAX`. */
+  ink: number;
   /** Items whose base or affix id the running content no longer knows; never shown, never counted, never written over (`12-save.md` §16.3). */
   quarantined: ItemRecord[];
 }
