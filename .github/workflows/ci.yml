@@ -74,14 +74,17 @@ jobs:
           SHA: ${{ github.sha }}
           RUN_ID: ${{ github.run_id }}
           HEAD_REF: ${{ github.head_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
           skip=false
           trap 'echo "skip=$skip" >> "$GITHUB_OUTPUT"' EXIT
+          get() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$1"; }
           # A release (release-please's pull request, or that pull request landing on main) changes only the version and the changelog, so it skips every job below (D-684).
           release=false
           if [ "$EVENT" = pull_request ]; then
             case "$HEAD_REF" in release-please--*) release=true ;; esac
-          elif [ "$EVENT" = push ] && jq -e '(.head_commit.message | startswith("chore(main): release ")) and ([.commits[] | .added[], .modified[], .removed[]] | length > 0 and all(. == "CHANGELOG.md" or . == ".release-please-manifest.json" or . == "package.json"))' "$GITHUB_EVENT_PATH" >/dev/null 2>&1; then
+          # The compare API, not the push event's own file lists (which missed the v0.3.0 release), names the files the push changed.
+          elif [ "$EVENT" = push ] && get "$REPO_API/compare/$BEFORE...$SHA" 2>/dev/null | jq -e '(.commits[-1].commit.message | startswith("chore(main): release ")) and ([.files[].filename] | length > 0 and all(. == "CHANGELOG.md" or . == ".release-please-manifest.json" or . == "package.json"))' >/dev/null 2>&1; then
             release=true
           fi
           if [ "$release" = true ]; then
@@ -94,7 +97,6 @@ jobs:
             echo "::warning::curl or jq is missing; running every job."
             exit 0
           fi
-          get() { curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$1"; }
           # Candidates: this SHA, and the head of each merged pull request that landed it whose tree is this commit's tree (D-600). An up-to-date pull request lands exactly the tree its run tested, whatever the merge method, so its run stands in for this push.
           tree() { get "$REPO_API/git/commits/$1" | jq -r '.tree.sha'; }
           shas=$SHA
