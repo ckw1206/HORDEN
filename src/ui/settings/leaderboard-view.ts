@@ -1,16 +1,30 @@
 /**
- * `ui/settings/leaderboard-view` — the leaderboard panel's view model (`17-backend-and-services.md`
- * §15.6). The UI knows only this port; `app/cloud` implements it over the cloud client, so no UI
+ * `ui/settings/leaderboard-view` — the Leaderboard page's view model (`17-backend-and-services.md`
+ * §15.6, D-706). The UI knows only this port; `app/cloud` implements it over the cloud client, so no UI
  * module imports a service.
  */
 
-export type BoardMode = "classic" | "survival";
+export type BoardMode = "classic" | "survival" | "defense";
 export type BoardDifficulty = "Easy" | "Normal" | "Hard";
+
+/** Players in a ranked run: a solo board and one board per co-op team size. */
+export const BOARD_TEAM_SIZES = [1, 2, 3, 4] as const;
+export type BoardTeamSize = (typeof BOARD_TEAM_SIZES)[number];
 
 export interface BoardSelection {
   readonly mode: BoardMode;
-  readonly creatureId: string;
+  readonly teamSize: BoardTeamSize;
   readonly difficulty: BoardDifficulty;
+  /** `""` is the default map. */
+  readonly mapId: string;
+  readonly creatureId: string;
+}
+
+/** A map the boards are split by. */
+export interface BoardMap {
+  readonly id: string;
+  readonly name: string;
+  readonly nameZhHant: string;
 }
 
 export interface BoardHero {
@@ -21,8 +35,9 @@ export interface BoardHero {
 
 export interface BoardRowView {
   readonly rank: number;
+  /** The player, or on a team board every member of the run, joined. */
   readonly name: string;
-  /** Classic: seconds. Survival: score. */
+  /** Classic: seconds. Survival and defense: score. */
   readonly value: number;
   readonly kills: number;
   readonly level: number;
@@ -30,7 +45,8 @@ export interface BoardRowView {
   readonly isMe: boolean;
 }
 
-export type BoardLoad = "idle" | "loading" | "error";
+/** `unavailable`: the server has no goddess or team boards yet (before migration 0010). */
+export type BoardLoad = "idle" | "loading" | "error" | "unavailable";
 
 export type SubmissionView = "queued" | "verified" | "rejected" | "stale" | "error";
 
@@ -56,6 +72,7 @@ export interface LeaderboardUiState {
   readonly busy: boolean;
   readonly message: LeaderboardMessage | null;
   readonly heroes: readonly BoardHero[];
+  readonly maps: readonly BoardMap[];
   readonly selection: BoardSelection;
   readonly load: BoardLoad;
   readonly rows: readonly BoardRowView[];
@@ -83,7 +100,8 @@ export const LEADERBOARD_IDLE_STATE: LeaderboardUiState = {
   busy: false,
   message: null,
   heroes: [],
-  selection: { mode: "survival", creatureId: "", difficulty: "Normal" },
+  maps: [],
+  selection: { mode: "survival", teamSize: 1, difficulty: "Normal", mapId: "", creatureId: "" },
   load: "idle",
   rows: [],
   mine: null,

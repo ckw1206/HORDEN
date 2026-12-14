@@ -3691,3 +3691,10 @@
 - **Names:** every Kenney file is renamed for what it plays, kept in its pack folder so each pack's licence still sits beside it (`impact/hit-light-1.ogg`, `ui/click-1.ogg`, `jingle/victory-1.ogg`); a file two cues share is named for its sound (`impact/wood-knock-1.ogg`, `impact/heavy-plate-1.ogg`, `ui/confirm-1.ogg`, `ui/chime-1.ogg`). The contents are unchanged.
 - **Not done:** the Mage's basic attack (燼火微光, `ember_mote`) was to pick between two files named fireball_1 and fireball_2; neither is in the repo or was supplied, so it keeps `cast_fire`.
 - **Reversal:** revert the commit.
+
+## D-706: Leaderboards get their own tab, goddess boards and team boards
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): a 排行榜 page of its own instead of the block in Settings > Progress, goddess mode ranked too, and boards split by mode, team size, difficulty and the like.
+- **Decision:** the boards move to a Leaderboard hub tab (`08` §4.4b) between History and Settings; Settings > Progress keeps only sign-in. A board is keyed by mode, team size, hero, difficulty, map and content version (`17` §15.6). Vigil of Solenne ranks under its own mode `defense` by score; the verifier takes the mode from the tape header, since a defense run's result reports its Survival engine. Co-op runs are ranked by player count instead of refused (reversing that part of D-680); a team board shows one row per run with its members' names. Migration `0010_mode_boards.sql` carries the server side; until it is applied the client detects the old functions and keeps the solo boards only.
+- **Reversal:** revert the commit; the server side stays compatible with an older client, because `p_team_size` defaults to 1.
+

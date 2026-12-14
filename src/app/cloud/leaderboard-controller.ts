@@ -10,6 +10,7 @@
 
 import { classById } from "@/content/classes";
 import type { CharacterDef } from "@/content/creatures";
+import { DEFAULT_MAP_ID, type MapDef } from "@/content/maps";
 import type {
   BoardQuery,
   BoardRow,
@@ -21,7 +22,9 @@ import {
   LEADERBOARD_IDLE_STATE,
   leaderboardStrings,
   type BoardHero,
+  type BoardMap,
   type BoardSelection,
+  type BoardTeamSize,
   type LeaderboardMessage,
   type LeaderboardPort,
   type LeaderboardUiState,
@@ -42,6 +45,8 @@ export interface LeaderboardControllerDeps {
   readonly client: CloudClient;
   readonly contentVersion: string;
   readonly heroes: readonly BoardHero[];
+  /** The maps the boards are split by, default first; absent means the default map alone. */
+  readonly maps?: readonly BoardMap[];
   readonly locale: () => Locale;
   /** A one-line, non-blocking message for the player (the notices layer). */
   readonly notify: (text: string) => void;
@@ -73,8 +78,24 @@ export function boardHeroes(defs: readonly CharacterDef[]): BoardHero[] {
   });
 }
 
-/** The claim `run_submit` validates (`backend/migrations/0002_leaderboards.sql`). */
+/** The map filter: a board is keyed by map id, `""` for the default map (`R-26.1`). */
+export function boardMaps(defs: readonly MapDef[]): BoardMap[] {
+  return defs.map((def) => ({
+    id: def.id === DEFAULT_MAP_ID ? "" : def.id,
+    name: def.displayName,
+    nameZhHant: def.nameZhHant ?? def.displayName,
+  }));
+}
+
+/** Players in a run, as a board's team size. */
+function teamSizeOf(run: RecordedRun): BoardTeamSize {
+  const n = run.setup.playerCount ?? 1;
+  return n === 2 || n === 3 || n === 4 ? n : 1;
+}
+
+/** The claim `run_submit` validates (`backend/migrations/0002_leaderboards.sql`, `0010_mode_boards.sql`). */
 export function buildClaim(run: RecordedRun): Record<string, unknown> {
+  const teamSize = teamSizeOf(run);
   return {
     mode: run.setup.mode,
     difficulty: run.setup.difficulty,
@@ -87,14 +108,17 @@ export function buildClaim(run: RecordedRun): Record<string, unknown> {
     final_hash: run.tape.finalHash,
     has_build: run.hasBuild,
     ...(run.setup.mapId === undefined ? {} : { map_id: run.setup.mapId }),
+    ...(teamSize === 1 ? {} : { team_size: teamSize }),
   };
 }
 
-/** Whether a finished run can ever reach a board (the server applies the same rules). */
-export function isRankable(run: RecordedRun): boolean {
+/**
+ * Whether a finished run can ever reach a board (the server applies the same rules). Goddess and
+ * co-op runs have boards from migration 0010 on (D-706); `modeBoards` says whether it is applied.
+ */
+export function isRankable(run: RecordedRun, modeBoards = true): boolean {
   if (run.setup.challengeId !== undefined) return false;
-  // D-682: a goddess defense run is not replay-verified by the server yet; it has no board.
-  if (run.setup.mode === "defense") return false;
+  if (!modeBoards && (run.setup.mode === "defense" || teamSizeOf(run) !== 1)) return false;
   const outcome = run.result.outcome;
   if (run.setup.mode === "classic") return outcome === "victory";
   return outcome === "victory" || outcome === "failure";
@@ -129,8 +153,12 @@ export function createLeaderboardController(
   let state: LeaderboardUiState = {
     ...LEADERBOARD_IDLE_STATE,
     heroes: deps.heroes,
+    maps: deps.maps ?? [],
     selection: { ...LEADERBOARD_IDLE_STATE.selection, creatureId: deps.heroes[0]?.id ?? "" },
   };
+  /** Migration 0009 applied: goddess and team boards exist. Asked once; a failed ask says no. */
+  const modeBoards = (): Promise<boolean> =>
+    lb?.hasModeBoards === undefined ? Promise.resolve(true) : lb.hasModeBoards().catch(() => false);
   let boardSeq = 0;
 
   function set(patch: Partial<LeaderboardUiState>): void {
@@ -144,6 +172,8 @@ export function createLeaderboardController(
     creatureId: sel.creatureId,
     difficulty: sel.difficulty,
     contentVersion: deps.contentVersion,
+    mapId: sel.mapId,
+    teamSize: sel.teamSize,
   });
 
   const rowView = (r: BoardRow) => ({
@@ -159,7 +189,7 @@ export function createLeaderboardController(
   const submissionView = (s: MySubmission): SubmissionRowView => ({
     id: s.id,
     status: viewStatus(s.status),
-    mode: s.mode === "classic" ? "classic" : "survival",
+    mode: s.mode === "classic" || s.mode === "defense" ? s.mode : "survival",
     creatureId: s.creatureId,
     value: s.mode === "classic" ? s.runTimeS : s.score,
     reason: s.reason,
@@ -171,6 +201,10 @@ export function createLeaderboardController(
     const q = query(state.selection);
     set({ load: "loading" });
     try {
+      if ((q.mode === "defense" || q.teamSize !== 1) && !(await modeBoards())) {
+        if (seq === boardSeq) set({ load: "unavailable", rows: [], mine: null });
+        return;
+      }
       const [rows, mine] = await Promise.all([
         lb.top(q, BOARD_PAGE, 0),
         state.signedIn ? lb.myRank(q).catch(() => null) : Promise.resolve(null),
@@ -221,10 +255,12 @@ export function createLeaderboardController(
 
   /** The run's own board: its verdict lands there. */
   const runBoard = (run: RecordedRun): BoardQuery => ({
-    mode: run.setup.mode === "classic" ? "classic" : "survival",
+    mode: run.setup.mode,
     creatureId: run.setup.creatureId,
     difficulty: run.setup.difficulty,
     contentVersion: run.contentVersion,
+    mapId: run.setup.mapId ?? "",
+    teamSize: teamSizeOf(run),
   });
 
   /** Report a verdict; a verified run also reports the player's place on the run's board. */
@@ -366,7 +402,9 @@ export function createLeaderboardController(
       if (lb === undefined || disposed) return;
       if (!state.signedIn || state.displayName === null) return;
       if (!isRankable(run)) return;
-      void submit(run, onRank);
+      void modeBoards().then((ready) => {
+        if (!disposed && isRankable(run, ready)) void submit(run, onRank);
+      });
     },
     dispose() {
       disposed = true;

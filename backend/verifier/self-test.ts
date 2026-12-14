@@ -21,7 +21,7 @@ export interface RecordOptions {
   readonly idle?: boolean;
   /** End the run by abandoning it after the bot's ticks (never ranked). */
   readonly abandon?: boolean;
-  readonly mode?: "classic" | "survival";
+  readonly mode?: "classic" | "survival" | "defense";
 }
 
 /** Record a bot run into a tape and the claim an honest client would send with it. */

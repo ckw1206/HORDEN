@@ -42,18 +42,24 @@ export type ProfileResult =
       readonly reason: "bad-name" | "name-taken" | "rate-limited" | "unauthenticated" | "unknown";
     };
 
-/** One board: a mode, a hero, a difficulty and the content version the run was played against. */
+/**
+ * One board: a mode, a hero, a difficulty, a map, a team size and the content version the run was
+ * played against (`17` §15.6, D-706). The map is `""` for the default map.
+ */
 export interface BoardQuery {
-  readonly mode: "classic" | "survival";
+  readonly mode: "classic" | "survival" | "defense";
   readonly creatureId: string;
   readonly difficulty: "Easy" | "Normal" | "Hard";
   readonly contentVersion: string;
+  readonly mapId: string;
+  /** Players in the run, 1 to 4. */
+  readonly teamSize: number;
 }
 
 export interface BoardRow {
   readonly rank: number;
   readonly displayName: string;
-  /** Classic: seconds (lower wins). Survival: score (higher wins). */
+  /** Classic: seconds (lower wins). Survival and defense: score (higher wins). */
   readonly value: number;
   readonly runTimeS: number;
   readonly score: number;
@@ -93,6 +99,11 @@ export interface LeaderboardClient {
   top(query: BoardQuery, limit: number, offset: number): Promise<BoardRow[]>;
   /** The caller's own row on a board, even outside the page shown; `null` when they have none. */
   myRank(query: BoardQuery): Promise<{ rank: number; value: number } | null>;
+  /**
+   * False while the server predates migration 0010: it has only solo Classic and Survival boards,
+   * and refuses goddess and team runs. Absent means true.
+   */
+  hasModeBoards?(): Promise<boolean>;
 }
 
 export interface CloudSession {

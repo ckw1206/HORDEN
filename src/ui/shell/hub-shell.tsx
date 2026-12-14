@@ -49,6 +49,7 @@ import {
   appliedUiScale,
   CloudConflictDialog,
   LeaderboardNamePrompt,
+  LeaderboardPage,
   type CloudPort,
 } from "../settings";
 import type { SettingsStore } from "../store/settings-store";
@@ -283,6 +284,7 @@ export function HubScreens({
         <StatisticsScreen statistics={state.profile.statistics} locale={locale} cloud={cloud} />
       ) : null}
       {tab === "history" ? <RunHistory port={port} locale={locale} /> : null}
+      {tab === "leaderboard" ? <LeaderboardPage port={cloud?.leaderboard} locale={locale} /> : null}
       {cloud === undefined ? null : <CloudConflictDialog port={cloud} locale={locale} />}
       {cloud?.leaderboard === undefined ? null : (
         <LeaderboardNamePrompt port={cloud.leaderboard} locale={locale} />

@@ -123,3 +123,9 @@ Tuning: the quotas and bitrate caps in `turnserver.conf` are generous for lockst
 
 1. Apply `migrations/0008_run_history.sql` in the SQL editor, after 0007. It lets `saves` hold the `history` record and re-creates `save_put` with `history` allowed; nothing else changes. Until it is applied, a signed-in player's history stays on the device and its uploads are refused.
 2. `backend/test/run.sh` also runs `saves.test.sql`.
+
+## Boards by mode and team size (D-706)
+
+1. Apply `migrations/0010_mode_boards.sql` in the SQL editor, after 0009. It adds a team size (1 to 4) and a run key to `leaderboard_entries` and makes the team size part of each board, lets `defense` (the goddess mode) be submitted and ranked by score, re-creates `run_submit` and `run_complete` to accept both, and re-creates `leaderboard_top` and `leaderboard_my_rank` with a `p_team_size` argument (default 1), where a team board lists one row per run with its members' names. Existing entries become solo entries; no row is deleted.
+2. Release the verifier image from the same change: it now ranks goddess runs under `defense` and co-op runs by player count instead of refusing them.
+3. Until 0010 is applied, the game keeps the solo Classic and Survival boards working, shows the goddess and team boards as not open yet, and does not submit goddess or co-op runs.

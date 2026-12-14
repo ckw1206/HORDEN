@@ -139,8 +139,6 @@ export async function verifySubmission(
     return { verdict: "stale", reason: "content-version", result: null };
   }
   if (h.challengeId !== undefined) return reject("not-ranked");
-  // Co-op runs are not ranked: a team's score is not one player's (D-680).
-  if (h.playerCount !== undefined && h.playerCount !== 1) return reject("not-ranked");
   const creature = CHARACTER_DEFS.find((c) => c.id === h.creatureId);
   if (creature === undefined) return reject("bad-setup");
   if (!gearLegal(h, creature.classId) || !treeAllocationLegal(creature.classId, h.nodes)) {
@@ -197,7 +195,10 @@ export async function verifySubmission(
     verdict: "verified",
     reason: null,
     result: {
-      mode: r.mode,
+      // The tape's own mode: a defense run's `RunResult.mode` is its engine mode, Survival (D-682).
+      mode: h.mode,
+      // A co-op run goes on its team size's board, one row per run (D-706; D-680 kept it off).
+      team_size: h.playerCount ?? 1,
       creature_id: h.creatureId,
       difficulty: h.difficulty,
       map_id: h.mapId ?? "",

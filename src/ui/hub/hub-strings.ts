@@ -24,6 +24,7 @@ export const HUB_CATALOG = defineCatalog(
     tab_tree: "Skill Tree",
     tab_statistics: "Statistics",
     tab_history: "History",
+    tab_leaderboard: "Leaderboard",
     tab_settings: "Settings",
 
     roster: "Creatures",
@@ -96,6 +97,7 @@ export const HUB_CATALOG = defineCatalog(
     tab_tree: "技能樹",
     tab_statistics: "統計",
     tab_history: "戰績",
+    tab_leaderboard: "排行榜",
     tab_settings: "設定",
 
     roster: "生物",

@@ -1,5 +1,5 @@
 /**
- * `ui/settings/leaderboard-strings` — the leaderboard copy (`17-backend-and-services.md` §15.6).
+ * `ui/settings/leaderboard-strings` — the leaderboard copy (`17-backend-and-services.md` §15.6, D-706).
  * The zh-Hant-TW strings are drafts awaiting the owner's ratification, as the settings catalog's
  * are (`DECISIONS.md` D-442).
  */
@@ -8,9 +8,12 @@ import { defineCatalog, resolveStrings, type Locale, type Strings } from "../roo
 
 export const LEADERBOARD_CATALOG = defineCatalog(
   {
-    heading: "Leaderboards",
+    heading: "Leaderboard",
+    caption: "Verified runs only",
+    offline: "Leaderboards need the online build. This copy of HORDEN plays offline.",
     help: "Runs are replayed on a server before they count, so every score on a board is checked.",
-    signInFirst: "Sign in with Google (Cloud save, above) to put your runs on the leaderboards.",
+    signInFirst:
+      "Sign in with Google in Settings, under Progress, to put your runs on the leaderboards.",
     nameHelp:
       "The name other players see next to your runs: never your email or Google name. Only finished runs that are not modified and not a Challenge are ranked.",
     nameLabel: "Display name",
@@ -18,18 +21,28 @@ export const LEADERBOARD_CATALOG = defineCatalog(
     save: "Save",
     welcomeTitle: "Your leaderboard name",
     welcomeMessage:
-      "Your finished runs now go on the leaderboards under this name. Other players see only this name, never your email or Google name. You can change it later in Settings.",
+      "Your finished runs now go on the leaderboards under this name. Other players see only this name, never your email or Google name. You can change it later on the Leaderboard page.",
     later: "Later",
     saved: "Saved.",
     badName: "Names are 2 to 16 characters and cannot contain < > & quotes or backslashes.",
     nameTaken: "That name is taken. Try another.",
     rateLimited: "You changed your name a moment ago. Try again in a few minutes.",
     failed: "That did not work. Check your connection and try again.",
+    boardPick: "Choose a board",
     boardMode: "Mode",
+    boardTeam: "Team",
+    boardMap: "Map",
     boardHero: "Hero",
     boardDifficulty: "Difficulty",
-    modeClassic: "Classic (fastest win)",
-    modeSurvival: "Survival (highest score)",
+    modeClassic: "Classic",
+    modeSurvival: "Survival",
+    modeDefense: "Vigil of Solenne",
+    teamSolo: "Solo",
+    teamPlayers: "{n} players",
+    rankClassic: "The fastest win ranks first.",
+    rankScore: "The highest score ranks first.",
+    unavailable:
+      "This board opens once the server is updated. Your solo Classic and Survival runs still rank.",
     diffEasy: "Easy",
     diffNormal: "Normal",
     diffHard: "Hard",
@@ -39,6 +52,7 @@ export const LEADERBOARD_CATALOG = defineCatalog(
     empty: "No verified runs on this board yet.",
     colRank: "#",
     colName: "Player",
+    colTeam: "Team",
     colTime: "Time",
     colScore: "Score",
     colKills: "Kills",
@@ -46,6 +60,7 @@ export const LEADERBOARD_CATALOG = defineCatalog(
     withBuild: "Equipment and tree used",
     you: "You",
     yourPlace: "Your place",
+    youHeading: "You on the boards",
     recentHeading: "Your recent runs",
     recentEmpty: "No runs submitted yet.",
     statusQueued: "Checking…",
@@ -67,8 +82,10 @@ export const LEADERBOARD_CATALOG = defineCatalog(
   },
   {
     heading: "排行榜",
+    caption: "只列入通過驗證的成績",
+    offline: "排行榜需要連線版本。這份 HORDEN 是離線遊玩版本。",
     help: "成績會先在伺服器上重播驗證才算數，所以榜上的每個分數都經過檢查。",
-    signInFirst: "請先使用 Google 登入（上方的雲端存檔），你的冒險才會列入排行榜。",
+    signInFirst: "請先在設定的「進度」中使用 Google 登入，你的冒險才會列入排行榜。",
     nameHelp:
       "其他玩家在你的成績旁看到的名字，不會顯示你的電子郵件或 Google 名稱。只有完成、未經修改且不是挑戰模式的冒險才會上榜。",
     nameLabel: "顯示名稱",
@@ -76,18 +93,27 @@ export const LEADERBOARD_CATALOG = defineCatalog(
     save: "儲存",
     welcomeTitle: "你的排行榜名稱",
     welcomeMessage:
-      "你完成的冒險會以這個名稱列入排行榜。其他玩家只會看到這個名稱，不會看到你的電子郵件或 Google 名稱。之後可以在設定中修改。",
+      "你完成的冒險會以這個名稱列入排行榜。其他玩家只會看到這個名稱，不會看到你的電子郵件或 Google 名稱。之後可以在排行榜頁面修改。",
     later: "稍後再說",
     saved: "已儲存。",
     badName: "名稱需為 2 到 16 個字，且不能包含 < > & 引號或反斜線。",
     nameTaken: "這個名稱已被使用，請換一個。",
     rateLimited: "你剛剛才改過名稱，請幾分鐘後再試。",
     failed: "沒有成功。請檢查網路連線後再試。",
+    boardPick: "選擇榜單",
     boardMode: "模式",
+    boardTeam: "人數",
+    boardMap: "地圖",
     boardHero: "英雄",
     boardDifficulty: "難度",
-    modeClassic: "經典（最快通關）",
-    modeSurvival: "生存（最高分）",
+    modeClassic: "經典",
+    modeSurvival: "生存",
+    modeDefense: "索蘭的守夜",
+    teamSolo: "單人",
+    teamPlayers: "{n} 人",
+    rankClassic: "最快通關的排第一。",
+    rankScore: "最高分的排第一。",
+    unavailable: "伺服器更新後才會開放這個榜單。你的單人經典與生存成績仍會上榜。",
     diffEasy: "簡單",
     diffNormal: "普通",
     diffHard: "困難",
@@ -97,6 +123,7 @@ export const LEADERBOARD_CATALOG = defineCatalog(
     empty: "這個榜單還沒有通過驗證的成績。",
     colRank: "名次",
     colName: "玩家",
+    colTeam: "成員",
     colTime: "時間",
     colScore: "分數",
     colKills: "擊殺",
@@ -104,6 +131,7 @@ export const LEADERBOARD_CATALOG = defineCatalog(
     withBuild: "使用了裝備與天賦樹",
     you: "你",
     yourPlace: "你的名次",
+    youHeading: "你的排行",
     recentHeading: "你最近的冒險",
     recentEmpty: "還沒有提交過冒險。",
     statusQueued: "檢查中…",

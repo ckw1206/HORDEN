@@ -1,4 +1,4 @@
-/** `app/cloud` leaderboard controller and the panel (`17` §15.5, §15.6, D-653). */
+/** `app/cloud` leaderboard controller and the Leaderboard tab (`17` §15.5, §15.6, D-653, D-706). */
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ import { CHARACTER_DEFS } from "@/content/creatures";
 import {
   formatClearTime,
   LeaderboardNamePrompt,
-  LeaderboardRows,
+  LeaderboardPage,
   LEADERBOARD_IDLE_STATE,
 } from "@/ui/settings";
 import type { LeaderboardPort, LeaderboardUiState } from "@/ui/settings";
@@ -50,7 +50,9 @@ function run(over: Partial<RecordedRun> = {}): RecordedRun {
   };
 }
 
-function harness(opts: { signedIn?: boolean; profile?: boolean; hidden?: boolean } = {}) {
+function harness(
+  opts: { signedIn?: boolean; profile?: boolean; hidden?: boolean; modeBoards?: boolean } = {},
+) {
   const timers: Array<() => void> = [];
   const notices: string[] = [];
   const submissions: MySubmission[] = [];
@@ -73,6 +75,7 @@ function harness(opts: { signedIn?: boolean; profile?: boolean; hidden?: boolean
     mySubmissions: vi.fn(async () => submissions),
     top: vi.fn(async () => rows),
     myRank: vi.fn(async () => ({ rank: 40, value: 10 })),
+    hasModeBoards: vi.fn(async () => opts.modeBoards !== false),
   } satisfies LeaderboardClient;
   const client = {
     leaderboard: lb,
@@ -129,6 +132,20 @@ describe("claim and eligibility", () => {
     expect(isRankable(classic("failure"))).toBe(false);
     expect(isRankable(classic("victory", "c1"))).toBe(false);
     expect(isRankable(run({ result: { outcome: "abandoned" } as never }))).toBe(false);
+  });
+
+  it("ranks goddess and co-op runs on their own boards, once the server has them (D-706)", () => {
+    const vigil = run({ setup: { mode: "defense", creatureId: "emberling", difficulty: "Hard" } });
+    const duo = run({
+      setup: { mode: "survival", creatureId: "emberling", difficulty: "Normal", playerCount: 2 },
+    });
+    expect(isRankable(vigil)).toBe(true);
+    expect(isRankable(duo)).toBe(true);
+    expect(isRankable(vigil, false)).toBe(false);
+    expect(isRankable(duo, false)).toBe(false);
+    expect(isRankable(run(), false)).toBe(true);
+    expect(buildClaim(duo)).toMatchObject({ team_size: 2 });
+    expect(buildClaim(run())).not.toHaveProperty("team_size");
   });
 });
 
@@ -196,6 +213,8 @@ describe("leaderboard controller", () => {
       creatureId: "emberling",
       difficulty: "Normal",
       contentVersion: "m3-1",
+      mapId: "",
+      teamSize: 1,
     });
 
     const refused = harness();
@@ -317,7 +336,14 @@ describe("leaderboard controller", () => {
     h.c.select({ mode: "classic" });
     await h.settle();
     expect(h.lb.top).toHaveBeenLastCalledWith(
-      { mode: "classic", creatureId: "emberling", difficulty: "Normal", contentVersion: "m3-1" },
+      {
+        mode: "classic",
+        creatureId: "emberling",
+        difficulty: "Normal",
+        contentVersion: "m3-1",
+        mapId: "",
+        teamSize: 1,
+      },
       25,
       0,
     );
@@ -330,6 +356,31 @@ describe("leaderboard controller", () => {
   });
 });
 
+describe("leaderboard controller before migration 0010", () => {
+  it("keeps solo boards, shows goddess and team boards as unavailable, and holds those runs", async () => {
+    const h = harness({ modeBoards: false });
+    await h.settle();
+    h.c.select({ mode: "defense" });
+    await h.settle();
+    expect(h.c.getState().load).toBe("unavailable");
+    expect(h.lb.top).not.toHaveBeenCalledWith(expect.objectContaining({ mode: "defense" }), 25, 0);
+    h.c.select({ mode: "survival", teamSize: 3 });
+    await h.settle();
+    expect(h.c.getState().load).toBe("unavailable");
+    h.c.select({ teamSize: 1 });
+    await h.settle();
+    expect(h.c.getState().load).toBe("idle");
+    h.c.offerRun(
+      run({ setup: { mode: "defense", creatureId: "emberling", difficulty: "Normal" } }),
+    );
+    await h.settle();
+    expect(h.lb.submit).not.toHaveBeenCalled();
+    h.c.offerRun(run());
+    await h.settle();
+    expect(h.lb.submit).toHaveBeenCalledTimes(1);
+  });
+});
+
 const port = (state: LeaderboardUiState): LeaderboardPort => ({
   getState: () => state,
   subscribe: () => () => undefined,
@@ -339,11 +390,11 @@ const port = (state: LeaderboardUiState): LeaderboardPort => ({
   closeNamePrompt: () => undefined,
 });
 
-describe("LeaderboardRows", () => {
+describe("LeaderboardPage", () => {
   const base: LeaderboardUiState = { ...LEADERBOARD_IDLE_STATE, heroes: HEROES };
 
   it("asks a signed-out player to sign in, but still shows the boards", () => {
-    const html = renderToStaticMarkup(<LeaderboardRows port={port(base)} locale="en-US" />);
+    const html = renderToStaticMarkup(<LeaderboardPage port={port(base)} locale="en-US" />);
     expect(html).toContain('data-testid="lb-sign-in-first"');
     expect(html).toContain('data-testid="lb-board-pick"');
     expect(html).not.toContain('data-testid="lb-name"');
@@ -351,7 +402,7 @@ describe("LeaderboardRows", () => {
 
   it("offers only the display name to a signed-in player: no join, hide, auto-submit or leave", () => {
     const html = renderToStaticMarkup(
-      <LeaderboardRows
+      <LeaderboardPage
         port={port({ ...base, signedIn: true, displayName: "Ada" })}
         locale="en-US"
       />,
@@ -367,11 +418,17 @@ describe("LeaderboardRows", () => {
 
   it("renders rows, marks the player and formats classic times", () => {
     const html = renderToStaticMarkup(
-      <LeaderboardRows
+      <LeaderboardPage
         locale="en-US"
         port={port({
           ...base,
-          selection: { mode: "classic", creatureId: "emberling", difficulty: "Normal" },
+          selection: {
+            mode: "classic",
+            teamSize: 1,
+            mapId: "",
+            creatureId: "emberling",
+            difficulty: "Normal",
+          },
           rows: [
             {
               rank: 1,
@@ -394,11 +451,61 @@ describe("LeaderboardRows", () => {
 
   it("speaks Traditional Chinese", () => {
     const html = renderToStaticMarkup(
-      <LeaderboardRows port={port({ ...base, signedIn: true })} locale="zh-Hant-TW" />,
+      <LeaderboardPage port={port({ ...base, signedIn: true })} locale="zh-Hant-TW" />,
     );
     expect(html).toContain("排行榜");
     expect(html).toContain("瑪倫（法師）");
-    expect(html).not.toContain("Leaderboards");
+    expect(html).toContain("索蘭的守夜");
+    expect(html).not.toContain("Leaderboard");
+  });
+
+  it("splits boards by mode, team size, difficulty, map and hero", () => {
+    const maps = [
+      { id: "", name: "Verdant Wilds", nameZhHant: "翠綠荒野" },
+      { id: "ashen", name: "Ashen Highlands", nameZhHant: "灰燼高地" },
+    ];
+    const html = renderToStaticMarkup(
+      <LeaderboardPage
+        locale="en-US"
+        port={port({
+          ...base,
+          maps,
+          selection: { ...base.selection, mode: "defense", teamSize: 2, creatureId: "emberling" },
+          rows: [
+            {
+              rank: 1,
+              name: "Ada · Bo",
+              value: 900,
+              kills: 10,
+              level: 5,
+              hasBuild: false,
+              isMe: false,
+            },
+          ],
+        })}
+      />,
+    );
+    for (const id of ["lb-mode", "lb-team", "lb-difficulty", "lb-map", "lb-hero"])
+      expect(html).toContain(`data-testid="${id}"`);
+    expect(html).toContain("Vigil of Solenne · 2 players · Normal · Verdant Wilds · Maren (Mage)");
+    expect(html).toContain(">Team</th>");
+    expect(html).toContain('data-podium="1"');
+    expect(html).toContain("Ada · Bo");
+  });
+
+  it("hides the map filter with one map, and says when a board is not open yet", () => {
+    const html = renderToStaticMarkup(
+      <LeaderboardPage port={port({ ...base, load: "unavailable" })} locale="en-US" />,
+    );
+    expect(html).not.toContain('data-testid="lb-map"');
+    expect(html).toContain('data-testid="lb-unavailable"');
+    expect(html).not.toContain('data-testid="lb-empty"');
+  });
+
+  it("explains the tab in a build with no cloud backend", () => {
+    const html = renderToStaticMarkup(<LeaderboardPage port={undefined} locale="en-US" />);
+    expect(html).toContain('data-testid="lb-offline"');
+    expect(html).not.toContain('data-testid="lb-board-pick"');
   });
 });
 
