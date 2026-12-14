@@ -2238,7 +2238,7 @@ Ice reads by shape (crystals) as well as colour, fire by upward motion, lightnin
 | `POOL_SKILL_VFX_CAPACITY` | 160 | instances | R-25.4 |
 | `VFX_IMPACT_COALESCE_S` | 0.05 | s | R-25.4 |
 | `VFX_SKILL_CPU_MS` | 0.30 | ms | R-25.5 |
-| `VFX_SKILL_DRAW_CALLS_MAX` | 36 | draw calls | R-25.5 |
+| `VFX_SKILL_DRAW_CALLS_MAX` | 40 | draw calls | R-25.5 |
 | `VFX_ATLAS_PX` | 512 | px | R-25.5 |
 | `VFX_REDUCED_FLASH_MULT` | 0.3 | × | R-25.6 |
 
@@ -2768,6 +2768,8 @@ An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a
 | `enemy_death` | sfx | 0.45 | 0.85 | 1.15 | 0.05 | 4 | 0 | yes | no |
 | `boss_telegraph` | sfx | 0.8 | 0.98 | 1.02 | 0.5 | 2 | 2 | yes | no |
 | `boss_impact` | sfx | 0.9 | 0.95 | 1 | 0.2 | 2 | 2 | yes | no |
+| `star_fall` | sfx | 0.45 | 0.98 | 1.02 | 0.5 | 2 | 1 | yes | no |
+| `star_impact` | sfx | 0.75 | 0.95 | 1.03 | 0.2 | 2 | 1 | yes | no |
 | `cast_projectile` | sfx | 0.3 | 0.9 | 1.15 | 0.06 | 3 | 0 | yes | no |
 | `cast_area` | sfx | 0.5 | 0.95 | 1.05 | 0.12 | 2 | 1 | yes | no |
 | `cast_support` | sfx | 0.4 | 0.98 | 1.05 | 0.15 | 1 | 1 | yes | no |
@@ -2817,7 +2819,7 @@ An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a
 
 The rows from `cast_slash` to `hit_explosion` are the attack cues of `DECISIONS.md` D-580: each has 2 voices, a cooldown of 0.06 to 0.12 s, and priority 0 for a hit and 1 for a cast, the explosion and the crit layer. `cast_slash`, `hit_slash`, `hit_slam` and `hit_crit_ping` replace the retired `cast_melee`, `hit_melee`, `hit_heavy` and `hit_crit`; `hit_slash` and `hit_crit_ping` play the same files, `hit_slam` adds the boss-impact plates, and `cast_slash` is rendered (R-31.17, D-700). `card_deal` plays with `stinger_level_up` when the level-up cards are dealt (D-700). `cast_ember`, `cast_thunder` and `cast_glacial` are the casts of `ember_mote`, `thunderfall` and `glacial_bloom` (R-31.18); they, `land`, `stinger_level_up` and `card_deal` play the owner's own files, trimmed so the sound lines up with its moment, at gains matched to the cue each replaced (D-705, D-706). The gains of D-700 are set from a measured loudness, not chosen from names: each cue's files were measured (the loudest 100 ms, K-weighted) and the gain set so the cue sits at its target level at the default sliders.
 
-**R-31.15 — Event bindings.** Each sim event that sounds has one binding in `src/services/audio/bindings.ts`, listed in `09` §9.3; an event with no binding is silent. Every binding names the cues it can play, and every cue in R-31.14 is played by a binding, the UI host (R-31.16), the locomotion tracker (R-31.11) or the app shell's forge result host (R-31.19).
+**R-31.15 — Event bindings.** Each sim event that sounds has one binding in `src/services/audio/bindings.ts`, listed in `09` §9.3; an event with no binding is silent. Every binding names the cues it can play, and every cue in R-31.14 is played by a binding, the UI host (R-31.16), the locomotion tracker (R-31.11), the run's audio sink off the drawn snapshot (`player_stun`, R-30.8; `star_impact`, a Star Fall star landing, R-19.7) or the app shell's forge result host (R-31.19).
 
 **R-31.16 — Menu sounds.** A pointer entering a button is `ui_hover`; a click is `ui_error` on a button marked `aria-disabled`, else `ui_back`, `ui_tab` or `ui_confirm` by the button's `data-testid` (`app/shell/audio-host`'s rule table), else `ui_click`.
 

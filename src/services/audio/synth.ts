@@ -1,5 +1,5 @@
 /**
- * `services/audio/synth` — the procedurally made attack, card-deal and forge sounds (`R-31.17`, `R-31.19`, `09` §9.3). L3.
+ * `services/audio/synth` — the procedurally made attack, card-deal, forge and Star Fall sounds (`R-31.17`, `R-31.19`, `09` §9.3). L3.
  *
  * A cue file that starts with `synth:` is not fetched: the loader renders it here, once, at
  * preload, into a 16-bit mono WAV that the mixer decodes like any other file, so the mixer and
@@ -92,6 +92,8 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   poison_splat: { seconds: 0.15, layers: [noise("low", 1500, 250, 1.2, 1, 0.001, 0.03), tone("sine", 140, 70, 0.5, 0.001, 0.04)] },
   shadow_swell: { seconds: 0.22, reverse: true, layers: [noise("band", 600, 200, 3, 0.8, 0.002, 0.1), tone("sine", 110, 55, 0.5, 0.002, 0.12), tone("sine", 116, 58, 0.4, 0.002, 0.12)] },
   shadow_hit: { seconds: 0.2, layers: [tone("sine", 90, 45, 0.7, 0.002, 0.06), tone("sine", 95, 47, 0.5, 0.002, 0.06), noise("band", 400, 150, 2, 0.5, 0.001, 0.05)] },
+  star_whistle: { seconds: 1.25, layers: [tone("sine", 2600, 620, 0.55, 1.05, 0.08), noise("band", 1400, 380, 1.4, 0.7, 1.1, 0.06), tone("sine", 2093, 2093, 0.18, 0.01, 0.25), tone("sine", 2637, 2637, 0.14, 0.01, 0.2, 0.08)] },
+  star_impact: { seconds: 0.6, layers: [tone("sine", 70, 32, 1, 0.004, 0.22), noise("low", 3000, 150, 0.7, 0.8, 0.002, 0.16), crackle(90, 0.006, 0.35, 0.002, 0.18), tone("sine", 1568, 1568, 0.3, 0.002, 0.35), tone("sine", 2349, 2349, 0.22, 0.002, 0.3, 0.01), tone("sine", 3136, 3136, 0.15, 0.002, 0.25, 0.02)] },
   explosion: { seconds: 0.6, layers: [noise("low", 2400, 120, 0.7, 1, 0.003, 0.18), tone("sine", 55, 30, 0.7, 0.005, 0.15), crackle(60, 0.01, 0.3, 0.003, 0.2)] },
   forge_chime: { seconds: 0.6, layers: [tone("sine", 2093, 2093, 0.35, 0.001, 0.04), tone("sine", 523, 523, 0.6, 0.003, 0.1), tone("sine", 659, 659, 0.6, 0.003, 0.1, 0.07), tone("sine", 784, 784, 0.6, 0.003, 0.12, 0.14), tone("sine", 1047, 1047, 0.7, 0.003, 0.18, 0.21), tone("sine", 2094, 2094, 0.2, 0.003, 0.15, 0.21)] },
   forge_fizzle: { seconds: 0.35, layers: [tone("square", 392, 392, 0.35, 0.004, 0.06), tone("square", 330, 311, 0.35, 0.004, 0.1, 0.11), noise("low", 1200, 300, 0.7, 0.2, 0.005, 0.05)] },

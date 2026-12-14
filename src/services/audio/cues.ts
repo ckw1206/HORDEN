@@ -66,6 +66,8 @@ const ROWS: readonly Row[] = [
   ["enemy_death", "sfx", impact("enemy-death-1 enemy-death-2 enemy-death-3"), 0.45, 0.85, 1.15, 0.05, 4, 0, "spatial"],
   ["boss_telegraph", "sfx", impact("boss-telegraph-1 boss-telegraph-2"), 0.8, 0.98, 1.02, 0.5, 2, 2, "spatial"],
   ["boss_impact", "sfx", impact("heavy-plate-1 heavy-plate-2 heavy-plate-3"), 0.9, 0.95, 1, 0.2, 2, 2, "spatial"],
+  ["star_fall", "sfx", synth("star_whistle"), 0.45, 0.98, 1.02, 0.5, 2, 1, "spatial"],
+  ["star_impact", "sfx", synth("star_impact"), 0.75, 0.95, 1.03, 0.2, 2, 1, "spatial"],
   ["cast_projectile", "sfx", rpg("cast-projectile-1 cast-projectile-2 cast-projectile-3"), 0.3, 0.9, 1.15, 0.06, 3, 0, "spatial"],
   ["cast_area", "sfx", impact("wood-knock-1 wood-knock-2 wood-knock-3"), 0.5, 0.95, 1.05, 0.12, 2, 1, "spatial"],
   ["cast_support", "sfx", ui("chime-1 chime-2"), 0.4, 0.98, 1.05, 0.15, 1, 1, "spatial"],

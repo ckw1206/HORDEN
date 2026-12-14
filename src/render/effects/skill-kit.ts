@@ -40,6 +40,8 @@ export const SKILL_RAMPS: Readonly<Partial<Record<SkillRampKey, UltRamp>>> = {
   ice: { rim: 0x05204d, body: 0x1a8cff, hot: 0xe6ffff, bodyGain: 1.3, hotGain: 2.3 },
   lightning: { rim: 0x1e1250, body: 0x7b5cff, hot: 0xf2ecff, bodyGain: 1.6, hotGain: 3 },
   poison: { rim: 0x2b1a3d, body: 0xa6e82a, hot: 0xdfff6a, bodyGain: 1.5, hotGain: 2.2 },
+  // The Star Fall event's star: the palette's `flower_gold` body and `flower_white` core.
+  star: { rim: 0x4a2f0c, body: 0xffd45e, hot: 0xfff6ee, bodyGain: 1.5, hotGain: 2.6 },
 };
 
 /** The ramp of `key`; throws for a key with no ramp. */
