@@ -4,6 +4,7 @@
  */
 
 import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
+import { SERVER_ERROR_CODES as E, offlineEn, offlineZh } from "./error-codes";
 
 export const SOCIAL_CATALOG = defineCatalog(
   {
@@ -45,6 +46,7 @@ export const SOCIAL_CATALOG = defineCatalog(
     requestSent: "Request sent.",
     nowFriends: "You are friends now.",
     codeChanged: "Your friend code was changed.",
+    codeTooSoon: "You can change your friend code once a day. Try again tomorrow.",
     inviteExpired: "That invite has expired or the lobby is full.",
     invitesHeading: "Lobby invites",
     invitedYou: "invites you to a lobby",
@@ -55,7 +57,7 @@ export const SOCIAL_CATALOG = defineCatalog(
     alreadyFriends: "You are already friends.",
     rateLimited: "Too many tries. Wait a while and try again.",
     tooMany: "Your friend list or request list is full.",
-    network: "Cannot reach the server. Check your connection.",
+    network: offlineEn(E.friendsNetwork),
     failed: "That did not work. Try again.",
     dismiss: "Dismiss message",
   },
@@ -97,6 +99,7 @@ export const SOCIAL_CATALOG = defineCatalog(
     requestSent: "已送出邀請。",
     nowFriends: "你們現在是好友了。",
     codeChanged: "好友代碼已更換。",
+    codeTooSoon: "好友代碼一天只能換一次，請明天再試。",
     inviteExpired: "邀請已過期，或房間已滿。",
     invitesHeading: "房間邀請",
     invitedYou: "邀請你加入房間",
@@ -107,7 +110,7 @@ export const SOCIAL_CATALOG = defineCatalog(
     alreadyFriends: "你們已經是好友。",
     rateLimited: "嘗試太多次，請稍後再試。",
     tooMany: "好友或邀請的數量已滿。",
-    network: "無法連上伺服器，請檢查網路。",
+    network: offlineZh(E.friendsNetwork),
     failed: "沒有成功，請再試一次。",
     dismiss: "關閉訊息",
   },

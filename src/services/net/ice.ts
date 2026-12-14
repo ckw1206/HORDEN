@@ -20,8 +20,12 @@ export interface IceConfig {
   readonly expiresAt: number;
 }
 
-/** Why the relay could not be used. The game never falls back to a direct link. */
-export type RelayFailure = "not-configured" | "unauthenticated" | "not-member" | "network";
+/**
+ * Why the relay could not be used. The game never falls back to a direct link. `missing`: the
+ * credential function is not deployed (HTTP 404).
+ */
+export type RelayFailure =
+  "not-configured" | "unauthenticated" | "not-member" | "missing" | "network";
 
 export type IceResult =
   | { readonly ok: true; readonly config: IceConfig }

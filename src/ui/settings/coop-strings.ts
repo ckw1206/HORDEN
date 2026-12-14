@@ -4,6 +4,7 @@
  */
 
 import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
+import { SERVER_ERROR_CODES as E, offlineEn, offlineZh } from "./error-codes";
 
 export const COOP_CATALOG = defineCatalog(
   {
@@ -53,15 +54,15 @@ export const COOP_CATALOG = defineCatalog(
     rateLimited: "Too many tries. Wait a minute and try again.",
     tooFew: "You need at least two players.",
     errNotReady: "Everyone must be ready first.",
-    network: "Could not reach the server. Check your connection.",
+    network: offlineEn(E.lobbyNetwork),
     failed: "That did not work. Try again.",
     lobbyClosed: "The host closed the lobby.",
-    connectFailed:
-      "A player could not connect through the relay. Check your connection, or try again in a moment.",
-    relayUnavailable:
-      "Could not reach the relay server. Your IP address is never shared, so the game will not connect directly. Leave the lobby and try again.",
-    relayNotConfigured:
-      "The relay server is not set up for this build, so online play is unavailable.",
+    connectFailed: offlineEn(E.relayConnect),
+    relayUnavailable: offlineEn(E.relayNetwork),
+    relayAuth: offlineEn(E.relayAuth),
+    relayNotMember: offlineEn(E.relayNotMember),
+    relayMissing: offlineEn(E.relayMissing),
+    relayNotConfigured: offlineEn(E.relayNotConfigured),
     dismiss: "Dismiss",
     inviteHeading: "Invite friends",
     inviteNone: "No friends are online right now.",
@@ -116,13 +117,15 @@ export const COOP_CATALOG = defineCatalog(
     rateLimited: "嘗試太多次，請等一分鐘再試。",
     tooFew: "至少需要兩位玩家。",
     errNotReady: "所有人都必須先準備好。",
-    network: "無法連上伺服器，請檢查網路。",
+    network: offlineZh(E.lobbyNetwork),
     failed: "沒有成功，請再試一次。",
     lobbyClosed: "房主關閉了房間。",
-    connectFailed: "有玩家無法透過中繼伺服器連線。請檢查網路連線，稍後再試。",
-    relayUnavailable:
-      "無法連上中繼伺服器。我們不會洩漏你的 IP 位址，因此不會改用直接連線。請離開大廳後再試一次。",
-    relayNotConfigured: "這個版本尚未設定中繼伺服器，因此無法線上遊玩。",
+    connectFailed: offlineZh(E.relayConnect),
+    relayUnavailable: offlineZh(E.relayNetwork),
+    relayAuth: offlineZh(E.relayAuth),
+    relayNotMember: offlineZh(E.relayNotMember),
+    relayMissing: offlineZh(E.relayMissing),
+    relayNotConfigured: offlineZh(E.relayNotConfigured),
     dismiss: "關閉訊息",
     inviteHeading: "邀請好友",
     inviteNone: "目前沒有好友在線上。",

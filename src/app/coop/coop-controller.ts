@@ -76,8 +76,9 @@ const FAILURE_MESSAGE: Readonly<Partial<Record<LobbyFailure, CoopMessage>>> = {
 
 const RELAY_MESSAGE: Readonly<Record<RelayFailure, CoopMessage>> = {
   "not-configured": "relayNotConfigured",
-  unauthenticated: "relayUnavailable",
-  "not-member": "relayUnavailable",
+  unauthenticated: "relayAuth",
+  "not-member": "relayNotMember",
+  missing: "relayMissing",
   network: "relayUnavailable",
 };
 

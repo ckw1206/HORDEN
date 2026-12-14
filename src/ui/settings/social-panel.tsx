@@ -22,6 +22,7 @@ const MESSAGE_KEY: Readonly<Record<SocialMessage, keyof SocialStrings>> = {
   network: "network",
   failed: "failed",
   codeChanged: "codeChanged",
+  codeTooSoon: "codeTooSoon",
   inviteExpired: "inviteExpired",
 };
 
