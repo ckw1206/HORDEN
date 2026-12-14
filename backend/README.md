@@ -87,13 +87,13 @@ What you must set up (once), on the VPS that already hosts HORDEN:
 4. **Deploy the function** with the same secret and the URLs the browsers use:
 
    ```text
-   supabase functions deploy turn-credentials --project-ref yzhclhblrmpwzeadjuwl
+   supabase functions deploy turn-credentials --project-ref yzhclhblrmpwzeadjuwl --no-verify-jwt
    supabase secrets set --project-ref yzhclhblrmpwzeadjuwl TURN_SECRET=<the same value> \
      TURN_URLS='turn:relay.kylelabs.site:3478?transport=udp,turns:relay.kylelabs.site:5349?transport=tcp'
    ```
 
-   No client environment variable is needed: the browser gets the URLs and credentials from the function.
-5. **Check it:** in two browsers sign in, make a lobby, start it. Open `chrome://webrtc-internals` and confirm the selected candidate pair is `relay`. Edge Functions > turn-credentials > Logs shows 200s; a 503 means the secrets are not set, a 403 means the caller was not in a started lobby.
+   No client environment variable is needed: the browser gets the URLs and credentials from the function. Keep the platform's JWT check off (`--no-verify-jwt`, or Edge Functions > turn-credentials > Details > Enforce JWT verification off): it only reads legacy tokens, so on the newer signing keys it refuses every player before the function runs ([Supabase: Edge Function 401](https://supabase.com/docs/guides/troubleshooting/edge-function-401-error-response)). The function checks the player's token against Supabase Auth itself.
+5. **Check it:** in two browsers sign in, make a lobby, start it. Open `chrome://webrtc-internals` and confirm the selected candidate pair is `relay`. Edge Functions > turn-credentials > Logs shows 200s; a 503 means the secrets are not set, a 403 means the caller was not in a started lobby. The lobby window shows an error code for each case ("Error codes" below).
 6. **Privacy page** already says IP addresses are hidden behind the relay. coturn keeps no log of connecting addresses (`no-stdout-log`, `log-file=/dev/null`), but the NPM stream in front of it can (step 1): disable that log, or change the sentence. If the VPS firewall is a cloud firewall, remember it is separate from `ufw`.
 
 Hardening (already in `compose.yml` and `backend/relay/turnserver.conf`; check it stays that way):
@@ -114,6 +114,26 @@ Hardening (already in `compose.yml` and `backend/relay/turnserver.conf`; check i
 - **Firewall.** Open only the ports in step 2. Do not open 5766 (the coturn CLI is off) or any range wider than 49160-49400.
 
 Tuning: the quotas and bitrate caps in `turnserver.conf` are generous for lockstep input (a few kB/s per player). To rotate the secret, change it in both places; credentials already issued stop working at their expiry (at most 6 hours).
+
+## Error codes
+
+When an online feature cannot reach its server, the window shows only "無法連上伺服器" (Could not reach the server) and a code; the reason goes to the browser's dev console. A code is `AREA-NN`, and `01` is always "the server did not answer". Codes are permanent: a retired one is never reused. The list lives in `src/ui/settings/error-codes.ts`.
+
+| Code | Where | What happened | What to check |
+|---|---|---|---|
+| `LBY-01` | Party lobby | A lobby call (create, join, ready, start) got no answer. | The player's connection; the Supabase project is up. |
+| `RLY-01` | Party lobby, after Start | The relay credentials call got no answer (network, CORS, or an unexpected status). | Edge Functions > turn-credentials > Logs; the browser's Network tab for the `turn-credentials` request. |
+| `RLY-02` | Party lobby, after Start | The credentials call was refused as not signed in (401). | With no function log line, the platform's JWT check refused the token: deploy with `--no-verify-jwt` ("Co-op relay" step 4). With a log line, the player's session expired: sign in again. |
+| `RLY-03` | Party lobby, after Start | The player is not a member of a started lobby (403). | The lobby was closed or the player was removed before Start finished. |
+| `RLY-04` | Party lobby, after Start | The credentials function does not exist (404). | Deploy `turn-credentials` ("Co-op relay" step 4). |
+| `RLY-05` | Party lobby, after Start | The relay is not configured (503): `TURN_SECRET` or `TURN_URLS` is missing, or the secret is under 16 characters. | `supabase secrets list`; set both secrets. |
+| `RLY-06` | Party lobby, connecting | Credentials arrived, but a player could not connect through the relay. | DNS for the relay name, the firewall ports (3478 UDP/TCP, 5349 TCP, 49160-49400 UDP), the NPM stream and its certificate, that `TURN_SECRET` matches coturn's, and that coturn is running (`docker compose --profile relay ps`). |
+| `FRD-01` | Friends | A friends call got no answer. | The player's connection; migrations 0004 and 0005 are applied. |
+| `CHT-01` | Chat | A chat call got no answer. | The player's connection; migration 0006 is applied. |
+
+## Friend code changes
+
+1. Apply `migrations/0009_friend_code_first_change.sql` in the SQL editor, after 0008. A player's first friend code change is no longer refused as "too many tries"; the once-a-day limit counts from the last change. Every existing player gets one free change when it is applied.
 
 ## Automatic leaderboard join (D-692)
 

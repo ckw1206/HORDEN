@@ -17,6 +17,7 @@ export type SocialMessage =
   | "network"
   | "failed"
   | "codeChanged"
+  | "codeTooSoon"
   | "inviteExpired";
 
 export interface FriendView {
