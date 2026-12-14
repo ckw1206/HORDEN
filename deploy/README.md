@@ -44,7 +44,7 @@ default). Open a port in both, or it stays closed.
 | -------------------------------------- | -------------------------------------------------------------------- | -------------------------------- |
 | 443 tcp                                | Each range on [cloudflare.com/ips](https://www.cloudflare.com/ips/)  | The site, through Cloudflare     |
 | 22 tcp                                 | Your own IP as `/32`, or none with Tailscale or OCI Bastion (§3)     | SSH                              |
-| 3478 udp+tcp, 5349 tcp, 49160–49400 udp | Your testers' ranges until launch, then `0.0.0.0/0`                  | Co-op relay, once it ships (§7)  |
+| 3478 udp+tcp, 5349 tcp, 49160–49400 udp | Your testers' ranges until launch, then `0.0.0.0/0`                  | Co-op relay (§7)                 |
 
 Everything else stays closed: remove any rule that opens 80, 4173, 5173 or the old allow list once
 Cloudflare serves the site.
@@ -59,7 +59,7 @@ Cloudflare serves the site.
 3. Rerun it weekly, as Cloudflare's list changes now and then:
    `echo '0 4 * * 1 root /home/ubuntu/horden/deploy/cloudflare-firewall.sh' | sudo tee /etc/cron.d/horden-cf`
    (use the path of your checkout).
-4. Relay ports in iptables, when the relay ships:
+4. Relay ports in iptables:
 
    ```sh
    sudo iptables -I INPUT -p udp --dport 3478 -j ACCEPT
@@ -139,11 +139,15 @@ published port is open to the internet whatever the firewall says. Nothing here 
 
 A new service must follow suit: host networking, or `ports: ["127.0.0.1:<port>:<port>"]`.
 
-## 7. Co-op relay (when it ships)
+## 7. Co-op relay
 
-The relay is a TURN server that players reach directly, so Cloudflare cannot proxy it. Its DNS
-record (for example `relay.kylelabs.site`) stays grey-cloud (DNS only). Before opening its ports to
-`0.0.0.0/0`, check in the relay's config that:
+The relay is a TURN server that players reach directly, so Cloudflare cannot proxy it. Once
+`horden.kylelabs.site` is proxied (§1), the relay needs its own name, `relay.kylelabs.site`: an A
+record to the VM's public IP that stays grey-cloud (DNS only). The Cloudflare origin certificate is
+trusted only by Cloudflare, so the relay's TLS port needs a public certificate for that name, for
+example from certbot's Cloudflare DNS plugin (port 80 is closed to everything but Cloudflare). Put
+the name in `TURN_URLS` and the certificate in `TURN_CERT_DIR` (`backend/README.md`, "Co-op
+relay"). Before opening its ports to `0.0.0.0/0`, check in the relay's config that:
 
 - relaying to private and local addresses is denied, including the VCN's own range (often
   `10.0.0.0/16`) and `169.254.0.0/16`, where OCI's instance metadata service answers;

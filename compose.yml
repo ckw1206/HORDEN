@@ -41,7 +41,7 @@ services:
     network_mode: host
     volumes:
       - ./backend/relay/turnserver.conf:/etc/coturn/turnserver.conf:ro
-      # The site's certificate directory, e.g. /etc/letsencrypt/live/horden.kylelabs.site (fullchain.pem,
+      # The relay's certificate directory, e.g. /etc/letsencrypt/live/relay.kylelabs.site (fullchain.pem,
       # privkey.pem). Restart this service after a renewal: `docker compose restart coturn`.
       - ${TURN_CERT_DIR:-./backend/relay/certs}:/certs:ro
     # Interpolation must not break `docker compose up` for people who do not run the relay, so the
@@ -49,7 +49,7 @@ services:
     environment:
       TURN_SECRET: ${TURN_SECRET:-}
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
-      TURN_REALM: ${TURN_REALM:-horden.kylelabs.site}
+      TURN_REALM: ${TURN_REALM:-relay.kylelabs.site}
       TURN_TLS_PORT: ${TURN_TLS_PORT:-5349}
     entrypoint: ["/bin/sh", "-c"]
     command:
