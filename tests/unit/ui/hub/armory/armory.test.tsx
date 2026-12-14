@@ -509,6 +509,41 @@ describe("glyphs (R-23.40, R-23.41)", () => {
     expect(onFuseGlyph).toHaveBeenCalledWith(2);
     expect(onRerollGlyph).toHaveBeenCalledWith(1);
   });
+
+  it("R-23.43: the panel shows the base's mastery rank and the next rank's signature glyph", () => {
+    const panelOf = (mastery: Record<string, number>) =>
+      buildArmoryView(state({ profile: gearProfile([bow()], { mastery }), selectedUid: 1 })).card!
+        .glyphs!.mastery;
+    expect(panelOf({})).toEqual([
+      "Mastery · rank 0 of 5 · 0 victories",
+      "At 5 victories: a Lv 1 Gale Volley glyph",
+    ]);
+    expect(panelOf({ windthread_longbow: 30 })[0]).toBe("Mastery · rank 3 of 5 · 30 victories");
+    expect(panelOf({ windthread_longbow: 80 })).toEqual([
+      "Mastery · rank 5 of 5 · 80 victories",
+      "Mastery complete",
+    ]);
+    const ui = render(
+      buildArmoryView(state({ profile: gearProfile([bow()]), selectedUid: 1 })),
+      NO_ACTIONS,
+    );
+    expect(ui.byId("armory-mastery")).toBeDefined();
+  });
+
+  it("R-23.43: a signature glyph is named for its trait and holds back Socket on another base", () => {
+    const sword = itemRecord(2, { baseId: "ironroot_sword_shield" });
+    const profile = gearProfile([bow(), sword], {
+      glyphs: [glyph(1, { trait: "gale_volley", level: 2 })],
+    });
+    const onBow = buildArmoryView(state({ profile, selectedUid: 1 })).card!.glyphs!.loose[0]!;
+    expect(onBow.name).toBe("Gale Volley glyph · Lv 2");
+    expect(onBow.place.enabled).toBe(true);
+    const onSword = buildArmoryView(state({ profile, selectedUid: 2 })).card!.glyphs!.loose[0]!;
+    expect(onSword.place).toMatchObject({
+      enabled: false,
+      reason: "Fits only the Windthread Longbow",
+    });
+  });
 });
 
 describe("reroll (R-23.20)", () => {

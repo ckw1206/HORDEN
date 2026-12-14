@@ -32,6 +32,7 @@ function inventory(item: GearItemView): InventoryReadModel {
     hardenedSeals: 0,
     glyphs: [],
     ink: 0,
+    mastery: {},
   };
 }
 

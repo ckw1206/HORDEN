@@ -57,6 +57,7 @@ const EXPECTED_PROFILE: ProfileDoc = deepFreeze({
     nextGlyphUid: 1,
     glyphs: [],
     ink: 0,
+    mastery: {},
     quarantined: [],
   },
   skillTrees: {

@@ -15,6 +15,7 @@ import { migrate_1_2_to_1_3 } from "@/services/save/migrations/step-1_2_to_1_3";
 import { migrate_1_6_to_1_7 } from "@/services/save/migrations/step-1_6_to_1_7";
 import { migrate_1_8_to_1_9 } from "@/services/save/migrations/step-1_8_to_1_9";
 import { migrate_1_9_to_1_10 } from "@/services/save/migrations/step-1_9_to_1_10";
+import { migrate_1_10_to_1_11 } from "@/services/save/migrations/step-1_10_to_1_11";
 import type { SaveEnvelope } from "@/services/save/types";
 import { validateProfileDoc } from "@/services/save/validate";
 
@@ -106,9 +107,11 @@ describe("migrate_1_2_to_1_3 — the §16.2 profile step", () => {
     expect(out.saveVersion).toBe("1.3");
     const next = migrate_1_3_to_1_4(out);
     expect(next.saveVersion).toBe("1.4");
-    // The 1.6 → 1.7, 1.8 → 1.9 and 1.9 → 1.10 steps add the upgrade-risk fields, seal counts
-    // and glyph fields the current validator requires.
-    const current = migrate_1_9_to_1_10(migrate_1_8_to_1_9(migrate_1_6_to_1_7(next)));
+    // The 1.6 → 1.7, 1.8 → 1.9 and 1.9 → 1.10 and 1.10 → 1.11 steps add the upgrade-risk fields,
+    // seal counts, glyph fields and mastery counts the current validator requires.
+    const current = migrate_1_10_to_1_11(
+      migrate_1_9_to_1_10(migrate_1_8_to_1_9(migrate_1_6_to_1_7(next))),
+    );
     expect(validateProfileDoc(current.payload).status).toBe("ok");
   });
 
