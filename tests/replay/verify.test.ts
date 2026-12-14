@@ -163,4 +163,19 @@ describe("build legality", () => {
     expect(gearLegal(bow({ upgradeLevel: 10, awakening: 4 }), "archer")).toBe(false);
     expect(gearLegal(bow({ upgradeLevel: 10, awakening: 1.5 }), "archer")).toBe(false);
   });
+
+  it("accepts a full set: every class slot and all three accessories", () => {
+    const ids = [
+      "windthread_longbow",
+      "ranger_leafcap",
+      "feathermail_jerkin",
+      "fernstride_leggings",
+      "wildgrip_gloves",
+      "moonbead_earring",
+      "emberheart_pendant",
+    ];
+    const gear = ids.map((baseId) => ({ baseId, rarity: "common", affixes: [], upgradeLevel: 0 }));
+    expect(gearLegal({ gear, nodes: {} } as never, "archer")).toBe(true);
+    expect(gearLegal({ gear: [...gear, gear[0]], nodes: {} } as never, "archer")).toBe(false);
+  });
 });

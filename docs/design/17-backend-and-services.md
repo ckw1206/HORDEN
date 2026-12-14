@@ -236,7 +236,7 @@ Measured on the cloud VM with the play bot, which moves its aim every tick and s
 
 1. inflates and parses the tape; any failure is `rejected: bad-tape`;
 2. refuses another `contentVersion` as `stale` (the game moved on; not the player's fault);
-3. refuses a Challenge, an unknown hero, an illegal build (gear not in the tables, affix rolls out of range, upgrade level over its awakening's cap (`R-23.35`), a tree allocation no purchase order can reach, or over `TREE_POINTS_MAX`) and any header that disagrees with the claim (`claim-mismatch`);
+3. refuses a Challenge, an unknown hero, an illegal build (gear not in the tables, affix rolls out of range, upgrade level over its awakening's cap (`R-23.35`), more items than there are gear slots, a tree allocation no purchase order can reach, or over `TREE_POINTS_MAX`) and any header that disagrees with the claim (`claim-mismatch`);
 4. replays under a wall-clock deadline (`MAX_REPLAY_SECONDS`, default 300); a sim that throws is `bad-tape`; a missed deadline is `error` (retried);
 5. requires the tape to end in `RUN_RESULTS` (`incomplete`) and the final hash to equal the claim: a mismatch from a tape built by another client build is `stale: build-mismatch`, from the same build it is `rejected: hash-mismatch`;
 6. requires the replay's outcome, score and run seconds to equal the claim, and the outcome to be rankable.
