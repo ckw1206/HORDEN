@@ -245,6 +245,7 @@ function runEnemyAi(sim: Sim): void {
     const goalX = pull === undefined ? playerX : pull.x;
     const goalZ = pull === undefined ? playerZ : pull.z;
     scratch.flow.refresh(env.solids, env.bounds, tick, goalX, goalZ);
+    scratch.bossFlow.refresh(env.solids, env.bounds, tick, goalX, goalZ);
   }
   const coPlayers = world.progression.coPlayers;
 
@@ -451,6 +452,7 @@ function thinkEnemy(
     if (
       mag > EPS_NORM &&
       dv.x * dx + dv.z * dz > 0 &&
+      scratch.flow.leadsTo(playerPos.x, playerPos.z) &&
       scratch.flow.lineBlocked(selfX, selfZ, playerPos.x, playerPos.z) &&
       scratch.flow.direction(selfX, selfZ, scratch.flowDir)
     ) {

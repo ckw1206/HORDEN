@@ -106,14 +106,16 @@ describe("migrate_1_1_to_1_2 — the §16.2 profile step", () => {
     expect(b.payload.inventory.items).toEqual([]);
   });
 
-  it("idempotent through the loader's rule: the step's output is at 1.2 and the validator repairs only the 1.3 domain and the 1.7 sigil count it lacks", () => {
+  it("idempotent through the loader's rule: the step's output is at 1.2 and the validator repairs only the 1.3 domain and the 1.7 sigil and 1.9 seal counts it lacks", () => {
     const out = step(clone(v11));
     const validated = validateProfileDoc(out.payload);
     expect(validated.status).toBe("repaired");
     if (validated.status === "repaired") {
-      // The 1.3 domain, and the 1.7 sigil count the later step adds.
+      // The 1.3 domain, and the 1.7 sigil and 1.9 seal counts the later steps add.
       expect(validated.repairs.map((r) => r.path).sort()).toEqual([
+        "inventory.hardenedSeals",
         "inventory.mendingSigils",
+        "inventory.wardenSeals",
         "skillTrees",
       ]);
     }

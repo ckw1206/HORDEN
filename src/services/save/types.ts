@@ -228,7 +228,7 @@ export interface ItemRecord {
   uid: number;
   baseId: string;
   rarity: GearRarity;
-  /** `0..GEAR_UPGRADE_MAX[rarity]` (R-23.6). */
+  /** `0..levelCapOf(awakening)` (R-23.6, R-23.35). */
   upgradeLevel: number;
   /** `q` in `[GEAR_AFFIX_ROLL_MIN, 1]` (R-23.5). */
   affixes: { affixId: string; q: number }[];
@@ -238,6 +238,8 @@ export interface ItemRecord {
   rerolls: number;
   /** R-23.25's attempt count: upgrade attempts paid for so far. */
   attempts: number;
+  /** R-23.35 — awakening stars, `0..GEAR_AWAKEN_MAX`; each raises the level cap. */
+  awakening: number;
   /** R-23.26 — broken: no stats and no upgrade until repaired (R-23.27). */
   broken: boolean;
 }
@@ -254,6 +256,10 @@ export interface InventoryDoc {
   materials: { ember_shard: number; aether_core: number };
   /** R-23.27 — Mending Sigils held; int `0..MATERIAL_STACK_MAX`. */
   mendingSigils: number;
+  /** R-23.37 — Warden Seals held; int `0..MATERIAL_STACK_MAX`. */
+  wardenSeals: number;
+  /** R-23.37 — Hardened Seals held; int `0..MATERIAL_STACK_MAX`. */
+  hardenedSeals: number;
   /** Items whose base or affix id the running content no longer knows; never shown, never counted, never written over (`12-save.md` §16.3). */
   quarantined: ItemRecord[];
 }

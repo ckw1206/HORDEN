@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RunLootLedger } from "@/core/contracts";
-import { rerollGold, upgradeCost } from "@/content/gear";
+import { awakenCost, rerollGold, upgradeCost } from "@/content/gear";
 import { defaultProfile } from "@/services/save/defaults";
 import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
 import { parseEnvelope } from "@/services/save/envelope";
@@ -32,6 +32,7 @@ const GLOVES: ItemRecord = {
   spent: { ember_shard: 0, aether_core: 0, gold: 0 },
   rerolls: 0,
   attempts: 0,
+  awakening: 0,
   broken: false,
 };
 
@@ -198,6 +199,33 @@ describe("camp operations are atomic profile writes (12 §16.4)", () => {
       expect(onDisk.inventory.items[0]!.spent).toEqual(cost);
       expect(onDisk.inventory.materials.ember_shard).toBe(300 - cost.ember_shard);
       expect(onDisk.currency.goldBalance).toBe(50_000 - cost.gold);
+    } finally {
+      spy.restore();
+    }
+  });
+
+  it("R-23.35 awakening writes the star, the spend and the gold together in one put", async () => {
+    await plant(
+      "profile",
+      SAVE_LOCAL_KEY,
+      envelopeText({
+        ...funded(),
+        inventory: { ...funded().inventory, items: [{ ...GLOVES, upgradeLevel: 10 }] },
+      }),
+    );
+    const service = quietService();
+    await service.load();
+    const spy = installWriteSpy();
+    try {
+      expect((await service.awakenItem(1)).ok).toBe(true);
+      await drainWriteQueue();
+      expect(spy.putsTo("profile")).toBe(1);
+      const cost = awakenCost("epic", 0)!;
+      const onDisk = await stored();
+      expect(onDisk.inventory.items[0]).toMatchObject({ upgradeLevel: 10, awakening: 1 });
+      expect(onDisk.inventory.items[0]!.spent).toEqual(cost);
+      expect(onDisk.currency.goldBalance).toBe(50_000 - cost.gold);
+      expect((await service.awakenItem(1)).ok).toBe(false);
     } finally {
       spy.restore();
     }

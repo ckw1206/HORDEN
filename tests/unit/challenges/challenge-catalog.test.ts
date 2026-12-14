@@ -10,6 +10,9 @@ import {
   CHALLENGE_DEFS,
   CHALLENGE_MODIFIER_SOURCES,
   CHALLENGE_SOURCES,
+  BRUTAL_ENEMY_DAMAGE_MULT,
+  PROVING_GROUNDS_REWARD_MULT,
+  SWARM_SPAWN_MULT,
   GLASS_JAW_MAX_HEALTH_MULT,
   NO_CHALLENGE,
   NO_HEALING_MULT,
@@ -61,6 +64,7 @@ describe("R-1.17: the shipped catalogue", () => {
       "brutal",
       "swarm",
       "gauntlet",
+      "proving_grounds",
     ]);
   });
 
@@ -90,6 +94,30 @@ describe("R-1.17: the shipped catalogue", () => {
     expect(r.orbFleeRadiusMult).toBe(SHY_GEMS_FLEE_RADIUS_MULT);
     expect(r.healingMult).toBe(1);
     expect(r.playerMaxHealthMult).toBe(1);
+  });
+
+  it("R-1.21, R-23.37, R-23.38: the seal and difficulty fields stay out of the hashed vector", () => {
+    // Gauntlet's vector is the one it had before it carried a Hardened Seal, so its runs keep their hash.
+    expect(resolveChallenge("gauntlet").vector).toEqual([
+      1,
+      1,
+      0,
+      0,
+      BRUTAL_ENEMY_DAMAGE_MULT,
+      SWARM_SPAWN_MULT,
+      2,
+      1,
+    ]);
+    expect(resolveChallenge("proving_grounds").vector).toEqual([
+      1,
+      1,
+      SHY_GEMS_FLEE_SPEED_MPS,
+      SHY_GEMS_FLEE_RADIUS_MULT,
+      BRUTAL_ENEMY_DAMAGE_MULT,
+      1,
+      PROVING_GROUNDS_REWARD_MULT,
+      0,
+    ]);
   });
 
   it("R-1.17: an unknown challenge id refuses to resolve", () => {
@@ -142,6 +170,24 @@ describe("R-1.17 / R-1.19: load-time validation names the file, the field and th
       "content/challenges/m.ts:id:R-1.17",
       "x.ts:effects:R-1.17",
       "y.ts:effects.healingMult:R-1.18",
+    ]);
+  });
+
+  it("R-23.37, R-23.38: rejects a fractional seal count and an unknown forced difficulty", () => {
+    const base = challenge(["m"], "s");
+    const issues = validateChallengeCatalog(
+      [good],
+      [
+        { ...base, def: { ...base.def, hardenedSeals: 1.5 } },
+        {
+          file: "content/challenges/d.ts",
+          def: { ...base.def, id: "d", forcedDifficulty: "Nightmare" as "Hard" },
+        },
+      ],
+    );
+    expect(issues.map((i) => `${i.file}:${i.field}:${i.ruleId}`)).toEqual([
+      "content/challenges/s.ts:hardenedSeals:R-23.37",
+      "content/challenges/d.ts:forcedDifficulty:R-23.38",
     ]);
   });
 

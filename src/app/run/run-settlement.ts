@@ -11,14 +11,21 @@
  */
 
 import type { RunHistoryEntry, RunResultSummary } from "@/core/contracts";
-import type { CharacterDoc, CharacterRankWrite, LoadResult, SettleResult } from "@/services/save";
+import type {
+  CharacterDoc,
+  CharacterRankWrite,
+  LoadResult,
+  SealRunSetup,
+  SettleResult,
+} from "@/services/save";
 import type { RunResult } from "@/sim";
 
 /** The part of `SaveService` the run's save flow calls (a structural subset, so a test can fake it). */
 export interface RunSaveSeam {
   getCharacter(id: string): Promise<LoadResult<CharacterDoc>>;
   settleCharacterRank(id: string, doc: CharacterDoc): Promise<CharacterRankWrite>;
-  settleRun(result: RunResult): Promise<SettleResult>;
+  /** R-23.37 — `setup` is the difficulty and challenge the run played, for its seals. */
+  settleRun(result: RunResult & { readonly setup?: SealRunSetup }): Promise<SettleResult>;
   /** `12` §17 — record one finished run in the play history; resolves `false` when it was not stored. */
   appendRunHistory(entry: RunHistoryEntry): Promise<boolean>;
 }

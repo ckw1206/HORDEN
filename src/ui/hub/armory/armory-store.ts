@@ -32,6 +32,12 @@ export type ArmoryDone =
       /** `R-23.24` — what the attempt did. */
       readonly outcome: UpgradeAttemptOutcome;
     }
+  | {
+      readonly kind: "awakened";
+      readonly baseId: string;
+      /** `R-23.35` — the stars after the awakening. */
+      readonly stars: number;
+    }
   | { readonly kind: "repaired"; readonly baseId: string }
   | {
       readonly kind: "rerolled";
@@ -66,6 +72,7 @@ export interface ArmoryState {
   equip(uid: number): Promise<void>;
   unequip(slot: GearSlot): Promise<void>;
   upgrade(uid: number): Promise<void>;
+  awaken(uid: number): Promise<void>;
   repair(uid: number): Promise<void>;
   reroll(uid: number): Promise<void>;
   salvage(uid: number): Promise<void>;
@@ -76,7 +83,13 @@ export type ArmoryStore = StoreApi<ArmoryState>;
 
 type ArmoryPort = Pick<
   HubPort,
-  "equipItem" | "upgradeItem" | "repairItem" | "rerollAffix" | "salvageItem" | "readProfile"
+  | "equipItem"
+  | "upgradeItem"
+  | "awakenItem"
+  | "repairItem"
+  | "rerollAffix"
+  | "salvageItem"
+  | "readProfile"
 >;
 
 function itemOf(profile: ProfileReadModel, uid: number): GearItemView | undefined {
@@ -181,6 +194,17 @@ export function createArmoryStore(
               baseId: baseIdOf(before, uid),
               level: itemOf(after, uid)?.upgradeLevel ?? 0,
               outcome: outcome ?? "success",
+            },
+          }),
+        ),
+      awaken: (uid) =>
+        act(
+          () => port.awakenItem(uid),
+          (before, after) => ({
+            done: {
+              kind: "awakened",
+              baseId: baseIdOf(before, uid),
+              stars: itemOf(after, uid)?.awakening ?? 0,
             },
           }),
         ),

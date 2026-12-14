@@ -15,7 +15,7 @@ import { TICKS_PER_SECOND } from "@/core/time";
 function run(): SimHarness {
   return makeSim({
     content: createFixtureSpec().build(),
-    runSeed: 2,
+    runSeed: 1, // D-694: seed 2 no longer opens a level-up within 4000 ticks
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Normal",

@@ -96,6 +96,30 @@ describe("R-1.17: choosing a challenge in the hub", () => {
     expect(html).toContain('data-testid="challenge-description"');
     expect(html).toContain(CHALLENGE_DEFS.find((def) => def.id === "carnival")!.description);
   });
+
+  it("R-23.38: the run summary reads Hard while the Proving Grounds is chosen on Normal", () => {
+    const summary = (challengeId: string | null): string => {
+      const html = renderToStaticMarkup(
+        <CampView
+          cards={[]}
+          selectedId="emberling"
+          mode="classic"
+          difficulty="Normal"
+          challengeId={challengeId}
+          regions={[]}
+          onSelect={() => {}}
+          onMode={() => {}}
+          onDifficulty={() => {}}
+          onChallenge={() => {}}
+          onBegin={() => {}}
+        />,
+      );
+      return html.slice(html.indexOf('data-testid="run-summary"'));
+    };
+    expect(summary("proving_grounds")).toContain("Hard");
+    expect(summary("proving_grounds")).not.toContain("Normal");
+    expect(summary(null)).toContain("Normal");
+  });
 });
 
 describe("R-1.18: enemyRenderScale draws the lane larger", () => {

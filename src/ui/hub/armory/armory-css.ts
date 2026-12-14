@@ -27,6 +27,8 @@ export const ARMORY_CSS = `
 .hz-v2 .hz-armory-statname{flex:1;min-width:0;overflow-wrap:anywhere}
 .hz-v2 .hz-armory-word{white-space:nowrap}
 .hz-v2 .hz-armory-tags .hz-tag{white-space:nowrap}
+.hz-v2 .hz-armory-stars{letter-spacing:.12em;color:var(--hz-ink);background:var(--hz-coin)}
+.hz-v2 .hz-armory-stars[data-stars="0"]{background:transparent;opacity:.7}
 .hz-v2 .hz-armory-doll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--hz-space-2);margin:0;list-style:none}
 .hz-v2 .hz-armory-row{display:flex;align-items:center;gap:var(--hz-space-2);width:100%;min-width:0;padding:0;text-align:left;font:500 var(--hz-fs-14)/1.2 var(--hz-font-ui);color:var(--hz-ink);background:transparent;border:0}
 .hz-v2 .hz-armory-rowtext{display:flex;flex-direction:column;gap:2px;min-width:0}

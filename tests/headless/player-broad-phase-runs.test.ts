@@ -1,6 +1,6 @@
 // D-550: the player's step with the engine's broad phase picking the boxes equals the stock full
 // scan (`sweepAxis` over every box) over whole bot runs: the state hash agrees at every thousandth
-// tick on seeds 1 to 6. The stock side is a mover wrapper whose player step is the full scan.
+// tick on seeds 1, 2, 4, 5, 6 and 8. The stock side is a mover wrapper whose player step is the full scan.
 import { afterEach, describe, expect, it } from "vitest";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
@@ -41,7 +41,7 @@ function marks(seed: number): string[] {
 }
 
 describe("the player's engine broad phase equals the stock full scan over bot runs (D-550)", () => {
-  it("seeds 1 to 3, 5, 7 and 8: equal state hashes at every thousandth tick", () => {
+  it("seeds 1, 2, 4, 5, 6 and 8: equal state hashes at every thousandth tick", () => {
     const inner = installed as EngineEnemyMoveBackend;
     const fullScan: EnemyMoveBackend = {
       move: (...a) => inner.move(...a),
@@ -71,8 +71,8 @@ describe("the player's engine broad phase equals the stock full scan over bot ru
         return hit;
       },
     };
-    // Seed 2 no longer meets a solid since the walk-in portal and delayed impacts changed the bot's runs; 7 replaces it.
-    for (const seed of [1, 2, 3, 5, 7, 8]) {
+    // D-694: seeds 3 and 7 now end before tick 6000, so 4 and 6 replace them.
+    for (const seed of [1, 2, 4, 5, 6, 8]) {
       setEnemyMoveBackend(broadPhase);
       const before = blocked;
       const broad = marks(seed);

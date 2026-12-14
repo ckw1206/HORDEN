@@ -42,6 +42,7 @@ export interface HubPortSave {
   equipItem(classId: string, uid: number): Promise<CampResult>;
   unequipSlot(classId: string, slot: GearSlot): Promise<CampResult>;
   upgradeItem(uid: number): Promise<CampResult<{ readonly outcome?: UpgradeAttemptOutcome }>>;
+  awakenItem(uid: number): Promise<CampResult>;
   repairItem(uid: number): Promise<CampResult>;
   rerollAffix(uid: number, affixIndex: number): Promise<CampResult>;
   salvageItem(uid: number): Promise<CampResult>;
@@ -84,6 +85,7 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
         baseId: item.baseId,
         rarity: item.rarity,
         upgradeLevel: item.upgradeLevel,
+        awakening: item.awakening,
         affixes: item.affixes.map((affix) => ({ affixId: affix.affixId, q: affix.q })),
         rerolls: item.rerolls,
         broken: item.broken,
@@ -94,6 +96,8 @@ function toInventoryReadModel(doc: ProfileDoc): InventoryReadModel {
     emberShards: inv.materials.ember_shard,
     aetherCores: inv.materials.aether_core,
     mendingSigils: inv.mendingSigils,
+    wardenSeals: inv.wardenSeals,
+    hardenedSeals: inv.hardenedSeals,
   };
 }
 
@@ -129,9 +133,12 @@ const CAMP_REASON: Readonly<Record<CampRefusal, Extract<CampOutcome, { ok: false
   "empty-slot": "NOT_FOUND",
   "inventory-full": "NOT_ALLOWED",
   "max-level": "MAX_LEVEL",
+  "not-at-cap": "NOT_ALLOWED",
+  "max-awakening": "MAX_LEVEL",
   "item-broken": "ITEM_BROKEN",
   "not-broken": "NOT_ALLOWED",
   "no-sigil": "NO_SIGIL",
+  "no-seal": "INSUFFICIENT_MATERIALS",
   insufficient: "INSUFFICIENT_MATERIALS",
   "bad-affix-index": "NOT_ALLOWED",
   "no-affix-candidate": "NOT_ALLOWED",
@@ -210,6 +217,7 @@ export function createHubPort(deps: HubPortDeps): HubPort {
           : deps.save.equipItem(classId, uid),
       ),
     upgradeItem: (uid) => camp(() => deps.save.upgradeItem(uid)),
+    awakenItem: (uid) => camp(() => deps.save.awakenItem(uid)),
     repairItem: (uid) => camp(() => deps.save.repairItem(uid), true),
     rerollAffix: (uid, affixIndex) => camp(() => deps.save.rerollAffix(uid, affixIndex)),
     salvageItem: (uid) => camp(() => deps.save.salvageItem(uid)),

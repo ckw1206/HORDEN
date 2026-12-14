@@ -52,6 +52,8 @@ import {
   V13_ENVELOPE,
   V14_ENVELOPE,
   V17_ENVELOPE,
+  V18_ENVELOPE,
+  V19_ENVELOPE,
   freshIndexedDb,
   plant,
 } from "../service/env";
@@ -63,6 +65,8 @@ const V12_DIGEST = "557490fa0eab54eb";
 const V13_DIGEST = "aaeeb2d3a860244a";
 const V14_DIGEST = "4ddf992a7a79498a";
 const V17_DIGEST = "3dbc54f3b57f7a51";
+const V18_DIGEST = "3dbc54f3b57f7a51";
+const V19_DIGEST = "934aa6971a3d0413";
 
 describe("M8 gate — the fixtures are what the gate says they are (spec-derived v1.0 shape + §13.2 golden; see the header)", () => {
   it("recomputed payload digests equal the gate's fixed pair (verify-by-recompute, not trust)", () => {
@@ -84,6 +88,12 @@ describe("M8 gate — the fixtures are what the gate says they are (spec-derived
     const v17 = V17_ENVELOPE as unknown as { saveVersion: string; payload: unknown };
     expect(v17.saveVersion).toBe("1.7");
     expect(fnv1a64Hex(canonicalPayload(v17.payload))).toBe(V17_DIGEST);
+    const v18 = V18_ENVELOPE as unknown as { saveVersion: string; payload: unknown };
+    expect(v18.saveVersion).toBe("1.8");
+    expect(fnv1a64Hex(canonicalPayload(v18.payload))).toBe(V18_DIGEST);
+    const v19 = V19_ENVELOPE as unknown as { saveVersion: string; payload: unknown };
+    expect(v19.saveVersion).toBe("1.9");
+    expect(fnv1a64Hex(canonicalPayload(v19.payload))).toBe(V19_DIGEST);
     // the fixtures are parseable envelopes with VALID integrity over their
     // own payloads — the §13.3 "literal record as that version wrote it"
     // claim, checked against the bytes, not a comment:
@@ -94,6 +104,8 @@ describe("M8 gate — the fixtures are what the gate says they are (spec-derived
       JSON.stringify(V13_ENVELOPE),
       JSON.stringify(V14_ENVELOPE),
       JSON.stringify(V17_ENVELOPE),
+      JSON.stringify(V18_ENVELOPE),
+      JSON.stringify(V19_ENVELOPE),
     ]) {
       const parsed = parseEnvelope<ProfileDoc>(text);
       expect(parsed.ok).toBe(true);
@@ -117,9 +129,9 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     freshIndexedDb();
   });
 
-  it("the profile chain plans seven steps 1.0→1.7, six steps 1.1→1.7, ZERO steps for current, and refuses newer (one direction only)", () => {
-    expect(SAVE_VERSION).toBe("1.7");
-    expect(PROFILE_CHAIN.length).toBe(7); // 12 §16.2: 1.0 → 1.1 through 1.6 → 1.7
+  it("the profile chain plans nine steps 1.0→1.9, eight steps 1.1→1.9, ZERO steps for current, and refuses newer (one direction only)", () => {
+    expect(SAVE_VERSION).toBe("1.9");
+    expect(PROFILE_CHAIN.length).toBe(9); // 12 §16.2: 1.0 → 1.1 through 1.8 → 1.9
     const forward = planSteps("1.0", SAVE_VERSION, PROFILE_CHAIN);
     expect(forward.ok).toBe(true);
     if (forward.ok) {
@@ -131,10 +143,12 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
         "1.4>1.5",
         "1.5>1.6",
         "1.6>1.7",
+        "1.7>1.8",
+        "1.8>1.9",
       ]);
     }
     const oneStep = planSteps("1.1", SAVE_VERSION, PROFILE_CHAIN);
-    expect(oneStep.ok && oneStep.steps.length).toBe(6);
+    expect(oneStep.ok && oneStep.steps.length).toBe(8);
     const current = planSteps(SAVE_VERSION, SAVE_VERSION, PROFILE_CHAIN);
     expect(current.ok).toBe(true);
     if (current.ok) expect(current.steps).toHaveLength(0); // §6.3.5 zero steps
@@ -146,7 +160,7 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     if (!gap.ok) expect(gap.reason).toBe("chain-gap");
   });
 
-  it("v1.0 fixture planted RAW → service.load migrates it forward; result.doc IS the golden 1.7 payload (digest pair)", async () => {
+  it("v1.0 fixture planted RAW → service.load migrates it forward; result.doc IS the golden 1.9 payload (digest pair)", async () => {
     // The committed v1.0 shape, verbatim — spec-derived from §6.5, planted with
     // NO normalization so the step receives exactly what the file holds.
     const v10Text = JSON.stringify(V10_ENVELOPE);
@@ -165,7 +179,7 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     // the migrated doc hashes to the golden v1.3's payload digest — the gate
     // pair fc0473c27696cea2 → aaeeb2d3a860244a, end to end through the
     // REAL service + storage + fake-indexeddb:
-    expect(fnv1a64Hex(canonicalPayload(result.doc))).toBe(V17_DIGEST);
+    expect(fnv1a64Hex(canonicalPayload(result.doc))).toBe(V19_DIGEST);
     // and the durable record now carries the current version (write-back
     // landed) with valid integrity:
     const raw = await readRaw("profile", SAVE_LOCAL_KEY);
@@ -173,7 +187,7 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     expect(stored.ok).toBe(true);
     if (!stored.ok) return;
     expect(stored.envelope.saveVersion).toBe(SAVE_VERSION);
-    expect(fnv1a64Hex(canonicalPayload(stored.envelope.payload))).toBe(V17_DIGEST);
+    expect(fnv1a64Hex(canonicalPayload(stored.envelope.payload))).toBe(V19_DIGEST);
     // The pin pair (class + digest) cannot coincide with a no-migration world
     // (AGENTS §6: expected value chosen so it differs from the buggy one).
   });

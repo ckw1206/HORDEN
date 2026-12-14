@@ -167,9 +167,59 @@ export const GEAR_UPGRADE_ODDS: readonly (readonly [number, number, number, numb
   [55, 33, 8, 4],
   [45, 37, 12, 6],
   [35, 40, 16, 9],
+  // `R-23.35` — the awakened attempts, from +10 up to +21.
+  [34, 46, 10, 10],
+  [33, 47, 10, 10],
+  [32, 48, 10, 10],
+  [31, 49, 10, 10],
+  [30, 50, 10, 10],
+  [30, 50, 10, 10],
+  [28, 52, 10, 10],
+  [28, 52, 10, 10],
+  [26, 54, 10, 10],
+  [26, 54, 10, 10],
+  [24, 56, 10, 10],
+  [24, 56, 10, 10],
 ];
-/** `R-23.24` — the budget multiplier at level `GEAR_UPGRADE_RISK_FROM + 1 + i` (`R-23.4`). */
-export const GEAR_UPGRADE_RISK_MULT: readonly number[] = [1.52, 1.64, 1.76, 1.92, 2.1];
+/** `R-23.24`, `R-23.35` — the budget multiplier at level `GEAR_UPGRADE_RISK_FROM + 1 + i` (`R-23.4`). */
+export const GEAR_UPGRADE_RISK_MULT: readonly number[] = [
+  1.52, 1.64, 1.76, 1.92, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35, 2.4, 2.45, 2.5, 2.55, 2.6, 2.65, 2.7,
+];
+
+/** `R-23.35` — the level cap at each awakening, ★0 to ★3; ★0's is `GEAR_UPGRADE_MAX`. */
+export const GEAR_AWAKEN_CAPS: readonly number[] = [10, 14, 18, 22];
+/** `R-23.35` — the most awakenings an item can hold. */
+export const GEAR_AWAKEN_MAX = 3;
+/**
+ * `R-23.35` — the cost of awakening from ★`i` to ★`i + 1` (index `i`). Gold is multiplied by the
+ * item's `GEAR_RARITY_COST_MULT`.
+ */
+export const GEAR_AWAKEN_COST: readonly {
+  readonly ember_shard: number;
+  readonly aether_core: number;
+  readonly gold: number;
+}[] = [
+  { ember_shard: 60, aether_core: 12, gold: 2500 },
+  { ember_shard: 120, aether_core: 24, gold: 6000 },
+  { ember_shard: 200, aether_core: 40, gold: 12000 },
+];
+/**
+ * `R-23.37` — the seals awakening from ★`i` to ★`i + 1` also costs (index `i`): ★1 → ★2 takes
+ * Warden Seals and ★2 → ★3 takes Hardened Seals, so the top of the ladder asks for harder
+ * victories and not only more gold. Not multiplied by rarity.
+ */
+export const GEAR_AWAKEN_SEALS: readonly {
+  readonly warden: number;
+  readonly hardened: number;
+}[] = [
+  { warden: 0, hardened: 0 },
+  { warden: 8, hardened: 0 },
+  { warden: 0, hardened: 5 },
+];
+/** `R-23.37` — the Warden Seals a Normal or Hard victory pays before its Guardians. */
+export const WARDEN_SEALS_PER_VICTORY = 1;
+/** `R-23.37` — the Hardened Seals a Hard victory pays before its challenge's own. */
+export const HARDENED_SEALS_PER_HARD_VICTORY = 1;
 /** `R-23.27` — the Mending Sigils one repair consumes. */
 export const REPAIR_SIGILS = 1;
 

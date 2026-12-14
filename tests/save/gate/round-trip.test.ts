@@ -40,7 +40,7 @@ import {
   SETTINGS_DECLARED,
 } from "@/services/save/validate";
 import {
-  V17_PAYLOAD,
+  V19_PAYLOAD,
   freshIndexedDb,
   goldenText,
   installWriteSpy,
@@ -50,23 +50,23 @@ import {
 } from "../service/env";
 
 /**
- * The golden v1.7 payload's digest as a FIXED hex literal — the bytes at
+ * The golden v1.9 payload's digest as a FIXED hex literal — the bytes at
  * `src/services/save/__fixtures__/profile_v1_6.json`, recomputed by the
  * canonical serialiser + FNV fold and pinned at the same value by
  * `chain.test.ts` and `migration.test.ts`. It lives here in LITERAL
  * form because the point of the arm that uses it is that it is NOT computed
  * by the code under test (see that arm's header).
  */
-const GOLDEN_V17_PAYLOAD_DIGEST = "3dbc54f3b57f7a51";
+const GOLDEN_V19_PAYLOAD_DIGEST = "934aa6971a3d0413";
 
 /**
- * The digest of the record THIS file's settle writes (golden v1.7 + the
+ * The digest of the record THIS file's settle writes (golden v1.9 + the
  * runSeed/essenceEarned pair used below), pinned as a literal for the same
  * reason. Provenance: measured from the durable record's own
  * `integrity.value` for those exact inputs — the real pipeline's value, not a
  * hand computation.
  */
-const SETTLED_61002_PAYLOAD_DIGEST = "1ba7eaeb02dc28ae";
+const SETTLED_61002_PAYLOAD_DIGEST = "e3d2eca432420b48";
 
 describe("M8 gate — round-trip field equality (whole-record, schema-covered)", () => {
   beforeEach(() => {
@@ -153,13 +153,13 @@ describe("M8 gate — round-trip field equality (whole-record, schema-covered)",
     // literal closes: the strings below are not computed by the code under
     // test — they are the fixture's own stored digest, and the digest this
     // exact settle puts on disk.
-    expect(fnv1a64Hex(canonicalPayload(V17_PAYLOAD))).toBe(GOLDEN_V17_PAYLOAD_DIGEST);
+    expect(fnv1a64Hex(canonicalPayload(V19_PAYLOAD))).toBe(GOLDEN_V19_PAYLOAD_DIGEST);
 
     await plant("profile", SAVE_LOCAL_KEY, goldenText());
     const planted = parseEnvelope<ProfileDoc>(await readRaw("profile", SAVE_LOCAL_KEY));
     expect(planted.ok).toBe(true);
     if (!planted.ok) return;
-    expect(planted.envelope.integrity.value).toBe(GOLDEN_V17_PAYLOAD_DIGEST);
+    expect(planted.envelope.integrity.value).toBe(GOLDEN_V19_PAYLOAD_DIGEST);
 
     const writer = quietService();
     await writer.load();
@@ -217,7 +217,7 @@ describe("M8 gate — clean load writes NOTHING (12 §6.8)", () => {
     // zero events while returning a different save than the one on disk. The
     // v1.3 golden needs no migration and no repair, so this is byte-for-byte
     // content, not a normalised comparison.
-    expect(result.doc).toStrictEqual(V17_PAYLOAD);
+    expect(result.doc).toStrictEqual(V19_PAYLOAD);
     let totalPuts = 0;
     for (const n of spy.putsByStore().values()) totalPuts += n;
     expect(totalPuts).toBe(0); // §6.8: "no write is forced" — every store, put AND add

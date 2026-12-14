@@ -70,6 +70,7 @@ const NO_ACTIONS: ArmoryActions = {
   onEquip: () => undefined,
   onUnequip: () => undefined,
   onUpgrade: () => undefined,
+  onAwaken: () => undefined,
   onRepair: () => undefined,
   onSelectAffix: () => undefined,
   onReroll: () => undefined,
@@ -350,6 +351,85 @@ describe("upgrade (R-23.6)", () => {
     expect(onUpgrade).toHaveBeenCalledWith(1);
     const idle = render(buildArmoryView(state({ selectedUid: 1 })), NO_ACTIONS, { pending: true });
     expect(idle.byId("armory-upgrade").props["onClick"]).toBeUndefined();
+  });
+});
+
+describe("awaken (R-23.35)", () => {
+  const rich = { gold: 99_999, shards: 999, cores: 99 };
+
+  it("R-23.35: a capped item offers Awaken with its cost and next cap; below the cap there is none", () => {
+    const capped = gearProfile([itemRecord(1, { upgradeLevel: 10 })], rich);
+    const card = buildArmoryView(state({ profile: capped, selectedUid: 1 })).card!;
+    expect(card.awaken).toMatchObject({ enabled: true, label: "Awaken" });
+    expect(card.awaken!.amountText).toContain("+14");
+    expect(card.starsMark).toBe("☆☆☆");
+    const below = gearProfile([itemRecord(1, { upgradeLevel: 9 })], rich);
+    expect(buildArmoryView(state({ profile: below, selectedUid: 1 })).card!.awaken).toBeNull();
+  });
+
+  it("R-23.35: an awakened item upgrades past +10, and ★3 at +22 offers neither control", () => {
+    const one = gearProfile([itemRecord(1, { upgradeLevel: 10, awakening: 1 })], rich);
+    const card = buildArmoryView(state({ profile: one, selectedUid: 1 })).card!;
+    expect(card.upgrade.enabled).toBe(true);
+    expect(card.awaken).toBeNull();
+    expect(card.starsMark).toBe("★☆☆");
+    const top = gearProfile([itemRecord(1, { upgradeLevel: 22, awakening: 3 })], rich);
+    const topCard = buildArmoryView(state({ profile: top, selectedUid: 1 })).card!;
+    expect(topCard.upgrade).toMatchObject({ enabled: false, label: "Max level" });
+    expect(topCard.awaken).toBeNull();
+  });
+
+  it("R-23.35: an enabled Awaken calls back with the uid", () => {
+    const onAwaken = vi.fn();
+    const capped = gearProfile([itemRecord(1, { upgradeLevel: 10 })], rich);
+    const ui = render(buildArmoryView(state({ profile: capped, selectedUid: 1 })), {
+      ...NO_ACTIONS,
+      onAwaken,
+    });
+    (ui.byId("armory-awaken").props["onClick"] as () => void)();
+    expect(onAwaken).toHaveBeenCalledWith(1);
+    expect(ui.byId("armory-stars").props["data-stars"]).toBe(0);
+  });
+});
+
+describe("awaken seals (R-23.37)", () => {
+  const rich = { gold: 99_999, shards: 999, cores: 99 };
+
+  it("R-23.37: ★1 → ★2 names its Warden Seals and is held back, with the count short, until they are held", () => {
+    const at14 = itemRecord(1, { upgradeLevel: 14, awakening: 1 });
+    const short = buildArmoryView(
+      state({ profile: gearProfile([at14], { ...rich, wardenSeals: 5 }), selectedUid: 1 }),
+    ).card!;
+    expect(short.awaken!.amountText).toContain("8 Warden Seals");
+    expect(short.awaken).toMatchObject({ enabled: false, reason: "Need 3 more Warden Seals" });
+    const held = buildArmoryView(
+      state({ profile: gearProfile([at14], { ...rich, wardenSeals: 8 }), selectedUid: 1 }),
+    ).card!;
+    expect(held.awaken).toMatchObject({ enabled: true, reason: null });
+  });
+
+  it("R-23.37: ★2 → ★3 names Hardened Seals, and ★0 → ★1 names no seal", () => {
+    const at18 = itemRecord(1, { upgradeLevel: 18, awakening: 2 });
+    const card = buildArmoryView(
+      state({ profile: gearProfile([at18], rich), selectedUid: 1 }),
+    ).card!;
+    expect(card.awaken!.amountText).toContain("5 Hardened Seals");
+    expect(card.awaken!.enabled).toBe(false);
+    const at10 = itemRecord(1, { upgradeLevel: 10 });
+    const first = buildArmoryView(
+      state({ profile: gearProfile([at10], rich), selectedUid: 1 }),
+    ).card!;
+    expect(first.awaken!.amountText).not.toContain("Seal");
+  });
+
+  it("R-23.37: the wallet shows both seal counts", () => {
+    const view = buildArmoryView(
+      state({ profile: gearProfile([itemRecord(1)], { wardenSeals: 4, hardenedSeals: 2 }) }),
+    );
+    expect([view.wardenSeals, view.hardenedSeals]).toEqual(["4", "2"]);
+    const ui = render(view, NO_ACTIONS);
+    expect(ui.byId("armory-warden-seals")).toBeDefined();
+    expect(ui.byId("armory-hardened-seals")).toBeDefined();
   });
 });
 

@@ -47,11 +47,11 @@ import { PlayBot, driveRun } from "../../harness/play-bot";
 /** The lowest seed of 1 to 24 the Classic Normal bot wins without a build on this build (`DECISIONS.md` D-569). */
 const WIN_SEED = 15;
 /**
- * A seed the Classic Normal bot wins as Maren with the mid build (`tests/harness/mid-build.ts`),
- * one of its 25 victories of seeds 1 to 80 (`DECISIONS.md` D-569, D-598); the seed
- * `tests/headless/victory-tick-essence.test.ts` plays.
+ * A seed the Classic Normal bot wins as Maren with the mid build (`tests/harness/mid-build.ts`):
+ * the lowest of its 15 victories of seeds 1 to 60 after D-694's flow field moved the runs
+ * (`DECISIONS.md` D-569, D-598, D-694).
  */
-const MID_WIN_SEED = 2;
+const MID_WIN_SEED = 6;
 /** A seed the Classic Normal bot loses (`DECISIONS.md` D-582). */
 const LOSS_SEED = 2;
 const MAX_TICKS = 100_000;

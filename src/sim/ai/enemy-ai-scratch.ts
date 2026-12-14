@@ -19,7 +19,7 @@
 import type { Vec3 } from "@/core/math";
 import { createCandidateBuffer, type CandidateBuffer } from "../spatial";
 import type { SlideOut } from "../world";
-import { FlowField } from "./flow-field";
+import { BOSS_NAV_CLEARANCE_M, FlowField } from "./flow-field";
 import type { BehaviourInput, Neighbour } from "./behaviours/behaviour";
 import type { EnemyAiRecord } from "./enemy-ai-core";
 import { DEFAULT_STEER_WEIGHTS, type MutableSteerInput, type MutableSteerResult } from "./steering";
@@ -60,6 +60,8 @@ export interface EnemyAiScratch {
   readonly probeTangent: Vec3;
   /** The coarse flow field blocked enemies follow around big solids (D-672). */
   readonly flow: FlowField;
+  /** The same field grown for the widest boss body, which the boss walk follows (D-694). */
+  readonly bossFlow: FlowField;
   /** The flow direction at one enemy, rewritten per think. */
   readonly flowDir: { x: number; z: number };
 }
@@ -75,6 +77,7 @@ export function createEnemyAiScratch(): EnemyAiScratch {
   return {
     candidates: createCandidateBuffer(),
     flow: new FlowField(),
+    bossFlow: new FlowField(BOSS_NAV_CLEARANCE_M),
     flowDir: { x: 0, z: 0 },
     input: {
       tick: 0,

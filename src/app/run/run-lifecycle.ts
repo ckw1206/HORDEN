@@ -29,10 +29,12 @@ import type {
   RunSetup,
   RunUiBridge,
 } from "@/core/contracts";
+import { challengeById } from "@/content/challenges";
 import type { GearLevelled } from "@/content/gear";
 import type { TreeAllocation } from "@/content/skill-trees";
 import type { ContentRegistry } from "@/content/registry";
 import type { SettingsModel } from "@/core/contracts";
+import type { SealRunSetup } from "@/services/save";
 import type { RunResult, Sim } from "@/sim";
 import type { ResultsLootSettle, ResultsPersistence, ResultsRank } from "@/ui/overlays";
 import { createRunUiStore, type RunUiStore } from "@/ui";
@@ -144,6 +146,8 @@ const GUEST_IDLE: ResultsPersistence = { guest: true, saving: false, kept: false
 interface RunState {
   readonly seed: number;
   readonly creatureId: string;
+  /** R-23.37 — the difficulty and challenge this run played, for the seals its settle pays. */
+  readonly sealSetup: SealRunSetup;
   result: RunResult | null;
   rankStarted: boolean;
   keep: "idle" | "saving" | "kept";
@@ -278,6 +282,10 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     run = {
       seed: runSeed,
       creatureId: started.setup.creatureId,
+      sealSetup: {
+        difficulty: setup.difficulty,
+        ...(setup.challengeId === undefined ? {} : { challengeId: setup.challengeId }),
+      },
       result: null,
       rankStarted: false,
       keep: "idle",
@@ -354,7 +362,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     if (disposed || state.result === null || state.keep !== "idle") return;
     state.keep = "saving";
     publish(state);
-    deps.save.settleRun(state.result).then(
+    deps.save.settleRun({ ...state.result, setup: state.sealSetup }).then(
       (committed) => {
         state.keep = "kept";
         // A re-delivered conversion commits nothing and reports no balance (`12` §8.1.2).
@@ -474,7 +482,9 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     start(setup, ownedCreatureIds, equippedGear = [], allocatedNodes = {}) {
       if (disposed) return;
       const settings = deps.settings();
-      const difficulty: RunDifficulty = settings.difficulty;
+      // R-23.38: a challenge with a forced difficulty plays at it, whatever the setting says.
+      const difficulty: RunDifficulty =
+        challengeById(setup.challengeId)?.forcedDifficulty ?? settings.difficulty;
       started = {
         setup: { ...setup, difficulty },
         ownedCreatureIds,

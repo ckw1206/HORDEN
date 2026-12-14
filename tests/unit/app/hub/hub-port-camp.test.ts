@@ -110,6 +110,41 @@ describe("camp operations commit and re-publish the profile", () => {
   });
 });
 
+describe("awakening through the port (R-23.35)", () => {
+  const rich = { gold: 99_999, shards: 999, cores: 99 };
+
+  it("R-23.35: awakenItem spends and publishes the new star", async () => {
+    const r = rig(gearDoc([itemRecord(3, { upgradeLevel: 10 })], rich));
+    expect(await r.port.awakenItem(3)).toEqual({ ok: true });
+    const published = r.changed.mock.calls[0]![0];
+    expect(published.inventory.items[0]).toMatchObject({ uid: 3, upgradeLevel: 10, awakening: 1 });
+    expect(published.goldBalance).toBeLessThan(99_999);
+  });
+
+  it("R-23.35: below the cap is NOT_ALLOWED, ★3 is MAX_LEVEL, a live run is RUN_LIVE; nothing is published", async () => {
+    const below = rig(gearDoc([itemRecord(3, { upgradeLevel: 9 })], rich));
+    expect(await below.port.awakenItem(3)).toEqual({ ok: false, reason: "NOT_ALLOWED" });
+    const top = rig(gearDoc([itemRecord(3, { upgradeLevel: 22, awakening: 3 })], rich));
+    expect(await top.port.awakenItem(3)).toEqual({ ok: false, reason: "MAX_LEVEL" });
+    const live = rig(gearDoc([itemRecord(3, { upgradeLevel: 10 })], rich), { live: true });
+    expect(await live.port.awakenItem(3)).toEqual({ ok: false, reason: "RUN_LIVE" });
+    expect(live.seam.calls).toBe(0);
+    for (const r of [below, top, live]) expect(r.changed).not.toHaveBeenCalled();
+  });
+
+  it("R-23.37: a ★2 awakening short of Warden Seals is INSUFFICIENT_MATERIALS; held, it spends them", async () => {
+    const at14 = itemRecord(3, { upgradeLevel: 14, awakening: 1 });
+    const short = rig(gearDoc([at14], { ...rich, wardenSeals: 7 }));
+    expect(await short.port.awakenItem(3)).toEqual({ ok: false, reason: "INSUFFICIENT_MATERIALS" });
+    expect(short.changed).not.toHaveBeenCalled();
+    const held = rig(gearDoc([at14], { ...rich, wardenSeals: 8 }));
+    expect(await held.port.awakenItem(3)).toEqual({ ok: true });
+    const published = held.changed.mock.calls[0]![0];
+    expect(published.inventory).toMatchObject({ wardenSeals: 0, hardenedSeals: 0 });
+    expect(published.inventory.items[0]).toMatchObject({ uid: 3, awakening: 2 });
+  });
+});
+
 describe("refusals change nothing (R-23.1, R-23.6, R-23.7)", () => {
   it("R-18.15: every operation is refused with RUN_LIVE before reaching the save", async () => {
     const r = rig(gearDoc(sampleItems(), { gold: 1000, shards: 100 }), { live: true });

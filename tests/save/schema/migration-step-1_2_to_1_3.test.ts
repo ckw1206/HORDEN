@@ -13,6 +13,7 @@ import {
 import { migrate_1_3_to_1_4 } from "@/services/save/migrations/step-1_3_to_1_4";
 import { migrate_1_2_to_1_3 } from "@/services/save/migrations/step-1_2_to_1_3";
 import { migrate_1_6_to_1_7 } from "@/services/save/migrations/step-1_6_to_1_7";
+import { migrate_1_8_to_1_9 } from "@/services/save/migrations/step-1_8_to_1_9";
 import type { SaveEnvelope } from "@/services/save/types";
 import { validateProfileDoc } from "@/services/save/validate";
 
@@ -104,8 +105,11 @@ describe("migrate_1_2_to_1_3 — the §16.2 profile step", () => {
     expect(out.saveVersion).toBe("1.3");
     const next = migrate_1_3_to_1_4(out);
     expect(next.saveVersion).toBe("1.4");
-    // The 1.6 → 1.7 step adds the upgrade-risk fields the current validator requires.
-    expect(validateProfileDoc(migrate_1_6_to_1_7(next).payload).status).toBe("ok");
+    // The 1.6 → 1.7 and 1.8 → 1.9 steps add the upgrade-risk fields and seal counts the current
+    // validator requires.
+    expect(validateProfileDoc(migrate_1_8_to_1_9(migrate_1_6_to_1_7(next)).payload).status).toBe(
+      "ok",
+    );
   });
 
   it("§6.4 rejects where no honest result exists: a skillTrees already present on a 1.2 record throws", () => {

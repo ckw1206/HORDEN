@@ -96,6 +96,7 @@ import type { GameEvent } from "@/core/events";
 import { MAP_DEF } from "@/content/maps/verdant_wilds";
 import type { RunResult } from "@/sim";
 import { cloneInventory, creditLoot, type LootCreditReport } from "./inventory";
+import { bankSeals, sealsForRun, type SealRunSetup } from "./seals";
 import { cloneSkillTrees } from "./skill-tree";
 import { mergeUnlocks } from "./unlocks";
 import { foldStatistics, settledEssence } from "./stats";
@@ -130,7 +131,11 @@ export interface SettleOutcome {
  * A run result as the settle reads it: `RunResult` plus the optional loot ledger (R-23.14) the
  * sim fills. A payload without `loot` (a lab or fixture) credits nothing.
  */
-export type SettleInput = RunResult & { readonly loot?: RunLootLedger };
+export type SettleInput = RunResult & {
+  readonly loot?: RunLootLedger;
+  /** R-23.37 — the setup the run played; a payload without it pays no seals. */
+  readonly setup?: SealRunSetup;
+};
 
 /**
  * The D5 half of the settle: `stages` carried forward, plus the completion
@@ -215,6 +220,9 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
   // every outcome (the fold above does not branch on `outcome`).
   const credit = result.loot === undefined ? null : creditLoot(folded, result.loot);
   const doc = credit === null ? folded : credit.doc;
+  // R-23.37: seals bank in the same transaction; `doc.inventory` is this settle's own copy.
+  const seals = result.setup === undefined ? null : sealsForRun(result, result.setup);
+  if (seals !== null) bankSeals(doc.inventory, seals);
 
   // Step 7's VALUE (05), emitted by the service only after the commit.
   // runId == runSeed (05). tick: the no-tick sentinel — header.
@@ -226,5 +234,7 @@ export function applySettle(profile: ProfileDoc, result: SettleInput): SettleOut
     newBalance,
   };
 
-  return { doc, event, loot: credit === null ? null : credit.report };
+  const loot =
+    credit === null ? null : seals === null ? credit.report : { ...credit.report, seals };
+  return { doc, event, loot };
 }

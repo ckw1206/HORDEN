@@ -56,6 +56,8 @@ const DEFAULT_PROFILE: ProfileDoc = {
     equipped: { archer: {}, mage: {}, warrior: {} },
     materials: { ember_shard: 0, aether_core: 0 },
     mendingSigils: 0,
+    wardenSeals: 0,
+    hardenedSeals: 0,
     quarantined: [],
   },
   skillTrees: {
@@ -220,7 +222,7 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
   });
 
   it("measured: the two seeds differ in kills and score, and the weaker run folds into the stronger one's rank unchanged", () => {
-    // Seed a kills 4 enemies and scores 113, above seed b (1 kill, 83); both runs last the same
+    // Seed a kills 4 enemies and scores 113, above seed b (3 kills, 103 since D-694); both runs last the same
     // number of ticks, so `survivalSeconds` is equal. Recorded here because it decides the
     // browser gate's design: the rank record keeps the best of each field, so once seed a has
     // written it, seed b's fold changes no byte and the rank lane commits nothing for the second
@@ -229,8 +231,8 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
     const a = driveSaveLabRun("a").result;
     const b = driveSaveLabRun("b").result;
     expect(a.totalKills).toBe(4);
-    expect(b.totalKills).toBe(1);
-    expect(b.score).toBe(83);
+    expect(b.totalKills).toBe(3);
+    expect(b.score).toBe(103);
     expect(a.totalKills).toBeGreaterThan(b.totalKills);
     expect(a.score).toBeGreaterThan(b.score);
     expect(b.survivalSeconds).toBe(a.survivalSeconds);

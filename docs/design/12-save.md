@@ -1330,7 +1330,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 
 ## 16. The inventory and skill-tree domains (P4)
 
-**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545), the `1.4 → 1.5` keystone id step (D-549), the `1.5 → 1.6` step that drops the retired D2 (D-576) and the `1.6 → 1.7` upgrade-risk step (D-577), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
+**Status:** the inventory domain (D9), the gold field, the per-kind chains and the `1.1 → 1.2` step are built (branch B4); the skill-tree domain (D10), the `1.2 → 1.3` step, the `1.3 → 1.4` rank step (D-545), the `1.4 → 1.5` keystone id step (D-549), the `1.5 → 1.6` step that drops the retired D2 (D-576) and the `1.6 → 1.7` upgrade-risk step (D-577), the `1.7 → 1.8` awakening step (D-695), the `1.8 → 1.9` seals step (D-696), its validation and repair (§16.3) and its camp operations (§16.4) are built (branch B5). Numbers are `01` §22–§23's.
 
 ### 16.1 Two new profile domains and the gold field
 
@@ -1356,16 +1356,19 @@ interface InventoryDoc {
   equipped: Record<ClassId, Partial<Record<GearSlot, number>>>;   // slot → item uid; R-23.1
   materials: { ember_shard: number; aether_core: number };        // int 0..MATERIAL_STACK_MAX
   mendingSigils: number;                                // int 0..MATERIAL_STACK_MAX; R-23.27 (since 1.7)
+  wardenSeals: number;                                  // int 0..MATERIAL_STACK_MAX; R-23.37 (since 1.9)
+  hardenedSeals: number;                                // int 0..MATERIAL_STACK_MAX; R-23.37 (since 1.9)
   quarantined: ItemRecord[];                            // §16.3; not shown, not counted, never written over
 }
 interface ItemRecord {
   uid: number; baseId: string; rarity: "common" | "rare" | "epic" | "ultimate";
-  upgradeLevel: number;                                 // 0..GEAR_UPGRADE_MAX[rarity] (R-23.6)
+  upgradeLevel: number;                                 // 0..GEAR_AWAKEN_CAPS[awakening] (R-23.6, R-23.35)
   affixes: { affixId: string; q: number }[];            // q in [GEAR_AFFIX_ROLL_MIN, 1] (R-23.5)
   spent: { ember_shard: number; aether_core: number; gold: number };  // for R-23.7's refund; gold includes rerolls
   rerolls: number;                                      // int ≥ 0; R-23.20's n
   attempts: number;                                     // int ≥ 0; R-23.25's attempt count (since 1.7)
   broken: boolean;                                      // R-23.26 (since 1.7)
+  awakening: number;                                    // int 0..GEAR_AWAKEN_MAX; R-23.35 (since 1.8)
 }
 
 /** D10 */
@@ -1393,6 +1396,8 @@ ships one step per kind:
 | `1.4 → 1.5` (built) | D-549 | renames the archer keystone's node id `windwalker` to `thistledrift` in `skillTrees.byClass.archer.allocated`, keeping its rank, with the keys sorted as §16.1 keeps them; the step holds both ids frozen and never reads the content registry; a record without the old id moves `saveVersion` only; a class holding both ids is left as stored, so §16.3's repair resets that one tree (R-22.4, refunding its `essenceSpent`) and the rest of the profile loads; `domainSchemas` unchanged | identity | identity |
 | `1.5 → 1.6` (built) | D-576 | deletes the retired D2: removes `payload.metaUpgrades` and the `domainSchemas.metaUpgrades` entry; `currency.essenceBalance` is left unchanged (no refund, R-15.15); a record without D2 moves `saveVersion` only; every other key survives verbatim | identity | identity |
 | `1.6 → 1.7` (built) | D-577 | adds upgrade risk to D9: every item in `items` and `quarantined` gains `attempts`, set to its `upgradeLevel` (every attempt before `1.7` succeeded; 0 when the level is not a count), and `broken: false`; the inventory gains `mendingSigils: 0`; `domainSchemas.inventory` becomes `"1.1"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
+| `1.7 → 1.8` (built) | D-695 | adds awakening to D9: every item in `items` and `quarantined` gains `awakening: 0` (no item could awaken before `1.8`, and every stored level is within the ★0 cap); `domainSchemas.inventory` becomes `"1.2"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
+| `1.8 → 1.9` (built) | D-696 | adds seals to D9: the inventory gains `wardenSeals: 0` and `hardenedSeals: 0`; `domainSchemas.inventory` becomes `"1.3"`; a field already present is never overwritten, so the step is idempotent; a record without an inventory moves `saveVersion` and the schema entry only | identity | identity |
 
 - **Per-kind chains (built).** `services/save/migrations` holds three ordered chains,
   `PROFILE_CHAIN`, `SETTINGS_CHAIN` and `CHARACTER_CHAIN`, each built by §6.3's rules.
@@ -1439,7 +1444,9 @@ Per §7.4, plus these domain rules (logged and repaired, never thrown; built in 
   not shown, so a content removal never deletes a player's item silently;
 - an equipped uid that names no item (or a quarantined one), an item of another class in a class slot, an item whose base slot is not the slot it sits in, a slot the class does not hold, or an item equipped twice (the first in class order, then slot order, keeps it) is unequipped and logged;
 - `upgradeLevel`, `q`, `rerolls`, `goldBalance` and material counts are clamped to their rule bounds;
+- an item's `awakening` (R-23.35) is an int in `0..GEAR_AWAKEN_MAX`, repaired by §7.4's numeric rules (a missing value becomes 0), and is read before `upgradeLevel`, whose bound is the cap of that awakening;
 - an item's `attempts` (R-23.25) is an int `≥ 0` with no ceiling, repaired by §7.4's numeric rules as `rerolls` is (a missing value becomes 0); an item's `broken` (R-23.26) that is missing or not a boolean defaults to `false`; the inventory's `mendingSigils` (R-23.27) is an int in `0..MATERIAL_STACK_MAX`, repaired by §7.4's numeric rules (a count above `MATERIAL_STACK_MAX` is clamped to it, a missing one becomes 0). Each repair is logged;
+- the inventory's `wardenSeals` and `hardenedSeals` (R-23.37) are ints in `0..MATERIAL_STACK_MAX`, repaired by §7.4's numeric rules as `mendingSigils` is (a missing value becomes 0);
 - an entry outside the item grammar (not an object, a `uid` that is not an int ≥ 1, a `rarity` outside R-23.2's four, a non-list `affixes`, an affix with no string id) or a repeated `uid` is dropped and logged: it has no honest per-field repair. `items` is sorted by `uid`, and `nextItemUid` is raised past every `uid` held (including quarantined ones) so a `uid` is never reused. Items already in `quarantined` are validated for grammar only, never re-judged against content;
 - more than `INVENTORY_CAPACITY` unequipped items (R-23.8) is logged (`inventoryOverCapacity`, at install) and loaded as it is: repair never
   removes an item, the Armory shows the count over the cap, and the next settle applies R-23.8's
@@ -1457,6 +1464,8 @@ Per §7.4, plus these domain rules (logged and repaired, never thrown; built in 
 - **Unequip at capacity.** Unequipping into an inventory already at `INVENTORY_CAPACITY` is refused (`inventory-full`), since R-23.8 allows at most that many unequipped items.
 - **Reroll.** R-23.20's generator is R-16.1's SplitMix64 stream with initial state `uid × 2^20 + n`; each draw is the stream's 53-bit float. The first draw picks the affix by `floor(u × candidates)` over `rollableAffixes` in ascending id, the second gives `q`. The replaced affix's own stat is a candidate; the implicit and the other affixes' stats (element-aware) are not. Cost: `rerollGold` and `REROLL_SHARDS`; only the gold joins `spent.gold` (R-23.7 refunds upgrade materials, not reroll shards).
 - **Upgrade attempt and repair (D-577).** `upgradeItem` draws R-23.25's roll from the item's `uid` and `attempts` before raising `attempts`, applies R-23.24's outcome and returns it as `outcome` (`success`, `fail`, `reset` or `break`); every outcome charges and records the full price. It refuses `item-broken` for a broken item. `repairItem(doc, uid)` consumes `REPAIR_SIGILS` from `mendingSigils` and clears `broken`; it refuses `not-broken` and `no-sigil`. The hub port carries the outcome as `CampOutcome.upgrade` and words the refusals `ITEM_BROKEN` and `NO_SIGIL`.
+- **Awakening (D-695).** `awakenItem(doc, uid)` refuses `no-such-item`, `item-broken`, `max-awakening`, `not-at-cap` and `insufficient`, in that order; otherwise it charges R-23.35's cost (gold rounded up), adds it to `spent` and raises `awakening` by one. `upgradeItem` stops at the cap of the item's awakening and a reset returns the item to its reset floor.
+- **Seal costs and credit (D-696).** `awakenItem` refuses `no-seal` after `insufficient` when the step's `GEAR_AWAKEN_SEALS` row is short, and otherwise subtracts the seals with the rest of the cost. `settleRun` takes the run's setup (difficulty and challenge id) beside the result; after the loot credit it adds `sealsForRun` (`services/save/seals.ts`, R-23.37) to both counts, each held to `MATERIAL_STACK_MAX`. A settle with no setup pays no seals. The settle's loot report carries what it paid as `seals` (absent with no setup), and a report with any seal counts as news for the results screen.
 - **Sigil credit (D-578).** `creditLoot` adds the ledger's `mendingSigils` (R-23.31) to the inventory's `mendingSigils`, held to `MATERIAL_STACK_MAX`; the excess is discarded and not listed in the report.
 - **The credit report.** `creditLoot` returns the new document and a report `{ added, salvaged, goldDiscarded, materialsDiscarded }` for the results screen; `settleRun`'s result carries it as `loot` when it has anything to list.
 

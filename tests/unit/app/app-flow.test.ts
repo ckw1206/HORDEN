@@ -405,7 +405,8 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     const entry = h.save.histories[0]!;
     expect(entry.creatureId).toBe("emberling");
     expect(entry.difficulty).toBe("Normal");
-    expect(entry.summary).toBe(h.save.settles[0]);
+    // The settled result also carries the seal setup (D-696); the history keeps the sim's result.
+    expect(h.save.settles[0]).toMatchObject(entry.summary);
     expect(entry.id).toBe(`${entry.endedAt}-${SEEDS[0]}`);
     expect(entry.defense).toBeNull();
 

@@ -24,3 +24,9 @@ export const SWARM_REWARD_MULT = 1.5;
 export const GAUNTLET_REWARD_MULT = 2;
 /** R-1.21 — `gauntlet`: Mending Sigils added to the loot ledger on a Classic victory. */
 export const GAUNTLET_VICTORY_SIGILS = 1;
+/** R-23.37 — `gauntlet`: Hardened Seals the settle adds on a victory. */
+export const GAUNTLET_HARDENED_SEALS = 1;
+/** R-1.21 — `proving_grounds`: reward multiplier; Essence takes it unfloored, gold per drop with the remainder carry. */
+export const PROVING_GROUNDS_REWARD_MULT = 1.5;
+/** R-23.37 — `proving_grounds`: Hardened Seals the settle adds on a victory. */
+export const PROVING_GROUNDS_HARDENED_SEALS = 3;
