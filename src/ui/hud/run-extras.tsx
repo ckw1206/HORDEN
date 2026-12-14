@@ -9,6 +9,7 @@
 
 import type { CSSProperties } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { impBoonById } from "@/content/events";
 import type { StatusKind } from "@/core/content-enums";
 import {
   selectBoss,
@@ -18,8 +19,9 @@ import {
   useRunUiSelector,
   type RunUiState,
 } from "../store";
-import { GameIcon, Glyph } from "../root/kit";
+import { GameIcon, Glyph, pickLocalized } from "../root/kit";
 import { useHudLocale, useHudStrings } from "./hud-context";
+import { formatRunTimer } from "./hud-view";
 import {
   buildBossBarView,
   buildWaveSegments,
@@ -288,6 +290,51 @@ export function ConnectedPortalPrompt() {
   return (
     <div className="hz-hud-portal">
       <PortalPromptView portal={portal} />
+    </div>
+  );
+}
+
+/** One active boon as the chip draws it. */
+export interface BoonChip {
+  readonly id: string;
+  readonly remainingS: number;
+}
+
+/**
+ * H13: the Gilded Imp's timed boons (`R-19.14`), after the status chips: the boon's icon on a
+ * gold tile, its effect and the time it has left. The boon's name is the chip's tooltip.
+ */
+export function BoonChipsView({ boons }: { readonly boons: readonly BoonChip[] }) {
+  const strings = useHudStrings();
+  const locale = useHudLocale();
+  if (boons.length === 0) return null;
+  return (
+    <div className="hz-status" role="list" aria-label={strings.boons} data-testid="hud-boons">
+      {boons.map((chip) => {
+        const def = impBoonById(chip.id);
+        if (def === undefined || def.buff === null) return null;
+        const name = pickLocalized(locale, def.displayName, def.nameZhHant);
+        const effect = pickLocalized(locale, def.effectText, def.effectTextZhHant);
+        const left = formatRunTimer(Math.ceil(chip.remainingS));
+        return (
+          <span
+            key={chip.id}
+            className="hz-tag hz-status-chip hz-boon-chip"
+            data-kind="boon"
+            data-boon={chip.id}
+            role="listitem"
+            title={name}
+            aria-label={`${name}: ${effect}, ${left}`}
+            data-testid={`hud-boon-${chip.id}`}
+          >
+            <span className="hz-status-icon" aria-hidden="true">
+              <GameIcon iconId={def.buff.iconId} name={name} size={14} />
+            </span>
+            {effect}
+            <span className="hz-boon-time">{left}</span>
+          </span>
+        );
+      })}
     </div>
   );
 }

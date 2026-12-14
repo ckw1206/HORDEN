@@ -1328,6 +1328,13 @@ Every named constant introduced above. Value, unit, owning rule.
 | `TREASURE_IMP_HEIGHT_M` | 1.0 | m | R-19.7 |
 | `TREASURE_IMP_XP_ORBS` | 3 | count | R-19.7 |
 | `TREASURE_IMP_ESSENCE` | 25 | Essence | R-19.7 |
+| `IMP_FURY_WEIGHT` | 40 | weight | R-19.14 |
+| `IMP_GALE_WEIGHT` | 30 | weight | R-19.14 |
+| `IMP_LODESTONE_WEIGHT` | 30 | weight | R-19.14 |
+| `IMP_BOON_DURATION_S` | 180 | s | R-19.14 |
+| `IMP_FURY_DAMAGE_PCT` | 0.25 | fraction | R-19.14 |
+| `IMP_GALE_MOVE_SPEED_PCT` | 0.15 | fraction | R-19.14 |
+| `IMP_GALE_ATTACK_SPEED_PCT` | 0.20 | fraction | R-19.14 |
 | `SURGE_SPAWN_MULT` | 1.6 | × | R-19.7 |
 | `SURGE_XP_MULT` | 2.0 | × | R-19.7 |
 | `STAR_FALL_INTERVAL_S` | 2.0 | s | R-19.7 |
@@ -1414,7 +1421,7 @@ A gate encounter (R-1.8) is not a round: none starts or clears during it, and `r
 
 **R-19.3 — Round state.** `RoundSystem` owns `world.round`: `roundIndex`, the active event (its id, ticks remaining and effect state), the previous round's event id, `pendingRoundChoice`, and the temporary modifiers an event sets (`eventSpawnMult`, `eventXpMult`, the stat buff). All of it is hashed (R-16.5) and none of it is read by `render`. Other systems read the modifiers only through `world.round`: the spawn system (R-11.17), orb creation (R-9.1) and derived stats (`05` §5.3, the in-run percentage pool).
 
-**R-19.4 — `STREAM_EVENT`.** Stream 5 has one consumer class, `RoundSystem` and the effect factories it calls. It draws the event pick (R-19.5), the treasure imp's spawn angle (R-19.7), and each falling star's position and heal-globe roll (R-19.7). Nothing else draws from it, and `RoundSystem` draws from no other gameplay stream (R-16.2): not `STREAM_SIM`, not `STREAM_LOOT`, and not `STREAM_CHOICE` (the round-end offer is drawn by the offer generator, R-19.9). Adding the stream changes no draw that a system existing before it makes from streams 0–4.
+**R-19.4 — `STREAM_EVENT`.** Stream 5 has one consumer class, `RoundSystem` and the effect factories it calls. It draws the event pick (R-19.5), the treasure imp's spawn angle (R-19.7), each falling star's position and heal-globe roll (R-19.7), and the caught imp's boon (R-19.14). Nothing else draws from it, and `RoundSystem` draws from no other gameplay stream (R-16.2): not `STREAM_SIM`, not `STREAM_LOOT`, and not `STREAM_CHOICE` (the round-end offer is drawn by the offer generator, R-19.9). Adding the stream changes no draw that a system existing before it makes from streams 0–4.
 
 **R-19.5 — Event draw.** At each round start exactly one event is drawn from the registry of event definitions (`11` §5.21):
 - Eligible: events whose `minRound ≤ roundIndex` and whose `modes` contain the current mode.
@@ -1436,7 +1443,7 @@ A gate encounter (R-1.8) is not a round: none starts or clears during it, and `r
 All four allow both modes.
 
 - **Dawn Blessing** (reward: a buff). While active the player gains `BLESSING_DAMAGE_PCT = 0.25` as a `damagePct` entry (R-6.2) and `BLESSING_REGEN_PER_S = 2.0` HP/s of regeneration (R-7.2), as an in-run pool entry recomputed at start and at end (`05` §5.4). It is not a meta contribution (R-18.15).
-- **Gilded Imp** (reward: Essence and XP). At start one `treasure_imp` enemy spawns on the R-11.15 ring (its distances, rejection and tries; `SPAWN_MIN_PLAYER_DIST_M` unchanged), with its angle drawn from `STREAM_EVENT`. Its record: tier `basic` (R-9.1 rewards unchanged), `TREASURE_IMP_HP = 30`, `TREASURE_IMP_SPEED_MPS = 5.0`, damage `0`, capsule `TREASURE_IMP_RADIUS_M = 0.35` × `TREASURE_IMP_HEIGHT_M = 1.0`, `xpOrbCount = TREASURE_IMP_XP_ORBS = 3` (R-9.3). It runs `flee_low_hp` (`06` §3.3) with the flee threshold at its maximum, so it flees at all times and never attacks. It takes an `Enemy` row (R-11.14) and is scaled by `D` like any non-boss (R-11.6). If it is killed while the event is active, `RoundSystem` banks `TREASURE_IMP_ESSENCE = 25` Essence (reason `roundEvent`) on top of the normal kill rewards. If it is alive when the event ends it escapes: it despawns without reward.
+- **Gilded Imp** (reward: Essence, XP and a boon, R-19.14). At start one `treasure_imp` enemy spawns on the R-11.15 ring (its distances, rejection and tries; `SPAWN_MIN_PLAYER_DIST_M` unchanged), with its angle drawn from `STREAM_EVENT`. Its record: tier `basic` (R-9.1 rewards unchanged), `TREASURE_IMP_HP = 30`, `TREASURE_IMP_SPEED_MPS = 5.0`, damage `0`, capsule `TREASURE_IMP_RADIUS_M = 0.35` × `TREASURE_IMP_HEIGHT_M = 1.0`, `xpOrbCount = TREASURE_IMP_XP_ORBS = 3` (R-9.3). It runs `flee_low_hp` (`06` §3.3) with the flee threshold at its maximum, so it flees at all times and never attacks. It takes an `Enemy` row (R-11.14) and is scaled by `D` like any non-boss (R-11.6). If it is killed while the event is active, `RoundSystem` banks `TREASURE_IMP_ESSENCE = 25` Essence (reason `roundEvent`) on top of the normal kill rewards, and grants one boon (R-19.14). If it is alive when the event ends it escapes: it despawns without reward.
 - **Demon Surge** (reward: double XP, at a price). While active `eventSpawnMult = SURGE_SPAWN_MULT = 1.6` (R-11.17) and `eventXpMult = SURGE_XP_MULT = 2.0` (R-9.1, applied to orbs created while active). Both return to `1.0` at the end.
 - **Star Fall** (reward: pickups, with a hazard). Every `STAR_FALL_INTERVAL_S = 2.0` s from the event's start one star is placed at an angle `2π × u₁` and distance `STAR_FALL_RADIUS_M × sqrt(u₂)` from the player (R-16.6 permits `sin`, `cos` and `sqrt`; `u₁`, `u₂` from `STREAM_EVENT`), rejected like R-11.15 (obstacle, out of bounds, up to `SPAWN_PLACEMENT_MAX_TRIES`, else that interval is skipped). The star telegraphs for `STAR_TELEGRAPH_S = 1.2` s, then impacts: every unit within `STAR_IMPACT_RADIUS_M = 3.0`, the player and enemies alike, takes `STAR_IMPACT_DAMAGE = 30` Lightning damage through the same telegraphed ground-AoE volume as `slamZone` (R-12.8, `07` §6.2), hitting both factions; the damage goes through the pipeline with no attacker (`07` §6.4), so no parallel damage path exists. At impact `STAR_SHARD_ORB_COUNT = 2` XP orbs appear at the centre, and with probability `STAR_HEAL_GLOBE_CHANCE = 0.2` (a `STREAM_EVENT` draw) a heal globe (R-9.3). A telegraph still unresolved at the event's end is cancelled with no damage and no pickups. At most one telegraph is in flight, so the zone cap (`13` §3 row 6) is never approached.
 
@@ -1460,6 +1467,20 @@ All four allow both modes.
 **R-19.12 — Survival.** Rounds, events, bursts and round-end choices apply in Survival with R-19.1's time-derived index. Its difficulty scalar carries no round term (R-11.22). Survival gets the round loop (`DECISIONS.md` D-33).
 
 **R-19.13 — Event Essence.** Essence from an event is banked into the run ledger like a kill's (R-15.4), counts in `essenceEarned`, and is credited once at `RUN_RESULTS` (R-18.8). It never enters a choice pool.
+
+**R-19.14 — Gilded Imp boons.** *(`DECISIONS.md` D-707)* On the tick the Gilded Imp's kill is banked (R-19.7), after its Essence, `RoundSystem` draws one `u` from `STREAM_EVENT` (R-19.4) and grants the boon it picks, by weight, walking the list in ascending id and taking the first whose cumulative weight is `≥ u × Σweight` (R-19.5's rule). The list (`content/events/imp-boons`):
+
+| Boon id | Name | Weight | Grants |
+|---|---|---|---|
+| `imp_fury` | Gilded Fury | `IMP_FURY_WEIGHT = 40` | `damagePct` `+IMP_FURY_DAMAGE_PCT = 0.25` for `IMP_BOON_DURATION_S = 180` s |
+| `imp_gale` | Gilded Gale | `IMP_GALE_WEIGHT = 30` | `moveSpeedPct` `+IMP_GALE_MOVE_SPEED_PCT = 0.15` and `basicAttackSpeedPct` `+IMP_GALE_ATTACK_SPEED_PCT = 0.20` for `IMP_BOON_DURATION_S` |
+| `imp_lodestone` | Lodestone | `IMP_LODESTONE_WEIGHT = 30` | one Lodestone (R-23.29) at the player's position |
+
+- A timed boon is an R-21.9 buff: its entries go into the run's pools with the boon id as source until the tick `IMP_BOON_DURATION_S` later, and they are dropped when that tick is reached. Catching another imp that draws the same boon restarts its duration and does not stack; the two timed boons can be active together. A boon outlives the round and the event; it ends at its duration or with the run.
+- The Lodestone boon drops the pickup with no draw of its own; it is collected on the next pickup pass and vacuums the field as R-23.30 says.
+- An imp that escapes, or that is never spawned (R-19.8's refusal), grants nothing and draws nothing.
+- Load-time validation requires each weight > 0, the ids in ascending order, and each timed boon to hold at least one entry and a duration > 0; a failure names the file, the field and R-19.14.
+- The HUD shows each active timed boon as a chip beside the status chips (`08` §6.2 H13): its icon on a gold tile, its effect and the time it has left; the projection carries them as `boons` (`02` §9.2).
 
 ## 20. Classes
 
@@ -1998,7 +2019,7 @@ No region, round-event or modifier multiplier applies to gold. A death drop spaw
 | `GEAR_UPGRADE_RISK_MULT` at +6 / +7 / +8 / +9 / +10 | 1.52 / 1.64 / 1.76 / 1.92 / 2.10 | × | R-23.24, R-23.4 |
 | `REPAIR_SIGILS` | 1 | sigils | R-23.27 |
 
-**R-23.29 — Lodestone.** *(`DECISIONS.md` D-578)* An elite death (the reward step, R-5.14 step 4) rolls a Lodestone after R-23.9's elite row: one `STREAM_FIND` draw `u` (R-23.33), taken on every elite death, and a Lodestone drops when `u < min(LODESTONE_CHANCE × LOOT_GEAR_CHANCE_MULT[setting], 1)`, the same scaling and clamp as a gear chance (R-23.9). Nothing else drops one. It is a loot pickup (R-23.12) of kind `lodestone` at the dead unit, collected, pulled, capped, auto-collected and lost on death exactly as loot pickups are. It is an in-run pickup only: collecting it credits nothing to the ledger (R-23.14) and nothing to the save; it triggers R-23.30 once.
+**R-23.29 — Lodestone.** *(`DECISIONS.md` D-578)* An elite death (the reward step, R-5.14 step 4) rolls a Lodestone after R-23.9's elite row: one `STREAM_FIND` draw `u` (R-23.33), taken on every elite death, and a Lodestone drops when `u < min(LODESTONE_CHANCE × LOOT_GEAR_CHANCE_MULT[setting], 1)`, the same scaling and clamp as a gear chance (R-23.9). Nothing else drops one but the Gilded Imp's Lodestone boon (R-19.14), which drops it at the player. It is a loot pickup (R-23.12) of kind `lodestone` at the dead unit, collected, pulled, capped, auto-collected and lost on death exactly as loot pickups are. It is an in-run pickup only: collecting it credits nothing to the ledger (R-23.14) and nothing to the save; it triggers R-23.30 once.
 
 **R-23.30 — Vacuum.** When a collection takes a Lodestone (the pickup radius, a round clear, a portal, the live cap or the final boss's collection, R-23.12), every XP orb, heal globe (R-9.3) and loot pickup on the ground at that moment is marked *vacuumed*, before anything new can spawn. A vacuumed pickup moves each tick `LODESTONE_PULL_SPEED_MPS × dt` along the straight XZ line to the player, landing on the player when the step would pass it, and is then tested for collection by R-9.2's radius. It ignores the magnet radius (R-9.4) and the flee (R-1.19), and stays vacuumed until collected. A pickup or orb that spawns after the collection is not marked: the effect is one-shot, not a buff. A vacuumed gold pickup takes no R-23.19 merge: a later gold drop within `GOLD_MERGE_RADIUS_M` of it spawns its own pickup, which is not marked. The vacuumed state is run state, folded into the hash (R-16.5), and a pooled slot is reset from it on reuse. The portal's charge (R-1.9) does the same once, on its first charged tick: everything on the ground is marked vacuumed, so it flies to the player during the charge instead of being lost when the region is torn down (R-13.5).
 

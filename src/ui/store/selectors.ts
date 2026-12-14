@@ -16,6 +16,7 @@ import type { LootFeedEntry, RunTallySnapshot, StatusCount } from "./run-tally";
 type Choice = NonNullable<UiProjection["choice"]>;
 
 const NO_ABILITIES: UiProjection["activeAbilities"] = [];
+const NO_BOONS: NonNullable<UiProjection["boons"]> = [];
 
 /** The fields the HUD draws (`08` §6.2 H1–H3). */
 export interface HudFields {
@@ -61,6 +62,11 @@ export function selectActiveAbilities(state: RunUiState): UiProjection["activeAb
 /** `R-21.14` — the active arrow attribute id, or `null` when none (`08` §6.2, the HUD badge). */
 export function selectArrowAttribute(state: RunUiState): string | null {
   return state.projection?.arrowAttribute ?? null;
+}
+
+/** `R-19.14` — the Gilded Imp's timed boons on the player, ascending id (`08` §6.2 H13). */
+export function selectBoons(state: RunUiState): NonNullable<UiProjection["boons"]> {
+  return state.projection?.boons ?? NO_BOONS;
 }
 
 /** The level-up offer, or `null` when the projection carries none (`08` §7). */

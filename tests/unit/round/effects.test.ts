@@ -1,6 +1,6 @@
 /**
  * The four round-event effects — start, tick and end of each (R-19.7, R-19.8), plus
- * R-19.13 (event Essence) and R-19.4 (only `STREAM_EVENT` is drawn).
+ * R-19.13 (event Essence), R-19.14 (the imp's boon) and R-19.4 (only `STREAM_EVENT` is drawn).
  *
  * Each effect is driven through the round loop with a one-event registry whose event
  * is eligible at round 1, so the whole path (draw, start, tick, end) is the code under
@@ -149,6 +149,77 @@ describe("R-19.7 / R-19.13 Gilded Imp (spawn_fleeing_enemy)", () => {
     if (record !== undefined) enterDying(record, world.tick);
     driveRound(run, defs, 5, scratch);
     expect(world.progression.essenceEarned).toBe(before);
+  });
+
+  /** Kill the imp, with the boon draw forced to `u`; returns the tick the kill was banked on. */
+  function killWithDraw(u: number) {
+    const started = startImp();
+    const { run, world, defs, scratch, imp } = started;
+    const stream = world.rng.STREAM_EVENT as { nextFloat(): number };
+    const orig = stream.nextFloat;
+    let draws = 0;
+    stream.nextFloat = () => {
+      draws += 1;
+      return u;
+    };
+    const record = (world.stores.byName.get("Health") as HealthStore).recordFor(imp);
+    record.health = 0;
+    enterDying(record, world.tick);
+    driveRound(run, defs, 1, scratch);
+    stream.nextFloat = orig;
+    return { ...started, draws, killTick: world.tick };
+  }
+
+  function boonMods(world: ReturnType<typeof startImp>["world"], id: string) {
+    return world.progression.modifiers.filter((m) => m.sourceKind === "buff" && m.sourceId === id);
+  }
+
+  it("R-19.14: a caught imp draws once; u below 40/100 grants Gilded Fury, +25% damage for 180 s", () => {
+    const { world, draws, killTick } = killWithDraw(0);
+    expect(draws).toBe(1);
+    const mods = boonMods(world, "imp_fury");
+    expect(mods.map((m) => [m.stat, m.op, m.value])).toEqual([["damagePct", "pctAdd", 0.25]]);
+    expect(mods[0]!.expiresAtTick).toBe(killTick + 180 * 60);
+    expect(boonMods(world, "imp_gale")).toHaveLength(0);
+  });
+
+  it("R-19.14: u in the next 30/100 grants Gilded Gale, +15% move and +20% attack speed", () => {
+    const { world } = killWithDraw(0.5);
+    const mods = boonMods(world, "imp_gale");
+    expect(mods.map((m) => [m.stat, m.value])).toEqual([
+      ["moveSpeedPct", 0.15],
+      ["basicAttackSpeedPct", 0.2],
+    ]);
+    expect(boonMods(world, "imp_fury")).toHaveLength(0);
+  });
+
+  it("R-19.14: the last 30/100 drops one Lodestone at the player and adds no buff", () => {
+    const { world } = killWithDraw(0.9);
+    const stones = world.loot.pickups.filter((p) => p.lootKind === "lodestone");
+    expect(stones).toHaveLength(1);
+    expect(
+      Math.hypot(
+        stones[0]!.x - world.progression.playerX,
+        stones[0]!.z - world.progression.playerZ,
+      ),
+    ).toBeLessThan(1.5);
+    expect(world.progression.modifiers.filter((m) => m.sourceKind === "buff")).toHaveLength(0);
+  });
+
+  it("R-19.14: an escaped imp grants no boon and makes no boon draw", () => {
+    const { run, world, defs, scratch } = startImp();
+    const stream = world.rng.STREAM_EVENT as { nextFloat(): number };
+    const orig = stream.nextFloat.bind(stream);
+    let draws = 0;
+    stream.nextFloat = () => {
+      draws += 1;
+      return orig();
+    };
+    driveRound(run, defs, DURATION, scratch);
+    stream.nextFloat = orig;
+    expect(draws).toBe(0);
+    expect(world.progression.modifiers.filter((m) => m.sourceKind === "buff")).toHaveLength(0);
+    expect(world.loot.pickups.some((p) => p.lootKind === "lodestone")).toBe(false);
   });
 
   it("R-19.7: a run where no imp was realised (refused spawn) ends with no payment and no error", () => {

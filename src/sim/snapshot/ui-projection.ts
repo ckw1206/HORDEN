@@ -42,7 +42,7 @@ import { ABILITY_DEFS, abilityDefsById, SLOTS_ACTIVE_MAX } from "@/content/abili
 import { EVOLUTION_DEFS } from "@/content/evolutions";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import { LIVE_TUNING } from "@/content/tuning";
-import { ROUND_EVENT_DEFS } from "@/content/events";
+import { IMP_BOONS, ROUND_EVENT_DEFS } from "@/content/events";
 import type { Sim } from "../bootstrap";
 import {
   activeArrowAttribute,
@@ -74,6 +74,7 @@ type ChoiceBlock = NonNullable<UiProjection["choice"]>;
 type RoundBlock = NonNullable<UiProjection["round"]>;
 type RoundEventBlock = NonNullable<RoundBlock["event"]>;
 type PortalBlock = NonNullable<UiProjection["portal"]>;
+type BoonRow = NonNullable<UiProjection["boons"]>[number];
 type PlayerReadStore = {
   has(index: number): boolean;
   forEachRow(fn: (index: number, row: PlayerRow) => void): void;
@@ -104,6 +105,9 @@ interface Scratch {
   readonly round: RoundBlock;
   readonly roundEvent: RoundEventBlock;
   readonly portal: PortalBlock;
+  /** One row per timed imp boon, and the list `out.boons` points at. */
+  readonly boonRows: BoonRow[];
+  readonly boons: BoonRow[];
   /** The `Player` row's dash columns, copied by `onPlayerRow` (a closure made once). */
   dashCharges: number;
   dashRechargeTicks: number;
@@ -152,6 +156,8 @@ function scratchFor(out: UiProjection): Scratch {
       round: { index: 0 },
       roundEvent: { id: "", remainingS: 0, durationS: 0 },
       portal: { chargeTicks: 0, chargeTicksMax: PORTAL_TOTAL_TICKS },
+      boonRows: IMP_BOONS.map((boon) => ({ id: boon.id, remainingS: 0, durationS: 0 })),
+      boons: [],
       dashCharges: 0,
       dashRechargeTicks: 0,
       stunTicksLeft: 0,
@@ -215,6 +221,7 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   out.arrowAttribute = attribute === null ? undefined : attribute.id;
   fillBoss(stores.get("Boss") as BossStore | undefined, out, scratch);
   fillRound(world.round, out, scratch);
+  fillBoons(run, world.tick, out, scratch);
 
   // R-9.8: the offer is open only in `LU_PRESENT`, while the session is in
   // `LEVEL_UP`. A selection delivered through `deliverLevelUpSelection` moves the
@@ -458,6 +465,37 @@ function fillBoss(store: BossStore | undefined, out: UiProjection, scratch: Scra
   delete out.boss;
 }
 
+/**
+ * `R-19.14` — the timed imp boons on the player: a boon is active while a buff entry with its
+ * id as source is in `run.modifiers` (expired ones are dropped each tick, `R-21.9`).
+ */
+function fillBoons(
+  run: Sim["world"]["progression"],
+  tick: number,
+  out: UiProjection,
+  scratch: Scratch,
+): void {
+  const list = scratch.boons;
+  list.length = 0;
+  const mods = run.modifiers;
+  for (let b = 0; b < IMP_BOONS.length; b += 1) {
+    const boon = IMP_BOONS[b]!;
+    if (boon.buff === null) continue;
+    for (let i = 0; i < mods.length; i += 1) {
+      const mod = mods[i]!;
+      if (mod.sourceKind !== "buff" || mod.sourceId !== boon.id) continue;
+      if (mod.expiresAtTick === undefined || mod.expiresAtTick <= tick) continue;
+      const row = scratch.boonRows[b]!;
+      row.remainingS = ticksToSeconds(mod.expiresAtTick - tick);
+      row.durationS = boon.buff.durationS;
+      list.push(row);
+      break;
+    }
+  }
+  if (list.length === 0) delete out.boons;
+  else out.boons = list;
+}
+
 /** The scalars whose change is a transition edge (`02` §9.2), as last published. */
 interface EdgeKey {
   phase: string;
@@ -488,6 +526,8 @@ interface EdgeKey {
   bossEnraged: boolean;
   dashCharges: number;
   stunned: boolean;
+  /** The active imp boons' ids joined, `""` when none (`R-19.14`). */
+  boonIds: string;
 }
 
 interface ThrottleState {
@@ -526,6 +566,7 @@ function throttleFor(sim: Sim): ThrottleState {
         bossEnraged: false,
         dashCharges: 0,
         stunned: false,
+        boonIds: "",
       },
       published: false,
       lastTick: 0,
@@ -561,8 +602,18 @@ function edgeChanged(probe: UiProjection, last: EdgeKey): boolean {
     (probe.boss?.enraged ?? false) !== last.bossEnraged ||
     probe.dash.charges !== last.dashCharges ||
     (probe.stun !== undefined && probe.stun.left > 0) !== last.stunned ||
+    boonKey(probe) !== last.boonIds ||
     offerChanged(probe.choice?.candidates, last.choiceIds)
   );
+}
+
+/** The active boons' ids, joined; boons are few and refresh rarely, so the join is cheap. */
+function boonKey(probe: UiProjection): string {
+  const boons = probe.boons;
+  if (boons === undefined) return "";
+  let key = "";
+  for (let i = 0; i < boons.length; i += 1) key += `${boons[i]!.id};`;
+  return key;
 }
 
 function offerChanged(candidates: readonly ChoiceCandidate[] | undefined, ids: string[]): boolean {
@@ -598,6 +649,7 @@ function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
   last.bossEnraged = probe.boss?.enraged ?? false;
   last.dashCharges = probe.dash.charges;
   last.stunned = probe.stun !== undefined && probe.stun.left > 0;
+  last.boonIds = boonKey(probe);
   const candidates = probe.choice?.candidates;
   const count = candidates?.length ?? 0;
   last.choiceIds.length = count;

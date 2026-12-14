@@ -35,3 +35,12 @@ export const STAR_IMPACT_RADIUS_M = 3.0;
 export const STAR_IMPACT_DAMAGE = 30;
 export const STAR_SHARD_ORB_COUNT = 2;
 export const STAR_HEAL_GLOBE_CHANCE = 0.2;
+
+/** Gilded Imp boons (R-19.14): the draw weights, the buffs' values and their duration. */
+export const IMP_FURY_WEIGHT = 40;
+export const IMP_GALE_WEIGHT = 30;
+export const IMP_LODESTONE_WEIGHT = 30;
+export const IMP_BOON_DURATION_S = 180;
+export const IMP_FURY_DAMAGE_PCT = 0.25;
+export const IMP_GALE_MOVE_SPEED_PCT = 0.15;
+export const IMP_GALE_ATTACK_SPEED_PCT = 0.2;

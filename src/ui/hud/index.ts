@@ -39,6 +39,7 @@ export {
   ObjectiveView,
   PortalPromptView,
   RegionNameView,
+  BoonChipsView,
   StatusChipsView,
   SurvivalRoundView,
   WaveStripView,

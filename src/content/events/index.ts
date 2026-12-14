@@ -47,3 +47,6 @@ export function roundEventDefById(id: RoundEventId): RoundEventDef | undefined {
   }
   return undefined;
 }
+
+export type { ImpBoonDef, ImpBoonEntry } from "./imp-boons";
+export { IMP_BOONS, impBoonById, impBoonForDraw, validateImpBoons } from "./imp-boons";

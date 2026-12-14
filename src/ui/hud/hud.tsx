@@ -15,6 +15,7 @@ import { Glyph } from "../root/kit";
 import {
   selectHudView,
   selectHudVisible,
+  selectBoons,
   selectStatuses,
   useRunUiSelector,
   type HudFields,
@@ -33,6 +34,7 @@ import {
   ConnectedObjective,
   ConnectedPortalPrompt,
   ConnectedRegionInfo,
+  BoonChipsView,
   StatusChipsView,
 } from "./run-extras";
 
@@ -184,10 +186,19 @@ export function hudViewFromFields(fields: HudFields): HudView {
   return buildHudView(fields, HUD_STRINGS.xpMax);
 }
 
-/** H13: the player's status chips from the run tally's status counts (`08` §6.2 note). */
+/**
+ * H13: the player's status chips from the run tally's status counts (`08` §6.2 note), then
+ * the Gilded Imp's boon chips from the projection (`R-19.14`).
+ */
 function ConnectedStatusChips() {
   const statuses = useRunUiSelector(selectStatuses);
-  return <StatusChipsView chips={statuses} />;
+  const boons = useRunUiSelector(selectBoons);
+  return (
+    <>
+      <StatusChipsView chips={statuses} />
+      <BoonChipsView boons={boons} />
+    </>
+  );
 }
 
 /** The HUD wired to the store: each piece re-renders only when what it displays changes. */

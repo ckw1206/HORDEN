@@ -12,12 +12,14 @@
  *
  * **Tick and end.** The imp is "killed" from the tick it enters its dying window or
  * leaves the entity table. The first time that is observed while the event is active
- * the effect banks the Essence (reason `roundEvent`, R-19.13) and forgets the handle,
- * so it pays once. At the event's end a handle that is still live and not dying
+ * the effect banks the Essence (reason `roundEvent`, R-19.13), grants one boon (R-19.14)
+ * and forgets the handle, so it pays once. At the event's end a handle that is still live and not dying
  * belongs to an imp that escaped: it is queued for despawn and pays nothing.
  */
 
+import { impBoonForDraw } from "@/content/events";
 import type { EnemyDefId } from "@/core/ids";
+import { secondsToTicks } from "@/core/time";
 import type { EntityHandle } from "@/core/ids";
 import {
   Promotion,
@@ -31,7 +33,8 @@ import {
 import { isDying } from "../../combat";
 import type { HealthStore } from "../../combat";
 import type { Sim } from "../../bootstrap";
-import { bankEssence } from "../../progression";
+import { dropOneFind } from "../../loot";
+import { applyRunBuff, bankEssence } from "../../progression";
 import {
   eventDurationTicks,
   numberParam,
@@ -55,7 +58,22 @@ function impIsDead(sim: Sim, handle: EntityHandle): boolean {
   return record !== undefined && isDying(record, world.tick);
 }
 
-/** Bank the imp's Essence once if it has been killed. */
+/**
+ * `R-19.14` — grant one boon, drawn by weight from `STREAM_EVENT`: a timed buff, which a
+ * second catch of the same boon refreshes, or one Lodestone dropped at the player's feet.
+ */
+function grantBoon(sim: Sim): void {
+  const { world } = sim;
+  const run = world.progression;
+  const boon = impBoonForDraw(world.rng.STREAM_EVENT.nextFloat());
+  if (boon.buff === null) {
+    dropOneFind(world, sim.events, "lodestone", run.playerX, run.playerZ);
+    return;
+  }
+  applyRunBuff(run, boon.buff.entries, boon.id, world.tick + secondsToTicks(boon.buff.durationS));
+}
+
+/** Bank the imp's Essence and grant its boon once if it has been killed. */
 function resolveKill(ctx: RoundEffectContext): void {
   const { sim, def } = ctx;
   const { world } = sim;
@@ -69,6 +87,7 @@ function resolveKill(ctx: RoundEffectContext): void {
     x: world.progression.playerX,
     z: world.progression.playerZ,
   });
+  grantBoon(sim);
 }
 
 /** Find the live entity the start step requested, by archetype, ascending slot. */

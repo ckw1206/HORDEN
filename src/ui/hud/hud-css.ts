@@ -204,6 +204,9 @@ export const HUD_CSS = `
 .hz-status-chip[data-status="Shock"] .hz-status-icon{background:var(--hz-el-lightning);color:var(--hz-ink)}
 .hz-status-chip[data-status="Poison"] .hz-status-icon{background:var(--hz-go)}
 .hz-status-chip[data-status="Vulnerability"] .hz-status-icon{background:var(--hz-el-shadow)}
+.hz-boon-chip .hz-status-icon{background:var(--hz-gold);color:var(--hz-ink)}
+.hz-status+.hz-status{margin-top:var(--hz-space-1)}
+.hz-boon-time{margin-left:6px;font-variant-numeric:tabular-nums;color:var(--hz-gold-deep)}
 
 .hz-skillbar{display:inline-flex;align-items:center;gap:var(--hz-space-2);padding:6px;background:var(--hz-hud-card);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-md);box-shadow:var(--hz-shadow-panel)}
 .hz-dock-slots{display:flex;gap:var(--hz-space-2)}

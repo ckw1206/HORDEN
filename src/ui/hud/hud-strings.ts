@@ -70,6 +70,8 @@ const EN = {
   statusPoison: "Poison",
   statusFreeze: "Freeze",
   statusVulnerability: "Vulnerable",
+  /** H13: the Gilded Imp boon chips' list label (`R-19.14`). */
+  boons: "Boons",
 } as const;
 
 export const HUD_CATALOG = defineCatalog(EN, {
@@ -115,6 +117,7 @@ export const HUD_CATALOG = defineCatalog(EN, {
   statusPoison: "中毒",
   statusFreeze: "冰凍",
   statusVulnerability: "易傷",
+  boons: "加持",
 });
 
 /** The English strings, the fallback and the default. */

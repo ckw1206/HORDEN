@@ -14,6 +14,7 @@ import {
   buildUltimateView,
   HUD_CATALOG,
   HUD_CSS,
+  BoonChipsView,
   StatusChipsView,
 } from "@/ui/hud";
 import { WINDOW_CSS } from "@/ui/root";
@@ -295,6 +296,27 @@ describe("H13 status chips (08 §6.2 note)", () => {
     );
     expect(html).toMatch(/data-testid="hud-status-Slow"[^>]*>.*<\/span>Slow</);
     expect(renderToString(<StatusChipsView chips={[]} />)).toBe("");
+  });
+});
+
+describe("H13 boon chips (R-19.14)", () => {
+  it("R-19.14: draws each timed boon's effect and m:ss left, rounded up, named in its label", () => {
+    const html = plain(
+      renderToString(
+        <BoonChipsView
+          boons={[
+            { id: "imp_fury", remainingS: 179.2 },
+            { id: "imp_gale", remainingS: 5 },
+          ]}
+        />,
+      ),
+    );
+    expect(html).toMatch(
+      /data-testid="hud-boon-imp_fury"[^>]*aria-label="Gilded Fury: \+25% damage, 03:00"|aria-label="Gilded Fury: \+25% damage, 03:00"[^>]*data-testid="hud-boon-imp_fury"/,
+    );
+    expect(html).toContain('data-icon="ico_attr_damage"');
+    expect(html).toMatch(/\+15% move, \+20% attack speed<span class="hz-boon-time">00:05<\/span>/);
+    expect(renderToString(<BoonChipsView boons={[]} />)).toBe("");
   });
 });
 

@@ -281,6 +281,11 @@ export interface UiProjection {
   regionNameKey: string;
   /** `R-21.14` — the run's active arrow attribute id, `undefined` when none (the HUD's attribute badge). */
   arrowAttribute?: string | undefined;
+  /**
+   * `R-19.14` — the Gilded Imp's timed boons now on the player, in ascending boon id, each
+   * with its seconds left of its full duration (`R-1.1`). Absent when none is active.
+   */
+  boons?: { id: string; remainingS: number; durationS: number }[];
 }
 
 /** Read-only, throttled view for the UI (`02` §9.2, `10` §11). */

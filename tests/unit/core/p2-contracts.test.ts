@@ -59,6 +59,7 @@ const PROJECTION_KEYS = {
   portal: true,
   regionNameKey: true,
   arrowAttribute: true,
+  boons: true,
 } as const satisfies Record<keyof UiProjection, true>;
 
 /**
