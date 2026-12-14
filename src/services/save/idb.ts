@@ -121,8 +121,8 @@ const SAVE_STORE_KEYING: Readonly<Record<SaveStoreName, { readonly autoIncrement
  * `save-service`'s job (T4). This module is the mechanism; the trigger
  * policy lives above it.
  */
-export function openSaveDb(): Promise<IDBPDatabase> {
-  return openDB(SAVE_DB_NAME, SAVE_DB_VERSION, {
+export function openSaveDb(name: string = SAVE_DB_NAME): Promise<IDBPDatabase> {
+  return openDB(name, SAVE_DB_VERSION, {
     upgrade(db) {
       for (const name of SAVE_STORE_NAMES) {
         if (db.objectStoreNames.contains(name)) continue;

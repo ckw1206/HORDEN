@@ -7,6 +7,13 @@
  */
 
 export const SETTINGS_CSS = `
+.hz-overlay.hz-cloud-conflict-overlay{position:fixed;z-index:10}
+.hz-v2 .hz-confirm.hz-cloud-conflict{width:min(560px,100%);max-width:none;max-height:100%}
+.hz-v2 .hz-cloud-conflict .hz-window-body{min-height:0;overflow:auto}
+.hz-v2 .hz-cloud-conflict-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--hz-space-3) var(--hz-space-5)}
+.hz-v2 .hz-cloud-conflict-facts{display:flex;flex-direction:column;gap:2px;margin-top:var(--hz-space-2)}
+.hz-v2 .hz-cloud-conflict-facts>div{display:flex;justify-content:space-between;gap:var(--hz-space-3)}
+.hz-v2 .hz-cloud-conflict-facts dd{margin:0;color:var(--hz-ink);font-variant-numeric:tabular-nums}
 .hz-settings-overlay.hz-v2{max-height:calc(100vh - 2 * var(--hz-safe));overflow:auto;pointer-events:auto}
 .hz-v2.hz-settings{width:100%;max-width:960px;margin:0 auto;pointer-events:auto;text-align:left;container:hz-settings/inline-size}
 .hz-v2.hz-tab .hz-settings,.hz-v2 .hz-tab .hz-settings{max-width:1184px}

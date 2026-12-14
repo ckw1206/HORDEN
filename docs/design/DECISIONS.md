@@ -3699,3 +3699,9 @@
 - **Timing and level, not by ear:** both files were cut from 1.5 s to 0.66 s: the first 60 ms of near-silence go, so the whoosh starts as the shot leaves (the effect's 0.08 s cast phase), its loudest part falls 0.2 to 0.3 s in, mid-flight, and it fades out over the last 0.12 s, about when the 0.5 s flight ends; what followed was over 30 dB down. Gain 0.31 puts it at `cast_fire`'s measured level (the loudest 100 ms, K-weighted, as D-700).
 - **Reversal:** revert the commit.
 
+## D-707: One local save per account on each browser
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): saves from different browsers, or from more than one Google account on one device, must never conflict.
+- **Decision:** each browser keeps one IndexedDB save per signed-in account and one for the signed-out player, and a session syncs only the save it owns (`17` §9.8). The page picks the save at boot from a small map in `localStorage`; a session for another account, or a sign-out, reloads it on the right save. An account new on the browser takes the signed-out save when its cloud holds no profile, and otherwise starts empty and downloads, so a first sign-in on a second browser no longer prompts. The un-keyed save of earlier builds goes to the account signed in at the first boot of this build, or stays the signed-out save.
+- **Also:** the conflict prompt is a window centred over a scrim, with the two sides side by side, and its runs figure reads the profile's total runs (`statistics.totalRuns`) instead of the last run's id.
+- **Reversal:** revert the commit. Earlier builds read only the un-keyed `horden-save` database, so progress made in an account's own database after this build stays on that browser until this build returns.
