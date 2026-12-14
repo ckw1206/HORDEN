@@ -59,6 +59,11 @@ export const COOP_CATALOG = defineCatalog(
     connectFailed:
       "A player could not connect. Players behind strict networks may not be able to play together.",
     dismiss: "Dismiss",
+    inviteHeading: "Invite friends",
+    inviteNone: "No friends are online right now.",
+    invite: "Invite",
+    invited: "Invited",
+    inviteFailed: "The invite could not be sent. Check that the friend is still online.",
   },
   {
     open: "一起玩",
@@ -112,6 +117,11 @@ export const COOP_CATALOG = defineCatalog(
     lobbyClosed: "房主關閉了房間。",
     connectFailed: "有玩家無法連線。使用嚴格網路的玩家可能無法一起玩。",
     dismiss: "關閉訊息",
+    inviteHeading: "邀請好友",
+    inviteNone: "目前沒有好友在線上。",
+    invite: "邀請",
+    invited: "已邀請",
+    inviteFailed: "無法送出邀請，請確認好友仍在線上。",
   },
 );
 

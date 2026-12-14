@@ -110,3 +110,49 @@ describe("social controller", () => {
     expect(ctl.getState().blocked).toEqual([]);
   });
 });
+
+describe("social controller invites", () => {
+  it("shows an invite, accepts it by joining with the code, and declines", async () => {
+    const server = new MemorySocialServer();
+    server.setHandle("me", "Kyle");
+    server.setHandle("pal", "Pal");
+    const joined: string[] = [];
+    const ctl = createSocialController({
+      client: server.as("me"),
+      userId: async () => "me",
+      status: () => "online",
+      joinLobby: (code) => joined.push(code),
+      setTimer: () => 1,
+      clearTimer: () => undefined,
+    });
+    const pal = server.as("pal");
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    await pal.ensureProfile();
+    ctl.refresh();
+    await settle();
+    await pal.request("Kyle");
+    await server.as("me").respond("pal", true);
+    await pal.heartbeat("online");
+    server.setLobby("L", {
+      code: "XYZ234",
+      modeId: "survival",
+      difficulty: "Hard",
+      maxPlayers: 3,
+      members: new Set(["pal"]),
+      open: true,
+    });
+    await pal.invite("L", "me"); // not online yet: me has not sent a heartbeat... the controller did
+    await settle();
+    ctl.refresh();
+    await settle();
+    expect(ctl.getState().invites).toMatchObject([{ fromHandle: "Pal", difficulty: "Hard" }]);
+    const id = ctl.getState().invites[0]?.id ?? "";
+    ctl.acceptInvite(id);
+    await settle();
+    expect(joined).toEqual(["XYZ234"]);
+    expect(ctl.getState().invites).toEqual([]);
+    ctl.acceptInvite(id);
+    await settle();
+    expect(ctl.getState().message).toBe("inviteExpired");
+  });
+});

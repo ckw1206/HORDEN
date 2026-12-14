@@ -3531,3 +3531,11 @@
 - **Not built (slices 2 and 3):** lobby invites and the party flow (0005), lobby and in-run chat with mute, block and report (0006); "requests open" has an RPC but no UI toggle yet.
 - **Privacy:** friends see your name and online status; the privacy page needs a sentence before this ships.
 - **Reversal:** revert the commit; drop with `drop table friend_request_log, social_blocks, friendships, social_profiles cascade`.
+
+## D-688: Party invites (slice 2 of the social layer)
+
+- **Date:** 2026-12-13. **Source:** owner request (Kyle): team-up lobby from friends. **Design:** `docs/design/26-social-friends-party-chat.md` §3.2.
+- **Decision:** The existing lobby is the party. A lobby member invites an online friend (not in a run) from the Play together window; the friend gets a Camp toast and a count on the Friends button, and accepting joins by the lobby's code through the normal join, so capacity, version match and rate limits are unchanged. Ready-up and host start are as in D-681. Migration `0005_lobby_invites.sql` adds `lobby_invites` and three RPCs (`lobby_invite`, `lobby_invites_incoming`, `lobby_invite_resolve`); no existing function is replaced.
+- **Rules the server enforces:** friends only, online only, ten invites a minute, five minutes to answer, nothing once the lobby is full, started or closed, no invites across a block.
+- **Not built:** inviting into a run, a persistent party that outlives a lobby, an invite sound.
+- **Reversal:** revert the commit; `drop table lobby_invites cascade` and drop the three functions.

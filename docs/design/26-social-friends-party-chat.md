@@ -64,13 +64,14 @@ window is open and every 60 s otherwise, only for the badge.
 
 `lobby_invites(id uuid pk, lobby_id → lobbies on delete cascade, from_user, to_user, state text
 (pending, accepted, declined, expired), created_at)`; unique `(lobby_id, to_user)` while pending.
-RPCs: `lobby_invite(p_lobby, p_friend)` (the caller is a lobby member, the target is an accepted friend, not
-blocked either way, lobby open and not full, 10 invites a minute), `lobby_invite_respond(p_invite, p_accept,
-p_display_name, p_creature_id, p_content_version)` (accept = the same checks and slot logic as `lobby_join`, by
-sharing an internal function), `lobby_invites_incoming()`.
-Invites expire after 5 minutes or when the lobby closes or starts (`lobby_cleanup` sweeps them).
-`lobby_join` also records that the joiner may not join if the host blocked them (join by code still works for
-everyone else). `social_heartbeat` status becomes `in-lobby` or `in-run` from the client.
+RPCs: `lobby_invite(p_lobby, p_friend)` (the caller is a member of an open lobby with room, the target is an
+online accepted friend, not blocked, not already in, 10 invites a minute; re-inviting refreshes the pending row),
+`lobby_invites_incoming()` (pending, under five minutes old, lobby still open with room, inviter not blocked),
+`lobby_invite_resolve(p_invite, p_accept)` (decline, or accept and return the lobby's join code; the client then calls
+the existing `lobby_join`, so capacity, version match and rate limits stay in one place).
+Invites expire after 5 minutes or when the lobby closes, starts or fills; rows older than an hour are deleted by the
+next `lobby_invite` call, so no new cron job. Join by code stays open to everyone; the host cannot block-list code
+joins (no host moderation in v1).
 Realtime: `lobby_invites` in the publication (RLS: `to_user = auth.uid()` or `from_user = auth.uid()`).
 
 ### 3.3 `0006_lobby_chat.sql` (slice 3)

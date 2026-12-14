@@ -7,6 +7,8 @@ export {
   normalizeFriendCode,
   type BlockEntry,
   type FriendEntry,
+  type InviteEntry,
+  type MemoryLobby,
   type PresenceStatus,
   type RequestEntry,
   type SocialClient,

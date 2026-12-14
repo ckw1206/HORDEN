@@ -21,6 +21,8 @@ const port = (state: SocialUiState): SocialPort => ({
   remove: () => undefined,
   block: () => undefined,
   unblock: () => undefined,
+  acceptInvite: () => undefined,
+  declineInvite: () => undefined,
   regenerateCode: () => undefined,
   dismissMessage: () => undefined,
 });
@@ -82,5 +84,21 @@ describe("SocialBody", () => {
 
   it("has a Traditional Chinese string for every key", () => {
     expect(missingKeys(SOCIAL_CATALOG, "zh-Hant-TW")).toEqual([]);
+  });
+});
+
+describe("invites", () => {
+  const inv: SocialUiState = {
+    ...on,
+    invites: [{ id: "i1", fromHandle: "Pal", players: 1, maxPlayers: 3, difficulty: "Hard" }],
+  };
+  it("lists invites with Join and Decline and counts them in the badge", () => {
+    const h = html(inv);
+    expect(h).toContain("social-invite-Pal");
+    expect(h).toContain("invites you to a lobby (1/3 players, Hard)");
+    expect(socialBadge(inv)).toBe(2);
+  });
+  it("is in Traditional Chinese too", () => {
+    expect(html(inv, "zh-Hant-TW")).toContain("邀請你加入房間");
   });
 });

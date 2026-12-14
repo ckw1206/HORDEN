@@ -75,6 +75,7 @@ export const SETTINGS_CSS = `
 .hz-v2 .hz-social-name{flex:1;min-width:8em;display:flex;flex-direction:column;font-weight:700}
 .hz-v2 .hz-social-note{font-weight:500;font-size:var(--hz-fs-12,.75rem);opacity:.75}
 .hz-v2 .hz-social-actions{display:flex;flex-wrap:wrap;gap:var(--hz-space-2)}
+.hz-v2 .hz-social-toast{position:fixed;right:var(--hz-space-4);bottom:var(--hz-space-4);z-index:60;display:flex;flex-wrap:wrap;gap:var(--hz-space-2);align-items:center;max-width:min(420px,calc(100vw - 2 * var(--hz-space-4)));padding:var(--hz-space-2) var(--hz-space-3,12px);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-sm);background:var(--hz-gold-light);font:700 var(--hz-fs-14) var(--hz-font-ui)}
 .hz-v2 .hz-social-badge{margin-left:var(--hz-space-2);min-width:1.4em;padding:0 6px;border:var(--hz-line-1) solid var(--hz-ink);border-radius:999px;background:var(--hz-gold-light);font-weight:900}
 .hz-v2 .hz-lb-input{box-sizing:border-box;width:100%;max-width:260px;min-height:44px;padding:6px 10px;font:500 var(--hz-fs-16)/1.3 var(--hz-font-ui);color:var(--hz-ink);background:var(--hz-cream);border:var(--hz-line-1) solid var(--hz-earth);border-radius:var(--hz-radius-sm)}
 .hz-v2 .hz-lb-input:focus-visible{outline:3px solid var(--hz-ink);outline-offset:2px}

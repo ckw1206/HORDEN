@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   BlockEntry,
   FriendEntry,
+  InviteEntry,
   PresenceStatus,
   RequestEntry,
   SocialClient,
@@ -24,6 +25,13 @@ const FAILURES: readonly SocialFailure[] = [
   "rate-limited",
   "too-many",
   "bad-status",
+  "not-member",
+  "not-open",
+  "full",
+  "not-friends",
+  "offline",
+  "already-in",
+  "expired",
 ];
 /** Poll when Realtime is silent, so a missed event never strands the friends window. */
 export const SOCIAL_POLL_MS = 20_000;
@@ -141,11 +149,38 @@ export function createSupabaseSocial(sb: SupabaseClient): SocialClient {
         return { ok: false, reason: "network" };
       }
     },
+    invite: (lobbyId, friendId) => plain("lobby_invite", { p_lobby: lobbyId, p_friend: friendId }),
+    async invites() {
+      try {
+        const { data, error } = await sb.rpc("lobby_invites_incoming");
+        if (error || !Array.isArray(data)) return { ok: false, reason: "network" };
+        return {
+          ok: true,
+          value: (data as Json[]).map((i): InviteEntry => ({
+            id: String(i["id"]),
+            fromHandle: String(i["from_handle"]),
+            modeId: String(i["mode_id"]),
+            difficulty: String(i["difficulty"]),
+            players: Number(i["players"]),
+            maxPlayers: Number(i["max_players"]),
+          })),
+        };
+      } catch {
+        return { ok: false, reason: "network" };
+      }
+    },
+    async resolveInvite(id, accept) {
+      const r = await rpc("lobby_invite_resolve", { p_invite: id, p_accept: accept });
+      if (r === null || !r.ok) return r as SocialResult<never>;
+      const code = r.value["code"];
+      return { ok: true, value: typeof code === "string" ? { code } : null };
+    },
     watch(onChange) {
       // Row changes are filtered by RLS, so a player only hears about their own friendships.
       const channel = sb
         .channel(`friends:${Math.random().toString(36).slice(2)}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, onChange)
+        .on("postgres_changes", { event: "*", schema: "public", table: "lobby_invites" }, onChange)
         .subscribe();
       const timer = setInterval(onChange, SOCIAL_POLL_MS);
       return () => {

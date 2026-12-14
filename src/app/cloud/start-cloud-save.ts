@@ -89,6 +89,7 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
           contentVersion: CONTENT_VERSION,
           displayName: () => leaderboard.getState().displayName ?? "Player",
           creatureId: () => deps.selectedCreatureId?.() ?? "",
+          ...(client.social === undefined ? {} : { social: client.social }),
           log: (entry) => console.warn("[coop]", entry),
         });
   const social =
@@ -96,6 +97,7 @@ export function startCloudSave(deps: StartCloudSaveDeps): CloudController | unde
       ? undefined
       : createSocialController({
           client: client.social,
+          ...(coop === undefined ? {} : { joinLobby: (code: string) => coop.join(code) }),
           userId: async () => (await client.getSession())?.userId ?? null,
           status: () =>
             deps.isRunLive()

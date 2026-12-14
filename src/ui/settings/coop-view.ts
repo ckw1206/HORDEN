@@ -32,7 +32,8 @@ export type CoopMessage =
   | "network"
   | "failed"
   | "lobbyClosed"
-  | "connectFailed";
+  | "connectFailed"
+  | "inviteFailed";
 
 export interface CoopMemberView {
   readonly slot: number;
@@ -43,6 +44,13 @@ export interface CoopMemberView {
   readonly isHost: boolean;
   /** Once connecting: this player's link to me is open (always true for me). */
   readonly connected: boolean;
+}
+
+export interface CoopInvitableView {
+  readonly id: string;
+  readonly handle: string;
+  /** An invite to this lobby is already out. */
+  readonly invited: boolean;
 }
 
 export interface CoopUiState {
@@ -63,6 +71,8 @@ export interface CoopUiState {
   readonly members: readonly CoopMemberView[];
   /** The host can start now: two or more players, all ready. */
   readonly canStart: boolean;
+  /** Online friends who can be invited into this lobby now. */
+  readonly invitable: readonly CoopInvitableView[];
 }
 
 export interface CoopCreateOptions {
@@ -80,6 +90,8 @@ export interface CoopPort {
   setReady(ready: boolean): void;
   /** Host only. */
   start(): void;
+  /** Invite an online friend into the open lobby. */
+  invite(friendId: string): void;
   /** Leave the lobby (the host closes it). */
   leave(): void;
   dismissMessage(): void;
@@ -98,4 +110,5 @@ export const COOP_IDLE_STATE: CoopUiState = {
   difficulty: "Normal",
   members: [],
   canStart: false,
+  invitable: [],
 };

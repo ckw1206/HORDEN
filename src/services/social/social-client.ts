@@ -24,6 +24,15 @@ export interface BlockEntry {
   /** `null` when the blocked player has left the boards. */
   readonly handle: string | null;
 }
+/** A lobby invite waiting for the caller. */
+export interface InviteEntry {
+  readonly id: string;
+  readonly fromHandle: string;
+  readonly modeId: string;
+  readonly difficulty: string;
+  readonly players: number;
+  readonly maxPlayers: number;
+}
 export interface SocialLists {
   readonly friends: readonly FriendEntry[];
   readonly incoming: readonly RequestEntry[];
@@ -44,6 +53,13 @@ export type SocialFailure =
   | "rate-limited"
   | "too-many"
   | "bad-status"
+  | "not-member"
+  | "not-open"
+  | "full"
+  | "not-friends"
+  | "offline"
+  | "already-in"
+  | "expired"
   | "network"
   | "unknown";
 
@@ -66,6 +82,15 @@ export interface SocialClient {
   block(userId: string): Promise<SocialResult<null>>;
   unblock(userId: string): Promise<SocialResult<null>>;
   blocks(): Promise<SocialResult<readonly BlockEntry[]>>;
+  /** A lobby member invites an online friend into their open lobby. */
+  invite(lobbyId: string, friendId: string): Promise<SocialResult<null>>;
+  /** Invites waiting for the caller: pending, unexpired, into an open lobby with room. */
+  invites(): Promise<SocialResult<readonly InviteEntry[]>>;
+  /** Decline, or accept and get the lobby's join code (the caller then joins with the lobby client). */
+  resolveInvite(
+    id: string,
+    accept: boolean,
+  ): Promise<SocialResult<{ readonly code: string } | null>>;
   /** Call `onChange` whenever the lists may have changed; the caller then calls `list`. */
   watch(onChange: () => void): Unsubscribe;
 }
@@ -103,6 +128,24 @@ interface Profile {
   requestsOpen: boolean;
   log: number[];
 }
+/** What the double needs to know about a lobby; tests set it (the real server reads its tables). */
+export interface MemoryLobby {
+  readonly code: string;
+  readonly modeId: string;
+  readonly difficulty: string;
+  readonly maxPlayers: number;
+  readonly members: Set<string>;
+  open: boolean;
+}
+interface Invite {
+  id: string;
+  lobbyId: string;
+  from: string;
+  to: string;
+  state: "pending" | "accepted" | "declined";
+  at: number;
+}
+const INVITE_TTL_MS = 300_000;
 interface Pair {
   lo: string;
   hi: string;
@@ -121,13 +164,21 @@ export class MemorySocialServer {
   private readonly pairs: Pair[] = [];
   private readonly blocked: { blocker: string; blocked: string }[] = [];
   private readonly watchers = new Set<{ userId: string; fn: () => void }>();
+  private readonly lobbies = new Map<string, MemoryLobby>();
+  private readonly inviteRows: Invite[] = [];
   private seq = 0;
+  private inviteSeq = 0;
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
   /** Give a user a leaderboard handle, as the real server has before social starts. */
   setHandle(userId: string, handle: string): void {
     this.handles.set(userId, handle);
+  }
+
+  /** Register or update a lobby the invites refer to. */
+  setLobby(id: string, lobby: MemoryLobby): void {
+    this.lobbies.set(id, lobby);
   }
 
   private newCode(): string {
@@ -313,6 +364,81 @@ export class MemorySocialServer {
               })),
           ),
         );
+      },
+      invite: (lobbyId, friendId) => {
+        const lob = this.lobbies.get(lobbyId);
+        if (lob === undefined || !lob.members.has(userId))
+          return Promise.resolve(fail("not-member"));
+        if (!lob.open) return Promise.resolve(fail("not-open"));
+        const f = this.pair(userId, friendId);
+        if (f?.state !== "accepted" || this.isBlocked(userId, friendId)) {
+          return Promise.resolve(fail("not-friends"));
+        }
+        const q = this.profiles.get(friendId);
+        const now = this.now();
+        if (q === undefined || q.lastSeen <= now - PRESENCE_TTL_MS)
+          return Promise.resolve(fail("offline"));
+        if (lob.members.has(friendId)) return Promise.resolve(fail("already-in"));
+        if (lob.members.size >= lob.maxPlayers) return Promise.resolve(fail("full"));
+        const recent = this.inviteRows.filter(
+          (i) => i.from === userId && i.at > now - 60_000,
+        ).length;
+        if (recent >= 10) return Promise.resolve(fail("rate-limited"));
+        for (let i = this.inviteRows.length - 1; i >= 0; i--) {
+          const r = this.inviteRows[i];
+          if (r?.lobbyId === lobbyId && r.to === friendId && r.state === "pending")
+            this.inviteRows.splice(i, 1);
+        }
+        this.inviteRows.push({
+          id: `inv${++this.inviteSeq}`,
+          lobbyId,
+          from: userId,
+          to: friendId,
+          state: "pending",
+          at: now,
+        });
+        this.notify(friendId);
+        return Promise.resolve(ok(null));
+      },
+      invites: () => {
+        const now = this.now();
+        const out: InviteEntry[] = [];
+        for (const i of this.inviteRows) {
+          const lob = this.lobbies.get(i.lobbyId);
+          const from = this.profiles.get(i.from);
+          if (i.to !== userId || i.state !== "pending" || now - i.at >= INVITE_TTL_MS) continue;
+          if (lob === undefined || !lob.open || lob.members.size >= lob.maxPlayers) continue;
+          if (from === undefined || this.isBlocked(i.from, userId)) continue;
+          out.push({
+            id: i.id,
+            fromHandle: from.handle,
+            modeId: lob.modeId,
+            difficulty: lob.difficulty,
+            players: lob.members.size,
+            maxPlayers: lob.maxPlayers,
+          });
+        }
+        return Promise.resolve(ok(out));
+      },
+      resolveInvite: (id, accept) => {
+        const i = this.inviteRows.find((r) => r.id === id && r.to === userId);
+        if (i?.state !== "pending") return Promise.resolve(fail("expired"));
+        if (!accept) {
+          i.state = "declined";
+          return Promise.resolve(ok(null));
+        }
+        const lob = this.lobbies.get(i.lobbyId);
+        if (
+          lob === undefined ||
+          !lob.open ||
+          this.now() - i.at >= INVITE_TTL_MS ||
+          this.isBlocked(i.from, userId)
+        ) {
+          i.state = "declined";
+          return Promise.resolve(fail("expired"));
+        }
+        i.state = "accepted";
+        return Promise.resolve(ok({ code: lob.code }));
       },
       watch: (onChange) => {
         const w = { userId, fn: onChange };
