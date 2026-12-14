@@ -310,7 +310,7 @@ describe("hub port: the profile read model, the settings model and the run setup
       isSaveWritable: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      7, 21, 6, 13,
+      7, 21, 6, 14,
     ]);
   });
 
