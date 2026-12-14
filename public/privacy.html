@@ -97,15 +97,14 @@
               leaderboards at any time.
             </p>
             <p>
-              If you play together, your browser connects directly to the other players in your
-              lobby (WebRTC), so they can see your IP address, and the lobby holds your display name
-              and chosen hero while it is open. If you use friends, we keep your friend code, your
-              friends and requests, your block list, and a status (online, in a lobby, or in a run)
-              with the time you were last seen; your friends see your name and that status. Lobby
-              chat messages are plain text, are stored for the life of the lobby plus about a day,
-              and are visible to the players in that lobby. If you report a message, we keep the
-              reported text and who sent it for review. Nobody can search for you: another player
-              needs your exact name or your friend code.
+              If you play together, the lobby holds your display name and chosen hero while it is
+              open (other players do not see your IP address; see below). If you use friends, we
+              keep your friend code, your friends and requests, your block list, and a status
+              (online, in a lobby, or in a run) with the time you were last seen; your friends see
+              your name and that status. Lobby chat messages are plain text, are stored for the life
+              of the lobby plus about a day, and are visible to the players in that lobby. If you
+              report a message, we keep the reported text and who sent it for review. Nobody can
+              search for you: another player needs your exact name or your friend code.
             </p>
           </section>
           <section>
@@ -123,6 +122,14 @@
             <p>
               These providers act on our behalf. Data may be processed outside your country,
               including in South Korea and the United States.
+            </p>
+            <p>
+              <strong>Playing together.</strong> Online co-op does not connect players directly. All
+              co-op traffic passes through a relay server that we run, so other players never see
+              your IP address. The relay sees the IP addresses of the players connected to it and
+              the amount of data they send, but it cannot read the game data, which is encrypted
+              between the players, and we keep no log of those addresses. The relay is used only by
+              signed-in members of a lobby, with short-lived credentials.
             </p>
           </section>
           <section>
@@ -247,9 +254,8 @@
               若你加入排行榜，我們還會保存你選擇的顯示名稱與你提交的冒險中通過驗證的成績，並向其他玩家顯示。提交的冒險是你操作輸入的紀錄；我們會在自己的伺服器上重播它以檢查成績，檢查完成後即刪除該紀錄。你隨時可以隱藏名稱或退出排行榜。
             </p>
             <p>
-              若你一起遊玩，你的瀏覽器會直接連線到同一房間的其他玩家（WebRTC），因此他們可以看到你的
-              IP
-              位址；房間開啟期間，房間會保存你的顯示名稱與所選英雄。若你使用好友功能，我們會保存你的好友代碼、好友與邀請、封鎖名單，以及狀態（在線上、在房間中或冒險中）與最後上線時間；你的好友能看到你的名稱與該狀態。房間聊天訊息為純文字，會在房間存在期間再多保存約一天，並讓該房間的玩家看到。若你檢舉訊息，我們會保存被檢舉的內容與發送者以供審查。沒有人能搜尋到你，其他玩家必須知道你的確切名稱或好友代碼。
+              若你一起遊玩，房間開啟期間，房間會保存你的顯示名稱與所選英雄（其他玩家不會看到你的 IP
+              位址，見下）。若你使用好友功能，我們會保存你的好友代碼、好友與邀請、封鎖名單，以及狀態（在線上、在房間中或冒險中）與最後上線時間；你的好友能看到你的名稱與該狀態。房間聊天訊息為純文字，會在房間存在期間再多保存約一天，並讓該房間的玩家看到。若你檢舉訊息，我們會保存被檢舉的內容與發送者以供審查。沒有人能搜尋到你，其他玩家必須知道你的確切名稱或好友代碼。
             </p>
           </section>
           <section>
@@ -264,6 +270,12 @@
               </li>
             </ul>
             <p>這些服務商代表我們處理資料。資料可能在你所在國家以外處理，包括南韓與美國。</p>
+            <p>
+              <strong>一起玩。</strong
+              >線上合作不會讓玩家彼此直接連線。所有合作流量都經過我們自己營運的中繼伺服器，因此其他玩家不會看到你的
+              IP 位址。中繼伺服器看得到連線玩家的 IP
+              位址與資料量，但無法讀取玩家之間加密的遊戲資料，我們也不保存這些位址的紀錄。只有已登入且在房間內的成員，才會取得短效憑證使用中繼伺服器。
+            </p>
           </section>
           <section>
             <h2><span class="n">6</span>Cookie 與本機儲存</h2>

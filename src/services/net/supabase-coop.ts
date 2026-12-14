@@ -13,6 +13,7 @@ import type {
   LobbyResult,
   LobbySnapshot,
 } from "./lobby-client";
+import { parseIceConfig, type IceResult, type RelayFailure } from "./ice";
 import { openRealtimeSignaling } from "./realtime-signaling";
 import type { SignalingChannel } from "./signaling";
 import type { PeerId } from "./peer-transport";
@@ -21,6 +22,11 @@ import type { PeerId } from "./peer-transport";
 export interface CoopBackend {
   readonly lobby: LobbyClient;
   openSignaling(lobbyId: string, localId: PeerId): SignalingChannel;
+  /**
+   * Short-lived TURN credentials for a lobby the caller belongs to. Co-op is relay-only, so a
+   * failure here fails the session; there is no direct fallback (D-690).
+   */
+  relay(lobbyId: string): Promise<IceResult>;
 }
 
 const FAILURES: readonly LobbyFailure[] = [
@@ -98,6 +104,11 @@ function toResult(data: unknown): LobbyResult {
   return { ok: false, reason: reason ?? "unknown" };
 }
 
+const RELAY_FAILURES: readonly RelayFailure[] = ["not-configured", "unauthenticated", "not-member"];
+
+/** Name of the Edge Function that mints TURN credentials (`backend/functions/turn-credentials`). */
+export const TURN_FUNCTION = "turn-credentials";
+
 export function createSupabaseCoop(sb: SupabaseClient): CoopBackend {
   const call = async (fn: string, args?: Record<string, unknown>): Promise<LobbyResult> => {
     try {
@@ -172,5 +183,22 @@ export function createSupabaseCoop(sb: SupabaseClient): CoopBackend {
       };
     },
   };
-  return { lobby, openSignaling: (id, localId) => openRealtimeSignaling(sb, id, localId) };
+  const relay = async (lobbyId: string): Promise<IceResult> => {
+    try {
+      const { data, error } = await sb.functions.invoke(TURN_FUNCTION, { body: { lobbyId } });
+      if (error) {
+        // A non-2xx reply carries the function's JSON body on `error.context` (a Response).
+        const body = await (error as { context?: Response }).context?.json().catch(() => null);
+        const reason = RELAY_FAILURES.find(
+          (f) => f === (body as { reason?: string } | null)?.reason,
+        );
+        return { ok: false, reason: reason ?? "network" };
+      }
+      const config = parseIceConfig(data);
+      return config === null ? { ok: false, reason: "not-configured" } : { ok: true, config };
+    } catch {
+      return { ok: false, reason: "network" };
+    }
+  };
+  return { lobby, openSignaling: (id, localId) => openRealtimeSignaling(sb, id, localId), relay };
 }

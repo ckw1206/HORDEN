@@ -62,3 +62,39 @@ Apply `migrations/0005_lobby_invites.sql` after 0004. It adds `lobby_invites` to
 ## Lobby chat (D-689)
 
 Apply `migrations/0006_lobby_chat.sql` after 0005. It adds `lobby_chat` to the Realtime publication (Database > Replication should list it). Reports land in `social_reports`: read them in the Table editor; no player can read them. Chat rows disappear with their lobby (`lobby_cleanup`, already scheduled from 0003).
+## Co-op relay (D-690): hide players' IP addresses
+
+Co-op is **relay-only**. Every player connects to a TURN relay that you run (coturn) and never to another player, so nobody learns anyone else's IP address. The browser is told `iceTransportPolicy: "relay"`, host and reflexive candidates are dropped in both directions as a second guard, and if the relay or its credentials cannot be reached the lobby shows an error: it never falls back to a direct link.
+
+How it fits together:
+
+- `backend/relay/` is the coturn container (`docker-compose.yml`, `turnserver.conf`, `relay.env.example`).
+- `backend/functions/turn-credentials/` is a Supabase Edge Function. A signed-in member of a **started** lobby calls it and gets credentials valid for 6 hours (coturn's TURN REST API: `username = "<expiry>:<user id>"`, `credential = base64(HMAC-SHA1(secret, username))`). The shared secret exists only in coturn's environment and in the function's secrets, never in the client.
+
+What you must set up (once), on the VPS that already hosts HORDEN:
+
+1. **Reuse the site's name and certificate.** The relay answers on `horden.kylelabs.site` (same A record, no new DNS) and uses the site's TLS certificate. Set `TURN_CERT_DIR` to the directory holding `fullchain.pem` and `privkey.pem` (Let's Encrypt: `/etc/letsencrypt/live/horden.kylelabs.site`); coturn must be able to read the key (`chmod` the directory, or copy the pair into `backend/relay/certs/`). After each renewal run `docker compose restart coturn`. If the site's certificate is held by a reverse proxy (Caddy, Traefik), copy or mount its files instead.
+2. **Firewall** (the VPS provider's panel and `ufw`): allow `3478` UDP and TCP, `5349` TCP, and UDP `49160-49400`. Leave 80/443 to the web server: the relay's TLS port is 5349, not 443 (it works on all but the strictest networks; the plain 3478 TCP fallback helps those).
+3. **Secrets and variables.** `openssl rand -hex 32` makes `TURN_SECRET`. Add to the `.env` next to `compose.yml` (see `backend/relay/relay.env.example`): `TURN_SECRET`, `TURN_EXTERNAL_IP` (the VPS public IPv4), and optionally `TURN_REALM`, `TURN_TLS_PORT`, `TURN_CERT_DIR`. Start it next to the game: `docker compose --profile relay up -d`. The `coturn` service in `compose.yml` uses host networking like the game; the `horden` service is unaffected.
+4. **Deploy the function** with the same secret and the URLs the browsers use:
+
+   ```text
+   supabase functions deploy turn-credentials --project-ref yzhclhblrmpwzeadjuwl
+   supabase secrets set --project-ref yzhclhblrmpwzeadjuwl TURN_SECRET=<the same value> \
+     TURN_URLS='turn:horden.kylelabs.site:3478?transport=udp,turns:horden.kylelabs.site:5349?transport=tcp'
+   ```
+
+   No client environment variable is needed: the browser gets the URLs and credentials from the function.
+5. **Check it:** in two browsers sign in, make a lobby, start it. Open `chrome://webrtc-internals` and confirm the selected candidate pair is `relay`. Edge Functions > turn-credentials > Logs shows 200s; a 503 means the secrets are not set, a 403 means the caller was not in a started lobby.
+6. **Privacy page** already says IP addresses are hidden behind the relay. coturn keeps no log of connecting addresses (`no-stdout-log`, `log-file=/dev/null`); keep it that way or change the sentence. If the VPS firewall is a cloud firewall, remember it is separate from `ufw`.
+
+Hardening (already in `compose.yml` and `backend/relay/turnserver.conf`; check it stays that way):
+
+- **Cannot reach the VPS's other services.** coturn refuses to relay to loopback, the VPS's own public IP (added at start from `TURN_EXTERNAL_IP`), all RFC 1918 and link-local ranges (10/8, 172.16/12 which covers the Docker bridge 172.17.0.0/16 and compose networks, 192.168/16, 169.254/16, 100.64/10), multicast and IPv6 loopback, unique-local and link-local. So a player cannot use the relay to probe the game, the verifier or any container. If you change Docker's `default-address-pools` to a range outside those, add it to `denied-peer-ip`.
+- **Not root.** The container runs as `nobody` (65534), with all Linux capabilities dropped, `no-new-privileges`, a read-only filesystem, a process cap and 512 MB / 1 CPU. All its ports are above 1024.
+- **Pinned, current image.** `coturn/coturn:4.9.0` by digest. Update by changing both the tag and the digest (`docker buildx imagetools inspect coturn/coturn:<tag>`); check coturn's security advisories now and then.
+- **Quotas and caps.** `user-quota=12` allocations per credential, `total-quota=200` overall, `max-bps=262144` (256 kB/s) per allocation, `bps-capacity=20000000` for the whole relay, no TCP relaying, no CLI, the relay port range limited to 49160-49400.
+- **Credentials.** 6-hour HMAC credentials, issued only to members of a started lobby; the secret is in `.env` (keep it `chmod 600`, never in git) and the Supabase function secrets only.
+- **Firewall.** Open only the ports in step 2. Do not open 5766 (the coturn CLI is off) or any range wider than 49160-49400.
+
+Tuning: the quotas and bitrate caps in `turnserver.conf` are generous for lockstep input (a few kB/s per player). To rotate the secret, change it in both places; credentials already issued stop working at their expiry (at most 6 hours).

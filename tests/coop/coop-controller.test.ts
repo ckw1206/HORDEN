@@ -1,17 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { createCoopController, type CoopSession } from "@/app/coop";
-import { MemoryLobbyServer, MemorySignalingHub, type CoopBackend } from "@/services/net";
+import {
+  MemoryLobbyServer,
+  MemorySignalingHub,
+  type CoopBackend,
+  type IceResult,
+} from "@/services/net";
 import { FakeRtcUniverse } from "../net/fake-rtc";
 
 const flush = async () => {
   for (let i = 0; i < 40; i++) await Promise.resolve();
 };
 
-function world() {
+const RELAY_OK: IceResult = {
+  ok: true,
+  config: {
+    iceServers: [
+      { urls: ["turns:turn.test:5349?transport=tcp"], username: "1:u", credential: "c" },
+    ],
+    expiresAt: 1,
+  },
+};
+
+function world(relay: () => IceResult = () => RELAY_OK) {
   const server = new MemoryLobbyServer();
   const signals = new Map<string, MemorySignalingHub>();
   const rtc = new FakeRtcUniverse();
   const sessions: CoopSession[] = [];
+  const relayCalls: string[] = [];
   function player(id: string, name: string) {
     const backend: CoopBackend = {
       lobby: server.as(id),
@@ -19,6 +35,10 @@ function world() {
         const hub = signals.get(lobbyId) ?? new MemorySignalingHub();
         signals.set(lobbyId, hub);
         return hub.join(localId);
+      },
+      relay: (lobbyId) => {
+        relayCalls.push(lobbyId);
+        return Promise.resolve(relay());
       },
     };
     const c = createCoopController({
@@ -35,7 +55,7 @@ function world() {
     c.refresh();
     return c;
   }
-  return { server, player, sessions, rtc };
+  return { server, player, sessions, rtc, relayCalls };
 }
 
 describe("coop controller", () => {
@@ -122,6 +142,65 @@ describe("coop controller", () => {
     expect(host.getState().phase).toBe("connecting");
     expect(w.sessions).toHaveLength(0);
   });
+
+  it("asks the relay for credentials once the lobby starts, not before", async () => {
+    const w = world();
+    const host = w.player("h", "Host");
+    const guest = w.player("g", "Guest");
+    await flush();
+    host.create({ difficulty: "Normal", maxPlayers: 2 });
+    await flush();
+    guest.join(host.getState().code!);
+    await flush();
+    guest.setReady(true);
+    host.setReady(true);
+    await flush();
+    expect(w.relayCalls).toEqual([]);
+    host.start();
+    await flush();
+    expect(w.relayCalls).toHaveLength(2);
+    expect(host.getState().phase).toBe("ready");
+  });
+
+  it("fails clearly, and never connects directly, when the relay is unreachable", async () => {
+    const w = world(() => ({ ok: false, reason: "network" }));
+    const host = w.player("h", "Host");
+    const guest = w.player("g", "Guest");
+    await flush();
+    host.create({ difficulty: "Normal", maxPlayers: 2 });
+    await flush();
+    guest.join(host.getState().code!);
+    await flush();
+    guest.setReady(true);
+    host.setReady(true);
+    await flush();
+    host.start();
+    await flush();
+    expect(host.getState()).toMatchObject({ phase: "connecting", message: "relayUnavailable" });
+    expect(w.sessions).toHaveLength(0);
+    expect(w.rtc.connections.size).toBe(0); // no RTCPeerConnection was even created
+    // A watch tick must not hammer the credential service again.
+    const calls = w.relayCalls.length;
+    await flush();
+    expect(w.relayCalls).toHaveLength(calls);
+  });
+
+  it("says so when the relay is not configured", async () => {
+    const w = world(() => ({ ok: false, reason: "not-configured" }));
+    const host = w.player("h", "Host");
+    const guest = w.player("g", "Guest");
+    await flush();
+    host.create({ difficulty: "Normal", maxPlayers: 2 });
+    await flush();
+    guest.join(host.getState().code!);
+    await flush();
+    guest.setReady(true);
+    host.setReady(true);
+    await flush();
+    host.start();
+    await flush();
+    expect(host.getState().message).toBe("relayNotConfigured");
+  });
 });
 
 describe("coop controller: inviting friends", () => {
@@ -162,7 +241,11 @@ describe("coop controller: inviting friends", () => {
     };
     const server = new MemoryLobbyServer();
     const host = createCoopController({
-      backend: { lobby: server.as("h"), openSignaling: () => new MemorySignalingHub().join("h") },
+      backend: {
+        lobby: server.as("h"),
+        openSignaling: () => new MemorySignalingHub().join("h"),
+        relay: () => Promise.resolve(RELAY_OK),
+      },
       userId: () => Promise.resolve("h"),
       contentVersion: "cv1",
       displayName: () => "Host",

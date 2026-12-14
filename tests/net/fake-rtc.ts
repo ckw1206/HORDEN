@@ -67,7 +67,11 @@ class FakeConnection implements RtcConnectionLike {
   }
   setLocalDescription() {
     // An ICE candidate trickles out after the local description, as in a browser.
-    queueMicrotask(() => this.onicecandidate?.({ candidate: { from: this.id } }));
+    queueMicrotask(() =>
+      this.onicecandidate?.({
+        candidate: { candidate: `candidate:1 1 udp 2 203.0.113.9 3478 typ relay`, from: this.id },
+      }),
+    );
     return Promise.resolve();
   }
   setRemoteDescription(d: { type: "offer" | "answer"; sdp?: string }) {

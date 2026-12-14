@@ -11,11 +11,14 @@
 import {
   normalizeCode,
   WebRtcTransport,
+  relayRtcConfiguration,
   type CoopBackend,
+  type IceConfig,
   type LobbyClient,
   type LobbyFailure,
   type LobbySnapshot,
   type PeerTransport,
+  type RelayFailure,
   type RtcConnectionLike,
   LOBBY_HEARTBEAT_MS,
 } from "@/services/net";
@@ -71,6 +74,13 @@ const FAILURE_MESSAGE: Readonly<Partial<Record<LobbyFailure, CoopMessage>>> = {
   network: "network",
 };
 
+const RELAY_MESSAGE: Readonly<Record<RelayFailure, CoopMessage>> = {
+  "not-configured": "relayNotConfigured",
+  unauthenticated: "relayUnavailable",
+  "not-member": "relayUnavailable",
+  network: "relayUnavailable",
+};
+
 export function webRtcSupported(): boolean {
   return typeof RTCPeerConnection === "function";
 }
@@ -80,12 +90,15 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
   const clearTimer = deps.clearTimer ?? ((h) => clearInterval(h as ReturnType<typeof setInterval>));
   const lobby: LobbyClient = deps.backend.lobby;
   const supported = deps.createConnection !== undefined || webRtcSupported();
+  /**
+   * Every connection is relay-only: TURN servers with short-lived credentials and
+   * `iceTransportPolicy: "relay"`. There is no direct or STUN path, by design (D-690).
+   */
   const makeConnection =
-    deps.createConnection ??
-    ((): RtcConnectionLike =>
-      new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-      }) as unknown as RtcConnectionLike);
+    (ice: IceConfig): (() => RtcConnectionLike) =>
+    () =>
+      deps.createConnection?.() ??
+      (new RTCPeerConnection(relayRtcConfiguration(ice)) as unknown as RtcConnectionLike);
 
   let state: CoopUiState = { ...COOP_IDLE_STATE, available: true, supported };
   const listeners = new Set<() => void>();
@@ -96,6 +109,8 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
   let transport: WebRtcTransport | null = null;
   let connected = new Set<string>();
   let reported = false;
+  let opening = false;
+  let relayFailed = false;
   let disposed = false;
   let friends: readonly { id: string; handle: string }[] = [];
   const invited = new Set<string>();
@@ -178,6 +193,8 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
     transport = null;
     connected = new Set();
     reported = false;
+    opening = false;
+    relayFailed = false;
   }
 
   function reset(message: CoopMessage | null): void {
@@ -191,11 +208,31 @@ export function createCoopController(deps: CoopControllerDeps): CoopController {
   }
 
   function openTransport(): void {
-    if (transport !== null || snapshot === null || me === null) return;
+    if (transport !== null || opening || relayFailed || snapshot === null || me === null) return;
     const id = snapshot.lobby.id;
+    const mine = epoch;
+    const self = me;
+    opening = true;
+    // Fetch short-lived TURN credentials first. If the relay is unreachable the session fails
+    // clearly; it never falls back to a direct link, which would show players each other's IP.
+    void deps.backend.relay(id).then((result) => {
+      opening = false;
+      if (disposed || mine !== epoch || snapshot === null) return;
+      if (!result.ok) {
+        relayFailed = true;
+        deps.log?.({ event: "relay-unavailable", reason: result.reason });
+        publish({ message: RELAY_MESSAGE[result.reason] });
+        return;
+      }
+      startTransport(id, self, result.config);
+    });
+  }
+
+  function startTransport(id: string, self: string, ice: IceConfig): void {
     const t = new WebRtcTransport({
-      signaling: deps.backend.openSignaling(id, me),
-      createConnection: makeConnection,
+      signaling: deps.backend.openSignaling(id, self),
+      createConnection: makeConnection(ice),
+      relayOnly: true,
       ...(deps.setTimer === undefined ? {} : { setTimer: deps.setTimer }),
       ...(deps.clearTimer === undefined ? {} : { clearTimer: deps.clearTimer }),
       ...(deps.log === undefined ? {} : { log: deps.log }),
