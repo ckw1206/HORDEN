@@ -13,7 +13,8 @@ import {
   BASE_ITEMS,
   GEAR_AFFIX_COUNT,
   GEAR_AFFIX_ROLL_MIN,
-  GEAR_UPGRADE_MAX,
+  GEAR_AWAKEN_MAX,
+  levelCapOf,
 } from "@/content/gear";
 import { SKILL_TREE_DEFS, TREE_POINTS_MAX, checkAllocate } from "@/content/skill-trees";
 import type { TreeAllocation } from "@/content/skill-trees";
@@ -106,7 +107,10 @@ export function gearLegal(header: RunTapeHeader, classId: string): boolean {
     const rar = rarity as keyof typeof GEAR_AFFIX_COUNT;
     const level = item["upgradeLevel"];
     if (typeof level !== "number" || !Number.isInteger(level) || level < 0) return false;
-    if (level > GEAR_UPGRADE_MAX[rar]) return false;
+    // R-23.35: each awakening star raises the level cap (★0 is GEAR_UPGRADE_MAX).
+    const awakening = item["awakening"] ?? 0;
+    if (typeof awakening !== "number" || !Number.isInteger(awakening)) return false;
+    if (awakening < 0 || awakening > GEAR_AWAKEN_MAX || level > levelCapOf(awakening)) return false;
     const affixes = item["affixes"];
     if (!Array.isArray(affixes) || affixes.length > GEAR_AFFIX_COUNT[rar]) return false;
     for (const a of affixes as Array<Record<string, unknown>>) {

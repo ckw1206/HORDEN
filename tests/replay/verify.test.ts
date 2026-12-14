@@ -146,4 +146,21 @@ describe("build legality", () => {
     expect(gearLegal(item({ rarity: "mythic" }), "mage")).toBe(false);
     expect(gearLegal(item({ upgradeLevel: 99 }), "mage")).toBe(false);
   });
+
+  it("lets awakening raise the level cap, and no further (R-23.35)", () => {
+    const bow = (over: Record<string, unknown>) =>
+      ({
+        gear: [
+          { baseId: "windthread_longbow", rarity: "common", affixes: [], upgradeLevel: 0, ...over },
+        ],
+        nodes: {},
+      }) as never;
+    expect(gearLegal(bow({ upgradeLevel: 10 }), "archer")).toBe(true);
+    expect(gearLegal(bow({ upgradeLevel: 11 }), "archer")).toBe(false);
+    expect(gearLegal(bow({ upgradeLevel: 14, awakening: 1 }), "archer")).toBe(true);
+    expect(gearLegal(bow({ upgradeLevel: 15, awakening: 1 }), "archer")).toBe(false);
+    expect(gearLegal(bow({ upgradeLevel: 22, awakening: 3 }), "archer")).toBe(true);
+    expect(gearLegal(bow({ upgradeLevel: 10, awakening: 4 }), "archer")).toBe(false);
+    expect(gearLegal(bow({ upgradeLevel: 10, awakening: 1.5 }), "archer")).toBe(false);
+  });
 });
