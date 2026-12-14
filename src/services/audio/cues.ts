@@ -108,6 +108,7 @@ const ROWS: readonly Row[] = [
   ["hit_shadow", "sfx", synth("shadow_hit"), 0.5, 0.92, 1.05, 0.08, 2, 0, "spatial"],
   ["hit_crit_ping", "sfx", impact("crit-ping-1 crit-ping-2 crit-ping-3"), 0.6, 1.25, 1.4, 0.08, 2, 1, "spatial"],
   ["hit_explosion", "sfx", synth("explosion"), 0.7, 0.92, 1.02, 0.12, 2, 1, "spatial"],
+  ["cast_ember", "sfx", custom("ember-fireball-1 ember-fireball-2"), 0.31, 0.95, 1.05, 0.1, 2, 1, "spatial"],
   ["cast_thunder", "sfx", custom("thunder-storm"), 0.4, 0.95, 1.05, 0.3, 2, 1, "spatial"],
   ["cast_glacial", "sfx", custom("glacial-bloom"), 0.43, 0.97, 1.03, 0.3, 2, 1, "spatial"],
   ["card_deal", "ui", custom("skill-card"), 0.33, 0.97, 1.03, 0.3, 1, 1, ""],

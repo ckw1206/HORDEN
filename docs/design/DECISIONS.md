@@ -3691,3 +3691,11 @@
 - **Names:** every Kenney file is renamed for what it plays, kept in its pack folder so each pack's licence still sits beside it (`impact/hit-light-1.ogg`, `ui/click-1.ogg`, `jingle/victory-1.ogg`); a file two cues share is named for its sound (`impact/wood-knock-1.ogg`, `impact/heavy-plate-1.ogg`, `ui/confirm-1.ogg`, `ui/chime-1.ogg`). The contents are unchanged.
 - **Not done:** the Mage's basic attack (燼火微光, `ember_mote`) was to pick between two files named fireball_1 and fireball_2; neither is in the repo or was supplied, so it keeps `cast_fire`.
 - **Reversal:** revert the commit.
+
+## D-706: The Mage's basic attack plays the owner's two fireball sounds
+
+- **Date:** 2026-12-14. **Source:** owner request (Kyle): 燼火微光 picks between fireball_1 and fireball_2 each cast; the two files came after D-705 shipped. **Amends:** R-31.14 (the new `cast_ember` row), R-31.18, `09` §9.3. The id is provisional: it takes the next free number when the branch ships.
+- **Decision:** `ember_mote` casts the new cue `cast_ember` through R-31.18's override table; its hit keeps `hit_fire`. The cue's two variants are the owner's files, `custom/ember-fireball-1.ogg` and `-2.ogg`. R-31.7 picks one at random per play, never the one that just played, so with two files a stream of shots alternates between them, each at a random pitch inside 0.95 to 1.05.
+- **Timing and level, not by ear:** both files were cut from 1.5 s to 0.66 s: the first 60 ms of near-silence go, so the whoosh starts as the shot leaves (the effect's 0.08 s cast phase), its loudest part falls 0.2 to 0.3 s in, mid-flight, and it fades out over the last 0.12 s, about when the 0.5 s flight ends; what followed was over 30 dB down. Gain 0.31 puts it at `cast_fire`'s measured level (the loudest 100 ms, K-weighted, as D-700).
+- **Reversal:** revert the commit.
+

@@ -489,7 +489,7 @@ AudioContext
 | `BossPhaseChanged` | `boss_impact` | sfx | the boss |
 | `KnockbackApplied` on the player | `boss_impact` | sfx | centred |
 | `BossDefeated` | `stinger_boss_defeated` | music | centred |
-| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_thunder`, `cast_glacial`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
+| `AbilityFired` (`R-31.12`, `R-31.18`) | the skill's cast cue: `cast_slash`, `cast_heavy`, `cast_bow`, `cast_fire`, `cast_frost`, `cast_shock`, `cast_earth`, `cast_poison`, `cast_shadow`, `cast_ember`, `cast_thunder`, `cast_glacial`, `cast_projectile`, `cast_area`, `cast_support`, or `cast_ultimate` (once per ultimate: `UltimateUsed` has no binding) | sfx | the cast origin |
 | `XpCollected` | `xp_pickup` (pitch rises with a streak, `R-31.9`) | sfx | centred |
 | `EssenceBanked` | `essence_pickup` (streak) | sfx | the award position |
 | `LootDropped` | `loot_drop` | sfx | the drop |
@@ -562,6 +562,7 @@ Pack files are Kenney `.ogg` files (CC0, `public/assets/audio/LICENSE-NOTE.md`),
 | `hit_shadow` | synth | shadow_hit: two detuned falling low tones and band-passed noise |
 | `hit_crit_ping` | impact/ | crit-ping-1, crit-ping-2, crit-ping-3 (its `R-31.14` pitch range is high, so it rings over the hit's own cue) |
 | `hit_explosion` | synth | explosion: noise under a falling low-pass, a falling sub-bass tone and sparse pops |
+| `cast_ember` | custom/ | ember-fireball-1, ember-fireball-2 (`ember_mote`; each starts as the shot leaves and peaks about 0.2 to 0.3 s in, mid-flight, fading out by 0.66 s, about when the 0.5 s flight ends, D-706) |
 | `cast_thunder` | custom/ | thunder-storm (`thunderfall`; its thunder crack is placed 0.30 s in, as the bolt lands after the skill's `impactDelayS`, with the storm's rumble rising under the fall) |
 | `cast_glacial` | custom/ | glacial-bloom (`glacial_bloom`; its swell peaks about 0.32 s in, as the ice blades finish growing) |
 | `card_deal` | custom/ | skill-card (its swell peaks about 0.32 s in, as the three cards finish dealing in) |
