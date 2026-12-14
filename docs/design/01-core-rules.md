@@ -2763,7 +2763,7 @@ An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a
 | `hit_projectile` | sfx | 0.5 | 0.95 | 1.1 | 0.06 | 3 | 0 | yes | no |
 | `hit_area` | sfx | 0.5 | 0.9 | 1.05 | 0.08 | 2 | 0 | yes | no |
 | `hit_ultimate` | sfx | 0.8 | 0.95 | 1 | 0.1 | 2 | 1 | yes | no |
-| `player_hurt` | sfx | 0.85 | 0.95 | 1.05 | 0.12 | 2 | 2 | no | no |
+| `player_hurt` | sfx | 0.7 | 0.95 | 1.05 | 0.12 | 2 | 2 | no | no |
 | `player_stun` | sfx | 0.8 | 0.7 | 0.75 | 0.3 | 1 | 2 | no | no |
 | `enemy_death` | sfx | 0.45 | 0.85 | 1.15 | 0.05 | 4 | 0 | yes | no |
 | `boss_telegraph` | sfx | 0.8 | 0.98 | 1.02 | 0.5 | 2 | 2 | yes | no |
@@ -2771,15 +2771,15 @@ An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a
 | `cast_projectile` | sfx | 0.3 | 0.9 | 1.15 | 0.06 | 3 | 0 | yes | no |
 | `cast_area` | sfx | 0.5 | 0.95 | 1.05 | 0.12 | 2 | 1 | yes | no |
 | `cast_support` | sfx | 0.4 | 0.98 | 1.05 | 0.15 | 1 | 1 | yes | no |
-| `cast_ultimate` | sfx | 0.9 | 0.98 | 1 | 0.3 | 1 | 2 | yes | no |
+| `cast_ultimate` | sfx | 1 | 0.98 | 1 | 0.3 | 1 | 2 | yes | no |
 | `dash` | sfx | 0.5 | 0.95 | 1.05 | 0.15 | 1 | 1 | no | no |
 | `jump` | sfx | 0.35 | 0.95 | 1.05 | 0.15 | 1 | 1 | no | no |
-| `land` | sfx | 0.4 | 0.95 | 1.05 | 0.15 | 1 | 1 | no | no |
+| `land` | sfx | 0.3 | 0.95 | 1.05 | 0.15 | 1 | 1 | no | no |
 | `step` | sfx | 0.3 | 0.9 | 1.1 | 0.15 | 2 | 0 | no | no |
 | `xp_pickup` | sfx | 0.3 | 0.98 | 1.02 | 0.04 | 4 | 0 | no | yes |
 | `essence_pickup` | sfx | 0.35 | 0.98 | 1.02 | 0.04 | 4 | 0 | yes | yes |
 | `loot_drop` | sfx | 0.5 | 0.95 | 1.05 | 0.15 | 2 | 1 | yes | no |
-| `loot_pickup` | sfx | 0.55 | 0.95 | 1.05 | 0.1 | 2 | 1 | no | no |
+| `loot_pickup` | sfx | 0.45 | 0.95 | 1.05 | 0.1 | 2 | 1 | no | no |
 | `upgrade_chosen` | ui | 0.6 | 0.98 | 1.02 | 0.2 | 1 | 1 | no | no |
 | `ui_hover` | ui | 0.25 | 0.95 | 1.05 | 0.04 | 2 | 0 | no | no |
 | `ui_click` | ui | 0.5 | 0.97 | 1.03 | 0.04 | 2 | 0 | no | no |
@@ -2792,14 +2792,14 @@ An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a
 | `stinger_defeat` | music | 0.8 | 1 | 1 | 1 | 1 | 2 | no | no |
 | `stinger_boss_defeated` | music | 0.8 | 1 | 1 | 1 | 1 | 2 | no | no |
 | `cast_slash` | sfx | 0.4 | 0.95 | 1.1 | 0.08 | 2 | 1 | yes | no |
-| `hit_slash` | sfx | 0.55 | 0.92 | 1.06 | 0.06 | 2 | 0 | yes | no |
+| `hit_slash` | sfx | 0.38 | 0.92 | 1.06 | 0.06 | 2 | 0 | yes | no |
 | `cast_heavy` | sfx | 0.6 | 0.95 | 1.05 | 0.12 | 2 | 1 | yes | no |
 | `hit_slam` | sfx | 0.7 | 0.9 | 1 | 0.1 | 2 | 0 | yes | no |
-| `cast_bow` | sfx | 0.4 | 0.95 | 1.08 | 0.06 | 2 | 1 | yes | no |
+| `cast_bow` | sfx | 0.38 | 0.95 | 1.08 | 0.06 | 2 | 1 | yes | no |
 | `hit_arrow` | sfx | 0.5 | 0.92 | 1.08 | 0.06 | 2 | 0 | yes | no |
-| `cast_fire` | sfx | 0.45 | 0.95 | 1.08 | 0.1 | 2 | 1 | yes | no |
+| `cast_fire` | sfx | 0.38 | 0.95 | 1.08 | 0.1 | 2 | 1 | yes | no |
 | `hit_fire` | sfx | 0.45 | 0.92 | 1.08 | 0.08 | 2 | 0 | yes | no |
-| `cast_frost` | sfx | 0.4 | 0.95 | 1.05 | 0.1 | 2 | 1 | yes | no |
+| `cast_frost` | sfx | 0.35 | 0.95 | 1.05 | 0.1 | 2 | 1 | yes | no |
 | `hit_frost` | sfx | 0.45 | 0.95 | 1.1 | 0.08 | 2 | 0 | yes | no |
 | `cast_shock` | sfx | 0.4 | 0.95 | 1.08 | 0.1 | 2 | 1 | yes | no |
 | `hit_shock` | sfx | 0.45 | 0.92 | 1.1 | 0.06 | 2 | 0 | yes | no |
@@ -2811,8 +2811,9 @@ An enemy or elite farther than `MINIMAP_RIM_PCT` from the centre is not drawn; a
 | `hit_shadow` | sfx | 0.5 | 0.92 | 1.05 | 0.08 | 2 | 0 | yes | no |
 | `hit_crit_ping` | sfx | 0.6 | 1.25 | 1.4 | 0.08 | 2 | 1 | yes | no |
 | `hit_explosion` | sfx | 0.7 | 0.92 | 1.02 | 0.12 | 2 | 1 | yes | no |
+| `card_deal` | ui | 0.9 | 0.97 | 1.03 | 0.3 | 1 | 1 | no | no |
 
-The rows from `cast_slash` on are the attack cues of `DECISIONS.md` D-580: each has 2 voices, a cooldown of 0.06 to 0.12 s, and priority 0 for a hit and 1 for a cast, the explosion and the crit layer. `cast_slash`, `hit_slash`, `hit_slam` and `hit_crit_ping` replace the retired `cast_melee`, `hit_melee`, `hit_heavy` and `hit_crit` and play the same files (`hit_slam` adds the boss-impact plates).
+The rows from `cast_slash` to `hit_explosion` are the attack cues of `DECISIONS.md` D-580: each has 2 voices, a cooldown of 0.06 to 0.12 s, and priority 0 for a hit and 1 for a cast, the explosion and the crit layer. `cast_slash`, `hit_slash`, `hit_slam` and `hit_crit_ping` replace the retired `cast_melee`, `hit_melee`, `hit_heavy` and `hit_crit`; `hit_slash` and `hit_crit_ping` play the same files, `hit_slam` adds the boss-impact plates, and `cast_slash` is rendered (R-31.17, D-700). `card_deal` plays with `stinger_level_up` when the level-up cards are dealt (D-700). The gains of D-700 are set from a measured loudness, not chosen from names: each cue's files were measured (the loudest 100 ms, K-weighted) and the gain set so the cue sits at its target level at the default sliders.
 
 **R-31.15 — Event bindings.** Each sim event that sounds has one binding in `src/services/audio/bindings.ts`, listed in `09` §9.3; an event with no binding is silent. Every binding names the cues it can play, and every cue in R-31.14 is played by a binding, the UI host (R-31.16), the locomotion tracker (R-31.11) or the app shell's forge result host (R-31.19).
 

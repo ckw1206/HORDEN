@@ -56,7 +56,7 @@ describe("R-31.17 procedural attack sounds", () => {
       all,
     );
     expect(hash(renderSynth("synth:explosion_a")).toString(16)).toBe("87e3e1d8");
-    expect(hash(renderSynth("synth:bow_twang_b")).toString(16)).toBe("f45d948c");
+    expect(hash(renderSynth("synth:bow_twang_b")).toString(16)).toBe("42930b1c");
     expect(hash(renderSynth("synth:frost_shatter_a")).toString(16)).toBe("a47e65f4");
   });
 
