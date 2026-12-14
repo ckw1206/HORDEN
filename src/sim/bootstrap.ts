@@ -112,7 +112,7 @@ import {
   type TerminationScratch,
   type WorldSessionFsm,
 } from "./session";
-import { DEFAULT_MAP_ID, requireMap } from "@/content/maps";
+import { DEFAULT_MAP_ID, requireMap, vigilRegionKey } from "@/content/maps";
 // `sim/round/types` imports only `core`/`content` leaves, so there is no cycle.
 import { createRoundState, type RoundState } from "./round/types";
 import { createLootState, type LootState } from "./loot";
@@ -673,9 +673,12 @@ export function bootstrapSim(deps: SimDeps): World {
     // `R-1.4`/`R-1.12`: Classic starts in region 1 and its wave graph; Survival
     // starts in the endless arena's `WAVE_ACTIVE` and never leaves it. The start
     // region is the map's `regionOrder[0]`, its declaration site's own head.
+    // D-706: a defense run plays the cleared copy of that region (`vigilRegionKey`).
     stage: createStageFsm(
       engineModeOf(config.mode),
-      requireMap(config.mapId ?? DEFAULT_MAP_ID).regionOrder[0]!,
+      config.mode === "defense"
+        ? vigilRegionKey(config.mapId ?? DEFAULT_MAP_ID)
+        : requireMap(config.mapId ?? DEFAULT_MAP_ID).regionOrder[0]!,
     ),
     round: createRoundState(),
     loot: createLootState(),

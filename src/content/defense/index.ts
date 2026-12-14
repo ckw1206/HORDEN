@@ -44,7 +44,30 @@ export const DEFENSE = {
   gateMaxM: 70,
   /** Scatter of a spawn around its gate, metres. */
   gateScatterM: 4,
+  /** D-706: no prop or obstacle stands within this of her, so her shrine reads clean. */
+  shrineClearM: 16,
+  /** D-706: nor within this of a gate, where its portal stands. */
+  gateClearM: 7,
 } as const;
+
+/** Unit vectors of the four gates, in lane order: north first, clockwise. */
+export const GATE_DX = [0, 1, 0, -1] as const;
+export const GATE_DZ = [1, 0, -1, 0] as const;
+
+/** Where the vigil stands in an arena: Solenne at its centre, the gates `gateR` from her. */
+export function vigilLayout(b: {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}): { x: number; z: number; gateR: number } {
+  const half = Math.min(b.maxX - b.minX, b.maxZ - b.minZ) / 2;
+  return {
+    x: (b.minX + b.maxX) / 2,
+    z: (b.minZ + b.maxZ) / 2,
+    gateR: Math.min(DEFENSE.gateMaxM, Math.max(20, half - DEFENSE.gateInsetM)),
+  };
+}
 
 export const GODDESS = {
   baseMaxHp: 1500,

@@ -382,6 +382,7 @@ function assemble(
       edgeBandM: GROUND_CONFIG.edgeBandM,
     },
     ...(goddessFigure === null ? {} : { goddessFigure: () => goddessFigure }),
+    lowEffects,
   });
   // The floor mesh outlives region changes; its material follows the region.
   const bindTerrain = (): void => {

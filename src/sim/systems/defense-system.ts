@@ -25,6 +25,9 @@ import {
   roundPlan,
   type RoundPlan,
   FIELD,
+  GATE_DX,
+  GATE_DZ,
+  vigilLayout,
 } from "@/content/defense";
 import { loadRegion } from "@/content/maps";
 import { idx } from "@/core/ecs";
@@ -61,9 +64,6 @@ import { phaseMask, type SystemDef } from "./system-def";
 /** Order key: between `DamageSystem` (1000) and `HealthSystem` (1050). */
 export const DEFENSE_SYSTEM_ORDER = 1040;
 
-/** Unit vectors of the four gates, north first, clockwise. */
-const GATE_DX = [0, 1, 0, -1] as const;
-const GATE_DZ = [1, 0, -1, 0] as const;
 /** Ticks between two release batches. */
 const RELEASE_EVERY_TICKS = 30;
 const RELEASE_BATCHES = Math.round((DEFENSE.spawnWindowS * TICKS_PER_SECOND) / RELEASE_EVERY_TICKS);
@@ -89,11 +89,10 @@ interface TransformXZ {
 /** The goddess's world position, set from the loaded region on the first tick. */
 function placeGoddess(sim: Sim, s: DefenseState): void {
   const region = loadRegion(sim.world.stage.regionId as Parameters<typeof loadRegion>[0]);
-  const b = region?.bounds ?? { minX: -70, maxX: 70, minZ: -70, maxZ: 70 };
-  s.gx = (b.minX + b.maxX) / 2;
-  s.gz = (b.minZ + b.maxZ) / 2;
-  const half = Math.min(b.maxX - b.minX, b.maxZ - b.minZ) / 2;
-  s.gateR = Math.min(DEFENSE.gateMaxM, Math.max(20, half - DEFENSE.gateInsetM));
+  const at = vigilLayout(region?.bounds ?? { minX: -70, maxX: 70, minZ: -70, maxZ: 70 });
+  s.gx = at.x;
+  s.gz = at.z;
+  s.gateR = at.gateR;
   s.placed = true;
   setGoddessPull(sim.world, s.gx, s.gz, GODDESS.pullRadiusM);
   // D-686: a boss's or an elite's skill that covers her hurts her, scaled like a monster's hit.
