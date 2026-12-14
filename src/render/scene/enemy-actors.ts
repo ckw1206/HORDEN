@@ -26,6 +26,8 @@ export interface EnemyActors {
   readonly baked: Uint8Array;
   /** Whether `lane`'s model is still loading; the caller keeps the lane at zero size meanwhile. */
   awaiting(lane: number): boolean;
+  /** Settles once every lane's model has loaded or failed; it never rejects. */
+  readonly loaded: Promise<void>;
   dispose(): void;
 }
 
@@ -52,6 +54,7 @@ export function createEnemyActors(
 ): EnemyActors {
   const baked = new Uint8Array(laneCount);
   const loading = new Set<number>();
+  const loads: Promise<void>[] = [];
   let disposed = false;
 
   if (baseUrl !== null) {
@@ -60,7 +63,7 @@ export function createEnemyActors(
       const entry = ENEMY_MODEL_FILES[lane as keyof typeof ENEMY_MODEL_FILES];
       if (entry === undefined || lane >= laneCount) continue;
       loading.add(lane);
-      loadModel(entry.file)
+      const done = loadModel(entry.file)
         .then((model) => {
           if (disposed) {
             model.body.dispose();
@@ -85,11 +88,13 @@ export function createEnemyActors(
         .finally(() => {
           loading.delete(lane);
         });
+      loads.push(done);
     }
   }
 
   return {
     baked,
+    loaded: Promise.all(loads).then(() => undefined),
     awaiting(lane: number): boolean {
       return loading.has(lane);
     },

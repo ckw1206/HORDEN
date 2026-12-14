@@ -126,6 +126,8 @@ export interface BossActors {
    * failed load leaves it).
    */
   awaiting(lane: number): boolean;
+  /** Settles once every boss model has loaded or failed; it never rejects. */
+  readonly loaded: Promise<void>;
   dispose(): void;
 }
 
@@ -151,10 +153,11 @@ export function createBossActors(
   const laneCount = new Map<number, number>();
   let disposed = false;
 
+  const loads: Promise<void>[] = [];
   function load(lane: number, file: string): void {
     if (baseUrl === null || loading.has(lane)) return;
     loading.add(lane);
-    loadModel(file)
+    const done = loadModel(file)
       .then((model) => {
         if (disposed) {
           model.dispose();
@@ -169,8 +172,10 @@ export function createBossActors(
         // The lane keeps its procedural model (`09` §11.9); say so once.
         console.warn(`render/scene: boss model "${file}" did not load`, error);
       });
+    loads.push(done);
   }
   for (let k = 0; k < LANES.length; k += 1) load(LANES[k]!, BOSS_FILES[LANES[k]!]!);
+  const loaded = Promise.all(loads).then(() => undefined);
 
   function stateOf(lane: number, handle: number): LaneState {
     let s = states.get(lane);
@@ -234,6 +239,7 @@ export function createBossActors(
 
   return {
     root,
+    loaded,
     get ready(): boolean {
       return models.size > 0;
     },

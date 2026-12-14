@@ -82,6 +82,23 @@ describe("createNatureProps", () => {
     warn.mockRestore();
   });
 
+  it("D-704: loaded(map) starts that map's set, settles after a failed load and leaves the active map", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const loader = vi.fn(() => Promise.reject(new Error("404")));
+    const { fallback, nature } = setup("/", loader);
+    nature.setMap(VERDANT);
+    await nature.loaded(VERDANT);
+    expect(fallback.every((m) => m.visible)).toBe(true);
+    const calls = loader.mock.calls.length;
+    await nature.loaded(ASHEN);
+    expect(loader.mock.calls.length).toBeGreaterThan(calls);
+    // Asking again loads nothing more, and a map with no set has nothing to wait for.
+    await nature.loaded(ASHEN);
+    await setup(null).nature.loaded(VERDANT);
+    expect(loader.mock.calls.length).toBe(calls + NATURE_PROPS[ASHEN]!.length);
+    warn.mockRestore();
+  });
+
   it("shows only the active map's set, one body mesh per kind and a hull for each outlined kind", async () => {
     const { root, fallback, nature } = setup("/", fromDisk);
     nature.setMap(VERDANT);

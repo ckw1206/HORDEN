@@ -51,6 +51,13 @@ export const WINDOW_CSS = `${FONT_FACE_CSS}
 .hz-v2 .hz-window-title{margin:0;font:inherit;flex:1}
 .hz-v2 .hz-window-body{padding:var(--hz-space-4);display:flex;flex-direction:column;gap:var(--hz-space-3)}
 .hz-v2 .hz-well{padding:var(--hz-space-3);background:var(--hz-warm);border:var(--hz-line-2) solid var(--hz-ink);border-radius:var(--hz-radius-sm);box-shadow:var(--hz-bevel-sunken)}
+/* The indeterminate loading bar of Boot and of a run's model load (D-704). */
+.hz-v2 .hz-boot-progress{appearance:none;width:100%;height:16px;border:2px solid var(--hz-ink);background:var(--hz-sand);box-shadow:var(--hz-well-inset);accent-color:var(--hz-go)}
+.hz-v2 .hz-boot-progress::-webkit-progress-bar{background:var(--hz-sand)}
+.hz-v2 .hz-boot-progress::-webkit-progress-value{background:var(--hz-go)}
+.hz-v2 .hz-boot-progress:indeterminate{background:repeating-linear-gradient(90deg,var(--hz-go) 0 24px,var(--hz-sand) 24px 48px) 0 0/96px 100%}
+@media (prefers-reduced-motion:no-preference){.hz-v2 .hz-boot-progress:indeterminate{animation:hz-boot-slide 800ms steps(8) infinite}}
+@keyframes hz-boot-slide{to{background-position:48px 0}}
 @keyframes hz-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes hz-fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.hz-v2 .hz-window{animation-name:hz-fade}}

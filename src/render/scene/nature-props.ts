@@ -103,6 +103,8 @@ interface KindMeshes {
 export interface NatureProps {
   /** Show the set of `mapId` (loading it on first use) and hide the others. */
   setMap(mapId: string): void;
+  /** Start loading `mapId`'s set if it has not started; settles once it has loaded or failed, never rejects. */
+  loaded(mapId: string): Promise<void>;
   /** Draw the region's authored tree and rock obstacles as models (once the set has loaded). */
   setRegion(region: RegionDef): void;
   /** Whether the models of the current region's authored obstacles are on screen. */
@@ -167,10 +169,10 @@ export function createNatureProps(
     return most;
   };
 
-  const load = (mapId: string, set: MapSet): void => {
+  const load = (mapId: string, set: MapSet): Promise<void> => {
     const props = NATURE_PROPS[mapId]!;
     set.state = "loading";
-    Promise.all(props.map((prop) => loader(`${baseUrl}assets/models/props/${prop.id}.glb`)))
+    return Promise.all(props.map((prop) => loader(`${baseUrl}assets/models/props/${prop.id}.glb`)))
       .then((gltfs) => {
         if (disposed) return;
         const solids = solidPropInstances(requireMap(mapId));
@@ -355,15 +357,13 @@ export function createNatureProps(
     }
   };
 
-  const idOf = (set: MapSet, kind: KindMeshes): string => {
-    for (const [id, k] of set.kinds) if (k === kind) return id;
-    return "";
-  };
-
-  return {
-    setMap(mapId): void {
-      active = mapId;
-      if (baseUrl !== null && NATURE_PROPS[mapId] !== undefined && !sets.has(mapId)) {
+  const loads = new Map<string, Promise<void>>();
+  /** Start loading `mapId`'s set once; the promise settles when it has loaded or failed. */
+  const start = (mapId: string): Promise<void> => {
+    let done = loads.get(mapId);
+    if (done === undefined) {
+      done = Promise.resolve();
+      if (baseUrl !== null && NATURE_PROPS[mapId] !== undefined) {
         const set: MapSet = {
           state: "idle",
           meshes: [],
@@ -372,11 +372,26 @@ export function createNatureProps(
           decor: [],
         };
         sets.set(mapId, set);
-        load(mapId, set);
+        done = load(mapId, set);
       }
+      loads.set(mapId, done);
+    }
+    return done;
+  };
+
+  const idOf = (set: MapSet, kind: KindMeshes): string => {
+    for (const [id, k] of set.kinds) if (k === kind) return id;
+    return "";
+  };
+
+  return {
+    setMap(mapId): void {
+      active = mapId;
+      void start(mapId);
       refresh();
       applyRegion();
     },
+    loaded: start,
     setRegion(next): void {
       region = next;
       applyRegion();

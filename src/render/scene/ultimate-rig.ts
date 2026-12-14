@@ -42,6 +42,8 @@ export interface UltimateRig {
   /** The shared distortion pass (HIGH tier), or `null`: the skills' small rings use it when no ultimate does. */
   readonly distortion: DistortionPass | null;
   readonly stats: UltimateRigStats;
+  /** Settles once the ultimates' files have loaded and compiled, or failed; it never rejects. */
+  readonly loaded: Promise<void>;
   /** Start `skillId`'s ultimate for a caster at `(x, y, z)` heading `yaw`; `false` when it has none. */
   cast(skillId: string, x: number, y: number, z: number, yaw: number): boolean;
   /** Advance by `dtS` and push the distortion state; `true` on the frame an ultimate lands. Call after the camera has moved. */
@@ -103,7 +105,7 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
   let disposed = false;
   let warmFrames = 0;
 
-  void loadUltAssets()
+  const loaded = loadUltAssets()
     .then((assets) => {
       if (disposed) {
         assets.rock.dispose();
@@ -132,6 +134,7 @@ export function createUltimateRig(options: UltimateRigOptions): UltimateRig {
     stage,
     distortion,
     stats,
+    loaded,
     cast(skillId, x, y, z, yaw): boolean {
       const ok = stage.cast(skillId, x, y, z, yaw, camera.position.x, camera.position.z);
       if (ok) stats.casts += 1;

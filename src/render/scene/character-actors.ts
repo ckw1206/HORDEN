@@ -50,6 +50,8 @@ export interface CharacterActors {
    * it shows only once the load has failed (`09` §11.9).
    */
   awaiting(lane: number): boolean;
+  /** Settles once every class model has loaded or failed; it never rejects. */
+  readonly loaded: Promise<void>;
   /**
    * Pose and animate the model of `lane`; `true` when it is drawn (the caller hides the lane's
    * instances). `grounded` is the snapshot's `player.grounded`; `spanSeconds` is the time the
@@ -114,10 +116,11 @@ export function createCharacterActors(
   let activeFile: string | null = null;
   let animator: PlayerAnimator | null = null;
 
+  const loads: Promise<void>[] = [];
   function load(file: string): void {
     if (baseUrl === null || loading.has(file)) return;
     loading.add(file);
-    loadModel(file)
+    const done = loadModel(file)
       .then((model) => {
         if (disposed) {
           model.dispose();
@@ -134,11 +137,14 @@ export function createCharacterActors(
         // The lane keeps its procedural model (`09` §11.9); say so once.
         console.warn(`render/scene: character model "${file}" did not load`, error);
       });
+    loads.push(done);
   }
   for (const file of new Set(Object.values(CHARACTER_FILES))) load(file);
+  const loaded = Promise.all(loads).then(() => undefined);
 
   return {
     root,
+    loaded,
     get ready(): boolean {
       return models.size > 0;
     },
